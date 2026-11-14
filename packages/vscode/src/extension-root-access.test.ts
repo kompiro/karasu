@@ -14,15 +14,30 @@ import { describe, expect, it } from "vitest";
  * members (`asAbsolutePath`, `extensionUri`, `extensionPath`) however they are
  * reached: `a.b`, `a["b"]`, destructuring, through any alias of the context.
  * `define` reports the module-relative globals (`__dirname`, `__filename`,
- * `import.meta`, `require.resolve`), and respects shadowing. `cwd` is listed
+ * `import.meta`, `require.resolve`, `require.main`, `module.filename`, and the
+ * first two through `globalThis`), and respects shadowing. `cwd` is listed
  * because a path relative to the working directory is the other way to find
  * files next to the code.
+ *
+ * What it cannot see: a member name built at run time (`c["extension" + "Uri"]`)
+ * and a bare relative path handed to `fs` (`readFileSync("out/x.json")`, read
+ * from the working directory without naming `cwd`). That is why TPL-1024 keeps
+ * this as a related test, not a guard.
  */
 const SRC = import.meta.dirname;
 const GATEWAY = "extension-assets.ts";
 const FOLDER_MEMBERS = /^(asAbsolutePath|extensionUri|extensionPath|cwd)$/;
 const MARKER = "__KARASU_EXTENSION_ROOT_ACCESS__";
-const FOLDER_GLOBALS = ["__dirname", "__filename", "import.meta", "require.resolve"];
+const FOLDER_GLOBALS = [
+  "__dirname",
+  "__filename",
+  "globalThis.__dirname",
+  "globalThis.__filename",
+  "import.meta",
+  "require.resolve",
+  "require.main",
+  "module.filename",
+];
 
 /** The folder members and globals `code` reaches. */
 function folderAccess(code: string): string[] {
@@ -57,6 +72,9 @@ describe("the extension reaches its own folder only through extension-assets.ts 
     ["__dirname", "export const p = __dirname + '/x';"],
     ["import.meta", "export const p = import.meta.url;"],
     ["process.cwd()", "export const p = process.cwd();"],
+    ["globalThis.__dirname", "export const p = globalThis.__dirname;"],
+    ["require.main", "export const p = require.main?.filename;"],
+    ["module.filename", "export const p = module.filename;"],
   ])("sees %s", (_shape, code) => {
     expect(folderAccess(code)).not.toEqual([]);
   });

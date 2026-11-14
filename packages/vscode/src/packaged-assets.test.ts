@@ -49,7 +49,7 @@ describe("resolvePackagedAsset (TPL-1024)", () => {
 
   it.each(PACKAGED_ASSET_NAMES)("keeps the packaged %s inside the extension folder", (asset) => {
     // The first candidate is what the .vsix carries; a `..` would point into the dev tree.
-    expect(PACKAGED_ASSETS[asset].path).not.toContain("..");
+    expect(path.join(...PACKAGED_ASSETS[asset].path).split(/[\\/]/)).not.toContain("..");
   });
 
   it.each(["en", "ja"] as const)("names every tried path in the %s message", (locale) => {

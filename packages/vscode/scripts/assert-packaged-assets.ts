@@ -14,20 +14,29 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { PACKAGED_ASSET_NAMES, PACKAGED_ASSETS } from "../src/packaged-assets.ts";
 
-/** One line per asset missing or empty under `extensionRoot`. */
+/** One line per asset missing, empty or of the wrong kind under `extensionRoot`. */
 export function missingPackagedAssets(extensionRoot: string): string[] {
   const problems: string[] = [];
   for (const asset of PACKAGED_ASSET_NAMES) {
     const spec = PACKAGED_ASSETS[asset];
     const where = join(extensionRoot, ...spec.path);
-    let empty: boolean;
+    const problem = (what: string) =>
+      problems.push(`${asset}: ${where} ${what}. It is put there by ${spec.builtBy}.`);
+    let stats;
     try {
-      empty = spec.kind === "dir" ? readdirSync(where).length === 0 : statSync(where).size === 0;
+      stats = statSync(where);
     } catch {
-      problems.push(`${asset}: ${where} is missing. It is put there by ${spec.builtBy}.`);
+      problem("is missing");
       continue;
     }
-    if (empty) problems.push(`${asset}: ${where} is empty. It is put there by ${spec.builtBy}.`);
+    if (spec.kind === "dir") {
+      if (!stats.isDirectory()) problem("is not a directory");
+      else if (readdirSync(where).length === 0) problem("is empty");
+    } else if (!stats.isFile()) {
+      problem("is not a file");
+    } else if (stats.size === 0) {
+      problem("is empty");
+    }
   }
   return problems;
 }
