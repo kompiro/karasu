@@ -150,8 +150,8 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-1053](TPL-1053-continuous-input-dom-interference.md) — ユーザーの連続操作中は DOM / state を破壊する別系統の処理を抑止する (#1053) · unguarded 0/1, judgment 3
 - [TPL-1399](TPL-1399-control-a11y-contract-survives-migration.md) — interactive control の a11y 契約は機能テストに映らないので移行・リファクタで静かに壊れる (#1399) · partial 1/3, judgment 1
 - [TPL-1402](TPL-1402-involutive-toggle-renders-both-states.md) — involutive な toggle は両方の結果状態を end-to-end でレンダリング検証する (#1402) · partial 1/4
-- [TPL-1419](TPL-1419-global-shortcut-text-input-inhibition.md) — グローバルキーボードショートカットはテキスト入力フォーカス下での挙動を契約として検証する (#3207) · unguarded 0/5
-- [TPL-1468](TPL-1468-overlay-z-index-scale.md) — overlay/portal surface の重なり順はマジックナンバーではなく文書化された z-index スケールから選ぶ (#1468) · unguarded 0/4
+- [TPL-1419](TPL-1419-global-shortcut-text-input-inhibition.md) — グローバルキーボードショートカットはテキスト入力フォーカス下での挙動を契約として検証する (#3207) · partial 2/6
+- [TPL-1468](TPL-1468-overlay-z-index-scale.md) — overlay/portal surface の重なり順はマジックナンバーではなく文書化された z-index スケールから選ぶ (#1468) · partial 2/4
 - [TPL-1530](TPL-1530-persistent-store-init-and-mutation-resilience.md) — 永続ストアの初期化・更新は fail-closed に — RMW は直列化し、not-found と read error を区別する (#1530, #1531) · unguarded 0/6
 - [TPL-1534](TPL-1534-cancel-stale-async-effect-results.md) — 非同期 effect は入力変化・unmount で in-flight 結果を破棄してから publish する (#1534, #1540) · unguarded 0/4
 - [TPL-1535](TPL-1535-edit-and-watch-same-store.md) — 自分で書き込みつつ監視するストアでは、書き込みを直列化し自己エコーと非同期 read レースを処理する (#1535, #1536) · unguarded 0/7
@@ -178,6 +178,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-2995](TPL-2995-purge-must-catch-writes-that-land-after-it.md) — 結果整合のストアで削除を約束したら、削除の後に届く書き込みも消えることを確かめる (#2995) · unguarded 0/1, judgment 6
 - [TPL-3385](TPL-3385-consumer-of-a-signal-the-producer-stops-emitting.md) — 外部サービスの出力の形が変わっても、その出力を待つ側の判定が気づけるようにする (#3385, #3657) · unguarded 0/2, judgment 3
 - [TPL-3470](TPL-3470-timestamp-order-needs-a-tie-break.md) — 時刻で並べる一覧は、同じ時刻の項目にも本当の順序を与える tie-break を持つ (#3470) · unguarded 0/3, judgment 2
+- [TPL-3920](TPL-3920-session-message-is-a-wake-up-not-a-record.md) — 別のセッションからのメッセージは起こす合図として扱い、判定と記録は PR から読み直す (#3920) · judgment 13
 
 ### cli
 
