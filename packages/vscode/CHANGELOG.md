@@ -1,5 +1,21 @@
 # karasu-vscode
 
+## 0.6.0
+
+### Minor Changes
+
+- e2c474a: A usecase can reference the local storage a client declares (#3794, experimental). Give the storage line an id, `resource opfs Projects "/meta/projects.json"`, and a usecase's `resource WebApp.Projects` resolves to it instead of raising `unresolved-resource-ref` (KRS048). The domain view labels it `<name> (<storageKind>)`, the CRUD matrix gets a column per identified storage, `karasu coverage` reports a `clientStores` section, the detail panel lists each storage's id and the usecases that reference it, and the language server completes and jumps to storage ids. New diagnostics: `resource-target-ambiguous` (KRS115) and `client-resource-duplicate-id` (KRS116). `extractCrudMatrix` / `extractCoverage` take an optional model-wide `physicalTargets` index, which the compile result now carries. A promoted resource card is now sized for the label it draws, so a long infra or client storage label no longer overflows its box. The language version stays 2.0.
+
+### Patch Changes
+
+- 2a77c5f: The bundled language client and server move to `vscode-languageclient` / `vscode-languageserver` 11.0.0 together (LSP protocol 3.18.5 on both sides). This picks up upstream fixes for startup and shutdown races, for a server process that exits before connecting, and for line offsets when an incremental edit forms CRLF across edit boundaries.
+- 753d9b3: When the extension cannot find its language server, the "karasu Language Server" output channel now says so, in the editor's language, and lists every path it tried, instead of the server silently never answering (TPL-1024).
+- 8f3d4e7: The extension now has a pre-release channel on the Marketplace, built from `main` every Wednesday and published when what the extension ships changed. The README explains how to switch to it (#2940).
+- Updated dependencies:
+  - @karasu-tools/core@0.5.0
+  - @karasu-tools/i18n@0.0.1
+  - @karasu-tools/lsp@0.1.0
+
 ## 0.5.0
 
 ### Minor Changes
