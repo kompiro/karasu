@@ -42,7 +42,7 @@ import {
 
 import { MERGED_SPACE_REFERENCE_CODE_SET } from "./merged-space-codes.js";
 import { addStyleImport, copyForReopen, isSameEdge, topLevelHomes } from "./merge-identity.js";
-import { INFRA_UNION_FIELDS, type InfraUnionField } from "./infra-merge.js";
+import { INFRA_UNION_FIELDS, type InfraUnionField, unionFacets } from "./infra-merge.js";
 
 /** One candidate chain of an imported file: the nodes, and their id path. */
 interface ImportChain {
@@ -589,6 +589,7 @@ export class ImportResolver {
           else target.children.push(child);
         }
       },
+      facets: () => unionFacets(target, source),
       // A `database` body holds edges as well as leaves (`sessions -> users`):
       // merging the tables but dropping the relations between them leaves a
       // block that looks complete and has quietly lost information (#2754). A

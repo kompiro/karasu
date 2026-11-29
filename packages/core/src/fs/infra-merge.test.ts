@@ -60,8 +60,8 @@ const PATHS = {
 
 /** How the elements of a `union` field are told apart. */
 function identities(value: unknown): string[] {
-  return ((value ?? []) as { id?: string; from?: string; to?: string }[])
-    .map((e) => e.id ?? `${e.from}->${e.to}`)
+  return ((value ?? []) as (string | { id?: string; from?: string; to?: string })[])
+    .map((e) => (typeof e === "string" ? e : (e.id ?? `${e.from}->${e.to}`)))
     .sort();
 }
 

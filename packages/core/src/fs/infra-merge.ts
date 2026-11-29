@@ -31,8 +31,9 @@ export const INFRA_MERGE_POLICY = {
   annotations: "root-wins",
   annotationParams: "root-wins",
   properties: "root-wins",
-  // Membership in a facet travels with the declaration the merge keeps.
-  facets: "root-wins",
+  // Membership in a facet is a fact each declaration states about the block, so
+  // a reopen keeps every declaration's facets, not only the entry's (#3848).
+  facets: "union",
   children: "union",
   edges: "union",
   boundaries: "union",
@@ -46,3 +47,10 @@ export type InfraUnionField = {
 export const INFRA_UNION_FIELDS = (Object.keys(INFRA_MERGE_POLICY) as InfraField[]).filter(
   (field): field is InfraUnionField => INFRA_MERGE_POLICY[field] === "union",
 );
+
+/** A reopened block's facet ids: both declarations', deduped, the entry's first. */
+export function unionFacets(target: KrsNode, source: KrsNode): void {
+  if (source.facets === undefined || source.facets.length === 0) return;
+  const carried = (target.facets ??= []);
+  for (const facet of source.facets) if (!carried.includes(facet)) carried.push(facet);
+}
