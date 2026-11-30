@@ -426,10 +426,26 @@ function manifestWithSortedDependencies(text: string): string | null {
   return JSON.stringify(manifest, null, 2);
 }
 
+/**
+ * The bytes as UTF-8 text, or null when they are not valid UTF-8. A lenient
+ * decode turns different invalid bytes into the same U+FFFD, which would make
+ * two different files compare equal.
+ */
+function strictUtf8(bytes: Buffer): string | null {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
 /** Whether two root `package.json` files differ at most in the order of a dependency map's keys. */
-function sameManifestButDependencyOrder(a: string, b: string): boolean {
-  const sortedA = manifestWithSortedDependencies(a);
-  return sortedA !== null && sortedA === manifestWithSortedDependencies(b);
+function sameManifestButDependencyOrder(a: Buffer, b: Buffer): boolean {
+  const textA = strictUtf8(a);
+  const textB = strictUtf8(b);
+  if (textA === null || textB === null) return false;
+  const sortedA = manifestWithSortedDependencies(textA);
+  return sortedA !== null && sortedA === manifestWithSortedDependencies(textB);
 }
 
 // ------------------------------------------------------------------ comparison
@@ -464,8 +480,7 @@ export function compareTarballs(
     a.equals(b) ||
     (NOTICE_FILE.test(path) &&
       sameNoticesAcrossPlatforms(a.toString("utf8"), b.toString("utf8"), platform)) ||
-    (path === "package.json" &&
-      sameManifestButDependencyOrder(a.toString("utf8"), b.toString("utf8")));
+    (path === "package.json" && sameManifestButDependencyOrder(a, b));
   const missing = [...expected.keys()].filter((path) => !actual.has(path)).sort();
   const extra = [...actual.keys()].filter((path) => !expected.has(path)).sort();
   const changed = [...expected.keys()]

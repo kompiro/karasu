@@ -464,6 +464,23 @@ describe("compareTarballs", () => {
       expect(changedOf(duplicate, published)).toEqual(["package.json"]);
       expect(changedOf(`${published}\n`, published)).toEqual(["package.json"]);
     });
+
+    it("compares byte for byte a file that is not valid UTF-8", () => {
+      // A lenient decode reads both 0xFF and a literal U+FFFD as U+FFFD.
+      const withReplacement = Buffer.from(manifest({ description: "�" }));
+      const invalid = Buffer.from(withReplacement);
+      const at = invalid.indexOf(Buffer.from("�"));
+      const bytes = Buffer.concat([
+        invalid.subarray(0, at),
+        Buffer.from([0xff]),
+        invalid.subarray(at + 3),
+      ]);
+      const diff = compareTarballs(
+        new Map([["package.json", withReplacement]]),
+        new Map([["package.json", bytes]]),
+      );
+      expect(diff.changed).toEqual(["package.json"]);
+    });
   });
 });
 
