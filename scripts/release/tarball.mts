@@ -383,6 +383,55 @@ export function sameNoticesAcrossPlatforms(
 
 const NOTICE_FILE = /(^|\/)THIRD_PARTY_NOTICES\.md$/;
 
+// ------------------------------------------------------------------ package.json
+
+/**
+ * The maps `pnpm pack` rewrites `workspace:` entries in. It writes the entries
+ * it resolves at the end of the map, in an order that changes between runs of
+ * one commit (#3945), so the order of their keys is not part of the pack.
+ */
+const DEPENDENCY_MAPS = [
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "peerDependencies",
+  "peerDependenciesMeta",
+] as const;
+
+/**
+ * The root `package.json` with the keys of each dependency map sorted, or null
+ * when the text is not exactly `JSON.stringify(<parsed>, null, 2)`, the form
+ * `pnpm pack` writes. A duplicate key, other formatting or a key JavaScript
+ * reorders all leave the text out of that form, so it is compared byte for byte.
+ * Key order elsewhere still counts: `exports` and `imports` resolve their
+ * conditions in key order.
+ */
+function manifestWithSortedDependencies(text: string): string | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  if (JSON.stringify(parsed, null, 2) !== text) return null;
+  const manifest = parsed as Record<string, unknown>;
+  for (const field of DEPENDENCY_MAPS) {
+    const map = manifest[field];
+    if (map === null || typeof map !== "object" || Array.isArray(map)) continue;
+    manifest[field] = Object.fromEntries(
+      Object.entries(map).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    );
+  }
+  return JSON.stringify(manifest, null, 2);
+}
+
+/** Whether two root `package.json` files differ at most in the order of a dependency map's keys. */
+function sameManifestButDependencyOrder(a: string, b: string): boolean {
+  const sortedA = manifestWithSortedDependencies(a);
+  return sortedA !== null && sortedA === manifestWithSortedDependencies(b);
+}
+
 // ------------------------------------------------------------------ comparison
 
 export type TarballDifference = {
@@ -401,7 +450,10 @@ export const isSame = (diff: TarballDifference): boolean =>
  * Compares the files of `actual` (staged or published) with `expected` (packed
  * from the release commit). Notices files may differ only in which
  * platform-specific packages they name (`sameNoticesAcrossPlatforms`), the one
- * difference known to come from the machine that built the pack.
+ * difference known to come from the machine that built the pack. The root
+ * `package.json` may differ only in the order of a dependency map's keys, which
+ * `pnpm pack` does not keep from one run to the next
+ * (`sameManifestButDependencyOrder`).
  */
 export function compareTarballs(
   expected: TarballFiles,
@@ -411,7 +463,9 @@ export function compareTarballs(
   const same = (path: string, a: Buffer, b: Buffer): boolean =>
     a.equals(b) ||
     (NOTICE_FILE.test(path) &&
-      sameNoticesAcrossPlatforms(a.toString("utf8"), b.toString("utf8"), platform));
+      sameNoticesAcrossPlatforms(a.toString("utf8"), b.toString("utf8"), platform)) ||
+    (path === "package.json" &&
+      sameManifestButDependencyOrder(a.toString("utf8"), b.toString("utf8")));
   const missing = [...expected.keys()].filter((path) => !actual.has(path)).sort();
   const extra = [...actual.keys()].filter((path) => !expected.has(path)).sort();
   const changed = [...expected.keys()]
