@@ -295,6 +295,11 @@ provenance 付き（`testing-library/user-event`）。number input 1 つの form
   たとえば `vscode-extension-tester` 8.30.0 が入りうる）
 - head は `--match-head-commit` で固定し、マージの直前にもう一度 fetch して上の条件を確かめ直す。required check が green で、
   mergeStateStatus が `CLEAN` であることも前提にする
+- `--match-head-commit` が固定するのは PR の head だけで、main は固定しない。`main` の ruleset は PR に最新の main を
+  含めることを求めない（strict でない）ので、最後の fetch とマージの間に別の PR が lock を動かしても、git が conflict なく
+  合わせればマージは通る。これは事前の確認では防げないので、**マージのたびに事後に確かめる**: マージでできた main の commit の
+  `pnpm-lock.yaml` が PR の head の lock と同一であること（`git diff <PR の head> <マージの commit> -- pnpm-lock.yaml` が空）。
+  違えば次の PR に進まず、その main で `pnpm install --frozen-lockfile` を通し、増えた版を今回の 109 版と照合してから続ける
 - 差し替え PR 3 本は bot PR を全部入れた後に `origin/main` を merge して lock を作り直し、`--frozen-lockfile` が通ること、
   `--lockfile-only` で lock が動かないことを確かめる
 - 全部を入れた後の main で `pnpm install --frozen-lockfile` と docs-site のビルドをやり直す
