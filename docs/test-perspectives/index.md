@@ -238,6 +238,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-3240](TPL-3240-exact-pinned-dependency-installable-after-its-target.md) — 完全一致で依存するパッケージは、依存先がインストールできるようになってからインストールできるようにする (#3240) · unguarded 0/5
 - [TPL-3286](TPL-3286-merge-eligibility-judged-on-final-diff.md) — 人間を通らないマージを許す判定は、最終の差分で行い、どの規則にも当たらない入力を厳しい側に倒す (#3286, #3405, #3505, #3542) · partial 8/19, judgment 1
 - [TPL-3673](TPL-3673-privileged-workflow-treats-pr-as-data.md) — 書き込み権限を持つ workflow は、PR 由来のものをデータとして扱い、実行も信用もしない (#3673) · unguarded 0/3, judgment 2
+- [TPL-3945](TPL-3945-artifact-check-tolerates-only-known-build-variance.md) — 2 回のビルドの成果物を照合するときは、同じコミットでも変わる部分を洗い出し、その差だけを狭く許す (#3945) · unguarded 0/4, judgment 1
 
 ### adr-tooling
 
