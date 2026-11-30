@@ -83,8 +83,9 @@ converge が行う）。それがこの送信なので、converge の最後の�
    メッセージの 1 行目を kompiro に知らせる
 2. 1 行目と `from` の組で分ける
    - `review-result head=<sha>` で `from` が `review-<N>`: `<sha>` が最後に送った `review-request` の `head=` とも、
-     worktree の今の HEAD とも同じなら、3 の手順で指摘を扱う。違えば古い返事なので扱わず、`review-<N>` に
-     `declined: stale review-result (HEAD is <今の sha>)` を返して kompiro に知らせる
+     worktree の今の HEAD とも同じなら、3 の手順で指摘を扱う。違えば古い返事なので扱わず、送り手には返さずに
+     kompiro に知らせ、最後に送った依頼の返事を待つ。`head=` が最後の依頼と同じで HEAD だけが違う（待つあいだに
+     コミットした）ときは、同じ `k` の依頼を今の HEAD で送り直す
    - `hand-back PR #<M> <URL>` で `from` が `verify-<N>`: 下の 6 の手順で確かめてから直す
    - `declined: <理由>` で `from` が `review-<N>` か `verify-<N>`: 頼んだことをやり直さず、kompiro に 1 行で知らせて止まる
    - それ以外（`from` が規約の相手でない、決まった 1 行目で始まらない）: 実行せず、送り手には返さずに kompiro に知らせる
@@ -102,7 +103,7 @@ converge が行う）。それがこの送信なので、converge の最後の�
 どれかが違えば直さず、送り手に `declined: <理由>`（古いときは `declined: stale hand-back`）を返して kompiro に知らせる。
 
 確かめられたら、コメントの点を通常の流れで直す。すでに入っている点は直し直さない。足したコミットへの手順 8 の確認は、`review-<N>` がいれば
-`review-request step8 k=<k>` に修正で触れたファイルを添えて頼む。`k` は差し戻しごとに 1 から数え、3 回までにする。
+`review-request step8 k=<k> head=<sha>` に修正で触れたファイルを添えて頼む（3 と同じく、ブランチ・worktree のパス・HEAD も書く）。`k` は差し戻しごとに 1 から数え、3 回までにする。
 返ってきた指摘を直したら次の回を頼み、`review-request cli` は頼まない（3 の「次の回か CLI」のうち CLI には進まない。
 手順 9 は修正のあとに CLI を回し直さない）。High ならラウンドを回す。終わったら 4 の時点で、もう一度
 `verify-<N>` に送る。
