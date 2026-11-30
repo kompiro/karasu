@@ -383,6 +383,105 @@ describe("compareTarballs", () => {
       ).changed,
     ).toEqual([path]);
   });
+
+  // #3945: pnpm pack appends the entries it resolves from `workspace:` in an
+  // order that changes between runs. These are the two orders seen for
+  // karasu@0.11.0.
+  describe("the root package.json", () => {
+    const manifest = (fields: Record<string, unknown>) =>
+      JSON.stringify({ name: "karasu", version: "0.11.0", ...fields }, null, 2);
+    const published = manifest({
+      dependencies: { chokidar: "^5.0.0", yaml: "^2.9.1", "karasu-skills": "0.3.0" },
+      devDependencies: {
+        esbuild: "^0.28.2",
+        "@karasu-tools/i18n": "0.0.1",
+        "@karasu-tools/core": "0.5.0",
+      },
+    });
+    const changedOf = (a: string, b: string, path = "package.json") =>
+      compareTarballs(files({ [path]: a }), files({ [path]: b })).changed;
+
+    it("matches when only the order of a dependency map's keys differs", () => {
+      const packed = manifest({
+        dependencies: { "karasu-skills": "0.3.0", chokidar: "^5.0.0", yaml: "^2.9.1" },
+        devDependencies: {
+          esbuild: "^0.28.2",
+          "@karasu-tools/core": "0.5.0",
+          "@karasu-tools/i18n": "0.0.1",
+        },
+      });
+      expect(changedOf(packed, published)).toEqual([]);
+    });
+
+    it("still reports a changed dependency version", () => {
+      const packed = manifest({
+        dependencies: { chokidar: "^5.0.0", yaml: "^2.9.1", "karasu-skills": "0.3.1" },
+        devDependencies: {
+          esbuild: "^0.28.2",
+          "@karasu-tools/i18n": "0.0.1",
+          "@karasu-tools/core": "0.5.0",
+        },
+      });
+      expect(changedOf(packed, published)).toEqual(["package.json"]);
+    });
+
+    it("still reports an added dependency", () => {
+      const packed = manifest({
+        dependencies: {
+          chokidar: "^5.0.0",
+          yaml: "^2.9.1",
+          "karasu-skills": "0.3.0",
+          evil: "1.0.0",
+        },
+        devDependencies: {
+          esbuild: "^0.28.2",
+          "@karasu-tools/i18n": "0.0.1",
+          "@karasu-tools/core": "0.5.0",
+        },
+      });
+      expect(changedOf(packed, published)).toEqual(["package.json"]);
+    });
+
+    it("still reports key order outside the dependency maps", () => {
+      // `exports` resolves its conditions in key order.
+      const a = manifest({ exports: { ".": { import: "./a.js", default: "./b.js" } } });
+      const b = manifest({ exports: { ".": { default: "./b.js", import: "./a.js" } } });
+      expect(changedOf(a, b)).toEqual(["package.json"]);
+    });
+
+    it("compares a package.json below the root byte for byte", () => {
+      const a = manifest({ dependencies: { a: "1", b: "2" } });
+      const b = manifest({ dependencies: { b: "2", a: "1" } });
+      expect(changedOf(a, b, "dist/app/package.json")).toEqual(["dist/app/package.json"]);
+    });
+
+    it("compares byte for byte a file not in the form pnpm writes", () => {
+      // A duplicate key parses to the last value, so the two would look the same.
+      const duplicate = published.replace(
+        '"version": "0.11.0",',
+        '"version": "0.11.0",\n  "version": "0.11.0",',
+      );
+      expect(changedOf(duplicate, published)).toEqual(["package.json"]);
+      expect(changedOf(`${published}\n`, published)).toEqual(["package.json"]);
+    });
+
+    it("compares byte for byte a file that is not valid UTF-8", () => {
+      // A lenient decode reads both 0xFF and a literal U+FFFD as U+FFFD.
+      const withReplacement = Buffer.from(manifest({ description: "�" }));
+      const invalid = Buffer.from(withReplacement);
+      const at = invalid.indexOf(Buffer.from("�"));
+      const bytes = Buffer.concat([
+        invalid.subarray(0, at),
+        Buffer.from([0xff]),
+        invalid.subarray(at + 3),
+      ]);
+      const diff = compareTarballs(
+        new Map([["package.json", withReplacement]]),
+        new Map([["package.json", bytes]]),
+      );
+      expect(diff.changed).toEqual(["package.json"]);
+    });
+  });
 });
 
 describe("manifestDifferences", () => {
