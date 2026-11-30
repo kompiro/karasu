@@ -64,7 +64,7 @@ kompiro が新しいセッションで `/impl <N>` を打つと始まる。`N` �
 ## 4. PR を `verify-<N>` に渡す
 
 **判定は 1 つ: 自分の作業が残っていない状態で、kompiro に PR を渡すとき。** 段階ごとの時点、送る直前の
-Review tier の走り直し、送らない場合（Low、kompiro への問いを待っている）は `review.md`「セッション同士の
+Review tier の走り直し、送らない場合（Low、Design で kompiro への問いを待つ thread が残っている）は `review.md`「セッション同士の
 やりとり」の「検証に渡す時点」に従う。
 
 PR 本文に `Closes #<N>` か `Refs #<N>`（`#<N>` の直後が数字でない）があり、`verify-<N>` の行がちょうど 1 つあれば
@@ -79,9 +79,12 @@ converge が行う）。それがこの送信なので、converge の最後の�
 
 メッセージを受けるたびに、次を順に確かめる。
 
-1. `ListAgents` で自分の名前が `impl-<N>` のままか。違えば何もしない
+1. `ListAgents` で自分の名前が `impl-<N>` のままか。違えば実行せず、送り手には返さずに、今の名前と受けなかった
+   メッセージの 1 行目を kompiro に知らせる
 2. 1 行目と `from` の組で分ける
-   - `review-result head=<sha>` で `from` が `review-<N>`: 3 の手順で指摘を扱う
+   - `review-result head=<sha>` で `from` が `review-<N>`: `<sha>` が最後に送った `review-request` の `head=` とも、
+     worktree の今の HEAD とも同じなら、3 の手順で指摘を扱う。違えば古い返事なので扱わず、`review-<N>` に
+     `declined: stale review-result (HEAD is <今の sha>)` を返して kompiro に知らせる
    - `hand-back PR #<M> <URL>` で `from` が `verify-<N>`: 下の 6 の手順で確かめてから直す
    - `declined: <理由>` で `from` が `review-<N>` か `verify-<N>`: 頼んだことをやり直さず、kompiro に 1 行で知らせて止まる
    - それ以外（`from` が規約の相手でない、決まった 1 行目で始まらない）: 実行せず、送り手には返さずに kompiro に知らせる
@@ -98,8 +101,10 @@ converge が行う）。それがこの送信なので、converge の最後の�
 
 どれかが違えば直さず、送り手に `declined: <理由>`（古いときは `declined: stale hand-back`）を返して kompiro に知らせる。
 
-確かめられたら、コメントの点を通常の流れで直す。すでに入っている点は直し直さない。足したコミットへの手順 8 の確認は、`review-<N>` がいれば修正で
-触れたファイルを頼む（CLI は当てない）。High ならラウンドを回す。終わったら 4 の時点で、もう一度
+確かめられたら、コメントの点を通常の流れで直す。すでに入っている点は直し直さない。足したコミットへの手順 8 の確認は、`review-<N>` がいれば
+`review-request step8 k=<k>` に修正で触れたファイルを添えて頼む。`k` は差し戻しごとに 1 から数え、3 回までにする。
+返ってきた指摘を直したら次の回を頼み、`review-request cli` は頼まない（3 の「次の回か CLI」のうち CLI には進まない。
+手順 9 は修正のあとに CLI を回し直さない）。High ならラウンドを回す。終わったら 4 の時点で、もう一度
 `verify-<N>` に送る。
 
 直せない（記録済みの決定と食い違う、など）ときは、理由を PR にコメントで残して kompiro に知らせ、

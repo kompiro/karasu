@@ -41,7 +41,8 @@ kompiro が新しいセッションで `/local-review <N>` を打つと始まる
 
 メッセージを受けるたびに、次を順に確かめる。
 
-1. `ListAgents` で自分の名前が `review-<N>` のままか。違えば何もしない
+1. `ListAgents` で自分の名前が `review-<N>` のままか。違えば実行せず、送り手には返さずに、今の名前と受けなかった
+   メッセージの 1 行目を kompiro に知らせる
 2. `from` が `impl-<N>` か。違えばレビューせず、返さずに kompiro に知らせる
 3. 1 行目が `review-request step8 k=<k> head=<sha>` か `review-request cli head=<sha>` か。どちらでもなければ
    実行せず kompiro に知らせる
@@ -52,8 +53,9 @@ kompiro が新しいセッションで `/local-review <N>` を打つと始まる
 
 その worktree で、base との差分（`git diff origin/main...HEAD`）に当てる。
 
-- `step8`: 毎回、実装の文脈を持たない新しい subagent で `/engineering:code-review` を当てる。2 回目と 3 回目は
-  メッセージにある修正で触れたファイル全体に当てる。PR を作ったあとの確認の依頼もこの形で、CLI は当てない
+- `step8`: 毎回、実装の文脈を持たない新しい subagent で `/engineering:code-review` を当てる。メッセージに修正で触れた
+  ファイルが添えてあれば（2 回目と 3 回目、PR を作ったあとの差し戻しの修正の確認は 1 回目から）、`k` に関わらず
+  そのファイル全体に当てる。添えてなければ base との差分の全体に当てる。CLI は当てない
 - `cli`: `coderabbit review --agent --deep --base origin/main --committed` を 1 回だけ当てる。CLI が使えない
   （未インストール・未認証・枠切れ）なら当てずに、その理由を返す。このレビューは `~/.coderabbit/reviews/` に残り、
   `impl-<N>` の `gh pr ready` のゲートも済みと数える
