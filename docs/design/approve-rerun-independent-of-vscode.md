@@ -12,10 +12,10 @@
 
 `pnpm release:approve` は、承認したグループの次のグループを stage させるために、リリースコミットの `release.yml` の run を `gh run rerun <id>` で再実行し、`gh run watch --exit-status` で待つ（ADR-3240）。`gh run rerun` は全ジョブを再実行するので、`vscode` ジョブ（`vscode-release.yml` の `workflow_call`）も走る。
 
-2026-11-29 のトレイン（#3941、run 46426406240）で次のことが起きた。
+2026-11-29 のトレイン（#3941。run 46426406240 は 2026-11-30 に走った。時刻は UTC）で次のことが起きた。
 
-1. attempt 1（13:15）が 1 つ目のグループ（`karasu-skills@0.3.0` / `@karasu-tools/core@0.5.0`）を stage し、拡張 0.6.0 を Marketplace に公開して、タグ `karasu-vscode@0.6.0` を打った。
-2. 1 つ目のグループの承認の後、`release:approve` が run を再実行した（attempt 2、13:25）。`stage` ジョブは `karasu@0.11.0` を stage した。`vscode` ジョブの `Check the Marketplace`（`vsce show`）は、公開から約 8 分たってもまだ 0.6.0 を返さず `absent` と判定した。続く `vsce publish` は `karasu-tools.karasu-vscode v0.6.0 already exists` で失敗し、`close-train` も失敗して #3941 にコメントした。
+1. attempt 1（13:14 開始）が 1 つ目のグループ（`karasu-skills@0.3.0` / `@karasu-tools/core@0.5.0`）を stage し、拡張 0.6.0 を Marketplace に公開して（13:16:57）、タグ `karasu-vscode@0.6.0` を打った。
+2. 1 つ目のグループの承認の後、`release:approve` が run を再実行した（attempt 2、13:23 開始）。`stage` ジョブは `karasu@0.11.0` を stage した。`vscode` ジョブの `Check the Marketplace`（`vsce show`、13:25:33）は、公開から約 8 分たってもまだ 0.6.0 を返さず `absent` と判定した。続く `vsce publish` は `karasu-tools.karasu-vscode v0.6.0 already exists` で失敗し、`close-train` も失敗して #3941 にコメントした。
 3. run が失敗したので `gh run watch --exit-status` が失敗し、`release:approve` は 2 つ目のグループの手前で止まった。`karasu-skills@0.3.0` が npm にあるのに `karasu@0.11.0` は承認待ちのまま残った。`docs/release.md` の手順 6 が短くするよう求めている状態である（新しい skill は古い CLI では Step 0 で止まる）。
 
 人が「Re-run failed jobs」（attempt 3）を実行すると、Marketplace が 0.6.0 を返すようになっていたので公開を飛ばして通り、`release:approve` を実行し直して 2 つ目のグループを承認できた。
@@ -34,12 +34,13 @@
 | `release.yml` のジョブ | `pack` → `stage`（`needs: pack`）→ `vscode`（`needs: stage`、`if: !cancelled()`）→ `close-train`（`needs: [pack, stage, vscode]`） |
 | `approve.mts` `rerunRelease` | `gh run list --commit <sha> --limit 1` の run を `gh run rerun` し、attempt が増えるのを待って `gh run watch --exit-status` |
 | `vscode-release.yml` の公開の判定 | `vsce show` の結果を `train.mts marketplace-status` で `absent` / `stable` / それ以外に分け、`absent` だけ公開する。`vsce show` の失敗は失敗（TPL-2786） |
-| タグ `karasu-vscode@X.Y.Z` | `record` ジョブが、公開が成功したときだけ、ビルド元のコミットに打つ（ADR-2939）。既に同じコミットを指していれば何もしない。別のコミットを指していれば失敗する |
+| タグ `karasu-vscode@X.Y.Z` | `record` ジョブが、公開が成功したときだけ、ビルド元のコミットに打つ（ADR-2939）。タグが既に同じコミットを指していればタグは打ち直さない（GitHub Release は作り直す）。別のコミットを指していれば失敗する。タグを守る ruleset は無く（ruleset は既定ブランチの 1 本だけ）、`karasu-vscode@0.1.0`〜`0.2.0` は手で push された（ADR-2939 の決定 6）。`karasu-vscode@0.1.2` は版を設定したコミットとは別のコミットを指している |
 | checkout | `vscode-release.yml` の最初の checkout は `fetch-depth: 0` でタグも取る |
 
 ## 制約・前提
 
 - **ADR-2939 の決定を使う。** 「タグの存在を『公開できた』ことの記録にする。タグは公開の成功の後にしか打たないので、タグがあれば公開されている」。タグはこのパイプライン自身が、公開の成功の後で書く記録で、Marketplace の反映を待たない。
+- **タグは公開の後でこのパイプラインが打つ、という約束に頼る。** タグを守る ruleset は無いので、人が手でタグを打てば、案 2 はそれを公開済みとして扱い、Marketplace に無い版でもトレインが閉じうる。本設計はこの前提を受け入れ、タグを打てる主体を絞る ruleset は別の Issue の候補とする（本設計の範囲外）。
 - **ADR-2922 の D1 を保つ。** 拡張は npm に依存しない（`if: !cancelled()`）。Marketplace に stable として既にあれば公開しない。pre-release にしか無ければ失敗させる。`vsce show` が失敗したら飛ばさずに失敗させる（TPL-2786）。本設計はこの判定の前に、タグによる判定を 1 つ足すだけにする。
 - **ADR-3240 の承認の流れを保つ。** 次のグループは `release.yml` の run の再実行で stage する（stage は main だけを条件にした environment `npm` のジョブでしか行えない）。手元の照合、承認の順序、`release-confirm.yml` の起動は変えない。
 - **判定できないものを通過扱いにしない（TPL-2786）。** タグが別のコミットを指している、タグを読めない、`stage` ジョブの結果が読めない、のいずれも「問題なし」として先へ進めない。
@@ -50,7 +51,7 @@
 
 ### 案 1: `release:approve` は再実行した attempt の `stage` ジョブの結果で続けるかを決める（課題 A）
 
-`gh run watch` は `--exit-status` を付けずに run の終わりまで待つ。そのあと、新しい attempt のジョブ一覧から `Pack` と `Stage on npm` の結論を読み、両方が `success` なら次のグループの照合へ進む。どちらかが `success` でない、または読めなければ止まる。`vscode` / `close-train` の失敗は止めずに 1 行知らせる（`release.yml` の run を見て直すよう案内する）。
+再実行で始まった attempt（再実行の前の attempt の番号 + 1）を番号で指定してジョブ一覧を読み（`gh run view <id> --attempt <n> --json jobs`）、`Pack` と `Stage on npm` が終わるまで待つ。run 全体の終わりは待たない（`vscode` は concurrency の列で待ちうるので、`karasu-skills` と `karasu` の間を短くする手順 6 の要請に合わない）。両方の結論が `success` なら次のグループの照合へ進む。どちらかが `success` でない（skipped・cancelled を含む）、読めない、または待ち時間の上限を超えたら止まる。`vscode` と `close-train` の結果は見ない。それらの失敗は今までどおり `close-train` のコメントと run が知らせる。
 
 - 良い点: 承認が拡張の公開から独立する。拡張がどんな理由で落ちても npm の承認は続く。変更は `approve.mts` に閉じる。
 - 悪い点: これだけでは run は赤いまま残り、`close-train` が失敗のコメントを付け、`release-confirm.yml` は Issue を閉じない（拡張の成功を待つ）。人が「Re-run failed jobs」をする手間は残る。
@@ -60,11 +61,10 @@
 `Check the Marketplace` の前（stable のときだけ）に、タグ `karasu-vscode@<版>` を見る。
 
 - タグがビルド元のコミット（`steps.source.outputs.commit`）を指していれば、公開済みとして `publish=false` にし、notice を出す。`vsce show` は呼ばない。
-- タグが別のコミットを指していれば失敗する（同じ版を別のソースから出したことになる。`record` ジョブの検査と同じ）。
-- タグが無ければ、今までどおり `vsce show` で判定する。
+- タグが無い、または別のコミットを指していれば、タグでは決めず、今までどおり `vsce show` で判定する。別のコミットを指すタグは過去にある（`karasu-vscode@0.1.2`）。ここで失敗させると、版が動かないトレインまで新たに赤くなる。公開に進めば、今までどおり `record` ジョブがタグの食い違いで失敗する。
 
 - 良い点: 再実行がどの経路（`release:approve`、人の「Re-run all jobs」）でも公開をやり直さず、run が緑で終わる。判定の根拠がこのパイプライン自身の記録になり、Marketplace の反映の遅れに依存しない。ADR-2939 の「タグ = 公開の記録」をそのまま使う。
-- 悪い点: 公開には成功したがタグの push だけ失敗した attempt の直後に再実行すると、タグが無いので `vsce show` に戻り、遅れていれば同じ失敗になる。`docs/release.md` はタグの push の失敗を「Re-run failed jobs」で直すよう書いており（`record` だけが走る）、そのときは公開をやり直さない。
+- 悪い点: 公開には成功したがタグの push だけ失敗した attempt の直後に「Re-run all jobs」をすると、タグが無いので `vsce show` に戻り、遅れていれば同じ失敗になる。「Re-run failed jobs」なら、成功した公開のジョブは走らず `record` と後続だけが走るので、公開はやり直さない（`docs/release.md` の一般の手順「Re-run failed jobs で再実行する」）。手で打たれたタグを信じてしまう点は「制約・前提」に書いた。
 
 ### 案 3: `vsce publish` の「already exists」を飛ばす
 
@@ -93,7 +93,7 @@
 
 ## Related TPLs
 
-- [TPL-2786](../test-perspectives/TPL-2786-guard-failure-must-fail-the-run.md): タグが別のコミットを指す・読めない、`stage` ジョブの結論が読めない、をどれも通過扱いにしない
+- [TPL-2786](../test-perspectives/TPL-2786-guard-failure-must-fail-the-run.md): タグで決められないとき（無い・別のコミット）は、より厳しい `vsce show` の判定に戻し、通過扱いにしない。`Pack` / `Stage on npm` の結論が読めない・終わらないときは止まる
 - [TPL-3240](../test-perspectives/TPL-3240-exact-pinned-dependency-installable-after-its-target.md): 承認が依存元の手前で止まると、依存先だけが npm に載った状態が続く。案 1 はその時間を拡張の失敗から切り離す
 - 未 TPL 化: 「再実行で外部への副作用をやり直すかを、反映の遅れる外部の一覧で決めない。自分が成功の後で書いた記録で決める」。3-Yes（npm 以外の公開先を足すたびに起きうる / 構造的に再発する / 既存 TPL に無い）を満たすので、bug 由来の retrospective TPL として実装 PR で起こす
 
@@ -101,7 +101,7 @@
 
 **案 1 と案 2 を両方入れる。** Issue の期待（「次のグループの stage が拡張のジョブに依存しない」と「前の attempt が公開した stable を出し直さない」）はそれぞれ別の案でしか満たせない。
 
-- 案 2 で、今回の原因（反映の遅れ）による失敗そのものを無くし、run を緑で終わらせる。判定はテストできるように `train.mts` の関数（タグの指すコミットとビルド元のコミットから `published` / `absent` / `conflict` を返す）にし、workflow はその結果で分岐する。
+- 案 2 で、今回の原因（反映の遅れ）による失敗そのものを無くし、run を緑で終わらせる。判定はテストできるように `train.mts` の関数（タグの指すコミットとビルド元のコミットから「公開済み」か「`vsce show` で判定する」かを返す）にし、workflow はその結果で分岐する。
 - 案 1 で、拡張がほかの理由で落ちても npm の承認を止めない。止まらなかった拡張の失敗は、`close-train` のコメントと `release.yml` の run が知らせ、直し方は今までどおり「Re-run failed jobs」になる。
 - 案 3 は採らない（文言に依存し、stable / pre-release の判定を迂回しうる）。案 4 は採らない（ADR-2922 のジョブの並びを変え、課題 B は残る）。
 
@@ -109,6 +109,6 @@
 
 1. `scripts/release/train.mts`: タグによる判定の関数とテスト。
 2. `.github/workflows/vscode-release.yml`: stable の `Check the Marketplace` の前にタグを見る（コメントに ADR-2939 と #3944）。`scripts/release/vscode-release-workflow.test.ts` で、stable のときにタグの判定が `vsce show` より先にあることを確かめる。
-3. `scripts/release/approve.mts`: `rerunRelease` が新しい attempt の `Pack` と `Stage on npm` の結論で続けるかを決める。テストは `approve.test.ts`。
+3. `scripts/release/approve.mts`: `rerunRelease` が、番号で指定した新しい attempt の `Pack` と `Stage on npm` が終わるのを待ち、その結論で続けるかを決める。結論の判定は純粋な関数にして `approve.test.ts` で確かめる。
 4. `docs/release.md`: 手順 6（承認）と「VS Code 拡張のリリース」の手順 2 に、上の 2 つの振る舞いを書く。
 5. retrospective TPL（上の「未 TPL 化」）。
