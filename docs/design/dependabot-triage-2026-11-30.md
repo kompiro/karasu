@@ -9,6 +9,7 @@
   - VS Code floor の方針: [ADR-2562](../adr/2562-dependabot-triage-2026-08-17.md)、[ADR-2782](../adr/2782-vscode-floor-capped-by-extester.md)（ExTester の `vscode-max` を上限にする）、追随方針の見直し: [#3070](https://github.com/kompiro/karasu/issues/3070)
   - SDK の assumptions: [ADR-2671](../adr/2671-dependabot-triage-2026-08-31.md)（`^1.`）
   - `@babel/parser` の assumptions: ADR-3915（`^8.`）
+  - lint の bump に修正を同梱した前例: [ADR-2333](../adr/2333-dependabot-triage-2026-08-03.md)、[ADR-2773](../adr/2773-dependabot-triage-2026-09-08.md)（同梱を一度却下し「この却下は誤りだった」と記録）
   - 判定語彙: [ADR-2474](../adr/2474-dependabot-replacement-pr-vocabulary.md)
 
 ## 背景・課題
@@ -16,6 +17,12 @@
 2026-11-30（月）21:44–21:51 UTC に週次の Dependabot PR が 15 件起票された（npm 14 件、github-actions 1 件）。security update の
 起票は無い。open な security alert は #106（`minimatch`、GHSA-g3hv-75wg-m249、`>= 7.0.0, < 11.0.1`）の 1 件で、lock に残る
 `minimatch` 10.2.6 / 9.0.9 は今回の bump では動かないので、解消しない。
+
+alert にはまだなっていないが、`glob` の GHSA-3g3m-2fjr-6pw4（moderate、AbortSignal の取り消しが効かない）は
+`>= 9.0.0, < 13.0.7` と `>= 14.0.0, <= 14.0.1` の 2 つのレンジを持ち、lock の `glob` 13.0.6（`@vscode/test-cli`・`mocha@12`・
+`test-exclude` の下）と 10.5.0（`mocha@11` の下）は前者に入る。どれも dev / test の依存で、今回の bump では動かない（#3963 が
+`vscode-extension-tester` の下だけを 14.0.6 にする）。advisory は 11-30 に更新されたので、近く alert になる見込みで、そのとき
+`security-alert` の手順で扱う。
 
 13 件は CI green。red は 2 件で、どちらも bot が作れる diff だけでは CI を通せない:
 
@@ -78,7 +85,7 @@ bump 種別を問わず 15 件すべてで次を確かめた。15 件の merge-b
 | #3959 | `@anthropic-ai/sdk`                             | 1.9.0 → 1.13.0     | minor        | app（runtime）            | green | low    | 採用（そのままマージ）                      |
 | #3960 | `monaco-editor`                                 | 0.57.0 → 0.58.0    | minor（0.x） | app（runtime）            | green | low    | 採用（そのままマージ）                      |
 | #3961 | `@babel/parser`                                 | 8.1.2 → 8.1.3      | patch        | root（dev）               | green | low    | 採用（そのままマージ）                      |
-| #3962 | `oxlint`                                        | 1.94.0 → 1.95.0    | minor        | root（dev）               | red   | low    | **保留**（hooks の修正を Issue に起こす）   |
+| #3962 | `oxlint`                                        | 1.94.0 → 1.95.0    | minor        | root（dev）               | red   | low    | 採用（**差し替え PR**、11 件の修正を同梱）  |
 | #3963 | `vscode-extension-tester`                       | 8.28.1 → 8.29.0    | minor        | vscode-e2e（dev）         | green | low    | 採用（そのままマージ）                      |
 | #3964 | `@testing-library/user-event`                   | 14.6.12 → 14.6.13  | patch        | app（dev）                | green | low    | 採用（そのままマージ）                      |
 
@@ -90,12 +97,14 @@ bump 種別を問わず 15 件すべてで次を確かめた。15 件の merge-b
 ### #3950 `actions/create-github-app-token` 3.3.0 → 3.4.0
 
 `low-pr-merger.yml` の 1 箇所と `actions.lock`。lock の commit `f418cff3…` は upstream の tag `v3.4.0` が指す commit と一致する。
-v3.3.0 からの 7 commit は release-please の版上げ、upstream 自身の workflow の `setup-node` 6 → 7 / `stale` 10 → 11 の bump、
-`undici` の bump と `dist/` の再ビルドで、action の入力・出力は変わらない。
+v3.3.0 からの 7 commit は release-please の版上げ、upstream 自身の workflow の `setup-node` 6 → 7 / `stale` 10 → 11 /
+`git-auto-commit-action` 7.2.1 の bump、`undici` の bump 2 本と `dist/` の再ビルド、テストの snapshot から ANSI escape を除く修正で、
+action の入力・出力は変わらない。
 
 ### #3951 lsp group: `vscode-languageserver` / `vscode-languageclient` 11.0.0 → 11.0.1 ほか
 
-`vscode-languageserver-protocol` 3.18.6、`vscode-jsonrpc` 10.0.1、`vscode-languageserver-types` 3.18.6 が連動して動く。
+group の直接 bump は `vscode-languageserver` / `vscode-languageclient` 11.0.1 と `vscode-languageserver-protocol` 3.18.6 の 3 つで、
+`vscode-jsonrpc` 10.0.1、`vscode-languageserver-types` 3.18.6 が連動して動く。
 どれも `microsoft/vscode-languageserver-node` の同じ 1 リリースで、publisher（`microsoft1es`）、dependencies の名前、ファイル数は
 from 版と同じ。パターンの出現数も変わらない。`semver` の解決が 7.8.5 → 7.8.6 に動くが、これは `vscode-languageclient` の
 既存の依存先で、7.8.6 は既に lock にある版。
@@ -191,7 +200,10 @@ monaco は自前の ESM の `esm/external/@vscode/diff/dist/` に `api.js` と `
 同梱物に wasm は無い（changelog も「standalone editor では TypeScript の backend を使う」と書く）。npm の dependency として入る
 `@vscode/diff` パッケージは app のビルドからは参照されない。
 
-monaco の ESM が同梱する DOMPurify は 3.4.15 → 3.4.17 に上がる（#3954 の節）。パターンの出現数は全体に減り（ビルドの
+monaco 0.58.0 は npm の dependency として `dompurify: 3.4.17` を宣言し、override（`^3.4.18`）がそれを 3.5.0 に解決し直すので、
+#3960 は lock に `dompurify@3.5.0` を足す。app 自身の `dompurify` は 3.4.18 のままなので、#3960 だけを入れると lock に 3.4.18 と
+3.5.0 が並ぶ（#3954 の差し替え PR で 3.5.0 の 1 版に戻る）。monaco の ESM には `dompurify` の bare import が無く、同梱の
+DOMPurify を使うので、実害は無い。その同梱の DOMPurify は 3.4.15 → 3.4.17 に上がる（#3954 の節）。パターンの出現数は全体に減り（ビルドの
 作り直し）、新しい URL ホストは無い。CI の Playwright は green。
 
 ### #3961 `@babel/parser` 8.1.2 → 8.1.3
@@ -200,13 +212,13 @@ provenance 付き（`babel/babel`）。`@babel/types` / `@babel/helper-string-pa
 リリースの主な修正は transform plugin 側。ADR-3915 の assumption（`"@babel/parser": "^8.`）は成立する。Pages Functions の
 import の柵（`scripts/review/function-imports.ts`）のテストは Validate で green。
 
-### #3962 `oxlint` 1.94.0 → 1.95.0（保留を推奨）
+### #3962 `oxlint` 1.94.0 → 1.95.0（差し替え PR で採用）
 
 サプライチェーンの観点では low（provenance 付き、`oxc-project/oxc`、binding 19 版が連動、wrapper のパターンの出現数は同じ）。
 
 CI の失敗は lint の厳格化による。1.95.0 で `react/exhaustive-deps` が member expression 越しの setter や `as` で cast した
 `useState` を拾うようになり、react-compiler の検証が ESLint の抑止コメント（`/* eslint-disable react-hooks/exhaustive-deps */`）
-を無視するようになった（oxc #29655）。その結果 app の hooks で次が出る:
+を無視するようになった（oxc #29655）。その結果 app で次が出る（7 ファイルのうち 4 つは `hooks/`、3 つは component）:
 
 - error 2 件: `useResolvedCompareSource.ts:33`（effect の中で同期的に setState）、`useDebouncedCompile.ts:218`（render 中に
   `recompileCounter.current` を読む。effect の依存配列に ref の値を入れている）
@@ -214,12 +226,19 @@ CI の失敗は lint の厳格化による。1.95.0 で `react/exhaustive-deps` 
   `useHistoryNavigation.ts`（3 件）、`useViewSvg.ts`、`viewer/mount-viewer.tsx`、`MemoryModeApp.tsx`、`ServeModeApp.tsx` の
   依存配列
 
-直すには 7 ファイルの hooks の依存配列と effect の書き方を変える必要があり、app の挙動（再コンパイルのタイミング、履歴の
-ナビゲーション）に触れる。依存更新の差し替え PR に混ぜると、レビューの焦点が「bump が安全か」から「hooks の書き換えが正しいか」
-に移る。そこで**今回は保留し、11 件の修正を Issue に起こして、その修正 PR で oxlint を 1.95 以降に上げる**ことを推奨する。
-#3962 は open のまま残す（Dependabot は新しい版が出れば同じ PR を更新する）。`@dependabot ignore` は設定しない。
+直すには 7 ファイルの依存配列と effect の書き方を変える必要があり、app の挙動（再コンパイルのタイミング、履歴の
+ナビゲーション）に触れる。
 
-代案は、11 件の修正と bump を 1 本の差し替え PR にして今回のバッチで入れること（下記「未解決の問い」）。
+この形は前例がある。ADR-2333 は lint / format の bump で出た修正を bump と同じコミットに載せる差し替え PR にした。ADR-2773 は
+oxlint 1.76 の bump で「ツールチェーンの bump と React 実装の変更が同じ diff に混ざる」ことを理由に同梱を一度却下し、
+実装に着手してから「この却下は誤りだった」と記録して差し替え PR（#2784）に切り替えた。そこで**#3962 を close し、11 件の修正と
+bump を 1 コミットにした差し替え PR で入れる**ことを推奨する。`@dependabot ignore` は設定しない。修正が app の挙動に触れるので、
+この差し替え PR は依存更新の PR の中でも app のテスト・E2E を確かめてからマージする。
+
+ADR-2773 で同梱が強制になった理由は、oxlint の設定（`.oxlintrc.json`）を新しい版でしか通らない形に変える必要があったことだった。
+今回は設定を変えずに済む見込みで、その場合は修正だけを先に別 PR で入れ（1.94 の lint も通る）、その後 #3962 をそのままマージする
+順序も取れる。これを代案とする（下記「未解決の問い」）。今回は保留しない。保留すると、次の oxlint の bump でも同じ 11 件で
+落ちるだけで、判断を先送りするにすぎない。
 
 ### #3963 `vscode-extension-tester` 8.28.1 → 8.29.0
 
@@ -236,14 +255,15 @@ ExTester の `vscode-min` を下回り、floor の版では E2E が走らなく�
 transitive で動くもの:
 
 - `glob` 13.0.6 → 14.0.6、`minimatch` 11.0.9（新しい版）、`path-scurry` 3.0.0、`tar` 7.5.23: isaacs のパッケージで、`glob` /
-  `minimatch` / `tar` は今回から trusted publishing。`glob` 14.0.6 は GHSA-3g3m-2fjr-6pw4（`>= 14.0.0, <= 14.0.1`）の修正版より新しく、
+  `minimatch` / `tar` は今回から trusted publishing。`glob` 14.0.6 は GHSA-3g3m-2fjr-6pw4 のどちらのレンジの外にもあり（lock に残る
+  13.0.6 / 10.5.0 は「背景・課題」）、
   `minimatch` 11.0.9 は GHSA-g3hv-75wg-m249（alert #106）の範囲の外
 - **`@isaacs/nonrecursive-glob-match` 1.1.0（新しいパッケージ名）**: `minimatch` 11.x が新たに依存する、ReDoS を避けた 1 path
   segment 用の glob matcher。npm での初版は 2026-10-26 と若く、単独 maintainer（`isaacs`）・provenance なし・package.json に
   `repository` が無い。一方で、GitHub の `isaacs/nonrecursive-glob-match` が 2026-03 から存在し、`minimatch` の `v11.0.9` の tag の
   `package.json` がこのパッケージを `^1.1.0` で宣言しており、その `minimatch` は `isaacs/minimatch` の release workflow から
-  provenance 付きで出ている。tarball は `dist/`（commonjs / esm）と `src/` の TypeScript だけで、dependencies も lifecycle script も
-  無く、`child_process` / `eval` / ネットワークの参照も無い。入るのは vscode-e2e の dev 依存の下だけ
+  provenance 付きで出ている。tarball は `dist/`（commonjs / esm）と `src/` の TypeScript だけで、dependencies は無い。lifecycle script は
+  `prepare`（`tshy && bash scripts/build.sh`）だけで、registry install では走らない。JS に`child_process` / `eval` / ネットワークの参照は無い。入るのは vscode-e2e の dev 依存の下だけ
 - `js-yaml` 5.4.3 → 5.5.0 と `argparse` 3.0.4（`vitaly`）: `js-yaml@5` は override（`js-yaml@4` だけ）の対象外。`fromCharCode` の
   増加は YAML の escape の処理
 - `selenium-webdriver` 4.49.0 → 4.54.0、`@redhat-developer/page-objects` / `locators` 1.26.0、`got` 16.2.0、`ws` 8.23.0、
@@ -258,27 +278,31 @@ provenance 付き（`testing-library/user-event`）。number input 1 つの form
 ## 現時点の方針
 
 1. **そのままマージ（12 件）**: #3950・#3951・#3952・#3953・#3955・#3957・#3958・#3959・#3960・#3961・#3963・#3964
-2. **差し替え PR で採用（2 件）**:
+2. **差し替え PR で採用（3 件）**:
    - #3954 → `dompurify` を `^3.5.0` に上げ、`pnpm-workspace.yaml` の override の floor も `^3.5.0` に上げる
    - #3956 → `knip` を `^6.48.0` に上げ、`knip.json` の `ignoreBinaries` から `fc-list` を外す
-3. **保留（1 件）**: #3962 は open のまま残し、hooks の 11 件の修正を Issue に起こす。その修正 PR で oxlint を上げる
+   - #3962 → `oxlint` を `^1.95.0` に上げ、app の 7 ファイルの 11 件を直す
 
 ### マージの手順
 
-前回（ADR-3870・ADR-3915）の教訓に従う:
+前回（ADR-3870・ADR-3915）の教訓に従い、ADR-3915 が実際に使った条件で 1 本ずつマージする:
 
-- lock を触る PR は 1 本ずつマージし、次の PR は `@dependabot rebase` の後、merge-base が main と一致し CI が green であることを
-  確かめてからマージする
-- Dependabot の rebase は版を解決し直す。rebase 後の lock の新しいキーを今回分析した版の集合と比べ、集合の外の版が入ったら
-  マージを止め、同じ手順で分析し直して kompiro に確認する（12-01 以降に cooldown を抜ける版、たとえば
-  `vscode-extension-tester` 8.30.0 が入りうる）
-- 差し替え PR 2 本は bot PR を全部入れた後に `origin/main` を merge して lock を作り直し、`--frozen-lockfile` が通ることを
-  確かめる
+- **マージの条件**: PR の merge-base と、その時点の `origin/main`（毎回 `git fetch` した後）とで、`pnpm-lock.yaml`・
+  `pnpm-workspace.yaml`・ルートと `packages/*` の `package.json` が同一であること。squash は PR の lock をそのまま main に置くので、
+  同一なら分析した lock が main に入る。違えば `@dependabot rebase` を頼み、新しい head の CI を待つ
+- **版の照合**: Dependabot の rebase は版を解決し直す。新しい head が main の lock に無い版を足すとき、それが今回分析した 109 版の
+  内側にあること。外側の版があればマージを止め、同じ手順で分析し直して kompiro に確認する（12-01 以降に cooldown を抜ける版、
+  たとえば `vscode-extension-tester` 8.30.0 が入りうる）
+- head は `--match-head-commit` で固定し、マージの直前にもう一度 fetch して上の条件を確かめ直す。required check が green で、
+  mergeStateStatus が `CLEAN` であることも前提にする
+- 差し替え PR 3 本は bot PR を全部入れた後に `origin/main` を merge して lock を作り直し、`--frozen-lockfile` が通ること、
+  `--lockfile-only` で lock が動かないことを確かめる
 - 全部を入れた後の main で `pnpm install --frozen-lockfile` と docs-site のビルドをやり直す
 
 ## 未解決の問い
 
-- **#3962 `oxlint` の扱い**: 推奨は保留（hooks の修正を Issue に起こし、その修正 PR で上げる）。代案は 11 件の修正と bump を
-  1 本の差し替え PR にして今回入れること。どちらにするかは kompiro の判断を仰ぐ
+- **#3962 `oxlint` の扱い**: 推奨は前例（ADR-2333・ADR-2773）どおり、11 件の修正と bump を 1 本の差し替え PR にして今回入れること。
+  代案は修正だけを先に入れ、その後 #3962 をそのままマージすること（設定を変えずに済む今回は取れる）。どちらにするかは kompiro の
+  判断を仰ぐ
 - **#3963 で ExTester の E2E が 1.147 で走るようになる件**: floor（1.140）の版では E2E が走らなくなる。今回の bump は採用し、
   floor の扱いは #3070 で決める、という切り分けでよいか
