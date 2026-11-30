@@ -81,7 +81,7 @@ M11 を行う。PR の上の差し戻し（M7〜M10）は、PR の往復の上�
 - [ ] M6: `impl-<N>` が PR を渡すと、待機中の `verify-<N>` が `/pr-verify` を始める
 - [ ] M7: `fix` の判定で、PR に `Hand-back by /pr-verify` のコメントが付き、`impl-<N>` に URL が届く。コメントの前後で
   `.claude/skills/pr-verify/scripts/gate.sh` の `coderabbit.bodyFindingIds` が変わらない
-- [ ] M8: `impl-<N>` が直して返したメッセージで、`verify-<N>` が `/pr-verify` をやり直し、`Hand-back` に挙げた点を確かめる
+- [ ] M8: `impl-<N>` が直して返したメッセージで、`verify-<N>` が `/pr-verify` をやり直し、`Hand-back` に挙げた点を、同じ回の `Decisions by kompiro` の `[change]` の答えとして確かめる
 - [ ] M9: kompiro が `verify-<N>` で `/pr-verify` を直接打っても、差し戻しが `impl-<N>` に届く
 - [ ] M10: `from` が規約の相手でないメッセージ（自動の名前のセッションから送る）を、受け手は実行せず kompiro に知らせる
 - [ ] M11: 使い捨ての draft PR に `Hand-back` のコメントが 3 件あるとき、`verify-<N>` は送らずに依頼文を kompiro に渡す
