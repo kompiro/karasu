@@ -30,7 +30,7 @@ draft を経ずに作る Low の ADR の PR でも CLI が使えなければ、`
 ### リスク段階
 
 **到達状態**: どの PR にも段階のラベル（`risk: low` / `risk: design` / `risk: medium` / `risk: high`）が付き、
-required check「Review tier」が通っている。この check は、ラベルが変更から判定した段階より低い PR、Low でないのに
+check「Review tier」が通っている（ruleset の required check ではない。#3364）。この check は、ラベルが変更から判定した段階より低い PR、Low でないのに
 auto-merge が有効な PR、High 以外でローカルレビューの記録が無いか HEAD を覆っていない PR を落とす。ラベルの無い PR は
 High として扱う。
 
@@ -45,7 +45,7 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
 
 | 段階 | 変更したもの | PR での CodeRabbit | 通す条件 |
 | --- | --- | --- | --- |
-| Low | `docs/test-perspectives/**` の Markdown・新しいテストファイル（既存のテストファイルの変更は Medium）、新しい ADR、ADR の昇格（Design Doc の削除、リンクの張り替え、ADR へのリンクの追加）、既存 ADR の frontmatter、ADR の生成物と TPL の索引だけを変える再生成 PR | 回さない | 記録と CI が通れば auto-merge（再生成 PR は記録なしで、スクリプトが REST でマージする） |
+| Low | `docs/test-perspectives/**` の Markdown・新しいテストファイル（既存のテストファイルの変更は Medium）、新しい ADR、ADR の昇格（Design Doc の削除、リンクの張り替え、ADR へのリンクの追加）、既存 ADR の frontmatter、ADR の生成物と TPL の索引だけを変える再生成 PR | 回さない | 記録と CI が通れば Low PR merger がマージする（再生成 PR は記録なしで、スクリプトが REST でマージする） |
 | Design | `docs/design/**` | ready の直後に 1 回だけ。ゲートにしない | 記録と人間のレビュー |
 | Medium | ほかのすべて（`packages/*`・`docs/acceptance/**`・`docs/guide/**`・`examples/**`・既存 ADR の本文など） | 回さない | 記録と、人間の判断。描画やレイアウトが変わる PR（`rendering-change` ラベル、下）は人間が preview で動作を確かめる |
 | High | workflow・release・依存の変更・`docs/spec/**`・`docs/concepts*.md`・`docs/process.md`・`docs/process/**`・`.claude/rules/**`・`.coderabbit.yaml`・レビューの仕組み（`scripts/review/**`・`scripts/coderabbit/**`・`scripts/render-equivalence/**`・`.claude/skills/**` など）・セキュリティの境界（下）・言語の挙動（下） | Critical / Major の未対応が無くなるまで回す（再レビューは 3 回まで） | 人間が High のファイルと `## For Reviewers` 節を読む。合意済みの Design Doc が裏付ける PR は、節と、summary が並べるファイル（セキュリティの境界と、決定・言語の挙動のパスの外の High のファイル）を読む（下の「High の PR で人間が読むもの」）。決定のパスのファイルは、差分が裏付けの Design Doc に載せた文面とちょうど一致すれば Medium に数える（下の「Design Doc に載せた仕様の文面」） |
@@ -79,12 +79,14 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
 - **段階のラベルは draft のうちに付ける。** CodeRabbit は `risk: high` / `risk: design` の付いた PR だけを、draft を
   外れたときにレビューする。ラベルを上げるのはよい（人間が CodeRabbit に見せたいと判断した PR など）。ready の後に
   `risk: high` へ上げた PR でレビューが始まらなければ、`@coderabbitai full review` を投げる。Low の ADR の PR だけは
-  draft を経ずに作るので、`gh pr create --label` で付ける（`.claude/rules/adr.md`「ADR PR の auto-merge」）
-- **Low の auto-merge は「PR のマージはユーザー確認を経る」という既定運用への例外である。** 条件は Review tier を含む
-  CI が通ること。有効にした後に変更を足すなら、先に `gh pr merge <n> --disable-auto` で解く。Low 以外では auto-merge を
-  使わない。CI の途中で有効にすれば Review tier が落とすが、CI が通った後に有効にした PR はそのままマージされ、check では
-  止められない。#3698 が open のあいだは、有効にせず（有効なら解き）、Low PR merger のマージを待って結果を #3698 に書く
-  （`.claude/rules/adr.md`「#3698 が open のあいだは、`--auto` を打たずに Low PR merger を待つ（一時）」）
+  draft を経ずに作るので、`gh pr create --label` で付ける（`.claude/rules/adr.md`「ADR PR のマージ（Low PR merger）」）
+- **Low の PR を Low PR merger がマージするのは「PR のマージはユーザー確認を経る」という既定運用への例外である。**
+  `.github/workflows/low-pr-merger.yml` が `main` に固定したコードで `risk: low` の PR を読み、段階と記録を `main` の
+  分類器で判定し直し、ruleset の required check が通った head の SHA を固定して GitHub App の名義でマージする。
+  `risk: low` を付けて PR を作ることがマージの依頼になり、Claude は `gh pr merge` を打たない（`--auto` も使わない）。
+  マージを待つ手順と、PR を作った後に差分を足すときの扱いは `.claude/rules/adr.md`「ADR PR のマージ（Low PR merger）」。
+  Low 以外の PR は人間がマージし、auto-merge は使わない。native の auto-merge は ruleset の required check しか待たず、
+  Review tier はその中に無いので、Review tier が auto-merge の有効な PR を落としてもマージは止まらない
 - `skip-coderabbit` ラベルと本文の ignore コマンドは使わない。Medium 以下には CodeRabbit が走らないので、外す必要がない
 - 仕組みと却下した案は [ADR-3286](../adr/3286-risk-based-review-tiers.md)
 
@@ -257,3 +259,58 @@ gh pr edit <n> --body-file <本文ファイル>
   `risk: medium` に上げる
 - 記録を作れない事情（人間が手で作った PR など）は `Waived: <理由>` と書く
 - 記録は自己申告で、check が見るのは形式と、記録が HEAD を覆っているかだけである
+
+### セッション同士のやりとり
+
+**到達状態**: Issue の実装・ローカルレビュー・検証を別々の Claude Code のセッションで動かすとき、依頼と差し戻しは
+セッション間のメッセージ（`ListAgents` で宛先を確かめ、`SendMessage` で送る）で届き、kompiro は文を運ばない。依頼の
+中身と往復の回数は PR に残り、メッセージは相手を起こす合図にだけ使う（TPL-3920）。役割のセッションがいなければ、
+ここまでの手順のとおりに進める。
+
+- **名前と起動**：セッションの名前は `impl-<N>`・`review-<N>`・`verify-<N>`（`N` は作業の起点の Issue）。kompiro が新しい
+  セッションで起動スキル（`.claude/skills/` の `/impl <N>`・`/local-review <N>`・`/verify <N>`）を打つと、
+  `.claude/settings.json` の UserPromptSubmit の hook が名前を付ける。起動スキルは `ListAgents` の 1 行目で自分の名前を
+  確かめ、規約の名前でなければ送らずにここまでの手順で進む（hook が効かなければ kompiro に `/rename <役割>-<N>` を
+  頼む）。名前が規約に合わないセッションは送らず、受けた依頼も実行しない
+- **宛先**：送る直前に `ListAgents` で確かめ、その名前の行がちょうど 1 つあるときだけ送る。行が無い、2 つある、送信が
+  失敗した、のどれかなら、ここまでの手順で進める。送ったセッションは毎回 kompiro に、何をどこへ送ったかを 1 行で知らせる
+- **メッセージの種類**：1 行目で決まり、受け手は種類ごとに決めたことだけをする。ほかの 1 行目のメッセージは実行せず、
+  kompiro に知らせる
+
+  | 1 行目 | 送り手 → 受け手 | 受け手がすること |
+  | --- | --- | --- |
+  | `review-request step8 k=<k> head=<sha>` | `impl-<N>` → `review-<N>` | 手順 8 の k 回目を当てて返す |
+  | `review-request cli head=<sha>` | `impl-<N>` → `review-<N>` | 手順 9 の CLI を当てて返す |
+  | `review-result head=<sha>` | `review-<N>` → `impl-<N>` | 指摘を扱う |
+  | `ready-for-verify PR #<M> head=<sha>` | `impl-<N>` → `verify-<N>` | `/pr-verify <M>` を始める |
+  | `hand-back PR #<M> <コメントの URL>` | `verify-<N>` → `impl-<N>` | コメントの点を直す |
+  | `declined: <理由>` | どれからでも、依頼の送り手へ | 何もせず、kompiro に知らせて止まる |
+
+- **受け取ったとき**：受けるたびに自分の名前を確かめ直す。`from` が規約の相手でなければ実行せず、送り手には返さずに
+  kompiro に知らせる。状態はメッセージの文ではなく git と PR から読み直し、HEAD や作業ブランチが食い違えば作業せずに
+  `declined: <理由>` を返す。`declined` を受けたセッションは依頼をやり直さない。相手が待機状態になったことは、作業を
+  終えた合図にしない（`notify_when_idle` は使わない）
+- **ローカルレビュー**：`impl-<N>` は手順 8 の各回を、手順 8 を終えてから手順 9 の CLI を、`review-<N>` に頼む（ブランチ・
+  worktree・HEAD を書く）。返事を待つあいだはブランチにコミットしない。`review-<N>` はその worktree で、手順 8 の回には
+  毎回新しい subagent で `/engineering:code-review` を、CLI には `coderabbit review --agent --deep --base origin/main --committed`
+  を当てる。`review-result` には、`{reviewer, sev, where, finding}` の配列、レビューしたコミット、CLI を当てたか（当てなかった
+  なら理由）を入れる。`review-<N>` はファイルを書き換えず、対応も決めない。`review-<N>` が当てた CLI のレビューは
+  `~/.coderabbit/reviews/` に残り、`impl-<N>` の `gh pr ready` のゲートも済みと数える。対応と記録（上の「ローカル
+  レビューの記録」）、回数の上限、Design Doc との照合、`/security-review` は `impl-<N>` が持つ。CLI を当てられなかった
+  理由が返れば、ready は `KARASU_LOCAL_REVIEW_SKIPPED=<理由>` を付けて実行する
+- **検証に渡す時点**：`impl-<N>` の作業が残っていない状態で kompiro に PR を渡すとき、`verify-<N>` に `ready-for-verify` を
+  送る。送る直前に Review tier を走り直させ、終わるのを待つ。High は `/coderabbit-converge` が「人間に渡せる」で終わる
+  とき、Medium は `docs/process.md` の手順 12（CI）と 14（手動検証）を終えたとき、Design はさらに CodeRabbit のレビューに
+  答え終え、kompiro への問いを待つ thread が残っていないとき。Low は送らない。`verify-<N>` は `ready-for-verify` を
+  受けたら `/pr-verify` を始める
+- **差し戻し**：`/pr-verify` が依頼文を kompiro に渡して終わるところで、PR がマージされておらず、PR 本文に `Closes #<N>` か
+  `Refs #<N>`（`N` は自分の名前の `N`）があり、`impl-<N>` がいれば、依頼を PR に 1 行目が
+  `Hand-back by /pr-verify head=<sha>:` のコメントで残し、その URL を `hand-back` で送る。コメントは kompiro のアカウントで
+  書かれ、ほかの処理が読むので、`cr-comment:v1:` で始まる文字列（CodeRabbit の指摘が答え済みに数えられる）も
+  `@coderabbitai`（CodeRabbit がレビューを始める）も書かない。`impl-<N>` は、コメントの作者が kompiro で、PR の head の
+  リポジトリが `kompiro/karasu`、head のブランチが自分の作業ブランチであることを確かめて直し、足したコミットの手順 8 の
+  確認を `review-<N>` に頼み、上の時点でまた送る。直せなければ理由を PR に残して kompiro に知らせる
+- **往復の上限**：PR にある、作者が kompiro の `Hand-back by /pr-verify` のコメントが 3 件に達したら送らず、依頼文を
+  kompiro に渡す。HEAD が変わらない差し戻しも 1 件と数える
+- **前提の設定**：どのセッションも auto mode で動かし（`bypassPermissions` にしない）、Claude Code の設定
+  `crossSessionInbound` を `accept` にする
