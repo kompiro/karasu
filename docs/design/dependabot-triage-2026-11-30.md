@@ -9,7 +9,7 @@
   - VS Code floor の方針: [ADR-2562](../adr/2562-dependabot-triage-2026-08-17.md)、[ADR-2782](../adr/2782-vscode-floor-capped-by-extester.md)（ExTester の `vscode-max` を上限にする）、追随方針の見直し: [#3070](https://github.com/kompiro/karasu/issues/3070)
   - SDK の assumptions: [ADR-2671](../adr/2671-dependabot-triage-2026-08-31.md)（`^1.`）
   - `@babel/parser` の assumptions: ADR-3915（`^8.`）
-  - lint の bump に修正を同梱した前例: [ADR-2333](../adr/2333-dependabot-triage-2026-08-03.md)、[ADR-2773](../adr/2773-dependabot-triage-2026-09-08.md)（同梱を一度却下し「この却下は誤りだった」と記録）
+  - lint の bump に修正を同梱した前例: [ADR-2333](../adr/2333-dependabot-triage-2026-08-04.md)、[ADR-2773](../adr/2773-dependabot-triage-2026-09-08.md)（同梱を一度却下し「この却下は誤りだった」と記録）
   - 判定語彙: [ADR-2474](../adr/2474-dependabot-replacement-pr-vocabulary.md)
 
 ## 背景・課題
@@ -281,7 +281,7 @@ provenance 付き（`testing-library/user-event`）。number input 1 つの form
 2. **差し替え PR で採用（3 件）**:
    - #3954 → `dompurify` を `^3.5.0` に上げ、`pnpm-workspace.yaml` の override の floor も `^3.5.0` に上げる
    - #3956 → `knip` を `^6.48.0` に上げ、`knip.json` の `ignoreBinaries` から `fc-list` を外す
-   - #3962 → `oxlint` を `^1.95.0` に上げ、app の 7 ファイルの 11 件を直す
+   - #3962 → `oxlint` を `1.95.0`（exact pin のまま）に上げ、app の 7 ファイルの 11 件を直す
 
 ### マージの手順
 
