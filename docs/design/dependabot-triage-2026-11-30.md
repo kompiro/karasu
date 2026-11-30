@@ -39,6 +39,7 @@ bump 種別を問わず 15 件すべてで次を確かめた。15 件の merge-b
   - `@isaacs/nonrecursive-glob-match` 1.1.0（#3963 `vscode-extension-tester` → `glob` 14 → `minimatch` 11）
 
   どちらも個別に調べた（各 PR の節）。意図した bump 以外に解決が動いたものは各 PR の節に書いた。
+
 - **publisher / provenance**: 直接 bump の to 版と、動いた transitive の to 版を registry で from 版と比べた。provenance 付きの
   ものは、attestation が指す workflow の repo が upstream の repo であることを全件開いて確かめた（`vitest-dev/vitest`、
   `tinylibs/tinybench`、`dcastil/tailwind-merge`、`oxc-project/oxc`、`withastro/astro`、`rolldown/rolldown`、`nodejs/undici`、
@@ -63,23 +64,23 @@ bump 種別を問わず 15 件すべてで次を確かめた。15 件の merge-b
 
 ## 一覧
 
-| PR    | 依存                                    | from → to            | 種別  | 対象                     | CI    | リスク | 推奨                              |
-| ----- | --------------------------------------- | -------------------- | ----- | ------------------------ | ----- | ------ | --------------------------------- |
-| #3950 | `actions/create-github-app-token`       | 3.3.0 → 3.4.0        | minor | workflow（low-pr-merger） | green | low    | 採用（そのままマージ）            |
-| #3951 | lsp group（`vscode-languageserver` 他）  | 11.0.0 → 11.0.1 他   | patch | lsp / vscode（runtime）   | green | low    | 採用（そのままマージ）            |
-| #3952 | vitest group（`vitest`、`@vitest/coverage-v8`） | 5.1.0 → 5.1.1 | patch | 全 package（dev）         | green | low    | 採用（そのままマージ）            |
-| #3953 | `tailwind-merge`                        | 3.7.0 → 3.7.1        | patch | app（runtime）            | green | low    | 採用（そのままマージ）            |
-| #3954 | `dompurify`                             | 3.4.18 → 3.5.0       | minor | app（runtime）            | green | low    | 採用（**差し替え PR**、floor も上げる） |
-| #3955 | `oxfmt`                                 | 0.79.0 → 0.80.0      | minor | root（dev）               | green | low    | 採用（そのままマージ）            |
-| #3956 | `knip`                                  | 6.45.1 → 6.48.0      | minor | root（dev）               | red   | low    | 採用（**差し替え PR**、`knip.json` も直す） |
-| #3957 | `astro`                                 | 7.4.12 → 7.4.13      | patch | docs-site（dev）          | green | low    | 採用（そのままマージ）            |
-| #3958 | `lucide-react`                          | 1.76.0 → 1.78.0      | minor | app（runtime）            | green | low    | 採用（そのままマージ）            |
-| #3959 | `@anthropic-ai/sdk`                     | 1.9.0 → 1.13.0       | minor | app（runtime）            | green | low    | 採用（そのままマージ）            |
-| #3960 | `monaco-editor`                         | 0.57.0 → 0.58.0      | minor（0.x） | app（runtime）     | green | low    | 採用（そのままマージ）            |
-| #3961 | `@babel/parser`                         | 8.1.2 → 8.1.3        | patch | root（dev）               | green | low    | 採用（そのままマージ）            |
-| #3962 | `oxlint`                                | 1.94.0 → 1.95.0      | minor | root（dev）               | red   | low    | **保留**（hooks の修正を Issue に起こす） |
-| #3963 | `vscode-extension-tester`               | 8.28.1 → 8.29.0      | minor | vscode-e2e（dev）         | green | low    | 採用（そのままマージ）            |
-| #3964 | `@testing-library/user-event`           | 14.6.12 → 14.6.13    | patch | app（dev）                | green | low    | 採用（そのままマージ）            |
+| PR    | 依存                                            | from → to          | 種別         | 対象                      | CI    | リスク | 推奨                                        |
+| ----- | ----------------------------------------------- | ------------------ | ------------ | ------------------------- | ----- | ------ | ------------------------------------------- |
+| #3950 | `actions/create-github-app-token`               | 3.3.0 → 3.4.0      | minor        | workflow（low-pr-merger） | green | low    | 採用（そのままマージ）                      |
+| #3951 | lsp group（`vscode-languageserver` 他）         | 11.0.0 → 11.0.1 他 | patch        | lsp / vscode（runtime）   | green | low    | 採用（そのままマージ）                      |
+| #3952 | vitest group（`vitest`、`@vitest/coverage-v8`） | 5.1.0 → 5.1.1      | patch        | 全 package（dev）         | green | low    | 採用（そのままマージ）                      |
+| #3953 | `tailwind-merge`                                | 3.7.0 → 3.7.1      | patch        | app（runtime）            | green | low    | 採用（そのままマージ）                      |
+| #3954 | `dompurify`                                     | 3.4.18 → 3.5.0     | minor        | app（runtime）            | green | low    | 採用（**差し替え PR**、floor も上げる）     |
+| #3955 | `oxfmt`                                         | 0.79.0 → 0.80.0    | minor        | root（dev）               | green | low    | 採用（そのままマージ）                      |
+| #3956 | `knip`                                          | 6.45.1 → 6.48.0    | minor        | root（dev）               | red   | low    | 採用（**差し替え PR**、`knip.json` も直す） |
+| #3957 | `astro`                                         | 7.4.12 → 7.4.13    | patch        | docs-site（dev）          | green | low    | 採用（そのままマージ）                      |
+| #3958 | `lucide-react`                                  | 1.76.0 → 1.78.0    | minor        | app（runtime）            | green | low    | 採用（そのままマージ）                      |
+| #3959 | `@anthropic-ai/sdk`                             | 1.9.0 → 1.13.0     | minor        | app（runtime）            | green | low    | 採用（そのままマージ）                      |
+| #3960 | `monaco-editor`                                 | 0.57.0 → 0.58.0    | minor（0.x） | app（runtime）            | green | low    | 採用（そのままマージ）                      |
+| #3961 | `@babel/parser`                                 | 8.1.2 → 8.1.3      | patch        | root（dev）               | green | low    | 採用（そのままマージ）                      |
+| #3962 | `oxlint`                                        | 1.94.0 → 1.95.0    | minor        | root（dev）               | red   | low    | **保留**（hooks の修正を Issue に起こす）   |
+| #3963 | `vscode-extension-tester`                       | 8.28.1 → 8.29.0    | minor        | vscode-e2e（dev）         | green | low    | 採用（そのままマージ）                      |
+| #3964 | `@testing-library/user-event`                   | 14.6.12 → 14.6.13  | patch        | app（dev）                | green | low    | 採用（そのままマージ）                      |
 
 サプライチェーンの観点では 15 件すべて low。推奨が「そのままマージ」でないのは、CI を通すのに bot の diff の外側の変更が要る
 3 件（#3954・#3956・#3962）だけである。
