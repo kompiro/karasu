@@ -41,7 +41,7 @@
 
 - **ADR-2939 の決定を使う。** 「タグの存在を『公開できた』ことの記録にする。タグは公開の成功の後にしか打たないので、タグがあれば公開されている」。タグはこのパイプライン自身が、公開の成功の後で書く記録で、Marketplace の反映を待たない。
 - **タグは公開の後でこのパイプラインが打つ、という約束に頼る。** タグを守る ruleset は無いので、人が手でタグを打てば、案 2 はそれを公開済みとして扱い、Marketplace に無い版でもトレインが閉じうる。本設計はこの前提を受け入れ、タグを打てる主体を絞る ruleset は別の Issue の候補とする（本設計の範囲外）。
-- **ADR-2922 の D1 を保つ。** 拡張は npm に依存しない（`if: !cancelled()`）。Marketplace に stable として既にあれば公開しない。pre-release にしか無ければ失敗させる。`vsce show` が失敗したら飛ばさずに失敗させる（TPL-2786）。本設計はこの判定の前に、タグによる判定を 1 つ足すだけにする。
+- **ADR-2922 の D1 は 1 か所だけ変え、ほかは保つ。** 拡張は npm に依存しない（`if: !cancelled()`）。Marketplace に stable として既にあれば公開しない。pre-release にしか無ければ失敗させる。`vsce show` が失敗したら飛ばさずに失敗させる（TPL-2786）。案 2 はこの判定の前にタグによる判定を足すので、**タグがビルド元のコミットを指しているときは `vsce show` を呼ばず、D1 の「`vsce show` の失敗で失敗させる」はその経路に当たらない**。D1 をこの経路だけ改めることを、昇格する ADR に書き、ADR-2922 を `related_to` で指す（D1 のほかの判定はそのまま有効なので supersede はしない）。
 - **ADR-3240 の承認の流れを保つ。** 次のグループは `release.yml` の run の再実行で stage する（stage は main だけを条件にした environment `npm` のジョブでしか行えない）。手元の照合、承認の順序、`release-confirm.yml` の起動は変えない。
 - **判定できないものを通過扱いにしない（TPL-2786）。** タグが別のコミットを指している、タグを読めない、`stage` ジョブの結果が読めない、のいずれも「問題なし」として先へ進めない。
 - **pre-release の経路は対象外。** pre-release は版を毎回変え、`.vsix` の中身で公開を決める（ADR-2940）ので、今回の判定は stable だけに入れる。
@@ -60,7 +60,7 @@
 
 `Check the Marketplace` の前（stable のときだけ）に、タグ `karasu-vscode@<版>` を見る。
 
-- タグがビルド元のコミット（`steps.source.outputs.commit`）を指していれば、公開済みとして `publish=false` にし、notice を出す。`vsce show` は呼ばない。
+- タグがビルド元のコミット（`steps.source.outputs.commit`）を指していれば、公開済みとして `publish=false` にし、notice を出す。`vsce show` は呼ばない。このときも `record` ジョブは走らせる（タグはそのまま、GitHub Release をタグから作り直す。Marketplace へは出さない）。今の `record` は公開したときだけ走るので、前の attempt でタグの push の後に Release の作成だけが失敗し、そこで「Re-run all jobs」をすると、Release の無いまま run が緑で終わる（この穴は案 2 の前からある。Marketplace が stable を返すと `publish=false` になる）。作り直しは ADR-2939 の決定 3 のとおり何度走っても結果が変わらないので、タグが合っていれば毎回走らせてよい。版が動かないトレインでも、前の版のリリースコミットの Release を同じ中身で作り直すだけになる。
 - タグが無い、または別のコミットを指していれば、タグでは決めず、今までどおり `vsce show` で判定する。別のコミットを指すタグは過去にある（`karasu-vscode@0.1.2`）。ここで失敗させると、版が動かないトレインまで新たに赤くなる。公開に進めば、今までどおり `record` ジョブがタグの食い違いで失敗する。
 
 - 良い点: 再実行がどの経路（`release:approve`、人の「Re-run all jobs」）でも公開をやり直さず、run が緑で終わる。判定の根拠がこのパイプライン自身の記録になり、Marketplace の反映の遅れに依存しない。ADR-2939 の「タグ = 公開の記録」をそのまま使う。
@@ -88,7 +88,7 @@
 | 再実行が公開をやり直さない（B） | × | ○ | △（やり直して拒否を飛ばす） | △（approve の経路だけ） |
 | run が緑で終わり、手で Re-run しなくてよい | × | ○ | ○ | △ |
 | 判定の根拠 | GitHub のジョブの結論 | 自分の記録（タグ） | 文言が約束されないメッセージ | ジョブの依存関係 |
-| 既存の決定との関係 | ADR-3240 の範囲内 | ADR-2939 を使い、ADR-2922 D1 に 1 段足す | ADR-2922 D1 の stable / pre-release の判定を迂回しうる | ADR-2922 のジョブの並びを変える |
+| 既存の決定との関係 | ADR-3240 の範囲内 | ADR-2939 を使い、ADR-2922 D1 をタグが合う経路だけ改める | ADR-2922 D1 の stable / pre-release の判定を迂回しうる | ADR-2922 のジョブの並びを変える |
 | 変更の範囲 | `approve.mts` | `vscode-release.yml`（判定を `train.mts` に） | `vscode-release.yml` | `release.yml`・`approve.mts` |
 
 ## Related TPLs
@@ -108,7 +108,7 @@
 実装 PR で変えるもの:
 
 1. `scripts/release/train.mts`: タグによる判定の関数とテスト。
-2. `.github/workflows/vscode-release.yml`: stable の `Check the Marketplace` の前にタグを見る（コメントに ADR-2939 と #3944）。`scripts/release/vscode-release-workflow.test.ts` で、stable のときにタグの判定が `vsce show` より先にあることを確かめる。
+2. `.github/workflows/vscode-release.yml`: stable の `Check the Marketplace` の前にタグを見る（コメントに ADR-2939 と #3944）。タグが合っていれば `record` を走らせる出力を足す（`published` とは別の出力にし、公開の有無と記録の有無を分ける）。`scripts/release/vscode-release-workflow.test.ts` で、stable のときにタグの判定が `vsce show` より先にあること、タグが合うときに `record` の条件が満たされることを確かめる。
 3. `scripts/release/approve.mts`: `rerunRelease` が、番号で指定した新しい attempt の `Pack` と `Stage on npm` が終わるのを待ち、その結論で続けるかを決める。結論の判定は純粋な関数にして `approve.test.ts` で確かめる。
 4. `docs/release.md`: 手順 6（承認）と「VS Code 拡張のリリース」の手順 2 に、上の 2 つの振る舞いを書く。
 5. retrospective TPL（上の「未 TPL 化」）。
