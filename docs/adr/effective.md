@@ -214,6 +214,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3575](3575-dependabot-triage-2026-11-02.md) — Dependabot トリアージ 2026-11-02：npm 8 件をすべて採用し、LSP 11 と SDK 1.x は ADR の assumptions を次の major に上げる差し替え PR で入れる
 - [ADR-3586](3586-dependabot-security-2026-11-03.md) — Dependabot security alert 2026-11-03（@azure/msal-node は ADR-3399 のとおり @azure/identity 4.14.1 への lock 更新で直し、glob と minimatch は修正版が新 major だけなので alert を open のまま保留する）
 - [ADR-3751](3751-dependabot-triage-2026-11-09.md) — Dependabot トリアージ 2026-11-09：npm 14 件を採用し、@types/vscode 1.144 は ExTester の上限で floor を動かせないので close する
+- [ADR-3799](3799-pages-functions-security-boundary.md) — app の Pages Functions を security 境界に数え、function が直接 import するモジュールを esbuild の解決で境界に保つ
 - [ADR-3818](3818-trial-pr-keeps-issue-open.md) — 試験導入の PR は Issue を閉じず、Design Doc は試験より前に置く
 - [ADR-3870](3870-dependabot-triage-2026-11-16.md) — Dependabot トリアージ 2026-11-16：16 件を採用し jsdom 31 は差し替え PR で入れ、同じ base の lock を続けてマージして壊した main を直す
 - [ADR-3915](3915-dependabot-triage-2026-11-23.md) — Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と dompurify は差し替え PR で入れ、rebase で版が繰り上がった 3 本は分析し直してマージする

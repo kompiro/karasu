@@ -225,6 +225,7 @@ flowchart TD
     ADR_3575["ADR-3575<br/>Dependabot トリアージ 2026-11-02：npm 8 件をすべて採用し、LSP ..."]
     ADR_3586["ADR-3586<br/>Dependabot security alert 2026-11-03（@azure/msa..."]
     ADR_3751["ADR-3751<br/>Dependabot トリアージ 2026-11-09：npm 14 件を採用し、@types..."]
+    ADR_3799["ADR-3799<br/>app の Pages Functions を security 境界に数え、function..."]
     ADR_3818["ADR-3818<br/>試験導入の PR は Issue を閉じず、Design Doc は試験より前に置く"]
     ADR_3870["ADR-3870<br/>Dependabot トリアージ 2026-11-16：16 件を採用し jsdom 31 は..."]
     ADR_3915["ADR-3915<br/>Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と ..."]
@@ -1224,6 +1225,7 @@ flowchart TD
   class ADR_3767 accepted
   class ADR_3775 accepted
   class ADR_3794 accepted
+  class ADR_3799 accepted
   class ADR_3818 accepted
   class ADR_3870 accepted
   class ADR_3915 accepted
