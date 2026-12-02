@@ -46,19 +46,23 @@ kompiro が新しいセッションで `/impl <N>` を打つと始まる。`N` �
 
 ### `N` が PR のとき
 
-`gh pr view <N> --json state,headRefName,headRefOid,headRepository,body` で PR を読む。
+`gh pr view <N> --json state,headRefName,headRefOid,headRepository,body` で PR を読み、次の順に進める。worktree を作ったり
+動かしたりするのは、1 と 2 を通ってからにする。
 
-- `state` が `OPEN` でないか、`headRepository.nameWithOwner` が `kompiro/karasu` でなければ（マージ済み・クローズ済み・fork の
-  PR）、そう伝えて止まる
-- head のブランチの worktree（`git worktree list --porcelain` の `branch refs/heads/<headRefName>`）があればそこで続ける。
-  無ければ `git fetch origin <headRefName>` してから `git worktree add .claude/worktrees/<headRefName> <headRefName>` で作る
-- その worktree の HEAD を PR の `headRefOid` に合わせる。`git fetch origin <headRefName>` のあと、HEAD が `headRefOid` と同じなら
-  そのまま、HEAD が `headRefOid` の祖先なら `git merge --ff-only origin/<headRefName>` で進める。どちらでもない（手元に push して
-  いないコミットがある）なら、両方の SHA を示して kompiro にどうするかを聞く
-- PR 本文と、本文の `Closes #<番号>` / `Refs #<番号>` の Issue を読み、PR がどの手順まで進んでいるか（ローカルレビューの記録、
-  draft か、CI、CodeRabbit のラウンド）を確かめて、残っている手順から続ける。新しい Issue や PR は作らない
-- `ListAgents` に、本文の Issue の番号で `impl-<番号>` の行があれば、同じ PR を 2 つのセッションが持つことになるので、
-  その行を示して kompiro にどちらで続けるかを聞く
+1. `state` が `OPEN` でないか、`headRepository.nameWithOwner` が `kompiro/karasu` でなければ（マージ済み・クローズ済み・fork の
+   PR）、そう伝えて止まる
+2. 同じ PR を別の実装セッションが持っていないかを確かめる。PR 本文の `Closes #<番号>` / `Refs #<番号>` の番号と、`headRefName`
+   に前後が数字でない形で含まれる番号のどれかで、`ListAgents` に `impl-<番号>` の行があれば、その行を示して kompiro に
+   どちらで続けるかを聞き、答えがあるまで進まない
+3. head のブランチの worktree（`git worktree list --porcelain` の `branch refs/heads/<headRefName>`）を探す。無ければ
+   `git fetch origin <headRefName>` してから、メインのチェックアウト（`git worktree list` の 1 行目のパス）の下の
+   `.claude/worktrees/<headRefName>` に `git worktree add <そのパス> <headRefName>` で作る。以後のコマンドはその worktree で
+   実行する
+4. その worktree の HEAD を PR の `headRefOid` に合わせる。`git fetch origin <headRefName>` のあと、HEAD が `headRefOid` と
+   同じならそのまま、HEAD が `headRefOid` の祖先なら `git merge --ff-only origin/<headRefName>` で進める。どちらでもない（手元に
+   push していないコミットがある）なら、両方の SHA を示して kompiro にどうするかを聞く
+5. PR 本文と、本文の `Closes #<番号>` / `Refs #<番号>` の Issue を読み、PR がどの手順まで進んでいるか（ローカルレビューの記録、
+   draft か、CI、CodeRabbit のラウンド）を確かめて、残っている手順から続ける。新しい Issue や PR は作らない
 
 ### `N` が Issue のとき
 
@@ -67,9 +71,10 @@ kompiro が新しいセッションで `/impl <N>` を打つと始まる。`N` �
 2 つ以上あれば、どれで続けるかを kompiro に聞く。Design PR と実装 PR を順に作るときも、同じ `impl-<N>` が続けて
 持つ。
 
-続ける worktree のブランチに open の PR があり（`gh pr list --head <branch> --state open --json number`）、`ListAgents` に
-`impl-<その PR の番号>` の行があれば、同じ PR を 2 つのセッションが持つことになるので、その行を示して kompiro にどちらで
-続けるかを聞く。
+続ける worktree が決まったら、そこで作業を始める前に、そのブランチに open の PR があるか
+（`gh pr list --head <branch> --state open --json number`）を確かめる。あって、`ListAgents` に `impl-<その PR の番号>` の行が
+あれば、同じ PR を 2 つのセッションが持つことになるので、その行を示して kompiro にどちらで続けるかを聞き、答えがあるまで
+進まない。
 
 ## 3. ローカルレビューを `review-<N>` に頼む（手順 8・9）
 
