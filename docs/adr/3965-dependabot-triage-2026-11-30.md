@@ -422,9 +422,11 @@ Design Doc は「直すには 7 ファイルの依存配列と effect の書き�
   - `glob` 13.0.6 / 10.5.0: #109（GHSA-qxr8-q827-836c）と #111（トリアージで書いた GHSA-3g3m-2fjr-6pw4）
   - `minimatch` 10.2.6 / 9.0.9: #106 と #113。10.2.6 は `vscode-languageclient` 11.0.1 の依存でもあり、`vscode-languageclient` は
     packages/vscode の `dependencies` で拡張に bundle されるので、この経路は VS Code 拡張の runtime に届く
-  - `tar` の修正版（8.0.0 以降、#125 は 8.0.2 以降）と `cross-spawn` の修正版（7.1.0 以降）は 11-28 以降の公開で、まだ 7 日の
-    cooldown の内側にある。`glob` と `minimatch` は cooldown を抜けた修正版（`glob` 14.0.6、`minimatch` 11.0.8 以降）が既にあり、
-    止めているのは利用側の major のレンジである。どれも `/hane:security-alert` で扱う
+  - `tar` の修正版（8.0.0 以降、#125 は 8.0.2 以降。#123 だけは 7.x の 7.5.24 で直り、11-26 公開）と `cross-spawn` の修正版
+    （7.1.0 以降、11-28 以降の公開）は、まだ 7 日の cooldown の内側にある。`glob` と `minimatch` は cooldown を抜けた修正版
+    （`glob` 13.0.7 / 14.0.6、`minimatch` 11.0.8 以降）が既にある。#111 の `glob` 13.0.6 の経路は lock を更新すれば 13.0.7 に
+    上がるが、#109 は 14.0.6 が要り、`glob` 10.5.0 と `minimatch` 9.x / 10.x の経路は利用側の major のレンジが止めている。
+    どれも `/hane:security-alert` で扱う
 - #3963 は `ws` を 8.21.3 から 8.23.0 に動かし、その時点で開いていた alert #114（GHSA-37g9-w4hg-h9qr、`>= 8.0.0, < 8.23.0`）が
   解消した。`pnpm-workspace.yaml` の override `ws: ^8.21.0` の floor はこの範囲と交差しているので、`.claude/rules/dependabot.md`
   「Security alert 時は advisory の脆弱範囲を override / 宣言レンジと突き合わせる」に従い、上の alert と合わせて floor を上げる
