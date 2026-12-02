@@ -94,7 +94,7 @@ run がある。rerun は要らない。
 
 ### リスク分析の方法
 
-bump 種別を問わず 15 件すべてで次を確かめた。15 件の merge-base はすべて現在の main（`a54315d0`）と一致する。
+bump 種別を問わず 15 件すべてで次を確かめた。15 件の merge-base はすべてトリアージ時点の main（`a54315d0`）と一致する。
 
 - **依存エッジ**: lock の snapshot を peer suffix を落として merge-base と各 PR ヘッドで突き合わせた（`security-alert` skill の
   edges 手順）。加えて `packages:` のキーを `名前@版` で比べ、main の lock に無かった版を全部書き出した。全 PR の和で 109 版
@@ -125,7 +125,8 @@ bump 種別を問わず 15 件すべてで次を確かめた。15 件の merge-b
   `new Function(` / `process.env` / URL のホスト / `fromCharCode` / `atob(` / base64 の `Buffer.from` の出現数を比べた。増えたものは
   全件開いた。どれも機能追加に伴うもので、不審なものは無い（各 PR の節）
 - **advisory**: GitHub Advisory DB を 20 パッケージで引き、加えて `dompurify` は upstream の repository advisory を見た
-- **公開からの経過時間**: to 版の公開はどれも 2026-11-23 18:41 UTC 以前で、起票時点で 7 日の cooldown を抜けている
+- **公開からの経過時間**: トリアージ時点の to 版の公開はどれも 2026-11-23 18:41 UTC 以前で、起票時点で 7 日の cooldown を抜けている
+  （rebase で繰り上がった版は「結果」に書いた）
 
 ## 理由（PR ごとの分析）
 
@@ -296,8 +297,8 @@ transitive で動くもの:
   segment 用の glob matcher。npm での初版は 2026-10-26 と若く、単独 maintainer（`isaacs`）・provenance なし・package.json に
   `repository` が無い。一方で、GitHub の `isaacs/nonrecursive-glob-match` が 2026-03 から存在し、`minimatch` の `v11.0.9` の tag の
   `package.json` がこのパッケージを `^1.1.0` で宣言しており、その `minimatch` は `isaacs/minimatch` の release workflow から
-  provenance 付きで出ている。tarball は `dist/`（commonjs / esm）と `src/` の TypeScript だけで、dependencies は無い。lifecycle script は
-  `prepare`（`tshy && bash scripts/build.sh`）だけで、registry install では走らない。JS に`child_process` / `eval` / ネットワークの参照は無い。入るのは vscode-e2e の dev 依存の下だけ
+  provenance 付きで出ている。tarball は `dist/`（commonjs / esm）と `src/` の TypeScript だけで、dependencies は無い。install 時の lifecycle
+  script は `prepare`（`tshy && bash scripts/build.sh`）だけで、registry install では走らない。JS に`child_process` / `eval` / ネットワークの参照は無い。入るのは vscode-e2e の dev 依存の下だけ
 - `js-yaml` 5.4.3 → 5.5.0 と `argparse` 3.0.4（`vitaly`）: `js-yaml@5` は override（`js-yaml@4` だけ）の対象外。`fromCharCode` の
   増加は YAML の escape の処理
 - `selenium-webdriver` 4.49.0 → 4.54.0、`@redhat-developer/page-objects` / `locators` 1.26.0、`got` 16.2.0、`ws` 8.23.0、
@@ -327,6 +328,10 @@ lock を触る bot PR が 11 本あるので、ADR-3915 と同じ条件で 1 本
 条件の確認、rebase の依頼、CI の待ち、マージ、事後の照合はスクリプトで 1 本ずつ回し、条件を 1 つでも外れたら止めた。#3950 は
 lock を動かさないので rebase なしで入り、#3951 もその後 rebase なしで入った。残りの 10 本は前の PR が lock を動かしたので
 rebase した。12-02 の 10:50 から 15:23 UTC までかかった。
+
+bot PR 12 本を入れた後の main（`ee8f3127`）で `pnpm install --frozen-lockfile` が通った。rebase で docs-site の transitive の版
+（`devalue`）が動いたので、同じ main で docs-site のビルドもやり直し、81 ページを出力して成功した（WARN はトリアージ時と同じ
+2 件）。
 
 ### rebase で動いた 6 版
 
@@ -407,8 +412,18 @@ Design Doc は「直すには 7 ファイルの依存配列と effect の書き�
 
 ## 対象外の観測
 
-- open な alert #106（`minimatch`）は今回の bump では解消しない。`glob` の GHSA-3g3m-2fjr-6pw4 は lock に残る `glob` 13.0.6 /
-  10.5.0 に当たる。alert になったら `/hane:security-alert` で扱う
+- マージの日（12-02）に security alert が新しく開いた。ADR の時点で open な alert は 23 件で、どれも今回の bump では解消しない。
+  入る経路はすべて dev 依存（vscode-e2e の ExTester・`@vscode/test-cli`、`c8`、`mocha` など）で、app と CLI の runtime には無い:
+  - `tar` 7.5.23（ExTester の下）: high 17 件と medium 1 件（#110・#115〜#131、多くは `< 8.0.0`）。#3963 は `tar` を 7.5.22 から
+    7.5.23 に動かしたが、どちらも範囲の内側にある
+  - `cross-spawn` 7.0.6（`execa` 経由の `clipboardy` / `run-jxa`、`foreground-child` 経由の `c8` / `glob` 10）: critical 1 件（#112、
+    `>= 7.0.0, < 7.1.0`）
+  - `glob` 13.0.6 / 10.5.0: #109（GHSA-qxr8-q827-836c）と #111（トリアージで書いた GHSA-3g3m-2fjr-6pw4）。`minimatch` 10.2.6 / 9.0.9:
+    #106 と #113
+  - 修正版（`tar` 8.x、`cross-spawn` 7.1.x）は 11-28 以降の公開で、まだ 7 日の cooldown の内側にある。`/hane:security-alert` で扱う
+- #3963 は `ws` を 8.21.3 から 8.23.0 に動かし、その時点で開いていた alert #114（GHSA-37g9-w4hg-h9qr、`>= 8.0.0, < 8.23.0`）が
+  解消した。`pnpm-workspace.yaml` の override `ws: ^8.21.0` の floor はこの範囲と交差しているので、`.claude/rules/dependabot.md`
+  「Security alert 時は advisory の脆弱範囲を override / 宣言レンジと突き合わせる」に従い、上の alert と合わせて floor を上げる
 - `vscode-extension-tester` 8.29.0 で WebView E2E は VS Code 1.147 で走り、`engines.vscode` の floor 1.140 では走らなくなった。
   floor の扱いは #3070 で決める
 - cooldown の内側にあった版（`knip` 6.49.0、`vscode-extension-tester` 8.30.0）は次回以降の bump になる
