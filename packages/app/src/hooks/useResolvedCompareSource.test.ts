@@ -77,15 +77,15 @@ describe("useResolvedCompareSource", () => {
         initialProps: { source: { kind: "file", path: "/project/a.krs" } as CompareSource | null },
       },
     );
-    expect(seen).not.toContain(null);
+    expect(seen).toEqual(["/project/a.krs"]);
 
     seen.length = 0;
     rerender({ source: { kind: "file", path: "/project/b.krs" } });
-    expect(seen).not.toContain("/project/a.krs");
+    expect(seen).toEqual(["/project/b.krs"]);
 
     seen.length = 0;
     rerender({ source: null });
-    expect(seen).not.toContain("/project/b.krs");
+    expect(seen).toEqual([null]);
   });
 
   it("keeps the result when the source object is rebuilt with the same content", () => {
