@@ -72,11 +72,14 @@ kompiro が新しいセッションで `/impl <N>` を打つと始まる。`N` �
 確かめる。次のどちらかに当たる open の PR を集める。
 
 - 本文に `Closes #<N>` か `Refs #<N>`（`#<N>` の直後が数字でない）がある PR
-  （`gh pr list --state open --search "<N> in:body" --json number,body` を本文で絞る）
+  （`gh pr list --state open --search "<N> in:body" --limit 1000 --json number,body` を本文で絞る。件数が 1000 に達したら
+  取りこぼしがありうるので、PR が無いとは決めずに kompiro に伝えて止まる）
 - Issue N の worktree（`git worktree list` で、ブランチ名に前後が数字でない `N` を含むもの。`N` が 39 なら `3920` は
-  数えない）のブランチの PR（`gh pr list --head <branch> --state open --json number`）
+  数えない）のブランチの PR（`gh pr list --head <branch> --state open --limit 100 --json number`）
 
 集めた PR が 1 つなら、その PR を上の「`N` が PR のとき」の 1〜5 で続ける（このセッションの名前は `impl-<N>` のまま）。
+その PR がブランチ名だけで見つかり、本文に `Closes #<N>` も `Refs #<N>` も無ければ、PR は `N` に紐付かず `verify-<N>` に
+渡せないので、本文に `Refs #<N>` を足してよいかを kompiro に聞き、足してから続ける。
 2 では、その PR の番号・本文の Issue・ブランチ名の番号のどれかの `impl-<番号>` が別のセッションにいないかを確かめ、自分の
 `impl-<N>` は数えない。2 つ以上なら、どれで続けるかを kompiro に聞く。
 
