@@ -244,7 +244,7 @@ export function useHistoryNavigation({
       pendingActiveViewRef.current = parsed.activeView;
       // Resolution is deferred to effect ② once the relevant path index is populated
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, []);
 
   // ② Re-apply the pending view, resolve pendingNodeId and re-apply the
@@ -314,6 +314,10 @@ export function useHistoryNavigation({
         highlightAttribute: pendingHighlightAttributeRef.current,
       });
     }
+    // `fileWaitEnded` is a trigger, not a value this body reads: when the
+    // hash's file fails to open, the wait for it ends and the restoration
+    // has to run again without it.
+    // eslint-disable-next-line react/exhaustive-effect-dependencies
   }, [nodePathIndex, orgPathIndex, dispatch, currentFilePath, fileWaitEnded, pathIndexState]);
 
   // ③ Sync state changes → hash (Issue #811)
@@ -400,6 +404,9 @@ export function useHistoryNavigation({
     isEntityView,
     highlightedNodeId,
     currentFilePath,
+    // A trigger, not a value this body reads: the hash is written again once
+    // the wait for the hash's file ends (see effect ②).
+    // eslint-disable-next-line react/exhaustive-effect-dependencies
     fileWaitEnded,
   ]);
 

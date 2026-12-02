@@ -235,12 +235,15 @@ export function useViewSvg(
   // usecase/entity toggle to domains that actually have an entity view.
   // Fed the settled content too, so it lands on the same edit as the compiled
   // system view: the screen and the export stay in step.
+  // The path is rebuilt from `viewPathKey`, so the memo depends on the path's
+  // content rather than on the identity of the array the caller passes.
   const entityViewResult = useMemo(() => {
-    if (!settledContent || (viewPath ?? []).length === 0) return undefined;
+    const path = viewPathKey === "" ? [] : viewPathKey.split("\n");
+    if (!settledContent || path.length === 0) return undefined;
     return safeBuild(() =>
       renderEntityView(
         settledContent,
-        viewPath ?? [],
+        path,
         settledStyleSource,
         displayMode,
         emptyStateLabels,
@@ -250,7 +253,6 @@ export function useViewSvg(
         selectedFacets,
       ),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- viewPathKey stands in for the viewPath array identity
   }, [
     settledContent,
     viewPathKey,
@@ -260,6 +262,7 @@ export function useViewSvg(
     theme,
     badgeLabels,
     groupBy,
+    selectedFacets,
   ]);
 
   return {

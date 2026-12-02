@@ -253,6 +253,38 @@ boundary cluster {
     rerender({ g: "boundary" });
     expect(result.current.entityViewSvg).toContain('data-container-id="__group_cluster__"');
   });
+
+  it("reactively re-renders the live entity view when the facet selection changes", () => {
+    // Same shape as the groupBy flip above, for `selectedFacets`: the entity
+    // view's useMemo once listed every argument but this one, behind a
+    // suppression comment, so picking a facet left the open entity view stale
+    // until something else changed (TPL-219).
+    const ENTITY_SOURCE = `facet pii {
+  label "Personal data"
+}
+system Shop {
+  service Orders {
+    domain OrderDomain {
+      entity Order {
+        facets pii
+      }
+      entity Invoice {}
+    }
+  }
+}`;
+    const path = ["Shop", "Orders", "OrderDomain"];
+    const { result, rerender } = renderHook(
+      ({ f }: { f?: readonly string[] }) =>
+        useViewSvgOpen(ENTITY_SOURCE, "shape", undefined, undefined, undefined, path, f),
+      { initialProps: { f: undefined as readonly string[] | undefined } },
+    );
+
+    expect(result.current.hasEntityView).toBe(true);
+    expect(result.current.entityViewSvg).not.toContain('data-facet-ring="pii"');
+
+    rerender({ f: ["pii"] });
+    expect(result.current.entityViewSvg).toContain('data-facet-ring="pii"');
+  });
 });
 
 // ---------------------------------------------------------------------------
