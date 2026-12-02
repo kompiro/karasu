@@ -98,7 +98,7 @@ jobs:
     environment: low-pr-merger
     permissions: {}
     steps:
-      - uses: actions/create-github-app-token@v3.3.0
+      - uses: actions/create-github-app-token@v3.4.0
         id: app
         with:
           client-id: ${{ vars.LOW_PR_MERGER_CLIENT_ID }}
