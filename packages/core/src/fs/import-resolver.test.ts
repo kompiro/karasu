@@ -2402,6 +2402,75 @@ system Shop {
       expect(result.krsFile.facetIndex.get("Orders")).toEqual(new Set(["pii"]));
     });
 
+    // A path import reopens too (#3967): the second chain reaches the stub the
+    // first one made, and S4.5's facet union holds there as well, for a root
+    // block and for an infra block a chain passes through.
+    it.each([
+      ["a top-level block", (b: string) => b, "DB"],
+      ["a block inside a system", (b: string) => `system S {\n${b}}\n`, "S.DB"],
+    ])("keeps both files' facets when path imports reopen %s", async (_n, wrap, path) => {
+      await fs.writeFile(
+        "/p/index.krs",
+        `import { ${path}.A } from "./a.krs"\nimport { ${path}.B } from "./b.krs"\nfacet pii {}\nfacet pci {}\n`,
+      );
+      await fs.writeFile("/p/a.krs", wrap(`database DB {\n  facets pii\n  table A\n}\n`));
+      await fs.writeFile("/p/b.krs", wrap(`database DB {\n  facets pci\n  table B\n}\n`));
+
+      const result = await resolver.resolve("/p/index.krs");
+      expect(result.krsFile.facetIndex.get("DB")).toEqual(new Set(["pii", "pci"]));
+      const reopened = result.diagnostics.filter((d) => d.code === "infra-redeclared-across-files");
+      expect(reopened).toHaveLength(1);
+    });
+
+    // A named import of a system lands a copy whose children are the imported
+    // file's own, so reopening an infra child in that copy wrote into the
+    // declaration every other import of the file reads (#30 of #3848's review,
+    // the infra part of #3847).
+    it("leaves another importer's view of a named-imported system's infra block alone", async () => {
+      await fs.writeFile(
+        "/p/index.krs",
+        `import { Unrelated } from "./a.krs"\nimport { S } from "./shared.krs"\nfacet pii {}\nfacet pci {}\n`,
+      );
+      await fs.writeFile(
+        "/p/a.krs",
+        `import { S } from "./shared.krs"\nimport "./extra.krs"\nsystem Unrelated {\n  service U {}\n}\n`,
+      );
+      await fs.writeFile(
+        "/p/shared.krs",
+        `system S {\n  database DB {\n    facets pii\n    table T\n  }\n}\n`,
+      );
+      await fs.writeFile(
+        "/p/extra.krs",
+        `system S {\n  database DB {\n    facets pci\n    table U\n  }\n}\n`,
+      );
+
+      const result = await resolver.resolve("/p/index.krs");
+      const db = result.krsFile.systems
+        .find((s) => s.id === "S")
+        ?.children.find((c) => c.id === "DB");
+      expect(result.krsFile.facetIndex.get("DB")).toEqual(new Set(["pii"]));
+      expect(db?.children.map((c) => c.id)).toEqual(["T"]);
+    });
+
+    // The copy a reopen writes into stands for the declaration it replaced, so
+    // that declaration arriving again by another path is still the same block.
+    it("treats a reopened block's declaration arriving again as the same block", async () => {
+      await fs.writeFile(
+        "/p/index.krs",
+        `import "./infra1.krs"\nimport "./x.krs"\nimport "./y.krs"\n`,
+      );
+      await fs.writeFile("/p/infra1.krs", `database DB {\n  table A\n}\n`);
+      await fs.writeFile("/p/infra2.krs", `database DB {\n  table B\n}\n`);
+      await fs.writeFile("/p/x.krs", `import "./infra2.krs"\n`);
+      await fs.writeFile("/p/y.krs", `import "./infra1.krs"\n`);
+
+      const result = await resolver.resolve("/p/index.krs");
+      const reopened = result.diagnostics.filter((d) => d.code === "infra-redeclared-across-files");
+      expect(reopened).toHaveLength(1);
+      expect(result.krsFile.databases).toHaveLength(1);
+      expect(result.krsFile.databases[0].children.map((c) => c.id)).toEqual(["A", "B"]);
+    });
+
     it("reports a duplicate declaration split across two files", async () => {
       await fs.writeFile(
         "/p/index.krs",
