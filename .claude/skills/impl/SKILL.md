@@ -52,16 +52,17 @@ kompiro が新しいセッションで `/impl <N>` を打つと始まる。`N` �
 1. `state` が `OPEN` でないか、`headRepository.nameWithOwner` が `kompiro/karasu` でなければ（マージ済み・クローズ済み・fork の
    PR）、そう伝えて止まる
 2. 同じ PR を別の実装セッションが持っていないかを確かめる。PR 本文の `Closes #<番号>` / `Refs #<番号>` の番号と、`headRefName`
-   に前後が数字でない形で含まれる番号のどれかで、`ListAgents` に `impl-<番号>` の行があれば、その行を示して kompiro に
-   どちらで続けるかを聞き、答えがあるまで進まない
+   に前後が数字でない形で含まれる番号、それに PR の番号のどれかで、`ListAgents` に `impl-<番号>` の行があれば（自分の行は
+   数えない）、その行を示して kompiro にどちらで続けるかを聞き、答えがあるまで進まない
 3. head のブランチの worktree（`git worktree list --porcelain` の `branch refs/heads/<headRefName>`）を探す。あれば、
    commit していない変更（`git -C <そのパス> status --porcelain`）が無いかを見て、あれば kompiro に見せて扱いを聞く。
    無ければ `git fetch origin <headRefName>` してから、メインのチェックアウト（`git worktree list` の 1 行目のパス）の下の
-   `.claude/worktrees/<headRefName>` に `git worktree add <そのパス> <headRefName>` で作り、`pnpm install --frozen-lockfile`
-   を実行する。以後のコマンドはその worktree で実行する
+   `.claude/worktrees/<headRefName>` に `git worktree add <そのパス> <headRefName>` で作る。以後のコマンドはその worktree で
+   実行する
 4. その worktree の HEAD を PR の `headRefOid` に合わせる。`git fetch origin <headRefName>` のあと、HEAD が `headRefOid` と
    同じならそのまま、HEAD が `headRefOid` の祖先なら `git merge --ff-only <headRefOid>` で進める。どちらでもない（手元に
-   push していないコミットがある）なら、両方の SHA を示して kompiro にどうするかを聞く
+   push していないコミットがある）なら、両方の SHA を示して kompiro にどうするかを聞く。HEAD を合わせたら、worktree を
+   作ったときも前からあったときも、ほかのコマンドより先に `pnpm install --frozen-lockfile` を実行する
 5. PR 本文と、本文の `Closes #<番号>` / `Refs #<番号>` の Issue を読み、PR がどの手順まで進んでいるか（ローカルレビューの記録、
    draft か、CI、CodeRabbit のラウンド）を確かめて、残っている手順から続ける。新しい Issue や PR は作らない
 
@@ -75,10 +76,9 @@ kompiro が新しいセッションで `/impl <N>` を打つと始まる。`N` �
 - Issue N の worktree（`git worktree list` で、ブランチ名に前後が数字でない `N` を含むもの。`N` が 39 なら `3920` は
   数えない）のブランチの PR（`gh pr list --head <branch> --state open --json number`）
 
-集めた PR のどれかで `ListAgents` に `impl-<その PR の番号>` の行があれば、同じ PR を 2 つのセッションが持つことになるので、
-その行を示して kompiro にどちらで続けるかを聞き、答えがあるまで進まない。行が無く、集めた PR が 1 つなら、その PR を
-上の「`N` が PR のとき」の 1・3〜5 で続ける（このセッションの名前は `impl-<N>` のまま）。2 つ以上なら、どれで続けるかを
-kompiro に聞く。
+集めた PR が 1 つなら、その PR を上の「`N` が PR のとき」の 1〜5 で続ける（このセッションの名前は `impl-<N>` のまま）。
+2 では、その PR の番号・本文の Issue・ブランチ名の番号のどれかの `impl-<番号>` が別のセッションにいないかを確かめ、自分の
+`impl-<N>` は数えない。2 つ以上なら、どれで続けるかを kompiro に聞く。
 
 PR が無ければ `/hane:start-dev` の流れで Issue N に着手する。Issue N の worktree がすでにあれば、作り直さずにそこで
 続ける。そのときは commit していない変更（`git status --porcelain`）が無いかを見て、あれば kompiro に見せて扱いを聞く。
