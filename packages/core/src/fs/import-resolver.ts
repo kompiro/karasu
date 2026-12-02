@@ -1207,10 +1207,10 @@ export class ImportResolver {
   ): KrsNode {
     const kind = source.kind;
     if (existing.kind !== kind || !this.isInfraKind(kind)) return existing;
-    if (this.standsFor(existing, source) || this.chainOrigins.get(existing)?.has(source)) {
-      return existing;
-    }
+    // Writable even when already known: the chain adds its leaf under this block.
+    const known = this.standsFor(existing, source) || this.chainOrigins.get(existing)?.has(source);
     const writable = this.writableInfra(owner, list, existing);
+    if (known) return writable;
     this.chainOriginsOf(writable).add(source);
     this.diagnostics.push({
       severity: "info",

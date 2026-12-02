@@ -2500,6 +2500,24 @@ system Shop {
       expect(result.krsFile.facetIndex.get("DB")).toEqual(new Set(["pa", "pb"]));
     });
 
+    // A chain naming a declaration the block already stands for still adds a
+    // leaf under it, so it writes into a block of this file's own as well: here
+    // y.krs adds B, and x.krs's cached stub of DB must not gain it.
+    it("adds a path-imported leaf to a block of this file's own, not to another file's stub", async () => {
+      await fs.writeFile(
+        "/p/index.krs",
+        `import "./x.krs"\nimport "./extra.krs"\nimport "./y.krs"\n`,
+      );
+      await fs.writeFile("/p/source.krs", `database DB {\n  table A\n  table B\n}\n`);
+      await fs.writeFile("/p/x.krs", `import { DB.A } from "./source.krs"\n`);
+      await fs.writeFile("/p/extra.krs", `database DB {\n  table C\n}\n`);
+      await fs.writeFile("/p/y.krs", `import "./x.krs"\nimport { DB.B } from "./source.krs"\n`);
+
+      const result = await resolver.resolve("/p/index.krs");
+      expect(result.krsFile.databases).toHaveLength(1);
+      expect(result.krsFile.databases[0].children.map((c) => c.id).sort()).toEqual(["A", "B", "C"]);
+    });
+
     // The copy a reopen writes into stands for the declaration it replaced, so
     // that declaration arriving again by another path is still the same block.
     it("treats a reopened block's declaration arriving again as the same block", async () => {
