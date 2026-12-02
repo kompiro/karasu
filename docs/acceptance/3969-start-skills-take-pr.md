@@ -1,0 +1,41 @@
+---
+type: process
+---
+
+# AT-3969: 起動スキルが PR の番号でも始められる
+
+- **日付**: 2026-12-02
+- **関連 Issue**: [#3969](https://github.com/kompiro/karasu/issues/3969)
+- **Related TPLs**: [TPL-3920](../test-perspectives/TPL-3920-session-message-is-a-wake-up-not-a-record.md)
+- **対象ファイル**:
+  - `.claude/skills/impl/SKILL.md`・`.claude/skills/local-review/SKILL.md`・`.claude/skills/verify/SKILL.md`（起動スキル）
+  - `.claude/skills/pr-verify/SKILL.md`・`.claude/skills/coderabbit-converge/SKILL.md`（PR が `N` に紐付くかの確かめ）
+  - `docs/process/review.md`（「セッション同士のやりとり」）
+  - `scripts/session/name-from-prompt.sh` / `scripts/session/name-from-prompt.test.ts`（名前を付ける hook）
+
+> `/impl <N>`・`/local-review <N>`・`/verify <N>` の `N` は、Issue の番号でも PR の番号でもよい。GitHub は Issue と PR に
+> 同じ並びの番号を振るので、hook は番号のまま名前を付け、起動スキルが GitHub に聞いてどちらかを決める。PR の番号で
+> 始めたセッションは、その PR の head ブランチで作業し、PR の番号が `N` であることを「PR が `N` に紐付く」と数える。
+
+## 受け入れ条件
+
+### AC-1: PR の番号でも同じ名前が付く
+
+- [ ] AT-1: hook は PR の番号の prompt（`/impl #3948`・`/local-review 3948`・`/verify 3948`）にも、Issue の番号のときと
+  同じく `impl-3948`・`review-3948`・`verify-3948` を返す
+
+  > ✅ Automated — `scripts/session/name-from-prompt.test.ts` › `name-from-prompt hook (#3920)` › `names a session after a PR number the same way as after an Issue number (#3969)`
+
+## 手動確認
+
+起動スキルが番号を Issue か PR かで分けること、セッション同士の受け渡しは、実際のセッションでしか確かめられない。
+この Issue の実装 PR（以下 PR）の worktree をプロジェクトのディレクトリとして VS Code で開き、新しいセッションを起動
+スキルから始めて行う。`M` は、ブランチ名に Issue の番号を含まず、本文に `Closes` も `Refs` も無い使い捨ての draft PR の
+番号で、終わったら閉じる。
+
+- [ ] M1: `/impl <M>` で始めたセッションが、名前が `impl-<M>` になり、`M` を PR と判定して、PR `M` の head ブランチの
+  worktree で続ける（無ければ `.claude/worktrees/<head のブランチ>` に作る）。新しい Issue も PR も作らない
+- [ ] M2: `/verify <M>` で始めた `verify-<M>` に `impl-<M>` が `ready-for-verify PR #<M> head=<sha>` を送り、`verify-<M>` が
+  `/pr-verify <M>` を始める
+- [ ] M3: `/pr-verify` が `fix` を出したとき、PR 本文に `Closes` / `Refs` が無くても、差し戻しが `impl-<M>` に届く
+- [ ] M4: `/impl <Issue の番号>` で始めたときは、今までどおり `/hane:start-dev` の流れで着手する

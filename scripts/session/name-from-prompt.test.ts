@@ -44,6 +44,13 @@ describe("name-from-prompt hook (#3920)", () => {
     expect(run({ prompt: "/verify 3920" })).toBe("verify-3920");
   });
 
+  it("names a session after a PR number the same way as after an Issue number (#3969)", () => {
+    // Issues and PRs share one number sequence; the start skills, not the hook, tell them apart.
+    expect(run({ prompt: "/impl #3948" })).toBe("impl-3948");
+    expect(run({ prompt: "/local-review 3948" })).toBe("review-3948");
+    expect(run({ prompt: "/verify 3948" })).toBe("verify-3948");
+  });
+
   it("accepts a # before the number and trims surrounding whitespace and newlines", () => {
     expect(run({ prompt: "/impl #3920" })).toBe("impl-3920");
     expect(run({ prompt: "  /verify 12\n" })).toBe("verify-12");

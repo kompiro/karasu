@@ -1,7 +1,7 @@
 ---
 name: impl
 description: >
-  Start the implementation session for Issue N, named impl-<N>, which hands its local review to
+  Start the implementation session for Issue or PR N, named impl-<N>, which hands its local review to
   review-<N> and its finished PR to verify-<N> by cross-session messages. kompiro types it in a new
   session as `/impl <N>`; a UserPromptSubmit hook names the session.
 disable-model-invocation: true
@@ -9,12 +9,13 @@ disable-model-invocation: true
 
 # 実装セッション（`impl-<N>`）
 
-kompiro が新しいセッションで `/impl <N>` を打つと始まる。`N` は作業の起点の Issue 番号（`#` は付けても
-付けなくてもよい）。番号が無ければ聞く。
+kompiro が新しいセッションで `/impl <N>` を打つと始まる。`N` は作業の起点の Issue か PR の番号（`#` は付けても
+付けなくてもよい）。PR がすでにあるときは PR の番号で始めてよい。番号が無ければ聞く。
 
 ## 到達状態
 
-- このセッションの名前が `impl-<N>` で、Issue N の作業を `/hane:start-dev` の流れで進めている
+- このセッションの名前が `impl-<N>` で、`N` が Issue なら Issue N の作業を `/hane:start-dev` の流れで、`N` が PR なら
+  PR N の head ブランチの worktree で、作業を進めている
 - `review-<N>` がいれば、`docs/process.md` 手順 8・9 のレビューをそこに頼み、返ってきた指摘を自分で扱っている
 - `verify-<N>` がいれば、PR を kompiro に渡す時点でそこに `ready-for-verify` を送っている
 - 送るたびに、何をどこへ送ったかを kompiro に 1 行で知らせている
@@ -39,6 +40,23 @@ kompiro が新しいセッションで `/impl <N>` を打つと始まる。`N` �
   実装の役割は始めずに、kompiro に新しいセッションで `/impl <N>` を打つよう伝えて止まる
 
 ## 2. 着手する
+
+`N` が Issue か PR かを `gh api repos/{owner}/{repo}/issues/<N> --jq '.pull_request != null'` で確かめる（`true` なら PR）。
+読めなければ（番号が無い、`gh` が使えない）kompiro に伝えて止まる。
+
+### `N` が PR のとき
+
+`gh pr view <N> --json state,headRefName,headRepositoryOwner,headRepository,body` で PR を読む。
+
+- PR が open で、head のリポジトリが `kompiro/karasu` でなければ（マージ済み・クローズ済み・fork の PR）、そう伝えて止まる
+- head のブランチの worktree（`git worktree list --porcelain` の `branch refs/heads/<headRefName>`）があればそこで続ける。
+  無ければ `git fetch origin <headRefName>` してから `git worktree add .claude/worktrees/<headRefName> <headRefName>` で作る
+- PR 本文と、本文の `Closes #<番号>` / `Refs #<番号>` の Issue を読み、PR がどの手順まで進んでいるか（ローカルレビューの記録、
+  draft か、CI、CodeRabbit のラウンド）を確かめて、残っている手順から続ける。新しい Issue や PR は作らない
+- `ListAgents` に、本文の Issue の番号で `impl-<番号>` の行があれば、同じ PR を 2 つのセッションが持つことになるので、
+  その行を示して kompiro にどちらで続けるかを聞く
+
+### `N` が Issue のとき
 
 `/hane:start-dev` の流れで Issue N に着手する。Issue N の worktree（`git worktree list` で、ブランチ名に前後が数字で
 ない `N` を含むもの。`N` が 39 なら `3920` は数えない）がすでにあれば、作り直さずにそこで続ける。当てはまるものが
@@ -67,7 +85,8 @@ kompiro が新しいセッションで `/impl <N>` を打つと始まる。`N` �
 Review tier の走り直し、送らない場合（Low、kompiro への問いを待っている）は `review.md`「セッション同士の
 やりとり」の「検証に渡す時点」に従う。
 
-PR 本文に `Closes #<N>` か `Refs #<N>`（`#<N>` の直後が数字でない）があり、`verify-<N>` の行がちょうど 1 つあれば
+PR が `N` に紐付き（PR の番号が `N` か、PR 本文に `Closes #<N>` か `Refs #<N>` があり `#<N>` の直後が数字でない）、
+`verify-<N>` の行がちょうど 1 つあれば
 `ready-for-verify PR #<M> head=<sha>` を送り、kompiro に PR へのリンクを
 添えて「`verify-<N>` に渡した」と知らせる。無ければ今までどおり kompiro に知らせる。
 

@@ -91,9 +91,9 @@ gate の判定）から読み直して決める。依頼の中身と往復の回
 - `/pr-verify` は依頼を PR に `Hand-back by /pr-verify head=<sha>:` のコメントで残してから、URL だけを
   実装セッションに送る。往復の回数はこのコメントを PR ごとに数え、HEAD が変わらない差し戻しも 1 件とする。
   コメントには `cr-comment:v1:` で始まる文字列も `@coderabbitai` も書かない（#3920 の設計）
-- セッションの名前は `impl-<Issue>`・`review-<Issue>`・`verify-<Issue>` で、kompiro が起動スキル（`/impl <N>` など）を
-  打つと UserPromptSubmit の hook が付ける。宛先はこの規約から決め、検証セッションは自分の `N` が PR 本文の
-  `Closes` / `Refs` にあるときだけ `impl-<N>` に返す。起動スキルは名前が付いたかを `ListAgents` で確かめる
+- セッションの名前は `impl-<N>`・`review-<N>`・`verify-<N>`（`N` は Issue か PR の番号）で、kompiro が起動スキル
+  （`/impl <N>` など）を打つと UserPromptSubmit の hook が付ける。宛先はこの規約から決め、検証セッションは PR の番号が
+  自分の `N` か、自分の `N` が PR 本文の `Closes` / `Refs` にあるときだけ `impl-<N>` に返す（#3969）。起動スキルは名前が付いたかを `ListAgents` で確かめる
   （#3920 の設計）
 
 ## 関連テスト

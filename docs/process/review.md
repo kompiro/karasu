@@ -273,7 +273,10 @@ gh pr edit <n> --body-file <本文ファイル>
 中身と往復の回数は PR に残り、メッセージは相手を起こす合図にだけ使う（TPL-3920）。役割のセッションがいなければ、
 ここまでの手順のとおりに進める。
 
-- **名前と起動**：セッションの名前は `impl-<N>`・`review-<N>`・`verify-<N>`（`N` は作業の起点の Issue）。kompiro が新しい
+- **名前と起動**：セッションの名前は `impl-<N>`・`review-<N>`・`verify-<N>`。`N` は作業の起点の Issue か PR の番号で、
+  GitHub は Issue と PR に同じ並びの番号を振るので、番号だけでどちらかが決まる。PR がすでにあるときは PR の番号で
+  始めてよい。1 つの作業の 3 つのセッションは同じ番号で始める。PR が `N` に紐付くとは、PR の番号が `N` であるか、
+  PR 本文に `Closes #<N>` か `Refs #<N>`（`#<N>` の直後が数字でない）があることをいう。kompiro が新しい
   セッションで起動スキル（`.claude/skills/` の `/impl <N>`・`/local-review <N>`・`/verify <N>`）を打つと、
   `.claude/settings.json` の UserPromptSubmit の hook が名前を付ける。起動スキルは `ListAgents` の 1 行目で自分の名前を
   確かめ、規約の名前でなければ送らずにここまでの手順で進む（hook が効かなければ kompiro に `/rename <役割>-<N>` を
@@ -309,8 +312,8 @@ gh pr edit <n> --body-file <本文ファイル>
   とき、Medium は `docs/process.md` の手順 12（CI）と 14（手動検証）を終えたとき、Design はさらに CodeRabbit のレビューに
   答え終え、kompiro への問いを待つ thread が残っていないとき。Low は送らない。`verify-<N>` は `ready-for-verify` を
   受けたら `/pr-verify` を始める
-- **差し戻し**：`/pr-verify` が依頼文を kompiro に渡して終わるところで、PR がマージされておらず、PR 本文に `Closes #<N>` か
-  `Refs #<N>`（`N` は自分の名前の `N`）があり、`impl-<N>` がいれば、依頼を PR に 1 行目が
+- **差し戻し**：`/pr-verify` が依頼文を kompiro に渡して終わるところで、PR がマージされておらず、PR が `N`（自分の名前の
+  `N`）に紐付き、`impl-<N>` がいれば、依頼を PR に 1 行目が
   `Hand-back by /pr-verify head=<sha>:` のコメントで残し、その URL を `hand-back` で送る。コメントは kompiro のアカウントで
   書かれ、ほかの処理が読むので、`cr-comment:v1:` で始まる文字列（CodeRabbit の指摘が答え済みに数えられる）も
   `@coderabbitai`（CodeRabbit がレビューを始める）も書かない。`impl-<N>` は、コメントの作者が kompiro で、PR の head の
