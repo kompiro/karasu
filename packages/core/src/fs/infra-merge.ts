@@ -48,9 +48,14 @@ export const INFRA_UNION_FIELDS = (Object.keys(INFRA_MERGE_POLICY) as InfraField
   (field): field is InfraUnionField => INFRA_MERGE_POLICY[field] === "union",
 );
 
-/** A reopened block's facet ids: both declarations', deduped, the entry's first. */
+/**
+ * A reopened block's facet ids: both declarations', deduped, the entry's first.
+ * The target gets a new array rather than a push: a path-import stub is a
+ * spread of the declaration it stands for, so its array is that declaration's.
+ */
 export function unionFacets(target: KrsNode, source: KrsNode): void {
-  if (source.facets === undefined || source.facets.length === 0) return;
-  const carried = (target.facets ??= []);
-  for (const facet of source.facets) if (!carried.includes(facet)) carried.push(facet);
+  const carried = target.facets ?? [];
+  const added = (source.facets ?? []).filter((facet) => !carried.includes(facet));
+  if (added.length === 0) return;
+  target.facets = [...new Set([...carried, ...added])];
 }

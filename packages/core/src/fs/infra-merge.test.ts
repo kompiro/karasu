@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { InMemoryFileSystemProvider } from "./in-memory-provider";
 import { ImportResolver } from "./import-resolver";
-import { INFRA_MERGE_POLICY, type InfraNode } from "./infra-merge";
+import { INFRA_MERGE_POLICY, type InfraNode, unionFacets } from "./infra-merge";
 import { Parser } from "../parser/parser";
 import { INFRA_BLOCK_KINDS, type InfraKind, type KrsFile } from "../types/ast";
 
@@ -128,5 +128,20 @@ describe.each(CASES)("a %s reopened across files (TPL-1385)", (_n, kind, path) =
     expect(
       diagnostics.filter((d) => d.code === "infra-leaf-redeclared-silently").map((d) => d.params),
     ).toEqual([expect.objectContaining({ leafId: "shared" })]);
+  });
+});
+
+// A path-import stub is a spread of the declaration it stands for, so it shares
+// that declaration's `facets` array; a union written into it in place would
+// change the cached declaration every other import of that file reads.
+describe("unionFacets", () => {
+  it("leaves the array the target shares with a declaration as it was", () => {
+    const [declared, other] = Parser.parse(
+      `database DB {\n  facets pii\n}\ndatabase DB2 {\n  facets pii, pci\n}\n`,
+    ).value.databases;
+    const stub = { ...declared };
+    unionFacets(stub, other);
+    expect(stub.facets).toEqual(["pii", "pci"]);
+    expect(declared.facets).toEqual(["pii"]);
   });
 });
