@@ -2452,6 +2452,54 @@ system Shop {
       expect(db?.children.map((c) => c.id)).toEqual(["T"]);
     });
 
+    // A block one file's merge made (here x.krs's stub of DB) is x.krs's cached
+    // resolution: another file's merge that reopens it writes into a copy of
+    // its own, so an importer of x.krs sees only what x.krs imported.
+    it("leaves a stub another file's merge made alone when this file reopens it", async () => {
+      await fs.writeFile(
+        "/p/index.krs",
+        `import { Unrelated } from "./y.krs"\nimport { DB.A } from "./x.krs"\n`,
+      );
+      await fs.writeFile(
+        "/p/x.krs",
+        `import { DB.A } from "./a.krs"\nimport { DB.B } from "./b.krs"\n`,
+      );
+      await fs.writeFile(
+        "/p/y.krs",
+        `import "./x.krs"\nimport { DB.C } from "./c.krs"\nsystem Unrelated {\n  service U {}\n}\n`,
+      );
+      for (const [file, facet, table] of [
+        ["a", "pa", "A"],
+        ["b", "pb", "B"],
+        ["c", "pc", "C"],
+      ]) {
+        await fs.writeFile(
+          `/p/${file}.krs`,
+          `database DB {\n  facets ${facet}\n  table ${table}\n}\n`,
+        );
+      }
+
+      const result = await resolver.resolve("/p/index.krs");
+      expect(result.krsFile.facetIndex.get("DB")).toEqual(new Set(["pa", "pb"]));
+    });
+
+    // Which declarations a reopened block already holds is recorded on the
+    // block this merge writes into, not on a declaration other files share:
+    // n.krs reopens a.krs's DB with b.krs's just as m.krs did before it.
+    it("unions a path-imported declaration's facets in every file that reopens with it", async () => {
+      await fs.writeFile("/p/index.krs", `import { X } from "./m.krs"\nimport "./n.krs"\n`);
+      await fs.writeFile(
+        "/p/m.krs",
+        `import "./a.krs"\nimport { DB.B } from "./b.krs"\nsystem X {\n  service Y {}\n}\n`,
+      );
+      await fs.writeFile("/p/n.krs", `import "./a.krs"\nimport { DB.B } from "./b.krs"\n`);
+      await fs.writeFile("/p/a.krs", `database DB {\n  facets pa\n  table A\n}\n`);
+      await fs.writeFile("/p/b.krs", `database DB {\n  facets pb\n  table B\n}\n`);
+
+      const result = await resolver.resolve("/p/index.krs");
+      expect(result.krsFile.facetIndex.get("DB")).toEqual(new Set(["pa", "pb"]));
+    });
+
     // The copy a reopen writes into stands for the declaration it replaced, so
     // that declaration arriving again by another path is still the same block.
     it("treats a reopened block's declaration arriving again as the same block", async () => {

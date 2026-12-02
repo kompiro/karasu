@@ -79,14 +79,15 @@ export class ImportResolver {
   /**
    * Which declarations each named-import stub stands for, so a second arrival
    * can tell "the same block, imported again" from "another file reopened
-   * this block" (see `noteChainReopen`).
+   * this block" (see `reopenChainNode`).
    */
   private chainOrigins = new WeakMap<KrsNode, Set<KrsNode>>();
   /**
-   * The infra blocks this resolve made and may write a reopen into, and the
-   * declaration each full copy stands for (see `writableInfra`).
+   * The merged file each block this resolve made (a chain stub, a copy) belongs
+   * to, so only that file's merge writes a reopen into it, and the block each
+   * copy was made from (see `writableInfra`).
    */
-  private ownedBlocks = new WeakSet<KrsNode>();
+  private ownerOf = new WeakMap<KrsNode, KrsFile>();
   private copyOf = new WeakMap<KrsNode, KrsNode>();
   /**
    * The file that declared each node object, recorded when the file is parsed
@@ -112,7 +113,7 @@ export class ImportResolver {
    */
   async resolve(entryPath: string): Promise<ResolvedProject> {
     this.declaringFile = new WeakMap();
-    this.ownedBlocks = new WeakSet();
+    this.ownerOf = new WeakMap();
     // Before Pass 1, which files each block under it.
     this.reconciler = new PropertyReconciler((d) => this.diagnostics.push(d));
     this.loadingKrs.clear();
@@ -482,7 +483,7 @@ export class ImportResolver {
     for (const system of resolved.systems) {
       const existing = mergedFile.systems.find((s) => s.id === system.id);
       if (existing) {
-        this.mergeSystemIntoExisting(existing, system);
+        this.mergeSystemIntoExisting(mergedFile, existing, system);
       } else {
         mergedFile.systems.push(system);
       }
@@ -520,9 +521,9 @@ export class ImportResolver {
     // import chains does not get triplicated. Two distinct declarations
     // with the same id are union-merged (S3-shaped: shared infra is
     // visualized but not prescribed — info diagnostic, not error).
-    this.mergeTopLevelInfra(mergedFile.databases, resolved.databases, "database");
-    this.mergeTopLevelInfra(mergedFile.queues, resolved.queues, "queue");
-    this.mergeTopLevelInfra(mergedFile.storages, resolved.storages, "storage");
+    this.mergeTopLevelInfra(mergedFile, mergedFile.databases, resolved.databases, "database");
+    this.mergeTopLevelInfra(mergedFile, mergedFile.queues, resolved.queues, "queue");
+    this.mergeTopLevelInfra(mergedFile, mergedFile.storages, resolved.storages, "storage");
     for (const client of resolved.clients) {
       if (!mergedFile.clients.includes(client)) {
         mergedFile.clients.push(client);
@@ -578,17 +579,18 @@ export class ImportResolver {
   }
 
   /**
-   * `block` as an infra block this merge may write a reopen into: itself when
-   * this resolve made it (a chain stub or an earlier copy), otherwise a copy put
-   * in its place in `list`. A declared block is also its file's cached
+   * `block` as an infra block `owner`'s merge may write a reopen into: itself
+   * when that merge made it (a chain stub or an earlier copy), otherwise a copy
+   * put in its place in `list`. A block another file's merge made is that
+   * file's cached resolution, just as a declaration is. A declared block is also its file's cached
    * resolution, so a reopen written into it changes what every other import of
    * that file sees (#3847); a named-import copy of a system shares its children,
    * so this is also what keeps that copy's infra children out of the cache.
    */
-  private writableInfra(list: KrsNode[], block: KrsNode): KrsNode {
-    if (this.ownedBlocks.has(block)) return block;
+  private writableInfra(owner: KrsFile, list: KrsNode[], block: KrsNode): KrsNode {
+    if (this.ownerOf.get(block) === owner) return block;
     const copy = copyForReopen(block);
-    this.ownedBlocks.add(copy);
+    this.ownerOf.set(copy, owner);
     this.copyOf.set(copy, block);
     for (const origin of this.chainOrigins.get(block) ?? []) this.chainOriginsOf(copy).add(origin);
     this.inheritDeclaringFile(copy, block);
@@ -596,9 +598,12 @@ export class ImportResolver {
     return copy;
   }
 
-  /** Whether `node` is `declaration` itself or a full copy of it, so a re-arrival dedups. */
-  private standsFor(node: KrsNode, declaration: KrsNode): boolean {
-    return node === declaration || this.copyOf.get(node) === declaration;
+  /** Whether `node` is `block` itself or a copy of it (of a copy…), so a re-arrival dedups. */
+  private standsFor(node: KrsNode, block: KrsNode): boolean {
+    for (let n: KrsNode | undefined = node; n !== undefined; n = this.copyOf.get(n)) {
+      if (n === block) return true;
+    }
+    return false;
   }
 
   /**
@@ -642,6 +647,7 @@ export class ImportResolver {
    * (same instance) is dedup'd silently.
    */
   private mergeTopLevelInfra<T extends KrsNode & { id: string }>(
+    owner: KrsFile,
     targetList: T[],
     sourceList: T[],
     kind: "database" | "queue" | "storage",
@@ -655,7 +661,7 @@ export class ImportResolver {
           code: "infra-redeclared-across-files",
           params: { blockId: incoming.id, blockKind: kind },
         });
-        this.mergeInfraBody(this.writableInfra(targetList, idConflict), incoming);
+        this.mergeInfraBody(this.writableInfra(owner, targetList, idConflict), incoming);
       } else {
         targetList.push(incoming);
       }
@@ -685,7 +691,7 @@ export class ImportResolver {
     }
   }
 
-  private mergeSystemIntoExisting(target: SystemNode, source: SystemNode): void {
+  private mergeSystemIntoExisting(owner: KrsFile, target: SystemNode, source: SystemNode): void {
     if (target === source) return;
     this.mergeScopedBoundaries(target, source);
     this.reconciler.reconcileLabel(target, source);
@@ -708,7 +714,7 @@ export class ImportResolver {
               blockKind: child.kind as "database" | "queue" | "storage",
             },
           });
-          this.mergeInfraBody(this.writableInfra(target.children, idConflict), child);
+          this.mergeInfraBody(this.writableInfra(owner, target.children, idConflict), child);
         } else {
           this.diagnostics.push({
             severity: "error",
@@ -858,7 +864,7 @@ export class ImportResolver {
         // later reopen in this file does not write into the imported file's
         // cached block (the wildcard path still does: #3847).
         const existing = mergedFile.systems.find((s) => s.id === system.id);
-        if (existing) this.mergeSystemIntoExisting(existing, system);
+        if (existing) this.mergeSystemIntoExisting(mergedFile, existing, system);
         else mergedFile.systems.push(this.ownCopy(system));
         found = true;
       }
@@ -978,7 +984,7 @@ export class ImportResolver {
    * minimal stubs of intermediate ancestors (id + label + properties only)
    * when they don't already exist, mirroring how a targeted bare-id import
    * behaves today. A chain rooted at an infra block joins the S4.5 reopen
-   * protocol on the way in — see {@link noteChainReopen}.
+   * protocol on the way in — see {@link reopenChainNode}.
    */
   private resolveMultiSegmentImport(
     mergedFile: KrsFile,
@@ -1068,10 +1074,10 @@ export class ImportResolver {
 
     let target = home.find((n) => n.id === root.id);
     if (!target) {
-      target = this.chainStub(root);
+      target = this.chainStub(mergedFile, root);
       home.push(target);
     } else {
-      target = this.reopenChainNode(home, target, root);
+      target = this.reopenChainNode(mergedFile, home, target, root);
     }
 
     let parent: KrsNode = target;
@@ -1079,10 +1085,10 @@ export class ImportResolver {
     for (const ancestor of chain.slice(1, -1)) {
       let existing = parentChildren.find((c) => c.id === ancestor.id);
       if (!existing) {
-        existing = this.chainStub(ancestor);
+        existing = this.chainStub(mergedFile, ancestor);
         parentChildren.push(existing);
       } else {
-        existing = this.reopenChainNode(parentChildren, existing, ancestor);
+        existing = this.reopenChainNode(mergedFile, parentChildren, existing, ancestor);
       }
       parent = existing;
       parentChildren = existing.children;
@@ -1105,9 +1111,9 @@ export class ImportResolver {
    * Shallow stub of a chain node: identity and metadata, but no children or
    * edges, so a later import into the same root adds to it instead of
    * dragging in siblings the author did not name. The declaration it stands
-   * for is recorded — see {@link noteChainReopen}.
+   * for is recorded — see {@link reopenChainNode}.
    */
-  private chainStub(source: KrsNode): KrsNode {
+  private chainStub(owner: KrsFile, source: KrsNode): KrsNode {
     // `properties` copied too: a reconciled `description` set on the stub must
     // not write through to the declaration it stands for.
     // So are the arrays a reopen unions into, or the union lands in the declaration.
@@ -1119,7 +1125,7 @@ export class ImportResolver {
       ...(source.boundaries ? { boundaries: [...source.boundaries] } : {}),
       ...(source.facets ? { facets: [...source.facets] } : {}),
     } as KrsNode;
-    this.ownedBlocks.add(stub);
+    this.ownerOf.set(stub, owner);
     this.chainOriginsOf(stub).add(source);
     this.inheritDeclaringFile(stub, source);
     return stub;
@@ -1182,35 +1188,35 @@ export class ImportResolver {
    * block is the cross-file reopen `mergeTopLevelInfra` reports, and it has
    * to report the same way here: named imports reach infra roots since #2576,
    * and merging two declarations without a word is the silent loss #1391 was
-   * written to stop. `mergeTopLevelInfra` can compare instances directly
-   * because it pushes the source node itself; a chain root is a stub, so the
-   * declarations it stands for are tracked here.
+   * written to stop. It brings its facets with it, as a whole-file reopen does
+   * (S4.5, #3967); the chain itself carries the leaf it names, and the
+   * declaration's other leaves, edges and scoped boundaries are not part of
+   * what a path import names.
+   *
+   * `mergeTopLevelInfra` can compare instances directly because it pushes the
+   * source node itself; a chain root is a stub, so the declarations it stands
+   * for are tracked, on the block this merge writes into: recorded on a shared
+   * block, they would tell another file's merge it already holds facets it
+   * does not.
    */
-  private noteChainReopen(existing: KrsNode, source: KrsNode): boolean {
-    if (this.standsFor(existing, source)) return false;
-    const origins = this.chainOriginsOf(existing);
-    if (origins.has(source)) return false;
-    origins.add(source);
+  private reopenChainNode(
+    owner: KrsFile,
+    list: KrsNode[],
+    existing: KrsNode,
+    source: KrsNode,
+  ): KrsNode {
     const kind = source.kind;
-    if (existing.kind !== kind || !this.isInfraKind(kind)) return false;
+    if (existing.kind !== kind || !this.isInfraKind(kind)) return existing;
+    if (this.standsFor(existing, source) || this.chainOrigins.get(existing)?.has(source)) {
+      return existing;
+    }
+    const writable = this.writableInfra(owner, list, existing);
+    this.chainOriginsOf(writable).add(source);
     this.diagnostics.push({
       severity: "info",
       code: "infra-redeclared-across-files",
       params: { blockId: source.id, blockKind: kind },
     });
-    return true;
-  }
-
-  /**
-   * A chain reaching a node already in the merged file (see
-   * {@link noteChainReopen}). Another declaration of an infra block brings its
-   * facets with it, as a whole-file reopen does (S4.5, #3967); the chain itself
-   * carries the leaf it names, and the declaration's other leaves, edges and
-   * scoped boundaries are not part of what a path import names.
-   */
-  private reopenChainNode(list: KrsNode[], existing: KrsNode, source: KrsNode): KrsNode {
-    if (!this.noteChainReopen(existing, source)) return existing;
-    const writable = this.writableInfra(list, existing);
     unionFacets(writable, source);
     return writable;
   }
