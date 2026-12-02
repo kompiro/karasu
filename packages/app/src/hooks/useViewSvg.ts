@@ -97,6 +97,10 @@ export function useViewSvg(
   // Newline-joined so it can't collide across segment boundaries (node ids
   // never contain newlines): ["a","bc"] and ["ab","c"] map to distinct keys.
   const viewPathKey = (viewPath ?? []).join("\n");
+  // The same for the facet selection: callers build a new array on every
+  // render (useSystemView filters it against the model), so the entity view
+  // depends on the selection's content, not on the array's identity.
+  const selectedFacetsKey = (selectedFacets ?? []).join("\n");
 
   // The two content-derived inputs travel as one memoized pair so they never
   // disagree (a `.krs.style` from the next edit paired with the previous
@@ -235,10 +239,12 @@ export function useViewSvg(
   // usecase/entity toggle to domains that actually have an entity view.
   // Fed the settled content too, so it lands on the same edit as the compiled
   // system view: the screen and the export stay in step.
-  // The path is rebuilt from `viewPathKey`, so the memo depends on the path's
-  // content rather than on the identity of the array the caller passes.
+  // The path and the facet selection are rebuilt from their keys, so the memo
+  // depends on their content rather than on the identity of the arrays the
+  // caller passes.
   const entityViewResult = useMemo(() => {
     const path = viewPathKey === "" ? [] : viewPathKey.split("\n");
+    const facets = selectedFacetsKey === "" ? undefined : selectedFacetsKey.split("\n");
     if (!settledContent || path.length === 0) return undefined;
     return safeBuild(() =>
       renderEntityView(
@@ -250,7 +256,7 @@ export function useViewSvg(
         theme,
         badgeLabels,
         groupBy,
-        selectedFacets,
+        facets,
       ),
     );
   }, [
@@ -262,7 +268,7 @@ export function useViewSvg(
     theme,
     badgeLabels,
     groupBy,
-    selectedFacets,
+    selectedFacetsKey,
   ]);
 
   return {

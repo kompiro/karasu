@@ -404,8 +404,8 @@ export function useHistoryNavigation({
     isEntityView,
     highlightedNodeId,
     currentFilePath,
-    // A trigger, not a value this body reads: the hash is written again once
-    // the wait for the hash's file ends (see effect ②).
+    // A trigger, not a value this body reads: once the wait for the hash's
+    // file ends, the restoration is checked again without that file.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
     fileWaitEnded,
   ]);

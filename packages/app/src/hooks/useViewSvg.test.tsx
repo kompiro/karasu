@@ -284,6 +284,13 @@ system Shop {
 
     rerender({ f: ["pii"] });
     expect(result.current.entityViewSvg).toContain('data-facet-ring="pii"');
+
+    // Callers rebuild the selection array on every render (useSystemView
+    // filters it against the model): the same selection in a new array must
+    // not rebuild the entity view, or every keystroke would pay for it.
+    vi.mocked(renderEntityView).mockClear();
+    rerender({ f: ["pii"] });
+    expect(vi.mocked(renderEntityView)).not.toHaveBeenCalled();
   });
 });
 
