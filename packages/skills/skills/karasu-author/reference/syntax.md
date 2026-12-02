@@ -151,9 +151,9 @@ Some data stores are shared by several services rather than owned by a single `u
 <!-- gen:reference:node-kinds-infra — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
 | Keyword | Layer | Intended use | May contain |
 |---------|-------|--------------|-------------|
-| `database` | system-level infra block | A database shared by services (RDBMS, document store, …) | `table` |
-| `queue` | system-level infra block | A message queue / topic shared by services | `queue-item` |
-| `storage` | system-level infra block | An object store / blob storage shared by services (S3, GCS, …) | `bucket` |
+| `database` | infra block, top-level or directly inside a system | A database shared by services (RDBMS, document store, …) | `table` |
+| `queue` | infra block, top-level or directly inside a system | A message queue / topic shared by services | `queue-item` |
+| `storage` | infra block, top-level or directly inside a system | An object store / blob storage shared by services (S3, GCS, …) | `bucket` |
 | `table` | leaf, inside a `database` block | A table / collection in the database | — |
 | `queue-item` | leaf, inside a `queue` block | A message / event type carried by the queue. Written with the `queue` keyword inside a `queue` block (parsed internally as `queue-item`) | — |
 | `bucket` | leaf, inside a `storage` block | A bucket / container in the object store | — |
@@ -1334,9 +1334,9 @@ below for `database` / `queue` / `storage` targets).
 | `service` | An independent unit of business capability |
 | `domain` | A business-concern boundary (top-level, inside a system, or inside a service) |
 | `client` | User-delegated software the project itself ships (mobile / web / desktop / cli / device / extension / embed) |
-| `database` | Shared database declared at system level — infra that services depend on |
-| `queue` | Shared message queue declared at system level — infra that services depend on |
-| `storage` | Shared storage (object store, etc.) declared at system level — infra that services depend on |
+| `database` | Shared database (top-level or directly inside a system). Infra that services depend on |
+| `queue` | Shared message queue (top-level or directly inside a system). Infra that services depend on |
+| `storage` | Shared storage, such as an object store (top-level or directly inside a system). Infra that services depend on |
 <!-- /gen:reference:realizes-target-kinds -->
 
 The target is written as a node reference path
@@ -1590,9 +1590,9 @@ The kinds `owns` accepts:
 | `service` | An independent unit of business capability |
 | `domain` | A business-concern boundary (top-level, inside a system, or inside a service) |
 | `client` | User-delegated software the project itself ships (mobile / web / desktop / cli / device / extension / embed) |
-| `database` | Shared database declared at system level — infra that services depend on |
-| `queue` | Shared message queue declared at system level — infra that services depend on |
-| `storage` | Shared storage (object store, etc.) declared at system level — infra that services depend on |
+| `database` | Shared database (top-level or directly inside a system). Infra that services depend on |
+| `queue` | Shared message queue (top-level or directly inside a system). Infra that services depend on |
+| `storage` | Shared storage, such as an object store (top-level or directly inside a system). Infra that services depend on |
 <!-- /gen:reference:owns-target-kinds -->
 
 #### Ownership inheritance — the nearest owned ancestor

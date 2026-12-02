@@ -150,9 +150,9 @@ client C [web] {
 <!-- gen:reference:node-kinds-infra — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
 | キーワード | 階層 | 用途 | 含むことができるもの |
 |------------|------|------|----------------------|
-| `database` | system 直下のインフラブロック | service が共有するデータベース（RDBMS、ドキュメントストア等） | `table` |
-| `queue` | system 直下のインフラブロック | service が共有するメッセージキュー / トピック | `queue-item` |
-| `storage` | system 直下のインフラブロック | service が共有するオブジェクトストア / ブロブストレージ（S3、GCS 等） | `bucket` |
+| `database` | インフラブロック（トップレベル / system 直下） | service が共有するデータベース（RDBMS、ドキュメントストア等） | `table` |
+| `queue` | インフラブロック（トップレベル / system 直下） | service が共有するメッセージキュー / トピック | `queue-item` |
+| `storage` | インフラブロック（トップレベル / system 直下） | service が共有するオブジェクトストア / ブロブストレージ（S3、GCS 等） | `bucket` |
 | `table` | leaf、`database` ブロック内 | データベース内のテーブル / コレクション | — |
 | `queue-item` | leaf、`queue` ブロック内 | キューが運ぶメッセージ / イベント型。`queue` ブロック内では `queue` キーワードで書く（内部的には `queue-item` としてパースされる） | — |
 | `bucket` | leaf、`storage` ブロック内 | オブジェクトストア内のバケット / コンテナ | — |
@@ -1233,9 +1233,9 @@ deploy "本番環境" {
 | `service` | 独立したビジネス機能の単位 |
 | `domain` | ビジネス上の関心事の境界（トップレベル / system 直下 / service 内） |
 | `client` | ユーザーの委譲で動く、自社が出荷するクライアントソフトウェア（mobile / web / desktop / cli / device / extension / embed） |
-| `database` | system 直下に置く共有データベース。service が依存する infra |
-| `queue` | system 直下に置く共有メッセージキュー。service が依存する infra |
-| `storage` | system 直下に置く共有ストレージ（オブジェクトストレージ等）。service が依存する infra |
+| `database` | 共有データベース（トップレベル / system 直下）。service が依存する infra |
+| `queue` | 共有メッセージキュー（トップレベル / system 直下）。service が依存する infra |
+| `storage` | 共有ストレージ（オブジェクトストレージ等。トップレベル / system 直下）。service が依存する infra |
 <!-- /gen:reference:realizes-target-kinds -->
 
 対象はノード参照 path（「ノード参照の path 記法」節）で書く: bare id でも `realizes Shop.Api` のような
@@ -1473,9 +1473,9 @@ organization TechCorp {
 | `service` | 独立したビジネス機能の単位 |
 | `domain` | ビジネス上の関心事の境界（トップレベル / system 直下 / service 内） |
 | `client` | ユーザーの委譲で動く、自社が出荷するクライアントソフトウェア（mobile / web / desktop / cli / device / extension / embed） |
-| `database` | system 直下に置く共有データベース。service が依存する infra |
-| `queue` | system 直下に置く共有メッセージキュー。service が依存する infra |
-| `storage` | system 直下に置く共有ストレージ（オブジェクトストレージ等）。service が依存する infra |
+| `database` | 共有データベース（トップレベル / system 直下）。service が依存する infra |
+| `queue` | 共有メッセージキュー（トップレベル / system 直下）。service が依存する infra |
+| `storage` | 共有ストレージ（オブジェクトストレージ等。トップレベル / system 直下）。service が依存する infra |
 <!-- /gen:reference:owns-target-kinds -->
 
 #### 所有の継承 — 直近の owned 祖先
