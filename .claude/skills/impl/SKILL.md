@@ -83,9 +83,7 @@ kompiro が新しいセッションで `/impl <N>` を打つと始まる。`N` �
 その PR がブランチ名だけで見つかり、本文に `Closes #<N>` も `Refs #<N>` も無ければ、PR は `N` に紐付かず `verify-<N>` に
 渡せない。そのときは 1 と 2 を通ったあと 3 の前に、本文に `Closes #<N>` と `Refs #<N>` のどちらを足すか（`docs/process.md`
 「Issue ステータスラベル」の注記）を kompiro に聞き、答えのほうを足してから続ける。足さないと答えたら足さずに続け、4 では
-今までどおり kompiro に PR を渡す。
-2 では、その PR の番号・本文の Issue・ブランチ名の番号のどれかの `impl-<番号>` が別のセッションにいないかを確かめ、自分の
-`impl-<N>` は数えない。2 つ以上なら、どれで続けるかを kompiro に聞く。
+今までどおり kompiro に PR を渡す。集めた PR が 2 つ以上なら、どれで続けるかを kompiro に聞く。
 
 PR が無ければ `/hane:start-dev` の流れで Issue N に着手する。Issue N の worktree がすでにあれば、作り直さずにそこで
 続ける。そのときは commit していない変更（`git status --porcelain`）が無いかを見て、あれば kompiro に見せて扱いを聞く。
