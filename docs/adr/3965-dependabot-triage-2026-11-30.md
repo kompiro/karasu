@@ -291,7 +291,7 @@ transitive で動くもの:
 
 - `glob` 13.0.6 → 14.0.6、`minimatch` 11.0.9（新しい版）、`path-scurry` 3.0.0、`tar` 7.5.23: isaacs のパッケージで、`glob` /
   `minimatch` / `tar` は今回から trusted publishing。`glob` 14.0.6 は GHSA-3g3m-2fjr-6pw4 のどちらのレンジの外にもあり（lock に残る
-  13.0.6 / 10.5.0 は「背景・課題」）、
+  13.0.6 / 10.5.0 は「背景」）、
   `minimatch` 11.0.9 は GHSA-g3hv-75wg-m249（alert #106）の範囲の外
 - **`@isaacs/nonrecursive-glob-match` 1.1.0（新しいパッケージ名）**: `minimatch` 11.x が新たに依存する、ReDoS を避けた 1 path
   segment 用の glob matcher。npm での初版は 2026-10-26 と若く、単独 maintainer（`isaacs`）・provenance なし・package.json に
@@ -412,15 +412,19 @@ Design Doc は「直すには 7 ファイルの依存配列と effect の書き�
 
 ## 対象外の観測
 
-- マージの日（12-02）に security alert が新しく開いた。ADR の時点で open な alert は 23 件で、どれも今回の bump では解消しない。
-  入る経路はすべて dev 依存（vscode-e2e の ExTester・`@vscode/test-cli`、`c8`、`mocha` など）で、app と CLI の runtime には無い:
+- トリアージの後に security alert が続けて開いた（#109 が 12-01、#110〜#131 が 12-02）。ADR の時点で open な alert は 23 件で、
+  どれも今回の bump では解消しない。app と CLI の runtime に入る経路は無い。`minimatch` だけは VS Code 拡張の runtime に入る
+  （下記）。ほかは dev 依存（vscode-e2e の ExTester・`@vscode/test-cli`、`c8`、`mocha` など）からだけ入る:
   - `tar` 7.5.23（ExTester の下）: high 17 件と medium 1 件（#110・#115〜#131、多くは `< 8.0.0`）。#3963 は `tar` を 7.5.22 から
     7.5.23 に動かしたが、どちらも範囲の内側にある
   - `cross-spawn` 7.0.6（`execa` 経由の `clipboardy` / `run-jxa`、`foreground-child` 経由の `c8` / `glob` 10）: critical 1 件（#112、
     `>= 7.0.0, < 7.1.0`）
-  - `glob` 13.0.6 / 10.5.0: #109（GHSA-qxr8-q827-836c）と #111（トリアージで書いた GHSA-3g3m-2fjr-6pw4）。`minimatch` 10.2.6 / 9.0.9:
-    #106 と #113
-  - 修正版（`tar` 8.x、`cross-spawn` 7.1.x）は 11-28 以降の公開で、まだ 7 日の cooldown の内側にある。`/hane:security-alert` で扱う
+  - `glob` 13.0.6 / 10.5.0: #109（GHSA-qxr8-q827-836c）と #111（トリアージで書いた GHSA-3g3m-2fjr-6pw4）
+  - `minimatch` 10.2.6 / 9.0.9: #106 と #113。10.2.6 は `vscode-languageclient` 11.0.1 の依存でもあり、`vscode-languageclient` は
+    packages/vscode の `dependencies` で拡張に bundle されるので、この経路は VS Code 拡張の runtime に届く
+  - `tar` の修正版（8.0.0 以降、#125 は 8.0.2 以降）と `cross-spawn` の修正版（7.1.0 以降）は 11-28 以降の公開で、まだ 7 日の
+    cooldown の内側にある。`glob` と `minimatch` は cooldown を抜けた修正版（`glob` 14.0.6、`minimatch` 11.0.8 以降）が既にあり、
+    止めているのは利用側の major のレンジである。どれも `/hane:security-alert` で扱う
 - #3963 は `ws` を 8.21.3 から 8.23.0 に動かし、その時点で開いていた alert #114（GHSA-37g9-w4hg-h9qr、`>= 8.0.0, < 8.23.0`）が
   解消した。`pnpm-workspace.yaml` の override `ws: ^8.21.0` の floor はこの範囲と交差しているので、`.claude/rules/dependabot.md`
   「Security alert 時は advisory の脆弱範囲を override / 宣言レンジと突き合わせる」に従い、上の alert と合わせて floor を上げる
