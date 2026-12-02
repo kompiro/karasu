@@ -1,18 +1,76 @@
-# Dependabot トリアージ 2026-11-30
+---
+id: ADR-3965
+title: Dependabot トリアージ 2026-11-30：15 件をすべて採用し dompurify・knip・oxlint は差し替え PR で入れ、rebase で動いた 6 版は分析し直してマージする
+status: accepted
+date: 2026-12-02
+topic: build
+related_to:
+  - ADR-3915
+  - ADR-3870
+  - ADR-2773
+  - ADR-2333
+  - ADR-2782
+  - ADR-2562
+  - ADR-2671
+  - ADR-2115
+  - ADR-2404
+  - ADR-3002
+  - ADR-2474
+scope:
+  packages: [app, docs-site, lsp, vscode, vscode-e2e]
+  concerns: [ci, dependencies, security]
+---
 
-- **日付**: 2026-11-30
-- **ステータス**: 検討中
+# ADR-3965: Dependabot トリアージ 2026-11-30：15 件をすべて採用し dompurify・knip・oxlint は差し替え PR で入れ、rebase で動いた 6 版は分析し直してマージする
+
+- **日付**: 2026-12-02
+- **ステータス**: 決定済み
 - **関連**:
+  - Design Doc PR: [#3965](https://github.com/kompiro/karasu/pull/3965)（本 ADR に昇格し削除）
   - 対象 Dependabot PR: [#3950](https://github.com/kompiro/karasu/pull/3950) 〜 [#3964](https://github.com/kompiro/karasu/pull/3964)（15 件）
-  - 前回トリアージ: [ADR-3915](../adr/3915-dependabot-triage-2026-11-23.md)（rebase で版が繰り上がった 3 本を分析し直した記録を含む）
-  - `dompurify` の override の経緯: [ADR-2115](../adr/2115-dependabot-security-2026-07-22-second-batch.md)、[ADR-2404](../adr/2404-dependabot-security-2026-08-08.md)、[ADR-3002](../adr/3002-dependabot-security-2026-09-30.md)、ADR-3915（#3917 で floor を `^3.4.18` に上げた）
-  - VS Code floor の方針: [ADR-2562](../adr/2562-dependabot-triage-2026-08-17.md)、[ADR-2782](../adr/2782-vscode-floor-capped-by-extester.md)（ExTester の `vscode-max` を上限にする）、追随方針の見直し: [#3070](https://github.com/kompiro/karasu/issues/3070)
-  - SDK の assumptions: [ADR-2671](../adr/2671-dependabot-triage-2026-08-31.md)（`^1.`）
+  - 差し替え PR: [#3972](https://github.com/kompiro/karasu/pull/3972)（`dompurify` 3.5.0 と override の floor）、[#3973](https://github.com/kompiro/karasu/pull/3973)（`knip` 6.48.0 と `knip.json`）、[#3976](https://github.com/kompiro/karasu/pull/3976)（`oxlint` 1.95.0 と app の修正）
+  - 差し替え PR のローカルレビューから回した Issue: [#3974](https://github.com/kompiro/karasu/issues/3974)、[#3975](https://github.com/kompiro/karasu/issues/3975)
+  - 前回トリアージ: [ADR-3915](./3915-dependabot-triage-2026-11-23.md)（rebase で版が繰り上がった 3 本を分析し直した記録を含む）
+  - `dompurify` の override の経緯: [ADR-2115](./2115-dependabot-security-2026-07-22-second-batch.md)、[ADR-2404](./2404-dependabot-security-2026-08-08.md)、[ADR-3002](./3002-dependabot-security-2026-09-30.md)、ADR-3915（#3917 で floor を `^3.4.18` に上げた）
+  - VS Code floor の方針: [ADR-2562](./2562-dependabot-triage-2026-08-17.md)、[ADR-2782](./2782-vscode-floor-capped-by-extester.md)（ExTester の `vscode-max` を上限にする）、追随方針の見直し: [#3070](https://github.com/kompiro/karasu/issues/3070)
+  - SDK の assumptions: [ADR-2671](./2671-dependabot-triage-2026-08-31.md)（`^1.`）
   - `@babel/parser` の assumptions: ADR-3915（`^8.`）
-  - lint の bump に修正を同梱した前例: [ADR-2333](../adr/2333-dependabot-triage-2026-08-04.md)、[ADR-2773](../adr/2773-dependabot-triage-2026-09-08.md)（同梱を一度却下し「この却下は誤りだった」と記録）
-  - 判定語彙: [ADR-2474](../adr/2474-dependabot-replacement-pr-vocabulary.md)
+  - lint の bump に修正を同梱した前例: [ADR-2333](./2333-dependabot-triage-2026-08-04.md)、[ADR-2773](./2773-dependabot-triage-2026-09-08.md)（同梱を一度却下し「この却下は誤りだった」と記録）
+  - 判定語彙: [ADR-2474](./2474-dependabot-replacement-pr-vocabulary.md)
 
-## 背景・課題
+## 決定
+
+**15 件をすべて採用した。** 12 件は bot PR をそのままマージし、#3954（`dompurify`）・#3956（`knip`）・#3962（`oxlint`）は
+close して差し替え PR #3972・#3973・#3976 で入れた。どれにも `@dependabot ignore` は設定していない。#3962 を差し替え PR 1 本に
+するか、修正を先に入れて bot PR をそのままマージするかは kompiro が前者を選んだ。#3963（ExTester 8.29）は採用し、VS Code の
+floor の扱いは #3070 で決める、と kompiro が決めた。
+
+マージの途中で Dependabot の rebase が 6 版を分析の外から持ち込んだ。トリアージと同じ手順で分析し直し、どれも low だったので
+そのままマージした。最初の 2 版で kompiro に確認し、「low なら続け、low でない版か新しいパッケージ名が出たら止める」と決めた
+（下記「結果」）。
+
+| PR    | 依存                                    | from → to           | 種別         | 対象                      | リスク | 判断 | 反映                                             |
+| ----- | --------------------------------------- | ------------------- | ------------ | ------------------------- | ------ | ---- | ------------------------------------------------ |
+| #3950 | `actions/create-github-app-token`       | 3.3.0 → 3.4.0       | minor        | workflow（low-pr-merger） | low    | 採用 | そのままマージ                                   |
+| #3951 | lsp group（`vscode-languageserver` 他） | 11.0.0 → 11.0.1 他  | patch        | lsp / vscode（runtime）   | low    | 採用 | そのままマージ                                   |
+| #3952 | vitest group                            | 5.1.0 → 5.1.1       | patch        | 全 package（dev）         | low    | 採用 | rebase 後にマージ（transitive 2 版が繰り上がり） |
+| #3953 | `tailwind-merge`                        | 3.7.0 → 3.7.1       | patch        | app（runtime）            | low    | 採用 | rebase 後にマージ                                |
+| #3955 | `oxfmt`                                 | 0.79.0 → 0.80.0     | minor        | root（dev）               | low    | 採用 | rebase 後にマージ                                |
+| #3957 | `astro`                                 | 7.4.12 → 7.4.13     | patch        | docs-site（dev）          | low    | 採用 | rebase 後にマージ（`devalue` が繰り上がり）      |
+| #3958 | `lucide-react`                          | 1.76.0 → **1.80.0** | minor        | app（runtime）            | low    | 採用 | rebase 後にマージ（1.78.0 から繰り上がり）       |
+| #3959 | `@anthropic-ai/sdk`                     | 1.9.0 → **1.14.0**  | minor        | app（runtime）            | low    | 採用 | rebase 後にマージ（1.13.0 から繰り上がり）       |
+| #3960 | `monaco-editor`                         | 0.57.0 → 0.58.0     | minor（0.x） | app（runtime）            | low    | 採用 | rebase 後にマージ                                |
+| #3961 | `@babel/parser`                         | 8.1.2 → 8.1.3       | patch        | root（dev）               | low    | 採用 | rebase 後にマージ                                |
+| #3963 | `vscode-extension-tester`               | 8.28.1 → 8.29.0     | minor        | vscode-e2e（dev）         | low    | 採用 | rebase 後にマージ（`@types/node` が繰り上がり）  |
+| #3964 | `@testing-library/user-event`           | 14.6.12 → 14.6.13   | patch        | app（dev）                | low    | 採用 | rebase 後にマージ                                |
+| #3972 | `dompurify`（#3954 の差し替え）         | 3.4.18 → 3.5.0      | minor        | app（runtime）            | low    | 採用 | 差し替え PR（override の floor も上げる）        |
+| #3973 | `knip`（#3956 の差し替え）              | 6.45.1 → 6.48.0     | minor        | root（dev）               | low    | 採用 | 差し替え PR（`knip.json` も直す）                |
+| #3976 | `oxlint`（#3962 の差し替え）            | 1.94.0 → 1.95.0     | minor        | root（dev）               | low    | 採用 | 差し替え PR（app の 11 件の修正を同梱）          |
+
+表は bot PR をマージした順に並べ、差し替え PR はその後に置いた。#3958 と #3959 の to はトリアージ時点でそれぞれ 1.78.0 と
+1.13.0、マージした版は 1.80.0 と 1.14.0。
+
+## 背景
 
 2026-11-30（月）21:44–21:51 UTC に週次の Dependabot PR が 15 件起票された（npm 14 件、github-actions 1 件）。security update の
 起票は無い。open な security alert は #106（`minimatch`、GHSA-g3hv-75wg-m249、`>= 7.0.0, < 11.0.1`）の 1 件で、lock に残る
@@ -34,7 +92,7 @@ alert にはまだなっていないが、`glob` の GHSA-3g3m-2fjr-6pw4（moder
 rollup に並ぶ「Review tier」の `CANCELLED` は前回と同じく同じ head に対する重複の run で、15 件すべてで同じ head に success の
 run がある。rerun は要らない。
 
-## リスク分析の方法
+### リスク分析の方法
 
 bump 種別を問わず 15 件すべてで次を確かめた。15 件の merge-base はすべて現在の main（`a54315d0`）と一致する。
 
@@ -69,30 +127,7 @@ bump 種別を問わず 15 件すべてで次を確かめた。15 件の merge-b
 - **advisory**: GitHub Advisory DB を 20 パッケージで引き、加えて `dompurify` は upstream の repository advisory を見た
 - **公開からの経過時間**: to 版の公開はどれも 2026-11-23 18:41 UTC 以前で、起票時点で 7 日の cooldown を抜けている
 
-## 一覧
-
-| PR    | 依存                                            | from → to          | 種別         | 対象                      | CI    | リスク | 推奨                                        |
-| ----- | ----------------------------------------------- | ------------------ | ------------ | ------------------------- | ----- | ------ | ------------------------------------------- |
-| #3950 | `actions/create-github-app-token`               | 3.3.0 → 3.4.0      | minor        | workflow（low-pr-merger） | green | low    | 採用（そのままマージ）                      |
-| #3951 | lsp group（`vscode-languageserver` 他）         | 11.0.0 → 11.0.1 他 | patch        | lsp / vscode（runtime）   | green | low    | 採用（そのままマージ）                      |
-| #3952 | vitest group（`vitest`、`@vitest/coverage-v8`） | 5.1.0 → 5.1.1      | patch        | 全 package（dev）         | green | low    | 採用（そのままマージ）                      |
-| #3953 | `tailwind-merge`                                | 3.7.0 → 3.7.1      | patch        | app（runtime）            | green | low    | 採用（そのままマージ）                      |
-| #3954 | `dompurify`                                     | 3.4.18 → 3.5.0     | minor        | app（runtime）            | green | low    | 採用（**差し替え PR**、floor も上げる）     |
-| #3955 | `oxfmt`                                         | 0.79.0 → 0.80.0    | minor        | root（dev）               | green | low    | 採用（そのままマージ）                      |
-| #3956 | `knip`                                          | 6.45.1 → 6.48.0    | minor        | root（dev）               | red   | low    | 採用（**差し替え PR**、`knip.json` も直す） |
-| #3957 | `astro`                                         | 7.4.12 → 7.4.13    | patch        | docs-site（dev）          | green | low    | 採用（そのままマージ）                      |
-| #3958 | `lucide-react`                                  | 1.76.0 → 1.78.0    | minor        | app（runtime）            | green | low    | 採用（そのままマージ）                      |
-| #3959 | `@anthropic-ai/sdk`                             | 1.9.0 → 1.13.0     | minor        | app（runtime）            | green | low    | 採用（そのままマージ）                      |
-| #3960 | `monaco-editor`                                 | 0.57.0 → 0.58.0    | minor（0.x） | app（runtime）            | green | low    | 採用（そのままマージ）                      |
-| #3961 | `@babel/parser`                                 | 8.1.2 → 8.1.3      | patch        | root（dev）               | green | low    | 採用（そのままマージ）                      |
-| #3962 | `oxlint`                                        | 1.94.0 → 1.95.0    | minor        | root（dev）               | red   | low    | 採用（**差し替え PR**、11 件の修正を同梱）  |
-| #3963 | `vscode-extension-tester`                       | 8.28.1 → 8.29.0    | minor        | vscode-e2e（dev）         | green | low    | 採用（そのままマージ）                      |
-| #3964 | `@testing-library/user-event`                   | 14.6.12 → 14.6.13  | patch        | app（dev）                | green | low    | 採用（そのままマージ）                      |
-
-サプライチェーンの観点では 15 件すべて low。推奨が「そのままマージ」でないのは、CI を通すのに bot の diff の外側の変更が要る
-3 件（#3954・#3956・#3962）だけである。
-
-## PR ごとの分析
+## 理由（PR ごとの分析）
 
 ### #3950 `actions/create-github-app-token` 3.3.0 → 3.4.0
 
@@ -138,7 +173,7 @@ bot の diff は app の宣言（`^3.5.0`）と lock だけを動かし、overri
 宣言を置き換えるので、#3954 の lock でも `packages/app` の importer の `specifier` は `^3.4.18` のままである。実解決は 3.5.0 に
 なるが、実効レンジの floor が脆弱範囲に残る（`.claude/rules/dependabot.md`「Security alert 時は advisory の脆弱範囲を override / 宣言レンジと
 突き合わせる」）。ADR-3915 の #3917 と同じく、**#3954 を close し、宣言と override の floor を `^3.5.0` に上げる差し替え PR で
-入れる**ことを推奨する。`@dependabot ignore` は設定しない。
+入れた**（#3972）。`@dependabot ignore` は設定していない。
 
 なお `monaco-editor` は DOMPurify を自前の ESM（`esm/vs/base/browser/dompurify/dompurify.js`）に同梱しており、override は
 その同梱物に届かない。0.58.0 の同梱は 3.4.17（0.57.0 は 3.4.15）で、monaco はこれを `SAFE_FOR_TEMPLATES` なしで markdown の
@@ -157,7 +192,7 @@ transitive は `unbash` 6.0.4 → 6.0.5（同じ作者）だけ。provenance な
 
 CI の失敗は knip の設定ヒントで、`knip.json` の `ignoreBinaries` から `fc-list` を外せば消える（knip が `fc-list` を既知の
 システムバイナリとして扱うようになった）。bot はこの設定変更を作れないので、**#3956 を close し、bump と `knip.json` の 1 行を
-1 コミットにした差し替え PR で入れる**ことを推奨する。
+1 コミットにした差し替え PR で入れた**（#3973）。
 
 ### #3957 `astro` 7.4.12 → 7.4.13
 
@@ -176,12 +211,12 @@ bot の PR では docs-site のビルドの job が走らずに success を返�
 `pnpm install --frozen-lockfile` してから docs-site をビルドした。astro 7.4.13 で 81 ページを出力して成功し、WARN は前回
 （ADR-3915）と同じ 2 件（`i18n` collection が空、`404` の entry が無い）だった。
 
-### #3958 `lucide-react` 1.76.0 → 1.78.0
+### #3958 `lucide-react` 1.76.0 → 1.78.0（マージしたのは 1.80.0）
 
 provenance 付き（`lucide-icons/lucide`）。icon の追加（`box-dashed` / `graph-path` など）と、global icon config の `size` /
 `strokeWidth` に文字列を許す修正。増えたファイルは icon のモジュールだけ。
 
-### #3959 `@anthropic-ai/sdk` 1.9.0 → 1.13.0
+### #3959 `@anthropic-ai/sdk` 1.9.0 → 1.13.0（マージしたのは 1.14.0）
 
 provenance 付き（`anthropics/anthropic-sdk-typescript`）。API の error code・Admin API の endpoint・webhook event の追加、
 tool runner の修正、大きい streaming event の高速化。app が使うのは `claude-sonnet-4-6` の Messages API で、1.13.0 で deprecated
@@ -232,12 +267,11 @@ CI の失敗は lint の厳格化による。1.95.0 で `react/exhaustive-deps` 
 この形は前例がある。ADR-2333 は lint / format の bump で出た修正を bump と同じコミットに載せる差し替え PR にした。ADR-2773 は
 oxlint 1.76 の bump で「ツールチェーンの bump と React 実装の変更が同じ diff に混ざる」ことを理由に同梱を一度却下し、
 実装に着手してから「この却下は誤りだった」と記録して差し替え PR（#2784）に切り替えた。そこで**#3962 を close し、11 件の修正と
-bump を 1 コミットにした差し替え PR で入れる**ことを推奨する。`@dependabot ignore` は設定しない。修正が app の挙動に触れるので、
-この差し替え PR は依存更新の PR の中でも app のテスト・E2E を確かめてからマージする。
+bump を 1 本にした差し替え PR で入れた**（#3976、kompiro の判断）。`@dependabot ignore` は設定していない。
 
 ADR-2773 で同梱が強制になった理由は、oxlint の設定（`.oxlintrc.json`）を新しい版でしか通らない形に変える必要があったことだった。
 今回は設定を変えずに済む見込みで、その場合は修正だけを先に別 PR で入れ（1.94 の lint も通る）、その後 #3962 をそのままマージする
-順序も取れる。これを代案とする（下記「未解決の問い」）。今回は保留しない。保留すると、次の oxlint の bump でも同じ 11 件で
+順序も取れた。これは代案として kompiro に示し、kompiro は差し替え PR 1 本を選んだ（下記「却下した案」）。保留はしなかった。保留すると、次の oxlint の bump でも同じ 11 件で
 落ちるだけで、判断を先送りするにすぎない。
 
 ### #3963 `vscode-extension-tester` 8.28.1 → 8.29.0
@@ -250,7 +284,7 @@ vscode-e2e の dev 依存。8.29.0 から trusted publishing に移った（atte
 `vscode-max` を取るので、WebView E2E は 1.147.0 で走るようになる。`engines.vscode`（`^1.140.0`）は `vscode-max` 以下なので
 ADR-2782 の柵（`scripts/ci/vscode-version-policy.test.ts`）は成立し、Validate も ExTester も green。ただし floor の 1.140 は
 ExTester の `vscode-min` を下回り、floor の版では E2E が走らなくなる。これは #3070（floor を `vscode-max` に追随させる）への
-入力として記録する。8.30.0（11-27 公開）は cooldown の内側にある。
+入力として記録する。kompiro の判断で、今回の bump は採用し、floor の扱いは #3070 で決める。8.30.0（11-27 公開）は cooldown の内側にある。
 
 transitive で動くもの:
 
@@ -275,39 +309,108 @@ transitive で動くもの:
 
 provenance 付き（`testing-library/user-event`）。number input 1 つの form で Enter が submit する修正だけ。
 
-## 現時点の方針
+## 結果
 
-1. **そのままマージ（12 件）**: #3950・#3951・#3952・#3953・#3955・#3957・#3958・#3959・#3960・#3961・#3963・#3964
-2. **差し替え PR で採用（3 件）**:
-   - #3954 → `dompurify` を `^3.5.0` に上げ、`pnpm-workspace.yaml` の override の floor も `^3.5.0` に上げる
-   - #3956 → `knip` を `^6.48.0` に上げ、`knip.json` の `ignoreBinaries` から `fc-list` を外す
-   - #3962 → `oxlint` を `1.95.0`（exact pin のまま）に上げ、app の 7 ファイルの 11 件を直す
-
-### マージの手順
-
-前回（ADR-3870・ADR-3915）の教訓に従い、ADR-3915 が実際に使った条件で 1 本ずつマージする:
+lock を触る bot PR が 11 本あるので、ADR-3915 と同じ条件で 1 本ずつマージした。
 
 - **マージの条件**: PR の merge-base と、その時点の `origin/main`（毎回 `git fetch` した後）とで、`pnpm-lock.yaml`・
-  `pnpm-workspace.yaml`・ルートと `packages/*` の `package.json` が同一であること。squash は PR の lock をそのまま main に置くので、
-  同一なら分析した lock が main に入る。違えば `@dependabot rebase` を頼み、新しい head の CI を待つ
-- **版の照合**: Dependabot の rebase は版を解決し直す。新しい head が main の lock に無い版を足すとき、それが今回分析した 109 版の
-  内側にあること。外側の版があればマージを止め、同じ手順で分析し直して kompiro に確認する（12-01 以降に cooldown を抜ける版、
-  たとえば `vscode-extension-tester` 8.30.0 が入りうる）
-- head は `--match-head-commit` で固定し、マージの直前にもう一度 fetch して上の条件を確かめ直す。required check が green で、
-  mergeStateStatus が `CLEAN` であることも前提にする
-- `--match-head-commit` が固定するのは PR の head だけで、main は固定しない。`main` の ruleset は PR に最新の main を
-  含めることを求めない（strict でない）ので、最後の fetch とマージの間に別の PR が lock を動かしても、git が conflict なく
-  合わせればマージは通る。これは事前の確認では防げないので、**マージのたびに事後に確かめる**: マージでできた main の commit の
-  `pnpm-lock.yaml` が PR の head の lock と同一であること（`git diff <PR の head> <マージの commit> -- pnpm-lock.yaml` が空）。
-  違えば次の PR に進まず、その main で `pnpm install --frozen-lockfile` を通し、増えた版を今回の 109 版と照合してから続ける
-- 差し替え PR 3 本は bot PR を全部入れた後に `origin/main` を merge して lock を作り直し、`--frozen-lockfile` が通ること、
-  `--lockfile-only` で lock が動かないことを確かめる
-- 全部を入れた後の main で `pnpm install --frozen-lockfile` と docs-site のビルドをやり直す
+  `pnpm-workspace.yaml`・ルートと `packages/*` の `package.json` が同一であること。違えば `@dependabot rebase` を頼み、新しい
+  head の CI を待った
+- **版の照合**: 新しい head が main の lock に無い版を足すとき、それがトリアージで分析した版の内側にあること。外側の版が
+  あればマージを止めて分析し直した
+- head は `--match-head-commit` で固定し、マージの直前にもう一度 fetch して条件を確かめ直した。required check が green で、
+  mergeStateStatus が `CLEAN` であることも前提にした
+- **事後の照合**: `main` の ruleset は strict でないので、最後の fetch とマージの間に main の lock が動いてもマージは通る。
+  マージのたびに、マージでできた main の commit の `pnpm-lock.yaml` が PR の head の lock と同一であることを確かめた
+  （Design Doc の PR で CodeRabbit の指摘から足した手順）。12 本すべてで同一だった
 
-## 未解決の問い
+条件の確認、rebase の依頼、CI の待ち、マージ、事後の照合はスクリプトで 1 本ずつ回し、条件を 1 つでも外れたら止めた。#3950 は
+lock を動かさないので rebase なしで入り、#3951 もその後 rebase なしで入った。残りの 10 本は前の PR が lock を動かしたので
+rebase した。12-02 の 10:50 から 15:23 UTC までかかった。
 
-- **#3962 `oxlint` の扱い**: 推奨は前例（ADR-2333・ADR-2773）どおり、11 件の修正と bump を 1 本の差し替え PR にして今回入れること。
-  代案は修正だけを先に入れ、その後 #3962 をそのままマージすること（設定を変えずに済む今回は取れる）。どちらにするかは kompiro の
-  判断を仰ぐ
-- **#3963 で ExTester の E2E が 1.147 で走るようになる件**: floor（1.140）の版では E2E が走らなくなる。今回の bump は採用し、
-  floor の扱いは #3070 で決める、という切り分けでよいか
+### rebase で動いた 6 版
+
+Dependabot の rebase は、その時点の registry で版を解決し直す。11-24 から 11-25 に公開された版が 7 日の cooldown を抜け、
+5 本で分析した版の外側の版が入った。どれもトリアージと同じ手順（publisher / provenance、lifecycle script、dependencies、
+maintainer、tarball の差分、パターンの出現数）で分析し直した。
+
+| PR    | 版                                                 | 経路                                                         | 公開  | 分析の結論                                                                                                                                                                                                                                        |
+| ----- | -------------------------------------------------- | ------------------------------------------------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #3952 | `tinyexec` 1.3.1 → 1.4.0                           | `vitest` の下                                                | 11-24 | trusted publishing（provenance は `tinylibs/tinyexec` の `npm-publish.yml`、tag `1.4.0`）は同じ。依存・lifecycle script の増減なし。`inheritEnv` オプションと行単位の出力の追加                                                                   |
+| #3952 | `@types/estree` 1.0.10 → 1.0.11                    | `estree-walker` の下                                         | 11-25 | DefinitelyTyped の `types` が publish。`sourceType` の型を `SourceTypeMap` に切り出しただけ                                                                                                                                                       |
+| #3957 | `devalue` 6.0.3 → 6.0.4                            | `astro` の下（docs-site）                                    | 11-24 | trusted publishing（`sveltejs/devalue` の `release.yml`）は同じ。`String.prototype.isWellFormed` が無いエンジン向けの代替処理とそのテストだけ。既知の advisory はどれも 5.9.2 以前                                                                |
+| #3958 | `lucide-react` 1.78.0 → 1.80.0（直接の bump）      | app                                                          | 11-25 | 1.79.0・1.80.0 とも trusted publishing（`lucide-icons/lucide` の `ci.yml`）。中核の module（`Icon`・`createLucideIcon`・`context`・`DynamicIcon`）の差分は版とライセンスの banner だけで、増えたのは icon の module                               |
+| #3959 | `@anthropic-ai/sdk` 1.13.0 → 1.14.0（直接の bump） | app                                                          | 11-24 | trusted publishing（`anthropics/anthropic-sdk-typescript` の `publish-npm.yml`）と maintainers は同じ。beta の compliance と Google 側のデータ管理の resource、対応する beta のエラークラスの追加だけ。ADR-2671 の assumptions（`^1.`）は成立する |
+| #3963 | `@types/node` 26.6.6 → 26.6.10                     | vscode-e2e の `@types/selenium-webdriver` / `@types/ws` の下 | 11-25 | DefinitelyTyped。型定義の修正だけ（`readonly KeyUsage[]` など）。root の `@types/node` は 26.6.6 のまま                                                                                                                                           |
+
+最初の #3952 で kompiro に確認し、「同じ手順で分析して low ならマージを続け、low でない版か新しいパッケージ名が出たら止める」と
+決めた。残りの 4 本はこの判断で分析してマージした。新しいパッケージ名は出なかった。
+
+Dependabot が rebase の依頼に答えないことが 3 回あった（#3955・#3961・#3963）。もう一度頼むと rebase された。
+
+### 差し替え PR の lock
+
+3 本とも bot PR を全部入れた後の main を merge して lock を作った。
+
+- #3972（`dompurify`）: main の lock から `pnpm install --lockfile-only` で作り直した。新しく入る版は無く、`dompurify@3.4.18`
+  だけが消えた（3.5.0 は #3960 の `monaco-editor` 経由で既に lock にあった）
+- #3973（`knip`）: `--lockfile-only` で作り直すと、`^6.48.0` が cooldown の内側の `knip` 6.49.0（11-27 公開）と `oxc-parser`
+  0.160.0 系に解決された。ADR-3915 の #3916 と同じく、bot PR #3956 の lock の差分を main の lock に 3-way で当てた
+  （`git merge-file`）。新しく入る版は分析した `knip` 6.48.0 と `unbash` 6.0.5 だけ
+- #3976（`oxlint`）: 同じく #3962 の lock の差分を当てた。新しく入る版は `oxlint` 1.95.0 とその binding だけ
+
+3 本とも `--frozen-lockfile` が通り、`--lockfile-only` で lock が動かないことを確かめた。
+
+### #3976 の修正と Design Doc とのずれ
+
+Design Doc は「直すには 7 ファイルの依存配列と effect の書き方を変える必要があり、app の挙動に触れる」と見込んでいた。実際の
+修正は次のとおりで、挙動が変わるのは error 2 件の書き換えとバグの修正 1 件だけだった。
+
+- warning 9 件のうち 8 件は `exhaustive-effect-dependencies` だった。6 件は依存を意図して省き `react-hooks/exhaustive-deps` を
+  抑止していた箇所で、1.95 は同じ箇所を新しい規則名で報告するので、抑止に新しい規則名を足した（#2784 と同じ形）。
+  `useHistoryNavigation` の 2 件は、本体では読まずに再実行のきっかけとして依存に置いた `fileWaitEnded` を「余分な依存」と
+  報告したもので、理由を書いて抑止した。`.oxlintrc.json` は変えていない
+- error 2 件は書き換えた。`useDebouncedCompile` は render 中に ref を読んでいた再コンパイルの counter を state にした。
+  `useResolvedCompareSource` は I/O の要らない解決（source なし、file の source）を effect からではなく render 中に合わせる
+  ようにした。snapshot の読み込みは effect に残した
+- 残る warning（`memo-dependencies`、`useViewSvg`）は、抑止コメントに隠れた本物のバグだった。entity view の memo が
+  `selectedFacets` を依存に持たず、facet の選択を変えても開いている entity view が古い overlay のままだった。直して回帰テストと
+  `karasu` の patch の changeset を付けた
+- ローカルレビューで、足した `selectedFacets` が呼び出し側（`useSystemView`）で render ごとに作り直される配列だと分かった。
+  そのままでは entity view が打鍵のたびに作り直されるので、path と同じく中身の文字列（`selectedFacetsKey`）を依存にした。
+  同じ問題を持つ All-layers の memo と export の getter は差分の外なので #3974 に、`useResolvedCompareSource` の doc comment
+  の食い違いは #3975 に回した
+
+## 却下した案
+
+### #3962 を保留する
+
+**却下**。ADR-2773 が誤りだったと記録した理由と同じで、保留しても次の oxlint の bump で同じ 11 件で落ちるだけになる。
+
+### 修正だけを先に別 PR で入れ、その後 #3962 をそのままマージする
+
+**却下**（kompiro の判断）。`.oxlintrc.json` を変えずに済んだ今回は取れる順序だったが、前例（ADR-2333・#2784）どおり、bump と
+修正を 1 本の差し替え PR にした。
+
+### #3954 を bot PR のままマージし、override の floor は後で上げる
+
+**却下**。override が宣言を置き換えるので、bot PR だけでは実効レンジの floor が GHSA-hrxw-jjj6-2g2j（`< 3.5.0`）の範囲に残る
+（ADR-3915 の #3899 と同じ）。
+
+### #3973 の lock を `--lockfile-only` で解決し直す
+
+**却下**。cooldown の内側の `knip` 6.49.0 が入り、分析した版から外れる。
+
+### rebase で繰り上がった版を、分析した版に戻す差し替え PR で入れる
+
+**却下**。ADR-3915 と同じ理由。繰り上がった版はどれも cooldown を抜けており、分析し直した結果は low だった。
+
+## 対象外の観測
+
+- open な alert #106（`minimatch`）は今回の bump では解消しない。`glob` の GHSA-3g3m-2fjr-6pw4 は lock に残る `glob` 13.0.6 /
+  10.5.0 に当たる。alert になったら `/hane:security-alert` で扱う
+- `vscode-extension-tester` 8.29.0 で WebView E2E は VS Code 1.147 で走り、`engines.vscode` の floor 1.140 では走らなくなった。
+  floor の扱いは #3070 で決める
+- cooldown の内側にあった版（`knip` 6.49.0、`vscode-extension-tester` 8.30.0）は次回以降の bump になる
+- Dependabot の rebase が版を解決し直すので、今回も 12 本中 5 本で分析の外の版が入った。ADR-3915 の観測と同じで、マージに
+  時間がかかるほど外れやすい
