@@ -50,7 +50,8 @@ UserPromptSubmit の hook がセッションに `impl-<N>`・`review-<N>`・`ver
 
 ## 決定の中身
 
-メッセージは相手を起こす合図にだけ使い、依頼の中身と往復の回数は PR に残す。規則の本文は `docs/process/review.md`「セッション同士のやりとり」にあり、各セッションの手順の細部は起動スキルと
+メッセージは相手を起こす合図にだけ使い、依頼の中身と往復の回数は PR に残す。規則の本文は
+`docs/process/review.md`「セッション同士のやりとり」にあり、各セッションの手順の細部は起動スキルと
 `.claude/skills/pr-verify/SKILL.md`・`.claude/skills/coderabbit-converge/SKILL.md` にある。
 
 ### 名前と起動
@@ -109,7 +110,9 @@ worktree で手順 8 には毎回新しい subagent で `/engineering:code-revie
 
 ### #3896（kompiro に届く問いを減らす）との関係
 
-Design PR の問い 3 の答えで、#3896 の Design PR（#3914）を先にマージし、次のことを決めた。
+Design PR の問い 3 の答えで、[#3896](https://github.com/kompiro/karasu/issues/3896) の Design PR（#3914）を
+先にマージし、次のことを決めた。#3896 の実装はこの ADR の時点でまだマージされていないので、下の 3 つは
+その実装が入ったときに効く。P1g などの原則の ID は #3896 の Design Doc が定める。
 
 - #3914 の一覧で kompiro が変更を求めた項目も、依頼文を kompiro に渡して終わるところに入り、差し戻しになる
 - `Hand-back by /pr-verify` のコメントは `Decisions by kompiro` ではないので、#3914 が原則ごとに数える
@@ -184,8 +187,8 @@ Design Doc は「やり直しでは最新の `Hand-back` に挙げた点が直�
 - `Hand-back` はメッセージを運ぶためのもので、やり直しはその点を読まない。gate の理由は `gate.sh` が読み直し、
   kompiro が選んだ変更は `Decisions by kompiro` の `[change]` の行として差分で確かめる
 - NO で直す点を挙げたときは、`pr-verify` がまず点ごとに `[change]` の行を持つ `Decisions by kompiro` のコメントを書く
-- 6b には 3 つ目の答え「入っている」（PR 本文では「it is in」）を足し、`[keep]` で記録する。後の回はその `head=` から差分を
-  見て戻されていないかを確かめ、差分の起点はそこへ進む
+- 6b には 3 つ目の答え「入っている」（PR 本文では「it is in」）を足し、`[keep]` で記録する。後の回は
+  その `head=` から差分を見て戻されていないかを確かめ、差分の起点はそこへ進む
 - 前の答えを変える `Decisions` の行は、前の問いの文をそのまま写す。手順 3 はそれを同じ問いとして読み、
   新しい答えが勝つ
 - 差し戻しを直すとき、`impl-<N>` はもう入っている点をやり直さない
