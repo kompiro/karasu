@@ -6,6 +6,7 @@ type: process
 
 - **日付**: 2026-11-28
 - **関連 Issue**: [#3920](https://github.com/kompiro/karasu/issues/3920)
+- **設計 (ADR)**: [ADR-3920](../adr/3920-session-handoff.md)
 - **Related TPLs**: [TPL-3920](../test-perspectives/TPL-3920-session-message-is-a-wake-up-not-a-record.md)
 - **対象ファイル**:
   - `scripts/session/name-from-prompt.sh` / `scripts/session/name-from-prompt.test.ts`（名前を付ける hook）
