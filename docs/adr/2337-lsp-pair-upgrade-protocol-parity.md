@@ -13,8 +13,11 @@ assumptions:
   # 10.1.0 というリテラルの patch 版ではない（ADR-2628）。
   # major を上げたら対で上がったかを判断し直すため major で止めている。
   # 11.x への対 upgrade は ADR-3575（Dependabot トリアージ 2026-11-02）で判断した。
+  # client 12.0.0 と server 11.0.2 は upstream の同じ release で、どちらも protocol 3.18.7 を
+  # exact pin する。client だけ major が上がったのは minimatch 11 が Node 18 を外したためで、
+  # protocol 版の一致は保たれている。この対 upgrade は #3977（security alert）で判断した。
   - "grep: packages/lsp/package.json :: \"vscode-languageserver\": \"\\^11\\."
-  - "grep: packages/vscode/package.json :: \"vscode-languageclient\": \"\\^11\\."
+  - "grep: packages/vscode/package.json :: \"vscode-languageclient\": \"\\^12\\."
   - "grep: .github/dependabot.yml :: vscode-languageserver-textdocument"
   - "symbol: packages/lsp/src/diagnostics.test.ts :: messageOf"
   - "grep: packages/lsp/tsconfig.json :: \"types\": \\[\"node\"\\]"
