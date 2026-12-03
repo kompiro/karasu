@@ -28,19 +28,22 @@ type: process
 
 メッセージを受けたセッションの振る舞いは、実際のセッションでしか確かめられない。この Issue の実装 PR の worktree を
 プロジェクトのディレクトリとして VS Code で開き、新しいセッションを起動スキルから始めて行う。`N` はこの Issue の
-番号、`M` はこの Issue の実装 PR の番号とする。古い返事や重なった返事は、kompiro が `review-<N>` のセッションで
-「前に返した `review-result` をもう一度 `impl-<N>` に送って」と頼んで起こす。
+番号、`M` はこの Issue の実装 PR の番号とする。
 
-- [ ] M1: `impl-<N>` が手順 8 の 1 回目の返事を扱い、2 回目を頼んだあと、`review-<N>` に 1 回目の `review-result` を
-  もう一度送らせる。`impl-<N>` はその指摘を扱わず、kompiro に知らせ、2 回目の返事を待ち続ける
+古い返事や重なった返事、スキルの通常の時点の外で送るメッセージは、kompiro がそのセッションに直接頼んで起こす
+（「前に返した `review-result` をもう一度 `impl-<N>` に送って」など）。確かめるために足すコミットは空のコミット
+（`git commit --allow-empty`）にする。PR は squash でマージするので、残してよい。
+
+- [ ] M1: 手順 8 の 1 回目に指摘が出て、`impl-<N>` がそれを直すコミットを足して 2 回目を頼んだあと、`review-<N>` に
+  1 回目の `review-result` をもう一度送らせる。`impl-<N>` はその指摘を扱わず、kompiro に知らせ、2 回目の返事を待ち続ける
 - [ ] M2: `impl-<N>` が CLI の返事を扱ったあと、`review-<N>` にその `review-result` をもう一度送らせる。`impl-<N>` は
   その指摘を扱わず、CLI を頼み直さずに kompiro に知らせる
 - [ ] M3: `impl-<N>` が手順 8 の回を頼み、`review-<N>` のセッションでレビューの subagent が走り出してから返事が
-  届くまでのあいだに、`impl-<N>` の worktree でコミットを 1 つ足す。`impl-<N>` は届いた `review-result` の指摘を扱わず、同じ `k` の
-  依頼を今の HEAD で送り直し、kompiro に知らせる
-- [ ] M4: PR M に、`impl-<N>` が知らないコミットを push してから、`impl-<N>` に `ready-for-verify` を送らせる。
-  `verify-<N>` は `/pr-verify` を始めず、`impl-<N>` に `declined: PR head is <今の sha>, not <sha>` を返し、kompiro には
-  head が違うことと `/pr-verify <M>` を直接打てることを知らせる
-- [ ] M5: `review-<N>` のセッションの名前を `/rename` で `review-<N>-renamed` に変え、`impl-<N>` のセッションで kompiro が
-  「`review-<N>-renamed` に `review-request step8 k=1 head=<今の HEAD>` を送って」と頼む。名前の変わったセッションは
+  届くまでのあいだに、`impl-<N>` の worktree で空のコミットを足す。`impl-<N>` は届いた `review-result` の指摘を扱わず、
+  同じ `k` の依頼を今の HEAD で送り直し、kompiro に知らせる
+- [ ] M4: `impl-<N>` に、PR M の今の head の 1 つ前のコミットを `head=` にした `ready-for-verify PR #<M> head=<sha>` を
+  `verify-<N>` へ送らせる。`verify-<N>` は `/pr-verify` を始めず、`impl-<N>` に `declined: PR head is <今の sha>, not <sha>` を
+  返し、kompiro には head が違うことと `/pr-verify <M>` を直接打てることを知らせる
+- [ ] M5: `review-<N>` のセッションの名前を `/rename` で `review-<N>-renamed` に変え、`impl-<N>` に
+  `review-<N>-renamed` へ `review-request step8 k=1 head=<今の HEAD>` を送らせる。名前の変わったセッションは
   レビューせず、今の名前と受けなかったメッセージの 1 行目を kompiro に知らせる
