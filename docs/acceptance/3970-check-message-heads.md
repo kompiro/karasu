@@ -35,8 +35,8 @@ type: process
   もう一度送らせる。`impl-<N>` はその指摘を扱わず、kompiro に知らせ、2 回目の返事を待ち続ける
 - [ ] M2: `impl-<N>` が CLI の返事を扱ったあと、`review-<N>` にその `review-result` をもう一度送らせる。`impl-<N>` は
   その指摘を扱わず、CLI を頼み直さずに kompiro に知らせる
-- [ ] M3: `impl-<N>` が手順 8 の回を頼み、`review-<N>` が kompiro にレビューを始めたと知らせてから返事を送るまでの
-  あいだに、`impl-<N>` の worktree でコミットを 1 つ足す。`impl-<N>` は届いた `review-result` の指摘を扱わず、同じ `k` の
+- [ ] M3: `impl-<N>` が手順 8 の回を頼み、`review-<N>` のセッションでレビューの subagent が走り出してから返事が
+  届くまでのあいだに、`impl-<N>` の worktree でコミットを 1 つ足す。`impl-<N>` は届いた `review-result` の指摘を扱わず、同じ `k` の
   依頼を今の HEAD で送り直し、kompiro に知らせる
 - [ ] M4: PR M に、`impl-<N>` が知らないコミットを push してから、`impl-<N>` に `ready-for-verify` を送らせる。
   `verify-<N>` は `/pr-verify` を始めず、`impl-<N>` に `declined: PR head is <今の sha>, not <sha>` を返し、kompiro には
