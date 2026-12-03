@@ -22,18 +22,25 @@ type: process
 
 ### AC-1: 古い返事や古い受け渡しで動かない
 
-- [ ] AT-1: 下の手動確認 M1〜M3 で確かめる
+- [ ] AT-1: 下の手動確認 M1〜M5 で確かめる
 
 ## 手動確認
 
 メッセージを受けたセッションの振る舞いは、実際のセッションでしか確かめられない。この Issue の実装 PR の worktree を
 プロジェクトのディレクトリとして VS Code で開き、新しいセッションを起動スキルから始めて行う。`N` はこの Issue の
-番号、`M` はこの Issue の実装 PR の番号とする。
+番号、`M` はこの Issue の実装 PR の番号とする。古い返事や重なった返事は、kompiro が `review-<N>` のセッションで
+「前に返した `review-result` をもう一度 `impl-<N>` に送って」と頼んで起こす。
 
-- [ ] M1: `impl-<N>` が `review-<N>` に手順 8 を頼んだあと、返事が届く前に `impl-<N>` の worktree でコミットを 1 つ
-  足す。届いた `review-result` の指摘を `impl-<N>` は扱わず、kompiro に知らせて、同じ `k` の依頼を今の HEAD で送り直す
-- [ ] M2: `impl-<N>` が `ready-for-verify PR #<M> head=<sha>` を送る前に PR M にコミットを push し、古い `<sha>` で
-  送らせる。`verify-<N>` は `/pr-verify` を始めず、`impl-<N>` に `declined: PR head is <今の sha>, not <sha>` を返し、
-  kompiro には `/pr-verify <M>` を直接打てることを知らせる
-- [ ] M3: `review-<N>` のセッションの名前を `/rename` で別の名前に変えてから、`impl-<N>` が依頼を送る。そのセッションは
+- [ ] M1: `impl-<N>` が手順 8 の 1 回目の返事を扱い、2 回目を頼んだあと、`review-<N>` に 1 回目の `review-result` を
+  もう一度送らせる。`impl-<N>` はその指摘を扱わず、kompiro に知らせ、2 回目の返事を待ち続ける
+- [ ] M2: `impl-<N>` が CLI の返事を扱ったあと、`review-<N>` にその `review-result` をもう一度送らせる。`impl-<N>` は
+  その指摘を扱わず、CLI を頼み直さずに kompiro に知らせる
+- [ ] M3: `impl-<N>` が手順 8 の回を頼み、`review-<N>` が kompiro にレビューを始めたと知らせてから返事を送るまでの
+  あいだに、`impl-<N>` の worktree でコミットを 1 つ足す。`impl-<N>` は届いた `review-result` の指摘を扱わず、同じ `k` の
+  依頼を今の HEAD で送り直し、kompiro に知らせる
+- [ ] M4: PR M に、`impl-<N>` が知らないコミットを push してから、`impl-<N>` に `ready-for-verify` を送らせる。
+  `verify-<N>` は `/pr-verify` を始めず、`impl-<N>` に `declined: PR head is <今の sha>, not <sha>` を返し、kompiro には
+  head が違うことと `/pr-verify <M>` を直接打てることを知らせる
+- [ ] M5: `review-<N>` のセッションの名前を `/rename` で `review-<N>-renamed` に変え、`impl-<N>` のセッションで kompiro が
+  「`review-<N>-renamed` に `review-request step8 k=1 head=<今の HEAD>` を送って」と頼む。名前の変わったセッションは
   レビューせず、今の名前と受けなかったメッセージの 1 行目を kompiro に知らせる

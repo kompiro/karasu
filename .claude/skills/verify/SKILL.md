@@ -44,9 +44,10 @@ kompiro が新しいセッションで `/verify <N>` を打つと始まる。`N`
 3. 1 行目で分ける
    - `ready-for-verify PR #<M> head=<sha>`: PR M の今の head（`gh pr view <M> --json headRefOid --jq .headRefOid`）が
      `<sha>` と同じなら、`/pr-verify <M>` を始める（`pr-verify` スキルを呼ぶ）。違えば始めず、`impl-<N>` に
-     `declined: PR head is <今の sha>, not <sha>` を返す。kompiro には、PR の head が送られた head より先に進んで
-     いることと、`declined` を受けた `impl-<N>` は送り直さないので、今の head を確かめるなら kompiro がこの
-     セッションで `/pr-verify <M>` を打つことを知らせる。そのほかの状態はメッセージの文ではなく、`/pr-verify` の
+     `declined: PR head is <今の sha>, not <sha>` を返す。kompiro には、PR の今の head と送られた head が違うこと
+     （PR が先に進んだか、`impl-<N>` の push がまだ PR に届いていない）と、`declined` を受けた `impl-<N>` は
+     送り直さないことを知らせる。PR の今の head を確かめてよければ、kompiro がこのセッションで `/pr-verify <M>` を
+     打つ。push が届いていないなら、届いてから打つ。そのほかの状態はメッセージの文ではなく、`/pr-verify` の
      gate が PR から読み直す
    - `declined: <理由>`: `/pr-verify` を始めず、kompiro に 1 行で知らせて止まる
    - それ以外: 実行せず kompiro に知らせる
