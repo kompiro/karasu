@@ -1,6 +1,6 @@
 ---
 id: ADR-3977
-title: Dependabot security alert 2026-12-02（minimatch は lsp group を vscode-languageclient 12 へ対で上げて直し、cross-spawn は同じ major の中で、開発時だけの tar・glob・minimatch は major をまたいで override する）
+title: Dependabot security alert 2026-12-03（minimatch は lsp group を vscode-languageclient 12 へ対で上げて直し、cross-spawn は同じ major の中で、開発時だけの tar・glob・minimatch は major をまたいで override する）
 status: accepted
 date: 2026-12-03
 topic: build
@@ -13,12 +13,14 @@ assumptions:
   # 親が新しい major に移って override のキーを外すときは、この ADR の frontmatter も合わせて直す。
   - "grep: pnpm-workspace.yaml :: cross-spawn: \\^7\\."
   - "grep: pnpm-workspace.yaml :: tar@7: \\^8\\."
+  - "grep: pnpm-workspace.yaml :: glob@10: \\^14\\."
   - "grep: pnpm-workspace.yaml :: glob@13: \\^14\\."
+  - "grep: pnpm-workspace.yaml :: minimatch@9: \\^11\\."
   - "grep: pnpm-workspace.yaml :: minimatch@10: \\^11\\."
   - "grep: packages/vscode/package.json :: \"vscode-languageclient\": \"\\^12\\."
 ---
 
-# ADR-3977: Dependabot security alert 2026-12-02（minimatch は lsp group を vscode-languageclient 12 へ対で上げて直し、cross-spawn は同じ major の中で、開発時だけの tar・glob・minimatch は major をまたいで override する）
+# ADR-3977: Dependabot security alert 2026-12-03（minimatch は lsp group を vscode-languageclient 12 へ対で上げて直し、cross-spawn は同じ major の中で、開発時だけの tar・glob・minimatch は major をまたいで override する）
 
 - **日付**: 2026-12-03
 - **ステータス**: 決定済み
@@ -26,16 +28,16 @@ assumptions:
   - トラッキング Issue: [#3977](https://github.com/kompiro/karasu/issues/3977)
   - 修正 PR: [#3980](https://github.com/kompiro/karasu/pull/3980)
   - glob と minimatch を open のまま保留した回: [ADR-3586](./3586-dependabot-security-2026-11-03.md)（本 ADR がその保留を変える）
-  - major をまたぐ override の前例（mocha 11 の下の `serialize-javascript`）と、無印キーの規則: [ADR-3399](./3399-dependabot-security-2026-10-30.md)
+  - major をまたぐ override の前例（mocha 11 の下の `serialize-javascript`）: [ADR-3399](./3399-dependabot-security-2026-10-30.md)
   - LSP の client / server を対で上げる不変条件: [ADR-2337](./2337-lsp-pair-upgrade-protocol-parity.md)
-  - override キーを major でスコープする規則: [ADR-2115](./2115-dependabot-security-2026-07-22-second-batch.md)
+  - override キーを脆弱な major にスコープし、ツリーに major が 1 系統だけなら無印キーにする規則: [ADR-2115](./2115-dependabot-security-2026-07-22-second-batch.md)
   - override の置き場と `minimumReleaseAge`: [ADR-2401](./2401-pnpm-11-migration.md)、assumptions の書き方: [ADR-2628](./2628-adr-assumption-version-policy.md)
   - security fix は cooldown を待たない: [ADR-1038](./1038-dependabot-security-2026-04-29.md)、[ADR-2341](./2341-dependabot-security-2026-08-04.md)、[ADR-3077](./3077-dependabot-security-2026-10-06.md)
   - 同じ時期の Dependabot トリアージ: [#3965](https://github.com/kompiro/karasu/pull/3965)（これらの alert を範囲外とした）
 
 ## 背景
 
-2026-12-01 から 12-02 にかけて alert が 23 件起票された。`state == open || auto_dismissed` で集めると 23 件すべてが `open` で、
+2026-12-01 から 12-02 にかけて alert が 22 件起票され、2026-11-05 から open だった #106 と合わせて 23 件になった。`state == open || auto_dismissed` で集めると 23 件すべてが `open` で、
 `auto_dismissed` は 0 件だった。すべて transitive で、Dependabot の security update PR は 1 件も起票されていない。
 
 | Alert | パッケージ | severity | advisory | main の解決版 | 脆弱範囲 | 修正版 |
@@ -65,7 +67,8 @@ assumptions:
 
 ADR-3586 は glob と minimatch の alert（#104 / #105）を、修正版が新しい major にしか無いので open のまま保留した。override で
 minimatch 11 を強制しなかった理由は、**出荷する `vscode-languageclient` 11 が、minimatch 11 で削除された `Minimatch#makeRe()`
-を呼ぶ**ことだった。今回はその前提が 2 つ変わった。
+を呼ぶ**ことだった。#104 と #105 は GitHub 側で取り下げられ（API が 410 を返す）、同じ advisory は今回の #111
+（GHSA-3g3m-2fjr-6pw4、範囲を改訂）と #106（GHSA-g3hv-75wg-m249）として表にある。今回はその保留の前提が 2 つ変わった。
 
 1. `vscode-languageclient` 12.0.0（2026-11-27 公開）が `minimatch: ^11.0.9` を宣言した。client を 12 へ上げれば、実行時の
    経路は override なしで直り、`makeRe()` の問題も消える
@@ -106,7 +109,7 @@ minimatch 11 を client 11 の下に override で入れる形は採らなかっ�
 
 ### cross-spawn: 同じ major の中で直る
 
-修正版 7.1.0 は利用元の宣言 `^7` の内側にある。ツリーにある `cross-spawn` は 7 系だけなので、ADR-3399 の規則どおり無印キーにした。
+修正版 7.1.0 は利用元の宣言 `^7` の内側にある。ツリーにある `cross-spawn` は 7 系だけなので、ADR-2115 の規則どおり（ADR-3399 の `launch-editor` と同じ）無印キーにした。
 
 ### 開発時の経路: 新しい major でも残る公開 API だけを使っている
 
@@ -151,7 +154,8 @@ lock の依存エッジの差分（peer suffix を落として main と比較）
 それらだけが使っていた `minizlib`・`chownr`・`path-scurry` 1 / 2・`jackspeak` など、`brace-expansion` 2.1.7 と 5.0.13）。
 
 security fix なので Dependabot の 7 日の cooldown は待たない（ADR-1038、ADR-2341、ADR-3077）。`minimumReleaseAge`（1 日）は
-効いたままで、`tar` が 8.0.5 や 8.1.0 ではなく 8.0.4 に解決したのはこのためである。
+効いたままで、`tar` が 8.0.4 に解決したのはこのためである。lock を解決した 2026-12-02 の時点では、8.0.5 と 8.1.0 は公開から
+1 日に満たなかった。
 
 ### ws: floor が脆弱範囲の内側に残っていた
 
