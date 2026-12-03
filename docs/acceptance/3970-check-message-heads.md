@@ -14,7 +14,7 @@ type: process
   - `.claude/skills/pr-verify/SKILL.md`（差し戻しで送ったときの案内）
 
 > 受け手は、メッセージの `head=` を git と PR の今の状態と比べてから動く。`impl-<N>` は `review-result` を、返事を待っている
-> 依頼と種類も `head=` も同じときだけ扱い（手順 8 の返事は worktree の今の HEAD とも同じこと）、`verify-<N>` は
+> 依頼と種類も `head=` も同じで、worktree の今の HEAD とも同じときだけ扱い（CLI の返事で HEAD だけが違えば kompiro に聞く）、`verify-<N>` は
 > `ready-for-verify` の `head=` が PR の今の head と同じときだけ `/pr-verify` を始める。名前が規約から外れた
 > セッションは、受けたメッセージを実行せずに kompiro に知らせる。
 
@@ -22,7 +22,7 @@ type: process
 
 ### AC-1: 古い返事や古い受け渡しで動かない
 
-- [ ] AT-1: 下の手動確認 M1〜M5 で確かめる
+- [ ] AT-1: 下の手動確認 M1〜M6 で確かめる
 
 ## 手動確認
 
@@ -48,3 +48,6 @@ type: process
 - [ ] M5: `review-<N>` のセッションの名前を `/rename` で `review-<N>-renamed` に変え、`impl-<N>` に
   `review-<N>-renamed` へ `review-request step8 k=1 head=<今の HEAD>` を送らせる。名前の変わったセッションは
   レビューせず、今の名前と受けなかったメッセージの 1 行目を kompiro に知らせる
+- [ ] M6: `impl-<N>` が CLI を頼み、`review-<N>` のセッションで CLI が走り出してから返事が届くまでのあいだに、
+  `impl-<N>` の worktree で空のコミットを足す。`impl-<N>` は届いた `review-result` の指摘を扱わず、CLI を頼み直さずに、
+  今の HEAD に CLI をもう 1 回頼むか、前の HEAD への指摘として扱うかを kompiro に聞く
