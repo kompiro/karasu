@@ -46,12 +46,11 @@ Claude Code には同じマシンのセッション同士がメッセージを�
 
 起動スキル `/impl <N>`・`/local-review <N>`・`/verify <N>`（`N` は作業の起点の Issue 番号）を打つと
 UserPromptSubmit の hook がセッションに `impl-<N>`・`review-<N>`・`verify-<N>` の名前を付け、セッション同士は
-この名前の規約で宛先を決めて、決まった 1 行目のメッセージで依頼と差し戻しを送る。メッセージは相手を起こす
-合図にだけ使い、依頼の中身と往復の回数は PR に残す。
+この名前の規約で宛先を決めて、決まった 1 行目のメッセージで依頼と差し戻しを送る。
 
 ## 決定の中身
 
-規則の本文は `docs/process/review.md`「セッション同士のやりとり」にあり、各セッションの手順の細部は起動スキルと
+メッセージは相手を起こす合図にだけ使い、依頼の中身と往復の回数は PR に残す。規則の本文は `docs/process/review.md`「セッション同士のやりとり」にあり、各セッションの手順の細部は起動スキルと
 `.claude/skills/pr-verify/SKILL.md`・`.claude/skills/coderabbit-converge/SKILL.md` にある。
 
 ### 名前と起動
@@ -103,13 +102,31 @@ worktree で手順 8 には毎回新しい subagent で `/engineering:code-revie
   `Refs #<N>`（`#<N>` の直後が数字でない）があり、`impl-<N>` がいれば、依頼を PR に 1 行目が
   `Hand-back by /pr-verify head=<sha>:` のコメントで残し、その URL を `hand-back` で送る
 - そのコメントは kompiro のアカウントで書かれるので、`cr-comment:v1:` で始まる文字列も `@coderabbitai` も書かない
+- `impl-<N>` は、コメントの作者が kompiro であること、PR の head のリポジトリが `kompiro/karasu` であること
+  （fork からの PR は対象外）、head のブランチが自分の作業ブランチであることを確かめてから直す
 - 往復の上限は PR ごとに 3 回（Design PR の問い 2 の答え）。作者が kompiro の `Hand-back by /pr-verify` の
   コメントを数え、HEAD が変わらない差し戻しも 1 件と数える
 
-### 前提の設定
+### #3896（kompiro に届く問いを減らす）との関係
 
-どのセッションも auto mode で動かし（`bypassPermissions` にしない）、`crossSessionInbound` を `accept` にする。
-起動していない役割は、今までの手順で動く。
+Design PR の問い 3 の答えで、#3896 の Design PR（#3914）を先にマージし、次のことを決めた。
+
+- #3914 の一覧で kompiro が変更を求めた項目も、依頼文を kompiro に渡して終わるところに入り、差し戻しになる
+- `Hand-back by /pr-verify` のコメントは `Decisions by kompiro` ではないので、#3914 が原則ごとに数える
+  `agree` / `differ` の集計に入らない
+- CodeRabbit の thread かコメントから出た P1g の問い（直すのに 50 行を超える修正）が答えを待っているあいだは、
+  converge が「人間の判断待ち」で止まり、`verify-<N>` に送らない。ローカルレビューから出た P1g の問いは
+  `## For Reviewers` に載るので送ってよく、`/pr-verify` で kompiro が答え、変更が選ばれれば差し戻しとして戻る
+
+### 前提の設定と範囲
+
+- どのセッションも auto mode で動かし（`bypassPermissions` にしない）、`crossSessionInbound` を `accept` にする。
+  起動していない役割は、今までの手順で動く
+- あるセッションで拒否された操作を、別のセッションに頼まない（Claude Code 自体の決まり）。頼むのはレビューと
+  PR の修正だけである
+- 同じマシンのセッションに限る。別のマシンやクラウドのセッションは範囲の外（Remote Control が要り、返事が届く
+  保証も無い）
+- hane（`/hane:start-dev` など）には広げない。karasu の skill・hook と `docs/process/review.md` で試す
 
 ## 理由
 
@@ -167,7 +184,7 @@ Design Doc は「やり直しでは最新の `Hand-back` に挙げた点が直�
 - `Hand-back` はメッセージを運ぶためのもので、やり直しはその点を読まない。gate の理由は `gate.sh` が読み直し、
   kompiro が選んだ変更は `Decisions by kompiro` の `[change]` の行として差分で確かめる
 - NO で直す点を挙げたときは、`pr-verify` がまず点ごとに `[change]` の行を持つ `Decisions by kompiro` のコメントを書く
-- 6b には 3 つ目の答え「it is in」（もう入っている）を足し、`[keep]` で記録する。後の回はその `head=` から差分を
+- 6b には 3 つ目の答え「入っている」（PR 本文では「it is in」）を足し、`[keep]` で記録する。後の回はその `head=` から差分を
   見て戻されていないかを確かめ、差分の起点はそこへ進む
 - 前の答えを変える `Decisions` の行は、前の問いの文をそのまま写す。手順 3 はそれを同じ問いとして読み、
   新しい答えが勝つ
