@@ -300,8 +300,8 @@ gh pr edit <n> --body-file <本文ファイル>
 - **ローカルレビュー**：`impl-<N>` は手順 8 の各回を、手順 8 を終えてから手順 9 の CLI を、`review-<N>` に頼む（ブランチ・
   worktree・HEAD を書く）。返事を待つあいだはブランチにコミットしない。`review-<N>` はその worktree で、手順 8 の回には
   毎回新しい subagent で `/engineering:code-review` を、CLI には `coderabbit review --agent --deep --base origin/main --committed`
-  を当てる。`review-result` には、`{reviewer, sev, where, finding}` の配列、レビューしたコミット、CLI を当てたか（当てなかった
-  なら理由）を入れる。`review-<N>` はファイルを書き換えず、対応も決めない。`review-<N>` が当てた CLI のレビューは
+  を当てる。`review-result` には、`{reviewer, sev, where, finding}` の配列、レビューしたコミット、CLI の依頼なら当てたか
+  （当てなかったなら理由）を入れる。手順 8 の回の返事には書かない（`impl-<N>` はこれで返事の種類を見分ける）。`review-<N>` はファイルを書き換えず、対応も決めない。`review-<N>` が当てた CLI のレビューは
   `~/.coderabbit/reviews/` に残り、`impl-<N>` の `gh pr ready` のゲートも済みと数える。対応と記録（上の「ローカル
   レビューの記録」）、回数の上限、Design Doc との照合、`/security-review` は `impl-<N>` が持つ。CLI を当てられなかった
   理由が返れば、ready は `KARASU_LOCAL_REVIEW_SKIPPED=<理由>` を付けて実行する

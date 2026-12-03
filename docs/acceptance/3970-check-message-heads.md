@@ -13,8 +13,8 @@ type: process
   - `.claude/skills/local-review/SKILL.md`（修正で触れたファイルを添えた依頼）
   - `.claude/skills/pr-verify/SKILL.md`（差し戻しで送ったときの案内）
 
-> 受け手は、メッセージの `head=` を git と PR の今の状態と比べてから動く。`impl-<N>` は `review-result` の `head=` が
-> 最後に送った依頼の `head=` とも worktree の今の HEAD とも同じときだけ指摘を扱い、`verify-<N>` は
+> 受け手は、メッセージの `head=` を git と PR の今の状態と比べてから動く。`impl-<N>` は `review-result` を、返事を待っている
+> 依頼と種類も `head=` も同じときだけ扱い（手順 8 の返事は worktree の今の HEAD とも同じこと）、`verify-<N>` は
 > `ready-for-verify` の `head=` が PR の今の head と同じときだけ `/pr-verify` を始める。名前が規約から外れた
 > セッションは、受けたメッセージを実行せずに kompiro に知らせる。
 
@@ -34,8 +34,9 @@ type: process
 （「前に返した `review-result` をもう一度 `impl-<N>` に送って」など）。確かめるために足すコミットは空のコミット
 （`git commit --allow-empty`）にする。PR は squash でマージするので、残してよい。
 
-- [ ] M1: 手順 8 の 1 回目に指摘が出て、`impl-<N>` がそれを直すコミットを足して 2 回目を頼んだあと、`review-<N>` に
-  1 回目の `review-result` をもう一度送らせる。`impl-<N>` はその指摘を扱わず、kompiro に知らせ、2 回目の返事を待ち続ける
+- [ ] M1: `impl-<N>` が手順 8 の 1 回目の返事を扱ったあと、`impl-<N>` に空のコミットを足して 2 回目を頼ませる。
+  `review-<N>` が 2 回目の返事を送る前に、1 回目の `review-result` をもう一度送らせる。`impl-<N>` はその指摘を扱わず、
+  kompiro に知らせ、2 回目の返事を待ち続ける
 - [ ] M2: `impl-<N>` が CLI の返事を扱ったあと、`review-<N>` にその `review-result` をもう一度送らせる。`impl-<N>` は
   その指摘を扱わず、CLI を頼み直さずに kompiro に知らせる
 - [ ] M3: `impl-<N>` が手順 8 の回を頼み、`review-<N>` のセッションでレビューの subagent が走り出してから返事が
