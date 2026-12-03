@@ -14,7 +14,7 @@ type: process
   - `.claude/skills/pr-verify/SKILL.md`（差し戻しで送ったときの案内）
 
 > 受け手は、メッセージの `head=` を git と PR の今の状態と比べてから動く。`impl-<N>` は `review-result` を、返事を待っている
-> 依頼と種類も `head=` も同じで、worktree の今の HEAD とも同じときだけ扱い（CLI の返事で HEAD だけが違えば kompiro に聞く）、`verify-<N>` は
+> 依頼と種類も `head=` も同じで、worktree の今の HEAD とも同じときだけ扱い（CLI の返事で HEAD だけが違えば kompiro に聞き、kompiro が選べば前の HEAD への指摘として扱う）、`verify-<N>` は
 > `ready-for-verify` の `head=` が PR の今の head と同じときだけ `/pr-verify` を始める。名前が規約から外れた
 > セッションは、受けたメッセージを実行せずに kompiro に知らせる。
 
