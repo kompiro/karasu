@@ -18,10 +18,13 @@
  *    files can be checked here: the stage queue does not show the manifest.
  * 4. Waits until npm serves the approved versions and compares their install
  *    fields with the local pack, stopping on a difference.
- * 5. If the plan has another group, re-runs release.yml on the release commit
- *    to stage it, waits for the `Pack` and `Stage on npm` jobs of the new
- *    attempt (not the VS Code extension job, #3944), and goes back to 2.
- * 6. Starts release-confirm.yml, which verifies the published versions again,
+ * 5. If the plan has another group, waits (up to an hour) for the release.yml
+ *    run of the release commit to end, VS Code and close jobs included, since
+ *    GitHub re-runs only an ended run; re-runs it to stage the group, waits
+ *    for the `Pack` and `Stage on npm` jobs of the new attempt only (#3944),
+ *    and goes back to 2.
+ * 6. Waits up to 30 minutes for the release.yml run to end, then starts
+ *    release-confirm.yml anyway, which verifies the published versions again,
  *    tags them and closes the train Issue.
  *
  * `--dry-run` does 1 to 3 for the first group without approving anything; run
@@ -233,19 +236,18 @@ async function rerunRelease(sha: string): Promise<void> {
   const id = findReleaseRun(sha);
   const attempt = () =>
     Number(runOk("gh", ["run", "view", id, "--json", "attempt", "--jq", ".attempt"]));
-  if (!runEnded(id)) {
-    console.log(`Waiting for the current attempt of run ${id} to end before re-running it`);
-    try {
-      await waitFor(`the current attempt of run ${id} to end`, () => runEnded(id), {
-        intervalMs: 15_000,
-        attempts: 240,
-      });
-    } catch (error) {
-      throw new Error(
-        `${error instanceof Error ? error.message : String(error)}. The next group is not staged yet. Once run ${id} has ended, re-run it with "Re-run all jobs" (the extension job skips a version its tag says is published) and run pnpm release:approve again.`,
-        { cause: error },
-      );
-    }
+  // waitFor checks before it sleeps, so an ended run passes at once.
+  console.log(`Waiting for run ${id} to end before re-running it`);
+  try {
+    await waitFor(`the current attempt of run ${id} to end`, () => runEnded(id), {
+      intervalMs: 15_000,
+      attempts: 240,
+    });
+  } catch (error) {
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}. The next group is not staged yet. Once run ${id} has ended, re-run it with "Re-run all jobs" (the extension job skips a version its tag says is published) and run pnpm release:approve again.`,
+      { cause: error },
+    );
   }
   const before = attempt();
   const next = before + 1;
