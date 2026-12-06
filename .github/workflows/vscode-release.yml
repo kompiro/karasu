@@ -6,9 +6,10 @@ name: VS Code Extension Release
 # Two channels share this file (the build, auth and publish steps):
 #
 # - Stable: the monthly release train. release.yml calls it (`workflow_call`)
-#   after the npm publish, and it publishes only when the Marketplace does not
-#   have the version yet (#2922). `workflow_dispatch` stays for a manual
-#   publish or a re-run.
+#   after the npm publish, and it publishes only when neither the version's
+#   release tag on the build commit (#3944) nor the Marketplace (#2922) says
+#   it is published yet. `workflow_dispatch` stays for a manual publish or a
+#   re-run.
 # - Pre-release: every Wednesday 00:00 UTC (`schedule`), or `workflow_dispatch`
 #   with `pre_release`, it builds the tip of main and publishes it to the
 #   pre-release channel as `<stable major>.<stable minor>.<YYYYMMDDNN>`, unless
@@ -82,6 +83,10 @@ jobs:
       commit: ${{ steps.source.outputs.commit }}
       version: ${{ steps.source.outputs.version }}
       published: ${{ steps.publish.outcome == 'success' && steps.channel.outputs.pre_release != 'true' }}
+      # The stable version was published by an earlier attempt (its tag is on
+      # the build commit). Kept apart from `published`: nothing was published
+      # now, but `record` still runs (#3944).
+      tagged: ${{ steps.tag.outputs.published == 'true' }}
       pre_release_version: ${{ steps.pre_release_version.outputs.version }}
       pre_released: ${{ steps.publish.outcome == 'success' && steps.channel.outputs.pre_release == 'true' }}
     steps:
@@ -148,6 +153,38 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # A stable version whose `karasu-vscode@<version>` tag already points at
+      # the build commit was published by an earlier attempt: `record` tags
+      # only after a successful publish (ADR-2939). That is this pipeline's own
+      # record, so it decides before the Marketplace listing, which can lag
+      # the publish by minutes: a re-run of release.yml (`release:approve`
+      # staging the next npm group, or "Re-run all jobs") would otherwise
+      # publish the version again and fail on "already exists" (#3944). No tag,
+      # or a tag on another commit, decides nothing and leaves it to `vsce show`
+      # below. The tag is read from the full clone of the first checkout.
+      - name: Check the release tag
+        id: tag
+        if: steps.channel.outputs.pre_release != 'true'
+        env:
+          COMMIT: ${{ steps.source.outputs.commit }}
+          TAG: karasu-vscode@${{ steps.source.outputs.version }}
+        run: |
+          target=$(git rev-parse -q --verify "refs/tags/${TAG}^{commit}" || true)
+          decision=$(node "$RUNNER_TEMP/release-scripts/train.mts" release-tag --tag-target "$target" --commit "$COMMIT")
+          case "$decision" in
+            published)
+              echo "::notice::${TAG} already points at ${COMMIT}: published by an earlier attempt, nothing to publish."
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              ;;
+            check-marketplace)
+              echo "published=false" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::Unexpected release tag decision: '${decision}'."
+              exit 1
+              ;;
+          esac
+
       # Idempotent like the npm staging: a version the Marketplace already
       # has as a stable release is not published again, so the release train,
       # which calls this workflow after every npm release, is a no-op for the
@@ -159,6 +196,7 @@ jobs:
       # whether to publish is decided after packaging, by comparing with it.
       - name: Check the Marketplace
         id: marketplace
+        if: steps.tag.outputs.published != 'true'
         working-directory: packages/vscode
         env:
           VERSION: ${{ steps.source.outputs.version }}
@@ -296,10 +334,15 @@ jobs:
   # created here when only the extension shipped). Runs only after a successful stable
   # Marketplace publish, so a version that failed to publish never gets a tag
   # (#2939). A pre-release is tagged by `record-pre-release` instead (#2940).
+  # It also runs when the tag of an earlier attempt's publish is already on the
+  # build commit (`tagged`): the tag stays, and the GitHub Release is generated
+  # again from the tags, which gives the same Release however often it runs.
+  # A re-run after an attempt that pushed the tag but failed to create the
+  # Release then creates it (#3944).
   record:
     name: Record release
     needs: release
-    if: needs.release.outputs.published == 'true'
+    if: needs.release.outputs.published == 'true' || needs.release.outputs.tagged == 'true'
     # Shared with the other workflow's `record` job so the two never pick the
     # same release-YYYY-MM-DD at once: the later one starts after the earlier
     # one pushed its tags, sees the Release, and regenerates it from every tag.

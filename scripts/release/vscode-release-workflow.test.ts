@@ -61,3 +61,53 @@ describe("vscode-release.yml pre-release path", () => {
     expect(block).toContain("\n  queue: max\n");
   });
 });
+
+// Fences the stable path's re-run guard (#3944): a version an earlier attempt
+// published and tagged is not published again, whatever `vsce show` says.
+describe("vscode-release.yml stable re-run", () => {
+  const stepOf = (name: string): string => {
+    const start = workflow.indexOf(`- name: ${name}`);
+    expect(start).toBeGreaterThan(-1);
+    const next = workflow.indexOf("- name:", start + 1);
+    return workflow.slice(start, next === -1 ? undefined : next);
+  };
+
+  it("reads the release tag before it asks the Marketplace, on the stable channel only", () => {
+    const tag = workflow.indexOf("- name: Check the release tag");
+    const marketplace = workflow.indexOf("- name: Check the Marketplace");
+    expect(tag).toBeGreaterThan(-1);
+    expect(marketplace).toBeGreaterThan(tag);
+    expect(stepOf("Check the release tag")).toContain(
+      "if: steps.channel.outputs.pre_release != 'true'",
+    );
+  });
+
+  it("compares the tag with the build commit through train.mts", () => {
+    const step = stepOf("Check the release tag");
+    expect(step).toContain("COMMIT: ${{ steps.source.outputs.commit }}");
+    expect(step).toContain("TAG: karasu-vscode@${{ steps.source.outputs.version }}");
+    expect(step).toContain('train.mts" release-tag --tag-target "$target" --commit "$COMMIT"');
+  });
+
+  it("fails on a tag decision that is neither `published` nor `check-marketplace`", () => {
+    const step = stepOf("Check the release tag");
+    expect(step).toMatch(/published\)\n[^]*published=true/);
+    expect(step).toMatch(/check-marketplace\)\n[^]*published=false/);
+    expect(step).toMatch(/\*\)\n[^]*exit 1/);
+  });
+
+  it("skips `vsce show`, and so the publish, when the tag says published", () => {
+    expect(stepOf("Check the Marketplace")).toContain("if: steps.tag.outputs.published != 'true'");
+    expect(stepOf("Check publish prerequisites")).toContain(
+      "if: steps.marketplace.outputs.publish == 'true' || steps.compare.outputs.publish == 'true'",
+    );
+  });
+
+  it("still records a tagged version, kept apart from `published`", () => {
+    expect(workflow).toContain("tagged: ${{ steps.tag.outputs.published == 'true' }}");
+    const record = workflow.slice(workflow.indexOf("\n  record:\n"));
+    expect(record).toContain(
+      "if: needs.release.outputs.published == 'true' || needs.release.outputs.tagged == 'true'",
+    );
+  });
+});
