@@ -201,15 +201,8 @@ function pack(tree: string): { plan: PlannedRelease[][]; outDir: string } {
 const runEnded = (id: string): boolean =>
   runOk("gh", ["run", "view", id, "--json", "status", "--jq", ".status"]) === "completed";
 
-/**
- * Re-runs release.yml on the release commit to stage the next group, and
- * returns the run id. GitHub re-runs only a run that has ended, and the
- * attempt before may still be in its VS Code or close job, which this script
- * no longer waits for; so it waits for that first (#3944). The npm approval
- * of the group before is already done, so this wait does not lengthen the
- * time between the groups.
- */
-async function rerunRelease(sha: string): Promise<string> {
+/** The id of the release.yml run of the release commit (its latest run). */
+function findReleaseRun(sha: string): string {
   const runs = JSON.parse(
     runOk("gh", [
       "run",
@@ -224,16 +217,35 @@ async function rerunRelease(sha: string): Promise<string> {
       "databaseId",
     ]),
   ) as { databaseId: number }[];
-  if (runs.length === 0) throw new Error(`no release.yml run for ${sha} to re-run`);
-  const id = String(runs[0].databaseId);
+  if (runs.length === 0) throw new Error(`no release.yml run for ${sha}`);
+  return String(runs[0].databaseId);
+}
+
+/**
+ * Re-runs release.yml on the release commit to stage the next group. GitHub
+ * re-runs only a run that has ended, so it first waits for the attempt before
+ * to end, VS Code and close jobs included (#3944). That attempt usually ends
+ * while the group is checked and approved, but an extension job queued behind
+ * another extension run (the `vscode-release` concurrency group) delays the
+ * next group, for up to an hour; the stage-only wait below does not.
+ */
+async function rerunRelease(sha: string): Promise<void> {
+  const id = findReleaseRun(sha);
   const attempt = () =>
     Number(runOk("gh", ["run", "view", id, "--json", "attempt", "--jq", ".attempt"]));
   if (!runEnded(id)) {
     console.log(`Waiting for the current attempt of run ${id} to end before re-running it`);
-    await waitFor(`the current attempt of run ${id} to end`, () => runEnded(id), {
-      intervalMs: 15_000,
-      attempts: 240,
-    });
+    try {
+      await waitFor(`the current attempt of run ${id} to end`, () => runEnded(id), {
+        intervalMs: 15_000,
+        attempts: 240,
+      });
+    } catch (error) {
+      throw new Error(
+        `${error instanceof Error ? error.message : String(error)}. The next group is not staged yet. Once run ${id} has ended, re-run it with "Re-run all jobs" (the extension job skips a version its tag says is published) and run pnpm release:approve again.`,
+        { cause: error },
+      );
+    }
   }
   const before = attempt();
   const next = before + 1;
@@ -241,9 +253,9 @@ async function rerunRelease(sha: string): Promise<string> {
   runOk("gh", ["run", "rerun", id]);
   // Read the new attempt by its number, not the finished one it replaces.
   await waitFor(`attempt ${next} of run ${id}`, () => attempt() > before);
-  // Wait for the stage jobs only, not the whole run: the VS Code job can
-  // queue behind another extension run or fail on the Marketplace, and
-  // neither may hold back the next group (#3944).
+  // Wait for the stage jobs only, not the whole new attempt: a failed VS Code
+  // job must not stop the approval, and the approval of this group need not
+  // wait for the extension (#3944).
   // Assigned inside the poll, so keep the declared union instead of the narrowed initializer.
   let outcome = { state: "waiting", pending: [...STAGE_JOBS] } as StageOutcome;
   let shown = "";
@@ -267,7 +279,6 @@ async function rerunRelease(sha: string): Promise<string> {
     );
   }
   console.log(`Attempt ${next} of run ${id} staged the next group.`);
-  return id;
 }
 
 /** Polls until `done` holds, by default every 5 seconds for up to five minutes. */
@@ -355,7 +366,6 @@ export async function main(argv: string[]): Promise<void> {
   step(`Checking out ${resolved} in ${tree}`);
   runOk("git", ["worktree", "add", "--detach", tree, resolved]);
   let approvedAny = false;
-  let rerunId: string | null = null;
   try {
     attached("pnpm", ["install", "--frozen-lockfile"], tree);
     attached("pnpm", ["build"], tree);
@@ -446,30 +456,30 @@ export async function main(argv: string[]): Promise<void> {
         throw error;
       }
       if (plan.length === 1) break;
-      rerunId = await rerunRelease(resolved);
+      await rerunRelease(resolved);
     }
   } finally {
     run("git", ["worktree", "remove", "--force", tree]);
   }
 
   if (approvedAny || !options.dryRun) {
-    const lastRun = rerunId;
-    if (lastRun !== null && !runEnded(lastRun)) {
-      // release-confirm.yml closes the train Issue only when the latest
-      // attempt's VS Code job succeeded, which the stage-only wait above did
-      // not see end. Give it time, but start release-confirm.yml either way:
-      // its daily run closes the Issue later.
-      step(`Waiting for release.yml run ${lastRun} to end before starting release-confirm.yml`);
-      try {
-        await waitFor(`release.yml run ${lastRun} to end`, () => runEnded(lastRun), {
+    // release-confirm.yml closes the train Issue only when the latest
+    // attempt's VS Code job succeeded, which the stage-only wait did not see
+    // end. Give it time, but start release-confirm.yml whatever happens here:
+    // its daily run closes the Issue later.
+    try {
+      const id = findReleaseRun(resolved);
+      if (!runEnded(id)) {
+        step(`Waiting for release.yml run ${id} to end before starting release-confirm.yml`);
+        await waitFor(`release.yml run ${id} to end`, () => runEnded(id), {
           intervalMs: 15_000,
           attempts: 120,
         });
-      } catch (error) {
-        console.log(
-          `Did not see run ${lastRun} end (${error instanceof Error ? error.message : String(error)}). Starting release-confirm.yml now; its daily run closes the train Issue once the VS Code job succeeds.`,
-        );
       }
+    } catch (error) {
+      console.log(
+        `Did not see the release.yml run end (${error instanceof Error ? error.message : String(error)}). Starting release-confirm.yml now; its daily run closes the train Issue once the VS Code job succeeds.`,
+      );
     }
     step("Starting release-confirm.yml");
     runOk("gh", ["workflow", "run", "release-confirm.yml"]);
