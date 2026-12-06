@@ -19,7 +19,8 @@
  * 4. Waits until npm serves the approved versions and compares their install
  *    fields with the local pack, stopping on a difference.
  * 5. If the plan has another group, re-runs release.yml on the release commit
- *    to stage it, waits, and goes back to 2.
+ *    to stage it, waits for the `Pack` and `Stage on npm` jobs of the new
+ *    attempt (not the VS Code extension job, #3944), and goes back to 2.
  * 6. Starts release-confirm.yml, which verifies the published versions again,
  *    tags them and closes the train Issue.
  *
@@ -103,6 +104,44 @@ export function describeCheck(check: Check): string {
   return lines.join("\n");
 }
 
+/** The release.yml jobs that stage the next group; the rest of the run does not count. */
+export const STAGE_JOBS = ["Pack", "Stage on npm"] as const;
+
+export type RunJob = { name: string; status: string; conclusion: string | null };
+
+export type StageOutcome =
+  | { state: "waiting"; pending: string[] }
+  | { state: "staged" }
+  | { state: "failed"; problems: string[] };
+
+/**
+ * Where the stage jobs of a release.yml attempt stand (#3944). Only `Pack` and
+ * `Stage on npm` decide whether the next group can be checked: the VS Code
+ * extension job and the close job report their own failures on the train
+ * Issue, and a Marketplace failure must not hold back the npm approval
+ * (docs/release.md step 6 keeps the time between the groups short). A stage
+ * job that finished other than `success` (skipped and cancelled included) is
+ * a failure, not a pass (TPL-2786); one not listed yet is still waiting.
+ */
+export function stageOutcome(jobs: RunJob[]): StageOutcome {
+  const pending: string[] = [];
+  const problems: string[] = [];
+  for (const name of STAGE_JOBS) {
+    const matches = jobs.filter((job) => job.name === name);
+    if (matches.length > 1) {
+      problems.push(`${name}: listed ${matches.length} times`);
+      continue;
+    }
+    const job = matches[0];
+    if (job === undefined || job.status !== "completed") pending.push(name);
+    else if (job.conclusion !== "success")
+      problems.push(`${name}: ${job.conclusion ?? "no conclusion"}`);
+  }
+  if (problems.length > 0) return { state: "failed", problems };
+  if (pending.length > 0) return { state: "waiting", pending };
+  return { state: "staged" };
+}
+
 // ------------------------------------------------------------------ IO
 
 type Options = { commit: string | null; dryRun: boolean; expectTag: string | null };
@@ -178,18 +217,48 @@ async function rerunRelease(sha: string): Promise<void> {
   const attempt = () =>
     Number(runOk("gh", ["run", "view", id, "--json", "attempt", "--jq", ".attempt"]));
   const before = attempt();
+  const next = before + 1;
   step(`Re-running release.yml run ${id} to stage the next group`);
   runOk("gh", ["run", "rerun", id]);
-  // Watch the new attempt, not the finished one it replaces.
-  await waitFor(`attempt ${before + 1} of run ${id}`, () => attempt() > before);
-  attached("gh", ["run", "watch", id, "--exit-status"]);
+  // Read the new attempt by its number, not the finished one it replaces.
+  await waitFor(`attempt ${next} of run ${id}`, () => attempt() > before);
+  // Wait for the stage jobs only, not the whole run: the VS Code job can
+  // queue behind another extension run or fail on the Marketplace, and
+  // neither may hold back the next group (#3944).
+  // Assigned inside the poll, so keep the declared union instead of the narrowed initializer.
+  let outcome = { state: "waiting", pending: [...STAGE_JOBS] } as StageOutcome;
+  let shown = "";
+  await waitFor(
+    `${STAGE_JOBS.join(" and ")} in attempt ${next} of run ${id}`,
+    () => {
+      const { jobs } = JSON.parse(
+        runOk("gh", ["run", "view", id, "--attempt", String(next), "--json", "jobs"]),
+      ) as { jobs: RunJob[] };
+      outcome = stageOutcome(jobs);
+      const now = outcome.state === "waiting" ? `Waiting for ${outcome.pending.join(", ")}` : "";
+      if (now !== "" && now !== shown) console.log(now);
+      shown = now;
+      return outcome.state !== "waiting";
+    },
+    { intervalMs: 15_000, attempts: 240 },
+  );
+  if (outcome.state === "failed") {
+    throw new Error(
+      `attempt ${next} of release.yml run ${id} did not stage the next group (${outcome.problems.join("; ")}). Check the run, then run pnpm release:approve again.`,
+    );
+  }
+  console.log(`Attempt ${next} of run ${id} staged the next group.`);
 }
 
-/** Polls until `done` holds, for up to five minutes. */
-async function waitFor(what: string, done: () => boolean): Promise<void> {
-  for (let i = 0; i < 60; i++) {
+/** Polls until `done` holds, by default every 5 seconds for up to five minutes. */
+async function waitFor(
+  what: string,
+  done: () => boolean,
+  { intervalMs = 5000, attempts = 60 }: { intervalMs?: number; attempts?: number } = {},
+): Promise<void> {
+  for (let i = 0; i < attempts; i++) {
     if (done()) return;
-    await sleep(5000);
+    await sleep(intervalMs);
   }
   throw new Error(`timed out waiting for ${what}`);
 }
