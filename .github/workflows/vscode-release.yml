@@ -338,7 +338,9 @@ jobs:
   # build commit (`tagged`): the tag stays, and the GitHub Release is generated
   # again from the tags, which gives the same Release however often it runs.
   # A re-run after an attempt that pushed the tag but failed to create the
-  # Release then creates it (#3944).
+  # Release then creates it (#3944). A train that did not move the extension
+  # version also lands here: its build commit is the earlier release commit,
+  # whose Release is regenerated with the same content.
   record:
     name: Record release
     needs: release

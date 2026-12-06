@@ -197,7 +197,19 @@ function pack(tree: string): { plan: PlannedRelease[][]; outDir: string } {
   return { plan: readPlan(readFileSync(join(outDir, "publish-plan.json"), "utf8")), outDir };
 }
 
-async function rerunRelease(sha: string): Promise<void> {
+/** Whether every job of the latest attempt of a run has ended. */
+const runEnded = (id: string): boolean =>
+  runOk("gh", ["run", "view", id, "--json", "status", "--jq", ".status"]) === "completed";
+
+/**
+ * Re-runs release.yml on the release commit to stage the next group, and
+ * returns the run id. GitHub re-runs only a run that has ended, and the
+ * attempt before may still be in its VS Code or close job, which this script
+ * no longer waits for; so it waits for that first (#3944). The npm approval
+ * of the group before is already done, so this wait does not lengthen the
+ * time between the groups.
+ */
+async function rerunRelease(sha: string): Promise<string> {
   const runs = JSON.parse(
     runOk("gh", [
       "run",
@@ -216,6 +228,13 @@ async function rerunRelease(sha: string): Promise<void> {
   const id = String(runs[0].databaseId);
   const attempt = () =>
     Number(runOk("gh", ["run", "view", id, "--json", "attempt", "--jq", ".attempt"]));
+  if (!runEnded(id)) {
+    console.log(`Waiting for the current attempt of run ${id} to end before re-running it`);
+    await waitFor(`the current attempt of run ${id} to end`, () => runEnded(id), {
+      intervalMs: 15_000,
+      attempts: 240,
+    });
+  }
   const before = attempt();
   const next = before + 1;
   step(`Re-running release.yml run ${id} to stage the next group`);
@@ -244,10 +263,11 @@ async function rerunRelease(sha: string): Promise<void> {
   );
   if (outcome.state === "failed") {
     throw new Error(
-      `attempt ${next} of release.yml run ${id} did not stage the next group (${outcome.problems.join("; ")}). Check the run, then run pnpm release:approve again.`,
+      `attempt ${next} of release.yml run ${id} did not stage the next group (${outcome.problems.join("; ")}). Re-run its failed jobs, and once the next group is staged, run pnpm release:approve again: it starts from the first group not yet approved.`,
     );
   }
   console.log(`Attempt ${next} of run ${id} staged the next group.`);
+  return id;
 }
 
 /** Polls until `done` holds, by default every 5 seconds for up to five minutes. */
@@ -335,6 +355,7 @@ export async function main(argv: string[]): Promise<void> {
   step(`Checking out ${resolved} in ${tree}`);
   runOk("git", ["worktree", "add", "--detach", tree, resolved]);
   let approvedAny = false;
+  let rerunId: string | null = null;
   try {
     attached("pnpm", ["install", "--frozen-lockfile"], tree);
     attached("pnpm", ["build"], tree);
@@ -425,13 +446,31 @@ export async function main(argv: string[]): Promise<void> {
         throw error;
       }
       if (plan.length === 1) break;
-      await rerunRelease(resolved);
+      rerunId = await rerunRelease(resolved);
     }
   } finally {
     run("git", ["worktree", "remove", "--force", tree]);
   }
 
   if (approvedAny || !options.dryRun) {
+    const lastRun = rerunId;
+    if (lastRun !== null && !runEnded(lastRun)) {
+      // release-confirm.yml closes the train Issue only when the latest
+      // attempt's VS Code job succeeded, which the stage-only wait above did
+      // not see end. Give it time, but start release-confirm.yml either way:
+      // its daily run closes the Issue later.
+      step(`Waiting for release.yml run ${lastRun} to end before starting release-confirm.yml`);
+      try {
+        await waitFor(`release.yml run ${lastRun} to end`, () => runEnded(lastRun), {
+          intervalMs: 15_000,
+          attempts: 120,
+        });
+      } catch (error) {
+        console.log(
+          `Did not see run ${lastRun} end (${error instanceof Error ? error.message : String(error)}). Starting release-confirm.yml now; its daily run closes the train Issue once the VS Code job succeeds.`,
+        );
+      }
+    }
     step("Starting release-confirm.yml");
     runOk("gh", ["workflow", "run", "release-confirm.yml"]);
   }
