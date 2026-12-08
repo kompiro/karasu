@@ -7,20 +7,20 @@ interface EditTabShortcutsProps {
 }
 
 /**
- * Registers keyboard shortcuts that switch the active edit-pane tab —
- * `mod+shift+1` for Editor, `mod+shift+2` for Chat, mirroring the
- * `EditTabBar` tab order. Renders nothing. (Issue #1462)
+ * Registers the keyboard shortcut that switches the edit pane back to the
+ * Editor tab: `mod+shift+1`. Renders nothing. (Issue #1462)
  *
- * Unlike the diagram-view shortcuts (`DiagramViewShortcuts`), these use
- * `whenTextInputFocused: "allow"`: switching away from the Editor implies the
- * Monaco editor (a `<textarea>`) is focused, and switching to the Editor from
- * Chat implies the Chat input is focused — a `"skip"` policy would make the
- * shortcuts dead exactly when they are needed. `mod+shift+1` / `mod+shift+2`
- * are not browser-reserved and are deliberate chords, so firing them while
- * typing is safe.
+ * Unlike the diagram-view shortcuts (`DiagramViewShortcuts`), it uses
+ * `whenTextInputFocused: "allow"`: the tab you switch back from is usually
+ * holding focus in one of its inputs (a Settings select), and a `"skip"`
+ * policy would make the shortcut dead exactly when it is needed.
+ * `mod+shift+1` is not browser-reserved and is a deliberate chord, so firing
+ * it while typing is safe.
  *
- * Settings (`mod+shift+3`) is intentionally left unbound — it is a
- * configuration screen, not a primary working tab.
+ * Settings is intentionally left unbound: it is a configuration screen, not a
+ * primary working tab. `mod+shift+2` selected the Chat tab until the Chat
+ * panel was removed (#3978); it is not reassigned to Settings, so a user who
+ * presses it out of habit does not land on an unexpected screen.
  *
  * Switching to the already-active tab is a harmless no-op.
  */
@@ -31,13 +31,6 @@ export function EditTabShortcuts({ onSelectTab }: EditTabShortcutsProps) {
     keybinding: "mod+shift+1",
     whenTextInputFocused: "allow",
     run: () => onSelectTab("editor"),
-  });
-  useCommand({
-    id: "editView.showChat",
-    title: "Show Chat",
-    keybinding: "mod+shift+2",
-    whenTextInputFocused: "allow",
-    run: () => onSelectTab("chat"),
   });
   return null;
 }

@@ -1,6 +1,6 @@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-export type EditTab = "editor" | "chat" | "settings";
+export type EditTab = "editor" | "settings";
 
 interface EditTabBarProps {
   activeTab: EditTab;
@@ -26,10 +26,6 @@ export function EditTabBar({ activeTab, onTabChange }: EditTabBarProps) {
         <TabsTrigger value="editor" className={tabClass(activeTab === "editor")}>
           <span className="edit-tab-icon">✏</span>
           Editor
-        </TabsTrigger>
-        <TabsTrigger value="chat" className={tabClass(activeTab === "chat")}>
-          <span className="edit-tab-icon">💬</span>
-          Chat
         </TabsTrigger>
         <TabsTrigger value="settings" className={tabClass(activeTab === "settings")}>
           <span className="edit-tab-icon">⚙</span>
