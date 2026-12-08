@@ -1,17 +1,16 @@
-import { expect, test } from "../fixtures/anthropic.js";
-import { focusEditor, pressChord } from "../fixtures/keyboard.js";
+import { expect, test } from "../fixtures/opfs.js";
+import { flushPriorChords, focusEditor, pressChord } from "../fixtures/keyboard.js";
 import { selectedTab } from "../fixtures/tabs.js";
 
 /**
- * AT-1462: `Ctrl/Cmd+Shift+1` / `Ctrl/Cmd+Shift+2` switch the edit pane
- * between Editor and Chat through a real keydown. Both commands are
- * `whenTextInputFocused: "allow"`, so they fire while the user is typing in
- * the editor or in the chat input; that is the half the unit tests can only
- * approximate with a jsdom `<input>`.
+ * AT-1462: `Ctrl/Cmd+Shift+1` switches the edit pane back to the Editor tab
+ * through a real keydown. The command is `whenTextInputFocused: "allow"`, so
+ * it fires while a field of the tab you leave holds focus; that is the half
+ * the unit tests can only approximate with a jsdom `<input>`.
  *
- * An API key is seeded so the Chat tab shows its message input (without one it
- * shows the key setup notice, which has no text field). No message is sent,
- * so the Anthropic mock is never called.
+ * The Chat tab and its `Ctrl/Cmd+Shift+2` were removed (#3978). The edit pane
+ * offers Editor and Settings only, the old chord does nothing, and Settings
+ * has no API key field.
  */
 
 const SHOP_KRS = `system Shop {
@@ -20,24 +19,24 @@ const SHOP_KRS = `system Shop {
 `;
 
 test.describe("AT-1462 edit tab shortcuts", () => {
-  test.beforeEach(async ({ page, opfs, anthropic }) => {
+  test.beforeEach(async ({ page, opfs }) => {
     await opfs.seed({
       projects: [{ id: "demo", name: "Demo", files: { "index.krs": SHOP_KRS } }],
       lastProjectId: "demo",
     });
-    await anthropic.seedApiKey("sk-ant-test-fake");
     await opfs.gotoApp();
     await expect(page.locator(".preview-container svg [data-node-id]").first()).toBeVisible();
   });
 
-  test("Ctrl/Cmd+Shift+2 and Ctrl/Cmd+Shift+1 switch tabs while typing", async ({ page }) => {
-    await focusEditor(page);
-    await pressChord(page, "Shift+2");
-    await expect(selectedTab(page, "Chat")).toBeVisible();
+  test("Ctrl/Cmd+Shift+1 returns to the Editor while a Settings field holds focus", async ({
+    page,
+  }) => {
+    await page.getByRole("tab", { name: "Settings" }).click();
+    await expect(selectedTab(page, "Settings")).toBeVisible();
 
-    const chatInput = page.getByRole("textbox", { name: /Chat message input/i });
-    await chatInput.focus();
-    await expect(chatInput).toBeFocused();
+    const language = page.getByRole("combobox", { name: "Language" });
+    await language.focus();
+    await expect(language).toBeFocused();
     await pressChord(page, "Shift+1");
     await expect(selectedTab(page, "Editor")).toBeVisible();
     await expect(page.locator(".monaco-editor")).toBeVisible();
@@ -47,21 +46,46 @@ test.describe("AT-1462 edit tab shortcuts", () => {
     await expect(selectedTab(page, "Editor")).toBeVisible();
   });
 
-  test("the palette's Show Chat and Show Editor switch tabs", async ({ page }) => {
-    await pressChord(page, "Shift+P");
-    await page.getByRole("combobox", { name: "Search commands" }).fill("Show Chat");
-    await page.keyboard.press("Enter");
-    await expect(selectedTab(page, "Chat")).toBeVisible();
+  test("the edit pane offers only Editor and Settings, and Ctrl/Cmd+Shift+2 does nothing", async ({
+    page,
+  }) => {
+    await expect(page.locator(".edit-tab-bar").getByRole("tab")).toHaveText([/Editor/, /Settings/]);
+
+    await focusEditor(page);
+    await pressChord(page, "Shift+2");
+    await flushPriorChords(page);
+    await expect(selectedTab(page, "Editor")).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Chat" })).toHaveCount(0);
+  });
+
+  test("the palette's Show Editor switches tabs, and it offers no Show Chat", async ({ page }) => {
+    await page.getByRole("tab", { name: "Settings" }).click();
+    await expect(selectedTab(page, "Settings")).toBeVisible();
 
     await pressChord(page, "Shift+P");
-    await page.getByRole("combobox", { name: "Search commands" }).fill("Show Editor");
+    const search = page.getByRole("combobox", { name: "Search commands" });
+    await search.fill("Show Chat");
+    await expect(page.getByRole("listbox", { name: "Commands" }).getByRole("option")).toHaveCount(
+      0,
+    );
+
+    await search.fill("Show Editor");
     await page.keyboard.press("Enter");
     await expect(selectedTab(page, "Editor")).toBeVisible();
   });
 
+  test("Settings has no API key field", async ({ page }) => {
+    await page.getByRole("tab", { name: "Settings" }).click();
+    await expect(selectedTab(page, "Settings")).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Language" })).toBeVisible();
+
+    await expect(page.getByText(/API key/i)).toHaveCount(0);
+    await expect(page.locator('.settings-pane input[type="password"]')).toHaveCount(0);
+  });
+
   test("clicking the edit tabs still switches them", async ({ page }) => {
-    await page.getByRole("tab", { name: "Chat" }).click();
-    await expect(selectedTab(page, "Chat")).toBeVisible();
+    await page.getByRole("tab", { name: "Settings" }).click();
+    await expect(selectedTab(page, "Settings")).toBeVisible();
     await page.getByRole("tab", { name: "Editor" }).click();
     await expect(selectedTab(page, "Editor")).toBeVisible();
   });
