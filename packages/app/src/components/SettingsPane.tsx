@@ -77,7 +77,6 @@ export function SettingsPane({ displayMode, onDisplayModeChange }: SettingsPaneP
           <p className="settings-field__hint">{t("settings.displayMode.hint")}</p>
         </div>
       </section>
-
     </div>
   );
 }
