@@ -91,7 +91,7 @@
     "oxlint": "1.95.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@resvg/resvg-wasm": "^2.6.2"
