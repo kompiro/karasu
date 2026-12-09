@@ -42,13 +42,13 @@
 
 `examples/ja/getting-started/index.krs` を Preview UI（Project モード）で開いて確認する。
 
-- [x] Settings タブの入力（Language の選択）にフォーカスを置いた状態で `Ctrl/Cmd+Shift+1` を押すと、Editor タブに戻る
+- [x] Settings タブを開き、テキスト入力（プロジェクト名の rename 欄）にフォーカスを置いた状態で `Ctrl/Cmd+Shift+1` を押すと、Editor タブに戻る
 
-  > ✅ Automated — `packages/e2e/tests/at-1462-edit-tab-shortcuts.spec.ts` › `Ctrl/Cmd+Shift+1 returns to the Editor while a Settings field holds focus`
+  > ✅ Automated — `packages/e2e/tests/at-1462-edit-tab-shortcuts.spec.ts` › `Ctrl/Cmd+Shift+1 returns to the Editor while a text input holds focus`
 
 - [x] すでにアクティブなタブのショートカットを押しても何も起きない（無害な no-op）
 
-  > ✅ Automated — `packages/e2e/tests/at-1462-edit-tab-shortcuts.spec.ts` › `Ctrl/Cmd+Shift+1 returns to the Editor while a Settings field holds focus`
+  > ✅ Automated — `packages/e2e/tests/at-1462-edit-tab-shortcuts.spec.ts` › `Ctrl/Cmd+Shift+1 returns to the Editor while a text input holds focus`
 
 - [x] エディットペインのタブは Editor と Settings だけで、`Ctrl/Cmd+Shift+2` を押してもタブは変わらない
 

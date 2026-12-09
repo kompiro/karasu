@@ -11,9 +11,9 @@ interface EditTabShortcutsProps {
  * Editor tab: `mod+shift+1`. Renders nothing. (Issue #1462)
  *
  * Unlike the diagram-view shortcuts (`DiagramViewShortcuts`), it uses
- * `whenTextInputFocused: "allow"`: the tab you switch back from is usually
- * holding focus in one of its inputs (a Settings select), and a `"skip"`
- * policy would make the shortcut dead exactly when it is needed.
+ * `whenTextInputFocused: "allow"`: a text input outside the edit pane (the
+ * project or file-tree rename field) may hold focus when you want the Editor
+ * back, and a `"skip"` policy would make the shortcut dead there.
  * `mod+shift+1` is not browser-reserved and is a deliberate chord, so firing
  * it while typing is safe.
  *
