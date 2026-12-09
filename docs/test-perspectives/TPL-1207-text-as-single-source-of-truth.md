@@ -58,7 +58,7 @@ karasu の根幹原則は **`.krs` テキストが single source of truth (SoT)*
 
 ## 既知の対処パターン
 
-- AI / Chat の出力は **必ず `.krs` テキスト diff として提示** し、ユーザーが accept してから本ファイルに反映する。AI が直接 React state を書き換えない
+- AI の出力は **必ず `.krs` テキストとして書き**、変更は差分としてレビューできる形（git の差分など）に残す。AI が app の内部状態（React state など）を直接書き換える経路を作らない
 - Canvas 編集（将来的に検討する場合も）は、操作のたびに **`.krs` を生成して既存パイプラインに流す** 設計とする。canvas 内部状態を SoT にしない
 - ephemeral state（focus / scroll / undo）は **`.krs` に持たない** ことを明示し、永続化したくなったら設計を再評価する
 - 新機能 PR の Design Doc に「どこに何を保存するか」「`.krs` から復元できる情報か」のセクションを設け、レビューで早期に発見する

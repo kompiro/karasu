@@ -396,7 +396,7 @@ system Shop {
 
 ### Ownership (`owns`)
 
-A `team` lists the services / domains it `owns`. The organization view draws each team's `owns` as written. The owner team shown in a node's details is the node's single primary owner, kept in the ownerIndex built at parse time (see the handoff rule below).
+A `team` lists the services / domains it `owns`. The organization view draws each team's `owns` references as the author wrote them (a team with many shows the first few and a `+N more` count). The owner team shown in a node's details is the node's single primary owner, kept in the ownerIndex built at parse time (see the handoff rule below).
 
 ### Team annotations and primary owner during a handoff
 
