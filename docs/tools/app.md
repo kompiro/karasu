@@ -295,7 +295,7 @@ To have an AI write or update `.krs`, give your coding agent the karasu skills
 (`karasu-author` for your own system, `reverse-architecture` for an existing
 repository); see [`karasu skill`](cli.md#karasu-skill-install-the-agent-skills).
 The app used to have a **Chat** tab for this, and it was removed. When you open
-the app, it deletes the Chat API key it had saved in your browser. Browsers keep
+the app, it deletes the Chat API key it had saved in your browser. The deletion can fail when the browser blocks access to that storage; if it does, clear the site data in your browser settings. Browsers keep
 that storage per address, so if you also used Chat at
 `https://karasu.pages.dev/`, open the app there once or clear that site's data in
 your browser settings. A tab still open from a Chat session keeps its key until
