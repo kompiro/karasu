@@ -7,8 +7,7 @@
 
 ## 受け入れ条件
 
-`packages/app/src/components/EditTabShortcuts.test.tsx` および
-`packages/app/src/keyboard/chord.test.ts` でカバーされる。
+単体テストと、実ブラウザの `packages/e2e/tests/at-1462-edit-tab-shortcuts.spec.ts` でカバーされる。
 
 - [x] `Ctrl/Cmd+Shift+1` でエディットペインのタブが Editor に切替わる
 
@@ -38,9 +37,7 @@
 
   > ✅ Automated — `packages/app/src/keyboard/chord.test.ts` › `normalizes a digit-row key via `code`, so shift does not yield a symbol`
 
-## 手動確認チェックリスト
-
-`examples/ja/getting-started/index.krs` を Preview UI（Project モード）で開いて確認する。
+### 実ブラウザ
 
 - [x] Settings タブを開き、テキスト入力（プロジェクト名の rename 欄）にフォーカスを置いた状態で `Ctrl/Cmd+Shift+1` を押すと、Editor タブに戻る
 
@@ -65,3 +62,7 @@
 - [x] `EditTabBar` のタブを直接クリックする従来の操作も引き続き動作する
 
   > ✅ Automated — `packages/e2e/tests/at-1462-edit-tab-shortcuts.spec.ts` › `clicking the edit tabs still switches them`
+
+## 手動確認
+
+N/A — 自動テストですべて覆っている
