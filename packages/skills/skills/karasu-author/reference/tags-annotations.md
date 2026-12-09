@@ -375,7 +375,7 @@ edge[implicit] {
 
 ## Team contact convention (`owns` + `link`)
 
-To support organizational queries in the AI chat ("who is the owner team of this service?", "I want to contact the affected teams"), declare teams in an `organization` block, have them `owns` the services / domains, and add contact `link`s to the `team` block.
+To record who owns a service and how to reach them ("who is the owner team of this service?", "I want to contact the affected teams"), declare teams in an `organization` block, have them `owns` the services / domains, and add contact `link`s to the `team` block.
 
 > The old `team "..."` string property on `service` / `domain` has been **removed** (per the deprecation plan of [ADR-14](https://github.com/kompiro/karasu/blob/main/docs/adr/14-organization-diagram.md)). The owner team is derived from `organization` / `owns`.
 
@@ -396,7 +396,7 @@ system Shop {
 
 ### Ownership (`owns`)
 
-A `team` lists the services / domains it `owns`. The AI uses this ownership relation (the ownerIndex built at parse time) when answering organizational queries.
+A `team` lists the services / domains it `owns`. The organization view and the owner team shown in a node's details both come from this ownership relation (the ownerIndex built at parse time).
 
 ### Team annotations and primary owner during a handoff
 
@@ -422,27 +422,11 @@ A node can legitimately be `owns`-ed by more than one team during an inverse-Con
 ### `link` property (team contact)
 
 Add contact URLs to the `team` block in the form `link "<url>" "<label>"`.
-When the label contains any of the following keywords, the AI recognizes the link as a team contact:
+By convention, the label names the kind of contact, so that both people and agents reading the model can tell the links apart:
 
-| Keyword examples | Purpose |
+| Label examples | Purpose |
 |-----------------|---------|
 | `Slack` | Slack channel |
 | `Teams` | Microsoft Teams channel |
 | `Team page` | Team page on Notion, Confluence, etc. |
 | `Runbook` | On-call / operations runbook |
-
-### Usage example (AI chat queries)
-
-When the model contains the information above, queries like the following become possible in the Chat tab:
-
-```
-Q: "Which teams depend on the Order service?"
-A: - Fintech Team (Payment service)
-     → https://slack.com/... (Fintech Team Slack)
-   - Platform Team (Notification service)
-     → https://slack.com/... (Platform Team Slack)
-
-Q: "Who should I meet first during onboarding?"
-A: ECommerce (most edges): EC Team
-     → https://notion.so/... (Team page)
-```

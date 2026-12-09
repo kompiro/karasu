@@ -105,7 +105,7 @@ As a result, while the three dimensions can be written independently, their corr
 ### How `.krs` text is produced
 
 There are several ways to produce `.krs` text —
-a user writes it by hand in an editor, `karasu translate` extracts it from an existing code artifact (Docker Compose, Kubernetes manifests, OpenAPI schema, SQL schema), or the Chat panel generates it interactively.
+a user writes it by hand in an editor, `karasu translate` extracts it from an existing code artifact (Docker Compose, Kubernetes manifests, OpenAPI schema, SQL schema), or an agent session writes it with the karasu CLI (the `karasu-author` and `reverse-architecture` skills) and confirms it with `karasu check`.
 Whichever path you take, the final product is `.krs` text, and diagrams are rendered from there.
 This "text as single source of truth" principle is explored in detail in the "Goals" section below.
 
@@ -426,7 +426,7 @@ The aim is that when a future "should we add X?" question arises, the reasoning 
 #### karasu describes architecture as text
 
 karasu's model is written as `.krs` text, and diagrams are rendered from it.
-All input paths — hand-writing, extracting from existing code via `translate`, interactive generation through Chat — converge on the same `.krs` text.
+All input paths — hand-writing, extracting from existing code via `translate`, writing by an agent session through the karasu CLI — converge on the same `.krs` text.
 There is no path that bypasses the text.
 
 So **why was text chosen?**
@@ -437,7 +437,7 @@ These four properties are both the motivation for choosing text and the benefits
 
 The karasu DSL provides exactly the vocabulary needed to describe architecture (system / service / domain / usecase / resource / deploy / realizes / organization / team) and is deliberately designed so that nothing below that level can be expressed.
 It is this "just-right-ness" that lets `.krs` text function as the model's single source of truth.
-Every input path becomes composable — the output of Chat can be hand-edited, and in turn, a hand-written model can be refined by Chat — and a single, consistent mental model holds throughout.
+Every input path becomes composable — a model an agent wrote can be hand-edited, and in turn, a hand-written model can be refined by an agent — and a single, consistent mental model holds throughout.
 
 **2. Editor support via the LSP ecosystem**
 
@@ -540,8 +540,8 @@ This non-goal and its escape hatch are a pair and should be understood together.
 
 There is no mode for building the model by dragging nodes on a canvas.
 The model is always generated and edited as text, and diagrams are derived from that text.
-This principle also clarifies the position of the Chat panel:
-**Chat produces text; it does not edit the diagram.**
+This principle also clarifies the position of AI:
+**AI produces text; it does not edit the diagram.**
 Without this non-goal, every "please add a canvas editor" request would have to be re-evaluated from first principles.
 
 #### No runtime metrics or live system-state visualization
@@ -697,15 +697,18 @@ And yet, **it is precisely this independence that generates bidirectionality.**
 
 This is fundamentally different from an approach that keeps an "AI input interface" and a "human editing screen" as separate things. In karasu, **the single source of truth — `.krs` text — is co-edited by humans and AI in the same language**.
 
-### The Chat panel is a natural consequence, not a convenience feature
+### Any agent can write `.krs`: a natural consequence, not a convenience feature
 
-karasu's Chat panel is not a bolt-on AI feature on top of an architecture modeling tool;
-it exists as **the natural consequence derived from the bidirectionality above**.
-If the DSL is a language both humans and AI can read, an interactive interface for growing `.krs` a piece at a time falls out on its own.
+karasu does not bolt an AI feature onto an architecture modeling tool.
+What follows from the bidirectionality above is that **with the DSL and the CLI, any agent can write `.krs`**:
+the agent writes text, and `karasu check` tells it, the same way it tells a human, whether the text is a valid model.
+The `karasu-author` and `reverse-architecture` skills package this path; karasu does not need an AI panel of its own (the in-app Chat panel was removed in #3978).
 
-This positioning contains an unverified hypothesis about karasu's Chat feature:
-**that even developers who do not know karasu's syntax should be able to draw an architecture just by having a conversation with Chat.**
-Validation of this hypothesis with external users is planned in Issue #638, and the result may materially reshape how karasu presents itself to new users.
+This positioning contains an unverified hypothesis:
+**that even developers who do not know karasu's syntax should be able to draw an architecture just by talking with an agent that uses the `karasu-author` skill.**
+Validation of this hypothesis with people other than its author is planned in Issue #2913 (it moved there from Issue #638, which planned it for the Chat panel), and the result may materially reshape how karasu presents itself to new users.
+
+> Related TPLs: [TPL-1207](test-perspectives/TPL-1207-text-as-single-source-of-truth.md)
 
 ### A shift in how karasu is talked about
 

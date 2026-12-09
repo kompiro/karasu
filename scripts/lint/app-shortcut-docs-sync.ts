@@ -32,7 +32,6 @@ export const DOC_FILES = ["docs/tools/app.md", "docs/tools/app.ja.md"] as const;
  */
 export const DOC_EXEMPT: ReadonlyMap<string, string> = new Map([
   ["mod+shift+1", "edit-tab switch (Show Editor) — internal pane nav, not a usage-page shortcut"],
-  ["mod+shift+2", "edit-tab switch (Show Chat) — internal pane nav, not a usage-page shortcut"],
 ]);
 
 const KEYBINDING_RE = /keybinding[:=]\s*"([^"]+)"/g;
