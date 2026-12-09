@@ -13,7 +13,8 @@
 
 2026-12-07（月）に週次の Dependabot PR が 14 件起票された（すべて npm）。security update の起票は無い。
 
-14 件とも CI（required check を含む）は green。ただし起票時の base は `d7faacecb` で、いまの `origin/main` より古い。
+14 件とも CI（required check を含む）は green。#3990 だけ mergeStateStatus が `UNSTABLE` だが、原因は重複した `Review tier`
+の run 2 本の CANCELLED で、同じ check の成功した run がある。ただし起票時の base は `d7faacecb` で、いまの `origin/main` より古い。
 その間に main の `pnpm-lock.yaml`・`pnpm-workspace.yaml`・`package.json` は動いていないので、最初の 1 本は rebase なしで
 入る。2 本目以降は前の PR が lock を動かすので rebase が要る。
 
@@ -159,7 +160,8 @@ trusted publishing（`vitejs/vite` の `publish.yml`）は前の版と同じ。�
 - `postcss` 8.5.34 は override の floor `^8.5.18` の内側
 - vite 8.4.0 の bundle で `node:child_process` の import が新しく見えるのは chunk の名前が変わったためで、同じ import が
   旧 chunk 側で削除行に出ている
-- vite 8.4.0 に解決されるのは app の `vite` と app の `vitest` だけで、docs-site の `astro` と、app 以外の package の `vitest` は
+- vite 8.4.0 に解決されるのは app の `vite`・`vitest` と、app の vite plugin（`@vitejs/plugin-react`・`@tailwindcss/vite`）の
+  peer だけで、docs-site の `astro` と、app 以外の package の `vitest` は
   引き続き vite 8.3.8 に解決される（override `vite@8: ^8.3.3` の内側）。CI が 8.4.0 を通すのは app のビルドとテストになる
 
 ### #3997 `knip` 6.48.0 → 6.49.0
@@ -167,8 +169,8 @@ trusted publishing（`vitejs/vite` の `publish.yml`）は前の版と同じ。�
 publisher は前の版と同じ webpro（provenance なし）。plugin の追加（git-hooks、oxc-node）と誤検出の修正。#3997 の knip の
 job は green で、karasu に新しい指摘は出ない。
 
-推移依存では `oxc-parser` 0.160.0 と 19 個の binding、`formatly` 0.12.3、`package-manager-detector` 1.10.0（#3991 と同じ版）
-が動き、新しいパッケージ名として `parse-standard-args` 0.3.0 と `@standard-schema/spec` 1.1.0 が入る。
+推移依存では `oxc-parser` 0.160.0 と 19 個の binding、`formatly` 0.12.3、`package-manager-detector` 1.10.0（#3991 と同じ版）、
+`@oxc-project/types` 0.160.0（`oxc-parser` の下。#3996 と同じ版）が動き、新しいパッケージ名として `parse-standard-args` 0.3.0 と `@standard-schema/spec` 1.1.0 が入る。
 
 - `formatly` 0.12.3（`JoshuaKGoldberg/formatly`、trusted publishing）は依存に `zod`・`tinyexec`・`parse-standard-args` を
   足す。`zod` 4.6.7 と `tinyexec` 1.4.0 は既に lock にある。formatter を起動する処理が `node:child_process` の `spawn` を
@@ -241,9 +243,9 @@ lock を動かす PR が 14 本あるので、ADR-3965「結果」と同じ条�
 1. #4001・#3998・#3994・#3989（app。lock の差分が小さい）
 2. #3993（`@types/node` 26.6.11。#3992・#3999 と共有）
 3. #3990・#4000・#3995・#4002（root と全 package の dev）
-4. #3991 → #3997（`package-manager-detector` 1.10.0 を共有）
-5. #3996 → #3999（`postcss` 8.5.34・`source-map-js` 1.3.0 を共有）
-6. #3992
+4. #3991 → #3997 → #3996 → #3999（#3991 と #3997 は `package-manager-detector` 1.10.0、#3997 と #3996 は
+   `@oxc-project/types` 0.160.0、#3996 と #3999 は `postcss` 8.5.34・`source-map-js` 1.3.0 を共有）
+5. #3992
 
 12-01 以降に公開された版は rebase の時点で cooldown を抜けていれば入りうる。前回は 5 本で分析の外の版が入った。
 
