@@ -4,11 +4,10 @@ title: "新しい入力経路 / 永続化 / 状態保持はすべて `.krs` テ�
 status: active
 date: 2026-05-10
 applicable_to:
-  - "ユーザー入力やAI出力を扱う新機能（chat / canvas 編集 / インポート / refactor wizard など）"
+  - "ユーザー入力やAI出力を扱う新機能（agent skill / canvas 編集 / インポート / refactor wizard など）"
   - "セッション状態 / ユーザー設定 / 履歴 / キャッシュなど、モデルの一部を保持する追加コンポーネント"
   - "AI と対話して `.krs` を生成・編集する経路"
 known_consumers:
-  - chat-panel
   - translate-cli
   - editor-pane
   - app-shell
@@ -29,7 +28,7 @@ scope:
 
 ## 観点
 
-karasu の根幹原則は **`.krs` テキストが single source of truth (SoT)** であること（`docs/concepts.ja.md` の「目標 → karasu はアーキテクチャをテキストで記述する」節）。すべての入力経路 — 手書き、`karasu translate`、Chat パネル — は最終的に `.krs` テキストに収束し、図はそこから生成される。**テキストを迂回する経路は存在しない**。
+karasu の根幹原則は **`.krs` テキストが single source of truth (SoT)** であること（`docs/concepts.ja.md` の「目標 → karasu はアーキテクチャをテキストで記述する」節）。すべての入力経路 — 手書き、`karasu translate`、エージェントのセッションが karasu CLI で書く経路 — は最終的に `.krs` テキストに収束し、図はそこから生成される。**テキストを迂回する経路は存在しない**。
 
 新機能を追加するとき、無自覚に **「`.krs` の外側にも状態を持つ」** 設計をしてしまうと、SoT が分岐する。たとえば:
 
@@ -69,3 +68,7 @@ karasu の根幹原則は **`.krs` テキストが single source of truth (SoT)*
 - `packages/core/src/compile/compile.ts` — compile pipeline 入口（すべての機能はここを通るべき）
 - `packages/app/src/hooks/` — view hooks（state を React に閉じ込めず `.krs` から派生させる）
 - `docs/concepts.ja.md` 「目標 → karasu はアーキテクチャをテキストで記述する」
+
+## 派生元 spec
+
+- `docs/concepts.md` / `concepts.ja.md` §「Any agent can write `.krs`: a natural consequence, not a convenience feature」（「どのエージェントでも `.krs` を書ける: 便利機能ではなく自然な帰結」、#3978）— AI がモデルを書く経路はエージェントのセッションが CLI で `.krs` を書く形だけで、`.krs` を経ない AI の経路を作らない

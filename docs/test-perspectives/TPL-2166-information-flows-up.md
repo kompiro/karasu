@@ -9,7 +9,6 @@ applicable_to:
   - "Chat / translate / refactor の出力で、ユーザーに見せる粒度を決める設計"
 known_consumers:
   - translate-cli
-  - chat-panel
 related_to:
   - TPL-74
   - TPL-1207

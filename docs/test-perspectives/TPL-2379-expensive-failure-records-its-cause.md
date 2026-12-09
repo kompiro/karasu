@@ -9,7 +9,6 @@ applicable_to:
   - "多段パイプラインで、成功したステップだけを記録する計測"
 known_consumers:
   - karasu-nest-reverse
-  - chat-panel
 discovered_from:
   - issue: "#2379"
   - root_cause_adr: "ADR-1990"
@@ -64,10 +63,8 @@ scope:
   <!-- absent-path-next-line: deleted in #2604 (slice E of ADR-2578, tracked as #2590), named as history -->
   当時の呼び出し元 `packages/nest/src/reverse/llm.ts` は、[ADR-2578](../adr/2578-nest-retires-server-side-reverse.md)
   が server-side reverse を廃止した際に削除された。
-- 現在の適用先は app の chat session の失敗経路（`packages/app/src/hooks/useChatSession/errors.ts`）。
-  失敗記録（`ErrorChatMessage`）は `401 → auth`、`429 → rate_limit`、それ以外（他の `APIError`・接続エラー・
-  abort・`APIError` でない例外）をすべて `server` に畳み、固定語彙の `error.type` はどこからも読まれない。
-  一方 `console.error` には API error body（`error.type` を含む）と散文の `message` がそのまま流れる。線が
-  「固定語彙と自由文の間」ではなく「記録は status 3 分類だけ、console は全部」に引かれている。1 回の実費は
-  利用者の API key 持ちで小さいので観点の重みは弱いが、chat の失敗記録を厚くするときは `classifyError` で
-  `error.type` を形で検査して記録に載せ、console から散文を落とすところから始める。
+- 現在の適用先は無い。app の Chat パネルの失敗経路が status 3 分類だけを記録していたが、
+  [#3978](https://github.com/kompiro/karasu/issues/3978) で撤去した。
+  <!-- absent-path-next-line: the Chat panel was removed in #3978, named as history -->
+  当時の失敗経路は `packages/app/src/hooks/useChatSession/errors.ts`。実費のかかる外部呼び出しを新しく足すときに、
+  この観点を使う。
