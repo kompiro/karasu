@@ -46,8 +46,8 @@ covers it.)
 ## Manual verification checklist
 
 Copy the fixture markdown below into a `description` field for a node
-(or paste into the chat input) and confirm the rendered output in the
-panel matches the expected behavior.
+and confirm the rendered output in the panel matches the expected
+behavior.
 
 ### TC-1 — Basic inline formatting (NodeDetailPanel)
 

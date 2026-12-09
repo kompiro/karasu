@@ -111,7 +111,7 @@ organization "ec-org" {
 `.krs` テキストを生成する経路は複数ある —
 ユーザーがエディタで手書きする、`karasu translate` コマンドで既存のコード資産
 （Docker Compose、Kubernetes マニフェスト、OpenAPI スキーマ、SQL スキーマ）から抽出する、
-エージェントのセッションが karasu CLI（`karasu-author` / `reverse-architecture` skill）で書き、`karasu check` で確かめる。
+エージェントのセッションが書き（`karasu-author` / `reverse-architecture` skill）、`karasu check` で確かめる。
 どの経路であっても最終的な成果物は `.krs` テキストであり、図はそこから生成される。
 この「テキスト = single source of truth」の原則は後述の「目標」節で詳しく扱う。
 
@@ -445,7 +445,7 @@ karasu が何を目指し、何を目指さないかを明示する。
 
 karasu のモデルは `.krs` テキストとして記述され、図はそこから生成される。
 すべての入力経路 — 手書き、`translate` による既存コードからの抽出、
-エージェントのセッションが karasu CLI で書く — は最終的に `.krs` テキストに収束する。
+エージェントのセッションが書いて karasu CLI で確かめる — は最終的に `.krs` テキストに収束する。
 テキストを迂回する経路は存在しない。
 
 では **なぜテキストを選んだのか**。

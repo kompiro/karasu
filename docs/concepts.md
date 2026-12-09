@@ -105,7 +105,7 @@ As a result, while the three dimensions can be written independently, their corr
 ### How `.krs` text is produced
 
 There are several ways to produce `.krs` text —
-a user writes it by hand in an editor, `karasu translate` extracts it from an existing code artifact (Docker Compose, Kubernetes manifests, OpenAPI schema, SQL schema), or an agent session writes it with the karasu CLI (the `karasu-author` and `reverse-architecture` skills) and confirms it with `karasu check`.
+a user writes it by hand in an editor, `karasu translate` extracts it from an existing code artifact (Docker Compose, Kubernetes manifests, OpenAPI schema, SQL schema), or an agent session writes it (the `karasu-author` and `reverse-architecture` skills) and confirms it with `karasu check`.
 Whichever path you take, the final product is `.krs` text, and diagrams are rendered from there.
 This "text as single source of truth" principle is explored in detail in the "Goals" section below.
 
@@ -426,7 +426,7 @@ The aim is that when a future "should we add X?" question arises, the reasoning 
 #### karasu describes architecture as text
 
 karasu's model is written as `.krs` text, and diagrams are rendered from it.
-All input paths — hand-writing, extracting from existing code via `translate`, writing by an agent session through the karasu CLI — converge on the same `.krs` text.
+All input paths — hand-writing, extracting from existing code via `translate`, writing by an agent session that checks its text with the karasu CLI — converge on the same `.krs` text.
 There is no path that bypasses the text.
 
 So **why was text chosen?**

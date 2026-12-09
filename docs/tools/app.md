@@ -298,7 +298,8 @@ The app used to have a **Chat** tab for this, and it was removed. When you open
 the app, it deletes the Chat API key it had saved in your browser. Browsers keep
 that storage per address, so if you also used Chat at
 `https://karasu.pages.dev/`, open the app there once or clear that site's data in
-your browser settings.
+your browser settings. A tab still open from a Chat session keeps its key until
+you reload it, so reload such tabs once.
 
 **Display → Node display** picks how nodes are drawn:
 

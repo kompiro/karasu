@@ -28,7 +28,7 @@ scope:
 
 ## 観点
 
-karasu の根幹原則は **`.krs` テキストが single source of truth (SoT)** であること（`docs/concepts.ja.md` の「目標 → karasu はアーキテクチャをテキストで記述する」節）。すべての入力経路 — 手書き、`karasu translate`、エージェントのセッションが karasu CLI で書く経路 — は最終的に `.krs` テキストに収束し、図はそこから生成される。**テキストを迂回する経路は存在しない**。
+karasu の根幹原則は **`.krs` テキストが single source of truth (SoT)** であること（`docs/concepts.ja.md` の「目標 → karasu はアーキテクチャをテキストで記述する」節）。すべての入力経路 — 手書き、`karasu translate`、エージェントのセッションが書いて karasu CLI で確かめる経路 — は最終的に `.krs` テキストに収束し、図はそこから生成される。**テキストを迂回する経路は存在しない**。
 
 新機能を追加するとき、無自覚に **「`.krs` の外側にも状態を持つ」** 設計をしてしまうと、SoT が分岐する。たとえば:
 
@@ -71,4 +71,4 @@ karasu の根幹原則は **`.krs` テキストが single source of truth (SoT)*
 
 ## 派生元 spec
 
-- `docs/concepts.md` / `concepts.ja.md` §「Any agent can write `.krs`: a natural consequence, not a convenience feature」（「どのエージェントでも `.krs` を書ける: 便利機能ではなく自然な帰結」、#3978）— AI がモデルを書く経路はエージェントのセッションが CLI で `.krs` を書く形だけで、`.krs` を経ない AI の経路を作らない
+- `docs/concepts.md` / `concepts.ja.md` §「Any agent can write `.krs`: a natural consequence, not a convenience feature」（「どのエージェントでも `.krs` を書ける: 便利機能ではなく自然な帰結」、#3978）— AI がモデルを書く経路は、エージェントのセッションが `.krs` を書き（編集の手段は問わない）、`karasu check` で確かめる形だけで、`.krs` を経ない AI の経路を作らない
