@@ -28,7 +28,7 @@ bump 種別を問わず、14 件すべてを同じ手順で見た。
 1. **lock の依存エッジ**: PR の merge-base と head の `pnpm-lock.yaml` から、peer suffix を落とした
    `<owner> <dep> <version>` の集合を作って比べた（`/hane:security-alert` の snippet）。bot が書いた版の外で動いた
    推移依存と、新しく入るパッケージ名をここで拾った
-2. **registry のメタデータ**: 新しく入る版のすべて（platform binding を含め 132 版）について、公開日時、`_npmUser`、
+2. **registry のメタデータ**: 新しく入る版のすべて（platform binding を含め 146 版）について、公開日時、`_npmUser`、
    provenance の有無、lifecycle script（`preinstall`・`install`・`postinstall`・`prepare`）、`repository`、`dependencies` の
    増減を、前の版と比べた
 3. **provenance の出どころ**: provenance を持つ版はすべて、SLSA の predicate からビルド元のリポジトリ・workflow・ref を
@@ -76,7 +76,9 @@ lifecycle script と依存の増減は無い。
 
 ### #3991 `@changesets/cli` 3.0.3 → 3.1.0
 
-`changesets/changesets` の `publish.yml` から trusted publishing で出た 14 個の `@changesets/*` が一緒に動く。追加は Biome での
+14 個の `@changesets/*` が一緒に動く。13 個は `changesets/changesets` の `publish.yml` から 11-27 に trusted publishing で出た版で、
+`@changesets/format` 0.1.3 だけは別リポジトリ `changesets/format` の `publish.yml` から 10-23 に出た版（これも trusted
+publishing）。追加は Biome での
 整形、changeset の frontmatter を changelog 関数に渡す機能、`stagedPublishing`（npm の staged publish を使う）の 3 つ。
 `stagedPublishing` は `.changeset/config.json` で有効にしたときだけ `npm stage publish` / `pnpm stage publish` を実行する。
 karasu の config には無いので、挙動は変わらない。
@@ -115,7 +117,7 @@ trusted publishing（`redhat-developer/vscode-extension-tester` の `auto-releas
   `vscode-extension-tester` の下だけ。他の利用者は `glob` 14.0.6・`minimatch` 11.0.9 のまま
 - `lru-cache` と `path-scurry` は publisher が isaacs 個人から trusted publishing（`isaacs/node-lru-cache`・
   `isaacs/path-scurry` の `release.yml`、tag 付き）に変わった。配布主体の変化ではなく、provenance が付くようになった
-- `brace-expansion` 5.1.2 は前の版と同じ juliangruber が publish（provenance なし）。新しく `prepare: tshy` を持つが、
+- `brace-expansion` 5.1.2 は前の版と同じ juliangruber が publish（provenance なし）。`prepare: tshy` は lock にある 5.1.0 から変わらず、
   `prepare` は registry からの install では走らない
 - `ws` 8.23.1 は前の版と同じ lpinca が publish。override の floor `ws: ^8.23.0` の内側
 - override の floor（`glob@10`・`glob@13` → `^14.0.6`、`minimatch@9`・`minimatch@10` → `^11.0.8`、`brace-expansion@5` →
@@ -124,7 +126,7 @@ trusted publishing（`redhat-developer/vscode-extension-tester` の `auto-releas
 ### #3993 `@types/node` 26.6.6 → 26.6.11
 
 DefinitelyTyped の `types` が publish。9 個の `package.json` の宣言を上げる。型定義の修正だけ。lock では 26.6.6 が消え、
-26.6.11 が入る（vscode-e2e の推移依存が使う 26.6.10 は残る）。
+26.6.11 が入る（docs-site の `@astrojs/sitemap` の下の `sitemap`・`@types/sax` が使う 26.6.10 は残る）。
 
 ### #3994 `@anthropic-ai/sdk` 1.14.0 → 1.15.0
 
@@ -147,7 +149,7 @@ trusted publishing（`vitejs/vite` の `publish.yml`）は前の版と同じ。�
 `server.fs.strict: 'extended'`（新しい選択値。app の `vite.config.ts` は `strict: false` のまま）と、
 `css.devSourcemap` から `dev.sourcemap.css` への移行・`--configLoader=runner` の非推奨（どちらも karasu は使っていない）。
 
-推移依存では `rolldown` 1.3.4 と 15 個の binding、`@oxc-project/types` 0.160.0、`postcss` 8.5.34、`source-map-js` 1.3.0、
+推移依存では `rolldown` 1.3.4 と 16 個の binding、`@oxc-project/types` 0.160.0、`postcss` 8.5.34、`source-map-js` 1.3.0、
 新しいパッケージ `napi-windows-process-start-time` 0.1.0 が入る。
 
 - **`napi-windows-process-start-time`**（11-13 に初版）: vite 8.4.0 の optionalDependencies で、`os: ["win32"]`。
@@ -157,7 +159,8 @@ trusted publishing（`vitejs/vite` の `publish.yml`）は前の版と同じ。�
 - `postcss` 8.5.34 は override の floor `^8.5.18` の内側
 - vite 8.4.0 の bundle で `node:child_process` の import が新しく見えるのは chunk の名前が変わったためで、同じ import が
   旧 chunk 側で削除行に出ている
-- docs-site の `astro` と `vitest` の一部は引き続き vite 8.3.8 に解決される（override `vite@8: ^8.3.3` の内側）
+- vite 8.4.0 に解決されるのは app の `vite` と app の `vitest` だけで、docs-site の `astro` と、app 以外の package の `vitest` は
+  引き続き vite 8.3.8 に解決される（override `vite@8: ^8.3.3` の内側）。CI が 8.4.0 を通すのは app のビルドとテストになる
 
 ### #3997 `knip` 6.48.0 → 6.49.0
 
@@ -251,8 +254,10 @@ lock を動かす PR が 14 本あるので、ADR-3965「結果」と同じ条�
 
 1. **security alert #132（`minimatch` 11.0.9、low）**: 今回の 14 件では解消しない。lock の `minimatch` 11.0.9 は
    `vscode-languageclient` を通って VS Code 拡張の runtime にも届く。修正版 11.0.10 は 11-30 公開で cooldown を抜けている。
-   override の floor `minimatch@9`・`minimatch@10` → `^11.0.8` は脆弱範囲と交差するので、floor を `^11.0.10` に上げる
-   必要がある。本トリアージとは別に `/hane:security-alert` で扱うことを提案する
+   override の floor `minimatch@9`・`minimatch@10` → `^11.0.8` は脆弱範囲と交差する。ただし `vscode-languageclient` 12.0.0
+   （`^11.0.9`）と `glob` 14.0.6（`^11.0.5`）は `minimatch` を `^11` で直接求めるので、`@9`・`@10` のキーは効かない。
+   floor を上げるだけでは足りず、`minimatch@11` のキーを足すか lock を解決し直す必要がある。本トリアージとは別に
+   `/hane:security-alert` で扱うことを提案する
 2. **`@changesets/cli` 3.1.0 の `stagedPublishing`**: npm の staged publish を changesets の設定 1 行で使えるようになった。
    karasu の段階的な npm publish の取り組み（#3240）と関係しうるが、本トリアージでは bump を入れるだけで、設定は
    変えない
