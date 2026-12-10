@@ -434,8 +434,8 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
       vscode-extension-tester:
-        specifier: ^8.29.0
-        version: 8.29.0(mocha@12.0.3)(supports-color@8.1.1)(tsx@4.23.15)(typescript@7.0.2)
+        specifier: ^8.30.0
+        version: 8.30.0(mocha@12.0.3)(supports-color@8.1.1)(tsx@4.23.15)(typescript@7.0.2)
 
 packages:
 
@@ -2256,18 +2256,18 @@ packages:
   '@radix-ui/rect@1.1.3':
     resolution: {integrity: sha512-JtyZR+mqgBibTo8xea3B6ZRmzZiM/YeVBtUkas6zMuXjAlfIFIW2FgqeM9eLyvEaYX66vr6DJMK+4U6LV0KhNw==}
 
-  '@redhat-developer/locators@1.26.0':
-    resolution: {integrity: sha512-3Zl0JaO/VphRvvML80Zf2KfTIXeVzZ/NVM/YVRoPc6PVp3oVhN8cZhJMVAG4okPz/HsE49cIjgprEjOWVc4yNw==}
+  '@redhat-developer/locators@1.27.0':
+    resolution: {integrity: sha512-k3FwpY7YfAidd9P3Fu7ksMENsrj+7c6Yh2S5vF5w+RYYMsEkZJ8XNCecUXCX98hsTro7tRqyWC1LVUO23xokyQ==}
     engines: {node: '>=22'}
     peerDependencies:
       '@redhat-developer/page-objects': '>=1.0.0'
-      selenium-webdriver: ^4.52.0
+      selenium-webdriver: ^4.54.0
 
-  '@redhat-developer/page-objects@1.26.0':
-    resolution: {integrity: sha512-6ymVb/60JB1mIrCSMOp2C4idWPVDsu2uwpiDiTth2gZx7lTQQcHNphLAGj2cXHKcyOy/3kuNW5bfsfdVkKefdw==}
+  '@redhat-developer/page-objects@1.27.0':
+    resolution: {integrity: sha512-+wvg2jQ2gTEF4PbmgaXnx3p8VLpL3Jqjsumx44B8avoJxKaJiCf/Rt4RDE27+hM51kIa2jPxtjDqFheJB+gkAQ==}
     engines: {node: '>=22'}
     peerDependencies:
-      selenium-webdriver: ^4.52.0
+      selenium-webdriver: ^4.54.0
       typescript: '>=4.6.2'
 
   '@resvg/resvg-wasm@2.6.2':
@@ -3267,6 +3267,10 @@ packages:
     resolution: {integrity: sha512-aa11Dv491GKnYqxaul3aRJ0szew7yMJMfZPnqD44NjGrZXoj62l41OEDDpdpC4eE2P88vBFfLuSyRhpG91NUvg==}
     engines: {node: 20 || >=22}
 
+  brace-expansion@5.1.2:
+    resolution: {integrity: sha512-ELhY3JEerIBbhgW+rh0/8glkZAaMqn1x3BAvp3yTULSEGozMK/5PT6WTdBgsdvJqwwmv7MAQNOydfYbvK1Vgfw==}
+    engines: {node: 20 || >=22}
+
   browser-stdout@1.3.1:
     resolution: {integrity: sha512-qhAVI1+Av2X7qelOfAIYwXONood6XlZE/fXaBSmW/T5SzLAmCgzi+eiWE7fUvbHaeNBQH13UftjpXxsfLkMpgw==}
 
@@ -3925,6 +3929,10 @@ packages:
     resolution: {integrity: sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw==}
     engines: {node: 18 || 20 || >=22}
 
+  glob@14.0.7:
+    resolution: {integrity: sha512-ob8P0VbyEjcLG2ycNYmzYhZj65kkcN5b7tt5moGhTq3rkXtuU8MB+i0GIzPtLnSHVF2DkK4M+nQRojDvsOGVJw==}
+    engines: {node: 18 || 20 || >=22}
+
   globster@1.0.0:
     resolution: {integrity: sha512-APS1ERVB06jZGI7HCr323vfva/KBXaZSPruNagnawp6UnKyGR823oVCRDAwETTHd7EI73outBLz2WNfUdS15+Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -4498,6 +4506,10 @@ packages:
     resolution: {integrity: sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg==}
     engines: {node: 20 || >=22}
 
+  lru-cache@11.5.4:
+    resolution: {integrity: sha512-B8nJCTi8JuSaDBg0tBdnImV6j5O2CXaqKfdj24ZTCFbyivN8KZ2Z+RL3aHjwJAfLutD9cNnObG4SIgW4gMufiw==}
+    engines: {node: 20 || >=22}
+
   lru-cache@6.0.0:
     resolution: {integrity: sha512-Jo6dJ04CmSjuznwJSS3pUeWmd/H0ffTlkXXgwZi+eq1UCmqQwCh+eLsYOYCwY991i2Fah4h1BEMCx4qThGbsiA==}
     engines: {node: '>=10'}
@@ -4673,6 +4685,10 @@ packages:
   mimic-response@4.0.0:
     resolution: {integrity: sha512-e5ISH9xMYU0DzrT+jl8q2ze9D6eWBto+I8CNpe+VI+K2J/F/k3PdkdTdz4wvGVH4NTpo+NRYTVIuMQEMMcsLqg==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
+
+  minimatch@11.0.10:
+    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
+    engines: {node: 20 || >=22}
 
   minimatch@11.0.9:
     resolution: {integrity: sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==}
@@ -4925,6 +4941,10 @@ packages:
 
   path-scurry@3.0.0:
     resolution: {integrity: sha512-1pTbQqH1wIwMi/eleQ5leFTTCkzFsPcgXNjwOA8YGGW/W4/kHT3dssE7Z6NH+zuqNLOzOB0uaD61yl7cAcVhgg==}
+    engines: {node: 18 || 20 || >=22}
+
+  path-scurry@3.0.3:
+    resolution: {integrity: sha512-Ie3c3F+7WJOUCr0r8V8uEunY5Sj4PGFDoBZvFw7JmHJs/+H5GZK+GsIM8tHMcZy7c27Zj+U1NOcVzqlC7tBJpg==}
     engines: {node: 18 || 20 || >=22}
 
   pend@1.2.0:
@@ -5438,8 +5458,8 @@ packages:
     resolution: {integrity: sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A==}
     engines: {node: '>=6'}
 
-  tar@8.0.4:
-    resolution: {integrity: sha512-efl2GHJOnqAV5jVrxbM8T3KrLyCAdcwtqF7tJOEJAe1S8rUJSkGrPu6nSZLJP6/KE7U2hDpMcktnKLx3iPwcZQ==}
+  tar@8.1.0:
+    resolution: {integrity: sha512-0QsCa04wk0hddEWM4hSNMtgewhgvFTW+KzMKJzsSIGO2/snEWyaD9s72p9Is8SXHvbd6sxjInzzT39/yxOWTTw==}
     engines: {node: '>=22'}
 
   test-exclude@8.0.0:
@@ -5876,12 +5896,12 @@ packages:
       jsdom:
         optional: true
 
-  vscode-extension-tester@8.29.0:
-    resolution: {integrity: sha512-5uCn0yXYhYvNibcd2BQoOL5o3/ewumZZCzEskFMzZD6SLIG5A8sJzv/pq/VW9ooOFX/dRf6Fkkx8xzZk7kj54Q==}
+  vscode-extension-tester@8.30.0:
+    resolution: {integrity: sha512-490NjCkNVpzf2fBTVBkXpnsIyKmmCqfC+RaJ+58Am+L44pvyuoPZcMsoGnZ8+8Nhygh7aMJ5gz/iO6F3PhpfwQ==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
-      mocha: '>=5.2.0'
+      mocha: '>=8.2.0'
       tsx: ^4.22.4
       typescript: '>=4.6.2'
     peerDependenciesMeta:
@@ -5960,8 +5980,8 @@ packages:
     resolution: {integrity: sha512-42AtmgqjV+X1VpdOfyTGOYRi0/zsoLqtXQckTmqTeybT+BDIbM/Guxo7x3pE2vtpr1ok6xRqM9OpBe+Jyoqyww==}
     engines: {node: '>=18'}
 
-  ws@8.23.0:
-    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -7620,12 +7640,12 @@ snapshots:
 
   '@radix-ui/rect@1.1.3': {}
 
-  '@redhat-developer/locators@1.26.0(@redhat-developer/page-objects@1.26.0(selenium-webdriver@4.54.0)(typescript@7.0.2))(selenium-webdriver@4.54.0)':
+  '@redhat-developer/locators@1.27.0(@redhat-developer/page-objects@1.27.0(selenium-webdriver@4.54.0)(typescript@7.0.2))(selenium-webdriver@4.54.0)':
     dependencies:
-      '@redhat-developer/page-objects': 1.26.0(selenium-webdriver@4.54.0)(typescript@7.0.2)
+      '@redhat-developer/page-objects': 1.27.0(selenium-webdriver@4.54.0)(typescript@7.0.2)
       selenium-webdriver: 4.54.0
 
-  '@redhat-developer/page-objects@1.26.0(selenium-webdriver@4.54.0)(typescript@7.0.2)':
+  '@redhat-developer/page-objects@1.27.0(selenium-webdriver@4.54.0)(typescript@7.0.2)':
     dependencies:
       clipboardy: 5.3.2
       clone-deep: 4.0.1
@@ -8556,6 +8576,10 @@ snapshots:
     dependencies:
       balanced-match: 4.0.4
 
+  brace-expansion@5.1.2:
+    dependencies:
+      balanced-match: 4.0.4
+
   browser-stdout@1.3.1: {}
 
   buffer-crc32@0.2.13: {}
@@ -9242,6 +9266,12 @@ snapshots:
       minipass: 7.1.3
       path-scurry: 3.0.0
 
+  glob@14.0.7:
+    dependencies:
+      minimatch: 11.0.10
+      minipass: 7.1.3
+      path-scurry: 3.0.3
+
   globster@1.0.0:
     dependencies:
       picomatch: 4.0.7
@@ -9825,6 +9855,8 @@ snapshots:
 
   lru-cache@11.5.3: {}
 
+  lru-cache@11.5.4: {}
+
   lru-cache@6.0.0:
     dependencies:
       yallist: 4.0.0
@@ -10114,6 +10146,11 @@ snapshots:
   mimic-function@5.0.1: {}
 
   mimic-response@4.0.0: {}
+
+  minimatch@11.0.10:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.0
+      brace-expansion: 5.1.2
 
   minimatch@11.0.9:
     dependencies:
@@ -10459,6 +10496,11 @@ snapshots:
   path-scurry@3.0.0:
     dependencies:
       lru-cache: 11.5.3
+      minipass: 7.1.3
+
+  path-scurry@3.0.3:
+    dependencies:
+      lru-cache: 11.5.4
       minipass: 7.1.3
 
   pend@1.2.0: {}
@@ -10837,7 +10879,7 @@ snapshots:
       '@bazel/runfiles': 6.5.0
       jszip: 3.10.2
       tmp: 0.2.7
-      ws: 8.23.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -11075,7 +11117,7 @@ snapshots:
 
   tapable@2.3.3: {}
 
-  tar@8.0.4: {}
+  tar@8.1.0: {}
 
   test-exclude@8.0.0:
     dependencies:
@@ -11387,10 +11429,10 @@ snapshots:
     transitivePeerDependencies:
       - msw
 
-  vscode-extension-tester@8.29.0(mocha@12.0.3)(supports-color@8.1.1)(tsx@4.23.15)(typescript@7.0.2):
+  vscode-extension-tester@8.30.0(mocha@12.0.3)(supports-color@8.1.1)(tsx@4.23.15)(typescript@7.0.2):
     dependencies:
-      '@redhat-developer/locators': 1.26.0(@redhat-developer/page-objects@1.26.0(selenium-webdriver@4.54.0)(typescript@7.0.2))(selenium-webdriver@4.54.0)
-      '@redhat-developer/page-objects': 1.26.0(selenium-webdriver@4.54.0)(typescript@7.0.2)
+      '@redhat-developer/locators': 1.27.0(@redhat-developer/page-objects@1.27.0(selenium-webdriver@4.54.0)(typescript@7.0.2))(selenium-webdriver@4.54.0)
+      '@redhat-developer/page-objects': 1.27.0(selenium-webdriver@4.54.0)(typescript@7.0.2)
       '@types/selenium-webdriver': 4.35.7
       '@vscode/vsce': 4.1.1(supports-color@8.1.1)
       c8: 12.0.0
@@ -11398,7 +11440,7 @@ snapshots:
       compare-versions: 6.1.1
       find-up: 8.0.0
       fs-extra: 11.4.1
-      glob: 14.0.6
+      glob: 14.0.7
       got: 16.2.0
       hpagent: 1.2.0
       js-yaml: 5.5.0
@@ -11406,7 +11448,7 @@ snapshots:
       mocha: 12.0.3
       sanitize-filename: 1.6.5
       selenium-webdriver: 4.54.0
-      tar: 8.0.4
+      tar: 8.1.0
       typescript: 7.0.2
       unzipper: 0.12.5
     optionalDependencies:
@@ -11485,7 +11527,7 @@ snapshots:
       string-width: 7.2.0
       strip-ansi: 7.2.0
 
-  ws@8.23.0: {}
+  ws@8.23.1: {}
 
   wsl-utils@1.0.1:
     dependencies:
