@@ -64,7 +64,7 @@ Chat が見えるのは hosted app（karasu.kompiro.dev）とローカルの `pn
 
 app の Chat パネルと、Chat のためだけにあるものをすべて消し、利用者のブラウザに保存された Chat の API キーを起動時に消す。キーを消す処理は約半年残してから外す。
 
-1. **app から消すもの（D1）**: `ChatPane`、`ApiKeySetup`、`useChatSession` とその helper、`utils/api-key-storage.ts`、`chat.css`、`chat.*` と `settings.ai*` などの i18n キー、`@anthropic-ai/sdk` の依存。Chat のためだけの props（`EditPane` と `useBreadcrumbs` の `scopeLabel` と view / deploy の引数）と、app の org view bundle の `ownerIndex`（Chat だけが読んでいた）も外す。core の `ownerIndex` と organization の解決、`resolveContainerChain` は残す。編集ペインのタブは Editor と Settings の 2 つになり、Settings には Language・Theme・Display が残る
+1. **app から消すもの（D1）**: `ChatPane`、`ApiKeySetup`、`useChatSession` とその helper、`utils/api-key-storage.ts`、`chat.css`、`chat.*` と `settings.ai*` などの i18n キー、`@anthropic-ai/sdk` の依存。Chat のためだけの受け渡し（`EditPane` の `currentFilePath`・`scopeLabel`・`viewPath`・`currentProjectId`・`resolvedSystems`・`organizations`・`ownerIndex`・`onNavigateViewPath`、`useBreadcrumbs` の出力 `scopeLabel` とそのための入力 `activeView`・`deployBlocks`・`selectedDeployBlockId`）と、app の org view bundle の `ownerIndex`（Chat だけが読んでいた）も外す。core の `ownerIndex` と organization の解決、`resolveContainerChain` は残す。編集ペインのタブは Editor と Settings の 2 つになり、Settings には Language・Theme・Display が残る
 2. **ショートカットと E2E の待ち合わせ（D2）**: `editView.showChat`（`mod+shift+2`）を消し、別のタブに割り当て直さない。`editView.showEditor`（`mod+shift+1`）は Settings から Editor に戻る手段として残す。E2E で Chat タブを「前の chord は処理済み」の合図に使っていた spec（at-1411・1422・1423・1458）は、コマンドパレットを開いて閉じる `flushPriorChords`（`packages/e2e/fixtures/keyboard.ts`）に置き換える
 3. **保存済みの API キーを消す（D3）**: app の起動時（mount の前）に、`localStorage` と `sessionStorage` の両方から `karasu.ai.anthropic.apiKey` と `karasu.ai.settings.persist` を消す。storage が例外を投げても起動を止めない。`karasu serve` の入口からは呼ばない（もともと Chat が無い）。この処理は撤去の公開から約半年残し、そのあとで外す（#4004）
 4. **concepts（D4）**: Chat を `.krs` の入力経路として挙げていた箇所を、エージェントのセッションが自分の道具で `.krs` を書き、karasu CLI（`karasu check`）で確かめる経路に置き換える。節「Chat パネルは便利機能ではなく自然な帰結」は「どのエージェントでも `.krs` を書ける」に書き直し、未検証の仮説の検証先を #638 から #2913 に移し、TPL-1207 を back-ref する
@@ -73,9 +73,15 @@ app の Chat パネルと、Chat のためだけにあるものをすべて消�
 7. **AT（D7）**: Chat の AT 5 本（0050 / 0051 / 0053 / 0056 / 1580）を削除する。Chat を一部に含む AT-1462・AT-3113・AT-0060 は Chat の部分だけ直す。撤去の確認は新しい AT を作らず AT-1462 に足す（タブが 2 つだけ、`mod+shift+2` で何も起きない、パレットに `Show Chat` が無い、API キーの入力欄が無い）
 8. **TPL（D8）**: TPL は観点として残し、Chat を指す行だけ直す。`known_consumers` から `chat-panel`・`anthropic-fixture`・`chat-drill-level` を外し、TPL-2374 / 2379 の現在の適用先は「無し」にする
 9. **ADR（D9）**: 上の 7 本を本 ADR で supersede する。消したファイルを指していた ADR-1580・ADR-3113・ADR-2671 の `assumptions` は実装 PR で frontmatter から外した。ADR-34 の `depends_on: [ADR-639]` は `related_to` に移す（ADR-34 の決定の本体は Chat に依らない）
-10. **後片付け（D10）**: `scripts/review/tier.ts` の security boundary の glob から `ChatPane` を外し（`NodeDetailPanel` / `EdgeDetailPanel` は残る）、`app-shortcut-docs-sync.ts` の `DOC_EXEMPT` から `mod+shift+2` を外し、`.oxlintrc.json` の Chat の override を外す
+10. **後片付け（D10）**: `scripts/review/tier.ts` の security boundary の glob から `ChatPane` を外し（`NodeDetailPanel` / `EdgeDetailPanel` は残る）、`app-shortcut-docs-sync.ts` の `DOC_EXEMPT` から `mod+shift+2` を外し、`.oxlintrc.json` の Chat の override を外す。`tier.test.ts` の該当ケースは `NodeDetailPanel` に差し替える。`scripts/ci/playwright-flaky-summary.ts` と `packages/e2e/playwright.config.ts` は at-0050 に触れるコメントだけ直す（OPFS の失敗を照合する正規表現は全 test に当たるので残す）。`packages/nest/src/routes/gallery.ts` の CSP の理由から Anthropic SDK への言及を外し、ほかの Design Doc（`injective-node-path-keys.md`・`private-repo-permalink.md`）の Chat のファイルを指す code span も直す
 
 changeset は `karasu`・`karasu-vscode`・`karasu-skills` に patch で付けた。hosted app（`@karasu-tools/app`）は changeset の対象外なので、Chat を失う利用者に届く経路はツールの docs だけになる。
+
+範囲の外に置いたもの:
+
+- `.krs` の構文と描画には触れない。Chat は `.krs` を作る経路の 1 つで、モデルの意味を持っていない
+- `translate` コマンドは残す。AI を使わない決定的な変換で、Chat とは別物である。nest の機能も対象外
+- 新しい proactive TPL は起こさない。撤去で新しく生まれる原則は D3（使われない秘密を残さない）だけで、ほかに秘密を保存する機能は app に無く、横に広がらない。AI の経路が `.krs` を経ることは既存の TPL-1207 が見ている
 
 ## 理由
 
