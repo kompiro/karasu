@@ -193,8 +193,9 @@ gate で評価する。
 ### sequencing
 
 1. **karasu-nest public**（[#3171](https://github.com/kompiro/karasu/issues/3171)）: ギャラリーを運用者以外に開く。律速はコードではなく法務レビュー（[#2691](https://github.com/kompiro/karasu/issues/2691)）。permalink layer（retained の背骨）は完成形に到達しており、律速ではない。
-2. **AI authoring** は経路を決定済み（エージェントセッション + karasu CLI skill、Chat は撤去 — [#3978](https://github.com/kompiro/karasu/issues/3978)）で、実装は [#2901](https://github.com/kompiro/karasu/issues/2901)。**interop** は評価可能。
-3. **非ゴール圧力 log** は随時追記（安価）。
+2. **AI authoring** は経路を決定済み（エージェントセッション + karasu CLI skill）で、実装は [#2901](https://github.com/kompiro/karasu/issues/2901)。app の Chat は撤去した（[#3978](https://github.com/kompiro/karasu/issues/3978)）。
+3. **interop** は評価可能。
+4. **非ゴール圧力 log** は随時追記（安価）。
 
 ---
 
