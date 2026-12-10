@@ -21,36 +21,34 @@ function renderWithShortcuts(ui: ReactElement) {
 
 describe("EditTabShortcuts", () => {
   // `key` is the layout-dependent shifted character a real keyboard reports
-  // for Ctrl+Shift+<digit> (`!` / `@` on a US layout); `code` is what the
-  // chord is normalized from. See `chord.ts` `chordKey`.
-  const cases: ReadonlyArray<{ code: string; key: string; tab: EditTab }> = [
-    { code: "Digit1", key: "!", tab: "editor" },
-    { code: "Digit2", key: "@", tab: "chat" },
-  ];
+  // for Ctrl+Shift+<digit> (`!` on a US layout); `code` is what the chord is
+  // normalized from. See `chord.ts` `chordKey`.
+  it('mod+shift+1 selects the "editor" tab', () => {
+    const onSelectTab = vi.fn<(tab: EditTab) => void>();
+    renderWithShortcuts(<EditTabShortcuts onSelectTab={onSelectTab} />);
+    fireEvent.keyDown(document, { code: "Digit1", key: "!", ctrlKey: true, shiftKey: true });
+    expect(onSelectTab).toHaveBeenCalledTimes(1);
+    expect(onSelectTab).toHaveBeenCalledWith("editor");
+  });
 
-  for (const { code, key, tab } of cases) {
-    it(`mod+shift+${code.slice(5)} selects the "${tab}" tab`, () => {
-      const onSelectTab = vi.fn<(tab: EditTab) => void>();
-      renderWithShortcuts(<EditTabShortcuts onSelectTab={onSelectTab} />);
-      fireEvent.keyDown(document, { code, key, ctrlKey: true, shiftKey: true });
-      expect(onSelectTab).toHaveBeenCalledTimes(1);
-      expect(onSelectTab).toHaveBeenCalledWith(tab);
-    });
-  }
+  it("mod+shift+2 selects nothing now that the Chat tab is gone (#3978)", () => {
+    const onSelectTab = vi.fn<(tab: EditTab) => void>();
+    renderWithShortcuts(<EditTabShortcuts onSelectTab={onSelectTab} />);
+    fireEvent.keyDown(document, { code: "Digit2", key: "@", ctrlKey: true, shiftKey: true });
+    expect(onSelectTab).not.toHaveBeenCalled();
+  });
 
   it("fires the shortcuts even while a text input is focused (TPL-1419)", () => {
-    // The commands are `whenTextInputFocused: "allow"` — switching away from
-    // the Editor implies the Monaco editor (a `<textarea>`) is focused, so a
-    // `"skip"` policy would make them dead exactly when they are needed.
+    // The command is `whenTextInputFocused: "allow"` — the tab you switch back
+    // from usually holds focus in one of its inputs, so a `"skip"` policy
+    // would make it dead exactly when it is needed.
     const onSelectTab = vi.fn<(tab: EditTab) => void>();
     renderWithShortcuts(<EditTabShortcuts onSelectTab={onSelectTab} />);
     const textarea = document.createElement("textarea");
     document.body.appendChild(textarea);
     textarea.focus();
-    fireEvent.keyDown(document, { code: "Digit2", key: "@", ctrlKey: true, shiftKey: true });
     fireEvent.keyDown(document, { code: "Digit1", key: "!", ctrlKey: true, shiftKey: true });
-    expect(onSelectTab).toHaveBeenNthCalledWith(1, "chat");
-    expect(onSelectTab).toHaveBeenNthCalledWith(2, "editor");
+    expect(onSelectTab).toHaveBeenCalledWith("editor");
     textarea.remove();
   });
 

@@ -11,10 +11,7 @@ related_to:
 scope:
   packages: [core, app]
 assumptions:
-  - "symbol: packages/app/src/hooks/useChatSession/prompt.ts :: serializeOrganizations"
-  - "grep: packages/app/src/hooks/useChatSession/prompt.ts :: organizations: OrganizationBlock\\[\\]"
   - "grep: packages/core/src/compile/compile.ts :: ownerIndex: krsFile.ownerIndex"
-  - "file: docs/acceptance/1580-chat-org-query-imported-file.md"
   - "file: docs/test-perspectives/TPL-1583-migration-priority-index-winner.md"
 ---
 

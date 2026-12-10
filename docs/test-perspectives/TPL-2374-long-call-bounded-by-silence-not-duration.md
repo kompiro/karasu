@@ -9,7 +9,6 @@ applicable_to:
   - "ストリーミング（SSE・chunked・WebSocket）を選べるが非ストリーミングでも書ける API"
 known_consumers:
   - karasu-nest-reverse
-  - chat-panel
 discovered_from:
   - issue: "#2374"
   - root_cause_adr: "ADR-1990"
@@ -63,13 +62,8 @@ scope:
   <!-- absent-path-next-line: deleted in #2604 (slice E of ADR-2578, tracked as #2590), named as history -->
   当時の呼び出し元 `packages/nest/src/reverse/llm.ts` は、[ADR-2578](../adr/2578-nest-retires-server-side-reverse.md)
   が server-side reverse を廃止した際に削除された。
-- 現在の適用先は app の chat session（`packages/app/src/hooks/useChatSession.ts`）。ブラウザから同じ
-  `api.anthropic.com` を `messages.create` で非ストリーミング・`max_tokens: 4096` で呼ぶので、#2374 と同じ edge を
-  通る。`timeout` / `maxRetries` を渡していないため `@anthropic-ai/sdk` の既定が効き、`max_tokens` から算出した
-  **総所要時間**の timeout（4096 で 10 分）と 2 回の自動再試行が SDK 層にある。本観点が名指しする「総所要時間で
-  打ち切る」形が既定として生きており、沈黙した接続は最悪 timeout × 3 回のあいだ何も見せない。こちら側の中断は
-  `AbortController` だけで、reset / unmount に加えて新しい操作の開始時にも前の in-flight を abort する
-  （#1533、柵は `useChatSession.cancel.test.tsx`）。無通信を検出する timeout もそのテストも無い。
-- チェックリストとの対応: 1（要求している上限で判定する）と 2（無通信で測る）はそのまま当てはまる。
-  5（沈黙するストリームのテスト）は観測できるストリームが無いので、先にストリーミングへの transport 変更が要る。
-  idle timeout を足すときは SDK の duration timeout と retry を同時に設定し、テストでは retry を mock する。
+- 現在の適用先は無い。app の Chat パネルがブラウザから `api.anthropic.com` を非ストリーミングで呼んでいたが、
+  [#3978](https://github.com/kompiro/karasu/issues/3978) で撤去した。
+  <!-- absent-path-next-line: the Chat panel was removed in #3978, named as history -->
+  当時の呼び出し元は `packages/app/src/hooks/useChatSession.ts`。外部 API を分単位で呼ぶ経路を新しく足すときに、
+  この観点を使う。

@@ -4,11 +4,10 @@ title: "新しい入力経路 / 永続化 / 状態保持はすべて `.krs` テ�
 status: active
 date: 2026-05-10
 applicable_to:
-  - "ユーザー入力やAI出力を扱う新機能（chat / canvas 編集 / インポート / refactor wizard など）"
+  - "ユーザー入力やAI出力を扱う新機能（agent skill / canvas 編集 / インポート / refactor wizard など）"
   - "セッション状態 / ユーザー設定 / 履歴 / キャッシュなど、モデルの一部を保持する追加コンポーネント"
   - "AI と対話して `.krs` を生成・編集する経路"
 known_consumers:
-  - chat-panel
   - translate-cli
   - editor-pane
   - app-shell
@@ -29,7 +28,7 @@ scope:
 
 ## 観点
 
-karasu の根幹原則は **`.krs` テキストが single source of truth (SoT)** であること（`docs/concepts.ja.md` の「目標 → karasu はアーキテクチャをテキストで記述する」節）。すべての入力経路 — 手書き、`karasu translate`、Chat パネル — は最終的に `.krs` テキストに収束し、図はそこから生成される。**テキストを迂回する経路は存在しない**。
+karasu の根幹原則は **`.krs` テキストが single source of truth (SoT)** であること（`docs/concepts.ja.md` の「目標 → karasu はアーキテクチャをテキストで記述する」節）。すべての入力経路 — 手書き、`karasu translate`、エージェントのセッションが書いて karasu CLI で確かめる経路 — は最終的に `.krs` テキストに収束し、図はそこから生成される。**テキストを迂回する経路は存在しない**。
 
 新機能を追加するとき、無自覚に **「`.krs` の外側にも状態を持つ」** 設計をしてしまうと、SoT が分岐する。たとえば:
 
@@ -59,7 +58,7 @@ karasu の根幹原則は **`.krs` テキストが single source of truth (SoT)*
 
 ## 既知の対処パターン
 
-- AI / Chat の出力は **必ず `.krs` テキスト diff として提示** し、ユーザーが accept してから本ファイルに反映する。AI が直接 React state を書き換えない
+- AI の出力は **必ず `.krs` テキストとして書き**、変更は差分としてレビューできる形（git の差分など）に残す。AI が app の内部状態（React state など）を直接書き換える経路を作らない
 - Canvas 編集（将来的に検討する場合も）は、操作のたびに **`.krs` を生成して既存パイプラインに流す** 設計とする。canvas 内部状態を SoT にしない
 - ephemeral state（focus / scroll / undo）は **`.krs` に持たない** ことを明示し、永続化したくなったら設計を再評価する
 - 新機能 PR の Design Doc に「どこに何を保存するか」「`.krs` から復元できる情報か」のセクションを設け、レビューで早期に発見する
@@ -69,3 +68,7 @@ karasu の根幹原則は **`.krs` テキストが single source of truth (SoT)*
 - `packages/core/src/compile/compile.ts` — compile pipeline 入口（すべての機能はここを通るべき）
 - `packages/app/src/hooks/` — view hooks（state を React に閉じ込めず `.krs` から派生させる）
 - `docs/concepts.ja.md` 「目標 → karasu はアーキテクチャをテキストで記述する」
+
+## 派生元 spec
+
+- `docs/concepts.md` / `concepts.ja.md` §「Any agent can write `.krs`: a natural consequence, not a convenience feature」（「どのエージェントでも `.krs` を書ける: 便利機能ではなく自然な帰結」、#3978）— AI がモデルを書く経路は、エージェントのセッションが `.krs` を書き（編集の手段は問わない）、`karasu check` で確かめる形だけで、`.krs` を経ない AI の経路を作らない

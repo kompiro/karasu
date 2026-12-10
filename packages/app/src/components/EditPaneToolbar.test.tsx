@@ -23,13 +23,6 @@ describe("EditPaneToolbar", () => {
     expect(getByRole("button", { name: /Format/ })).toBeTruthy();
   });
 
-  it("renders nothing on chat tab", () => {
-    const { queryByRole } = render(
-      <EditPaneToolbar activeTab="chat" onFormat={vi.fn<() => void>()} />,
-    );
-    expect(queryByRole("button")).toBeNull();
-  });
-
   it("renders nothing on settings tab", () => {
     const { queryByRole } = render(
       <EditPaneToolbar activeTab="settings" onFormat={vi.fn<() => void>()} />,

@@ -50,7 +50,7 @@ join しなければ復元できない関係は、議論のテーブルに乗ら
 
 - ownership を外部 registry から fetch する機能を追加した結果、`team owns Service` が `.krs` 上に書けなくなり、**逆コンウェイ戦略の議論ができない図** に退化する
 - deploy 情報を IaC から自動生成する optimizer を入れた結果、`deploy realizes` が `.krs` から消え、**論理と物理の対応が `.krs` 単独では参照できない** 状態になる
-- AI 支援機能（translate / chat）が「組織情報は別 source から取って context に積む」設計になり、`.krs` 単体で読んでも三面の交点が見えない artifact が量産される
+- AI 支援機能（translate / agent skill）が「組織情報は別 source から取って context に積む」設計になり、`.krs` 単体で読んでも三面の交点が見えない artifact が量産される
 - VSCode 拡張やビューワが「組織 view は GitHub Teams API から fetch」のような外部依存を前提に作られ、**オフラインや別組織での再利用ができない** 図になる
 - 三面のいずれかが optional / lazy になることで、`realizes` / `owns` の **cross-reference 検証**（→ TPL-907）が一部しか効かなくなる
 
@@ -70,7 +70,7 @@ join しなければ復元できない関係は、議論のテーブルに乗ら
 - 外部 system からの取り込みは **import / abstract** ステップを設け、その output として `.krs` に書き出す（live binding ではない）。これで `.krs` 単体で三面が完結する
 - 新しい関係性や属性を入れたくなったら、まず **論理・物理・組織のどれに属するか / どの面とどの面を結ぶか** を分類してから語彙を設計する。「どこにも属さない」属性は、たいてい karasu のスコープ外である（→ `concepts.ja.md` 「ゆっくり変化する構造的な文脈」フィルタ）
 - 機能の AT に「論理ノードに `owns` する team が居る」「物理ノードが論理を `realizes` する」fixture を含め、cross-face link が壊れる変更を検知できるようにする
-- AI 機能（translate / chat）の context 構築は、外部 source ではなく **同じ `.krs`** から組み立てる。組織情報が必要なら `.krs` の `organization` / `team` から読み、足りなければ `.krs` を拡張する方向に倒す
+- AI 機能（translate / agent skill）は外部の資料（Docker Compose やリポジトリのコード）を入力にしてよいが、そこから得た所有関係や面をまたぐ対応は **同じ `.krs`** に書き残す。モデルについて答える context も `.krs` から組み立てる。組織情報が必要なら `.krs` の `organization` / `team` から読み、足りなければ `.krs` を拡張する方向に倒す
 
 ## 関連テスト
 

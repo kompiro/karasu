@@ -12,9 +12,8 @@ type: product
   - `packages/core/src/view/view-path.ts`（`resolveContainerChain`）
   - `packages/core/src/view/unassigned-system.ts`（`isUnassignedSystem`）
   - `packages/app/src/hooks/useBreadcrumbs.ts`
-  - `packages/app/src/hooks/useChatSession/prompt.ts`（`detectDrillDownLevel`）
 
-> トップレベルの `service Api { domain Parked }` が `Shop.Api` と id を共有すると、system の段のない path（`["Api"]`、`["Api", "Parked"]`）が `Shop` で解決されていた。ルートの Unassigned 枠の `Api` を click すると `Shop.Api` の中身が開き、`#krs-system-Parked` は空のビューになった。system の段のない path はまずトップレベルとして歩き、歩けなければ実 system で歩く。app のパンくずと chat の drill レベルも同じ解決を使う。
+> トップレベルの `service Api { domain Parked }` が `Shop.Api` と id を共有すると、system の段のない path（`["Api"]`、`["Api", "Parked"]`）が `Shop` で解決されていた。ルートの Unassigned 枠の `Api` を click すると `Shop.Api` の中身が開き、`#krs-system-Parked` は空のビューになった。system の段のない path はまずトップレベルとして歩き、歩けなければ実 system で歩く。app のパンくずも同じ解決を使う。
 
 ## 受け入れ条件
 
@@ -47,10 +46,6 @@ type: product
 - [x] AT-F: パンくずは `["Api", "Parked"]` と `["__unassigned__", "Api", "Parked"]` で同じラベル列（`Unassigned > Api > Parked`）になり、各項目の `navigatePath` は入力 path の接頭辞。`["Shop", "Api"]` は `Shop > Api` のまま。モデルから消えた段を含む path は生きている部分までを出す
 
   > ✅ Automated — `packages/app/src/hooks/useBreadcrumbs.test.ts` › useBreadcrumbs › a top-level node sharing its id with a system's child (#3113)
-
-- [x] AT-G: chat に渡す drill レベルは `["Api"]` で `service`、`["Api", "Parked"]` で `domain`、`["Shop", "Api", "Orders"]` で `domain`
-
-  > ✅ Automated — `packages/app/src/hooks/useChatSession.test.ts` › detectDrillDownLevel on a path with no system segment (#3113)
 
 ## 手動確認
 

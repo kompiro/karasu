@@ -191,7 +191,8 @@ export interface TimingSummary {
   opfsErrors: OpfsError[];
 }
 
-// The OPFS-handle failure that made at-0050 `serial` (see its header). Matched
+// The OPFS-handle failure that made at-0050 `serial` (that spec was removed
+// with the Chat panel, #3978; the failure is not specific to it). Matched
 // in error messages and captured stdout/stderr, so a test that logged it and
 // still passed is counted too.
 const OPFS_ERROR_PATTERN = /createWritable|AbortError/;

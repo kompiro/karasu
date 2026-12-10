@@ -15,7 +15,6 @@ assumptions:
   - "symbol: packages/core/src/view/unassigned-system.ts :: isUnassignedSystem"
   - "symbol: packages/core/src/index.ts :: resolveContainerChain"
   - "symbol: packages/app/src/hooks/useBreadcrumbs.ts :: resolveContainerChain"
-  - "symbol: packages/app/src/hooks/useChatSession/prompt.ts :: resolveContainerChain"
   - "file: packages/core/src/compile/top-level-same-id-drill.test.ts"
   - "file: docs/test-perspectives/TPL-3113-written-path-resolves-to-its-node.md"
 ---

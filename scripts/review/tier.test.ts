@@ -74,7 +74,6 @@ describe("pathTier", () => {
     ["packages/vscode/src/preview-panel.ts", "high"],
     ["packages/core/src/renderer/svg-builder.ts", "high"],
     ["packages/app/src/utils/inline-share.ts", "high"],
-    ["packages/app/src/components/ChatPane.tsx", "high"],
     ["packages/app/src/components/NodeDetailPanel.tsx", "high"],
     ["packages/app/src/components/EdgeDetailPanel.tsx", "high"],
     // The app's Pages Functions and what they delegate to (#3799).
@@ -519,7 +518,7 @@ describe("classifyChange", () => {
         "packages/core/src/renderer/svg-builder.test.ts",
         "packages/core/src/fs/import-resolver.test.ts",
         "packages/nest/test/upload.test.ts",
-        "packages/app/src/components/ChatPane.test.tsx",
+        "packages/app/src/components/NodeDetailPanel.test.tsx",
       ]) {
         const removedLine = "it('blocks 10.0.0.1', () => {});";
         const removal = modified(path, {

@@ -2,37 +2,27 @@ import { useMemo } from "react";
 import type {
   SystemNode,
   OrganizationBlock,
-  DeployBlockInfo,
   TeamNode,
   ResolvedContainerChain,
 } from "@karasu-tools/core";
 import { resolveContainerChain } from "@karasu-tools/core";
-import type { ActiveView } from "../state/app-reducer.js";
 import type { BreadcrumbItem } from "../components/Breadcrumb.js";
 
 interface UseBreadcrumbsArgs {
   resolvedSystems: SystemNode[];
   organizations: OrganizationBlock[];
   viewPath: string[];
-  activeView: ActiveView;
-  deployBlocks: DeployBlockInfo[];
-  selectedDeployBlockId: string | null;
 }
 
 interface UseBreadcrumbsResult {
   breadcrumbItems: BreadcrumbItem[];
   orgBreadcrumbItems: { id: string; label: string }[];
-  /** Human-readable label used by the chat pane to describe the active scope. */
-  scopeLabel: string;
 }
 
 export function useBreadcrumbs({
   resolvedSystems,
   organizations,
   viewPath,
-  activeView,
-  deployBlocks,
-  selectedDeployBlockId,
 }: UseBreadcrumbsArgs): UseBreadcrumbsResult {
   const breadcrumbItems = useMemo<BreadcrumbItem[]>(() => {
     if (resolvedSystems.length === 0) return [];
@@ -87,21 +77,5 @@ export function useBreadcrumbs({
     return items;
   }, [organizations, viewPath]);
 
-  const scopeLabel = useMemo(() => {
-    if (activeView === "system") {
-      return breadcrumbItems.length > 0
-        ? breadcrumbItems.map((item) => item.label).join(" > ")
-        : "Root";
-    }
-    if (activeView === "org") {
-      return orgBreadcrumbItems.length > 0
-        ? orgBreadcrumbItems.map((item) => item.label).join(" > ")
-        : "Root";
-    }
-    // deploy: show selected block label
-    const block = deployBlocks.find((b) => b.id === selectedDeployBlockId) ?? deployBlocks[0];
-    return block?.label ?? "Deploy";
-  }, [activeView, breadcrumbItems, orgBreadcrumbItems, deployBlocks, selectedDeployBlockId]);
-
-  return { breadcrumbItems, orgBreadcrumbItems, scopeLabel };
+  return { breadcrumbItems, orgBreadcrumbItems };
 }
