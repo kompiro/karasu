@@ -1,7 +1,8 @@
 ---
 id: ADR-864
 title: Chat UI E2E は Playwright route で Anthropic API を mock する
-status: accepted
+status: superseded
+superseded_by: ADR-3978
 date: 2026-04-28
 topic: testing
 related_to: [ADR-766]
@@ -10,7 +11,7 @@ related_to: [ADR-766]
 # ADR-864: Chat UI E2E は Playwright route で Anthropic API を mock する
 
 - **日付**: 2026-04-28
-- **ステータス**: 決定済み
+- **ステータス**: Superseded by [ADR-3978](3978-remove-chat-panel.md)（app の Chat パネルを撤去した）
 - **関連**:
   - Issue: [#864](https://github.com/kompiro/karasu/issues/864)（fixture 整備）
   - 親 Issue: [#597](https://github.com/kompiro/karasu/issues/597)（残り E2E トラッカー）
