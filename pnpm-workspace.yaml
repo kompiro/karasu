@@ -35,6 +35,7 @@ overrides:
   brace-expansion@2: ^2.1.7
   brace-expansion@5: ^5.0.12
   cross-spawn: ^7.1.0
+  css-what@7: ^8.1.0
   diff: ^8.0.3
   dompurify: ^3.5.0
   esbuild: ^0.28.1
@@ -42,8 +43,9 @@ overrides:
   glob@13: ^14.0.6
   js-yaml@4: ^4.3.2
   launch-editor: ^2.14.2
-  minimatch@9: ^11.0.8
-  minimatch@10: ^11.0.8
+  minimatch@9: ^11.0.10
+  minimatch@10: ^11.0.10
+  minimatch@11: ^11.0.10
   nanoid: ^3.3.18
   postcss: ^8.5.18
   postcss-nested@6: ^7.0.2
