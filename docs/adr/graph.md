@@ -232,6 +232,7 @@ flowchart TD
     ADR_3920["ADR-3920<br/>実装・レビュー・検証のセッションが名前で宛先を決めて直接やりとりする"]
     ADR_3965["ADR-3965<br/>Dependabot トリアージ 2026-11-30：15 件をすべて採用し dompuri..."]
     ADR_3977["ADR-3977<br/>Dependabot security alert 2026-12-03（minimatch ..."]
+    ADR_4005["ADR-4005<br/>Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま..."]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -1235,6 +1236,7 @@ flowchart TD
   class ADR_3920 accepted
   class ADR_3965 accepted
   class ADR_3977 accepted
+  class ADR_4005 accepted
   class ADR_9001 accepted
   class ADR_9002 accepted
   class ADR_9003 accepted
