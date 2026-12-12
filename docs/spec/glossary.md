@@ -260,8 +260,8 @@ repository (not on this site).
 - **Acceptance Test (AT)** — an acceptance-criteria record for a change, kept in
   `docs/acceptance/`, marking which criteria are automated vs. verified by hand.
   [process.md](../process.md)
-- **Roadmap** — the living document of karasu's overall direction and Syntax
-  v1.0 readiness, kept in `docs/roadmap.md`. [roadmap.md](../roadmap.md)
+- **Roadmap** — the living document of karasu's overall direction and its
+  version axes, kept in `docs/roadmap.md`. [roadmap.md](../roadmap.md)
 
 ## See also
 
