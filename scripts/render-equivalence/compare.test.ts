@@ -20,7 +20,7 @@ describe("compareOutputs", () => {
     expect(compareOutputs(side, { ...side })).toEqual([]);
   });
 
-  // AT-0068, AT-0069 and AT-1580 import files a fence cannot resolve on its
+  // AT-0068 and AT-0069 import files a fence cannot resolve on their
   // own; they fail on both sides alike, and that is not a difference.
   it("counts two identical failures as equal", () => {
     expect(compareOutputs({ a: failed("Error: boom") }, { a: failed("Error: boom") })).toEqual([]);

@@ -6,10 +6,9 @@ date: 2026-05-10
 applicable_to:
   - "code → model 変換 / model → code 変換 / インポート / エクスポート / 連携 / 補助生成 など、karasu モデルと外部世界を接続する新機能"
   - "新しい属性 / 構文 / メタデータを `.krs` AST に追加する変更（特に言語仕様の拡張）"
-  - "Chat / translate / refactor の出力で、ユーザーに見せる粒度を決める設計"
+  - "agent skill / translate / refactor の出力で、ユーザーに見せる粒度を決める設計"
 known_consumers:
   - translate-cli
-  - chat-panel
 related_to:
   - TPL-74
   - TPL-1207
@@ -58,7 +57,7 @@ karasu の非目標群は **共通フィルタ** を持つ（`docs/concepts.ja.m
 - 新機能の Design Doc 冒頭に **「情報の流れる方向」セクション** を設け、up / down を明示する。これが書けない / down だと判明した時点で、機能を non-goal に分類するか、抽象度を保てる設計に作り変える
 - down 方向の代替提案を退けるとき、`docs/concepts.ja.md` 「非目標 → モデルからアプリケーションコードは生成しない」を引用して **理由を再導出させない**
 - escape hatch を用意する: 「down 方向の出力が欲しい」需要は karasu の外（draw.io export / Backstage 連携 / 実装側の codegen ツール）に逃がす。これは目標の維持と利用者の現実的ニーズを両立させる典型パターン
-- AI / Chat の prompt 設計でも、AI が勝手に detail-up しないよう「karasu の語彙以上のことを書くな」と制約する
+- AI（agent skill）の prompt 設計でも、AI が勝手に detail-up しないよう「karasu の語彙以上のことを書くな」と制約する
 
 ## 関連テスト
 

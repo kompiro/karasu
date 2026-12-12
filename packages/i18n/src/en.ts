@@ -36,22 +36,6 @@ export const en: Translations = {
   "settings.displayMode.hint":
     "Shape cards size themselves to their content. Icon cards draw every node at a fixed size with its kind's icon, so the layout stays dense and stable however long the text is.",
 
-  // Settings pane
-  "settings.ai.title": "⚙ AI settings",
-  "settings.security.heading": "⚠ About security",
-  "settings.security.bodyBrowser":
-    "This tool uses your Claude API key directly in the browser. The key is stored only in this browser and is never sent to any external server.",
-  "settings.security.bodyXss":
-    "However, the key could leak if this page is compromised by an XSS attack. We recommend issuing a karasu-specific restricted key from the Anthropic console.",
-  "settings.security.linkLabel": "→ Manage keys on console.anthropic.com",
-  "settings.apiKey.label": "Claude API key",
-  "settings.persist.label": "Persist across sessions (save to localStorage)",
-  "settings.persist.hint":
-    "When off, the API key is cleared when the tab closes (recommended). Persisting keeps the key readable by any script running on this page across sessions — if the page is ever compromised (XSS), a persisted key is exposed for far longer.",
-  "settings.save.saved": "✓ Saved",
-  "settings.save.label": "💾 Save",
-  "settings.clear.label": "🗑 Clear",
-
   // ProjectMode bootstrap error screen (#1530)
   "projectInit.error.title": "Failed to load your projects.",
   "projectInit.error.hint":
@@ -130,30 +114,6 @@ export const en: Translations = {
   "translateDialog.copyFailed":
     "Couldn't copy to the clipboard. Select the text and copy it manually.",
   "translateDialog.loadFailed": "Couldn't read the selected file.",
-
-  // Chat pane
-  "chat.newSession.button": "↺ New Session",
-  "chat.startInterview.button": "▶ Start Interview",
-  "chat.startReview.button": "🔍 Start Review",
-  "chat.emptyState.hint": 'Or type freely (e.g. "Review this model")',
-  "chat.message.userRole": "You",
-  "chat.retry.button": "↺ Retry",
-  "chat.openSettings.button": "⚙ Open Settings",
-  "chat.loading": "AI is thinking…",
-  "chat.input.placeholderPending": "Please review the patch before sending",
-  "chat.input.placeholderDefault": "Type a message… (Cmd+Enter or Ctrl+Enter to send)",
-  "chat.input.ariaLabel": "Chat message input",
-  "chat.send.button": "↑ Send",
-  "chat.patch.apply.button": "✓ Apply",
-  "chat.patch.reject.button": "✕ Reject",
-  "chat.apiKeySetup.message": "A Claude API key is required to use AI features.",
-  "chat.apiKeySetup.goToSettings": "⚙ Configure in Settings",
-
-  // Chat error messages
-  "chat.error.auth": "⚠ The API key is invalid. Please set a valid key in Settings.",
-  "chat.error.rateLimit": "⚠ Rate limit reached. Please wait a moment and retry.",
-  "chat.error.server": "⚠ Anthropic server error. Please wait a moment and retry.",
-  "chat.error.patchFailed": ({ detail }) => `⚠ Failed to apply patch: ${detail}`,
 
   // NodeDetailPanel
   "nodeDetail.close": "Close",

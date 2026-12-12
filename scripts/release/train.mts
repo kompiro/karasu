@@ -9,6 +9,7 @@
  *   node scripts/release/train.mts bumped-count --before before.json
  *   node scripts/release/train.mts commit-subject --before before.json
  *   node scripts/release/train.mts marketplace-status --version <v> < vsce-show.json
+ *   node scripts/release/train.mts release-tag --tag-target <sha or ""> --commit <sha>
  *
  * Runs on Node's type stripping (no install needed in the workflow), so it uses
  * erasable TypeScript only and imports nothing but node builtins and its sibling.
@@ -158,6 +159,22 @@ export function marketplaceStatus(show: VsceShow, version: string): MarketplaceS
   return found.some((v) => !isPreRelease(v)) ? "stable" : "prerelease-only";
 }
 
+export type ReleaseTagDecision = "published" | "check-marketplace";
+
+/**
+ * Whether the stable `karasu-vscode@<version>` tag already says the version is
+ * published (#3944). The `record` job puts that tag on the build commit only
+ * after a successful Marketplace publish (ADR-2939), so a tag on the build
+ * commit is this pipeline's own record of the publish, which does not lag
+ * like the Marketplace listing `vsce show` reads. Without the tag, or with a
+ * tag on another commit (`karasu-vscode@0.1.2` is one), the tag decides
+ * nothing and the stricter `vsce show` check runs (TPL-2786).
+ */
+export function releaseTagDecision(tagTarget: string | null, commit: string): ReleaseTagDecision {
+  if (commit === "") throw new Error("the build commit is required");
+  return tagTarget !== null && tagTarget === commit ? "published" : "check-marketplace";
+}
+
 // ------------------------------------------------------------------ CLI
 
 type Manifest = { version: string; private?: boolean };
@@ -217,6 +234,10 @@ export function main(argv: string[]): void {
       console.log(
         marketplaceStatus(JSON.parse(readFileSync(0, "utf8")) as VsceShow, flag(rest, "version")),
       );
+      return;
+    case "release-tag":
+      // An empty --tag-target means the tag does not exist.
+      console.log(releaseTagDecision(flag(rest, "tag-target") || null, flag(rest, "commit")));
       return;
     default:
       throw new Error(`unknown command: ${command ?? "(none)"}`);

@@ -37,8 +37,8 @@ import { Button } from "@/components/ui/button";
 
 `size="sm"` (default) matches the old toolbar button metrics
 (`3px 9px`, 11px text). `size="md"` (`6px 14px`, 12px text) is for the
-slightly larger call-to-action buttons (e.g. Chat's Start Interview /
-Start Review).
+slightly larger call-to-action buttons (e.g. the welcome dialog's
+Open the editor).
 
 ## Label rule (ADR-20260328)
 
@@ -109,7 +109,7 @@ missing doc entry **fails the push / CI**.
 - When you add a new shortcut, document it in **both** `docs/tools/app.md`
   and `docs/tools/app.ja.md` in the same PR.
 - Deliberately undocumented chords go in that script's `DOC_EXEMPT` list
-  with a reason (currently the `mod+shift+1/2` edit-tab toggles).
+  with a reason (currently `mod+shift+1`, the Show Editor edit-tab switch).
 - When you add or change a diagram view tab or a preview toolbar control,
   document it in both `docs/tools/app.md` and `app.ja.md` (Diagram views
   table / Toolbar section); `packages/app/src/components/preview-surface-docs.test.tsx`

@@ -44,19 +44,6 @@ export type Translations = {
   "settings.displayMode.icon": string;
   "settings.displayMode.hint": string;
 
-  // Settings pane (Phase C2)
-  "settings.ai.title": string;
-  "settings.security.heading": string;
-  "settings.security.bodyBrowser": string;
-  "settings.security.bodyXss": string;
-  "settings.security.linkLabel": string;
-  "settings.apiKey.label": string;
-  "settings.persist.label": string;
-  "settings.persist.hint": string;
-  "settings.save.saved": string;
-  "settings.save.label": string;
-  "settings.clear.label": string;
-
   // Project selector (Phase C3)
   "projectInit.error.title": string;
   "projectInit.error.hint": string;
@@ -130,31 +117,6 @@ export type Translations = {
   "translateDialog.translate": string;
   "translateDialog.copyFailed": string;
   "translateDialog.loadFailed": string;
-
-  // Chat pane (Phase C4)
-  "chat.newSession.button": string;
-  "chat.startInterview.button": string;
-  "chat.startReview.button": string;
-  "chat.emptyState.hint": string;
-  "chat.message.userRole": string;
-  "chat.retry.button": string;
-  "chat.openSettings.button": string;
-  "chat.loading": string;
-  "chat.input.placeholderPending": string;
-  "chat.input.placeholderDefault": string;
-  "chat.input.ariaLabel": string;
-  "chat.send.button": string;
-  "chat.patch.apply.button": string;
-  "chat.patch.reject.button": string;
-  "chat.apiKeySetup.message": string;
-  "chat.apiKeySetup.goToSettings": string;
-
-  // Chat error messages (Phase C5/C6) — surfaced in the chat log when an
-  // Anthropic API call or patch application fails
-  "chat.error.auth": string;
-  "chat.error.rateLimit": string;
-  "chat.error.server": string;
-  "chat.error.patchFailed": (params: { detail: string }) => string;
 
   // NodeDetailPanel (Phase C5)
   "nodeDetail.close": string;

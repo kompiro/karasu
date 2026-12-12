@@ -13,12 +13,11 @@ ships parser-level changes that *could* affect rendered output:
 
 Tracked via ADR #773 and issue #769.
 
-`marked` is used in two places in `packages/app`:
-
-- `packages/app/src/components/NodeDetailPanel.tsx` — renders `metadata.description` for nodes.
-- `packages/app/src/components/ChatPane.tsx` — renders assistant chat messages.
-
-Both paths pass the parsed HTML through DOMPurify before mounting.
+`marked` renders `metadata.description` for nodes in
+`packages/app/src/components/NodeDetailPanel.tsx`, which passes the parsed HTML
+through DOMPurify before mounting. (The Chat panel also rendered assistant
+messages with `marked`; it was removed in #3978, so this record no longer
+covers it.)
 
 ---
 
@@ -39,9 +38,6 @@ Both paths pass the parsed HTML through DOMPurify before mounting.
     - `renders GFM tables without swallowing trailing newlines`
     - `renders headings followed by blank lines`
     - `renders indented code blocks with embedded blank lines`
-- `packages/app/src/components/ChatPane.test.tsx`
-  — assistant-message markdown rendering (`renders bold text in assistant
-    messages`) and sanitization (`sanitizes XSS in assistant messages`).
 - `pnpm --filter @karasu-tools/app test` passes 477 / 477 on this branch.
 - `pnpm --filter @karasu-tools/app typecheck` passes.
 
@@ -50,8 +46,8 @@ Both paths pass the parsed HTML through DOMPurify before mounting.
 ## Manual verification checklist
 
 Copy the fixture markdown below into a `description` field for a node
-(or paste into the chat input) and confirm the rendered output in the
-panel matches the expected behavior.
+and confirm the rendered output in the panel matches the expected
+behavior.
 
 ### TC-1 — Basic inline formatting (NodeDetailPanel)
 
@@ -129,19 +125,9 @@ Description:
 - [x] `safe text` is visible.
 - [x] No `<script>` element present in the DOM of the panel.
 
-### TC-6 — ChatPane assistant response rendering
-
-In the chat UI, send a message whose assistant reply contains any of the
-markdown patterns from TC-1–TC-4. Confirm:
-
-- [ ] Tables, headings, code blocks, and inline formatting render as expected.
-- [ ] No console errors from marked or DOMPurify.
-
-> 🟡 Partially automated — `packages/app/src/components/ChatPane.test.tsx` › `renders bold text in assistant messages` / `sanitizes XSS in assistant messages`（assistant メッセージのマークダウン描画とサニタイズは jsdom で fence 済み。table / heading / code の実チャットセッションでの live-paint と console エラー無しの確認は手動）
-
 ---
 
 ## Exit criteria
 
-All six TCs pass and `pnpm --filter @karasu-tools/app test` / `typecheck`
+All five TCs pass and `pnpm --filter @karasu-tools/app test` / `typecheck`
 remain green.

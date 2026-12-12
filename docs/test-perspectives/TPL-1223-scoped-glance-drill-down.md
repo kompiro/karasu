@@ -11,7 +11,6 @@ known_consumers:
   - renderer
   - app-shell
   - navigation
-  - chat-panel
 discovered_from:
   - root_cause_file: "docs/concepts.ja.md"
 related_to:

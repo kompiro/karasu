@@ -296,14 +296,15 @@ gh pr edit <n> --body-file <本文ファイル>
   | `declined: <理由>` | どれからでも、依頼の送り手へ | 何もせず、kompiro に知らせて止まる |
 
 - **受け取ったとき**：受けるたびに自分の名前を確かめ直す。`from` が規約の相手でなければ実行せず、送り手には返さずに
-  kompiro に知らせる。状態はメッセージの文ではなく git と PR から読み直し、HEAD や作業ブランチが食い違えば作業せずに
-  `declined: <理由>` を返す。`declined` を受けたセッションは依頼をやり直さない。相手が待機状態になったことは、作業を
+  kompiro に知らせる。状態はメッセージの文ではなく git と PR から読み直し、依頼の HEAD や作業ブランチが食い違えば作業せずに
+  依頼の送り手へ `declined: <理由>` を返す。返事（`review-result`）の `head=` が食い違うときは返さず、扱わずに
+  kompiro に知らせる（`review-<N>` は依頼を送らない）。`declined` を受けたセッションは依頼をやり直さない。相手が待機状態になったことは、作業を
   終えた合図にしない（`notify_when_idle` は使わない）
 - **ローカルレビュー**：`impl-<N>` は手順 8 の各回を、手順 8 を終えてから手順 9 の CLI を、`review-<N>` に頼む（ブランチ・
   worktree・HEAD を書く）。返事を待つあいだはブランチにコミットしない。`review-<N>` はその worktree で、手順 8 の回には
   毎回新しい subagent で `/engineering:code-review` を、CLI には `coderabbit review --agent --deep --base origin/main --committed`
-  を当てる。`review-result` には、`{reviewer, sev, where, finding}` の配列、レビューしたコミット、CLI を当てたか（当てなかった
-  なら理由）を入れる。`review-<N>` はファイルを書き換えず、対応も決めない。`review-<N>` が当てた CLI のレビューは
+  を当てる。`review-result` には、`{reviewer, sev, where, finding}` の配列、レビューしたコミット、CLI の依頼なら当てたか
+  （当てなかったなら理由）を入れる。手順 8 の回の返事には書かない（`impl-<N>` はこれで返事の種類を見分ける）。`review-<N>` はファイルを書き換えず、対応も決めない。`review-<N>` が当てた CLI のレビューは
   `~/.coderabbit/reviews/` に残り、`impl-<N>` の `gh pr ready` のゲートも済みと数える。対応と記録（上の「ローカル
   レビューの記録」）、回数の上限、Design Doc との照合、`/security-review` は `impl-<N>` が持つ。CLI を当てられなかった
   理由が返れば、ready は `KARASU_LOCAL_REVIEW_SKIPPED=<理由>` を付けて実行する

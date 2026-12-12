@@ -49,7 +49,7 @@
   grid-column: 1;
 }
 
-/* ── Left Pane (Editor/Chat tab container) ──────────────────────── */
+/* ── Left Pane (Editor/Settings tab container) ──────────────────────── */
 .edit-pane {
   grid-row: 1;
   grid-column: 1;

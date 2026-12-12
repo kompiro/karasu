@@ -25,8 +25,8 @@ it("clicking a tab changes the active view", async () => {
   const user = userEvent.setup();
   const onTabChange = vi.fn();
   const { getByRole } = render(<EditTabBar activeTab="editor" onTabChange={onTabChange} />);
-  await user.click(getByRole("tab", { name: /Chat/ }));
-  expect(onTabChange).toHaveBeenCalledWith("chat");
+  await user.click(getByRole("tab", { name: /Settings/ }));
+  expect(onTabChange).toHaveBeenCalledWith("settings");
 });
 ```
 

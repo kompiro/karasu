@@ -119,7 +119,7 @@ const SECURITY_TIER_GLOBS: readonly string[] = [
   // Writes the `/render` query's `bg` into the OGP frame's SVG (#3773).
   "packages/core/src/renderer/ogp-frame.ts",
   // DOMPurify and `dangerouslySetInnerHTML`.
-  "packages/app/src/components/{ChatPane,NodeDetailPanel,EdgeDetailPanel}.tsx",
+  "packages/app/src/components/{NodeDetailPanel,EdgeDetailPanel}.tsx",
 ];
 
 /**

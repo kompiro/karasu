@@ -202,13 +202,10 @@ export function AppShell({
     };
   }, [recompileRef, recompile]);
 
-  const { breadcrumbItems, orgBreadcrumbItems, scopeLabel } = useBreadcrumbs({
+  const { breadcrumbItems, orgBreadcrumbItems } = useBreadcrumbs({
     resolvedSystems: views.system.resolvedSystems,
     organizations: views.org.organizations,
     viewPath,
-    activeView,
-    deployBlocks: views.deploy.deployBlocks,
-    selectedDeployBlockId,
   });
 
   const { handleEditorReady, handleJumpToEditor } = useJumpToEditor({
@@ -451,16 +448,8 @@ export function AppShell({
           editorContent={
             <EditPane
               value={fileContent}
-              currentFilePath={currentFilePath}
               onChange={handleEditorChange}
               onEditorReady={handleEditorReady}
-              scopeLabel={scopeLabel}
-              viewPath={viewPath}
-              currentProjectId={currentProject?.id ?? null}
-              resolvedSystems={views.system.resolvedSystems}
-              organizations={views.org.organizations}
-              ownerIndex={views.org.ownerIndex}
-              onNavigateViewPath={navigateViewPath}
               onFormat={isStyleFile ? undefined : handleFormat}
               onTidyStyle={isStyleFile ? handleTidyStyle : undefined}
               hasParseErrors={hasParseErrors}

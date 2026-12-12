@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { checkPassed, findStaged, outOfPlan, type Check, type StagedItem } from "./approve.mts";
+import {
+  checkPassed,
+  findStaged,
+  outOfPlan,
+  stageOutcome,
+  type Check,
+  type RunJob,
+  type StagedItem,
+} from "./approve.mts";
 import type { PlannedRelease } from "./stage.mts";
 
 // Fences the approval decisions of `pnpm release:approve` (#3240).
@@ -70,5 +78,75 @@ describe("checkPassed", () => {
     expect(checkPassed({ ...base, staged: null, diff: null })).toBe(false);
     expect(checkPassed({ ...base, expectedTag: "rehearsal" })).toBe(false);
     expect(checkPassed({ ...base, diff: { ...same, changed: ["dist/index.js"] } })).toBe(false);
+  });
+});
+
+describe("stageOutcome", () => {
+  const job = (name: string, status: string, conclusion: string | null): RunJob => ({
+    name,
+    status,
+    conclusion,
+  });
+
+  // Attempt 2 of release.yml run 46426406240 (the 2026-11-29 train, #3944):
+  // the next group was staged while the extension job failed on "already exists".
+  it("goes on when the stage jobs succeeded, whatever the VS Code and close jobs did", () => {
+    expect(
+      stageOutcome([
+        job("Pack", "completed", "success"),
+        job("Stage on npm", "completed", "success"),
+        job("VS Code extension / Publish VS Code extension", "completed", "failure"),
+        job("VS Code extension / Record release", "completed", "skipped"),
+        job("Close the release train Issue", "completed", "failure"),
+      ]),
+    ).toEqual({ state: "staged" });
+  });
+
+  it("does not wait for the VS Code job queued behind another extension run", () => {
+    expect(
+      stageOutcome([
+        job("Pack", "completed", "success"),
+        job("Stage on npm", "completed", "success"),
+        job("VS Code extension / Publish VS Code extension", "queued", null),
+      ]),
+    ).toEqual({ state: "staged" });
+  });
+
+  it("waits while a stage job runs or is not listed yet", () => {
+    expect(
+      stageOutcome([job("Pack", "completed", "success"), job("Stage on npm", "in_progress", null)]),
+    ).toEqual({ state: "waiting", pending: ["Stage on npm"] });
+    expect(stageOutcome([])).toEqual({ state: "waiting", pending: ["Pack", "Stage on npm"] });
+  });
+
+  it("stops on a stage job that finished other than success, skipped and cancelled included", () => {
+    expect(
+      stageOutcome([
+        job("Pack", "completed", "failure"),
+        job("Stage on npm", "completed", "skipped"),
+      ]),
+    ).toEqual({ state: "failed", problems: ["Pack: failure", "Stage on npm: skipped"] });
+    expect(
+      stageOutcome([
+        job("Pack", "completed", "success"),
+        job("Stage on npm", "completed", "cancelled"),
+      ]),
+    ).toEqual({ state: "failed", problems: ["Stage on npm: cancelled"] });
+  });
+
+  it("stops instead of waiting when one stage job already failed", () => {
+    expect(
+      stageOutcome([job("Pack", "completed", "failure"), job("Stage on npm", "queued", null)]),
+    ).toEqual({ state: "failed", problems: ["Pack: failure"] });
+  });
+
+  it("stops when a stage job name is ambiguous", () => {
+    expect(
+      stageOutcome([
+        job("Pack", "completed", "success"),
+        job("Pack", "completed", "success"),
+        job("Stage on npm", "completed", "success"),
+      ]),
+    ).toEqual({ state: "failed", problems: ["Pack: listed 2 times"] });
   });
 });
