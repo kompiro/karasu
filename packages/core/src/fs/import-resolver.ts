@@ -1,18 +1,17 @@
 import type { FileSystemProvider, DirEntry } from "./types.js";
 import type {
   Diagnostic,
-  DiagnosticCode,
   KrsFile,
   SystemNode,
   KrsNode,
-  KrsEdge,
   ServiceNode,
   DeployBlock,
   OrganizationBlock,
   ImportDeclaration,
   ImportEntry,
+  InfraKind,
 } from "../types/ast.js";
-import { createEmptyKrsFile } from "../types/ast.js";
+import { INFRA_KIND_SET, createEmptyKrsFile } from "../types/ast.js";
 import { Parser } from "../parser/parser.js";
 import { StyleParser } from "../parser/style-parser.js";
 import {
@@ -41,78 +40,17 @@ import {
   resolveNodePathBySuffix,
 } from "../parser/node-path.js";
 
+import { MERGED_SPACE_REFERENCE_CODE_SET } from "./merged-space-codes.js";
+import { BlockOwnership } from "./block-ownership.js";
+import { addStyleImport, isSameEdge, topLevelHomes } from "./merge-identity.js";
+import { INFRA_UNION_FIELDS, type InfraUnionField, unionFacets } from "./infra-merge.js";
+
 /** One candidate chain of an imported file: the nodes, and their id path. */
 interface ImportChain {
   path: string[];
   chain: KrsNode[];
 }
 import type { StyleSheet } from "../types/style.js";
-
-/**
- * Diagnostics that are only decidable after the cross-file merge: reference
- * existence first (Issue #2032), and since #2221 the declaration-multiplicity
- * verdicts too (`duplicate-*`, `node-id-multiple-locations`). Their per-file
- * verdict is dropped during Pass 1 and re-derived against the merged model in
- * `resolve()`.
- *
- * Adding a code here carries a precondition: the rebuild only sees declarations
- * that reached `krsFile`. For a multiplicity verdict that means a collision
- * confined to a file only some of which is named-imported is dropped and not
- * re-derived — deliberately, since those declarations are not in the project's
- * model at all (the editor still reports them per file, the LSP parsing each
- * document on its own). A code whose verdict must survive for un-merged
- * declarations does not belong in this set.
- *
- * Still load-bearing after #2410, though for a narrower set of files: a file that
- * *has* imports now produces no verdict to drop, because the validators decline
- * to decide there. What this strip catches is the **import-less leaf** — a file
- * with no imports of its own whose `contains` / `owns` target is only satisfied
- * once the importing file's wildcard or `system` reopen adds the node. Its
- * per-file verdict is real and wrong, and only this strip removes it.
- */
-const MERGED_SPACE_REFERENCE_CODES = new Set<DiagnosticCode>([
-  "contains-target-not-found",
-  "owns-target-not-found",
-  // Ambiguity is decided against the same declared-node space as existence,
-  // so it is import-coupled for the same reason (#2088 / ADR-2410).
-  "owns-target-ambiguous",
-  "contains-target-ambiguous",
-  "realizes-target-ambiguous",
-  // Co-ownership became a merged-model verdict when ownerIndex moved to the
-  // rebuild pattern (#2548): two files each owning the same node is a fact no
-  // single file can see, and the entry file's per-file infos would otherwise
-  // double the rebuild's (same shape as duplicate-boundary-assignment below).
-  "duplicate-owner-assignment",
-  // The physical dot-notation refs (#2078), and which client or infra block one
-  // names (#3794). Shared infra is *canonically* declared in a dedicated file
-  // every slice imports (§S4.5), so a per-file verdict would warn on the
-  // recommended layout. Suppressed per file, re-derived on the merged tree below.
-  "unresolved-resource-ref",
-  "unresolved-table-ref",
-  "resource-target-ambiguous",
-  // `facet` declarations merge across files, so uniqueness is a property of the
-  // merged namespace. Suppressed per file and re-derived below — otherwise a
-  // duplicate split across two files would go unreported, and a duplicate inside
-  // one file would be reported twice (#2065 Part B).
-  "duplicate-facet-id",
-  // Multi-membership is a property of the merged declarations for the same
-  // reason, and fails in the more dangerous direction: two files each listing
-  // one boundary for the same node is a fact no single file can see, so a
-  // per-file verdict does not over-report — it reports nothing at all
-  // (#2221, TPL-2221).
-  "duplicate-boundary-assignment",
-  // Same reasoning, reachable since #2246: a reopened `system` (or infra block)
-  // carries its scoped `boundary` blocks across, so two files can now declare
-  // the same id in one scope. Neither file sees the collision alone.
-  "duplicate-boundary-id",
-  // Which ids are declared at more than one path is a merged-model fact for the
-  // same reason (#2596): `system Legacy { service Search }` in one file and
-  // `system Next { service Search }` in another collide in a way neither file
-  // can see, so the per-file verdict reported nothing at all while the index
-  // silently kept whichever file merged first. Re-derived below together with
-  // the index it explains.
-  "node-id-multiple-locations",
-]);
 
 export interface ResolvedProject {
   /** マージ済みの KrsFile（全ファイルの system / deploy を統合） */
@@ -121,25 +59,6 @@ export interface ResolvedProject {
   styleSheets: StyleSheet[];
   /** 解決中に発生した diagnostic */
   diagnostics: Diagnostic[];
-}
-
-/**
- * Whether two edges are the same edge for the cross-file union.
- *
- * The identity is the one `docs/spec/syntax.md` § multi-file import semantics
- * states — "Exact duplicates (same `from`, `to`, kind, label) are
- * deduplicated; otherwise both are kept". `kind` is load-bearing: dropping it
- * fuses `a -> b` and `a --> b` into whichever entry merged first, which is the
- * sync/async distinction disappearing rather than a duplicate being removed.
- *
- * Every edge merge goes through here (#2780). The system reopen, the infra
- * body union and the named-import merge each once spelled the comparison
- * inline, and they had drifted to three different identities — the shape
- * TPL-1385 warns about, where a merge enumerating fields disagrees with the
- * spec once a field is left out.
- */
-function isSameEdge(a: KrsEdge, b: KrsEdge): boolean {
-  return a.from === b.from && a.to === b.to && a.kind === b.kind && a.label === b.label;
 }
 
 /**
@@ -158,12 +77,8 @@ export class ImportResolver {
   /** Pass 1: 読み込み完了 memo — DAG 再到達で warning を出さないために使う */
   private loadedKrs = new Set<string>();
   private diagnostics: Diagnostic[] = [];
-  /**
-   * Which declarations each named-import stub stands for, so a second arrival
-   * can tell "the same block, imported again" from "another file reopened
-   * this block" (see `noteChainReopen`).
-   */
-  private chainOrigins = new WeakMap<KrsNode, Set<KrsNode>>();
+  /** Which blocks this file's merge may write a reopen into, and what each copy stands for. */
+  private blocks = this.newBlockOwnership();
   /**
    * The file that declared each node object, recorded when the file is parsed
    * (#2934). `nodeFileIndexByPath` is derived from it on the merged tree, so a
@@ -188,6 +103,7 @@ export class ImportResolver {
    */
   async resolve(entryPath: string): Promise<ResolvedProject> {
     this.declaringFile = new WeakMap();
+    this.blocks = this.newBlockOwnership();
     // Before Pass 1, which files each block under it.
     this.reconciler = new PropertyReconciler((d) => this.diagnostics.push(d));
     this.loadingKrs.clear();
@@ -371,7 +287,7 @@ export class ImportResolver {
     // after Pass 2, so drop the per-file verdict here — a member/owned id
     // declared in another file would otherwise falsely warn (Issue #2032).
     this.diagnostics.push(
-      ...parseResult.diagnostics.filter((d) => !MERGED_SPACE_REFERENCE_CODES.has(d.code)),
+      ...parseResult.diagnostics.filter((d) => !MERGED_SPACE_REFERENCE_CODE_SET.has(d.code)),
     );
     fileMap.set(filePath, parseResult.value);
     this.recordDeclaringFile(parseResult.value, filePath);
@@ -555,12 +471,7 @@ export class ImportResolver {
   private mergeWildcardResolved(mergedFile: KrsFile, resolved: KrsFile): void {
     if (mergedFile === resolved) return;
     for (const system of resolved.systems) {
-      const existing = mergedFile.systems.find((s) => s.id === system.id);
-      if (existing) {
-        this.mergeSystemIntoExisting(existing, system);
-      } else {
-        mergedFile.systems.push(system);
-      }
+      this.landSystem(mergedFile, system);
     }
 
     for (const deploy of resolved.deploys) {
@@ -584,9 +495,7 @@ export class ImportResolver {
     // services（Case B 警告は resolveKrsFromMap 側で発行済み）。
     // DAG 経由で同じ resolved を 2 回 merge してもインスタンス重複させない。
     for (const service of resolved.services) {
-      if (!mergedFile.services.includes(service)) {
-        mergedFile.services.push(service);
-      }
+      this.landTopLevel(mergedFile, mergedFile.services, service);
     }
 
     // S2: top-level infra blocks (database / queue / storage) propagate
@@ -595,18 +504,14 @@ export class ImportResolver {
     // import chains does not get triplicated. Two distinct declarations
     // with the same id are union-merged (S3-shaped: shared infra is
     // visualized but not prescribed — info diagnostic, not error).
-    this.mergeTopLevelInfra(mergedFile.databases, resolved.databases, "database");
-    this.mergeTopLevelInfra(mergedFile.queues, resolved.queues, "queue");
-    this.mergeTopLevelInfra(mergedFile.storages, resolved.storages, "storage");
+    this.mergeTopLevelInfra(mergedFile, mergedFile.databases, resolved.databases, "database");
+    this.mergeTopLevelInfra(mergedFile, mergedFile.queues, resolved.queues, "queue");
+    this.mergeTopLevelInfra(mergedFile, mergedFile.storages, resolved.storages, "storage");
     for (const client of resolved.clients) {
-      if (!mergedFile.clients.includes(client)) {
-        mergedFile.clients.push(client);
-      }
+      this.landTopLevel(mergedFile, mergedFile.clients, client);
     }
     for (const domain of resolved.domains) {
-      if (!mergedFile.domains.includes(domain)) {
-        mergedFile.domains.push(domain);
-      }
+      this.landTopLevel(mergedFile, mergedFile.domains, domain);
     }
     for (const legend of resolved.legends) {
       if (!mergedFile.legends.includes(legend)) {
@@ -640,44 +545,122 @@ export class ImportResolver {
     for (const styleImport of resolved.styleImports) addStyleImport(mergedFile, styleImport);
   }
 
-  private isInfraKind(kind: string): kind is "database" | "queue" | "storage" {
-    return kind === "database" || kind === "queue" || kind === "storage";
+  private isInfraKind(kind: string): kind is InfraKind {
+    return INFRA_KIND_SET.has(kind);
+  }
+
+  private newBlockOwnership(): BlockOwnership {
+    return new BlockOwnership((copy, source) => this.inheritDeclaringFile(copy, source));
   }
 
   /**
-   * Same-id infra reopen: merge `table` (or other leaf) children by id.
-   * The infra body is intentionally flat — declaring
-   * `database UserDB { table users }` in two files leaves one merged
-   * node with a single `users` child. Identity-identical re-arrival
-   * (DAG hit) dedups silently. A same-`(id, kind)` collision between
-   * **different instances** emits an `infra-leaf-redeclared-silently`
-   * info diagnostic so the dropped declaration's existence is at least
-   * surfaced — silent loss of information would be debug-hostile.
+   * Merges `incoming` into `held` (an entry of `list`) when it is the same
+   * block reached through another file: the same object, a copy either file
+   * made, or a stub of the same declaration. `list` then holds what both hold,
+   * with no diagnostic: the merge that added each part reported it. `false`,
+   * and nothing written, when they are not or when parts of them collide.
+   */
+  private foldSameBlock<T extends KrsNode>(
+    owner: KrsFile,
+    list: T[],
+    held: T,
+    incoming: T,
+  ): boolean {
+    if (!this.blocks.canFold(held, incoming)) return false;
+    if (this.blocks.standsFor(held, incoming)) return true;
+    if (this.blocks.standsFor(incoming, held)) {
+      list[list.indexOf(held)] = incoming;
+      return true;
+    }
+    const target: KrsNode = this.blocks.writable(owner, list, held);
+    if (this.isInfraKind(target.kind)) {
+      this.mergeInfraBody(target, incoming);
+      return true;
+    }
+    this.mergeScopedBoundaries(target, incoming);
+    const positionOf = this.blocks.childFinder(target);
+    for (const child of incoming.children) {
+      const position = positionOf(child);
+      if (position === undefined) target.children.push(child);
+      else this.foldSameBlock(owner, target.children, target.children[position], child);
+    }
+    this.mergeEdges(target, incoming);
+    return true;
+  }
+
+  /** Adds a top-level service / client / domain unless `list` has it, or a copy to merge it into. */
+  private landTopLevel<T extends KrsNode>(owner: KrsFile, list: T[], incoming: T): void {
+    const held = list.find((n) => n.id === incoming.id && this.blocks.canFold(n, incoming));
+    if (held) this.foldSameBlock(owner, list, held, incoming);
+    else list.push(incoming);
+  }
+
+  /**
+   * A named child that `parent` holds already. Another declaration of it is left
+   * out without a word, as ever (#3846); a version of the same block that cannot
+   * be merged is reported, as when the whole system arrives. `declaration` is
+   * the imported block where `node` was made from it for this import.
+   */
+  private foldNamedChild(
+    owner: KrsFile,
+    parent: KrsNode,
+    held: KrsNode,
+    node: KrsNode,
+    declaration = node,
+  ): void {
+    if (this.foldSameBlock(owner, parent.children, held, node)) return;
+    if (!this.blocks.sameLineage(held, node)) return;
+    if (!this.blocks.isNewCollision(parent, declaration)) return;
+    this.diagnostics.push(
+      parent.kind === "system"
+        ? {
+            severity: "error",
+            code: "duplicate-node-in-system",
+            params: { nodeId: node.id, systemId: parent.id },
+          }
+        : {
+            severity: "error",
+            code: "duplicate-node-id-parent",
+            params: { nodeId: node.id },
+            loc: node.loc,
+          },
+    );
+  }
+
+  /** Union of the edges, by {@link isSameEdge}: the target's instance of a duplicate is kept. */
+  private mergeEdges(target: KrsNode, source: KrsNode): void {
+    for (const edge of source.edges) {
+      if (!target.edges.some((e) => isSameEdge(e, edge))) target.edges.push(edge);
+    }
+  }
+
+  /**
+   * Same-id infra reopen (S4.5): applies the `union` fields of
+   * `INFRA_MERGE_POLICY` (`infra-merge.ts`); the `Record` below does not
+   * typecheck while one of them has no merge. Leaves merge by `(id, kind)`, the
+   * same instance (a DAG re-arrival) dedups silently, and a collision between
+   * different instances emits an `infra-leaf-redeclared-silently` info.
    */
   private mergeInfraBody(target: KrsNode & { id: string; kind: string }, source: KrsNode): void {
     if (target === source) return;
-    this.mergeScopedBoundaries(target, source);
-    for (const child of source.children) {
-      if (target.children.includes(child)) continue;
-      const dup = target.children.find((c) => c.id === child.id && c.kind === child.kind);
-      if (dup) {
-        this.reportInfraLeafCollision(target, child);
-        continue;
-      }
-      target.children.push(child);
-    }
-    // A `database` body holds edges as well as leaves (`sessions -> users`),
-    // and the union owes them the same treatment it gives the leaves: merging
-    // the tables but dropping the relations between them leaves a block that
-    // looks complete and has quietly lost information (#2754).
-    //
-    // A true duplicate ({@link isSameEdge}) keeps the first entry's body
-    // properties, the same root-entry-wins reconcile the block's own `label` /
-    // `description` already use.
-    for (const edge of source.edges) {
-      if (target.edges.includes(edge)) continue;
-      if (!target.edges.some((e) => isSameEdge(e, edge))) target.edges.push(edge);
-    }
+    const unions: Record<InfraUnionField, () => void> = {
+      boundaries: () => this.mergeScopedBoundaries(target, source),
+      children: () => {
+        for (const child of source.children) {
+          if (target.children.includes(child)) continue;
+          const dup = target.children.find((c) => c.id === child.id && c.kind === child.kind);
+          if (dup) this.reportInfraLeafCollision(target, child);
+          else target.children.push(child);
+        }
+      },
+      facets: () => unionFacets(target, source),
+      // A `database` body holds edges as well as leaves (`sessions -> users`):
+      // merging the tables but dropping the relations between them leaves a
+      // block that looks complete and has quietly lost information (#2754). A
+      // true duplicate ({@link isSameEdge}) keeps the first entry's.
+      edges: () => this.mergeEdges(target, source),
+    };
+    for (const field of INFRA_UNION_FIELDS) unions[field]();
   }
 
   /**
@@ -687,20 +670,21 @@ export class ImportResolver {
    * (same instance) is dedup'd silently.
    */
   private mergeTopLevelInfra<T extends KrsNode & { id: string }>(
+    owner: KrsFile,
     targetList: T[],
     sourceList: T[],
     kind: "database" | "queue" | "storage",
   ): void {
     for (const incoming of sourceList) {
-      if (targetList.includes(incoming)) continue;
       const idConflict = targetList.find((n) => n.id === incoming.id);
       if (idConflict) {
+        if (this.foldSameBlock(owner, targetList, idConflict, incoming)) continue;
         this.diagnostics.push({
           severity: "info",
           code: "infra-redeclared-across-files",
           params: { blockId: incoming.id, blockKind: kind },
         });
-        this.mergeInfraBody(idConflict, incoming);
+        this.mergeInfraBody(this.blocks.writable(owner, targetList, idConflict), incoming);
       } else {
         targetList.push(incoming);
       }
@@ -730,8 +714,21 @@ export class ImportResolver {
     }
   }
 
-  private mergeSystemIntoExisting(target: SystemNode, source: SystemNode): void {
-    if (target === source) return;
+  /**
+   * Adds an imported `system` to `owner`, reopening the same-id one it already
+   * holds. Both import forms go through here (#3801): a block pushed beside the
+   * one already held would be drawn twice.
+   */
+  private landSystem(owner: KrsFile, source: SystemNode): void {
+    const held = owner.systems.find((s) => s.id === source.id);
+    if (!held) {
+      owner.systems.push(source);
+      return;
+    }
+    // Only the same object is skipped. A copy of `source` can lack a child of it:
+    // completing a service replaces the body it had, and the two then collide.
+    if (held === source) return;
+    const target = this.blocks.writable(owner, owner.systems, held);
     this.mergeScopedBoundaries(target, source);
     this.reconciler.reconcileLabel(target, source);
     this.reconciler.reconcileDescription(target, source);
@@ -740,6 +737,7 @@ export class ImportResolver {
       if (target.children.includes(child)) continue;
       const idConflict = target.children.find((c) => c.id === child.id);
       if (idConflict) {
+        if (this.foldSameBlock(owner, target.children, idConflict, child)) continue;
         if (this.isInfraKind(child.kind) && idConflict.kind === child.kind) {
           // 同名 infra (database / queue / storage) の再オープンは union merge。
           // 「shared infra」は karasu が可視化はするが prescribe しない事実なので
@@ -752,8 +750,8 @@ export class ImportResolver {
               blockKind: child.kind as "database" | "queue" | "storage",
             },
           });
-          this.mergeInfraBody(idConflict, child);
-        } else {
+          this.mergeInfraBody(this.blocks.writable(owner, target.children, idConflict), child);
+        } else if (this.blocks.isNewCollision(target, child)) {
           this.diagnostics.push({
             severity: "error",
             code: "duplicate-node-in-system",
@@ -764,12 +762,7 @@ export class ImportResolver {
         target.children.push(child);
       }
     }
-    for (const edge of source.edges) {
-      if (target.edges.includes(edge)) continue;
-      if (!target.edges.some((e) => isSameEdge(e, edge))) {
-        target.edges.push(edge);
-      }
-    }
+    this.mergeEdges(target, source);
   }
 
   /**
@@ -890,13 +883,13 @@ export class ImportResolver {
       const matchingChildren = system.children.filter((child) => child.id === id);
       if (matchingChildren.length > 0) {
         for (const matchedChild of matchingChildren) {
-          this.mergeNodeIntoSystems(mergedFile.systems, system, matchedChild);
+          this.mergeNodeIntoSystems(mergedFile, system, matchedChild);
         }
         found = true;
       }
 
       if (system.id === id) {
-        mergedFile.systems.push(system);
+        this.landSystem(mergedFile, system);
         found = true;
       }
     }
@@ -909,9 +902,10 @@ export class ImportResolver {
         //   2. スタブはないが system の edges で参照されていれば: child として追加する
         //   3. どちらでもなければ: トップレベル service としてそのままマージする
         let mergedIntoSystem = false;
-        for (const system of mergedFile.systems) {
-          const stubIndex = system.children.findIndex((c) => c.id === id && c.kind === "service");
+        for (const held of [...mergedFile.systems]) {
+          const stubIndex = held.children.findIndex((c) => c.id === id && c.kind === "service");
           if (stubIndex >= 0) {
+            const system = this.blocks.writable(mergedFile, mergedFile.systems, held);
             // 1. スタブあり: タグ・アノテーションを保持して定義で補完する
             const stub = system.children[stubIndex] as ServiceNode;
             const completed = {
@@ -921,10 +915,18 @@ export class ImportResolver {
             };
             // Filed where the body is defined, not where the stub named it.
             this.inheritDeclaringFile(completed, service);
-            system.children[stubIndex] = completed;
+            this.blocks.recordCompletion(completed, stub, service);
+            // With its body from this definition already, what was added under it
+            // since has to stay.
+            if (this.blocks.sameRoot(stub, service)) {
+              this.foldNamedChild(mergedFile, system, stub, service);
+            } else if (this.blocks.hasBodyOf(stub, service)) {
+              this.foldNamedChild(mergedFile, system, stub, completed, service);
+            } else system.children[stubIndex] = completed;
             mergedIntoSystem = true;
-          } else if (system.edges.some((e) => e.from === id || e.to === id)) {
+          } else if (held.edges.some((e) => e.from === id || e.to === id)) {
             // 2. スタブなし・edges で参照あり: child として追加する
+            const system = this.blocks.writable(mergedFile, mergedFile.systems, held);
             system.children.push(service);
             mergedIntoSystem = true;
           }
@@ -984,7 +986,7 @@ export class ImportResolver {
         candidates.push({ path: chain.map((n) => n.id), chain });
         for (const child of node.children) walk(child, chain);
       };
-      for (const roots of this.topLevelHomes(importedFile).values()) {
+      for (const roots of topLevelHomes(importedFile).values()) {
         for (const root of roots) walk(root, []);
       }
       cached = candidates;
@@ -1015,7 +1017,7 @@ export class ImportResolver {
    * minimal stubs of intermediate ancestors (id + label + properties only)
    * when they don't already exist, mirroring how a targeted bare-id import
    * behaves today. A chain rooted at an infra block joins the S4.5 reopen
-   * protocol on the way in — see {@link noteChainReopen}.
+   * protocol on the way in — see {@link reopenChainNode}.
    */
   private resolveMultiSegmentImport(
     mergedFile: KrsFile,
@@ -1100,15 +1102,15 @@ export class ImportResolver {
   private materializeChain(mergedFile: KrsFile, chain: KrsNode[]): void {
     const root = chain[0];
     const leaf = chain[chain.length - 1];
-    const home = this.topLevelHomes(mergedFile).get(root.kind);
+    const home = topLevelHomes(mergedFile).get(root.kind);
     if (home === undefined) return;
 
     let target = home.find((n) => n.id === root.id);
     if (!target) {
-      target = this.chainStub(root);
+      target = this.chainStub(mergedFile, root);
       home.push(target);
     } else {
-      this.noteChainReopen(target, root);
+      target = this.reopenChainNode(mergedFile, home, target, root);
     }
 
     let parent: KrsNode = target;
@@ -1116,10 +1118,10 @@ export class ImportResolver {
     for (const ancestor of chain.slice(1, -1)) {
       let existing = parentChildren.find((c) => c.id === ancestor.id);
       if (!existing) {
-        existing = this.chainStub(ancestor);
+        existing = this.chainStub(mergedFile, ancestor);
         parentChildren.push(existing);
       } else {
-        this.noteChainReopen(existing, ancestor);
+        existing = this.reopenChainNode(mergedFile, parentChildren, existing, ancestor);
       }
       parent = existing;
       parentChildren = existing.children;
@@ -1132,46 +1134,32 @@ export class ImportResolver {
     if (parentChildren.includes(leaf)) return;
     const dup = parentChildren.find((c) => c.id === leaf.id && c.kind === leaf.kind);
     if (dup) {
-      this.reportInfraLeafCollision(parent, leaf);
+      if (this.isInfraKind(parent.kind)) this.reportInfraLeafCollision(parent, leaf);
+      else this.foldNamedChild(mergedFile, parent, dup, leaf);
       return;
     }
     parentChildren.push(leaf);
   }
 
   /**
-   * The top-level list each root kind lives in. One enumeration, read by the
-   * chain walk (which roots are candidates) and by materialization (where a
-   * root lands), so a future top-level kind cannot reach one and miss the
-   * other (TPL-1720).
-   */
-  private topLevelHomes(file: KrsFile): Map<string, KrsNode[]> {
-    return new Map<string, KrsNode[]>([
-      ["system", file.systems as KrsNode[]],
-      ["service", file.services as KrsNode[]],
-      ["client", file.clients as KrsNode[]],
-      ["domain", file.domains as KrsNode[]],
-      ["database", file.databases as KrsNode[]],
-      ["queue", file.queues as KrsNode[]],
-      ["storage", file.storages as KrsNode[]],
-    ]);
-  }
-
-  /**
    * Shallow stub of a chain node: identity and metadata, but no children or
    * edges, so a later import into the same root adds to it instead of
    * dragging in siblings the author did not name. The declaration it stands
-   * for is recorded — see {@link noteChainReopen}.
+   * for is recorded — see {@link reopenChainNode}.
    */
-  private chainStub(source: KrsNode): KrsNode {
+  private chainStub(owner: KrsFile, source: KrsNode): KrsNode {
     // `properties` copied too: a reconciled `description` set on the stub must
     // not write through to the declaration it stands for.
+    // So are the arrays a reopen unions into, or the union lands in the declaration.
     const stub = {
       ...source,
       properties: { ...source.properties },
       children: [],
       edges: [],
+      ...(source.boundaries ? { boundaries: [...source.boundaries] } : {}),
+      ...(source.facets ? { facets: [...source.facets] } : {}),
     } as KrsNode;
-    this.chainOriginsOf(stub).add(source);
+    this.blocks.recordStub(owner, stub, source);
     this.inheritDeclaringFile(stub, source);
     return stub;
   }
@@ -1189,7 +1177,7 @@ export class ImportResolver {
       this.declaringFile.set(node, filePath);
       for (const child of node.children) walk(child);
     };
-    for (const roots of this.topLevelHomes(file).values()) {
+    for (const roots of topLevelHomes(file).values()) {
       for (const root of roots) walk(root);
     }
   }
@@ -1216,15 +1204,6 @@ export class ImportResolver {
     return index;
   }
 
-  private chainOriginsOf(node: KrsNode): Set<KrsNode> {
-    let origins = this.chainOrigins.get(node);
-    if (!origins) {
-      origins = new Set<KrsNode>();
-      this.chainOrigins.set(node, origins);
-    }
-    return origins;
-  }
-
   /**
    * A chain arriving at a node that is already in the merged file.
    *
@@ -1233,22 +1212,40 @@ export class ImportResolver {
    * block is the cross-file reopen `mergeTopLevelInfra` reports, and it has
    * to report the same way here: named imports reach infra roots since #2576,
    * and merging two declarations without a word is the silent loss #1391 was
-   * written to stop. `mergeTopLevelInfra` can compare instances directly
-   * because it pushes the source node itself; a chain root is a stub, so the
-   * declarations it stands for are tracked here.
+   * written to stop. It brings its facets with it, as a whole-file reopen does
+   * (S4.5, #3967); the chain itself carries the leaf it names, and the
+   * declaration's other leaves, edges and scoped boundaries are not part of
+   * what a path import names.
+   *
+   * `mergeTopLevelInfra` can compare instances directly because it pushes the
+   * source node itself; a chain root is a stub, so the declarations it stands
+   * for are tracked, on the block this merge writes into: recorded on a shared
+   * block, they would tell another file's merge it already holds facets it
+   * does not.
    */
-  private noteChainReopen(existing: KrsNode, source: KrsNode): void {
-    if (existing === source) return;
-    const origins = this.chainOriginsOf(existing);
-    if (origins.has(source)) return;
-    origins.add(source);
+  private reopenChainNode(
+    owner: KrsFile,
+    list: KrsNode[],
+    existing: KrsNode,
+    source: KrsNode,
+  ): KrsNode {
     const kind = source.kind;
-    if (existing.kind !== kind || !this.isInfraKind(kind)) return;
+    // Writable whatever it is, and even when already known: the chain adds its
+    // leaf under this block.
+    if (existing.kind !== kind || !this.isInfraKind(kind))
+      return this.blocks.writable(owner, list, existing);
+    const known =
+      this.blocks.standsFor(existing, source) || this.blocks.hasOrigin(existing, source);
+    const writable = this.blocks.writable(owner, list, existing);
+    if (known) return writable;
+    this.blocks.addOrigin(writable, source);
     this.diagnostics.push({
       severity: "info",
       code: "infra-redeclared-across-files",
       params: { blockId: source.id, blockKind: kind },
     });
+    unionFacets(writable, source);
+    return writable;
   }
 
   /**
@@ -1278,22 +1275,16 @@ export class ImportResolver {
    * 同名の system が存在すればその children にマージし、
    * なければ新しい system は追加しない（ノード単独では意味をなさないため）。
    */
-  private mergeNodeIntoSystems(systems: SystemNode[], sourceSystem: KrsNode, node: KrsNode): void {
-    const targetSystem = systems.find((s) => s.id === sourceSystem.id);
-    if (targetSystem) {
-      const alreadyExists = targetSystem.children.some(
-        (c) => c.id === node.id && c.kind === node.kind,
-      );
-      if (!alreadyExists) {
-        targetSystem.children.push(node);
-      }
-      for (const edge of sourceSystem.edges) {
-        if (edge.from === node.id || edge.to === node.id) {
-          if (!targetSystem.edges.some((e) => isSameEdge(e, edge))) {
-            targetSystem.edges.push(edge);
-          }
-        }
-      }
+  private mergeNodeIntoSystems(owner: KrsFile, sourceSystem: KrsNode, node: KrsNode): void {
+    const held = owner.systems.find((s) => s.id === sourceSystem.id);
+    if (!held) return;
+    const target = this.blocks.writable(owner, owner.systems, held);
+    const existing = target.children.find((c) => c.id === node.id && c.kind === node.kind);
+    if (existing) this.foldNamedChild(owner, target, existing, node);
+    else target.children.push(node);
+    for (const edge of sourceSystem.edges) {
+      if (edge.from !== node.id && edge.to !== node.id) continue;
+      if (!target.edges.some((e) => isSameEdge(e, edge))) target.edges.push(edge);
     }
   }
 
@@ -1337,9 +1328,4 @@ export class ImportResolver {
 
     return parseResult.value;
   }
-}
-
-/** Appends a resolved style path unless the merged model already holds it. */
-function addStyleImport(mergedFile: KrsFile, styleImport: string): void {
-  if (!mergedFile.styleImports.includes(styleImport)) mergedFile.styleImports.push(styleImport);
 }

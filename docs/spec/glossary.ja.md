@@ -64,7 +64,7 @@ karasu のコアな語彙のクイックリファレンスです。karasu は
   `[web]`・`[desktop]`・`[cli]`・`[device]`・`[extension]`・`[embed]`）。
   ユーザーがシステムに到達する面を分類する。
   [Syntax](syntax.ja.md#client-の-form-factor-タグ認識されるもの)
-- **infra** — サービスが共有するデータストア。system レベルで宣言する:
+- **infra** — サービスが共有するデータストア。トップレベルか system 直下で宣言する:
   `database`（`table` の集まり）・`queue`（メッセージ）・`storage`（バケット）。
   サービスが infra に依存し、逆はない。
   [Syntax](syntax.ja.md#インフラ層共有データストア-system-図に描画される)
