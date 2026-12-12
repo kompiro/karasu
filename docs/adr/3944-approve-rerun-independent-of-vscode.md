@@ -92,8 +92,8 @@ Design Doc は「run 全体の終わりは待たない」としていたが、�
 
 - **再実行の前の待ちは、次のグループを遅らせうる。** 前の attempt はたいてい照合と承認のあいだに終わるが、拡張のジョブが別の拡張の run（週次の pre-release など）の後ろで待っていると、そのぶん遅れる。
 - **手で打ったタグも公開済みとして扱う。** タグを守る ruleset は無い。Marketplace に無い版のタグを人がビルド元のコミットに打てば、公開しないままトレインが閉じうる。`docs/release.md` に、そのようなタグを手で打たないと書いた。タグを打てる主体を絞る ruleset は本 ADR の範囲に入れず、必要になれば別の Issue で扱う。
-- **公開に成功し、タグの push だけ失敗した attempt の直後の、全ジョブの再実行は救えない。** `release:approve` の再実行でも人の「Re-run all jobs」でも、タグが無いので `vsce show` に戻り、反映が遅れていれば拡張のジョブは同じ失敗になる。npm の承認は止まらないが、run は赤くなる。「Re-run failed jobs」なら公開のジョブは走らないので起きない。
-- **最後の再実行の `close-train` が、承認済みの版を承認待ちとコメントすることがある。** 承認待ちかはタグで判定し、npm のタグは後で `release-confirm.yml` が打つためである。その `release-confirm.yml` がすぐ後に Issue を閉じるので、直さない（#3986 のローカルレビューで見送った）。
+- **公開に成功し、タグの push だけ失敗した attempt の直後の、全ジョブの再実行は救えない。** `release:approve` の再実行でも人の「Re-run all jobs」でも、タグが無いので `vsce show` に戻り、反映が遅れていれば拡張のジョブは同じ失敗になる。npm の承認は止まらないが、run は赤くなる。反映が済んでいれば公開を飛ばして緑で終わるが、`record` が走らないので、タグと Release の拡張の節が無いまま残る（本件より前からある穴。#4020）。「Re-run failed jobs」なら公開のジョブは走らないので起きない。
+- **最後の再実行の `close-train` が、承認済みの版を承認待ちとコメントすることがある。** 同じ一覧のコメントが既にあれば付かないので、起きるのはまれである。承認待ちかはタグで判定し、npm のタグは後で `release-confirm.yml` が打つためである。その `release-confirm.yml` がすぐ後に Issue を閉じるので、直さない（#3986 のローカルレビューで見送った）。
 - **版が動かないトレインでも、前の版の Release を作り直す。** タグが前のリリースコミットを指しているので `record` が走る。中身は同じだが、Release の本文を手で直していれば戻る。
 
 ## 却下した案
@@ -104,6 +104,6 @@ Design Doc は「run 全体の終わりは待たない」としていたが、�
 
 ## 影響
 
-- 受け入れテストは作らない。判定は `scripts/release/train.test.ts`（`releaseTagDecision`）と `scripts/release/approve.test.ts`（`stageOutcome`。2026-11-29 の attempt 2 の実際のジョブを使う）で、workflow の順序と `record` の条件は `scripts/release/vscode-release-workflow.test.ts` で固定した。
+- 受け入れテストは作らない。判定は `scripts/release/train.test.ts`（`releaseTagDecision`）と `scripts/release/approve.test.ts`（`stageOutcome`。2026-11-29 のトレインの attempt 2 の実際のジョブを使う）で、workflow の順序と `record` の条件は `scripts/release/vscode-release-workflow.test.ts` で固定した。
 - 拡張の版が上がり npm のグループが 2 つあるトレインは、マージの後まだ走っていない。次にそのトレインが来たとき、kompiro が `docs/release.md` の手順 6 を実行する中で両方の経路を通る。
 - 拡張の公開が失敗したときの直し方は変わらない（直して「Re-run failed jobs」）。
