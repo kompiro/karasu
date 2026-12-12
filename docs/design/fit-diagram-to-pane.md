@@ -273,8 +273,9 @@ spike には、hook への分離、全レイヤー表示のときに押せなく
 入っていない。
 
 受け入れテストは `docs/acceptance/3883-fit-diagram-to-pane.md` に書く。TPL-2800 のチェックリストと
-関連テストに、縦の収まりを足す。実装後は `docs/adr/3883-fit-diagram-to-pane.md` に昇格し、ADR-2317 から
-外れる点もそこに残して、本ファイルを同じ PR で削除する。
+関連テストに、縦の収まりを足す。実装後は `docs/adr/3883-fit-diagram-to-pane.md` に昇格し、本ファイルを
+同じ PR で削除する。ADR-2317 から外れる点は ADR-3883 に例外として残す。操作を 2 面に分ける決定は有効な
+ままなので supersede せず、ADR-2317 は frontmatter の `related_to` に ADR-3883 を足すだけにする。
 
 ### 影響範囲・マイグレーション
 
