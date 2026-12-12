@@ -8,6 +8,9 @@
 #   /local-review <N>  -> review-<N>   (/review is an alias of the built-in /code-review)
 #   /verify <N>        -> verify-<N>
 #
+# <N> is an Issue or a PR number (#3969). GitHub numbers both in one sequence,
+# so the hook does not need to know which; the start skills ask GitHub.
+#
 # The whole prompt, with surrounding whitespace and newlines trimmed, must be
 # one of these; `#` before the number is allowed. Any other prompt gets no
 # output, so other sessions keep their names.
