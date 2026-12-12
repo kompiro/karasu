@@ -324,10 +324,11 @@ subagent:
     points at the callee. A bare `<Other>` resolves anywhere in the system,
     including a domain in another service (that edge is derived up to an
     implicit service edge on the system view). Write it bare, never dotted: a
-    dotted `<Svc>.<Other>` that names nothing is dropped with no diagnostic. A
-    call to an *external* `service` does **not** go here: an edge from a domain
-    to a service warns `edge-endpoint-not-at-scope` and renders on no view —
-    report it in your return value and let synthesis write it at `service` scope
+    dotted target on a domain edge is drawn on no view, even a full path to a
+    domain that exists, and often has no diagnostic. A call to an *external*
+    `service` does **not** go here: an edge from a domain to a service warns
+    `edge-endpoint-not-at-scope` and renders on no view — report it in your
+    return value and let synthesis write it at `service` scope
     (`Checkout -> PaymentGateway "charge"`, Phase 3 step 8).
   - **an edge's label is a verb phrase of a few words; its evidence goes in
     `description`.** The label is drawn on the canvas, so a function name, a file
@@ -588,10 +589,10 @@ footprint and makes the `coverage` numbers incomparable across domains.
 
    **Reached state**: the check in Phase 4 step 2 reports no
    `code:unresolved-edge-endpoint` for a domain edge, no domain edge's label
-   holds a function name, a file path or a list, and every `service` holding two
-   or more domains has at least one domain edge in its drill-down — or the notes
-   say why those domains genuinely do not depend on each other. A service that
-   fails the last test above a rich entity layer is the signature of this step
+   holds a function name, a file path or a list, none has a dotted target, and
+   every `service` holding two or more domains has at least one domain edge in
+   its drill-down — or the notes say why those domains genuinely do not depend on
+   each other. A service that fails the last test above a rich entity layer is the signature of this step
    having been skipped, not of an independent design.
 
 9. **Organizational overlay — model ownership as its own axis, bind with
@@ -741,10 +742,10 @@ footprint and makes the `coverage` numbers incomparable across domains.
    | `code:facet-not-declared` | warning, exit 0 | a `facets` id no `facet` block declares — a fan-out proposal that never got decided (Phase 3 step 5) |
    | `code:contains-target-not-found` | warning, exit 0 | a `boundary` member id that does not exist; the membership is inert (Phase 3 step 10) |
    | `code:owns-target-not-found` | warning, exit 0 | a team `owns` an id that names no node, usually a Phase 1 id respelled; that ownership is missing (Phase 3 step 9) |
-   | `code:owns-target-ambiguous`, `code:contains-target-ambiguous`, `code:realizes-target-ambiguous` | warning, exit 0 | the id also names a node of another kind or depth (`params.candidates` lists them): usually an infra block or leaf that shares a `domain` or `service` id. Rename the infra side (Phase 1 step 5). If the other node is not infra (an `entity`, a `usecase`), rename that node, not the domain |
-   | `code:unresolved-realizes` | warning, exit 0 | a deploy node `realizes` an id (`params.target`) that names nothing it can realize, usually a service or domain id respelled after `translate` wrote it (Phase 1 step 2) |
+   | `code:owns-target-ambiguous`, `code:contains-target-ambiguous`, `code:realizes-target-ambiguous` | warning, exit 0 | the id also names a node of another kind or depth (`params.candidates` lists them): usually an infra block or leaf that shares a `domain` or `service` id. Rename the infra side (Phase 1 step 5). If the other node is not infra (an `entity`, a `usecase`), rename that node, not the domain. If a `system` and a `service` share the id, name the service by its path (`Shop.Shop`) instead |
+   | `code:unresolved-realizes` | warning, exit 0 | a deploy node `realizes` an id (`params.target`) that names nothing it can realize, usually a service, domain or infra block id renamed or respelled after `translate` wrote it (Phase 1 step 2) |
    | `code:unresolved-edge-endpoint` | warning, exit 0 | a domain edge naming a domain nothing declares — usually a Phase 1 id an agent respelled — or an entity relation whose bare target names nothing; the edge is dropped (Phase 3 steps 7-8) |
-   | `code:edge-endpoint-not-at-scope` | warning, exit 0 | an edge from a `domain` to a `service`: move it to `service` scope (Phase 3 step 8). Or an entity relation whose bare target lives in another domain: qualify it as `DomainId.EntityId` (Phase 3 step 7). Or a qualified edge endpoint that does not start at a `system`: spell the whole path. Each renders on no view |
+   | `code:edge-endpoint-not-at-scope` | warning, exit 0 | an edge from a `domain` to a `service`: move it to `service` scope (Phase 3 step 8). Or an entity relation whose bare target lives in another domain: qualify it as `DomainId.EntityId` (Phase 3 step 7). Or a qualified edge endpoint that does not start at a `system`: on a domain edge write the bare domain id, whatever the message asks for; at `system` or `service` scope spell the whole path. Each renders on no view |
    | `code:cross-system-ref-unresolved` | warning, exit 0 | an edge declared directly in a `system` block whose dotted target (`params.ref`) names nothing; the edge is dropped and no node is drawn for the target, even where the message says one is. Correct the path, or declare the target |
    | `code:edge-source-mismatch` | error, non-zero | a relation inside `entity X` that does not start at `X` — the usual cause is a rename that missed one of its sites |
    | `code:duplicate-facet-id`, `code:duplicate-boundary-id`, `code:boundary-not-in-context` | error, non-zero | the overlay is structurally wrong, not merely dangling. Two top-level `boundary` blocks with one id merge instead, so only the scoped form raises `duplicate-boundary-id` |
@@ -870,15 +871,18 @@ footprint and makes the `coverage` numbers incomparable across domains.
 
 ## Silent losses — write the checker
 
-Four losses can pass with **no diagnostic**: the third warns only where another
-line happens to name the id, the other three never do. `render` exits 0,
+Four losses can pass with **no diagnostic**. Some forms of the first and the
+third do warn, and their entries say which; the rest never do. `render` exits 0,
 `coverage` is unaffected, and the model looks finished. The first cost real
 relations in a measured run.
 
-1. **A qualified target naming an entity that does not exist.** `Order ->
+1. **A qualified target the view cannot resolve.** `Order ->
    Customers.Custmer`, or a correct-looking `-> Plugin.Plugin` where the deep-dive
    actually named the entity `PluginDeclaration`. It is dropped from the entity
-   view.
+   view. A dotted target on a **domain** edge is lost the same way, even when the
+   path is right: the service drill-down draws only a bare domain id. Of those,
+   only a correct path that does not start at the `system` warns
+   (`edge-endpoint-not-at-scope`).
 2. **A bare target naming something in the same domain that is not an entity.**
    `Order -> PlaceOrder`, where `PlaceOrder` is a `usecase`. Also dropped.
 3. **An infra block or leaf id equal to a `domain` id, or a leaf id equal to a
@@ -894,11 +898,10 @@ Other bare relation targets are not on this list: `Order -> Customer` warns
 `unresolved-edge-endpoint` when nothing declares it (Phase 4 step 2).
 
 A dangling bare **domain** edge is not on this list — it warns
-`unresolved-edge-endpoint`. Keep the target bare, because a dotted one
-(`-> Api.Ghost`) that names nothing is dropped without a diagnostic. What is
-also silent about domain edges is their **absence**: no diagnostic and no
-`coverage` field notices a service whose domains carry no edge at all, which is
-why Phase 3 step 8 has its own reached state.
+`unresolved-edge-endpoint`; a dotted one is (item 1). What is also silent about
+domain edges is their **absence**: no diagnostic and no `coverage` field notices
+a service whose domains carry no edge at all, which is why Phase 3 step 8 has its
+own reached state.
 
 Write a small script that parses the merged `.krs` for `domain` / `entity`
 and infra declarations, every relation inside an entity block and every edge
