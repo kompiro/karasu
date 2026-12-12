@@ -1,0 +1,62 @@
+---
+id: TPL-3847
+title: "メモ化した結果を複数の利用者が共有するとき、利用者は自分が作ったものにだけ書き込む"
+status: active
+date: 2026-12-12
+applicable_to:
+  - "ファイルごとの解決結果をメモ化し、複数の import 元に同じインスタンスで渡す resolver"
+  - "共有されている結果を土台にして、利用者ごとに足したり書き換えたりするマージを追加・変更するとき"
+known_consumers:
+  - import-resolver
+discovered_from:
+  - issue: "#3847"
+  - root_cause_file: "packages/core/src/fs/import-resolver.ts"
+related_to:
+  - TPL-1381
+  - TPL-1385
+  - TPL-2168
+  - TPL-2791
+topic: resolver
+scope:
+  packages:
+    - core
+---
+
+# TPL-3847: メモ化した結果を複数の利用者が共有するとき、利用者は自分が作ったものにだけ書き込む
+
+## 観点
+
+`ImportResolver` はファイルごとの解決結果を 1 度だけ作り、そのファイルを import するすべてのファイルに同じインスタンスで渡す（[[TPL-1381]]）。import したブロックを再オープンするマージがそのインスタンスに書き込むと、**同じファイルを import している無関係なファイルの中身が変わる**。
+
+判定の基準は 1 つ: **ファイル X を import した結果は、ほかのファイルが X をどう使ったかで変わりうるか。** 変わりうるなら、どこかのマージが共有された結果に書き込んでいる。
+
+書き込む前にコピーすると、今度は同じブロックのコピーが複数できる。2 つのファイルのコピーが 3 つ目のファイルで合流したとき、それを「同じ id の別の宣言」と取り違えないことまでが、この観点の範囲である。
+
+## 想定される失敗モード
+
+- **選んでいないノードが混ざる。** entry は `shared.krs` の `S` だけを import したのに、別のファイルが `S` に足した子・エッジ・facet まで描かれる。診断は出ない（#3847）
+- **ブロックはコピーしたが、それを入れるリストが共有のまま。** infra block のコピーを、キャッシュされた system の `children` に置いていた。コピーは正しくても、差し替えた先が共有なので漏れる（#3848 のレビュー）
+- **コピーの合流が誤報になる。** 2 つのファイルがそれぞれ同じ system を再オープンし、両方が entry に届くと、同じ service が `duplicate-node-in-system` になる。共有インスタンスに書いていた間は同一インスタンスなので黙って dedup されていた
+- **合流で片方の追加分が消える。** 「すでに同じ id がある」で読み飛ばすと、もう一方のコピーだけが持つ子が失われる
+
+## チェックリスト
+
+- [ ] 共有された結果を再オープンする経路ごとに、`import { Unrelated } from "a.krs"` と `import { S } from "shared.krs"` を並べた entry で、`a.krs` が `S` に足したものが entry の `S` に**現れない**
+- [ ] 2 つのファイルが同じブロックをそれぞれ再オープンし、両方が 1 つのファイルに届くとき、import の順序を入れ替えても、両方の追加分が揃い、重複の診断が出ない
+- [ ] 別々の宣言が同じ id を持つ場合は、今までどおり重複として報告される
+- [ ] 書き込み先のブロックだけでなく、**それを入れるリストの持ち主**も自分が作ったものである
+
+## 既知の対処パターン
+
+- 書き込む前に持ち主を確かめる処理を 1 か所に置く。`BlockOwnership.writable`（`packages/core/src/fs/block-ownership.ts`）は、自分のマージが作ったブロックならそのまま、そうでなければコピーをリストに差し替えて返す
+- コピーには元のブロックを記録し、再到達の判定をインスタンスの一致ではなく「同じブロックを表すか」（`standsFor` / `sameBlock`）で行う
+- まだ共有のまま書き込む経路は #3847 に残っている（`deploy` / `organization` の再オープンと、path import が通る `service` / `domain`）
+
+## 関連テスト
+
+- `packages/core/src/fs/import-resolver.test.ts` の "reopening an imported system writes into this file's own copy (#3847)"：system に書き込む経路（named / whole-file の再オープン、子の named import、path import、service の補完）ごとに漏れないこと、infra block が 3 つの経路で漏れないこと、2 つのファイルのコピーが両方の import 順で 1 つに揃うこと、別の宣言は重複のままであることを固定する
+- 同ファイルの "leaves another importer's view of a named-imported system's infra block alone" と "leaves a stub another file's merge made alone when this file reopens it"：named import した system の infra block と、別のファイルが作ったスタブ
+
+## 派生元 spec
+
+- `docs/spec/syntax.md` §「Multi-file import semantics」 S2 / S5

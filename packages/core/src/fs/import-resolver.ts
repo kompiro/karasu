@@ -41,7 +41,8 @@ import {
 } from "../parser/node-path.js";
 
 import { MERGED_SPACE_REFERENCE_CODE_SET } from "./merged-space-codes.js";
-import { addStyleImport, copyForReopen, isSameEdge, topLevelHomes } from "./merge-identity.js";
+import { BlockOwnership } from "./block-ownership.js";
+import { addStyleImport, isSameEdge, topLevelHomes } from "./merge-identity.js";
 import { INFRA_UNION_FIELDS, type InfraUnionField, unionFacets } from "./infra-merge.js";
 
 /** One candidate chain of an imported file: the nodes, and their id path. */
@@ -76,19 +77,8 @@ export class ImportResolver {
   /** Pass 1: 読み込み完了 memo — DAG 再到達で warning を出さないために使う */
   private loadedKrs = new Set<string>();
   private diagnostics: Diagnostic[] = [];
-  /**
-   * Which declarations each named-import stub stands for, so a second arrival
-   * can tell "the same block, imported again" from "another file reopened
-   * this block" (see `reopenChainNode`).
-   */
-  private chainOrigins = new WeakMap<KrsNode, Set<KrsNode>>();
-  /**
-   * The merged file each block this resolve made (a chain stub, a copy) belongs
-   * to, so only that file's merge writes a reopen into it, and the block each
-   * copy was made from (see `writableInfra`).
-   */
-  private ownerOf = new WeakMap<KrsNode, KrsFile>();
-  private copyOf = new WeakMap<KrsNode, KrsNode>();
+  /** Which blocks this file's merge may write a reopen into, and what each copy stands for. */
+  private blocks = this.newBlockOwnership();
   /**
    * The file that declared each node object, recorded when the file is parsed
    * (#2934). `nodeFileIndexByPath` is derived from it on the merged tree, so a
@@ -113,7 +103,7 @@ export class ImportResolver {
    */
   async resolve(entryPath: string): Promise<ResolvedProject> {
     this.declaringFile = new WeakMap();
-    this.ownerOf = new WeakMap();
+    this.blocks = this.newBlockOwnership();
     // Before Pass 1, which files each block under it.
     this.reconciler = new PropertyReconciler((d) => this.diagnostics.push(d));
     this.loadingKrs.clear();
@@ -481,12 +471,7 @@ export class ImportResolver {
   private mergeWildcardResolved(mergedFile: KrsFile, resolved: KrsFile): void {
     if (mergedFile === resolved) return;
     for (const system of resolved.systems) {
-      const existing = mergedFile.systems.find((s) => s.id === system.id);
-      if (existing) {
-        this.mergeSystemIntoExisting(mergedFile, existing, system);
-      } else {
-        mergedFile.systems.push(system);
-      }
+      this.landSystem(mergedFile, system);
     }
 
     for (const deploy of resolved.deploys) {
@@ -570,40 +555,48 @@ export class ImportResolver {
     return INFRA_KIND_SET.has(kind);
   }
 
-  /** A block this merge may reopen without touching the declaration's own arrays. */
-  private ownCopy(system: SystemNode): SystemNode {
-    const copy = copyForReopen(system);
-    this.reconciler.inherit(copy, system);
-    this.inheritDeclaringFile(copy, system);
-    return copy;
+  private newBlockOwnership(): BlockOwnership {
+    return new BlockOwnership((copy, source) => this.inheritDeclaringFile(copy, source));
   }
 
   /**
-   * `block` as an infra block `owner`'s merge may write a reopen into: itself
-   * when that merge made it (a chain stub or an earlier copy), otherwise a copy
-   * put in its place in `list`. A block another file's merge made is that
-   * file's cached resolution, just as a declaration is. A declared block is also its file's cached
-   * resolution, so a reopen written into it changes what every other import of
-   * that file sees (#3847); a named-import copy of a system shares its children,
-   * so this is also what keeps that copy's infra children out of the cache.
+   * Whether `incoming` is the block `held` (an entry of `list`) already is,
+   * reached through another file: the same object, a copy either file made, or
+   * a stub of the same declaration. If so, `list` ends up holding what both
+   * hold, with no diagnostic: the merge that added each part reported it.
    */
-  private writableInfra(owner: KrsFile, list: KrsNode[], block: KrsNode): KrsNode {
-    if (this.ownerOf.get(block) === owner) return block;
-    const copy = copyForReopen(block);
-    this.ownerOf.set(copy, owner);
-    this.copyOf.set(copy, block);
-    for (const origin of this.chainOrigins.get(block) ?? []) this.chainOriginsOf(copy).add(origin);
-    this.inheritDeclaringFile(copy, block);
-    list[list.indexOf(block)] = copy;
-    return copy;
+  private foldSameBlock<T extends KrsNode>(
+    owner: KrsFile,
+    list: T[],
+    held: T,
+    incoming: T,
+  ): boolean {
+    if (this.blocks.standsFor(held, incoming)) return true;
+    if (this.blocks.standsFor(incoming, held)) {
+      list[list.indexOf(held)] = incoming;
+      return true;
+    }
+    if (held.kind !== incoming.kind || !this.blocks.sameBlock(held, incoming)) return false;
+    const target: KrsNode = this.blocks.writable(owner, list, held);
+    if (this.isInfraKind(target.kind)) {
+      this.mergeInfraBody(target, incoming);
+      return true;
+    }
+    this.mergeScopedBoundaries(target, incoming);
+    for (const child of incoming.children) {
+      const same = target.children.find((c) => c.id === child.id && c.kind === child.kind);
+      if (same === undefined) target.children.push(child);
+      else this.foldSameBlock(owner, target.children, same, child);
+    }
+    this.mergeEdges(target, incoming);
+    return true;
   }
 
-  /** Whether `node` is `block` itself or a copy of it (of a copy…), so a re-arrival dedups. */
-  private standsFor(node: KrsNode, block: KrsNode): boolean {
-    for (let n: KrsNode | undefined = node; n !== undefined; n = this.copyOf.get(n)) {
-      if (n === block) return true;
+  /** Union of the edges, by {@link isSameEdge}: the target's instance of a duplicate is kept. */
+  private mergeEdges(target: KrsNode, source: KrsNode): void {
+    for (const edge of source.edges) {
+      if (!target.edges.some((e) => isSameEdge(e, edge))) target.edges.push(edge);
     }
-    return false;
   }
 
   /**
@@ -630,12 +623,7 @@ export class ImportResolver {
       // merging the tables but dropping the relations between them leaves a
       // block that looks complete and has quietly lost information (#2754). A
       // true duplicate ({@link isSameEdge}) keeps the first entry's.
-      edges: () => {
-        for (const edge of source.edges) {
-          if (target.edges.includes(edge)) continue;
-          if (!target.edges.some((e) => isSameEdge(e, edge))) target.edges.push(edge);
-        }
-      },
+      edges: () => this.mergeEdges(target, source),
     };
     for (const field of INFRA_UNION_FIELDS) unions[field]();
   }
@@ -653,15 +641,15 @@ export class ImportResolver {
     kind: "database" | "queue" | "storage",
   ): void {
     for (const incoming of sourceList) {
-      if (targetList.some((n) => this.standsFor(n, incoming))) continue;
       const idConflict = targetList.find((n) => n.id === incoming.id);
       if (idConflict) {
+        if (this.foldSameBlock(owner, targetList, idConflict, incoming)) continue;
         this.diagnostics.push({
           severity: "info",
           code: "infra-redeclared-across-files",
           params: { blockId: incoming.id, blockKind: kind },
         });
-        this.mergeInfraBody(this.writableInfra(owner, targetList, idConflict), incoming);
+        this.mergeInfraBody(this.blocks.writable(owner, targetList, idConflict), incoming);
       } else {
         targetList.push(incoming);
       }
@@ -691,8 +679,19 @@ export class ImportResolver {
     }
   }
 
-  private mergeSystemIntoExisting(owner: KrsFile, target: SystemNode, source: SystemNode): void {
-    if (target === source) return;
+  /**
+   * Adds an imported `system` to `owner`, reopening the same-id one it already
+   * holds. Both import forms go through here (#3801): a block pushed beside the
+   * one already held would be drawn twice.
+   */
+  private landSystem(owner: KrsFile, source: SystemNode): void {
+    const held = owner.systems.find((s) => s.id === source.id);
+    if (!held) {
+      owner.systems.push(source);
+      return;
+    }
+    if (this.blocks.standsFor(held, source)) return;
+    const target = this.blocks.writable(owner, owner.systems, held);
     this.mergeScopedBoundaries(target, source);
     this.reconciler.reconcileLabel(target, source);
     this.reconciler.reconcileDescription(target, source);
@@ -701,8 +700,8 @@ export class ImportResolver {
       if (target.children.includes(child)) continue;
       const idConflict = target.children.find((c) => c.id === child.id);
       if (idConflict) {
+        if (this.foldSameBlock(owner, target.children, idConflict, child)) continue;
         if (this.isInfraKind(child.kind) && idConflict.kind === child.kind) {
-          if (this.standsFor(idConflict, child)) continue;
           // 同名 infra (database / queue / storage) の再オープンは union merge。
           // 「shared infra」は karasu が可視化はするが prescribe しない事実なので
           // info severity で surface（design doc: karasu-position-on-style-prescriptions）。
@@ -714,7 +713,7 @@ export class ImportResolver {
               blockKind: child.kind as "database" | "queue" | "storage",
             },
           });
-          this.mergeInfraBody(this.writableInfra(owner, target.children, idConflict), child);
+          this.mergeInfraBody(this.blocks.writable(owner, target.children, idConflict), child);
         } else {
           this.diagnostics.push({
             severity: "error",
@@ -726,12 +725,7 @@ export class ImportResolver {
         target.children.push(child);
       }
     }
-    for (const edge of source.edges) {
-      if (target.edges.includes(edge)) continue;
-      if (!target.edges.some((e) => isSameEdge(e, edge))) {
-        target.edges.push(edge);
-      }
-    }
+    this.mergeEdges(target, source);
   }
 
   /**
@@ -852,20 +846,13 @@ export class ImportResolver {
       const matchingChildren = system.children.filter((child) => child.id === id);
       if (matchingChildren.length > 0) {
         for (const matchedChild of matchingChildren) {
-          this.mergeNodeIntoSystems(mergedFile.systems, system, matchedChild);
+          this.mergeNodeIntoSystems(mergedFile, system, matchedChild);
         }
         found = true;
       }
 
       if (system.id === id) {
-        // Look the id up first, as the wildcard path does (#3801): the importer
-        // may already hold this block, and pushing it again draws it twice. A
-        // different block with the same id reopens. What lands is a copy, so a
-        // later reopen in this file does not write into the imported file's
-        // cached block (the wildcard path still does: #3847).
-        const existing = mergedFile.systems.find((s) => s.id === system.id);
-        if (existing) this.mergeSystemIntoExisting(mergedFile, existing, system);
-        else mergedFile.systems.push(this.ownCopy(system));
+        this.landSystem(mergedFile, system);
         found = true;
       }
     }
@@ -878,9 +865,10 @@ export class ImportResolver {
         //   2. スタブはないが system の edges で参照されていれば: child として追加する
         //   3. どちらでもなければ: トップレベル service としてそのままマージする
         let mergedIntoSystem = false;
-        for (const system of mergedFile.systems) {
-          const stubIndex = system.children.findIndex((c) => c.id === id && c.kind === "service");
+        for (const held of [...mergedFile.systems]) {
+          const stubIndex = held.children.findIndex((c) => c.id === id && c.kind === "service");
           if (stubIndex >= 0) {
+            const system = this.blocks.writable(mergedFile, mergedFile.systems, held);
             // 1. スタブあり: タグ・アノテーションを保持して定義で補完する
             const stub = system.children[stubIndex] as ServiceNode;
             const completed = {
@@ -890,10 +878,13 @@ export class ImportResolver {
             };
             // Filed where the body is defined, not where the stub named it.
             this.inheritDeclaringFile(completed, service);
+            // Another file that only names this service, or completed it too, is naming this one.
+            this.blocks.recordCopy(completed, stub);
             system.children[stubIndex] = completed;
             mergedIntoSystem = true;
-          } else if (system.edges.some((e) => e.from === id || e.to === id)) {
+          } else if (held.edges.some((e) => e.from === id || e.to === id)) {
             // 2. スタブなし・edges で参照あり: child として追加する
+            const system = this.blocks.writable(mergedFile, mergedFile.systems, held);
             system.children.push(service);
             mergedIntoSystem = true;
           }
@@ -1101,7 +1092,8 @@ export class ImportResolver {
     if (parentChildren.includes(leaf)) return;
     const dup = parentChildren.find((c) => c.id === leaf.id && c.kind === leaf.kind);
     if (dup) {
-      this.reportInfraLeafCollision(parent, leaf);
+      if (!this.foldSameBlock(mergedFile, parentChildren, dup, leaf))
+        this.reportInfraLeafCollision(parent, leaf);
       return;
     }
     parentChildren.push(leaf);
@@ -1125,8 +1117,7 @@ export class ImportResolver {
       ...(source.boundaries ? { boundaries: [...source.boundaries] } : {}),
       ...(source.facets ? { facets: [...source.facets] } : {}),
     } as KrsNode;
-    this.ownerOf.set(stub, owner);
-    this.chainOriginsOf(stub).add(source);
+    this.blocks.recordStub(owner, stub, source);
     this.inheritDeclaringFile(stub, source);
     return stub;
   }
@@ -1171,15 +1162,6 @@ export class ImportResolver {
     return index;
   }
 
-  private chainOriginsOf(node: KrsNode): Set<KrsNode> {
-    let origins = this.chainOrigins.get(node);
-    if (!origins) {
-      origins = new Set<KrsNode>();
-      this.chainOrigins.set(node, origins);
-    }
-    return origins;
-  }
-
   /**
    * A chain arriving at a node that is already in the merged file.
    *
@@ -1206,12 +1188,17 @@ export class ImportResolver {
     source: KrsNode,
   ): KrsNode {
     const kind = source.kind;
-    if (existing.kind !== kind || !this.isInfraKind(kind)) return existing;
+    if (existing.kind !== kind) return existing;
     // Writable even when already known: the chain adds its leaf under this block.
-    const known = this.standsFor(existing, source) || this.chainOrigins.get(existing)?.has(source);
-    const writable = this.writableInfra(owner, list, existing);
+    // The other kinds (a `service` or `domain` the chain passes through) are
+    // still written in place (#3847).
+    if (kind === "system") return this.blocks.writable(owner, list, existing);
+    if (!this.isInfraKind(kind)) return existing;
+    const known =
+      this.blocks.standsFor(existing, source) || this.blocks.hasOrigin(existing, source);
+    const writable = this.blocks.writable(owner, list, existing);
     if (known) return writable;
-    this.chainOriginsOf(writable).add(source);
+    this.blocks.addOrigin(writable, source);
     this.diagnostics.push({
       severity: "info",
       code: "infra-redeclared-across-files",
@@ -1248,22 +1235,16 @@ export class ImportResolver {
    * 同名の system が存在すればその children にマージし、
    * なければ新しい system は追加しない（ノード単独では意味をなさないため）。
    */
-  private mergeNodeIntoSystems(systems: SystemNode[], sourceSystem: KrsNode, node: KrsNode): void {
-    const targetSystem = systems.find((s) => s.id === sourceSystem.id);
-    if (targetSystem) {
-      const alreadyExists = targetSystem.children.some(
-        (c) => c.id === node.id && c.kind === node.kind,
-      );
-      if (!alreadyExists) {
-        targetSystem.children.push(node);
-      }
-      for (const edge of sourceSystem.edges) {
-        if (edge.from === node.id || edge.to === node.id) {
-          if (!targetSystem.edges.some((e) => isSameEdge(e, edge))) {
-            targetSystem.edges.push(edge);
-          }
-        }
-      }
+  private mergeNodeIntoSystems(owner: KrsFile, sourceSystem: KrsNode, node: KrsNode): void {
+    const held = owner.systems.find((s) => s.id === sourceSystem.id);
+    if (!held) return;
+    const target = this.blocks.writable(owner, owner.systems, held);
+    const existing = target.children.find((c) => c.id === node.id && c.kind === node.kind);
+    if (existing) this.foldSameBlock(owner, target.children, existing, node);
+    else target.children.push(node);
+    for (const edge of sourceSystem.edges) {
+      if (edge.from !== node.id && edge.to !== node.id) continue;
+      if (!target.edges.some((e) => isSameEdge(e, edge))) target.edges.push(edge);
     }
   }
 

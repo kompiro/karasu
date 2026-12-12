@@ -2299,6 +2299,7 @@ The same project always produces the same merged AST.
 > - [TPL-2170](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-2170-dangling-edge-preserves-node.md) — unresolved edge endpoint does not drop the surviving node (S6)
 > - [TPL-907](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-907-cross-reference-validation.md) — every cross-reference form, including the physical `resource` / `table` dot-notation, carries resolver-side validation and an unresolved warning (S6)
 > - [TPL-1385](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-1385-infra-redeclared-across-files.md) — same-id `database` / `queue` / `storage` reopens union-merge with an info diagnostic (S4.5)
+> - [TPL-3847](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — a reopen changes only the importing file, not what other imports of the same file see (S2 / S5)
 
 ---
 
