@@ -1,7 +1,8 @@
 ---
 id: ADR-3920
 title: 実装・レビュー・検証のセッションが名前で宛先を決めて直接やりとりする
-status: accepted
+status: superseded
+superseded_by: ADR-3969
 date: 2026-12-03
 topic: build
 related_to:
@@ -22,7 +23,7 @@ assumptions:
 # ADR-3920: 実装・レビュー・検証のセッションが名前で宛先を決めて直接やりとりする
 
 - **日付**: 2026-12-03
-- **ステータス**: 決定済み
+- **ステータス**: Superseded by [ADR-3969](3969-session-handoff-issue-or-pr.md)（`N` に PR の番号を許し、受け手の head の確かめを足した。ほかの決定は引き継がれている）
 - **関連**:
   - Issue [#3920](https://github.com/kompiro/karasu/issues/3920)
   - Design PR [#3921](https://github.com/kompiro/karasu/pull/3921)（2026-11-28 の `Decisions by kompiro` で未解決の問い 5 つに答えた）、実装 PR [#3939](https://github.com/kompiro/karasu/pull/3939)
