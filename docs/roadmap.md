@@ -52,7 +52,7 @@
 | **言語**（`.krs` / `.krs.style`） | 構文・診断 register | 言語 v2.0 | 後方互換。追加は minor（言語 v2.x）、破壊は次の major でのみ | [ADR-1314](adr/1314-krs-spec-v1-freeze.md)（版のセマンティクス）/ [ADR-2677](adr/2677-language-v2-act.md)（v2.0） |
 | **CLI**（`karasu`） | コマンド UX・配布物 | 0.x（npm） | npm semver（0.x = 安定約束なし。floor 0.6.0 — #1774） | `docs/release.md` |
 | **TS API**（`@karasu-tools/core`） | ライブラリ API | 0.x（npm） | **明示的に約束なし**（minor で変わりうる） | [ADR-1314](adr/1314-krs-spec-v1-freeze.md) 非スコープ節 |
-| **VS Code 拡張**（`karasu-vscode`） | Marketplace 配布 | 0.x | 別ケイデンス（changesets bump、公開は手動） | [ADR-1758](adr/1758-vscode-changeset-versioning.md) |
+| **VS Code 拡張**（`karasu-vscode`） | Marketplace 配布 | 0.x | changesets bump。公開は自動（stable はリリーストレイン、pre-release は週次） | [ADR-1758](adr/1758-vscode-changeset-versioning.md)（版）/ [ADR-2922](adr/2922-monthly-release-train.md)（stable）/ [ADR-2940](adr/2940-vscode-pre-release-channel.md)（pre-release） |
 
 - **言語版の公開機構**: core の `KRS_LANGUAGE_VERSION` 定数 + `karasu --version` の 2 行表示
   （パッケージ版 + 言語版）+ spec docs 冒頭の明記 + drift ガード —
@@ -135,7 +135,7 @@ drill-down（[#21](https://github.com/kompiro/karasu/issues/21)、replace-contex
 experimental notation を stable へ昇格させる判断の規律（決定は [ADR-1820](adr/1820-notation-promotion-gate.md)、本節はその生きた適用状態）:
 
 - **既定 = experimental 据え置き**。追加しない/据え置くコストは低く、削除コストは高い。昇格に渋く、open/既存構文での表現に寛容に、灰色は experimental に留める。問いは「**stable へ昇格するに足る実利用証拠があるか**」であって「廃止すべきか」ではない。
-- **トリガー**: (i) その notation に触れるリリースの直前（載せる版が言語 v1.x minor（追加互換）か v2.0 major（破壊的変更を伴う昇格）かの判断も含む）、(ii) 実利用データが溜まった時、(iii) 混乱/bug Issue の再発時。
+- **トリガー**: (i) その notation に触れるリリースの直前（載せる版が言語 v2.x minor（追加互換）か次の major（破壊的変更を伴う昇格）かの判断も含む）、(ii) 実利用データが溜まった時、(iii) 混乱/bug Issue の再発時。
 - **証拠源 = karasu-nest の共有 corpus**。実 OSS を書いた `.krs` が watch tier の必要とする「実利用 pain」の観測装置になる。ただし corpus が供給できるのは**数値と固定文字列**（件数・所要・パス名）に限られる — 語彙名のような repo 由来の文字列は [ADR-1990](adr/1990-karasu-nest-pivot-server-reverse.md) 決定 6 の data-trust 設計と [`docs/policy/nest-data-handling.md`](policy/nest-data-handling.md) が集計を禁じており、収集不能であることは [ADR-2522](adr/2522-vocabulary-census-drift.md) 決定 3 で実測済み。**名前を要する問いは promotion trigger に置かない** — 受け皿は [ADR-2172](adr/2172-builtin-vocabulary-expansion.md) の builtin 追加要望とトリガー (iii)（混乱 / bug Issue の再発）で、どちらも author 側から名前が届く経路。
 - 配置は **三点配線** — **[ADR-1820](adr/1820-notation-promotion-gate.md)（決定）+ 本書（生きた適用状態）+ [`docs/release.md`](release.md#リリース運用)（発火 touchpoint）**。gate を実際に invoke するのは release.md 側で、これにより決定が絵に描いた餅にならないようにする。
 
