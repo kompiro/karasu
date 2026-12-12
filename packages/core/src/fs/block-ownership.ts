@@ -22,6 +22,7 @@ export class BlockOwnership {
   /** A service some system only names, by the definition that completed it: the completed node. */
   private completions = new WeakMap<KrsNode, WeakMap<KrsNode, KrsNode>>();
   private completes = new WeakMap<KrsNode, KrsNode>();
+  private completedBy = new WeakMap<KrsNode, KrsNode>();
   /** The completed nodes whose service had a body, which the definition replaced. */
   private replacedBody = new WeakSet<KrsNode>();
   /** The declarations each path-import stub, and each block a path import reopened, stands for. */
@@ -43,25 +44,33 @@ export class BlockOwnership {
   }
 
   /**
-   * `named`, a service in a system, completed by `definition`. The same two
-   * always give the same node, so files that complete it alike hold one block.
-   * It stands for `named` only when that had no body to replace. (The label and
-   * properties of `named` give way to the definition's, as within one file.)
+   * `held`, a service in a system, completed by `definition`. The same two
+   * always give the same node, so files that complete it alike hold one block,
+   * and completing it again starts from the service first completed.
+   * It stands for that service only when it had no body to replace. (The label
+   * and properties give way to the definition's, as within one file.)
    */
-  completion<T extends KrsNode>(named: KrsNode, definition: KrsNode, make: () => T): T {
-    const known = this.completions.get(named)?.get(definition);
+  completion<T extends KrsNode>(held: T, definition: T, make: (named: T) => T): T {
+    if (this.root(held) === this.root(definition)) return definition;
+    const again = this.hasBodyOf(held, definition);
+    const named = again ? (this.completes.get(this.root(held)) as T) : held;
+    const byDefinition = this.completions.get(named) ?? new WeakMap<KrsNode, KrsNode>();
+    const known = byDefinition.get(definition);
     if (known) return known as T;
-    const completed = make();
-    this.completions.set(
-      named,
-      (this.completions.get(named) ?? new WeakMap()).set(definition, completed),
-    );
-    this.completions.set(completed, new WeakMap([[definition, completed]]));
+    const completed = make(named);
+    this.completions.set(named, byDefinition.set(definition, completed));
     this.completes.set(completed, named);
+    this.completedBy.set(completed, definition);
     if (named.children.length > 0 || named.edges.length > 0 || named.boundaries?.length) {
       this.replacedBody.add(completed);
     }
     return completed;
+  }
+
+  /** Whether `held` already has its body from `definition`, or from another copy of it. */
+  hasBodyOf(held: KrsNode, definition: KrsNode): boolean {
+    const root = this.root(held);
+    return this.root(this.completedBy.get(root) ?? root) === this.root(definition);
   }
 
   /** `declaration` was merged into `block` by a path import. */
@@ -102,9 +111,12 @@ export class BlockOwnership {
     return false;
   }
 
-  /** Whether both came from one block, whatever was added or replaced since. */
-  sameLineage(a: KrsNode, b: KrsNode): boolean {
-    return this.lineageRoot(a) === this.lineageRoot(b);
+  /**
+   * Whether the two are versions of one block, whatever was added or replaced
+   * since: copies of it, stubs of one declaration, or completions of one service.
+   */
+  sameLineage(held: KrsNode, incoming: KrsNode): boolean {
+    return this.lineageRoot(held) === this.lineageRoot(incoming) || this.sameBlock(held, incoming);
   }
 
   private lineageRoot(node: KrsNode): KrsNode {
@@ -130,14 +142,20 @@ export class BlockOwnership {
 
   /**
    * Whether `incoming` is the block `held` already is, made by another file: a
-   * copy of the same block, a stub of the same declaration, or a stub of a
-   * declaration `held` has whole. Each may hold something the other does not.
+   * copy of the same block, a stub of the same declaration, a stub of a
+   * declaration `held` has whole, or the same service completed by a copy of the
+   * same definition. Each may hold something the other does not.
    *
    * The reverse, `held` a stub and `incoming` the declaration it stands for, is
    * not counted: that arrival is a collision today (#3846).
    */
   private sameBlock(held: KrsNode, incoming: KrsNode): boolean {
-    if (this.root(held) === this.root(incoming)) return true;
+    const [a, b] = [this.root(held), this.root(incoming)];
+    if (a === b) return true;
+    const [byA, byB] = [this.completedBy.get(a), this.completedBy.get(b)];
+    if (byA && byB && this.root(byA) === this.root(byB)) {
+      return this.lineageRoot(a) === this.lineageRoot(b);
+    }
     for (const origin of this.origins.get(incoming) ?? []) {
       if (this.hasOrigin(held, origin) || this.standsFor(held, origin)) return true;
     }

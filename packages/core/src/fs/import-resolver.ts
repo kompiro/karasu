@@ -595,18 +595,27 @@ export class ImportResolver {
   }
 
   /**
-   * A named child that `system` holds already. Another declaration of it is left
+   * A named child that `parent` holds already. Another declaration of it is left
    * out without a word, as ever (#3846); a version of the same block that cannot
    * be merged is reported, as when the whole system arrives.
    */
-  private foldNamedChild(owner: KrsFile, system: KrsNode, held: KrsNode, node: KrsNode): void {
-    if (this.foldSameBlock(owner, system.children, held, node)) return;
+  private foldNamedChild(owner: KrsFile, parent: KrsNode, held: KrsNode, node: KrsNode): void {
+    if (this.foldSameBlock(owner, parent.children, held, node)) return;
     if (!this.blocks.sameLineage(held, node)) return;
-    this.diagnostics.push({
-      severity: "error",
-      code: "duplicate-node-in-system",
-      params: { nodeId: node.id, systemId: system.id },
-    });
+    this.diagnostics.push(
+      parent.kind === "system"
+        ? {
+            severity: "error",
+            code: "duplicate-node-in-system",
+            params: { nodeId: node.id, systemId: parent.id },
+          }
+        : {
+            severity: "error",
+            code: "duplicate-node-id-parent",
+            params: { nodeId: node.id },
+            loc: node.loc,
+          },
+    );
   }
 
   /** Union of the edges, by {@link isSameEdge}: the target's instance of a duplicate is kept. */
@@ -890,16 +899,20 @@ export class ImportResolver {
             const system = this.blocks.writable(mergedFile, mergedFile.systems, held);
             // 1. スタブあり: タグ・アノテーションを保持して定義で補完する
             const stub = system.children[stubIndex] as ServiceNode;
-            system.children[stubIndex] = this.blocks.completion(stub, service, () => {
-              const completed = {
+            const completed = this.blocks.completion(stub, service, (named) => {
+              const node = {
                 ...service,
-                tags: stub.tags.length > 0 ? stub.tags : service.tags,
-                annotations: stub.annotations.length > 0 ? stub.annotations : service.annotations,
+                tags: named.tags.length > 0 ? named.tags : service.tags,
+                annotations: named.annotations.length > 0 ? named.annotations : service.annotations,
               };
               // Filed where the body is defined, not where the stub named it.
-              this.inheritDeclaringFile(completed, service);
-              return completed;
+              this.inheritDeclaringFile(node, service);
+              return node;
             });
+            // Already completed by it: what was added under it since has to stay.
+            if (this.blocks.hasBodyOf(stub, service)) {
+              this.foldNamedChild(mergedFile, system, stub, completed);
+            } else system.children[stubIndex] = completed;
             mergedIntoSystem = true;
           } else if (held.edges.some((e) => e.from === id || e.to === id)) {
             // 2. スタブなし・edges で参照あり: child として追加する
@@ -1111,9 +1124,8 @@ export class ImportResolver {
     if (parentChildren.includes(leaf)) return;
     const dup = parentChildren.find((c) => c.id === leaf.id && c.kind === leaf.kind);
     if (dup) {
-      if (parent.kind === "system") this.foldNamedChild(mergedFile, parent, dup, leaf);
-      else if (!this.foldSameBlock(mergedFile, parentChildren, dup, leaf))
-        this.reportInfraLeafCollision(parent, leaf);
+      if (this.isInfraKind(parent.kind)) this.reportInfraLeafCollision(parent, leaf);
+      else this.foldNamedChild(mergedFile, parent, dup, leaf);
       return;
     }
     parentChildren.push(leaf);

@@ -3804,6 +3804,76 @@ facet pii {
       expect(codes.filter((c) => c === "duplicate-node-in-system")).toHaveLength(1);
     });
 
+    // Naming a service by the definition it already has adds nothing, and takes
+    // nothing away: what was added under it since stays.
+    describe.each([
+      ["the system names the service", `system S {\n service Api {}\n}\n`],
+      ["only an edge refers to it", `system S {\n service Web {}\n Web -> Api "calls"\n}\n`],
+    ])("completing a service again by the same definition, %s", (_how, named) => {
+      const files = {
+        "named.krs": named,
+        "extra.krs": extra,
+        "one.krs": body("One", "Bill"),
+        "a.krs": `import "./named.krs"\nimport { Api } from "./one.krs"\n`,
+      };
+
+      it("keeps the part another file path-imported into it", async () => {
+        const { child, codes } = await project({
+          ...files,
+          "b.krs": `import "./a.krs"\nimport { S.Api.Stock } from "./extra.krs"\n`,
+          "index.krs": `import "./b.krs"\nimport { Api } from "./one.krs"\n`,
+        });
+        expect(child("Api")?.children.map((c) => c.id)).toEqual(["Bill", "Stock"]);
+        expect(codes).toEqual([]);
+      });
+
+      it("does not collide with itself when the first one arrives again", async () => {
+        const { child, codes } = await project({
+          ...files,
+          "index.krs": `import "./a.krs"\nimport { Api } from "./one.krs"\nimport "./a.krs"\n`,
+        });
+        expect(child("Api")?.children.map((c) => c.id)).toEqual(["Bill"]);
+        expect(codes).toEqual([]);
+      });
+
+      it.each([
+        ["first", `import "./a.krs"\nimport "./c.krs"\n`],
+        ["second", `import "./c.krs"\nimport "./a.krs"\n`],
+      ])("merges the definition, %s, with a re-export that adds to it", async (_n, index) => {
+        const { child, codes } = await project({
+          ...files,
+          "top.krs": `service Api {\n domain Pay {}\n}\n`,
+          "barrel.krs": `import "./one.krs"\nimport { Api.Pay } from "./top.krs"\n`,
+          "c.krs": `import "./named.krs"\nimport { Api } from "./barrel.krs"\n`,
+          "index.krs": index,
+        });
+        expect(child("Api")?.children.map((c) => c.id)).toEqual(["Bill", "Pay"]);
+        expect(codes.filter((c) => c.startsWith("duplicate"))).toEqual([]);
+      });
+    });
+
+    it("a nested domain named by path that cannot be merged is reported", async () => {
+      const { codes } = await project({
+        "index.krs": `import "./sh.krs"\nimport { S.Api.Stock.U } from "./e2.krs"\nimport { S.Api.Stock } from "./a.krs"\n`,
+        "a.krs": `import "./sh.krs"\nimport { S.Api.Stock.U } from "./e3.krs"\nimport { S.Api.Stock.V } from "./e3.krs"\n`,
+        "sh.krs": `system S {\n service Api {\n domain Stock {}\n }\n}\n`,
+        "e2.krs": stock("U"),
+        "e3.krs": `system S {\n service Api {\n domain Stock {\n usecase U {}\n usecase V {}\n }\n }\n}\n`,
+      });
+      expect(codes).toEqual(["duplicate-node-id-parent"]);
+    });
+
+    it("two path-imported versions of a service that cannot be merged are reported", async () => {
+      const { codes } = await project({
+        "index.krs": `import { S.Api.Order } from "./extra.krs"\nimport { S.Api.Stock } from "./e2.krs"\nimport { Api } from "./a.krs"\n`,
+        "a.krs": `import { S.Api.Order } from "./extra.krs"\nimport { S.Api.Stock } from "./e3.krs"\n`,
+        "extra.krs": extra,
+        "e2.krs": stock("E2"),
+        "e3.krs": stock("E3"),
+      });
+      expect(codes).toEqual(["duplicate-node-in-system"]);
+    });
+
     it("two different declarations of one child are still a duplicate", async () => {
       const { codes } = await project({
         "index.krs": `import "./shared.krs"\nimport "./extra.krs"\n`,
