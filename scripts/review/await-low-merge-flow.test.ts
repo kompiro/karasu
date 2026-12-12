@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  type ClosingIssues,
   type Deps,
   MERGER_LOGIN,
   type Options,
@@ -11,7 +12,7 @@ import type { Verdict } from "./low-pr-merger-flow.ts";
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const PUSHED = "fedcba9876543210fedcba9876543210fedcba98";
 const MIN = 60_000;
-const OPTS: Options = { pollMs: MIN, settleMs: 30 * MIN, budgetMs: 180 * MIN };
+const OPTS: Options = { pollMs: MIN, settleMs: 30 * MIN, budgetMs: 180 * MIN, closeMs: MIN / 2 };
 
 const open = (over: Partial<PrState> = {}): PrState => ({
   state: "open",
@@ -31,17 +32,33 @@ const merged = (over: Partial<PrState> = {}): PrState =>
     ...over,
   });
 
+const issue = (number: number, state: "OPEN" | "CLOSED", nameWithOwner = "kompiro/karasu") => ({
+  number,
+  state,
+  repository: { nameWithOwner },
+});
+const closing = (...nodes: ClosingIssues["nodes"]): ClosingIssues => ({
+  totalCount: nodes.length,
+  nodes,
+});
+
 /**
  * A fake GitHub on a fake clock: `sleep` moves the clock, and each read of the
  * PR or the verdict takes the next scripted value (the last one repeats).
  */
-function fake(script: { pulls: PrState[]; verdicts?: (Verdict | null)[]; branchExists?: boolean }) {
+function fake(script: {
+  pulls: PrState[];
+  verdicts?: (Verdict | null)[];
+  branchExists?: boolean;
+  closing?: ClosingIssues[];
+}) {
   let now = Date.parse("2026-11-11T10:10:00Z");
   const next = <T>(list: T[]): T => (list.length > 1 ? list.shift()! : list[0]!);
   const deps: Deps = {
     pull: () => next(script.pulls),
     judge: () => next(script.verdicts ?? [null]),
     branchExists: () => script.branchExists ?? false,
+    closingIssues: () => next(script.closing ?? [closing()]),
     now: () => now,
     sleep: async (ms) => {
       now += ms;
@@ -62,6 +79,7 @@ describe("awaitLowMerge: a merged PR", () => {
       mergedBy: "low-pr-merger[bot]",
       mergeSha: "abcabcabcabcabcabcabcabcabcabcabcabcabca",
       branchDeleted: true,
+      openIssues: [],
       pr: 7,
       head: HEAD,
       waitedMin: 0,
@@ -81,6 +99,61 @@ describe("awaitLowMerge: a merged PR", () => {
         mergedBy,
       });
     }
+  });
+});
+
+describe("awaitLowMerge: the Issues a merged PR closes (#4028)", () => {
+  it("gives GitHub a moment to close them before calling them open", async () => {
+    const { deps } = fake({
+      pulls: [merged()],
+      closing: [closing(issue(3681, "OPEN")), closing(issue(3681, "CLOSED"))],
+    });
+    expect(await awaitLowMerge(deps, 7, OPTS)).toMatchObject({
+      outcome: "merged-by-merger",
+      openIssues: [],
+    });
+  });
+
+  it("names the ones that stay open, in other repositories too", async () => {
+    const { deps } = fake({
+      pulls: [merged()],
+      closing: [
+        closing(issue(3673, "OPEN"), issue(3681, "CLOSED"), issue(20, "OPEN", "kompiro/tpl-tools")),
+      ],
+    });
+    expect(await awaitLowMerge(deps, 7, OPTS)).toMatchObject({
+      outcome: "merged-by-merger",
+      openIssues: ["kompiro/karasu#3673", "kompiro/tpl-tools#20"],
+    });
+  });
+
+  it.each<[string, () => ClosingIssues]>([
+    [
+      "the read fails",
+      () => {
+        throw new Error("gh api: HTTP 502");
+      },
+    ],
+    ["an Issue is not readable", () => closing(issue(3681, "CLOSED"), null)],
+    ["there is more than one page", () => ({ totalCount: 2, nodes: [issue(3681, "CLOSED")] })],
+  ])("says they are unknown, not closed, when %s (TPL-2786)", async (_, closingIssues) => {
+    const { deps } = fake({ pulls: [merged()] });
+    deps.closingIssues = closingIssues;
+    // With no budget left, a thrown read would end as `timeout`.
+    expect(await awaitLowMerge(deps, 7, { ...OPTS, budgetMs: 0 })).toMatchObject({
+      outcome: "merged-by-merger",
+      openIssues: null,
+    });
+  });
+
+  it("says they are unknown when only the second read fails", async () => {
+    const { deps } = fake({ pulls: [merged()] });
+    let calls = 0;
+    deps.closingIssues = () => {
+      if (calls++ > 0) throw new Error("gh api: HTTP 502");
+      return closing(issue(3673, "OPEN"));
+    };
+    expect(await awaitLowMerge(deps, 7, OPTS)).toMatchObject({ openIssues: null });
   });
 });
 

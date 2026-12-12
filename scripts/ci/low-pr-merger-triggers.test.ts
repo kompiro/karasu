@@ -112,6 +112,15 @@ describe("low-pr-merger.yml treats PRs as data (TPL-3673)", () => {
     expect(merge).not.toMatch(/actions\/checkout@|scripts\//);
   });
 
+  it("asks the App for what the merge needs and nothing more (#4028)", () => {
+    const asked = [...job("merge").matchAll(/^ +permission-([\w-]+): (\w+)$/gm)];
+    expect(asked.map(([, name, level]) => `${name}: ${level}`).sort()).toEqual([
+      "contents: write",
+      "issues: write",
+      "pull-requests: write",
+    ]);
+  });
+
   it("merges only at the head the judge cleared, after reading the PR again", () => {
     const merge = job("merge");
     expect(merge).toMatch(/pulls\/\$pr\/merge" \\\n\s+-f merge_method=squash -f sha="\$sha"/);
