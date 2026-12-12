@@ -28,7 +28,7 @@ assumptions:
 - **ステータス**: 決定済み
 - **関連**:
   - Issue #3944（起点）。設計 PR #3948（本 ADR に集約し削除: `docs/design/approve-rerun-independent-of-vscode.md`）、実装 PR #3986
-  - kompiro の決定: [#3986 のコメント](https://github.com/kompiro/karasu/pull/3986#issuecomment-7466795811)（2026-12-06。run の終わりを待つ 2 か所を残し、案 1 を詰めた点として本 ADR に記録する）
+  - kompiro の決定: [#3986 のコメント](https://github.com/kompiro/karasu/pull/3986#issuecomment-7466795811)（2026-12-06。run の終わりを待つ 2 か所を残し、stage のジョブだけで決める案を詰めた点として本 ADR に記録する）
   - 問題が起きたトレイン: #3941（2026-11-29）
   - [ADR-2922](2922-monthly-release-train.md)（月次トレイン。**本 ADR はその決定 4（D1）の「`vsce show` の失敗で失敗させる」を、タグがビルド元のコミットを指す経路だけ改める**。ほかの判定は有効のまま）
   - [ADR-2939](2939-release-record-tags-and-github-release.md)（タグは公開の成功の記録）、[ADR-3240](3240-staged-npm-publishing.md)（グループごとの承認と `release.yml` の再実行）、[ADR-2940](2940-vscode-pre-release-channel.md)（pre-release の公開の判定。本 ADR の対象外）
@@ -64,7 +64,7 @@ assumptions:
 ### run の終わりを待つのは 2 か所だけ
 
 3. **再実行の前。** run の今の attempt が `vscode` と `close-train` まで終わるのを、1 時間を上限に待つ。終わらないか読めなければ止まる。GitHub は終わっていない run を再実行できないためである。
-4. **`release-confirm.yml` を起動する前。** 今の attempt が終わるのを 30 分を上限に待つ。終わらないか読めなければ、待つのをやめて起動する。`release-confirm.yml` は `vscode` ジョブの成功を見てトレインの Issue を閉じるので、終わる前に読むと Issue が開いたまま残る。そのときは毎日の run が後で閉じる。
+4. **最後に `release-confirm.yml` を起動する前。** 今の attempt が終わるのを 30 分を上限に待つ。終わらないか読めなければ、待つのをやめて起動する。`release-confirm.yml` は `vscode` ジョブの成功を見てトレインの Issue を閉じるので、終わる前に読むと Issue が開いたまま残る。そのときは毎日の run が後で閉じる。公開後のメタデータの照合で違いが見つかって起動するときは、Issue に早く知らせるため待たない。
 
 ### タグを公開済みの記録として使う（課題 B）
 
@@ -83,16 +83,17 @@ assumptions:
 
 Design Doc は「run 全体の終わりは待たない」としていたが、実装では決定 3 と 4 の 2 か所で待つ。実装を Design Doc と突き合わせたレビューで、まったく待たないと 2 つの副作用があると分かったためである。
 
-- npm のグループが 3 つ以上あるトレインでは、前の attempt の `vscode` か `close-train` が終わる前に次の再実行を頼むことになり、GitHub に拒まれる。
+- npm のグループが 3 つ以上あるトレインでは、前の attempt の `vscode` か `close-train` が終わる前に次の再実行を頼むことになり、GitHub に拒まれる。2 つのときも、最初の run の拡張のジョブが別の拡張の run の後ろで待っていれば同じことが起きる。
 - `release-confirm.yml` が、終わっていない `vscode` ジョブを読んで、トレインの Issue を毎日の run まで開いたままにする。
 
-どのグループへ進むかは stage のジョブだけで決めるので、案 1 の目的は変わらない。kompiro は #3986 で、両方の待ちを残す案を選んだ。比べたのは、`release-confirm.yml` の前の待ちだけをやめて毎日の run に任せる案と、両方やめて 3 つ目のグループの再実行が失敗するのを受け入れる案である。
+次のグループへ進むかは stage のジョブだけで決めるので、承認を拡張の失敗から切り離すという目的は変わらない。kompiro は #3986 で、両方の待ちを残す案を選んだ。比べたのは、`release-confirm.yml` の前の待ちだけをやめて毎日の run に任せる案と、両方やめて 3 つ目のグループの再実行が失敗するのを受け入れる案である。
 
 ### 受け入れた制約
 
 - **再実行の前の待ちは、次のグループを遅らせうる。** 前の attempt はたいてい照合と承認のあいだに終わるが、拡張のジョブが別の拡張の run（週次の pre-release など）の後ろで待っていると、そのぶん遅れる。
-- **手で打ったタグも公開済みとして扱う。** タグを守る ruleset は無い。Marketplace に無い版のタグを人がビルド元のコミットに打てば、公開しないままトレインが閉じうる。`docs/release.md` に、そのようなタグを手で打たないと書いた。タグを打てる主体を絞る ruleset は本 ADR の範囲に入れない。
-- **公開に成功し、タグの push だけ失敗した attempt の直後の「Re-run all jobs」は救えない。** タグが無いので `vsce show` に戻り、反映が遅れていれば同じ失敗になる。「Re-run failed jobs」なら公開のジョブは走らないので起きない。
+- **手で打ったタグも公開済みとして扱う。** タグを守る ruleset は無い。Marketplace に無い版のタグを人がビルド元のコミットに打てば、公開しないままトレインが閉じうる。`docs/release.md` に、そのようなタグを手で打たないと書いた。タグを打てる主体を絞る ruleset は本 ADR の範囲に入れず、必要になれば別の Issue で扱う。
+- **公開に成功し、タグの push だけ失敗した attempt の直後の、全ジョブの再実行は救えない。** `release:approve` の再実行でも人の「Re-run all jobs」でも、タグが無いので `vsce show` に戻り、反映が遅れていれば拡張のジョブは同じ失敗になる。npm の承認は止まらないが、run は赤くなる。「Re-run failed jobs」なら公開のジョブは走らないので起きない。
+- **最後の再実行の `close-train` が、承認済みの版を承認待ちとコメントすることがある。** 承認待ちかはタグで判定し、npm のタグは後で `release-confirm.yml` が打つためである。その `release-confirm.yml` がすぐ後に Issue を閉じるので、直さない（#3986 のローカルレビューで見送った）。
 - **版が動かないトレインでも、前の版の Release を作り直す。** タグが前のリリースコミットを指しているので `record` が走る。中身は同じだが、Release の本文を手で直していれば戻る。
 
 ## 却下した案
