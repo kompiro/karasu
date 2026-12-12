@@ -1,5 +1,5 @@
 // Tracks native listeners added to DOM that React rendered and reports the
-// ones still attached after that DOM unmounted (TPL-1537 item 2: a native
+// ones still attached after that DOM unmounted (TPL-1537 item 3: a native
 // `addEventListener` in an effect needs a `removeEventListener` cleanup).
 // A listener an effect leaves behind on a React-rendered element is the same
 // missing cleanup that stacks a second listener when the effect re-runs.
