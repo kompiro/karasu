@@ -592,8 +592,8 @@ footprint and makes the `coverage` numbers incomparable across domains.
    holds a function name, a file path or a list, none has a dotted target, and
    every `service` holding two or more domains has at least one domain edge in
    its drill-down — or the notes say why those domains genuinely do not depend on
-   each other. A service that fails the last test above a rich entity layer is the signature of this step
-   having been skipped, not of an independent design.
+   each other. A service that fails the last test above a rich entity layer is
+   the signature of this step having been skipped, not of an independent design.
 
 9. **Organizational overlay — model ownership as its own axis, bind with
    `owns`.** If the repo carries ownership signals (`CODEOWNERS`, `OWNERS`),
@@ -745,7 +745,7 @@ footprint and makes the `coverage` numbers incomparable across domains.
    | `code:owns-target-ambiguous`, `code:contains-target-ambiguous`, `code:realizes-target-ambiguous` | warning, exit 0 | the id also names a node of another kind or depth (`params.candidates` lists them): usually an infra block or leaf that shares a `domain` or `service` id. Rename the infra side (Phase 1 step 5). If the other node is not infra (an `entity`, a `usecase`), rename that node, not the domain. If a `system` and a `service` share the id, name the service by its path (`Shop.Shop`) instead |
    | `code:unresolved-realizes` | warning, exit 0 | a deploy node `realizes` an id (`params.target`) that names nothing it can realize, usually a service, domain or infra block id renamed or respelled after `translate` wrote it (Phase 1 step 2) |
    | `code:unresolved-edge-endpoint` | warning, exit 0 | a domain edge naming a domain nothing declares — usually a Phase 1 id an agent respelled — or an entity relation whose bare target names nothing; the edge is dropped (Phase 3 steps 7-8) |
-   | `code:edge-endpoint-not-at-scope` | warning, exit 0 | an edge from a `domain` to a `service`: move it to `service` scope (Phase 3 step 8). Or an entity relation whose bare target lives in another domain: qualify it as `DomainId.EntityId` (Phase 3 step 7). Or a qualified edge endpoint that does not start at a `system`: on a domain edge write the bare domain id, whatever the message asks for; at `system` or `service` scope spell the whole path. Each renders on no view |
+   | `code:edge-endpoint-not-at-scope` | warning, exit 0 | an edge from a `domain` to a `service`: move it to `service` scope (Phase 3 step 8). Or an entity relation whose bare target lives in another domain: qualify it as `DomainId.EntityId` (Phase 3 step 7). Or a qualified edge endpoint that does not start at a `system`: on a domain edge write the bare domain id, whatever the message asks for (for a domain in another `system`, write a `service`-scope edge to that service's full path instead); at `system` or `service` scope spell the whole path. Each renders on no view |
    | `code:cross-system-ref-unresolved` | warning, exit 0 | an edge declared directly in a `system` block whose dotted target (`params.ref`) names nothing; the edge is dropped and no node is drawn for the target, even where the message says one is. Correct the path, or declare the target |
    | `code:edge-source-mismatch` | error, non-zero | a relation inside `entity X` that does not start at `X` — the usual cause is a rename that missed one of its sites |
    | `code:duplicate-facet-id`, `code:duplicate-boundary-id`, `code:boundary-not-in-context` | error, non-zero | the overlay is structurally wrong, not merely dangling. Two top-level `boundary` blocks with one id merge instead, so only the scoped form raises `duplicate-boundary-id` |
@@ -882,7 +882,9 @@ relations in a measured run.
    view. A dotted target on a **domain** edge is lost the same way, even when the
    path is right: the service drill-down draws only a bare domain id. Of those,
    only a correct path that does not start at the `system` warns
-   (`edge-endpoint-not-at-scope`).
+   (`edge-endpoint-not-at-scope`). Two more are lost silently: a bare domain edge
+   to a domain in **another `system`**, and a `service`-scope edge whose dotted
+   target names nothing.
 2. **A bare target naming something in the same domain that is not an entity.**
    `Order -> PlaceOrder`, where `PlaceOrder` is a `usecase`. Also dropped.
 3. **An infra block or leaf id equal to a `domain` id, or a leaf id equal to a
@@ -905,8 +907,8 @@ own reached state.
 
 Write a small script that parses the merged `.krs` for `domain` / `entity`
 and infra declarations, every relation inside an entity block and every edge
-declared directly in a domain block (`A -> B`, `A --> B`, or the sourceless
-`-> B`), then reports:
+declared directly in a domain or service block (`A -> B`, `A --> B`, or the
+sourceless `-> B`), then reports:
 
 - a qualified target whose last segment is not an entity of a domain matched by
   the leading segments, in the holder's own system. The leading segments may be a
@@ -914,7 +916,9 @@ declared directly in a domain block (`A -> B`, `A --> B`, or the sourceless
   domain's path. Offer the near-matches: the usual cause is one agent guessing
   another domain's entity id;
 - a bare target inside `entity X` that is not an entity of `X`'s own domain;
-- a dotted target on a domain edge: respell it as the bare domain id;
+- a domain edge whose target is dotted (respell it as the bare domain id) or is
+  a domain of another `system`;
+- a dotted target on a `service`-scope edge that names no node;
 - an infra block or leaf id equal to a `domain` id, or a leaf id equal to a
   `service` id;
 - an infra block, leaf or `facet` declared in the skeleton, or a `facets`
