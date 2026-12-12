@@ -17,14 +17,14 @@ ADR-3271 は、PR と Issue が同時に閉じることで Issue の open / clos
 原因は、App（`low-pr-merger`）に Issues の書き込み権限が無いことだと考える。根拠は次の 3 つで、権限を足して試してはいない。
 
 - 同じ日に kompiro がマージした #3893 では、`Closes #3681` が 1 秒後に #3681 を閉じた。repo の設定や書き方の問題ではない
-- merger は 2026-11-13 からの 22 本をマージし、`Closes` を持つのは #4026 だけだった。ほかに反例は無い
+- merger は 2026-11-13 からの 23 本をマージし、`Closes` を持つのは #4026 だけだった。ほかに反例は無い
 - GitHub の community の [discussion 24869](https://github.com/orgs/community/discussions/24869) に、API で PR をマージする App に Issues の書き込み権限が無いと、`Closes` が何も言わずに失敗する、という報告と解決がある（2019 年の利用者の報告。GitHub の公式文書はマージする側に要る権限を書いていない）
 
 ## 制約・前提
 
 - **App の鍵を持つ job は repo のコードを実行しない**（ADR-3673、TPL-3673）。merge job に checkout やスクリプトを足さない。
 - **App の権限は kompiro だけが変えられる。** App の設定で権限を足し、`kompiro/karasu` への install で新しい権限を承認する、の 2 段になる。
-- **`create-github-app-token` は、App に無い権限を求めるとトークンを作れずに失敗する。** 設定より先に workflow が入ると、Low の PR が 1 本もマージされなくなる。
+- **`create-github-app-token` は、App に無い権限を求めるとトークンを作れずに失敗する。** 設定より先に workflow が入ったり、後から権限が外れたりすると、merge job が失敗し、Low の PR が 1 本もマージされなくなる（run は赤くなる）。
 - **本番でしか確かめられない。** `Closes` を持つ Low の PR を merger がマージするまで、権限で直ったとは言えない。
 - 対象外: #4026 より前にマージされた PR（`Closes` を持つものは無い）。再生成 PR の routine（`Closes` を書かない）。
 
@@ -41,8 +41,8 @@ App に `Issues: write` を足し、merge job のトークンで `permission-iss
 
 **デメリット**
 
-- 鍵が漏れたときにできることが増える。Issue を作る・書き換える・閉じることができるようになる
-- 権限が外れれば、また何も言わずに失敗する
+- 鍵が漏れたときにできることが増える。Issue を作る・閉じるほか、既にある Issue の本文・コメント・ラベルを書き換えられるようになる。Claude のセッションは Issue を作業の依頼として読み、kompiro の認証情報で動くので、書き換えた Issue からセッションを誘導する経路ができる
+- 原因の見立てが違っていれば、足しても閉じず、エラーも出ない
 
 ### 案 2: マージの後に、`GITHUB_TOKEN` で Issue を閉じる job を足す
 
@@ -57,7 +57,7 @@ merge の次に、`issues: write` の `GITHUB_TOKEN` を持つ job を置く。`
 
 - GitHub がふつう自動で行うことを、スクリプトとテストで持ち続ける。PR の読み直し、既に閉じた Issue、途中で失敗したときの再実行を自分で扱う
 - Issue には `github-actions[bot]` が閉じたと残り、どの PR で閉じたかは別にコメントで書く必要がある
-- マージの後に run が止まると、次の run はマージ済みの PR を見ないので、Issue は残る
+- マージの後に run が止まると、次の run はマージ済みの PR を見ないので、Issue は残る。PR の close で起動する別の workflow（`pull_request_target: closed`）にすればこれは避けられるが、スクリプトを持ち続けることは変わらない
 
 ### 案 3: 手順で確かめる
 
@@ -83,31 +83,32 @@ merge の次に、`issues: write` の `GITHUB_TOKEN` を持つ job を置く。`
 
 ## 比較
 
-| 観点 | 案 1 | 案 2 | 案 3 | 案 4 |
-| --- | --- | --- | --- | --- |
-| セッションが無くても閉じる | ○ | ○ | × | × |
-| 足すコード | 1 行 | job 1 つとスクリプト | 無し | 無し |
-| App の鍵でできること | Issue の書き込みが増える | 変わらない | 変わらない | 変わらない |
-| 失敗に気づけるか | 単独では気づけない | run が失敗する | 確かめた人が気づく | 当たらない |
-| 既存の決定 | ADR-3673 の App の権限を改める | 変えない | ADR-3673 の目的に反する | ADR-3271 に反する |
+| 観点                       | 案 1                                                    | 案 2                 | 案 3                    | 案 4              |
+| -------------------------- | ------------------------------------------------------- | -------------------- | ----------------------- | ----------------- |
+| セッションが無くても閉じる | ○                                                       | ○                    | ×                       | ×                 |
+| 足すコード                 | 1 行                                                    | job 1 つとスクリプト | 無し                    | 無し              |
+| App の鍵でできること       | Issue の書き込みが増える                                | 変わらない           | 変わらない              | 変わらない        |
+| 失敗に気づけるか           | 権限が外れれば run が失敗する。見立てが違えば気づけない | run が失敗する       | 確かめた人が気づく      | 当たらない        |
+| 既存の決定                 | ADR-3673 の App の権限を改める                          | 変えない             | ADR-3673 の目的に反する | ADR-3271 に反する |
 
 ## 現時点の方針
 
 **案 1 を採用し、閉じなかったことに気づけるように `await-low-merge.ts` に確認を足す。**
 
 - **鍵で増える範囲は、今の範囲に比べて小さい。** いまの鍵でも、ファイルを commit して PR を開き、required check が通れば `main` にマージできる（ADR-3673「代償」）。Issue の書き込みは、それより弱い。#4028 では「#4022 が狭めようとしている範囲を広げる」と書いたが、#4022 が狭めるのは deploy の secret に届く経路で、Issue の権限はその経路を増やさない。
-- **黙って失敗する弱点は、確認で補う。** Low の PR を作ったセッションは `await-low-merge.ts` でマージを待つ。マージを見たら、その PR が閉じるはずの Issue を読み、まだ open の番号を `openIssues` として出す。閉じる操作はしないので、スクリプトは読み取りだけのままである。セッションが既に終わっていれば誰も気づかないが、閉じること自体は GitHub が行うので、失うのは権限が外れたときの知らせだけである。
-- **権限を足しても閉じなければ、案 2 に移る。** 原因は試して確かめたものではないので、最初の 1 件で判断する。
+- **Issue の書き換えからセッションを誘導する経路は、知ったうえで受け入れる。** 鍵を持つ者は、いまでもセッションが従う `CLAUDE.md` や `.claude/` を変えて `main` に入れられるので、届く先は増えない。`issues` や `issue_comment` で起動する workflow は無く、そこから動くものも無い。ラベルや本文を読む仕組み（`bug` ラベルでテストを求める Review tier、`release` ラベルの Issue があると止まるリリース準備）は誤らせられるが、検査を緩めるか手順を止めるだけで、鍵がいま直接できることを超えない。ADR にもこの経路を書く。
+- **閉じなかったことは、確認で分かるようにする。** 権限が外れたときは merge job が失敗するので気づける。残るのは、原因の見立てが違っていた場合と、GitHub がほかの理由で閉じない場合で、どちらもエラーが出ない。Low の PR を作ったセッションは `await-low-merge.ts` でマージを待つので、マージを見たら、その PR が閉じるはずの Issue を読み、まだ open のものを `openIssues` として出す。閉じる操作はしないので、スクリプトは読み取りだけのままである。セッションが既に終わっていれば誰も気づかないが、閉じること自体は GitHub が行うので、失うのは知らせだけである。
+- **権限を足しても閉じなければ、案 2 に移る。** 原因は試して確かめたものではないので、最初の 1 件で判断する。移るときは、使わない権限を残さないよう、先に案 1 を下の「戻し方」の順で戻す。
 
 ### 仕様の変更
 
 ```diff file=.claude/rules/adr.md
 @@
- 
+
  | `outcome` | すること |
  | --- | --- |
 -| `merged-by-merger` | 終わり。下の「マージ後の後始末」をする |
-+| `merged-by-merger` | 終わり。下の「マージ後の後始末」をする。`openIssues` に番号があれば、PR が `Closes` で指した Issue が閉じていない（App の Issues 権限が外れている、など）。その Issue を手で閉じ、JSON 行と一緒に kompiro に知らせる |
++| `merged-by-merger` | 終わり。下の「マージ後の後始末」をする。`openIssues` が空でなければ、PR が `Closes` で指した Issue が閉じていない。その Issue を手で閉じ、JSON 行と一緒に kompiro に知らせる。`null` なら読めていないので、`Closes` で指した Issue が閉じたかを `gh issue view` で確かめ、open なら同じようにする |
  | `merged-otherwise` | merger の App 以外（人の手など）がマージした。下の「マージ後の後始末」をする |
  | `fix-pr` | `reasons` の問題を PR で直し、もう一度走らせる。コミットを足すなら下の「PR を作った後に差分を足すとき」に従う |
  | `checks-stuck` | 止まった check を `gh run rerun <run-id>` で走らせ直す。必須 check が 1 本も現れていなければ PR を close して reopen する。もう一度走らせる |
@@ -117,15 +118,16 @@ merge の次に、`issues: write` の `GITHUB_TOKEN` を持つ job を置く。`
 
 順序を守る。1 が済むまで 2 の PR をマージしない。
 
-1. **kompiro**: App `low-pr-merger` の設定で Repository permissions の Issues を Read and write にし、`kompiro/karasu` への install で新しい権限を承認する。既存の workflow は求める権限を名指ししているので、この時点では何も変わらない。
+1. **kompiro**: App `low-pr-merger` の設定で Repository permissions の Issues を Read and write にし、`kompiro/karasu` への install で新しい権限を承認する。既存の workflow は求める権限を名指ししているので、merger の動きは 2 が入るまで変わらない（鍵でできることは、承認した時点で増える）。
 2. 実装 PR:
    - `low-pr-merger.yml` の merge job のトークンに `permission-issues: write` を足し、理由（#4028）をコメントに書く
    - `low-pr-merger-triggers.test.ts` で、トークンが求める権限が `contents`・`pull-requests`・`issues` の 3 つちょうどであることを固定する
-   - `await-low-merge-flow.ts` の `merged-by-merger` に `openIssues: number[]` を足す。`closingIssuesReferences` のうち `kompiro/karasu` の Issue で、まだ open のものを入れる。マージの直後は GitHub が閉じる前のことがあるので、open があれば 1 回だけ待って読み直す。読めなければ、空とせずに読めなかったと出す（TPL-2786）
+   - `await-low-merge-flow.ts` の `merged-by-merger` に `openIssues: string[] | null` を足す。`closingIssuesReferences` のうちまだ open のものを `owner/repo#N` の形で入れる。別の repo の Issue も外さない（App は `kompiro/karasu` にしか入っていないので、閉じない）。マージの直後は GitHub が閉じる前のことがあるので、open があれば 1 回だけ待って読み直す
+   - 読めなければ `null` とし、空とは分ける（TPL-2786）。読み取りの失敗を外へ投げない。投げると待ちのループが読み直しを続け、マージ済みの PR が `timeout` になる。`outcome` は `merged-by-merger` のままにする
    - `.claude/rules/adr.md` を上の文面のとおりにする
-   - TPL-3673 のチェックリストに「人の操作に付いてくる動作（Issue の自動クローズなど）が、その名義の権限でも起きるか。起きなければ黙って失敗しないか」を足す
-3. 本番での確認: 次に `Closes` を持つ Low の PR を merger がマージしたとき、Issue が閉じ、`openIssues` が空であることを見る。閉じなければ案 2 に移る。
-4. ADR 昇格: `docs/adr/4028-merger-closes-linked-issues.md` とし、本 Design Doc は同じ PR で削除する。ADR-3673 は supersede せず `related_to` で結び、App の権限だけを改めたと書く。
+   - TPL-3673 のチェックリストに「人の操作に付いてくる動作（Issue の自動クローズなど）が、その名義の権限でも起きるか。起きなければ黙って失敗しないか」を `[judgment]` の項目として足す
+3. 本番での確認（[#4034](https://github.com/kompiro/karasu/issues/4034)）: 2 の後、`Closes` を持つ Low の PR を merger が初めてマージしたとき、Issue が閉じ、`openIssues` が空であることを見る。`Closes` を持つ Low の PR は 23 本に 1 本しか無かったので、先に現れなければ 4 の PR に `Closes #4034` を書いて確かめる。閉じなければ案 2 に移る。
+4. ADR 昇格: `docs/adr/4028-merger-closes-linked-issues.md` とし、本 Design Doc は同じ PR で削除する。ADR-3673 は supersede せず、App の権限だけを改めたと書く。ADR-3673 は frontmatter だけを変え、`related_to` に ADR-4028 を足し、App の権限を書いた `assumptions` の行に Issues を足す。
 
 受け入れテスト（AT）は作らない。変わるのは開発の運用だけで、vitest と上の 3 で確かめる。
 
@@ -138,4 +140,5 @@ merge の次に、`issues: write` の `GITHUB_TOKEN` を持つ job を置く。`
 ## 未解決の問い / 決めないこと
 
 - Low 以外の PR は人がマージするので、対象にしない。
-- 権限が外れたことを、セッションが無いときにも知らせる仕組みは足さない。必要になれば案 2 の job を確認だけに使える。
+- 閉じなかったことを、セッションが無いときにも知らせる仕組みは足さない。必要になれば案 2 の job を確認だけに使える。
+- `Closes` が PR の本文に無くコミットメッセージにだけあると、`closingIssuesReferences` に入らず、`openIssues` にも出ない。PR の本文に書くのが決まり（ADR-3271）なので、対象にしない。
