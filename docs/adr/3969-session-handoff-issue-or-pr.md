@@ -38,7 +38,8 @@ assumptions:
 ## 背景
 
 ADR-3920 は、実装・ローカルレビュー・検証の 3 つのセッションが名前で宛先を決めて直接やりとりする仕組みを決めた。
-名前に入れる `N` は、作業の起点の Issue の番号に限っていた。kompiro が使ってみると、次の 2 つが足りなかった。
+名前に入れる `N` は、作業の起点の Issue の番号に限っていた。その後、足りない点が 2 つ見つかった。
+1 つ目は kompiro が使ってみて、2 つ目は 1 つ目を直す PR（#3971）のローカルレビューで見つかった。
 
 - **PR がすでにあるときに始められない（#3969）。** PR のブランチ名に Issue の番号が無ければ、`/impl <N>` は worktree を
   見つけられない。PR がどの Issue にも紐付いていなければ、`/verify`・`/pr-verify`・`/coderabbit-converge` は PR 本文の
@@ -61,8 +62,8 @@ ADR-3920 は、実装・ローカルレビュー・検証の 3 つのセッシ�
 `docs/process/review.md`「セッション同士のやりとり」にあり、各セッションの手順の細部は起動スキル（`/impl`・
 `/local-review`・`/verify`）と、`pr-verify`・`coderabbit-converge` の SKILL.md にある。
 
-「ADR-3920 から」と書いた節は、そこで決めたことを引き継ぐ。ADR-3920「決定の中身」と「実装で Design Doc から変わったこと」の
-細部（hook の作り、照合の文など）のうち、ここに書き直していないものは、この ADR と食い違わないかぎりそのまま有効である。
+「ADR-3920 から」と書いた節は ADR-3920 で決めたことで、有効なものはここに書き直してある。ADR-3920 を読み直すのは、
+経緯と、名前の付け方・宛先の決め方の却下案を知りたいときだけでよい。
 
 ### `N` と紐付き（#3969 で変えた）
 
@@ -96,7 +97,11 @@ ADR-3920 は、実装・ローカルレビュー・検証の 3 つのセッシ�
 - 起動スキル `/impl <N>`・`/local-review <N>`・`/verify <N>` を打つと、UserPromptSubmit の hook
   （`scripts/session/name-from-prompt.sh`）が `impl-<N>`・`review-<N>`・`verify-<N>` の名前を付ける。prompt の全体が
   起動スキルのときだけ名前を返し、ほかの prompt では何も返さない。VS Code 拡張が先頭に付ける `<ide_opened_file>` と
-  `<ide_selection>` は除いてから比べる
+  `<ide_selection>` は除いてから比べる。番号の前の空白はちょうど 1 つで、`#` は付けても付けなくてもよい
+- レビューの起動スキルだけ名前が役割と違うのは、`/review` が組み込みの `/code-review` の別名だからである
+- hook は bash と jq のスクリプトで、timeout は 10 秒。読めない入力では何も出さずに 0 で終わり、prompt を止めない。今の名前は
+  hook の入力の `session_title`（ドキュメントに無い）から先に読み、無ければ transcript の行頭から始まる `custom-title` の
+  記録から読む
 - hook が名前を返す `sessionTitle` はドキュメントに無い振る舞いだが、頼ってよい。効かなくなっても名前が自動のままになるだけで、
   セッションを分けないときの手順に戻る
 - 今の名前が別の役割の規約の名前なら、hook は名前を変えない。同じ役割で別の番号なら変える
@@ -152,6 +157,8 @@ CLI を自動で頼み直さないのは、手順 9 が CLI を 1 回だけ当�
   コミットしない
 - `review-<N>` はその worktree で、手順 8 には毎回新しい subagent で `/engineering:code-review` を、CLI には
   `coderabbit review --agent --deep --base origin/main --committed` を当て、`{reviewer, sev, where, finding}` の配列を返す。
+  `reviewer` は手順 8 なら `engineering`、CLI なら `cli` と書く。CLI が使えない（未インストール・未認証・枠切れ）なら当てずに
+  理由を返し、`impl-<N>` はその理由を `KARASU_LOCAL_REVIEW_SKIPPED` に付けて ready にする。
   ファイルを書き換えず、対応も決めない。依頼に修正で触れたファイルが添えてあれば、`k` に関わらずそのファイル全体に当てる
 - 対応と記録、回数の上限、Design Doc との照合、`/security-review` は `impl-<N>` が持つ。`review-<N>` が当てた CLI の
   レビューも、`gh pr ready` のゲート（ADR-3342）は済みと数える
@@ -164,9 +171,13 @@ CLI を自動で頼み直さないのは、手順 9 が CLI を 1 回だけ当�
   `verify-<N>` に `ready-for-verify` を送る。High は `/coderabbit-converge` が「人間に渡せる」で終わるとき、Medium は手順 12 と
   14 を終えたとき、Design はさらに CodeRabbit のレビューに答え終え、kompiro への問いを待つ thread が無いとき。
   Low は送らない
+- converge は Review tier の走り直しが終わってから `ready-for-verify` を送り、送ったことを最後のメッセージに書く。「人間の
+  判断待ち」で止まったときは送らない
 - `/pr-verify` が依頼文を kompiro に渡して終わるところでは、PR がマージされておらず、PR が `N` に紐付き、`impl-<N>` がいれば、
   依頼を PR に 1 行目が `Hand-back by /pr-verify head=<sha>:` のコメントで残し、その URL を `hand-back` で送る。送信に
-  失敗したら 1 行目を `Hand-back (not delivered)` に書き換えて、依頼文を kompiro に渡す
+  失敗したら 1 行目を `Hand-back (not delivered)` に書き換えて、依頼文を kompiro に渡す。
+  `head=` は `fix` を出した gate の `headSha` で、変更を選ぶ答えか NO から差し戻すときは手順 1 の gate のものにする。本文には、
+  gate の理由のほかに kompiro が選んだ変更と、kompiro が待つことを選んだ `[change]` の答えも載せる
 - そのコメントは kompiro のアカウントで書かれるので、`cr-comment:v1:` で始まる文字列も `@coderabbitai` も書かない
 - `impl-<N>` は、コメントが PR M にあり、作者が kompiro で、最新の `Hand-back` で、`head=` が PR の今の head と同じであること、
   PR の head のリポジトリが `kompiro/karasu` で、head のブランチが自分の作業ブランチであることを確かめてから直す。
@@ -194,7 +205,8 @@ CLI を自動で頼み直さないのは、手順 9 が CLI を 1 回だけ当�
 
 ### 前提の設定と範囲（ADR-3920 から）
 
-- どのセッションも auto mode で動かし（`bypassPermissions` にしない）、`crossSessionInbound` を `accept` にする
+- どのセッションも auto mode で動かし（`bypassPermissions` にしない）、`crossSessionInbound` を `accept` にする。送り手と
+  受け手の権限モードの種類が同じなら設定が無くても届くが、混ざったときのために求めている
 - あるセッションで拒否された操作を、別のセッションに頼まない
 - 同じマシンのセッションに限る。hane には広げない
 
@@ -203,8 +215,8 @@ CLI を自動で頼み直さないのは、手順 9 が CLI を 1 回だけ当�
 - 番号の並びが 1 つなので、PR の番号を許しても名前の形と hook は変わらず、宛先は今までどおり名前だけで決まる
 - 紐付きの規則を 1 つにして 3 つのスキルで使えば、片方だけが相手を見つけられる組み合わせができない
 - PR の番号が `N` であることも紐付きに数えると、どの Issue にも紐付かない PR でも 3 つのセッションを使える
-- メッセージは届く順番も回数も保証されず、後から読み返せない（TPL-3920）。動く前に head を git と PR から読めば、古い
-  メッセージで別のコミットに手を入れることが無い
+- メッセージは後から読み返せず、状態の記録にならない（TPL-3920）。前の回の返事が遅れて、または重ねて届くこともある（#3970）。
+  動く前に head を git と PR から読めば、古いメッセージで別のコミットに手を入れることが無い
 - 確かめた結果が食い違ったときは、その依頼や指摘を扱わず、必ず kompiro に知らせる。最悪でも、kompiro が文を運んでいた
   前の形に戻るだけで済む
 
