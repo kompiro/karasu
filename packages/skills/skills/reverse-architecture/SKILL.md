@@ -910,9 +910,9 @@ and infra declarations, every relation inside an entity block and every edge
 declared directly in a domain or service block (`A -> B`, `A --> B`, or the
 sourceless `-> B`), then reports:
 
-- a qualified target whose last segment is not an entity of a domain matched by
-  the leading segments, in the holder's own system. The leading segments may be a
-  longer path (`Svc.D.E` is as valid as `D.E`), so match them as a suffix of the
+- a qualified target inside an `entity` block whose last segment is not an entity
+  of a domain matched by the leading segments, in the holder's own system. The
+  leading segments may be a longer path (`Svc.D.E` is as valid as `D.E`), so match them as a suffix of the
   domain's path. Offer the near-matches: the usual cause is one agent guessing
   another domain's entity id;
 - a bare target inside `entity X` that is not an entity of `X`'s own domain;
