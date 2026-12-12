@@ -495,9 +495,7 @@ export class ImportResolver {
     // services（Case B 警告は resolveKrsFromMap 側で発行済み）。
     // DAG 経由で同じ resolved を 2 回 merge してもインスタンス重複させない。
     for (const service of resolved.services) {
-      if (!mergedFile.services.includes(service)) {
-        mergedFile.services.push(service);
-      }
+      this.landTopLevel(mergedFile, mergedFile.services, service);
     }
 
     // S2: top-level infra blocks (database / queue / storage) propagate
@@ -510,14 +508,10 @@ export class ImportResolver {
     this.mergeTopLevelInfra(mergedFile, mergedFile.queues, resolved.queues, "queue");
     this.mergeTopLevelInfra(mergedFile, mergedFile.storages, resolved.storages, "storage");
     for (const client of resolved.clients) {
-      if (!mergedFile.clients.includes(client)) {
-        mergedFile.clients.push(client);
-      }
+      this.landTopLevel(mergedFile, mergedFile.clients, client);
     }
     for (const domain of resolved.domains) {
-      if (!mergedFile.domains.includes(domain)) {
-        mergedFile.domains.push(domain);
-      }
+      this.landTopLevel(mergedFile, mergedFile.domains, domain);
     }
     for (const legend of resolved.legends) {
       if (!mergedFile.legends.includes(legend)) {
@@ -591,6 +585,28 @@ export class ImportResolver {
     }
     this.mergeEdges(target, incoming);
     return true;
+  }
+
+  /** Adds a top-level service / client / domain unless `list` has it, or a copy to merge it into. */
+  private landTopLevel<T extends KrsNode>(owner: KrsFile, list: T[], incoming: T): void {
+    const held = list.find((n) => n.id === incoming.id && this.blocks.canFold(n, incoming));
+    if (held) this.foldSameBlock(owner, list, held, incoming);
+    else list.push(incoming);
+  }
+
+  /**
+   * A named child that `system` holds already. Another declaration of it is left
+   * out without a word, as ever (#3846); a version of the same block that cannot
+   * be merged is reported, as when the whole system arrives.
+   */
+  private foldNamedChild(owner: KrsFile, system: KrsNode, held: KrsNode, node: KrsNode): void {
+    if (this.foldSameBlock(owner, system.children, held, node)) return;
+    if (!this.blocks.sameLineage(held, node)) return;
+    this.diagnostics.push({
+      severity: "error",
+      code: "duplicate-node-in-system",
+      params: { nodeId: node.id, systemId: system.id },
+    });
   }
 
   /** Union of the edges, by {@link isSameEdge}: the target's instance of a duplicate is kept. */
@@ -1095,7 +1111,8 @@ export class ImportResolver {
     if (parentChildren.includes(leaf)) return;
     const dup = parentChildren.find((c) => c.id === leaf.id && c.kind === leaf.kind);
     if (dup) {
-      if (!this.foldSameBlock(mergedFile, parentChildren, dup, leaf))
+      if (parent.kind === "system") this.foldNamedChild(mergedFile, parent, dup, leaf);
+      else if (!this.foldSameBlock(mergedFile, parentChildren, dup, leaf))
         this.reportInfraLeafCollision(parent, leaf);
       return;
     }
@@ -1191,12 +1208,10 @@ export class ImportResolver {
     source: KrsNode,
   ): KrsNode {
     const kind = source.kind;
-    if (existing.kind !== kind) return existing;
-    // Writable even when already known: the chain adds its leaf under this block.
-    // The other kinds (a `service` or `domain` the chain passes through) are
-    // still written in place (#3847).
-    if (kind === "system") return this.blocks.writable(owner, list, existing);
-    if (!this.isInfraKind(kind)) return existing;
+    // Writable whatever it is, and even when already known: the chain adds its
+    // leaf under this block.
+    if (existing.kind !== kind || !this.isInfraKind(kind))
+      return this.blocks.writable(owner, list, existing);
     const known =
       this.blocks.standsFor(existing, source) || this.blocks.hasOrigin(existing, source);
     const writable = this.blocks.writable(owner, list, existing);
@@ -1243,7 +1258,7 @@ export class ImportResolver {
     if (!held) return;
     const target = this.blocks.writable(owner, owner.systems, held);
     const existing = target.children.find((c) => c.id === node.id && c.kind === node.kind);
-    if (existing) this.foldSameBlock(owner, target.children, existing, node);
+    if (existing) this.foldNamedChild(owner, target, existing, node);
     else target.children.push(node);
     for (const edge of sourceSystem.edges) {
       if (edge.from !== node.id && edge.to !== node.id) continue;

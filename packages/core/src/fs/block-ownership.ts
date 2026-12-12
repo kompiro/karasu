@@ -22,6 +22,8 @@ export class BlockOwnership {
   /** A service some system only names, by the definition that completed it: the completed node. */
   private completions = new WeakMap<KrsNode, WeakMap<KrsNode, KrsNode>>();
   private completes = new WeakMap<KrsNode, KrsNode>();
+  /** The completed nodes whose service had a body, which the definition replaced. */
+  private replacedBody = new WeakSet<KrsNode>();
   /** The declarations each path-import stub, and each block a path import reopened, stands for. */
   private origins = new WeakMap<KrsNode, Set<KrsNode>>();
 
@@ -43,7 +45,8 @@ export class BlockOwnership {
   /**
    * `named`, a service in a system, completed by `definition`. The same two
    * always give the same node, so files that complete it alike hold one block.
-   * It stands for `named` only when that had no body to replace.
+   * It stands for `named` only when that had no body to replace. (The label and
+   * properties of `named` give way to the definition's, as within one file.)
    */
   completion<T extends KrsNode>(named: KrsNode, definition: KrsNode, make: () => T): T {
     const known = this.completions.get(named)?.get(definition);
@@ -54,8 +57,9 @@ export class BlockOwnership {
       (this.completions.get(named) ?? new WeakMap()).set(definition, completed),
     );
     this.completions.set(completed, new WeakMap([[definition, completed]]));
-    if (named.children.length === 0 && named.edges.length === 0 && !named.boundaries?.length) {
-      this.completes.set(completed, named);
+    this.completes.set(completed, named);
+    if (named.children.length > 0 || named.edges.length > 0 || named.boundaries?.length) {
+      this.replacedBody.add(completed);
     }
     return completed;
   }
@@ -85,15 +89,27 @@ export class BlockOwnership {
 
   /**
    * Whether `node` is `block` itself, a copy of it (of a copy…), or the
-   * completed form of the service it names, so nothing of `block` is missing.
+   * completed form of the service it names, so no part of `block`'s body is
+   * missing. A block is never written into once copied: only its owner writes,
+   * and that file's merge is finished before another file can hold the block.
    */
   standsFor(node: KrsNode, block: KrsNode): boolean {
     let n: KrsNode | undefined = node;
     while (n !== undefined) {
       if (n === block) return true;
-      n = this.copyOf.get(n) ?? this.completes.get(n);
+      n = this.copyOf.get(n) ?? (this.replacedBody.has(n) ? undefined : this.completes.get(n));
     }
     return false;
+  }
+
+  /** Whether both came from one block, whatever was added or replaced since. */
+  sameLineage(a: KrsNode, b: KrsNode): boolean {
+    return this.lineageRoot(a) === this.lineageRoot(b);
+  }
+
+  private lineageRoot(node: KrsNode): KrsNode {
+    const from = this.copyOf.get(node) ?? this.completes.get(node);
+    return from === undefined ? node : this.lineageRoot(from);
   }
 
   /**
