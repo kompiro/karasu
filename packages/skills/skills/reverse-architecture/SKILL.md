@@ -228,10 +228,12 @@ renders clean and is quietly missing relations.
    system (the error `code:duplicate-node-id-parent` within one file,
    `code:duplicate-node-in-system` across files), and a `domain` vs an infra block or
    **leaf**, or a `service` vs a leaf (`table`, a `queue` inside a `queue` block,
-   `bucket`). That last kind has **no diagnostic at render time**; it surfaces
-   when `karasu subtree <id>` refuses to resolve an ambiguous id, or when an
-   `owns` / `contains` names it. Rename the *infra* side, not the domain: its real
-   name survives in its `label`.
+   `bucket`). That last kind has **no diagnostic of its own**: it warns only
+   where an `owns` or a top-level `boundary`'s `contains` names the id, or a
+   `realizes` when the infra side is a block (`owns-target-ambiguous` and its
+   siblings, Phase 4 step 2). Otherwise it surfaces when `karasu subtree <id>`
+   refuses to resolve an ambiguous id. Rename the *infra* side, not the domain:
+   its real name survives in its `label`.
 
 6. **Declare the cross-cutting vocabulary once, here.** A deep-dive meets facts
    that are not structure at all — "this table holds personal data", "this
@@ -301,7 +303,9 @@ subagent:
   - an `entity` carries identity **and its relations** (no attributes). Do not
     stop at identity-only — derive relations from the schema's foreign keys and
     write each inside the reference-holding entity, starting at that entity:
-    `Message -> Chat "belongs to"` inside `entity Message { … }`.
+    `Message -> Chat "belongs to"` inside `entity Message { … }`. Keep the label
+    as short as a domain edge's (below); a qualifier such as "`session_id`, no
+    FK" goes in the relation's `description`.
   - **a relation leaving the domain must name its target `DomainId.EntityId`.**
     A bare id resolves intra-domain only: pointed at a foreign entity it does
     not ghost, it is **dropped from the entity view** and, once merged, warns
@@ -311,8 +315,9 @@ subagent:
   - **the domains this slice calls are `domain` edges, not comments.** When
     your source imports, calls, or fires a hook into code that belongs to
     another domain in the work-list, declare it directly inside your `domain`
-    block as `<Self> -> <Other> "why"` (`-->` for an async hand-off — a queue,
-    a deferred hook). This is the **only** construct the service drill-down
+    block as `<Self> -> <Other>` (`-->` for an async hand-off — a queue,
+    a deferred hook), with a short label and the evidence in its `description`
+    (next bullet). This is the **only** construct the service drill-down
     draws between domains: entity relations are never rolled up into it, so a
     fragment that records every foreign key and no domain edge drills into a
     service of disconnected islands. Direction is "depends on" — the caller
@@ -323,6 +328,24 @@ subagent:
     `edge-endpoint-not-at-scope` and renders on no view — report it in your
     return value and let synthesis write it at `service` scope
     (`Checkout -> PaymentGateway "charge"`, Phase 3 step 8).
+  - **an edge's label is a verb phrase of a few words; its evidence goes in
+    `description`.** The label is drawn on the canvas, so a function name, a file
+    path or a list in it overlaps the neighbouring edges and boxes. The
+    `description` is not drawn: it opens in the edge's detail panel, and it is
+    how a reviewer checks the edge, so name the functions called, the files and
+    the usecases there:
+
+    ```krs fragment
+    domain Reports {
+      Reports -> Identity {
+        label "authorizes requests"
+        description "canViewReport, canUpdateWebsite in @/permissions; parseRequest on every route (RunReport, SaveReport)"
+      }
+    }
+    ```
+
+    An edge takes its label in one place: a positional label beside a `label` in
+    the block is the error `duplicate-edge-label`.
   - resources **reference the physical declaration** (the logical side is a
     reference; the physical declaration is canonical);
   - **records a cross-cutting fact as `facets <id>`** on the element that has it
@@ -422,7 +445,8 @@ footprint and makes the `coverage` numbers incomparable across domains.
    below from the fragment.
 
 2. **Cross-domain entity relations** may be observed from both sides — dedup
-   by the `(src-id, dst-id, kind)` composite key. Direction follows the
+   by the `(src-id, dst-id, kind)` composite key, keeping one short label and
+   merging the `description`s as in step 8. Direction follows the
    referencing side (the FK holder). Domain edges are built in step 8, once
    the roster pass has made the entity targets agree.
 3. Match identity by `id`, never by `label`.
@@ -512,10 +536,11 @@ footprint and makes the `coverage` numbers incomparable across domains.
    A per-domain subagent only knows its own entity ids, so cross-domain foreign
    keys risk id mismatch. After merging, run **one** relations agent over the
    *full entity roster* (every entity id + its domain) plus the schema; it emits
-   FK-derived relations (`{from, to, label}`, both ids in the roster) that you
-   inject into each reference-holding entity block. Seeing all ids at once is
-   what makes cross-domain relations resolve consistently. **Qualify every target
-   that leaves the domain as `DomainId.EntityId` while injecting.**
+   FK-derived relations (`{from, to, label}`, both ids in the roster, the label
+   a few words) that you inject into each reference-holding entity block. Seeing
+   all ids at once is what makes cross-domain relations resolve consistently.
+   **Qualify every target that leaves the domain as `DomainId.EntityId` while
+   injecting.**
 
    Then run the relation checker (below). The roster pass reduces mismatches; it
    does not prove there are none.
@@ -543,9 +568,12 @@ footprint and makes the `coverage` numbers incomparable across domains.
      set — an FK holder depends on what it references — so the two merge
      without a conflict rule.
 
-   Dedup the union by `(from, to, kind)`, keep the observed label where both
-   sources produce a pair, and inject each edge into the block of its
-   **`from` node** — a domain edge into that domain's block, a reported
+   Dedup the union by `(from, to, kind)`. Where several sources produce one
+   pair, keep **one short label** (an observed one, if there is any) and merge
+   the evidence of all of them into the edge's `description`, the implied
+   relations included; never join the labels. If an agent put its evidence in the
+   label, move it to the `description` here. Then inject each edge into the block
+   of its **`from` node** — a domain edge into that domain's block, a reported
    external-service call into the calling `service`'s block. That is the edge
    origin scope rule; declared under any other id it is `edge-source-mismatch`,
    an error that fails `render`, and a service edge written inside a domain is
@@ -558,11 +586,12 @@ footprint and makes the `coverage` numbers incomparable across domains.
    one for that pair.
 
    **Reached state**: the check in Phase 4 step 2 reports no
-   `code:unresolved-edge-endpoint` for a domain edge, and every `service` holding two or more domains has at
-   least one domain edge in its drill-down — or the notes say why those
-   domains genuinely do not depend on each other. A service that fails the
-   second test above a rich entity layer is the signature of this step having
-   been skipped, not of an independent design.
+   `code:unresolved-edge-endpoint` for a domain edge, no domain edge's label
+   holds a function name, a file path or a list, and every `service` holding two
+   or more domains has at least one domain edge in its drill-down — or the notes
+   say why those domains genuinely do not depend on each other. A service that
+   fails the last test above a rich entity layer is the signature of this step
+   having been skipped, not of an independent design.
 
 9. **Organizational overlay — model ownership as its own axis, bind with
    `owns`.** If the repo carries ownership signals (`CODEOWNERS`, `OWNERS`),
@@ -710,8 +739,11 @@ footprint and makes the `coverage` numbers incomparable across domains.
    | `code:unresolved-resource-ref` / `code:unresolved-table-ref` | warning, exit 0 | an infra block (`params.missing` is `block`) or leaf (`leaf`) the merge dropped (Phase 3 step 5) |
    | `code:facet-not-declared` | warning, exit 0 | a `facets` id no `facet` block declares — a fan-out proposal that never got decided (Phase 3 step 5) |
    | `code:contains-target-not-found` | warning, exit 0 | a `boundary` member id that does not exist; the membership is inert (Phase 3 step 10) |
+   | `code:owns-target-not-found` | warning, exit 0 | a team `owns` an id that names no node, usually a Phase 1 id respelled; that ownership is missing (Phase 3 step 9) |
+   | `code:owns-target-ambiguous`, `code:contains-target-ambiguous`, `code:realizes-target-ambiguous` | warning, exit 0 | the id also names a node of another kind or depth (`params.candidates` lists them): usually an infra block or leaf that shares a `domain` or `service` id. Rename the infra side (Phase 1 step 5) |
    | `code:unresolved-edge-endpoint` | warning, exit 0 | a domain edge naming a domain nothing declares — usually a Phase 1 id an agent respelled — or an entity relation whose bare target names nothing; the edge is dropped (Phase 3 steps 7-8) |
    | `code:edge-endpoint-not-at-scope` | warning, exit 0 | an edge from a `domain` to a `service`: move it to `service` scope (Phase 3 step 8). Or an entity relation whose bare target lives in another domain: qualify it as `DomainId.EntityId` (Phase 3 step 7). Or a qualified edge endpoint that does not start at a `system`: spell the whole path. Each renders on no view |
+   | `code:cross-system-ref-unresolved` | warning, exit 0 | an edge declared directly in a `system` block whose dotted target (`params.ref`) names nothing; the edge is dropped and no node is drawn for the target, even where the message says one is. Correct the path, or declare the target |
    | `code:edge-source-mismatch` | error, non-zero | a relation inside `entity X` that does not start at `X` — the usual cause is a rename that missed one of its sites |
    | `code:duplicate-facet-id`, `code:duplicate-boundary-id`, `code:boundary-not-in-context` | error, non-zero | the overlay is structurally wrong, not merely dangling. Two top-level `boundary` blocks with one id merge instead, so only the scoped form raises `duplicate-boundary-id` |
    | `code:entity-anchor-collision` | warning, exit 0 | an entity id equal to its domain id, or duplicated across domains |
@@ -836,9 +868,10 @@ footprint and makes the `coverage` numbers incomparable across domains.
 
 ## Silent losses — write the checker
 
-Four losses produce **no diagnostic of any kind**. `render` exits 0, `coverage`
-is unaffected, and the model looks finished. The first cost real relations in a
-measured run.
+Four losses can pass with **no diagnostic**: the third warns only where another
+line happens to name the id, the other three never do. `render` exits 0,
+`coverage` is unaffected, and the model looks finished. The first cost real
+relations in a measured run.
 
 1. **A qualified target naming an entity that does not exist.** `Order ->
    Customers.Custmer`, or a correct-looking `-> Plugin.Plugin` where the deep-dive
@@ -847,8 +880,10 @@ measured run.
 2. **A bare target naming something in the same domain that is not an entity.**
    `Order -> PlaceOrder`, where `PlaceOrder` is a `usecase`. Also dropped.
 3. **An infra block or leaf id equal to a `domain` id, or a leaf id equal to a
-   `service` id.** It surfaces when `karasu subtree <that id>` refuses to resolve
-   an ambiguous id, or when an `owns` / `contains` names it.
+   `service` id.** It warns only where an `owns` or a top-level `boundary`'s
+   `contains` names that id, or a `realizes` when the infra side is a block (the
+   `*-target-ambiguous` row in Phase 4 step 2). Otherwise it surfaces only when
+   `karasu subtree <that id>` refuses to resolve an ambiguous id.
 4. **A declaration or membership the merge dropped, when nothing references it.**
    An unreferenced `table` or a `facets` line simply vanishes.
 
@@ -857,10 +892,11 @@ Other bare relation targets are not on this list: `Order -> Customer` warns
 `unresolved-edge-endpoint` when nothing declares it (Phase 4 step 2).
 
 A dangling bare **domain** edge is not on this list — it warns
-`unresolved-edge-endpoint`. What is silent about domain edges is their
-**absence**: no diagnostic and no `coverage` field notices a service whose
-domains carry no edge at all, which is why Phase 3 step 8 has its own reached
-state.
+`unresolved-edge-endpoint`. Keep the target bare, because a dotted one
+(`-> Api.Ghost`) that names nothing is dropped without a diagnostic. What is
+also silent about domain edges is their **absence**: no diagnostic and no
+`coverage` field notices a service whose domains carry no edge at all, which is
+why Phase 3 step 8 has its own reached state.
 
 Write a small script that parses the merged `.krs` for `domain` / `entity`
 and infra declarations and every relation inside an entity block (`A -> B`,
@@ -879,7 +915,7 @@ and infra declarations and every relation inside an entity block (`A -> B`,
   the list of declined facet proposals (Phase 3 step 5), whose memberships are
   dropped on purpose.
 
-Two authoring notes for that script, both learned the hard way:
+Three authoring notes for that script and for the merge script:
 
 - **The arrow regex is `--?>`, not `-->?`.** The latter means "two dashes, then
   an optional `>`" and silently matches nothing in a file full of `->`. This bug
@@ -890,6 +926,9 @@ Two authoring notes for that script, both learned the hard way:
   Missing a qualified `Domain.X` is the one that stays silent: a missed source
   raises `edge-source-mismatch`, and a missed bare target draws a warning. Only
   the checker finds the qualified ones.
+- **Skip string literals before you count braces or match arrows.** An edge's
+  `description` quotes code, so it can hold `{`, `}` and `->` that are not
+  notation, and an edge with a property block opens a `{` of its own.
 
 ## Deliverables
 
