@@ -14,6 +14,7 @@ related_to:
   - ADR-2901
   - ADR-2397
   - ADR-3271
+  - ADR-3944
 scope:
   packages: [cli, core, skills]
   concerns: [ci, deployment, security]
