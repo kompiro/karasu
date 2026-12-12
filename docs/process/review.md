@@ -246,7 +246,7 @@ node scripts/review/tier.ts classify --closes <N>   # PR を作る前。一致�
     - 直す前と後で PR の段階が上がらない（`node scripts/review/tier.ts classify`。段階を `--closes <N>` を付けて
       判定した PR は、同じ指定で比べる）
   - Issue にするときは、重複を検索してから起こし、指摘にはその Issue へのリンクを返して閉じる
-  - 既存の ADR の本文への指摘は、直さず、Issue にもせず、当時の記録だと理由を書いて閉じる（`.claude/rules/adr.md`「既存
+  - 既存の ADR の本文の散文への指摘は、直さず、Issue にもせず、当時の記録だと理由を書いて閉じる（`.claude/rules/adr.md`「既存
     ADR を覆すとき」）。決定そのものを変える必要があるときだけ Issue にする
 
 #### ローカルレビューの記録
