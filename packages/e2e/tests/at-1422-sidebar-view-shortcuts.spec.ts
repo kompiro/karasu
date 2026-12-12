@@ -1,7 +1,6 @@
 import { expect, test } from "../fixtures/opfs.js";
 import { bootProjectApp } from "../fixtures/boot.js";
-import { blurToPreview, focusEditor, pressChord } from "../fixtures/keyboard.js";
-import { selectedTab } from "../fixtures/tabs.js";
+import { blurToPreview, flushPriorChords, focusEditor, pressChord } from "../fixtures/keyboard.js";
 
 /**
  * AT-1422: `Ctrl/Cmd+Shift+E` / `Ctrl/Cmd+Shift+O` switch the activity-bar
@@ -78,10 +77,9 @@ test.describe("AT-1422 sidebar view shortcuts", () => {
     await focusEditor(page);
 
     await pressChord(page, "Shift+O");
-    // Barrier: `mod+shift+2` fires inside the editor too ("allow"); once Chat
-    // is selected, the `mod+shift+o` keydown before it has been handled.
-    await pressChord(page, "Shift+2");
-    await expect(selectedTab(page, "Chat")).toBeVisible();
+    // Barrier: the palette opens inside the editor too ("allow"); once it has
+    // opened, the `mod+shift+o` keydown before it has been handled.
+    await flushPriorChords(page);
     await expect(page.getByRole("button", { name: "Hide files" })).toHaveAttribute(
       "aria-pressed",
       "true",

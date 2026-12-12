@@ -1,7 +1,8 @@
 ---
 id: ADR-362
 title: Chat UI Panel — 全体アーキテクチャと Phase 1 レイアウト
-status: accepted
+status: superseded
+superseded_by: ADR-3978
 date: 2026-04-09
 topic: chat-ai
 depends_on:
@@ -18,7 +19,7 @@ scope:
 # ADR-362: Chat UI Panel — 全体アーキテクチャと Phase 1 レイアウト
 
 - **日付**: 2026-04-09
-- **ステータス**: 決定済み
+- **ステータス**: Superseded by [ADR-3978](3978-remove-chat-panel.md)（app の Chat パネルを撤去した）
 - **関連**: Issue #362, Issue #418, [ADR-419](419-chat-ui-phase2-byok-ai-integration.md), [ADR-420](420-chat-ui-phase3-structured-interview.md), [ADR-465](465-edit-area-and-sidebar-toggle-relocation.md), [ADR-9017](9017-cloudflare-deployment-and-byok-ai.md)
 
 ## 背景

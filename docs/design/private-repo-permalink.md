@@ -8,6 +8,7 @@
   - repo-backed permalink 設計 [ADR-1828](../adr/1828-repo-backed-ref-pinned-permalink.md)（軸3 private を v1 で public-only に決定・後続化。壁打ちの `docs/design/repo-backed-ref-pinned-permalink.md` は同 ADR に昇格して削除済み）
   - [ADR-9017](../adr/9017-cloudflare-deployment-and-byok-ai.md)（BYOK 原則・token/secret をサービスが持たない・sessionStorage 既定 / localStorage opt-in）
   - [ADR-1783](../adr/1783-karasu-nest-hosted-preview.md)（nest = stateless・DB なし）
+  <!-- absent-path-next-line: the Chat panel and its key store were removed in #3978; kept as the BYOK pattern this record compared against -->
   - 既存 BYOK 実装 `packages/app/src/utils/api-key-storage.ts`（`karasu.ai.anthropic.apiKey`）
   - Discussion #1786（private repos は **reader 自身の GitHub token**（BYO）を使う、サービス横断 token は不可）
 

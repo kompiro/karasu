@@ -5,14 +5,13 @@ status: active
 date: 2026-10-12
 applicable_to:
   - "ノードの path を書き出す処理（`nodePathIndex`、カードの `data-node-path`、`nodeMetadata.viewPath`、静的バンドルの walk）を作る・触るとき"
-  - "path を受け取ってノードに解決する処理（`resolveContainerChain`、パンくず、drill レベルの判定、hash の解決）を作る・触るとき"
+  - "path を受け取ってノードに解決する処理（`resolveContainerChain`、パンくず、hash の解決）を作る・触るとき"
   - "path の形に省略（system の段・擬似 system の段・in-place 展開の親）を入れる・変えるとき"
 known_consumers:
   - view-extract
   - view-path
   - compile-node-metadata
   - app-breadcrumbs
-  - chat-drill-level
   - history-navigation
 discovered_from:
   - issue: "#3113"
@@ -42,8 +41,8 @@ karasu の drill と permalink は、ノードを **path** で運ぶ。path を�
 
 - 書く側: `nodePathIndex`（permalink の解決先と `nodeMetadata.viewPath`）、ルートと drill 先の
   カードの `data-node-path`、`nodeMetadataByPath`、静的バンドルの walk
-- 読む側: `resolveContainerChain`（`extractView` / `extractEntityView`）、app のパンくず、
-  chat に渡す drill レベルの判定
+- 読む側: `resolveContainerChain`（`extractView` / `extractEntityView`）、app のパンくず（chat に渡す drill レベルの判定も読む側
+  だったが、#3978 で Chat パネルごと撤去した）
 
 path の形には**省略**がある。トップレベル（Unassigned）のノードは system の段を持たず
 （`["Api", "Parked"]`）、ルートのカードは擬似 system の段を落とし、drill 先のカードは残す。
@@ -85,8 +84,8 @@ path を書く処理か読む処理を作る / 触るとき:
 ## 既知の対処パターン
 
 - **書く側の約束に読む側を合わせ、読む側を 1 つにする**（#3113、[ADR-3113](../adr/3113-top-level-same-id-drill.md)）。`resolveContainerChain` は system の段の無い path を
-  まずトップレベルとして歩き、歩けなければ実 system で歩く。app のパンくずと chat の
-  drill レベル判定は core の `resolveContainerChain` を呼ぶ
+  まずトップレベルとして歩き、歩けなければ実 system で歩く。app のパンくずは
+  core の `resolveContainerChain` を呼ぶ
 - **比べる側は省略をそろえてから比べる**（#2933）。静的バンドルの canonical 判定は
   `withoutUnassignedSegment` で擬似 system の段を外し、`nodePathIndex` の形と比べる
 

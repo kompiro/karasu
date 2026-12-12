@@ -62,10 +62,9 @@ const PUBLIC_CACHE = "public, max-age=600";
  *
  * **`connect-src 'none'`**, because the viewer needs no network at all: the
  * submission is embedded in the page (`gallery/viewer-page.ts`), and its
- * build has no `fetch`, XHR, WebSocket or EventSource that runs (the
- * Anthropic SDK is bundled but only behind the editor's chat pane, which the
- * viewer does not render; Vite's module-preload polyfill fetches only on
- * browsers without `modulepreload`, and the module still loads as a script).
+ * build has no `fetch`, XHR, WebSocket or EventSource that runs (Vite's
+ * module-preload polyfill fetches only on browsers without `modulepreload`,
+ * and the module still loads as a script).
  * The sandbox already keeps cookies off a `fetch`; this keeps the request
  * itself from being made, so the viewer cannot call this origin's API at all
  * (TPL-2993). A call added to the viewer later fails in the browser, visibly,

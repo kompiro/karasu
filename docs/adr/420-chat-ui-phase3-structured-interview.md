@@ -1,7 +1,8 @@
 ---
 id: ADR-420
 title: Chat UI Phase 3 — 構造化インタビュープロンプトの実装方針
-status: accepted
+status: superseded
+superseded_by: ADR-3978
 date: 2026-04-12
 topic: chat-ai
 depends_on:
@@ -15,7 +16,7 @@ scope:
 # ADR-420: Chat UI Phase 3 — 構造化インタビュープロンプトの実装方針
 
 - **日付**: 2026-04-12
-- **ステータス**: 決定済み
+- **ステータス**: Superseded by [ADR-3978](3978-remove-chat-panel.md)（app の Chat パネルを撤去した）
 - **関連**: Issue #420, [ADR-419](419-chat-ui-phase2-byok-ai-integration.md), [ADR-362](362-chat-ui-panel.md)
 
 ## 背景

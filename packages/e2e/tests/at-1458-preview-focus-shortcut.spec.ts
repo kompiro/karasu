@@ -1,7 +1,6 @@
 import { expect, test } from "../fixtures/opfs.js";
 import { bootProjectApp } from "../fixtures/boot.js";
-import { blurToPreview, focusEditor, pressChord } from "../fixtures/keyboard.js";
-import { selectedTab } from "../fixtures/tabs.js";
+import { blurToPreview, flushPriorChords, focusEditor, pressChord } from "../fixtures/keyboard.js";
 
 /**
  * AT-1458: `Ctrl/Cmd+Shift+F` toggles the preview Focus mode through a real
@@ -40,10 +39,9 @@ test.describe("AT-1458 preview focus shortcut", () => {
     await focusEditor(page);
 
     await pressChord(page, "Shift+F");
-    // Barrier: `mod+shift+2` fires inside the editor too ("allow"); once Chat
-    // is selected, the `mod+shift+f` keydown before it has been handled.
-    await pressChord(page, "Shift+2");
-    await expect(selectedTab(page, "Chat")).toBeVisible();
+    // Barrier: the palette opens inside the editor too ("allow"); once it has
+    // opened, the `mod+shift+f` keydown before it has been handled.
+    await flushPriorChords(page);
     await expect(page.getByRole("button", { name: "Enter focus mode" })).toHaveAttribute(
       "aria-pressed",
       "false",

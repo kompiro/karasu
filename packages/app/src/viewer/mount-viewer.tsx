@@ -158,7 +158,7 @@ function ViewerProject({ controller, seeded, onRevealNode, readOnly }: ViewerPro
     }
     void reread.then(() => recompileRef.current?.());
     // Runs once per `filesChanged`, which is what the revision counts.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [filesRevision]);
 
   useEffect(() => {

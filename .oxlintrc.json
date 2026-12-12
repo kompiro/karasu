@@ -94,7 +94,6 @@
         "packages/app/src/components/focus-canvas/FocusCanvas.tsx",
         "packages/app/src/components/NodeDetailPanel.tsx",
         "packages/app/src/components/EdgeDetailPanel.tsx",
-        "packages/app/src/components/ChatPane.tsx",
         "packages/app/src/components/OutlineView.tsx"
       ],
       "rules": {
@@ -206,8 +205,6 @@
     },
     { "files": ["packages/app/src/components/PreviewPane.tsx"], "rules": { "max-lines": ["error", { "max": 846 }] } },
     { "files": ["packages/app/src/components/focus-canvas/build.ts"], "rules": { "max-lines": ["error", { "max": 860 }] } },
-    { "files": ["packages/app/src/hooks/useChatSession.ts"], "rules": { "max-lines": ["error", { "max": 626 }] } },
-    { "files": ["packages/app/src/hooks/useChatSession/prompt.ts"], "rules": { "max-lines": ["error", { "max": 610 }] } },
     { "files": ["packages/cli/src/index.ts"], "rules": { "max-lines": ["error", { "max": 656 }] } },
     { "files": ["packages/core/src/builtins/default-style.ts"], "rules": { "max-lines": ["error", { "max": 687 }] } },
     { "files": ["packages/core/src/builtins/reference-data.ts"], "rules": { "max-lines": ["error", { "max": 1158 }] } },
@@ -229,9 +226,7 @@
     { "files": ["packages/core/src/resolver/warnings.ts"], "rules": { "max-lines": ["error", { "max": 1683 }] } },
     { "files": ["packages/core/src/translate/db.ts"], "rules": { "max-lines": ["error", { "max": 718 }] } },
     { "files": ["packages/core/src/types/ast.ts"], "rules": { "max-lines": ["error", { "max": 1221 }] } },
-    { "files": ["packages/i18n/src/en.ts"], "rules": { "max-lines": ["error", { "max": 629 }] } },
-    { "files": ["packages/i18n/src/ja.ts"], "rules": { "max-lines": ["error", { "max": 628 }] } },
-    { "files": ["packages/i18n/src/types.ts"], "rules": { "max-lines": ["error", { "max": 715 }] } }
+    { "files": ["packages/i18n/src/types.ts"], "rules": { "max-lines": ["error", { "max": 677 }] } }
   ],
   "settings": {
     "react": {

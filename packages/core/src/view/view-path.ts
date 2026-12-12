@@ -17,7 +17,7 @@ export interface ResolvedContainerChain {
  *
  * This is the one reader of a {@link ViewPath} (#3113): `extractView`
  * (`view-extract.ts`), `extractEntityView` (`entity-relations.ts`) and the app's
- * breadcrumb and chat-level lookups all call it, so a path lands on the same
+ * breadcrumbs all call it, so a path lands on the same
  * node whichever of them reads it.
  *
  * A path with no system segment names a top-level node first, because that is

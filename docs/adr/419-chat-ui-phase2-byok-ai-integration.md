@@ -1,7 +1,8 @@
 ---
 id: ADR-419
 title: Chat UI Phase 2 — BYOK + AI 統合の実装方針
-status: accepted
+status: superseded
+superseded_by: ADR-3978
 date: 2026-04-09
 topic: chat-ai
 depends_on:
@@ -15,7 +16,7 @@ scope:
 # ADR-419: Chat UI Phase 2 — BYOK + AI 統合の実装方針
 
 - **日付**: 2026-04-09
-- **ステータス**: 決定済み
+- **ステータス**: Superseded by [ADR-3978](3978-remove-chat-panel.md)（app の Chat パネルを撤去した）
 - **関連**: Issue #419, [ADR-362](362-chat-ui-panel.md), [ADR-9017](9017-cloudflare-deployment-and-byok-ai.md)
 
 ## 背景
