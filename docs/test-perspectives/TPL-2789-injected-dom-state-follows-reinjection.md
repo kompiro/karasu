@@ -33,12 +33,12 @@ scope:
 **状態を当て直す契機**が 2 つ存在する。この 2 つが一致していないと、片方だけが起きた
 ときに状態が黙って消える。
 
-React 19 は props を参照で比較し、`dangerouslySetInnerHTML` のオブジェクトが前回と
-別物なら、中の文字列を比べずに `innerHTML` を代入し直す（React 18 は文字列を比べていた）。
-これは #2789 を直した時点の react-dom 19.2 の挙動で、19.3 は再び文字列を比べてから代入する。memo は
-どちらの版でも正しく動かすために残し、19.3 で memo を外すと落ちる回帰テストの形は [#3806](https://github.com/kompiro/karasu/issues/3806) で決める。
-JSX にインラインで `{{ __html: svg }}` と書くと、オブジェクトは毎レンダリング新しいので、
-**無関係な理由の再レンダリングでも部分木が作り直される**。一方、状態を当てる effect は
+`dangerouslySetInnerHTML` のオブジェクトが前回と別物のとき、中の文字列が同じでも `innerHTML` を
+代入し直すかは **react-dom の版で変わる**。#2789 を直した時点の 19.2 は文字列を比べずに代入し直し、
+18 と 19.3 は文字列を比べて、同じなら代入しない（[#3806](https://github.com/kompiro/karasu/issues/3806)）。
+JSX にインラインで `{{ __html: svg }}` と書くと、オブジェクトは毎レンダリング新しいので、代入し直す版では
+**無関係な理由の再レンダリングでも部分木が作り直される**。オブジェクトを文字列で memo 化しておけば、
+どの版でも作り直しは文字列が変わったときだけになる。一方、状態を当てる effect は
 依存（`[highlightedNodeId, svg]` など）が変わったときしか走らない。結果として
 「作り直し」は毎回起き、「当て直し」は起きない。
 
@@ -74,7 +74,9 @@ effect が走らなかっただけである。runner が重く、再レンダリ
       CI の `pnpm run lint`（oxlint `react/no-danger` / `no-restricted-properties`）が拒む [guard: `.github/workflows/ci.yml`]
 - [ ] 状態を当てる effect の依存に同じ文字列が入っていて、作り直しと当て直しが同じ値で動くか
 - [ ] 「同じ値・新しいオブジェクトの props で再レンダリングする」テストを 1 回挟み、
-      状態が残ることと、DOM ノードが同一であることの両方を assert したか
+      状態が残ることと、DOM ノードが同一であることの両方を assert したか。文字列を比べる react-dom では
+      memo が無くてもこのテストは通るので、React に渡る `{ __html }` オブジェクトが同一であることも別に
+      assert したか
 - [ ] 修正前のコードでそのテストが落ちることを確認したか [judgment]
 - [ ] 状態の付与・解除を E2E で確かめるとき、DOM だけでなく state を反映するもの（URL hash など）も
       assert したか。DOM だけの assert は、再レンダリングによる消去と本物の解除を区別できない
@@ -83,7 +85,7 @@ effect が走らなかっただけである。runner が重く、再レンダリ
 
 ## 既知の対処パターン
 
-- `PreviewPane` は `svgHtml = useMemo(() => ({ __html: svg }), [svg])` を渡す（#2789）。
+- `InjectedHtml` が `useMemo(() => ({ __html: html }), [html])` を渡し、`PreviewPane` はそこへ `svg` を渡す（#2789）。
   これで `innerHTML` の代入は `svg` が変わったときだけ起き、ハイライトの effect も同じ
   コミットで走る。メモ化は性能のためではなく正しさのためなので、その旨をコメントに残す
 - 図を描く面を共有コンポーネントに集める（TPL-2800）と、この対処が 1 箇所で済む。
@@ -94,10 +96,14 @@ effect が走らなかっただけである。runner が重く、再レンダリ
 
 ## 関連テスト
 
-- `packages/app/src/components/InjectedHtml.test.tsx`（同じ文字列での再レンダリングで DOM ノードと当てた class が残る。
-  react-dom 19.3 は `__html` の文字列を比べてから代入するので、memo を外してもこのテストは落ちない）
-- `packages/app/src/components/PreviewPane.test.tsx` ›
+- `packages/app/src/components/InjectedHtml.test.tsx` ›
+  `hands React the same { __html } object until the string changes`（memo のテスト。インラインのリテラルに
+  戻すと、react-dom の版によらず落ちる。#3806）
+- `packages/app/src/components/InjectedHtml.test.tsx` ›
+  `keeps the injected nodes, and state applied to them, across a same-value re-render` と
+  `packages/app/src/components/PreviewPane.test.tsx` ›
   `keeps .karasu-highlighted across a re-render that leaves the diagram unchanged (#2789)`
+  （DOM ノードと当てた class が残るという挙動のテスト。react-dom 19.3 では memo を外しても落ちない）
 - `packages/app/src/components/PreviewPane.test.tsx` ›
   `calls onClearHighlight when the diagram background is clicked` /
   `keeps the highlight when the diagram background is dragged`

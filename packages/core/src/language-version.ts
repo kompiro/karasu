@@ -10,7 +10,7 @@
  * legal: prose may register future behaviour against a later language version,
  * so the guard must not fire on them.
  *
- * The version moves per ADR-1314 semantics: additive changes bump v1.x,
- * breaking changes require v2.0.
+ * The version moves per ADR-1314 semantics: additive changes bump the minor,
+ * breaking changes wait for the next major.
  */
 export const KRS_LANGUAGE_VERSION = "2.0";

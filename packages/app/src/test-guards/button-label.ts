@@ -30,10 +30,11 @@ function visibleText(el: Element): string {
 }
 
 /**
- * Buttons that were icon-only before this check existed, each with why. A new
- * button matching none of these selectors needs a text label. The guard's own
- * test checks that every selector still names a class or attribute the app or
- * the renderer emits, so an entry cannot outlive its button.
+ * The buttons allowed to stay icon-only, each with why. A button matching none
+ * of these selectors needs a text label. The only kind to add here without
+ * asking is the × in the corner of a panel (.claude/rules/app-ui.md, Label
+ * rule). The guard's own test checks that every class in a selector is still
+ * written in the app or the renderer; an attribute part is not checked.
  */
 export const BUTTON_LABEL_EXEMPTIONS: readonly { selector: string; reason: string }[] = [
   {
@@ -44,17 +45,17 @@ export const BUTTON_LABEL_EXEMPTIONS: readonly { selector: string; reason: strin
   {
     selector: ".krs-expand-control",
     reason:
-      "The ⊕/⊖ expand control the core renderer draws on a service card inside the diagram SVG; labelled by aria-label, no room for text on the card.",
+      "The ⊕/⊖ expand control the core renderer draws on a service card inside the diagram SVG: no room for text on the card. It has no accessible name yet (#4027).",
   },
   {
     selector: ".node-detail-close",
     reason:
-      "The × in the corner of the node and edge detail panels; labelled by aria-label. Whether corner close buttons need text is open (TPL-1399 item 3 is left unmarked until that is decided).",
+      "The × in the corner of the node and edge detail panels; labelled by aria-label. A corner × may stay icon-only by decision (https://github.com/kompiro/karasu/pull/3833#issuecomment-6919618256, .claude/rules/app-ui.md).",
   },
   {
     selector: ".facet-overview-close",
     reason:
-      "The × in the corner of the facet overview panel; same open question as .node-detail-close.",
+      "The × in the corner of the facet overview panel; allowed by the same decision as .node-detail-close.",
   },
 ];
 

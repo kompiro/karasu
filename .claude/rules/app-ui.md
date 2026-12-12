@@ -54,6 +54,19 @@ enforce it.
 <Button variant="actionable">↗</Button>
 ```
 
+The one exception a caller may use without asking is the `×` in the corner of
+a panel that closes it (kompiro's decision,
+[#3833](https://github.com/kompiro/karasu/pull/3833#issuecomment-6919618256)).
+It still needs an `aria-label`. The app tests fail on any other icon-only
+button they render. They do not see a button no test renders, a `<button>`
+with another role (`tab`, `option`), or a label that CSS hides (only
+`aria-hidden`, `hidden` and `sr-only` count as hidden). The exceptions they let
+through, the split button's caret half (a menu trigger) included, are the
+selectors in
+`packages/app/src/test-guards/button-label.ts` (`BUTTON_LABEL_EXEMPTIONS`).
+A new panel's corner `×` reuses one of the close classes listed there or adds
+its own selector with the reason.
+
 ## Toggle buttons use `aria-pressed`
 
 For buttons that toggle a state (Icon Mode, Focus, Show All Layers, …)
@@ -80,9 +93,14 @@ radius with Tailwind utilities:
   <Button variant="actionable" className="rounded-r-none border-r-0" onClick={onExport}>
     ↓ Export
   </Button>
-  <Button variant="actionable" className="rounded-l-none px-1.5" aria-pressed={menuOpen} ...>
-    ▾
-  </Button>
+  <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <Button variant="actionable" className="rounded-l-none px-1.5" aria-label={...} ...>
+        ▾
+      </Button>
+    </DropdownMenuTrigger>
+    ...
+  </DropdownMenu>
 </div>
 ```
 
@@ -91,7 +109,7 @@ radius with Tailwind utilities:
 1. Import `Button` from `@/components/ui/button`.
 2. Pick the variant: persistent action → `actionable`; contextual → omit
    (defaults to `ghost`).
-3. Include an icon + text label.
+3. Include an icon + text label (the exceptions are in the Label rule).
 4. If it toggles state, drive the look with `aria-pressed`, not a class.
 5. Per-button tweaks (border radius, extra width) go through `className`
    — `cn()` inside `Button` merges them.

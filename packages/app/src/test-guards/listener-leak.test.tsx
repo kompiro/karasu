@@ -28,7 +28,7 @@ function WheelBox({ withCleanup }: { withCleanup: boolean }) {
   return <div ref={ref} className="wheel-box" />;
 }
 
-describe("listener-leak check (TPL-1537 item 2)", () => {
+describe("listener-leak check (TPL-1537 item 3)", () => {
   it("reports a native listener left on an unmounted element", () => {
     const { unmount } = render(<WheelBox withCleanup={false} />);
     expect(trackedListenerCount()).toBe(1);

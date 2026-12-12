@@ -164,10 +164,10 @@ service and team boundaries, onboarding, and architectural evolution.
 ## Project status
 
 karasu is a personal learning project, maintained on a best-effort basis with no
-SLA. The `.krs` / `.krs.style` language specification is v1.0 and keeps backward
-compatibility; the TypeScript API remains v0.x and may change between minor
+SLA. The `.krs` / `.krs.style` language specification is v2.0 and keeps backward
+compatibility within v2.x; the TypeScript API remains v0.x and may change between minor
 releases. See [ADR-1314](docs/adr/1314-krs-spec-v1-freeze.md) for the language
-compatibility commitment.
+compatibility commitment and [ADR-2677](docs/adr/2677-language-v2-act.md) for v2.0.
 
 ## Contributing, security, and license
 

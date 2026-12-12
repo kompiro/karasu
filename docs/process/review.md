@@ -230,10 +230,24 @@ node scripts/review/tier.ts classify --closes <N>   # PR を作る前。一致�
 - **Critical / Major は必ず対応する。** 対応は直すことに限らない。指摘が誤っていれば理由を返して却下する
 - **Minor / Trivial は直すかどうかを決めてよい。** 同じ push で直せるなら直す。直さないなら理由を書いて閉じ、
   議論を続けない
-- **PR の差分の外への指摘は直さず、Issue にする。** 判定は、指摘された行が PR の差分の hunk に含まれるかどうか
-  （`node scripts/review/tier.ts in-diff <path> <line>`）。CodeRabbit の「Outside diff range」はこの判定に使わない。
-  場所を判定できない指摘は PR の範囲として扱う。重複を検索してから Issue を起こし、指摘にはその Issue へのリンクを
-  返して閉じる
+- **PR の差分の外への指摘は、文面だけの小さなずれならこの PR で直し、それ以外は直さずに Issue にする。** 差分の外か
+  どうかは、指摘された行が PR の差分の hunk に含まれるかで決める（`node scripts/review/tier.ts in-diff <path> <line>`）。
+  CodeRabbit の「Outside diff range」はこの判定に使わない。場所を判定できない指摘は PR の範囲として扱う
+  - この PR で直すのは、次の 4 つをすべて満たすとき。PR の目的と関係が無くてもよく、Issue は起こさない。記録の対応は
+    `fixed in <sha>` とし、場所の後に ` (outside diff)` を付ける
+    - 文書かコードのコメントの文面を、今のコード・コマンド・決定に合わせるだけで、コードの動作、利用者に出る文字列、
+      AT の確認内容とチェックの状態、手順・規則・スキルが読み手に求める行動、記録済みの決定（coderabbit-rounds.md
+      「人間に確認する指摘の判定」）のどれも変えない。改名済みのコマンドやパスを今の名前に直すのは、求める行動を
+      変えることに数えない
+    - 直すファイルに ADR（`docs/adr/**`）と Design Doc（`docs/design/**`）が入っていない。Design Doc は、Design の
+      段階でない PR が変えると裏付けに使えなくなる（上の「High の PR で人間が読むもの」）
+    - 同じ記述の写しも含めて、差分の外で直す行が PR 全体で 50 行以内に収まる（追加と削除の合計）。生成物は手で
+      直さずに元を直し、行数に数えない
+    - 直す前と後で PR の段階が上がらない（`node scripts/review/tier.ts classify`。段階を `--closes <N>` を付けて
+      判定した PR は、同じ指定で比べる）
+  - Issue にするときは、重複を検索してから起こし、指摘にはその Issue へのリンクを返して閉じる
+  - 既存の ADR の本文の散文への指摘は、直さず、Issue にもせず、当時の記録だと理由を書いて閉じる（`.claude/rules/adr.md`「既存
+    ADR を覆すとき」）。決定そのものを変える必要があるときだけ Issue にする
 
 #### ローカルレビューの記録
 

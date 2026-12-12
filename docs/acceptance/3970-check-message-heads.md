@@ -6,6 +6,7 @@ type: process
 
 - **日付**: 2026-12-03
 - **関連 Issue**: [#3970](https://github.com/kompiro/karasu/issues/3970)
+- **設計 (ADR)**: [ADR-3969](../adr/3969-session-handoff-issue-or-pr.md)
 - **Related TPLs**: [TPL-3920](../test-perspectives/TPL-3920-session-message-is-a-wake-up-not-a-record.md)
 - **対象ファイル**:
   - `.claude/skills/impl/SKILL.md`（`review-result` の head、差し戻しの後の手順 8 の依頼）
