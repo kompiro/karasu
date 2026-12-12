@@ -41,7 +41,7 @@ import {
 } from "../parser/node-path.js";
 
 import { MERGED_SPACE_REFERENCE_CODE_SET } from "./merged-space-codes.js";
-import { BlockOwnership, childPositions } from "./block-ownership.js";
+import { BlockOwnership } from "./block-ownership.js";
 import { addStyleImport, isSameEdge, topLevelHomes } from "./merge-identity.js";
 import { INFRA_UNION_FIELDS, type InfraUnionField, unionFacets } from "./infra-merge.js";
 
@@ -578,9 +578,9 @@ export class ImportResolver {
       return true;
     }
     this.mergeScopedBoundaries(target, incoming);
-    const at = childPositions(target);
+    const positionOf = this.blocks.childFinder(target);
     for (const child of incoming.children) {
-      const position = at.get(child.id);
+      const position = positionOf(child);
       if (position === undefined) target.children.push(child);
       else this.foldSameBlock(owner, target.children, target.children[position], child);
     }
@@ -610,7 +610,7 @@ export class ImportResolver {
   ): void {
     if (this.foldSameBlock(owner, parent.children, held, node)) return;
     if (!this.blocks.sameLineage(held, node)) return;
-    if (!this.blocks.isNewCollision(held, declaration)) return;
+    if (!this.blocks.isNewCollision(parent, declaration)) return;
     this.diagnostics.push(
       parent.kind === "system"
         ? {
@@ -751,7 +751,7 @@ export class ImportResolver {
             },
           });
           this.mergeInfraBody(this.blocks.writable(owner, target.children, idConflict), child);
-        } else if (this.blocks.isNewCollision(idConflict, child)) {
+        } else if (this.blocks.isNewCollision(target, child)) {
           this.diagnostics.push({
             severity: "error",
             code: "duplicate-node-in-system",

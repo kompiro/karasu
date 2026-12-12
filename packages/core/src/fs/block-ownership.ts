@@ -3,18 +3,6 @@ import { INFRA_KIND_SET } from "../types/ast.js";
 import { copyForReopen } from "./merge-identity.js";
 
 /**
- * The position of each child of `parent` by id, the first one where an id
- * repeats. Ids are unique among siblings whatever their kind.
- */
-export function childPositions(parent: KrsNode): Map<string, number> {
-  const positions = new Map<string, number>();
-  parent.children.forEach((child, i) => {
-    if (!positions.has(child.id)) positions.set(child.id, i);
-  });
-  return positions;
-}
-
-/**
  * Which merged file each block belongs to, so a merge writes only into blocks
  * it made (#3847).
  *
@@ -38,7 +26,7 @@ export class BlockOwnership {
   private replacedBody = new WeakSet<KrsNode>();
   /** The declarations each path-import stub, and each block a path import reopened, stands for. */
   private origins = new WeakMap<KrsNode, Set<KrsNode>>();
-  /** The declarations already reported as colliding with each block. */
+  /** The children already reported as colliding under each parent. */
   private collisions = new WeakMap<KrsNode, WeakSet<KrsNode>>();
 
   /** `onCopy` carries what the resolver records per node over to the copy. */
@@ -146,9 +134,9 @@ export class BlockOwnership {
     if (this.standsFor(held, incoming) || this.standsFor(incoming, held)) return true;
     if (held.kind !== incoming.kind || !this.sameBlock(held, incoming)) return false;
     if (INFRA_KIND_SET.has(held.kind)) return true;
-    const at = childPositions(held);
+    const positionOf = this.childFinder(held);
     return incoming.children.every((child) => {
-      const position = at.get(child.id);
+      const position = positionOf(child);
       return position === undefined || this.canFold(held.children[position], child);
     });
   }
@@ -175,12 +163,32 @@ export class BlockOwnership {
     return false;
   }
 
-  /** Whether `incoming` colliding with `held` is news, so a repeated import reports it once. */
-  isNewCollision(held: KrsNode, incoming: KrsNode): boolean {
-    const root = this.root(held);
-    const known = this.collisions.get(root) ?? new WeakSet<KrsNode>();
+  /**
+   * Finds the position, among the children `parent` has now, of the child that a
+   * given node arrives as: a copy of the same node first, then the first child
+   * with its id. Ids are unique among siblings whatever their kind, so the id
+   * alone decides unless a file already broke that rule.
+   */
+  childFinder(parent: KrsNode): (child: KrsNode) => number | undefined {
+    const byRoot = new Map<KrsNode, number>();
+    const byId = new Map<string, number>();
+    parent.children.forEach((child, i) => {
+      const root = this.root(child);
+      if (!byRoot.has(root)) byRoot.set(root, i);
+      if (!byId.has(child.id)) byId.set(child.id, i);
+    });
+    return (child) => byRoot.get(this.root(child)) ?? byId.get(child.id);
+  }
+
+  /**
+   * Whether `incoming` colliding under `parent` is news, so a repeated import
+   * reports it once. `parent` is the merging file's own block, which keeps the
+   * same collision in another system or another file apart.
+   */
+  isNewCollision(parent: KrsNode, incoming: KrsNode): boolean {
+    const known = this.collisions.get(parent) ?? new WeakSet<KrsNode>();
     if (known.has(incoming)) return false;
-    this.collisions.set(root, known.add(incoming));
+    this.collisions.set(parent, known.add(incoming));
     return true;
   }
 

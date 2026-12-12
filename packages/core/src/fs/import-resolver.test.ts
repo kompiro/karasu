@@ -3821,6 +3821,58 @@ facet pii {
       },
     );
 
+    it("one definition that collides in two systems is reported in each", async () => {
+      const { diagnostics } = await project({
+        "index.krs": `import "./x.krs"\nimport "./y.krs"\n`,
+        "x.krs": `import "./two.krs"\nimport { Api } from "./one.krs"\n`,
+        "y.krs": `import "./two.krs"\nimport { Api } from "./two-def.krs"\n`,
+        "two.krs": `system S {\n service W {}\n W -> Api "c"\n}\nsystem T {\n service V {}\n V -> Api "c"\n}\n`,
+        "one.krs": body("One", "A1"),
+        "two-def.krs": body("Two", "A2"),
+      });
+      expect(
+        diagnostics.filter((d) => d.code === "duplicate-node-in-system").map((d) => d.params),
+      ).toEqual([
+        { nodeId: "Api", systemId: "S" },
+        { nodeId: "Api", systemId: "T" },
+      ]);
+    });
+
+    it("one block that collides in two files is reported for each", async () => {
+      const from = (name: string, system: string) =>
+        `import "./n.krs"\nimport { S.Api.${name} } from "./e1.krs"\nimport "./inc.krs"\nsystem ${system} {}\n`;
+      const both = `system S {\n service Api {\n domain A {}\n domain B {}\n }\n}\n`;
+      const { codes } = await project({
+        "index.krs": `import { U } from "./x.krs"\nimport { V } from "./y.krs"\n`,
+        "x.krs": from("A", "U"),
+        "y.krs": from("B", "V"),
+        "inc.krs": `import "./n.krs"\nimport { S.Api.A, S.Api.B } from "./e2.krs"\n`,
+        "n.krs": `system S {\n service Api {}\n}\n`,
+        "e1.krs": both,
+        "e2.krs": both,
+      });
+      expect(codes).toEqual(["duplicate-node-in-system", "duplicate-node-in-system"]);
+    });
+
+    // The block has its own error for the two children; merging two copies of
+    // it must still not lose what either file added.
+    it("merges copies of a block that holds two children of one id", async () => {
+      const { child, codes } = await project({
+        "index.krs": `import "./x.krs"\nimport "./y.krs"\n`,
+        "x.krs": `import "./sh.krs"\nimport { S.Api.D.X } from "./ex.krs"\n`,
+        "y.krs": `import "./sh.krs"\nimport { S.Api.D.Y } from "./ex.krs"\n`,
+        "sh.krs": `system S {\n service Api {\n domain D {\n usecase Item {}\n entity Item {}\n }\n }\n}\n`,
+        "ex.krs": `system S {\n service Api {\n domain D {\n usecase X {}\n usecase Y {}\n }\n }\n}\n`,
+      });
+      expect(child("Api")?.children[0].children.map((c) => `${c.kind} ${c.id}`)).toEqual([
+        "usecase Item",
+        "entity Item",
+        "usecase X",
+        "usecase Y",
+      ]);
+      expect(codes).toEqual(["duplicate-node-id-parent"]);
+    });
+
     it("a second declaration that collides with the same child is reported too", async () => {
       const { codes } = await project({
         "index.krs": `import { S } from "./e1.krs"\nimport { S } from "./e2.krs"\nimport { S } from "./e3.krs"\n`,
