@@ -2,7 +2,7 @@
 id: ADR-3786
 title: Low のファイルが karasu のドメインの外へのリンクを足したら Medium にする
 status: accepted
-date: 2026-11-20
+date: 2026-12-12
 topic: build
 refines: [ADR-3286]
 related_to: [ADR-2331, ADR-3620, ADR-1829, ADR-2969]
@@ -25,18 +25,18 @@ assumptions:
 
 # ADR-3786: Low のファイルが karasu のドメインの外へのリンクを足したら Medium にする
 
-- **日付**: 2026-11-20
+- **日付**: 2026-12-12
 - **ステータス**: 決定済み
 - **関連**:
   - Issue #3786（起点。#3781 のレビューで kompiro が挙げた）。Design PR #3808、実装 PR #3849
   - kompiro の決定: [2026-11-16 の決定](https://github.com/kompiro/karasu/issues/3786#issuecomment-6920381313)（拾い方を狭める、app のホストの fragment）、[2026-11-17 の決定](https://github.com/kompiro/karasu/issues/3786#issuecomment-6943653911)（HTML のタグを外として数える）、[#3849 の For Reviewers への答え](https://github.com/kompiro/karasu/pull/3849#issuecomment-7037951310)（Design Doc とのずれを受け入れる、SHA で固定した permalink を残す）
-  - [ADR-3286](3286-risk-based-review-tiers.md)（段階の分類器と Low の範囲。本 ADR は Low の範囲を狭める）、[ADR-2331](2331-adr-automerge-scope.md)（ADR の PR の auto-merge）、[ADR-3620](3620-promotion-swap-sibling-link-and-label.md)（張り替えでは別のドメインへのリンクを作れないことと、本件への申し送り）、[ADR-1829](1829-adr-permalink-convention.md)（permalink の形）、[ADR-2969](2969-nest-operator-only-sign-in.md)（ギャラリーの投稿は operator だけ）
+  - [ADR-3286](3286-risk-based-review-tiers.md)（段階の分類器と Low の範囲。本 ADR は Low の範囲を狭める）、[ADR-2331](2331-adr-automerge-scope.md)（ADR の PR を人間を通さずにマージする例外と、その判定）、[ADR-3620](3620-promotion-swap-sibling-link-and-label.md)（張り替えでは別のドメインへのリンクを作れないことと、本件への申し送り）、[ADR-1829](1829-adr-permalink-convention.md)（permalink の形）、[ADR-2969](2969-nest-operator-only-sign-in.md)（ギャラリーの投稿は operator だけ）
   - TPL: [TPL-3286](../test-perspectives/TPL-3286-merge-eligibility-judged-on-final-diff.md)（人間を通らないマージは、当たらない入力を厳しい側に倒す）、[TPL-2287](../test-perspectives/TPL-2287-detector-near-misses-are-the-spec.md)（検出器の境界の外側をテストで固定する）、[TPL-168](../test-perspectives/TPL-168-trust-boundary-input-validation.md)、[TPL-2804](../test-perspectives/TPL-2804-guard-scan-set-fails-loud-on-the-unknown.md)、[TPL-2786](../test-perspectives/TPL-2786-guard-failure-must-fail-the-run.md)
   - コード: `scripts/review/tier.ts`（`LOW_GLOBS`、`outsideLinks`、`classifyChange`）
 
 ## 背景
 
-Low の PR は人間が読まずにマージされる（ADR-3286。Low PR merger かネイティブの auto-merge）。新しい ADR、`docs/test-perspectives/**`、`docs/guide/**` は中身を問わず Low になっていたので、これらのファイルに外のドメインへのリンクを書くと、ローカルレビューの記録と CodeRabbit CLI の 1 回（どちらも作成者が自分で報告するもの）だけを通って `docs/` に入った。Low の PR を作れるのは信頼リストの作成者（kompiro）だけなので、想定するのは、そのセッションで動くエージェントがプロンプトインジェクションなどで外のリンクを書くことである。
+Low の PR は人間が読まずにマージされる（ADR-3286。起票の時点では Low PR merger か native の auto-merge がマージした。native の auto-merge は #3681 で閉じ、いまは merger だけである）。新しい ADR、`docs/test-perspectives/**`、`docs/guide/**` は中身を問わず Low になっていたので、これらのファイルに外のドメインへのリンクを書くと、ローカルレビューの記録と CodeRabbit CLI の 1 回（どちらも作成者が自分で報告するもの）だけを通って `docs/` に入った。Low の PR を作れるのは信頼リストの作成者（kompiro）だけなので、想定するのは、そのセッションで動くエージェントがプロンプトインジェクションなどで外のリンクを書くことである。
 
 ADR-3620 で広げた参照の張り替えは決まった形しか書けないのでドメインを足せない。開いていたのは、ファイルの中身が丸ごと Low になる経路だった。
 
@@ -68,7 +68,7 @@ kompiro の方針（#3781）: 「リンクの場合は変更内容を確認し�
    - 登録できない名前（RFC 2606・RFC 6761）: `localhost`、`127.0.0.1`、`example.com` などとそのサブドメイン、`.example`・`.test`・`.invalid`・`.localhost` で終わる名前
 8. **D8: 結果と一覧の置き場。** 外の URL を 1 つでも新しく足したファイルは Medium になり、Review tier の reasons と summary にファイルとホスト（読めなかったものはその旨）を出す。1 ファイルの行は 10 ホスト・80 文字で打ち切る。一覧は分類器（`scripts/review/tier.ts`）の中に定数で置く。分類器は High のパスにあるので、Low の PR からは一覧を広げられない。
 
-`docs/process/review.md`「リスク段階」の「外のドメインへのリンク」と `.claude/rules/adr.md` の「ADR PR の auto-merge」の補足が、この決定を運用の文面にしたものである。
+`docs/process/review.md`「リスク段階」の「外のドメインへのリンク」と `.claude/rules/adr.md`「ADR PR のマージ（Low PR merger）」の補足が、この決定を運用の文面にしたものである。
 
 ## 理由
 
@@ -110,7 +110,7 @@ Design Doc（#3808）から、実装の中で次の点を変えた。受け入�
 
 ### Low のドキュメントが URL を 1 つでも足したら Medium にする
 
-ホストの解析の穴は無いが、ADR や TPL は `github.com/kompiro/karasu/issues/N` へのリンクを日常的に足すので、新しい ADR の多くが Medium になり、ADR-2331 の auto-merge がほぼ効かなくなる。
+ホストの解析の穴は無いが、ADR や TPL は `github.com/kompiro/karasu/issues/N` へのリンクを日常的に足すので、新しい ADR の多くが Medium になり、ADR-2331 の例外がほぼ効かなくなる。
 
 ### リンクを Markdown や HTML のパーサーで取り出す
 
@@ -130,5 +130,5 @@ Design Doc（#3808）から、実装の中で次の点を変えた。受け入�
 - `docs/guide/` の変更は Medium になり、kompiro が読む。
 - 上流の Issue や PR を引く Dependabot のトリアージ ADR、公式ドキュメントへのリンクを足す ADR や TPL は Medium になり、kompiro が読む。
 - 構造を見分けないので、コードブロックや地の文で外の URL や URL 属性を持つタグに触れるだけでも Medium になる。ADR や TPL を Low に保ちたいときは、例を URL の形で書かない。
-- ADR と TPL の索引の再生成 PR は、生成物が今 URL を含まないので影響しない。生成物が外の URL を含むようになると Medium になって自動マージが止まるので、そのときに扱いを決める。
+- ADR と TPL の索引の再生成 PR は、生成物が今 URL を含まないので影響しない。生成物が外の URL を含むようになると Medium になって再生成 PR のマージが止まるので、そのときに扱いを決める。
 - ドメインの一覧は、実際に人に回ったリンクを見てから広げる。広げるのは分類器を変える High の PR で行う。
