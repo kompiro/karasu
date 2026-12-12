@@ -1,6 +1,6 @@
 # karasu — 開発環境
 
-> hane や tpl-tools のスキルが見つからないとき、`/workspaces` の隣の repo を編集するときに読む。
+> スキルが見つからないとき、`/workspaces` の隣の repo を編集するときに読む。
 >
 > `docs/process.md` と同じ規律で書く。「今どうするか」だけを書き、経緯は ADR / Issue に置く
 > （[ADR-2351](../adr/2351-process-md-holds-instructions.md)）。
@@ -31,7 +31,22 @@ tpl-tools が marketplace に載る前に `kompiro-hane` を追加していた�
 | `/hane:sync-docs` | コード現状に合わせてリファレンス系ドキュメントを更新 |
 | `/tpl-tools:test-perspective` | `docs/test-perspectives/` の TPL の作成・更新・deprecate（tpl-tools plugin） |
 
-karasu 専用の skill（`/svg-icon`, `/update-examples`, `/coderabbit-converge`）は `.claude/skills/` 配下にローカル定義されている（plugin 化対象外）。
+karasu のリポジトリで使う skill は `.claude/skills/` 配下にあり、plugin を入れなくても読み込まれる。ただし、上の 2 つの plugin や `engineering@anthropic-plugin-directory` の skill（`/engineering:code-review` など）を途中で呼ぶものがあるので、この 3 つは入れておく（どれも `.claude/settings.json` の `enabledPlugins` に載っている）:
+
+| Skill | 用途 |
+|---|---|
+| `/impl`, `/local-review`, `/verify` | 実装・ローカルレビュー・検証のセッションを、Issue か PR の番号を渡して始める |
+| `/branch-review` | ブランチの差分か過去の PR のレビュー |
+| `/coderabbit-converge` | High の PR の CodeRabbit のラウンド |
+| `/pr-verify` | マージ前の PR の確認 |
+| `/gh-stack` | stacked PR の操作（`github/gh-stack` の skill のコピー） |
+| `/update-examples` | `examples/` の編集と同梱モジュールの再生成 |
+| `/svg-icon` | SVG アイコンの作成 |
+| `/demo-video` | 機能のデモ動画の収録 |
+| `/karasu-author` | 対話での `.krs` モデルの作成 |
+| `/reverse-architecture` | リポジトリからの `.krs` モデルの書き起こし |
+
+`/karasu-author` と `/reverse-architecture` の実体は `packages/skills/skills/` にあり（`.claude/skills/` からは symlink）、`karasu` plugin としても公開している。ほかは plugin にしていない。
 
 ### Sibling repo の clone（`adr-tools`, `tpl-tools`, `hane` 等）
 

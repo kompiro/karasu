@@ -164,9 +164,9 @@ karasu は C4 Model、Structurizr、Mermaid から着想を得ています。
 ## プロジェクトの位置づけ
 
 karasu は個人の学習プロジェクトで、SLA なしのベストエフォートでメンテナンスしています。
-`.krs` / `.krs.style` 言語仕様は v1.0 で後方互換性を維持します。
+`.krs` / `.krs.style` 言語仕様は v2.0 で、v2.x の間は後方互換性を維持します。
 TypeScript API は v0.x で、マイナーリリース間に変更される可能性があります。
-言語の互換性については [ADR-1314](docs/adr/1314-krs-spec-v1-freeze.md) を参照してください。
+言語の互換性については [ADR-1314](docs/adr/1314-krs-spec-v1-freeze.md) を、v2.0 については [ADR-2677](docs/adr/2677-language-v2-act.md) を参照してください。
 
 ## コントリビュート、セキュリティ、ライセンス
 

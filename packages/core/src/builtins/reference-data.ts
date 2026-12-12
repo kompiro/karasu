@@ -909,7 +909,7 @@ export const SYNTAX_SECTIONS: SyntaxByView = {
       code: `A ->  B "label"   // sync (solid arrow)
 A --> B "label"   // async (dashed arrow)
 A ->  B "label" #criticalWrite   // optional edge id (#<id>) — targetable via edge#<id> in .krs.style
-// omitting #<id> → canonical id = <from><arrow><to>  (e.g. A->B / A-->B)
+// omitting #<id> → canonical id = <from><arrow><to>  (e.g. A->B / A-->B; quoted if not one identifier: "a b"->c)
 
 // property block: only when there is more than a label to write.
 // Tags and #<id> stay outside it; karasu fmt folds a label-only block

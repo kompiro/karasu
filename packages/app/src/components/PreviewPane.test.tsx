@@ -239,6 +239,9 @@ describe("PreviewPane", () => {
       // parent re-render for an unrelated reason hands down. Neither of the
       // highlight effect's dependencies changes, so it does not run again,
       // and the class survives only if the diagram was not re-injected.
+      // This is the behaviour, not the fix: react-dom 19.3 compares the string
+      // before assigning `innerHTML`, so it also passes with the memo in
+      // `InjectedHtml` removed. `InjectedHtml.test.tsx` covers the memo (#3806).
       rerender(<PreviewPane {...baseProps()} svg={svg} highlightedNodeId="svc" />);
 
       const after = container.querySelector("[data-node-id='svc']");

@@ -18,7 +18,7 @@ assumptions:
   - "file: docs/roadmap.md"
   - "file: docs/spec/syntax.md"
   - "file: docs/spec/diagnostics.md"
-  - "grep: README.md :: v1.0"
+  - "grep: README.md :: 1314-krs-spec-v1-freeze\\.md"
 ---
 
 # ADR-1314: .krs / .krs.style を v1.0 として凍結する（ハイブリッド版管理）

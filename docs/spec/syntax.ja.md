@@ -1035,13 +1035,25 @@ broadcast であり沈黙する。同一ファイル内の同 id `system` ブロ
 
 末尾に `#<id>` を付けると、エッジに著者定義の安定した識別子を与えられる。`.krs.style` のリゾルバが `edge#<id>` セレクタで指せるようになる。
 
-```krs fragment
-ECommerce -> Payment "決済を処理する" #criticalWrite
-WebApp --> Bff #liveStream
-A -> B [important] #namedEdge
+```krs
+system Shop {
+  service ECommerce
+  service Payment
+  service WebApp
+  service Bff
+  service A
+  service B
+  service "a b"
+  service c
+
+  ECommerce -> Payment "決済を処理する" #criticalWrite
+  WebApp --> Bff #liveStream
+  A -> B [important] #namedEdge
+  "a b" -> c   // #<id> なし。計算 id は "a b"->c
+}
 ```
 
-`#<id>` トークンは任意ラベルとタグの後ろに置く。エッジ id はプロジェクト内で一意でなければならず、重複は `duplicate-edge-id` エラーになる。`#<id>` を省略すると、エッジは計算 canonical id `<from><arrow><to>`（同期は `->`、非同期は `-->`）にフォールバックする。同じ計算 base を共有する 2 つのエッジでどちらにも `#<id>` が無い場合は `ambiguous-edge-base` 警告が出て、エッジ単位のスタイルセレクタはどちらにも一致しなくなる。
+`#<id>` トークンは任意ラベルとタグの後ろに置く。エッジ id はプロジェクト内で一意でなければならず、重複は `duplicate-edge-id` エラーになる。`#<id>` を省略すると、エッジは計算 canonical id `<from><arrow><to>`（同期は `->`、非同期は `-->`）にフォールバックする。識別子 1 つで書けない端点は、この id の中で文字列リテラルになる。`"a b" -> c` の id は `"a b"->c` で、セレクタは `edge#a b->c` ではなく `edge#"a b"->c` と書く。正確な規則は [識別子 1 つで書けない端点](style.ja.md#識別子-1-つで書けない端点) を参照。同じ計算 base を共有する 2 つのエッジでどちらにも `#<id>` が無い場合は `ambiguous-edge-base` 警告が出て、エッジ単位のスタイルセレクタはどちらにも一致しなくなる。
 
 同じサフィックスは `usecase` ブロックの `resource` 行にも付けられ、合成された usecase→resource エッジに id を与えられる:
 

@@ -135,9 +135,8 @@ const KRS_DECLARATION_RE = new RegExp(
 
 /**
  * An edge line (`ECommerce -> Payment "Process payment" #criticalWrite`). A
- * fence can be pure `.krs` without declaring anything — `docs/spec/syntax.md`
- * demonstrates the edge-id suffix that way — so declarations alone are not
- * enough to recognize one.
+ * fence can be pure `.krs` without declaring anything, only edges, so
+ * declarations alone are not enough to recognize one.
  */
 const KRS_EDGE_RE = new RegExp(String.raw`^${ID}\s+(->|-->)\s+${ID}(\s|$)`);
 
