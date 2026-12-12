@@ -233,12 +233,16 @@ node scripts/review/tier.ts classify --closes <N>   # PR を作る前。一致�
 - **PR の差分の外への指摘は、文面だけの小さなずれならこの PR で直し、それ以外は直さずに Issue にする。** 差分の外か
   どうかは、指摘された行が PR の差分の hunk に含まれるかで決める（`node scripts/review/tier.ts in-diff <path> <line>`）。
   CodeRabbit の「Outside diff range」はこの判定に使わない。場所を判定できない指摘は PR の範囲として扱う
-  - この PR で直すのは、次の 3 つをすべて満たすとき。PR の目的と関係が無くてもよく、Issue は起こさない。対応は
-    `fixed in <sha>` と書く
-    - 直すのが文書・コードのコメント・テストの名前だけで、コードの動作、利用者に出る文字列、テストが検査する内容、
-      記録済みの決定（coderabbit-rounds.md「人間に確認する指摘の判定」）のどれも変わらない
+  - この PR で直すのは、次の 4 つをすべて満たすとき。PR の目的と関係が無くてもよく、Issue は起こさない。記録の対応は
+    `fixed in <sha>` とし、場所の後に ` (outside diff)` を付ける
+    - 直すのが文書かコードのコメントの文面だけで、コードの動作、利用者に出る文字列、AT の確認内容とチェックの状態、
+      手順・規則・スキルが読み手に求める行動、記録済みの決定（coderabbit-rounds.md「人間に確認する指摘の判定」）の
+      どれも変わらない
+    - 直すファイルに ADR（`docs/adr/**`）と Design Doc（`docs/design/**`）が入っていない。ADR の本文は書き換えず、
+      Design Doc は、Design の段階でない PR が変えると裏付けに使えなくなる（上の「High の PR で人間が読むもの」）
     - 同じ記述の写しも含めて、差分の外で直す行が PR 全体で 50 行以内に収まる（追加と削除の合計。生成物は数えない）
-    - 直しても PR の段階が上がらない（`node scripts/review/tier.ts classify`）
+    - 直す前と後で PR の段階が上がらない（`node scripts/review/tier.ts classify`。段階を `--closes <N>` を付けて
+      判定した PR は、同じ指定で比べる）
   - Issue にするときは、重複を検索してから起こし、指摘にはその Issue へのリンクを返して閉じる
 
 #### ローカルレビューの記録
