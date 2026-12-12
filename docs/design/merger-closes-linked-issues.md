@@ -119,15 +119,17 @@ merge の次に、`issues: write` の `GITHUB_TOKEN` を持つ job を置く。`
 順序を守る。1 が済むまで 2 の PR をマージしない。
 
 1. **kompiro**: App `low-pr-merger` の設定で Repository permissions の Issues を Read and write にし、`kompiro/karasu` への install で新しい権限を承認する。既存の workflow は求める権限を名指ししているので、merger の動きは 2 が入るまで変わらない（鍵でできることは、承認した時点で増える）。
-2. 実装 PR:
+2. 実装 PR（`Refs #4028`。3 の確認が残るので、Issue はまだ閉じない）:
    - `low-pr-merger.yml` の merge job のトークンに `permission-issues: write` を足し、理由（#4028）をコメントに書く
    - `low-pr-merger-triggers.test.ts` で、トークンが求める権限が `contents`・`pull-requests`・`issues` の 3 つちょうどであることを固定する
    - `await-low-merge-flow.ts` の `merged-by-merger` に `openIssues: string[] | null` を足す。`closingIssuesReferences` のうちまだ open のものを `owner/repo#N` の形で入れる。別の repo の Issue も外さない（App は `kompiro/karasu` にしか入っていないので、閉じない）。マージの直後は GitHub が閉じる前のことがあるので、open があれば 1 回だけ待って読み直す
    - 読めなければ `null` とし、空とは分ける（TPL-2786）。読み取りの失敗を外へ投げない。投げると待ちのループが読み直しを続け、マージ済みの PR が `timeout` になる。`outcome` は `merged-by-merger` のままにする
    - `.claude/rules/adr.md` を上の文面のとおりにする
    - TPL-3673 のチェックリストに「人の操作に付いてくる動作（Issue の自動クローズなど）が、その名義の権限でも起きるか。起きなければ黙って失敗しないか」を `[judgment]` の項目として足す
-3. 本番での確認（[#4034](https://github.com/kompiro/karasu/issues/4034)）: 2 の後、`Closes` を持つ Low の PR を merger が初めてマージしたとき、Issue が閉じ、`openIssues` が空であることを見る。`Closes` を持つ Low の PR は 23 本に 1 本しか無かったので、先に現れなければ 4 の PR に `Closes #4034` を書いて確かめる。閉じなければ案 2 に移る。
-4. ADR 昇格: `docs/adr/4028-merger-closes-linked-issues.md` とし、本 Design Doc は同じ PR で削除する。ADR-3673 は supersede せず、App の権限だけを改めたと書く。ADR-3673 は frontmatter だけを変え、`related_to` に ADR-4028 を足し、App の権限を書いた `assumptions` の行に Issues を足す。
+3. 本番での確認: 2 の後、`Closes` を持つ Low の PR を merger が初めてマージしたとき、Issue が閉じ、`openIssues` が空であることを見る。`Closes` を持つ Low の PR は 23 本に 1 本しか無かったので、先に現れなければ 4 の PR の `Closes #4028` がこの確認になる。
+4. ADR 昇格（`Closes #4028`）: `docs/adr/4028-merger-closes-linked-issues.md` とし、本 Design Doc は同じ PR で削除する。ADR-3673 は supersede せず、App の権限だけを改めたと書く。ADR-3673 は frontmatter だけを変え、`related_to` に ADR-4028 を足し、App の権限を書いた `assumptions` の行に Issues を足す。
+
+4 の PR で確かめる場合は、ADR に「本番での確認はこの ADR の PR で行う」と書き、閉じなかったときの行き先として案 2 の内容も残す（Design Doc は消えているため）。閉じなければ #4028 は open のまま残るので、そこで案 2 を進め、ADR-4028 は新しい ADR で supersede する。
 
 受け入れテスト（AT）は作らない。変わるのは開発の運用だけで、vitest と上の 3 で確かめる。
 
