@@ -1,7 +1,7 @@
 ---
 name: verify
 description: >
-  Start the verification session for Issue N, named verify-<N>, which waits for impl-<N> to send
+  Start the verification session for Issue or PR N, named verify-<N>, which waits for impl-<N> to send
   `ready-for-verify` by a cross-session message and then runs /pr-verify on that PR, handing fixes
   back to impl-<N> instead of giving kompiro a request to relay. kompiro types it in a new session
   as `/verify <N>`; a UserPromptSubmit hook names the session.
@@ -10,7 +10,8 @@ disable-model-invocation: true
 
 # 検証セッション（`verify-<N>`）
 
-kompiro が新しいセッションで `/verify <N>` を打つと始まる。`N` は作業の起点の Issue 番号。番号が無ければ聞く。
+kompiro が新しいセッションで `/verify <N>` を打つと始まる。`N` は作業の起点の Issue か PR の番号で、`impl-<N>` と同じ番号を
+使う。PR がすでにあるときは PR の番号で始めてよい。番号が無ければ聞く。
 
 ## 到達状態
 

@@ -70,7 +70,8 @@ kompiro への文章は日本語で書き、em dash（—）は使わない（�
 
 1. `ListAgents` の 1 行目で、このセッションの名前が `verify-<N>`（`N` は数字）である（deferred なら `ToolSearch` の
    `select:ListAgents,SendMessage` で読み込む）。kompiro がこのセッションで `/pr-verify` を直接打ったときも同じ
-2. PR 本文に `Closes #<N>` か `Refs #<N>` があり、`#<N>` の直後が数字でない（`N` が 3920 なら `#39201` は数えない）
+2. PR が `N` に紐付く: PR の番号が `N` であるか、PR 本文に `Closes #<N>` か `Refs #<N>` があり、`#<N>` の直後が数字でない
+   （`N` が 3920 なら `#39201` は数えない）
 3. 一覧に `impl-<N>` の行がちょうど 1 つある
 4. PR がマージされていない（6b の 3 でマージ済みの PR に変更が選ばれたときの追いかけの PR は、新しい PR なので
    この往復に入れない）
