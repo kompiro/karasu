@@ -9,6 +9,7 @@ overrides:
   brace-expansion@2: ^2.1.7
   brace-expansion@5: ^5.0.12
   cross-spawn: ^7.1.0
+  css-what@7: ^8.1.0
   diff: ^8.0.3
   dompurify: ^3.5.0
   esbuild: ^0.28.1
@@ -16,8 +17,9 @@ overrides:
   glob@13: ^14.0.6
   js-yaml@4: ^4.3.2
   launch-editor: ^2.14.2
-  minimatch@9: ^11.0.8
-  minimatch@10: ^11.0.8
+  minimatch@9: ^11.0.10
+  minimatch@10: ^11.0.10
+  minimatch@11: ^11.0.10
   nanoid: ^3.3.18
   postcss: ^8.5.18
   postcss-nested@6: ^7.0.2
@@ -3248,10 +3250,6 @@ packages:
   boundary@2.0.0:
     resolution: {integrity: sha512-rJKn5ooC9u8q13IMCrW0RSp31pxBCHE3y9V/tp3TdWSLf8Em3p6Di4NBpfzbJge9YjjFEsD0RtFEjtvHL5VyEA==}
 
-  brace-expansion@5.1.0:
-    resolution: {integrity: sha512-aa11Dv491GKnYqxaul3aRJ0szew7yMJMfZPnqD44NjGrZXoj62l41OEDDpdpC4eE2P88vBFfLuSyRhpG91NUvg==}
-    engines: {node: 20 || >=22}
-
   brace-expansion@5.1.2:
     resolution: {integrity: sha512-ELhY3JEerIBbhgW+rh0/8glkZAaMqn1x3BAvp3yTULSEGozMK/5PT6WTdBgsdvJqwwmv7MAQNOydfYbvK1Vgfw==}
     engines: {node: 20 || >=22}
@@ -3485,9 +3483,9 @@ packages:
     resolution: {integrity: sha512-X7sjQzceUhu1u7Y/ylrRZFU2FS6LRiFVp6rKLPg23y3x3c3DOKAwuXGDp+PAGjh6CSnCjYeAul8pcT8bAl+lSA==}
     engines: {node: ^10 || ^12.20.0 || ^14.13.0 || >=15.0.0}
 
-  css-what@7.0.0:
-    resolution: {integrity: sha512-wD5oz5xibMOPHzy13CyGmogB3phdvcDaB5t0W/Nr5Z2O/agcB8YwOz6e2Lsp10pNDzBoDO9nVa3RGs/2BttpHQ==}
-    engines: {node: '>= 6'}
+  css-what@8.1.0:
+    resolution: {integrity: sha512-P7VMq265N8+Qgb8o6dPpyGgq4oPa8kLaLKOadQva5Tk+JwPALXRh9TIqN3U4moxXJIUFrMFbgqg9D54FuWpGgQ==}
+    engines: {node: '>=20.19.0'}
 
   csso@5.0.5:
     resolution: {integrity: sha512-0LrrStPOdJj+SPCCrGhzryycLjwcgUSHBtxNA8aIDxf0GLsRh1cKYhB00Gd1lDOS4yGH69+SNn13+TWbVHETFQ==}
@@ -4666,10 +4664,6 @@ packages:
 
   minimatch@11.0.10:
     resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
-    engines: {node: 20 || >=22}
-
-  minimatch@11.0.9:
-    resolution: {integrity: sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==}
     engines: {node: 20 || >=22}
 
   minimist@1.2.8:
@@ -8068,7 +8062,7 @@ snapshots:
       '@typescript-eslint/types': 8.59.1
       '@typescript-eslint/visitor-keys': 8.59.1
       debug: 4.4.3(supports-color@10.2.2)
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@5.9.3)
@@ -8202,7 +8196,7 @@ snapshots:
       chokidar: 5.0.0
       enhanced-resolve: 5.24.5
       glob: 14.0.6
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       mocha: 11.8.0
       supports-color: 10.2.2
       yargs: 18.1.0
@@ -8275,7 +8269,7 @@ snapshots:
       jsonc-parser: 3.3.1
       marked: 18.2.1
       mime: 1.6.0
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       parse5: 8.1.1
       proper-lockfile: 4.1.2
       read: 1.0.7
@@ -8306,7 +8300,7 @@ snapshots:
       jsonc-parser: 3.3.1
       marked: 18.2.1
       mime: 1.6.0
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       parse5: 8.1.1
       proper-lockfile: 4.1.2
       read: 1.0.7
@@ -8535,10 +8529,6 @@ snapshots:
 
   boundary@2.0.0: {}
 
-  brace-expansion@5.1.0:
-    dependencies:
-      balanced-match: 4.0.4
-
   brace-expansion@5.1.2:
     dependencies:
       balanced-match: 4.0.4
@@ -8743,7 +8733,7 @@ snapshots:
   css-select@6.0.0:
     dependencies:
       boolbase: 1.0.0
-      css-what: 7.0.0
+      css-what: 8.1.0
       domhandler: 5.0.3
       domutils: 3.2.2
       nth-check: 2.1.1
@@ -8760,7 +8750,7 @@ snapshots:
       mdn-data: 2.27.1
       source-map-js: 1.2.2
 
-  css-what@7.0.0: {}
+  css-what@8.1.0: {}
 
   csso@5.0.5:
     dependencies:
@@ -9223,7 +9213,7 @@ snapshots:
 
   glob@14.0.6:
     dependencies:
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       minipass: 7.1.3
       path-scurry: 3.0.0
 
@@ -9580,7 +9570,7 @@ snapshots:
       decimal.js: 10.6.0
       html-encoding-sniffer: 7.0.0
       is-potential-custom-element-name: 1.0.1
-      lru-cache: 11.5.3
+      lru-cache: 11.5.4
       parse5: 8.1.1
       parse5-parser-stream: 8.1.1
       saxes: 6.0.0
@@ -10108,11 +10098,6 @@ snapshots:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.1.2
 
-  minimatch@11.0.9:
-    dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.0
-      brace-expansion: 5.1.0
-
   minimist@1.2.8: {}
 
   minipass@7.1.3: {}
@@ -10130,7 +10115,7 @@ snapshots:
       is-path-inside: 3.0.3
       js-yaml: 4.3.2
       log-symbols: 4.1.0
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       ms: 2.1.3
       picocolors: 1.1.1
       serialize-javascript: 7.1.4
@@ -10152,7 +10137,7 @@ snapshots:
       is-path-inside: 4.0.0
       is-unicode-supported: 0.1.0
       js-yaml: 5.4.3
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       ms: 2.1.3
       picocolors: 1.1.1
       serialize-javascript: 7.1.4
@@ -11053,7 +11038,7 @@ snapshots:
       commander: 11.1.0
       css-select: 6.0.0
       css-tree: 3.2.1
-      css-what: 7.0.0
+      css-what: 8.1.0
       csso: 5.0.5
       picocolors: 1.1.1
       sax: 1.6.1
@@ -11074,7 +11059,7 @@ snapshots:
     dependencies:
       '@istanbuljs/schema': 0.1.6
       glob: 14.0.6
-      minimatch: 11.0.9
+      minimatch: 11.0.10
 
   textextensions@6.11.0:
     dependencies:
@@ -11412,7 +11397,7 @@ snapshots:
 
   vscode-languageclient@12.0.0:
     dependencies:
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       semver: 7.8.6
       vscode-languageserver-protocol: 3.18.7
       vscode-languageserver-textdocument: 1.0.16
