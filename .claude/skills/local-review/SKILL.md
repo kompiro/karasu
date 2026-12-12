@@ -1,7 +1,7 @@
 ---
 name: local-review
 description: >
-  Start the local review session for Issue N, named review-<N>, which runs process steps 8 and 9
+  Start the local review session for Issue or PR N, named review-<N>, which runs process steps 8 and 9
   (a fresh /engineering:code-review subagent per round, then one CodeRabbit CLI run) when impl-<N>
   asks by a cross-session message, and sends the findings back. kompiro types it in a new session as
   `/local-review <N>`; a UserPromptSubmit hook names the session. (Not `/review`, which is an alias
@@ -11,8 +11,8 @@ disable-model-invocation: true
 
 # レビューセッション（`review-<N>`）
 
-kompiro が新しいセッションで `/local-review <N>` を打つと始まる。`N` は作業の起点の Issue 番号。番号が無ければ
-聞く。このセッションは `impl-<N>` に頼まれたローカルレビュー（`docs/process.md` 手順 8・9）だけを行う。
+kompiro が新しいセッションで `/local-review <N>` を打つと始まる。`N` は作業の起点の Issue か PR の番号で、`impl-<N>` と
+同じ番号を使う。番号が無ければ聞く。このセッションは `impl-<N>` に頼まれたローカルレビュー（`docs/process.md` 手順 8・9）だけを行う。
 
 ## 到達状態
 
