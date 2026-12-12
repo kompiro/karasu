@@ -31,7 +31,7 @@ tpl-tools が marketplace に載る前に `kompiro-hane` を追加していた�
 | `/hane:sync-docs` | コード現状に合わせてリファレンス系ドキュメントを更新 |
 | `/tpl-tools:test-perspective` | `docs/test-perspectives/` の TPL の作成・更新・deprecate（tpl-tools plugin） |
 
-karasu のリポジトリで使う skill は `.claude/skills/` 配下にあり、plugin を入れなくても使える:
+karasu のリポジトリで使う skill は `.claude/skills/` 配下にあり、plugin を入れなくても読み込まれる。ただし `/impl` は hane の `/hane:start-dev` を、`/local-review` と `/coderabbit-converge` は engineering plugin の `/engineering:code-review` を呼ぶので、その plugin が要る:
 
 | Skill | 用途 |
 |---|---|

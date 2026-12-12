@@ -1125,6 +1125,7 @@ the `.krs.style` resolver can target with the `edge#<id>` selector.
 ECommerce -> Payment "Process payment" #criticalWrite
 WebApp --> Bff #liveStream
 A -> B [important] #namedEdge
+"a b" -> c   // no #<id>: the computed id is "a b"->c
 ```
 
 The `#<id>` token comes after the optional label and tags. Edge ids must

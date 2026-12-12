@@ -38,7 +38,7 @@ const bundle = buildAllViewsSvg(source);
 console.log(bundle.svg);
 ```
 
-`compile(source)` parses and resolves a single `.krs` document; `compileProject(...)` resolves a multi-file project through a `FileSystemProvider`. Diagnostics are returned as structured, language-neutral data — render them to text with `@karasu-tools/i18n` (`renderDiagnostic` / `renderWarning`).
+`compile(source)` parses and resolves a single `.krs` document; `compileProject(...)` resolves a multi-file project through a `FileSystemProvider`. Diagnostics are returned as structured, language-neutral data: a `code` and its `params`, plus a `severity` and, when known, a source range. This package does not turn them into message text.
 
 ## Documentation
 

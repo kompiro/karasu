@@ -52,7 +52,7 @@
 | **言語**（`.krs` / `.krs.style`） | 構文・診断 register | 言語 v2.0 | 後方互換。追加は minor（言語 v2.x）、破壊は次の major でのみ | [ADR-1314](adr/1314-krs-spec-v1-freeze.md)（版のセマンティクス）/ [ADR-2677](adr/2677-language-v2-act.md)（v2.0） |
 | **CLI**（`karasu`） | コマンド UX・配布物 | 0.x（npm） | npm semver（0.x = 安定約束なし。floor 0.6.0 — #1774） | `docs/release.md` |
 | **TS API**（`@karasu-tools/core`） | ライブラリ API | 0.x（npm） | **明示的に約束なし**（minor で変わりうる） | [ADR-1314](adr/1314-krs-spec-v1-freeze.md) 非スコープ節 |
-| **VS Code 拡張**（`karasu-vscode`） | Marketplace 配布 | 0.x | 別ケイデンス（changesets bump、公開は手動） | [ADR-1758](adr/1758-vscode-changeset-versioning.md) |
+| **VS Code 拡張**（`karasu-vscode`） | Marketplace 配布 | 0.x | changesets bump。公開は自動（stable はリリーストレイン、pre-release は週次） | [ADR-1758](adr/1758-vscode-changeset-versioning.md)（版）/ [ADR-2922](adr/2922-monthly-release-train.md)（stable）/ [ADR-2940](adr/2940-vscode-pre-release-channel.md)（pre-release） |
 
 - **言語版の公開機構**: core の `KRS_LANGUAGE_VERSION` 定数 + `karasu --version` の 2 行表示
   （パッケージ版 + 言語版）+ spec docs 冒頭の明記 + drift ガード —
