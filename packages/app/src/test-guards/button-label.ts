@@ -49,12 +49,12 @@ export const BUTTON_LABEL_EXEMPTIONS: readonly { selector: string; reason: strin
   {
     selector: ".node-detail-close",
     reason:
-      "The × in the corner of the node and edge detail panels; labelled by aria-label. Whether corner close buttons need text is open (TPL-1399 item 3 is left unmarked until that is decided).",
+      "The × in the corner of the node and edge detail panels; labelled by aria-label. A corner × may stay icon-only by decision (https://github.com/kompiro/karasu/pull/3833#issuecomment-6919618256, .claude/rules/app-ui.md).",
   },
   {
     selector: ".facet-overview-close",
     reason:
-      "The × in the corner of the facet overview panel; same open question as .node-detail-close.",
+      "The × in the corner of the facet overview panel; allowed by the same decision as .node-detail-close.",
   },
 ];
 
