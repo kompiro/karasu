@@ -230,10 +230,16 @@ node scripts/review/tier.ts classify --closes <N>   # PR を作る前。一致�
 - **Critical / Major は必ず対応する。** 対応は直すことに限らない。指摘が誤っていれば理由を返して却下する
 - **Minor / Trivial は直すかどうかを決めてよい。** 同じ push で直せるなら直す。直さないなら理由を書いて閉じ、
   議論を続けない
-- **PR の差分の外への指摘は直さず、Issue にする。** 判定は、指摘された行が PR の差分の hunk に含まれるかどうか
-  （`node scripts/review/tier.ts in-diff <path> <line>`）。CodeRabbit の「Outside diff range」はこの判定に使わない。
-  場所を判定できない指摘は PR の範囲として扱う。重複を検索してから Issue を起こし、指摘にはその Issue へのリンクを
-  返して閉じる
+- **PR の差分の外への指摘は、文面だけの小さなずれならこの PR で直し、それ以外は直さずに Issue にする。** 差分の外か
+  どうかは、指摘された行が PR の差分の hunk に含まれるかで決める（`node scripts/review/tier.ts in-diff <path> <line>`）。
+  CodeRabbit の「Outside diff range」はこの判定に使わない。場所を判定できない指摘は PR の範囲として扱う
+  - この PR で直すのは、次の 3 つをすべて満たすとき。PR の目的と関係が無くてもよく、Issue は起こさない。対応は
+    `fixed in <sha>` と書く
+    - 直すのが文書・コードのコメント・テストの名前だけで、コードの動作、利用者に出る文字列、テストが検査する内容、
+      記録済みの決定（coderabbit-rounds.md「人間に確認する指摘の判定」）のどれも変わらない
+    - 同じ記述の写しも含めて、差分の外で直す行が PR 全体で 50 行以内に収まる（追加と削除の合計。生成物は数えない）
+    - 直しても PR の段階が上がらない（`node scripts/review/tier.ts classify`）
+  - Issue にするときは、重複を検索してから起こし、指摘にはその Issue へのリンクを返して閉じる
 
 #### ローカルレビューの記録
 
