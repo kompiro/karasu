@@ -10,6 +10,7 @@
 // Run it in the background from the repository's checkout: it returns when the PR
 // merged or the session has something to do, up to 3 hours. `--once` reads the PR
 // once and reports `timeout` with the current verdict when nothing is decided yet.
+// A merged PR whose Issues are still open is read again after 30 seconds either way.
 //
 // stdout is one JSON line: { outcome, pr, head, waitedMin, ... }. The outcomes and
 // their fields are the `Outcome` type in `await-low-merge-flow.ts`.

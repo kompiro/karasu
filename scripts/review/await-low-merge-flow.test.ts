@@ -104,10 +104,9 @@ describe("awaitLowMerge: a merged PR", () => {
 
 describe("awaitLowMerge: the Issues a merged PR closes (#4028)", () => {
   it("gives GitHub a moment to close them before calling them open", async () => {
-    const { deps } = fake({
-      pulls: [merged()],
-      closing: [closing(issue(3681, "OPEN")), closing(issue(3681, "CLOSED"))],
-    });
+    const { deps } = fake({ pulls: [merged()] });
+    const closedAt = deps.now() + OPTS.closeMs;
+    deps.closingIssues = () => closing(issue(3681, deps.now() < closedAt ? "OPEN" : "CLOSED"));
     expect(await awaitLowMerge(deps, 7, OPTS)).toMatchObject({
       outcome: "merged-by-merger",
       openIssues: [],
