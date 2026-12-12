@@ -68,17 +68,29 @@ export function pointsOf(e: LayoutEdge): Point[] {
 }
 
 /**
+ * Whether a cross-system edge that names `id` lands on card `n`. The root
+ * canvas draws a system's direct children only, so a target deeper than that
+ * (`Shop.Checkout.Payment`) keeps its spelling on the edge and lands on the
+ * card of the child it lives inside (`Shop.Checkout`, #2577).
+ */
+export function isDeepTargetOf(n: LayoutNode, id: string): boolean {
+  return n.path?.length === 2 && id.startsWith(`${n.path.join(".")}.`);
+}
+
+/**
  * A card by the id an edge endpoint names. Deploy keys its Map by that id
  * (`<container>::<unit>`); the multi-system root keys it by (system, id) and
  * keeps the bare id on the card (#2917), so fall back to a search by `id`, and
  * then by dotted path, which is how a cross-system edge names a card in
- * another system (`PaymentGateway.PaymentService`).
+ * another system (`PaymentGateway.PaymentService`), or the card a deeper
+ * target is drawn on ({@link isDeepTargetOf}).
  */
 export function nodeOf(res: LayoutResult, id: string): LayoutNode | undefined {
   return (
     res.nodes.get(id) ??
     [...res.nodes.values()].find((n) => n.id === id) ??
-    [...res.nodes.values()].find((n) => n.path?.join(".") === id)
+    [...res.nodes.values()].find((n) => n.path?.join(".") === id) ??
+    [...res.nodes.values()].find((n) => isDeepTargetOf(n, id))
   );
 }
 
