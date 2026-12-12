@@ -107,7 +107,7 @@ radius with Tailwind utilities:
 1. Import `Button` from `@/components/ui/button`.
 2. Pick the variant: persistent action → `actionable`; contextual → omit
    (defaults to `ghost`).
-3. Include an icon + text label.
+3. Include an icon + text label (the exceptions are in the Label rule).
 4. If it toggles state, drive the look with `aria-pressed`, not a class.
 5. Per-button tweaks (border radius, extra width) go through `className`
    — `cn()` inside `Button` merges them.

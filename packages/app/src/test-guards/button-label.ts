@@ -45,7 +45,7 @@ export const BUTTON_LABEL_EXEMPTIONS: readonly { selector: string; reason: strin
   {
     selector: ".krs-expand-control",
     reason:
-      "The ⊕/⊖ expand control the core renderer draws on a service card inside the diagram SVG; labelled by aria-label, no room for text on the card.",
+      "The ⊕/⊖ expand control the core renderer draws on a service card inside the diagram SVG: no room for text on the card. It has no accessible name yet (#4027).",
   },
   {
     selector: ".node-detail-close",
