@@ -1121,11 +1121,13 @@ All of these diagnostics are catalogued in the
 A trailing `#<id>` gives an edge a stable, author-defined identifier that
 the `.krs.style` resolver can target with the `edge#<id>` selector.
 
-```krs fragment
-ECommerce -> Payment "Process payment" #criticalWrite
-WebApp --> Bff #liveStream
-A -> B [important] #namedEdge
-"a b" -> c   // no #<id>: the computed id is "a b"->c
+```krs
+system Shop {
+  ECommerce -> Payment "Process payment" #criticalWrite
+  WebApp --> Bff #liveStream
+  A -> B [important] #namedEdge
+  "a b" -> c   // no #<id>: the computed id is "a b"->c
+}
 ```
 
 The `#<id>` token comes after the optional label and tags. Edge ids must
