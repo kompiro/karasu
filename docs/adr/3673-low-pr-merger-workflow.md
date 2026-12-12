@@ -14,6 +14,7 @@ related_to:
   - ADR-2331
   - ADR-1370
   - ADR-3620
+  - ADR-3240
 scope:
   packages: []
   concerns: [ci, security]
@@ -133,8 +134,8 @@ PR の段階は機械が決めていた（ADR-3286 の `scripts/review/tier.ts`�
 - **鍵が 1 つ増える。** 漏れたときに届く範囲は Low に限らない。範囲は設定と workflow からの推論で、試してはいない
   - Contents と Pull requests の write があれば、workflow 以外のファイルを commit して PR を開き、required check が通ればマージできる（approval は 0）
   - たとえば `deploy.yml` は、repo のコードをビルドする job で `CLOUDFLARE_API_TOKEN` を受け取るので、この secret にも届く
-  - `CLOUDFLARE_API_TOKEN` には、`spike/**` への push で動く `spike-preview.yml` などからマージなしでも届く。マージすれば、`nest-deploy.yml` の `CLOUDFLARE_NEST_API_TOKEN` と、`main` の先端から毎週作る VS Code 拡張の pre-release（`vscode-release.yml`）にも届く
-  - kompiro は、`deploy.yml` までの範囲を示した設計 PR（#3676）をマージして App を作った。`spike/**`・nest・pre-release の範囲は昇格のときに気づいたもので、受け入れずに狭めると決めた（[#4022](https://github.com/kompiro/karasu/issues/4022)）
+  - `CLOUDFLARE_API_TOKEN` には、`spike/**` への push で動く `spike-preview.yml` などからマージなしでも届く。マージすれば、`nest-deploy.yml` の `CLOUDFLARE_NEST_API_TOKEN` と、VS Code 拡張の公開にも届く。公開は、`main` の先端から毎週作る pre-release と、版を上げて `CHANGELOG.md` を変えた push で `release.yml` が出す stable の両方で、どちらも承認を挟まない。npm は stage までしか進まず、公開に kompiro の承認が要る（ADR-3240）
+  - kompiro は、`deploy.yml` までの範囲を示した設計 PR（#3676）をマージして App を作った。`spike/**`・nest・pre-release の範囲は昇格のときに気づいたもので、受け入れずに狭めると決めた（[#4022](https://github.com/kompiro/karasu/issues/4022)）。stable の公開はその判断の後に見つけ、同じ Issue に足した
 - **条件 4 は、書き込み権限を持つ人が check の結果を偽ることまでは防がない。** 同じ repo のブランチの workflow は `checks: write` を要求して、別の commit に check run を作れるという前提を置いている（試してはいない）。ruleset の required check も同じ前提で動いているので、本決定で弱くなるわけではない
 - **auto mode の分類器の確認が 1 つ減る。** Claude が Low の差分で PR を作れば、誰も読まずに `main` に入る。経路は以前の auto-merge と同じだが、拒否されて止まる機会が無くなった。この経路の幅は `tier.ts` の Low の規則で決まるので、**Low の範囲を広げるときはこの点を評価し直す**
 - **保証するのは条件で、変更の品質ではない。** ローカルレビューの記録は自己申告のままで、確かめるのは形式と鮮度だけである（ADR-3286）
@@ -161,9 +162,9 @@ PR の段階は機械が決めていた（ADR-3286 の `scripts/review/tier.ts`�
 
 - **判定（#3694）**: Low の PR 5 本で、merger の判定と期待が一致した。`GITHUB_TOKEN` で ruleset の required check を読めた
 - **マージ（#3698）**: `workflow_run` と `schedule` のどちらの run も environment に入れた。App のマージで push の workflow が起動し、ブランチは `delete_branch_on_merge` で消えた。approval は求められず、`.github/workflows/**` を変えた `main` を取り込んだ PR も、Workflows の権限なしでマージできた。commit の author は PR の作成者のままである
-- **運用の実績（2026-11-13 から 2026-12-12。本 ADR の PR を作る前の集計）**: 起点は、App の鍵を登録し直して merger が動き始めた日である。マージされた Low の PR 25 本のうち、19 本を merger が、6 本を routine（すべて再生成の PR）がマージした。merger の 19 本の作成からマージまでの中央値は 1.7 分。30 分を超えたのは 3 本で、#3845 はコンフリクト、#3885 は作成時の段階が Medium、#4011 は required check の失敗が理由だった。#3885 は、`risk: low` に付け替えた 34 秒後にマージされた
-- **失敗が run に出ること**: App の鍵の登録を誤っていたとき（2026-11-11 と 11-13 の 4 回）と、GitHub の API の応答が途中で切れたとき（2026-11-23）に、run が失敗になった
-- **本番では見ていないもの**: 30 分動きが無い PR へのコメントは、該当する PR が無く、ユニットテストだけで固定している。#3698 を閉じたコメントは draft の PR の除外も未観測としているが、実際には #3836 が draft のあいだに対象外と判定されていた（2026-11-15 の run 43723642835）
+- **運用の実績（2026-11-13 から、2026-12-12 の #4011 のマージまで）**: 起点は、App の鍵を登録し直して merger が動き始めた日である。マージされた Low の PR 25 本のうち、19 本を merger が、6 本を routine（すべて再生成の PR）がマージした。merger の 19 本の作成からマージまでの中央値は 1.7 分。30 分を超えたのは 3 本で、#3845 はコンフリクト、#3885 は作成時の段階が Medium、#4011 は required check の失敗が理由だった。#3885 は、`risk: low` に付け替えた 34 秒後にマージされた
+- **失敗が run に出ること**: App の鍵の登録を誤っていたとき（2026-11-11 と 11-13 の 5 回。うち 1 回は、登録し直した後の再実行で成功した）と、GitHub の API の応答が途中で切れたとき（2026-11-23）に、run が失敗になった
+- **本番では見ていないもの**: 30 分動きが無い PR へのコメントは、notify job を入れてからは該当する PR が無く、ユニットテストだけで固定している（30 分動きが無いという判定そのものは、入れる前の #3728 で出た）。#3698 を閉じたコメントは draft の PR の除外も未観測としているが、実際には #3836 が draft のあいだに対象外と判定されていた（2026-11-15 の run 43723642835）
 
 受け入れテスト（AT）は作らなかった。判定は vitest で固定し、実環境の確認は上の 2 つの Issue で行った。
 
