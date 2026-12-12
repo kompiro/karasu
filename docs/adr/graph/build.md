@@ -153,9 +153,13 @@ flowchart TD
     ADR_3575["ADR-3575<br/>Dependabot トリアージ 2026-11-02：npm 8 件をすべて採用し、LSP ..."]
     ADR_3586["ADR-3586<br/>Dependabot security alert 2026-11-03（@azure/msa..."]
     ADR_3751["ADR-3751<br/>Dependabot トリアージ 2026-11-09：npm 14 件を採用し、@types..."]
+    ADR_3799["ADR-3799<br/>app の Pages Functions を security 境界に数え、function..."]
     ADR_3818["ADR-3818<br/>試験導入の PR は Issue を閉じず、Design Doc は試験より前に置く"]
     ADR_3870["ADR-3870<br/>Dependabot トリアージ 2026-11-16：16 件を採用し jsdom 31 は..."]
     ADR_3915["ADR-3915<br/>Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と ..."]
+    ADR_3920["ADR-3920<br/>実装・レビュー・検証のセッションが名前で宛先を決めて直接やりとりする"]
+    ADR_3965["ADR-3965<br/>Dependabot トリアージ 2026-11-30：15 件をすべて採用し dompuri..."]
+    ADR_3977["ADR-3977<br/>Dependabot security alert 2026-12-03（minimatch ..."]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -370,9 +374,13 @@ flowchart TD
   class ADR_3575 accepted
   class ADR_3586 accepted
   class ADR_3751 accepted
+  class ADR_3799 accepted
   class ADR_3818 accepted
   class ADR_3870 accepted
   class ADR_3915 accepted
+  class ADR_3920 accepted
+  class ADR_3965 accepted
+  class ADR_3977 accepted
   class ADR_9001 accepted
   class ADR_9020 accepted
   class ADR_8 ghost

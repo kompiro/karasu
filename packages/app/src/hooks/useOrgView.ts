@@ -31,7 +31,6 @@ interface OrgViewState {
   orgWarnings: Warning[];
   nodePathIndex: Map<string, string[]>;
   organizations: OrganizationBlock[];
-  ownerIndex: Map<string, string>;
   styles: ResolvedStyles | undefined;
   /**
    * Team dependencies derived from `owns` × the logical edges (#2636). Comes
@@ -133,7 +132,6 @@ export function useOrgView(
         orgWarnings: prev.orgWarnings,
         nodePathIndex: prev.nodePathIndex,
         organizations: prev.organizations,
-        ownerIndex: prev.ownerIndex,
         styles: prev.styles,
         teamDependencies: prev.teamDependencies,
         compiledEntryPath: prev.compiledEntryPath,
@@ -145,7 +143,6 @@ export function useOrgView(
         orgWarnings: orgBase.warnings,
         nodePathIndex: orgBase.nodePathIndex,
         organizations: orgBase.organizations,
-        ownerIndex: orgBase.ownerIndex,
         styles: orgBase.styles,
         teamDependencies: orgBase.teamDependencies,
         compiledEntryPath: entryPath,
@@ -167,7 +164,6 @@ export function useOrgView(
       orgWarnings: [],
       nodePathIndex: new Map(),
       organizations: [],
-      ownerIndex: new Map(),
       styles: undefined,
       teamDependencies: EMPTY_TEAM_DEPENDENCIES,
       compiledEntryPath: null,

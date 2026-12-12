@@ -10,6 +10,24 @@ interface ResolvedCompare {
   compareFs: FileSystemProvider | null;
 }
 
+const NONE: ResolvedCompare = { compareEntryPath: null, compareFs: null };
+
+/**
+ * The resolution that needs no I/O, or `undefined` when the source is a snapshot
+ * (or pasted text) that `resolveCompareSource` has to read first.
+ */
+function resolveSync(
+  source: CompareSource | null,
+  fs: FileSystemProvider | null,
+  snapshots: SnapshotManager | null,
+  projectRoot: string | null,
+): ResolvedCompare | undefined {
+  if (!source || !fs) return NONE;
+  if (source.kind === "file") return { compareEntryPath: source.path, compareFs: fs };
+  if (!snapshots || !projectRoot) return NONE;
+  return undefined;
+}
+
 /**
  * Resolves a `CompareSource` into the shape the three diff view hooks consume.
  * Returns `{ compareEntryPath: null, compareFs: null }` while resolution is pending
@@ -21,28 +39,32 @@ export function useResolvedCompareSource(
   snapshots: SnapshotManager | null,
   projectRoot: string | null,
 ): ResolvedCompare {
-  const [resolved, setResolved] = useState<ResolvedCompare>({
-    compareEntryPath: null,
-    compareFs: null,
-  });
-
   const key = compareSourceKey(source);
+  const [resolved, setResolved] = useState<ResolvedCompare>(
+    () => resolveSync(source, fs, snapshots, projectRoot) ?? NONE,
+  );
 
+  // The cases that need no I/O are adjusted during render when the inputs
+  // change, rather than from the effect, which would render once more with the
+  // old value first. `key` captures all meaningful identity changes of `source`.
+  const [inputs, setInputs] = useState({ key, fs, snapshots, projectRoot });
+  if (
+    inputs.key !== key ||
+    inputs.fs !== fs ||
+    inputs.snapshots !== snapshots ||
+    inputs.projectRoot !== projectRoot
+  ) {
+    setInputs({ key, fs, snapshots, projectRoot });
+    const sync = resolveSync(source, fs, snapshots, projectRoot);
+    if (sync) setResolved(sync);
+  }
+
+  // `key` captures all meaningful identity changes of `source`, so the effect
+  // reruns on `key` rather than on the identity of the `source` object.
+  /* eslint-disable react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies */
   useEffect(() => {
-    if (!source || !fs) {
-      setResolved({ compareEntryPath: null, compareFs: null });
-      return;
-    }
-
-    if (source.kind === "file") {
-      setResolved({ compareEntryPath: source.path, compareFs: fs });
-      return;
-    }
-
-    if (!snapshots || !projectRoot) {
-      setResolved({ compareEntryPath: null, compareFs: null });
-      return;
-    }
+    if (!source || !fs || resolveSync(source, fs, snapshots, projectRoot)) return;
+    if (!snapshots || !projectRoot) return;
 
     let cancelled = false;
     resolveCompareSource(source, fs, snapshots, projectRoot)
@@ -52,14 +74,13 @@ export function useResolvedCompareSource(
       })
       .catch(() => {
         if (cancelled) return;
-        setResolved({ compareEntryPath: null, compareFs: null });
+        setResolved(NONE);
       });
     return () => {
       cancelled = true;
     };
-    // `key` captures all meaningful identity changes of `source`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, fs, snapshots, projectRoot]);
+  /* eslint-enable react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies */
 
   return resolved;
 }

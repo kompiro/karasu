@@ -13,12 +13,7 @@ function renderWithLocale(
   return render(
     <LocaleProvider initialLocale={initialLocale}>
       <ThemeProvider initialTheme="dark">
-        <SettingsPane
-          onApiKeyChange={() => undefined}
-          displayMode="shape"
-          onDisplayModeChange={() => undefined}
-          {...overrides}
-        />
+        <SettingsPane displayMode="shape" onDisplayModeChange={() => undefined} {...overrides} />
       </ThemeProvider>
     </LocaleProvider>,
   );
@@ -132,11 +127,6 @@ describe("SettingsPane — language selector", () => {
 
     expect(localStorage.getItem("karasu-locale")).toBe("ja");
   });
-
-  it("renders alongside the AI settings section (both localized in Phase C2)", () => {
-    renderWithLocale("ja");
-    expect(screen.getByRole("heading", { name: /AI 設定/ })).toBeTruthy();
-  });
 });
 
 describe("SettingsPane — component isolation", () => {
@@ -154,167 +144,16 @@ describe("SettingsPane — component isolation", () => {
 
     expect(select.value).toBe("ja");
   });
-
-  it("does not interact with the existing API key silent-persistence code path", () => {
-    // If anything weird were coupling these two sections, toggling locale
-    // would incidentally touch localStorage["karasu-api-key"]. Verify that
-    // doesn't happen.
-    localStorage.removeItem("karasu-api-key");
-    renderWithLocale("en");
-
-    const select = screen.getByLabelText(/Language/i) as HTMLSelectElement;
-    act(() => {
-      select.value = "ja";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-
-    expect(localStorage.getItem("karasu-api-key")).toBeNull();
-  });
 });
 
-// Phase C2 translates every remaining string in the AI settings block. The
-// check below verifies the block is locale-aware end-to-end: English when
-// the locale is 'en', Japanese when it's 'ja'. This replaces the Phase C1
-// boundary guard (which verified the block stayed untranslated).
-describe("SettingsPane — AI settings localization (Phase C2)", () => {
-  it("renders the AI section in English when locale is 'en'", () => {
+// The Chat panel and its AI settings were removed (#3978). The pane must not
+// bring back a place to type an API key.
+describe("SettingsPane — no AI settings (#3978)", () => {
+  it("has no AI section and no API key field", () => {
     const { container } = renderWithLocale("en");
-    expect(container.textContent).toContain("AI settings");
-    expect(container.textContent).toContain("About security");
-    expect(container.textContent).toContain("Claude API key");
-    expect(container.textContent).toContain("Persist across sessions");
-    expect(container.textContent).toContain("Save");
-    // Original Japanese strings should no longer appear in the English view
-    expect(container.textContent).not.toContain("AI 設定");
-    expect(container.textContent).not.toContain("セキュリティについて");
-  });
-
-  it("renders the AI section in Japanese when locale is 'ja'", () => {
-    const { container } = renderWithLocale("ja");
-    expect(container.textContent).toContain("AI 設定");
-    expect(container.textContent).toContain("セキュリティについて");
-    expect(container.textContent).toContain("Claude API キー");
-    expect(container.textContent).toContain("セッションをまたいで保存する");
-    expect(container.textContent).toContain("保存する");
-  });
-
-  it("switches the save button label to the 'saved' state after a successful save", () => {
-    renderWithLocale("en");
-    const input = screen.getByLabelText(/Claude API key/i) as HTMLInputElement;
-    act(() => {
-      input.value = "sk-ant-test";
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-
-    // Button label text varies by locale but the distinction between the two
-    // states is the emoji prefix; verify the pre-save label exists.
-    expect(screen.getByRole("button", { name: /Save/i })).toBeTruthy();
-  });
-});
-
-describe("SettingsPane — Saved indicator timer (#1539)", () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  function typeKey(value: string) {
-    // fireEvent.change goes through React's native value setter so the
-    // controlled input's value tracker actually registers the change — a bare
-    // `input.value = …; dispatchEvent("input")` is deduped by React and lost.
-    const input = screen.getByLabelText(/Claude API key/i) as HTMLInputElement;
-    act(() => {
-      fireEvent.change(input, { target: { value } });
-    });
-  }
-
-  it("reverts the Saved indicator after the 2s window", () => {
-    vi.useFakeTimers();
-    try {
-      renderWithLocale("en");
-      typeKey("sk-ant-test");
-      act(() => {
-        fireEvent.click(screen.getByRole("button", { name: /Save/i }));
-      });
-      expect(screen.getByRole("button", { name: /Saved/i })).toBeTruthy();
-      act(() => {
-        vi.advanceTimersByTime(2000);
-      });
-      expect(screen.queryByRole("button", { name: /Saved/i })).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("re-arms the timer on a second save instead of reverting early", () => {
-    vi.useFakeTimers();
-    try {
-      renderWithLocale("en");
-      typeKey("sk-ant-test");
-      const save = () =>
-        act(() => {
-          fireEvent.click(screen.getByRole("button", { name: /Save|Saved/i }));
-        });
-
-      save();
-      act(() => {
-        vi.advanceTimersByTime(1500); // first window almost elapsed
-      });
-      save(); // re-arm — must reset the countdown, not let the first timer win
-      act(() => {
-        vi.advanceTimersByTime(1500); // 1500ms since re-arm — still inside the window
-      });
-      expect(screen.getByRole("button", { name: /Saved/i })).toBeTruthy();
-      act(() => {
-        vi.advanceTimersByTime(500); // now 2000ms since re-arm
-      });
-      expect(screen.queryByRole("button", { name: /Saved/i })).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("does not throw if unmounted before the timer fires", () => {
-    vi.useFakeTimers();
-    try {
-      const { unmount } = renderWithLocale("en");
-      typeKey("sk-ant-test");
-      act(() => {
-        fireEvent.click(screen.getByRole("button", { name: /Save/i }));
-      });
-      unmount();
-      // Cleanup cleared the timer; advancing time must not call a dead setter.
-      expect(() => {
-        act(() => {
-          vi.advanceTimersByTime(2000);
-        });
-      }).not.toThrow();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-});
-
-describe("SettingsPane — IME composition anti-regression (TPL-1053)", () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  // The API-key input is a plain controlled `<input type="password">`;
-  // `setApiKey` is only invoked from its own `onChange`. Nothing rewrites
-  // the value mid-composition today, so the #1053 failure mode cannot
-  // reach this input. If a future change adds live validation (length /
-  // prefix / format normalization) that fires during composition, this
-  // assertion fires.
-  it("controlled API-key input during a simulated IME composition cycle is not rewritten", () => {
-    renderWithLocale("en");
-    const input = screen.getByLabelText(/Claude API key/i) as HTMLInputElement;
-
-    fireEvent.compositionStart(input);
-    fireEvent.change(input, { target: { value: "テスト鍵" } });
-    expect(input.value).toBe("テスト鍵");
-
-    fireEvent.compositionEnd(input);
-    expect(input.value).toBe("テスト鍵");
+    expect(container.textContent).not.toContain("AI settings");
+    expect(container.textContent).not.toContain("API key");
+    expect(container.querySelector('input[type="password"]')).toBeNull();
   });
 });
 

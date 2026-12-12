@@ -46,6 +46,25 @@ export async function blurToPreview(page: Page): Promise<void> {
     .toBe(false);
 }
 
+/**
+ * Wait until every chord pressed before this call has been handled, by
+ * opening and closing the command palette. A "this shortcut is ignored here"
+ * assertion has nothing to wait on; the palette's `mod+shift+p` fires
+ * wherever focus is (`whenTextInputFocused: "allow"`) and key events are
+ * handled in order, so once the palette is open the earlier chord has been
+ * processed. Closing it with Escape puts focus back where it was.
+ *
+ * This replaced selecting the Chat tab with `mod+shift+2`, which was the
+ * barrier until the Chat panel was removed (#3978).
+ */
+export async function flushPriorChords(page: Page): Promise<void> {
+  await pressChord(page, "Shift+P");
+  const search = page.getByRole("combobox", { name: "Search commands" });
+  await expect(search).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(search).toBeHidden();
+}
+
 /** The Monaco editor's focus target (an EditContext `role="textbox"`). */
 export function editorTextbox(page: Page) {
   return page.getByRole("textbox", { name: "Editor content" });

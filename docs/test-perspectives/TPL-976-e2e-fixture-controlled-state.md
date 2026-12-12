@@ -10,7 +10,6 @@ applicable_to:
   - "アプリが外部ホスト（Web フォント・CDN など）へ出すリクエストに、ページの load 完了が左右される E2E"
 known_consumers:
   - opfs-fixture
-  - anthropic-fixture
   - editor-fixture
   - network-fixture
 related_to:
@@ -22,7 +21,6 @@ discovered_from:
   - issue: "#1271"
   - issue: "#3249"
   - root_cause_file: "packages/e2e/fixtures/opfs.ts"
-  - root_cause_file: "packages/e2e/fixtures/anthropic.ts"
   - root_cause_file: "packages/app/src/styles/web-fonts.css"
 topic: testing
 scope:
@@ -41,7 +39,7 @@ E2E スイートが「個別実行では通るが full-run で落ちる」状態
 2. **環境変数のドリフト** — `navigator.language` / timezone / locale など runner ごとに異なる値が assertion に紛れ込む。runner から外部ホストへの通信も同じ軸の環境値で、応答の遅れがそのままテストの失敗になる
 3. **可視化されない flake** — PR-gated でしか E2E が動かないと、main にマージ後の flake 増加が誰にも見えない
 
-karasu の `opfs` fixture は `wipe()` / `seed()` を提供しているのに、72 箇所の `page.goto("/")` が fixture を経由せずブートしていた（#1006）。`anthropic` fixture は `karasu-locale=en` を pin していたが `opfs` fixture には同等の処理が無く、`navigator.language=ja` の runner で英語文字列の assertion が落ちていた（#1007）。両方とも「fixture に集約すべき責務が個別 spec に分散していた」結果。
+karasu の `opfs` fixture は `wipe()` / `seed()` を提供しているのに、72 箇所の `page.goto("/")` が fixture を経由せずブートしていた（#1006）。`anthropic` fixture（Chat の E2E 用。#3978 で撤去）は `karasu-locale=en` を pin していたが `opfs` fixture には同等の処理が無く、`navigator.language=ja` の runner で英語文字列の assertion が落ちていた（#1007）。両方とも「fixture に集約すべき責務が個別 spec に分散していた」結果。
 
 #3249 では、アプリが CSS の `@import` で Google Fonts を読んでいたため、runner からの通信が詰まった 1 回でページの `load` イベントが 15 秒を超えても発火せず、フォントと無関係なテストが `page.goto` で落ちた。外部ホストへの通信を fixture が持っていなかった（どの spec も止めていなかった）のが原因で、上の 2 件と同じ形をしている。
 
@@ -64,7 +62,7 @@ E2E テスト / 共通 fixture を追加・修正するとき、以下を確認�
 
 ## 既知の対処パターン
 
-- 既存 fixture（`anthropic.ts` の locale pin）を**テンプレートとして他 fixture にコピー**する。新しい環境変数 / 状態軸を追加するときは、すべての fixture に同期して入れる（→ TPL-219 の parallel-implementation parity と同じ思想）
+- 既存 fixture（`opfs.ts` の locale pin。#1007 で Chat 用の `anthropic` fixture に倣って足した）を**テンプレートとして他 fixture にコピー**する。新しい環境変数 / 状態軸を追加するときは、すべての fixture に同期して入れる（→ TPL-219 の parallel-implementation parity と同じ思想）
 - アプリが外部ホストへ出すリクエスト（Web フォント等）は、全 fixture の土台になる auto fixture で `context.route()` して空の応答を返す（`packages/e2e/fixtures/network.ts`、#3249）。新しい fixture は `@playwright/test` ではなくこの土台を extend する
 - `page.goto("/")` の直接利用を **lint で禁止** し、fixture 経由必須にする（migration が完了したらルール化する）
 - retry-pass を `failed` と同等に扱う集計を追加し、「retry で通ったが flake である」テストに早めに気付く
@@ -74,7 +72,6 @@ E2E テスト / 共通 fixture を追加・修正するとき、以下を確認�
 ## 関連テスト
 
 - `packages/e2e/fixtures/opfs.ts` / `opfs.smoke.spec.ts`
-- `packages/e2e/fixtures/anthropic.ts`
 - `packages/e2e/fixtures/network.ts` / `tests/fixtures/network.smoke.spec.ts` — Google Fonts へのリクエストがスタブで答えられることを確認する
 - `packages/e2e/fixtures/README.md` — fixture 利用方針
 - `scripts/ci/playwright-flaky-summary.ts` — Playwright JSON report を解析して retry-pass（flaky）テストを `::warning::` annotation と `$GITHUB_STEP_SUMMARY` の markdown 表で surface する。`e2e.yml` / `e2e-nightly.yml` の "Surface flaky retry-passes" ステップから `if: always()` で実行（gap GT13-2 / #1271）

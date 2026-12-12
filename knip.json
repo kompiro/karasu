@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@latest/schema.json",
   "treatConfigHintsAsErrors": true,
-  "ignoreBinaries": ["convert", "fc-list"],
+  "ignoreBinaries": ["convert"],
   "workspaces": {
     ".": {
       "entry": [

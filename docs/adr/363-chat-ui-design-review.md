@@ -1,7 +1,8 @@
 ---
 id: ADR-363
 title: Chat UI AI 設計レビュー — プロンプト駆動 + トリガー二系統
-status: accepted
+status: superseded
+superseded_by: ADR-3978
 date: 2026-04-22
 topic: chat-ai
 depends_on:
@@ -15,7 +16,7 @@ scope:
 # ADR-363: Chat UI AI 設計レビュー — プロンプト駆動 + トリガー二系統
 
 - **日付**: 2026-04-22
-- **ステータス**: 決定済み
+- **ステータス**: Superseded by [ADR-3978](3978-remove-chat-panel.md)（app の Chat パネルを撤去した）
 - **関連**:
   - Issue #363, Issue #362, PR #603 (Design Doc), PR #605 (実装)
   - ADR-362 (`362-chat-ui-panel.md`) — Chat UI Panel

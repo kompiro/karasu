@@ -10,8 +10,8 @@ reaches that host (#3249). The app imports its web fonts with a CSS
 `@import`, which holds the page's `load` event; a stalled request on the CI
 runner used to time out `page.goto` in whatever test happened to be booting.
 
-`opfs.ts` and `serve.ts` extend this `test`, and `anthropic.ts` extends
-`opfs.ts`, so specs pick it up through any of them. A new fixture that defines
+`opfs.ts` and `serve.ts` extend this `test`, so specs pick it up through
+either of them. A new fixture that defines
 its own `test` extends `./network.js`, not `@playwright/test`.
 `tests/fixtures/network.smoke.spec.ts` checks the stub answers the request.
 
@@ -230,12 +230,15 @@ is not offered: it follows the OS and is exercised through
   "skip"` (the default) only fire then.
 - `focusEditor(page)` focuses the Monaco textbox and waits for it;
   `editorTextbox(page)` is that locator.
+- `flushPriorChords(page)` opens the command palette, waits for it, and
+  closes it with Escape.
 
 A "this shortcut is ignored in the editor" assertion has nothing to wait on.
-Instead of a sleep, follow the ignored chord with one that fires inside the
-editor (`pressChord(page, "Shift+2")` selects Chat) and wait for that. Key
-events are handled in order, so once Chat is selected the ignored chord has
-already been processed (AT-1411 / 1422 / 1423 / 1458).
+Instead of a sleep, follow the ignored chord with `flushPriorChords(page)`.
+The palette's chord fires inside the editor too, and key events are handled
+in order, so once the palette has opened the ignored chord has already been
+processed (AT-1411 / 1422 / 1423 / 1458 / 1462). Until the Chat panel was
+removed (#3978), selecting the Chat tab with `Shift+2` played this part.
 
 ## `drill.ts` — drilling through rendered nodes
 
@@ -387,101 +390,6 @@ Used by the share / permalink specs (AT-1783, AT-1801, AT-1827, AT-1958).
   URL under test) and a current page with the same path and query as `url`
   (sharing from `/projects/<id>` yields `/projects/<id>#s=…`). Use it instead
   of `opfs.gotoApp(url)` for any URL a Share produced.
-
-## `anthropic.ts` — Anthropic transport mock
-
-Intercepts `POST https://api.anthropic.com/v1/messages` (the only endpoint
-`useChatSession` hits via `@anthropic-ai/sdk`) and serves scripted
-responses, so the BYOK Chat UI can be driven deterministically without a
-real API key. The fixture extends `opfs`, so a single test composes both
-filesystem seeding and API-key seeding.
-
-Design rationale: [ADR-864](../../../docs/adr/864-chat-anthropic-mock-fixture.md) (its design doc was folded into the ADR).
-
-### Quick start
-
-```ts
-import { test, expect } from "../fixtures/anthropic";
-
-test("chat round-trip", async ({ page, opfs, anthropic }) => {
-  await opfs.seed({
-    projects: [{ id: "demo", name: "Demo", files: { "index.krs": 'system "X" {}\n' } }],
-    lastProjectId: "demo",
-  });
-  await anthropic.seedApiKey("sk-ant-test-fake");
-  await anthropic.scriptTurns([{ kind: "text", text: "Hi" }]);
-  await opfs.gotoApp();
-
-  await page.getByRole("tab", { name: /Chat/ }).click();
-  // ... drive the chat input, assert the AI response shows up
-});
-```
-
-### API
-
-| Method                          | Purpose                                                                       |
-| ------------------------------- | ----------------------------------------------------------------------------- |
-| `anthropic.scriptTurns(turns)`  | FIFO queue of responses for upcoming `messages.create` calls.                 |
-| `anthropic.respondWithError(e)` | Serve `{status: 401 \| 429 \| 500}` to every request until reset (sticky).    |
-| `anthropic.requests`            | Captured request bodies in arrival order — assert tool definitions, etc.      |
-| `anthropic.seedApiKey(key, o)`  | Write the BYOK key + persist setting and (by default) pin `karasu-locale=en`. |
-| `anthropic.clearApiKey()`       | Remove the key from both storages (AC-4 / AC-5).                              |
-
-### Scripted turn shapes
-
-```ts
-// Text reply.
-{ kind: "text", text: "Done.", stopReason?: "end_turn" }
-
-// Tool-use reply. The SDK then issues a follow-up request carrying
-// `tool_result`, which consumes the next entry from the queue.
-{ kind: "tool_use", tool: "navigate_view", input: { path: ["sys-id"] }, precedingText?: "..." }
-{ kind: "tool_use", tool: "apply_krs_patch", input: { operation: "...", description: "...", ... } }
-```
-
-When the queue runs dry while the app is still calling, the fixture
-returns `500 fixture_exhausted` so the test fails loudly rather than
-hanging on a real network attempt.
-
-### Caveats
-
-- **Call `seedApiKey()` after `opfs.seed()`.** `opfs.seed()` wipes
-  `localStorage`, so any earlier `seedApiKey()` would be undone. Natural
-  order: `opfs.seed → seedApiKey → scriptTurns → gotoApp`. `seedApiKey`
-  also pins `karasu-locale=en` by default; pass `pinLocale: null` to opt
-  out (e.g. when explicitly verifying Japanese UI).
-- **Errors are sticky** rather than one-shot. The same error answers
-  every request until you call `scriptTurns(...)` or another
-  `respondWithError(...)`. This is required because `@anthropic-ai/sdk`
-  retries `429` / `5xx` by default; a one-shot mock would be hidden by
-  the retry.
-- **The 401/429/500 body shape mirrors the real Anthropic API** so
-  `@anthropic-ai/sdk` still produces `APIError` instances and
-  `useChatSession/errors.ts` keeps classifying them correctly.
-
-## `chat.ts` — Chat UI choreography
-
-Shared by AT-0050 and `anthropic-fixture.smoke.spec.ts` so the two specs'
-boot/send choreography and error-expectation table can't drift apart.
-
-- `bootChat(opfs, anthropic, options)` — seeds OPFS (`projects` /
-  `lastProjectId`), then either `anthropic.seedApiKey(options.apiKey ??
-  "sk-ant-test-fake")` or, when `options.apiKey` is `null`,
-  `anthropic.clearApiKey()` (the ApiKeySetup / no-key boot path), then
-  `opfs.gotoApp()`.
-- `sendChatMessage(page, text)` — opens the Chat tab, fills the message
-  input, and sends it via `ControlOrMeta+Enter`. Returns the input
-  `Locator` so callers that keep asserting on it (`toHaveValue("")`,
-  `toBeDisabled()`) don't have to re-locate it.
-- `CHAT_ERROR_CASES` — the 401/429/500 error-expectation table (status,
-  expected inline-error text, expected/hidden action button), consumed by
-  both specs' `for` loops.
-
-AT-0050 and the smoke spec both run their Chat UI tests against the same
-Vite preview origin; AT-0050 additionally runs `serial` due to prior OPFS
-flake (see the comment at the top of that spec) — this fixture only
-extracts the driving choreography, it does not restructure either
-`describe` block.
 
 ## `preview-pane.ts` — diagram pane structural fence
 

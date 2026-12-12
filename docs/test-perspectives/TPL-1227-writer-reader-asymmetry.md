@@ -13,7 +13,6 @@ known_consumers:
   - view-extract
   - derived-edges
   - renderer
-  - chat-panel
 related_to:
   - TPL-510
   - TPL-1223

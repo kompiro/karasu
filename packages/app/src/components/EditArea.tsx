@@ -16,7 +16,7 @@ interface EditAreaProps {
   /**
    * The editor pane (`<EditPane />`), composed by the host. EditArea only owns
    * the sidebar / activity-bar / resize chrome and renders this in the main
-   * column — it does not thread editor or chat props (#1545).
+   * column — it does not thread editor props (#1545).
    */
   editorContent: ReactNode;
 }

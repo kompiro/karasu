@@ -41,7 +41,7 @@ export function MemoryModeApp({ initialKrs, initialStyle }: MemoryModeAppProps =
       selectFileWithContent(MEMORY_FILE_PATH, seed);
       dispatch({ type: "SET_LOADING", loading: false });
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, []);
 
   return <AppShell entryPath={MEMORY_FILE_PATH} />;

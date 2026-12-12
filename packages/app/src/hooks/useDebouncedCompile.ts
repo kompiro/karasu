@@ -155,7 +155,9 @@ export function useDebouncedCompile<TState>(
   const lastResultFingerprint = useRef<string | null>(null);
   const hadErrors = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const recompileCounter = useRef(0);
+  // Bumped by `recompile()`: a dependency of the compile effect, so a bump
+  // restarts it with the same inputs.
+  const [recompileTick, setRecompileTick] = useState(0);
 
   // Latest closures, read inside the debounced callback.
   const compileRef = useLatestRef(compile);
@@ -163,11 +165,10 @@ export function useDebouncedCompile<TState>(
   const onErrorRef = useLatestRef(onError);
 
   const recompile = useCallback(() => {
-    recompileCounter.current++;
-    setState((prev) => ({ ...prev }));
+    setRecompileTick((tick) => tick + 1);
   }, []);
 
-  /* eslint-disable react-hooks/exhaustive-deps */
+  /* eslint-disable react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies */
   useEffect(() => {
     if (!active) return;
 
@@ -215,8 +216,8 @@ export function useDebouncedCompile<TState>(
       cancelled = true;
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [...deps, recompileCounter.current]);
-  /* eslint-enable react-hooks/exhaustive-deps */
+  }, [...deps, recompileTick]);
+  /* eslint-enable react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies */
 
   return { ...state, recompile };
 }

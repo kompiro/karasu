@@ -2,8 +2,7 @@
 //
 // An `organization` block declares `team`s, and each team `owns` the services
 // (or domains) it is responsible for. karasu derives a 1:1 owner index from
-// this — a service card shows its owning team, and organizational queries in
-// the AI chat ("who owns Billing?") resolve through it.
+// this — a service card shows its owning team ("who owns Billing?").
 //
 // This ownership is also the first grouping axis of the system view's
 // "Group by" mode (#1858): with `groupBy: "team"` the renderer stacks each

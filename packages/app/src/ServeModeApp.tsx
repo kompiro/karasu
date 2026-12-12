@@ -156,7 +156,7 @@ export function ServeModeApp() {
       entryPathRef.current = path;
       requestRefresh();
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, []);
 
   // SSE によるリアルタイム更新。どのファイルの変更でも取り直す（import 先や .krs.style も）

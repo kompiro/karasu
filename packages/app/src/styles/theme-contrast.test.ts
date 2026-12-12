@@ -117,7 +117,7 @@ function badgeBackgrounds(theme: "dark" | "light"): string[] {
  *                       picker inside a dialog (`--bg-raised` / `--bg-overlay`)
  *   `--error-dim`       context menu (`--bg-raised`), preview error state
  *                       (`--bg-base`), project selector (`--bg-void`)
- *   `--warning-bg`      settings pane and chat pane, both on the body
+ *   `--warning-bg`      the restore-failed banner (`App.tsx`), on the body
  *                       (`--bg-base`)
  *   `--diff-banner-*`   the diff banner, a direct child of the app shell
  *                       (`--bg-base`)
@@ -135,9 +135,7 @@ const TINTED_PAIRS: { fg: string; tint: string; over: string[]; under?: string[]
   { fg: "text-link-hover", tint: "accent-dim", over: ["bg-surface"] },
   { fg: "text-primary", tint: "accent-dim", over: ["bg-raised", "bg-overlay"] },
   { fg: "error", tint: "error-dim", over: ["bg-void", "bg-base", "bg-raised"] },
-  { fg: "text-secondary", tint: "warning-bg", over: ["bg-base"] },
-  { fg: "warning", tint: "warning-bg", over: ["bg-base"] },
-  { fg: "text-link", tint: "warning-bg", over: ["bg-base"] },
+  { fg: "text-primary", tint: "warning-bg", over: ["bg-base"] },
   { fg: "text-primary", tint: "diff-banner-bg", over: ["bg-base"] },
   { fg: "diff-color-removed", tint: "diff-banner-bg", over: ["bg-base"] },
   { fg: "diff-color-added", tint: "diff-banner-bg", over: ["bg-base"] },

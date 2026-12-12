@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   branchFromIssueBody,
   bumpedPackages,
   composeCommitSubject,
   composeTrainIssueBody,
+  main,
   marketplaceStatus,
   npmTrainState,
+  releaseTagDecision,
   shouldDepart,
 } from "./train.mts";
 
@@ -126,6 +128,35 @@ describe("marketplaceStatus", () => {
   it("is absent for a new version", () => {
     expect(marketplaceStatus(show, "0.4.0")).toBe("absent");
     expect(marketplaceStatus({}, "0.4.0")).toBe("absent");
+  });
+});
+
+describe("releaseTagDecision", () => {
+  // Attempt 2 of the 2026-11-29 train re-published 0.6.0 because `vsce show`
+  // still did not list it eight minutes after attempt 1 tagged it (#3944).
+  it("treats the tag on the build commit as published, without asking the Marketplace", () => {
+    expect(releaseTagDecision("abc", "abc")).toBe("published");
+  });
+
+  it("falls back to `vsce show` when the tag is missing or on another commit", () => {
+    expect(releaseTagDecision(null, "abc")).toBe("check-marketplace");
+    // karasu-vscode@0.1.2 points at a commit other than the one that set 0.1.2.
+    expect(releaseTagDecision("other", "abc")).toBe("check-marketplace");
+  });
+
+  it("refuses to decide without the build commit", () => {
+    expect(() => releaseTagDecision("abc", "")).toThrow(/build commit/);
+  });
+
+  it("reads an empty --tag-target from the workflow as a missing tag", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      main(["release-tag", "--tag-target", "", "--commit", "abc"]);
+      main(["release-tag", "--tag-target", "abc", "--commit", "abc"]);
+      expect(log.mock.calls).toEqual([["check-marketplace"], ["published"]]);
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 

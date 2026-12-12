@@ -74,7 +74,6 @@ Issue 本文は「`->` を含む id は quote なしで書ける」としてい�
 | 読み取り（canvas への射影） | `layout-grouping.ts` の `projectPathIndexOntoCanvas`                                                                   | prefix を `startsWith` で外し、残りに `.` があれば捨てる |
 | 読み取り（owner 解決）      | `layout.ts` の `canvasOwnerOf` / `frameOwnerOf`、`ghost-layout.ts`、`compile.ts:816`、`compile-diff.ts` の `diffKeyOf` | `nodePathKey`                                            |
 | 読み取り（team 依存）       | `team-dependency-extract.ts` の `resolveOwners` / structural overlap、`unowned` map                                    | `nodePathKey`                                            |
-| 読み取り（app）             | `packages/app/src/hooks/useChatSession/prompt.ts` の `serializeNode`                                                   | `path.join(".")`                                         |
 
 `projectPathIndexOntoCanvas` は、prefix を外した残りに `.` を含むキーを「別の深さのエントリ」として捨てる。`system Shop { service "a.b" {} }` では索引のキーが `Shop.a.b` になり、`Shop` の canvas では prefix `Shop.` を外した残り `a.b` が `.` を含むので、このノードは team / boundary の grouping から黙って外れる。Issue に無い、同じ原因の 4 つ目の症状である（コードから確定。root canvas のトップレベル dotted id が同じ経路を通るかは、root ビューが system frame ごとに membership を解決するため未確認）。
 
@@ -135,7 +134,7 @@ Issue 本文は「`->` を含む id は quote なしで書ける」としてい�
 
 **デメリット**
 
-- すべてのモデルでキーが JSON になる。`data-owned-service-button` の値、app の `prompt.ts`、diff キーを直書きしたテストがすべて変わる。docstring が却下理由に挙げた「dotted の慣習を壊す」がそのまま当てはまる。ADR-2714 も同じ理由でコンテナ id に JSON を採らなかった
+- すべてのモデルでキーが JSON になる。`data-owned-service-button` の値、diff キーを直書きしたテストがすべて変わる。docstring が却下理由に挙げた「dotted の慣習を壊す」がそのまま当てはまる。ADR-2714 も同じ理由でコンテナ id に JSON を採らなかった
 
 #### 案C: 衝突を観測したときだけ引用符で囲む
 
@@ -208,7 +207,6 @@ team id が `#`・`"`・`\` を含むときだけリテラル形で囲めば inj
    - `layout.ts` の `canvasOwnerOf` / `frameOwnerOf`、`ghost-layout.ts` の owner 解決（`layoutNodes` のキーは `nodePathKey` のまま）、`compile.ts:816`、`compile-diff.ts` の `diffKeyOf`
    - `projectPathIndexOntoCanvas` はキーを `parseNodePathRefId` で segments に戻し、`scopePath` と segment 単位で比べて、長さが `scopePath.length + 1` のものだけを残す
    - `team-dependency-extract.ts` の `resolveOwners`、structural overlap の lookup、`unowned` map のキー、`couldBeOwned` の path 比較。出力の `path` / `fromPath` / `toPath` / `insidePath` も同じ形にして、`"Shop.Api"` と `Shop.Api` を読み分けられるようにする
-   - app の `prompt.ts` は `path.join(".")` をやめて core の `nodePathRefId` を使う（core の index から export されていなければ足す）
    - `nodePathKey` の docstring から索引の話を外し、「text 専用。identity には `nodePathRefId` か `nodePathIdentityKey`」に書き換える
 2. **owns ボタン**: `org-renderer.ts` / `org-tree-renderer.ts` の属性値と表示テキストを `nodePathRefId(ref)` にする（表示は `→ Shop.Api` と `→ "Shop.Api"` になり、作者の書いた形に近くなる）。`org-view-diff.ts` の `ownsEdgeKey` と `diffOwns` の集合も同じキーにする
 3. **app の遷移**: `handleOwnedServiceClick` は属性値を `parseNodePathRefId` で segments に戻す。highlight の id は最後の segment、遷移先は `nodePathIndex.get(最後の segment)` が segments を接尾辞として満たすとき（`nodePathMatchesSuffix`。core の index から export されていなければ足す）だけ使う。bare id 1 つの参照は今と同じ動きになり、`owns Shop.Api` は勝者が `Shop.Api` のとき新たに遷移できる
