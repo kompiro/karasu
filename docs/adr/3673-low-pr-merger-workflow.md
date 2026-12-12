@@ -44,7 +44,7 @@ assumptions:
   - [ADR-3286](3286-risk-based-review-tiers.md)（リスク段階）、[ADR-3504](3504-low-adr-pr-without-draft.md)（Low の ADR の PR は draft を経ずに作る）、[ADR-3416](3416-regenerate-adr-index-daily-pr.md)（毎日の再生成の PR）。**どれも accepted のまま、一部を本 ADR が変える**（下の「既存の ADR で変わる部分」）
   - [ADR-3342](3342-ready-gate-local-review.md)（CLI レビューが済むまで ready と create を拒否するゲート。変えない）、[ADR-2331](2331-adr-automerge-scope.md)（人を通さないマージは差分の性質で判定する）、[ADR-1370](1370-release-flow-actions-driven.md)（Actions の PR 作成は OFF のまま）、[ADR-3620](3620-promotion-swap-sibling-link-and-label.md)（昇格の PR が Low になる条件）
   - 関連 TPL: [TPL-3673](../test-perspectives/TPL-3673-privileged-workflow-treats-pr-as-data.md)（設計 PR で起こした）、[TPL-3286](../test-perspectives/TPL-3286-merge-eligibility-judged-on-final-diff.md)、[TPL-2658](../test-perspectives/TPL-2658-agent-write-scope-is-declared-not-prompted.md)、[TPL-2786](../test-perspectives/TPL-2786-guard-failure-must-fail-the-run.md)、[TPL-2643](../test-perspectives/TPL-2643-skip-reports-success-without-running.md)、[TPL-1725](../test-perspectives/TPL-1725-gated-test-suite-detection-gap.md)
-  - 残る作業: [#3364](https://github.com/kompiro/karasu/issues/3364)（`Review tier` を required にする）
+  - 残る作業: [#3364](https://github.com/kompiro/karasu/issues/3364)（`Review tier` を required にする）、[#4022](https://github.com/kompiro/karasu/issues/4022)（書き込み権限から届く deploy の secret を狭める）
 
 ## 背景
 
@@ -93,12 +93,12 @@ PR の段階は機械が決めていた（ADR-3286 の `scripts/review/tier.ts`�
 - **起動**: required check か `Review tier` を出す workflow の完了（`workflow_run`）と、保険の 10 分ごとの cron。手動の `workflow_dispatch` もあり、これだけは `main` 以外のブランチを選んで起動できるが、鍵は environment の制限で使えない見込みである（dispatch では試していない）。イベントの中身は読まず、どの起動でも open な Low の PR をすべて読み直す。対象の workflow の一覧に漏れが無いことは `scripts/ci/low-pr-merger-triggers.test.ts` が見る。パスの filter は付けない（TPL-1725）
 - **judge**: 読み取りだけの `GITHUB_TOKEN`。`main` を checkout し、PR の head は git の object として fetch するだけで、展開も install も実行もしない（TPL-3673）
 - **merge**: App の鍵を持つ唯一の job。repo のコードを checkout せず、状態・ラベル・head を読み直してから、REST に `sha` を付けてマージする。判定の後に push があれば GitHub が拒否する。マージに失敗したら PR をもう一度読み、head・状態・ラベルのどれかが変わっていれば次の run に任せ、変わっていなければ run を失敗にする
-- **notify**: 鍵なし。PR が書いた文は使わず、理由コードから決まった文面でコメントする。同じ head と理由には 1 回だけ
+- **notify**: 鍵なし。`main` を checkout してスクリプトを動かす。PR が書いた文は使わず、理由コードから決まった文面でコメントする。同じ head と理由には 1 回だけ
 - **report**: judge・merge・notify のどれかが終わらなかったか、結論の出なかった PR があれば、run を失敗にする
 
 ### 鍵
 
-- App の鍵は、`main` からしか使えない environment `low-pr-merger` にだけ置く。repository secret は同じ repo のブランチの `pull_request` の workflow から読めるので使わない。ブランチの workflow が `pull_request` でも `push` でもこの制限に拒否されることは、spike（#3678）で確かめた
+- App の鍵は、`main` からしか使えない environment `low-pr-merger` にだけ置く。repository secret は同じ repo のブランチの `pull_request` の workflow から読めるので使わない。ブランチの workflow が `pull_request` でも `push` でも拒否されることは、同じく `main` に絞った environment `github-pages` を使う spike（#3678）で確かめた
 - App の権限は Contents と Pull requests の write だけで、Workflows は渡さない。install 先は `kompiro/karasu` だけにする。App は非公開で、`gh api /apps/low-pr-merger` では読めないので、権限は App の設定画面で確かめる。environment の制限は次のコマンドで確かめる（`main` だけが出る）
 
   ```
@@ -122,7 +122,7 @@ PR の段階は機械が決めていた（ADR-3286 の `scripts/review/tier.ts`�
 
 ## 理由
 
-- **マージがセッションに依存しなくなる。** PR を作った後にセッションが終わっても、条件がそろえばマージされる。auto mode の分類器に拒否されうる操作も、手順から無くなる
+- **マージがセッションに依存しなくなる。** PR を作った後にセッションが終わっても、条件がそろえばマージされる。auto mode の分類器に拒否されることのあったマージの操作も、手順から無くなる
 - **判定した差分だけがマージされる。** 判定とマージが同じ SHA を指すので、間に push が入れば失敗する（TPL-3286）
 - **段階と記録の判定（条件 3）を、PR が書き換えられない。** 判定のコードも workflow も `main` のものを使うので、`Review tier` が required でないこと（#3364）にも、PR 側のファイルで動くことにも左右されない。条件 4 には下の「代償」の限界がある
 - **鍵を足す代わりに、届く経路を 1 つの job に絞った。** 鍵を持つ job は repo のコードを実行しない。トークンは run ごとに作られ 1 時間で切れる
@@ -130,14 +130,15 @@ PR の段階は機械が決めていた（ADR-3286 の `scripts/review/tier.ts`�
 
 ### 代償
 
-- **鍵が 1 つ増える。** 漏れたときに届く範囲は Low に限らない。次は設定からの推論で、試してはいない
+- **鍵が 1 つ増える。** 漏れたときに届く範囲は Low に限らない。範囲は設定と workflow からの推論で、試してはいない
   - Contents と Pull requests の write があれば、workflow 以外のファイルを commit して PR を開き、required check が通ればマージできる（approval は 0）
-  - たとえば `deploy.yml` は、repo のコードをビルドする job で `CLOUDFLARE_API_TOKEN` を受け取るので、この secret にも届く。ここまでを示した設計 PR（#3676）を kompiro がマージし、App を作った
-  - 昇格のときに気づいた範囲: `CLOUDFLARE_API_TOKEN` には、`spike/**` への push で動く `spike-preview.yml` などからマージなしでも届く。マージすれば、`nest-deploy.yml` の `CLOUDFLARE_NEST_API_TOKEN` と、`main` の先端から毎週作る VS Code 拡張の pre-release（`vscode-release.yml`）にも届く
+  - たとえば `deploy.yml` は、repo のコードをビルドする job で `CLOUDFLARE_API_TOKEN` を受け取るので、この secret にも届く
+  - `CLOUDFLARE_API_TOKEN` には、`spike/**` への push で動く `spike-preview.yml` などからマージなしでも届く。マージすれば、`nest-deploy.yml` の `CLOUDFLARE_NEST_API_TOKEN` と、`main` の先端から毎週作る VS Code 拡張の pre-release（`vscode-release.yml`）にも届く
+  - kompiro は、`deploy.yml` までの範囲を示した設計 PR（#3676）をマージして App を作った。`spike/**`・nest・pre-release の範囲は昇格のときに気づいたもので、受け入れずに狭めると決めた（[#4022](https://github.com/kompiro/karasu/issues/4022)）
 - **条件 4 は、書き込み権限を持つ人が check の結果を偽ることまでは防がない。** 同じ repo のブランチの workflow は `checks: write` を要求して、別の commit に check run を作れるという前提を置いている（試してはいない）。ruleset の required check も同じ前提で動いているので、本決定で弱くなるわけではない
 - **auto mode の分類器の確認が 1 つ減る。** Claude が Low の差分で PR を作れば、誰も読まずに `main` に入る。経路は以前の auto-merge と同じだが、拒否されて止まる機会が無くなった。この経路の幅は `tier.ts` の Low の規則で決まるので、**Low の範囲を広げるときはこの点を評価し直す**
 - **保証するのは条件で、変更の品質ではない。** ローカルレビューの記録は自己申告のままで、確かめるのは形式と鮮度だけである（ADR-3286）
-- **`gh pr merge --squash` の直接のマージは閉じていない。** `Review tier` が required でないあいだは、条件 3 を通らずにマージできる。止めているのは手順と auto mode の分類器で、ruleset で止めるのは #3364 の役目である
+- **`gh pr merge --squash` の直接のマージは閉じていない。** `Review tier` が required でないあいだは、条件 3 を通らずにマージできる。止めているのは手順と auto mode の分類器で、ruleset で止めるのは #3364 の役目である。ただし #3363 を取りやめたので、#3364 の後も、`review-tier.yml` を書き換えて check を通した PR の直接のマージは ruleset では止まらない。そこは手順と kompiro の確認に頼る
 
 ## 却下した案
 
@@ -160,9 +161,9 @@ PR の段階は機械が決めていた（ADR-3286 の `scripts/review/tier.ts`�
 
 - **判定（#3694）**: Low の PR 5 本で、merger の判定と期待が一致した。`GITHUB_TOKEN` で ruleset の required check を読めた
 - **マージ（#3698）**: `workflow_run` と `schedule` のどちらの run も environment に入れた。App のマージで push の workflow が起動し、ブランチは `delete_branch_on_merge` で消えた。approval は求められず、`.github/workflows/**` を変えた `main` を取り込んだ PR も、Workflows の権限なしでマージできた。commit の author は PR の作成者のままである
-- **運用の実績（2026-11-13 から 2026-12-12）**: 起点は、App の鍵を登録し直して merger が動き始めた日である。マージされた Low の PR 25 本のうち、19 本を merger が、6 本を routine（すべて再生成の PR）がマージした。merger の 19 本の作成からマージまでの中央値は 1.7 分。30 分を超えたのは 3 本で、#3845 はコンフリクト、#3885 は作成時の段階が Medium、#4011 は required check の失敗が理由だった。#3885 は、`risk: low` に付け替えた 34 秒後にマージされた
+- **運用の実績（2026-11-13 から 2026-12-12。本 ADR の PR を作る前の集計）**: 起点は、App の鍵を登録し直して merger が動き始めた日である。マージされた Low の PR 25 本のうち、19 本を merger が、6 本を routine（すべて再生成の PR）がマージした。merger の 19 本の作成からマージまでの中央値は 1.7 分。30 分を超えたのは 3 本で、#3845 はコンフリクト、#3885 は作成時の段階が Medium、#4011 は required check の失敗が理由だった。#3885 は、`risk: low` に付け替えた 34 秒後にマージされた
 - **失敗が run に出ること**: App の鍵の登録を誤っていたとき（2026-11-11 と 11-13 の 4 回）と、GitHub の API の応答が途中で切れたとき（2026-11-23）に、run が失敗になった
-- **本番では見ていないもの**: 確認の期間に該当する PR が無かった draft の PR の除外と、30 分動きが無い PR へのコメントは、ユニットテストだけで固定している（kompiro の了承で #3698 を閉じた）
+- **本番では見ていないもの**: 30 分動きが無い PR へのコメントは、該当する PR が無く、ユニットテストだけで固定している。#3698 を閉じたコメントは draft の PR の除外も未観測としているが、実際には #3836 が draft のあいだに対象外と判定されていた（2026-11-15 の run 43723642835）
 
 受け入れテスト（AT）は作らなかった。判定は vitest で固定し、実環境の確認は上の 2 つの Issue で行った。
 
@@ -173,3 +174,4 @@ PR の段階は機械が決めていた（ADR-3286 の `scripts/review/tier.ts`�
 - **コミットを足す前の `--disable-auto`**: Design Doc は要らなくなるとしていたが、`allow_auto_merge` を切るまでは古いセッションの auto-merge が残りうるので、#3890 では条件付きで残し、切った後の #3893 で外した
 - **`gh pr merge` を打たない指示は残した**: Design Doc は、`allow_auto_merge` を切れば `--auto` はエラーになるとしていた。実際には、すぐマージできる PR では直接マージするので、指示と理由をルールに残した（#3893）
 - **再生成の PR と #3363（スライス D）**: Design Doc は判断を後に回していた。上の「再生成の PR と #3363」のとおり、どちらも行わないと決めた
+- **notify job は `main` を checkout する**: Design Doc は checkout なしとしていた。コメントの文面を組み立てるスクリプトをテストできる形で repo に置いたためで、PR のコードは展開しない（#3696）
