@@ -3852,6 +3852,32 @@ facet pii {
       });
     });
 
+    it("merges a re-export that adds to the definition with what was added since", async () => {
+      const { child, codes } = await project({
+        "index.krs": `import "./b.krs"\nimport { Api } from "./barrel.krs"\n`,
+        "b.krs": `import "./named.krs"\nimport { Api } from "./one.krs"\nimport { S.Api.Stock } from "./extra.krs"\n`,
+        "named.krs": `system S {\n service Web {}\n Web -> Api "calls"\n}\n`,
+        "barrel.krs": `import "./one.krs"\nimport { Api.Pay } from "./top.krs"\n`,
+        "one.krs": body("One", "Bill"),
+        "top.krs": `service Api {\n domain Pay {}\n}\n`,
+        "extra.krs": extra,
+      });
+      expect(child("Api")?.children.map((c) => c.id)).toEqual(["Bill", "Stock", "Pay"]);
+      expect(codes.filter((c) => c.startsWith("duplicate"))).toEqual([]);
+    });
+
+    // 1.8 KB of input: each entry completes Api again by every same-id
+    // definition. Links from one completion to the last overflowed the stack here
+    // and, on larger input, kept every node until the heap ran out.
+    it("completes a service any number of times without building up a chain", async () => {
+      const { child } = await project({
+        "index.krs": `import { ${Array(201).fill("A").join(", ")} } from "./d.krs"\nimport { A } from "./o.krs"\nsystem S {\n  service A {}\n}\n`,
+        "d.krs": "service A {}\n".repeat(100),
+        "o.krs": `system S {\n  service A {\n    domain X {}\n  }\n}\n`,
+      });
+      expect(child("A")).toBeDefined();
+    });
+
     it("a nested domain named by path that cannot be merged is reported", async () => {
       const { codes } = await project({
         "index.krs": `import "./sh.krs"\nimport { S.Api.Stock.U } from "./e2.krs"\nimport { S.Api.Stock } from "./a.krs"\n`,

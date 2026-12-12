@@ -41,7 +41,7 @@ import {
 } from "../parser/node-path.js";
 
 import { MERGED_SPACE_REFERENCE_CODE_SET } from "./merged-space-codes.js";
-import { BlockOwnership } from "./block-ownership.js";
+import { BlockOwnership, childKey, childPositions } from "./block-ownership.js";
 import { addStyleImport, isSameEdge, topLevelHomes } from "./merge-identity.js";
 import { INFRA_UNION_FIELDS, type InfraUnionField, unionFacets } from "./infra-merge.js";
 
@@ -578,10 +578,11 @@ export class ImportResolver {
       return true;
     }
     this.mergeScopedBoundaries(target, incoming);
+    const at = childPositions(target);
     for (const child of incoming.children) {
-      const same = target.children.find((c) => c.id === child.id && c.kind === child.kind);
-      if (same === undefined) target.children.push(child);
-      else this.foldSameBlock(owner, target.children, same, child);
+      const position = at.get(childKey(child));
+      if (position === undefined) at.set(childKey(child), target.children.push(child) - 1);
+      else this.foldSameBlock(owner, target.children, target.children[position], child);
     }
     this.mergeEdges(target, incoming);
     return true;
@@ -899,18 +900,19 @@ export class ImportResolver {
             const system = this.blocks.writable(mergedFile, mergedFile.systems, held);
             // 1. スタブあり: タグ・アノテーションを保持して定義で補完する
             const stub = system.children[stubIndex] as ServiceNode;
-            const completed = this.blocks.completion(stub, service, (named) => {
-              const node = {
-                ...service,
-                tags: named.tags.length > 0 ? named.tags : service.tags,
-                annotations: named.annotations.length > 0 ? named.annotations : service.annotations,
-              };
-              // Filed where the body is defined, not where the stub named it.
-              this.inheritDeclaringFile(node, service);
-              return node;
-            });
-            // Already completed by it: what was added under it since has to stay.
-            if (this.blocks.hasBodyOf(stub, service)) {
+            const completed = {
+              ...service,
+              tags: stub.tags.length > 0 ? stub.tags : service.tags,
+              annotations: stub.annotations.length > 0 ? stub.annotations : service.annotations,
+            };
+            // Filed where the body is defined, not where the stub named it.
+            this.inheritDeclaringFile(completed, service);
+            this.blocks.recordCompletion(completed, stub, service);
+            // With its body from this definition already, what was added under it
+            // since has to stay.
+            if (this.blocks.sameRoot(stub, service)) {
+              this.foldNamedChild(mergedFile, system, stub, service);
+            } else if (this.blocks.hasBodyOf(stub, service)) {
               this.foldNamedChild(mergedFile, system, stub, completed);
             } else system.children[stubIndex] = completed;
             mergedIntoSystem = true;

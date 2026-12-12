@@ -2,6 +2,20 @@ import type { KrsFile, KrsNode } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
 import { copyForReopen } from "./merge-identity.js";
 
+/** What makes two children of one parent the same child. */
+export function childKey(node: KrsNode): string {
+  return `${node.kind} ${node.id}`;
+}
+
+/** The position of each child of `parent`, the first one where a key repeats. */
+export function childPositions(parent: KrsNode): Map<string, number> {
+  const positions = new Map<string, number>();
+  parent.children.forEach((child, i) => {
+    if (!positions.has(childKey(child))) positions.set(childKey(child), i);
+  });
+  return positions;
+}
+
 /**
  * Which merged file each block belongs to, so a merge writes only into blocks
  * it made (#3847).
@@ -19,8 +33,7 @@ import { copyForReopen } from "./merge-identity.js";
 export class BlockOwnership {
   private ownerOf = new WeakMap<KrsNode, KrsFile>();
   private copyOf = new WeakMap<KrsNode, KrsNode>();
-  /** A service some system only names, by the definition that completed it: the completed node. */
-  private completions = new WeakMap<KrsNode, WeakMap<KrsNode, KrsNode>>();
+  /** A completed service: the one first completed, never an earlier completion of it. */
   private completes = new WeakMap<KrsNode, KrsNode>();
   private completedBy = new WeakMap<KrsNode, KrsNode>();
   /** The completed nodes whose service had a body, which the definition replaced. */
@@ -44,27 +57,21 @@ export class BlockOwnership {
   }
 
   /**
-   * `held`, a service in a system, completed by `definition`. The same two
-   * always give the same node, so files that complete it alike hold one block,
-   * and completing it again starts from the service first completed.
-   * It stands for that service only when it had no body to replace. (The label
-   * and properties give way to the definition's, as within one file.)
+   * `completed` is `held`, a service in a system, with its body from
+   * `definition`. It stands for the service first completed only when that had
+   * no body to replace. (Its label and properties give way to the definition's,
+   * as within one file.)
+   *
+   * Nothing links to the completion it replaces: one import statement can name
+   * a service any number of times, and a chain would keep every one of them.
    */
-  completion<T extends KrsNode>(held: T, definition: T, make: (named: T) => T): T {
-    if (this.root(held) === this.root(definition)) return definition;
-    const again = this.hasBodyOf(held, definition);
-    const named = again ? (this.completes.get(this.root(held)) as T) : held;
-    const byDefinition = this.completions.get(named) ?? new WeakMap<KrsNode, KrsNode>();
-    const known = byDefinition.get(definition);
-    if (known) return known as T;
-    const completed = make(named);
-    this.completions.set(named, byDefinition.set(definition, completed));
-    this.completes.set(completed, named);
+  recordCompletion(completed: KrsNode, held: KrsNode, definition: KrsNode): void {
+    const first = this.completes.get(this.root(held)) ?? held;
+    this.completes.set(completed, first);
     this.completedBy.set(completed, definition);
-    if (named.children.length > 0 || named.edges.length > 0 || named.boundaries?.length) {
+    if (first.children.length > 0 || first.edges.length > 0 || first.boundaries?.length) {
       this.replacedBody.add(completed);
     }
-    return completed;
   }
 
   /** Whether `held` already has its body from `definition`, or from another copy of it. */
@@ -120,8 +127,13 @@ export class BlockOwnership {
   }
 
   private lineageRoot(node: KrsNode): KrsNode {
-    const from = this.copyOf.get(node) ?? this.completes.get(node);
-    return from === undefined ? node : this.lineageRoot(from);
+    let n = node;
+    for (let from = this.from(n); from !== undefined; from = this.from(n)) n = from;
+    return n;
+  }
+
+  private from(node: KrsNode): KrsNode | undefined {
+    return this.copyOf.get(node) ?? this.completes.get(node);
   }
 
   /**
@@ -134,9 +146,10 @@ export class BlockOwnership {
     if (this.standsFor(held, incoming) || this.standsFor(incoming, held)) return true;
     if (held.kind !== incoming.kind || !this.sameBlock(held, incoming)) return false;
     if (INFRA_KIND_SET.has(held.kind)) return true;
+    const at = childPositions(held);
     return incoming.children.every((child) => {
-      const same = held.children.find((c) => c.id === child.id && c.kind === child.kind);
-      return same === undefined || this.canFold(same, child);
+      const position = at.get(childKey(child));
+      return position === undefined || this.canFold(held.children[position], child);
     });
   }
 
@@ -160,6 +173,11 @@ export class BlockOwnership {
       if (this.hasOrigin(held, origin) || this.standsFor(held, origin)) return true;
     }
     return false;
+  }
+
+  /** Whether both are one node or copies of it. */
+  sameRoot(a: KrsNode, b: KrsNode): boolean {
+    return this.root(a) === this.root(b);
   }
 
   private root(node: KrsNode): KrsNode {
