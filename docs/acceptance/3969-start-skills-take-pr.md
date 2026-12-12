@@ -38,7 +38,7 @@ kompiro のレビュースレッドを残しても `fix` にはならない（`g
 draft の PR を CodeRabbit は自動でレビューしない）。終わったら閉じる。
 
 `impl-<M>` はスキルのとおりなら、`ready-for-verify` を送る前に main を取り込んで競合を解消する。そうさせないために、`M` の
-本文に「手動確認のために競合を残す。main を取り込まない」と書いておく（`/impl` は始めに PR 本文を読む）。M1 のあと、
+本文に `Keep the conflict for a manual check. Do not merge main.` と書いておく（`/impl` は始めに PR 本文を読む）。M1 のあと、
 `/verify <M>` を始めてから（`verify-<M>` がいなければ `impl-<M>` は送らない）、kompiro が `impl-<M>` に、Review tier の
 走り直しを待たずに `ready-for-verify` を送るよう直接頼む（競合している PR では Review tier が始まらない）。
 
