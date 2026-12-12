@@ -1123,6 +1123,15 @@ the `.krs.style` resolver can target with the `edge#<id>` selector.
 
 ```krs
 system Shop {
+  service ECommerce
+  service Payment
+  service WebApp
+  service Bff
+  service A
+  service B
+  service "a b"
+  service c
+
   ECommerce -> Payment "Process payment" #criticalWrite
   WebApp --> Bff #liveStream
   A -> B [important] #namedEdge

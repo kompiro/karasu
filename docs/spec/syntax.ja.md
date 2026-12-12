@@ -1037,6 +1037,15 @@ broadcast であり沈黙する。同一ファイル内の同 id `system` ブロ
 
 ```krs
 system Shop {
+  service ECommerce
+  service Payment
+  service WebApp
+  service Bff
+  service A
+  service B
+  service "a b"
+  service c
+
   ECommerce -> Payment "決済を処理する" #criticalWrite
   WebApp --> Bff #liveStream
   A -> B [important] #namedEdge
