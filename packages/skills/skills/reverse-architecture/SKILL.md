@@ -97,8 +97,8 @@ command parses its input as `.krs.style`, so a perfectly valid `.krs` yields a
 page of bogus "Expected LeftBrace" errors. This skill produces no `.krs.style`
 files, so `lint-style` has no role here.
 
-**The CLI does not catch everything.** Four losses in this pipeline are
-completely silent — no error, no warning, and `coverage` unaffected. They are
+**The CLI does not catch everything.** Four losses in this pipeline can pass
+with no error and no warning, and `coverage` is unaffected. They are
 listed under "Silent losses" below and each has a prescribed mechanical check.
 Budget for writing one small script; a run without it can ship a model that
 renders clean and is quietly missing relations.
@@ -323,10 +323,11 @@ subagent:
     service of disconnected islands. Direction is "depends on" — the caller
     points at the callee. A bare `<Other>` resolves anywhere in the system,
     including a domain in another service (that edge is derived up to an
-    implicit service edge on the system view). A call to an *external*
-    `service` does **not** go here: an edge from a domain to a service warns
-    `edge-endpoint-not-at-scope` and renders on no view — report it in your
-    return value and let synthesis write it at `service` scope
+    implicit service edge on the system view). Write it bare, never dotted: a
+    dotted `<Svc>.<Other>` that names nothing is dropped with no diagnostic. A
+    call to an *external* `service` does **not** go here: an edge from a domain
+    to a service warns `edge-endpoint-not-at-scope` and renders on no view —
+    report it in your return value and let synthesis write it at `service` scope
     (`Checkout -> PaymentGateway "charge"`, Phase 3 step 8).
   - **an edge's label is a verb phrase of a few words; its evidence goes in
     `description`.** The label is drawn on the canvas, so a function name, a file
@@ -558,7 +559,7 @@ footprint and makes the `coverage` numbers incomparable across domains.
 
    - **Observed** — the `<Self> -> <Other>` edges each fragment declared in
      Phase 2, plus the external-service calls the agents *reported*, which
-     land at `service` scope (`Svc -> ExternalSvc "why"`), never inside a
+     land at `service` scope (`Checkout -> PaymentGateway "charge"`), never inside a
      domain.
    - **Implied** — after step 7, every cross-domain entity relation
      `entity E { E -> D.F "…" }` says the holder's domain depends on `D`.
@@ -740,7 +741,8 @@ footprint and makes the `coverage` numbers incomparable across domains.
    | `code:facet-not-declared` | warning, exit 0 | a `facets` id no `facet` block declares — a fan-out proposal that never got decided (Phase 3 step 5) |
    | `code:contains-target-not-found` | warning, exit 0 | a `boundary` member id that does not exist; the membership is inert (Phase 3 step 10) |
    | `code:owns-target-not-found` | warning, exit 0 | a team `owns` an id that names no node, usually a Phase 1 id respelled; that ownership is missing (Phase 3 step 9) |
-   | `code:owns-target-ambiguous`, `code:contains-target-ambiguous`, `code:realizes-target-ambiguous` | warning, exit 0 | the id also names a node of another kind or depth (`params.candidates` lists them): usually an infra block or leaf that shares a `domain` or `service` id. Rename the infra side (Phase 1 step 5) |
+   | `code:owns-target-ambiguous`, `code:contains-target-ambiguous`, `code:realizes-target-ambiguous` | warning, exit 0 | the id also names a node of another kind or depth (`params.candidates` lists them): usually an infra block or leaf that shares a `domain` or `service` id. Rename the infra side (Phase 1 step 5). If the other node is not infra (an `entity`, a `usecase`), rename that node, not the domain |
+   | `code:unresolved-realizes` | warning, exit 0 | a deploy node `realizes` an id (`params.target`) that names nothing it can realize, usually a service or domain id respelled after `translate` wrote it (Phase 1 step 2) |
    | `code:unresolved-edge-endpoint` | warning, exit 0 | a domain edge naming a domain nothing declares — usually a Phase 1 id an agent respelled — or an entity relation whose bare target names nothing; the edge is dropped (Phase 3 steps 7-8) |
    | `code:edge-endpoint-not-at-scope` | warning, exit 0 | an edge from a `domain` to a `service`: move it to `service` scope (Phase 3 step 8). Or an entity relation whose bare target lives in another domain: qualify it as `DomainId.EntityId` (Phase 3 step 7). Or a qualified edge endpoint that does not start at a `system`: spell the whole path. Each renders on no view |
    | `code:cross-system-ref-unresolved` | warning, exit 0 | an edge declared directly in a `system` block whose dotted target (`params.ref`) names nothing; the edge is dropped and no node is drawn for the target, even where the message says one is. Correct the path, or declare the target |
@@ -899,8 +901,9 @@ also silent about domain edges is their **absence**: no diagnostic and no
 why Phase 3 step 8 has its own reached state.
 
 Write a small script that parses the merged `.krs` for `domain` / `entity`
-and infra declarations and every relation inside an entity block (`A -> B`,
-`A --> B`, or the sourceless `-> B`), then reports:
+and infra declarations, every relation inside an entity block and every edge
+declared directly in a domain block (`A -> B`, `A --> B`, or the sourceless
+`-> B`), then reports:
 
 - a qualified target whose last segment is not an entity of a domain matched by
   the leading segments, in the holder's own system. The leading segments may be a
@@ -908,6 +911,7 @@ and infra declarations and every relation inside an entity block (`A -> B`,
   domain's path. Offer the near-matches: the usual cause is one agent guessing
   another domain's entity id;
 - a bare target inside `entity X` that is not an entity of `X`'s own domain;
+- a dotted target on a domain edge: respell it as the bare domain id;
 - an infra block or leaf id equal to a `domain` id, or a leaf id equal to a
   `service` id;
 - an infra block, leaf or `facet` declared in the skeleton, or a `facets`
