@@ -39,8 +39,8 @@ React 17 以降、ルートに委譲される `wheel` / `touchstart` / `touchmov
 
 スクロール／ズーム／ジェスチャ系の UI を実装するとき、以下を確認する:
 
-- [ ] `wheel` / `touchstart` / `touchmove` のハンドラを React の `onWheel=` / `onTouchStart=` / `onTouchMove=`（と capture 版）に頼っていないか。JSX の属性として書くと CI の `pnpm run lint`（oxlint `react/forbid-dom-props` / `react/forbid-component-props`）が拒む。props の spread と、名前で import した `createElement` は lint を通るので、その 2 つは目で見る [guard: `.github/workflows/ci.yml`]
-- [ ] `preventDefault()` を呼びたい `wheel` / `touchstart` / `touchmove` は、`useEffect` 内で `el.addEventListener(type, handler, { passive: false })` として **ネイティブ非 passive** で登録しているか（`window` / `document` / `body` では既定が passive なので、`{ passive: false }` を省くと効かない）
+- [ ] `wheel` / `touchstart` / `touchmove` のハンドラを、JSX の属性 `onWheel=` / `onTouchStart=` / `onTouchMove=`（と capture 版）として書いていないか。CI の `pnpm run lint`（oxlint `react/forbid-dom-props` / `react/forbid-component-props`）が拒む [guard: `.github/workflows/ci.yml`]
+- [ ] `preventDefault()` を呼びたい `wheel` / `touchstart` / `touchmove` は、`useEffect` 内で `el.addEventListener(type, handler, { passive: false })` として **ネイティブ非 passive** で登録しているか（`window` / `document` / `body` では既定が passive なので、`{ passive: false }` を省くと効かない）。props の spread や、名前で import した `createElement` で React に渡していないか（この 2 つは項目 1 の lint を通る）
 - [ ] そのネイティブリスナーに **cleanup（`removeEventListener`）** があるか [guard: `packages/app/src/test-guards/listener-leak-setup.ts`, `packages/app/src/test-guards/listener-leak.test.tsx`]
 - [ ] テストで `cancelable: true` のネイティブイベントを `dispatchEvent` し、`event.defaultPrevented === true` を assert しているか（ハンドラの副作用だけでなく preventDefault が効いていることを直接検証する）
 - [ ] unmount 後にイベントを投げて `defaultPrevented` が `false` のまま（＝リスナーが外れている）ことを確認しているか
