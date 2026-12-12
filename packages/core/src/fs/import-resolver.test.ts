@@ -6,7 +6,7 @@ import { InMemoryFileSystemProvider } from "./in-memory-provider";
 import { ImportResolver } from "./import-resolver";
 import { analyze } from "../resolver/warnings";
 import { buildAllViewsSvg, compile, compileProject } from "../compile/compile";
-import { boundaryScopeKey } from "../types/ast";
+import { boundaryScopeKey, type KrsNode } from "../types/ast";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -3720,6 +3720,11 @@ facet pii {
       expect(codes).toEqual([]);
     });
 
+    const tree = (n: KrsNode | undefined): unknown => [
+      n?.kind,
+      n?.id,
+      (n?.children ?? []).map(tree),
+    ];
     // What cannot be merged whole is reported, as before: folding the rest and
     // dropping the part that collides would lose it without a word.
     const order = `domain Order {\n usecase Place {}\n usecase Cancel {}\n }`;
@@ -3740,7 +3745,8 @@ facet pii {
         "two declarations of a nested domain",
         {
           "x.krs": `import { S.Api.Order } from "./extra.krs"\nimport { S.Api.Stock } from "./e2.krs"\n`,
-          "y.krs": `import { S.Api.Order } from "./extra.krs"\nimport { S.Api.Stock } from "./e3.krs"\n`,
+          "y.krs": `import { S.Api.Pay } from "./pay.krs"\nimport { S.Api.Order } from "./extra.krs"\nimport { S.Api.Stock } from "./e3.krs"\n`,
+          "pay.krs": `system S {\n service Api {\n domain Pay {}\n }\n}\n`,
           "e2.krs": stock("E2"),
           "e3.krs": stock("E3"),
         },
@@ -3772,13 +3778,57 @@ facet pii {
           "one.krs": body("One", "A1"),
         },
       ],
-    ])("%s collide", async (_name, files) => {
-      const { codes } = await project({
+      [
+        "two children of one id and different kinds",
+        {
+          "x.krs": `import "./named.krs"\nimport { S.Api.Stock.Item } from "./usecase.krs"\n`,
+          "y.krs": `import "./named.krs"\nimport { S.Api.Pay } from "./pay.krs"\nimport { S.Api.Stock.Item } from "./entity.krs"\n`,
+          "named.krs": `system S {\n service Api {\n domain Stock {}\n }\n}\n`,
+          "pay.krs": `system S {\n service Api {\n domain Pay {}\n }\n}\n`,
+          "usecase.krs": stock("Item"),
+          "entity.krs": stock("Item").replace("usecase", "entity"),
+        },
+      ],
+    ])("%s collide, and the one already there is left as it was", async (_name, files) => {
+      const both = { "extra.krs": extra, ...files };
+      const alone = await project({ ...both, "index.krs": `import "./x.krs"\n` });
+      const held = tree(alone.child("Api"));
+      const { codes, child } = await project({
+        ...both,
         "index.krs": `import "./x.krs"\nimport "./y.krs"\n`,
-        "extra.krs": extra,
-        ...files,
       });
       expect(codes.filter((c) => c === "duplicate-node-in-system")).toHaveLength(1);
+      expect(tree(child("Api"))).toEqual(held);
+    });
+
+    it.each([
+      ["named", `import { S } from "./extra.krs"\n`],
+      ["whole-file", `import "./extra.krs"\n`],
+      ["path", `import { S.Api } from "./x.krs"\n`],
+      ["bare-id", `import { Api } from "./x.krs"\n`],
+    ])(
+      "one pair that collides is reported once, however often its %s import repeats",
+      async (_n, again) => {
+        const { codes } = await project({
+          "index.krs": `import "./e1.krs"\n${again.repeat(3)}`,
+          "e1.krs": `import "./named.krs"\nimport { S.Api.Stock } from "./e2.krs"\n`,
+          "x.krs": `import "./named.krs"\nimport { S.Api.Stock } from "./extra.krs"\n`,
+          "named.krs": `system S {\n service Api {}\n}\n`,
+          "e2.krs": stock("E2"),
+          "extra.krs": extra,
+        });
+        expect(codes).toEqual(["duplicate-node-in-system"]);
+      },
+    );
+
+    it("a second declaration that collides with the same child is reported too", async () => {
+      const { codes } = await project({
+        "index.krs": `import { S } from "./e1.krs"\nimport { S } from "./e2.krs"\nimport { S } from "./e3.krs"\n`,
+        "e1.krs": stock("E1"),
+        "e2.krs": stock("E2"),
+        "e3.krs": stock("E3"),
+      });
+      expect(codes).toEqual(["duplicate-node-in-system", "duplicate-node-in-system"]);
     });
 
     it.each([

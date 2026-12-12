@@ -41,7 +41,7 @@ import {
 } from "../parser/node-path.js";
 
 import { MERGED_SPACE_REFERENCE_CODE_SET } from "./merged-space-codes.js";
-import { BlockOwnership, childKey, childPositions } from "./block-ownership.js";
+import { BlockOwnership, childPositions } from "./block-ownership.js";
 import { addStyleImport, isSameEdge, topLevelHomes } from "./merge-identity.js";
 import { INFRA_UNION_FIELDS, type InfraUnionField, unionFacets } from "./infra-merge.js";
 
@@ -580,8 +580,8 @@ export class ImportResolver {
     this.mergeScopedBoundaries(target, incoming);
     const at = childPositions(target);
     for (const child of incoming.children) {
-      const position = at.get(childKey(child));
-      if (position === undefined) at.set(childKey(child), target.children.push(child) - 1);
+      const position = at.get(child.id);
+      if (position === undefined) target.children.push(child);
       else this.foldSameBlock(owner, target.children, target.children[position], child);
     }
     this.mergeEdges(target, incoming);
@@ -598,11 +598,19 @@ export class ImportResolver {
   /**
    * A named child that `parent` holds already. Another declaration of it is left
    * out without a word, as ever (#3846); a version of the same block that cannot
-   * be merged is reported, as when the whole system arrives.
+   * be merged is reported, as when the whole system arrives. `declaration` is
+   * the imported block where `node` was made from it for this import.
    */
-  private foldNamedChild(owner: KrsFile, parent: KrsNode, held: KrsNode, node: KrsNode): void {
+  private foldNamedChild(
+    owner: KrsFile,
+    parent: KrsNode,
+    held: KrsNode,
+    node: KrsNode,
+    declaration = node,
+  ): void {
     if (this.foldSameBlock(owner, parent.children, held, node)) return;
     if (!this.blocks.sameLineage(held, node)) return;
+    if (!this.blocks.isNewCollision(held, declaration)) return;
     this.diagnostics.push(
       parent.kind === "system"
         ? {
@@ -743,7 +751,7 @@ export class ImportResolver {
             },
           });
           this.mergeInfraBody(this.blocks.writable(owner, target.children, idConflict), child);
-        } else {
+        } else if (this.blocks.isNewCollision(idConflict, child)) {
           this.diagnostics.push({
             severity: "error",
             code: "duplicate-node-in-system",
@@ -913,7 +921,7 @@ export class ImportResolver {
             if (this.blocks.sameRoot(stub, service)) {
               this.foldNamedChild(mergedFile, system, stub, service);
             } else if (this.blocks.hasBodyOf(stub, service)) {
-              this.foldNamedChild(mergedFile, system, stub, completed);
+              this.foldNamedChild(mergedFile, system, stub, completed, service);
             } else system.children[stubIndex] = completed;
             mergedIntoSystem = true;
           } else if (held.edges.some((e) => e.from === id || e.to === id)) {

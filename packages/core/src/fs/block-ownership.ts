@@ -2,16 +2,14 @@ import type { KrsFile, KrsNode } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
 import { copyForReopen } from "./merge-identity.js";
 
-/** What makes two children of one parent the same child. */
-export function childKey(node: KrsNode): string {
-  return `${node.kind} ${node.id}`;
-}
-
-/** The position of each child of `parent`, the first one where a key repeats. */
+/**
+ * The position of each child of `parent` by id, the first one where an id
+ * repeats. Ids are unique among siblings whatever their kind.
+ */
 export function childPositions(parent: KrsNode): Map<string, number> {
   const positions = new Map<string, number>();
   parent.children.forEach((child, i) => {
-    if (!positions.has(childKey(child))) positions.set(childKey(child), i);
+    if (!positions.has(child.id)) positions.set(child.id, i);
   });
   return positions;
 }
@@ -40,6 +38,8 @@ export class BlockOwnership {
   private replacedBody = new WeakSet<KrsNode>();
   /** The declarations each path-import stub, and each block a path import reopened, stands for. */
   private origins = new WeakMap<KrsNode, Set<KrsNode>>();
+  /** The declarations already reported as colliding with each block. */
+  private collisions = new WeakMap<KrsNode, WeakSet<KrsNode>>();
 
   /** `onCopy` carries what the resolver records per node over to the copy. */
   constructor(private readonly onCopy: (copy: KrsNode, source: KrsNode) => void) {}
@@ -148,7 +148,7 @@ export class BlockOwnership {
     if (INFRA_KIND_SET.has(held.kind)) return true;
     const at = childPositions(held);
     return incoming.children.every((child) => {
-      const position = at.get(childKey(child));
+      const position = at.get(child.id);
       return position === undefined || this.canFold(held.children[position], child);
     });
   }
@@ -173,6 +173,15 @@ export class BlockOwnership {
       if (this.hasOrigin(held, origin) || this.standsFor(held, origin)) return true;
     }
     return false;
+  }
+
+  /** Whether `incoming` colliding with `held` is news, so a repeated import reports it once. */
+  isNewCollision(held: KrsNode, incoming: KrsNode): boolean {
+    const root = this.root(held);
+    const known = this.collisions.get(root) ?? new WeakSet<KrsNode>();
+    if (known.has(incoming)) return false;
+    this.collisions.set(root, known.add(incoming));
+    return true;
   }
 
   /** Whether both are one node or copies of it. */
