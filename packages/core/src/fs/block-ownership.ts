@@ -1,4 +1,5 @@
 import type { KrsFile, KrsNode } from "../types/ast.js";
+import { INFRA_KIND_SET } from "../types/ast.js";
 import { copyForReopen } from "./merge-identity.js";
 
 /**
@@ -12,28 +13,51 @@ import { copyForReopen } from "./merge-identity.js";
  * chain stub or an earlier copy), otherwise a copy put in its place.
  *
  * Two files can therefore hold different objects for one block, and both can
- * reach a third file. {@link standsFor} and {@link sameBlock} are how a merge
+ * reach a third file. {@link standsFor} and {@link canFold} are how a merge
  * tells that from two declarations sharing an id. One instance per `resolve()`.
  */
 export class BlockOwnership {
   private ownerOf = new WeakMap<KrsNode, KrsFile>();
   private copyOf = new WeakMap<KrsNode, KrsNode>();
+  /** A service some system only names, by the definition that completed it: the completed node. */
+  private completions = new WeakMap<KrsNode, WeakMap<KrsNode, KrsNode>>();
+  private completes = new WeakMap<KrsNode, KrsNode>();
   /** The declarations each path-import stub, and each block a path import reopened, stands for. */
   private origins = new WeakMap<KrsNode, Set<KrsNode>>();
 
   /** `onCopy` carries what the resolver records per node over to the copy. */
   constructor(private readonly onCopy: (copy: KrsNode, source: KrsNode) => void) {}
 
-  /** `stub` was made by `owner`'s merge to stand for `declaration`. */
+  /**
+   * `stub` was made by `owner`'s merge to stand for `declaration`, and for what
+   * `declaration` stands for itself when another file made it (a re-export).
+   */
   recordStub(owner: KrsFile, stub: KrsNode, declaration: KrsNode): void {
     this.ownerOf.set(stub, owner);
-    this.addOrigin(stub, declaration);
+    for (let n: KrsNode | undefined = declaration; n !== undefined; n = this.copyOf.get(n)) {
+      this.addOrigin(stub, n);
+      for (const origin of this.origins.get(n) ?? []) this.addOrigin(stub, origin);
+    }
   }
 
-  /** `node` takes the place of `source` and holds everything it held. */
-  recordCopy(node: KrsNode, source: KrsNode): void {
-    this.copyOf.set(node, source);
-    for (const origin of this.origins.get(source) ?? []) this.addOrigin(node, origin);
+  /**
+   * `named`, a service in a system, completed by `definition`. The same two
+   * always give the same node, so files that complete it alike hold one block.
+   * It stands for `named` only when that had no body to replace.
+   */
+  completion<T extends KrsNode>(named: KrsNode, definition: KrsNode, make: () => T): T {
+    const known = this.completions.get(named)?.get(definition);
+    if (known) return known as T;
+    const completed = make();
+    this.completions.set(
+      named,
+      (this.completions.get(named) ?? new WeakMap()).set(definition, completed),
+    );
+    this.completions.set(completed, new WeakMap([[definition, completed]]));
+    if (named.children.length === 0 && named.edges.length === 0 && !named.boundaries?.length) {
+      this.completes.set(completed, named);
+    }
+    return completed;
   }
 
   /** `declaration` was merged into `block` by a path import. */
@@ -52,18 +76,40 @@ export class BlockOwnership {
     if (this.ownerOf.get(block) === owner) return block;
     const copy = copyForReopen(block);
     this.ownerOf.set(copy, owner);
-    this.recordCopy(copy, block);
+    this.copyOf.set(copy, block);
+    for (const origin of this.origins.get(block) ?? []) this.addOrigin(copy, origin);
     this.onCopy(copy, block);
     list[list.indexOf(block)] = copy;
     return copy;
   }
 
-  /** Whether `node` is `block` itself or a copy of it (of a copy…), so it holds all `block` does. */
+  /**
+   * Whether `node` is `block` itself, a copy of it (of a copy…), or the
+   * completed form of the service it names, so nothing of `block` is missing.
+   */
   standsFor(node: KrsNode, block: KrsNode): boolean {
-    for (let n: KrsNode | undefined = node; n !== undefined; n = this.copyOf.get(n)) {
+    let n: KrsNode | undefined = node;
+    while (n !== undefined) {
       if (n === block) return true;
+      n = this.copyOf.get(n) ?? this.completes.get(n);
     }
     return false;
+  }
+
+  /**
+   * Whether `incoming` can be merged into `held` as the same block, all of it:
+   * where two descendants with one id are not the same block, something would be
+   * dropped, so the blocks collide instead. An infra block's leaves are the
+   * exception: S4.5's merge reports a colliding leaf itself.
+   */
+  canFold(held: KrsNode, incoming: KrsNode): boolean {
+    if (this.standsFor(held, incoming) || this.standsFor(incoming, held)) return true;
+    if (held.kind !== incoming.kind || !this.sameBlock(held, incoming)) return false;
+    if (INFRA_KIND_SET.has(held.kind)) return true;
+    return incoming.children.every((child) => {
+      const same = held.children.find((c) => c.id === child.id && c.kind === child.kind);
+      return same === undefined || this.canFold(same, child);
+    });
   }
 
   /**
@@ -74,7 +120,7 @@ export class BlockOwnership {
    * The reverse, `held` a stub and `incoming` the declaration it stands for, is
    * not counted: that arrival is a collision today (#3846).
    */
-  sameBlock(held: KrsNode, incoming: KrsNode): boolean {
+  private sameBlock(held: KrsNode, incoming: KrsNode): boolean {
     if (this.root(held) === this.root(incoming)) return true;
     for (const origin of this.origins.get(incoming) ?? []) {
       if (this.hasOrigin(held, origin) || this.standsFor(held, origin)) return true;

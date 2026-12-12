@@ -3650,6 +3650,88 @@ facet pii {
       expect(codes).toEqual([]);
     });
 
+    // A barrel re-exports part of Api; the part still belongs to extra.krs's Api.
+    it.each([
+      ["the re-exported part first", `import "./x.krs"\nimport "./y.krs"\n`],
+      ["the re-exported part second", `import "./y.krs"\nimport "./x.krs"\n`],
+    ])("merges the parts of one service through a re-export, %s", async (_name, index) => {
+      const { child, codes } = await project({
+        "index.krs": index,
+        "x.krs": `import { S.Api.Order } from "./barrel.krs"\n`,
+        "y.krs": `import { S.Api.Stock } from "./extra.krs"\n`,
+        "barrel.krs": `import { S.Api.Order } from "./extra.krs"\n`,
+        "extra.krs": `system S {\n  service Api {\n    domain Order {}\n    domain Stock {}\n  }\n}\n`,
+      });
+      expect(
+        child("Api")
+          ?.children.map((c) => c.id)
+          .sort(),
+      ).toEqual(["Order", "Stock"]);
+      expect(codes).toEqual([]);
+    });
+
+    // What cannot be merged whole is reported, as before: folding the rest and
+    // dropping the part that collides would lose it without a word.
+    const order = `domain Order {\n usecase Place {}\n usecase Cancel {}\n }`;
+    const extra = `system S {\n service Api {\n ${order}\n domain Stock {}\n }\n}\n`;
+    const stock = (id: string) =>
+      `system S {\n service Api {\n domain Stock {\n usecase ${id} {}\n }\n }\n}\n`;
+    const body = (label: string, id: string) =>
+      `service Api {\n label "${label}"\n domain ${id} {}\n}\n`;
+    it.each<[string, Record<string, string>]>([
+      [
+        "a part, then the whole, of a nested domain (#3846)",
+        {
+          "x.krs": `import { S.Api.Order.Place } from "./extra.krs"\n`,
+          "y.krs": `import { S.Api.Order } from "./extra.krs"\n`,
+        },
+      ],
+      [
+        "two declarations of a nested domain",
+        {
+          "x.krs": `import { S.Api.Order } from "./extra.krs"\nimport { S.Api.Stock } from "./e2.krs"\n`,
+          "y.krs": `import { S.Api.Order } from "./extra.krs"\nimport { S.Api.Stock } from "./e3.krs"\n`,
+          "e2.krs": stock("E2"),
+          "e3.krs": stock("E3"),
+        },
+      ],
+      [
+        "a service with a body, and the definition another file put over it",
+        {
+          "x.krs": `import "./extra.krs"\n`,
+          "y.krs": `import "./extra.krs"\nimport { Api } from "./one.krs"\n`,
+          "one.krs": body("One", "A1"),
+        },
+      ],
+      [
+        "two definitions of one named service",
+        {
+          "x.krs": `import "./named.krs"\nimport { Api } from "./one.krs"\n`,
+          "y.krs": `import "./named.krs"\nimport { Api } from "./two.krs"\n`,
+          "named.krs": `system S {\n service Api {}\n}\n`,
+          "one.krs": body("One", "A1"),
+          "two.krs": body("Two", "A2"),
+        },
+      ],
+    ])("%s collide", async (_name, files) => {
+      const { codes } = await project({
+        "index.krs": `import "./x.krs"\nimport "./y.krs"\n`,
+        "extra.krs": extra,
+        ...files,
+      });
+      expect(codes.filter((c) => c === "duplicate-node-in-system")).toHaveLength(1);
+    });
+
+    it("the definition put over a body, then the body again, collide too", async () => {
+      const { codes } = await project({
+        "index.krs": `import "./x.krs"\nimport "./extra.krs"\n`,
+        "x.krs": `import "./extra.krs"\nimport { Api } from "./one.krs"\n`,
+        "extra.krs": extra,
+        "one.krs": body("One", "A1"),
+      });
+      expect(codes.filter((c) => c === "duplicate-node-in-system")).toHaveLength(1);
+    });
+
     it("two different declarations of one child are still a duplicate", async () => {
       const { codes } = await project({
         "index.krs": `import "./shared.krs"\nimport "./extra.krs"\n`,

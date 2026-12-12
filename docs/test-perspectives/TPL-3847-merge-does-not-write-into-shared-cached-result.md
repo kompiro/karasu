@@ -37,24 +37,25 @@ scope:
 - **選んでいないノードが混ざる。** entry は `shared.krs` の `S` だけを import したのに、別のファイルが `S` に足した子・エッジ・facet まで描かれる。診断は出ない（#3847）
 - **ブロックはコピーしたが、それを入れるリストが共有のまま。** infra block のコピーを、キャッシュされた system の `children` に置いていた。コピーは正しくても、差し替えた先が共有なので漏れる（#3848 のレビュー）
 - **コピーの合流が誤報になる。** 2 つのファイルがそれぞれ同じ system を再オープンし、両方が entry に届くと、同じ service が `duplicate-node-in-system` になる。共有インスタンスに書いていた間は同一インスタンスなので黙って dedup されていた
-- **合流で片方の追加分が消える。** 「すでに同じ id がある」で読み飛ばすと、もう一方のコピーだけが持つ子が失われる
+- **合流で片方の追加分が黙って消える。** 「すでに同じ id がある」で読み飛ばすと、もう一方のコピーだけが持つ子が失われる。子孫のどこかが本当に衝突しているのに残りだけ合流させても、同じことが起きる（#3848 のレビュー）
 
 ## チェックリスト
 
 - [ ] 共有された結果を再オープンする経路ごとに、`import { Unrelated } from "a.krs"` と `import { S } from "shared.krs"` を並べた entry で、`a.krs` が `S` に足したものが entry の `S` に**現れない**
 - [ ] 2 つのファイルが同じブロックをそれぞれ再オープンし、両方が 1 つのファイルに届くとき、import の順序を入れ替えても、両方の追加分が揃い、重複の診断が出ない
-- [ ] 別々の宣言が同じ id を持つ場合は、今までどおり重複として報告される
+- [ ] 別々の宣言が同じ id を持つ場合は、今までどおり重複として報告される。衝突が子孫の階層にあるときも同じで、**診断が 1 件も無いのにノードが減ることがない**
 - [ ] 書き込み先のブロックだけでなく、**それを入れるリストの持ち主**も自分が作ったものである
 
 ## 既知の対処パターン
 
 - 書き込む前に持ち主を確かめる処理を 1 か所に置く。`BlockOwnership.writable`（`packages/core/src/fs/block-ownership.ts`）は、自分のマージが作ったブロックならそのまま、そうでなければコピーをリストに差し替えて返す
-- コピーには元のブロックを記録し、再到達の判定をインスタンスの一致ではなく「同じブロックを表すか」（`standsFor` / `sameBlock`）で行う
+- コピーには元のブロックを記録し、再到達の判定をインスタンスの一致ではなく「同じブロックを表すか」（`standsFor`）で行う
+- 合流は全部か無しかにする。`canFold` が子孫まで見て、1 つでも衝突するなら何も合流させず、重複として報告する
 - まだ共有のまま書き込む経路は #3847 に残っている（`deploy` / `organization` の再オープンと、path import が通る `service` / `domain`）
 
 ## 関連テスト
 
-- `packages/core/src/fs/import-resolver.test.ts` の "reopening an imported system writes into this file's own copy (#3847)"：system に書き込む経路（named / whole-file の再オープン、子の named import、path import、service の補完）ごとに漏れないこと、infra block が 3 つの経路で漏れないこと、2 つのファイルのコピーが両方の import 順で 1 つに揃うこと、別の宣言は重複のままであることを固定する
+- `packages/core/src/fs/import-resolver.test.ts` の "reopening an imported system writes into this file's own copy (#3847)"：system に書き込む経路（named / whole-file の再オープン、子の named import、path import、service の補完）ごとに漏れないこと、infra block が 3 つの経路で漏れないこと、2 つのファイルのコピーが両方の import 順で 1 つに揃うこと、別の宣言は子孫の階層の衝突も含めて重複のままであることを固定する
 - 同ファイルの "leaves another importer's view of a named-imported system's infra block alone" と "leaves a stub another file's merge made alone when this file reopens it"：named import した system の infra block と、別のファイルが作ったスタブ
 
 ## 派生元 spec

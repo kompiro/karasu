@@ -560,10 +560,11 @@ export class ImportResolver {
   }
 
   /**
-   * Whether `incoming` is the block `held` (an entry of `list`) already is,
-   * reached through another file: the same object, a copy either file made, or
-   * a stub of the same declaration. If so, `list` ends up holding what both
-   * hold, with no diagnostic: the merge that added each part reported it.
+   * Merges `incoming` into `held` (an entry of `list`) when it is the same
+   * block reached through another file: the same object, a copy either file
+   * made, or a stub of the same declaration. `list` then holds what both hold,
+   * with no diagnostic: the merge that added each part reported it. `false`,
+   * and nothing written, when they are not or when parts of them collide.
    */
   private foldSameBlock<T extends KrsNode>(
     owner: KrsFile,
@@ -571,12 +572,12 @@ export class ImportResolver {
     held: T,
     incoming: T,
   ): boolean {
+    if (!this.blocks.canFold(held, incoming)) return false;
     if (this.blocks.standsFor(held, incoming)) return true;
     if (this.blocks.standsFor(incoming, held)) {
       list[list.indexOf(held)] = incoming;
       return true;
     }
-    if (held.kind !== incoming.kind || !this.blocks.sameBlock(held, incoming)) return false;
     const target: KrsNode = this.blocks.writable(owner, list, held);
     if (this.isInfraKind(target.kind)) {
       this.mergeInfraBody(target, incoming);
@@ -690,7 +691,9 @@ export class ImportResolver {
       owner.systems.push(source);
       return;
     }
-    if (this.blocks.standsFor(held, source)) return;
+    // Only the same object is skipped. A copy of `source` can lack a child of it:
+    // completing a service replaces the body it had, and the two then collide.
+    if (held === source) return;
     const target = this.blocks.writable(owner, owner.systems, held);
     this.mergeScopedBoundaries(target, source);
     this.reconciler.reconcileLabel(target, source);
@@ -871,16 +874,16 @@ export class ImportResolver {
             const system = this.blocks.writable(mergedFile, mergedFile.systems, held);
             // 1. スタブあり: タグ・アノテーションを保持して定義で補完する
             const stub = system.children[stubIndex] as ServiceNode;
-            const completed = {
-              ...service,
-              tags: stub.tags.length > 0 ? stub.tags : service.tags,
-              annotations: stub.annotations.length > 0 ? stub.annotations : service.annotations,
-            };
-            // Filed where the body is defined, not where the stub named it.
-            this.inheritDeclaringFile(completed, service);
-            // Another file that only names this service, or completed it too, is naming this one.
-            this.blocks.recordCopy(completed, stub);
-            system.children[stubIndex] = completed;
+            system.children[stubIndex] = this.blocks.completion(stub, service, () => {
+              const completed = {
+                ...service,
+                tags: stub.tags.length > 0 ? stub.tags : service.tags,
+                annotations: stub.annotations.length > 0 ? stub.annotations : service.annotations,
+              };
+              // Filed where the body is defined, not where the stub named it.
+              this.inheritDeclaringFile(completed, service);
+              return completed;
+            });
             mergedIntoSystem = true;
           } else if (held.edges.some((e) => e.from === id || e.to === id)) {
             // 2. スタブなし・edges で参照あり: child として追加する
