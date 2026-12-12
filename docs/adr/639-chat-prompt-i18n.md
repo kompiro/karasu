@@ -1,7 +1,8 @@
 ---
 id: ADR-639
 title: "Chat システムプロンプトの i18n — ロケール検出とプロンプト選択"
-status: accepted
+status: superseded
+superseded_by: ADR-3978
 date: 2026-04-18
 topic: chat-ai
 related_to:
@@ -16,7 +17,7 @@ scope:
 # ADR-639: Chat システムプロンプトの i18n — ロケール検出とプロンプト選択
 
 - **日付**: 2026-04-18
-- **ステータス**: 決定済み
+- **ステータス**: Superseded by [ADR-3978](3978-remove-chat-panel.md)（app の Chat パネルを撤去した）
 - **実装 PR**: [#686](https://github.com/kompiro/karasu/pull/686)
 - **昇格元 Design Doc**: chat-prompt-i18n.md（本 ADR へ昇格・削除済み）
 - **関連**:

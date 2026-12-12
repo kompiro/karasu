@@ -1,7 +1,8 @@
 ---
 id: ADR-1580
 title: "組織グラフと解決済み ownerIndex を AI チャットプロンプトにシリアライズする"
-status: accepted
+status: superseded
+superseded_by: ADR-3978
 date: 2026-06-16
 topic: chat-ai
 depends_on:
@@ -11,17 +12,14 @@ related_to:
 scope:
   packages: [core, app]
 assumptions:
-  - "symbol: packages/app/src/hooks/useChatSession/prompt.ts :: serializeOrganizations"
-  - "grep: packages/app/src/hooks/useChatSession/prompt.ts :: organizations: OrganizationBlock\\[\\]"
   - "grep: packages/core/src/compile/compile.ts :: ownerIndex: krsFile.ownerIndex"
-  - "file: docs/acceptance/1580-chat-org-query-imported-file.md"
   - "file: docs/test-perspectives/TPL-1583-migration-priority-index-winner.md"
 ---
 
 # ADR-1580: 組織グラフと解決済み ownerIndex を AI チャットプロンプトにシリアライズする
 
 - **日付**: 2026-06-16
-- **ステータス**: 決定済み
+- **ステータス**: Superseded by [ADR-3978](3978-remove-chat-panel.md)（app の Chat パネルを撤去した）
 - **関連**:
   - Issue [#1580](https://github.com/kompiro/karasu/issues/1580)（実装）、PR [#1614](https://github.com/kompiro/karasu/pull/1614)
   - [ADR-1583](1583-team-annotations-owner-priority.md)（`ownerIndex` の `@migration_target` 主オーナー選択。本 ADR はその index を消費する）

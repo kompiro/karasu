@@ -5,7 +5,7 @@ status: active
 date: 2026-07-18
 applicable_to:
   - "`packages/i18n/src/types.ts` の `Translations` 型に新しい key を追加するとき"
-  - "既存の feature（`preview`, `chat`, `settings` など）配下に新しい UI サーフェス（ダイアログ・サブパネル・ツールバー内の機能グループ）を追加し、その専用文字列を i18n 化するとき"
+  - "既存の feature（`preview`, `settings`, `nodeDetail` など）配下に新しい UI サーフェス（ダイアログ・サブパネル・ツールバー内の機能グループ）を追加し、その専用文字列を i18n 化するとき"
   - "spec（`docs/spec/i18n.md`）の key naming 規約自体を変更するとき — その改訂が既存 273 key と drift しないことを確認する"
 known_consumers:
   - types-ts
@@ -32,7 +32,7 @@ scope:
 `preview.share.dialog.*`（15 key）・`preview.export.*.*`（8 key）・
 `chat.patch.apply.button` / `chat.patch.reject.button` など、feature 内に独立した
 UI サーフェスが複数生まれるケースで sub-feature セグメントが一貫して使われていた
-実態を追認したものである。
+実態を追認したものである（`chat.*` は #3978 で Chat パネルとともに撤去した）。
 
 この規約が守られなくなる失敗モードは 2 方向ある:
 
@@ -51,8 +51,8 @@ UI サーフェスが複数生まれるケースで sub-feature セグメント�
 
 - 新機能の PR で `Translations` 型に 5 段以上の key（例:
   `preview.share.advanced.target.hint`）を追加し、レビューで見落とされる。
-- sub-feature を安易に導入し、`chat.patch.apply.button` のような 1 セット
-  だけの機能に `chat.action.apply.button` のような冗長な階層を作る。
+- sub-feature を安易に導入し、`settings.displayMode.label` で足りる 1 セット
+  だけの機能に `settings.displayMode.select.label` のような冗長な階層を作る。
 - spec の key naming 規約を将来さらに改訂する際、既存 273 key（4 段以内）
   との整合を確認せずに規約だけ変えてしまい、spec と実装が再び乖離する。
 - 4 段化の妥当性を確認せず、機械的な段数カウントだけで PR を通す

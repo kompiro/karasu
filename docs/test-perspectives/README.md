@@ -281,7 +281,7 @@ duplication が複数箇所に分散していて drift の温床になってい�
 - [TPL-1001](TPL-1001-display-mode-cross-surface.md) — 共通アセット（pictogram など）を「id → 単一ソース」の解決関数に集約
 - [TPL-219](TPL-219-parallel-function-parity.md) — 並列関数ファミリの差を共通 helper に抽出（`buildStyles` のような形）
 - [TPL-74](TPL-74-ast-parser-renderer-agreement.md) — ノード共通フィールドを `BaseNodeFields` に集約、parser の keyword 処理を共通関数に
-- [TPL-976](TPL-976-e2e-fixture-controlled-state.md) — 既存 fixture（`anthropic.ts` の locale pin）を他 fixture にテンプレ展開
+- [TPL-976](TPL-976-e2e-fixture-controlled-state.md) — 既存 fixture（`opfs.ts` の locale pin）を他 fixture にテンプレ展開
 - [TPL-1171](TPL-1171-wait-for-stable-state.md) — Monaco の async mount 操作を fixture helper（`replaceEditorContent`）に集約
 - [TPL-1024](TPL-1024-dev-vs-packaged-mode-parity.md) — 候補パス配列 + `find(fs.existsSync)` の解決ロジックを 1 箇所に
 

@@ -288,12 +288,22 @@ assisted by:
   (`Ctrl/Cmd+Shift+E`) and an **Outline** of the current model (`Ctrl/Cmd+Shift+O`).
   Selecting an outline node highlights it in the diagram.
 
-The edit pane also has **Chat** and **Settings** tabs. Chat is an optional AI
-assistant for drafting and editing `.krs`; it requires you to store an API key in
-Settings first.
+The edit pane also has a **Settings** tab. It holds the preferences that
+outlive a single diagram: **Language**, **Theme**, and **Display**.
 
-Settings holds the preferences that outlive a single diagram: **Language**,
-**Theme**, **Display**, and the Chat API key.
+To have an AI write or update `.krs`, give your coding agent the karasu skills
+(`karasu-author` for your own system, `reverse-architecture` for an existing
+repository); see [`karasu skill`](cli.md#karasu-skill-install-the-agent-skills).
+The app used to have a **Chat** tab for this, and it was removed. When you open
+the app, it deletes the Chat API key it had saved in your browser. Browsers keep
+that storage per address, so this reaches only the address you open. If you also
+used Chat at `https://karasu.pages.dev/`, open the app there once. The deletion
+can fail, for example when the browser blocks access to that storage, and the
+app does not tell you when it does. To delete the key by hand, remove
+`karasu.ai.anthropic.apiKey` from the site's Local Storage in your browser's
+developer tools. Clearing all of the site's data also removes the key, but it
+removes the project files saved in your browser too. A tab still open from a
+Chat session keeps its key until you reload it, so reload such tabs once.
 
 **Display → Node display** picks how nodes are drawn:
 
@@ -308,7 +318,7 @@ Settings holds the preferences that outlive a single diagram: **Language**,
 
 Because Display lives in the edit pane, it is not available under
 `karasu serve`, which renders the preview on its own. Language and Theme are
-reached the same way, as is the Chat API key, and share that limitation.
+reached the same way and share that limitation.
 
 ## Keyboard shortcuts
 

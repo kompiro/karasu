@@ -1,7 +1,7 @@
 {
   "name": "karasu-vscode",
   "displayName": "karasu",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "Syntax highlighting and tooling for .krs architecture files",
   "categories": [
@@ -44,17 +44,17 @@
     "@karasu-tools/core": "workspace:*",
     "@karasu-tools/i18n": "workspace:*",
     "@karasu-tools/lsp": "workspace:*",
-    "vscode-languageclient": "^11.0.0"
+    "vscode-languageclient": "^12.0.0"
   },
   "devDependencies": {
     "@karasu-tools/app": "workspace:*",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/vscode": "^1.140.0",
-    "@vitest/coverage-v8": "^5.1.0",
-    "@vscode/vsce": "^4.1.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "contributes": {
     "commands": [

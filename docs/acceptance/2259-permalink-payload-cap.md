@@ -9,6 +9,7 @@
   - `packages/app/src/utils/inline-share.ts`（`fitsUnfurlPayload` — 共有される判定）
   - `packages/app/src/render/repo-permalink.ts`（`resolveRepoPermalink` — 413 で拒否）
   - `packages/app/src/utils/unfurl-budget.test.ts`（生成点の allowlist ドリフトガード）
+  - `functions/[[path]].ts`（bare route の Pages Function — resolver の 413 の本文をそのまま返す）
 
 > `MAX_UNFURL_PAYLOAD`（8000）は server-visible な `/s?s=` URL に載せてよい encoded 文字数の上限。
 > `buildShareUrls` だけがこれを守っており、`resolveRepoPermalink` は無条件に payload を返していたため、
@@ -26,7 +27,7 @@
 
 - [x] AT-B: 413 のメッセージが **実際の encoded サイズ・上限値・対処**（narrower entry `.krs` / split the model）を名指しする。
 
-  > ✅ Automated — 同上（`Model too large for a permalink: o/r@sha` / `encodes to <n> characters` / `8000` / `narrower entry .krs` を検査）
+  > ✅ Automated — `packages/app/src/render/repo-permalink.test.ts` › `resolveRepoPermalink — unfurl payload cap` › `refuses an over-cap model with a diagnostic naming the cause (413)`（`Model too large for a permalink: o/r@sha` / `encodes to <n> characters` / `8000` / `narrower entry .krs` を検査し、本文が `@karasu-tools/i18n` の `permalink.tooLarge.message` の en と一致することも検査）。文面を組み立てる `describeUnfurlOverflow` は `packages/app/src/utils/inline-share.test.ts` › `describeUnfurlOverflow` が検査する
 
 - [x] AT-C: 受理と拒否が切り替わる点が **`MAX_UNFURL_PAYLOAD` そのもの**に一致する（早めに拒否していない）。上限ちょうどまでは 200 で、ノード 1 つ分超えると 413。
 
@@ -46,9 +47,8 @@
 
   > ✅ Automated — `packages/app/src/utils/unfurl-budget.test.ts` › `unfurl payload budget — /s?s= builders` › `only known builders construct a server-visible share URL`
 
-### AC-3: 本番での挙動
+### AC-3: 訪問者に届く応答
 
-- [ ] AT-G: 🧑 Manual — 上限を超える `.krs` を commit した public repo を用意し、`https://karasu.kompiro.dev/r/<owner>/<repo>` を開く。壊れたリンク（414 / タイムアウト）ではなく、**413 と原因を名指しした本文**が表示されること。
+- [x] AT-G: 上限を超える `.krs` を置いた repo の permalink を開くと、壊れたリンク（上限超過の `/s?s=` への redirect が 414 になる、など）ではなく、**413 と原因を名指しした本文**が返る。resolver 単体ではなく、bare route の Pages Function 全体を通した応答として確かめる（ref なし・ref 固定の両方）。
 
-  > 手順: flattened で 16 KB 程度以上の `.krs`（encoded ≒ raw × 0.52 なので目安）を public repo の `index.krs` に置く。`examples/ja/getting-started` が encoded 2,874（上限の 36%）なので、その 3 倍程度の規模が必要。
-  > 到達先は本番 URL で確認する（preview URL は PR マージ後に 404 になる — TPL-2254）。
+  > ✅ Automated — `packages/app/src/render/bare-route-function.test.ts` › `a model too large to link` › `%s, answers 413 with the diagnostic naming the cause`（`Location` が無いこと、本文が同じモデルへの resolver の答えそのもので、それが `permalink.tooLarge.message` の英語の文面であり、報告した長さが上限を超えていることを検査）

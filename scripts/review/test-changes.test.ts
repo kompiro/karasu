@@ -540,7 +540,7 @@ describe("checkTestChanges", () => {
     it("reads a module that takes the test API as a helper", () => {
       expect(isTestSupport(edit(H, HELPER, HELPER))).toBe(true);
       const typesOnly = ['import type { Page } from "@playwright/test";', ...HELPER.slice(1, 4)];
-      expect(isTestSupport(edit("packages/e2e/fixtures/chat.ts", typesOnly, typesOnly))).toBe(
+      expect(isTestSupport(edit("packages/e2e/fixtures/types-only.ts", typesOnly, typesOnly))).toBe(
         false,
       );
       expect(isTestSupport(added(H, HELPER.join("\n")))).toBe(false);

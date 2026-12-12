@@ -1,7 +1,6 @@
 import { expect, test } from "../fixtures/opfs.js";
 import { bootProjectApp } from "../fixtures/boot.js";
-import { blurToPreview, focusEditor, pressChord } from "../fixtures/keyboard.js";
-import { selectedTab } from "../fixtures/tabs.js";
+import { blurToPreview, flushPriorChords, focusEditor, pressChord } from "../fixtures/keyboard.js";
 
 /**
  * AT-1411: `Ctrl/Cmd+B` collapses and re-expands the sidebar through a real
@@ -53,10 +52,9 @@ test.describe("AT-1411 sidebar toggle shortcut", () => {
     await focusEditor(page);
 
     await pressChord(page, "b");
-    // Barrier: `mod+shift+2` fires inside the editor too ("allow"); once Chat
-    // is selected, the `mod+b` keydown before it has been handled.
-    await pressChord(page, "Shift+2");
-    await expect(selectedTab(page, "Chat")).toBeVisible();
+    // Barrier: the palette opens inside the editor too ("allow"); once it has
+    // opened, the `mod+b` keydown before it has been handled.
+    await flushPriorChords(page);
     await expect(page.locator(".sidebar-area")).toBeVisible();
   });
 });

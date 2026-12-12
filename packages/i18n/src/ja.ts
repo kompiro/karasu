@@ -36,22 +36,6 @@ export const ja: Partial<Translations> = {
   "settings.displayMode.hint":
     "シェイプカードは内容に合わせて大きさが変わります。アイコンカードはすべてのノードを固定サイズで描き、種別のアイコンを添えるため、文字量にかかわらずレイアウトが一定に保たれます。",
 
-  // Settings pane
-  "settings.ai.title": "⚙ AI 設定",
-  "settings.security.heading": "⚠ セキュリティについて",
-  "settings.security.bodyBrowser":
-    "このツールは Claude API キーをブラウザ上で直接使用します。API キーはこのブラウザ内にのみ保存され、外部サーバーには送信されません。",
-  "settings.security.bodyXss":
-    "ただし、XSS 攻撃を受けた場合にキーが漏洩するリスクがあります。Anthropic コンソールで karasu 専用の制限付きキーを発行することを推奨します。",
-  "settings.security.linkLabel": "→ console.anthropic.com でキーを管理",
-  "settings.apiKey.label": "Claude API キー",
-  "settings.persist.label": "セッションをまたいで保存する（localStorage に保存）",
-  "settings.persist.hint":
-    "オフの場合、タブを閉じると API キーは削除されます（推奨）。オンにするとセッションを跨いでこのページ上のスクリプトからキーが読める状態が続くため、万一 XSS が成立した場合の露出期間が大幅に長くなります。",
-  "settings.save.saved": "✓ 保存しました",
-  "settings.save.label": "💾 保存する",
-  "settings.clear.label": "🗑 削除する",
-
   // ProjectMode bootstrap error screen (#1530)
   "projectInit.error.title": "プロジェクトの読み込みに失敗しました。",
   "projectInit.error.hint":
@@ -129,30 +113,6 @@ export const ja: Partial<Translations> = {
   "translateDialog.copyFailed":
     "クリップボードにコピーできませんでした。テキストを選択して手動でコピーしてください。",
   "translateDialog.loadFailed": "選択したファイルを読み込めませんでした。",
-
-  // Chat pane
-  "chat.newSession.button": "↺ 新しい会話",
-  "chat.startInterview.button": "▶ インタビュー開始",
-  "chat.startReview.button": "🔍 レビュー開始",
-  "chat.emptyState.hint": "または自由に入力してください（例: 「このモデルをレビューして」）",
-  "chat.message.userRole": "あなた",
-  "chat.retry.button": "↺ 再試行",
-  "chat.openSettings.button": "⚙ Settings を開く",
-  "chat.loading": "AI が考えています…",
-  "chat.input.placeholderPending": "パッチを確認してから送信してください",
-  "chat.input.placeholderDefault": "メッセージを入力…（Cmd+Enter または Ctrl+Enter で送信）",
-  "chat.input.ariaLabel": "チャットメッセージ入力",
-  "chat.send.button": "↑ 送信",
-  "chat.patch.apply.button": "✓ 適用",
-  "chat.patch.reject.button": "✕ 却下",
-  "chat.apiKeySetup.message": "AI 機能を使うには Claude API キーが必要です。",
-  "chat.apiKeySetup.goToSettings": "⚙ Settings で設定する",
-
-  // Chat error messages
-  "chat.error.auth": "⚠ APIキーが無効です。Settings で正しいキーを設定してください。",
-  "chat.error.rateLimit": "⚠ リクエスト制限に達しました。しばらく待ってから再試行してください。",
-  "chat.error.server": "⚠ Anthropic サーバーエラーです。しばらく待ってから再試行してください。",
-  "chat.error.patchFailed": ({ detail }) => `⚠ パッチの適用に失敗しました: ${detail}`,
 
   // NodeDetailPanel
   "nodeDetail.close": "閉じる",

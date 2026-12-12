@@ -15,17 +15,9 @@ describe("EditTabBar", () => {
   it("clicking Editor tab calls onTabChange('editor')", async () => {
     const user = userEvent.setup();
     const onTabChange = vi.fn<(tab: EditTab) => void>();
-    const { getByRole } = render(<EditTabBar activeTab="chat" onTabChange={onTabChange} />);
+    const { getByRole } = render(<EditTabBar activeTab="settings" onTabChange={onTabChange} />);
     await user.click(getByRole("tab", { name: /Editor/ }));
     expect(onTabChange).toHaveBeenCalledWith("editor");
-  });
-
-  it("clicking Chat tab calls onTabChange('chat')", async () => {
-    const user = userEvent.setup();
-    const onTabChange = vi.fn<(tab: EditTab) => void>();
-    const { getByRole } = render(<EditTabBar activeTab="editor" onTabChange={onTabChange} />);
-    await user.click(getByRole("tab", { name: /Chat/ }));
-    expect(onTabChange).toHaveBeenCalledWith("chat");
   });
 
   it("clicking Settings tab calls onTabChange('settings')", async () => {
@@ -41,7 +33,6 @@ describe("EditTabBar", () => {
       <EditTabBar activeTab="editor" onTabChange={vi.fn<() => void>()} />,
     );
     expect(getByRole("tab", { name: /Editor/ }).getAttribute("aria-selected")).toBe("true");
-    expect(getByRole("tab", { name: /Chat/ }).getAttribute("aria-selected")).toBe("false");
     expect(getByRole("tab", { name: /Settings/ }).getAttribute("aria-selected")).toBe("false");
   });
 
@@ -51,6 +42,15 @@ describe("EditTabBar", () => {
     );
     expect(getByRole("tab", { name: /Settings/ }).getAttribute("aria-selected")).toBe("true");
     expect(getByRole("tab", { name: /Editor/ }).getAttribute("aria-selected")).toBe("false");
-    expect(getByRole("tab", { name: /Chat/ }).getAttribute("aria-selected")).toBe("false");
+  });
+
+  it("offers only the Editor and Settings tabs (the Chat tab was removed in #3978)", () => {
+    const { getAllByRole } = render(
+      <EditTabBar activeTab="editor" onTabChange={vi.fn<() => void>()} />,
+    );
+    expect(getAllByRole("tab").map((tab) => tab.textContent?.trim())).toEqual([
+      "✏Editor",
+      "⚙Settings",
+    ]);
   });
 });
