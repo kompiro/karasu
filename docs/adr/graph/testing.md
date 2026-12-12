@@ -31,10 +31,12 @@ flowchart TD
     ADR_9012["ADR-9012<br/>`packages/app` のテスト戦略 — `@testing-library/react..."]
   end
   ADR_529["ADR-529<br/>[chat-ai] Playwright と AI による視覚レビューの併用"]
+  ADR_3978["ADR-3978<br/>[chat-ai] app の Chat パネルを撤去し、保存済みの API キーを起動時に消す"]
   ADR_9012 --> ADR_40
   ADR_1014 -.supersedes.-> ADR_926
   ADR_3706 -.supersedes.-> ADR_3486
   ADR_529 -.supersedes.-> ADR_33
+  ADR_3978 -.supersedes.-> ADR_864
 
   classDef accepted fill:#d4edda,stroke:#28a745,color:#155724
   classDef proposed fill:#fff3cd,stroke:#ffc107,color:#856404
@@ -46,7 +48,7 @@ flowchart TD
   class ADR_40 accepted
   class ADR_165 accepted
   class ADR_862 accepted
-  class ADR_864 accepted
+  class ADR_864 superseded
   class ADR_916 accepted
   class ADR_926 superseded
   class ADR_1008 accepted
@@ -66,4 +68,5 @@ flowchart TD
   class ADR_3706 accepted
   class ADR_9012 accepted
   class ADR_529 ghost
+  class ADR_3978 ghost
 ```

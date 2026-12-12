@@ -152,14 +152,19 @@ flowchart TD
     ADR_3571["ADR-3571<br/>PRD は docs/prd に置かず prd ラベルの Issue にし、展開した Epic..."]
     ADR_3575["ADR-3575<br/>Dependabot トリアージ 2026-11-02：npm 8 件をすべて採用し、LSP ..."]
     ADR_3586["ADR-3586<br/>Dependabot security alert 2026-11-03（@azure/msa..."]
+    ADR_3673["ADR-3673<br/>Low の PR は、main に固定した workflow が GitHub App の名義..."]
     ADR_3751["ADR-3751<br/>Dependabot トリアージ 2026-11-09：npm 14 件を採用し、@types..."]
+    ADR_3786["ADR-3786<br/>Low のファイルが karasu のドメインの外へのリンクを足したら Medium にする"]
     ADR_3799["ADR-3799<br/>app の Pages Functions を security 境界に数え、function..."]
     ADR_3818["ADR-3818<br/>試験導入の PR は Issue を閉じず、Design Doc は試験より前に置く"]
     ADR_3870["ADR-3870<br/>Dependabot トリアージ 2026-11-16：16 件を採用し jsdom 31 は..."]
     ADR_3915["ADR-3915<br/>Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と ..."]
     ADR_3920["ADR-3920<br/>実装・レビュー・検証のセッションが名前で宛先を決めて直接やりとりする"]
+    ADR_3944["ADR-3944<br/>release:approve は stage のジョブの結果だけで続け、タグが公開済みと示す..."]
     ADR_3965["ADR-3965<br/>Dependabot トリアージ 2026-11-30：15 件をすべて採用し dompuri..."]
+    ADR_3969["ADR-3969<br/>セッション同士の受け渡しは Issue か PR の番号で宛先を決め、受け手は head を確..."]
     ADR_3977["ADR-3977<br/>Dependabot security alert 2026-12-03（minimatch ..."]
+    ADR_4005["ADR-4005<br/>Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま..."]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -190,6 +195,7 @@ flowchart TD
   ADR_3326 --> ADR_3052
   ADR_3342 --> ADR_3326
   ADR_3504 --> ADR_3286
+  ADR_3673 --> ADR_3286
   ADR_1974 --> ADR_1820
   ADR_2065 --> ADR_1314
   ADR_2065 --> ADR_1820
@@ -220,6 +226,7 @@ flowchart TD
   ADR_3421 -.supersedes.-> ADR_2658
   ADR_3421 -.supersedes.-> ADR_2786
   ADR_3421 -.supersedes.-> ADR_2839
+  ADR_3969 -.supersedes.-> ADR_3920
 
   classDef accepted fill:#d4edda,stroke:#28a745,color:#155724
   classDef proposed fill:#fff3cd,stroke:#ffc107,color:#856404
@@ -373,14 +380,19 @@ flowchart TD
   class ADR_3571 accepted
   class ADR_3575 accepted
   class ADR_3586 accepted
+  class ADR_3673 accepted
   class ADR_3751 accepted
+  class ADR_3786 accepted
   class ADR_3799 accepted
   class ADR_3818 accepted
   class ADR_3870 accepted
   class ADR_3915 accepted
-  class ADR_3920 accepted
+  class ADR_3920 superseded
+  class ADR_3944 accepted
   class ADR_3965 accepted
+  class ADR_3969 accepted
   class ADR_3977 accepted
+  class ADR_4005 accepted
   class ADR_9001 accepted
   class ADR_9020 accepted
   class ADR_8 ghost
