@@ -3071,6 +3071,11 @@ system Portal {
     label "Web"
     description "Renders the customer pages"
 
+    domain Cart {
+      label "Cart"
+      description "Holds what the customer is about to buy"
+    }
+
     -> Account "signs in"
     -> Shop.Checkout.Payment "pays"
   }
