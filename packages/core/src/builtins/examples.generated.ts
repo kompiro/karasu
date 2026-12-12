@@ -2147,6 +2147,7 @@ export const FEATURE_SAMPLES_PROJECT: ExampleProject = {
 //   boundary-multi-membership.krs  a node listed in two boundaries — both frames enclose it
 //   facets.krs                facet / facets — the viewer-side highlight overlay
 //   tag-facet-registers.krs   tag vs annotation vs facet vs boundary — which register says what
+//   qualified-endpoints.krs   an edge into another system, spelled as the whole path (System.Service.Domain)
 //   multi-system-root.krs     two \`system\` blocks in one file — the side-by-side root view
 
 system FeatureSamples {
@@ -3048,6 +3049,50 @@ system ParallelEdges {
   // still need to separate.
   B -> C "enqueue"
   B --> C "callback"
+}
+`,
+    },
+    {
+      path: "qualified-endpoints.krs",
+      content: `// qualified-endpoints.krs
+// Demonstrates: an edge into another system, written as the whole path to its target.
+//
+// A bare endpoint names a node standing beside the edge (Web -> Account). A
+// qualified endpoint names a top-level \`system\` and descends from it, at any
+// depth: \`Shop.Checkout.Payment\` is the Payment domain of the Checkout service
+// of the Shop system. Drill into Portal, then Web, to see Payment drawn inside
+// a ghost frame for Shop.
+
+system Portal {
+  label "Portal"
+  description "The customer-facing site"
+
+  service Web {
+    label "Web"
+    description "Renders the customer pages"
+
+    -> Account "signs in"
+    -> Shop.Checkout.Payment "pays"
+  }
+
+  service Account {
+    label "Account"
+    description "Customer profiles and sign-in"
+  }
+}
+
+system Shop {
+  label "Shop"
+  description "Takes orders and payments"
+
+  service Checkout {
+    label "Checkout"
+
+    domain Payment {
+      label "Payment"
+      description "Authorizes and captures payments"
+    }
+  }
 }
 `,
     },

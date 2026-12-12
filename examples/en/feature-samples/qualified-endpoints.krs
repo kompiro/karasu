@@ -1,0 +1,40 @@
+// qualified-endpoints.krs
+// Demonstrates: an edge into another system, written as the whole path to its target.
+//
+// A bare endpoint names a node standing beside the edge (Web -> Account). A
+// qualified endpoint names a top-level `system` and descends from it, at any
+// depth: `Shop.Checkout.Payment` is the Payment domain of the Checkout service
+// of the Shop system. Drill into Portal, then Web, to see Payment drawn inside
+// a ghost frame for Shop.
+
+system Portal {
+  label "Portal"
+  description "The customer-facing site"
+
+  service Web {
+    label "Web"
+    description "Renders the customer pages"
+
+    -> Account "signs in"
+    -> Shop.Checkout.Payment "pays"
+  }
+
+  service Account {
+    label "Account"
+    description "Customer profiles and sign-in"
+  }
+}
+
+system Shop {
+  label "Shop"
+  description "Takes orders and payments"
+
+  service Checkout {
+    label "Checkout"
+
+    domain Payment {
+      label "Payment"
+      description "Authorizes and captures payments"
+    }
+  }
+}

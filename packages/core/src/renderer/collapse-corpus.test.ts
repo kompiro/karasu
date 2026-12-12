@@ -37,6 +37,7 @@ import {
   renderEveryView,
   type GroupByMode,
 } from "./fixtures/example-corpus.js";
+import { isDeepTargetOf } from "./fixtures/routing-metrics.js";
 
 /** Every collapsible category. A `Record`, so a new category must be listed to typecheck. */
 const CATEGORIES: Record<CategoryId, true> = { external: true, infra: true };
@@ -141,7 +142,7 @@ function edgeStates(svg: string): (string | null)[] {
 }
 
 /** Ids an edge endpoint may name on a canvas: its cards and its containers. */
-function endpointIds(res: LayoutResult, slice: ViewSlice): Set<string> {
+function endpointIds(res: LayoutResult, slice: ViewSlice): { has: (id: string) => boolean } {
   const ids = new Set<string>(res.containers.map((c) => c.id));
   if (slice.containerNode) ids.add(slice.containerNode.id);
   for (const [key, n] of res.nodes) {
@@ -149,7 +150,8 @@ function endpointIds(res: LayoutResult, slice: ViewSlice): Set<string> {
     // The multi-system root names a card in another system by its dotted path.
     if (n.path) ids.add(n.path.join("."));
   }
-  return ids;
+  const cards = [...res.nodes.values()];
+  return { has: (id) => ids.has(id) || cards.some((n) => isDeepTargetOf(n, id)) };
 }
 
 /**
@@ -163,7 +165,9 @@ function endpointIds(res: LayoutResult, slice: ViewSlice): Set<string> {
 function stubsOf(unfolded: LayoutResult, endpoint: string): string[] {
   const n =
     unfolded.nodes.get(endpoint) ??
-    [...unfolded.nodes.values()].find((c) => c.id === endpoint || c.path?.join(".") === endpoint);
+    [...unfolded.nodes.values()].find(
+      (c) => c.id === endpoint || c.path?.join(".") === endpoint || isDeepTargetOf(c, endpoint),
+    );
   if (!n) return [];
   const scopes = [undefined, n.path?.[0]];
   const category = categoryOf(n);

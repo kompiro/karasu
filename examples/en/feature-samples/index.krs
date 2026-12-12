@@ -25,6 +25,7 @@
 //   boundary-multi-membership.krs  a node listed in two boundaries — both frames enclose it
 //   facets.krs                facet / facets — the viewer-side highlight overlay
 //   tag-facet-registers.krs   tag vs annotation vs facet vs boundary — which register says what
+//   qualified-endpoints.krs   an edge into another system, spelled as the whole path (System.Service.Domain)
 //   multi-system-root.krs     two `system` blocks in one file — the side-by-side root view
 
 system FeatureSamples {

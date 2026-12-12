@@ -91,7 +91,9 @@ scope:
 - `packages/core/src/examples.test.ts` — 既存コーパスで新診断が 0 件
 - `packages/core/src/compile/examples-diagnostic-baseline.test.ts` — 1 項目目のガード。全 example の診断と
   warning を code を問わず数え、理由付きの例外表と比べる（新しい example も追加した日から加わる）。bare と
-  qualified の両方の endpoint を corpus が含むことも確かめる
+  qualified の両方の endpoint を corpus が含むことも確かめる。例外表に無い example が 3 セグメント以上の
+  qualified endpoint を持ち、それが解決することも見る（`service` の中の解決できない qualified endpoint は診断が
+  出ないので、診断 0 件だけでは解決したとは言えない。[#3655](https://github.com/kompiro/karasu/issues/3655)）
 
 ## 派生元 spec
 

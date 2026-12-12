@@ -67,6 +67,7 @@ Useful for isolating rendering bugs and providing minimal reproducible cases.
 | [`minimal.krs`](feature-samples/minimal.krs) | Smallest valid input — `system` + 2 `service` + sync/async edges |
 | [`users.krs`](feature-samples/users.krs) | `[human]` and `[ai]` user nodes with `role` and `description` |
 | [`edges.krs`](feature-samples/edges.krs) | Sync `->` and async `-->` edges, with and without labels |
+| [`qualified-endpoints.krs`](feature-samples/qualified-endpoints.krs) | An edge into another system, written as the whole path (`Shop.Checkout.Payment`) |
 | [`annotations.krs`](feature-samples/annotations.krs) | All four annotations: `@deprecated`, `@new`, `@experimental`, `@migration_target` |
 | [`external-nodes.krs`](feature-samples/external-nodes.krs) | `[external]` tag on `service` and `resource` |
 | [`domain-drill.krs`](feature-samples/domain-drill.krs) | Full hierarchy: `system` → `service` → `domain` → `usecase` → `resource` |
