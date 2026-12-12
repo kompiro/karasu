@@ -4,8 +4,9 @@ title: "i18n ロールアウト — 英語 / 日本語の UI・診断・Chat"
 status: accepted
 date: 2026-04-20
 topic: chat-ai
-depends_on:
+related_to:
   - ADR-639
+  - ADR-3978
 scope:
   packages:
     - app

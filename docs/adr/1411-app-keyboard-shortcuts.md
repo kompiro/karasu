@@ -4,7 +4,7 @@ title: App キーボードショートカットはコマンドレジストリを
 status: accepted
 date: 2026-05-19
 topic: app-ui
-related_to: [ADR-1408]
+related_to: [ADR-1408, ADR-3978]
 scope:
   packages: [app]
 assumptions:
