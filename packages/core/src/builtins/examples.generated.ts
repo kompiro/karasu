@@ -3060,8 +3060,8 @@ system ParallelEdges {
 // A bare endpoint names a node standing beside the edge (Web -> Account). A
 // qualified endpoint names a top-level \`system\` and descends from it, at any
 // depth: \`Shop.Checkout.Payment\` is the Payment domain of the Checkout service
-// of the Shop system. Drill into Portal, then Web, to see Payment drawn inside
-// a ghost frame for Shop.
+// of the Shop system. The root view shows services, so it draws that edge to
+// the Checkout card; click Checkout to see Payment inside it.
 
 system Portal {
   label "Portal"
@@ -3070,11 +3070,6 @@ system Portal {
   service Web {
     label "Web"
     description "Renders the customer pages"
-
-    domain Cart {
-      label "Cart"
-      description "Holds what the customer is about to buy"
-    }
 
     -> Account "signs in"
     -> Shop.Checkout.Payment "pays"
