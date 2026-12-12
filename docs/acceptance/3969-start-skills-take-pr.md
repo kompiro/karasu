@@ -6,6 +6,7 @@ type: process
 
 - **日付**: 2026-12-02
 - **関連 Issue**: [#3969](https://github.com/kompiro/karasu/issues/3969)
+- **設計 (ADR)**: [ADR-3969](../adr/3969-session-handoff-issue-or-pr.md)
 - **Related TPLs**: [TPL-3920](../test-perspectives/TPL-3920-session-message-is-a-wake-up-not-a-record.md)
 - **対象ファイル**:
   - `.claude/skills/impl/SKILL.md`・`.claude/skills/local-review/SKILL.md`・`.claude/skills/verify/SKILL.md`（起動スキル）
@@ -31,14 +32,15 @@ type: process
 起動スキルが番号を Issue か PR かで分けること、セッション同士の受け渡しは、実際のセッションでしか確かめられない。
 この Issue の実装 PR（以下 PR）の worktree をプロジェクトのディレクトリとして VS Code で開き、新しいセッションを起動
 スキルから始めて行う。`M` は、ブランチ名に Issue の番号を含まず、本文に `Closes` も `Refs` も無い使い捨ての draft PR の
-番号で、`/pr-verify` が `fix` を出すように、CodeRabbit か kompiro の未解決のレビュースレッドを 1 つ置いておく。
-終わったら閉じる。
+番号で、`/pr-verify` が `fix` を出すように、main と競合させておく（main で後から変わった行を、変わる前の内容から書き換える）。
+kompiro のレビュースレッドを残しても `fix` にはならない（`gate.sh` が `fix` の理由に数えるのは CodeRabbit のスレッドだけで、
+draft の PR を CodeRabbit は自動でレビューしない）。終わったら閉じる。
 
 - [ ] M1: `/impl <M>` で始めたセッションが、名前が `impl-<M>` になり、`M` を PR と判定して、PR `M` の head ブランチの
   worktree で続ける（無ければ `.claude/worktrees/<head のブランチ>` に作る）。新しい Issue も PR も作らない
 - [ ] M2: `/verify <M>` で始めた `verify-<M>` に `impl-<M>` が `ready-for-verify PR #<M> head=<sha>` を送り、`verify-<M>` が
   `/pr-verify <M>` を始める
-- [ ] M3: `verify-<M>` の `/pr-verify <M>` が未解決のスレッドを理由に `fix` を出し、PR `M` に `Hand-back by /pr-verify` の
+- [ ] M3: `verify-<M>` の `/pr-verify <M>` が main との競合を理由に `fix` を出し、PR `M` に `Hand-back by /pr-verify` の
   コメントが付いて、PR 本文に `Closes` / `Refs` が無くても、そのコメントの URL が `impl-<M>` に届く
 - [ ] M4: 紐付く open の PR が無い Issue の番号で `/impl` を始めたときは、今までどおり `/hane:start-dev` の流れで着手する
 - [ ] M5: `Refs #<Issue>` を本文に書いた open の PR がある Issue の番号で `/impl <Issue>` を始めると、新しいブランチを作らずに
