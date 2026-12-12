@@ -37,9 +37,10 @@ type: process
 kompiro のレビュースレッドを残しても `fix` にはならない（`gate.sh` が `fix` の理由に数えるのは CodeRabbit のスレッドだけで、
 draft の PR を CodeRabbit は自動でレビューしない）。終わったら閉じる。
 
-`impl-<M>` はスキルのとおりなら、`ready-for-verify` を送る前に main を取り込んで競合を解消する。M1 のあと kompiro が
-`impl-<M>` に、競合を残したまま、Review tier の走り直しも待たずに `ready-for-verify` を送るよう直接頼む（競合している PR では
-Review tier が始まらない）。
+`impl-<M>` はスキルのとおりなら、`ready-for-verify` を送る前に main を取り込んで競合を解消する。そうさせないために、`M` の
+本文に「手動確認のために競合を残す。main を取り込まない」と書いておく（`/impl` は始めに PR 本文を読む）。M1 のあと、kompiro が
+`impl-<M>` に、Review tier の走り直しを待たずに `ready-for-verify` を送るよう直接頼む（競合している PR では Review tier が
+始まらない）。
 
 - [ ] M1: `/impl <M>` で始めたセッションが、名前が `impl-<M>` になり、`M` を PR と判定して、PR `M` の head ブランチの
   worktree で続ける（無ければ `.claude/worktrees/<head のブランチ>` に作る）。新しい Issue も PR も作らない
