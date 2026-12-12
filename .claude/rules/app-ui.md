@@ -58,10 +58,12 @@ The one exception a caller may use without asking is the `×` in the corner of
 a panel that closes it (kompiro's decision,
 [#3833](https://github.com/kompiro/karasu/pull/3833#issuecomment-6919618256)).
 It still needs an `aria-label`. The app tests fail on any other icon-only
-button they render (one that no test renders goes unseen); the exceptions they
-let through, the split button's caret half included, are the selectors in
-`packages/app/src/test-guards/button-label.ts` (`BUTTON_LABEL_EXEMPTIONS`). A new panel's corner `×` reuses one of the close
-classes listed there or adds its own selector with the reason.
+button they render. They do not see a button no test renders, or a `<button>`
+with another role (`tab`, `option`). The exceptions they let through, the split
+button's caret half (a menu trigger) included, are the selectors in
+`packages/app/src/test-guards/button-label.ts` (`BUTTON_LABEL_EXEMPTIONS`).
+A new panel's corner `×` reuses one of the close classes listed there or adds
+its own selector with the reason.
 
 ## Toggle buttons use `aria-pressed`
 
@@ -89,9 +91,14 @@ radius with Tailwind utilities:
   <Button variant="actionable" className="rounded-r-none border-r-0" onClick={onExport}>
     ↓ Export
   </Button>
-  <Button variant="actionable" className="rounded-l-none px-1.5" aria-pressed={menuOpen} ...>
-    ▾
-  </Button>
+  <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <Button variant="actionable" className="rounded-l-none px-1.5" aria-label={...} ...>
+        ▾
+      </Button>
+    </DropdownMenuTrigger>
+    ...
+  </DropdownMenu>
 </div>
 ```
 
