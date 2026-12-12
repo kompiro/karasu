@@ -30,10 +30,12 @@ function visibleText(el: Element): string {
 }
 
 /**
- * Buttons that were icon-only before this check existed, each with why. A new
- * button matching none of these selectors needs a text label. The guard's own
- * test checks that every selector still names a class or attribute the app or
- * the renderer emits, so an entry cannot outlive its button.
+ * The buttons allowed to stay icon-only, each with why. A button matching none
+ * of these selectors needs a text label. The only kind to add here without
+ * asking is the × in the corner of a panel (.claude/rules/app-ui.md, Label
+ * rule). The guard's own test checks that every selector still names a class or
+ * attribute the app or the renderer emits, so an entry cannot outlive its
+ * button.
  */
 export const BUTTON_LABEL_EXEMPTIONS: readonly { selector: string; reason: string }[] = [
   {
