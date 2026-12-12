@@ -62,8 +62,9 @@ ADR-3920 は、実装・ローカルレビュー・検証の 3 つのセッシ�
 `docs/process/review.md`「セッション同士のやりとり」にあり、各セッションの手順の細部は起動スキル（`/impl`・
 `/local-review`・`/verify`）と、`pr-verify`・`coderabbit-converge` の SKILL.md にある。
 
-「ADR-3920 から」と書いた節は ADR-3920 で決めたことで、有効なものはここに書き直してある。ADR-3920 を読み直すのは、
-経緯と、名前の付け方・宛先の決め方の却下案を知りたいときだけでよい。
+「ADR-3920 から」と書いた節は、ADR-3920 とその実装 PR [#3939](https://github.com/kompiro/karasu/pull/3939) で決めたことで、
+有効なものはここに書き直してある。ADR-3920 を読み直すのは、経緯と、名前の付け方・宛先の決め方の却下案を知りたいときだけで
+よい。「手順 8」のように番号だけで書いた手順は、`docs/process.md`「PR ワークフロー」の手順を指す。
 
 ### `N` と紐付き（#3969 で変えた）
 
@@ -72,7 +73,8 @@ ADR-3920 は、実装・ローカルレビュー・検証の 3 つのセッシ�
 - hook は番号のまま名前を付け、ネットワークを使わない。Issue か PR かは `/impl` が GitHub に聞く
   （`gh api repos/{owner}/{repo}/issues/<N>` に `pull_request` があるか）
 - **PR が `N` に紐付く**とは、PR の番号が `N` であるか、PR 本文に `Closes #<N>` か `Refs #<N>`（`#<N>` の直後が
-  数字でない）があることをいう。`/impl`・`/pr-verify`・`/coderabbit-converge` は、相手に送る前にこの 1 つの規則で確かめる
+  数字でない）があることをいう。`/impl`・`/pr-verify`・`/coderabbit-converge` は、`ready-for-verify` と `hand-back` を
+  送る前にこの 1 つの規則で確かめる。PR を作る前に送る `review-request` では確かめない
 
 ### `/impl <N>` の始め方（#3969 で変えた）
 
@@ -176,7 +178,7 @@ CLI を自動で頼み直さないのは、手順 9 が CLI を 1 回だけ当�
 - `/pr-verify` が依頼文を kompiro に渡して終わるところでは、PR がマージされておらず、PR が `N` に紐付き、`impl-<N>` がいれば、
   依頼を PR に 1 行目が `Hand-back by /pr-verify head=<sha>:` のコメントで残し、その URL を `hand-back` で送る。送信に
   失敗したら 1 行目を `Hand-back (not delivered)` に書き換えて、依頼文を kompiro に渡す。
-  `head=` は `fix` を出した gate の `headSha` で、変更を選ぶ答えか NO から差し戻すときは手順 1 の gate のものにする。本文には、
+  `head=` は `fix` を出した gate の `headSha` で、変更を選ぶ答えか NO から差し戻すときは `/pr-verify` の手順 1 の gate のものにする。本文には、
   gate の理由のほかに kompiro が選んだ変更と、kompiro が待つことを選んだ `[change]` の答えも載せる
 - そのコメントは kompiro のアカウントで書かれるので、`cr-comment:v1:` で始まる文字列も `@coderabbitai` も書かない
 - `impl-<N>` は、コメントが PR M にあり、作者が kompiro で、最新の `Hand-back` で、`head=` が PR の今の head と同じであること、
@@ -207,7 +209,8 @@ CLI を自動で頼み直さないのは、手順 9 が CLI を 1 回だけ当�
 
 - どのセッションも auto mode で動かし（`bypassPermissions` にしない）、`crossSessionInbound` を `accept` にする。送り手と
   受け手の権限モードの種類が同じなら設定が無くても届くが、混ざったときのために求めている
-- あるセッションで拒否された操作を、別のセッションに頼まない
+- あるセッションで拒否された操作を、別のセッションに頼まない（Claude Code 自体の決まり）。頼むのは、上の表にある
+  レビュー・検証・PR の修正だけである
 - 同じマシンのセッションに限る。hane には広げない
 
 ## 理由
