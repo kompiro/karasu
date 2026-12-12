@@ -13,6 +13,7 @@ related_to:
   - ADR-1758
   - ADR-1820
   - ADR-2786
+  - ADR-3944
 scope:
   packages: [cli, core, vscode]
   concerns: [ci, deployment]
