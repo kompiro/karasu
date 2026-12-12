@@ -12,6 +12,7 @@ related_to:
   - ADR-1370
   - ADR-3335
   - ADR-3314
+  - ADR-3673
 scope:
   concerns:
     - ci
