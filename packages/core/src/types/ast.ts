@@ -456,8 +456,8 @@ export interface KrsEdge {
    * Derived identifier for `edge#<id>` style selectors. Set by the
    * canonical-id pass that runs after view extraction:
    *   - `authorId` if present
-   *   - else `<from><arrow><to>` (arrow follows `kind`: `->` for sync,
-   *     `-->` for async)
+   *   - else `<from><arrow><to>` (`->` for sync, `-->` for async); an endpoint
+   *     that is not one identifier is quoted: `"a b"->c` (ADR-3480)
    *   - left undefined when the base form collides with another edge and
    *     no author ID disambiguates them (a warning is emitted instead)
    */

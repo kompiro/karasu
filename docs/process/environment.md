@@ -31,7 +31,22 @@ tpl-tools が marketplace に載る前に `kompiro-hane` を追加していた�
 | `/hane:sync-docs` | コード現状に合わせてリファレンス系ドキュメントを更新 |
 | `/tpl-tools:test-perspective` | `docs/test-perspectives/` の TPL の作成・更新・deprecate（tpl-tools plugin） |
 
-karasu 専用の skill（`/svg-icon`, `/update-examples`, `/coderabbit-converge`）は `.claude/skills/` 配下にローカル定義されている（plugin 化対象外）。
+karasu のリポジトリで使う skill は `.claude/skills/` 配下にあり、plugin を入れなくても使える:
+
+| Skill | 用途 |
+|---|---|
+| `/impl`, `/local-review`, `/verify` | 実装・ローカルレビュー・検証のセッションを Issue ごとに始める |
+| `/branch-review` | ブランチの差分か過去の PR のレビュー |
+| `/coderabbit-converge` | High の PR の CodeRabbit のラウンド |
+| `/pr-verify` | マージ前の PR の確認 |
+| `/gh-stack` | stacked PR の操作（`github/gh-stack` の skill のコピー） |
+| `/update-examples` | `examples/` の編集と同梱モジュールの再生成 |
+| `/svg-icon` | SVG アイコンの作成 |
+| `/demo-video` | 機能のデモ動画の収録 |
+| `/karasu-author` | 対話での `.krs` モデルの作成 |
+| `/reverse-architecture` | リポジトリからの `.krs` モデルの書き起こし |
+
+`/karasu-author` と `/reverse-architecture` の実体は `packages/skills/skills/` にあり（`.claude/skills/` からは symlink）、`karasu` plugin としても公開している。ほかは plugin にしていない。
 
 ### Sibling repo の clone（`adr-tools`, `tpl-tools`, `hane` 等）
 

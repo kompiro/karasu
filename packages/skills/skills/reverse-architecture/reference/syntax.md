@@ -1131,7 +1131,11 @@ The `#<id>` token comes after the optional label and tags. Edge ids must
 be unique within the project; duplicates raise a `duplicate-edge-id`
 error. When the `#<id>` is omitted, the edge falls back to a computed
 canonical id of `<from><arrow><to>` (with `->` for sync and `-->` for
-async). If two edges share the same computed base and neither has an
+async). An endpoint that is not one identifier is written as a string
+literal in that id: `"a b" -> c` is `"a b"->c`, so its selector is
+`edge#"a b"->c`, not `edge#a b->c`. The exact rule is in
+[Endpoints that are not one identifier](https://github.com/kompiro/karasu/blob/main/docs/spec/style.md#endpoints-that-are-not-one-identifier).
+If two edges share the same computed base and neither has an
 `#<id>`, an `ambiguous-edge-base` warning is raised and per-edge style
 selectors do not match either of them.
 

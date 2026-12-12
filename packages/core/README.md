@@ -13,20 +13,29 @@ npm install @karasu-tools/core
 ## Usage
 
 ```ts
-import { compile, buildAllViewsSvg } from "@karasu-tools/core";
+import { buildAllViewsSvg, compile } from "@karasu-tools/core";
 
-const result = compile(`
+const source = `
 system Shop {
   user Customer [human]
   service Checkout
   Customer -> Checkout "places an order"
 }
-`);
+`;
 
-if (result.kind === "system") {
-  console.log(result.diagnostics); // structured, language-neutral diagnostics
-  const svg = buildAllViewsSvg(result); // render to SVG
+// Render one view: "system" (the default), "deploy" or "org".
+const result = compile(source, { diagramType: "system" });
+console.log(result.svg); // the view as an SVG string
+console.log(result.diagnostics); // structured, language-neutral diagnostics
+
+// `diagramType` tells the result types apart.
+if (result.diagramType === "system") {
+  console.log(result.systems); // the resolved system tree
 }
+
+// Render every view into one SVG bundle, from the same source.
+const bundle = buildAllViewsSvg(source);
+console.log(bundle.svg);
 ```
 
 `compile(source)` parses and resolves a single `.krs` document; `compileProject(...)` resolves a multi-file project through a `FileSystemProvider`. Diagnostics are returned as structured, language-neutral data — render them to text with `@karasu-tools/i18n` (`renderDiagnostic` / `renderWarning`).
