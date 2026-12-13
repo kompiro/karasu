@@ -33,6 +33,7 @@ import {
   isDesignRow,
   type ParseResult,
   parseRecord,
+  recordErrors,
   verifyRecord,
 } from "./local-review-record.ts";
 import {
@@ -54,7 +55,7 @@ const rank = (t: Tier): number => TIERS.indexOf(t);
 const stricter = (a: Tier, b: Tier): Tier => (rank(a) >= rank(b) ? a : b);
 
 /** Authors whose PRs may take the lighter tiers. Everyone else is High. */
-const TRUSTED_AUTHORS: ReadonlySet<string> = new Set(["kompiro"]);
+export const TRUSTED_AUTHORS: ReadonlySet<string> = new Set(["kompiro"]);
 
 /** Checked first: a High path wins over a Low pattern it also matches. */
 const HIGH_GLOBS: readonly string[] = [
@@ -2521,7 +2522,8 @@ export type PrCheck =
 /**
  * The `Review tier` check on the PR's current head, or on `head` when given (the
  * Low PR merger, Issue #3673, judges the head it read the checks of). A tier
- * below High also needs a valid local review record. Git and GitHub failures
+ * below High also needs a valid local review record, and any tier's record and its
+ * `## Decided by Claude` section must agree. Git and GitHub failures
  * other than an Issue read throw.
  */
 export function checkPr(pr: string, head?: string): PrCheck {
@@ -2622,6 +2624,7 @@ export function checkPr(pr: string, head?: string): PrCheck {
     design = { backing, checked: false };
     Object.assign(summary, { designDoc: backing });
   }
+  let recordNeeded = tier !== "high";
   if (tier !== "high") {
     const mergeBase = mergeBaseOf(baseRef, view.headRefOid);
     const waived = regenerationWaivesRecord({
@@ -2645,11 +2648,16 @@ export function checkPr(pr: string, head?: string): PrCheck {
     });
     if (waived) {
       Object.assign(summary, { recordWaived: "index regeneration (ADR, TPL); Validate checks it" });
-    } else {
-      const record = parseRecord(view.body ?? "");
-      errors.push(...verifyRecord(record, tier, gitFacts(baseRef, view.headRefOid)));
+      recordNeeded = false;
     }
   }
+  errors.push(
+    ...recordErrors(
+      view.body ?? "",
+      tier,
+      recordNeeded ? () => gitFacts(baseRef, view.headRefOid) : "record not needed",
+    ),
+  );
   return {
     state: "checked",
     head: view.headRefOid,
