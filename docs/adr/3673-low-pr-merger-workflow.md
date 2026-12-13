@@ -15,6 +15,7 @@ related_to:
   - ADR-1370
   - ADR-3620
   - ADR-3240
+  - ADR-4028
 scope:
   packages: []
   concerns: [ci, security]
@@ -30,7 +31,7 @@ assumptions:
   - "grep: .claude/rules/adr.md :: ## ADR PR のマージ（Low PR merger）"
   - "The repository setting allow_auto_merge is false"
   - "The low-pr-merger environment deploys from main only and is the only place that holds the App key"
-  - "The low-pr-merger App has Contents and Pull requests write, and no Workflows permission"
+  - "The low-pr-merger App has Contents, Pull requests and Issues write, and no Workflows permission"
 ---
 
 # ADR-3673: Low の PR は、main に固定した workflow が GitHub App の名義でマージする

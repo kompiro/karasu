@@ -6,6 +6,7 @@ type: process
 
 - **日付**: 2026-12-13
 - **関連 Issue**: [#3896](https://github.com/kompiro/karasu/issues/3896)
+- **関連 ADR**: [ADR-3896](../adr/3896-review-decision-principles.md)
 - **Related TPLs**: [TPL-3286](../test-perspectives/TPL-3286-merge-eligibility-judged-on-final-diff.md)（`## Decided by Claude` 節は記録から作り、記録と一致することを検査する。節だけが古い HEAD のものとして残らない）、[TPL-1480](../test-perspectives/TPL-1480-consistency-check-triggers-on-both-sides.md)（原則の表の照合を、文書とスクリプトのどちらの変更でも走らせる）
 - **対象ファイル**:
   - `docs/process/decisions.md`（原則と委ね方の正本）

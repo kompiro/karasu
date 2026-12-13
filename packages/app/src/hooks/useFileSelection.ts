@@ -29,6 +29,13 @@ interface UseFileSelectionResult {
    * the older content on disk (TPL-1535).
    */
   keepOpenFile: () => void;
+  /**
+   * The visitor's click on `path` while `openFilePath` is open. Clicking the
+   * open file keeps its buffer (`keepOpenFile`); any other file is read. So a
+   * buffer the watcher left behind the disk (#4059, or a write from another
+   * tab) is not reloaded by this click, only by opening another file and back.
+   */
+  clickFile: (path: string, openFilePath: string | null) => void;
   selectFileWithContent: (path: string, content: string) => void;
 }
 
@@ -40,7 +47,10 @@ interface UseFileSelectionResult {
  *   (e.g. a freshly referenced path). A read failure on a file that *exists*
  *   does NOT fall back to an empty buffer — that buffer would be auto-saved
  *   over the real file on the next keystroke (#1536); the selection is aborted
- *   instead, leaving the current file intact.
+ *   instead, leaving the current file intact. It reads the open file too: a
+ *   new file created over the open one relies on that (#3626).
+ * - `clickFile(path, openFilePath)` is the file tree's click, which must not
+ *   read the open file back over an edit still being saved (#3626).
  * - `selectFileWithContent(path, content)` dispatches SELECT_FILE directly for
  *   callers that already have the content (e.g. HTTP fetch in ServeMode,
  *   bootstrap sample in MemoryMode).
@@ -108,6 +118,14 @@ export function useFileSelection(
     dispatch({ type: "RESET_FILE_VIEW" });
   }, [dispatch]);
 
+  const clickFile = useCallback(
+    (path: string, openFilePath: string | null) => {
+      if (path === openFilePath) keepOpenFile();
+      else void selectFile(path);
+    },
+    [selectFile, keepOpenFile],
+  );
+
   const selectFileWithContent = useCallback(
     (path: string, content: string) => {
       dispatch({ type: "SELECT_FILE", path, content });
@@ -115,5 +133,5 @@ export function useFileSelection(
     [dispatch],
   );
 
-  return { selectFile, keepOpenFile, selectFileWithContent };
+  return { selectFile, keepOpenFile, clickFile, selectFileWithContent };
 }
