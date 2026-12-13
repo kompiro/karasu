@@ -6,7 +6,7 @@ type: process
 
 - **日付**: 2026-12-13
 - **関連 Issue**: [#3896](https://github.com/kompiro/karasu/issues/3896)
-- **Related TPLs**: [TPL-3286](../test-perspectives/TPL-3286-merge-eligibility-judged-on-final-diff.md)（`## Decided by Claude` 節は記録から作り、記録と一致することを検査する。節だけが古い HEAD のものとして残らない）
+- **Related TPLs**: [TPL-3286](../test-perspectives/TPL-3286-merge-eligibility-judged-on-final-diff.md)（`## Decided by Claude` 節は記録から作り、記録と一致することを検査する。節だけが古い HEAD のものとして残らない）、[TPL-1480](../test-perspectives/TPL-1480-consistency-check-triggers-on-both-sides.md)（原則の表の照合を、文書とスクリプトのどちらの変更でも走らせる）
 - **対象ファイル**:
   - `docs/process/decisions.md`（原則と委ね方の正本）
   - `scripts/review/principles.ts`（原則の ID・段階・使える対応）
@@ -31,7 +31,8 @@ type: process
 
   > ✅ Automated — `scripts/review/local-review-record.test.ts` › `principle ids (#3896)` › `the section in the PR body` › `names the row whose principle does not allow its answer`
 
-- [ ] AT-3: `docs/process/decisions.md` の表とスクリプトの表が、同じ ID・段階・使える対応を持つ
+- [ ] AT-3: `docs/process/decisions.md` の表とスクリプトの表が、同じ ID・段階・使える対応を持つ。どちらか片側だけを変える PR でも
+  照合が走る（文書だけの PR では `reference-docs-check.yml` が走らせる）
 
   > ✅ Automated — `scripts/review/principles.test.ts` › `docs/process/decisions.md` › `lists the same principles, at the same stage, with the same answers`
 
