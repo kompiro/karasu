@@ -115,6 +115,7 @@ export class ImportResolver {
 
     // Pass 2: エントリから再帰的にマージ
     const krsFile = this.resolveKrsFromMap(fileMap, entryPath);
+    this.arrival.gatherFacets(krsFile);
 
     // The bare-id navigation index is rebuilt from the merged tree rather than
     // unioned per file (#2596). The union could only ever answer within one

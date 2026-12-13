@@ -33,8 +33,6 @@ export class NodeArrival {
   private readonly blocks: BlockOwnership;
   /** Of the files being merged: {@link finish} drops a file's. */
   private indexes = new WeakMap<readonly KrsNode[], TopLevelIndex>();
-  /** Of the files being merged: the blocks whose facets {@link finish} has to put together. */
-  private named = new WeakMap<KrsFile, Set<KrsNode>>();
 
   /** `inherit` carries what the resolver records per node over to a copy of it. */
   constructor(
@@ -73,7 +71,7 @@ export class NodeArrival {
   landTopLevel<T extends KrsNode>(owner: KrsFile, list: T[], incoming: T): void {
     const index = this.indexOf(list);
     const position = index.find(incoming);
-    if (position !== undefined && this.fold(owner, list, list[position], incoming)) {
+    if (position !== undefined && this.fold(owner, list, list[position], incoming, position)) {
       index.add(position, incoming);
     } else {
       list.push(incoming);
@@ -123,11 +121,28 @@ export class NodeArrival {
   /** `owner` takes in nothing more. Its model is kept, so its indexes have to be let go. */
   finish(owner: KrsFile): void {
     for (const list of topLevelHomes(owner).values()) this.indexes.delete(list);
-    for (const block of this.named.get(owner) ?? []) {
-      const facets = this.blocks.facetsOf(block);
-      if (facets) block.facets = facets;
-    }
-    this.named.delete(owner);
+  }
+
+  /**
+   * Puts together the facets of the services of `entry`, the file that was asked
+   * for. The results of the files it imports keep what each block arrived with.
+   */
+  gatherFacets(entry: KrsFile): void {
+    for (const system of entry.systems) this.gatherFacetsIn(entry, system);
+    this.gatherFacetsIn(entry);
+  }
+
+  private gatherFacetsIn(entry: KrsFile, system?: SystemNode): void {
+    const services: KrsNode[] = system?.children ?? entry.services;
+    const gathered = services.map((s) => s.kind === "service" && this.blocks.facetsOf(s));
+    let list = services;
+    gathered.forEach((facets, i) => {
+      if (!facets || facets === services[i].facets) return;
+      if (system && list === services) {
+        list = this.blocks.writable(entry, entry.systems, system).children;
+      }
+      this.blocks.restatable(entry, list, list[i], i).facets = facets;
+    });
   }
 
   private indexOf(list: readonly KrsNode[]): TopLevelIndex {
@@ -149,27 +164,29 @@ export class NodeArrival {
   }
 
   /**
-   * Puts a top-level `definition` into every system that declares the service or
-   * has an edge to it (ADR-412). Where none does, into those where only parts of
-   * one arrived: a system that merely collected some is not asking for the rest.
-   * `false` when no system has either.
+   * Puts a top-level `definition` into every system that declares the service
+   * without content or has an edge to it (ADR-412). Where none does, into those
+   * where only parts of one arrived: a system that merely collected some is not
+   * asking for the rest. One with content of its own has it replaced either way
+   * (#4044). `false` when no system has any of them.
    */
   landDefinition(owner: KrsFile, definition: KrsNode): boolean {
     const { id } = definition;
     const asking: SystemNode[] = [];
     const places: SystemNode[] = [];
+    const defined: SystemNode[] = [];
     for (const system of owner.systems) {
       const service = findService(system, id);
       if (
-        (service && this.blocks.isDeclared(service)) ||
+        (service && this.blocks.namingOf(service)) ||
         system.edges.some((e) => e.from === id || e.to === id)
       ) {
         asking.push(system);
       } else if (service) {
-        places.push(system);
+        (this.blocks.bodyOf(service) ? defined : places).push(system);
       }
     }
-    const homes = asking.length > 0 ? asking : places;
+    const homes = [...(asking.length > 0 ? asking : places), ...defined];
     for (const held of homes) {
       const system = this.blocks.writable(owner, owner.systems, held);
       const service = findService(system, id);
@@ -187,7 +204,7 @@ export class NodeArrival {
    */
   private replaceBody(owner: KrsFile, list: KrsNode[], held: KrsNode, definition: KrsNode): void {
     const completed = this.blocks.replaceBody(owner, list, held, definition);
-    this.mergeNaming(owner, completed, held, definition);
+    this.mergeNaming(completed, held, definition);
     if (held.tags.length > 0) completed.tags = held.tags;
     if (held.annotations.length > 0) takeAnnotations(completed, held);
   }
@@ -197,13 +214,19 @@ export class NodeArrival {
   /**
    * Merges `incoming`, which arrives whole, into `held`, the entry of `list` it
    * meets. `false`, and nothing written, when the two collide. What collides
-   * further down is reported there.
+   * further down is reported there. `at` is the position of `held`, if known.
    */
-  private fold<T extends KrsNode>(owner: KrsFile, list: T[], held: T, incoming: T): boolean {
+  private fold<T extends KrsNode>(
+    owner: KrsFile,
+    list: T[],
+    held: T,
+    incoming: T,
+    at?: number,
+  ): boolean {
     if (this.blocks.includes(held, incoming)) return true;
     if (held.kind !== incoming.kind) return false;
     if (this.blocks.isCopyOf(incoming, held)) {
-      list[list.indexOf(held)] = incoming;
+      list[at ?? list.indexOf(held)] = incoming;
       return true;
     }
     if (isInfra(incoming)) {
@@ -213,14 +236,14 @@ export class NodeArrival {
     const meeting = this.blocks.compare(held, incoming);
     if (meeting === "collide") return false;
     let target: T;
-    if (meeting === "fill") target = this.blocks.fill(owner, list, held, incoming);
-    else if (bringsLists(held, incoming)) target = this.blocks.writable(owner, list, held);
-    else target = this.blocks.restatable(owner, list, held);
+    if (meeting === "fill") target = this.blocks.fill(owner, list, held, incoming, at);
+    else if (bringsLists(held, incoming)) target = this.blocks.writable(owner, list, held, at);
+    else target = this.blocks.restatable(owner, list, held, at);
     if (meeting === "same") {
       this.mergeScopedBoundaries(target, incoming);
       this.mergeEdges(target, incoming);
     }
-    this.mergeNaming(owner, target, held, incoming);
+    this.mergeNaming(target, held, incoming);
     this.blocks.standFor(target, incoming);
     this.blocks.markMerged(target, incoming);
     this.landChildren(owner, target, incoming);
@@ -232,7 +255,7 @@ export class NodeArrival {
    * declaration without content has, whichever side it came on; `held`'s where
    * both have some. Where neither does, `target` keeps those of its body.
    */
-  private mergeNaming(owner: KrsFile, target: KrsNode, held: KrsNode, incoming: KrsNode): void {
+  private mergeNaming(target: KrsNode, held: KrsNode, incoming: KrsNode): void {
     const mine = this.blocks.namingOf(held);
     const theirs = this.blocks.namingOf(incoming);
     if (!mine && !theirs) return;
@@ -241,10 +264,6 @@ export class NodeArrival {
     if (mine?.annotations) takeAnnotations(target, held);
     else if (theirs?.annotations) takeAnnotations(target, incoming);
     if (theirs) this.blocks.addNaming(target, theirs);
-    const named = this.named.get(owner) ?? new Set();
-    // `held` may have been one of them, and is no longer in the model.
-    if (held !== target) named.delete(held);
-    this.named.set(owner, named.add(target));
   }
 
   /** Puts every child of `source` under `target`, which is writable where it lacks one. */
@@ -254,7 +273,7 @@ export class NodeArrival {
     for (const child of source.children) {
       const position = positionOf(child);
       if (position === undefined) target.children.push(child);
-      else if (!this.fold(owner, target.children, target.children[position], child)) {
+      else if (!this.fold(owner, target.children, target.children[position], child, position)) {
         this.reportCollision(target, child);
       }
     }

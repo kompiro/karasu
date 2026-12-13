@@ -126,6 +126,8 @@ type: feature
   > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a system that only has a part of the service is left as it is`
   >
   > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a system with only a part of the service takes the definition when no other asks`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a part takes the definition also where another system has content of its own`
 
 - [ ] AT-21: 埋めたあとも、定義のファイルと、中身の無い `service` を書いたファイルを別に import した結果は変わらない
 

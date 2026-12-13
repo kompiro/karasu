@@ -4,11 +4,16 @@ import type { KrsFile, KrsNode } from "../types/ast.js";
  * What the services declared without content that arrived whole at a node say of
  * it. Such a declaration is no body (ADR-412), so a node can have any number of
  * them, with or without one.
+ *
+ * A record refers to those it puts together instead of listing the declarations:
+ * every copy of a service, in each system of each file, can have one of its own,
+ * and a list in each would multiply.
  */
 export interface Naming {
   /** The node this record was made for: only its own may be added to. */
   readonly of: KrsNode;
-  readonly declarations: Set<KrsNode>;
+  /** The records put together here. Empty where `of` is the declaration itself. */
+  readonly from: Set<Naming>;
   /** Whether one of them gave the node's tags, and its annotations. */
   tags: boolean;
   annotations: boolean;
@@ -55,6 +60,10 @@ export class BlockOwnership {
   private namings = new WeakMap<KrsNode, Naming>();
   /** A service whose body a definition replaced (#4044): the body it had first. */
   private replaced = new WeakMap<KrsNode, KrsNode>();
+  /** What each place for a service was made from, whose facets it shows. */
+  private placeFor = new WeakMap<KrsNode, KrsNode>();
+  /** The answers of {@link shareNaming}, kept until the first record is added to. */
+  private sharing = new WeakMap<Naming, WeakMap<Naming, boolean>>();
   /** The blocks already merged into each block, so one arriving again costs nothing. */
   private merged = new WeakMap<KrsNode, WeakSet<KrsNode>>();
   /** The declarations already reported as colliding under each parent. */
@@ -89,7 +98,7 @@ export class BlockOwnership {
     if (known || this.bodies.has(node) || !isBodiless(node)) return known;
     const naming: Naming = {
       of: node,
-      declarations: new Set([node]),
+      from: new Set(),
       tags: node.tags.length > 0,
       annotations: node.annotations.length > 0,
       facets: new Map(),
@@ -99,7 +108,7 @@ export class BlockOwnership {
   }
 
   /** Whether a declaration of `node` arrived, and not only parts of one. */
-  isDeclared(node: KrsNode): boolean {
+  private isDeclared(node: KrsNode): boolean {
     return this.bodyOf(node) !== undefined || this.namingOf(node) !== undefined;
   }
 
@@ -115,6 +124,7 @@ export class BlockOwnership {
   recordPlace(owner: KrsFile, place: KrsNode, declaration: KrsNode): void {
     this.ownerOf.set(place, owner);
     this.bodies.set(place, null);
+    if (declaration.kind === "service") this.placeFor.set(place, declaration);
     this.inheritStanding(place, declaration);
     this.onCopy(place, declaration);
   }
@@ -122,19 +132,21 @@ export class BlockOwnership {
   /**
    * `block`, an entry of `list`, as a block of `owner`'s merge. What it says of
    * itself may be set; its lists and its properties may not be written into.
+   *
+   * Here and below, `at` is the position of the block where the caller knows it.
    */
-  restatable<T extends KrsNode>(owner: KrsFile, list: T[], block: T): T {
+  restatable<T extends KrsNode>(owner: KrsFile, list: T[], block: T, at?: number): T {
     if (this.ownerOf.get(block) === owner) return block;
     const copy = { ...block };
     this.bodies.set(copy, this.bodyOf(block) ?? null);
-    this.replace(owner, list, block, copy);
+    this.replace(owner, list, block, copy, at);
     this.onCopy(copy, block);
     return copy;
   }
 
   /** `block`, an entry of `list`, as a block `owner`'s merge may write into. */
-  writable<T extends KrsNode>(owner: KrsFile, list: T[], block: T): T {
-    const own = this.restatable(owner, list, block);
+  writable<T extends KrsNode>(owner: KrsFile, list: T[], block: T, at?: number): T {
+    const own = this.restatable(owner, list, block, at);
     if (this.borrowing.delete(own)) {
       own.properties = { ...own.properties };
       own.children = [...own.children];
@@ -151,10 +163,10 @@ export class BlockOwnership {
    * name is not copied into each; otherwise the children of `incoming` are the
    * caller's to add.
    */
-  fill<T extends KrsNode>(owner: KrsFile, list: T[], held: T, incoming: T): T {
+  fill<T extends KrsNode>(owner: KrsFile, list: T[], held: T, incoming: T, at?: number): T {
     const filled = { ...incoming };
     this.bodies.set(filled, this.bodyOf(incoming) ?? null);
-    this.replace(owner, list, held, filled);
+    this.replace(owner, list, held, filled, at);
     this.onCopy(filled, incoming);
     const reported = this.collisions.get(held);
     if (reported && this.ownerOf.get(held) === owner) this.collisions.set(filled, reported);
@@ -173,9 +185,8 @@ export class BlockOwnership {
   replaceBody(owner: KrsFile, list: KrsNode[], held: KrsNode, definition: KrsNode): KrsNode {
     const completed = { ...definition };
     this.bodies.set(completed, this.bodyOf(definition) ?? null);
-    this.replace(owner, list, held, completed);
+    this.takePosition(owner, list, held, completed);
     this.copyOf.set(completed, definition);
-    this.standings.delete(completed);
     this.inheritStanding(completed, definition);
     const first = this.replaced.get(held) ?? this.bodyOf(held);
     if (first) this.replaced.set(completed, first);
@@ -184,48 +195,68 @@ export class BlockOwnership {
   }
 
   /** `by`, a copy made for it, takes the position of `block` and what is recorded of it. */
-  private replace<T extends KrsNode>(owner: KrsFile, list: T[], block: T, by: T): void {
-    this.ownerOf.set(by, owner);
-    this.borrowing.add(by);
+  private replace<T extends KrsNode>(
+    owner: KrsFile,
+    list: T[],
+    block: T,
+    by: T,
+    at?: number,
+  ): void {
+    this.takePosition(owner, list, block, by, at);
     this.copyOf.set(by, block);
     this.inheritStanding(by, block);
-    const naming = this.namingOf(block);
-    if (naming) this.namings.set(by, naming);
     const replaced = this.replaced.get(block);
     if (replaced) this.replaced.set(by, replaced);
-    list[list.indexOf(block)] = by;
+    const placeFor = this.placeFor.get(block);
+    if (placeFor) this.placeFor.set(by, placeFor);
+  }
+
+  /** The same, taking over only what any node at that position is named by. */
+  private takePosition<T extends KrsNode>(
+    owner: KrsFile,
+    list: T[],
+    block: T,
+    by: T,
+    at = list.indexOf(block),
+  ): void {
+    this.ownerOf.set(by, owner);
+    this.borrowing.add(by);
+    const naming = this.namingOf(block);
+    if (naming) this.namings.set(by, naming);
+    list[at] = by;
   }
 
   /** The declarations without content that arrived at `other` have arrived at `block` too. */
   addNaming(block: KrsNode, other: Naming): void {
     const known = this.namings.get(block);
     if (known === undefined) this.namings.set(block, other);
-    if (known === undefined || known === other) return;
+    if (known === undefined || known === other || known.from.has(other)) return;
     let own = known;
-    for (const declaration of other.declarations) {
-      if (own.declarations.has(declaration)) continue;
-      if (own.of !== block) {
-        own = { ...known, of: block, declarations: new Set(known.declarations), facets: new Map() };
-        this.namings.set(block, own);
-      }
-      own.declarations.add(declaration);
-      own.tags ||= other.tags;
-      own.annotations ||= other.annotations;
+    if (known.of !== block || known.from.size === 0) {
+      own = { ...known, of: block, from: new Set([known]), facets: new Map() };
+      this.namings.set(block, own);
     }
+    own.from.add(other);
+    own.tags ||= other.tags;
+    own.annotations ||= other.annotations;
+    this.sharing.delete(own);
   }
 
   /**
-   * The facets of `node`: those of its body and of every declaration without
-   * content that arrived at it. Asked once nothing more arrives, and kept on the
-   * record that says which those are, because one long list can be behind every
-   * copy of a service that many systems and many files have.
+   * The facets of the service `node`: those of its body and of every declaration
+   * without content that arrived at it, or, for a place, those of what it was
+   * made from. Asked once nothing more arrives, and only of the model that is
+   * shown: one long list can be behind every service of every file.
    */
   facetsOf(node: KrsNode): string[] | undefined {
-    const body = this.bodyOf(node);
-    const naming = this.namingOf(node);
+    let source: KrsNode | undefined = node;
+    while (source && !this.isDeclared(source)) source = this.placeFor.get(source);
+    if (!source) return node.facets;
+    const body = this.bodyOf(source);
+    const naming = this.namingOf(source);
     if (!naming) return body?.facets;
     if (!naming.facets.has(body)) {
-      const lists = [...naming.declarations, ...(body ? [body] : [])].flatMap((d) =>
+      const lists = [...declarationsIn(naming), ...(body ? [body] : [])].flatMap((d) =>
         d.facets?.length ? [d.facets] : [],
       );
       naming.facets.set(body, lists.length > 1 ? [...new Set(lists.flat())] : lists[0]);
@@ -309,35 +340,44 @@ export class BlockOwnership {
    */
   sameLineage(held: KrsNode, incoming: KrsNode): boolean {
     const first = (node: KrsNode) => this.replaced.get(node) ?? this.bodyOf(node);
-    if (first(held) === first(incoming)) return true;
-    const [a, b] = [this.namingOf(held)?.declarations, this.namingOf(incoming)?.declarations];
+    return first(held) === first(incoming) || this.shareNaming(held, incoming);
+  }
+
+  /** Whether one declaration without content arrived at both. */
+  private shareNaming(one: KrsNode, other: KrsNode): boolean {
+    const [a, b] = [this.namingOf(one), this.namingOf(other)];
     if (!a || !b) return false;
-    const [few, many] = a.size <= b.size ? [a, b] : [b, a];
-    for (const declaration of few) if (many.has(declaration)) return true;
-    return false;
+    const answers = this.sharing.get(a) ?? new WeakMap<Naming, boolean>();
+    this.sharing.set(a, answers);
+    let shared = answers.get(b);
+    if (shared === undefined) {
+      const declarations = new Set(declarationsIn(a));
+      shared = a === b || [...declarationsIn(b)].some((d) => declarations.has(d));
+      answers.set(b, shared);
+    }
+    return shared;
   }
 
   /**
    * Finds the position, among the children `parent` has now, of the child that a
    * given node arrives as: the same declaration first, then the first child with
    * its id. Ids are unique among siblings whatever their kind, so the id alone
-   * decides unless a file already broke that rule; then one of the same kind
-   * goes first.
+   * decides unless a file already broke that rule.
    */
   childFinder(parent: KrsNode): (child: KrsNode) => number | undefined {
-    const byBody = new Map<KrsNode, number>();
-    const byKind = new Map<string, number>();
-    const byId = new Map<string, number>();
-    const kindKey = (child: KrsNode) => `${child.kind} ${child.id}`;
+    const positions = new Map<KrsNode | Naming | string, number>();
+    const keysOf = (child: KrsNode) => [this.bodyOf(child), this.namingOf(child), child.id];
     parent.children.forEach((child, i) => {
-      const body = this.bodyOf(child);
-      if (body && !byBody.has(body)) byBody.set(body, i);
-      if (!byKind.has(kindKey(child))) byKind.set(kindKey(child), i);
-      if (!byId.has(child.id)) byId.set(child.id, i);
+      for (const key of keysOf(child)) {
+        if (key !== undefined && !positions.has(key)) positions.set(key, i);
+      }
     });
     return (child) => {
-      const body = this.bodyOf(child);
-      return (body && byBody.get(body)) ?? byKind.get(kindKey(child)) ?? byId.get(child.id);
+      for (const key of keysOf(child)) {
+        const position = key === undefined ? undefined : positions.get(key);
+        if (position !== undefined) return position;
+      }
+      return undefined;
     };
   }
 
@@ -367,4 +407,13 @@ function isBodiless(declaration: KrsNode): boolean {
     declaration.edges.length === 0 &&
     !declaration.boundaries?.length
   );
+}
+
+/** The declarations without content behind `naming`, each once. */
+function* declarationsIn(naming: Naming): Iterable<KrsNode> {
+  const seen = new Set([naming]);
+  for (const record of seen) {
+    if (record.from.size === 0) yield record.of;
+    for (const part of record.from) seen.add(part);
+  }
 }
