@@ -150,6 +150,9 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
       clear();
       return;
     }
+    // After a click that drills down, the browser reports the card now under the
+    // still pointer with this event alone.
+    pointer = { x: e.clientX, y: e.clientY };
     focusAt(target);
   };
 

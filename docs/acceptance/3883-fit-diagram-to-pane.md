@@ -88,6 +88,8 @@ type: product
   > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 the Relations pill on a zoomed diagram` › `lets the wheel through (AT-J)`
   >
   > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 the Relations pill on a zoomed diagram` › `stays on its card when the pane changes size under a still pointer (AT-J)`
+  >
+  > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 the Relations pill on a zoomed diagram` › `stays through a resize on the card a drill-down put under the pointer (AT-J)`
 
 - [x] AT-K: ペインより大きく拡大したカードでも、上端だけがペインに残ったカードでも、**⇄ 関係** がペインの中にあり、押すと関係が開く
 

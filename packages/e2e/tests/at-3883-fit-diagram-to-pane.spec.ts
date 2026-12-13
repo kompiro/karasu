@@ -413,6 +413,41 @@ test.describe("AT-3883 the Relations pill on a zoomed diagram", () => {
     await expect.poll(offset).toBe(onCard);
   });
 
+  test("stays through a resize on the card a drill-down put under the pointer (AT-J)", async ({
+    page,
+    opfs,
+  }) => {
+    await bootProjectApp(
+      page,
+      opfs,
+      `system Shop {
+  service Orders {
+    domain A { -> B }
+    domain B { -> C }
+    domain C
+  }
+}`,
+    );
+    // Low on the card, where the resize does not bring the pill under the
+    // pointer: leaving the pill again would send the `mouseover` this does without.
+    await pointAt(page, "Orders", { x: 0.5, y: 0.8 });
+    await page.mouse.down();
+    await page.mouse.up();
+    // B, the middle one, is drawn where Orders was.
+    await expect(card(page, "B")).toBeVisible();
+    await expect(pill(page)).toBeVisible();
+    const top = (await boxOf(page, "B")).y;
+
+    const { width, height } = page.viewportSize()!;
+    await page.setViewportSize({ width, height: height - 20 });
+    await expect.poll(async () => (await boxOf(page, "B")).y).not.toBe(top);
+    // Two frames: the observer that could hide it has run by then.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    await expect(pill(page)).toBeVisible();
+  });
+
   test("an open Relations canvas keeps the zoom of the diagram under it (AT-N)", async ({
     page,
     opfs,
