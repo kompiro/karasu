@@ -65,8 +65,10 @@ function walk(file: KrsFile, visit: (path: string[], node: KrsNode) => void): vo
 function fingerprint(file: KrsFile): string {
   const lines: string[] = [];
   walk(file, (path, node) => {
-    const { label, tags, annotations, edges, boundaries, facets, loc } = node;
-    const says = [label, tags, annotations, edges.length, boundaries?.map((b) => b.id), facets];
+    const { label, tags, annotations, properties, boundaries, facets, loc } = node;
+    const edges = node.edges.map((e) => [e.from, e.to, e.label, e.loc.start.line]);
+    const scoped = boundaries?.map((b) => [b.id, b.loc.start.line]);
+    const says = [label, tags, annotations, properties, edges, scoped, facets];
     lines.push(`${path.join(".")} @${loc.file}:${loc.start.line} ${JSON.stringify(says)}`);
   });
   return lines.join("\n");
@@ -167,6 +169,9 @@ async function check(
   const each = await Promise.all(statements.map((s) => resolve(index([s], alone))));
   const imported = each.flatMap((o) => [...o.leaves].filter((l) => !l.includes("@/p/index.krs")));
   const arrived = new Set([...imported, ...(await resolve(index([""], own))).leaves]);
+  // What is there first stays, whatever collides with it later. A report names
+  // an id both sides have, so it cannot excuse the loss of the first one.
+  const first = await Promise.all(statements.map((s) => resolve(index([s], own))));
   const outcomes = await Promise.all(
     orders.map((order) =>
       resolve(
@@ -178,8 +183,11 @@ async function check(
     ),
   );
   const broken = new Set<Broken>();
-  for (const outcome of outcomes) {
+  for (const [i, outcome] of outcomes.entries()) {
     if (lost(arrived, outcome).length > 0) broken.add("lost");
+    if (lost(first[orders[i][0]].leaves, { ...outcome, diagnostics: [] }).length > 0) {
+      broken.add("lost");
+    }
     if (outcome.doubled.length > 0) broken.add("doubled");
     if (outcome.leaked.length > 0) broken.add("leaked");
     const same = outcome.collides

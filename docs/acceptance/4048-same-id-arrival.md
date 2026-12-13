@@ -43,6 +43,10 @@ type: feature
 
   > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a service without content does not empty the one a system names, %s`
 
+- [ ] AT-14: 中身の無い `service` が、それを土台にした barrel 経由の定義で埋まるとき、`service` に書いたタグとアノテーションが残り、`facets` は両方のものがそろう
+
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a service without content keeps its tags and facets in the one that fills it, %s`
+
 ### AC-2: 別々の宣言は、ぶつかる子だけが報告され、ほかは合わさる
 
 - [ ] AT-4: `a.krs` の `{ S.Api.Order }` のあとに、別の `Order` を持つ `b.krs` の `{ S.Api }` を import すると、`Order` だけが `duplicate-node-id-parent` になり、`Stock` はそろう
@@ -71,7 +75,7 @@ type: feature
 
 ### AC-4: import の形と順序の組み合わせで、ノードが失われない
 
-- [ ] AT-9: 形を 2 つずつ両方の順序で組み合わせたとき、届いたノードが診断なしに消えず、衝突の有無とノードの集合が順序で変わらず、1 つの宣言が 2 つに増えない。破れる組は、#4044 と #4045 に属するものだけである
+- [ ] AT-9: 形を 2 つずつ両方の順序で組み合わせたとき、届いたノードが診断なしに消えず、衝突の有無とノードの集合が順序で変わらず、1 つの宣言が 2 つに増えない。破れる組は、#4044 と #4045 に属するものだけである。素の id の import の置き場所（#4047）と、どの宣言の `label`・境界が残るか（#3720、#4070）は比べない
 
   > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `every pair of import forms, in both orders (TPL-4048)`
 

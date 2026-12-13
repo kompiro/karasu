@@ -2157,7 +2157,9 @@ import { ECPlatform.ECommerce.Order } from "./services.krs"  // a place for Orde
 import { ECPlatform } from "./services.krs"                  // fills it: all of ECPlatform
 ```
 
-At the top level, where `service` / `client` / `domain` blocks of different declarations may share an id, the path enters only the block it names: the one its own file declares, or a `service` that only declarations without content have reached. Such a `service` takes the parts of one declaration. Any other block with that id stays beside it.
+At the top level, where `service` / `domain` blocks of different declarations may share an id, the path enters only the block it names: the one its own file declares, or a `service` that only declarations without content have reached. Such a `service` takes the parts of one declaration. Any other block with that id stays beside it.
+
+> **Related TPLs**: [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — a path import and the declaration it goes through are one node, in either order
 
 #### When to use path syntax
 
@@ -2274,7 +2276,7 @@ The same rules as S3 apply when the same `database`, `queue`, or `storage` id is
 - **Facet membership** (`facets`): unioned. Each declaration's facet ids are kept, deduped, the root entry's first, so a facet a second file puts the block in is not dropped.
 - **Body properties** (`label`, `description`, tags): root-entry-wins silently. Unlike S3 (which warns on conflicting non-empty `label`/`description`), infra body conflicts emit no diagnostic — the intentional asymmetry: shared infra is more often refactored across files than `system`, and a property warning would be noise during a migration.
 - **Children** (`table` declarations and other leaves): merged by id with find-or-create. DAG re-arrival (same node instance reached via two import paths) dedups silently. Two **different** declarations with the same `(id, kind)` — e.g. `table users { ... cols A ... }` in one file and `table users { ... cols B ... }` in another — keep the first one and drop the second; an `infra-leaf-redeclared-silently` **info** diagnostic surfaces the dropped declaration so the loss is visible without blocking the build.
-- **Diagnostic**: an `infra-redeclared-across-files` **info** diagnostic surfaces the fact that the infra was declared in multiple places — listing the id and kind — without prescribing how to fix it. One declaration that arrives in parts (`import { UserDB.users }`, then the whole file) is not a redeclaration.
+- **Diagnostic**: an `infra-redeclared-across-files` **info** diagnostic surfaces the fact that the infra was declared in multiple places — listing the id and kind — without prescribing how to fix it. One declaration that arrives in parts (`import { UserDB.users }`, then the whole file) is not a redeclaration. A named import of a block inside a `system` (`import { Shop.UserDB }`) does not merge yet: where another declaration already holds the block, it is left out without a diagnostic (#4044).
 
 The info register (distinct from `warning`) is intentional: karasu visualizes shared infrastructure (one `database` written to by multiple services across files) but does not refuse to model it. The wording is fact-first; whether the sharing is a smell depends on the project's style and is left to its documentation. See the canonical pattern below.
 
@@ -2336,7 +2338,7 @@ Swapping `import` lines can change the order of the merged nodes and, where two 
 > - [TPL-907](../test-perspectives/TPL-907-cross-reference-validation.md) — every cross-reference form, including the physical `resource` / `table` dot-notation, carries resolver-side validation and an unresolved warning (S6)
 > - [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md) — same-id `database` / `queue` / `storage` reopens union-merge with an info diagnostic (S4.5)
 > - [TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — a reopened `system` or infra block, or a path import into an imported node, changes only the importing file, not what other imports of the same file see (S2 / S5)
-> - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — no import form or order drops a node without a diagnostic, or draws one declaration twice (S3 / S5 / S7, § Path syntax)
+> - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — no import form or order drops a node without a diagnostic, or draws one declaration twice, apart from what S3 lists as not covered yet (S3 / S5 / S7, § Path syntax)
 
 ---
 

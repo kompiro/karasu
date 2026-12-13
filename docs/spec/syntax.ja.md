@@ -2019,7 +2019,9 @@ import { ECPlatform.ECommerce.Order } from "./services.krs"  // Order を置く�
 import { ECPlatform } from "./services.krs"                  // 場所が埋まり、ECPlatform の全体になる
 ```
 
-トップレベルでは、別々の宣言の `service` / `client` / `domain` が同じ id を持ってよい。そのためパスが入るのは、名指したブロック、つまりパスの import 先ファイルが宣言したものか、中身の無い宣言だけが届いている `service` だけである。そのような `service` に入るのは、1 つの宣言の部分だけである。同じ id のほかのブロックには入らず、隣に並ぶ。
+トップレベルでは、別々の宣言の `service` / `domain` が同じ id を持ってよい。そのためパスが入るのは、名指したブロック、つまりパスの import 先ファイルが宣言したものか、中身の無い宣言だけが届いている `service` だけである。そのような `service` に入るのは、1 つの宣言の部分だけである。同じ id のほかのブロックには入らず、隣に並ぶ。
+
+> **Related TPLs**: [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — パスの import と、それが通る宣言は、どちらが先でも 1 つのノードになる
 
 #### パス構文を使うべき場面
 
@@ -2136,7 +2138,7 @@ S3 と同じ規則を `database` / `queue` / `storage` にも適用する（複�
 - **facet 所属**（`facets`）: union。各宣言の facet id を重複を除いて残す（root entry のものが先）。2 つ目のファイルがブロックを入れた facet も落ちない
 - **本体プロパティ**（`label` / `description` / タグ）: root-entry-wins で silent。S3 と異なり、衝突する non-empty 値があっても warning は出ない（共有 infra は移行途中で複数箇所に同じ宣言が散在しやすく、property warning がノイズになるための意図的な非対称）
 - **children**（`table` 宣言などのリーフ）: id ごとに find-or-create で merge。DAG 再到達（同一インスタンスが複数経路で到達）は silent に dedup。**異なる** 宣言で `(id, kind)` が衝突した場合 — 例: 片方が `table users { ... cols A ... }`、もう片方が `table users { ... cols B ... }` — 先勝ちで後者は drop され、`infra-leaf-redeclared-silently` **info** 診断で「捨てた宣言があった」事実を surface する（build は止めない）
-- **診断**: `infra-redeclared-across-files` **info** 診断が、infra が複数箇所で宣言された事実を id と kind 付きで surface する — 修正方法は指示しない。1 つの宣言が分かれて届いたもの（`import { UserDB.users }` のあとにファイル全体）は、再宣言に数えない
+- **診断**: `infra-redeclared-across-files` **info** 診断が、infra が複数箇所で宣言された事実を id と kind 付きで surface する — 修正方法は指示しない。1 つの宣言が分かれて届いたもの（`import { UserDB.users }` のあとにファイル全体）は、再宣言に数えない。`system` の中のブロックの名指し import（`import { Shop.UserDB }`）はまだ合わさらず、別の宣言のブロックが既にあれば、診断なしで捨てられる（#4044）
 
 `warning` ではなく `info` を使うのは意図的: karasu は共有 infra（複数 service がまたがって読み書きする `database`）を **可視化** はするが、それを禁止しない。文言は事実先行 — 共有が smell かどうかはプロジェクトのスタイル次第で、ドキュメントに委ねる。canonical な書き方は下のパターン参照。
 
@@ -2198,7 +2200,7 @@ system Blog {
 > - [TPL-907](../test-perspectives/TPL-907-cross-reference-validation.md) — 物理の `resource` / `table` dot 記法を含め、すべての cross-reference 形式に resolver 側の検証と unresolved warning がある（S6）
 > - [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md) — 同名 `database` / `queue` / `storage` の再宣言は union merge、info 診断（S4.5）
 > - [TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — `system` と infra block の再オープンや、import したノードへの path import が変えるのは import した側だけで、同じファイルのほかの import の中身は変えない（S2 / S5）
-> - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — どの import の形と順序でも、ノードは診断なしに減らず、1 つの宣言が 2 つ描かれない（S3 / S5 / S7、「パス構文」）
+> - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — どの import の形と順序でも、ノードは診断なしに減らず、1 つの宣言が 2 つ描かれない。S3 で「まだ対象外」とした形を除く（S3 / S5 / S7、「パス構文」）
 
 ---
 

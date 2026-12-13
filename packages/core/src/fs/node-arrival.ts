@@ -209,19 +209,35 @@ export class NodeArrival {
       this.mergeScopedBoundaries(target, incoming);
       this.mergeEdges(target, incoming);
     }
+    if (meeting === "fill") this.keepOwnWords(target, held);
+    if (meeting === "keep") this.keepOwnWords(target, incoming);
     this.blocks.standFor(target, incoming);
     this.blocks.markMerged(target, incoming);
     this.landChildren(owner, target, incoming);
     return true;
   }
 
+  /**
+   * What a service declared without content says of the one it names: its tags
+   * and annotations win where it gives any (ADR-412), and its facets are added.
+   * A place says nothing of its own.
+   */
+  private keepOwnWords(target: KrsNode, named: KrsNode): void {
+    if (this.blocks.bodyOf(named) === undefined) return;
+    if (named.tags.length > 0) target.tags = [...named.tags];
+    if (named.annotations.length > 0) target.annotations = [...named.annotations];
+    unionFacets(target, named);
+  }
+
   /** Puts every child of `source` under `target`, which is writable. */
   private landChildren(owner: KrsFile, target: KrsNode, source: KrsNode): void {
-    const positionOf = this.blocks.childFinder(target);
+    const held = this.blocks.childFinder(target);
     for (const child of source.children) {
-      const position = positionOf(child);
-      if (position === undefined) target.children.push(child);
-      else if (!this.fold(owner, target.children, target.children[position], child)) {
+      const position = held.find(child);
+      if (position === undefined) {
+        target.children.push(child);
+        held.add(child);
+      } else if (!this.fold(owner, target.children, target.children[position], child)) {
         this.reportCollision(target, child);
       }
     }

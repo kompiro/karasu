@@ -4251,6 +4251,34 @@ facet pii {
       },
     );
 
+    it.each([
+      ["in a system, the empty one first", true, (lines: string) => lines],
+      ["in a system, the empty one last", true, reversed],
+      ["top-level, the empty one first", false, (lines: string) => lines],
+      ["top-level, the empty one last", false, reversed],
+    ])(
+      "a service without content keeps its tags and facets in the one that fills it, %s",
+      async (_n, inSystem, as) => {
+        const wrap = (service: string) => (inSystem ? `system S {\n${service}}\n` : service);
+        const path = inSystem ? "S.Api.K" : "Api.K";
+        const { krsFile, parts, codes } = await project({
+          "index.krs": as(`import "./named.krs"\nimport "./x.krs"\n`),
+          "named.krs": wrap(`service Api [external] @deprecated {\n  facets f1\n}\n`),
+          "lib.krs": wrap(
+            `service Api [internal] {\n  facets f2\n  domain K {}\n  domain L {}\n}\n`,
+          ),
+          "bar.krs": `import "./named.krs"\nimport { ${path} } from "./lib.krs"\n`,
+          "x.krs": `import { ${path} } from "./bar.krs"\nimport "./lib.krs"\n`,
+        });
+        const apis = inSystem ? krsFile.systems[0].children : krsFile.services;
+        expect(parts(apis)).toEqual(["Api: K L"]);
+        expect(apis[0].tags).toEqual(["external"]);
+        expect(apis[0].annotations).toHaveLength(1);
+        expect([...(apis[0].facets ?? [])].sort()).toEqual(["f1", "f2"]);
+        expect(codes.filter((c) => c.startsWith("duplicate"))).toEqual([]);
+      },
+    );
+
     // Until #4045 settles how such a service is filled, nothing the author wrote
     // on it may go without a word.
     it("a service without content keeps its tags when a part and the whole of another arrive", async () => {
@@ -4263,6 +4291,26 @@ facet pii {
       expect(api).toMatchObject({ label: "Mine", tags: ["external"] });
       expect(api.annotations).toHaveLength(1);
       expect(codes).toEqual(["duplicate-node-in-system"]);
+    });
+
+    // A file can already hold two nodes of one id (#4044). Reopening its system
+    // is where the second one can still be reported.
+    it("two children of one id that arrive together collide", async () => {
+      const { krsFile, diagnostics } = await project({
+        "index.krs": `import "./barrel.krs"\nsystem S {\n  service Own {}\n}\n`,
+        "barrel.krs": `import { X } from "./client.krs"\nsystem S {\n  service X {}\n}\n`,
+        "client.krs": `system S {\n  client X {}\n}\n`,
+      });
+      expect(krsFile.systems[0].children.map((c) => `${c.kind} ${c.id}`)).toEqual([
+        "service Own",
+        "service X",
+      ]);
+      expect(diagnostics).toEqual([
+        expect.objectContaining({
+          code: "duplicate-node-in-system",
+          params: { nodeId: "X", systemId: "S" },
+        }),
+      ]);
     });
 
     // About 0.3 s. Looking through the whole list for every service takes it past
