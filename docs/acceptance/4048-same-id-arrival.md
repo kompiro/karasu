@@ -5,7 +5,7 @@ type: feature
 # AT: 同じ id のノードが、分かれて届いても全体で届いても 1 つにそろう（#4048）
 
 - **日付**: 2026-12-13
-- **関連 Issue**: [#4048](https://github.com/kompiro/karasu/issues/4048)（スライス A: [#3846](https://github.com/kompiro/karasu/issues/3846)、[#4030](https://github.com/kompiro/karasu/issues/4030)）
+- **関連 Issue**: [#4048](https://github.com/kompiro/karasu/issues/4048)（スライス A: [#3846](https://github.com/kompiro/karasu/issues/3846)、[#4030](https://github.com/kompiro/karasu/issues/4030)、スライス B: [#4045](https://github.com/kompiro/karasu/issues/4045)）
 - **関連 ADR**: [ADR-1381](../adr/1381-multi-file-import-semantics.md)、[ADR-412](../adr/412-named-import-toplevel-service.md)、[ADR-927](../adr/927-import-system-nested.md)
 - **Related TPLs**: [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md)、[TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md)、[TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md)
 - **対象ファイル**: `packages/core/src/fs/node-arrival.ts`、`packages/core/src/fs/block-ownership.ts`、`packages/core/src/fs/top-level-index.ts`、`packages/core/src/fs/import-resolver.ts`
@@ -14,8 +14,8 @@ type: feature
 > あとから届いた宣言がその場所を埋める。衝突になるのは、別々の宣言の本体が同じ場所に届いたときだけで、
 > 衝突した子だけが報告され、ほかの子は合わさる。
 >
-> 中身の無い `service` を衝突に数えない規則（#4045）と、名指しの import の衝突を報告する規則（#4044）は、
-> それぞれの Issue の PR で条件を足す。
+> 中身の無い `service` は「定義は別の場所にある」という意味なので、衝突に数えない（AC-5）。
+> 名指しの import の衝突を報告する規則は、#4044 の PR で条件を足す。
 
 ## 受け入れ条件
 
@@ -71,19 +71,65 @@ type: feature
 
 ### AC-4: import の形と順序の組み合わせで、ノードが失われない
 
-- [ ] AT-9: 形を 2 つずつ両方の順序で組み合わせたとき、届いたノードが診断なしに消えず、衝突の有無とノードの集合が順序で変わらず、1 つの宣言が 2 つに増えない。破れる組は、#4044 と #4045 に属するものだけである。素の id の import の置き場所（#4047）と、どの宣言の `label`・境界が残るか（#3720、#4070）は比べない
+- [ ] AT-9: 形を 2 つずつ両方の順序で組み合わせたとき、届いたノードが診断なしに消えず、衝突の有無とノードの集合が順序で変わらず、1 つの宣言が 2 つに増えない。破れる組は、#4044 に属するものと、中身の無い宣言だけを共有する 2 つのトップレベルの `service` が並ぶ形（#4048 で決めた）だけである。素の id の import の置き場所（#4047）と、どの宣言の `label`・境界が残るか（#3720、#4070）は比べない
 
   > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `every pair of import forms, in both orders (TPL-4048)`
 
 - [ ] AT-10: 別のファイルを挟む形を含めて無作為に作った 3 つの import でも、全部の順序で AT-9 と同じことが成り立つ
 
-  > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `nothing is lost, doubled, or decided by the order`
+  > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `nothing is lost, doubled, or decided by the order, %s`
 
 - [ ] AT-11: ファイルを import しても、そのファイルの解決結果は変わらない。補完した `service` に path で足した部分は、`service` の定義にも、同じ定義を使うほかの `system` にも現れない
 
   > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `no imported file is written into, also where services are completed (TPL-3847)`
   >
   > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a part added to a completed service stays out of its definition (TPL-3847)`
+
+### AC-5: 中身の無い `service` は衝突せず、中身のある宣言で埋まる（#4045）
+
+- [ ] AT-14: `system S { service Api {} }` に path で `Stock` を足したあと、トップレベルの定義で `Api` を埋めると、定義の子と `Stock` の両方がそろう。2 つの import の順序を入れ替えても、`Stock` を別のファイルが持ち込んでも同じで、診断は出ない
+
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `completing a service keeps the part a path import added to it, %s`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `completing a service keeps the part another file passed on, %s`
+
+- [ ] AT-15: 足した部分と定義に同じ id の別の子があれば、その子だけが `duplicate-node-id-parent` になり、ほかはそろう
+
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `only the part that collides with the definition is reported`
+
+- [ ] AT-16: 中身の無い自分の `S.Api` は、別のファイルの `S.Api` を `{ S.Api }`、`{ Api }`、`{ S }`、ファイル全体のどれで import しても埋まる。診断は出ない
+
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `the same service in another file's system fills it, named %s`
+
+- [ ] AT-17: 中身の無い `S.Api` が 2 つのファイルから届くと 1 つになる。中身の無いトップレベルの `Api` は、トップレベルの定義で埋まる。どちらも診断は出ない
+
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `two of them in two files are one`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a top-level definition fills a top-level one`
+
+- [ ] AT-18: 中身の無い側のタグとアノテーション（引数も含む）が残り、`label` は定義のもの、facet は両方の和になる。どちらが先に届いても、トップレベルの定義で埋めても同じである。中身の無い側に書かれていなければ、定義のタグとアノテーションが出る
+
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `its tags and annotations stay, the rest is the definition's, %s`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `the definition's tags and annotations show where it has none, %s`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `annotation parameters come from the side the annotations come from`
+
+- [ ] AT-19: 中身の無い宣言が 2 つあり、両方にタグがあるときは、entry のもの、または先に届いたものが残る。2 つのファイルが同じ定義で埋めていても、`Api` は 1 つになる
+
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `the entry's own tags win over those of another file's`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `two that one definition completes in two files are one, with the first one's tags`
+
+- [ ] AT-20: `system New` に中身の無い `Api` があり、`system Legacy` には path で足した部分だけがあるとき、トップレベルの定義は `New` の `Api` だけを埋める。部分だけの `system` のほかに行き先が無ければ、そこを埋める
+
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a system that only has a part of the service is left as it is`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a system with only a part of the service takes the definition when no other asks`
+
+- [ ] AT-21: 埋めたあとも、定義のファイルと、中身の無い `service` を書いたファイルを別に import した結果は変わらない
+
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `completing it leaves the definition, and the file that names it, alone (TPL-3847)`
 
 ## 手動確認
 

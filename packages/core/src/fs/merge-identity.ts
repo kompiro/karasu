@@ -25,22 +25,6 @@ export function addStyleImport(mergedFile: KrsFile, styleImport: string): void {
 }
 
 /**
- * A copy of a block whose arrays and properties are its own, so reopening it
- * (pushing children, edges, scoped boundaries; reconciling `label` /
- * `description`) leaves the declaration it was copied from, and every cached
- * resolution holding that declaration, unchanged. The children are shared.
- */
-export function copyForReopen<T extends KrsNode>(node: T): T {
-  return {
-    ...node,
-    properties: { ...node.properties },
-    children: [...node.children],
-    edges: [...node.edges],
-    ...(node.boundaries ? { boundaries: [...node.boundaries] } : {}),
-  };
-}
-
-/**
  * The top-level list each root kind lives in. One enumeration, read by the
  * chain walk (which roots are candidates) and by materialization (where a
  * root lands), so a future top-level kind cannot reach one and miss the

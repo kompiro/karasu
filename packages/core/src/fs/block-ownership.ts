@@ -1,5 +1,20 @@
 import type { KrsFile, KrsNode } from "../types/ast.js";
-import { copyForReopen } from "./merge-identity.js";
+
+/**
+ * What the services declared without content that arrived whole at a node say of
+ * it. Such a declaration is no body (ADR-412), so a node can have any number of
+ * them, with or without one.
+ */
+export interface Naming {
+  /** The node this record was made for: only its own may be added to. */
+  readonly of: KrsNode;
+  readonly declarations: Set<KrsNode>;
+  /** Whether one of them gave the node's tags, and its annotations. */
+  tags: boolean;
+  annotations: boolean;
+  /** {@link BlockOwnership.facetsOf}, by body. One record serves many copies of a node. */
+  readonly facets: Map<KrsNode | undefined, string[] | undefined>;
+}
 
 /**
  * Which merged file each block belongs to, and whose body each block holds.
@@ -15,18 +30,21 @@ import { copyForReopen } from "./merge-identity.js";
  * an id is the record kept here (#4048):
  *
  * - the **body** of a block: the one declaration whose children, edges and
- *   boundaries it holds. A block a path import made only to put a node under it
- *   is a **place** and has none.
- * - what the block **stands for**: its body, and every declaration a path import
- *   went through to reach something under it.
+ *   boundaries it holds. Two kinds of block have none: a **place**, which a path
+ *   import made only to put a node under it, and a `service` that only
+ *   declarations without content have reached (ADR-412).
+ * - what the block **stands for**: its body, and every declaration with content
+ *   a path import went through to reach something under it.
+ * - its {@link Naming}: the declarations without content that arrived at it.
  *
- * A node nothing was recorded for is as parsed: its own body, standing for
- * itself. One instance per `resolve()`.
+ * A node nothing was recorded for is as parsed. One instance per `resolve()`.
  */
 export class BlockOwnership {
   private ownerOf = new WeakMap<KrsNode, KrsFile>();
   private copyOf = new WeakMap<KrsNode, KrsNode>();
-  /** `null` for a place. */
+  /** Blocks of their owner's whose lists are still another file's, or a declaration's. */
+  private borrowing = new WeakSet<KrsNode>();
+  /** `null` where the block has none. */
   private bodies = new WeakMap<KrsNode, KrsNode | null>();
   /**
    * Absent where the block stands for its body alone. One set serves every copy
@@ -34,8 +52,9 @@ export class BlockOwnership {
    */
   private standings = new WeakMap<KrsNode, ReadonlySet<KrsNode>>();
   private ownStandings = new WeakMap<KrsNode, Set<KrsNode>>();
-  /** A completed service: the declaration first completed, never an earlier completion of it. */
-  private completes = new WeakMap<KrsNode, KrsNode>();
+  private namings = new WeakMap<KrsNode, Naming>();
+  /** A service whose body a definition replaced (#4044): the body it had first. */
+  private replaced = new WeakMap<KrsNode, KrsNode>();
   /** The blocks already merged into each block, so one arriving again costs nothing. */
   private merged = new WeakMap<KrsNode, WeakSet<KrsNode>>();
   /** The declarations already reported as colliding under each parent. */
@@ -44,29 +63,52 @@ export class BlockOwnership {
   /** `onCopy` carries what the resolver records per node over to the copy. */
   constructor(private readonly onCopy: (copy: KrsNode, source: KrsNode) => void) {}
 
-  /** The declaration whose body `node` holds; `undefined` for a place. */
+  /** The declaration whose body `node` holds, if it has one. */
   bodyOf(node: KrsNode): KrsNode | undefined {
     const body = this.bodies.get(node);
-    return body === null ? undefined : (body ?? node);
+    if (body !== undefined) return body ?? undefined;
+    return isBodiless(node) ? undefined : node;
   }
 
-  /** Every declaration `node` stands for. */
+  /** Every declaration with content `node` stands for. */
   declarationsOf(node: KrsNode): Iterable<KrsNode> {
-    return this.standings.get(node) ?? [this.bodyOf(node) ?? node];
+    const standing = this.standings.get(node);
+    if (standing) return standing;
+    const body = this.bodyOf(node);
+    return body ? [body] : [];
   }
 
   standsFor(node: KrsNode, declaration: KrsNode): boolean {
     const standing = this.standings.get(node);
-    return standing ? standing.has(declaration) : (this.bodyOf(node) ?? node) === declaration;
+    return standing ? standing.has(declaration) : this.bodyOf(node) === declaration;
+  }
+
+  /** `undefined` where no declaration without content arrived at `node`. */
+  namingOf(node: KrsNode): Naming | undefined {
+    const known = this.namings.get(node);
+    if (known || this.bodies.has(node) || !isBodiless(node)) return known;
+    const naming: Naming = {
+      of: node,
+      declarations: new Set([node]),
+      tags: node.tags.length > 0,
+      annotations: node.annotations.length > 0,
+      facets: new Map(),
+    };
+    this.namings.set(node, naming);
+    return naming;
+  }
+
+  /** Whether a declaration of `node` arrived, and not only parts of one. */
+  isDeclared(node: KrsNode): boolean {
+    return this.bodyOf(node) !== undefined || this.namingOf(node) !== undefined;
   }
 
   /** `node`, whose body is recorded, stands for what `source` does. */
   private inheritStanding(node: KrsNode, source: KrsNode): void {
     const standing = this.standings.get(source);
+    const body = this.bodyOf(source);
     if (standing) this.standings.set(node, standing);
-    else if (this.bodyOf(node) !== this.bodyOf(source)) {
-      this.standings.set(node, new Set(this.declarationsOf(source)));
-    }
+    else if (body && body !== this.bodyOf(node)) this.standings.set(node, new Set([body]));
   }
 
   /** `place` was made by `owner`'s merge, from `declaration`, to put a node under it. */
@@ -78,57 +120,117 @@ export class BlockOwnership {
   }
 
   /**
-   * `completed` is `held`, a service in a system, with its body from
-   * `definition`. What `held` had is replaced, so only the declaration first
-   * completed is kept: two versions of one service are told apart by it, and it
-   * says nothing new when it arrives again.
-   *
-   * `completed` holds the definition's own arrays, so `owner` does not own it:
-   * the first write has to copy it like any other block of another file.
-   *
-   * Nothing links to the completion it replaces: one import statement can name
-   * a service any number of times, and a chain would keep every one of them.
+   * `block`, an entry of `list`, as a block of `owner`'s merge. What it says of
+   * itself may be set; its lists and its properties may not be written into.
    */
-  recordCompletion(completed: KrsNode, held: KrsNode, definition: KrsNode): void {
-    this.bodies.set(completed, this.bodyOf(definition) ?? null);
-    this.copyOf.set(completed, definition);
-    this.inheritStanding(completed, definition);
-    this.completes.set(completed, this.lineageOf(held));
-    this.onCopy(completed, definition);
-  }
-
-  /** `block`, an entry of `list`, as a block `owner`'s merge may write into. */
-  writable<T extends KrsNode>(owner: KrsFile, list: T[], block: T): T {
+  restatable<T extends KrsNode>(owner: KrsFile, list: T[], block: T): T {
     if (this.ownerOf.get(block) === owner) return block;
-    const copy = copyForReopen(block);
+    const copy = { ...block };
     this.bodies.set(copy, this.bodyOf(block) ?? null);
     this.replace(owner, list, block, copy);
     this.onCopy(copy, block);
     return copy;
   }
 
+  /** `block`, an entry of `list`, as a block `owner`'s merge may write into. */
+  writable<T extends KrsNode>(owner: KrsFile, list: T[], block: T): T {
+    const own = this.restatable(owner, list, block);
+    if (this.borrowing.delete(own)) {
+      own.properties = { ...own.properties };
+      own.children = [...own.children];
+      own.edges = [...own.edges];
+      if (own.boundaries) own.boundaries = [...own.boundaries];
+    }
+    return own;
+  }
+
   /**
-   * `place`, an entry of `list`, with the body of `incoming`: everything
-   * `incoming` says about itself, over the children `place` has. The children of
-   * `incoming` are the caller's to add.
+   * `held`, an entry of `list`, with the body of `incoming`: everything
+   * `incoming` says about itself, over the children `held` has. Where `held` has
+   * none, it takes the list of `incoming` as it is, so a definition many systems
+   * name is not copied into each; otherwise the children of `incoming` are the
+   * caller's to add.
    */
-  fill<T extends KrsNode>(owner: KrsFile, list: T[], place: T, incoming: T): T {
-    const filled = { ...copyForReopen(incoming), children: [...place.children] } as T;
+  fill<T extends KrsNode>(owner: KrsFile, list: T[], held: T, incoming: T): T {
+    const filled = { ...incoming };
     this.bodies.set(filled, this.bodyOf(incoming) ?? null);
-    this.replace(owner, list, place, filled);
+    this.replace(owner, list, held, filled);
     this.onCopy(filled, incoming);
-    const reported = this.collisions.get(place);
-    if (reported && this.ownerOf.get(place) === owner) this.collisions.set(filled, reported);
+    const reported = this.collisions.get(held);
+    if (reported && this.ownerOf.get(held) === owner) this.collisions.set(filled, reported);
+    if (held.children.length > 0) this.writable(owner, list, filled).children = [...held.children];
     return filled;
   }
 
+  /**
+   * `held`, a service in a system with a body of its own, with the one of
+   * `definition` in its place (#4044). The body it had first is kept: two
+   * versions of one service are told apart by it.
+   *
+   * Nothing links to the block this replaces: one import statement can name a
+   * service any number of times, and a chain would keep every one of them.
+   */
+  replaceBody(owner: KrsFile, list: KrsNode[], held: KrsNode, definition: KrsNode): KrsNode {
+    const completed = { ...definition };
+    this.bodies.set(completed, this.bodyOf(definition) ?? null);
+    this.replace(owner, list, held, completed);
+    this.copyOf.set(completed, definition);
+    this.standings.delete(completed);
+    this.inheritStanding(completed, definition);
+    const first = this.replaced.get(held) ?? this.bodyOf(held);
+    if (first) this.replaced.set(completed, first);
+    this.onCopy(completed, definition);
+    return completed;
+  }
+
+  /** `by`, a copy made for it, takes the position of `block` and what is recorded of it. */
   private replace<T extends KrsNode>(owner: KrsFile, list: T[], block: T, by: T): void {
     this.ownerOf.set(by, owner);
+    this.borrowing.add(by);
     this.copyOf.set(by, block);
     this.inheritStanding(by, block);
-    const completes = this.completes.get(block);
-    if (completes) this.completes.set(by, completes);
+    const naming = this.namingOf(block);
+    if (naming) this.namings.set(by, naming);
+    const replaced = this.replaced.get(block);
+    if (replaced) this.replaced.set(by, replaced);
     list[list.indexOf(block)] = by;
+  }
+
+  /** The declarations without content that arrived at `other` have arrived at `block` too. */
+  addNaming(block: KrsNode, other: Naming): void {
+    const known = this.namings.get(block);
+    if (known === undefined) this.namings.set(block, other);
+    if (known === undefined || known === other) return;
+    let own = known;
+    for (const declaration of other.declarations) {
+      if (own.declarations.has(declaration)) continue;
+      if (own.of !== block) {
+        own = { ...known, of: block, declarations: new Set(known.declarations), facets: new Map() };
+        this.namings.set(block, own);
+      }
+      own.declarations.add(declaration);
+      own.tags ||= other.tags;
+      own.annotations ||= other.annotations;
+    }
+  }
+
+  /**
+   * The facets of `node`: those of its body and of every declaration without
+   * content that arrived at it. Asked once nothing more arrives, and kept on the
+   * record that says which those are, because one long list can be behind every
+   * copy of a service that many systems and many files have.
+   */
+  facetsOf(node: KrsNode): string[] | undefined {
+    const body = this.bodyOf(node);
+    const naming = this.namingOf(node);
+    if (!naming) return body?.facets;
+    if (!naming.facets.has(body)) {
+      const lists = [...naming.declarations, ...(body ? [body] : [])].flatMap((d) =>
+        d.facets?.length ? [d.facets] : [],
+      );
+      naming.facets.set(body, lists.length > 1 ? [...new Set(lists.flat())] : lists[0]);
+    }
+    return naming.facets.get(body);
   }
 
   /** `block`, writable, now also stands for what `other` stands for. */
@@ -177,24 +279,17 @@ export class BlockOwnership {
   /**
    * What `held` and `incoming`, two nodes of one kind at one id, make together:
    *
-   * - `fill`: `held` has no body, or is the service `incoming` completes, and
-   *   takes `incoming`'s
+   * - `fill`: `held` has no body and takes `incoming`'s, or is a place that the
+   *   declaration of a service without content reaches
    * - `same`: one declaration's body in both
-   * - `keep`: the same the other way round; `incoming` only brings children
-   * - `collide`: the bodies of two declarations. A service without content that
-   *   neither completes is one of them too, whatever was added under it (#4045)
+   * - `keep`: `incoming` has no body, and only brings children
+   * - `collide`: the bodies of two declarations
    */
   compare(held: KrsNode, incoming: KrsNode): "fill" | "same" | "keep" | "collide" {
     const [a, b] = [this.bodyOf(held), this.bodyOf(incoming)];
-    if (a !== undefined && a === b) return "same";
-    if (b === undefined || this.completesEmpty(held, b)) return "keep";
-    if (a === undefined || this.completesEmpty(incoming, a)) return "fill";
-    return "collide";
-  }
-
-  /** Whether `node` is `service` with a definition's body, which replaced no content of its own. */
-  private completesEmpty(node: KrsNode, service: KrsNode): boolean {
-    return this.completes.get(node) === service && isBodiless(service);
+    if (a !== undefined && b !== undefined) return a === b ? "same" : "collide";
+    if (b !== undefined) return "fill";
+    return !this.isDeclared(held) && this.isDeclared(incoming) ? "fill" : "keep";
   }
 
   /** Whether some declaration is behind both, so meeting is not a redeclaration. */
@@ -208,15 +303,18 @@ export class BlockOwnership {
   }
 
   /**
-   * Whether the two are versions of one service, whatever definition has
-   * replaced its body since.
+   * Whether the two, which collide, are versions of one service: two files each
+   * gave a definition to one declaration without content, or put one over the
+   * same body.
    */
   sameLineage(held: KrsNode, incoming: KrsNode): boolean {
-    return this.lineageOf(held) === this.lineageOf(incoming);
-  }
-
-  private lineageOf(node: KrsNode): KrsNode {
-    return this.completes.get(node) ?? this.bodyOf(node) ?? node;
+    const first = (node: KrsNode) => this.replaced.get(node) ?? this.bodyOf(node);
+    if (first(held) === first(incoming)) return true;
+    const [a, b] = [this.namingOf(held)?.declarations, this.namingOf(incoming)?.declarations];
+    if (!a || !b) return false;
+    const [few, many] = a.size <= b.size ? [a, b] : [b, a];
+    for (const declaration of few) if (many.has(declaration)) return true;
+    return false;
   }
 
   /**
@@ -258,7 +356,7 @@ export class BlockOwnership {
  * elsewhere" (ADR-412). Asked of a declaration, never of a merged node: what a
  * path import added under a service is not its content.
  */
-export function isBodiless(declaration: KrsNode): boolean {
+function isBodiless(declaration: KrsNode): boolean {
   return (
     declaration.kind === "service" &&
     declaration.children.length === 0 &&

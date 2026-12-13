@@ -682,13 +682,8 @@ export class ImportResolver {
 
     for (const service of importedFile.services) {
       if (service.id === id) {
-        // Into every system that names the service or has an edge to it
-        // (ADR-412); a top-level service where no system does.
-        let mergedIntoSystem = false;
-        for (const held of [...mergedFile.systems]) {
-          if (this.arrival.landDefinition(mergedFile, held, service)) mergedIntoSystem = true;
-        }
-        if (!mergedIntoSystem) {
+        // A top-level service where no system has a place for it.
+        if (!this.arrival.landDefinition(mergedFile, service)) {
           this.arrival.landTopLevel(mergedFile, mergedFile.services, service);
         }
         found = true;
