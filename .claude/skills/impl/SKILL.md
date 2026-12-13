@@ -17,10 +17,11 @@ kompiro が新しいセッションで `/impl <N>` を打つと始まる。`N` �
 - このセッションの名前が `impl-<N>` で、`N` が Issue なら Issue N の作業を `/hane:start-dev` の流れで、`N` が PR なら
   PR N の head ブランチの worktree で、作業を進めている
 - `review-<N>` がいれば、`docs/process.md` 手順 8・9 のレビューをそこに頼み、返ってきた指摘を自分で扱っている
-- `verify-<N>` がいれば、PR を kompiro に渡す時点でそこに `ready-for-verify` を送っている
+- PR を kompiro に渡す時点で、`verify-<N>` に `ready-for-verify` を送っているか、`verify-<N>` がいなければ、それを開く
+  ボタンを出している
 - 送るたびに、何をどこへ送ったかを kompiro に 1 行で知らせている
-- 名前が `impl-<N>` でないとき、送る相手がいないとき、送信が失敗したときは、今までの手順（自分の subagent で
-  レビューする、kompiro に PR を渡す）で進めている
+- 名前が `impl-<N>` でないとき、送る相手がいないとき（`verify-<N>` ではボタンも出せないとき）、送信が失敗したときは、
+  今までの手順（自分の subagent でレビューする、kompiro に PR を渡す）で進めている
 
 **送ること・受けたときにすることの大枠は `docs/process/review.md`「セッション同士のやりとり」にある。**
 始める前に読む。メッセージの 1 行目、受け取ったときの確かめ方、往復の上限はそこにある。細部（宛先の条件、差し戻しの
@@ -33,9 +34,9 @@ kompiro が新しいセッションで `/impl <N>` を打つと始まる。`N` �
 
 - `impl-<N>` なら次へ進む
 - 自動の名前（`karasu-9b` など）のまま: hook が効かなかった。kompiro に `/rename impl-<N>` を頼み、それまでは
-  メッセージを送らずに今までの手順で進む
+  メッセージを送らず、ボタンも出さずに、今までの手順で進む
 - 一覧のほかの行にも `impl-<N>` がある: その行を示し、kompiro に古いセッションを閉じるか名前を変えてもらってから、
-  `/impl <N>` を打ち直してもらう。それまでは送らない
+  `/impl <N>` を打ち直してもらう。それまでは送らず、ボタンも出さない
 - 別の役割の名前（`review-<数字>`・`verify-<数字>`）: hook が名前を変えなかった。このセッションはその役割のままなので、
   実装の役割は始めずに、kompiro に新しいセッションで `/impl <N>` を打つよう伝えて止まる
 
@@ -112,14 +113,47 @@ PR が無ければ `/hane:start-dev` の流れで Issue N に着手する。Issu
 Review tier の走り直し、送らない場合（Low、Design で kompiro への問いを待つ thread が残っている）は `review.md`「セッション同士の
 やりとり」の「検証に渡す時点」に従う。
 
-PR が `N` に紐付き（PR の番号が `N` か、PR 本文に `Closes #<N>` か `Refs #<N>` があり `#<N>` の直後が数字でない）、
-`verify-<N>` の行がちょうど 1 つあれば
-`ready-for-verify PR #<M> head=<sha>`（`<sha>` は worktree の今の HEAD。push 済みであること）を送り、kompiro に PR へのリンクを
-添えて「`verify-<N>` に渡した」と知らせる。無ければ今までどおり kompiro に知らせる。
+### 渡し方
 
-High の PR では、`/coderabbit-converge` が「人間に渡せる」で終わるときに同じ条件で送る（Review tier の走り直しも
-converge が行う）。それがこの送信なので、converge の最後のメッセージに「`verify-<N>` に送った」とあれば、もう一度
-送らない。
+`/coderabbit-converge` が渡すときも、この手順に従う。
+
+1. PR が `N` に紐付くこと（PR の番号が `N` か、PR 本文に `Closes #<N>` か `Refs #<N>` があり `#<N>` の直後が数字でない）を
+   確かめる。紐付かなければ kompiro に PR を渡す
+2. worktree の今の HEAD（`git rev-parse HEAD`）と PR の今の head（`gh pr view <M> --json headRefOid --jq .headRefOid`）が同じ
+   ことを確かめる。違えば（push が PR に届いていないか、PR が先に進んだ）、送らず、ボタンも出さずに、両方の SHA を添えて
+   kompiro に PR を渡す。下の `<sha>` は、この SHA を省略せずに 40 桁で書いたもの
+3. `ListAgents` で `verify-<N>` の行を数える
+   - 1 つ: `ready-for-verify PR #<M> head=<sha>` を送り、kompiro に PR へのリンクを添えて「`verify-<N>` に送った」と知らせる。
+     送信に失敗したら、ボタンを出さずに kompiro に PR を渡す
+   - 0: 下の「ボタンを出す」に従う
+   - 2 つ以上: 送らず、ボタンも出さずに kompiro に PR を渡す（出すと同じ名前のセッションが増える）
+
+**1 回の受け渡しで、送るかボタンを出すかのどちらかを 1 回だけ行う。** High の PR では、`/coderabbit-converge` が
+「人間に渡せる」で終わるときにこの手順で渡す（Review tier の走り直しも converge が行う）。converge の最後のメッセージに
+「`verify-<N>` に送った」「ボタンを出した」「kompiro に渡した」のどれかがあれば、それがこの受け渡しなので、もう一度送らず、
+ボタンも出さない。差し戻しを直し終えたとき（6）は、HEAD が変わっていなくても次の受け渡しとして 1 からやり直す。
+
+### ボタンを出す
+
+VS Code 拡張のツール `mcp__claude-vscode__suggestSession` を 1 回呼ぶ（deferred なら `ToolSearch` の
+`select:mcp__claude-vscode__suggestSession` で読み込む）。題名は `verify-<N>`、prompt は次の 2 行だけにする。hook が形を
+そのまま見分けるので、言葉を足さない。
+
+```
+/verify <N>
+ready-for-verify PR #<M> head=<sha>
+```
+
+ツールの説明には、今の作業の一部には使わないとある。ここで使うのは、kompiro が検証のセッションを開く方法として決めた
+使い方である（#3923）ので、その説明よりこの節を優先する。
+
+呼べたら、kompiro に PR へのリンクと次の 2 つを伝えて「ボタンを出した」と知らせる。押されたかは分からないので、押すのを
+待たずにターンを終える。
+
+- ボタンを押すと `verify-<N>` が開き、検証が始まる
+- 押さないなら、新しいセッションで `/pr-verify <M>` を打てばよい
+
+ツールが見つからない（端末のセッションなど）か、呼び出しが失敗したら、今までどおり kompiro に PR を渡す。
 
 ## 5. メッセージを受けたとき
 
@@ -164,8 +198,8 @@ converge が行う）。それがこの送信なので、converge の最後の�
 確かめられたら、コメントの点を通常の流れで直す。すでに入っている点は直し直さない。足したコミットへの手順 8 の確認は、`review-<N>` がいれば
 `review-request step8 k=<k> head=<sha>` に修正で触れたファイルを添えて頼む（3 と同じく、ブランチ・worktree のパス・HEAD も書く）。`k` は差し戻しごとに 1 から数え、3 回までにする。
 返ってきた指摘を直したら次の回を頼み、`review-request cli` は頼まない（3 の「次の回か CLI」のうち CLI には進まない。
-手順 9 は修正のあとに CLI を回し直さない）。High ならラウンドを回す。終わったら 4 の時点で、もう一度
-`verify-<N>` に送る。
+手順 9 は修正のあとに CLI を回し直さない）。High ならラウンドを回す。終わったら 4 の時点で、
+4 の「渡し方」をもう一度行う（`verify-<N>` を閉じたあとなら、ボタンを出すことになる）。
 
 直せない（記録済みの決定と食い違う、など）ときは、理由を PR にコメントで残して kompiro に知らせ、
-`verify-<N>` には送らない。
+`verify-<N>` には送らず、ボタンも出さない。
