@@ -105,6 +105,10 @@ jobs:
           private-key: ${{ secrets.LOW_PR_MERGER_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
+          # For GitHub to close the Issues a PR's `Closes #N` names. Without it #4026
+          # merged and its Issue stayed open, with no error. That this permission is
+          # the cause is inferred, not documented by GitHub (#4028).
+          permission-issues: write
 
       # Each PR is read again and merged only while it is still what the judge
       # cleared: open, ready, based on main, labeled exactly `risk: low`, at the

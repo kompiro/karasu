@@ -13,6 +13,7 @@ known_consumers:
   - low-pr-merger
 discovered_from:
   - issue: "#3673"
+  - issue: "#4028"
   - root_cause_adr: ADR-3416
 related_to:
   - TPL-3286
@@ -53,6 +54,7 @@ default branch の定義で動く workflow は、PR が定義を書き換えら�
 - [ ] 鍵が PR 側の workflow から読めないことを、本物の鍵を渡さずに実際に試して確かめたか
 - [ ] 書き込みが、確かめた SHA に固定されているか（`sha` 付きのマージ、ラベルなら head が同じ間だけ）
 - [ ] main に入れる経路が、push の workflow を起動する名義を使っているか
+- [ ] 人の操作に付いてくる動作（Issue の自動クローズなど）が、その名義の権限でも起きるか。起きなければ黙って失敗しないか [judgment]
 
 ## 既知の対処パターン
 
@@ -64,8 +66,9 @@ default branch の定義で動く workflow は、PR が定義を書き換えら�
 
 - `scripts/render-equivalence/label.test.ts`: artifact の値だけでラベルを決める判定
 - `scripts/adr/regenerate-pr-flow.test.ts`: head の SHA を固定したマージ
-- `scripts/ci/low-pr-merger-triggers.test.ts`: merger の workflow が PR から起動されず、`main` を checkout し、依存を install せず、イベントの中身を読まず、judge が書き込みの権限を持たないこと。App の鍵を checkout しない merge job だけが持ち、判定した head でマージし、判定の結果を `env` でしか step に渡さないこと。merge step を偽の `gh` で動かし、判定の後に head・ラベル・draft・state のどれかが変わった PR をマージしないこと
+- `scripts/ci/low-pr-merger-triggers.test.ts`: merger の workflow が PR から起動されず、`main` を checkout し、依存を install せず、イベントの中身を読まず、judge が書き込みの権限を持たないこと。App の鍵を checkout しない merge job だけが持ち、求める権限が 3 つちょうどで、判定した head でマージし、判定の結果を `env` でしか step に渡さないこと。merge step を偽の `gh` で動かし、判定の後に head・ラベル・draft・state のどれかが変わった PR をマージしないこと
 - `scripts/review/low-pr-merger-flow.test.ts`: 判定の最中に push で head が動いたら（`tier.ts` が `moved` を返したら）、その PR を待ちにすること
+- `scripts/review/await-low-merge-flow.test.ts`: merger がマージした PR の `Closes` が指す Issue のうち、まだ open のものを出し、読めないときは閉じたことにしないこと
 - `scripts/review/low-pr-merger-notice.test.ts`: コメントが理由コードだけから書かれ、判定の結果を既知の形でしか読まないこと
 
 ## 派生元

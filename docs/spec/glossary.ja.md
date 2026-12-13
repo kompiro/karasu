@@ -64,7 +64,7 @@ karasu のコアな語彙のクイックリファレンスです。karasu は
   `[web]`・`[desktop]`・`[cli]`・`[device]`・`[extension]`・`[embed]`）。
   ユーザーがシステムに到達する面を分類する。
   [Syntax](syntax.ja.md#client-の-form-factor-タグ認識されるもの)
-- **infra** — サービスが共有するデータストア。system レベルで宣言する:
+- **infra** — サービスが共有するデータストア。トップレベルか system 直下で宣言する:
   `database`（`table` の集まり）・`queue`（メッセージ）・`storage`（バケット）。
   サービスが infra に依存し、逆はない。
   [Syntax](syntax.ja.md#インフラ層共有データストア-system-図に描画される)
@@ -239,7 +239,7 @@ karasu のコアな語彙のクイックリファレンスです。karasu は
   [docs/test-perspectives/](../test-perspectives/README.md)
 - **受け入れテスト（AT）** — 変更の受け入れ基準の記録。`docs/acceptance/` に置き、
   どの基準が自動化済みか / 手動確認かを示す。 [process.md](../process.md)
-- **ロードマップ** — karasu の全体方針と Syntax v1.0 readiness を記す living
+- **ロードマップ** — karasu の全体方針と版の軸を記す living
   ドキュメント。`docs/roadmap.md` に置く。 [roadmap.md](../roadmap.md)
 
 ## 関連項目

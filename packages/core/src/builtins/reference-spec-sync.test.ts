@@ -183,7 +183,7 @@ describe("Reference data ↔ docs/spec agreement (TPL-1296)", () => {
     const documented = tableFirstColumn(sectionLines(syntaxMd, /^### Infra layer/)).filter((k) =>
       /^[a-z][a-z-]*$/.test(k),
     );
-    // 3 system-level infra blocks + their 3 leaf sub-resources
+    // 3 infra blocks + their 3 leaf sub-resources
     for (const k of ["database", "queue", "storage", "table", "queue-item", "bucket"]) {
       expect(documented).toContain(k);
     }

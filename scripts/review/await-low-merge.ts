@@ -10,13 +10,20 @@
 // Run it in the background from the repository's checkout: it returns when the PR
 // merged or the session has something to do, up to 3 hours. `--once` reads the PR
 // once and reports `timeout` with the current verdict when nothing is decided yet.
+// A merged PR whose Issues are still open is read again after 30 seconds either way.
 //
 // stdout is one JSON line: { outcome, pr, head, waitedMin, ... }. The outcomes and
 // their fields are the `Outcome` type in `await-low-merge-flow.ts`.
 
 import { execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
-import { DEFAULT_OPTIONS, type Deps, type PrState, awaitLowMerge } from "./await-low-merge-flow.ts";
+import {
+  type ClosingIssues,
+  DEFAULT_OPTIONS,
+  type Deps,
+  type PrState,
+  awaitLowMerge,
+} from "./await-low-merge-flow.ts";
 import { judge } from "./low-pr-merger-flow.ts";
 import { checkTier, gh, restGitHub } from "./low-pr-merger.ts";
 import { BASE, REPO } from "../adr/regenerate-pr-flow.ts";
@@ -25,8 +32,30 @@ const PR_FIELDS =
   "{state, merged, mergedBy: .merged_by.login, mergeSha: .merge_commit_sha, " +
   "headSha: .head.sha, headRef: .head.ref}";
 
+const CLOSING_ISSUES =
+  "query($owner: String!, $name: String!, $pr: Int!) { repository(owner: $owner, name: $name) { " +
+  "pullRequest(number: $pr) { closingIssuesReferences(first: 100) { " +
+  "totalCount nodes { number state repository { nameWithOwner } } } } } }";
+
 const realDeps: Deps = {
   pull: (n) => JSON.parse(gh([`repos/${REPO}/pulls/${n}`, "--jq", PR_FIELDS])) as PrState,
+  closingIssues: (n) => {
+    const [owner, name] = REPO.split("/");
+    const reply = gh([
+      "graphql",
+      "-f",
+      `query=${CLOSING_ISSUES}`,
+      "-f",
+      `owner=${owner}`,
+      "-f",
+      `name=${name}`,
+      "-F",
+      `pr=${n}`,
+      "--jq",
+      ".data.repository.pullRequest.closingIssuesReferences",
+    ]);
+    return JSON.parse(reply) as ClosingIssues;
+  },
   judge: (n) => {
     // The tier check compares against `origin/main`; a stale one would misjudge the diff.
     execFileSync("git", ["fetch", "--quiet", "--no-tags", "origin", BASE], { stdio: "ignore" });

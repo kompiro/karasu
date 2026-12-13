@@ -224,14 +224,19 @@ flowchart TD
     ADR_3571["ADR-3571<br/>PRD は docs/prd に置かず prd ラベルの Issue にし、展開した Epic..."]
     ADR_3575["ADR-3575<br/>Dependabot トリアージ 2026-11-02：npm 8 件をすべて採用し、LSP ..."]
     ADR_3586["ADR-3586<br/>Dependabot security alert 2026-11-03（@azure/msa..."]
+    ADR_3673["ADR-3673<br/>Low の PR は、main に固定した workflow が GitHub App の名義..."]
     ADR_3751["ADR-3751<br/>Dependabot トリアージ 2026-11-09：npm 14 件を採用し、@types..."]
+    ADR_3786["ADR-3786<br/>Low のファイルが karasu のドメインの外へのリンクを足したら Medium にする"]
     ADR_3799["ADR-3799<br/>app の Pages Functions を security 境界に数え、function..."]
     ADR_3818["ADR-3818<br/>試験導入の PR は Issue を閉じず、Design Doc は試験より前に置く"]
     ADR_3870["ADR-3870<br/>Dependabot トリアージ 2026-11-16：16 件を採用し jsdom 31 は..."]
     ADR_3915["ADR-3915<br/>Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と ..."]
     ADR_3920["ADR-3920<br/>実装・レビュー・検証のセッションが名前で宛先を決めて直接やりとりする"]
+    ADR_3944["ADR-3944<br/>release:approve は stage のジョブの結果だけで続け、タグが公開済みと示す..."]
     ADR_3965["ADR-3965<br/>Dependabot トリアージ 2026-11-30：15 件をすべて採用し dompuri..."]
+    ADR_3969["ADR-3969<br/>セッション同士の受け渡しは Issue か PR の番号で宛先を決め、受け手は head を確..."]
     ADR_3977["ADR-3977<br/>Dependabot security alert 2026-12-03（minimatch ..."]
+    ADR_4005["ADR-4005<br/>Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま..."]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -248,6 +253,7 @@ flowchart TD
     ADR_2077["ADR-2077<br/>reverse harness の分解粒度 — bounded-context 既定と構造 g..."]
     ADR_2901["ADR-2901<br/>AI authoring は利用者のエージェントセッションと karasu CLI skill..."]
     ADR_3103["ADR-3103<br/>skill に同梱する reference は、相対リンクだけを書き換えたコピーにする"]
+    ADR_3978["ADR-3978<br/>app の Chat パネルを撤去し、保存済みの API キーを起動時に消す"]
     ADR_9017["ADR-9017<br/>Cloudflare Pages デプロイ基盤と BYOK AI 連携"]
   end
   subgraph cli["cli"]
@@ -550,7 +556,6 @@ flowchart TD
   ADR_22 --> ADR_21
   ADR_22 --> ADR_9007
   ADR_22 --> ADR_9009
-  ADR_34 --> ADR_639
   ADR_108 --> ADR_9004
   ADR_108 --> ADR_8
   ADR_121 --> ADR_9015
@@ -704,6 +709,7 @@ flowchart TD
   ADR_3418 --> ADR_3426
   ADR_3504 --> ADR_3286
   ADR_3620 --> ADR_3286
+  ADR_3673 --> ADR_3286
   ADR_9007 --> ADR_9008
   ADR_9007 --> ADR_21
   ADR_9011 --> ADR_9007
@@ -737,6 +743,14 @@ flowchart TD
   ADR_3421 -.supersedes.-> ADR_2786
   ADR_3421 -.supersedes.-> ADR_2839
   ADR_3706 -.supersedes.-> ADR_3486
+  ADR_3969 -.supersedes.-> ADR_3920
+  ADR_3978 -.supersedes.-> ADR_362
+  ADR_3978 -.supersedes.-> ADR_363
+  ADR_3978 -.supersedes.-> ADR_419
+  ADR_3978 -.supersedes.-> ADR_420
+  ADR_3978 -.supersedes.-> ADR_639
+  ADR_3978 -.supersedes.-> ADR_864
+  ADR_3978 -.supersedes.-> ADR_1580
 
   classDef accepted fill:#d4edda,stroke:#28a745,color:#155724
   classDef proposed fill:#fff3cd,stroke:#ffc107,color:#856404
@@ -793,14 +807,14 @@ flowchart TD
   class ADR_351 accepted
   class ADR_355 accepted
   class ADR_357 accepted
-  class ADR_362 accepted
-  class ADR_363 accepted
+  class ADR_362 superseded
+  class ADR_363 superseded
   class ADR_377 accepted
   class ADR_392 accepted
   class ADR_395 accepted
   class ADR_412 accepted
-  class ADR_419 accepted
-  class ADR_420 accepted
+  class ADR_419 superseded
+  class ADR_420 superseded
   class ADR_422 accepted
   class ADR_425 accepted
   class ADR_429 accepted
@@ -824,7 +838,7 @@ flowchart TD
   class ADR_579 accepted
   class ADR_607 accepted
   class ADR_633 accepted
-  class ADR_639 accepted
+  class ADR_639 superseded
   class ADR_643 accepted
   class ADR_644 accepted
   class ADR_649 accepted
@@ -851,7 +865,7 @@ flowchart TD
   class ADR_843 accepted
   class ADR_862 accepted
   class ADR_863 accepted
-  class ADR_864 accepted
+  class ADR_864 superseded
   class ADR_903 accepted
   class ADR_909 accepted
   class ADR_916 accepted
@@ -937,7 +951,7 @@ flowchart TD
   class ADR_1570 accepted
   class ADR_1574 accepted
   class ADR_1575 accepted
-  class ADR_1580 accepted
+  class ADR_1580 superseded
   class ADR_1583 accepted
   class ADR_1593 accepted
   class ADR_1611 accepted
@@ -1220,6 +1234,7 @@ flowchart TD
   class ADR_3601 accepted
   class ADR_3620 accepted
   class ADR_3654 accepted
+  class ADR_3673 accepted
   class ADR_3689 accepted
   class ADR_3702 accepted
   class ADR_3706 accepted
@@ -1227,14 +1242,19 @@ flowchart TD
   class ADR_3752 accepted
   class ADR_3767 accepted
   class ADR_3775 accepted
+  class ADR_3786 accepted
   class ADR_3794 accepted
   class ADR_3799 accepted
   class ADR_3818 accepted
   class ADR_3870 accepted
   class ADR_3915 accepted
-  class ADR_3920 accepted
+  class ADR_3920 superseded
+  class ADR_3944 accepted
   class ADR_3965 accepted
+  class ADR_3969 accepted
   class ADR_3977 accepted
+  class ADR_3978 accepted
+  class ADR_4005 accepted
   class ADR_9001 accepted
   class ADR_9002 accepted
   class ADR_9003 accepted

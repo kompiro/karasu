@@ -148,14 +148,14 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-948](TPL-948-event-handler-ui-restructure.md) — UI 構造を変える event handler は次描画でマウントされる target への event 漏れを防ぐ (#948) · unguarded 0/3, judgment 1
 - [TPL-1032](TPL-1032-derived-state-staleness.md) — 派生 view / panel の memoization は source state の変化次元すべてを key に含める (#1032, #891) · unguarded 0/4, judgment 1
 - [TPL-1053](TPL-1053-continuous-input-dom-interference.md) — ユーザーの連続操作中は DOM / state を破壊する別系統の処理を抑止する (#1053) · unguarded 0/1, judgment 3
-- [TPL-1399](TPL-1399-control-a11y-contract-survives-migration.md) — interactive control の a11y 契約は機能テストに映らないので移行・リファクタで静かに壊れる (#1399) · partial 1/3, judgment 1
+- [TPL-1399](TPL-1399-control-a11y-contract-survives-migration.md) — interactive control の a11y 契約は機能テストに映らないので移行・リファクタで静かに壊れる (#1399) · partial 2/3, judgment 1
 - [TPL-1402](TPL-1402-involutive-toggle-renders-both-states.md) — involutive な toggle は両方の結果状態を end-to-end でレンダリング検証する (#1402) · partial 1/4
 - [TPL-1419](TPL-1419-global-shortcut-text-input-inhibition.md) — グローバルキーボードショートカットはテキスト入力フォーカス下での挙動を契約として検証する (#3207) · partial 2/6
 - [TPL-1468](TPL-1468-overlay-z-index-scale.md) — overlay/portal surface の重なり順はマジックナンバーではなく文書化された z-index スケールから選ぶ (#1468) · partial 2/4
 - [TPL-1530](TPL-1530-persistent-store-init-and-mutation-resilience.md) — 永続ストアの初期化・更新は fail-closed に — RMW は直列化し、not-found と read error を区別する (#1530, #1531) · unguarded 0/6
 - [TPL-1534](TPL-1534-cancel-stale-async-effect-results.md) — 非同期 effect は入力変化・unmount で in-flight 結果を破棄してから publish する (#1534, #1540) · unguarded 0/4
 - [TPL-1535](TPL-1535-edit-and-watch-same-store.md) — 自分で書き込みつつ監視するストアでは、書き込みを直列化し自己エコーと非同期 read レースを処理する (#1535, #1536) · unguarded 0/7
-- [TPL-1537](TPL-1537-react-passive-event-preventdefault-noop.md) — React の synthetic onWheel / onTouchMove では preventDefault が no-op になる (#1537) · partial 1/5
+- [TPL-1537](TPL-1537-react-passive-event-preventdefault-noop.md) — React の synthetic onWheel / onTouchMove では preventDefault が no-op になる (#1537) · partial 2/6
 - [TPL-2019](TPL-2019-i18n-key-naming-max-4-segments.md) — i18n key は <feature>.<sub-feature?>.<element>.<state> の最大 4 段命名規約に従う (#2019) · guarded 2/2, judgment 2
 - [TPL-2316](TPL-2316-declarable-construct-reachable-from-reference.md) — 宣言できる構文は Reference から到達できる — 半分だけ載っている状態を作らない (#2316) · partial 1/3, judgment 3
 - [TPL-2492](TPL-2492-published-measurement-carries-its-origin.md) — publish した実測値は原点込みで契約する — 高さを offset として読める形で配らない (#2492) · unguarded 0/1, judgment 4

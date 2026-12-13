@@ -29,7 +29,7 @@ type NodeKindData =
   | (NodeKindBase & { layer: "logical" })
   | (NodeKindBase & {
       layer: "infra-block" | "infra-leaf";
-      /** "Layer" column of the `### Infra layer` table (e.g. "system-level infra block"). */
+      /** "Layer" column of the `### Infra layer` table (e.g. "leaf, inside a `database` block"). */
       infraLayerLabel: LocalizedString;
       /** "Intended use" column of the `### Infra layer` table. */
       infraIntendedUse: LocalizedString;

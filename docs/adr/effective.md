@@ -213,31 +213,30 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3571](3571-prd-as-issues.md) — PRD は docs/prd に置かず prd ラベルの Issue にし、展開した Epic をその sub-issue にする
 - [ADR-3575](3575-dependabot-triage-2026-11-02.md) — Dependabot トリアージ 2026-11-02：npm 8 件をすべて採用し、LSP 11 と SDK 1.x は ADR の assumptions を次の major に上げる差し替え PR で入れる
 - [ADR-3586](3586-dependabot-security-2026-11-03.md) — Dependabot security alert 2026-11-03（@azure/msal-node は ADR-3399 のとおり @azure/identity 4.14.1 への lock 更新で直し、glob と minimatch は修正版が新 major だけなので alert を open のまま保留する）
+- [ADR-3673](3673-low-pr-merger-workflow.md) — Low の PR は、main に固定した workflow が GitHub App の名義でマージする
 - [ADR-3751](3751-dependabot-triage-2026-11-09.md) — Dependabot トリアージ 2026-11-09：npm 14 件を採用し、@types/vscode 1.144 は ExTester の上限で floor を動かせないので close する
+- [ADR-3786](3786-review-tier-outside-domain-links.md) — Low のファイルが karasu のドメインの外へのリンクを足したら Medium にする
 - [ADR-3799](3799-pages-functions-security-boundary.md) — app の Pages Functions を security 境界に数え、function が直接 import するモジュールを esbuild の解決で境界に保つ
 - [ADR-3818](3818-trial-pr-keeps-issue-open.md) — 試験導入の PR は Issue を閉じず、Design Doc は試験より前に置く
 - [ADR-3870](3870-dependabot-triage-2026-11-16.md) — Dependabot トリアージ 2026-11-16：16 件を採用し jsdom 31 は差し替え PR で入れ、同じ base の lock を続けてマージして壊した main を直す
 - [ADR-3915](3915-dependabot-triage-2026-11-23.md) — Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と dompurify は差し替え PR で入れ、rebase で版が繰り上がった 3 本は分析し直してマージする
-- [ADR-3920](3920-session-handoff.md) — 実装・レビュー・検証のセッションが名前で宛先を決めて直接やりとりする
+- [ADR-3944](3944-approve-rerun-independent-of-vscode.md) — release:approve は stage のジョブの結果だけで続け、タグが公開済みと示す拡張の版は出し直さない
 - [ADR-3965](3965-dependabot-triage-2026-11-30.md) — Dependabot トリアージ 2026-11-30：15 件をすべて採用し dompurify・knip・oxlint は差し替え PR で入れ、rebase で動いた 6 版は分析し直してマージする
+- [ADR-3969](3969-session-handoff-issue-or-pr.md) — セッション同士の受け渡しは Issue か PR の番号で宛先を決め、受け手は head を確かめてから動く
 - [ADR-3977](3977-dependabot-security-2026-12-03.md) — Dependabot security alert 2026-12-03（minimatch は lsp group を vscode-languageclient 12 へ対で上げて直し、cross-spawn は同じ major の中で、開発時だけの tar・glob・minimatch は major をまたいで override する）
+- [ADR-4005](4005-dependabot-triage-2026-12-07.md) — Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま採用し、rebase で動いた 8 版は分析し直してマージする
 - [ADR-9001](9001-monorepo.md) — モノレポ構成の採用
 - [ADR-9020](9020-npm-trusted-publishing-oidc.md) — npm publish を Trusted Publishing（GitHub OIDC）に移行し `NPM_TOKEN` を廃止する
 
 ## chat-ai
 
 - [ADR-34](34-i18n-rollout.md) — i18n ロールアウト — 英語 / 日本語の UI・診断・Chat
-- [ADR-362](362-chat-ui-panel.md) — Chat UI Panel — 全体アーキテクチャと Phase 1 レイアウト
-- [ADR-363](363-chat-ui-design-review.md) — Chat UI AI 設計レビュー — プロンプト駆動 + トリガー二系統
-- [ADR-419](419-chat-ui-phase2-byok-ai-integration.md) — Chat UI Phase 2 — BYOK + AI 統合の実装方針
-- [ADR-420](420-chat-ui-phase3-structured-interview.md) — Chat UI Phase 3 — 構造化インタビュープロンプトの実装方針
 - [ADR-529](529-playwright-with-ai-visual-review.md) — Playwright と AI による視覚レビューの併用
-- [ADR-639](639-chat-prompt-i18n.md) — Chat システムプロンプトの i18n — ロケール検出とプロンプト選択
-- [ADR-1580](1580-org-graph-in-chat-prompt.md) — 組織グラフと解決済み ownerIndex を AI チャットプロンプトにシリアライズする
 - [ADR-1895](1895-reverse-architecture-harness.md) — アーキテクチャリバースハーネス — multi-subagent fan-out + CLI spine で repo を .krs 化する
 - [ADR-2077](2077-reverse-bc-granularity.md) — reverse harness の分解粒度 — bounded-context 既定と構造 grounding の不採用
 - [ADR-2901](2901-karasu-authoring-skill.md) — AI authoring は利用者のエージェントセッションと karasu CLI skill で行い、skill は karasu-skills パッケージから plugin と karasu skill install の両方で配る
 - [ADR-3103](3103-bundled-reference-link-rewrite.md) — skill に同梱する reference は、相対リンクだけを書き換えたコピーにする
+- [ADR-3978](3978-remove-chat-panel.md) — app の Chat パネルを撤去し、保存済みの API キーを起動時に消す
 - [ADR-9017](9017-cloudflare-deployment-and-byok-ai.md) — Cloudflare Pages デプロイ基盤と BYOK AI 連携
 
 ## cli
@@ -502,7 +501,6 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-40](40-testing-library-react.md) — コンポーネントテストに @testing-library/react を採用する
 - [ADR-165](165-vitest-placement-in-monorepo.md) — モノレポ内 vitest の配置 — ルート install ではなく workspace delegation
 - [ADR-862](862-opfs-fixture-helper.md) — Playwright 向け OPFS fixture ヘルパー
-- [ADR-864](864-chat-anthropic-mock-fixture.md) — Chat UI E2E は Playwright route で Anthropic API を mock する
 - [ADR-916](916-acceptance-test-automation-markers.md) — 受け入れテストの自動化マーカー規約と検出スクリプト
 - [ADR-1008](1008-flaky-e2e-fixme-and-issue.md) — flaky な E2E テストは test.fixme でマークし追跡 Issue を立てる
 - [ADR-1014](1014-vscode-webview-e2e-automated.md) — VS Code WebView の DOM 系テストは ExTester ハーネスで自動化する

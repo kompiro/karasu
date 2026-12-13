@@ -105,13 +105,16 @@ export const REFERENCE_DATA = {
     {
       kind: "database",
       description: {
-        en: "Shared database declared at system level — infra that services depend on",
-        ja: "system 直下に置く共有データベース。service が依存する infra",
+        en: "Shared database (top-level or directly inside a system). Infra that services depend on",
+        ja: "共有データベース（トップレベル / system 直下）。service が依存する infra",
       },
       canContain: ["table"],
       properties: ["label", "description", "facets", "link"],
       layer: "infra-block",
-      infraLayerLabel: { en: "system-level infra block", ja: "system 直下のインフラブロック" },
+      infraLayerLabel: {
+        en: "infra block, top-level or directly inside a system",
+        ja: "インフラブロック（トップレベル / system 直下）",
+      },
       infraIntendedUse: {
         en: "A database shared by services (RDBMS, document store, …)",
         ja: "service が共有するデータベース（RDBMS、ドキュメントストア等）",
@@ -120,13 +123,16 @@ export const REFERENCE_DATA = {
     {
       kind: "queue",
       description: {
-        en: "Shared message queue declared at system level — infra that services depend on",
-        ja: "system 直下に置く共有メッセージキュー。service が依存する infra",
+        en: "Shared message queue (top-level or directly inside a system). Infra that services depend on",
+        ja: "共有メッセージキュー（トップレベル / system 直下）。service が依存する infra",
       },
       canContain: ["queue-item"],
       properties: ["label", "description", "facets", "link"],
       layer: "infra-block",
-      infraLayerLabel: { en: "system-level infra block", ja: "system 直下のインフラブロック" },
+      infraLayerLabel: {
+        en: "infra block, top-level or directly inside a system",
+        ja: "インフラブロック（トップレベル / system 直下）",
+      },
       infraIntendedUse: {
         en: "A message queue / topic shared by services",
         ja: "service が共有するメッセージキュー / トピック",
@@ -135,13 +141,16 @@ export const REFERENCE_DATA = {
     {
       kind: "storage",
       description: {
-        en: "Shared storage (object store, etc.) declared at system level — infra that services depend on",
-        ja: "system 直下に置く共有ストレージ（オブジェクトストレージ等）。service が依存する infra",
+        en: "Shared storage, such as an object store (top-level or directly inside a system). Infra that services depend on",
+        ja: "共有ストレージ（オブジェクトストレージ等。トップレベル / system 直下）。service が依存する infra",
       },
       canContain: ["bucket"],
       properties: ["label", "description", "facets", "link"],
       layer: "infra-block",
-      infraLayerLabel: { en: "system-level infra block", ja: "system 直下のインフラブロック" },
+      infraLayerLabel: {
+        en: "infra block, top-level or directly inside a system",
+        ja: "インフラブロック（トップレベル / system 直下）",
+      },
       infraIntendedUse: {
         en: "An object store / blob storage shared by services (S3, GCS, …)",
         ja: "service が共有するオブジェクトストア / ブロブストレージ（S3、GCS 等）",
@@ -909,7 +918,7 @@ export const SYNTAX_SECTIONS: SyntaxByView = {
       code: `A ->  B "label"   // sync (solid arrow)
 A --> B "label"   // async (dashed arrow)
 A ->  B "label" #criticalWrite   // optional edge id (#<id>) — targetable via edge#<id> in .krs.style
-// omitting #<id> → canonical id = <from><arrow><to>  (e.g. A->B / A-->B)
+// omitting #<id> → canonical id = <from><arrow><to>  (e.g. A->B / A-->B; quoted if not one identifier: "a b"->c)
 
 // property block: only when there is more than a label to write.
 // Tags and #<id> stay outside it; karasu fmt folds a label-only block

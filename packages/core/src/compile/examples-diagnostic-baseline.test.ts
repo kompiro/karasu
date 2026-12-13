@@ -22,6 +22,7 @@ import { dirname, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
 import { Parser } from "../parser/parser.js";
+import { buildEdgeEndpointIndex, resolveEdgeEndpoint } from "../resolver/edge-endpoint.js";
 import type { KrsEdge, KrsFile, KrsNode } from "../types/ast.js";
 import { compileProject, type DiagramType } from "./compile.js";
 
@@ -195,6 +196,19 @@ function containers(file: KrsFile): KrsNode[] {
   ];
 }
 
+/** Whether `file` holds an edge whose target is a path of 3+ segments that resolves in the file itself. */
+function hasResolvedDeepEndpoint(file: KrsFile): boolean {
+  const index = buildEdgeEndpointIndex(file);
+  const visit = (node: KrsNode): boolean =>
+    (node.edges ?? []).some(
+      (e) =>
+        e.toPath !== undefined &&
+        e.toPath.length >= 3 &&
+        resolveEdgeEndpoint(index, node, e.toPath).inScope.length > 0,
+    ) || node.children.some(visit);
+  return containers(file).some(visit);
+}
+
 function edgesOf(nodes: KrsNode[]): KrsEdge[] {
   return nodes.flatMap((n) => [...(n.edges ?? []), ...edgesOf(n.children)]);
 }
@@ -223,6 +237,16 @@ describe("examples: every shipped .krs draws only its recorded diagnostics (TPL-
     // TPL-2577: a bare endpoint and a qualified (dotted) one.
     expect(edges.some((e) => e.toPath === undefined && !e.to.includes("."))).toBe(true);
     expect(edges.some((e) => (e.toPath?.length ?? 0) >= 2)).toBe(true);
+    // And the canonical qualified form (#2577), three or more segments, in an
+    // example that draws nothing. Resolution is checked here, not left to the
+    // scan: an unresolved qualified endpoint inside a `service` draws no
+    // diagnostic either (#3655).
+    expect(
+      [...parsed.entries()].some(
+        ([name, file]) => !(name in BASELINE) && hasResolvedDeepEndpoint(file),
+      ),
+      "no example outside BASELINE holds a qualified endpoint of 3+ segments that resolves",
+    ).toBe(true);
 
     // TPL-2075: an edge that names a node outside the block it is written in.
     // A qualified target always does; so does a bare endpoint that is not a

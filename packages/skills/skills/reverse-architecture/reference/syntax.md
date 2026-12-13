@@ -151,9 +151,9 @@ Some data stores are shared by several services rather than owned by a single `u
 <!-- gen:reference:node-kinds-infra — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
 | Keyword | Layer | Intended use | May contain |
 |---------|-------|--------------|-------------|
-| `database` | system-level infra block | A database shared by services (RDBMS, document store, …) | `table` |
-| `queue` | system-level infra block | A message queue / topic shared by services | `queue-item` |
-| `storage` | system-level infra block | An object store / blob storage shared by services (S3, GCS, …) | `bucket` |
+| `database` | infra block, top-level or directly inside a system | A database shared by services (RDBMS, document store, …) | `table` |
+| `queue` | infra block, top-level or directly inside a system | A message queue / topic shared by services | `queue-item` |
+| `storage` | infra block, top-level or directly inside a system | An object store / blob storage shared by services (S3, GCS, …) | `bucket` |
 | `table` | leaf, inside a `database` block | A table / collection in the database | — |
 | `queue-item` | leaf, inside a `queue` block | A message / event type carried by the queue. Written with the `queue` keyword inside a `queue` block (parsed internally as `queue-item`) | — |
 | `bucket` | leaf, inside a `storage` block | A bucket / container in the object store | — |
@@ -1121,17 +1121,33 @@ All of these diagnostics are catalogued in the
 A trailing `#<id>` gives an edge a stable, author-defined identifier that
 the `.krs.style` resolver can target with the `edge#<id>` selector.
 
-```krs fragment
-ECommerce -> Payment "Process payment" #criticalWrite
-WebApp --> Bff #liveStream
-A -> B [important] #namedEdge
+```krs
+system Shop {
+  service ECommerce
+  service Payment
+  service WebApp
+  service Bff
+  service A
+  service B
+  service "a b"
+  service c
+
+  ECommerce -> Payment "Process payment" #criticalWrite
+  WebApp --> Bff #liveStream
+  A -> B [important] #namedEdge
+  "a b" -> c   // no #<id>: the computed id is "a b"->c
+}
 ```
 
 The `#<id>` token comes after the optional label and tags. Edge ids must
 be unique within the project; duplicates raise a `duplicate-edge-id`
 error. When the `#<id>` is omitted, the edge falls back to a computed
 canonical id of `<from><arrow><to>` (with `->` for sync and `-->` for
-async). If two edges share the same computed base and neither has an
+async). An endpoint that is not one identifier is written as a string
+literal in that id: `"a b" -> c` is `"a b"->c`, so its selector is
+`edge#"a b"->c`, not `edge#a b->c`. The exact rule is in
+[Endpoints that are not one identifier](https://github.com/kompiro/karasu/blob/main/docs/spec/style.md#endpoints-that-are-not-one-identifier).
+If two edges share the same computed base and neither has an
 `#<id>`, an `ambiguous-edge-base` warning is raised and per-edge style
 selectors do not match either of them.
 
@@ -1323,10 +1339,23 @@ deploy "production" {
 
 `realizes` corresponds to UML's Realization relationship. The arrow points from physical (concrete) to logical (abstract).
 
-A `realizes` target may be a `service`, a `domain`, or a **`client`** — a client (SPA / mobile app)
-is a deployable logical node, so a `war` / `assets` bundle that realizes it records the client's
-physical form, symmetrically to how an `oci` unit realizes a service (see also _Realizing shared infra_
-below for `database` / `queue` / `storage` targets). The target is written as a node reference path
+A `realizes` target may be any kind in the table below. A **`client`** is among them because a client
+(SPA / mobile app) is a deployable logical node, so a `war` / `assets` bundle that realizes it records the
+client's physical form, symmetrically to how an `oci` unit realizes a service (see _Realizing shared infra_
+below for `database` / `queue` / `storage` targets).
+
+<!-- gen:reference:realizes-target-kinds — DO NOT EDIT. Generated from `REALIZES_TARGET_KIND_SET` in packages/core/src/types/ast.ts (descriptions from reference-data.ts); run `pnpm gen:reference`. -->
+| Keyword | Meaning |
+|---------|---------|
+| `service` | An independent unit of business capability |
+| `domain` | A business-concern boundary (top-level, inside a system, or inside a service) |
+| `client` | User-delegated software the project itself ships (mobile / web / desktop / cli / device / extension / embed) |
+| `database` | Shared database (top-level or directly inside a system). Infra that services depend on |
+| `queue` | Shared message queue (top-level or directly inside a system). Infra that services depend on |
+| `storage` | Shared storage, such as an object store (top-level or directly inside a system). Infra that services depend on |
+<!-- /gen:reference:realizes-target-kinds -->
+
+The target is written as a node reference path
 (see [§ Node reference path notation](#node-reference-path-notation)): a bare id or a qualifying
 suffix like `realizes Shop.Api`; a mixed-kind/depth multi-match draws `realizes-target-ambiguous`.
 
@@ -1566,8 +1595,21 @@ organization TechCorp {
 - Teams can be nested — placing child teams under a parent team expresses organizational hierarchy.
 - Team IDs must be unique within the same organization. Duplicates produce an error.
 - During parsing, an `ownerIndex` (`node full path → team id`, #2548) is built so that a logical-diagram node can look up its owner team; each `owns` reference is expanded through the suffix rule at build time.
-- `owns` accepts `service` / `domain` / `client` and the infra blocks (`database` / `queue` / `storage`) at any depth; an infra **leaf** (`table` / `queue-item` / `bucket`) and a `capability` are not ownership units and are reported by `invalid-owns`.
+- `owns` accepts the kinds in the table below, at any depth; an infra **leaf** (`table` / `queue-item` / `bucket`) and a `capability` are not ownership units and are reported by `invalid-owns`.
 - Ownership is **rendered on the owned node's card** in the system view as a team chip (a person-group vector glyph, `data-meta-glyph="team"`), on the logical kinds only (`service` / `domain` / `client`) — an owned infra block draws no chip, because the rectangular chip does not fit a cylinder / cloud corner (the same constraint the deploy button carries). Its ownership still reads on the system view under *Group by: team*, whose frames resolve by id, and in the org view. The chip shows the team's declared `label` (falling back to its id) so a card and a *Group by: team* frame name the same team the same way; clicking it navigates to the org view by team **id**.
+
+The kinds `owns` accepts:
+
+<!-- gen:reference:owns-target-kinds — DO NOT EDIT. Generated from `OWNS_TARGET_KINDS` in packages/core/src/types/ast.ts (descriptions from reference-data.ts); run `pnpm gen:reference`. -->
+| Keyword | Meaning |
+|---------|---------|
+| `service` | An independent unit of business capability |
+| `domain` | A business-concern boundary (top-level, inside a system, or inside a service) |
+| `client` | User-delegated software the project itself ships (mobile / web / desktop / cli / device / extension / embed) |
+| `database` | Shared database (top-level or directly inside a system). Infra that services depend on |
+| `queue` | Shared message queue (top-level or directly inside a system). Infra that services depend on |
+| `storage` | Shared storage, such as an object store (top-level or directly inside a system). Infra that services depend on |
+<!-- /gen:reference:owns-target-kinds -->
 
 #### Ownership inheritance — the nearest owned ancestor
 
@@ -2169,7 +2211,7 @@ The importer absorbs:
 When the same `system` id appears in more than one file (the importer's own file and an imported file, or two imported files), the blocks are **merged into one** rather than treated as duplicates:
 
 - **System body properties** (`label` / `description` / tags): the declaration in the file **closer to the import-graph root** wins. The root is `ImportResolver.resolve(entryPath)`'s `entryPath` — in practice the file currently open in the App / VS Code extension, or the file passed to `karasu render`. The resolver walks the graph bottom-up; values from deeper imports fill in only where the closer file left them unset.
-  - "Closer" is the shortest import path from the root, whatever order the `import` lines come in. A value filled in from a deeper file keeps that file's distance, so a file one level down beats a value carried up from two levels down. At equal distance, the file merged first (the earlier `import`) wins. This holds for whole-file and directory imports; a named import that brings a block a second time does not reconcile its properties yet (#3720).
+  - "Closer" is the shortest import path from the root, whatever order the `import` lines come in. A value filled in from a deeper file keeps that file's distance, so a file one level down beats a value carried up from two levels down. At equal distance, the file merged first (the earlier `import`) wins. This holds for whole-file and directory imports, and for a named import of a whole `system` (`import { S }`); a path import into a block already there (`import { S.A }`) and a named import of a deploy unit do not reconcile the block's properties yet (#3720).
   - When two files declare conflicting non-empty values, the resolver picks the closer-to-root one and emits a `system-property-conflict` warning with the chosen and ignored values, located at the declaration that lost.
 - **Children**: merged by id with find-or-create. Two children with the same id in the same merged system produce a `duplicate-node-in-system` error (existing behavior). Two different ids merge cleanly.
 - **Edges**: union. Exact duplicates (same `from`, `to`, kind, label) are deduplicated; otherwise both are kept.
@@ -2215,6 +2257,7 @@ An entity that carries **no** `table` mapping is a different thing entirely and 
 
 The same rules as S3 apply when the same `database`, `queue`, or `storage` id is declared in more than one file (or in more than one `system` block within one file's import graph):
 
+- **Facet membership** (`facets`): unioned. Each declaration's facet ids are kept, deduped, the root entry's first, so a facet a second file puts the block in is not dropped.
 - **Body properties** (`label`, `description`, tags): root-entry-wins silently. Unlike S3 (which warns on conflicting non-empty `label`/`description`), infra body conflicts emit no diagnostic — the intentional asymmetry: shared infra is more often refactored across files than `system`, and a property warning would be noise during a migration.
 - **Children** (`table` declarations and other leaves): merged by id with find-or-create. DAG re-arrival (same node instance reached via two import paths) dedups silently. Two **different** declarations with the same `(id, kind)` — e.g. `table users { ... cols A ... }` in one file and `table users { ... cols B ... }` in another — keep the first one and drop the second; an `infra-leaf-redeclared-silently` **info** diagnostic surfaces the dropped declaration so the loss is visible without blocking the build.
 - **Diagnostic**: an `infra-redeclared-across-files` **info** diagnostic surfaces the fact that the infra was declared in multiple places — listing the id and kind — without prescribing how to fix it.
@@ -2272,6 +2315,7 @@ The same project always produces the same merged AST.
 > - [TPL-2170](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-2170-dangling-edge-preserves-node.md) — unresolved edge endpoint does not drop the surviving node (S6)
 > - [TPL-907](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-907-cross-reference-validation.md) — every cross-reference form, including the physical `resource` / `table` dot-notation, carries resolver-side validation and an unresolved warning (S6)
 > - [TPL-1385](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-1385-infra-redeclared-across-files.md) — same-id `database` / `queue` / `storage` reopens union-merge with an info diagnostic (S4.5)
+> - [TPL-3847](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — a reopened `system` or infra block, or a path import into an imported node, changes only the importing file, not what other imports of the same file see (S2 / S5)
 
 ---
 

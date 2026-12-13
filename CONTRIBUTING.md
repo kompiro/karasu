@@ -17,8 +17,8 @@ That means:
 - **Priorities follow maintainer interest and bandwidth.** A well-argued
   request can still be declined, deferred, or left open.
 - **No backwards-compatibility promise on TypeScript APIs (yet).** The
-  `.krs` / `.krs.style` language reaches a stable v1.0 at OSS launch
-  (see the `docs/spec/` references); the `@karasu-tools/core` / `lsp`
+  `.krs` / `.krs.style` language is v2.0 and keeps backward
+  compatibility within v2.x (see the `docs/spec/` references); the `@karasu-tools/core` / `lsp`
   TypeScript surfaces stay on `0.x` with no stability promise.
 - **External contributions are welcome but optional.** The project will
   continue to make sense without them, so don't feel obligated to send
