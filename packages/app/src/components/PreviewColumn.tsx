@@ -12,7 +12,8 @@ import { usePreview } from "../state/preview-context.js";
 import { useActiveViewData } from "../state/active-view-data.js";
 import { ShareDialog } from "./ShareDialog.js";
 import { useShareDialog } from "../hooks/useShareDialog.js";
-import { recordEvent, useShowingSignal } from "../state/app-signals.js";
+import { recordEvent, useAppSignals, useShowingSignal } from "../state/app-signals.js";
+import { dismissReveal } from "../state/preview-reveal.js";
 import { useTranslation } from "../i18n/index.js";
 import { useCommand } from "../keyboard/use-command.js";
 import { Button } from "@/components/ui/button";
@@ -178,6 +179,31 @@ export function PreviewColumn() {
   // Entity sub-mode: only while drilled into a domain that actually has an
   // entity view (mirrors org Tree View, but scoped to the system view).
   const showEntityView = activeView === "system" && isEntityViewOpen && hasEntityView;
+  // "Fit to screen" (#3883). The toolbar's button and the command both ask here,
+  // and whichever pane is on screen answers. The matrix and the all-layers
+  // iframe are not panes that zoom, so there it does nothing; nor while the
+  // Relations canvas covers the diagram, whose zoom would be lost unseen. A
+  // sub-mode is drawn over the all-layers iframe while both are on.
+  const [fitRequest, setFitRequest] = useState(0);
+  const showSubMode = showEntityView || showOrgTreeView || showTeamDependencies;
+  const diagramCovered = useAppSignals().showing.has("focus-canvas");
+  const fitAvailable =
+    activeView !== "matrix" && !diagramCovered && (showSubMode || !showAllLayersIframe);
+  const handleFit = () => {
+    if (!fitAvailable) return;
+    // The reader asked for the whole diagram, so a tour step's node no longer
+    // holds the view.
+    dismissReveal();
+    setFitRequest((n) => n + 1);
+  };
+  useCommand({
+    id: "view.fitToScreen",
+    title: "Fit Diagram to Screen",
+    keybinding: "shift+1",
+    // `!` on most layouts: firing while typing would swallow the character.
+    whenTextInputFocused: "skip",
+    run: handleFit,
+  });
 
   // `handleExport` picks the entity/tree-view SVG or the all-layers SVG over
   // `svg` when those modes are active; keep the button's disabled state aligned
@@ -287,12 +313,14 @@ export function PreviewColumn() {
           drillDownAvailable={drillDownAvailable}
           allViewsAvailable={exportBundlesAvailable}
           shareAvailable={shareAvailable}
+          fitAvailable={fitAvailable}
           onExport={handleExport}
           onExportDrillDown={handleExportDrillDown}
           onExportAllDiagrams={handleExportAllDiagrams}
           onExportDrawio={handleExportDrawio}
           onOpenAllViews={handleOpenAllViews}
           onShare={handleShare}
+          onFit={handleFit}
         />
       </div>
       {facetOverviewOpen && (view.facetOverview?.length ?? 0) > 0 && (
@@ -362,6 +390,8 @@ export function PreviewColumn() {
            and kept the reset. */
         <PreviewPane
           key="entity-view"
+          diagramKey={diagramKey}
+          fitRequest={fitRequest}
           className="preview-pane--entity"
           svg={entityViewSvg ?? ""}
           diagnostics={entityViewDiagnostics}
@@ -399,6 +429,8 @@ export function PreviewColumn() {
            in the next. */
         <PreviewPane
           key="org-tree"
+          diagramKey={diagramKey}
+          fitRequest={fitRequest}
           className="preview-pane--org-tree"
           svg={orgTreeSvg ?? ""}
           diagnostics={diagnostics}
@@ -410,6 +442,8 @@ export function PreviewColumn() {
       ) : showTeamDependencies ? (
         <PreviewPane
           key="team-dependencies"
+          diagramKey={diagramKey}
+          fitRequest={fitRequest}
           className="preview-pane--team-dependencies"
           svg={teamDependencySvg ?? ""}
           diagnostics={diagnostics}
@@ -423,6 +457,7 @@ export function PreviewColumn() {
         <PreviewPane
           key="diagram"
           diagramKey={diagramKey}
+          fitRequest={fitRequest}
           svg={svg}
           diagnostics={diagnostics}
           viewPath={viewPath}

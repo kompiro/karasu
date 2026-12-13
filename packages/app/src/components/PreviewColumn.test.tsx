@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render as rtlRender, screen, fireEvent, cleanup, act } from "@testing-library/react";
+import {
+  render as rtlRender,
+  renderHook,
+  screen,
+  fireEvent,
+  cleanup,
+  act,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import type { Diagnostic, Warning } from "@karasu-tools/core";
@@ -10,6 +17,7 @@ import { LocaleProvider } from "../i18n/index.js";
 import { CommandProvider, useCommandRegistry } from "../keyboard/command-context.js";
 import { readSharedProjectFromHash } from "../utils/inline-share.js";
 import { getAppSignals, resetAppSignals } from "../state/app-signals.js";
+import { dismissReveal, requestReveal, useRevealRequest } from "../state/preview-reveal.js";
 import { PreviewToolbarSlotContext, type PreviewToolbarSlot } from "./preview-toolbar-slot.js";
 
 afterEach(cleanup);
@@ -304,7 +312,7 @@ describe("PreviewColumn", () => {
       const svgA = '<svg xmlns="http://www.w3.org/2000/svg" data-testid="a"></svg>';
       const svgB = '<svg xmlns="http://www.w3.org/2000/svg" data-testid="b"></svg>';
       const zoomLayer = (container: HTMLElement) =>
-        container.querySelector<HTMLElement>(".preview-container > div");
+        container.querySelector<HTMLElement>(".preview-zoom-layer");
 
       const { container, rerender } = rtlRender(tree("/projects/shop", svgA));
       fireEvent.wheel(container.querySelector(".preview-container")!, { deltaY: -100 });
@@ -427,7 +435,7 @@ describe("PreviewColumn", () => {
         </LocaleProvider>
       );
       const zoomLayer = (container: HTMLElement) =>
-        container.querySelector<HTMLElement>(".preview-container > div");
+        container.querySelector<HTMLElement>(".preview-zoom-layer");
 
       const { container, rerender } = rtlRender(tree(true));
       fireEvent.wheel(container.querySelector(".preview-container")!, { deltaY: -100 });
@@ -723,6 +731,92 @@ describe("PreviewColumn", () => {
       expect(deployTab.getAttribute("aria-disabled")).not.toBe("true");
       await user.click(deployTab);
       expect(props.onActiveViewChange).toHaveBeenCalledWith("deploy");
+    });
+  });
+
+  describe("Fit to screen (#3883)", () => {
+    const fitButton = () =>
+      screen.getByRole<HTMLButtonElement>("button", { name: "Fit the whole diagram in the pane" });
+    const transform = (container: HTMLElement) =>
+      container.querySelector<HTMLElement>(".preview-zoom-layer")!.style.transform;
+    const zoom = (container: HTMLElement) => {
+      fireEvent.wheel(container.querySelector(".preview-container")!, { deltaY: -100 });
+      expect(transform(container)).toContain("scale(1.1)");
+    };
+
+    const SUB_MODES: [string, Partial<PreviewContextValue>][] = [
+      [
+        "the entity view",
+        { isEntityViewOpen: true, hasEntityView: true, entityViewSvg: "<svg></svg>" },
+      ],
+      ["the org tree", { activeView: "org", isOrgTreeViewOpen: true, orgTreeSvg: "<svg></svg>" }],
+      [
+        "the team dependencies",
+        {
+          activeView: "org",
+          isTeamDependenciesOpen: true,
+          hasTeamDependencyView: true,
+          teamDependencySvg: "<svg></svg>",
+        },
+      ],
+    ];
+
+    // Every pane answers, the sub-modes included (TPL-2800).
+    it.each<[string, Partial<PreviewContextValue>]>([["the diagram", {}], ...SUB_MODES])(
+      "the button and the command both bring back the whole of %s",
+      async (_pane, overrides) => {
+        const user = userEvent.setup();
+        const { container, getRegistry } = renderPreviewWithRegistry(makeProps(overrides));
+        zoom(container);
+        await user.click(fitButton());
+        expect(transform(container)).toContain("scale(1)");
+
+        zoom(container);
+        const command = getRegistry().resolveChord("shift+1");
+        expect(command?.id).toBe("view.fitToScreen");
+        act(() => command!.run());
+        expect(transform(container)).toContain("scale(1)");
+      },
+    );
+
+    it("withdraws a tour step's hold on the view", async () => {
+      const { result } = renderHook(() => useRevealRequest());
+      renderPreview(makeProps());
+      act(() => requestReveal("Orders"));
+      expect(result.current?.nodeId).toBe("Orders");
+      await userEvent.setup().click(fitButton());
+      expect(result.current).toBeNull();
+    });
+
+    it("is off while all layers are shown, and the command does nothing there", () => {
+      const { result } = renderHook(() => useRevealRequest());
+      const { getRegistry } = renderPreviewWithRegistry(
+        makeProps({
+          isAllLayersOpen: true,
+          allLayersSvg: "<svg>full</svg>",
+          exportBundlesAvailable: true,
+        }),
+      );
+      expect(fitButton().disabled).toBe(true);
+      act(() => requestReveal("Orders"));
+      act(() => getRegistry().resolveChord("shift+1")!.run());
+      expect(result.current?.nodeId).toBe("Orders");
+      act(() => dismissReveal());
+    });
+
+    it.each(SUB_MODES)("works in %s opened over the all-layers view", async (_pane, overrides) => {
+      const { container } = renderPreview(
+        makeProps({
+          isAllLayersOpen: true,
+          allLayersSvg: "<svg>full</svg>",
+          orgAllLayersSvg: "<svg>full</svg>",
+          exportBundlesAvailable: true,
+          ...overrides,
+        }),
+      );
+      zoom(container);
+      await userEvent.setup().click(fitButton());
+      expect(transform(container)).toContain("scale(1)");
     });
   });
 
@@ -1497,7 +1591,7 @@ describe("PreviewColumn — org tab panes go through the shared preview pane (#2
       </LocaleProvider>
     );
     const zoomLayer = (container: HTMLElement) =>
-      container.querySelector<HTMLElement>(".preview-container > div");
+      container.querySelector<HTMLElement>(".preview-zoom-layer");
 
     const { container, rerender } = rtlRender(tree("tree"));
     fireEvent.wheel(container.querySelector(".preview-container")!, { deltaY: -100 });

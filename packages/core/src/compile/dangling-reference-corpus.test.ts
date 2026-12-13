@@ -242,7 +242,7 @@ describe("a dangling reference drops the reference, not a node (TPL-2170)", () =
             mutated++;
             const label = `${entry} ${path}#${index}.${side} (${original})`;
             // A named import carries the edges that name the imported node
-            // (`mergeNodeIntoSystems`), so an edge whose endpoint no longer
+            // (`NodeArrival.landInSystem`), so an edge whose endpoint no longer
             // names it is not carried and has nothing to warn about. An edge of
             // a file reached whole always stays in the model.
             const carried = mergedEdges(after.krsFile).has(edgeKey(edges[index]));

@@ -12,7 +12,7 @@ related_to:
   - TPL-948
 discovered_from:
   - issue: "#1537"
-  - root_cause_file: "packages/app/src/components/PreviewPane.tsx"
+  - root_cause_file: "packages/app/src/hooks/usePaneTransform.ts"
 topic: app-ui
 scope:
   packages:

@@ -8,7 +8,8 @@ name: Reference docs check
 # embedded-snippet parse guard (`krs-fences.ts`, Issue #2415) plus the skill
 # guards (`skill-reference-bundle-sync.ts`, `skill-cli-refs.ts`,
 # `skill-diagnostic-codes.ts`) plus the
-# docs/process.md index guard (`process-index.ts`, Issue #3337) and the ADR
+# docs/process.md index guard (`process-index.ts`, Issue #3337) plus the review
+# principles guard (`scripts/review/principles.test.ts`, Issue #3896) and the ADR
 # assumption check on PRs that touch the reference single-source / guide /
 # roadmap / process paths. The skip workflow emits a no-op
 # `Reference docs` job for all other PRs so a Required status named
@@ -198,6 +199,13 @@ jobs:
       # `paths-ignore: docs/**` skips for exactly the PR that renames one.
       - name: docs/process.md index, links, and size budget
         run: pnpm run lint:process-index
+
+      # The principles in docs/process/decisions.md and the table the Review tier
+      # check reads (scripts/review/principles.ts) hold the same ids and stages
+      # (Issue #3896). `ci.yml` runs the same test when the table changes, but its
+      # `paths-ignore: docs/**` skips the PR that edits only the page (TPL-1480).
+      - name: Review decision principles match the checker's table
+        run: pnpm exec vitest run --config scripts/vitest.config.ts principles.test.ts
 
       - name: ADR assumptions hold
         run: pnpm run adr:check-assumptions

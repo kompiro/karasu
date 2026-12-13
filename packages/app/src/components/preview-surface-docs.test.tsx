@@ -63,6 +63,7 @@ const TOOLBAR_TERMS: Partial<Record<MessageKey, Record<Locale, string>>> = {
   "preview.docs.label": { en: "**Docs**", ja: "**Docs**" },
   "preview.docs.reference.label": { en: "**Reference**", ja: "**リファレンス**" },
   "preview.docs.site.label": { en: "documentation site", ja: "ドキュメントサイト" },
+  "preview.fit.label": { en: "**Fit**", ja: "**全体を表示**" },
   "preview.focus.label": { en: "**Focus**", ja: "**フォーカス**" },
 };
 
@@ -129,12 +130,14 @@ describe("docs/tools/app covers the preview toolbar (TPL-1716)", () => {
             drillDownAvailable
             allViewsAvailable
             shareAvailable
+            fitAvailable
             onExport={noop}
             onExportDrillDown={noop}
             onExportAllDiagrams={noop}
             onExportDrawio={noop}
             onOpenAllViews={noop}
             onShare={noop}
+            onFit={noop}
           />
         </PreviewProvider>
       </LocaleProvider>,

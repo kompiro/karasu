@@ -30,7 +30,7 @@ gh stack view --json | jq -r '.branches[] | select(.pr.state == "OPEN") | .pr.nu
 | --- | --- |
 | 0 | 最下層以外を draft にする（`gh pr ready <n> --undo`） |
 | 1 | 最下層が draft のうちに、最下層のブランチで base（`main`）との差分（`git diff origin/main...HEAD`）に `/engineering:code-review` を当て、続けて同じ差分に CodeRabbit CLI を 1 回だけ当てる（`coderabbit review --agent --deep --base origin/main --committed`。CLI が使えない環境では飛ばし、3 の ready に `KARASU_LOCAL_REVIEW_SKIPPED=<理由>` を付ける） |
-| 2 | `/engineering:code-review` と CLI の指摘を [review.md](review.md)「指摘の重大度と対応」に従って扱い、直したものを push して、段階のラベルとローカルレビューの記録を最下層の PR に付ける（記録済みの決定を変えるものだけ人に確認する）。draft への push は CodeRabbit の review 枠を使わない |
+| 2 | `/engineering:code-review` と CLI の指摘を [review.md](review.md)「指摘の重大度と対応」に従って扱い、直したものを push して、段階のラベルとローカルレビューの記録を最下層の PR に付ける（人に確認するのは [decisions.md](decisions.md) が聞くと決めたものだけ）。draft への push は CodeRabbit の review 枠を使わない |
 | 3 | 最下層の draft を外す（`gh pr ready <n>`）。分単位の CI と、High / Design なら CodeRabbit がここで動き出す |
 | 4 | High なら `/coderabbit-converge` で CodeRabbit のラウンドを回す（判定基準は 2 と同じ） |
 | 5 | Critical / Major の未対応が無くなるか、人の判断待ちで止まるまで 4 が繰り返す |

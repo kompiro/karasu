@@ -201,7 +201,7 @@ async function canvasBox(): Promise<Box> {
 /** Current zoom scale and the screen rect covering every drawn node. */
 function measure() {
   return page.evaluate(() => {
-    const inner = document.querySelector<HTMLElement>(".preview-container > div")!;
+    const inner = document.querySelector<HTMLElement>(".preview-zoom-layer")!;
     const m = /scale\(([\d.]+)\)/.exec(inner.style.transform);
     let x1 = Infinity;
     let y1 = Infinity;
@@ -257,7 +257,6 @@ async function panToCentre(x: number, y: number, steps = 6) {
     const my = dy * k;
     await page.mouse.move(cx - mx / 2, cy - my / 2);
     await page.mouse.down();
-    // PreviewPane keeps `isDragging` in React state, so moves sent before it re-renders are dropped.
     await page.waitForTimeout(60);
     await page.mouse.move(cx + mx / 2, cy + my / 2, { steps });
     await page.waitForTimeout(40);
@@ -286,7 +285,7 @@ async function settle(expectId?: string) {
   }
 }
 
-/** Fits every node of the current view into the canvas. The app has no fit-to-screen control. */
+/** Fits the nodes of the current view into the canvas with a margin, which the app's own fit does not leave. */
 async function fit(margin = 0.86, maxScale = 1.4) {
   const box = await canvasBox();
   for (let pass = 0; pass < 2; pass++) {
@@ -326,7 +325,7 @@ const marks: { t: number; hidden: boolean }[] = [];
 async function hideCanvas(hidden: boolean) {
   marks.push({ t: Date.now() / 1000, hidden });
   await page.evaluate((h) => {
-    const inner = document.querySelector<HTMLElement>(".preview-container > div")!;
+    const inner = document.querySelector<HTMLElement>(".preview-zoom-layer")!;
     inner.style.transition = "opacity .18s";
     inner.style.opacity = h ? "0" : "1";
   }, hidden);
