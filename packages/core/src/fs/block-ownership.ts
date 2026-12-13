@@ -233,20 +233,31 @@ export class BlockOwnership {
   addNaming(block: KrsNode, other: Naming): void {
     const known = this.namings.get(block);
     if (known === undefined) this.namings.set(block, other);
-    if (known === undefined || known === other) return;
-    const bringsFacets = hasFacets(other) && !known.from?.has(other);
-    const tags = known.tags || other.tags;
-    const annotations = known.annotations || other.annotations;
-    if (!bringsFacets && tags === known.tags && annotations === known.annotations) return;
+    if (known === undefined || !addsTo(known, other)) return;
     let own = known;
     if (known.of !== block || !known.from) {
-      const from = new Set(hasFacets(known) ? [known] : []);
-      own = { of: block, first: known.first, from, tags, annotations };
+      own = {
+        ...known,
+        of: block,
+        from: new Set(hasFacets(known) ? [known] : []),
+        facets: undefined,
+      };
       this.namings.set(block, own);
     }
-    if (bringsFacets) own.from?.add(other);
-    own.tags = tags;
-    own.annotations = annotations;
+    if (hasFacets(other)) own.from?.add(other);
+    own.tags ||= other.tags;
+    own.annotations ||= other.annotations;
+  }
+
+  /**
+   * Whether `incoming` is a declaration without content that says nothing `held`
+   * does not say already. There can be very many of those, and they can arrive
+   * again in every file, so `held` is not even copied for one.
+   */
+  saysNothingNew(held: KrsNode, incoming: KrsNode): boolean {
+    if (incoming.children.length > 0 || this.bodyOf(incoming)) return false;
+    const [mine, theirs] = [this.namingOf(held), this.namingOf(incoming)];
+    return mine !== undefined && theirs !== undefined && !addsTo(mine, theirs);
   }
 
   /**
@@ -416,11 +427,24 @@ function hasFacets(naming: Naming): boolean {
   return naming.from ? naming.from.size > 0 : (naming.of.facets?.length ?? 0) > 0;
 }
 
-/** The declarations without content behind `naming` that have facets, each once. */
+/** Whether `other` says something of a service that `known` does not. */
+function addsTo(known: Naming, other: Naming): boolean {
+  if (known === other) return false;
+  return (
+    (other.tags && !known.tags) ||
+    (other.annotations && !known.annotations) ||
+    (hasFacets(other) && !known.from?.has(other))
+  );
+}
+
+/** The declarations without content behind `naming`, each once, as they arrived. */
 function* declarationsIn(naming: Naming): Iterable<KrsNode> {
-  const seen = new Set([naming]);
-  for (const record of seen) {
-    if (!record.from) yield record.of;
-    for (const part of record.from ?? []) seen.add(part);
+  const seen = new Set<Naming>();
+  const stack = [naming];
+  for (let record = stack.pop(); record; record = stack.pop()) {
+    if (seen.has(record)) continue;
+    seen.add(record);
+    if (record.from) stack.push(...[...record.from].reverse());
+    else yield record.of;
   }
 }

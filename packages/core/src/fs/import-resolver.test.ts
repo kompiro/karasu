@@ -4719,6 +4719,29 @@ facet pii {
       ]);
     });
 
+    // The service two systems point at is one object. A copy in each would read
+    // as two services with one id.
+    it("a declaration that arrives again leaves the service where it is", async () => {
+      const { krsFile, diagnostics } = await project({
+        "index.krs": `import { Api } from "./def.krs"\nimport { Api } from "./names.krs"\nsystem S {\n  client W {}\n  W -> Api\n}\nsystem T {\n  client V {}\n  V -> Api\n}\n`,
+        "def.krs": `import { Api } from "./names.krs"\nservice Api {\n  domain Order {}\n}\n`,
+        "names.krs": `service Api [external] {}\n`,
+      });
+      const [s, t] = krsFile.systems.map((system) => system.children.find((c) => c.id === "Api"));
+      expect(s?.tags).toEqual(["external"]);
+      expect(t).toBe(s);
+      expect(diagnostics.map((d) => d.code)).not.toContain("node-id-multiple-locations");
+    });
+
+    it("facets are listed as they arrived", async () => {
+      const { api } = await project({
+        "index.krs": `import { Api } from "./two.krs"\nimport { Api } from "./one.krs"\n${names}facet a {}\nfacet b {}\nfacet c {}\n`,
+        "two.krs": `service Api { facets a }\nservice Api { facets b }\n`,
+        "one.krs": `service Api { facets c }\n`,
+      });
+      expect(api.facets).toEqual(["a", "b", "c"]);
+    });
+
     // One list behind every copy: copying it into each system of each file, or
     // going through it when two copies meet, took 4 s for 35 KB of input.
     it("systems that only name a service share the children of its definition", async () => {

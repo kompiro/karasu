@@ -253,6 +253,7 @@ export class NodeArrival {
     incoming: T,
     at?: number,
   ): boolean {
+    if (held.kind === incoming.kind && this.blocks.saysNothingNew(held, incoming)) return true;
     if (this.blocks.includes(held, incoming)) return true;
     if (held.kind !== incoming.kind) return false;
     if (this.blocks.isCopyOf(incoming, held)) {
@@ -275,10 +276,7 @@ export class NodeArrival {
     }
     this.mergeNaming(target, held, incoming);
     this.blocks.standFor(target, incoming);
-    // One without content leaves nothing to do again, and there can be very many.
-    if (incoming.children.length > 0 || this.blocks.bodyOf(incoming)) {
-      this.blocks.markMerged(target, incoming);
-    }
+    this.blocks.markMerged(target, incoming);
     this.landChildren(owner, target, incoming);
     return true;
   }
