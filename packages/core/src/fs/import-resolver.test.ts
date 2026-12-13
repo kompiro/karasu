@@ -4251,22 +4251,18 @@ facet pii {
       },
     );
 
-    it("the whole of a declaration fills the empty service its part went into", async () => {
-      const own = await project({
-        "index.krs": `import { Top.Pay } from "./a.krs"\nimport { Top } from "./a.krs"\nservice Top {}\n`,
-        "a.krs": `service Top {\n  domain Pay {}\n  domain Bill {}\n}\n`,
+    // Until #4045 settles how such a service is filled, nothing the author wrote
+    // on it may go without a word.
+    it("a service without content keeps its tags when a part and the whole of another arrive", async () => {
+      const { krsFile, parts, codes } = await project({
+        "index.krs": `import { S.Api.Order } from "./a.krs"\nimport "./a.krs"\nsystem S {\n  service Api [external] @deprecated {\n    label "Mine"\n  }\n}\n`,
+        "a.krs": `system S {\n  service Api {\n    label "Lib"\n    domain Order {}\n    domain Catalog {}\n  }\n}\n`,
       });
-      expect(own.parts(own.krsFile.services)).toEqual(["Top: Pay Bill"]);
-      expect(own.codes).toEqual([]);
-
-      const system = await project({
-        "index.krs": `import "./whole.krs"\nimport "./part.krs"\n`,
-        "part.krs": `import { S.Api.Order } from "./whole.krs"\nimport { S.Api } from "./empty.krs"\n`,
-        "whole.krs": `system S {\n  service Api {\n    domain Order {}\n    domain Catalog {}\n  }\n}\n`,
-        "empty.krs": `system S {\n  service Api {}\n}\n`,
-      });
-      expect(system.parts(system.krsFile.systems[0].children)).toEqual(["Api: Order Catalog"]);
-      expect(system.codes).toEqual([]);
+      const [api] = krsFile.systems[0].children;
+      expect(parts([api])).toEqual(["Api: Order"]);
+      expect(api).toMatchObject({ label: "Mine", tags: ["external"] });
+      expect(api.annotations).toHaveLength(1);
+      expect(codes).toEqual(["duplicate-node-in-system"]);
     });
 
     // About 0.3 s. Looking through the whole list for every service takes it past

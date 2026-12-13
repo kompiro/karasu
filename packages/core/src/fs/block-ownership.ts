@@ -185,30 +185,23 @@ export class BlockOwnership {
   compare(held: KrsNode, incoming: KrsNode): "fill" | "same" | "keep" | "collide" {
     const [a, b] = [this.bodyOf(held), this.bodyOf(incoming)];
     if (a !== undefined && a === b) return "same";
-    if (b === undefined || this.isOnlyNamed(incoming, b, held, a)) return "keep";
-    if (a === undefined || this.isOnlyNamed(held, a, incoming, b)) return "fill";
+    if (b === undefined || this.isCompletedIn(incoming, b, held)) return "keep";
+    if (a === undefined || this.isCompletedIn(held, a, incoming)) return "fill";
     return "collide";
   }
 
   /**
    * Whether `body`, all that `node` holds of its own, is a service declared
-   * without content, and the two are known to be one service: `other` already
-   * stands for `body` or completes it, or what `node` has came out of `other`'s
-   * own body. A service without content that is tied to `other` by nothing but
-   * the id still counts as a body (#4045).
+   * without content that `other` already stands for or completes. A service
+   * without content that `other` knows nothing of still counts as a body, also
+   * when the parts added to `node` came out of `other` (#4045): filling it has
+   * to keep the tags it was given.
    */
-  private isOnlyNamed(
-    node: KrsNode,
-    body: KrsNode,
-    other: KrsNode,
-    otherBody: KrsNode | undefined,
-  ): boolean {
+  private isCompletedIn(node: KrsNode, body: KrsNode, other: KrsNode): boolean {
     return (
       node.kind === other.kind &&
       isBodiless(body) &&
-      (this.completes.get(other) === body ||
-        this.standsFor(other, body) ||
-        (otherBody !== undefined && this.standsFor(node, otherBody)))
+      (this.completes.get(other) === body || this.standsFor(other, body))
     );
   }
 

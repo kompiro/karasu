@@ -65,8 +65,10 @@ export class TopLevelIndex {
   private find(node: KrsNode, accepts: (held: KrsNode) => boolean): number | undefined {
     this.readNew();
     const content: KrsNode[] = [];
+    let named = false;
     for (const declaration of this.blocks.declarationsOf(node)) {
-      if (!isBodiless(declaration)) content.push(declaration);
+      if (isBodiless(declaration)) named = true;
+      else content.push(declaration);
     }
     const body = this.blocks.bodyOf(node);
     if (body !== undefined) {
@@ -79,19 +81,21 @@ export class TopLevelIndex {
         }
       }
     }
-    for (const position of this.sharing(node, content)) {
+    for (const position of this.sharing(node, content, named)) {
       if (accepts(this.list[position])) return position;
     }
     return undefined;
   }
 
-  private *sharing(node: KrsNode, content: readonly KrsNode[]): Generator<number> {
+  /** `named`: `node` stands for a service declared without content too, so it can share one. */
+  private *sharing(node: KrsNode, content: readonly KrsNode[], named: boolean): Generator<number> {
     if (content.length === 0) {
       for (const declaration of this.blocks.declarationsOf(node))
         yield* this.positions(declaration);
       return;
     }
     for (const declaration of content) yield* this.positions(declaration);
+    if (!named) return;
     for (const position of this.withoutContent(node.id)) {
       if (this.blocks.shareDeclaration(this.list[position], node)) yield position;
     }

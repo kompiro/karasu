@@ -546,11 +546,9 @@ const KNOWN_GAPS: {
   },
   {
     issue: "#4045",
-    broken: ["order"],
+    broken: ["doubled", "order"],
     second: "a",
     pairs: [
-      [["names Api in S: a:*", "names Api in S: a:S"], ["S.Api.Order.Place"]],
-      [["names Api in S: a:S.Api.Order.Place"], ["*", "S"]],
       [
         ["names Top: a:*", "names Top: a:Top"],
         ["Top.Pay", "Top.Bill"],
@@ -575,8 +573,9 @@ const KNOWN_GAPS: {
     pairs: [
       [
         ["names Api in S: a:Api", "names Api in S: a:S.Api"],
-        ["Api", "S.Api"],
+        ["Api", "S.Api", "S.Api.Order.Place"],
       ],
+      [["names Api in S: a:S.Api.Order.Place"], ["Api", "S.Api"]],
     ],
   },
   {
@@ -588,15 +587,6 @@ const KNOWN_GAPS: {
         ["names Api in S: a:Api", "names Api in S: a:S.Api"],
         ["Api", "S.Api", "S.Api.Order.Refund"],
       ],
-      [["names Api in S: a:S.Api.Order.Place"], ["Api", "S.Api"]],
-    ],
-  },
-  {
-    issue: "#4045",
-    broken: ["lost", "order"],
-    second: "a",
-    pairs: [
-      [["names Api in S: a:Api", "names Api in S: a:S.Api"], ["S.Api.Order.Place"]],
       [["names Api in S: a:S.Api.Order.Place"], ["Api", "S.Api"]],
     ],
   },
