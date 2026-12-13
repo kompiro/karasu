@@ -220,7 +220,7 @@ async function stagePoint(fy = 0.5) {
   return { x: box.x + box.width / 2, y: box.y + box.height * fy };
 }
 
-/** Current zoom scale and the screen rect covering every drawn node. */
+/** Current zoom scale and the screen rect covering every drawn node and the frames around them. */
 function measure() {
   return page.evaluate(() => {
     const inner = document.querySelector<HTMLElement>(".preview-zoom-layer")!;
@@ -229,7 +229,7 @@ function measure() {
     let y1 = Infinity;
     let x2 = -Infinity;
     let y2 = -Infinity;
-    for (const el of inner.querySelectorAll("[data-node-id]")) {
+    for (const el of inner.querySelectorAll("[data-node-id], [data-container-id]")) {
       const b = el.getBoundingClientRect();
       if (!b.width || !b.height) continue;
       x1 = Math.min(x1, b.x);
@@ -270,8 +270,8 @@ async function panToStage(x: number, y: number, steps = 6, fy = 0.5) {
   let dy = to.y - y;
   // The pointer has to stay inside the canvas for the whole drag, because onMouseLeave
   // ends a pan. So drag symmetrically around the centre, in pieces of at most 70%. The app
-  // takes a drag of 3px or less as a click, so a remainder that small is left alone.
-  while (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+  // takes a drag of 3 whole pixels or less as a click, so a remainder under 4px is left alone.
+  while (Math.abs(dx) >= 4 || Math.abs(dy) >= 4) {
     const k = Math.min(
       1,
       (box.width * 0.7) / Math.abs(dx || 1),

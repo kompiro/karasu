@@ -1421,7 +1421,6 @@ system Karasu {
       label "モデル分析"
       description "人とハーネスのための、コンパイル済みモデルに対するレポート: カバレッジ、CRUD マトリクス、team の依存"
 
-      // ─── View diff (core/src/diff, core/src/compile/compile-diff.ts) ─────────
       // ─── Coverage (core/src/view/coverage-extract.ts, cli/src/coverage.ts) ──
       usecase MeasureDomainCoverage {
         label "domain ごとの密度を測る"
@@ -1480,7 +1479,6 @@ system Karasu {
         description "Markdown の team × team マトリクスに、出どころの表と所有者なしの残りを添えたもの、または relation 列で区別する整った CSV"
       }
 
-      // ─── Subtree slicing (cli/src/subtree.ts) ───────────────────────────────
       // ─── Entities ───────────────────────────────────────────────────────────
       entity CoverageReport {
         label "カバレッジレポート"
@@ -2247,7 +2245,6 @@ system Karasu {
         }
       }
 
-      // ─── Editor document ─────────────────────────────────────────────────────
       // ─── Snapshots and compare ───────────────────────────────────────────────
       usecase CaptureSnapshot {
         label "スナップショットを取る"
@@ -3143,7 +3140,6 @@ system Karasu {
         facets trust_boundary
       }
 
-      // ─── Embedded viewer (app/src/viewer) ───
       // ─── Entities ───
       entity SharePayload {
         label "共有ペイロード"
@@ -3804,7 +3800,7 @@ system Karasu {
       }
     }
 
-    domain Identity @draft {
+    domain Identity {
       label "Identity"
       description "GitHub OAuth のサインイン、許可リスト、セッション、アカウント"
 

@@ -1421,7 +1421,6 @@ system Karasu {
       label "Model analysis"
       description "Reports over a compiled model for people and harnesses: coverage, CRUD matrix, team dependencies"
 
-      // ─── View diff (core/src/diff, core/src/compile/compile-diff.ts) ─────────
       // ─── Coverage (core/src/view/coverage-extract.ts, cli/src/coverage.ts) ──
       usecase MeasureDomainCoverage {
         label "Measure per-domain density"
@@ -1480,7 +1479,6 @@ system Karasu {
         description "Markdown team × team matrix plus provenance table and the unowned remainder, or tidy CSV discriminated by a relation column"
       }
 
-      // ─── Subtree slicing (cli/src/subtree.ts) ───────────────────────────────
       // ─── Entities ───────────────────────────────────────────────────────────
       entity CoverageReport {
         label "Coverage report"
@@ -2247,7 +2245,6 @@ system Karasu {
         }
       }
 
-      // ─── Editor document ─────────────────────────────────────────────────────
       // ─── Snapshots and compare ───────────────────────────────────────────────
       usecase CaptureSnapshot {
         label "Capture a snapshot"
@@ -3143,7 +3140,6 @@ system Karasu {
         facets trust_boundary
       }
 
-      // ─── Embedded viewer (app/src/viewer) ───
       // ─── Entities ───
       entity SharePayload {
         label "Share payload"
@@ -3804,7 +3800,7 @@ system Karasu {
       }
     }
 
-    domain Identity @draft {
+    domain Identity {
       label "Identity"
       description "GitHub OAuth sign-in, allowlist, sessions and accounts"
 
