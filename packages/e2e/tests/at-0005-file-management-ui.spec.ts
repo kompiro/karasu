@@ -171,14 +171,9 @@ test.describe("AT-0005 File management UI", () => {
     page,
     opfs,
   }) => {
+    const indexKrs = `${INDEX_KRS}organization "Org" { team T {} }\n`;
     await opfs.seed({
-      projects: [
-        {
-          id: "files",
-          name: "Files",
-          files: { "index.krs": `${INDEX_KRS}organization "Org" { team T {} }\n` },
-        },
-      ],
+      projects: [{ id: "files", name: "Files", files: { "index.krs": indexKrs } }],
       lastProjectId: "files",
     });
     // OPFS commits a write on close(), so holding close() keeps a save from
@@ -201,28 +196,29 @@ test.describe("AT-0005 File management UI", () => {
     const editor = page.locator(".monaco-editor .view-lines").first();
     await expect(editor).toContainText("Index Content");
 
-    const systemTab = page.getByRole("tab", { name: /System$/ });
-    const orgTab = page.getByRole("tab", { name: /Org$/ });
-    await orgTab.click();
-    await expect(orgTab).toHaveAttribute("aria-selected", "true");
-
     await page.evaluate(() => (window as unknown as { holdWrites: () => void }).holdWrites());
-    const textbox = page.getByRole("textbox", { name: "Editor content" });
-    await textbox.focus();
-    await textbox.press("Control+End");
-    await page.keyboard.type("// first");
+    await replaceEditorContent(page, `${indexKrs}// first`);
     await expect(editor).toContainText("// first");
-    expect(await opfs.read("/projects/files/index.krs")).not.toContain("// first");
+    expect(await opfs.read("/projects/files/index.krs")).toBe(indexKrs);
 
     // The click resets the view in the same update that used to put the older
     // content in the buffer, so the tab shows when the click has been handled.
+    const orgTab = page.getByRole("tab", { name: /Org$/ });
+    await orgTab.click();
+    await expect(orgTab).toHaveAttribute("aria-selected", "true");
     await treeItem(page, "index.krs").click();
-    await expect(systemTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: /System$/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await expect(editor).toContainText("// first");
 
+    // One more key, then let every save commit: the disk ends with both edits.
+    const textbox = page.getByRole("textbox", { name: "Editor content" });
+    await textbox.press("Control+End");
+    await textbox.press("x");
+    await expect(editor).toContainText("// firstx");
     await page.evaluate(() => (window as unknown as { releaseWrites: () => void }).releaseWrites());
-    await textbox.focus();
-    await page.keyboard.type(" second");
-    await expect.poll(() => opfs.read("/projects/files/index.krs")).toContain("// first second");
+    await expect.poll(() => opfs.read("/projects/files/index.krs")).toContain("// firstx");
   });
 });
