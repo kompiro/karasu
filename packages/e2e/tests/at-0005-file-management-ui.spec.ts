@@ -14,6 +14,7 @@ import { treeContextMenuAction, treeItem } from "../fixtures/file-tree.js";
  *  - Rename moves the file in OPFS and re-selects the open file at its new path
  *  - Delete asks `window.confirm`: accept removes the file and clears the
  *    editor, dismiss leaves everything in place
+ *  - Clicking the open file keeps an edit whose save has not committed (#3626)
  *
  * Out of scope:
  *  - `.krs.style` extension preservation (unit: `useFileTreeOps.test.ts`).
@@ -164,5 +165,64 @@ test.describe("AT-0005 File management UI", () => {
 
     await expect(treeItem(page, "other.krs")).toHaveCount(1);
     expect(await opfs.read("/projects/files/other.krs")).toBe(OTHER_KRS);
+  });
+
+  test("clicking the open file keeps an edit that is still being saved (AC-7)", async ({
+    page,
+    opfs,
+  }) => {
+    await opfs.seed({
+      projects: [
+        {
+          id: "files",
+          name: "Files",
+          files: { "index.krs": `${INDEX_KRS}organization "Org" { team T {} }\n` },
+        },
+      ],
+      lastProjectId: "files",
+    });
+    // OPFS commits a write on close(), so holding close() keeps a save from
+    // committing for as long as the test needs.
+    await page.addInitScript(() => {
+      const w = window as unknown as { holdWrites: () => void; releaseWrites: () => void };
+      let gate = Promise.resolve();
+      w.holdWrites = () => {
+        gate = new Promise((resolve) => {
+          w.releaseWrites = resolve;
+        });
+      };
+      const close = FileSystemWritableFileStream.prototype.close;
+      FileSystemWritableFileStream.prototype.close = async function () {
+        await gate;
+        return close.call(this);
+      };
+    });
+    await opfs.gotoApp();
+    const editor = page.locator(".monaco-editor .view-lines").first();
+    await expect(editor).toContainText("Index Content");
+
+    const systemTab = page.getByRole("tab", { name: /System$/ });
+    const orgTab = page.getByRole("tab", { name: /Org$/ });
+    await orgTab.click();
+    await expect(orgTab).toHaveAttribute("aria-selected", "true");
+
+    await page.evaluate(() => (window as unknown as { holdWrites: () => void }).holdWrites());
+    const textbox = page.getByRole("textbox", { name: "Editor content" });
+    await textbox.focus();
+    await textbox.press("Control+End");
+    await page.keyboard.type("// first");
+    await expect(editor).toContainText("// first");
+    expect(await opfs.read("/projects/files/index.krs")).not.toContain("// first");
+
+    // The click resets the view in the same update that used to put the older
+    // content in the buffer, so the tab shows when the click has been handled.
+    await treeItem(page, "index.krs").click();
+    await expect(systemTab).toHaveAttribute("aria-selected", "true");
+    await expect(editor).toContainText("// first");
+
+    await page.evaluate(() => (window as unknown as { releaseWrites: () => void }).releaseWrites());
+    await textbox.focus();
+    await page.keyboard.type(" second");
+    await expect.poll(() => opfs.read("/projects/files/index.krs")).toContain("// first second");
   });
 });
