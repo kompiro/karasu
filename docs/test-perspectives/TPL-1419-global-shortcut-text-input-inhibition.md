@@ -96,6 +96,8 @@ karasu のキーボードショートカット基盤（`packages/app/src/keyboar
   `at-1422-sidebar-view-shortcuts.spec.ts` / `at-1423-diagram-view-shortcuts.spec.ts` /
   `at-1458-preview-focus-shortcut.spec.ts` — `… is ignored while the editor has focus`
   （実ブラウザで Monaco にフォーカスして keydown を撃つ。#3207）
+- `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts`: 修飾キーが Shift だけの `Shift+1` が、
+  Monaco にフォーカスがあるあいだは `!` を入力し、図のズームを変えないこと
 - `packages/app/src/components/EditArea.test.tsx` — `mod+B` がエディタ
   フォーカス中は発火しないこと
 - `packages/app/src/components/DiagramViewShortcuts.test.tsx` — `skip` 方針の
