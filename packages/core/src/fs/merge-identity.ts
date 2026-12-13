@@ -1,3 +1,4 @@
+import { nodePathIdentityKey } from "../parser/node-path.js";
 import type { KrsEdge, KrsFile, KrsNode } from "../types/ast.js";
 
 /**
@@ -8,6 +9,8 @@ import type { KrsEdge, KrsFile, KrsNode } from "../types/ast.js";
  * deduplicated; otherwise both are kept". `kind` is load-bearing: dropping it
  * fuses `a -> b` and `a --> b` into whichever entry merged first, which is the
  * sync/async distinction disappearing rather than a duplicate being removed.
+ * `to` is compared by its segments: the path `S.B` and the quoted id `"S.B"`
+ * join to one string and name two nodes (#3655).
  *
  * Every edge merge goes through here (#2780). The system reopen, the infra
  * body union and the named-import merge each once spelled the comparison
@@ -16,7 +19,8 @@ import type { KrsEdge, KrsFile, KrsNode } from "../types/ast.js";
  * spec once a field is left out.
  */
 export function isSameEdge(a: KrsEdge, b: KrsEdge): boolean {
-  return a.from === b.from && a.to === b.to && a.kind === b.kind && a.label === b.label;
+  const target = (edge: KrsEdge) => nodePathIdentityKey(edge.toPath ?? [edge.to]);
+  return a.from === b.from && target(a) === target(b) && a.kind === b.kind && a.label === b.label;
 }
 
 /** Appends a resolved style path unless the merged model already holds it. */

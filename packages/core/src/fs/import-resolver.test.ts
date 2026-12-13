@@ -1006,6 +1006,28 @@ import "team-payment.krs"`,
       );
     });
 
+    it("keeps a path and a quoted id that join to one string, dedups each (#3655)", async () => {
+      await fs.writeFile(
+        "/project/platform.krs",
+        `import "path.krs"
+import "quoted.krs"
+system Shop {
+  service A
+  service B
+  service "Shop.B"
+  A -> Shop.B
+}`,
+      );
+      await fs.writeFile("/project/path.krs", `system Shop { A -> Shop.B }`);
+      await fs.writeFile("/project/quoted.krs", `system Shop { A -> "Shop.B" }`);
+
+      const result = await resolver.resolve("/project/platform.krs");
+      const [shop] = result.krsFile.systems;
+      const targets = shop.edges.map((e) => e.toPath ?? [e.to]);
+      expect(targets).toHaveLength(2);
+      expect(targets).toEqual(expect.arrayContaining([["Shop", "B"], ["Shop.B"]]));
+    });
+
     it("keeps same-pair edges that differ in kind or label, dedups the exact duplicate (#2780)", async () => {
       // The spec's dedup identity is (from, to, kind, label). The system
       // reopen once left `kind` out, so whichever file merged first decided
