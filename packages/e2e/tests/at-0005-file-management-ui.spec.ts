@@ -1,6 +1,7 @@
 import { expect, test, type OpfsFixture } from "../fixtures/opfs.js";
 import { replaceEditorContent } from "../fixtures/editor.js";
 import { treeContextMenuAction, treeItem } from "../fixtures/file-tree.js";
+import { editorTextbox } from "../fixtures/keyboard.js";
 
 /**
  * AT-0005: File management UI (FileTree CRUD).
@@ -214,7 +215,7 @@ test.describe("AT-0005 File management UI", () => {
     await expect(editor).toContainText("// first");
 
     // One more key, then let every save commit: the disk ends with both edits.
-    const textbox = page.getByRole("textbox", { name: "Editor content" });
+    const textbox = editorTextbox(page);
     await textbox.press("Control+End");
     await textbox.press("x");
     await expect(editor).toContainText("// firstx");
