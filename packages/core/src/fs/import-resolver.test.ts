@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { InMemoryFileSystemProvider } from "./in-memory-provider";
+import { BlockOwnership } from "./block-ownership";
 import { ImportResolver } from "./import-resolver";
 import { analyze } from "../resolver/warnings";
 import { buildAllViewsSvg, compile, compileProject } from "../compile/compile";
@@ -4703,6 +4704,26 @@ facet pii {
       expect(await kept(20)).toBe(await kept(2));
     });
 
+    // Each of them used to be looked for in every copy of the service: 12 s for 94 KB.
+    it("how many of them there are does not matter to a search through the copies", async () => {
+      const searches = async (count: number) => {
+        const includes = vi.spyOn(BlockOwnership.prototype, "includes");
+        const own = (n: number) => `system S {\n  service Api { facets f${n} }\n}\n`;
+        const { api } = await project({
+          "index.krs": `import "./x.krs"\nimport "./one.krs"\nimport "./many.krs"\n`,
+          "x.krs": `import "./two.krs"\nimport "./many.krs"\n`,
+          "one.krs": own(1),
+          "two.krs": own(2),
+          "many.krs": `system S {\n${"  service Api { facets f3 }\n".repeat(count)}}\n`,
+        });
+        expect(api.facets).toEqual(["f2", "f3", "f1"]);
+        const calls = includes.mock.calls.length;
+        includes.mockRestore();
+        return calls;
+      };
+      expect(await searches(30)).toBe(await searches(1));
+    });
+
     it("several of them in one file say together what each of them says", async () => {
       const { krsFile, api } = await project({
         "index.krs": `import { Api } from "./three.krs"\n${names}facet pii {}\nfacet pci {}\n`,
@@ -4731,6 +4752,37 @@ facet pii {
       expect(s?.tags).toEqual(["external"]);
       expect(t).toBe(s);
       expect(diagnostics.map((d) => d.code)).not.toContain("node-id-multiple-locations");
+    });
+
+    // And where it does say something new, each system gets a copy of one declaration.
+    describe("a service two systems point at is one declaration, in either order", () => {
+      const consumers = `system S {\n  client W {}\n  W -> Api\n}\nsystem T {\n  client V {}\n  V -> Api\n}\n`;
+      const one = `import { Api } from "./api.krs"\n`;
+      const other = `import { Api } from "./other.krs"\n`;
+
+      it.each([
+        ["definition first", "service Api {}", one + other],
+        ["definition last", "service Api {}", other + one],
+        ["definition first, with a tag", "service Api [external] {}", one + other],
+        ["definition last, with a tag", "service Api [external] {}", other + one],
+      ])("%s", async (_name, declaration, imports) => {
+        const { apis, codes } = await project({
+          "index.krs": imports + consumers,
+          "api.krs": definition,
+          "other.krs": `${declaration}\n`,
+        });
+        expect(apis).toEqual([["Order"], ["Order"]]);
+        expect(codes).toEqual([]);
+      });
+    });
+
+    it("a service two systems each declare stays two, also when one file completes both", async () => {
+      const { apis, codes } = await project({
+        "index.krs": `import { Api } from "./api.krs"\n${names}system T {\n  service Api {}\n}\n`,
+        "api.krs": definition,
+      });
+      expect(apis).toEqual([["Order"], ["Order"]]);
+      expect(codes).toEqual(["node-id-multiple-locations"]);
     });
 
     it("facets are listed as they arrived", async () => {

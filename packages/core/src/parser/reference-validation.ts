@@ -507,10 +507,11 @@ interface MembershipResult<T> {
  * neither file can see, so a per-file build reports nothing and the union
  * that used to follow it silently kept whichever file arrived first
  * (TPL-2221). The Parser calls this with the file it just parsed, the
- * ImportResolver with the merged model.
+ * ImportResolver with the merged model and its own `isSameDeclaration`.
  */
 export function buildNodePathIndex(
   file: KrsFile,
+  isSameDeclaration: (a: KrsNode, b: KrsNode) => boolean = (a, b) => a === b,
 ): MembershipResult<Map<string, string[]>> & { ranking: Map<string, string[][]> } {
   const diagnostics: Diagnostic[] = [];
   const index = new Map<string, string[]>();
@@ -581,15 +582,14 @@ export function buildNodePathIndex(
       return;
     }
     // A candidate is a DECLARATION, not an occurrence: the merge can put one
-    // declared node into the tree more than once, and neither copy is a second
-    // declaration the author could rename. Two ways that happens, both only on
-    // the merged model (#2596): importing one file wholesale *and* by name
-    // pushes the same node into `services` twice, and a named-imported service
-    // referenced by two systems' edges is mounted into both. Identity is the
-    // test because two distinct declarations are always distinct objects,
-    // whereas `loc` alone would confuse same-line declarations in two files
-    // (a Diagnostic's loc carries no file).
-    if (list.some((c) => c.node === node)) return;
+    // declared node into the tree more than once, and neither is a second one the
+    // author could rename. Only on the merged model (#2596): one file imported
+    // wholesale *and* by name, or a service mounted into both systems whose edges
+    // point at it. A merge that then writes into that service gives each system a
+    // copy, so whether two nodes are one declaration is the resolver's to say
+    // (#4045). `loc` would confuse same-line declarations in two files: it
+    // carries no file.
+    if (list.some((c) => isSameDeclaration(c.node, node))) return;
     list.push(entry);
   };
   const walk = (node: KrsNode, path: string[], parentServiceAnnotations: string[]): void => {

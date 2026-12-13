@@ -239,6 +239,10 @@ export class NodeArrival {
     if (held.annotations.length > 0) takeAnnotations(completed, held);
   }
 
+  /** {@link BlockOwnership.isSameDeclaration}, for the checks of the merged model. */
+  readonly isSameDeclaration = (a: KrsNode, b: KrsNode): boolean =>
+    this.blocks.isSameDeclaration(a, b);
+
   // ─── The rule ─────────────────────────────────────────────────────────────
 
   /**
@@ -253,8 +257,10 @@ export class NodeArrival {
     incoming: T,
     at?: number,
   ): boolean {
+    if (held === incoming) return true;
     if (held.kind === incoming.kind && this.blocks.saysNothingNew(held, incoming)) return true;
-    if (this.blocks.includes(held, incoming)) return true;
+    const bare = held.kind === incoming.kind && this.blocks.isBareDeclaration(incoming);
+    if (!bare && this.blocks.includes(held, incoming)) return true;
     if (held.kind !== incoming.kind) return false;
     if (this.blocks.isCopyOf(incoming, held)) {
       list[at ?? list.indexOf(held)] = incoming;

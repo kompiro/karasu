@@ -132,7 +132,7 @@ export class ImportResolver {
     // as "no such node" — so a future check that consults it while it is still
     // empty would silently resolve nothing rather than throw. That is exactly
     // how `owns` broke in #2082.
-    const mergedNodePaths = buildNodePathIndex(krsFile);
+    const mergedNodePaths = buildNodePathIndex(krsFile, this.arrival.isSameDeclaration);
     krsFile.nodePathIndex = mergedNodePaths.membership;
     krsFile.nodePathRanking = mergedNodePaths.ranking;
     // Filed by the path each node sits at in the merged tree (#2934), for the

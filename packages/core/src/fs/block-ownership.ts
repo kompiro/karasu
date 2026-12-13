@@ -229,6 +229,15 @@ export class BlockOwnership {
     list[at] = by;
   }
 
+  /**
+   * Whether `node` is a declaration without content, as parsed. Merging one again
+   * changes nothing, so there is no need to look for it in what `includes` walks:
+   * a long chain of files, each with very many of these, would walk it for each.
+   */
+  isBareDeclaration(node: KrsNode): boolean {
+    return !this.bodies.has(node) && isBodiless(node);
+  }
+
   /** The declarations without content that arrived at `other` have arrived at `block` too. */
   addNaming(block: KrsNode, other: Naming): void {
     const known = this.namings.get(block);
@@ -250,9 +259,10 @@ export class BlockOwnership {
   }
 
   /**
-   * Whether `incoming` is a declaration without content that says nothing `held`
-   * does not say already. There can be very many of those, and they can arrive
-   * again in every file, so `held` is not even copied for one.
+   * Whether `incoming` is a declaration without content, and one that arrived at
+   * `held` before has every tag, annotation and facet it could give. There can be
+   * very many of those, and they can arrive again in every file, so `held` is not
+   * even copied for one.
    */
   saysNothingNew(held: KrsNode, incoming: KrsNode): boolean {
     if (incoming.children.length > 0 || this.bodyOf(incoming)) return false;
@@ -353,9 +363,22 @@ export class BlockOwnership {
   }
 
   /**
+   * Whether the two blocks are one declaration that a merge put at two places,
+   * each with a copy of its own: one body, reached by the same declaration
+   * without content first, if by any. Two systems that each declare the service
+   * themselves are two declarations, also where one definition completes both.
+   */
+  isSameDeclaration(a: KrsNode, b: KrsNode): boolean {
+    if (a === b) return true;
+    const [first, body] = [this.namingOf(a)?.first, this.bodyOf(a)];
+    if (first === undefined && body === undefined) return false;
+    return body === this.bodyOf(b) && first === this.namingOf(b)?.first;
+  }
+
+  /**
    * Whether the two, which collide, are versions of one service: two files each
    * gave a definition to one declaration without content, or put one over the
-   * same body.
+   * same body. Where several of those arrived, only the first is compared.
    */
   sameLineage(held: KrsNode, incoming: KrsNode): boolean {
     const body = (node: KrsNode) => this.replaced.get(node) ?? this.bodyOf(node);
@@ -427,7 +450,7 @@ function hasFacets(naming: Naming): boolean {
   return naming.from ? naming.from.size > 0 : (naming.of.facets?.length ?? 0) > 0;
 }
 
-/** Whether `other` says something of a service that `known` does not. */
+/** Whether `other` has tags, annotations or facets of a service that `known` does not have. */
 function addsTo(known: Naming, other: Naming): boolean {
   if (known === other) return false;
   return (
@@ -444,7 +467,8 @@ function* declarationsIn(naming: Naming): Iterable<KrsNode> {
   for (let record = stack.pop(); record; record = stack.pop()) {
     if (seen.has(record)) continue;
     seen.add(record);
-    if (record.from) stack.push(...[...record.from].reverse());
+    // One by one: spread into one call, very many of them exhaust the stack.
+    if (record.from) for (const part of [...record.from].reverse()) stack.push(part);
     else yield record.of;
   }
 }

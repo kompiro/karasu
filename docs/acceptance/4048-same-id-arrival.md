@@ -133,6 +133,12 @@ type: feature
 
   > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `completing it leaves the definition, and the file that names it, alone (TPL-3847)`
 
+- [ ] AT-22: 2 つの `system` の矢印が指す 1 つの `service` に、定義と中身の無い宣言の両方が届いても、`node-id-multiple-locations` は出ない。どちらの import を先に書いても同じである。2 つの `system` がそれぞれ `service Api {}` と書いていれば、今までどおり警告が出る
+
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a service two systems point at is one declaration, in either order`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a service two systems each declare stays two, also when one file completes both`
+
 ## 手動確認
 
 N/A — 自動テストですべて覆っている
