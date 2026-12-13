@@ -121,11 +121,14 @@ export function usePaneTransform({
   const [isDragging, setIsDragging] = useState(false);
   const isDraggingRef = useRef(false);
   const pressedAt = useRef({ x: 0, y: 0 });
+  // Whether this press has moved far enough to be a pan and not a click.
+  const isPanningRef = useRef(false);
   const draggedTo = useRef({ x: 0, y: 0 });
 
   const startDrag = useCallback((e: MouseEvent) => {
     if (e.button !== 0) return;
     isDraggingRef.current = true;
+    isPanningRef.current = false;
     setIsDragging(true);
     pressedAt.current = { x: e.clientX, y: e.clientY };
     draggedTo.current = pressedAt.current;
@@ -133,11 +136,17 @@ export function usePaneTransform({
 
   const drag = useCallback((e: MouseEvent) => {
     if (!isDraggingRef.current) return;
+    // A hand moves the mouse a pixel or two during a click. Panning by that would
+    // take the diagram out of the fitted state, and the redraw the click asks for
+    // (a collapse) would then keep the old size instead of fitting.
+    const at = { x: e.clientX, y: e.clientY };
+    if (!isPanningRef.current && !movedPastClick(pressedAt.current, at)) return;
+    isPanningRef.current = true;
     // By the step since the last move, not by the offset from the press: a zoom
     // at the cursor or a fit may move the diagram in the middle of a drag.
-    const dx = e.clientX - draggedTo.current.x;
-    const dy = e.clientY - draggedTo.current.y;
-    draggedTo.current = { x: e.clientX, y: e.clientY };
+    const dx = at.x - draggedTo.current.x;
+    const dy = at.y - draggedTo.current.y;
+    draggedTo.current = at;
     setTransform((prev) => ({ ...prev, x: prev.x + dx, y: prev.y + dy }));
   }, []);
 
@@ -148,9 +157,11 @@ export function usePaneTransform({
 
   const endDrag = useCallback(
     (e: MouseEvent) => {
-      const wasDragging = isDraggingRef.current;
+      const wasPressed = isDraggingRef.current;
       cancelDrag();
-      return wasDragging && !movedPastClick(pressedAt.current, { x: e.clientX, y: e.clientY });
+      // A pan that ends where it began is still not a click.
+      if (!wasPressed || isPanningRef.current) return false;
+      return !movedPastClick(pressedAt.current, { x: e.clientX, y: e.clientY });
     },
     [cancelDrag],
   );

@@ -45,9 +45,11 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 fit to screen` › `another domain's entity view starts whole (AT-E)`
 
-- [x] AT-L: 全レイヤー表示のあいだはボタンが押せず、コマンドも何もしない
+- [x] AT-L: 全レイヤーの図が出ているあいだはボタンが押せず、コマンドも何もしない。その上に entity view などを開くと使える
 
   > ✅ Automated — `packages/app/src/components/PreviewColumn.test.tsx` › `Fit to screen (#3883)` › `is off while all layers are shown, and the command does nothing there`
+  >
+  > ✅ Automated — `packages/app/src/components/PreviewColumn.test.tsx` › `Fit to screen (#3883)` › `works in a sub-mode opened over the all-layers view, which it covers`
 
 ### AC-3: 小さく開いた図に寄れる
 
@@ -65,11 +67,13 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 zooming into a diagram that opened small` › `neither a zoom nor a pan changes what the pane scrolls (AT-H)`
 
-- [x] AT-I: 拡大してから折りたたむと、カードの見かけの大きさが残る。描き直した図がペインから外れるときは全体が収まった状態に戻り、収まったまま折りたたむと収まったままになる
+- [x] AT-I: 拡大してから折りたたむと、カードの見かけの大きさが残る。描き直した図がペインから外れるときは全体が収まった状態に戻り、収まったまま折りたたむと、クリック中にマウスが少し動いても収まったままになる
 
   > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 zooming into a diagram that opened small` › `a collapse keeps the size it was zoomed to (AT-I)`
   >
   > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 zooming into a diagram that opened small` › `a collapse that leaves nothing on screen shows the whole diagram (AT-I)`
+  >
+  > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 zooming into a diagram that opened small` › `a click that moves the mouse a pixel leaves the diagram fitted (AT-I)`
 
 - [x] AT-M: ツアーの途中で拡大してから次の場面へ進んでも、その場面のノードがペインの中にある
 
@@ -83,9 +87,11 @@ type: product
   >
   > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 the Relations pill on a zoomed diagram` › `lets the wheel through (AT-J)`
 
-- [x] AT-K: ペインより大きく拡大したカードでも、**⇄ 関係** がペインの中にあり、押すと関係が開く
+- [x] AT-K: ペインより大きく拡大したカードでも、上端だけがペインに残ったカードでも、**⇄ 関係** がペインの中にあり、押すと関係が開く
 
   > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 the Relations pill on a zoomed diagram` › `is inside the pane and opens the relations on a card larger than it (AT-K)`
+  >
+  > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 the Relations pill on a zoomed diagram` › `is inside the pane on a card whose top is all that is left of it (AT-K)`
 
 ## 手動確認
 

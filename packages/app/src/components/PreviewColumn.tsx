@@ -176,11 +176,16 @@ export function PreviewColumn() {
   // What a reader outside the preview (the first-run tour, #3599) sees as
   // "the team dependencies are on screen": the same condition that draws them.
   useShowingSignal("team-dependencies", showTeamDependencies);
+  // Entity sub-mode: only while drilled into a domain that actually has an
+  // entity view (mirrors org Tree View, but scoped to the system view).
+  const showEntityView = activeView === "system" && isEntityViewOpen && hasEntityView;
   // "Fit to screen" (#3883). The toolbar's button and the command both ask here,
   // and whichever pane is on screen answers. The matrix and the all-layers
-  // iframe are not panes that zoom, so there it does nothing.
+  // iframe are not panes that zoom, so there it does nothing. A sub-mode is drawn
+  // over the all-layers iframe while both are on.
   const [fitRequest, setFitRequest] = useState(0);
-  const fitAvailable = activeView !== "matrix" && !showAllLayersIframe;
+  const showSubMode = showEntityView || showOrgTreeView || showTeamDependencies;
+  const fitAvailable = activeView !== "matrix" && (showSubMode || !showAllLayersIframe);
   const handleFit = () => {
     if (!fitAvailable) return;
     // The reader asked for the whole diagram, so a tour step's node no longer
@@ -196,9 +201,6 @@ export function PreviewColumn() {
     whenTextInputFocused: "skip",
     run: handleFit,
   });
-  // Entity sub-mode: only while drilled into a domain that actually has an
-  // entity view (mirrors org Tree View, but scoped to the system view).
-  const showEntityView = activeView === "system" && isEntityViewOpen && hasEntityView;
 
   // `handleExport` picks the entity/tree-view SVG or the all-layers SVG over
   // `svg` when those modes are active; keep the button's disabled state aligned

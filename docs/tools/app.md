@@ -143,7 +143,7 @@ The three dimensions behind System / Deploy / Org are explained in
 - **Whole diagram first** — a diagram opens with all of it inside the pane. One
   smaller than the pane is drawn at its natural size.
 - **Zoom** — scroll the mouse wheel over the diagram. The point under the cursor
-  stays where it is, up to five times the natural size.
+  stays where it is. You can zoom in up to five times the natural size.
 - **Pan** — click and drag.
 - **Fit** — press **⤢ Fit** in the toolbar, or `Shift+1`, to see the whole
   diagram again after zooming or panning.
@@ -279,7 +279,7 @@ On a narrow window these wrap below the drill path rather than squeezing it.
   the notation cookbook (_when_ you would reach for a form) and the Examples
   gallery (_how it renders_), including inside the pop-out.
 - **Fit** (`Shift+1`) — bring the whole diagram back into the pane. Not available
-  while **Show All Layers** is on.
+  while the **Show All Layers** view is on screen.
 - **Focus** (`Ctrl/Cmd+Shift+F`) — expand the preview to full width.
 
 ## The editor (playground)

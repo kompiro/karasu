@@ -799,6 +799,22 @@ describe("PreviewColumn", () => {
       expect(result.current?.nodeId).toBe("Orders");
       act(() => dismissReveal());
     });
+
+    it("works in a sub-mode opened over the all-layers view, which it covers", async () => {
+      const { container } = renderPreview(
+        makeProps({
+          isAllLayersOpen: true,
+          allLayersSvg: "<svg>full</svg>",
+          exportBundlesAvailable: true,
+          isEntityViewOpen: true,
+          hasEntityView: true,
+          entityViewSvg: "<svg></svg>",
+        }),
+      );
+      zoom(container);
+      await userEvent.setup().click(fitButton());
+      expect(transform(container)).toContain("scale(1)");
+    });
   });
 
   describe("Show All Layers button", () => {

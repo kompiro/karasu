@@ -198,7 +198,8 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
     const box = card.getBoundingClientRect();
     // The pill keeps its size at every zoom, so on a card drawn lower than
     // itself it would cover the card and take the clicks meant for it (#3883).
-    if (box.height < pill.offsetHeight) {
+    const size = pill.getBoundingClientRect();
+    if (box.height < size.height) {
       pill.hidden = true;
       return;
     }
@@ -207,8 +208,9 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
     // runs past the pane, the same corner of the part on screen.
     const host = container.getBoundingClientRect();
     const right = Math.min(box.right, host.right) - host.left;
-    pill.style.left = `${Math.max(0, right - pill.offsetWidth - 8)}px`;
-    pill.style.top = `${Math.max(0, box.top - host.top - pill.offsetHeight / 2)}px`;
+    pill.style.left = `${Math.max(0, right - size.width - 8)}px`;
+    const top = Math.min(box.top - host.top, host.height - size.height / 2);
+    pill.style.top = `${Math.max(0, top - size.height / 2)}px`;
   };
 
   // Where the pointer rests, for `refresh`. Forgotten from a press on: a tap
@@ -216,8 +218,11 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
   // card that was only tapped (#3569).
   let pointer: Point | null = null;
   let press: Point | null = null;
+  let panned = false;
   const onPoint = (e: MouseEvent) => {
-    if (e.buttons === 0) pointer = { x: e.clientX, y: e.clientY };
+    const at = { x: e.clientX, y: e.clientY };
+    if (e.buttons === 0) pointer = at;
+    else if (press && movedPastClick(press, at)) panned = true;
   };
 
   const refresh = () => {
@@ -235,7 +240,7 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
     const from = press;
     press = null;
     const at = { x: e.clientX, y: e.clientY };
-    if (!from || !movedPastClick(from, at)) return;
+    if (!from || !(panned || movedPastClick(from, at))) return;
     pointer = at;
     refresh();
   };
@@ -253,6 +258,7 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
   // presses, so pressing it still opens the canvas.
   const onPress = (e: MouseEvent) => {
     press = { x: e.clientX, y: e.clientY };
+    panned = false;
     pointer = null;
     clear();
   };

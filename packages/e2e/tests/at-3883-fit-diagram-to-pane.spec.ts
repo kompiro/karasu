@@ -31,6 +31,16 @@ ${range(n - 1)
 }
 ${extra}`;
 
+/** The same column, all of it owned by one team, for the grouping by team. */
+const OWNED_CHAIN = chain(
+  12,
+  `organization O { team T {
+${range(12)
+  .map((i) => `  owns N${i}`)
+  .join("\n")}
+} }`,
+);
+
 const entities = (prefix: string, n: number) =>
   range(n)
     .map((i) => `      entity ${prefix}${i} {${i < n - 1 ? ` -> ${prefix}${i + 1} ` : ""}}`)
@@ -249,10 +259,7 @@ test.describe("AT-3883 zooming into a diagram that opened small", () => {
   });
 
   test("a collapse keeps the size it was zoomed to (AT-I)", async ({ page, opfs }) => {
-    const owns = range(12)
-      .map((i) => `owns N${i}`)
-      .join("\n");
-    await bootProjectApp(page, opfs, chain(12, `organization O { team T {\n${owns}\n} }`));
+    await bootProjectApp(page, opfs, OWNED_CHAIN);
     await page.getByRole("combobox", { name: "Group by" }).selectOption("team");
     const toggle = page.locator("[data-collapse-group]").first();
     await expect(toggle).toBeVisible();
@@ -276,14 +283,30 @@ test.describe("AT-3883 zooming into a diagram that opened small", () => {
     expect(await transform(page)).not.toBe(FITTED);
   });
 
+  test("a click that moves the mouse a pixel leaves the diagram fitted (AT-I)", async ({
+    page,
+    opfs,
+  }) => {
+    await bootProjectApp(page, opfs, OWNED_CHAIN);
+    await page.getByRole("combobox", { name: "Group by" }).selectOption("team");
+    const toggle = page.locator("[data-collapse-group]").first();
+    await expect(toggle).toBeVisible();
+    const box = (await toggle.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 1, y);
+    await page.mouse.up();
+    await expect(card(page, "N0")).toHaveCount(0);
+    expect(await transform(page)).toBe(FITTED);
+  });
+
   test("a collapse that leaves nothing on screen shows the whole diagram (AT-I)", async ({
     page,
     opfs,
   }) => {
-    const owns = range(12)
-      .map((i) => `owns N${i}`)
-      .join("\n");
-    await bootProjectApp(page, opfs, chain(12, `organization O { team T {\n${owns}\n} }`));
+    await bootProjectApp(page, opfs, OWNED_CHAIN);
     await page.getByRole("combobox", { name: "Group by" }).selectOption("team");
     await expect(page.locator("[data-collapse-group]").first()).toBeVisible();
 
@@ -301,7 +324,9 @@ test.describe("AT-3883 the Relations pill on a zoomed diagram", () => {
     opfs,
   }) => {
     await bootProjectApp(page, opfs, chain(12));
-    const at = await pointAt(page, "N5");
+    // On the plain part of the card: on its name the browser may send a fresh
+    // `mouseover` at the release, which hides a pill that does not come back.
+    const at = await pointAt(page, "N5", { x: 0.2, y: 0.5 });
     // The hover is felt (the other edges dim), and the pill stays away.
     await expect(page.locator(".krs-edge[data-edge-from='N8']").first()).toHaveCSS(
       "opacity",
@@ -343,5 +368,23 @@ test.describe("AT-3883 the Relations pill on a zoomed diagram", () => {
 
     await pill(page).click();
     await expect(page.locator(".focus-canvas")).toBeVisible();
+  });
+
+  test("is inside the pane on a card whose top is all that is left of it (AT-K)", async ({
+    page,
+    opfs,
+  }) => {
+    await bootProjectApp(page, opfs, chain(2));
+    const pane = (await page.locator(".preview-container").boundingBox())!;
+    const box = await boxOf(page, "N1");
+    // At the left, clear of the pill on the card's top right corner.
+    const x = box.x + box.width * 0.1;
+    await page.mouse.move(x, box.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(x, pane.y + pane.height - 3, { steps: 8 });
+    await page.mouse.up();
+    await expect(pill(page)).toBeVisible();
+    const drawn = (await pill(page).boundingBox())!;
+    expect(drawn.y + drawn.height).toBeLessThanOrEqual(pane.y + pane.height);
   });
 });

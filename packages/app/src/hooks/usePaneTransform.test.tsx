@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { InjectedHtml } from "../components/InjectedHtml.js";
 import { usePaneTransform } from "./usePaneTransform.js";
 
@@ -32,14 +32,18 @@ function Pane({ svg, diagramKey = "a", fitRequest = 0 }: PaneProps) {
     diagramKey,
     fitRequest,
   });
+  const [clicks, setClicks] = useState(0);
   return (
     <div
       ref={containerRef}
+      data-clicks={clicks}
       data-testid="pane"
       data-transform={JSON.stringify(transform)}
       onMouseDown={startDrag}
       onMouseMove={drag}
-      onMouseUp={endDrag}
+      onMouseUp={(e) => {
+        if (endDrag(e)) setClicks((n) => n + 1);
+      }}
     >
       <div ref={clipRef} data-testid="clip">
         <InjectedHtml ref={layerRef} html={svg} />
@@ -122,6 +126,33 @@ describe("usePaneTransform (#3883)", () => {
     wheel(3);
     redraw({ svg: TALL, fitRequest: 6 });
     expect(transform()).toEqual(FITTED);
+  });
+
+  it("stays fitted when the pointer moves a little during a click", () => {
+    const { pane, transform, redraw } = mount({ svg: TALL });
+    fireEvent.mouseDown(pane, { button: 0, clientX: 100, clientY: 100 });
+    fireEvent.mouseMove(pane, { clientX: 101, clientY: 100 });
+    fireEvent.mouseMove(pane, { clientX: 103, clientY: 97 });
+    fireEvent.mouseUp(pane, { clientX: 103, clientY: 97 });
+    expect(transform()).toEqual(FITTED);
+    redraw({ svg: SMALL });
+    expect(transform()).toEqual(FITTED);
+  });
+
+  it("pans by the whole offset from the press once it is more than a click", () => {
+    const { pane, transform } = mount({ svg: TALL });
+    fireEvent.mouseDown(pane, { button: 0, clientX: 100, clientY: 100 });
+    fireEvent.mouseMove(pane, { clientX: 102, clientY: 100 });
+    fireEvent.mouseMove(pane, { clientX: 105, clientY: 101 });
+    expect(transform()).toEqual({ scale: 1, x: 5, y: 1 });
+    // Back near the press: still the same pan, not a click.
+    fireEvent.mouseMove(pane, { clientX: 101, clientY: 100 });
+    expect(transform()).toEqual({ scale: 1, x: 1, y: 0 });
+    fireEvent.mouseUp(pane, { clientX: 101, clientY: 100 });
+    expect(pane.dataset.clicks).toBe("0");
+    fireEvent.mouseDown(pane, { button: 0, clientX: 101, clientY: 100 });
+    fireEvent.mouseUp(pane, { clientX: 102, clientY: 100 });
+    expect(pane.dataset.clicks).toBe("1");
   });
 
   it("continues a drag from where a zoom or a fit in the middle of it left the diagram", () => {
