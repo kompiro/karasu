@@ -425,6 +425,16 @@ function rows(): Row[] {
       }
     }
   }
+  // Two files that each put a part of another declaration into one empty service.
+  out.push({
+    name: "(empty:* with a:Top.Bill) + empty:* with b:Top.Tax",
+    statements: [`import "./barrel-a.krs"`, `import "./barrel-b.krs"`],
+    files: {
+      ...LIBS,
+      "barrel-a.krs": `${statement("*", "empty")}\n${statement("Top.Bill", "a")}\n`,
+      "barrel-b.krs": `${statement("*", "empty")}\n${statement("Top.Tax", "b")}\n`,
+    },
+  });
   // A part of a service the system names, and the definition that completes it.
   for (const part of ["S.Api", "S.Api.Stock"]) {
     const { own } = ENTRIES["names Api in S"];
@@ -551,6 +561,12 @@ const KNOWN_GAPS: {
         ["*", "S"],
       ],
     ],
+  },
+  {
+    issue: "#4045",
+    broken: ["doubled"],
+    second: "empty",
+    pairs: [[["(empty:* with a:Top.Bill)"], ["* with b:Top.Tax"]]],
   },
   {
     issue: "#4045",

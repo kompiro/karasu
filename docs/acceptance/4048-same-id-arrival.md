@@ -43,10 +43,6 @@ type: feature
 
   > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a service without content does not empty the one a system names, %s`
 
-- [ ] AT-14: 中身の無い `service` が、それを土台にした barrel 経由の定義で埋まるとき、`service` に書いたタグとアノテーションが残り、`facets` は両方のものがそろう
-
-  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a service without content keeps its tags and facets in the one that fills it, %s`
-
 ### AC-2: 別々の宣言は、ぶつかる子だけが報告され、ほかは合わさる
 
 - [ ] AT-4: `a.krs` の `{ S.Api.Order }` のあとに、別の `Order` を持つ `b.krs` の `{ S.Api }` を import すると、`Order` だけが `duplicate-node-id-parent` になり、`Stock` はそろう

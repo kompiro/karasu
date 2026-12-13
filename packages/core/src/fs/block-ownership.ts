@@ -177,32 +177,24 @@ export class BlockOwnership {
   /**
    * What `held` and `incoming`, two nodes of one kind at one id, make together:
    *
-   * - `fill`: `held` has no body, and takes `incoming`'s
+   * - `fill`: `held` has no body, or is the service `incoming` completes, and
+   *   takes `incoming`'s
    * - `same`: one declaration's body in both
-   * - `keep`: `incoming` has no body, and only brings children
-   * - `collide`: the bodies of two declarations
+   * - `keep`: the same the other way round; `incoming` only brings children
+   * - `collide`: the bodies of two declarations. A service without content that
+   *   neither completes is one of them too, whatever was added under it (#4045)
    */
   compare(held: KrsNode, incoming: KrsNode): "fill" | "same" | "keep" | "collide" {
     const [a, b] = [this.bodyOf(held), this.bodyOf(incoming)];
     if (a !== undefined && a === b) return "same";
-    if (b === undefined || this.isCompletedIn(incoming, b, held)) return "keep";
-    if (a === undefined || this.isCompletedIn(held, a, incoming)) return "fill";
+    if (b === undefined || this.completesEmpty(held, b)) return "keep";
+    if (a === undefined || this.completesEmpty(incoming, a)) return "fill";
     return "collide";
   }
 
-  /**
-   * Whether `body`, all that `node` holds of its own, is a service declared
-   * without content that `other` already stands for or completes. A service
-   * without content that `other` knows nothing of still counts as a body, also
-   * when the parts added to `node` came out of `other` (#4045): filling it has
-   * to keep the tags it was given.
-   */
-  private isCompletedIn(node: KrsNode, body: KrsNode, other: KrsNode): boolean {
-    return (
-      node.kind === other.kind &&
-      isBodiless(body) &&
-      (this.completes.get(other) === body || this.standsFor(other, body))
-    );
+  /** Whether `node` is `service` with a definition's body, and replaced nothing for it. */
+  private completesEmpty(node: KrsNode, service: KrsNode): boolean {
+    return this.completes.get(node) === service && isBodiless(service);
   }
 
   /** Whether some declaration is behind both, so meeting is not a redeclaration. */
@@ -231,28 +223,20 @@ export class BlockOwnership {
    * Finds the position, among the children `parent` has now, of the child that a
    * given node arrives as: the same declaration first, then the first child with
    * its id. Ids are unique among siblings whatever their kind, so the id alone
-   * decides unless a file already broke that rule. `add` takes in a child put at
-   * the end since.
+   * decides unless a file already broke that rule.
    */
-  childFinder(parent: KrsNode): {
-    find: (child: KrsNode) => number | undefined;
-    add: (child: KrsNode) => void;
-  } {
+  childFinder(parent: KrsNode): (child: KrsNode) => number | undefined {
     const byBody = new Map<KrsNode, number>();
     const byId = new Map<string, number>();
-    let known = 0;
-    const add = (child: KrsNode) => {
+    parent.children.forEach((child, i) => {
       const body = this.bodyOf(child);
-      if (body && !byBody.has(body)) byBody.set(body, known);
-      if (!byId.has(child.id)) byId.set(child.id, known);
-      known++;
-    };
-    parent.children.forEach(add);
-    const find = (child: KrsNode) => {
+      if (body && !byBody.has(body)) byBody.set(body, i);
+      if (!byId.has(child.id)) byId.set(child.id, i);
+    });
+    return (child) => {
       const body = this.bodyOf(child);
       return (body && byBody.get(body)) ?? byId.get(child.id);
     };
-    return { find, add };
   }
 
   /**
