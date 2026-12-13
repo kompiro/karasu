@@ -29,8 +29,16 @@ export interface PrState {
   headRef: string;
 }
 
+/** GitHub's `closingIssuesReferences` of a PR: the Issues its `Closes #N` name. */
+export interface ClosingIssues {
+  totalCount: number;
+  /** A node the token cannot read comes back as null. */
+  nodes: ({ number: number; state: string; repository: { nameWithOwner: string } } | null)[];
+}
+
 export interface Deps {
   pull(pr: number): PrState;
+  closingIssues(pr: number): ClosingIssues;
   /** The merger's judge on this PR alone, or null when it is not labeled `risk: low`. */
   judge(pr: number): Verdict | null;
   branchExists(ref: string): boolean;
@@ -44,24 +52,30 @@ export interface Options {
   settleMs: number;
   /** The whole wait, after which the outcome is `timeout`. */
   budgetMs: number;
+  /** How long GitHub gets to close the PR's Issues after the merge, before the second read. */
+  closeMs: number;
 }
 
 export const DEFAULT_OPTIONS: Options = {
   pollMs: 60_000,
   settleMs: STALL_MS,
   budgetMs: 3 * 60 * 60_000,
+  closeMs: 30_000,
 };
 
 type Outcome =
   /**
    * Merged as `MERGER_LOGIN`: the PR is done. `branchDeleted` says whether the
    * head branch went with it (the repository's `delete_branch_on_merge`).
+   * `openIssues` lists the Issues the PR closes that are still open, as
+   * `owner/repo#N`, or is null when they could not be read (#4028).
    */
   | {
       outcome: "merged-by-merger";
       mergedBy: string;
       mergeSha: string | null;
       branchDeleted: boolean;
+      openIssues: string[] | null;
     }
   /** Merged by anyone else: a person or another app. */
   | { outcome: "merged-otherwise"; mergedBy: string | null }
@@ -87,13 +101,43 @@ const settled = (v: Verdict): boolean =>
   v.outcome === "no-conclusion" ||
   (v.outcome === "wait" && v.reasons.every((r) => r === "mergeable-unknown"));
 
-function whoMerged(deps: Deps, p: PrState): Outcome {
+/** The Issues still open among those the PR closes. Throws when GitHub did not return them all. */
+function stillOpen({ totalCount, nodes }: ClosingIssues): string[] {
+  const read = nodes.filter((n) => n !== null);
+  if (read.length !== totalCount) throw new Error(`read ${read.length} of ${totalCount} Issues`);
+  return read
+    .filter((n) => n.state === "OPEN")
+    .map((n) => `${n.repository.nameWithOwner}#${n.number}`);
+}
+
+/**
+ * GitHub closes the Issues a moment after the merge, so open ones are read once
+ * more. A failed read is null rather than thrown: the PR is merged either way,
+ * and throwing would have the poll try again until it reports `timeout`.
+ */
+async function openIssuesAfterMerge(
+  deps: Deps,
+  pr: number,
+  closeMs: number,
+): Promise<string[] | null> {
+  try {
+    const first = stillOpen(deps.closingIssues(pr));
+    if (first.length === 0) return first;
+    await deps.sleep(closeMs);
+    return stillOpen(deps.closingIssues(pr));
+  } catch {
+    return null;
+  }
+}
+
+async function whoMerged(deps: Deps, pr: number, p: PrState, closeMs: number): Promise<Outcome> {
   if (p.mergedBy !== MERGER_LOGIN) return { outcome: "merged-otherwise", mergedBy: p.mergedBy };
   return {
     outcome: "merged-by-merger",
     mergedBy: p.mergedBy,
     mergeSha: p.mergeSha,
     branchDeleted: !deps.branchExists(p.headRef),
+    openIssues: await openIssuesAfterMerge(deps, pr, closeMs),
   };
 }
 
@@ -119,10 +163,10 @@ export async function awaitLowMerge(
     waitedMin: Math.round((deps.now() - start) / 60_000),
   });
   /** One read of the PR: an outcome to return, or the verdict to keep waiting on. */
-  const step = (): Outcome | string => {
+  const step = async (): Promise<Outcome | string> => {
     const p = deps.pull(pr);
     head = p.headSha;
-    if (p.merged) return whoMerged(deps, p);
+    if (p.merged) return whoMerged(deps, pr, p, opts.closeMs);
     if (p.state !== "open") return { outcome: "closed" };
 
     const v = deps.judge(pr);
@@ -153,7 +197,7 @@ export async function awaitLowMerge(
   };
   for (;;) {
     try {
-      const result = step();
+      const result = await step();
       if (typeof result !== "string") return done(result);
       last = result;
     } catch (e) {
