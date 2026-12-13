@@ -9,6 +9,7 @@ depends_on:
   - ADR-3542
 related_to:
   - ADR-2687
+  - ADR-3326
   - ADR-3337
   - ADR-3340
   - ADR-3673
@@ -32,7 +33,7 @@ assumptions:
 - **関連**:
   - Issue [#3896](https://github.com/kompiro/karasu/issues/3896)
   - Design Doc の PR [#3914](https://github.com/kompiro/karasu/pull/3914)、実装の PR [#4065](https://github.com/kompiro/karasu/pull/4065)（kompiro の答えは [コメント](https://github.com/kompiro/karasu/pull/4065#issuecomment-7665321053)）
-  - [ADR-3286](3286-risk-based-review-tiers.md)（リスク段階、指摘の重大度と対応）、[ADR-3542](3542-high-pr-review-scope.md)（`## For Reviewers` 節と読む範囲）。**どちらも accepted のまま、一部を本 ADR が変える**（下の「既存の ADR で変わる部分」）
+  - [ADR-3286](3286-risk-based-review-tiers.md)（リスク段階、指摘の重大度と対応）、[ADR-3542](3542-high-pr-review-scope.md)（`## For Reviewers` 節と読む範囲）、[ADR-3326](3326-coderabbit-cli-once-before-ready.md)（ready の前の CLI の指摘の扱い）。**どれも accepted のまま、一部を本 ADR が変える**（下の「既存の ADR で変わる部分」）
   - [ADR-2687](2687-adr-body-is-immutable.md)（既存の ADR の本文は変えない）、[ADR-3337](3337-split-process-md.md)（`docs/process/` のトピック）、[ADR-3340](3340-converge-fix-the-class.md)（指摘を種類として直す）、[ADR-3673](3673-low-pr-merger-workflow.md)（Low の PR は kompiro の答えを待たずにマージされる）
   - 関連 PR [#4035](https://github.com/kompiro/karasu/pull/4035)（差分の外の文面の小さなずれ）、関連 Issue [#3380](https://github.com/kompiro/karasu/issues/3380)（段階の計測）
   - 関連 TPL: [TPL-3286](../test-perspectives/TPL-3286-merge-eligibility-judged-on-final-diff.md)、[TPL-1480](../test-perspectives/TPL-1480-consistency-check-triggers-on-both-sides.md)、[TPL-3920](../test-perspectives/TPL-3920-session-message-is-a-wake-up-not-a-record.md)
@@ -55,9 +56,10 @@ ADR が残していたのは kompiro がある 1 件で決めたことで、次�
 
 ### 過去の判断から分かったこと
 
-記録された 82 件のうち、この PR に変更を求めた答え（`[change]`）は 17 件だった。
+記録された 82 件のうち、その PR に変更を求めた答え（`[change]`）は 17 件だった。`[change]` は Claude の案と違う答えの印では
+ない（#3833 の #3867 に回す答えのように、違っても付かないものがある）ので、案と違う答えは 17 件より多い。
 
-- **食い違いのほとんどは、Claude が後回し・却下し、kompiro が「直す」に変えた向きだった**（17 件のうち 9 件。
+- **17 件でいちばん多いのは、Claude が後回し・却下し、kompiro が「直す」に変えた向きだった**（9 件。
   #3837、#3874 の 2 件、#3869 の 2 件、#3824 の 2 件、#3833、#3828）。当てはめた範囲で、逆向きは無かった。残りは
   見た目・配置（2 件）、公開面の方針（1 件）、TPL の marker（2 件）、記録の文面の誤り（2 件）、kompiro 自身が見つけた
   問題（1 件）だった
@@ -88,7 +90,7 @@ ADR が残していたのは kompiro がある 1 件で決めたことで、次�
 | ID | 段階 | 当たるもの |
 | --- | --- | --- |
 | P1 | | 当たっている指摘は、迷ったらこの PR で直す。差分の外か、PR の前からあったか、Issue のスコープの外か、重大度が何かは問わない |
-| P1a | 委ねる | PR が変えていないところか、PR の目的に関わらない問題は、Issue に回してよい |
+| P1a | 委ねる | PR が変えていないところか、PR の目的に関わらない問題は、Issue に回してよい。文面だけの小さなずれは除き、この PR で直す |
 | P1b | 委ねる | 欠陥を直すのではなく機能を広げる指摘は、Issue に回してよい |
 | P1c | 委ねる | 別のモジュール・段階・repo に持ち主がある指摘は、Issue に回してよい |
 | P1d | 委ねる | 別の PR のマージを待つ指摘は、Issue に回してよい |
@@ -182,20 +184,23 @@ kompiro が却下・後回しを「直す」に変えた判断（#3848・#3877�
 
 ## 既存の ADR で変わる部分
 
-次の 2 本は accepted のまま残る。変わるのは一部の項目だけなので `supersedes` は使わず、本 ADR がその上に立つことを
-`depends_on` で示し、変わる項目をここで名指しする（ADR-3673 と同じ形）。Design Doc は、一部を改める関係を adr-tools に足す
-ことも選択肢に挙げていたが、前例の形で足りるので足していない。
+次の 3 本は accepted のまま残る。変わるのは一部の項目だけなので `supersedes` は使わず、変わる項目をここで名指しする
+（ADR-3673 と同じ形）。本 ADR が前提にする ADR-3286 と ADR-3542 は `depends_on` に、ADR-3326 は `related_to` に置いた。
+Design Doc は、一部を改める関係を adr-tools に足すことも選択肢に挙げていたが、前例の形で足りるので足していない。
 
 - **ADR-3286「指摘の重大度と対応」**
   - 「PR の差分の外への指摘は直さず Issue にする」は、P1 に置き換わる。`tier.ts in-diff` の判定は P1a の手がかりの 1 つとして
     残り、それだけでは Issue に回さない
   - 「Minor / Trivial は直すかどうかを決めてよい」は無くなる。「Critical / Major は必ず対応する」の対応のうち、却下と Issue に
-    回すことも、原則に当たるときだけになる
+    回すことも、原則に当たるときか、kompiro がそう答えたときだけになる
   - 重大度を付け替えないこと、重大度の無い指摘を Major として扱うこと、再レビューを頼む条件と 3 回の上限は変わらない
 - **ADR-3286「ローカルレビューの記録と required check」**: Review tier は、原則の ID と `## Decided by Claude` 節をどの段階でも
   検査する。読めない記録は High でも落ちる。Low では、kompiro の答えを待つ指摘のある PR も落ちる
 - **ADR-3542 の `## For Reviewers` 節**: 載せるものの「ほかの論点」は、P3 の問い、記録済みの決定に関わる問い、段階が「聞く」の
   原則の問いに限る。一度に 3 件までの枠は変わらない。節は High 以外の PR にも置く
+- **ADR-3326 の CLI の指摘の扱い**: 「記録済みの決定を変えるものだけ人に確認する」は、本 ADR の「問いの分け方」に置き換わる。
+  P1g・P2・P3 に当たる問いと、記録済みの決定に沿うことを理由にした却下・後回しも聞く。CLI を ready の前に 1 回だけ回すことは
+  変わらない
 
 ## 残る限界
 
@@ -203,7 +208,11 @@ kompiro が却下・後回しを「直す」に変えた判断（#3848・#3877�
   数である
 - **P1 は「その指摘を直すか」を決めるもので、差分の外にある同じ種類の問題をどこまで探すかは決めない。** #3837 で kompiro は、
   指摘された箇所を直した後に、ほかのメッセージへの広い修正を求めた。PR の差分の中の同じ種類は ADR-3340 のとおりまとめて直す
-- **#4065 への答えは一致の数に入っていない。** 検証した時点の `/pr-verify` はまだ印を付けない版で、最初の記録は次の PR からになる
+- **#4065 への答えは一致の数に入っていない。** 検証したのが、印を付けない版の `/pr-verify` だったためである。数え始めるのは、印を
+  付ける版で検証した PR からになる
+- **P2 と `docs/test-perspectives/README.md` の食い違いは残っている。** README は「迷ったら印を付けない」とするが、kompiro の
+  2 件の答え（#3832・#3813）は、届かない範囲を TPL に書いたうえで印を付ける向きだった。README を直すかは、P2 の判断が溜まり、
+  原則を書けるようになったときに合わせて決める
 
 Issue の流入に上限を置くことと、記録の文面の誤りを減らす方法は、本 ADR では決めない。前者は、P1 で後回しが減る効果を
 見てから別に決める。
