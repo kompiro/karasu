@@ -12,7 +12,7 @@ import { usePreview } from "../state/preview-context.js";
 import { useActiveViewData } from "../state/active-view-data.js";
 import { ShareDialog } from "./ShareDialog.js";
 import { useShareDialog } from "../hooks/useShareDialog.js";
-import { recordEvent, useShowingSignal } from "../state/app-signals.js";
+import { recordEvent, useAppSignals, useShowingSignal } from "../state/app-signals.js";
 import { dismissReveal } from "../state/preview-reveal.js";
 import { useTranslation } from "../i18n/index.js";
 import { useCommand } from "../keyboard/use-command.js";
@@ -181,11 +181,14 @@ export function PreviewColumn() {
   const showEntityView = activeView === "system" && isEntityViewOpen && hasEntityView;
   // "Fit to screen" (#3883). The toolbar's button and the command both ask here,
   // and whichever pane is on screen answers. The matrix and the all-layers
-  // iframe are not panes that zoom, so there it does nothing. A sub-mode is drawn
-  // over the all-layers iframe while both are on.
+  // iframe are not panes that zoom, so there it does nothing; nor while the
+  // Relations canvas covers the diagram, whose zoom would be lost unseen. A
+  // sub-mode is drawn over the all-layers iframe while both are on.
   const [fitRequest, setFitRequest] = useState(0);
   const showSubMode = showEntityView || showOrgTreeView || showTeamDependencies;
-  const fitAvailable = activeView !== "matrix" && (showSubMode || !showAllLayersIframe);
+  const diagramCovered = useAppSignals().showing.has("focus-canvas");
+  const fitAvailable =
+    activeView !== "matrix" && !diagramCovered && (showSubMode || !showAllLayersIframe);
   const handleFit = () => {
     if (!fitAvailable) return;
     // The reader asked for the whole diagram, so a tour step's node no longer

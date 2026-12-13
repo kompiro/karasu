@@ -279,7 +279,7 @@ On a narrow window these wrap below the drill path rather than squeezing it.
   the notation cookbook (_when_ you would reach for a form) and the Examples
   gallery (_how it renders_), including inside the pop-out.
 - **Fit** (`Shift+1`) — bring the whole diagram back into the pane. Not available
-  while the **Show All Layers** view is on screen.
+  while the **Show All Layers** view or the **⇄ Relations** canvas covers the diagram.
 - **Focus** (`Ctrl/Cmd+Shift+F`) — expand the preview to full width.
 
 ## The editor (playground)

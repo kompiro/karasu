@@ -744,9 +744,7 @@ describe("PreviewColumn", () => {
       expect(transform(container)).toContain("scale(1.1)");
     };
 
-    // Every pane answers, the sub-modes included (TPL-2800).
-    it.each<[string, Partial<PreviewContextValue>]>([
-      ["the diagram", {}],
+    const SUB_MODES: [string, Partial<PreviewContextValue>][] = [
       [
         "the entity view",
         { isEntityViewOpen: true, hasEntityView: true, entityViewSvg: "<svg></svg>" },
@@ -761,19 +759,25 @@ describe("PreviewColumn", () => {
           teamDependencySvg: "<svg></svg>",
         },
       ],
-    ])("the button and the command both bring back the whole of %s", async (_pane, overrides) => {
-      const user = userEvent.setup();
-      const { container, getRegistry } = renderPreviewWithRegistry(makeProps(overrides));
-      zoom(container);
-      await user.click(fitButton());
-      expect(transform(container)).toContain("scale(1)");
+    ];
 
-      zoom(container);
-      const command = getRegistry().resolveChord("shift+1");
-      expect(command?.id).toBe("view.fitToScreen");
-      act(() => command!.run());
-      expect(transform(container)).toContain("scale(1)");
-    });
+    // Every pane answers, the sub-modes included (TPL-2800).
+    it.each<[string, Partial<PreviewContextValue>]>([["the diagram", {}], ...SUB_MODES])(
+      "the button and the command both bring back the whole of %s",
+      async (_pane, overrides) => {
+        const user = userEvent.setup();
+        const { container, getRegistry } = renderPreviewWithRegistry(makeProps(overrides));
+        zoom(container);
+        await user.click(fitButton());
+        expect(transform(container)).toContain("scale(1)");
+
+        zoom(container);
+        const command = getRegistry().resolveChord("shift+1");
+        expect(command?.id).toBe("view.fitToScreen");
+        act(() => command!.run());
+        expect(transform(container)).toContain("scale(1)");
+      },
+    );
 
     it("withdraws a tour step's hold on the view", async () => {
       const { result } = renderHook(() => useRevealRequest());
@@ -800,15 +804,14 @@ describe("PreviewColumn", () => {
       act(() => dismissReveal());
     });
 
-    it("works in a sub-mode opened over the all-layers view, which it covers", async () => {
+    it.each(SUB_MODES)("works in %s opened over the all-layers view", async (_pane, overrides) => {
       const { container } = renderPreview(
         makeProps({
           isAllLayersOpen: true,
           allLayersSvg: "<svg>full</svg>",
+          orgAllLayersSvg: "<svg>full</svg>",
           exportBundlesAvailable: true,
-          isEntityViewOpen: true,
-          hasEntityView: true,
-          entityViewSvg: "<svg></svg>",
+          ...overrides,
         }),
       );
       zoom(container);

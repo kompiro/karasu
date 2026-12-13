@@ -386,5 +386,27 @@ test.describe("AT-3883 the Relations pill on a zoomed diagram", () => {
     await expect(pill(page)).toBeVisible();
     const drawn = (await pill(page).boundingBox())!;
     expect(drawn.y + drawn.height).toBeLessThanOrEqual(pane.y + pane.height);
+    await pill(page).click();
+    await expect(page.locator(".focus-canvas")).toBeVisible();
+  });
+
+  test("an open Relations canvas keeps the zoom of the diagram under it (AT-N)", async ({
+    page,
+    opfs,
+  }) => {
+    await bootProjectApp(page, opfs, chain(2));
+    await pointAt(page, "N1");
+    await zoomIn(page, 3);
+    const zoomed = await transform(page);
+    await pill(page).click();
+    await expect(page.locator(".focus-canvas")).toBeVisible();
+    await expect(fitButton(page)).toBeDisabled();
+    await page.keyboard.press("Shift+1");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".focus-canvas")).toHaveCount(0);
+    expect(await transform(page)).toBe(zoomed);
+
+    await fitButton(page).click();
+    await expect.poll(() => transform(page)).toBe(FITTED);
   });
 });

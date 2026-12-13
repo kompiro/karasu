@@ -32,6 +32,7 @@ import { useFormattedDiagnostic } from "../i18n/format-diagnostic.js";
 import { useTranslation } from "../i18n/index.js";
 import { diagnosticLocationLabel, findingKeys } from "../utils/diagnostic-location.js";
 import type { HighlightAttribute } from "../state/app-reducer.js";
+import { useShowingSignal } from "../state/app-signals.js";
 import { usePaneTransform } from "../hooks/usePaneTransform.js";
 
 interface PreviewPaneProps {
@@ -226,6 +227,8 @@ export function PreviewPane({
   // the reader selected: the palette input that had focus at open is gone.
   const [returnToOutline, setReturnToOutline] = useState(false);
   const focusOpen = focusTrail.length > 0;
+  // The canvas covers the diagram, so "fit to screen" waits until it closes (#3883).
+  useShowingSignal("focus-canvas", focusOpen);
   // Parsed only while the focus canvas is open, and again for each new diagram
   // so the canvas follows an edit.
   const focusSource = useMemo(() => (focusOpen ? readFocusSource(svg) : null), [focusOpen, svg]);

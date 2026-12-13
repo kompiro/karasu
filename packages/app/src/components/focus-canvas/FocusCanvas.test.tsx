@@ -111,6 +111,31 @@ describe("the focus canvas in the preview", () => {
     );
   });
 
+  it("brings the pill back after a pan that ends where it began (#3883)", () => {
+    const { container: root } = render(pane());
+    const card = root.querySelector(`.preview-container svg [data-node-id="Identity"] rect`)!;
+    const pill = root.querySelector<HTMLButtonElement>(".node-focus-pill")!;
+    // jsdom lays nothing out, so it has no `elementFromPoint`.
+    document.elementFromPoint = () => card;
+    try {
+      const press = (moves: number[]) => {
+        fireEvent.mouseOver(card);
+        fireEvent.mouseDown(card, { button: 0, buttons: 1, clientX: 100, clientY: 100 });
+        for (const clientX of moves) {
+          fireEvent.mouseMove(card, { buttons: 1, clientX, clientY: 100 });
+        }
+        fireEvent.mouseUp(card, { button: 0, clientX: 101, clientY: 100 });
+      };
+      press([160, 101]);
+      expect(pill.hidden).toBe(false);
+      // A click acts on the card itself, and the pill stays away from it.
+      press([101]);
+      expect(pill.hidden).toBe(true);
+    } finally {
+      Reflect.deleteProperty(document, "elementFromPoint");
+    }
+  });
+
   it("dims the edges a hovered card does not touch, and shows how many it has", () => {
     const { container: root } = render(pane());
     const card = root.querySelector(`.preview-container svg [data-node-id="Identity"] rect`)!;

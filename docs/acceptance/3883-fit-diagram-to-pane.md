@@ -45,11 +45,11 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 fit to screen` › `another domain's entity view starts whole (AT-E)`
 
-- [x] AT-L: 全レイヤーの図が出ているあいだはボタンが押せず、コマンドも何もしない。その上に entity view などを開くと使える
+- [x] AT-L: 全レイヤーの図が出ているあいだはボタンが押せず、コマンドも何もしない。その上に entity view、組織ツリー、チーム依存を開くと使える
 
   > ✅ Automated — `packages/app/src/components/PreviewColumn.test.tsx` › `Fit to screen (#3883)` › `is off while all layers are shown, and the command does nothing there`
   >
-  > ✅ Automated — `packages/app/src/components/PreviewColumn.test.tsx` › `Fit to screen (#3883)` › `works in a sub-mode opened over the all-layers view, which it covers`
+  > ✅ Automated — `packages/app/src/components/PreviewColumn.test.tsx` › `Fit to screen (#3883)` › `works in %s opened over the all-layers view`
 
 ### AC-3: 小さく開いた図に寄れる
 
@@ -92,6 +92,10 @@ type: product
   > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 the Relations pill on a zoomed diagram` › `is inside the pane and opens the relations on a card larger than it (AT-K)`
   >
   > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 the Relations pill on a zoomed diagram` › `is inside the pane on a card whose top is all that is left of it (AT-K)`
+
+- [x] AT-N: **⇄ 関係** で開いた画面が図を覆っているあいだは「全体を表示」が効かず、閉じると図のズームがそのまま残っている
+
+  > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 the Relations pill on a zoomed diagram` › `an open Relations canvas keeps the zoom of the diagram under it (AT-N)`
 
 ## 手動確認
 
