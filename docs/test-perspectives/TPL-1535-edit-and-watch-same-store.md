@@ -13,6 +13,7 @@ known_consumers:
 discovered_from:
   - issue: "#1535"
   - issue: "#1536"
+  - issue: "#3626"
   - root_cause_file: "packages/app/src/components/AppShell.tsx"
   - root_cause_file: "packages/app/src/hooks/useFileSelection.ts"
 related_to:
@@ -58,7 +59,8 @@ watch + write するストア / 非同期選択を実装・修正するとき:
 - 直近 write の値を bounded set に記録し、watcher は `isOwnWrite(fresh)` で自己エコー（中間含む）を抑止。外部 write は集合に無いので反映される（`useSerializedFileWrite` + `useEditorExternalRefresh`）。**集合は開いているファイルにスコープする**（ファイル切替でクリア）— 別ファイルで打った値が現在ファイルの外部更新を誤抑止しないように
 - 非同期選択は `const seq = ++latest.current; … if (seq !== latest.current) return;` で最新のみ反映（`useFileSelection`）
 - read 失敗時は `fs.exists()` で分岐し、存在するなら空 buffer に着地させず選択を中止する
-- 開いているファイルを選び直すガイドのシーンは読まずに buffer を保ち、view の初期化と進行中の読み取りの追い越しだけを行う（`useFileSelection` の `keepOpenFile`、#3600）。ファイルツリーで開いているファイルをクリックする経路に同じ穴が残っている（#3626）
+- 開いているファイルを選び直すガイドのシーンは読まずに buffer を保ち、view の初期化と進行中の読み取りの追い越しだけを行う（`useFileSelection` の `keepOpenFile`、#3600）。ファイルツリーで開いているファイルをクリックする経路も同じ（`clickFile`、#3626）。**読まない判定は `selectFile` の中に置かず、クリックの側に置く**: 開いているファイルと同じ名前で新しいファイルを作る経路は、作成後の読み直しに頼っている。引き換えに、watcher が拾わなかった変更（自分の write と同じ内容の外部 write（#4059）、別タブの write）をクリックで読み直すことはできなくなる
+- 別のファイルへ移り、保存のコミット前に元のファイルへ戻ると、元のファイルは開いていないので読み直しが残る（#4057）
 
 ## 派生元 spec
 
@@ -68,7 +70,8 @@ watch + write するストア / 非同期選択を実装・修正するとき:
 
 - `packages/app/src/hooks/useSerializedFileWrite.test.ts`（直列化・自己 write 追跡・bounded 退避・ファイル切替でのクリア）
 - `packages/app/src/hooks/useEditorExternalRefresh.test.ts`（中間自己 write の抑止 / 外部 write は反映）
-- `packages/app/src/hooks/useFileSelection.test.ts`（out-of-order read で最新が勝つ / exists+read失敗で空上書きしない）
+- `packages/app/src/hooks/useFileSelection.test.ts`（out-of-order read で最新が勝つ / exists+read失敗で空上書きしない / `keeps an edit whose save has not committed, in the buffer and on disk`: 書き込みの遅い fs で、打鍵の直後に開いているファイルをクリックしても編集が残る / `reads the open file again when a new file was created over it`: 作成後の読み直しは残す）
+- `packages/e2e/tests/at-0005-file-management-ui.spec.ts`（`clicking the open file keeps an edit that is still being saved (AC-7)`: 同じことを実ブラウザの OPFS で、書き込みの完了を止めて確かめる）
 - `packages/app/src/components/first-run/use-guided-scene.test.ts`（`keeps an edit made just before Next, in the buffer and on disk`: 書き込みの遅い fs で、打鍵の直後に同じファイルのシーンへ進んでも編集が残る）
 - `packages/app/src/fs/observable-provider.test.ts`（`update (serialized read-modify-write)` › `serializes concurrent updates to the same path (no lost update)` / `serializes a writeFile against an update on the same path`: 同一 path への並行 write が直列化され、古い値で終わらない）
 - `packages/app/src/lib/append-style-rule.test.ts`（`upsertEdgeDirectionRule` › `does not clobber a concurrent editor save when run through the serialized provider`: スタイル追記とエディタ保存が同じストアに並行 write しても上書き消失しない）

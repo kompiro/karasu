@@ -10,6 +10,7 @@ related_to:
   - ADR-164
   - ADR-1368
   - ADR-2174
+  - ADR-3883
 scope:
   packages:
     - app
