@@ -19,6 +19,7 @@ discovered_from:
   - issue: "#3405"
   - issue: "#3505"
   - issue: "#3542"
+  - issue: "#4042"
   - root_cause_adr: ADR-2331
 related_to:
   - TPL-1725
@@ -81,6 +82,9 @@ scope:
   宣言を裏付ける検査が無いか、裏付けの検査が走らない PR でも例外が効く（#3505）
 - 宣言を書き換えても判定が走り直さない。タイトルを `refactor` から変えても、前の判定のラベルや check の結果が残る（#3505）
 - 合意済みとみなす根拠（Design Doc に載せた文面など）を PR 側のファイルから読む。PR が同じ差分で Design Doc を書き換えれば、自分の変更と一致する「合意」を自分で作れる。根拠は base 側から読み、同じ PR が根拠のファイルを変えていたら使わない。base 側から読んでも、根拠のファイルの最後の変更だけを見ると、人間の読まない PR が足した中身を後の人間の読む PR が無関係な行の修正で通してしまう。merge-base だけを見ると、PR を開いた後に main で改められた合意が古いまま効く（#3542）
+- PR 本文の宣言を生のテキストとして探すと、説明のために書いた例まで宣言として数える。インラインコードの中の
+  closing keyword を「この PR が閉じる Issue」と読んだため、GitHub が紐付けていない Issue の Design Doc が裏付けになり、
+  High のファイルが Medium に数えられた（#4042）
 
 ## チェックリスト
 
@@ -120,6 +124,8 @@ scope:
       根拠を変えたコミットのどれかが人間の読まない段階だったとき（最後のコミットが人間の読む段階でも）、根拠が
       merge-base と検査した時点の main の先頭で違うとき、根拠が PR と紐付かないとき（別の Issue の Design Doc、雛形）に、
       軽くならないと assert しているか。根拠との一致は、符号・本文・並びまでちょうど一致する形で比べているか
+- [ ] PR 本文から宣言を読む判定は、GitHub が宣言として扱わない場所（HTML コメント・コードフェンス・インラインコード）の
+      文字列を数えないか。取り除いた跡の前後がつながって、別の宣言にならないか [guard: `scripts/review/test-changes.test.ts`]
 
 ## 既知の対処パターン
 
@@ -144,6 +150,8 @@ scope:
 - `scripts/review/local-review-record.test.ts`：記録の無い PR、古い `head`、base の食い違い、main の取り込み以外の
   コミット、`head` の外の修正コミット、対応の無い指摘、Low での Critical / Major の却下・`Waived:`・CLI の省略、
   重大度の無い指摘を Major として扱うこと
+- `scripts/review/test-changes.test.ts`：本文から閉じる Issue を読むとき、HTML コメントとインラインコードの中の
+  closing keyword を数えないこと、閉じていないバッククォートの後ろの keyword は数えること（#4042）
 - `scripts/review/low-pr-merger-flow.test.ts`：Low の PR の merger（#3673）が、判定した head の SHA で結論を出すこと、
   push で head が動いたら待つこと、実際の workflow が `skipped` で skip 用の stub が `success` の PR を通さないこと、
   結論を出せない PR をマージ可にしないこと
