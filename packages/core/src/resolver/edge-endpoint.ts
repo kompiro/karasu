@@ -267,8 +267,8 @@ const ORIGIN_SCOPED_KINDS: ReadonlySet<KrsNode["kind"]> = new Set(["service", "d
  *   that frame, so nothing derives an edge for it.
  * - **a whole path from a system**: only for an edge declared at `system`
  *   scope, or anchored at a direct child of one (`withChildAnchoredEdges`).
- *   Those two feed the cross-system and ghost-system machinery; a block nested
- *   deeper does not.
+ *   Those two reach the system's own frame and, for another system, the
+ *   cross-system and ghost-system machinery; a block nested deeper does not.
  */
 export function drawsEdgeTarget(
   index: EdgeEndpointIndex,
@@ -293,9 +293,9 @@ export function drawsEdgeTarget(
   if (ref.length > 1 && !(framed && ref.length === target.path.length)) return false;
   if (ref.length > 1) {
     if (container.kind === "system") return true;
-    if (parent === undefined || parent.kind === "system") {
-      return ORIGIN_SCOPED_KINDS.has(container.kind) || edge.from === container.id;
-    }
+    const atSystem = parent === undefined || parent.kind === "system";
+    const atSource = ORIGIN_SCOPED_KINDS.has(container.kind) || edge.from === container.id;
+    if (atSystem && atSource) return true;
   }
   if (isPeer) return target.kind !== "entity";
 

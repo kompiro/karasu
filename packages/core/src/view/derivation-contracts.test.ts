@@ -612,6 +612,10 @@ const NOT_A_DERIVATION: Record<string, string> = {
   drawnEdgeKey: "a map key for an edge; no output edge",
   isAnchoredAt: "a predicate",
   withTarget: "re-targets one authored edge to the node it names; every other field is kept",
+  onCanvas: "withTarget for a whole path to a peer; every other edge is the same object",
+  childEntered: "finds a node; no output edge",
+  edgesIntoChildren:
+    "re-targets authored edges to the child that holds their target; every other field is kept",
   edgesByTargetId:
     "re-targets authored domain edges for the style map alone; every other field is kept and no " +
     "view draws the result",

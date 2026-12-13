@@ -11,6 +11,7 @@ import {
   drawnEdgeKey,
   nodeId,
   withChildAnchoredEdges,
+  childEntered,
 } from "./anchored-edges.js";
 import {
   deriveCanvasEdges,
@@ -228,7 +229,7 @@ function extractRootSystemView(
     anchorChildren: system.children,
     entityResolver,
     expandedSet,
-    systemId: system.id,
+    system,
   });
   systemEdges.set(nodeId(system), primaryFrame);
   for (const sys of systems.slice(1)) {
@@ -240,7 +241,7 @@ function extractRootSystemView(
         anchorChildren: sys.children,
         entityResolver,
         expandedSet: undefined,
-        systemId: sys.id,
+        system: sys,
       }),
     );
   }
@@ -267,7 +268,8 @@ function extractRootSystemView(
   const crossSystemTargets = new Map<string, NodeIdPath>();
   const crossSystemEdges = systems.flatMap((sys) =>
     withChildAnchoredEdges(sys).filter((e) => {
-      if (!e.to.includes(".")) return false;
+      // A path into this same system is on its own frame (`deriveCanvasEdges`).
+      if (!e.to.includes(".") || childEntered(sys, e.to)) return false;
       const match = ctx.ghostEndpoint(edgeEndpointRef(e.to));
       if (!match) return false;
       crossSystemTargets.set(e.to, match.path);

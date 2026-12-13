@@ -281,13 +281,17 @@ export function emptySlice(
 }
 
 /** The edges of a slice that a view spelled itself, to be styled with it. */
-export type ViewSpelledEdges = Pick<ViewSlice, "childEdges" | "ghostDomainEdges">;
+export type ViewSpelledEdges = Pick<
+  ViewSlice,
+  "childEdges" | "ghostUserEdges" | "ghostDomainEdges"
+>;
 
 /**
  * The edges a slice may spell in a way the model does not: the ones a view
- * derives, and those to a ghost domain, whose end is the ghost's key (#4038).
+ * derives, those to a ghost domain, whose end is the ghost's key (#4038), and
+ * those of a ghost user, where a whole path to the service is its id.
  * Every caller of `resolveStyles` with a slice passes these as `extraEdges`.
  */
 export function viewSpelledEdges(slice: ViewSpelledEdges): KrsEdge[] {
-  return [...slice.childEdges, ...slice.ghostDomainEdges];
+  return [...slice.childEdges, ...slice.ghostUserEdges, ...slice.ghostDomainEdges];
 }

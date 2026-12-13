@@ -15,6 +15,11 @@ import type { Warning } from "../types/warnings.js";
  * hand, and the ones nobody picked were the silent ones (#3655, #4038): a
  * whole path from a domain, a dangling path outside `system` scope.
  *
+ * Only a canvas a reader can open counts, and the model is also tried with one
+ * system alone, whose root is laid out by another path: a whole path from a
+ * childless block was drawn only on that block's own drill-down, which nothing
+ * opens.
+ *
  * The edge is found by its label, so the test does not restate how a view
  * spells the endpoints (a derived edge carries the label of the one it derives
  * from).
@@ -55,7 +60,10 @@ const PLACE_OF = Object.fromEntries(
     .map(([place, id]) => [id, place]),
 );
 
-function model(place: string, edge: string): string {
+/** The blocks outside `Shop`; without them the model has a single system. */
+type Surroundings = "with others" | "alone";
+
+function model(place: string, edge: string, surroundings: Surroundings): string {
   const at = (p: string) => (p === place ? edge : "");
   return `
 system Shop {
@@ -78,6 +86,10 @@ system Shop {
   domain Direct { ${at("domain in a system")} }
   ${at("system")}
 }
+${surroundings === "alone" ? "" : others(at)}`;
+}
+
+const others = (at: (place: string) => string) => `
 system Erp {
   service Led { domain Post { entity Entry {} } domain Twin {} }
   domain Loose {}
@@ -90,7 +102,6 @@ service OtherSvc { domain Outer {} }
 client Kiosk [web] { ${at("top-level client")} }
 database OrphanDB { ${at("top-level database")} table V }
 `;
-}
 
 /** Every node as a bare id, as its last two segments, and as its whole path. */
 const DECLARED = [
@@ -156,7 +167,7 @@ function viewPaths(systems: KrsNode[]): string[][] {
   const paths: string[][] = [[]];
   const walk = (node: KrsNode, prefix: string[]): void => {
     const path = [...prefix, node.id];
-    paths.push(path);
+    if (node.children.length > 0) paths.push(path);
     for (const child of node.children) walk(child, path);
   };
   for (const system of systems) walk(system, []);
@@ -178,8 +189,13 @@ function drawnOn(file: KrsFile): string[] {
   });
 }
 
-function judge(place: string, from: string, to: string) {
-  const parsed = Parser.parse(model(place, `${from} -> ${to} "${LABEL}"`));
+function judge(
+  place: string,
+  from: string,
+  to: string,
+  surroundings: Surroundings = "with others",
+) {
+  const parsed = Parser.parse(model(place, `${from} -> ${to} "${LABEL}"`, surroundings));
   const error = parsed.diagnostics.find((d) => d.severity === "error");
   if (error) throw new Error(`the model does not parse: ${error.code}`);
   const reports = analyze(parsed.value, []).filter((w) => UNDRAWN.has(w.kind));
@@ -192,11 +208,20 @@ function judge(place: string, from: string, to: string) {
  */
 const DRAWIO_ONLY = (place: string, to: string) => place === "system" && to === "Orphan";
 
-describe.each(Object.entries(PLACES))("an edge declared in: %s", (place, from) => {
-  it.each(TARGETS.filter((to) => !DRAWIO_ONLY(place, to)))(
+const OUTSIDE_SHOP = /^top-level|in a top-level/;
+const CASES = Object.entries(PLACES).flatMap(([place, from]) => [
+  { place, from, surroundings: "with others" as const },
+  ...(OUTSIDE_SHOP.test(place) ? [] : [{ place, from, surroundings: "alone" as const }]),
+]);
+
+describe.each(CASES)("an edge declared in: $place ($surroundings)", (c) => {
+  const { place, from, surroundings } = c;
+  const judged = (at: string, source: string, to: string) => judge(at, source, to, surroundings);
+
+  it.each(TARGETS.filter((to) => !DRAWIO_ONLY(place, to) || surroundings === "alone"))(
     "to %s is drawn or reported, not both",
     (to) => {
-      const { drawn, reports } = judge(place, from, to);
+      const { drawn, reports } = judged(place, from, to);
       const kinds = reports.map((w) => w.kind);
       expect(kinds, `drawn on: ${drawn.join(", ")}`).toHaveLength(drawn.length > 0 ? 0 : 1);
     },
@@ -205,16 +230,16 @@ describe.each(Object.entries(PLACES))("an edge declared in: %s", (place, from) =
   it("is drawn after the hint is followed", () => {
     const failed: string[] = [];
     for (const to of TARGETS) {
-      for (const w of judge(place, from, to).reports) {
+      for (const w of judged(place, from, to).reports) {
         if (w.kind !== "edge-endpoint-not-at-scope") continue;
         const { fix, candidates, placement, ownerId, endpointId } = w.params;
         const followed =
           fix === "spell"
-            ? judge(place, from, candidates![0])
+            ? judged(place, from, candidates![0])
             : fix === "qualify"
-              ? judge(place, from, `${ownerId}.${endpointId}`)
+              ? judged(place, from, `${ownerId}.${endpointId}`)
               : fix === "place"
-                ? judge(PLACE_OF[placement!.hostId], placement!.hostId, placement!.target)
+                ? judged(PLACE_OF[placement!.hostId], placement!.hostId, placement!.target)
                 : undefined;
         if (followed && followed.drawn.length === 0) failed.push(`${to}: ${fix}`);
         // Each edge here starts at its own block, so there is nothing to anchor.
@@ -228,7 +253,7 @@ describe.each(Object.entries(PLACES))("an edge declared in: %s", (place, from) =
 describe("an edge written outside its source block", () => {
   it.each([
     ["client", "Api", "Erp.Led"],
-    ["database", "Api", "Shop.Web"],
+    ["database", "Api", "Erp.Led"],
   ])("in a %s, with a whole path, is sent to its source", (place, from, to) => {
     const { drawn, reports } = judge(place, from, to);
     expect(drawn).toEqual([]);

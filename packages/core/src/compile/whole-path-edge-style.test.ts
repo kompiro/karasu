@@ -57,6 +57,29 @@ system Shop {
   });
 });
 
+describe("a whole path to a block of the same system is drawn as that block", () => {
+  const model = (web: string, others: string) => `
+system Shop {
+  user Buyer {}
+  service Api { domain Orders {} -> ${web} "asks" }
+  service Web { domain Catalog {} }
+  Buyer --> ${web} "browses"
+}
+${others}`;
+
+  it.each([
+    ["a single system", ""],
+    ["several systems", "system Erp { service Led {} }"],
+  ])("in a model with %s", (_, others) => {
+    for (const viewPath of [[], ["Shop"], ["Shop", "Api"], ["Shop", "Web"]]) {
+      const options = { viewPath };
+      const svg = svgOf(model("Shop.Web", others), options);
+      expect(svg).toBe(svgOf(model("Web", others), options));
+    }
+    expect(svgOf(model("Shop.Web", others), {})).toContain("browses");
+  });
+});
+
 describe("a ghost domain whose id a local domain holds", () => {
   const source = `
 system Shop {

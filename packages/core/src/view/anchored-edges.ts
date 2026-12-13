@@ -57,13 +57,51 @@ export function withTarget(edge: KrsEdge, to: string): KrsEdge {
   return edge.to === to ? edge : { ...edge, to };
 }
 
-/** `edge` with a whole path to a child of `containerPath` written as that child's id. */
-function onCanvas(edge: KrsEdge, containerPath: NodeIdPath | undefined): KrsEdge {
+/**
+ * `edge` with a whole path to one of `children` written as that child's id:
+ * on the canvas of the block at `containerPath`, such a path is the peer (#4038).
+ */
+export function onCanvas(
+  edge: KrsEdge,
+  containerPath: NodeIdPath | undefined,
+  children: readonly KrsNode[],
+): KrsEdge {
   if (containerPath === undefined || !edge.to.includes(".")) return edge;
   const ref = edgeEndpointRef(edge.to);
+  const id = ref[ref.length - 1];
   const inside =
-    ref.length === containerPath.length + 1 && containerPath.every((id, i) => id === ref[i]);
-  return inside ? withTarget(edge, ref[ref.length - 1]) : edge;
+    ref.length === containerPath.length + 1 && containerPath.every((s, i) => s === ref[i]);
+  return inside && children.some((c) => nodeId(c) === id) ? withTarget(edge, id) : edge;
+}
+
+/**
+ * The child of `system` that a whole path starting at `system` runs into, or
+ * `undefined` when the path names no node of it.
+ */
+export function childEntered(system: KrsNode, to: string): KrsNode | undefined {
+  const [root, ...below] = edgeEndpointRef(to);
+  if (root !== nodeId(system)) return undefined;
+  let entered: KrsNode | undefined;
+  let node = system;
+  for (const id of below) {
+    const next = node.children.find((c) => nodeId(c) === id);
+    if (next === undefined) return undefined;
+    entered ??= next;
+    node = next;
+  }
+  return entered;
+}
+
+/**
+ * A system's edges to a node deeper inside it, ending on the child that holds
+ * the node: the frame shows no more of it. An edge into the source's own
+ * content is left to the source's drill-down.
+ */
+export function edgesIntoChildren(system: KrsNode): KrsEdge[] {
+  return withChildAnchoredEdges(system).flatMap((edge) => {
+    const child = childEntered(system, edge.to);
+    return child === undefined || child.id === edge.from ? [] : [withTarget(edge, child.id)];
+  });
 }
 
 /**
@@ -115,9 +153,8 @@ export function edgesByTargetId(system: KrsNode): KrsEdge[] {
  * `drawnKeys` is read **and extended**, so callers can chain this after the
  * container's own edges and let those win on a duplicate spelling.
  *
- * `containerPath` is the container's path from its system, for a canvas below
- * the system: there a whole path to a peer is the peer (#4038). The system's
- * own canvas leaves it out, since it draws whole paths as cross-system edges.
+ * `containerPath` is the container's path from its system; see {@link onCanvas}.
+ * A canvas of top-level blocks has none.
  */
 export function collectAnchoredPeerEdges(
   children: KrsNode[],
@@ -130,7 +167,7 @@ export function collectAnchoredPeerEdges(
   for (const child of renderable) {
     for (const written of child.edges) {
       if (!isLiftableToPeerCanvas(child, written)) continue;
-      const edge = onCanvas(written, containerPath);
+      const edge = onCanvas(written, containerPath, renderable);
       if (!peerIds.has(edge.from) || !peerIds.has(edge.to)) continue;
       const key = drawnEdgeKey(edge);
       if (drawnKeys.has(key)) continue;
@@ -164,7 +201,7 @@ export function withChildAnchoredEdges(system: KrsNode): KrsEdge[] {
   const anchored = system.children.flatMap((child) =>
     child.edges.filter((e) => isAnchoredAt(child, e)),
   );
-  return anchored.length > 0 ? [...system.edges, ...anchored] : system.edges;
+  return [...system.edges, ...anchored].map((e) => onCanvas(e, [system.id], system.children));
 }
 
 /**
@@ -177,8 +214,9 @@ export function withChildAnchoredEdges(system: KrsNode): KrsEdge[] {
  */
 export function containerCanvasEdges(container: KrsNode, containerPath: NodeIdPath): KrsEdge[] {
   const childIds = new Set(container.children.map(nodeId));
-  const ownEdges = container.edges.filter((e) => childIds.has(e.from) && childIds.has(e.to));
+  const ownEdges = container.edges
+    .map((e) => onCanvas(e, containerPath, container.children))
+    .filter((e) => childIds.has(e.from) && childIds.has(e.to));
   const drawnKeys = new Set(ownEdges.map(drawnEdgeKey));
-  const belowSystem = container.kind === "system" ? undefined : containerPath;
-  return [...ownEdges, ...collectAnchoredPeerEdges(container.children, drawnKeys, belowSystem)];
+  return [...ownEdges, ...collectAnchoredPeerEdges(container.children, drawnKeys, containerPath)];
 }

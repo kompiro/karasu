@@ -3,7 +3,14 @@ import { INFRA_KIND_SET, unionEdgeFacets } from "../types/ast.js";
 import type { EntityResolver } from "../resolver/resource-entity.js";
 import { edgeEndpointRef } from "../resolver/edge-endpoint.js";
 import { nodePathIdentityKey } from "../parser/node-path.js";
-import { collectAnchoredPeerEdges, drawnEdgeKey, nodeId, withTarget } from "./anchored-edges.js";
+import {
+  collectAnchoredPeerEdges,
+  drawnEdgeKey,
+  edgesIntoChildren,
+  nodeId,
+  onCanvas,
+  withTarget,
+} from "./anchored-edges.js";
 import type { DomainEdgeDetail, SystemFrameEdges } from "./view-slice.js";
 import { edgeKey, edgeKindKey } from "./edge-key.js";
 
@@ -303,17 +310,20 @@ export function deriveCanvasEdges(opts: {
   entityResolver: EntityResolver;
   /** Services expanded in place (#1921); unset on every frame but the primary. */
   expandedSet: ReadonlySet<string> | undefined;
-  /** Id of the system this frame draws, which a whole path to a domain starts at. */
-  systemId: string;
+  /** The system this frame draws, which a whole path into it starts at. */
+  system: KrsNode;
 }): SystemFrameEdges {
-  const { scopeEdges, canvasChildren, anchorChildren, entityResolver, expandedSet, systemId } =
-    opts;
+  const { scopeEdges, canvasChildren, anchorChildren, entityResolver, expandedSet, system } = opts;
+  const systemPath = [system.id];
   const childIds = new Set(canvasChildren.map(nodeId));
-  const systemScopeEdges = scopeEdges.filter((e) => childIds.has(e.from) && childIds.has(e.to));
+  const systemScopeEdges = scopeEdges
+    .map((e) => onCanvas(e, systemPath, canvasChildren))
+    .filter((e) => childIds.has(e.from) && childIds.has(e.to));
   const derivedEdges = deriveInfraEdges(canvasChildren, entityResolver);
   const anchoredEdges = collectAnchoredPeerEdges(
     anchorChildren,
     new Set(systemScopeEdges.map(drawnEdgeKey)),
+    systemPath,
   );
   const explicitEdges = [...systemScopeEdges, ...anchoredEdges];
   // Merge derived edges, skipping any already covered by an explicit one. Keyed
@@ -328,7 +338,7 @@ export function deriveCanvasEdges(opts: {
   } = deriveImplicitServiceEdges(
     canvasChildren.filter((c) => c.kind === "service"),
     explicitKeys,
-    systemId,
+    system.id,
     expandedSet,
   );
   const deliversEdges = deriveDeliversEdges(canvasChildren);
@@ -340,6 +350,9 @@ export function deriveCanvasEdges(opts: {
       ...implicitServiceEdges,
       ...internalEdges,
       ...deliversEdges,
+      // After the derivations: an edge into a service does not stand for the
+      // edges between the two services' domains.
+      ...edgesIntoChildren(system).filter((e) => childIds.has(e.from)),
     ],
     implicitEdgeDetails,
   };
