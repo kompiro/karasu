@@ -8,7 +8,7 @@ type: feature
 - **関連 Issue**: [#4048](https://github.com/kompiro/karasu/issues/4048)（スライス A: [#3846](https://github.com/kompiro/karasu/issues/3846)、[#4030](https://github.com/kompiro/karasu/issues/4030)）
 - **関連 ADR**: [ADR-1381](../adr/1381-multi-file-import-semantics.md)、[ADR-412](../adr/412-named-import-toplevel-service.md)、[ADR-927](../adr/927-import-system-nested.md)
 - **Related TPLs**: [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md)、[TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md)、[TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md)
-- **対象ファイル**: `packages/core/src/fs/node-arrival.ts`、`packages/core/src/fs/block-ownership.ts`、`packages/core/src/fs/import-resolver.ts`
+- **対象ファイル**: `packages/core/src/fs/node-arrival.ts`、`packages/core/src/fs/block-ownership.ts`、`packages/core/src/fs/top-level-index.ts`、`packages/core/src/fs/import-resolver.ts`
 
 > path import が途中に作る `system` や `service` は、名指したノードを置く場所であって、2 つ目の宣言ではない。
 > あとから届いた宣言がその場所を埋める。衝突になるのは、別々の宣言の本体が同じ場所に届いたときだけで、
@@ -34,6 +34,10 @@ type: feature
 - [ ] AT-3: `import { DB.A }` のあとに同じファイルの全体を import しても、`infra-redeclared-across-files` は出ない
 
   > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a part and the whole of one infra block is no redeclaration, %s`
+
+- [ ] AT-12: infra block の `label` とアノテーションは、先に届いた宣言のものが残る。あとから届いたファイルが、先の宣言を自分でも import して再オープンしていても変わらない
+
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `an infra block keeps its label and annotations when a reopen of it arrives, %s`
 
 ### AC-2: 別々の宣言は、ぶつかる子だけが報告され、ほかは合わさる
 
@@ -70,6 +74,12 @@ type: feature
 - [ ] AT-10: 別のファイルを挟む形を含めて無作為に作った 3 つの import でも、全部の順序で AT-9 と同じことが成り立つ
 
   > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `nothing is lost, doubled, or decided by the order`
+
+- [ ] AT-11: ファイルを import しても、そのファイルの解決結果は変わらない。補完した `service` に path で足した部分は、`service` の定義にも、同じ定義を使うほかの `system` にも現れない
+
+  > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `no imported file is written into, also where services are completed (TPL-3847)`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a part added to a completed service stays out of its definition (TPL-3847)`
 
 ## 手動確認
 

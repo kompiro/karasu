@@ -14,6 +14,10 @@ import { topLevelHomes } from "./merge-identity";
 //              collides, nor, where nothing does, the nodes and the diagnostics
 //   doubled    one declaration is at one place once
 //
+// And one that holds for every import: what a file was resolved to stays as it
+// is, whoever imports it later (TPL-3847). A merge that writes into it breaks
+// `leaked`.
+//
 // `KNOWN_GAPS` lists the pairs that break one of them, with the Issue that
 // covers it. A pair listed there has to still break it, so the entry goes when
 // the fix lands.
@@ -27,13 +31,15 @@ type Files = Record<string, string>;
 interface Outcome {
   /** `path kind`, one entry per node, so two nodes at one path count twice. */
   nodes: string[];
-  /** Nodes without children as `path @file:line`: told apart by declaration. */
+  /** Edges, and nodes without children, as `path @file:line`: told apart by declaration. */
   leaves: Set<string>;
   /** Declarations that are at one path more than once. */
   doubled: string[];
   /** `code id`, once each. */
   diagnostics: string[];
   collides: boolean;
+  /** The imported files whose own model this import changed. */
+  leaked: string[];
 }
 
 const COLLISIONS = new Set(["duplicate-node-in-system", "duplicate-node-id-parent"]);
@@ -55,10 +61,43 @@ function walk(file: KrsFile, visit: (path: string[], node: KrsNode) => void): vo
   for (const roots of topLevelHomes(file).values()) for (const root of roots) down(root, []);
 }
 
-async function resolve(files: Files): Promise<Outcome> {
+/** Every node with what it says of itself, to tell whether a model was written into. */
+function fingerprint(file: KrsFile): string {
+  const lines: string[] = [];
+  walk(file, (path, node) => {
+    const { label, tags, annotations, edges, boundaries, facets, loc } = node;
+    const says = [label, tags, annotations, edges.length, boundaries?.map((b) => b.id), facets];
+    lines.push(`${path.join(".")} @${loc.file}:${loc.start.line} ${JSON.stringify(says)}`);
+  });
+  return lines.join("\n");
+}
+
+async function resolveEntry(files: Files, entry: string) {
   const fs = new InMemoryFileSystemProvider();
   for (const [name, source] of Object.entries(files)) await fs.writeFile(`/p/${name}`, source);
-  const { krsFile, diagnostics } = await new ImportResolver(fs).resolve("/p/index.krs");
+  const merging = new ImportResolver(fs);
+  return { ...(await merging.resolve(`/p/${entry}`)), cache: merging["resolvedCache"] };
+}
+
+/** What each file resolves to as the entry, kept per set of sources: few are distinct. */
+const resolvedAlone = new Map<string, Promise<string>>();
+
+function alone(files: Files, entry: string): Promise<string> {
+  const { "index.krs": _index, ...imported } = files;
+  const key = `${entry}\n${JSON.stringify(imported)}`;
+  const known =
+    resolvedAlone.get(key) ?? resolveEntry(imported, entry).then((r) => fingerprint(r.krsFile));
+  resolvedAlone.set(key, known);
+  return known;
+}
+
+async function resolve(files: Files): Promise<Outcome> {
+  const { krsFile, diagnostics, cache } = await resolveEntry(files, "index.krs");
+  const leaked: string[] = [];
+  for (const [path, file] of cache) {
+    const name = path.replace("/p/", "");
+    if (name !== "index.krs" && fingerprint(file) !== (await alone(files, name))) leaked.push(name);
+  }
   const nodes: string[] = [];
   const declarations: string[] = [];
   const leaves = new Set<string>();
@@ -67,6 +106,12 @@ async function resolve(files: Files): Promise<Outcome> {
     nodes.push(`${path.join(".")} ${node.kind}`);
     declarations.push(at);
     if (node.children.length === 0) leaves.add(at);
+    for (const { from, to, loc } of node.edges) {
+      const edge = `${path.join(".")} @${loc.file}:${loc.start.line} ${from}->${to}`;
+      nodes.push(`${path.join(".")} ${from}->${to}`);
+      declarations.push(edge);
+      leaves.add(edge);
+    }
   });
   return {
     nodes: nodes.sort(),
@@ -74,6 +119,7 @@ async function resolve(files: Files): Promise<Outcome> {
     doubled: declarations.filter((d, i) => declarations.indexOf(d) !== i),
     diagnostics: [...new Set(diagnostics.map((d) => `${d.code} ${subject(d)}`))].sort(),
     collides: diagnostics.some((d) => COLLISIONS.has(d.code)),
+    leaked,
   };
 }
 
@@ -90,7 +136,10 @@ function lost(arrived: Iterable<string>, merged: Outcome): string[] {
   return [...arrived].filter(
     (leaf) =>
       !merged.leaves.has(leaf) &&
-      !(leaf.includes("@/p/empty") && merged.nodes.includes(`${leaf.split(" ")[0]} service`)) &&
+      !(
+        /@\/p\/(empty|index)[^>]*$/.test(leaf) &&
+        merged.nodes.includes(`${leaf.split(" ")[0]} service`)
+      ) &&
       !leaf
         .split(" ")[0]
         .split(".")
@@ -98,7 +147,7 @@ function lost(arrived: Iterable<string>, merged: Outcome): string[] {
   );
 }
 
-type Broken = "lost" | "order" | "doubled";
+type Broken = "lost" | "order" | "doubled" | "leaked";
 
 /** Which of the three `statements` break, over every order in `orders`. */
 async function check(
@@ -113,8 +162,8 @@ async function check(
     ...files,
     "index.krs": lines.join("\n") + "\n".repeat(statements.length - lines.length) + own,
   });
-  const alone = await Promise.all(statements.map((s) => resolve(index([s]))));
-  const arrived = new Set(alone.flatMap((o) => [...o.leaves]));
+  const each = await Promise.all(statements.map((s) => resolve(index([s]))));
+  const arrived = new Set(each.flatMap((o) => [...o.leaves]));
   const outcomes = await Promise.all(
     orders.map((order) => resolve(index(order.map((i) => statements[i])))),
   );
@@ -122,6 +171,7 @@ async function check(
   for (const outcome of outcomes) {
     if (lost(arrived, outcome).length > 0) broken.add("lost");
     if (outcome.doubled.length > 0) broken.add("doubled");
+    if (outcome.leaked.length > 0) broken.add("leaked");
     const same = outcome.collides
       ? outcomes[0].collides
       : !outcomes[0].collides &&
@@ -145,15 +195,18 @@ const LIBS: Files = {
       usecase Cancel {}
     }
     domain Catalog {}
+    Api -> Mail "sends a"
   }
   database DB {
     table users {}
     table items {}
+    items -> users
   }
 }
 service Top {
   domain Pay {}
   domain Bill {}
+  Top -> Bank "pays a"
 }
 domain Dom {
   usecase Run {}
@@ -170,15 +223,18 @@ database Infra {
       usecase Refund {}
     }
     domain Stock {}
+    Api -> Queue "sends b"
   }
   database DB {
     table users {}
     table carts {}
+    carts -> users
   }
 }
 service Top {
   domain Pay {}
   domain Tax {}
+  Top -> Office "pays b"
 }
 domain Dom {
   usecase Run {}
@@ -239,10 +295,18 @@ const BOTH_ORDERS = [
   [1, 0],
 ];
 
+/** Entries that already hold the ids the files declare, as the diagram's own author writes them. */
+const ENTRIES: Record<string, string> = {
+  "names Top": `\nservice Top {}\n`,
+  "names Top in S": `\nsystem S {\n  service Top {}\n}\nsystem T {\n  service Top {}\n}\n`,
+  "has its own": `\nsystem S {\n  service Api {\n    domain Mine {}\n  }\n}\nservice Top {\n  domain Own {}\n}\n`,
+};
+
 interface Row {
   name: string;
   statements: string[];
   files: Files;
+  own?: string;
 }
 
 function rows(): Row[] {
@@ -265,6 +329,18 @@ function rows(): Row[] {
       });
     }
   }
+  // The same with a service that has nothing in it, and a part the other file gives it.
+  for (const one of ["*", "S", "S.Api", "Top"]) {
+    for (const two of ["*", "S", "Top"]) {
+      for (const part of ["S.Api.Stock", "Top.Tax"]) {
+        out.push({
+          name: `empty:${one} + (empty:${two} with b:${part})`,
+          statements: [statement(one, "empty"), `import "./barrel.krs"`],
+          files: { ...LIBS, "barrel.krs": `${statement(two, "empty")}\n${statement(part, "b")}\n` },
+        });
+      }
+    }
+  }
   // Two declarations.
   for (const one of formsOf("a")) {
     for (const two of formsOf("b")) {
@@ -281,6 +357,25 @@ function rows(): Row[] {
           statements: [statement(one, "a"), statement(two, other)],
           files: LIBS,
         });
+      }
+    }
+  }
+  for (const [entry, own] of Object.entries(ENTRIES)) {
+    const forms = entry === "has its own" ? ["*", "S", "S.Api", "S.Api.Order.Place"] : ["*"];
+    const top = [...forms, "Top", "Top.Pay", "Top.Bill"];
+    for (const one of top) {
+      for (const two of top) {
+        for (const lib of ["a", "b"]) {
+          const second = two === "Top.Bill" && lib === "b" ? "Top.Tax" : two;
+          const other =
+            second === "S.Api.Order.Place" && lib === "b" ? "S.Api.Order.Refund" : second;
+          out.push({
+            name: `${entry}: a:${one} + ${lib}:${other}`,
+            statements: [statement(one, "a"), statement(other, lib)],
+            files: LIBS,
+            own,
+          });
+        }
       }
     }
   }
@@ -396,6 +491,27 @@ const KNOWN_GAPS: {
       ],
     ],
   },
+  {
+    issue: "#4045",
+    broken: ["doubled", "order"],
+    second: "a",
+    pairs: [
+      [
+        ["names Top: a:*", "names Top: a:Top"],
+        ["Top.Pay", "Top.Bill"],
+      ],
+      [
+        ["names Top: a:Top.Pay", "names Top: a:Top.Bill"],
+        ["*", "Top"],
+      ],
+    ],
+  },
+  {
+    issue: "#4044",
+    broken: ["lost", "order"],
+    second: "b",
+    pairs: [[["names Top in S: a:Top"], ["Top"]]],
+  },
 ];
 
 const GAP_BY_ROW = new Map<string, { issue: string; broken: Broken[] }>(
@@ -427,13 +543,13 @@ describe("every pair of import forms, in both orders (TPL-4048)", () => {
   });
 
   it.each(all.filter((r) => !GAP_BY_ROW.has(r.name)))("$name", async (row) => {
-    expect(await check(row.files, OWN, row.statements, BOTH_ORDERS)).toEqual([]);
+    expect(await check(row.files, row.own ?? OWN, row.statements, BOTH_ORDERS)).toEqual([]);
   });
 
   it.each(all.filter((r) => GAP_BY_ROW.has(r.name)))(
     "$name still breaks (known gap, remove from KNOWN_GAPS when fixed)",
     async (row) => {
-      expect(await check(row.files, OWN, row.statements, BOTH_ORDERS)).toEqual(
+      expect(await check(row.files, row.own ?? OWN, row.statements, BOTH_ORDERS)).toEqual(
         GAP_BY_ROW.get(row.name)?.broken,
       );
     },
@@ -466,9 +582,11 @@ const ALL_ORDERS = [
  * Two declaring files, two barrels that each import parts of them, and three
  * import statements for the entry. The declaring files share the ids of the
  * blocks and name their own parts apart, so a path only ever names something
- * one file declares: naming what another file declares too is #4044.
+ * one file declares: naming what another file declares too is #4044. With
+ * `topInSystem` the system has a service `Top` as well, which completing it with
+ * the top-level one replaces (#4045).
  */
-function generate(next: () => number): { files: Files; statements: string[] } {
+function generate(next: () => number, topInSystem = false): { files: Files; statements: string[] } {
   const chance = (p: number) => next() < p;
   const pick = <T>(items: readonly T[]): T => items[Math.floor(next() * items.length)];
   const files: Files = {};
@@ -482,6 +600,7 @@ function generate(next: () => number): { files: Files; statements: string[] } {
     const some = (parts: (() => string)[]) => parts.map((p) => (chance(0.7) ? p() : "")).join("");
     files[`${file}.krs`] = [
       `system S {\n`,
+      topInSystem ? `service Top {\n${part(`S.Top.E${n}`, `domain E${n} {}\n`)}}\n` : "",
       some([
         () =>
           `service Api {\n${part(`S.Api.A${n}`, `domain A${n} {}\n`)}${some([
@@ -533,5 +652,19 @@ describe("three imports in every order, generated (TPL-4048)", () => {
     // Both halves of the rule are exercised: models that fit, and that collide.
     expect(colliding).toBeGreaterThan(25);
     expect(colliding).toBeLessThan(models.length / 2);
+  });
+
+  it("no imported file is written into, also where services are completed (TPL-3847)", async () => {
+    const next = random(3847);
+    const leaks: unknown[] = [];
+    for (let i = 0; i < 1000; i++) {
+      const { files, statements } = generate(next, true);
+      const { leaked } = await resolve({
+        ...files,
+        "index.krs": statements.join("\n") + ENTRIES["names Top in S"],
+      });
+      if (leaked.length > 0) leaks.push({ leaked, files, statements });
+    }
+    expect(leaks).toEqual([]);
   });
 });

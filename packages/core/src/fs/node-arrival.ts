@@ -4,6 +4,7 @@ import { BlockOwnership } from "./block-ownership.js";
 import { INFRA_UNION_FIELDS, type InfraUnionField, unionFacets } from "./infra-merge.js";
 import { isSameEdge, topLevelHomes } from "./merge-identity.js";
 import type { PropertyReconciler } from "./property-reconcile.js";
+import { TopLevelIndex } from "./top-level-index.js";
 
 /**
  * Puts an imported node where it belongs in a file's merged model, and decides
@@ -28,8 +29,7 @@ import type { PropertyReconciler } from "./property-reconcile.js";
  */
 export class NodeArrival {
   private readonly blocks: BlockOwnership;
-  /** What each top-level list already took in: a node, or a path's root with its target. */
-  private landed = new WeakMap<readonly KrsNode[], WeakMap<KrsNode, WeakSet<KrsNode>>>();
+  private indexes = new WeakMap<readonly KrsNode[], TopLevelIndex>();
 
   /** `inherit` carries what the resolver records per node over to a copy of it. */
   constructor(
@@ -66,10 +66,13 @@ export class NodeArrival {
 
   /** Adds a top-level service / client / domain, or merges it into the node it belongs to. */
   landTopLevel<T extends KrsNode>(owner: KrsFile, list: T[], incoming: T): void {
-    if (!this.isFirstArrival(list, incoming, incoming)) return;
-    const held = this.blocks.findSameTopLevel(list, incoming);
-    if (held && this.fold(owner, list, held, incoming)) return;
-    list.push(incoming);
+    const index = this.indexOf(list);
+    const position = index.findWhole(incoming);
+    if (position !== undefined && this.fold(owner, list, list[position], incoming)) {
+      index.add(position, incoming);
+    } else {
+      list.push(incoming);
+    }
   }
 
   /** Adds a top-level `database` / `queue` / `storage`, reopening the same-id one (S4.5). */
@@ -89,13 +92,20 @@ export class NodeArrival {
     const home = topLevelHomes(owner).get(root.kind);
     if (home === undefined) return;
 
-    const standsBeside = root.kind !== "system" && !isInfra(root);
-    if (standsBeside && !this.isFirstArrival(home, root, leaf)) return;
-    const held = standsBeside
-      ? (this.blocks.findSameTopLevel(home, root) ??
-        (root.kind === "service" ? this.blocks.findUntouchedBodiless(home, root.id) : undefined))
-      : home.find((n) => n.id === root.id);
-    let parent = this.enter(owner, home, held, root);
+    let parent: KrsNode;
+    if (root.kind === "system" || isInfra(root)) {
+      parent = this.enter(
+        owner,
+        home,
+        home.find((n) => n.id === root.id),
+        root,
+      );
+    } else {
+      const index = this.indexOf(home);
+      const position = index.findPlace(root);
+      parent = this.enter(owner, home, position === undefined ? undefined : home[position], root);
+      if (position !== undefined) index.add(position, root);
+    }
     for (const ancestor of chain.slice(1, -1)) {
       const there = parent.children.find((c) => c.id === ancestor.id);
       parent = this.enter(owner, parent.children, there, ancestor);
@@ -105,14 +115,10 @@ export class NodeArrival {
     else this.landNamedChild(owner, parent, leaf);
   }
 
-  private isFirstArrival(list: readonly KrsNode[], root: KrsNode, node: KrsNode): boolean {
-    const byRoot = this.landed.get(list) ?? new WeakMap<KrsNode, WeakSet<KrsNode>>();
-    this.landed.set(list, byRoot);
-    const nodes = byRoot.get(root) ?? new WeakSet<KrsNode>();
-    byRoot.set(root, nodes);
-    if (nodes.has(node)) return false;
-    nodes.add(node);
-    return true;
+  private indexOf(list: readonly KrsNode[]): TopLevelIndex {
+    const index = this.indexes.get(list) ?? new TopLevelIndex(this.blocks, list);
+    this.indexes.set(list, index);
+    return index;
   }
 
   // ─── Under a system ───────────────────────────────────────────────────────
@@ -156,7 +162,7 @@ export class NodeArrival {
       tags: named.tags.length > 0 ? named.tags : definition.tags,
       annotations: named.annotations.length > 0 ? named.annotations : definition.annotations,
     } as KrsNode;
-    this.blocks.recordCompletion(owner, completed, named, definition);
+    this.blocks.recordCompletion(completed, named, definition);
     system.children[position] = completed;
     return true;
   }
@@ -171,7 +177,7 @@ export class NodeArrival {
   private fold<T extends KrsNode>(owner: KrsFile, list: T[], held: T, incoming: T): boolean {
     if (this.blocks.includes(held, incoming)) return true;
     if (held.kind !== incoming.kind) return false;
-    if (this.blocks.includes(incoming, held)) {
+    if (this.blocks.isCopyOf(incoming, held)) {
       list[list.indexOf(held)] = incoming;
       return true;
     }
@@ -231,8 +237,9 @@ export class NodeArrival {
    * The block a path import goes through, writable: `held`, the one `list`
    * already has at that id, or a new place. An infra block is a declaration
    * rather than a place (S4.5, #3967): it brings its facets, and meeting another
-   * declaration's block is a redeclaration. What the path does not name — the
-   * declaration's other children, its edges and boundaries — stays out.
+   * declaration's block is a redeclaration. The declaration's other children and
+   * its edges, which the path does not name, stay out; its boundaries come with
+   * a new place only (#4070).
    */
   private enter(
     owner: KrsFile,

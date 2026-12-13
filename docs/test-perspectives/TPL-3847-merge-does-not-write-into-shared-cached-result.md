@@ -36,6 +36,7 @@ scope:
 
 - **選んでいないノードが混ざる。** entry は `shared.krs` の `S` だけを import したのに、別のファイルが `S` に足した子・エッジ・facet まで描かれる。診断は出ない（#3847）
 - **ブロックはコピーしたが、それを入れるリストが共有のまま。** infra block のコピーを、キャッシュされた system の `children` に置いていた。コピーは正しくても、差し替えた先が共有なので漏れる（#3848 のレビュー）
+- **作り直したブロックが、元の配列をそのまま持っている。** `{ ...definition }` は新しいブロックでも、`children` は定義のファイルの配列である。これを「自分が作った」と記録すると、次の書き込みが定義に漏れる（#4048 のスライス A のレビュー）
 - **コピーの合流が誤報になる。** 2 つのファイルがそれぞれ同じ system を再オープンし、両方が entry に届くと、同じ service が `duplicate-node-in-system` になる。共有インスタンスに書いていた間は同一インスタンスなので黙って dedup されていた
 - **合流で片方の追加分が黙って消える。** 「すでに同じ id がある」で読み飛ばすと、もう一方のコピーだけが持つ子が失われる。子孫のどこかが本当に衝突しているのに、それを報告せずに残りだけ合流させても、同じことが起きる（#3848 のレビュー）
 
@@ -57,7 +58,9 @@ scope:
 ## 関連テスト
 
 - `packages/core/src/fs/import-resolver.test.ts` の "reopening an imported system writes into this file's own copy (#3847)"：system に書き込む経路（named / whole-file の再オープン、子の named import、path import、service の補完）と、path import が通る `service` / `domain` / トップレベルの service で漏れないこと、infra block が 3 つの経路で漏れないこと、2 つのファイルのコピーが両方の import 順で 1 つに揃うこと、別の宣言は子孫の階層の衝突も含めて重複のままであることを固定する
+- 同ファイルの "a part added to a completed service stays out of its definition (TPL-3847)"：補完した `service` に path import が足した子が、定義に漏れないこと
 - 同ファイルの "leaves another importer's view of a named-imported system's infra block alone" と "leaves a stub another file's merge made alone when this file reopens it"：named import した system の infra block と、別のファイルが作ったスタブ
+- `packages/core/src/fs/import-arrival.test.ts`：import の組み合わせと無作為に作ったモデルの全部で、import されたファイルの解決結果が、そのファイルを単独で解決した結果と同じままであること
 
 ## 派生元 spec
 

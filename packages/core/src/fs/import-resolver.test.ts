@@ -4137,12 +4137,14 @@ facet pii {
       ["the barrel first", (lines: string) => lines],
       ["the service first", reversed],
     ])("keeps what a barrel added of the same service, %s (#4030)", async (_n, as) => {
-      const { krsFile, parts } = await project({
+      const { krsFile, parts, codes } = await project({
         "index.krs": as(`import "./barrel.krs"\nimport { Api } from "./base.krs"\n`),
-        "barrel.krs": `import { Api } from "./base.krs"\nimport { Api.Order.Place } from "./base.krs"\n`,
-        "base.krs": `service Api {\n  domain Order {\n    usecase Place {}\n  }\n}\n`,
+        "barrel.krs": `import { Api } from "./base.krs"\nimport { Api.Stock } from "./more.krs"\n`,
+        "base.krs": `service Api {}\n`,
+        "more.krs": `service Api {\n  domain Stock {}\n}\n`,
       });
-      expect(parts(krsFile.services)).toEqual(["Api: Order"]);
+      expect(parts(krsFile.services)).toEqual(["Api: Stock"]);
+      expect(codes).toEqual([]);
     });
 
     it.each([
@@ -4197,6 +4199,53 @@ facet pii {
       });
       expect(parts(s ? krsFile.systems[0].children : krsFile.databases)).toEqual(["DB: A B"]);
       expect(codes).toEqual([]);
+    });
+
+    // S4.5: what a block says of itself is the first declaration's, also when
+    // the file that brings the second one had put the two together already.
+    it.each([
+      ["top-level", "", ""],
+      ["in a system", "system S {\n", "}\n"],
+    ])(
+      "an infra block keeps its label and annotations when a reopen of it arrives, %s",
+      async (_n, open, close) => {
+        const { krsFile, parts } = await project({
+          "index.krs": `import "./infra.krs"\nimport "./x.krs"\n`,
+          "infra.krs": `${open}database DB {\n  label "Orders DB"\n  table a {}\n}\n${close}`,
+          "x.krs": `import "./infra.krs"\n${open}database DB @deprecated {\n  label "X copy"\n  table x {}\n}\n${close}`,
+        });
+        const [db] = open ? krsFile.systems[0].children : krsFile.databases;
+        expect(parts([db])).toEqual(["DB: a x"]);
+        expect(db).toMatchObject({ label: "Orders DB", annotations: [] });
+      },
+    );
+
+    it("a part added to a completed service stays out of its definition (TPL-3847)", async () => {
+      const { krsFile, parts } = await project({
+        "index.krs": `import { Api } from "./def.krs"\nimport { S.Api.Extra } from "./o.krs"\nsystem S {\n  service Api {}\n}\nsystem T {\n  service Api {}\n}\n`,
+        "def.krs": `service Api {\n  domain Order {}\n}\n`,
+        "o.krs": `system S {\n  service Api {\n    domain Extra {}\n  }\n}\n`,
+      });
+      expect(krsFile.systems.map((s) => parts(s.children))).toEqual([
+        ["Api: Order Extra"],
+        ["Api: Order"],
+      ]);
+    });
+
+    // About 0.3 s. Looking through the whole list for every service takes it past
+    // the default timeout.
+    it("many files re-exporting many services of one id resolve in time", async () => {
+      const count = 600;
+      const each = (line: (i: number) => string) =>
+        Array.from({ length: count }, (_, i) => line(i)).join("");
+      const files: Record<string, string> = {
+        "lib.krs": each((i) => `service A { domain D${i} {} }\n`),
+        "parts.krs": each((i) => `import { A.D${i} } from "./lib.krs"\n`),
+        "index.krs": each((i) => `import "./x${i}.krs"\n`),
+      };
+      for (let i = 0; i < count; i++) files[`x${i}.krs`] = `import "./parts.krs"\n`;
+      const { krsFile } = await project(files);
+      expect(krsFile.services).toHaveLength(count);
     });
 
     // Filling a place writes into this file's own block, like every other merge.

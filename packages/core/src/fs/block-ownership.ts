@@ -28,7 +28,12 @@ export class BlockOwnership {
   private copyOf = new WeakMap<KrsNode, KrsNode>();
   /** `null` for a place. */
   private bodies = new WeakMap<KrsNode, KrsNode | null>();
-  private standings = new WeakMap<KrsNode, Set<KrsNode>>();
+  /**
+   * Absent where the block stands for its body alone. One set serves every copy
+   * of a block: {@link standFor} takes a set of its own before it adds to it.
+   */
+  private standings = new WeakMap<KrsNode, ReadonlySet<KrsNode>>();
+  private ownStandings = new WeakMap<KrsNode, Set<KrsNode>>();
   /** A completed service: the declaration first completed, never an earlier completion of it. */
   private completes = new WeakMap<KrsNode, KrsNode>();
   /** The blocks already merged into each block, so one arriving again costs nothing. */
@@ -45,15 +50,30 @@ export class BlockOwnership {
     return body === null ? undefined : (body ?? node);
   }
 
-  private standingOf(node: KrsNode): ReadonlySet<KrsNode> {
-    return this.standings.get(node) ?? new Set([node]);
+  /** Every declaration `node` stands for. */
+  declarationsOf(node: KrsNode): Iterable<KrsNode> {
+    return this.standings.get(node) ?? [this.bodyOf(node) ?? node];
+  }
+
+  private standsFor(node: KrsNode, declaration: KrsNode): boolean {
+    const standing = this.standings.get(node);
+    return standing ? standing.has(declaration) : (this.bodyOf(node) ?? node) === declaration;
+  }
+
+  /** `node`, whose body is recorded, stands for what `source` does. */
+  private inheritStanding(node: KrsNode, source: KrsNode): void {
+    const standing = this.standings.get(source);
+    if (standing) this.standings.set(node, standing);
+    else if (this.bodyOf(node) !== this.bodyOf(source)) {
+      this.standings.set(node, new Set(this.declarationsOf(source)));
+    }
   }
 
   /** `place` was made by `owner`'s merge, from `declaration`, to put a node under it. */
   recordPlace(owner: KrsFile, place: KrsNode, declaration: KrsNode): void {
     this.ownerOf.set(place, owner);
     this.bodies.set(place, null);
-    this.standings.set(place, new Set(this.standingOf(declaration)));
+    this.inheritStanding(place, declaration);
     this.onCopy(place, declaration);
   }
 
@@ -62,15 +82,17 @@ export class BlockOwnership {
    * `definition`. What `held` had is replaced, so only the declaration first
    * completed is kept, and only to tell two versions of one service apart.
    *
+   * `completed` holds the definition's own arrays, so `owner` does not own it:
+   * the first write has to copy it like any other block of another file.
+   *
    * Nothing links to the completion it replaces: one import statement can name
    * a service any number of times, and a chain would keep every one of them.
    */
-  recordCompletion(owner: KrsFile, completed: KrsNode, held: KrsNode, definition: KrsNode): void {
-    this.ownerOf.set(completed, owner);
+  recordCompletion(completed: KrsNode, held: KrsNode, definition: KrsNode): void {
     this.bodies.set(completed, this.bodyOf(definition) ?? null);
-    this.standings.set(completed, new Set(this.standingOf(definition)));
+    this.copyOf.set(completed, definition);
+    this.inheritStanding(completed, definition);
     this.completes.set(completed, this.lineageOf(held));
-    this.markMerged(completed, definition);
     this.onCopy(completed, definition);
   }
 
@@ -102,7 +124,7 @@ export class BlockOwnership {
   private replace<T extends KrsNode>(owner: KrsFile, list: T[], block: T, by: T): void {
     this.ownerOf.set(by, owner);
     this.copyOf.set(by, block);
-    this.standings.set(by, new Set(this.standingOf(block)));
+    this.inheritStanding(by, block);
     const completes = this.completes.get(block);
     if (completes) this.completes.set(by, completes);
     list[list.indexOf(block)] = by;
@@ -110,9 +132,14 @@ export class BlockOwnership {
 
   /** `block`, writable, now also stands for what `other` stands for. */
   standFor(block: KrsNode, other: KrsNode): void {
-    const standing = this.standings.get(block) ?? new Set([block]);
-    for (const declaration of this.standingOf(other)) standing.add(declaration);
-    this.standings.set(block, standing);
+    if (this.standings.has(block) && this.standings.get(block) === this.standings.get(other))
+      return;
+    for (const declaration of this.declarationsOf(other)) {
+      if (this.standsFor(block, declaration)) continue;
+      const standing = this.ownStandings.get(block) ?? new Set(this.declarationsOf(block));
+      this.ownStandings.set(block, standing);
+      this.standings.set(block, standing.add(declaration));
+    }
   }
 
   /** `incoming` was merged into `block`, writable, or reported where it could not be. */
@@ -130,6 +157,18 @@ export class BlockOwnership {
   includes(block: KrsNode, other: KrsNode): boolean {
     for (let n: KrsNode | undefined = block; n !== undefined; n = this.copyOf.get(n)) {
       if (n === other || this.merged.get(n)?.has(other)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Whether `block` is `other` or a copy of it (of a copy…), so it can take
+   * `other`'s position. One that only had `other` merged in cannot: it has the
+   * label and the tags of another declaration.
+   */
+  isCopyOf(block: KrsNode, other: KrsNode): boolean {
+    for (let n: KrsNode | undefined = block; n !== undefined; n = this.copyOf.get(n)) {
+      if (n === other) return true;
     }
     return false;
   }
@@ -159,14 +198,18 @@ export class BlockOwnership {
     return (
       node.kind === other.kind &&
       isBodiless(body) &&
-      (this.completes.get(other) === body || this.standingOf(other).has(body))
+      (this.completes.get(other) === body || this.standsFor(other, body))
     );
   }
 
   /** Whether some declaration is behind both, so meeting is not a redeclaration. */
   shareDeclaration(a: KrsNode, b: KrsNode): boolean {
-    const [inA, inB] = [this.standingOf(a), this.standingOf(b)];
-    return [...inA].some((declaration) => inB.has(declaration));
+    const sizeOf = (node: KrsNode) => this.standings.get(node)?.size ?? 1;
+    const [few, many] = sizeOf(a) <= sizeOf(b) ? [a, b] : [b, a];
+    for (const declaration of this.declarationsOf(few)) {
+      if (this.standsFor(many, declaration)) return true;
+    }
+    return false;
   }
 
   /**
@@ -179,48 +222,6 @@ export class BlockOwnership {
 
   private lineageOf(node: KrsNode): KrsNode {
     return this.completes.get(node) ?? this.bodyOf(node) ?? node;
-  }
-
-  /**
-   * The top-level node of `list` that `incoming` belongs to: the one with the
-   * body of the same declaration, or a place for it. Top-level nodes of two
-   * declarations may stand side by side under one id, so another declaration's
-   * body is never chosen; nor is one that only shares a service without content.
-   */
-  findSameTopLevel<T extends KrsNode>(list: readonly T[], incoming: T): T | undefined {
-    const sameId = list.filter((node) => node.id === incoming.id);
-    const body = this.contentOf(incoming);
-    const declared = this.contentDeclarationsOf(incoming);
-    return (
-      sameId.find((node) => {
-        const held = this.contentOf(node);
-        return held !== undefined && (body === undefined ? declared.has(held) : body === held);
-      }) ??
-      sameId.find(
-        (node) =>
-          this.contentOf(node) === undefined &&
-          [...this.contentDeclarationsOf(node)].some((d) => declared.has(d)),
-      )
-    );
-  }
-
-  /** The service of `list` with `id` that only declarations without content have reached. */
-  findUntouchedBodiless<T extends KrsNode>(list: readonly T[], id: string): T | undefined {
-    return list.find(
-      (node) =>
-        node.id === id &&
-        this.bodyOf(node) !== undefined &&
-        this.contentDeclarationsOf(node).size === 0,
-    );
-  }
-
-  private contentOf(node: KrsNode): KrsNode | undefined {
-    const body = this.bodyOf(node);
-    return body === undefined || isBodiless(body) ? undefined : body;
-  }
-
-  private contentDeclarationsOf(node: KrsNode): Set<KrsNode> {
-    return new Set([...this.standingOf(node)].filter((declaration) => !isBodiless(declaration)));
   }
 
   /**
@@ -262,7 +263,7 @@ export class BlockOwnership {
  * elsewhere" (ADR-412). Asked of a declaration, never of a merged node: what a
  * path import added under a service is not its content.
  */
-function isBodiless(declaration: KrsNode): boolean {
+export function isBodiless(declaration: KrsNode): boolean {
   return (
     declaration.kind === "service" &&
     declaration.children.length === 0 &&
