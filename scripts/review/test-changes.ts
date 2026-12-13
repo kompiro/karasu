@@ -68,6 +68,36 @@ export function reasonLine(body: string, label: "No test" | "Test change"): stri
 }
 
 /**
+ * The text of a rendered body where GitHub reads references: not in code, nor in
+ * a link the author wrote. A line break and GitHub's own marks on a reference
+ * keep the words around them together; any other tag leaves `<>` between them.
+ */
+function linkableText(html: string): string {
+  let text = "";
+  /** The open elements whose text does not count, innermost last. */
+  const skipped: string[] = [];
+  for (const part of html.split(/(<(?:[^<>"]|"[^"]*")*>)/)) {
+    const tag = /^<(\/?)(\w+)/.exec(part);
+    if (tag === null) {
+      if (skipped.length === 0) text += part;
+      continue;
+    }
+    const closing = tag[1] === "/";
+    const name = tag[2];
+    const issueLink = part.startsWith('<a class="issue-link');
+    if (closing) {
+      if (skipped.at(-1) === name) skipped.pop();
+    } else if (name === "pre" || name === "code" || (name === "a" && !issueLink)) {
+      skipped.push(name);
+    }
+    if (name === "br") text += "\n";
+    // `</span>` ends the keyword GitHub marks on a PR into the default branch.
+    else if (!issueLink && !(closing && name === "span")) text += "<>";
+  }
+  return text;
+}
+
+/**
  * The Issues of this repository a body closes with a GitHub keyword
  * (`Closes #12`, `fixes: kompiro/karasu#12`). A stacked PR whose base is not
  * the default branch has no `closingIssuesReferences`, so the body is read too.
@@ -78,23 +108,11 @@ export function reasonLine(body: string, label: "No test" | "Test change"): stri
  * is still returned and the check can report it.
  */
 export function closedIssueNumbers(bodyHtml: string, repo: string): number[] {
-  // Only a line break and GitHub's own marks may stand between a keyword and its
-  // number. Anything else leaves `<>`, so the words around it do not join.
-  const text = bodyHtml
-    .replace(/<(pre|code)\b[\s\S]*?<\/\1>/g, "<>")
-    // A link the author wrote, its text included: GitHub makes no reference inside one.
-    .replace(/<a\b(?! class="issue-link\b)(?:[^<>"]|"[^"]*")*>[\s\S]*?<\/a>/g, "<>")
-    .replace(/<(?:[^<>"]|"[^"]*")*>/g, (tag) => {
-      if (tag.startsWith("<br")) return "\n";
-      return tag === "</span>" || /^<(?:a|span) class="issue-(?:link|keyword)\b/.test(tag)
-        ? ""
-        : "<>";
-    });
   const re = new RegExp(
     `\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(?:${repo.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")})?#(\\d+)\\b`,
     "gi",
   );
-  return [...new Set([...text.matchAll(re)].map((m) => Number(m[1])))];
+  return [...new Set([...linkableText(bodyHtml).matchAll(re)].map((m) => Number(m[1])))];
 }
 
 // ---------------------------------------------------------------------------
