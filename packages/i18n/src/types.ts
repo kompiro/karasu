@@ -183,33 +183,6 @@ export type Translations = {
   "referencePanel.signpost.examples.label": string;
   "referencePanel.signpost.examples.ariaLabel": string;
 
-  // Preview toolbar — export controls
-  "preview.export.svg.label": string;
-  "preview.export.svg.ariaLabel": string;
-  "preview.export.options.ariaLabel": string;
-  "preview.export.drillDown.label": string;
-  "preview.export.allDiagrams.label": string;
-  "preview.export.drawio.label": string;
-  "preview.export.drawio.title": string;
-  "preview.export.drawio.failed": (params: { detail: string }) => string;
-
-  // Preview toolbar — view-state toggles and window-opening controls
-  "preview.orgTree.label": string;
-  "preview.orgTree.ariaLabel": string;
-  "preview.teamDependencies.label": string;
-  "preview.teamDependencies.ariaLabel": string;
-  "preview.entities.label": string;
-  "preview.entities.ariaLabel": string;
-  "preview.allLayers.label": string;
-  "preview.allLayers.ariaLabel": string;
-  "preview.openAllViews.label": string;
-  "preview.openAllViews.ariaLabel": string;
-  "preview.focus.label": string;
-  "preview.focus.ariaLabel": string;
-  "preview.focus.exit.label": string;
-  "preview.focus.exit.ariaLabel": string;
-  "preview.exportError.dismiss.label": string;
-  "preview.exportError.dismiss.ariaLabel": string;
   // Facet overview panel — derived "who belongs to facet X" (#2177)
   "facetOverview.title": string;
   "facetOverview.close": string;
@@ -219,49 +192,6 @@ export type Translations = {
   "facetOverview.noMembers": string;
   "facetOverview.undeclared": string;
   "facetOverview.highlightHint": string;
-
-  // Preview toolbar — Group by (system-view team grouping, #1858)
-  "preview.facets.label": string;
-  "preview.facets.active": (params: { count: number }) => string;
-  "preview.groupBy.label": string;
-  "preview.groupBy.none": string;
-  "preview.groupBy.team": string;
-  "preview.groupBy.boundary": string;
-  "preview.groupBy.collapseAll": string;
-  "preview.groupBy.expandAll": string;
-  "preview.expansion.overloadHint": string;
-
-  // Preview toolbar — Share (inline URL sharing, karasu-nest)
-  "preview.share.label": string;
-  "preview.share.ariaLabel": string;
-  "preview.share.dialog.title": string;
-  "preview.share.dialog.description": string;
-  "preview.share.dialog.privateLabel": string;
-  "preview.share.dialog.privateHint": string;
-  "preview.share.dialog.privateUrlAriaLabel": string;
-  "preview.share.dialog.unfurlLabel": string;
-  "preview.share.dialog.unfurlHint": string;
-  "preview.share.dialog.unfurlUrlAriaLabel": string;
-  "preview.share.dialog.hostedHint": (params: { host: string }) => string;
-  "preview.share.dialog.oversizeWarning": string;
-  "preview.share.dialog.includeTargetLabel": string;
-  "preview.share.dialog.includeTargetHint": string;
-  "preview.share.dialog.generating": string;
-  "preview.share.dialog.copy": string;
-  "preview.share.dialog.copied": string;
-  "preview.share.dialog.close": string;
-  "preview.share.restoreFailed": string;
-
-  // Preview toolbar — documentation links dropdown (in-app Reference + docs site)
-  "preview.docs.label": string;
-  "preview.docs.ariaLabel": string;
-  "preview.docs.reference.label": string;
-  "preview.docs.site.label": string;
-  "preview.docs.site.ariaLabel": string;
-
-  // The location prefix on a diagnostic / warning in the open document (#2715).
-  // A finding in another file is shown as `<path>:N` and needs no label.
-  "preview.location.line": (params: { line: number }) => string;
 
   // Warning messages (Phase D.1) — rendered in the WarningPanel.
   // One `message` key per WarningKind, plus optional `details` keys for

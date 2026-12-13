@@ -22,29 +22,38 @@ export async function expectInSharedContainer(page: Page, paneSelector: string):
 }
 
 /**
- * The diagram is intrinsically wider than the pane, and is drawn no wider than
- * the pane. Both halves are asserted: the first is what keeps the second from
- * being trivially true for a diagram that was small enough to fit anyway, so
- * the fixture the caller boots has to be wide on purpose.
+ * The diagram is intrinsically larger than the pane along `larger`, and is
+ * drawn inside the pane in both directions (#3883). Both halves are asserted:
+ * the first is what keeps the second from being trivially true for a diagram
+ * that was small enough to fit anyway, so the fixture the caller boots has to
+ * be wide, or tall, on purpose.
  */
-export async function expectFitsPane(page: Page, paneSelector: string): Promise<void> {
+export async function expectFitsPane(
+  page: Page,
+  paneSelector: string,
+  larger: "width" | "height" = "width",
+): Promise<void> {
   await expectInSharedContainer(page, paneSelector);
-  const { intrinsic, drawn, paneWidth } = await page.locator(paneSelector).evaluate((el) => {
-    const svg = el.querySelector(".preview-container svg") as SVGSVGElement;
-    const vb = svg.getAttribute("viewBox")?.split(/\s+/) ?? [];
+  const { intrinsic, drawn, pane } = await page.locator(paneSelector).evaluate((el) => {
+    const container = el.querySelector(".preview-container")!;
+    const svg = container.querySelector("svg")!;
+    const box = (b: DOMRect) => ({ left: b.left, top: b.top, width: b.width, height: b.height });
     return {
-      intrinsic: Number(vb[2] ?? 0),
-      drawn: svg.getBoundingClientRect().width,
-      paneWidth: el.getBoundingClientRect().width,
+      intrinsic: { width: svg.viewBox.baseVal.width, height: svg.viewBox.baseVal.height },
+      drawn: box(svg.getBoundingClientRect()),
+      pane: box(container.getBoundingClientRect()),
     };
   });
-  expect(intrinsic).toBeGreaterThan(paneWidth);
-  expect(drawn).toBeLessThanOrEqual(paneWidth + 1);
+  expect(intrinsic[larger]).toBeGreaterThan(pane[larger]);
+  expect(drawn.left).toBeGreaterThanOrEqual(pane.left - 1);
+  expect(drawn.top).toBeGreaterThanOrEqual(pane.top - 1);
+  expect(drawn.left + drawn.width).toBeLessThanOrEqual(pane.left + pane.width + 1);
+  expect(drawn.top + drawn.height).toBeLessThanOrEqual(pane.top + pane.height + 1);
 }
 
 /** The zoom/pan layer: the `<div>` inside `.preview-container` that carries `transform`. */
-function zoomLayer(page: Page, paneSelector: string) {
-  return page.locator(`${paneSelector} .preview-container > div`).first();
+export function zoomLayer(page: Page, paneSelector: string) {
+  return page.locator(`${paneSelector} .preview-zoom-layer`).first();
 }
 
 /** Wheel over the pane changes the zoom layer's transform. */
@@ -63,10 +72,6 @@ export async function expectWheelZooms(page: Page, paneSelector: string): Promis
 
 /**
  * A press that moves past `PreviewPane`'s click threshold pans the diagram.
- *
- * The move is stepped because the handler only follows the pointer once the
- * mousedown's `isDragging` state has rendered; a single jump can land before
- * that and move nothing.
  */
 export async function expectDragPans(page: Page, paneSelector: string): Promise<void> {
   const layer = zoomLayer(page, paneSelector);

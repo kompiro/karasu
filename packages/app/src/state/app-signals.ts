@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 /** What a part of the app is showing now, as a value: a reader that comes late still reads it. */
-export type ShowingSignal = "team-dependencies";
+export type ShowingSignal = "team-dependencies" | "focus-canvas";
 
 /** Something the visitor did once, recorded when it succeeded. */
 export type EventSignal = "share-opened" | "svg-exported";

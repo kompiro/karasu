@@ -21,17 +21,20 @@ export interface PreviewToolbarProps {
   drillDownAvailable: boolean;
   allViewsAvailable: boolean;
   shareAvailable: boolean;
+  fitAvailable: boolean;
   onExport: () => void;
   onExportDrillDown: () => void;
   onExportAllDiagrams: () => void;
   onExportDrawio: () => void;
   onOpenAllViews: () => void;
   onShare: () => void;
+  onFit: () => void;
 }
 
 /**
  * The controls that take the diagram somewhere else — files, links, docs — plus
- * the focus toggle (#2317).
+ * the two that change only how it is looked at: fit to screen (#3883) and the
+ * focus toggle (#2317).
  *
  * The controls that *change* the diagram live on `PreviewViewControls`, in the
  * drill-path row. Splitting them is what keeps this strip to a single row: with
@@ -47,12 +50,14 @@ export function PreviewToolbar({
   drillDownAvailable,
   allViewsAvailable,
   shareAvailable,
+  fitAvailable,
   onExport,
   onExportDrillDown,
   onExportAllDiagrams,
   onExportDrawio,
   onOpenAllViews,
   onShare,
+  onFit,
 }: PreviewToolbarProps) {
   const { activeView, previewFocused, onPreviewFocusToggle, onExportDrawio: drawio } = usePreview();
   const { t, locale } = useTranslation();
@@ -152,6 +157,14 @@ export function PreviewToolbar({
         </DropdownMenu>
       )}
 
+      <Button
+        variant="actionable"
+        onClick={onFit}
+        aria-label={t("preview.fit.ariaLabel")}
+        disabled={!fitAvailable}
+      >
+        {t("preview.fit.label")}
+      </Button>
       <Button
         variant="actionable"
         aria-pressed={previewFocused}

@@ -291,6 +291,38 @@ test.describe("AT-3563 Design a service split tour", () => {
   });
 });
 
+test.describe("AT-3563 the tour on a zoomed diagram (#3883)", () => {
+  test("Next shows the step's node to a visitor who zoomed in before it", async ({
+    page,
+    opfs,
+  }) => {
+    await opfs.reset({ showWelcome: true });
+    await opfs.gotoApp();
+    await welcome(page)
+      .getByRole("button", { name: /Track architecture evolution/ })
+      .click();
+    await expect(tour(page)).toContainText("1 / 4");
+    await expect(tour(page)).toHaveAttribute("data-scene-landed", "true");
+    const pane = page.locator(".preview-container");
+    await pane.hover();
+    for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -100);
+
+    await tour(page).getByRole("button", { name: "Next →" }).click();
+    await expect(tour(page)).toContainText("2 / 4");
+    const inside = async () => {
+      const outer = (await pane.boundingBox())!;
+      const inner = (await node(page, "BillingDB").boundingBox())!;
+      return (
+        inner.x >= outer.x &&
+        inner.y >= outer.y &&
+        inner.x + inner.width <= outer.x + outer.width &&
+        inner.y + inner.height <= outer.y + outer.height
+      );
+    };
+    await expect.poll(inside).toBe(true);
+  });
+});
+
 /** The tour's project, as the progress record names it (#3598). */
 async function tourProjectId(page: Page): Promise<string> {
   const raw = await page.evaluate(() => localStorage.getItem("karasu-first-run-tour"));

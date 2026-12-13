@@ -50,22 +50,25 @@ The Review tier check also asks, whatever the tier (docs/process/review.md):
 Below High, the check "Review tier" reads the local review record
 from this body (docs/process/review.md "ローカルレビューの記録"): what
 /engineering:code-review and the CodeRabbit CLI found on the branch diff, and
-the disposition of each finding (fixed in <sha> / declined: <reason> /
-→ #<issue>). Write it with
+the disposition of each finding (fixed in <sha> / declined: <reason> (P1f) /
+→ #<issue> (P1a), with the principle of docs/process/decisions.md). Write it with
   node scripts/review/local-review-record.ts render --findings <file.json> --into <body file>
 which replaces this section's record or appends one, folded into <details>
-under the heading. On High it is optional, but Claude's PRs keep it.
+under the heading. On High it is optional, but Claude's PRs keep it. The same
+command writes `## Decided by Claude` right before it, from the rows that name a
+principle; do not write that section by hand.
 -->
 
 ## For Reviewers
 
 <!--
-On a High PR, the points that need the reviewer's decision (docs/process/review.md
-"High の PR で人間が読むもの"): findings that would change a recorded decision,
-deviations where the Design Doc no longer fits (docs/process/review.md
-"Design Doc との照合"), and what the author wants the reviewer to decide. At
+The points that need the reviewer's decision, on any tier (docs/process/review.md
+"High の PR で人間が読むもの"), and only those docs/process/decisions.md leaves to
+the reviewer: P3 questions, questions that touch a recorded decision (deviations
+where the Design Doc no longer fits included), and the principles that still ask
+(P1g, P2; write the id and your recommendation). At
 most 3 unanswered ones at a time, each with the point, the record it touches,
-the options, and a link to the thread or comment. Write "None" when there is nothing, "N/A" below High.
+the options, and a link to the thread or comment. When there is nothing, write "None" on High and "N/A" below it.
 -->
 
 ## How to revert

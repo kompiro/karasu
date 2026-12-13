@@ -123,8 +123,9 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
   ラベルで（ラベルが無いことも含む）High になった PR、パスを読めない差分の節がある PR、High のファイルが表の行数
   （200）に収まらない PR
 - `rendering-change` ラベルの付いた PR は、High でも人間が preview で動作を確かめる（上の表の Medium の行）
-- 節に載せるのは、従うと記録済みの決定が変わる指摘（CodeRabbit の指摘は coderabbit-rounds.md「人間に確認する
-  指摘の判定」、ローカルレビューの指摘も同じ判定）と、作成者が kompiro に決めてほしいことである。項目ごとに、
+- 節に載せるのは、[decisions.md](decisions.md) が kompiro に聞くと決めた問い（P3、記録済みの決定に関わる問い、段階が
+  「聞く」の原則の問い）だけである。指摘がどの経路で届いたかによらず同じ判定を使う。High より軽い PR でも、聞く問いが
+  あれば同じ形の節を置く（無ければ `N/A`）。項目ごとに、
   論点・該当する記録・取りうる選択肢・議論している thread かコメントへのリンクを書く
 - **一度に載せるのは 3 件まで。** 4 件以上あるときは、kompiro が載せた 3 件すべてに答えた後で、残りを見直して
   次の 3 件として載せる。答えによって残りの論点が消えたり変わったりするので、先に全部を並べない。まだ載せない論点は、セッションが
@@ -222,32 +223,18 @@ node scripts/review/tier.ts classify --closes <N>   # PR を作る前。一致�
 
 #### 指摘の重大度と対応
 
-**到達状態**: Critical と Major の指摘はすべて、直したか、理由を返して却下したか、PR の差分の外として Issue に
-回してある。Minor と Trivial にも、直したかどうかにかかわらず対応が書かれている。CodeRabbit の指摘にも
-ローカルレビューの指摘にも、どの段階でも同じ規則を使う。
+**到達状態**: どの指摘も、直したか、[decisions.md](decisions.md) の原則に当てて却下・Issue に回したか、kompiro に
+聞いてある。CodeRabbit の指摘にもローカルレビューの指摘にも、どの段階でも同じ規則を使う。
 
-- 重大度はレビュアーが付けたものを使い、付け替えない。重大度の無い指摘は Major として扱う
-- **Critical / Major は必ず対応する。** 対応は直すことに限らない。指摘が誤っていれば理由を返して却下する
-- **Minor / Trivial は直すかどうかを決めてよい。** 同じ push で直せるなら直す。直さないなら理由を書いて閉じ、
-  議論を続けない
-- **PR の差分の外への指摘は、文面だけの小さなずれならこの PR で直し、それ以外は直さずに Issue にする。** 差分の外か
-  どうかは、指摘された行が PR の差分の hunk に含まれるかで決める（`node scripts/review/tier.ts in-diff <path> <line>`）。
-  CodeRabbit の「Outside diff range」はこの判定に使わない。場所を判定できない指摘は PR の範囲として扱う
-  - この PR で直すのは、次の 4 つをすべて満たすとき。PR の目的と関係が無くてもよく、Issue は起こさない。記録の対応は
-    `fixed in <sha>` とし、場所の後に ` (outside diff)` を付ける
-    - 文書かコードのコメントの文面を、今のコード・コマンド・決定に合わせるだけで、コードの動作、利用者に出る文字列、
-      AT の確認内容とチェックの状態、手順・規則・スキルが読み手に求める行動、記録済みの決定（coderabbit-rounds.md
-      「人間に確認する指摘の判定」）のどれも変えない。改名済みのコマンドやパスを今の名前に直すのは、求める行動を
-      変えることに数えない
-    - 直すファイルに ADR（`docs/adr/**`）と Design Doc（`docs/design/**`）が入っていない。Design Doc は、Design の
-      段階でない PR が変えると裏付けに使えなくなる（上の「High の PR で人間が読むもの」）
-    - 同じ記述の写しも含めて、差分の外で直す行が PR 全体で 50 行以内に収まる（追加と削除の合計）。生成物は手で
-      直さずに元を直し、行数に数えない
-    - 直す前と後で PR の段階が上がらない（`node scripts/review/tier.ts classify`。段階を `--closes <N>` を付けて
-      判定した PR は、同じ指定で比べる）
-  - Issue にするときは、重複を検索してから起こし、指摘にはその Issue へのリンクを返して閉じる
-  - 既存の ADR の本文の散文への指摘は、直さず、Issue にもせず、当時の記録だと理由を書いて閉じる（`.claude/rules/adr.md`「既存
-    ADR を覆すとき」）。決定そのものを変える必要があるときだけ Issue にする
+- **直すか、直さないか、聞くかは [decisions.md](decisions.md) で決める。** 当たっている指摘は、差分の外でも、PR の前から
+  あっても、迷ったらこの PR で直す。直さないなら、当てた原則の ID を対応に書く（聞いた指摘には付けない）
+- 重大度はレビュアーが付けたものを使い、付け替えない。重大度の無い指摘は Major として扱う。重大度は、直すかどうかには
+  使わない。CodeRabbit の再レビューを頼むか（[coderabbit-rounds.md](coderabbit-rounds.md)）と、Low で却下できるか
+  （下の「ローカルレビューの記録」）が変わる
+- 直さない指摘は、理由か Issue へのリンクを返して閉じ、議論を続けない。Issue にするときは、重複を検索してから起こす
+- 指摘された行が PR の差分の hunk に含まれるかは `node scripts/review/tier.ts in-diff <path> <line>` で分かる。差分の外は
+  P1a の手がかりの 1 つで、それだけでは Issue に回さない。CodeRabbit の「Outside diff range」は使わない。差分の外の指摘は、
+  記録の場所の後に ` (outside diff)` を付ける
 
 #### ローカルレビューの記録
 
@@ -264,18 +251,20 @@ gh pr edit <n> --body-file <本文ファイル>
 `render` は見出しの下を `<details>` に畳み、summary に指摘の件数と対応の内訳を書く（#3875）。
 `Reviewers:`・`Waived:`・`Verification:` の行と表のセルは、`<` の直後にゼロ幅スペースを入れて書くので、
 渡した文にタグがあっても畳みは閉じず、読み戻すときに取り除く。記録を直すときは本文を手で書き換えず、`render` を
-やり直す。PR 本文の
+やり直す。1 行の対応だけなら `answer --into <本文ファイル> --row <#> --disposition <対応>` で直せる。PR 本文の
 `## TPL impact` も同じく `<details>` に畳み、summary に `Cited: <引用した TPL の ID>` か `N/A` を書く。
 
 `<findings.json>` は `{reviewer, sev, where, finding, disposition}` の配列で、対応は `fixed in <sha>`・
-`declined: <理由>`・`→ #<Issue>` のどれかで書く。レビュアーは `engineering`（/engineering:code-review）、`cli`
+`declined: <理由>`・`→ #<Issue>` のどれかで書き、後の 2 つには当てた原則の ID を付ける（`→ #3900 (P1a)`）。
+kompiro に聞いた指摘には付けず、`declined: asked in For Reviewers` などと書く（[decisions.md](decisions.md)「決めたことを残す」）。ID の付いた行があれば、`render` は `## Decided by Claude` 節も作って記録の
+直前に置く。レビュアーは `engineering`（/engineering:code-review）、`cli`
 （CodeRabbit CLI）、`coderabbit`（PR での CodeRabbit のレビュー）、`design`（Design Doc との照合）と書く。対応の
 `no deviation` は `design` の行にだけ使える。Design での CodeRabbit の 1 回の指摘も同じ表に
 足し、check は Design の `coderabbit` の行だけを判定から外す（レビューが届く前と後で結果が変わらないように）。
 
 - **記録の後にコミットを足したら、そのコミットにも `docs/process.md` の手順 8 の確認を当てて記録を作り直す。** `head` から HEAD までが
   main の取り込みだけで、PR の変更が変わっていなければそのままでよい
-- **Low では、Critical / Major の却下・CLI を飛ばした記録・`Waived:` の記録を通さない。** 要るならラベルを
+- **Low では、Critical / Major の却下・kompiro の答えを待つ指摘（`asked in For Reviewers`）・CLI を飛ばした記録・`Waived:` の記録を通さない。** 要るならラベルを
   `risk: medium` に上げる
 - 記録を作れない事情（人間が手で作った PR など）は `Waived: <理由>` と書く
 - 記録は自己申告で、check が見るのは形式と、記録が HEAD を覆っているかだけである

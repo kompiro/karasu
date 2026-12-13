@@ -2,9 +2,9 @@ import { useEffect, useLayoutEffect, useSyncExternalStore, type RefObject } from
 
 /**
  * A request to keep one node of the preview in view (#3583). The first-run
- * tour asks for the node its step talks about: a diagram taller than the pane
- * opens centered, and its top cannot be scrolled to, so the step's node can
- * start half outside the pane.
+ * tour asks for the node its step talks about: a diagram opens fitted to the
+ * pane, but a visitor who zoomed or panned keeps that view across the steps
+ * drawn on the same diagram, so the step's node can start outside the pane.
  *
  * It lives outside the app state because only the tour asks and only the
  * preview pane answers; threading it through the preview context would touch
@@ -84,14 +84,14 @@ export function revealDelta(node: Rect, pane: Rect): { x: number; y: number } {
 type Pan = { scale: number; x: number; y: number };
 
 /**
- * Keeps the requested node inside the preview pane by panning it (#3583). A
- * diagram taller than the pane opens centered with its top out of reach, so
- * the node a tour step names can start half outside. Re-applied when the
- * request, the diagram or its key changes, because the scene's diagram can
- * land after the request. The pan is set from where the node sits with no pan
- * (only a reveal moves it while a request stands: a press or wheel in the pane
- * withdraws the request), so the result does not depend on the steps the
- * visitor took to get here, and it never fights the user.
+ * Keeps the requested node inside the preview pane by panning it (#3583): a
+ * visitor who zoomed in would otherwise meet the next step with the node it
+ * names outside the pane. Re-applied when the request, the diagram, its key or
+ * the zoom changes, because the scene's diagram can land after the request. The
+ * pan is set from where the node sits with no pan (only a reveal moves it while
+ * a request stands: a press or wheel in the pane, or "fit to screen", withdraws
+ * the request), so the result does not depend on the steps the visitor took to
+ * get here, and it never fights the user.
  *
  * While a request stands it applies to whatever this pane shows, so a visitor
  * who switches tabs during a tour step sees the node kept in view there too.
@@ -105,6 +105,7 @@ export function useRevealNode(
   setTransform: (update: (prev: Pan) => Pan) => void,
   svg: string,
   diagramKey: string | undefined,
+  scale: number,
 ): void {
   const reveal = useRevealRequest();
   useEffect(() => {
@@ -143,7 +144,8 @@ export function useRevealNode(
       return d.x === prev.x && d.y === prev.y ? prev : { ...prev, x: d.x, y: d.y };
     });
     // `svg` and `diagramKey` are triggers: a new diagram (or the transform
-    // reset that comes with a new key) moves the node again.
+    // reset that comes with a new key) moves the node again. So is `scale`: a
+    // redraw of the same diagram can change it after this has measured (#3883).
     // eslint-disable-next-line react/exhaustive-effect-dependencies
-  }, [reveal, svg, diagramKey, containerRef, svgRef, setTransform]);
+  }, [reveal, svg, diagramKey, scale, containerRef, svgRef, setTransform]);
 }
