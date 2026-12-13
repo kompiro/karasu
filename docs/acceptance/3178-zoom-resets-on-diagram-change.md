@@ -7,7 +7,7 @@ type: product
 - **日付**: 2026-10-17
 - **関連 Issue**: [#3178](https://github.com/kompiro/karasu/issues/3178)
 - **Related TPLs**: [TPL-2800](../test-perspectives/TPL-2800-diagram-pane-shared-viewer-affordances.md)
-- **対象ファイル**: `packages/app/src/components/PreviewPane.tsx`（`diagramKey`）、`packages/app/src/components/PreviewColumn.tsx`
+- **対象ファイル**: `packages/app/src/hooks/usePaneTransform.ts`（`diagramKey`）、`packages/app/src/components/PreviewColumn.tsx`
 
 > プレビューのズームとパンは、表示する図が変わっても残っていた。12 の domain を見るために縮小したままドリルダウンすると、24 の usecase を持つ domain が前の図のための倍率と位置で開き、小さすぎるか一部が画面外になった。図が変わったら初期値に戻し、編集で同じ図を描き直すときは残す。
 

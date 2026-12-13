@@ -69,7 +69,7 @@ test.describe("AT-2800 Entity view pane layout", () => {
     await drillInto(page, ["OrderService", "Ordering"], { firstMatch: true });
 
     await entityToggle(page).click();
-    const entityLayer = page.locator(".preview-pane--entity .preview-container > div").first();
+    const entityLayer = page.locator(".preview-pane--entity .preview-zoom-layer").first();
     await page.locator(".preview-pane--entity .preview-container").hover();
     await page.mouse.wheel(0, -200);
     await expect
@@ -79,7 +79,7 @@ test.describe("AT-2800 Entity view pane layout", () => {
     await entityToggle(page).click();
     await expect(page.locator(".preview-pane--entity")).toHaveCount(0);
 
-    const usecaseLayer = page.locator(".preview-container > div").first();
+    const usecaseLayer = page.locator(".preview-zoom-layer").first();
     await expect
       .poll(() => usecaseLayer.evaluate((el) => (el as HTMLElement).style.transform))
       .toBe("translate(0px, 0px) scale(1)");

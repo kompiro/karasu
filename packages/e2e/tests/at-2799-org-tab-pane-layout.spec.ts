@@ -113,7 +113,7 @@ test.describe("AT-2799 Org tab sub-mode pane layout", () => {
     await bootMemoryApp(page, opfs, ORG_KRS);
     await openOrgTreeView(page);
 
-    const layer = (pane: string) => page.locator(`${pane} .preview-container > div`).first();
+    const layer = (pane: string) => page.locator(`${pane} .preview-zoom-layer`).first();
     await page.locator(`${TREE_PANE} .preview-container`).hover();
     await page.mouse.wheel(0, -200);
     await expect
