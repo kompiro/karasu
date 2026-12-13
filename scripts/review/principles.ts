@@ -33,8 +33,11 @@ export const PRINCIPLES: ReadonlyMap<string, Principle> = new Map<string, Princi
 // No leading `\s*`: on a long run of spaces it would backtrack quadratically, and
 // this reads PR bodies anyone can write.
 const SUFFIX = /\((P\d+[a-z]?)\)$/;
-// An id written in a way SUFFIX does not take: `（P1f）`, `(P1a, P1c)`, `(P1f).`
-const NEAR_SUFFIX = /[(（]P\d[^()（）]*[)）][.。]?$/;
+// An id written in a way SUFFIX does not take: `（P1f）`, `(p1f)`, `[P1f]`,
+// `(P1a, P1c)`, `(P1f).`, `(P1f) (outside diff)`, or a bare `P1f`. The classes
+// leave every bracket out, for the same reason as above.
+const NEAR_SUFFIX =
+  /(?:[(（[]P\d[^()（）[\]]*[)）\]](?:\s*[(（][^()（）]*[)）])?|\bP\d[a-z])[.。]?$/i;
 
 /** Splits the principle id off the end of a disposition: `→ #3900 (P1a)`. */
 export function splitPrinciple(disposition: string): { answer: string; id: string | null } {

@@ -98,6 +98,10 @@ Claude は決めない。推奨と根拠を `## For Reviewers` に書いて聞�
 - **kompiro に聞いた指摘には、ID を付けない。** 答えを待つあいだは、どのレビュアーの行でも `declined: asked in For Reviewers` と
   書く。答えが出たら、直せば `fixed in <sha>`、Issue に回すなら `→ #3900 (asked: <答えのコメントの URL>)`、直さないなら
   `declined: <答え> (asked: <答えのコメントの URL>)` に書き換える
+- **kompiro が `/pr-verify` の外（実装セッションの会話、CodeRabbit の thread）で答えたら、受けたセッションが PR にコメントで
+  残す**（PR がまだ無ければ、作ったときに）。英語で、1 行目を `Decisions by kompiro (in the implementing session) head=<PR の HEAD>:`、
+  続く行を `/pr-verify`「一致の印」の形で書く（`- <問い> Answer: <答え> [P1g] [agree]`）。`[change]` は、求められた変更が
+  その HEAD にまだ入っていないときだけ付ける。上の `asked:` はこのコメントを指す
 - **`## Decided by Claude` 節は手で書かない。** 記録の `render` が、ID の付いた行から節を作って記録の直前に置く
   （[review.md](review.md)「ローカルレビューの記録」）。Review tier は段階によらず、ID が上の表の「使える対応」に合うことと、
   節が記録と一致することを検査する
@@ -112,7 +116,8 @@ Claude は決めない。推奨と根拠を `## For Reviewers` に書いて聞�
 - kompiro は `/pr-verify` で `## Decided by Claude` 節を一覧で見て、違うと思った項目にだけ答え、最後に「残りはこのとおりで
   よい」と答える。`/pr-verify` は答えを、原則の ID と `[agree]`（Claude の案と同じ）か `[differ]`（違う）を付けて
   `Decisions by kompiro` のコメントに残す
-- 原則ごとの一致は次で数える。`/pr-verify` を通らずにマージした PR の判断は数えない
+- 原則ごとの一致は、`Decisions by kompiro` のコメントを読む次のコマンドで数える。一覧に答えの無いままマージした PR の判断は
+  数えない
 
   ```
   node scripts/review/decision-agreement.ts

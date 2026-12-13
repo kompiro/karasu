@@ -3,7 +3,8 @@
 // (Issue #3896, docs/process/decisions.md).
 //
 // `/pr-verify` records kompiro's answers on the PR in a comment that starts with
-// `Decisions by kompiro (via /pr-verify) head=<sha>:`. An answer to something a
+// `Decisions by kompiro (via /pr-verify) head=<sha>:`, and the implementing session
+// the ones it was given, as `(in the implementing session)`. An answer to something a
 // principle decided ends in the principle's id and `[agree]` or `[differ]`:
 //
 //   - <question> Answer: <answer> [change] [P1b] [differ]
@@ -48,7 +49,8 @@ export interface Reading {
   unreadable: string[];
 }
 
-const HEADER = /^Decisions by kompiro \(via \/pr-verify\) head=[0-9a-f]{7,40}:?\s*$/;
+const HEADER =
+  /^Decisions by kompiro \((?:via \/pr-verify|in the implementing session)\) head=[0-9a-f]{7,40}:?\s*$/;
 const MARK = /\[(change|keep|agree|differ|P\d+[a-z]?)\]\.?$/;
 /** A mark left where {@link MARK} does not take it: mid-row, or combined as `[P1b, differ]`. */
 const STRAY_MARK = /\[(?:agree|differ|P\d)[^\]]*\]/;
@@ -99,12 +101,15 @@ export function readDecisions(comments: readonly Comment[]): Reading {
       const ids = marks.filter((m) => /^P\d/.test(m));
       const verdicts = marks.filter((m) => m === "agree" || m === "differ");
       const refuse = (why: string) => unreadable.push(`#${c.pr}: ${why}: ${item}`);
-      if (STRAY_MARK.test(text)) {
+      const at = text.indexOf(" Answer: ");
+      const marked = ids.length > 0 || verdicts.length > 0;
+      // The question is the finding as written, which may talk about marks itself.
+      const own = marked && at >= 0 ? text.slice(at) : text.replace(/`[^`]*`/g, "");
+      if (STRAY_MARK.test(own)) {
         refuse("marks go at the end, one per bracket");
         continue;
       }
-      if (ids.length === 0 && verdicts.length === 0) continue;
-      const at = text.indexOf(" Answer: ");
+      if (!marked) continue;
       if (ids.length > 1) refuse("more than one principle");
       else if (ids.length === 1 && !PRINCIPLES.has(ids[0])) refuse(`no principle ${ids[0]}`);
       else if (verdicts.length !== 1) refuse("needs one of [agree] and [differ]");

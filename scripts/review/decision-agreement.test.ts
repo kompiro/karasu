@@ -72,6 +72,26 @@ describe("readDecisions", () => {
     expect(unreadable).toHaveLength(4);
   });
 
+  it("leaves marks the question itself talks about alone", () => {
+    const { decisions, unreadable } = readDecisions([
+      comment([
+        row("`[P1b, differ]` is not read", "[P1a] [agree]"),
+        row("`[P1b, differ]` is read now", "[keep]"),
+      ]),
+    ]);
+    expect(unreadable).toEqual([]);
+    expect(decisions.map((d) => [d.question, d.id])).toEqual([
+      ["`[P1b, differ]` is not read", "P1a"],
+    ]);
+  });
+
+  it("reads the record the implementing session leaves too", () => {
+    const body = `Decisions by kompiro (in the implementing session) head=${SHA}:\n- q Answer: fix it [P1g] [agree]\n`;
+    expect(readDecisions([comment([], { body })]).decisions).toMatchObject([
+      { question: "q", id: "P1g", verdict: "agree" },
+    ]);
+  });
+
   it("reads nested and numbered rows on their own", () => {
     const body = `Decisions by kompiro (via /pr-verify) head=${SHA}:\n- Decided by Claude:\n  - a Answer: x [P1b] [differ]\n  - b Answer: y [P1a] [agree]\n1. c Answer: z [agree]\n`;
     const { decisions, unreadable } = readDecisions([comment([], { body })]);

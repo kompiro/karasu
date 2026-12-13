@@ -20,19 +20,34 @@ describe("splitPrinciple", () => {
 
 describe("hasUnreadPrinciple", () => {
   it("finds an id written so that it would be passed over", () => {
-    for (const d of ["declined: x（P1f）", "declined: x (P1f).", "→ #3900 (P1a, P1c)"]) {
+    for (const d of [
+      "declined: x（P1f）",
+      "declined: x (P1f).",
+      "→ #3900 (P1a, P1c)",
+      "→ #3900 (p1a)",
+      "declined: x [P1f]",
+      "declined: x P1f",
+      "declined: x (P1f) (outside diff)",
+    ]) {
       expect(hasUnreadPrinciple(d)).toBe(true);
     }
-    for (const d of ["→ #3900 (P1a)", "declined: (P1f) does not apply here", "→ #3900"]) {
+    for (const d of [
+      "→ #3900 (P1a)",
+      "declined: (P1f) does not apply here",
+      "declined: out of scope (Windows)",
+      "→ #3900",
+    ]) {
       expect(hasUnreadPrinciple(d)).toBe(false);
     }
   });
 
-  it("reads a long run of spaces in linear time", () => {
-    const long = `declined: ${" ".repeat(60_000)}x`;
+  it("reads a long run of spaces or brackets in linear time", () => {
     const start = performance.now();
-    splitPrinciple(long);
-    hasUnreadPrinciple(long);
+    for (const run of [" ", "(P1", "[P1", "(P1)"]) {
+      const long = `declined: ${run.repeat(60_000)}x`;
+      splitPrinciple(long);
+      hasUnreadPrinciple(long);
+    }
     expect(performance.now() - start).toBeLessThan(500);
   });
 });

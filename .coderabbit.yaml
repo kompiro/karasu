@@ -15,11 +15,11 @@ language: en-US
 reviews:
   profile: chill
 
-  # Every review is COMMENTED. Findings are handled by severity: Critical and
-  # Major are fixed, declined with a reason, or moved to an Issue, and Minor is
-  # at the author's discretion. A PR that ends with a Minor left open has
-  # converged, so a changes-requested state would misreport it, and chasing an
-  # approval would bring back fixing Minors for its own sake (#3286). Whether
+  # Every review is COMMENTED. A finding that holds is fixed whatever its
+  # severity, unless docs/process/decisions.md lets it be declined or moved to an
+  # Issue (#3896). Only a fixed Critical or Major asks for another review, so a PR
+  # whose last push fixed a Minor has converged; a changes-requested state would
+  # misreport it, and chasing an approval would add rounds for Minors (#3286). Whether
   # the rounds converged is read from the open threads and the PR body's record.
   request_changes_workflow: false
 
