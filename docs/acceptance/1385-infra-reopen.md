@@ -8,7 +8,7 @@ type: feature
 - **関連 Issue**: [#1385](https://github.com/kompiro/karasu/issues/1385)
 - **対象ファイル**:
   - `packages/core/src/types/ast.ts`（`DiagnosticSeverity` に `"info"` 追加 + `infra-redeclared-across-files` 診断追加）
-  - `packages/core/src/fs/import-resolver.ts`（`mergeInfraBody` / `mergeTopLevelInfra` 追加、system-nested children の error → info 格下げ）
+  - `packages/core/src/fs/node-arrival.ts`（`mergeInfraBody` / `landTopLevelInfra`、system-nested children の error → info 格下げ。#3846 で `import-resolver.ts` から移した）
   - `packages/app/src/i18n/{types,en,ja,format-diagnostic}.ts`（新診断の wiring）
   - `packages/lsp/src/server.ts`（LSP `Information` への severity マッピング）
   - `packages/app/src/components/PreviewPane.tsx` / `packages/app/src/styles/components/preview.css`（info を表示、warning より控えめなスタイル）
