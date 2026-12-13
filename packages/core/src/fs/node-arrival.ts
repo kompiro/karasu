@@ -165,7 +165,7 @@ export class NodeArrival {
 
   /**
    * Puts a top-level `definition` into every system that declares the service
-   * without content or has an edge to it (ADR-412). Where none does, into those
+   * without content or has an edge from or to it (ADR-412). Where none does, into those
    * where only parts of one arrived: a system that merely collected some is not
    * asking for the rest. One with content of its own has it replaced either way
    * (#4044). `false` when no system has any of them.

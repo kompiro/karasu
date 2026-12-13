@@ -4440,6 +4440,29 @@ facet pii {
       expect(codes).toEqual([]);
     });
 
+    it("one that met another in between still meets itself when it arrives again", async () => {
+      const { krsFile, codes } = await project({
+        "index.krs": `import "./m.krs"\nimport "./z.krs"\n`,
+        "m.krs": `import { S.Api } from "./a.krs"\nimport { S.Api } from "./b.krs"\n`,
+        "z.krs": `import "./m.krs"\nimport { S.Api } from "./n2.krs"\n`,
+        "a.krs": `system S {\n  client Api {}\n}\n`,
+        "b.krs": names,
+        "n2.krs": names,
+      });
+      expect(krsFile.systems[0].children.map((c) => c.kind)).toEqual(["client", "service"]);
+      expect(codes).toEqual([]);
+    });
+
+    it("what a definition replaced before is still told apart from what it fills", async () => {
+      const { codes } = await project({
+        "index.krs": `import "./x.krs"\nimport { S.Api } from "./lib.krs"\n${names}`,
+        "x.krs": `import "./lib.krs"\nimport { Api } from "./api.krs"\n`,
+        "lib.krs": lib,
+        "api.krs": definition,
+      });
+      expect(codes).toEqual(["duplicate-node-in-system"]);
+    });
+
     it("one that was filled in between still meets itself when it arrives again", async () => {
       const { krsFile, codes } = await project({
         "index.krs": `import "./m.krs"\nimport { S.Api } from "./lib.krs"\nimport "./m.krs"\nsystem S {}\n`,
@@ -4623,8 +4646,6 @@ facet pii {
       },
     );
 
-    // One list behind every copy: copying it into each system of each file, or
-    // going through it when two copies meet, took 4 s for 35 KB of input.
     it("the first of three that has tags keeps them", async () => {
       const tagged = (tags: string) => `system S {\n  service Api ${tags} {}\n}\n`;
       const { api, codes } = await project({
@@ -4681,6 +4702,22 @@ facet pii {
       expect(imported?.systems[0].children[0].facets).toEqual(["pci"]);
     });
 
+    // Each repeat used to wrap the record of the one before: 1 GB for 11 KB.
+    it("naming a service again does not add to what is kept of it", async () => {
+      const kept = async (times: number) => {
+        const { api } = await project({
+          "index.krs": `import { ${Array(times).fill("Api").join(", ")} } from "./two.krs"\n${names}`,
+          "two.krs": `service Api { domain A {} }\nservice Api {}\nservice Api { domain B {} }\nservice Api {}\n`,
+        });
+        const records = new Set([resolver["arrival"]["blocks"].namingOf(api)]);
+        for (const record of records) for (const part of record?.from ?? []) records.add(part);
+        return records.size;
+      };
+      expect(await kept(20)).toBe(await kept(2));
+    });
+
+    // One list behind every copy: copying it into each system of each file, or
+    // going through it when two copies meet, took 4 s for 35 KB of input.
     it("systems that only name a service share the children of its definition", async () => {
       const complete = `import "./two.krs"\nimport { Api } from "./api.krs"\n`;
       const { krsFile } = await project({

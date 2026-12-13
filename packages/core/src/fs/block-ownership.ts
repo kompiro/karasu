@@ -10,15 +10,15 @@ import type { KrsFile, KrsNode } from "../types/ast.js";
  * and a list in each would multiply.
  */
 export interface Naming {
-  /** The node this record was made for: only its own may be added to. */
-  readonly of: KrsNode;
-  /** The records put together here. Empty where `of` is the declaration itself. */
-  readonly from: Set<Naming>;
+  /** The declaration itself, or the block the record was made for: only its own may be added to. */
+  of: KrsNode;
+  /** The records put together here. Absent where `of` is the declaration itself. */
+  readonly from?: Set<Naming>;
   /** Whether one of them gave the node's tags, and its annotations. */
   tags: boolean;
   annotations: boolean;
   /** {@link BlockOwnership.facetsOf}, by body. One record serves many copies of a node. */
-  readonly facets: Map<KrsNode | undefined, string[] | undefined>;
+  facets?: Map<KrsNode | undefined, string[] | undefined>;
 }
 
 /**
@@ -64,6 +64,8 @@ export class BlockOwnership {
   private placeFor = new WeakMap<KrsNode, KrsNode>();
   /** The answers of {@link shareNaming}, kept until the first record is added to. */
   private sharing = new WeakMap<Naming, WeakMap<Naming, boolean>>();
+  /** The declarations behind a record that others were put together from. */
+  private declarationsBehind = new WeakMap<Naming, ReadonlySet<KrsNode>>();
   /** The blocks already merged into each block, so one arriving again costs nothing. */
   private merged = new WeakMap<KrsNode, WeakSet<KrsNode>>();
   /** The declarations already reported as colliding under each parent. */
@@ -98,10 +100,8 @@ export class BlockOwnership {
     if (known || this.bodies.has(node) || !isBodiless(node)) return known;
     const naming: Naming = {
       of: node,
-      from: new Set(),
       tags: node.tags.length > 0,
       annotations: node.annotations.length > 0,
-      facets: new Map(),
     };
     this.namings.set(node, naming);
     return naming;
@@ -168,6 +168,8 @@ export class BlockOwnership {
     this.bodies.set(filled, this.bodyOf(incoming) ?? null);
     this.replace(owner, list, held, filled, at);
     this.onCopy(filled, incoming);
+    const replaced = this.replaced.get(incoming);
+    if (replaced && !this.replaced.has(filled)) this.replaced.set(filled, replaced);
     const reported = this.collisions.get(held);
     if (reported && this.ownerOf.get(held) === owner) this.collisions.set(filled, reported);
     if (held.children.length > 0) this.writable(owner, list, filled).children = [...held.children];
@@ -223,6 +225,9 @@ export class BlockOwnership {
     this.borrowing.add(by);
     const naming = this.namingOf(block);
     if (naming) this.namings.set(by, naming);
+    // A record this merge made moves along. Wrapped in another for every block
+    // that comes and goes at one position, none of them would ever be let go.
+    if (naming?.from && naming.of === block && this.ownerOf.get(block) === owner) naming.of = by;
     list[at] = by;
   }
 
@@ -230,16 +235,16 @@ export class BlockOwnership {
   addNaming(block: KrsNode, other: Naming): void {
     const known = this.namings.get(block);
     if (known === undefined) this.namings.set(block, other);
-    if (known === undefined || known === other || known.from.has(other)) return;
-    let own = known;
-    if (known.of !== block || known.from.size === 0) {
-      own = { ...known, of: block, from: new Set([known]), facets: new Map() };
-      this.namings.set(block, own);
+    if (known === undefined || known === other || known.from?.has(other)) return;
+    const tags = known.tags || other.tags;
+    const annotations = known.annotations || other.annotations;
+    if (known.of === block && known.from) {
+      known.from.add(other);
+      Object.assign(known, { tags, annotations });
+      this.sharing.delete(known);
+    } else {
+      this.namings.set(block, { of: block, from: new Set([known, other]), tags, annotations });
     }
-    own.from.add(other);
-    own.tags ||= other.tags;
-    own.annotations ||= other.annotations;
-    this.sharing.delete(own);
   }
 
   /**
@@ -255,13 +260,14 @@ export class BlockOwnership {
     const body = this.bodyOf(source);
     const naming = this.namingOf(source);
     if (!naming) return body?.facets;
-    if (!naming.facets.has(body)) {
+    const facets = (naming.facets ??= new Map());
+    if (!facets.has(body)) {
       const lists = [...declarationsIn(naming), ...(body ? [body] : [])].flatMap((d) =>
         d.facets?.length ? [d.facets] : [],
       );
-      naming.facets.set(body, lists.length > 1 ? [...new Set(lists.flat())] : lists[0]);
+      facets.set(body, lists.length > 1 ? [...new Set(lists.flat())] : lists[0]);
     }
-    return naming.facets.get(body);
+    return facets.get(body);
   }
 
   /** `block`, writable, now also stands for what `other` stands for. */
@@ -351,11 +357,34 @@ export class BlockOwnership {
     this.sharing.set(a, answers);
     let shared = answers.get(b);
     if (shared === undefined) {
-      const declarations = new Set(declarationsIn(a));
-      shared = a === b || [...declarationsIn(b)].some((d) => declarations.has(d));
+      shared = a === b || this.haveCommonPart(a, b);
       answers.set(b, shared);
     }
     return shared;
+  }
+
+  /**
+   * Compared part by part: a service of every system of every file can have a
+   * record of its own, and what those have in common is the long parts.
+   */
+  private haveCommonPart(a: Naming, b: Naming): boolean {
+    const others = [...(b.from ?? [b])];
+    for (const part of a.from ?? [a]) {
+      for (const other of others) {
+        if (part === other) return true;
+        if (!part.from && !other.from) continue;
+        const [x, y] = [this.behind(part), this.behind(other)];
+        const [few, many] = x.size <= y.size ? [x, y] : [y, x];
+        for (const declaration of few) if (many.has(declaration)) return true;
+      }
+    }
+    return false;
+  }
+
+  private behind(part: Naming): ReadonlySet<KrsNode> {
+    const declarations = this.declarationsBehind.get(part) ?? new Set(declarationsIn(part));
+    this.declarationsBehind.set(part, declarations);
+    return declarations;
   }
 
   /**
@@ -365,19 +394,24 @@ export class BlockOwnership {
    * decides unless a file already broke that rule.
    */
   childFinder(parent: KrsNode): (child: KrsNode) => number | undefined {
-    const positions = new Map<KrsNode | Naming | string, number>();
-    const keysOf = (child: KrsNode) => [this.bodyOf(child), this.namingOf(child), child.id];
+    const byBody = new Map<KrsNode, number>();
+    const byId = new Map<string, number>();
+    const services = new Map<string, number>();
     parent.children.forEach((child, i) => {
-      for (const key of keysOf(child)) {
-        if (key !== undefined && !positions.has(key)) positions.set(key, i);
-      }
+      const body = this.bodyOf(child);
+      if (body && !byBody.has(body)) byBody.set(body, i);
+      if (!byId.has(child.id)) byId.set(child.id, i);
+      if (child.kind === "service" && !services.has(child.id)) services.set(child.id, i);
     });
     return (child) => {
-      for (const key of keysOf(child)) {
-        const position = key === undefined ? undefined : positions.get(key);
-        if (position !== undefined) return position;
-      }
-      return undefined;
+      const body = this.bodyOf(child);
+      const found = (body && byBody.get(body)) ?? byId.get(child.id);
+      // A named import can put two kinds at one id (#4044). The service there is
+      // the same declaration where one without content is behind both.
+      const service = child.kind === "service" ? services.get(child.id) : undefined;
+      if (found === undefined || service === undefined) return found;
+      const another = parent.children[found].kind !== "service";
+      return another && this.shareNaming(parent.children[service], child) ? service : found;
     };
   }
 
@@ -413,7 +447,7 @@ function isBodiless(declaration: KrsNode): boolean {
 function* declarationsIn(naming: Naming): Iterable<KrsNode> {
   const seen = new Set([naming]);
   for (const record of seen) {
-    if (record.from.size === 0) yield record.of;
-    for (const part of record.from) seen.add(part);
+    if (!record.from) yield record.of;
+    for (const part of record.from ?? []) seen.add(part);
   }
 }
