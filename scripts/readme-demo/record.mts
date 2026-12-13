@@ -2,11 +2,11 @@
 // Records the README demo (Issue #3175): a sped-up replay of a reverse-architecture run
 // (intro.html), then the karasu app over the model that run produced.
 //
+//   karasu serve scripts/readme-demo/model/en --port 3000   # in another terminal
 //   pnpm readme-demo:record --url http://localhost:3000/ --out <dir> --lang en
 //
-// The model is not in this repository (it describes a private system), so serve your copy
-// with `karasu serve <dir>` and pass that URL. The scenes below select nodes by id, so the
-// ids in SCENE must exist in the served model.
+// The scenes below select nodes by id, so the ids in SCENE must exist in the served model.
+// model/en and model/ja share their ids.
 //
 // Frames come from the CDP screencast, which emits a frame only when the page changes: a
 // still scene costs one frame, and make-gif.mts turns the timestamps into frame delays.
@@ -41,12 +41,12 @@ const captionsOn = !args["no-captions"];
 
 /** Node ids of the served model that the scenes walk through. */
 const SCENE = {
-  rootService: "HatoApp",
-  rootLabel: "AI journaling system",
-  firstDomain: "Conversation",
-  focusNode: "Memory",
-  focusEdgeFrom: "Conversation",
-  zoomUsecase: "ProcessGenerationJob",
+  rootService: "KarasuApp",
+  rootLabel: "karasu",
+  firstDomain: "Workspace",
+  focusNode: "Preview",
+  focusEdgeFrom: "Workspace",
+  zoomUsecase: "RunGuidedTour",
 };
 
 type CaptionKey = "intro" | "whole" | "drill" | "node" | "edge" | "usecases" | "deploy" | "end";
@@ -57,6 +57,8 @@ const CAPTIONS = JSON.parse(readFileSync(join(here, `captions.${lang}.json`), "u
 
 const W = 1280;
 const H = 720;
+/** Where the pointer rests off the diagram, at the right edge of the canvas. */
+const ASIDE = [W - 40, H - 120] as const;
 rmSync(join(out, "frames"), { recursive: true, force: true });
 mkdirSync(join(out, "frames"), { recursive: true });
 
@@ -129,6 +131,10 @@ await context.addInitScript((captions: boolean) => {
       opacity: "0",
       transition: "opacity .2s",
     });
+    // A pan that starts on a card selects the text it passes (#4060).
+    const noSelection = document.createElement("style");
+    noSelection.textContent = ".preview-zoom-layer { user-select: none; }";
+    document.head.append(noSelection);
     document.body.append(veil, cap, ring, cursor);
 
     const w = window as unknown as Record<string, unknown>;
@@ -198,6 +204,16 @@ async function canvasBox(): Promise<Box> {
   return box;
 }
 
+/** The top of the caption card, measured from the bottom of the viewport. */
+const CAPTION_TOP = 128;
+
+/** The part of the canvas the caption leaves free. The diagrams are fitted into it. */
+async function stageBox(): Promise<Box> {
+  const box = await canvasBox();
+  if (!captionsOn) return box;
+  return { ...box, height: Math.min(box.height, H - CAPTION_TOP - box.y) };
+}
+
 /** Current zoom scale and the screen rect covering every drawn node. */
 function measure() {
   return page.evaluate(() => {
@@ -225,9 +241,9 @@ function measure() {
   });
 }
 
-/** Wheel-zooms toward an absolute scale. Each wheel step is x1.1 or x0.9 around the canvas centre. */
+/** Wheel-zooms toward an absolute scale. Each wheel step is x1.1 or x0.9 around the pointer, here the stage centre. */
 async function zoomTo(target: number, delay = 0) {
-  const box = await canvasBox();
+  const box = await stageBox();
   const { scale } = await measure();
   const steps = Math.round(Math.log(target / scale) / Math.log(1.1));
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: delay ? 8 : 1 });
@@ -238,13 +254,14 @@ async function zoomTo(target: number, delay = 0) {
   await page.waitForTimeout(100);
 }
 
-/** Drags the canvas so that screen point (x, y) lands on the canvas centre. */
+/** Drags the canvas so that screen point (x, y) lands on the stage centre. */
 async function panToCentre(x: number, y: number, steps = 6) {
   const box = await canvasBox();
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
-  let dx = cx - x;
-  let dy = cy - y;
+  const stage = await stageBox();
+  let dx = stage.x + stage.width / 2 - x;
+  let dy = stage.y + stage.height / 2 - y;
   // The pointer has to stay inside the canvas for the whole drag, because onMouseLeave
   // ends a pan. So drag symmetrically around the centre, in pieces of at most 70%.
   while (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
@@ -285,9 +302,9 @@ async function settle(expectId?: string) {
   }
 }
 
-/** Fits the nodes of the current view into the canvas with a margin, which the app's own fit does not leave. */
-async function fit(margin = 0.86, maxScale = 1.4) {
-  const box = await canvasBox();
+/** Fits the nodes of the current view into the stage with a margin, which the app's own fit does not leave. */
+async function fit(margin = 0.9, maxScale = 1.4) {
+  const box = await stageBox();
   for (let pass = 0; pass < 2; pass++) {
     const r = await measure();
     const natural = { w: r.w / r.scale, h: r.h / r.scale };
@@ -333,15 +350,17 @@ async function hideCanvas(hidden: boolean) {
 }
 
 async function drill(id: string, expectId: string) {
-  const p = await glideTo(id);
+  await glideTo(id);
   await page.waitForTimeout(350);
   await hideCanvas(true);
   await page.mouse.down();
   await page.mouse.up();
   await settle(expectId);
   await fit();
+  // Left where it clicked, the pointer would rest on some card of the new view, and the
+  // hover would dim every other card.
+  await page.mouse.move(...ASIDE);
   await hideCanvas(false);
-  await page.mouse.move(p.x, p.y);
 }
 
 /** Smooth-scrolls the focus canvas body to a fraction of its horizontal scroll range. */
@@ -390,9 +409,9 @@ await page.goto(url);
 await veil(true);
 await page.waitForSelector(`[data-node-id="${SCENE.rootService}"]`, { timeout: 60000 });
 await page.click(".warning-panel-header"); // the diagnostics panel collapses to one header row
-await page.mouse.move(W - 40, H - 120);
 await settle(SCENE.rootService);
 await fit();
+await page.mouse.move(...ASIDE); // fitting leaves the pointer on the diagram
 await caption("whole");
 await veil(false);
 marks.push({ t: Date.now() / 1000, hidden: false });
@@ -456,6 +475,7 @@ await caption("deploy");
 await page.keyboard.press("Control+2");
 await settle();
 await fit();
+await page.mouse.move(...ASIDE);
 await hideCanvas(false);
 await page.waitForTimeout(2200);
 
@@ -469,8 +489,8 @@ const crumb = page.locator(".breadcrumb-link").filter({ hasText: SCENE.rootLabel
 if (await crumb.count()) await crumb.first().click();
 await settle(SCENE.rootService);
 await fit();
+await page.mouse.move(...ASIDE);
 await hideCanvas(false);
-await page.mouse.move(W - 40, H - 120, { steps: 16 });
 await page.waitForTimeout(1600);
 
 await cdp.send("Page.stopScreencast");

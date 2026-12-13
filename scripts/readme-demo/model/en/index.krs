@@ -1,0 +1,4236 @@
+// karasu reversed into itself (reverse-architecture skill, 2026-11-14).
+// Skeleton: system / service / domain scaffold, physical spine, facet vocabulary.
+facet trust_boundary {
+  label "Trust boundary input"
+  description "Receives a value from outside the process (HTTP request, CLI argument, VS Code message, pasted or imported file, fetched URL) and must validate or canonicalize it before building a path, URL or markup from it"
+  link "https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-168-trust-boundary-input-validation.md" "TPL-168"
+}
+
+facet secret {
+  label "Secret"
+  description "Holds or carries a credential that must never be logged, exported, shared or committed (API key, OAuth client secret, session token, OAuth state)"
+  link "https://github.com/kompiro/karasu/blob/main/docs/policy/nest-data-handling.md" "karasu-nest data handling"
+}
+
+facet nest_personal_data {
+  label "Personal data (karasu-nest)"
+  description "Holds or carries data that identifies a person (GitHub numeric id, login, session) under the karasu-nest privacy policy"
+  link "https://github.com/kompiro/karasu/blob/main/docs/policy/nest-privacy.md" "karasu-nest privacy policy"
+}
+
+facet agent_surface {
+  label "Agent-facing contract"
+  description "A CLI command or flag recorded in agent-surface.json: removing or renaming it requires a deprecation entry, because agents and skills call it"
+  link "https://github.com/kompiro/karasu/blob/main/docs/adr/2901-karasu-authoring-skill.md" "ADR-2901"
+}
+
+system Karasu {
+  label "karasu"
+  description "Text-based architecture modeling tool: .krs models compiled into logical, physical and organizational SVG views"
+
+  user Author [human] {
+    label "Model author"
+    role "Writes and previews .krs models"
+  }
+
+  user CodingAgent [ai] {
+    label "Coding agent"
+    role "Authors or reverse-engineers .krs through the CLI and the agent skills"
+  }
+
+  user Reader [human] {
+    label "Reader"
+    role "Views a shared model or a gallery entry without editing it"
+  }
+
+  client WebApp [web] {
+    label "karasu app (preview SPA)"
+    resource opfs ProjectIndex "/meta/projects.json"
+    resource opfs ProjectFiles "/projects/<uuid>/ (project files)"
+    resource opfs Snapshots "/projects/<pid>/.snapshots/<rel>/"
+    resource opfs PasteCompare "/projects/<pid>/.karasu-paste-compare.krs"
+    resource localStorage LocalePref "karasu-locale"
+    resource localStorage ThemePref "karasu-theme"
+    resource localStorage LastProject "karasu-last-project-id"
+    resource localStorage TourProgressKey "karasu-first-run-tour"
+    resource localStorage TourProjectKey "karasu-first-run-tour-project"
+    resource localStorage WelcomeDismissed "karasu-welcome-dismissed"
+    resource localStorage SidebarWidth "karasu:sidebar:width"
+    resource localStorage EditorWidth "karasu:editor:width"
+  }
+
+  client CliTool [cli] {
+    label "karasu CLI"
+    resource file KrsSources ".krs / .krs.style"
+    resource file RenderOutput "SVG / draw.io / report output"
+  }
+
+  client VsCodeExtension [extension] {
+    label "karasu VS Code extension"
+    resource file WorkspaceKrs ".krs / .krs.style (workspace)"
+  }
+
+  client AgentSkills [extension] {
+    label "karasu agent skills"
+    description "Claude Code plugin shipping karasu-author and reverse-architecture"
+  }
+
+  client DocsSite [web] {
+    label "Documentation site"
+  }
+
+  service CoreLib {
+    label "@karasu-tools/core"
+    description "Pure TypeScript library: parser, resolver, style, renderer, translate"
+
+    boundary CompilePipeline {
+      label "compile() pipeline"
+      description "The domains compile.ts chains for every render: parse, resolve, style, draw"
+      contains Language
+      contains Modeling
+      contains Styling
+      contains Rendering
+    }
+
+    domain Language {
+      label "Language"
+      description "The .krs and .krs.style surface: lexing, parsing to AST, imports and multi-file projects, formatting, structural patching (applyKrsPatch), language version, annotations, the builtin reference and vocabulary"
+
+      -> Styling "parses the @import'ed .krs.style sheets of a project; the reference embeds the builtin style source"
+      -> Modeling "reads the CRUD verb vocabulary and infra index (core/src/spec) and the Warning type while parsing"
+
+      // ─── Usecases ────────────────────────────────────────────────────────────
+      usecase TokenizeSource {
+        label "Tokenize source"
+        description "Lexer.tokenize / tokenizeWithComments: .krs text into tokens with exact ranges, optionally keeping comments and blank lines as trivia for the formatter"
+      }
+
+      usecase ParseDocument {
+        label "Parse a .krs document"
+        description "Parser.parse: one source string (and its absolute path, when known) into a KrsFile AST plus diagnostics; every range is stamped with the file path"
+      }
+
+      usecase BuildDeclarationIndexes {
+        label "Build declaration indexes"
+        description "The finalize pass shared by a single-file parse and the merged project: owner, boundary, facet and node-path indexes, sync-cycle marks, duplicate-id and reference (owns / contains / realizes / physical ref / facet) checks"
+      }
+
+      usecase FindCyclicDependencies {
+        label "Find sync dependency cycles"
+        description "Marks edges on a sync cycle ([cyclic]) and reports the cycle as a warning"
+      }
+
+      usecase ResolveNodePathReference {
+        label "Resolve a node path reference"
+        description "Matches a dotted reference (Sys.Svc.Domain) against declared node paths by suffix, and reports ambiguous candidates"
+      }
+
+      usecase ResolveProjectImports {
+        label "Resolve a multi-file project"
+        description "ImportResolver.resolve: from an entry file, load every wildcard / named / directory import through a FileSystemProvider, detect cycles and missing files, merge reopened system / deploy / organization / infra blocks (closest file wins label / description), re-derive merged-model indexes and verdicts, then parse the style imports"
+        facets trust_boundary
+      }
+
+      usecase ValidateRelativePath {
+        label "Validate an untrusted relative path"
+        description "isSafeRelativePath: rejects empty, absolute, backslash and '..' paths before a caller joins them under a root (used by zip import and project manager)"
+        facets trust_boundary
+      }
+
+      usecase ValidateLinkUrl {
+        label "Validate a link URL"
+        description "Allows only http: / https: / mailto: link URLs (link-url-scheme-not-allowed otherwise) so a preview never renders a javascript: href"
+        facets trust_boundary
+      }
+
+      usecase FormatDocument {
+        label "Format a .krs document"
+        description "format(): canonical indentation, property order and comment placement; idempotent; refuses on parse errors or a value it cannot preserve"
+      }
+
+      usecase SerializeMergedProject {
+        label "Serialize a merged project"
+        description "serializeKrsFile: print a resolved multi-file AST back to one self-contained .krs (no comments), used to flatten a project for sharing"
+      }
+
+      usecase ReportLanguageVersion {
+        label "Report the language version"
+        description "KRS_LANGUAGE_VERSION: the single source of truth for the .krs language axis, independent of npm semver"
+      }
+
+      usecase GetReference {
+        label "Get the language reference"
+        description "getReference(locale): node kinds, deploy / org kinds, grouping constructs, tags, annotations, style properties, shapes, syntax sections and samples, in en or ja"
+      }
+
+      usecase CheckToolVocabulary {
+        label "Check against the tool vocabulary"
+        description "The closed set of builtin tags and annotations: suggests the nearest builtin annotation for a typo and tells whether a style selector names only tool vocabulary"
+      }
+
+      usecase ListBuiltinExamples {
+        label "List builtin example projects"
+        description "Example projects generated from examples/ (pnpm gen:examples) for first launch and the reference Samples tab"
+      }
+
+      usecase FindOpenableExample {
+        label "Find an openable example"
+        description "Resolves a (slug, lang) request from ?example= or the docs gallery to its manifest entry; a malformed or unknown slug means do not fetch"
+        facets trust_boundary
+      }
+
+      usecase InterpretDraftConfidence {
+        label "Interpret @draft confidence"
+        description "Reads @draft(confidence: ...) into a machine level (low / medium / high) or an opaque value"
+      }
+
+      usecase InterpretMigrationIntent {
+        label "Interpret migration intent"
+        description "Reads until on @deprecated / @experimental and from on @migration_target into a migration intent; until becomes a date / month / quarter deadline or an opaque value"
+      }
+
+      usecase DescribeNodeDetailFields {
+        label "Describe node detail fields"
+        description "Shared row and icon data for the node detail panel, mirrored by the app and the VS Code webview"
+      }
+
+      // ─── Entities ────────────────────────────────────────────────────────────
+      entity SourceFile {
+        label "Source file (KrsFile)"
+        description "One parsed .krs document: its top-level declarations, imports and the indexes built over them"
+
+        SourceFile -> ImportDeclaration "imports"
+        SourceFile -> StyleImport "imports style"
+        SourceFile -> Declaration "declares"
+        SourceFile -> DeployBlock "declares"
+        SourceFile -> OrganizationBlock "declares"
+        SourceFile -> BoundaryBlock "declares"
+        SourceFile -> FacetDeclaration "declares"
+        SourceFile -> LegendBlock "declares"
+      }
+
+      entity Token {
+        label "Token"
+
+        Token -> Trivia "leading trivia"
+      }
+
+      entity Trivia {
+        label "Trivia (comment / blank line)"
+      }
+
+      entity ImportDeclaration {
+        label "Import"
+        description "import \"file.krs\" (wildcard), import { A, B.C } from \"file.krs\" (named) or a directory import"
+
+        ImportDeclaration -> SourceFile "names"
+        ImportDeclaration -> NodePath "named entries"
+      }
+
+      entity StyleImport {
+        label "@import of a style sheet"
+
+        StyleImport -> Styling.StyleSheet "names"
+      }
+
+      entity Declaration {
+        label "Declaration (KrsNode)"
+        description "A system / service / domain / usecase / entity / resource / user / client node or an infra block and its leaves"
+
+        Declaration -> Declaration "child"
+        Declaration -> Edge "declares"
+        Declaration -> Tag "tagged"
+        Declaration -> Annotation "annotated"
+        Declaration -> LinkEntry "links"
+        Declaration -> ResourceOperation "operations"
+        Declaration -> FacetDeclaration "member of"
+      }
+
+      entity Edge {
+        label "Edge"
+        description "A sync (->) or async (-->) dependency or entity relation, with an optional #id and property block"
+
+        Edge -> NodePath "from / to"
+        Edge -> Tag "tagged"
+        Edge -> FacetDeclaration "member of"
+      }
+
+      entity NodePath {
+        label "Node path reference"
+        description "A dotted id path (Sys.Svc.Domain) resolved by suffix against declared nodes"
+
+        NodePath -> Declaration "resolves to"
+        NodePath -> Modeling.ModelNode "identifies"
+      }
+
+      entity Tag {
+        label "Tag"
+      }
+
+      entity Annotation {
+        label "Annotation"
+        description "@name(key: value, ...) on a declaration"
+      }
+
+      entity LinkEntry {
+        label "Link"
+      }
+
+      entity ResourceOperation {
+        label "Resource operation"
+        description "A CRUD verb, or a custom verb decorated with its CRUD intent"
+      }
+
+      entity DeployBlock {
+        label "Deploy block"
+
+        DeployBlock -> NodePath "realizes"
+      }
+
+      entity OrganizationBlock {
+        label "Organization block (teams / members)"
+
+        OrganizationBlock -> NodePath "owns"
+      }
+
+      entity BoundaryBlock {
+        label "Boundary"
+
+        BoundaryBlock -> NodePath "contains"
+      }
+
+      entity FacetDeclaration {
+        label "Facet declaration"
+      }
+
+      entity LegendBlock {
+        label "Legend"
+
+        LegendBlock -> Tag "explains"
+        LegendBlock -> Annotation "explains"
+      }
+
+      entity Diagnostic {
+        label "Diagnostic"
+        description "Code + params + severity + range; rendered to text by Localization"
+
+        Diagnostic -> SourceFile "anchored in"
+        Diagnostic -> Modeling.DiagnosticId "aliased by"
+      }
+
+      entity ResolvedProject {
+        label "Resolved project"
+        description "The merged KrsFile of an entry file and everything it imports, its style sheets in cascade order and its diagnostics"
+
+        ResolvedProject -> SourceFile "merges"
+        ResolvedProject -> Styling.StyleSheet "cascade"
+        ResolvedProject -> Diagnostic "reports"
+      }
+
+      entity DraftState {
+        label "Draft state"
+
+        DraftState -> Annotation "interprets"
+      }
+
+      entity MigrationIntent {
+        label "Migration intent"
+
+        MigrationIntent -> Annotation "interprets"
+        MigrationIntent -> NodePath "migrates from"
+      }
+
+      entity ReferenceCatalog {
+        label "Language reference (REFERENCE_DATA)"
+
+        ReferenceCatalog -> ExampleProject "samples"
+        ReferenceCatalog -> Styling.StyleSheet "builtin style source"
+      }
+
+      entity ToolVocabulary {
+        label "Tool vocabulary"
+
+        ToolVocabulary -> Tag "builtin tags"
+        ToolVocabulary -> Annotation "builtin annotations"
+      }
+
+      entity ExampleProject {
+        label "Builtin example project"
+      }
+
+      entity OpenableExample {
+        label "Openable example manifest entry"
+
+        OpenableExample -> ExampleProject "opens"
+      }
+
+      // moved from ModelEditing (seam verdict)
+      usecase ApplyKrsPatch {
+        label "Apply a structural patch to .krs text"
+        description "Core entry point (@karasu-tools/core applyKrsPatch): append / replace / remove / insert-child on a source string by node id, searching logical, deploy and org trees; returns the new source or an error (not found, ambiguous across diagram types, missing content)."
+        link "https://github.com/kompiro/karasu/blob/main/packages/core/src/patch/krs-patch.ts" "krs-patch.ts"
+      }
+
+      entity KrsPatch {
+        label "Patch"
+        description "One operation (append / replace / remove / insert-child) with its target id and content"
+
+        KrsPatch -> PatchTarget "addresses"
+        KrsPatch -> PatchContent "carries"
+      }
+
+      entity PatchTarget {
+        label "Patch target"
+        description "The node located by id and its source range (start offset to the closing brace, inclusive)"
+
+        PatchTarget -> Declaration "located in"
+        PatchTarget -> DeployBlock "located in"
+        PatchTarget -> OrganizationBlock "located in"
+      }
+
+      entity PatchContent {
+        label "Patch content"
+        description "Piped .krs text spliced into the file as given (only re-indented for insert-child)"
+      }
+
+      entity PatchResult {
+        label "Patch result"
+        description "The rewritten source text, or the error message"
+
+        PatchResult -> KrsPatch "outcome of"
+        PatchResult -> SourceFile "rewrites"
+      }
+    }
+
+    domain Modeling {
+      label "Modeling"
+      description "Semantic resolution of the AST into a model: canonical ids, edge endpoints, inheritance, diagnostics, compile, extraction of the system / drill-down / deploy / org views, and the before / after view diff"
+
+      // ─── Compile facade (core/src/compile/compile.ts) ───────────────────────
+      usecase CompileModel {
+        label "Compile a .krs source"
+        description "compile(): parse one source, validate edge ids, collect model warnings, extract the requested system / deploy / org view, resolve styles and render it; returns SVG, warnings, diagnostics and node metadata"
+      }
+
+      usecase CompileProject {
+        label "Compile a multi-file project"
+        description "compileProject(): resolve the entry file's imports through a FileSystemProvider into one merged model, then run the same compile pipeline"
+      }
+
+      usecase BuildViewBundle {
+        label "Build a bundled multi-view SVG"
+        description "buildAllViewsSvg / buildAllViewsSvgProject / buildAllLayersSvg / buildDrillDownSvg (+ Org variants): every view level of a model in one bundle, parse diagnostics merged with the renderer's"
+      }
+
+      usecase RenderEntityView {
+        label "Render a domain's entity view"
+        description "renderEntityView(): parse and render the per-domain entity-relation view at a view path"
+      }
+
+      usecase DeriveTeamDependenciesLazily {
+        label "Attach team dependencies to an org compile"
+        description "Org compile result exposes teamDependencies as a memoized getter computed on first read"
+      }
+
+      // ─── Resolution (core/src/resolver, not style-resolver) ─────────────────
+      usecase AssignEdgeCanonicalIds {
+        label "Assign edge canonical ids"
+        description "authorId or `<from><arrow><to>` base per edge; ambiguous bases warn and clear the id; project-wide author-id uniqueness check (ADR-1096)"
+      }
+
+      usecase ResolveEdgeEndpoints {
+        label "Resolve edge endpoints"
+        description "Bare endpoint binds to the declaring block's peers; qualified endpoint must be root-anchored at a system; builds the ghost-endpoint resolver for cross-system edges"
+      }
+
+      usecase ResolveResourceEntity {
+        label "Resolve a usecase resource to its store"
+        description "Physical dot-notation or bare id → unique entity → table → infra block (usecase → entity → table → database)"
+      }
+
+      usecase InheritAnnotations {
+        label "Propagate service annotations"
+        description "Descendants of an annotated service inherit the nearest annotated ancestor's annotations (replace, never merge)"
+      }
+
+      usecase AnalyzeModel {
+        label "Analyze model (emit warnings)"
+        description "analyze(): domain dispersal, shared-infra fan-in, cross-domain store access, unassigned nodes / resources, unresolved realizes / owns / handles / endpoints, cross-system refs, cycles, tag / annotation / facet / selector vocabulary, style conflicts, legend refs"
+      }
+
+      usecase CollectModelWarnings {
+        label "Collect model warnings"
+        description "One builder shared by compile, diff, bundle and draw.io: analyze() plus value-level validation of every user style sheet"
+      }
+
+      usecase IdentifyDiagnostic {
+        label "Map a diagnostic code to its KRS id"
+        description "diagnosticIdOf(): stable KRSnnn alias for every Diagnostic / Warning code, retired ids never reused"
+      }
+
+      usecase ClassifyWarningSeverity {
+        label "Classify warning severity"
+        description "warningSeverity(): warning vs info per WarningKind"
+      }
+
+      // ─── View extraction (core/src/view) ────────────────────────────────────
+      usecase ExtractSystemView {
+        label "Extract system / drill-down view"
+        description "extractView / createViewExtractor: root system view (optionally with services expanded in place) or the drill-down slice of a container at a view path, with derived edges, promoted resources and ghosts"
+      }
+
+      usecase ExtractEntityView {
+        label "Extract entity view"
+        description "Per-domain entity relations, cross-domain targets as ghost entities, store-scoped ER projection onto a database canvas"
+      }
+
+      usecase ExtractDeployView {
+        label "Extract deploy view"
+        description "Deploy containers per realized service, units, store realization and derived ghost edges for the selected deploy block"
+      }
+
+      usecase ExtractOrgView {
+        label "Extract org view"
+        description "Teams at an org view path: focused team and ancestor chain"
+      }
+
+      usecase DeriveImplicitEdges {
+        label "Derive implicit edges"
+        description "Implicit service edges aggregated from cross-service domain edges (\"N domain edges\"), service → infra edges with [read]/[write] tags, delivers edges, canvas edges; explicit edges suppress derived ones"
+      }
+
+      usecase SynthesizeGhosts {
+        label "Synthesize ghost nodes"
+        description "Caller / callee ghost systems and domains for cross-system edges reaching the focused container"
+      }
+
+      usecase PromoteUsecaseResources {
+        label "Promote usecase resources"
+        description "Promote dot-notation sub-resources to siblings in the usecase diagram and infer read / write tags from operations"
+      }
+
+      usecase SynthesizeUnassignedSystem {
+        label "Wrap top-level orphans"
+        description "Synthesize the `__unassigned__` pseudo-system around top-level services / domains / infra blocks"
+      }
+
+      usecase ResolveViewPath {
+        label "Resolve a view path"
+        description "resolveContainerChain(): the one reader of a ViewPath, shared by extractors and the app's breadcrumbs"
+      }
+
+      // ─── Spec helpers (core/src/spec) ───────────────────────────────────────
+      usecase ClassifyResourceOperations {
+        label "Classify resource operations"
+        description "Recognized CRUD verbs, decorated verbs, write / read classification of a usecase's operations"
+      }
+
+      usecase IndexDeclaredInfra {
+        label "Index declared infra"
+        description "One walk of every database / queue / storage block and its leaves, shared by reference validation, coverage and CRUD matrix"
+      }
+
+      // ─── Entities ───────────────────────────────────────────────────────────
+      entity Model {
+        label "Resolved model"
+        description "The import-merged KrsFile seen as a semantic model: systems (plus the synthesized unassigned system), deploy blocks, organizations"
+
+        Model -> Language.SourceFile "resolved from"
+        Model -> ModelNode "contains"
+        Model -> ModelEdge "contains"
+      }
+
+      entity ModelNode {
+        label "Model node"
+        description "A system / service / domain / usecase / resource / infra / client / user node with its path identity and effective (inherited) annotations"
+
+        ModelNode -> ModelNode "child of"
+      }
+
+      entity ModelEdge {
+        label "Model edge"
+
+        ModelEdge -> ModelNode "connects"
+        ModelEdge -> CanonicalId "identified by"
+      }
+
+      entity CanonicalId {
+        label "Edge canonical id"
+        description "authorId or `<from><arrow><to>` base, quoted when an endpoint is not one identifier"
+      }
+
+      entity EntityResolution {
+        label "Resource → entity → store resolution"
+
+        EntityResolution -> ModelNode "resolves resource"
+        EntityResolution -> InfraLeaf "targets"
+      }
+
+      entity InfraLeaf {
+        label "Declared infra leaf"
+        description "table / queue-item / bucket inside a database / queue / storage; owned by the domains whose entity maps it"
+      }
+
+      entity ViewPath {
+        label "View path"
+
+        ViewPath -> ModelNode "drills to container"
+      }
+
+      entity ViewSlice {
+        label "View slice"
+        description "What one view draws: nodes, child edges, frame edges, ghosts, promoted resources"
+
+        ViewSlice -> ViewPath "extracted at"
+        ViewSlice -> ModelNode "shows"
+        ViewSlice -> DerivedEdge "shows"
+        ViewSlice -> Ghost "shows"
+      }
+
+      entity DerivedEdge {
+        label "Derived edge"
+        description "Implicit service edge, infra edge, delivers edge or canvas edge computed from the model, never authored"
+
+        DerivedEdge -> ModelEdge "aggregates"
+        DerivedEdge -> DomainEdgeDetail "carries"
+      }
+
+      entity DomainEdgeDetail {
+        label "Constituent domain edge"
+
+        DomainEdgeDetail -> ModelEdge "detail of"
+      }
+
+      entity Ghost {
+        label "Ghost node"
+        description "Muted stand-in for a node outside the current view: ghost system / domain for cross-system edges, ghost entity for cross-domain relations"
+
+        Ghost -> ModelNode "stands for"
+      }
+
+      entity UnassignedSystem {
+        label "Unassigned pseudo-system"
+
+        UnassignedSystem -> ModelNode "wraps orphans"
+      }
+
+      entity DeploySlice {
+        label "Deploy view slice"
+
+        DeploySlice -> DeployContainer "contains"
+      }
+
+      entity DeployContainer {
+        label "Deploy container"
+
+        DeployContainer -> ModelNode "realizes"
+      }
+
+      entity OrgSlice {
+        label "Org view slice"
+
+        OrgSlice -> ModelNode "focuses team"
+      }
+
+      entity Warning {
+        label "Model warning"
+        description "Finding raised by analyze() or style value validation; severity warning or info"
+
+        Warning -> DiagnosticId "aliased by"
+        Warning -> ModelNode "points at"
+      }
+
+      entity DiagnosticId {
+        label "Diagnostic id (KRSnnn)"
+      }
+
+      entity NodeMetadata {
+        label "Node metadata"
+        description "Per-node detail (kind, label, description summary, links, owning team, runtime, draft / migration state) handed to detail panels"
+
+        NodeMetadata -> ModelNode "describes"
+      }
+
+      entity CompileResult {
+        label "Compile result"
+        description "System / deploy / org result: SVG plus warnings, diagnostics, metadata, facets, deploy tree or org index"
+
+        CompileResult -> Model "compiled from"
+        CompileResult -> ViewSlice "renders"
+        CompileResult -> Warning "reports"
+        CompileResult -> Language.Diagnostic "reports"
+        CompileResult -> NodeMetadata "carries"
+        CompileResult -> Styling.ResolvedStyles "carries (org)"
+        CompileResult -> ModelAnalysis.TeamDependencyReport "carries lazily (org)"
+      }
+
+      // ─── Domain edges ───────────────────────────────────────────────────────
+      -> Language "parses source, resolves imports, node paths, reference validation, cycle detection, builtin vocabulary"
+      -> Styling "resolves styles, builtin and display-mode sheets, style value validation, selector serialization, edge endpoint literal"
+      -> Rendering "renders the extracted slice (system / deploy / org / drill-down / bundle), legend usage, facet overlay and overview"
+      -> ModelAnalysis "lazy team dependencies on the org compile result"
+
+      // moved from ModelAnalysis (seam verdict)
+      usecase DiffSystemView {
+        label "Diff two models on the system view"
+        description "compileSystemDiff(): resolve before / after entries with one ImportResolver each, extract the same view path on both sides, union the slices, resolve styles against builtin + before + after sheets (cyclic tag off), render with data-diff-state and inject the diff stylesheet"
+      }
+
+      usecase DiffDeployView {
+        label "Diff two models on the deploy view"
+        description "compileDeployDiff(): pick the deploy block by id (or the first) on each side, union containers by serviceId, units by id and ghost edges by edge key"
+      }
+
+      usecase DiffOrgView {
+        label "Diff two models on the org view"
+        description "compileOrgDiff(): union teams / members / owns relations; owns compared by written notation, not resolution"
+      }
+
+      usecase DiffAllViews {
+        label "Diff every applicable view into one bundle"
+        description "buildAllViewsSvgDiffProject(): system / deploy / org diffs, each skipped when neither side has that layer, bundled with CSS-only tab navigation"
+      }
+
+      usecase UnionViewSlices {
+        label "Union two view slices with diff state"
+        description "diffSystemViewSlices / diffDeployViewSlices / diffOrgViewSlices: one union slice, after-side elements first, per-node / per-card-path / per-edge diff meta, per-frame merge on the multi-system root, set diff of the domain edges inside each aggregated implicit edge"
+      }
+
+      usecase CollectDiffWarnings {
+        label "Collect the warnings a diff reports"
+        description "The after model's warnings, once per diff, validated against the after side's own sheets (#2879)"
+      }
+
+      usecase InjectDiffStyle {
+        label "Embed diff-state CSS in the SVG"
+        description "Self-contained diff stylesheet inserted after the <svg> tag, idempotent, so a CLI diff reads as a diff when opened standalone"
+      }
+
+      usecase KeyOwnsRelation {
+        label "Key an owns relation"
+        description "ownsEdgeKey(team, ref): injective team → owned-node key shared by the org diff and the org renderers"
+      }
+
+      entity ViewDiff {
+        label "Diffed system view"
+        description "Union slice of two system view slices plus per-element diff meta"
+
+        ViewDiff -> ViewSlice "unions before and after"
+        ViewDiff -> ElementDiff "annotates elements with"
+      }
+
+      entity DeployViewDiff {
+        label "Diffed deploy view"
+
+        DeployViewDiff -> DeploySlice "unions before and after"
+        DeployViewDiff -> ElementDiff "annotates elements with"
+      }
+
+      entity OrgViewDiff {
+        label "Diffed org view"
+
+        OrgViewDiff -> OrgSlice "unions before and after"
+        OrgViewDiff -> ElementDiff "annotates elements with"
+      }
+
+      entity ElementDiff {
+        label "Element diff state"
+        description "unchanged / added / removed / changed with the changed fields (label, tags, annotations, aggregated domain edges); keyed by node id, card path, edge key or owns key"
+
+        ElementDiff -> ModelNode "describes a node"
+        ElementDiff -> ModelEdge "describes an edge"
+        ElementDiff -> DomainEdgeDetail "set-diffs constituents of"
+      }
+
+      entity DiffCompileResult {
+        label "Diff compile result"
+        description "Per-view diff SVG, merged before / after diagnostics, the after model's warnings, and the diff meta maps"
+
+        DiffCompileResult -> ViewDiff "renders (system)"
+        DiffCompileResult -> DeployViewDiff "renders (deploy)"
+        DiffCompileResult -> OrgViewDiff "renders (org)"
+        DiffCompileResult -> Warning "reports the after side's"
+        DiffCompileResult -> Language.Diagnostic "carries"
+        DiffCompileResult -> Rendering.SvgBundle "bundles all views into"
+      }
+    }
+
+    domain Styling {
+      label "Styling"
+      description "Style sheets and themes: selector matching, resolved style, builtin default style and display-mode sheets"
+
+      -> Language "style lexer reuses the .krs token types and identifier character classes; cascade filters selectors by the tool vocabulary; builtin sheet takes badge colours / icons / en labels from REFERENCE_DATA; resolver walks AST node paths and quotes edge endpoint ids"
+      -> Modeling "keys resolved edge styles with the view edge-key and skips the unassigned-system placeholder"
+      -> Rendering "checks url(\"<name>\") icons against the shape registry; theme and display-mode vocabularies are declared beside the palette and layout types"
+
+      usecase ParseStyleSheet {
+        label "Parse a .krs.style sheet"
+        description "StyleParser.parse: lex and parse a sheet into rules with selectors, specificity, declaration ranges, value ASTs and comment trivia; reports selector / token diagnostics"
+        facets trust_boundary
+      }
+
+      usecase ValidateStyleValues {
+        label "Validate style values (lint)"
+        description "Check every declaration against the property schema: unknown property, bad enum, hex colour, length unit, out-of-range number, unregistered url() icon. The core operation behind `karasu lint-style`"
+      }
+
+      usecase TidyStyleSheet {
+        label "Tidy a style sheet"
+        description "Merge duplicate-selector rules (cascade tail wins), reorder declarations by axis (visual, typography, layout, karasu), re-serialize with comments kept; idempotent and leaves a sheet with parse errors untouched. The core operation behind `karasu tidy-style`"
+      }
+
+      usecase SerializeStyleSheet {
+        label "Serialize a style sheet"
+        description "Print a StyleSheet back to canonical text, regrouping rules that came from one selector list"
+      }
+
+      usecase ResolveStyles {
+        label "Resolve effective styles"
+        description "Flatten the builtin, author and display-mode sheets into one cascade (specificity, then declaration order across sheets), drop declarations that fail their schema, and compute the resolved style of every logical node (with annotation inheritance and inferred infra tags), edge, deploy unit, org node, boundary frame and team frame, plus layout hints and painted-colour flags"
+      }
+
+      usecase StyleDerivedEdges {
+        label "Style a view slice's derived edges"
+        description "After resolution, give edges that exist only on an extracted view (implicit service edges, projected store relations) their own style entry without overwriting an authored edge's"
+      }
+
+      usecase GetBuiltinStyleSheet {
+        label "Get the builtin style sheet for a theme"
+        description "Build the default sheet for the dark or light theme, inserting annotation badge rules with caller-injected translated labels; parsed once per (theme, label set) and cached"
+      }
+
+      usecase ApplyDisplayMode {
+        label "Apply a display mode"
+        description "Append the display mode's sheet (the icon theme for icon mode, none for shape mode) after the author sheets so the mode wins every specificity tie"
+      }
+
+      usecase LookupNodeIcon {
+        label "Look up a node's icon"
+        description "Map (kind, tags) to an Icon Mode pictogram name, first variant tag wins; the same table generates the icon-theme sheet"
+      }
+
+      entity StyleSheet {
+        label "Style sheet"
+        description "A parsed .krs.style file or a builtin sheet (<builtin>, <icon-theme>), identified by its sheet id"
+      }
+
+      entity StyleRule {
+        label "Style rule"
+        description "One selector with its declarations, specificity and global source index"
+
+        StyleRule -> StyleSheet "declared in"
+        StyleRule -> StyleSelector "selects with"
+        StyleRule -> StyleDeclaration "declares"
+      }
+
+      entity StyleSelector {
+        label "Selector"
+        description "kind / #id / [tag] / [@annotation] / [facets=<id>] / edge#<id> / edge[from=] / edge[to=] / boundary#<id>"
+
+        StyleSelector -> Language.Declaration "matches by kind, id, tag, annotation"
+        StyleSelector -> Language.Edge "matches by canonical id or endpoints"
+        StyleSelector -> Language.BoundaryBlock "boundary#<id>"
+        StyleSelector -> Language.FacetDeclaration "[facets=<id>]"
+      }
+
+      entity StyleDeclaration {
+        label "Declaration"
+        description "A property: value pair inside a rule, with its range and trivia"
+
+        StyleDeclaration -> PropertySchema "validated against"
+      }
+
+      entity PropertySchema {
+        label "Property schema"
+        description "The single table of known properties and their value bounds (enum, hex, number, length, url, list, sequence) and their tidy axis"
+      }
+
+      entity ResolvedStyles {
+        label "Resolved styles"
+        description "Output of style resolution for one compile: per-node, per-path, per-edge styles, frames, layout hints, painted colours, defaults and warnings"
+
+        ResolvedStyles -> ResolvedNodeStyle "per node key"
+        ResolvedStyles -> ResolvedEdgeStyle "per edge key"
+        ResolvedStyles -> FrameStyle "boundary and team frames"
+        ResolvedStyles -> LayoutHints "per node"
+        ResolvedStyles -> StyleWarning "collects"
+      }
+
+      entity ResolvedNodeStyle {
+        label "Resolved node style"
+        description "Effective fill, text, border, font, opacity, shape and badge of one node"
+
+        ResolvedNodeStyle -> Language.Declaration "styles"
+      }
+
+      entity ResolvedEdgeStyle {
+        label "Resolved edge style"
+        description "Effective colour, stroke, direction and label placement / disclosure of one edge"
+
+        ResolvedEdgeStyle -> Language.Edge "styles"
+      }
+
+      entity FrameStyle {
+        label "Frame style"
+        description "Author-only frame colours for a boundary or team frame (builtin rules do not follow a selector onto the frame)"
+      }
+
+      entity LayoutHints {
+        label "Layout hints"
+        description "column / grid-columns escape hatches read from the cascade for the layout engine"
+      }
+
+      entity StyleWarning {
+        label "Style warning"
+        description "A resolution-time warning such as a column hint ignored outside the system view"
+      }
+
+      entity Theme {
+        label "Theme"
+        description "dark or light; selects the builtin sheet template and its annotation badge colours"
+      }
+
+      entity BuiltinStyleSheet {
+        label "Builtin style sheet"
+        description "karasu's default sheet: kind colours, tag variants, annotation badges; trusted, not schema-checked"
+
+        BuiltinStyleSheet -> Theme "templated per"
+        BuiltinStyleSheet -> StyleSheet "parsed as"
+        BuiltinStyleSheet -> Language.Annotation "badge colour, icon and default label per annotation"
+      }
+
+      entity DisplayMode {
+        label "Display mode"
+        description "shape or icon; each mode may lay one sheet over the model's sheets"
+
+        DisplayMode -> IconTheme "icon mode lays"
+      }
+
+      entity IconTheme {
+        label "Icon theme"
+        description "The Icon Mode sheet generated from the icon rules"
+
+        IconTheme -> IconRule "generated from"
+        IconTheme -> StyleSheet "parsed as"
+      }
+
+      entity IconRule {
+        label "Icon rule"
+        description "(kind, tag?) to icon name, scoped logical / infra / resource-variant / client-variant / org / deploy"
+
+        IconRule -> Rendering.Shape "names a registered icon"
+      }
+    }
+
+    domain Rendering {
+      label "Rendering"
+      description "Layout and SVG drawing of every view: placement, edge routing, frames, badges, legend, shapes, draw.io export"
+
+      -> Modeling "extract view slices (system / drill-down / deploy / org / entity), model warnings, edge keys, inherited annotations"
+      -> Styling "resolve node and edge styles, parse style sources, builtin and display-mode sheets, cascade order for legend swatches"
+      -> Language "AST types, node-path ids, import resolution for a multi-file draw.io export"
+      -> ModelAnalysis "draw the CRUD matrix and the team dependency graph, key diff state onto nodes and edges"
+
+      // ─── View renderers (public entry points) ───────────────────────────────
+      usecase RenderSystemView {
+        label "Render a logical view"
+        description "render / renderFromLayout: lay out one logical view slice (system root or a drilled service / domain) and draw it as SVG with frames, edges, controls and legend"
+      }
+
+      usecase RenderDrillDownBundle {
+        label "Render a drill-down bundle"
+        description "buildDrillDownSvg / buildDrillDownSvgOrg: one static SVG holding every drill level, navigated by CSS :target with no JavaScript"
+      }
+
+      usecase RenderEntityView {
+        label "Render an entity view"
+        description "renderEntityView: the live single-level entity-relation view of one domain, with foreign entities as ghosts"
+      }
+
+      usecase RenderDeployView {
+        label "Render a deploy view"
+        description "renderDeploy + layoutDeploy: deploy units grouped by the service they realize, system edges shown as ghost edges"
+      }
+
+      usecase RenderOrgView {
+        label "Render an org view"
+        description "renderOrgView: teams, members and the services they own, with drill-down into sub-teams"
+      }
+
+      usecase RenderOrgTreeView {
+        label "Render the org tree view"
+        description "renderOrgTreeView: left-right team tree with Bezier connectors and expandable member grids"
+      }
+
+      usecase RenderAllLayers {
+        label "Render all layers"
+        description "buildAllLayersSvg / buildAllLayersSvgOrg: every drill level stacked vertically in one SVG"
+      }
+
+      usecase RenderAllViewsBundle {
+        label "Render the all-views bundle"
+        description "buildAllViewsSvg / bundleSingleLevelViews: system, deploy and org views in one SVG with CSS-only tabs"
+      }
+
+      usecase RenderCrudMatrix {
+        label "Render the CRUD matrix"
+        description "renderMatrixAsSvg: usecase x resource table as SVG"
+      }
+
+      usecase RenderTeamDependencyGraph {
+        label "Render the team dependency graph"
+        description "renderTeamDependencyGraph: team-to-team dependency report drawn as a graph"
+      }
+
+      usecase WrapOgpFrame {
+        label "Wrap an SVG in an OGP frame"
+        description "wrapSvgForOgpFrame: letterbox a diagram into a fixed 1200x630 canvas for social cards (rasterized by /render and karasu-nest)"
+      }
+
+      // ─── Layout and routing pipeline ────────────────────────────────────────
+      usecase LayOutCanvas {
+        label "Lay out a canvas"
+        description "layout: layer assignment (kind tiers or Group by bands), barycenter placement, external side columns, ghost placement, multi-system frames, and a deterministic width-budget search for the least-empty canvas"
+      }
+
+      usecase CollapseCanvasNodes {
+        label "Collapse categories and groups"
+        description "Fold the infra / external categories or a Group by group into a stub and re-target the edges that crossed it"
+      }
+
+      usecase RouteEdges {
+        label "Route edges"
+        description "runRoutingChain: skip-layer channel routing, gutter routing around group frames, port distribution, parallel bundles, channel lanes, mutual pairs drawn as one line"
+      }
+
+      usecase PlaceEdgeLabels {
+        label "Place edge labels"
+        description "Nudge colliding labels off cards, labels and foreign lines; truncate or withhold what cannot be seated and open label room on a second placement"
+      }
+
+      usecase ComputeCrossingMarks {
+        label "Compute crossing marks"
+        description "Hops where unrelated edges cross, junction chips where trunk stubs merge, trunk bands"
+      }
+
+      usecase ResolveFacetOverlay {
+        label "Resolve the facet overlay"
+        description "Viewer-selected facets to colored rings and dimming; emits nothing when no facet is selected"
+      }
+
+      usecase BuildFacetOverview {
+        label "Build the facet overview"
+        description "Derive the membership list of every facet from the facets properties on the model"
+      }
+
+      usecase RenderLegend {
+        label "Render the legend footer"
+        description "collectLegendUsage + buildLegendFooter: scoped legend entries with swatches from the style sheets, plus the facet color key"
+      }
+
+      usecase ResolvePalette {
+        label "Resolve the chrome palette"
+        description "Dark / light diagram chrome colors and the WCAG contrast check the builtin themes are held to"
+      }
+
+      // ─── Shapes and icons ───────────────────────────────────────────────────
+      usecase RegisterShape {
+        label "Register a shape"
+        description "registerShape / registerBuiltinShapes: named render functions with content insets and port frames, referenced by .krs.style shape"
+      }
+
+      usecase RegisterSvgIcon {
+        label "Register an SVG icon"
+        description "parseSvgIcon / loadAndRegisterIcons / resolveIconManifest: turn icon SVG text (builtin or from an icons.json manifest) into a registered icon with label / description slots"
+        facets trust_boundary
+      }
+
+      // ─── draw.io export ─────────────────────────────────────────────────────
+      usecase ExportDrawio {
+        label "Export draw.io"
+        description "exportDrawio: turn system / deploy / org layouts into an mxGraph (.drawio) document, one page per view"
+      }
+
+      usecase BuildDrawioProject {
+        label "Build a draw.io project"
+        description "buildDrawio / buildDrawioProject: resolve a multi-file project through a FileSystemProvider, lay out each selected view and export it"
+      }
+
+      // ─── Entities ───────────────────────────────────────────────────────────
+      entity Canvas {
+        label "Canvas (rendered SVG)"
+        description "The SVG of one view level"
+
+        Canvas -> Layout "drawn from"
+        Canvas -> Modeling.ViewSlice "renders"
+        Canvas -> Styling.ResolvedStyles "painted with"
+        Canvas -> Palette "chrome colors"
+        Canvas -> LegendFooter "footer"
+        Canvas -> FacetOverlay "highlight layer"
+      }
+
+      entity SvgBundle {
+        label "SVG bundle"
+        description "Several canvases in one SVG: drill-down levels, stacked layers or view tabs"
+
+        SvgBundle -> DrillLevel "contains"
+      }
+
+      entity DrillLevel {
+        label "Drill level"
+        description "One level of a bundle, addressed by a krs-<view>-<path> anchor"
+
+        DrillLevel -> Canvas "shows"
+      }
+
+      entity Layout {
+        label "Layout result"
+        description "Positions of nodes, edges and frames for one view, before drawing"
+
+        Layout -> PlacedNode "places"
+        Layout -> EdgeRoute "routes"
+        Layout -> Frame "frames"
+        Layout -> CrossingMark "marks"
+      }
+
+      entity PlacedNode {
+        label "Placed node (card)"
+
+        PlacedNode -> Language.Declaration "positions"
+        PlacedNode -> Shape "drawn as"
+        PlacedNode -> Badge "carries"
+        PlacedNode -> CornerLane "chip lane"
+      }
+
+      entity CollapseStub {
+        label "Collapse stub"
+        description "Synthetic card that stands for a folded category or group"
+
+        CollapseStub -> GroupBand "folds"
+      }
+
+      entity GroupBand {
+        label "Group band"
+        description "Row range of one Group by group (team or boundary)"
+
+        GroupBand -> Frame "enclosed by"
+      }
+
+      entity Frame {
+        label "Frame"
+        description "Container rectangle: system frame, drill-down frame, group or boundary frame"
+
+        Frame -> PlacedNode "encloses"
+      }
+
+      entity EdgeRoute {
+        label "Edge route"
+        description "A routed edge polyline with waypoints, ports and bundle index"
+
+        EdgeRoute -> PlacedNode "connects"
+        EdgeRoute -> Lane "runs in"
+        EdgeRoute -> EdgeLabel "labelled by"
+        EdgeRoute -> Modeling.ModelEdge "draws"
+      }
+
+      entity EdgeLabel {
+        label "Edge label"
+        description "Seated, truncated or withheld label text of an edge"
+      }
+
+      entity Channel {
+        label "Channel"
+        description "Clear horizontal band between two rows of obstacles"
+
+        Channel -> Frame "bounded by"
+      }
+
+      entity Lane {
+        label "Lane"
+        description "A fixed-pitch track inside a channel or a side gutter"
+
+        Lane -> Channel "inside"
+      }
+
+      entity CrossingMark {
+        label "Crossing mark"
+        description "Hop, junction chip or trunk band"
+
+        CrossingMark -> EdgeRoute "disambiguates"
+      }
+
+      entity ObstacleIndex {
+        label "Obstacle index"
+        description "Spatial grid over cards and frame pieces queried by every routing pass"
+
+        ObstacleIndex -> PlacedNode "indexes"
+        ObstacleIndex -> Frame "indexes"
+      }
+
+      entity CornerLane {
+        label "Corner lane"
+        description "Inset row of chips on a card: annotation pill, info and drill buttons"
+      }
+
+      entity Badge {
+        label "Badge"
+        description "Annotation badge (icon, label, color) from the resolved node style"
+
+        Badge -> Styling.ResolvedStyles "styled by"
+      }
+
+      entity Shape {
+        label "Shape"
+        description "Registered render function with content insets and port frame"
+
+        Shape -> IconDef "icon-backed"
+      }
+
+      entity IconDef {
+        label "Icon definition"
+        description "Parsed SVG icon: viewBox, body, label and description slots"
+      }
+
+      entity Palette {
+        label "Diagram palette"
+        description "Chrome colors for the dark or light theme"
+      }
+
+      entity LegendFooter {
+        label "Legend footer"
+
+        LegendFooter -> Language.LegendBlock "declared by"
+        LegendFooter -> Styling.StyleSheet "swatch colors from"
+      }
+
+      entity FacetOverlay {
+        label "Facet overlay"
+        description "Viewer-side selection of facets to highlight"
+
+        FacetOverlay -> Language.FacetDeclaration "highlights"
+      }
+
+      entity FacetOverview {
+        label "Facet overview"
+
+        FacetOverview -> Language.FacetDeclaration "lists members of"
+      }
+
+      entity DrawioDocument {
+        label "draw.io document"
+
+        DrawioDocument -> DrawioPage "pages"
+      }
+
+      entity DrawioPage {
+        label "draw.io page"
+
+        DrawioPage -> Layout "exported from"
+      }
+    }
+
+    domain Translation {
+      label "Translation"
+      description "Adapters that turn compose / k8s / OpenAPI / DB schema / wrangler manifests into .krs"
+
+      -> Language "escape emitted string values (formatter quoteString / emitDescription)"
+
+      usecase TranslateInfraConfig {
+        label "Translate an infra config into .krs"
+        description "Host-agnostic entry point shared by `karasu translate` and the App: picks the adapter for the format, runs it, optionally wraps the output in a system block, and returns warnings as data"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/core/src/translate/translate.ts" "translate.ts"
+      }
+
+      usecase WrapInSystem {
+        label "Wrap output in a system block"
+        description "Wraps openapi / db output in `system <Name> { ... }`; rejects a name that is not a .krs identifier (SYSTEM_NAME_PATTERN)"
+        facets trust_boundary
+      }
+
+      usecase TranslateCompose {
+        label "Translate docker-compose"
+        description "docker-compose YAML -> a deploy block with one oci unit per service (image + realizes)"
+        facets trust_boundary
+      }
+
+      usecase TranslateK8s {
+        label "Translate Kubernetes manifests"
+        description "Multi-document k8s YAML -> a deploy block named by namespace; Deployment / StatefulSet / DaemonSet become oci, Job / CronJob become job (with schedule)"
+        facets trust_boundary
+      }
+
+      usecase TranslateOpenApi {
+        label "Translate an OpenAPI spec"
+        description "OpenAPI YAML/JSON -> a service with one provisional domain; operations grouped per resource path segment (resource granularity) or one usecase per operation (operation granularity)"
+        facets trust_boundary
+      }
+
+      usecase TranslateDbSchema {
+        label "Translate a SQL schema"
+        description "SQL DDL or a migration history (CREATE / DROP / RENAME replayed) -> a database block of tables with recorded table -> table FK edges"
+        facets trust_boundary
+      }
+
+      usecase TranslateWrangler {
+        label "Translate wrangler.toml"
+        description "Cloudflare Worker config -> a self-contained system (Worker service, D1 / R2 / KV / Vectorize / Queue infra, Workers AI / Durable Object externals, service-binding edges) plus a deploy block with typed stores (ADR-1935)"
+        facets trust_boundary
+      }
+
+      usecase ResolveRealizes {
+        label "Resolve realizes for a deploy unit"
+        description "Three stages for compose / k8s units: the karasu/realizes label, then karasu.map.yaml, then the kebab-case -> PascalCase naming heuristic; an unresolved unit gets a TODO comment and a warning"
+        facets trust_boundary
+      }
+
+      usecase InferSoftForeignKeys {
+        label "Infer soft foreign keys"
+        description "db: a `<stem>_id` / `<stem>_code` column naming a known table (s / es plural fallback) becomes a soft FK when no explicit REFERENCES covers it"
+      }
+
+      usecase FoldAggregates {
+        label "Fold tables into aggregates"
+        description "db aggregate granularity: a composite-PK child with an FK to its parent, or a `_items` / `_lines` / `_history` ... child with an FK to the stem table, folds into its root; transitive parents flatten to the root"
+      }
+
+      usecase ScaffoldEntityDomain {
+        label "Scaffold entities from aggregate roots"
+        description "db aggregate granularity: a provisional per-database domain with one entity per root (table mapping) and root -> root relations, soft-only ones tagged [inferred]"
+      }
+
+      usecase EmitUsecaseBindings {
+        label "Emit usecase -> resource bindings"
+        description "openapi (resource granularity) / db (aggregate granularity) with --emit-bindings: a resource with an operations line per usecase; --emit-crud-decoration adds `<verb>:<crud>` (list:read, post:create, select:read, insert:create)"
+      }
+
+      entity SourceManifest {
+        label "Source manifest"
+        description "The untrusted input text: compose / k8s YAML, OpenAPI spec, SQL script, wrangler.toml"
+        facets trust_boundary
+      }
+
+      entity MapFile {
+        label "karasu.map.yaml"
+        description "Deploy unit name -> service id(s), read by the host and passed in as text"
+        facets trust_boundary
+      }
+
+      entity TranslateOptions {
+        label "Translate options (TranslatorContext)"
+        description "format, input name, map file, service / database / system name, granularity, emit-bindings, emit-crud-decoration, warning sink"
+
+        TranslateOptions -> MapFile "carries"
+      }
+
+      entity ComposeService {
+        label "Compose service"
+
+        ComposeService -> SourceManifest "declared in"
+      }
+
+      entity K8sWorkload {
+        label "Kubernetes workload"
+
+        K8sWorkload -> SourceManifest "declared in"
+      }
+
+      entity DeployUnit {
+        label "Emitted deploy unit"
+        description "An oci / job unit emitted from a compose service or k8s workload"
+
+        DeployUnit -> ComposeService "from (compose)"
+        DeployUnit -> K8sWorkload "from (k8s)"
+        DeployUnit -> RealizesResolution "realizes"
+      }
+
+      entity RealizesResolution {
+        label "Realizes resolution"
+        description "Resolved service id list or unresolved"
+
+        RealizesResolution -> MapFile "looked up in"
+      }
+
+      entity OpenApiOperation {
+        label "OpenAPI operation"
+
+        OpenApiOperation -> SourceManifest "declared in"
+      }
+
+      entity OpenApiResourceGroup {
+        label "OpenAPI resource group"
+        description "Operations sharing the first non-prefix, non-version, non-parameter path segment; becomes one Manage<Resource> usecase"
+
+        OpenApiResourceGroup -> OpenApiOperation "groups"
+      }
+
+      entity DbTable {
+        label "DB table"
+
+        DbTable -> SourceManifest "surviving the replayed script"
+        DbTable -> ForeignKey "declares"
+        DbTable -> Aggregate "folded into"
+      }
+
+      entity ForeignKey {
+        label "Foreign key (explicit)"
+
+        ForeignKey -> DbTable "references"
+      }
+
+      entity SoftForeignKey {
+        label "Soft foreign key"
+        description "A ForeignKey of kind soft, inferred from the column name"
+
+        SoftForeignKey -> DbTable "references by naming convention"
+      }
+
+      entity Aggregate {
+        label "Aggregate"
+
+        Aggregate -> DbTable "rooted at"
+      }
+
+      entity RootRelation {
+        label "Root relation"
+        description "A child's FKs rolled up to its root and deduplicated by target; one set feeds both the table -> table edges and the entity relations"
+
+        RootRelation -> Aggregate "between roots"
+        RootRelation -> ForeignKey "confirmed by"
+        RootRelation -> SoftForeignKey "inferred from"
+      }
+
+      entity WranglerBinding {
+        label "Wrangler binding"
+
+        WranglerBinding -> SourceManifest "declared in"
+      }
+
+      entity TranslationResult {
+        label "Translation result"
+        description "The generated .krs scaffold text plus non-fatal warnings"
+
+        TranslationResult -> TranslationWarning "collects"
+        TranslationResult -> Language.SourceFile "emits .krs text for"
+      }
+
+      entity TranslationWarning {
+        label "Translation warning"
+        description "Plain English message (unresolved realizes, duplicate binding renamed, unsupported binding, --system ignored)"
+      }
+    }
+
+    domain ModelAnalysis {
+      label "Model analysis"
+      description "Reports over a compiled model for people and harnesses: coverage, CRUD matrix, team dependencies. Seam resolved (was @draft): kept as its own context, view diff moved to Modeling, subtree to CommandLine"
+
+      // ─── View diff (core/src/diff, core/src/compile/compile-diff.ts) ─────────
+      // ─── Coverage (core/src/view/coverage-extract.ts, cli/src/coverage.ts) ──
+      usecase MeasureDomainCoverage {
+        label "Measure per-domain density"
+        description "extractCoverage(): usecases / entities / resource refs / edges attributed to the nearest enclosing domain, normalized score, thin flag below half the median (or an explicit threshold); every domain reported"
+      }
+
+      usecase MeasurePhysicalCoverage {
+        label "Measure physical-layer recovery"
+        description "Per declared infra block, counted from the declaration side: leaves, mapped by an entity, referenced by a resource (through the entity resolver), unmapped-but-referenced, unreferenced; plus tableless entities as a fact"
+      }
+
+      usecase DiffStoreRelations {
+        label "Compare recorded and projected table relations"
+        description "Per database: relations recorded on the leaves vs those the entity layer projects onto them (recorded-without-projection, projection-without-recorded, direction and kind mismatch)"
+      }
+
+      usecase FormatCoverageReport {
+        label "Format a coverage report"
+        description "Markdown tables (domains, infra, database relations, tableless entities) or JSON; the physical tables are omitted when the model declares no infra"
+      }
+
+      // ─── CRUD matrix (core/src/view/crud-matrix-*.ts, cli/src/matrix.ts) ────
+      usecase ExtractCrudMatrix {
+        label "Extract the CRUD matrix"
+        description "extractCrudMatrix(): usecase rows × declared infra leaf columns (plus referenced non-infra resources), cells from operations incl. decorated verbs and unknown verbs, row / column CRUD tallies; filters by service, infra kind, external, writes only, omit empty"
+      }
+
+      usecase FormatCrudCell {
+        label "Format a matrix cell"
+        description "formatCell(): CRUD initials in order, ? for unknown verbs or an undeclared relation; the one short form shared by md, svg and the app panel"
+      }
+
+      usecase FormatCrudMatrix {
+        label "Format the CRUD matrix as text"
+        description "formatMatrixAsMarkdown / formatMatrixAsCsv with optional totals and footnotes for unrecognized verbs and omitted rows / columns"
+      }
+
+      // ─── Team dependencies (core/src/view/team-dependency-*.ts) ─────────────
+      usecase ExtractTeamDependencies {
+        label "Derive team dependencies"
+        description "extractTeamDependencies(): logical edges × 1:N ownership, endpoints resolved by the shared edge-endpoint resolver, one dependency per team pair and edge kind, cross-team vs nested by the org tree; observes, never ranks"
+      }
+
+      usecase ResolveInheritedOwnership {
+        label "Resolve a node's owning teams"
+        description "Nearest owned ancestor wins outright (owns is written per service, edges per domain); a node of a kind that can never be owned is not reported as unowned"
+      }
+
+      usecase DetectStructuralOverlaps {
+        label "Detect ownership crossing containment"
+        description "A node owned by a team other than the owner of the node it sits inside, invisible to the edge join"
+      }
+
+      usecase FormatTeamDependencies {
+        label "Format team dependencies as text"
+        description "Markdown team × team matrix plus provenance table and the unowned remainder, or tidy CSV discriminated by a relation column"
+      }
+
+      // ─── Subtree slicing (cli/src/subtree.ts) ───────────────────────────────
+      // ─── Entities ───────────────────────────────────────────────────────────
+      entity CoverageReport {
+        label "Coverage report"
+
+        CoverageReport -> DomainCoverage "per domain"
+        CoverageReport -> PhysicalCoverage "physical layer"
+      }
+
+      entity DomainCoverage {
+        label "Domain coverage"
+        description "Counts, normalized score and the relative thin flag of one domain"
+
+        DomainCoverage -> Modeling.ModelNode "measures domain"
+      }
+
+      entity PhysicalCoverage {
+        label "Physical coverage"
+
+        PhysicalCoverage -> InfraCoverage "per infra block"
+        PhysicalCoverage -> TablelessEntity "lists"
+      }
+
+      entity InfraCoverage {
+        label "Infra coverage"
+
+        InfraCoverage -> Modeling.InfraLeaf "counts leaves of"
+        InfraCoverage -> StoreRelationGap "per database"
+      }
+
+      entity StoreRelationGap {
+        label "Recorded vs projected table relation"
+        description "An ordered leaf pair present on one side only, or with mismatched direction / kind"
+
+        StoreRelationGap -> Modeling.InfraLeaf "between"
+      }
+
+      entity TablelessEntity {
+        label "Tableless entity"
+        description "An entity with no table mapping, reported as a fact, never a defect"
+
+        TablelessEntity -> Modeling.ModelNode "is"
+      }
+
+      entity CrudMatrix {
+        label "CRUD matrix"
+
+        CrudMatrix -> CrudRow "rows"
+        CrudMatrix -> CrudColumn "columns"
+        CrudMatrix -> CrudCell "cells"
+        CrudMatrix -> CrudTally "row and column totals"
+      }
+
+      entity CrudRow {
+        label "Matrix row (usecase)"
+
+        CrudRow -> Modeling.ModelNode "usecase"
+      }
+
+      entity CrudColumn {
+        label "Matrix column (infra leaf)"
+
+        CrudColumn -> Modeling.InfraLeaf "declared leaf"
+      }
+
+      entity CrudCell {
+        label "Matrix cell"
+        description "Recognized CRUD verbs, unknown verbs, declared flag, write flag"
+
+        CrudCell -> CrudRow "row"
+        CrudCell -> CrudColumn "column"
+        CrudCell -> Language.ResourceOperation "classifies"
+      }
+
+      entity CrudTally {
+        label "CRUD tally"
+      }
+
+      entity TeamDependencyReport {
+        label "Team dependency report"
+
+        TeamDependencyReport -> TeamDependency "dependencies"
+        TeamDependencyReport -> StructuralOverlap "overlaps"
+        TeamDependencyReport -> UnownedEndpoint "unowned remainder"
+      }
+
+      entity TeamDependency {
+        label "Team dependency"
+        description "One team pair for one edge kind, cross-team or nested, with its edge count"
+
+        TeamDependency -> TeamDependencyEdge "induced by"
+        TeamDependency -> TeamOwnership "joins"
+      }
+
+      entity TeamDependencyEdge {
+        label "Inducing edge"
+
+        TeamDependencyEdge -> Modeling.ModelEdge "is"
+      }
+
+      entity TeamOwnership {
+        label "Resolved team ownership"
+        description "Owning teams of a node, direct or inherited from the nearest owned ancestor, read 1:N"
+
+        TeamOwnership -> Modeling.ModelNode "owned node"
+        TeamOwnership -> Language.OrganizationBlock "teams and owns declared in"
+      }
+
+      entity StructuralOverlap {
+        label "Structural overlap"
+
+        StructuralOverlap -> Modeling.ModelNode "inner and enclosing node"
+        StructuralOverlap -> TeamOwnership "disagreeing owners"
+      }
+
+      entity UnownedEndpoint {
+        label "Unowned endpoint"
+
+        UnownedEndpoint -> Modeling.ModelNode "is"
+      }
+
+      // ─── Domain edges ───────────────────────────────────────────────────────
+      -> Modeling "extracts system / deploy / org slices to diff; edge keys; model warnings; entity resolver, declared-infra index, store relation projection, canvas edges and edge-endpoint resolver for the measurements; resolved systems for matrix, coverage and subtree"
+      -> Language "AST types, node-path ids, team ownership index from reference validation"
+    }
+  }
+
+  service KarasuCli {
+    label "karasu CLI"
+    delivers CliTool, WebApp
+
+    domain CommandLine {
+      label "Command line"
+      description "Command surface (render, check, coverage, translate, serve, skill, capabilities, append / insert / remove / apply, subtree …), deprecations and diagnostic output. Absorbed the folded ModelEditing commands"
+
+      -> Modeling "compile a project from disk (compileProject / buildAllViewsSvgProject) and the single-file compile behind serve's /render"
+      -> Rendering "draw.io export (buildDrawioProject) and the CRUD matrix SVG (renderMatrixAsSvg)"
+      -> Language "fmt (format), import resolution (ImportResolver), subtree re-serialization (serializeKrsFile), safe relative paths (isSafeRelativePath), language version"
+      -> Styling "lint-style (StyleParser, validateStyleValues) and tidy-style (tidyStyleSheet)"
+      -> Translation "translate (translateInfraConfig, SYSTEM_NAME_PATTERN)"
+      -> ModelAnalysis "coverage, CRUD matrix, team dependencies and view diff extraction"
+      -> Localization "render diagnostics and warnings in the locale read from LC_ALL / LC_MESSAGES / LANG"
+
+      // ─── Commands (one per entry in agent-surface.json) ─────────────────────
+      usecase RenderCommand {
+        label "karasu render"
+        description "Compile a .krs project (imports resolved) and write every view bundled, one --view, or draw.io XML to stdout or --output; --include-matrix also writes <stem>.matrix.svg. Exits 1 on any error diagnostic before writing"
+        facets agent_surface
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/render.ts" "render.ts"
+
+        resource CliTool.RenderOutput {
+          operations write:create
+        }
+
+        resource CliTool.KrsSources {
+          operations read:read
+        }
+      }
+
+      usecase CheckCommand {
+        label "karasu check"
+        description "Run the same all-views compile as render and write nothing; text lines on stderr or one JSON document on stdout (--format json). Exit 1 iff an error-severity diagnostic exists"
+        facets agent_surface
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/check.ts" "check.ts"
+
+        resource CliTool.KrsSources {
+          operations read:read
+        }
+      }
+
+      usecase ServeCommand {
+        label "karasu serve"
+        description """
+          Start a local HTTP server (default 127.0.0.1:3000) over a directory: the bundled
+          preview app (SPA fallback to index.html), the /api/* project routes, the /api/watch
+          change stream and the /render image endpoint. /api/* answers only when the Host header
+          is localhost, an IP literal or an --allowed-host name (DNS-rebinding guard, not access
+          control); any request carrying x-karasu-render is refused so /render cannot loop back.
+          Warns when bound to a non-loopback address or when [::1]:port is shadowed.
+          """
+        facets agent_surface, trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/serve.ts" "serve.ts"
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/serve-host.ts" "serve-host.ts"
+      }
+
+      usecase TranslateCommand {
+        label "karasu translate"
+        description "Read a compose / k8s / openapi / db / wrangler file (and karasu.map.yaml beside it or --map), translate it to a .krs scaffold and write it to stdout or --output. Option combinations and the --system name are validated before anything is read"
+        facets agent_surface, trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/translate/cli-options.ts" "cli-options.ts"
+
+        resource CliTool.KrsSources {
+          operations write:create
+        }
+      }
+
+      usecase FmtCommand {
+        label "karasu fmt"
+        description "Format .krs files in place (all under cwd by default, skipping node_modules / .git / dist / .claude / .worktrees), --check for CI, or --stdin to stdout"
+        facets agent_surface
+
+        resource CliTool.KrsSources {
+          operations read:read, rewrite:update
+        }
+      }
+
+      usecase LintStyleCommand {
+        label "karasu lint-style"
+        description "Parse .krs.style files and check property values against the schema; exit 1 on an error-severity finding only"
+        facets agent_surface
+
+        resource CliTool.KrsSources {
+          operations read:read
+        }
+      }
+
+      usecase TidyStyleCommand {
+        label "karasu tidy-style"
+        description "Merge duplicate rules and group properties by axis in .krs.style files, in place, --check or --stdin; --no-merge only reorders"
+        facets agent_surface
+
+        resource CliTool.KrsSources {
+          operations read:read, rewrite:update
+        }
+      }
+
+      usecase CoverageCommand {
+        label "karasu coverage"
+        description "Per-domain density report (md / json) with an optional thin-score --threshold, for a reverse / repair loop"
+        facets agent_surface
+
+        resource CliTool.KrsSources {
+          operations read:read
+        }
+      }
+
+      usecase MatrixCommand {
+        label "karasu matrix"
+        description "Usecase x resource CRUD matrix as md / csv / svg, filtered by --service / --infra / --external / --writes-only / --omit-empty"
+        facets agent_surface
+
+        resource CliTool.RenderOutput {
+          operations write:create
+        }
+
+        resource CliTool.KrsSources {
+          operations read:read
+        }
+      }
+
+      usecase SubtreeCommand {
+        label "karasu subtree"
+        description "Emit one node's sub-tree as standalone .krs, wrapped to its nearest top-level-capable ancestor (or the full chain with --with-ancestors). The slicing itself lives in cli/src/subtree.ts"
+        facets agent_surface
+
+        resource CliTool.KrsSources {
+          operations read:read
+        }
+      }
+
+      usecase DiffCommand {
+        label "karasu diff"
+        description "Render a diff SVG (bundled or one --view) between two .krs entries; either side may be `-`, which is written to a hidden temp file beside the other side so its relative imports resolve, and removed before exit"
+        facets agent_surface
+
+        resource CliTool.RenderOutput {
+          operations write:create
+        }
+
+        resource CliTool.KrsSources {
+          operations read:read
+        }
+      }
+
+      usecase TeamDependenciesCommand {
+        label "karasu team-dependencies"
+        description "Team x team dependency matrix plus provenance (md / csv), derived from owns x logical edges; unowned endpoints are listed, not dropped"
+        facets agent_surface
+
+        resource CliTool.KrsSources {
+          operations read:read
+        }
+      }
+
+      usecase SkillInstallCommand {
+        label "karasu skill install"
+        description "Copy one or every agent skill from the karasu-skills package into --dir (default .claude/skills). The name is checked against the shipped skill list before a path is built; existing skills need --force; each copy is staged and swapped in so a failure leaves the old one"
+        facets agent_surface, trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/skill.ts" "skill.ts"
+      }
+
+      usecase SkillPathCommand {
+        label "karasu skill path"
+        description "Print the absolute path of a shipped skill (or of the skills directory) so an agent can read it without copying"
+        facets agent_surface
+      }
+
+      usecase CapabilitiesCommand {
+        label "karasu capabilities"
+        description "List commands, arguments, flags, the .krs language version and the deprecation table, as text or --json (schemaVersion 1), generated from the live commander tree"
+        facets agent_surface
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/capabilities.ts" "capabilities.ts"
+      }
+
+      // ─── serve's HTTP routes ────────────────────────────────────────────────
+      usecase ServeProjectFiles {
+        label "Serve project files (/api/files, /api/project, /api/file/:name, /api/default)"
+        description "List .krs names, return every .krs / .krs.style with its relative path, return one file, or name the default entry. Paths come from a walk that never follows a symlink out of the served directory; a requested name must be a safe relative path, its realpath must stay inside, and the read uses O_NOFOLLOW"
+        facets trust_boundary
+
+        resource CliTool.KrsSources {
+          operations list:read, read:read
+        }
+      }
+
+      usecase StreamFileChanges {
+        label "Stream file changes (/api/watch)"
+        description "Server-sent events for .krs / .krs.style add / change / unlink under the served directory (chokidar), so the preview reloads"
+
+        resource CliTool.KrsSources {
+          operations watch:read
+        }
+      }
+
+      usecase RenderFromRequest {
+        label "Render from a request (/render?code= | ?src=)"
+        description "Compile one source (base64 `code` or a fetched `src` URL, no import resolution) and answer image/svg+xml with CORS *, 400 on bad parameters, 422 with localized error lines on compile errors, 503 when both src fetch slots are busy"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/render-endpoint.ts" "render-endpoint.ts"
+      }
+
+      usecase FetchRemoteSource {
+        label "Fetch a remote .krs (SSRF guard)"
+        description "GET a public http(s) URL with redirects followed by hand (max 5), every hop's resolved address checked inside the socket lookup against loopback / private / link-local / CGNAT / multicast ranges and this machine's own addresses, a 256 KiB decompressed body limit and a 10 s timeout; tagged with x-karasu-render"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/render-fetch.ts" "render-fetch.ts"
+      }
+
+      // ─── Cross-cutting steps ────────────────────────────────────────────────
+      usecase ResolvePathArgument {
+        label "Resolve a path argument"
+        description "Turn a typed path into an entry: a directory means its index.krs, missing vs unreadable (EACCES, ELOOP) are told apart, a directory where one file is expected is refused, and a file list expands directories by suffix"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/path-arg.ts" "path-arg.ts"
+      }
+
+      usecase ReportDiagnostics {
+        label "Report diagnostics"
+        description "Print errors, warnings and infos as `Severity[KRSnnn]: file:line:col: message` lines in the CLI locale, or as the check --format json document (schemaVersion, errorCount, locale-independent code and params); return the error count for the exit status"
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/report-diagnostics.ts" "report-diagnostics.ts"
+      }
+
+      usecase ApplyDeprecations {
+        label "Emit deprecation notices"
+        description "Before commander parses argv, rewrite deprecated command / flag aliases to their replacement and print the fixed-format `karasu: deprecated: ...` line, or exit 1 with `karasu: removed: ...` for a tombstone"
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/deprecations.ts" "deprecations.ts"
+      }
+
+      usecase ResolveCliLocale {
+        label "Resolve the CLI locale"
+        description "Pick en / ja from LC_ALL, LC_MESSAGES, LANG (strongest first) for diagnostic text"
+      }
+
+      usecase PrintVersion {
+        label "karasu --version"
+        description "Print the CLI package version and the .krs language version"
+      }
+
+      // ─── Entities ───────────────────────────────────────────────────────────
+      entity Command {
+        label "CLI command"
+        description "A commander command with its positional arguments and options"
+
+        Command -> Command "subcommand"
+      }
+
+      entity CommandFlag {
+        label "Command flag"
+
+        CommandFlag -> Command "belongs to"
+      }
+
+      entity AgentSurfaceEntry {
+        label "Agent surface entry"
+        description "A command and its flags pinned in agent-surface.json: dropping or renaming one needs a Deprecation"
+
+        AgentSurfaceEntry -> Command "pins"
+        AgentSurfaceEntry -> CommandFlag "pins"
+      }
+
+      entity Deprecation {
+        label "Deprecation"
+        description "A retired command or flag, its replacement, since / removal versions; stays as a tombstone once removed"
+
+        Deprecation -> Command "replaced by"
+      }
+
+      entity DeprecationNotice {
+        label "Deprecation notice"
+        description "The fixed-format stderr line agents parse; never translated"
+
+        DeprecationNotice -> Deprecation "announces"
+      }
+
+      entity CapabilitiesReport {
+        label "Capabilities report"
+
+        CapabilitiesReport -> Command "lists"
+        CapabilitiesReport -> Deprecation "lists"
+      }
+
+      entity EntryPath {
+        label "Resolved entry path"
+        description "Absolute path plus the display path of the entry .krs (a directory's index.krs) and the Node fs provider"
+
+        EntryPath -> Language.SourceFile "names the entry of"
+      }
+
+      entity DiagnosticReport {
+        label "Diagnostic report"
+        description "The text lines or the JSON document for one run"
+
+        DiagnosticReport -> Language.Diagnostic "formats"
+        DiagnosticReport -> Modeling.Warning "formats"
+        DiagnosticReport -> CliLocale "rendered in"
+        DiagnosticReport -> EntryPath "locates against"
+      }
+
+      entity CliLocale {
+        label "CLI locale"
+      }
+
+      entity ServedDirectory {
+        label "Served directory"
+        description "The directory serve exposes; nothing outside its realpath is listed or read"
+      }
+
+      entity ServedFile {
+        label "Project file"
+        description "A .krs or .krs.style under the served directory, by relative path"
+
+        ServedFile -> ServedDirectory "lives under"
+        ServedFile -> Language.SourceFile "is read as"
+      }
+
+      entity ServeWatchEvent {
+        label "Watch event"
+        description "SSE payload: path, file (for .krs) and add / change / unlink"
+
+        ServeWatchEvent -> ServedFile "announces"
+      }
+
+      entity AllowedHost {
+        label "Allowed host"
+        description "An --allowed-host name (or .suffix) /api/* also answers to"
+
+        AllowedHost -> ServedDirectory "opens /api/* over"
+      }
+
+      entity ServeRenderRequest {
+        label "Render request"
+        description "/render query: src URL or base64 code, optional view"
+
+        ServeRenderRequest -> RemoteSource "fetches"
+        ServeRenderRequest -> Rendering.SvgBundle "answered with"
+      }
+
+      entity RemoteSource {
+        label "Remote source"
+        description "The fetched text of a src URL, or the failure reason (blocked, too large, too many redirects, timeout)"
+
+        RemoteSource -> BlockedAddressRange "checked against"
+      }
+
+      entity BlockedAddressRange {
+        label "Blocked address range"
+        description "Loopback, private, link-local, CGNAT, multicast, reserved ranges plus this machine's own interface addresses"
+      }
+
+      entity SkillPackage {
+        label "Shipped skill"
+        description "A directory with SKILL.md in the karasu-skills package, a runtime dependency of the CLI"
+      }
+
+      entity InstalledSkill {
+        label "Installed skill"
+
+        InstalledSkill -> SkillPackage "copied from"
+      }
+
+      // moved from ModelEditing (seam verdict)
+      usecase AppendCommand {
+        label "karasu append"
+        description "Append piped .krs as a new top-level block at the end of a file, creating the file when missing. The piped text is spliced verbatim: nothing parses it before the write"
+        facets agent_surface, trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/append.ts" "append.ts"
+
+        resource CliTool.KrsSources {
+          operations append:create,update
+        }
+      }
+
+      usecase InsertCommand {
+        label "karasu insert"
+        description "Insert piped .krs as the last child of <parent-id>, re-indented to the parent's closing brace. Refuses a missing file or an unknown / ambiguous id; the piped text itself is not parsed"
+        facets agent_surface, trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/insert.ts" "insert.ts"
+
+        resource CliTool.KrsSources {
+          operations read:read, splice:update
+        }
+      }
+
+      usecase RemoveCommand {
+        label "karasu remove"
+        description "Remove the node <node-id> (logical, deploy or org) and its source range from a file in place; refuses an unknown or ambiguous id"
+        facets agent_surface
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/remove.ts" "remove.ts"
+
+        resource CliTool.KrsSources {
+          operations read:read, splice:update
+        }
+      }
+
+      usecase ApplyCommand {
+        label "karasu apply"
+        description """
+          Upsert piped .krs (typically `karasu translate` output) into a file: each incoming
+          top-level system / service / domain / deploy replaces the node with the same id
+          (a system whose children all exist is replaced child by child, keeping hand-added
+          siblings) or is appended; input carrying a top-level database / queue / storage is
+          appended whole so a translate --from db pair stays together. A failed replace is a
+          warning, not an exit.
+          """
+        facets agent_surface, trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/apply.ts" "apply.ts"
+
+        resource CliTool.KrsSources {
+          operations read:read, upsert:update
+        }
+      }
+
+      usecase MergeIncomingBlocks {
+        label "Merge incoming blocks (upsert by id)"
+        description "apply's planner: parse incoming and existing text, collect existing ids (system descendants included), then issue one append or replace patch per incoming top-level block"
+      }
+
+      usecase ReadStdin {
+        label "Read piped input"
+        description "Read all of stdin as UTF-8; empty input is refused by every editing command. Shared with fmt / lint-style / tidy-style --stdin"
+      }
+
+      entity IncomingBlock {
+        label "Incoming block"
+        description "A top-level block of the piped text, sliced out by its parsed range"
+
+        IncomingBlock -> Language.KrsPatch "becomes"
+        IncomingBlock -> Language.Declaration "parsed as"
+      }
+
+      // moved from ModelAnalysis (seam verdict)
+      usecase SliceSubtree {
+        label "Slice a node's subtree out of a model"
+        description "Find the node by bare id (ambiguous ids are refused with every match's path), keep the chain up to the nearest system / service / domain (or the system root with --with-ancestors), prune siblings and wrapper edges, serialize as a standalone .krs"
+      }
+
+      entity Subtree {
+        label "Subtree slice"
+        description "A target node with its full interior and a pruned ancestor chain, standalone as a .krs file"
+
+        Subtree -> Modeling.ModelNode "target and ancestors"
+        Subtree -> Language.SourceFile "serialized as"
+      }
+    }
+  }
+
+  service KarasuApp {
+    label "karasu app"
+    description "Vite + React SPA on Cloudflare Pages, plus the Pages Functions deployed with it"
+    delivers WebApp
+
+    domain Workspace {
+      label "Workspace"
+      description "Projects, files and storage modes (OPFS / memory / serve), snapshots, the editor document and file tree"
+
+      -> Language "FileSystemProvider port + InMemory provider, isSafeRelativePath / normalizePath / resolvePath, Parser (example import walk), builtin example projects, getReference sample, findOpenableExample"
+      -> Localization "useTranslation / setLocale for the UI, resolveLocale to pick the ja or en seed projects, tour text catalogs"
+      -> Preview "mounts AppShell with the entry path, dispatches SELECT_FILE / SET_COMPARE_SOURCE / SET_CURRENT_PROJECT into the app state, registers keyboard commands, sets the theme through ThemeProvider"
+      -> CommandLine "serve mode: GET /api/files (mode probe), /api/default, /api/project and the /api/watch SSE stream of `karasu serve`"
+      -> Sharing "boot reads an inline share payload (#s=) and a ?krs= anchor, and seeds the shared style at SHARE_STYLE_IMPORT_PATH"
+
+      // ─── Mode and boot ───────────────────────────────────────────────────────
+      usecase DetectAppMode {
+        label "Choose the storage mode"
+        description "detectAppMode: serve when GET /api/files answers JSON within 200 ms, else memory when ?mode=memory or OPFS is missing, else opfs. A build can fix the mode (serve-main.tsx fixes serve so Monaco is left out)"
+        link "https://github.com/kompiro/karasu/blob/main/packages/app/src/fs/detect-storage-mode.ts" "detect-storage-mode.ts"
+      }
+
+      usecase BootProjectWorkspace {
+        label "Boot the project workspace"
+        description "OPFS mode: list projects from the metadata file; on an empty list seed the default projects (Getting Started, ec-platform, client-mcp, multi-file-system, feature-samples, facet-styling) in the browser locale; otherwise sweep stale paste-compare temp files. Restores the project from /projects/<id>, the last project id or the first project, and opens the file the URL hash names or index.krs"
+        link "https://github.com/kompiro/karasu/blob/main/packages/app/src/hooks/useProjectInitialization.ts" "useProjectInitialization.ts"
+
+        resource WebApp.LocalePref {
+          operations get:read
+        }
+
+        resource WebApp.PasteCompare {
+          operations sweep:delete
+        }
+
+        resource WebApp.LastProject {
+          operations get:read, set:update
+        }
+
+        resource WebApp.ProjectIndex {
+          operations read:read, seed:create
+        }
+      }
+
+      usecase OpenMemoryWorkspace {
+        label "Open a single-file memory workspace"
+        description "Memory mode (no OPFS, ?mode=memory, or an inline share link): seeds /memory/index.krs with the shared .krs or the locale's sample, plus a shared style sheet, in an in-memory fs that never touches the visitor's projects"
+        facets trust_boundary
+      }
+
+      usecase PreviewServedDirectory {
+        label "Preview a served directory"
+        description "Serve mode: mirrors every .krs / .krs.style from GET /api/project into the in-memory fs under /serve, compiles the entry named by the URL path or /api/default, and refetches on every change / add / unlink SSE event or reconnect. Read-only: the editor is hidden"
+        facets trust_boundary
+      }
+
+      // ─── Projects ────────────────────────────────────────────────────────────
+      usecase CreateProject {
+        label "Create a project"
+        description "New /projects/<uuid> directory with a default index.krs (system, deploy and organization sample), appended to the metadata file under a serial queue; a failed metadata commit removes the directory"
+
+        resource WebApp.ProjectFiles {
+          operations write:create
+        }
+
+        resource WebApp.ProjectIndex {
+          operations write:update
+        }
+      }
+
+      usecase RenameProject {
+        label "Rename a project"
+
+        resource WebApp.ProjectIndex {
+          operations write:update
+        }
+      }
+
+      usecase DeleteProject {
+        label "Delete a project"
+        description "After a confirm dialog: removes the project directory (files, snapshots, temp files) and its metadata entry, then switches to the first remaining project"
+
+        resource WebApp.ProjectFiles {
+          operations remove:delete
+        }
+
+        resource WebApp.ProjectIndex {
+          operations write:update
+        }
+      }
+
+      usecase SwitchProject {
+        label "Switch project"
+        description "From the project selector, the Switch Project… command palette picker or browser back / forward: pushes /projects/<id>#system, remembers the id as the last project and opens its index.krs"
+
+        resource WebApp.LastProject {
+          operations set:update
+        }
+
+        resource WebApp.ProjectIndex {
+          operations get:read
+        }
+      }
+
+      usecase ImportProjectZip {
+        label "Import a project from a ZIP"
+        description "Keeps only .krs / .krs.style entries with a safe relative path, rejects archives over 10 000 entries, 50 MB per file or 200 MB total before inflating, strips a single top-level directory as the project name, and disambiguates the name with (2), (3)…"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/app/src/utils/import-project-zip.ts" "import-project-zip.ts"
+
+        resource WebApp.ProjectFiles {
+          operations write:create
+        }
+
+        resource WebApp.ProjectIndex {
+          operations write:update
+        }
+      }
+
+      usecase ExportProjectZip {
+        label "Export a project as a ZIP"
+        description "Collects every file under the project root (snapshots and dot files included) into <name>/… and downloads <name>.zip"
+
+        resource WebApp.ProjectFiles {
+          operations read:read
+        }
+      }
+
+      usecase OpenGalleryExample {
+        label "Open a gallery example"
+        description "?example=<slug>&lang=<lang> deep link: checks the slug against the openable-example manifest, fetches the entry and its relative imports from the fixed raw.githubusercontent.com origin (no redirects, 50 files / 1 MB per file / 5 MB total), and opens them as a new project"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/app/src/utils/fetch-example.ts" "fetch-example.ts"
+
+        resource WebApp.ProjectFiles {
+          operations write:create
+        }
+
+        resource WebApp.ProjectIndex {
+          operations write:update
+        }
+      }
+
+      usecase AddBundledExample {
+        label "Add a bundled example project"
+        description "Copies an example shipped in core into a new, uniquely named project without opening it (used by the first-run guides)"
+
+        resource WebApp.ProjectFiles {
+          operations write:create
+        }
+
+        resource WebApp.ProjectIndex {
+          operations write:update
+        }
+      }
+
+      // ─── Files ───────────────────────────────────────────────────────────────
+      usecase OpenFile {
+        label "Open a file"
+        description "Reads the file into the editor; a missing file opens as an empty buffer, an existing file whose read fails keeps the current selection (so auto-save cannot clobber it), and a later click supersedes an earlier slow read"
+
+        resource WebApp.ProjectFiles {
+          operations read:read
+        }
+      }
+
+      usecase CreateFile {
+        label "Create a file or folder"
+        description "File tree inline input under a folder; a bare name gets .krs, .krs.style is kept"
+
+        resource WebApp.ProjectFiles {
+          operations write:create
+        }
+      }
+
+      usecase RenameFileOrFolder {
+        label "Rename a file or folder"
+        description "Copy to the new name then delete the old one (folders recursively); the editor follows a renamed open file"
+
+        resource WebApp.ProjectFiles {
+          operations rename:update
+        }
+      }
+
+      usecase DeleteFileOrFolder {
+        label "Delete a file or folder"
+        description "After a confirm dialog; clears the editor when the open file is deleted"
+
+        resource WebApp.ProjectFiles {
+          operations remove:delete
+        }
+      }
+
+      // ─── Editor document ─────────────────────────────────────────────────────
+      // ─── Snapshots and compare ───────────────────────────────────────────────
+      usecase CaptureSnapshot {
+        label "Capture a snapshot"
+        description "Manual (file tree Snapshot now, optional label) or automatic (5 min after the last edit and on beforeunload). Stored per file under .snapshots/<relPath>/; an auto capture identical to the latest one (FNV-1a hash) is skipped; only the newest 20 auto snapshots are kept, manual ones are never pruned"
+
+        resource WebApp.Snapshots {
+          operations write:create, gc:delete
+        }
+      }
+
+      usecase CompareWithSnapshot {
+        label "Compare with a snapshot"
+        description "Picker of the file's snapshots, newest first; the chosen one is mounted read-only at /.snapshot-view/<id>/<relPath> over the live fs, so its imports resolve against the current workspace"
+
+        resource WebApp.Snapshots {
+          operations read:read
+        }
+      }
+
+      usecase CompareWithFile {
+        label "Compare with another file"
+
+        resource WebApp.ProjectFiles {
+          operations read:read
+        }
+      }
+
+      usecase CompareWithPaste {
+        label "Compare with pasted text"
+        description "Pasted .krs is written to the hidden temp file .karasu-paste-compare.krs in the project and used as the diff base; the file is deleted when diff mode leaves the pasted source, and swept at boot after a crash"
+        facets trust_boundary
+
+        resource WebApp.PasteCompare {
+          operations write:create, remove:delete
+        }
+      }
+
+      usecase ViewPastedSource {
+        label "View the pasted source"
+
+        resource WebApp.PasteCompare {
+          operations read:read
+        }
+      }
+
+      // ─── Settings and layout ─────────────────────────────────────────────────
+      usecase ChangeLocale {
+        label "Change the UI language"
+
+        resource WebApp.LocalePref {
+          operations set:update
+        }
+      }
+
+      usecase ChangeTheme {
+        label "Change the theme"
+        description "system / light / dark preference"
+
+        resource WebApp.ThemePref {
+          operations set:update
+        }
+      }
+
+      usecase ChangeDisplayMode {
+        label "Change the node display mode"
+        description "shape or icon, kept in the app state (not persisted)"
+      }
+
+      usecase ResizePanels {
+        label "Resize the sidebar and the editor"
+        description "Drag to resize, double-click to reset; the widths are remembered per browser"
+
+        resource WebApp.EditorWidth {
+          operations get:read, set:update
+        }
+
+        resource WebApp.SidebarWidth {
+          operations get:read, set:update
+        }
+      }
+
+      // ─── First run ───────────────────────────────────────────────────────────
+      usecase ShowWelcome {
+        label "Show the first-run Welcome"
+        description "Only on the boot that seeded the default projects, unless dismissed before or the URL asked for a place (example, share, permalink); choices: design, understand, evolve or straight to the editor"
+
+        resource WebApp.ProjectFiles {
+          operations read:read
+        }
+
+        resource WebApp.WelcomeDismissed {
+          operations get:read, dismiss:update
+        }
+      }
+
+      usecase RunGuidedTour {
+        label "Run a guided tour"
+        description "Opens a fresh copy of the tour's sample project (or the recorded copy while it still matches the sample), drives each step's scene (file, view, drill) and advances on the step's completion signal; progress is recorded per step"
+
+        resource WebApp.TourProjectKey {
+          operations set:update
+        }
+
+        resource WebApp.TourProgressKey {
+          operations set:create, step:update, end:delete
+        }
+      }
+
+      usecase ResumeGuidedTour {
+        label "Resume a guided tour after reload"
+        description "At boot, resumes the recorded step only on the tour project's own URL (or a bare URL that opens it); a link from outside keeps the record, a record whose project is gone is discarded"
+
+        resource WebApp.LastProject {
+          operations get:read
+        }
+
+        resource WebApp.TourProgressKey {
+          operations get:read
+        }
+      }
+
+      usecase RestartGuidedTour {
+        label "Restart the guided tour"
+        description "Restart Guided Tour… redoes the last started guide in the project that guide used"
+
+        resource WebApp.TourProjectKey {
+          operations get:read
+        }
+      }
+
+      // ─── Entities ────────────────────────────────────────────────────────────
+      entity Project {
+        label "Project"
+        description "id, name, rootPath /projects/<id>; listed in the OPFS metadata file /meta/projects.json"
+
+        Project -> Language.ExampleProject "seeded from"
+      }
+
+      entity ProjectFile {
+        label "Project file"
+        description "A .krs or .krs.style under the project root; dot-prefixed entries (.snapshots, the paste temp file) are hidden from the tree"
+
+        ProjectFile -> Project "belongs to"
+      }
+
+      entity StorageMode {
+        label "Storage mode"
+        description "opfs / memory / serve: which FileSystemProvider backs the workspace"
+      }
+
+      entity FsEvent {
+        label "File system event"
+        description "create / change / delete emitted by the observable fs after a mutation"
+
+        FsEvent -> ProjectFile "about"
+      }
+
+      entity Snapshot {
+        label "Snapshot"
+        description "id, trigger (auto / manual), optional label, size and content hash; the content is a sibling .krs"
+
+        Snapshot -> ProjectFile "captures"
+      }
+
+      entity SnapshotIndex {
+        label "Snapshot index"
+        description "index.json per file under .snapshots/, version 1"
+
+        SnapshotIndex -> Snapshot "lists"
+      }
+
+      entity CompareSource {
+        label "Compare source"
+        description "The diff base: another file, pasted text or a snapshot"
+
+        CompareSource -> ProjectFile "file"
+        CompareSource -> PastedSource "pasted"
+        CompareSource -> Snapshot "snapshot"
+      }
+
+      entity PastedSource {
+        label "Pasted source"
+        description "Untrusted text held in the hidden temp file .karasu-paste-compare.krs"
+        facets trust_boundary
+
+        PastedSource -> Project "held in"
+      }
+
+      entity ProjectArchive {
+        label "Project ZIP archive"
+        description "An imported or exported .zip of a project"
+        facets trust_boundary
+
+        ProjectArchive -> ProjectFile "contains"
+      }
+
+      entity MirroredServeFile {
+        label "Mirrored served file"
+        description "A .krs / .krs.style that `karasu serve` sends, mirrored at /serve/<path> in the in-memory fs"
+        facets trust_boundary
+
+        MirroredServeFile -> CommandLine.ServedFile "mirrors"
+      }
+
+      entity Settings {
+        label "User settings"
+        description "UI language, theme preference and node display mode"
+
+        Settings -> Localization.Locale "language"
+        Settings -> Styling.DisplayMode "display mode"
+        Settings -> Styling.Theme "theme"
+      }
+
+      entity PanelLayout {
+        label "Panel layout"
+        description "Sidebar and editor widths remembered per browser"
+      }
+
+      entity Tour {
+        label "Guided tour"
+        description "service-split, understand, evolve, service-split-payroll: ordered steps with a scene and a completion condition"
+
+        Tour -> Language.ExampleProject "teaches with"
+      }
+
+      entity TourProgress {
+        label "Tour progress"
+        description "Tour id, project id and step index, versioned (v 1)"
+
+        TourProgress -> Tour "of"
+        TourProgress -> Project "in"
+      }
+
+      entity TourProject {
+        label "Last tour project"
+        description "Which guide was started last and in which project, for Restart Guided Tour…"
+
+        TourProject -> Tour "guide"
+        TourProject -> Project "copy"
+      }
+
+      entity WelcomeState {
+        label "Welcome dismissed flag"
+      }
+
+      usecase TranslateManifest {
+        label "Translate a pasted manifest"
+        description "Command palette / sidebar opens the dialog: paste or load a compose / k8s / OpenAPI / SQL / wrangler file, pick options (map file, service, database, system, granularity, bindings), translate client-side, then copy or download the .krs; the result is never written into the project"
+        facets trust_boundary
+      }
+
+      -> Styling "2 entity relations"
+    }
+
+    domain Editing {
+      label "Editing (karasu editor)"
+      description "The in-app Monaco editor: editing .krs source, syntax highlighting, IME composition, format / tidy, reacting to external writes, jump-to-source. Absent in serve mode and the VS Code viewer (hideEditor). Seam resolved: split out of Workspace, which it depends on"
+
+      -> Workspace "auto-save goes through the per-file SerialQueue (fs/serial-queue.ts) onto the workspace fs, external refresh watches the ObservableFileSystemProvider, a cross-file jump reads the definition file; the edit pane hosts the Settings tab (SettingsPane)"
+      -> Preview "dispatches UPDATE_FILE_CONTENT / SELECT_FILE into the app state (state/app-reducer), picks karasu-dark / karasu-light from useTheme, registers keyboard commands (useCommand)"
+      -> Language "format / FormatError, Parser + KrsFile walked by findNodeLine, normalizePath, the FileSystemProvider port; the Monarch keyword list hand-copies the lexer's keywords"
+      -> Styling "tidyStyleSheet for the Tidy action on an open .krs.style"
+
+      // ─── New usecases (missed in Phase 1) ────────────────────────────────────
+      usecase HighlightKrsSyntax {
+        label "Highlight .krs syntax"
+        description "Registers the `krs` language in Monaco once (beforeMount) with a hand-written Monarch tokenizer (keywords, @annotations, -> / -->, strings, comments) and the karasu-dark / karasu-light editor themes, switched with the app's effective theme. .krs.style files are tokenized as krs too"
+        link "https://github.com/kompiro/karasu/blob/main/packages/app/src/components/EditorPane.tsx" "EditorPane.tsx"
+      }
+
+      usecase ComposeWithIme {
+        label "Type through an IME composition"
+        description "While an IME composition is in flight the editor holds the latest value back and flushes it once on compositionEnd, so pushing intermediate values into the controlled value cannot drop or duplicate characters (Google JP IME on Blink)"
+      }
+
+      usecase SwitchEditPaneTab {
+        label "Switch the edit pane tab"
+        description "Editor / Settings tabs (EditTabBar, arrow keys between triggers); mod+shift+1 shows the Editor even while a text input has focus; Settings has no shortcut. Format / Tidy toolbar only on the Editor tab"
+      }
+
+      // ─── New entities ────────────────────────────────────────────────────────
+      entity EditPaneTab {
+        label "Edit pane tab"
+        description "editor / settings: which panel the edit pane shows (component state, not persisted)"
+      }
+
+      entity KrsEditorGrammar {
+        label "Editor grammar for krs"
+        description "Monaco language id `krs`: Monarch keyword list and token rules, plus the two editor colour themes"
+
+        KrsEditorGrammar -> Language.Token "approximates"
+      }
+
+      entity SourceJump {
+        label "Pending source jump"
+        description "Target line of a jump from the preview to a node's definition, held until the cross-file SELECT_FILE has put the definition file into the editor"
+
+        SourceJump -> Workspace.ProjectFile "in file"
+        SourceJump -> Language.Declaration "to the line of"
+      }
+
+      // moved from Workspace (seam verdict)
+      usecase EditDocument {
+        label "Edit and auto-save the document"
+        description "Every Monaco change updates the state, is written to disk through a per-file serial queue (so writes land in order), and triggers a recompile; the written values are remembered to recognise their watch echoes"
+
+        resource WebApp.ProjectFiles {
+          operations autosave:update
+        }
+      }
+
+      usecase RefreshFromExternalWrite {
+        label "Refresh the editor from an external write"
+        description "Watches the open file on the observable fs; a write that is not the editor's own echo (GUI edge-direction append, AI translate, style bootstrap) replaces the buffer, later write wins (ADR-1076)"
+
+        resource WebApp.ProjectFiles {
+          operations reload:read
+        }
+      }
+
+      usecase FormatOpenDocument {
+        label "Format the open .krs"
+        description "Shift+Alt+F / Format button: runs the core formatter, no-op on a parse error or no change, saved like an edit"
+
+        resource WebApp.ProjectFiles {
+          operations write:update
+        }
+      }
+
+      usecase TidyOpenStyleSheet {
+        label "Tidy the open .krs.style"
+
+        resource WebApp.ProjectFiles {
+          operations write:update
+        }
+      }
+
+      entity EditorDocument {
+        label "Editor document"
+        description "The open file's path and buffer in the app state, with the set of values the editor wrote itself"
+
+        EditorDocument -> Workspace.ProjectFile "buffers"
+      }
+
+      // moved from Preview (seam verdict)
+      usecase JumpToEditorSource {
+        label "Jump to a node's source"
+        description "Parse the defining file (nodeFileIndex) to find the node's line and move the Monaco cursor there, switching files first for a cross-file jump"
+      }
+    }
+
+    domain Preview {
+      label "Preview"
+      description "Viewing a compiled model: view switching, drill-down, breadcrumbs, focus canvas, detail panels, compare / diff mode, facet and group-by controls, deep links"
+
+      // ─── View selection (state/app-reducer.ts, DiagramTabBar, useAutoSwitchView, useOrgDisplayMode) ───
+      usecase SwitchView {
+        label "Switch the active view"
+        description "Pick the System / Deploy / Org / Matrix tab (DiagramTabBar or mod+1..4); SET_ACTIVE_VIEW resets the drill path and carries an optional highlight"
+      }
+
+      usecase AutoSwitchView {
+        label "Auto-switch to the file's only view"
+        description "Once per opened entry: a deploy-only file opens on Deploy, an org-only file on Org (priority system > deploy > org, ADR-766)"
+      }
+
+      usecase SwitchOrgDisplayMode {
+        label "Switch the org tab's mode"
+        description "grid (drill-down) / tree (#krs-org-tree) / team dependencies, held as one value so at most one mode is on"
+      }
+
+      usecase ToggleEntityView {
+        label "Toggle a domain's entity view"
+        description "While drilled into a domain, show its entity-relation view instead (#krs-entity-<domainId>)"
+      }
+
+      usecase SelectDeployBlock {
+        label "Select the deploy block to draw"
+      }
+
+      // ─── Compiling what is on screen (useDebouncedCompile, useSystemView / useDeployView / useOrgView, result-fingerprint) ───
+      usecase CompileActiveView {
+        label "Compile the visible view"
+        description "Debounced (300 ms) compileProject of the entry for the system / deploy / org view with display mode, theme, group-by, facets and collapse state; keeps the last valid SVG on error and publishes only when the result fingerprint changed"
+      }
+
+      usecase LoadStyleSource {
+        label "Load the imported style sheets"
+        description "useStyleSource: parse the entry's @import list and read the combined .krs.style text through the file system (re-read on a host revision bump)"
+      }
+
+      usecase ShowWarnings {
+        label "Show warnings and diagnostics"
+        description "WarningPanel / PreviewPane error strip: localized warnings with severity and file:line location; ErrorBanner for transient action failures"
+      }
+
+      // ─── Navigation (Breadcrumb, useBreadcrumbs, useCrossNavigation, useHistoryNavigation, history-hash) ───
+      usecase DrillDown {
+        label "Drill into a node"
+        description "Click a service / domain card (or a team card in org) to push its view path"
+      }
+
+      usecase NavigateBreadcrumb {
+        label "Navigate the breadcrumbs"
+        description "Each crumb navigates to the prefix of the drill path it came from; the longest resolvable prefix is shown (resolveContainerChain)"
+      }
+
+      usecase CrossNavigate {
+        label "Jump between views"
+        description "Deploy badge on a service -> Deploy with the realizing container marked; team badge -> Org; owned-service link in Org -> System; deploy container -> System with the realized node highlighted"
+      }
+
+      usecase NavigateHistory {
+        label "Navigate with browser history"
+        description "Every view change pushes #krs-<view>-<id>[:<highlight>][?file=] (buildHash); back / forward re-applies it (parseHash) including the open file"
+      }
+
+      usecase RestoreDeepLink {
+        label "Restore a deep link"
+        description "Decode a #krs-<view>-<id>[:<highlight>][?file=] hash (or a share target turned into one) on load and apply it once the path index for the open entry is current: re-open the named file only if it is inside the project root, rebuild the drill path from the leaf id, re-apply the highlight. Replaces history entries until done; any visitor action ends it (endDeepLinkRestore)"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/docs/spec/permalink.md" "Deep permalink anchors"
+      }
+
+      usecase HighlightNode {
+        label "Highlight a node"
+        description "Mark one element (data-node-id, or data-realized-node-id on a deploy container) and clear it on demand"
+      }
+
+      usecase RevealNode {
+        label "Keep a node in view"
+        description "requestReveal(nodeId): pan the preview so a requested node sits inside the pane (used by the first-run tour); withdrawn by any press or wheel"
+      }
+
+      usecase PanZoomDiagram {
+        label "Pan and zoom the diagram"
+      }
+
+      // ─── Inspecting (NodeDetailPanel, EdgeDetailPanel, EdgeContextMenu, useEdgeDirectionWriter) ───
+      usecase InspectNodeDetails {
+        label "Inspect a node's details"
+        description "Open the node detail panel from a card's info button: kind, label, Markdown description (marked + DOMPurify), links filtered by isSafeLinkUrl, team, runtime, annotation diff in compare mode"
+        facets trust_boundary
+      }
+
+      usecase InspectEdgeDetails {
+        label "Inspect an edge's details"
+        description "Read an authored edge (or an aggregated N-domain-edges stub) back from the SVG's data-edge-* attributes; sanitized Markdown description and safe links only"
+        facets trust_boundary
+      }
+
+      usecase PickEdgeDirection {
+        label "Write an edge direction back to the source"
+        description "Edge context menu: upsert an `edge#<canonical id> { direction: … }` rule into the entry's last imported .krs.style; with no @import yet, derive <basename>.krs.style, inject the @import into the .krs and create the sheet; then recompile"
+
+        resource WebApp.ProjectFiles {
+          operations write:update
+        }
+      }
+
+      // ─── Diagram controls (PreviewViewControls, preview-group-by, useCollapsibleSet, FacetOverviewPanel) ───
+      usecase ChangeGroupBy {
+        label "Group the system view"
+        description "none / team / boundary, offered only for axes the model carries (GROUP_BY_AXES)"
+      }
+
+      usecase ToggleFacetOverlay {
+        label "Highlight a facet"
+        description "Select facets for the overlay ring; orthogonal to group-by; exports show the same selection"
+      }
+
+      usecase ShowFacetOverview {
+        label "Show a facet's members"
+        description "Draggable panel listing the derived members of each facet, in the renderer's colour order"
+      }
+
+      usecase CollapseGroups {
+        label "Collapse / expand categories, team frames and services"
+        description "Toggle one external / infra category or team frame, collapse-all / expand-all, or expand one service in place (at most one)"
+      }
+
+      usecase ShowAllLayers {
+        label "Show all layers"
+        description "Swap the diagram for the stacked all-layers SVG, built eagerly only while the panel is open"
+      }
+
+      // ─── Compare mode (DiffModeBanner, useAppViews + compile*Diff) ───
+      usecase ShowDiffView {
+        label "Show the diff against a compare source"
+        description "With a compare source set (file, pasted text or snapshot, chosen in Workspace), compile the view diff in parallel with the base compile; the diff supplies SVG + diagnostics, the base the metadata"
+      }
+
+      usecase SwapDiffDirection {
+        label "Swap the diff direction"
+      }
+
+      usecase ExitCompareMode {
+        label "Leave compare mode"
+      }
+
+      // ─── Other surfaces ───
+      usecase ShowCrudMatrix {
+        label "Show the CRUD matrix"
+        description "Matrix tab: usecase x resource table with service / infra filters"
+      }
+
+      usecase BrowseOutline {
+        label "Browse the outline"
+        description "Outline tree of the active view's AST (system / deploy / org); click highlights, double-click drills to the node or switches the deploy block"
+      }
+
+      usecase OpenFocusCanvas {
+        label "Open the focus canvas"
+        description "One edge, or one node with its neighbours, redrawn over the preview with every label in full from the SVG on screen; Back trail, keyboard and touch operable; hovering a card dims the other edges and offers a Relations pill"
+      }
+
+      usecase ExportDiagram {
+        label "Export the diagram"
+        description "Download the drill-down SVG, the all-views bundle or a draw.io project, built on demand from the settled source"
+      }
+
+      usecase OpenReferenceWindow {
+        label "Open the reference window"
+        description "Pop out the language reference (?reference&view=) in its own window so it stays open beside the editor"
+      }
+
+      usecase RunCommandPalette {
+        label "Run a command from the palette"
+        description "mod+shift+p lists every registered keyboard command; opens even while the editor is focused"
+      }
+
+      usecase DispatchShortcut {
+        label "Dispatch a keyboard shortcut"
+        description "Serialize a keydown into a chord (mod = Cmd / Ctrl) and run the matching command, skipping text inputs unless the command allows it"
+      }
+
+      usecase TogglePreviewFocus {
+        label "Toggle preview focus"
+        description "mod+shift+f collapses the editor so the preview fills the width"
+      }
+
+      usecase SetThemePreference {
+        label "Set the theme"
+        description "light / dark / system persisted under localStorage karasu-theme; the effective theme drives data-theme and the diagram theme"
+
+        resource WebApp.ThemePref {
+          operations get:read, set:update
+        }
+      }
+
+      usecase PublishAppSignal {
+        label "Publish an app signal"
+        description "Record what the preview shows (team dependencies) or did (share opened, SVG exported) for a reader outside it such as the first-run tour"
+      }
+
+      usecase CustomizePreviewToolbar {
+        label "Customize the toolbar for a host"
+        description "PreviewToolbarSlot: a host (gallery viewer, karasu serve, VS Code webview) appends controls, omits share / export / allLayers / docs, or sets the share origin"
+      }
+
+      usecase ClassifyTopLevelPath {
+        label "Classify a top-level URL segment"
+        description "routes.ts: the reserved first segments (SPA projects, Functions s / render / r / api, static assets / fonts) the bare /<owner>/<repo> guard must decline"
+      }
+
+      // ─── Entities ───
+      entity ActiveView {
+        label "Active view"
+        description "The diagram tab: system, deploy, org or matrix"
+      }
+
+      entity ViewSelection {
+        label "View selection"
+        description "What the preview shows: active tab, drill path, entity / org sub-mode and selected deploy block (reset on file or project switch)"
+
+        ViewSelection -> ActiveView "tab"
+        ViewSelection -> Modeling.ViewPath "drill path"
+        ViewSelection -> OrgDisplayMode "org mode"
+        ViewSelection -> Language.DeployBlock "selected deploy block"
+        ViewSelection -> NodeHighlight "highlight"
+      }
+
+      entity OrgDisplayMode {
+        label "Org display mode"
+        description "grid, tree or team dependencies"
+
+        OrgDisplayMode -> ModelAnalysis.TeamDependencyReport "dependencies mode shows"
+      }
+
+      entity NodeHighlight {
+        label "Node highlight"
+        description "Highlighted element id plus the SVG attribute it is matched against"
+
+        NodeHighlight -> Modeling.ModelNode "marks"
+      }
+
+      entity ViewState {
+        label "Compiled view state"
+        description "Per-view publish of one compile: SVG, warnings, diagnostics, node metadata and path indexes; the last valid SVG is kept on error"
+
+        ViewState -> Modeling.CompileResult "published from"
+        ViewState -> Rendering.Canvas "shows"
+        ViewState -> ResultFingerprint "deduplicated by"
+        ViewState -> PathIndex "indexes"
+        ViewState -> ViewSelection "compiled for"
+      }
+
+      entity ResultFingerprint {
+        label "Result fingerprint"
+        description "String over SVG + warnings + diagnostics (+ node metadata) deciding whether to re-publish"
+      }
+
+      entity ActiveViewData {
+        label "Active view data"
+        description "The active view normalized to one shape for the preview column (svg, warnings, breadcrumbs, callbacks, group-by, facets, diff maps)"
+
+        ActiveViewData -> ViewState "normalizes"
+        ActiveViewData -> Breadcrumb "crumbs"
+        ActiveViewData -> GroupByAxis "grouping"
+        ActiveViewData -> FacetSelection "overlay"
+        ActiveViewData -> CollapseState "collapse"
+      }
+
+      entity PathIndex {
+        label "Path index"
+        description "Node id -> view path for system, team and org nodes; current / compiling / failed relative to the open entry"
+
+        PathIndex -> Modeling.ViewPath "resolves to"
+      }
+
+      entity Breadcrumb {
+        label "Breadcrumb"
+        description "One crumb of the drill path; navigates to its prefix"
+
+        Breadcrumb -> Modeling.ViewPath "prefix of"
+      }
+
+      entity DeepLink {
+        label "Deep link (history hash)"
+        description "#krs-<view>-<id>[:<highlight>][?file=]; same anchor grammar as the static drill-down SVG"
+
+        DeepLink -> ViewSelection "addresses"
+        DeepLink -> NodeHighlight "highlight suffix"
+        DeepLink -> Rendering.DrillLevel "same anchor as"
+        DeepLink -> Workspace.ProjectFile "open file"
+        DeepLink -> Sharing.ShareTarget "built from"
+      }
+
+      entity DeepLinkRestoration {
+        label "Deep link restoration"
+        description "Pending view, node and highlight from the arrival hash, applied once the path index is current; ended by any visitor action"
+
+        DeepLinkRestoration -> DeepLink "restores"
+        DeepLinkRestoration -> PathIndex "waits for"
+      }
+
+      entity RevealRequest {
+        label "Reveal request"
+        description "Node to keep in view plus a sequence number"
+
+        RevealRequest -> Modeling.ModelNode "keeps in view"
+      }
+
+      entity GroupByAxis {
+        label "Group-by axis"
+        description "none, team or boundary"
+
+        GroupByAxis -> Language.BoundaryBlock "boundary axis"
+      }
+
+      entity FacetSelection {
+        label "Facet selection"
+        description "Facets highlighted on the overlay"
+
+        FacetSelection -> Language.FacetDeclaration "selects"
+        FacetSelection -> Rendering.FacetOverlay "drawn as"
+      }
+
+      entity CollapseState {
+        label "Collapse state"
+        description "Collapsed categories, collapsed team groups and the one service expanded in place"
+
+        CollapseState -> Rendering.CollapseStub "drawn as"
+      }
+
+      entity CompareMode {
+        label "Compare mode"
+        description "Compare source plus the swapped flag; swap resets when the source or project changes"
+
+        CompareMode -> Workspace.CompareSource "compares against"
+        CompareMode -> Modeling.ViewDiff "system diff"
+        CompareMode -> Modeling.DeployViewDiff "deploy diff"
+        CompareMode -> Modeling.OrgViewDiff "org diff"
+      }
+
+      entity DetailSelection {
+        label "Detail selection"
+        description "The node or edge whose detail panel is open"
+
+        DetailSelection -> Modeling.NodeMetadata "node detail"
+        DetailSelection -> EdgeDetail "edge detail"
+      }
+
+      entity EdgeDetail {
+        label "Edge detail"
+        description "One authored edge read back from data-edge-* attributes, or the constituents of an aggregated stub"
+
+        EdgeDetail -> Modeling.DomainEdgeDetail "aggregated constituents"
+        EdgeDetail -> Modeling.CanonicalId "identified by"
+      }
+
+      entity EdgeDirectionPick {
+        label "Edge direction pick"
+        description "Context-menu choice of a direction for one canonical edge id and the style file it is written to"
+
+        EdgeDirectionPick -> Modeling.CanonicalId "for edge"
+        EdgeDirectionPick -> Styling.StyleRule "written as"
+      }
+
+      entity FocusTarget {
+        label "Focus target"
+        description "An edge (from, to) or a node whose neighbourhood the focus canvas shows"
+
+        FocusTarget -> Modeling.ModelNode "centred on"
+      }
+
+      entity FocusTrail {
+        label "Focus trail"
+        description "What the focus canvas has shown, oldest first; Back pops it"
+
+        FocusTrail -> FocusTarget "visited"
+      }
+
+      entity FocusDrawing {
+        label "Focus drawing"
+        description "Cards copied from the on-screen SVG plus full-label lanes, laid out with estimateTextWidth"
+
+        FocusDrawing -> FocusTarget "draws"
+        FocusDrawing -> Rendering.Canvas "copies cards from"
+      }
+
+      entity CrudMatrixFilter {
+        label "CRUD matrix filter"
+        description "Service and infra kind / store selected in the matrix tab"
+
+        CrudMatrixFilter -> ModelAnalysis.CrudMatrix "filters"
+      }
+
+      entity OutlineItem {
+        label "Outline item"
+        description "View-agnostic tree node mapped from the system, deploy or org AST"
+
+        OutlineItem -> OutlineItem "child of"
+        OutlineItem -> Language.Declaration "mirrors"
+      }
+
+      entity KeyboardCommand {
+        label "Keyboard command"
+        description "Dot-namespaced id, title, optional chord and text-input policy; a keybinding target and a palette entry (ADR-1411)"
+      }
+
+      entity ThemePreference {
+        label "Theme preference"
+        description "light, dark or system; resolves to an effective theme"
+
+        ThemePreference -> Styling.Theme "diagram theme"
+      }
+
+      entity AppSignal {
+        label "App signal"
+        description "A showing flag or a sequenced event the preview records for outside readers"
+      }
+
+      entity PreviewToolbarSlot {
+        label "Preview toolbar slot"
+        description "Host-supplied extra controls, omitted actions and share origin"
+      }
+
+      entity RouteSegment {
+        label "Reserved route segment"
+        description "A first URL segment owned by the SPA, a Pages Function or static assets"
+      }
+
+      // ─── Domain edges ───
+      -> Modeling "compile the project, resolve drill paths and container chains, warning severity"
+      -> Rendering "drill-down / all-layers / entity bundles, org tree and team dependency graph, pictograms, facet colours, anchor ids, draw.io export"
+      -> ModelAnalysis "view diff in compare mode, CRUD matrix"
+      -> Language "parse imports and node lines, node-path refs, link URL safety, reference catalog, node detail fields"
+      -> Styling "icon theme for outline icons; edge direction written as a style rule"
+      -> Workspace "read and write project files, compare source and snapshots, select file"
+      -> Editing "AppShell mounts the edit pane and runs the editor hooks; jump to source; @import inject through handleEditorChange"
+      -> Sharing "share dialog, synthesized share payload, share target to hash"
+      -> Localization "UI strings, localized warnings and diagnostics"
+
+      // moved from Sharing (seam verdict)
+      usecase MountGalleryViewer {
+        label "Mount the gallery viewer"
+        description "viewer.html build served by karasu-nest under a sandbox CSP: read the submission from the embedded JSON <script id=\"krs-source\">, show it read-only in AppShell over a single-file in-memory fs (a missing .krs.style reads as empty), Share hidden; never fetches the source"
+        facets trust_boundary
+      }
+
+      usecase MountVscodeWebviewViewer {
+        label "Mount the VS Code webview viewer"
+        description "VS Code preview build: read the start values the host wrote into the page, serve the viewer's file reads and edge-direction writes through postMessage (HostFileSystem with a per-file cache), forward revealNode / openExternal, drop Share / export / docs and the keyboard shortcuts; only known host message shapes are read"
+        facets trust_boundary
+      }
+
+      usecase DriveEmbeddedViewer {
+        label "Drive a mounted viewer from its host"
+        description "ViewerHandle: filesChanged (recompile keeping the drill position), setEntry, setTheme, setLocale, setDisplayMode, highlight, unmount; calls made before the first render are queued in the ViewerController store"
+      }
+
+      entity EmbeddedViewer {
+        label "Embedded viewer"
+        description "The preview UI mounted by mountViewer() for a host: a fixed source or a host file system plus an entry path"
+
+        EmbeddedViewer -> Language.SourceFile "shows"
+        EmbeddedViewer -> ViewerHostState "follows"
+      }
+
+      entity ViewerHostState {
+        label "Viewer host state"
+        description "What the host has asked for so far: entry path, files revision, theme, locale, display mode, highlight"
+      }
+
+      entity WebviewMessage {
+        label "Webview message"
+        description "The VS Code webview <-> host protocol: ready, fs (readFile / readDir / exists / writeFile with base), revealNode, openExternal; host side fsResult, setEntry, refresh, filesChanged, setTheme, highlight"
+        facets trust_boundary
+
+        WebviewMessage -> ViewerHostState "updates"
+      }
+    }
+
+    domain Sharing {
+      label "Sharing"
+      description "Share payload URLs, repository permalinks and the /render image endpoint. Seam resolved (was @draft): kept as its own context around SharePayload; the embedded viewer moved to Preview"
+
+      -> Language "flatten a project: ImportResolver + serializeKrsFile, FileSystemProvider contract for GitHub raw"
+      -> Styling "serialize the merged style sheets into the payload (serializeStyleSheet)"
+      -> Modeling "compile the payload for /render and the OGP title (compile / buildAllViewsSvg)"
+      -> Rendering "letterbox the SVG into the OGP frame (wrapSvgForOgpFrame)"
+      -> Workspace "open a decoded payload as an ephemeral in-memory project (MemoryModeApp, ObservableFileSystemProvider)"
+      -> Preview "mount AppShell in the embedded viewer; turn a share target into the #krs- anchor (history-hash); read the active view for the deep target"
+      -> Localization "viewer locale switch and Share dialog strings"
+
+      // ─── Inline share link (app/src/utils/inline-share.ts, useShareDialog, ShareDialog) ───
+      usecase CreateShareLink {
+        label "Create a share link"
+        description "Share button: flatten the project into a SharePayload, optionally add the current view position as a deep target, deflate + base64url it into a private #s= fragment URL and a server-visible /s?s= unfurl URL (dropped above 8000 chars), copy the fragment URL; serve mode builds the links on the hosted app origin"
+        link "https://github.com/kompiro/karasu/blob/main/docs/adr/1783-karasu-nest-hosted-preview.md" "ADR-1783"
+      }
+
+      usecase SynthesizeSharePayload {
+        label "Flatten a project into a share payload"
+        description "core synthesizeSharePayload: resolve the entry's imports through a FileSystemProvider, inline them into one .krs with no node imports, merge style sheets into one .krs.style behind a single @import \"index.krs.style\""
+      }
+
+      usecase OpenShareLink {
+        label "Open a share link"
+        description "At SPA mount, read #s= from the entry hash, inflate and JSON-decode it (raw-.krs first-release payloads still accepted), sanitize the deep target, normalize ?krs= or the target to a #krs-<view>-<node> anchor, and open the payload as an in-memory project that never touches OPFS; an unrestorable payload shows a warning banner"
+        facets trust_boundary
+      }
+
+      // ─── Pages Functions (repo-root functions/, app/src/render) ───
+      usecase ServeSharePage {
+        label "Serve the OGP share page (/s)"
+        description "GET /s?s=: base64url-check the payload, decode it best-effort for og:title / og:description from the first system (HTML-escaped), emit OGP + Twitter meta pointing at /render?…&format=png&width=1200&height=630&fit=contain, and bounce a human to /#s= (carrying a #krs- anchor as ?krs=)"
+        facets trust_boundary
+      }
+
+      usecase RenderShareImage {
+        label "Render a share payload as SVG / PNG (/render)"
+        description "GET /render?s=&view=&theme=&displayMode=&format=&width=&height=&fit=&bg=: decode the payload, compile one view (or the all-views bundle for SVG), refuse sources with errors (422), and for PNG rasterize with resvg-wasm using fonts fetched from the Pages assets (cached per isolate), size capped at 4096"
+        facets trust_boundary
+
+        resource PagesAssets.Fonts {
+          operations fetch:read
+        }
+      }
+
+      usecase ResolveRepoPermalink {
+        label "Open a repository permalink"
+        description "GET /<owner>/<repo>[/<path>.krs][@<ref>] (bare catch-all): decode and guard the path against reserved segments, fetch the committed .krs from raw.githubusercontent.com at the ref (default HEAD, index.krs then karasu.krs), inline its explicit imports, encode it and 302 to /s?s=; full-SHA refs cached a year, others briefly in the CDN cache; 404 without a ref goes to the signpost, a non-permalink path back to the SPA"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/docs/adr/1961-bare-permalink-route.md" "ADR-1961"
+      }
+
+      usecase ShowNoKrsSignpost {
+        label "Show the no-.krs signpost page"
+        description "200 page for a repo with no .krs at HEAD: names the repo (escaped) and points to the reverse-engineering guide"
+        facets trust_boundary
+      }
+
+      usecase RedirectLegacyPermalink {
+        label "Redirect a retired /r/ permalink"
+        description "GET /r/<owner>/<repo>…: 301 to the bare form, keeping the query"
+        facets trust_boundary
+      }
+
+      // ─── Embedded viewer (app/src/viewer) ───
+      // ─── Entities ───
+      entity SharePayload {
+        label "Share payload"
+        description "Flattened self-contained .krs, optional merged .krs.style and optional deep target; forward/backward compatible without a version field"
+        facets trust_boundary
+
+        SharePayload -> Language.SourceFile "flattened from"
+        SharePayload -> Styling.StyleSheet "bundles merged"
+        SharePayload -> ShareTarget "optionally lands on"
+      }
+
+      entity ShareTarget {
+        label "Deep share target"
+        description "view (system / deploy / org / matrix), leaf node id, highlight, orgTree, entityView; unknown views degrade to a whole-model open"
+
+        ShareTarget -> Modeling.ViewPath "addresses the leaf of"
+      }
+
+      entity ShareLink {
+        label "Share link"
+        description "The private #s= fragment URL and the server-visible /s?s= unfurl URL built from one encode"
+
+        ShareLink -> SharePayload "encodes"
+      }
+
+      entity SharePage {
+        label "OGP share page"
+
+        SharePage -> ShareLink "unfurls"
+        SharePage -> ShareImage "og:image"
+      }
+
+      entity ShareImage {
+        label "Share image (SVG / PNG)"
+
+        ShareImage -> SharePayload "rendered from"
+        ShareImage -> Modeling.CompileResult "rasterizes the SVG of"
+      }
+
+      entity RepoPermalink {
+        label "Repository permalink"
+        description "owner / repo / optional .krs path / ref (HEAD when omitted); a full 40-hex SHA is the immutable form"
+        facets trust_boundary
+      }
+
+      entity PermalinkResolution {
+        label "Permalink resolution"
+        description "Outcome: redirect (payload), signpost (404, no ref), passthrough (400, no ref), or error (413 too large, 502 upstream, 500)"
+
+        PermalinkResolution -> RepoPermalink "resolves"
+        PermalinkResolution -> SharePayload "yields on success"
+      }
+    }
+  }
+
+  service LanguageServer {
+    label "karasu language server"
+
+    domain LanguageIntelligence {
+      label "Language intelligence"
+      description "LSP features: diagnostics, completion, go-to-definition across imports, formatting, document symbols"
+
+      -> Language "parses open documents (Parser.parse), formats .krs (format / FormatError), follows ImportDeclaration paths, walks the KrsFile AST"
+      -> Styling "parses and value-validates .krs.style documents (StyleParser, validateStyleValues) and tidies them (tidyStyleSheet)"
+      -> Modeling "resolver warnings for a .krs document (analyze, warningSeverity) and the WarningKind set its single-document ledger covers"
+      -> Localization "resolves the client locale (resolveLocaleTag) and renders parse diagnostics and warnings in it (bindTranslate, renderDiagnostic, renderWarning)"
+
+      // ─── Usecases ────────────────────────────────────────────────────────────
+      usecase InitializeServer {
+        label "Initialize the server"
+        description "onInitialize: advertise incremental sync, completion, definition, hover, document symbols and formatting; resolve the editor locale once from params.locale (en until then)"
+      }
+
+      usecase SelectLocale {
+        label "Select the diagnostics locale"
+        description "resolveLspLocale: normalize the LSP initialize locale tag (ja, ja-jp, en-us …) to a karasu Locale through the shared resolveLocaleTag"
+      }
+
+      usecase PublishDiagnostics {
+        label "Publish diagnostics"
+        description "On every content change: parse (.krs or .krs.style by languageId), value-validate style docs, run analyze() on .krs docs with no sheets and no imports, drop the kinds the single-document ledger suppresses, map severities and 1-based ranges to LSP, and publish; an empty set on close"
+      }
+
+      usecase CompleteKeywordsAndIds {
+        label "Complete keywords and ids"
+        description "Context-free completion: the curated KRS_KEYWORDS list plus every id declared in the open document (deduplicated)"
+      }
+
+      usecase GoToDefinition {
+        label "Go to definition across imports"
+        description "Word under the cursor; same-file lookup first, then a transitive search through named, wildcard and directory imports read from disk, with a visited set against cycles"
+        facets trust_boundary
+      }
+
+      usecase ShowHover {
+        label "Show hover description"
+        description "Markdown hover with the description of the node whose id is under the cursor (first declaration that has one)"
+      }
+
+      usecase FormatDocument {
+        label "Format a document"
+        description "One formatting provider for both languages: format() for .krs (no edit on FormatError), tidyStyleSheet for .krs.style; a single full-document TextEdit, none when already canonical"
+      }
+
+      usecase ListDocumentSymbols {
+        label "List document symbols"
+        description "Hierarchical outline of systems, services, their child nodes, deploy blocks and organizations / teams / members, label first and id as detail"
+      }
+
+      usecase FindNodeAtPosition {
+        label "Find the node at a position"
+        description "Custom request karasu/nodeAtPosition: innermost declared node whose range covers the cursor, used by the extension to highlight the preview"
+      }
+
+      usecase FindPositionOfNode {
+        label "Find the position of a node"
+        description "Custom request karasu/positionOfNode: source range of a node id, used by the extension to jump from the preview to the source"
+      }
+
+      // ─── Entities ────────────────────────────────────────────────────────────
+      entity OpenDocument {
+        label "Open document"
+        description "A TextDocument the client synced, languageId krs or krs-style; reparsed per request"
+
+        OpenDocument -> Language.SourceFile "parsed into"
+        OpenDocument -> Styling.StyleSheet "parsed into (krs-style)"
+      }
+
+      entity LspDiagnostic {
+        label "LSP diagnostic"
+        description "Severity + 0-based range + localized message, source karasu"
+
+        LspDiagnostic -> OpenDocument "published for"
+        LspDiagnostic -> Language.Diagnostic "rendered from"
+        LspDiagnostic -> Modeling.Warning "rendered from"
+        LspDiagnostic -> ServerLocale "worded in"
+      }
+
+      entity SingleDocumentRule {
+        label "Single-document context rule"
+        description "Per WarningKind: how missing sheets and missing imports change it (sheets / imports axes, reason), and whether the LSP suppresses it"
+
+        SingleDocumentRule -> Modeling.Warning "classifies the kind of"
+      }
+
+      entity ServerLocale {
+        label "Server locale"
+        description "The editor display language resolved at initialize; fixed for the session"
+
+        ServerLocale -> Localization.Locale "is a"
+      }
+
+      entity CompletionCandidate {
+        label "Completion candidate"
+        description "A curated keyword or a declared id"
+
+        CompletionCandidate -> Language.Declaration "names"
+      }
+
+      entity DefinitionLocation {
+        label "Definition location"
+        description "URI + range of the declaration a word resolves to, in this file or an imported one"
+
+        DefinitionLocation -> Language.Declaration "points at"
+        DefinitionLocation -> Language.ImportDeclaration "reached through"
+      }
+
+      entity OutlineSymbol {
+        label "Document symbol"
+
+        OutlineSymbol -> Language.Declaration "outlines"
+        OutlineSymbol -> Language.DeployBlock "outlines"
+        OutlineSymbol -> Language.OrganizationBlock "outlines"
+      }
+
+      entity NodeLocationRequest {
+        label "karasu/* custom request"
+        description "nodeAtPosition (uri + position → nodeId) and positionOfNode (uri + nodeId → range), typed once in protocol.ts and imported by both server and client"
+
+        NodeLocationRequest -> OpenDocument "asks about"
+        NodeLocationRequest -> Language.Declaration "resolves"
+      }
+    }
+  }
+
+  service VsCodeHost {
+    label "VS Code extension host"
+    delivers VsCodeExtension
+
+    domain IdeIntegration {
+      label "IDE integration"
+      description "Extension activation, preview webview panel, host-file access and the webview message protocol"
+
+      -> LanguageIntelligence "starts the language server module over IPC (vscode-languageclient) and sends karasu/nodeAtPosition and karasu/positionOfNode, typed by @karasu-tools/lsp/protocol"
+      -> Sharing "hosts the app's embedded VS Code viewer: stages its bundle into out/webview, writes the page that loads it, speaks its message protocol (@karasu-tools/app/vscode-webview-protocol)"
+      -> Language "checks openExternal URLs against the canonical link-scheme allowlist (isSafeLinkUrl)"
+      -> Rendering "maps the editor colour theme onto the renderer's DiagramTheme (dark / light)"
+      -> Localization "resolves the VS Code display language (resolveLocaleTag) for the viewer and words the missing-server message (translate vscode.server.notFound)"
+
+      // ─── Usecases ────────────────────────────────────────────────────────────
+      usecase ActivateExtension {
+        label "Activate the extension"
+        description "On a krs / krs-style document: pick the bundled server (out/server.js, else the dev tree's lsp build) and report a missing one, start the LanguageClient for file-scheme krs and krs-style, register commands and watchers; deactivate stops the client"
+      }
+
+      usecase RegisterLanguages {
+        label "Register the karasu languages"
+        description "package.json contributes: languages krs (.krs) and krs-style (.krs.style) with a language configuration, TextMate grammars, the two commands and the editor-title preview button"
+      }
+
+      usecase OpenPreview {
+        label "Open the preview panel"
+        description "Command karasu.openPreview on a .krs: create (or reuse) the webview panel beside the editor, scripts on, local resources limited to out/webview, and write the page once with a nonce CSP and the entry path, theme and locale as start values"
+      }
+
+      usecase FollowActiveEditor {
+        label "Follow the active editor"
+        description "Switching to another .krs sends setEntry (same file: refresh, keeping the view), except while a jump from the preview opens a file"
+      }
+
+      usecase RefreshPreviewOnEdit {
+        label "Refresh the preview on edit"
+        description "Buffer edits and closes of any .krs / .krs.style, and disk changes from a file system watcher, are sent as filesChanged; the viewer recompiles"
+      }
+
+      usecase HighlightNodeAtCursor {
+        label "Highlight the node at the cursor"
+        description "Selection change in a .krs, debounced 150 ms, asks the server for the node at the cursor and posts highlight to the viewer"
+      }
+
+      usecase RevealNodeFromPreview {
+        label "Jump from the preview to the source"
+        description "revealNode message: the file path must pass the same read check as a file read; open or focus that file beside the preview, ask the server for the node's range and select it"
+        facets trust_boundary
+      }
+
+      usecase HandleWebviewMessage {
+        label "Handle a webview message"
+        description "Every message is rebuilt from the protocol's fields or dropped (parseWebviewMessage); ready flushes the coalesced queue after restating entry and theme; fs, revealNode and openExternal are dispatched"
+        facets trust_boundary
+      }
+
+      usecase ReadHostFile {
+        label "Read a host file for the viewer"
+        description "fs readFile / exists: plain absolute path only; read any .krs / .krs.style judged on its real path (an open editor buffer wins over the disk); existence of other files is told only inside the readable roots"
+        facets trust_boundary
+
+        resource VsCodeExtension.WorkspaceKrs {
+          operations read:read
+        }
+      }
+
+      usecase ListHostDirectory {
+        label "List a directory for a directory import"
+        description "fs readDir: only inside the workspace folders (plus an outside entry's own directory), checked lexically and on the real path"
+        facets trust_boundary
+
+        resource VsCodeExtension.WorkspaceKrs {
+          operations list:read
+        }
+      }
+
+      usecase ApplyPreviewWrite {
+        label "Apply a write from the preview"
+        description "fs writeFile (e.g. an edge direction or a style rule written from the viewer): .krs / .krs.style inside the writable roots on the real path, applied as an unsaved WorkspaceEdit of the minimal changed span, only when the buffer still holds the base text; a missing file is created without overwrite"
+        facets trust_boundary
+
+        resource VsCodeExtension.WorkspaceKrs {
+          operations edit:update, create:create
+        }
+      }
+
+      usecase OpenExternalLink {
+        label "Open an external link"
+        description "openExternal message: only http / https / mailto URLs reach vscode.env.openExternal"
+        facets trust_boundary
+      }
+
+      usecase SyncEditorTheme {
+        label "Map the VS Code theme to the karasu theme"
+        description "Light and high-contrast light render the light diagram, everything else dark; a colour theme change posts setTheme"
+      }
+
+      usecase TidyStyle {
+        label "Tidy a style sheet"
+        description "Command karasu.tidyStyle on a .krs.style runs editor.action.formatDocument, so the server stays the only formatter"
+      }
+
+      // ─── Entities ────────────────────────────────────────────────────────────
+      entity LanguageClientSession {
+        label "Language client session"
+        description "The LanguageClient and the server child process it spawns (IPC), stopped on deactivate"
+
+        LanguageClientSession -> LanguageIntelligence.NodeLocationRequest "sends"
+      }
+
+      entity PreviewPanel {
+        label "Preview panel"
+        description "The single webview panel: entry path, current theme, message queue, disposal state"
+
+        PreviewPanel -> Language.SourceFile "previews (entry)"
+        PreviewPanel -> Preview.EmbeddedViewer "hosts"
+        PreviewPanel -> WebviewPage "writes once"
+        PreviewPanel -> PendingHostMessages "buffers until ready"
+        PreviewPanel -> ReadableRoots "bounded by"
+        PreviewPanel -> Styling.Theme "shows in"
+      }
+
+      entity WebviewPage {
+        label "Webview page"
+        description "The HTML written once per panel: nonce CSP with no network, the staged viewer.js / viewer.css, and the start values as script-safe JSON"
+        facets trust_boundary
+
+        WebviewPage -> Localization.Locale "lang"
+      }
+
+      entity PendingHostMessages {
+        label "Pending host messages"
+        description "Host-to-viewer messages posted before ready, coalesced to one per kind (filesChanged paths merged, setEntry supersedes refresh, fsResult kept)"
+
+        PendingHostMessages -> Preview.WebviewMessage "holds"
+      }
+
+      entity HostFileRequest {
+        label "Host file request"
+        description "A parsed fs message (readFile / readDir / exists / writeFile with base and content) whose path is still tainted until checkRequestedPath and a decision judge it"
+        facets trust_boundary
+
+        HostFileRequest -> Preview.WebviewMessage "parsed from"
+        HostFileRequest -> FileAccessDecision "judged by"
+      }
+
+      entity FileAccessDecision {
+        label "File access decision"
+        description "read (buffer path + real disk path) / notFound / refused for a read; write (exists or not) / refused for a write"
+
+        FileAccessDecision -> ReadableRoots "judged against"
+      }
+
+      entity ReadableRoots {
+        label "Readable roots"
+        description "The file-scheme workspace folders, plus the entry's directory when the entry lies outside all of them; bound directory listings, existence of non-model files, and writes"
+      }
+
+      entity PreviewWrite {
+        label "Preview write"
+        description "The minimal span that turns the base text into the new content (surrogate-safe), applied as an undoable WorkspaceEdit"
+
+        PreviewWrite -> Language.SourceFile "edits"
+        PreviewWrite -> HostFileRequest "carries the content of"
+      }
+
+      entity ExtensionCommand {
+        label "Extension command"
+        description "karasu.openPreview and karasu.tidyStyle"
+      }
+
+      -> Styling "entity relation"
+      -> Preview "3 entity relations"
+    }
+  }
+
+  service KarasuNest {
+    label "karasu-nest"
+    description "Cloudflare Worker: gallery of submitted .krs models, separate deploy from the Pages app"
+
+    domain Gallery {
+      label "Gallery"
+      description "Submitting, redacting, storing and rendering shared .krs models, OGP images, the sandboxed viewer page, the submitter console (no public listing exists)"
+
+      -> Identity "resolve the signed-in viewer and guard state-changing requests (currentViewer, sameOrigin, session cookie) for submit, owner view and console; account deletion purges Identity's account and session key spaces"
+      -> Language "parse gate at ingest (Parser.parse) and the first system description for the OGP card"
+      -> Modeling "compile one view or the all-views bundle for ?format=svg and the OGP image (compile / buildAllViewsSvg)"
+      -> Rendering "letterbox the system view into the 1200x630 OGP frame (wrapSvgForOgpFrame)"
+      -> Preview "build-time: serve the gallery viewer built from app/src/viewer and fill its embed contract (<script id=\"krs-source\">); build-time staging, no code import"
+
+      // ─── Request pipeline (app.ts, router.ts, http.ts, request-body.ts, worker.ts) ───
+      usecase RouteRequest {
+        label "Route a request through the failure boundary"
+        description "Workers fetch entry: literal and :param routing (fewest captures win, 404 vs 405 with Allow, HEAD falls back to GET without a body), a single boundary that answers a missing binding as 503 naming it and anything else as a fixed 500 code, every response no-store unless a route says otherwise"
+        facets trust_boundary
+      }
+
+      usecase ReportHealth {
+        label "Report liveness and configured bindings (GET /healthz)"
+        description "GET /healthz: service, environment and whether NEST_STORE, the GitHub OAuth id / secret, NEST_PUBLIC_ORIGIN and the allowlist are set, as booleans only, never the values"
+        facets secret
+      }
+
+      // ─── Ingest ───
+      usecase SubmitModelApi {
+        label "Submit a .krs (POST /api/submissions)"
+        description "POST /api/submissions: Origin must equal NEST_PUBLIC_ORIGIN, a signed-in viewer is required (401 otherwise), JSON body capped at 2x MAX_SUBMISSION_BYTES (declared length and streamed read), validate title + krs, visibility public|unlisted, store under the account and answer 201 with the public id and /g/<id> URL"
+        facets trust_boundary
+
+        resource NestStore.SubKeys {
+          operations put:create
+        }
+      }
+
+      usecase ValidateSubmission {
+        label "Validate a submission"
+        description "validateSubmission: CRLF normalised to LF, non-empty, at most 1MiB in bytes, title 1-120 chars, parses with no error diagnostics (Parser.parse, not compile: quality findings are the submitter's), and neither title nor document is credential-shaped; rejections are a fixed code plus a message naming rule and line, never the matched text"
+        facets trust_boundary
+      }
+
+      usecase ScanForCredentials {
+        label "Refuse credential-shaped content"
+        description "assertStructureOnly over redact(): regex rules (GitHub / AWS / Slack / Stripe / Google / Anthropic / OpenAI keys, private key blocks, JWT, bcrypt, basic auth, connection-string passwords, assigned secrets) with placeholder and secret-key exemptions; any finding throws StructureOnlyViolation carrying rule id and length only. The single ingress scan left after server-side reverse was retired"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/docs/adr/2578-nest-retires-server-side-reverse.md" "ADR-2578"
+      }
+
+      // ─── Public face (/g/:id) ───
+      usecase ViewSubmissionPage {
+        label "View a submission in the gallery viewer (GET /g/:id)"
+        description "GET /g/:id: parse <account>-<slug>, read the submission, hide an unlisted one from everyone but its owner with the same 404 as a missing one, read the viewer template through ASSETS (503 if not staged), fill title / header / escaped embedded source plus OGP meta for a public one, serve under CSP sandbox allow-scripts allow-downloads allow-popups; connect-src 'none' (no allow-same-origin), public max-age=600 only for a public submission seen by a non-owner"
+        facets trust_boundary, nest_personal_data
+        link "https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-2993-third-party-content-runs-outside-session-origin.md" "TPL-2993"
+
+        resource NestStore.SubKeys {
+          operations get:read
+        }
+
+        resource NestStore.AcctKeys {
+          operations get:read
+        }
+
+        resource NestAssets.ViewerBundle {
+          operations fetch:read
+        }
+      }
+
+      usecase DownloadSubmissionSource {
+        label "Download the .krs source (GET /g/:id?format=krs)"
+        description "GET /g/:id?format=krs: the stored document as text/plain inline <id>.krs, same visibility rule as the page"
+        facets trust_boundary
+
+        resource NestStore.SubKeys {
+          operations get:read
+        }
+      }
+
+      usecase RenderSubmissionSvg {
+        label "Render a submission as SVG (GET /g/:id?format=svg)"
+        description "GET /g/:id?format=svg&view=system|deploy|org&theme=&displayMode=: compile one view or bundle every view, 400 for a bad view, 422 for a document with errors or a renderer throw; errors are never cached"
+        facets trust_boundary
+
+        resource NestStore.SubKeys {
+          operations get:read
+        }
+      }
+
+      usecase ServeOgImage {
+        label "Serve a public submission's OGP image (GET /g/:id/og.png)"
+        description "GET /g/:id/og.png: read the submission before the cache every time (404 for unlisted or missing, even for the owner), look up the Cache API by id + updatedAt + render version, else render the system view, letterbox to 1200x630 and rasterize with resvg-wasm using the og-fonts staged in ASSETS (cached per isolate), put into the edge cache for a day off the response path; never reads the session"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/docs/adr/2995-gallery-ogp-image-edge-cache.md" "ADR-2995"
+
+        resource NestStore.SubKeys {
+          operations get:read
+        }
+
+        resource NestAssets.ViewerBundle {
+          operations fetch:read
+        }
+      }
+
+      // ─── Console (/console, same-origin HTML forms, no client script) ───
+      usecase ShowConsole {
+        label "List my submissions (GET /console)"
+        description "GET /console: a GET without a session redirects to /auth/login, a POST answers 401; lists every submission the account owns newest first, with the submit form and the account deletion link"
+        facets nest_personal_data
+
+        resource NestStore.SubKeys {
+          operations list:read, get:read
+        }
+      }
+
+      usecase SubmitModelConsole {
+        label "Submit a .krs from the console form (POST /console/submit)"
+        description "POST /console/submit: Origin check, signed-in viewer, form body capped at 4x MAX_SUBMISSION_BYTES, same validation as the API; a refusal re-renders the page with the reason above the form and the text still in it"
+        facets trust_boundary
+
+        resource NestStore.SubKeys {
+          operations put:create
+        }
+      }
+
+      usecase ShowConsoleSubmission {
+        label "Manage one submission (GET /console/s/:id)"
+        description "GET /console/s/:id: ownership by re-deriving the key from the id and comparing its account half with the session; a stranger's, deleted or nonexistent id answer the same 404 page"
+        facets trust_boundary
+
+        resource NestStore.SubKeys {
+          operations get:read
+        }
+      }
+
+      usecase ChangeVisibility {
+        label "Publish or unlist a submission (POST /console/s/:id/visibility)"
+        description "POST /console/s/:id/visibility: Origin check, owner only, visibility public|unlisted; unpublish is offered ahead of delete as the reversible withdrawal"
+        facets trust_boundary
+
+        resource NestStore.SubKeys {
+          operations get:read, put:update
+        }
+      }
+
+      usecase ReplaceSubmission {
+        label "Replace a submission's document (POST /console/s/:id/replace)"
+        description "POST /console/s/:id/replace: Origin check, owner only, same validation as ingest, new title / krs / description under the same id keeping submittedAt; read-then-write without compare-and-set (a concurrent delete can be undone)"
+        facets trust_boundary
+
+        resource NestStore.SubKeys {
+          operations get:read, put:update
+        }
+      }
+
+      usecase ConfirmDeleteSubmission {
+        label "Confirm deleting a submission (GET /console/s/:id/delete)"
+        description "GET /console/s/:id/delete: says it cannot be undone and points at unlisting instead"
+
+        resource NestStore.SubKeys {
+          operations get:read
+        }
+      }
+
+      usecase DeleteSubmission {
+        label "Delete a submission (POST /console/s/:id/delete)"
+        description "POST /console/s/:id/delete: Origin check, owner only, delete the exact key"
+        facets trust_boundary
+
+        resource NestStore.SubKeys {
+          operations get:read, delete:delete
+        }
+      }
+
+      usecase ConfirmDeleteAccount {
+        label "Confirm deleting the account (GET /console/account/delete)"
+        description "GET /console/account/delete: shows how many models, the account record and every open session will go"
+        facets nest_personal_data
+
+        resource NestStore.SubKeys {
+          operations list:read, get:read
+        }
+      }
+
+      usecase DeleteAccount {
+        label "Delete the account and everything it owns (POST /console/account/delete)"
+        description "POST /console/account/delete: Origin check, then GalleryStore.purgeAccount walks every registered key space in order (sessions first so a half-finished purge leaves nothing that can act, then submissions, then the account record by exact key since acct/v1/42 prefixes acct/v1/420), and clears the session cookie"
+        facets trust_boundary, nest_personal_data
+        link "https://github.com/kompiro/karasu/blob/main/docs/policy/nest-data-handling.md" "karasu-nest data handling"
+
+        resource NestStore.SessKeys {
+          operations list:read, delete:delete
+        }
+
+        resource NestStore.SubKeys {
+          operations list:read, delete:delete
+        }
+
+        resource NestStore.AcctKeys {
+          operations get:read, delete:delete
+        }
+      }
+
+      // ─── Entities ───
+      entity Submission {
+        label "Submission"
+        description "A submitted .krs with title, optional first-system description, visibility (public | unlisted, legacy records read as unlisted) and timestamps; no TTL, kept until its author deletes it"
+        table NestStore.SubKeys
+        facets trust_boundary, nest_personal_data
+
+        Submission -> Identity.Account "submitted by (key is sub/v1/<account>/<slug>)"
+        Submission -> Language.SourceFile "holds the document inline"
+      }
+
+      entity SubmissionId {
+        label "Public submission id"
+        description "<account>-<slug>: GitHub numeric id, then a 12-char Crockford base32 slug; the key follows from it with no index. Not a capability: unlisted is withheld by session, not by being hard to guess"
+        facets trust_boundary, nest_personal_data
+
+        SubmissionId -> Submission "addresses"
+      }
+
+      entity SubmissionRejection {
+        label "Submission rejection"
+        description "empty | too_large | invalid_title | does_not_parse | credential_shaped, with a message that never echoes the matched text"
+
+        SubmissionRejection -> Submission "refuses"
+        SubmissionRejection -> CredentialFinding "reports"
+      }
+
+      entity RedactionRule {
+        label "Redaction rule"
+        description "A credential-shaped pattern with its secret group and exemptions"
+      }
+
+      entity CredentialFinding {
+        label "Credential finding"
+        description "Rule id, where, and the secret's length; never the secret"
+
+        CredentialFinding -> RedactionRule "matched by"
+      }
+
+      entity GalleryKeySpace {
+        label "Gallery key space"
+        description "GALLERY_KEY_SPACES: the closed registry of KV prefixes (acct/v1 content, sub/v1 content, sess/v1 credential); key builders, put options (TTL by retention) and the purge are typed over it"
+      }
+
+      entity AccountPurgeResult {
+        label "Account purge result"
+        description "Keys removed per key space"
+
+        AccountPurgeResult -> Identity.Account "purged"
+        AccountPurgeResult -> GalleryKeySpace "counted per"
+      }
+
+      entity ViewerPage {
+        label "Gallery viewer page"
+        description "The staged viewer.html with <title>, <!--GALLERY_HEADER--> and <!--KRS_SOURCE--> each filled exactly once, everything escaped"
+
+        ViewerPage -> Submission "embeds"
+        ViewerPage -> ViewerTemplate "filled from"
+        ViewerPage -> OgpCard "carries in head (public only)"
+      }
+
+      entity ViewerTemplate {
+        label "Viewer template"
+        description "viewer.html built by the app's build:viewer and staged into viewer-assets; read only through ASSETS, never served as a page of its own"
+
+        ViewerTemplate -> Preview.EmbeddedViewer "built from"
+      }
+
+      entity OgpCard {
+        label "OGP card"
+        description "og:* and twitter:* meta for a public submission: title, description or 'Architecture model by <login>', canonical URL, image URL versioned by updatedAt"
+
+        OgpCard -> Submission "describes"
+        OgpCard -> Identity.Account "names the submitter"
+      }
+
+      entity OgImage {
+        label "OGP image"
+        description "1200x630 PNG of the system view, kept only in the edge cache for a day, keyed by id + updatedAt + render version"
+
+        OgImage -> Submission "depicts"
+        OgImage -> Rendering.Canvas "rasterized from the letterboxed system view"
+      }
+
+      entity RenderedSubmission {
+        label "Rendered submission"
+        description "{status, contentType, body}: the SVG, or a 400 / 422 text"
+
+        RenderedSubmission -> Submission "renders"
+        RenderedSubmission -> Modeling.CompileResult "wraps"
+      }
+    }
+
+    domain Identity @draft {
+      label "Identity"
+      description "GitHub OAuth sign-in, allowlist, sessions and accounts. Seam still open: the deep-dive recommends folding into Gallery (one KV namespace and one GalleryStore facade over acct / sess / sub, mutual imports, account deletion is a Gallery console route) against its own vocabulary, GitHub dependency and secrets"
+
+      -> Gallery "sign-in and authentication go through the gallery's store facade and key registry (GalleryStore.authenticate, store/gallery-keys.ts builders and newSessionId)"
+
+      usecase StartSignIn {
+        label "Start GitHub sign-in (GET /auth/login)"
+        description "GET /auth/login: require the OAuth client id / secret, NEST_PUBLIC_ORIGIN and a readable allowlist (503 naming the binding otherwise), mint a 160-bit state, set it as the __Host-nest_oauth_state cookie (10 min) and redirect to GitHub's authorize URL with redirect_uri <origin>/auth/callback and an explicitly empty scope"
+        facets secret
+      }
+
+      usecase CompleteSignIn {
+        label "Complete GitHub sign-in (GET /auth/callback)"
+        description "GET /auth/callback: double-submit state check (absent counts as mismatch), access_denied read as declined, exchange the code with the client secret, fetch the user's numeric id and login (provider prose never echoed), refuse an id off the allowlist with 403 before anything is written, upsert the account (firstSeenAt kept), issue a session and set the __Host-nest_session cookie; every outcome clears the state cookie"
+        facets trust_boundary, secret, nest_personal_data
+        link "https://github.com/kompiro/karasu/blob/main/docs/policy/nest-privacy.md" "karasu-nest privacy policy"
+
+        resource NestStore.AcctKeys {
+          operations get:read, put:create,update
+        }
+
+        resource NestStore.SessKeys {
+          operations put:create
+        }
+      }
+
+      usecase SignOut {
+        label "Sign out (POST /auth/logout)"
+        description "POST /auth/logout: Origin must equal NEST_PUBLIC_ORIGIN, revoke the cookie's session (write a revocation marker that outlives it, then delete the record; no marker when no session exists) and clear the cookie"
+        facets trust_boundary, secret
+
+        resource NestStore.SessKeys {
+          operations get:read, put:create, delete:delete
+        }
+      }
+
+      usecase ResolveViewer {
+        label "Resolve the signed-in viewer"
+        description "currentViewer + GalleryStore.authenticate: parse <account>:<session> from the cookie, read the session (refused past the 90-day absolute cap, when revoked, or when its account record is gone), read the account, slide the 30-day idle window at most once a day (awaited, never rejects), and treat an account no longer on the allowlist as signed out; expired, revoked and forged all read as 'not signed in'"
+        facets trust_boundary, secret, nest_personal_data
+
+        resource NestStore.SessKeys {
+          operations get:read, put:update, delete:delete
+        }
+
+        resource NestStore.AcctKeys {
+          operations get:read
+        }
+      }
+
+      usecase GuardStateChangingRequest {
+        label "Refuse cross-origin state changes"
+        description "sameOrigin: a state-changing request must carry Origin equal to NEST_PUBLIC_ORIGIN (absent is refused); the second CSRF layer behind SameSite=Lax cookies, used by sign-out, the submit API and every console POST"
+        facets trust_boundary
+      }
+
+      usecase CheckSignInAllowlist {
+        label "Check the sign-in allowlist"
+        description "NEST_SIGN_IN_ALLOWLIST: GitHub numeric ids separated by commas / whitespace; unset, empty or a non-integer entry fails closed as not configured (503 on sign-in, signed out on resolve); operator only until the legal review in #2691"
+        facets nest_personal_data
+      }
+
+      entity Account {
+        label "Account"
+        description "acct/v1/<account>: GitHub numeric id, login as a cached display name refreshed every sign-in, first / last seen; no TTL, deleted only with the account"
+        table NestStore.AcctKeys
+        facets nest_personal_data
+
+        Account -> GitHubUser "identified by numeric id"
+      }
+
+      entity Session {
+        label "Session"
+        description "sess/v1/<account>/<session>: issued / refreshed timestamps; 30-day sliding idle window held as the KV TTL, 90-day absolute cap checked on read; the 160-bit id is a capability"
+        table NestStore.SessKeys
+        facets secret, nest_personal_data
+
+        Session -> Account "held by"
+      }
+
+      entity SessionRevocation {
+        label "Session revocation marker"
+        description "sess/v1/<account>/<session>/revoked, kept for the absolute lifetime so a late refresh cannot revive a signed-out session"
+        table NestStore.SessKeys
+
+        SessionRevocation -> Session "revokes"
+      }
+
+      entity SessionCookie {
+        label "Session cookie"
+        description "__Host-nest_session = <account>:<session>; HttpOnly, Secure, SameSite=Lax, Path=/, Max-Age = absolute cap"
+        facets secret, nest_personal_data
+
+        SessionCookie -> Session "names"
+      }
+
+      entity OAuthState {
+        label "OAuth state"
+        description "__Host-nest_oauth_state double-submit value, 10 minutes, single use"
+        facets secret
+      }
+
+      entity OAuthClientCredentials {
+        label "OAuth client credentials"
+        description "GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET, set with wrangler secret put, never in the repository"
+        facets secret
+      }
+
+      entity GitHubUser {
+        label "GitHub user"
+        description "What GET /user returns for a scope-less token: numeric id and login, nothing else"
+        facets nest_personal_data
+      }
+
+      entity SignInAllowlist {
+        label "Sign-in allowlist"
+        description "The GitHub numeric ids admitted to sign in, from wrangler.toml [vars]"
+        facets nest_personal_data
+
+        SignInAllowlist -> GitHubUser "admits"
+      }
+
+      entity Viewer {
+        label "Viewer"
+        description "The resolved signed-in account and its session for one request"
+
+        Viewer -> Account "is"
+        Viewer -> Session "authenticated by"
+      }
+    }
+  }
+
+  service I18nLib {
+    label "@karasu-tools/i18n"
+    description "Private workspace package, bundled into the CLI, the VS Code extension and the app; not published"
+
+    domain Localization {
+      label "Localization"
+      description "Locale detection and message catalogs (en / ja) for diagnostics, warnings, CLI, VS Code and first-run text"
+
+      -> Language "renderDiagnostic switches over the Diagnostic union (code + params) declared in core types/ast.ts"
+      -> Modeling "renderWarning maps Warning to FormattedWarning (both declared in core types/warnings.ts)"
+      -> Rendering "app useEmptyStateLabels fills the EmptyStateLabels the renderers embed into empty-view SVGs"
+      -> Styling "app useAnnotationBadgeLabels fills the AnnotationBadgeLabels (core builtins/default-style.ts) for @deprecated / @draft badges"
+
+      usecase ResolveLocaleTag {
+        label "Normalize a language tag to a locale"
+        description "resolveLocaleTag: BCP-47, POSIX (ja_JP.UTF-8, ja@cjknarrow) or Windows (Japanese_Japan.932) tag to en | ja by whole primary subtag (ADR-2535); the single owner of the Japanese-matching rule, every consumer delegates here"
+      }
+
+      usecase ResolveBrowserLocale {
+        label "Resolve the app locale"
+        description "App resolveLocale: localStorage karasu-locale, then navigator.language through resolveLocaleTag, then en (ADR-34)"
+
+        resource WebApp.LocalePref {
+          operations get:read
+        }
+      }
+
+      usecase SetLocale {
+        label "Switch the app locale"
+        description "LocaleProvider setLocale: persist to localStorage karasu-locale (storage failures ignored) and re-render every useTranslation consumer"
+
+        resource WebApp.LocalePref {
+          operations set:update
+        }
+      }
+
+      usecase TranslateKey {
+        label "Translate a message key"
+        description "translate(locale, key, params): look the key up in the locale's catalog, fall back to en, invoke parameterized entries with params; arity checked per key by type"
+      }
+
+      usecase BindTranslator {
+        label "Bind a translator to a locale"
+        description "bindTranslate(locale) for lsp / cli / vscode; useTranslation() returns { t, locale, setLocale } for React, rebinding t only when the locale changes"
+      }
+
+      usecase RenderDiagnostic {
+        label "Render a diagnostic"
+        description "renderDiagnostic(d, t): exhaustive switch over 84 diagnostic codes to a localized message; generic-text passes its text through"
+      }
+
+      usecase RenderWarning {
+        label "Render a warning"
+        description "renderWarning(w, t): exhaustive switch over 40 warning kinds to a FormattedWarning (message + details)"
+      }
+
+      usecase ProvideDiagnosticFormatter {
+        label "Format diagnostics in the app"
+        description "useFormattedDiagnostic: renderDiagnostic bound to the current UI locale"
+      }
+
+      usecase ProvideWarningFormatter {
+        label "Format warnings in the app"
+        description "useFormattedWarning: renderWarning bound to the current UI locale"
+      }
+
+      usecase ProvideEmptyStateLabels {
+        label "Localize empty-view labels"
+        description "useEmptyStateLabels: the 11 emptyState.* strings handed to compileProject so core renderers embed them in SVG; en outside a LocaleProvider"
+      }
+
+      usecase ProvideAnnotationBadgeLabels {
+        label "Localize annotation badges"
+        description "useAnnotationBadgeLabels: the 6 badge.* strings for @deprecated / @new / @experimental / @draft / @planned / migration target"
+      }
+
+      usecase ProvideFirstRunText {
+        label "Provide first-run text"
+        description "Catalog part first-run.ts: Welcome screen, guided tour, steps and the payroll / shop sample narration (72 keys), spread into en / ja"
+      }
+
+      usecase ProvideVsCodeHostText {
+        label "Provide VS Code host text"
+        description "Catalog part vscode.ts: messages the extension host shows outside the webview (vscode.server.notFound)"
+      }
+
+      usecase FormatValueRange {
+        label "Format a numeric range"
+        description "formatRange(min, max): [a, b] / >= a / <= b; catalog-internal helper used by style-value warning messages, not exported"
+      }
+
+      entity Locale {
+        label "Locale"
+        description "en | ja; English is the tooling-output default"
+      }
+
+      entity LocaleTag {
+        label "Raw language tag"
+        description "What the host reports: navigator.language, LSP initialize locale, LC_ALL > LC_MESSAGES > LANG, vscode.env.language"
+      }
+
+      entity LocalePreference {
+        label "Stored locale preference"
+        description "The app's localStorage karasu-locale value; ignored unless it is a valid Locale"
+
+        LocalePreference -> Locale "selects"
+      }
+
+      entity MessageCatalog {
+        label "Message catalog"
+        description "Translations map per locale (en complete, ja Partial and falling back to en); key order of en and ja must match"
+
+        MessageCatalog -> Locale "for"
+        MessageCatalog -> MessageKey "defines"
+        MessageCatalog -> CatalogPart "spreads"
+      }
+
+      entity MessageKey {
+        label "Message key"
+        description "<feature>.<sub-feature>.<element>.<state>, at most 4 segments; string-valued or parameterized (params) => string"
+      }
+
+      entity CatalogPart {
+        label "Catalog part"
+        description "Sections kept outside types.ts / en.ts / ja.ts for line budget: first-run and vscode"
+
+        CatalogPart -> MessageKey "contributes"
+      }
+
+      entity Translator {
+        label "Translator (TranslateFn)"
+        description "translate bound to one locale; what renderDiagnostic / renderWarning take"
+
+        Translator -> Locale "bound to"
+        Translator -> MessageCatalog "looks up"
+      }
+
+      entity LocalizedDiagnostic {
+        label "Localized diagnostic message"
+
+        LocalizedDiagnostic -> Language.Diagnostic "renders"
+        LocalizedDiagnostic -> MessageKey "worded by"
+      }
+
+      entity LocalizedWarning {
+        label "Localized warning (FormattedWarning)"
+        description "message + details; the FormattedWarning type itself is declared in core types/warnings.ts"
+
+        LocalizedWarning -> Modeling.Warning "renders"
+        LocalizedWarning -> MessageKey "worded by"
+      }
+    }
+  }
+
+  service PublicWeb [external] {
+    label "Public web (any http(s) URL)"
+    description "Targets of karasu serve /render?src= fetches, behind the SSRF guard"
+  }
+
+  service GitHub [external] {
+    label "GitHub"
+    description "OAuth provider for karasu-nest sign-in, and raw.githubusercontent.com for repository permalinks and gallery examples"
+  }
+
+  database NestStore {
+    label "NEST_STORE (KV)"
+    description "One KV namespace for accounts, sessions and submissions, separated by key prefix"
+
+    table AcctKeys {
+      label "acct/*"
+    }
+
+    table SessKeys {
+      label "sess/*"
+    }
+
+    table SubKeys {
+      label "sub/*"
+    }
+  }
+
+  storage NestAssets {
+    label "karasu-nest static assets (ASSETS)"
+
+    bucket ViewerBundle {
+      label "viewer-assets"
+    }
+  }
+
+  storage PagesAssets {
+    label "Pages static assets (ASSETS)"
+
+    bucket Fonts {
+      label "/fonts"
+    }
+  }
+
+  boundary NpmPublished {
+    label "Published to npm"
+    description "package.json without private: true (@karasu-tools/core, karasu, karasu-skills)"
+    contains CoreLib
+    contains KarasuCli
+    contains AgentSkills
+  }
+
+  boundary CloudflareEdge {
+    label "Deployed to Cloudflare"
+    description "Has a wrangler.toml: the Pages project (SPA + Functions) and the karasu-nest Worker, deployed separately"
+    contains KarasuApp
+    contains WebApp
+    contains KarasuNest
+  }
+
+  boundary VsixBundle {
+    label "Shipped in the .vsix"
+    description "Bundled into the VS Code extension package (private packages, Marketplace only)"
+    contains VsCodeHost
+    contains LanguageServer
+    contains VsCodeExtension
+  }
+
+  Author -> WebApp "edit and preview"
+  Author -> VsCodeExtension "edit and preview"
+  Author -> CliTool "render / check"
+  CodingAgent -> CliTool "author, check, reverse"
+  CodingAgent -> AgentSkills "follow skill"
+  Reader -> WebApp "open share link"
+  Reader -> KarasuNest "browse gallery"
+  AgentSkills -> CliTool "invoke"
+  KarasuNest -> GitHub "OAuth sign-in"
+  KarasuApp -> GitHub "fetch raw .krs"
+  KarasuCli -> PublicWeb "render ?src="
+}
+
+deploy production {
+  label "production"
+
+  assets "karasu-app" {
+    runtime "Cloudflare Pages"
+    realizes WebApp
+  }
+
+  function "karasu-pages-functions" {
+    runtime "Cloudflare Pages Functions"
+    realizes KarasuApp
+  }
+
+  function "karasu-nest" {
+    runtime "cloudflare-workers"
+    realizes KarasuNest
+  }
+
+  store NestStoreStore {
+    type "Cloudflare KV"
+    realizes NestStore
+  }
+
+  artifact "karasu (npm)" {
+    runtime "Node.js 22"
+    type "npm package"
+    realizes KarasuCli
+    realizes I18nLib
+  }
+
+  artifact "@karasu-tools/core (npm)" {
+    type "npm package"
+    realizes CoreLib
+  }
+
+  artifact "karasu.vsix" {
+    runtime "VS Code extension host"
+    type "VS Code extension"
+    realizes VsCodeHost
+    realizes LanguageServer
+    realizes I18nLib
+  }
+
+  artifact "karasu-skills (npm)" {
+    type "npm package / Claude Code plugin"
+    realizes AgentSkills
+  }
+
+  assets "docs-site" {
+    runtime "GitHub Pages"
+    realizes DocsSite
+  }
+}

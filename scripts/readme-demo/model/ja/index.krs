@@ -1,0 +1,4236 @@
+// karasu reversed into itself (reverse-architecture skill, 2026-11-14).
+// Skeleton: system / service / domain scaffold, physical spine, facet vocabulary.
+facet trust_boundary {
+  label "信頼境界の入力"
+  description "プロセスの外から値（HTTP リクエスト、CLI 引数、VS Code のメッセージ、貼り付けまたはインポートされたファイル、取得した URL）を受け取る。そこからパス、URL、マークアップを組み立てる前に、検証または正規化しなければならない"
+  link "https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-168-trust-boundary-input-validation.md" "TPL-168"
+}
+
+facet secret {
+  label "シークレット"
+  description "ログ出力、エクスポート、共有、コミットをしてはならない認証情報（API キー、OAuth クライアントシークレット、セッショントークン、OAuth state）を保持または運ぶ"
+  link "https://github.com/kompiro/karasu/blob/main/docs/policy/nest-data-handling.md" "karasu-nest data handling"
+}
+
+facet nest_personal_data {
+  label "個人データ（karasu-nest）"
+  description "karasu-nest のプライバシーポリシーの下で、個人を識別するデータ（GitHub の数値 id、login、セッション）を保持または運ぶ"
+  link "https://github.com/kompiro/karasu/blob/main/docs/policy/nest-privacy.md" "karasu-nest privacy policy"
+}
+
+facet agent_surface {
+  label "エージェント向けの契約"
+  description "agent-surface.json に記録された CLI コマンドまたはフラグ。エージェントとスキルが呼び出すため、削除や名前変更には deprecation の項目が必要"
+  link "https://github.com/kompiro/karasu/blob/main/docs/adr/2901-karasu-authoring-skill.md" "ADR-2901"
+}
+
+system Karasu {
+  label "karasu"
+  description "テキストベースのアーキテクチャモデリングツール。.krs のモデルを、論理・物理・組織の SVG の view にコンパイルする"
+
+  user Author [human] {
+    label "モデルの作者"
+    role ".krs のモデルを書き、プレビューする"
+  }
+
+  user CodingAgent [ai] {
+    label "コーディングエージェント"
+    role "CLI とエージェントスキルを通じて .krs を作成またはリバースエンジニアリングする"
+  }
+
+  user Reader [human] {
+    label "閲覧者"
+    role "共有されたモデルやギャラリーの項目を、編集せずに見る"
+  }
+
+  client WebApp [web] {
+    label "karasu app（プレビュー SPA）"
+    resource opfs ProjectIndex "/meta/projects.json"
+    resource opfs ProjectFiles "/projects/<uuid>/ (project files)"
+    resource opfs Snapshots "/projects/<pid>/.snapshots/<rel>/"
+    resource opfs PasteCompare "/projects/<pid>/.karasu-paste-compare.krs"
+    resource localStorage LocalePref "karasu-locale"
+    resource localStorage ThemePref "karasu-theme"
+    resource localStorage LastProject "karasu-last-project-id"
+    resource localStorage TourProgressKey "karasu-first-run-tour"
+    resource localStorage TourProjectKey "karasu-first-run-tour-project"
+    resource localStorage WelcomeDismissed "karasu-welcome-dismissed"
+    resource localStorage SidebarWidth "karasu:sidebar:width"
+    resource localStorage EditorWidth "karasu:editor:width"
+  }
+
+  client CliTool [cli] {
+    label "karasu CLI"
+    resource file KrsSources ".krs / .krs.style"
+    resource file RenderOutput "SVG / draw.io / report output"
+  }
+
+  client VsCodeExtension [extension] {
+    label "karasu VS Code 拡張"
+    resource file WorkspaceKrs ".krs / .krs.style (workspace)"
+  }
+
+  client AgentSkills [extension] {
+    label "karasu エージェントスキル"
+    description "karasu-author と reverse-architecture を同梱する Claude Code プラグイン"
+  }
+
+  client DocsSite [web] {
+    label "ドキュメントサイト"
+  }
+
+  service CoreLib {
+    label "@karasu-tools/core"
+    description "純粋な TypeScript ライブラリ。パーサー、リゾルバー、スタイル、レンダラー、translate を含む"
+
+    boundary CompilePipeline {
+      label "compile() パイプライン"
+      description "compile.ts が毎回の描画でつなぐ domain: parse、resolve、style、draw"
+      contains Language
+      contains Modeling
+      contains Styling
+      contains Rendering
+    }
+
+    domain Language {
+      label "Language"
+      description ".krs と .krs.style の表面: 字句解析、AST へのパース、インポートと複数ファイルのプロジェクト、フォーマット、構造的なパッチ（applyKrsPatch）、言語バージョン、アノテーション、組み込みのリファレンスと語彙"
+
+      -> Styling "プロジェクトの @import された .krs.style のスタイルシートをパースする。リファレンスは組み込みスタイルのソースを埋め込む"
+      -> Modeling "パース中に、CRUD の動詞の語彙と infra のインデックス（core/src/spec）、および Warning 型を読む"
+
+      // ─── Usecases ────────────────────────────────────────────────────────────
+      usecase TokenizeSource {
+        label "ソースをトークン化する"
+        description "Lexer.tokenize / tokenizeWithComments: .krs のテキストを、正確な範囲つきのトークンにする。フォーマッター向けに、コメントと空行を trivia として残すこともできる"
+      }
+
+      usecase ParseDocument {
+        label ".krs ドキュメントをパースする"
+        description "Parser.parse: 1 つのソース文字列（分かっていればその絶対パスも）を、KrsFile の AST と診断にする。すべての範囲にファイルパスが付く"
+      }
+
+      usecase BuildDeclarationIndexes {
+        label "宣言のインデックスを作る"
+        description "単一ファイルのパースとマージ後のプロジェクトで共有する finalize の処理: owner、boundary、facet、ノードパスのインデックス、sync の循環の印、id の重複、参照（owns / contains / realizes / physical ref / facet）の検査"
+      }
+
+      usecase FindCyclicDependencies {
+        label "sync の依存循環を見つける"
+        description "sync の循環上にある edge に印（[cyclic]）を付け、その循環を警告として報告する"
+      }
+
+      usecase ResolveNodePathReference {
+        label "ノードパスの参照を解決する"
+        description "ドット区切りの参照（Sys.Svc.Domain）を、宣言されたノードパスに対して末尾一致で照合し、曖昧な候補を報告する"
+      }
+
+      usecase ResolveProjectImports {
+        label "複数ファイルのプロジェクトを解決する"
+        description "ImportResolver.resolve: エントリーファイルから、すべてのワイルドカード / 名前つき / ディレクトリの import を FileSystemProvider 経由で読み込み、循環と欠けたファイルを検出し、再度開かれた system / deploy / organization / infra のブロックをマージする（最も近いファイルの label / description が勝つ）。マージ後のモデルのインデックスと判定を導き直し、その後スタイルの import をパースする"
+        facets trust_boundary
+      }
+
+      usecase ValidateRelativePath {
+        label "信頼できない相対パスを検証する"
+        description "isSafeRelativePath: 呼び出し側がルートの下に結合する前に、空、絶対パス、バックスラッシュ、'..' を含むパスを拒否する（zip のインポートと project manager が使う）"
+        facets trust_boundary
+      }
+
+      usecase ValidateLinkUrl {
+        label "リンクの URL を検証する"
+        description "http: / https: / mailto: のリンク URL だけを許可する（それ以外は link-url-scheme-not-allowed）。プレビューが javascript: の href を描画しないようにするため"
+        facets trust_boundary
+      }
+
+      usecase FormatDocument {
+        label ".krs ドキュメントをフォーマットする"
+        description "format(): 正規のインデント、プロパティの順序、コメントの配置にする。冪等で、パースエラーや保持できない値がある場合は拒否する"
+      }
+
+      usecase SerializeMergedProject {
+        label "マージ後のプロジェクトをシリアライズする"
+        description "serializeKrsFile: 解決済みの複数ファイルの AST を、単体で完結する 1 つの .krs（コメントなし）に書き戻す。共有のためにプロジェクトを平坦化するのに使う"
+      }
+
+      usecase ReportLanguageVersion {
+        label "言語バージョンを報告する"
+        description "KRS_LANGUAGE_VERSION: npm の semver とは独立した、.krs の言語軸の唯一の情報源"
+      }
+
+      usecase GetReference {
+        label "言語リファレンスを取得する"
+        description "getReference(locale): node の種別、deploy / org の種別、グルーピングの構文、タグ、アノテーション、スタイルのプロパティ、図形、構文のセクションとサンプルを、en または ja で返す"
+      }
+
+      usecase CheckToolVocabulary {
+        label "ツールの語彙と照合する"
+        description "組み込みのタグとアノテーションの閉じた集合: タイプミスに対して最も近い組み込みアノテーションを提案し、スタイルのセレクターがツールの語彙だけを指しているかを判定する"
+      }
+
+      usecase ListBuiltinExamples {
+        label "組み込みのサンプルプロジェクトを一覧する"
+        description "初回起動とリファレンスの Samples タブのために、examples/ から生成されるサンプルプロジェクト（pnpm gen:examples）"
+      }
+
+      usecase FindOpenableExample {
+        label "開けるサンプルを探す"
+        description "?example= またはドキュメントのギャラリーからの (slug, lang) の要求を、マニフェストの項目に解決する。不正または未知の slug は取得しないことを意味する"
+        facets trust_boundary
+      }
+
+      usecase InterpretDraftConfidence {
+        label "@draft の confidence を解釈する"
+        description "@draft(confidence: ...) を、機械的なレベル（low / medium / high）または不透明な値として読む"
+      }
+
+      usecase InterpretMigrationIntent {
+        label "移行の意図を解釈する"
+        description "@deprecated / @experimental の until と @migration_target の from を、移行の意図として読む。until は日付 / 月 / 四半期の期限、または不透明な値になる"
+      }
+
+      usecase DescribeNodeDetailFields {
+        label "node の詳細フィールドを記述する"
+        description "node の詳細パネル用の、行とアイコンの共有データ。app と VS Code の webview が写し取る"
+      }
+
+      // ─── Entities ────────────────────────────────────────────────────────────
+      entity SourceFile {
+        label "ソースファイル（KrsFile）"
+        description "パースされた 1 つの .krs ドキュメント: そのトップレベルの宣言、import、その上に作られるインデックス"
+
+        SourceFile -> ImportDeclaration "import する"
+        SourceFile -> StyleImport "スタイルを import する"
+        SourceFile -> Declaration "宣言する"
+        SourceFile -> DeployBlock "宣言する"
+        SourceFile -> OrganizationBlock "宣言する"
+        SourceFile -> BoundaryBlock "宣言する"
+        SourceFile -> FacetDeclaration "宣言する"
+        SourceFile -> LegendBlock "宣言する"
+      }
+
+      entity Token {
+        label "トークン"
+
+        Token -> Trivia "先行する trivia"
+      }
+
+      entity Trivia {
+        label "Trivia（コメント / 空行）"
+      }
+
+      entity ImportDeclaration {
+        label "Import"
+        description "import \"file.krs\"（ワイルドカード）、import { A, B.C } from \"file.krs\"（名前つき）、またはディレクトリの import"
+
+        ImportDeclaration -> SourceFile "名前を挙げる"
+        ImportDeclaration -> NodePath "名前つきの項目"
+      }
+
+      entity StyleImport {
+        label "スタイルシートの @import"
+
+        StyleImport -> Styling.StyleSheet "名前を挙げる"
+      }
+
+      entity Declaration {
+        label "宣言（KrsNode）"
+        description "system / service / domain / usecase / entity / resource / user / client の node、または infra のブロックとその葉"
+
+        Declaration -> Declaration "子"
+        Declaration -> Edge "宣言する"
+        Declaration -> Tag "タグ付け"
+        Declaration -> Annotation "注釈付け"
+        Declaration -> LinkEntry "リンク"
+        Declaration -> ResourceOperation "操作"
+        Declaration -> FacetDeclaration "所属先"
+      }
+
+      entity Edge {
+        label "Edge"
+        description "sync（->）または async（-->）の依存、または entity の関係。任意の #id とプロパティブロックを持てる"
+
+        Edge -> NodePath "from / to"
+        Edge -> Tag "タグ付け"
+        Edge -> FacetDeclaration "所属先"
+      }
+
+      entity NodePath {
+        label "ノードパスの参照"
+        description "宣言された node に対して末尾一致で解決される、ドット区切りの id パス（Sys.Svc.Domain）"
+
+        NodePath -> Declaration "解決先"
+        NodePath -> Modeling.ModelNode "特定する"
+      }
+
+      entity Tag {
+        label "タグ"
+      }
+
+      entity Annotation {
+        label "アノテーション"
+        description "宣言に付ける @name(key: value, ...)"
+      }
+
+      entity LinkEntry {
+        label "リンク"
+      }
+
+      entity ResourceOperation {
+        label "resource の操作"
+        description "CRUD の動詞、または CRUD の意図で修飾されたカスタムの動詞"
+      }
+
+      entity DeployBlock {
+        label "deploy ブロック"
+
+        DeployBlock -> NodePath "実現する"
+      }
+
+      entity OrganizationBlock {
+        label "organization ブロック（teams / members）"
+
+        OrganizationBlock -> NodePath "所有する"
+      }
+
+      entity BoundaryBlock {
+        label "Boundary"
+
+        BoundaryBlock -> NodePath "含む"
+      }
+
+      entity FacetDeclaration {
+        label "facet の宣言"
+      }
+
+      entity LegendBlock {
+        label "凡例"
+
+        LegendBlock -> Tag "説明する"
+        LegendBlock -> Annotation "説明する"
+      }
+
+      entity Diagnostic {
+        label "診断"
+        description "コード + パラメーター + 重大度 + 範囲。テキストへの変換は Localization が行う"
+
+        Diagnostic -> SourceFile "位置づけられる先"
+        Diagnostic -> Modeling.DiagnosticId "別名の元"
+      }
+
+      entity ResolvedProject {
+        label "解決済みプロジェクト"
+        description "エントリーファイルとそれが import するすべてをマージした KrsFile、カスケード順のスタイルシート、そして診断"
+
+        ResolvedProject -> SourceFile "マージする"
+        ResolvedProject -> Styling.StyleSheet "カスケード"
+        ResolvedProject -> Diagnostic "報告する"
+      }
+
+      entity DraftState {
+        label "draft の状態"
+
+        DraftState -> Annotation "解釈する"
+      }
+
+      entity MigrationIntent {
+        label "移行の意図"
+
+        MigrationIntent -> Annotation "解釈する"
+        MigrationIntent -> NodePath "移行元"
+      }
+
+      entity ReferenceCatalog {
+        label "言語リファレンス（REFERENCE_DATA）"
+
+        ReferenceCatalog -> ExampleProject "サンプル"
+        ReferenceCatalog -> Styling.StyleSheet "組み込みスタイルのソース"
+      }
+
+      entity ToolVocabulary {
+        label "ツールの語彙"
+
+        ToolVocabulary -> Tag "組み込みのタグ"
+        ToolVocabulary -> Annotation "組み込みのアノテーション"
+      }
+
+      entity ExampleProject {
+        label "組み込みのサンプルプロジェクト"
+      }
+
+      entity OpenableExample {
+        label "開けるサンプルのマニフェスト項目"
+
+        OpenableExample -> ExampleProject "開く"
+      }
+
+      // moved from ModelEditing (seam verdict)
+      usecase ApplyKrsPatch {
+        label ".krs テキストに構造的なパッチを適用する"
+        description "core のエントリーポイント（@karasu-tools/core applyKrsPatch）: ソース文字列に対して、node の id を指定して append / replace / remove / insert-child を行い、logical、deploy、org のツリーを探す。新しいソース、またはエラー（見つからない、diagram の種類をまたいで曖昧、内容がない）を返す。"
+        link "https://github.com/kompiro/karasu/blob/main/packages/core/src/patch/krs-patch.ts" "krs-patch.ts"
+      }
+
+      entity KrsPatch {
+        label "パッチ"
+        description "対象の id と内容を持つ 1 つの操作（append / replace / remove / insert-child）"
+
+        KrsPatch -> PatchTarget "宛先とする"
+        KrsPatch -> PatchContent "運ぶ"
+      }
+
+      entity PatchTarget {
+        label "パッチの対象"
+        description "id で見つけた node と、そのソース範囲（開始オフセットから閉じ波括弧まで、両端を含む）"
+
+        PatchTarget -> Declaration "所在"
+        PatchTarget -> DeployBlock "所在"
+        PatchTarget -> OrganizationBlock "所在"
+      }
+
+      entity PatchContent {
+        label "パッチの内容"
+        description "パイプで渡された .krs テキスト。与えられたままファイルに差し込まれる（insert-child のときだけインデントを付け直す）"
+      }
+
+      entity PatchResult {
+        label "パッチの結果"
+        description "書き換えたソーステキスト、またはエラーメッセージ"
+
+        PatchResult -> KrsPatch "結果の元"
+        PatchResult -> SourceFile "書き換える"
+      }
+    }
+
+    domain Modeling {
+      label "Modeling"
+      description "AST をモデルへ意味解決する: 正規 id、edge の端点、継承、診断、compile、system / drill-down / deploy / org の view の抽出、view の before / after の差分"
+
+      // ─── Compile facade (core/src/compile/compile.ts) ───────────────────────
+      usecase CompileModel {
+        label ".krs ソースをコンパイルする"
+        description "compile(): 1 つのソースをパースし、edge の id を検証し、モデルの警告を集め、要求された system / deploy / org の view を抽出し、スタイルを解決して描画する。SVG、警告、診断、node のメタデータを返す"
+      }
+
+      usecase CompileProject {
+        label "複数ファイルのプロジェクトをコンパイルする"
+        description "compileProject(): エントリーファイルの import を FileSystemProvider 経由で 1 つのマージ済みモデルに解決し、その後は同じ compile のパイプラインを実行する"
+      }
+
+      usecase BuildViewBundle {
+        label "束ねた複数 view の SVG を作る"
+        description "buildAllViewsSvg / buildAllViewsSvgProject / buildAllLayersSvg / buildDrillDownSvg（と Org の派生）: モデルのすべての view レベルを 1 つの束にし、パースの診断をレンダラーの診断とマージする"
+      }
+
+      usecase RenderEntityView {
+        label "domain の entity view を描画する"
+        description "renderEntityView(): view path 上の domain ごとの entity 関係の view をパースして描画する"
+      }
+
+      usecase DeriveTeamDependenciesLazily {
+        label "org のコンパイルに team の依存を付ける"
+        description "org のコンパイル結果は teamDependencies を、最初の読み取り時に計算されるメモ化された getter として公開する"
+      }
+
+      // ─── Resolution (core/src/resolver, not style-resolver) ─────────────────
+      usecase AssignEdgeCanonicalIds {
+        label "edge の正規 id を割り当てる"
+        description "edge ごとに authorId、または `<from><arrow><to>` を基にする。曖昧な基は警告して id を消す。プロジェクト全体での author-id の一意性検査（ADR-1096）"
+      }
+
+      usecase ResolveEdgeEndpoints {
+        label "edge の端点を解決する"
+        description "素の端点は宣言したブロックの同階層に結び付ける。修飾された端点は system を起点にしなければならない。system をまたぐ edge のために、ghost の端点のリゾルバーを作る"
+      }
+
+      usecase ResolveResourceEntity {
+        label "usecase の resource をその store に解決する"
+        description "物理のドット記法または素の id から、一意な entity、table、infra ブロックへ（usecase → entity → table → database）"
+      }
+
+      usecase InheritAnnotations {
+        label "service のアノテーションを伝播する"
+        description "アノテーションの付いた service の子孫は、最も近いアノテーション付きの祖先のアノテーションを継承する（置き換えであり、マージはしない）"
+      }
+
+      usecase AnalyzeModel {
+        label "モデルを分析する（警告を出す）"
+        description "analyze(): domain の分散、共有 infra への集中、domain をまたぐ store アクセス、未割り当ての node / resource、未解決の realizes / owns / handles / 端点、system をまたぐ参照、循環、タグ / アノテーション / facet / セレクターの語彙、スタイルの衝突、凡例の参照"
+      }
+
+      usecase CollectModelWarnings {
+        label "モデルの警告を集める"
+        description "compile、diff、bundle、draw.io が共有する 1 つのビルダー: analyze() に加えて、すべてのユーザースタイルシートの値レベルの検証"
+      }
+
+      usecase IdentifyDiagnostic {
+        label "診断コードを KRS の id に対応付ける"
+        description "diagnosticIdOf(): すべての Diagnostic / Warning のコードに対する安定した KRSnnn の別名。廃止された id は再利用しない"
+      }
+
+      usecase ClassifyWarningSeverity {
+        label "警告の重大度を分類する"
+        description "warningSeverity(): WarningKind ごとに警告か情報かを決める"
+      }
+
+      // ─── View extraction (core/src/view) ────────────────────────────────────
+      usecase ExtractSystemView {
+        label "system / drill-down の view を抽出する"
+        description "extractView / createViewExtractor: ルートの system view（service をその場で展開することもできる）、または view path にあるコンテナーの drill-down の断片。導出された edge、昇格した resource、ghost を伴う"
+      }
+
+      usecase ExtractEntityView {
+        label "entity view を抽出する"
+        description "domain ごとの entity 関係、ghost entity としての domain をまたぐ対象、database のキャンバスへの store 単位の ER 射影"
+      }
+
+      usecase ExtractDeployView {
+        label "deploy view を抽出する"
+        description "選択された deploy ブロックについて、実現された service ごとの deploy コンテナー、unit、store の実現、導出された ghost の edge"
+      }
+
+      usecase ExtractOrgView {
+        label "org view を抽出する"
+        description "org の view path にある team: フォーカスされた team とその祖先の連鎖"
+      }
+
+      usecase DeriveImplicitEdges {
+        label "暗黙の edge を導出する"
+        description "service をまたぐ domain の edge から集約した暗黙の service の edge（「N domain edges」）、[read]/[write] タグ付きの service → infra の edge、delivers の edge、キャンバスの edge。明示された edge は導出されたものを抑える"
+      }
+
+      usecase SynthesizeGhosts {
+        label "ghost の node を合成する"
+        description "フォーカスされたコンテナーに届く、system をまたぐ edge のための呼び出し元 / 呼び出し先の ghost system と domain"
+      }
+
+      usecase PromoteUsecaseResources {
+        label "usecase の resource を昇格する"
+        description "ドット記法のサブ resource を usecase の図の兄弟に昇格し、操作から read / write のタグを推論する"
+      }
+
+      usecase SynthesizeUnassignedSystem {
+        label "トップレベルの孤立した node を包む"
+        description "トップレベルの service / domain / infra ブロックの周りに、`__unassigned__` の疑似 system を合成する"
+      }
+
+      usecase ResolveViewPath {
+        label "view path を解決する"
+        description "resolveContainerChain(): ViewPath を読む唯一の関数。抽出器と app のパンくずが共有する"
+      }
+
+      // ─── Spec helpers (core/src/spec) ───────────────────────────────────────
+      usecase ClassifyResourceOperations {
+        label "resource の操作を分類する"
+        description "認識される CRUD の動詞、修飾された動詞、usecase の操作の write / read の分類"
+      }
+
+      usecase IndexDeclaredInfra {
+        label "宣言された infra をインデックス化する"
+        description "すべての database / queue / storage のブロックとその葉を 1 回で走査する。参照の検証、カバレッジ、CRUD マトリクスが共有する"
+      }
+
+      // ─── Entities ───────────────────────────────────────────────────────────
+      entity Model {
+        label "解決済みモデル"
+        description "import をマージした KrsFile を意味モデルとして見たもの: system（と合成された未割り当ての system）、deploy ブロック、organization"
+
+        Model -> Language.SourceFile "解決元"
+        Model -> ModelNode "含む"
+        Model -> ModelEdge "含む"
+      }
+
+      entity ModelNode {
+        label "モデルの node"
+        description "パスによる同一性と、実効の（継承された）アノテーションを持つ system / service / domain / usecase / resource / infra / client / user の node"
+
+        ModelNode -> ModelNode "親"
+      }
+
+      entity ModelEdge {
+        label "モデルの edge"
+
+        ModelEdge -> ModelNode "つなぐ"
+        ModelEdge -> CanonicalId "識別子"
+      }
+
+      entity CanonicalId {
+        label "edge の正規 id"
+        description "authorId、または `<from><arrow><to>` を基にする。端点が 1 つの識別子でないときは引用符で囲む"
+      }
+
+      entity EntityResolution {
+        label "resource → entity → store の解決"
+
+        EntityResolution -> ModelNode "resource を解決する"
+        EntityResolution -> InfraLeaf "対象とする"
+      }
+
+      entity InfraLeaf {
+        label "宣言された infra の葉"
+        description "database / queue / storage の中にある table / queue-item / bucket。それを対応付ける entity を持つ domain が所有する"
+      }
+
+      entity ViewPath {
+        label "view path"
+
+        ViewPath -> ModelNode "コンテナーへ drill する"
+      }
+
+      entity ViewSlice {
+        label "view の断片"
+        description "1 つの view が描くもの: node、子の edge、フレームの edge、ghost、昇格した resource"
+
+        ViewSlice -> ViewPath "抽出位置"
+        ViewSlice -> ModelNode "表示する"
+        ViewSlice -> DerivedEdge "表示する"
+        ViewSlice -> Ghost "表示する"
+      }
+
+      entity DerivedEdge {
+        label "導出された edge"
+        description "モデルから計算される暗黙の service の edge、infra の edge、delivers の edge、キャンバスの edge。作者が書くことはない"
+
+        DerivedEdge -> ModelEdge "集約する"
+        DerivedEdge -> DomainEdgeDetail "運ぶ"
+      }
+
+      entity DomainEdgeDetail {
+        label "構成する domain の edge"
+
+        DomainEdgeDetail -> ModelEdge "の詳細"
+      }
+
+      entity Ghost {
+        label "ghost の node"
+        description "現在の view の外にある node の、目立たない代役: system をまたぐ edge のための ghost system / domain、domain をまたぐ関係のための ghost entity"
+
+        Ghost -> ModelNode "代役を務める"
+      }
+
+      entity UnassignedSystem {
+        label "未割り当ての疑似 system"
+
+        UnassignedSystem -> ModelNode "孤立した node を包む"
+      }
+
+      entity DeploySlice {
+        label "deploy view の断片"
+
+        DeploySlice -> DeployContainer "含む"
+      }
+
+      entity DeployContainer {
+        label "deploy コンテナー"
+
+        DeployContainer -> ModelNode "実現する"
+      }
+
+      entity OrgSlice {
+        label "org view の断片"
+
+        OrgSlice -> ModelNode "team にフォーカスする"
+      }
+
+      entity Warning {
+        label "モデルの警告"
+        description "analyze() またはスタイル値の検証が出す指摘。重大度は警告または情報"
+
+        Warning -> DiagnosticId "別名の元"
+        Warning -> ModelNode "指す"
+      }
+
+      entity DiagnosticId {
+        label "診断 id（KRSnnn）"
+      }
+
+      entity NodeMetadata {
+        label "node のメタデータ"
+        description "詳細パネルに渡される node ごとの詳細（種別、label、description の要約、リンク、所有する team、ランタイム、draft / 移行の状態）"
+
+        NodeMetadata -> ModelNode "記述する"
+      }
+
+      entity CompileResult {
+        label "コンパイル結果"
+        description "system / deploy / org の結果: SVG に加えて、警告、診断、メタデータ、facet、deploy ツリーまたは org のインデックス"
+
+        CompileResult -> Model "コンパイル元"
+        CompileResult -> ViewSlice "描画する"
+        CompileResult -> Warning "報告する"
+        CompileResult -> Language.Diagnostic "報告する"
+        CompileResult -> NodeMetadata "運ぶ"
+        CompileResult -> Styling.ResolvedStyles "運ぶ（org）"
+        CompileResult -> ModelAnalysis.TeamDependencyReport "遅延して運ぶ（org）"
+      }
+
+      // ─── Domain edges ───────────────────────────────────────────────────────
+      -> Language "ソースのパース、import の解決、ノードパス、参照の検証、循環の検出、組み込みの語彙"
+      -> Styling "スタイルの解決、組み込みと表示モードのシート、スタイル値の検証、セレクターのシリアライズ、edge の端点のリテラル"
+      -> Rendering "抽出された断片（system / deploy / org / drill-down / bundle）、凡例の使用、facet のオーバーレイ、概観を描画する"
+      -> ModelAnalysis "org のコンパイル結果にある、遅延評価の team の依存"
+
+      // moved from ModelAnalysis (seam verdict)
+      usecase DiffSystemView {
+        label "system view で 2 つのモデルを比較する"
+        description "compileSystemDiff(): before / after のエントリーをそれぞれ 1 つの ImportResolver で解決し、両側で同じ view path を抽出し、断片の和集合を作り、スタイルを組み込み + before + after のシートに対して解決し（cyclic タグはオフ）、data-diff-state を付けて描画し、差分のスタイルシートを注入する"
+      }
+
+      usecase DiffDeployView {
+        label "deploy view で 2 つのモデルを比較する"
+        description "compileDeployDiff(): 各側で id によって（なければ最初の）deploy ブロックを選び、コンテナーを serviceId で、unit を id で、ghost の edge を edge のキーで和集合にする"
+      }
+
+      usecase DiffOrgView {
+        label "org view で 2 つのモデルを比較する"
+        description "compileOrgDiff(): team / member / owns の関係の和集合を作る。owns は解決結果ではなく、書かれた記法で比較する"
+      }
+
+      usecase DiffAllViews {
+        label "適用できるすべての view の差分を 1 つの束にする"
+        description "buildAllViewsSvgDiffProject(): system / deploy / org の差分。どちらの側にもその layer がなければ省略し、CSS だけのタブナビゲーションで束ねる"
+      }
+
+      usecase UnionViewSlices {
+        label "差分の状態つきで 2 つの view の断片を和集合にする"
+        description "diffSystemViewSlices / diffDeployViewSlices / diffOrgViewSlices: 1 つの和集合の断片。after 側の要素が先。node ごと / カードのパスごと / edge ごとの差分メタ、複数 system のルートでのフレームごとのマージ、集約された暗黙の edge の中の domain の edge の集合差分"
+      }
+
+      usecase CollectDiffWarnings {
+        label "差分が報告する警告を集める"
+        description "after 側のモデルの警告を、差分ごとに 1 回、after 側自身のシートに対して検証したもの（#2879）"
+      }
+
+      usecase InjectDiffStyle {
+        label "差分の状態の CSS を SVG に埋め込む"
+        description "<svg> タグの後ろに挿入される、単体で完結した差分のスタイルシート。冪等で、CLI の差分を単独で開いても差分として読める"
+      }
+
+      usecase KeyOwnsRelation {
+        label "owns の関係にキーを付ける"
+        description "ownsEdgeKey(team, ref): team → 所有される node の単射なキー。org の差分と org のレンダラーが共有する"
+      }
+
+      entity ViewDiff {
+        label "差分をとった system view"
+        description "2 つの system view の断片の和集合と、要素ごとの差分メタ"
+
+        ViewDiff -> ViewSlice "before と after の和集合を作る"
+        ViewDiff -> ElementDiff "要素に注釈を付ける"
+      }
+
+      entity DeployViewDiff {
+        label "差分をとった deploy view"
+
+        DeployViewDiff -> DeploySlice "before と after の和集合を作る"
+        DeployViewDiff -> ElementDiff "要素に注釈を付ける"
+      }
+
+      entity OrgViewDiff {
+        label "差分をとった org view"
+
+        OrgViewDiff -> OrgSlice "before と after の和集合を作る"
+        OrgViewDiff -> ElementDiff "要素に注釈を付ける"
+      }
+
+      entity ElementDiff {
+        label "要素の差分の状態"
+        description "unchanged / added / removed / changed と、変更されたフィールド（label、タグ、アノテーション、集約された domain の edge）。node の id、カードのパス、edge のキー、owns のキーで引く"
+
+        ElementDiff -> ModelNode "node を記述する"
+        ElementDiff -> ModelEdge "edge を記述する"
+        ElementDiff -> DomainEdgeDetail "の構成要素の集合差分をとる"
+      }
+
+      entity DiffCompileResult {
+        label "差分のコンパイル結果"
+        description "view ごとの差分の SVG、マージした before / after の診断、after 側のモデルの警告、差分のメタのマップ"
+
+        DiffCompileResult -> ViewDiff "描画する（system）"
+        DiffCompileResult -> DeployViewDiff "描画する（deploy）"
+        DiffCompileResult -> OrgViewDiff "描画する（org）"
+        DiffCompileResult -> Warning "after 側のものを報告する"
+        DiffCompileResult -> Language.Diagnostic "運ぶ"
+        DiffCompileResult -> Rendering.SvgBundle "すべての view を次にまとめる"
+      }
+    }
+
+    domain Styling {
+      label "Styling"
+      description "スタイルシートとテーマ: セレクターの照合、解決済みスタイル、組み込みのデフォルトスタイルと表示モードのシート"
+
+      -> Language "スタイルのレキサーは .krs のトークン型と識別子の文字クラスを再利用する。カスケードはツールの語彙でセレクターを絞り込む。組み込みシートは、バッジの色 / アイコン / en の label を REFERENCE_DATA から取る。リゾルバーは AST のノードパスを歩き、edge の端点 id を引用符で囲む"
+      -> Modeling "解決済みの edge のスタイルに view の edge キーを付け、未割り当ての system のプレースホルダーを飛ばす"
+      -> Rendering "url(\"<name>\") のアイコンを図形レジストリに照らして検査する。テーマと表示モードの語彙は、パレットとレイアウトの型の隣で宣言される"
+
+      usecase ParseStyleSheet {
+        label ".krs.style のシートをパースする"
+        description "StyleParser.parse: シートを字句解析してパースし、セレクター、詳細度、宣言の範囲、値の AST、コメントの trivia を持つルールにする。セレクターとトークンの診断を報告する"
+        facets trust_boundary
+      }
+
+      usecase ValidateStyleValues {
+        label "スタイルの値を検証する（lint）"
+        description "すべての宣言をプロパティのスキーマに照らして検査する: 未知のプロパティ、不正な enum、16 進の色、長さの単位、範囲外の数値、未登録の url() アイコン。`karasu lint-style` の中核となる処理"
+      }
+
+      usecase TidyStyleSheet {
+        label "スタイルシートを整える"
+        description "セレクターが重複するルールをマージし（カスケードの末尾が勝つ）、宣言を軸（visual、typography、layout、karasu）で並べ替え、コメントを保ったまま再シリアライズする。冪等で、パースエラーのあるシートには手を付けない。`karasu tidy-style` の中核となる処理"
+      }
+
+      usecase SerializeStyleSheet {
+        label "スタイルシートをシリアライズする"
+        description "StyleSheet を正規のテキストに書き戻す。1 つのセレクターリストから来たルールは再びまとめる"
+      }
+
+      usecase ResolveStyles {
+        label "実効のスタイルを解決する"
+        description "組み込み、作者、表示モードのシートを 1 つのカスケードに平坦化し（詳細度、次にシートをまたいだ宣言順）、スキーマに通らない宣言を捨て、すべての logical node（アノテーションの継承と推論された infra のタグを含む）、edge、deploy unit、org node、boundary のフレーム、team のフレームの解決済みスタイルを計算する。あわせてレイアウトのヒントと、塗られた色のフラグも求める"
+      }
+
+      usecase StyleDerivedEdges {
+        label "view の断片の導出された edge にスタイルを付ける"
+        description "解決の後で、抽出された view にしか存在しない edge（暗黙の service の edge、射影された store の関係）に、作者が書いた edge のスタイルを上書きせずに、それ自身のスタイルの項目を与える"
+      }
+
+      usecase GetBuiltinStyleSheet {
+        label "テーマの組み込みスタイルシートを取得する"
+        description "dark または light のテーマのデフォルトシートを作り、呼び出し側が渡した翻訳済みの label でアノテーションのバッジのルールを挿入する。(テーマ, label の集合) ごとに 1 回だけパースし、キャッシュする"
+      }
+
+      usecase ApplyDisplayMode {
+        label "表示モードを適用する"
+        description "表示モードのシート（アイコンモードならアイコンテーマ、図形モードならなし）を作者のシートの後ろに追加し、そのモードがすべての詳細度の同点に勝つようにする"
+      }
+
+      usecase LookupNodeIcon {
+        label "node のアイコンを引く"
+        description "(kind, tags) を Icon Mode のピクトグラムの名前に対応付ける。最初のバリアントのタグが勝つ。同じ表がアイコンテーマのシートを生成する"
+      }
+
+      entity StyleSheet {
+        label "スタイルシート"
+        description "パースされた .krs.style ファイル、または組み込みのシート（<builtin>、<icon-theme>）。シートの id で識別される"
+      }
+
+      entity StyleRule {
+        label "スタイルのルール"
+        description "1 つのセレクターと、その宣言、詳細度、全体でのソースの通し番号"
+
+        StyleRule -> StyleSheet "宣言された場所"
+        StyleRule -> StyleSelector "で選択する"
+        StyleRule -> StyleDeclaration "宣言する"
+      }
+
+      entity StyleSelector {
+        label "セレクター"
+        description "kind / #id / [tag] / [@annotation] / [facets=<id>] / edge#<id> / edge[from=] / edge[to=] / boundary#<id>"
+
+        StyleSelector -> Language.Declaration "kind、id、タグ、アノテーションで一致する"
+        StyleSelector -> Language.Edge "正規 id または端点で一致する"
+        StyleSelector -> Language.BoundaryBlock "boundary#<id>"
+        StyleSelector -> Language.FacetDeclaration "[facets=<id>]"
+      }
+
+      entity StyleDeclaration {
+        label "宣言"
+        description "ルールの中の「プロパティ: 値」の組。その範囲と trivia を持つ"
+
+        StyleDeclaration -> PropertySchema "検証の基準"
+      }
+
+      entity PropertySchema {
+        label "プロパティのスキーマ"
+        description "既知のプロパティと、その値の制約（enum、hex、数値、長さ、url、リスト、シーケンス）、および tidy の軸をまとめた唯一の表"
+      }
+
+      entity ResolvedStyles {
+        label "解決済みスタイル"
+        description "1 回のコンパイルに対するスタイル解決の出力: node ごと、パスごと、edge ごとのスタイル、フレーム、レイアウトのヒント、塗られた色、デフォルト、警告"
+
+        ResolvedStyles -> ResolvedNodeStyle "node のキーごと"
+        ResolvedStyles -> ResolvedEdgeStyle "edge のキーごと"
+        ResolvedStyles -> FrameStyle "boundary と team のフレーム"
+        ResolvedStyles -> LayoutHints "node ごと"
+        ResolvedStyles -> StyleWarning "集める"
+      }
+
+      entity ResolvedNodeStyle {
+        label "解決済みの node のスタイル"
+        description "1 つの node の実効の塗り、テキスト、枠線、フォント、不透明度、図形、バッジ"
+
+        ResolvedNodeStyle -> Language.Declaration "スタイルを付ける"
+      }
+
+      entity ResolvedEdgeStyle {
+        label "解決済みの edge のスタイル"
+        description "1 つの edge の実効の色、線、向き、label の配置 / 開示"
+
+        ResolvedEdgeStyle -> Language.Edge "スタイルを付ける"
+      }
+
+      entity FrameStyle {
+        label "フレームのスタイル"
+        description "boundary または team のフレームに対する、作者だけが指定するフレームの色（組み込みのルールは、セレクターに従ってフレームには及ばない）"
+      }
+
+      entity LayoutHints {
+        label "レイアウトのヒント"
+        description "レイアウトエンジンのために、カスケードから読み取る column / grid-columns の抜け道"
+      }
+
+      entity StyleWarning {
+        label "スタイルの警告"
+        description "system view の外で無視された column のヒントのような、解決時の警告"
+      }
+
+      entity Theme {
+        label "テーマ"
+        description "dark または light。組み込みシートのテンプレートと、そのアノテーションのバッジの色を選ぶ"
+      }
+
+      entity BuiltinStyleSheet {
+        label "組み込みスタイルシート"
+        description "karasu のデフォルトシート: kind の色、タグのバリアント、アノテーションのバッジ。信頼されており、スキーマ検査はしない"
+
+        BuiltinStyleSheet -> Theme "次ごとにテンプレート化する"
+        BuiltinStyleSheet -> StyleSheet "次としてパースする"
+        BuiltinStyleSheet -> Language.Annotation "アノテーションごとのバッジの色、アイコン、デフォルトの label"
+      }
+
+      entity DisplayMode {
+        label "表示モード"
+        description "shape または icon。各モードは、モデルのシートの上に 1 枚のシートを重ねることがある"
+
+        DisplayMode -> IconTheme "icon モードが重ねる"
+      }
+
+      entity IconTheme {
+        label "アイコンテーマ"
+        description "アイコンのルールから生成される Icon Mode のシート"
+
+        IconTheme -> IconRule "生成元"
+        IconTheme -> StyleSheet "次としてパースする"
+      }
+
+      entity IconRule {
+        label "アイコンのルール"
+        description "(kind, tag?) からアイコン名への対応。logical / infra / resource のバリアント / client のバリアント / org / deploy ごとに区分される"
+
+        IconRule -> Rendering.Shape "登録されたアイコンを名指しする"
+      }
+    }
+
+    domain Rendering {
+      label "Rendering"
+      description "すべての view のレイアウトと SVG 描画: 配置、edge のルーティング、フレーム、バッジ、凡例、図形、draw.io へのエクスポート"
+
+      -> Modeling "view slice（system / drill-down / deploy / org / entity）、モデルの警告、edge のキー、継承されたアノテーションを取り出す"
+      -> Styling "node と edge のスタイルを解決し、スタイルソースをパースし、組み込みスタイルシートと表示モードのスタイルシートを扱い、凡例のスウォッチ用にカスケード順を決める"
+      -> Language "AST 型、node-path の id、複数ファイルの draw.io エクスポート用の import 解決"
+      -> ModelAnalysis "CRUD マトリクスとチーム依存グラフを描き、差分の状態を node と edge に結び付ける"
+
+      // ─── View renderers (public entry points) ───────────────────────────────
+      usecase RenderSystemView {
+        label "論理 view を描画する"
+        description "render / renderFromLayout: 論理 view の slice 1 枚（system のルート、または drill-down した service / domain）をレイアウトし、フレーム、edge、コントロール、凡例つきの SVG として描く"
+      }
+
+      usecase RenderDrillDownBundle {
+        label "drill-down バンドルを描画する"
+        description "buildDrillDownSvg / buildDrillDownSvgOrg: すべての drill レベルを 1 枚の静的 SVG にまとめ、JavaScript なしで CSS :target により移動する"
+      }
+
+      usecase RenderEntityView {
+        label "entity view を描画する"
+        description "renderEntityView: 1 つの domain の単一レベルの entity 関連 view。他 domain の entity はゴーストとして表示する"
+      }
+
+      usecase RenderDeployView {
+        label "deploy view を描画する"
+        description "renderDeploy + layoutDeploy: deploy unit を realize 先の service ごとにまとめ、system の edge はゴースト edge として表示する"
+      }
+
+      usecase RenderOrgView {
+        label "org view を描画する"
+        description "renderOrgView: team、メンバー、team が所有する service を描き、サブ team へ drill-down できる"
+      }
+
+      usecase RenderOrgTreeView {
+        label "org ツリー view を描画する"
+        description "renderOrgTreeView: 左から右へ広がる team ツリー。ベジェ曲線のコネクタと、展開できるメンバーグリッドを持つ"
+      }
+
+      usecase RenderAllLayers {
+        label "全レイヤーを描画する"
+        description "buildAllLayersSvg / buildAllLayersSvgOrg: すべての drill レベルを縦に積んで 1 枚の SVG にする"
+      }
+
+      usecase RenderAllViewsBundle {
+        label "全 view のバンドルを描画する"
+        description "buildAllViewsSvg / bundleSingleLevelViews: system、deploy、org の view を CSS だけのタブで 1 枚の SVG にまとめる"
+      }
+
+      usecase RenderCrudMatrix {
+        label "CRUD マトリクスを描画する"
+        description "renderMatrixAsSvg: usecase と resource の表を SVG として描く"
+      }
+
+      usecase RenderTeamDependencyGraph {
+        label "チーム依存グラフを描画する"
+        description "renderTeamDependencyGraph: team 間の依存レポートをグラフとして描く"
+      }
+
+      usecase WrapOgpFrame {
+        label "SVG を OGP フレームで包む"
+        description "wrapSvgForOgpFrame: 図を固定の 1200x630 キャンバスにレターボックスで収め、ソーシャルカードにする（/render と karasu-nest がラスタライズする）"
+      }
+
+      // ─── Layout and routing pipeline ────────────────────────────────────────
+      usecase LayOutCanvas {
+        label "キャンバスをレイアウトする"
+        description "layout: レイヤー割り当て（kind の段、または Group by のバンド）、重心法による配置、外部の側面カラム、ゴーストの配置、複数 system のフレーム、空きが最も少ないキャンバスを探す決定的な幅予算の探索"
+      }
+
+      usecase CollapseCanvasNodes {
+        label "カテゴリとグループを折りたたむ"
+        description "infra / external カテゴリや Group by のグループをスタブに畳み、それをまたいでいた edge のつなぎ先を付け替える"
+      }
+
+      usecase RouteEdges {
+        label "edge をルーティングする"
+        description "runRoutingChain: レイヤー飛ばしのチャネルルーティング、グループフレームを回り込むガターのルーティング、ポートの分配、並行バンドル、チャネルのレーン、相互ペアを 1 本の線で描く処理"
+      }
+
+      usecase PlaceEdgeLabels {
+        label "edge のラベルを配置する"
+        description "カード、ラベル、他の線にぶつかるラベルをずらす。置けないものは切り詰めるか出さず、2 回目の配置でラベル用の余白を空ける"
+      }
+
+      usecase ComputeCrossingMarks {
+        label "交差マークを計算する"
+        description "無関係な edge が交わる場所のホップ、幹線のスタブが合流する場所のジャンクションチップ、幹線バンド"
+      }
+
+      usecase ResolveFacetOverlay {
+        label "facet オーバーレイを解決する"
+        description "閲覧者が選んだ facet を色付きのリングと減光に変える。facet が選ばれていないときは何も出力しない"
+      }
+
+      usecase BuildFacetOverview {
+        label "facet 概要を作る"
+        description "モデル上の facets プロパティから、すべての facet のメンバー一覧を導く"
+      }
+
+      usecase RenderLegend {
+        label "凡例フッターを描画する"
+        description "collectLegendUsage + buildLegendFooter: スタイルシート由来のスウォッチを持つ、範囲を絞った凡例の項目と、facet の色キー"
+      }
+
+      usecase ResolvePalette {
+        label "クロームのパレットを解決する"
+        description "ダーク / ライトの図のクローム色と、組み込みテーマが満たすべき WCAG コントラストの検査"
+      }
+
+      // ─── Shapes and icons ───────────────────────────────────────────────────
+      usecase RegisterShape {
+        label "shape を登録する"
+        description "registerShape / registerBuiltinShapes: コンテンツのインセットとポートフレームを持つ名前付きの描画関数。.krs.style の shape から参照される"
+      }
+
+      usecase RegisterSvgIcon {
+        label "SVG アイコンを登録する"
+        description "parseSvgIcon / loadAndRegisterIcons / resolveIconManifest: アイコンの SVG テキスト（組み込み、または icons.json マニフェスト由来）を、label / description のスロットを持つ登録済みアイコンにする"
+        facets trust_boundary
+      }
+
+      // ─── draw.io export ─────────────────────────────────────────────────────
+      usecase ExportDrawio {
+        label "draw.io にエクスポートする"
+        description "exportDrawio: system / deploy / org のレイアウトを mxGraph（.drawio）ドキュメントにする。view ごとに 1 ページ"
+      }
+
+      usecase BuildDrawioProject {
+        label "draw.io プロジェクトを作る"
+        description "buildDrawio / buildDrawioProject: 複数ファイルのプロジェクトを FileSystemProvider 経由で解決し、選んだ各 view をレイアウトしてエクスポートする"
+      }
+
+      // ─── Entities ───────────────────────────────────────────────────────────
+      entity Canvas {
+        label "キャンバス（描画された SVG）"
+        description "view の 1 レベル分の SVG"
+
+        Canvas -> Layout "描画元"
+        Canvas -> Modeling.ViewSlice "描画する"
+        Canvas -> Styling.ResolvedStyles "塗りに使う"
+        Canvas -> Palette "クローム色"
+        Canvas -> LegendFooter "フッター"
+        Canvas -> FacetOverlay "ハイライトレイヤー"
+      }
+
+      entity SvgBundle {
+        label "SVG バンドル"
+        description "複数のキャンバスを 1 枚の SVG にまとめたもの: drill-down のレベル、積み重ねたレイヤー、view のタブ"
+
+        SvgBundle -> DrillLevel "含む"
+      }
+
+      entity DrillLevel {
+        label "drill レベル"
+        description "バンドルの 1 レベル。krs-<view>-<path> のアンカーで指す"
+
+        DrillLevel -> Canvas "表示する"
+      }
+
+      entity Layout {
+        label "レイアウト結果"
+        description "描画前の、1 つの view の node、edge、フレームの位置"
+
+        Layout -> PlacedNode "配置する"
+        Layout -> EdgeRoute "経路を決める"
+        Layout -> Frame "囲む"
+        Layout -> CrossingMark "印を付ける"
+      }
+
+      entity PlacedNode {
+        label "配置済みの node（カード）"
+
+        PlacedNode -> Language.Declaration "位置を決める"
+        PlacedNode -> Shape "次の形で描かれる"
+        PlacedNode -> Badge "持つ"
+        PlacedNode -> CornerLane "チップのレーン"
+      }
+
+      entity CollapseStub {
+        label "折りたたみスタブ"
+        description "畳まれたカテゴリやグループを表す合成カード"
+
+        CollapseStub -> GroupBand "畳む"
+      }
+
+      entity GroupBand {
+        label "グループバンド"
+        description "Group by の 1 グループ（team または boundary）が占める行の範囲"
+
+        GroupBand -> Frame "囲まれる"
+      }
+
+      entity Frame {
+        label "フレーム"
+        description "入れ物の矩形: system フレーム、drill-down フレーム、グループまたは boundary のフレーム"
+
+        Frame -> PlacedNode "囲む"
+      }
+
+      entity EdgeRoute {
+        label "edge の経路"
+        description "経由点、ポート、バンドルのインデックスを持つ、ルーティング済みの edge のポリライン"
+
+        EdgeRoute -> PlacedNode "つなぐ"
+        EdgeRoute -> Lane "通る"
+        EdgeRoute -> EdgeLabel "ラベルが付く"
+        EdgeRoute -> Modeling.ModelEdge "描く"
+      }
+
+      entity EdgeLabel {
+        label "edge のラベル"
+        description "edge のラベル文字列。配置済み、切り詰め済み、または出さないもの"
+      }
+
+      entity Channel {
+        label "チャネル"
+        description "障害物の 2 つの行の間にある、空いた水平の帯"
+
+        Channel -> Frame "区切られる"
+      }
+
+      entity Lane {
+        label "レーン"
+        description "チャネルまたは側面ガターの内側にある、一定ピッチのトラック"
+
+        Lane -> Channel "内側にある"
+      }
+
+      entity CrossingMark {
+        label "交差マーク"
+        description "ホップ、ジャンクションチップ、または幹線バンド"
+
+        CrossingMark -> EdgeRoute "見分けやすくする"
+      }
+
+      entity ObstacleIndex {
+        label "障害物インデックス"
+        description "カードとフレームの断片を覆う空間グリッド。すべてのルーティングパスが問い合わせる"
+
+        ObstacleIndex -> PlacedNode "索引化する"
+        ObstacleIndex -> Frame "索引化する"
+      }
+
+      entity CornerLane {
+        label "コーナーレーン"
+        description "カード上に内側へ寄せて並べたチップの行: アノテーションのピル、info ボタン、drill ボタン"
+      }
+
+      entity Badge {
+        label "バッジ"
+        description "解決済みの node スタイルから得るアノテーションバッジ（アイコン、ラベル、色）"
+
+        Badge -> Styling.ResolvedStyles "スタイルを決める"
+      }
+
+      entity Shape {
+        label "shape"
+        description "コンテンツのインセットとポートフレームを持つ、登録済みの描画関数"
+
+        Shape -> IconDef "アイコンを裏付けに持つ"
+      }
+
+      entity IconDef {
+        label "アイコン定義"
+        description "パース済みの SVG アイコン: viewBox、本体、label と description のスロット"
+      }
+
+      entity Palette {
+        label "図のパレット"
+        description "ダークまたはライトのテーマ用のクローム色"
+      }
+
+      entity LegendFooter {
+        label "凡例フッター"
+
+        LegendFooter -> Language.LegendBlock "宣言元"
+        LegendFooter -> Styling.StyleSheet "スウォッチの色の取得元"
+      }
+
+      entity FacetOverlay {
+        label "facet オーバーレイ"
+        description "ハイライトする facet を閲覧者側で選ぶこと"
+
+        FacetOverlay -> Language.FacetDeclaration "ハイライトする"
+      }
+
+      entity FacetOverview {
+        label "facet 概要"
+
+        FacetOverview -> Language.FacetDeclaration "メンバーを列挙する"
+      }
+
+      entity DrawioDocument {
+        label "draw.io ドキュメント"
+
+        DrawioDocument -> DrawioPage "ページを持つ"
+      }
+
+      entity DrawioPage {
+        label "draw.io ページ"
+
+        DrawioPage -> Layout "エクスポート元"
+      }
+    }
+
+    domain Translation {
+      label "Translation"
+      description "compose / k8s / OpenAPI / DB スキーマ / wrangler のマニフェストを .krs に変えるアダプター"
+
+      -> Language "出力する文字列値をエスケープする（フォーマッターの quoteString / emitDescription）"
+
+      usecase TranslateInfraConfig {
+        label "インフラ設定を .krs に変換する"
+        description "`karasu translate` と App が共有する、ホストに依存しないエントリポイント。形式に合ったアダプターを選んで実行し、必要なら出力を system ブロックで包み、警告をデータとして返す"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/core/src/translate/translate.ts" "translate.ts"
+      }
+
+      usecase WrapInSystem {
+        label "出力を system ブロックで包む"
+        description "openapi / db の出力を `system <Name> { ... }` で包む。.krs の識別子でない名前は拒否する（SYSTEM_NAME_PATTERN）"
+        facets trust_boundary
+      }
+
+      usecase TranslateCompose {
+        label "docker-compose を変換する"
+        description "docker-compose の YAML から、service ごとに oci unit を 1 つ持つ deploy ブロックを作る（image + realizes）"
+        facets trust_boundary
+      }
+
+      usecase TranslateK8s {
+        label "Kubernetes マニフェストを変換する"
+        description "複数ドキュメントの k8s YAML から、namespace を名前にした deploy ブロックを作る。Deployment / StatefulSet / DaemonSet は oci に、Job / CronJob は job（schedule つき）になる"
+        facets trust_boundary
+      }
+
+      usecase TranslateOpenApi {
+        label "OpenAPI 仕様を変換する"
+        description "OpenAPI の YAML/JSON から、暫定の domain を 1 つ持つ service を作る。operation は resource のパスセグメントごとにまとめる（resource 粒度）か、operation ごとに usecase を 1 つ作る（operation 粒度）"
+        facets trust_boundary
+      }
+
+      usecase TranslateDbSchema {
+        label "SQL スキーマを変換する"
+        description "SQL の DDL またはマイグレーション履歴（CREATE / DROP / RENAME を再生する）から、table の database ブロックを作り、table -> table の FK edge を記録する"
+        facets trust_boundary
+      }
+
+      usecase TranslateWrangler {
+        label "wrangler.toml を変換する"
+        description "Cloudflare Worker の設定から、自己完結した system（Worker の service、D1 / R2 / KV / Vectorize / Queue の infra、Workers AI / Durable Object の external、service-binding の edge）と、型付きストアを持つ deploy ブロックを作る（ADR-1935）"
+        facets trust_boundary
+      }
+
+      usecase ResolveRealizes {
+        label "deploy unit の realizes を解決する"
+        description "compose / k8s の unit に対する 3 段階: karasu/realizes ラベル、次に karasu.map.yaml、最後に kebab-case から PascalCase への命名ヒューリスティック。解決できない unit には TODO コメントと警告が付く"
+        facets trust_boundary
+      }
+
+      usecase InferSoftForeignKeys {
+        label "ソフトな外部キーを推論する"
+        description "db: 既知の table を指す `<stem>_id` / `<stem>_code` というカラム名（s / es の複数形も試す）は、明示的な REFERENCES がない場合にソフト FK になる"
+      }
+
+      usecase FoldAggregates {
+        label "table を集約に畳む"
+        description "db の集約粒度: 親への FK を持つ複合 PK の子、または stem の table への FK を持つ `_items` / `_lines` / `_history` などの子は、そのルートに畳まれる。間接の親はルートにそろえる"
+      }
+
+      usecase ScaffoldEntityDomain {
+        label "集約ルートから entity の雛形を作る"
+        description "db の集約粒度: database ごとの暫定 domain に、ルートごとに 1 つの entity（table との対応）と、ルート -> ルートの関連を作る。ソフトなものだけの関連には [inferred] を付ける"
+      }
+
+      usecase EmitUsecaseBindings {
+        label "usecase -> resource の対応を出力する"
+        description "--emit-bindings を付けた openapi（resource 粒度）/ db（集約粒度）: usecase ごとの operations 行を持つ resource を出す。--emit-crud-decoration は `<verb>:<crud>`（list:read, post:create, select:read, insert:create）を加える"
+      }
+
+      entity SourceManifest {
+        label "ソースマニフェスト"
+        description "信頼しない入力テキスト: compose / k8s の YAML、OpenAPI 仕様、SQL スクリプト、wrangler.toml"
+        facets trust_boundary
+      }
+
+      entity MapFile {
+        label "karasu.map.yaml"
+        description "deploy unit の名前から service の id への対応。ホストが読み、テキストとして渡す"
+        facets trust_boundary
+      }
+
+      entity TranslateOptions {
+        label "変換オプション（TranslatorContext）"
+        description "形式、入力名、マップファイル、service / database / system の名前、粒度、emit-bindings、emit-crud-decoration、警告の出力先"
+
+        TranslateOptions -> MapFile "持つ"
+      }
+
+      entity ComposeService {
+        label "Compose の service"
+
+        ComposeService -> SourceManifest "宣言元"
+      }
+
+      entity K8sWorkload {
+        label "Kubernetes のワークロード"
+
+        K8sWorkload -> SourceManifest "宣言元"
+      }
+
+      entity DeployUnit {
+        label "出力した deploy unit"
+        description "compose の service または k8s のワークロードから出力した oci / job の unit"
+
+        DeployUnit -> ComposeService "変換元（compose）"
+        DeployUnit -> K8sWorkload "変換元（k8s）"
+        DeployUnit -> RealizesResolution "realize する"
+      }
+
+      entity RealizesResolution {
+        label "realizes の解決結果"
+        description "解決済みの service id の一覧、または未解決"
+
+        RealizesResolution -> MapFile "参照先"
+      }
+
+      entity OpenApiOperation {
+        label "OpenAPI の operation"
+
+        OpenApiOperation -> SourceManifest "宣言元"
+      }
+
+      entity OpenApiResourceGroup {
+        label "OpenAPI の resource グループ"
+        description "プレフィックス、バージョン、パラメータのいずれでもない最初のパスセグメントを共有する operation の集まり。Manage<Resource> の usecase 1 つになる"
+
+        OpenApiResourceGroup -> OpenApiOperation "まとめる"
+      }
+
+      entity DbTable {
+        label "DB の table"
+
+        DbTable -> SourceManifest "再生したスクリプトの後に残る"
+        DbTable -> ForeignKey "宣言する"
+        DbTable -> Aggregate "畳まれる先"
+      }
+
+      entity ForeignKey {
+        label "外部キー（明示）"
+
+        ForeignKey -> DbTable "参照する"
+      }
+
+      entity SoftForeignKey {
+        label "ソフトな外部キー"
+        description "種別が soft の ForeignKey。カラム名から推論する"
+
+        SoftForeignKey -> DbTable "命名規則で参照する"
+      }
+
+      entity Aggregate {
+        label "集約"
+
+        Aggregate -> DbTable "ルートは"
+      }
+
+      entity RootRelation {
+        label "ルートの関連"
+        description "子の FK をルートに集約し、対象ごとに重複を除いたもの。同じ集合が table -> table の edge と entity の関連の両方に使われる"
+
+        RootRelation -> Aggregate "ルート間"
+        RootRelation -> ForeignKey "確認元"
+        RootRelation -> SoftForeignKey "推論元"
+      }
+
+      entity WranglerBinding {
+        label "Wrangler の binding"
+
+        WranglerBinding -> SourceManifest "宣言元"
+      }
+
+      entity TranslationResult {
+        label "変換結果"
+        description "生成した .krs の雛形テキストと、致命的でない警告"
+
+        TranslationResult -> TranslationWarning "集める"
+        TranslationResult -> Language.SourceFile "次の .krs テキストを出力する"
+      }
+
+      entity TranslationWarning {
+        label "変換時の警告"
+        description "平易な英語のメッセージ（未解決の realizes、重複した binding の改名、未対応の binding、--system の無視）"
+      }
+    }
+
+    domain ModelAnalysis {
+      label "モデル分析"
+      description "人とハーネスのための、コンパイル済みモデルに対するレポート: カバレッジ、CRUD マトリクス、team の依存。境界は解決済み（以前は @draft）: 独立した context として残し、view の差分は Modeling へ、subtree は CommandLine へ移した"
+
+      // ─── View diff (core/src/diff, core/src/compile/compile-diff.ts) ─────────
+      // ─── Coverage (core/src/view/coverage-extract.ts, cli/src/coverage.ts) ──
+      usecase MeasureDomainCoverage {
+        label "domain ごとの密度を測る"
+        description "extractCoverage(): usecase / entity / resource 参照 / edge を、最も近い外側の domain に帰属させ、正規化したスコアを出す。中央値の半分未満（または明示したしきい値未満）なら thin フラグを立てる。すべての domain を報告する"
+      }
+
+      usecase MeasurePhysicalCoverage {
+        label "物理レイヤーの復元度を測る"
+        description "宣言した infra ブロックごとに、宣言側から数える: リーフ、entity が対応づけたもの、resource が（entity リゾルバー経由で）参照するもの、対応づけがないが参照されるもの、参照されないもの。table を持たない entity も事実として出す"
+      }
+
+      usecase DiffStoreRelations {
+        label "記録された table 関連と投影された table 関連を比べる"
+        description "database ごとに、リーフに記録された関連と、entity レイヤーがリーフへ投影する関連を比べる（記録のみで投影なし、投影のみで記録なし、向きと種別の不一致）"
+      }
+
+      usecase FormatCoverageReport {
+        label "カバレッジレポートを整形する"
+        description "Markdown の表（domain、infra、database の関連、table を持たない entity）または JSON。モデルが infra を宣言していなければ物理 table は省く"
+      }
+
+      // ─── CRUD matrix (core/src/view/crud-matrix-*.ts, cli/src/matrix.ts) ────
+      usecase ExtractCrudMatrix {
+        label "CRUD マトリクスを取り出す"
+        description "extractCrudMatrix(): 行は usecase、列は宣言した infra のリーフ（と参照される infra 以外の resource）。セルは operations から作り、装飾つきの verb と未知の verb も含む。行と列の CRUD 集計つき。service、infra の kind、external、書き込みのみ、空を省く、で絞り込める"
+      }
+
+      usecase FormatCrudCell {
+        label "マトリクスのセルを整形する"
+        description "formatCell(): CRUD の頭文字を順に並べる。未知の verb や未宣言の関係は ? で表す。md、svg、App のパネルで共有する 1 つの短い形式"
+      }
+
+      usecase FormatCrudMatrix {
+        label "CRUD マトリクスをテキストに整形する"
+        description "formatMatrixAsMarkdown / formatMatrixAsCsv。合計と、認識できない verb や省いた行・列の脚注を任意で付けられる"
+      }
+
+      // ─── Team dependencies (core/src/view/team-dependency-*.ts) ─────────────
+      usecase ExtractTeamDependencies {
+        label "team の依存を導く"
+        description "extractTeamDependencies(): 論理 edge と 1:N の所有を掛け合わせる。端点は共有の edge 端点リゾルバーで解決し、team の組と edge の kind ごとに依存を 1 つ作り、org ツリーで team 間かネストかを区別する。観測するだけで順位づけはしない"
+      }
+
+      usecase ResolveInheritedOwnership {
+        label "node を所有する team を解決する"
+        description "最も近い所有済みの祖先が無条件で優先される（owns は service ごとに書き、edge は domain ごとに書く）。所有されえない kind の node は、所有者なしとして報告しない"
+      }
+
+      usecase DetectStructuralOverlaps {
+        label "包含をまたぐ所有を検出する"
+        description "自分が入っている node の所有者とは別の team が所有する node。edge の結合では見えない"
+      }
+
+      usecase FormatTeamDependencies {
+        label "team の依存をテキストに整形する"
+        description "Markdown の team × team マトリクスに、出どころの表と所有者なしの残りを添えたもの、または relation 列で区別する整った CSV"
+      }
+
+      // ─── Subtree slicing (cli/src/subtree.ts) ───────────────────────────────
+      // ─── Entities ───────────────────────────────────────────────────────────
+      entity CoverageReport {
+        label "カバレッジレポート"
+
+        CoverageReport -> DomainCoverage "domain ごと"
+        CoverageReport -> PhysicalCoverage "物理レイヤー"
+      }
+
+      entity DomainCoverage {
+        label "domain のカバレッジ"
+        description "1 つの domain の件数、正規化スコア、相対的な thin フラグ"
+
+        DomainCoverage -> Modeling.ModelNode "測る対象の domain"
+      }
+
+      entity PhysicalCoverage {
+        label "物理カバレッジ"
+
+        PhysicalCoverage -> InfraCoverage "infra ブロックごと"
+        PhysicalCoverage -> TablelessEntity "列挙する"
+      }
+
+      entity InfraCoverage {
+        label "infra のカバレッジ"
+
+        InfraCoverage -> Modeling.InfraLeaf "リーフを数える対象"
+        InfraCoverage -> StoreRelationGap "database ごと"
+      }
+
+      entity StoreRelationGap {
+        label "記録された table 関連と投影された table 関連"
+        description "片側にしかない、または向きや種別が合わない、順序つきのリーフの組"
+
+        StoreRelationGap -> Modeling.InfraLeaf "間にある"
+      }
+
+      entity TablelessEntity {
+        label "table を持たない entity"
+        description "table との対応がない entity。欠陥ではなく事実として報告する"
+
+        TablelessEntity -> Modeling.ModelNode "である"
+      }
+
+      entity CrudMatrix {
+        label "CRUD マトリクス"
+
+        CrudMatrix -> CrudRow "行"
+        CrudMatrix -> CrudColumn "列"
+        CrudMatrix -> CrudCell "セル"
+        CrudMatrix -> CrudTally "行と列の合計"
+      }
+
+      entity CrudRow {
+        label "マトリクスの行（usecase）"
+
+        CrudRow -> Modeling.ModelNode "usecase"
+      }
+
+      entity CrudColumn {
+        label "マトリクスの列（infra のリーフ）"
+
+        CrudColumn -> Modeling.InfraLeaf "宣言したリーフ"
+      }
+
+      entity CrudCell {
+        label "マトリクスのセル"
+        description "認識した CRUD の verb、未知の verb、宣言済みフラグ、書き込みフラグ"
+
+        CrudCell -> CrudRow "行"
+        CrudCell -> CrudColumn "列"
+        CrudCell -> Language.ResourceOperation "分類する"
+      }
+
+      entity CrudTally {
+        label "CRUD 集計"
+      }
+
+      entity TeamDependencyReport {
+        label "team 依存レポート"
+
+        TeamDependencyReport -> TeamDependency "依存"
+        TeamDependencyReport -> StructuralOverlap "重なり"
+        TeamDependencyReport -> UnownedEndpoint "所有者なしの残り"
+      }
+
+      entity TeamDependency {
+        label "team の依存"
+        description "ある edge の kind における 1 組の team。team 間またはネストで、edge の件数を持つ"
+
+        TeamDependency -> TeamDependencyEdge "導かれる元"
+        TeamDependency -> TeamOwnership "結ぶ"
+      }
+
+      entity TeamDependencyEdge {
+        label "依存を導く edge"
+
+        TeamDependencyEdge -> Modeling.ModelEdge "である"
+      }
+
+      entity TeamOwnership {
+        label "解決済みの team の所有"
+        description "node を所有する team。直接の所有か、最も近い所有済みの祖先から継承したもので、1:N として読む"
+
+        TeamOwnership -> Modeling.ModelNode "所有される node"
+        TeamOwnership -> Language.OrganizationBlock "team と owns の宣言元"
+      }
+
+      entity StructuralOverlap {
+        label "構造上の重なり"
+
+        StructuralOverlap -> Modeling.ModelNode "内側の node と外側の node"
+        StructuralOverlap -> TeamOwnership "食い違う所有者"
+      }
+
+      entity UnownedEndpoint {
+        label "所有者のない端点"
+
+        UnownedEndpoint -> Modeling.ModelNode "である"
+      }
+
+      // ─── Domain edges ───────────────────────────────────────────────────────
+      -> Modeling "差分を取る system / deploy / org の slice、edge のキー、モデルの警告を取り出す。測定には、entity リゾルバー、宣言済み infra のインデックス、ストア関連の投影、キャンバスの edge、edge 端点リゾルバーを使う。マトリクス、カバレッジ、サブツリーには解決済みの system を使う"
+      -> Language "AST 型、node-path の id、参照検証で作る team 所有のインデックス"
+    }
+  }
+
+  service KarasuCli {
+    label "karasu CLI"
+    delivers CliTool, WebApp
+
+    domain CommandLine {
+      label "コマンドライン"
+      description "コマンドの表面（render、check、coverage、translate、serve、skill、capabilities、append / insert / remove / apply、subtree など）、deprecation、診断の出力。統合された ModelEditing のコマンドを吸収した"
+
+      -> Modeling "ディスクからプロジェクトをコンパイルする（compileProject / buildAllViewsSvgProject）。serve の /render の背後にある単一ファイルのコンパイルも含む"
+      -> Rendering "draw.io エクスポート（buildDrawioProject）と CRUD マトリクスの SVG（renderMatrixAsSvg）"
+      -> Language "fmt（フォーマット）、import の解決（ImportResolver）、サブツリーの再シリアライズ（serializeKrsFile）、安全な相対パス（isSafeRelativePath）、言語バージョン"
+      -> Styling "lint-style（StyleParser, validateStyleValues）と tidy-style（tidyStyleSheet）"
+      -> Translation "translate（translateInfraConfig, SYSTEM_NAME_PATTERN）"
+      -> ModelAnalysis "カバレッジ、CRUD マトリクス、team 間の依存、view の差分抽出"
+      -> Localization "LC_ALL / LC_MESSAGES / LANG から読み取ったロケールで診断と警告を表示する"
+
+      // ─── Commands (one per entry in agent-surface.json) ─────────────────────
+      usecase RenderCommand {
+        label "karasu render"
+        description ".krs プロジェクトをコンパイルし（import を解決）、全 view をまとめたもの、1 つの --view、または draw.io の XML を標準出力か --output に書き出す。--include-matrix を付けると <stem>.matrix.svg も書き出す。エラー診断が 1 件でもあれば、書き出す前に終了コード 1 で終わる"
+        facets agent_surface
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/render.ts" "render.ts"
+
+        resource CliTool.RenderOutput {
+          operations write:create
+        }
+
+        resource CliTool.KrsSources {
+          operations read:read
+        }
+      }
+
+      usecase CheckCommand {
+        label "karasu check"
+        description "render と同じ全 view のコンパイルを実行し、何も書き出さない。標準エラーにテキスト行を出すか、標準出力に JSON ドキュメントを 1 つ出す（--format json）。エラー重大度の診断がある場合に限り終了コード 1"
+        facets agent_surface
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/check.ts" "check.ts"
+
+        resource CliTool.KrsSources {
+          operations read:read
+        }
+      }
+
+      usecase ServeCommand {
+        label "karasu serve"
+        description """
+          ディレクトリを対象にローカルの HTTP サーバーを起動する（既定は 127.0.0.1:3000）。
+          同梱のプレビュー app（index.html への SPA フォールバック）、/api/* のプロジェクト用ルート、
+          /api/watch の変更ストリーム、/render の画像エンドポイントを提供する。/api/* が応答するのは、
+          Host ヘッダーが localhost、IP リテラル、または --allowed-host の名前のときだけ
+          （DNS リバインディング対策であり、アクセス制御ではない）。x-karasu-render を持つリクエストは
+          /render が自分自身に戻らないよう拒否する。
+          ループバック以外のアドレスにバインドしたときや、[::1]:port が別のものに隠されているときは警告する。
+          """
+        facets agent_surface, trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/serve.ts" "serve.ts"
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/serve-host.ts" "serve-host.ts"
+      }
+
+      usecase TranslateCommand {
+        label "karasu translate"
+        description "compose / k8s / openapi / db / wrangler のファイル（と、その隣か --map で指定した karasu.map.yaml）を読み、.krs のひな形に変換して標準出力か --output に書き出す。オプションの組み合わせと --system の名前は、何かを読む前に検証される"
+        facets agent_surface, trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/translate/cli-options.ts" "cli-options.ts"
+
+        resource CliTool.KrsSources {
+          operations write:create
+        }
+      }
+
+      usecase FmtCommand {
+        label "karasu fmt"
+        description ".krs ファイルをその場でフォーマットする（既定では cwd 以下をすべて対象とし、node_modules / .git / dist / .claude / .worktrees は飛ばす）。CI 用の --check、標準出力へ出す --stdin もある"
+        facets agent_surface
+
+        resource CliTool.KrsSources {
+          operations read:read, rewrite:update
+        }
+      }
+
+      usecase LintStyleCommand {
+        label "karasu lint-style"
+        description ".krs.style ファイルをパースし、プロパティの値をスキーマと照合する。終了コード 1 になるのはエラー重大度の指摘があるときだけ"
+        facets agent_surface
+
+        resource CliTool.KrsSources {
+          operations read:read
+        }
+      }
+
+      usecase TidyStyleCommand {
+        label "karasu tidy-style"
+        description ".krs.style ファイルで重複したルールを統合し、プロパティを軸ごとにまとめる。その場での書き換え、--check、--stdin が使える。--no-merge は並べ替えだけを行う"
+        facets agent_surface
+
+        resource CliTool.KrsSources {
+          operations read:read, rewrite:update
+        }
+      }
+
+      usecase CoverageCommand {
+        label "karasu coverage"
+        description "domain ごとの密度レポート（md / json）。reverse / repair のループ向けに、薄さのスコアの --threshold を任意で指定できる"
+        facets agent_surface
+
+        resource CliTool.KrsSources {
+          operations read:read
+        }
+      }
+
+      usecase MatrixCommand {
+        label "karasu matrix"
+        description "usecase x resource の CRUD マトリクスを md / csv / svg で出力する。--service / --infra / --external / --writes-only / --omit-empty で絞り込める"
+        facets agent_surface
+
+        resource CliTool.RenderOutput {
+          operations write:create
+        }
+
+        resource CliTool.KrsSources {
+          operations read:read
+        }
+      }
+
+      usecase SubtreeCommand {
+        label "karasu subtree"
+        description "1 つのノードのサブツリーを単独の .krs として出力する。最も近い、トップレベルになれる祖先で包む（--with-ancestors を付けると祖先の鎖全体）。切り出し処理そのものは cli/src/subtree.ts にある"
+        facets agent_surface
+
+        resource CliTool.KrsSources {
+          operations read:read
+        }
+      }
+
+      usecase DiffCommand {
+        label "karasu diff"
+        description "2 つの .krs エントリの間の差分 SVG（全 view まとめ、または 1 つの --view）を描画する。どちら側も `-` を指定でき、その場合は相対 import が解決できるよう、もう一方の隣にある隠しの一時ファイルへ書き出し、終了前に削除する"
+        facets agent_surface
+
+        resource CliTool.RenderOutput {
+          operations write:create
+        }
+
+        resource CliTool.KrsSources {
+          operations read:read
+        }
+      }
+
+      usecase TeamDependenciesCommand {
+        label "karasu team-dependencies"
+        description "team x team の依存マトリクスと、その根拠（md / csv）。owns x logical edge から導く。所有者のいない端点は捨てずに一覧に出す"
+        facets agent_surface
+
+        resource CliTool.KrsSources {
+          operations read:read
+        }
+      }
+
+      usecase SkillInstallCommand {
+        label "karasu skill install"
+        description "karasu-skills パッケージの agent skill を 1 つ、またはすべて --dir（既定は .claude/skills）にコピーする。パスを組み立てる前に、名前を同梱の skill 一覧と照合する。既存の skill には --force が必要。各コピーは一時領域に作ってから入れ替えるので、失敗しても古いものが残る"
+        facets agent_surface, trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/skill.ts" "skill.ts"
+      }
+
+      usecase SkillPathCommand {
+        label "karasu skill path"
+        description "同梱された skill（または skills ディレクトリ）の絶対パスを表示する。agent がコピーせずに読めるようにするため"
+        facets agent_surface
+      }
+
+      usecase CapabilitiesCommand {
+        label "karasu capabilities"
+        description "コマンド、引数、フラグ、.krs の言語バージョン、非推奨の一覧表をテキストまたは --json（schemaVersion 1）で出力する。実行中の commander ツリーから生成する"
+        facets agent_surface
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/capabilities.ts" "capabilities.ts"
+      }
+
+      // ─── serve's HTTP routes ────────────────────────────────────────────────
+      usecase ServeProjectFiles {
+        label "プロジェクトのファイルを提供する（/api/files, /api/project, /api/file/:name, /api/default）"
+        description ".krs の名前の一覧、すべての .krs / .krs.style を相対パス付きで返す、1 つのファイルを返す、または既定のエントリの名前を返す。パスは、提供ディレクトリの外へシンボリックリンクをたどらない走査から得る。要求された名前は安全な相対パスでなければならず、その realpath は内側に収まる必要があり、読み取りには O_NOFOLLOW を使う"
+        facets trust_boundary
+
+        resource CliTool.KrsSources {
+          operations list:read, read:read
+        }
+      }
+
+      usecase StreamFileChanges {
+        label "ファイル変更をストリームする（/api/watch）"
+        description "提供ディレクトリ以下の .krs / .krs.style の追加 / 変更 / 削除を Server-sent events で通知する（chokidar）。プレビューが再読み込みされる"
+
+        resource CliTool.KrsSources {
+          operations watch:read
+        }
+      }
+
+      usecase RenderFromRequest {
+        label "リクエストから描画する（/render?code= | ?src=）"
+        description "ソースを 1 つコンパイルし（base64 の `code`、または取得した `src` URL。import は解決しない）、CORS * 付きで image/svg+xml を返す。パラメータが不正なら 400、コンパイルエラーなら現地語化したエラー行付きで 422、src 取得の枠が両方とも使用中なら 503"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/render-endpoint.ts" "render-endpoint.ts"
+      }
+
+      usecase FetchRemoteSource {
+        label "リモートの .krs を取得する（SSRF 対策）"
+        description "公開された http(s) URL を GET する。リダイレクトは手動でたどり（最大 5 回）、各ホップで解決されたアドレスをソケットの lookup の中で、ループバック / プライベート / リンクローカル / CGNAT / マルチキャストの範囲とこのマシン自身のアドレスに対して検査する。展開後の本文は 256 KiB まで、タイムアウトは 10 秒。x-karasu-render を付けて送る"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/render-fetch.ts" "render-fetch.ts"
+      }
+
+      // ─── Cross-cutting steps ────────────────────────────────────────────────
+      usecase ResolvePathArgument {
+        label "パス引数を解決する"
+        description "入力されたパスをエントリに変える。ディレクトリならその index.krs を指す。存在しない場合と読めない場合（EACCES, ELOOP）を区別する。1 つのファイルが期待される場所にディレクトリがあれば拒否する。ファイルのリストでは、ディレクトリを拡張子で展開する"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/path-arg.ts" "path-arg.ts"
+      }
+
+      usecase ReportDiagnostics {
+        label "診断を報告する"
+        description "エラー、警告、情報を `Severity[KRSnnn]: file:line:col: message` の行として CLI のロケールで表示する。または check --format json のドキュメント（schemaVersion, errorCount, ロケールに依存しない code と params）として出す。終了ステータスのためにエラー数を返す"
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/report-diagnostics.ts" "report-diagnostics.ts"
+      }
+
+      usecase ApplyDeprecations {
+        label "非推奨の通知を出す"
+        description "commander が argv をパースする前に、非推奨のコマンド / フラグの別名を置き換え先に書き換え、固定形式の `karasu: deprecated: ...` の行を表示する。廃止済み（tombstone）の場合は `karasu: removed: ...` を出して終了コード 1 で終わる"
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/deprecations.ts" "deprecations.ts"
+      }
+
+      usecase ResolveCliLocale {
+        label "CLI のロケールを解決する"
+        description "診断テキスト用に、LC_ALL, LC_MESSAGES, LANG（強い順）から en / ja を選ぶ"
+      }
+
+      usecase PrintVersion {
+        label "karasu --version"
+        description "CLI パッケージのバージョンと .krs の言語バージョンを表示する"
+      }
+
+      // ─── Entities ───────────────────────────────────────────────────────────
+      entity Command {
+        label "CLI コマンド"
+        description "位置引数とオプションを持つ commander のコマンド"
+
+        Command -> Command "サブコマンド"
+      }
+
+      entity CommandFlag {
+        label "コマンドのフラグ"
+
+        CommandFlag -> Command "属する"
+      }
+
+      entity AgentSurfaceEntry {
+        label "Agent surface のエントリ"
+        description "agent-surface.json に固定されたコマンドとそのフラグ。削除や改名には Deprecation が必要"
+
+        AgentSurfaceEntry -> Command "固定する"
+        AgentSurfaceEntry -> CommandFlag "固定する"
+      }
+
+      entity Deprecation {
+        label "Deprecation"
+        description "廃止されたコマンドまたはフラグ、その置き換え先、非推奨にしたバージョンと削除するバージョン。削除後も tombstone として残る"
+
+        Deprecation -> Command "置き換え先"
+      }
+
+      entity DeprecationNotice {
+        label "非推奨の通知"
+        description "agent がパースする固定形式の標準エラー行。翻訳しない"
+
+        DeprecationNotice -> Deprecation "通知する"
+      }
+
+      entity CapabilitiesReport {
+        label "Capabilities レポート"
+
+        CapabilitiesReport -> Command "一覧に出す"
+        CapabilitiesReport -> Deprecation "一覧に出す"
+      }
+
+      entity EntryPath {
+        label "解決済みのエントリパス"
+        description "エントリの .krs（ディレクトリなら index.krs）の絶対パスと表示用パス、および Node の fs プロバイダ"
+
+        EntryPath -> Language.SourceFile "エントリを指す"
+      }
+
+      entity DiagnosticReport {
+        label "診断レポート"
+        description "1 回の実行に対するテキスト行または JSON ドキュメント"
+
+        DiagnosticReport -> Language.Diagnostic "整形する"
+        DiagnosticReport -> Modeling.Warning "整形する"
+        DiagnosticReport -> CliLocale "表示されるロケール"
+        DiagnosticReport -> EntryPath "位置を照らし合わせる"
+      }
+
+      entity CliLocale {
+        label "CLI のロケール"
+      }
+
+      entity ServedDirectory {
+        label "提供ディレクトリ"
+        description "serve が公開するディレクトリ。その realpath の外にあるものは一覧にも出さず、読みもしない"
+      }
+
+      entity ServedFile {
+        label "プロジェクトのファイル"
+        description "提供ディレクトリ以下にある .krs または .krs.style。相対パスで指す"
+
+        ServedFile -> ServedDirectory "の下にある"
+        ServedFile -> Language.SourceFile "として読まれる"
+      }
+
+      entity ServeWatchEvent {
+        label "Watch イベント"
+        description "SSE のペイロード。path、file（.krs の場合）、add / change / unlink"
+
+        ServeWatchEvent -> ServedFile "通知する"
+      }
+
+      entity AllowedHost {
+        label "許可ホスト"
+        description "/api/* が応答する対象になる --allowed-host の名前（または .suffix）"
+
+        AllowedHost -> ServedDirectory "/api/* を開く対象"
+      }
+
+      entity ServeRenderRequest {
+        label "Render リクエスト"
+        description "/render のクエリ。src の URL または base64 の code と、任意の view"
+
+        ServeRenderRequest -> RemoteSource "取得する"
+        ServeRenderRequest -> Rendering.SvgBundle "応答として返す"
+      }
+
+      entity RemoteSource {
+        label "リモートソース"
+        description "src の URL から取得したテキスト、または失敗の理由（ブロック、大きすぎる、リダイレクトが多すぎる、タイムアウト）"
+
+        RemoteSource -> BlockedAddressRange "照合される"
+      }
+
+      entity BlockedAddressRange {
+        label "ブロック対象のアドレス範囲"
+        description "ループバック、プライベート、リンクローカル、CGNAT、マルチキャスト、予約済みの範囲と、このマシン自身のインターフェースのアドレス"
+      }
+
+      entity SkillPackage {
+        label "同梱の skill"
+        description "karasu-skills パッケージにある SKILL.md を持つディレクトリ。CLI の実行時の依存関係"
+      }
+
+      entity InstalledSkill {
+        label "インストール済みの skill"
+
+        InstalledSkill -> SkillPackage "コピー元"
+      }
+
+      // moved from ModelEditing (seam verdict)
+      usecase AppendCommand {
+        label "karasu append"
+        description "パイプで渡された .krs を、新しいトップレベルのブロックとしてファイルの末尾に追加する。ファイルがなければ作成する。渡されたテキストはそのまま挿入され、書き込む前に何もパースしない"
+        facets agent_surface, trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/append.ts" "append.ts"
+
+        resource CliTool.KrsSources {
+          operations append:create,update
+        }
+      }
+
+      usecase InsertCommand {
+        label "karasu insert"
+        description "パイプで渡された .krs を <parent-id> の最後の子として挿入し、親の閉じ括弧に合わせてインデントし直す。ファイルがない場合、または id が不明か曖昧な場合は拒否する。渡されたテキスト自体はパースしない"
+        facets agent_surface, trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/insert.ts" "insert.ts"
+
+        resource CliTool.KrsSources {
+          operations read:read, splice:update
+        }
+      }
+
+      usecase RemoveCommand {
+        label "karasu remove"
+        description "ノード <node-id>（logical、deploy、org のいずれか）とそのソース範囲をファイルからその場で削除する。id が不明か曖昧な場合は拒否する"
+        facets agent_surface
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/remove.ts" "remove.ts"
+
+        resource CliTool.KrsSources {
+          operations read:read, splice:update
+        }
+      }
+
+      usecase ApplyCommand {
+        label "karasu apply"
+        description """
+          パイプで渡された .krs（典型的には `karasu translate` の出力）をファイルに upsert する。
+          渡されたトップレベルの system / service / domain / deploy は、同じ id を持つノードを置き換えるか
+          （子がすべて既存の system は、手で足した兄弟を残したまま子ごとに置き換える）、末尾に追加される。
+          トップレベルの database / queue / storage を含む入力は、translate --from db の組が
+          離れないよう丸ごと追加される。置き換えに失敗しても警告になるだけで、終了はしない。
+          """
+        facets agent_surface, trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/cli/src/apply.ts" "apply.ts"
+
+        resource CliTool.KrsSources {
+          operations read:read, upsert:update
+        }
+      }
+
+      usecase MergeIncomingBlocks {
+        label "渡されたブロックを統合する（id による upsert）"
+        description "apply の計画役。渡されたテキストと既存のテキストをパースし、既存の id（system の子孫を含む）を集め、渡されたトップレベルのブロックごとに追加または置き換えのパッチを 1 つ出す"
+      }
+
+      usecase ReadStdin {
+        label "パイプ入力を読む"
+        description "標準入力をすべて UTF-8 で読む。空の入力はすべての編集コマンドが拒否する。fmt / lint-style / tidy-style の --stdin と共有する"
+      }
+
+      entity IncomingBlock {
+        label "渡されたブロック"
+        description "パイプで渡されたテキストのトップレベルのブロックで、パースした範囲で切り出したもの"
+
+        IncomingBlock -> Language.KrsPatch "になる"
+        IncomingBlock -> Language.Declaration "としてパースされる"
+      }
+
+      // moved from ModelAnalysis (seam verdict)
+      usecase SliceSubtree {
+        label "モデルからノードのサブツリーを切り出す"
+        description "素の id でノードを探す（曖昧な id は、一致したすべてのパスを添えて拒否する）。最も近い system / service / domain まで（--with-ancestors ならルートの system まで）の鎖を残し、兄弟とラッパーの edge を削り、単独の .krs としてシリアライズする"
+      }
+
+      entity Subtree {
+        label "サブツリーの切り出し"
+        description "対象ノードとその内部のすべて、および枝を刈った祖先の鎖を、単独の .krs ファイルにしたもの"
+
+        Subtree -> Modeling.ModelNode "対象と祖先"
+        Subtree -> Language.SourceFile "シリアライズされる形式"
+      }
+    }
+  }
+
+  service KarasuApp {
+    label "karasu app"
+    description "Cloudflare Pages 上の Vite + React の SPA と、それと一緒にデプロイされる Pages Functions"
+    delivers WebApp
+
+    domain Workspace {
+      label "Workspace"
+      description "プロジェクト、ファイル、storage のモード（OPFS / memory / serve）、スナップショット、エディターのドキュメントとファイルツリー"
+
+      -> Language "FileSystemProvider ポートと InMemory プロバイダ、isSafeRelativePath / normalizePath / resolvePath、Parser（example の import の走査）、組み込みの example プロジェクト、getReference のサンプル、findOpenableExample"
+      -> Localization "UI 用の useTranslation / setLocale、ja か en のシードプロジェクトを選ぶ resolveLocale、ツアーのテキストカタログ"
+      -> Preview "エントリのパスを渡して AppShell をマウントし、SELECT_FILE / SET_COMPARE_SOURCE / SET_CURRENT_PROJECT を app の状態へ dispatch し、キーボードコマンドを登録し、ThemeProvider を通じてテーマを設定する"
+      -> CommandLine "serve モード: `karasu serve` の GET /api/files（モードの判定）、/api/default、/api/project、/api/watch の SSE ストリーム"
+      -> Sharing "起動時にインラインの共有ペイロード（#s=）と ?krs= のアンカーを読み、SHARE_STYLE_IMPORT_PATH に共有スタイルをシードする"
+
+      // ─── Mode and boot ───────────────────────────────────────────────────────
+      usecase DetectAppMode {
+        label "ストレージのモードを選ぶ"
+        description "detectAppMode: GET /api/files が 200 ms 以内に JSON で応答すれば serve、そうでなく ?mode=memory か OPFS がなければ memory、それ以外は opfs。ビルドでモードを固定することもできる（serve-main.tsx は serve に固定し、Monaco を含めない）"
+        link "https://github.com/kompiro/karasu/blob/main/packages/app/src/fs/detect-storage-mode.ts" "detect-storage-mode.ts"
+      }
+
+      usecase BootProjectWorkspace {
+        label "プロジェクトのワークスペースを起動する"
+        description "OPFS モード: メタデータファイルからプロジェクトを一覧にする。一覧が空なら、ブラウザのロケールで既定のプロジェクト（Getting Started, ec-platform, client-mcp, multi-file-system, feature-samples, facet-styling）をシードする。空でなければ、古い貼り付け比較の一時ファイルを掃除する。/projects/<id>、最後に開いたプロジェクトの id、または最初のプロジェクトからプロジェクトを復元し、URL のハッシュが指すファイルか index.krs を開く"
+        link "https://github.com/kompiro/karasu/blob/main/packages/app/src/hooks/useProjectInitialization.ts" "useProjectInitialization.ts"
+
+        resource WebApp.LocalePref {
+          operations get:read
+        }
+
+        resource WebApp.PasteCompare {
+          operations sweep:delete
+        }
+
+        resource WebApp.LastProject {
+          operations get:read, set:update
+        }
+
+        resource WebApp.ProjectIndex {
+          operations read:read, seed:create
+        }
+      }
+
+      usecase OpenMemoryWorkspace {
+        label "単一ファイルの memory ワークスペースを開く"
+        description "memory モード（OPFS がない、?mode=memory、またはインラインの共有リンク）: 訪問者のプロジェクトには一切触れないインメモリの fs に、/memory/index.krs を共有された .krs かロケールのサンプルでシードし、共有スタイルシートも置く"
+        facets trust_boundary
+      }
+
+      usecase PreviewServedDirectory {
+        label "提供されたディレクトリをプレビューする"
+        description "serve モード: GET /api/project のすべての .krs / .krs.style を /serve 以下のインメモリ fs にミラーし、URL のパスか /api/default が指すエントリをコンパイルし、change / add / unlink の SSE イベントや再接続のたびに取得し直す。読み取り専用で、エディタは非表示"
+        facets trust_boundary
+      }
+
+      // ─── Projects ────────────────────────────────────────────────────────────
+      usecase CreateProject {
+        label "プロジェクトを作成する"
+        description "既定の index.krs（system、deploy、organization のサンプル）を持つ新しい /projects/<uuid> ディレクトリを作り、直列キューの下でメタデータファイルに追記する。メタデータのコミットに失敗したらディレクトリを削除する"
+
+        resource WebApp.ProjectFiles {
+          operations write:create
+        }
+
+        resource WebApp.ProjectIndex {
+          operations write:update
+        }
+      }
+
+      usecase RenameProject {
+        label "プロジェクトの名前を変える"
+
+        resource WebApp.ProjectIndex {
+          operations write:update
+        }
+      }
+
+      usecase DeleteProject {
+        label "プロジェクトを削除する"
+        description "確認ダイアログの後: プロジェクトのディレクトリ（ファイル、スナップショット、一時ファイル）とそのメタデータの項目を削除し、残った最初のプロジェクトへ切り替える"
+
+        resource WebApp.ProjectFiles {
+          operations remove:delete
+        }
+
+        resource WebApp.ProjectIndex {
+          operations write:update
+        }
+      }
+
+      usecase SwitchProject {
+        label "プロジェクトを切り替える"
+        description "プロジェクトセレクタ、Switch Project… のコマンドパレットのピッカー、またはブラウザの戻る / 進むから: /projects/<id>#system を push し、その id を最後のプロジェクトとして記憶し、その index.krs を開く"
+
+        resource WebApp.LastProject {
+          operations set:update
+        }
+
+        resource WebApp.ProjectIndex {
+          operations get:read
+        }
+      }
+
+      usecase ImportProjectZip {
+        label "ZIP からプロジェクトをインポートする"
+        description "安全な相対パスを持つ .krs / .krs.style の項目だけを残す。展開する前に、10 000 項目を超える、1 ファイルが 50 MB を超える、または合計が 200 MB を超えるアーカイブを拒否する。最上位のディレクトリが 1 つだけならそれを外してプロジェクト名とし、名前が重複したら (2)、(3)… を付けて区別する"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/app/src/utils/import-project-zip.ts" "import-project-zip.ts"
+
+        resource WebApp.ProjectFiles {
+          operations write:create
+        }
+
+        resource WebApp.ProjectIndex {
+          operations write:update
+        }
+      }
+
+      usecase ExportProjectZip {
+        label "プロジェクトを ZIP にエクスポートする"
+        description "プロジェクトのルート以下のすべてのファイル（スナップショットとドットファイルを含む）を <name>/… に集め、<name>.zip としてダウンロードする"
+
+        resource WebApp.ProjectFiles {
+          operations read:read
+        }
+      }
+
+      usecase OpenGalleryExample {
+        label "ギャラリーの example を開く"
+        description "?example=<slug>&lang=<lang> のディープリンク: slug を開ける example のマニフェストと照合し、エントリとその相対 import を固定の raw.githubusercontent.com のオリジンから取得し（リダイレクトなし、50 ファイル / 1 ファイル 1 MB / 合計 5 MB まで）、新しいプロジェクトとして開く"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/packages/app/src/utils/fetch-example.ts" "fetch-example.ts"
+
+        resource WebApp.ProjectFiles {
+          operations write:create
+        }
+
+        resource WebApp.ProjectIndex {
+          operations write:update
+        }
+      }
+
+      usecase AddBundledExample {
+        label "組み込みの example プロジェクトを追加する"
+        description "core に同梱された example を、開かずに、重複しない名前の新しいプロジェクトへコピーする（初回起動のガイドが使う）"
+
+        resource WebApp.ProjectFiles {
+          operations write:create
+        }
+
+        resource WebApp.ProjectIndex {
+          operations write:update
+        }
+      }
+
+      // ─── Files ───────────────────────────────────────────────────────────────
+      usecase OpenFile {
+        label "ファイルを開く"
+        description "ファイルをエディタに読み込む。存在しないファイルは空のバッファとして開く。存在するのに読み取りに失敗したファイルでは、現在の選択を保つ（自動保存で上書きされないようにするため）。遅い読み取りは、後のクリックが優先される"
+
+        resource WebApp.ProjectFiles {
+          operations read:read
+        }
+      }
+
+      usecase CreateFile {
+        label "ファイルまたはフォルダを作成する"
+        description "ファイルツリーのフォルダの下にあるインライン入力。名前だけなら .krs が付き、.krs.style はそのまま残る"
+
+        resource WebApp.ProjectFiles {
+          operations write:create
+        }
+      }
+
+      usecase RenameFileOrFolder {
+        label "ファイルまたはフォルダの名前を変える"
+        description "新しい名前へコピーしてから古いほうを削除する（フォルダは再帰的に）。開いているファイルの名前を変えると、エディタはそれに追従する"
+
+        resource WebApp.ProjectFiles {
+          operations rename:update
+        }
+      }
+
+      usecase DeleteFileOrFolder {
+        label "ファイルまたはフォルダを削除する"
+        description "確認ダイアログの後。開いているファイルを削除したときはエディタを空にする"
+
+        resource WebApp.ProjectFiles {
+          operations remove:delete
+        }
+      }
+
+      // ─── Editor document ─────────────────────────────────────────────────────
+      // ─── Snapshots and compare ───────────────────────────────────────────────
+      usecase CaptureSnapshot {
+        label "スナップショットを取る"
+        description "手動（ファイルツリーの Snapshot now、ラベルは任意）または自動（最後の編集の 5 分後と beforeunload のとき）。ファイルごとに .snapshots/<relPath>/ の下へ保存する。直近のものと同一の自動取得（FNV-1a ハッシュ）は飛ばす。自動のスナップショットは新しい 20 件だけを残し、手動のものは削除しない"
+
+        resource WebApp.Snapshots {
+          operations write:create, gc:delete
+        }
+      }
+
+      usecase CompareWithSnapshot {
+        label "スナップショットと比較する"
+        description "そのファイルのスナップショットのピッカー（新しい順）。選ばれたものは、稼働中の fs の上の /.snapshot-view/<id>/<relPath> に読み取り専用でマウントされるので、その import は現在のワークスペースに対して解決される"
+
+        resource WebApp.Snapshots {
+          operations read:read
+        }
+      }
+
+      usecase CompareWithFile {
+        label "別のファイルと比較する"
+
+        resource WebApp.ProjectFiles {
+          operations read:read
+        }
+      }
+
+      usecase CompareWithPaste {
+        label "貼り付けたテキストと比較する"
+        description "貼り付けた .krs をプロジェクト内の隠しの一時ファイル .karasu-paste-compare.krs に書き、diff の基準として使う。diff モードが貼り付けたソースから離れるとファイルは削除され、クラッシュ後は起動時に掃除される"
+        facets trust_boundary
+
+        resource WebApp.PasteCompare {
+          operations write:create, remove:delete
+        }
+      }
+
+      usecase ViewPastedSource {
+        label "貼り付けたソースを表示する"
+
+        resource WebApp.PasteCompare {
+          operations read:read
+        }
+      }
+
+      // ─── Settings and layout ─────────────────────────────────────────────────
+      usecase ChangeLocale {
+        label "UI の言語を変える"
+
+        resource WebApp.LocalePref {
+          operations set:update
+        }
+      }
+
+      usecase ChangeTheme {
+        label "テーマを変える"
+        description "system / light / dark の設定"
+
+        resource WebApp.ThemePref {
+          operations set:update
+        }
+      }
+
+      usecase ChangeDisplayMode {
+        label "ノードの表示モードを変える"
+        description "shape か icon。app の状態に保持される（永続化しない）"
+      }
+
+      usecase ResizePanels {
+        label "サイドバーとエディタの幅を変える"
+        description "ドラッグで幅を変え、ダブルクリックでリセットする。幅はブラウザごとに記憶される"
+
+        resource WebApp.EditorWidth {
+          operations get:read, set:update
+        }
+
+        resource WebApp.SidebarWidth {
+          operations get:read, set:update
+        }
+      }
+
+      // ─── First run ───────────────────────────────────────────────────────────
+      usecase ShowWelcome {
+        label "初回起動の Welcome を表示する"
+        description "既定のプロジェクトをシードした起動のときだけ。ただし、以前に閉じていた場合や、URL が場所（example、共有、permalink）を指定していた場合は出さない。選択肢は、設計する、理解する、発展させる、またはそのままエディタへ"
+
+        resource WebApp.ProjectFiles {
+          operations read:read
+        }
+
+        resource WebApp.WelcomeDismissed {
+          operations get:read, dismiss:update
+        }
+      }
+
+      usecase RunGuidedTour {
+        label "ガイド付きツアーを実行する"
+        description "ツアーのサンプルプロジェクトの新しいコピー（記録されたコピーがサンプルとまだ一致していればそちら）を開き、各ステップのシーン（ファイル、view、drill）を進め、そのステップの完了シグナルで次へ進む。進捗はステップごとに記録される"
+
+        resource WebApp.TourProjectKey {
+          operations set:update
+        }
+
+        resource WebApp.TourProgressKey {
+          operations set:create, step:update, end:delete
+        }
+      }
+
+      usecase ResumeGuidedTour {
+        label "再読み込み後にガイド付きツアーを再開する"
+        description "起動時、記録されたステップを再開するのは、ツアーのプロジェクト自身の URL（またはそれを開く素の URL）のときだけ。外部からのリンクのときは記録を残し、プロジェクトがなくなった記録は破棄する"
+
+        resource WebApp.LastProject {
+          operations get:read
+        }
+
+        resource WebApp.TourProgressKey {
+          operations get:read
+        }
+      }
+
+      usecase RestartGuidedTour {
+        label "ガイド付きツアーをやり直す"
+        description "Restart Guided Tour… は、最後に開始したガイドを、そのガイドが使ったプロジェクトでやり直す"
+
+        resource WebApp.TourProjectKey {
+          operations get:read
+        }
+      }
+
+      // ─── Entities ────────────────────────────────────────────────────────────
+      entity Project {
+        label "プロジェクト"
+        description "id、名前、rootPath /projects/<id>。OPFS のメタデータファイル /meta/projects.json に一覧される"
+
+        Project -> Language.ExampleProject "シード元"
+      }
+
+      entity ProjectFile {
+        label "プロジェクトのファイル"
+        description "プロジェクトのルート以下にある .krs または .krs.style。ドットで始まる項目（.snapshots、貼り付けの一時ファイル）はツリーに表示しない"
+
+        ProjectFile -> Project "属する"
+      }
+
+      entity StorageMode {
+        label "ストレージのモード"
+        description "opfs / memory / serve: ワークスペースをどの FileSystemProvider が支えるか"
+      }
+
+      entity FsEvent {
+        label "ファイルシステムのイベント"
+        description "変更の後に、監視可能な fs が発行する create / change / delete"
+
+        FsEvent -> ProjectFile "対象"
+      }
+
+      entity Snapshot {
+        label "スナップショット"
+        description "id、トリガー（auto / manual）、任意のラベル、サイズ、内容のハッシュ。内容は隣に置かれた .krs"
+
+        Snapshot -> ProjectFile "取得する"
+      }
+
+      entity SnapshotIndex {
+        label "スナップショットのインデックス"
+        description ".snapshots/ の下にあるファイルごとの index.json、version 1"
+
+        SnapshotIndex -> Snapshot "一覧にする"
+      }
+
+      entity CompareSource {
+        label "比較元"
+        description "diff の基準: 別のファイル、貼り付けたテキスト、またはスナップショット"
+
+        CompareSource -> ProjectFile "ファイル"
+        CompareSource -> PastedSource "貼り付け"
+        CompareSource -> Snapshot "スナップショット"
+      }
+
+      entity PastedSource {
+        label "貼り付けたソース"
+        description "隠しの一時ファイル .karasu-paste-compare.krs に保持される、信頼できないテキスト"
+        facets trust_boundary
+
+        PastedSource -> Project "保持される場所"
+      }
+
+      entity ProjectArchive {
+        label "プロジェクトの ZIP アーカイブ"
+        description "インポートまたはエクスポートされるプロジェクトの .zip"
+        facets trust_boundary
+
+        ProjectArchive -> ProjectFile "含む"
+      }
+
+      entity MirroredServeFile {
+        label "ミラーされた提供ファイル"
+        description "`karasu serve` が送る .krs / .krs.style で、インメモリ fs の /serve/<path> にミラーされたもの"
+        facets trust_boundary
+
+        MirroredServeFile -> CommandLine.ServedFile "ミラーする"
+      }
+
+      entity Settings {
+        label "ユーザー設定"
+        description "UI の言語、テーマの設定、ノードの表示モード"
+
+        Settings -> Localization.Locale "言語"
+        Settings -> Styling.DisplayMode "表示モード"
+        Settings -> Styling.Theme "テーマ"
+      }
+
+      entity PanelLayout {
+        label "パネルのレイアウト"
+        description "ブラウザごとに記憶されるサイドバーとエディタの幅"
+      }
+
+      entity Tour {
+        label "ガイド付きツアー"
+        description "service-split, understand, evolve, service-split-payroll: シーンと完了条件を持つ順序付きのステップ"
+
+        Tour -> Language.ExampleProject "教える手段"
+      }
+
+      entity TourProgress {
+        label "ツアーの進捗"
+        description "ツアーの id、プロジェクトの id、ステップの番号。バージョン付き（v 1）"
+
+        TourProgress -> Tour "の"
+        TourProgress -> Project "の中の"
+      }
+
+      entity TourProject {
+        label "最後のツアーのプロジェクト"
+        description "最後にどのガイドをどのプロジェクトで開始したか。Restart Guided Tour… のために保持する"
+
+        TourProject -> Tour "ガイド"
+        TourProject -> Project "コピー"
+      }
+
+      entity WelcomeState {
+        label "Welcome を閉じたフラグ"
+      }
+
+      usecase TranslateManifest {
+        label "貼り付けたマニフェストを translate する"
+        description "コマンドパレットまたはサイドバーからダイアログを開く。compose / k8s / OpenAPI / SQL / wrangler のファイルを貼り付けるか読み込み、オプション（map ファイル、service、database、system、粒度、bindings）を選び、クライアント側で translate して、.krs をコピーまたはダウンロードする。結果がプロジェクトに書き込まれることはない"
+        facets trust_boundary
+      }
+
+      -> Styling "entity の関係 2 本"
+    }
+
+    domain Editing {
+      label "エディット（karasu editor）"
+      description "アプリ内の Monaco エディター: .krs ソースの編集、シンタックスハイライト、IME の入力、format / tidy、外部書き込みへの反応、ソースへのジャンプ。serve モードと VS Code のビューアー（hideEditor）にはない。境界は解決済み: Workspace から分け、Workspace に依存する"
+
+      -> Workspace "自動保存はファイルごとの SerialQueue（fs/serial-queue.ts）を通ってワークスペースの fs に書かれ、外部からの更新は ObservableFileSystemProvider を監視し、ファイルをまたぐジャンプは定義ファイルを読む。編集ペインは Settings タブ（SettingsPane）をホストする"
+      -> Preview "UPDATE_FILE_CONTENT / SELECT_FILE を app の状態（state/app-reducer）へ dispatch し、useTheme から karasu-dark / karasu-light を選び、キーボードコマンドを登録する（useCommand）"
+      -> Language "format / FormatError、findNodeLine が走査する Parser + KrsFile、normalizePath、FileSystemProvider ポート。Monarch のキーワード一覧は、レキサーのキーワードを手作業でコピーしたもの"
+      -> Styling "開いている .krs.style の Tidy アクション用の tidyStyleSheet"
+
+      // ─── New usecases (missed in Phase 1) ────────────────────────────────────
+      usecase HighlightKrsSyntax {
+        label ".krs の構文をハイライトする"
+        description "手書きの Monarch トークナイザ（キーワード、@annotations、-> / -->、文字列、コメント）と、app の実効テーマに合わせて切り替わる karasu-dark / karasu-light のエディタテーマを使い、`krs` 言語を Monaco に 1 回だけ登録する（beforeMount）。.krs.style ファイルも krs としてトークン化する"
+        link "https://github.com/kompiro/karasu/blob/main/packages/app/src/components/EditorPane.tsx" "EditorPane.tsx"
+      }
+
+      usecase ComposeWithIme {
+        label "IME の変換中に入力する"
+        description "IME の変換が進行中のあいだ、エディタは最新の値を保留し、compositionEnd で 1 回だけ流し込む。そのため、途中の値を制御された value に反映しても、文字が欠けたり重複したりしない（Blink 上の Google 日本語入力）"
+      }
+
+      usecase SwitchEditPaneTab {
+        label "編集ペインのタブを切り替える"
+        description "Editor / Settings の各タブ（EditTabBar、トリガー間は矢印キーで移動）。mod+shift+1 は、テキスト入力にフォーカスがあるときでも Editor を表示する。Settings にはショートカットがない。Format / Tidy のツールバーは Editor タブにだけ出る"
+      }
+
+      // ─── New entities ────────────────────────────────────────────────────────
+      entity EditPaneTab {
+        label "編集ペインのタブ"
+        description "editor / settings: 編集ペインがどのパネルを表示するか（コンポーネントの状態で、永続化しない）"
+      }
+
+      entity KrsEditorGrammar {
+        label "krs のエディタ文法"
+        description "Monaco の言語 id `krs`: Monarch のキーワード一覧とトークンのルール、および 2 つのエディタ配色テーマ"
+
+        KrsEditorGrammar -> Language.Token "近似する"
+      }
+
+      entity SourceJump {
+        label "保留中のソースへのジャンプ"
+        description "プレビューからノードの定義へのジャンプの行。ファイルをまたぐ SELECT_FILE が定義ファイルをエディタに入れるまで保持される"
+
+        SourceJump -> Workspace.ProjectFile "のファイル"
+        SourceJump -> Language.Declaration "の行へ"
+      }
+
+      // moved from Workspace (seam verdict)
+      usecase EditDocument {
+        label "ドキュメントを編集して自動保存する"
+        description "Monaco の変更のたびに状態を更新し、ファイルごとの直列キューを通してディスクに書き（書き込みが順番どおりに届く）、再コンパイルを起こす。書き込んだ値は、その watch のエコーを見分けるために記憶される"
+
+        resource WebApp.ProjectFiles {
+          operations autosave:update
+        }
+      }
+
+      usecase RefreshFromExternalWrite {
+        label "外部からの書き込みでエディタを更新する"
+        description "開いているファイルを監視可能な fs 上で監視する。エディタ自身のエコーではない書き込み（GUI の edge 方向の追記、AI の translate、スタイルのブートストラップ）はバッファを置き換え、後の書き込みが勝つ（ADR-1076）"
+
+        resource WebApp.ProjectFiles {
+          operations reload:read
+        }
+      }
+
+      usecase FormatOpenDocument {
+        label "開いている .krs をフォーマットする"
+        description "Shift+Alt+F / Format ボタン: core のフォーマッターを実行する。パースエラーや変更なしのときは何もせず、編集と同様に保存される"
+
+        resource WebApp.ProjectFiles {
+          operations write:update
+        }
+      }
+
+      usecase TidyOpenStyleSheet {
+        label "開いている .krs.style を整える"
+
+        resource WebApp.ProjectFiles {
+          operations write:update
+        }
+      }
+
+      entity EditorDocument {
+        label "エディタのドキュメント"
+        description "app の状態にある、開いているファイルのパスとバッファ、およびエディタ自身が書いた値の集合"
+
+        EditorDocument -> Workspace.ProjectFile "バッファする"
+      }
+
+      // moved from Preview (seam verdict)
+      usecase JumpToEditorSource {
+        label "ノードのソースへジャンプする"
+        description "定義しているファイルをパースして（nodeFileIndex）ノードの行を見つけ、そこへ Monaco のカーソルを移す。ファイルをまたぐジャンプでは、先にファイルを切り替える"
+      }
+    }
+
+    domain Preview {
+      label "Preview"
+      description "コンパイル済みモデルの閲覧: view の切り替え、drill-down、パンくず、フォーカスキャンバス、詳細パネル、比較 / 差分モード、facet と group-by の操作、ディープリンク"
+
+      // ─── View selection (state/app-reducer.ts, DiagramTabBar, useAutoSwitchView, useOrgDisplayMode) ───
+      usecase SwitchView {
+        label "アクティブな view を切り替える"
+        description "System / Deploy / Org / Matrix のタブを選ぶ（DiagramTabBar または mod+1..4）。SET_ACTIVE_VIEW は drill パスをリセットし、任意で highlight を引き継ぐ"
+      }
+
+      usecase AutoSwitchView {
+        label "ファイルの唯一の view へ自動で切り替える"
+        description "開いたエントリごとに 1 回だけ行う。deploy だけのファイルは Deploy で、org だけのファイルは Org で開く（優先順位は system > deploy > org、ADR-766）"
+      }
+
+      usecase SwitchOrgDisplayMode {
+        label "org タブのモードを切り替える"
+        description "grid（drill-down）/ tree（#krs-org-tree）/ team の依存を 1 つの値として持ち、有効なモードは最大 1 つになる"
+      }
+
+      usecase ToggleEntityView {
+        label "domain の entity view を切り替える"
+        description "domain に drill している間、代わりにその entity 関連 view を表示する（#krs-entity-<domainId>）"
+      }
+
+      usecase SelectDeployBlock {
+        label "描画する deploy ブロックを選ぶ"
+      }
+
+      // ─── Compiling what is on screen (useDebouncedCompile, useSystemView / useDeployView / useOrgView, result-fingerprint) ───
+      usecase CompileActiveView {
+        label "表示中の view をコンパイルする"
+        description "system / deploy / org の view について、表示モード、テーマ、group-by、facet、折りたたみ状態を付けてエントリを compileProject する（300 ms のデバウンス）。エラー時は最後の有効な SVG を保持し、結果のフィンガープリントが変わったときだけ公開する"
+      }
+
+      usecase LoadStyleSource {
+        label "インポートしたスタイルシートを読み込む"
+        description "useStyleSource: エントリの @import リストをパースし、結合した .krs.style のテキストをファイルシステム経由で読む（ホストのリビジョンが上がると再読み込みする）"
+      }
+
+      usecase ShowWarnings {
+        label "警告と診断を表示する"
+        description "WarningPanel / PreviewPane のエラーストリップ: 重大度と file:line の位置を付けたロケール対応済みの警告。一時的なアクション失敗には ErrorBanner を使う"
+      }
+
+      // ─── Navigation (Breadcrumb, useBreadcrumbs, useCrossNavigation, useHistoryNavigation, history-hash) ───
+      usecase DrillDown {
+        label "ノードに drill する"
+        description "service / domain のカード（org では team のカード）をクリックして、その view パスを push する"
+      }
+
+      usecase NavigateBreadcrumb {
+        label "パンくずをたどる"
+        description "各パンくずは、自分が由来する drill パスの接頭辞へ移動する。解決できる最長の接頭辞を表示する（resolveContainerChain）"
+      }
+
+      usecase CrossNavigate {
+        label "view 間を移動する"
+        description "service の Deploy バッジ -> 実現する container に印を付けた Deploy。team バッジ -> Org。Org の所有 service リンク -> System。deploy container -> 実現されるノードを highlight した System"
+      }
+
+      usecase NavigateHistory {
+        label "ブラウザ履歴で移動する"
+        description "view が変わるたびに #krs-<view>-<id>[:<highlight>][?file=] を push する（buildHash）。戻る / 進むでそれを再適用する（parseHash）。開いているファイルも含む"
+      }
+
+      usecase RestoreDeepLink {
+        label "deep link を復元する"
+        description "読み込み時に #krs-<view>-<id>[:<highlight>][?file=] のハッシュ（またはそれに変換した共有ターゲット）をデコードし、開いているエントリのパスインデックスが最新になってから適用する。名前のあるファイルはプロジェクトルートの内側にある場合だけ開き直し、leaf の id から drill パスを作り直し、highlight を再適用する。完了するまで履歴エントリを置き換え、訪問者が何か操作すると終了する（endDeepLinkRestore）"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/docs/spec/permalink.md" "Deep permalink anchors"
+      }
+
+      usecase HighlightNode {
+        label "ノードを highlight する"
+        description "要素を 1 つ強調し（data-node-id、deploy container では data-realized-node-id）、要求に応じて解除する"
+      }
+
+      usecase RevealNode {
+        label "ノードを表示範囲に保つ"
+        description "requestReveal(nodeId): 要求されたノードがペイン内に収まるようにプレビューをパンする（初回ツアーが使う）。押下またはホイール操作で取り下げられる"
+      }
+
+      usecase PanZoomDiagram {
+        label "図をパン・ズームする"
+      }
+
+      // ─── Inspecting (NodeDetailPanel, EdgeDetailPanel, EdgeContextMenu, useEdgeDirectionWriter) ───
+      usecase InspectNodeDetails {
+        label "ノードの詳細を見る"
+        description "カードの情報ボタンからノード詳細パネルを開く: kind、label、Markdown の description（marked + DOMPurify）、isSafeLinkUrl で絞り込んだリンク、team、runtime、比較モードでは annotation の差分"
+        facets trust_boundary
+      }
+
+      usecase InspectEdgeDetails {
+        label "edge の詳細を見る"
+        description "記述された edge（または集約された N-domain-edges のスタブ）を、SVG の data-edge-* 属性から読み戻す。サニタイズ済みの Markdown description と安全なリンクだけを表示する"
+        facets trust_boundary
+      }
+
+      usecase PickEdgeDirection {
+        label "edge の向きをソースへ書き戻す"
+        description "edge のコンテキストメニュー: `edge#<canonical id> { direction: … }` のルールを、エントリが最後にインポートした .krs.style へ upsert する。まだ @import がなければ <basename>.krs.style を導出し、.krs に @import を挿入してスタイルシートを作成する。その後に再コンパイルする"
+
+        resource WebApp.ProjectFiles {
+          operations write:update
+        }
+      }
+
+      // ─── Diagram controls (PreviewViewControls, preview-group-by, useCollapsibleSet, FacetOverviewPanel) ───
+      usecase ChangeGroupBy {
+        label "system view をグループ化する"
+        description "none / team / boundary。モデルが持つ軸だけを提示する（GROUP_BY_AXES）"
+      }
+
+      usecase ToggleFacetOverlay {
+        label "facet を highlight する"
+        description "オーバーレイのリングに使う facet を選ぶ。group-by とは直交する。エクスポートにも同じ選択が反映される"
+      }
+
+      usecase ShowFacetOverview {
+        label "facet のメンバーを表示する"
+        description "各 facet から導出されたメンバーを、レンダラーの色の順で一覧するドラッグ可能なパネル"
+      }
+
+      usecase CollapseGroups {
+        label "カテゴリ、team フレーム、service を折りたたむ / 展開する"
+        description "external / infra のカテゴリまたは team フレームを 1 つ切り替える、すべて折りたたむ / すべて展開する、または service を 1 つその場で展開する（最大 1 つ）"
+      }
+
+      usecase ShowAllLayers {
+        label "すべてのレイヤーを表示する"
+        description "図を、積み重ねたすべてのレイヤーの SVG に差し替える。パネルが開いている間だけ先行して構築する"
+      }
+
+      // ─── Compare mode (DiffModeBanner, useAppViews + compile*Diff) ───
+      usecase ShowDiffView {
+        label "比較元との差分を表示する"
+        description "比較元（ファイル、貼り付けたテキスト、スナップショット。Workspace で選ぶ）を設定すると、ベースのコンパイルと並行して view の差分をコンパイルする。差分が SVG と診断を提供し、ベースがメタデータを提供する"
+      }
+
+      usecase SwapDiffDirection {
+        label "差分の向きを入れ替える"
+      }
+
+      usecase ExitCompareMode {
+        label "比較モードを終了する"
+      }
+
+      // ─── Other surfaces ───
+      usecase ShowCrudMatrix {
+        label "CRUD マトリクスを表示する"
+        description "Matrix タブ: usecase x resource の表。service / infra のフィルター付き"
+      }
+
+      usecase BrowseOutline {
+        label "アウトラインを閲覧する"
+        description "アクティブな view（system / deploy / org）の AST のアウトラインツリー。クリックで highlight、ダブルクリックでそのノードへ drill するか deploy ブロックを切り替える"
+      }
+
+      usecase OpenFocusCanvas {
+        label "フォーカスキャンバスを開く"
+        description "edge を 1 本、またはノードを 1 つとその隣接ノードを、画面上の SVG からすべての label を省略せずにプレビューの上へ描き直す。Back の履歴があり、キーボードとタッチで操作できる。カードにホバーすると他の edge が薄くなり、Relations のピルが現れる"
+      }
+
+      usecase ExportDiagram {
+        label "図をエクスポートする"
+        description "drill-down の SVG、全 view のバンドル、または draw.io プロジェクトをダウンロードする。確定したソースから、要求に応じて構築する"
+      }
+
+      usecase OpenReferenceWindow {
+        label "リファレンスウィンドウを開く"
+        description "言語リファレンス（?reference&view=）を専用ウィンドウに切り出し、エディタの横で開いたままにする"
+      }
+
+      usecase RunCommandPalette {
+        label "パレットからコマンドを実行する"
+        description "mod+shift+p で登録済みのキーボードコマンドをすべて一覧する。エディタにフォーカスがあっても開く"
+      }
+
+      usecase DispatchShortcut {
+        label "キーボードショートカットを振り分ける"
+        description "keydown をコード列（chord、mod = Cmd / Ctrl）にシリアライズし、一致するコマンドを実行する。コマンドが許可しない限りテキスト入力は除外する"
+      }
+
+      usecase TogglePreviewFocus {
+        label "プレビューフォーカスを切り替える"
+        description "mod+shift+f でエディタを畳み、プレビューを幅いっぱいに広げる"
+      }
+
+      usecase SetThemePreference {
+        label "テーマを設定する"
+        description "light / dark / system を localStorage の karasu-theme に保存する。実効テーマが data-theme と図のテーマを決める"
+
+        resource WebApp.ThemePref {
+          operations get:read, set:update
+        }
+      }
+
+      usecase PublishAppSignal {
+        label "アプリのシグナルを公開する"
+        description "プレビューが表示しているもの（team の依存）や行ったこと（共有を開いた、SVG をエクスポートした）を、初回ツアーのようなプレビューの外の読み手のために記録する"
+      }
+
+      usecase CustomizePreviewToolbar {
+        label "ホスト向けにツールバーをカスタマイズする"
+        description "PreviewToolbarSlot: ホスト（ギャラリーのビューア、karasu serve、VS Code の webview）がコントロールを追加したり、share / export / allLayers / docs を省いたり、共有のオリジンを設定したりする"
+      }
+
+      usecase ClassifyTopLevelPath {
+        label "最上位の URL セグメントを分類する"
+        description "routes.ts: 予約済みの最初のセグメント（SPA のプロジェクト、Functions の s / render / r / api、静的アセット / フォント）。素の /<owner>/<repo> のガードはこれらを受け付けてはならない"
+      }
+
+      // ─── Entities ───
+      entity ActiveView {
+        label "アクティブな view"
+        description "図のタブ: system、deploy、org、matrix のいずれか"
+      }
+
+      entity ViewSelection {
+        label "view の選択"
+        description "プレビューが表示するもの: アクティブなタブ、drill パス、entity / org のサブモード、選択した deploy ブロック（ファイルやプロジェクトを切り替えるとリセットされる）"
+
+        ViewSelection -> ActiveView "タブ"
+        ViewSelection -> Modeling.ViewPath "drill パス"
+        ViewSelection -> OrgDisplayMode "org モード"
+        ViewSelection -> Language.DeployBlock "選択した deploy ブロック"
+        ViewSelection -> NodeHighlight "highlight"
+      }
+
+      entity OrgDisplayMode {
+        label "Org の表示モード"
+        description "grid、tree、または team の依存"
+
+        OrgDisplayMode -> ModelAnalysis.TeamDependencyReport "dependencies モードが表示する"
+      }
+
+      entity NodeHighlight {
+        label "ノードの highlight"
+        description "highlight した要素の id と、それを照合する SVG の属性"
+
+        NodeHighlight -> Modeling.ModelNode "印を付ける"
+      }
+
+      entity ViewState {
+        label "コンパイル済みの view の状態"
+        description "1 回のコンパイルを view ごとに公開したもの: SVG、警告、診断、ノードのメタデータ、パスインデックス。エラー時は最後の有効な SVG を保持する"
+
+        ViewState -> Modeling.CompileResult "公開元"
+        ViewState -> Rendering.Canvas "表示する"
+        ViewState -> ResultFingerprint "重複排除の基準"
+        ViewState -> PathIndex "インデックスする"
+        ViewState -> ViewSelection "コンパイル対象"
+      }
+
+      entity ResultFingerprint {
+        label "結果のフィンガープリント"
+        description "SVG + 警告 + 診断（+ ノードのメタデータ）から作る文字列。再公開するかどうかを決める"
+      }
+
+      entity ActiveViewData {
+        label "アクティブな view のデータ"
+        description "プレビュー列のために 1 つの形に正規化したアクティブな view（svg、警告、パンくず、コールバック、group-by、facet、差分マップ）"
+
+        ActiveViewData -> ViewState "正規化する"
+        ActiveViewData -> Breadcrumb "パンくず"
+        ActiveViewData -> GroupByAxis "グループ化"
+        ActiveViewData -> FacetSelection "オーバーレイ"
+        ActiveViewData -> CollapseState "折りたたみ"
+      }
+
+      entity PathIndex {
+        label "パスインデックス"
+        description "system、team、org のノードについて、ノード id -> view パス。開いているエントリに対して current / compiling / failed のいずれかになる"
+
+        PathIndex -> Modeling.ViewPath "解決先"
+      }
+
+      entity Breadcrumb {
+        label "パンくず"
+        description "drill パスの 1 つの crumb。その接頭辞へ移動する"
+
+        Breadcrumb -> Modeling.ViewPath "の接頭辞"
+      }
+
+      entity DeepLink {
+        label "deep link（履歴ハッシュ）"
+        description "#krs-<view>-<id>[:<highlight>][?file=]。静的な drill-down SVG と同じアンカー文法"
+
+        DeepLink -> ViewSelection "指し示す"
+        DeepLink -> NodeHighlight "highlight の接尾辞"
+        DeepLink -> Rendering.DrillLevel "と同じアンカー"
+        DeepLink -> Workspace.ProjectFile "開いているファイル"
+        DeepLink -> Sharing.ShareTarget "構築元"
+      }
+
+      entity DeepLinkRestoration {
+        label "deep link の復元"
+        description "到着時のハッシュから得た、保留中の view、ノード、highlight。パスインデックスが最新になってから適用し、訪問者が何か操作すると終了する"
+
+        DeepLinkRestoration -> DeepLink "復元する"
+        DeepLinkRestoration -> PathIndex "待つ対象"
+      }
+
+      entity RevealRequest {
+        label "reveal リクエスト"
+        description "表示範囲に保つノードと、連番"
+
+        RevealRequest -> Modeling.ModelNode "表示範囲に保つ"
+      }
+
+      entity GroupByAxis {
+        label "group-by の軸"
+        description "none、team、boundary のいずれか"
+
+        GroupByAxis -> Language.BoundaryBlock "boundary 軸"
+      }
+
+      entity FacetSelection {
+        label "facet の選択"
+        description "オーバーレイで highlight する facet"
+
+        FacetSelection -> Language.FacetDeclaration "選択する"
+        FacetSelection -> Rendering.FacetOverlay "描画のされ方"
+      }
+
+      entity CollapseState {
+        label "折りたたみ状態"
+        description "折りたたんだカテゴリ、折りたたんだ team グループ、その場で展開した 1 つの service"
+
+        CollapseState -> Rendering.CollapseStub "描画のされ方"
+      }
+
+      entity CompareMode {
+        label "比較モード"
+        description "比較元と入れ替えフラグ。入れ替えは、比較元やプロジェクトが変わるとリセットされる"
+
+        CompareMode -> Workspace.CompareSource "比較の対象"
+        CompareMode -> Modeling.ViewDiff "system の差分"
+        CompareMode -> Modeling.DeployViewDiff "deploy の差分"
+        CompareMode -> Modeling.OrgViewDiff "org の差分"
+      }
+
+      entity DetailSelection {
+        label "詳細の選択"
+        description "詳細パネルを開いているノードまたは edge"
+
+        DetailSelection -> Modeling.NodeMetadata "ノードの詳細"
+        DetailSelection -> EdgeDetail "edge の詳細"
+      }
+
+      entity EdgeDetail {
+        label "edge の詳細"
+        description "data-edge-* 属性から読み戻した、記述された edge 1 本。または集約されたスタブの構成要素"
+
+        EdgeDetail -> Modeling.DomainEdgeDetail "集約された構成要素"
+        EdgeDetail -> Modeling.CanonicalId "識別子"
+      }
+
+      entity EdgeDirectionPick {
+        label "edge の向きの選択"
+        description "コンテキストメニューで選んだ、canonical な edge id 1 つに対する向きと、その書き込み先のスタイルファイル"
+
+        EdgeDirectionPick -> Modeling.CanonicalId "対象の edge"
+        EdgeDirectionPick -> Styling.StyleRule "書き込まれる形"
+      }
+
+      entity FocusTarget {
+        label "フォーカスの対象"
+        description "フォーカスキャンバスが近傍を表示する、edge（from, to）またはノード"
+
+        FocusTarget -> Modeling.ModelNode "を中心とする"
+      }
+
+      entity FocusTrail {
+        label "フォーカスの履歴"
+        description "フォーカスキャンバスがこれまでに表示したもの。古い順で、Back で 1 つ戻る"
+
+        FocusTrail -> FocusTarget "訪れた"
+      }
+
+      entity FocusDrawing {
+        label "フォーカスの描画"
+        description "画面上の SVG から複製したカードと、全文の label のレーン。estimateTextWidth でレイアウトする"
+
+        FocusDrawing -> FocusTarget "描画する"
+        FocusDrawing -> Rendering.Canvas "カードの複製元"
+      }
+
+      entity CrudMatrixFilter {
+        label "CRUD マトリクスのフィルター"
+        description "Matrix タブで選んだ service と infra の kind / store"
+
+        CrudMatrixFilter -> ModelAnalysis.CrudMatrix "絞り込む"
+      }
+
+      entity OutlineItem {
+        label "アウトライン項目"
+        description "system、deploy、org の AST から対応付けた、view に依存しないツリーノード"
+
+        OutlineItem -> OutlineItem "の子"
+        OutlineItem -> Language.Declaration "を映す"
+      }
+
+      entity KeyboardCommand {
+        label "キーボードコマンド"
+        description "ドットで名前空間を区切った id、タイトル、任意の chord、テキスト入力のポリシー。キーバインドの対象でありパレットの項目でもある（ADR-1411）"
+      }
+
+      entity ThemePreference {
+        label "テーマの設定"
+        description "light、dark、system のいずれか。実効テーマに解決される"
+
+        ThemePreference -> Styling.Theme "図のテーマ"
+      }
+
+      entity AppSignal {
+        label "アプリのシグナル"
+        description "プレビューが外部の読み手のために記録する、表示中フラグまたは連番付きのイベント"
+      }
+
+      entity PreviewToolbarSlot {
+        label "プレビューのツールバースロット"
+        description "ホストが与える追加のコントロール、省略するアクション、共有のオリジン"
+      }
+
+      entity RouteSegment {
+        label "予約済みのルートセグメント"
+        description "SPA、Pages Function、静的アセットのいずれかが所有する最初の URL セグメント"
+      }
+
+      // ─── Domain edges ───
+      -> Modeling "プロジェクトのコンパイル、drill パスと container チェーンの解決、警告の重大度"
+      -> Rendering "drill-down / all-layers / entity のバンドル、org ツリーと team 依存グラフ、ピクトグラム、facet の色、アンカー id、draw.io エクスポート"
+      -> ModelAnalysis "比較モードの view 差分、CRUD マトリクス"
+      -> Language "import とノード行のパース、ノードパスの参照、リンク URL の安全性、リファレンスカタログ、ノード詳細のフィールド"
+      -> Styling "アウトラインのアイコン用のアイコンテーマ。スタイルルールとして書かれる edge の向き"
+      -> Workspace "プロジェクトファイル、比較元、スナップショットの読み書き、ファイルの選択"
+      -> Editing "AppShell が編集ペインをマウントしエディタのフックを実行する。ソースへのジャンプ。handleEditorChange 経由の @import 挿入"
+      -> Sharing "共有ダイアログ、合成した共有ペイロード、共有ターゲットからハッシュへの変換"
+      -> Localization "UI 文字列、ロケール対応済みの警告と診断"
+
+      // moved from Sharing (seam verdict)
+      usecase MountGalleryViewer {
+        label "ギャラリーのビューアをマウントする"
+        description "karasu-nest が sandbox CSP の下で配信する viewer.html のビルド。埋め込まれた JSON の <script id=\"krs-source\"> から投稿を読み、単一ファイルのインメモリ fs の上で AppShell に読み取り専用で表示する（存在しない .krs.style は空として読む）。Share は非表示で、ソースを fetch することはない"
+        facets trust_boundary
+      }
+
+      usecase MountVscodeWebviewViewer {
+        label "VS Code の webview ビューアをマウントする"
+        description "VS Code のプレビュービルド: ホストがページに書き込んだ開始値を読み、ビューアのファイル読み取りと edge の向きの書き込みを postMessage 経由で処理する（ファイルごとのキャッシュを持つ HostFileSystem）。revealNode / openExternal を転送し、Share / export / docs とキーボードショートカットを外す。既知のホストメッセージの形だけを読む"
+        facets trust_boundary
+      }
+
+      usecase DriveEmbeddedViewer {
+        label "ホストからマウント済みのビューアを操作する"
+        description "ViewerHandle: filesChanged（drill の位置を保ったまま再コンパイル）、setEntry、setTheme、setLocale、setDisplayMode、highlight、unmount。最初の描画より前の呼び出しは ViewerController のストアにキューされる"
+      }
+
+      entity EmbeddedViewer {
+        label "埋め込みビューア"
+        description "ホストのために mountViewer() がマウントするプレビュー UI。固定のソース、またはホストのファイルシステムとエントリパスを使う"
+
+        EmbeddedViewer -> Language.SourceFile "表示する"
+        EmbeddedViewer -> ViewerHostState "追従する"
+      }
+
+      entity ViewerHostState {
+        label "ビューアのホスト状態"
+        description "ホストがこれまでに要求した内容: エントリパス、ファイルのリビジョン、テーマ、ロケール、表示モード、highlight"
+      }
+
+      entity WebviewMessage {
+        label "webview メッセージ"
+        description "VS Code の webview <-> ホストのプロトコル: ready、fs（base 付きの readFile / readDir / exists / writeFile）、revealNode、openExternal。ホスト側は fsResult、setEntry、refresh、filesChanged、setTheme、highlight"
+        facets trust_boundary
+
+        WebviewMessage -> ViewerHostState "更新する"
+      }
+    }
+
+    domain Sharing {
+      label "Sharing"
+      description "共有ペイロードの URL、リポジトリの permalink、/render の画像エンドポイント。境界は解決済み（以前は @draft）: SharePayload を中心にした独立の context として残し、埋め込みビューアーは Preview へ移した"
+
+      -> Language "プロジェクトを平坦化する: ImportResolver + serializeKrsFile、GitHub raw 向けの FileSystemProvider 契約"
+      -> Styling "マージしたスタイルシートをペイロードへシリアライズする（serializeStyleSheet）"
+      -> Modeling "/render と OGP タイトルのためにペイロードをコンパイルする（compile / buildAllViewsSvg）"
+      -> Rendering "SVG を OGP のフレームにレターボックスで収める（wrapSvgForOgpFrame）"
+      -> Workspace "デコードしたペイロードを、一時的なインメモリのプロジェクトとして開く（MemoryModeApp、ObservableFileSystemProvider）"
+      -> Preview "埋め込みビューアに AppShell をマウントする。共有ターゲットを #krs- アンカーに変換する（history-hash）。deep ターゲットのためにアクティブな view を読む"
+      -> Localization "ビューアのロケール切り替えと Share ダイアログの文字列"
+
+      // ─── Inline share link (app/src/utils/inline-share.ts, useShareDialog, ShareDialog) ───
+      usecase CreateShareLink {
+        label "共有リンクを作る"
+        description "Share ボタン: プロジェクトを SharePayload に平坦化し、任意で現在の view の位置を deep ターゲットとして加え、deflate + base64url で、非公開の #s= フラグメント URL と、サーバーから見える /s?s= の unfurl URL（8000 文字を超えると破棄）にし、フラグメント URL をコピーする。serve モードではホスト済みアプリのオリジンでリンクを作る"
+        link "https://github.com/kompiro/karasu/blob/main/docs/adr/1783-karasu-nest-hosted-preview.md" "ADR-1783"
+      }
+
+      usecase SynthesizeSharePayload {
+        label "プロジェクトを共有ペイロードに平坦化する"
+        description "core の synthesizeSharePayload: エントリの import を FileSystemProvider 経由で解決し、node の import を持たない 1 つの .krs にインライン展開し、スタイルシートを 1 つの .krs.style にマージして、単一の @import \"index.krs.style\" の背後に置く"
+      }
+
+      usecase OpenShareLink {
+        label "共有リンクを開く"
+        description "SPA のマウント時にエントリのハッシュから #s= を読み、inflate して JSON デコードする（初回リリースの生の .krs のペイロードも引き続き受け付ける）。deep ターゲットをサニタイズし、?krs= またはターゲットを #krs-<view>-<node> アンカーに正規化して、OPFS には触れないインメモリのプロジェクトとしてペイロードを開く。復元できないペイロードは警告バナーを表示する"
+        facets trust_boundary
+      }
+
+      // ─── Pages Functions (repo-root functions/, app/src/render) ───
+      usecase ServeSharePage {
+        label "OGP の共有ページ（/s）を配信する"
+        description "GET /s?s=: ペイロードが base64url かを検査し、ベストエフォートでデコードして最初の system から og:title / og:description を作る（HTML エスケープ済み）。/render?…&format=png&width=1200&height=630&fit=contain を指す OGP + Twitter の meta を出力し、人間には /#s= へ誘導する（#krs- アンカーは ?krs= として引き継ぐ）"
+        facets trust_boundary
+      }
+
+      usecase RenderShareImage {
+        label "共有ペイロードを SVG / PNG として描画する（/render）"
+        description "GET /render?s=&view=&theme=&displayMode=&format=&width=&height=&fit=&bg=: ペイロードをデコードし、view を 1 つ（SVG では全 view のバンドルも可）コンパイルし、エラーのあるソースは拒否し（422）、PNG は Pages のアセットから取得したフォント（isolate ごとにキャッシュ）を使って resvg-wasm でラスタライズする。サイズの上限は 4096"
+        facets trust_boundary
+
+        resource PagesAssets.Fonts {
+          operations fetch:read
+        }
+      }
+
+      usecase ResolveRepoPermalink {
+        label "リポジトリの permalink を開く"
+        description "GET /<owner>/<repo>[/<path>.krs][@<ref>]（素の catch-all）: パスをデコードして予約済みセグメントに対してガードし、ref（既定は HEAD、index.krs の次に karasu.krs）の時点でコミットされた .krs を raw.githubusercontent.com から取得し、明示された import をインライン展開し、エンコードして /s?s= へ 302 で飛ばす。完全な SHA の ref は 1 年、それ以外は CDN キャッシュに短時間だけ保持する。ref なしの 404 は案内ページへ、permalink でないパスは SPA へ戻す"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/docs/adr/1961-bare-permalink-route.md" "ADR-1961"
+      }
+
+      usecase ShowNoKrsSignpost {
+        label ".krs がない場合の案内ページを表示する"
+        description "HEAD に .krs がないリポジトリ向けの 200 のページ: リポジトリ名（エスケープ済み）を示し、リバースエンジニアリングのガイドへ案内する"
+        facets trust_boundary
+      }
+
+      usecase RedirectLegacyPermalink {
+        label "廃止された /r/ の permalink をリダイレクトする"
+        description "GET /r/<owner>/<repo>…: クエリを保ったまま、素の形へ 301"
+        facets trust_boundary
+      }
+
+      // ─── Embedded viewer (app/src/viewer) ───
+      // ─── Entities ───
+      entity SharePayload {
+        label "共有ペイロード"
+        description "平坦化した自己完結の .krs、任意でマージ済みの .krs.style、任意の deep ターゲット。バージョンフィールドなしで前方・後方互換"
+        facets trust_boundary
+
+        SharePayload -> Language.SourceFile "平坦化の元"
+        SharePayload -> Styling.StyleSheet "マージ済みのバンドル"
+        SharePayload -> ShareTarget "任意で着地する先"
+      }
+
+      entity ShareTarget {
+        label "deep 共有ターゲット"
+        description "view（system / deploy / org / matrix）、leaf のノード id、highlight、orgTree、entityView。未知の view はモデル全体を開く動作に縮退する"
+
+        ShareTarget -> Modeling.ViewPath "の leaf を指す"
+      }
+
+      entity ShareLink {
+        label "共有リンク"
+        description "1 回のエンコードから作る、非公開の #s= フラグメント URL と、サーバーから見える /s?s= の unfurl URL"
+
+        ShareLink -> SharePayload "エンコードする"
+      }
+
+      entity SharePage {
+        label "OGP の共有ページ"
+
+        SharePage -> ShareLink "unfurl する"
+        SharePage -> ShareImage "og:image"
+      }
+
+      entity ShareImage {
+        label "共有画像（SVG / PNG）"
+
+        ShareImage -> SharePayload "描画元"
+        ShareImage -> Modeling.CompileResult "の SVG をラスタライズする"
+      }
+
+      entity RepoPermalink {
+        label "リポジトリの permalink"
+        description "owner / repo / 任意の .krs パス / ref（省略時は HEAD）。40 桁 hex の完全な SHA が不変の形"
+        facets trust_boundary
+      }
+
+      entity PermalinkResolution {
+        label "permalink の解決"
+        description "結果: redirect（ペイロード）、signpost（404、ref なし）、passthrough（400、ref なし）、error（413 大きすぎる、502 上流、500）"
+
+        PermalinkResolution -> RepoPermalink "解決する"
+        PermalinkResolution -> SharePayload "成功時に生成する"
+      }
+    }
+  }
+
+  service LanguageServer {
+    label "karasu language server"
+
+    domain LanguageIntelligence {
+      label "言語インテリジェンス"
+      description "LSP の機能: 診断、補完、インポートをまたぐ定義へのジャンプ、フォーマット、ドキュメントシンボル"
+
+      -> Language "開いているドキュメントをパースし（Parser.parse）、.krs を整形し（format / FormatError）、ImportDeclaration のパスをたどり、KrsFile の AST を走査する"
+      -> Styling ".krs.style ドキュメントをパースして値を検証し（StyleParser、validateStyleValues）、整える（tidyStyleSheet）"
+      -> Modeling ".krs ドキュメントのリゾルバー警告（analyze、warningSeverity）と、単一ドキュメント用の台帳が扱う WarningKind の集合"
+      -> Localization "クライアントのロケールを解決し（resolveLocaleTag）、そのロケールでパースの診断と警告を描画する（bindTranslate、renderDiagnostic、renderWarning）"
+
+      // ─── Usecases ────────────────────────────────────────────────────────────
+      usecase InitializeServer {
+        label "サーバーを初期化する"
+        description "onInitialize: 差分同期、補完、定義へ移動、ホバー、ドキュメントシンボル、整形を通知し、エディタのロケールを params.locale から 1 回だけ解決する（それまでは en）"
+      }
+
+      usecase SelectLocale {
+        label "診断のロケールを選ぶ"
+        description "resolveLspLocale: LSP の initialize のロケールタグ（ja、ja-jp、en-us など）を、共有の resolveLocaleTag を通して karasu の Locale に正規化する"
+      }
+
+      usecase PublishDiagnostics {
+        label "診断を公開する"
+        description "内容が変わるたびに: パースし（languageId に応じて .krs または .krs.style）、スタイルのドキュメントは値を検証し、スタイルシートも import もない .krs ドキュメントには analyze() を実行し、単一ドキュメント用の台帳が抑制する kind を落とし、重大度と 1 始まりの範囲を LSP 用に変換して公開する。閉じたときは空の集合を公開する"
+      }
+
+      usecase CompleteKeywordsAndIds {
+        label "キーワードと id を補完する"
+        description "文脈に依存しない補完: 厳選した KRS_KEYWORDS の一覧と、開いているドキュメントで宣言されたすべての id（重複は除く）"
+      }
+
+      usecase GoToDefinition {
+        label "import をまたいで定義へ移動する"
+        description "カーソル下の単語を対象に、まず同じファイル内を探し、次にディスクから読んだ名前つき、ワイルドカード、ディレクトリの import をたどって推移的に探す。循環を避けるため訪問済みの集合を持つ"
+        facets trust_boundary
+      }
+
+      usecase ShowHover {
+        label "ホバーの説明を表示する"
+        description "カーソル下の id を持つ node の description を Markdown のホバーで表示する（description を持つ最初の宣言）"
+      }
+
+      usecase FormatDocument {
+        label "ドキュメントを整形する"
+        description "両方の言語に 1 つの整形プロバイダー: .krs には format()（FormatError のときは編集なし）、.krs.style には tidyStyleSheet。ドキュメント全体を置き換える TextEdit を 1 つ返し、すでに正規の形なら返さない"
+      }
+
+      usecase ListDocumentSymbols {
+        label "ドキュメントシンボルを列挙する"
+        description "system、service、その子 node、deploy ブロック、organization / team / member の階層的なアウトライン。label を先頭に、id を詳細に置く"
+      }
+
+      usecase FindNodeAtPosition {
+        label "位置にある node を探す"
+        description "カスタムリクエスト karasu/nodeAtPosition: カーソルを範囲に含む、宣言された最も内側の node。拡張機能がプレビューのハイライトに使う"
+      }
+
+      usecase FindPositionOfNode {
+        label "node の位置を探す"
+        description "カスタムリクエスト karasu/positionOfNode: node の id のソース範囲。拡張機能がプレビューからソースへ移動するのに使う"
+      }
+
+      // ─── Entities ────────────────────────────────────────────────────────────
+      entity OpenDocument {
+        label "開いているドキュメント"
+        description "クライアントが同期した TextDocument。languageId は krs または krs-style で、リクエストごとに再パースする"
+
+        OpenDocument -> Language.SourceFile "パースしてできる"
+        OpenDocument -> Styling.StyleSheet "パースしてできる（krs-style）"
+      }
+
+      entity LspDiagnostic {
+        label "LSP の診断"
+        description "重大度 + 0 始まりの範囲 + ローカライズ済みメッセージ。source は karasu"
+
+        LspDiagnostic -> OpenDocument "公開先"
+        LspDiagnostic -> Language.Diagnostic "描画元"
+        LspDiagnostic -> Modeling.Warning "描画元"
+        LspDiagnostic -> ServerLocale "文言の言語"
+      }
+
+      entity SingleDocumentRule {
+        label "単一ドキュメント文脈のルール"
+        description "WarningKind ごとに、スタイルシートや import がないときにどう変わるか（sheets / imports の軸と理由）と、LSP が抑制するかどうか"
+
+        SingleDocumentRule -> Modeling.Warning "kind を分類する対象"
+      }
+
+      entity ServerLocale {
+        label "サーバーのロケール"
+        description "initialize で解決したエディタの表示言語。セッション中は固定"
+
+        ServerLocale -> Localization.Locale "である"
+      }
+
+      entity CompletionCandidate {
+        label "補完候補"
+        description "厳選したキーワード、または宣言された id"
+
+        CompletionCandidate -> Language.Declaration "名指しする"
+      }
+
+      entity DefinitionLocation {
+        label "定義の位置"
+        description "単語が解決される宣言の URI + 範囲。このファイル内か、import したファイル内"
+
+        DefinitionLocation -> Language.Declaration "指す先"
+        DefinitionLocation -> Language.ImportDeclaration "たどり着く経路"
+      }
+
+      entity OutlineSymbol {
+        label "ドキュメントシンボル"
+
+        OutlineSymbol -> Language.Declaration "アウトラインにする"
+        OutlineSymbol -> Language.DeployBlock "アウトラインにする"
+        OutlineSymbol -> Language.OrganizationBlock "アウトラインにする"
+      }
+
+      entity NodeLocationRequest {
+        label "karasu/* カスタムリクエスト"
+        description "nodeAtPosition（uri + position → nodeId）と positionOfNode（uri + nodeId → range）。protocol.ts で 1 回だけ型付けし、サーバーとクライアントの両方が import する"
+
+        NodeLocationRequest -> OpenDocument "問い合わせる対象"
+        NodeLocationRequest -> Language.Declaration "解決する"
+      }
+    }
+  }
+
+  service VsCodeHost {
+    label "VS Code 拡張ホスト"
+    delivers VsCodeExtension
+
+    domain IdeIntegration {
+      label "IDE 統合"
+      description "拡張のアクティベーション、プレビューの webview パネル、ホストのファイルアクセス、webview のメッセージプロトコル"
+
+      -> LanguageIntelligence "言語サーバーのモジュールを IPC 経由で起動し (vscode-languageclient)、@karasu-tools/lsp/protocol で型付けされた karasu/nodeAtPosition と karasu/positionOfNode を送る"
+      -> Sharing "app に埋め込まれた VS Code 用ビューアをホストする: バンドルを out/webview にステージし、それを読み込むページを書き出し、そのメッセージプロトコル (@karasu-tools/app/vscode-webview-protocol) で通信する"
+      -> Language "openExternal の URL を、正規のリンクスキーム許可リストと照合する (isSafeLinkUrl)"
+      -> Rendering "エディタのカラーテーマを、レンダラーの DiagramTheme (dark / light) に対応付ける"
+      -> Localization "ビューア向けに VS Code の表示言語を解決し (resolveLocaleTag)、サーバーが見つからないときのメッセージを組み立てる (translate vscode.server.notFound)"
+
+      // ─── Usecases ────────────────────────────────────────────────────────────
+      usecase ActivateExtension {
+        label "拡張機能を有効化する"
+        description "krs / krs-style のドキュメントで: バンドル済みのサーバー (out/server.js、なければ開発ツリーの lsp ビルド) を選び、見つからなければ報告する。file スキームの krs と krs-style に対して LanguageClient を起動し、コマンドとウォッチャーを登録する。deactivate でクライアントを停止する"
+      }
+
+      usecase RegisterLanguages {
+        label "karasu の言語を登録する"
+        description "package.json の contributes: 言語 krs (.krs) と krs-style (.krs.style) を、言語設定、TextMate 文法、2 つのコマンド、エディタータイトルのプレビューボタンとともに登録する"
+      }
+
+      usecase OpenPreview {
+        label "プレビューパネルを開く"
+        description ".krs 上のコマンド karasu.openPreview: エディタの横に webview パネルを作る (または再利用する)。スクリプトは有効、ローカルリソースは out/webview に限定する。nonce 付きの CSP と、エントリのパス、テーマ、ロケールを開始値として、ページを 1 回だけ書き出す"
+      }
+
+      usecase FollowActiveEditor {
+        label "アクティブなエディタに追従する"
+        description "別の .krs に切り替えると setEntry を送る (同じファイルなら view を保ったまま更新する)。ただし、プレビューからのジャンプでファイルを開いている間は送らない"
+      }
+
+      usecase RefreshPreviewOnEdit {
+        label "編集時にプレビューを更新する"
+        description ".krs / .krs.style のバッファの編集とクローズ、およびファイルシステムウォッチャーによるディスク上の変更は、filesChanged として送られ、ビューアが再コンパイルする"
+      }
+
+      usecase HighlightNodeAtCursor {
+        label "カーソル位置のノードをハイライトする"
+        description ".krs での選択変更を 150 ms デバウンスし、カーソル位置のノードをサーバーに問い合わせて、highlight をビューアに送る"
+      }
+
+      usecase RevealNodeFromPreview {
+        label "プレビューからソースへジャンプする"
+        description "revealNode メッセージ: ファイルパスはファイル読み取りと同じ読み取りチェックを通らなければならない。そのファイルをプレビューの横で開く (またはフォーカスする)。ノードの範囲をサーバーに問い合わせて選択する"
+        facets trust_boundary
+      }
+
+      usecase HandleWebviewMessage {
+        label "webview のメッセージを処理する"
+        description "すべてのメッセージは、プロトコルのフィールドから再構築されるか、破棄される (parseWebviewMessage)。ready は entry と theme を再送したあとで、まとめたキューを吐き出す。fs、revealNode、openExternal は振り分けられる"
+        facets trust_boundary
+      }
+
+      usecase ReadHostFile {
+        label "ビューアのためにホストのファイルを読む"
+        description "fs readFile / exists: 単純な絶対パスのみ。.krs / .krs.style は実パスで判定して読む (開いているエディタのバッファがディスクより優先される)。それ以外のファイルの存在は、読み取り可能なルートの内側でのみ伝える"
+        facets trust_boundary
+
+        resource VsCodeExtension.WorkspaceKrs {
+          operations read:read
+        }
+      }
+
+      usecase ListHostDirectory {
+        label "ディレクトリ import のためにディレクトリを一覧する"
+        description "fs readDir: ワークスペースフォルダの内側 (加えて、外にあるエントリ自身のディレクトリ) のみ。字句上と実パスの両方で検査する"
+        facets trust_boundary
+
+        resource VsCodeExtension.WorkspaceKrs {
+          operations list:read
+        }
+      }
+
+      usecase ApplyPreviewWrite {
+        label "プレビューからの書き込みを適用する"
+        description "fs writeFile (例: ビューアから書かれる edge の向きやスタイルルール): 実パスで書き込み可能なルートの内側にある .krs / .krs.style が対象。変更のあった最小の範囲を、未保存の WorkspaceEdit として適用する。バッファがまだ base のテキストを保持している場合に限る。存在しないファイルは、上書きなしで作成する"
+        facets trust_boundary
+
+        resource VsCodeExtension.WorkspaceKrs {
+          operations edit:update, create:create
+        }
+      }
+
+      usecase OpenExternalLink {
+        label "外部リンクを開く"
+        description "openExternal メッセージ: http / https / mailto の URL だけが vscode.env.openExternal に届く"
+        facets trust_boundary
+      }
+
+      usecase SyncEditorTheme {
+        label "VS Code のテーマを karasu のテーマに対応付ける"
+        description "ライトとハイコントラストライトはライトの図をレンダリングし、それ以外はダーク。カラーテーマが変わると setTheme を送る"
+      }
+
+      usecase TidyStyle {
+        label "スタイルシートを整形する"
+        description ".krs.style 上のコマンド karasu.tidyStyle は editor.action.formatDocument を実行する。そのため、フォーマッターはサーバーだけに保たれる"
+      }
+
+      // ─── Entities ────────────────────────────────────────────────────────────
+      entity LanguageClientSession {
+        label "言語クライアントのセッション"
+        description "LanguageClient と、それが起動するサーバーの子プロセス (IPC)。deactivate で停止する"
+
+        LanguageClientSession -> LanguageIntelligence.NodeLocationRequest "送る"
+      }
+
+      entity PreviewPanel {
+        label "プレビューパネル"
+        description "唯一の webview パネル: エントリのパス、現在のテーマ、メッセージキュー、破棄の状態"
+
+        PreviewPanel -> Language.SourceFile "プレビューする (エントリ)"
+        PreviewPanel -> Preview.EmbeddedViewer "ホストする"
+        PreviewPanel -> WebviewPage "1 回だけ書き出す"
+        PreviewPanel -> PendingHostMessages "ready までバッファする"
+        PreviewPanel -> ReadableRoots "範囲を限られる"
+        PreviewPanel -> Styling.Theme "表示される"
+      }
+
+      entity WebviewPage {
+        label "webview のページ"
+        description "パネルごとに 1 回書き出す HTML: ネットワークを持たない nonce 付き CSP、ステージ済みの viewer.js / viewer.css、スクリプトで安全な JSON としての開始値"
+        facets trust_boundary
+
+        WebviewPage -> Localization.Locale "lang"
+      }
+
+      entity PendingHostMessages {
+        label "保留中のホストメッセージ"
+        description "ready より前に送られたホストからビューアへのメッセージ。種類ごとに 1 件にまとめる (filesChanged のパスは統合し、setEntry は refresh に優先し、fsResult は保つ)"
+
+        PendingHostMessages -> Preview.WebviewMessage "保持する"
+      }
+
+      entity HostFileRequest {
+        label "ホストのファイルリクエスト"
+        description "パース済みの fs メッセージ (readFile / readDir / exists / writeFile で、base と content を伴う)。そのパスは、checkRequestedPath と判定が済むまで汚染されたままとして扱う"
+        facets trust_boundary
+
+        HostFileRequest -> Preview.WebviewMessage "パース元"
+        HostFileRequest -> FileAccessDecision "判定する側"
+      }
+
+      entity FileAccessDecision {
+        label "ファイルアクセスの判定"
+        description "読み取りでは read (バッファのパスと実際のディスクのパス) / notFound / refused、書き込みでは write (存在するかどうかを含む) / refused"
+
+        FileAccessDecision -> ReadableRoots "照合する対象"
+      }
+
+      entity ReadableRoots {
+        label "読み取り可能なルート"
+        description "file スキームのワークスペースフォルダ。エントリがそのどれの外にもある場合は、エントリのディレクトリも加える。ディレクトリの一覧、モデルでないファイルの存在、書き込みの範囲を限る"
+      }
+
+      entity PreviewWrite {
+        label "プレビューからの書き込み"
+        description "base のテキストを新しい内容に変える最小の範囲 (サロゲートペアを壊さない)。元に戻せる WorkspaceEdit として適用する"
+
+        PreviewWrite -> Language.SourceFile "編集する"
+        PreviewWrite -> HostFileRequest "の内容を運ぶ"
+      }
+
+      entity ExtensionCommand {
+        label "拡張機能のコマンド"
+        description "karasu.openPreview と karasu.tidyStyle"
+      }
+
+      -> Styling "entity の関係"
+      -> Preview "entity の関係 3 本"
+    }
+  }
+
+  service KarasuNest {
+    label "karasu-nest"
+    description "Cloudflare Worker: 投稿された .krs モデルのギャラリー。Pages の app とは別にデプロイする"
+
+    domain Gallery {
+      label "Gallery"
+      description "共有された .krs モデルの投稿、秘匿化、保存、描画、OGP 画像、サンドボックス化されたビューアーページ、投稿者コンソール（公開の一覧はない）"
+
+      -> Identity "サインイン中の閲覧者を解決し、状態を変更するリクエストを保護する (currentViewer, sameOrigin, session cookie)。対象は投稿、オーナー向け表示、console。アカウント削除は Identity のアカウントとセッションの key space を消去する"
+      -> Language "取り込み時のパースゲート (Parser.parse) と、OGP カード用の最初の system の description"
+      -> Modeling "?format=svg と OGP 画像のために、1 つの view または全 view のバンドルをコンパイルする (compile / buildAllViewsSvg)"
+      -> Rendering "system view を 1200x630 の OGP フレームにレターボックスで収める (wrapSvgForOgpFrame)"
+      -> Preview "ビルド時: app/src/viewer からビルドしたギャラリービューアを配信し、その埋め込み契約 (<script id=\"krs-source\">) を埋める。ビルド時のステージングであり、コードの import はない"
+
+      // ─── Request pipeline (app.ts, router.ts, http.ts, request-body.ts, worker.ts) ───
+      usecase RouteRequest {
+        label "失敗境界を通してリクエストを振り分ける"
+        description "Workers の fetch エントリ: リテラルと :param によるルーティング (キャプチャが少ない方が優先、404 と Allow 付きの 405 を区別、HEAD は本文なしで GET にフォールバック)。単一の境界が、binding の欠落はその名前を示す 503 で、それ以外は固定コードの 500 で返す。ルートが指定しない限り、すべてのレスポンスは no-store"
+        facets trust_boundary
+      }
+
+      usecase ReportHealth {
+        label "稼働状況と設定済み binding を報告する (GET /healthz)"
+        description "GET /healthz: service、environment、および NEST_STORE、GitHub OAuth の id / secret、NEST_PUBLIC_ORIGIN、許可リストが設定されているかどうかを、真偽値のみで返し、値は返さない"
+        facets secret
+      }
+
+      // ─── Ingest ───
+      usecase SubmitModelApi {
+        label ".krs を投稿する (POST /api/submissions)"
+        description "POST /api/submissions: Origin が NEST_PUBLIC_ORIGIN と等しいこと、サインイン済みの閲覧者であること (そうでなければ 401)。JSON ボディは MAX_SUBMISSION_BYTES の 2 倍が上限 (宣言された長さとストリーム読み取りの両方)。title と krs を検証し、visibility は public|unlisted、アカウントの下に保存して、公開 id と /g/<id> の URL を付けて 201 を返す"
+        facets trust_boundary
+
+        resource NestStore.SubKeys {
+          operations put:create
+        }
+      }
+
+      usecase ValidateSubmission {
+        label "投稿を検証する"
+        description "validateSubmission: CRLF を LF に正規化、空でないこと、バイト数で 1MiB 以下、title は 1 から 120 文字、エラー診断なしでパースできること (compile ではなく Parser.parse。品質に関する指摘は投稿者のもの)、title と文書のどちらも認証情報の形をしていないこと。拒否は固定のコードと、規則と行を示すメッセージで返し、一致したテキストは含めない"
+        facets trust_boundary
+      }
+
+      usecase ScanForCredentials {
+        label "認証情報の形をした内容を拒否する"
+        description "redact() に対する assertStructureOnly: 正規表現の規則 (GitHub / AWS / Slack / Stripe / Google / Anthropic / OpenAI のキー、秘密鍵ブロック、JWT、bcrypt、basic auth、接続文字列のパスワード、代入されたシークレット)。プレースホルダーとシークレットキーは除外する。検出があれば StructureOnlyViolation を投げ、規則 id と長さだけを持つ。サーバー側の reverse を廃止した後に残る、唯一の取り込み時スキャン"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/docs/adr/2578-nest-retires-server-side-reverse.md" "ADR-2578"
+      }
+
+      // ─── Public face (/g/:id) ───
+      usecase ViewSubmissionPage {
+        label "ギャラリービューアで投稿を表示する (GET /g/:id)"
+        description "GET /g/:id: <account>-<slug> をパースし、投稿を読む。unlisted の投稿はオーナー以外には、存在しない投稿と同じ 404 で隠す。ビューアのテンプレートは ASSETS 経由で読む (ステージされていなければ 503)。title / ヘッダー / エスケープ済みの埋め込みソースを埋め、public の投稿には OGP meta も加える。CSP は sandbox allow-scripts allow-downloads allow-popups; connect-src 'none' (allow-same-origin なし) で配信する。public max-age=600 は、オーナー以外が見る public の投稿にだけ付ける"
+        facets trust_boundary, nest_personal_data
+        link "https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-2993-third-party-content-runs-outside-session-origin.md" "TPL-2993"
+
+        resource NestStore.SubKeys {
+          operations get:read
+        }
+
+        resource NestStore.AcctKeys {
+          operations get:read
+        }
+
+        resource NestAssets.ViewerBundle {
+          operations fetch:read
+        }
+      }
+
+      usecase DownloadSubmissionSource {
+        label ".krs ソースをダウンロードする (GET /g/:id?format=krs)"
+        description "GET /g/:id?format=krs: 保存された文書を text/plain の inline <id>.krs として返す。可視性の規則はページと同じ"
+        facets trust_boundary
+
+        resource NestStore.SubKeys {
+          operations get:read
+        }
+      }
+
+      usecase RenderSubmissionSvg {
+        label "投稿を SVG としてレンダリングする (GET /g/:id?format=svg)"
+        description "GET /g/:id?format=svg&view=system|deploy|org&theme=&displayMode=: 1 つの view をコンパイルするか、全 view をまとめる。不正な view は 400、エラーのある文書またはレンダラーの例外は 422。エラーはキャッシュしない"
+        facets trust_boundary
+
+        resource NestStore.SubKeys {
+          operations get:read
+        }
+      }
+
+      usecase ServeOgImage {
+        label "public な投稿の OGP 画像を配信する (GET /g/:id/og.png)"
+        description "GET /g/:id/og.png: 毎回キャッシュより先に投稿を読む (unlisted または存在しない場合は、オーナーでも 404)。Cache API を id + updatedAt + レンダリングバージョンで引き、なければ system view をレンダリングして 1200x630 にレターボックスし、ASSETS にステージした og-fonts (isolate ごとにキャッシュ) を使って resvg-wasm でラスタライズする。レスポンス経路の外で、エッジキャッシュに 1 日分入れる。セッションは読まない"
+        facets trust_boundary
+        link "https://github.com/kompiro/karasu/blob/main/docs/adr/2995-gallery-ogp-image-edge-cache.md" "ADR-2995"
+
+        resource NestStore.SubKeys {
+          operations get:read
+        }
+
+        resource NestAssets.ViewerBundle {
+          operations fetch:read
+        }
+      }
+
+      // ─── Console (/console, same-origin HTML forms, no client script) ───
+      usecase ShowConsole {
+        label "自分の投稿を一覧する (GET /console)"
+        description "GET /console: セッションなしの GET は /auth/login にリダイレクトし、POST は 401 を返す。アカウントが所有するすべての投稿を新しい順に並べ、投稿フォームとアカウント削除へのリンクを添える"
+        facets nest_personal_data
+
+        resource NestStore.SubKeys {
+          operations list:read, get:read
+        }
+      }
+
+      usecase SubmitModelConsole {
+        label "console のフォームから .krs を投稿する (POST /console/submit)"
+        description "POST /console/submit: Origin チェック、サインイン済みの閲覧者、フォームボディは MAX_SUBMISSION_BYTES の 4 倍が上限、検証は API と同じ。拒否された場合は、フォームの上に理由を表示し、入力したテキストを残したままページを再描画する"
+        facets trust_boundary
+
+        resource NestStore.SubKeys {
+          operations put:create
+        }
+      }
+
+      usecase ShowConsoleSubmission {
+        label "1 件の投稿を管理する (GET /console/s/:id)"
+        description "GET /console/s/:id: id からキーを再導出し、そのアカウント部分をセッションと比較してオーナーかどうかを判定する。他人のもの、削除済み、存在しない id には、同じ 404 ページを返す"
+        facets trust_boundary
+
+        resource NestStore.SubKeys {
+          operations get:read
+        }
+      }
+
+      usecase ChangeVisibility {
+        label "投稿を公開または非公開 (unlisted) にする (POST /console/s/:id/visibility)"
+        description "POST /console/s/:id/visibility: Origin チェック、オーナーのみ、visibility は public|unlisted。元に戻せる取り下げとして、削除より先に公開停止を提示する"
+        facets trust_boundary
+
+        resource NestStore.SubKeys {
+          operations get:read, put:update
+        }
+      }
+
+      usecase ReplaceSubmission {
+        label "投稿の文書を置き換える (POST /console/s/:id/replace)"
+        description "POST /console/s/:id/replace: Origin チェック、オーナーのみ、検証は取り込み時と同じ。同じ id の下で新しい title / krs / description に差し替え、submittedAt は保つ。読んでから書く方式で compare-and-set はない (並行した削除を取り消してしまうことがある)"
+        facets trust_boundary
+
+        resource NestStore.SubKeys {
+          operations get:read, put:update
+        }
+      }
+
+      usecase ConfirmDeleteSubmission {
+        label "投稿の削除を確認する (GET /console/s/:id/delete)"
+        description "GET /console/s/:id/delete: 取り消せないことを伝え、代わりに非公開 (unlisted) にする方法を案内する"
+
+        resource NestStore.SubKeys {
+          operations get:read
+        }
+      }
+
+      usecase DeleteSubmission {
+        label "投稿を削除する (POST /console/s/:id/delete)"
+        description "POST /console/s/:id/delete: Origin チェック、オーナーのみ、正確なキーを削除する"
+        facets trust_boundary
+
+        resource NestStore.SubKeys {
+          operations get:read, delete:delete
+        }
+      }
+
+      usecase ConfirmDeleteAccount {
+        label "アカウントの削除を確認する (GET /console/account/delete)"
+        description "GET /console/account/delete: 何件のモデル、アカウントレコード、開いているすべてのセッションが消えるかを表示する"
+        facets nest_personal_data
+
+        resource NestStore.SubKeys {
+          operations list:read, get:read
+        }
+      }
+
+      usecase DeleteAccount {
+        label "アカウントとそれが所有するすべてを削除する (POST /console/account/delete)"
+        description "POST /console/account/delete: Origin チェックの後、GalleryStore.purgeAccount が登録済みのすべての key space を順に処理する (まずセッション。途中で止まった消去でも、動作できるものが残らないようにするため。次に投稿、最後にアカウントレコードを正確なキーで。acct/v1/42 は acct/v1/420 の接頭辞になるため)。そしてセッション cookie を消す"
+        facets trust_boundary, nest_personal_data
+        link "https://github.com/kompiro/karasu/blob/main/docs/policy/nest-data-handling.md" "karasu-nest data handling"
+
+        resource NestStore.SessKeys {
+          operations list:read, delete:delete
+        }
+
+        resource NestStore.SubKeys {
+          operations list:read, delete:delete
+        }
+
+        resource NestStore.AcctKeys {
+          operations get:read, delete:delete
+        }
+      }
+
+      // ─── Entities ───
+      entity Submission {
+        label "投稿"
+        description "title、任意の最初の system の description、visibility (public | unlisted。古いレコードは unlisted として読む)、タイムスタンプを持つ、投稿された .krs。TTL はなく、作者が削除するまで保持される"
+        table NestStore.SubKeys
+        facets trust_boundary, nest_personal_data
+
+        Submission -> Identity.Account "投稿者 (キーは sub/v1/<account>/<slug>)"
+        Submission -> Language.SourceFile "文書をインラインで保持する"
+      }
+
+      entity SubmissionId {
+        label "公開投稿 id"
+        description "<account>-<slug>: GitHub の数値 id に、12 文字の Crockford base32 のスラッグが続く。キーはこれから導かれ、インデックスは要らない。capability ではない: unlisted は、推測しにくいことではなくセッションによって伏せられる"
+        facets trust_boundary, nest_personal_data
+
+        SubmissionId -> Submission "指し示す"
+      }
+
+      entity SubmissionRejection {
+        label "投稿の拒否"
+        description "empty | too_large | invalid_title | does_not_parse | credential_shaped。メッセージは一致したテキストを決して繰り返さない"
+
+        SubmissionRejection -> Submission "拒否する"
+        SubmissionRejection -> CredentialFinding "報告する"
+      }
+
+      entity RedactionRule {
+        label "マスキング規則"
+        description "シークレットのグループと除外を持つ、認証情報の形をしたパターン"
+      }
+
+      entity CredentialFinding {
+        label "認証情報の検出結果"
+        description "規則 id、場所、シークレットの長さ。シークレット自体は含めない"
+
+        CredentialFinding -> RedactionRule "一致させる規則"
+      }
+
+      entity GalleryKeySpace {
+        label "ギャラリーの key space"
+        description "GALLERY_KEY_SPACES: KV の接頭辞を閉じた形で登録したもの (acct/v1 は content、sub/v1 は content、sess/v1 は credential)。キービルダー、put のオプション (保持期間による TTL)、消去はこれに対して型付けされる"
+      }
+
+      entity AccountPurgeResult {
+        label "アカウント消去の結果"
+        description "key space ごとに削除したキーの数"
+
+        AccountPurgeResult -> Identity.Account "消去した"
+        AccountPurgeResult -> GalleryKeySpace "ごとに数える"
+      }
+
+      entity ViewerPage {
+        label "ギャラリービューアのページ"
+        description "ステージ済みの viewer.html に、<title>、<!--GALLERY_HEADER-->、<!--KRS_SOURCE--> をそれぞれちょうど 1 回ずつ埋めたもの。すべてエスケープ済み"
+
+        ViewerPage -> Submission "埋め込む"
+        ViewerPage -> ViewerTemplate "埋める元"
+        ViewerPage -> OgpCard "head に載せる (public のみ)"
+      }
+
+      entity ViewerTemplate {
+        label "ビューアのテンプレート"
+        description "app の build:viewer がビルドし、viewer-assets にステージした viewer.html。ASSETS 経由でのみ読み、単独のページとしては配信しない"
+
+        ViewerTemplate -> Preview.EmbeddedViewer "ビルド元"
+      }
+
+      entity OgpCard {
+        label "OGP カード"
+        description "public な投稿の og:* と twitter:* の meta: title、description または 'Architecture model by <login>'、正規 URL、updatedAt でバージョン付けした画像 URL"
+
+        OgpCard -> Submission "説明する"
+        OgpCard -> Identity.Account "投稿者を示す"
+      }
+
+      entity OgImage {
+        label "OGP 画像"
+        description "system view の 1200x630 の PNG。エッジキャッシュにだけ 1 日保持し、id + updatedAt + レンダリングバージョンをキーにする"
+
+        OgImage -> Submission "描く"
+        OgImage -> Rendering.Canvas "レターボックスした system view からラスタライズする"
+      }
+
+      entity RenderedSubmission {
+        label "レンダリング済みの投稿"
+        description "{status, contentType, body}: SVG、または 400 / 422 のテキスト"
+
+        RenderedSubmission -> Submission "レンダリングする"
+        RenderedSubmission -> Modeling.CompileResult "包む"
+      }
+    }
+
+    domain Identity @draft {
+      label "Identity"
+      description "GitHub OAuth のサインイン、許可リスト、セッション、アカウント。境界は未解決: 詳細調査は Gallery への統合を勧めている（KV の namespace が 1 つで、acct / sess / sub に対する GalleryStore のファサードが 1 つ、相互にインポートし、アカウント削除は Gallery のコンソールのルートである）。これに対して、独自の語彙、GitHub への依存、シークレットがある"
+
+      -> Gallery "サインインと認証は、ギャラリーのストアファサードとキーレジストリを通る (GalleryStore.authenticate、store/gallery-keys.ts のビルダーと newSessionId)"
+
+      usecase StartSignIn {
+        label "GitHub サインインを開始する (GET /auth/login)"
+        description "GET /auth/login: OAuth の client id / secret、NEST_PUBLIC_ORIGIN、読み取れる許可リストを必須とする (そうでなければ binding 名を示す 503)。160 ビットの state を生成し、__Host-nest_oauth_state cookie (10 分) として設定して、redirect_uri を <origin>/auth/callback、scope を明示的に空にして GitHub の authorize URL へリダイレクトする"
+        facets secret
+      }
+
+      usecase CompleteSignIn {
+        label "GitHub サインインを完了する (GET /auth/callback)"
+        description "GET /auth/callback: double-submit による state チェック (欠落は不一致として扱う)、access_denied は辞退として読む、client secret で code を交換し、ユーザーの数値 id と login を取得する (プロバイダーの文言は決して返さない)。許可リストにない id は、何も書き込む前に 403 で拒否する。アカウントを upsert し (firstSeenAt は保つ)、セッションを発行して __Host-nest_session cookie を設定する。どの結果でも state cookie は消す"
+        facets trust_boundary, secret, nest_personal_data
+        link "https://github.com/kompiro/karasu/blob/main/docs/policy/nest-privacy.md" "karasu-nest privacy policy"
+
+        resource NestStore.AcctKeys {
+          operations get:read, put:create,update
+        }
+
+        resource NestStore.SessKeys {
+          operations put:create
+        }
+      }
+
+      usecase SignOut {
+        label "サインアウトする (POST /auth/logout)"
+        description "POST /auth/logout: Origin が NEST_PUBLIC_ORIGIN と等しいこと。cookie のセッションを失効させ (セッションより長く残る失効マーカーを書いてからレコードを削除する。セッションがなければマーカーは書かない)、cookie を消す"
+        facets trust_boundary, secret
+
+        resource NestStore.SessKeys {
+          operations get:read, put:create, delete:delete
+        }
+      }
+
+      usecase ResolveViewer {
+        label "サインイン中の閲覧者を解決する"
+        description "currentViewer + GalleryStore.authenticate: cookie から <account>:<session> をパースし、セッションを読む (90 日の絶対上限を過ぎた場合、失効済みの場合、アカウントレコードが消えている場合は拒否)。アカウントを読み、30 日のアイドルウィンドウを 1 日に最大 1 回だけスライドさせる (await され、reject しない)。許可リストから外れたアカウントはサインアウト状態として扱う。期限切れ、失効、偽造はすべて「サインインしていない」と読む"
+        facets trust_boundary, secret, nest_personal_data
+
+        resource NestStore.SessKeys {
+          operations get:read, put:update, delete:delete
+        }
+
+        resource NestStore.AcctKeys {
+          operations get:read
+        }
+      }
+
+      usecase GuardStateChangingRequest {
+        label "オリジンをまたぐ状態変更を拒否する"
+        description "sameOrigin: 状態を変更するリクエストは、NEST_PUBLIC_ORIGIN と等しい Origin を持たなければならない (欠落は拒否)。SameSite=Lax cookie に続く 2 層目の CSRF 対策で、サインアウト、投稿 API、console のすべての POST が使う"
+        facets trust_boundary
+      }
+
+      usecase CheckSignInAllowlist {
+        label "サインインの許可リストを確認する"
+        description "NEST_SIGN_IN_ALLOWLIST: カンマまたは空白で区切った GitHub の数値 id。未設定、空、または整数でない項目があれば、未設定として安全側に倒す (サインイン時は 503、解決時はサインアウト状態)。#2691 の法務レビューまでは運営者のみ"
+        facets nest_personal_data
+      }
+
+      entity Account {
+        label "アカウント"
+        description "acct/v1/<account>: GitHub の数値 id、サインインのたびに更新するキャッシュ済み表示名としての login、初回 / 最終の確認時刻。TTL はなく、アカウントとともにのみ削除される"
+        table NestStore.AcctKeys
+        facets nest_personal_data
+
+        Account -> GitHubUser "数値 id で識別される"
+      }
+
+      entity Session {
+        label "セッション"
+        description "sess/v1/<account>/<session>: 発行 / 更新のタイムスタンプ。30 日のスライディングなアイドルウィンドウを KV の TTL として持ち、90 日の絶対上限は読み取り時に確認する。160 ビットの id は capability"
+        table NestStore.SessKeys
+        facets secret, nest_personal_data
+
+        Session -> Account "保持される"
+      }
+
+      entity SessionRevocation {
+        label "セッション失効マーカー"
+        description "sess/v1/<account>/<session>/revoked。絶対的な有効期間のあいだ保持し、遅れて届いた更新がサインアウト済みのセッションを復活させないようにする"
+        table NestStore.SessKeys
+
+        SessionRevocation -> Session "失効させる"
+      }
+
+      entity SessionCookie {
+        label "セッション cookie"
+        description "__Host-nest_session = <account>:<session>。HttpOnly、Secure、SameSite=Lax、Path=/、Max-Age は絶対上限"
+        facets secret, nest_personal_data
+
+        SessionCookie -> Session "指名する"
+      }
+
+      entity OAuthState {
+        label "OAuth state"
+        description "__Host-nest_oauth_state の double-submit 値。10 分間有効で、1 回限り"
+        facets secret
+      }
+
+      entity OAuthClientCredentials {
+        label "OAuth クライアント認証情報"
+        description "GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET。wrangler secret put で設定し、リポジトリには決して置かない"
+        facets secret
+      }
+
+      entity GitHubUser {
+        label "GitHub ユーザー"
+        description "scope なしのトークンに対して GET /user が返すもの: 数値 id と login だけで、ほかには何もない"
+        facets nest_personal_data
+      }
+
+      entity SignInAllowlist {
+        label "サインインの許可リスト"
+        description "サインインを許可する GitHub の数値 id。wrangler.toml の [vars] から読む"
+        facets nest_personal_data
+
+        SignInAllowlist -> GitHubUser "許可する"
+      }
+
+      entity Viewer {
+        label "閲覧者"
+        description "1 回のリクエストについて解決された、サインイン中のアカウントとそのセッション"
+
+        Viewer -> Account "である"
+        Viewer -> Session "認証される"
+      }
+    }
+  }
+
+  service I18nLib {
+    label "@karasu-tools/i18n"
+    description "プライベートなワークスペースパッケージ。CLI、VS Code 拡張、app に同梱され、公開はされない"
+
+    domain Localization {
+      label "Localization"
+      description "診断、警告、CLI、VS Code、初回起動のテキスト向けの、ロケールの検出とメッセージカタログ（en / ja）"
+
+      -> Language "renderDiagnostic は、core の types/ast.ts で宣言された Diagnostic ユニオン（code + params）に対して switch する"
+      -> Modeling "renderWarning は Warning を FormattedWarning に変換する（どちらも core の types/warnings.ts で宣言）"
+      -> Rendering "app の useEmptyStateLabels は、レンダラーが空の view の SVG に埋め込む EmptyStateLabels を埋める"
+      -> Styling "app の useAnnotationBadgeLabels は、@deprecated / @draft のバッジ用に AnnotationBadgeLabels（core の builtins/default-style.ts）を埋める"
+
+      usecase ResolveLocaleTag {
+        label "言語タグをロケールに正規化する"
+        description "resolveLocaleTag: BCP-47、POSIX（ja_JP.UTF-8、ja@cjknarrow）、Windows（Japanese_Japan.932）のタグを、プライマリサブタグ全体で en | ja に変換する（ADR-2535）。日本語判定ルールの唯一の持ち主で、すべての利用側がここに委ねる"
+      }
+
+      usecase ResolveBrowserLocale {
+        label "app のロケールを解決する"
+        description "App の resolveLocale: localStorage の karasu-locale、次に resolveLocaleTag を通した navigator.language、最後に en（ADR-34）"
+
+        resource WebApp.LocalePref {
+          operations get:read
+        }
+      }
+
+      usecase SetLocale {
+        label "app のロケールを切り替える"
+        description "LocaleProvider の setLocale: localStorage の karasu-locale に保存し（storage の失敗は無視する）、useTranslation を使うすべての利用側を再描画する"
+
+        resource WebApp.LocalePref {
+          operations set:update
+        }
+      }
+
+      usecase TranslateKey {
+        label "メッセージキーを翻訳する"
+        description "translate(locale, key, params): ロケールのカタログからキーを引き、なければ en にフォールバックし、パラメータ化されたエントリは params で呼び出す。引数の数はキーごとに型で検査される"
+      }
+
+      usecase BindTranslator {
+        label "翻訳関数をロケールに束縛する"
+        description "lsp / cli / vscode 向けの bindTranslate(locale)。React 向けには useTranslation() が { t, locale, setLocale } を返し、ロケールが変わったときだけ t を束縛し直す"
+      }
+
+      usecase RenderDiagnostic {
+        label "診断を描画する"
+        description "renderDiagnostic(d, t): 84 個の診断コードを網羅する switch でローカライズ済みメッセージにする。generic-text はそのテキストをそのまま通す"
+      }
+
+      usecase RenderWarning {
+        label "警告を描画する"
+        description "renderWarning(w, t): 40 種の警告を網羅する switch で FormattedWarning（メッセージ + 詳細）にする"
+      }
+
+      usecase ProvideDiagnosticFormatter {
+        label "app で診断を整形する"
+        description "useFormattedDiagnostic: 現在の UI ロケールに束縛した renderDiagnostic"
+      }
+
+      usecase ProvideWarningFormatter {
+        label "app で警告を整形する"
+        description "useFormattedWarning: 現在の UI ロケールに束縛した renderWarning"
+      }
+
+      usecase ProvideEmptyStateLabels {
+        label "空の view のラベルをローカライズする"
+        description "useEmptyStateLabels: compileProject に渡す 11 個の emptyState.* 文字列。core のレンダラーがこれを SVG に埋め込む。LocaleProvider の外では en"
+      }
+
+      usecase ProvideAnnotationBadgeLabels {
+        label "アノテーションバッジをローカライズする"
+        description "useAnnotationBadgeLabels: @deprecated / @new / @experimental / @draft / @planned / 移行先 の 6 個の badge.* 文字列"
+      }
+
+      usecase ProvideFirstRunText {
+        label "初回起動のテキストを提供する"
+        description "カタログの部品 first-run.ts: ウェルカム画面、ガイドツアー、各ステップ、payroll / shop サンプルの説明文（72 キー）。en / ja に展開される"
+      }
+
+      usecase ProvideVsCodeHostText {
+        label "VS Code ホストのテキストを提供する"
+        description "カタログの部品 vscode.ts: 拡張ホストが webview の外で表示するメッセージ（vscode.server.notFound）"
+      }
+
+      usecase FormatValueRange {
+        label "数値の範囲を整形する"
+        description "formatRange(min, max): [a, b] / >= a / <= b。スタイル値の警告メッセージが使う、カタログ内部のヘルパーで、エクスポートはされない"
+      }
+
+      entity Locale {
+        label "ロケール"
+        description "en | ja。ツールの出力の既定は英語"
+      }
+
+      entity LocaleTag {
+        label "生の言語タグ"
+        description "ホストが報告するもの: navigator.language、LSP の initialize のロケール、LC_ALL > LC_MESSAGES > LANG、vscode.env.language"
+      }
+
+      entity LocalePreference {
+        label "保存されたロケール設定"
+        description "app の localStorage にある karasu-locale の値。有効な Locale でなければ無視される"
+
+        LocalePreference -> Locale "選ぶ"
+      }
+
+      entity MessageCatalog {
+        label "メッセージカタログ"
+        description "ロケールごとの翻訳マップ（en は完全、ja は Partial で en にフォールバックする）。en と ja のキーの順序は一致していなければならない"
+
+        MessageCatalog -> Locale "対象"
+        MessageCatalog -> MessageKey "定義する"
+        MessageCatalog -> CatalogPart "展開する"
+      }
+
+      entity MessageKey {
+        label "メッセージキー"
+        description "<feature>.<sub-feature>.<element>.<state> の形で、最大 4 セグメント。値は文字列、またはパラメータ化された (params) => string"
+      }
+
+      entity CatalogPart {
+        label "カタログの部品"
+        description "行数の予算のため types.ts / en.ts / ja.ts の外に置いたセクション: first-run と vscode"
+
+        CatalogPart -> MessageKey "提供する"
+      }
+
+      entity Translator {
+        label "翻訳関数（TranslateFn）"
+        description "1 つのロケールに束縛した translate。renderDiagnostic / renderWarning が受け取るもの"
+
+        Translator -> Locale "束縛先"
+        Translator -> MessageCatalog "引く"
+      }
+
+      entity LocalizedDiagnostic {
+        label "ローカライズ済みの診断メッセージ"
+
+        LocalizedDiagnostic -> Language.Diagnostic "描画する"
+        LocalizedDiagnostic -> MessageKey "文言を決める"
+      }
+
+      entity LocalizedWarning {
+        label "ローカライズ済みの警告（FormattedWarning）"
+        description "メッセージ + 詳細。FormattedWarning 型自体は core の types/warnings.ts で宣言されている"
+
+        LocalizedWarning -> Modeling.Warning "描画する"
+        LocalizedWarning -> MessageKey "文言を決める"
+      }
+    }
+  }
+
+  service PublicWeb [external] {
+    label "公開ウェブ（任意の http(s) URL）"
+    description "SSRF ガードの背後にある、karasu serve の /render?src= が取得する対象"
+  }
+
+  service GitHub [external] {
+    label "GitHub"
+    description "karasu-nest のサインイン用の OAuth プロバイダー。また、リポジトリの permalink とギャラリーの例のための raw.githubusercontent.com"
+  }
+
+  database NestStore {
+    label "NEST_STORE (KV)"
+    description "アカウント、セッション、投稿のための 1 つの KV namespace。キーのプレフィックスで分ける"
+
+    table AcctKeys {
+      label "acct/*"
+    }
+
+    table SessKeys {
+      label "sess/*"
+    }
+
+    table SubKeys {
+      label "sub/*"
+    }
+  }
+
+  storage NestAssets {
+    label "karasu-nest の静的アセット（ASSETS）"
+
+    bucket ViewerBundle {
+      label "viewer-assets"
+    }
+  }
+
+  storage PagesAssets {
+    label "Pages の静的アセット（ASSETS）"
+
+    bucket Fonts {
+      label "/fonts"
+    }
+  }
+
+  boundary NpmPublished {
+    label "npm に公開"
+    description "private: true のない package.json（@karasu-tools/core、karasu、karasu-skills）"
+    contains CoreLib
+    contains KarasuCli
+    contains AgentSkills
+  }
+
+  boundary CloudflareEdge {
+    label "Cloudflare にデプロイ"
+    description "wrangler.toml がある: Pages プロジェクト（SPA + Functions）と karasu-nest の Worker。別々にデプロイする"
+    contains KarasuApp
+    contains WebApp
+    contains KarasuNest
+  }
+
+  boundary VsixBundle {
+    label ".vsix に同梱"
+    description "VS Code 拡張のパッケージに束ねられる（プライベートなパッケージ。Marketplace のみ）"
+    contains VsCodeHost
+    contains LanguageServer
+    contains VsCodeExtension
+  }
+
+  Author -> WebApp "編集とプレビュー"
+  Author -> VsCodeExtension "編集とプレビュー"
+  Author -> CliTool "render / check"
+  CodingAgent -> CliTool "作成、check、リバース"
+  CodingAgent -> AgentSkills "スキルに従う"
+  Reader -> WebApp "共有リンクを開く"
+  Reader -> KarasuNest "ギャラリーを見る"
+  AgentSkills -> CliTool "呼び出す"
+  KarasuNest -> GitHub "OAuth サインイン"
+  KarasuApp -> GitHub "raw の .krs を取得"
+  KarasuCli -> PublicWeb "?src= を描画"
+}
+
+deploy production {
+  label "本番"
+
+  assets "karasu-app" {
+    runtime "Cloudflare Pages"
+    realizes WebApp
+  }
+
+  function "karasu-pages-functions" {
+    runtime "Cloudflare Pages Functions"
+    realizes KarasuApp
+  }
+
+  function "karasu-nest" {
+    runtime "cloudflare-workers"
+    realizes KarasuNest
+  }
+
+  store NestStoreStore {
+    type "Cloudflare KV"
+    realizes NestStore
+  }
+
+  artifact "karasu (npm)" {
+    runtime "Node.js 22"
+    type "npm package"
+    realizes KarasuCli
+    realizes I18nLib
+  }
+
+  artifact "@karasu-tools/core (npm)" {
+    type "npm package"
+    realizes CoreLib
+  }
+
+  artifact "karasu.vsix" {
+    runtime "VS Code extension host"
+    type "VS Code extension"
+    realizes VsCodeHost
+    realizes LanguageServer
+    realizes I18nLib
+  }
+
+  artifact "karasu-skills (npm)" {
+    type "npm package / Claude Code plugin"
+    realizes AgentSkills
+  }
+
+  assets "docs-site" {
+    runtime "GitHub Pages"
+    realizes DocsSite
+  }
+}
