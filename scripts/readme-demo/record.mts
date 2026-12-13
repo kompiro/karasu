@@ -205,13 +205,19 @@ async function canvasBox(): Promise<Box> {
 }
 
 /** The top of the caption card, measured from the bottom of the viewport. */
-const CAPTION_TOP = 128;
+const CAPTION_TOP = 148;
 
 /** The part of the canvas the caption leaves free. The diagrams are fitted into it. */
 async function stageBox(): Promise<Box> {
   const box = await canvasBox();
   if (!captionsOn) return box;
   return { ...box, height: Math.min(box.height, H - CAPTION_TOP - box.y) };
+}
+
+/** A point on the stage's vertical centre line, `fy` of the way down it. */
+async function stagePoint(fy = 0.5) {
+  const box = await stageBox();
+  return { x: box.x + box.width / 2, y: box.y + box.height * fy };
 }
 
 /** Current zoom scale and the screen rect covering every drawn node. */
@@ -241,12 +247,12 @@ function measure() {
   });
 }
 
-/** Wheel-zooms toward an absolute scale. Each wheel step is x1.1 or x0.9 around the pointer, here the stage centre. */
-async function zoomTo(target: number, delay = 0) {
-  const box = await stageBox();
+/** Wheel-zooms toward an absolute scale. Each wheel step is x1.1 or x0.9 around the pointer, here `stagePoint(fy)`. */
+async function zoomTo(target: number, delay = 0, fy = 0.5) {
+  const at = await stagePoint(fy);
   const { scale } = await measure();
   const steps = Math.round(Math.log(target / scale) / Math.log(1.1));
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: delay ? 8 : 1 });
+  await page.mouse.move(at.x, at.y, { steps: delay ? 8 : 1 });
   for (let i = 0; i < Math.abs(steps); i++) {
     await page.mouse.wheel(0, steps > 0 ? -100 : 100);
     if (delay) await page.waitForTimeout(delay);
@@ -254,17 +260,18 @@ async function zoomTo(target: number, delay = 0) {
   await page.waitForTimeout(100);
 }
 
-/** Drags the canvas so that screen point (x, y) lands on the stage centre. */
-async function panToCentre(x: number, y: number, steps = 6) {
+/** Drags the canvas so that screen point (x, y) lands on `stagePoint(fy)`. */
+async function panToStage(x: number, y: number, steps = 6, fy = 0.5) {
   const box = await canvasBox();
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
-  const stage = await stageBox();
-  let dx = stage.x + stage.width / 2 - x;
-  let dy = stage.y + stage.height / 2 - y;
+  const to = await stagePoint(fy);
+  let dx = to.x - x;
+  let dy = to.y - y;
   // The pointer has to stay inside the canvas for the whole drag, because onMouseLeave
-  // ends a pan. So drag symmetrically around the centre, in pieces of at most 70%.
-  while (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+  // ends a pan. So drag symmetrically around the centre, in pieces of at most 70%. The app
+  // takes a drag of 3px or less as a click, so a remainder that small is left alone.
+  while (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
     const k = Math.min(
       1,
       (box.width * 0.7) / Math.abs(dx || 1),
@@ -302,17 +309,20 @@ async function settle(expectId?: string) {
   }
 }
 
-/** Fits the nodes of the current view into the stage with a margin, which the app's own fit does not leave. */
+/**
+ * Fits the nodes of the current view into the stage with a margin, which the app's own fit does
+ * not leave. `maxScale` is relative to that fit: the app draws it at scale 1 (#4069).
+ */
 async function fit(margin = 0.9, maxScale = 1.4) {
   const box = await stageBox();
   for (let pass = 0; pass < 2; pass++) {
     const r = await measure();
-    const natural = { w: r.w / r.scale, h: r.h / r.scale };
+    const atOne = { w: r.w / r.scale, h: r.h / r.scale };
     await zoomTo(
-      Math.min(maxScale, (box.width * margin) / natural.w, (box.height * margin) / natural.h),
+      Math.min(maxScale, (box.width * margin) / atOne.w, (box.height * margin) / atOne.h),
     );
     const a = await measure();
-    await panToCentre(a.cx, a.cy);
+    await panToStage(a.cx, a.cy);
   }
 }
 
@@ -462,9 +472,11 @@ await drill(SCENE.firstDomain, SCENE.zoomUsecase);
 await page.waitForTimeout(1200);
 {
   const target = await nodeCenter(SCENE.zoomUsecase);
-  await panToCentre(target.x, target.y, 16);
+  // Above the centre, so that the storage the use case writes to, drawn below it, stays in view.
+  const fy = 0.3;
+  await panToStage(target.x, target.y, 16, fy);
   const { scale } = await measure();
-  await zoomTo(Math.max(scale * 2.4, 1.1), 60);
+  await zoomTo(scale * 2, 60, fy);
   await page.waitForTimeout(1700);
 }
 

@@ -1,5 +1,4 @@
 // karasu reversed into itself (reverse-architecture skill, 2026-11-14).
-// Skeleton: system / service / domain scaffold, physical spine, facet vocabulary.
 facet trust_boundary {
   label "Trust boundary input"
   description "Receives a value from outside the process (HTTP request, CLI argument, VS Code message, pasted or imported file, fetched URL) and must validate or canonicalize it before building a path, URL or markup from it"
@@ -364,7 +363,6 @@ system Karasu {
         OpenableExample -> ExampleProject "opens"
       }
 
-      // moved from ModelEditing (seam verdict)
       usecase ApplyKrsPatch {
         label "Apply a structural patch to .krs text"
         description "Core entry point (@karasu-tools/core applyKrsPatch): append / replace / remove / insert-child on a source string by node id, searching logical, deploy and org trees; returns the new source or an error (not found, ambiguous across diagram types, missing content)."
@@ -670,7 +668,6 @@ system Karasu {
       -> Rendering "renders the extracted slice (system / deploy / org / drill-down / bundle), legend usage, facet overlay and overview"
       -> ModelAnalysis "lazy team dependencies on the org compile result"
 
-      // moved from ModelAnalysis (seam verdict)
       usecase DiffSystemView {
         label "Diff two models on the system view"
         description "compileSystemDiff(): resolve before / after entries with one ImportResolver each, extract the same view path on both sides, union the slices, resolve styles against builtin + before + after sheets (cyclic tag off), render with data-diff-state and inject the diff stylesheet"
@@ -1422,7 +1419,7 @@ system Karasu {
 
     domain ModelAnalysis {
       label "Model analysis"
-      description "Reports over a compiled model for people and harnesses: coverage, CRUD matrix, team dependencies. Seam resolved (was @draft): kept as its own context, view diff moved to Modeling, subtree to CommandLine"
+      description "Reports over a compiled model for people and harnesses: coverage, CRUD matrix, team dependencies"
 
       // ─── View diff (core/src/diff, core/src/compile/compile-diff.ts) ─────────
       // ─── Coverage (core/src/view/coverage-extract.ts, cli/src/coverage.ts) ──
@@ -1616,7 +1613,7 @@ system Karasu {
 
     domain CommandLine {
       label "Command line"
-      description "Command surface (render, check, coverage, translate, serve, skill, capabilities, append / insert / remove / apply, subtree …), deprecations and diagnostic output. Absorbed the folded ModelEditing commands"
+      description "Command surface (render, check, coverage, translate, serve, skill, capabilities, append / insert / remove / apply, subtree …), deprecations and diagnostic output"
 
       -> Modeling "compile a project from disk (compileProject / buildAllViewsSvgProject) and the single-file compile behind serve's /render"
       -> Rendering "draw.io export (buildDrawioProject) and the CRUD matrix SVG (renderMatrixAsSvg)"
@@ -1973,7 +1970,6 @@ system Karasu {
         InstalledSkill -> SkillPackage "copied from"
       }
 
-      // moved from ModelEditing (seam verdict)
       usecase AppendCommand {
         label "karasu append"
         description "Append piped .krs as a new top-level block at the end of a file, creating the file when missing. The piped text is spliced verbatim: nothing parses it before the write"
@@ -2043,7 +2039,6 @@ system Karasu {
         IncomingBlock -> Language.Declaration "parsed as"
       }
 
-      // moved from ModelAnalysis (seam verdict)
       usecase SliceSubtree {
         label "Slice a node's subtree out of a model"
         description "Find the node by bare id (ambiguous ids are refused with every match's path), keep the chain up to the nearest system / service / domain (or the system root with --with-ancestors), prune siblings and wrapper edges, serialize as a standalone .krs"
@@ -2509,14 +2504,13 @@ system Karasu {
 
     domain Editing {
       label "Editing (karasu editor)"
-      description "The in-app Monaco editor: editing .krs source, syntax highlighting, IME composition, format / tidy, reacting to external writes, jump-to-source. Absent in serve mode and the VS Code viewer (hideEditor). Seam resolved: split out of Workspace, which it depends on"
+      description "The in-app Monaco editor: editing .krs source, syntax highlighting, IME composition, format / tidy, reacting to external writes, jump-to-source. Absent in serve mode and the VS Code viewer (hideEditor)"
 
       -> Workspace "auto-save goes through the per-file SerialQueue (fs/serial-queue.ts) onto the workspace fs, external refresh watches the ObservableFileSystemProvider, a cross-file jump reads the definition file; the edit pane hosts the Settings tab (SettingsPane)"
       -> Preview "dispatches UPDATE_FILE_CONTENT / SELECT_FILE into the app state (state/app-reducer), picks karasu-dark / karasu-light from useTheme, registers keyboard commands (useCommand)"
       -> Language "format / FormatError, Parser + KrsFile walked by findNodeLine, normalizePath, the FileSystemProvider port; the Monarch keyword list hand-copies the lexer's keywords"
       -> Styling "tidyStyleSheet for the Tidy action on an open .krs.style"
 
-      // ─── New usecases (missed in Phase 1) ────────────────────────────────────
       usecase HighlightKrsSyntax {
         label "Highlight .krs syntax"
         description "Registers the `krs` language in Monaco once (beforeMount) with a hand-written Monarch tokenizer (keywords, @annotations, -> / -->, strings, comments) and the karasu-dark / karasu-light editor themes, switched with the app's effective theme. .krs.style files are tokenized as krs too"
@@ -2533,7 +2527,6 @@ system Karasu {
         description "Editor / Settings tabs (EditTabBar, arrow keys between triggers); mod+shift+1 shows the Editor even while a text input has focus; Settings has no shortcut. Format / Tidy toolbar only on the Editor tab"
       }
 
-      // ─── New entities ────────────────────────────────────────────────────────
       entity EditPaneTab {
         label "Edit pane tab"
         description "editor / settings: which panel the edit pane shows (component state, not persisted)"
@@ -2554,7 +2547,6 @@ system Karasu {
         SourceJump -> Language.Declaration "to the line of"
       }
 
-      // moved from Workspace (seam verdict)
       usecase EditDocument {
         label "Edit and auto-save the document"
         description "Every Monaco change updates the state, is written to disk through a per-file serial queue (so writes land in order), and triggers a recompile; the written values are remembered to recognise their watch echoes"
@@ -2566,7 +2558,7 @@ system Karasu {
 
       usecase RefreshFromExternalWrite {
         label "Refresh the editor from an external write"
-        description "Watches the open file on the observable fs; a write that is not the editor's own echo (GUI edge-direction append, AI translate, style bootstrap) replaces the buffer, later write wins (ADR-1076)"
+        description "Watches the open file on the observable fs; a write that is not the editor's own echo (GUI edge-direction append, style bootstrap) replaces the buffer, later write wins (ADR-1076)"
 
         resource WebApp.ProjectFiles {
           operations reload:read
@@ -2597,7 +2589,6 @@ system Karasu {
         EditorDocument -> Workspace.ProjectFile "buffers"
       }
 
-      // moved from Preview (seam verdict)
       usecase JumpToEditorSource {
         label "Jump to a node's source"
         description "Parse the defining file (nodeFileIndex) to find the node's line and move the Monaco cursor there, switching files first for a cross-file jump"
@@ -3047,7 +3038,6 @@ system Karasu {
       -> Sharing "share dialog, synthesized share payload, share target to hash"
       -> Localization "UI strings, localized warnings and diagnostics"
 
-      // moved from Sharing (seam verdict)
       usecase MountGalleryViewer {
         label "Mount the gallery viewer"
         description "viewer.html build served by karasu-nest under a sandbox CSP: read the submission from the embedded JSON <script id=\"krs-source\">, show it read-only in AppShell over a single-file in-memory fs (a missing .krs.style reads as empty), Share hidden; never fetches the source"
@@ -3089,7 +3079,7 @@ system Karasu {
 
     domain Sharing {
       label "Sharing"
-      description "Share payload URLs, repository permalinks and the /render image endpoint. Seam resolved (was @draft): kept as its own context around SharePayload; the embedded viewer moved to Preview"
+      description "Share payload URLs, repository permalinks and the /render image endpoint"
 
       -> Language "flatten a project: ImportResolver + serializeKrsFile, FileSystemProvider contract for GitHub raw"
       -> Styling "serialize the merged style sheets into the payload (serializeStyleSheet)"
@@ -3816,7 +3806,7 @@ system Karasu {
 
     domain Identity @draft {
       label "Identity"
-      description "GitHub OAuth sign-in, allowlist, sessions and accounts. Seam still open: the deep-dive recommends folding into Gallery (one KV namespace and one GalleryStore facade over acct / sess / sub, mutual imports, account deletion is a Gallery console route) against its own vocabulary, GitHub dependency and secrets"
+      description "GitHub OAuth sign-in, allowlist, sessions and accounts"
 
       -> Gallery "sign-in and authentication go through the gallery's store facade and key registry (GalleryStore.authenticate, store/gallery-keys.ts builders and newSessionId)"
 

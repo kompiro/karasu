@@ -17,8 +17,9 @@ Re-record them when the app UI changes enough that the GIFs no longer match it.
 The model is karasu itself: the output of running the `reverse-architecture` skill on this
 repository (2026-11-14). The Japanese file is a translation of the labels, descriptions and edge
 labels, with the same ids and structure. It is a snapshot for the demo, not a maintained
-description of karasu: the one change made since is that the in-app chat, which the app no longer
-has (#3978), is left out.
+description of karasu. Three changes were made since the run: the browser storage got ids that the
+use cases refer to (2026-11-18), the in-app chat, which the app no longer has (#3978), is left out,
+and the working notes of the run are removed.
 
 `record.mts` walks the scenes by node id (the `SCENE` constant), and `intro.html` and the
 captions state counts. Changing the model means checking all of these, in both languages. These

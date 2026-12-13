@@ -1,5 +1,4 @@
 // karasu reversed into itself (reverse-architecture skill, 2026-11-14).
-// Skeleton: system / service / domain scaffold, physical spine, facet vocabulary.
 facet trust_boundary {
   label "信頼境界の入力"
   description "プロセスの外から値（HTTP リクエスト、CLI 引数、VS Code のメッセージ、貼り付けまたはインポートされたファイル、取得した URL）を受け取る。そこからパス、URL、マークアップを組み立てる前に、検証または正規化しなければならない"
@@ -364,7 +363,6 @@ system Karasu {
         OpenableExample -> ExampleProject "開く"
       }
 
-      // moved from ModelEditing (seam verdict)
       usecase ApplyKrsPatch {
         label ".krs テキストに構造的なパッチを適用する"
         description "core のエントリーポイント（@karasu-tools/core applyKrsPatch）: ソース文字列に対して、node の id を指定して append / replace / remove / insert-child を行い、logical、deploy、org のツリーを探す。新しいソース、またはエラー（見つからない、diagram の種類をまたいで曖昧、内容がない）を返す。"
@@ -670,7 +668,6 @@ system Karasu {
       -> Rendering "抽出された断片（system / deploy / org / drill-down / bundle）、凡例の使用、facet のオーバーレイ、概観を描画する"
       -> ModelAnalysis "org のコンパイル結果にある、遅延評価の team の依存"
 
-      // moved from ModelAnalysis (seam verdict)
       usecase DiffSystemView {
         label "system view で 2 つのモデルを比較する"
         description "compileSystemDiff(): before / after のエントリーをそれぞれ 1 つの ImportResolver で解決し、両側で同じ view path を抽出し、断片の和集合を作り、スタイルを組み込み + before + after のシートに対して解決し（cyclic タグはオフ）、data-diff-state を付けて描画し、差分のスタイルシートを注入する"
@@ -1422,7 +1419,7 @@ system Karasu {
 
     domain ModelAnalysis {
       label "モデル分析"
-      description "人とハーネスのための、コンパイル済みモデルに対するレポート: カバレッジ、CRUD マトリクス、team の依存。境界は解決済み（以前は @draft）: 独立した context として残し、view の差分は Modeling へ、subtree は CommandLine へ移した"
+      description "人とハーネスのための、コンパイル済みモデルに対するレポート: カバレッジ、CRUD マトリクス、team の依存"
 
       // ─── View diff (core/src/diff, core/src/compile/compile-diff.ts) ─────────
       // ─── Coverage (core/src/view/coverage-extract.ts, cli/src/coverage.ts) ──
@@ -1616,7 +1613,7 @@ system Karasu {
 
     domain CommandLine {
       label "コマンドライン"
-      description "コマンドの表面（render、check、coverage、translate、serve、skill、capabilities、append / insert / remove / apply、subtree など）、deprecation、診断の出力。統合された ModelEditing のコマンドを吸収した"
+      description "コマンドの表面（render、check、coverage、translate、serve、skill、capabilities、append / insert / remove / apply、subtree など）、deprecation、診断の出力"
 
       -> Modeling "ディスクからプロジェクトをコンパイルする（compileProject / buildAllViewsSvgProject）。serve の /render の背後にある単一ファイルのコンパイルも含む"
       -> Rendering "draw.io エクスポート（buildDrawioProject）と CRUD マトリクスの SVG（renderMatrixAsSvg）"
@@ -1974,7 +1971,6 @@ system Karasu {
         InstalledSkill -> SkillPackage "コピー元"
       }
 
-      // moved from ModelEditing (seam verdict)
       usecase AppendCommand {
         label "karasu append"
         description "パイプで渡された .krs を、新しいトップレベルのブロックとしてファイルの末尾に追加する。ファイルがなければ作成する。渡されたテキストはそのまま挿入され、書き込む前に何もパースしない"
@@ -2043,7 +2039,6 @@ system Karasu {
         IncomingBlock -> Language.Declaration "としてパースされる"
       }
 
-      // moved from ModelAnalysis (seam verdict)
       usecase SliceSubtree {
         label "モデルからノードのサブツリーを切り出す"
         description "素の id でノードを探す（曖昧な id は、一致したすべてのパスを添えて拒否する）。最も近い system / service / domain まで（--with-ancestors ならルートの system まで）の鎖を残し、兄弟とラッパーの edge を削り、単独の .krs としてシリアライズする"
@@ -2509,14 +2504,13 @@ system Karasu {
 
     domain Editing {
       label "エディット（karasu editor）"
-      description "アプリ内の Monaco エディター: .krs ソースの編集、シンタックスハイライト、IME の入力、format / tidy、外部書き込みへの反応、ソースへのジャンプ。serve モードと VS Code のビューアー（hideEditor）にはない。境界は解決済み: Workspace から分け、Workspace に依存する"
+      description "アプリ内の Monaco エディター: .krs ソースの編集、シンタックスハイライト、IME の入力、format / tidy、外部書き込みへの反応、ソースへのジャンプ。serve モードと VS Code のビューアー（hideEditor）にはない"
 
       -> Workspace "自動保存はファイルごとの SerialQueue（fs/serial-queue.ts）を通ってワークスペースの fs に書かれ、外部からの更新は ObservableFileSystemProvider を監視し、ファイルをまたぐジャンプは定義ファイルを読む。編集ペインは Settings タブ（SettingsPane）をホストする"
       -> Preview "UPDATE_FILE_CONTENT / SELECT_FILE を app の状態（state/app-reducer）へ dispatch し、useTheme から karasu-dark / karasu-light を選び、キーボードコマンドを登録する（useCommand）"
       -> Language "format / FormatError、findNodeLine が走査する Parser + KrsFile、normalizePath、FileSystemProvider ポート。Monarch のキーワード一覧は、レキサーのキーワードを手作業でコピーしたもの"
       -> Styling "開いている .krs.style の Tidy アクション用の tidyStyleSheet"
 
-      // ─── New usecases (missed in Phase 1) ────────────────────────────────────
       usecase HighlightKrsSyntax {
         label ".krs の構文をハイライトする"
         description "手書きの Monarch トークナイザ（キーワード、@annotations、-> / -->、文字列、コメント）と、app の実効テーマに合わせて切り替わる karasu-dark / karasu-light のエディタテーマを使い、`krs` 言語を Monaco に 1 回だけ登録する（beforeMount）。.krs.style ファイルも krs としてトークン化する"
@@ -2533,7 +2527,6 @@ system Karasu {
         description "Editor / Settings の各タブ（EditTabBar、トリガー間は矢印キーで移動）。mod+shift+1 は、テキスト入力にフォーカスがあるときでも Editor を表示する。Settings にはショートカットがない。Format / Tidy のツールバーは Editor タブにだけ出る"
       }
 
-      // ─── New entities ────────────────────────────────────────────────────────
       entity EditPaneTab {
         label "編集ペインのタブ"
         description "editor / settings: 編集ペインがどのパネルを表示するか（コンポーネントの状態で、永続化しない）"
@@ -2554,7 +2547,6 @@ system Karasu {
         SourceJump -> Language.Declaration "の行へ"
       }
 
-      // moved from Workspace (seam verdict)
       usecase EditDocument {
         label "ドキュメントを編集して自動保存する"
         description "Monaco の変更のたびに状態を更新し、ファイルごとの直列キューを通してディスクに書き（書き込みが順番どおりに届く）、再コンパイルを起こす。書き込んだ値は、その watch のエコーを見分けるために記憶される"
@@ -2566,7 +2558,7 @@ system Karasu {
 
       usecase RefreshFromExternalWrite {
         label "外部からの書き込みでエディタを更新する"
-        description "開いているファイルを監視可能な fs 上で監視する。エディタ自身のエコーではない書き込み（GUI の edge 方向の追記、AI の translate、スタイルのブートストラップ）はバッファを置き換え、後の書き込みが勝つ（ADR-1076）"
+        description "開いているファイルを監視可能な fs 上で監視する。エディタ自身のエコーではない書き込み（GUI の edge 方向の追記、スタイルのブートストラップ）はバッファを置き換え、後の書き込みが勝つ（ADR-1076）"
 
         resource WebApp.ProjectFiles {
           operations reload:read
@@ -2597,7 +2589,6 @@ system Karasu {
         EditorDocument -> Workspace.ProjectFile "バッファする"
       }
 
-      // moved from Preview (seam verdict)
       usecase JumpToEditorSource {
         label "ノードのソースへジャンプする"
         description "定義しているファイルをパースして（nodeFileIndex）ノードの行を見つけ、そこへ Monaco のカーソルを移す。ファイルをまたぐジャンプでは、先にファイルを切り替える"
@@ -3040,14 +3031,13 @@ system Karasu {
       -> Modeling "プロジェクトのコンパイル、drill パスと container チェーンの解決、警告の重大度"
       -> Rendering "drill-down / all-layers / entity のバンドル、org ツリーと team 依存グラフ、ピクトグラム、facet の色、アンカー id、draw.io エクスポート"
       -> ModelAnalysis "比較モードの view 差分、CRUD マトリクス"
-      -> Language "import とノード行のパース、ノードパスの参照、リンク URL の安全性、リファレンスカタログ、ノード詳細のフィールド"
-      -> Styling "アウトラインのアイコン用のアイコンテーマ。スタイルルールとして書かれる edge の向き"
+      -> Language "import とノード行のパース、参照の解決、URL の安全性、用語カタログ、詳細フィールド"
+      -> Styling "アイコンのテーマ、edge の向き"
       -> Workspace "プロジェクトファイル、比較元、スナップショットの読み書き、ファイルの選択"
       -> Editing "AppShell が編集ペインをマウントしエディタのフックを実行する。ソースへのジャンプ。handleEditorChange 経由の @import 挿入"
       -> Sharing "共有ダイアログ、合成した共有ペイロード、共有ターゲットからハッシュへの変換"
       -> Localization "UI 文字列、ロケール対応済みの警告と診断"
 
-      // moved from Sharing (seam verdict)
       usecase MountGalleryViewer {
         label "ギャラリーのビューアをマウントする"
         description "karasu-nest が sandbox CSP の下で配信する viewer.html のビルド。埋め込まれた JSON の <script id=\"krs-source\"> から投稿を読み、単一ファイルのインメモリ fs の上で AppShell に読み取り専用で表示する（存在しない .krs.style は空として読む）。Share は非表示で、ソースを fetch することはない"
@@ -3089,7 +3079,7 @@ system Karasu {
 
     domain Sharing {
       label "Sharing"
-      description "共有ペイロードの URL、リポジトリの permalink、/render の画像エンドポイント。境界は解決済み（以前は @draft）: SharePayload を中心にした独立の context として残し、埋め込みビューアーは Preview へ移した"
+      description "共有ペイロードの URL、リポジトリの permalink、/render の画像エンドポイント"
 
       -> Language "プロジェクトを平坦化する: ImportResolver + serializeKrsFile、GitHub raw 向けの FileSystemProvider 契約"
       -> Styling "マージしたスタイルシートをペイロードへシリアライズする（serializeStyleSheet）"
@@ -3816,7 +3806,7 @@ system Karasu {
 
     domain Identity @draft {
       label "Identity"
-      description "GitHub OAuth のサインイン、許可リスト、セッション、アカウント。境界は未解決: 詳細調査は Gallery への統合を勧めている（KV の namespace が 1 つで、acct / sess / sub に対する GalleryStore のファサードが 1 つ、相互にインポートし、アカウント削除は Gallery のコンソールのルートである）。これに対して、独自の語彙、GitHub への依存、シークレットがある"
+      description "GitHub OAuth のサインイン、許可リスト、セッション、アカウント"
 
       -> Gallery "サインインと認証は、ギャラリーのストアファサードとキーレジストリを通る (GalleryStore.authenticate、store/gallery-keys.ts のビルダーと newSessionId)"
 
