@@ -390,6 +390,29 @@ test.describe("AT-3883 the Relations pill on a zoomed diagram", () => {
     await expect(page.locator(".focus-canvas")).toBeVisible();
   });
 
+  test("stays on its card when the pane changes size under a still pointer (AT-J)", async ({
+    page,
+    opfs,
+  }) => {
+    await bootProjectApp(page, opfs, chain(2));
+    await pointAt(page, "N1");
+    await expect(pill(page)).toBeVisible();
+    const offset = async () => {
+      const box = await boxOf(page, "N1");
+      const drawn = (await pill(page).boundingBox())!;
+      return Math.round(drawn.y - box.y);
+    };
+    const onCard = await offset();
+    const top = (await boxOf(page, "N1")).y;
+
+    // The card moves by less than half its height, so it stays under the pointer
+    // and the browser reports no `mouseover`.
+    const { width, height } = page.viewportSize()!;
+    await page.setViewportSize({ width, height: height - 40 });
+    await expect.poll(async () => (await boxOf(page, "N1")).y).toBeLessThan(top - 10);
+    await expect.poll(offset).toBe(onCard);
+  });
+
   test("an open Relations canvas keeps the zoom of the diagram under it (AT-N)", async ({
     page,
     opfs,

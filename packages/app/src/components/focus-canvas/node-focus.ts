@@ -284,7 +284,12 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
   container.addEventListener("mouseup", onRelease);
   container.addEventListener("mouseleave", onLeave);
   container.addEventListener("mousedown", onPress);
+  // A resized pane moves and rescales the cards under a still pointer.
+  // jsdom has no ResizeObserver, and lays nothing out to resize.
+  const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(refresh);
+  resized?.observe(container);
   const detach = () => {
+    resized?.disconnect();
     container.removeEventListener("mouseover", onOver);
     container.removeEventListener("mousemove", onPoint);
     container.removeEventListener("wheel", onPoint);

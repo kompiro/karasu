@@ -81,11 +81,13 @@ type: product
 
 ### AC-4: ⇄ 関係 が図を覆わず、届かなくもならない
 
-- [x] AT-J: **⇄ 関係** より低く描かれたカードには出さない。カーソルを動かさずに拡大すると出て、パンのあいだは消え、離すと出る。**⇄ 関係** の上でもホイールのズームが効く
+- [x] AT-J: **⇄ 関係** より低く描かれたカードには出さない。カーソルを動かさずに拡大すると出て、パンのあいだは消え、離すと出る。ペインの大きさが変わってもカードに付いている。**⇄ 関係** の上でもホイールのズームが効く
 
   > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 the Relations pill on a zoomed diagram` › `stays off a card drawn lower than itself, and comes with the zoom (AT-J)`
   >
   > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 the Relations pill on a zoomed diagram` › `lets the wheel through (AT-J)`
+  >
+  > ✅ Automated — `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `AT-3883 the Relations pill on a zoomed diagram` › `stays on its card when the pane changes size under a still pointer (AT-J)`
 
 - [x] AT-K: ペインより大きく拡大したカードでも、上端だけがペインに残ったカードでも、**⇄ 関係** がペインの中にあり、押すと関係が開く
 
