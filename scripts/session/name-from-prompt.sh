@@ -71,7 +71,7 @@ handover=$'^/verify #?([0-9]+)\nready-for-verify PR #[0-9]+ head=[0-9a-f]{40}$'
 if [[ "$prompt" =~ $handover ]]; then
   role=verify
   name="$role-${BASH_REMATCH[1]}"
-  context="This prompt came from the button that impl-${BASH_REMATCH[1]} showed to hand its PR over. The slash command in it was not run. Before anything else, call the verify skill with the Skill tool, passing both lines of the prompt as its arguments without the leading \"/verify \". Do not start pr-verify yourself: the verify skill checks the name, the PR and the head first."
+  context="This prompt came from the button that impl-${BASH_REMATCH[1]} showed to hand its PR over. A slash command sent by the button is not run. Before anything else, unless the verify skill is already loaded for this prompt, call the verify skill with the Skill tool, passing both lines of the prompt as its arguments without the leading \"/verify \". Do not start pr-verify yourself: the verify skill checks the name, the PR and the head first."
 elif [[ "$prompt" =~ ^/(impl|local-review|verify)\ #?([0-9]+)$ ]]; then
   case "${BASH_REMATCH[1]}" in
     impl) role=impl ;;
