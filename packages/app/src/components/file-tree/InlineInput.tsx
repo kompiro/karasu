@@ -48,17 +48,22 @@ export function InlineInput({
     if (document.activeElement !== inputRef.current) onCancel();
   }, [refusal, onCancel]);
 
-  // Mouse events, not pointer events: a tap sends its pointerup before the
-  // mousedown that moves the focus.
-  const pressedRef = useRef(false);
+  // Whether the mouse is down on a row. Mouse events, not pointer events: a tap
+  // sends its pointerup before the mousedown that moves the focus.
+  const rowPressedRef = useRef(false);
   useEffect(() => {
-    const track = (e: Event) => {
-      pressedRef.current = e.type === "mousedown";
+    const press = (e: MouseEvent) => {
+      rowPressedRef.current =
+        e.target instanceof Element && e.target.closest(".file-tree-content") !== null;
     };
-    const types = ["mousedown", "mouseup", "dragend"];
-    for (const type of types) document.addEventListener(type, track, true);
+    const release = () => {
+      rowPressedRef.current = false;
+    };
+    document.addEventListener("mousedown", press, true);
+    document.addEventListener("mouseup", release, true);
     return () => {
-      for (const type of types) document.removeEventListener(type, track, true);
+      document.removeEventListener("mousedown", press, true);
+      document.removeEventListener("mouseup", release, true);
     };
   }, []);
 
@@ -70,28 +75,26 @@ export function InlineInput({
   const handleBlur = (value: string) => {
     if (handledRef.current) return;
     handledRef.current = true;
-    const leave = () => {
-      // Leaving the refused name as it is gives up on it; submitting it again
-      // would only refuse it again.
-      if (value && !(refusal && value === submittedRef.current)) submit(value);
-      // Gone already when the click opened another input.
-      else if (inputRef.current) onCancel();
-    };
-    // Closing the input and showing a refusal both move the rows below. When a
-    // press took the focus away, they wait for its click, which would
-    // otherwise land on no row.
-    if (!pressedRef.current) {
-      leave();
+    // Submitted at once, never after the release: not every press sends one (a
+    // native select does not), and the same click may switch or delete the
+    // project the name belongs to.
+    if (value && !(refusal && value === submittedRef.current)) {
+      submit(value);
       return;
     }
-    const released = new AbortController();
-    const release = () => {
-      released.abort();
-      setTimeout(leave, 0);
-    };
-    for (const type of ["mouseup", "dragend"]) {
-      document.addEventListener(type, release, { capture: true, signal: released.signal });
+    // Leaving a blank or refused name as it is gives up on it. Closing the
+    // input moves the rows below, so a press on one of them gets its click
+    // first; it would otherwise land on no row.
+    if (!rowPressedRef.current) {
+      onCancel();
+      return;
     }
+    const close = () =>
+      setTimeout(() => {
+        // Gone already when another input opened meanwhile.
+        if (inputRef.current) onCancel();
+      }, 0);
+    document.addEventListener("mouseup", close, { capture: true, once: true });
   };
 
   return (

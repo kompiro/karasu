@@ -189,7 +189,45 @@ describe("FileTree inline input with a name that exists (AT-0005 AC-8)", () => {
     expect(document.activeElement).toBe(inlineInput());
   });
 
-  it("leaves the next input open when its button is what closed this one", async () => {
+  it("leaves the next input open when the release comes after it opened", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    renderTree(fs);
+    const row = await screen.findByText("existing.krs");
+    await user.click(screen.getByText("+File"));
+    await user.type(inlineInput(), "existing{Enter}");
+    await screen.findByRole("alert");
+
+    await user.pointer({ keys: "[MouseLeft>]", target: row });
+    fireEvent.click(screen.getByText("+Dir"));
+    await user.pointer({ keys: "[/MouseLeft]", target: row });
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+    expect(inlineInput().value).toBe("");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  // A native select sends no mouseup when its option is picked, and the click
+  // that leaves the input may switch the project: the name must not wait.
+  it("submits a name on the press that leaves the input, not on its release", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    renderTree(fs);
+    const row = await screen.findByText("existing.krs");
+
+    for (const [name, target] of [
+      ["outside", document.body],
+      ["on-a-row", row],
+    ] as const) {
+      await user.click(screen.getByText("+File"));
+      await user.type(inlineInput(), name);
+      fireEvent.mouseDown(target);
+      act(() => inlineInput().blur());
+      await waitFor(async () => expect(await fs.exists(`/project/${name}.krs`)).toBe(true));
+      await waitFor(() => expect(document.querySelector(".file-tree-inline-input")).toBeNull());
+    }
+  });
+
+  it("closes at once when a press outside the tree leaves the refused name", async () => {
     const user = userEvent.setup();
     const fs = await seedFs();
     renderTree(fs);
@@ -198,10 +236,8 @@ describe("FileTree inline input with a name that exists (AT-0005 AC-8)", () => {
     await user.type(inlineInput(), "existing{Enter}");
     await screen.findByRole("alert");
 
-    await user.click(screen.getByText("+Dir"));
-    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 10)));
-    expect(inlineInput().value).toBe("");
-    expect(screen.queryByRole("alert")).toBeNull();
+    await user.pointer({ keys: "[MouseLeft>]", target: document.body });
+    expect(document.querySelector(".file-tree-inline-input")).toBeNull();
   });
 
   // Clicking "+Dir" blurs the open input, which submits it: its refusal

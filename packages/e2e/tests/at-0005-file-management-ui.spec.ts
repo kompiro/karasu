@@ -187,21 +187,17 @@ test.describe("AT-0005 File management UI", () => {
 
     // Leaving with the refused name closes the input, and the click lands on
     // the row it was on when pressed.
-    await treeItem(page, "other.krs").click();
+    await treeItem(page, "other.krs").click({ delay: 150 });
     await expect(input).toHaveCount(0);
     await expect(treeItem(page, "other.krs")).toHaveClass(/file-tree-item-selected/);
     await expect(editor).toContainText("Other Content");
 
     // Leaving submits too, and a refusal puts the visitor back in the input.
-    // The message waits for the release, so a press as long as a person's
-    // still opens the row it was made on.
-    await treeItem(page, "index.krs").click();
     await page.getByRole("button", { name: "+File" }).click();
     await input.fill("index");
-    await treeItem(page, "other.krs").click({ delay: 150 });
+    await page.locator(".preview-container").click();
     await expect(message).toBeVisible();
     await expect(input).toBeFocused();
-    await expect(treeItem(page, "other.krs")).toHaveClass(/file-tree-item-selected/);
 
     // Another name goes through, and by then a write to index.krs would have landed.
     await input.fill("index2");
