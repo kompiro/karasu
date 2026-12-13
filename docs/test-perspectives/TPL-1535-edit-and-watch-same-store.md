@@ -59,7 +59,7 @@ watch + write するストア / 非同期選択を実装・修正するとき:
 - 直近 write の値を bounded set に記録し、watcher は `isOwnWrite(fresh)` で自己エコー（中間含む）を抑止。外部 write は集合に無いので反映される（`useSerializedFileWrite` + `useEditorExternalRefresh`）。**集合は開いているファイルにスコープする**（ファイル切替でクリア）— 別ファイルで打った値が現在ファイルの外部更新を誤抑止しないように
 - 非同期選択は `const seq = ++latest.current; … if (seq !== latest.current) return;` で最新のみ反映（`useFileSelection`）
 - read 失敗時は `fs.exists()` で分岐し、存在するなら空 buffer に着地させず選択を中止する
-- 開いているファイルを選び直すガイドのシーンは読まずに buffer を保ち、view の初期化と進行中の読み取りの追い越しだけを行う（`useFileSelection` の `keepOpenFile`、#3600）。ファイルツリーで開いているファイルをクリックする経路も同じ（`clickFile`、#3626）。**読まない判定は `selectFile` の中に置かず、クリックの側に置く**: 開いているファイルと同じ名前で新しいファイルを作る経路は、作成後の読み直しに頼っている
+- 開いているファイルを選び直すガイドのシーンは読まずに buffer を保ち、view の初期化と進行中の読み取りの追い越しだけを行う（`useFileSelection` の `keepOpenFile`、#3600）。ファイルツリーで開いているファイルをクリックする経路も同じ（`clickFile`、#3626）。**読まない判定は `selectFile` の中に置かず、クリックの側に置く**: 開いているファイルと同じ名前で新しいファイルを作る経路は、作成後の読み直しに頼っている。引き換えに、watcher が拾わなかった変更（自分の write と同じ内容の外部 write（#4059）、別タブの write）をクリックで読み直すことはできなくなる
 - 別のファイルへ移り、保存のコミット前に元のファイルへ戻ると、元のファイルは開いていないので読み直しが残る（#4057）
 
 ## 派生元 spec

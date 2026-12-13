@@ -31,7 +31,9 @@ interface UseFileSelectionResult {
   keepOpenFile: () => void;
   /**
    * The visitor's click on `path` while `openFilePath` is open. Clicking the
-   * open file keeps its buffer (`keepOpenFile`); any other file is read.
+   * open file keeps its buffer (`keepOpenFile`); any other file is read. So a
+   * buffer the watcher left behind the disk (#4059, or a write from another
+   * tab) is not reloaded by this click, only by opening another file and back.
    */
   clickFile: (path: string, openFilePath: string | null) => void;
   selectFileWithContent: (path: string, content: string) => void;
