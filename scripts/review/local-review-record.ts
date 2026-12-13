@@ -508,6 +508,22 @@ export function upsertRecord(body: string, block: string): string {
   return `${body.replace(/\s*$/, "")}\n\n${block}\n`;
 }
 
+/**
+ * `body` with row `n` of its record given `disposition`, and both blocks written
+ * again from the result. For an answer that comes after the record was written and
+ * adds no commit (docs/process/decisions.md), so nothing else in the record moves.
+ */
+export function answerRow(body: string, n: number, disposition: string): string {
+  const parsed = parseRecord(body);
+  if ("error" in parsed) throw new Error(parsed.error);
+  const { record } = parsed;
+  if (record.findings[n - 1] === undefined) {
+    throw new Error(`the record has no row ${n}; it has ${record.findings.length}`);
+  }
+  const findings = record.findings.map((f, i) => (i === n - 1 ? { ...f, disposition } : f));
+  return upsertDecisions(upsertRecord(body, renderRecord({ ...record, findings })), findings);
+}
+
 // ---------------------------------------------------------------------------
 // CLI
 
@@ -522,15 +538,48 @@ const USAGE = `usage:
   local-review-record.ts render --findings <file.json> [--base <ref>] [--head <rev>]
       [--reviewers <text>] [--cli-skipped <reason>] [--waived <reason>]
       [--verification <text>] [--into <pr-body-file>]
+  local-review-record.ts answer --into <pr-body-file> --row <n> --disposition <text>
 
 <file.json> is an array of {reviewer, sev, where, finding, disposition}.
 Without --into the block is printed; with it, the file's record is replaced
 (or the block appended) in place, ready for gh pr edit --body-file.
 A disposition that ends in a principle id, e.g. "→ #3900 (P1a)", also goes into
-the ## Decided by Claude section, which is written right before the record.`;
+the ## Decided by Claude section, which is written right before the record.
+answer changes the disposition of one row (the # column) and writes both blocks again.`;
+
+/** The exit code for `body`: 1, with the reasons on stderr, when the PR's check would fail on it. */
+function reportErrors(body: string): number {
+  const errors = decisionErrors(body, parseRecord(body));
+  for (const error of errors) console.error(error);
+  return errors.length === 0 ? 0 : 1;
+}
+
+function answerCommand(argv: string[]): number {
+  const into = flag(argv, "--into");
+  const row = flag(argv, "--row") ?? "";
+  const disposition = flag(argv, "--disposition");
+  if (into === undefined || !/^[1-9]\d*$/.test(row) || disposition === undefined) {
+    console.error(USAGE);
+    return 2;
+  }
+  if (answerOf(disposition) === null) {
+    console.error(`not a disposition: ${disposition}`);
+    return 1;
+  }
+  let body: string;
+  try {
+    body = answerRow(readFileSync(into, "utf-8"), Number(row), disposition);
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : String(e));
+    return 1;
+  }
+  writeFileSync(into, body);
+  return reportErrors(body);
+}
 
 function main(argv: string[]): number {
   const [cmd, ...rest] = argv;
+  if (cmd === "answer") return answerCommand(rest);
   if (cmd !== "render") {
     console.error(USAGE);
     return 2;
@@ -566,10 +615,7 @@ function main(argv: string[]): number {
   );
   if (into === undefined) console.log(body.trim());
   else writeFileSync(into, body);
-  // The PR's check would fail on these; say so before the body is sent.
-  const errors = decisionErrors(body, parsed);
-  for (const error of errors) console.error(error);
-  return errors.length === 0 ? 0 : 1;
+  return reportErrors(body);
 }
 
 if (import.meta.main) {

@@ -16,7 +16,7 @@
 // Dependency-free, like tier.ts, so plain `node` runs it.
 
 import { execFileSync } from "node:child_process";
-import { PRINCIPLES, type Stage } from "./principles.ts";
+import { PRINCIPLES, type Stage, hasUnreadPrinciple, splitPrinciple } from "./principles.ts";
 import { TRUSTED_AUTHORS } from "./tier.ts";
 
 const REPO = "kompiro/karasu";
@@ -110,6 +110,11 @@ export function readDecisions(comments: readonly Comment[]): Reading {
         continue;
       }
       if (!marked) continue;
+      // `(P1f)`, as the disposition column writes it, or `[p1f]`.
+      if (ids.length === 0 && (hasUnreadPrinciple(text) || splitPrinciple(text).id !== null)) {
+        refuse("write the principle as [P1a]");
+        continue;
+      }
       if (ids.length > 1) refuse("more than one principle");
       else if (ids.length === 1 && !PRINCIPLES.has(ids[0])) refuse(`no principle ${ids[0]}`);
       else if (verdicts.length !== 1) refuse("needs one of [agree] and [differ]");

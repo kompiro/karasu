@@ -40,9 +40,9 @@ type: process
 ### AC-2: `## Decided by Claude` 節は、記録の ID の付いた行とちょうど一致する
 
 - [ ] AT-4: `render` は、ID の付いた却下と後回しだけを節に並べて記録の直前に置き、記録を作り直すと節も作り直し、当たる行が
-  無くなれば節を取り除く
+  無くなれば節を取り除く。後から出た答えで 1 行の対応を変えても（`answer`）、節は記録に付いてくる
 
-  > ✅ Automated — `scripts/review/local-review-record.test.ts` › `principle ids (#3896)` › `lists under Decided by Claude exactly the rows that name a principle` ／ `is written right before the record, replaced on a rerun, and removed when empty` ／ `is written by the render command, which fails on an id it refuses`
+  > ✅ Automated — `scripts/review/local-review-record.test.ts` › `principle ids (#3896)` › `lists under Decided by Claude exactly the rows that name a principle` ／ `is written right before the record, replaced on a rerun, and removed when empty` ／ `is written by the render command, which fails on an id it refuses` ／ `follows a row that gets its answer later, and leaves the rest of the body alone`
 
 - [ ] AT-5: 節が無い・古い・手で書き換えられている PR は落ち、原則の ID を使っていない PR（この仕組みより前の PR を含む）には
   節を求めない

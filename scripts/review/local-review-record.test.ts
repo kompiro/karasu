@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  answerRow,
   type Finding,
   type GitFacts,
   decisionErrors,
@@ -468,6 +469,18 @@ describe("principle ids (#3896)", () => {
       expect(recordErrors("no record", "high", () => facts())).toEqual([]);
       expect(recordErrors("no record", "medium", () => facts())).toHaveLength(1);
       expect(recordErrors("no record", "low", "record not needed")).toEqual([]);
+    });
+
+    it("follows a row that gets its answer later, and leaves the rest of the body alone", () => {
+      const asked = "(asked: https://github.com/kompiro/karasu/pull/1#issuecomment-2)";
+      const before = `## Summary\n\nText.\n\n${upsertDecisions(body(decided), decided)}\n\n## Risk\n\nLow.\n`;
+      const changed = answerRow(before, 3, `→ #3902 ${asked}`);
+      expect(errorsOf(changed)).toEqual([]);
+      expect(changed).toContain("<summary>1 deferred (P1a 1)</summary>");
+      expect(changed).toContain("<summary>4 findings: 1 fixed, 1 declined, 2 deferred</summary>");
+      expect(answerRow(changed, 3, decided[2].disposition)).toBe(before);
+      expect(answerRow(changed, 2, `→ #3900 ${asked}`)).not.toContain("## Decided by Claude");
+      expect(() => answerRow(before, 5, "→ #1")).toThrow("no row 5");
     });
 
     it("is written by the render command, which fails on an id it refuses", () => {

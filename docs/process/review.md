@@ -251,7 +251,7 @@ gh pr edit <n> --body-file <本文ファイル>
 `render` は見出しの下を `<details>` に畳み、summary に指摘の件数と対応の内訳を書く（#3875）。
 `Reviewers:`・`Waived:`・`Verification:` の行と表のセルは、`<` の直後にゼロ幅スペースを入れて書くので、
 渡した文にタグがあっても畳みは閉じず、読み戻すときに取り除く。記録を直すときは本文を手で書き換えず、`render` を
-やり直す。PR 本文の
+やり直す。1 行の対応だけなら `answer --into <本文ファイル> --row <#> --disposition <対応>` で直せる。PR 本文の
 `## TPL impact` も同じく `<details>` に畳み、summary に `Cited: <引用した TPL の ID>` か `N/A` を書く。
 
 `<findings.json>` は `{reviewer, sev, where, finding, disposition}` の配列で、対応は `fixed in <sha>`・

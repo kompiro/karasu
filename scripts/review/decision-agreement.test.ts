@@ -63,13 +63,15 @@ describe("readDecisions", () => {
         row("combined", "[P1b, differ]"),
         row("text after", "[P1b] [differ] (see the thread)"),
         row("misspelled", "[P1b ] [differ]"),
+        row("round brackets", "(P1b) [differ]"),
+        row("lower case", "[p1b] [differ]"),
       ]),
       comment([row("q", "[P1a] [differ]")], {
         body: `Decisions by kompiro (via /pr-verify) head=${SHA}: rerun\n- q Answer: a [P1a] [differ]`,
       }),
     ]);
     expect(decisions).toEqual([]);
-    expect(unreadable).toHaveLength(4);
+    expect(unreadable).toHaveLength(6);
   });
 
   it("leaves marks the question itself talks about alone", () => {
