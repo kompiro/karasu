@@ -2012,6 +2012,15 @@ import { ECPlatform.ECommerce.Order } from "./services.krs"
 
 import 側に取り込まれるのは要求したチェーンだけ: 上の例では、merge 後のファイルに `ECPlatform` のスタブとその下の `ECommerce` のスタブが生まれ、`ECommerce` の子は解決された `Order` のみになる（`Order` のサブツリーは完全に保持される）。`ECommerce` 配下の兄弟 domain は自動では import されない。必要なら同じ import に列挙するか、ファイル全体を wildcard import する。
 
+パスの途中の祖先は、名指したノードを置く**場所**であって、2 つ目の宣言ではない。その宣言自体も届いたときは、先でも後でも 1 つのノードになり、診断は出ない:
+
+```krs
+import { ECPlatform.ECommerce.Order } from "./services.krs"  // Order を置く場所
+import { ECPlatform } from "./services.krs"                  // 場所が埋まり、ECPlatform の全体になる
+```
+
+トップレベルでは、別々の宣言の `service` / `client` / `domain` が同じ id を持ってよい。そのためパスが入るのは、名指したブロック、つまりパスの import 先ファイルが宣言したものか、import する側が中身なしで宣言した `service` だけである。同じ id のほかのブロックには入らず、隣に並ぶ。
+
 #### パス構文を使うべき場面
 
 パス構文は同じ id が複数の system に現れるときに真価を発揮する — system 移行が典型例:
@@ -2075,7 +2084,12 @@ importer が吸収するもの:
 - **system 本体プロパティ**（`label` / `description` / タグ）: **import グラフの root に近いファイル**で書かれた宣言が勝つ。root とは `ImportResolver.resolve(entryPath)` に渡された `entryPath` — 実用上は App / VS Code 拡張で開いているファイル、または `karasu render` に渡したファイル。resolver は import グラフを bottom-up に traverse し、root 側で未設定のフィールドだけを imported 側の値で埋める。
   - 「近い」は root からの最短の import 経路で測り、`import` 行の順には依らない。深いファイルから埋めた値はそのファイルの距離を持ち続けるので、1 段下のファイルは 2 段下から運ばれた値に勝つ。距離が同じなら、先にマージしたファイル（先の `import`）が勝つ。これは whole-file import・directory import と、`system` 全体の named import（`import { S }`）での規則で、すでにあるブロックへの path import（`import { S.A }`）と deploy unit の named import はまだブロックのプロパティを照合しない（#3720）。
   - 2 つのファイルが異なる non-empty 値で衝突した場合、root に近い側が採用され、`system-property-conflict` 警告が出る。警告は採用値と無視値を持ち、負けた側の宣言の位置を指す。
-- **children**: id ごとに find-or-create で union。同じ merged system 内で 2 つの children が同じ id を持つと `duplicate-node-in-system` エラー（既存挙動）。異なる id なら問題なく union される。
+- **children**: id ごとに find-or-create で union。異なる id なら問題なく union される。merge 後の system に既にある id へ child が届いたときは、どう import したかではなく、両者がどの宣言かで決まる:
+  - **同じ宣言**が 2 回、または分かれて届いた（`import { S.A.B }` のあとに `import { S }`）: 届いたものがすべてそろった 1 つのノードになる。診断は出ない
+  - path import が作った**場所**と宣言: 宣言が場所を埋める。先にあった子は残り、`label`・プロパティ・エッジ・境界は宣言のものになる
+  - **別々の宣言**: `duplicate-node-in-system` エラーになり、先のものが残る。`database` / `queue` / `storage` は、エラーにせず合わせる（S4.5）
+  - 両者の子も、どの深さでも同じ規則で合わせる。system の直下より深い所の衝突は、衝突した子に `duplicate-node-id-parent` エラーが出る。その兄弟は合わさる
+  - まだ対象外: 別の宣言が既にある child を名指しで import すると（`import { A }`、`import { S.A }`）、診断なしで捨てられ、kind が違えば隣に並ぶ（#4044）。中身の無い `service` も、ここではまだ 1 つの宣言に数える（#4045）
 - **edges**: union。完全に同一な edge（`from` / `to` / kind / label すべて一致）のみ dedup、それ以外は両方残る。
 
 これが 1 つの大きな `system` を複数ファイルに分割する canonical な方法。App / CLI で「今開いているファイル」が自然と top-level system メタデータの source of truth になる。
@@ -2122,7 +2136,7 @@ S3 と同じ規則を `database` / `queue` / `storage` にも適用する（複�
 - **facet 所属**（`facets`）: union。各宣言の facet id を重複を除いて残す（root entry のものが先）。2 つ目のファイルがブロックを入れた facet も落ちない
 - **本体プロパティ**（`label` / `description` / タグ）: root-entry-wins で silent。S3 と異なり、衝突する non-empty 値があっても warning は出ない（共有 infra は移行途中で複数箇所に同じ宣言が散在しやすく、property warning がノイズになるための意図的な非対称）
 - **children**（`table` 宣言などのリーフ）: id ごとに find-or-create で merge。DAG 再到達（同一インスタンスが複数経路で到達）は silent に dedup。**異なる** 宣言で `(id, kind)` が衝突した場合 — 例: 片方が `table users { ... cols A ... }`、もう片方が `table users { ... cols B ... }` — 先勝ちで後者は drop され、`infra-leaf-redeclared-silently` **info** 診断で「捨てた宣言があった」事実を surface する（build は止めない）
-- **診断**: `infra-redeclared-across-files` **info** 診断が、infra が複数箇所で宣言された事実を id と kind 付きで surface する — 修正方法は指示しない
+- **診断**: `infra-redeclared-across-files` **info** 診断が、infra が複数箇所で宣言された事実を id と kind 付きで surface する — 修正方法は指示しない。1 つの宣言が分かれて届いたもの（`import { UserDB.users }` のあとにファイル全体）は、再宣言に数えない
 
 `warning` ではなく `info` を使うのは意図的: karasu は共有 infra（複数 service がまたがって読み書きする `database`）を **可視化** はするが、それを禁止しない。文言は事実先行 — 共有が smell かどうかはプロジェクトのスタイル次第で、ドキュメントに委ねる。canonical な書き方は下のパターン参照。
 
@@ -2169,6 +2183,12 @@ system Blog {
 
 同じプロジェクトは常に同じ merged AST を生成する。
 
+`import` の行を入れ替えると、merge 後のノードの並び順と、別々の宣言が衝突したときにどちらが残るかは変わりうる。衝突があるかどうかは変わらない。衝突が無ければ、ノードも診断も、どの順序でも同じである。例外は次の 3 つである:
+
+- S3 で「まだ対象外」とした 2 つの形（#4044、#4045）
+- 素の id の import。ノードは、その行を読んだ時点で `system` に置き場所があればそこに入る（#4047）
+- 1 つのブロックの背後に複数の宣言があり、上の規則がどれのものかを決めていないときの `label`・タグ・facet・境界（#3720、#3809、#4070）
+
 > **関連 TPL**:
 > - [TPL-1381](../test-perspectives/TPL-1381-import-dag-not-cycle.md) — DAG 経由再到達は循環ではない（S5）
 > - [TPL-1383](../test-perspectives/TPL-1383-whole-file-import-completeness.md) — whole-file import は全 top-level / nested ノードを保持する（S2）
@@ -2178,6 +2198,7 @@ system Blog {
 > - [TPL-907](../test-perspectives/TPL-907-cross-reference-validation.md) — 物理の `resource` / `table` dot 記法を含め、すべての cross-reference 形式に resolver 側の検証と unresolved warning がある（S6）
 > - [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md) — 同名 `database` / `queue` / `storage` の再宣言は union merge、info 診断（S4.5）
 > - [TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — `system` と infra block の再オープンや、import したノードへの path import が変えるのは import した側だけで、同じファイルのほかの import の中身は変えない（S2 / S5）
+> - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — どの import の形と順序でも、ノードは診断なしに減らず、1 つの宣言が 2 つ描かれない（S3 / S5 / S7、「パス構文」）
 
 ---
 

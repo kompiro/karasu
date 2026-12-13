@@ -240,7 +240,7 @@ infra node は 1 度だけ宣言される。複数 service から参照される
 
 | Code | ID | Severity | 発火条件 |
 | --- | --- | --- | --- |
-| `infra-redeclared-across-files` | KRS050 | info | 同じ `database` / `queue` / `storage` id が複数の merge 対象ファイルで宣言される。2 つ目の宣言をどの import 形が持ち込んだかに依らず報告する（ファイル全体の import でも、path が当該ブロックを根とする named entry `import { UserDB.users }` でも同じ）。1 つの宣言を 2 つの entry で名指した場合は reopen ではなく 1 回の import として扱う。 |
+| `infra-redeclared-across-files` | KRS050 | info | 同じ `database` / `queue` / `storage` id が複数の merge 対象ファイルで宣言される。2 つ目の宣言をどの import 形が持ち込んだかに依らず報告する（ファイル全体の import でも、path が当該ブロックを根とする named entry `import { UserDB.users }` でも同じ）。1 つの宣言を 2 つの entry で名指した場合や、その一部とファイル全体の両方を import した場合は、reopen ではなく 1 回の import として扱う。 |
 | `infra-leaf-redeclared-silently` | KRS051 | info | `table` / `queue-item` / `bucket` の leaf が親 infra 内で再宣言される。 |
 | `shared-infra-fan-in` | KRS052 | info | 2 つ以上の service が 1 つの system 内で同じ store に依存する（欠陥ではなく事実）。 |
 | `cross-domain-store-access` | KRS053 | info | ある domain の usecase が、別の domain が所有する infra leaf を読み書きする（1 system 内。欠陥ではなく境界越えの事実）。所有は `entity` マッピングから導出、leaf 粒度で判定、`[external]` と役割タグ付き（`[index]` / `[cache]` / `[analytics]`）の store は除外。`shared-infra-fan-in` とは直交。 |

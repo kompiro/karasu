@@ -1,0 +1,537 @@
+import { describe, it, expect } from "vitest";
+import type { Diagnostic, KrsFile, KrsNode } from "../types/ast";
+import { ImportResolver } from "./import-resolver";
+import { InMemoryFileSystemProvider } from "./in-memory-provider";
+import { topLevelHomes } from "./merge-identity";
+
+// What an import does when the model already holds a node with the same id
+// (#4048, TPL-4048). Three things have to hold for every pair of import forms,
+// in both orders:
+//
+//   lost       a node that arrived and is not in the merged model has a
+//              diagnostic on it or on one of its ancestors
+//   order      swapping the import lines does not change whether something
+//              collides, nor, where nothing does, the nodes and the diagnostics
+//   doubled    one declaration is at one place once
+//
+// `KNOWN_GAPS` lists the pairs that break one of them, with the Issue that
+// covers it. A pair listed there has to still break it, so the entry goes when
+// the fix lands.
+//
+// Not compared: which declaration's `label`, tags, facets and boundaries win
+// (#3720, #3809, #4070), and a bare-id import whose system is missing or arrives
+// later (#4047). The entry declares `system S` itself for that reason.
+
+type Files = Record<string, string>;
+
+interface Outcome {
+  /** `path kind`, one entry per node, so two nodes at one path count twice. */
+  nodes: string[];
+  /** Nodes without children as `path @file:line`: told apart by declaration. */
+  leaves: Set<string>;
+  /** Declarations that are at one path more than once. */
+  doubled: string[];
+  /** `code id`, once each. */
+  diagnostics: string[];
+  collides: boolean;
+}
+
+const COLLISIONS = new Set(["duplicate-node-in-system", "duplicate-node-id-parent"]);
+/** The codes that say a node was left out. An infra reopen's info does not: it merges. */
+const REPORTS_LOSS = new Set([...COLLISIONS, "infra-leaf-redeclared-silently"]);
+
+/** The id a diagnostic is about. */
+function subject({ params }: Diagnostic): string {
+  const p = params as Record<string, unknown>;
+  return String(p.leafId ?? p.nodeId ?? p.blockId ?? p.serviceId ?? "");
+}
+
+function walk(file: KrsFile, visit: (path: string[], node: KrsNode) => void): void {
+  const down = (node: KrsNode, above: string[]): void => {
+    const path = [...above, node.id];
+    visit(path, node);
+    for (const child of node.children) down(child, path);
+  };
+  for (const roots of topLevelHomes(file).values()) for (const root of roots) down(root, []);
+}
+
+async function resolve(files: Files): Promise<Outcome> {
+  const fs = new InMemoryFileSystemProvider();
+  for (const [name, source] of Object.entries(files)) await fs.writeFile(`/p/${name}`, source);
+  const { krsFile, diagnostics } = await new ImportResolver(fs).resolve("/p/index.krs");
+  const nodes: string[] = [];
+  const declarations: string[] = [];
+  const leaves = new Set<string>();
+  walk(krsFile, (path, node) => {
+    const at = `${path.join(".")} @${node.loc.file}:${node.loc.start.line}`;
+    nodes.push(`${path.join(".")} ${node.kind}`);
+    declarations.push(at);
+    if (node.children.length === 0) leaves.add(at);
+  });
+  return {
+    nodes: nodes.sort(),
+    leaves,
+    doubled: declarations.filter((d, i) => declarations.indexOf(d) !== i),
+    diagnostics: [...new Set(diagnostics.map((d) => `${d.code} ${subject(d)}`))].sort(),
+    collides: diagnostics.some((d) => COLLISIONS.has(d.code)),
+  };
+}
+
+/**
+ * The leaves of `arrived` that `merged` neither holds nor reports on the way to
+ * them. A service without content is there when any service is.
+ */
+function lost(arrived: Iterable<string>, merged: Outcome): string[] {
+  const reported = new Set(
+    merged.diagnostics
+      .map((d) => d.split(" "))
+      .flatMap(([c, id]) => (REPORTS_LOSS.has(c) ? [id] : [])),
+  );
+  return [...arrived].filter(
+    (leaf) =>
+      !merged.leaves.has(leaf) &&
+      !(leaf.includes("@/p/empty") && merged.nodes.includes(`${leaf.split(" ")[0]} service`)) &&
+      !leaf
+        .split(" ")[0]
+        .split(".")
+        .some((id) => reported.has(id)),
+  );
+}
+
+type Broken = "lost" | "order" | "doubled";
+
+/** Which of the three `statements` break, over every order in `orders`. */
+async function check(
+  files: Files,
+  own: string,
+  statements: readonly string[],
+  orders: readonly (readonly number[])[],
+): Promise<Broken[]> {
+  // `own` comes at the same line however many statements there are: the line is
+  // part of what tells its nodes apart.
+  const index = (lines: readonly string[]) => ({
+    ...files,
+    "index.krs": lines.join("\n") + "\n".repeat(statements.length - lines.length) + own,
+  });
+  const alone = await Promise.all(statements.map((s) => resolve(index([s]))));
+  const arrived = new Set(alone.flatMap((o) => [...o.leaves]));
+  const outcomes = await Promise.all(
+    orders.map((order) => resolve(index(order.map((i) => statements[i])))),
+  );
+  const broken = new Set<Broken>();
+  for (const outcome of outcomes) {
+    if (lost(arrived, outcome).length > 0) broken.add("lost");
+    if (outcome.doubled.length > 0) broken.add("doubled");
+    const same = outcome.collides
+      ? outcomes[0].collides
+      : !outcomes[0].collides &&
+        outcome.nodes.join() === outcomes[0].nodes.join() &&
+        outcome.diagnostics.join() === outcomes[0].diagnostics.join();
+    if (!same) broken.add("order");
+  }
+  return [...broken].sort();
+}
+
+const OWN = `\nsystem S {\n  service Own {}\n}\n`;
+
+// ─── Every pair of forms ─────────────────────────────────────────────────────
+
+/** Two files that declare the same ids, each with a part of its own. */
+const LIBS: Files = {
+  "a.krs": `system S {
+  service Api {
+    domain Order {
+      usecase Place {}
+      usecase Cancel {}
+    }
+    domain Catalog {}
+  }
+  database DB {
+    table users {}
+    table items {}
+  }
+}
+service Top {
+  domain Pay {}
+  domain Bill {}
+}
+domain Dom {
+  usecase Run {}
+  usecase Stop {}
+}
+database Infra {
+  table logs {}
+  table jobs {}
+}
+`,
+  "b.krs": `system S {
+  service Api {
+    domain Order {
+      usecase Refund {}
+    }
+    domain Stock {}
+  }
+  database DB {
+    table users {}
+    table carts {}
+  }
+}
+service Top {
+  domain Pay {}
+  domain Tax {}
+}
+domain Dom {
+  usecase Run {}
+  usecase Wait {}
+}
+database Infra {
+  table logs {}
+  table runs {}
+}
+`,
+  // The same ids with nothing in them: "defined elsewhere" (ADR-412).
+  "empty.krs": `system S {
+  service Api {}
+}
+service Top {}
+`,
+  "empty2.krs": `system S {
+  service Api {}
+}
+service Top {}
+`,
+  // The same id on another kind.
+  "kind.krs": `system S {
+  client Api {}
+}
+client Top {}
+`,
+};
+
+/** Every way to name something both files declare; `*` is the whole file. */
+const FORMS = [
+  "*",
+  "S",
+  "Api",
+  "S.Api",
+  "S.Api.Order",
+  "DB",
+  "S.DB",
+  "S.DB.users",
+  "Top",
+  "Top.Pay",
+  "Dom.Run",
+  "Infra.logs",
+] as const;
+
+/** What only one of the files declares, named by the same paths a level further down. */
+const PARTS: Record<"a" | "b", readonly string[]> = {
+  a: ["S.Api.Order.Place", "S.Api.Catalog", "S.DB.items", "Top.Bill", "Dom.Stop", "Infra.jobs"],
+  b: ["S.Api.Order.Refund", "S.Api.Stock", "S.DB.carts", "Top.Tax", "Dom.Wait", "Infra.runs"],
+};
+
+function statement(form: string, file: string): string {
+  return form === "*" ? `import "./${file}.krs"` : `import { ${form} } from "./${file}.krs"`;
+}
+
+const BOTH_ORDERS = [
+  [0, 1],
+  [1, 0],
+];
+
+interface Row {
+  name: string;
+  statements: string[];
+  files: Files;
+}
+
+function rows(): Row[] {
+  const out: Row[] = [];
+  const formsOf = (lib: "a" | "b") => [...FORMS, ...PARTS[lib]];
+  // One declaration arriving twice: directly, and as another file re-exports it.
+  for (const [i, one] of formsOf("a").entries()) {
+    for (const two of formsOf("a").slice(i)) {
+      out.push({
+        name: `a:${one} + a:${two}`,
+        statements: [statement(one, "a"), statement(two, "a")],
+        files: LIBS,
+      });
+    }
+    for (const two of formsOf("a")) {
+      out.push({
+        name: `a:${one} + (a:${two} re-exported)`,
+        statements: [statement(one, "a"), `import "./barrel.krs"`],
+        files: { ...LIBS, "barrel.krs": statement(two, "a") + OWN.replace("Own", "Barrel") },
+      });
+    }
+  }
+  // Two declarations.
+  for (const one of formsOf("a")) {
+    for (const two of formsOf("b")) {
+      out.push({
+        name: `a:${one} + b:${two}`,
+        statements: [statement(one, "a"), statement(two, "b")],
+        files: LIBS,
+      });
+    }
+    for (const other of ["empty", "kind"]) {
+      for (const two of ["*", "S", "Api", "S.Api", ...(other === "empty" ? ["Top"] : [])]) {
+        out.push({
+          name: `a:${one} + ${other}:${two}`,
+          statements: [statement(one, "a"), statement(two, other)],
+          files: LIBS,
+        });
+      }
+    }
+  }
+  for (const one of ["*", "S", "Api", "S.Api", "Top"]) {
+    for (const two of ["*", "S", "Api", "S.Api", "Top"]) {
+      out.push({
+        name: `empty:${one} + empty2:${two}`,
+        statements: [statement(one, "empty"), statement(two, "empty2")],
+        files: LIBS,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * The pairs that still break: each form on the left with each on the right,
+ * where the right one is read from the file named `second`.
+ */
+const KNOWN_GAPS: {
+  issue: string;
+  broken: Broken[];
+  second: string;
+  pairs: [string[], string[]][];
+}[] = [
+  {
+    issue: "#4044",
+    broken: ["lost", "order"],
+    second: "b",
+    pairs: [
+      [
+        ["a:*", "a:S"],
+        ["Api", "S.Api", "S.Api.Order", "DB", "S.DB"],
+      ],
+      [
+        ["a:Api", "a:S.Api", "a:S.Api.Order"],
+        ["*", "S", "Api", "S.Api", "S.Api.Order"],
+      ],
+      [
+        ["a:DB", "a:S.DB"],
+        ["*", "S", "DB", "S.DB", "S.DB.users", "S.DB.carts"],
+      ],
+      [
+        ["a:S.DB.users", "a:S.DB.items"],
+        ["DB", "S.DB"],
+      ],
+    ],
+  },
+  {
+    issue: "#4045",
+    broken: ["order"],
+    second: "empty",
+    pairs: [
+      [
+        ["a:*", "a:S"],
+        ["Api", "S.Api"],
+      ],
+      [
+        ["a:Top.Pay", "a:Top.Bill"],
+        ["*", "Top"],
+      ],
+    ],
+  },
+  {
+    issue: "#4044",
+    broken: ["order"],
+    second: "kind",
+    pairs: [
+      [
+        ["a:*", "a:S"],
+        ["Api", "S.Api"],
+      ],
+      [
+        ["a:Api", "a:S.Api"],
+        ["*", "S"],
+      ],
+    ],
+  },
+  {
+    issue: "#4045",
+    broken: ["lost", "order"],
+    second: "empty",
+    pairs: [
+      [
+        ["a:Api", "a:S.Api"],
+        ["*", "S", "Api", "S.Api"],
+      ],
+    ],
+  },
+  {
+    issue: "#4044",
+    broken: ["lost", "order"],
+    second: "kind",
+    pairs: [
+      [
+        ["a:S.Api.Order", "a:S.Api.Order.Place", "a:S.Api.Catalog"],
+        ["*", "S", "Api", "S.Api"],
+      ],
+    ],
+  },
+  {
+    issue: "#4045",
+    broken: ["order"],
+    second: "empty2",
+    pairs: [
+      [
+        ["empty:*", "empty:S"],
+        ["Api", "S.Api"],
+      ],
+      [
+        ["empty:Api", "empty:S.Api"],
+        ["*", "S"],
+      ],
+    ],
+  },
+];
+
+const GAP_BY_ROW = new Map<string, { issue: string; broken: Broken[] }>(
+  KNOWN_GAPS.flatMap(({ issue, broken, second, pairs }) =>
+    pairs.flatMap(([ones, twos]) =>
+      ones.flatMap((one) =>
+        twos.map((two) => [`${one} + ${second}:${two}`, { issue, broken }] as const),
+      ),
+    ),
+  ),
+);
+
+describe("every pair of import forms, in both orders (TPL-4048)", () => {
+  const all = rows();
+
+  it("every KNOWN_GAPS entry names a row", () => {
+    const names = new Set(all.map((r) => r.name));
+    expect([...GAP_BY_ROW.keys()].filter((name) => !names.has(name))).toEqual([]);
+  });
+
+  // Each form has to bring something, or its rows compare nothing.
+  const imports = [...new Set(all.flatMap((r) => r.statements))].filter(
+    (s) => !s.includes("barrel"),
+  );
+  it.each(imports)("%s brings a node", async (s) => {
+    const { nodes, diagnostics } = await resolve({ ...LIBS, "index.krs": s + OWN });
+    expect(nodes.length).toBeGreaterThan(2);
+    expect(diagnostics.filter((d) => d.startsWith("import-"))).toEqual([]);
+  });
+
+  it.each(all.filter((r) => !GAP_BY_ROW.has(r.name)))("$name", async (row) => {
+    expect(await check(row.files, OWN, row.statements, BOTH_ORDERS)).toEqual([]);
+  });
+
+  it.each(all.filter((r) => GAP_BY_ROW.has(r.name)))(
+    "$name still breaks (known gap, remove from KNOWN_GAPS when fixed)",
+    async (row) => {
+      expect(await check(row.files, OWN, row.statements, BOTH_ORDERS)).toEqual(
+        GAP_BY_ROW.get(row.name)?.broken,
+      );
+    },
+  );
+});
+
+// ─── Three imports, in every order ───────────────────────────────────────────
+
+/** Mulberry32: the same models on every run. */
+function random(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const ALL_ORDERS = [
+  [0, 1, 2],
+  [0, 2, 1],
+  [1, 0, 2],
+  [1, 2, 0],
+  [2, 0, 1],
+  [2, 1, 0],
+];
+
+/**
+ * Two declaring files, two barrels that each import parts of them, and three
+ * import statements for the entry. The declaring files share the ids of the
+ * blocks and name their own parts apart, so a path only ever names something
+ * one file declares: naming what another file declares too is #4044.
+ */
+function generate(next: () => number): { files: Files; statements: string[] } {
+  const chance = (p: number) => next() < p;
+  const pick = <T>(items: readonly T[]): T => items[Math.floor(next() * items.length)];
+  const files: Files = {};
+  const paths: { file: string; path: string }[] = [];
+  for (const n of [0, 1]) {
+    const file = `f${n}`;
+    const part = (path: string, source: string) => {
+      paths.push({ file, path });
+      return source;
+    };
+    const some = (parts: (() => string)[]) => parts.map((p) => (chance(0.7) ? p() : "")).join("");
+    files[`${file}.krs`] = [
+      `system S {\n`,
+      some([
+        () =>
+          `service Api {\n${part(`S.Api.A${n}`, `domain A${n} {}\n`)}${some([
+            () => part(`S.Api.B${n}`, `domain B${n} {}\n`),
+            () =>
+              `domain Order {\n${part(`S.Api.Order.U${n}`, `usecase U${n} {}\n`)}${part(`S.Api.Order.V${n}`, `usecase V${n} {}\n`)}}\n`,
+          ])}}\n`,
+        () => part(`S.Web${n}`, `service Web${n} {\ndomain W${n} {}\n}\n`),
+        () =>
+          `database DB {\n${part(`S.DB.t${n}`, `table t${n} {}\n`)}${part(`S.DB.u${n}`, `table u${n} {}\n`)}}\n`,
+      ]),
+      `}\n`,
+      some([
+        () =>
+          `service Top {\n${part(`Top.C${n}`, `domain C${n} {}\n`)}${part(`Top.D${n}`, `domain D${n} {}\n`)}}\n`,
+        () =>
+          `domain Dom {\n${part(`Dom.X${n}`, `usecase X${n} {}\n`)}${part(`Dom.Y${n}`, `usecase Y${n} {}\n`)}}\n`,
+        () => `database Infra {\n${part(`Infra.l${n}`, `table l${n} {}\n`)}}\n`,
+      ]),
+    ].join("");
+  }
+  const fromDeclaring = (): string => {
+    if (chance(0.5)) return statement(pick(["*", "S", "Top"]), pick(["f0", "f1"]));
+    const { file, path } = pick(paths);
+    return statement(path, file);
+  };
+  // What a barrel does not hold draws the same error in every order.
+  const fromBarrel = (barrels: readonly string[]): string =>
+    statement(pick(["*", "*", "S", "Top", pick(paths).path]), pick(barrels));
+  files["x.krs"] = `${fromDeclaring()}\n${fromDeclaring()}\n`;
+  files["y.krs"] = `${chance(0.3) ? fromBarrel(["x"]) : fromDeclaring()}\n${fromDeclaring()}\n`;
+  const statements = [0, 1, 2].map(() => (chance(0.5) ? fromDeclaring() : fromBarrel(["x", "y"])));
+  return { files, statements };
+}
+
+describe("three imports in every order, generated (TPL-4048)", () => {
+  it("nothing is lost, doubled, or decided by the order", async () => {
+    const next = random(4048);
+    const models = Array.from({ length: 500 }, () => generate(next));
+    const failures: unknown[] = [];
+    let colliding = 0;
+    for (const { files, statements } of models) {
+      const broken = await check(files, OWN, statements, ALL_ORDERS);
+      if (broken.length > 0) failures.push({ broken, files, statements });
+      const { collides } = await resolve({ ...files, "index.krs": statements.join("\n") + OWN });
+      if (collides) colliding++;
+    }
+    expect(failures).toEqual([]);
+    // Both halves of the rule are exercised: models that fit, and that collide.
+    expect(colliding).toBeGreaterThan(25);
+    expect(colliding).toBeLessThan(models.length / 2);
+  });
+});

@@ -47,19 +47,21 @@ ADR-1381 は、同じ宣言が 2 回届いたら 1 つにまとめ、別々の�
 - [ ] 別のファイルが一部を足したマージ結果を import する形も、上の組み合わせに入る
 - [ ] 新しい書き方を足したら、上の組み合わせの一覧に入る
 
-置き場所が行の順序で決まる `import { Api }` は、[#4047](https://github.com/kompiro/karasu/issues/4047) が直るまで除く。
+置き場所が行の順序で決まる `import { Api }` は、[#4047](https://github.com/kompiro/karasu/issues/4047) が直るまで除く。2 つの宣言の場所が重なったときにどちらの境界と facet が残るかは、[#4070](https://github.com/kompiro/karasu/issues/4070) が直るまで除く。
 
 ## 既知の対処パターン
 
 - 「既に同じ id がある」ときの処理を 1 つにまとめ、経路には「何をどこに置くか」だけを決めさせる
 - 一部を置くために作った親と、本体を持つノードを区別する。前者は本体が届いたら埋める
 - 合わせられない部分は、その場所で報告する
+- `NodeArrival`（`packages/core/src/fs/node-arrival.ts`）がこの規則を持ち、`BlockOwnership` が「どの宣言の本体を持つか」を記録する
 
 ## 関連テスト
 
+- `packages/core/src/fs/import-arrival.test.ts`：import の形を 2 つずつ、両方の順序で組み合わせ、上の 3 つ（減らない、順序で変わらない、2 つに増えない）を確かめる。同じ宣言の 2 回の到着、別のファイルが再 export した一部、別々の宣言、中身の無い `service`、同じ id で kind の違うノードを含む。まだ破れる組は `KNOWN_GAPS` に Issue 番号つきで書き、直ったのに残っていれば落ちる。加えて、seed を固定して作った 3 つの import を全部の順序で比べる。形の一覧は手で持つ表で、新しい形を足しても登録は強制されない（#3942）ので、チェックリストに印は付けない
 - `packages/core/src/fs/import-resolver.test.ts`：個別の形の回帰テスト。組み合わせを網羅してはいない
 - `packages/core/src/fs/import-merge-tables.test.ts`：再オープンの規則の表
 
 ## 派生元 spec
 
-- `docs/spec/syntax.md` §「Multi-file import semantics」 S3 / S5 / S7
+- `docs/spec/syntax.md` §「Multi-file import semantics」 S3 / S5 / S7、§「Path syntax」

@@ -2150,6 +2150,15 @@ The path is a node reference path resolved by the suffix rule (see [§ Node refe
 
 The importer only materializes the chain it asked for: in the example above, the merged file gains a stub of `ECPlatform` with a stub of `ECommerce` whose only child is the resolved `Order` (with `Order`'s full subtree intact). Sibling domains under `ECommerce` are not auto-imported. Bring more by listing them in the same import or by wildcard-importing the whole file.
 
+An ancestor the path goes through is a **place** for the named node, not a second declaration. When the declaration itself arrives as well, before or after, the two are one node and nothing is reported:
+
+```krs
+import { ECPlatform.ECommerce.Order } from "./services.krs"  // a place for Order
+import { ECPlatform } from "./services.krs"                  // fills it: all of ECPlatform
+```
+
+At the top level, where `service` / `client` / `domain` blocks of different declarations may share an id, the path enters only the block it names: the one its own file declares, or a `service` the importer declares without content. Any other block with that id stays beside it.
+
 #### When to use path syntax
 
 Path syntax shines when the same id appears in multiple systems — system migration is the canonical case:
@@ -2213,7 +2222,12 @@ When the same `system` id appears in more than one file (the importer's own file
 - **System body properties** (`label` / `description` / tags): the declaration in the file **closer to the import-graph root** wins. The root is `ImportResolver.resolve(entryPath)`'s `entryPath` — in practice the file currently open in the App / VS Code extension, or the file passed to `karasu render`. The resolver walks the graph bottom-up; values from deeper imports fill in only where the closer file left them unset.
   - "Closer" is the shortest import path from the root, whatever order the `import` lines come in. A value filled in from a deeper file keeps that file's distance, so a file one level down beats a value carried up from two levels down. At equal distance, the file merged first (the earlier `import`) wins. This holds for whole-file and directory imports, and for a named import of a whole `system` (`import { S }`); a path import into a block already there (`import { S.A }`) and a named import of a deploy unit do not reconcile the block's properties yet (#3720).
   - When two files declare conflicting non-empty values, the resolver picks the closer-to-root one and emits a `system-property-conflict` warning with the chosen and ignored values, located at the declaration that lost.
-- **Children**: merged by id with find-or-create. Two children with the same id in the same merged system produce a `duplicate-node-in-system` error (existing behavior). Two different ids merge cleanly.
+- **Children**: merged by id with find-or-create. Two different ids merge cleanly. When a child arrives at an id the merged system already holds, what counts is which declaration each of the two is, not how it was imported:
+  - **The same declaration**, reached twice or in parts (`import { S.A.B }`, then `import { S }`): one node with everything that arrived. No diagnostic.
+  - **A place** a path import made, and a declaration: the declaration fills the place. The children already there stay, and `label`, properties, edges and boundaries are the declaration's.
+  - **Two declarations**: a `duplicate-node-in-system` error, and the first one stays. A `database` / `queue` / `storage` merges instead (S4.5).
+  - The children of the two meet by the same rule, at every depth. Below the system's direct children a collision is a `duplicate-node-id-parent` error on the child that collides; its siblings are still merged.
+  - Not covered yet: a named import (`import { A }`, `import { S.A }`) of a child another declaration already holds leaves it out without a diagnostic, and one of a different kind lands beside it (#4044). A `service` without content still counts as a declaration here (#4045).
 - **Edges**: union. Exact duplicates (same `from`, `to`, kind, label) are deduplicated; otherwise both are kept.
 
 This is the canonical way to split a large `system` into several files. The App / CLI's notion of "the current file" naturally becomes the source of truth for top-level system metadata.
@@ -2260,7 +2274,7 @@ The same rules as S3 apply when the same `database`, `queue`, or `storage` id is
 - **Facet membership** (`facets`): unioned. Each declaration's facet ids are kept, deduped, the root entry's first, so a facet a second file puts the block in is not dropped.
 - **Body properties** (`label`, `description`, tags): root-entry-wins silently. Unlike S3 (which warns on conflicting non-empty `label`/`description`), infra body conflicts emit no diagnostic — the intentional asymmetry: shared infra is more often refactored across files than `system`, and a property warning would be noise during a migration.
 - **Children** (`table` declarations and other leaves): merged by id with find-or-create. DAG re-arrival (same node instance reached via two import paths) dedups silently. Two **different** declarations with the same `(id, kind)` — e.g. `table users { ... cols A ... }` in one file and `table users { ... cols B ... }` in another — keep the first one and drop the second; an `infra-leaf-redeclared-silently` **info** diagnostic surfaces the dropped declaration so the loss is visible without blocking the build.
-- **Diagnostic**: an `infra-redeclared-across-files` **info** diagnostic surfaces the fact that the infra was declared in multiple places — listing the id and kind — without prescribing how to fix it.
+- **Diagnostic**: an `infra-redeclared-across-files` **info** diagnostic surfaces the fact that the infra was declared in multiple places — listing the id and kind — without prescribing how to fix it. One declaration that arrives in parts (`import { UserDB.users }`, then the whole file) is not a redeclaration.
 
 The info register (distinct from `warning`) is intentional: karasu visualizes shared infrastructure (one `database` written to by multiple services across files) but does not refuse to model it. The wording is fact-first; whether the sharing is a smell depends on the project's style and is left to its documentation. See the canonical pattern below.
 
@@ -2307,6 +2321,12 @@ No `infra-redeclared-across-files` diagnostic fires for this pattern — each in
 
 The same project always produces the same merged AST.
 
+Swapping `import` lines can change the order of the merged nodes and, where two declarations collide, which of them stays. It does not change whether something collides. Where nothing does, the nodes and the diagnostics are the same in every order. The exceptions are:
+
+- the two cases S3 lists as not covered yet (#4044, #4045);
+- a bare-id import, whose node goes where a `system` already has a place for it when its line is read (#4047);
+- which `label`, tags, facets and boundaries a block shows when several declarations are behind it and the rules above do not say whose (#3720, #3809, #4070).
+
 > **Related TPLs**:
 > - [TPL-1381](../test-perspectives/TPL-1381-import-dag-not-cycle.md) — DAG re-arrival is not a cycle (S5)
 > - [TPL-1383](../test-perspectives/TPL-1383-whole-file-import-completeness.md) — whole-file import preserves all top-level and nested nodes (S2)
@@ -2316,6 +2336,7 @@ The same project always produces the same merged AST.
 > - [TPL-907](../test-perspectives/TPL-907-cross-reference-validation.md) — every cross-reference form, including the physical `resource` / `table` dot-notation, carries resolver-side validation and an unresolved warning (S6)
 > - [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md) — same-id `database` / `queue` / `storage` reopens union-merge with an info diagnostic (S4.5)
 > - [TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — a reopened `system` or infra block, or a path import into an imported node, changes only the importing file, not what other imports of the same file see (S2 / S5)
+> - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — no import form or order drops a node without a diagnostic, or draws one declaration twice (S3 / S5 / S7, § Path syntax)
 
 ---
 
