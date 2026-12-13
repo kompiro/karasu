@@ -20,6 +20,7 @@ related_to:
   - ADR-953
   - ADR-3350
   - ADR-3673
+  - ADR-3896
 scope:
   packages: []
   concerns: [ci, security]
