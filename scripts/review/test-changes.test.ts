@@ -79,6 +79,9 @@ describe("reasonLine", () => {
   it("reads the reason after the label", () => {
     expect(reasonLine("intro\nNo test: lint-only change\n", "No test")).toBe("lint-only change");
     expect(reasonLine("- Test change: the API is gone", "Test change")).toBe("the API is gone");
+    expect(reasonLine("No test: `index.md` is generated", "No test")).toBe(
+      "`index.md` is generated",
+    );
   });
 
   it("ignores the template's comments, fenced examples and placeholders", () => {
@@ -109,6 +112,37 @@ describe("closedIssueNumbers", () => {
 
   it("does not read the template's comments", () => {
     expect(closedIssueNumbers("<!-- Closes #1 -->", "kompiro/karasu")).toEqual([]);
+  });
+
+  it.each([
+    ["a span", "the ADR PR that follows carries `Closes #1`"],
+    ["a span of two backticks around one", "write ``Closes `x` or Closes #1``"],
+    ["a span wrapped over two lines", "it carries `Closes\r\n#1` as text"],
+    ["only the number in a span", "Closes `#1`"],
+    ["a span between the keyword and the number", "Closes `x` #1"],
+  ])("does not read inline code, which GitHub does not link: %s", (_, body) => {
+    expect(closedIssueNumbers(body, "kompiro/karasu")).toEqual([]);
+  });
+
+  it.each([
+    ["between two spans", "`a` Closes #1 `b`"],
+    ["after a backtick that nothing closes", "a ` b Closes #1"],
+    ["between runs of different lengths", "a `` b Closes #1 ` c"],
+    ["after an escaped backtick", "a \\` b Closes #1 ` c"],
+    ["in the paragraph after a lone backtick", "a ` b\r\n\r\nCloses #1 ` c"],
+    ["in the list item after a lone backtick", "- a ` b\n- Closes #1 ` c"],
+  ])("still reads a keyword outside inline code: %s", (_, body) => {
+    expect(closedIssueNumbers(body, "kompiro/karasu")).toEqual([1]);
+  });
+
+  it("reads a body of backticks without slowing down", () => {
+    const run = "`".repeat(30_000);
+    const started = performance.now();
+    expect(closedIssueNumbers(`${run}a${run.slice(1)} Closes #1`, "kompiro/karasu")).toEqual([1]);
+    expect(closedIssueNumbers(`${"` `` ".repeat(12_000)}\n\nCloses #1`, "kompiro/karasu")).toEqual([
+      1,
+    ]);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 });
 
