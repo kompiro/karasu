@@ -183,34 +183,6 @@ export const ja: Partial<Translations> = {
   "referencePanel.signpost.examples.label": "Examples ギャラリー ↗",
   "referencePanel.signpost.examples.ariaLabel": "Examples ギャラリーを新しいタブで開く",
 
-  // Preview toolbar — export controls
-  "preview.export.svg.label": "↓ SVG をエクスポート",
-  "preview.export.svg.ariaLabel": "SVG をエクスポート",
-  "preview.export.options.ariaLabel": "エクスポートのオプション",
-  "preview.export.drillDown.label": "ドリルダウン SVG をエクスポート",
-  "preview.export.allDiagrams.label": "全図面 SVG をエクスポート",
-  "preview.export.drawio.label": "draw.io (mxGraph XML) をエクスポート",
-  "preview.export.drawio.title":
-    "draw.io (mxGraph XML) にエクスポート — diagrams.net でレイアウトを仕上げるための逃げ道です",
-  "preview.export.drawio.failed": ({ detail }) => `⚠ draw.io エクスポートに失敗しました: ${detail}`,
-
-  // 表示状態のトグルと別ウィンドウを開く操作
-  "preview.orgTree.label": "ツリー表示",
-  "preview.orgTree.ariaLabel": "組織のツリー表示を切り替える",
-  "preview.teamDependencies.label": "チーム依存",
-  "preview.teamDependencies.ariaLabel": "導出したチーム依存の表示を切り替える",
-  "preview.entities.label": "エンティティ",
-  "preview.entities.ariaLabel": "エンティティ表示を切り替える",
-  "preview.allLayers.label": "全レイヤー表示",
-  "preview.allLayers.ariaLabel": "全レイヤー表示を切り替える",
-  "preview.openAllViews.label": "全ビューを開く",
-  "preview.openAllViews.ariaLabel": "全ビューを別ウィンドウで開く",
-  "preview.focus.label": "フォーカス",
-  "preview.focus.ariaLabel": "フォーカスモードに入る",
-  "preview.focus.exit.label": "フォーカス解除",
-  "preview.focus.exit.ariaLabel": "フォーカスモードを抜ける",
-  "preview.exportError.dismiss.label": "閉じる",
-  "preview.exportError.dismiss.ariaLabel": "エクスポートエラーを閉じる",
   // ファセット所属一覧パネル（#2177）
   "facetOverview.title": "ファセット所属一覧",
   "facetOverview.close": "ファセット所属一覧を閉じる",
@@ -221,53 +193,6 @@ export const ja: Partial<Translations> = {
   "facetOverview.noMembers": "このファセットを宣言している要素はない。",
   "facetOverview.undeclared": "参照されているが宣言されていない。",
   "facetOverview.highlightHint": "このファセットを図で強調する",
-
-  // グループ化（system view のチーム別グルーピング、#1858）
-  "preview.facets.label": "ファセット",
-  "preview.facets.active": ({ count }) => `◎ ファセット (${count})`,
-  "preview.groupBy.label": "グループ化",
-  "preview.groupBy.none": "なし",
-  "preview.groupBy.team": "チーム",
-  "preview.groupBy.boundary": "境界",
-  "preview.groupBy.collapseAll": "すべて畳む",
-  "preview.groupBy.expandAll": "すべて展開",
-  "preview.expansion.overloadHint": "多くのコンテナを展開中 — Collapse all で俯瞰に戻れます",
-
-  // 共有（inline URL 共有、karasu-nest）
-  "preview.share.label": "🔗 Share",
-  "preview.share.ariaLabel": "この図を共有",
-  "preview.share.dialog.title": "この図を共有",
-  "preview.share.dialog.description":
-    "リンクを知っている人は誰でもこの図を閲覧できます（内容は URL 自体に埋め込まれます）。共有方法に合わせてリンクを選んでください。",
-  "preview.share.dialog.privateLabel": "プライベートリンク",
-  "preview.share.dialog.privateHint":
-    "サーバーには送信されません。ただし Slack や X などのリンクプレビューには図が表示されません。",
-  "preview.share.dialog.privateUrlAriaLabel": "プライベート共有 URL",
-  "preview.share.dialog.unfurlLabel": "プレビュー付きリンク",
-  "preview.share.dialog.unfurlHint":
-    "Slack や X などでこの図がプレビュー表示されます。共有内容はサーバーに送信されます（ログに残る場合があります）。",
-  "preview.share.dialog.unfurlUrlAriaLabel": "プレビュー付き共有 URL",
-  "preview.share.dialog.hostedHint": ({ host }) =>
-    `リンクは ${host} で開きます。受け取った人は karasu を動かしていなくても開けます。`,
-  "preview.share.dialog.oversizeWarning":
-    "このプロジェクトは大きすぎてプレビュー付きリンクを作成できません。プライベートリンクは利用できます。",
-  "preview.share.dialog.includeTargetLabel": "現在の表示位置にリンクする",
-  "preview.share.dialog.includeTargetHint":
-    "モデル全体ではなく、今いる位置までドリルした状態（フォーカス中の要素はハイライト）でリンクを開きます。",
-  "preview.share.dialog.generating": "リンクを生成中…",
-  "preview.share.dialog.copy": "⧉ コピー",
-  "preview.share.dialog.copied": "✓ クリップボードにコピーしました",
-  "preview.share.dialog.close": "閉じる",
-  "preview.share.restoreFailed":
-    "この共有リンクを復元できませんでした。代わりに新しいプロジェクトを開きます。",
-
-  // ドキュメントリンクのドロップダウン（アプリ内 Reference + 外部ドキュメントサイト）
-  "preview.docs.label": "📖 Docs",
-  "preview.docs.ariaLabel": "ドキュメントリンク",
-  "preview.docs.reference.label": "↗ Reference",
-  "preview.docs.site.label": "↗ ドキュメントサイト",
-  "preview.docs.site.ariaLabel": "ドキュメントサイトを新しいタブで開く",
-  "preview.location.line": ({ line }) => `${line} 行目`,
 
   // Warnings (rendered in the WarningPanel)
   "warning.domainDispersal.message": ({ domainId }) =>

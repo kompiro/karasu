@@ -1,4 +1,12 @@
-import { useRef, useState, useCallback, useEffect, useMemo, type MouseEvent } from "react";
+import {
+  useRef,
+  useState,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  type MouseEvent,
+} from "react";
 import type {
   Diagnostic,
   EdgeDirection,
@@ -15,12 +23,17 @@ import { EdgeContextMenu } from "./EdgeContextMenu.js";
 import { FocusCanvas } from "./focus-canvas/FocusCanvas.js";
 import { canFocus, readFocusSource, relationsCount, type Focus } from "./focus-canvas/build.js";
 import { useCommand } from "../keyboard/use-command.js";
-import { attachNodeFocus, type NodeFocusOptions } from "./focus-canvas/node-focus.js";
+import {
+  attachNodeFocus,
+  type NodeFocus,
+  type NodeFocusOptions,
+} from "./focus-canvas/node-focus.js";
 import { useFormattedDiagnostic } from "../i18n/format-diagnostic.js";
 import { useTranslation } from "../i18n/index.js";
 import { diagnosticLocationLabel, findingKeys } from "../utils/diagnostic-location.js";
 import type { HighlightAttribute } from "../state/app-reducer.js";
-import { useRevealNode } from "../state/preview-reveal.js";
+import { useShowingSignal } from "../state/app-signals.js";
+import { usePaneTransform } from "../hooks/usePaneTransform.js";
 
 interface PreviewPaneProps {
   svg: string;
@@ -138,6 +151,11 @@ interface PreviewPaneProps {
    * edit re-renders the same diagram under the same key, so it keeps them.
    */
   diagramKey?: string;
+  /**
+   * Changes each time the reader asks to see the whole diagram (#3883), which
+   * puts the zoom and pan back to the start the way a new `diagramKey` does.
+   */
+  fitRequest?: number;
 }
 
 interface EdgeContextMenuState {
@@ -153,13 +171,10 @@ type DetailPanelState =
   | { kind: "edge"; domainEdges: DomainEdgeDetail[]; anchorX: number; anchorY: number }
   | { kind: "single-edge"; edge: SingleEdgeDetail; anchorX: number; anchorY: number };
 
-const CLICK_THRESHOLD = 3;
-
 // Stable identity for the default: an inline `[]` is a fresh array on every
 // render, which breaks referential equality for memoized consumers.
 const EMPTY_VIEW_PATH: string[] = [];
 const EMPTY_METADATA_BY_PATH: Map<string, NodeMetadata> = new Map();
-const INITIAL_TRANSFORM = { scale: 1, x: 0, y: 0 };
 
 export function PreviewPane({
   svg,
@@ -189,32 +204,31 @@ export function PreviewPane({
   onTeamToggle,
   className,
   diagramKey,
+  fitRequest,
 }: PreviewPaneProps) {
   const formatDiagnostic = useFormattedDiagnostic();
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<HTMLDivElement>(null);
-  const [transform, setTransform] = useState(INITIAL_TRANSFORM);
-  // Reset during render, from the value that changed (as for the focus canvas
-  // below), so the new diagram never paints once at the old transform.
-  const [transformDiagram, setTransformDiagram] = useState(diagramKey);
-  if (transformDiagram !== diagramKey) {
-    setTransformDiagram(diagramKey);
-    setTransform(INITIAL_TRANSFORM);
-  }
-  useRevealNode(containerRef, svgRef, setTransform, svg, diagramKey);
-  const [isDragging, setIsDragging] = useState(false);
-  const isDraggingRef = useRef(false);
+  const clipRef = useRef<HTMLDivElement>(null);
+  const { transform, isDragging, startDrag, drag, endDrag, cancelDrag } = usePaneTransform({
+    containerRef,
+    clipRef,
+    layerRef: svgRef,
+    svg,
+    diagramKey,
+    fitRequest,
+  });
   const [detailPanel, setDetailPanel] = useState<DetailPanelState | null>(null);
   const [edgeMenu, setEdgeMenu] = useState<EdgeContextMenuState | null>(null);
-  const dragStart = useRef({ x: 0, y: 0 });
-  const mouseDownPos = useRef({ x: 0, y: 0 });
   // The focus canvas (#3031): what it has shown, oldest first. Empty when closed.
   const [focusTrail, setFocusTrail] = useState<Focus[]>([]);
   // Closing a canvas the command opened returns focus to the Outline entry
   // the reader selected: the palette input that had focus at open is gone.
   const [returnToOutline, setReturnToOutline] = useState(false);
   const focusOpen = focusTrail.length > 0;
+  // The canvas covers the diagram, so "fit to screen" waits until it closes (#3883).
+  useShowingSignal("focus-canvas", focusOpen);
   // Parsed only while the focus canvas is open, and again for each new diagram
   // so the canvas follows an edit.
   const focusSource = useMemo(() => (focusOpen ? readFocusSource(svg) : null), [focusOpen, svg]);
@@ -301,15 +315,25 @@ export function PreviewPane({
       isSuspended: () => focusOpen,
     };
   });
+  const nodeFocus = useRef<NodeFocus | null>(null);
   useEffect(() => {
-    const el = containerRef.current;
+    const el = clipRef.current;
     if (!el) return;
-    return attachNodeFocus(el, {
+    const attached = attachNodeFocus(el, {
       relationsLabel: (count) => nodeFocusRef.current!.relationsLabel(count),
       onRelations: (id) => nodeFocusRef.current!.onRelations(id),
       isSuspended: () => nodeFocusRef.current!.isSuspended(),
     });
+    nodeFocus.current = attached;
+    return attached.detach;
   }, []);
+  // A zoom or a pan moves the cards under a still pointer, and the browser
+  // sends no `mouseover` for that (#3883).
+  useLayoutEffect(() => {
+    nodeFocus.current?.refresh();
+    // `transform` is the trigger: `refresh` reads where the cards are drawn.
+    // eslint-disable-next-line react/exhaustive-effect-dependencies
+  }, [transform]);
 
   // Radix Popover handles outside-click + Escape dismissal internally via
   // its DismissableLayer (see EdgeContextMenu — Popover migration, #1368).
@@ -329,55 +353,6 @@ export function PreviewPane({
     ),
     key: diagnosticKeys[i],
   }));
-
-  // Attach the zoom handler as a native, non-passive wheel listener. React's
-  // synthetic onWheel is registered passively (React 17+), so a preventDefault
-  // there is a no-op and the page/ancestor scrolls while zooming (#1537).
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const onWheel = (e: globalThis.WheelEvent) => {
-      // Subtrees that own their scrolling (e.g. the detail panels) opt out via
-      // data-wheel-zoom-ignore. We can't rely on their React synthetic
-      // stopPropagation here because this is a native listener on the ancestor
-      // container, which fires first during the bubble phase (#1537).
-      if ((e.target as Element | null)?.closest?.("[data-wheel-zoom-ignore]")) return;
-      e.preventDefault();
-      const delta = e.deltaY > 0 ? 0.9 : 1.1;
-      setTransform((prev) => ({
-        ...prev,
-        scale: Math.max(0.1, Math.min(5, prev.scale * delta)),
-      }));
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  }, []);
-
-  const handleMouseDown = useCallback(
-    (e: MouseEvent) => {
-      if (e.button !== 0) return;
-      isDraggingRef.current = true;
-      setIsDragging(true);
-      dragStart.current = {
-        x: e.clientX - transform.x,
-        y: e.clientY - transform.y,
-      };
-      mouseDownPos.current = { x: e.clientX, y: e.clientY };
-    },
-    [transform.x, transform.y],
-  );
-
-  const handleMouseMove = useCallback(
-    (e: MouseEvent) => {
-      if (!isDragging) return;
-      setTransform((prev) => ({
-        ...prev,
-        x: e.clientX - dragStart.current.x,
-        y: e.clientY - dragStart.current.y,
-      }));
-    },
-    [isDragging],
-  );
 
   const calcAnchor = useCallback((target: Element) => {
     const rect = target.getBoundingClientRect();
@@ -410,16 +385,8 @@ export function PreviewPane({
 
   const handleMouseUp = useCallback(
     (e: MouseEvent) => {
-      const wasDragging = isDraggingRef.current;
-      isDraggingRef.current = false;
-      setIsDragging(false);
-
-      if (!wasDragging) return;
-
-      // Only trigger actions if mouse didn't move (click, not drag)
-      const dx = Math.abs(e.clientX - mouseDownPos.current.x);
-      const dy = Math.abs(e.clientY - mouseDownPos.current.y);
-      if (dx > CLICK_THRESHOLD || dy > CLICK_THRESHOLD) return;
+      // Only a click acts on what is under it; the end of a pan does not.
+      if (!endDrag(e)) return;
 
       const target = e.target as Element;
 
@@ -659,6 +626,7 @@ export function PreviewPane({
       }
     },
     [
+      endDrag,
       nodeMetadata,
       viewPath,
       onDrillDown,
@@ -677,11 +645,6 @@ export function PreviewPane({
       onJumpToEditor,
     ],
   );
-
-  const handleMouseLeave = useCallback(() => {
-    isDraggingRef.current = false;
-    setIsDragging(false);
-  }, []);
 
   // `InjectedHtml` keeps one `{ __html }` object per distinct `svg`, so the
   // diagram is re-injected exactly when `svg` changes (#2789). The highlight
@@ -746,21 +709,28 @@ export function PreviewPane({
       <div
         ref={containerRef}
         className="preview-container"
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
+        onMouseDown={startDrag}
+        onMouseMove={drag}
         onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseLeave}
+        onMouseLeave={cancelDrag}
         onContextMenu={handleContextMenu}
         style={{ cursor: isDragging ? "grabbing" : "grab", position: "relative" }}
       >
-        <InjectedHtml
-          style={{
-            transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`,
-            transformOrigin: "center center",
-          }}
-          ref={svgRef}
-          html={svg}
-        />
+        {/* A zoomed or panned layer is cut off here. Let it overflow the
+            container instead, and the scrollbars narrow the pane, which moves
+            the fitted diagram. The panels stay outside, so one that runs past
+            the pane still scrolls into view. */}
+        <div ref={clipRef} className="preview-zoom-clip">
+          <InjectedHtml
+            className="preview-zoom-layer"
+            style={{
+              transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`,
+              transformOrigin: "center center",
+            }}
+            ref={svgRef}
+            html={svg}
+          />
+        </div>
         {edgeMenu && (
           <EdgeContextMenu
             x={edgeMenu.x}

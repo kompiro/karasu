@@ -35,7 +35,7 @@ const INITIAL = "translate(0px, 0px) scale(1)";
 /** The inline transform of the preview's zoom layer. */
 async function zoomTransform(page: Page): Promise<string> {
   return page
-    .locator(".preview-container > div")
+    .locator(".preview-zoom-layer")
     .first()
     .evaluate((el) => (el as HTMLElement).style.transform);
 }

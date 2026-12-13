@@ -16,8 +16,9 @@ discovered_from:
   - issue: "#2800"
   - issue: "#2799"
   - issue: "#3178"
+  - issue: "#3883"
   - root_cause_file: 'packages/app/src/components/PreviewColumn.tsx:className="preview-pane--entity"'
-  - root_cause_file: "packages/app/src/components/PreviewPane.tsx:non-passive wheel listener"
+  - root_cause_file: "packages/app/src/hooks/usePaneTransform.ts:non-passive wheel listener"
 related_to:
   - TPL-219
   - TPL-1983
@@ -71,7 +72,8 @@ scope:
       `React.createElement` も拒む） [guard: `.github/workflows/ci.yml`]
 - [ ] レンダラが返す診断・警告を受け取って表示しているか（返り値を捨てていないか）
 - [ ] ペインの構造そのものをテストで固定したか（「ノードが描かれている」ではなく
-      「共有コンテナの中にあり、ペイン幅に収まり、ホイールで transform が変わる」）
+      「共有コンテナの中にあり、ペインの幅と高さの両方に収まり、ホイールで transform が変わる」）。
+      幅だけを見るテストは、縦長の図が上下にはみ出しても通る（#3883）
 - [ ] 修正前のコードでそのテストが落ちることを確認したか（構造のテストは
       通りやすく、実質何も守っていないことがある） [judgment]
 
@@ -105,7 +107,9 @@ scope:
   切替でもペインはマウントされたままになる。ペインに `diagramKey`（プロジェクトの
   root・view・drill path・deploy ブロック）を渡し、それが変わったら
   transform を初期値に戻す。編集で同じ図を描き直すときは key が変わらないので、
-  読み手のズームは残る
+  読み手のズームは残る。`diagramKey` と `fitRequest` は `PreviewPane` を描く分岐の
+  すべてに渡す。サブモードに渡さないと、ある domain の entity view から別の domain の
+  entity view へ移ったときにズームが残り、「全体を表示」もそのペインだけ効かない（#3883）
 
 ## 到達状態
 
@@ -151,3 +155,6 @@ grep -rn "dangerouslySetInnerHTML\|srcDoc" packages/app/src --include=*.tsx
   （プロジェクトの切替で transform を戻し、編集では残す。#3178）
 - `packages/e2e/tests/at-3178-zoom-resets-on-diagram-change.spec.ts` — ドリルダウンと
   タブ切替でズームを持ち越さないこと、編集では残ること
+- `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` — 4 つのペインで縦長の図が
+  縦横とも収まって開くこと、「全体を表示」で戻ること、entity view から別の domain の
+  entity view へズームを持ち越さないこと（#3883）

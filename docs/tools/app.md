@@ -140,8 +140,13 @@ The three dimensions behind System / Deploy / Org are explained in
 
 ### Navigating a diagram
 
-- **Zoom** — scroll the mouse wheel over the diagram.
+- **Whole diagram first** — a diagram opens with all of it inside the pane. One
+  smaller than the pane is drawn at its natural size.
+- **Zoom** — scroll the mouse wheel over the diagram. The point under the cursor
+  stays where it is. You can zoom in up to five times the natural size.
 - **Pan** — click and drag.
+- **Fit** — press **⤢ Fit** in the toolbar, or `Shift+1`, to see the whole
+  diagram again after zooming or panning.
 - **Drill down** — click a node that has children to descend into it; a
   breadcrumb tracks your depth.
 - **Node details** — click a leaf node (or its info button) to open a side panel
@@ -155,7 +160,8 @@ The three dimensions behind System / Deploy / Org are explained in
   shortens long labels and leaves off the ones that would overlap; this is where
   they are read.
 - **Node in focus** — hover a node to fade the edges it does not touch, then press
-  **⇄ Relations** on its corner to open it with every node it connects to: what
+  **⇄ Relations** on its corner (zoom in first if the node is drawn too small for
+  it to appear) to open it with every node it connects to: what
   depends on it on one side, what it depends on on the other. Click a node or an
   edge inside to move there, or drag to move the view (a press on text selects it instead); **← Back** returns,
   **Esc** closes. Without a mouse: on a touch screen, tap a node's ⓘ and press
@@ -204,9 +210,9 @@ so a typo never blanks your screen.
 
 The preview's controls sit on two surfaces, split by what they do: a control
 that **changes the drawn diagram** sits in the **drill-path row** directly above
-the diagram; a control that **takes the diagram elsewhere** lives in the
-**toolbar** along the top. Keeping both families in the toolbar made it wrap to
-a second row at ordinary window widths.
+the diagram; a control that **takes the diagram elsewhere**, or changes only how
+you look at it, lives in the **toolbar** along the top. Keeping both families in
+the toolbar made it wrap to a second row at ordinary window widths.
 
 #### Drill-path row — what changes the diagram
 
@@ -258,7 +264,7 @@ a second row at ordinary window widths.
 
 On a narrow window these wrap below the drill path rather than squeezing it.
 
-#### Toolbar — what takes the diagram elsewhere
+#### Toolbar — what takes the diagram elsewhere, and how you look at it
 
 - **Export** — save the current view as **SVG**. The split-button menu also
   exports the drill-down tree, a single SVG bundling **all** views, **draw.io**
@@ -272,6 +278,8 @@ On a narrow window these wrap below the drill path rather than squeezing it.
   Reference answers _what you can write_; every tab links on to the guides and
   the notation cookbook (_when_ you would reach for a form) and the Examples
   gallery (_how it renders_), including inside the pop-out.
+- **Fit** (`Shift+1`) — bring the whole diagram back into the pane. Not available
+  while the **Show All Layers** view or the **⇄ Relations** canvas covers the diagram.
 - **Focus** (`Ctrl/Cmd+Shift+F`) — expand the preview to full width.
 
 ## The editor (playground)
@@ -327,6 +335,7 @@ reached the same way and share that limitation.
 | `Ctrl/Cmd+Shift+P`          | Open the command palette — search and run any command |
 | `Ctrl/Cmd+1` … `Ctrl/Cmd+4` | Switch to System / Deploy / Org / CRUD view           |
 | `Ctrl/Cmd+Shift+F`          | Toggle preview focus (full width)                     |
+| `Shift+1`                   | Fit the whole diagram in the pane                     |
 | `Ctrl/Cmd+B`                | Toggle the sidebar (playground)                       |
 | `Ctrl/Cmd+Shift+E`          | Show the Files tree (playground)                      |
 | `Ctrl/Cmd+Shift+O`          | Show the Outline (playground)                         |
