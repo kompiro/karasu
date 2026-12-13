@@ -30,10 +30,10 @@ import {
 } from "../adr/generated.ts";
 import {
   type GitFacts,
-  decisionErrors,
   isDesignRow,
   type ParseResult,
   parseRecord,
+  recordErrors,
   verifyRecord,
 } from "./local-review-record.ts";
 import {
@@ -2594,8 +2594,6 @@ export function checkPr(pr: string, head?: string): PrCheck {
     files,
   });
   errors.push(...tests.errors);
-  // Every tier: what Claude decided under a principle is shown as it was recorded (#3896).
-  errors.push(...decisionErrors(view.body ?? "", parseRecord(view.body ?? "")));
   let design: DesignCheck | null = null;
   if (tier === "high") {
     let why: string | null = null;
@@ -2626,6 +2624,7 @@ export function checkPr(pr: string, head?: string): PrCheck {
     design = { backing, checked: false };
     Object.assign(summary, { designDoc: backing });
   }
+  let recordNeeded = tier !== "high";
   if (tier !== "high") {
     const mergeBase = mergeBaseOf(baseRef, view.headRefOid);
     const waived = regenerationWaivesRecord({
@@ -2649,11 +2648,16 @@ export function checkPr(pr: string, head?: string): PrCheck {
     });
     if (waived) {
       Object.assign(summary, { recordWaived: "index regeneration (ADR, TPL); Validate checks it" });
-    } else {
-      const record = parseRecord(view.body ?? "");
-      errors.push(...verifyRecord(record, tier, gitFacts(baseRef, view.headRefOid)));
+      recordNeeded = false;
     }
   }
+  errors.push(
+    ...recordErrors(
+      view.body ?? "",
+      tier,
+      recordNeeded ? () => gitFacts(baseRef, view.headRefOid) : "record not needed",
+    ),
+  );
   return {
     state: "checked",
     head: view.headRefOid,

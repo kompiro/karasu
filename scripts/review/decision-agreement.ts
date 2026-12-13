@@ -49,20 +49,26 @@ export interface Reading {
 }
 
 const HEADER = /^Decisions by kompiro \(via \/pr-verify\) head=[0-9a-f]{7,40}:?\s*$/;
-const MARK = /\s*\[(change|keep|agree|differ|P\d+[a-z]?)\]\.?$/;
+const MARK = /\[(change|keep|agree|differ|P\d+[a-z]?)\]\.?$/;
+/** A mark left where {@link MARK} does not take it: mid-row, or combined as `[P1b, differ]`. */
+const STRAY_MARK = /\[(?:agree|differ|P\d)[^\]]*\]/;
 
-/** The comment's list items, each with the lines that continue it. */
+/** The comment's list items, nested and numbered ones too, each with the lines that continue it. */
 function items(body: string): string[] {
   const out: string[] = [];
   let open = false;
   for (const line of body.split(/\r?\n/).slice(1)) {
-    if (/^[-*] /.test(line)) {
-      out.push(line.slice(2).trim());
+    const item = /^\s*(?:[-*]|\d+[.)]) (.*)$/.exec(line);
+    if (item !== null) {
+      out.push(item[1].trim());
       open = true;
     } else if (line.trim() === "") {
       open = false;
     } else if (open) {
       out[out.length - 1] += ` ${line.trim()}`;
+    } else {
+      // Not an item. Kept, so a mark on it is reported instead of lost.
+      out.push(line.trim());
     }
   }
   return out;
@@ -76,18 +82,28 @@ export function readDecisions(comments: readonly Comment[]): Reading {
   for (const c of ordered) {
     // Anyone can comment on a public repository.
     if (!TRUSTED_AUTHORS.has(c.author)) continue;
-    if (!HEADER.test(c.body.split(/\r?\n/)[0])) continue;
+    const first = c.body.split(/\r?\n/)[0];
+    if (!HEADER.test(first)) {
+      if (first.startsWith("Decisions by kompiro") && STRAY_MARK.test(c.body)) {
+        unreadable.push(`#${c.pr}: the first line is not the record's: ${first}`);
+      }
+      continue;
+    }
     for (const item of items(c.body)) {
       let text = item;
       const marks: string[] = [];
       for (let m = MARK.exec(text); m !== null; m = MARK.exec(text)) {
         marks.push(m[1]);
-        text = text.slice(0, m.index);
+        text = text.slice(0, m.index).trimEnd();
       }
       const ids = marks.filter((m) => /^P\d/.test(m));
       const verdicts = marks.filter((m) => m === "agree" || m === "differ");
-      if (ids.length === 0 && verdicts.length === 0) continue;
       const refuse = (why: string) => unreadable.push(`#${c.pr}: ${why}: ${item}`);
+      if (STRAY_MARK.test(text)) {
+        refuse("marks go at the end, one per bracket");
+        continue;
+      }
+      if (ids.length === 0 && verdicts.length === 0) continue;
       const at = text.indexOf(" Answer: ");
       if (ids.length > 1) refuse("more than one principle");
       else if (ids.length === 1 && !PRINCIPLES.has(ids[0])) refuse(`no principle ${ids[0]}`);
@@ -166,11 +182,12 @@ const USAGE = `usage: decision-agreement.ts [--since <ISO time>]
   exit 0 counted, 1 a row with an id or a verdict could not be read`;
 
 function main(argv: string[]): number {
-  if (argv.length !== 0 && !(argv.length === 2 && argv[0] === "--since")) {
+  const from = Date.parse(argv[1] ?? FIRST_DAY);
+  if ((argv.length !== 0 && !(argv.length === 2 && argv[0] === "--since")) || Number.isNaN(from)) {
     console.error(USAGE);
     return 2;
   }
-  const since = new Date(argv[1] ?? FIRST_DAY).toISOString();
+  const since = new Date(from).toISOString();
   const out = execFileSync(
     "gh",
     [

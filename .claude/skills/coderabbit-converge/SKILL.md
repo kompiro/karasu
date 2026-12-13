@@ -20,9 +20,9 @@ description: >
 
 終わったとき、次のどちらかが成り立っている。
 
-- **人間に渡せる:** CodeRabbit の最後のレビューに答え終わり、未解決の review thread が 0（Critical / Major は
-  直したか理由を返して却下し、直さない Minor / Trivial は理由を書いて閉じた）。review 本文にしかない指摘にも
-  対応か却下の理由を返し、その id を PR のコメントに書いたので `bodyFindings` が 0。CodeRabbit が thread 内で
+- **人間に渡せる:** CodeRabbit の最後のレビューに答え終わり、未解決の review thread が 0（どの指摘も、直したか、
+  原則の ID を付けて却下・Issue に回して閉じた。人間に聞いた thread は答えを反映して閉じた）。review 本文にしか
+  ない指摘にも対応か却下の理由を返し、その id を PR のコメントに書いたので `bodyFindings` が 0。CodeRabbit が thread 内で
   返した答えもすべて読んで応じたので `threadReplies` が 0。CodeRabbit の指摘と対応は PR 本文のローカルレビューの
   記録の表に足してある。人間の判断が要る論点は PR 上で質問済みで、PR 本文の `## For Reviewers` 節に 3 件まで
   載っている（`docs/process/review.md`「High の PR で人間が読むもの」）

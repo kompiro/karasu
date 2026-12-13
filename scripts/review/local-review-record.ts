@@ -18,7 +18,7 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { principleError, splitPrinciple } from "./principles.ts";
+import { hasUnreadPrinciple, principleError, splitPrinciple } from "./principles.ts";
 
 export type Severity = "critical" | "major" | "minor" | "trivial";
 
@@ -169,8 +169,12 @@ export interface GitFacts {
 
 const FIXED = /^fixed in ([0-9a-f]{7,40})$/;
 const DECLINED = /^declined:\s*\S/;
-// A finding that belongs to another repository goes to an Issue there (P1c).
-const ISSUE = /^(?:→|->)\s*(?:[\w.-]+\/[\w.-]+)?#\d+$/;
+/** A question kompiro has not answered yet (docs/process/decisions.md). */
+const ASKED = /^declined:\s*asked in For Reviewers\b/i;
+// A finding that belongs to another repository goes to an Issue there (P1c). When
+// kompiro chose the Issue, the answer's comment stands where the principle would.
+const ISSUE =
+  /^(?:→|->)\s*(?:[\w.-]+\/[\w.-]+)?#\d+(?: \(asked: https:\/\/github\.com\/[^\s()]+\))?$/;
 const NO_DEVIATION = /^no deviation$/i;
 const CLI_RAN = /coderabbit CLI(?! skipped)/i;
 const CLI_SKIPPED = /coderabbit CLI skipped:\s*(\S.*)?$/i;
@@ -263,7 +267,12 @@ export function verifyRecord(
         );
       }
     } else if (answerOf(d) === "declined") {
-      if (tier === "low" && isHeavy(f.sev)) {
+      if (tier === "low" && ASKED.test(d)) {
+        errors.push(
+          `finding ${n} waits for kompiro's answer, and Low merges without one; ` +
+            `raise the label to "risk: medium"`,
+        );
+      } else if (tier === "low" && isHeavy(f.sev)) {
         errors.push(
           `finding ${n}: a ${severityOf(f.sev)} finding is declined, which Low does not pass; ` +
             `raise the label to "risk: medium" so a human reads it`,
@@ -425,12 +434,20 @@ export function decisionErrors(body: string, parsed: ParseResult): string[] {
   if ("error" in section) return [section.error];
   const findings = "record" in parsed ? parsed.record.findings : [];
   const errors = findings.flatMap((f, i) => {
+    const n = `finding ${i + 1}`;
+    if (hasUnreadPrinciple(f.disposition)) {
+      return [
+        `${n}: write one principle id at the very end, as in "→ #3900 (P1a)": ${f.disposition}`,
+      ];
+    }
     const { id } = splitPrinciple(f.disposition);
     if (id === null) return [];
     const kind = answerOf(f.disposition);
-    if (kind !== "declined" && kind !== "deferred") return [];
+    if (kind !== "declined" && kind !== "deferred") {
+      return [`${n}: ${id} goes with "→ #<issue>" or "declined: <reason>" only: ${f.disposition}`];
+    }
     const error = principleError(id, kind);
-    return error === null ? [] : [`finding ${i + 1}: ${error}`];
+    return error === null ? [] : [`${n}: ${error}`];
   });
   // The web editor saves CRLF.
   if ((section.text?.replace(/\r\n/g, "\n") ?? null) !== renderDecisions(findings)) {
@@ -440,6 +457,25 @@ export function decisionErrors(body: string, parsed: ParseResult): string[] {
     );
   }
   return errors;
+}
+
+/**
+ * Everything the `Review tier` check asks of a PR body's record and of the section
+ * written from it. High reads no record, and an index regeneration needs none, but
+ * both are held to {@link decisionErrors}.
+ */
+export function recordErrors(
+  body: string,
+  tier: "low" | "design" | "medium" | "high",
+  facts: (() => GitFacts) | "record not needed",
+): string[] {
+  const parsed = parseRecord(body);
+  return [
+    ...decisionErrors(body, parsed),
+    ...(tier === "high" || facts === "record not needed"
+      ? []
+      : verifyRecord(parsed, tier, facts())),
+  ];
 }
 
 /**

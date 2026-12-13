@@ -1,9 +1,15 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   type Finding,
   type GitFacts,
   decisionErrors,
   parseRecord,
+  recordErrors,
   recordSummary,
   renderDecisions,
   renderRecord,
@@ -372,6 +378,25 @@ describe("principle ids (#3896)", () => {
     expect(check(body([finding({ disposition: "declined: wrong (P1f)" })]))).toHaveLength(1);
   });
 
+  it("takes the comment with kompiro's answer where the principle would stand", () => {
+    const asked = "(asked: https://github.com/kompiro/karasu/pull/1#issuecomment-2)";
+    const answered = [
+      finding({ disposition: `→ #3900 ${asked}` }),
+      finding({ disposition: `declined: keep it ${asked}` }),
+    ];
+    expect(check(body(answered), "medium")).toEqual([]);
+    expect(renderDecisions(answered)).toBeNull();
+    expect(check(body([finding({ disposition: "→ #3900 (later)" })]), "medium")).toHaveLength(1);
+  });
+
+  it("does not pass a question still waiting for an answer on Low, which merges without one", () => {
+    const waiting = body([
+      finding({ sev: "Minor", disposition: "declined: asked in For Reviewers" }),
+    ]);
+    expect(check(waiting, "low")).toEqual([expect.stringContaining("waits for kompiro's answer")]);
+    expect(check(waiting, "medium")).toEqual([]);
+  });
+
   it("lists under Decided by Claude exactly the rows that name a principle", () => {
     const section = renderDecisions(decided) ?? "";
     expect(section).toContain("## Decided by Claude");
@@ -419,6 +444,56 @@ describe("principle ids (#3896)", () => {
     it("asks nothing of a body written before the principles", () => {
       expect(errorsOf("## Summary\n\nText.")).toEqual([]);
       expect(errorsOf(body([finding({}), finding({ disposition: "→ #3360" })]))).toEqual([]);
+    });
+
+    it("names a row whose id is misplaced or cannot be read", () => {
+      const wrong = [
+        finding({ disposition: `fixed in ${FIX.slice(0, 7)} (P1f)` }),
+        finding({ disposition: "declined: x（P1f）" }),
+        finding({ disposition: "→ #3900 (P1a, P1c)" }),
+      ];
+      expect(errorsOf(body(wrong))).toEqual([
+        expect.stringMatching(/^finding 1: P1f goes with/),
+        expect.stringMatching(/^finding 2: write one principle id/),
+        expect.stringMatching(/^finding 3: write one principle id/),
+      ]);
+    });
+
+    it("is asked for by the check on every tier, with the record below High", () => {
+      const stale = body(decided);
+      const missing = [expect.stringContaining("## Decided by Claude")];
+      expect(recordErrors(stale, "high", () => facts())).toEqual(missing);
+      expect(recordErrors(stale, "medium", () => facts())).toEqual(missing);
+      expect(recordErrors(stale, "low", "record not needed")).toEqual(missing);
+      expect(recordErrors("no record", "high", () => facts())).toEqual([]);
+      expect(recordErrors("no record", "medium", () => facts())).toHaveLength(1);
+      expect(recordErrors("no record", "low", "record not needed")).toEqual([]);
+    });
+
+    it("is written by the render command, which fails on an id it refuses", () => {
+      const dir = mkdtempSync(join(tmpdir(), "local-review-record-"));
+      const script = fileURLToPath(new URL("./local-review-record.ts", import.meta.url));
+      const render = (findings: Finding[]) => {
+        writeFileSync(join(dir, "findings.json"), JSON.stringify(findings));
+        writeFileSync(join(dir, "body.md"), "## Summary\n\nText.\n");
+        execFileSync(
+          "node",
+          [script, "render", "--base", "HEAD", "--findings", join(dir, "findings.json")].concat([
+            "--into",
+            join(dir, "body.md"),
+          ]),
+          { stdio: "pipe" },
+        );
+        return readFileSync(join(dir, "body.md"), "utf-8");
+      };
+      try {
+        const written = render(decided);
+        expect(written).toContain(renderDecisions(decided));
+        expect(errorsOf(written)).toEqual([]);
+        expect(() => render([finding({ disposition: "declined: x (P9)" })])).toThrow(/P9 is not/);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     });
 
     it("names the row whose principle does not allow its answer", () => {

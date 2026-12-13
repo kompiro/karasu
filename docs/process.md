@@ -151,7 +151,7 @@ ready → implementing → in-review → (close)
 12. CI（test / lint / format / typecheck / knip / check:cycles / build、それに段階と記録を検査する Review tier）が通過することを確認する
 13. Issue ラベルを status: in-review に更新する
 14. 手動検証チェックリストを実施する
-15. 段階に従って進める（review.md「リスク段階」）。High は CodeRabbit のラウンドを収束させる（ラウンドを始める前に docs/process/coderabbit-rounds.md を読む。`/coderabbit-converge` で Critical / Major の未対応が無くなるまで回す。記録済みの決定を変える指摘だけ人間に確認する。Claude が `gh pr ready` で draft を外すと、Claude Code のフックがこの手順を始めるよう促す。仕組みは ADR-3333）。Low は gh pr merge を打たず Low PR merger を待つ（`.claude/rules/adr.md`）
+15. 段階に従って進める（review.md「リスク段階」）。High は CodeRabbit のラウンドを収束させる（ラウンドを始める前に docs/process/coderabbit-rounds.md を読む。`/coderabbit-converge` で Critical / Major の未対応が無くなるまで回す。decisions.md が聞くと決めた指摘だけ人間に確認する。Claude が `gh pr ready` で draft を外すと、Claude Code のフックがこの手順を始めるよう促す。仕組みは ADR-3333）。Low は gh pr merge を打たず Low PR merger を待つ（`.claude/rules/adr.md`）
 16. 人間のレビュー → マージ（Low は merger）→ git worktree remove .claude/worktrees/<branch> でクリーンアップ
 ```
 

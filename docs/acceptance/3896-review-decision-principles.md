@@ -27,9 +27,10 @@ type: process
 
   > ✅ Automated — `scripts/review/local-review-record.test.ts` › `principle ids (#3896)` › `accepts an id on a finding that is deferred or declined, and counts it the same` ／ `does not take an id for a disposition, or accept one after a fix commit`
 
-- [ ] AT-2: その対応に使えない ID（後回しの P1f など）、段階が「聞く」の ID（P1g・P2）、表に無い ID は、行を名指しして落ちる
+- [ ] AT-2: その対応に使えない ID（後回しの P1f など）、段階が「聞く」の ID（P1g・P2）、表に無い ID、書き方が違って
+  読めない ID は、行を名指しして落ちる
 
-  > ✅ Automated — `scripts/review/local-review-record.test.ts` › `principle ids (#3896)` › `the section in the PR body` › `names the row whose principle does not allow its answer`
+  > ✅ Automated — `scripts/review/local-review-record.test.ts` › `principle ids (#3896)` › `the section in the PR body` › `names the row whose principle does not allow its answer` ／ `names a row whose id is misplaced or cannot be read`
 
 - [ ] AT-3: `docs/process/decisions.md` の表とスクリプトの表が、同じ ID・段階・使える対応を持つ。どちらか片側だけを変える PR でも
   照合が走る（文書だけの PR では `reference-docs-check.yml` が走らせる）
@@ -41,21 +42,25 @@ type: process
 - [ ] AT-4: `render` は、ID の付いた却下と後回しだけを節に並べて記録の直前に置き、記録を作り直すと節も作り直し、当たる行が
   無くなれば節を取り除く
 
-  > ✅ Automated — `scripts/review/local-review-record.test.ts` › `principle ids (#3896)` › `lists under Decided by Claude exactly the rows that name a principle` ／ `is written right before the record, replaced on a rerun, and removed when empty`
+  > ✅ Automated — `scripts/review/local-review-record.test.ts` › `principle ids (#3896)` › `lists under Decided by Claude exactly the rows that name a principle` ／ `is written right before the record, replaced on a rerun, and removed when empty` ／ `is written by the render command, which fails on an id it refuses`
 
 - [ ] AT-5: 節が無い・古い・手で書き換えられている PR は落ち、原則の ID を使っていない PR（この仕組みより前の PR を含む）には
   節を求めない
 
-  > ✅ Automated — `scripts/review/local-review-record.test.ts` › `principle ids (#3896)` › `the section in the PR body` › `fails when it is missing, stale or edited, and passes in the web editor's CRLF` ／ `asks nothing of a body written before the principles`
+  > ✅ Automated — `scripts/review/local-review-record.test.ts` › `principle ids (#3896)` › `the section in the PR body` › `fails when it is missing, stale or edited, and passes in the web editor's CRLF` ／ `asks nothing of a body written before the principles` ／ `is asked for by the check on every tier, with the record below High`
+
+- [ ] AT-6: kompiro の答えを待つ問いが残る PR は、Low では落ちる（Low は答えを待たずにマージされる）
+
+  > ✅ Automated — `scripts/review/local-review-record.test.ts` › `principle ids (#3896)` › `does not pass a question still waiting for an answer on Low, which merges without one`
 
 ### AC-3: kompiro の答えとの一致が、原則ごとに数えられる
 
-- [ ] AT-6: `Decisions by kompiro` のコメントから、ID と `[agree]` / `[differ]` の付いた行だけを、PR・ID・問いの組ごとに
+- [ ] AT-7: `Decisions by kompiro` のコメントから、ID と `[agree]` / `[differ]` の付いた行だけを、PR・ID・問いの組ごとに
   いちばん新しいもので数える。ほかの人のコメントは数えず、読めない行は黙って落とさずに報告する
 
-  > ✅ Automated — `scripts/review/decision-agreement.test.ts` › `readDecisions` › `counts a question once per PR and principle, by its newest record` ／ `reads only kompiro's comments with the record's first line` ／ `reports a row it cannot count instead of dropping it`
+  > ✅ Automated — `scripts/review/decision-agreement.test.ts` › `readDecisions` › `counts a question once per PR and principle, by its newest record` ／ `reads only kompiro's comments with the record's first line` ／ `reports a row it cannot count instead of dropping it` ／ `reports a mark that is not at the end of its own row`
 
-- [ ] AT-7: 直近 10 件の `differ` が 2 件以上の「委ねる」原則は「聞く」に戻す対象に、記録が 10 件あり `differ` が 1 件以下の
+- [ ] AT-8: 直近 10 件の `differ` が 2 件以上の「委ねる」原則は「聞く」に戻す対象に、記録が 10 件あり `differ` が 1 件以下の
   「聞く」原則は委ねられる対象になる
 
   > ✅ Automated — `scripts/review/decision-agreement.test.ts` › `tally` › `takes a delegated principle back to asking at two differ in the last 10` ／ `lets a principle that asks be delegated only after 10 records with at most one differ`

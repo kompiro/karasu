@@ -62,13 +62,13 @@ principle; do not write that section by hand.
 ## For Reviewers
 
 <!--
-On a High PR, the points that need the reviewer's decision (docs/process/review.md
+The points that need the reviewer's decision, on any tier (docs/process/review.md
 "High の PR で人間が読むもの"), and only those docs/process/decisions.md leaves to
 the reviewer: P3 questions, questions that touch a recorded decision (deviations
 where the Design Doc no longer fits included), and the principles that still ask
 (P1g, P2; write the id and your recommendation). At
 most 3 unanswered ones at a time, each with the point, the record it touches,
-the options, and a link to the thread or comment. Write "None" when there is nothing, "N/A" below High.
+the options, and a link to the thread or comment. When there is nothing, write "None" on High and "N/A" below it.
 -->
 
 ## How to revert

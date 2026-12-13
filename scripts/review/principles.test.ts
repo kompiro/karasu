@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { PRINCIPLES, principleError, splitPrinciple } from "./principles.ts";
+import { PRINCIPLES, hasUnreadPrinciple, principleError, splitPrinciple } from "./principles.ts";
 
 describe("splitPrinciple", () => {
   it("takes the id off the end of a disposition", () => {
@@ -15,6 +15,25 @@ describe("splitPrinciple", () => {
     for (const d of ["declined: out of scope (Windows)", "declined: (P1f) does not apply here"]) {
       expect(splitPrinciple(d)).toEqual({ answer: d, id: null });
     }
+  });
+});
+
+describe("hasUnreadPrinciple", () => {
+  it("finds an id written so that it would be passed over", () => {
+    for (const d of ["declined: x（P1f）", "declined: x (P1f).", "→ #3900 (P1a, P1c)"]) {
+      expect(hasUnreadPrinciple(d)).toBe(true);
+    }
+    for (const d of ["→ #3900 (P1a)", "declined: (P1f) does not apply here", "→ #3900"]) {
+      expect(hasUnreadPrinciple(d)).toBe(false);
+    }
+  });
+
+  it("reads a long run of spaces in linear time", () => {
+    const long = `declined: ${" ".repeat(60_000)}x`;
+    const start = performance.now();
+    splitPrinciple(long);
+    hasUnreadPrinciple(long);
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });
 

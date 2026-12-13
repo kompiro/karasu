@@ -30,14 +30,22 @@ export const PRINCIPLES: ReadonlyMap<string, Principle> = new Map<string, Princi
   ["P2", { stage: "ask", answers: [] }],
 ]);
 
-const SUFFIX = /\s*\((P\d+[a-z]?)\)$/;
+// No leading `\s*`: on a long run of spaces it would backtrack quadratically, and
+// this reads PR bodies anyone can write.
+const SUFFIX = /\((P\d+[a-z]?)\)$/;
+// An id written in a way SUFFIX does not take: `（P1f）`, `(P1a, P1c)`, `(P1f).`
+const NEAR_SUFFIX = /[(（]P\d[^()（）]*[)）][.。]?$/;
 
 /** Splits the principle id off the end of a disposition: `→ #3900 (P1a)`. */
 export function splitPrinciple(disposition: string): { answer: string; id: string | null } {
   const d = disposition.trim();
   const m = SUFFIX.exec(d);
-  return m === null ? { answer: d, id: null } : { answer: d.slice(0, m.index), id: m[1] };
+  return m === null ? { answer: d, id: null } : { answer: d.slice(0, m.index).trimEnd(), id: m[1] };
 }
+
+/** Whether a disposition ends in what looks like a principle id but is not one `(P1a)`. */
+export const hasUnreadPrinciple = (disposition: string): boolean =>
+  splitPrinciple(disposition).id === null && NEAR_SUFFIX.test(disposition.trim());
 
 /** Why `id` cannot stand on a disposition that gives `answer`, or null when it can. */
 export function principleError(id: string, answer: Answer): string | null {

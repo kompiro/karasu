@@ -57,6 +57,32 @@ describe("readDecisions", () => {
     expect(unreadable).toHaveLength(5);
   });
 
+  it("reports a mark that is not at the end of its own row", () => {
+    const { decisions, unreadable } = readDecisions([
+      comment([
+        row("combined", "[P1b, differ]"),
+        row("text after", "[P1b] [differ] (see the thread)"),
+        row("misspelled", "[P1b ] [differ]"),
+      ]),
+      comment([row("q", "[P1a] [differ]")], {
+        body: `Decisions by kompiro (via /pr-verify) head=${SHA}: rerun\n- q Answer: a [P1a] [differ]`,
+      }),
+    ]);
+    expect(decisions).toEqual([]);
+    expect(unreadable).toHaveLength(4);
+  });
+
+  it("reads nested and numbered rows on their own", () => {
+    const body = `Decisions by kompiro (via /pr-verify) head=${SHA}:\n- Decided by Claude:\n  - a Answer: x [P1b] [differ]\n  - b Answer: y [P1a] [agree]\n1. c Answer: z [agree]\n`;
+    const { decisions, unreadable } = readDecisions([comment([], { body })]);
+    expect(unreadable).toEqual([]);
+    expect(decisions.map((d) => [d.question, d.id, d.verdict])).toEqual([
+      ["a", "P1b", "differ"],
+      ["b", "P1a", "agree"],
+      ["c", null, "agree"],
+    ]);
+  });
+
   it("counts a question once per PR and principle, by its newest record", () => {
     const { decisions } = readDecisions([
       comment([row("q", "[P1a] [agree]")], { day: 3 }),
