@@ -3507,7 +3507,7 @@ system Karasu {
 
     domain Gallery {
       label "Gallery"
-      description "共有された .krs モデルの投稿、秘匿化、保存、描画、OGP 画像、サンドボックス化されたビューアーページ、投稿者コンソール（公開の一覧はない）"
+      description "共有された .krs モデルの投稿、認証情報の検査、保存、描画、OGP 画像、サンドボックス化されたビューアーページ、投稿者コンソール（公開の一覧はない）"
 
       -> Identity "サインイン中の閲覧者を解決し、状態を変更するリクエストを保護する (currentViewer, sameOrigin, session cookie)。対象は投稿、オーナー向け表示、console。アカウント削除は Identity のアカウントとセッションの key space を消去する"
       -> Language "取り込み時のパースゲート (Parser.parse) と、OGP カード用の最初の system の description"
@@ -3547,7 +3547,7 @@ system Karasu {
 
       usecase ScanForCredentials {
         label "認証情報の形をした内容を拒否する"
-        description "redact() に対する assertStructureOnly: 正規表現の規則 (GitHub / AWS / Slack / Stripe / Google / Anthropic / OpenAI のキー、秘密鍵ブロック、JWT、bcrypt、basic auth、接続文字列のパスワード、代入されたシークレット)。プレースホルダーの値と、名前がシークレットを示さないキーへの代入は対象から除く。検出があれば StructureOnlyViolation を投げ、規則 id と長さだけを持つ。サーバー側の reverse を廃止した後に残る、唯一の取り込み時スキャン"
+        description "redact() に対する assertStructureOnly: 正規表現の規則 (GitHub / AWS / Slack / Stripe / Google / SendGrid / Twilio / Anthropic / OpenAI のキー、秘密鍵ブロック、JWT、bcrypt、basic auth、接続文字列のパスワード、代入されたシークレット)。プレースホルダーの値と、名前がシークレットを示さないキーへの代入は対象から除く。検出があれば StructureOnlyViolation を投げ、規則 id と長さだけを持つ。サーバー側の reverse を廃止した後に残る、唯一の取り込み時スキャン"
         facets trust_boundary
         link "https://github.com/kompiro/karasu/blob/main/docs/adr/2578-nest-retires-server-side-reverse.md" "ADR-2578"
       }

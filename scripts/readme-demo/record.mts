@@ -368,7 +368,7 @@ async function drill(id: string, expectId: string) {
   await settle(expectId);
   await fit();
   // Left where it clicked, the pointer would rest on some card of the new view, and the
-  // hover would dim every other card.
+  // hover would dim every edge that is not its own.
   await page.mouse.move(...ASIDE);
   await hideCanvas(false);
 }
@@ -477,7 +477,7 @@ await page.waitForTimeout(1200);
   await panToStage(target.x, target.y, 16, fy);
   const { scale } = await measure();
   await zoomTo(scale * 2, 60, fy);
-  // The pointer stays on the card: hovering it keeps its own edges and storage lit.
+  // The pointer stays on the card: hovering it keeps its own edges lit and dims the others.
   await page.waitForTimeout(1700);
 }
 

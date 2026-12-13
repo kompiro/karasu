@@ -3507,7 +3507,7 @@ system Karasu {
 
     domain Gallery {
       label "Gallery"
-      description "Submitting, redacting, storing and rendering shared .krs models, OGP images, the sandboxed viewer page, the submitter console (no public listing exists)"
+      description "Submitting, scanning for credentials, storing and rendering shared .krs models, OGP images, the sandboxed viewer page, the submitter console (no public listing exists)"
 
       -> Identity "resolve the signed-in viewer and guard state-changing requests (currentViewer, sameOrigin, session cookie) for submit, owner view and console; account deletion purges Identity's account and session key spaces"
       -> Language "parse gate at ingest (Parser.parse) and the first system description for the OGP card"
@@ -3547,7 +3547,7 @@ system Karasu {
 
       usecase ScanForCredentials {
         label "Refuse credential-shaped content"
-        description "assertStructureOnly over redact(): regex rules (GitHub / AWS / Slack / Stripe / Google / Anthropic / OpenAI keys, private key blocks, JWT, bcrypt, basic auth, connection-string passwords, assigned secrets), skipping placeholder values and assignments to keys that do not name a secret; any finding throws StructureOnlyViolation carrying rule id and length only. The single ingress scan left after server-side reverse was retired"
+        description "assertStructureOnly over redact(): regex rules (GitHub / AWS / Slack / Stripe / Google / SendGrid / Twilio / Anthropic / OpenAI keys, private key blocks, JWT, bcrypt, basic auth, connection-string passwords, assigned secrets), skipping placeholder values and assignments to keys that do not name a secret; any finding throws StructureOnlyViolation carrying rule id and length only. The single ingress scan left after server-side reverse was retired"
         facets trust_boundary
         link "https://github.com/kompiro/karasu/blob/main/docs/adr/2578-nest-retires-server-side-reverse.md" "ADR-2578"
       }

@@ -22,7 +22,8 @@ description of karasu. Changes made since the run:
 - The browser storage got ids that the use cases refer to (2026-11-18)
 - The in-app chat, which the app no longer has (#3978), is left out
 - The edge for the embedded VS Code viewer points at `Preview`, the domain that holds the viewer
-- The working notes of the run are removed
+- The working notes of the run are removed, and a few descriptions that misstated the code are
+  corrected
 
 `record.mts` walks the scenes by node id (the `SCENE` constant), and `intro.html` and the
 captions state counts. Changing the model means checking all of these, in both languages. These
@@ -74,7 +75,7 @@ last frame stays before the loop restarts, 2).
 - **Panning.** A pan only registers while the pointer stays inside the canvas for the whole drag,
   so drags run symmetrically around the centre. A pan that starts on a card selects the
   text it passes (#4060), so the script turns text selection off in the diagram.
-- **The pointer rests off the diagram.** A pointer left on a card or an edge dims the rest, so
-  after each fit it moves to the right edge of the canvas.
+- **The pointer rests off the diagram.** A pointer left on a card dims every edge that is not its own,
+  so after each fit it moves to the right edge of the canvas.
 - **A visible cursor and the captions** are overlays the script adds to every page; the
   screencast does not draw the OS pointer.
