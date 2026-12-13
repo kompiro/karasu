@@ -228,7 +228,7 @@ PR 本文のローカルレビューの記録に、このラウンドまでの C
 `impl-<N>`（`ListAgents` の 1 行目）なら、`.claude/skills/impl/SKILL.md` の 4 節「渡し方」（`<M>` はこの PR）に従い、
 `verify-<N>` に `ready-for-verify` を送るか、`verify-<N>` がいなければ、それを開くボタンを出す。`<sha>` の決め方も
 その節にある。最後のメッセージには「`verify-<N>` に送った」「ボタンを出した」「kompiro に渡した」のどれかを必ず書く
-（`/impl` がこれを読み、同じ受け渡しを 2 回しない）。名前が `impl-<N>` でなければ、送らず、ボタンも出さずに kompiro に渡す。
+（High の PR を渡すのはこの skill だけで、`/impl` は converge の外では渡さない）。名前が `impl-<N>` でなければ、送らず、ボタンも出さずに kompiro に渡す。
 「人間の判断待ちで止まっている」ときも、送らず、ボタンも出さない（kompiro の判断が要るので、差し戻されても直せない）。規則の
 大枠は `docs/process/review.md`「セッション同士のやりとり」にある。
 
