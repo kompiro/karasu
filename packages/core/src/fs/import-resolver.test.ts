@@ -4251,6 +4251,29 @@ facet pii {
       },
     );
 
+    it.each([
+      ["the place first", (lines: string) => lines],
+      ["the declaration first", reversed],
+    ])("a filled place says what its declaration says, %s", async (_n, as) => {
+      const { krsFile, parts, codes } = await project({
+        "index.krs": as(`import { S.Api.Stock } from "./a.krs"\nimport "./b.krs"\n`),
+        "a.krs": `system S {\n  service Api [external] @deprecated(until: "2026") {\n    label "A"\n    description "from a"\n    facets fa\n    domain Stock {}\n    boundary ga { contains Stock }\n  }\n}\n`,
+        "b.krs": `system S {\n  service Api [internal] @experimental {\n    label "B"\n    description "from b"\n    facets fb\n    domain Order {}\n    boundary gb { contains Order }\n  }\n}\n`,
+      });
+      const [api] = krsFile.systems[0].children;
+      expect(parts([api])[0].split(" ").sort()).toEqual(["Api:", "Order", "Stock"]);
+      expect(api).toMatchObject({
+        label: "B",
+        tags: ["internal"],
+        annotations: ["experimental"],
+        properties: { description: "from b" },
+        facets: ["fb"],
+      });
+      expect(api.annotationParams).toBeUndefined();
+      expect(api.boundaries?.map((b) => b.id)).toEqual(["gb"]);
+      expect(codes).toEqual([]);
+    });
+
     // Until #4045 settles how such a service is filled, nothing the author wrote
     // on it may go without a word.
     it("a service without content keeps its tags when a part and the whole of another arrive", async () => {

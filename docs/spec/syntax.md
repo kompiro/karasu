@@ -2327,7 +2327,7 @@ Swapping `import` lines can change the order of the merged nodes and, where two 
 
 - the cases S3 lists as not covered yet (#4044, #4045);
 - a bare-id import, whose node goes where a `system` already has a place for it when its line is read (#4047);
-- which `label`, tags, facets and boundaries a block shows when several declarations are behind it and the rules above do not say whose, and with it whether `system-property-conflict` is reported (#3720, #3809, #4070).
+- which `label`, tags, facets and boundaries a block shows when several declarations are behind it and the rules above do not say whose, and with it the diagnostics about those, such as `system-property-conflict` and `contains-target-not-found` (#3720, #3809, #4070).
 
 > **Related TPLs**:
 > - [TPL-1381](../test-perspectives/TPL-1381-import-dag-not-cycle.md) — DAG re-arrival is not a cycle (S5)

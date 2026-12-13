@@ -2189,7 +2189,7 @@ system Blog {
 
 - S3 で「まだ対象外」とした形（#4044、#4045）
 - 素の id の import。ノードは、その行を読んだ時点で `system` に置き場所があればそこに入る（#4047）
-- 1 つのブロックの背後に複数の宣言があり、上の規則がどれのものかを決めていないときの `label`・タグ・facet・境界と、それに伴う `system-property-conflict` の有無（#3720、#3809、#4070）
+- 1 つのブロックの背後に複数の宣言があり、上の規則がどれのものかを決めていないときの `label`・タグ・facet・境界と、それらについての診断（`system-property-conflict`、`contains-target-not-found` など）（#3720、#3809、#4070）
 
 > **関連 TPL**:
 > - [TPL-1381](../test-perspectives/TPL-1381-import-dag-not-cycle.md) — DAG 経由再到達は循環ではない（S5）

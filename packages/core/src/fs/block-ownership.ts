@@ -192,7 +192,7 @@ export class BlockOwnership {
     return "collide";
   }
 
-  /** Whether `node` is `service` with a definition's body, and replaced nothing for it. */
+  /** Whether `node` is `service` with a definition's body, which replaced no content of its own. */
   private completesEmpty(node: KrsNode, service: KrsNode): boolean {
     return this.completes.get(node) === service && isBodiless(service);
   }
