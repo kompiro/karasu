@@ -67,6 +67,9 @@ export class BlockOwnership {
   private merged = new WeakMap<KrsNode, WeakSet<KrsNode>>();
   /** The declarations already reported as colliding under each parent. */
   private collisions = new WeakMap<KrsNode, WeakSet<KrsNode>>();
+  /** For {@link declarationKey}. */
+  private numbers = new WeakMap<KrsNode, number>();
+  private nextNumber = 0;
 
   /** `onCopy` carries what the resolver records per node over to the copy. */
   constructor(private readonly onCopy: (copy: KrsNode, source: KrsNode) => void) {}
@@ -363,22 +366,25 @@ export class BlockOwnership {
   }
 
   /**
-   * Whether the two blocks are one declaration that a merge put at two places,
+   * The same for two blocks that are one declaration a merge put at two places,
    * each with a copy of its own: one body, which replaced the same one, if any,
    * and the same declaration without content first, if any. Two systems that each
    * declare the service themselves are two declarations, also where one
    * definition completes both. Two files that each list several declarations
    * without content in another order are not recognised.
+   *
+   * A key, so that very many blocks with one id need not be compared in pairs.
    */
-  isSameDeclaration(a: KrsNode, b: KrsNode): boolean {
-    if (a === b) return true;
-    const [first, body] = [this.namingOf(a)?.first, this.bodyOf(a)];
-    if (first === undefined && body === undefined) return false;
-    return (
-      body === this.bodyOf(b) &&
-      first === this.namingOf(b)?.first &&
-      this.replaced.get(a) === this.replaced.get(b)
-    );
+  declarationKey(node: KrsNode): unknown {
+    const [body, first] = [this.bodyOf(node), this.namingOf(node)?.first];
+    if (!body && !first) return node;
+    return [body, first, this.replaced.get(node)].map((d) => (d ? this.numberOf(d) : "")).join();
+  }
+
+  private numberOf(declaration: KrsNode): number {
+    const number = this.numbers.get(declaration) ?? this.nextNumber++;
+    this.numbers.set(declaration, number);
+    return number;
   }
 
   /**

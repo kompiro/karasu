@@ -4810,6 +4810,24 @@ facet pii {
       expect(codes).toEqual([]);
     });
 
+    it("a domain of a definition two systems share is found under the better one", async () => {
+      const { krsFile } = await project({
+        "index.krs": `import { Api } from "./api.krs"\nsystem Legacy {\n  service Api @deprecated {}\n}\nsystem Next {\n  service Api @migration_target {}\n}\n`,
+        "api.krs": definition,
+      });
+      expect(krsFile.nodePathIndex.get("Order")).toEqual(["Next", "Api", "Order"]);
+    });
+
+    // Comparing them in pairs took over 60 s for 43 KB.
+    it("each node of one id is looked at once for the path index", async () => {
+      const keys = vi.spyOn(BlockOwnership.prototype, "declarationKey");
+      await project({
+        "index.krs": `${"service Api {}\n".repeat(40)}`,
+      });
+      expect(keys).toHaveBeenCalledTimes(40);
+      keys.mockRestore();
+    });
+
     it("facets are listed as they arrived", async () => {
       const { api } = await project({
         "index.krs": `import { Api } from "./two.krs"\nimport { Api } from "./one.krs"\n${names}facet a {}\nfacet b {}\nfacet c {}\n`,

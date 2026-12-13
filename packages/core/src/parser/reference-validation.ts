@@ -507,11 +507,11 @@ interface MembershipResult<T> {
  * neither file can see, so a per-file build reports nothing and the union
  * that used to follow it silently kept whichever file arrived first
  * (TPL-2221). The Parser calls this with the file it just parsed, the
- * ImportResolver with the merged model and its own `isSameDeclaration`.
+ * ImportResolver with the merged model and its own `declarationKey`.
  */
 export function buildNodePathIndex(
   file: KrsFile,
-  isSameDeclaration: (a: KrsNode, b: KrsNode) => boolean = (a, b) => a === b,
+  declarationKey: (node: KrsNode) => unknown = (node) => node,
 ): MembershipResult<Map<string, string[]>> & { ranking: Map<string, string[][]> } {
   const diagnostics: Diagnostic[] = [];
   const index = new Map<string, string[]>();
@@ -568,7 +568,7 @@ export function buildNodePathIndex(
     priority: number;
     layer: "logical" | "physical";
   }
-  const candidates = new Map<string, PathCandidate[]>();
+  const candidates = new Map<string, Map<unknown, PathCandidate>>();
   const record = (
     node: KrsNode,
     path: string[],
@@ -576,21 +576,20 @@ export function buildNodePathIndex(
     layer: PathCandidate["layer"],
   ): void => {
     const entry: PathCandidate = { path, node, kind: node.kind, loc: node.loc, priority, layer };
-    const list = candidates.get(node.id);
-    if (list === undefined) {
-      candidates.set(node.id, [entry]);
-      return;
-    }
+    const list = candidates.get(node.id) ?? new Map<unknown, PathCandidate>();
+    candidates.set(node.id, list);
     // A candidate is a DECLARATION, not an occurrence: the merge can put one
     // declared node into the tree more than once, and neither is a second one the
     // author could rename. Only on the merged model (#2596): one file imported
     // wholesale *and* by name, or a service mounted into both systems whose edges
     // point at it. Once the merge wrote into that service the two are copies, as
     // only the resolver can tell. The one with the higher priority stays (#4045).
-    const same = list.findIndex((c) => isSameDeclaration(c.node, node));
-    if (same >= 0 && list[same].priority >= priority) return;
-    if (same >= 0) list.splice(same, 1);
-    list.push(entry);
+    // Looked up by key: very many nodes can have one id. Taken out first, a copy
+    // that replaces another is in traversal order too.
+    const key = declarationKey(node);
+    if ((list.get(key)?.priority ?? -1) >= priority) return;
+    list.delete(key);
+    list.set(key, entry);
   };
   const walk = (node: KrsNode, path: string[], parentServiceAnnotations: string[]): void => {
     const currentPath = [...path, node.id];
@@ -664,7 +663,7 @@ export function buildNodePathIndex(
   for (const [id, list] of candidates) {
     const seenPaths = new Set<string>();
     const distinct: PathCandidate[] = [];
-    for (const candidate of list) {
+    for (const candidate of list.values()) {
       const key = nodePathRefId(candidate.path);
       if (candidate.path.length > 1 && seenPaths.has(key)) continue;
       seenPaths.add(key);

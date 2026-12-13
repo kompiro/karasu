@@ -239,9 +239,8 @@ export class NodeArrival {
     if (held.annotations.length > 0) takeAnnotations(completed, held);
   }
 
-  /** {@link BlockOwnership.isSameDeclaration}, for the checks of the merged model. */
-  readonly isSameDeclaration = (a: KrsNode, b: KrsNode): boolean =>
-    this.blocks.isSameDeclaration(a, b);
+  /** {@link BlockOwnership.declarationKey}, for the checks of the merged model. */
+  readonly declarationKey = (node: KrsNode): unknown => this.blocks.declarationKey(node);
 
   // ─── The rule ─────────────────────────────────────────────────────────────
 
