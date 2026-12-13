@@ -110,8 +110,9 @@ describe("closedIssueNumbers", () => {
     ).toEqual([12, 13, 14]);
   });
 
-  it("does not read the template's comments", () => {
+  it("does not read the template's comments or a fenced example", () => {
     expect(closedIssueNumbers("<!-- Closes #1 -->", "kompiro/karasu")).toEqual([]);
+    expect(closedIssueNumbers("```\nCloses #1\n```", "kompiro/karasu")).toEqual([]);
   });
 
   it.each([
