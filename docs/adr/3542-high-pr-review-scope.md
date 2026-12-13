@@ -12,6 +12,7 @@ related_to:
   - ADR-3271
   - ADR-3333
   - ADR-3340
+  - ADR-3896
 scope:
   packages: []
   concerns:
