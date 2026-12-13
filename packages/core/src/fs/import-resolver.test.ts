@@ -4575,7 +4575,7 @@ facet pii {
     });
 
     it.each(orders(`import { S.Api.Stock } from "./parts.krs"\n`, `import "./names.krs"\n`))(
-      "it says what the service is, and not the file a part came from, %s",
+      "what it says of the service is shown, not what the file of a part says, %s",
       async (_name, index) => {
         const { apis, api } = await project({
           "index.krs": index,
