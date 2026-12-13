@@ -6,6 +6,7 @@ type: product
 
 - **日付**: 2026-12-13
 - **関連 Issue**: [#3883](https://github.com/kompiro/karasu/issues/3883)、[#3177](https://github.com/kompiro/karasu/issues/3177)
+- **関連 ADR**: [ADR-3883](../adr/3883-fit-diagram-to-pane.md)
 - **Related TPLs**: [TPL-2800](../test-perspectives/TPL-2800-diagram-pane-shared-viewer-affordances.md)、[TPL-1419](../test-perspectives/TPL-1419-global-shortcut-text-input-inhibition.md)、[TPL-3022](../test-perspectives/TPL-3022-withheld-content-stays-reachable.md)
 - **対象ファイル**: `packages/app/src/hooks/usePaneTransform.ts`、`packages/app/src/utils/pane-transform.ts`、`packages/app/src/components/PreviewPane.tsx`、`packages/app/src/components/PreviewColumn.tsx`、`packages/app/src/components/PreviewToolbar.tsx`、`packages/app/src/components/focus-canvas/node-focus.ts`
 
