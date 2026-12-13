@@ -324,7 +324,7 @@ export class NodeArrival {
   /**
    * Leaves merge by `(id, kind)`: the same instance (a DAG re-arrival) dedups
    * silently, and another declaration of a leaf is dropped with an info (#1391),
-   * once however many times an import brings it.
+   * once per merging file however many of its imports bring it.
    */
   private landInfraLeaf(infra: KrsNode, leaf: KrsNode): void {
     if (infra.children.includes(leaf)) return;
