@@ -1,5 +1,5 @@
 import type { Diagnostic, InfraKind, KrsFile, KrsNode, SystemNode } from "../types/ast.js";
-import { INFRA_KIND_SET } from "../types/ast.js";
+import { createEmptyKrsFile, INFRA_KIND_SET } from "../types/ast.js";
 import { BlockOwnership } from "./block-ownership.js";
 import { INFRA_UNION_FIELDS, type InfraUnionField, unionFacets } from "./infra-merge.js";
 import { isSameEdge, topLevelHomes } from "./merge-identity.js";
@@ -33,6 +33,8 @@ export class NodeArrival {
   private readonly blocks: BlockOwnership;
   /** Of the files being merged: {@link finish} drops a file's. */
   private indexes = new WeakMap<readonly KrsNode[], TopLevelIndex>();
+  /** {@link servicesNamed}, by the file that is done and the id. */
+  private named = new WeakMap<KrsFile, Map<string, KrsNode[]>>();
 
   /** `inherit` carries what the resolver records per node over to a copy of it. */
   constructor(
@@ -164,6 +166,34 @@ export class NodeArrival {
   }
 
   /**
+   * The top-level services an import that names `id` takes from `source`. Those
+   * without content say one thing together and arrive as one: each would be
+   * merged into every system that has the service, for every file that names it.
+   */
+  servicesNamed(source: KrsFile, id: string): KrsNode[] {
+    const known = this.named.get(source) ?? new Map<string, KrsNode[]>();
+    this.named.set(source, known);
+    let services = known.get(id);
+    if (!services) {
+      services = source.services.filter((s) => s.id === id);
+      const repeated = new Set(
+        services.filter((s) => !this.blocks.bodyOf(s) && s.children.length === 0),
+      );
+      if (repeated.size > 1) services = this.joined(services, repeated);
+      known.set(id, services);
+    }
+    return services;
+  }
+
+  private joined(services: KrsNode[], repeated: ReadonlySet<KrsNode>): KrsNode[] {
+    const [first, ...others] = repeated;
+    // An owner of its own, so that nothing is written into the file's services.
+    const one = this.blocks.restatable(createEmptyKrsFile(), [first], first);
+    for (const other of others) this.mergeNaming(one, one, other);
+    return services.flatMap((s) => (s === first ? [one] : repeated.has(s) ? [] : [s]));
+  }
+
+  /**
    * Puts a top-level `definition` into every system that declares the service
    * without content or has an edge from or to it (ADR-412). Where none does, into those
    * where only parts of one arrived: a system that merely collected some is not
@@ -245,7 +275,10 @@ export class NodeArrival {
     }
     this.mergeNaming(target, held, incoming);
     this.blocks.standFor(target, incoming);
-    this.blocks.markMerged(target, incoming);
+    // One without content leaves nothing to do again, and there can be very many.
+    if (incoming.children.length > 0 || this.blocks.bodyOf(incoming)) {
+      this.blocks.markMerged(target, incoming);
+    }
     this.landChildren(owner, target, incoming);
     return true;
   }

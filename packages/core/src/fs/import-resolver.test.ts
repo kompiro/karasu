@@ -4657,19 +4657,6 @@ facet pii {
       expect(codes).toEqual([]);
     });
 
-    it("two versions of one service are told apart from two services by what arrived so far", async () => {
-      const { apis, codes } = await project({
-        "index.krs": `import { S } from "./lib.krs"\nimport { S.Api } from "./other.krs"\nimport { S.Api } from "./x.krs"\nimport { S.Api } from "./names.krs"\nimport { S.Api } from "./x.krs"\n${names}`,
-        "other.krs": names,
-        "lib.krs": lib,
-        "names.krs": names,
-        "x.krs": `import "./names.krs"\nimport { Api } from "./api.krs"\n`,
-        "api.krs": definition,
-      });
-      expect(apis).toEqual([["Catalog", "Order"]]);
-      expect(codes).toEqual(["duplicate-node-in-system"]);
-    });
-
     // A part of a service is drawn with the service's facets, also where those
     // came from two declarations in the file the path names (or in one it imports).
     it.each([
@@ -4714,6 +4701,22 @@ facet pii {
         return records.size;
       };
       expect(await kept(20)).toBe(await kept(2));
+    });
+
+    it("several of them in one file say together what each of them says", async () => {
+      const { krsFile, api } = await project({
+        "index.krs": `import { Api } from "./three.krs"\n${names}facet pii {}\nfacet pci {}\n`,
+        "three.krs": `service Api { facets pii }\nservice Api [external] @deprecated {}\nservice Api [internal] { facets pci }\n`,
+      });
+      expect(krsFile.services).toEqual([]);
+      expect(api).toMatchObject({ tags: ["external"], annotations: ["deprecated"] });
+      expect(api.facets).toEqual(["pii", "pci"]);
+      const imported = resolver["resolvedCache"].get("/p/three.krs");
+      expect(imported?.services.map((s) => [s.tags, s.facets])).toEqual([
+        [[], ["pii"]],
+        [["external"], undefined],
+        [["internal"], ["pci"]],
+      ]);
     });
 
     // One list behind every copy: copying it into each system of each file, or

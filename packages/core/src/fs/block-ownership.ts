@@ -5,14 +5,15 @@ import type { KrsFile, KrsNode } from "../types/ast.js";
  * it. Such a declaration is no body (ADR-412), so a node can have any number of
  * them, with or without one.
  *
- * A record refers to those it puts together instead of listing the declarations:
- * every copy of a service, in each system of each file, can have one of its own,
- * and a list in each would multiply.
+ * They are not listed. Every copy of a service, in each system of each file, can
+ * have a record of its own, and a list in each would multiply.
  */
 export interface Naming {
   /** The declaration itself, or the block the record was made for: only its own may be added to. */
   of: KrsNode;
-  /** The records put together here. Absent where `of` is the declaration itself. */
+  /** The first of them. */
+  readonly first: KrsNode;
+  /** Those of the records put together here that have facets. Absent on a declaration's own. */
   readonly from?: Set<Naming>;
   /** Whether one of them gave the node's tags, and its annotations. */
   tags: boolean;
@@ -62,10 +63,6 @@ export class BlockOwnership {
   private replaced = new WeakMap<KrsNode, KrsNode>();
   /** What each place for a service was made from, whose facets it shows. */
   private placeFor = new WeakMap<KrsNode, KrsNode>();
-  /** The answers of {@link shareNaming}, kept until the first record is added to. */
-  private sharing = new WeakMap<Naming, WeakMap<Naming, boolean>>();
-  /** The declarations behind a record that others were put together from. */
-  private declarationsBehind = new WeakMap<Naming, ReadonlySet<KrsNode>>();
   /** The blocks already merged into each block, so one arriving again costs nothing. */
   private merged = new WeakMap<KrsNode, WeakSet<KrsNode>>();
   /** The declarations already reported as colliding under each parent. */
@@ -100,6 +97,7 @@ export class BlockOwnership {
     if (known || this.bodies.has(node) || !isBodiless(node)) return known;
     const naming: Naming = {
       of: node,
+      first: node,
       tags: node.tags.length > 0,
       annotations: node.annotations.length > 0,
     };
@@ -235,16 +233,20 @@ export class BlockOwnership {
   addNaming(block: KrsNode, other: Naming): void {
     const known = this.namings.get(block);
     if (known === undefined) this.namings.set(block, other);
-    if (known === undefined || known === other || known.from?.has(other)) return;
+    if (known === undefined || known === other) return;
+    const bringsFacets = hasFacets(other) && !known.from?.has(other);
     const tags = known.tags || other.tags;
     const annotations = known.annotations || other.annotations;
-    if (known.of === block && known.from) {
-      known.from.add(other);
-      Object.assign(known, { tags, annotations });
-      this.sharing.delete(known);
-    } else {
-      this.namings.set(block, { of: block, from: new Set([known, other]), tags, annotations });
+    if (!bringsFacets && tags === known.tags && annotations === known.annotations) return;
+    let own = known;
+    if (known.of !== block || !known.from) {
+      const from = new Set(hasFacets(known) ? [known] : []);
+      own = { of: block, first: known.first, from, tags, annotations };
+      this.namings.set(block, own);
     }
+    if (bringsFacets) own.from?.add(other);
+    own.tags = tags;
+    own.annotations = annotations;
   }
 
   /**
@@ -345,46 +347,12 @@ export class BlockOwnership {
    * same body.
    */
   sameLineage(held: KrsNode, incoming: KrsNode): boolean {
-    const first = (node: KrsNode) => this.replaced.get(node) ?? this.bodyOf(node);
-    return first(held) === first(incoming) || this.shareNaming(held, incoming);
-  }
-
-  /** Whether one declaration without content arrived at both. */
-  private shareNaming(one: KrsNode, other: KrsNode): boolean {
-    const [a, b] = [this.namingOf(one), this.namingOf(other)];
-    if (!a || !b) return false;
-    const answers = this.sharing.get(a) ?? new WeakMap<Naming, boolean>();
-    this.sharing.set(a, answers);
-    let shared = answers.get(b);
-    if (shared === undefined) {
-      shared = a === b || this.haveCommonPart(a, b);
-      answers.set(b, shared);
-    }
-    return shared;
-  }
-
-  /**
-   * Compared part by part: a service of every system of every file can have a
-   * record of its own, and what those have in common is the long parts.
-   */
-  private haveCommonPart(a: Naming, b: Naming): boolean {
-    const others = [...(b.from ?? [b])];
-    for (const part of a.from ?? [a]) {
-      for (const other of others) {
-        if (part === other) return true;
-        if (!part.from && !other.from) continue;
-        const [x, y] = [this.behind(part), this.behind(other)];
-        const [few, many] = x.size <= y.size ? [x, y] : [y, x];
-        for (const declaration of few) if (many.has(declaration)) return true;
-      }
-    }
-    return false;
-  }
-
-  private behind(part: Naming): ReadonlySet<KrsNode> {
-    const declarations = this.declarationsBehind.get(part) ?? new Set(declarationsIn(part));
-    this.declarationsBehind.set(part, declarations);
-    return declarations;
+    const body = (node: KrsNode) => this.replaced.get(node) ?? this.bodyOf(node);
+    const named = this.namingOf(held)?.first;
+    return (
+      body(held) === body(incoming) ||
+      (named !== undefined && named === this.namingOf(incoming)?.first)
+    );
   }
 
   /**
@@ -406,12 +374,13 @@ export class BlockOwnership {
     return (child) => {
       const body = this.bodyOf(child);
       const found = (body && byBody.get(body)) ?? byId.get(child.id);
-      // A named import can put two kinds at one id (#4044). The service there is
-      // the same declaration where one without content is behind both.
+      // A named import can put two kinds at one id (#4044). A service without
+      // content has no body to be found by, but can be the one already there.
       const service = child.kind === "service" ? services.get(child.id) : undefined;
       if (found === undefined || service === undefined) return found;
-      const another = parent.children[found].kind !== "service";
-      return another && this.shareNaming(parent.children[service], child) ? service : found;
+      if (parent.children[found].kind === "service") return found;
+      const held = parent.children[service];
+      return this.includes(held, child) || this.isCopyOf(child, held) ? service : found;
     };
   }
 
@@ -443,7 +412,11 @@ function isBodiless(declaration: KrsNode): boolean {
   );
 }
 
-/** The declarations without content behind `naming`, each once. */
+function hasFacets(naming: Naming): boolean {
+  return naming.from ? naming.from.size > 0 : (naming.of.facets?.length ?? 0) > 0;
+}
+
+/** The declarations without content behind `naming` that have facets, each once. */
 function* declarationsIn(naming: Naming): Iterable<KrsNode> {
   const seen = new Set([naming]);
   for (const record of seen) {

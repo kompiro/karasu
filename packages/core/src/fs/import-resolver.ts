@@ -681,14 +681,12 @@ export class ImportResolver {
       }
     }
 
-    for (const service of importedFile.services) {
-      if (service.id === id) {
-        // A top-level service where no system has a place for it.
-        if (!this.arrival.landDefinition(mergedFile, service)) {
-          this.arrival.landTopLevel(mergedFile, mergedFile.services, service);
-        }
-        found = true;
+    for (const service of this.arrival.servicesNamed(importedFile, id)) {
+      // A top-level service where no system has a place for it.
+      if (!this.arrival.landDefinition(mergedFile, service)) {
+        this.arrival.landTopLevel(mergedFile, mergedFile.services, service);
       }
+      found = true;
     }
 
     for (const deploy of importedFile.deploys) {
