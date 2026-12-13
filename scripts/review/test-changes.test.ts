@@ -101,49 +101,52 @@ describe("reasonLine", () => {
 });
 
 describe("closedIssueNumbers", () => {
+  // As GitHub renders a reference to an Issue that exists.
+  const link = (n: number, text = `#${n}`): string =>
+    `<a class="issue-link js-issue-link" data-error-text="Failed to load title" ` +
+    `href="https://github.com/kompiro/karasu/issues/${n}">${text}</a>`;
+  const closed = (html: string): number[] => closedIssueNumbers(html, "kompiro/karasu");
+
   it("reads every closing keyword, for this repository only", () => {
     expect(
-      closedIssueNumbers(
-        "Closes #12\nfixes: kompiro/karasu#13\nResolved #14\nRefs #15\nCloses other/repo#16",
-        "kompiro/karasu",
+      closed(
+        `<p dir="auto">Closes ${link(12)}<br>\nfixes: ${link(13)}<br>\nResolved ${link(14)}<br>\n` +
+          `Refs ${link(15)}<br>\nCloses ${link(16, "other/repo#16")}</p>`,
       ),
     ).toEqual([12, 13, 14]);
   });
 
-  it("does not read the template's comments or a fenced example", () => {
-    expect(closedIssueNumbers("<!-- Closes #1 -->", "kompiro/karasu")).toEqual([]);
-    expect(closedIssueNumbers("```\nCloses #1\n```", "kompiro/karasu")).toEqual([]);
+  it.each([
+    [
+      "the keyword GitHub marks on a PR into the default branch",
+      `<p><span class="issue-keyword tooltipped tooltipped-se" aria-label="This pull request closes issue #1.">Closes</span> ${link(1)}</p>`,
+    ],
+    ["a keyword and a number on two lines", `<p>Closes<br>\n${link(1)}</p>`],
+    ["an Issue that does not exist, for the check to report", "<p>Closes #1</p>"],
+    ["a keyword between two code spans", `<p><code>a</code> Closes ${link(1)} <code>b</code></p>`],
+  ])("reads %s", (_, html) => {
+    expect(closed(html)).toEqual([1]);
   });
 
   it.each([
-    ["a span", "the ADR PR that follows carries `Closes #1`"],
-    ["a span of two backticks around one", "write ``Closes `x` or Closes #1``"],
-    ["a span wrapped over two lines", "it carries `Closes\r\n#1` as text"],
-    ["only the number in a span", "Closes `#1`"],
-    ["a span between the keyword and the number", "Closes `x` #1"],
-  ])("does not read inline code, which GitHub does not link: %s", (_, body) => {
-    expect(closedIssueNumbers(body, "kompiro/karasu")).toEqual([]);
-  });
-
-  it.each([
-    ["between two spans", "`a` Closes #1 `b`"],
-    ["after a backtick that nothing closes", "a ` b Closes #1"],
-    ["between runs of different lengths", "a `` b Closes #1 ` c"],
-    ["after an escaped backtick", "a \\` b Closes #1 ` c"],
-    ["in the paragraph after a lone backtick", "a ` b\r\n\r\nCloses #1 ` c"],
-    ["in the list item after a lone backtick", "- a ` b\n- Closes #1 ` c"],
-  ])("still reads a keyword outside inline code: %s", (_, body) => {
-    expect(closedIssueNumbers(body, "kompiro/karasu")).toEqual([1]);
-  });
-
-  it("reads a body of backticks without slowing down", () => {
-    const run = "`".repeat(30_000);
-    const started = performance.now();
-    expect(closedIssueNumbers(`${run}a${run.slice(1)} Closes #1`, "kompiro/karasu")).toEqual([1]);
-    expect(closedIssueNumbers(`${"` `` ".repeat(12_000)}\n\nCloses #1`, "kompiro/karasu")).toEqual([
-      1,
-    ]);
-    expect(performance.now() - started).toBeLessThan(500);
+    [
+      "inline code",
+      '<p>the ADR PR that follows carries <code class="notranslate">Closes #1</code></p>',
+    ],
+    [
+      "a code block",
+      '<pre class="notranslate"><span class="pl-s">```</span>\n<span class="pl-c1">Closes #1</span></pre>',
+    ],
+    ["only the number in code", "<p>Closes <code>#1</code></p>"],
+    ["code between the keyword and the number", `<p>Closes <code>x</code> ${link(1)}</p>`],
+    [
+      "a link the author wrote",
+      '<p>Closes <a href="https://example.com" rel="nofollow">#1</a></p>',
+    ],
+    ["an attribute", '<p><img alt="a > Closes #1" src="x.png"></p>'],
+    ["two table cells", `<td>what it closes</td>\n<td>${link(1)}</td>`],
+  ])("does not read %s, which closes nothing", (_, html) => {
+    expect(closed(html)).toEqual([]);
   });
 });
 

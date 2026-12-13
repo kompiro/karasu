@@ -57,21 +57,6 @@ export function visibleBody(body: string): string {
 }
 
 /**
- * The text with each inline code span replaced by a lone backtick, so the words
- * around a span do not join (`Closes` + a span + `#1`). A span closes at the next
- * run of as many backticks in the same block; a run that nothing closes, or an
- * escaped one, is plain text. Not part of {@link visibleBody}: a reason line or a
- * `## For Reviewers` section may be written in inline code.
- */
-function withoutCodeSpans(text: string): string {
-  // Left to right: an escape, a span, then a run of backticks that opens nothing.
-  return text.replace(
-    /\\[\s\S]|(`+)(?!`)(?:(?!\n[ \t]*(?:\r?\n|#{1,6}[ \t]|[-*+|][ \t]|\d+[.)][ \t]))[\s\S])*?(?<!`)\1(?!`)|`+/g,
-    (match, ticks?: string) => (ticks === undefined ? match : "`"),
-  );
-}
-
-/**
  * The reason a body gives on a `<label>: <reason>` line, or null. A reason left
  * as the template's placeholder (`<reason>`) is no reason.
  */
@@ -86,16 +71,28 @@ export function reasonLine(body: string, label: "No test" | "Test change"): stri
  * The Issues of this repository a body closes with a GitHub keyword
  * (`Closes #12`, `fixes: kompiro/karasu#12`). A stacked PR whose base is not
  * the default branch has no `closingIssuesReferences`, so the body is read too.
- * A keyword in inline code does not count, because GitHub does not link it (#4042).
+ *
+ * Reads the body as GitHub rendered it (`body_html`), not its Markdown: GitHub
+ * has already dropped the comments and decided what is code, where a keyword
+ * closes nothing (#4042). An Issue that does not exist stays plain text, so it
+ * is still returned and the check can report it.
  */
-export function closedIssueNumbers(body: string, repo: string): number[] {
+export function closedIssueNumbers(bodyHtml: string, repo: string): number[] {
+  // Only a line break and GitHub's own marks may stand between a keyword and its
+  // number. Anything else leaves `<>`, so the words around it do not join.
+  const text = bodyHtml
+    .replace(/<(pre|code)\b[\s\S]*?<\/\1>/g, "<>")
+    .replace(/<(?:[^<>"]|"[^"]*")*>/g, (tag) => {
+      if (tag.startsWith("<br")) return "\n";
+      return tag === "</span>" || /^<(?:a|span) class="issue-(?:link|keyword)\b/.test(tag)
+        ? ""
+        : "<>";
+    });
   const re = new RegExp(
     `\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(?:${repo.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")})?#(\\d+)\\b`,
     "gi",
   );
-  return [
-    ...new Set([...withoutCodeSpans(visibleBody(body)).matchAll(re)].map((m) => Number(m[1]))),
-  ];
+  return [...new Set([...text.matchAll(re)].map((m) => Number(m[1])))];
 }
 
 // ---------------------------------------------------------------------------

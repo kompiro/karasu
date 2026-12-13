@@ -2382,12 +2382,15 @@ function flag(argv: string[], name: string): string | undefined {
 }
 
 interface PrView {
+  number: number;
   author: { login: string };
   labels: { name: string }[];
   headRefOid: string;
   baseRefName: string;
   title: string;
   body: string;
+  /** The body as GitHub rendered it: what {@link closedIssueNumbers} reads. */
+  bodyHtml: string;
   closingIssuesReferences: {
     number: number;
     repository: { name: string; owner: { login: string } };
@@ -2411,7 +2414,7 @@ function closedIssues(view: PrView): number[] {
   const linked = view.closingIssuesReferences
     .filter((r) => `${r.repository.owner.login}/${r.repository.name}` === REPO)
     .map((r) => r.number);
-  return [...new Set([...linked, ...closedIssueNumbers(view.body ?? "", REPO)])];
+  return [...new Set([...linked, ...closedIssueNumbers(view.bodyHtml, REPO)])];
 }
 
 function closesBug(view: PrView): { bug: boolean; missing: number[]; unreadable: number[] } {
@@ -2527,7 +2530,7 @@ export type PrCheck =
  * other than an Issue read throw.
  */
 export function checkPr(pr: string, head?: string): PrCheck {
-  const view = JSON.parse(
+  const fields = JSON.parse(
     run("gh", [
       "pr",
       "view",
@@ -2535,12 +2538,22 @@ export function checkPr(pr: string, head?: string): PrCheck {
       "--repo",
       REPO,
       "--json",
-      "author,labels,headRefOid,baseRefName,title,body,closingIssuesReferences",
+      "number,author,labels,headRefOid,baseRefName,title,body,closingIssuesReferences",
     ]),
-  ) as PrView;
-  if (head !== undefined && view.headRefOid !== head) {
-    return { state: "moved", head: view.headRefOid };
+  ) as Omit<PrView, "bodyHtml">;
+  if (head !== undefined && fields.headRefOid !== head) {
+    return { state: "moved", head: fields.headRefOid };
   }
+  // `gh pr view` has no field for the rendered body.
+  const bodyHtml = run("gh", [
+    "api",
+    `repos/${REPO}/pulls/${fields.number}`,
+    "-H",
+    "Accept: application/vnd.github.html+json",
+    "--jq",
+    '.body_html // ""',
+  ]);
+  const view: PrView = { ...fields, bodyHtml };
   const baseRef = `origin/${view.baseRefName}`;
   const files = changedFiles(baseRef, view.headRefOid);
   const labeled = labelTier(view.labels.map((l) => l.name));
