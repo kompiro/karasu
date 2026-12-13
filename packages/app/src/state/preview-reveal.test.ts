@@ -95,10 +95,14 @@ function mountPane(nodeBox: DOMRect) {
   const setTransform = vi.fn<(update: (prev: Pan) => Pan) => void>((update) => {
     pan = update(pan);
   });
-  const hook = renderHook(() =>
-    useRevealNode({ current: container }, { current: svgHost }, setTransform, "<svg/>", "key"),
+  // One object each, as a component's refs are: a new one would re-run the effects.
+  const containerRef = { current: container };
+  const svgRef = { current: svgHost };
+  const hook = renderHook(
+    ({ scale }) => useRevealNode(containerRef, svgRef, setTransform, "<svg/>", "key", scale),
+    { initialProps: { scale: 1 } },
   );
-  return { container, setTransform, hook, pan: () => pan };
+  return { container, node, setTransform, hook, pan: () => pan };
 }
 
 describe("useRevealNode", () => {
@@ -119,6 +123,16 @@ describe("useRevealNode", () => {
     const { pan } = mountPane(rect(100, 200, 300, 300));
     act(() => requestReveal("CommerceApp"));
     expect(pan()).toEqual({ scale: 1, x: 0, y: 0 });
+  });
+
+  it("moves the node again when only the scale changes (#3883)", () => {
+    const { node, hook, pan } = mountPane(rect(100, 200, 300, 300));
+    act(() => requestReveal("CommerceApp"));
+    expect(pan().y).toBe(0);
+    // A redraw that kept its drawn size: the node now sits above the pane.
+    node.getBoundingClientRect = () => rect(100, 60, 300, 160);
+    hook.rerender({ scale: 2 });
+    expect(pan().y).toBe(100 + REVEAL_MARGIN - 60);
   });
 
   it("withdraws the request on a press or a wheel in the pane", () => {

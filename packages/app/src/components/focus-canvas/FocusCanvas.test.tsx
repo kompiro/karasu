@@ -123,7 +123,7 @@ describe("the focus canvas in the preview", () => {
     expect(rule).toContain('[data-edge-from="Identity"]');
     expect(rule).toContain("opacity:0.12");
     // Leaving the diagram takes the dim and the pill away.
-    fireEvent.mouseLeave(container(root));
+    fireEvent.mouseLeave(root.querySelector(".preview-zoom-clip")!);
     expect(root.querySelector<HTMLElement>(".node-focus-pill")!.hidden).toBe(true);
   });
 

@@ -939,7 +939,7 @@ describe("PreviewPane", () => {
     it("zooms out on scroll down and in on scroll up", () => {
       const { container } = render(<PreviewPane {...baseProps()} svg="<div></div>" />);
       const previewContainer = container.querySelector(".preview-container")!;
-      const zoomLayer = () => previewContainer.querySelector(":scope > div") as HTMLElement;
+      const zoomLayer = () => previewContainer.querySelector(".preview-zoom-layer") as HTMLElement;
 
       dispatchWheel(previewContainer, 100); // scroll down → 0.9×
       expect(zoomLayer().style.transform).toContain("scale(0.9)");
@@ -955,20 +955,20 @@ describe("PreviewPane", () => {
         <PreviewPane {...baseProps()} svg="<div>a</div>" diagramKey='["system",null,[]]' />,
       );
       const previewContainer = container.querySelector(".preview-container")!;
-      const zoomLayer = () => previewContainer.querySelector(":scope > div") as HTMLElement;
+      const zoomLayer = () => previewContainer.querySelector(".preview-zoom-layer") as HTMLElement;
 
       // Pan by (50, 30), then zoom out, so both halves of the transform are non-zero.
       fireEvent.mouseDown(previewContainer, { button: 0, clientX: 10, clientY: 10 });
       fireEvent.mouseMove(previewContainer, { clientX: 60, clientY: 40 });
       fireEvent.mouseUp(previewContainer, { button: 0, clientX: 60, clientY: 40 });
       dispatchWheel(previewContainer, 100);
-      expect(zoomLayer().style.transform).toBe("translate(50px, 30px) scale(0.9)");
+      expect(zoomLayer().style.transform).toBe("translate(45px, 27px) scale(0.9)");
 
       // An edit: new SVG, same diagram.
       rerender(
         <PreviewPane {...baseProps()} svg="<div>a edited</div>" diagramKey='["system",null,[]]' />,
       );
-      expect(zoomLayer().style.transform).toBe("translate(50px, 30px) scale(0.9)");
+      expect(zoomLayer().style.transform).toBe("translate(45px, 27px) scale(0.9)");
 
       // A drill-down: another diagram.
       rerender(
@@ -1021,7 +1021,7 @@ describe("PreviewPane", () => {
 
       const panel = container.querySelector("[data-wheel-zoom-ignore]");
       expect(panel).not.toBeNull();
-      const zoomLayer = () => previewContainer.querySelector(":scope > div") as HTMLElement;
+      const zoomLayer = () => previewContainer.querySelector(".preview-zoom-layer") as HTMLElement;
       const before = zoomLayer().style.transform;
 
       const event = new WheelEvent("wheel", { deltaY: 100, cancelable: true, bubbles: true });

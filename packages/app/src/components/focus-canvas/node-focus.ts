@@ -21,6 +21,8 @@
  * theirs.
  */
 
+import { movedPastClick, type Point } from "../../utils/pane-transform.js";
+
 export interface NodeFocusOptions {
   /** The pill's text for a node with `count` edges. */
   relationsLabel: (count: number) => string;
@@ -28,6 +30,15 @@ export interface NodeFocusOptions {
   onRelations: (id: string) => void;
   /** While true, hovering does nothing: the focus canvas is open over the diagram. */
   isSuspended: () => boolean;
+}
+
+export interface NodeFocus {
+  /**
+   * Looks again at what is under the pointer. For the caller to run after it
+   * moved or scaled the diagram, which the browser reports with no `mouseover`.
+   */
+  refresh: () => void;
+  detach: () => void;
 }
 
 let nextScope = 0;
@@ -63,9 +74,11 @@ function marksDimRule(scope: string, keep: readonly string[], opacity: number): 
 /**
  * Attaches node focus to `container` (the element the diagram's `<svg>` is
  * injected into, or an ancestor of it). `options` is read on every event, so
- * a caller may pass an object it mutates. Returns the detach function.
+ * a caller may pass an object it mutates. The pill is placed inside
+ * `container` and kept within its box, so a `container` that clips never cuts
+ * the pill off.
  */
-export function attachNodeFocus(container: HTMLElement, options: NodeFocusOptions): () => void {
+export function attachNodeFocus(container: HTMLElement, options: NodeFocusOptions): NodeFocus {
   const doc = container.ownerDocument;
   // Scope the rule to this container: two diagrams on one page share node
   // ids, and focusing a node in one must not dim the other.
@@ -137,6 +150,10 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
       clear();
       return;
     }
+    focusAt(target);
+  };
+
+  const focusAt = (target: Element) => {
     const edge = target.closest(".krs-edge");
     if (edge) {
       focusEdge(edge);
@@ -148,7 +165,13 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
       clear();
       return;
     }
-    if (`node:${id}` === focused) return;
+    if (`node:${id}` === focused) {
+      // The same card, drawn elsewhere or larger: only the pill moves. Counting
+      // the edges and dimming the others again on every wheel step would make
+      // zooming a large diagram slow.
+      if (pill.hidden) placePill(card);
+      return;
+    }
     const count = countEdges(id);
     if (count === 0) {
       clear();
@@ -166,26 +189,77 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
     // Not `data-node-id`: the pill is not a card, and every query that finds
     // cards by that attribute (the pane's, the e2e suite's) must not find it.
     pill.dataset.focusTarget = id;
-    pill.hidden = false;
-    // Across the card's top edge at the right: reachable from the card without
-    // crossing anything else, and clear of the card's own text.
-    const box = card.getBoundingClientRect();
-    const host = container.getBoundingClientRect();
-    pill.style.left = `${box.right - host.left - pill.offsetWidth - 8}px`;
-    pill.style.top = `${box.top - host.top - pill.offsetHeight / 2}px`;
+    placePill(card);
   };
 
-  const onLeave = () => clear();
+  const placePill = (card: Element) => {
+    // Shown first: a hidden pill has no size to measure.
+    pill.hidden = false;
+    const box = card.getBoundingClientRect();
+    // The pill keeps its size at every zoom, so on a card drawn lower than
+    // itself it would cover the card and take the clicks meant for it (#3883).
+    if (box.height < pill.offsetHeight) {
+      pill.hidden = true;
+      return;
+    }
+    // Across the card's top edge at the right: reachable from the card without
+    // crossing anything else, and clear of the card's own text. On a card that
+    // runs past the pane, the same corner of the part on screen.
+    const host = container.getBoundingClientRect();
+    const right = Math.min(box.right, host.right) - host.left;
+    pill.style.left = `${Math.max(0, right - pill.offsetWidth - 8)}px`;
+    pill.style.top = `${Math.max(0, box.top - host.top - pill.offsetHeight / 2)}px`;
+  };
+
+  // Where the pointer rests, for `refresh`. Forgotten from a press on: a tap
+  // sends no move after it, so a touch screen never gets the pill back over a
+  // card that was only tapped (#3569).
+  let pointer: Point | null = null;
+  let press: Point | null = null;
+  const onPoint = (e: MouseEvent) => {
+    if (e.buttons === 0) pointer = { x: e.clientX, y: e.clientY };
+  };
+
+  const refresh = () => {
+    if (options.isSuspended()) return;
+    // Out of the way first, so what is found is the card and not the pill.
+    pill.hidden = true;
+    const target = pointer && doc.elementFromPoint(pointer.x, pointer.y);
+    if (target && container.contains(target)) focusAt(target);
+    else clear();
+  };
+
+  // The end of a pan: the transform settled during the last move, so nothing
+  // else asks again. A click is left alone, since it acts on the card itself.
+  const onRelease = (e: MouseEvent) => {
+    const from = press;
+    press = null;
+    const at = { x: e.clientX, y: e.clientY };
+    if (!from || !movedPastClick(from, at)) return;
+    pointer = at;
+    refresh();
+  };
+
+  const onLeave = () => {
+    pointer = null;
+    press = null;
+    clear();
+  };
   // A press on the diagram ends the hover it began from: it drills down or
   // pans, and either way the card the pill sits on is no longer what the
   // reader is reading. A tap brings no `mouseleave` after it, and the pill
   // survives the next level's SVG, so without this it would stay over that
   // level pointing at a card it no longer has (#3569). The pill stops its own
   // presses, so pressing it still opens the canvas.
-  const onPress = () => clear();
+  const onPress = (e: MouseEvent) => {
+    press = { x: e.clientX, y: e.clientY };
+    pointer = null;
+    clear();
+  };
 
   // The pill is not part of the diagram: a press on it must not pan the
-  // diagram or reach the pane's click handling underneath.
+  // diagram or reach the pane's click handling underneath. The wheel does go
+  // through: zooming must not stop where a pill happens to be.
   const stop = (e: Event) => e.stopPropagation();
   const onPill = (e: MouseEvent) => {
     e.stopPropagation();
@@ -194,19 +268,26 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
     if (id) options.onRelations(id);
   };
 
-  for (const type of ["mousedown", "mouseup", "dblclick", "contextmenu", "wheel"]) {
+  for (const type of ["mousedown", "mouseup", "dblclick", "contextmenu"]) {
     pill.addEventListener(type, stop);
   }
   pill.addEventListener("click", onPill);
   container.addEventListener("mouseover", onOver);
+  container.addEventListener("mousemove", onPoint);
+  container.addEventListener("wheel", onPoint, { passive: true });
+  container.addEventListener("mouseup", onRelease);
   container.addEventListener("mouseleave", onLeave);
   container.addEventListener("mousedown", onPress);
-  return () => {
+  const detach = () => {
     container.removeEventListener("mouseover", onOver);
+    container.removeEventListener("mousemove", onPoint);
+    container.removeEventListener("wheel", onPoint);
+    container.removeEventListener("mouseup", onRelease);
     container.removeEventListener("mouseleave", onLeave);
     container.removeEventListener("mousedown", onPress);
     container.removeAttribute("data-node-focus");
     style.remove();
     pill.remove();
   };
+  return { refresh, detach };
 }

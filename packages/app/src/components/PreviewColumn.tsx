@@ -13,6 +13,7 @@ import { useActiveViewData } from "../state/active-view-data.js";
 import { ShareDialog } from "./ShareDialog.js";
 import { useShareDialog } from "../hooks/useShareDialog.js";
 import { recordEvent, useShowingSignal } from "../state/app-signals.js";
+import { dismissReveal } from "../state/preview-reveal.js";
 import { useTranslation } from "../i18n/index.js";
 import { useCommand } from "../keyboard/use-command.js";
 import { Button } from "@/components/ui/button";
@@ -175,6 +176,26 @@ export function PreviewColumn() {
   // What a reader outside the preview (the first-run tour, #3599) sees as
   // "the team dependencies are on screen": the same condition that draws them.
   useShowingSignal("team-dependencies", showTeamDependencies);
+  // "Fit to screen" (#3883). The toolbar's button and the command both ask here,
+  // and whichever pane is on screen answers. The matrix and the all-layers
+  // iframe are not panes that zoom, so there it does nothing.
+  const [fitRequest, setFitRequest] = useState(0);
+  const fitAvailable = activeView !== "matrix" && !showAllLayersIframe;
+  const handleFit = () => {
+    if (!fitAvailable) return;
+    // The reader asked for the whole diagram, so a tour step's node no longer
+    // holds the view.
+    dismissReveal();
+    setFitRequest((n) => n + 1);
+  };
+  useCommand({
+    id: "view.fitToScreen",
+    title: "Fit Diagram to Screen",
+    keybinding: "shift+1",
+    // `!` on most layouts: firing while typing would swallow the character.
+    whenTextInputFocused: "skip",
+    run: handleFit,
+  });
   // Entity sub-mode: only while drilled into a domain that actually has an
   // entity view (mirrors org Tree View, but scoped to the system view).
   const showEntityView = activeView === "system" && isEntityViewOpen && hasEntityView;
@@ -287,12 +308,14 @@ export function PreviewColumn() {
           drillDownAvailable={drillDownAvailable}
           allViewsAvailable={exportBundlesAvailable}
           shareAvailable={shareAvailable}
+          fitAvailable={fitAvailable}
           onExport={handleExport}
           onExportDrillDown={handleExportDrillDown}
           onExportAllDiagrams={handleExportAllDiagrams}
           onExportDrawio={handleExportDrawio}
           onOpenAllViews={handleOpenAllViews}
           onShare={handleShare}
+          onFit={handleFit}
         />
       </div>
       {facetOverviewOpen && (view.facetOverview?.length ?? 0) > 0 && (
@@ -362,6 +385,8 @@ export function PreviewColumn() {
            and kept the reset. */
         <PreviewPane
           key="entity-view"
+          diagramKey={diagramKey}
+          fitRequest={fitRequest}
           className="preview-pane--entity"
           svg={entityViewSvg ?? ""}
           diagnostics={entityViewDiagnostics}
@@ -399,6 +424,8 @@ export function PreviewColumn() {
            in the next. */
         <PreviewPane
           key="org-tree"
+          diagramKey={diagramKey}
+          fitRequest={fitRequest}
           className="preview-pane--org-tree"
           svg={orgTreeSvg ?? ""}
           diagnostics={diagnostics}
@@ -410,6 +437,8 @@ export function PreviewColumn() {
       ) : showTeamDependencies ? (
         <PreviewPane
           key="team-dependencies"
+          diagramKey={diagramKey}
+          fitRequest={fitRequest}
           className="preview-pane--team-dependencies"
           svg={teamDependencySvg ?? ""}
           diagnostics={diagnostics}
@@ -423,6 +452,7 @@ export function PreviewColumn() {
         <PreviewPane
           key="diagram"
           diagramKey={diagramKey}
+          fitRequest={fitRequest}
           svg={svg}
           diagnostics={diagnostics}
           viewPath={viewPath}
