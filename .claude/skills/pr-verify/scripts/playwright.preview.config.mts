@@ -17,6 +17,9 @@
 // fixtures by absolute path, e.g.
 //   import { test, expect } from "<PR checkout>/packages/e2e/fixtures/opfs.ts";
 // so that @playwright/test resolves from that packages/e2e.
+// The directory, or one above it, needs a package.json with "type": "module":
+// Playwright loads a spec and the fixtures it imports as CommonJS otherwise, and
+// the fixtures use import.meta. SKILL.md step 5b writes it.
 //
 // The serve-mode specs (at-0032, at-3258) need `karasu serve` and cannot run
 // against a preview; the repo config's testIgnore keeps them out of tests/.

@@ -279,12 +279,14 @@ PR のコード（lockfile の依存、`playwright.config.ts`、fixture）が手
 ```bash
 D=$($S/checkout.sh <pr>)          # .claude/worktrees/pr-verify/<pr>
 OUT=$PWD/reports/pr-verify/<pr>   # 準備で決めた置き場。Bash の呼び出しをまたいで変数は残らない
-rm -rf "$OUT" && mkdir -p "$OUT/specs" "$OUT/shots"
+rm -rf "$OUT" && mkdir -p "$OUT/specs" "$OUT/shots" && echo '{"type":"module"}' > "$OUT/package.json"
 CFG=$PWD/$S/playwright.preview.config.mts
 ```
 
 `$OUT` は実行のたびに作り直す。前回の実行の spec やスクショが残っていると、PR から消えた項目の spec が
-新しい preview に対して走ったり、古いスクショがレポートと一緒に公開されたりする。`checkout.sh` か
+新しい preview に対して走ったり、古いスクショがレポートと一緒に公開されたりする。`$OUT/package.json` は、
+5c の spec と、そこから import する fixture を Playwright に ES modules として読ませる（無いとリポジトリ直下の
+`package.json` に従って CommonJS で読み、`import.meta` を使う fixture で落ちる）。`checkout.sh` か
 `$OUT` の作り直しが失敗したら、手順 5 の残りは行わず、エラーを伝えて「画面での確認はできなかった」と書く。
 同じ PR の検証は checkout も `$OUT` も 1 つを共有するので、同じ PR に対して並行して実行しない。
 
