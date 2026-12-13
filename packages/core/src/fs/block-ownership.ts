@@ -15,6 +15,8 @@ export interface Naming {
   readonly first: KrsNode;
   /** Those of the records put together here that have facets. Absent on a declaration's own. */
   readonly from?: Set<Naming>;
+  /** Whether one of them is written in a `system`, which so declares the service itself. */
+  inSystem: boolean;
   /** Whether one of them gave the node's tags, and its annotations. */
   tags: boolean;
   annotations: boolean;
@@ -70,6 +72,9 @@ export class BlockOwnership {
   /** For {@link declarationKey}. */
   private numbers = new WeakMap<KrsNode, number>();
   private nextNumber = 0;
+  private standingKeys = new WeakMap<ReadonlySet<KrsNode>, string>();
+  /** The services written in a `system`. */
+  private writtenInSystem = new WeakSet<KrsNode>();
 
   /** `onCopy` carries what the resolver records per node over to the copy. */
   constructor(private readonly onCopy: (copy: KrsNode, source: KrsNode) => void) {}
@@ -94,6 +99,11 @@ export class BlockOwnership {
     return standing ? standing.has(declaration) : this.bodyOf(node) === declaration;
   }
 
+  /** `file` as parsed. Before any of its blocks is merged. */
+  recordDeclarations(file: KrsFile): void {
+    for (const { children } of file.systems) for (const c of children) this.writtenInSystem.add(c);
+  }
+
   /** `undefined` where no declaration without content arrived at `node`. */
   namingOf(node: KrsNode): Naming | undefined {
     const known = this.namings.get(node);
@@ -101,6 +111,7 @@ export class BlockOwnership {
     const naming: Naming = {
       of: node,
       first: node,
+      inSystem: this.writtenInSystem.has(node),
       tags: node.tags.length > 0,
       annotations: node.annotations.length > 0,
     };
@@ -257,6 +268,7 @@ export class BlockOwnership {
       this.namings.set(block, own);
     }
     if (hasFacets(other)) own.from?.add(other);
+    own.inSystem ||= other.inSystem;
     own.tags ||= other.tags;
     own.annotations ||= other.annotations;
   }
@@ -367,19 +379,30 @@ export class BlockOwnership {
 
   /**
    * The same for two blocks that are one declaration a merge put at two places,
-   * each with a copy of its own: one body, which replaced the same one, if any,
-   * and the same declaration without content first, if any. Two systems that each
-   * declare the service themselves are two declarations, also where one
-   * definition completes both, and so is every block without a body that holds
-   * parts. Two files that each list several declarations without content in
-   * another order are not recognised.
+   * each with a copy of its own. Two systems that each declare the service
+   * themselves are two declarations, also where one definition completes both.
+   * Nothing here may depend on what arrived first: the order of two imports does
+   * not decide whether there is a warning.
    *
    * A key, so that very many blocks with one id need not be compared in pairs.
    */
   declarationKey(node: KrsNode): unknown {
-    const [body, first] = [this.bodyOf(node), this.namingOf(node)?.first];
-    if (!body && (!first || this.standings.has(node))) return node;
-    return [body, first, this.replaced.get(node)].map((d) => (d ? this.numberOf(d) : "")).join();
+    const [body, naming] = [this.bodyOf(node), this.namingOf(node)];
+    if (naming?.inSystem || (!body && !naming)) return node;
+    if (!body) return this.standingKey(this.standings.get(node));
+    const replaced = this.replaced.get(node);
+    return `${this.numberOf(body)},${replaced ? this.numberOf(replaced) : ""}`;
+  }
+
+  /** Very many copies can have one set. Asked once nothing more is added to it. */
+  private standingKey(standing: ReadonlySet<KrsNode> | undefined): string {
+    if (!standing) return "parts";
+    const known = this.standingKeys.get(standing);
+    if (known) return known;
+    const numbers = [...standing].map((d) => this.numberOf(d)).sort((a, b) => a - b);
+    const key = `parts ${numbers.join()}`;
+    this.standingKeys.set(standing, key);
+    return key;
   }
 
   private numberOf(declaration: KrsNode): number {
@@ -463,10 +486,11 @@ function hasFacets(naming: Naming): boolean {
   return naming.from ? naming.from.size > 0 : (naming.of.facets?.length ?? 0) > 0;
 }
 
-/** Whether `other` has tags, annotations or facets of a service that `known` does not have. */
+/** Whether `other` says something of a service, see {@link Naming}, that `known` does not. */
 function addsTo(known: Naming, other: Naming): boolean {
   if (known === other) return false;
   return (
+    (other.inSystem && !known.inSystem) ||
     (other.tags && !known.tags) ||
     (other.annotations && !known.annotations) ||
     (hasFacets(other) && !known.from?.has(other))

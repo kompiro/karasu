@@ -45,6 +45,11 @@ export class NodeArrival {
     this.blocks = new BlockOwnership(inherit);
   }
 
+  /** {@link BlockOwnership.recordDeclarations}, of every file that was loaded. */
+  recordDeclarations(files: Iterable<KrsFile>): void {
+    for (const file of files) this.blocks.recordDeclarations(file);
+  }
+
   // ─── Top level ────────────────────────────────────────────────────────────
 
   /**

@@ -4788,6 +4788,12 @@ facet pii {
       expect(codes).toEqual(["node-id-multiple-locations"]);
     });
 
+    it("two without content that one file writes at the top level are two", async () => {
+      const { apis, codes } = await project({ "index.krs": `service Api {}\nservice Api {}\n` });
+      expect(apis).toEqual([["(top level)"], ["(top level)"]]);
+      expect(codes).toContain("node-id-multiple-locations");
+    });
+
     it("two at the top level with parts of two declarations are two, also where they share one without content", async () => {
       const { apis, codes } = await project({
         "index.krs": `import "./x.krs"\nimport "./y.krs"\n`,
@@ -4817,21 +4823,40 @@ facet pii {
       expect(codes).toEqual(["node-id-multiple-locations"]);
     });
 
-    it.each(orders(`import "./x.krs"\n`, `import { M.Api.P } from "./m.krs"\n`))(
-      "two that one file gave the same part are two once one of them has another, %s",
-      async (_name, index) => {
-        const { apis, codes } = await project({
-          "index.krs": index,
-          "x.krs": `import { Api } from "./b.krs"\nsystem M {\n  client W {}\n  W -> Api\n}\nsystem N {\n  client V {}\n  V -> Api\n}\n`,
-          "b.krs": `import { Api } from "./n.krs"\nimport { Api.D } from "./t.krs"\n`,
-          "n.krs": `service Api {}\n`,
-          "t.krs": `service Api {\n  domain D {}\n  domain E {}\n}\n`,
-          "m.krs": `system M {\n  service Api {\n    domain P {}\n  }\n}\n`,
-        });
-        expect(apis).toEqual([["D", "P"], ["D"]]);
-        expect(codes).toEqual(["node-id-multiple-locations"]);
-      },
-    );
+    // Which of them arrived first used to decide it.
+    describe("the order of two imports does not decide whether there is a warning", () => {
+      const uses = (...ids: string[]) =>
+        ids.map((id) => `system ${id} {\n  client W${id} {}\n  W${id} -> Api\n}\n`).join("");
+      const files = {
+        "a.krs": `service Api {}\n`,
+        "b.krs": `service Api {}\n`,
+        "d.krs": definition,
+        "p.krs": `service Api {\n  domain P {}\n  domain Q {}\n}\n`,
+        "s.krs": `system S {\n  service Api {\n    domain Z {}\n  }\n}\n`,
+        "part.krs": `import { Api.P } from "./p.krs"\nimport "./a.krs"\n`,
+        "used.krs": `import { Api } from "./d.krs"\n${uses("S")}`,
+        "both.krs": `import { Api } from "./part.krs"\n${uses("S", "T")}`,
+      };
+      const named = (file: string) => `import { Api } from "./${file}.krs"\n`;
+
+      it.each([
+        ["two declarations without content", [named("a"), named("b")], "S", []],
+        ["a definition another file uses too", [named("a"), `import "./used.krs"\n`], "T", []],
+        ["a part both systems have", [named("part"), named("a")], "ST", []],
+        [
+          "a part only one system has",
+          [`import "./both.krs"\n`, `import { S.Api.Z } from "./s.krs"\n`],
+          "",
+          ["node-id-multiple-locations"],
+        ],
+      ])("%s", async (_name, imports, systems, expected) => {
+        const first = systems === "S" ? `import "./a.krs"\n` : systems === "T" ? named("d") : "";
+        for (const [, index] of orders(...imports)) {
+          const entry = `${first}${index}${uses(...systems)}`;
+          expect((await project({ ...files, "index.krs": entry })).codes).toEqual(expected);
+        }
+      });
+    });
 
     it("two services with content stay two when one definition replaces both (#4044)", async () => {
       const { krsFile, codes } = await project({
@@ -4842,6 +4867,7 @@ facet pii {
       expect(codes).toContain("node-id-multiple-locations");
     });
 
+    // The system that writes the service itself has a declaration of its own.
     it.each([
       ["T", "migration_target", "T"],
       ["S", "migration_target", "S"],
@@ -4856,7 +4882,7 @@ facet pii {
       });
       expect(krsFile.nodePathIndex.get("Api")).toEqual([winner, "Api"]);
       expect(krsFile.nodePathRanking.get("Api")).toHaveLength(2);
-      expect(codes).toEqual([]);
+      expect(codes).toEqual(["node-id-multiple-locations"]);
     });
 
     it("a domain of a definition two systems share is found under the better one", async () => {

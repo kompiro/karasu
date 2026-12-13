@@ -112,6 +112,7 @@ export class ImportResolver {
     // Pass 1: 全ファイルをロード（循環検出・ファイル不在の報告）
     const fileMap = await this.loadFileMap(entryPath);
     this.reconciler.measureFileDepths(fileMap, entryPath, this.dirExpansions);
+    this.arrival.recordDeclarations(fileMap.values());
 
     // Pass 2: エントリから再帰的にマージ
     const krsFile = this.resolveKrsFromMap(fileMap, entryPath);
@@ -130,8 +131,7 @@ export class ImportResolver {
     // window where `krsFile.nodePathIndex` is an empty Map closes with the
     // merge. An empty index fails open — `.get(id)` is `undefined`, which reads
     // as "no such node" — so a future check that consults it while it is still
-    // empty would silently resolve nothing rather than throw. That is exactly
-    // how `owns` broke in #2082.
+    // empty would silently resolve nothing, which is how `owns` broke in #2082.
     const mergedNodePaths = buildNodePathIndex(krsFile, this.arrival.declarationKey);
     krsFile.nodePathIndex = mergedNodePaths.membership;
     krsFile.nodePathRanking = mergedNodePaths.ranking;

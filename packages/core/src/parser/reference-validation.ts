@@ -672,10 +672,14 @@ export function buildNodePathIndex(
     const logical = distinct.filter((c) => c.layer === "logical");
     if (logical.length < 2 || logical.every((c) => c.kind === "domain")) continue;
     // Counted by DECLARATION: a merge that writes into a service two systems share
-    // copies it into each, which the author cannot rename away (#4045).
-    const counted = new Set([declarationKey(winner.node)]);
+    // copies it into each, which the author cannot rename away (#4045). Two that
+    // stand side by side at the top level are two, whatever they have in common.
+    const top = [winner, ...logical].find((c) => c.path.length === 1 && c.layer === "logical");
+    const keyOf = (c: PathCandidate) =>
+      c.path.length === 1 && c !== top ? c.node : declarationKey(c.node);
+    const counted = new Set([keyOf(winner)]);
     const isNew = (key: unknown) => !counted.has(key) && counted.add(key);
-    const losers = logical.filter((c) => isNew(declarationKey(c.node)));
+    const losers = logical.filter((c) => isNew(keyOf(c)));
     if (losers.length < 2 && winner.layer !== "logical") continue;
     for (const candidate of losers) {
       diagnostics.push({
