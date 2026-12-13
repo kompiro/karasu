@@ -522,13 +522,9 @@ export function buildNodePathIndex(
   // excluded so a resource shared across usecases does not register two
   // locations for one id.
   //
-  // `owns` is NOT among the consumers, though it was until #2082: editing this
-  // set no longer changes which `owns` targets resolve. That question is
-  // answered by `collectDeclaredNodePaths` above, against the merged tree,
-  // and since #2442 it does not consult kinds at all —
-  // any declared node resolves, and refusing a kind is `invalid-owns`' sentence.
-  // An index built per file could only answer it for whichever ids a given
-  // merge path carried.
+  // `owns` is NOT among the consumers (#2082): `collectDeclaredNodePaths` above
+  // decides which targets resolve, against the merged tree and whatever the kind
+  // (#2442), and refusing a kind is `invalid-owns`' sentence.
   const INDEXED_KINDS = new Set(["service", "domain", "client"]);
   // Collect-then-decide (#2550): the passes below only RECORD every
   // indexable occurrence of an id — the index winner and the multiplicity
@@ -544,8 +540,7 @@ export function buildNodePathIndex(
   //
   // The occurrence's priority MUST be computed in-walk: a domain with no
   // annotations of its own inherits its parent service's annotations
-  // (consistent with the rendering inheritance — see
-  // ADR-517), and that context is
+  // (consistent with the rendering inheritance, ADR-517), and that context is
   // unrecoverable after the walk. This makes
   // `service Legacy @deprecated { domain Order {} }` and
   // `service NewSvc @migration_target { domain Order {} }` a legal
@@ -578,10 +573,9 @@ export function buildNodePathIndex(
     const entry: PathCandidate = { path, node, kind: node.kind, loc: node.loc, priority, layer };
     const list = candidates.get(node.id) ?? new Map<KrsNode, PathCandidate>();
     candidates.set(node.id, list);
-    // One object counts once, at its best place: the merge can put it into the
-    // tree more than once (#2596), by importing one file wholesale *and* by name,
-    // or by mounting a service into both systems whose edges point at it. Taken
-    // out first, it is in traversal order where a better place replaces another.
+    // One object counts once, at its best place: a merge can put it into the tree
+    // twice (#2596), by importing a file wholesale *and* by name, or a service into
+    // both systems whose edges point at it. Deleted first, to keep traversal order.
     if ((list.get(node)?.priority ?? -1) >= priority) return;
     list.delete(node);
     list.set(node, entry);
@@ -678,10 +672,16 @@ export function buildNodePathIndex(
     const logical = distinct.filter((c) => c.layer === "logical");
     if (logical.length < 2 || logical.every((c) => c.kind === "domain")) continue;
     // Counted by DECLARATION: a merge that writes into a service two systems share
-    // copies it into each, which the author cannot rename away (#4045).
-    const counted = new Set([declarationKey(winner.node)]);
-    const isNew = (key: unknown) => !counted.has(key) && counted.add(key);
-    const losers = logical.filter((c) => isNew(declarationKey(c.node)));
+    // copies it into each, which the author cannot rename away (#4045). Two that
+    // stand side by side at the top level are two, whatever they have in common.
+    const top = [winner, ...logical].find((c) => c.path.length === 1 && c.layer === "logical");
+    const counted = new Set<unknown>();
+    const isNew = (c: PathCandidate) => {
+      const key = c.path.length === 1 && c !== top ? c.node : declarationKey(c.node);
+      return !counted.has(key) && counted.add(key);
+    };
+    isNew(winner);
+    const losers = logical.filter(isNew);
     if (losers.length < 2 && winner.layer !== "logical") continue;
     for (const candidate of losers) {
       diagnostics.push({

@@ -4788,6 +4788,22 @@ facet pii {
       expect(codes).toEqual(["node-id-multiple-locations"]);
     });
 
+    it("two at the top level with parts of two declarations are two, also where they share one without content", async () => {
+      const { apis, codes } = await project({
+        "index.krs": `import "./x.krs"\nimport "./y.krs"\n`,
+        "x.krs": `import { Api } from "./e.krs"\nimport { Api.Bill } from "./a.krs"\n`,
+        "y.krs": `import { Api } from "./e.krs"\nimport { Api.Tax } from "./b.krs"\n`,
+        "e.krs": `service Api {}\n`,
+        "a.krs": `service Api {\n  domain Bill {}\n}\n`,
+        "b.krs": `service Api {\n  domain Tax {}\n}\n`,
+      });
+      expect(apis).toEqual([
+        ["(top level)", "Bill"],
+        ["(top level)", "Tax"],
+      ]);
+      expect(codes).toEqual(["node-id-multiple-locations"]);
+    });
+
     it("two services with content stay two when one definition replaces both (#4044)", async () => {
       const { krsFile, codes } = await project({
         "index.krs": `import { Api } from "./api.krs"\nsystem Legacy {\n  service Api @deprecated { domain A {} }\n}\nsystem Next {\n  service Api @migration_target { domain B {} }\n}\n`,
@@ -4826,7 +4842,9 @@ facet pii {
     it("the number of nodes with one id does not multiply the work for the path index", async () => {
       const keys = vi.spyOn(BlockOwnership.prototype, "declarationKey");
       await project({
-        "index.krs": `${"service Api {}\n".repeat(40)}`,
+        "index.krs": Array.from({ length: 40 }, (_, i) => `system S${i} { service Api {} }\n`).join(
+          "",
+        ),
       });
       expect(keys).toHaveBeenCalledTimes(40 + 1);
       keys.mockRestore();
