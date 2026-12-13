@@ -15,6 +15,18 @@
 # one of these; `#` before the number is allowed. Any other prompt gets no
 # output, so other sessions keep their names.
 #
+# One two-line prompt is allowed too (#3923). impl-<N> hands a PR over by
+# showing a button whose prompt is:
+#
+#   /verify <N>
+#   ready-for-verify PR #<M> head=<40-digit sha>
+#
+# A prompt sent by that button reaches the session as plain text: the VS Code
+# extension does not expand its slash command (seen on 2.1.345). So for this
+# prompt alone the hook also returns additionalContext that tells Claude to call
+# the verify skill first. A /verify <N> typed by hand is expanded and gets the
+# name only.
+#
 # The VS Code extension puts the editor context in front of what kompiro typed:
 # <ide_opened_file>...</ide_opened_file> and <ide_selection>...</ide_selection>
 # blocks, followed by a newline (seen on 2.1.332, on the first prompt of a
@@ -36,7 +48,8 @@
 # drops it, sessions keep their automatic names and the start skills fall back
 # to asking kompiro for /rename.
 #
-# Input: the hook JSON on stdin. Output: nothing, or the sessionTitle JSON.
+# Input: the hook JSON on stdin. Output: nothing, or the JSON with sessionTitle
+# (and additionalContext for the two-line prompt).
 # The hook uses no network, and every unexpected state exits 0 silently: a
 # naming hook must never block a prompt.
 
@@ -53,7 +66,13 @@ prompt=$(jq -r '
     else . end;
   .prompt // empty | strings | strip_ide | gsub("^\\s+|\\s+$"; "")' <<<"$input" 2>/dev/null) || exit 0
 
-if [[ "$prompt" =~ ^/(impl|local-review|verify)\ #?([0-9]+)$ ]]; then
+context=""
+handover=$'^/verify #?([0-9]+)\nready-for-verify PR #[0-9]+ head=[0-9a-f]{40}$'
+if [[ "$prompt" =~ $handover ]]; then
+  role=verify
+  name="$role-${BASH_REMATCH[1]}"
+  context="This prompt came from the button that impl-${BASH_REMATCH[1]} showed to hand its PR over. The slash command in it was not run. Before anything else, call the verify skill with the Skill tool, passing both lines of the prompt as its arguments without the leading \"/verify \". Do not start pr-verify yourself: the verify skill checks the name, the PR and the head first."
+elif [[ "$prompt" =~ ^/(impl|local-review|verify)\ #?([0-9]+)$ ]]; then
   case "${BASH_REMATCH[1]}" in
     impl) role=impl ;;
     local-review) role=review ;;
@@ -77,5 +96,6 @@ if [[ "$current" =~ ^(impl|review|verify)-[0-9]+$ ]] && [ "${BASH_REMATCH[1]}" !
   exit 0
 fi
 
-jq -n --arg name "$name" \
-  '{hookSpecificOutput: {hookEventName: "UserPromptSubmit", sessionTitle: $name}}'
+jq -n --arg name "$name" --arg context "$context" \
+  '{hookSpecificOutput: ({hookEventName: "UserPromptSubmit", sessionTitle: $name}
+    + if $context == "" then {} else {additionalContext: $context} end)}'

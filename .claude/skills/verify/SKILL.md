@@ -4,8 +4,10 @@ description: >
   Start the verification session for Issue or PR N, named verify-<N>, which waits for impl-<N> to send
   `ready-for-verify` by a cross-session message and then runs /pr-verify on that PR, handing fixes
   back to impl-<N> instead of giving kompiro a request to relay. kompiro types it in a new session
-  as `/verify <N>`; a UserPromptSubmit hook names the session.
-disable-model-invocation: true
+  as `/verify <N>`, or presses the button impl-<N> shows, which sends `/verify <N>` and a
+  `ready-for-verify` line as plain text; a UserPromptSubmit hook names the session. Use it ONLY when
+  the prompt starts with `/verify <number>`. To verify a PR for any other request ("PR を検証して",
+  "マージしていいか見て"), use pr-verify instead.
 ---
 
 # 検証セッション（`verify-<N>`）
