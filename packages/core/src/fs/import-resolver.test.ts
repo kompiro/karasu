@@ -4818,7 +4818,7 @@ facet pii {
       expect(krsFile.nodePathIndex.get("Order")).toEqual(["Next", "Api", "Order"]);
     });
 
-    // Comparing them in pairs took over 60 s for 43 KB.
+    // In pairs, a service with 2000 domains of one id in 1000 systems took over 60 s.
     it("each node of one id is looked at once for the path index", async () => {
       const keys = vi.spyOn(BlockOwnership.prototype, "declarationKey");
       await project({
