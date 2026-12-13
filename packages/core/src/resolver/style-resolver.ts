@@ -3,7 +3,6 @@ import { INFRA_KIND_SET } from "../types/ast.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
 import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
 import { edgeStyleKey } from "../view/edge-key.js";
-import { edgesByTargetId } from "../view/anchored-edges.js";
 import { hasShape } from "../shapes/shape-registry.js";
 // `hasShape` answers for the built-in icons only once they are registered (#2802).
 import "../shapes/builtin-icons.js";
@@ -233,13 +232,6 @@ export function resolveStyles(
       edgeStyles.set(edgeStyleKey(edge.from, edge.to, edge.kind), style);
       edgeStyles.set(edgeStyleKey(edge.from, edge.to, undefined), style);
     }
-  }
-
-  // A view that draws both domains spells a whole path by the id it ends in, so
-  // its style is found there too. An edge written that way keeps its own (#4038).
-  // Reversed, so the last of several edges decides, as in the loop above.
-  for (const system of systems) {
-    addMissingEdgeStyles(edgeStyles, allRules, edgesByTargetId(system).reverse(), cyclicTag);
   }
 
   if (extraNodes) {

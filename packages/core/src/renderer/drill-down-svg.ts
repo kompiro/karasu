@@ -313,14 +313,6 @@ export function renderEntityView(
 ): EntityViewResult {
   const effectiveSystems = withUnassignedSystem(krsFile);
   const { sheets, diagnostics } = buildStyles(displayMode, styleSource, theme, badgeLabels);
-  const slice = extractEntityView(effectiveSystems, viewPath);
-  if (slice.childNodes.length === 0) {
-    return {
-      svg: buildNoDiagramSvg(emptyStateLabels, true, theme),
-      diagnostics,
-      hasContent: false,
-    };
-  }
   const styles = resolveStyles(
     effectiveSystems,
     sheets,
@@ -330,6 +322,14 @@ export function renderEntityView(
     undefined,
     krsFile.nodePathRanking,
   );
+  const slice = styleDerivedEdges(extractEntityView(effectiveSystems, viewPath), styles, sheets);
+  if (slice.childNodes.length === 0) {
+    return {
+      svg: buildNoDiagramSvg(emptyStateLabels, true, theme),
+      diagnostics,
+      hasContent: false,
+    };
+  }
   const ownerIndex = krsFile.ownerIndex ?? new Map();
   const legendOptions = buildLegendRenderOptions(krsFile, sheets);
   // Grouping resolves per view: entity members frame here, like any other
@@ -479,7 +479,7 @@ function collectEntityLevels(
 
   for (const { domain, path } of domainsWithPath) {
     if (!ownsAnchor(path)) continue;
-    const slice = extractEntityView(effectiveSystems, path);
+    const slice = styleDerivedEdges(extractEntityView(effectiveSystems, path), styles, sheets);
     if (slice.childNodes.length === 0) continue;
     const svg = render(slice, styles, undefined, ownerIndex, displayMode, new Map(), {
       theme,

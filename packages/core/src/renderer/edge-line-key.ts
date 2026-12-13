@@ -18,13 +18,19 @@ import type { LayoutEdge } from "./layout-types.js";
  */
 export function resolvedEdgeStyle(
   styles: ResolvedStyles,
-  edge: Pick<LayoutEdge, "from" | "to" | "kind">,
+  edge: Pick<LayoutEdge, "from" | "to" | "writtenTo" | "kind">,
 ): ResolvedEdgeStyle {
+  const to = edge.writtenTo ?? edge.to;
   return (
-    styles.edges.get(edgeStyleKey(edge.from, edge.to, edge.kind)) ??
-    styles.edges.get(edgeStyleKey(edge.from, edge.to, undefined)) ??
+    styles.edges.get(edgeStyleKey(edge.from, to, edge.kind)) ??
+    styles.edges.get(edgeStyleKey(edge.from, to, undefined)) ??
     styles.defaultEdgeStyle
   );
+}
+
+/** The key an edge's compare-mode state is written under. */
+export function edgeDiffKey(edge: Pick<LayoutEdge, "from" | "to" | "writtenTo">): string {
+  return edgeKey({ from: edge.from, to: edge.writtenTo ?? edge.to });
 }
 
 /**
@@ -39,7 +45,7 @@ export function edgeLineKeyOf(
 ): (edge: LayoutEdge) => string {
   return (edge) => {
     const style = resolvedEdgeStyle(styles, edge);
-    const diffState = edge.diffState ?? edgeDiffState?.get(edgeKey(edge)) ?? "";
+    const diffState = edge.diffState ?? edgeDiffState?.get(edgeDiffKey(edge)) ?? "";
     return `${style.color}|${style.strokeWidth}|${style.strokeStyle}|${diffState}`;
   };
 }

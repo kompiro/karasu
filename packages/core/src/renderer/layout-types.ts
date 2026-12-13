@@ -104,6 +104,8 @@ export interface LayoutEdge {
   from: string;
   to: string;
   label?: string;
+  /** `KrsEdge.to`, when it is a path into the card at `to`; what style and diff state key on. */
+  writtenTo?: string;
   fromPoint: { x: number; y: number };
   toPoint: { x: number; y: number };
   /** "sync" (`->`) or "async" (`-->`); needed to disambiguate canonicalId in the SVG output. */

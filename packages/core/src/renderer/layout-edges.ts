@@ -6,7 +6,7 @@
  */
 import type { KrsEdge } from "../types/ast.js";
 import type { ViewSlice } from "../view/view-slice.js";
-import { edgeKindKey } from "../view/edge-key.js";
+import { edgeKey, edgeKindKey } from "../view/edge-key.js";
 import { routeOrthogonalEdges } from "./edge-routing-channels.js";
 import {
   routeGroupedEdges,
@@ -59,6 +59,28 @@ export function computeLayoutEdges(
     if (domainEdges) {
       le.domainEdges = domainEdges;
     }
+    layoutEdges.push(le);
+  }
+
+  // Edges to a node deeper inside this system. The canvas ends them on the card
+  // that holds the node, as the multi-system root does (`layoutCrossSystemEdges`).
+  const drawn = new Set(layoutEdges.map((le) => edgeKey(le)));
+  for (const edge of viewSlice.crossSystemEdges) {
+    const card = viewSlice.crossSystemTargets.get(edge.to)?.[1];
+    if (card === undefined) continue;
+    const from = remapGhostEndpoint(edge.from);
+    const to = remapGhostEndpoint(card);
+    // An edge into the source's own content is drawn in its drill-down.
+    if (from === to) continue;
+    // Folded onto a stub, it stands for other edges too, and is drawn once.
+    const folded = from !== edge.from || to !== card;
+    if (folded && drawn.has(edgeKey({ from, to }))) continue;
+    const label = folded ? undefined : edge.label;
+    const spelled = { ...edge, from, to, label };
+    const le = computeEdgePoints(spelled, layoutNodes, layers, sideExternals, expandedFrames);
+    if (!le) continue;
+    if (!folded) le.writtenTo = edge.to;
+    drawn.add(edgeKey({ from, to }));
     layoutEdges.push(le);
   }
 

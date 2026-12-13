@@ -1,6 +1,5 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
 import { edgeEndpointRef } from "../resolver/edge-endpoint.js";
-import { nodePathKey } from "../parser/node-path.js";
 import { edgeKindKey } from "./edge-key.js";
 
 export function nodeId(node: KrsNode): string {
@@ -72,61 +71,6 @@ export function onCanvas(
   const inside =
     ref.length === containerPath.length + 1 && containerPath.every((s, i) => s === ref[i]);
   return inside && children.some((c) => nodeId(c) === id) ? withTarget(edge, id) : edge;
-}
-
-/**
- * The child of `system` that a whole path starting at `system` runs into, or
- * `undefined` when the path names no node of it.
- */
-export function childEntered(system: KrsNode, to: string): KrsNode | undefined {
-  const [root, ...below] = edgeEndpointRef(to);
-  if (root !== nodeId(system)) return undefined;
-  let entered: KrsNode | undefined;
-  let node = system;
-  for (const id of below) {
-    const next = node.children.find((c) => nodeId(c) === id);
-    if (next === undefined) return undefined;
-    entered ??= next;
-    node = next;
-  }
-  return entered;
-}
-
-/**
- * A system's edges to a node deeper inside it, ending on the child that holds
- * the node: the frame shows no more of it. An edge into the source's own
- * content is left to the source's drill-down.
- */
-export function edgesIntoChildren(system: KrsNode): KrsEdge[] {
-  return withChildAnchoredEdges(system).flatMap((edge) => {
-    const child = childEntered(system, edge.to);
-    return child === undefined || child.id === edge.from ? [] : [withTarget(edge, child.id)];
-  });
-}
-
-/**
- * The edges of `system`'s domains whose target is a whole path to a domain of
- * the same system, written with the id that path ends in.
- */
-export function edgesByTargetId(system: KrsNode): KrsEdge[] {
-  const services = system.children.filter((c) => c.kind === "service");
-  const paths = new Map(
-    services.flatMap((service) =>
-      service.children
-        .filter((c) => c.kind === "domain")
-        .map((domain) => [nodePathKey([system.id, service.id, domain.id]), domain.id] as const),
-    ),
-  );
-  return services.flatMap((service) =>
-    service.children.flatMap((child) =>
-      child.kind !== "domain"
-        ? []
-        : child.edges.flatMap((edge) => {
-            const id = paths.get(edge.to);
-            return id === undefined ? [] : [{ ...edge, to: id }];
-          }),
-    ),
-  );
 }
 
 /**

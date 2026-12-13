@@ -1472,10 +1472,8 @@ function detectUnresolvedEdgeEndpoints(
     allIds.add(node.id);
     for (const child of node.children) collectIds(child);
   };
-  for (const system of file.systems) {
-    for (const child of system.children) collectIds(child);
-  }
   for (const node of [
+    ...file.systems,
     ...file.services,
     ...file.domains,
     ...file.clients,

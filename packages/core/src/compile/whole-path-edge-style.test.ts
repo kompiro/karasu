@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildAllViewsSvg, compile } from "./compile.js";
+import { buildAllViewsSvg, compile, renderEntityView } from "./compile.js";
 
 /**
  * A view writes the far end of a domain edge its own way: the id a whole path
@@ -11,6 +11,7 @@ const STYLE = `
 domain { background-color: #123456; }
 edge[async] { color: #ff0000; }
 edge[facets=pii] { color: #00aa00; }
+edge#Orders->Billing { color: #0000aa; }
 `;
 
 const SVG = { diagramType: "system", styleSource: STYLE } as const;
@@ -48,6 +49,10 @@ system Shop {
     ["the service it enters", { viewPath: ["Shop", "Web"] }],
   ])("on %s", (_, options) => {
     expect(svgOf(whole, options)).toBe(svgOf(bare, options));
+  });
+
+  it("and takes the rule written for the edge's id", () => {
+    expect(svgOf(whole, { viewPath: ["Shop", "Api"] })).toContain("#0000aa");
   });
 
   it("in the bundle of all views", () => {
@@ -95,5 +100,29 @@ system Shop {
     const card = svg.slice(svg.indexOf('data-node-id="B.Orders"'));
     expect(card.slice(0, card.indexOf("</g>"))).toContain("#123456");
     expect(svg).toMatch(/<[^>]*stroke="#ff0000"[^>]*stroke-dasharray/);
+  });
+});
+
+describe("an entity relation is drawn alike in every spelling of its target", () => {
+  const model = (line: string, invoice: string) => `
+system Shop {
+  service Api {
+    domain Orders {
+      entity Order { Order --> ${line} "has" Order --> ${invoice} "bills" }
+      entity Line {}
+    }
+    domain Billing { entity Invoice {} }
+  }
+}`;
+  const shortest = model("Line", "Billing.Invoice");
+
+  it.each([
+    ["as whole paths", model("Shop.Api.Orders.Line", "Shop.Api.Billing.Invoice")],
+    ["as the path from its domain", model("Orders.Line", "Billing.Invoice")],
+  ])("%s", (_, source) => {
+    const live = (s: string) => renderEntityView(s, ["Shop", "Api", "Orders"], STYLE).svg;
+    expect(live(source)).toBe(live(shortest));
+    expect(live(source)).toContain("#ff0000");
+    expect(buildAllViewsSvg(source, STYLE).svg).toBe(buildAllViewsSvg(shortest, STYLE).svg);
   });
 });

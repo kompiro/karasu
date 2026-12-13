@@ -6,7 +6,6 @@ import { nodePathIdentityKey } from "../parser/node-path.js";
 import {
   collectAnchoredPeerEdges,
   drawnEdgeKey,
-  edgesIntoChildren,
   nodeId,
   onCanvas,
   withTarget,
@@ -111,7 +110,6 @@ export function deriveImplicitServiceEdges(
     {
       edge: KrsEdge;
       count: number;
-      label: string | undefined;
       details: DomainEdgeDetail[];
       /** Union over the constituents, for the aggregate's overlay membership (#2544). */
       facets: string[] | undefined;
@@ -143,6 +141,7 @@ export function deriveImplicitServiceEdges(
         if (explicitKeys.has(servicePairKey)) continue;
         const fromEndpoint = endpointOf(domain.id, service.id);
         const toEndpoint = endpointOf(targetDomainId, targetServiceId);
+        const bothExpanded = !!expanded?.has(service.id) && expanded.has(targetServiceId);
         const groupKey = edgeKindKey({ from: fromEndpoint, to: toEndpoint, kind: edge.kind });
         const detail: DomainEdgeDetail = {
           fromDomainId: domain.id,
@@ -154,14 +153,16 @@ export function deriveImplicitServiceEdges(
         const existing = grouped.get(groupKey);
         if (existing) {
           existing.count += 1;
-          existing.label = undefined; // multiple: will use count label
           existing.details.push(detail);
           existing.facets = unionEdgeFacets(existing.facets, edge.facets);
         } else {
           grouped.set(groupKey, {
-            edge: { ...edge, from: fromEndpoint, to: toEndpoint, tags: ["implicit"] },
+            // Between two expanded services the line is the authored edge itself.
+            edge:
+              bothExpanded && edge.from === fromEndpoint
+                ? withTarget(edge, toEndpoint)
+                : { ...edge, from: fromEndpoint, to: toEndpoint, tags: ["implicit"] },
             count: 1,
-            label: edge.label,
             details: [detail],
             facets: unionEdgeFacets(undefined, edge.facets),
           });
@@ -170,10 +171,10 @@ export function deriveImplicitServiceEdges(
     }
   }
 
-  const edges = Array.from(grouped.entries()).map(([, { edge, count, label, facets }]) => {
+  const edges = Array.from(grouped.entries()).map(([, { edge, count, facets }]) => {
     // A single passthrough *is* the authored edge, re-anchored to the service
     // endpoints, so it keeps that edge's label and its property block.
-    if (count === 1) return { ...edge, label };
+    if (count === 1) return edge;
     // An aggregate is not any one of the edges it folds. Its label is already
     // machine-generated, and carrying the first constituent's `description` /
     // `link` would attribute that prose to a bundle it does not describe
@@ -350,9 +351,6 @@ export function deriveCanvasEdges(opts: {
       ...implicitServiceEdges,
       ...internalEdges,
       ...deliversEdges,
-      // After the derivations: an edge into a service does not stand for the
-      // edges between the two services' domains.
-      ...edgesIntoChildren(system).filter((e) => childIds.has(e.from)),
     ],
     implicitEdgeDetails,
   };

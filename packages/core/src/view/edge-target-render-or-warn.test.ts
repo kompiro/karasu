@@ -105,6 +105,8 @@ database OrphanDB { ${at("top-level database")} table V }
 
 /** Every node as a bare id, as its last two segments, and as its whole path. */
 const DECLARED = [
+  "Shop",
+  "Erp",
   "Shop.Api",
   "Shop.Api.Orders",
   "Shop.Api.Orders.Place",
