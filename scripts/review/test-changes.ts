@@ -76,6 +76,8 @@ function linkableText(html: string): string {
   let text = "";
   /** The open elements whose text does not count, innermost last. */
   const skipped: string[] = [];
+  /** Inside the span GitHub marks a keyword with, on a PR into the default branch. */
+  let inKeyword = false;
   for (const part of html.split(/(<(?:[^<>"]|"[^"]*")*>)/)) {
     const tag = /^<(\/?)(\w+)/.exec(part);
     if (tag === null) {
@@ -91,8 +93,8 @@ function linkableText(html: string): string {
       skipped.push(name);
     }
     if (name === "br") text += "\n";
-    // `</span>` ends the keyword GitHub marks on a PR into the default branch.
-    else if (!issueLink && !(closing && name === "span")) text += "<>";
+    else if (!issueLink && !(closing && name === "span" && inKeyword)) text += "<>";
+    inKeyword = part.startsWith('<span class="issue-keyword');
   }
   return text;
 }

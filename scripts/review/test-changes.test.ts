@@ -138,6 +138,7 @@ describe("closedIssueNumbers", () => {
       '<pre class="notranslate"><span class="pl-s">```</span>\n<span class="pl-c1">Closes #1</span></pre>',
     ],
     ["code after a nested code element", "<p><code>a <code>b</code> Closes #1</code></p>"],
+    ["a keyword in a span the author wrote", `<p><span>Closes</span> ${link(1)}</p>`],
     ["only the number in code", "<p>Closes <code>#1</code></p>"],
     ["code between the keyword and the number", `<p>Closes <code>x</code> ${link(1)}</p>`],
     [
