@@ -107,8 +107,9 @@ export function InlineInput({
         aria-describedby={refusal ? messageId : undefined}
         defaultValue={initialValue}
         onKeyDown={(e) => {
-          if (handledRef.current) return;
-          if (e.key !== "Enter" && e.key !== "Escape") return;
+          // Esc closes the input even while a submitted name is being checked;
+          // the name stays submitted.
+          if (e.key !== "Escape" && (e.key !== "Enter" || handledRef.current)) return;
           handledRef.current = true;
           const value = e.currentTarget.value.trim();
           if (e.key === "Enter" && value) submit(value);

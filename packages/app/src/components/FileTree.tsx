@@ -154,18 +154,22 @@ export function FileTree({
       }
       const { id, mode, kind, parentPath, targetPath } = inlineInput;
       let refusal: NameTaken | null = null;
-      if (mode === "create") {
-        refusal = await (kind === "file" ? createFile : createDir)(parentPath, value);
-      } else if (targetPath) {
-        refusal = await renameItem(targetPath, value, kind);
+      try {
+        if (mode === "create") {
+          refusal = await (kind === "file" ? createFile : createDir)(parentPath, value);
+        } else if (targetPath) {
+          refusal = await renameItem(targetPath, value, kind);
+        }
+      } finally {
+        // Also when the store failed: a submitted input takes no other name, so
+        // it would stay in the tree. The visitor may have closed it meanwhile,
+        // or opened another one: that click blurs, and so submits, this one.
+        setInlineInput((open) => {
+          if (open?.id !== id) return open;
+          if (!refusal) return null;
+          return { ...open, refusal: { ...refusal, attempt: (open.refusal?.attempt ?? 0) + 1 } };
+        });
       }
-      // The visitor may have opened another input meanwhile: the click that
-      // opens it also blurs, and so submits, this one.
-      setInlineInput((open) => {
-        if (open?.id !== id) return open;
-        if (!refusal) return null;
-        return { ...open, refusal: { ...refusal, attempt: (open.refusal?.attempt ?? 0) + 1 } };
-      });
     },
     [inlineInput, createFile, createDir, renameItem],
   );

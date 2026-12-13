@@ -129,13 +129,13 @@ FileTree コンポーネントにファイル管理機能を追加する。ヘ�
 
 > ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `Rename onto a taken name keeps both files, and both folders (AC-8)`
 
-> ✅ Automated — `packages/app/src/hooks/useFileTreeOps.test.ts` › `does not rename a file onto %s` / `does not rename a folder onto %s` / `does not create a folder over %s`
+> ✅ Automated — `packages/app/src/hooks/useFileTreeOps.test.ts` › `does not rename a file onto %s` / `does not rename a folder onto %s` / `does not create a folder over %s` / `refuses a name that an operation still under way is about to take`
 
-- [x] 入力欄から離れると、その時点の名前で確定する。断られたときは、フォーカスが入力欄に戻る（ダイアログが開いていて戻せないときは閉じる）。断られた名前のまま離れるか Esc を押すと、何も作らずに閉じ、離れるために押したファイル（タップも含む）がそのまま開く。断られた後に開いた入力欄には、前の名前もメッセージも残らない
+- [x] 入力欄から離れると、その時点の名前で確定する。断られたときは、フォーカスが入力欄に戻る（ダイアログが開いていて戻せないときは閉じる）。確定した名前を確かめている途中でも、Esc で入力欄は閉じる（名前が空いていれば、確定したとおりに作られる）。断られた名前のまま離れるか Esc を押すと、何も作らずに閉じ、離れるために押したファイル（タップも含む）がそのまま開く。断られた後に開いた入力欄には、前の名前もメッセージも残らない
 
 > ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `+File with a taken name keeps the file and the input (AC-8)` / `a name refused behind the command palette does not stay open (AC-8)` / `a tap that leaves a refused name opens the file it was on (AC-8)`
 
-> ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `keeps a rename open over another file, and Esc gives up on it` / `closes when the visitor leaves it with the refused name, and their click still lands` / `puts the visitor back in the input when leaving it submitted a taken name` / `shows a second refusal that arrives after the visitor left` / `leaves the next input open when the release comes after it opened` / `submits a name on the press that leaves the input, not on its release` / `closes at once when a press outside the tree leaves the refused name` / `does not carry a refusal over to the input opened next`
+> ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `keeps a rename open over another file, and Esc gives up on it` / `closes when the visitor leaves it with the refused name, and their click still lands` / `puts the visitor back in the input when leaving it submitted a taken name` / `shows a second refusal that arrives after the visitor left` / `leaves the next input open when the release comes after it opened` / `submits a name on the press that leaves the input, not on its release` / `closes at once when a press outside the tree leaves the refused name` / `does not carry a refusal over to the input opened next` / `closes on Esc while the name is still being checked, and stays closed`
 
 ## 検証方法
 

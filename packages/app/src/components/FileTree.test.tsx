@@ -189,6 +189,54 @@ describe("FileTree inline input with a name that exists (AT-0005 AC-8)", () => {
     expect(document.activeElement).toBe(inlineInput());
   });
 
+  it("closes on Esc while the name is still being checked, and stays closed", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    renderTree(fs);
+    await screen.findByText("existing.krs");
+    let answer = (): void => {};
+    vi.spyOn(fs, "exists").mockImplementation(async () => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return true;
+    });
+    await user.click(screen.getByText("+File"));
+    await user.type(inlineInput(), "existing{Enter}");
+    expect(document.querySelector(".file-tree-inline-input")).not.toBeNull();
+
+    await user.keyboard("{Escape}");
+    expect(document.querySelector(".file-tree-inline-input")).toBeNull();
+    await act(async () => answer());
+    expect(document.querySelector(".file-tree-inline-input")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("closes when the store fails, and the next name still works", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    renderTree(fs);
+    await screen.findByText("existing.krs");
+    const failure = new Error("store failed");
+    const unhandled = vi.fn<(reason: unknown) => void>();
+    const others = process.listeners("unhandledRejection");
+    process.removeAllListeners("unhandledRejection");
+    process.on("unhandledRejection", unhandled);
+    try {
+      vi.spyOn(fs, "writeFile").mockRejectedValueOnce(failure);
+      await user.click(screen.getByText("+File"));
+      await user.type(inlineInput(), "fresh{Enter}");
+      await waitFor(() => expect(document.querySelector(".file-tree-inline-input")).toBeNull());
+      // The failure is not swallowed: it reaches the console, as any other.
+      await waitFor(() => expect(unhandled).toHaveBeenCalledWith(failure, expect.anything()));
+    } finally {
+      process.removeListener("unhandledRejection", unhandled);
+      for (const listener of others) process.on("unhandledRejection", listener);
+    }
+
+    await user.click(screen.getByText("+File"));
+    await user.type(inlineInput(), "fresh{Enter}");
+    await waitFor(async () => expect(await fs.exists("/project/fresh.krs")).toBe(true));
+  });
+
   it("leaves the next input open when the release comes after it opened", async () => {
     const user = userEvent.setup();
     const fs = await seedFs();

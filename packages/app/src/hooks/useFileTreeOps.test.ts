@@ -136,6 +136,33 @@ describe("useFileTreeOps with a name that already exists (#4058)", () => {
     expect(onFileRenamed).not.toHaveBeenCalled();
   });
 
+  // A slow store leaves time to submit the next name before the first one is
+  // written, so the second check has to wait for the first write.
+  it("refuses a name that an operation still under way is about to take", async () => {
+    const fs = await seeded();
+    const { result } = setup({ fs });
+    const readFile = fs.readFile.bind(fs);
+    let read = (): void => {};
+    vi.spyOn(fs, "readFile").mockImplementationOnce(async (path) => {
+      await new Promise<void>((resolve) => (read = resolve));
+      return readFile(path);
+    });
+
+    const rename = result.current.renameItem("/project/existing.krs", "fresh.krs", "file");
+    const create = result.current.createFile("/project", "fresh");
+    const createDir = result.current.createDir("/project", "fresh.krs");
+    const renameDir = result.current.renameItem("/project/src", "fresh.krs", "directory");
+    await new Promise<void>((resolve) => setTimeout(resolve, 10));
+    read();
+
+    expect(await rename).toBeNull();
+    expect(await create).toEqual({ takenName: "fresh.krs" });
+    expect(await createDir).toEqual({ takenName: "fresh.krs" });
+    expect(await renameDir).toEqual({ takenName: "fresh.krs" });
+    expect(await fs.readFile("/project/fresh.krs")).toBe("old");
+    expect(await fs.readFile("/project/src/a.krs")).toBe("src a");
+  });
+
   it.each(["existing.krs", "src"])("does not create a folder over %s", async (name) => {
     const fs = await seeded();
     const { result, reload } = setup({ fs });

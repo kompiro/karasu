@@ -1,6 +1,7 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import type { NameTaken } from "../components/file-tree/types.js";
+import { SerialQueue } from "../fs/serial-queue.js";
 import { copyDirRecursive } from "../utils/file-tree-fs.js";
 
 interface UseFileTreeOpsArgs {
@@ -38,7 +39,9 @@ interface UseFileTreeOpsResult {
  *
  * Creating and renaming never write over what is already there: the writes
  * below replace a file's content and merge a folder into another one without
- * a word, so a taken name is refused before any of them (#4058).
+ * a word, so a taken name is refused before any of them (#4058). The check and
+ * the write it allows run as one task, so that another name cannot be taken in
+ * between by an operation still under way.
  */
 export function useFileTreeOps({
   fs,
@@ -48,6 +51,18 @@ export function useFileTreeOps({
   onFileRenamed,
   confirm = typeof window !== "undefined" ? window.confirm.bind(window) : () => true,
 }: UseFileTreeOpsArgs): UseFileTreeOpsResult {
+  const namingRef = useRef(new SerialQueue());
+  /** Runs `write` unless `path` exists, in which case `name` is refused. */
+  const writeIfFree = useCallback(
+    (path: string, name: string, write: () => Promise<void>): Promise<NameTaken | null> =>
+      namingRef.current.run(async () => {
+        if (await fs.exists(path)) return { takenName: name };
+        await write();
+        return null;
+      }),
+    [fs],
+  );
+
   const createFile = useCallback(
     async (parentPath: string, name: string) => {
       if (!name.trim()) return null;
@@ -56,13 +71,13 @@ export function useFileTreeOps({
         fileName += ".krs";
       }
       const fullPath = `${parentPath}/${fileName}`;
-      if (await fs.exists(fullPath)) return { takenName: fileName };
-      await fs.writeFile(fullPath, "");
+      const taken = await writeIfFree(fullPath, fileName, () => fs.writeFile(fullPath, ""));
+      if (taken) return taken;
       await reload();
       onFileCreated?.(fullPath);
       return null;
     },
-    [fs, reload, onFileCreated],
+    [fs, writeIfFree, reload, onFileCreated],
   );
 
   const createDir = useCallback(
@@ -70,12 +85,12 @@ export function useFileTreeOps({
       const dirName = name.trim();
       if (!dirName) return null;
       const fullPath = `${parentPath}/${dirName}`;
-      if (await fs.exists(fullPath)) return { takenName: dirName };
-      await fs.mkdir(fullPath);
+      const taken = await writeIfFree(fullPath, dirName, () => fs.mkdir(fullPath));
+      if (taken) return taken;
       await reload();
       return null;
     },
-    [fs, reload],
+    [fs, writeIfFree, reload],
   );
 
   const renameItem = useCallback(
@@ -85,21 +100,21 @@ export function useFileTreeOps({
       const parentPath = oldPath.substring(0, oldPath.lastIndexOf("/"));
       const newPath = `${parentPath}/${itemName}`;
       if (newPath === oldPath) return null;
-      if (await fs.exists(newPath)) return { takenName: itemName };
 
-      if (kind === "file") {
-        const content = await fs.readFile(oldPath);
-        await fs.writeFile(newPath, content);
+      const taken = await writeIfFree(newPath, itemName, async () => {
+        if (kind === "file") {
+          await fs.writeFile(newPath, await fs.readFile(oldPath));
+        } else {
+          await copyDirRecursive(fs, oldPath, newPath);
+        }
         await fs.delete(oldPath);
-      } else {
-        await copyDirRecursive(fs, oldPath, newPath);
-        await fs.delete(oldPath);
-      }
+      });
+      if (taken) return taken;
       await reload();
       onFileRenamed?.(oldPath, newPath);
       return null;
     },
-    [fs, reload, onFileRenamed],
+    [fs, writeIfFree, reload, onFileRenamed],
   );
 
   const deleteItem = useCallback(
