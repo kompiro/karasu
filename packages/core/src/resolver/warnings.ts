@@ -28,6 +28,7 @@ import {
   buildEdgeEndpointIndex,
   drawsEdgeTarget,
   edgeEndpointRef,
+  edgeTargetRef,
   edgeScopeFix,
   resolveEdgeEndpoint,
   type EdgeEndpointIndex,
@@ -1415,7 +1416,7 @@ function detectImplicitExternalRefs(file: KrsFile, scopeIndex: () => EdgeEndpoin
     for (const edge of system.edges) {
       if (!edge.to.includes(".")) continue;
 
-      const ref = edgeEndpointRef(edge.to);
+      const ref = edgeTargetRef(edge);
       const systemId = ref[0];
 
       // Suppressed if the referenced system ID is explicitly declared as [external] in the source system
@@ -1486,9 +1487,11 @@ function detectUnresolvedEdgeEndpoints(
 
   const checkEdges = (edges: KrsEdge[]): void => {
     for (const edge of edges) {
-      for (const endpoint of [edge.from, edge.to]) {
+      for (const side of ["from", "to"] as const) {
+        const endpoint = edge[side];
+        const path = side === "to" ? edge.toPath : undefined;
         // A quoted id may hold a dot of its own, so a declared id comes first.
-        if (allIds.has(endpoint)) continue;
+        if (path === undefined && allIds.has(endpoint)) continue;
         if (!endpoint.includes(".")) {
           warnings.push({
             kind: "unresolved-edge-endpoint",
@@ -1497,7 +1500,7 @@ function detectUnresolvedEdgeEndpoints(
           });
           continue;
         }
-        const ref = edgeEndpointRef(endpoint);
+        const ref = path ?? edgeEndpointRef(endpoint);
         const candidates = scopeIndex().declared.get(ref[ref.length - 1]) ?? [];
         if (candidates.some((c) => nodePathMatchesSuffix(ref, c.path))) continue;
         warnings.push({
@@ -1581,7 +1584,7 @@ function detectEdgeEndpointsNotAtScope(
     for (const edge of container.edges) {
       for (const side of ["from", "to"] as const) {
         const endpointId = edge[side];
-        const ref = edgeEndpointRef(endpointId);
+        const ref = side === "to" ? edgeTargetRef(edge) : edgeEndpointRef(endpointId);
         const resolution = resolveEdgeEndpoint(scopeIndex(), container, ref);
         if (resolution.ambiguous) {
           warnings.push({

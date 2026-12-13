@@ -1,7 +1,7 @@
 import type { KrsNode, NodeIdPath } from "../types/ast.js";
 import {
   buildGhostEndpointResolver,
-  edgeEndpointRef,
+  edgeTargetRef,
   type GhostEndpointMatch,
 } from "../resolver/edge-endpoint.js";
 import { buildEntityResolver, type EntityResolver } from "../resolver/resource-entity.js";
@@ -268,7 +268,7 @@ function extractRootSystemView(
   const crossSystemEdges = systems.flatMap((sys) =>
     withChildAnchoredEdges(sys).filter((e) => {
       if (!e.to.includes(".")) return false;
-      const match = ctx.ghostEndpoint(edgeEndpointRef(e.to));
+      const match = ctx.ghostEndpoint(edgeTargetRef(e));
       if (!match) return false;
       crossSystemTargets.set(e.to, match.path);
       return true;

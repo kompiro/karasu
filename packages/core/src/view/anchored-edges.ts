@@ -1,5 +1,5 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
-import { edgeEndpointRef } from "../resolver/edge-endpoint.js";
+import { edgeTargetRef } from "../resolver/edge-endpoint.js";
 import { edgeKindKey } from "./edge-key.js";
 
 export function nodeId(node: KrsNode): string {
@@ -66,7 +66,9 @@ export function onCanvas(
   children: readonly KrsNode[],
 ): KrsEdge {
   if (containerPath === undefined || !edge.to.includes(".")) return edge;
-  const ref = edgeEndpointRef(edge.to);
+  // `"a.b"` is one quoted id, and a peer that holds it comes first.
+  if (edge.toPath === undefined && children.some((c) => nodeId(c) === edge.to)) return edge;
+  const ref = edgeTargetRef(edge);
   const id = ref[ref.length - 1];
   const inside =
     ref.length === containerPath.length + 1 && containerPath.every((s, i) => s === ref[i]);

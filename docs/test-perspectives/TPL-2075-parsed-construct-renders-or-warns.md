@@ -94,7 +94,7 @@ silent drop はとくに view 抽出側の filter で生まれる。
       素通りする（#2501）
 - [ ] 宣言できるブロックと参照先の綴りを**総当たり**にして、すべての組で「描画される」か「1 件だけ診断される」かの
       どちらか一方になることを確かめたか。ヒントのある診断は、ヒントのとおりに直すと描画されることまで
-      確かめたか [guard: `packages/core/src/view/edge-target-render-or-warn.test.ts`]
+      確かめたか
 - [ ] 診断の文面が「描画される」「描画されない」と言い切っているとき、その文と実際の SVG を同じテストで
       照らしたか
 - [ ] 描画側に足したガードが、**そのガードに対応する診断を持たない配置まで巻き込んでいないか**。
@@ -130,7 +130,8 @@ silent drop はとくに view 抽出側の filter で生まれる。
 - `packages/core/src/view/anchored-edge-render-or-warn.test.ts` — 配置ごとに
   「どこかの view に描画される」か「報告される」かのちょうど一方が成り立つことを表で縛る
   （view 側の filter と診断側の判定式を同時に見る唯一のテスト）
-- `packages/core/src/view/edge-target-render-or-warn.test.ts` — 宣言するブロック × 参照先の綴りの総当たり（#3655、#4038）
+- `packages/core/src/view/edge-target-render-or-warn.test.ts` — 宣言するブロック × 参照先の綴りの総当たり（#3655、#4038）。
+  ブロックの種別は増えると型エラーになるが、参照先の表は手で保つので、新しい入れ子は自分で行を足す
 - `packages/i18n/src/render-warning.test.ts` › `cross-system-ref-unresolved says what the diagram shows` — 文面と SVG を同じテストで照らす（#4036）
 - `packages/core/src/parser/two-way-edge.test.ts` — 両向きの矢印が片方向として読まれずにエラーになる（#3655）
 - `packages/core/src/resolver/warnings.test.ts` › `edge-endpoint-not-at-scope warning`

@@ -1036,7 +1036,8 @@ Two kinds of edge reach further than `peers(C)`, within one `system`:
 - a **`domain` → `domain`** edge between domains declared inside services, at any
   distance. The target may be the bare domain id or its whole path, and both draw
   the same edge. When two services hold a domain of that id, the bare id names the
-  sibling;
+  sibling. Services outside every system reach each other's domains too, by the
+  bare id only;
 - an **`entity` → `entity`** relation written `DomainId.EntityId`
   (see [`entity` declaration](#entity-declaration--conceptual-domain-entities)).
 
@@ -1271,7 +1272,8 @@ edge that cross-service domain edges would otherwise derive for the same pair
 
 Declaring an edge inside a `domain` block expresses a dependency between domains.
 `from_id` is the id of the declaring domain; `to_id` is the id of the dependency target,
-a domain of the same `system` (see [Endpoint scope](#endpoint-scope)).
+a domain of the same `system`, or, for a service outside every system, of another such
+service (see [Endpoint scope](#endpoint-scope)).
 
 ```krs
 service ECommerce {

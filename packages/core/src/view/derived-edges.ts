@@ -1,7 +1,7 @@
 import type { KrsNode, KrsEdge, ResourceNode } from "../types/ast.js";
 import { INFRA_KIND_SET, unionEdgeFacets } from "../types/ast.js";
 import type { EntityResolver } from "../resolver/resource-entity.js";
-import { edgeEndpointRef } from "../resolver/edge-endpoint.js";
+import { edgeTargetRef } from "../resolver/edge-endpoint.js";
 import { nodePathIdentityKey } from "../parser/node-path.js";
 import {
   collectAnchoredPeerEdges,
@@ -42,7 +42,7 @@ export interface DomainEdgeTarget {
 export function domainTargetResolver(
   services: KrsNode[],
   systemId: string | undefined,
-): (from: KrsNode, to: string) => DomainEdgeTarget | undefined {
+): (from: KrsNode, edge: Pick<KrsEdge, "to" | "toPath">) => DomainEdgeTarget | undefined {
   const byId = new Map<string, DomainEdgeTarget>();
   const byPath = new Map<string, DomainEdgeTarget>();
   for (const service of services) {
@@ -55,10 +55,15 @@ export function domainTargetResolver(
       byPath.set(nodePathIdentityKey([systemId, service.id, domain.id]), target);
     }
   }
-  return (from, to) => {
-    const sibling = from.children.find((c) => c.kind === "domain" && c.id === to);
-    if (sibling) return { service: from, domain: sibling };
-    return byId.get(to) ?? byPath.get(nodePathIdentityKey(edgeEndpointRef(to)));
+  return (from, edge) => {
+    const { to, toPath } = edge;
+    if (toPath === undefined) {
+      const sibling = from.children.find((c) => c.kind === "domain" && c.id === to);
+      if (sibling) return { service: from, domain: sibling };
+      const named = byId.get(to);
+      if (named) return named;
+    }
+    return byPath.get(nodePathIdentityKey(edgeTargetRef(edge)));
   };
 }
 
@@ -124,7 +129,7 @@ export function deriveImplicitServiceEdges(
     for (const domain of service.children) {
       if (domain.kind !== "domain") continue;
       for (const edge of domain.edges) {
-        const target = targetOf(service, edge.to);
+        const target = targetOf(service, edge);
         if (!target) continue;
         const targetServiceId = target.service.id;
         const targetDomainId = target.domain.id;

@@ -35,6 +35,7 @@ import { OWNS_TARGET_KIND_SET } from "../types/ast.js";
 import {
   buildEdgeEndpointIndex,
   edgeEndpointRef,
+  edgeTargetRef,
   resolveEdgeEndpoint,
   type EdgeEndpointIndex,
 } from "../resolver/edge-endpoint.js";
@@ -314,9 +315,9 @@ function topLevelRoots(file: KrsFile): KrsNode[] {
 function endpointNodes(
   index: EdgeEndpointIndex,
   container: KrsNode,
-  endpoint: string,
+  ref: NodeIdPath,
 ): readonly DeclaredNodePath[] {
-  const resolution = resolveEdgeEndpoint(index, container, edgeEndpointRef(endpoint));
+  const resolution = resolveEdgeEndpoint(index, container, ref);
   if (resolution.inScope.length > 0) return resolution.inScope;
   const root = index.pathOf(container)[0];
   return resolution.matches.filter((m) => m.path[0] === root);
@@ -378,8 +379,8 @@ export function extractTeamDependencies(file: KrsFile): TeamDependencyReport {
     if (container.kind === "entity") continue;
 
     for (const edge of container.edges) {
-      const fromMatches = endpointNodes(endpointIndex, container, edge.from);
-      const toMatches = endpointNodes(endpointIndex, container, edge.to);
+      const fromMatches = endpointNodes(endpointIndex, container, edgeEndpointRef(edge.from));
+      const toMatches = endpointNodes(endpointIndex, container, edgeTargetRef(edge));
       const resolve = (matches: readonly DeclaredNodePath[]) =>
         matches.map((match) => ({ match, owners: resolveOwners(match.path, ownership) }));
       const fromResolved = resolve(fromMatches);

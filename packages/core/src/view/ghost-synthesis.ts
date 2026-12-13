@@ -1,6 +1,6 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
 import { nodePathIdentityKey, nodePathKey } from "../parser/node-path.js";
-import { edgeEndpointRef, type GhostEndpointMatch } from "../resolver/edge-endpoint.js";
+import { edgeTargetRef, type GhostEndpointMatch } from "../resolver/edge-endpoint.js";
 import { nodeId, withChildAnchoredEdges, withTarget } from "./anchored-edges.js";
 import { domainTargetResolver } from "./derived-edges.js";
 import { withoutUnassignedSegment } from "./unassigned-system.js";
@@ -33,7 +33,7 @@ function buildCallerGhostSystems(
       // caller may now name this container by any suffix that reaches it
       // (#2577). For `Sys.Child` the resolved path is that same string, so
       // existing caller frames are unchanged.
-      const match = resolveGhost(edgeEndpointRef(edge.to));
+      const match = resolveGhost(edgeTargetRef(edge));
       if (!match || nodePathIdentityKey(match.path) !== targetKey) continue;
       const callerService = sys.children.find((c) => c.id === edge.from);
       if (!callerService) continue;
@@ -71,7 +71,7 @@ function buildGhostSystems(
   const map = new Map<string, GhostSystem>();
   for (const edge of edges) {
     if (!edge.to.includes(".")) continue;
-    const match = resolveGhost(edgeEndpointRef(edge.to));
+    const match = resolveGhost(edgeTargetRef(edge));
     if (!match) continue;
     const sysId = match.system.id;
     if (!map.has(sysId)) {
@@ -116,7 +116,9 @@ function buildGhostDomains(
     if (known) return known.key;
     // A domain of this service, or of a service drawn before, may hold the same
     // id. Keyed by the bare id, the edge would end on that one (#4038).
-    const key = takenKeys.has(node.id) ? nodePathKey([service.id, node.id]) : node.id;
+    let key = node.id;
+    // Again while the qualified key is taken too: a quoted id may spell it.
+    while (takenKeys.has(key)) key = nodePathKey([service.id, key]);
     takenKeys.add(key);
     ghosts.set(node, {
       node,
@@ -132,7 +134,7 @@ function buildGhostDomains(
   // Outgoing: edges from this service's domains to domains in other services
   for (const domain of domainsOf(container)) {
     for (const edge of domain.edges) {
-      const target = targetOf(container, edge.to);
+      const target = targetOf(container, edge);
       if (!target || target.service === container) continue;
       ghostDomainEdges.push(withTarget(edge, keyOf(target.domain, target.service)));
     }
@@ -143,7 +145,7 @@ function buildGhostDomains(
     if (service === container) continue;
     for (const domain of domainsOf(service)) {
       for (const edge of domain.edges) {
-        const target = targetOf(service, edge.to);
+        const target = targetOf(service, edge);
         if (target?.service !== container) continue;
         const key = keyOf(domain, service);
         const into = withTarget(edge, target.domain.id);
@@ -222,7 +224,7 @@ export function synthesizeGhosts(
   // resolver again (rather than re-splitting the string) keeps this filter and
   // the frame it filters against on one definition of where a path lands.
   const ghostSystemEdges = candidateEdges.filter(
-    (e) => resolveGhost(edgeEndpointRef(e.to)) !== undefined,
+    (e) => resolveGhost(edgeTargetRef(e)) !== undefined,
   );
 
   // Caller ghost systems: other systems that have edges pointing into this service

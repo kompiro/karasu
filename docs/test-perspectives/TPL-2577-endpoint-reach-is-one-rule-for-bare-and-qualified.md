@@ -85,7 +85,7 @@ scope:
 - [ ] 判定が宣言順に依存しないこと
 - [ ] 同じノードを指す 2 つの綴りが、線の有無だけでなく**スタイルまで同じ図**になること。view が端点を
       書き直す（丸ごとの path を id に、重なる id をゴーストのキーに）と、綴りをキーにした後段の表引きが
-      外れて既定の見た目に落ちる（#3655 のレビュー） [guard: `packages/core/src/compile/whole-path-edge-style.test.ts`]
+      外れて既定の見た目に落ちる（#3655 のレビュー）
 
 ## 関連テスト
 
@@ -98,7 +98,8 @@ scope:
   qualified endpoint を持ち、それが解決することも見る
 - `packages/core/src/view/edge-target-render-or-warn.test.ts` — 宣言するブロック × 参照先の綴りの総当たりで、
   bare と qualified の同じ参照先が同じ規則で判定されることを確かめる（#3655、#4038）
-- `packages/core/src/compile/whole-path-edge-style.test.ts` — 綴りの違う同じエッジの SVG が、各ビューで一致することを確かめる
+- `packages/core/src/compile/whole-path-edge-style.test.ts` — 綴りの違う同じエッジの SVG が、各ビューで一致することを確かめる。
+  見るビューは表に挙げたものだけなので、エッジを書き直すビューを足したら行を足す
 
 ## 派生元 spec
 

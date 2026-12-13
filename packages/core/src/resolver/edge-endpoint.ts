@@ -38,6 +38,7 @@ import {
   ambiguousNodePathCandidates,
   nodePathIdentityKey,
   nodePathKey,
+  nodePathRefId,
   resolveNodePathBySuffix,
 } from "../parser/node-path.js";
 import type { WarningParamsByKind } from "../types/warnings.js";
@@ -54,6 +55,15 @@ import { synthesizeUnassignedSystem } from "../view/unassigned-system.js";
  */
 export function edgeEndpointRef(endpoint: string): NodeIdPath {
   return endpoint.split(".");
+}
+
+/**
+ * The target of an edge as path segments. A path the author wrote keeps its
+ * segments beside the joined string, so a quoted segment with a dot
+ * (`Shop."a.b".Core`) stays one. Only a lone quoted id is read by splitting.
+ */
+export function edgeTargetRef(edge: Pick<KrsEdge, "to" | "toPath">): NodeIdPath {
+  return edge.toPath ?? edgeEndpointRef(edge.to);
 }
 
 /** Pre-computed scope sets and path lookups for one merged {@link KrsFile}. */
@@ -273,10 +283,10 @@ const ORIGIN_SCOPED_KINDS: ReadonlySet<KrsNode["kind"]> = new Set(["service", "d
 export function drawsEdgeTarget(
   index: EdgeEndpointIndex,
   container: KrsNode,
-  edge: Pick<KrsEdge, "from" | "to">,
+  edge: Pick<KrsEdge, "from" | "to" | "toPath">,
   target: DeclaredNodePath,
 ): boolean {
-  const ref = edgeEndpointRef(edge.to);
+  const ref = edgeTargetRef(edge);
   const path = index.pathOf(container);
   const framed = index.isInsideSystem(target.path);
   const sameFrame =
@@ -328,7 +338,7 @@ const FIX_ORDER: readonly EdgeScopeFix["fix"][] = ["qualify", "spell", "place", 
 export function edgeScopeFix(
   index: EdgeEndpointIndex,
   container: KrsNode,
-  edge: Pick<KrsEdge, "from" | "to">,
+  edge: Pick<KrsEdge, "from" | "to" | "toPath">,
   { ref, matches }: EdgeEndpointResolution,
 ): { target: DeclaredNodePath; change: EdgeScopeFix } {
   const root = index.pathOf(container)[0];
@@ -349,14 +359,20 @@ export function edgeScopeFix(
 function fixToward(
   index: EdgeEndpointIndex,
   container: KrsNode,
-  edge: Pick<KrsEdge, "from" | "to">,
+  edge: Pick<KrsEdge, "from" | "to" | "toPath">,
   ref: NodeIdPath,
   target: DeclaredNodePath,
 ): EdgeScopeFix {
   const id = target.path[target.path.length - 1];
-  const whole = nodePathKey(target.path);
-  const draws = (to: string) =>
-    to !== edge.to && drawsEdgeTarget(index, container, { from: edge.from, to }, target);
+  // As the author would write it: a segment with a dot of its own is quoted.
+  const whole = nodePathRefId(target.path);
+  const spelled = (path: NodeIdPath) => ({
+    to: nodePathKey(path),
+    ...(path.length > 1 ? { toPath: path } : {}),
+  });
+  const draws = (path: NodeIdPath) =>
+    nodePathIdentityKey(path) !== nodePathIdentityKey(ref) &&
+    drawsEdgeTarget(index, container, { from: edge.from, ...spelled(path) }, target);
 
   // The block the edge starts at. An edge written outside it is moved there first.
   const source =
@@ -369,21 +385,24 @@ function fixToward(
   if (source === undefined && (ref.length === 1 || container.kind !== "system")) {
     return { fix: "anchor" };
   }
-  if (ref.length === 1 && container.kind === "entity" && draws(whole)) return { fix: "qualify" };
+  if (ref.length === 1 && container.kind === "entity" && draws(target.path))
+    return { fix: "qualify" };
   const holdsTarget = (block: KrsNode) =>
     index.pathOf(block).every((segment, i) => segment === target.path[i]);
   // An edge into the block's own content is one to reconsider, not to respell.
   const inward = ref.length === 1 && source !== undefined && holdsTarget(source);
-  if (!inward && draws(whole)) return { fix: "spell", candidates: [whole] };
+  if (!inward && draws(target.path)) return { fix: "spell", candidates: [whole] };
   // Outside every system a path has no root to run from, and only the id is left.
-  if (index.declared.get(id)?.length === 1 && draws(id)) return { fix: "spell", candidates: [id] };
+  if (index.declared.get(id)?.length === 1 && draws([id])) {
+    return { fix: "spell", candidates: [nodePathRefId([id])] };
+  }
   if (source === undefined) return { fix: "anchor" };
 
   let host: KrsNode | undefined = source;
   for (; host !== undefined && host.kind !== "system"; host = index.parentOf(host)) {
     // A block that holds the target is not beside it.
     if (holdsTarget(host)) continue;
-    if (drawsEdgeTarget(index, host, { from: host.id, to: whole }, target)) {
+    if (drawsEdgeTarget(index, host, { from: host.id, ...spelled(target.path) }, target)) {
       return { fix: "place", placement: { hostKind: host.kind, hostId: host.id, target: whole } };
     }
   }

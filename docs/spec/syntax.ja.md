@@ -958,7 +958,8 @@ service が共有するかで判定し、こちらは所有境界の越境で判
 - サービスの中で宣言した domain 同士の **`domain` → `domain`** エッジ。距離は
   問わない。参照先は bare の domain id でも丸ごとの path でも書け、どちらも同じ
   エッジを描く。同じ id の domain が 2 つのサービスにあるとき、bare id は隣の
-  domain を指す
+  domain を指す。どの system にも属さないサービス同士でも domain に届くが、
+  書けるのは bare id だけである
 - `DomainId.EntityId` で書いた **`entity` → `entity`** の関連
   （[`entity` 宣言](#entity-宣言--概念レベルのドメインエンティティ)を参照）
 
@@ -1168,7 +1169,8 @@ cross-service のドメインエッジから派生する暗黙エッジを抑止
 
 `domain` ブロック内にエッジを宣言することで、ドメイン間の依存関係を表現できる。
 `from_id` には宣言元ドメインの ID、`to_id` には依存先ドメインの ID を記述する。
-依存先は同じ `system` の domain である（[端点のスコープ](#端点のスコープendpoint-scope)を参照）。
+依存先は同じ `system` の domain、宣言元のサービスがどの system にも属さなければ、同じく system の外にある
+サービスの domain である（[端点のスコープ](#端点のスコープendpoint-scope)を参照）。
 
 ```krs
 service ECommerce {

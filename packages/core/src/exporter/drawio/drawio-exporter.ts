@@ -213,7 +213,7 @@ function buildCellsForPage(page: DrawioPage): Cell[] {
     // Skip edges whose endpoints aren't rendered on this page.
     if (from === undefined || to === undefined) continue;
     cells.push({
-      id: cellId(`edge-${from}->${edge.writtenTo ?? to}`),
+      id: cellId(`edge-${from}->${to}${edge.writtenTo === undefined ? "" : `=${edge.writtenTo}`}`),
       parent: rootParent,
       value: edge.label ?? "",
       style: buildEdgeStyle({ ghost: edge.ghost, cyclic: edge.cyclic }),

@@ -1,6 +1,6 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
 import { resolveNodePathBySuffix } from "../parser/node-path.js";
-import { edgeEndpointRef } from "../resolver/edge-endpoint.js";
+import { edgeTargetRef } from "../resolver/edge-endpoint.js";
 import { isAnchoredAt, nodeId } from "./anchored-edges.js";
 import { resolveContainerChain } from "./view-path.js";
 import { edgeKey } from "./edge-key.js";
@@ -171,7 +171,7 @@ export function projectStoreRelations(store: KrsNode, systems: readonly KrsNode[
         for (const edge of entity.edges) {
           if (!isAnchoredAt(entity, edge)) continue; // #2501: origin = reference holder
           const target = edge.to.includes(".")
-            ? resolveQualifiedEntity(edge.to, index)?.entity
+            ? resolveQualifiedEntity(edge, index)?.entity
             : entry.entities.get(edge.to);
           if (!target) continue; // bare foreign id / unresolved — dropped, as in the entity view
           const to = leafOf(target);
@@ -201,11 +201,11 @@ export function projectStoreRelations(store: KrsNode, systems: readonly KrsNode[
  * detector, which sees the declaring scope this resolver does not.
  */
 function resolveQualifiedEntity(
-  target: string,
+  edge: Pick<KrsEdge, "to" | "toPath">,
   index: readonly DomainEntityEntry[],
 ): { domain: KrsNode; entity: KrsNode; domainId: string; entityId: string } | null {
-  if (!target.includes(".")) return null;
-  const ref = edgeEndpointRef(target);
+  if (!edge.to.includes(".")) return null;
+  const ref = edgeTargetRef(edge);
   // A leading or trailing dot leaves an empty segment, which names nothing.
   if (ref.some((segment) => segment === "")) return null;
   const entityId = ref[ref.length - 1];
@@ -287,7 +287,7 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
         childEdges.push(edge); // intra-domain (bare local id)
         continue;
       }
-      const foreign = resolveQualifiedEntity(edge.to, index);
+      const foreign = resolveQualifiedEntity(edge, index);
       if (!foreign) continue; // bare non-local / resource / unresolved → drop
       if (foreign.domain === domain) {
         // Qualified reference to a local entity — treat as intra-domain.
@@ -308,7 +308,7 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
     for (const foreignEntity of entry.entities.values()) {
       for (const edge of foreignEntity.edges) {
         if (!isAnchoredAt(foreignEntity, edge)) continue; // #2501, as above
-        const target = resolveQualifiedEntity(edge.to, index);
+        const target = resolveQualifiedEntity(edge, index);
         if (!target || target.domain !== domain) continue;
         if (!localEntityIds.has(target.entityId)) continue;
         const key = `${entry.domain.id}.${foreignEntity.id}`;
