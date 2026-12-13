@@ -47,12 +47,12 @@ last frame stays before the loop restarts, 2).
 
 - **Frames only on change.** The CDP screencast emits a frame only when the page repaints, so a
   still scene is one frame. `make-gif.mts` gives each kept frame the delay until the next one.
-- **Fitting each view.** The app has no fit-to-screen control and keeps the zoom across
-  drill-down, so `record.mts` hides the canvas, zooms and pans with the wheel and drags until
-  every node fits, then shows it again. `make-gif.mts` shortens those hidden stretches, and the
-  page navigation after the intro, to a quarter second.
-- **Panning.** A pan only registers when the pointer stays inside the canvas for the whole drag
-  and moves after React has re-rendered the mousedown, so drags start at the centre and wait a
-  moment after the press.
+- **Fitting each view.** The app opens a diagram with all of it inside the pane, up to its edges
+  and never larger than its natural size. The recording wants a margin, and small diagrams
+  enlarged, so after each drill-down `record.mts` hides the canvas, zooms and pans with the wheel
+  and drags until the nodes sit inside that margin, then shows it again. `make-gif.mts` shortens
+  those hidden stretches, and the page navigation after the intro, to a quarter second.
+- **Panning.** A pan only registers while the pointer stays inside the canvas for the whole drag,
+  so drags run symmetrically around the centre.
 - **A visible cursor and the captions** are overlays the script adds to every page; the
   screencast does not draw the OS pointer.
