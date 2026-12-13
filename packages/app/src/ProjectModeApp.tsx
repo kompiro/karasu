@@ -113,7 +113,7 @@ export function ProjectModeApp() {
     dispatch,
     decideInitialHash,
   );
-  const { selectFile, keepOpenFile } = useFileSelection(fs, dispatch);
+  const { selectFile, keepOpenFile, clickFile } = useFileSelection(fs, dispatch);
 
   const { seededDefaults } = useProjectInitialization({
     pm,
@@ -171,6 +171,11 @@ export function ProjectModeApp() {
   });
 
   // ── ファイル選択 ────────────────────────────────────────────────
+
+  const handleFileClicked = useCallback(
+    (path: string) => clickFile(path, currentFilePath),
+    [clickFile, currentFilePath],
+  );
 
   const handleFileCreated = useCallback(
     (path: string) => {
@@ -244,7 +249,7 @@ export function ProjectModeApp() {
       rootPath={currentProject.rootPath}
       fs={fs}
       currentFilePath={currentFilePath}
-      onSelectFile={selectFile}
+      onSelectFile={handleFileClicked}
       onFileCreated={handleFileCreated}
       onFileDeleted={handleFileDeleted}
       onFileRenamed={handleFileRenamed}

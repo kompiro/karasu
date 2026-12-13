@@ -109,6 +109,14 @@ FileTree コンポーネントにファイル管理機能を追加する。ヘ�
 
 > ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `context menu Rename moves the open file and re-selects it (AC-3 / AC-6)`
 
+### AC-7: 開いているファイルのクリック（[#3626](https://github.com/kompiro/karasu/issues/3626)）
+
+- [x] 開いているファイルをツリーでもう一度クリックしても、保存が終わっていない編集がエディタに残り、続けて入力した内容と一緒に保存される。ビューは、ほかのファイルを選んだときと同じく初期化される
+
+> ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `clicking the open file keeps an edit that is still being saved (AC-7)`（OPFS の書き込みの完了を止めたままクリックする）
+
+> ✅ Automated — `packages/app/src/hooks/useFileSelection.test.ts` › `keeps an edit whose save has not committed, in the buffer and on disk` / `still resets the view, and a click on another file reads it`
+
 ## 検証方法
 
 ```bash

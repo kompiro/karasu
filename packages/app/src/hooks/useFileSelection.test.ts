@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
+import { useReducer } from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
+import { InMemoryFileSystemProvider, type FileSystemProvider } from "@karasu-tools/core";
+import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
+import { appReducer, initialState } from "../state/app-reducer.js";
+import { useEditorDocument } from "./useEditorDocument.js";
 import { useFileSelection, type FileSelectionStatus } from "./useFileSelection.js";
-import type { FileSystemProvider } from "@karasu-tools/core";
+import { useFileTreeOps } from "./useFileTreeOps.js";
 
 afterEach(cleanup);
 
@@ -291,5 +296,95 @@ describe("useFileSelection", () => {
       expect(result.current.selectFile).toBe(first.selectFile);
       expect(result.current.selectFileWithContent).toBe(first.selectFileWithContent);
     });
+  });
+});
+
+describe("selecting the open file again, with the editor's saves going through (#3626, TPL-1535)", () => {
+  /** A write takes a while to commit, as OPFS does on close(). */
+  class SlowWrites extends InMemoryFileSystemProvider {
+    override async writeFile(path: string, content: string): Promise<void> {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      await super.writeFile(path, content);
+    }
+  }
+  const path = "/p/index.krs";
+  const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
+
+  async function openWith(content: string) {
+    const disk = new SlowWrites();
+    await disk.writeFile(path, content);
+    const fs = new ObservableFileSystemProvider(disk);
+    const hook = renderHook(() => {
+      const [state, dispatch] = useReducer(appReducer, initialState);
+      const selection = useFileSelection(fs, dispatch);
+      const editor = useEditorDocument({
+        fs,
+        currentFilePath: state.currentFilePath,
+        fileContent: state.fileContent,
+        dispatch,
+        recompile: () => {},
+      });
+      const ops = useFileTreeOps({
+        fs,
+        reload: async () => {},
+        onFileCreated: (created) => void selection.selectFile(created),
+      });
+      return {
+        state,
+        dispatch,
+        ops,
+        type: (text: string) => void editor.handleEditorChange(text),
+        clickInTree: (clicked: string) => selection.clickFile(clicked, state.currentFilePath),
+      };
+    });
+    act(() => hook.result.current.clickInTree(path));
+    await settle();
+    expect(hook.result.current.state.fileContent).toBe(content);
+    return { disk, hook };
+  }
+
+  it("keeps an edit whose save has not committed, in the buffer and on disk", async () => {
+    const { disk, hook } = await openWith("base");
+
+    await act(async () => {
+      hook.result.current.type("base+X");
+      hook.result.current.clickInTree(path);
+    });
+    await settle();
+    expect(hook.result.current.state.fileContent).toBe("base+X");
+
+    await act(async () => hook.result.current.type(`${hook.result.current.state.fileContent}+Y`));
+    await settle();
+    expect(await disk.readFile(path)).toBe("base+X+Y");
+  });
+
+  it("still resets the view, and a click on another file reads it", async () => {
+    const { disk, hook } = await openWith("base");
+    await disk.writeFile("/p/other.krs", "other");
+
+    act(() => hook.result.current.dispatch({ type: "SET_ACTIVE_VIEW", activeView: "org" }));
+    act(() => hook.result.current.clickInTree(path));
+    expect(hook.result.current.state.activeView).toBe("system");
+
+    act(() => hook.result.current.clickInTree("/p/other.krs"));
+    await settle();
+    expect(hook.result.current.state.currentFilePath).toBe("/p/other.krs");
+    expect(hook.result.current.state.fileContent).toBe("other");
+  });
+
+  // Why the rule is on the click and not in `selectFile`: "+File" with the open
+  // file's name empties it on disk. When the visitor had emptied the buffer
+  // before, the watcher takes that "" for the editor's own write, and only the
+  // selection that follows the creation shows what is on disk.
+  it("reads the open file again when a new file was created over it", async () => {
+    const { disk, hook } = await openWith("base");
+    await act(async () => hook.result.current.type(""));
+    await act(async () => hook.result.current.type("retyped"));
+    await settle();
+
+    await act(() => hook.result.current.ops.createFile("/p", "index.krs"));
+    await settle();
+    expect(await disk.readFile(path)).toBe("");
+    expect(hook.result.current.state.fileContent).toBe("");
   });
 });
