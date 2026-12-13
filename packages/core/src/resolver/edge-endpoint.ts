@@ -34,11 +34,11 @@
 
 import type { KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
 import { collectDeclaredNodePaths, type DeclaredNodePath } from "../parser/reference-validation.js";
+import { quoteId } from "../formatter/quote-id.js";
 import {
   ambiguousNodePathCandidates,
   nodePathIdentityKey,
   nodePathKey,
-  nodePathRefId,
   resolveNodePathBySuffix,
 } from "../parser/node-path.js";
 import type { WarningParamsByKind } from "../types/warnings.js";
@@ -64,6 +64,11 @@ export function edgeEndpointRef(endpoint: string): NodeIdPath {
  */
 export function edgeTargetRef(edge: Pick<KrsEdge, "to" | "toPath">): NodeIdPath {
   return edge.toPath ?? edgeEndpointRef(edge.to);
+}
+
+/** {@link edgeTargetRef} as a map key. Two paths may join to one `to` string. */
+export function edgeTargetKey(edge: Pick<KrsEdge, "to" | "toPath">): string {
+  return nodePathIdentityKey(edgeTargetRef(edge));
 }
 
 /** Pre-computed scope sets and path lookups for one merged {@link KrsFile}. */
@@ -355,6 +360,11 @@ export function edgeScopeFix(
   return { target: best.target, change: { fix: "spell", candidates } };
 }
 
+/** A path as the `.krs` spells it, for a hint to copy: `Shop."a.b".Core`. */
+function krsPath(path: NodeIdPath): string {
+  return path.map(quoteId).join(".");
+}
+
 /** The change that would get the edge drawn if it meant `target`. */
 function fixToward(
   index: EdgeEndpointIndex,
@@ -364,8 +374,7 @@ function fixToward(
   target: DeclaredNodePath,
 ): EdgeScopeFix {
   const id = target.path[target.path.length - 1];
-  // As the author would write it: a segment with a dot of its own is quoted.
-  const whole = nodePathRefId(target.path);
+  const whole = krsPath(target.path);
   const spelled = (path: NodeIdPath) => ({
     to: nodePathKey(path),
     ...(path.length > 1 ? { toPath: path } : {}),
@@ -394,7 +403,7 @@ function fixToward(
   if (!inward && draws(target.path)) return { fix: "spell", candidates: [whole] };
   // Outside every system a path has no root to run from, and only the id is left.
   if (index.declared.get(id)?.length === 1 && draws([id])) {
-    return { fix: "spell", candidates: [nodePathRefId([id])] };
+    return { fix: "spell", candidates: [krsPath([id])] };
   }
   if (source === undefined) return { fix: "anchor" };
 
@@ -403,7 +412,8 @@ function fixToward(
     // A block that holds the target is not beside it.
     if (holdsTarget(host)) continue;
     if (drawsEdgeTarget(index, host, { from: host.id, ...spelled(target.path) }, target)) {
-      return { fix: "place", placement: { hostKind: host.kind, hostId: host.id, target: whole } };
+      const ends = { source: krsPath([host.id]), target: whole };
+      return { fix: "place", placement: { hostKind: host.kind, hostId: host.id, ...ends } };
     }
   }
   return { fix: "apart" };

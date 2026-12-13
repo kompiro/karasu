@@ -1,5 +1,5 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
-import { resolveNodePathBySuffix } from "../parser/node-path.js";
+import { nodePathRefId, resolveNodePathBySuffix } from "../parser/node-path.js";
 import { edgeTargetRef } from "../resolver/edge-endpoint.js";
 import { isAnchoredAt, nodeId } from "./anchored-edges.js";
 import { resolveContainerChain } from "./view-path.js";
@@ -296,7 +296,7 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
         }
         continue;
       }
-      const key = `${foreign.domainId}.${foreign.entityId}`;
+      const key = nodePathRefId([foreign.domainId, foreign.entityId]);
       addGhost(foreign.domain, foreign.entity, key);
       ghostEntityEdges.push({ ...edge, from: entity.id, to: key });
     }
@@ -311,7 +311,7 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
         const target = resolveQualifiedEntity(edge, index);
         if (!target || target.domain !== domain) continue;
         if (!localEntityIds.has(target.entityId)) continue;
-        const key = `${entry.domain.id}.${foreignEntity.id}`;
+        const key = nodePathRefId([entry.domain.id, foreignEntity.id]);
         addGhost(entry.domain, foreignEntity, key);
         ghostEntityEdges.push({ ...edge, from: key, to: target.entityId });
       }

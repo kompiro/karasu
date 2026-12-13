@@ -70,6 +70,50 @@ system Shop { service Web {
   });
 });
 
+/** How many lines with this label the view draws. */
+const linesOf = (svg: string, label: string) =>
+  svg.split(/(?=<g [^>]*data-edge-from=)/).filter((g) => g.includes(`>${label}<`)).length;
+
+describe("a path whose end is a quoted peer", () => {
+  it.each([
+    ["alone", ""],
+    ["beside another system", "system Other { service Y {} }"],
+  ])("is drawn once %s", (_, others) => {
+    const source = (to: string) => `
+system S { service A {} service Web { domain Api {} } service "S.Web" {}
+  A -> ${to} "asks" }
+${others}`;
+    expect(linesOf(view(source('S."S.Web"')), "asks")).toBe(1);
+    expect(linesOf(view(source('"S.Web"')), "asks")).toBe(1);
+    expect(endOf(view(source('S."S.Web"')), "asks")).toBe("S.Web");
+  });
+});
+
+describe("two paths that join to one string", () => {
+  it("end on the card that holds each target", () => {
+    const svg = view(`
+system S {
+  service Api {}
+  service "A.B" { domain C {} }
+  service A { domain "B.C" {} }
+  Api -> S."A.B".C "first"
+  Api -> S.A."B.C" "second"
+}`);
+    expect([endOf(svg, "first"), endOf(svg, "second")]).toEqual(["A.B", "A"]);
+  });
+
+  it("reach an entity each", () => {
+    const source = `
+system S { service W {
+  domain "A.B" { entity C {} }
+  domain A { entity "B.C" {} }
+  domain Page { entity Line { Line -> "A.B".C "first"  Line -> A."B.C" "second" } }
+} }`;
+    const { svg } = renderEntityView(source, ["S", "W", "Page"]);
+    expect(endOf(svg, "first")).not.toBe(endOf(svg, "second"));
+  });
+});
+
 describe("a quoted id that reads like a path", () => {
   it("names the peer that holds it, not the one the path would reach", () => {
     const source = `
@@ -90,6 +134,20 @@ system S {
   });
 });
 
+it("a hint for a block with a quoted id is one the parser reads", () => {
+  const source = (domain: string, service: string) => `
+system Shop { service "A B" { domain Orders { ${domain} } ${service} } }
+system Erp { service Led {} }`;
+  const [report] = warningsOf(source("-> Erp.Led", "")).filter(
+    (w) => w.kind === "edge-endpoint-not-at-scope",
+  );
+  expect(report.params).toMatchObject({
+    fix: "place",
+    placement: { source: '"A B"', target: "Erp.Led" },
+  });
+  expect(endOf(view(source("", '"A B" -> Erp.Led "asks"')), "asks")).toBeDefined();
+});
+
 it("a hint spells a dotted segment the way the parser reads it back", () => {
   const source = `
 system Shop { service "a.b" { domain Core {} } }
@@ -99,14 +157,16 @@ system Erp { service Led {} Led -> Core "asks" }`;
   expect(reportedOf(source.replace("-> Core", '-> Shop."a.b".Core'))).toEqual([]);
 });
 
-it("draw.io gives two paths that look alike once joined a cell each", () => {
+it.each([
+  ["on two cards", "service A { domain B_C {} } service A_B { domain C {} }", "A.B_C", "A_B.C"],
+  ["on one card", 'service Web { domain "B.C" {} domain B_C {} }', 'Web."B.C"', "Web.B_C"],
+])("draw.io gives two paths that look alike a cell each, %s", (_, services, first, second) => {
   const { value } = Parser.parse(`
 system Shop {
   service Api {}
-  service A { domain B_C {} }
-  service A_B { domain C {} }
-  Api -> Shop.A.B_C
-  Api -> Shop.A_B.C
+  ${services}
+  Api -> Shop.${first}
+  Api -> Shop.${second}
 }`);
   const ids = [...buildDrawio(value, { view: "system" }).matchAll(/ id="([^"]*edge[^"]*)"/g)];
   expect(ids).toHaveLength(2);

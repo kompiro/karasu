@@ -45,6 +45,16 @@ export interface DrawioPage {
   metadataByPath?: Map<string, DrawioNodeMeta>;
 }
 
+/**
+ * Tells an edge into a block from the others that end on its card. `sanitizeId`
+ * folds every character an id may not hold onto `_`, so those are spelled out
+ * first: `A.B_C` and `A_B.C` are two targets.
+ */
+function writtenSuffix(writtenTo: string | undefined): string {
+  if (writtenTo === undefined) return "";
+  return `=${writtenTo.replace(/[^A-Za-z0-9]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)}`;
+}
+
 export interface DrawioExportInput {
   pages: DrawioPage[];
 }
@@ -213,7 +223,7 @@ function buildCellsForPage(page: DrawioPage): Cell[] {
     // Skip edges whose endpoints aren't rendered on this page.
     if (from === undefined || to === undefined) continue;
     cells.push({
-      id: cellId(`edge-${from}->${to}${edge.writtenTo === undefined ? "" : `=${edge.writtenTo}`}`),
+      id: cellId(`edge-${from}->${to}${writtenSuffix(edge.writtenTo)}`),
       parent: rootParent,
       value: edge.label ?? "",
       style: buildEdgeStyle({ ghost: edge.ghost, cyclic: edge.cyclic }),

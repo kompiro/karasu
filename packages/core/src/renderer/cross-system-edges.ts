@@ -6,6 +6,7 @@
  * them here (#1884 for groups, #2646 for categories).
  */
 import type { KrsNode, KrsEdge } from "../types/ast.js";
+import { edgeTargetKey } from "../resolver/edge-endpoint.js";
 import { withChildAnchoredEdges } from "../view/anchored-edges.js";
 import type { ViewSlice } from "../view/view-slice.js";
 import { markParallelBundles } from "./edge-routing-bundles.js";
@@ -132,7 +133,7 @@ export function layoutCrossSystemEdges(
     // anchored on `path[1]` of the path view extraction resolved (#2577). For
     // the two-segment `Sys.Svc` that is the same id the first-dot split gave;
     // for a deeper target it is the service the target lives inside.
-    const targetPath = viewSlice.crossSystemTargets.get(edge.to) ?? edge.to.split(".");
+    const targetPath = viewSlice.crossSystemTargets.get(edgeTargetKey(edge)) ?? edge.to.split(".");
     const toService = targetPath[1] ?? targetPath[0];
     // The target system is `targetPath[0]`, so the qualified key is on hand.
     const toServiceRemapped = remapCrossEndpoint(targetPath[0], toService);

@@ -349,8 +349,8 @@ export const en: Translations = {
     `Reference the target qualified ("${ownerId}.${endpointId}") so the relation renders in the entity view`,
   "warning.edgeEndpointNotAtScope.descendHint": ({ endpointId, candidates }) =>
     `No view draws this edge with its target written as "${endpointId}". Write the target as ${candidates.join(" or ")}`,
-  "warning.edgeEndpointNotAtScope.placeHint": ({ hostKind, hostId, target }) =>
-    `No view draws this edge where it is declared. Write \`${hostId} -> ${target}\` in the block of ${hostKind} "${hostId}" instead`,
+  "warning.edgeEndpointNotAtScope.placeHint": ({ hostKind, hostId, edge }) =>
+    `No view draws this edge where it is declared. Write \`${edge}\` in the block of ${hostKind} "${hostId}" instead`,
   "warning.edgeEndpointNotAtScope.apartHint":
     "No view draws this edge. Connect two blocks that one view shows together, such as two domains or two services of the same system",
   "warning.edgeTargetAmbiguous.message": ({ path, candidates }) =>

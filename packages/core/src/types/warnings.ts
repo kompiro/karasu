@@ -224,8 +224,8 @@ export interface WarningParamsByKind {
      * - `apart`: no block can hold this edge, so connect other blocks.
      */
     fix: "spell" | "qualify" | "place" | "anchor" | "apart";
-    /** Set with `fix: "place"`: the nearest block that can hold the edge, and the target to write. */
-    placement?: { hostKind: string; hostId: string; target: string };
+    /** Set with `fix: "place"`: the nearest block that can hold the edge, and its ends as the `.krs` spells them. */
+    placement?: { hostKind: string; hostId: string; source: string; target: string };
   };
   /**
    * A qualified edge endpoint resolves, within the declaring scope's reach, to

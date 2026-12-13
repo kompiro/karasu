@@ -611,7 +611,8 @@ const NOT_A_DERIVATION: Record<string, string> = {
   nodeId: "reads a node's id; no output edge or node",
   drawnEdgeKey: "a map key for an edge; no output edge",
   isAnchoredAt: "a predicate",
-  withTarget: "re-targets one authored edge to the node it names; every other field is kept",
+  withTarget: "re-targets one authored edge to the node it names; every field but the path is kept",
+  namesPath: "a predicate",
   onCanvas: "withTarget for a whole path to a peer; every other edge is the same object",
   collectAnchoredPeerEdges:
     "returns the authored edges whose endpoints are peers; one that spells its target as a path " +

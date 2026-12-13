@@ -108,8 +108,8 @@ export interface ViewSlice {
   /** Root view only: edges with qualified targets (SystemId.ServiceId) between systems. */
   crossSystemEdges: KrsEdge[];
   /**
-   * For each qualified `to` in {@link crossSystemEdges}, the full path it
-   * resolved to (#2577). The root canvas draws only a system's direct
+   * For each edge in {@link crossSystemEdges}, keyed by `edgeTargetKey`, the
+   * full path its target resolved to (#2577). The root canvas draws only a system's direct
    * children, so the renderer anchors the edge on `path[1]` — for the
    * two-segment `Sys.Svc` that is the same `Svc` the first-dot split used to
    * produce, and for a deeper target it is the service that contains it.
@@ -148,7 +148,7 @@ export interface ViewSlice {
   /**
    * Entity view only: the cross-domain relation edges to/from ghost entities.
    * Endpoints are normalized so the foreign endpoint is the qualified
-   * `DomainId.EntityId` key and the local endpoint is the bare local entity id,
+   * `DomainId.EntityId` key (`nodePathRefId`, so a dotted id is quoted) and the local endpoint is the bare local entity id,
    * matching how {@link GhostEntity} and local child nodes are keyed in layout.
    */
   ghostEntityEdges: KrsEdge[];

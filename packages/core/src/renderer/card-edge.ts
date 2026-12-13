@@ -1,5 +1,6 @@
 import type { KrsEdge } from "../types/ast.js";
 import { edgeKey } from "../view/edge-key.js";
+import { edgeTargetKey } from "../resolver/edge-endpoint.js";
 import type { ViewSlice } from "../view/view-slice.js";
 
 /**
@@ -42,7 +43,7 @@ export function canvasEdgesOf(
   slice: Pick<ViewSlice, "childEdges" | "crossSystemEdges" | "crossSystemTargets">,
 ): CardEdge[] {
   const deeper = slice.crossSystemEdges.flatMap((edge): CardEdge[] => {
-    const card = slice.crossSystemTargets.get(edge.to)?.[1];
+    const card = slice.crossSystemTargets.get(edgeTargetKey(edge))?.[1];
     // An edge into the source's own content is drawn in its drill-down.
     if (card === undefined || card === edge.from) return [];
     return [{ ...edge, to: card, writtenTo: edge.to }];

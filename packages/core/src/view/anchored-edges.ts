@@ -53,7 +53,21 @@ function isLiftableToPeerCanvas(child: KrsNode, edge: KrsEdge): boolean {
 
 /** `edge` pointing at the node `to` names, when that is spelled differently. */
 export function withTarget(edge: KrsEdge, to: string): KrsEdge {
-  return edge.to === to ? edge : { ...edge, to };
+  if (edge.to === to) return edge;
+  const onto = { ...edge, to };
+  // The path names where the model points, which `to` no longer spells.
+  delete onto.toPath;
+  return onto;
+}
+
+/**
+ * Whether an edge of the block that holds `children` names its target by a
+ * path. A quoted id may hold a dot of its own, and a child with that id is the
+ * target: the edge stays on the block's canvas.
+ */
+export function namesPath(edge: KrsEdge, children: readonly KrsNode[]): boolean {
+  if (!edge.to.includes(".")) return false;
+  return edge.toPath !== undefined || !children.some((c) => nodeId(c) === edge.to);
 }
 
 /**
@@ -65,9 +79,7 @@ export function onCanvas(
   containerPath: NodeIdPath | undefined,
   children: readonly KrsNode[],
 ): KrsEdge {
-  if (containerPath === undefined || !edge.to.includes(".")) return edge;
-  // `"a.b"` is one quoted id, and a peer that holds it comes first.
-  if (edge.toPath === undefined && children.some((c) => nodeId(c) === edge.to)) return edge;
+  if (containerPath === undefined || !namesPath(edge, children)) return edge;
   const ref = edgeTargetRef(edge);
   const id = ref[ref.length - 1];
   const inside =

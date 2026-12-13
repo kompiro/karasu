@@ -345,7 +345,7 @@ export type Translations = {
   "warning.edgeEndpointNotAtScope.placeHint": (params: {
     hostKind: string;
     hostId: string;
-    target: string;
+    edge: string;
   }) => string;
   "warning.edgeEndpointNotAtScope.apartHint": string;
   "warning.edgeTargetAmbiguous.message": (params: {

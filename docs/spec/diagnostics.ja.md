@@ -167,7 +167,7 @@ stdout に出し、カタログの行を stderr に出さない:
 | `edge-target-ambiguous` | KRS003 | warning | qualified な edge endpoint が、スコープの届く範囲の中で (kind, 深さ) の**揃わない**複数ノードに一致した（#2088 共通の判別子。揃った多重一致は意図された broadcast として沈黙する）。メッセージは候補の full path を列挙し、さらに修飾して絞り込めるよう促す。bare は ambiguity を出さない — peer 束縛を維持しており、そこでの多重一致は既存の broadcast であって新しい問いではない。 |
 | `ambiguous-edge-base` | KRS004 | warning | 同じ `from → to` の base を持つ edge が複数あり、識別する author id が無い。 |
 | `duplicate-edge-label` | KRS005 | error | エッジが label を 2 回書いている（位置引数 `A -> B "calls"` と property block 内の `label` プロパティの両方）。どちらかを黙って勝たせることはしないので、片方に寄せる。 |
-| `two-way-edge` | KRS117 | error | 両向きの矢印で書いたエッジ（`A <-> B`、`A <--> B`）。エッジの向きは 1 つなので、両端から 1 本ずつ書く。ファイルの残りを読み続けられるように `->` / `-->` として読む。`karasu fmt` は、error のあるほかのファイルと同じく、整形を断る。 |
+| `two-way-edge` | KRS117 | error | 両向きの矢印で書いたエッジ（`A <-> B`、`A <--> B`）。エッジの向きは 1 つなので、両端から 1 本ずつ書く。`entity` の関連なら、参照を持つ側から 1 本だけ書く。ファイルの残りを読み続けられるように `->` / `-->` として読む。`karasu fmt` は、error のあるほかのファイルと同じく、整形を断る。 |
 | `service-outside-system` | KRS006 | warning | `service` が `system` の外で宣言されている。 |
 | `infra-not-in-context` | KRS007 | error | infra ブロック（`database` / `queue` / `storage`）が `system` の直接の子でない。 |
 | `boundary-not-in-context` | KRS008 | error | 自身のキャンバスを持たない kind（`entity` / `resource` / `user` / `client` / infra leaf）の中に `boundary` ブロックが宣言されており、囲む対象が存在しない。 |

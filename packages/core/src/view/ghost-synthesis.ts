@@ -1,7 +1,7 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
 import { nodePathIdentityKey, nodePathKey } from "../parser/node-path.js";
 import { edgeTargetRef, type GhostEndpointMatch } from "../resolver/edge-endpoint.js";
-import { nodeId, withChildAnchoredEdges, withTarget } from "./anchored-edges.js";
+import { namesPath, nodeId, withChildAnchoredEdges, withTarget } from "./anchored-edges.js";
 import { domainTargetResolver } from "./derived-edges.js";
 import { withoutUnassignedSegment } from "./unassigned-system.js";
 import type { GhostDomain, GhostSystem } from "./view-slice.js";
@@ -28,7 +28,7 @@ function buildCallerGhostSystems(
     if (sys.id === containerSystemId) continue;
     // Service-anchored edges count as callers too (#2223).
     for (const edge of withChildAnchoredEdges(sys)) {
-      if (!edge.to.includes(".")) continue;
+      if (!namesPath(edge, sys.children)) continue;
       // Match on where the reference *resolves*, not on how it is spelled: a
       // caller may now name this container by any suffix that reaches it
       // (#2577). For `Sys.Child` the resolved path is that same string, so
@@ -70,7 +70,6 @@ function buildGhostSystems(
 ): GhostSystem[] {
   const map = new Map<string, GhostSystem>();
   for (const edge of edges) {
-    if (!edge.to.includes(".")) continue;
     const match = resolveGhost(edgeTargetRef(edge));
     if (!match) continue;
     const sysId = match.system.id;
@@ -217,7 +216,7 @@ export function synthesizeGhosts(
 
   // Ghost systems: edges from this service to qualified targets in other known systems
   const candidateEdges = systemScopeEdges.filter(
-    (e) => e.from === containerId && e.to.includes("."),
+    (e) => e.from === containerId && namesPath(e, system.children),
   );
   const ghostSystems = buildGhostSystems(candidateEdges, resolveGhost);
   // Only include edges that resolved to a known ghost system. Asking the

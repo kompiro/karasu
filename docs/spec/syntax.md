@@ -977,7 +977,8 @@ no `entity` mapping a leaf leaves the leaf unowned, so no diagnostic fires
 Edges can be written inside `system`, `service`, and `domain` blocks.
 
 An edge points one way. A two-way arrow (`<->`, `<-->`) is a `two-way-edge`
-error: write one edge from each end instead.
+error: write one edge from each end instead. An `entity` relation is still written
+once, on the side that holds the reference.
 
 **Edge origin scope.** An edge declared inside a `service` or `domain` block
 originates from that block. The implicit form `-> <to_id>` takes the enclosing

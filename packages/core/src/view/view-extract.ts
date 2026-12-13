@@ -1,6 +1,7 @@
 import type { KrsNode, NodeIdPath } from "../types/ast.js";
 import {
   buildGhostEndpointResolver,
+  edgeTargetKey,
   edgeTargetRef,
   type GhostEndpointMatch,
 } from "../resolver/edge-endpoint.js";
@@ -9,6 +10,7 @@ import {
   collectAnchoredPeerEdges,
   containerCanvasEdges,
   drawnEdgeKey,
+  namesPath,
   nodeId,
   withChildAnchoredEdges,
 } from "./anchored-edges.js";
@@ -267,10 +269,10 @@ function extractRootSystemView(
   const crossSystemTargets = new Map<string, NodeIdPath>();
   const crossSystemEdges = systems.flatMap((sys) =>
     withChildAnchoredEdges(sys).filter((e) => {
-      if (!e.to.includes(".")) return false;
+      if (!namesPath(e, sys.children)) return false;
       const match = ctx.ghostEndpoint(edgeTargetRef(e));
       if (!match) return false;
-      crossSystemTargets.set(e.to, match.path);
+      crossSystemTargets.set(edgeTargetKey(e), match.path);
       return true;
     }),
   );

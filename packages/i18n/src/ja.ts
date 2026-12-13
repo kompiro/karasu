@@ -344,8 +344,8 @@ export const ja: Partial<Translations> = {
     `参照先を限定子付き（"${ownerId}.${endpointId}"）で書くと、entity ビューに描画されます`,
   "warning.edgeEndpointNotAtScope.descendHint": ({ endpointId, candidates }) =>
     `参照先を "${endpointId}" と書いたエッジを描画するビューはありません。参照先を ${candidates.join(" または ")} と書いてください`,
-  "warning.edgeEndpointNotAtScope.placeHint": ({ hostKind, hostId, target }) =>
-    `ここで宣言したエッジを描画するビューはありません。代わりに ${hostKind} "${hostId}" のブロックの中に \`${hostId} -> ${target}\` と書いてください`,
+  "warning.edgeEndpointNotAtScope.placeHint": ({ hostKind, hostId, edge }) =>
+    `ここで宣言したエッジを描画するビューはありません。代わりに ${hostKind} "${hostId}" のブロックの中に \`${edge}\` と書いてください`,
   "warning.edgeEndpointNotAtScope.apartHint":
     "このエッジを描画するビューはありません。同じ system の domain 同士や service 同士のように、1 つのビューに並ぶブロックをつないでください",
   "warning.edgeTargetAmbiguous.message": ({ path, candidates }) =>

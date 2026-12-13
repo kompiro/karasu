@@ -358,7 +358,9 @@ function edgeScopeHint(
     });
   }
   if (p.fix === "place" && p.placement !== undefined) {
-    return t("warning.edgeEndpointNotAtScope.placeHint", p.placement);
+    const { hostKind, hostId, source, target } = p.placement;
+    const edge = `${source} -> ${target}`;
+    return t("warning.edgeEndpointNotAtScope.placeHint", { hostKind, hostId, edge });
   }
   if (p.fix === "anchor") return t("warning.edgeEndpointNotAtScope.anchorHint", { from, to });
   return t("warning.edgeEndpointNotAtScope.apartHint");
