@@ -3334,7 +3334,7 @@ system Karasu {
       description "拡張のアクティベーション、プレビューの webview パネル、ホストのファイルアクセス、webview のメッセージプロトコル"
 
       -> LanguageIntelligence "言語サーバーのモジュールを IPC 経由で起動し (vscode-languageclient)、@karasu-tools/lsp/protocol で型付けされた karasu/nodeAtPosition と karasu/positionOfNode を送る"
-      -> Sharing "app に埋め込まれた VS Code 用ビューアをホストする: バンドルを out/webview にステージし、それを読み込むページを書き出し、そのメッセージプロトコル (@karasu-tools/app/vscode-webview-protocol) で通信する"
+      -> Preview "app に埋め込まれた VS Code 用ビューアをホストする: バンドルを out/webview にステージし、それを読み込むページを書き出し、そのメッセージプロトコル (@karasu-tools/app/vscode-webview-protocol) で通信する"
       -> Language "openExternal の URL を、正規のリンクスキーム許可リストと照合する (isSafeLinkUrl)"
       -> Rendering "エディタのカラーテーマを、レンダラーの DiagramTheme (dark / light) に対応付ける"
       -> Localization "ビューア向けに VS Code の表示言語を解決し (resolveLocaleTag)、サーバーが見つからないときのメッセージを組み立てる (translate vscode.server.notFound)"
@@ -3498,7 +3498,6 @@ system Karasu {
       }
 
       -> Styling "entity の関係"
-      -> Preview "entity の関係 3 本"
     }
   }
 

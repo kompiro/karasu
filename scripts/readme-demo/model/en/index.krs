@@ -3334,7 +3334,7 @@ system Karasu {
       description "Extension activation, preview webview panel, host-file access and the webview message protocol"
 
       -> LanguageIntelligence "starts the language server module over IPC (vscode-languageclient) and sends karasu/nodeAtPosition and karasu/positionOfNode, typed by @karasu-tools/lsp/protocol"
-      -> Sharing "hosts the app's embedded VS Code viewer: stages its bundle into out/webview, writes the page that loads it, speaks its message protocol (@karasu-tools/app/vscode-webview-protocol)"
+      -> Preview "hosts the app's embedded VS Code viewer: stages its bundle into out/webview, writes the page that loads it, speaks its message protocol (@karasu-tools/app/vscode-webview-protocol)"
       -> Language "checks openExternal URLs against the canonical link-scheme allowlist (isSafeLinkUrl)"
       -> Rendering "maps the editor colour theme onto the renderer's DiagramTheme (dark / light)"
       -> Localization "resolves the VS Code display language (resolveLocaleTag) for the viewer and words the missing-server message (translate vscode.server.notFound)"
@@ -3498,7 +3498,6 @@ system Karasu {
       }
 
       -> Styling "entity relation"
-      -> Preview "3 entity relations"
     }
   }
 
