@@ -189,6 +189,21 @@ describe("FileTree inline input with a name that exists (AT-0005 AC-8)", () => {
     expect(document.activeElement).toBe(inlineInput());
   });
 
+  it("leaves the next input open when its button is what closed this one", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    renderTree(fs);
+    await screen.findByText("existing.krs");
+    await user.click(screen.getByText("+File"));
+    await user.type(inlineInput(), "existing{Enter}");
+    await screen.findByRole("alert");
+
+    await user.click(screen.getByText("+Dir"));
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+    expect(inlineInput().value).toBe("");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   // Clicking "+Dir" blurs the open input, which submits it: its refusal
   // arrives when the next input is already open.
   it("does not carry a refusal over to the input opened next", async () => {

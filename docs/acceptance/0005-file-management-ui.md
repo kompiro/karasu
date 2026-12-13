@@ -131,11 +131,11 @@ FileTree コンポーネントにファイル管理機能を追加する。ヘ�
 
 > ✅ Automated — `packages/app/src/hooks/useFileTreeOps.test.ts` › `does not rename a file onto %s` / `does not rename a folder onto %s` / `does not create a folder over %s`
 
-- [x] 入力欄から離れて確定した名前が断られたときは、フォーカスが入力欄に戻る。断られた名前のまま離れるか Esc を押すと、何も作らずに閉じる。離れるために押したファイルはそのまま開く。断られた後に開いた入力欄には、前の名前もメッセージも残らない
+- [x] 入力欄から離れて確定した名前が断られたときは、フォーカスが入力欄に戻る。断られた名前のまま離れるか Esc を押すと、何も作らずに閉じる。どちらの場合も、離れるために押したファイル（タップも含む）はそのまま開く。ダイアログが開いていてフォーカスを戻せないときは閉じる。断られた後に開いた入力欄には、前の名前もメッセージも残らない
 
-> ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `+File with a taken name keeps the file and the input (AC-8)`
+> ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `+File with a taken name keeps the file and the input (AC-8)` / `a name refused behind the command palette does not stay open (AC-8)` / `a tap that leaves a refused name opens the file it was on (AC-8)`
 
-> ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `keeps a rename open over another file, and Esc gives up on it` / `closes when the visitor leaves it with the refused name, and their click still lands` / `puts the visitor back in the input when leaving it submitted a taken name` / `shows a second refusal that arrives after the visitor left` / `does not carry a refusal over to the input opened next`
+> ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `keeps a rename open over another file, and Esc gives up on it` / `closes when the visitor leaves it with the refused name, and their click still lands` / `puts the visitor back in the input when leaving it submitted a taken name` / `shows a second refusal that arrives after the visitor left` / `leaves the next input open when its button is what closed this one` / `does not carry a refusal over to the input opened next`
 
 ## 検証方法
 

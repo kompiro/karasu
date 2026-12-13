@@ -1,7 +1,7 @@
 import { expect, test, type OpfsFixture } from "../fixtures/opfs.js";
 import { replaceEditorContent } from "../fixtures/editor.js";
 import { treeContextMenuAction, treeItem } from "../fixtures/file-tree.js";
-import { editorTextbox } from "../fixtures/keyboard.js";
+import { editorTextbox, pressChord } from "../fixtures/keyboard.js";
 
 /**
  * AT-0005: File management UI (FileTree CRUD).
@@ -193,11 +193,15 @@ test.describe("AT-0005 File management UI", () => {
     await expect(editor).toContainText("Other Content");
 
     // Leaving submits too, and a refusal puts the visitor back in the input.
+    // The message waits for the release, so a press as long as a person's
+    // still opens the row it was made on.
+    await treeItem(page, "index.krs").click();
     await page.getByRole("button", { name: "+File" }).click();
     await input.fill("index");
-    await page.locator(".preview-container").click();
+    await treeItem(page, "other.krs").click({ delay: 150 });
     await expect(message).toBeVisible();
     await expect(input).toBeFocused();
+    await expect(treeItem(page, "other.krs")).toHaveClass(/file-tree-item-selected/);
 
     // Another name goes through, and by then a write to index.krs would have landed.
     await input.fill("index2");
@@ -206,6 +210,42 @@ test.describe("AT-0005 File management UI", () => {
     await expect(treeItem(page, "index2.krs")).toHaveClass(/file-tree-item-selected/);
     expect(await opfs.read("/projects/files/index2.krs")).toBe("");
     expect(await opfs.read("/projects/files/index.krs")).toBe(INDEX_KRS);
+  });
+
+  test("a name refused behind the command palette does not stay open (AC-8)", async ({
+    page,
+    opfs,
+  }) => {
+    await seedTwoFiles(opfs);
+    await page.getByRole("button", { name: "+File" }).click();
+    const input = page.locator(".file-tree-inline-input");
+    await input.fill("index");
+    // Opening the palette takes the focus, which submits the name, and its
+    // focus trap keeps the refusal from taking the focus back.
+    await pressChord(page, "Shift+P");
+    await expect(page.getByRole("dialog", { name: "Command Palette" })).toBeVisible();
+    await expect(input).toHaveCount(0);
+    expect(await opfs.read("/projects/files/index.krs")).toBe(INDEX_KRS);
+  });
+
+  test.describe("with a touch screen", () => {
+    test.use({ hasTouch: true });
+
+    test("a tap that leaves a refused name opens the file it was on (AC-8)", async ({
+      page,
+      opfs,
+    }) => {
+      await seedTwoFiles(opfs);
+      await page.getByRole("button", { name: "+File" }).click();
+      const input = page.getByRole("textbox", { name: "Name", exact: true });
+      await input.fill("index");
+      await input.press("Enter");
+      await expect(page.locator(".file-tree").getByRole("alert")).toBeVisible();
+
+      await treeItem(page, "other.krs").tap();
+      await expect(input).toHaveCount(0);
+      await expect(treeItem(page, "other.krs")).toHaveClass(/file-tree-item-selected/);
+    });
   });
 
   test("Rename onto a taken name keeps both files, and both folders (AC-8)", async ({

@@ -57,6 +57,7 @@ export function FileTree({
   const openInlineInput = useCallback((input: Omit<InlineInputState, "id">) => {
     setInlineInput({ ...input, id: ++inlineInputCount.current });
   }, []);
+  const closeInlineInput = useCallback(() => setInlineInput(null), []);
 
   const reload = useCallback(async () => {
     const nodes = await loadDir(rootPath, fs);
@@ -252,7 +253,7 @@ export function FileTree({
       onContentContextMenu={handleContentContextMenu}
       onMenuAction={handleMenuAction}
       onInlineConfirm={handleInlineConfirm}
-      onInlineCancel={() => setInlineInput(null)}
+      onInlineCancel={closeInlineInput}
       onNewFile={handleNewFile}
       onNewDir={handleNewDir}
       canCompareContextNode={canCompareContextNode}

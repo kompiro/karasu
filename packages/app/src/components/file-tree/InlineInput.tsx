@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import type { InlineInputRefusal } from "./types.js";
 import { useTranslation } from "../../i18n/index.js";
 
@@ -40,53 +40,59 @@ export function InlineInput({
 
   // Focus comes back even when leaving the input submitted the name:
   // otherwise neither Esc nor a click elsewhere would reach the open input.
+  // Where it cannot come back, behind a dialog that holds it, the input closes.
   useEffect(() => {
     if (!refusal) return;
     handledRef.current = false;
     inputRef.current?.focus();
-  }, [refusal]);
+    if (document.activeElement !== inputRef.current) onCancel();
+  }, [refusal, onCancel]);
 
+  // Mouse events, not pointer events: a tap sends its pointerup before the
+  // mousedown that moves the focus.
   const pressedRef = useRef(false);
   useEffect(() => {
     const track = (e: Event) => {
-      pressedRef.current = e.type === "pointerdown";
+      pressedRef.current = e.type === "mousedown";
     };
-    const types = ["pointerdown", "pointerup", "pointercancel"];
+    const types = ["mousedown", "mouseup", "dragend"];
     for (const type of types) document.addEventListener(type, track, true);
     return () => {
       for (const type of types) document.removeEventListener(type, track, true);
     };
   }, []);
 
-  // Closing the input moves the rows below it. When a press took the focus
-  // away, closing waits for its click, which would otherwise land on no row.
-  const close = useCallback(() => {
+  const submit = (value: string) => {
+    submittedRef.current = value;
+    onConfirm(value);
+  };
+
+  const handleBlur = (value: string) => {
+    if (handledRef.current) return;
+    handledRef.current = true;
+    const leave = () => {
+      // Leaving the refused name as it is gives up on it; submitting it again
+      // would only refuse it again.
+      if (value && !(refusal && value === submittedRef.current)) submit(value);
+      // Gone already when the click opened another input.
+      else if (inputRef.current) onCancel();
+    };
+    // Closing the input and showing a refusal both move the rows below. When a
+    // press took the focus away, they wait for its click, which would
+    // otherwise land on no row.
     if (!pressedRef.current) {
-      onCancel();
+      leave();
       return;
     }
-    const release = () =>
-      setTimeout(() => {
-        // Gone already when the click opened another input.
-        if (inputRef.current) onCancel();
-      }, 0);
-    document.addEventListener("pointerup", release, { capture: true, once: true });
-    document.addEventListener("pointercancel", release, { capture: true, once: true });
-  }, [onCancel]);
-
-  const handleDone = useCallback(
-    (value: string) => {
-      if (handledRef.current) return;
-      handledRef.current = true;
-      submittedRef.current = value.trim();
-      if (value.trim()) {
-        onConfirm(value.trim());
-      } else {
-        close();
-      }
-    },
-    [onConfirm, close],
-  );
+    const released = new AbortController();
+    const release = () => {
+      released.abort();
+      setTimeout(leave, 0);
+    };
+    for (const type of ["mouseup", "dragend"]) {
+      document.addEventListener(type, release, { capture: true, signal: released.signal });
+    }
+  };
 
   return (
     <div style={{ paddingLeft: `${8 + depth * 16}px` }}>
@@ -98,22 +104,14 @@ export function InlineInput({
         aria-describedby={refusal ? messageId : undefined}
         defaultValue={initialValue}
         onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            handleDone((e.target as HTMLInputElement).value);
-          } else if (e.key === "Escape") {
-            if (!handledRef.current) {
-              handledRef.current = true;
-              onCancel();
-            }
-          }
-        }}
-        onBlur={(e) => {
           if (handledRef.current) return;
-          // Leaving the input with the refused name still in it gives up on it;
-          // submitting it again would only refuse it again.
-          const refused = refusal && e.target.value.trim() === submittedRef.current;
-          handleDone(refused ? "" : e.target.value);
+          if (e.key !== "Enter" && e.key !== "Escape") return;
+          handledRef.current = true;
+          const value = e.currentTarget.value.trim();
+          if (e.key === "Enter" && value) submit(value);
+          else onCancel();
         }}
+        onBlur={(e) => handleBlur(e.target.value.trim())}
       />
       {refusal && (
         <div key={refusal.attempt} id={messageId} className="file-tree-inline-error" role="alert">
