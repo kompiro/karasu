@@ -226,9 +226,7 @@ main（2559866da）で、import の形を 2 つずつ、両方の順序で組み
 
 ### 実装の指針
 
-<!-- absent-path-next-line: a test file slice A creates (#3846) -->
-
-1. **テストを先に置く。** 測定に使った総当たりを `packages/core/src/fs/import-arrival.test.ts` として commit する。形の一覧と、保証すること 2 つを、組み合わせごとに確かめる。まだ直っていない組は、スライスごとに減らす表に書き、直ったのに残っていれば落ちるようにする（`import-merge-tables.test.ts` の `KNOWN_GAPS` と同じ）。2 ファイルのコピーが 3 つ目で合流する形も、この総当たりに入れる
+1. **テストを先に置く。** 測定に使った総当たりを、`import-resolver.ts` の隣の `import-arrival.test.ts` として commit する。形の一覧と、保証すること 2 つを、組み合わせごとに確かめる。まだ直っていない組は、スライスごとに減らす表に書き、直ったのに残っていれば落ちるようにする（`import-merge-tables.test.ts` の `KNOWN_GAPS` と同じ）。2 ファイルのコピーが 3 つ目で合流する形も、この総当たりに入れる
 2. **本体の記録は `BlockOwnership` に置く。** `origins`、`completes`、`completedBy`、`replacedBody` を「本体の宣言の集合」1 つに置き換える。通常のノードは最大 1 つ、定義で埋めた service は 2 つ、infra は S4.5 で合わせた数だけ持つ。`system` は S3 が合わせるので、衝突の判定には使わない
 3. **置く処理は `import-resolver.ts` の外に出す。** `foldSameBlock`、`landTopLevel`、`foldNamedChild`、`mergeNodeIntoSystems` の判定、`materializeChain` の末尾を 1 つにまとめる。`import-resolver.ts` は行数の上限に近いので、減らす方向で進める
 4. **同じ import の繰り返しで重くしない。** 同じオブジェクトが届いたら、子をたどらずに終える。#3848 の security review が見つけた、メモリ・スタック・計算量の回帰テストを残す
