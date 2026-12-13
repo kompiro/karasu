@@ -30,6 +30,7 @@ import {
 } from "../adr/generated.ts";
 import {
   type GitFacts,
+  decisionErrors,
   isDesignRow,
   type ParseResult,
   parseRecord,
@@ -54,7 +55,7 @@ const rank = (t: Tier): number => TIERS.indexOf(t);
 const stricter = (a: Tier, b: Tier): Tier => (rank(a) >= rank(b) ? a : b);
 
 /** Authors whose PRs may take the lighter tiers. Everyone else is High. */
-const TRUSTED_AUTHORS: ReadonlySet<string> = new Set(["kompiro"]);
+export const TRUSTED_AUTHORS: ReadonlySet<string> = new Set(["kompiro"]);
 
 /** Checked first: a High path wins over a Low pattern it also matches. */
 const HIGH_GLOBS: readonly string[] = [
@@ -2521,7 +2522,8 @@ export type PrCheck =
 /**
  * The `Review tier` check on the PR's current head, or on `head` when given (the
  * Low PR merger, Issue #3673, judges the head it read the checks of). A tier
- * below High also needs a valid local review record. Git and GitHub failures
+ * below High also needs a valid local review record, and any tier's record and its
+ * `## Decided by Claude` section must agree. Git and GitHub failures
  * other than an Issue read throw.
  */
 export function checkPr(pr: string, head?: string): PrCheck {
@@ -2592,6 +2594,8 @@ export function checkPr(pr: string, head?: string): PrCheck {
     files,
   });
   errors.push(...tests.errors);
+  // Every tier: what Claude decided under a principle is shown as it was recorded (#3896).
+  errors.push(...decisionErrors(view.body ?? "", parseRecord(view.body ?? "")));
   let design: DesignCheck | null = null;
   if (tier === "high") {
     let why: string | null = null;

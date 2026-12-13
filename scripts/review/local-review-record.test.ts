@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   type Finding,
   type GitFacts,
+  decisionErrors,
   parseRecord,
   recordSummary,
+  renderDecisions,
   renderRecord,
   severityOf,
+  upsertDecisions,
   upsertRecord,
   verifyRecord,
 } from "./local-review-record.ts";
@@ -340,5 +343,96 @@ describe("verifyRecord", () => {
   it("fails an empty waiver reason and a Reviewers line that names no CLI", () => {
     expect(check(body([], { waived: "" }), "medium")).toHaveLength(1);
     expect(check(body([], { reviewers: "/engineering:code-review" }), "medium")).toHaveLength(1);
+  });
+});
+
+describe("principle ids (#3896)", () => {
+  const decided = [
+    finding({ finding: "fixed one" }),
+    finding({ finding: "a | b </details>", disposition: "→ #3900 (P1a)" }),
+    finding({ sev: "Minor", disposition: "declined: the test shows otherwise (P1f)" }),
+    finding({ sev: "Minor", disposition: "declined: asked in For Reviewers" }),
+  ];
+
+  it("accepts an id on a finding that is deferred or declined, and counts it the same", () => {
+    expect(check(body(decided), "medium")).toEqual([]);
+    expect(body(decided)).toContain(
+      "<summary>4 findings: 1 fixed, 2 declined, 1 deferred</summary>",
+    );
+    expect(check(body([finding({ disposition: "→ kompiro/hane#107 (P1c)" })]))).toEqual([]);
+  });
+
+  it("does not take an id for a disposition, or accept one after a fix commit", () => {
+    for (const disposition of ["(P1a)", "declined: (P1f)", `fixed in ${FIX.slice(0, 7)} (P1f)`]) {
+      expect(check(body([finding({ disposition })]), "medium")).toHaveLength(1);
+    }
+  });
+
+  it("still fails a declined Major on Low, whatever the principle", () => {
+    expect(check(body([finding({ disposition: "declined: wrong (P1f)" })]))).toHaveLength(1);
+  });
+
+  it("lists under Decided by Claude exactly the rows that name a principle", () => {
+    const section = renderDecisions(decided) ?? "";
+    expect(section).toContain("## Decided by Claude");
+    expect(section).toContain("<summary>1 deferred, 1 declined (P1a 1, P1f 1)</summary>");
+    const rows = section.split("\n").filter((l) => /^\| \d/.test(l));
+    expect(rows).toEqual([
+      "| 2 | P1a | a \\| b <\u200b/details> | packages/core/src/x.ts:42 | → #3900 |",
+      "| 3 | P1f | ... | packages/core/src/x.ts:42 | declined: the test shows otherwise |",
+    ]);
+    expect(renderDecisions([decided[0], decided[3]])).toBeNull();
+  });
+
+  describe("the section in the PR body", () => {
+    const errorsOf = (b: string) => decisionErrors(b, parseRecord(b));
+
+    it("is written right before the record, replaced on a rerun, and removed when empty", () => {
+      const first = upsertDecisions(body(decided), decided);
+      expect(first).toMatch(/<!-- \/decided-by-claude -->\n\n<!-- local-review:v1 /);
+      expect(errorsOf(first)).toEqual([]);
+
+      const fewer = decided.slice(0, 2);
+      const second = upsertDecisions(first, fewer);
+      expect(second.match(/## Decided by Claude/g)).toHaveLength(1);
+      expect(second).not.toContain("P1f 1");
+
+      expect(upsertDecisions(first, [decided[0]])).toBe(body(decided));
+    });
+
+    it("fails when it is missing, stale or edited, and passes in the web editor's CRLF", () => {
+      const good = upsertDecisions(body(decided), decided);
+      expect(errorsOf(body(decided))).toHaveLength(1);
+      expect(errorsOf(upsertDecisions(body(decided), decided.slice(0, 2)))).toHaveLength(1);
+      expect(errorsOf(good.replace("| → #3900 |", "| fixed |"))).toHaveLength(1);
+      expect(errorsOf(good.replace(/\n/g, "\r\n"))).toEqual([]);
+    });
+
+    it("fails when it stands without a record that names a principle", () => {
+      const section = renderDecisions(decided) ?? "";
+      expect(errorsOf(`Text.\n\n${section}\n`)).toHaveLength(1);
+      expect(errorsOf(`${section}\n\n${body([finding({})])}`)).toHaveLength(1);
+      expect(errorsOf(`${section}\n\n${section}\n\n${body(decided)}`)).toHaveLength(1);
+      expect(errorsOf(section.replace("<!-- /decided-by-claude -->", ""))).toHaveLength(1);
+    });
+
+    it("asks nothing of a body written before the principles", () => {
+      expect(errorsOf("## Summary\n\nText.")).toEqual([]);
+      expect(errorsOf(body([finding({}), finding({ disposition: "→ #3360" })]))).toEqual([]);
+    });
+
+    it("names the row whose principle does not allow its answer", () => {
+      const wrong = [
+        finding({ disposition: "→ #3900 (P1f)" }),
+        finding({ disposition: "declined: too large (P1g)" }),
+        finding({ disposition: "declined: no such rule (P9)" }),
+      ];
+      const b = upsertDecisions(body(wrong), wrong);
+      expect(errorsOf(b)).toEqual([
+        expect.stringMatching(/^finding 1: P1f does not allow/),
+        expect.stringMatching(/^finding 2: P1g asks kompiro/),
+        expect.stringMatching(/^finding 3: P9 is not a principle/),
+      ]);
+    });
   });
 });

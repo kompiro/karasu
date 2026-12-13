@@ -1,0 +1,50 @@
+// The principles Claude decides review questions by (Issue #3896,
+// docs/process/decisions.md). That page holds what each one says; this table
+// holds what the scripts need: which ids exist, whether Claude decides by them or
+// still asks, and which answers they allow. `principles.test.ts` holds the two to
+// the same ids and stages.
+//
+// Dependency-free, like tier.ts: the workflow runs it with plain `node`.
+
+/** `delegated`: Claude decides. `ask`: Claude asks with a recommendation, and agreement is counted. */
+export type Stage = "delegated" | "ask";
+
+/** What a finding that is not fixed gets: `→ #N`, or `declined: <reason>`. */
+export type Answer = "deferred" | "declined";
+
+export interface Principle {
+  stage: Stage;
+  /** The answers a disposition may give under this id. None for one that asks. */
+  answers: readonly Answer[];
+}
+
+export const PRINCIPLES: ReadonlyMap<string, Principle> = new Map<string, Principle>([
+  // An environment karasu does not support needs no Issue, so P1a may decline too.
+  ["P1a", { stage: "delegated", answers: ["deferred", "declined"] }],
+  ["P1b", { stage: "delegated", answers: ["deferred"] }],
+  ["P1c", { stage: "delegated", answers: ["deferred"] }],
+  ["P1d", { stage: "delegated", answers: ["deferred"] }],
+  ["P1e", { stage: "delegated", answers: ["deferred"] }],
+  ["P1f", { stage: "delegated", answers: ["declined"] }],
+  ["P1g", { stage: "ask", answers: [] }],
+  ["P2", { stage: "ask", answers: [] }],
+]);
+
+const SUFFIX = /\s*\((P\d+[a-z]?)\)$/;
+
+/** Splits the principle id off the end of a disposition: `→ #3900 (P1a)`. */
+export function splitPrinciple(disposition: string): { answer: string; id: string | null } {
+  const d = disposition.trim();
+  const m = SUFFIX.exec(d);
+  return m === null ? { answer: d, id: null } : { answer: d.slice(0, m.index), id: m[1] };
+}
+
+/** Why `id` cannot stand on a disposition that gives `answer`, or null when it can. */
+export function principleError(id: string, answer: Answer): string | null {
+  const principle = PRINCIPLES.get(id);
+  if (principle === undefined) return `${id} is not a principle in docs/process/decisions.md`;
+  if (principle.answers.includes(answer)) return null;
+  return principle.stage === "ask"
+    ? `${id} asks kompiro in ## For Reviewers, so it cannot back a finding that is ${answer}`
+    : `${id} does not allow a finding to be ${answer}`;
+}

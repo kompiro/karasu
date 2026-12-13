@@ -18,6 +18,7 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import { principleError, splitPrinciple } from "./principles.ts";
 
 export type Severity = "critical" | "major" | "minor" | "trivial";
 
@@ -168,10 +169,20 @@ export interface GitFacts {
 
 const FIXED = /^fixed in ([0-9a-f]{7,40})$/;
 const DECLINED = /^declined:\s*\S/;
-const ISSUE = /^(?:→|->)\s*#\d+$/;
+// A finding that belongs to another repository goes to an Issue there (P1c).
+const ISSUE = /^(?:→|->)\s*(?:[\w.-]+\/[\w.-]+)?#\d+$/;
 const NO_DEVIATION = /^no deviation$/i;
 const CLI_RAN = /coderabbit CLI(?! skipped)/i;
 const CLI_SKIPPED = /coderabbit CLI skipped:\s*(\S.*)?$/i;
+
+/** How a disposition answers its finding, without the principle id at its end (Issue #3896). */
+function answerOf(disposition: string): "fixed" | "declined" | "deferred" | null {
+  const { answer } = splitPrinciple(disposition);
+  // A fix names a commit and no principle, so an id after it is not a fix.
+  if (FIXED.test(disposition.trim())) return "fixed";
+  if (DECLINED.test(answer)) return "declined";
+  return ISSUE.test(answer) ? "deferred" : null;
+}
 
 /**
  * The errors that fail the check for a record on a PR of `tier` (Low, Design or
@@ -251,17 +262,17 @@ export function verifyRecord(
           `finding ${n}: ${fixed[1]} is already on the base branch, not a fix in this PR`,
         );
       }
-    } else if (DECLINED.test(d)) {
+    } else if (answerOf(d) === "declined") {
       if (tier === "low" && isHeavy(f.sev)) {
         errors.push(
           `finding ${n}: a ${severityOf(f.sev)} finding is declined, which Low does not pass; ` +
             `raise the label to "risk: medium" so a human reads it`,
         );
       }
-    } else if (!ISSUE.test(d) && !(isDesignRow(f) && NO_DEVIATION.test(d))) {
+    } else if (answerOf(d) !== "deferred" && !(isDesignRow(f) && NO_DEVIATION.test(d))) {
       errors.push(
-        `finding ${n} has no disposition (fixed in <sha> / declined: <reason> / → #<issue>, ` +
-          `or no deviation on a design row): ${d || "(empty)"}`,
+        `finding ${n} has no disposition (fixed in <sha> / declined: <reason> / → #<issue>, the ` +
+          `last two with the principle applied, e.g. (P1a); or no deviation on a design row): ${d || "(empty)"}`,
       );
     }
   }
@@ -283,9 +294,8 @@ const SUMMARY_KINDS = ["fixed", "declined", "deferred", "no deviation", "open"] 
  */
 function summaryKind(f: Finding): (typeof SUMMARY_KINDS)[number] {
   const d = f.disposition.replace(LINE_END, " ").trim();
-  if (FIXED.test(d)) return "fixed";
-  if (DECLINED.test(d)) return "declined";
-  if (ISSUE.test(d)) return "deferred";
+  const answer = answerOf(d);
+  if (answer !== null) return answer;
   if (isDesignRow(f) && NO_DEVIATION.test(d)) return "no deviation";
   return "open";
 }
@@ -344,6 +354,114 @@ export function renderRecord(r: LocalReviewRecord): string {
   return lines.join("\n");
 }
 
+const DECIDED_OPEN = "<!-- decided-by-claude:v1 -->";
+const DECIDED_CLOSE = "<!-- /decided-by-claude -->";
+
+/**
+ * The `## Decided by Claude` section (Issue #3896, docs/process/decisions.md): the
+ * findings the record leaves unfixed under a principle, so kompiro can check each
+ * one without reading the whole record. Null when there is none.
+ *
+ * It is written from the record and nothing else, so the two cannot disagree and
+ * the section covers HEAD whenever the record does (TPL-3286).
+ */
+export function renderDecisions(findings: readonly Finding[]): string | null {
+  const rows = findings.flatMap((f, i) => {
+    const { answer, id } = splitPrinciple(f.disposition.replace(LINE_END, " "));
+    const kind = answerOf(f.disposition.replace(LINE_END, " "));
+    if (id === null || (kind !== "declined" && kind !== "deferred")) return [];
+    return [{ n: i + 1, id, kind, where: f.where, finding: f.finding, answer }];
+  });
+  if (rows.length === 0) return null;
+  const count = (k: "declined" | "deferred") => rows.filter((r) => r.kind === k).length;
+  const kinds = (["deferred", "declined"] as const)
+    .filter((k) => count(k) > 0)
+    .map((k) => `${count(k)} ${k}`);
+  const ids = [...new Set(rows.map((r) => r.id))]
+    .sort()
+    .map((id) => `${id} ${rows.filter((r) => r.id === id).length}`);
+  return [
+    DECIDED_OPEN,
+    "",
+    "## Decided by Claude",
+    "",
+    `<details><summary>${kinds.join(", ")} (${ids.join(", ")})</summary>`,
+    "",
+    "The principles are in docs/process/decisions.md. `#` is the row in the local review record.",
+    "",
+    "| # | Principle | Finding | Where | Decision |",
+    "| --- | --- | --- | --- | --- |",
+    ...rows.map(
+      (r) => `| ${r.n} | ${r.id} | ${[r.finding, r.where, r.answer].map(escapeCell).join(" | ")} |`,
+    ),
+    "",
+    "</details>",
+    "",
+    DECIDED_CLOSE,
+  ].join("\n");
+}
+
+/** The section's text in `body`, null when there is none, or an error when it cannot be read. */
+function decidedSection(body: string): { text: string | null } | { error: string } {
+  const start = body.indexOf(DECIDED_OPEN);
+  if (start < 0) return { text: null };
+  if (body.includes(DECIDED_OPEN, start + 1)) {
+    return { error: "the PR body has more than one ## Decided by Claude section" };
+  }
+  const end = body.indexOf(DECIDED_CLOSE, start);
+  if (end < 0)
+    return { error: `the ## Decided by Claude section is not closed with ${DECIDED_CLOSE}` };
+  return { text: body.slice(start, end + DECIDED_CLOSE.length) };
+}
+
+/**
+ * What is wrong with the principle ids in a record and with the `## Decided by
+ * Claude` section written from it. Asked on every tier, High included: most of
+ * these decisions are made there. A body without a record, or a record that names
+ * no principle and has no section, has nothing to check.
+ */
+export function decisionErrors(body: string, parsed: ParseResult): string[] {
+  const section = decidedSection(body);
+  if ("error" in section) return [section.error];
+  const findings = "record" in parsed ? parsed.record.findings : [];
+  const errors = findings.flatMap((f, i) => {
+    const { id } = splitPrinciple(f.disposition);
+    if (id === null) return [];
+    const kind = answerOf(f.disposition);
+    if (kind !== "declined" && kind !== "deferred") return [];
+    const error = principleError(id, kind);
+    return error === null ? [] : [`finding ${i + 1}: ${error}`];
+  });
+  // The web editor saves CRLF.
+  if ((section.text?.replace(/\r\n/g, "\n") ?? null) !== renderDecisions(findings)) {
+    errors.push(
+      "the ## Decided by Claude section does not list what the local review record decided under a " +
+        "principle. Write both with node scripts/review/local-review-record.ts render --into.",
+    );
+  }
+  return errors;
+}
+
+/**
+ * `body` with its `## Decided by Claude` section replaced by the one `record`
+ * gives, placed right before the record, or removed when the record gives none.
+ */
+export function upsertDecisions(body: string, findings: readonly Finding[]): string {
+  const section = decidedSection(body);
+  if ("error" in section) throw new Error(section.error);
+  const next = renderDecisions(findings);
+  if (section.text !== null) {
+    return next === null
+      ? body.replace(section.text, () => "").replace(/\n{3,}(?=<!--\s*local-review:v1)/, "\n\n")
+      : body.replace(section.text, () => next);
+  }
+  if (next === null) return body;
+  const at = body.search(new RegExp(OPEN.source));
+  return at < 0
+    ? `${body.replace(/\s*$/, "")}\n\n${next}\n`
+    : `${body.slice(0, at)}${next}\n\n${body.slice(at)}`;
+}
+
 /** `body` with its record replaced by `block`, or `block` appended when it has none. */
 export function upsertRecord(body: string, block: string): string {
   const open = new RegExp(OPEN.source).exec(body);
@@ -371,7 +489,9 @@ const USAGE = `usage:
 
 <file.json> is an array of {reviewer, sev, where, finding, disposition}.
 Without --into the block is printed; with it, the file's record is replaced
-(or the block appended) in place, ready for gh pr edit --body-file.`;
+(or the block appended) in place, ready for gh pr edit --body-file.
+A disposition that ends in a principle id, e.g. "→ #3900 (P1a)", also goes into
+the ## Decided by Claude section, which is written right before the record.`;
 
 function main(argv: string[]): number {
   const [cmd, ...rest] = argv;
@@ -401,9 +521,19 @@ function main(argv: string[]): number {
     verification: flag(rest, "--verification"),
   });
   const into = flag(rest, "--into");
-  if (into === undefined) console.log(block);
-  else writeFileSync(into, upsertRecord(readFileSync(into, "utf-8"), block));
-  return 0;
+  // Both blocks are read back from what is written, as the check reads them.
+  const parsed = parseRecord(block);
+  const findings = "record" in parsed ? parsed.record.findings : [];
+  const body = upsertDecisions(
+    upsertRecord(into === undefined ? "" : readFileSync(into, "utf-8"), block),
+    findings,
+  );
+  if (into === undefined) console.log(body.trim());
+  else writeFileSync(into, body);
+  // The PR's check would fail on these; say so before the body is sent.
+  const errors = decisionErrors(body, parsed);
+  for (const error of errors) console.error(error);
+  return errors.length === 0 ? 0 : 1;
 }
 
 if (import.meta.main) {
