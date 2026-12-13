@@ -370,15 +370,19 @@ export class BlockOwnership {
    * each with a copy of its own: one body, which replaced the same one, if any,
    * and the same declaration without content first, if any. Two systems that each
    * declare the service themselves are two declarations, also where one
-   * definition completes both. Two files that each list several declarations
-   * without content in another order are not recognised.
+   * definition completes both, and so are two blocks without a body that hold
+   * parts of different ones. Two files that each list several declarations without
+   * content, or parts, in another order are not recognised.
    *
    * A key, so that very many blocks with one id need not be compared in pairs.
    */
   declarationKey(node: KrsNode): unknown {
     const [body, first] = [this.bodyOf(node), this.namingOf(node)?.first];
     if (!body && !first) return node;
-    return [body, first, this.replaced.get(node)].map((d) => (d ? this.numberOf(d) : "")).join();
+    const [part] = body ? [] : this.declarationsOf(node);
+    return [body, part, first, this.replaced.get(node)]
+      .map((d) => (d ? this.numberOf(d) : ""))
+      .join();
   }
 
   private numberOf(declaration: KrsNode): number {

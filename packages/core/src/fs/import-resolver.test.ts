@@ -4804,6 +4804,19 @@ facet pii {
       expect(codes).toEqual(["node-id-multiple-locations"]);
     });
 
+    it.each(
+      orders(`import { S.Api.Bill } from "./a.krs"\n`, `import { T.Api.Tax } from "./b.krs"\n`),
+    )("two in two systems with parts of two declarations are two, %s", async (_name, index) => {
+      const { apis, codes } = await project({
+        "index.krs": `import { Api } from "./e.krs"\n${index}system S {\n  client W {}\n  W -> Api\n}\nsystem T {\n  client V {}\n  V -> Api\n}\n`,
+        "e.krs": `service Api {}\n`,
+        "a.krs": `system S {\n  service Api {\n    domain Bill {}\n  }\n}\n`,
+        "b.krs": `system T {\n  service Api {\n    domain Tax {}\n  }\n}\n`,
+      });
+      expect(apis).toEqual([["Bill"], ["Tax"]]);
+      expect(codes).toEqual(["node-id-multiple-locations"]);
+    });
+
     it("two services with content stay two when one definition replaces both (#4044)", async () => {
       const { krsFile, codes } = await project({
         "index.krs": `import { Api } from "./api.krs"\nsystem Legacy {\n  service Api @deprecated { domain A {} }\n}\nsystem Next {\n  service Api @migration_target { domain B {} }\n}\n`,
