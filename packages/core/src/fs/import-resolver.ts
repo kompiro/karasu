@@ -452,6 +452,7 @@ export class ImportResolver {
       }
     }
 
+    this.arrival.finish(mergedFile);
     this.resolvingKrs.delete(filePath);
     this.resolvedCache.set(filePath, mergedFile);
     return mergedFile;

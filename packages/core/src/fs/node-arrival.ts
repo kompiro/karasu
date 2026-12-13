@@ -1,6 +1,6 @@
 import type { Diagnostic, InfraKind, KrsFile, KrsNode, SystemNode } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
-import { BlockOwnership } from "./block-ownership.js";
+import { BlockOwnership, isBodiless } from "./block-ownership.js";
 import { INFRA_UNION_FIELDS, type InfraUnionField, unionFacets } from "./infra-merge.js";
 import { isSameEdge, topLevelHomes } from "./merge-identity.js";
 import type { PropertyReconciler } from "./property-reconcile.js";
@@ -29,6 +29,7 @@ import { TopLevelIndex } from "./top-level-index.js";
  */
 export class NodeArrival {
   private readonly blocks: BlockOwnership;
+  /** Of the files being merged: {@link finish} drops a file's. */
   private indexes = new WeakMap<readonly KrsNode[], TopLevelIndex>();
 
   /** `inherit` carries what the resolver records per node over to a copy of it. */
@@ -115,6 +116,11 @@ export class NodeArrival {
     else this.landNamedChild(owner, parent, leaf);
   }
 
+  /** `owner` takes in nothing more. Its model is kept, so its indexes have to be let go. */
+  finish(owner: KrsFile): void {
+    for (const list of topLevelHomes(owner).values()) this.indexes.delete(list);
+  }
+
   private indexOf(list: readonly KrsNode[]): TopLevelIndex {
     const index = this.indexes.get(list) ?? new TopLevelIndex(this.blocks, list);
     this.indexes.set(list, index);
@@ -147,11 +153,19 @@ export class NodeArrival {
       return true;
     }
     const named = system.children[position];
-    const body = this.blocks.bodyOf(definition);
+    const [body, own] = [this.blocks.bodyOf(definition), this.blocks.bodyOf(named)];
     // With this body already, or with none to put there, what was added under
     // the service since has to stay.
-    if (body === undefined || body === this.blocks.bodyOf(named)) {
+    if (body === undefined || body === own) {
       this.landNamedChild(owner, system, definition);
+      return true;
+    }
+    // "Defined elsewhere" is no definition: it cannot empty a service that has one.
+    if (isBodiless(body) && own !== undefined && !isBodiless(own)) {
+      if (definition.children.length > 0) {
+        const target = this.blocks.writable(owner, system.children, named);
+        this.landChildren(owner, target, definition);
+      }
       return true;
     }
     // Tags and annotations are the system's where it gives any. Anything else

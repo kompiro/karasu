@@ -82,7 +82,7 @@ async function resolveEntry(files: Files, entry: string) {
 /** What each file resolves to as the entry, kept per set of sources: few are distinct. */
 const resolvedAlone = new Map<string, Promise<string>>();
 
-function alone(files: Files, entry: string): Promise<string> {
+function fingerprintAlone(files: Files, entry: string): Promise<string> {
   const { "index.krs": _index, ...imported } = files;
   const key = `${entry}\n${JSON.stringify(imported)}`;
   const known =
@@ -96,7 +96,8 @@ async function resolve(files: Files): Promise<Outcome> {
   const leaked: string[] = [];
   for (const [path, file] of cache) {
     const name = path.replace("/p/", "");
-    if (name !== "index.krs" && fingerprint(file) !== (await alone(files, name))) leaked.push(name);
+    if (name !== "index.krs" && fingerprint(file) !== (await fingerprintAlone(files, name)))
+      leaked.push(name);
   }
   const nodes: string[] = [];
   const declarations: string[] = [];
@@ -155,17 +156,26 @@ async function check(
   own: string,
   statements: readonly string[],
   orders: readonly (readonly number[])[],
+  alone = own,
 ): Promise<Broken[]> {
   // `own` comes at the same line however many statements there are: the line is
   // part of what tells its nodes apart.
-  const index = (lines: readonly string[]) => ({
+  const index = (lines: readonly string[], entry: string) => ({
     ...files,
-    "index.krs": lines.join("\n") + "\n".repeat(statements.length - lines.length) + own,
+    "index.krs": lines.join("\n") + "\n".repeat(statements.length - lines.length) + entry,
   });
-  const each = await Promise.all(statements.map((s) => resolve(index([s]))));
-  const arrived = new Set(each.flatMap((o) => [...o.leaves]));
+  const each = await Promise.all(statements.map((s) => resolve(index([s], alone))));
+  const imported = each.flatMap((o) => [...o.leaves].filter((l) => !l.includes("@/p/index.krs")));
+  const arrived = new Set([...imported, ...(await resolve(index([""], own))).leaves]);
   const outcomes = await Promise.all(
-    orders.map((order) => resolve(index(order.map((i) => statements[i])))),
+    orders.map((order) =>
+      resolve(
+        index(
+          order.map((i) => statements[i]),
+          own,
+        ),
+      ),
+    ),
   );
   const broken = new Set<Broken>();
   for (const outcome of outcomes) {
@@ -256,6 +266,11 @@ service Top {}
 }
 service Top {}
 `,
+  // A definition at the top level of a service other files put in a system.
+  "def.krs": `service Api {
+  domain Def {}
+}
+`,
   // The same id on another kind.
   "kind.krs": `system S {
   client Api {}
@@ -295,11 +310,36 @@ const BOTH_ORDERS = [
   [1, 0],
 ];
 
-/** Entries that already hold the ids the files declare, as the diagram's own author writes them. */
-const ENTRIES: Record<string, string> = {
-  "names Top": `\nservice Top {}\n`,
-  "names Top in S": `\nsystem S {\n  service Top {}\n}\nsystem T {\n  service Top {}\n}\n`,
-  "has its own": `\nsystem S {\n  service Api {\n    domain Mine {}\n  }\n}\nservice Top {\n  domain Own {}\n}\n`,
+/**
+ * Entries that already hold the ids the files declare, as the diagram's own
+ * author writes them. What the entry itself keeps out counts as lost too, so
+ * each statement is first tried with {@link OWN}; `alone` where an entry moves
+ * what arrives to another place.
+ */
+const ENTRIES: Record<string, { own: string; alone?: string; forms: string[] }> = {
+  "names Top": { own: `\nservice Top {}\n`, forms: ["*", "Top", "Top.Pay", "Top.Bill"] },
+  "names Top in S": {
+    own: `\nsystem S {\n  service Top {}\n}\nsystem T {\n  service Top {}\n}\n`,
+    alone: `\nsystem S {\n  service Top {}\n}\nsystem T {\n  service Top {}\n}\n`,
+    forms: ["*", "Top", "Top.Pay", "Top.Bill"],
+  },
+  "names Api in S": {
+    own: `\nsystem S {\n  service Api {}\n}\n`,
+    forms: ["*", "S", "Api", "S.Api", "S.Api.Order.Place"],
+  },
+  "has its own Api": {
+    own: `\nsystem S {\n  service Api {\n    domain Mine {}\n  }\n}\n`,
+    forms: ["*", "S", "S.Api", "S.Api.Order.Place"],
+  },
+  "has its own Top": {
+    own: `\nservice Top {\n  domain Own {}\n}\n`,
+    forms: ["*", "Top", "Top.Pay", "Top.Bill"],
+  },
+};
+/** `a`'s paths and what `b` calls the part only it has. */
+const IN_B: Record<string, string> = {
+  "Top.Bill": "Top.Tax",
+  "S.Api.Order.Place": "S.Api.Order.Refund",
 };
 
 interface Row {
@@ -307,6 +347,7 @@ interface Row {
   statements: string[];
   files: Files;
   own?: string;
+  alone?: string;
 }
 
 function rows(): Row[] {
@@ -360,24 +401,32 @@ function rows(): Row[] {
       }
     }
   }
-  for (const [entry, own] of Object.entries(ENTRIES)) {
-    const forms = entry === "has its own" ? ["*", "S", "S.Api", "S.Api.Order.Place"] : ["*"];
-    const top = [...forms, "Top", "Top.Pay", "Top.Bill"];
-    for (const one of top) {
-      for (const two of top) {
+  for (const [entry, { own, alone, forms }] of Object.entries(ENTRIES)) {
+    for (const one of forms) {
+      for (const two of forms) {
         for (const lib of ["a", "b"]) {
-          const second = two === "Top.Bill" && lib === "b" ? "Top.Tax" : two;
-          const other =
-            second === "S.Api.Order.Place" && lib === "b" ? "S.Api.Order.Refund" : second;
+          const second = (lib === "b" && IN_B[two]) || two;
           out.push({
-            name: `${entry}: a:${one} + ${lib}:${other}`,
-            statements: [statement(one, "a"), statement(other, lib)],
+            name: `${entry}: a:${one} + ${lib}:${second}`,
+            statements: [statement(one, "a"), statement(second, lib)],
             files: LIBS,
             own,
+            alone,
           });
         }
       }
     }
+  }
+  // A part of a service the system names, and the definition that completes it.
+  for (const part of ["S.Api", "S.Api.Stock"]) {
+    const { own } = ENTRIES["names Api in S"];
+    out.push({
+      name: `names Api in S: def:Api + b:${part}`,
+      statements: [statement("Api", "def"), statement(part, "b")],
+      files: LIBS,
+      own,
+      alone: own,
+    });
   }
   for (const one of ["*", "S", "Api", "S.Api", "Top"]) {
     for (const two of ["*", "S", "Api", "S.Api", "Top"]) {
@@ -389,6 +438,10 @@ function rows(): Row[] {
     }
   }
   return out;
+}
+
+function checkRow({ files, own = OWN, alone = OWN, statements }: Row): Promise<Broken[]> {
+  return check(files, own, statements, BOTH_ORDERS, alone);
 }
 
 /**
@@ -493,9 +546,11 @@ const KNOWN_GAPS: {
   },
   {
     issue: "#4045",
-    broken: ["doubled", "order"],
+    broken: ["order"],
     second: "a",
     pairs: [
+      [["names Api in S: a:*", "names Api in S: a:S"], ["S.Api.Order.Place"]],
+      [["names Api in S: a:S.Api.Order.Place"], ["*", "S"]],
       [
         ["names Top: a:*", "names Top: a:Top"],
         ["Top.Pay", "Top.Bill"],
@@ -511,6 +566,65 @@ const KNOWN_GAPS: {
     broken: ["lost", "order"],
     second: "b",
     pairs: [[["names Top in S: a:Top"], ["Top"]]],
+  },
+  // A named import of a service the entry names without content is dropped.
+  {
+    issue: "#4045",
+    broken: ["lost"],
+    second: "a",
+    pairs: [
+      [
+        ["names Api in S: a:Api", "names Api in S: a:S.Api"],
+        ["Api", "S.Api"],
+      ],
+    ],
+  },
+  {
+    issue: "#4045",
+    broken: ["lost"],
+    second: "b",
+    pairs: [
+      [
+        ["names Api in S: a:Api", "names Api in S: a:S.Api"],
+        ["Api", "S.Api", "S.Api.Order.Refund"],
+      ],
+      [["names Api in S: a:S.Api.Order.Place"], ["Api", "S.Api"]],
+    ],
+  },
+  {
+    issue: "#4045",
+    broken: ["lost", "order"],
+    second: "a",
+    pairs: [
+      [["names Api in S: a:Api", "names Api in S: a:S.Api"], ["S.Api.Order.Place"]],
+      [["names Api in S: a:S.Api.Order.Place"], ["Api", "S.Api"]],
+    ],
+  },
+  // A part, and then the definition that completes the service without it.
+  {
+    issue: "#4045",
+    broken: ["lost", "order"],
+    second: "b",
+    pairs: [[["names Api in S: def:Api"], ["S.Api.Stock"]]],
+  },
+  // A named import of a service the entry has another declaration of.
+  {
+    issue: "#4044",
+    broken: ["lost"],
+    second: "a",
+    pairs: [
+      [["has its own Api: a:S.Api"], ["S.Api", "S.Api.Order.Place"]],
+      [["has its own Api: a:S.Api.Order.Place"], ["S.Api"]],
+    ],
+  },
+  {
+    issue: "#4044",
+    broken: ["lost"],
+    second: "b",
+    pairs: [
+      [["has its own Api: a:S.Api"], ["S.Api", "S.Api.Order.Refund"]],
+      [["has its own Api: a:S.Api.Order.Place"], ["S.Api"]],
+    ],
   },
 ];
 
@@ -543,15 +657,13 @@ describe("every pair of import forms, in both orders (TPL-4048)", () => {
   });
 
   it.each(all.filter((r) => !GAP_BY_ROW.has(r.name)))("$name", async (row) => {
-    expect(await check(row.files, row.own ?? OWN, row.statements, BOTH_ORDERS)).toEqual([]);
+    expect(await checkRow(row)).toEqual([]);
   });
 
   it.each(all.filter((r) => GAP_BY_ROW.has(r.name)))(
     "$name still breaks (known gap, remove from KNOWN_GAPS when fixed)",
     async (row) => {
-      expect(await check(row.files, row.own ?? OWN, row.statements, BOTH_ORDERS)).toEqual(
-        GAP_BY_ROW.get(row.name)?.broken,
-      );
+      expect(await checkRow(row)).toEqual(GAP_BY_ROW.get(row.name)?.broken);
     },
   );
 });
@@ -661,7 +773,7 @@ describe("three imports in every order, generated (TPL-4048)", () => {
       const { files, statements } = generate(next, true);
       const { leaked } = await resolve({
         ...files,
-        "index.krs": statements.join("\n") + ENTRIES["names Top in S"],
+        "index.krs": statements.join("\n") + ENTRIES["names Top in S"].own,
       });
       if (leaked.length > 0) leaks.push({ leaked, files, statements });
     }

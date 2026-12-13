@@ -2157,7 +2157,7 @@ import { ECPlatform.ECommerce.Order } from "./services.krs"  // a place for Orde
 import { ECPlatform } from "./services.krs"                  // fills it: all of ECPlatform
 ```
 
-At the top level, where `service` / `client` / `domain` blocks of different declarations may share an id, the path enters only the block it names: the one its own file declares, or a `service` the importer declares without content. Any other block with that id stays beside it.
+At the top level, where `service` / `client` / `domain` blocks of different declarations may share an id, the path enters only the block it names: the one its own file declares, or a `service` that only declarations without content have reached. Such a `service` takes the parts of one declaration. Any other block with that id stays beside it.
 
 #### When to use path syntax
 
@@ -2227,7 +2227,7 @@ When the same `system` id appears in more than one file (the importer's own file
   - **A place** a path import made, and a declaration: the declaration fills the place. The children already there stay, and `label`, properties, edges and boundaries are the declaration's.
   - **Two declarations**: a `duplicate-node-in-system` error, and the first one stays. A `database` / `queue` / `storage` merges instead (S4.5).
   - The children of the two meet by the same rule, at every depth. Below the system's direct children a collision is a `duplicate-node-id-parent` error on the child that collides; its siblings are still merged.
-  - Not covered yet: a named import (`import { A }`, `import { S.A }`) of a child another declaration already holds leaves it out without a diagnostic, and one of a different kind lands beside it (#4044). A `service` without content still counts as a declaration here (#4045).
+  - Not covered yet: a named import (`import { A }`, `import { S.A }`) of a child another declaration already holds leaves it out without a diagnostic, and one of a different kind lands beside it (#4044). A `service` without content still counts as a declaration, at the top level too, and the definition that completes it drops the parts a path import had added (#4045).
 - **Edges**: union. Exact duplicates (same `from`, `to`, kind, label) are deduplicated; otherwise both are kept.
 
 This is the canonical way to split a large `system` into several files. The App / CLI's notion of "the current file" naturally becomes the source of truth for top-level system metadata.
@@ -2321,11 +2321,11 @@ No `infra-redeclared-across-files` diagnostic fires for this pattern — each in
 
 The same project always produces the same merged AST.
 
-Swapping `import` lines can change the order of the merged nodes and, where two declarations collide, which of them stays. It does not change whether something collides. Where nothing does, the nodes and the diagnostics are the same in every order. The exceptions are:
+Swapping `import` lines can change the order of the merged nodes and, where two declarations collide, which of them stays. It does not change whether something collides. Where nothing does, the nodes are the same in every order, and so are the codes and ids of the diagnostics; how many times one is reported can differ. The exceptions are:
 
-- the two cases S3 lists as not covered yet (#4044, #4045);
+- the cases S3 lists as not covered yet (#4044, #4045);
 - a bare-id import, whose node goes where a `system` already has a place for it when its line is read (#4047);
-- which `label`, tags, facets and boundaries a block shows when several declarations are behind it and the rules above do not say whose (#3720, #3809, #4070).
+- which `label`, tags, facets and boundaries a block shows when several declarations are behind it and the rules above do not say whose, and with it whether `system-property-conflict` is reported (#3720, #3809, #4070).
 
 > **Related TPLs**:
 > - [TPL-1381](../test-perspectives/TPL-1381-import-dag-not-cycle.md) — DAG re-arrival is not a cycle (S5)

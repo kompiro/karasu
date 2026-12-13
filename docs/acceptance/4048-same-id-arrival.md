@@ -39,6 +39,12 @@ type: feature
 
   > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `an infra block keeps its label and annotations when a reopen of it arrives, %s`
 
+- [ ] AT-13: 中身の無い `service Top {}` に path import が `Top.Pay` を入れたあと、同じ宣言の全体が届くと、その `service` が埋まり、`Top` は 1 つだけになる。中身の無い定義は、`system` が名指す `service` の中身を消さない
+
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `the whole of a declaration fills the empty service its part went into`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a service without content does not empty the one a system names, %s`
+
 ### AC-2: 別々の宣言は、ぶつかる子だけが報告され、ほかは合わさる
 
 - [ ] AT-4: `a.krs` の `{ S.Api.Order }` のあとに、別の `Order` を持つ `b.krs` の `{ S.Api }` を import すると、`Order` だけが `duplicate-node-id-parent` になり、`Stock` はそろう

@@ -55,7 +55,7 @@ export class BlockOwnership {
     return this.standings.get(node) ?? [this.bodyOf(node) ?? node];
   }
 
-  private standsFor(node: KrsNode, declaration: KrsNode): boolean {
+  standsFor(node: KrsNode, declaration: KrsNode): boolean {
     const standing = this.standings.get(node);
     return standing ? standing.has(declaration) : (this.bodyOf(node) ?? node) === declaration;
   }
@@ -80,7 +80,8 @@ export class BlockOwnership {
   /**
    * `completed` is `held`, a service in a system, with its body from
    * `definition`. What `held` had is replaced, so only the declaration first
-   * completed is kept, and only to tell two versions of one service apart.
+   * completed is kept: two versions of one service are told apart by it, and it
+   * says nothing new when it arrives again.
    *
    * `completed` holds the definition's own arrays, so `owner` does not own it:
    * the first write has to copy it like any other block of another file.
@@ -184,21 +185,30 @@ export class BlockOwnership {
   compare(held: KrsNode, incoming: KrsNode): "fill" | "same" | "keep" | "collide" {
     const [a, b] = [this.bodyOf(held), this.bodyOf(incoming)];
     if (a !== undefined && a === b) return "same";
-    if (b === undefined || this.isCompletedIn(incoming, b, held)) return "keep";
-    if (a === undefined || this.isCompletedIn(held, a, incoming)) return "fill";
+    if (b === undefined || this.isOnlyNamed(incoming, b, held, a)) return "keep";
+    if (a === undefined || this.isOnlyNamed(held, a, incoming, b)) return "fill";
     return "collide";
   }
 
   /**
    * Whether `body`, all that `node` holds of its own, is a service declared
-   * without content that `other` already stands for or completes. A service
-   * without content that `other` knows nothing of still counts as a body (#4045).
+   * without content, and the two are known to be one service: `other` already
+   * stands for `body` or completes it, or what `node` has came out of `other`'s
+   * own body. A service without content that is tied to `other` by nothing but
+   * the id still counts as a body (#4045).
    */
-  private isCompletedIn(node: KrsNode, body: KrsNode, other: KrsNode): boolean {
+  private isOnlyNamed(
+    node: KrsNode,
+    body: KrsNode,
+    other: KrsNode,
+    otherBody: KrsNode | undefined,
+  ): boolean {
     return (
       node.kind === other.kind &&
       isBodiless(body) &&
-      (this.completes.get(other) === body || this.standsFor(other, body))
+      (this.completes.get(other) === body ||
+        this.standsFor(other, body) ||
+        (otherBody !== undefined && this.standsFor(node, otherBody)))
     );
   }
 

@@ -4232,6 +4232,43 @@ facet pii {
       ]);
     });
 
+    it.each([
+      [
+        "a part, the empty one, the whole",
+        `import { Top.A } from "./f.krs"\nimport "./e.krs"\nimport "./f.krs"\n`,
+      ],
+      ["the empty one last", `import "./f.krs"\nimport { Top } from "./e.krs"\n`],
+    ])(
+      "a service without content does not empty the one a system names, %s",
+      async (_n, barrel) => {
+        const { krsFile, parts } = await project({
+          "index.krs": `import { Top } from "./b.krs"\nsystem S {\n  service Top {}\n}\n`,
+          "b.krs": barrel,
+          "e.krs": `service Top {}\n`,
+          "f.krs": `service Top {\n  domain A {}\n  domain B {}\n}\n`,
+        });
+        expect(parts(krsFile.systems[0].children)).toEqual(["Top: A B"]);
+      },
+    );
+
+    it("the whole of a declaration fills the empty service its part went into", async () => {
+      const own = await project({
+        "index.krs": `import { Top.Pay } from "./a.krs"\nimport { Top } from "./a.krs"\nservice Top {}\n`,
+        "a.krs": `service Top {\n  domain Pay {}\n  domain Bill {}\n}\n`,
+      });
+      expect(own.parts(own.krsFile.services)).toEqual(["Top: Pay Bill"]);
+      expect(own.codes).toEqual([]);
+
+      const system = await project({
+        "index.krs": `import "./whole.krs"\nimport "./part.krs"\n`,
+        "part.krs": `import { S.Api.Order } from "./whole.krs"\nimport { S.Api } from "./empty.krs"\n`,
+        "whole.krs": `system S {\n  service Api {\n    domain Order {}\n    domain Catalog {}\n  }\n}\n`,
+        "empty.krs": `system S {\n  service Api {}\n}\n`,
+      });
+      expect(system.parts(system.krsFile.systems[0].children)).toEqual(["Api: Order Catalog"]);
+      expect(system.codes).toEqual([]);
+    });
+
     // About 0.3 s. Looking through the whole list for every service takes it past
     // the default timeout.
     it("many files re-exporting many services of one id resolve in time", async () => {
@@ -4244,6 +4281,27 @@ facet pii {
         "index.krs": each((i) => `import "./x${i}.krs"\n`),
       };
       for (let i = 0; i < count; i++) files[`x${i}.krs`] = `import "./parts.krs"\n`;
+      const { krsFile } = await project(files);
+      expect(krsFile.services).toHaveLength(count);
+    });
+
+    // About 0.1 s: each `cN` stands for every one before it, and they all share
+    // `S.d`. Comparing all of that for every arrival took a minute.
+    it("services without content that each pass one part on resolve in time", async () => {
+      const count = 100;
+      const each = (line: (i: number) => string) =>
+        Array.from({ length: count }, (_, i) => line(i)).join("");
+      const passOn = (from: string) => `import { S.d } from "./${from}.krs"\nservice S {}\n`;
+      const files: Record<string, string> = {
+        "c0.krs": `service S {\n  domain d {}\n}\n`,
+        "b0.krs": each((i) => `import "./f${i}.krs"\n`),
+        "index.krs": `import "./b${count}.krs"\n`,
+      };
+      for (let i = 0; i < count; i++) {
+        files[`c${i + 1}.krs`] = passOn(`c${i}`);
+        files[`f${i}.krs`] = passOn(`c${count}`);
+        files[`b${i + 1}.krs`] = `import "./b${i}.krs"\n`;
+      }
       const { krsFile } = await project(files);
       expect(krsFile.services).toHaveLength(count);
     });
