@@ -568,7 +568,7 @@ export function buildNodePathIndex(
     priority: number;
     layer: "logical" | "physical";
   }
-  const candidates = new Map<string, Map<unknown, PathCandidate>>();
+  const candidates = new Map<string, Map<KrsNode, PathCandidate>>();
   const record = (
     node: KrsNode,
     path: string[],
@@ -576,20 +576,15 @@ export function buildNodePathIndex(
     layer: PathCandidate["layer"],
   ): void => {
     const entry: PathCandidate = { path, node, kind: node.kind, loc: node.loc, priority, layer };
-    const list = candidates.get(node.id) ?? new Map<unknown, PathCandidate>();
+    const list = candidates.get(node.id) ?? new Map<KrsNode, PathCandidate>();
     candidates.set(node.id, list);
-    // A candidate is a DECLARATION, not an occurrence: the merge can put one
-    // declared node into the tree more than once, and neither is a second one the
-    // author could rename. Only on the merged model (#2596): one file imported
-    // wholesale *and* by name, or a service mounted into both systems whose edges
-    // point at it. Once the merge wrote into that service the two are copies, as
-    // only the resolver can tell. The one with the higher priority stays (#4045).
-    // Looked up by key: very many nodes can have one id. Taken out first, a copy
-    // that replaces another is in traversal order too.
-    const key = declarationKey(node);
-    if ((list.get(key)?.priority ?? -1) >= priority) return;
-    list.delete(key);
-    list.set(key, entry);
+    // One object counts once, at its best place: the merge can put it into the
+    // tree more than once (#2596), by importing one file wholesale *and* by name,
+    // or by mounting a service into both systems whose edges point at it. Taken
+    // out first, it is in traversal order where a better place replaces another.
+    if ((list.get(node)?.priority ?? -1) >= priority) return;
+    list.delete(node);
+    list.set(node, entry);
   };
   const walk = (node: KrsNode, path: string[], parentServiceAnnotations: string[]): void => {
     const currentPath = [...path, node.id];
@@ -682,8 +677,13 @@ export function buildNodePathIndex(
     );
     const logical = distinct.filter((c) => c.layer === "logical");
     if (logical.length < 2 || logical.every((c) => c.kind === "domain")) continue;
-    for (const candidate of logical) {
-      if (candidate === winner) continue;
+    // Counted by DECLARATION: a merge that writes into a service two systems share
+    // copies it into each, which the author cannot rename away (#4045).
+    const counted = new Set([declarationKey(winner.node)]);
+    const isNew = (key: unknown) => !counted.has(key) && counted.add(key);
+    const losers = logical.filter((c) => isNew(declarationKey(c.node)));
+    if (losers.length < 2 && winner.layer !== "logical") continue;
+    for (const candidate of losers) {
       diagnostics.push({
         severity: "warning",
         code: "node-id-multiple-locations",

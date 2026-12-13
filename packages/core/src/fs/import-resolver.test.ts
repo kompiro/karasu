@@ -4361,10 +4361,13 @@ facet pii {
       const { krsFile, diagnostics } = await resolver.resolve("/p/index.krs");
       return {
         krsFile,
-        /** The children of `Api`, in every place it is drawn. */
-        apis: [...krsFile.systems.flatMap((s) => s.children), ...krsFile.services]
-          .filter((n) => n.id === "Api")
-          .map((n) => n.children.map((c) => c.id).sort()),
+        /** The children of `Api`, in every place it is drawn; one outside a system says so. */
+        apis: [
+          ...krsFile.systems.flatMap((s) => s.children.map((n) => [n, []] as const)),
+          ...krsFile.services.map((n) => [n, ["(top level)"]] as const),
+        ]
+          .filter(([n]) => n.id === "Api")
+          .map(([n, place]) => [...place, ...n.children.map((c) => c.id).sort()]),
         api: krsFile.systems[0]?.children.find((c) => c.id === "Api") ?? krsFile.services[0],
         diagnostics,
         codes: diagnostics.map((d) => d.code).filter((c) => c !== "service-outside-system"),
@@ -4494,7 +4497,7 @@ facet pii {
         "index.krs": `import { Api } from "./api.krs"\nservice Api {}\n`,
         "api.krs": definition,
       });
-      expect(apis).toEqual([["Order"]]);
+      expect(apis).toEqual([["(top level)", "Order"]]);
       expect(codes).toEqual([]);
     });
 
@@ -4807,6 +4810,7 @@ facet pii {
         "t.krs": `system ${system} {\n  service Api @${annotation} {}\n}\n`,
       });
       expect(krsFile.nodePathIndex.get("Api")).toEqual([winner, "Api"]);
+      expect(krsFile.nodePathRanking.get("Api")).toHaveLength(2);
       expect(codes).toEqual([]);
     });
 
@@ -4819,12 +4823,12 @@ facet pii {
     });
 
     // In pairs, a service with 2000 domains of one id in 1000 systems took over 60 s.
-    it("each node of one id is looked at once for the path index", async () => {
+    it("the number of nodes with one id does not multiply the work for the path index", async () => {
       const keys = vi.spyOn(BlockOwnership.prototype, "declarationKey");
       await project({
         "index.krs": `${"service Api {}\n".repeat(40)}`,
       });
-      expect(keys).toHaveBeenCalledTimes(40);
+      expect(keys).toHaveBeenCalledTimes(40 + 1);
       keys.mockRestore();
     });
 
