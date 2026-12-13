@@ -132,7 +132,12 @@ describe("readDecisions", () => {
     const rows = [row("q", "[P1a] [differ]")];
     const other = comment(rows, { author: "someone" });
     const prose = comment(rows, { body: `Decisions by kompiro, discussed:\n- ${rows[0]}` });
-    expect(readDecisions([other, prose]).decisions).toEqual([]);
+    expect(readDecisions([other])).toEqual({ decisions: [], unreadable: [] });
+    // Marks under another first line were meant to count, so they are reported.
+    expect(readDecisions([prose])).toEqual({
+      decisions: [],
+      unreadable: [expect.stringContaining("the first line is not the record's")],
+    });
   });
 });
 

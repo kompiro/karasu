@@ -227,7 +227,7 @@ node scripts/review/tier.ts classify --closes <N>   # PR を作る前。一致�
 聞いてある。CodeRabbit の指摘にもローカルレビューの指摘にも、どの段階でも同じ規則を使う。
 
 - **直すか、直さないか、聞くかは [decisions.md](decisions.md) で決める。** 当たっている指摘は、差分の外でも、PR の前から
-  あっても、迷ったらこの PR で直す。直さないなら、当てた原則の ID を対応に書く
+  あっても、迷ったらこの PR で直す。直さないなら、当てた原則の ID を対応に書く（聞いた指摘には付けない）
 - 重大度はレビュアーが付けたものを使い、付け替えない。重大度の無い指摘は Major として扱う。重大度は、直すかどうかには
   使わない。CodeRabbit の再レビューを頼むか（[coderabbit-rounds.md](coderabbit-rounds.md)）と、Low で却下できるか
   （下の「ローカルレビューの記録」）が変わる
@@ -255,8 +255,8 @@ gh pr edit <n> --body-file <本文ファイル>
 `## TPL impact` も同じく `<details>` に畳み、summary に `Cited: <引用した TPL の ID>` か `N/A` を書く。
 
 `<findings.json>` は `{reviewer, sev, where, finding, disposition}` の配列で、対応は `fixed in <sha>`・
-`declined: <理由>`・`→ #<Issue>` のどれかで書き、後の 2 つには当てた原則の ID を付ける（`→ #3900 (P1a)`。
-[decisions.md](decisions.md)「決めたことを残す」）。ID の付いた行があれば、`render` は `## Decided by Claude` 節も作って記録の
+`declined: <理由>`・`→ #<Issue>` のどれかで書き、後の 2 つには当てた原則の ID を付ける（`→ #3900 (P1a)`）。
+kompiro に聞いた指摘には付けず、`declined: asked in For Reviewers` などと書く（[decisions.md](decisions.md)「決めたことを残す」）。ID の付いた行があれば、`render` は `## Decided by Claude` 節も作って記録の
 直前に置く。レビュアーは `engineering`（/engineering:code-review）、`cli`
 （CodeRabbit CLI）、`coderabbit`（PR での CodeRabbit のレビュー）、`design`（Design Doc との照合）と書く。対応の
 `no deviation` は `design` の行にだけ使える。Design での CodeRabbit の 1 回の指摘も同じ表に

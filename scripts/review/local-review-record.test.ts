@@ -413,6 +413,19 @@ describe("principle ids (#3896)", () => {
   describe("the section in the PR body", () => {
     const errorsOf = (b: string) => decisionErrors(b, parseRecord(b));
 
+    it("cannot be skipped on High with a record that does not parse", () => {
+      const broken = body([finding({ disposition: "declined: too large (P1g)" })]).replace(
+        "too large",
+        "too | large",
+      );
+      for (const asked of [() => facts(), "record not needed"] as const) {
+        expect(recordErrors(broken, "high", asked)).toEqual([
+          expect.stringContaining("does not have 6 columns"),
+        ]);
+      }
+      expect(recordErrors(broken, "medium", () => facts())).toHaveLength(1);
+    });
+
     it("is written right before the record, replaced on a rerun, and removed when empty", () => {
       const first = upsertDecisions(body(decided), decided);
       expect(first).toMatch(/<!-- \/decided-by-claude -->\n\n<!-- local-review:v1 /);

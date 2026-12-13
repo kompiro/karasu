@@ -470,12 +470,12 @@ export function recordErrors(
   facts: (() => GitFacts) | "record not needed",
 ): string[] {
   const parsed = parseRecord(body);
-  return [
-    ...decisionErrors(body, parsed),
-    ...(tier === "high" || facts === "record not needed"
-      ? []
-      : verifyRecord(parsed, tier, facts())),
-  ];
+  const errors = decisionErrors(body, parsed);
+  if (tier !== "high" && facts !== "record not needed") {
+    return [...errors, ...verifyRecord(parsed, tier, facts())];
+  }
+  // The record is optional here, but one that cannot be read would hide its ids.
+  return "error" in parsed && body.search(OPEN) >= 0 ? [...errors, parsed.error] : errors;
 }
 
 /**

@@ -47,7 +47,7 @@ type: process
 - [ ] AT-5: 節が無い・古い・手で書き換えられている PR は落ち、原則の ID を使っていない PR（この仕組みより前の PR を含む）には
   節を求めない
 
-  > ✅ Automated — `scripts/review/local-review-record.test.ts` › `principle ids (#3896)` › `the section in the PR body` › `fails when it is missing, stale or edited, and passes in the web editor's CRLF` ／ `asks nothing of a body written before the principles` ／ `is asked for by the check on every tier, with the record below High`
+  > ✅ Automated — `scripts/review/local-review-record.test.ts` › `principle ids (#3896)` › `the section in the PR body` › `fails when it is missing, stale or edited, and passes in the web editor's CRLF` ／ `asks nothing of a body written before the principles` ／ `is asked for by the check on every tier, with the record below High` ／ `cannot be skipped on High with a record that does not parse`
 
 - [ ] AT-6: kompiro の答えを待つ問いが残る PR は、Low では落ちる（Low は答えを待たずにマージされる）
 
