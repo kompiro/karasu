@@ -209,7 +209,7 @@ node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/review/await-low-mer
 
 | `outcome` | すること |
 | --- | --- |
-| `merged-by-merger` | 終わり。下の「マージ後の後始末」をする |
+| `merged-by-merger` | 終わり。下の「マージ後の後始末」をする。`openIssues` が空でなければ、PR が `Closes` で指した Issue が閉じていない。その Issue を手で閉じ、JSON 行と一緒に kompiro に知らせる。`null` なら読めていないので、`Closes` で指した Issue が閉じたかを `gh issue view` で確かめ、open なら同じようにする |
 | `merged-otherwise` | merger の App 以外（人の手など）がマージした。下の「マージ後の後始末」をする |
 | `fix-pr` | `reasons` の問題を PR で直し、もう一度走らせる。コミットを足すなら下の「PR を作った後に差分を足すとき」に従う |
 | `checks-stuck` | 止まった check を `gh run rerun <run-id>` で走らせ直す。必須 check が 1 本も現れていなければ PR を close して reopen する。もう一度走らせる |
