@@ -305,7 +305,7 @@ export function renderFromLayout(
       : overlay.membership
     : undefined;
   // A card that knows its path is ringed by what that node declared (#2934); the
-  // bare union would ring every node sharing its id. Stubs, ghosts and edge
+  // bare union would ring every node sharing its id. Stubs, other ghosts and edge
   // endpoints carry no path and read the bare map (with the folded stubs).
   const facetsFor = (
     nodeId: string,
@@ -350,12 +350,13 @@ export function renderFromLayout(
     layoutResult.nodeIdentity === "key" ? mapKey : layoutNode.id;
   for (const [mapKey, layoutNode] of layoutResult.nodes) {
     const nodeId = elementIdOf(mapKey, layoutNode);
+    const paintPath = layoutNode.path ?? layoutNode.sourcePath;
     const nodeStyle = resolveNodeStyle(
       styles,
       nodeId,
       layoutNode.annotations,
       layoutNode.id,
-      layoutNode.path,
+      paintPath,
     );
     const byPath =
       layoutNode.path !== undefined && options?.nodeDiffMetaByPath !== undefined
@@ -373,7 +374,7 @@ export function renderFromLayout(
       ? renderCategoryStub(
           layoutNode,
           palette,
-          facetsFor(nodeId, layoutNode.id, layoutNode.path),
+          facetsFor(nodeId, layoutNode.id, paintPath),
           overlay !== undefined,
           overlay?.colorOf,
         )
@@ -387,7 +388,7 @@ export function renderFromLayout(
           childLevelLinks,
           diffState,
           diffMeta,
-          facetsFor(nodeId, layoutNode.id, layoutNode.path),
+          facetsFor(nodeId, layoutNode.id, paintPath),
           overlay !== undefined,
           overlay?.colorOf,
           styles.boundaryFrames,

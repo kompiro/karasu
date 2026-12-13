@@ -348,11 +348,11 @@ export const en: Translations = {
   "warning.edgeEndpointNotAtScope.qualifyHint": ({ ownerId, endpointId }) =>
     `Reference the target qualified ("${ownerId}.${endpointId}") so the relation renders in the entity view`,
   "warning.edgeEndpointNotAtScope.descendHint": ({ endpointId, candidates }) =>
-    `"${endpointId}" is not a whole path from a top-level system, so no view can draw its target. Spell it from one — the target is declared at ${candidates.join(", ")}`,
+    `No view draws this edge with its target written as "${endpointId}". Write the target as ${candidates.join(" or ")}`,
   "warning.edgeEndpointNotAtScope.placeHint": ({ hostKind, hostId, target }) =>
-    `No view draws the target of an edge declared here. Declare it on ${hostKind} "${hostId}" instead (\`${hostId} { -> ${target} }\`)`,
+    `No view draws this edge where it is declared. Write \`${hostId} -> ${target}\` in the block of ${hostKind} "${hostId}" instead`,
   "warning.edgeEndpointNotAtScope.apartHint":
-    "No view draws both ends of this edge. Connect two blocks that one view shows together, such as two domains or two services of the same system",
+    "No view draws this edge. Connect two blocks that one view shows together, such as two domains or two services of the same system",
   "warning.edgeTargetAmbiguous.message": ({ path, candidates }) =>
     `Edge target "${path}" matches multiple nodes of different kind or depth: ${candidates
       .map((c) => `${c.path} (${c.kind})`)

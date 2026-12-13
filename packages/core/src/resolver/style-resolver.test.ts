@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { resolveStyles, nodeStyleKey, edgeStyleKey } from "./style-resolver.js";
+import { resolveStyles, nodeStyleKey } from "./style-resolver.js";
+import { edgeStyleKey } from "../view/edge-key.js";
 import { analyze } from "./warnings.js";
 import { getBuiltinStyleSheet } from "../builtins/default-style.js";
 import { StyleParser } from "../parser/style-parser.js";

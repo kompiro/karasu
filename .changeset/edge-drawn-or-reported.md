@@ -4,7 +4,7 @@
 "karasu-vscode": patch
 ---
 
-Every edge whose target exists is now either drawn or reported, whichever block declares it and however the target is spelled (#3655, #4036, #4038).
+An edge whose target exists is now either drawn or reported, whichever block declares it and however the target is spelled (#3655, #4036, #4038). One edge is not covered: from a `system` block to a top-level `domain`, which only the draw.io export draws.
 
 - An edge between domains may spell its target as a whole path (`Ordering -> Shop.Billing.Invoicing`) and draws the same arrow as the bare id.
 - A dotted target that names nothing warns `cross-system-ref-unresolved` in `service`, `domain` and `entity` blocks too, not only at `system` scope. Its message now says that the edge is not drawn.

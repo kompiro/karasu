@@ -32,7 +32,7 @@ import { type DiagramTheme, resolvePalette } from "../renderer/palette.js";
 import { renderOrgView as _renderOrgView } from "../renderer/org-renderer.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractView } from "../view/view-extract.js";
-import type { ViewPath } from "../view/view-slice.js";
+import { viewSpelledEdges, type ViewPath } from "../view/view-slice.js";
 import { withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
@@ -326,7 +326,7 @@ export async function compileSystemDiff(
     undefined,
     undefined,
     undefined,
-    diffed.slice.childEdges,
+    viewSpelledEdges(diffed.slice),
     afterResolved.krsFile.nodePathRanking,
     NO_CYCLIC_TAG,
   );

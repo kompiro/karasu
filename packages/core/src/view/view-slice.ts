@@ -65,6 +65,8 @@ export interface GhostDomain {
    * `<service>.<domain>` when another node on the canvas holds that id (#4038).
    */
   key: string;
+  /** Full path of the domain, so the card is styled as that node whatever its {@link key}. */
+  path: readonly string[];
   /** Label of the service that owns this domain — shown as sub-label on the ghost node. */
   parentServiceLabel: string;
   /**
@@ -276,4 +278,16 @@ export function emptySlice(
     systemEdges: new Map(),
     expandedFrames: [],
   };
+}
+
+/** The edges of a slice that a view spelled itself, to be styled with it. */
+export type ViewSpelledEdges = Pick<ViewSlice, "childEdges" | "ghostDomainEdges">;
+
+/**
+ * The edges a slice may spell in a way the model does not: the ones a view
+ * derives, and those to a ghost domain, whose end is the ghost's key (#4038).
+ * Every caller of `resolveStyles` with a slice passes these as `extraEdges`.
+ */
+export function viewSpelledEdges(slice: ViewSpelledEdges): KrsEdge[] {
+  return [...slice.childEdges, ...slice.ghostDomainEdges];
 }

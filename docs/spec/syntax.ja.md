@@ -950,7 +950,7 @@ service が共有するかで判定し、こちらは所有境界の越境で判
 - **bare** の端点は `peers(C)` に属していなければならない
 - **qualified** の端点はトップレベル `system` から対象までの path を丸ごと
   綴らなければならず、そのエッジは `system` ブロックか、その直下のブロックか、
-  トップレベルの `service`・`domain` で宣言しなければならない。`peers(C)` のノードを
+  `client` 以外のトップレベルブロックで宣言しなければならない。`peers(C)` のノードを
   丸ごとの path で綴ったときは、どの深さでもその peer を指す
 
 次の 2 種類のエッジは、1 つの `system` の中に限り `peers(C)` より遠くまで届く:
@@ -1016,12 +1016,14 @@ domain Ordering {
 
 したがって、参照先が存在するエッジは、どのブロックで宣言しても、参照先をどう綴っても、
 いずれかのビューに描画されるか、`edge-endpoint-not-at-scope` として報告されるかの
-どちらかになる。ヒントは、エッジが描画されるようになる直し方を示す:
+どちらかになる。例外は、`system` ブロックからトップレベルの `domain` へのエッジである。
+このエッジは draw.io の書き出しだけが描画し、どの診断も報告しない。ヒントは、エッジが
+描画されるようになる直し方を示す:
 
 - **参照先を書き直す。** `Checkout.Payment` が指すノードの path は `Shop` から始まる
   ので、この参照は path ではなく断片である。ヒントは anchor された綴り
-  （`Shop.Checkout.Payment`）を示す。別の domain の entity を bare id で指したときも
-  同じで、`DomainId.EntityId` と書く
+  （`Shop.Checkout.Payment`）を示す。エッジの隣に無いノードを bare id で指したときも
+  同じである。別の domain の entity なら `DomainId.EntityId` と書く
 - **別のブロックで宣言する。** 上の例のように起点のブロックで宣言するか、それを囲む
   ブロックで宣言する。`domain` → `service` のエッジと、`domain` から別の system への
   エッジは、囲んでいる `service` で宣言すれば描画される

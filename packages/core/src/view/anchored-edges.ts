@@ -1,5 +1,6 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
 import { edgeEndpointRef } from "../resolver/edge-endpoint.js";
+import { nodePathKey } from "../parser/node-path.js";
 import { edgeKindKey } from "./edge-key.js";
 
 export function nodeId(node: KrsNode): string {
@@ -63,6 +64,31 @@ function onCanvas(edge: KrsEdge, containerPath: NodeIdPath | undefined): KrsEdge
   const inside =
     ref.length === containerPath.length + 1 && containerPath.every((id, i) => id === ref[i]);
   return inside ? withTarget(edge, ref[ref.length - 1]) : edge;
+}
+
+/**
+ * The edges of `system`'s domains whose target is a whole path to a domain of
+ * the same system, written with the id that path ends in.
+ */
+export function edgesByTargetId(system: KrsNode): KrsEdge[] {
+  const services = system.children.filter((c) => c.kind === "service");
+  const paths = new Map(
+    services.flatMap((service) =>
+      service.children
+        .filter((c) => c.kind === "domain")
+        .map((domain) => [nodePathKey([system.id, service.id, domain.id]), domain.id] as const),
+    ),
+  );
+  return services.flatMap((service) =>
+    service.children.flatMap((child) =>
+      child.kind !== "domain"
+        ? []
+        : child.edges.flatMap((edge) => {
+            const id = paths.get(edge.to);
+            return id === undefined ? [] : [{ ...edge, to: id }];
+          }),
+    ),
+  );
 }
 
 /**
@@ -149,7 +175,7 @@ export function withChildAnchoredEdges(system: KrsNode): KrsEdge[] {
  * the store's ER view — hand-written `table` edges and the foreign keys
  * `translate --from db` emitted — which is why `coverage` reads it (#2723).
  */
-export function containerCanvasEdges(container: KrsNode, containerPath?: NodeIdPath): KrsEdge[] {
+export function containerCanvasEdges(container: KrsNode, containerPath: NodeIdPath): KrsEdge[] {
   const childIds = new Set(container.children.map(nodeId));
   const ownEdges = container.edges.filter((e) => childIds.has(e.from) && childIds.has(e.to));
   const drawnKeys = new Set(ownEdges.map(drawnEdgeKey));

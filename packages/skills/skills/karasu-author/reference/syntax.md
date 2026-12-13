@@ -1028,8 +1028,8 @@ Then:
 - a **bare** endpoint must be in `peers(C)`;
 - a **qualified** endpoint must spell the whole path from a top-level
   `system` down to the target, and the edge must be declared in a `system`
-  block, in a block directly inside one, or in a top-level `service` or
-  `domain`. A whole path to a node in `peers(C)` is that peer, at any depth.
+  block, in a block directly inside one, or in a top-level block other than a
+  `client`. A whole path to a node in `peers(C)` is that peer, at any depth.
 
 Two kinds of edge reach further than `peers(C)`, within one `system`:
 
@@ -1096,12 +1096,15 @@ domain Ordering {
 
 Every edge whose target exists is therefore either drawn on some view or reported
 as `edge-endpoint-not-at-scope`, whichever block declares it and however the
-target is spelled. The hint names a change that gets the edge drawn:
+target is spelled. One edge is outside this rule: from a `system` block to a
+top-level `domain`, which only the draw.io export draws and nothing reports. The
+hint names a change that gets the edge drawn:
 
 - **Respell the target.** `Checkout.Payment` names a node whose path starts at
   `Shop`, so the reference is a fragment rather than a path. The hint gives the
-  anchored spelling (`Shop.Checkout.Payment`). A bare id for another domain's
-  entity is the same case, with `DomainId.EntityId` as the spelling.
+  anchored spelling (`Shop.Checkout.Payment`). A bare id for a node that does
+  not stand beside the edge is the same case; for another domain's entity the
+  spelling is `DomainId.EntityId`.
 - **Declare it on another block.** Either on the block it starts at, as in the
   example above, or on an enclosing one: a `domain` → `service` edge, or a
   `domain` edge into another system, is drawn once the enclosing `service`

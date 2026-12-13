@@ -6,7 +6,7 @@
  */
 
 import type { ResolvedEdgeStyle, ResolvedStyles } from "../types/style.js";
-import { edgeStyleKey } from "../resolver/style-resolver.js";
+import { edgeStyleKey } from "../view/edge-key.js";
 import { edgeKey } from "../diff/view-diff.js";
 import type { LayoutEdge } from "./layout-types.js";
 

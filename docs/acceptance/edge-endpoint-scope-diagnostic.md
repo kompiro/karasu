@@ -84,7 +84,7 @@ type: product
 
 - [x] AT-M: `domain` の中に丸ごとの path で書いた同じ system の domain へのエッジが、bare id で書いたときと同じ図になる。同じ id の domain が 2 つのサービスにあっても、path が名指した方に届く
 
-  > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › a domain edge spelled as a whole path (#4038)
+  > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › a domain edge spelled as a whole path (#4038) ／ `packages/core/src/compile/whole-path-edge-style.test.ts` › a domain edge is drawn alike as a bare id and as a whole path
 
 ### AC-5: 診断の文面が図と一致する（#4036）
 

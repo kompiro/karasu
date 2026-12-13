@@ -5,6 +5,7 @@ import type {
   EntityNode,
   InfraKind,
   EdgeKind,
+  NodeIdPath,
 } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
 import {
@@ -309,12 +310,12 @@ function collectPhysical(
 
   // Every `database` node by id — reopened blocks (S4.5) each carry their own
   // recorded edges, so the diff unions over all of them.
-  const storesById = new Map<string, KrsNode[]>();
+  const storesById = new Map<string, DeclaredStore[]>();
   for (const sys of systems) {
     for (const child of sys.children) {
       if (!INFRA_KIND_SET.has(child.kind) || child.kind !== "database") continue;
       const list = storesById.get(child.id) ?? [];
-      list.push(child);
+      list.push({ store: child, path: [sys.id, child.id] });
       storesById.set(child.id, list);
     }
   }
@@ -354,6 +355,12 @@ type StoreRelationDiff = Pick<
   "recordedWithoutProjection" | "projectionWithoutRecorded" | "directionMismatch" | "kindMismatch"
 >;
 
+/** A `database` node, with the path its canvas resolves whole-path edges from. */
+interface DeclaredStore {
+  store: KrsNode;
+  path: NodeIdPath;
+}
+
 /**
  * Diff the two edge sets of a store's ER view (#2723): what the `.krs` records
  * on the leaves against what the entity layer projects onto them. Both sets
@@ -362,7 +369,7 @@ type StoreRelationDiff = Pick<
  * ordered pair; the first edge per pair on each side decides its kind.
  */
 function diffStoreRelations(
-  stores: readonly KrsNode[],
+  stores: readonly DeclaredStore[],
   systems: readonly KrsNode[],
 ): StoreRelationDiff {
   const diff: StoreRelationDiff = {
@@ -375,8 +382,8 @@ function diffStoreRelations(
   const key = (from: string, to: string): string => edgeKey({ from, to });
   const recorded = new Map<string, { from: string; to: string; kind: EdgeKind }>();
   const projected = new Map<string, { from: string; to: string; kind: EdgeKind }>();
-  for (const store of stores) {
-    for (const e of containerCanvasEdges(store)) {
+  for (const { store, path } of stores) {
+    for (const e of containerCanvasEdges(store, path)) {
       const k = key(e.from, e.to);
       if (!recorded.has(k)) recorded.set(k, { from: e.from, to: e.to, kind: e.kind });
     }

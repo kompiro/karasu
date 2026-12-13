@@ -417,7 +417,13 @@ export function chipZoneOf(
 ): Rect | undefined {
   {
     if (node.tags?.includes(CATEGORY_STUB_TAG)) return undefined;
-    const style = resolveNodeStyle(styles, nodeId, node.annotations, node.id, node.path);
+    const style = resolveNodeStyle(
+      styles,
+      nodeId,
+      node.annotations,
+      node.id,
+      node.path ?? node.sourcePath,
+    );
     const buttonCount =
       (node.hasDescription || node.linkCount > 0 || !!node.properties.team || !!node.properties.role
         ? 1

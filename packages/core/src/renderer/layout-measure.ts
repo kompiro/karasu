@@ -131,6 +131,8 @@ export function makeLayoutNode(
     ghostBand?: "above" | "below";
     /** Full path of the node (see `LayoutNode.path`); omitted for ghosts and stubs. */
     path?: readonly string[];
+    /** See `LayoutNode.sourcePath`. */
+    sourcePath?: readonly string[];
   },
 ): LayoutNode {
   return {
@@ -138,6 +140,7 @@ export function makeLayoutNode(
     tags: node.tags,
     id: key,
     path: opts.path,
+    ...(opts.sourcePath !== undefined ? { sourcePath: opts.sourcePath } : {}),
     label: opts.label,
     annotations: opts.annotations,
     subLabel: opts.subLabel,

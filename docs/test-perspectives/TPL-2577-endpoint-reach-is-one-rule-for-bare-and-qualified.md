@@ -83,6 +83,9 @@ scope:
       「見つからない」でもなく、**書き直しを促す診断**になること。あわせて
       **中途半端な描画が残らない**こと（ghost フレームもノードも作られない）
 - [ ] 判定が宣言順に依存しないこと
+- [ ] 同じノードを指す 2 つの綴りが、線の有無だけでなく**スタイルまで同じ図**になること。view が端点を
+      書き直す（丸ごとの path を id に、重なる id をゴーストのキーに）と、綴りをキーにした後段の表引きが
+      外れて既定の見た目に落ちる（#3655 のレビュー） [guard: `packages/core/src/compile/whole-path-edge-style.test.ts`]
 
 ## 関連テスト
 
@@ -95,6 +98,7 @@ scope:
   qualified endpoint を持ち、それが解決することも見る
 - `packages/core/src/view/edge-target-render-or-warn.test.ts` — 宣言するブロック × 参照先の綴りの総当たりで、
   bare と qualified の同じ参照先が同じ規則で判定されることを確かめる（#3655、#4038）
+- `packages/core/src/compile/whole-path-edge-style.test.ts` — 綴りの違う同じエッジの SVG が、各ビューで一致することを確かめる
 
 ## 派生元 spec
 

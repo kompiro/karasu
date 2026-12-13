@@ -612,6 +612,9 @@ const NOT_A_DERIVATION: Record<string, string> = {
   drawnEdgeKey: "a map key for an edge; no output edge",
   isAnchoredAt: "a predicate",
   withTarget: "re-targets one authored edge to the node it names; every other field is kept",
+  edgesByTargetId:
+    "re-targets authored domain edges for the style map alone; every other field is kept and no " +
+    "view draws the result",
   collectAnchoredPeerEdges:
     "returns the authored edges whose endpoints are peers; one that spells its target as a path " +
     "comes back through withTarget, the rest as the same objects",
@@ -646,6 +649,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   // edge-key.ts
   edgeKey: "a map key",
   edgeKindKey: "a map key",
+  edgeStyleKey: "a map key",
   // ghost-synthesis.ts
   emptyGhostSynthesis: "the empty result",
   // org-view-extract.ts
@@ -667,6 +671,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   extractView: "dispatches to the derivations above; each derived family has its own row",
   resolveContainerChain: "resolves a view path to nodes",
   emptySlice: "the empty slice",
+  viewSpelledEdges: "concatenates two edge lists of a slice, unchanged, for the style map",
   physicalTargetsOf:
     "re-exported index of what a `<Parent>.<Child>` can name (#3794); builds no node or edge",
 };

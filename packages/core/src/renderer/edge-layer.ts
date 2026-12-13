@@ -171,8 +171,10 @@ export function renderEdgeLayer(
     // An endpoint is read through its card, so a card sharing its id with a
     // member does not keep its edge lit (#2934); the multi-system root names
     // the card by `fromKey` / `toKey`, every other canvas by the bare id.
-    const endpointFacets = (id: string, key: string | undefined): readonly string[] =>
-      facetsFor(id, id, layoutResult.nodes.get(key ?? id)?.path);
+    const endpointFacets = (id: string, key: string | undefined): readonly string[] => {
+      const card = layoutResult.nodes.get(key ?? id);
+      return facetsFor(id, id, card?.path ?? card?.sourcePath);
+    };
     const edgeFacets = edgeFacetsFor(edgeLayout);
     const edgeDimmed =
       overlay !== undefined &&

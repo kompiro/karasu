@@ -1574,19 +1574,6 @@ function detectEdgeEndpointsNotAtScope(
     ...file.storages,
   ];
 
-  /**
-   * id -> the node it resolves to (first declaration wins). Existence is a
-   * model-wide question — the same question `unresolved-edge-endpoint` asks —
-   * so this index stays keyed by id even though the peer sets are not.
-   */
-  const nodeById = new Map<string, KrsNode>();
-  const index = (node: KrsNode): void => {
-    if (!nodeById.has(node.id)) nodeById.set(node.id, node);
-    for (const child of node.children) index(child);
-  };
-  for (const system of file.systems) index(system);
-  for (const node of topLevel) index(node);
-
   // `peers(C)` — and the orphan-frame reasoning behind it — moved to
   // `edge-endpoint.ts` with slice E (#2577), so this detector and the ghost
   // resolution in `view-extract.ts` / `ghost-synthesis.ts` read one definition. The bare set is
@@ -1623,26 +1610,29 @@ function detectEdgeEndpointsNotAtScope(
             : resolution.inScope.length > 0;
         if (drawn) continue;
 
-        // Bare: ADR-2075's judgement, down to reading the endpoint off the
-        // model-wide first-declaration-wins index.
-        const bare = ref.length === 1 ? nodeById.get(endpointId) : undefined;
-        if (side === "from" && container.kind === "domain" && bare?.kind === "domain") continue;
-        const owner = bare && scope.parentOf(bare);
-        const target = resolution.matches[0];
+        // A bare source reads as the first node declared with that id
+        // (ADR-2075). A target is described as the node the hint reaches, so
+        // the message and the hint name one node.
+        const [first] = resolution.matches;
+        const bareDomain = ref.length === 1 && first.kind === "domain";
+        if (side === "from" && container.kind === "domain" && bareDomain) continue;
+        const { target, change } =
+          side === "to"
+            ? edgeScopeFix(scope, container, edge, resolution)
+            : { target: first, change: { fix: "anchor" as const } };
+        const owner = ref.length === 1 ? scope.ownerOf(target) : undefined;
         warnings.push({
           kind: "edge-endpoint-not-at-scope",
           params: {
             from: edge.from,
             to: edge.to,
             endpointId,
-            endpointKind: bare?.kind ?? target.kind,
+            endpointKind: target.kind,
             ...(owner !== undefined ? { ownerId: owner.id, ownerKind: owner.kind } : {}),
             scopeId: container.id,
             scopeKind: container.kind,
             ...(ref.length > 1 ? { qualified: true as const } : {}),
-            ...(side === "from"
-              ? { fix: "anchor" as const }
-              : edgeScopeFix(scope, container, edge, resolution)),
+            ...change,
           },
           loc: edge.loc,
         });

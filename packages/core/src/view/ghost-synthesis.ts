@@ -3,6 +3,7 @@ import { nodePathIdentityKey, nodePathKey } from "../parser/node-path.js";
 import { edgeEndpointRef, type GhostEndpointMatch } from "../resolver/edge-endpoint.js";
 import { nodeId, withChildAnchoredEdges, withTarget } from "./anchored-edges.js";
 import { domainTargetResolver } from "./derived-edges.js";
+import { withoutUnassignedSegment } from "./unassigned-system.js";
 import type { GhostDomain, GhostSystem } from "./view-slice.js";
 
 /**
@@ -120,6 +121,7 @@ function buildGhostDomains(
     ghosts.set(node, {
       node,
       key,
+      path: withoutUnassignedSegment([system.id, service.id, node.id]),
       parentServiceLabel: service.label ?? service.id,
       parentServiceId: service.id,
     });

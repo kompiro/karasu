@@ -384,7 +384,7 @@ describe("edge-endpoint-not-at-scope names the fix the detector chose", () => {
     [{ fix: "qualify", ownerId: "Billing", endpointId: "Invoice" }, "Billing.Invoice"],
     [
       { fix: "place", placement: { hostKind: "service", hostId: "Api", target: "Erp.Led" } },
-      "Api { -> Erp.Led }",
+      "`Api -> Erp.Led`",
     ],
     [{ fix: "anchor" }, "Ordering { -> Billing }"],
     [{ fix: "apart" }, "system"],

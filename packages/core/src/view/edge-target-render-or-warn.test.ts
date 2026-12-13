@@ -236,6 +236,55 @@ describe("an edge written outside its source block", () => {
   });
 });
 
+// An id that several nodes hold: the hint names one a view draws from here,
+// and the message describes that same node.
+describe("the hint for a target that more than one node answers to", () => {
+  const hint = (source: string) => {
+    const reports = analyze(Parser.parse(source).value, []).filter((w) => UNDRAWN.has(w.kind));
+    expect(reports).toHaveLength(1);
+    return reports[0].params;
+  };
+
+  it("an entity is sent to the one in its own system", () => {
+    const params = hint(`
+system Erp { service Led { domain Clients { entity Customer {} } } }
+system Shop { service Api {
+  domain Orders { entity Order { Order -> Customer } }
+  domain Customers { entity Customer {} }
+} }`);
+    expect(params).toMatchObject({ fix: "qualify", ownerId: "Customers", ownerKind: "domain" });
+  });
+
+  it("only the spellings that get drawn are offered", () => {
+    const params = hint(`
+system Shop {
+  service Api { domain Billing { usecase Pay {} } }
+  service Web {}
+  Web -> Billing.Pay
+}
+domain Billing { usecase Pay {} }`);
+    expect(params).toMatchObject({ fix: "spell", candidates: ["Shop.Api.Billing.Pay"] });
+  });
+});
+
+describe("the hint keeps an edge in its block when a respelling is enough", () => {
+  it.each([
+    ["service", "Api", "Catalog", "Shop.Web.Catalog"],
+    ["client", "App", "Catalog", "Shop.Web.Catalog"],
+    ["system", "Buyer", "Led", "Erp.Led"],
+    ["domain in a top-level service", "Inner", "OtherSvc.Outer", "Outer"],
+  ])("%s: %s -> %s", (place, from, to, respelled) => {
+    const [report] = judge(place, from, to).reports;
+    expect(report.params).toMatchObject({ fix: "spell", candidates: [respelled] });
+    expect(judge(place, from, respelled).drawn).not.toEqual([]);
+  });
+
+  it("but does not offer a path into the block's own content", () => {
+    const [report] = judge("service", "Api", "Orders").reports;
+    expect(report.params).toMatchObject({ fix: "apart" });
+  });
+});
+
 describe("a domain edge spelled as a whole path (#4038)", () => {
   it.each([
     ["Billing", "Shop.Api.Billing"],

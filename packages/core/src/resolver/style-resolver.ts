@@ -1,21 +1,16 @@
-import type {
-  KrsNode,
-  KrsEdge,
-  EdgeKind,
-  DeployNode,
-  OrganizationBlock,
-  TeamNode,
-} from "../types/ast.js";
+import type { KrsNode, KrsEdge, DeployNode, OrganizationBlock, TeamNode } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
 import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
-import { edgeKey, edgeKindKey } from "../view/edge-key.js";
+import { edgeStyleKey } from "../view/edge-key.js";
+import { edgesByTargetId } from "../view/anchored-edges.js";
 import { hasShape } from "../shapes/shape-registry.js";
 // `hasShape` answers for the built-in icons only once they are registered (#2802).
 import "../shapes/builtin-icons.js";
 import { withoutLosingBuiltinVariants } from "./variant-rules.js";
 import { NON_AUTHOR_SHEET_IDS } from "../builtins/non-author-sheets.js";
 import { flattenSheetsInCascadeOrder, mergeInCascadeOrder } from "../style/cascade.js";
+import { viewSpelledEdges, type ViewSpelledEdges } from "../view/view-slice.js";
 import type {
   StyleSheet,
   StyleRule,
@@ -238,6 +233,13 @@ export function resolveStyles(
       edgeStyles.set(edgeStyleKey(edge.from, edge.to, edge.kind), style);
       edgeStyles.set(edgeStyleKey(edge.from, edge.to, undefined), style);
     }
+  }
+
+  // A view that draws both domains spells a whole path by the id it ends in, so
+  // its style is found there too. An edge written that way keeps its own (#4038).
+  // Reversed, so the last of several edges decides, as in the loop above.
+  for (const system of systems) {
+    addMissingEdgeStyles(edgeStyles, allRules, edgesByTargetId(system).reverse(), cyclicTag);
   }
 
   if (extraNodes) {
@@ -826,7 +828,7 @@ const flattenedRulesCache = new WeakMap<StyleSheet[], StyleRule[]>();
  * dash. Calling this on each page's slice closes that gap (TPL-219: the static
  * bundle shows what the app shows). Returns the slice for use inline.
  */
-export function styleDerivedEdges<T extends { childEdges: KrsEdge[] }>(
+export function styleDerivedEdges<T extends ViewSpelledEdges>(
   slice: T,
   styles: ResolvedStyles,
   sheets: StyleSheet[],
@@ -836,24 +838,6 @@ export function styleDerivedEdges<T extends { childEdges: KrsEdge[] }>(
     rules = flattenSheetsInCascadeOrder(sheets);
     flattenedRulesCache.set(sheets, rules);
   }
-  addMissingEdgeStyles(styles.edges, rules, slice.childEdges);
+  addMissingEdgeStyles(styles.edges, rules, viewSpelledEdges(slice));
   return slice;
-}
-
-/**
- * Build the style-map key for an edge.
- *
- * Parallel edges between the same `(from, to)` pair (e.g. a sync `A -> B` and an
- * async `A --> B`) must each keep their own resolved style — `kind` drives the
- * stroke style, so keying the map by `from->to` alone makes the last edge clobber
- * the others. Appending the kind disambiguates them. Synthetic layout-only edges
- * (delivers, owns, ghosts, aggregated domain edges) pass `kind === undefined` and
- * fall back to the bare `from->to` key, which the resolver also registers.
- *
- * The pair goes through `edgeKey` / `edgeKindKey`, so `a -> "b->c"` and
- * `"a->b" -> c` keep two entries instead of sharing `a->b->c` (#3481). An
- * ordinary edge keys `A->B` / `A->B#sync` as before.
- */
-export function edgeStyleKey(from: string, to: string, kind: EdgeKind | undefined): string {
-  return kind === undefined ? edgeKey({ from, to }) : edgeKindKey({ from, to, kind });
 }

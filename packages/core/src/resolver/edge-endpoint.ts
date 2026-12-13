@@ -75,6 +75,8 @@ export interface EdgeEndpointIndex {
   isInsideSystem(path: readonly string[]): boolean;
   /** The block that declares this node, or `undefined` for a top-level one. */
   parentOf(node: KrsNode): KrsNode | undefined;
+  /** The id and kind of the block that declares `target`, if it is not top-level. */
+  ownerOf(target: DeclaredNodePath): { id: string; kind: string } | undefined;
   /**
    * Whether a top-level block stands on a frame of its own: the
    * `__unassigned__` wrap (ADR-681). A top-level `client` does not.
@@ -175,6 +177,14 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
     peers,
     isInsideSystem: (path) => insideSystem.has(nodePathIdentityKey(path)),
     parentOf: (node) => parentOf.get(node),
+    ownerOf: ({ path }) => {
+      if (path.length < 2) return undefined;
+      const above = path.slice(0, -1);
+      const id = above[above.length - 1];
+      const key = nodePathIdentityKey(above);
+      const owner = declared.get(id)?.find((d) => nodePathIdentityKey(d.path) === key);
+      return owner && { id, kind: owner.kind };
+    },
     isFramedOrphan: (node) => !parentOf.has(node) && orphanPeerIds.has(node.id),
   };
 }
@@ -305,41 +315,76 @@ type EdgeScopeFix = Pick<
   "fix" | "candidates" | "placement"
 >;
 
+/** Respelling keeps the edge where it is, so it is offered before moving the edge. */
+const FIX_ORDER: readonly EdgeScopeFix["fix"][] = ["qualify", "spell", "place", "anchor", "apart"];
+
 /**
  * Which change would get an edge drawn that {@link drawsEdgeTarget} refused for
- * every match. Each suggestion is put back through that rule, so a hint never
- * sends the author to a spelling or a block that loses the edge again.
+ * every match, and the match that change reaches. Each suggestion is put back
+ * through that rule, so a hint never sends the author to a spelling or a block
+ * that loses the edge again. Where an id names several nodes, one in the
+ * declaring block's own system comes before one elsewhere.
  */
 export function edgeScopeFix(
   index: EdgeEndpointIndex,
   container: KrsNode,
   edge: Pick<KrsEdge, "from" | "to">,
   { ref, matches }: EdgeEndpointResolution,
+): { target: DeclaredNodePath; change: EdgeScopeFix } {
+  const root = index.pathOf(container)[0];
+  const options = matches.map((target) => ({
+    target,
+    change: fixToward(index, container, edge, ref, target),
+    near: index.isInsideSystem(target.path) && target.path[0] === root,
+  }));
+  const rank = ({ change, near }: (typeof options)[number]): number =>
+    change.fix === "apart" ? Infinity : FIX_ORDER.indexOf(change.fix) + (near ? 0 : 10);
+  const best = options.reduce((a, b) => (rank(b) < rank(a) ? b : a));
+  if (best.change.fix !== "spell") return best;
+  const candidates = options.flatMap((o) => o.change.candidates ?? []);
+  return { target: best.target, change: { fix: "spell", candidates } };
+}
+
+/** The change that would get the edge drawn if it meant `target`. */
+function fixToward(
+  index: EdgeEndpointIndex,
+  container: KrsNode,
+  edge: Pick<KrsEdge, "from" | "to">,
+  ref: NodeIdPath,
+  target: DeclaredNodePath,
 ): EdgeScopeFix {
-  const [target] = matches;
-  const whole = { from: edge.from, to: nodePathKey(target.path) };
-  if (ref.length > 1 && edge.to !== whole.to && drawsEdgeTarget(index, container, whole, target)) {
-    return { fix: "spell", candidates: matches.map((m) => nodePathKey(m.path)) };
-  }
-  if (container.kind === "entity" && drawsEdgeTarget(index, container, whole, target)) {
-    return { fix: "qualify" };
-  }
+  const id = target.path[target.path.length - 1];
+  const whole = nodePathKey(target.path);
+  const draws = (to: string) =>
+    to !== edge.to && drawsEdgeTarget(index, container, { from: edge.from, to }, target);
 
   // The block the edge starts at. An edge written outside it is moved there first.
-  let host =
+  const source =
     container.kind === "system"
       ? container.children.find((c) => c.id === edge.from)
       : edge.from === container.id
         ? container
         : undefined;
-  if (host === undefined) return { fix: "anchor" };
 
+  if (source === undefined && (ref.length === 1 || container.kind !== "system")) {
+    return { fix: "anchor" };
+  }
+  if (ref.length === 1 && container.kind === "entity" && draws(whole)) return { fix: "qualify" };
+  const holdsTarget = (block: KrsNode) =>
+    index.pathOf(block).every((segment, i) => segment === target.path[i]);
+  // An edge into the block's own content is one to reconsider, not to respell.
+  const inward = ref.length === 1 && source !== undefined && holdsTarget(source);
+  if (!inward && draws(whole)) return { fix: "spell", candidates: [whole] };
+  // Outside every system a path has no root to run from, and only the id is left.
+  if (index.declared.get(id)?.length === 1 && draws(id)) return { fix: "spell", candidates: [id] };
+  if (source === undefined) return { fix: "anchor" };
+
+  let host: KrsNode | undefined = source;
   for (; host !== undefined && host.kind !== "system"; host = index.parentOf(host)) {
     // A block that holds the target is not beside it.
-    if (index.pathOf(host).every((segment, i) => segment === target.path[i])) continue;
-    if (drawsEdgeTarget(index, host, { from: host.id, to: whole.to }, target)) {
-      const placement = { hostKind: host.kind, hostId: host.id, target: whole.to };
-      return { fix: "place", placement };
+    if (holdsTarget(host)) continue;
+    if (drawsEdgeTarget(index, host, { from: host.id, to: whole }, target)) {
+      return { fix: "place", placement: { hostKind: host.kind, hostId: host.id, target: whole } };
     }
   }
   return { fix: "apart" };

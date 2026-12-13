@@ -286,7 +286,7 @@ function topLevelRoots(file: KrsFile): KrsNode[] {
  * `peers(C)` narrows a reference to what the declaring block can reach, which
  * is the precise answer whenever it applies — it is what tells two same-named
  * nodes in two systems apart. But it deliberately does **not** cover every
- * placement that renders: `docs/spec/syntax.md` § Endpoint scope exempts three,
+ * placement that renders: `docs/spec/syntax.md` § Endpoint scope exempts two,
  * of which `domain` -> `domain` at any distance is the one that matters here.
  * A cross-service domain edge is exactly where a dependency is usually
  * recorded, and it is outside `peers(C)` by construction (the peer set is the

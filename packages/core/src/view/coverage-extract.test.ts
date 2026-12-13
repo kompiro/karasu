@@ -273,6 +273,23 @@ system EC {
     });
   });
 
+  it("reads a recorded relation written as a whole path, as the canvas does (#4038)", () => {
+    const recorded = (to: string) =>
+      extractCoverage(
+        parseSystems(`
+system Shop {
+  database DB { table orders { orders -> ${to} "fk" } table lines {} }
+  service Svc { domain D {
+    entity Order { table DB.orders Order -> Line }
+    entity Line { table DB.lines }
+  } }
+}
+`),
+      ).physical.infra.find((i) => i.infraId === "DB")!;
+    expect(recorded("Shop.DB.lines")).toEqual(recorded("lines"));
+    expect(recorded("Shop.DB.lines").projectionWithoutRecorded).toEqual([]);
+  });
+
   it("reports a same-pair kind mismatch the canvas keeps as recorded (TC-C4)", () => {
     // Recorded orders -> line_items, projected orders --> line_items.
     expect(store().kindMismatch).toEqual([{ from: "orders", to: "line_items" }]);

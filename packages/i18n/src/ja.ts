@@ -343,11 +343,11 @@ export const ja: Partial<Translations> = {
   "warning.edgeEndpointNotAtScope.qualifyHint": ({ ownerId, endpointId }) =>
     `参照先を限定子付き（"${ownerId}.${endpointId}"）で書くと、entity ビューに描画されます`,
   "warning.edgeEndpointNotAtScope.descendHint": ({ endpointId, candidates }) =>
-    `"${endpointId}" はトップレベル system から綴った path になっていないため、参照先を描画できるビューがありません。system を起点に書き直してください。参照先は ${candidates.join(", ")} に宣言されています`,
+    `参照先を "${endpointId}" と書いたエッジを描画するビューはありません。参照先を ${candidates.join(" または ")} と書いてください`,
   "warning.edgeEndpointNotAtScope.placeHint": ({ hostKind, hostId, target }) =>
-    `ここで宣言したエッジの参照先を描画するビューはありません。代わりに ${hostKind} "${hostId}" で宣言してください（\`${hostId} { -> ${target} }\`）`,
+    `ここで宣言したエッジを描画するビューはありません。代わりに ${hostKind} "${hostId}" のブロックの中に \`${hostId} -> ${target}\` と書いてください`,
   "warning.edgeEndpointNotAtScope.apartHint":
-    "このエッジの両端を一緒に描画するビューはありません。同じ system の domain 同士や service 同士のように、1 つのビューに並ぶブロックをつないでください",
+    "このエッジを描画するビューはありません。同じ system の domain 同士や service 同士のように、1 つのビューに並ぶブロックをつないでください",
   "warning.edgeTargetAmbiguous.message": ({ path, candidates }) =>
     `エッジの参照先 "${path}" は kind または深さの異なる複数のノードに一致します: ${candidates
       .map((c) => `${c.path} (${c.kind})`)

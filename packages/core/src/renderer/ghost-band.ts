@@ -39,6 +39,8 @@ interface BandItem {
   node: KrsNode;
   /** Layout key the ghost is stored under, and that its edges' endpoints remap to. */
   key: string;
+  /** See `LayoutNode.sourcePath`. */
+  sourcePath?: readonly string[];
   /** The owning domain (entity view) or service (service view) — the frame's identity. */
   groupId: string;
   /** Its label: the frame title, or a lone card's sub-label. */
@@ -133,7 +135,7 @@ export function placeGhostBand(
       .map((m, i) => ({
         m,
         i,
-        dims: measureNode(m.node, undefined, ctx),
+        dims: measureNode(m.node, undefined, ctx, m.sourcePath),
         x: meanX(tallies.get(m.key)?.partnerXs ?? []),
       }))
       .sort((a, b) => a.x - b.x || a.i - b.i);
@@ -144,6 +146,7 @@ export function placeGhostBand(
           label: c.m.node.label ?? c.m.node.id,
           annotations: ctx.effectiveAnnotations(c.m.node),
           ...(subLabel !== undefined ? { subLabel } : {}),
+          sourcePath: c.m.sourcePath,
           x,
           y,
           width: c.dims.width,
