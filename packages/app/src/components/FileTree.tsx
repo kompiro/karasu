@@ -3,9 +3,14 @@ import type { FileSystemProvider } from "@karasu-tools/core";
 import { FileTreeView } from "./file-tree/FileTreeView.js";
 import { loadDir } from "../utils/file-tree-fs.js";
 import { updateNode } from "../utils/file-tree-tree.js";
-import { useFileTreeOps, type NameTaken } from "../hooks/useFileTreeOps.js";
+import { useFileTreeOps } from "../hooks/useFileTreeOps.js";
 import type { ContextMenuAction } from "./file-tree/ContextMenu.js";
-import type { ContextMenuState, FileTreeNode, InlineInputState } from "./file-tree/types.js";
+import type {
+  ContextMenuState,
+  FileTreeNode,
+  InlineInputState,
+  NameTaken,
+} from "./file-tree/types.js";
 
 interface FileTreeProps {
   rootPath: string;

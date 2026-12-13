@@ -1,5 +1,3 @@
-import type { NameTaken } from "../../hooks/useFileTreeOps.js";
-
 export interface FileTreeNode {
   name: string;
   path: string;
@@ -12,6 +10,12 @@ export interface ContextMenuState {
   x: number;
   y: number;
   node: FileTreeNode;
+}
+
+/** A create or rename refused because the name is taken: nothing on disk changed. */
+export interface NameTaken {
+  /** The name as it would have been written, so with the `.krs` added to a bare name. */
+  takenName: string;
 }
 
 export interface InlineInputState {

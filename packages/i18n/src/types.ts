@@ -77,10 +77,6 @@ export type Translations = {
   "serve.error.fileNotFound": (params: { file: string }) => string;
   "serve.error.loadFailed": string;
 
-  // File tree: the inline name input for New File / New Folder / Rename
-  "fileTree.inlineInput.ariaLabel": string;
-  "fileTree.inlineInput.nameTaken": (params: { name: string }) => string;
-
   // Translate dialog
   "translateDialog.title": string;
   "translateDialog.description": string;

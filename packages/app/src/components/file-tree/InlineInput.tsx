@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef } from "react";
-import type { NameTaken } from "../../hooks/useFileTreeOps.js";
+import type { NameTaken } from "./types.js";
 import { useTranslation } from "../../i18n/index.js";
 
 interface InlineInputProps {

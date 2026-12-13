@@ -1,3 +1,4 @@
+import { fileTreeEn, fileTreeJa, type FileTreeTranslations } from "./file-tree.js";
 import { firstRunEn, firstRunJa, type FirstRunTranslations } from "./first-run.js";
 import { permalinkEn, permalinkJa, type PermalinkTranslations } from "./permalink.js";
 import { previewEn, previewJa, type PreviewTranslations } from "./preview.js";
@@ -13,6 +14,7 @@ export type PartTranslations = FirstRunTranslations &
   VscodeTranslations &
   PermalinkTranslations &
   PhysicalRefTranslations &
+  FileTreeTranslations &
   PreviewTranslations;
 
 export const partsEn: PartTranslations = {
@@ -20,6 +22,7 @@ export const partsEn: PartTranslations = {
   ...vscodeEn,
   ...permalinkEn,
   ...physicalRefsEn,
+  ...fileTreeEn,
   ...previewEn,
 };
 
@@ -28,5 +31,6 @@ export const partsJa: Partial<PartTranslations> = {
   ...vscodeJa,
   ...permalinkJa,
   ...physicalRefsJa,
+  ...fileTreeJa,
   ...previewJa,
 };

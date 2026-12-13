@@ -71,10 +71,6 @@ export const en: Translations = {
   "serve.error.fileNotFound": ({ file }) => `File not found: ${file}`,
   "serve.error.loadFailed": "Could not load files from karasu serve",
 
-  // File tree: the inline name input for New File / New Folder / Rename
-  "fileTree.inlineInput.ariaLabel": "Name",
-  "fileTree.inlineInput.nameTaken": ({ name }) => `"${name}" already exists. Choose another name.`,
-
   // Translate dialog
   "translateDialog.title": "⇄ Translate infra config to .krs",
   "translateDialog.description":

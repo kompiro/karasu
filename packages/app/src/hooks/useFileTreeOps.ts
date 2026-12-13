@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import type { FileSystemProvider } from "@karasu-tools/core";
+import type { NameTaken } from "../components/file-tree/types.js";
 import { copyDirRecursive } from "../utils/file-tree-fs.js";
 
 interface UseFileTreeOpsArgs {
@@ -14,12 +15,6 @@ interface UseFileTreeOpsArgs {
    * Exposed so tests can skip the dialog.
    */
   confirm?: (message: string) => boolean;
-}
-
-/** An op refused because the name is taken: nothing on disk changed. */
-export interface NameTaken {
-  /** The name as it would have been written, so with the `.krs` added to a bare name. */
-  takenName: string;
 }
 
 interface UseFileTreeOpsResult {
