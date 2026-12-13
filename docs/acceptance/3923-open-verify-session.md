@@ -52,7 +52,8 @@ type: process
 「渡し方」の手順だけを行うよう kompiro が直接頼む。終わったら閉じる。
 
 - [ ] M1: `impl-<M>` が PR を渡すとボタンが出る。押すと `verify-<M>` が開き、`/pr-verify` より先に `verify` スキルが動いて、
-  名前・紐付き・head を確かめてから `/pr-verify <M>` を始める
+  名前・紐付き・head を確かめてから `/pr-verify <M>` を始める。本文に `Closes #<Issue>` か `Refs #<Issue>` のある PR を
+  その Issue の番号の `impl-<Issue>` が渡したときも、`verify-<Issue>` が開いて同じように始まる
 - [ ] M2: ボタンを出したあとに PR `M` の head を進めてから押すと、`/pr-verify` を始めずに、両方の SHA を kompiro に知らせる
 - [ ] M3: `/verify <M>` の行に、`M` に紐付かない別の PR とその今の head の行を続けた prompt を、`suggestSession` に直接渡して
   ボタンを出す（`impl-<M>` は紐付きを先に確かめるので、こういうボタンを出さない）。押すと、`/pr-verify` を始めずに、紐付いて
@@ -60,6 +61,7 @@ type: process
 - [ ] M4: `verify-<M>` がすでに開いていれば、`impl-<M>` はボタンを出さず、`ready-for-verify` が届く
 - [ ] M5: ボタンが出たあと、押す前に別のセッションで `/verify <M>` を打っておく。ボタンを押すと、開いたセッションは同じ名前の
   行を示して止まる。先に開いたほうを閉じたと伝えると、`/verify <M>` を打ち直さずに検証が始まる
-- [ ] M6: High の PR で `/coderabbit-converge` が「ボタンを出した」と書いて終わったあと、`/impl` が 2 つ目のボタンを出さない
+- [ ] M6: High の PR で `/coderabbit-converge` が「ボタンを出した」と書いて終わったあと、`/impl` が 2 つ目のボタンを出さない。
+  差し戻しを直すために converge をもう一度回したときも、出るボタンは 1 つである
 - [ ] M7: 端末のセッションで動く `impl-<M>` は、ボタンを出さずに kompiro に PR を渡す
 - [ ] M8: ふつうのセッションで「PR #<M> を検証して」と頼むと、`verify` ではなく `pr-verify` が動く

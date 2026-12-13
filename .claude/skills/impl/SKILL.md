@@ -2,8 +2,9 @@
 name: impl
 description: >
   Start the implementation session for Issue or PR N, named impl-<N>, which hands its local review to
-  review-<N> and its finished PR to verify-<N> by cross-session messages. kompiro types it in a new
-  session as `/impl <N>`; a UserPromptSubmit hook names the session.
+  review-<N> and its finished PR to verify-<N> by cross-session messages, or shows a button that opens
+  verify-<N> when it is not running. kompiro types it in a new session as `/impl <N>`; a
+  UserPromptSubmit hook names the session.
 disable-model-invocation: true
 ---
 
@@ -128,10 +129,13 @@ Review tier の走り直し、送らない場合（Low、Design で kompiro へ�
    - 0: 下の「ボタンを出す」に従う
    - 2 つ以上: 送らず、ボタンも出さずに kompiro に PR を渡す（出すと同じ名前のセッションが増える）
 
-**1 回の受け渡しで、送るかボタンを出すかのどちらかを 1 回だけ行う。** High の PR では、`/coderabbit-converge` が
-「人間に渡せる」で終わるときにこの手順で渡す（Review tier の走り直しも converge が行う）。converge の最後のメッセージに
-「`verify-<N>` に送った」「ボタンを出した」「kompiro に渡した」のどれかがあれば、それがこの受け渡しなので、もう一度送らず、
-ボタンも出さない。差し戻しを直し終えたとき（6）は、HEAD が変わっていなくても次の受け渡しとして 1 からやり直す。
+**1 回の受け渡しで、送るかボタンを出すかのどちらかを 1 回だけ行う。** 最初に渡すときと、差し戻しを 1 件直し終えて渡す
+とき（6。HEAD が変わっていなくてもよい）を、それぞれ 1 回の受け渡しと数える。
+
+High の PR では、`/coderabbit-converge` が「人間に渡せる」で終わるときにこの手順で渡す（Review tier の走り直しも converge が
+行う）。**この受け渡しのために回した converge** の最後のメッセージに「`verify-<N>` に送った」「ボタンを出した」
+「kompiro に渡した」のどれかがあれば、もう渡し終えているので、送らず、ボタンも出さない。差し戻しが届く前に終わった converge の
+メッセージは、前の受け渡しのものなので数えない。
 
 ### ボタンを出す
 
@@ -199,7 +203,8 @@ ready-for-verify PR #<M> head=<sha>
 `review-request step8 k=<k> head=<sha>` に修正で触れたファイルを添えて頼む（3 と同じく、ブランチ・worktree のパス・HEAD も書く）。`k` は差し戻しごとに 1 から数え、3 回までにする。
 返ってきた指摘を直したら次の回を頼み、`review-request cli` は頼まない（3 の「次の回か CLI」のうち CLI には進まない。
 手順 9 は修正のあとに CLI を回し直さない）。High ならラウンドを回す。終わったら 4 の時点で、
-4 の「渡し方」をもう一度行う（`verify-<N>` を閉じたあとなら、ボタンを出すことになる）。
+4 の「渡し方」で渡す（`verify-<N>` を閉じたあとなら、ボタンを出すことになる）。この差し戻しのために `/coderabbit-converge` を
+回したなら、渡すのは converge が済ませているので、ここでは何もしない。
 
 直せない（記録済みの決定と食い違う、など）ときは、理由を PR にコメントで残して kompiro に知らせ、
 `verify-<N>` には送らず、ボタンも出さない。
