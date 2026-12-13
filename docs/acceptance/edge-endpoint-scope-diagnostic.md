@@ -86,6 +86,14 @@ type: product
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › a domain edge spelled as a whole path (#4038) ／ `packages/core/src/compile/whole-path-edge-style.test.ts` › a domain edge is drawn alike as a bare id and as a whole path
 
+- [x] AT-R: サービスの中まで指す path（`Api -> Shop.Web.Catalog`）が、system のビューでそのサービスのカードへのエッジとして描画され、同じカードに着くほかのエッジとスタイルや比較の状態が混ざらない
+
+  > ✅ Automated — `packages/core/src/compile/deep-path-edge.test.ts` › a path into a service, on the system's view
+
+- [x] AT-S: ドットを含む引用符つきの区切りのある path（`Shop."a.b".Core`）が、ドットのない id と同じように描画され、診断が出ない
+
+  > ✅ Automated — `packages/core/src/compile/quoted-segment-edge.test.ts` › a path with a quoted segment that holds a dot
+
 ### AC-5: 診断の文面が図と一致する（#4036）
 
 - [x] AT-N: `cross-system-ref-unresolved` の文面が「どのビューにも描画されない」と伝え、実際の SVG にもエッジと参照先のノードが無い
