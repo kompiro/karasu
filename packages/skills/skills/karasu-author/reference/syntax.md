@@ -2228,7 +2228,7 @@ When the same `system` id appears in more than one file (the importer's own file
   - **The same declaration**, reached twice or in parts (`import { S.A.B }`, then `import { S }`): one node with everything that arrived. No diagnostic.
   - **A place** a path import made, and a declaration: the declaration fills the place. The children already there stay, and `label`, properties, edges and boundaries are the declaration's.
   - **Two declarations**: a `duplicate-node-in-system` error, and the first one stays. A `database` / `queue` / `storage` merges instead (S4.5).
-  - **A `service` without content** (no children, edges or boundaries) says that the service is defined elsewhere, so it is no second declaration. Whichever side it is on, the two are one node with the children, edges, boundaries, `label` and properties of the one that has content, and the parts path imports added stay. Its own tags and annotations win where it has any, and its facets are added to the definition's. Two of them are one node, with the tags and annotations of the first that has some. This holds at the top level too.
+  - **A `service` without content** (no children, edges or boundaries) says that the service is defined elsewhere, so it is no second declaration. Whichever side it is on, the two are one node with the children, edges, boundaries, `label` and properties of the one that has content, and the parts path imports added stay. Its own tags and annotations win where it has any, and its facets are added to the definition's. Two of them are one node, with the tags and annotations of the first that has some, and the `label` and properties of the first (#3720). This holds at the top level too, except that two `service` blocks with nothing in common but a declaration without content stay side by side.
   - The children of the two meet by the same rule, at every depth. Below the system's direct children a collision is a `duplicate-node-id-parent` error on the child that collides; its siblings are still merged.
   - Not covered yet: a named import (`import { A }`, `import { S.A }`) of a child another declaration already holds leaves it out without a diagnostic, and one of a different kind lands beside it. A top-level `service` named by its id replaces the content of a same-id `service` a `system` has, also without a diagnostic (#4044).
 - **Edges**: union. Exact duplicates (same `from`, `to`, kind, label) are deduplicated; otherwise both are kept.
@@ -2328,7 +2328,7 @@ Swapping `import` lines can change the order of the merged nodes and, where two 
 
 - the cases S3 lists as not covered yet (#4044);
 - a bare-id import, whose node goes where a `system` already has a place for it when its line is read (#4047);
-- which `label`, tags, facets and boundaries a block shows when several declarations are behind it and the rules above do not say whose, and with it the diagnostics about those, such as `system-property-conflict` and `contains-target-not-found` (#3720, #3809, #4070).
+- which `label`, other properties, tags, facets and boundaries a block shows when several declarations are behind it and the rules above do not say whose, and with it the diagnostics about those, such as `system-property-conflict` and `contains-target-not-found` (#3720, #3809, #4070).
 
 > **Related TPLs**:
 > - [TPL-1381](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-1381-import-dag-not-cycle.md) — DAG re-arrival is not a cycle (S5)

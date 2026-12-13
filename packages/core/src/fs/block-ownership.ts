@@ -321,19 +321,23 @@ export class BlockOwnership {
    * Finds the position, among the children `parent` has now, of the child that a
    * given node arrives as: the same declaration first, then the first child with
    * its id. Ids are unique among siblings whatever their kind, so the id alone
-   * decides unless a file already broke that rule.
+   * decides unless a file already broke that rule; then one of the same kind
+   * goes first.
    */
   childFinder(parent: KrsNode): (child: KrsNode) => number | undefined {
     const byBody = new Map<KrsNode, number>();
+    const byKind = new Map<string, number>();
     const byId = new Map<string, number>();
+    const kindKey = (child: KrsNode) => `${child.kind} ${child.id}`;
     parent.children.forEach((child, i) => {
       const body = this.bodyOf(child);
       if (body && !byBody.has(body)) byBody.set(body, i);
+      if (!byKind.has(kindKey(child))) byKind.set(kindKey(child), i);
       if (!byId.has(child.id)) byId.set(child.id, i);
     });
     return (child) => {
       const body = this.bodyOf(child);
-      return (body && byBody.get(body)) ?? byId.get(child.id);
+      return (body && byBody.get(body)) ?? byKind.get(kindKey(child)) ?? byId.get(child.id);
     };
   }
 

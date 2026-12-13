@@ -4429,6 +4429,31 @@ facet pii {
       expect(codes).toEqual([]);
     });
 
+    it("one that arrives twice meets itself, and not a sibling of another kind with its id", async () => {
+      const { krsFile, codes } = await project({
+        "index.krs": `import "./m.krs"\nimport "./m.krs"\nsystem S {}\n`,
+        "m.krs": `import { S.Api } from "./a.krs"\nimport { S.Api } from "./b.krs"\n`,
+        "a.krs": `system S {\n  client Api {}\n}\n`,
+        "b.krs": names,
+      });
+      expect(krsFile.systems[0].children.map((c) => c.kind)).toEqual(["client", "service"]);
+      expect(codes).toEqual([]);
+    });
+
+    it("its definition fills it, and does not meet a sibling of another kind with its id", async () => {
+      const { krsFile, codes } = await project({
+        "index.krs": `import "./m.krs"\nimport "./lib.krs"\nsystem S {}\n`,
+        "m.krs": `import { S.Api } from "./a.krs"\nimport { S.Api } from "./b.krs"\n`,
+        "a.krs": `system S {\n  client Api {}\n}\n`,
+        "b.krs": names,
+        "lib.krs": lib,
+      });
+      const [client, service] = krsFile.systems[0].children;
+      expect([client.kind, service.kind]).toEqual(["client", "service"]);
+      expect(service.children.map((c) => c.id)).toEqual(["Order", "Catalog"]);
+      expect(codes).toEqual([]);
+    });
+
     it("two of them in two files are one", async () => {
       const { apis, codes } = await project({
         "index.krs": `import "./one.krs"\nimport "./two.krs"\n`,
