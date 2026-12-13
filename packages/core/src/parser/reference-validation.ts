@@ -643,9 +643,9 @@ export function buildNodePathIndex(
   // traversal order (TPL-1583's rule, shared with buildOwnerIndex).
   //
   // The WARNING is a logical-layer verdict (decided with the reviewer in
-  // PR #2570): it fires only when two or more LOGICAL candidates share the
-  // id and they are not all domains, and each logical non-winner draws one
-  // warning at its own loc. Same names across the logical/physical
+  // PR #2570): it fires only when two or more LOGICAL declarations share the
+  // id and they are not all domains, and each logical one that does not win
+  // draws one warning at its own loc. Same names across the logical/physical
   // boundary and within the physical layer are tolerated silently — the
   // layers are separate vocabularies (docs/concepts.md) and physical
   // references are dot-qualified (`resource OrderDB.users`, #2078), so

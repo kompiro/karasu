@@ -14,7 +14,7 @@ scope:
 assumptions:
   - "symbol: packages/core/src/parser/reference-validation.ts :: buildNodePathIndex"
   - "grep: packages/core/src/fs/import-resolver.ts :: node-id-multiple-locations"
-  - "grep: packages/core/src/parser/reference-validation.ts :: declarationKey\\(node\\)"
+  - "grep: packages/core/src/parser/reference-validation.ts :: declarationKey: "
   - "file: packages/core/src/fs/import-resolver.test.ts"
   - "file: docs/test-perspectives/TPL-2221-merge-only-facts-decided-on-merged-model.md"
 ---
