@@ -11,6 +11,7 @@ related_to:
   - ADR-2716
   - ADR-2643
   - ADR-3340
+  - ADR-3896
 scope:
   packages: []
   concerns:
