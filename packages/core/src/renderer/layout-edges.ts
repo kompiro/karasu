@@ -6,7 +6,7 @@
  */
 import type { KrsEdge } from "../types/ast.js";
 import type { ViewSlice } from "../view/view-slice.js";
-import { edgeKey, edgeKindKey } from "../view/edge-key.js";
+import { edgeKindKey } from "../view/edge-key.js";
 import { routeOrthogonalEdges } from "./edge-routing-channels.js";
 import {
   routeGroupedEdges,
@@ -26,6 +26,7 @@ import { channelLimitsOf, distributeChannelLanes } from "./edge-routing-lanes.js
 import { BBOX_PORT_FRAME, seatPortsOnOutline, type PortResolver } from "./port-frame.js";
 import { degradedTabsZone } from "./degraded-tabs.js";
 import { getShapePortFrame } from "../shapes/shape-registry.js";
+import type { CardEdge } from "./card-edge.js";
 import type { GroupBand } from "./group-layout.js";
 import type { LayoutNode, LayoutEdge, ContainerRect, LayoutOptions, Rect } from "./layout-types.js";
 
@@ -34,7 +35,7 @@ export function computeLayoutEdges(
   layoutNodes: Map<string, LayoutNode>,
   layers: Map<string, number>,
   containers: ContainerRect[],
-  allEdges: KrsEdge[],
+  allEdges: CardEdge[],
   sideExternals: Map<string, "left" | "right"> | undefined,
   // Re-target a ghost edge's internal endpoint onto its group's collapse stub
   // when that member was folded away (#1874). The regular edges in `allEdges`
@@ -55,32 +56,14 @@ export function computeLayoutEdges(
   for (const edge of allEdges) {
     const le = computeEdgePoints(edge, layoutNodes, layers, sideExternals, expandedFrames);
     if (!le) continue;
-    const domainEdges = viewSlice.implicitEdgeDetails.get(edgeKindKey(edge));
+    // Only the derived edge of the pair stands for domain edges.
+    const domainEdges =
+      edge.writtenTo === undefined
+        ? viewSlice.implicitEdgeDetails.get(edgeKindKey(edge))
+        : undefined;
     if (domainEdges) {
       le.domainEdges = domainEdges;
     }
-    layoutEdges.push(le);
-  }
-
-  // Edges to a node deeper inside this system. The canvas ends them on the card
-  // that holds the node, as the multi-system root does (`layoutCrossSystemEdges`).
-  const drawn = new Set(layoutEdges.map((le) => edgeKey(le)));
-  for (const edge of viewSlice.crossSystemEdges) {
-    const card = viewSlice.crossSystemTargets.get(edge.to)?.[1];
-    if (card === undefined) continue;
-    const from = remapGhostEndpoint(edge.from);
-    const to = remapGhostEndpoint(card);
-    // An edge into the source's own content is drawn in its drill-down.
-    if (from === to) continue;
-    // Folded onto a stub, it stands for other edges too, and is drawn once.
-    const folded = from !== edge.from || to !== card;
-    if (folded && drawn.has(edgeKey({ from, to }))) continue;
-    const label = folded ? undefined : edge.label;
-    const spelled = { ...edge, from, to, label };
-    const le = computeEdgePoints(spelled, layoutNodes, layers, sideExternals, expandedFrames);
-    if (!le) continue;
-    if (!folded) le.writtenTo = edge.to;
-    drawn.add(edgeKey({ from, to }));
     layoutEdges.push(le);
   }
 
@@ -288,7 +271,7 @@ export function portResolver(options: LayoutOptions): PortResolver | undefined {
 }
 
 export function computeEdgePoints(
-  edge: KrsEdge,
+  edge: CardEdge,
   layoutNodes: Map<string, LayoutNode>,
   layers: Map<string, number>,
   sideExternals?: Map<string, "left" | "right">,
@@ -374,6 +357,7 @@ export function computeEdgePoints(
   return {
     from: edge.from,
     to: edge.to,
+    ...(edge.writtenTo !== undefined ? { writtenTo: edge.writtenTo } : {}),
     label: edge.label,
     kind: edge.kind,
     fromPoint,

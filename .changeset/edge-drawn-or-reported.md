@@ -12,5 +12,6 @@ An edge whose target exists is now either drawn or reported, whichever block dec
 - `edge-endpoint-not-at-scope` also covers edges that used to vanish without a word, such as a `domain` edge into another `system`, and its hint names a change that gets the edge drawn.
 - An edge to the id of a `system` is no longer also reported as a reference to an unknown node.
 - `edge[async]` and facet rules now reach an `entity` relation whose target is spelled as a path.
+- With both services expanded in place, an `edge#` rule now reaches the edge between their domains.
 - A two-way arrow (`A <-> B`, `A <--> B`) is now the error `two-way-edge`. It used to be read as `A -> B`, and `karasu fmt` wrote that back to the file.
 - When two services hold a domain with the same id, a bare id on a domain edge names the sibling domain.

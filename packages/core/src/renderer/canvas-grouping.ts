@@ -8,6 +8,7 @@
  */
 import type { KrsNode, KrsEdge } from "../types/ast.js";
 import type { ViewSlice } from "../view/view-slice.js";
+import { canvasEdgesOf } from "./card-edge.js";
 import { collapseCategories } from "./category-collapse.js";
 import { withFolded } from "./collapse-stub.js";
 import { assignGroupedLayers, type GroupedNode, type GroupBand } from "./group-layout.js";
@@ -51,7 +52,7 @@ export function prepareCanvasGrouping(
   // on the external/infra layer" survives as aggregation trunks, not dropped).
   const collapsedCat = collapseCategories(
     viewSlice.childNodes,
-    viewSlice.childEdges,
+    canvasEdgesOf(viewSlice),
     collapsedCategories,
     undefined,
     edgeDiffState,

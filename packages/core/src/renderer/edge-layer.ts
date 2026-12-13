@@ -1,7 +1,8 @@
 import type { ResolvedStyles } from "../types/style.js";
 import type { HopMark, LayoutResult, Rect, WithheldLabel } from "./layout-types.js";
 import { renderEdge } from "./edge-routing.js";
-import { edgeDiffKey, resolvedEdgeStyle } from "./edge-line-key.js";
+import { resolvedEdgeStyle } from "./edge-line-key.js";
+import { writtenEdgeKey } from "./card-edge.js";
 import { resolveLabelPlacements, buildLabelInputs, labelBox } from "./label-placement.js";
 import {
   edgesWithMarks,
@@ -161,7 +162,8 @@ export function renderEdgeLayer(
     // keyed map (#2756): on the multi-system root the `edgeKey` is shared by every
     // frame that draws the same pair, so the map cannot tell them apart. Layout
     // leaves it unset everywhere else, where the keyed lookup is the answer.
-    const diffState = edgeLayout.diffState ?? effectiveEdgeDiffState?.get(edgeDiffKey(edgeLayout));
+    const diffState =
+      edgeLayout.diffState ?? effectiveEdgeDiffState?.get(writtenEdgeKey(edgeLayout));
     // An edge belongs to the selection two ways, and either one is enough to
     // keep it at full strength: it carries the facet itself (#2544), or it
     // touches a member node. The second is why the rule is "dim when *both*

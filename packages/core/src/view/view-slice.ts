@@ -283,7 +283,7 @@ export function emptySlice(
 /** The edges of a slice that a view spelled itself, to be styled with it. */
 export type ViewSpelledEdges = Pick<
   ViewSlice,
-  "childEdges" | "ghostUserEdges" | "ghostDomainEdges" | "ghostEntityEdges"
+  "childEdges" | "crossSystemEdges" | "ghostUserEdges" | "ghostDomainEdges" | "ghostEntityEdges"
 >;
 
 /**
@@ -296,5 +296,5 @@ export function viewSpelledEdges(slice: ViewSpelledEdges): KrsEdge[] {
   // Ghost edges have no kind to tell two on one pair apart: the last one
   // decides their style, as it does for the edges the model spells alike.
   const ghosts = [...slice.ghostUserEdges, ...slice.ghostDomainEdges, ...slice.ghostEntityEdges];
-  return [...slice.childEdges, ...ghosts.reverse()];
+  return [...slice.childEdges, ...slice.crossSystemEdges, ...ghosts.reverse()];
 }

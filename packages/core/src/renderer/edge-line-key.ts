@@ -7,7 +7,7 @@
 
 import type { ResolvedEdgeStyle, ResolvedStyles } from "../types/style.js";
 import { edgeStyleKey } from "../view/edge-key.js";
-import { edgeKey } from "../diff/view-diff.js";
+import { writtenEdgeKey } from "./card-edge.js";
 import type { LayoutEdge } from "./layout-types.js";
 
 /**
@@ -28,11 +28,6 @@ export function resolvedEdgeStyle(
   );
 }
 
-/** The key an edge's compare-mode state is written under. */
-export function edgeDiffKey(edge: Pick<LayoutEdge, "from" | "to" | "writtenTo">): string {
-  return edgeKey({ from: edge.from, to: edge.writtenTo ?? edge.to });
-}
-
 /**
  * What each edge's line will look like once drawn (#3027), for
  * `LayoutOptions.edgeLineKey`: the layout draws a mutual pair as one line only
@@ -45,7 +40,7 @@ export function edgeLineKeyOf(
 ): (edge: LayoutEdge) => string {
   return (edge) => {
     const style = resolvedEdgeStyle(styles, edge);
-    const diffState = edge.diffState ?? edgeDiffState?.get(edgeDiffKey(edge)) ?? "";
+    const diffState = edge.diffState ?? edgeDiffState?.get(writtenEdgeKey(edge)) ?? "";
     return `${style.color}|${style.strokeWidth}|${style.strokeStyle}|${diffState}`;
   };
 }
