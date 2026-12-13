@@ -4125,12 +4125,13 @@ facet pii {
       ["named after a file that names it", `import "./w.krs"\nimport { Api } from "./one.krs"\n`],
       ["named before a file that names it", `import { Api } from "./one.krs"\nimport "./w.krs"\n`],
     ])("draws a top-level service once, %s (#4030)", async (_n, index) => {
-      const { krsFile, parts } = await project({
+      const { krsFile, parts, codes } = await project({
         "index.krs": index,
         "w.krs": `import { Api } from "./one.krs"\n`,
         "one.krs": `service Api {\n  domain Order {}\n}\n`,
       });
       expect(parts(krsFile.services)).toEqual(["Api: Order"]);
+      expect(codes).toEqual([]);
     });
 
     it.each([
@@ -4201,6 +4202,22 @@ facet pii {
       expect(codes).toEqual([]);
     });
 
+    it.each([
+      ["named twice by path", `import { DB.users } from "./b.krs"\n`],
+      ["named by path, then whole", `import "./b.krs"\n`],
+    ])("another declaration of a table is reported once, %s", async (_n, again) => {
+      const table = (label: string) => `database DB {\n  table users { label "${label}" }\n}\n`;
+      const { krsFile, diagnostics } = await project({
+        "index.krs": `import { DB.users } from "./a.krs"\nimport { DB.users } from "./b.krs"\n${again}import { DB.users } from "./c.krs"\n`,
+        "a.krs": table("A"),
+        "b.krs": table("B"),
+        "c.krs": table("C"),
+      });
+      expect(krsFile.databases[0].children.map((c) => c.label)).toEqual(["A"]);
+      const leaves = diagnostics.filter((d) => d.code === "infra-leaf-redeclared-silently");
+      expect(leaves.map((d) => d.loc?.file)).toEqual(["/p/b.krs", "/p/c.krs"]);
+    });
+
     // S4.5: what a block says of itself is the first declaration's, also when
     // the file that brings the second one had put the two together already.
     it.each([
@@ -4209,7 +4226,7 @@ facet pii {
     ])(
       "an infra block keeps its label and annotations when a reopen of it arrives, %s",
       async (_n, open, close) => {
-        const { krsFile, parts } = await project({
+        const { krsFile, parts, codes } = await project({
           "index.krs": `import "./infra.krs"\nimport "./x.krs"\n`,
           "infra.krs": `${open}database DB {\n  label "Orders DB"\n  table a {}\n}\n${close}`,
           "x.krs": `import "./infra.krs"\n${open}database DB @deprecated {\n  label "X copy"\n  table x {}\n}\n${close}`,
@@ -4217,11 +4234,12 @@ facet pii {
         const [db] = open ? krsFile.systems[0].children : krsFile.databases;
         expect(parts([db])).toEqual(["DB: a x"]);
         expect(db).toMatchObject({ label: "Orders DB", annotations: [] });
+        expect(codes).toEqual(["infra-redeclared-across-files"]);
       },
     );
 
     it("a part added to a completed service stays out of its definition (TPL-3847)", async () => {
-      const { krsFile, parts } = await project({
+      const { krsFile, parts, codes } = await project({
         "index.krs": `import { Api } from "./def.krs"\nimport { S.Api.Extra } from "./o.krs"\nsystem S {\n  service Api {}\n}\nsystem T {\n  service Api {}\n}\n`,
         "def.krs": `service Api {\n  domain Order {}\n}\n`,
         "o.krs": `system S {\n  service Api {\n    domain Extra {}\n  }\n}\n`,
@@ -4230,6 +4248,8 @@ facet pii {
         ["Api: Order Extra"],
         ["Api: Order"],
       ]);
+      // Both systems of the entry name it, whatever was imported.
+      expect(codes).toEqual(["node-id-multiple-locations"]);
     });
 
     it.each([
@@ -4241,13 +4261,15 @@ facet pii {
     ])(
       "a service without content does not empty the one a system names, %s",
       async (_n, barrel) => {
-        const { krsFile, parts } = await project({
+        const { krsFile, parts, codes } = await project({
           "index.krs": `import { Top } from "./b.krs"\nsystem S {\n  service Top {}\n}\n`,
           "b.krs": barrel,
           "e.krs": `service Top {}\n`,
           "f.krs": `service Top {\n  domain A {}\n  domain B {}\n}\n`,
         });
         expect(parts(krsFile.systems[0].children)).toEqual(["Top: A B"]);
+        // Said of every top-level service a whole-file import brings.
+        expect(codes.filter((c) => c !== "service-outside-system")).toEqual([]);
       },
     );
 
@@ -4345,7 +4367,7 @@ facet pii {
 
     // Filling a place writes into this file's own block, like every other merge.
     it("filling a place leaves the file that made it alone (TPL-3847)", async () => {
-      const { krsFile, parts } = await project({
+      const { krsFile, parts, codes } = await project({
         "index.krs": `import { U } from "./y.krs"\nimport "./x.krs"\n`,
         "y.krs": `import "./x.krs"\nimport "./lib.krs"\nsystem U {}\n`,
         "x.krs": `import { S.Api.Order } from "./lib.krs"\n`,
@@ -4353,6 +4375,7 @@ facet pii {
       });
       const s = krsFile.systems.find((n) => n.id === "S");
       expect(parts(s?.children ?? [])).toEqual(["Api: Order"]);
+      expect(codes).toEqual([]);
     });
   });
 });

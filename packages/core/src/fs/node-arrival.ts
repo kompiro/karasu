@@ -323,7 +323,8 @@ export class NodeArrival {
 
   /**
    * Leaves merge by `(id, kind)`: the same instance (a DAG re-arrival) dedups
-   * silently, and another declaration of a leaf is dropped with an info (#1391).
+   * silently, and another declaration of a leaf is dropped with an info (#1391),
+   * once however many times an import brings it.
    */
   private landInfraLeaf(infra: KrsNode, leaf: KrsNode): void {
     if (infra.children.includes(leaf)) return;
@@ -333,6 +334,7 @@ export class NodeArrival {
     }
     if (!isInfra(infra)) return;
     if (leaf.kind !== "table" && leaf.kind !== "queue-item" && leaf.kind !== "bucket") return;
+    if (!this.blocks.isNewCollision(infra, leaf)) return;
     this.report({
       severity: "info",
       code: "infra-leaf-redeclared-silently",
