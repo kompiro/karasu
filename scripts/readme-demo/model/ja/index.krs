@@ -314,7 +314,7 @@ system Karasu {
         description "コード + パラメーター + 重大度 + 範囲。テキストへの変換は Localization が行う"
 
         Diagnostic -> SourceFile "位置づけられる先"
-        Diagnostic -> Modeling.DiagnosticId "別名の元"
+        Diagnostic -> Modeling.DiagnosticId "別名"
       }
 
       entity ResolvedProject {
@@ -634,7 +634,7 @@ system Karasu {
         label "モデルの警告"
         description "analyze() またはスタイル値の検証が出す指摘。重大度は警告または情報"
 
-        Warning -> DiagnosticId "別名の元"
+        Warning -> DiagnosticId "別名"
         Warning -> ModelNode "指す"
       }
 
@@ -1173,7 +1173,7 @@ system Karasu {
         label "バッジ"
         description "解決済みの node スタイルから得るアノテーションバッジ（アイコン、ラベル、色）"
 
-        Badge -> Styling.ResolvedStyles "スタイルを決める"
+        Badge -> Styling.ResolvedStyles "スタイルの決定元"
       }
 
       entity Shape {
@@ -1439,7 +1439,7 @@ system Karasu {
 
       usecase FormatCoverageReport {
         label "カバレッジレポートを整形する"
-        description "Markdown の表（domain、infra、database の関連、table を持たない entity）または JSON。モデルが infra を宣言していなければ物理 table は省く"
+        description "Markdown の表（domain、infra、database の関連、table を持たない entity）または JSON。モデルが infra を宣言していなければ、物理レイヤーの表は省く"
       }
 
       // ─── CRUD matrix (core/src/view/crud-matrix-*.ts, cli/src/matrix.ts) ────
@@ -2070,7 +2070,7 @@ system Karasu {
       // ─── Mode and boot ───────────────────────────────────────────────────────
       usecase DetectAppMode {
         label "ストレージのモードを選ぶ"
-        description "detectAppMode: GET /api/files が 200 ms 以内に JSON で応答すれば serve、そうでなく ?mode=memory か OPFS がなければ memory、それ以外は opfs。ビルドでモードを固定することもできる（serve-main.tsx は serve に固定し、Monaco を含めない）"
+        description "detectAppMode: GET /api/files が 200 ms 以内に JSON で応答すれば serve。そうでなければ、?mode=memory が指定されているか OPFS が使えないときは memory、それ以外は opfs。ビルドでモードを固定することもできる（serve-main.tsx は serve に固定し、Monaco を含めない）"
         link "https://github.com/kompiro/karasu/blob/main/packages/app/src/fs/detect-storage-mode.ts" "detect-storage-mode.ts"
       }
 
@@ -2516,7 +2516,7 @@ system Karasu {
 
       usecase ComposeWithIme {
         label "IME の変換中に入力する"
-        description "IME の変換が進行中のあいだ、エディタは最新の値を保留し、compositionEnd で 1 回だけ流し込む。そのため、途中の値を制御された value に反映しても、文字が欠けたり重複したりしない（Blink 上の Google 日本語入力）"
+        description "IME の変換が進行中のあいだ、エディタは最新の値を保留し、compositionEnd で 1 回だけ流し込む。途中の値を制御された value に反映すると、文字が欠けたり重複したりするためである（Blink 上の Google 日本語入力）"
       }
 
       usecase SwitchEditPaneTab {
@@ -2660,7 +2660,7 @@ system Karasu {
 
       usecase RestoreDeepLink {
         label "deep link を復元する"
-        description "読み込み時に #krs-<view>-<id>[:<highlight>][?file=] のハッシュ（またはそれに変換した共有ターゲット）をデコードし、開いているエントリのパスインデックスが最新になってから適用する。名前のあるファイルはプロジェクトルートの内側にある場合だけ開き直し、leaf の id から drill パスを作り直し、highlight を再適用する。完了するまで履歴エントリを置き換え、訪問者が何か操作すると終了する（endDeepLinkRestore）"
+        description "読み込み時に #krs-<view>-<id>[:<highlight>][?file=] のハッシュ（またはそれに変換した共有ターゲット）をデコードし、開いているエントリのパスインデックスが最新になってから適用する。ハッシュが指定するファイルは、プロジェクトルートの内側にある場合だけ開き直し、leaf の id から drill パスを作り直し、highlight を再適用する。完了するまで履歴エントリを置き換え、訪問者が何か操作すると終了する（endDeepLinkRestore）"
         facets trust_boundary
         link "https://github.com/kompiro/karasu/blob/main/docs/spec/permalink.md" "Deep permalink anchors"
       }
@@ -3220,7 +3220,7 @@ system Karasu {
 
       usecase PublishDiagnostics {
         label "診断を公開する"
-        description "内容が変わるたびに: パースし（languageId に応じて .krs または .krs.style）、スタイルのドキュメントは値を検証し、スタイルシートも import もない .krs ドキュメントには analyze() を実行し、単一ドキュメント用の台帳が抑制する kind を落とし、重大度と 1 始まりの範囲を LSP 用に変換して公開する。閉じたときは空の集合を公開する"
+        description "内容が変わるたびに: パースし（languageId に応じて .krs または .krs.style）、スタイルのドキュメントは値を検証し、.krs ドキュメントにはスタイルシートも import も渡さずに analyze() を実行し、単一ドキュメント用の台帳が抑制する kind を落とし、重大度と 1 始まりの範囲を LSP 用に変換して公開する。閉じたときは空の集合を公開する"
       }
 
       usecase CompleteKeywordsAndIds {
@@ -3547,7 +3547,7 @@ system Karasu {
 
       usecase ScanForCredentials {
         label "認証情報の形をした内容を拒否する"
-        description "redact() に対する assertStructureOnly: 正規表現の規則 (GitHub / AWS / Slack / Stripe / Google / Anthropic / OpenAI のキー、秘密鍵ブロック、JWT、bcrypt、basic auth、接続文字列のパスワード、代入されたシークレット)。プレースホルダーとシークレットキーは除外する。検出があれば StructureOnlyViolation を投げ、規則 id と長さだけを持つ。サーバー側の reverse を廃止した後に残る、唯一の取り込み時スキャン"
+        description "redact() に対する assertStructureOnly: 正規表現の規則 (GitHub / AWS / Slack / Stripe / Google / Anthropic / OpenAI のキー、秘密鍵ブロック、JWT、bcrypt、basic auth、接続文字列のパスワード、代入されたシークレット)。プレースホルダーの値と、名前がシークレットを示さないキーへの代入は対象から除く。検出があれば StructureOnlyViolation を投げ、規則 id と長さだけを持つ。サーバー側の reverse を廃止した後に残る、唯一の取り込み時スキャン"
         facets trust_boundary
         link "https://github.com/kompiro/karasu/blob/main/docs/adr/2578-nest-retires-server-side-reverse.md" "ADR-2578"
       }
@@ -4073,7 +4073,7 @@ system Karasu {
         label "ローカライズ済みの診断メッセージ"
 
         LocalizedDiagnostic -> Language.Diagnostic "描画する"
-        LocalizedDiagnostic -> MessageKey "文言を決める"
+        LocalizedDiagnostic -> MessageKey "文言の決定元"
       }
 
       entity LocalizedWarning {
@@ -4081,7 +4081,7 @@ system Karasu {
         description "メッセージ + 詳細。FormattedWarning 型自体は core の types/warnings.ts で宣言されている"
 
         LocalizedWarning -> Modeling.Warning "描画する"
-        LocalizedWarning -> MessageKey "文言を決める"
+        LocalizedWarning -> MessageKey "文言の決定元"
       }
     }
   }

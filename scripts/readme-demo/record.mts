@@ -477,6 +477,7 @@ await page.waitForTimeout(1200);
   await panToStage(target.x, target.y, 16, fy);
   const { scale } = await measure();
   await zoomTo(scale * 2, 60, fy);
+  // The pointer stays on the card: hovering it keeps its own edges and storage lit.
   await page.waitForTimeout(1700);
 }
 
