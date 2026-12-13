@@ -7,7 +7,7 @@
  * with an environment-resolved locale.
  */
 
-import type { Warning, FormattedWarning } from "@karasu-tools/core";
+import type { Warning, FormattedWarning, WarningParamsByKind } from "@karasu-tools/core";
 import type { TranslateFn } from "./translate.js";
 
 /**
@@ -154,34 +154,19 @@ export function renderWarning(w: Warning, t: TranslateFn): FormattedWarning {
         details: [],
       };
     case "edge-endpoint-not-at-scope": {
-      const { ownerId, endpointId, scopeKind, from, to } = w.params;
-      // Three fixes, one code — the message variants ADR-2075 chose over
-      // splitting the code. A qualified path that does not run from a
-      // top-level system is re-spelled (#2577); a relation authored inside an
-      // `entity` block is fixed by qualifying the target (`Domain.Entity`),
-      // not by re-anchoring it, since the source is already the declaring
-      // entity; every other scope is fixed by anchoring the edge at its source.
-      const hint =
-        w.params.qualified === true
-          ? t("warning.edgeEndpointNotAtScope.descendHint", {
-              endpointId,
-              candidates: w.params.candidates ?? [],
-            })
-          : scopeKind === "entity" && ownerId !== undefined
-            ? t("warning.edgeEndpointNotAtScope.qualifyHint", { ownerId, endpointId })
-            : t("warning.edgeEndpointNotAtScope.anchorHint", { from, to });
+      const { ownerId, endpointId, endpointKind, scopeKind, from, to } = w.params;
       return {
         message: t("warning.edgeEndpointNotAtScope.message", {
           from,
           to,
           endpointId,
-          endpointKind: w.params.endpointKind,
+          endpointKind,
           ownerId: ownerId ?? "",
           ownerKind: w.params.ownerKind ?? "",
           scopeId: w.params.scopeId,
           scopeKind,
         }),
-        details: [hint],
+        details: [edgeScopeHint(w.params, t)],
       };
     }
     case "edge-target-ambiguous":
@@ -351,4 +336,30 @@ export function renderWarning(w: Warning, t: TranslateFn): FormattedWarning {
   // corresponding case here.
   const exhaustiveCheck: never = w;
   throw new Error(`Unhandled warning kind: ${JSON.stringify(exhaustiveCheck)}`);
+}
+
+/**
+ * One code, one hint per fix: the split ADR-2075 chose over new codes. The
+ * detector decides which fix works, since only it sees the model.
+ */
+function edgeScopeHint(
+  p: WarningParamsByKind["edge-endpoint-not-at-scope"],
+  t: TranslateFn,
+): string {
+  const { from, to, endpointId } = p;
+  if (p.fix === "spell") {
+    const candidates = p.candidates ?? [];
+    return t("warning.edgeEndpointNotAtScope.descendHint", { endpointId, candidates });
+  }
+  if (p.fix === "qualify") {
+    return t("warning.edgeEndpointNotAtScope.qualifyHint", {
+      ownerId: p.ownerId ?? "",
+      endpointId,
+    });
+  }
+  if (p.fix === "place" && p.placement !== undefined) {
+    return t("warning.edgeEndpointNotAtScope.placeHint", p.placement);
+  }
+  if (p.fix === "anchor") return t("warning.edgeEndpointNotAtScope.anchorHint", { from, to });
+  return t("warning.edgeEndpointNotAtScope.apartHint");
 }

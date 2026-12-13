@@ -44,6 +44,15 @@ export function parseEdge(ctx: ParseContext, implicitFrom?: string): KrsEdge | u
     startLoc = fromToken.loc;
   }
   const arrowToken = ctx.advance(); // -> or -->
+  if (arrowToken.twoWay) {
+    // Read on as a one-way edge, so only the arrow is reported (#3655).
+    ctx.pushDiagnostic({
+      severity: "error",
+      code: "two-way-edge",
+      params: { written: arrowToken.value, arrow: arrowToken.value.slice(1) },
+      loc: ctx.range(arrowToken.loc, arrowToken.end ?? arrowToken.loc),
+    });
+  }
   const toToken = parseIdOrString(ctx, "edge target", startLoc);
   if (!toToken) {
     // No target (`->` before `}`, or before the source of the next line's

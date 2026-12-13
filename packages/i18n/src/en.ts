@@ -327,7 +327,7 @@ export const en: Translations = {
   "warning.invalidOwns.message": ({ teamId, ownedId, ownedKind }) =>
     `Team "${teamId}" owns "${ownedId}", but kind "${ownedKind}" cannot be owned. A team owns a service, a domain, a client or an infra block`,
   "warning.crossSystemRefUnresolved.message": ({ ref }) =>
-    `"${ref}" could not be resolved — rendered as an unresolved external node`,
+    `"${ref}" names nothing in the model, so this edge is drawn on no view`,
   "warning.unresolvedEdgeEndpoint.message": ({ from, to, unresolvedId }) =>
     `Edge "${from} → ${to}" references unknown node "${unresolvedId}"; the edge is dropped (the resolved endpoint is kept)`,
   "warning.edgeEndpointNotAtScope.message": ({
@@ -349,6 +349,10 @@ export const en: Translations = {
     `Reference the target qualified ("${ownerId}.${endpointId}") so the relation renders in the entity view`,
   "warning.edgeEndpointNotAtScope.descendHint": ({ endpointId, candidates }) =>
     `"${endpointId}" is not a whole path from a top-level system, so no view can draw its target. Spell it from one — the target is declared at ${candidates.join(", ")}`,
+  "warning.edgeEndpointNotAtScope.placeHint": ({ hostKind, hostId, target }) =>
+    `No view draws the target of an edge declared here. Declare it on ${hostKind} "${hostId}" instead (\`${hostId} { -> ${target} }\`)`,
+  "warning.edgeEndpointNotAtScope.apartHint":
+    "No view draws both ends of this edge. Connect two blocks that one view shows together, such as two domains or two services of the same system",
   "warning.edgeTargetAmbiguous.message": ({ path, candidates }) =>
     `Edge target "${path}" matches multiple nodes of different kind or depth: ${candidates
       .map((c) => `${c.path} (${c.kind})`)
@@ -525,6 +529,8 @@ export const en: Translations = {
     `Duplicate edge id "#${authorId}"; edge ids must be unique within a system`,
   "diagnostic.duplicateEdgeLabel.message": ({ label }) =>
     `This edge already has a positional label, so the block's label "${label}" is a second one; keep either the positional form or the block property, not both`,
+  "diagnostic.twoWayEdge.message": ({ written, arrow }) =>
+    `"${written}" is not an edge arrow: an edge points one way. Write "${arrow}", and a second edge from the other end if it also points back`,
   "diagnostic.ambiguousEdgeBase.message": ({ base }) =>
     `Multiple edges share the base edge#${base} with no #<id> to disambiguate; per-edge style selectors will not match any of them`,
   "diagnostic.styleTokenTypeMismatch.message": ({ expected, got, value }) =>

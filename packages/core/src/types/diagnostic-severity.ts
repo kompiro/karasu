@@ -78,6 +78,7 @@ export const DIAGNOSTIC_SEVERITY = {
   "realizes-target-ambiguous": "warning",
   "duplicate-edge-id": "error",
   "duplicate-edge-label": "error",
+  "two-way-edge": "error",
   "ambiguous-edge-base": "warning",
   "style-token-type-mismatch": "error",
   "expected-style-property-name": "error",

@@ -60,6 +60,11 @@ export interface GhostSystem {
 
 export interface GhostDomain {
   node: KrsNode;
+  /**
+   * Layout key, and the ghost's end of its edges: the bare domain id, or
+   * `<service>.<domain>` when another node on the canvas holds that id (#4038).
+   */
+  key: string;
   /** Label of the service that owns this domain — shown as sub-label on the ghost node. */
   parentServiceLabel: string;
   /**

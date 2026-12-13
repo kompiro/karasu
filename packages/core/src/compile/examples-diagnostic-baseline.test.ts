@@ -238,9 +238,8 @@ describe("examples: every shipped .krs draws only its recorded diagnostics (TPL-
     expect(edges.some((e) => e.toPath === undefined && !e.to.includes("."))).toBe(true);
     expect(edges.some((e) => (e.toPath?.length ?? 0) >= 2)).toBe(true);
     // And the canonical qualified form (#2577), three or more segments, in an
-    // example that draws nothing. Resolution is checked here, not left to the
-    // scan: an unresolved qualified endpoint inside a `service` draws no
-    // diagnostic either (#3655).
+    // example whose edges all resolve: one in BASELINE may be there because its
+    // endpoint does not.
     expect(
       [...parsed.entries()].some(
         ([name, file]) => !(name in BASELINE) && hasResolvedDeepEndpoint(file),

@@ -1,7 +1,9 @@
 import type { KrsNode, KrsEdge, ResourceNode } from "../types/ast.js";
 import { INFRA_KIND_SET, unionEdgeFacets } from "../types/ast.js";
 import type { EntityResolver } from "../resolver/resource-entity.js";
-import { collectAnchoredPeerEdges, drawnEdgeKey, nodeId } from "./anchored-edges.js";
+import { edgeEndpointRef } from "../resolver/edge-endpoint.js";
+import { nodePathIdentityKey } from "../parser/node-path.js";
+import { collectAnchoredPeerEdges, drawnEdgeKey, nodeId, withTarget } from "./anchored-edges.js";
 import type { DomainEdgeDetail, SystemFrameEdges } from "./view-slice.js";
 import { edgeKey, edgeKindKey } from "./edge-key.js";
 
@@ -18,20 +20,40 @@ function collectResources(node: KrsNode): ResourceNode[] {
   return results;
 }
 
+/** A domain edge's target, and the service of the same frame that declares it. */
+export interface DomainEdgeTarget {
+  service: KrsNode;
+  domain: KrsNode;
+}
+
 /**
- * Build a map from domain ID → owning service ID, for all services in the given list.
+ * Resolve the targets of domain edges among the services of one frame, the way
+ * `drawsEdgeTarget` (`edge-endpoint.ts`) says the views do. A bare id names a
+ * sibling first and a domain of another service second; a whole path from
+ * `systemId` names the same domain its bare id would, and tells two domains of
+ * one name apart (#4038). Everything else is `undefined` and reported.
  */
-export function buildDomainServiceMap(services: KrsNode[]): Map<string, string> {
-  const map = new Map<string, string>();
+export function domainTargetResolver(
+  services: KrsNode[],
+  systemId: string | undefined,
+): (from: KrsNode, to: string) => DomainEdgeTarget | undefined {
+  const byId = new Map<string, DomainEdgeTarget>();
+  const byPath = new Map<string, DomainEdgeTarget>();
   for (const service of services) {
     if (service.kind !== "service") continue;
-    for (const child of service.children) {
-      if (child.kind === "domain") {
-        map.set(child.id, service.id);
-      }
+    for (const domain of service.children) {
+      if (domain.kind !== "domain") continue;
+      const target = { service, domain };
+      byId.set(domain.id, target);
+      if (systemId === undefined) continue;
+      byPath.set(nodePathIdentityKey([systemId, service.id, domain.id]), target);
     }
   }
-  return map;
+  return (from, to) => {
+    const sibling = from.children.find((c) => c.kind === "domain" && c.id === to);
+    if (sibling) return { service: from, domain: sibling };
+    return byId.get(to) ?? byPath.get(nodePathIdentityKey(edgeEndpointRef(to)));
+  };
 }
 
 /**
@@ -53,6 +75,8 @@ export function buildDomainServiceMap(services: KrsNode[]): Map<string, string> 
 export function deriveImplicitServiceEdges(
   services: KrsNode[],
   explicitKeys: Set<string>,
+  /** The system whose frame this is; `undefined` for orphans drawn on no system. */
+  systemId: string | undefined,
   /**
    * Service ids expanded in place (#1921). A domain whose owning service is
    * expanded keeps its own id as the cross-boundary endpoint (so the edge lands
@@ -67,18 +91,7 @@ export function deriveImplicitServiceEdges(
   details: Map<string, DomainEdgeDetail[]>;
   internalEdges: KrsEdge[];
 } {
-  const domainServiceMap = buildDomainServiceMap(services);
-
-  // Build a map from domain ID → domain label for display in the detail panel
-  const domainLabelMap = new Map<string, string>();
-  for (const service of services) {
-    if (service.kind !== "service") continue;
-    for (const domain of service.children) {
-      if (domain.kind === "domain") {
-        domainLabelMap.set(domain.id, domain.label ?? domain.id);
-      }
-    }
-  }
+  const targetOf = domainTargetResolver(services, systemId);
 
   // The visible cross-boundary endpoint for a domain: its own id when its owning
   // service is expanded in place, otherwise the aggregated owning-service id.
@@ -106,12 +119,14 @@ export function deriveImplicitServiceEdges(
     for (const domain of service.children) {
       if (domain.kind !== "domain") continue;
       for (const edge of domain.edges) {
-        const targetServiceId = domainServiceMap.get(edge.to);
-        if (!targetServiceId) continue;
+        const target = targetOf(service, edge.to);
+        if (!target) continue;
+        const targetServiceId = target.service.id;
+        const targetDomainId = target.domain.id;
         if (targetServiceId === service.id) {
           // Same-service domain edge: only surfaced when that service is
           // expanded in place (otherwise it stays hidden inside the box).
-          if (expanded?.has(service.id)) internalEdges.push(edge);
+          if (expanded?.has(service.id)) internalEdges.push(withTarget(edge, targetDomainId));
           continue;
         }
         // Suppression stays keyed on the *service* pair even under expansion:
@@ -120,13 +135,13 @@ export function deriveImplicitServiceEdges(
         const servicePairKey = edgeKey({ from: service.id, to: targetServiceId });
         if (explicitKeys.has(servicePairKey)) continue;
         const fromEndpoint = endpointOf(domain.id, service.id);
-        const toEndpoint = endpointOf(edge.to, targetServiceId);
+        const toEndpoint = endpointOf(targetDomainId, targetServiceId);
         const groupKey = edgeKindKey({ from: fromEndpoint, to: toEndpoint, kind: edge.kind });
         const detail: DomainEdgeDetail = {
           fromDomainId: domain.id,
-          fromDomainLabel: domainLabelMap.get(domain.id) ?? domain.id,
-          toDomainId: edge.to,
-          toDomainLabel: domainLabelMap.get(edge.to) ?? edge.to,
+          fromDomainLabel: domain.label ?? domain.id,
+          toDomainId: targetDomainId,
+          toDomainLabel: target.domain.label ?? targetDomainId,
           label: edge.label,
         };
         const existing = grouped.get(groupKey);
@@ -288,8 +303,11 @@ export function deriveCanvasEdges(opts: {
   entityResolver: EntityResolver;
   /** Services expanded in place (#1921); unset on every frame but the primary. */
   expandedSet: ReadonlySet<string> | undefined;
+  /** Id of the system this frame draws, which a whole path to a domain starts at. */
+  systemId: string;
 }): SystemFrameEdges {
-  const { scopeEdges, canvasChildren, anchorChildren, entityResolver, expandedSet } = opts;
+  const { scopeEdges, canvasChildren, anchorChildren, entityResolver, expandedSet, systemId } =
+    opts;
   const childIds = new Set(canvasChildren.map(nodeId));
   const systemScopeEdges = scopeEdges.filter((e) => childIds.has(e.from) && childIds.has(e.to));
   const derivedEdges = deriveInfraEdges(canvasChildren, entityResolver);
@@ -310,6 +328,7 @@ export function deriveCanvasEdges(opts: {
   } = deriveImplicitServiceEdges(
     canvasChildren.filter((c) => c.kind === "service"),
     explicitKeys,
+    systemId,
     expandedSet,
   );
   const deliversEdges = deriveDeliversEdges(canvasChildren);

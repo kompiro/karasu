@@ -611,10 +611,14 @@ const NOT_A_DERIVATION: Record<string, string> = {
   nodeId: "reads a node's id; no output edge or node",
   drawnEdgeKey: "a map key for an edge; no output edge",
   isAnchoredAt: "a predicate",
+  withTarget: "re-targets one authored edge to the node it names; every other field is kept",
   collectAnchoredPeerEdges:
-    "returns the authored edges whose endpoints are peers, unchanged (same objects)",
+    "returns the authored edges whose endpoints are peers; one that spells its target as a path " +
+    "comes back through withTarget, the rest as the same objects",
   withChildAnchoredEdges: "concatenates a block's authored edges with its children's, unchanged",
-  containerCanvasEdges: "selects a container's authored edges, unchanged",
+  containerCanvasEdges:
+    "selects a container's authored edges; one that spells its target as a path comes back " +
+    "through withTarget, the rest as the same objects",
   // coverage-extract.ts
   extractCoverage: "a report of which nodes are mapped; draws nothing",
   // crud-matrix-extract.ts / crud-matrix-format.ts
@@ -636,7 +640,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
     "kept `kind` reaches no style rule. Once the deploy " +
     "view styles ghost edges by `kind` or tags, this needs a row and a dedupe key with `kind`",
   // derived-edges.ts
-  buildDomainServiceMap: "an index from domain to owning service",
+  domainTargetResolver: "resolves a domain edge's target to its domain and owning service",
   deriveCanvasEdges:
     "composes deriveInfraEdges, deriveImplicitServiceEdges and deriveDeliversEdges (each a row) with authored edges; sets no attribute itself",
   // edge-key.ts

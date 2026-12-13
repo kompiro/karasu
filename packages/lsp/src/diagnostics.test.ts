@@ -116,6 +116,17 @@ system Blog {
     expect(computeDiagnostics(src, false)).toHaveLength(0);
   });
 
+  it("stays silent when a dotted endpoint lives in another file (#3726)", () => {
+    const src = `import "./billing.krs"
+system Blog {
+  service Web { domain Reading { -> Blog.Api.Drafting
+    entity Post { -> Accounts.User }
+  } }
+  Web -> Billing.Api
+}`;
+    expect(computeDiagnostics(src, false)).toHaveLength(0);
+  });
+
   // `owns-target-not-found` is import-coupled for the same reason (#2082,
   // TPL-1522): the owned id may be declared in a file this document imports, and
   // a single-document read cannot see it. It is decided in the App / CLI, which

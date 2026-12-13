@@ -2,10 +2,10 @@
 type: product
 ---
 
-# AT: 宣言スコープで描画できない edge endpoint の診断（#2075）
+# AT: 宣言スコープで描画できない edge endpoint の診断（#2075、#3655、#4036、#4038）
 
 - **日付**: 2026-07-30
-- **関連 Issue**: [#2075](https://github.com/kompiro/karasu/issues/2075)
+- **関連 Issue**: [#2075](https://github.com/kompiro/karasu/issues/2075)、[#3655](https://github.com/kompiro/karasu/issues/3655)、[#4036](https://github.com/kompiro/karasu/issues/4036)、[#4038](https://github.com/kompiro/karasu/issues/4038)
 - **Related TPLs**: [TPL-2075](../test-perspectives/TPL-2075-parsed-construct-renders-or-warns.md)（parse を通った構造は描画されるか診断される）, [TPL-2184](../test-perspectives/TPL-2184-equivalent-placements-share-one-diagnostic.md)（同じ状態を表す配置は同じ診断を出す）, [TPL-1936](../test-perspectives/TPL-1936-cross-domain-entity-reference-qualified.md)（cross-domain entity 参照は限定子付き）, [TPL-1522](../test-perspectives/TPL-1522-style-coupled-diagnostics-sheetless-context.md)（LSP 単一ドキュメント文脈での挙動を明示的に決めて記録する）
 - **対象ファイル**:
   - `packages/core/src/types/warnings.ts`（`edge-endpoint-not-at-scope` の kind / params）
@@ -46,7 +46,7 @@ type: product
 
   > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › edge-endpoint-not-at-scope warning › warns when a system-scope edge names a top-level orphan service ／ does not warn when a system-scope edge names a top-level orphan domain
 
-- [x] AT-E: dotted ref では発火せず、モデルに存在しない id は `unresolved-edge-endpoint` のみが担当する（二重報告しない）
+- [x] AT-E: 描画される dotted ref では発火せず、モデルに存在しない id は `unresolved-edge-endpoint` のみが担当する（二重報告しない）
 
   > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › edge-endpoint-not-at-scope warning › does not warn for a dotted cross-system ref ／ leaves an endpoint absent from the model to unresolved-edge-endpoint
 
@@ -71,6 +71,40 @@ type: product
 - [x] AT-J: LSP の単一ドキュメント文脈で、同一ドキュメント内に解決する endpoint には発火し、別ファイル宣言の endpoint（import 結合）には発火しない（TPL-1522 の side を記録・検証）
 
   > ✅ Automated — `packages/lsp/src/diagnostics.test.ts` › surfaces edge-endpoint-not-at-scope when the endpoint resolves in this document ／ stays silent when the edge's endpoint lives in another file (import-coupled)
+
+### AC-4: 参照先のあるエッジは、描画されるか診断されるかのどちらかになる（#3655、#4038）
+
+- [x] AT-K: すべてのノード種別のブロック × 参照先の綴り（bare・途中からの path・丸ごとの path・存在しない id）の組で、いずれかのビューに描画されるか、1 件だけ診断されるかのどちらか一方になる
+
+  > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge declared in: … › to … is drawn or reported, not both
+
+- [x] AT-L: `edge-endpoint-not-at-scope` のヒントのとおりに直すと、エッジが描画される
+
+  > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge declared in: … › is drawn after the hint is followed
+
+- [x] AT-M: `domain` の中に丸ごとの path で書いた同じ system の domain へのエッジが、bare id で書いたときと同じ図になる。同じ id の domain が 2 つのサービスにあっても、path が名指した方に届く
+
+  > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › a domain edge spelled as a whole path (#4038)
+
+### AC-5: 診断の文面が図と一致する（#4036）
+
+- [x] AT-N: `cross-system-ref-unresolved` の文面が「どのビューにも描画されない」と伝え、実際の SVG にもエッジと参照先のノードが無い
+
+  > ✅ Automated — `packages/i18n/src/render-warning.test.ts` › cross-system-ref-unresolved says what the diagram shows
+
+- [x] AT-O: 別ファイルに宣言された dotted の参照先について、LSP の単一ドキュメント文脈では発火しない
+
+  > ✅ Automated — `packages/lsp/src/diagnostics.test.ts` › stays silent when a dotted endpoint lives in another file (#3726)
+
+### AC-6: 両向きの矢印を片方向に読み替えない（#3655）
+
+- [x] AT-P: `A <-> B` と `A <--> B` が `two-way-edge` エラーになり、範囲が矢印を指す
+
+  > ✅ Automated — `packages/core/src/parser/two-way-edge.test.ts` › a two-way arrow is refused
+
+- [x] AT-Q: `karasu fmt` が両向きの矢印のあるファイルの整形を断り、ファイルを変えない
+
+  > ✅ Automated — `packages/cli/src/fmt.test.ts` › refuses a two-way arrow instead of writing it back one-way (#3655)
 
 ### 手動確認
 

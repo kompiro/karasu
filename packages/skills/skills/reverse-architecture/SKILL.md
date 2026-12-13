@@ -97,7 +97,7 @@ command parses its input as `.krs.style`, so a perfectly valid `.krs` yields a
 page of bogus "Expected LeftBrace" errors. This skill produces no `.krs.style`
 files, so `lint-style` has no role here.
 
-**The CLI does not catch everything.** Four losses in this pipeline can pass
+**The CLI does not catch everything.** Two losses in this pipeline can pass
 with no error and no warning, and `coverage` is unaffected. They are
 listed under "Silent losses" below and each has a prescribed mechanical check.
 Budget for writing one small script; a run without it can ship a model that
@@ -323,9 +323,11 @@ subagent:
     service of disconnected islands. Direction is "depends on" — the caller
     points at the callee. A bare `<Other>` resolves anywhere in the system,
     including a domain in another service (that edge is derived up to an
-    implicit service edge on the system view). Write it bare, never dotted: a
-    dotted target on a domain edge is drawn on no view, even a full path to a
-    domain that exists, and often has no diagnostic. A call to an *external*
+    implicit service edge on the system view). Write it bare, not dotted: the
+    whole path from the `system` draws the same edge, and any shorter dotted
+    form draws nothing and warns. An arrow points one way: `<->` is an error
+    (`two-way-edge`), so two domains that call each other each declare their
+    own edge. A call to an *external*
     `service` does **not** go here: an edge from a domain to a service warns
     `edge-endpoint-not-at-scope` and renders on no view — report it in your
     return value and let synthesis write it at `service` scope
@@ -534,7 +536,7 @@ footprint and makes the `coverage` numbers incomparable across domains.
    the split — ADR-1895). **A tableless entity is never a diagnostic**; only a
    reference to something undeclared is.
 
-7. **Cross-domain entity relations — one roster pass, then a mechanical check.**
+7. **Cross-domain entity relations — one roster pass, then `karasu check`.**
    A per-domain subagent only knows its own entity ids, so cross-domain foreign
    keys risk id mismatch. After merging, run **one** relations agent over the
    *full entity roster* (every entity id + its domain) plus the schema; it emits
@@ -544,8 +546,9 @@ footprint and makes the `coverage` numbers incomparable across domains.
    **Qualify every target that leaves the domain as `DomainId.EntityId` while
    injecting.**
 
-   Then run the relation checker (below). The roster pass reduces mismatches; it
-   does not prove there are none.
+   Then run `karasu check` and repair every `code:cross-system-ref-unresolved` and
+   `code:edge-endpoint-not-at-scope` (Phase 4 step 2). The roster pass reduces
+   mismatches; it does not prove there are none.
 
 8. **Domain edges — merge what the agents observed with what the relations
    imply.** The service drill-down draws exactly one thing between domains: an
@@ -745,8 +748,9 @@ footprint and makes the `coverage` numbers incomparable across domains.
    | `code:owns-target-ambiguous`, `code:contains-target-ambiguous`, `code:realizes-target-ambiguous` | warning, exit 0 | the id also names a node of another kind or depth (`params.candidates` lists them): usually an infra block or leaf that shares a `domain` or `service` id. Rename the infra side (Phase 1 step 5). If the other node is not infra (an `entity`, a `usecase`), rename that node, not the domain. If a `system` and a `service` share the id, name the service by its path (`Shop.Shop`) instead |
    | `code:unresolved-realizes` | warning, exit 0 | a deploy node `realizes` an id (`params.target`) that names nothing it can realize, usually a service, domain or infra block id renamed or respelled after `translate` wrote it (Phase 1 step 2) |
    | `code:unresolved-edge-endpoint` | warning, exit 0 | a domain edge naming a domain nothing declares — usually a Phase 1 id an agent respelled — or an entity relation whose bare target names nothing; the edge is dropped (Phase 3 steps 7-8) |
-   | `code:edge-endpoint-not-at-scope` | warning, exit 0 | an edge from a `domain` to a `service`: move it to `service` scope (Phase 3 step 8). Or an entity relation whose bare target lives in another domain: qualify it as `DomainId.EntityId` (Phase 3 step 7). Or a qualified edge endpoint that does not start at a `system`: on a domain edge write the bare domain id, whatever the message asks for (for a domain in another `system`, write a `service`-scope edge to that service's full path instead); at `system` or `service` scope spell the whole path. Each renders on no view |
-   | `code:cross-system-ref-unresolved` | warning, exit 0 | an edge declared directly in a `system` block whose dotted target (`params.ref`) names nothing; the edge is dropped and no node is drawn for the target, even where the message says one is. Correct the path, or declare the target |
+   | `code:edge-endpoint-not-at-scope` | warning, exit 0 | an edge from a `domain` to a `service`: move it to `service` scope (Phase 3 step 8). Or an entity relation whose bare target lives in another domain: qualify it as `DomainId.EntityId` (Phase 3 step 7). Or a qualified edge endpoint that does not start at a `system`: on a domain edge write the bare domain id; at `system` or `service` scope spell the whole path. Or a domain edge to a domain in another `system`: write a `service`-scope edge to that service's full path instead. Or a relation to something that is not an entity, such as a `usecase`: name an entity, or drop the relation. The message's `fix` names one of these changes. Each renders on no view |
+   | `code:cross-system-ref-unresolved` | warning, exit 0 | a dotted target (`params.ref`) that names nothing, on an edge or an entity relation in any block: usually one agent guessing another domain's entity id (Phase 3 step 7). The edge is dropped. Correct the path, or declare the target |
+   | `code:two-way-edge` | error, non-zero | an edge written `<->` or `<-->`. Write one edge from each end |
    | `code:edge-source-mismatch` | error, non-zero | a relation inside `entity X` that does not start at `X` — the usual cause is a rename that missed one of its sites |
    | `code:duplicate-facet-id`, `code:duplicate-boundary-id`, `code:boundary-not-in-context` | error, non-zero | the overlay is structurally wrong, not merely dangling. Two top-level `boundary` blocks with one id merge instead, so only the scoped form raises `duplicate-boundary-id` |
    | `code:entity-anchor-collision` | warning, exit 0 | an entity id equal to its domain id, or duplicated across domains |
@@ -759,7 +763,7 @@ footprint and makes the `coverage` numbers incomparable across domains.
    see it. A diagnostic whose `code` is not in the table is still read: look it
    up in the catalog and repair it or record why not.
 
-3. **Run the relation checker — no CLI command covers this.** See "Silent
+3. **Run the merge checker — no CLI command covers this.** See "Silent
    losses" below. Write it once and re-run it after every merge.
 4. For each thin domain, re-dive it:
    - `karasu subtree <DomainId> index.krs` extracts the current slice to hand to
@@ -871,60 +875,38 @@ footprint and makes the `coverage` numbers incomparable across domains.
 
 ## Silent losses — write the checker
 
-Four losses can pass with **no diagnostic**. Some forms of the first and the
-third do warn, and their entries say which; the rest never do. `render` exits 0,
-`coverage` is unaffected, and the model looks finished. The first cost real
-relations in a measured run.
+Two losses can pass with **no diagnostic**. Some forms of the first do warn, and
+its entry says which; the second never does. `render` exits 0, `coverage` is
+unaffected, and the model looks finished.
 
-1. **A qualified target the view cannot resolve.** `Order ->
-   Customers.Custmer`, or a correct-looking `-> Plugin.Plugin` where the deep-dive
-   actually named the entity `PluginDeclaration`. It is dropped from the entity
-   view. A dotted target on a **domain** edge is lost the same way, even when the
-   path is right: the service drill-down draws only a bare domain id. Of those,
-   only a correct path that does not start at the `system` warns
-   (`edge-endpoint-not-at-scope`). Two more are lost silently: a bare domain edge
-   to a domain in **another `system`**, and a `service`-scope edge whose dotted
-   target names nothing.
-2. **A bare target naming something in the same domain that is not an entity.**
-   `Order -> PlaceOrder`, where `PlaceOrder` is a `usecase`. Also dropped.
-3. **An infra block or leaf id equal to a `domain` id, or a leaf id equal to a
+1. **An infra block or leaf id equal to a `domain` id, or a leaf id equal to a
    `service` id.** It warns only where an `owns` or a top-level `boundary`'s
    `contains` names that id, or a `realizes` when the infra side is a block (the
    `*-target-ambiguous` row in Phase 4 step 2). Otherwise it surfaces only when
    `karasu subtree <that id>` refuses to resolve an ambiguous id.
-4. **A declaration or membership the merge dropped, when nothing references it.**
+2. **A declaration or membership the merge dropped, when nothing references it.**
    An unreferenced `table` or a `facets` line simply vanishes.
 
-Other bare relation targets are not on this list: `Order -> Customer` warns
-`edge-endpoint-not-at-scope` when `Customer` lives in another domain, and
-`unresolved-edge-endpoint` when nothing declares it (Phase 4 step 2).
+An edge or a relation that no view draws is not on this list: it warns
+`edge-endpoint-not-at-scope` when its target exists, and `unresolved-edge-endpoint`
+(bare) or `cross-system-ref-unresolved` (dotted) when nothing declares it (Phase 4
+step 2). What is silent about domain edges is their **absence**: no diagnostic and
+no `coverage` field notices a service whose domains carry no edge at all, which is
+why Phase 3 step 8 has its own reached state.
 
-A dangling bare **domain** edge is not on this list — it warns
-`unresolved-edge-endpoint`; a dotted one is (item 1). What is also silent about
-domain edges is their **absence**: no diagnostic and no `coverage` field notices
-a service whose domains carry no edge at all, which is why Phase 3 step 8 has its
-own reached state.
+Write a small script that parses the merged `.krs` for `domain`, `service`
+and infra declarations, then reports:
 
-Write a small script that parses the merged `.krs` for `domain` / `entity`
-and infra declarations, every relation inside an entity block and every edge
-declared directly in a domain or service block (`A -> B`, `A --> B`, or the
-sourceless `-> B`), then reports:
-
-- a qualified target inside an `entity` block whose last segment is not an entity
-  of a domain matched by the leading segments, in the holder's own system. The
-  leading segments may be a longer path (`Svc.D.E` is as valid as `D.E`), so match them as a suffix of the
-  domain's path. Offer the near-matches: the usual cause is one agent guessing
-  another domain's entity id;
-- a bare target inside `entity X` that is not an entity of `X`'s own domain;
-- a domain edge whose target is dotted (respell it as the bare domain id) or is
-  a domain of another `system`;
-- a dotted target on a `service`-scope edge that names no node;
 - an infra block or leaf id equal to a `domain` id, or a leaf id equal to a
   `service` id;
 - an infra block, leaf or `facet` declared in the skeleton, or a `facets`
   membership written in a fragment, that the merged model no longer has. Give it
   the list of declined facet proposals (Phase 3 step 5), whose memberships are
   dropped on purpose.
+
+It can also save repair time by offering the near-matches for each
+`cross-system-ref-unresolved` inside an `entity` block: the entities of the domain
+that the leading segments name.
 
 Three authoring notes for that script and for the merge script:
 
@@ -934,9 +916,8 @@ Three authoring notes for that script and for the merge script:
 - **A rename has four sites**: the `entity X {` declaration, every relation
   **source** `X -> …` inside it, every bare intra-domain **target** `… -> X`
   elsewhere in the same domain, and every qualified `Domain.X` model-wide.
-  Missing a qualified `Domain.X` is the one that stays silent: a missed source
-  raises `edge-source-mismatch`, and a missed bare target draws a warning. Only
-  the checker finds the qualified ones.
+  A missed source raises `edge-source-mismatch`, and a missed target warns: bare
+  as `unresolved-edge-endpoint`, qualified as `cross-system-ref-unresolved`.
 - **Skip string literals before you count braces or match arrows.** An edge's
   `description` quotes code, so it can hold `{`, `}` and `->` that are not
   notation, and an edge with a property block opens a `{` of its own.
@@ -1011,8 +992,8 @@ Three authoring notes for that script and for the merge script:
   sentence around a quotation mark.
 - **A cross-domain entity relation must be written `DomainId.EntityId`.** A bare
   id is intra-domain only, so it is dropped from the entity view and warns
-  `edge-endpoint-not-at-scope`. "Silent losses" covers the qualified-but-wrong
-  case, which draws no warning and which the roster pass alone will not catch.
+  `edge-endpoint-not-at-scope`. A qualified id that names nothing warns
+  `cross-system-ref-unresolved`.
 - **Entity relations do not become domain edges.** The service drill-down reads
   only the edges declared inside `domain` blocks, and nothing rolls a
   cross-domain entity relation up into one. Agents record the domains they call

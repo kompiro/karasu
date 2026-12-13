@@ -311,6 +311,11 @@ const SAMPLES: SamplesByCode = {
     code: "duplicate-edge-label",
     params: { label: "places an order" },
   },
+  "two-way-edge": {
+    severity: "error",
+    code: "two-way-edge",
+    params: { written: "<-->", arrow: "-->" },
+  },
   "ambiguous-edge-base": {
     severity: "warning",
     code: "ambiguous-edge-base",
@@ -541,6 +546,7 @@ const IDENTIFIERS: Record<DiagnosticCode, string[]> = {
   "unresolved-table-ref": ["Order", "OrderDB", "orders"],
   "duplicate-edge-id": ["#checkout"],
   "duplicate-edge-label": ["places an order"],
+  "two-way-edge": ['"<-->"', '"-->"'],
   "ambiguous-edge-base": ["edge#OrderService->PaymentService"],
   "style-token-type-mismatch": ["Identifier", "Semicolon"],
   "expected-style-property-name": ["Colon"],

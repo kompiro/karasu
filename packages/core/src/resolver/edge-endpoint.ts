@@ -32,13 +32,15 @@
 // dot and anchor `[systemId, directChild]` — the assumption this module retires.
 // ---------------------------------------------------------------------------
 
-import type { KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
+import type { KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
 import { collectDeclaredNodePaths, type DeclaredNodePath } from "../parser/reference-validation.js";
 import {
   ambiguousNodePathCandidates,
   nodePathIdentityKey,
+  nodePathKey,
   resolveNodePathBySuffix,
 } from "../parser/node-path.js";
+import type { WarningParamsByKind } from "../types/warnings.js";
 import { synthesizeUnassignedSystem } from "../view/unassigned-system.js";
 
 /**
@@ -71,6 +73,13 @@ export interface EdgeEndpointIndex {
    * id test admits the orphan's subtree, which the renderer still cannot draw.
    */
   isInsideSystem(path: readonly string[]): boolean;
+  /** The block that declares this node, or `undefined` for a top-level one. */
+  parentOf(node: KrsNode): KrsNode | undefined;
+  /**
+   * Whether a top-level block stands on a frame of its own: the
+   * `__unassigned__` wrap (ADR-681). A top-level `client` does not.
+   */
+  isFramedOrphan(node: KrsNode): boolean;
 }
 
 /**
@@ -165,6 +174,8 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
     pathOf: (node) => pathOf.get(node) ?? [node.id],
     peers,
     isInsideSystem: (path) => insideSystem.has(nodePathIdentityKey(path)),
+    parentOf: (node) => parentOf.get(node),
+    isFramedOrphan: (node) => !parentOf.has(node) && orphanPeerIds.has(node.id),
   };
 }
 
@@ -221,6 +232,117 @@ export function resolveEdgeEndpoint(
       : matches.filter((m) => m.path.length === ref.length && index.isInsideSystem(m.path));
   const ambiguous = ref.length === 1 ? undefined : ambiguousNodePathCandidates(inScope);
   return { ref, matches, inScope, ...(ambiguous ? { ambiguous } : {}) };
+}
+
+/**
+ * The kinds whose edges must start at the block that declares them. The parser
+ * reports a foreign source there (`edge-source-mismatch`), so a target check
+ * has nothing to add to it.
+ */
+const ORIGIN_SCOPED_KINDS: ReadonlySet<KrsNode["kind"]> = new Set(["service", "domain", "entity"]);
+
+/**
+ * Does some view draw an edge declared in `container` and pointing at `target`?
+ * The one answer the diagnostic reads, stated per canvas the view side has
+ * (TPL-2075): a target this accepts is drawn, and one it refuses is reported.
+ *
+ * - **entity**: the entity view, which resolves a qualified target by suffix
+ *   against the domains of one system (`entity-relations.ts`) and draws
+ *   nothing that is not an entity.
+ * - **peers**: the canvas that shows `container` and its siblings as nodes
+ *   (`collectAnchoredPeerEdges`). An entity is not a node there.
+ * - **domain to domain**: two domains in services of one frame, at any
+ *   distance (`deriveImplicitServiceEdges`, `buildGhostDomains`). A domain
+ *   declared directly in the system, or in another system, is in no service of
+ *   that frame, so nothing derives an edge for it.
+ * - **a whole path from a system**: only for an edge declared at `system`
+ *   scope, or anchored at a direct child of one (`withChildAnchoredEdges`).
+ *   Those two feed the cross-system and ghost-system machinery; a block nested
+ *   deeper does not.
+ */
+export function drawsEdgeTarget(
+  index: EdgeEndpointIndex,
+  container: KrsNode,
+  edge: Pick<KrsEdge, "from" | "to">,
+  target: DeclaredNodePath,
+): boolean {
+  const ref = edgeEndpointRef(edge.to);
+  const path = index.pathOf(container);
+  const framed = index.isInsideSystem(target.path);
+  const sameFrame =
+    framed === index.isInsideSystem(path) && (!framed || path[0] === target.path[0]);
+  const isPeer = index.peers(container).has(nodePathIdentityKey(target.path));
+
+  const parent = index.parentOf(container);
+  // A top-level `client` is drawn on no frame, not even beside itself.
+  if (container.kind !== "system" && !parent && !index.isFramedOrphan(container)) return false;
+  if (container.kind === "entity") {
+    return target.kind === "entity" && (ref.length > 1 ? sameFrame : isPeer);
+  }
+  // A path that does not run from a system names nothing a frame can hold.
+  if (ref.length > 1 && !(framed && ref.length === target.path.length)) return false;
+  if (ref.length > 1) {
+    if (container.kind === "system") return true;
+    if (parent === undefined || parent.kind === "system") {
+      return ORIGIN_SCOPED_KINDS.has(container.kind) || edge.from === container.id;
+    }
+  }
+  if (isPeer) return target.kind !== "entity";
+
+  const serviceDepth = framed ? 3 : 2;
+  return (
+    container.kind === "domain" &&
+    target.kind === "domain" &&
+    sameFrame &&
+    path.length === serviceDepth &&
+    target.path.length === serviceDepth
+  );
+}
+
+/** The change that gets an undrawn edge drawn, for `edge-endpoint-not-at-scope`'s hint. */
+type EdgeScopeFix = Pick<
+  WarningParamsByKind["edge-endpoint-not-at-scope"],
+  "fix" | "candidates" | "placement"
+>;
+
+/**
+ * Which change would get an edge drawn that {@link drawsEdgeTarget} refused for
+ * every match. Each suggestion is put back through that rule, so a hint never
+ * sends the author to a spelling or a block that loses the edge again.
+ */
+export function edgeScopeFix(
+  index: EdgeEndpointIndex,
+  container: KrsNode,
+  edge: Pick<KrsEdge, "from" | "to">,
+  { ref, matches }: EdgeEndpointResolution,
+): EdgeScopeFix {
+  const [target] = matches;
+  const whole = { from: edge.from, to: nodePathKey(target.path) };
+  if (ref.length > 1 && edge.to !== whole.to && drawsEdgeTarget(index, container, whole, target)) {
+    return { fix: "spell", candidates: matches.map((m) => nodePathKey(m.path)) };
+  }
+  if (container.kind === "entity" && drawsEdgeTarget(index, container, whole, target)) {
+    return { fix: "qualify" };
+  }
+
+  // The block the edge starts at. An edge written outside it is moved there first.
+  let host =
+    container.kind === "system"
+      ? container.children.find((c) => c.id === edge.from)
+      : edge.from === container.id
+        ? container
+        : undefined;
+  if (host === undefined) return { fix: "anchor" };
+
+  for (; host !== undefined && host.kind !== "system"; host = index.parentOf(host)) {
+    // A block that holds the target is not beside it.
+    if (index.pathOf(host).every((segment, i) => segment === target.path[i])) continue;
+    if (drawsEdgeTarget(index, host, { from: host.id, to: whole.to }, target)) {
+      const placement = { hostKind: host.kind, hostId: host.id, target: whole.to };
+      return { fix: "place", placement };
+    }
+  }
+  return { fix: "apart" };
 }
 
 /** Where a qualified endpoint lands, for the view that has to draw it as a ghost. */

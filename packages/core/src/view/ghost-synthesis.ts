@@ -1,8 +1,8 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
 import { nodePathIdentityKey, nodePathKey } from "../parser/node-path.js";
 import { edgeEndpointRef, type GhostEndpointMatch } from "../resolver/edge-endpoint.js";
-import { nodeId, withChildAnchoredEdges } from "./anchored-edges.js";
-import { buildDomainServiceMap } from "./derived-edges.js";
+import { nodeId, withChildAnchoredEdges, withTarget } from "./anchored-edges.js";
+import { domainTargetResolver } from "./derived-edges.js";
 import type { GhostDomain, GhostSystem } from "./view-slice.js";
 
 /**
@@ -97,73 +97,60 @@ function buildGhostSystems(
  *
  * Returns:
  *   ghostDomains — unique foreign GhostDomain entries (node + parentServiceLabel)
- *   ghostDomainEdges — the cross-service edges (original from/to domain IDs preserved)
+ *   ghostDomainEdges — the cross-service edges, the foreign end being the ghost's `key`
  */
 function buildGhostDomains(
-  containerId: string,
+  container: KrsNode,
   system: KrsNode,
 ): { ghostDomains: GhostDomain[]; ghostDomainEdges: KrsEdge[] } {
-  const allServices = system.children.filter((c) => c.kind === "service");
-  const domainServiceMap = buildDomainServiceMap(allServices);
-  const localDomainIds = new Set(
-    allServices
-      .find((s) => s.id === containerId)
-      ?.children.filter((c) => c.kind === "domain")
-      .map((c) => c.id) ?? [],
-  );
+  const services = system.children.filter((c) => c.kind === "service");
+  const targetOf = domainTargetResolver(services, system.id);
+  const domainsOf = (service: KrsNode) => service.children.filter((c) => c.kind === "domain");
+  const localIds = new Set(domainsOf(container).map(nodeId));
 
-  const ghostDomainMap = new Map<string, GhostDomain>();
+  const ghosts = new Map<KrsNode, GhostDomain>();
+  const takenKeys = new Set(localIds);
+  const keyOf = (node: KrsNode, service: KrsNode): string => {
+    const known = ghosts.get(node);
+    if (known) return known.key;
+    // A domain of this service, or of a service drawn before, may hold the same
+    // id. Keyed by the bare id, the edge would end on that one (#4038).
+    const key = takenKeys.has(node.id) ? nodePathKey([service.id, node.id]) : node.id;
+    takenKeys.add(key);
+    ghosts.set(node, {
+      node,
+      key,
+      parentServiceLabel: service.label ?? service.id,
+      parentServiceId: service.id,
+    });
+    return key;
+  };
   const ghostDomainEdges: KrsEdge[] = [];
 
   // Outgoing: edges from this service's domains to domains in other services
-  const containerService = allServices.find((s) => s.id === containerId);
-  if (containerService) {
-    for (const domain of containerService.children) {
-      if (domain.kind !== "domain") continue;
-      for (const edge of domain.edges) {
-        const targetServiceId = domainServiceMap.get(edge.to);
-        if (!targetServiceId || targetServiceId === containerId) continue;
-        if (!ghostDomainMap.has(edge.to)) {
-          const targetService = allServices.find((s) => s.id === targetServiceId);
-          const foreignDomain = targetService?.children.find(
-            (c) => c.kind === "domain" && c.id === edge.to,
-          );
-          if (foreignDomain) {
-            ghostDomainMap.set(edge.to, {
-              node: foreignDomain,
-              parentServiceLabel: targetService?.label ?? targetServiceId,
-              parentServiceId: targetServiceId,
-            });
-          }
-        }
-        ghostDomainEdges.push(edge);
-      }
+  for (const domain of domainsOf(container)) {
+    for (const edge of domain.edges) {
+      const target = targetOf(container, edge.to);
+      if (!target || target.service === container) continue;
+      ghostDomainEdges.push(withTarget(edge, keyOf(target.domain, target.service)));
     }
   }
 
   // Incoming: edges from domains in other services into this service's domains
-  for (const service of allServices) {
-    if (service.id === containerId) continue;
-    for (const domain of service.children) {
-      if (domain.kind !== "domain") continue;
+  for (const service of services) {
+    if (service === container) continue;
+    for (const domain of domainsOf(service)) {
       for (const edge of domain.edges) {
-        if (!localDomainIds.has(edge.to)) continue;
-        if (!ghostDomainMap.has(domain.id)) {
-          ghostDomainMap.set(domain.id, {
-            node: domain,
-            parentServiceLabel: service.label ?? service.id,
-            parentServiceId: service.id,
-          });
-        }
-        ghostDomainEdges.push(edge);
+        const target = targetOf(service, edge.to);
+        if (target?.service !== container) continue;
+        const key = keyOf(domain, service);
+        const into = withTarget(edge, target.domain.id);
+        ghostDomainEdges.push(edge.from === domain.id ? { ...into, from: key } : into);
       }
     }
   }
 
-  return {
-    ghostDomains: Array.from(ghostDomainMap.values()),
-    ghostDomainEdges,
-  };
+  return { ghostDomains: Array.from(ghosts.values()), ghostDomainEdges };
 }
 
 export interface GhostSynthesis {
@@ -245,7 +232,7 @@ export function synthesizeGhosts(
   );
 
   // Ghost domains: cross-service domain edges (both outgoing and incoming)
-  const { ghostDomains, ghostDomainEdges } = buildGhostDomains(containerId, system);
+  const { ghostDomains, ghostDomainEdges } = buildGhostDomains(containerNode, system);
 
   return {
     ghostUsers,

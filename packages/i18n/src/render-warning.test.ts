@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { Warning, WarningKind } from "@karasu-tools/core";
+import { buildAllViewsSvg, type Warning, type WarningKind } from "@karasu-tools/core";
 import { renderWarning } from "./render-warning.js";
 import { bindTranslate } from "./translate.js";
 
@@ -94,6 +94,7 @@ const SAMPLES: Record<WarningKind, Warning> = {
       ownerKind: "service",
       scopeId: "ECPlatform",
       scopeKind: "system",
+      fix: "anchor",
     },
   },
   "edge-target-ambiguous": {
@@ -344,5 +345,50 @@ describe("cross-domain-store-access owner-count pluralization", () => {
     const out = renderWarning(single, bindTranslate("en"));
     expect(out.message).toContain("another domain");
     expect(out.message).not.toContain("other domains");
+  });
+});
+
+// The text used to promise an "unresolved external node" that no view draws
+// (#4036). Both halves are read from one model, so neither can change alone.
+describe("cross-system-ref-unresolved says what the diagram shows", () => {
+  const source = `system Shop {
+  service Api { domain Orders {} }
+  service Web { domain Catalog {} }
+  Api -> Web "browses"
+  Api -> Nope.Ghost "dangles"
+}`;
+
+  it("the edge is in no view, and the message says so", () => {
+    const { svg, warnings } = buildAllViewsSvg(source);
+    expect(svg).toContain("browses");
+    expect(svg).not.toMatch(/dangles|Ghost/);
+    const warning = warnings.find((w) => w.kind === "cross-system-ref-unresolved");
+    expect(renderWarning(warning!, bindTranslate("en")).message).toContain("drawn on no view");
+    expect(renderWarning(warning!, bindTranslate("ja")).message).toContain(
+      "どのビューにも描画されません",
+    );
+  });
+});
+
+describe("edge-endpoint-not-at-scope names the fix the detector chose", () => {
+  const { kind, params } = SAMPLES["edge-endpoint-not-at-scope"];
+  const hints = (extra: object) =>
+    (["en", "ja"] as const).map(
+      (locale) =>
+        renderWarning({ kind, params: { ...params, ...extra } } as Warning, bindTranslate(locale))
+          .details[0],
+    );
+
+  it.each([
+    [{ fix: "spell", candidates: ["Shop.Web.Catalog"] }, "Shop.Web.Catalog"],
+    [{ fix: "qualify", ownerId: "Billing", endpointId: "Invoice" }, "Billing.Invoice"],
+    [
+      { fix: "place", placement: { hostKind: "service", hostId: "Api", target: "Erp.Led" } },
+      "Api { -> Erp.Led }",
+    ],
+    [{ fix: "anchor" }, "Ordering { -> Billing }"],
+    [{ fix: "apart" }, "system"],
+  ])("%o", (extra, text) => {
+    for (const hint of hints(extra)) expect(hint).toContain(text);
   });
 });

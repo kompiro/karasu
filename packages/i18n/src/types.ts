@@ -341,6 +341,13 @@ export type Translations = {
     /** the full paths the reference does match, elsewhere in the model */
     candidates: string[];
   }) => string;
+  /** The nearest block that can hold the edge, and the target to write there (#4038). */
+  "warning.edgeEndpointNotAtScope.placeHint": (params: {
+    hostKind: string;
+    hostId: string;
+    target: string;
+  }) => string;
+  "warning.edgeEndpointNotAtScope.apartHint": string;
   "warning.edgeTargetAmbiguous.message": (params: {
     path: string;
     candidates: Array<{ kind: string; path: string }>;
@@ -583,6 +590,7 @@ export type Translations = {
   }) => string;
   "diagnostic.duplicateEdgeId.message": (params: { authorId: string }) => string;
   "diagnostic.duplicateEdgeLabel.message": (params: { label: string }) => string;
+  "diagnostic.twoWayEdge.message": (params: { written: string; arrow: string }) => string;
   "diagnostic.ambiguousEdgeBase.message": (params: { base: string }) => string;
   "diagnostic.styleTokenTypeMismatch.message": (params: {
     expected: string;

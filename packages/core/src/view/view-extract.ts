@@ -136,6 +136,7 @@ function extractOrphanView(orphans: KrsNode[], path: ViewPath, ctx: ViewExtractC
       deriveImplicitServiceEdges(
         orphans.filter((c) => c.kind === "service"),
         new Set(anchoredEdges.map(edgeKey)),
+        undefined,
       );
     const derivedEdges = deriveInfraEdges(orphans, entityResolver);
     const deliversEdges = deriveDeliversEdges(orphans);
@@ -227,6 +228,7 @@ function extractRootSystemView(
     anchorChildren: system.children,
     entityResolver,
     expandedSet,
+    systemId: system.id,
   });
   systemEdges.set(nodeId(system), primaryFrame);
   for (const sys of systems.slice(1)) {
@@ -238,6 +240,7 @@ function extractRootSystemView(
         anchorChildren: sys.children,
         entityResolver,
         expandedSet: undefined,
+        systemId: sys.id,
       }),
     );
   }
@@ -334,7 +337,7 @@ function extractSystemDrillDownView(
   // land on its leaves, unioned with the edges the `.krs` records there
   // (#2721, #2722).
   const childEdges = unionProjectedRelations(
-    containerCanvasEdges(containerNode),
+    containerCanvasEdges(containerNode, [...ancestorChain.map(nodeId), nodeId(containerNode)]),
     projectStoreRelations(containerNode, systems),
   );
 

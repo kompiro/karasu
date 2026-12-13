@@ -151,6 +151,8 @@ export function renderDiagnostic(d: Diagnostic, t: TranslateFn): string {
       return t("diagnostic.duplicateEdgeId.message", d.params);
     case "duplicate-edge-label":
       return t("diagnostic.duplicateEdgeLabel.message", d.params);
+    case "two-way-edge":
+      return t("diagnostic.twoWayEdge.message", d.params);
     case "ambiguous-edge-base":
       return t("diagnostic.ambiguousEdgeBase.message", d.params);
     case "style-token-type-mismatch":

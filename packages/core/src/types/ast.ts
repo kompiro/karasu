@@ -1086,6 +1086,7 @@ export interface DiagnosticParamsByCode {
   // about what the checker looks at, so there is none (#2549).
   "duplicate-edge-id": { authorId: string };
   "duplicate-edge-label": { label: string };
+  "two-way-edge": { written: string; arrow: string };
   "ambiguous-edge-base": { fromId: string; toId: string; arrow: "->" | "-->"; base: string };
 
   // ── Style parser ────────────────────────────────────────────────────────

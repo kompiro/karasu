@@ -322,7 +322,7 @@ export const ja: Partial<Translations> = {
   "warning.invalidOwns.message": ({ teamId, ownedId, ownedKind }) =>
     `team "${teamId}" が "${ownedId}" を owns していますが、kind "${ownedKind}" は所有の対象になりません。team が owns できるのは service / domain / client と infra ブロックです`,
   "warning.crossSystemRefUnresolved.message": ({ ref }) =>
-    `"${ref}" を解決できませんでした — 未解決の外部ノードとして描画されます`,
+    `"${ref}" に当たるノードがモデルにありません。このエッジはどのビューにも描画されません`,
   "warning.unresolvedEdgeEndpoint.message": ({ from, to, unresolvedId }) =>
     `エッジ "${from} → ${to}" が未定義のノード "${unresolvedId}" を参照しています。このエッジは描画されません（解決できた側のノードは保持されます）`,
   "warning.edgeEndpointNotAtScope.message": ({
@@ -344,6 +344,10 @@ export const ja: Partial<Translations> = {
     `参照先を限定子付き（"${ownerId}.${endpointId}"）で書くと、entity ビューに描画されます`,
   "warning.edgeEndpointNotAtScope.descendHint": ({ endpointId, candidates }) =>
     `"${endpointId}" はトップレベル system から綴った path になっていないため、参照先を描画できるビューがありません。system を起点に書き直してください。参照先は ${candidates.join(", ")} に宣言されています`,
+  "warning.edgeEndpointNotAtScope.placeHint": ({ hostKind, hostId, target }) =>
+    `ここで宣言したエッジの参照先を描画するビューはありません。代わりに ${hostKind} "${hostId}" で宣言してください（\`${hostId} { -> ${target} }\`）`,
+  "warning.edgeEndpointNotAtScope.apartHint":
+    "このエッジの両端を一緒に描画するビューはありません。同じ system の domain 同士や service 同士のように、1 つのビューに並ぶブロックをつないでください",
   "warning.edgeTargetAmbiguous.message": ({ path, candidates }) =>
     `エッジの参照先 "${path}" は kind または深さの異なる複数のノードに一致します: ${candidates
       .map((c) => `${c.path} (${c.kind})`)
@@ -520,6 +524,8 @@ export const ja: Partial<Translations> = {
     `エッジ id "#${authorId}" が重複しています。エッジ id は system 内で一意である必要があります`,
   "diagnostic.duplicateEdgeLabel.message": ({ label }) =>
     `このエッジには位置引数の label が既にあるため、block の label "${label}" は 2 つ目の label です。位置引数形か block プロパティのどちらか一方だけを書いてください`,
+  "diagnostic.twoWayEdge.message": ({ written, arrow }) =>
+    `"${written}" はエッジの矢印ではありません。エッジの向きは 1 つです。"${arrow}" と書き、逆向きの関係もあるなら反対側からもう 1 本のエッジを書いてください`,
   "diagnostic.ambiguousEdgeBase.message": ({ base }) =>
     `複数のエッジが base edge#${base} を共有しており、識別する #<id> がありません。これらのエッジは per-edge style selector では一致しません`,
   "diagnostic.styleTokenTypeMismatch.message": ({ expected, got, value }) =>

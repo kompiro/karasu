@@ -1,4 +1,5 @@
-import type { KrsNode, KrsEdge } from "../types/ast.js";
+import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
+import { edgeEndpointRef } from "../resolver/edge-endpoint.js";
 import { edgeKindKey } from "./edge-key.js";
 
 export function nodeId(node: KrsNode): string {
@@ -50,6 +51,20 @@ function isLiftableToPeerCanvas(child: KrsNode, edge: KrsEdge): boolean {
   return !ORIGIN_SCOPED_KINDS.has(child.kind) || isAnchoredAt(child, edge);
 }
 
+/** `edge` pointing at the node `to` names, when that is spelled differently. */
+export function withTarget(edge: KrsEdge, to: string): KrsEdge {
+  return edge.to === to ? edge : { ...edge, to };
+}
+
+/** `edge` with a whole path to a child of `containerPath` written as that child's id. */
+function onCanvas(edge: KrsEdge, containerPath: NodeIdPath | undefined): KrsEdge {
+  if (containerPath === undefined || !edge.to.includes(".")) return edge;
+  const ref = edgeEndpointRef(edge.to);
+  const inside =
+    ref.length === containerPath.length + 1 && containerPath.every((id, i) => id === ref[i]);
+  return inside ? withTarget(edge, ref[ref.length - 1]) : edge;
+}
+
 /**
  * Child-anchored edges (#2223). An edge declared inside a `service` / `domain`
  * block originates from that block (spec § Edge origin scope), so the canvas
@@ -73,14 +88,23 @@ function isLiftableToPeerCanvas(child: KrsNode, edge: KrsEdge): boolean {
  *
  * `drawnKeys` is read **and extended**, so callers can chain this after the
  * container's own edges and let those win on a duplicate spelling.
+ *
+ * `containerPath` is the container's path from its system, for a canvas below
+ * the system: there a whole path to a peer is the peer (#4038). The system's
+ * own canvas leaves it out, since it draws whole paths as cross-system edges.
  */
-export function collectAnchoredPeerEdges(children: KrsNode[], drawnKeys: Set<string>): KrsEdge[] {
+export function collectAnchoredPeerEdges(
+  children: KrsNode[],
+  drawnKeys: Set<string>,
+  containerPath?: NodeIdPath,
+): KrsEdge[] {
   const renderable = children.filter((c) => c.kind !== "entity");
   const peerIds = new Set(renderable.map(nodeId));
   const anchored: KrsEdge[] = [];
   for (const child of renderable) {
-    for (const edge of child.edges) {
-      if (!isLiftableToPeerCanvas(child, edge)) continue;
+    for (const written of child.edges) {
+      if (!isLiftableToPeerCanvas(child, written)) continue;
+      const edge = onCanvas(written, containerPath);
       if (!peerIds.has(edge.from) || !peerIds.has(edge.to)) continue;
       const key = drawnEdgeKey(edge);
       if (drawnKeys.has(key)) continue;
@@ -125,9 +149,10 @@ export function withChildAnchoredEdges(system: KrsNode): KrsEdge[] {
  * the store's ER view — hand-written `table` edges and the foreign keys
  * `translate --from db` emitted — which is why `coverage` reads it (#2723).
  */
-export function containerCanvasEdges(container: KrsNode): KrsEdge[] {
+export function containerCanvasEdges(container: KrsNode, containerPath?: NodeIdPath): KrsEdge[] {
   const childIds = new Set(container.children.map(nodeId));
   const ownEdges = container.edges.filter((e) => childIds.has(e.from) && childIds.has(e.to));
   const drawnKeys = new Set(ownEdges.map(drawnEdgeKey));
-  return [...ownEdges, ...collectAnchoredPeerEdges(container.children, drawnKeys)];
+  const belowSystem = container.kind === "system" ? undefined : containerPath;
+  return [...ownEdges, ...collectAnchoredPeerEdges(container.children, drawnKeys, belowSystem)];
 }

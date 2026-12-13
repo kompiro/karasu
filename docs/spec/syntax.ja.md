@@ -899,6 +899,9 @@ service が共有するかで判定し、こちらは所有境界の越境で判
 
 エッジは `system`・`service`・`domain` ブロックの内部に記述できる。
 
+エッジの向きは 1 つである。両向きの矢印（`<->`・`<-->`）は `two-way-edge` エラーに
+なる。代わりに、両端からエッジを 1 本ずつ書く。
+
 **エッジの起点スコープ（edge origin scope）。** `service` または `domain` ブロック
 内に宣言したエッジは、そのブロックを起点とする。implicit な `-> <to_id>` は所属
 ブロックの id を起点に取り、explicit な `<from_id> -> <to_id>` はその同じ所属
@@ -946,7 +949,18 @@ service が共有するかで判定し、こちらは所有境界の越境で判
 
 - **bare** の端点は `peers(C)` に属していなければならない
 - **qualified** の端点はトップレベル `system` から対象までの path を丸ごと
-  綴らなければならない
+  綴らなければならず、そのエッジは `system` ブロックか、その直下のブロックか、
+  トップレベルの `service`・`domain` で宣言しなければならない。`peers(C)` のノードを
+  丸ごとの path で綴ったときは、どの深さでもその peer を指す
+
+次の 2 種類のエッジは、1 つの `system` の中に限り `peers(C)` より遠くまで届く:
+
+- サービスの中で宣言した domain 同士の **`domain` → `domain`** エッジ。距離は
+  問わない。参照先は bare の domain id でも丸ごとの path でも書け、どちらも同じ
+  エッジを描く。同じ id の domain が 2 つのサービスにあるとき、bare id は隣の
+  domain を指す
+- `DomainId.EntityId` で書いた **`entity` → `entity`** の関連
+  （[`entity` 宣言](#entity-宣言--概念レベルのドメインエンティティ)を参照）
 
 system の横に並ぶトップレベルブロック（裸の `domain`、孤立した `service`）は
 どの system のフレームにも描かれないため、path の起点にはできない — 参照先を
@@ -954,8 +968,7 @@ system の横に並ぶトップレベルブロック（裸の `domain`、孤立�
 
 system の内部を指すには、その system を名指してそこから降りる。深さに上限は無い。
 これは 2 セグメントの `OtherSystem.Service` を深さ方向へ一般化したもので、だからこそ
-どのブロックからでも書けるし、2 セグメントの上限を外しても既存モデルの判定は
-1 件も変わらない:
+2 セグメントの上限を外しても既存モデルの判定は 1 件も変わらない:
 
 ```krs
 system Shop {
@@ -970,6 +983,9 @@ system Portal {
   }
 }
 ```
+
+それより深いブロックには、別の system と並べて描くビューが無い。そのため、同じ path を
+`Web` の `domain` の中に書くと報告される。上の例のように、サービスで宣言する。
 
 peer は import マージ後の**ブロック単位**で数える。別ファイルで `system` を再
 オープンすると子はひとつのブロックに union される（§S3）ため、別ファイルが宣言
@@ -998,34 +1014,28 @@ domain Ordering {
 }
 ```
 
-次の 3 つは実際に描画されるため、意図的に報告しない: 距離を問わない
-`domain` → `domain` エッジ（サービスをまたぐ場合は暗黙のサービス間エッジに
-集約される。[domain ブロック内のエッジ](#domain-ブロック内のエッジ)を参照）と、
-そのサービスの peer を指す `service` 起点のエッジ
-（[service ブロック内のエッジ](#service-ブロック内のエッジ)を参照）と、
-限定子付き `DomainId.EntityId` で書いた cross-domain の `entity` 関連。
-bare id の cross-domain entity 参照は intra-domain 専用のため drop され、報告される。
+したがって、参照先が存在するエッジは、どのブロックで宣言しても、参照先をどう綴っても、
+いずれかのビューに描画されるか、`edge-endpoint-not-at-scope` として報告されるかの
+どちらかになる。ヒントは、エッジが描画されるようになる直し方を示す:
 
-**qualified** の端点も、anchor されていなければ同じコードで報告される。
-`Checkout.Payment` が指すノードの path は `Shop` から始まるので、この参照は path
-ではなく断片である。この場合のメッセージは、エッジを移せとは言わず anchor された
-綴り（`Shop.Checkout.Payment`）を示し、参照先が宣言されている場所を伝える。
-anchor を要求するのは、受理したすべての形を描画可能に保つためである — 宣言元の
-system の内部に解決する断片は、どの ghost フレームにも収まらないノードを指すことに
-なり、エッジはどのビューにも載らない。
-
-`entity` ブロック内の限定子付きの関連はここでは判定しない — entity ビューが 1 つの system の
-domain を対象に解決し、外部の entity を ghost として描く。
+- **参照先を書き直す。** `Checkout.Payment` が指すノードの path は `Shop` から始まる
+  ので、この参照は path ではなく断片である。ヒントは anchor された綴り
+  （`Shop.Checkout.Payment`）を示す。別の domain の entity を bare id で指したときも
+  同じで、`DomainId.EntityId` と書く
+- **別のブロックで宣言する。** 上の例のように起点のブロックで宣言するか、それを囲む
+  ブロックで宣言する。`domain` → `service` のエッジと、`domain` から別の system への
+  エッジは、囲んでいる `service` で宣言すれば描画される
+- **別のブロックをつなぐ。** 両端を一緒に描くビューが 1 つも無い場合。`entity` →
+  `usecase` の関連がその例である
 
 qualified の端点が kind または深さの異なる 2 つ以上のノードに届いたときは
 `edge-target-ambiguous` が候補を列挙する。(kind, 深さ) の揃った多重一致は意図的な
 broadcast であり沈黙する。同一ファイル内の同 id `system` ブロック 2 つはマージされない
 ため、anchor された 1 本の path が本当に 2 ノードを名指すことがある。
 
-端点がどこにも解決しない場合は別のケースで、bare は `unresolved-edge-endpoint`
-（§S6）、`system` スコープの edge の qualified は `cross-system-ref-unresolved` として
-報告される（先頭のセグメントがその system の `[external]` の子なら報告されない）。`service`・`domain`・`entity` の中で宣言した qualified は、いまは報告されない
-（[#3655](https://github.com/kompiro/karasu/issues/3655)）。これらの診断は
+端点がどこにも解決しない場合は別のケースで、どのブロックでも bare は
+`unresolved-edge-endpoint`（§S6）、qualified は `cross-system-ref-unresolved` として
+報告される。そのエッジはどのビューにも描画されない。これらの診断は
 [診断と規則のリファレンス](diagnostics.md)にカタログ化されている。
 
 > Related TPLs:
@@ -1156,6 +1166,7 @@ cross-service のドメインエッジから派生する暗黙エッジを抑止
 
 `domain` ブロック内にエッジを宣言することで、ドメイン間の依存関係を表現できる。
 `from_id` には宣言元ドメインの ID、`to_id` には依存先ドメインの ID を記述する。
+依存先は同じ `system` の domain である（[端点のスコープ](#端点のスコープendpoint-scope)を参照）。
 
 ```krs
 service ECommerce {

@@ -136,13 +136,13 @@ export interface WarningParamsByKind {
     sourceNodeId: string;
     targetSystemId: string;
   };
+  /** A dotted endpoint, in any block, that resolves nowhere; its edge is dropped (#3655). */
   "cross-system-ref-unresolved": { ref: string };
   /**
    * An authored edge references a node id that exists nowhere in the merged
    * model. The edge is dropped during view extraction (the resolved endpoint
    * node is preserved — see §S6 / TPL-2170); this warning surfaces the
-   * silent drop. Cross-system dotted refs (`Sys.Svc`) are excluded — those are
-   * handled by `cross-system-ref-*`.
+   * silent drop. Dotted refs (`Sys.Svc`) are `cross-system-ref-unresolved`.
    */
   "unresolved-edge-endpoint": { from: string; to: string; unresolvedId: string };
   /**
@@ -174,15 +174,16 @@ export interface WarningParamsByKind {
    * and only the fix spelling differs, which is the split ADR-2075 already
    * decided to absorb in the message.
    *
-   * Note this branch does not consult the declaring container — a qualified
-   * reference reaches the same set from everywhere. The container-relative
-   * question is the bare one.
+   * A whole path is drawn only from a `system` block or one of its direct
+   * children, so one written deeper is reported too, unless a bare id would
+   * have reached the same node (#4038). `drawsEdgeTarget` (`edge-endpoint.ts`)
+   * holds the full rule; `placement` names a block that can hold the edge.
    *
    * Still skipped rather than reported: an id that resolves nowhere at all
    * (owned by `unresolved-edge-endpoint` for bare refs and
-   * `cross-system-ref-unresolved` for qualified ones). One exemption: a
-   * `domain`-anchored edge to another bare `domain` renders as a derived
-   * implicit service edge, at any nesting distance.
+   * `cross-system-ref-unresolved` for qualified ones). One exemption: an edge
+   * between two `domain`s in services of one system renders as a derived
+   * implicit service edge.
    *
    * Warning register per ADR-1386: an edge the author wrote is silently absent
    * from every diagram, which is a defect rather than a style-school fact.
@@ -209,9 +210,22 @@ export interface WarningParamsByKind {
     qualified?: true;
     /**
      * Full paths the reference *does* match elsewhere in the model, so the
-     * hint can name a reachable spelling. Set with {@link qualified}.
+     * hint can name a reachable spelling. Set with {@link qualified}, and only
+     * when a view would draw that spelling from this block.
      */
     candidates?: string[];
+    /**
+     * The change that gets the edge drawn, which picks the hint:
+     *
+     * - `spell`: write the target as one of {@link candidates};
+     * - `qualify`: name the other domain's entity as `Domain.Entity`;
+     * - `place`: declare the edge on the block in {@link placement};
+     * - `anchor`: move the edge into its source block;
+     * - `apart`: no block can hold this edge, so connect other blocks.
+     */
+    fix: "spell" | "qualify" | "place" | "anchor" | "apart";
+    /** Set with `fix: "place"`: the nearest block that can hold the edge, and the target to write. */
+    placement?: { hostKind: string; hostId: string; target: string };
   };
   /**
    * A qualified edge endpoint resolves, within the declaring scope's reach, to

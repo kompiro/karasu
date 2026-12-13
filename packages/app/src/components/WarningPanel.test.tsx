@@ -113,6 +113,7 @@ function makeWarning(kind: Warning["kind"]): Warning {
           ownerKind: "service",
           scopeId: "test-system",
           scopeKind: "system",
+          fix: "anchor",
         },
       };
     case "edge-target-ambiguous":

@@ -26,7 +26,9 @@ import { facetWalkRoots } from "../renderer/facet-overlay.js";
 import { edgeBaseId } from "./canonical-id.js";
 import {
   buildEdgeEndpointIndex,
+  drawsEdgeTarget,
   edgeEndpointRef,
+  edgeScopeFix,
   resolveEdgeEndpoint,
   type EdgeEndpointIndex,
 } from "./edge-endpoint.js";
@@ -68,8 +70,8 @@ export function analyze(file: KrsFile, sheets: StyleSheet[], systemSheetCount = 
   warnings.push(...detectMissingProperties(file));
   warnings.push(...detectUnresolvedRealizes(file));
   warnings.push(...detectInvalidOwns(file));
-  warnings.push(...detectCrossSystemRefs(file, edgeScopeIndexOnce));
-  warnings.push(...detectUnresolvedEdgeEndpoints(file));
+  warnings.push(...detectImplicitExternalRefs(file, edgeScopeIndexOnce));
+  warnings.push(...detectUnresolvedEdgeEndpoints(file, edgeScopeIndexOnce));
   warnings.push(...detectEdgeEndpointsNotAtScope(file, edgeScopeIndexOnce));
   warnings.push(...findCyclicDependencies(file).warnings);
   warnings.push(...detectDeliversTargetNotClient(file));
@@ -1392,21 +1394,15 @@ function detectInvalidOwns(file: KrsFile): Warning[] {
 }
 
 /**
- * A qualified target on a `system`-scope edge, judged against the shared
- * endpoint rule (#2577) rather than against `split(".")` into exactly two.
+ * A qualified target on a `system`-scope edge that resolves into another
+ * top-level system, judged against the shared endpoint rule (#2577) rather than
+ * against `split(".")` into exactly two.
  *
- * The two verdicts split on where the reference lands, not on how long it is:
- *
- * - resolves **nowhere** → `cross-system-ref-unresolved`;
- * - resolves **into another top-level system** → `cross-system-ref-implicit-external`.
- *
- * A path that resolves inside the declaring system (`Checkout.Payment`, a
- * service and its domain) is neither — before slice E it could not resolve at
- * all and fell here as an unresolved cross-system ref; now the suffix rule
- * reaches it and it simply renders. A path that resolves only somewhere the
- * scope cannot see is `edge-endpoint-not-at-scope`'s, not this detector's.
+ * A path that resolves inside the declaring system is not one: it simply
+ * renders. One that resolves nowhere is `detectUnresolvedEdgeEndpoints`', and
+ * one the scope cannot reach is `edge-endpoint-not-at-scope`'s.
  */
-function detectCrossSystemRefs(file: KrsFile, scopeIndex: () => EdgeEndpointIndex): Warning[] {
+function detectImplicitExternalRefs(file: KrsFile, scopeIndex: () => EdgeEndpointIndex): Warning[] {
   const warnings: Warning[] = [];
 
   for (const system of file.systems) {
@@ -1426,16 +1422,7 @@ function detectCrossSystemRefs(file: KrsFile, scopeIndex: () => EdgeEndpointInde
       if (explicitExternalIds.has(systemId)) continue;
 
       const resolution = resolveEdgeEndpoint(scopeIndex(), system, ref);
-      if (resolution.inScope.length === 0) {
-        if (resolution.matches.length === 0) {
-          warnings.push({
-            kind: "cross-system-ref-unresolved",
-            params: { ref: edge.to },
-            loc: edge.loc,
-          });
-        }
-        continue;
-      }
+      if (resolution.inScope.length === 0) continue;
 
       // Read the target system off the *resolved* path rather than off the
       // reference's first segment: an in-scope qualified endpoint is
@@ -1462,16 +1449,20 @@ function detectCrossSystemRefs(file: KrsFile, scopeIndex: () => EdgeEndpointInde
 }
 
 /**
- * §S6: an authored edge whose endpoint id exists nowhere in the merged model
- * is dropped during view extraction (the resolved endpoint node is kept —
- * TPL-2170). This surfaces that otherwise-silent drop as a warning.
+ * §S6: an authored edge whose endpoint names nothing in the merged model is
+ * dropped during view extraction (the resolved endpoint node is kept,
+ * TPL-2170). This surfaces that otherwise-silent drop, in every block that can
+ * hold an edge: a bare id as `unresolved-edge-endpoint`, a dotted path as
+ * `cross-system-ref-unresolved` (#3655).
  *
  * Only authored edges are inspected: synthetic edges (implicit service edges,
  * usecase→resource edges) are produced during view extraction and never appear
- * on `KrsFile`. Cross-system dotted refs (`Sys.Svc`) are skipped — they carry a
- * "." and are handled by `detectCrossSystemRefs`.
+ * on `KrsFile`.
  */
-function detectUnresolvedEdgeEndpoints(file: KrsFile): Warning[] {
+function detectUnresolvedEdgeEndpoints(
+  file: KrsFile,
+  scopeIndex: () => EdgeEndpointIndex,
+): Warning[] {
   const warnings: Warning[] = [];
 
   // Universe of every node id in the merged model, all kinds, all depths.
@@ -1498,15 +1489,24 @@ function detectUnresolvedEdgeEndpoints(file: KrsFile): Warning[] {
   const checkEdges = (edges: KrsEdge[]): void => {
     for (const edge of edges) {
       for (const endpoint of [edge.from, edge.to]) {
-        // Cross-system dotted refs are validated by detectCrossSystemRefs.
-        if (endpoint.includes(".")) continue;
-        if (!allIds.has(endpoint)) {
+        // A quoted id may hold a dot of its own, so a declared id comes first.
+        if (allIds.has(endpoint)) continue;
+        if (!endpoint.includes(".")) {
           warnings.push({
             kind: "unresolved-edge-endpoint",
             params: { from: edge.from, to: edge.to, unresolvedId: endpoint },
             loc: edge.loc,
           });
+          continue;
         }
+        const ref = edgeEndpointRef(endpoint);
+        const candidates = scopeIndex().declared.get(ref[ref.length - 1]) ?? [];
+        if (candidates.some((c) => nodePathMatchesSuffix(ref, c.path))) continue;
+        warnings.push({
+          kind: "cross-system-ref-unresolved",
+          params: { ref: endpoint },
+          loc: edge.loc,
+        });
       }
     }
   };
@@ -1541,12 +1541,11 @@ function detectUnresolvedEdgeEndpoints(file: KrsFile): Warning[] {
  * node *outside* the peer set drops the edge from every view. Before #2075 the
  * drop was silent; this surfaces it.
  *
- * Peer-ness is the only condition this detector owns. Extraction applies a
- * second one — the edge must start at the block that declares it — but that
- * one already has its diagnostic upstream (`edge-source-mismatch`, raised by
- * the parser), so a mismatched edge is dropped from every view without ever
- * reaching here (ADR-2501). The two conditions are one rule between them; this
- * is the half whose signal would otherwise be missing.
+ * Which targets a view reaches from which block is `drawsEdgeTarget`'s answer
+ * (`edge-endpoint.ts`), the rule the views follow. The other condition
+ * extraction applies — the edge must start at the block that declares it —
+ * already has its diagnostic upstream (`edge-source-mismatch`, raised by the
+ * parser; ADR-2501).
  *
  * The peer set is per **node instance**, mirroring what the renderer does:
  * `layout.ts`'s multi-system path draws a system's edge only when both
@@ -1581,15 +1580,9 @@ function detectEdgeEndpointsNotAtScope(
    * so this index stays keyed by id even though the peer sets are not.
    */
   const nodeById = new Map<string, KrsNode>();
-  /** node instance -> its declaring parent instance. */
-  const parentOf = new Map<KrsNode, KrsNode>();
-
   const index = (node: KrsNode): void => {
     if (!nodeById.has(node.id)) nodeById.set(node.id, node);
-    for (const child of node.children) {
-      parentOf.set(child, node);
-      index(child);
-    }
+    for (const child of node.children) index(child);
   };
   for (const system of file.systems) index(system);
   for (const node of topLevel) index(node);
@@ -1601,7 +1594,8 @@ function detectEdgeEndpointsNotAtScope(
   // its own, root-anchoring, which does not consult the container at all.
   const check = (container: KrsNode): void => {
     for (const edge of container.edges) {
-      for (const endpointId of [edge.from, edge.to]) {
+      for (const side of ["from", "to"] as const) {
+        const endpointId = edge[side];
         const ref = edgeEndpointRef(endpointId);
         const resolution = resolveEdgeEndpoint(scopeIndex(), container, ref);
         if (resolution.ambiguous) {
@@ -1617,58 +1611,38 @@ function detectEdgeEndpointsNotAtScope(
             loc: edge.loc,
           });
         }
-        if (resolution.inScope.length > 0) continue;
-        // Absent from the model entirely — `unresolved-edge-endpoint` (bare) or
-        // `cross-system-ref-unresolved` (qualified) owns that report.
+        // Absent from the model entirely: `detectUnresolvedEdgeEndpoints`.
         if (resolution.matches.length === 0) continue;
-        if (ref.length > 1) {
-          // A qualified relation inside an `entity` block belongs to the entity
-          // view, which resolves it against the domains of one system and draws
-          // the foreign entity as a ghost (ADR-1911). That pool is not this
-          // detector's, so a verdict here would report an edge the entity view
-          // does render — the silence ADR-2075 gave dotted refs, kept for the
-          // one site that still owns its own resolution.
-          if (container.kind === "entity") continue;
-          // The path resolves, but it is not anchored at a top-level root. The
-          // fix is to spell it from a root, not to move the edge, so the
-          // message takes the `qualified` variant.
-          warnings.push({
-            kind: "edge-endpoint-not-at-scope",
-            params: {
-              from: edge.from,
-              to: edge.to,
-              endpointId,
-              endpointKind: resolution.matches[0].kind,
-              scopeId: container.id,
-              scopeKind: container.kind,
-              qualified: true,
-              candidates: resolution.matches.map((m) => nodePathKey(m.path)),
-            },
-            loc: edge.loc,
-          });
-          continue;
-        }
-        // Bare: ADR-2075's judgement verbatim, down to reading the endpoint's
-        // kind off the model-wide first-declaration-wins index.
-        const endpoint = nodeById.get(endpointId);
-        if (!endpoint) continue;
-        // A domain depending on any other domain is derived up to a service
-        // edge (`deriveImplicitServiceEdges`), so it does render.
-        if (container.kind === "domain" && endpoint.kind === "domain") continue;
-        const owner = parentOf.get(endpoint);
-        const ownerId = owner?.id;
-        const ownerKind = owner?.kind;
+        // The source only has to stand at the scope; where the *target* lands
+        // decides which canvas draws the edge, so it answers to the rule the
+        // views follow rather than to the peer set alone (#4038).
+        const scope = scopeIndex();
+        const drawn =
+          side === "to"
+            ? resolution.matches.some((m) => drawsEdgeTarget(scope, container, edge, m))
+            : resolution.inScope.length > 0;
+        if (drawn) continue;
+
+        // Bare: ADR-2075's judgement, down to reading the endpoint off the
+        // model-wide first-declaration-wins index.
+        const bare = ref.length === 1 ? nodeById.get(endpointId) : undefined;
+        if (side === "from" && container.kind === "domain" && bare?.kind === "domain") continue;
+        const owner = bare && scope.parentOf(bare);
+        const target = resolution.matches[0];
         warnings.push({
           kind: "edge-endpoint-not-at-scope",
           params: {
             from: edge.from,
             to: edge.to,
             endpointId,
-            endpointKind: endpoint.kind,
-            ...(ownerId !== undefined ? { ownerId } : {}),
-            ...(ownerKind !== undefined ? { ownerKind } : {}),
+            endpointKind: bare?.kind ?? target.kind,
+            ...(owner !== undefined ? { ownerId: owner.id, ownerKind: owner.kind } : {}),
             scopeId: container.id,
             scopeKind: container.kind,
+            ...(ref.length > 1 ? { qualified: true as const } : {}),
+            ...(side === "from"
+              ? { fix: "anchor" as const }
+              : edgeScopeFix(scope, container, edge, resolution)),
           },
           loc: edge.loc,
         });

@@ -17,6 +17,9 @@ discovered_from:
   - issue: "#2075"
   - issue: "#2223"
   - issue: "#2501"
+  - issue: "#3655"
+  - issue: "#4036"
+  - issue: "#4038"
   - root_cause_file: "packages/core/src/view/derived-edges.ts:deriveCanvasEdges"
 related_to:
   - TPL-1503
@@ -67,6 +70,13 @@ silent drop はとくに view 抽出側の filter で生まれる。
   error recovery で AST に残った宣言を「両端が peer なら描く」だけの条件で拾うと、
   診断されているのに描画もされる（本観点の「どちらか一方」の反対側）。正準形で書いた
   同じエッジと絵が一致するため、error を直しても見た目が変わらない
+- 検出器を**配置を 1 つずつ足して**育てると、誰も挙げなかった「宣言するブロック × 参照先の綴り」の
+  組が沈黙のまま残る（#3655・#4038）。実測では 350 組のうち 124 組が、描画も診断もされていなかった。
+  原因は、描ける条件を view 側と診断側が別々に書いていたこと
+- 診断は出ているのに、**メッセージが実際の描画と逆のことを言う**（#4036）。「未解決の外部ノードとして
+  描画される」と伝えながら、エッジもノードも描いていなかった。診断の有無だけを見るテストでは落ちない
+- lexer が未知の文字を捨てるとき、**残った部分が別の正しい構文になる**（#3655）。`A <-> B` は `<` を
+  失って片方向のエッジになり、`karasu fmt` がそれをファイルに書き戻していた
 - bare id の cross-domain entity relation のように、drop することが spec に
   書かれていても検出器が無く、書き手には気付けない（TPL-1936）
 
@@ -82,6 +92,11 @@ silent drop はとくに view 抽出側の filter で生まれる。
 - [ ] 「診断されているか」を数えるとき、**parser の diagnostics も含めたか**。resolver の
       warning だけを見ると、parse 時 error で弾かれた宣言が「描画も診断もされている」状態を
       素通りする（#2501）
+- [ ] 宣言できるブロックと参照先の綴りを**総当たり**にして、すべての組で「描画される」か「1 件だけ診断される」かの
+      どちらか一方になることを確かめたか。ヒントのある診断は、ヒントのとおりに直すと描画されることまで
+      確かめたか [guard: `packages/core/src/view/edge-target-render-or-warn.test.ts`]
+- [ ] 診断の文面が「描画される」「描画されない」と言い切っているとき、その文と実際の SVG を同じテストで
+      照らしたか
 - [ ] 描画側に足したガードが、**そのガードに対応する診断を持たない配置まで巻き込んでいないか**。
       規則を持たないブロック（`client` / `database` 等、parser が `parentId` を渡さない kind）に
       同じ条件を当てると、診断なしの silent drop を新たに作る
@@ -115,6 +130,9 @@ silent drop はとくに view 抽出側の filter で生まれる。
 - `packages/core/src/view/anchored-edge-render-or-warn.test.ts` — 配置ごとに
   「どこかの view に描画される」か「報告される」かのちょうど一方が成り立つことを表で縛る
   （view 側の filter と診断側の判定式を同時に見る唯一のテスト）
+- `packages/core/src/view/edge-target-render-or-warn.test.ts` — 宣言するブロック × 参照先の綴りの総当たり（#3655、#4038）
+- `packages/i18n/src/render-warning.test.ts` › `cross-system-ref-unresolved says what the diagram shows` — 文面と SVG を同じテストで照らす（#4036）
+- `packages/core/src/parser/two-way-edge.test.ts` — 両向きの矢印が片方向として読まれずにエラーになる（#3655）
 - `packages/core/src/resolver/warnings.test.ts` › `edge-endpoint-not-at-scope warning`
 - `packages/core/src/view/view-extract.test.ts` › `service-anchored edges (#2223)`
 - `packages/core/src/fs/import-resolver.test.ts` › `edge-endpoint-not-at-scope across a system reopen (#2075)` — 別ファイルの `system` 再オープンで届いた端点に対して正準形のエッジが誤発火しないことを、多ファイル merge 経路で固定する

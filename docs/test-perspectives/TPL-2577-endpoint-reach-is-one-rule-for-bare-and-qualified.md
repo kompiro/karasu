@@ -92,8 +92,9 @@ scope:
 - `packages/core/src/compile/examples-diagnostic-baseline.test.ts` — 1 項目目のガード。全 example の診断と
   warning を code を問わず数え、理由付きの例外表と比べる（新しい example も追加した日から加わる）。bare と
   qualified の両方の endpoint を corpus が含むことも確かめる。例外表に無い example が 3 セグメント以上の
-  qualified endpoint を持ち、それが解決することも見る（`service` の中の解決できない qualified endpoint は診断が
-  出ないので、診断 0 件だけでは解決したとは言えない。[#3655](https://github.com/kompiro/karasu/issues/3655)）
+  qualified endpoint を持ち、それが解決することも見る
+- `packages/core/src/view/edge-target-render-or-warn.test.ts` — 宣言するブロック × 参照先の綴りの総当たりで、
+  bare と qualified の同じ参照先が同じ規則で判定されることを確かめる（#3655、#4038）
 
 ## 派生元 spec
 

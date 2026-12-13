@@ -297,6 +297,13 @@ export class Lexer {
         return this.readString(loc);
       case "-":
         return this.readArrow(loc);
+      case "<": {
+        // `<->` / `<-->` is one token, so the parser can refuse it. With the `<`
+        // dropped it read as a one-way arrow, which `fmt` wrote back (#3655).
+        const value = /^<--?>/.exec(this.source.slice(this.pos, this.pos + 4))?.[0];
+        this.advance(); // <
+        return value === undefined ? null : { ...this.readArrow(loc), value, twoWay: true };
+      }
       case "@":
         return this.readAtToken(loc);
       case ".":

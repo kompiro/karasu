@@ -86,6 +86,19 @@ describe("characters the lexer drops (#2707)", () => {
     expect(dropped).toEqual(DROPPED_ASCII);
   });
 
+  it("keeps the `<` of a two-way arrow, and drops it anywhere else (#3655)", () => {
+    for (const arrow of ["<->", "<-->"]) {
+      expect(new Lexer(`a ${arrow} b`).tokenize().map((t) => t.value)).toEqual([
+        "a",
+        arrow,
+        "b",
+        "",
+      ]);
+      expect([...droppedCharacters(`a ${arrow} b`)]).toEqual([]);
+    }
+    expect([...droppedCharacters("a < -> b")]).toEqual(["<"]);
+  });
+
   it("drops no non-ASCII code point (#3093)", () => {
     // Every code point from U+0080 to U+10FFFF, one per source, unpaired
     // surrogates included. Each must be skipped as whitespace or covered by a

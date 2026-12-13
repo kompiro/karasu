@@ -976,6 +976,9 @@ no `entity` mapping a leaf leaves the leaf unowned, so no diagnostic fires
 
 Edges can be written inside `system`, `service`, and `domain` blocks.
 
+An edge points one way. A two-way arrow (`<->`, `<-->`) is a `two-way-edge`
+error: write one edge from each end instead.
+
 **Edge origin scope.** An edge declared inside a `service` or `domain` block
 originates from that block. The implicit form `-> <to_id>` takes the enclosing
 block id as its source, and an explicit `<from_id> -> <to_id>` must name that
@@ -1024,7 +1027,18 @@ Then:
 
 - a **bare** endpoint must be in `peers(C)`;
 - a **qualified** endpoint must spell the whole path from a top-level
-  `system` down to the target.
+  `system` down to the target, and the edge must be declared in a `system`
+  block, in a block directly inside one, or in a top-level `service` or
+  `domain`. A whole path to a node in `peers(C)` is that peer, at any depth.
+
+Two kinds of edge reach further than `peers(C)`, within one `system`:
+
+- a **`domain` → `domain`** edge between domains declared inside services, at any
+  distance. The target may be the bare domain id or its whole path, and both draw
+  the same edge. When two services hold a domain of that id, the bare id names the
+  sibling;
+- an **`entity` → `entity`** relation written `DomainId.EntityId`
+  (see [`entity` declaration](#entity-declaration--conceptual-domain-entities)).
 
 A top-level block declared beside the systems (a bare `domain`, an orphan
 `service`) is drawn on no system's frame, so a path cannot be rooted at one —
@@ -1032,8 +1046,7 @@ there would be nothing to draw the target inside.
 
 To point inside a system you name that system and descend from it, at any
 depth. That is the two-segment `OtherSystem.Service` form generalised along
-depth, which is why it works from any block and why lifting the two-segment cap
-changed no existing model:
+depth, which is why lifting the two-segment cap changed no existing model:
 
 ```krs
 system Shop {
@@ -1048,6 +1061,10 @@ system Portal {
   }
 }
 ```
+
+A block nested deeper than that has no view that draws it beside another
+system, so the same path written inside a `domain` of `Web` is reported. Declare
+the edge on the service, as above.
 
 Peers are counted per **block**, after imports are merged. Reopening a `system`
 in another file unions the children into one block (§S3), so an edge may name a
@@ -1077,26 +1094,20 @@ domain Ordering {
 }
 ```
 
-Three placements are deliberately *not* reported, because they do render: a
-`domain` → `domain` edge at any distance (a cross-service one is derived up to
-an implicit service edge, see [Edges inside a domain block](#edges-inside-a-domain-block)),
-a `service`-anchored edge naming a peer of that service (see
-[Edges inside a service block](#edges-inside-a-service-block)), and a
-cross-domain `entity` relation written with a qualified `DomainId.EntityId`
-target. A bare cross-domain entity target is intra-domain only, so it is
-dropped and reported.
+Every edge whose target exists is therefore either drawn on some view or reported
+as `edge-endpoint-not-at-scope`, whichever block declares it and however the
+target is spelled. The hint names a change that gets the edge drawn:
 
-A **qualified** endpoint is reported under the same code when it is not
-anchored — `Checkout.Payment` names a node whose path starts at `Shop`, so the
-reference is a fragment rather than a path. The message then asks for the
-anchored spelling (`Shop.Checkout.Payment`) instead of asking for the edge to
-be moved, and names where the target is declared. Anchoring is what keeps every
-accepted form drawable: a fragment resolving inside the declaring system would
-name a node no ghost frame can hold, and the edge would land on no view.
-
-A qualified relation inside an `entity` block is not judged here — the entity view
-resolves those against the domains of one system and draws the foreign entity
-as a ghost.
+- **Respell the target.** `Checkout.Payment` names a node whose path starts at
+  `Shop`, so the reference is a fragment rather than a path. The hint gives the
+  anchored spelling (`Shop.Checkout.Payment`). A bare id for another domain's
+  entity is the same case, with `DomainId.EntityId` as the spelling.
+- **Declare it on another block.** Either on the block it starts at, as in the
+  example above, or on an enclosing one: a `domain` → `service` edge, or a
+  `domain` edge into another system, is drawn once the enclosing `service`
+  declares it.
+- **Connect other blocks**, when no view draws both ends at all. An `entity` →
+  `usecase` relation is one such edge.
 
 When a qualified endpoint reaches two or more nodes that differ in kind or
 depth, `edge-target-ambiguous` lists the candidates so the author can qualify
@@ -1104,12 +1115,9 @@ further; a multi-match uniform in (kind, depth) is intentional broadcast and
 stays silent. Two `system` blocks sharing an id in one file are not merged, so
 one anchored path can genuinely name two nodes.
 
-An endpoint that resolves nowhere is a different case. A bare one is reported as
-`unresolved-edge-endpoint`, and a qualified one on a `system`-scope edge as
-`cross-system-ref-unresolved`, unless its first segment is an `[external]` child of
-that system. A qualified one declared inside a `service`,
-`domain` or `entity` is not reported today
-([#3655](https://github.com/kompiro/karasu/issues/3655)).
+An endpoint that resolves nowhere is a different case. In every block, a bare one
+is reported as `unresolved-edge-endpoint` and a qualified one as
+`cross-system-ref-unresolved`. The edge is drawn on no view.
 All of these diagnostics are catalogued in the
 [diagnostics & rules reference](diagnostics.md).
 
@@ -1259,7 +1267,8 @@ edge that cross-service domain edges would otherwise derive for the same pair
 #### Edges inside a domain block
 
 Declaring an edge inside a `domain` block expresses a dependency between domains.
-`from_id` is the id of the declaring domain; `to_id` is the id of the dependency target.
+`from_id` is the id of the declaring domain; `to_id` is the id of the dependency target,
+a domain of the same `system` (see [Endpoint scope](#endpoint-scope)).
 
 ```krs
 service ECommerce {
