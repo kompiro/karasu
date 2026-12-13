@@ -82,6 +82,8 @@ export function closedIssueNumbers(bodyHtml: string, repo: string): number[] {
   // number. Anything else leaves `<>`, so the words around it do not join.
   const text = bodyHtml
     .replace(/<(pre|code)\b[\s\S]*?<\/\1>/g, "<>")
+    // A link the author wrote, its text included: GitHub makes no reference inside one.
+    .replace(/<a\b(?! class="issue-link\b)(?:[^<>"]|"[^"]*")*>[\s\S]*?<\/a>/g, "<>")
     .replace(/<(?:[^<>"]|"[^"]*")*>/g, (tag) => {
       if (tag.startsWith("<br")) return "\n";
       return tag === "</span>" || /^<(?:a|span) class="issue-(?:link|keyword)\b/.test(tag)

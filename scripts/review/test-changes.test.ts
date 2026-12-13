@@ -140,7 +140,11 @@ describe("closedIssueNumbers", () => {
     ["only the number in code", "<p>Closes <code>#1</code></p>"],
     ["code between the keyword and the number", `<p>Closes <code>x</code> ${link(1)}</p>`],
     [
-      "a link the author wrote",
+      "a link the author wrote around both",
+      '<p><a href="https://example.com" rel="nofollow">Closes #1</a></p>',
+    ],
+    [
+      "a link the author wrote around the number",
       '<p>Closes <a href="https://example.com" rel="nofollow">#1</a></p>',
     ],
     ["an attribute", '<p><img alt="a > Closes #1" src="x.png"></p>'],
