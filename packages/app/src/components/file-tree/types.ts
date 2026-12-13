@@ -18,6 +18,11 @@ export interface NameTaken {
   takenName: string;
 }
 
+export interface InlineInputRefusal extends NameTaken {
+  /** Counts the refusals of one input, so a repeated one is announced again. */
+  attempt: number;
+}
+
 export interface InlineInputState {
   /** One per opening, so a new input never inherits the text or message of the last one. */
   id: number;
@@ -26,6 +31,6 @@ export interface InlineInputState {
   mode: "create" | "rename";
   initialValue?: string;
   targetPath?: string;
-  /** Set when the submitted name was refused; a new object for every refusal. */
-  refusal?: NameTaken;
+  /** Set when the submitted name was refused. */
+  refusal?: InlineInputRefusal;
 }

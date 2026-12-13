@@ -162,7 +162,8 @@ export function FileTree({
       // opens it also blurs, and so submits, this one.
       setInlineInput((open) => {
         if (open?.id !== id) return open;
-        return refusal ? { ...open, refusal } : null;
+        if (!refusal) return null;
+        return { ...open, refusal: { ...refusal, attempt: (open.refusal?.attempt ?? 0) + 1 } };
       });
     },
     [inlineInput, createFile, createDir, renameItem],

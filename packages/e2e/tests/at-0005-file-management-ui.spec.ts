@@ -20,7 +20,7 @@ import { editorTextbox } from "../fixtures/keyboard.js";
  *
  * Out of scope:
  *  - `.krs.style` extension preservation (unit: `useFileTreeOps.test.ts`).
- *  - Directory rename / delete (unit: `useFileTreeOps.test.ts`).
+ *  - Directory rename that succeeds / directory delete (unit: `useFileTreeOps.test.ts`).
  */
 
 const INDEX_KRS = 'system "Index Content" {}\n';
@@ -184,6 +184,20 @@ test.describe("AT-0005 File management UI", () => {
     await expect(input).toHaveValue("index");
     expect(await opfs.read("/projects/files/index.krs")).toBe(INDEX_KRS);
     await expect(editor).toContainText("Index Content");
+
+    // Leaving with the refused name closes the input, and the click lands on
+    // the row it was on when pressed.
+    await treeItem(page, "other.krs").click();
+    await expect(input).toHaveCount(0);
+    await expect(treeItem(page, "other.krs")).toHaveClass(/file-tree-item-selected/);
+    await expect(editor).toContainText("Other Content");
+
+    // Leaving submits too, and a refusal puts the visitor back in the input.
+    await page.getByRole("button", { name: "+File" }).click();
+    await input.fill("index");
+    await page.locator(".preview-container").click();
+    await expect(message).toBeVisible();
+    await expect(input).toBeFocused();
 
     // Another name goes through, and by then a write to index.krs would have landed.
     await input.fill("index2");
