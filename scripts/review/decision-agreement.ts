@@ -103,8 +103,9 @@ export function readDecisions(comments: readonly Comment[]): Reading {
       const refuse = (why: string) => unreadable.push(`#${c.pr}: ${why}: ${item}`);
       const at = text.indexOf(" Answer: ");
       const marked = ids.length > 0 || verdicts.length > 0;
-      // The question is the finding as written, which may talk about marks itself.
-      const own = marked && at >= 0 ? text.slice(at) : text.replace(/`[^`]*`/g, "");
+      // The question is the finding as written, which may talk about marks itself, and
+      // so may a code span anywhere.
+      const own = (marked && at >= 0 ? text.slice(at) : text).replace(/`[^`]*`/g, "");
       if (STRAY_MARK.test(own)) {
         refuse("marks go at the end, one per bracket");
         continue;

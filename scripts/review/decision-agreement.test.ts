@@ -79,11 +79,13 @@ describe("readDecisions", () => {
       comment([
         row("`[P1b, differ]` is not read", "[P1a] [agree]"),
         row("`[P1b, differ]` is read now", "[keep]"),
+        "The syntax Answer: write `[P1b]` before `[differ]` [P1b] [agree]",
       ]),
     ]);
     expect(unreadable).toEqual([]);
     expect(decisions.map((d) => [d.question, d.id])).toEqual([
       ["`[P1b, differ]` is not read", "P1a"],
+      ["The syntax", "P1b"],
     ]);
   });
 

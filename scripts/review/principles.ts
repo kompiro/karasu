@@ -19,7 +19,8 @@ export interface Principle {
 }
 
 export const PRINCIPLES: ReadonlyMap<string, Principle> = new Map<string, Principle>([
-  // An environment karasu does not support needs no Issue, so P1a may decline too.
+  // P1a may decline only for an environment karasu does not support. The script
+  // cannot tell that from a row, so the section shows kompiro the reason instead.
   ["P1a", { stage: "delegated", answers: ["deferred", "declined"] }],
   ["P1b", { stage: "delegated", answers: ["deferred"] }],
   ["P1c", { stage: "delegated", answers: ["deferred"] }],
