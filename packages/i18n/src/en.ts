@@ -187,34 +187,6 @@ export const en: Translations = {
   "referencePanel.signpost.examples.label": "Examples gallery ↗",
   "referencePanel.signpost.examples.ariaLabel": "Open the examples gallery in a new tab",
 
-  // Preview toolbar — export controls
-  "preview.export.svg.label": "↓ Export SVG",
-  "preview.export.svg.ariaLabel": "Export SVG",
-  "preview.export.options.ariaLabel": "Export options",
-  "preview.export.drillDown.label": "Export Drill-down SVG",
-  "preview.export.allDiagrams.label": "Export All Diagrams SVG",
-  "preview.export.drawio.label": "Export draw.io (mxGraph XML)",
-  "preview.export.drawio.title":
-    "Export to draw.io (mxGraph XML) — a layout escape hatch you can polish in diagrams.net",
-  "preview.export.drawio.failed": ({ detail }) => `⚠ draw.io export failed: ${detail}`,
-
-  // View-state toggles and window-opening controls
-  "preview.orgTree.label": "Tree View",
-  "preview.orgTree.ariaLabel": "Toggle org tree view",
-  "preview.teamDependencies.label": "Dependencies",
-  "preview.teamDependencies.ariaLabel": "Toggle derived team dependencies",
-  "preview.entities.label": "Entities",
-  "preview.entities.ariaLabel": "Toggle entity view",
-  "preview.allLayers.label": "Show All Layers",
-  "preview.allLayers.ariaLabel": "Toggle all layers",
-  "preview.openAllViews.label": "Open All Views",
-  "preview.openAllViews.ariaLabel": "Open all views in new window",
-  "preview.focus.label": "Focus",
-  "preview.focus.ariaLabel": "Enter focus mode",
-  "preview.focus.exit.label": "Exit Focus",
-  "preview.focus.exit.ariaLabel": "Exit focus mode",
-  "preview.exportError.dismiss.label": "Dismiss",
-  "preview.exportError.dismiss.ariaLabel": "Dismiss export error",
   // Facet overview panel (#2177)
   "facetOverview.title": "Facet membership",
   "facetOverview.close": "Close the facet overview",
@@ -225,54 +197,6 @@ export const en: Translations = {
   "facetOverview.noMembers": "No element declares this facet.",
   "facetOverview.undeclared": "Referenced but never declared.",
   "facetOverview.highlightHint": "Highlight this facet in the diagram",
-
-  // Group by (system-view team grouping, #1858)
-  "preview.facets.label": "Facets",
-  "preview.facets.active": ({ count }) => `◎ Facets (${count})`,
-  "preview.groupBy.label": "Group by",
-  "preview.groupBy.none": "None",
-  "preview.groupBy.team": "Team",
-  "preview.groupBy.boundary": "Boundary",
-  "preview.groupBy.collapseAll": "Collapse all",
-  "preview.groupBy.expandAll": "Expand all",
-  "preview.expansion.overloadHint":
-    "Many containers expanded — Collapse all to return to the overview",
-
-  // Share (inline URL sharing, karasu-nest)
-  "preview.share.label": "🔗 Share",
-  "preview.share.ariaLabel": "Share this diagram",
-  "preview.share.dialog.title": "Share this diagram",
-  "preview.share.dialog.description":
-    "Anyone with a link can view this diagram — the content is encoded in the URL itself. Pick the link that fits how you want to share.",
-  "preview.share.dialog.privateLabel": "Private link",
-  "preview.share.dialog.privateHint":
-    "Never sent to a server. But link previews (Slack, X, …) won't show the diagram.",
-  "preview.share.dialog.privateUrlAriaLabel": "Private shareable URL",
-  "preview.share.dialog.unfurlLabel": "Link with preview",
-  "preview.share.dialog.unfurlHint":
-    "Unfurls with the diagram in Slack, X, etc. The shared content is sent to the server (and may appear in logs).",
-  "preview.share.dialog.unfurlUrlAriaLabel": "Shareable URL with preview",
-  "preview.share.dialog.hostedHint": ({ host }) =>
-    `These links open on ${host}, so whoever you send them to does not need karasu running.`,
-  "preview.share.dialog.oversizeWarning":
-    "This project is too large for a preview link. The private link still works.",
-  "preview.share.dialog.includeTargetLabel": "Link to the current view",
-  "preview.share.dialog.includeTargetHint":
-    "The link opens drilled to where you are now (and highlights the focused element), instead of the whole model.",
-  "preview.share.dialog.generating": "Generating link…",
-  "preview.share.dialog.copy": "⧉ Copy",
-  "preview.share.dialog.copied": "✓ Copied to clipboard",
-  "preview.share.dialog.close": "Close",
-  "preview.share.restoreFailed":
-    "This shared link could not be restored. Opening a new project instead.",
-
-  // Documentation links dropdown (in-app Reference + external docs site)
-  "preview.docs.label": "📖 Docs",
-  "preview.docs.ariaLabel": "Documentation links",
-  "preview.docs.reference.label": "↗ Reference",
-  "preview.docs.site.label": "↗ Documentation site",
-  "preview.docs.site.ariaLabel": "Open the documentation site in a new tab",
-  "preview.location.line": ({ line }) => `Line ${line}`,
 
   // Warnings (rendered in the WarningPanel)
   "warning.domainDispersal.message": ({ domainId }) =>
