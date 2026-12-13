@@ -4785,6 +4785,31 @@ facet pii {
       expect(codes).toEqual(["node-id-multiple-locations"]);
     });
 
+    it("two services with content stay two when one definition replaces both (#4044)", async () => {
+      const { krsFile, codes } = await project({
+        "index.krs": `import { Api } from "./api.krs"\nsystem Legacy {\n  service Api @deprecated { domain A {} }\n}\nsystem Next {\n  service Api @migration_target { domain B {} }\n}\n`,
+        "api.krs": definition,
+      });
+      expect(krsFile.nodePathIndex.get("Api")).toEqual(["Next", "Api"]);
+      expect(codes).toContain("node-id-multiple-locations");
+    });
+
+    it.each([
+      ["T", "migration_target", "T"],
+      ["S", "migration_target", "S"],
+      ["S", "deprecated", "T"],
+      ["T", "deprecated", "S"],
+    ])("a copy in %s that became @%s leaves the id to %s", async (system, annotation, winner) => {
+      const { krsFile, codes } = await project({
+        "index.krs": `import { Api } from "./api.krs"\nimport { Api } from "./n.krs"\nimport { ${system}.Api } from "./t.krs"\nsystem S {\n  client W {}\n  W -> Api\n}\nsystem T {\n  client V {}\n  V -> Api\n}\n`,
+        "api.krs": definition,
+        "n.krs": `service Api {}\n`,
+        "t.krs": `system ${system} {\n  service Api @${annotation} {}\n}\n`,
+      });
+      expect(krsFile.nodePathIndex.get("Api")).toEqual([winner, "Api"]);
+      expect(codes).toEqual([]);
+    });
+
     it("facets are listed as they arrived", async () => {
       const { api } = await project({
         "index.krs": `import { Api } from "./two.krs"\nimport { Api } from "./one.krs"\n${names}facet a {}\nfacet b {}\nfacet c {}\n`,

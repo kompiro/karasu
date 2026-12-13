@@ -364,15 +364,21 @@ export class BlockOwnership {
 
   /**
    * Whether the two blocks are one declaration that a merge put at two places,
-   * each with a copy of its own: one body, reached by the same declaration
-   * without content first, if by any. Two systems that each declare the service
-   * themselves are two declarations, also where one definition completes both.
+   * each with a copy of its own: one body, which replaced the same one, if any,
+   * and the same declaration without content first, if any. Two systems that each
+   * declare the service themselves are two declarations, also where one
+   * definition completes both. Two files that each list several declarations
+   * without content in another order are not recognised.
    */
   isSameDeclaration(a: KrsNode, b: KrsNode): boolean {
     if (a === b) return true;
     const [first, body] = [this.namingOf(a)?.first, this.bodyOf(a)];
     if (first === undefined && body === undefined) return false;
-    return body === this.bodyOf(b) && first === this.namingOf(b)?.first;
+    return (
+      body === this.bodyOf(b) &&
+      first === this.namingOf(b)?.first &&
+      this.replaced.get(a) === this.replaced.get(b)
+    );
   }
 
   /**

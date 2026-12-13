@@ -585,11 +585,11 @@ export function buildNodePathIndex(
     // declared node into the tree more than once, and neither is a second one the
     // author could rename. Only on the merged model (#2596): one file imported
     // wholesale *and* by name, or a service mounted into both systems whose edges
-    // point at it. A merge that then writes into that service gives each system a
-    // copy, so whether two nodes are one declaration is the resolver's to say
-    // (#4045). `loc` would confuse same-line declarations in two files: it
-    // carries no file.
-    if (list.some((c) => isSameDeclaration(c.node, node))) return;
+    // point at it. Once the merge wrote into that service the two are copies, as
+    // only the resolver can tell. The one with the higher priority stays (#4045).
+    const same = list.findIndex((c) => isSameDeclaration(c.node, node));
+    if (same >= 0 && list[same].priority >= priority) return;
+    if (same >= 0) list.splice(same, 1);
     list.push(entry);
   };
   const walk = (node: KrsNode, path: string[], parentServiceAnnotations: string[]): void => {
