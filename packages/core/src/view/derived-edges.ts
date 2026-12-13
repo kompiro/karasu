@@ -6,6 +6,7 @@ import { nodePathIdentityKey } from "../parser/node-path.js";
 import {
   collectAnchoredPeerEdges,
   drawnEdgeKey,
+  joinsPeers,
   nodeId,
   onCanvas,
   withTarget,
@@ -324,7 +325,7 @@ export function deriveCanvasEdges(opts: {
   const childIds = new Set(canvasChildren.map(nodeId));
   const systemScopeEdges = scopeEdges
     .map((e) => onCanvas(e, systemPath, canvasChildren))
-    .filter((e) => childIds.has(e.from) && childIds.has(e.to));
+    .filter((e) => joinsPeers(e, childIds));
   const derivedEdges = deriveInfraEdges(canvasChildren, entityResolver);
   const anchoredEdges = collectAnchoredPeerEdges(
     anchorChildren,

@@ -15,4 +15,4 @@ An edge whose target exists is now either drawn or reported, whichever block dec
 - With both services expanded in place, an `edge#` rule now reaches the edge between their domains.
 - A two-way arrow (`A <-> B`, `A <--> B`) is now the error `two-way-edge`. It used to be read as `A -> B`, and `karasu fmt` wrote that back to the file.
 - When two services hold a domain with the same id, a bare id on a domain edge names the sibling domain.
-- A path keeps a quoted segment that holds a dot (`-> Shop."a.b".Core`) as one segment: the edge is drawn, and a hint quotes it the same way.
+- A path keeps a quoted segment that holds a dot (`-> Shop."a.b".Core`) as one segment: the edge is drawn, and a hint quotes it the same way. A lone quoted id with a dot (`-> "a.b"`) is reported when no view draws the edge.

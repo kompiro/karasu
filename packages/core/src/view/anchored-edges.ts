@@ -88,6 +88,14 @@ export function onCanvas(
 }
 
 /**
+ * Whether both ends of an {@link onCanvas} edge are on the canvas. One that
+ * still has its path does not end there, though a quoted id may spell the same.
+ */
+export function joinsPeers(edge: KrsEdge, peerIds: ReadonlySet<string>): boolean {
+  return peerIds.has(edge.from) && peerIds.has(edge.to) && edge.toPath === undefined;
+}
+
+/**
  * Child-anchored edges (#2223). An edge declared inside a `service` / `domain`
  * block originates from that block (spec § Edge origin scope), so the canvas
  * that can draw it is the **parent's** — the one where the declaring block
@@ -126,7 +134,7 @@ export function collectAnchoredPeerEdges(
     for (const written of child.edges) {
       if (!isLiftableToPeerCanvas(child, written)) continue;
       const edge = onCanvas(written, containerPath, renderable);
-      if (!peerIds.has(edge.from) || !peerIds.has(edge.to)) continue;
+      if (!joinsPeers(edge, peerIds)) continue;
       const key = drawnEdgeKey(edge);
       if (drawnKeys.has(key)) continue;
       anchored.push(edge);
@@ -174,7 +182,7 @@ export function containerCanvasEdges(container: KrsNode, containerPath: NodeIdPa
   const childIds = new Set(container.children.map(nodeId));
   const ownEdges = container.edges
     .map((e) => onCanvas(e, containerPath, container.children))
-    .filter((e) => childIds.has(e.from) && childIds.has(e.to));
+    .filter((e) => joinsPeers(e, childIds));
   const drawnKeys = new Set(ownEdges.map(drawnEdgeKey));
   return [...ownEdges, ...collectAnchoredPeerEdges(container.children, drawnKeys, containerPath)];
 }

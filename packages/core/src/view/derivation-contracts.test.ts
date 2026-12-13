@@ -613,6 +613,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   isAnchoredAt: "a predicate",
   withTarget: "re-targets one authored edge to the node it names; every field but the path is kept",
   namesPath: "a predicate",
+  joinsPeers: "a predicate",
   onCanvas: "withTarget for a whole path to a peer; every other edge is the same object",
   collectAnchoredPeerEdges:
     "returns the authored edges whose endpoints are peers; one that spells its target as a path " +

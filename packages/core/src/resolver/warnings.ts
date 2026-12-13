@@ -25,6 +25,7 @@ import {
 import { facetWalkRoots } from "../renderer/facet-overlay.js";
 import { edgeBaseId } from "./canonical-id.js";
 import {
+  asDeclaredId,
   buildEdgeEndpointIndex,
   drawsEdgeTarget,
   edgeEndpointRef,
@@ -1416,7 +1417,7 @@ function detectImplicitExternalRefs(file: KrsFile, scopeIndex: () => EdgeEndpoin
     for (const edge of system.edges) {
       if (!edge.to.includes(".")) continue;
 
-      const ref = edgeTargetRef(edge);
+      const ref = edgeTargetRef(asDeclaredId(scopeIndex(), system, edge));
       const systemId = ref[0];
 
       // Suppressed if the referenced system ID is explicitly declared as [external] in the source system
@@ -1581,7 +1582,8 @@ function detectEdgeEndpointsNotAtScope(
   // unchanged; what the qualified branch below adds is a second condition of
   // its own, root-anchoring, which does not consult the container at all.
   const check = (container: KrsNode): void => {
-    for (const edge of container.edges) {
+    for (const written of container.edges) {
+      const edge = asDeclaredId(scopeIndex(), container, written);
       for (const side of ["from", "to"] as const) {
         const endpointId = edge[side];
         const ref = side === "to" ? edgeTargetRef(edge) : edgeEndpointRef(endpointId);

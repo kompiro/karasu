@@ -33,6 +33,7 @@ import { buildTeamOwnership, type DeclaredNodePath } from "../parser/reference-v
 import { nodePathRefId } from "../parser/node-path.js";
 import { OWNS_TARGET_KIND_SET } from "../types/ast.js";
 import {
+  asDeclaredId,
   buildEdgeEndpointIndex,
   edgeEndpointRef,
   edgeTargetRef,
@@ -380,7 +381,11 @@ export function extractTeamDependencies(file: KrsFile): TeamDependencyReport {
 
     for (const edge of container.edges) {
       const fromMatches = endpointNodes(endpointIndex, container, edgeEndpointRef(edge.from));
-      const toMatches = endpointNodes(endpointIndex, container, edgeTargetRef(edge));
+      const toMatches = endpointNodes(
+        endpointIndex,
+        container,
+        edgeTargetRef(asDeclaredId(endpointIndex, container, edge)),
+      );
       const resolve = (matches: readonly DeclaredNodePath[]) =>
         matches.map((match) => ({ match, owners: resolveOwners(match.path, ownership) }));
       const fromResolved = resolve(fromMatches);

@@ -283,7 +283,7 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
       // it as `entity.id -> …`, fabricating a source the author never wrote
       // (#2501).
       if (!isAnchoredAt(entity, edge)) continue;
-      if (localEntityIds.has(edge.to)) {
+      if (edge.toPath === undefined && localEntityIds.has(edge.to)) {
         childEdges.push(edge); // intra-domain (bare local id)
         continue;
       }

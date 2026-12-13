@@ -89,6 +89,54 @@ ${others}`;
   });
 });
 
+describe("a quoted peer whose id spells a path that exists", () => {
+  const inSystems = (edge: string) => `
+system S { service Web {} service "Other.Y" {} ${edge} }
+system Other { service Y {} }`;
+  const inServices = (edge: string) => `
+system S {
+  service A { domain X { ${edge} } domain "B.Y" {} }
+  service B { domain Y {} }
+}`;
+  const inDomains = (edge: string) => `
+system S { service W {
+  domain B { entity C {} }
+  domain Page { entity Line { ${edge} } entity "B.C" {} }
+} }`;
+
+  it("is where the quoted id ends, and says nothing of the other system", () => {
+    const source = inSystems('Web -> "Other.Y" "asks"');
+    expect(linesOf(view(source), "asks")).toBe(1);
+    expect(endOf(view(source), "asks")).toBe("Other.Y");
+    expect(warningsOf(source).map((w) => w.kind)).not.toContain(
+      "cross-system-ref-implicit-external",
+    );
+    const domains = inServices('-> "B.Y" "asks"');
+    expect(linesOf(view(domains, ["S", "A"]), "asks")).toBe(1);
+    expect(reportedOf(domains)).toEqual([]);
+  });
+
+  it("is not where the path ends", () => {
+    const systems = view(inSystems('Web -> Other.Y "asks"'));
+    expect(linesOf(systems, "asks")).toBe(1);
+    const alone = view(`
+system S { service A {} service B { domain D {} } service "S.B.D" {} A -> S.B.D "asks" }`);
+    expect(linesOf(alone, "asks")).toBe(1);
+    expect(endOf(alone, "asks")).toBe("B");
+    const entity = (edge: string) => renderEntityView(inDomains(edge), ["S", "W", "Page"]).svg;
+    expect(entity('Line -> B.C "asks"')).not.toBe(entity('Line -> "B.C" "asks"'));
+  });
+});
+
+it("a lone quoted id that is out of reach is reported once (#4062)", () => {
+  const source = `
+system Shop { service Api {} service Web { domain "x.y" {} } Api -> "x.y" "asks" }`;
+  expect(linesOf(view(source), "asks")).toBe(0);
+  expect(reportedOf(source)).toEqual(["edge-endpoint-not-at-scope"]);
+  const [report] = warningsOf(source);
+  expect(report.params).toMatchObject({ fix: "spell", candidates: ['Shop.Web."x.y"'] });
+});
+
 describe("two paths that join to one string", () => {
   it("end on the card that holds each target", () => {
     const svg = view(`

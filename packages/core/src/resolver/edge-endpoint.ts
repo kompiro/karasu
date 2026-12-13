@@ -50,8 +50,8 @@ import { synthesizeUnassignedSystem } from "../view/unassigned-system.js";
  * `KrsEdge.to` is a joined string, so this splits on `.` exactly like the
  * first-dot arithmetic it replaces — including the pre-existing quirk that a
  * quoted id containing a dot (`A -> "b.c"`) is indistinguishable from the
- * two-segment path (the caveat `nodePathKey` already carries). Keeping the
- * quirk is deliberate: slice E promises that no model changes verdict.
+ * two-segment path (the caveat `nodePathKey` already carries). For a target,
+ * {@link asDeclaredId} settles which of the two the author meant.
  */
 export function edgeEndpointRef(endpoint: string): NodeIdPath {
   return endpoint.split(".");
@@ -60,7 +60,8 @@ export function edgeEndpointRef(endpoint: string): NodeIdPath {
 /**
  * The target of an edge as path segments. A path the author wrote keeps its
  * segments beside the joined string, so a quoted segment with a dot
- * (`Shop."a.b".Core`) stays one. Only a lone quoted id is read by splitting.
+ * (`Shop."a.b".Core`) stays one. Only a lone quoted id is read by splitting,
+ * unless {@link asDeclaredId} found it declared.
  */
 export function edgeTargetRef(edge: Pick<KrsEdge, "to" | "toPath">): NodeIdPath {
   return edge.toPath ?? edgeEndpointRef(edge.to);
@@ -324,6 +325,24 @@ export function drawsEdgeTarget(
   );
 }
 
+/**
+ * `edge` with a lone quoted target (`-> "b.c"`) marked as one id when the model
+ * declares that id and a view draws the edge to it, or when the path it would
+ * split into names nothing. The views try the two readings in the same order.
+ */
+export function asDeclaredId<E extends Pick<KrsEdge, "from" | "to" | "toPath">>(
+  index: EdgeEndpointIndex,
+  container: KrsNode,
+  edge: E,
+): E {
+  const declared = edge.toPath === undefined ? index.declared.get(edge.to) : undefined;
+  if (declared === undefined || !edge.to.includes(".")) return edge;
+  const asId = { ...edge, toPath: [edge.to] };
+  const drawn = declared.some((d) => drawsEdgeTarget(index, container, asId, d));
+  const split = resolveEdgeEndpoint(index, container, edgeEndpointRef(edge.to));
+  return drawn || split.matches.length === 0 ? asId : edge;
+}
+
 /** The change that gets an undrawn edge drawn, for `edge-endpoint-not-at-scope`'s hint. */
 type EdgeScopeFix = Pick<
   WarningParamsByKind["edge-endpoint-not-at-scope"],
@@ -375,10 +394,7 @@ function fixToward(
 ): EdgeScopeFix {
   const id = target.path[target.path.length - 1];
   const whole = krsPath(target.path);
-  const spelled = (path: NodeIdPath) => ({
-    to: nodePathKey(path),
-    ...(path.length > 1 ? { toPath: path } : {}),
-  });
+  const spelled = (path: NodeIdPath) => ({ to: nodePathKey(path), toPath: path });
   const draws = (path: NodeIdPath) =>
     nodePathIdentityKey(path) !== nodePathIdentityKey(ref) &&
     drawsEdgeTarget(index, container, { from: edge.from, ...spelled(path) }, target);
