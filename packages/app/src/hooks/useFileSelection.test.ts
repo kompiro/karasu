@@ -372,15 +372,30 @@ describe("selecting the open file again, with the editor's saves going through (
     expect(hook.result.current.state.fileContent).toBe("other");
   });
 
-  // Why the rule is on the click and not in `selectFile`: "+File" with the open
-  // file's name empties it on disk. When the visitor had emptied the buffer
+  // "+File" with the open file's name is refused while the file is there (#4058).
+  it("keeps the open file when a new file is asked for under its name", async () => {
+    const { disk, hook } = await openWith("base");
+    await act(async () => hook.result.current.type("retyped"));
+    await settle();
+
+    const refused = await act(() => hook.result.current.ops.createFile("/p", "index.krs"));
+    await settle();
+    expect(refused).toEqual({ takenName: "index.krs" });
+    expect(await disk.readFile(path)).toBe("retyped");
+    expect(hook.result.current.state.fileContent).toBe("retyped");
+  });
+
+  // Why the rule is on the click and not in `selectFile`: the open file can be
+  // gone from disk, deleted with its folder or from another tab, and "+File"
+  // then creates it again, empty. When the visitor had emptied the buffer
   // before, the watcher takes that "" for the editor's own write, and only the
   // selection that follows the creation shows what is on disk.
-  it("reads the open file again when a new file was created over it", async () => {
+  it("reads the open file again when it was gone and is created anew", async () => {
     const { disk, hook } = await openWith("base");
     await act(async () => hook.result.current.type(""));
     await act(async () => hook.result.current.type("retyped"));
     await settle();
+    await disk.delete(path);
 
     await act(() => hook.result.current.ops.createFile("/p", "index.krs"));
     await settle();

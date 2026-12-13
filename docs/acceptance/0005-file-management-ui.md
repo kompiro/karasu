@@ -117,6 +117,24 @@ FileTree コンポーネントにファイル管理機能を追加する。ヘ�
 
 > ✅ Automated — `packages/app/src/hooks/useFileSelection.test.ts` › `keeps an edit whose save has not committed, in the buffer and on disk` / `still resets the view, and a click on another file reads it`
 
+### AC-8: すでにある名前（[#4058](https://github.com/kompiro/karasu/issues/4058)）
+
+- [x] [+File] や New File ですでにある名前を入力すると作成されず、入力欄が開いたまま `"<名前>" already exists. Choose another name.` が出る。既存のファイルの中身は変わらない。別の名前に直すと作成される
+
+> ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `+File with a taken name keeps the file and the input (AC-8)`
+
+> ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `keeps the input open with a message, then takes another name`
+
+- [x] Rename ですでにあるファイルやフォルダの名前を入力しても同じように断られ、どちらの中身も変わらない。フォルダどうしでも中身は混ざらない
+
+> ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `Rename onto a taken name keeps both files, and both folders (AC-8)`
+
+> ✅ Automated — `packages/app/src/hooks/useFileTreeOps.test.ts` › `does not rename a file onto %s` / `does not rename a folder onto %s` / `does not create a folder over %s`
+
+- [x] 断られた名前のまま入力欄から離れると、何も作らずに入力欄が閉じる。断られた後に開いた入力欄には、前の名前もメッセージも残らない
+
+> ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `closes when the visitor leaves it with the refused name` / `does not carry a refusal over to the input opened next`
+
 ## 検証方法
 
 ```bash

@@ -16,10 +16,21 @@ interface UseFileTreeOpsArgs {
   confirm?: (message: string) => boolean;
 }
 
+/** An op refused because the name is taken: nothing on disk changed. */
+export interface NameTaken {
+  /** The name as it would have been written, so with the `.krs` added to a bare name. */
+  takenName: string;
+}
+
 interface UseFileTreeOpsResult {
-  createFile: (parentPath: string, name: string) => Promise<void>;
-  createDir: (parentPath: string, name: string) => Promise<void>;
-  renameItem: (oldPath: string, newName: string, kind: "file" | "directory") => Promise<void>;
+  /** Each naming op resolves to `null`, or to the taken name it refused. */
+  createFile: (parentPath: string, name: string) => Promise<NameTaken | null>;
+  createDir: (parentPath: string, name: string) => Promise<NameTaken | null>;
+  renameItem: (
+    oldPath: string,
+    newName: string,
+    kind: "file" | "directory",
+  ) => Promise<NameTaken | null>;
   deleteItem: (path: string) => Promise<void>;
 }
 
@@ -29,6 +40,10 @@ interface UseFileTreeOpsResult {
  * (e.g. reselect a renamed file).
  *
  * `createFile` defaults bare names to `.krs`; `.krs.style` is also accepted.
+ *
+ * Creating and renaming never write over what is already there: the writes
+ * below replace a file's content and merge a folder into another one without
+ * a word, so a taken name is refused before any of them (#4058).
  */
 export function useFileTreeOps({
   fs,
@@ -40,35 +55,42 @@ export function useFileTreeOps({
 }: UseFileTreeOpsArgs): UseFileTreeOpsResult {
   const createFile = useCallback(
     async (parentPath: string, name: string) => {
-      if (!name.trim()) return;
+      if (!name.trim()) return null;
       let fileName = name.trim();
       if (!fileName.endsWith(".krs") && !fileName.endsWith(".krs.style")) {
         fileName += ".krs";
       }
       const fullPath = `${parentPath}/${fileName}`;
+      if (await fs.exists(fullPath)) return { takenName: fileName };
       await fs.writeFile(fullPath, "");
       await reload();
       onFileCreated?.(fullPath);
+      return null;
     },
     [fs, reload, onFileCreated],
   );
 
   const createDir = useCallback(
     async (parentPath: string, name: string) => {
-      if (!name.trim()) return;
-      const fullPath = `${parentPath}/${name.trim()}`;
+      const dirName = name.trim();
+      if (!dirName) return null;
+      const fullPath = `${parentPath}/${dirName}`;
+      if (await fs.exists(fullPath)) return { takenName: dirName };
       await fs.mkdir(fullPath);
       await reload();
+      return null;
     },
     [fs, reload],
   );
 
   const renameItem = useCallback(
     async (oldPath: string, newName: string, kind: "file" | "directory") => {
-      if (!newName.trim()) return;
+      const itemName = newName.trim();
+      if (!itemName) return null;
       const parentPath = oldPath.substring(0, oldPath.lastIndexOf("/"));
-      const newPath = `${parentPath}/${newName.trim()}`;
-      if (newPath === oldPath) return;
+      const newPath = `${parentPath}/${itemName}`;
+      if (newPath === oldPath) return null;
+      if (await fs.exists(newPath)) return { takenName: itemName };
 
       if (kind === "file") {
         const content = await fs.readFile(oldPath);
@@ -80,6 +102,7 @@ export function useFileTreeOps({
       }
       await reload();
       onFileRenamed?.(oldPath, newPath);
+      return null;
     },
     [fs, reload, onFileRenamed],
   );

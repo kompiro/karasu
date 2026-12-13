@@ -79,6 +79,7 @@ export type Translations = {
 
   // File tree: the inline name input for New File / New Folder / Rename
   "fileTree.inlineInput.ariaLabel": string;
+  "fileTree.inlineInput.nameTaken": (params: { name: string }) => string;
 
   // Translate dialog
   "translateDialog.title": string;
