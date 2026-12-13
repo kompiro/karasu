@@ -254,6 +254,30 @@ system ECPlatform {
       expect(result.krsFile.services.map((s) => s.id)).not.toContain("Payment");
     });
 
+    it.each([
+      ["B", true],
+      ["Shop.B", true],
+      ["Shop.B.D", true],
+      ["Other.B", false],
+    ])(
+      "an edge to %s puts the top-level service B in the system: %s (#3655)",
+      async (target, joins) => {
+        await fs.writeFile(
+          "/project/index.krs",
+          `import { B } from "lib.krs"
+system Shop {
+  service A {}
+  A -> ${target}
+}`,
+        );
+        await fs.writeFile("/project/lib.krs", `service B { domain D {} }`);
+
+        const { krsFile } = await resolver.resolve("/project/index.krs");
+        expect(krsFile.systems[0].children.map((c) => c.id)).toEqual(joins ? ["A", "B"] : ["A"]);
+        expect(krsFile.services.map((s) => s.id)).toEqual(joins ? [] : ["B"]);
+      },
+    );
+
     it("keeps top-level service in services when not referenced in any system edges", async () => {
       await fs.writeFile(
         "/project/system.krs",
@@ -891,6 +915,31 @@ system EC {
       );
     });
 
+    it.each(["B", "Shop.B", "Shop.B.D"])(
+      "brings the edge to a child written as %s (#3655)",
+      async (target) => {
+        await fs.writeFile(
+          "/project/index.krs",
+          `import { B } from "lib.krs"
+system Shop { service A {} }`,
+        );
+        await fs.writeFile(
+          "/project/lib.krs",
+          `system Shop {
+  service A {}
+  service B { domain D {} }
+  service C {}
+  A -> ${target} "asks"
+  A -> Shop.C "not asked for"
+}`,
+        );
+
+        const result = await resolver.resolve("/project/index.krs");
+        const [shop] = result.krsFile.systems;
+        expect(shop.edges.map((e) => [e.to, e.label])).toEqual([[target, "asks"]]);
+      },
+    );
+
     it("keeps edges over the same pair that differ in kind or label (#2780)", async () => {
       // The spec's dedup identity is (from, to, kind, label). This path once
       // compared only (from, to): the importer's `->` decided the arrow for
@@ -1016,6 +1065,7 @@ system Shop {
   service B
   service "Shop.B"
   A -> Shop.B
+  A -> "Shop.B"
 }`,
       );
       await fs.writeFile("/project/path.krs", `system Shop { A -> Shop.B }`);

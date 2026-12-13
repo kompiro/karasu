@@ -10,7 +10,7 @@ import type { KrsEdge, KrsFile, KrsNode } from "../types/ast.js";
  * fuses `a -> b` and `a --> b` into whichever entry merged first, which is the
  * sync/async distinction disappearing rather than a duplicate being removed.
  * `to` is compared by its segments: the path `S.B` and the quoted id `"S.B"`
- * join to one string and name two nodes (#3655).
+ * join to one string and can name two nodes (#3655).
  *
  * Every edge merge goes through here (#2780). The system reopen, the infra
  * body union and the named-import merge each once spelled the comparison
@@ -21,6 +21,16 @@ import type { KrsEdge, KrsFile, KrsNode } from "../types/ast.js";
 export function isSameEdge(a: KrsEdge, b: KrsEdge): boolean {
   const target = (edge: KrsEdge) => nodePathIdentityKey(edge.toPath ?? [edge.to]);
   return a.from === b.from && target(a) === target(b) && a.kind === b.kind && a.label === b.label;
+}
+
+/**
+ * Whether an edge of `system` starts or ends at its child `id`. A whole path that
+ * goes through the child ends there too, as the system's view draws it (#3655).
+ */
+export function touchesChild(edge: KrsEdge, system: KrsNode, id: string): boolean {
+  if (edge.from === id) return true;
+  if (edge.toPath === undefined) return edge.to === id;
+  return edge.toPath[0] === system.id && edge.toPath[1] === id;
 }
 
 /** Appends a resolved style path unless the merged model already holds it. */

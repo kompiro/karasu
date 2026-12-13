@@ -2,7 +2,7 @@ import type { Diagnostic, InfraKind, KrsFile, KrsNode, SystemNode } from "../typ
 import { INFRA_KIND_SET } from "../types/ast.js";
 import { BlockOwnership, isBodiless } from "./block-ownership.js";
 import { INFRA_UNION_FIELDS, type InfraUnionField, unionFacets } from "./infra-merge.js";
-import { isSameEdge, topLevelHomes } from "./merge-identity.js";
+import { isSameEdge, topLevelHomes, touchesChild } from "./merge-identity.js";
 import type { PropertyReconciler } from "./property-reconcile.js";
 import { TopLevelIndex } from "./top-level-index.js";
 
@@ -134,7 +134,7 @@ export class NodeArrival {
     const target = this.blocks.writable(owner, owner.systems, held);
     this.landNamedChild(owner, target, node);
     for (const edge of sourceSystem.edges) {
-      if (edge.from !== node.id && edge.to !== node.id) continue;
+      if (!touchesChild(edge, sourceSystem, node.id)) continue;
       if (!target.edges.some((e) => isSameEdge(e, edge))) target.edges.push(edge);
     }
   }
@@ -146,7 +146,7 @@ export class NodeArrival {
   landDefinition(owner: KrsFile, held: SystemNode, definition: KrsNode): boolean {
     const id = definition.id;
     const position = held.children.findIndex((c) => c.id === id && c.kind === "service");
-    if (position < 0 && !held.edges.some((e) => e.from === id || e.to === id)) return false;
+    if (position < 0 && !held.edges.some((e) => touchesChild(e, held, id))) return false;
     const system = this.blocks.writable(owner, owner.systems, held);
     if (position < 0) {
       system.children.push(definition);
