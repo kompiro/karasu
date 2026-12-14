@@ -72,7 +72,7 @@ ADR-2088 は、次の 2 つを `edge-endpoint-not-at-scope` の対象外にし�
 6. **スタイルは、宛先を、そのエッジを描くビューにあるノード自身の id で指す。** 隣に並ぶノードと、同じ `system` の別の `service` にある `domain` がこれに当たる。`Api -> Shop.Web` にも `edge[to=Web]` と `edge#Api->Web` が当たる。`system` が複数あるモデルで当たっていた `edge[to="Shop.Web"]` は当たらなくなる。ほかの `system` を指す path や、`service` の中まで指す path は、書いたまま指す（`edge[to="Erp.Led"]`、`edge[to="Shop.Web.Catalog"]`）
 7. **`service` や `domain` の中に書いた、隣に並ぶノードへのエッジは、矢印かラベルが違えば別のエッジとして描く。** ADR-2223 は描くエッジを両端と矢印で見分けると決めていたので、ラベルの違う 2 本目が報告なしに消えていた。merge が使う「完全な重複」の規則（[syntax.md § Multi-file import semantics](../spec/syntax.md#multi-file-import-semantics)）に揃え、両端・矢印・ラベルがすべて同じときだけ 1 本にする。ラベルの無い `A -> B` とラベルのある `A -> B` は 2 本になる
 
-kompiro が PR で確かめた決定は次のとおり。4 の残り（どのブロックでも報告する）は #3655 が求めていたものである。
+kompiro が PR で確かめた決定は次のとおり。4 の残り（どのブロックでも報告する）は、#3655 が挙げた 2 つの直し方のうち、診断を広げるほうを採ったものである。
 
 | 決定 | 回答 |
 | --- | --- |
