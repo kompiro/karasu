@@ -6,7 +6,7 @@ type: process
 
 - **日付**: 2026-12-14
 - **関連 Issue**: [#4094](https://github.com/kompiro/karasu/issues/4094)
-- **関連 ADR**: [ADR-3896](../adr/3896-review-decision-principles.md)（原則と `## Decided by Claude` 節。P1a〜P1c で使える対応をここで変える）
+- **関連 ADR**: [ADR-3896](../adr/3896-review-decision-principles.md)（原則と `## Decided by Claude` 節。P1a〜P1c で使える対応をここで変える）、[ADR-4094](../adr/4094-file-issues-by-effect.md)
 - **Related TPLs**: [TPL-3286](../test-perspectives/TPL-3286-merge-eligibility-judged-on-final-diff.md)（記録は最終の差分を覆い、読めない行や決まりに当たらない行は通さない）、[TPL-1480](../test-perspectives/TPL-1480-consistency-check-triggers-on-both-sides.md)（原則の表の照合を、文書とスクリプトのどちらの変更でも走らせる）
 - **対象ファイル**:
   - `docs/process/decisions.md`（別の問題を Issue にするかを決める表）
