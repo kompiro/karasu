@@ -44,8 +44,8 @@ describe("findCyclicDependencies (#2791)", () => {
   });
 
   it("parse stays quick for a service with thousands of domains that call each other (#3655)", () => {
-    // The ends of the edges are settled during the parse. A set of siblings built
-    // for every domain took time with the square of their number, 17 s here.
+    // The ends of the edges are settled during the parse. With a set of siblings
+    // built for every domain, this model ran out of time or memory.
     const n = 10000;
     let src = "system S {\n  service W {\n";
     for (let i = 0; i < n; i++) src += `    domain d${i} { -> d${(i + 1) % n} }\n`;

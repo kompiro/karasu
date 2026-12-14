@@ -22,6 +22,6 @@ An edge whose target exists is now either drawn or reported, whichever block dec
 - The same edge written as `A -> B` in one file and `A -> S.B` in another is one arrow after an import.
 - Two `system` blocks with one id in one file keep their own edges on the root, and the nodes of the second one have pages of their own. The edges of the last block used to replace those of the others, and compare mode paired the first block of one side with the last of the other.
 - In the SVG files that hold all pages, two edges between the same two ids on two pages no longer take each other's colour.
-- In the same files, an `edge#` rule now reaches its edge, as it does in the app (#4097).
+- In the same files, an `edge#` rule now reaches its edge, as it does in the app (#4097). `karasu render` and `karasu check` warn `ambiguous-edge-base`, as the app does, when two edges share the id that such a rule would name.
 - A style rule for some edges (`edge#main`, `edge[to=Billing]`, `edge[facets=pii]`) no longer also colours edges without a style of their own, such as the derived arrows of the deploy view (#4095).
 - draw.io export: each edge of a page has a cell id of its own. Where several edges join the same two cards (a sync and an async one, or two paths into one service), the first keeps its id and the later ones end in `_2`, `_3`, and so on. They used to share one id.

@@ -3,6 +3,7 @@ import type {
   KrsEdge,
   KrsFile,
   DeployNode,
+  Diagnostic,
   NodeIdPath,
   OrganizationBlock,
   TeamNode,
@@ -839,16 +840,18 @@ export function pageStyles(
   systems: KrsNode[],
   sheets: StyleSheet[],
   nodePathRanking: KrsFile["nodePathRanking"] | undefined,
+  diagnostics: Diagnostic[],
 ): { warnings: ResolvedStyleWarning[]; stylesOf: (slice: ViewSpelledEdges) => ResolvedStyles } {
   const base = resolveStyles(systems, sheets, [], undefined, undefined, undefined, nodePathRanking);
   const rules = flattenSheetsInCascadeOrder(sheets);
   const stylesOf = (slice: ViewSpelledEdges): ResolvedStyles => {
     const edges = new Map(base.edges);
     // `edge#` rules match the id an edge has on this page (#4097). Pages share the
-    // edges of the model, so the ids go on copies. What the assignment reports is
-    // per view: the compile of that view reports it.
+    // edges of the model: the ids go on copies, and an ambiguous one is reported once.
     const childEdges = slice.childEdges.map((edge) => ({ ...edge }));
-    assignEdgeCanonicalIds(childEdges);
+    for (const d of assignEdgeCanonicalIds(childEdges)) {
+      if (!diagnostics.some((o) => o.code === d.code && o.loc === d.loc)) diagnostics.push(d);
+    }
     styleSliceEdges(edges, rules, viewSpelledEdges({ ...slice, childEdges }));
     return { ...base, edges };
   };

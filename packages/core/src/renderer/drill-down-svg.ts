@@ -186,7 +186,7 @@ export function buildDrillDownSvg(
   }
 
   const { sheets, diagnostics } = buildStyles(displayMode, styleSource, theme, badgeLabels);
-  const { stylesOf } = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking);
+  const { stylesOf } = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
   const ownerIndex = krsFile.ownerIndex ?? new Map();
   const teamLabels = buildTeamLabelIndex(krsFile);
   const groupLabels = buildGroupLabelIndex(krsFile, groupBy);
@@ -305,7 +305,7 @@ export function renderEntityView(
 ): EntityViewResult {
   const effectiveSystems = withUnassignedSystem(krsFile);
   const { sheets, diagnostics } = buildStyles(displayMode, styleSource, theme, badgeLabels);
-  const { stylesOf } = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking);
+  const { stylesOf } = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
   const slice = extractEntityView(effectiveSystems, viewPath);
   if (slice.childNodes.length === 0) {
     return {
@@ -427,7 +427,7 @@ function collectEntityLevels(
   declaredGroupOrder?: readonly string[],
   groupLabels?: GroupLabelIndex,
   /** Caller's diagnostics list; the entity levels report into it (#2179). */
-  diagnostics?: Diagnostic[],
+  diagnostics: Diagnostic[] = [],
   /**
    * The system levels' anchor owner (#2933): a same-id domain that is not the
    * one `#krs-entity-<id>` names emits no level, and a back button skips an
@@ -438,7 +438,7 @@ function collectEntityLevels(
   nodePathRanking?: KrsFile["nodePathRanking"],
 ): BundledLevel[] {
   const levels: BundledLevel[] = [];
-  const { stylesOf } = pageStyles(effectiveSystems, sheets, nodePathRanking);
+  const { stylesOf } = pageStyles(effectiveSystems, sheets, nodePathRanking, diagnostics);
 
   // Enumerate every domain at any depth (domain under system / service, or a
   // nested sub-domain) with its full drill path, mirroring how the system view
@@ -685,7 +685,7 @@ export function buildAllViewsSvg(
   const extract = createViewExtractor(effectiveSystems, [], [], physicalTargetsOf(krsFile));
   const systemRootSlice = extract([]);
   if (systemRootSlice.childNodes.length > 0) {
-    const pages = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking);
+    const pages = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
     styleWarningPasses.push(pages.warnings);
     const ownerIndex = krsFile.ownerIndex ?? new Map();
     collectDrillDownLevels(

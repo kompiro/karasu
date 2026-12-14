@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAllLayersSvg, buildAllViewsSvg, compile } from "./compile.js";
+import { buildAllLayersSvg, buildAllViewsSvg, compile, renderEntityView } from "./compile.js";
 import { compileSystemDiff } from "./compile-diff.js";
 import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
 import { Parser } from "../parser/parser.js";
@@ -218,5 +218,25 @@ describe("a file of all views", () => {
       const offColour = file.filter((edge) => !/ (#\w+) \1$/.test(edge));
       expect(offColour).toEqual([]);
     }
+  });
+
+  it("reports edges that share an id once each, also from the entity view (#4097)", () => {
+    const codes = (result: { diagnostics: { code: string }[] }) =>
+      result.diagnostics.map((d) => d.code);
+    const twice = "ambiguous-edge-base";
+    // Both edges are on the root, on the page of the system and on those of the services.
+    const source = `system S { service A { domain D {} } service B { domain E {} }
+      A -> B "a"
+      A -> B "b" }`;
+    for (const build of [buildAllViewsSvg, buildAllLayersSvg]) {
+      expect(codes(build(source))).toEqual([twice, twice]);
+    }
+    expect(codes(compile(source, { diagramType: "system" }))).toEqual([twice, twice]);
+
+    const entities = `system S { service A { domain D { entity Order {} entity Line {
+      Line -> Order "a"
+      Line -> Order "b" } } } }`;
+    expect(codes(renderEntityView(entities, ["S", "A", "D"]))).toEqual([twice, twice]);
+    expect(codes(buildAllViewsSvg(entities))).toEqual([twice, twice]);
   });
 });

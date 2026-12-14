@@ -75,6 +75,8 @@ export interface EdgeEndpointIndex {
   readonly declared: Map<string, DeclaredNodePath[]>;
   /** Node instance -> its full path. */
   pathOf(node: KrsNode): NodeIdPath;
+  /** The identity key of a path the index holds, made once: many nodes may share an id. */
+  keyOf(path: NodeIdPath): string;
   /** ADR-2075's `peers(C)`, as full-path identity keys. */
   peers(container: KrsNode): KeySet;
   /** The ids of the block's own children. */
@@ -87,7 +89,7 @@ export interface EdgeEndpointIndex {
    * with a system (`domain Shop` beside `system Shop` both parse), and then an
    * id test admits the orphan's subtree, which the renderer still cannot draw.
    */
-  isInsideSystem(path: readonly string[]): boolean;
+  isInsideSystem(path: NodeIdPath): boolean;
   /** The block that declares this node, or `undefined` for a top-level one. */
   parentOf(node: KrsNode): KrsNode | undefined;
   /** The id and kind of the block that declares `target`, if it is not top-level. */
@@ -188,12 +190,20 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
   });
   const childIds = memoized((container) => new Set(container.children.map((c) => c.id)));
 
+  const keys = new WeakMap<NodeIdPath, string>();
+  const keyOf = (path: NodeIdPath): string => {
+    let key = keys.get(path);
+    if (key === undefined) keys.set(path, (key = nodePathIdentityKey(path)));
+    return key;
+  };
+
   return {
     declared,
+    keyOf,
     pathOf: (node) => pathOf.get(node) ?? [node.id],
     peers,
     childIds,
-    isInsideSystem: (path) => insideSystem.has(nodePathIdentityKey(path)),
+    isInsideSystem: (path) => insideSystem.has(keyOf(path)),
     parentOf: (node) => parentOf.get(node),
     ownerOf: ({ path }) => {
       if (path.length < 2) return undefined;
@@ -256,7 +266,7 @@ export function resolveEdgeEndpoint(
   const matches = resolveNodePathBySuffix(ref, candidates);
   const inScope =
     ref.length === 1
-      ? matches.filter((m) => index.peers(container).has(nodePathIdentityKey(m.path)))
+      ? matches.filter((m) => index.peers(container).has(index.keyOf(m.path)))
       : matches.filter((m) => m.path.length === ref.length && index.isInsideSystem(m.path));
   const ambiguous = ref.length === 1 ? undefined : ambiguousNodePathCandidates(inScope);
   return { ref, matches, inScope, ...(ambiguous ? { ambiguous } : {}) };
@@ -299,7 +309,7 @@ export function drawsEdgeTarget(
   const framed = index.isInsideSystem(target.path);
   const sameFrame =
     framed === index.isInsideSystem(path) && (!framed || path[0] === target.path[0]);
-  const isPeer = index.peers(container).has(nodePathIdentityKey(target.path));
+  const isPeer = index.peers(container).has(index.keyOf(target.path));
 
   const parent = index.parentOf(container);
   // A top-level `client` is drawn on no frame, not even beside itself.

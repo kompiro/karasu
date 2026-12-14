@@ -1,5 +1,5 @@
 import type { KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
-import { nodePathIdentityKey } from "../parser/node-path.js";
+import type { DeclaredNodePath } from "../parser/reference-validation.js";
 import {
   buildEdgeEndpointIndex,
   drawsEdgeTarget,
@@ -44,7 +44,7 @@ export function readEdgeTarget(
   const readings = targetReadings(edge).map((ref) => resolveEdgeEndpoint(index, container, ref));
   for (const resolution of readings) {
     const spelled = { from: edge.from, to: edge.to, toPath: resolution.ref };
-    const drawn = resolution.matches.filter((m) => drawsEdgeTarget(index, container, spelled, m));
+    const draws = (m: DeclaredNodePath) => drawsEdgeTarget(index, container, spelled, m);
     // An edge between two children of the block itself is drawn in its own view,
     // although the rule keeps the end out of reach (#4050).
     const inside = isOwn
@@ -52,12 +52,14 @@ export function readEdgeTarget(
       : undefined;
     // So the sibling comes before a peer of the block that shares its id.
     if (inside && edge.from !== container.id) {
-      return { resolution, target: inside.path, inReach: drawn.length > 0 };
+      return { resolution, target: inside.path, inReach: resolution.matches.some(draws) };
     }
     // A peer comes first; between domains of two other services the last one wins (#4053).
     const reached =
-      drawn.find((m) => peers.has(nodePathIdentityKey(m.path))) ??
-      (container.kind === "domain" ? drawn[drawn.length - 1] : drawn[0]);
+      resolution.matches.find((m) => peers.has(index.keyOf(m.path)) && draws(m)) ??
+      (container.kind === "domain"
+        ? resolution.matches.filter(draws).at(-1)
+        : resolution.matches.find(draws));
     if (reached) return { resolution, target: reached.path, inReach: true };
     if (inside) return { resolution, target: inside.path, inReach: false };
   }
