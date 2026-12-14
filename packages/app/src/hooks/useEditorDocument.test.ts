@@ -32,6 +32,7 @@ describe("useEditorDocument — handleEditorChange", () => {
     });
     expect(dispatch).toHaveBeenCalledWith({
       type: "UPDATE_FILE_CONTENT",
+      path: "/index.krs",
       content: 'system S { service App { label "App" } }\n',
     });
     expect(recompile).toHaveBeenCalled();
@@ -43,7 +44,11 @@ describe("useEditorDocument — handleEditorChange", () => {
     await act(async () => {
       await result.current.handleEditorChange("x");
     });
-    expect(dispatch).toHaveBeenCalledWith({ type: "UPDATE_FILE_CONTENT", content: "x" });
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "UPDATE_FILE_CONTENT",
+      path: null,
+      content: "x",
+    });
     expect(recompile).not.toHaveBeenCalled();
   });
 });
@@ -58,7 +63,11 @@ describe("useEditorDocument — handleFormat", () => {
     const { dispatch, result } = setup({ currentFilePath: "/index.krs", fileContent: messy });
     act(() => result.current.handleFormat());
     await waitFor(() =>
-      expect(dispatch).toHaveBeenCalledWith({ type: "UPDATE_FILE_CONTENT", content: formatted }),
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "UPDATE_FILE_CONTENT",
+        path: "/index.krs",
+        content: formatted,
+      }),
     );
   });
 
@@ -89,6 +98,7 @@ describe("useEditorDocument — handleTidyStyle", () => {
     await waitFor(() =>
       expect(dispatch).toHaveBeenCalledWith({
         type: "UPDATE_FILE_CONTENT",
+        path: "/index.krs.style",
         content: tidied.output,
       }),
     );
@@ -158,12 +168,12 @@ describe("useEditorDocument — the buffer follows the disk (#4059, TPL-1535)", 
       if (shown.at(-1) !== state.fileContent) shown.push(state.fileContent);
       const editor = useEditorDocument({
         fs,
-        currentFilePath: path,
+        currentFilePath: state.currentFilePath,
         fileContent: state.fileContent,
         dispatch,
         recompile: () => {},
       });
-      return { buffer: state.fileContent, type: editor.handleEditorChange };
+      return { buffer: state.fileContent, dispatch, type: editor.handleEditorChange };
     });
     return { disk, fs, result, shown };
   }
@@ -200,5 +210,58 @@ describe("useEditorDocument — the buffer follows the disk (#4059, TPL-1535)", 
     await settle();
     expect(shown).toEqual(["a", "ab"]);
     expect(await disk.readFile(path)).toBe("ab");
+  });
+
+  it("keeps what was typed when its save fails", async () => {
+    const { disk, result, shown } = await open("a");
+    const writeFile = disk.writeFile.bind(disk);
+    vi.spyOn(disk, "writeFile").mockImplementation(async (target, content) => {
+      if (content === "abc") throw new Error("quota");
+      await writeFile(target, content);
+    });
+
+    void result.current.type("ab");
+    await expect(result.current.type("abc")).rejects.toThrow("quota");
+    await settle();
+    expect(shown).toEqual(["a", "abc"]);
+
+    await result.current.type("abcd");
+    expect(await disk.readFile(path)).toBe("abcd");
+  });
+
+  // Another file is selected, and React has not rendered it yet.
+  describe("while the next file opens", () => {
+    const selectNext = { type: "SELECT_FILE", path: "/next.krs", content: "next" } as const;
+
+    it("does not show an outside write to the file that was open", async () => {
+      const { disk, fs, result, shown } = await open("a");
+      const readFile = disk.readFile.bind(disk);
+      let land = (): void => {};
+      const asked = new Promise<void>((resolve) => {
+        vi.spyOn(disk, "readFile").mockImplementationOnce(async (target) => {
+          resolve();
+          await new Promise<void>((release) => (land = release));
+          return InMemoryFileSystemProvider.prototype.readFile.call(disk, target);
+        });
+      });
+      void fs.writeFile(path, "outside");
+      await asked;
+
+      result.current.dispatch(selectNext);
+      land();
+      await settle();
+      expect(shown).toEqual(["a", "next"]);
+      expect(await readFile(path)).toBe("outside");
+    });
+
+    it("saves a last keystroke to the file it was typed in, and shows the next one", async () => {
+      const { disk, result, shown } = await open("a");
+
+      result.current.dispatch(selectNext);
+      void result.current.type("ab");
+      await settle();
+      expect(shown).toEqual(["a", "next"]);
+      expect(await disk.readFile(path)).toBe("ab");
+    });
   });
 });

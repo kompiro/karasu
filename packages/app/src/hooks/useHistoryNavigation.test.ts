@@ -1118,7 +1118,11 @@ describe("useHistoryNavigation", () => {
       await act(async () => result.current.cross.handleContainerClick("A"));
       expect(pushState).toHaveBeenCalledTimes(1);
       await act(async () => {
-        result.current.dispatch({ type: "UPDATE_FILE_CONTENT", content: KRS });
+        result.current.dispatch({
+          type: "UPDATE_FILE_CONTENT",
+          path: result.current.state.currentFilePath,
+          content: KRS,
+        });
       });
       await compileNow();
       // The link's Deploy tab, still pending, did not land over the jump.
@@ -1136,7 +1140,11 @@ describe("useHistoryNavigation", () => {
       });
       expect(result.current.state.activeView).toBe("org");
       await act(async () => {
-        result.current.dispatch({ type: "UPDATE_FILE_CONTENT", content: KRS });
+        result.current.dispatch({
+          type: "UPDATE_FILE_CONTENT",
+          path: result.current.state.currentFilePath,
+          content: KRS,
+        });
       });
       await compileNow();
       expect(result.current.state.activeView).toBe("org");
@@ -1161,7 +1169,11 @@ describe("useHistoryNavigation", () => {
       await act(async () => result.current.nav.navigateActiveView("org"));
       expect(pushState).toHaveBeenCalledTimes(1);
       await act(async () => {
-        result.current.dispatch({ type: "UPDATE_FILE_CONTENT", content: KRS });
+        result.current.dispatch({
+          type: "UPDATE_FILE_CONTENT",
+          path: result.current.state.currentFilePath,
+          content: KRS,
+        });
       });
       await compileNow();
       expect(result.current.state.activeView).toBe("org");

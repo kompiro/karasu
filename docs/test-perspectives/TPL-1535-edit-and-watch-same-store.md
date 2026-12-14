@@ -53,6 +53,8 @@ watch + write するストア / 非同期選択を実装・修正するとき:
 - [ ] 自分の write を **直列化**しているか（`SerialQueue` 等）。並行 write が reorder してディスクが古い値で終わらないか
 - [ ] watch の echo ガードが **中間の自己 write も識別**できるか。「現在 buffer と一致」だけでなく、**読み取りと自分の write の順序**（または世代）で判定しているか。外部 write は素通しされるか
 - [ ] 自己エコーを **書いた内容の一致で見分けていないか**。外部 write は、自分が少し前に書いた内容をもう一度書くことがある（スタイルの方向を戻す、空のファイルを作り直すなど。#4059）
+- [ ] buffer を更新する経路が、**どのファイルの内容か**を伝えているか。ファイルを切り替えている途中に前のファイルの内容が届くと、次のファイルの buffer に入り、次の打鍵がそのファイルを丸ごと上書きする
+- [ ] 保存が失敗したとき、ディスクに残った 1 つ前の内容で buffer を戻さないか
 - [ ] watch の通知を受けて始めた読み取りが、再描画で捨てられないか。最後の外部 write のあとには、読み直すきっかけになる通知が来ない
 - [ ] 同じファイルの **読み取りが、先に頼んだ write の結果を返す**か。write の待ち行列は 1 つか（上の層に別の待ち行列があると、そこで待っている write を読み取りは知らない。#4057）
 - [ ] 開いているファイルを **読み直す経路**が、コミット前の保存を古い内容で巻き戻さないか。次の打鍵が古い内容を元に上書きする。開いているなら読まずに buffer を使えないか
@@ -63,7 +65,8 @@ watch + write するストア / 非同期選択を実装・修正するとき:
 ## 既知の対処パターン
 
 - 同じファイルへの write と読み取りを、`ObservableFileSystemProvider` のパスごとの `SerialQueue`（`packages/app/src/fs/serial-queue.ts`、TPL-1530 と共用）1 本で直列化する → ディスクは最新値で終わり、読み取りは先に頼んだ write の結果を返す。エディタの側に別の待ち行列を置かない（#4057）
-- 自己エコーは、内容の記録ではなく順序で見分ける（`useEditorExternalRefresh`、#4059）。通知を受けた読み取りは待ち行列に並ぶので、先に頼んだ write のうち最後のものの結果を返す。それが自分の write なら buffer と一致し、中間の打鍵の通知でも同じになる。読み取りを頼んだ後に編集があれば（`editCountRef`）、その編集のほうが新しいので読み取りを捨て、その編集の通知に任せる
+- 自己エコーは、内容の記録ではなく順序で見分ける（`useEditorExternalRefresh`、#4059）。通知を受けた読み取りは待ち行列に並ぶので、先に頼んだ write のうち最後のものの結果を返す。それが自分の write なら buffer と一致し、中間の打鍵の通知でも同じになる。読み取りを頼んだ後に編集があれば（`editCountRef`）、その編集のほうが新しいので読み取りを捨て、その編集の通知に任せる。保存が失敗したときも数を進める。ディスクは 1 つ前の保存のままなので、読み取った内容で打った文字を戻さないため
+- buffer の更新は、どのファイルの内容かを持たせる（`UPDATE_FILE_CONTENT` の `path`）。ファイルを選んでから画面に出るまでの間に届いた前のファイルの内容は、reducer が捨てる
 - 非同期選択は `const seq = ++latest.current; … if (seq !== latest.current) return;` で最新のみ反映（`useFileSelection`）
 - read 失敗時は `fs.exists()` で分岐し、存在するなら空 buffer に着地させず選択を中止する
 - 開いているファイルを選び直すガイドのシーンは読まずに buffer を保ち、view の初期化と進行中の読み取りの追い越しだけを行う（`useFileSelection` の `keepOpenFile`、#3600）。ファイルツリーで開いているファイルをクリックする経路も同じ（`clickFile`、#3626）。**読まない判定は `selectFile` の中に置かず、クリックの側に置く**: `selectFile` は、作成の後のように開いているファイルの今の内容が要る経路でも呼ばれる。引き換えに、watcher が拾わない別タブの write をクリックで読み直すことはできなくなる
@@ -77,7 +80,7 @@ watch + write するストア / 非同期選択を実装・修正するとき:
 ## 関連テスト
 
 - `packages/app/src/hooks/useEditorExternalRefresh.test.ts`（中間自己 write の抑止 / 外部 write は反映 / `drops a read that an edit has overtaken` / `still refreshes when the app renders while the write is being read`）
-- `packages/app/src/hooks/useEditorDocument.test.ts`（`the buffer follows the disk (#4059, TPL-1535)`: 読み書きの遅い fs で、エディタが少し前に書いた内容を外から書いても反映し、打鍵の途中の内容には戻らない）
+- `packages/app/src/hooks/useEditorDocument.test.ts`（`the buffer follows the disk (#4059, TPL-1535)`: 読み書きの遅い fs で、エディタが少し前に書いた内容を外から書いても反映し、打鍵の途中の内容には戻らない / `keeps what was typed when its save fails` / `while the next file opens`: 切り替えの途中に届いた前のファイルの内容を、次のファイルに出さない）
 - `packages/e2e/tests/at-1150-editor-external-refresh.spec.ts`（図で選んだ方向が、開いている `.krs.style` に反映される。エディタが先に書いた方向へ戻す場合も）
 - `packages/app/src/hooks/useFileSelection.test.ts`（out-of-order read で最新が勝つ / exists+read失敗で空上書きしない / `keeps an edit whose save has not committed, in the buffer and on disk`: 書き込みの遅い fs で、打鍵の直後に開いているファイルをクリックしても編集が残る / `shows the open file empty when it was gone and is created anew`: ディスクから消えた後に作り直した内容が出る / `opens a file left a moment ago with the edit its save has not committed (#4057)`）
 - `packages/app/src/hooks/useProjectInitialization.test.ts`（`keeps the open file when the open project is renamed`: プロジェクトの名前を変えても、開いているファイルを読み直さない）

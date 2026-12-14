@@ -34,6 +34,7 @@ describe("useEditorExternalRefresh", () => {
     await waitFor(() => {
       expect(dispatch).toHaveBeenCalledWith({
         type: "UPDATE_FILE_CONTENT",
+        path: "/site.krs.style",
         content: "edge { color: red; }\nedge#A->B { direction: down; }\n",
       });
     });
@@ -130,6 +131,7 @@ describe("useEditorExternalRefresh", () => {
     await waitFor(() =>
       expect(dispatch).toHaveBeenCalledWith({
         type: "UPDATE_FILE_CONTENT",
+        path: "/doc.krs",
         content: "outside again\n",
       }),
     );
@@ -154,8 +156,8 @@ describe("useEditorExternalRefresh", () => {
     await fs.writeFile("/doc.krs", "down\n");
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
-      { type: "UPDATE_FILE_CONTENT", content: "up\n" },
-      { type: "UPDATE_FILE_CONTENT", content: "down\n" },
+      { type: "UPDATE_FILE_CONTENT", path: "/doc.krs", content: "up\n" },
+      { type: "UPDATE_FILE_CONTENT", path: "/doc.krs", content: "down\n" },
     ]);
   });
 
@@ -186,6 +188,7 @@ describe("useEditorExternalRefresh", () => {
     await waitFor(() =>
       expect(dispatch).toHaveBeenCalledWith({
         type: "UPDATE_FILE_CONTENT",
+        path: "/doc.krs",
         content: "outside\n",
       }),
     );
@@ -256,6 +259,7 @@ describe("useEditorExternalRefresh", () => {
     await waitFor(() => {
       expect(dispatch).toHaveBeenCalledWith({
         type: "UPDATE_FILE_CONTENT",
+        path: "/second.krs.style",
         content: "second-changed\n",
       });
     });

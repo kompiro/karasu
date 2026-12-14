@@ -151,7 +151,7 @@ function ViewerProject({ controller, seeded, onRevealNode, readOnly }: ViewerPro
         const content = await fs.readFile(current).catch(() => null);
         // The host may have switched files while the read was out.
         if (content !== null && currentFilePathRef.current === current) {
-          dispatch({ type: "UPDATE_FILE_CONTENT", content });
+          dispatch({ type: "UPDATE_FILE_CONTENT", path: current, content });
         }
       });
       currentFileReads.current = reread;

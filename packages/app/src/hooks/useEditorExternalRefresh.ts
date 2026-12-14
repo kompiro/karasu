@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import { normalizePath } from "@karasu-tools/core";
 import type { AppAction } from "../state/app-reducer.js";
@@ -16,8 +16,9 @@ interface UseEditorExternalRefreshArgs {
    */
   onRefresh?: () => void;
   /**
-   * How many edits the editor has made, counted before each one's save is
-   * queued on `fs`. Optional — modes without editor auto-save can omit it.
+   * Goes up with every edit in the editor, before its save is queued on `fs`,
+   * and again if that save fails. Optional — modes without editor auto-save can
+   * omit it.
    */
   editCountRef?: RefObject<number>;
 }
@@ -37,7 +38,8 @@ interface UseEditorExternalRefreshArgs {
  *   the comparison with the buffer drops it.
  * - An edit made after the read was asked for (`editCountRef`) is newer than
  *   what the read returns, so the read is dropped. That edit's save fires its
- *   own event.
+ *   own event. A failed save counts too: the read behind it would return the
+ *   save before it.
  *
  * Conflict semantics for genuine external writes (GUI direction append,
  * AI translate output, snapshot writes): the cascade-tail-wins rule from
@@ -55,15 +57,18 @@ export function useEditorExternalRefresh({
   editCountRef,
 }: UseEditorExternalRefreshArgs): void {
   // Read through a ref, so that a render does not drop a read in flight: after
-  // the last outside write no event comes to read again. A layout effect,
-  // because a refresh below writes the ref too: an effect that runs after the
-  // paint could still put back the content of the commit before it.
+  // the last outside write no event comes to read again.
+  //
+  // Both effects are layout effects, to change with the commit. A read can land
+  // between a commit and its passive effects: it would see the next file's
+  // content with the subscription to the last one still on, or have the ref it
+  // wrote put back to the content of the commit before.
   const latestRef = useRef({ fileContent, dispatch, onRefresh });
   useLayoutEffect(() => {
     latestRef.current = { fileContent, dispatch, onRefresh };
   }, [fileContent, dispatch, onRefresh]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!currentFilePath || !fs.watch) return;
     const watchedPath = normalizePath(currentFilePath);
     let cancelled = false;
@@ -87,7 +92,7 @@ export function useEditorExternalRefresh({
         const latest = latestRef.current;
         if (fresh === latest.fileContent) return;
         latestRef.current = { ...latest, fileContent: fresh };
-        latest.dispatch({ type: "UPDATE_FILE_CONTENT", content: fresh });
+        latest.dispatch({ type: "UPDATE_FILE_CONTENT", path: currentFilePath, content: fresh });
         latest.onRefresh?.();
       })();
     });

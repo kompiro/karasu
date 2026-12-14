@@ -280,7 +280,7 @@ describe("ServeModeApp", () => {
       await emit("change");
 
       expect(dispatched("UPDATE_FILE_CONTENT")).toEqual([
-        { type: "UPDATE_FILE_CONTENT", content: next },
+        { type: "UPDATE_FILE_CONTENT", path: "/serve/index.krs", content: next },
       ]);
       expect(dispatched("SELECT_FILE")).toEqual([]);
     });

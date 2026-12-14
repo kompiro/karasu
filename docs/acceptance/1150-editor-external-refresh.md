@@ -47,6 +47,9 @@ type: product
 - [x] AT-J: 打鍵の途中の保存が後から届いても、エディタは古い内容に戻らない。外からの書き込みを読んでいるあいだの打鍵も消えない（[#1535](https://github.com/kompiro/karasu/issues/1535)、[#4059](https://github.com/kompiro/karasu/issues/4059)）
   > ✅ Automated — `packages/app/src/hooks/useEditorDocument.test.ts` › `never goes back to an older keystroke while its saves commit` / `keeps a keystroke that comes while an outside write is being read`
 
+- [x] AT-K: 保存が失敗しても、打った文字はエディタに残り、次の打鍵で保存される。別のファイルを開いている途中に前のファイルへの書き込みや打鍵が届いても、新しく開いたファイルの内容は変わらない
+  > ✅ Automated — `packages/app/src/hooks/useEditorDocument.test.ts` › `keeps what was typed when its save fails` / `while the next file opens › does not show an outside write to the file that was open` / `while the next file opens › saves a last keystroke to the file it was typed in, and shows the next one`
+
 ## 補足
 
 - **echo loop 回避の根拠**: エディタの auto-save (`handleEditorChange`) が `dispatch(UPDATE_FILE_CONTENT)` → `fs.writeFile` の順で実行されるため、watch event が届く時点で `state.fileContent` は既に最新 = disk と一致 → 差分検出で skip される。打鍵が続いているときは、読み取りが先に頼んだ保存を待つこと（#4057）と、読み取りの途中に編集があれば捨てること（#4059）で、この一致が保たれる。詳細は Design Doc 「Conflict guard の取り扱い」節

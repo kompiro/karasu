@@ -179,6 +179,24 @@ describe("appReducer — activeView / highlightedNodeId", () => {
     });
   });
 
+  describe("UPDATE_FILE_CONTENT (#4057)", () => {
+    const open = { ...initialState, currentFilePath: "/b.krs", fileContent: "b" };
+
+    it("replaces the content of the open file", () => {
+      const next = appReducer(open, {
+        type: "UPDATE_FILE_CONTENT",
+        path: "/b.krs",
+        content: "b2",
+      });
+      expect(next.fileContent).toBe("b2");
+    });
+
+    it("leaves the open file alone when the content is for another one", () => {
+      const next = appReducer(open, { type: "UPDATE_FILE_CONTENT", path: "/a.krs", content: "a2" });
+      expect(next).toBe(open);
+    });
+  });
+
   describe("SET_CURRENT_PROJECT", () => {
     it("resets activeView to system", () => {
       const state = stateWith({ activeView: "deploy" });
