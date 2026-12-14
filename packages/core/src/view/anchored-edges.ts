@@ -52,17 +52,19 @@ function isLiftableToPeerCanvas(child: KrsNode, edge: KrsEdge): boolean {
 }
 
 /**
- * The child of `container` that `edge` ends on. Unlike {@link childEnd} it asks
- * the block and not the path: two `system` blocks of one file may share an id,
- * and then a path under it may end in the other one.
+ * Answers which child of `container` an edge ends on. Unlike {@link childEnd} it
+ * asks the block and not the path: two `system` blocks of one file may share an
+ * id, and then a path under it may end in the other one.
  */
-export function ownChildEnd(
-  edge: KrsEdge,
+export function ownChildEnds(
   container: KrsNode,
   containerPath: NodeIdPath,
-): string | undefined {
-  const end = childEnd(edge, containerPath);
-  return container.children.some((c) => c.id === end) ? end : undefined;
+): (edge: KrsEdge) => string | undefined {
+  const childIds = new Set(container.children.map(nodeId));
+  return (edge) => {
+    const end = childEnd(edge, containerPath);
+    return end !== undefined && childIds.has(end) ? end : undefined;
+  };
 }
 
 /** `edge` with its end written the way the canvas names that node. */

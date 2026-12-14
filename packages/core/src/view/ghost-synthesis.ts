@@ -3,7 +3,7 @@ import { nodePathIdentityKey, nodePathKey } from "../parser/node-path.js";
 import { type GhostEndpointMatch } from "../resolver/edge-endpoint.js";
 import {
   nodeId,
-  ownChildEnd,
+  ownChildEnds,
   peerEdge,
   withChildAnchoredEdges,
   withTarget,
@@ -197,8 +197,9 @@ export function synthesizeGhosts(
   // Service-anchored edges behave as system-scope edges (#2223), so every
   // system-scope lookup below reads them too.
   const systemPath = withoutUnassignedSegment([system.id]);
+  const ownEnd = ownChildEnds(system, systemPath);
   const systemScopeEdges = withChildAnchoredEdges(system).map((e) =>
-    withTarget(e, ownChildEnd(e, system, systemPath) ?? e.to),
+    withTarget(e, ownEnd(e) ?? e.to),
   );
   const users = system.children.filter((c) => c.kind === "user");
   const connectedEdges = systemScopeEdges.filter(
@@ -226,7 +227,7 @@ export function synthesizeGhosts(
   const candidateEdges = systemScopeEdges.filter(
     (e) =>
       e.from === containerId &&
-      !ownChildEnd(e, system, systemPath) &&
+      !ownEnd(e) &&
       !(containerNode.edges.includes(e) && peerEdge(e, containerPath, childIds)),
   );
   const ghostSystems = buildGhostSystems(candidateEdges, resolveGhost);

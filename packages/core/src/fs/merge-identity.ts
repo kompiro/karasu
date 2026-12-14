@@ -21,8 +21,14 @@ import type { KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
  * spec once a field is left out.
  */
 export function isSameEdge(a: KrsEdge, b: KrsEdge): boolean {
-  const target = (edge: KrsEdge) => nodePathIdentityKey(edge.toPath ?? [edge.to]);
-  return a.from === b.from && target(a) === target(b) && a.kind === b.kind && a.label === b.label;
+  // A merge compares every pair, so the fields most pairs differ in come first.
+  return (
+    a.from === b.from &&
+    a.to === b.to &&
+    a.kind === b.kind &&
+    a.label === b.label &&
+    nodePathIdentityKey(a.toPath ?? [a.to]) === nodePathIdentityKey(b.toPath ?? [b.to])
+  );
 }
 
 /**

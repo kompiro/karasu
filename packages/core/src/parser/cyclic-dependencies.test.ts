@@ -42,6 +42,18 @@ describe("findCyclicDependencies (#2791)", () => {
     const file = Parser.parse(src).value;
     expect(file.systems[0].edges.every((e) => e.cyclic === true)).toBe(true);
   });
+
+  it("parse stays quick for a service with thousands of domains that call each other (#3655)", () => {
+    // The ends of the edges are settled during the parse. A set of siblings built
+    // for every domain took time with the square of their number, 17 s here.
+    const n = 10000;
+    let src = "system S {\n  service W {\n";
+    for (let i = 0; i < n; i++) src += `    domain d${i} { -> d${(i + 1) % n} }\n`;
+    src += "  }\n}\n";
+    const [service] = Parser.parse(src).value.systems[0].children;
+    const ends = service.children.map((d) => d.edges[0].target?.join("."));
+    expect(ends).toEqual(service.children.map((_, i) => `S.W.d${(i + 1) % n}`));
+  });
 });
 
 describe("a cycle split across files is marked on the merged model (#2791, TPL-2221)", () => {

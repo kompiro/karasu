@@ -40,7 +40,7 @@ export function readEdgeTarget(
   edge: Pick<KrsEdge, "from" | "to" | "toPath">,
 ): EdgeTargetReading {
   const peers = index.peers(container);
-  const isOwn = container.children.some((c) => c.id === edge.from);
+  const isOwn = index.childIds(container).has(edge.from);
   const readings = targetReadings(edge).map((ref) => resolveEdgeEndpoint(index, container, ref));
   for (const resolution of readings) {
     const spelled = { from: edge.from, to: edge.to, toPath: resolution.ref };

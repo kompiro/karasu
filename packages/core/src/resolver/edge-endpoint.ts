@@ -66,6 +66,9 @@ function edgeTargetRef(edge: Pick<KrsEdge, "to" | "toPath">): NodeIdPath {
   return edge.toPath ?? edgeEndpointRef(edge.to);
 }
 
+/** A set that is only asked whether it holds a key. */
+type KeySet = Pick<ReadonlySet<string>, "has">;
+
 /** Pre-computed scope sets and path lookups for one merged {@link KrsFile}. */
 export interface EdgeEndpointIndex {
   /** Every declared node keyed by bare id, each entry carrying its full path. */
@@ -73,7 +76,9 @@ export interface EdgeEndpointIndex {
   /** Node instance -> its full path. */
   pathOf(node: KrsNode): NodeIdPath;
   /** ADR-2075's `peers(C)`, as full-path identity keys. */
-  peers(container: KrsNode): ReadonlySet<string>;
+  peers(container: KrsNode): KeySet;
+  /** The ids of the block's own children. */
+  childIds(container: KrsNode): KeySet;
   /**
    * Whether a node is declared at this exact path *inside* a top-level
    * `system` — the ghost renderer's pool, expressed as the set it actually is.
@@ -95,9 +100,9 @@ export interface EdgeEndpointIndex {
 }
 
 /**
- * Build the scope index for a merged file. One walk; the peer sets are
- * memoized per container because the detectors ask for the same container once
- * per endpoint.
+ * Build the scope index for a merged file. One walk; the peer sets and
+ * the child ids are memoized per container because the callers ask for the same
+ * container once per endpoint.
  */
 export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
   const declared = collectDeclaredNodePaths(file);
@@ -150,41 +155,44 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
   const orphanPeerIds = new Set(unassignedChildren.map((c) => c.id));
   const orphanPeerKeys = unassignedChildren.map((c) => nodePathIdentityKey([c.id]));
 
-  const keyOf = (node: KrsNode): string => nodePathIdentityKey(pathOf.get(node) ?? [node.id]);
   const childKeys = (parent: KrsNode): string[] => {
     const base = pathOf.get(parent) ?? [parent.id];
     return parent.children.map((c) => nodePathIdentityKey([...base, c.id]));
   };
-
-  const peersCache = new Map<KrsNode, Set<string>>();
-  const peers = (container: KrsNode): Set<string> => {
-    const cached = peersCache.get(container);
-    if (cached) return cached;
-    let result: Set<string>;
-    if (container.kind === "system") {
-      result = new Set([...childKeys(container), ...orphanDomainKeys]);
-    } else {
-      const parent = parentOf.get(container);
-      if (parent) {
-        // The container's own id is the self-anchored source of every edge the
-        // parser accepts inside a service / domain / entity block.
-        result = new Set([keyOf(container), ...childKeys(parent)]);
-      } else {
-        // A parentless block the wrap itself skips (a top-level `client`) is
-        // drawn on no frame at all, so it has no peers to draw an edge to.
-        result = orphanPeerIds.has(container.id)
-          ? new Set([keyOf(container), ...orphanPeerKeys])
-          : new Set([keyOf(container)]);
-      }
-    }
-    peersCache.set(container, result);
-    return result;
+  const memoized = <T>(derive: (node: KrsNode) => T): ((node: KrsNode) => T) => {
+    const cache = new Map<KrsNode, T>();
+    return (node) => {
+      if (!cache.has(node)) cache.set(node, derive(node));
+      return cache.get(node)!;
+    };
   };
+
+  // One set per parent, shared by its children: a set per child grows with the
+  // square of their number, and the parser reads this for every edge.
+  const siblingKeys = memoized((parent) => new Set(childKeys(parent)));
+  const orphanPeers = new Set(orphanPeerKeys);
+  const noPeers: ReadonlySet<string> = new Set();
+  const peers = memoized((container): KeySet => {
+    if (container.kind === "system") {
+      return new Set([...childKeys(container), ...orphanDomainKeys]);
+    }
+    const parent = parentOf.get(container);
+    // A parentless block the wrap itself skips (a top-level `client`) is drawn on
+    // no frame at all, so it has no peers to draw an edge to.
+    const orphans = orphanPeerIds.has(container.id) ? orphanPeers : noPeers;
+    const siblings = parent ? siblingKeys(parent) : orphans;
+    // The container's own id is the self-anchored source of every edge the parser
+    // accepts inside a service / domain / entity block.
+    const own = nodePathIdentityKey(pathOf.get(container) ?? [container.id]);
+    return { has: (key) => key === own || siblings.has(key) };
+  });
+  const childIds = memoized((container) => new Set(container.children.map((c) => c.id)));
 
   return {
     declared,
     pathOf: (node) => pathOf.get(node) ?? [node.id],
     peers,
+    childIds,
     isInsideSystem: (path) => insideSystem.has(nodePathIdentityKey(path)),
     parentOf: (node) => parentOf.get(node),
     ownerOf: ({ path }) => {

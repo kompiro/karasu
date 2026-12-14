@@ -614,7 +614,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   withTarget: "re-targets one authored edge to the node it names; every field but the path is kept",
   canvasSpelling: "withTarget for an authored edge to a peer; the edge as it is for any other",
   derivedEdge: "the edge its caller derives, without the node the model edge was settled on",
-  ownChildEnd: "answers which child an edge ends on; makes no edge",
+  ownChildEnds: "answers which child an edge ends on; makes no edge",
   peerEdge: "withTarget for an authored edge between two peers; nothing for any other edge",
   collectAnchoredPeerEdges:
     "returns the authored edges whose endpoints are peers; one that spells its target as a path " +

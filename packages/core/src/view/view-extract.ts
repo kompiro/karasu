@@ -6,7 +6,7 @@ import {
   containerCanvasEdges,
   nodeId,
   withChildAnchoredEdges,
-  ownChildEnd,
+  ownChildEnds,
   peerEdge,
 } from "./anchored-edges.js";
 import {
@@ -192,9 +192,9 @@ function edgesPastPeers(system: KrsNode): KrsEdge[] {
       return card.edges.filter((e) => peerEdge(e, [...systemPath, card.id], childIds));
     }),
   );
+  const ownEnd = ownChildEnds(system, [system.id]);
   return withChildAnchoredEdges(system).filter(
-    (e) =>
-      e.target && e.target.length > 1 && !ownChildEnd(e, system, [system.id]) && !ofCards.has(e),
+    (e) => e.target && e.target.length > 1 && !ownEnd(e) && !ofCards.has(e),
   );
 }
 
