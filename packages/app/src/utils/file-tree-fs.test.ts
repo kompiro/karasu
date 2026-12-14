@@ -103,6 +103,17 @@ describe("copyForRename", () => {
     expect(await fs.exists(to)).toBe(true);
   });
 
+  it("does not bring back a file deleted meanwhile", async () => {
+    const fs = new ObservableFileSystemProvider(await setupFs());
+    await copyForRename(fs, "/project/sub", "/project/lib", "directory", async () => {
+      await fs.delete("/project/sub/b.krs");
+      return null;
+    });
+
+    expect(await fs.exists("/project/lib")).toBe(true);
+    expect(await fs.exists("/project/lib/b.krs")).toBe(false);
+  });
+
   it("copies again what was saved meanwhile, but not over what the editor saved", async () => {
     const fs = new ObservableFileSystemProvider(await setupFs());
     await fs.writeFile("/project/sub/open.krs", "old");

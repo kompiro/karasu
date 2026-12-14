@@ -232,6 +232,24 @@ describe("FileTree inline input with a name that exists (AT-0005 AC-8)", () => {
     },
   );
 
+  it("shows what a failed operation left behind, as it takes the name", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    const { props } = renderTree(fs);
+    await screen.findByText("existing.krs");
+    const write = fs.writeFile.bind(fs);
+    vi.spyOn(fs, "writeFile").mockImplementationOnce(async (path) => {
+      await write(path, "");
+      throw new Error("store failed");
+    });
+    vi.spyOn(fs, "delete").mockRejectedValueOnce(new Error("store failed"));
+    await user.click(screen.getByText("+File"));
+    await user.type(inlineInput(), "fresh{Enter}");
+
+    await screen.findByText("fresh.krs");
+    expect(props.reportError).toHaveBeenCalledTimes(1);
+  });
+
   it("reports a failed rename and a failed delete, and keeps the file", async () => {
     const user = userEvent.setup();
     const fs = await seedFs();
@@ -259,7 +277,6 @@ describe("FileTree inline input with a name that exists (AT-0005 AC-8)", () => {
     );
     expect(await fs.exists("/project/existing.krs")).toBe(true);
     expect(props.onFileRenamed).not.toHaveBeenCalled();
-    expect(props.onFileDeleted).not.toHaveBeenCalled();
   });
 
   it("leaves the next input open when the release comes after it opened", async () => {
@@ -500,6 +517,41 @@ describe("FileTree keeps its folders open (AT-0005 AC-10)", () => {
     await act(async () => finish());
     await settle();
     expect(names()).toEqual(["other.krs"]);
+  });
+
+  // The old names are in the tree until it is read again.
+  it.each([
+    { op: "Rename", opens: "/project/lib/inner.krs" },
+    { op: "Delete", opens: null },
+  ])("and opens no file on a path that a $op is removing", async ({ op, opens }) => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    const { props } = renderTree(fs);
+    await expandSubDir();
+    const remove = fs.delete.bind(fs);
+    let finish = (): void => {};
+    vi.spyOn(fs, "delete").mockImplementationOnce(async (path) => {
+      await new Promise<void>((resolve) => (finish = resolve));
+      return remove(path);
+    });
+    fireEvent.contextMenu(screen.getByText("sub"));
+    await user.click(screen.getByText(op));
+    if (op === "Rename") {
+      await user.clear(inlineInput());
+      // Esc closes the input, which stands in for the folder; the rename goes on.
+      await user.type(inlineInput(), "lib{Enter}{Escape}");
+    }
+    await waitFor(() => expect(fs.delete).toHaveBeenCalled());
+
+    await user.click(screen.getByText("inner.krs"));
+    expect(vi.mocked(props.onSelectFile).mock.calls).toEqual(opens ? [[opens]] : []);
+    await user.click(screen.getByText("existing.krs"));
+    expect(props.onSelectFile).toHaveBeenLastCalledWith("/project/existing.krs");
+
+    await act(async () => finish());
+    await settle();
+    expect(names()).toEqual(opens ? ["existing.krs", "lib", "inner.krs"] : ["existing.krs"]);
   });
 
   it("until the project is switched, which starts with every folder closed", async () => {

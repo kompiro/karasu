@@ -145,8 +145,25 @@ export function FileTree({
     [reload, updateExpanded],
   );
 
+  // Paths on their way out, with the new path of a renamed one. The tree shows
+  // them until it is read again, and a file opened there would be left on a path
+  // that goes away: it opens on its new path, or not at all.
+  const leavingRef = useRef(new Map<string, string | null>());
+  const handleSelectFile = useCallback(
+    (path: string) => {
+      for (const [from, to] of leavingRef.current) {
+        if (!isAtOrBelow(path, from)) continue;
+        if (to !== null) onSelectFile(pathAfterMove(path, from, to));
+        return;
+      }
+      onSelectFile(path);
+    },
+    [onSelectFile],
+  );
+
   const handleFileRenamed = useCallback(
     (oldPath: string, newPath: string) => {
+      leavingRef.current.set(oldPath, newPath);
       updateExpanded((paths) => paths.map((path) => pathAfterMove(path, oldPath, newPath)));
       return onFileRenamed?.(oldPath, newPath);
     },
@@ -155,6 +172,7 @@ export function FileTree({
 
   const handleFileDeleted = useCallback(
     (path: string) => {
+      leavingRef.current.set(path, null);
       updateExpanded((paths) => paths.filter((open) => !isAtOrBelow(open, path)));
       onFileDeleted?.(path);
     },
@@ -206,7 +224,10 @@ export function FileTree({
       } catch (err) {
         const params = { name: initialValue ?? value.trim(), detail: errorDetail(err) };
         reportError(t(`fileTree.error.${mode}`, params));
+        // What a failed operation leaves behind takes its name, so it must show.
+        void reload();
       } finally {
+        if (targetPath) leavingRef.current.delete(targetPath);
         // Also when the store failed: a submitted input takes no other name, so
         // it would stay in the tree. The visitor may have closed it meanwhile,
         // or opened another one: that click blurs, and so submits, this one.
@@ -217,7 +238,7 @@ export function FileTree({
         });
       }
     },
-    [inlineInput, createFile, createDir, renameItem, reportError, t],
+    [inlineInput, createFile, createDir, renameItem, reload, reportError, t],
   );
 
   const handleMenuAction = useCallback(
@@ -247,10 +268,13 @@ export function FileTree({
           });
           break;
         case "delete":
-          deleteItem(node.path).catch((err: unknown) => {
-            const params = { name: node.name, detail: errorDetail(err) };
-            reportError(t("fileTree.error.delete", params));
-          });
+          deleteItem(node.path)
+            .catch((err: unknown) => {
+              const params = { name: node.name, detail: errorDetail(err) };
+              reportError(t("fileTree.error.delete", params));
+              void reload();
+            })
+            .finally(() => leavingRef.current.delete(node.path));
           break;
         case "compare-with-current":
           if (onCompareWithCurrent) onCompareWithCurrent(node.path);
@@ -269,6 +293,7 @@ export function FileTree({
       toggleDir,
       openInlineInput,
       deleteItem,
+      reload,
       reportError,
       t,
       onCompareWithCurrent,
@@ -308,7 +333,7 @@ export function FileTree({
       currentFilePath={currentFilePath}
       inlineInput={inlineInput}
       contextMenu={contextMenu}
-      onSelectFile={onSelectFile}
+      onSelectFile={handleSelectFile}
       onToggleDir={toggleDir}
       onContextMenu={handleContextMenu}
       onContentContextMenu={handleContentContextMenu}

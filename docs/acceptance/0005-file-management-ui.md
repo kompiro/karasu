@@ -171,7 +171,7 @@ FileTree コンポーネントにファイル管理機能を追加する。ヘ�
 
 > ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `Rename of a folder into itself is refused, and its open file follows a rename (AC-9 / AC-10)`
 
-> ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `when a file in them is saved` / `when a file is created, renamed or deleted in them` / `when one of them is renamed, under its new name` / `and forgets one that was deleted` / `keeps a name input open in them while a file is saved`
+> ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `when a file in them is saved` / `when a file is created, renamed or deleted in them` / `when one of them is renamed, under its new name` / `and forgets one that was deleted` / `and opens no file on a path that a $op is removing` / `keeps a name input open in them while a file is saved`
 
 - [x] 読み直しの途中で閉じたフォルダは、閉じたままになる
 
@@ -179,11 +179,11 @@ FileTree コンポーネントにファイル管理機能を追加する。ヘ�
 
 ### AC-11: ストアの失敗（[#4091](https://github.com/kompiro/karasu/issues/4091)）
 
-- [x] 作成・名前の変更・削除の途中でストアが失敗すると、何をできなかったかが画面上部のバナー（`⚠ Failed to create "<名前>": <原因>` など）に出る。入力欄は閉じる。作成と、名前の変更のコピーの途中での失敗では、その名前の作りかけを消すので、同じ名前でやり直せる（消すことにも失敗したときは残り、ツリーに出る）。コピーが終わったあとの失敗では、元のものと新しいものの両方が残る
+- [x] 作成・名前の変更・削除の途中でストアが失敗すると、何をできなかったかが画面上部のバナー（`⚠ Failed to create "<名前>": <原因>` など）に出る。入力欄は閉じる。作成と、名前の変更のコピーの途中での失敗では、その名前の作りかけを消すので、同じ名前でやり直せる（消すことにも失敗したときは残り、ツリーに出る）。コピーが終わったあとの失敗では、元のものと新しいものの両方が残る。削除に失敗すると、ファイルはツリーに残る（開いていたときはエディタが空になるので、選び直す）
 
 > ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `a store that fails says so, and keeps the name free for a retry (AC-11)`
 
-> ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `closes and reports it when the store fails at %s, and the next name still works` / `reports a failed rename and a failed delete, and keeps the file`
+> ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `closes and reports it when the store fails at %s, and the next name still works` / `reports a failed rename and a failed delete, and keeps the file` / `shows what a failed operation left behind, as it takes the name`
 
 > ✅ Automated — `packages/app/src/utils/file-tree-fs.test.ts` › `leaves %s, and nothing at %s, when the copy fails`
 

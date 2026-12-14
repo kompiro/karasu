@@ -1,7 +1,7 @@
 import { expect, test, type OpfsFixture } from "../fixtures/opfs.js";
 import { replaceEditorContent } from "../fixtures/editor.js";
 import { treeContextMenuAction, treeItem } from "../fixtures/file-tree.js";
-import { editorTextbox, pressChord } from "../fixtures/keyboard.js";
+import { editorTextbox, pressChord, typeAtEditorEnd } from "../fixtures/keyboard.js";
 
 /**
  * AT-0005: File management UI (FileTree CRUD).
@@ -370,10 +370,8 @@ test.describe("AT-0005 File management UI", () => {
     expect(await opfs.read("/projects/files/lib/a.krs")).toBe("// a");
 
     // The rename ends while the keys are still coming.
-    const textbox = editorTextbox(page);
-    await textbox.press("Control+End");
     const typed = " typed while the folder moves".repeat(2);
-    const typing = textbox.pressSequentially(typed, { delay: 30 });
+    const typing = typeAtEditorEnd(page, typed, 30);
     await expect(editor).toContainText("// a typed wh");
     await page.evaluate(() => (window as unknown as { releaseCopy: () => void }).releaseCopy());
     await typing;

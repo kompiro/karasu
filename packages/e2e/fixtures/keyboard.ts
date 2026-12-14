@@ -76,3 +76,18 @@ export async function focusEditor(page: Page): Promise<void> {
   await textbox.focus();
   await expect(textbox).toBeFocused();
 }
+
+/**
+ * Type `text` at the end of the editor one key at a time, `delay` ms apart, for
+ * a spec about what happens between the keys. Any other spec uses
+ * `replaceEditorContent`: Monaco completes brackets and quotes while typing.
+ */
+export async function typeAtEditorEnd(page: Page, text: string, delay: number): Promise<void> {
+  await focusEditor(page);
+  const textbox = editorTextbox(page);
+  await textbox.press("Control+End");
+  for (const key of text) {
+    await textbox.press(key === " " ? "Space" : key);
+    await page.waitForTimeout(delay);
+  }
+}

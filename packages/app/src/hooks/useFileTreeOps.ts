@@ -16,9 +16,9 @@ interface UseFileTreeOpsArgs {
   reload: () => Promise<void>;
   onFileCreated?: (path: string) => void;
   /**
-   * Called as soon as the item is gone from its path, before the tree is read
-   * again: until the open file has moved off that path, a keystroke saves to it
-   * and brings it back (#4082). The path may be a folder's.
+   * Called right before the item is removed: while the editor is on that path, a
+   * keystroke saves to it and can bring it back (#4082). The path may be a
+   * folder's.
    */
   onFileDeleted?: (path: string) => void;
   /**
@@ -167,9 +167,9 @@ export function useFileTreeOps({
   const deleteItem = useCallback(
     async (path: string) => {
       if (!confirm(`Delete "${path.split("/").pop()}"?`)) return;
+      onFileDeleted?.(path);
       await settleSaves?.();
       await fs.delete(path);
-      onFileDeleted?.(path);
       await reload();
     },
     [fs, reload, onFileDeleted, settleSaves, confirm],

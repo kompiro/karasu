@@ -20,6 +20,7 @@ function setup(args: {
   onFileDeleted?: (p: string) => void;
   onFileRenamed?: FileRenamedHandler;
   onFileRenameStart?: () => void;
+  settleSaves?: () => Promise<void>;
   confirm?: (msg: string) => boolean;
 }) {
   const reload = args.reload ?? vi.fn<() => Promise<void>>(async () => {});
@@ -32,6 +33,7 @@ function setup(args: {
       onFileDeleted: args.onFileDeleted,
       onFileRenamed: args.onFileRenamed,
       onFileRenameStart: args.onFileRenameStart,
+      settleSaves: args.settleSaves,
       confirm,
     }),
   );
@@ -263,6 +265,22 @@ describe("useFileTreeOps order of the callback and the reload", () => {
       expect(order).toEqual(["callback", "reload"]);
     },
   );
+
+  // A key pressed while a large folder is being removed would save to it.
+  it("deletes once the caller has left the path and its saves have ended", async () => {
+    const fs = await setupFs();
+    const order: string[] = [];
+    const { result } = setup({
+      fs,
+      onFileDeleted: () => order.push("left"),
+      settleSaves: async () => void order.push("settled"),
+    });
+    vi.spyOn(fs, "delete").mockImplementation(async () => void order.push("removed"));
+
+    await result.current.deleteItem("/project/existing.krs");
+
+    expect(order).toEqual(["left", "settled", "removed"]);
+  });
 
   it("removes the old path once the caller has moved, and then starts the next rename", async () => {
     const fs = await setupFs();

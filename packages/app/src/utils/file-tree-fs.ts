@@ -74,7 +74,8 @@ export async function copyDirRecursive(
  * meanwhile is copied once more, after `moveEditor`: it moves the editor to
  * `to`, so that no further save below `from` begins, and waits for those under
  * way. It resolves to the path below `to` it has saved itself, if any, which is
- * newer than what is below `from`.
+ * newer than what is below `from`. A file deleted below `from` is deleted below
+ * `to` as well.
  *
  * Leaves nothing at `to` when the copy fails, so that the same name can be tried
  * again. `to` must not exist.
@@ -87,9 +88,11 @@ export async function copyForRename(
   moveEditor: () => Promise<string | null>,
 ): Promise<void> {
   const saved = new Set<string>();
+  const deleted = new Set<string>();
   const watching = fs.watch?.(from, ({ type, path }) => {
-    if (type === "delete") saved.delete(path);
-    else saved.add(path);
+    const [now, before] = type === "delete" ? [deleted, saved] : [saved, deleted];
+    before.delete(path);
+    now.add(path);
   });
   const copyFile = async (path: string) =>
     fs.writeFile(pathAfterMove(path, from, to), await fs.readFile(path));
@@ -101,6 +104,10 @@ export async function copyForRename(
       throw err;
     }
     const savedByEditor = await moveEditor();
+    for (const path of deleted) {
+      const copied = pathAfterMove(path, from, to);
+      if (await fs.exists(copied)) await fs.delete(copied);
+    }
     for (const path of saved) {
       if (pathAfterMove(path, from, to) !== savedByEditor) await copyFile(path);
     }

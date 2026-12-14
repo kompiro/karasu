@@ -73,7 +73,8 @@ export function useOpenFileTracking({
 
   const handleFileDeleted = useCallback(
     (path: string) => {
-      dispatch({ type: "FILE_OR_FOLDER_DELETED", path });
+      // Committed at once: no key pressed from here on saves below `path`.
+      flushSync(() => dispatch({ type: "FILE_OR_FOLDER_DELETED", path }));
       followFileChange(path, null);
     },
     [dispatch, followFileChange],
