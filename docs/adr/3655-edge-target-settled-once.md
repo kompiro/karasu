@@ -7,8 +7,8 @@ topic: edges
 authors: [kompiro]
 refines:
   - ADR-2088
-related_to:
   - ADR-2223
+related_to:
   - ADR-2501
   - ADR-1381
   - ADR-1755
@@ -37,7 +37,8 @@ assumptions:
 - **関連**:
   - Issue [#3655](https://github.com/kompiro/karasu/issues/3655)・[#4036](https://github.com/kompiro/karasu/issues/4036)・[#4038](https://github.com/kompiro/karasu/issues/4038)、実装 PR [#4067](https://github.com/kompiro/karasu/pull/4067)
   - [ADR-2088](2088-node-reference-path-notation.md)（ノード参照の path 記法。**accepted のまま、診断の対象外にする範囲と、修飾した宛先が届く範囲だけを本 ADR が改める**）
-  - [ADR-2223](2223-service-anchored-edge-renders-on-parent-canvas.md)（ブロックの中に書いたエッジを親のビューに描く）、[ADR-2501](2501-errored-edge-declaration-renders-nowhere.md)（起点の違うエッジは描かない）
+  - [ADR-2223](2223-service-anchored-edge-renders-on-parent-canvas.md)（ブロックの中に書いたエッジを親のビューに描く。**accepted のまま、描くエッジを同じものと見なす条件に、決定 7 でラベルを足す**）
+  - [ADR-2501](2501-errored-edge-declaration-renders-nowhere.md)（起点の違うエッジは描かない）
   - [ADR-1381](1381-multi-file-import-semantics.md)（複数ファイルの merge）、[ADR-1755](1755-edge-from-to-selectors.md)（`edge[to=<id>]`）、[ADR-1096](1096-edge-id-selector.md)（`edge#<id>`）
   - 関連 TPL: [TPL-2075](../test-perspectives/TPL-2075-parsed-construct-renders-or-warns.md)、[TPL-2577](../test-perspectives/TPL-2577-endpoint-reach-is-one-rule-for-bare-and-qualified.md)
   - spec: [`docs/spec/syntax.md` § Endpoint scope](../spec/syntax.md#endpoint-scope)
@@ -55,25 +56,35 @@ ADR-2088 は、次の 2 つを `edge-endpoint-not-at-scope` の対象外にし�
 - `entity` ブロックの中の修飾した関連。宛先が `entity` でないものや、別の `system` にあるものは描かれない
 - `domain` から `domain` への bare なエッジ。`service` の外にある `domain` が端になるものなどは描かれない
 
-実装の初めの版は、ビュー・診断・import・書き出しのそれぞれが、書かれた綴りから宛先を読んでいた。レビューを重ねるたびに、綴りの 1 つを読み落としている箇所が新しく見つかった。kompiro が全体の見直しを求め、宛先を 1 か所で決める作りに改めた（[回答](https://github.com/kompiro/karasu/pull/4067#issuecomment-7696300757)）。
+実装の初めの版は、ビュー・診断・import・書き出しのそれぞれが、書かれた綴りから宛先を読んでいた。レビューを重ねるたびに、綴りの 1 つを読み落としている箇所が新しく見つかった。kompiro が[全体の見直しを求め](https://github.com/kompiro/karasu/pull/4067#issuecomment-7674908377)、宛先を 1 か所で決める作りに改めた（[回答](https://github.com/kompiro/karasu/pull/4067#issuecomment-7696300757)）。
 
 ## 決定
 
 **エッジがどのノードで終わるかは、モデルを作るときに 1 回だけ決めて `KrsEdge.target` に書く。宛先が存在するエッジは、どのブロックに書いても、宛先をどう綴っても、どれかのビューに描くか報告するかのどちらかにする。**
 
-1. **宛先は `settleEdgeTargets` が決める。** ファイルを parse した後と、import でファイルを merge した後に、宛先のノードの full path を `KrsEdge.target` に書く。どのビューも描かないエッジには書かない。ビュー・診断・書き出しは `target` を読み、`to` を参照として読み直さない。`to` と `toPath` は著者が書いたまま残し、`karasu fmt` とメッセージが使う
-2. **ADR-2088 の対象外を、実際に描くエッジだけに狭める。** `entity` ブロックの中の修飾した関連は、同じ `system` の `entity` を指すものだけを描く。`domain` から `domain` へのエッジは、両端が同じ `system` の `service` の中にあるもの（`system` の外では、`service` どうしの中にあるもの）を描き、宛先は bare id でも full path でもよい。隣に並ぶノードへのエッジは、これまでどおり描く。それ以外は `edge-endpoint-not-at-scope` で報告する
-3. **修飾した宛先は、full path であることに加えて、書く場所も問う。** ADR-2088 の決定 5 は full path であることだけを求めていた。隣に並ぶノードと 2 のエッジのほかに full path で指せるのは、`system` ブロック、その直下のブロック、`client` 以外のトップレベルのブロックに書いたエッジだけとする。それより深いブロックから別の `system` を指すエッジは描かずに報告し、ヒントで、外側の `service` に書くよう勧める
+1. **宛先は `settleEdgeTargets` が決める。** ファイルを parse した後と、import でファイルを merge した後に、宛先のノードの full path を `KrsEdge.target` に書く。宛先が、そのブロックから届く範囲に無ければ書かない。起点が正しいかは見ないので、`target` があることは、エッジが描かれることを意味しない。ビューと書き出しは `target` を比べ、`to` を参照として読み直さない。届かない宛先を扱う診断のように綴りを読む必要があるところも、`edge-target.ts` の同じ関数を使う。`to` と `toPath` は著者が書いたまま残し、`karasu fmt` とメッセージが使う
+2. **ADR-2088 の対象外を、実際に描くエッジだけに狭める。** 隣に並ぶノードへのエッジは、これまでどおり描く。それより遠いノードには、次の 2 つと、決定 3 の full path が届く。どれにも当たらなければ `edge-endpoint-not-at-scope` で報告する
+   - `domain` から `domain` へのエッジ。両端が同じ `system` の `service` の中にあれば描き、宛先は bare id でも full path でもよい。どの `system` にも入っていない `service` どうしでも描くが、宛先は bare id に限る。同じ id の `domain` が 2 つの `service` にあるとき、bare id は隣に並ぶほうを指す
+   - `entity` ブロックの中の、`DomainId.EntityId` のように修飾した関連。同じ `system` の `entity` か、どちらも `system` の外にある `entity` を指すものだけを描く
+3. **full path で遠くのノードを指せるブロックを限る。** ADR-2088 の決定 5 は、修飾した宛先に full path であることだけを求めていた。これに、エッジを書く場所の条件を足す。決定 2 のエッジを別にすると、別の `system` や、隣の `service` の中を full path で指せるのは `system` ブロック、その直下のブロック、`client` 以外のトップレベルのブロックに書いたエッジだけである。たとえば `domain` の中から別の `system` を指すエッジは描かずに報告し、ヒントで、外側の `service` に書くよう勧める
 4. **何も指していない宛先は、どのブロックでも報告する。** bare は `unresolved-edge-endpoint`、dotted は `cross-system-ref-unresolved`。先頭が `[external]` の子である path も例外にしない。`cross-system-ref-unresolved` は LSP では出さない。LSP は 1 ファイルだけを見るので、宛先が import の先にあることを知らない
 5. **`<->` と `<-->` は `two-way-edge`（KRS117）の error にする。** エッジは 1 方向だけを指す。両方向なら両端から 1 本ずつ書き、`entity` の関連なら参照を持つ側から 1 本書く（[ADR-1870](1870-domain-entity-modeling.md)）。`karasu fmt` は、error のあるほかのファイルと同じく書き換えを断る
-6. **スタイルは、起点の隣に並ぶ宛先をそのノード自身の id で指す。** `Api -> Shop.Web` にも `edge[to=Web]` と `edge#Api->Web` が当たる。`system` が複数あるモデルで当たっていた `edge[to="Shop.Web"]` は当たらなくなる。隣に並ばない宛先は、書いた path のまま指す（`edge[to="Erp.Led"]`）
-7. **`service` や `domain` の中に書いたエッジは、同じ 2 つのノードの間でも、矢印かラベルが違えば別のエッジとして描く。** ADR-2223 の実装は矢印の違いだけを見ていて、ラベルの違う 2 本目を報告なしに落としていた。merge が使う「完全な重複」の規則（[syntax.md § Multi-file import semantics](../spec/syntax.md#multi-file-import-semantics)）に揃え、矢印もラベルも同じときだけ 1 本にする。ラベルの無い `A -> B` とラベルのある `A -> B` は 2 本になる
+6. **スタイルは、宛先を、そのエッジを描くビューにあるノード自身の id で指す。** 隣に並ぶノードと、同じ `system` の別の `service` にある `domain` がこれに当たる。`Api -> Shop.Web` にも `edge[to=Web]` と `edge#Api->Web` が当たる。`system` が複数あるモデルで当たっていた `edge[to="Shop.Web"]` は当たらなくなる。ほかの `system` を指す path や、`service` の中まで指す path は、書いたまま指す（`edge[to="Erp.Led"]`、`edge[to="Shop.Web.Catalog"]`）
+7. **`service` や `domain` の中に書いた、隣に並ぶノードへのエッジは、矢印かラベルが違えば別のエッジとして描く。** ADR-2223 は描くエッジを両端と矢印で見分けると決めていたので、ラベルの違う 2 本目が報告なしに消えていた。merge が使う「完全な重複」の規則（[syntax.md § Multi-file import semantics](../spec/syntax.md#multi-file-import-semantics)）に揃え、両端・矢印・ラベルがすべて同じときだけ 1 本にする。ラベルの無い `A -> B` とラベルのある `A -> B` は 2 本になる
 
-決定の 2 と 5 は [2026-12-13](https://github.com/kompiro/karasu/pull/4067#issuecomment-7665159884)、1 は [宛先を 1 か所で決める回答](https://github.com/kompiro/karasu/pull/4067#issuecomment-7696300757)、6 は [3 回目の検証](https://github.com/kompiro/karasu/pull/4067#issuecomment-7699323622)、7 は [最後の検証](https://github.com/kompiro/karasu/pull/4067#issuecomment-7701949446) で kompiro が確かめた。
+それぞれの決定は、kompiro が PR で確かめた。
+
+| 決定 | 回答 |
+| --- | --- |
+| 1 | [宛先を 1 か所で決める](https://github.com/kompiro/karasu/pull/4067#issuecomment-7696300757) |
+| 2・3・5 | [最初の 3 つの問い](https://github.com/kompiro/karasu/pull/4067#issuecomment-7665159884) |
+| 2 の「隣に並ぶほうを指す」、4 の `[external]` と LSP | [2 回目の検証](https://github.com/kompiro/karasu/pull/4067#issuecomment-7674908377) |
+| 6 | [3 回目の検証](https://github.com/kompiro/karasu/pull/4067#issuecomment-7699323622) |
+| 7 | [最後の検証](https://github.com/kompiro/karasu/pull/4067#issuecomment-7701949446) |
 
 ## 理由
 
-- **綴りごとの読み落としが構造として起きにくくなる。** 宛先を綴りから読む場所が 1 つなら、新しいビューや診断は `target` を比べるだけで済む。作り直しの途中で、deploy ビューが `A -> Shop.B` の矢印を描かないことと、`handles` の検査が同じ綴りを数えないことも見つかり、どちらもこの作りで直った
+- **綴りごとの読み落としが構造として起きにくくなる。** 宛先を綴りから読む規則が 1 つのモジュールにあれば、新しいビューは `target` を比べるだけで済む。作り直しの途中で、deploy ビューが `A -> Shop.B` の矢印を描かないことと、`handles` の検査が同じ綴りを数えないことも見つかり、どちらもこの作りで直った
 - **「描く」と「報告する」を 1 つの規則から導ける。** `drawsEdgeTarget` がビューごとの届く範囲を 1 つの関数で述べ、`edge-target-render-or-warn.test.ts` が、ブロックの種類と宛先の組ごとにビューの結果と突き合わせる。ADR-2088 の対象外は「描かれるはず」という仮定で、突き合わせる相手が無かった
 - **報告は、直し方を 1 つ示せる。** 綴りを直す、別のブロックに書く、別のブロックどうしをつなぐ、のどれで描かれるかをモデルから選び、`params.fix` に入れる
 - **スタイルの指し方が、モデルの綴りに左右されない。** `edge[to=<id>]` の `<id>` はノードの id である（ADR-1755）。bare id と full path は同じエッジなので、同じセレクタが当たる
@@ -82,7 +93,7 @@ ADR-2088 は、次の 2 つを `edge-endpoint-not-at-scope` の対象外にし�
 
 - これまで黙って消えていたエッジに、新しく warning が出る。`<->` を書いたファイルは error になる
 - `edge[to="Shop.Web"]` が当たらなくなっても、それを知らせる診断は無い。書き換え先は changeset と `docs/spec/style.md` に書いた
-- モデルを作るたびに宛先を決める処理が走る。兄弟を集合で引くので、かかる時間はノードとエッジの数に比例する
+- モデルを作るたびに宛先を決める処理が走る。兄弟を集合で引くので、かかる時間は、ふつうのモデルではノードとエッジの数に比例する。同じ id のノードを数千個持つモデルでは、それより速く増える（4,000 個で約 1 秒）
 
 ## 却下した案
 
@@ -95,6 +106,6 @@ ADR-2088 は、次の 2 つを `edge-endpoint-not-at-scope` の対象外にし�
 ## 残した例外
 
 - **`system` ブロックからトップレベルの `domain` へのエッジ**は、draw.io の書き出しだけが描き、報告もしない。spec に例外として書いた。#4051 は対応しないと決めて閉じた
-- **`database` の中の `table` どうしのような、ブロック自身のビューが描くエッジ**は、描かれるのに報告もされる（[#4050](https://github.com/kompiro/karasu/issues/4050)）
+- **`database` ブロックに書いた `table` どうしのエッジのような、ブロック自身のビューが描くエッジ**は、描かれるのに報告もされる（[#4050](https://github.com/kompiro/karasu/issues/4050)）
 - **起点を引用した path で書いたエッジ**（`"Shop.Api" -> Web`）は、描かれず報告もされない（[#4062](https://github.com/kompiro/karasu/issues/4062)）
 - **自分自身へのエッジ**は描かれるが、カードの裏に隠れる（[#4098](https://github.com/kompiro/karasu/issues/4098)）
