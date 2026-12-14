@@ -48,8 +48,9 @@ type: product
 - [x] AT-J: 打鍵の途中の保存が後から届いても、エディタは古い内容に戻らない。外からの書き込みを読んでいるあいだの打鍵も消えない（[#1535](https://github.com/kompiro/karasu/issues/1535)、[#4059](https://github.com/kompiro/karasu/issues/4059)）
   > ✅ Automated — `packages/app/src/hooks/useEditorDocument.test.ts` › `never goes back to an older keystroke while its saves commit` / `keeps a keystroke that comes while an outside write is being read`
 
-- [x] AT-K: 保存が失敗しても、打った文字はエディタに残り、次の打鍵で保存される。別のファイルを開いている途中に前のファイルへの書き込みや打鍵が届いても、新しく開いたファイルの内容は変わらない
-  > ✅ Automated — `packages/app/src/hooks/useEditorDocument.test.ts` › `keeps what was typed when its save fails` / `while the next file opens › does not show an outside write to the file that was open` / `while the next file opens › saves a last keystroke to the file it was typed in, and shows the next one` / `while the next file opens › shows an outside write to the next file while the last one's save fails`
+- [x] AT-K: 保存が失敗しても、打った文字はエディタに残り、次の打鍵で保存される。別のファイルを開いている途中に前のファイルへの書き込みや打鍵が届いても、新しく開いたファイルの内容は変わらない。新しく開いたファイルへの外からの書き込みは、開いている途中のものも、前のファイルの保存が失敗したときも、前のファイルへの書き込みと同じ内容でも、反映される
+  > ✅ Automated — `packages/app/src/hooks/useEditorDocument.test.ts` › `keeps what was typed when its save fails` / `while the next file opens › does not show an outside write to the file that was open` / `while the next file opens › saves a last keystroke to the file it was typed in, and shows the next one` / `while the next file opens › shows an outside write to the next file while the last one's save fails` / `while the next file opens › shows an outside write that repeats one to the last file`
+  > ✅ Automated — `packages/app/src/hooks/useFileSelection.test.ts` › `shows an outside write asked for while the file is being read`
   > ✅ Automated — `packages/app/src/state/app-reducer.test.ts` › `UPDATE_FILE_CONTENT (#4057) › leaves the open file alone when the content is for another one`
 
 ## 補足

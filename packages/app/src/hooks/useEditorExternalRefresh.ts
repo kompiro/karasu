@@ -65,11 +65,19 @@ export function useEditorExternalRefresh({
   // content with the subscription to the last one still on, or have the ref it
   // wrote put back to the content of the commit before.
   //
-  // The path is in it because the next file can have the same content.
-  const latestRef = useRef({ path: currentFilePath, fileContent, dispatch, onRefresh });
+  // The path is in it because the next file can have the same content, and the
+  // edit count because an edit not rendered yet is not in `fileContent`.
+  const latestRef = useRef({
+    path: currentFilePath,
+    fileContent,
+    editCount: undefined as number | undefined,
+    dispatch,
+    onRefresh,
+  });
   useLayoutEffect(() => {
-    latestRef.current = { path: currentFilePath, fileContent, dispatch, onRefresh };
-  }, [currentFilePath, fileContent, dispatch, onRefresh]);
+    const editCount = editCountsRef?.current.get(currentFilePath ?? "");
+    latestRef.current = { path: currentFilePath, fileContent, editCount, dispatch, onRefresh };
+  }, [currentFilePath, fileContent, editCountsRef, dispatch, onRefresh]);
 
   useLayoutEffect(() => {
     if (!currentFilePath || !fs.watch) return;
@@ -93,8 +101,8 @@ export function useEditorExternalRefresh({
         }
         if (cancelled || editCountsRef?.current.get(currentFilePath) !== editCount) return;
         const latest = latestRef.current;
-        if (fresh === latest.fileContent) return;
-        latestRef.current = { ...latest, fileContent: fresh };
+        if (fresh === latest.fileContent && latest.editCount === editCount) return;
+        latestRef.current = { ...latest, fileContent: fresh, editCount };
         latest.dispatch({ type: "UPDATE_FILE_CONTENT", path: latest.path, content: fresh });
         latest.onRefresh?.();
       })();

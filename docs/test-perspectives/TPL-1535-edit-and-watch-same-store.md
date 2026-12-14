@@ -64,7 +64,7 @@ watch + write するストア / 非同期選択を実装・修正するとき:
 
 ## 既知の対処パターン
 
-- 同じファイルへの write と読み取りを、`ObservableFileSystemProvider` のパスごとの `SerialQueue`（`packages/app/src/fs/serial-queue.ts`、TPL-1530 と共用）1 本で直列化する → ディスクは最新値で終わり、読み取りは先に頼んだ write の結果を返す。エディタの側に別の待ち行列を置かない（#4057）
+- 同じファイルへの write と読み取りを、`ObservableFileSystemProvider` のパスごとの `SerialQueue`（`packages/app/src/fs/serial-queue.ts`、TPL-1530 と共用）1 本で直列化する → ディスクは最新値で終わり、読み取りは先に頼んだ write の結果を返す。読み取りの途中に頼んだ write は、読み取りを待つ。エディタの側に別の待ち行列を置かない（#4057）
 - 自己エコーは、内容の記録ではなく順序で見分ける（`useEditorExternalRefresh`、#4059）。通知を受けた読み取りは待ち行列に並ぶので、先に頼んだ write のうち最後のものの結果を返す。それが自分の write なら buffer と一致し、中間の打鍵の通知でも同じになる。読み取りを頼んだ後に編集があれば（`editCountsRef`。ファイルごとに数える）、その編集のほうが新しいので読み取りを捨て、その編集の通知に任せる。保存が失敗したときも数を進める。ディスクは 1 つ前の保存のままなので、読み取った内容で打った文字を戻さないため
 - buffer の更新は、どのファイルの内容かを持たせる（`UPDATE_FILE_CONTENT` の `path`）。ファイルを選んでから画面に出るまでの間に届いた前のファイルの内容は、reducer が捨てる
 - 非同期選択は `const seq = ++latest.current; … if (seq !== latest.current) return;` で最新のみ反映（`useFileSelection`）
@@ -80,7 +80,7 @@ watch + write するストア / 非同期選択を実装・修正するとき:
 ## 関連テスト
 
 - `packages/app/src/hooks/useEditorExternalRefresh.test.ts`（中間自己 write の抑止 / 外部 write は反映 / `drops a read that an edit has overtaken` / `still refreshes when the app renders while the write is being read`）
-- `packages/app/src/hooks/useEditorDocument.test.ts`（`the buffer follows the disk (#4059, TPL-1535)`: 読み書きの遅い fs で、エディタが少し前に書いた内容を外から書いても反映し、打鍵の途中の内容には戻らない / `keeps what was typed when its save fails` / `while the next file opens`: 切り替えの途中に届いた前のファイルの内容を、次のファイルに出さない）
+- `packages/app/src/hooks/useEditorDocument.test.ts`（`the buffer follows the disk (#4059, TPL-1535)`: 読み書きの遅い fs で、エディタが少し前に書いた内容を外から書いても反映し、打鍵の途中の内容には戻らない / `keeps what was typed when its save fails` / `while the next file opens`: 切り替えの途中に届いた前のファイルの内容を、次のファイルに出さない。次のファイルへの外部 write は、前のファイルの保存が失敗しても反映する）
 - `packages/app/src/state/app-reducer.test.ts`（`UPDATE_FILE_CONTENT (#4057)`: 別のファイルの内容では、開いているファイルの buffer を変えない）
 - `packages/e2e/tests/at-1150-editor-external-refresh.spec.ts`（図で選んだ方向が、開いている `.krs.style` に反映される。エディタが先に書いた方向へ戻す場合も）
 - `packages/app/src/hooks/useFileSelection.test.ts`（out-of-order read で最新が勝つ / exists+read失敗で空上書きしない / `keeps an edit whose save has not committed, in the buffer and on disk`: 書き込みの遅い fs で、打鍵の直後に開いているファイルをクリックしても編集が残る / `shows the open file empty when it was gone and is created anew`: ディスクから消えた後に作り直した内容が出る / `opens a file left a moment ago with the edit its save has not committed (#4057)`）

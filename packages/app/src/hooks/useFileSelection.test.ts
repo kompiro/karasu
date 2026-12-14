@@ -340,7 +340,7 @@ describe("selecting the open file again, with the editor's saves going through (
     act(() => hook.result.current.clickInTree(path));
     await settle();
     expect(hook.result.current.state.fileContent).toBe(content);
-    return { disk, hook };
+    return { disk, fs, hook };
   }
 
   it("keeps an edit whose save has not committed, in the buffer and on disk", async () => {
@@ -389,6 +389,25 @@ describe("selecting the open file again, with the editor's saves going through (
     await settle();
     expect(await disk.readFile(path)).toBe("base+X+Y");
     expect(hook.result.current.state.fileContent).toBe("base+X+Y");
+  });
+
+  it("shows an outside write asked for while the file is being read", async () => {
+    const { disk, hook, fs } = await openWith("base");
+    await disk.writeFile("/p/other.krs", "other");
+    const { readFile } = disk;
+    vi.spyOn(disk, "readFile").mockImplementationOnce(async (target) => {
+      const content = await readFile.call(disk, target);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return content;
+    });
+
+    await act(async () => {
+      hook.result.current.clickInTree("/p/other.krs");
+      void fs.writeFile("/p/other.krs", "outside");
+    });
+    await waitFor(() => expect(hook.result.current.state.currentFilePath).toBe("/p/other.krs"));
+    await settle();
+    expect(hook.result.current.state.fileContent).toBe("outside");
   });
 
   it("renames the open file with the edit its save has not committed", async () => {

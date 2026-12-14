@@ -153,8 +153,7 @@ describe("useEditorDocument — the buffer follows the disk (#4059, TPL-1535)", 
     }
   }
 
-  async function open(content: string) {
-    const disk = new SlowDisk();
+  async function open(content: string, disk = new SlowDisk()) {
     await disk.writeFile(path, content);
     const fs = new ObservableFileSystemProvider(disk);
     /** Every content the editor has shown, in order. */
@@ -211,6 +210,16 @@ describe("useEditorDocument — the buffer follows the disk (#4059, TPL-1535)", 
     await settle();
     expect(shown).toEqual(["a", "ab"]);
     expect(await disk.readFile(path)).toBe("ab");
+  });
+
+  it("shows an outside write that takes back a keystroke not rendered yet", async () => {
+    // No latency, so the read of the outside write lands before React renders.
+    const { disk, fs, result } = await open("a", new InMemoryFileSystemProvider());
+    void result.current.type("ab");
+    await fs.writeFile(path, "a");
+    await settle();
+    expect(await disk.readFile(path)).toBe("a");
+    expect(result.current.buffer).toBe("a");
   });
 
   it("keeps what was typed when its save fails", async () => {

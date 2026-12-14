@@ -32,7 +32,8 @@ interface Subscription {
  *
  * `readFile` takes its turn on the same queue, so it returns what the writes
  * asked for before it leave: a file opened right after it was edited shows the
- * edit, not the content its save is about to replace (#4057). A queued task
+ * edit, not the content its save is about to replace (#4057). A write asked for
+ * during a read waits for it in turn. A queued task
  * must therefore not read its own path through this provider; it would wait
  * for itself.
  */
@@ -54,10 +55,7 @@ export class ObservableFileSystemProvider implements FileSystemProvider {
   }
 
   readFile(path: string): Promise<string> {
-    const read = () => this.delegate.readFile(path);
-    // No queue means no write was ever asked for, so there is none to wait for.
-    const queue = this.pathQueues.get(normalizePath(path));
-    return queue ? queue.run(read) : read();
+    return this.queueFor(path).run(() => this.delegate.readFile(path));
   }
 
   writeFile(path: string, content: string): Promise<void> {

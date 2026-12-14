@@ -158,6 +158,25 @@ describe("ObservableFileSystemProvider", () => {
       expect(await fs.readFile("/a.krs")).toBe("later");
     });
 
+    // The file's first read: no write to it was asked for before.
+    it("holds a write back until a read asked for before it has returned", async () => {
+      const { fs, delegate } = setup();
+      await delegate.writeFile("/a.krs", "old");
+      const steps: string[] = [];
+      vi.spyOn(delegate, "readFile").mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        steps.push("read");
+        return "old";
+      });
+      vi.spyOn(delegate, "writeFile").mockImplementation(async () => {
+        steps.push("write");
+      });
+      const read = fs.readFile("/a.krs");
+      await fs.writeFile("/a.krs", "new");
+      expect(await read).toBe("old");
+      expect(steps).toEqual(["read", "write"]);
+    });
+
     it("reads the content on disk after a write that failed", async () => {
       const { fs, delegate } = setup();
       await fs.writeFile("/a.krs", "kept");
