@@ -39,8 +39,8 @@ interface UseGuidedSceneArgs {
  * file resets the view, so the view is set last.
  *
  * A scene whose file is already open keeps the buffer instead of reading it
- * back: an edit whose save has not committed would be replaced by the older
- * content on disk, and the next keystroke would save over it (TPL-1535).
+ * back: a keystroke during the read would be replaced by the older content it
+ * returns, and the next one would save over it (TPL-1535).
  * `keepOpenFile` still resets the view and supersedes an earlier, slower
  * selection, as selecting the file would, so a scene left before its file
  * loaded cannot land over the next one. Its diff and view are dropped the same

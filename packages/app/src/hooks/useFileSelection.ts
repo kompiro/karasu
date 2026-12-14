@@ -50,7 +50,7 @@ interface UseFileSelectionResult {
  *   instead, leaving the current file intact. It reads the open file too, such
  *   as one that was gone from disk and is created anew (#3626).
  * - `clickFile(path, openFilePath)` is the file tree's click, which must not
- *   read the open file back over an edit still being saved (#3626).
+ *   read the open file back over what the visitor is typing (#3626).
  * - `selectFileWithContent(path, content)` dispatches SELECT_FILE directly for
  *   callers that already have the content (e.g. HTTP fetch in ServeMode,
  *   bootstrap sample in MemoryMode).
