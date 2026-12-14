@@ -21,6 +21,8 @@ kompiro が新しいセッションで `/impl <N>` を打つと始まる。`N` �
 - PR を kompiro に渡す時点で、`verify-<N>` に `ready-for-verify` を送っているか、`verify-<N>` がいなければ、それを開く
   ボタンを出している
 - 送るたびに、何をどこへ送ったかを kompiro に 1 行で知らせている
+- 作業中に見つけた別の問題は、`docs/process/decisions.md` の表に当てて扱い、自分で見つけて直さなかった問題は Issue を
+  起こしたかによらず PR の記録に `impl` の行で入っている
 - 名前が `impl-<N>` でないとき、送る相手がいないとき（`verify-<N>` ではボタンも出せないとき）、送信が失敗したときは、
   今までの手順（自分の subagent でレビューする、kompiro に PR を渡す）で進めている
 
@@ -91,6 +93,17 @@ PR が無ければ `/hane:start-dev` の流れで Issue N に着手する。Issu
 続ける。そのときは commit していない変更（`git status --porcelain`）が無いかを見て、あれば kompiro に見せて扱いを聞く。
 当てはまる worktree が 2 つ以上あれば、どれで続けるかを kompiro に聞く。Design PR と実装 PR を順に作るときも、同じ
 `impl-<N>` が続けて持つ。
+
+### 作業中に別の問題を見つけたとき
+
+この PR が持ち込んだのでも、直すための PR でもない問題を見つけたら、Issue を起こす前に `docs/process/decisions.md`
+「P1a〜P1c: 別の問題は、起きる場面で Issue にするかを決める」の表に当てる。着手してから PR を渡すまで、いつ見つけたものにも
+当てる。文面だけの小さなずれは、表に当てずに直す。
+
+直さなかったものは、その場で `{reviewer: "impl", sev, where, finding, disposition}` の行として控え、手順 10 で記録を作るときに
+`<findings.json>` に入れる（`docs/process/review.md`「ローカルレビューの記録」）。この PR の問題でも、P1d・P1e で後に回すか
+kompiro に聞くものは同じに残す。PR を作った後に見つけたものは、記録を作り直して足す。PR 本文に別の節を作って並べない
+（`## Decided by Claude` に出るのは、記録の行だけである）。悪用できる脆弱性は記録にも書かず、会話で kompiro に知らせる。
 
 ## 3. ローカルレビューを `review-<N>` に頼む（手順 8・9）
 

@@ -369,6 +369,18 @@ describe("principle ids (#3896)", () => {
     expect(check(body([finding({ disposition: "→ kompiro/hane#107 (P1c)" })]))).toEqual([]);
   });
 
+  it("takes the reason a problem became an Issue, and lists it for kompiro (#4094)", () => {
+    const filed = finding({ disposition: "→ #3900: a save drops the open file (P1a)" });
+    expect(check(body([filed]))).toEqual([]);
+    expect(recordSummary({ base: BASE, head: HEAD, reviewers: "", findings: [filed] })).toBe(
+      "1 finding: 1 deferred",
+    );
+    expect(renderDecisions([filed])).toContain("| → #3900: a save drops the open file |");
+    for (const disposition of ["→ #3900: (P1a)", "→ #3900 a save (P1a)", "→ #3900:"]) {
+      expect(check(body([finding({ disposition })]), "medium")).toHaveLength(1);
+    }
+  });
+
   it("does not take an id for a disposition, or accept one after a fix commit", () => {
     for (const disposition of ["(P1a)", "declined: (P1f)", `fixed in ${FIX.slice(0, 7)} (P1f)`]) {
       expect(check(body([finding({ disposition })]), "medium")).toHaveLength(1);
@@ -520,6 +532,54 @@ describe("principle ids (#3896)", () => {
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
+    });
+
+    it("holds what Claude found while working to a principle, filed or not (#4094)", () => {
+      const impl = (disposition: string) =>
+        finding({ reviewer: "impl", sev: "Minor", disposition });
+      const errorsFor = (f: Finding) => errorsOf(upsertDecisions(body([f]), [f]));
+      for (const disposition of [
+        "→ #3900",
+        "→ #3900: a save drops the open file",
+        "declined: no known case",
+        "declined: kompiro was asked",
+        "declined: later (asked: https://example.com/1)",
+        "later (asked: https://github.com/kompiro/karasu/pull/1#issuecomment-2)",
+        "",
+      ]) {
+        expect(errorsFor(impl(disposition))).toEqual([
+          expect.stringContaining("finding 1: a problem found while working (impl)"),
+        ]);
+      }
+      const asked = "(asked: https://github.com/kompiro/karasu/pull/1#issuecomment-2)";
+      for (const disposition of [
+        "→ #3900 (P1a)",
+        "declined: only with a 10 MB model (P1a)",
+        "declined: no model needs it yet (P1b)",
+        "declined: hane owns it, no known case (P1c)",
+        `fixed in ${FIX.slice(0, 7)}`,
+        "declined: asked in For Reviewers",
+        `→ #3900 ${asked}`,
+        `declined: leave it ${asked}`,
+      ]) {
+        expect(errorsFor(impl(disposition))).toEqual([]);
+      }
+      for (const reviewer of ["Impl", "`impl`", "impl-4094"]) {
+        expect(errorsFor(finding({ reviewer, disposition: "→ #3900" }))).toHaveLength(1);
+      }
+      // A reviewer's row without a principle keeps passing here: older PRs have them.
+      expect(errorsFor(finding({ disposition: "→ #3900" }))).toEqual([]);
+
+      const left = [impl("→ #3900 (P1a)"), impl("declined: only with a 10 MB model (P1a)")];
+      const section = renderDecisions(left) ?? "";
+      expect(section).toContain("<summary>1 deferred, 1 declined (P1a 2)</summary>");
+      expect(section).toContain("declined: only with a 10 MB model |");
+    });
+
+    it("passes an unfiled problem on Low when it is Minor (#4094)", () => {
+      const row = finding({ reviewer: "impl", sev: "Minor", disposition: "declined: rare (P1b)" });
+      const b = upsertDecisions(body([row]), [row]);
+      expect(recordErrors(b, "low", () => facts())).toEqual([]);
     });
 
     it("names the row whose principle does not allow its answer", () => {

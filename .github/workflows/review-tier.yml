@@ -8,9 +8,10 @@ name: Review tier
 #   rounds and a human reading the diff carry it. Neither does a Low PR that
 #   changes only the generated indexes, ADR and TPL (Issues #3416, #3289):
 #   `Validate` holds it to an exact regeneration.
-# - on any tier, a record names a principle its answer does not allow, or the
-#   `## Decided by Claude` section does not match the record (Issue #3896,
-#   docs/process/decisions.md).
+# - on any tier, a record names a principle its answer does not allow, leaves a
+#   problem Claude found while working (`impl`) unfixed under no principle, or the
+#   `## Decided by Claude` section does not match the record (Issues #3896 and
+#   #4094, docs/process/decisions.md).
 # - a PR titled `fix` or closing a `bug` Issue adds no test and gives no
 #   `No test: <reason>` line, or a PR weakens existing tests: a `refactor` that
 #   changes them beyond imports, module paths and comments, or any other PR that
