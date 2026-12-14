@@ -1,7 +1,7 @@
 import { expect, test, type OpfsFixture } from "../fixtures/opfs.js";
 import { replaceEditorContent } from "../fixtures/editor.js";
 import { treeContextMenuAction, treeItem } from "../fixtures/file-tree.js";
-import { editorTextbox } from "../fixtures/keyboard.js";
+import { editorTextbox, pressChord } from "../fixtures/keyboard.js";
 
 /**
  * AT-0005: File management UI (FileTree CRUD).
@@ -16,10 +16,11 @@ import { editorTextbox } from "../fixtures/keyboard.js";
  *  - Delete asks `window.confirm`: accept removes the file and clears the
  *    editor, dismiss leaves everything in place
  *  - Clicking the open file keeps an edit whose save has not committed (#3626)
+ *  - Creating or renaming onto a taken name is refused in place (#4058)
  *
  * Out of scope:
  *  - `.krs.style` extension preservation (unit: `useFileTreeOps.test.ts`).
- *  - Directory rename / delete (unit: `useFileTreeOps.test.ts`).
+ *  - Directory rename that succeeds / directory delete (unit: `useFileTreeOps.test.ts`).
  */
 
 const INDEX_KRS = 'system "Index Content" {}\n';
@@ -166,6 +167,120 @@ test.describe("AT-0005 File management UI", () => {
 
     await expect(treeItem(page, "other.krs")).toHaveCount(1);
     expect(await opfs.read("/projects/files/other.krs")).toBe(OTHER_KRS);
+  });
+
+  test("+File with a taken name keeps the file and the input (AC-8)", async ({ page, opfs }) => {
+    await seedTwoFiles(opfs);
+    const editor = page.locator(".monaco-editor .view-lines").first();
+    await expect(editor).toContainText("Index Content");
+
+    await page.getByRole("button", { name: "+File" }).click();
+    const input = page.getByRole("textbox", { name: "Name", exact: true });
+    await input.fill("index");
+    await input.press("Enter");
+
+    const message = page.locator(".file-tree").getByRole("alert");
+    await expect(message).toHaveText('"index.krs" already exists. Choose another name.');
+    await expect(input).toHaveValue("index");
+    expect(await opfs.read("/projects/files/index.krs")).toBe(INDEX_KRS);
+    await expect(editor).toContainText("Index Content");
+
+    // Leaving with the refused name closes the input, and the click lands on
+    // the row it was on when pressed.
+    await treeItem(page, "other.krs").click({ delay: 150 });
+    await expect(input).toHaveCount(0);
+    await expect(treeItem(page, "other.krs")).toHaveClass(/file-tree-item-selected/);
+    await expect(editor).toContainText("Other Content");
+
+    // Leaving submits too, and a refusal puts the visitor back in the input.
+    await page.getByRole("button", { name: "+File" }).click();
+    await input.fill("index");
+    await page.locator(".preview-container").click();
+    await expect(message).toBeVisible();
+    await expect(input).toBeFocused();
+
+    // Another name goes through, and by then a write to index.krs would have landed.
+    await input.fill("index2");
+    await input.press("Enter");
+    await expect(input).toHaveCount(0);
+    await expect(treeItem(page, "index2.krs")).toHaveClass(/file-tree-item-selected/);
+    expect(await opfs.read("/projects/files/index2.krs")).toBe("");
+    expect(await opfs.read("/projects/files/index.krs")).toBe(INDEX_KRS);
+  });
+
+  test("a name refused behind the command palette does not stay open (AC-8)", async ({
+    page,
+    opfs,
+  }) => {
+    await seedTwoFiles(opfs);
+    await page.getByRole("button", { name: "+File" }).click();
+    const input = page.locator(".file-tree-inline-input");
+    await input.fill("index");
+    // Opening the palette takes the focus, which submits the name, and its
+    // focus trap keeps the refusal from taking the focus back.
+    await pressChord(page, "Shift+P");
+    await expect(page.getByRole("dialog", { name: "Command Palette" })).toBeVisible();
+    await expect(input).toHaveCount(0);
+    expect(await opfs.read("/projects/files/index.krs")).toBe(INDEX_KRS);
+  });
+
+  test.describe("with a touch screen", () => {
+    test.use({ hasTouch: true });
+
+    test("a tap that leaves a refused name opens the file it was on (AC-8)", async ({
+      page,
+      opfs,
+    }) => {
+      await seedTwoFiles(opfs);
+      await page.getByRole("button", { name: "+File" }).click();
+      const input = page.getByRole("textbox", { name: "Name", exact: true });
+      await input.fill("index");
+      await input.press("Enter");
+      await expect(page.locator(".file-tree").getByRole("alert")).toBeVisible();
+
+      await treeItem(page, "other.krs").tap();
+      await expect(input).toHaveCount(0);
+      await expect(treeItem(page, "other.krs")).toHaveClass(/file-tree-item-selected/);
+    });
+  });
+
+  test("Rename onto a taken name keeps both files, and both folders (AC-8)", async ({
+    page,
+    opfs,
+  }) => {
+    const files = {
+      "index.krs": INDEX_KRS,
+      "other.krs": OTHER_KRS,
+      "lib/a.krs": "// lib a",
+      "src/a.krs": "// src a",
+      "src/b.krs": "// src b",
+    };
+    await opfs.seed({
+      projects: [{ id: "files", name: "Files", files }],
+      lastProjectId: "files",
+    });
+    await opfs.gotoApp();
+
+    const input = page.getByRole("textbox", { name: "Name", exact: true });
+    const message = page.locator(".file-tree").getByRole("alert");
+    for (const [from, to] of [
+      ["other.krs", "index.krs"],
+      ["src", "lib"],
+    ]) {
+      await treeContextMenuAction(page, from, "Rename");
+      await expect(input).toHaveValue(from);
+      await input.fill(to);
+      await input.press("Enter");
+      await expect(message).toHaveText(`"${to}" already exists. Choose another name.`);
+      await input.press("Escape");
+      await expect(input).toHaveCount(0);
+      await expect(treeItem(page, from)).toHaveCount(1);
+    }
+
+    for (const [path, content] of Object.entries(files)) {
+      expect(await opfs.read(`/projects/files/${path}`), path).toBe(content);
+    }
+    expect(await opfs.read("/projects/files/lib/b.krs")).toBeNull();
   });
 
   test("clicking the open file keeps an edit that is still being saved (AC-7)", async ({

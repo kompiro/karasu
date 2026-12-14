@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { StrictMode, createElement } from "react";
+import { StrictMode, createElement, useReducer } from "react";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { renderHook, cleanup, waitFor } from "@testing-library/react";
+import { act, renderHook, cleanup, waitFor } from "@testing-library/react";
 import {
   CLIENT_MCP_PROJECT,
   EC_PLATFORM_PROJECTS,
@@ -15,8 +15,10 @@ import {
   MULTI_FILE_SYSTEM_PROJECT_EN,
   type Project,
 } from "@karasu-tools/core";
+import { appReducer, initialState } from "../state/app-reducer.js";
+import { useFileSelection } from "./useFileSelection.js";
 import { useProjectInitialization } from "./useProjectInitialization.js";
-import { LAST_PROJECT_KEY } from "./useProjectNavigation.js";
+import { LAST_PROJECT_KEY, useProjectNavigation } from "./useProjectNavigation.js";
 import type { ProjectManager } from "../fs/project-manager.js";
 
 afterEach(() => {
@@ -316,6 +318,88 @@ describe("useProjectInitialization — project switch", () => {
     expect(selectFile).toHaveBeenCalledTimes(2);
     history.replaceState(null, "", "/");
   });
+
+  // #4056: the reducer replaces the project object on a rename. Only another
+  // project is a switch.
+  it("keeps the open file when the open project is renamed", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile("/projects/abc/index.krs", "index");
+    await fs.writeFile("/projects/abc/b.krs", "b");
+    await fs.writeFile("/projects/def/index.krs", "def index");
+    const pm = makePm([makeProject("abc"), makeProject("def")]);
+    const { result } = renderHook(() => {
+      const [state, dispatch] = useReducer(appReducer, initialState);
+      const selection = useFileSelection(fs, dispatch);
+      useProjectInitialization({
+        pm,
+        fs,
+        dispatch,
+        currentProject: state.currentProject,
+        selectFile: selection.selectFile,
+      });
+      return { state, dispatch, selection };
+    });
+    const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+    await settle();
+    act(() =>
+      result.current.dispatch({ type: "SET_CURRENT_PROJECT", project: makeProject("abc") }),
+    );
+    await settle();
+    await act(() => result.current.selection.selectFile("/projects/abc/b.krs"));
+    act(() => result.current.dispatch({ type: "SET_ACTIVE_VIEW", activeView: "org" }));
+
+    act(() => result.current.dispatch({ type: "RENAME_PROJECT", id: "abc", name: "Renamed" }));
+    await settle();
+    expect(result.current.state.currentProject?.name).toBe("Renamed");
+    expect(result.current.state.currentFilePath).toBe("/projects/abc/b.krs");
+    expect(result.current.state.activeView).toBe("org");
+
+    act(() =>
+      result.current.dispatch({ type: "SET_CURRENT_PROJECT", project: makeProject("def") }),
+    );
+    await settle();
+    expect(result.current.state.currentFilePath).toBe("/projects/def/index.krs");
+  });
+
+  // The command palette's project picker offers the open project too.
+  it.each([false, true])(
+    "keeps the open file when the open project is picked again (renamed: %s)",
+    async (renamed) => {
+      history.replaceState(null, "", "/projects/abc");
+      const fs = new InMemoryFileSystemProvider();
+      await fs.writeFile("/projects/abc/index.krs", "index");
+      await fs.writeFile("/projects/abc/b.krs", "b");
+      const pm = makePm([makeProject("abc")]);
+      const { result } = renderHook(() => {
+        const [state, dispatch] = useReducer(appReducer, initialState);
+        const selection = useFileSelection(fs, dispatch);
+        const navigation = useProjectNavigation(state.projects, state.currentProject, dispatch);
+        useProjectInitialization({
+          pm,
+          fs,
+          dispatch,
+          currentProject: state.currentProject,
+          selectFile: selection.selectFile,
+          bootFile: navigation.bootFile,
+        });
+        return { state, dispatch, selection, navigation };
+      });
+      const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+      await settle();
+      expect(result.current.state.currentFilePath).toBe("/projects/abc/index.krs");
+      await act(() => result.current.selection.selectFile("/projects/abc/b.krs"));
+      if (renamed) {
+        act(() => result.current.dispatch({ type: "RENAME_PROJECT", id: "abc", name: "Renamed" }));
+        await settle();
+      }
+
+      act(() => result.current.navigation.navigateToProject(result.current.state.projects[0]));
+      await settle();
+      expect(result.current.state.currentFilePath).toBe("/projects/abc/b.krs");
+      expect(result.current.state.fileContent).toBe("b");
+      history.replaceState(null, "", "/");
+    },
+  );
 
   it("is a no-op when currentProject is null", async () => {
     const pm = makePm([makeProject("a")]);

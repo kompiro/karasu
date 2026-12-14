@@ -71,9 +71,6 @@ export const ja: Partial<Translations> = {
   "serve.error.fileNotFound": ({ file }) => `ファイルが見つかりません: ${file}`,
   "serve.error.loadFailed": "karasu serve からファイルを読み込めませんでした",
 
-  // File tree: the inline name input for New File / New Folder / Rename
-  "fileTree.inlineInput.ariaLabel": "名前",
-
   // Translate dialog
   "translateDialog.title": "⇄ インフラ設定を .krs に変換",
   "translateDialog.description":

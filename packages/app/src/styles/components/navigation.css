@@ -374,6 +374,20 @@
   outline: none;
   box-shadow: 0 0 0 2px var(--accent-dim);
 }
+
+.file-tree-inline-input[aria-invalid="true"] {
+  border-color: var(--error);
+  box-shadow: 0 0 0 2px var(--error-dim);
+}
+
+.file-tree-inline-error {
+  padding: 1px 8px 4px 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--error);
+  overflow-wrap: anywhere;
+}
+
 /* ── Activity Bar (VSCode-style) ─────────────────────────────────
    Persistent thin column on the far left of .edit-area. Hosts the
    sidebar toggle (Files) and is the always-available re-entry point

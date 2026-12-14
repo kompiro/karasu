@@ -46,6 +46,10 @@
 
   > ✅ Automated — `packages/app/src/components/ProjectPicker.test.tsx` › `marks the current project and only that one`
 
+- [x] 開いているプロジェクトを選んでも、開いているファイルはそのまま残る（[#4056](https://github.com/kompiro/karasu/issues/4056)）
+
+  > ✅ Automated — `packages/app/src/hooks/useProjectInitialization.test.ts` › `keeps the open file when the open project is picked again (renamed: %s)`
+
 - [x] プロジェクトが 1 件でもピッカーは開く
 
   > ✅ Automated — `packages/app/src/components/ProjectPicker.test.tsx` › `still opens with a single project`
