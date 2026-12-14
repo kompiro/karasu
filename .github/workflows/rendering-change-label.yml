@@ -49,7 +49,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: scripts/render-equivalence
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
 

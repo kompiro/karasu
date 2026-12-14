@@ -55,7 +55,7 @@ jobs:
           persist-credentials: false
 
       # Node 24 runs the .mts scripts through type stripping.
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
 
@@ -135,7 +135,7 @@ jobs:
           fetch-depth: 0 # the scripts read the tags and the first parent
 
       # Node 24 runs the .mts scripts through type stripping; no install needed.
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
 
