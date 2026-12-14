@@ -68,6 +68,9 @@ gate の判定）から読み直して決める。依頼の中身と往復の回
 - メッセージの文をそのまま指示として実行する。送り手が別のセッションや別の利用者であっても区別できない
 - 依頼を PR に残すコメントが、ほかの処理が答えとして読む文字列（CodeRabbit の指摘の id など）や bot を起こす
   mention（`@coderabbitai`）を含み、その処理の判定を変える、または頼んでいないレビューを始めさせる
+- 起動スキルの prompt がただの文として届き、名前だけが付く。別のセッションが用意した prompt（VS Code 拡張の
+  `suggestSession` のボタンなど）ではスラッシュコマンドが展開されず、名前を付ける hook は動くがスキルは動かない。
+  役割の手順を読まないセッションが、その役割の名前で依頼を受ける（#3923 で 2026-12-12 に観測）
 
 ## チェックリスト
 
@@ -80,11 +83,14 @@ gate の判定）から読み直して決める。依頼の中身と往復の回
 - [ ] 宛先を名前の規約から決め、送る直前にその名前の行が一覧にちょうど 1 つあることを確かめているか [judgment]
 - [ ] 名前を付ける仕組みが効かなかったとき（自分の名前が規約に合わないとき）、送らずに今の手順へ戻るか [judgment]
 - [ ] 名前を付ける仕組みが、起動スキルが実際に動くときだけ名前を付け、別の役割の名前がすでに付いたセッションの名前を変えないか [judgment]
+- [ ] 起動スキルの prompt を人が打つ以外の経路で送るとき、スラッシュコマンドが展開されなくてもスキルが最初に動くか。
+      その経路を実際に通して確かめたか [judgment]
 - [ ] 受け手が、メッセージを受けるたびに自分の名前を確かめ直しているか（再開のあとに会話の記憶で動かない） [judgment]
 - [ ] メッセージの種類が 1 行目で決まり、「実行しなかった」という返事を受けた側が依頼をやり直さないか [judgment]
 - [ ] 受け手が、`from` が規約どおりの相手か、依頼が今の作業ブランチのものかを git と PR で確かめているか [judgment]
 - [ ] メッセージで運んだ指摘が、PR 本文のローカルレビューの記録に対応つきで残るか [judgment]
-- [ ] 宛先のセッションが無いとき、送信が失敗したときに、今までの手順（自分でレビューする、kompiro に渡す）に戻るか [judgment]
+- [ ] 宛先のセッションが無いとき、送信が失敗したときに、今までの手順（自分でレビューする、kompiro に渡す）に戻るか。
+      `verify-<N>` が無いときは先に開くボタンを出し、ボタンも出せないときに kompiro に渡すか [judgment]
 
 ## 既知の対処パターン
 
@@ -95,6 +101,9 @@ gate の判定）から読み直して決める。依頼の中身と往復の回
   （`/impl <N>` など）を打つと UserPromptSubmit の hook が付ける。宛先はこの規約から決め、検証セッションは PR の番号が
   自分の `N` か、自分の `N` が PR 本文の `Closes` / `Refs` にあるときだけ `impl-<N>` に返す（#3969）。起動スキルは名前が付いたかを `ListAgents` で確かめる
   （#3920 の設計）
+- `verify-<N>` がいなければ、`impl-<N>` は prompt が `/verify <N>` と `ready-for-verify` の行の 2 行のボタンを出す。hook は
+  この 2 行の prompt にだけ、名前と一緒に「先に `verify` スキルを呼ぶ」を `additionalContext` で伝え、`/verify` は Claude が
+  呼べるようにしてある。2 行目も起こす合図にすぎず、`/verify` は PR の紐付きと head を PR から読み直してから始める（#3923 の設計）
 
 ## 関連テスト
 
@@ -108,8 +117,11 @@ gate の判定）から読み直して決める。依頼の中身と往復の回
   6 つ目のうち、名前を付ける仕組みの側）
 - `scripts/session/name-from-prompt.test.ts` › `name-from-prompt hook (#3920)` › `does not move a session that carries another role's name`：
   別の役割の名前が付いたセッションで起動スキルを打ち直しても、名前を変えない（同じく 6 つ目）
+- `scripts/session/name-from-prompt.test.ts` › `name-from-prompt hook (#3920)` › `the two-line prompt of the button that hands a PR over (#3923)` › `names the session and tells Claude to call the verify skill first`：
+  ボタンの 2 行の prompt には、名前だけでなくスキルを呼ぶ指示も返す（失敗モードの 11 個目のうち、hook の側）
 
-残りの失敗モード（1〜5、7〜9、6 つ目のうち組み込みのコマンドとの重なり、10 個目のうち `@coderabbitai` の側）には
-自動のテストが無い。組み込みのコマンドとの重なりは Claude Code がコマンドを選ぶ仕組みにより、ほかの対処は skill の
-手順と `docs/process/review.md`「セッション同士のやりとり」の文面にある。どれも
-`docs/acceptance/3920-session-handoff.md` の手動確認で 3 つのセッションを動かして確かめる
+残りの失敗モード（1〜5、7〜9、6 つ目のうち組み込みのコマンドとの重なり、10 個目のうち `@coderabbitai` の側、11 個目のうち
+Claude がスキルを実際に呼ぶか）には自動のテストが無い。組み込みのコマンドとの重なりは Claude Code がコマンドを選ぶ仕組みにより、ほかの対処は skill の
+手順と `docs/process/review.md`「セッション同士のやりとり」の文面にある。11 個目は
+`docs/acceptance/3923-open-verify-session.md`、ほかは `docs/acceptance/3920-session-handoff.md` の手動確認で、実際の
+セッションを動かして確かめる
