@@ -45,16 +45,6 @@ export interface DrawioPage {
   metadataByPath?: Map<string, DrawioNodeMeta>;
 }
 
-/**
- * Tells an edge into a block from the others that end on its card. `sanitizeId`
- * folds every character an id may not hold onto `_`, so those are spelled out
- * first: `A.B_C` and `A_B.C` are two targets.
- */
-function writtenSuffix(writtenTo: string | undefined): string {
-  if (writtenTo === undefined) return "";
-  return `=${writtenTo.replace(/[^A-Za-z0-9]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)}`;
-}
-
 export interface DrawioExportInput {
   pages: DrawioPage[];
 }
@@ -217,13 +207,24 @@ function buildCellsForPage(page: DrawioPage): Cell[] {
   // (the multi-system root's intra-system edges, #2934), else by bare id.
   const endpointCell = (bare: string, mapKey: string | undefined): string | undefined =>
     mapKey !== undefined ? cellKeyByMapKey.get(mapKey) : nodeIds.has(bare) ? bare : undefined;
+  // Several edges may join the same two cards (a sync and an async one, two
+  // paths into one service). The first keeps the plain id and each later one is
+  // numbered, so no two cells of a page share an id whatever the edges spell.
+  const usedIds = new Set(cells.map((c) => c.id));
+  const edgeCellId = (from: string, to: string): string => {
+    const plain = cellId(`edge-${from}->${to}`);
+    let id = plain;
+    for (let n = 2; usedIds.has(id); n++) id = `${plain}_${n}`;
+    usedIds.add(id);
+    return id;
+  };
   for (const edge of page.layout.edges) {
     const from = endpointCell(edge.from, edge.fromKey);
     const to = endpointCell(edge.to, edge.toKey);
     // Skip edges whose endpoints aren't rendered on this page.
     if (from === undefined || to === undefined) continue;
     cells.push({
-      id: cellId(`edge-${from}->${to}${writtenSuffix(edge.writtenTo)}`),
+      id: edgeCellId(from, to),
       parent: rootParent,
       value: edge.label ?? "",
       style: buildEdgeStyle({ ghost: edge.ghost, cyclic: edge.cyclic }),
