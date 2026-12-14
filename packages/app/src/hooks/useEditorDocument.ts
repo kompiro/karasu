@@ -43,19 +43,23 @@ export function useEditorDocument({
   dispatch,
   recompile,
 }: UseEditorDocumentArgs): EditorDocument {
-  const editCountRef = useRef(0);
+  const editCountsRef = useRef(new Map<string, number>());
 
   const handleEditorChange = useCallback(
     async (value: string) => {
-      editCountRef.current++;
       dispatch({ type: "UPDATE_FILE_CONTENT", path: currentFilePath, content: value });
       if (!currentFilePath) return;
+      const countEdit = () => {
+        const counts = editCountsRef.current;
+        counts.set(currentFilePath, (counts.get(currentFilePath) ?? 0) + 1);
+      };
+      countEdit();
       try {
         await fs.writeFile(currentFilePath, value);
       } catch (e) {
         // The disk keeps an older save. Counting the failure drops a read that
         // is about to return it, so what was typed stays in the editor.
-        editCountRef.current++;
+        countEdit();
         throw e;
       }
       recompile();
@@ -73,7 +77,7 @@ export function useEditorDocument({
     fileContent,
     dispatch,
     onRefresh: recompile,
-    editCountRef,
+    editCountsRef,
   });
 
   const handleFormat = useCallback(() => {

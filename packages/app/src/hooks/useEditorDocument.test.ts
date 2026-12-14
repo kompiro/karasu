@@ -159,6 +159,7 @@ describe("useEditorDocument — the buffer follows the disk (#4059, TPL-1535)", 
     const fs = new ObservableFileSystemProvider(disk);
     /** Every content the editor has shown, in order. */
     const shown: string[] = [];
+    const recompile = () => {};
     const { result } = renderHook(() => {
       const [state, dispatch] = useReducer(appReducer, {
         ...initialState,
@@ -171,7 +172,7 @@ describe("useEditorDocument — the buffer follows the disk (#4059, TPL-1535)", 
         currentFilePath: state.currentFilePath,
         fileContent: state.fileContent,
         dispatch,
-        recompile: () => {},
+        recompile,
       });
       return { buffer: state.fileContent, dispatch, type: editor.handleEditorChange };
     });
@@ -252,6 +253,47 @@ describe("useEditorDocument — the buffer follows the disk (#4059, TPL-1535)", 
       await settle();
       expect(shown).toEqual(["a", "next"]);
       expect(await readFile(path)).toBe("outside");
+    });
+
+    it("shows an outside write to the next file while the last one's save fails", async () => {
+      const { disk, fs, result } = await open("a");
+      await disk.writeFile("/next.krs", "next");
+      const { writeFile, readFile } = InMemoryFileSystemProvider.prototype;
+      vi.spyOn(disk, "writeFile").mockImplementation(async (target, content) => {
+        await wait(target === path ? 20 : 5);
+        if (target === path) throw new Error("quota");
+        await writeFile.call(disk, target, content);
+      });
+      vi.spyOn(disk, "readFile").mockImplementation(async (target) => {
+        await wait(30);
+        return readFile.call(disk, target);
+      });
+
+      const failed = expect(result.current.type("ab")).rejects.toThrow("quota");
+      result.current.dispatch(selectNext);
+      await wait(5);
+      await fs.writeFile("/next.krs", "outside");
+      await failed;
+      await settle();
+      expect(result.current.buffer).toBe("outside");
+    });
+
+    it("shows an outside write that repeats one to the last file", async () => {
+      const { fs, result } = await open("");
+      void fs.writeFile(path, "x");
+      // The read of "x" lands before React shows the next file, also empty.
+      const { readFile } = fs;
+      vi.spyOn(fs, "readFile").mockImplementationOnce(async (target) => {
+        const content = await readFile.call(fs, target);
+        result.current.dispatch({ type: "SELECT_FILE", path: "/next.krs", content: "" });
+        return content;
+      });
+      await settle();
+      expect(result.current.buffer).toBe("");
+
+      await fs.writeFile("/next.krs", "x");
+      await settle();
+      expect(result.current.buffer).toBe("x");
     });
 
     it("saves a last keystroke to the file it was typed in, and shows the next one", async () => {

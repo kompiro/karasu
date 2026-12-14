@@ -9,6 +9,7 @@ type: product
 - **対象ファイル**:
   - `packages/app/src/hooks/useEditorExternalRefresh.ts`、`packages/app/src/hooks/useEditorExternalRefresh.test.ts`
   - `packages/app/src/hooks/useEditorDocument.ts`
+  - `packages/app/src/state/app-reducer.ts`
   - `packages/app/src/fs/observable-provider.ts`
 - **関連 Design Doc**: [`docs/adr/1150-editor-external-refresh.md`](../adr/1150-editor-external-refresh.md)
 - **関連 ADR**: [ADR-1076](../adr/1076-gui-driven-style-editing.md)（cascade-tail-wins）、[ADR-1144](../adr/1144-krs-style-open-affordance.md)（`.krs.style` 直接編集の append target）
@@ -48,7 +49,8 @@ type: product
   > ✅ Automated — `packages/app/src/hooks/useEditorDocument.test.ts` › `never goes back to an older keystroke while its saves commit` / `keeps a keystroke that comes while an outside write is being read`
 
 - [x] AT-K: 保存が失敗しても、打った文字はエディタに残り、次の打鍵で保存される。別のファイルを開いている途中に前のファイルへの書き込みや打鍵が届いても、新しく開いたファイルの内容は変わらない
-  > ✅ Automated — `packages/app/src/hooks/useEditorDocument.test.ts` › `keeps what was typed when its save fails` / `while the next file opens › does not show an outside write to the file that was open` / `while the next file opens › saves a last keystroke to the file it was typed in, and shows the next one`
+  > ✅ Automated — `packages/app/src/hooks/useEditorDocument.test.ts` › `keeps what was typed when its save fails` / `while the next file opens › does not show an outside write to the file that was open` / `while the next file opens › saves a last keystroke to the file it was typed in, and shows the next one` / `while the next file opens › shows an outside write to the next file while the last one's save fails`
+  > ✅ Automated — `packages/app/src/state/app-reducer.test.ts` › `UPDATE_FILE_CONTENT (#4057) › leaves the open file alone when the content is for another one`
 
 ## 補足
 

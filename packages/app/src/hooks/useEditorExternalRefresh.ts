@@ -16,11 +16,12 @@ interface UseEditorExternalRefreshArgs {
    */
   onRefresh?: () => void;
   /**
-   * Goes up with every edit in the editor, before its save is queued on `fs`,
-   * and again if that save fails. Optional — modes without editor auto-save can
-   * omit it.
+   * A count per file that goes up with every edit in the editor, before its
+   * save is queued on `fs`, and again if that save fails. Per file, because a
+   * save can still be under way when the next file is open. Optional — modes
+   * without editor auto-save can omit it.
    */
-  editCountRef?: RefObject<number>;
+  editCountsRef?: RefObject<ReadonlyMap<string, number>>;
 }
 
 /**
@@ -36,7 +37,7 @@ interface UseEditorExternalRefreshArgs {
  *   write asked for before it leaves. If the last of them is the editor's, that
  *   is the buffer, also when the event was for an older keystroke (#1535), and
  *   the comparison with the buffer drops it.
- * - An edit made after the read was asked for (`editCountRef`) is newer than
+ * - An edit made after the read was asked for (`editCountsRef`) is newer than
  *   what the read returns, so the read is dropped. That edit's save fires its
  *   own event. A failed save counts too: the read behind it would return the
  *   save before it.
@@ -54,7 +55,7 @@ export function useEditorExternalRefresh({
   fileContent,
   dispatch,
   onRefresh,
-  editCountRef,
+  editCountsRef,
 }: UseEditorExternalRefreshArgs): void {
   // Read through a ref, so that a render does not drop a read in flight: after
   // the last outside write no event comes to read again.
@@ -63,10 +64,12 @@ export function useEditorExternalRefresh({
   // between a commit and its passive effects: it would see the next file's
   // content with the subscription to the last one still on, or have the ref it
   // wrote put back to the content of the commit before.
-  const latestRef = useRef({ fileContent, dispatch, onRefresh });
+  //
+  // The path is in it because the next file can have the same content.
+  const latestRef = useRef({ path: currentFilePath, fileContent, dispatch, onRefresh });
   useLayoutEffect(() => {
-    latestRef.current = { fileContent, dispatch, onRefresh };
-  }, [fileContent, dispatch, onRefresh]);
+    latestRef.current = { path: currentFilePath, fileContent, dispatch, onRefresh };
+  }, [currentFilePath, fileContent, dispatch, onRefresh]);
 
   useLayoutEffect(() => {
     if (!currentFilePath || !fs.watch) return;
@@ -81,18 +84,18 @@ export function useEditorExternalRefresh({
       if (event.type === "delete") return;
       if (normalizePath(event.path) !== watchedPath) return;
       void (async () => {
-        const editCount = editCountRef?.current;
+        const editCount = editCountsRef?.current.get(currentFilePath);
         let fresh: string;
         try {
           fresh = await fs.readFile(watchedPath);
         } catch {
           return;
         }
-        if (cancelled || editCountRef?.current !== editCount) return;
+        if (cancelled || editCountsRef?.current.get(currentFilePath) !== editCount) return;
         const latest = latestRef.current;
         if (fresh === latest.fileContent) return;
         latestRef.current = { ...latest, fileContent: fresh };
-        latest.dispatch({ type: "UPDATE_FILE_CONTENT", path: currentFilePath, content: fresh });
+        latest.dispatch({ type: "UPDATE_FILE_CONTENT", path: latest.path, content: fresh });
         latest.onRefresh?.();
       })();
     });
@@ -100,5 +103,5 @@ export function useEditorExternalRefresh({
       cancelled = true;
       disposable?.dispose();
     };
-  }, [fs, currentFilePath, editCountRef]);
+  }, [fs, currentFilePath, editCountsRef]);
 }

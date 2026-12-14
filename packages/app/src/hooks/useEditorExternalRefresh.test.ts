@@ -109,18 +109,18 @@ describe("useEditorExternalRefresh", () => {
     const fs = makeFs();
     await fs.writeFile("/doc.krs", "a\n");
     const dispatch = vi.fn<(a: AppAction) => void>();
-    const editCountRef = { current: 3 };
+    const editCountsRef = { current: new Map([["/doc.krs", 3]]) };
     renderHook(() =>
       useEditorExternalRefresh({
         fs,
         currentFilePath: "/doc.krs",
         fileContent: "a\n",
         dispatch,
-        editCountRef,
+        editCountsRef,
       }),
     );
     // After the hook's own subscription, so its read has been asked for.
-    const disposable = fs.watch("/doc.krs", () => editCountRef.current++);
+    const disposable = fs.watch("/doc.krs", () => editCountsRef.current.set("/doc.krs", 4));
 
     await fs.writeFile("/doc.krs", "outside\n");
     await new Promise((resolve) => setTimeout(resolve, 10));
