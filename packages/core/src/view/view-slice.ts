@@ -1,4 +1,5 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
+import { nodePathIdentityKey } from "../parser/node-path.js";
 
 /**
  * A single constituent domain edge that was aggregated into an implicit service edge.
@@ -165,7 +166,7 @@ export interface ViewSlice {
    */
   implicitEdgeDetails: Map<string, DomainEdgeDetail[]>;
   /**
-   * Root view only: per-system-frame edge sets, keyed by system id (#2756).
+   * Root view only: per-system-frame edge sets, keyed by {@link systemFrameKey} (#2756).
    *
    * The multi-system / `__unassigned__` root lays each system out in its own
    * frame and reads its entry here; {@link childEdges} is the union over all of
@@ -270,6 +271,17 @@ export function emptySlice(
     systemEdges: new Map(),
     expandedFrames: [],
   };
+}
+
+/**
+ * The key of the `index`-th system in {@link ViewSlice.systemEdges}: its id, and
+ * one of its own for a later block with an id used before. One file may hold two
+ * `system` blocks with one id, and they stay two frames.
+ */
+export function systemFrameKey(systems: readonly KrsNode[], index: number): string {
+  const { id } = systems[index];
+  const before = systems.slice(0, index).filter((s) => s.id === id).length;
+  return before === 0 ? id : nodePathIdentityKey([id, String(before)]);
 }
 
 /** The edges of a slice that a view spelled itself, to be styled with it. */

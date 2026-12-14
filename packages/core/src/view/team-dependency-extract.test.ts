@@ -258,6 +258,18 @@ organization O {
     expect(teamsOf("S.C.E")).toEqual(["tc"]);
   });
 
+  it("reads an edge between two children of one block as the sibling alone", () => {
+    const { dependencies } = report(`
+service A { domain A {} domain B {} A -> B }
+service C { domain B {} }
+organization O {
+  team ta { owns A }
+  team tc { owns C }
+}
+`);
+    expect(dependencies).toEqual([]);
+  });
+
   it("does not pair a bare endpoint with a same-named node in another system", () => {
     // The scope rule exempts `domain -> domain`, so this edge resolves through
     // the whole-model fallback. Unbounded, that fallback reaches `Db` in S2 and

@@ -304,12 +304,13 @@ export function deriveCanvasEdges(opts: {
   const { scopeEdges, canvasChildren, anchorChildren, entityResolver, expandedSet, system } = opts;
   const systemPath = withoutUnassignedSegment([system.id]);
   const childIds = new Set(canvasChildren.map(nodeId));
-  const systemScopeEdges = scopeEdges.flatMap((e) => peerEdge(e, systemPath, childIds) ?? []);
+  const systemScopeEdges = scopeEdges.flatMap((e) => peerEdge(e, systemPath, childIds, true) ?? []);
   const derivedEdges = deriveInfraEdges(canvasChildren, entityResolver);
   const anchoredEdges = collectAnchoredPeerEdges(
     anchorChildren,
     new Set(systemScopeEdges.map(drawnEdgeKey)),
     systemPath,
+    true,
   );
   const explicitEdges = [...systemScopeEdges, ...anchoredEdges];
   // Merge derived edges, skipping any already covered by an explicit one. Keyed

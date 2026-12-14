@@ -91,6 +91,12 @@ export function settleEdgeTargets(file: KrsFile): void {
   ].forEach(walk);
 }
 
+/** Whether `path` leads from `node` down to a node it holds. */
+export function holdsPath(node: KrsNode, path: NodeIdPath): boolean {
+  if (path.length === 0) return true;
+  return node.children.some((c) => c.id === path[0] && holdsPath(c, path.slice(1)));
+}
+
 /** The id at the end of `path` when it is a child of the block at `containerPath`. */
 function childOf(path: NodeIdPath, containerPath: NodeIdPath): string | undefined {
   const isChild =

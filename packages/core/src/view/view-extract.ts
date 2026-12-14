@@ -1,5 +1,6 @@
 import type { KrsEdge, KrsNode, NodeIdPath } from "../types/ast.js";
 import { buildGhostEndpointResolver, type GhostEndpointMatch } from "../resolver/edge-endpoint.js";
+import { holdsPath } from "../resolver/edge-target.js";
 import { buildEntityResolver, type EntityResolver } from "../resolver/resource-entity.js";
 import {
   collectAnchoredPeerEdges,
@@ -30,6 +31,7 @@ import { indexPhysicalTargets, type PhysicalTargetIndex } from "../spec/infra-in
 export { physicalTargetsOf } from "../spec/infra-index.js";
 import {
   emptySlice,
+  systemFrameKey,
   type ExpandedFrame,
   type SystemFrameEdges,
   type ViewPath,
@@ -179,14 +181,28 @@ function extractOrphanView(orphans: KrsNode[], path: ViewPath, ctx: ViewExtractC
 
 /**
  * The edges of `system` that end in another system, or deeper than its own
- * children. One that ends inside the card it starts at is drawn in that card's
- * own view, and would be a loop here.
+ * children. One that ends inside the card it starts at would be a loop here, so
+ * that card's page draws it.
  */
-function edgesPastPeers(system: KrsNode): KrsEdge[] {
+function edgesPastPeers(system: KrsNode, systems: readonly KrsNode[]): KrsEdge[] {
   return withChildAnchoredEdges(system).filter((e) => {
     if (!e.target || e.target.length < 2 || ownChildEnd(e, system, [system.id])) return false;
-    return e.target[0] !== system.id || e.target[1] !== e.from;
+    const [root, child, ...rest] = e.target;
+    const card = root === system.id ? system.children.find((c) => c.id === child) : undefined;
+    const isInside = card !== undefined && card.id === e.from && holdsPath(card, rest);
+    return !(isInside && hasPage(card, system, systems));
   });
+}
+
+/**
+ * Whether the files of all pages hold one for `card`. A card with entities alone
+ * has none, and a path reaches only the first of several systems with one id.
+ */
+function hasPage(card: KrsNode, system: KrsNode, systems: readonly KrsNode[]): boolean {
+  return (
+    systems.find((s) => s.id === system.id) === system &&
+    card.children.some((c) => c.kind !== "entity")
+  );
 }
 
 /**
@@ -234,10 +250,11 @@ function extractRootSystemView(
     expandedSet,
     system,
   });
-  systemEdges.set(nodeId(system), primaryFrame);
-  for (const sys of systems.slice(1)) {
+  systemEdges.set(systemFrameKey(systems, 0), primaryFrame);
+  for (const [i, sys] of systems.entries()) {
+    if (i === 0) continue;
     systemEdges.set(
-      nodeId(sys),
+      systemFrameKey(systems, i),
       deriveCanvasEdges({
         scopeEdges: sys.edges,
         canvasChildren: sys.children,
@@ -268,7 +285,7 @@ function extractRootSystemView(
   // and lands somewhere in the model. The membership test used to be "the
   // first segment names a known system", which is the same question the ghost
   // resolver answers — asked once, at any depth (#2577).
-  const crossSystemEdges = systems.flatMap(edgesPastPeers);
+  const crossSystemEdges = systems.flatMap((s) => edgesPastPeers(s, systems));
 
   return {
     containerNode: system,
@@ -380,7 +397,7 @@ function extractSystemDrillDownView(
     // the system stay with the root, which has the other frame.
     crossSystemEdges:
       containerNode.kind === "system"
-        ? edgesPastPeers(containerNode).filter((e) => e.target?.[0] === containerNode.id)
+        ? edgesPastPeers(containerNode, systems).filter((e) => e.target?.[0] === containerNode.id)
         : [],
     ghostSystems,
     ghostSystemEdges,

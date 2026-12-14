@@ -992,6 +992,18 @@ system Shop {
       const { krsFile } = await resolver.resolve("/project/index.krs");
       expect(krsFile.systems[0].children.map((c) => c.id)).toContain("Erp");
       expect(krsFile.systems[0].edges).toEqual([]);
+
+      // It names a node of the service itself here, so it comes along to be reported.
+      await fs.writeFile(
+        "/project/lib.krs",
+        `system Shop {
+  service A {}
+  service Erp [external] { domain Ledger {} }
+  A -> Erp.Ledger "posts"
+}`,
+      );
+      const own = (await new ImportResolver(fs).resolve("/project/index.krs")).krsFile;
+      expect(own.systems[0].edges.map((e) => e.label)).toEqual(["posts"]);
     });
 
     it("keeps edges over the same pair that differ in kind or label (#2780)", async () => {

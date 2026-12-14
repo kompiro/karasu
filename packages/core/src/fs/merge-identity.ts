@@ -1,6 +1,6 @@
 import { nodePathIdentityKey } from "../parser/node-path.js";
 import { markCyclicEdges } from "../parser/cyclic-dependencies.js";
-import { settleEdgeTargets, targetReadings } from "../resolver/edge-target.js";
+import { holdsPath, settleEdgeTargets, targetReadings } from "../resolver/edge-target.js";
 import type { KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
 
 /**
@@ -46,9 +46,11 @@ export function comesWithChild(edge: KrsEdge, system: KrsNode, id: string): bool
   if (touchesChild(edge, system, id)) return true;
   if (edge.target) return startsAtChild(edge.target);
   // A service tagged `[external]` stands for another system, so a path through it
-  // names that system's node and does not start at this child.
-  const isStandIn = system.children.some((c) => c.id === id && c.tags.includes("external"));
-  return targetReadings(edge).some((ref) => (ref[0] === id && !isStandIn) || startsAtChild(ref));
+  // names that system's node, unless the service holds the rest of the path itself.
+  const child = system.children.find((c) => c.id === id);
+  const runsThroughChild = ([first, ...rest]: NodeIdPath) =>
+    first === id && !(child?.tags.includes("external") && !holdsPath(child, rest));
+  return targetReadings(edge).some((ref) => runsThroughChild(ref) || startsAtChild(ref));
 }
 
 /**

@@ -90,13 +90,18 @@ export function derivedEdge(edge: KrsEdge, from: string, to: string, tags: strin
   return derived;
 }
 
-/** `edge` between two of the nodes `peerIds` of the block at `containerPath`, or nothing. */
+/**
+ * `edge` between two of the nodes `peerIds` of the block at `containerPath`, or
+ * nothing. A system's canvas may hold top-level blocks beside its children
+ * (`besideOrphans`); in any other block a child with the id of one is not it.
+ */
 export function peerEdge(
   edge: KrsEdge,
   containerPath: NodeIdPath,
   peerIds: ReadonlySet<string>,
+  besideOrphans = false,
 ): KrsEdge | undefined {
-  const to = childEnd(edge, containerPath) ?? orphanEnd(edge);
+  const to = childEnd(edge, containerPath) ?? (besideOrphans ? orphanEnd(edge) : undefined);
   if (to === undefined || !peerIds.has(edge.from) || !peerIds.has(to)) return undefined;
   return withTarget(edge, to);
 }
@@ -136,6 +141,7 @@ export function collectAnchoredPeerEdges(
   children: KrsNode[],
   drawnKeys: Set<string>,
   containerPath: NodeIdPath,
+  besideOrphans = false,
 ): KrsEdge[] {
   const renderable = children.filter((c) => c.kind !== "entity");
   const peerIds = new Set(renderable.map(nodeId));
@@ -143,7 +149,7 @@ export function collectAnchoredPeerEdges(
   for (const child of renderable) {
     for (const written of child.edges) {
       if (!isLiftableToPeerCanvas(child, written)) continue;
-      const edge = peerEdge(written, containerPath, peerIds);
+      const edge = peerEdge(written, containerPath, peerIds, besideOrphans);
       if (!edge) continue;
       const key = drawnEdgeKey(edge);
       if (drawnKeys.has(key)) continue;
@@ -190,7 +196,13 @@ export function withChildAnchoredEdges(system: KrsNode): KrsEdge[] {
  */
 export function containerCanvasEdges(container: KrsNode, containerPath: NodeIdPath): KrsEdge[] {
   const childIds = new Set(container.children.map(nodeId));
-  const ownEdges = container.edges.flatMap((e) => peerEdge(e, containerPath, childIds) ?? []);
+  const isSystem = container.kind === "system";
+  const ownEdges = container.edges.flatMap(
+    (e) => peerEdge(e, containerPath, childIds, isSystem) ?? [],
+  );
   const drawnKeys = new Set(ownEdges.map(drawnEdgeKey));
-  return [...ownEdges, ...collectAnchoredPeerEdges(container.children, drawnKeys, containerPath)];
+  return [
+    ...ownEdges,
+    ...collectAnchoredPeerEdges(container.children, drawnKeys, containerPath, isSystem),
+  ];
 }

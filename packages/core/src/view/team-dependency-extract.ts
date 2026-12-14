@@ -38,7 +38,7 @@ import {
   resolveEdgeEndpoint,
   type EdgeEndpointIndex,
 } from "../resolver/edge-endpoint.js";
-import { targetReadings } from "../resolver/edge-target.js";
+import { childEnd, targetReadings } from "../resolver/edge-target.js";
 
 /**
  * How two teams stand to each other in the org tree.
@@ -380,10 +380,12 @@ export function extractTeamDependencies(file: KrsFile): TeamDependencyReport {
 
     for (const edge of container.edges) {
       const fromMatches = endpointNodes(endpointIndex, container, edgeEndpointRef(edge.from));
-      // Read here and not from `edge.target`: an id that names several nodes
+      // An edge between two children of this block ends on that sibling. Any other
+      // is read here and not from `edge.target`: an id that names several nodes
       // stands for all of them, and not only for the one a view draws.
+      const inside = edge.target && childEnd(edge, endpointIndex.pathOf(container));
       const toMatches =
-        targetReadings(edge)
+        (inside && edge.target ? [edge.target] : targetReadings(edge))
           .map((ref) => endpointNodes(endpointIndex, container, ref))
           .find((matches) => matches.length > 0) ?? [];
       const resolve = (matches: readonly DeclaredNodePath[]) =>

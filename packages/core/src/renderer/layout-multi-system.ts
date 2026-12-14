@@ -10,7 +10,7 @@ import { collapseCategories } from "./category-collapse.js";
 import type { GroupBand } from "./group-layout.js";
 import { groupLabelsFor } from "./group-labels.js";
 import { withChildAnchoredEdges } from "../view/anchored-edges.js";
-import type { ViewSlice } from "../view/view-slice.js";
+import { systemFrameKey, type ViewSlice } from "../view/view-slice.js";
 import { placeNodesInLayers } from "./layer-layout-logics.js";
 import { markParallelBundles } from "./edge-routing-bundles.js";
 import {
@@ -144,7 +144,7 @@ export function layoutMultipleSystems(
     // model gets) drew disconnected boxes. ADR-2223 patched the child-anchored
     // family the same way, one stage too low; the fallback keeps that patch as
     // the answer for a hand-built slice that carries no `systemEdges`.
-    const systemFrame = viewSlice.systemEdges?.get(sys.id);
+    const systemFrame = viewSlice.systemEdges?.get(systemFrameKey(viewSlice.systems, si));
     const systemRawEdges = systemFrame?.edges ?? withChildAnchoredEdges(sys);
     // Category collapse (#1821), with the same edge re-targeting the
     // single-system path applies (#1872, #2646): fold this system's

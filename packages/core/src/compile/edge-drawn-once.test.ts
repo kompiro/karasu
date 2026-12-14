@@ -3,13 +3,18 @@ import { buildAllLayersSvg, buildAllViewsSvg, compile } from "./compile.js";
 import { Parser } from "../parser/parser.js";
 import { analyze } from "../resolver/warnings.js";
 
-/** The edges one view draws, as `from>to`. */
-function drawn(source: string, viewPath: string[] = []): string[] {
-  const { svg } = compile(source, { diagramType: "system", viewPath });
-  return [...svg.matchAll(/data-edge-from="([^"]+)" data-edge-to="([^"]+)"/g)].map(
+const edgesIn = (svg: string) =>
+  [...svg.matchAll(/data-edge-from="([^"]+)" data-edge-to="([^"]+)"/g)].map(
     (m) => `${m[1]}>${m[2]}`,
   );
-}
+
+/** The edges one view draws, as `from>to`. */
+const drawn = (source: string, viewPath: string[] = []) =>
+  edgesIn(compile(source, { diagramType: "system", viewPath }).svg);
+
+/** The edges in each file that holds all pages. */
+const bundled = (source: string) =>
+  [buildAllViewsSvg, buildAllLayersSvg].map((build) => edgesIn(build(source).svg));
 
 /** The ends that `edge-endpoint-not-at-scope` reports. */
 const reportedEnds = (source: string) =>
@@ -41,6 +46,24 @@ describe("an edge whose ends share an id with another node", () => {
   });
 
   it.each([
+    ["the first", "system S { service A {} service B {} A -> B }\nsystem S { service C {} }"],
+    ["the second", "system S { service C {} }\nsystem S { service A {} service B {} A -> B }"],
+  ])("is drawn between siblings in %s of two `system` blocks with one id", (_, source) => {
+    expect(drawn(source)).toEqual(["A>B"]);
+    expect(drawn(source.replace("-> B", "-> S.B"))).toEqual(["A>B"]);
+  });
+
+  it.each([
+    ["system S { service A { domain D {} } }", "system S { service A {} A -> S.A.D }"],
+    ["system S { service A {} A -> S.A.D }", "system S { service A { domain D {} } }"],
+    ["system S { service B {} }", "system S { service A { domain D {} } A -> S.A.D }"],
+  ])("is drawn on the root when no page holds both ends: %s, %s", (...blocks) => {
+    const source = blocks.join("\n");
+    expect(drawn(source)).toEqual(["A>S.A.D"]);
+    for (const edges of bundled(source)) expect(edges).toEqual(["A>S.A.D"]);
+  });
+
+  it.each([
     ["one system", ""],
     ["several systems", "system Erp { service Led {} }"],
   ])("stays inside the service whose id its source shares, in %s", (_, others) => {
@@ -60,6 +83,23 @@ describe("an edge whose ends share an id with another node", () => {
     const source = `system S { service A { domain D {} } A -> S.A.D }\n${others}`;
     expect(drawn(source)).toEqual([]);
     expect(drawn(source, ["S", "A"])).toHaveLength(1);
+    for (const edges of bundled(source)) expect(edges).toHaveLength(1);
+  });
+
+  it.each([
+    ["one system", ""],
+    ["several systems", "system R { service Z {} }"],
+  ])("is in the files of all pages when its card has entities alone, in %s", (_, others) => {
+    const source = `system S { domain C { entity E {} } C -> S.C.E }\n${others}`;
+    expect(drawn(source, ["S", "C"])).toEqual(["C>S.C.E"]);
+    for (const edges of bundled(source)) expect(edges).toHaveLength(1);
+  });
+
+  it("is not also drawn to a domain with the id of a top-level service", () => {
+    const source = `service Orders { domain Orders {} domain Billing {} Orders -> Billing }
+      service Billing {}`;
+    expect(drawn(source)).toEqual(["Orders>Billing"]);
+    expect(drawn(source, ["Orders"])).toEqual([]);
   });
 });
 
