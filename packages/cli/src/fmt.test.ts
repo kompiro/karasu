@@ -104,6 +104,17 @@ describe("fmt() with explicit files", () => {
     expect(stderr.some((s) => s.includes("bad.krs"))).toBe(true);
   });
 
+  it("refuses a two-way arrow instead of writing it back one-way (#3655)", async () => {
+    const src = `system S {\n  service A {}\n  service B {}\n  A <-> B\n}\n`;
+    const file = await writeKrs("two-way.krs", src);
+    const stderr = captureStderr();
+    mockExit();
+
+    await expect(fmt([file], {})).rejects.toThrow("process.exit(2)");
+    expect(stderr.join("")).toContain("Cannot format");
+    expect(readFileSync(file, "utf8")).toBe(src);
+  });
+
   // #2076: `fmt` used to write back a file with top-level constructs deleted.
   // The per-construct coverage lives in
   // packages/core/src/formatter/formatter-top-level-coverage.test.ts; these two

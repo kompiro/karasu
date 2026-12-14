@@ -47,7 +47,7 @@ import { resolveFacetOverlay, knownFacetIds } from "../renderer/facet-overlay.js
 import { buildFacetOverview } from "../renderer/facet-overview.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractView } from "../view/view-extract.js";
-import type { ViewPath, ViewSlice } from "../view/view-slice.js";
+import { viewSpelledEdges, type ViewPath, type ViewSlice } from "../view/view-slice.js";
 import { withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
@@ -252,7 +252,7 @@ function _compileFromPreparedInput(
     deployUnits,
     undefined,
     undefined,
-    viewSlice.childEdges,
+    viewSpelledEdges(viewSlice),
     krsFile.nodePathRanking,
   );
   mergeResolvedStyleWarnings(styles);

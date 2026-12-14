@@ -46,8 +46,8 @@ surface 間の診断差分が「意図された制約」なのか「バグ」な
 
 **import 結合型の diagnostic も同じ形の文脈差を持つ。** LSP は import を解決せず
 1 ドキュメントだけを parse するので、他ファイルの宣言が入力から欠ける。ここで
-「宣言が無い」を根拠に発火する検査（`*-target-not-found` 系 / `unresolved-edge-endpoint`）
-は、単一ドキュメントでは**偽陽性しか生まない** — 欠けているのはモデルではなく入力である。
+「宣言が無い」を根拠に発火する検査（`*-target-not-found` 系 / `unresolved-edge-endpoint` /
+`cross-system-ref-unresolved`）は、単一ドキュメントでは**偽陽性しか生まない** — 欠けているのはモデルではなく入力である。
 不足が過少報告にしかならない検査（`edge-endpoint-not-at-scope` /
 `shared-infra-fan-in`）は抑制せず出す。抑制の判断は surface 側の filter でも
 検査側の早期 return でもよいが、**どちらに置いたかを記録する**: `owns-target-not-found`
@@ -59,6 +59,7 @@ surface 間の診断差分が「意図された制約」なのか「バグ」な
 | 診断 | 単一ドキュメントでの側 | 置き場所 |
 | --- | --- | --- |
 | `unresolved-edge-endpoint` | 抑制（偽陽性しか出ない） | LSP の filter |
+| `cross-system-ref-unresolved` | 抑制（偽陽性しか出ない） | LSP の filter（#3655。`unresolved-edge-endpoint` の dotted 側） |
 | `owns-target-not-found` | 判定しない | 検査側（`validateOwnsReferences`, #2082） |
 | `edge-endpoint-not-at-scope` | 出す（過少報告のみ） | — |
 | `shared-infra-fan-in` | 出す（過少報告のみ） | — |

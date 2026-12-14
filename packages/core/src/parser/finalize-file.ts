@@ -15,6 +15,7 @@ import {
   buildNodePathIndex,
 } from "./reference-validation.js";
 import { markCyclicEdges } from "./cyclic-dependencies.js";
+import { settleEdgeTargets } from "../resolver/edge-target.js";
 import type { ParseContext } from "./parse-context.js";
 
 /**
@@ -36,6 +37,7 @@ export function finalizeFile(ctx: ParseContext, file: KrsFile): void {
   // pass that wrote the flag made the same `KrsFile` render differently
   // before and after it ran (#2791, TPL-2791). The ImportResolver re-derives
   // it on the merged model, where a cycle split across files appears.
+  settleEdgeTargets(file);
   markCyclicEdges(file);
   const scopedMembership = buildScopedBoundaryMembership([
     ...file.systems,

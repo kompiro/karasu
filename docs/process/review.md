@@ -274,7 +274,7 @@ kompiro に聞いた指摘には付けず、`declined: asked in For Reviewers` �
 **到達状態**: Issue の実装・ローカルレビュー・検証を別々の Claude Code のセッションで動かすとき、依頼と差し戻しは
 セッション間のメッセージ（`ListAgents` で宛先を確かめ、`SendMessage` で送る）で届き、kompiro は文を運ばない。依頼の
 中身と往復の回数は PR に残り、メッセージは相手を起こす合図にだけ使う（TPL-3920）。役割のセッションがいなければ、
-ここまでの手順のとおりに進める。
+ここまでの手順のとおりに進める（`verify-<N>` だけは、先に下の「検証セッションを開くボタン」で開く）。
 
 - **名前と起動**：セッションの名前は `impl-<N>`・`review-<N>`・`verify-<N>`。`N` は作業の起点の Issue か PR の番号で、
   GitHub は Issue と PR に同じ並びの番号を振るので、番号だけでどちらかが決まる。PR がすでにあるときは PR の番号で
@@ -285,7 +285,8 @@ kompiro に聞いた指摘には付けず、`declined: asked in For Reviewers` �
   確かめ、規約の名前でなければ送らずにここまでの手順で進む（hook が効かなければ kompiro に `/rename <役割>-<N>` を
   頼む）。名前が規約に合わないセッションは送らず、受けた依頼も実行しない
 - **宛先**：送る直前に `ListAgents` で確かめ、その名前の行がちょうど 1 つあるときだけ送る。行が無い、2 つある、送信が
-  失敗した、のどれかなら、ここまでの手順で進める。送ったセッションは毎回 kompiro に、何をどこへ送ったかを 1 行で知らせる
+  失敗した、のどれかなら、ここまでの手順で進める（`verify-<N>` の行が無いときだけは、下の「検証セッションを開くボタン」に
+  従う）。送ったセッションは毎回 kompiro に、何をどこへ送ったかを 1 行で知らせる
 - **メッセージの種類**：1 行目で決まり、受け手は種類ごとに決めたことだけをする。ほかの 1 行目のメッセージは実行せず、
   kompiro に知らせる
 
@@ -316,6 +317,14 @@ kompiro に聞いた指摘には付けず、`declined: asked in For Reviewers` �
   とき、Medium は `docs/process.md` の手順 12（CI）と 14（手動検証）を終えたとき、Design はさらに CodeRabbit のレビューに
   答え終え、kompiro への問いを待つ thread が残っていないとき。Low は送らない。`verify-<N>` は `ready-for-verify` を
   受けたら `/pr-verify` を始める
+- **検証セッションを開くボタン**：上の時点で `verify-<N>` の行が 1 つも無ければ、PR が `N` に紐付くことを確かめ、VS Code 拡張の
+  ツール `suggestSession` で、prompt が `/verify <N>` と `ready-for-verify PR #<M> head=<sha>` の 2 行のセッションを勧める
+  （`<sha>` は push 済みの worktree の HEAD の 40 桁で、PR の今の head と同じ）。kompiro がボタンを押すと `verify-<N>` が
+  開き、2 行目を、届いた `ready-for-verify` と同じに扱う（送り手がいないので、`from` の代わりに PR が `N` に紐付くことを
+  確かめ、紐付かないか head が違えば、`declined` を返さずに kompiro に知らせて止まる）。ボタンが押されたかは分からないので、
+  押さないときは新しいセッションで `/pr-verify <M>` を打てばよいことも kompiro に伝える。1 回の受け渡しでは、送るのと
+  ボタンのどちらかを 1 回だけ行う。ツールが無いか、呼び出しが失敗したか、worktree の HEAD と PR の head が違えば、
+  ここまでの手順で kompiro に PR を渡す
 - **差し戻し**：`/pr-verify` が依頼文を kompiro に渡して終わるところで、PR がマージされておらず、PR が `N`（自分の名前の
   `N`）に紐付き、`impl-<N>` がいれば、依頼を PR に 1 行目が
   `Hand-back by /pr-verify head=<sha>:` のコメントで残し、その URL を `hand-back` で送る。コメントは kompiro のアカウントで
