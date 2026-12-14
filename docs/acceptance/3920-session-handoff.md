@@ -28,7 +28,8 @@ type: process
 - [ ] AT-1: hook は、前後の空白と改行を除いた prompt の全体が `/impl <N>`・`/local-review <N>`・`/verify <N>`（数字の前の
   `#` は可）のときだけ、`impl-<N>`・`review-<N>`・`verify-<N>` を返す。VS Code 拡張が prompt の先頭に付ける
   `<ide_opened_file>…</ide_opened_file>`・`<ide_selection>…</ide_selection>` は除いてから比べる。`/review <N>`、前後に文が
-  続く prompt、ほかの prompt には何も返さない。読めない入力でも 0 で終わる
+  続く prompt、ほかの prompt には何も返さない（検証セッションを開くボタンの 2 行の prompt だけは
+  [AT-3923](3923-open-verify-session.md) の AT-1）。読めない入力でも 0 で終わる
 
   > ✅ Automated — `scripts/session/name-from-prompt.test.ts` › `name-from-prompt hook (#3920)` › `names a session after each start skill`
   >

@@ -1,6 +1,7 @@
 import type { KrsFile, KrsNode, FacetBlock } from "../types/ast.js";
 import { facetWalkRoots, knownFacetIds } from "./facet-overlay.js";
 import { edgeBaseId } from "../resolver/canonical-id.js";
+import { canvasSpelling } from "../view/anchored-edges.js";
 
 /**
  * Facet overview: "which elements belong to facet X", derived from the model
@@ -108,7 +109,7 @@ export function buildFacetOverview(file: KrsFile): FacetOverviewEntry[] {
           // The same string `edge#<id>` addresses the edge with, so a row here
           // can be pasted into a style selector and `facet-not-declared` names
           // the edge identically.
-          id: edgeBaseId(edge),
+          id: edgeBaseId(canvasSpelling(edge, childPath)),
           ...(edge.label && !edge.syntheticLabel ? { label: edge.label } : {}),
           kind: "edge",
           path: childPath,
