@@ -257,18 +257,18 @@ gh pr edit <n> --body-file <本文ファイル>
 `## TPL impact` も同じく `<details>` に畳み、summary に `Cited: <引用した TPL の ID>` か `N/A` を書く。
 
 `<findings.json>` は `{reviewer, sev, where, finding, disposition}` の配列で、対応は `fixed in <sha>`・
-`declined: <理由>`・`→ #<Issue>` のどれかで書き、後の 2 つには当てた原則の ID を付ける（`→ #3900 (P1a)`）。
+`declined: <理由>`・`→ #<Issue>: <理由>` のどれかで書き、後の 2 つには当てた原則の ID を付ける（`→ #3900: <理由> (P1a)`）。
 Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書く。kompiro に聞いた指摘には付けず、`declined: asked in For Reviewers` などと書く（[decisions.md](decisions.md)「決めたことを残す」）。ID の付いた行があれば、`render` は `## Decided by Claude` 節も作って記録の
 直前に置く。レビュアーは `engineering`（/engineering:code-review）、`cli`
 （CodeRabbit CLI）、`coderabbit`（PR での CodeRabbit のレビュー）、`design`（Design Doc との照合）、`impl`（作業中に Claude が
-自分で見つけた別の問題）と書く。対応の
+自分で見つけた問題）と書く。対応の
 `no deviation` は `design` の行にだけ使える。Design での CodeRabbit の 1 回の指摘も同じ表に
 足し、check は Design の `coderabbit` の行だけを判定から外す（レビューが届く前と後で結果が変わらないように）。
 
-- **作業中に見つけた別の問題のうち、直さなかったものは、すべて `impl` の行にする。** Issue を起こしたものも起こさなかった
-  ものも入れる。`sev` は decisions.md の「別の問題」の表で決め、2 行目なら `Major`、3 行目なら `Minor` と書く。`impl` の行の対応は、原則の ID の付いた
-  `→ #<Issue>` か `declined: <理由>`、`fixed in <sha>`、kompiro に聞いた形のどれかで、ID の無い後回しと却下は Review tier が
-  どの段階でも落とす。記録を作り直すときは、前の `impl` の行を `<findings.json>` に残す
+- **作業中に自分で見つけた問題のうち、直さなかったものは、すべて `impl` の行にする。** Issue を起こしたものも起こさなかった
+  ものも、kompiro に聞いたものも入れる。`sev` は、decisions.md の「別の問題」の表の 3 行目に当たれば `Minor`、ほかは `Major` と
+  書く。`impl` の行の対応は、原則の ID の付いた `→ #<Issue>: <理由>` か `declined: <理由>`、`fixed in <sha>`、kompiro に聞いた形の
+  どれかで、ID の無い後回しと却下は Review tier がどの段階でも落とす。記録を作り直すときは、前の `impl` の行を `<findings.json>` に残す
 - **記録の後にコミットを足したら、そのコミットにも `docs/process.md` の手順 8 の確認を当てて記録を作り直す。** `head` から HEAD までが
   main の取り込みだけで、PR の変更が変わっていなければそのままでよい
 - **Low では、Critical / Major の却下・kompiro の答えを待つ指摘（`asked in For Reviewers`）・CLI を飛ばした記録・`Waived:` の記録を通さない。** 要るならラベルを

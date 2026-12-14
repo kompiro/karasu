@@ -369,6 +369,18 @@ describe("principle ids (#3896)", () => {
     expect(check(body([finding({ disposition: "→ kompiro/hane#107 (P1c)" })]))).toEqual([]);
   });
 
+  it("takes the reason a problem became an Issue, and lists it for kompiro (#4094)", () => {
+    const filed = finding({ disposition: "→ #3900: a save drops the open file (P1a)" });
+    expect(check(body([filed]))).toEqual([]);
+    expect(recordSummary({ base: BASE, head: HEAD, reviewers: "", findings: [filed] })).toBe(
+      "1 finding: 1 deferred",
+    );
+    expect(renderDecisions([filed])).toContain("| → #3900: a save drops the open file |");
+    for (const disposition of ["→ #3900: (P1a)", "→ #3900 a save (P1a)", "→ #3900:"]) {
+      expect(check(body([finding({ disposition })]), "medium")).toHaveLength(1);
+    }
+  });
+
   it("does not take an id for a disposition, or accept one after a fix commit", () => {
     for (const disposition of ["(P1a)", "declined: (P1f)", `fixed in ${FIX.slice(0, 7)} (P1f)`]) {
       expect(check(body([finding({ disposition })]), "medium")).toHaveLength(1);
@@ -554,7 +566,7 @@ describe("principle ids (#3896)", () => {
     });
 
     it("passes an unfiled problem on Low when it is Minor (#4094)", () => {
-      const row = finding({ reviewer: "impl", sev: "Minor", disposition: "declined: rare (P1a)" });
+      const row = finding({ reviewer: "impl", sev: "Minor", disposition: "declined: rare (P1b)" });
       const b = upsertDecisions(body([row]), [row]);
       expect(recordErrors(b, "low", () => facts())).toEqual([]);
     });

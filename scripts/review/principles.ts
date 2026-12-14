@@ -9,7 +9,7 @@
 /** `delegated`: Claude decides. `ask`: Claude asks with a recommendation, and agreement is counted. */
 export type Stage = "delegated" | "ask";
 
-/** What a finding that is not fixed gets: `→ #N`, or `declined: <reason>`. */
+/** What a finding that is not fixed gets: `→ #N`, with or without `: <reason>`, or `declined: <reason>`. */
 export type Answer = "deferred" | "declined";
 
 export interface Principle {

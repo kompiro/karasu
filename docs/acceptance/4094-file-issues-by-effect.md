@@ -22,9 +22,9 @@ type: process
 
 ### AC-1: Issue を起こさずに残すことが、P1a〜P1c の対応として通る
 
-- [ ] AT-1: `declined: <理由>` に `(P1a)`・`(P1b)`・`(P1c)` を付けた対応が通り、`→ #N` に付けた対応もこれまでどおり通る
+- [ ] AT-1: `declined: <理由>` に `(P1a)`・`(P1b)`・`(P1c)` を付けた対応が通り、`→ #N` に付けた対応は、理由を添えても添えなくても通る
 
-  > ✅ Automated — `scripts/review/principles.test.ts` › `principleError` › `lets a problem this PR did not bring in go without an Issue (#4094)`
+  > ✅ Automated — `scripts/review/principles.test.ts` › `principleError` › `lets a problem this PR did not bring in go without an Issue (#4094)` ／ `scripts/review/local-review-record.test.ts` › `principle ids (#3896)` › `takes the reason a problem became an Issue, and lists it for kompiro (#4094)`
 
 - [ ] AT-2: `docs/process/decisions.md` の表とスクリプトの表が、P1a〜P1c で同じ対応を挙げている
 

@@ -178,10 +178,11 @@ const FIXED = /^fixed in ([0-9a-f]{7,40})$/;
 const DECLINED = /^declined:\s*\S/;
 /** A question kompiro has not answered yet (docs/process/decisions.md). */
 const ASKED = /^declined:\s*asked in For Reviewers\b/i;
-// A finding that belongs to another repository goes to an Issue there (P1c). When
-// kompiro chose the Issue, the answer's comment stands where the principle would.
+// A finding that belongs to another repository goes to an Issue there (P1c). Why it
+// became an Issue may follow the number (#4094). When kompiro chose the Issue, the
+// answer's comment stands where the principle would.
 const ISSUE =
-  /^(?:→|->)\s*(?:[\w.-]+\/[\w.-]+)?#\d+(?: \(asked: https:\/\/github\.com\/[^\s()]+\))?$/;
+  /^(?:→|->)\s*(?:[\w.-]+\/[\w.-]+)?#\d+(?:: \S.*| \(asked: https:\/\/github\.com\/[^\s()]+\))?$/;
 /** An answer kompiro gave, named by the comment that holds it. */
 const ANSWERED = /\(asked: https:\/\/github\.com\/[^\s()]+\)$/;
 const NO_DEVIATION = /^no deviation$/i;
@@ -289,7 +290,7 @@ export function verifyRecord(
       }
     } else if (answerOf(d) !== "deferred" && !(isDesignRow(f) && NO_DEVIATION.test(d))) {
       errors.push(
-        `finding ${n} has no disposition (fixed in <sha> / declined: <reason> / → #<issue>, the ` +
+        `finding ${n} has no disposition (fixed in <sha> / declined: <reason> / → #<issue>: <reason>, the ` +
           `last two with the principle applied, e.g. (P1a); or no deviation on a design row): ${d || "(empty)"}`,
       );
     }
@@ -435,8 +436,9 @@ function decidedSection(body: string): { text: string | null } | { error: string
 /**
  * What is wrong with the principle ids in a record and with the `## Decided by
  * Claude` section written from it. Asked on every tier, High included: most of
- * these decisions are made there. A body without a record, or a record that names
- * no principle and has no section, has nothing to check.
+ * these decisions are made there. A body without a record has nothing to check, and
+ * neither has a record that names no principle, has no section and leaves no
+ * {@link isImplRow} unfixed.
  */
 export function decisionErrors(body: string, parsed: ParseResult): string[] {
   const section = decidedSection(body);
@@ -560,7 +562,7 @@ const USAGE = `usage:
 <file.json> is an array of {reviewer, sev, where, finding, disposition}.
 Without --into the block is printed; with it, the file's record is replaced
 (or the block appended) in place, ready for gh pr edit --body-file.
-A disposition that ends in a principle id, e.g. "→ #3900 (P1a)", also goes into
+A disposition that ends in a principle id, e.g. "→ #3900: <reason> (P1a)", also goes into
 the ## Decided by Claude section, which is written right before the record.
 answer changes the disposition of one row (the # column) and writes both blocks again.`;
 
