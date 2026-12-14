@@ -96,9 +96,12 @@ PR が無ければ `/hane:start-dev` の流れで Issue N に着手する。Issu
 
 この PR が持ち込んだのでも、直すための PR でもない問題を見つけたら、Issue を起こす前に `docs/process/decisions.md`
 「P1a〜P1c: 別の問題は、起きる場面で Issue にするかを決める」の表に当てる。着手してから PR を渡すまで、いつ見つけたものにも
-当てる。この PR の問題でも、P1d・P1e で後に回すか kompiro に聞くものは同じに残す。直さなかったものは、その場で `{reviewer: "impl", sev, where, finding, disposition}` の行として控え、手順 10 で記録を
-作るときに `<findings.json>` に入れる（`docs/process/review.md`「ローカルレビューの記録」）。PR を作った後に見つけたものは、記録を
-作り直して足す。PR 本文に別の節を作って並べない。`## Decided by Claude` に出るのは、記録の行だけである。
+当てる。文面だけの小さなずれは、表に当てずに直す。
+
+直さなかったものは、その場で `{reviewer: "impl", sev, where, finding, disposition}` の行として控え、手順 10 で記録を作るときに
+`<findings.json>` に入れる（`docs/process/review.md`「ローカルレビューの記録」）。この PR の問題でも、P1d・P1e で後に回すか
+kompiro に聞くものは同じに残す。PR を作った後に見つけたものは、記録を作り直して足す。PR 本文に別の節を作って並べない
+（`## Decided by Claude` に出るのは、記録の行だけである）。悪用できる脆弱性は記録にも書かず、会話で kompiro に知らせる。
 
 ## 3. ローカルレビューを `review-<N>` に頼む（手順 8・9）
 

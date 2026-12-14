@@ -81,9 +81,10 @@ export const isDesignRow = (f: Finding): boolean => /^design$/i.test(f.reviewer.
 /**
  * A problem Claude found by itself while working, not one a review reported
  * (Issue #4094). It is in the record so that kompiro sees whether it got an Issue,
- * and only a row that names a principle reaches `## Decided by Claude`.
+ * and only a row that names a principle reaches `## Decided by Claude`. A spelling
+ * near the name (`impl-4094`, the session's own) is held to the same.
  */
-const isImplRow = (f: Finding): boolean => /^impl$/i.test(f.reviewer.trim());
+const isImplRow = (f: Finding): boolean => /^`?impl\b/i.test(f.reviewer.trim());
 
 /**
  * Everything the author wrote sits inside the record's `<details>`, where a bare
@@ -455,7 +456,8 @@ export function decisionErrors(body: string, parsed: ParseResult): string[] {
     const kind = answerOf(f.disposition);
     if (id === null) {
       const d = f.disposition.trim();
-      return isImplRow(f) && kind !== "fixed" && !ASKED.test(d) && !ANSWERED.test(d)
+      const answered = kind === "fixed" || ASKED.test(d) || (kind !== null && ANSWERED.test(d));
+      return isImplRow(f) && !answered
         ? [
             `${n}: a problem found while working (impl) needs the principle that left it unfixed, ` +
               `as in "declined: <reason> (P1a)", or it is not listed for kompiro: ${d || "(empty)"}`,

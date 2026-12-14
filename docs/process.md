@@ -146,7 +146,7 @@ ready → implementing → in-review → (close)
 7. PR 前に main を取り込む — git fetch origin main && git merge --no-edit origin/main（rebase は使わない。「ブランチ戦略」参照）。コンフリクトを解消し、lint / test を再確認する
 8. 手順 8〜11 に入る前に docs/process/review.md を読む。base ブランチとの差分（git diff origin/main...HEAD）に、実装の文脈を持たない新しい subagent で /engineering:code-review を当てる。指摘は review.md「指摘の重大度と対応」に従って扱い、直したら修正で触れたファイル全体にもう一度当てる（3 回まで）。lint / test を再確認する。PR はまだ作らない
 9. 同じ差分に CodeRabbit CLI を 1 回だけ当てる（coderabbit review --agent --deep --base origin/main --committed）。指摘は手順 8 と同じ基準で扱い、lint / test を再確認する。修正後に CLI を回し直さない
-10. 段階を判定し（node scripts/review/tier.ts classify。`securityReview` が true なら /security-review も当てる）、手順 8・9 の指摘と対応をローカルレビューの記録として本文に書いて、PR を draft で作成する（gh pr create --draft --label "risk: <段階>"。Low の ADR の PR は draft を経ずに作り、手順 11 を飛ばす。`.claude/rules/adr.md`。Closes / Refs は上の注記。ADR-3271）。draft には CodeRabbit も分単位の CI も走らない。描画や UI が変わる PR は、本文の `## Before / after` 節に before/after の画像を添付する（Claude が gh pr create を実行すると、フックが促す。仕組みは ADR-3359）。`pnpm tpl:changed` の一覧のうち当てた TPL を `## TPL impact` で引用する（フックが一覧を出す。仕組みは ADR-3486）
+10. 段階を判定し（node scripts/review/tier.ts classify。`securityReview` が true なら /security-review も当てる）、手順 8・9 の指摘・見つけた問題と対応をローカルレビューの記録として本文に書いて、PR を draft で作成する（gh pr create --draft --label "risk: <段階>"。Low の ADR の PR は draft を経ずに作り、手順 11 を飛ばす。`.claude/rules/adr.md`。Closes / Refs は上の注記。ADR-3271）。draft には CodeRabbit も分単位の CI も走らない。描画や UI が変わる PR は、本文の `## Before / after` 節に before/after の画像を添付する（Claude が gh pr create を実行すると、フックが促す。仕組みは ADR-3359）。`pnpm tpl:changed` の一覧のうち当てた TPL を `## TPL impact` で引用する（フックが一覧を出す。仕組みは ADR-3486）
 11. gh pr ready <PR番号> で draft を外す。CI はここで走り、`risk: high` と `risk: design` の PR では CodeRabbit の初回レビューもここで走る（`.coderabbit.yaml` で除外した bot の PR と、base が `main` でない PR を除く）。Claude のセッションでは、手順 9 の CLI のレビューがこのブランチで済んでいないと gh pr ready は拒否され、--draft の無い gh pr create は `risk: low` で、かつこのブランチを覆う完了済みの CLI のレビューがあるときだけ通る（仕組みと、拒否しない場合は ADR-3342、#3504）
 12. CI（test / lint / format / typecheck / knip / check:cycles / build、それに段階と記録を検査する Review tier）が通過することを確認する
 13. Issue ラベルを status: in-review に更新する
@@ -165,7 +165,7 @@ ready → implementing → in-review → (close)
 | 何をするとき | 正本 | 発火条件 |
 | --- | --- | --- |
 | PR のレビュー（順序・リスク段階・指摘の重大度・記録） | [docs/process/review.md](process/review.md) | 手順 8 に入る前 |
-| 指摘への対応と、kompiro に聞く問いの原則 | [docs/process/decisions.md](process/decisions.md) | 指摘か、作業中に見つけた別の問題を扱うとき、`## For Reviewers` を書くとき |
+| 指摘への対応と、kompiro に聞く問いの原則 | [docs/process/decisions.md](process/decisions.md) | 指摘か、見つけた別の問題を扱うとき、`## For Reviewers` を書くとき |
 | High の PR で CodeRabbit のラウンドを回す（収束の判定・人間に確認する指摘・ラウンドの回し方） | [docs/process/coderabbit-rounds.md](process/coderabbit-rounds.md) | 手順 15 で High の PR のラウンドを始める前、`/coderabbit-converge` を回すとき |
 | stacked PR の進め方（draft の置き方・sync の順序・draft で skip される job） | [docs/process/stacked-pr.md](process/stacked-pr.md) | `gh stack` を打つ前 |
 | spike と PoC のレポート（名前と寿命・preview・`reports/`） | [docs/process/spike.md](process/spike.md) | `spike/` で始まるブランチを切るとき、`reports/` の下に書くとき、`pnpm report:*` を走らせるとき |

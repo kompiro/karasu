@@ -538,7 +538,15 @@ describe("principle ids (#3896)", () => {
       const impl = (disposition: string) =>
         finding({ reviewer: "impl", sev: "Minor", disposition });
       const errorsFor = (f: Finding) => errorsOf(upsertDecisions(body([f]), [f]));
-      for (const disposition of ["→ #3900", "declined: no known case", "declined: outside", ""]) {
+      for (const disposition of [
+        "→ #3900",
+        "→ #3900: a save drops the open file",
+        "declined: no known case",
+        "declined: kompiro was asked",
+        "declined: later (asked: https://example.com/1)",
+        "later (asked: https://github.com/kompiro/karasu/pull/1#issuecomment-2)",
+        "",
+      ]) {
         expect(errorsFor(impl(disposition))).toEqual([
           expect.stringContaining("finding 1: a problem found while working (impl)"),
         ]);
@@ -555,6 +563,9 @@ describe("principle ids (#3896)", () => {
         `declined: leave it ${asked}`,
       ]) {
         expect(errorsFor(impl(disposition))).toEqual([]);
+      }
+      for (const reviewer of ["Impl", "`impl`", "impl-4094"]) {
+        expect(errorsFor(finding({ reviewer, disposition: "→ #3900" }))).toHaveLength(1);
       }
       // A reviewer's row without a principle keeps passing here: older PRs have them.
       expect(errorsFor(finding({ disposition: "→ #3900" }))).toEqual([]);

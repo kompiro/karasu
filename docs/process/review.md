@@ -228,7 +228,7 @@ node scripts/review/tier.ts classify --closes <N>   # PR を作る前。一致�
 
 - **直すか、直さないか、聞くかは [decisions.md](decisions.md) で決める。** この PR が持ち込んだか、直すための PR である
   問題は、差分の外でも、迷ったらこの PR で直す。PR の前からあった別の問題は、decisions.md の「別の問題」の表で、直すか、
-  Issue にするか、Issue にせず記録にだけ残すかを決める。直さないなら、当てた原則の ID を対応に書く（聞いた指摘には付けない）
+  Issue にするか、Issue にせず記録にだけ残すかを決める。文面だけの小さなずれ（decisions.md）は、表に当てずに直す。直さないなら、当てた原則の ID を対応に書く（聞いた指摘には付けない）
 - **実装中やレビューの対応中に Claude が自分で見つけた問題も、同じ規則で扱い、同じ記録に入れる**（下の `impl` の行）
 - 重大度はレビュアーが付けたものを使い、付け替えない。重大度の無い指摘は Major として扱う。重大度は、直すかどうかには
   使わない。CodeRabbit の再レビューを頼むか（[coderabbit-rounds.md](coderabbit-rounds.md)）と、Low で却下できるか
@@ -268,7 +268,8 @@ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書�
 - **作業中に自分で見つけた問題のうち、直さなかったものは、すべて `impl` の行にする。** Issue を起こしたものも起こさなかった
   ものも、kompiro に聞いたものも入れる。`sev` は、decisions.md の「別の問題」の表の 3 行目に当たれば `Minor`、ほかは `Major` と
   書く。`impl` の行の対応は、原則の ID の付いた `→ #<Issue>: <理由>` か `declined: <理由>`、`fixed in <sha>`、kompiro に聞いた形の
-  どれかで、ID の無い後回しと却下は Review tier がどの段階でも落とす。記録を作り直すときは、前の `impl` の行を `<findings.json>` に残す
+  どれかで、ID の無い後回しと却下は Review tier がどの段階でも落とす。悪用できる脆弱性だけは記録に入れず、会話で kompiro に
+  知らせる（decisions.md）。記録を作り直すときは、前の `impl` の行を `<findings.json>` に残す
 - **記録の後にコミットを足したら、そのコミットにも `docs/process.md` の手順 8 の確認を当てて記録を作り直す。** `head` から HEAD までが
   main の取り込みだけで、PR の変更が変わっていなければそのままでよい
 - **Low では、Critical / Major の却下・kompiro の答えを待つ指摘（`asked in For Reviewers`）・CLI を飛ばした記録・`Waived:` の記録を通さない。** 要るならラベルを
