@@ -54,12 +54,17 @@ describe("hasUnreadPrinciple", () => {
 
 describe("principleError", () => {
   it("accepts an id for the answers it allows only", () => {
-    expect(principleError("P1b", "deferred")).toBeNull();
-    expect(principleError("P1b", "declined")).toMatch(/P1b does not allow/);
+    expect(principleError("P1d", "deferred")).toBeNull();
+    expect(principleError("P1d", "declined")).toMatch(/P1d does not allow/);
     expect(principleError("P1f", "declined")).toBeNull();
     expect(principleError("P1f", "deferred")).toMatch(/P1f does not allow/);
-    // An environment karasu does not support needs no Issue.
-    expect(principleError("P1a", "declined")).toBeNull();
+  });
+
+  it("lets a problem this PR did not bring in go without an Issue (#4094)", () => {
+    for (const id of ["P1a", "P1b", "P1c"]) {
+      expect(principleError(id, "declined")).toBeNull();
+      expect(principleError(id, "deferred")).toBeNull();
+    }
   });
 
   it("refuses a principle that still asks, and an id that does not exist", () => {

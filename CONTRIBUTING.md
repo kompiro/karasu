@@ -180,9 +180,11 @@ is required to contribute: a plain `git` / `pnpm` / `gh` workflow works.
    classifier does not give lighter tiers to outside authors), so it is
    labeled `risk: high`, and CodeRabbit posts an automated review. It neither approves nor requests changes: each finding
    carries a severity. Fix a finding that is right, whatever its severity,
-   even when the code it points at was there before your PR. If it is wrong,
-   or the fix belongs in a separate Issue, reply with your reasoning on the
-   thread and resolve it. What we ask you not to do is resolve a comment silently.
+   when your change brought the problem in, or when it was there before and the
+   fix is small (about 50 lines, tests included) and in a file you already
+   change. If it is wrong, or is an older problem that does not fit in your PR,
+   reply with your reasoning on the thread and resolve it; you do not need to
+   file an Issue for it. What we ask you not to do is resolve a comment silently.
    CodeRabbit does not re-review on every push; once you have fixed a
    Critical or Major finding, post `@coderabbitai review` as a **top-level
    PR comment** (it is ignored inside a thread reply). If no CodeRabbit

@@ -79,6 +79,13 @@ const isCodeRabbitRow = (f: Finding): boolean => /^coderabbit$/i.test(f.reviewer
 export const isDesignRow = (f: Finding): boolean => /^design$/i.test(f.reviewer.trim());
 
 /**
+ * A problem Claude found by itself while working, not one a review reported
+ * (Issue #4094). It is in the record so that kompiro sees whether it got an Issue,
+ * and only a row that names a principle reaches `## Decided by Claude`.
+ */
+const isImplRow = (f: Finding): boolean => /^impl$/i.test(f.reviewer.trim());
+
+/**
  * Everything the author wrote sits inside the record's `<details>`, where a bare
  * tag would end the fold early (`</details>`), swallow the table (`<pre>`), or
  * look like the record's own markers to {@link parseRecord}. GitHub finds a tag
@@ -175,6 +182,8 @@ const ASKED = /^declined:\s*asked in For Reviewers\b/i;
 // kompiro chose the Issue, the answer's comment stands where the principle would.
 const ISSUE =
   /^(?:→|->)\s*(?:[\w.-]+\/[\w.-]+)?#\d+(?: \(asked: https:\/\/github\.com\/[^\s()]+\))?$/;
+/** An answer kompiro gave, named by the comment that holds it. */
+const ANSWERED = /\(asked: https:\/\/github\.com\/[^\s()]+\)$/;
 const NO_DEVIATION = /^no deviation$/i;
 const CLI_RAN = /coderabbit CLI(?! skipped)/i;
 const CLI_SKIPPED = /coderabbit CLI skipped:\s*(\S.*)?$/i;
@@ -441,8 +450,16 @@ export function decisionErrors(body: string, parsed: ParseResult): string[] {
       ];
     }
     const { id } = splitPrinciple(f.disposition);
-    if (id === null) return [];
     const kind = answerOf(f.disposition);
+    if (id === null) {
+      const d = f.disposition.trim();
+      return isImplRow(f) && kind !== "fixed" && !ASKED.test(d) && !ANSWERED.test(d)
+        ? [
+            `${n}: a problem found while working (impl) needs the principle that left it unfixed, ` +
+              `as in "declined: <reason> (P1a)", or it is not listed for kompiro: ${d || "(empty)"}`,
+          ]
+        : [];
+    }
     if (kind !== "declined" && kind !== "deferred") {
       return [`${n}: ${id} goes with "→ #<issue>" or "declined: <reason>" only: ${f.disposition}`];
     }

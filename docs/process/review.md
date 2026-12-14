@@ -226,14 +226,16 @@ node scripts/review/tier.ts classify --closes <N>   # PR を作る前。一致�
 **到達状態**: どの指摘も、直したか、[decisions.md](decisions.md) の原則に当てて却下・Issue に回したか、kompiro に
 聞いてある。CodeRabbit の指摘にもローカルレビューの指摘にも、どの段階でも同じ規則を使う。
 
-- **直すか、直さないか、聞くかは [decisions.md](decisions.md) で決める。** 当たっている指摘は、差分の外でも、PR の前から
-  あっても、迷ったらこの PR で直す。直さないなら、当てた原則の ID を対応に書く（聞いた指摘には付けない）
+- **直すか、直さないか、聞くかは [decisions.md](decisions.md) で決める。** この PR が持ち込んだか、直すための PR である
+  問題は、差分の外でも、迷ったらこの PR で直す。PR の前からあった別の問題は、decisions.md の「別の問題」の表で、直すか、
+  Issue にするか、Issue にせず記録にだけ残すかを決める。直さないなら、当てた原則の ID を対応に書く（聞いた指摘には付けない）
+- **実装中やレビューの対応中に Claude が自分で見つけた問題も、同じ規則で扱い、同じ記録に入れる**（下の `impl` の行）
 - 重大度はレビュアーが付けたものを使い、付け替えない。重大度の無い指摘は Major として扱う。重大度は、直すかどうかには
   使わない。CodeRabbit の再レビューを頼むか（[coderabbit-rounds.md](coderabbit-rounds.md)）と、Low で却下できるか
   （下の「ローカルレビューの記録」）が変わる
-- 直さない指摘は、理由か Issue へのリンクを返して閉じ、議論を続けない。Issue にするときは、重複を検索してから起こす
+- 直さない指摘は、理由か Issue へのリンクを返して閉じ、議論を続けない。Issue にするのは decisions.md の原則に当たるときだけで、重複を検索してから起こす
 - 指摘された行が PR の差分の hunk に含まれるかは `node scripts/review/tier.ts in-diff <path> <line>` で分かる。差分の外は
-  P1a の手がかりの 1 つで、それだけでは Issue に回さない。CodeRabbit の「Outside diff range」は使わない。差分の外の指摘は、
+  別の問題（P1a）かを見る手がかりの 1 つで、それだけでは決めない。CodeRabbit の「Outside diff range」は使わない。差分の外の指摘は、
   記録の場所の後に ` (outside diff)` を付ける
 
 #### ローカルレビューの記録
@@ -256,12 +258,17 @@ gh pr edit <n> --body-file <本文ファイル>
 
 `<findings.json>` は `{reviewer, sev, where, finding, disposition}` の配列で、対応は `fixed in <sha>`・
 `declined: <理由>`・`→ #<Issue>` のどれかで書き、後の 2 つには当てた原則の ID を付ける（`→ #3900 (P1a)`）。
-kompiro に聞いた指摘には付けず、`declined: asked in For Reviewers` などと書く（[decisions.md](decisions.md)「決めたことを残す」）。ID の付いた行があれば、`render` は `## Decided by Claude` 節も作って記録の
+Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書く。kompiro に聞いた指摘には付けず、`declined: asked in For Reviewers` などと書く（[decisions.md](decisions.md)「決めたことを残す」）。ID の付いた行があれば、`render` は `## Decided by Claude` 節も作って記録の
 直前に置く。レビュアーは `engineering`（/engineering:code-review）、`cli`
-（CodeRabbit CLI）、`coderabbit`（PR での CodeRabbit のレビュー）、`design`（Design Doc との照合）と書く。対応の
+（CodeRabbit CLI）、`coderabbit`（PR での CodeRabbit のレビュー）、`design`（Design Doc との照合）、`impl`（作業中に Claude が
+自分で見つけた別の問題）と書く。対応の
 `no deviation` は `design` の行にだけ使える。Design での CodeRabbit の 1 回の指摘も同じ表に
 足し、check は Design の `coderabbit` の行だけを判定から外す（レビューが届く前と後で結果が変わらないように）。
 
+- **作業中に見つけた別の問題のうち、直さなかったものは、すべて `impl` の行にする。** Issue を起こしたものも起こさなかった
+  ものも入れる。`sev` は decisions.md の「別の問題」の表で決め、2 行目なら `Major`、3 行目なら `Minor` と書く。`impl` の行の対応は、原則の ID の付いた
+  `→ #<Issue>` か `declined: <理由>`、`fixed in <sha>`、kompiro に聞いた形のどれかで、ID の無い後回しと却下は Review tier が
+  どの段階でも落とす。記録を作り直すときは、前の `impl` の行を `<findings.json>` に残す
 - **記録の後にコミットを足したら、そのコミットにも `docs/process.md` の手順 8 の確認を当てて記録を作り直す。** `head` から HEAD までが
   main の取り込みだけで、PR の変更が変わっていなければそのままでよい
 - **Low では、Critical / Major の却下・kompiro の答えを待つ指摘（`asked in For Reviewers`）・CLI を飛ばした記録・`Waived:` の記録を通さない。** 要るならラベルを

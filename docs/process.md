@@ -165,7 +165,7 @@ ready → implementing → in-review → (close)
 | 何をするとき | 正本 | 発火条件 |
 | --- | --- | --- |
 | PR のレビュー（順序・リスク段階・指摘の重大度・記録） | [docs/process/review.md](process/review.md) | 手順 8 に入る前 |
-| 指摘への対応と、kompiro に聞く問いを決める原則 | [docs/process/decisions.md](process/decisions.md) | 指摘の対応を決めるとき、`## For Reviewers` 節を書くとき |
+| 指摘への対応と、kompiro に聞く問いの原則 | [docs/process/decisions.md](process/decisions.md) | 指摘か、作業中に見つけた別の問題を扱うとき、`## For Reviewers` を書くとき |
 | High の PR で CodeRabbit のラウンドを回す（収束の判定・人間に確認する指摘・ラウンドの回し方） | [docs/process/coderabbit-rounds.md](process/coderabbit-rounds.md) | 手順 15 で High の PR のラウンドを始める前、`/coderabbit-converge` を回すとき |
 | stacked PR の進め方（draft の置き方・sync の順序・draft で skip される job） | [docs/process/stacked-pr.md](process/stacked-pr.md) | `gh stack` を打つ前 |
 | spike と PoC のレポート（名前と寿命・preview・`reports/`） | [docs/process/spike.md](process/spike.md) | `spike/` で始まるブランチを切るとき、`reports/` の下に書くとき、`pnpm report:*` を走らせるとき |

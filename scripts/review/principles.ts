@@ -19,11 +19,12 @@ export interface Principle {
 }
 
 export const PRINCIPLES: ReadonlyMap<string, Principle> = new Map<string, Principle>([
-  // P1a may decline only for an environment karasu does not support. The script
-  // cannot tell that from a row, so the section shows kompiro the reason instead.
+  // P1a to P1c get an Issue only when the problem matters in ordinary use, and are
+  // declined otherwise (Issue #4094). The script cannot tell which from a row, so
+  // the section shows kompiro the reason instead.
   ["P1a", { stage: "delegated", answers: ["deferred", "declined"] }],
-  ["P1b", { stage: "delegated", answers: ["deferred"] }],
-  ["P1c", { stage: "delegated", answers: ["deferred"] }],
+  ["P1b", { stage: "delegated", answers: ["deferred", "declined"] }],
+  ["P1c", { stage: "delegated", answers: ["deferred", "declined"] }],
   ["P1d", { stage: "delegated", answers: ["deferred"] }],
   ["P1e", { stage: "delegated", answers: ["deferred"] }],
   ["P1f", { stage: "delegated", answers: ["declined"] }],

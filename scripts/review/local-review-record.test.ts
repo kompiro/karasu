@@ -522,6 +522,43 @@ describe("principle ids (#3896)", () => {
       }
     });
 
+    it("holds what Claude found while working to a principle, filed or not (#4094)", () => {
+      const impl = (disposition: string) =>
+        finding({ reviewer: "impl", sev: "Minor", disposition });
+      const errorsFor = (f: Finding) => errorsOf(upsertDecisions(body([f]), [f]));
+      for (const disposition of ["→ #3900", "declined: no known case", "declined: outside", ""]) {
+        expect(errorsFor(impl(disposition))).toEqual([
+          expect.stringContaining("finding 1: a problem found while working (impl)"),
+        ]);
+      }
+      const asked = "(asked: https://github.com/kompiro/karasu/pull/1#issuecomment-2)";
+      for (const disposition of [
+        "→ #3900 (P1a)",
+        "declined: only with a 10 MB model (P1a)",
+        "declined: no model needs it yet (P1b)",
+        "declined: hane owns it, no known case (P1c)",
+        `fixed in ${FIX.slice(0, 7)}`,
+        "declined: asked in For Reviewers",
+        `→ #3900 ${asked}`,
+        `declined: leave it ${asked}`,
+      ]) {
+        expect(errorsFor(impl(disposition))).toEqual([]);
+      }
+      // A reviewer's row without a principle keeps passing here: older PRs have them.
+      expect(errorsFor(finding({ disposition: "→ #3900" }))).toEqual([]);
+
+      const left = [impl("→ #3900 (P1a)"), impl("declined: only with a 10 MB model (P1a)")];
+      const section = renderDecisions(left) ?? "";
+      expect(section).toContain("<summary>1 deferred, 1 declined (P1a 2)</summary>");
+      expect(section).toContain("declined: only with a 10 MB model |");
+    });
+
+    it("passes an unfiled problem on Low when it is Minor (#4094)", () => {
+      const row = finding({ reviewer: "impl", sev: "Minor", disposition: "declined: rare (P1a)" });
+      const b = upsertDecisions(body([row]), [row]);
+      expect(recordErrors(b, "low", () => facts())).toEqual([]);
+    });
+
     it("names the row whose principle does not allow its answer", () => {
       const wrong = [
         finding({ disposition: "→ #3900 (P1f)" }),
