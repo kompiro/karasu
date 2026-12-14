@@ -74,11 +74,11 @@ FileTree コンポーネントにファイル管理機能を追加する。ヘ�
 
 > ✅ Automated — `packages/app/src/hooks/useOpenFileTracking.test.ts` › `moves the open file along with its folder, at any depth` / `leaves the open %s alone when src is renamed or deleted` / `follows the file that is open when the rename ends, not when it started` / `moves the diagram's entry and the compared file while another file is open`
 
-- [x] 名前の変更（フォルダのコピー）に時間がかかっているあいだに、開いているファイルへ入力した内容は、終わったあともエディタに残り、新しいパスに保存される。そのあいだに選んだファイルは、新しいパスで開く
+- [x] 名前の変更（フォルダのコピー）に時間がかかっているあいだに、開いているファイルへ入力した内容は、終わったあともエディタに残り、新しいパスに保存される。入力したあとで別のファイルへ移っていても同じ。そのあいだに選んだファイルは、新しいパスで開く
 
-> ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `text typed while the folder is being renamed is kept and saved (AC-3)`（OPFS の削除を止めたまま入力する）
+> ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `text typed while the folder is being renamed is kept and saved (AC-3)`（コピーを止めたまま入力を始め、打ち続けているあいだに終わらせる）
 
-> ✅ Automated — `packages/app/src/hooks/useOpenFileTracking.test.ts` › `keeps what was typed while %s was being renamed, and saves it under the new name` / `writes nothing over the moved file when nothing was typed meanwhile` / `opens a file still being read when its folder was renamed, under the new name`
+> ✅ Automated — `packages/app/src/hooks/useOpenFileTracking.test.ts` › `keeps what was typed during the copy, in the editor and on disk` / `keeps what was typed during the copy in a file left for another one` / `keeps what was typed during the copy in a file left and opened again` / `waits for the save of a file left for another one` / `drops no key typed around the end of a rename of %s` / `saves the text as it was before an edit that was undone` / `writes nothing over the moved file when nothing was typed meanwhile` / `opens it under the new name when its folder was renamed`
 
 ### AC-4: 削除
 
@@ -179,11 +179,17 @@ FileTree コンポーネントにファイル管理機能を追加する。ヘ�
 
 ### AC-11: ストアの失敗（[#4091](https://github.com/kompiro/karasu/issues/4091)）
 
-- [x] 作成・名前の変更・削除の途中でストアが失敗すると、何をできなかったかが画面上部のバナー（`⚠ Failed to create "<名前>": <原因>` など）に出る。入力欄は閉じ、同じ名前でやり直せる
+- [x] 作成・名前の変更・削除の途中でストアが失敗すると、何をできなかったかが画面上部のバナー（`⚠ Failed to create "<名前>": <原因>` など）に出る。入力欄は閉じる。作成と、名前の変更のコピーの途中での失敗では、その名前の作りかけを消すので、同じ名前でやり直せる（消すことにも失敗したときは残り、ツリーに出る）。コピーが終わったあとの失敗では、元のものと新しいものの両方が残る
 
 > ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `a store that fails says so, and keeps the name free for a retry (AC-11)`
 
 > ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `closes and reports it when the store fails at %s, and the next name still works` / `reports a failed rename and a failed delete, and keeps the file`
+
+> ✅ Automated — `packages/app/src/utils/file-tree-fs.test.ts` › `leaves %s, and nothing at %s, when the copy fails`
+
+> ✅ Automated — `packages/app/src/hooks/useOpenFileTracking.test.ts` › `keeps the old folder when the last keys cannot be saved to the new one`
+
+> ✅ Automated — `packages/app/src/hooks/useFileTreeOps.test.ts` › `leaves no entry behind, so the name is free for a retry`
 
 ## 検証方法
 

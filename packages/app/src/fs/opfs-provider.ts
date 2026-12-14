@@ -48,8 +48,11 @@ export class OpfsFileSystemProvider implements FileSystemProvider {
   async readFile(path: string): Promise<string> {
     const { dir, name } = await this.traverse(path);
     const fileHandle = await dir.getFileHandle(name);
-    const file = await fileHandle.getFile();
-    return file.text();
+    const read = async () => (await fileHandle.getFile()).text();
+    // A save that commits during the read replaces the file, and Chromium then
+    // fails the read with `NotReadableError` or `NotFoundError`. The file is
+    // there, so a second read gives what was saved.
+    return read().catch(read);
   }
 
   async writeFile(path: string, content: string): Promise<void> {

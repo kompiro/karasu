@@ -43,6 +43,13 @@ import type { FileSelectionStatus } from "../hooks/useFileSelection.js";
 
 const NO_NODE_METADATA_BY_PATH: Map<string, NodeMetadata> = new Map();
 
+export interface EditorSaves {
+  /** Saves the buffer as an edit of it would, after the saves asked for before. */
+  saveBuffer: () => Promise<void>;
+  /** Resolves once the saves under way have ended. */
+  settle: () => Promise<void>;
+}
+
 interface AppShellProps {
   entryPath: string | null;
   /**
@@ -55,6 +62,8 @@ interface AppShellProps {
   sidebarContent?: ReactNode;
   hideEditor?: boolean;
   recompileRef?: RefObject<(() => void) | null>;
+  /** Receives the editor's saves, for an operation that moves or removes files (#4082). */
+  editorSavesRef?: RefObject<EditorSaves | null>;
   /**
    * When set, the diff banner renders a "View pasted" button that invokes
    * this callback to re-display the pasted blob (Issue #739).
@@ -108,6 +117,7 @@ export function AppShell({
   sidebarContent,
   hideEditor,
   recompileRef,
+  editorSavesRef,
   onViewPasted,
   onFileChange,
   onRevealNode,
@@ -255,13 +265,25 @@ export function AppShell({
     navigateViewPath,
   });
 
-  const { handleEditorChange, handleFormat, handleTidyStyle, isStyleFile } = useEditorDocument({
-    fs,
-    currentFilePath,
-    fileContent,
-    dispatch,
-    recompile,
-  });
+  const { handleEditorChange, settleSaves, handleFormat, handleTidyStyle, isStyleFile } =
+    useEditorDocument({
+      fs,
+      currentFilePath,
+      fileContent,
+      dispatch,
+      recompile,
+    });
+
+  useEffect(() => {
+    if (!editorSavesRef) return;
+    editorSavesRef.current = {
+      saveBuffer: () => handleEditorChange(fileContent),
+      settle: settleSaves,
+    };
+    return () => {
+      editorSavesRef.current = null;
+    };
+  }, [editorSavesRef, handleEditorChange, settleSaves, fileContent]);
 
   const hasParseErrors = views.system.diagnostics.some((d) => d.severity === "error");
 

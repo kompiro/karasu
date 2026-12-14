@@ -114,6 +114,26 @@ describe("OpfsFileSystemProvider.exists", () => {
   });
 });
 
+// Renaming a folder while its open file is being edited reads it during a save.
+describe("OpfsFileSystemProvider.readFile", () => {
+  it.each(["NotReadableError", "NotFoundError"])(
+    "reads again when a save replaced the file during the read (%s)",
+    async (name) => {
+      const { root, fs } = await setup();
+      await fs.writeFile("/a.krs", "a");
+      const file = await root.getFileHandle("a.krs");
+      const text = async () => Promise.reject(domError(name));
+      const getFile = vi.spyOn(file, "getFile").mockResolvedValueOnce({ text });
+
+      expect(await fs.readFile("/a.krs")).toBe("a");
+
+      getFile.mockResolvedValue({ text });
+      await expect(fs.readFile("/a.krs")).rejects.toThrow(name);
+      await expect(fs.readFile("/b.krs")).rejects.toThrow("NotFoundError");
+    },
+  );
+});
+
 // #4091: the failure is transient, so the write that used to follow it landed.
 describe("ProjectManager on an OPFS that fails once", () => {
   it.each(["getDirectoryHandle", "getFileHandle"] as const)(

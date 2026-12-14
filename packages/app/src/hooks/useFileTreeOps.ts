@@ -1,9 +1,14 @@
 import { useCallback, useRef } from "react";
-import type { FileSystemProvider } from "@karasu-tools/core";
+import { normalizePath, type FileSystemProvider } from "@karasu-tools/core";
 import type { NameRefusal, NameTaken } from "../components/file-tree/types.js";
 import { SerialQueue } from "../fs/serial-queue.js";
-import { copyDirRecursive } from "../utils/file-tree-fs.js";
+import { copyForRename } from "../utils/file-tree-fs.js";
 import { isAtOrBelow } from "../utils/path-scope.js";
+
+export type FileRenamedHandler = (
+  oldPath: string,
+  newPath: string,
+) => void | Promise<string | null>;
 
 interface UseFileTreeOpsArgs {
   fs: FileSystemProvider;
@@ -16,9 +21,19 @@ interface UseFileTreeOpsArgs {
    * and brings it back (#4082). The path may be a folder's.
    */
   onFileDeleted?: (path: string) => void;
-  onFileRenamed?: (oldPath: string, newPath: string) => void;
-  /** Called right before a rename starts to copy, which can take a while. */
+  /**
+   * Called when the copy at `newPath` is complete and the item is still at
+   * `oldPath` as well, which is removed later. Resolves to the path at or below
+   * `newPath` that the caller has saved itself, if any (#4082).
+   */
+  onFileRenamed?: FileRenamedHandler;
+  /** Called when a rename starts: an edit made from here on may miss the copy. */
   onFileRenameStart?: () => void;
+  /**
+   * Resolves once the editor's saves under way have ended. Asked before a path is
+   * removed: a save that ends later is lost with it, or brings it back (#4082).
+   */
+  settleSaves?: () => Promise<void>;
   /**
    * Optional confirm hook for destructive ops. Defaults to `window.confirm`.
    * Exposed so tests can skip the dialog.
@@ -62,6 +77,7 @@ export function useFileTreeOps({
   onFileDeleted,
   onFileRenamed,
   onFileRenameStart,
+  settleSaves,
   confirm = typeof window !== "undefined" ? window.confirm.bind(window) : () => true,
 }: UseFileTreeOpsArgs): UseFileTreeOpsResult {
   const namingRef = useRef(new SerialQueue());
@@ -84,7 +100,15 @@ export function useFileTreeOps({
         fileName += ".krs";
       }
       const fullPath = `${parentPath}/${fileName}`;
-      const taken = await writeIfFree(fullPath, fileName, () => fs.writeFile(fullPath, ""));
+      const taken = await writeIfFree(fullPath, fileName, async () => {
+        try {
+          await fs.writeFile(fullPath, "");
+        } catch (err) {
+          // OPFS makes the entry before it writes, and the name would be taken.
+          await fs.delete(fullPath).catch(() => {});
+          throw err;
+        }
+      });
       if (taken) return taken;
       await reload();
       onFileCreated?.(fullPath);
@@ -118,36 +142,37 @@ export function useFileTreeOps({
       const parentPath = oldPath.substring(0, oldPath.lastIndexOf("/"));
       const newPath = `${parentPath}/${itemName}`;
       if (newPath === oldPath) return null;
-      if (isAtOrBelow(newPath, oldPath)) {
+      // Normalized, or `./src/x` would pass as another place than `src`.
+      if (isAtOrBelow(normalizePath(newPath), oldPath)) {
         return { movedName: oldPath.slice(parentPath.length + 1) };
       }
 
       const taken = await writeIfFree(newPath, itemName, async () => {
         onFileRenameStart?.();
-        if (kind === "file") {
-          await fs.writeFile(newPath, await fs.readFile(oldPath));
-        } else {
-          await copyDirRecursive(fs, oldPath, newPath);
-        }
+        await settleSaves?.();
+        await copyForRename(fs, oldPath, newPath, kind, async () => {
+          const savedByEditor = await onFileRenamed?.(oldPath, newPath);
+          await settleSaves?.();
+          return savedByEditor ?? null;
+        });
         await fs.delete(oldPath);
-        // In the task, so that the next rename starts after this one was told of.
-        onFileRenamed?.(oldPath, newPath);
       });
       if (taken) return taken;
       await reload();
       return null;
     },
-    [fs, writeIfFree, reload, onFileRenamed, onFileRenameStart],
+    [fs, writeIfFree, reload, onFileRenamed, onFileRenameStart, settleSaves],
   );
 
   const deleteItem = useCallback(
     async (path: string) => {
       if (!confirm(`Delete "${path.split("/").pop()}"?`)) return;
+      await settleSaves?.();
       await fs.delete(path);
       onFileDeleted?.(path);
       await reload();
     },
-    [fs, reload, onFileDeleted, confirm],
+    [fs, reload, onFileDeleted, settleSaves, confirm],
   );
 
   return { createFile, createDir, renameItem, deleteItem };

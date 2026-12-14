@@ -4,7 +4,7 @@ import { FileTreeView } from "./file-tree/FileTreeView.js";
 import { loadTree } from "../utils/file-tree-fs.js";
 import { updateNode } from "../utils/file-tree-tree.js";
 import { isAtOrBelow, pathAfterMove } from "../utils/path-scope.js";
-import { useFileTreeOps } from "../hooks/useFileTreeOps.js";
+import { useFileTreeOps, type FileRenamedHandler } from "../hooks/useFileTreeOps.js";
 import { useLatestRef } from "../hooks/useLatestRef.js";
 import { useTranslation } from "../i18n/index.js";
 import { errorDetail } from "../utils/error-detail.js";
@@ -23,8 +23,11 @@ interface FileTreeProps {
   onSelectFile: (path: string) => void;
   onFileCreated?: (path: string) => void;
   onFileDeleted?: (path: string) => void;
-  onFileRenamed?: (oldPath: string, newPath: string) => void;
+  /** See `useFileTreeOps`. */
+  onFileRenamed?: FileRenamedHandler;
   onFileRenameStart?: () => void;
+  /** See `useFileTreeOps`. */
+  settleSaves?: () => Promise<void>;
   /** Surface a failed create, rename or delete to the user (banner / toast). */
   reportError: (message: string) => void;
   /**
@@ -53,6 +56,7 @@ export function FileTree({
   onFileDeleted,
   onFileRenamed,
   onFileRenameStart,
+  settleSaves,
   reportError,
   onCompareWithCurrent,
   onSnapshotNow,
@@ -144,7 +148,7 @@ export function FileTree({
   const handleFileRenamed = useCallback(
     (oldPath: string, newPath: string) => {
       updateExpanded((paths) => paths.map((path) => pathAfterMove(path, oldPath, newPath)));
-      onFileRenamed?.(oldPath, newPath);
+      return onFileRenamed?.(oldPath, newPath);
     },
     [updateExpanded, onFileRenamed],
   );
@@ -164,6 +168,7 @@ export function FileTree({
     onFileDeleted: handleFileDeleted,
     onFileRenamed: handleFileRenamed,
     onFileRenameStart,
+    settleSaves,
   });
 
   const handleContextMenu = useCallback((e: React.MouseEvent, node: FileTreeNode) => {

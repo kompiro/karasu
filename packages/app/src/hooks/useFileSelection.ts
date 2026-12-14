@@ -42,9 +42,8 @@ interface UseFileSelectionResult {
    * The file or folder `from` was moved to `to`, or deleted (`null`). A read in
    * flight for a file there would end as "missing" and open an empty buffer on
    * the old path, so it starts over on the new one, or is dropped (#4082).
-   * Returns whether a read is in flight afterwards.
    */
-  followFileChange: (from: string, to: string | null) => boolean;
+  followFileChange: (from: string, to: string | null) => void;
 }
 
 /**
@@ -139,15 +138,17 @@ export function useFileSelection(
   const followFileChange = useCallback(
     (from: string, to: string | null) => {
       const pending = inFlightRef.current;
-      if (pending && isAtOrBelow(pending.path, from)) {
-        if (to !== null) {
-          void selectFile(pathAfterMove(pending.path, from, to), pending.fallback);
-        } else {
-          latestSelectionRef.current++;
-          inFlightRef.current = null;
-        }
+      if (!pending) return;
+      if (pending.fallback && isAtOrBelow(pending.fallback, from)) {
+        pending.fallback = to === null ? undefined : pathAfterMove(pending.fallback, from, to);
       }
-      return inFlightRef.current !== null;
+      if (!isAtOrBelow(pending.path, from)) return;
+      if (to !== null) {
+        void selectFile(pathAfterMove(pending.path, from, to), pending.fallback);
+      } else {
+        latestSelectionRef.current++;
+        inFlightRef.current = null;
+      }
     },
     [selectFile],
   );

@@ -339,48 +339,48 @@ test.describe("AT-0005 File management UI", () => {
     page,
     opfs,
   }) => {
-    await opfs.seed({
-      projects: [
-        { id: "files", name: "Files", files: { "index.krs": INDEX_KRS, "src/a.krs": OTHER_KRS } },
-      ],
-      lastProjectId: "files",
-    });
-    // A rename copies, then removes. Holding the removal leaves the time to type
+    const files = { "index.krs": INDEX_KRS, "src/a.krs": "// a", "src/z.krs": OTHER_KRS };
+    await opfs.seed({ projects: [{ id: "files", name: "Files", files }], lastProjectId: "files" });
+    await opfs.gotoApp();
+    // A rename copies first. Holding the copy of `z.krs` leaves the time to type
     // that a folder with many files gives.
-    await page.addInitScript(() => {
-      const w = window as unknown as { removalAsked: boolean; releaseRemoval: () => void };
-      const removeEntry = FileSystemDirectoryHandle.prototype.removeEntry;
-      FileSystemDirectoryHandle.prototype.removeEntry = async function (name, options) {
-        if (name === "src") {
+    await page.evaluate(() => {
+      const w = window as unknown as { copyAsked: boolean; releaseCopy: () => void };
+      const getFileHandle = FileSystemDirectoryHandle.prototype.getFileHandle;
+      FileSystemDirectoryHandle.prototype.getFileHandle = async function (name, options) {
+        if (name === "z.krs" && options?.create) {
           await new Promise<void>((resolve) => {
-            w.releaseRemoval = resolve;
-            w.removalAsked = true;
+            w.releaseCopy = resolve;
+            w.copyAsked = true;
           });
         }
-        return removeEntry.call(this, name, options);
+        return getFileHandle.call(this, name, options);
       };
     });
-    await opfs.gotoApp();
     await treeItem(page, "src").click();
     await treeItem(page, "a.krs").click();
     const editor = page.locator(".monaco-editor .view-lines").first();
-    await expect(editor).toContainText("Other Content");
+    await expect(editor).toContainText("// a");
 
     await treeContextMenuAction(page, "src", "Rename");
     const input = page.getByRole("textbox", { name: "Name", exact: true });
     await input.fill("lib");
     await input.press("Enter");
-    await page.waitForFunction(() => (window as unknown as { removalAsked: boolean }).removalAsked);
-    expect(await opfs.read("/projects/files/lib/a.krs")).toBe(OTHER_KRS);
-    await replaceEditorContent(page, "// typed meanwhile");
-    await expect.poll(() => opfs.read("/projects/files/src/a.krs")).toBe("// typed meanwhile");
-    await page.evaluate(() =>
-      (window as unknown as { releaseRemoval: () => void }).releaseRemoval(),
-    );
+    await page.waitForFunction(() => (window as unknown as { copyAsked: boolean }).copyAsked);
+    expect(await opfs.read("/projects/files/lib/a.krs")).toBe("// a");
+
+    // The rename ends while the keys are still coming.
+    const textbox = editorTextbox(page);
+    await textbox.press("Control+End");
+    const typed = " typed while the folder moves".repeat(2);
+    const typing = textbox.pressSequentially(typed, { delay: 30 });
+    await expect(editor).toContainText("// a typed wh");
+    await page.evaluate(() => (window as unknown as { releaseCopy: () => void }).releaseCopy());
+    await typing;
 
     await expect(treeItem(page, "src")).toHaveCount(0);
-    await expect.poll(() => opfs.read("/projects/files/lib/a.krs")).toBe("// typed meanwhile");
-    await expect(editor).toContainText("// typed meanwhile");
+    await expect(editor).toContainText(`// a${typed}`);
+    await expect.poll(() => opfs.read("/projects/files/lib/a.krs")).toBe(`// a${typed}`);
     expect(await opfs.read("/projects/files/src/a.krs")).toBeNull();
   });
 

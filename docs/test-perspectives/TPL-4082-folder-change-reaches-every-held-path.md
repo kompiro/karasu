@@ -58,7 +58,7 @@ scope:
 
 - [ ] その状態は、自分のパスだけでなく、上のどのフォルダが動いた・消えたときも付いていくか（開いているもの以外の状態も含む）
 - [ ] パスの比較は区切りごとか。`src` の操作が `src2/a.krs` と `src.krs` に効かないことをテストで確かめたか
-- [ ] 元のパスが無くなってから状態が移るまでの間に、元のパスへ書く処理が入らないか（通知は、読み直しなどの待ちより先に行う）
+- [ ] 元のパスが無くなってから状態が移るまでの間に、元のパスへ書く処理が入らないか（名前の変更では状態を先に移し、元を消すのは最後にする。削除の通知は、読み直しなどの待ちより先に行う）
 - [ ] 操作の途中に入った編集が残るか。画面にしか無い内容を、操作の前に写したもので置き換えないか
 - [ ] まだ終わっていない読み取りも、動いたパスに付いていくか、取りやめになるか
 - [ ] 一覧を読み直すとき、ストアに無い画面の状態を引き継いでいるか。読み直しの途中で変わった状態を、古い結果で戻さないか
@@ -68,7 +68,10 @@ scope:
 
 - 比較と付け替えは `packages/app/src/utils/path-scope.ts` の `isAtOrBelow` / `pathAfterMove` を使い、その場で `startsWith` を書かない
 - ファイルツリーの操作に付いていく状態は、`useOpenFileTracking` と reducer の `FILE_OR_FOLDER_MOVED` / `FILE_OR_FOLDER_DELETED` に集める。パスを持つ状態を足すときは、ここにも足す
-- 開いているファイルは読み直さず、バッファを残したままパスを移す。操作の途中に入力があったときだけ、バッファを新しいパスに保存する（`useOpenFileTracking`）。読み取り中の選択は `useFileSelection` の `followFileChange` で付いていく
+- 名前の変更は、コピー、エディタの移動、残りの入力の保存、途中で保存されたファイルの写し直し、元の削除の順に行う（`copyForRename`）。エディタを先に移すので、写し直すものは増え続けない。開いているファイルは読み直さず、バッファを残したままパスを移す（`useOpenFileTracking`）
+- 元のパスを消す前に、途中の保存が終わるのを待つ（`settleSaves`）。消したあとに終わる保存は、内容を失うか、元のパスを作り直す
+- 入力の保存は、エディタ自身の保存の経路を通す。ストアに直接書くと、エディタがそれを外からの書き込みと見て、直後の入力を巻き戻す。このずれは、監視と保存の遅れを入れたテストでしか見えない
+- 読み取り中の選択は `useFileSelection` の `followFileChange` で付いていく
 - 開いているフォルダは、ツリーのデータとは別に集合で持ち、読み直しは集合を渡して行う（`loadTree`）。最後に始めた読み直しだけを画面に反映する（`FileTree`）
 
 ## 派生元 spec
@@ -79,6 +82,6 @@ scope:
 
 - `packages/app/src/hooks/useOpenFileTracking.test.ts`（名前の変更と削除で、開いているファイル・図の入口・比較の相手が付いていく。`src2/a.krs` には効かない）
 - `packages/app/src/utils/path-scope.test.ts`（区切りごとの比較と付け替え）
-- `packages/app/src/hooks/useFileTreeOps.test.ts`（`useFileTreeOps order of the callback and the reload`: 通知が読み直しより先）
+- `packages/app/src/hooks/useFileTreeOps.test.ts`（`useFileTreeOps order of the callback and the reload`: 通知が読み直しより先で、元を消すのは状態が移ったあと）
 - `packages/app/src/components/FileTree.test.tsx`（`FileTree keeps its folders open (AT-0005 AC-10)`: 保存・作成・名前の変更・削除のあともフォルダが開いたまま）
 - `packages/e2e/tests/at-0005-file-management-ui.spec.ts`（`Rename of a folder into itself is refused, and its open file follows a rename (AC-9 / AC-10)`: 実ブラウザの OPFS で、名前を変えたあとの編集が元のフォルダを作り直さない）

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ProjectSelector } from "./components/ProjectSelector.js";
 import { SwitchProjectCommand } from "./components/SwitchProjectCommand.js";
 import { FileTree } from "./components/FileTree.js";
-import { AppShell } from "./components/AppShell.js";
+import { AppShell, type EditorSaves } from "./components/AppShell.js";
 import { PasteCompareDialog } from "./components/PasteCompareDialog.js";
 import { ErrorBanner } from "./components/ErrorBanner.js";
 import { FirstRunExperience } from "./components/first-run/FirstRunExperience.js";
@@ -185,13 +185,15 @@ export function ProjectModeApp() {
     [selectFile],
   );
 
+  const editorSavesRef = useRef<EditorSaves | null>(null);
+  const saveBuffer = useCallback(async () => editorSavesRef.current?.saveBuffer(), []);
+  const settleSaves = useCallback(async () => editorSavesRef.current?.settle(), []);
   const { handleFileRenameStart, handleFileRenamed, handleFileDeleted } = useOpenFileTracking({
-    fs,
     currentFilePath,
     fileContent,
     dispatch,
-    selectFile,
     followFileChange,
+    saveBuffer,
   });
 
   const handleSelectProject = useCallback(
@@ -246,6 +248,7 @@ export function ProjectModeApp() {
       onFileDeleted={handleFileDeleted}
       onFileRenameStart={handleFileRenameStart}
       onFileRenamed={handleFileRenamed}
+      settleSaves={settleSaves}
       reportError={reportError}
       onCompareWithCurrent={handleCompareWithCurrent}
       onCompareWithPaste={paste.openPasteDialog}
@@ -263,6 +266,7 @@ export function ProjectModeApp() {
         sidebarContent={sidebarContent}
         onViewPasted={compareSource?.kind === "pasted" ? paste.viewPasted : undefined}
         onFileChange={selectFile}
+        editorSavesRef={editorSavesRef}
       />
       <SwitchProjectCommand
         projects={projects}
