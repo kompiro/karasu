@@ -302,8 +302,17 @@ describe("useFileSelection", () => {
 describe("selecting the open file again, with the editor's saves going through (#3626, TPL-1535)", () => {
   /** A write takes a while to commit, as OPFS does on close(). */
   class SlowWrites extends InMemoryFileSystemProvider {
+    private held: Promise<void> = Promise.resolve();
+    /** Keeps the writes asked for from now on from committing until released. */
+    hold(): () => void {
+      let release = (): void => {};
+      this.held = new Promise((resolve) => (release = resolve));
+      return release;
+    }
     override async writeFile(path: string, content: string): Promise<void> {
+      const { held } = this;
       await new Promise((resolve) => setTimeout(resolve, 30));
+      await held;
       await super.writeFile(path, content);
     }
   }
@@ -376,12 +385,16 @@ describe("selecting the open file again, with the editor's saves going through (
     const { disk, hook } = await openWith("base");
     await disk.writeFile("/p/other.krs", "other");
 
+    const release = disk.hold();
     await act(async () => hook.result.current.type("base+X"));
     await act(async () => hook.result.current.clickInTree("/p/other.krs"));
     expect(hook.result.current.state.fileContent).toBe("other");
-    expect(await disk.readFile(path)).toBe("base");
 
     await act(async () => hook.result.current.clickInTree(path));
+    await settle();
+    expect(hook.result.current.state.fileContent).toBe("other");
+    expect(await disk.readFile(path)).toBe("base");
+    await act(async () => release());
     await waitFor(() => expect(hook.result.current.state.currentFilePath).toBe(path));
     expect(hook.result.current.state.fileContent).toBe("base+X");
 
@@ -412,10 +425,14 @@ describe("selecting the open file again, with the editor's saves going through (
 
   it("renames the open file with the edit its save has not committed", async () => {
     const { disk, hook } = await openWith("base");
+    const release = disk.hold();
     await act(async () => hook.result.current.type("base+X"));
-    expect(await disk.readFile(path)).toBe("base");
-
-    await act(() => hook.result.current.ops.renameItem(path, "renamed.krs", "file"));
+    await act(async () => {
+      const renamed = hook.result.current.ops.renameItem(path, "renamed.krs", "file");
+      expect(await disk.readFile(path)).toBe("base");
+      release();
+      await renamed;
+    });
     expect(await disk.readFile("/p/renamed.krs")).toBe("base+X");
     expect(await disk.exists(path)).toBe(false);
   });
