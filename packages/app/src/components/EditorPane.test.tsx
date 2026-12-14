@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import type { editor } from "monaco-editor";
@@ -144,6 +144,9 @@ describe("EditorPane IME composition gating", () => {
   it("ends a composition that the switch dropped without an event", async () => {
     const onIndexChange = vi.fn<(value: string) => void>();
     const onOtherChange = vi.fn<(value: string) => void>();
+    // React logs a flushSync called inside its own effects, and does not flush.
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => consoleError.mockRestore());
     const { rerender } = renderEditor(onIndexChange);
 
     compositionStartListener?.();
@@ -155,6 +158,7 @@ describe("EditorPane IME composition gating", () => {
 
     expect(onIndexChange).toHaveBeenCalledExactlyOnceWith("index に");
     expect(onOtherChange).toHaveBeenCalledExactlyOnceWith("other typed");
+    expect(consoleError).not.toHaveBeenCalled();
   });
 });
 

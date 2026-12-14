@@ -30,10 +30,12 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-4100-editor-file-switch.spec.ts` › `undo does not bring back the content a renamed or deleted file had (AT-C, AT-D)`
 
-- [ ] AT-D: 消したファイルと同じ名前で作り直したファイルで undo しても、消したファイルの内容は戻らない。ただし、中身を空にして
-  から消したファイルは、作り直した空のファイルと区別できず、undo で空にする前の内容に戻る（AT-B と同じ扱い）
+- [ ] AT-D: 消したファイルと同じ名前で作り直したファイルで undo しても、消したファイルの内容は戻らない
 
   > ✅ Automated — `packages/e2e/tests/at-4100-editor-file-switch.spec.ts` › `undo does not bring back the content a renamed or deleted file had (AT-C, AT-D)`
+
+AT-C と AT-D には例外が 1 つある。中身を空にしてから名前を変えるか消したファイルは、同じ名前で作った空のファイルと
+区別できないので、undo で空にする前の内容に戻る。
 
 ### AC-2: 変換中の文字列は、打ったファイルに残る
 

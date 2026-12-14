@@ -46,11 +46,6 @@ async function undoThenType(page: Page, times: number, mark: string) {
 
 /** Composes in index.krs while other.krs opens, then types in other.krs: each file gets its own. */
 async function composeWhileNextFileOpens(page: Page, opfs: OpfsFixture) {
-  // React logs a flushSync called inside its own effects, and does not flush.
-  const reactErrors: string[] = [];
-  page.on("console", (m) => {
-    if (m.type() === "error" && m.text().includes("flushSync")) reactErrors.push(m.text());
-  });
   // Holds the read of other.krs, so that typing goes on in index.krs meanwhile.
   await page.addInitScript(() => {
     const w = window as unknown as { releaseRead: () => void };
@@ -79,7 +74,6 @@ async function composeWhileNextFileOpens(page: Page, opfs: OpfsFixture) {
   await page.keyboard.type("// typed");
   await expect.poll(() => opfs.read(OTHER_PATH)).toBe(`${OTHER}// typed`);
   await expect.poll(() => opfs.read(INDEX_PATH)).toBe(`${INDEX}に`);
-  expect(reactErrors).toEqual([]);
 }
 
 test.describe("AT-4100 switching files in the editor", () => {
