@@ -10,7 +10,7 @@ scope:
     - core
 assumptions:
   - "symbol: packages/core/src/view/resource-promotion.ts :: deriveUsecaseResourceNodes"
-  - "symbol: packages/core/src/resolver/style-resolver.ts :: addMissingEdgeStyles"
+  - "symbol: packages/core/src/resolver/style-resolver.ts :: styleSliceEdges"
   - "symbol: packages/core/src/resolver/style-resolver.ts :: edgeSelectorMatches"
   - "grep: packages/core/src/resolver/style-resolver.ts :: extraEdges\\?: KrsEdge\\[\\]"
   - "file: packages/core/src/integration/read-write-edge-width.test.ts"
