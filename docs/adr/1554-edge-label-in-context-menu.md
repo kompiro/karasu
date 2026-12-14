@@ -13,7 +13,7 @@ scope:
     - app
 assumptions:
   - "grep: packages/core/src/renderer/edge-routing.ts :: data-edge-label"
-  - "symbol: packages/core/src/types/ast.ts :: syntheticLabel"
+  - "symbol: packages/core/src/types/edge.ts :: syntheticLabel"
   - "symbol: packages/app/src/components/EdgeContextMenu.tsx :: EdgeContextMenu"
   - "file: docs/acceptance/1554-edge-label-in-context-menu.md"
 ---

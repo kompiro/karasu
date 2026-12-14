@@ -115,9 +115,15 @@ export const SINGLE_DOCUMENT_CONTEXT: Record<WarningKind, SingleDocumentSide> = 
   "cross-system-ref-implicit-external": UNDER(
     "Fires only when the target system resolves within this document.",
   ),
-  "cross-system-ref-unresolved": FIRES(
-    "Reports a dotted endpoint (Billing.Api) that resolves nowhere in the model it was handed.",
-  ),
+  "cross-system-ref-unresolved": {
+    sheets: "independent",
+    imports: "fires-on-imported-target",
+    singleDocument: "suppressed",
+    why:
+      "The dotted half of unresolved-edge-endpoint, dropped for the same reason: a path into an " +
+      "imported file resolves once the files are merged, and every block's edges are checked " +
+      "(#3655, #3726).",
+  },
   "unresolved-edge-endpoint": {
     sheets: "independent",
     imports: "fires-on-imported-target",

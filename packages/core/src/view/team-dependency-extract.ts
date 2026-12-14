@@ -38,6 +38,7 @@ import {
   resolveEdgeEndpoint,
   type EdgeEndpointIndex,
 } from "../resolver/edge-endpoint.js";
+import { childEnd, targetReadings } from "../resolver/edge-target.js";
 
 /**
  * How two teams stand to each other in the org tree.
@@ -286,7 +287,7 @@ function topLevelRoots(file: KrsFile): KrsNode[] {
  * `peers(C)` narrows a reference to what the declaring block can reach, which
  * is the precise answer whenever it applies — it is what tells two same-named
  * nodes in two systems apart. But it deliberately does **not** cover every
- * placement that renders: `docs/spec/syntax.md` § Endpoint scope exempts three,
+ * placement that renders: `docs/spec/syntax.md` § Endpoint scope exempts two,
  * of which `domain` -> `domain` at any distance is the one that matters here.
  * A cross-service domain edge is exactly where a dependency is usually
  * recorded, and it is outside `peers(C)` by construction (the peer set is the
@@ -314,9 +315,9 @@ function topLevelRoots(file: KrsFile): KrsNode[] {
 function endpointNodes(
   index: EdgeEndpointIndex,
   container: KrsNode,
-  endpoint: string,
+  ref: NodeIdPath,
 ): readonly DeclaredNodePath[] {
-  const resolution = resolveEdgeEndpoint(index, container, edgeEndpointRef(endpoint));
+  const resolution = resolveEdgeEndpoint(index, container, ref);
   if (resolution.inScope.length > 0) return resolution.inScope;
   const root = index.pathOf(container)[0];
   return resolution.matches.filter((m) => m.path[0] === root);
@@ -378,8 +379,15 @@ export function extractTeamDependencies(file: KrsFile): TeamDependencyReport {
     if (container.kind === "entity") continue;
 
     for (const edge of container.edges) {
-      const fromMatches = endpointNodes(endpointIndex, container, edge.from);
-      const toMatches = endpointNodes(endpointIndex, container, edge.to);
+      const fromMatches = endpointNodes(endpointIndex, container, edgeEndpointRef(edge.from));
+      // An edge between two children of this block ends on that sibling. Any other
+      // is read here and not from `edge.target`: an id that names several nodes
+      // stands for all of them, and not only for the one a view draws.
+      const inside = edge.target && childEnd(edge, endpointIndex.pathOf(container));
+      const toMatches =
+        (inside && edge.target ? [edge.target] : targetReadings(edge))
+          .map((ref) => endpointNodes(endpointIndex, container, ref))
+          .find((matches) => matches.length > 0) ?? [];
       const resolve = (matches: readonly DeclaredNodePath[]) =>
         matches.map((match) => ({ match, owners: resolveOwners(match.path, ownership) }));
       const fromResolved = resolve(fromMatches);

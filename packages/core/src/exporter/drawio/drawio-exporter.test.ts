@@ -313,6 +313,36 @@ describe("exportDrawio", () => {
     expect(xml).toMatch(/id="p-db"[^>]*style="[^"]*shape=cylinder3/);
   });
 
+  it("gives each of several edges between two cards a cell id, keeping the first one's", () => {
+    const card = {
+      ...{ x: 0, y: 0, width: 10, height: 10, label: "", kind: "service" as const },
+      ...{ properties: { links: [] }, linkCount: 0, hasChildren: false, hasDescription: false },
+    };
+    const point = { fromPoint: { x: 0, y: 0 }, toPoint: { x: 0, y: 0 } };
+    const xml = exportDrawio({
+      pages: [
+        {
+          id: "p",
+          name: "P",
+          layout: makeLayout({
+            nodes: new Map(["A", "B", "B_2"].map((id) => [id, { ...card, id }])),
+            edges: [
+              { from: "A", to: "B", kind: "sync", ...point },
+              { from: "A", to: "B", kind: "async", ...point },
+              // Ends on the id the second edge was numbered with.
+              { from: "A", to: "B_2", kind: "sync", ...point },
+              { from: "A", to: "B", kind: "sync", writtenTo: "Shop.B.C", ...point },
+            ],
+          }),
+        },
+      ],
+    });
+    const ids = [...xml.matchAll(/<mxCell id="([^"]*edge[^"]*)"/g)].map((m) => m[1]);
+    expect(ids[0]).toBe("p-edge-A-_B");
+    expect(ids).toHaveLength(4);
+    expect(new Set(ids).size).toBe(4);
+  });
+
   it("skips edges whose endpoints are not rendered on the page", () => {
     const layout = makeLayout({
       edges: [

@@ -34,7 +34,7 @@ const ENTITY_KEYS = new Set([
   "loc",
 ]);
 /** Keys a relation edge on an entity may carry: no label, no property block. */
-const RELATION_KEYS = new Set(["from", "to", "kind", "tags", "loc"]);
+const RELATION_KEYS = new Set(["from", "to", "target", "kind", "tags", "loc"]);
 
 /** The keys the parser set to a value (it writes some optional fields as `undefined`). */
 function definedKeys(value: object): string[] {

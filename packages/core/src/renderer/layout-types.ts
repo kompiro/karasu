@@ -52,6 +52,8 @@ export interface LayoutNode {
    * systems may both declare `Api`, and the multi-system root draws both.
    */
   path?: readonly string[];
+  /** Path of the node a ghost card shows, for style and facets only: its id may be a key (#4038). */
+  sourcePath?: readonly string[];
   label: string;
   /** Source-node tags (e.g. `external`, the collapse-stub marker). Used by the
    * renderer to detect collapsible categories and stubs (Issue #1821). */
@@ -102,6 +104,8 @@ export interface LayoutEdge {
   from: string;
   to: string;
   label?: string;
+  /** `KrsEdge.to`, when it is a path into the card at `to`; what style and diff state key on. */
+  writtenTo?: string;
   fromPoint: { x: number; y: number };
   toPoint: { x: number; y: number };
   /** "sync" (`->`) or "async" (`-->`); needed to disambiguate canonicalId in the SVG output. */

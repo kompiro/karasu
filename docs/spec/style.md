@@ -208,7 +208,10 @@ edge[to=AuthService] { color: #F59E0B; } /* everything calling AuthService */
 `<id>` is a node id. It may be a **dot-notation endpoint** (e.g.
 `edge[to=OrderDB.OrderTable]`) for synthesized usecase→resource edges,
 consistent with the base form `edge#PlaceOrder->OrderDB.OrderTable`. The id is
-compared against the edge's `from` / `to` endpoint in the active view.
+compared against the edge's `from` / `to` endpoint in the active view. Where the
+two ends stand side by side, that is the node's own id, also when the model writes
+the whole path: `Ordering -> Shop.Billing` inside `Shop` matches `edge[to=Billing]`
+and `edge#Ordering->Billing`.
 
 Both selectors score **11** (`edge` kind 1 + endpoint predicate 10) — the same
 tier as `edge[<tag>]`. They combine with tags and a single edge can match both

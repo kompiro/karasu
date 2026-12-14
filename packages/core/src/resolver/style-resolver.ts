@@ -1,21 +1,26 @@
 import type {
   KrsNode,
   KrsEdge,
-  EdgeKind,
+  KrsFile,
   DeployNode,
+  Diagnostic,
+  NodeIdPath,
   OrganizationBlock,
   TeamNode,
 } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
-import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
-import { edgeKey, edgeKindKey } from "../view/edge-key.js";
+import { UNASSIGNED_SYSTEM_ID, withoutUnassignedSegment } from "../view/unassigned-system.js";
+import { canvasSpelling } from "../view/anchored-edges.js";
+import { edgeStyleKey } from "../view/edge-key.js";
 import { hasShape } from "../shapes/shape-registry.js";
 // `hasShape` answers for the built-in icons only once they are registered (#2802).
 import "../shapes/builtin-icons.js";
+import { assignEdgeCanonicalIds } from "./canonical-id.js";
 import { withoutLosingBuiltinVariants } from "./variant-rules.js";
 import { NON_AUTHOR_SHEET_IDS } from "../builtins/non-author-sheets.js";
 import { flattenSheetsInCascadeOrder, mergeInCascadeOrder } from "../style/cascade.js";
+import { viewSpelledEdges, type ViewSpelledEdges } from "../view/view-slice.js";
 import type {
   StyleSheet,
   StyleRule,
@@ -231,7 +236,7 @@ export function resolveStyles(
 
   for (const system of systems) {
     processNodes([system], [], []);
-    for (const edge of collectEdges(system)) {
+    for (const edge of collectEdges(system, withoutUnassignedSegment([system.id]))) {
       const style = resolveEdgeStyle(edge, allRules, cyclicTag);
       // Kind-qualified key (preferred by the renderer) so parallel sync/async
       // edges keep distinct styles; bare key as a fallback for synthetic edges.
@@ -254,7 +259,7 @@ export function resolveStyles(
     if (Object.keys(hints).length > 0) layoutHints.set(id, hints);
   }
 
-  if (extraEdges) addMissingEdgeStyles(edgeStyles, allRules, extraEdges, cyclicTag);
+  if (extraEdges) styleSliceEdges(edgeStyles, allRules, extraEdges, cyclicTag);
 
   if (deployNodes) {
     for (const unit of deployNodes) {
@@ -394,9 +399,13 @@ function orgNodeSelectorMatches(node: OrgNodeDescriptor, sel: StyleSelector): bo
   return true;
 }
 
+/** Only a bare `edge` rule: one that names some edges says nothing about the others (#4095). */
 function resolveDefaultEdgeStyle(rules: StyleRule[]): ResolvedEdgeStyle {
   const matching = rules.filter(
-    (rule) => rule.selector.nodeType === "edge" && rule.selector.tags.length === 0,
+    ({ selector: { nodeType, tags, facets, edgeId, edgeFrom, edgeTo } }) =>
+      nodeType === "edge" &&
+      tags.length + facets.length === 0 &&
+      (edgeId ?? edgeFrom ?? edgeTo) === undefined,
   );
   return toResolvedEdgeStyle(mergeInCascadeOrder(matching));
 }
@@ -521,10 +530,11 @@ function toResolvedFrameStyle(props: Record<string, string>): ResolvedFrameStyle
   return style;
 }
 
-function collectEdges(node: KrsNode): KrsEdge[] {
-  const edges: KrsEdge[] = [...node.edges];
+/** Every edge declared under `node`, the block at `path`, spelled as it is drawn (#3655). */
+function collectEdges(node: KrsNode, path: NodeIdPath): KrsEdge[] {
+  const edges = node.edges.map((edge) => canvasSpelling(edge, path));
   for (const child of node.children) {
-    edges.push(...collectEdges(child));
+    edges.push(...collectEdges(child, [...path, child.id]));
   }
   return edges;
 }
@@ -791,69 +801,59 @@ export function nodeStyleKey(id: string, annotations: readonly string[] | undefi
 }
 
 /**
- * Style edges that are not in the model — the ones a view derives at
- * extraction time (implicit service edges, entity relations projected onto a
- * store canvas) — without disturbing an authored edge's entry: only a key the
- * map lacks is added, so a `.krs` edge on the same pair keeps its own style.
+ * Style the edges of a view slice. An edge the model wrote gets its entry under
+ * the spelling the view gave its end, so `A -> S.B` is styled like `A -> B`
+ * (#3655); where several share an entry the last one decides. An edge a view
+ * derives (implicit service edges, entity relations projected onto a store
+ * canvas) only takes an entry the map lacks, so an authored edge on the same
+ * pair keeps its own style.
  */
-function addMissingEdgeStyles(
+function styleSliceEdges(
   edgeStyles: Map<string, ResolvedEdgeStyle>,
   rules: StyleRule[],
   edges: readonly KrsEdge[],
   cyclicTag = true,
 ): void {
   for (const edge of edges) {
-    const qualifiedKey = edgeStyleKey(edge.from, edge.to, edge.kind);
-    if (edgeStyles.has(qualifiedKey)) continue;
+    const keys = [edge.kind, undefined].map((kind) => edgeStyleKey(edge.from, edge.to, kind));
+    if (edge.target === undefined && edgeStyles.has(keys[0])) continue;
     const style = resolveEdgeStyle(edge, rules, cyclicTag);
-    edgeStyles.set(qualifiedKey, style);
-    if (!edgeStyles.has(edgeStyleKey(edge.from, edge.to, undefined))) {
-      edgeStyles.set(edgeStyleKey(edge.from, edge.to, undefined), style);
+    for (const key of keys) {
+      if (edge.target !== undefined || !edgeStyles.has(key)) edgeStyles.set(key, style);
     }
   }
 }
 
-const flattenedRulesCache = new WeakMap<StyleSheet[], StyleRule[]>();
-
 /**
- * Give a view slice's derived edges a style entry after `resolveStyles` ran.
+ * The styles of each page of a static bundle. They are resolved once for the
+ * model, and `stylesOf` gives a page's slice a copy with an entry for every edge
+ * of it, as the compile path does by handing its slice to `resolveStyles` as
+ * `extraEdges`.
  *
- * The compile path hands the slice's edges to `resolveStyles` as `extraEdges`
- * up front. The static bundles cannot: they resolve styles once and then
- * extract one slice per drill-down page, so an edge that exists only on a page
- * — `[implicit]` service edges, `[projected]` store relations (#2721) — fell
- * back to `defaultEdgeStyle` there, losing its colour and even its `[async]`
- * dash. Calling this on each page's slice closes that gap (TPL-219: the static
- * bundle shows what the app shows). Returns the slice for use inline.
+ * Without an entry an edge that exists only on a page (`[implicit]` service
+ * edges, `[projected]` store relations, #2721) falls back to `defaultEdgeStyle`,
+ * losing its colour and even its `[async]` dash (TPL-219: the static bundle shows
+ * what the app shows). In one map for all pages, two edges on two pages between
+ * the same two ids would take each other's style (#3655).
  */
-export function styleDerivedEdges<T extends { childEdges: KrsEdge[] }>(
-  slice: T,
-  styles: ResolvedStyles,
+export function pageStyles(
+  systems: KrsNode[],
   sheets: StyleSheet[],
-): T {
-  let rules = flattenedRulesCache.get(sheets);
-  if (!rules) {
-    rules = flattenSheetsInCascadeOrder(sheets);
-    flattenedRulesCache.set(sheets, rules);
-  }
-  addMissingEdgeStyles(styles.edges, rules, slice.childEdges);
-  return slice;
-}
-
-/**
- * Build the style-map key for an edge.
- *
- * Parallel edges between the same `(from, to)` pair (e.g. a sync `A -> B` and an
- * async `A --> B`) must each keep their own resolved style — `kind` drives the
- * stroke style, so keying the map by `from->to` alone makes the last edge clobber
- * the others. Appending the kind disambiguates them. Synthetic layout-only edges
- * (delivers, owns, ghosts, aggregated domain edges) pass `kind === undefined` and
- * fall back to the bare `from->to` key, which the resolver also registers.
- *
- * The pair goes through `edgeKey` / `edgeKindKey`, so `a -> "b->c"` and
- * `"a->b" -> c` keep two entries instead of sharing `a->b->c` (#3481). An
- * ordinary edge keys `A->B` / `A->B#sync` as before.
- */
-export function edgeStyleKey(from: string, to: string, kind: EdgeKind | undefined): string {
-  return kind === undefined ? edgeKey({ from, to }) : edgeKindKey({ from, to, kind });
+  nodePathRanking: KrsFile["nodePathRanking"] | undefined,
+  diagnostics: Diagnostic[],
+): { warnings: ResolvedStyleWarning[]; stylesOf: (slice: ViewSpelledEdges) => ResolvedStyles } {
+  const base = resolveStyles(systems, sheets, [], undefined, undefined, undefined, nodePathRanking);
+  const rules = flattenSheetsInCascadeOrder(sheets);
+  const stylesOf = (slice: ViewSpelledEdges): ResolvedStyles => {
+    const edges = new Map(base.edges);
+    // `edge#` rules match the id an edge has on this page (#4097). Pages share the
+    // edges of the model: the ids go on copies, and an ambiguous one is reported once.
+    const childEdges = slice.childEdges.map((edge) => ({ ...edge }));
+    for (const d of assignEdgeCanonicalIds(childEdges)) {
+      if (!diagnostics.some((o) => o.code === d.code && o.loc === d.loc)) diagnostics.push(d);
+    }
+    styleSliceEdges(edges, rules, viewSpelledEdges({ ...slice, childEdges }));
+    return { ...base, edges };
+  };
+  return { warnings: base.warnings, stylesOf };
 }
