@@ -7,14 +7,16 @@ export function nodeId(node: KrsNode): string {
 }
 
 /**
- * Identity of a drawn edge: the endpoint pair **and** the arrow kind, so a
- * sync and an async edge between the same pair stay two edges. Suppression of
- * *derived* edges keys on the bare pair instead — see `explicitKeys`. Built by
+ * Identity of a drawn edge: the endpoint pair, the arrow kind **and** the label,
+ * which is what `docs/spec/syntax.md` calls an exact duplicate where two files
+ * merge (`isSameEdge`). A sync and an async edge between one pair stay two
+ * edges, and so do two edges that say different things. Suppression of
+ * *derived* edges keys on the bare pair instead — see `explicitKeys`. Built on
  * {@link edgeKindKey}, so an endpoint carrying `->` cannot pose as another
  * pair (#3111).
  */
 export function drawnEdgeKey(edge: KrsEdge): string {
-  return edgeKindKey(edge);
+  return JSON.stringify([edgeKindKey(edge), edge.label]);
 }
 
 /**

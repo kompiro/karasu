@@ -109,6 +109,36 @@ it("an edge from a domain of the system to its own entity is drawn on the domain
   expect(drawn(source, ["S", "C"])).toEqual(["C>S.C.C"]);
 });
 
+describe("two edges between the same two nodes", () => {
+  const labels = (source: string, viewPath: string[]) => {
+    const { svg } = compile(source, { diagramType: "system", viewPath });
+    return ["asks", "pays"].filter((label) => svg.includes(`>${label}<`));
+  };
+
+  it.each([
+    ["of a system", "service A {} service B {} A -> B ASKS A -> B PAYS", []],
+    ["of a service", "service A { A -> B ASKS A -> B PAYS } service B {}", []],
+    ["of a service and its system", "service A { A -> B ASKS } service B {} A -> B PAYS", []],
+    [
+      "of a domain",
+      "service X { domain A { A -> B ASKS A -> B PAYS } domain B {} }",
+      ["Shop", "X"],
+    ],
+  ])("are both drawn when they say different things, in the block %s", (_, body, viewPath) => {
+    const source = `system Shop { ${body} }`
+      .replace("ASKS", '"asks"\n')
+      .replace("PAYS", '"pays"\n');
+    expect(drawn(source, viewPath)).toEqual(["A>B", "A>B"]);
+    expect(labels(source, viewPath)).toEqual(["asks", "pays"]);
+  });
+
+  it("are one arrow when a service repeats what its system says", () => {
+    const source = `system Shop { service A { A -> B "asks" } service B {}
+      A -> B "asks" }`;
+    expect(drawn(source)).toEqual(["A>B"]);
+  });
+});
+
 describe("compare mode with two `system` blocks of one id", () => {
   const a = "system S { service A {} service B {} A -> B }";
   const c = "system S { service C {} service D {} C -> D }";
