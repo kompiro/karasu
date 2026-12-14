@@ -183,8 +183,12 @@ is required to contribute: a plain `git` / `pnpm` / `gh` workflow works.
    when your change brought the problem in, or when it was there before and the
    fix is small (about 50 lines, tests included) and in a file you already
    change. If it is wrong, or is an older problem that does not fit in your PR,
-   reply with your reasoning on the thread and resolve it; you do not need to
-   file an Issue for it. What we ask you not to do is resolve a comment silently.
+   reply with your reasoning on the thread and resolve it. An older problem
+   needs an Issue, linked from the thread, only when in ordinary use it loses
+   data or makes a diagram or a diagnostic wrong, or when it blocks planned
+   work (the table in [decisions.md](docs/process/decisions.md), in Japanese).
+   Report a security problem as [SECURITY.md](SECURITY.md) says, not on the
+   thread. What we ask you not to do is resolve a comment silently.
    CodeRabbit does not re-review on every push; once you have fixed a
    Critical or Major finding, post `@coderabbitai review` as a **top-level
    PR comment** (it is ignored inside a thread reply). If no CodeRabbit
