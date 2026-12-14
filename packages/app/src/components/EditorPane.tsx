@@ -1,9 +1,12 @@
 import KarasuEditor, { type Monaco } from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
 import { useCallback, useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import { useTheme } from "../theme/index.js";
 
 interface EditorPaneProps {
+  /** The open file, or `null` when none is. Each file gets a Monaco model of its own. */
+  path: string | null;
   value: string;
   onChange: (value: string) => void;
   /** Called once when the Monaco editor instance is ready */
@@ -131,7 +134,16 @@ function registerKrsLanguage(monaco: Monaco): void {
   });
 }
 
-export function EditorPane({ value, onChange, onEditorReady, onFormat }: EditorPaneProps) {
+/**
+ * Hands an edit to the parent and renders it before the next key. KarasuEditor
+ * writes a `value` that differs from the buffer into it, so a render that comes
+ * a key late would take that key back.
+ */
+function renderChange(onChange: (value: string) => void, value: string): void {
+  flushSync(() => onChange(value));
+}
+
+export function EditorPane({ path, value, onChange, onEditorReady, onFormat }: EditorPaneProps) {
   const { effectiveTheme } = useTheme();
   const monacoRef = useRef<Monaco | null>(null);
   // Keep a ref so the Shift+Alt+F keybinding always calls the latest onFormat,
@@ -141,20 +153,29 @@ export function EditorPane({ value, onChange, onEditorReady, onFormat }: EditorP
     onFormatRef.current = onFormat;
   }, [onFormat]);
 
-  // Latest onChange in a ref so composition-end handler (registered once at
-  // mount) can flush via the current parent callback.
-  const onChangeRef = useRef(onChange);
-  useEffect(() => {
-    onChangeRef.current = onChange;
-  }, [onChange]);
-
   // Gate value propagation while an IME composition is in flight. Pushing
   // intermediate values back into the controlled `value` prop disturbs the
   // browser-level composition (e.g. Google JP IME on Blink), causing dropped
   // or duplicated characters. Buffer the latest value and flush on
-  // compositionEnd.
+  // compositionEnd. Opening another file ends the composition, so the value
+  // keeps the onChange of the file it was typed in (#4101).
   const isComposingRef = useRef(false);
-  const pendingValueRef = useRef<string | null>(null);
+  const pendingRef = useRef<{ value: string; onChange: (value: string) => void } | null>(null);
+
+  // A model lasts as long as its file stays open, so what a file held before a
+  // rename, a delete or an outside write cannot come back with it (#4100).
+  // Monaco itself gives the undo history back when a file is opened again with
+  // the content it was left with. KarasuEditor's effects run first, so it has
+  // switched to the model of `path` by now.
+  const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
+  const modelRef = useRef<editor.ITextModel | null>(null);
+  useEffect(() => {
+    const opened = editorRef.current?.getModel() ?? null;
+    if (modelRef.current !== opened) modelRef.current?.dispose();
+    modelRef.current = opened;
+    // `path` is a trigger, not a value this body reads: the model changes with it.
+    // eslint-disable-next-line react/exhaustive-effect-dependencies
+  }, [path]);
 
   const handleBeforeMount = useCallback((monaco: Monaco) => {
     monacoRef.current = monaco;
@@ -163,6 +184,8 @@ export function EditorPane({ value, onChange, onEditorReady, onFormat }: EditorP
 
   const handleMount = useCallback(
     (editorInstance: editor.IStandaloneCodeEditor) => {
+      editorRef.current = editorInstance;
+      modelRef.current = editorInstance.getModel();
       onEditorReady?.(editorInstance);
       const monaco = monacoRef.current;
       if (monaco) {
@@ -178,11 +201,11 @@ export function EditorPane({ value, onChange, onEditorReady, onFormat }: EditorP
       });
       editorInstance.onDidCompositionEnd(() => {
         isComposingRef.current = false;
-        const pending = pendingValueRef.current;
-        pendingValueRef.current = null;
-        if (pending !== null) {
-          onChangeRef.current(pending);
-        }
+        const pending = pendingRef.current;
+        pendingRef.current = null;
+        // Not flushed here: when opening another file ends the composition, this
+        // runs inside React's own effects.
+        if (pending) queueMicrotask(() => renderChange(pending.onChange, pending.value));
       });
     },
     [onEditorReady],
@@ -192,10 +215,10 @@ export function EditorPane({ value, onChange, onEditorReady, onFormat }: EditorP
     (newValue: string | undefined) => {
       const next = newValue ?? "";
       if (isComposingRef.current) {
-        pendingValueRef.current = next;
+        pendingRef.current = { value: next, onChange };
         return;
       }
-      onChange(next);
+      renderChange(onChange, next);
     },
     [onChange],
   );
@@ -206,6 +229,8 @@ export function EditorPane({ value, onChange, onEditorReady, onFormat }: EditorP
         height="100%"
         language={KRS_LANGUAGE_ID}
         theme={effectiveTheme === "light" ? "karasu-light" : "karasu-dark"}
+        // Monaco parses it as a URI, which would read `a%20b` and `a b` as one file.
+        path={encodeURIComponent(path ?? "")}
         value={value}
         onChange={handleChange}
         beforeMount={handleBeforeMount}

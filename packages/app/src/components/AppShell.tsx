@@ -447,6 +447,7 @@ export function AppShell({
           previewFocused={previewFocused}
           editorContent={
             <EditPane
+              path={currentFilePath}
               value={fileContent}
               onChange={handleEditorChange}
               onEditorReady={handleEditorReady}

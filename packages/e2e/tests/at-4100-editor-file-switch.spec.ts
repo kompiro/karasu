@@ -1,0 +1,137 @@
+import type { Page } from "@playwright/test";
+import { expect, test, type OpfsFixture } from "../fixtures/opfs.js";
+import { treeContextMenuAction, treeItem } from "../fixtures/file-tree.js";
+import { focusEditor } from "../fixtures/keyboard.js";
+
+/**
+ * AT-4100: what the editor holds for one file never reaches another one.
+ *
+ * Runs against the real Monaco, because both losses came from what it keeps
+ * between files: the undo stack (#4100) and an IME composition (#4101).
+ * `EditorPane.test.tsx` covers the same wiring with Monaco mocked.
+ */
+
+const INDEX = 'system "Index Content" {}';
+const OTHER = 'system "Other Content" {}';
+const INDEX_PATH = "/projects/files/index.krs";
+const OTHER_PATH = "/projects/files/other.krs";
+
+const viewLines = (page: Page) => page.locator(".monaco-editor .view-lines").first();
+
+async function openIndex(page: Page, opfs: OpfsFixture) {
+  await opfs.seed({
+    projects: [{ id: "files", name: "Files", files: { "index.krs": INDEX, "other.krs": OTHER } }],
+    lastProjectId: "files",
+  });
+  await opfs.gotoApp();
+  await expect(viewLines(page)).toContainText("Index Content");
+}
+
+async function openFile(page: Page, name: string, shows: string) {
+  await treeItem(page, name).click();
+  await expect(viewLines(page)).toContainText(shows);
+}
+
+/**
+ * Undo `times` times, then type `mark` at the end. The mark is there to wait on:
+ * an undo that does nothing shows nothing, and once the mark is on disk, a save
+ * the undo asked for before it is there too.
+ */
+async function undoThenType(page: Page, times: number, mark: string) {
+  await focusEditor(page);
+  for (let i = 0; i < times; i++) await page.keyboard.press("ControlOrMeta+Z");
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(mark);
+}
+
+test.describe("AT-4100 switching files in the editor", () => {
+  test("undo after opening a file reaches neither the last file's content nor its edits (AT-A, AT-B)", async ({
+    page,
+    opfs,
+  }) => {
+    await openIndex(page, opfs);
+    await focusEditor(page);
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("// one");
+    await expect.poll(() => opfs.read(INDEX_PATH)).toBe(`${INDEX}// one`);
+
+    await openFile(page, "other.krs", "Other Content");
+    await undoThenType(page, 3, "// two");
+    await expect.poll(() => opfs.read(OTHER_PATH)).toBe(`${OTHER}// two`);
+
+    // Back to the first file: undo takes back what was typed in it, and stops there.
+    await openFile(page, "index.krs", "Index Content");
+    await undoThenType(page, 3, "// three");
+    await expect.poll(() => opfs.read(INDEX_PATH)).toBe(`${INDEX}// three`);
+    expect(await opfs.read(OTHER_PATH)).toBe(`${OTHER}// two`);
+  });
+
+  test("undo does not bring back the content a renamed or deleted file had (AT-C, AT-D)", async ({
+    page,
+    opfs,
+  }) => {
+    await openIndex(page, opfs);
+    await openFile(page, "other.krs", "Other Content");
+    const name = page.getByRole("textbox", { name: "Name", exact: true });
+    const createOther = async () => {
+      await page.getByRole("button", { name: "+File" }).click();
+      await name.fill("other.krs");
+      await name.press("Enter");
+      await expect(treeItem(page, "other.krs")).toHaveClass(/file-tree-item-selected/);
+      await expect(viewLines(page)).toHaveText("");
+    };
+
+    // Renamed: the name is free again, and a new file takes it.
+    await treeContextMenuAction(page, "other.krs", "Rename");
+    await name.fill("moved.krs");
+    await name.press("Enter");
+    await expect(treeItem(page, "moved.krs")).toHaveClass(/file-tree-item-selected/);
+    await undoThenType(page, 3, "// moved");
+    await expect.poll(() => opfs.read("/projects/files/moved.krs")).toBe(`${OTHER}// moved`);
+    await createOther();
+    await undoThenType(page, 3, "// new");
+    await expect.poll(() => opfs.read(OTHER_PATH)).toBe("// new");
+
+    // Deleted while open, then created again.
+    page.once("dialog", (d) => void d.accept());
+    await treeContextMenuAction(page, "other.krs", "Delete");
+    await expect(treeItem(page, "other.krs")).toHaveCount(0);
+    await createOther();
+    await undoThenType(page, 3, "// again");
+    await expect.poll(() => opfs.read(OTHER_PATH)).toBe("// again");
+  });
+
+  test("a composition open while the next file opens stays in the file it was typed in (AT-E, AT-F)", async ({
+    page,
+    opfs,
+  }) => {
+    // Holds the read of other.krs, so that typing goes on in index.krs meanwhile.
+    await page.addInitScript(() => {
+      const w = window as unknown as { releaseRead: () => void };
+      const gate = new Promise<void>((resolve) => {
+        w.releaseRead = resolve;
+      });
+      const getFile = FileSystemFileHandle.prototype.getFile;
+      FileSystemFileHandle.prototype.getFile = async function () {
+        if (this.name === "other.krs") await gate;
+        return getFile.call(this);
+      };
+    });
+    await openIndex(page, opfs);
+    await treeItem(page, "other.krs").click();
+    await focusEditor(page);
+    await page.keyboard.press("ControlOrMeta+End");
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.imeSetComposition", { text: "に", selectionStart: 1, selectionEnd: 1 });
+    await expect(viewLines(page)).toContainText("に");
+    await page.evaluate(() => (window as unknown as { releaseRead: () => void }).releaseRead());
+    await expect(viewLines(page)).toContainText("Other Content");
+
+    // Typing goes on in the file now open, and is saved there.
+    await focusEditor(page);
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("// typed");
+    await expect.poll(() => opfs.read(OTHER_PATH)).toBe(`${OTHER}// typed`);
+    await expect.poll(() => opfs.read(INDEX_PATH)).toBe(`${INDEX}に`);
+  });
+});

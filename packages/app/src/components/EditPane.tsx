@@ -8,6 +8,8 @@ import { EditPaneToolbar } from "./EditPaneToolbar.js";
 import { SettingsPane } from "./SettingsPane.js";
 
 interface EditPaneProps {
+  /** The open file, or `null` when none is. */
+  path: string | null;
   value: string;
   onChange: (value: string) => void;
   onEditorReady?: (editor: editor.IStandaloneCodeEditor) => void;
@@ -26,6 +28,7 @@ interface EditPaneProps {
 }
 
 export function EditPane({
+  path,
   value,
   onChange,
   onEditorReady,
@@ -49,6 +52,7 @@ export function EditPane({
       />
       {activeTab === "editor" && (
         <EditorPane
+          path={path}
           value={value}
           onChange={onChange}
           onEditorReady={onEditorReady}
