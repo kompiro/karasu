@@ -13,8 +13,8 @@ interface Subscription {
  *
  * `writeFile` checks `exists()` before writing so subscribers can tell
  * `create` from `change`. `delete` emits `delete`; `mkdir` emits `create`.
- * Read ops pass through unchanged. Failed mutations do not fire events —
- * the file system state didn't change.
+ * `readDir` and `exists` pass through unchanged. Failed mutations do not fire
+ * events — the file system state didn't change.
  *
  * Subscribers register with `watch(rootPath, callback)` and receive every
  * event whose `path` is a descendant of `rootPath`. The returned
@@ -29,6 +29,12 @@ interface Subscription {
  * read-modify-write can't be clobbered by an interleaving write. (Index
  * read-modify-writes in ProjectManager / SnapshotManager span a read this
  * provider can't see, so those keep their own queue.)
+ *
+ * `readFile` takes its turn on the same queue, so it returns what the writes
+ * asked for before it leave: a file opened right after it was edited shows the
+ * edit, not the content its save is about to replace (#4057). A queued task
+ * must therefore not read its own path through this provider; it would wait
+ * for itself.
  */
 export class ObservableFileSystemProvider implements FileSystemProvider {
   private readonly subscriptions = new Set<Subscription>();
@@ -47,8 +53,11 @@ export class ObservableFileSystemProvider implements FileSystemProvider {
     return queue;
   }
 
-  async readFile(path: string): Promise<string> {
-    return this.delegate.readFile(path);
+  readFile(path: string): Promise<string> {
+    const read = () => this.delegate.readFile(path);
+    // No queue means no write was ever asked for, so there is none to wait for.
+    const queue = this.pathQueues.get(normalizePath(path));
+    return queue ? queue.run(read) : read();
   }
 
   writeFile(path: string, content: string): Promise<void> {

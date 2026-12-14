@@ -25,15 +25,15 @@ interface UseFileSelectionResult {
   /**
    * Treats the open file as selected again without reading it: the view resets
    * as it does on a selection, and a read still in flight no longer lands. The
-   * buffer stays, so an edit whose save has not committed is not replaced by
-   * the older content on disk (TPL-1535).
+   * buffer stays, so a keystroke during a read cannot be replaced by what that
+   * read returns (TPL-1535).
    */
   keepOpenFile: () => void;
   /**
    * The visitor's click on `path` while `openFilePath` is open. Clicking the
    * open file keeps its buffer (`keepOpenFile`); any other file is read. So a
-   * buffer the watcher left behind the disk (#4059, or a write from another
-   * tab) is not reloaded by this click, only by opening another file and back.
+   * write from another tab, which the watcher does not see, is not loaded by
+   * this click, only by opening another file and back.
    */
   clickFile: (path: string, openFilePath: string | null) => void;
   selectFileWithContent: (path: string, content: string) => void;
@@ -47,8 +47,8 @@ interface UseFileSelectionResult {
  *   (e.g. a freshly referenced path). A read failure on a file that *exists*
  *   does NOT fall back to an empty buffer — that buffer would be auto-saved
  *   over the real file on the next keystroke (#1536); the selection is aborted
- *   instead, leaving the current file intact. It reads the open file too: an
- *   open file that was gone from disk and is created anew relies on that (#3626).
+ *   instead, leaving the current file intact. It reads the open file too, such
+ *   as one that was gone from disk and is created anew (#3626).
  * - `clickFile(path, openFilePath)` is the file tree's click, which must not
  *   read the open file back over an edit still being saved (#3626).
  * - `selectFileWithContent(path, content)` dispatches SELECT_FILE directly for

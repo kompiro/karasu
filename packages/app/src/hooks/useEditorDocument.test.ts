@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { useReducer } from "react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act, cleanup, waitFor } from "@testing-library/react";
 import { format, tidyStyleSheet, InMemoryFileSystemProvider } from "@karasu-tools/core";
 import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
-import type { AppAction } from "../state/app-reducer.js";
+import { upsertEdgeDirectionRule } from "../lib/append-style-rule.js";
+import { appReducer, initialState, type AppAction } from "../state/app-reducer.js";
 import { useEditorDocument } from "./useEditorDocument.js";
 
 afterEach(cleanup);
@@ -107,5 +109,96 @@ describe("useEditorDocument — isStyleFile", () => {
     expect(krs.result.current.isStyleFile).toBe(false);
     const none = setup({ currentFilePath: null });
     expect(none.result.current.isStyleFile).toBe(false);
+  });
+});
+
+describe("useEditorDocument — the buffer follows the disk (#4059, TPL-1535)", () => {
+  const path = "/index.krs.style";
+
+  // Inside act(), React renders only when the callback ends, so a wrong content
+  // that a later event corrects would never show. Here it renders as in the app.
+  const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  let actEnvironment: boolean | undefined;
+  beforeEach(() => {
+    actEnvironment = env.IS_REACT_ACT_ENVIRONMENT;
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+  });
+  afterEach(() => {
+    env.IS_REACT_ACT_ENVIRONMENT = actEnvironment;
+  });
+
+  const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+  const settle = () => wait(100);
+
+  /** Reads and writes take a while, as they do on OPFS. */
+  class SlowDisk extends InMemoryFileSystemProvider {
+    override async readFile(target: string): Promise<string> {
+      const content = await super.readFile(target);
+      await wait(5);
+      return content;
+    }
+    override async writeFile(target: string, content: string): Promise<void> {
+      await wait(5);
+      await super.writeFile(target, content);
+    }
+  }
+
+  async function open(content: string) {
+    const disk = new SlowDisk();
+    await disk.writeFile(path, content);
+    const fs = new ObservableFileSystemProvider(disk);
+    /** Every content the editor has shown, in order. */
+    const shown: string[] = [];
+    const { result } = renderHook(() => {
+      const [state, dispatch] = useReducer(appReducer, {
+        ...initialState,
+        currentFilePath: path,
+        fileContent: content,
+      });
+      if (shown.at(-1) !== state.fileContent) shown.push(state.fileContent);
+      const editor = useEditorDocument({
+        fs,
+        currentFilePath: path,
+        fileContent: state.fileContent,
+        dispatch,
+        recompile: () => {},
+      });
+      return { buffer: state.fileContent, type: editor.handleEditorChange };
+    });
+    return { disk, fs, result, shown };
+  }
+
+  const direction = (d: string) => `edge#a-b { direction: ${d}; }\n`;
+
+  it("shows an outside write of content the editor wrote a moment ago", async () => {
+    const { disk, fs, result } = await open("");
+    await result.current.type(direction("down"));
+    for (const next of ["up", "down"] as const) {
+      await upsertEdgeDirectionRule(fs, path, "a-b", next);
+      await settle();
+      expect(await disk.readFile(path)).toBe(direction(next));
+      expect(result.current.buffer).toBe(direction(next));
+    }
+  });
+
+  it("never goes back to an older keystroke while its saves commit", async () => {
+    const { disk, result, shown } = await open("");
+    const typed = ["a", "ab", "abc", "abcd", "abc", "abcde"];
+    for (const text of typed) {
+      void result.current.type(text);
+      await wait(3);
+    }
+    await settle();
+    expect(shown).toEqual(["", ...typed]);
+    expect(await disk.readFile(path)).toBe("abcde");
+  });
+
+  it("keeps a keystroke that comes while an outside write is being read", async () => {
+    const { disk, fs, result, shown } = await open("a");
+    await fs.writeFile(path, "outside");
+    void result.current.type("ab");
+    await settle();
+    expect(shown).toEqual(["a", "ab"]);
+    expect(await disk.readFile(path)).toBe("ab");
   });
 });

@@ -109,13 +109,19 @@ FileTree コンポーネントにファイル管理機能を追加する。ヘ�
 
 > ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `context menu Rename moves the open file and re-selects it (AC-3 / AC-6)`
 
-### AC-7: 開いているファイルのクリック（[#3626](https://github.com/kompiro/karasu/issues/3626)）
+### AC-7: 保存が終わっていない編集（[#3626](https://github.com/kompiro/karasu/issues/3626)、[#4057](https://github.com/kompiro/karasu/issues/4057)）
 
 - [x] 開いているファイルをツリーでもう一度クリックしても、保存が終わっていない編集がエディタに残り、続けて入力した内容と一緒に保存される。ビューは、ほかのファイルを選んだときと同じく初期化される
 
 > ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `clicking the open file keeps an edit that is still being saved (AC-7)`（OPFS の書き込みの完了を止めたままクリックする）
 
 > ✅ Automated — `packages/app/src/hooks/useFileSelection.test.ts` › `keeps an edit whose save has not committed, in the buffer and on disk` / `still resets the view, and a click on another file reads it`
+
+- [x] 編集した直後に別のファイルへ移り、保存が終わる前に元のファイルへ戻っても、直前の編集が入った内容で開く。保存が終わるまでは、移った先のファイルが開いたままになる。保存が終わる前に名前を変えたときも、編集は新しい名前のファイルに残る
+
+> ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `a file left a moment ago opens with the edit that is still being saved (AC-7)`
+
+> ✅ Automated — `packages/app/src/hooks/useFileSelection.test.ts` › `opens a file left a moment ago with the edit its save has not committed (#4057)` / `renames the open file with the edit its save has not committed`
 
 ### AC-8: すでにある名前（[#4058](https://github.com/kompiro/karasu/issues/4058)）
 

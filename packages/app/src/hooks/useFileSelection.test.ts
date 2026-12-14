@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useReducer } from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { renderHook, act, cleanup } from "@testing-library/react";
+import { renderHook, act, cleanup, waitFor } from "@testing-library/react";
 import { InMemoryFileSystemProvider, type FileSystemProvider } from "@karasu-tools/core";
 import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
 import { appReducer, initialState } from "../state/app-reducer.js";
@@ -372,6 +372,35 @@ describe("selecting the open file again, with the editor's saves going through (
     expect(hook.result.current.state.fileContent).toBe("other");
   });
 
+  it("opens a file left a moment ago with the edit its save has not committed (#4057)", async () => {
+    const { disk, hook } = await openWith("base");
+    await disk.writeFile("/p/other.krs", "other");
+
+    await act(async () => hook.result.current.type("base+X"));
+    await act(async () => hook.result.current.clickInTree("/p/other.krs"));
+    expect(hook.result.current.state.fileContent).toBe("other");
+    expect(await disk.readFile(path)).toBe("base");
+
+    await act(async () => hook.result.current.clickInTree(path));
+    await waitFor(() => expect(hook.result.current.state.currentFilePath).toBe(path));
+    expect(hook.result.current.state.fileContent).toBe("base+X");
+
+    await act(async () => hook.result.current.type(`${hook.result.current.state.fileContent}+Y`));
+    await settle();
+    expect(await disk.readFile(path)).toBe("base+X+Y");
+    expect(hook.result.current.state.fileContent).toBe("base+X+Y");
+  });
+
+  it("renames the open file with the edit its save has not committed", async () => {
+    const { disk, hook } = await openWith("base");
+    await act(async () => hook.result.current.type("base+X"));
+    expect(await disk.readFile(path)).toBe("base");
+
+    await act(() => hook.result.current.ops.renameItem(path, "renamed.krs", "file"));
+    expect(await disk.readFile("/p/renamed.krs")).toBe("base+X");
+    expect(await disk.exists(path)).toBe(false);
+  });
+
   // "+File" with the open file's name is refused while the file is there (#4058).
   it("keeps the open file when a new file is asked for under its name", async () => {
     const { disk, hook } = await openWith("base");
@@ -385,12 +414,10 @@ describe("selecting the open file again, with the editor's saves going through (
     expect(hook.result.current.state.fileContent).toBe("retyped");
   });
 
-  // Why the rule is on the click and not in `selectFile`: the open file can be
-  // gone from disk, deleted with its folder or from another tab, and "+File"
-  // then creates it again, empty. When the visitor had emptied the buffer
-  // before, the watcher takes that "" for the editor's own write, and only the
-  // selection that follows the creation shows what is on disk.
-  it("reads the open file again when it was gone and is created anew", async () => {
+  // The open file can be gone from disk, deleted with its folder or from another
+  // tab, and "+File" then creates it again, empty. The visitor had emptied the
+  // buffer before, so the empty file repeats content the editor wrote (#4059).
+  it("shows the open file empty when it was gone and is created anew", async () => {
     const { disk, hook } = await openWith("base");
     await act(async () => hook.result.current.type(""));
     await act(async () => hook.result.current.type("retyped"));

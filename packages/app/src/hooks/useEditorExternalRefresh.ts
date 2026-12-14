@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import { normalizePath } from "@karasu-tools/core";
 import type { AppAction } from "../state/app-reducer.js";
@@ -16,14 +16,10 @@ interface UseEditorExternalRefreshArgs {
    */
   onRefresh?: () => void;
   /**
-   * Reports whether disk content just read back was written by the editor's
-   * own auto-save (#1535). The `fresh === fileContent` guard below only
-   * suppresses echoes equal to the *current* buffer; an intermediate
-   * self-write (an older keystroke that committed after a newer one) differs
-   * from the buffer and would otherwise revert the editor. Optional — modes
-   * without editor auto-save can omit it.
+   * How many edits the editor has made, counted before each one's save is
+   * queued on `fs`. Optional — modes without editor auto-save can omit it.
    */
-  isOwnWrite?: (content: string) => boolean;
+  editCountRef?: RefObject<number>;
 }
 
 /**
@@ -32,11 +28,16 @@ interface UseEditorExternalRefreshArgs {
  * that path lands, refresh `state.fileContent` so Monaco's buffer matches
  * disk.
  *
- * Echo-loop guard: the editor's own auto-save flow
- * (`handleEditorChange` → `dispatch(UPDATE_FILE_CONTENT)` →
- * `fs.writeFile`) updates `state.fileContent` *before* the watch event
- * lands. Comparing the freshly-read disk content against `fileContent`
- * naturally suppresses our own writes — the diff is empty in that case.
+ * The editor's own saves fire the same events. They are told apart by order,
+ * not by content, which an outside write can repeat (#4059):
+ *
+ * - The read takes its turn on the provider's queue, so it returns what every
+ *   write asked for before it leaves. If the last of them is the editor's, that
+ *   is the buffer, also when the event was for an older keystroke (#1535), and
+ *   the comparison with the buffer drops it.
+ * - An edit made after the read was asked for (`editCountRef`) is newer than
+ *   what the read returns, so the read is dropped. That edit's save fires its
+ *   own event.
  *
  * Conflict semantics for genuine external writes (GUI direction append,
  * AI translate output, snapshot writes): the cascade-tail-wins rule from
@@ -51,8 +52,17 @@ export function useEditorExternalRefresh({
   fileContent,
   dispatch,
   onRefresh,
-  isOwnWrite,
+  editCountRef,
 }: UseEditorExternalRefreshArgs): void {
+  // Read through a ref, so that a render does not drop a read in flight: after
+  // the last outside write no event comes to read again. A layout effect,
+  // because a refresh below writes the ref too: an effect that runs after the
+  // paint could still put back the content of the commit before it.
+  const latestRef = useRef({ fileContent, dispatch, onRefresh });
+  useLayoutEffect(() => {
+    latestRef.current = { fileContent, dispatch, onRefresh };
+  }, [fileContent, dispatch, onRefresh]);
+
   useEffect(() => {
     if (!currentFilePath || !fs.watch) return;
     const watchedPath = normalizePath(currentFilePath);
@@ -66,29 +76,24 @@ export function useEditorExternalRefresh({
       if (event.type === "delete") return;
       if (normalizePath(event.path) !== watchedPath) return;
       void (async () => {
+        const editCount = editCountRef?.current;
         let fresh: string;
         try {
           fresh = await fs.readFile(watchedPath);
         } catch {
           return;
         }
-        if (cancelled) return;
-        // Diff guard: skip our own writes. Comparing against the latest
-        // `fileContent` suppresses the steady-state echo (disk == buffer).
-        if (fresh === fileContent) return;
-        // Intermediate-self-write guard (#1535): an older keystroke that
-        // committed after a newer one differs from the buffer, but it is still
-        // our own write — refreshing to it would revert the editor. Genuine
-        // external writes (GUI direction append, AI translate, snapshots) are
-        // not in the self-write set and fall through to the refresh.
-        if (isOwnWrite?.(fresh)) return;
-        dispatch({ type: "UPDATE_FILE_CONTENT", content: fresh });
-        onRefresh?.();
+        if (cancelled || editCountRef?.current !== editCount) return;
+        const latest = latestRef.current;
+        if (fresh === latest.fileContent) return;
+        latestRef.current = { ...latest, fileContent: fresh };
+        latest.dispatch({ type: "UPDATE_FILE_CONTENT", content: fresh });
+        latest.onRefresh?.();
       })();
     });
     return () => {
       cancelled = true;
       disposable?.dispose();
     };
-  }, [fs, currentFilePath, fileContent, dispatch, onRefresh, isOwnWrite]);
+  }, [fs, currentFilePath, editCountRef]);
 }

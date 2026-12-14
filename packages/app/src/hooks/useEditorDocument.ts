@@ -1,9 +1,8 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { format, FormatError, tidyStyleSheet } from "@karasu-tools/core";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import type { AppAction } from "../state/app-reducer.js";
 import { useEditorExternalRefresh } from "./useEditorExternalRefresh.js";
-import { useSerializedFileWrite } from "./useSerializedFileWrite.js";
 
 interface UseEditorDocumentArgs {
   fs: FileSystemProvider;
@@ -15,7 +14,7 @@ interface UseEditorDocumentArgs {
 }
 
 interface EditorDocument {
-  /** Persist an editor edit: update state, serialize the write, recompile. */
+  /** Persist an editor edit: update state, write, recompile. */
   handleEditorChange: (value: string) => Promise<void>;
   /** Format the current `.krs` source; no-op on parse error or no change. */
   handleFormat: () => void;
@@ -27,9 +26,15 @@ interface EditorDocument {
 
 /**
  * Owns the editor document lifecycle that AppShell previously inlined:
- * serialized auto-save, the external-refresh watcher that reconciles Monaco
- * with disk (skipping our own write echoes — #1535), and the Format / Tidy
- * actions. Extracted from AppShell to shrink its god-component surface (#1541).
+ * auto-save, the external-refresh watcher that reconciles Monaco with disk, and
+ * the Format / Tidy actions. Extracted from AppShell to shrink its
+ * god-component surface (#1541).
+ *
+ * `fs` must run the writes to one file in the order they are asked for, as
+ * `ObservableFileSystemProvider` does: OPFS commits on `close()`, so an older
+ * keystroke's write could otherwise land after a newer one (#1535). There is no
+ * queue here, because a save waiting in one would be unknown to the provider,
+ * and a read would not wait for it (#4057).
  */
 export function useEditorDocument({
   fs,
@@ -38,32 +43,30 @@ export function useEditorDocument({
   dispatch,
   recompile,
 }: UseEditorDocumentArgs): EditorDocument {
-  // Auto-save writes are serialized so per-keystroke writes can't reorder on
-  // disk, and tracked so the external-refresh watcher recognizes them as
-  // echoes (#1535).
-  const { write: saveCurrentFile, isOwnWrite } = useSerializedFileWrite(fs, currentFilePath);
+  const editCountRef = useRef(0);
 
   const handleEditorChange = useCallback(
     async (value: string) => {
+      editCountRef.current++;
       dispatch({ type: "UPDATE_FILE_CONTENT", content: value });
       if (!currentFilePath) return;
-      await saveCurrentFile(currentFilePath, value);
+      await fs.writeFile(currentFilePath, value);
       recompile();
     },
-    [currentFilePath, saveCurrentFile, dispatch, recompile],
+    [currentFilePath, fs, dispatch, recompile],
   );
 
   // External writes (GUI direction append, AI translate, snapshot writes, …)
   // reach the editor via the ObservableFileSystemProvider. Refresh Monaco's
-  // buffer when disk diverges from state — but not for our own serialized
-  // auto-save echoes (#1535).
+  // buffer when disk diverges from state — but not for our own auto-save
+  // (#1535).
   useEditorExternalRefresh({
     fs,
     currentFilePath,
     fileContent,
     dispatch,
     onRefresh: recompile,
-    isOwnWrite,
+    editCountRef,
   });
 
   const handleFormat = useCallback(() => {

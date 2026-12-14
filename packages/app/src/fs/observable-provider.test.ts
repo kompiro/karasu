@@ -49,6 +49,23 @@ describe("ObservableFileSystemProvider", () => {
     });
   });
 
+  // Per-keystroke saves: OPFS commits on close(), so a shorter write could
+  // otherwise overtake an older one and leave its content on disk (#1535).
+  it("commits writes to one path in the order they were asked for, one at a time", async () => {
+    const { fs, delegate } = setup();
+    const committed: string[] = [];
+    let active = 0;
+    let delay = 12;
+    vi.spyOn(delegate, "writeFile").mockImplementation(async (_path, content) => {
+      expect(++active).toBe(1);
+      await new Promise((resolve) => setTimeout(resolve, (delay -= 4)));
+      committed.push(content);
+      active--;
+    });
+    await Promise.all(["v1", "v2", "v3"].map((content) => fs.writeFile("/a.krs", content)));
+    expect(committed).toEqual(["v1", "v2", "v3"]);
+  });
+
   describe("update (serialized read-modify-write)", () => {
     it("reads current content, applies transform, and writes it back", async () => {
       const { fs } = setup();
@@ -108,6 +125,46 @@ describe("ObservableFileSystemProvider", () => {
       ]);
       expect(await fs.readFile("/a.krs.style")).toBe("a\n");
       expect(await fs.readFile("/b.krs.style")).toBe("b\n");
+    });
+  });
+
+  describe("readFile waits for the writes asked for before it (#4057)", () => {
+    it("reads what a queued write, update or delete leaves", async () => {
+      const { fs } = setup();
+      await fs.writeFile("/a.krs", "old");
+
+      void fs.writeFile("/a.krs", "new");
+      expect(await fs.readFile("/a.krs")).toBe("new");
+
+      void fs.update("/a.krs", (current) => `${current}+more`);
+      expect(await fs.readFile("/a.krs")).toBe("new+more");
+
+      void fs.delete("/a.krs");
+      await expect(fs.readFile("/a.krs")).rejects.toThrow("ENOENT");
+    });
+
+    it("does not wait for a later write, nor for one to another file", async () => {
+      const { fs, delegate } = setup();
+      await fs.writeFile("/a.krs", "a");
+      await fs.writeFile("/b.krs", "b");
+
+      const before = fs.readFile("/a.krs");
+      const later = fs.writeFile("/a.krs", "later");
+      expect(await before).toBe("a");
+      await later;
+
+      vi.spyOn(delegate, "writeFile").mockImplementation(() => new Promise(() => {}));
+      void fs.writeFile("/b.krs", "never lands");
+      expect(await fs.readFile("/a.krs")).toBe("later");
+    });
+
+    it("reads the content on disk after a write that failed", async () => {
+      const { fs, delegate } = setup();
+      await fs.writeFile("/a.krs", "kept");
+      vi.spyOn(delegate, "writeFile").mockRejectedValueOnce(new Error("quota"));
+      const failed = fs.writeFile("/a.krs", "lost");
+      expect(await fs.readFile("/a.krs")).toBe("kept");
+      await expect(failed).rejects.toThrow("quota");
     });
   });
 

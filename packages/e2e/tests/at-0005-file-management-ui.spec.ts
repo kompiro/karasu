@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, test, type OpfsFixture } from "../fixtures/opfs.js";
 import { replaceEditorContent } from "../fixtures/editor.js";
 import { treeContextMenuAction, treeItem } from "../fixtures/file-tree.js";
@@ -16,6 +17,7 @@ import { editorTextbox, pressChord } from "../fixtures/keyboard.js";
  *  - Delete asks `window.confirm`: accept removes the file and clears the
  *    editor, dismiss leaves everything in place
  *  - Clicking the open file keeps an edit whose save has not committed (#3626)
+ *  - A file left and opened again keeps such an edit too (#4057)
  *  - Creating or renaming onto a taken name is refused in place (#4058)
  *
  * Out of scope:
@@ -35,6 +37,31 @@ async function seedTwoFiles(opfs: OpfsFixture) {
   });
   await opfs.gotoApp();
 }
+
+/**
+ * OPFS commits a write on close(), so holding close() keeps a save from
+ * committing for as long as the test needs.
+ */
+async function holdableWrites(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { holdWrites: () => void; releaseWrites: () => void };
+    let gate = Promise.resolve();
+    w.holdWrites = () => {
+      gate = new Promise((resolve) => {
+        w.releaseWrites = resolve;
+      });
+    };
+    const close = FileSystemWritableFileStream.prototype.close;
+    FileSystemWritableFileStream.prototype.close = async function () {
+      await gate;
+      return close.call(this);
+    };
+  });
+}
+const holdWrites = (page: Page) =>
+  page.evaluate(() => (window as unknown as { holdWrites: () => void }).holdWrites());
+const releaseWrites = (page: Page) =>
+  page.evaluate(() => (window as unknown as { releaseWrites: () => void }).releaseWrites());
 
 test.describe("AT-0005 File management UI", () => {
   test("header +File button creates a new .krs file (AC-1)", async ({ page, opfs }) => {
@@ -292,27 +319,12 @@ test.describe("AT-0005 File management UI", () => {
       projects: [{ id: "files", name: "Files", files: { "index.krs": indexKrs } }],
       lastProjectId: "files",
     });
-    // OPFS commits a write on close(), so holding close() keeps a save from
-    // committing for as long as the test needs.
-    await page.addInitScript(() => {
-      const w = window as unknown as { holdWrites: () => void; releaseWrites: () => void };
-      let gate = Promise.resolve();
-      w.holdWrites = () => {
-        gate = new Promise((resolve) => {
-          w.releaseWrites = resolve;
-        });
-      };
-      const close = FileSystemWritableFileStream.prototype.close;
-      FileSystemWritableFileStream.prototype.close = async function () {
-        await gate;
-        return close.call(this);
-      };
-    });
+    await holdableWrites(page);
     await opfs.gotoApp();
     const editor = page.locator(".monaco-editor .view-lines").first();
     await expect(editor).toContainText("Index Content");
 
-    await page.evaluate(() => (window as unknown as { holdWrites: () => void }).holdWrites());
+    await holdWrites(page);
     await replaceEditorContent(page, `${indexKrs}// first`);
     await expect(editor).toContainText("// first");
     expect(await opfs.read("/projects/files/index.krs")).toBe(indexKrs);
@@ -334,7 +346,38 @@ test.describe("AT-0005 File management UI", () => {
     await textbox.press("Control+End");
     await textbox.press("x");
     await expect(editor).toContainText("// firstx");
-    await page.evaluate(() => (window as unknown as { releaseWrites: () => void }).releaseWrites());
+    await releaseWrites(page);
     await expect.poll(() => opfs.read("/projects/files/index.krs")).toContain("// firstx");
+  });
+
+  test("a file left a moment ago opens with the edit that is still being saved (AC-7)", async ({
+    page,
+    opfs,
+  }) => {
+    await holdableWrites(page);
+    await seedTwoFiles(opfs);
+    const editor = page.locator(".monaco-editor .view-lines").first();
+    await expect(editor).toContainText("Index Content");
+
+    await holdWrites(page);
+    await replaceEditorContent(page, `${INDEX_KRS}// first`);
+    await expect(editor).toContainText("// first");
+    await treeItem(page, "other.krs").click();
+    await expect(editor).toContainText("Other Content");
+    expect(await opfs.read("/projects/files/index.krs")).toBe(INDEX_KRS);
+
+    // Opening it again waits for the save, so the content from before the edit
+    // never shows. Reading that content took a few milliseconds.
+    await treeItem(page, "index.krs").click();
+    await page.waitForTimeout(500);
+    await expect(editor).toContainText("Other Content");
+    await releaseWrites(page);
+    await expect(editor).toContainText("// first");
+
+    const textbox = editorTextbox(page);
+    await textbox.press("Control+End");
+    await textbox.press("x");
+    await expect.poll(() => opfs.read("/projects/files/index.krs")).toContain("// firstx");
+    expect(await opfs.read("/projects/files/other.krs")).toBe(OTHER_KRS);
   });
 });

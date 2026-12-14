@@ -82,53 +82,114 @@ describe("useEditorExternalRefresh", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  // #1535: an intermediate self-write (an older keystroke that committed after
-  // a newer one) differs from the current buffer, so the `fresh === fileContent`
-  // guard alone would refresh to it and revert the editor. isOwnWrite must
-  // suppress it.
+  // #1535: the event of an older keystroke arrives when a newer one is already
+  // queued. The read returns the newer one, which is what the buffer shows.
   it("suppresses an intermediate self-write that differs from the buffer", async () => {
     const fs = makeFs();
     await fs.writeFile("/doc.krs", "latest\n");
     const dispatch = vi.fn<(a: AppAction) => void>();
-    // The editor's buffer is "latest", but disk momentarily holds an older
-    // self-write "older" that isOwnWrite recognizes.
     renderHook(() =>
       useEditorExternalRefresh({
         fs,
         currentFilePath: "/doc.krs",
         fileContent: "latest\n",
         dispatch,
-        isOwnWrite: (c) => c === "older\n" || c === "latest\n",
       }),
     );
 
-    await fs.writeFile("/doc.krs", "older\n"); // stale self-write lands on disk
+    void fs.writeFile("/doc.krs", "older\n");
+    await fs.writeFile("/doc.krs", "latest\n");
     await new Promise((resolve) => setTimeout(resolve, 10));
     // Must NOT revert the editor to the older self-write.
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("still refreshes for a genuine external write that is not a self-write", async () => {
+  it("drops a read that an edit has overtaken", async () => {
     const fs = makeFs();
-    await fs.writeFile("/doc.krs", "mine\n");
+    await fs.writeFile("/doc.krs", "a\n");
+    const dispatch = vi.fn<(a: AppAction) => void>();
+    const editCountRef = { current: 3 };
+    renderHook(() =>
+      useEditorExternalRefresh({
+        fs,
+        currentFilePath: "/doc.krs",
+        fileContent: "a\n",
+        dispatch,
+        editCountRef,
+      }),
+    );
+    // After the hook's own subscription, so its read has been asked for.
+    const disposable = fs.watch("/doc.krs", () => editCountRef.current++);
+
+    await fs.writeFile("/doc.krs", "outside\n");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(dispatch).not.toHaveBeenCalled();
+
+    disposable.dispose();
+    await fs.writeFile("/doc.krs", "outside again\n");
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "UPDATE_FILE_CONTENT",
+        content: "outside again\n",
+      }),
+    );
+  });
+
+  // Nothing renders between the two writes, so the buffer this hook was
+  // rendered with equals the last one while the app is about to show the first.
+  it("refreshes back to the rendered content after an outside write changed it", async () => {
+    const fs = makeFs();
+    await fs.writeFile("/doc.krs", "down\n");
     const dispatch = vi.fn<(a: AppAction) => void>();
     renderHook(() =>
       useEditorExternalRefresh({
         fs,
         currentFilePath: "/doc.krs",
-        fileContent: "mine\n",
+        fileContent: "down\n",
         dispatch,
-        isOwnWrite: (c) => c === "mine\n", // only our own write
       }),
     );
 
-    await fs.writeFile("/doc.krs", "external append\n");
-    await waitFor(() => {
+    await fs.writeFile("/doc.krs", "up\n");
+    await fs.writeFile("/doc.krs", "down\n");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
+      { type: "UPDATE_FILE_CONTENT", content: "up\n" },
+      { type: "UPDATE_FILE_CONTENT", content: "down\n" },
+    ]);
+  });
+
+  it("still refreshes when the app renders while the write is being read", async () => {
+    const delegate = new InMemoryFileSystemProvider();
+    const fs = new ObservableFileSystemProvider(delegate);
+    await fs.writeFile("/doc.krs", "a\n");
+    const dispatch = vi.fn<(a: AppAction) => void>();
+    const { rerender } = renderHook(
+      ({ onRefresh }: { onRefresh: () => void }) =>
+        useEditorExternalRefresh({
+          fs,
+          currentFilePath: "/doc.krs",
+          fileContent: "a\n",
+          dispatch,
+          onRefresh,
+        }),
+      { initialProps: { onRefresh: vi.fn<() => void>() } },
+    );
+    const latest = vi.fn<() => void>();
+    vi.spyOn(delegate, "readFile").mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      rerender({ onRefresh: latest });
+      return "outside\n";
+    });
+
+    await fs.writeFile("/doc.krs", "outside\n");
+    await waitFor(() =>
       expect(dispatch).toHaveBeenCalledWith({
         type: "UPDATE_FILE_CONTENT",
-        content: "external append\n",
-      });
-    });
+        content: "outside\n",
+      }),
+    );
+    expect(latest).toHaveBeenCalledTimes(1);
   });
 
   it("ignores writes to other files", async () => {
