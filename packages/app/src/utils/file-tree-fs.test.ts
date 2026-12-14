@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { InMemoryFileSystemProvider } from "@karasu-tools/core";
-import { loadDir, copyDirRecursive } from "./file-tree-fs.js";
+import { loadDir, loadTree, copyDirRecursive } from "./file-tree-fs.js";
 
 async function setupFs() {
   const fs = new InMemoryFileSystemProvider();
@@ -33,6 +33,34 @@ describe("loadDir", () => {
     await fs.writeFile("/project/.karasu-paste-compare.krs", "system P {}");
     const nodes = await loadDir("/project", fs);
     expect(nodes.map((n) => n.name).sort()).toEqual(["index.krs", "sub"]);
+  });
+});
+
+// #4084
+describe("loadTree", () => {
+  it("reads the open folders at any depth, and only those", async () => {
+    const fs = await setupFs();
+    await fs.writeFile("/project/sub/deep/c.krs", "");
+    await fs.writeFile("/project/closed/d.krs", "");
+
+    const nodes = await loadTree(
+      "/project",
+      fs,
+      new Set(["/project/sub", "/project/sub/deep", "/project/gone"]),
+    );
+
+    expect(nodes.map((n) => [n.name, n.expanded])).toEqual([
+      ["closed", false],
+      ["index.krs", false],
+      ["sub", true],
+    ]);
+    expect(nodes[0].children).toBeUndefined();
+    const sub = nodes[2].children ?? [];
+    expect(sub.map((n) => [n.name, n.expanded])).toEqual([
+      ["b.krs", false],
+      ["deep", true],
+    ]);
+    expect(sub[1].children?.map((n) => n.path)).toEqual(["/project/sub/deep/c.krs"]);
   });
 });
 

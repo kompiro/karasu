@@ -6,7 +6,7 @@ type: product
 
 - **日付**: 2026-03-18
 - **関連ADR**: なし
-- **対象**: `packages/app/src/components/FileTree.tsx`、`packages/app/src/ProjectModeApp.tsx`、`packages/app/src/styles/components/navigation.css` — FileTree のファイル操作機能（作成・リネーム・削除）
+- **対象**: `packages/app/src/components/FileTree.tsx`、`packages/app/src/hooks/useOpenFileTracking.ts`、`packages/app/src/ProjectModeApp.tsx`、`packages/app/src/styles/components/navigation.css` — FileTree のファイル操作機能（作成・リネーム・削除）
 
 ## 概要
 
@@ -66,9 +66,13 @@ FileTree コンポーネントにファイル管理機能を追加する。ヘ�
 
 > ✅ Automated — `packages/app/src/hooks/useFileTreeOps.test.ts` › `renames a directory by copying recursively and deleting the source`
 
-- [x] リネーム対象がエディタで開かれている場合、新パスで再選択される
+- [x] リネーム対象がエディタで開かれている場合、新パスで再選択される。フォルダをリネームしたときは、その下の開いているファイルが新しいフォルダの下で再選択され、続けて編集しても元のフォルダは戻らない（[#4082](https://github.com/kompiro/karasu/issues/4082)）
 
 > ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `context menu Rename moves the open file and re-selects it (AC-3 / AC-6)`（開いている `index.krs` をリネームし、新パスの項目が選択状態になりエディタに同じ内容が出ること、OPFS の旧パスが消え新パスに内容があることを実ブラウザで検証）
+
+> ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `Rename of a folder into itself is refused, and its open file follows a rename (AC-9 / AC-10)`
+
+> ✅ Automated — `packages/app/src/hooks/useOpenFileTracking.test.ts` › `moves the open file along with its folder, at any depth` / `leaves the open %s alone when src is renamed or deleted` / `follows the file that is open when the rename ends, not when it started` / `moves the diagram's entry and the compared file while another file is open`
 
 ### AC-4: 削除
 
@@ -79,11 +83,15 @@ FileTree コンポーネントにファイル管理機能を追加する。ヘ�
 
 - [x] 確認後にファイル/ディレクトリが削除される
 
-> 🟡 Partially automated — `packages/app/src/components/FileTree.test.tsx` › `Delete confirms then removes and clears the editor` と `packages/app/src/hooks/useFileTreeOps.test.ts` › `deletes and fires onFileDeleted when confirmed` / `skips deletion when the confirm hook returns false`（ファイル削除を fence。ディレクトリ削除の実挙動は手動）。ファイル削除は `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `context menu Delete removes the file once the confirm is accepted (AC-4 / AC-6)` がツリーと OPFS から消えることまで実ブラウザで検証
+> 🟡 Partially automated — `packages/app/src/components/FileTree.test.tsx` › `Delete confirms then removes and clears the editor` と `packages/app/src/hooks/useFileTreeOps.test.ts` › `deletes and fires onFileDeleted when confirmed` / `skips deletion when the confirm hook returns false`（ファイル削除を fence）。ディレクトリ削除は `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `Delete of a folder clears the editor when the open file was in it (AC-4)` が、ファイル削除は `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `context menu Delete removes the file once the confirm is accepted (AC-4 / AC-6)` がツリーと OPFS から消えることまで実ブラウザで検証
 
-- [x] 削除対象がエディタで開かれていた場合、エディタがクリアされる
+- [x] 削除対象がエディタで開かれていた場合、エディタがクリアされる。削除したフォルダの下のファイルを開いていた場合も同じ（[#4082](https://github.com/kompiro/karasu/issues/4082)）。名前の前半が同じ別のフォルダ（`src` に対する `src2`）のファイルには効かない
 
 > ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `context menu Delete removes the file once the confirm is accepted (AC-4 / AC-6)`（開いていた `index.krs` を削除するとエディタから内容が消えることを実ブラウザで検証）
+
+> ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `Delete of a folder clears the editor when the open file was in it (AC-4)`
+
+> ✅ Automated — `packages/app/src/hooks/useOpenFileTracking.test.ts` › `clears the editor when the folder of the open file is deleted` / `leaves the open %s alone when src is renamed or deleted`
 
 ### AC-5: ディレクトリ操作
 
@@ -94,6 +102,10 @@ FileTree コンポーネントにファイル管理機能を追加する。ヘ�
 - [x] コンテキストメニューの New Folder でサブディレクトリが作成される
 
 > ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `New Folder in a subdirectory creates the directory there`
+
+- [x] 閉じているフォルダで New File / New Folder を選ぶと、フォルダが開いて入力欄が出る
+
+> ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `opens a closed folder for the name input of New File and New Folder`
 
 ### AC-6: ProjectModeApp 統合
 
@@ -136,6 +148,28 @@ FileTree コンポーネントにファイル管理機能を追加する。ヘ�
 > ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `+File with a taken name keeps the file and the input (AC-8)` / `a name refused behind the command palette does not stay open (AC-8)` / `a tap that leaves a refused name opens the file it was on (AC-8)`
 
 > ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `keeps a rename open over another file, and Esc gives up on it` / `closes when the visitor leaves it with the refused name, and their click still lands` / `puts the visitor back in the input when leaving it submitted a taken name` / `shows a second refusal that arrives after the visitor left` / `leaves the next input open when the release comes after it opened` / `submits a name on the press that leaves the input, not on its release` / `closes at once when a press outside the tree leaves the refused name` / `does not carry a refusal over to the input opened next` / `closes on Esc while the name is still being checked, and stays closed`
+
+### AC-9: 自分の中への移動（[#4081](https://github.com/kompiro/karasu/issues/4081)）
+
+- [x] Rename で、そのフォルダ自身の中になるパス（`src` に `src/x`）を入力すると、何も書かれず、入力欄が開いたまま `"src" cannot be moved into itself. Choose another name.` が出る。`src2` や `lib/src` のような、外への移動はこれまでどおりできる
+
+> ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `Rename of a folder into itself is refused, and its open file follows a rename (AC-9 / AC-10)`
+
+> ✅ Automated — `packages/app/src/hooks/useFileTreeOps.test.ts` › `does not rename %s to %s` / `still renames src to %s`
+
+> ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `FileTree rename into the folder itself (AT-0005 AC-9)` › `keeps the input open with a message, then takes another name`
+
+### AC-10: フォルダの開閉（[#4084](https://github.com/kompiro/karasu/issues/4084)）
+
+- [x] 開いたフォルダは、ファイルの保存・作成・名前の変更・削除でツリーが読み直されても開いたままで、中の入力欄と入力途中の名前も残る。名前を変えたフォルダは新しい名前で開いたままになる
+
+> ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `Rename of a folder into itself is refused, and its open file follows a rename (AC-9 / AC-10)`
+
+> ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `when a file in them is saved` / `when a file is created, renamed or deleted in them` / `when one of them is renamed, under its new name` / `and forgets one that was deleted` / `keeps a name input open in them while a file is saved`
+
+- [x] 読み直しの途中で閉じたフォルダは、閉じたままになる
+
+> ✅ Automated — `packages/app/src/components/FileTree.test.tsx` › `leaves a folder closed that was closed while the tree was being read`
 
 ## 検証方法
 

@@ -1,5 +1,6 @@
 import type { Project, DirEntry, DisplayMode } from "@karasu-tools/core";
 import type { CompareSource } from "../fs/compare-source";
+import { isAtOrBelow, pathAfterMove } from "../utils/path-scope";
 
 /**
  * Every diagram view, as a value so a test can walk it: each one needs a tab in
@@ -119,6 +120,8 @@ export type AppAction =
   | { type: "SET_CURRENT_PROJECT"; project: Project }
   | { type: "SELECT_FILE"; path: string; content: string }
   | { type: "RESET_FILE_VIEW" }
+  | { type: "FILE_OR_FOLDER_MOVED"; from: string; to: string }
+  | { type: "FILE_OR_FOLDER_DELETED"; path: string }
   | { type: "UPDATE_FILE_CONTENT"; content: string }
   | { type: "SET_FILE_TREE"; tree: DirEntry[] }
   | { type: "SET_VIEW_PATH"; path: string[] }
@@ -169,6 +172,32 @@ export function appReducer(state: AppState, action: AppAction): AppState {
 
     case "RESET_FILE_VIEW":
       return { ...state, ...VIEW_RESET };
+
+    // The diagram's entry and the compared file can be other files than the
+    // open one, which `useOpenFileTracking` selects again itself (#4082).
+    case "FILE_OR_FOLDER_MOVED": {
+      const { lastKrsFilePath, compareSource } = state;
+      return {
+        ...state,
+        lastKrsFilePath: lastKrsFilePath && pathAfterMove(lastKrsFilePath, action.from, action.to),
+        compareSource:
+          compareSource?.kind === "file"
+            ? { ...compareSource, path: pathAfterMove(compareSource.path, action.from, action.to) }
+            : compareSource,
+      };
+    }
+
+    case "FILE_OR_FOLDER_DELETED": {
+      const { lastKrsFilePath, compareSource } = state;
+      const comparedIsGone =
+        compareSource?.kind === "file" && isAtOrBelow(compareSource.path, action.path);
+      return {
+        ...state,
+        lastKrsFilePath:
+          lastKrsFilePath && isAtOrBelow(lastKrsFilePath, action.path) ? null : lastKrsFilePath,
+        ...(comparedIsGone && { compareSource: null, diffSwapped: false }),
+      };
+    }
 
     case "UPDATE_FILE_CONTENT":
       return { ...state, fileContent: action.content };

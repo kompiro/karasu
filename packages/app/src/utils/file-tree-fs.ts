@@ -25,8 +25,28 @@ export async function loadDir(dirPath: string, fs: FileSystemProvider): Promise<
 }
 
 /**
- * Copies `srcPath` to `destPath` recursively. `destPath` must not already exist.
- * Used by rename when the target is a directory.
+ * Reads `dirPath` and, below it, every folder in `expanded`, whose nodes come
+ * back open. A folder in `expanded` that is not there is skipped.
+ */
+export async function loadTree(
+  dirPath: string,
+  fs: FileSystemProvider,
+  expanded: ReadonlySet<string>,
+): Promise<FileTreeNode[]> {
+  const nodes = await loadDir(dirPath, fs);
+  return Promise.all(
+    nodes.map(async (node) =>
+      node.kind === "directory" && expanded.has(node.path)
+        ? { ...node, expanded: true, children: await loadTree(node.path, fs, expanded) }
+        : node,
+    ),
+  );
+}
+
+/**
+ * Copies `srcPath` to `destPath` recursively. `destPath` must not already exist,
+ * nor be inside `srcPath`: the copy would list its own output and never end
+ * (#4081). Used by rename when the target is a directory.
  */
 export async function copyDirRecursive(
   fs: FileSystemProvider,

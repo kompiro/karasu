@@ -22,6 +22,7 @@ import { ProjectManager } from "./fs/project-manager.js";
 import { SnapshotManager } from "./fs/snapshot-manager.js";
 import { useProjectNavigation, type DecideInitialHash } from "./hooks/useProjectNavigation.js";
 import { useFileSelection } from "./hooks/useFileSelection.js";
+import { useOpenFileTracking } from "./hooks/useOpenFileTracking.js";
 import { useProjectInitialization } from "./hooks/useProjectInitialization.js";
 import { useProjectActions } from "./hooks/useProjectActions.js";
 import { usePasteCompare } from "./hooks/usePasteCompare.js";
@@ -184,23 +185,11 @@ export function ProjectModeApp() {
     [selectFile],
   );
 
-  const handleFileDeleted = useCallback(
-    (path: string) => {
-      if (currentFilePath === path) {
-        dispatch({ type: "SELECT_FILE", path: "", content: "" });
-      }
-    },
-    [currentFilePath, dispatch],
-  );
-
-  const handleFileRenamed = useCallback(
-    (oldPath: string, newPath: string) => {
-      if (currentFilePath === oldPath) {
-        void selectFile(newPath);
-      }
-    },
-    [currentFilePath, selectFile],
-  );
+  const { handleFileRenamed, handleFileDeleted } = useOpenFileTracking({
+    currentFilePath,
+    dispatch,
+    selectFile,
+  });
 
   const handleSelectProject = useCallback(
     (project: Project) => {

@@ -1,15 +1,17 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import { FileTreeView } from "./file-tree/FileTreeView.js";
-import { loadDir } from "../utils/file-tree-fs.js";
+import { loadTree } from "../utils/file-tree-fs.js";
 import { updateNode } from "../utils/file-tree-tree.js";
+import { isAtOrBelow, pathAfterMove } from "../utils/path-scope.js";
 import { useFileTreeOps } from "../hooks/useFileTreeOps.js";
+import { useLatestRef } from "../hooks/useLatestRef.js";
 import type { ContextMenuAction } from "./file-tree/ContextMenu.js";
 import type {
   ContextMenuState,
   FileTreeNode,
   InlineInputState,
-  NameTaken,
+  NameRefusal,
 } from "./file-tree/types.js";
 
 interface FileTreeProps {
@@ -59,26 +61,35 @@ export function FileTree({
   }, []);
   const closeInlineInput = useCallback(() => setInlineInput(null), []);
 
-  const reload = useCallback(async () => {
-    const nodes = await loadDir(rootPath, fs);
-    setTree(nodes);
-  }, [rootPath, fs]);
+  // The open folders, which every reload reads and shows open again (#4084). A
+  // ref, replaced and never mutated, so that a load sees the set it started
+  // with and the next load sees the visitor's last click.
+  const expandedRef = useRef<ReadonlySet<string>>(new Set());
+  const updateExpanded = useCallback((update: (paths: string[]) => string[]) => {
+    expandedRef.current = new Set(update([...expandedRef.current]));
+  }, []);
 
-  // Loaded inside an async continuation with a cancellation guard rather than
-  // by calling `reload()` straight from the effect body. Two things follow:
-  // the setState is no longer synchronous with the effect, and a second
-  // `rootPath` change can no longer be overtaken by the first load resolving
-  // later and writing a tree for the directory we already left.
+  // Only the latest load lands: an earlier one that resolves later would bring
+  // back a folder closed meanwhile. An operation that ends after the visitor
+  // left its project still reloads the root it started on: that one is no load.
+  const latestLoad = useRef(0);
+  const rootPathRef = useLatestRef(rootPath);
+  const reload = useCallback(async () => {
+    if (rootPathRef.current !== rootPath) return;
+    const load = ++latestLoad.current;
+    const nodes = await loadTree(rootPath, fs, expandedRef.current);
+    if (load === latestLoad.current) setTree(nodes);
+  }, [rootPathRef, rootPath, fs]);
+
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const nodes = await loadDir(rootPath, fs);
-      if (!cancelled) setTree(nodes);
-    })();
+    expandedRef.current = new Set();
+    void reload();
     return () => {
-      cancelled = true;
+      // A counter, not a node: the load to drop is whichever is the latest by now.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      latestLoad.current++;
     };
-  }, [rootPath, fs]);
+  }, [reload]);
 
   // Subscribe to fs change events so writes that bypass `useFileTreeOps`
   // (GUI style bootstrap, AI translate output, snapshot writes, …) still
@@ -108,24 +119,42 @@ export function FileTree({
   }, [contextMenu]);
 
   const toggleDir = useCallback(
-    async (node: FileTreeNode) => {
+    (node: FileTreeNode) => {
       if (node.kind !== "directory") return;
-      if (node.expanded && node.children) {
+      if (node.expanded) {
+        // The folders below close with it, as they are not shown any more.
+        updateExpanded((paths) => paths.filter((path) => !isAtOrBelow(path, node.path)));
         setTree((prev) => updateNode(prev, node.path, { expanded: false }));
       } else {
-        const children = await loadDir(node.path, fs);
-        setTree((prev) => updateNode(prev, node.path, { expanded: true, children }));
+        updateExpanded((paths) => [...paths, node.path]);
       }
+      void reload();
     },
-    [fs],
+    [reload, updateExpanded],
+  );
+
+  const handleFileRenamed = useCallback(
+    (oldPath: string, newPath: string) => {
+      updateExpanded((paths) => paths.map((path) => pathAfterMove(path, oldPath, newPath)));
+      onFileRenamed?.(oldPath, newPath);
+    },
+    [updateExpanded, onFileRenamed],
+  );
+
+  const handleFileDeleted = useCallback(
+    (path: string) => {
+      updateExpanded((paths) => paths.filter((open) => !isAtOrBelow(open, path)));
+      onFileDeleted?.(path);
+    },
+    [updateExpanded, onFileDeleted],
   );
 
   const { createFile, createDir, renameItem, deleteItem } = useFileTreeOps({
     fs,
     reload,
     onFileCreated,
-    onFileDeleted,
-    onFileRenamed,
+    onFileDeleted: handleFileDeleted,
+    onFileRenamed: handleFileRenamed,
   });
 
   const handleContextMenu = useCallback((e: React.MouseEvent, node: FileTreeNode) => {
@@ -153,7 +182,7 @@ export function FileTree({
         return;
       }
       const { id, mode, kind, parentPath, targetPath } = inlineInput;
-      let refusal: NameTaken | null = null;
+      let refusal: NameRefusal | null = null;
       try {
         if (mode === "create") {
           refusal = await (kind === "file" ? createFile : createDir)(parentPath, value);
@@ -182,10 +211,14 @@ export function FileTree({
 
       switch (action) {
         case "new-file":
-          openInlineInput({ parentPath: node.path, kind: "file", mode: "create" });
-          break;
         case "new-dir":
-          openInlineInput({ parentPath: node.path, kind: "directory", mode: "create" });
+          // The input is drawn inside the folder, so a closed one opens first.
+          if (node.path !== rootPath && !node.expanded) toggleDir(node);
+          openInlineInput({
+            parentPath: node.path,
+            kind: action === "new-file" ? "file" : "directory",
+            mode: "create",
+          });
           break;
         case "rename":
           openInlineInput({
@@ -212,6 +245,8 @@ export function FileTree({
     },
     [
       contextMenu,
+      rootPath,
+      toggleDir,
       openInlineInput,
       deleteItem,
       onCompareWithCurrent,

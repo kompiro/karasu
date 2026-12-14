@@ -5,7 +5,7 @@ import { useTranslation } from "../../i18n/index.js";
 interface InlineInputProps {
   depth: number;
   initialValue: string;
-  /** The submitted name is taken: say so and let the visitor change it (#4058). */
+  /** The submitted name was refused: say why and let the visitor change it (#4058). */
   refusal?: InlineInputRefusal;
   onConfirm: (value: string) => void;
   onCancel: () => void;
@@ -119,7 +119,9 @@ export function InlineInput({
       />
       {refusal && (
         <div key={refusal.attempt} id={messageId} className="file-tree-inline-error" role="alert">
-          {t("fileTree.inlineInput.nameTaken", { name: refusal.takenName })}
+          {"takenName" in refusal
+            ? t("fileTree.inlineInput.nameTaken", { name: refusal.takenName })
+            : t("fileTree.inlineInput.moveIntoItself", { name: refusal.movedName })}
         </div>
       )}
     </div>

@@ -2,7 +2,8 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, render, screen, waitFor, fireEvent, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { InMemoryFileSystemProvider } from "@karasu-tools/core";
+import { InMemoryFileSystemProvider, type FileSystemProvider } from "@karasu-tools/core";
+import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
 import { FileTree } from "./FileTree.js";
 import { LocaleProvider } from "../i18n/index.js";
 
@@ -35,7 +36,7 @@ async function seedFs() {
 }
 
 function renderTree(
-  fs: InMemoryFileSystemProvider,
+  fs: FileSystemProvider,
   overrides: Partial<Parameters<typeof FileTree>[0]> = {},
 ) {
   const props: Parameters<typeof FileTree>[0] = {
@@ -305,6 +306,184 @@ describe("FileTree inline input with a name that exists (AT-0005 AC-8)", () => {
     expect(document.activeElement).toBe(inlineInput());
     expect(screen.queryByRole("alert")).toBeNull();
     expect(await fs.readFile("/project/existing.krs")).toBe("system Shop {}\n");
+  });
+});
+
+// #4081
+describe("FileTree rename into the folder itself (AT-0005 AC-9)", () => {
+  it("keeps the input open with a message, then takes another name", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    renderTree(fs);
+
+    fireEvent.contextMenu(await screen.findByText("sub"));
+    await user.click(screen.getByText("Rename"));
+    await user.clear(inlineInput());
+    await user.type(inlineInput(), "sub/x{Enter}");
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      '"sub" cannot be moved into itself. Choose another name.',
+    );
+    expect(await fs.exists("/project/sub/x")).toBe(false);
+
+    await user.clear(inlineInput());
+    await user.type(inlineInput(), "lib/x{Enter}");
+    await waitFor(() => expect(document.querySelector(".file-tree-inline-input")).toBeNull());
+    expect(await fs.readFile("/project/lib/x/inner.krs")).toBe("");
+    expect(await fs.exists("/project/sub")).toBe(false);
+  });
+});
+
+// #4084: the tree reads itself again after every write (ADR-1148).
+describe("FileTree keeps its folders open (AT-0005 AC-10)", () => {
+  const names = () =>
+    Array.from(document.querySelectorAll(".file-tree-name")).map((el) => el.textContent);
+  const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+
+  /** `sub` and `sub/deep` open, on the provider the app wraps its store in. */
+  async function renderOpen(overrides: Parameters<typeof renderTree>[1] = {}) {
+    const store = await seedFs();
+    await store.writeFile("/project/sub/deep/leaf.krs", "");
+    const fs = new ObservableFileSystemProvider(store);
+    const { props } = renderTree(fs, overrides);
+    await expandSubDir();
+    await userEvent.click(screen.getByText("deep"));
+    await screen.findByText("leaf.krs");
+    expect(names()).toEqual(["existing.krs", "sub", "deep", "leaf.krs", "inner.krs"]);
+    return { store, fs, props };
+  }
+
+  it("when a file in them is saved", async () => {
+    const { fs } = await renderOpen();
+    await act(() => fs.writeFile("/project/sub/inner.krs", "system A {}"));
+    await settle();
+    expect(names()).toEqual(["existing.krs", "sub", "deep", "leaf.krs", "inner.krs"]);
+  });
+
+  it("when a file is created, renamed or deleted in them", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { fs } = await renderOpen();
+
+    await act(() => fs.writeFile("/project/sub/deep/new.krs", ""));
+    await settle();
+    expect(names()).toEqual(["existing.krs", "sub", "deep", "leaf.krs", "new.krs", "inner.krs"]);
+
+    fireEvent.contextMenu(screen.getByText("new.krs"));
+    await user.click(screen.getByText("Rename"));
+    await user.clear(inlineInput());
+    await user.type(inlineInput(), "z.krs{Enter}");
+    await settle();
+    expect(names()).toEqual(["existing.krs", "sub", "deep", "leaf.krs", "z.krs", "inner.krs"]);
+
+    fireEvent.contextMenu(screen.getByText("z.krs"));
+    await user.click(screen.getByText("Delete"));
+    await settle();
+    expect(names()).toEqual(["existing.krs", "sub", "deep", "leaf.krs", "inner.krs"]);
+  });
+
+  it("when one of them is renamed, under its new name", async () => {
+    const user = userEvent.setup();
+    const { fs } = await renderOpen();
+    fireEvent.contextMenu(screen.getByText("sub"));
+    await user.click(screen.getByText("Rename"));
+    await user.clear(inlineInput());
+    await user.type(inlineInput(), "lib{Enter}");
+    await settle();
+    expect(names()).toEqual(["existing.krs", "lib", "deep", "leaf.krs", "inner.krs"]);
+
+    // The old name is not remembered as open.
+    await act(() => fs.writeFile("/project/sub/back.krs", ""));
+    await settle();
+    expect(names()).toEqual(["existing.krs", "lib", "deep", "leaf.krs", "inner.krs", "sub"]);
+  });
+
+  it("and forgets one that was deleted", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { fs } = await renderOpen();
+    fireEvent.contextMenu(screen.getByText("sub"));
+    await user.click(screen.getByText("Delete"));
+    await act(() => fs.writeFile("/project/sub/back.krs", ""));
+    await settle();
+    expect(names()).toEqual(["existing.krs", "sub"]);
+  });
+
+  it("keeps a name input open in them while a file is saved", async () => {
+    const { fs } = await renderOpen();
+    fireEvent.contextMenu(screen.getByText("deep"));
+    await userEvent.click(screen.getByText("New File"));
+    const input = inlineInput();
+    await userEvent.type(input, "half");
+
+    await act(() => fs.writeFile("/project/sub/inner.krs", "system A {}"));
+    await settle();
+    expect(inlineInput()).toBe(input);
+    expect(input.value).toBe("half");
+  });
+
+  // A reload that started while the folder was open must not open it again.
+  it("leaves a folder closed that was closed while the tree was being read", async () => {
+    const { store, fs } = await renderOpen();
+    const readDir = store.readDir.bind(store);
+    let read = (): void => {};
+    vi.spyOn(store, "readDir").mockImplementationOnce(async (path) => {
+      await new Promise<void>((resolve) => (read = resolve));
+      return readDir(path);
+    });
+    await act(() => fs.writeFile("/project/sub/inner.krs", "system A {}"));
+
+    await userEvent.click(screen.getByText("sub"));
+    expect(names()).toEqual(["existing.krs", "sub"]);
+    await act(async () => read());
+    await settle();
+    expect(names()).toEqual(["existing.krs", "sub"]);
+
+    // The folders below it closed with it.
+    await userEvent.click(screen.getByText("sub"));
+    await settle();
+    expect(names()).toEqual(["existing.krs", "sub", "deep", "inner.krs"]);
+  });
+
+  // The operation's own reload belongs to the project the visitor left.
+  it("shows the project switched to while an operation was still under way", async () => {
+    const store = await seedFs();
+    await store.writeFile("/other/other.krs", "");
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const tree = (rootPath: string) => (
+      <LocaleProvider initialLocale="en">
+        <FileTree rootPath={rootPath} fs={store} currentFilePath={null} onSelectFile={() => {}} />
+      </LocaleProvider>
+    );
+    const { rerender } = render(tree("/project"));
+    const remove = store.delete.bind(store);
+    let finish = (): void => {};
+    vi.spyOn(store, "delete").mockImplementationOnce(async (path) => {
+      await new Promise<void>((resolve) => (finish = resolve));
+      return remove(path);
+    });
+    fireEvent.contextMenu(await screen.findByText("existing.krs"));
+    await userEvent.click(screen.getByText("Delete"));
+
+    rerender(tree("/other"));
+    await screen.findByText("other.krs");
+    await act(async () => finish());
+    await settle();
+    expect(names()).toEqual(["other.krs"]);
+  });
+
+  it("opens a closed folder for the name input of New File and New Folder", async () => {
+    const user = userEvent.setup();
+    renderTree(await seedFs());
+    for (const action of ["New File", "New Folder"]) {
+      fireEvent.contextMenu(await screen.findByText("sub"));
+      await user.click(screen.getByText(action));
+      await waitFor(() => expect(inlineInput()).toBeTruthy());
+      expect(names()).toEqual(["existing.krs", "sub", "inner.krs"]);
+      await user.type(inlineInput(), "{Escape}");
+      await user.click(screen.getByText("sub"));
+      await waitFor(() => expect(names()).toEqual(["existing.krs", "sub"]));
+    }
   });
 });
 

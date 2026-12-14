@@ -172,6 +172,95 @@ describe("useFileTreeOps with a name that already exists (#4058)", () => {
   });
 });
 
+// #4081: the copy would list its own output and never end.
+describe("useFileTreeOps with a destination inside the item (#4081)", () => {
+  async function seeded() {
+    const fs = await setupFs();
+    await fs.writeFile("/project/src/a.krs", "src a");
+    return fs;
+  }
+
+  it.each([
+    ["src", "src/x", "directory"],
+    ["src", "src/x/y", "directory"],
+    ["src", "/src//x", "directory"],
+    ["existing.krs", "existing.krs/x.krs", "file"],
+  ] as const)("does not rename %s to %s", async (name, typed, kind) => {
+    const fs = await seeded();
+    const mkdir = vi.spyOn(fs, "mkdir");
+    const onFileRenamed = vi.fn<(o: string, n: string) => void>();
+    const { result, reload } = setup({ fs, onFileRenamed });
+
+    const refused = await result.current.renameItem(`/project/${name}`, typed, kind);
+
+    expect(refused).toEqual({ movedName: name });
+    expect(mkdir).not.toHaveBeenCalled();
+    expect(await fs.readFile("/project/src/a.krs")).toBe("src a");
+    expect(await fs.readFile("/project/existing.krs")).toBe("old");
+    expect(reload).not.toHaveBeenCalled();
+    expect(onFileRenamed).not.toHaveBeenCalled();
+  });
+
+  it.each(["src2", "src2/x", "lib/src", "lib/src/"])("still renames src to %s", async (typed) => {
+    const fs = await seeded();
+    const onFileRenamed = vi.fn<(o: string, n: string) => void>();
+    const { result } = setup({ fs, onFileRenamed });
+
+    expect(await result.current.renameItem("/project/src", typed, "directory")).toBeNull();
+
+    const to = `/project/${typed.replace(/\/$/, "")}`;
+    expect(await fs.readFile(`${to}/a.krs`)).toBe("src a");
+    expect(await fs.exists("/project/src")).toBe(false);
+    expect(onFileRenamed).toHaveBeenCalledWith("/project/src", to);
+  });
+});
+
+// #4091
+describe("useFileTreeOps when the store cannot say whether a name is taken", () => {
+  it.each(["createFile", "createDir", "renameItem"] as const)(
+    "%s fails without writing",
+    async (op) => {
+      const fs = await setupFs();
+      await fs.writeFile("/project/other.krs", "other");
+      const { result, reload } = setup({ fs });
+      vi.spyOn(fs, "exists").mockRejectedValueOnce(new Error("store failed"));
+
+      await expect(
+        op === "renameItem"
+          ? result.current.renameItem("/project/other.krs", "existing.krs", "file")
+          : result.current[op]("/project", "existing.krs"),
+      ).rejects.toThrow("store failed");
+
+      expect(await fs.readFile("/project/existing.krs")).toBe("old");
+      expect(await fs.readFile("/project/other.krs")).toBe("other");
+      expect(reload).not.toHaveBeenCalled();
+    },
+  );
+});
+
+// #4082: until the open file has left the old path, a keystroke saves there.
+describe("useFileTreeOps order of the callback and the reload", () => {
+  it.each(["renameItem", "deleteItem"] as const)(
+    "%s tells the caller before it reads the tree again",
+    async (op) => {
+      const fs = await setupFs();
+      const order: string[] = [];
+      const { result } = setup({
+        fs,
+        reload: async () => void order.push("reload"),
+        onFileDeleted: () => order.push("callback"),
+        onFileRenamed: () => order.push("callback"),
+      });
+      if (op === "renameItem") {
+        await result.current.renameItem("/project/existing.krs", "b.krs", "file");
+      } else {
+        await result.current.deleteItem("/project/existing.krs");
+      }
+      expect(order).toEqual(["callback", "reload"]);
+    },
+  );
+});
+
 describe("useFileTreeOps.createDir", () => {
   it("creates the directory and reloads", async () => {
     const fs = await setupFs();

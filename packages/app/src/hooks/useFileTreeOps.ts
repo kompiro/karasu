@@ -1,14 +1,20 @@
 import { useCallback, useRef } from "react";
 import type { FileSystemProvider } from "@karasu-tools/core";
-import type { NameTaken } from "../components/file-tree/types.js";
+import type { NameRefusal, NameTaken } from "../components/file-tree/types.js";
 import { SerialQueue } from "../fs/serial-queue.js";
 import { copyDirRecursive } from "../utils/file-tree-fs.js";
+import { isAtOrBelow } from "../utils/path-scope.js";
 
 interface UseFileTreeOpsArgs {
   fs: FileSystemProvider;
   /** Called to re-read the tree from disk after any mutation. */
   reload: () => Promise<void>;
   onFileCreated?: (path: string) => void;
+  /**
+   * Called as soon as the item is gone from its path, before the tree is read
+   * again: until the open file has moved off that path, a keystroke saves to it
+   * and brings it back (#4082). The path may be a folder's.
+   */
   onFileDeleted?: (path: string) => void;
   onFileRenamed?: (oldPath: string, newPath: string) => void;
   /**
@@ -19,14 +25,14 @@ interface UseFileTreeOpsArgs {
 }
 
 interface UseFileTreeOpsResult {
-  /** Each naming op resolves to `null`, or to the taken name it refused. */
+  /** Each naming op resolves to `null`, or to why it refused the name. */
   createFile: (parentPath: string, name: string) => Promise<NameTaken | null>;
   createDir: (parentPath: string, name: string) => Promise<NameTaken | null>;
   renameItem: (
     oldPath: string,
     newName: string,
     kind: "file" | "directory",
-  ) => Promise<NameTaken | null>;
+  ) => Promise<NameRefusal | null>;
   deleteItem: (path: string) => Promise<void>;
 }
 
@@ -42,6 +48,10 @@ interface UseFileTreeOpsResult {
  * a word, so a taken name is refused before any of them (#4058). The check and
  * the write it allows run as one task, so that another name cannot be taken in
  * between by an operation still under way.
+ *
+ * A name may contain `/`, which moves the item. A rename that would put the
+ * item inside itself is refused too: copying a folder into itself never ends
+ * (#4081).
  */
 export function useFileTreeOps({
   fs,
@@ -94,12 +104,20 @@ export function useFileTreeOps({
   );
 
   const renameItem = useCallback(
-    async (oldPath: string, newName: string, kind: "file" | "directory") => {
-      const itemName = newName.trim();
+    async (
+      oldPath: string,
+      newName: string,
+      kind: "file" | "directory",
+    ): Promise<NameRefusal | null> => {
+      // `lib/` is `lib`: the paths handed to the callbacks are compared as text.
+      const itemName = newName.trim().split("/").filter(Boolean).join("/");
       if (!itemName) return null;
       const parentPath = oldPath.substring(0, oldPath.lastIndexOf("/"));
       const newPath = `${parentPath}/${itemName}`;
       if (newPath === oldPath) return null;
+      if (isAtOrBelow(newPath, oldPath)) {
+        return { movedName: oldPath.slice(parentPath.length + 1) };
+      }
 
       const taken = await writeIfFree(newPath, itemName, async () => {
         if (kind === "file") {
@@ -110,8 +128,8 @@ export function useFileTreeOps({
         await fs.delete(oldPath);
       });
       if (taken) return taken;
-      await reload();
       onFileRenamed?.(oldPath, newPath);
+      await reload();
       return null;
     },
     [fs, writeIfFree, reload, onFileRenamed],
@@ -121,8 +139,8 @@ export function useFileTreeOps({
     async (path: string) => {
       if (!confirm(`Delete "${path.split("/").pop()}"?`)) return;
       await fs.delete(path);
-      await reload();
       onFileDeleted?.(path);
+      await reload();
     },
     [fs, reload, onFileDeleted, confirm],
   );
