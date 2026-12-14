@@ -103,7 +103,7 @@
       }
       .grid {
         display: inline-grid;
-        grid-template-columns: repeat(5, 200px);
+        grid-template-columns: repeat(4, 255px);
         column-gap: 8px;
       }
     </style>
@@ -111,52 +111,55 @@
   <body>
     <div class="term">
       <div class="bar">
-        <i class="dot"></i><i class="dot"></i><i class="dot"></i
-        ><span>~/src/ai-journal · agent</span>
+        <i class="dot"></i><i class="dot"></i><i class="dot"></i><span>~/src/karasu · agent</span>
       </div>
       <div class="body" id="out"></div>
     </div>
     <script>
-      // A sped-up replay of the actual reverse-architecture run over a private repository.
-      // Every count below is taken from that run's outputs.
+      // A sped-up replay of the reverse-architecture run over the karasu repository
+      // (2026-11-14). Every count below is the count in model/en/index.krs, which is that
+      // run's output with later changes: update both together.
       const out = document.getElementById("out");
       const typed = "/reverse-architecture  turn this repo into a karasu model";
       const domains = [
-        ["Conversation", 24],
-        ["Topics", 5],
-        ["Memory", 22],
-        ["Reflection", 11],
-        ["Goals", 15],
-        ["Ask", 8],
-        ["Handoff", 9],
-        ["Brief", 2],
-        ["Integrations", 17],
-        ["Notifications", 13],
-        ["Usage", 8],
-        ["Operations", 54],
-        ["McpAccess", 18],
+        ["Language", 19],
+        ["Modeling", 32],
+        ["Styling", 9],
+        ["Rendering", 24],
+        ["Translation", 12],
+        ["ModelAnalysis", 11],
+        ["CommandLine", 31],
+        ["Workspace", 30],
+        ["Editing", 8],
+        ["Preview", 42],
+        ["Sharing", 8],
+        ["LanguageIntelligence", 10],
+        ["IdeIntegration", 14],
+        ["Gallery", 18],
+        ["Identity", 6],
+        ["Localization", 14],
       ];
       const script = [
         [250, '<span class="head">● Phase 1 · scout</span>'],
         [
           200,
-          '  <span class="dim">$</span> karasu translate --from wrangler wrangler.toml   <span class="dim">→ 2 workers, D1, R2, 2 Vectorize, 3 queues, KV</span>',
+          '  <span class="dim">$</span> cat wrangler.toml                                              <span class="dim">→ a Pages build, the web app</span>',
         ],
         [
           200,
-          '  <span class="dim">$</span> karasu translate --from db drizzle/*.sql          <span class="dim">→ 46 tables</span>',
+          '  <span class="dim">$</span> karasu translate --from wrangler packages/nest/wrangler.toml   <span class="dim">→ a worker, KV</span>',
         ],
-        [200, "  13 domains in 2 services, at bounded-context granularity"],
+        [200, "  16 domains in 7 services, at bounded-context granularity"],
         [280, '<span class="head">● Phase 2 · one agent per domain</span>'],
         ["grid", null],
         [280, '<span class="head">● Phase 3 · synthesis</span>'],
-        [200, '  merged 13 fragments → index.krs <span class="dim">(4,361 lines)</span>'],
+        [200, '  merged 16 fragments → index.krs <span class="dim">(4,221 lines)</span>'],
         [280, '<span class="head">● Phase 4 · validate</span>'],
         [
           200,
           '  <span class="dim">$</span> karasu check index.krs   <span class="ok">0 errors · 0 warnings</span>',
         ],
-        [320, '<span class="ok">✓ 13 domains · 206 use cases · 52 entities · 46 tables</span>'],
+        [320, '<span class="ok">✓ 16 domains · 288 use cases · 253 entities</span>'],
         [280, '  <span class="dim">$</span> karasu serve .'],
       ];
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -186,7 +189,7 @@
             const grid = row.querySelector(".grid");
             for (const [name, n] of domains) {
               const cell = document.createElement("span");
-              cell.innerHTML = `<span class="ok">✓</span> ${name.padEnd(13)}<span class="dim">${String(n).padStart(2)}</span>`;
+              cell.innerHTML = `<span class="ok">✓</span> ${name.padEnd(21)}<span class="dim">${String(n).padStart(2)}</span>`;
               grid.append(cell);
               await sleep(70);
             }

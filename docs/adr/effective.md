@@ -74,6 +74,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3600](3600-first-run-understand-evolve-tours.md) — 初回体験の Understand と Evolve を同じ機構のガイドにし、シーンは開いているバッファを読み直さない
 - [ADR-3601](3601-first-run-second-sample.md) — Design a service split のガイドに給与システムの題材を同梱し、Step 1 で切り替えられるようにする
 - [ADR-3689](3689-feedback-discussions-category.md) — フィードバックは GitHub Discussions の Feedback カテゴリで受け、アプリはガイドの最後のステップからだけリンクする
+- [ADR-3883](3883-fit-diagram-to-pane.md) — プレビューの図をペインの縦にも収め、「全体を表示」で戻せるようにする
 - [ADR-9009](9009-toolbar-icon-label.md) — ツールバーボタンはアイコン+テキストラベル必須
 - [ADR-9010](9010-memory-project-mode-unification.md) — MemoryMode と ProjectMode の統一 — Reducer + `KarasuPreviewColumn`
 - [ADR-9011](9011-editor-diagnostics-display.md) — Editor 診断表示 — Monaco マーカー + Preview エラーオーバーレイ
@@ -219,12 +220,14 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3799](3799-pages-functions-security-boundary.md) — app の Pages Functions を security 境界に数え、function が直接 import するモジュールを esbuild の解決で境界に保つ
 - [ADR-3818](3818-trial-pr-keeps-issue-open.md) — 試験導入の PR は Issue を閉じず、Design Doc は試験より前に置く
 - [ADR-3870](3870-dependabot-triage-2026-11-16.md) — Dependabot トリアージ 2026-11-16：16 件を採用し jsdom 31 は差し替え PR で入れ、同じ base の lock を続けてマージして壊した main を直す
+- [ADR-3896](3896-review-decision-principles.md) — レビューの指摘への対応は原則に従って Claude が決め、kompiro は一覧を見て違うものにだけ答える
 - [ADR-3915](3915-dependabot-triage-2026-11-23.md) — Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と dompurify は差し替え PR で入れ、rebase で版が繰り上がった 3 本は分析し直してマージする
 - [ADR-3944](3944-approve-rerun-independent-of-vscode.md) — release:approve は stage のジョブの結果だけで続け、タグが公開済みと示す拡張の版は出し直さない
 - [ADR-3965](3965-dependabot-triage-2026-11-30.md) — Dependabot トリアージ 2026-11-30：15 件をすべて採用し dompurify・knip・oxlint は差し替え PR で入れ、rebase で動いた 6 版は分析し直してマージする
 - [ADR-3969](3969-session-handoff-issue-or-pr.md) — セッション同士の受け渡しは Issue か PR の番号で宛先を決め、受け手は head を確かめてから動く
 - [ADR-3977](3977-dependabot-security-2026-12-03.md) — Dependabot security alert 2026-12-03（minimatch は lsp group を vscode-languageclient 12 へ対で上げて直し、cross-spawn は同じ major の中で、開発時だけの tar・glob・minimatch は major をまたいで override する）
 - [ADR-4005](4005-dependabot-triage-2026-12-07.md) — Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま採用し、rebase で動いた 8 版は分析し直してマージする
+- [ADR-4028](4028-merger-closes-linked-issues.md) — Low PR merger の App に Issues の書き込み権限を足し、マージした PR の Closes で Issue が閉じるようにする
 - [ADR-9001](9001-monorepo.md) — モノレポ構成の採用
 - [ADR-9020](9020-npm-trusted-publishing-oidc.md) — npm publish を Trusted Publishing（GitHub OIDC）に移行し `NPM_TOKEN` を廃止する
 

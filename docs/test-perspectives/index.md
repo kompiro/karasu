@@ -50,21 +50,23 @@ Active TPLs grouped by `topic`, then deprecated ones.
 
 - [TPL-1381](TPL-1381-import-dag-not-cycle.md) — DAG 経由で同じファイルに 2 回到達するのは循環ではない (#1381) · unguarded 0/4
 - [TPL-1383](TPL-1383-whole-file-import-completeness.md) — whole-file import は imported ファイルの全 top-level ノードと全 children を merged に流す (#1381) · partial 2/4
-- [TPL-1385](TPL-1385-infra-redeclared-across-files.md) — 同名 database / queue / storage の再宣言は union merge、info 診断で surface する (#1385, #2754, #2780) · unguarded 0/5
+- [TPL-1385](TPL-1385-infra-redeclared-across-files.md) — 同名 database / queue / storage の再宣言は union merge、info 診断で surface する (#1385, #2754, #2780) · partial 1/5
 - [TPL-1720](TPL-1720-validation-target-set-enumerates-all-kinds.md) — cross-reference 検証の valid-target set は spec が許す全 kind を列挙し、重複する集合は同期させる (#1720, #2408) · unguarded 0/5, judgment 1
 - [TPL-1967](TPL-1967-domain-ownership-derived-from-entity-not-declared.md) — infra leaf のドメイン所有は entity 層から導出する — 物理 table に再宣言せず、leaf 粒度・所有集合で扱う · unguarded 0/9
-- [TPL-2032](TPL-2032-reference-existence-validated-on-merged-space.md) — 参照存在チェック（contains / owns 等）は per-file ではなくマージ後の id 空間で検証する (#2032, #2036, #2082) · unguarded 0/8
+- [TPL-2032](TPL-2032-reference-existence-validated-on-merged-space.md) — 参照存在チェック（contains / owns 等）は per-file ではなくマージ後の id 空間で検証する (#2032, #2036, #2082) · partial 1/8
 - [TPL-2075](TPL-2075-parsed-construct-renders-or-warns.md) — parse を通った構造は、どこかの view で描画されるか診断されるかのどちらかである (#2075, #2223, #2501) · partial 1/7
 - [TPL-2167](TPL-2167-id-not-label-for-identity.md) — identity 判定 / 比較 / 集約のキーには `id` を使い、`label` などの表示・翻訳文字列を使わない · partial 1/6
 - [TPL-2168](TPL-2168-system-reopen-merge.md) — 同名 system / deploy / organization の再オープンは children を union し、property は import-graph root に近い側が勝つ (#1381) · partial 2/5
 - [TPL-2169](TPL-2169-deploy-org-wildcard-propagation.md) — whole-file import は system だけでなく deploy / organization も伝搬する (#1381) · partial 3/4
 - [TPL-2170](TPL-2170-dangling-edge-preserves-node.md) — edge / relation の片側が未解決でも、解決できた側のノードは drop しない (#1381) · partial 2/4
 - [TPL-2184](TPL-2184-equivalent-placements-share-one-diagnostic.md) — 同じモデリング状態を表す複数の配置は、綴りが違っても同じ診断を出す (#2184) · unguarded 0/3, judgment 3
-- [TPL-2221](TPL-2221-merge-only-facts-decided-on-merged-model.md) — マージ後にしか成立しない事実を述べる診断は、マージ後のモデルで判定する — per-file 判定は沈黙して落ちる (#2221, #2596) · unguarded 0/5
+- [TPL-2221](TPL-2221-merge-only-facts-decided-on-merged-model.md) — マージ後にしか成立しない事実を述べる診断は、マージ後のモデルで判定する — per-file 判定は沈黙して落ちる (#2221, #2596) · partial 1/5
 - [TPL-2577](TPL-2577-endpoint-reach-is-one-rule-for-bare-and-qualified.md) — 参照の到達範囲は綴りではなく構造で決まる — bare と qualified に別々の規則を持たない (#2577) · partial 1/4
 - [TPL-2635](TPL-2635-ownership-resolution-declares-its-walk.md) — 所有を読む側は「宣言だけか、直近の owned 祖先まで遡るか」を宣言し、その選択をテストで固定する (#2635) · unguarded 0/5
 - [TPL-2715](TPL-2715-source-position-carries-its-document.md) — 位置情報は、それが指す文書の識別と対でしか運べない (#2715) · unguarded 0/4, judgment 1
 - [TPL-2791](TPL-2791-read-passes-do-not-write-the-model.md) — モデルを読むだけのパス（解析・描画・書き出し）は、渡された KrsFile に書き込まない (#2791) · unguarded 0/3, judgment 1
+- [TPL-3847](TPL-3847-merge-does-not-write-into-shared-cached-result.md) — メモ化した結果を複数の利用者が共有するとき、利用者は自分が作ったものにだけ書き込む (#3847) · unguarded 0/4
+- [TPL-4048](TPL-4048-import-order-and-form-do-not-lose-nodes.md) — 同じ id のノードが届く順序と書き方を変えても、ノードは診断なしに減らない (#4048) · unguarded 0/5
 
 ### renderer
 
@@ -154,13 +156,13 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-1468](TPL-1468-overlay-z-index-scale.md) — overlay/portal surface の重なり順はマジックナンバーではなく文書化された z-index スケールから選ぶ (#1468) · partial 2/4
 - [TPL-1530](TPL-1530-persistent-store-init-and-mutation-resilience.md) — 永続ストアの初期化・更新は fail-closed に — RMW は直列化し、not-found と read error を区別する (#1530, #1531) · unguarded 0/6
 - [TPL-1534](TPL-1534-cancel-stale-async-effect-results.md) — 非同期 effect は入力変化・unmount で in-flight 結果を破棄してから publish する (#1534, #1540) · unguarded 0/4
-- [TPL-1535](TPL-1535-edit-and-watch-same-store.md) — 自分で書き込みつつ監視するストアでは、書き込みを直列化し自己エコーと非同期 read レースを処理する (#1535, #1536) · unguarded 0/7
+- [TPL-1535](TPL-1535-edit-and-watch-same-store.md) — 自分で書き込みつつ監視するストアでは、書き込みを直列化し自己エコーと非同期 read レースを処理する (#1535, #1536, #3626) · unguarded 0/7
 - [TPL-1537](TPL-1537-react-passive-event-preventdefault-noop.md) — React の synthetic onWheel / onTouchMove では preventDefault が no-op になる (#1537) · partial 2/6
 - [TPL-2019](TPL-2019-i18n-key-naming-max-4-segments.md) — i18n key は <feature>.<sub-feature?>.<element>.<state> の最大 4 段命名規約に従う (#2019) · guarded 2/2, judgment 2
 - [TPL-2316](TPL-2316-declarable-construct-reachable-from-reference.md) — 宣言できる構文は Reference から到達できる — 半分だけ載っている状態を作らない (#2316) · partial 1/3, judgment 3
 - [TPL-2492](TPL-2492-published-measurement-carries-its-origin.md) — publish した実測値は原点込みで契約する — 高さを offset として読める形で配らない (#2492) · unguarded 0/1, judgment 4
 - [TPL-2789](TPL-2789-injected-dom-state-follows-reinjection.md) — 流し込んだ DOM に後から当てた状態は、流し込み直しと同じ契機で当て直す (#2789, #1171) · partial 1/3, judgment 2
-- [TPL-2800](TPL-2800-diagram-pane-shared-viewer-affordances.md) — 図を描くペインは共有ビューアコンポーネントを通す — サブモードごとに操作系を落とさない (#2800, #2799, #3178) · partial 1/3, judgment 1
+- [TPL-2800](TPL-2800-diagram-pane-shared-viewer-affordances.md) — 図を描くペインは共有ビューアコンポーネントを通す — サブモードごとに操作系を落とさない (#2800, #2799, #3178, #3883) · partial 1/3, judgment 1
 - [TPL-3162](TPL-3162-link-for-others-built-on-reachable-origin.md) — 他人に渡すリンクは、受け取った人が開ける origin から作る (#3162) · unguarded 0/4, judgment 1
 - [TPL-3180](TPL-3180-svg-control-hit-area-is-its-region.md) — SVG の押せる要素は、描いた線と文字の形ではなく、押せる領域を当たり判定に持つ (#3180) · unguarded 0/4
 - [TPL-3437](TPL-3437-tap-target-needs-its-own-pressability-cue.md) — 押せる要素は、ブラウザから見ても押せる要素であること。クリックを祖先に委譲すると、タッチのタップが近くの別の要素に移る (#3027) · unguarded 0/2, judgment 1
@@ -237,7 +239,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-3137](TPL-3137-bundled-notices-cover-workspace-deps.md) — バンドルした配布物の notices は、バンドルに入る workspace パッケージの依存まで数える (#3137) · unguarded 0/4
 - [TPL-3240](TPL-3240-exact-pinned-dependency-installable-after-its-target.md) — 完全一致で依存するパッケージは、依存先がインストールできるようになってからインストールできるようにする (#3240) · unguarded 0/5
 - [TPL-3286](TPL-3286-merge-eligibility-judged-on-final-diff.md) — 人間を通らないマージを許す判定は、最終の差分で行い、どの規則にも当たらない入力を厳しい側に倒す (#3286, #3405, #3505, #3542) · partial 8/19, judgment 1
-- [TPL-3673](TPL-3673-privileged-workflow-treats-pr-as-data.md) — 書き込み権限を持つ workflow は、PR 由来のものをデータとして扱い、実行も信用もしない (#3673) · unguarded 0/3, judgment 2
+- [TPL-3673](TPL-3673-privileged-workflow-treats-pr-as-data.md) — 書き込み権限を持つ workflow は、PR 由来のものをデータとして扱い、実行も信用もしない (#3673, #4028) · unguarded 0/3, judgment 3
 - [TPL-3944](TPL-3944-redo-side-effect-by-own-record.md) — 再実行で外部への副作用をやり直すかは、反映の遅れる外部の一覧ではなく、成功の後で自分が書いた記録で決める (#3944) · unguarded 0/2, judgment 3
 - [TPL-3945](TPL-3945-artifact-check-tolerates-only-known-build-variance.md) — 2 回のビルドの成果物を照合するときは、同じコミットでも変わる部分を洗い出し、その差だけを狭く許す (#3945) · unguarded 0/4, judgment 1
 
