@@ -17,6 +17,8 @@ interface UseFileTreeOpsArgs {
    */
   onFileDeleted?: (path: string) => void;
   onFileRenamed?: (oldPath: string, newPath: string) => void;
+  /** Called right before a rename starts to copy, which can take a while. */
+  onFileRenameStart?: () => void;
   /**
    * Optional confirm hook for destructive ops. Defaults to `window.confirm`.
    * Exposed so tests can skip the dialog.
@@ -59,6 +61,7 @@ export function useFileTreeOps({
   onFileCreated,
   onFileDeleted,
   onFileRenamed,
+  onFileRenameStart,
   confirm = typeof window !== "undefined" ? window.confirm.bind(window) : () => true,
 }: UseFileTreeOpsArgs): UseFileTreeOpsResult {
   const namingRef = useRef(new SerialQueue());
@@ -120,19 +123,21 @@ export function useFileTreeOps({
       }
 
       const taken = await writeIfFree(newPath, itemName, async () => {
+        onFileRenameStart?.();
         if (kind === "file") {
           await fs.writeFile(newPath, await fs.readFile(oldPath));
         } else {
           await copyDirRecursive(fs, oldPath, newPath);
         }
         await fs.delete(oldPath);
+        // In the task, so that the next rename starts after this one was told of.
+        onFileRenamed?.(oldPath, newPath);
       });
       if (taken) return taken;
-      onFileRenamed?.(oldPath, newPath);
       await reload();
       return null;
     },
-    [fs, writeIfFree, reload, onFileRenamed],
+    [fs, writeIfFree, reload, onFileRenamed, onFileRenameStart],
   );
 
   const deleteItem = useCallback(

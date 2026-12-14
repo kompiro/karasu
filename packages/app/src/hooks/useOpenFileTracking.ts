@@ -1,17 +1,29 @@
-import { useCallback, type Dispatch } from "react";
+import { useCallback, useEffect, useRef, type Dispatch } from "react";
+import type { FileSystemProvider } from "@karasu-tools/core";
 import type { AppAction } from "../state/app-reducer.js";
 import { isAtOrBelow, pathAfterMove } from "../utils/path-scope.js";
 import { useLatestRef } from "./useLatestRef.js";
 
 interface UseOpenFileTrackingArgs {
+  fs: FileSystemProvider;
   currentFilePath: string | null;
+  fileContent: string;
   dispatch: Dispatch<AppAction>;
   selectFile: (path: string) => Promise<unknown>;
+  followFileChange: (from: string, to: string | null) => boolean;
 }
 
 interface OpenFileTracking {
+  handleFileRenameStart: () => void;
   handleFileRenamed: (oldPath: string, newPath: string) => void;
   handleFileDeleted: (path: string) => void;
+}
+
+/** The open file as the rename under way found it, or as it was opened since. */
+interface OpenFileAtRename {
+  path: string | null;
+  content: string;
+  openedSinceStart: boolean;
 }
 
 /**
@@ -21,33 +33,52 @@ interface OpenFileTracking {
  * there and bring the old folder back (#4082).
  *
  * The open file is read when the operation ends, not when it started: copying
- * a folder takes time, and the visitor can open another file meanwhile.
+ * a folder takes time, and the visitor can open another file meanwhile, or type.
+ * What they typed was saved to the old path, after the copy or before it, so
+ * the buffer is what the new path has to hold. It stays in the editor and is
+ * saved there; reading the copy back would drop it.
  */
 export function useOpenFileTracking({
+  fs,
   currentFilePath,
+  fileContent,
   dispatch,
   selectFile,
+  followFileChange,
 }: UseOpenFileTrackingArgs): OpenFileTracking {
-  const currentFilePathRef = useLatestRef(currentFilePath);
+  const openRef = useLatestRef({ path: currentFilePath, content: fileContent });
+  const atRenameRef = useRef<OpenFileAtRename>({ path: null, content: "", openedSinceStart: true });
+
+  useEffect(() => {
+    if (atRenameRef.current.path === currentFilePath) return;
+    atRenameRef.current = { path: currentFilePath, content: fileContent, openedSinceStart: true };
+  }, [currentFilePath, fileContent]);
+
+  const handleFileRenameStart = useCallback(() => {
+    atRenameRef.current = { ...openRef.current, openedSinceStart: false };
+  }, [openRef]);
 
   const handleFileRenamed = useCallback(
     (oldPath: string, newPath: string) => {
       dispatch({ type: "FILE_OR_FOLDER_MOVED", from: oldPath, to: newPath });
-      const open = currentFilePathRef.current;
-      if (open && isAtOrBelow(open, oldPath))
-        void selectFile(pathAfterMove(open, oldPath, newPath));
+      const selecting = followFileChange(oldPath, newPath);
+      const { path, content } = openRef.current;
+      if (!path || !isAtOrBelow(path, oldPath)) return;
+      const movedPath = pathAfterMove(path, oldPath, newPath);
+      if (content !== atRenameRef.current.content) void fs.writeFile(movedPath, content);
+      // It may have been read when the old path was already gone, and be empty.
+      else if (atRenameRef.current.openedSinceStart && !selecting) void selectFile(movedPath);
     },
-    [currentFilePathRef, dispatch, selectFile],
+    [openRef, fs, dispatch, selectFile, followFileChange],
   );
 
   const handleFileDeleted = useCallback(
     (path: string) => {
       dispatch({ type: "FILE_OR_FOLDER_DELETED", path });
-      const open = currentFilePathRef.current;
-      if (open && isAtOrBelow(open, path)) dispatch({ type: "SELECT_FILE", path: "", content: "" });
+      followFileChange(path, null);
     },
-    [currentFilePathRef, dispatch],
+    [dispatch, followFileChange],
   );
 
-  return { handleFileRenamed, handleFileDeleted };
+  return { handleFileRenameStart, handleFileRenamed, handleFileDeleted };
 }

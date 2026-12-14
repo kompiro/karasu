@@ -12,9 +12,11 @@ export class OpfsFileSystemProvider implements FileSystemProvider {
   private rootPromise: Promise<FileSystemDirectoryHandle> | null = null;
 
   private getRoot(): Promise<FileSystemDirectoryHandle> {
-    if (!this.rootPromise) {
-      this.rootPromise = navigator.storage.getDirectory();
-    }
+    // A failure is not kept, or every later call would fail with it.
+    this.rootPromise ??= navigator.storage.getDirectory().catch((err: unknown) => {
+      this.rootPromise = null;
+      throw err;
+    });
     return this.rootPromise;
   }
 

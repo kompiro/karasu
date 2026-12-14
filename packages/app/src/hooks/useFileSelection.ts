@@ -1,6 +1,7 @@
 import { useCallback, useRef, type Dispatch } from "react";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import type { AppAction } from "../state/app-reducer.js";
+import { isAtOrBelow, pathAfterMove } from "../utils/path-scope.js";
 
 /**
  * How a file selection ended: the file is open (a missing file opens as an
@@ -37,6 +38,13 @@ interface UseFileSelectionResult {
    */
   clickFile: (path: string, openFilePath: string | null) => void;
   selectFileWithContent: (path: string, content: string) => void;
+  /**
+   * The file or folder `from` was moved to `to`, or deleted (`null`). A read in
+   * flight for a file there would end as "missing" and open an empty buffer on
+   * the old path, so it starts over on the new one, or is dropped (#4082).
+   * Returns whether a read is in flight afterwards.
+   */
+  followFileChange: (from: string, to: string | null) => boolean;
 }
 
 /**
@@ -128,6 +136,22 @@ export function useFileSelection(
     [selectFile, keepOpenFile],
   );
 
+  const followFileChange = useCallback(
+    (from: string, to: string | null) => {
+      const pending = inFlightRef.current;
+      if (pending && isAtOrBelow(pending.path, from)) {
+        if (to !== null) {
+          void selectFile(pathAfterMove(pending.path, from, to), pending.fallback);
+        } else {
+          latestSelectionRef.current++;
+          inFlightRef.current = null;
+        }
+      }
+      return inFlightRef.current !== null;
+    },
+    [selectFile],
+  );
+
   const selectFileWithContent = useCallback(
     (path: string, content: string) => {
       dispatch({ type: "SELECT_FILE", path, content });
@@ -135,5 +159,5 @@ export function useFileSelection(
     [dispatch],
   );
 
-  return { selectFile, keepOpenFile, clickFile, selectFileWithContent };
+  return { selectFile, keepOpenFile, clickFile, selectFileWithContent, followFileChange };
 }

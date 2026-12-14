@@ -114,7 +114,7 @@ export function ProjectModeApp() {
     dispatch,
     decideInitialHash,
   );
-  const { selectFile, keepOpenFile, clickFile } = useFileSelection(fs, dispatch);
+  const { selectFile, keepOpenFile, clickFile, followFileChange } = useFileSelection(fs, dispatch);
 
   const { seededDefaults } = useProjectInitialization({
     pm,
@@ -185,10 +185,13 @@ export function ProjectModeApp() {
     [selectFile],
   );
 
-  const { handleFileRenamed, handleFileDeleted } = useOpenFileTracking({
+  const { handleFileRenameStart, handleFileRenamed, handleFileDeleted } = useOpenFileTracking({
+    fs,
     currentFilePath,
+    fileContent,
     dispatch,
     selectFile,
+    followFileChange,
   });
 
   const handleSelectProject = useCallback(
@@ -241,7 +244,9 @@ export function ProjectModeApp() {
       onSelectFile={handleFileClicked}
       onFileCreated={handleFileCreated}
       onFileDeleted={handleFileDeleted}
+      onFileRenameStart={handleFileRenameStart}
       onFileRenamed={handleFileRenamed}
+      reportError={reportError}
       onCompareWithCurrent={handleCompareWithCurrent}
       onCompareWithPaste={paste.openPasteDialog}
       onSnapshotNow={snapshot.snapshotNow}

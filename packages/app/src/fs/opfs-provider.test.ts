@@ -101,6 +101,17 @@ describe("OpfsFileSystemProvider.exists", () => {
 
     await expect(fs.exists("/p/a.krs")).rejects.toBe(failure);
   });
+
+  it("opens the root again after it could not be opened once", async () => {
+    const { getDirectory, fs } = await setup();
+    getDirectory.mockRejectedValueOnce(domError("InvalidStateError"));
+
+    await expect(fs.exists("/p/a.krs")).rejects.toThrow("InvalidStateError");
+    expect(await fs.exists("/p/a.krs")).toBe(false);
+    expect(await fs.exists("/")).toBe(true);
+    await fs.writeFile("/p/a.krs", "a");
+    expect(getDirectory).toHaveBeenCalledTimes(2);
+  });
 });
 
 // #4091: the failure is transient, so the write that used to follow it landed.

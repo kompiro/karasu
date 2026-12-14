@@ -173,13 +173,25 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case "RESET_FILE_VIEW":
       return { ...state, ...VIEW_RESET };
 
-    // The diagram's entry and the compared file can be other files than the
-    // open one, which `useOpenFileTracking` selects again itself (#4082).
+    // The open file, the diagram's entry and the compared file can be three
+    // files (#4082). The buffer stays: what was typed while the file was being
+    // moved is in it, and may be nowhere else.
     case "FILE_OR_FOLDER_MOVED": {
-      const { lastKrsFilePath, compareSource } = state;
+      const { currentFilePath, lastKrsFilePath, compareSource } = state;
+      const openPath = currentFilePath && pathAfterMove(currentFilePath, action.from, action.to);
+      const entryPath = lastKrsFilePath && pathAfterMove(lastKrsFilePath, action.from, action.to);
+      const openIsMoved = openPath !== currentFilePath;
       return {
         ...state,
-        lastKrsFilePath: lastKrsFilePath && pathAfterMove(lastKrsFilePath, action.from, action.to),
+        ...(openIsMoved && VIEW_RESET),
+        currentFilePath: openPath,
+        // A rename can take the extension away, or give it to the open file.
+        lastKrsFilePath:
+          openIsMoved && openPath && isKrsFile(openPath)
+            ? openPath
+            : entryPath && isKrsFile(entryPath)
+              ? entryPath
+              : null,
         compareSource:
           compareSource?.kind === "file"
             ? { ...compareSource, path: pathAfterMove(compareSource.path, action.from, action.to) }
@@ -188,13 +200,15 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     }
 
     case "FILE_OR_FOLDER_DELETED": {
-      const { lastKrsFilePath, compareSource } = state;
+      const { currentFilePath, lastKrsFilePath, compareSource } = state;
       const comparedIsGone =
         compareSource?.kind === "file" && isAtOrBelow(compareSource.path, action.path);
+      const openIsGone = !!currentFilePath && isAtOrBelow(currentFilePath, action.path);
+      const entryIsGone = !!lastKrsFilePath && isAtOrBelow(lastKrsFilePath, action.path);
       return {
         ...state,
-        lastKrsFilePath:
-          lastKrsFilePath && isAtOrBelow(lastKrsFilePath, action.path) ? null : lastKrsFilePath,
+        ...(openIsGone && { ...VIEW_RESET, currentFilePath: "", fileContent: "" }),
+        lastKrsFilePath: openIsGone || entryIsGone ? null : lastKrsFilePath,
         ...(comparedIsGone && { compareSource: null, diffSwapped: false }),
       };
     }

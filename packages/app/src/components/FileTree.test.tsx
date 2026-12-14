@@ -47,6 +47,7 @@ function renderTree(
     onFileCreated: vi.fn<(path: string) => void>(),
     onFileDeleted: vi.fn<(path: string) => void>(),
     onFileRenamed: vi.fn<(oldPath: string, newPath: string) => void>(),
+    reportError: vi.fn<(message: string) => void>(),
     ...overrides,
   };
   // The inline name input reads its aria-label through useTranslation.
@@ -211,31 +212,54 @@ describe("FileTree inline input with a name that exists (AT-0005 AC-8)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("closes when the store fails, and the next name still works", async () => {
-    const user = userEvent.setup();
-    const fs = await seedFs();
-    renderTree(fs);
-    await screen.findByText("existing.krs");
-    const failure = new Error("store failed");
-    const unhandled = vi.fn<(reason: unknown) => void>();
-    const others = process.listeners("unhandledRejection");
-    process.removeAllListeners("unhandledRejection");
-    process.on("unhandledRejection", unhandled);
-    try {
-      vi.spyOn(fs, "writeFile").mockRejectedValueOnce(failure);
+  it.each(["exists", "writeFile"] as const)(
+    "closes and reports it when the store fails at %s, and the next name still works",
+    async (method) => {
+      const user = userEvent.setup();
+      const fs = await seedFs();
+      const { props } = renderTree(fs);
+      await screen.findByText("existing.krs");
+      vi.spyOn(fs, method).mockRejectedValueOnce(new Error("store failed"));
       await user.click(screen.getByText("+File"));
       await user.type(inlineInput(), "fresh{Enter}");
       await waitFor(() => expect(document.querySelector(".file-tree-inline-input")).toBeNull());
-      // The failure is not swallowed: it reaches the console, as any other.
-      await waitFor(() => expect(unhandled).toHaveBeenCalledWith(failure, expect.anything()));
-    } finally {
-      process.removeListener("unhandledRejection", unhandled);
-      for (const listener of others) process.on("unhandledRejection", listener);
-    }
+      expect(props.reportError).toHaveBeenCalledWith('⚠ Failed to create "fresh": store failed');
 
-    await user.click(screen.getByText("+File"));
-    await user.type(inlineInput(), "fresh{Enter}");
-    await waitFor(async () => expect(await fs.exists("/project/fresh.krs")).toBe(true));
+      await user.click(screen.getByText("+File"));
+      await user.type(inlineInput(), "fresh{Enter}");
+      await waitFor(async () => expect(await fs.exists("/project/fresh.krs")).toBe(true));
+      expect(props.reportError).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("reports a failed rename and a failed delete, and keeps the file", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    const { props } = renderTree(fs);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    vi.spyOn(fs, "writeFile").mockRejectedValueOnce(new Error("store failed"));
+    fireEvent.contextMenu(await screen.findByText("existing.krs"));
+    await user.click(screen.getByText("Rename"));
+    await user.clear(inlineInput());
+    await user.type(inlineInput(), "renamed.krs{Enter}");
+    await waitFor(() =>
+      expect(props.reportError).toHaveBeenLastCalledWith(
+        '⚠ Failed to rename "existing.krs": store failed',
+      ),
+    );
+
+    vi.spyOn(fs, "delete").mockRejectedValueOnce(new Error("store failed"));
+    fireEvent.contextMenu(await screen.findByText("existing.krs"));
+    await user.click(screen.getByText("Delete"));
+    await waitFor(() =>
+      expect(props.reportError).toHaveBeenLastCalledWith(
+        '⚠ Failed to delete "existing.krs": store failed',
+      ),
+    );
+    expect(await fs.exists("/project/existing.krs")).toBe(true);
+    expect(props.onFileRenamed).not.toHaveBeenCalled();
+    expect(props.onFileDeleted).not.toHaveBeenCalled();
   });
 
   it("leaves the next input open when the release comes after it opened", async () => {
@@ -452,7 +476,13 @@ describe("FileTree keeps its folders open (AT-0005 AC-10)", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const tree = (rootPath: string) => (
       <LocaleProvider initialLocale="en">
-        <FileTree rootPath={rootPath} fs={store} currentFilePath={null} onSelectFile={() => {}} />
+        <FileTree
+          rootPath={rootPath}
+          fs={store}
+          currentFilePath={null}
+          onSelectFile={() => {}}
+          reportError={() => {}}
+        />
       </LocaleProvider>
     );
     const { rerender } = render(tree("/project"));
@@ -470,6 +500,31 @@ describe("FileTree keeps its folders open (AT-0005 AC-10)", () => {
     await act(async () => finish());
     await settle();
     expect(names()).toEqual(["other.krs"]);
+  });
+
+  it("until the project is switched, which starts with every folder closed", async () => {
+    const store = await seedFs();
+    const tree = (rootPath: string) => (
+      <LocaleProvider initialLocale="en">
+        <FileTree
+          rootPath={rootPath}
+          fs={store}
+          currentFilePath={null}
+          onSelectFile={() => {}}
+          reportError={() => {}}
+        />
+      </LocaleProvider>
+    );
+    await store.writeFile("/other/other.krs", "");
+    const { rerender } = render(tree("/project"));
+    await expandSubDir();
+
+    rerender(tree("/other"));
+    await screen.findByText("other.krs");
+    rerender(tree("/project"));
+    await screen.findByText("existing.krs");
+    await settle();
+    expect(names()).toEqual(["existing.krs", "sub"]);
   });
 
   it("opens a closed folder for the name input of New File and New Folder", async () => {

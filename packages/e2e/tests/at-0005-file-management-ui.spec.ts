@@ -335,6 +335,88 @@ test.describe("AT-0005 File management UI", () => {
     await expect(treeItem(page, "b.krs")).toHaveCount(1);
   });
 
+  test("text typed while the folder is being renamed is kept and saved (AC-3)", async ({
+    page,
+    opfs,
+  }) => {
+    await opfs.seed({
+      projects: [
+        { id: "files", name: "Files", files: { "index.krs": INDEX_KRS, "src/a.krs": OTHER_KRS } },
+      ],
+      lastProjectId: "files",
+    });
+    // A rename copies, then removes. Holding the removal leaves the time to type
+    // that a folder with many files gives.
+    await page.addInitScript(() => {
+      const w = window as unknown as { removalAsked: boolean; releaseRemoval: () => void };
+      const removeEntry = FileSystemDirectoryHandle.prototype.removeEntry;
+      FileSystemDirectoryHandle.prototype.removeEntry = async function (name, options) {
+        if (name === "src") {
+          await new Promise<void>((resolve) => {
+            w.releaseRemoval = resolve;
+            w.removalAsked = true;
+          });
+        }
+        return removeEntry.call(this, name, options);
+      };
+    });
+    await opfs.gotoApp();
+    await treeItem(page, "src").click();
+    await treeItem(page, "a.krs").click();
+    const editor = page.locator(".monaco-editor .view-lines").first();
+    await expect(editor).toContainText("Other Content");
+
+    await treeContextMenuAction(page, "src", "Rename");
+    const input = page.getByRole("textbox", { name: "Name", exact: true });
+    await input.fill("lib");
+    await input.press("Enter");
+    await page.waitForFunction(() => (window as unknown as { removalAsked: boolean }).removalAsked);
+    expect(await opfs.read("/projects/files/lib/a.krs")).toBe(OTHER_KRS);
+    await replaceEditorContent(page, "// typed meanwhile");
+    await expect.poll(() => opfs.read("/projects/files/src/a.krs")).toBe("// typed meanwhile");
+    await page.evaluate(() =>
+      (window as unknown as { releaseRemoval: () => void }).releaseRemoval(),
+    );
+
+    await expect(treeItem(page, "src")).toHaveCount(0);
+    await expect.poll(() => opfs.read("/projects/files/lib/a.krs")).toBe("// typed meanwhile");
+    await expect(editor).toContainText("// typed meanwhile");
+    expect(await opfs.read("/projects/files/src/a.krs")).toBeNull();
+  });
+
+  test("a store that fails says so, and keeps the name free for a retry (AC-11)", async ({
+    page,
+    opfs,
+  }) => {
+    await seedTwoFiles(opfs);
+    await opfs.gotoApp();
+    await expect(treeItem(page, "index.krs")).toHaveCount(1);
+    await page.evaluate(() => {
+      const getFileHandle = FileSystemDirectoryHandle.prototype.getFileHandle;
+      let failed = false;
+      FileSystemDirectoryHandle.prototype.getFileHandle = async function (name, options) {
+        if (name === "fresh.krs" && !failed) {
+          failed = true;
+          throw new DOMException("the store failed", "InvalidStateError");
+        }
+        return getFileHandle.call(this, name, options);
+      };
+    });
+    const input = page.getByRole("textbox", { name: "Name", exact: true });
+
+    await page.getByRole("button", { name: "+File" }).click();
+    await input.fill("fresh");
+    await input.press("Enter");
+    await expect(page.getByText('⚠ Failed to create "fresh": the store failed')).toBeVisible();
+    await expect(input).toHaveCount(0);
+    expect(await opfs.read("/projects/files/fresh.krs")).toBeNull();
+
+    await page.getByRole("button", { name: "+File" }).click();
+    await input.fill("fresh");
+    await input.press("Enter");
+    await expect(treeItem(page, "fresh.krs")).toHaveCount(1);
+  });
+
   test("Delete of a folder clears the editor when the open file was in it (AC-4)", async ({
     page,
     opfs,

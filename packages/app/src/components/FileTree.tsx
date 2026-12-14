@@ -6,6 +6,8 @@ import { updateNode } from "../utils/file-tree-tree.js";
 import { isAtOrBelow, pathAfterMove } from "../utils/path-scope.js";
 import { useFileTreeOps } from "../hooks/useFileTreeOps.js";
 import { useLatestRef } from "../hooks/useLatestRef.js";
+import { useTranslation } from "../i18n/index.js";
+import { errorDetail } from "../utils/error-detail.js";
 import type { ContextMenuAction } from "./file-tree/ContextMenu.js";
 import type {
   ContextMenuState,
@@ -22,6 +24,9 @@ interface FileTreeProps {
   onFileCreated?: (path: string) => void;
   onFileDeleted?: (path: string) => void;
   onFileRenamed?: (oldPath: string, newPath: string) => void;
+  onFileRenameStart?: () => void;
+  /** Surface a failed create, rename or delete to the user (banner / toast). */
+  reportError: (message: string) => void;
   /**
    * Triggered when the user picks "Compare with current" on a `.krs` file (Issue #650).
    * The path is the file to compare against the currently open file.
@@ -47,11 +52,14 @@ export function FileTree({
   onFileCreated,
   onFileDeleted,
   onFileRenamed,
+  onFileRenameStart,
+  reportError,
   onCompareWithCurrent,
   onSnapshotNow,
   onCompareWithSnapshot,
   onCompareWithPaste,
 }: FileTreeProps) {
+  const { t } = useTranslation();
   const [tree, setTree] = useState<FileTreeNode[]>([]);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [inlineInput, setInlineInput] = useState<InlineInputState | null>(null);
@@ -155,6 +163,7 @@ export function FileTree({
     onFileCreated,
     onFileDeleted: handleFileDeleted,
     onFileRenamed: handleFileRenamed,
+    onFileRenameStart,
   });
 
   const handleContextMenu = useCallback((e: React.MouseEvent, node: FileTreeNode) => {
@@ -181,7 +190,7 @@ export function FileTree({
         setInlineInput(null);
         return;
       }
-      const { id, mode, kind, parentPath, targetPath } = inlineInput;
+      const { id, mode, kind, parentPath, targetPath, initialValue } = inlineInput;
       let refusal: NameRefusal | null = null;
       try {
         if (mode === "create") {
@@ -189,6 +198,9 @@ export function FileTree({
         } else if (targetPath) {
           refusal = await renameItem(targetPath, value, kind);
         }
+      } catch (err) {
+        const params = { name: initialValue ?? value.trim(), detail: errorDetail(err) };
+        reportError(t(`fileTree.error.${mode}`, params));
       } finally {
         // Also when the store failed: a submitted input takes no other name, so
         // it would stay in the tree. The visitor may have closed it meanwhile,
@@ -200,7 +212,7 @@ export function FileTree({
         });
       }
     },
-    [inlineInput, createFile, createDir, renameItem],
+    [inlineInput, createFile, createDir, renameItem, reportError, t],
   );
 
   const handleMenuAction = useCallback(
@@ -230,7 +242,10 @@ export function FileTree({
           });
           break;
         case "delete":
-          void deleteItem(node.path);
+          deleteItem(node.path).catch((err: unknown) => {
+            const params = { name: node.name, detail: errorDetail(err) };
+            reportError(t("fileTree.error.delete", params));
+          });
           break;
         case "compare-with-current":
           if (onCompareWithCurrent) onCompareWithCurrent(node.path);
@@ -249,6 +264,8 @@ export function FileTree({
       toggleDir,
       openInlineInput,
       deleteItem,
+      reportError,
+      t,
       onCompareWithCurrent,
       onSnapshotNow,
       onCompareWithSnapshot,
