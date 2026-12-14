@@ -35,7 +35,8 @@ export function buildProjectPath(projectId: string, hash = ""): string {
  * - 初期化時: `/projects/<id>` からプロジェクトを復元し、URL を正規化する。
  *   `decideInitialHash` があれば、その hash で起動する（#3598）。書いた hash が
  *   指すファイルを `bootFile` に置き、起動時のファイルの選択に渡す
- * - navigateToProject: プロジェクト切り替え時に pushState で URL を更新する
+ * - navigateToProject: プロジェクト切り替え時に pushState で URL を更新する。
+ *   開いているプロジェクトなら何もしない
  * - popstate: ブラウザの戻る/進むでプロジェクトを同期する
  */
 export function useProjectNavigation(
@@ -71,13 +72,18 @@ export function useProjectNavigation(
   // SELECT_FILE が viewPath/activeView を system/root にリセットするため、
   // その後 useHistoryNavigation Effect ③ が発火したときに hash の不一致で
   // 余分な history エントリを生成しないよう、初期 hash を同時に push する。
+  // 開いているプロジェクトを選び直したときは何もしない: SET_CURRENT_PROJECT は
+  // 開いているファイルを閉じるが、index.krs を開くのは別のプロジェクトに
+  // 移ったときだけなので、エディタが空のまま残る（#4056）。
+  const currentProjectId = currentProject?.id;
   const navigateToProject = useCallback(
     (project: Project) => {
+      if (project.id === currentProjectId) return;
       const initialHash = buildHash("system", []);
       history.pushState(null, "", buildProjectPath(project.id, initialHash));
       dispatch({ type: "SET_CURRENT_PROJECT", project });
     },
-    [dispatch],
+    [dispatch, currentProjectId],
   );
 
   // popstate: URL が変わったらプロジェクトを同期する

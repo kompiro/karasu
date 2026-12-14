@@ -47,8 +47,8 @@ interface UseFileSelectionResult {
  *   (e.g. a freshly referenced path). A read failure on a file that *exists*
  *   does NOT fall back to an empty buffer — that buffer would be auto-saved
  *   over the real file on the next keystroke (#1536); the selection is aborted
- *   instead, leaving the current file intact. It reads the open file too: a
- *   new file created over the open one relies on that (#3626).
+ *   instead, leaving the current file intact. It reads the open file too: an
+ *   open file that was gone from disk and is created anew relies on that (#3626).
  * - `clickFile(path, openFilePath)` is the file tree's click, which must not
  *   read the open file back over an edit still being saved (#3626).
  * - `selectFileWithContent(path, content)` dispatches SELECT_FILE directly for

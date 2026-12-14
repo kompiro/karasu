@@ -164,19 +164,23 @@ export function useProjectInitialization({
     })();
   }, [pm, fs, dispatch]);
 
-  // On project switch: persist to localStorage + auto-select index.krs. The
+  // On project switch: persist to localStorage + auto-select index.krs. It
+  // runs on the id and the root, not on the project object: a rename replaces
+  // that object and must leave the open file alone (#4056). The
   // boot's file is handed over rather than read back from the URL, which a
   // child's effect may already have rewritten in the same commit.
   const booted = useRef(false);
+  const projectId = currentProject?.id;
+  const projectRoot = currentProject?.rootPath;
   useEffect(() => {
-    if (!currentProject) return;
-    localStorage.setItem(LAST_PROJECT_KEY, currentProject.id);
+    if (projectId === undefined || projectRoot === undefined) return;
+    localStorage.setItem(LAST_PROJECT_KEY, projectId);
     const hashFile = booted.current ? null : bootFile?.current;
     booted.current = true;
-    const index = `${currentProject.rootPath}/index.krs`;
+    const index = `${projectRoot}/index.krs`;
     // A boot file that exists but cannot be read leaves the editor on index.krs.
     void (hashFile ? selectFile(hashFile, index) : selectFile(index));
-  }, [currentProject, selectFile, bootFile]);
+  }, [projectId, projectRoot, selectFile, bootFile]);
 
   return { seededDefaults };
 }

@@ -83,6 +83,16 @@ scope:
       「見つからない」でもなく、**書き直しを促す診断**になること。あわせて
       **中途半端な描画が残らない**こと（ghost フレームもノードも作られない）
 - [ ] 判定が宣言順に依存しないこと
+- [ ] 同じノードを指す 2 つの綴りが、線の有無だけでなく**スタイルまで同じ図**になること。view が端点を
+      書き直す（丸ごとの path を id に、重なる id をゴーストのキーに）と、綴りをキーにした後段の表引きが
+      外れて既定の見た目に落ちる（#3655 のレビュー）
+
+## 既知の対処パターン
+
+- **参照先のノードは、モデルを組み立てたところで 1 度だけ決め、エッジに書き込む**。`settleEdgeTargets`
+  （`packages/core/src/resolver/edge-target.ts`）が `KrsEdge.target` に書き、ビュー・診断・循環の検出・import の
+  マージはそれを読む。読む側がそれぞれ綴りから解決し直していた間は、読む側ごとに綴りの扱いが抜け、
+  配置図のエッジ・`handles` の診断・循環の検出が bare id でしか働かなかった（#3655、#4054）
 
 ## 関連テスト
 
@@ -92,8 +102,14 @@ scope:
 - `packages/core/src/compile/examples-diagnostic-baseline.test.ts` — 1 項目目のガード。全 example の診断と
   warning を code を問わず数え、理由付きの例外表と比べる（新しい example も追加した日から加わる）。bare と
   qualified の両方の endpoint を corpus が含むことも確かめる。例外表に無い example が 3 セグメント以上の
-  qualified endpoint を持ち、それが解決することも見る（`service` の中の解決できない qualified endpoint は診断が
-  出ないので、診断 0 件だけでは解決したとは言えない。[#3655](https://github.com/kompiro/karasu/issues/3655)）
+  qualified endpoint を持ち、それが解決することも見る
+- `packages/core/src/view/edge-target-render-or-warn.test.ts` — 宣言するブロック × 参照先の綴りの総当たりで、
+  bare と qualified の同じ参照先が同じ規則で判定されることを確かめる（#3655、#4038）
+- `packages/core/src/compile/edge-spelling.test.ts` — 1 つのモデルの全エッジを bare と丸ごとの path で書き、各ビュー・
+  まとめ出力・配置図・draw.io・比較モード・警告が一致することを確かめる。同じ組を同じ種別で結ぶエッジが
+  2 本あるときのスタイルも含む（#3655）
+- `packages/core/src/compile/whole-path-edge-style.test.ts` — 綴りの違う同じエッジの SVG が、各ビューで一致することを確かめる。
+  見るビューは表に挙げたものだけなので、エッジを書き直すビューを足したら行を足す
 
 ## 派生元 spec
 

@@ -255,6 +255,30 @@ system ECPlatform {
       expect(result.krsFile.services.map((s) => s.id)).not.toContain("Payment");
     });
 
+    it.each([
+      ["B", true],
+      ["Shop.B", true],
+      ["Shop.B.D", true],
+      ["Other.B", false],
+    ])(
+      "an edge to %s puts the top-level service B in the system: %s (#3655)",
+      async (target, joins) => {
+        await fs.writeFile(
+          "/project/index.krs",
+          `import { B } from "lib.krs"
+system Shop {
+  service A {}
+  A -> ${target}
+}`,
+        );
+        await fs.writeFile("/project/lib.krs", `service B { domain D {} }`);
+
+        const { krsFile } = await resolver.resolve("/project/index.krs");
+        expect(krsFile.systems[0].children.map((c) => c.id)).toEqual(joins ? ["A", "B"] : ["A"]);
+        expect(krsFile.services.map((s) => s.id)).toEqual(joins ? [] : ["B"]);
+      },
+    );
+
     it("keeps top-level service in services when not referenced in any system edges", async () => {
       await fs.writeFile(
         "/project/system.krs",
@@ -892,6 +916,97 @@ system EC {
       );
     });
 
+    it.each(["B", "Shop.B", "Shop.B.D"])(
+      "brings the edge to a child written as %s (#3655)",
+      async (target) => {
+        await fs.writeFile(
+          "/project/index.krs",
+          `import { B } from "lib.krs"
+system Shop { service A {} }`,
+        );
+        await fs.writeFile(
+          "/project/lib.krs",
+          `system Shop {
+  service A {}
+  service B { domain D {} }
+  service C {}
+  A -> ${target} "asks"
+  A -> Shop.C "not asked for"
+}`,
+        );
+
+        const result = await resolver.resolve("/project/index.krs");
+        const [shop] = result.krsFile.systems;
+        expect(shop.edges.map((e) => [e.to, e.label])).toEqual([[target, "asks"]]);
+      },
+    );
+
+    it.each(["B.D", '"B.D"', "Shop.B.Gone", '"B.gone"'])(
+      "brings an edge that names the child as %s, which no view draws, to be reported (#3655)",
+      async (target) => {
+        await fs.writeFile(
+          "/project/index.krs",
+          `import { B } from "lib.krs"
+system Shop { service A {} }`,
+        );
+        await fs.writeFile(
+          "/project/lib.krs",
+          `system Shop {
+  service A {}
+  service B { domain D {} }
+  service C {}
+  A -> ${target} "asks"
+  A -> C.Gone "not asked for"
+}`,
+        );
+
+        const { krsFile } = await resolver.resolve("/project/index.krs");
+        expect(krsFile.systems[0].edges.map((e) => e.label)).toEqual(["asks"]);
+        const reported = analyze(krsFile, []).filter((w) =>
+          [
+            "unresolved-edge-endpoint",
+            "cross-system-ref-unresolved",
+            "edge-endpoint-not-at-scope",
+          ].includes(w.kind),
+        );
+        expect(reported).toHaveLength(1);
+      },
+    );
+
+    it("leaves an edge through a child that stands for another system in its file (#3655)", async () => {
+      await fs.writeFile(
+        "/project/index.krs",
+        `import { Erp } from "lib.krs"
+system Shop { service A {} }`,
+      );
+      await fs.writeFile(
+        "/project/lib.krs",
+        `import "erp.krs"
+system Shop {
+  service A {}
+  service Erp [external] {}
+  A -> Erp.Ledger "posts"
+}`,
+      );
+      await fs.writeFile("/project/erp.krs", `system Erp { service Ledger {} }`);
+
+      const { krsFile } = await resolver.resolve("/project/index.krs");
+      expect(krsFile.systems[0].children.map((c) => c.id)).toContain("Erp");
+      expect(krsFile.systems[0].edges).toEqual([]);
+
+      // It names a node of the service itself here, so it comes along to be reported.
+      await fs.writeFile(
+        "/project/lib.krs",
+        `system Shop {
+  service A {}
+  service Erp [external] { domain Ledger {} }
+  A -> Erp.Ledger "posts"
+}`,
+      );
+      const own = (await new ImportResolver(fs).resolve("/project/index.krs")).krsFile;
+      expect(own.systems[0].edges.map((e) => e.label)).toEqual(["posts"]);
+    });
+
     it("keeps edges over the same pair that differ in kind or label (#2780)", async () => {
       // The spec's dedup identity is (from, to, kind, label). This path once
       // compared only (from, to): the importer's `->` decided the arrow for
@@ -1005,6 +1120,77 @@ import "team-payment.krs"`,
       expect(ecSystem!.edges).toContainEqual(
         expect.objectContaining({ from: "OrderService", to: "PaymentService" }),
       );
+    });
+
+    it.each([
+      ["A -> B", "A -> Shop.B"],
+      ["A -> Shop.B", "A -> B"],
+    ])("is one edge when one file writes `%s` and another `%s` (#3655)", async (one, other) => {
+      await fs.writeFile(
+        "/project/platform.krs",
+        `import "one.krs"
+import "other.krs"
+system Shop {
+  service A
+  service B
+}`,
+      );
+      await fs.writeFile("/project/one.krs", `system Shop { ${one} "asks" }`);
+      // One end that differs in the kind and one in the label stay edges of their own.
+      await fs.writeFile(
+        "/project/other.krs",
+        `system Shop {
+  ${other} "asks"
+  ${other.replace("->", "-->")} "asks"
+  ${other} "tells"
+}`,
+      );
+
+      const { krsFile } = await resolver.resolve("/project/platform.krs");
+      const edges = krsFile.systems[0].edges.map((e) => [e.kind, e.label, e.loc.file]);
+      expect(edges).toEqual([
+        ["sync", "asks", "/project/one.krs"],
+        ["async", "asks", "/project/other.krs"],
+        ["sync", "tells", "/project/other.krs"],
+      ]);
+    });
+
+    it.each(["A -> B", "A -> Shop.B"])(
+      "counts two lines of one file the same when the second is `%s` (#3655)",
+      async (second) => {
+        const lib = `system Shop { service A {} service B {}\n A -> B\n ${second}\n}`;
+        await fs.writeFile("/project/lib.krs", lib);
+        await fs.writeFile("/project/index.krs", `import "lib.krs"\nsystem Shop { service C {} }`);
+        const countIn = async (entry: string) =>
+          (await resolver.resolve(entry)).krsFile.systems[0].edges.length;
+
+        // Two as they are written, one where the block they arrive in unions them.
+        expect(await countIn("/project/lib.krs")).toBe(2);
+        expect(await countIn("/project/index.krs")).toBe(1);
+      },
+    );
+
+    it("keeps a path and a quoted id that join to one string, dedups each (#3655)", async () => {
+      await fs.writeFile(
+        "/project/platform.krs",
+        `import "path.krs"
+import "quoted.krs"
+system Shop {
+  service A
+  service B
+  service "Shop.B"
+  A -> Shop.B
+  A -> "Shop.B"
+}`,
+      );
+      await fs.writeFile("/project/path.krs", `system Shop { A -> Shop.B }`);
+      await fs.writeFile("/project/quoted.krs", `system Shop { A -> "Shop.B" }`);
+
+      const result = await resolver.resolve("/project/platform.krs");
+      const [shop] = result.krsFile.systems;
+      const targets = shop.edges.map((e) => e.toPath ?? [e.to]);
+      expect(targets).toHaveLength(2);
+      expect(targets).toEqual(expect.arrayContaining([["Shop", "B"], ["Shop.B"]]));
     });
 
     it("keeps same-pair edges that differ in kind or label, dedups the exact duplicate (#2780)", async () => {

@@ -611,10 +611,18 @@ const NOT_A_DERIVATION: Record<string, string> = {
   nodeId: "reads a node's id; no output edge or node",
   drawnEdgeKey: "a map key for an edge; no output edge",
   isAnchoredAt: "a predicate",
+  withTarget: "re-targets one authored edge to the node it names; every field but the path is kept",
+  canvasSpelling: "withTarget for an authored edge to a peer; the edge as it is for any other",
+  derivedEdge: "the edge its caller derives, without the node the model edge was settled on",
+  ownChildEnds: "answers which child an edge ends on; makes no edge",
+  peerEdge: "withTarget for an authored edge between two peers; nothing for any other edge",
   collectAnchoredPeerEdges:
-    "returns the authored edges whose endpoints are peers, unchanged (same objects)",
+    "returns the authored edges whose endpoints are peers; one that spells its target as a path " +
+    "comes back through withTarget, the rest as the same objects",
   withChildAnchoredEdges: "concatenates a block's authored edges with its children's, unchanged",
-  containerCanvasEdges: "selects a container's authored edges, unchanged",
+  containerCanvasEdges:
+    "selects a container's authored edges; one that spells its target as a path comes back " +
+    "through withTarget, the rest as the same objects",
   // coverage-extract.ts
   extractCoverage: "a report of which nodes are mapped; draws nothing",
   // crud-matrix-extract.ts / crud-matrix-format.ts
@@ -636,12 +644,13 @@ const NOT_A_DERIVATION: Record<string, string> = {
     "kept `kind` reaches no style rule. Once the deploy " +
     "view styles ghost edges by `kind` or tags, this needs a row and a dedupe key with `kind`",
   // derived-edges.ts
-  buildDomainServiceMap: "an index from domain to owning service",
+  domainsByPath: "a lookup from a path to a domain and its owning service",
   deriveCanvasEdges:
     "composes deriveInfraEdges, deriveImplicitServiceEdges and deriveDeliversEdges (each a row) with authored edges; sets no attribute itself",
   // edge-key.ts
   edgeKey: "a map key",
   edgeKindKey: "a map key",
+  edgeStyleKey: "a map key",
   // ghost-synthesis.ts
   emptyGhostSynthesis: "the empty result",
   // org-view-extract.ts
@@ -663,6 +672,8 @@ const NOT_A_DERIVATION: Record<string, string> = {
   extractView: "dispatches to the derivations above; each derived family has its own row",
   resolveContainerChain: "resolves a view path to nodes",
   emptySlice: "the empty slice",
+  systemFrameKey: "a map key for a system frame",
+  viewSpelledEdges: "concatenates two edge lists of a slice, unchanged, for the style map",
   physicalTargetsOf:
     "re-exported index of what a `<Parent>.<Child>` can name (#3794); builds no node or edge",
 };

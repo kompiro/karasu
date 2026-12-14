@@ -26,7 +26,7 @@ import { frameBordersOf } from "./container-frame.js";
 import { renderFromLayout } from "./svg-renderer.js";
 import { resolvePalette } from "./palette.js";
 import { resolveStyles } from "../resolver/style-resolver.js";
-import { edgeStyleKey } from "../resolver/style-resolver.js";
+import { edgeStyleKey } from "../view/edge-key.js";
 import { extractView } from "../view/view-extract.js";
 import { Parser } from "../parser/parser.js";
 import { StyleParser } from "../parser/style-parser.js";

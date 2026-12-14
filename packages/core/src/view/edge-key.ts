@@ -1,4 +1,4 @@
-import type { KrsEdge } from "../types/ast.js";
+import type { EdgeKind, KrsEdge } from "../types/ast.js";
 import { quotedIdLiteral } from "../formatter/quote-id.js";
 
 /**
@@ -40,6 +40,24 @@ export function edgeKey(edge: Pick<KrsEdge, "from" | "to">): string {
  */
 export function edgeKindKey(edge: Pick<KrsEdge, "from" | "to" | "kind">): string {
   return `${edgeKey(edge)}#${edge.kind}`;
+}
+
+/**
+ * Build the style-map key for an edge.
+ *
+ * Parallel edges between the same `(from, to)` pair (e.g. a sync `A -> B` and an
+ * async `A --> B`) must each keep their own resolved style — `kind` drives the
+ * stroke style, so keying the map by `from->to` alone makes the last edge clobber
+ * the others. Appending the kind disambiguates them. Synthetic layout-only edges
+ * (delivers, owns, ghosts, aggregated domain edges) pass `kind === undefined` and
+ * fall back to the bare `from->to` key, which the resolver also registers.
+ *
+ * The pair goes through `edgeKey` / `edgeKindKey`, so `a -> "b->c"` and
+ * `"a->b" -> c` keep two entries instead of sharing `a->b->c` (#3481). An
+ * ordinary edge keys `A->B` / `A->B#sync` as before.
+ */
+export function edgeStyleKey(from: string, to: string, kind: EdgeKind | undefined): string {
+  return kind === undefined ? edgeKey({ from, to }) : edgeKindKey({ from, to, kind });
 }
 
 function quoteEdgeEndpoint(endpoint: string): string {

@@ -78,8 +78,10 @@ export function FileTreeView({
       <div className="file-tree-content" onContextMenu={onContentContextMenu}>
         {inlineInput && inlineInput.parentPath === rootPath && inlineInput.mode === "create" && (
           <InlineInput
+            key={inlineInput.id}
             depth={0}
             initialValue=""
+            refusal={inlineInput.refusal}
             onConfirm={onInlineConfirm}
             onCancel={onInlineCancel}
           />

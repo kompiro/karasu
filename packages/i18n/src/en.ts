@@ -71,9 +71,6 @@ export const en: Translations = {
   "serve.error.fileNotFound": ({ file }) => `File not found: ${file}`,
   "serve.error.loadFailed": "Could not load files from karasu serve",
 
-  // File tree: the inline name input for New File / New Folder / Rename
-  "fileTree.inlineInput.ariaLabel": "Name",
-
   // Translate dialog
   "translateDialog.title": "⇄ Translate infra config to .krs",
   "translateDialog.description":
@@ -251,32 +248,7 @@ export const en: Translations = {
   "warning.invalidOwns.message": ({ teamId, ownedId, ownedKind }) =>
     `Team "${teamId}" owns "${ownedId}", but kind "${ownedKind}" cannot be owned. A team owns a service, a domain, a client or an infra block`,
   "warning.crossSystemRefUnresolved.message": ({ ref }) =>
-    `"${ref}" could not be resolved — rendered as an unresolved external node`,
-  "warning.unresolvedEdgeEndpoint.message": ({ from, to, unresolvedId }) =>
-    `Edge "${from} → ${to}" references unknown node "${unresolvedId}"; the edge is dropped (the resolved endpoint is kept)`,
-  "warning.edgeEndpointNotAtScope.message": ({
-    from,
-    to,
-    endpointId,
-    endpointKind,
-    ownerId,
-    ownerKind,
-    scopeId,
-    scopeKind,
-  }) =>
-    `Edge "${from} → ${to}" is declared in ${scopeKind} "${scopeId}", but "${endpointId}" is a ${endpointKind}${
-      ownerId === "" ? "" : ` inside ${ownerKind} "${ownerId}"`
-    } — not at that scope, so the edge renders on no view`,
-  "warning.edgeEndpointNotAtScope.anchorHint": ({ from, to }) =>
-    `Declare the edge inside its source block (\`${from} { -> ${to} }\`) so both ends are peers where it is drawn`,
-  "warning.edgeEndpointNotAtScope.qualifyHint": ({ ownerId, endpointId }) =>
-    `Reference the target qualified ("${ownerId}.${endpointId}") so the relation renders in the entity view`,
-  "warning.edgeEndpointNotAtScope.descendHint": ({ endpointId, candidates }) =>
-    `"${endpointId}" is not a whole path from a top-level system, so no view can draw its target. Spell it from one — the target is declared at ${candidates.join(", ")}`,
-  "warning.edgeTargetAmbiguous.message": ({ path, candidates }) =>
-    `Edge target "${path}" matches multiple nodes of different kind or depth: ${candidates
-      .map((c) => `${c.path} (${c.kind})`)
-      .join(", ")}. Qualify with a longer path to name one`,
+    `"${ref}" names nothing in the model, so this edge is drawn on no view`,
   "warning.crossSystemRefImplicitExternal.message": ({ ref, sourceSystemId, sourceNodeId }) =>
     `"${ref}" is referenced from ${sourceSystemId}.${sourceNodeId} but is not explicitly annotated as @external`,
   "warning.crossSystemRefImplicitExternal.suppressHint": ({ targetSystemId, sourceSystemId }) =>
@@ -388,8 +360,6 @@ export const en: Translations = {
     scheme
       ? `link URL "${url}" uses a disallowed scheme "${scheme}" (allowed: http, https, mailto); the link is ignored`
       : `link URL "${url}" is not an absolute http / https / mailto URL; the link is ignored`,
-  "diagnostic.edgeSourceMismatch.message": ({ from, parentId }) =>
-    `Edge source "${from}" must match the enclosing block id "${parentId}"`,
   "diagnostic.clientResourceInvalidKind.message": ({ kind, name }) =>
     `Invalid client resource kind "${kind}" for resource "${name}". Allowed kinds: localStorage, sessionStorage, indexedDB, opfs, file, keychain`,
   "diagnostic.unknownResourceOperation.message": ({ operation, resourceId }) =>
@@ -445,12 +415,6 @@ export const en: Translations = {
     missing === "block"
       ? `Entity "${entityId}" maps to "${infraId}.${subId}", but no database / queue / storage block declares "${infraId}"`
       : `Entity "${entityId}" maps to "${infraId}.${subId}", but "${infraId}" does not declare "${subId}"`,
-  "diagnostic.duplicateEdgeId.message": ({ authorId }) =>
-    `Duplicate edge id "#${authorId}"; edge ids must be unique within a system`,
-  "diagnostic.duplicateEdgeLabel.message": ({ label }) =>
-    `This edge already has a positional label, so the block's label "${label}" is a second one; keep either the positional form or the block property, not both`,
-  "diagnostic.ambiguousEdgeBase.message": ({ base }) =>
-    `Multiple edges share the base edge#${base} with no #<id> to disambiguate; per-edge style selectors will not match any of them`,
   "diagnostic.styleTokenTypeMismatch.message": ({ expected, got, value }) =>
     `Expected ${expected} but got ${got} ("${value}")`,
   "diagnostic.expectedStylePropertyName.message": ({ got }) =>

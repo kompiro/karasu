@@ -129,8 +129,8 @@ export function pair(before: Pane, after: Pane, caption?: string): string {
  * Rewrites every id and same-document reference in an inlined SVG to carry
  * `prefix`.
  *
- * Two compiled diagrams share their generated ids (`arrow-0`, clip paths, …),
- * and once both are inlined in one document the second one's `url(#arrow-0)`
+ * Two compiled diagrams share their generated ids (`arrow-default`, clip paths, …),
+ * and once both are inlined in one document the second one's `url(#arrow-default)`
  * resolves to the *first* pane's definition — the "after" pane silently draws
  * the "before" pane's arrowheads, which reads as "nothing changed" in exactly
  * the comparison a report exists to make.

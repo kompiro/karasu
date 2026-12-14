@@ -68,16 +68,53 @@ export function reasonLine(body: string, label: "No test" | "Test change"): stri
 }
 
 /**
+ * The text of a rendered body where GitHub reads references: not in code, nor in
+ * a link the author wrote. A line break and GitHub's own marks on a reference
+ * keep the words around them together; any other tag leaves `<>` between them.
+ */
+function linkableText(html: string): string {
+  let text = "";
+  /** The open elements whose text does not count, innermost last. */
+  const skipped: string[] = [];
+  /** Inside the span GitHub marks a keyword with, on a PR into the default branch. */
+  let inKeyword = false;
+  for (const part of html.split(/(<(?:[^<>"]|"[^"]*")*>)/)) {
+    const tag = /^<(\/?)(\w+)/.exec(part);
+    if (tag === null) {
+      if (skipped.length === 0) text += part;
+      continue;
+    }
+    const closing = tag[1] === "/";
+    const name = tag[2];
+    const issueLink = part.startsWith('<a class="issue-link');
+    if (closing) {
+      if (skipped.at(-1) === name) skipped.pop();
+    } else if (name === "pre" || name === "code" || (name === "a" && !issueLink)) {
+      skipped.push(name);
+    }
+    if (name === "br") text += "\n";
+    else if (!issueLink && !(closing && name === "span" && inKeyword)) text += "<>";
+    inKeyword = part.startsWith('<span class="issue-keyword');
+  }
+  return text;
+}
+
+/**
  * The Issues of this repository a body closes with a GitHub keyword
  * (`Closes #12`, `fixes: kompiro/karasu#12`). A stacked PR whose base is not
  * the default branch has no `closingIssuesReferences`, so the body is read too.
+ *
+ * Reads the body as GitHub rendered it (`body_html`), not its Markdown: GitHub
+ * has already dropped the comments and decided what is code, where a keyword
+ * closes nothing (#4042). An Issue that does not exist stays plain text, so it
+ * is still returned and the check can report it.
  */
-export function closedIssueNumbers(body: string, repo: string): number[] {
+export function closedIssueNumbers(bodyHtml: string, repo: string): number[] {
   const re = new RegExp(
     `\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(?:${repo.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")})?#(\\d+)\\b`,
     "gi",
   );
-  return [...new Set([...visibleBody(body).matchAll(re)].map((m) => Number(m[1])))];
+  return [...new Set([...linkableText(bodyHtml).matchAll(re)].map((m) => Number(m[1])))];
 }
 
 // ---------------------------------------------------------------------------

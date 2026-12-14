@@ -71,9 +71,6 @@ export const ja: Partial<Translations> = {
   "serve.error.fileNotFound": ({ file }) => `ファイルが見つかりません: ${file}`,
   "serve.error.loadFailed": "karasu serve からファイルを読み込めませんでした",
 
-  // File tree: the inline name input for New File / New Folder / Rename
-  "fileTree.inlineInput.ariaLabel": "名前",
-
   // Translate dialog
   "translateDialog.title": "⇄ インフラ設定を .krs に変換",
   "translateDialog.description":
@@ -247,32 +244,7 @@ export const ja: Partial<Translations> = {
   "warning.invalidOwns.message": ({ teamId, ownedId, ownedKind }) =>
     `team "${teamId}" が "${ownedId}" を owns していますが、kind "${ownedKind}" は所有の対象になりません。team が owns できるのは service / domain / client と infra ブロックです`,
   "warning.crossSystemRefUnresolved.message": ({ ref }) =>
-    `"${ref}" を解決できませんでした — 未解決の外部ノードとして描画されます`,
-  "warning.unresolvedEdgeEndpoint.message": ({ from, to, unresolvedId }) =>
-    `エッジ "${from} → ${to}" が未定義のノード "${unresolvedId}" を参照しています。このエッジは描画されません（解決できた側のノードは保持されます）`,
-  "warning.edgeEndpointNotAtScope.message": ({
-    from,
-    to,
-    endpointId,
-    endpointKind,
-    ownerId,
-    ownerKind,
-    scopeId,
-    scopeKind,
-  }) =>
-    `エッジ "${from} → ${to}" は ${scopeKind} "${scopeId}" の中で宣言されていますが、"${endpointId}" は${
-      ownerId === "" ? "" : ` ${ownerKind} "${ownerId}" 配下の`
-    } ${endpointKind} です。このスコープの peer ではないため、このエッジはどのビューにも描画されません`,
-  "warning.edgeEndpointNotAtScope.anchorHint": ({ from, to }) =>
-    `エッジを source のブロック内（\`${from} { -> ${to} }\`）に書くと、両端が peer になるビューで描画されます`,
-  "warning.edgeEndpointNotAtScope.qualifyHint": ({ ownerId, endpointId }) =>
-    `参照先を限定子付き（"${ownerId}.${endpointId}"）で書くと、entity ビューに描画されます`,
-  "warning.edgeEndpointNotAtScope.descendHint": ({ endpointId, candidates }) =>
-    `"${endpointId}" はトップレベル system から綴った path になっていないため、参照先を描画できるビューがありません。system を起点に書き直してください。参照先は ${candidates.join(", ")} に宣言されています`,
-  "warning.edgeTargetAmbiguous.message": ({ path, candidates }) =>
-    `エッジの参照先 "${path}" は kind または深さの異なる複数のノードに一致します: ${candidates
-      .map((c) => `${c.path} (${c.kind})`)
-      .join(", ")}。より長い path で修飾して 1 つに絞ってください`,
+    `"${ref}" に当たるノードがモデルにありません。このエッジはどのビューにも描画されません`,
   "warning.crossSystemRefImplicitExternal.message": ({ ref, sourceSystemId, sourceNodeId }) =>
     `"${ref}" は ${sourceSystemId}.${sourceNodeId} から参照されていますが、@external として明示されていません`,
   "warning.crossSystemRefImplicitExternal.suppressHint": ({ targetSystemId, sourceSystemId }) =>
@@ -384,8 +356,6 @@ export const ja: Partial<Translations> = {
     scheme
       ? `link URL "${url}" は許可されていないスキーム "${scheme}" を使用しています（許可: http, https, mailto）。このリンクは無視されます`
       : `link URL "${url}" は http / https / mailto の絶対 URL ではありません。このリンクは無視されます`,
-  "diagnostic.edgeSourceMismatch.message": ({ from, parentId }) =>
-    `エッジ source "${from}" は所属するブロック id "${parentId}" と一致する必要があります`,
   "diagnostic.clientResourceInvalidKind.message": ({ kind, name }) =>
     `client の resource "${name}" の種別 "${kind}" は無効です。利用可能な種別: localStorage, sessionStorage, indexedDB, opfs, file, keychain`,
   "diagnostic.unknownResourceOperation.message": ({ operation, resourceId }) =>
@@ -441,12 +411,6 @@ export const ja: Partial<Translations> = {
     missing === "block"
       ? `entity "${entityId}" は "${infraId}.${subId}" に対応付けられていますが、"${infraId}" を宣言する database / queue / storage ブロックがありません`
       : `entity "${entityId}" は "${infraId}.${subId}" に対応付けられていますが、"${infraId}" に "${subId}" は宣言されていません`,
-  "diagnostic.duplicateEdgeId.message": ({ authorId }) =>
-    `エッジ id "#${authorId}" が重複しています。エッジ id は system 内で一意である必要があります`,
-  "diagnostic.duplicateEdgeLabel.message": ({ label }) =>
-    `このエッジには位置引数の label が既にあるため、block の label "${label}" は 2 つ目の label です。位置引数形か block プロパティのどちらか一方だけを書いてください`,
-  "diagnostic.ambiguousEdgeBase.message": ({ base }) =>
-    `複数のエッジが base edge#${base} を共有しており、識別する #<id> がありません。これらのエッジは per-edge style selector では一致しません`,
   "diagnostic.styleTokenTypeMismatch.message": ({ expected, got, value }) =>
     `${expected} を期待しましたが ${got} ("${value}") が見つかりました`,
   "diagnostic.expectedStylePropertyName.message": ({ got }) =>

@@ -76,6 +76,102 @@ describe("useFileTreeOps.createFile", () => {
   });
 });
 
+// #4058: a name that is taken is refused. Nothing on disk changes, and the
+// caller learns which name it was so it can keep the input open.
+describe("useFileTreeOps with a name that already exists (#4058)", () => {
+  async function seeded() {
+    const fs = await setupFs();
+    await fs.writeFile("/project/other.krs", "other");
+    await fs.writeFile("/project/src/a.krs", "src a");
+    await fs.writeFile("/project/src/only-src.krs", "only src");
+    await fs.writeFile("/project/lib/a.krs", "lib a");
+    return fs;
+  }
+
+  it.each(["existing", "existing.krs", "  existing.krs  "])(
+    "does not create a file over another one (typed as %j)",
+    async (typed) => {
+      const fs = await seeded();
+      const onFileCreated = vi.fn<(p: string) => void>();
+      const { result, reload } = setup({ fs, onFileCreated });
+
+      const refused = await result.current.createFile("/project", typed);
+
+      expect(await fs.readFile("/project/existing.krs")).toBe("old");
+      expect(refused).toEqual({ takenName: "existing.krs" });
+      expect(reload).not.toHaveBeenCalled();
+      expect(onFileCreated).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["other.krs", "src"])("does not rename a file onto %s", async (name) => {
+    const fs = await seeded();
+    const onFileRenamed = vi.fn<(o: string, n: string) => void>();
+    const { result, reload } = setup({ fs, onFileRenamed });
+
+    const refused = await result.current.renameItem("/project/existing.krs", name, "file");
+
+    expect(await fs.readFile("/project/other.krs")).toBe("other");
+    expect(await fs.readFile("/project/existing.krs")).toBe("old");
+    expect(refused).toEqual({ takenName: name });
+    expect(reload).not.toHaveBeenCalled();
+    expect(onFileRenamed).not.toHaveBeenCalled();
+  });
+
+  // Without the check the two folders merge, and a file they both have keeps
+  // only the renamed folder's content.
+  it.each(["lib", "other.krs"])("does not rename a folder onto %s", async (name) => {
+    const fs = await seeded();
+    const onFileRenamed = vi.fn<(o: string, n: string) => void>();
+    const { result, reload } = setup({ fs, onFileRenamed });
+
+    const refused = await result.current.renameItem("/project/src", name, "directory");
+
+    expect(await fs.readFile("/project/lib/a.krs")).toBe("lib a");
+    expect(await fs.exists("/project/lib/only-src.krs")).toBe(false);
+    expect(await fs.readFile("/project/src/a.krs")).toBe("src a");
+    expect(await fs.readFile("/project/src/only-src.krs")).toBe("only src");
+    expect(refused).toEqual({ takenName: name });
+    expect(reload).not.toHaveBeenCalled();
+    expect(onFileRenamed).not.toHaveBeenCalled();
+  });
+
+  // A slow store leaves time to submit the next name before the first one is
+  // written, so the second check has to wait for the first write.
+  it("refuses a name that an operation still under way is about to take", async () => {
+    const fs = await seeded();
+    const { result } = setup({ fs });
+    const readFile = fs.readFile.bind(fs);
+    let read = (): void => {};
+    vi.spyOn(fs, "readFile").mockImplementationOnce(async (path) => {
+      await new Promise<void>((resolve) => (read = resolve));
+      return readFile(path);
+    });
+
+    const rename = result.current.renameItem("/project/existing.krs", "fresh.krs", "file");
+    const create = result.current.createFile("/project", "fresh");
+    const createDir = result.current.createDir("/project", "fresh.krs");
+    const renameDir = result.current.renameItem("/project/src", "fresh.krs", "directory");
+    await new Promise<void>((resolve) => setTimeout(resolve, 10));
+    read();
+
+    expect(await rename).toBeNull();
+    expect(await create).toEqual({ takenName: "fresh.krs" });
+    expect(await createDir).toEqual({ takenName: "fresh.krs" });
+    expect(await renameDir).toEqual({ takenName: "fresh.krs" });
+    expect(await fs.readFile("/project/fresh.krs")).toBe("old");
+    expect(await fs.readFile("/project/src/a.krs")).toBe("src a");
+  });
+
+  it.each(["existing.krs", "src"])("does not create a folder over %s", async (name) => {
+    const fs = await seeded();
+    const { result, reload } = setup({ fs });
+
+    expect(await result.current.createDir("/project", name)).toEqual({ takenName: name });
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
+
 describe("useFileTreeOps.createDir", () => {
   it("creates the directory and reloads", async () => {
     const fs = await setupFs();

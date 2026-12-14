@@ -26,6 +26,7 @@ import { channelLimitsOf, distributeChannelLanes } from "./edge-routing-lanes.js
 import { BBOX_PORT_FRAME, seatPortsOnOutline, type PortResolver } from "./port-frame.js";
 import { degradedTabsZone } from "./degraded-tabs.js";
 import { getShapePortFrame } from "../shapes/shape-registry.js";
+import type { CardEdge } from "./card-edge.js";
 import type { GroupBand } from "./group-layout.js";
 import type { LayoutNode, LayoutEdge, ContainerRect, LayoutOptions, Rect } from "./layout-types.js";
 
@@ -34,7 +35,7 @@ export function computeLayoutEdges(
   layoutNodes: Map<string, LayoutNode>,
   layers: Map<string, number>,
   containers: ContainerRect[],
-  allEdges: KrsEdge[],
+  allEdges: CardEdge[],
   sideExternals: Map<string, "left" | "right"> | undefined,
   // Re-target a ghost edge's internal endpoint onto its group's collapse stub
   // when that member was folded away (#1874). The regular edges in `allEdges`
@@ -55,7 +56,11 @@ export function computeLayoutEdges(
   for (const edge of allEdges) {
     const le = computeEdgePoints(edge, layoutNodes, layers, sideExternals, expandedFrames);
     if (!le) continue;
-    const domainEdges = viewSlice.implicitEdgeDetails.get(edgeKindKey(edge));
+    // Only the derived edge of the pair stands for domain edges.
+    const domainEdges =
+      edge.writtenTo === undefined
+        ? viewSlice.implicitEdgeDetails.get(edgeKindKey(edge))
+        : undefined;
     if (domainEdges) {
       le.domainEdges = domainEdges;
     }
@@ -252,7 +257,7 @@ export function portResolver(options: LayoutOptions): PortResolver | undefined {
   return (node) => {
     // `LayoutNode.annotations` already carries the effective (inherited) set —
     // the same value `measureNode` resolved the shape from.
-    const shapeName = shapeForNode(node.id, node.annotations ?? [], node.path);
+    const shapeName = shapeForNode(node.id, node.annotations ?? [], node.path ?? node.sourcePath);
     const frameFn = shapeName ? getShapePortFrame(shapeName) : undefined;
     // A zero-area zone — a card with no chip and no buttons still reports its
     // empty lane — blocks nothing, and dropping it here is what lets the
@@ -266,7 +271,7 @@ export function portResolver(options: LayoutOptions): PortResolver | undefined {
 }
 
 export function computeEdgePoints(
-  edge: KrsEdge,
+  edge: CardEdge,
   layoutNodes: Map<string, LayoutNode>,
   layers: Map<string, number>,
   sideExternals?: Map<string, "left" | "right">,
@@ -352,6 +357,7 @@ export function computeEdgePoints(
   return {
     from: edge.from,
     to: edge.to,
+    ...(edge.writtenTo !== undefined ? { writtenTo: edge.writtenTo } : {}),
     label: edge.label,
     kind: edge.kind,
     fromPoint,

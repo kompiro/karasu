@@ -79,6 +79,9 @@ describe("reasonLine", () => {
   it("reads the reason after the label", () => {
     expect(reasonLine("intro\nNo test: lint-only change\n", "No test")).toBe("lint-only change");
     expect(reasonLine("- Test change: the API is gone", "Test change")).toBe("the API is gone");
+    expect(reasonLine("No test: `index.md` is generated", "No test")).toBe(
+      "`index.md` is generated",
+    );
   });
 
   it("ignores the template's comments, fenced examples and placeholders", () => {
@@ -98,17 +101,58 @@ describe("reasonLine", () => {
 });
 
 describe("closedIssueNumbers", () => {
+  // As GitHub renders a reference to an Issue that exists.
+  const link = (n: number, text = `#${n}`): string =>
+    `<a class="issue-link js-issue-link" data-error-text="Failed to load title" ` +
+    `href="https://github.com/kompiro/karasu/issues/${n}">${text}</a>`;
+  const closed = (html: string): number[] => closedIssueNumbers(html, "kompiro/karasu");
+
   it("reads every closing keyword, for this repository only", () => {
     expect(
-      closedIssueNumbers(
-        "Closes #12\nfixes: kompiro/karasu#13\nResolved #14\nRefs #15\nCloses other/repo#16",
-        "kompiro/karasu",
+      closed(
+        `<p dir="auto">Closes ${link(12)}<br>\nfixes: ${link(13)}<br>\nResolved ${link(14)}<br>\n` +
+          `Refs ${link(15)}<br>\nCloses ${link(16, "other/repo#16")}</p>`,
       ),
     ).toEqual([12, 13, 14]);
   });
 
-  it("does not read the template's comments", () => {
-    expect(closedIssueNumbers("<!-- Closes #1 -->", "kompiro/karasu")).toEqual([]);
+  it.each([
+    [
+      "the keyword GitHub marks on a PR into the default branch",
+      `<p><span class="issue-keyword tooltipped tooltipped-se" aria-label="This pull request closes issue #1.">Closes</span> ${link(1)}</p>`,
+    ],
+    ["a keyword and a number on two lines", `<p>Closes<br>\n${link(1)}</p>`],
+    ["an Issue that does not exist, for the check to report", "<p>Closes #1</p>"],
+    ["a keyword between two code spans", `<p><code>a</code> Closes ${link(1)} <code>b</code></p>`],
+  ])("reads %s", (_, html) => {
+    expect(closed(html)).toEqual([1]);
+  });
+
+  it.each([
+    [
+      "inline code",
+      '<p>the ADR PR that follows carries <code class="notranslate">Closes #1</code></p>',
+    ],
+    [
+      "a code block",
+      '<pre class="notranslate"><span class="pl-s">```</span>\n<span class="pl-c1">Closes #1</span></pre>',
+    ],
+    ["code after a nested code element", "<p><code>a <code>b</code> Closes #1</code></p>"],
+    ["a keyword in a span the author wrote", `<p><span>Closes</span> ${link(1)}</p>`],
+    ["only the number in code", "<p>Closes <code>#1</code></p>"],
+    ["code between the keyword and the number", `<p>Closes <code>x</code> ${link(1)}</p>`],
+    [
+      "a link the author wrote around both",
+      '<p><a href="https://example.com" rel="nofollow">Closes #1</a></p>',
+    ],
+    [
+      "a link the author wrote around the number",
+      '<p>Closes <a href="https://example.com" rel="nofollow">#1</a></p>',
+    ],
+    ["an attribute", '<p><img alt="a > Closes #1" src="x.png"></p>'],
+    ["two table cells", `<td>what it closes</td>\n<td>${link(1)}</td>`],
+  ])("does not read %s, which closes nothing", (_, html) => {
+    expect(closed(html)).toEqual([]);
   });
 });
 

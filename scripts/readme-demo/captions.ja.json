@@ -1,19 +1,22 @@
 {
   "intro": [
     "AI エージェントでリポジトリをリバースする",
-    "reverse-architecture スキルが、Cloudflare 上の AI ジャーナリングシステムを 1 つの .krs モデルにする"
+    "reverse-architecture スキルが、karasu 自身のリポジトリを 1 つの .krs モデルにする"
   ],
   "whole": [
     "システム全体を見渡す",
-    "ユーザー、サービス、データストア、外部 API を 1 つのモデルから描く"
+    "ユーザー、クライアント、サービス、データストア、外部サイトを 1 つのモデルから描く"
   ],
-  "drill": ["ドリルダウンする", "AI ジャーナリングサービスと、その 12 の domain へ"],
-  "node": ["ノードを焦点に", "Memory に依存するものと、Memory が依存するもの"],
+  "drill": ["ドリルダウンする", "karasu app と、その 4 つの domain へ"],
+  "node": ["ノードを焦点に", "Preview に依存するものと、Preview が依存するもの"],
   "edge": ["edge を焦点に", "2 つのノードの間の関係を、ラベルを省略せずに読む"],
   "usecases": [
     "ユースケースまで降りる",
-    "Conversation の 24 のユースケースと、それぞれが読み書きするテーブル"
+    "Workspace の 30 のユースケースと、読み書きするブラウザのストレージ"
   ],
-  "deploy": ["同じモデルを物理の視点で", "Cloudflare の Worker、ストア、キュー、cron ジョブ"],
+  "deploy": [
+    "同じモデルを物理の視点で",
+    "Cloudflare の Pages と Workers、npm パッケージ、VS Code 拡張"
+  ],
   "end": ["karasu: architecture as code", "ブラウザですぐに試せます: karasu.kompiro.dev"]
 }

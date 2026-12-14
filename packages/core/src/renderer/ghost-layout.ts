@@ -100,7 +100,8 @@ function placeGhostDomains(
     {
       items: viewSlice.ghostDomains.map((gd) => ({
         node: gd.node,
-        key: gd.node.id,
+        key: gd.key,
+        sourcePath: gd.path,
         groupId: gd.parentServiceId,
         groupLabel: gd.parentServiceLabel,
       })),

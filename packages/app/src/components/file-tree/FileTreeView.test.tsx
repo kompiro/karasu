@@ -94,7 +94,7 @@ describe("FileTreeView", () => {
 
   it("renders a root-level inline input when state points to rootPath", () => {
     const { container } = renderView({
-      inlineInput: { parentPath: "/", kind: "file", mode: "create" },
+      inlineInput: { id: 1, parentPath: "/", kind: "file", mode: "create" },
     });
     expect(container.querySelectorAll(".file-tree-inline-input").length).toBe(1);
   });

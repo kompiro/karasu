@@ -178,4 +178,6 @@ export interface Token {
    * for backward compatibility with hand-built tokens in tests.
    */
   leadingTrivia?: Trivia[];
+  /** Set on an arrow written with a head at both ends (`<->`), which no edge has (#3655). */
+  twoWay?: true;
 }

@@ -9,8 +9,14 @@ const work = realpathSync(mkdtempSync(join(tmpdir(), "session-name-hook-")));
 
 afterAll(() => rmSync(work, { recursive: true, force: true }));
 
-/** Runs the hook on a hook input and returns the session name it sets, or null for no output. */
-function run(input: unknown): string | null {
+interface HookOutput {
+  hookEventName: string;
+  sessionTitle: string;
+  additionalContext?: string;
+}
+
+/** Runs the hook on a hook input and returns its output, or null for no output. */
+function output(input: unknown): HookOutput | null {
   const r = spawnSync(HOOK, [], {
     input: typeof input === "string" ? input : JSON.stringify(input),
     encoding: "utf8",
@@ -19,8 +25,11 @@ function run(input: unknown): string | null {
   if (r.stdout.trim() === "") return null;
   const out = JSON.parse(r.stdout);
   expect(out.hookSpecificOutput.hookEventName).toBe("UserPromptSubmit");
-  return out.hookSpecificOutput.sessionTitle;
+  return out.hookSpecificOutput;
 }
+
+/** The session name the hook sets, or null for no output. */
+const run = (input: unknown): string | null => output(input)?.sessionTitle ?? null;
 
 let n = 0;
 /** A transcript whose custom-title lines name the session in this order. */
@@ -98,6 +107,57 @@ describe("name-from-prompt hook (#3920)", () => {
       "/pr-verify 3920",
     ])("%j", (prompt) => {
       expect(run({ prompt })).toBeNull();
+    });
+  });
+
+  describe("the two-line prompt of the button that hands a PR over (#3923)", () => {
+    const sha = "3be467f3f0b21ee52592a4eed6a9bd2bb6eb09b0";
+    const line = `ready-for-verify PR #4033 head=${sha}`;
+
+    it("names the session and tells Claude to call the verify skill first", () => {
+      for (const prompt of [`/verify 3923\n${line}`, `  /verify #3923\n${line}\n\n`]) {
+        const out = output({ prompt });
+        expect(out?.sessionTitle).toBe("verify-3923");
+        expect(out?.additionalContext).toContain("call the verify skill");
+        expect(out?.additionalContext).toContain("impl-3923");
+      }
+    });
+
+    it("drops the editor context in front of it", () => {
+      const prompt = `<ide_opened_file>x</ide_opened_file>\n/verify 3923\n${line}`;
+      expect(run({ prompt })).toBe("verify-3923");
+    });
+
+    it("adds no context to a start skill typed by hand", () => {
+      for (const prompt of ["/verify 3923", "/impl 3923", "/local-review 3923"]) {
+        expect(output({ prompt })).toEqual({
+          hookEventName: "UserPromptSubmit",
+          sessionTitle: expect.any(String),
+        });
+      }
+    });
+
+    it("does not move a session that carries another role's name", () => {
+      const prompt = `/verify 3923\n${line}`;
+      expect(output({ prompt, session_title: "impl-3923" })).toBeNull();
+    });
+
+    it.each([
+      `/verify 3923\nready-for-verify PR #4033 head=${sha.slice(0, 9)}`,
+      `/verify 3923\nready-for-verify PR #4033 head=${sha}0`,
+      `/verify 3923\nready-for-verify PR #4033 head=${sha.toUpperCase()}`,
+      `/verify 3923\nready-for-verify PR 4033 head=${sha}`,
+      `/verify 3923\nready-for-verify PR #4033`,
+      `/verify 3923\n\n${line}`,
+      `/verify 3923 ${line}`,
+      `/verify 3923\n${line}\nand merge it`,
+      `/verify 3923\n${line} please`,
+      `/impl 3923\n${line}`,
+      `/local-review 3923\n${line}`,
+      `${line}\n/verify 3923`,
+      line,
+    ])("sets no name for another shape: %j", (prompt) => {
+      expect(output({ prompt })).toBeNull();
     });
   });
 

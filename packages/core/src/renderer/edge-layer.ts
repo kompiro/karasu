@@ -1,8 +1,8 @@
 import type { ResolvedStyles } from "../types/style.js";
-import { edgeKey } from "../diff/view-diff.js";
 import type { HopMark, LayoutResult, Rect, WithheldLabel } from "./layout-types.js";
 import { renderEdge } from "./edge-routing.js";
 import { resolvedEdgeStyle } from "./edge-line-key.js";
+import { writtenEdgeKey } from "./card-edge.js";
 import { resolveLabelPlacements, buildLabelInputs, labelBox } from "./label-placement.js";
 import {
   edgesWithMarks,
@@ -162,7 +162,8 @@ export function renderEdgeLayer(
     // keyed map (#2756): on the multi-system root the `edgeKey` is shared by every
     // frame that draws the same pair, so the map cannot tell them apart. Layout
     // leaves it unset everywhere else, where the keyed lookup is the answer.
-    const diffState = edgeLayout.diffState ?? effectiveEdgeDiffState?.get(edgeKey(edgeLayout));
+    const diffState =
+      edgeLayout.diffState ?? effectiveEdgeDiffState?.get(writtenEdgeKey(edgeLayout));
     // An edge belongs to the selection two ways, and either one is enough to
     // keep it at full strength: it carries the facet itself (#2544), or it
     // touches a member node. The second is why the rule is "dim when *both*
@@ -171,8 +172,10 @@ export function renderEdgeLayer(
     // An endpoint is read through its card, so a card sharing its id with a
     // member does not keep its edge lit (#2934); the multi-system root names
     // the card by `fromKey` / `toKey`, every other canvas by the bare id.
-    const endpointFacets = (id: string, key: string | undefined): readonly string[] =>
-      facetsFor(id, id, layoutResult.nodes.get(key ?? id)?.path);
+    const endpointFacets = (id: string, key: string | undefined): readonly string[] => {
+      const card = layoutResult.nodes.get(key ?? id);
+      return facetsFor(id, id, card?.path ?? card?.sourcePath);
+    };
     const edgeFacets = edgeFacetsFor(edgeLayout);
     const edgeDimmed =
       overlay !== undefined &&
