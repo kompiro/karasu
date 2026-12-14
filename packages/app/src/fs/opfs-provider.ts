@@ -1,5 +1,9 @@
 import type { FileSystemProvider, DirEntry } from "@karasu-tools/core";
 
+function isDomError(err: unknown, name: "NotFoundError" | "TypeMismatchError"): boolean {
+  return err instanceof DOMException && err.name === name;
+}
+
 /**
  * OpfsFileSystemProvider — Origin Private File System による実装。
  * モダンブラウザで利用可能なサンドボックス内仮想ファイルシステム。
@@ -80,35 +84,35 @@ export class OpfsFileSystemProvider implements FileSystemProvider {
     return entries.sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  /**
+   * `false` means that nothing is at `path`. Callers write or replace on that
+   * answer (the project index, a new file), so a store that could not answer
+   * throws instead of reading as "not there" (#4091, TPL-1530).
+   */
   async exists(path: string): Promise<boolean> {
-    if (path === "/" || path === "") return true;
+    const segments = path.split("/").filter((s) => s !== "");
+    const name = segments.pop();
+    if (name === undefined) return true;
+
+    let dir = await this.getRoot();
+    try {
+      for (const seg of segments) {
+        dir = await dir.getDirectoryHandle(seg);
+      }
+    } catch (err) {
+      // A parent that is missing, or is a file, has nothing below it.
+      if (isDomError(err, "NotFoundError") || isDomError(err, "TypeMismatchError")) return false;
+      throw err;
+    }
 
     try {
-      const segments = path.split("/").filter((s) => s !== "");
-      let dir = await this.getRoot();
-
-      // 最後のセグメント以外をディレクトリとして辿る
-      for (let i = 0; i < segments.length - 1; i++) {
-        dir = await dir.getDirectoryHandle(segments[i]);
-      }
-
-      const last = segments[segments.length - 1];
-
-      // ファイルとして試す
-      try {
-        await dir.getFileHandle(last);
-        return true;
-      } catch {
-        // ディレクトリとして試す
-        try {
-          await dir.getDirectoryHandle(last);
-          return true;
-        } catch {
-          return false;
-        }
-      }
-    } catch {
-      return false;
+      await dir.getFileHandle(name);
+      return true;
+    } catch (err) {
+      if (isDomError(err, "NotFoundError")) return false;
+      // The name is there, as a directory.
+      if (isDomError(err, "TypeMismatchError")) return true;
+      throw err;
     }
   }
 

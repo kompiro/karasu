@@ -17,6 +17,7 @@ import { treeItem } from "../fixtures/file-tree.js";
  *  - "FileTree click switches the editor ..."          → AC-2 select + highlight, AC-3 switch loads index.krs
  *  - "first-run seeding ..."                           → AC-3 empty-OPFS bootstrap
  *  - "lastProjectId in localStorage restores ..."      → AC-3 last-project restore + AC-1 dropdown switch effect
+ *  - "a failed look at the project index ..."          → AC-3 boot on a failing store
  *  - "editor edits autosave to OPFS"                   → AC-3 autosave round-trip
  *  - "✎ Rename updates ..." / "✎ Rename keeps ..."     → AC-4 rename
  *  - "↓ Export downloads ..."                          → AC-4 export
@@ -215,6 +216,41 @@ test.describe("AT-0004 Project management & OPFS", () => {
     const dropdown = page.getByRole("combobox", { name: "Project", exact: true });
     await expect(dropdown).toHaveValue("charlie");
     await expect(page.locator(".monaco-editor")).toContainText("Project C");
+  });
+
+  // #4091: taken for a first visit, the failure would seed the examples and
+  // save an index without the visitor's project.
+  test("a failed look at the project index shows the error and keeps the projects", async ({
+    page,
+    opfs,
+  }) => {
+    await opfs.seed({
+      projects: [{ id: "alpha", name: "Alpha", files: { "index.krs": SAMPLE_KRS_A } }],
+      lastProjectId: "alpha",
+    });
+    const before = await opfs.read("/meta/projects.json");
+    // Fails once, so that a write after it would land, and so would a reload.
+    await page.addInitScript(() => {
+      const { getFileHandle } = FileSystemDirectoryHandle.prototype;
+      FileSystemDirectoryHandle.prototype.getFileHandle = async function (name, options) {
+        if (name === "projects.json" && !sessionStorage.getItem("index-failed")) {
+          sessionStorage.setItem("index-failed", "1");
+          throw new DOMException("The storage is in a bad state.", "InvalidStateError");
+        }
+        return getFileHandle.call(this, name, options);
+      };
+    });
+    await opfs.gotoApp();
+
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("Failed to load your projects.");
+    await expect(alert).toContainText("The storage is in a bad state.");
+    expect(await opfs.read("/meta/projects.json")).toBe(before);
+
+    await page.reload();
+    const dropdown = page.getByRole("combobox", { name: "Project", exact: true });
+    await expect(dropdown.locator("option")).toHaveText(["Alpha"]);
+    expect(await opfs.read("/meta/projects.json")).toBe(before);
   });
 
   test("editor edits autosave to OPFS", async ({ page, opfs }) => {

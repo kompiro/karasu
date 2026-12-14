@@ -19,7 +19,7 @@ import { appReducer, initialState } from "../state/app-reducer.js";
 import { useFileSelection } from "./useFileSelection.js";
 import { useProjectInitialization } from "./useProjectInitialization.js";
 import { LAST_PROJECT_KEY, useProjectNavigation } from "./useProjectNavigation.js";
-import type { ProjectManager } from "../fs/project-manager.js";
+import { ProjectManager } from "../fs/project-manager.js";
 
 afterEach(() => {
   cleanup();
@@ -237,6 +237,29 @@ describe("useProjectInitialization — bootstrap", () => {
     // Loading is always cleared (finally), so the app cannot hang.
     expect(dispatch).toHaveBeenCalledWith({ type: "SET_LOADING", loading: false });
     expect(pm.createProject).not.toHaveBeenCalled();
+  });
+
+  // #4091: read as "no index yet", the failure would seed the defaults and save
+  // an index without the visitor's projects.
+  it("shows the error and writes nothing when the look at the project index fails", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    const pm = new ProjectManager(fs);
+    const own = await pm.createProject("Mine");
+    vi.spyOn(fs, "exists").mockRejectedValueOnce(new Error("storage is locked"));
+    const writeFile = vi.spyOn(fs, "writeFile");
+    const dispatch = vi.fn<(action: unknown) => void>();
+    const selectFile = vi.fn<(path: string) => Promise<void>>(async () => {});
+
+    renderHook(() =>
+      useProjectInitialization({ pm, fs, dispatch, currentProject: null, selectFile }),
+    );
+
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({ type: "SET_LOADING", loading: false }),
+    );
+    expect(dispatch).toHaveBeenCalledWith({ type: "SET_INIT_ERROR", error: "storage is locked" });
+    expect(writeFile).not.toHaveBeenCalled();
+    expect(await pm.listProjects()).toEqual([own]);
   });
 
   // #1530: React StrictMode double-invokes effects in dev; the guard must keep

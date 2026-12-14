@@ -47,7 +47,8 @@ interface UseFileSelectionResult {
  *   (e.g. a freshly referenced path). A read failure on a file that *exists*
  *   does NOT fall back to an empty buffer — that buffer would be auto-saved
  *   over the real file on the next keystroke (#1536); the selection is aborted
- *   instead, leaving the current file intact. It reads the open file too: an
+ *   instead, leaving the current file intact, and so is one where the store
+ *   cannot say whether the file exists (#4091). It reads the open file too: an
  *   open file that was gone from disk and is created anew relies on that (#3626).
  * - `clickFile(path, openFilePath)` is the file tree's click, which must not
  *   read the open file back over an edit still being saved (#3626).
@@ -87,7 +88,8 @@ export function useFileSelection(
             // Distinguish "missing" (navigate to an empty buffer) from "exists but
             // the read transiently failed" — landing on an editable empty buffer in
             // the latter case lets the next keystroke clobber the real file (#1536).
-            const stillExists = await fs.exists(target).catch(() => false);
+            // A store that cannot say either way counts as the latter (#4091).
+            const stillExists = await fs.exists(target).catch(() => true);
             if (seq !== latestSelectionRef.current) return "superseded";
             if (stillExists) {
               // eslint-disable-next-line no-console

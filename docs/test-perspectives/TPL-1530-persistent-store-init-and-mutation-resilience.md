@@ -14,8 +14,10 @@ known_consumers:
 discovered_from:
   - issue: "#1530"
   - issue: "#1531"
+  - issue: "#4091"
   - root_cause_file: "packages/app/src/fs/project-manager.ts"
   - root_cause_file: "packages/app/src/hooks/useProjectInitialization.ts"
+  - root_cause_file: "packages/app/src/fs/opfs-provider.ts:exists"
 related_to:
   - TPL-168
 topic: app-ui
@@ -56,6 +58,7 @@ scope:
 
 - mutation を直列化キューにチェーンし、各 CRUD を `queue.run(() => readModifyWrite())` で順番に流す。rejection で後続が止まらないよう、チェーンは成否を握りつぶして繋ぐ。**同一パターンが複数 manager に出たら共有プリミティブに抽出する**（`packages/app/src/fs/serial-queue.ts` を `ProjectManager` と `SnapshotManager` で共用）。内側から呼ぶ helper（gc 等）はすでにロック内なので二重に enqueue しない（deadlock 回避）
 - `list()` は `if (!(await fs.exists(META_PATH))) return []` で not-found を先に弾き、それ以外の read/parse 失敗は throw させる
+- 有無の確かめ自体も fail-closed にする。`OpfsFileSystemProvider.exists` はすべての例外を `false` にしていたので、上の `list()` が一時的な失敗を「まだ無い」と読み、次の作成が索引を上書きしえた（#4091）。`false` は「無い」と分かった例外（`NotFoundError`、途中がファイルの `TypeMismatchError`）だけにし、残りは throw する。呼び出し側で例外を受け止めるときは「あるかもしれない」に倒す（`useFileSelection` は空の buffer を開かない）
 - bootstrap effect は `try { ... } catch (e) { dispatch(SET_INIT_ERROR) } finally { dispatch(SET_LOADING false) }`、かつ `const started = useRef(false)` で二重実行をガード
 - TPL-168（trust boundary）と地続き: **外部・永続の境界はどちらも「未検証/不確実な入力」として扱い、fail-closed にする**
 
@@ -66,6 +69,8 @@ scope:
 ## 関連テスト
 
 - `packages/app/src/components/first-run/tour-progress.test.ts` / `tour-project.test.ts`（ツアーの記録: 未知のガイド・prototype のキー・範囲外のステップ・#3600 より前の形式、storage が例外を投げても起動を止めない）
+- `packages/app/src/fs/opfs-provider.test.ts`（`exists` がストアの失敗を throw する / 一度だけ失敗する OPFS でプロジェクトの索引が残る）
+- `packages/e2e/tests/at-0004-project-management-opfs.spec.ts`（`a failed look at the project index shows the error and keeps the projects`: 起動時の失敗がエラー画面になり、索引に書き込まない）
 - `packages/app/src/fs/project-manager.test.ts`（corrupt metadata → throw / 並行 create で lost update しない）
 - `packages/app/src/hooks/useProjectInitialization.test.ts`（bootstrap throw → SET_INIT_ERROR + loading 解除 / StrictMode 二重実行で seed 一回）
 - `packages/app/src/fs/serial-queue.test.ts`（直列実行・rejection 非伝播の単体テスト）
