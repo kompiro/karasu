@@ -4858,6 +4858,18 @@ facet pii {
       });
     });
 
+    it.each(orders(`import { Api } from "./api.krs"\n`, `import { Api } from "./other.krs"\n`))(
+      "two definitions of one service that two systems use are not silent, %s",
+      async (_n, index) => {
+        const { codes } = await project({
+          "index.krs": `${index}system S {\n  client W {}\n  W -> Api\n}\nsystem T {\n  client V {}\n  V -> Api\n}\n`,
+          "api.krs": definition,
+          "other.krs": `service Api {\n  domain Pay {}\n}\n`,
+        });
+        expect(codes).toEqual(["node-id-multiple-locations"]);
+      },
+    );
+
     it("two services with content stay two when one definition replaces both (#4044)", async () => {
       const { krsFile, codes } = await project({
         "index.krs": `import { Api } from "./api.krs"\nsystem Legacy {\n  service Api @deprecated { domain A {} }\n}\nsystem Next {\n  service Api @migration_target { domain B {} }\n}\n`,

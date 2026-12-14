@@ -381,6 +381,9 @@ export class BlockOwnership {
    * The same for two blocks that are one declaration a merge put at two places,
    * each with a copy of its own. Two systems that each declare the service
    * themselves are two declarations, also where one definition completes both.
+   * So are two whose content a second definition replaced: the warning is the only
+   * sign of that until #4044.
+   *
    * Nothing here may depend on what arrived first: the order of two imports does
    * not decide whether there is a warning.
    *
@@ -388,10 +391,8 @@ export class BlockOwnership {
    */
   declarationKey(node: KrsNode): unknown {
     const [body, naming] = [this.bodyOf(node), this.namingOf(node)];
-    if (naming?.inSystem || (!body && !naming)) return node;
-    if (!body) return this.standingKey(this.standings.get(node));
-    const replaced = this.replaced.get(node);
-    return `${this.numberOf(body)},${replaced ? this.numberOf(replaced) : ""}`;
+    if (naming?.inSystem || this.replaced.has(node) || (!body && !naming)) return node;
+    return body ? this.numberOf(body) : this.standingKey(this.standings.get(node));
   }
 
   /** Very many copies can have one set. Asked once nothing more is added to it. */
