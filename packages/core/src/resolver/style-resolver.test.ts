@@ -2049,3 +2049,21 @@ describe("edgeStyleKey (#3481)", () => {
     expect(result.edges.get(edgeStyleKey("a", "b->c", undefined))!.color).not.toBe("#00FF00");
   });
 });
+
+describe("the default edge style (#4095)", () => {
+  const defaultColor = (css: string) =>
+    resolveStyles([], [StyleParser.parse(css).value]).defaultEdgeStyle.color;
+
+  it("comes from a bare `edge` rule", () => {
+    expect(defaultColor("edge { color: #111111; }")).toBe("#111111");
+  });
+
+  it.each(["edge#main", "edge#A->B", "edge[from=A]", "edge[to=B]", "edge[facets=pii]"])(
+    "takes nothing from `%s`, which names some edges only",
+    (selector) => {
+      expect(defaultColor(`edge { color: #111111; } ${selector} { color: #ff0000; }`)).toBe(
+        "#111111",
+      );
+    },
+  );
+});

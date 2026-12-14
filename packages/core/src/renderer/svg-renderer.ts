@@ -3,7 +3,7 @@ import type { ViewSlice } from "../view/view-slice.js";
 import { layout } from "./layout.js";
 import { CATEGORY_STUB_TAG } from "./category-collapse.js";
 import type { DisplayMode, LayoutNode, LayoutResult, Rect } from "./layout-types.js";
-import { renderArrowMarker } from "./edge-routing.js";
+import { arrowMarkerId, renderArrowMarker } from "./edge-routing.js";
 import { edgeLineKeyOf } from "./edge-line-key.js";
 import { containerStyleOf, renderBandFrame, renderContainer } from "./container-frame.js";
 import { buildLegendFooter, el, escapeXml } from "./svg-builder.js";
@@ -225,12 +225,11 @@ export function renderFromLayout(
   for (const [, style] of styles.edges) {
     edgeColors.add(style.color);
   }
-  let markerIdx = 0;
   const colorToMarkerId = new Map<string, string>();
   colorToMarkerId.set(defaultEdgeColor, "arrow-default");
   for (const color of edgeColors) {
     if (!colorToMarkerId.has(color)) {
-      const id = `arrow-${markerIdx++}`;
+      const id = arrowMarkerId(color);
       defParts.push(renderArrowMarker(id, color));
       colorToMarkerId.set(color, id);
     }

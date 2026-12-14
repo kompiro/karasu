@@ -134,32 +134,89 @@ describe("compare mode with two `system` blocks of one id", () => {
 });
 
 describe("a file of all views", () => {
-  // `X -> Y` is one edge between two services, and another between two domains of Api.
-  const source = `facet inner {}
+  /**
+   * Each edge as `from>to`, the colour of its line and that of its arrow head. An
+   * id counts for the whole document, and a browser takes its first definition.
+   */
+  const colours = (svg: string) => {
+    const heads = new Map<string, string>();
+    for (const [, id, fill] of svg.matchAll(/<marker id="([^"]+)"[^]*?fill="([^"]+)"/g)) {
+      if (!heads.has(id)) heads.set(id, fill);
+    }
+    return svg
+      .split(/(?=<g [^>]*data-edge-from=)/)
+      .slice(1)
+      .map((group) => {
+        const ends = /data-edge-from="([^"]+)" data-edge-to="([^"]+)"/.exec(group)?.slice(1, 3);
+        const [, line, head] = / stroke="(#[^"]+)"[^>]* marker-end="url\(#([^)]+)\)"/.exec(group)!;
+        return `${ends?.join(">")} ${line} ${heads.get(head)}`;
+      });
+  };
+
+  const shop = `facet inner {}
   system Shop {
     service Api { domain X { X -> Y { facets inner } } domain Y {} }
     service X {} service Y {}
     X -> Y
   }`;
-  const style = "edge { color: #111111; } edge[facets=inner] { color: #ff0000; }";
-
-  const colours = (svg: string) =>
-    svg
-      .split(/(?=<g [^>]*data-edge-from=)/)
-      .slice(1)
-      .map((group) => {
-        const ends = /data-edge-from="([^"]+)" data-edge-to="([^"]+)"/.exec(group)?.slice(1, 3);
-        return `${ends?.join(">")} ${/ stroke="(#[0-9a-f]+)"/.exec(group)?.[1]}`;
-      });
+  const shopPages = [[], ["Shop", "Api"]];
+  // Only the page of the database draws a relation of the store, in a colour of its own.
+  const store = `system Shop {
+    service Ordering {
+      domain Orders { Orders -> Billing }
+      domain Book {
+        entity Order { table Db.orders }
+        entity Line { table Db.lines  Line -> Order }
+      }
+    }
+    service Payments { domain Billing {} }
+    database Db { table orders {} table lines {} }
+  }`;
 
   it.each([
-    ["buildAllViewsSvg", buildAllViewsSvg],
-    ["buildAllLayersSvg", buildAllLayersSvg],
-  ])("gives each page the colours it has alone (%s)", (_, build) => {
-    const alone = [[], ["Shop", "Api"]].flatMap((viewPath) =>
+    [
+      "two edges between the same ids on two pages (#3655)",
+      shop,
+      "edge { color: #111111; } edge[facets=inner] { color: #ff0000; }",
+      shopPages,
+      ["X>Y #111111 #111111", "X>Y #ff0000 #ff0000"],
+    ],
+    [
+      "a rule for one edge by its ends (#4097)",
+      shop.replace("X -> Y\n  }", "X -> Y\n X -> Api\n  }"),
+      "edge { color: #111111; } edge#X->Api { color: #ff0000; }",
+      shopPages,
+      ["X>Y #111111 #111111", "X>Api #ff0000 #ff0000", "X>Y #111111 #111111"],
+    ],
+    [
+      "a rule for one edge by the id of its author (#4097)",
+      shop.replace("X -> Y\n  }", "X -> Y #asks\n  }"),
+      "edge { color: #111111; } edge#asks { color: #ff0000; }",
+      shopPages,
+      ["X>Y #ff0000 #ff0000", "X>Y #111111 #111111"],
+    ],
+    [
+      "a page with a colour that the root does not draw",
+      store,
+      "",
+      [[], ["Shop", "Ordering"], ["Shop", "Payments"], ["Shop", "Db"]],
+      [
+        "Ordering>Payments #F59E0B #F59E0B",
+        "Orders>Billing #94A3B8 #94A3B8",
+        "Orders>Billing #94A3B8 #94A3B8",
+        "lines>orders #38BDF8 #38BDF8",
+      ],
+    ],
+  ])("gives each page the colours it has alone: %s", (_, source, style, pages, expected) => {
+    const alone = pages.flatMap((viewPath) =>
       colours(compile(source, { diagramType: "system", styleSource: style, viewPath }).svg),
     );
-    expect(alone).toEqual(["X>Y #111111", "X>Y #ff0000"]);
-    expect(colours(build(source, style).svg)).toEqual(alone);
+    expect(alone).toEqual(expected);
+    for (const build of [buildAllViewsSvg, buildAllLayersSvg]) {
+      const file = colours(build(source, style).svg);
+      expect(file.filter((edge) => alone.includes(edge))).toEqual(alone);
+      const offColour = file.filter((edge) => !/ (#\w+) \1$/.test(edge));
+      expect(offColour).toEqual([]);
+    }
   });
 });

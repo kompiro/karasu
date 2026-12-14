@@ -61,14 +61,18 @@ deploy prod {
 ${others}`;
 
 /**
- * The picture with each arrow head named by its colour: the heads are numbered
- * over every style an edge could take, so the numbers depend on the spelling.
+ * The picture with each arrow head named by its colour, read from the first
+ * definition of its id as a browser does. The definitions go: a head is defined
+ * for every style an edge could take, so their list depends on the spelling.
  */
 function picture(svg: string): string {
   const colours = new Map<string, string>();
   const body = svg.replace(
     /<marker id="([^"]+)"[^]*?fill="([^"]+)"[^]*?<\/marker>\n?/g,
-    (_, id, fill) => (colours.set(id, fill), ""),
+    (_, id, fill) => {
+      if (!colours.has(id)) colours.set(id, fill);
+      return "";
+    },
   );
   return body.replace(/url\(#([^)]+)\)/g, (_, id) => `url(${colours.get(id) ?? id})`);
 }

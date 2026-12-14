@@ -11,7 +11,7 @@ const STYLE = `
 domain { background-color: #123456; }
 edge[async] { color: #ff0000; }
 edge[facets=pii] { color: #00aa00; }
-edge#Orders->Billing { color: #0000aa; }
+edge#Orders-->Billing { color: #0000aa; }
 `;
 
 const SVG = { diagramType: "system", styleSource: STYLE } as const;

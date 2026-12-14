@@ -15,6 +15,7 @@ import { edgeStyleKey } from "../view/edge-key.js";
 import { hasShape } from "../shapes/shape-registry.js";
 // `hasShape` answers for the built-in icons only once they are registered (#2802).
 import "../shapes/builtin-icons.js";
+import { assignEdgeCanonicalIds } from "./canonical-id.js";
 import { withoutLosingBuiltinVariants } from "./variant-rules.js";
 import { NON_AUTHOR_SHEET_IDS } from "../builtins/non-author-sheets.js";
 import { flattenSheetsInCascadeOrder, mergeInCascadeOrder } from "../style/cascade.js";
@@ -397,9 +398,13 @@ function orgNodeSelectorMatches(node: OrgNodeDescriptor, sel: StyleSelector): bo
   return true;
 }
 
+/** Only a bare `edge` rule: one that names some edges says nothing about the others (#4095). */
 function resolveDefaultEdgeStyle(rules: StyleRule[]): ResolvedEdgeStyle {
   const matching = rules.filter(
-    (rule) => rule.selector.nodeType === "edge" && rule.selector.tags.length === 0,
+    ({ selector: { nodeType, tags, facets, edgeId, edgeFrom, edgeTo } }) =>
+      nodeType === "edge" &&
+      tags.length + facets.length === 0 &&
+      (edgeId ?? edgeFrom ?? edgeTo) === undefined,
   );
   return toResolvedEdgeStyle(mergeInCascadeOrder(matching));
 }
@@ -839,7 +844,12 @@ export function pageStyles(
   const rules = flattenSheetsInCascadeOrder(sheets);
   const stylesOf = (slice: ViewSpelledEdges): ResolvedStyles => {
     const edges = new Map(base.edges);
-    styleSliceEdges(edges, rules, viewSpelledEdges(slice));
+    // `edge#` rules match the id an edge has on this page (#4097). Pages share the
+    // edges of the model, so the ids go on copies. What the assignment reports is
+    // per view: the compile of that view reports it.
+    const childEdges = slice.childEdges.map((edge) => ({ ...edge }));
+    assignEdgeCanonicalIds(childEdges);
+    styleSliceEdges(edges, rules, viewSpelledEdges({ ...slice, childEdges }));
     return { ...base, edges };
   };
   return { warnings: base.warnings, stylesOf };

@@ -560,6 +560,15 @@ function fractionalLabelAnchor(
   };
 }
 
+/**
+ * The id of the arrow head in `color`. It is made from the colour alone: a file of
+ * all pages is one document, where a browser takes the first definition of an id,
+ * so an id counted per page could give an arrow head the colour of another page.
+ */
+export function arrowMarkerId(color: string): string {
+  return `arrow-${color.replace(/[^A-Za-z0-9]/g, (c) => `_${c.charCodeAt(0).toString(16)}`)}`;
+}
+
 export function renderArrowMarker(id: string, color: string): string {
   return el(
     "marker",
