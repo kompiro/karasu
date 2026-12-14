@@ -105,18 +105,11 @@ export interface ViewSlice {
   ghostUserEdges: KrsEdge[];
   /** Root view only: all systems for parallel display. Empty at other levels. */
   systems: KrsNode[];
-  /** Root view only: edges with qualified targets (SystemId.ServiceId) between systems. */
-  crossSystemEdges: KrsEdge[];
   /**
-   * For each edge in {@link crossSystemEdges}, keyed by `edgeTargetKey`, the
-   * full path its target resolved to (#2577). The root canvas draws only a system's direct
-   * children, so the renderer anchors the edge on `path[1]` — for the
-   * two-segment `Sys.Svc` that is the same `Svc` the first-dot split used to
-   * produce, and for a deeper target it is the service that contains it.
-   * Resolving once here keeps the renderer from re-parsing the string with an
-   * arity assumption of its own.
+   * Edges that end in another system, or deeper than the children of their own:
+   * all of them on the root view, the second sort on the page of one system.
    */
-  crossSystemTargets: Map<string, NodeIdPath>;
+  crossSystemEdges: KrsEdge[];
   /** Service view only: external systems referenced via cross-system edges (outgoing). */
   ghostSystems: GhostSystem[];
   /** Service view only: the cross-system edges targeting ghost systems (outgoing). */
@@ -263,7 +256,6 @@ export function emptySlice(
     ghostUserEdges: [],
     systems: [],
     crossSystemEdges: [],
-    crossSystemTargets: new Map(),
     ghostSystems: [],
     ghostSystemEdges: [],
     callerGhostSystems: [],
@@ -293,8 +285,11 @@ export type ViewSpelledEdges = Pick<
  * Every caller of `resolveStyles` with a slice passes these as `extraEdges`.
  */
 export function viewSpelledEdges(slice: ViewSpelledEdges): KrsEdge[] {
-  // Ghost edges have no kind to tell two on one pair apart: the last one
-  // decides their style, as it does for the edges the model spells alike.
-  const ghosts = [...slice.ghostUserEdges, ...slice.ghostDomainEdges, ...slice.ghostEntityEdges];
-  return [...slice.childEdges, ...slice.crossSystemEdges, ...ghosts.reverse()];
+  return [
+    ...slice.childEdges,
+    ...slice.crossSystemEdges,
+    ...slice.ghostUserEdges,
+    ...slice.ghostDomainEdges,
+    ...slice.ghostEntityEdges,
+  ];
 }

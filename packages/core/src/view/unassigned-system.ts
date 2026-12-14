@@ -48,8 +48,8 @@ export function synthesizeUnassignedSystem(krsFile: KrsFile): SystemNode | null 
  * it in, however the walk that produced the path reached it (#2933). A path
  * under a real system is returned unchanged.
  */
-export function withoutUnassignedSegment(path: readonly string[]): readonly string[] {
-  return path[0] === UNASSIGNED_SYSTEM_ID ? path.slice(1) : path;
+export function withoutUnassignedSegment<P extends readonly string[]>(path: P): P {
+  return path[0] === UNASSIGNED_SYSTEM_ID ? (path.slice(1) as unknown as P) : path;
 }
 
 /**

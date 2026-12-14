@@ -87,6 +87,13 @@ scope:
       書き直す（丸ごとの path を id に、重なる id をゴーストのキーに）と、綴りをキーにした後段の表引きが
       外れて既定の見た目に落ちる（#3655 のレビュー）
 
+## 既知の対処パターン
+
+- **参照先のノードは、モデルを組み立てたところで 1 度だけ決め、エッジに書き込む**。`settleEdgeTargets`
+  （`packages/core/src/resolver/edge-target.ts`）が `KrsEdge.target` に書き、ビュー・診断・循環の検出・import の
+  マージはそれを読む。読む側がそれぞれ綴りから解決し直していた間は、読む側ごとに綴りの扱いが抜け、
+  配置図のエッジ・`handles` の診断・循環の検出が bare id でしか働かなかった（#3655、#4054）
+
 ## 関連テスト
 
 - `packages/core/src/resolver/edge-endpoint.test.ts` — 到達できる形の解決と描画、
@@ -98,6 +105,9 @@ scope:
   qualified endpoint を持ち、それが解決することも見る
 - `packages/core/src/view/edge-target-render-or-warn.test.ts` — 宣言するブロック × 参照先の綴りの総当たりで、
   bare と qualified の同じ参照先が同じ規則で判定されることを確かめる（#3655、#4038）
+- `packages/core/src/compile/edge-spelling.test.ts` — 1 つのモデルの全エッジを bare と丸ごとの path で書き、各ビュー・
+  まとめ出力・配置図・draw.io・比較モード・警告が一致することを確かめる。同じ組を同じ種別で結ぶエッジが
+  2 本あるときのスタイルも含む（#3655）
 - `packages/core/src/compile/whole-path-edge-style.test.ts` — 綴りの違う同じエッジの SVG が、各ビューで一致することを確かめる。
   見るビューは表に挙げたものだけなので、エッジを書き直すビューを足したら行を足す
 

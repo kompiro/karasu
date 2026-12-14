@@ -612,9 +612,9 @@ const NOT_A_DERIVATION: Record<string, string> = {
   drawnEdgeKey: "a map key for an edge; no output edge",
   isAnchoredAt: "a predicate",
   withTarget: "re-targets one authored edge to the node it names; every field but the path is kept",
-  namesPath: "a predicate",
-  joinsPeers: "a predicate",
-  onCanvas: "withTarget for a whole path to a peer; every other edge is the same object",
+  canvasSpelling: "withTarget for an authored edge to a peer; the edge as it is for any other",
+  derivedEdge: "the edge its caller derives, without the node the model edge was settled on",
+  peerEdge: "withTarget for an authored edge between two peers; nothing for any other edge",
   collectAnchoredPeerEdges:
     "returns the authored edges whose endpoints are peers; one that spells its target as a path " +
     "comes back through withTarget, the rest as the same objects",
@@ -643,7 +643,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
     "kept `kind` reaches no style rule. Once the deploy " +
     "view styles ghost edges by `kind` or tags, this needs a row and a dedupe key with `kind`",
   // derived-edges.ts
-  domainTargetResolver: "resolves a domain edge's target to its domain and owning service",
+  domainsByPath: "a lookup from a path to a domain and its owning service",
   deriveCanvasEdges:
     "composes deriveInfraEdges, deriveImplicitServiceEdges and deriveDeliversEdges (each a row) with authored edges; sets no attribute itself",
   // edge-key.ts

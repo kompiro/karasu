@@ -2108,7 +2108,7 @@ importer が吸収するもの:
   - **別々の宣言**: `duplicate-node-in-system` エラーになり、先のものが残る。`database` / `queue` / `storage` は、エラーにせず合わせる（S4.5）
   - 両者の子も、どの深さでも同じ規則で合わせる。system の直下より深い所の衝突は、衝突した子に `duplicate-node-id-parent` エラーが出る。その兄弟は合わさる
   - まだ対象外: 別の宣言が既にある child を名指しで import すると（`import { A }`、`import { S.A }`）、診断なしで捨てられ、kind が違えば隣に並ぶ（#4044）。中身の無い `service` も、トップレベルを含めてまだ 1 つの宣言に数える。それを補完する定義が届くと、path import が足していた部分は捨てられる（#4045）
-- **edges**: union。完全に同一な edge（`from` / `to` / kind / label すべて一致）のみ dedup、それ以外は両方残る。
+- **edges**: union。完全に同一な edge（`from` / `to` / kind / label すべて一致）のみ dedup、それ以外は両方残る。`to` は edge が指すノードで比べるので、あるファイルの `A -> B` と別のファイルの `A -> S.B` は同一である。
 
 これが 1 つの大きな `system` を複数ファイルに分割する canonical な方法。App / CLI で「今開いているファイル」が自然と top-level system メタデータの source of truth になる。
 

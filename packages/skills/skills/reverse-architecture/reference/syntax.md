@@ -2245,7 +2245,7 @@ When the same `system` id appears in more than one file (the importer's own file
   - **Two declarations**: a `duplicate-node-in-system` error, and the first one stays. A `database` / `queue` / `storage` merges instead (S4.5).
   - The children of the two meet by the same rule, at every depth. Below the system's direct children a collision is a `duplicate-node-id-parent` error on the child that collides; its siblings are still merged.
   - Not covered yet: a named import (`import { A }`, `import { S.A }`) of a child another declaration already holds leaves it out without a diagnostic, and one of a different kind lands beside it (#4044). A `service` without content still counts as a declaration, at the top level too, and the definition that completes it drops the parts a path import had added (#4045).
-- **Edges**: union. Exact duplicates (same `from`, `to`, kind, label) are deduplicated; otherwise both are kept.
+- **Edges**: union. Exact duplicates (same `from`, `to`, kind, label) are deduplicated; otherwise both are kept. `to` is the node the edge names, so `A -> B` in one file and `A -> S.B` in another are duplicates.
 
 This is the canonical way to split a large `system` into several files. The App / CLI's notion of "the current file" naturally becomes the source of truth for top-level system metadata.
 

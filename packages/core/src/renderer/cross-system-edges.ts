@@ -6,7 +6,6 @@
  * them here (#1884 for groups, #2646 for categories).
  */
 import type { KrsNode, KrsEdge } from "../types/ast.js";
-import { edgeTargetKey } from "../resolver/edge-endpoint.js";
 import { withChildAnchoredEdges } from "../view/anchored-edges.js";
 import type { ViewSlice } from "../view/view-slice.js";
 import { markParallelBundles } from "./edge-routing-bundles.js";
@@ -77,7 +76,7 @@ export function recordSystemFolds(
   // qualified target is filtered out of it. Taking the provenance from there
   // would leave #2646's collapsed-endpoint re-anchor with no source system.
   for (const e of withChildAnchoredEdges(sys)) {
-    if (e.to.includes(".")) remap.source.set(e, sys.id);
+    remap.source.set(e, sys.id);
   }
 }
 
@@ -87,7 +86,7 @@ export function recordSystemFolds(
  * `viewSlice.crossSystemEdges` order and already bundled per source system.
  */
 export function layoutCrossSystemEdges(
-  viewSlice: Pick<ViewSlice, "crossSystemEdges" | "crossSystemTargets">,
+  viewSlice: Pick<ViewSlice, "crossSystemEdges">,
   remap: CrossSystemRemap,
   allLayoutNodes: ReadonlyMap<string, LayoutNode>,
 ): LayoutEdge[] {
@@ -133,7 +132,7 @@ export function layoutCrossSystemEdges(
     // anchored on `path[1]` of the path view extraction resolved (#2577). For
     // the two-segment `Sys.Svc` that is the same id the first-dot split gave;
     // for a deeper target it is the service the target lives inside.
-    const targetPath = viewSlice.crossSystemTargets.get(edgeTargetKey(edge)) ?? edge.to.split(".");
+    const targetPath = edge.target ?? [edge.to];
     const toService = targetPath[1] ?? targetPath[0];
     // The target system is `targetPath[0]`, so the qualified key is on hand.
     const toServiceRemapped = remapCrossEndpoint(targetPath[0], toService);

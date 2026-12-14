@@ -202,7 +202,9 @@ edge[to=AuthService] { color: #F59E0B; } /* AuthService を呼ぶ全エッジ */
 `<id>` はノード id。usecase→resource 合成エッジ向けに **dot-notation の端点**
 （例: `edge[to=OrderDB.OrderTable]`）も使える。base 形式
 `edge#PlaceOrder->OrderDB.OrderTable` と同じ規則で、id はアクティブビュー上の
-エッジの `from` / `to` 端点と比較される。
+エッジの `from` / `to` 端点と比較される。両端が並んで描かれるエッジでは、
+モデルが丸ごとの path を書いていても、端点はノード自身の id である。`Shop` の中の
+`Ordering -> Shop.Billing` は `edge[to=Billing]` と `edge#Ordering->Billing` に一致する。
 
 どちらも詳細度は **11**（`edge` 種別 1 + 端点述語 10）で `edge[<tag>]` と同格。
 タグと併用でき、1 本のエッジが `from=` と `to=` の両ルールに同時に一致しうる:

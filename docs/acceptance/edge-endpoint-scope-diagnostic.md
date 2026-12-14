@@ -86,13 +86,25 @@ type: product
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › a domain edge spelled as a whole path (#4038) ／ `packages/core/src/compile/whole-path-edge-style.test.ts` › a domain edge is drawn alike as a bare id and as a whole path
 
-- [x] AT-R: サービスの中まで指す path（`Api -> Shop.Web.Catalog`）が、system のビューでそのサービスのカードへのエッジとして描画され、同じカードに着くほかのエッジとスタイルや比較の状態が混ざらない
+- [x] AT-R: サービスの中まで指す path（`Api -> Shop.Web.Catalog`）が、root のビューと、その system のページの両方で、そのサービスのカードへのエッジとして描画され、同じカードに着くほかのエッジとスタイルや比較の状態が混ざらない
 
   > ✅ Automated — `packages/core/src/compile/deep-path-edge.test.ts` › a path into a service, on the system's view
 
 - [x] AT-S: ドットを含む引用符つきの区切りのある path（`Shop."a.b".Core`）が、ドットのない id と同じように描画され、診断が出ない
 
   > ✅ Automated — `packages/core/src/compile/quoted-segment-edge.test.ts` › a path with a quoted segment that holds a dot
+
+- [x] AT-T: 同じエッジを bare id で書いても丸ごとの path で書いても、system のビュー・配置図・まとめ出力・draw.io・比較モード・警告が一致する。同じ 2 つのカードを同じ種別のエッジが 2 本結ぶときも、スタイルが外れない
+
+  > ✅ Automated — `packages/core/src/compile/edge-spelling.test.ts` › an edge is the same as a bare id and as a whole path
+
+- [x] AT-U: あるファイルの `A -> B` と別のファイルの `A -> Shop.B` が、import のあと 1 本のエッジになる。名前を指定した import は、その子を指すエッジを、描けない綴りでも運んで診断に出す
+
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › is one edge when one file writes … and another … (#3655) ／ brings an edge that names the child as …, which no view draws, to be reported (#3655)
+
+- [x] AT-V: draw.io の 1 ページで、同じ 2 つのカードを結ぶエッジがそれぞれ別のセル id を持つ
+
+  > ✅ Automated — `packages/core/src/exporter/drawio/drawio-exporter.test.ts` › gives each of several edges between two cards a cell id, keeping the first one's
 
 ### AC-5: 診断の文面が図と一致する（#4036）
 

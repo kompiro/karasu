@@ -27,8 +27,8 @@ edge[facets=pii] { color: #00aa00; }
 edge#Api->Web { color: #0000aa; }
 `;
 
-const compileRoot = (source: string) => {
-  const result = compile(source, { diagramType: "system", styleSource: STYLE });
+const compileRoot = (source: string, viewPath: string[] = []) => {
+  const result = compile(source, { diagramType: "system", styleSource: STYLE, viewPath });
   if (result.diagramType !== "system") throw new Error("not a system diagram");
   return result;
 };
@@ -67,6 +67,16 @@ describe("a path into a service, on the system's view", () => {
   it("is drawn beside another path into the same service", () => {
     const { svg } = compileRoot(model(`${DEEP}\n  Api -> Shop.Web.Items "items"`));
     expect(Object.keys(edgesOf(svg)).sort()).toEqual(["deep", "derived", "items"]);
+  });
+
+  it.each([
+    ["the only system", ""],
+    ["one of several systems", OTHER_SYSTEM],
+  ])("is drawn on the page of %s too", (_, others) => {
+    const source = model(`${DEEP}\n  Api -> Web "plain"`, others);
+    const drawn = edgesOf(compileRoot(source, ["Shop"]).svg);
+    expect(drawn.deep).toMatchObject({ stroke: "#00aa00", to: "Web" });
+    expect(drawn.plain).toMatchObject({ stroke: "#0000aa", to: "Web" });
   });
 
   it("gets its own draw.io cell", () => {

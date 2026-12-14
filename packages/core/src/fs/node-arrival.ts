@@ -2,7 +2,7 @@ import type { Diagnostic, InfraKind, KrsFile, KrsNode, SystemNode } from "../typ
 import { INFRA_KIND_SET } from "../types/ast.js";
 import { BlockOwnership, isBodiless } from "./block-ownership.js";
 import { INFRA_UNION_FIELDS, type InfraUnionField, unionFacets } from "./infra-merge.js";
-import { isSameEdge, topLevelHomes, touchesChild } from "./merge-identity.js";
+import { comesWithChild, isSameEdge, topLevelHomes, touchesChild } from "./merge-identity.js";
 import type { PropertyReconciler } from "./property-reconcile.js";
 import { TopLevelIndex } from "./top-level-index.js";
 
@@ -134,7 +134,7 @@ export class NodeArrival {
     const target = this.blocks.writable(owner, owner.systems, held);
     this.landNamedChild(owner, target, node);
     for (const edge of sourceSystem.edges) {
-      if (!touchesChild(edge, sourceSystem, node.id)) continue;
+      if (!comesWithChild(edge, sourceSystem, node.id)) continue;
       if (!target.edges.some((e) => isSameEdge(e, edge))) target.edges.push(edge);
     }
   }

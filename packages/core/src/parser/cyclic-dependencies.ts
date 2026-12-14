@@ -1,4 +1,5 @@
-import type { KrsEdge, KrsFile, KrsNode } from "../types/ast.js";
+import type { KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
+import { childEnd } from "../resolver/edge-target.js";
 import type { Warning } from "../types/warnings.js";
 
 /**
@@ -28,7 +29,17 @@ export function findCyclicDependencies(
   const cyclicEdges = new Set<KrsEdge>();
   const warnings: Warning[] = [];
 
-  function detectInEdges(edges: KrsEdge[]): void {
+  /** `canvases` are the paths of the blocks whose children the edges connect. */
+  function detectInEdges(edges: KrsEdge[], ...canvases: NodeIdPath[]): void {
+    // A source is an id on one of those canvases, so a target there is one too,
+    // however it is spelled (#4054). Any other target closes no cycle.
+    const toOf = (edge: KrsEdge): string => {
+      for (const canvas of canvases) {
+        const id = childEnd(edge, canvas);
+        if (id !== undefined) return id;
+      }
+      return edge.to;
+    };
     const syncEdges = edges.filter((e) => e.kind === "sync");
     if (syncEdges.length === 0) return;
 
@@ -42,9 +53,9 @@ export function findCyclicDependencies(
       adj.get(edge.from)!.push(edge);
       let byTo = parallel.get(edge.from);
       if (!byTo) parallel.set(edge.from, (byTo = new Map()));
-      const same = byTo.get(edge.to);
+      const same = byTo.get(toOf(edge));
       if (same) same.push(edge);
-      else byTo.set(edge.to, [edge]);
+      else byTo.set(toOf(edge), [edge]);
     }
 
     const WHITE = 0,
@@ -102,7 +113,7 @@ export function findCyclicDependencies(
         }
         const edge = out[frame.next++];
         const node = frame.node;
-        const neighbor = edge.to;
+        const neighbor = toOf(edge);
 
         // Self-reference
         if (neighbor === node) {
@@ -151,7 +162,7 @@ export function findCyclicDependencies(
     const nodes = new Set<string>();
     for (const edge of syncEdges) {
       nodes.add(edge.from);
-      nodes.add(edge.to);
+      nodes.add(toOf(edge));
     }
 
     for (const node of nodes) {
@@ -161,16 +172,17 @@ export function findCyclicDependencies(
     }
   }
 
-  function walkNodes(nodes: KrsNode[]): void {
+  function walkNodes(nodes: KrsNode[], parent: NodeIdPath): void {
     for (const node of nodes) {
-      if (node.kind !== "entity") detectInEdges(node.edges);
-      walkNodes(node.children);
+      const path = [...parent, node.id];
+      if (node.kind !== "entity") detectInEdges(node.edges, parent, path);
+      walkNodes(node.children, path);
     }
   }
 
   for (const system of file.systems) {
-    detectInEdges(system.edges);
-    walkNodes(system.children);
+    detectInEdges(system.edges, [system.id]);
+    walkNodes(system.children, [system.id]);
   }
 
   return { cyclicEdges, warnings };

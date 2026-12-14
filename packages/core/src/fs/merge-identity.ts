@@ -1,5 +1,7 @@
 import { nodePathIdentityKey } from "../parser/node-path.js";
-import type { KrsEdge, KrsFile, KrsNode } from "../types/ast.js";
+import { markCyclicEdges } from "../parser/cyclic-dependencies.js";
+import { settleEdgeTargets, targetReadings } from "../resolver/edge-target.js";
+import type { KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
 
 /**
  * Whether two edges are the same edge for the cross-file union.
@@ -31,6 +33,53 @@ export function touchesChild(edge: KrsEdge, system: KrsNode, id: string): boolea
   if (edge.from === id) return true;
   if (edge.toPath === undefined) return edge.to === id;
   return edge.toPath[0] === system.id && edge.toPath[1] === id;
+}
+
+/**
+ * Whether a named import of the child `id` brings this edge of `system`, the
+ * model it was declared in. The end is the node the edge was settled on. An edge
+ * no view draws there comes when one of its readings starts at the child, so the
+ * importing file reports it instead of losing it (#3655).
+ */
+export function comesWithChild(edge: KrsEdge, system: KrsNode, id: string): boolean {
+  const startsAtChild = (path: NodeIdPath) => path[0] === system.id && path[1] === id;
+  if (touchesChild(edge, system, id)) return true;
+  if (edge.target) return startsAtChild(edge.target);
+  return targetReadings(edge).some((ref) => ref[0] === id || startsAtChild(ref));
+}
+
+/**
+ * Re-derives what the per-file parse wrote on the edges. The merged edges are the
+ * per-file edge objects, so each pass clears what it finds before it writes and
+ * leaves no stale per-file verdict (#2791).
+ */
+export function settleMergedEdges(file: KrsFile): void {
+  settleEdgeTargets(file);
+  dropRespelledEdges(file);
+  markCyclicEdges(file);
+}
+
+/**
+ * Drops an edge another file brought to a block that holds it in a different
+ * spelling: `A -> B` and `A -> S.B` are one edge, and only the merged model
+ * knows it. The rest of {@link isSameEdge} is compared as it is there, and the
+ * block's own lines stay as written, however alike. Runs on settled edges.
+ */
+function dropRespelledEdges(file: KrsFile): void {
+  const walk = (node: KrsNode): void => {
+    const seen = new Set<string>();
+    const kept = node.edges.filter((edge) => {
+      if (!edge.target) return true;
+      const key = JSON.stringify([edge.from, edge.target, edge.kind, edge.label ?? null]);
+      const repeats = seen.has(key);
+      seen.add(key);
+      return !repeats || edge.loc.file === node.loc.file;
+    });
+    // A new list: the model of an imported file may hold the old one (TPL-3847).
+    if (kept.length < node.edges.length) node.edges = kept;
+    node.children.forEach(walk);
+  };
+  for (const roots of topLevelHomes(file).values()) roots.forEach(walk);
 }
 
 /** Appends a resolved style path unless the merged model already holds it. */

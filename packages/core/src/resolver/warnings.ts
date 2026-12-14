@@ -23,17 +23,16 @@ import {
   detectDuplicateClientResourceIds,
 } from "./client-warnings.js";
 import { facetWalkRoots } from "../renderer/facet-overlay.js";
+import { canvasSpelling } from "../view/anchored-edges.js";
 import { edgeBaseId } from "./canonical-id.js";
 import {
-  asDeclaredId,
   buildEdgeEndpointIndex,
-  drawsEdgeTarget,
   edgeEndpointRef,
-  edgeTargetRef,
   edgeScopeFix,
   resolveEdgeEndpoint,
   type EdgeEndpointIndex,
 } from "./edge-endpoint.js";
+import { childEnd, readEdgeTarget, targetReadings } from "./edge-target.js";
 import { buildEntityResolver } from "./resource-entity.js";
 import { physicalTargetsOf } from "../spec/infra-index.js";
 import { REFERENCE_DATA, LOGICAL_CONTAINMENT } from "../builtins/reference-data.js";
@@ -72,7 +71,7 @@ export function analyze(file: KrsFile, sheets: StyleSheet[], systemSheetCount = 
   warnings.push(...detectMissingProperties(file));
   warnings.push(...detectUnresolvedRealizes(file));
   warnings.push(...detectInvalidOwns(file));
-  warnings.push(...detectImplicitExternalRefs(file, edgeScopeIndexOnce));
+  warnings.push(...detectImplicitExternalRefs(file));
   warnings.push(...detectUnresolvedEdgeEndpoints(file, edgeScopeIndexOnce));
   warnings.push(...detectEdgeEndpointsNotAtScope(file, edgeScopeIndexOnce));
   warnings.push(...findCyclicDependencies(file).warnings);
@@ -447,7 +446,8 @@ function detectFacetsNotDeclared(file: KrsFile): Warning[] {
   const declared = new Set(file.facets.map((f) => f.id));
   const warnings: Warning[] = [];
 
-  const visit = (node: KrsNode): void => {
+  const visit = (node: KrsNode, ancestors: NodeIdPath): void => {
+    const path = [...ancestors, node.id];
     for (const facetId of node.facets ?? []) {
       if (declared.has(facetId)) continue;
       warnings.push({
@@ -466,14 +466,14 @@ function detectFacetsNotDeclared(file: KrsFile): Warning[] {
         if (declared.has(facetId)) continue;
         warnings.push({
           kind: "facet-not-declared",
-          params: { subject: edgeBaseId(edge), facetId },
+          params: { subject: edgeBaseId(canvasSpelling(edge, path)), facetId },
           loc: edge.loc,
         });
       }
     }
-    for (const child of node.children) visit(child);
+    for (const child of node.children) visit(child, path);
   };
-  for (const root of facetWalkRoots(file)) visit(root);
+  for (const root of facetWalkRoots(file)) visit(root, []);
 
   return warnings;
 }
@@ -991,7 +991,7 @@ function detectUnresolvedHandles(file: KrsFile): Warning[] {
         list = [];
         outgoingByFrom.set(edge.from, list);
       }
-      list.push(edge.to);
+      list.push(childEnd(edge, [system.id]) ?? edge.to);
     }
 
     // A `handles` ref is a node reference path (#2088), and the expose rule is
@@ -1404,7 +1404,7 @@ function detectInvalidOwns(file: KrsFile): Warning[] {
  * renders. One that resolves nowhere is `detectUnresolvedEdgeEndpoints`', and
  * one the scope cannot reach is `edge-endpoint-not-at-scope`'s.
  */
-function detectImplicitExternalRefs(file: KrsFile, scopeIndex: () => EdgeEndpointIndex): Warning[] {
+function detectImplicitExternalRefs(file: KrsFile): Warning[] {
   const warnings: Warning[] = [];
 
   for (const system of file.systems) {
@@ -1415,24 +1415,11 @@ function detectImplicitExternalRefs(file: KrsFile, scopeIndex: () => EdgeEndpoin
     );
 
     for (const edge of system.edges) {
-      if (!edge.to.includes(".")) continue;
-
-      const ref = edgeTargetRef(asDeclaredId(scopeIndex(), system, edge));
-      const systemId = ref[0];
-
+      const targetSystemId = edge.target?.[0];
+      if (targetSystemId === undefined || targetSystemId === system.id) continue;
       // Suppressed if the referenced system ID is explicitly declared as [external] in the source system
-      if (explicitExternalIds.has(systemId)) continue;
-
-      const resolution = resolveEdgeEndpoint(scopeIndex(), system, ref);
-      if (resolution.inScope.length === 0) continue;
-
-      // Read the target system off the *resolved* path rather than off the
-      // reference's first segment: an in-scope qualified endpoint is
-      // root-anchored, so the two agree, and reading the resolution keeps them
-      // agreeing if the anchoring rule is ever loosened.
-      const targetSystemId = resolution.inScope[0].path[0];
-      const referencedSystem = file.systems.find((s) => s.id === targetSystemId);
-      if (referencedSystem !== undefined && referencedSystem !== system) {
+      if (explicitExternalIds.has(targetSystemId)) continue;
+      if (file.systems.some((s) => s.id === targetSystemId)) {
         warnings.push({
           kind: "cross-system-ref-implicit-external",
           params: {
@@ -1490,9 +1477,14 @@ function detectUnresolvedEdgeEndpoints(
     for (const edge of edges) {
       for (const side of ["from", "to"] as const) {
         const endpoint = edge[side];
-        const path = side === "to" ? edge.toPath : undefined;
-        // A quoted id may hold a dot of its own, so a declared id comes first.
-        if (path === undefined && allIds.has(endpoint)) continue;
+        const refs = targetReadings(side === "to" ? edge : { to: endpoint });
+        const names = (ref: NodeIdPath) =>
+          ref.length === 1
+            ? allIds.has(ref[0])
+            : scopeIndex()
+                .declared.get(ref[ref.length - 1])
+                ?.some((c) => nodePathMatchesSuffix(ref, c.path));
+        if (refs.some(names)) continue;
         if (!endpoint.includes(".")) {
           warnings.push({
             kind: "unresolved-edge-endpoint",
@@ -1501,9 +1493,6 @@ function detectUnresolvedEdgeEndpoints(
           });
           continue;
         }
-        const ref = path ?? edgeEndpointRef(endpoint);
-        const candidates = scopeIndex().declared.get(ref[ref.length - 1]) ?? [];
-        if (candidates.some((c) => nodePathMatchesSuffix(ref, c.path))) continue;
         warnings.push({
           kind: "cross-system-ref-unresolved",
           params: { ref: endpoint },
@@ -1581,13 +1570,20 @@ function detectEdgeEndpointsNotAtScope(
   // resolution in `view-extract.ts` / `ghost-synthesis.ts` read one definition. The bare set is
   // unchanged; what the qualified branch below adds is a second condition of
   // its own, root-anchoring, which does not consult the container at all.
+  const readSource = (container: KrsNode, id: string) => {
+    const resolution = resolveEdgeEndpoint(scopeIndex(), container, edgeEndpointRef(id));
+    return { resolution, inReach: resolution.inScope.length > 0 };
+  };
   const check = (container: KrsNode): void => {
-    for (const written of container.edges) {
-      const edge = asDeclaredId(scopeIndex(), container, written);
+    for (const edge of container.edges) {
+      const scope = scopeIndex();
       for (const side of ["from", "to"] as const) {
         const endpointId = edge[side];
-        const ref = side === "to" ? edgeTargetRef(edge) : edgeEndpointRef(endpointId);
-        const resolution = resolveEdgeEndpoint(scopeIndex(), container, ref);
+        const { resolution, inReach } =
+          side === "to"
+            ? readEdgeTarget(scope, container, edge)
+            : readSource(container, endpointId);
+        const { ref } = resolution;
         if (resolution.ambiguous) {
           warnings.push({
             kind: "edge-target-ambiguous",
@@ -1606,12 +1602,7 @@ function detectEdgeEndpointsNotAtScope(
         // The source only has to stand at the scope; where the *target* lands
         // decides which canvas draws the edge, so it answers to the rule the
         // views follow rather than to the peer set alone (#4038).
-        const scope = scopeIndex();
-        const drawn =
-          side === "to"
-            ? resolution.matches.some((m) => drawsEdgeTarget(scope, container, edge, m))
-            : resolution.inScope.length > 0;
-        if (drawn) continue;
+        if (inReach) continue;
 
         // A bare source reads as the first node declared with that id
         // (ADR-2075). A target is described as the node the hint reaches, so

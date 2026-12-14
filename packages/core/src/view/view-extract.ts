@@ -1,16 +1,10 @@
-import type { KrsNode, NodeIdPath } from "../types/ast.js";
-import {
-  buildGhostEndpointResolver,
-  edgeTargetKey,
-  edgeTargetRef,
-  type GhostEndpointMatch,
-} from "../resolver/edge-endpoint.js";
+import type { KrsEdge, KrsNode, NodeIdPath } from "../types/ast.js";
+import { buildGhostEndpointResolver, type GhostEndpointMatch } from "../resolver/edge-endpoint.js";
+import { childEnd } from "../resolver/edge-target.js";
 import { buildEntityResolver, type EntityResolver } from "../resolver/resource-entity.js";
 import {
   collectAnchoredPeerEdges,
   containerCanvasEdges,
-  drawnEdgeKey,
-  namesPath,
   nodeId,
   withChildAnchoredEdges,
 } from "./anchored-edges.js";
@@ -30,6 +24,7 @@ import {
   collectPromotedChildren,
 } from "./resource-promotion.js";
 import { resolveContainerChain } from "./view-path.js";
+import { withoutUnassignedSegment } from "./unassigned-system.js";
 import { indexPhysicalTargets, type PhysicalTargetIndex } from "../spec/infra-index.js";
 // Re-exported so a caller building an extractor from a file imports both from here.
 export { physicalTargetsOf } from "../spec/infra-index.js";
@@ -133,12 +128,12 @@ function extractOrphanView(orphans: KrsNode[], path: ViewPath, ctx: ViewExtractC
     // one of them draws here (#2223) — the same treatment the `__unassigned__`
     // pseudo-system gives them on the SVG path. Collected first so an anchored
     // service edge suppresses the implicit one derived for the same pair.
-    const anchoredEdges = collectAnchoredPeerEdges(orphans, new Set());
+    const anchoredEdges = collectAnchoredPeerEdges(orphans, new Set(), []);
     const { edges: implicitServiceEdges, details: implicitEdgeDetails } =
       deriveImplicitServiceEdges(
         orphans.filter((c) => c.kind === "service"),
         new Set(anchoredEdges.map(edgeKey)),
-        undefined,
+        [],
       );
     const derivedEdges = deriveInfraEdges(orphans, entityResolver);
     const deliversEdges = deriveDeliversEdges(orphans);
@@ -162,12 +157,7 @@ function extractOrphanView(orphans: KrsNode[], path: ViewPath, ctx: ViewExtractC
     cursor = child;
   }
   const container = chain.pop()!;
-  const containerChildIds = new Set(container.children.map(nodeId));
-  const ownEdges = container.edges.filter(
-    (e) => containerChildIds.has(e.from) && containerChildIds.has(e.to),
-  );
-  const drawnKeys = new Set(ownEdges.map(drawnEdgeKey));
-  const edges = [...ownEdges, ...collectAnchoredPeerEdges(container.children, drawnKeys)];
+  const edges = containerCanvasEdges(container, [...path]);
   // Entities render only in the (separate) entity view — exclude them from the
   // domain / usecase drill-down so they neither appear as stray unstyled boxes
   // nor collide with an entity-resolved bare `resource` promoted below (which
@@ -185,6 +175,13 @@ function extractOrphanView(orphans: KrsNode[], path: ViewPath, ctx: ViewExtractC
     childEdges,
     ancestorChain: chain,
   };
+}
+
+/** The edges of `system` that end in another system, or deeper than its own children. */
+function edgesPastPeers(system: KrsNode): KrsEdge[] {
+  return withChildAnchoredEdges(system).filter(
+    (e) => e.target && e.target.length > 1 && childEnd(e, [system.id]) === undefined,
+  );
 }
 
 /**
@@ -266,16 +263,7 @@ function extractRootSystemView(
   // and lands somewhere in the model. The membership test used to be "the
   // first segment names a known system", which is the same question the ghost
   // resolver answers — asked once, at any depth (#2577).
-  const crossSystemTargets = new Map<string, NodeIdPath>();
-  const crossSystemEdges = systems.flatMap((sys) =>
-    withChildAnchoredEdges(sys).filter((e) => {
-      if (!namesPath(e, sys.children)) return false;
-      const match = ctx.ghostEndpoint(edgeTargetRef(e));
-      if (!match) return false;
-      crossSystemTargets.set(edgeTargetKey(e), match.path);
-      return true;
-    }),
-  );
+  const crossSystemEdges = systems.flatMap(edgesPastPeers);
 
   return {
     containerNode: system,
@@ -286,7 +274,6 @@ function extractRootSystemView(
     ghostUserEdges: [],
     systems,
     crossSystemEdges,
-    crossSystemTargets,
     ghostSystems: [],
     ghostSystemEdges: [],
     callerGhostSystems: [],
@@ -339,7 +326,10 @@ function extractSystemDrillDownView(
   // land on its leaves, unioned with the edges the `.krs` records there
   // (#2721, #2722).
   const childEdges = unionProjectedRelations(
-    containerCanvasEdges(containerNode, [...ancestorChain.map(nodeId), nodeId(containerNode)]),
+    containerCanvasEdges(
+      containerNode,
+      withoutUnassignedSegment([...ancestorChain, containerNode].map(nodeId)),
+    ),
     projectStoreRelations(containerNode, systems),
   );
 
@@ -380,8 +370,13 @@ function extractSystemDrillDownView(
     ghostUsers,
     ghostUserEdges,
     systems: [],
-    crossSystemEdges: [],
-    crossSystemTargets: new Map(),
+    // The page of a system draws what the root draws of it alone: a path into a
+    // service ends on that service's card (`canvasEdgesOf`). Edges that leave
+    // the system stay with the root, which has the other frame.
+    crossSystemEdges:
+      containerNode.kind === "system"
+        ? edgesPastPeers(containerNode).filter((e) => e.target?.[0] === containerNode.id)
+        : [],
     ghostSystems,
     ghostSystemEdges,
     callerGhostSystems,

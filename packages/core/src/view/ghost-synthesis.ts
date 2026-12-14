@@ -1,8 +1,9 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
 import { nodePathIdentityKey, nodePathKey } from "../parser/node-path.js";
-import { edgeTargetRef, type GhostEndpointMatch } from "../resolver/edge-endpoint.js";
-import { namesPath, nodeId, withChildAnchoredEdges, withTarget } from "./anchored-edges.js";
-import { domainTargetResolver } from "./derived-edges.js";
+import { type GhostEndpointMatch } from "../resolver/edge-endpoint.js";
+import { childEnd } from "../resolver/edge-target.js";
+import { nodeId, withChildAnchoredEdges, withTarget } from "./anchored-edges.js";
+import { domainsByPath } from "./derived-edges.js";
 import { withoutUnassignedSegment } from "./unassigned-system.js";
 import type { GhostDomain, GhostSystem } from "./view-slice.js";
 
@@ -16,7 +17,6 @@ function buildCallerGhostSystems(
   containerId: string,
   containerSystemId: string,
   allSystems: KrsNode[],
-  resolveGhost: (ref: NodeIdPath) => GhostEndpointMatch | undefined,
 ): { callerGhostSystems: GhostSystem[]; callerGhostSystemEdges: KrsEdge[] } {
   // Identity, not text (#3111): a dotted join let the domain `S.a.b` (`b` in
   // service `a`) answer for the container `"a.b"` and draw its caller there.
@@ -28,13 +28,7 @@ function buildCallerGhostSystems(
     if (sys.id === containerSystemId) continue;
     // Service-anchored edges count as callers too (#2223).
     for (const edge of withChildAnchoredEdges(sys)) {
-      if (!namesPath(edge, sys.children)) continue;
-      // Match on where the reference *resolves*, not on how it is spelled: a
-      // caller may now name this container by any suffix that reaches it
-      // (#2577). For `Sys.Child` the resolved path is that same string, so
-      // existing caller frames are unchanged.
-      const match = resolveGhost(edgeTargetRef(edge));
-      if (!match || nodePathIdentityKey(match.path) !== targetKey) continue;
+      if (!edge.target || nodePathIdentityKey(edge.target) !== targetKey) continue;
       const callerService = sys.children.find((c) => c.id === edge.from);
       if (!callerService) continue;
       const callerPath = [sys.id, callerService.id];
@@ -70,7 +64,7 @@ function buildGhostSystems(
 ): GhostSystem[] {
   const map = new Map<string, GhostSystem>();
   for (const edge of edges) {
-    const match = resolveGhost(edgeTargetRef(edge));
+    const match = edge.target && resolveGhost(edge.target);
     if (!match) continue;
     const sysId = match.system.id;
     if (!map.has(sysId)) {
@@ -103,8 +97,9 @@ function buildGhostDomains(
   container: KrsNode,
   system: KrsNode,
 ): { ghostDomains: GhostDomain[]; ghostDomainEdges: KrsEdge[] } {
+  const systemPath = withoutUnassignedSegment([system.id]);
   const services = system.children.filter((c) => c.kind === "service");
-  const targetOf = domainTargetResolver(services, system.id);
+  const targetOf = domainsByPath(services, systemPath);
   const domainsOf = (service: KrsNode) => service.children.filter((c) => c.kind === "domain");
   const localIds = new Set(domainsOf(container).map(nodeId));
 
@@ -122,7 +117,7 @@ function buildGhostDomains(
     ghosts.set(node, {
       node,
       key,
-      path: withoutUnassignedSegment([system.id, service.id, node.id]),
+      path: [...systemPath, service.id, node.id],
       parentServiceLabel: service.label ?? service.id,
       parentServiceId: service.id,
     });
@@ -133,7 +128,7 @@ function buildGhostDomains(
   // Outgoing: edges from this service's domains to domains in other services
   for (const domain of domainsOf(container)) {
     for (const edge of domain.edges) {
-      const target = targetOf(container, edge);
+      const target = targetOf(edge);
       if (!target || target.service === container) continue;
       ghostDomainEdges.push(withTarget(edge, keyOf(target.domain, target.service)));
     }
@@ -144,7 +139,7 @@ function buildGhostDomains(
     if (service === container) continue;
     for (const domain of domainsOf(service)) {
       for (const edge of domain.edges) {
-        const target = targetOf(service, edge);
+        const target = targetOf(edge);
         if (target?.service !== container) continue;
         const key = keyOf(domain, service);
         const into = withTarget(edge, target.domain.id);
@@ -196,7 +191,10 @@ export function synthesizeGhosts(
   const containerId = nodeId(containerNode);
   // Service-anchored edges behave as system-scope edges (#2223), so every
   // system-scope lookup below reads them too.
-  const systemScopeEdges = withChildAnchoredEdges(system);
+  const systemPath = withoutUnassignedSegment([system.id]);
+  const systemScopeEdges = withChildAnchoredEdges(system).map((e) =>
+    withTarget(e, childEnd(e, systemPath) ?? e.to),
+  );
   const users = system.children.filter((c) => c.kind === "user");
   const connectedEdges = systemScopeEdges.filter(
     (e) =>
@@ -216,14 +214,14 @@ export function synthesizeGhosts(
 
   // Ghost systems: edges from this service to qualified targets in other known systems
   const candidateEdges = systemScopeEdges.filter(
-    (e) => e.from === containerId && namesPath(e, system.children),
+    (e) => e.from === containerId && childEnd(e, systemPath) === undefined,
   );
   const ghostSystems = buildGhostSystems(candidateEdges, resolveGhost);
   // Only include edges that resolved to a known ghost system. Asking the
   // resolver again (rather than re-splitting the string) keeps this filter and
   // the frame it filters against on one definition of where a path lands.
   const ghostSystemEdges = candidateEdges.filter(
-    (e) => resolveGhost(edgeTargetRef(e)) !== undefined,
+    (e) => e.target && resolveGhost(e.target) !== undefined,
   );
 
   // Caller ghost systems: other systems that have edges pointing into this service
@@ -231,7 +229,6 @@ export function synthesizeGhosts(
     containerId,
     system.id,
     systems,
-    resolveGhost,
   );
 
   // Ghost domains: cross-service domain edges (both outgoing and incoming)

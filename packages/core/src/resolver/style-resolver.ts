@@ -1,7 +1,15 @@
-import type { KrsNode, KrsEdge, DeployNode, OrganizationBlock, TeamNode } from "../types/ast.js";
+import type {
+  KrsNode,
+  KrsEdge,
+  DeployNode,
+  NodeIdPath,
+  OrganizationBlock,
+  TeamNode,
+} from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
-import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
+import { UNASSIGNED_SYSTEM_ID, withoutUnassignedSegment } from "../view/unassigned-system.js";
+import { canvasSpelling } from "../view/anchored-edges.js";
 import { edgeStyleKey } from "../view/edge-key.js";
 import { hasShape } from "../shapes/shape-registry.js";
 // `hasShape` answers for the built-in icons only once they are registered (#2802).
@@ -225,7 +233,7 @@ export function resolveStyles(
 
   for (const system of systems) {
     processNodes([system], [], []);
-    for (const edge of collectEdges(system)) {
+    for (const edge of collectEdges(system, withoutUnassignedSegment([system.id]))) {
       const style = resolveEdgeStyle(edge, allRules, cyclicTag);
       // Kind-qualified key (preferred by the renderer) so parallel sync/async
       // edges keep distinct styles; bare key as a fallback for synthetic edges.
@@ -248,7 +256,7 @@ export function resolveStyles(
     if (Object.keys(hints).length > 0) layoutHints.set(id, hints);
   }
 
-  if (extraEdges) addMissingEdgeStyles(edgeStyles, allRules, extraEdges, cyclicTag);
+  if (extraEdges) styleSliceEdges(edgeStyles, allRules, extraEdges, cyclicTag);
 
   if (deployNodes) {
     for (const unit of deployNodes) {
@@ -515,10 +523,11 @@ function toResolvedFrameStyle(props: Record<string, string>): ResolvedFrameStyle
   return style;
 }
 
-function collectEdges(node: KrsNode): KrsEdge[] {
-  const edges: KrsEdge[] = [...node.edges];
+/** Every edge declared under `node`, the block at `path`, spelled as it is drawn (#3655). */
+function collectEdges(node: KrsNode, path: NodeIdPath): KrsEdge[] {
+  const edges = node.edges.map((edge) => canvasSpelling(edge, path));
   for (const child of node.children) {
-    edges.push(...collectEdges(child));
+    edges.push(...collectEdges(child, [...path, child.id]));
   }
   return edges;
 }
@@ -785,24 +794,25 @@ export function nodeStyleKey(id: string, annotations: readonly string[] | undefi
 }
 
 /**
- * Style edges that are not in the model — the ones a view derives at
- * extraction time (implicit service edges, entity relations projected onto a
- * store canvas) — without disturbing an authored edge's entry: only a key the
- * map lacks is added, so a `.krs` edge on the same pair keeps its own style.
+ * Style the edges of a view slice. An edge the model wrote gets its entry under
+ * the spelling the view gave its end, so `A -> S.B` is styled like `A -> B`
+ * (#3655); where several share an entry the last one decides. An edge a view
+ * derives (implicit service edges, entity relations projected onto a store
+ * canvas) only takes an entry the map lacks, so an authored edge on the same
+ * pair keeps its own style.
  */
-function addMissingEdgeStyles(
+function styleSliceEdges(
   edgeStyles: Map<string, ResolvedEdgeStyle>,
   rules: StyleRule[],
   edges: readonly KrsEdge[],
   cyclicTag = true,
 ): void {
   for (const edge of edges) {
-    const qualifiedKey = edgeStyleKey(edge.from, edge.to, edge.kind);
-    if (edgeStyles.has(qualifiedKey)) continue;
+    const keys = [edge.kind, undefined].map((kind) => edgeStyleKey(edge.from, edge.to, kind));
+    if (edge.target === undefined && edgeStyles.has(keys[0])) continue;
     const style = resolveEdgeStyle(edge, rules, cyclicTag);
-    edgeStyles.set(qualifiedKey, style);
-    if (!edgeStyles.has(edgeStyleKey(edge.from, edge.to, undefined))) {
-      edgeStyles.set(edgeStyleKey(edge.from, edge.to, undefined), style);
+    for (const key of keys) {
+      if (edge.target !== undefined || !edgeStyles.has(key)) edgeStyles.set(key, style);
     }
   }
 }
@@ -830,6 +840,6 @@ export function styleDerivedEdges<T extends ViewSpelledEdges>(
     rules = flattenSheetsInCascadeOrder(sheets);
     flattenedRulesCache.set(sheets, rules);
   }
-  addMissingEdgeStyles(styles.edges, rules, viewSpelledEdges(slice));
+  styleSliceEdges(styles.edges, rules, viewSpelledEdges(slice));
   return slice;
 }

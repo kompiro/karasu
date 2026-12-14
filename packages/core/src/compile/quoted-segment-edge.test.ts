@@ -217,6 +217,7 @@ system Shop {
   Api -> Shop.${second}
 }`);
   const ids = [...buildDrawio(value, { view: "system" }).matchAll(/ id="([^"]*edge[^"]*)"/g)];
-  expect(ids).toHaveLength(2);
-  expect(new Set(ids.map((m) => m[1])).size).toBe(2);
+  // On the root page and on the page of the system.
+  expect(ids).toHaveLength(4);
+  expect(new Set(ids.map((m) => m[1])).size).toBe(4);
 });

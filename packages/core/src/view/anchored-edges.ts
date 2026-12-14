@@ -1,5 +1,5 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
-import { edgeTargetRef } from "../resolver/edge-endpoint.js";
+import { childEnd } from "../resolver/edge-target.js";
 import { edgeKindKey } from "./edge-key.js";
 
 export function nodeId(node: KrsNode): string {
@@ -51,48 +51,45 @@ function isLiftableToPeerCanvas(child: KrsNode, edge: KrsEdge): boolean {
   return !ORIGIN_SCOPED_KINDS.has(child.kind) || isAnchoredAt(child, edge);
 }
 
-/** `edge` pointing at the node `to` names, when that is spelled differently. */
+/** `edge` with its end written the way the canvas names that node. */
 export function withTarget(edge: KrsEdge, to: string): KrsEdge {
   if (edge.to === to) return edge;
   const onto = { ...edge, to };
-  // The path names where the model points, which `to` no longer spells.
   delete onto.toPath;
   return onto;
 }
 
 /**
- * Whether an edge of the block that holds `children` names its target by a
- * path. A quoted id may hold a dot of its own, and a child with that id is the
- * target: the edge stays on the block's canvas.
+ * `edge`, declared in the block at `containerPath`, as the canvas that draws it
+ * spells it: a peer of the block or of one of its children goes by its own id,
+ * whichever way the model writes it. That spelling is what styles match.
  */
-export function namesPath(edge: KrsEdge, children: readonly KrsNode[]): boolean {
-  if (!edge.to.includes(".")) return false;
-  return edge.toPath !== undefined || !children.some((c) => nodeId(c) === edge.to);
+export function canvasSpelling(edge: KrsEdge, containerPath: NodeIdPath): KrsEdge {
+  const peer = childEnd(edge, containerPath) ?? childEnd(edge, containerPath.slice(0, -1));
+  return peer === undefined ? edge : withTarget(edge, peer);
 }
 
-/**
- * `edge` with a whole path to one of `children` written as that child's id:
- * on the canvas of the block at `containerPath`, such a path is the peer (#4038).
- */
-export function onCanvas(
+/** The edge a view derives from `edge` between two other nodes, which no model edge settled on. */
+export function derivedEdge(edge: KrsEdge, from: string, to: string, tags: string[]): KrsEdge {
+  const derived = { ...edge, from, to, tags };
+  delete derived.target;
+  return derived;
+}
+
+/** `edge` between two of the nodes `peerIds` of the block at `containerPath`, or nothing. */
+export function peerEdge(
   edge: KrsEdge,
-  containerPath: NodeIdPath | undefined,
-  children: readonly KrsNode[],
-): KrsEdge {
-  if (containerPath === undefined || !namesPath(edge, children)) return edge;
-  const ref = edgeTargetRef(edge);
-  const id = ref[ref.length - 1];
-  const inside =
-    ref.length === containerPath.length + 1 && containerPath.every((s, i) => s === ref[i]);
-  return inside && children.some((c) => nodeId(c) === id) ? withTarget(edge, id) : edge;
+  containerPath: NodeIdPath,
+  peerIds: ReadonlySet<string>,
+): KrsEdge | undefined {
+  const to = childEnd(edge, containerPath) ?? orphanEnd(edge);
+  if (to === undefined || !peerIds.has(edge.from) || !peerIds.has(to)) return undefined;
+  return withTarget(edge, to);
 }
 
-/**
- * Whether both ends of an {@link onCanvas} edge are on the canvas. One that
- * still has its path does not end there, though a quoted id may spell the same.
- */
-export function joinsPeers(edge: KrsEdge, peerIds: ReadonlySet<string>): boolean {
-  return peerIds.has(edge.from) && peerIds.has(edge.to) && edge.toPath === undefined;
+/** A top-level block drawn beside the children of a system (draw.io splices them in). */
+function orphanEnd(edge: KrsEdge): string | undefined {
+  return edge.target?.length === 1 ? edge.target[0] : undefined;
 }
 
 /**
@@ -119,13 +116,12 @@ export function joinsPeers(edge: KrsEdge, peerIds: ReadonlySet<string>): boolean
  * `drawnKeys` is read **and extended**, so callers can chain this after the
  * container's own edges and let those win on a duplicate spelling.
  *
- * `containerPath` is the container's path from its system; see {@link onCanvas}.
- * A canvas of top-level blocks has none.
+ * `containerPath` is the container's full path, empty for top-level blocks.
  */
 export function collectAnchoredPeerEdges(
   children: KrsNode[],
   drawnKeys: Set<string>,
-  containerPath?: NodeIdPath,
+  containerPath: NodeIdPath,
 ): KrsEdge[] {
   const renderable = children.filter((c) => c.kind !== "entity");
   const peerIds = new Set(renderable.map(nodeId));
@@ -133,8 +129,8 @@ export function collectAnchoredPeerEdges(
   for (const child of renderable) {
     for (const written of child.edges) {
       if (!isLiftableToPeerCanvas(child, written)) continue;
-      const edge = onCanvas(written, containerPath, renderable);
-      if (!joinsPeers(edge, peerIds)) continue;
+      const edge = peerEdge(written, containerPath, peerIds);
+      if (!edge) continue;
       const key = drawnEdgeKey(edge);
       if (drawnKeys.has(key)) continue;
       anchored.push(edge);
@@ -167,7 +163,7 @@ export function withChildAnchoredEdges(system: KrsNode): KrsEdge[] {
   const anchored = system.children.flatMap((child) =>
     child.edges.filter((e) => isAnchoredAt(child, e)),
   );
-  return [...system.edges, ...anchored].map((e) => onCanvas(e, [system.id], system.children));
+  return anchored.length > 0 ? [...system.edges, ...anchored] : system.edges;
 }
 
 /**
@@ -180,9 +176,7 @@ export function withChildAnchoredEdges(system: KrsNode): KrsEdge[] {
  */
 export function containerCanvasEdges(container: KrsNode, containerPath: NodeIdPath): KrsEdge[] {
   const childIds = new Set(container.children.map(nodeId));
-  const ownEdges = container.edges
-    .map((e) => onCanvas(e, containerPath, container.children))
-    .filter((e) => joinsPeers(e, childIds));
+  const ownEdges = container.edges.flatMap((e) => peerEdge(e, containerPath, childIds) ?? []);
   const drawnKeys = new Set(ownEdges.map(drawnEdgeKey));
   return [...ownEdges, ...collectAnchoredPeerEdges(container.children, drawnKeys, containerPath)];
 }

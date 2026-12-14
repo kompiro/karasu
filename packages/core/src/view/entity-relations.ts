@@ -1,7 +1,7 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
-import { nodePathRefId, resolveNodePathBySuffix } from "../parser/node-path.js";
-import { edgeTargetRef } from "../resolver/edge-endpoint.js";
-import { isAnchoredAt, nodeId } from "./anchored-edges.js";
+import { nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
+import { withoutUnassignedSegment } from "./unassigned-system.js";
+import { derivedEdge, isAnchoredAt, nodeId, withTarget } from "./anchored-edges.js";
 import { resolveContainerChain } from "./view-path.js";
 import { edgeKey } from "./edge-key.js";
 import { emptySlice, type GhostEntity, type ViewPath, type ViewSlice } from "./view-slice.js";
@@ -46,7 +46,7 @@ function buildDomainEntityIndex(system: KrsNode): DomainEntityEntry[] {
     }
     for (const child of node.children) walk(child, path);
   };
-  for (const child of system.children) walk(child, [system.id]);
+  for (const child of system.children) walk(child, withoutUnassignedSegment([system.id]));
   domainEntityIndexCache.set(system, index);
   return index;
 }
@@ -73,7 +73,7 @@ const PROJECTED_TAG = "projected";
  * Endpoint resolution is the entity view's, not a second copy of it: the
  * relation must start at the entity that declares it ({@link isAnchoredAt},
  * the direction rule), a bare target is intra-domain only, and a qualified
- * `DomainId.EntityId` target goes through {@link resolveQualifiedEntity}
+ * `DomainId.EntityId` target goes through {@link entityAt}
  * within the same scope (TPL-1936). A relation the entity view would not draw
  * is not projected either, so the two views cannot disagree about one edge.
  *
@@ -170,16 +170,14 @@ export function projectStoreRelations(store: KrsNode, systems: readonly KrsNode[
         if (from === undefined) continue;
         for (const edge of entity.edges) {
           if (!isAnchoredAt(entity, edge)) continue; // #2501: origin = reference holder
-          const target = edge.to.includes(".")
-            ? resolveQualifiedEntity(edge, index)?.entity
-            : entry.entities.get(edge.to);
-          if (!target) continue; // bare foreign id / unresolved — dropped, as in the entity view
+          const target = entityAt(edge, index)?.entity;
+          if (!target) continue; // dropped, as in the entity view
           const to = leafOf(target);
           if (to === undefined) continue;
           const key = edgeKey({ from, to });
           if (seen.has(key)) continue;
           seen.add(key);
-          projected.push({ ...edge, from, to, tags: [...edge.tags, PROJECTED_TAG] });
+          projected.push(derivedEdge(edge, from, to, [...edge.tags, PROJECTED_TAG]));
         }
       }
     }
@@ -187,40 +185,18 @@ export function projectStoreRelations(store: KrsNode, systems: readonly KrsNode[
   return projected;
 }
 
-/**
- * Resolve a qualified relation target to its domain + entity by the suffix
- * rule (#2088): the reference matches an entity whose full path it suffixes,
- * so the leading segments must suffix the owning domain's path and the entity
- * must actually exist in it. Returns `null` for a bare id (no dot) or an
- * unresolved reference.
- *
- * Qualifiers run to any depth since slice E lifted `parseEdge`'s two-segment
- * cap (#2577) — `Parent.Child.Entity` is read here the same way `DomainId.EntityId`
- * always was, which is what closes #2575's out-of-scope note. A multi-match
- * keeps the first in declaration order; ambiguity is reported by the edge
- * detector, which sees the declaring scope this resolver does not.
- */
-function resolveQualifiedEntity(
-  edge: Pick<KrsEdge, "to" | "toPath">,
+/** The entity an edge's `target` names, among the domains of one system. */
+function entityAt(
+  edge: KrsEdge,
   index: readonly DomainEntityEntry[],
-): { domain: KrsNode; entity: KrsNode; domainId: string; entityId: string } | null {
-  if (!edge.to.includes(".")) return null;
-  const ref = edgeTargetRef(edge);
-  // A leading or trailing dot leaves an empty segment, which names nothing.
-  if (ref.some((segment) => segment === "")) return null;
-  const entityId = ref[ref.length - 1];
-  const candidates = index.flatMap((entry) => {
-    const entity = entry.entities.get(entityId);
-    return entity ? [{ path: [...entry.path, entity.id], entry, entity }] : [];
-  });
-  const match = resolveNodePathBySuffix(ref, candidates)[0];
-  if (match === undefined) return null;
-  return {
-    domain: match.entry.domain,
-    entity: match.entity,
-    domainId: match.entry.domain.id,
-    entityId: match.entity.id,
-  };
+): { domain: KrsNode; entity: KrsNode } | undefined {
+  const { target } = edge;
+  const entityId = target?.[target.length - 1];
+  if (!target || entityId === undefined) return undefined;
+  const key = nodePathIdentityKey(target);
+  const entry = index.find((e) => nodePathIdentityKey([...e.path, entityId]) === key);
+  const entity = entry?.entities.get(entityId);
+  return entry && entity && { domain: entry.domain, entity };
 }
 
 /**
@@ -253,7 +229,6 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
 
   const entities = domain.children.filter((c) => c.kind === "entity");
   if (entities.length === 0) return empty;
-  const localEntityIds = new Set(entities.map((e) => e.id));
 
   const childNodes: KrsNode[] = [...entities];
   const childEdges: KrsEdge[] = [];
@@ -283,20 +258,13 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
       // it as `entity.id -> …`, fabricating a source the author never wrote
       // (#2501).
       if (!isAnchoredAt(entity, edge)) continue;
-      if (edge.toPath === undefined && localEntityIds.has(edge.to)) {
-        childEdges.push(edge); // intra-domain (bare local id)
-        continue;
-      }
-      const foreign = resolveQualifiedEntity(edge, index);
-      if (!foreign) continue; // bare non-local / resource / unresolved → drop
+      const foreign = entityAt(edge, index);
+      if (!foreign) continue;
       if (foreign.domain === domain) {
-        // Qualified reference to a local entity — treat as intra-domain.
-        if (localEntityIds.has(foreign.entityId)) {
-          childEdges.push({ ...edge, to: foreign.entityId });
-        }
+        childEdges.push(withTarget(edge, foreign.entity.id));
         continue;
       }
-      const key = nodePathRefId([foreign.domainId, foreign.entityId]);
+      const key = nodePathRefId([foreign.domain.id, foreign.entity.id]);
       addGhost(foreign.domain, foreign.entity, key);
       ghostEntityEdges.push({ ...edge, from: entity.id, to: key });
     }
@@ -308,12 +276,11 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
     for (const foreignEntity of entry.entities.values()) {
       for (const edge of foreignEntity.edges) {
         if (!isAnchoredAt(foreignEntity, edge)) continue; // #2501, as above
-        const target = resolveQualifiedEntity(edge, index);
-        if (!target || target.domain !== domain) continue;
-        if (!localEntityIds.has(target.entityId)) continue;
+        const target = entityAt(edge, index);
+        if (target?.domain !== domain) continue;
         const key = nodePathRefId([entry.domain.id, foreignEntity.id]);
         addGhost(entry.domain, foreignEntity, key);
-        ghostEntityEdges.push({ ...edge, from: key, to: target.entityId });
+        ghostEntityEdges.push({ ...edge, from: key, to: target.entity.id });
       }
     }
   }
