@@ -2356,6 +2356,7 @@ Swapping `import` lines can change the order of the merged nodes and, where two 
 > - [TPL-1385](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-1385-infra-redeclared-across-files.md) — same-id `database` / `queue` / `storage` reopens union-merge with an info diagnostic (S4.5)
 > - [TPL-3847](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — a reopened `system` or infra block, or a path import into an imported node, changes only the importing file, not what other imports of the same file see (S2 / S5)
 > - [TPL-4048](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — no import form or order drops a node without a diagnostic, or draws one declaration twice, apart from what S3 lists as not covered yet (S3 / S5 / S7, § Path syntax)
+> - [TPL-4106](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-4106-per-place-value-not-on-shared-object.md) — a definition that an import puts into several systems draws its edges in every one of them, not only the last (S2)
 
 ---
 

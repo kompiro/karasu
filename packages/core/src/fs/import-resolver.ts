@@ -206,7 +206,7 @@ export class ImportResolver {
     // What an edge ends on and whether it is in a cycle are re-derived on the
     // merged model like the membership above: two files reopening one scope can
     // each hold half of a cycle, and neither per-file parse saw it (TPL-2221).
-    settleMergedEdges(krsFile);
+    settleMergedEdges(krsFile, (copy, source) => this.inheritDeclaringFile(copy, source));
     const mergedScoped = buildScopedBoundaryMembership([
       ...krsFile.systems,
       ...krsFile.services,
