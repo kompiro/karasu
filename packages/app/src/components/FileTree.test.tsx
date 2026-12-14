@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor, fireEvent, cleanup } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { InMemoryFileSystemProvider } from "@karasu-tools/core";
 import { FileTree } from "./FileTree.js";
@@ -75,6 +75,238 @@ async function expandSubDir() {
   await userEvent.click(await screen.findByText("sub"));
   await screen.findByText("inner.krs");
 }
+
+// #4058: a taken name is refused in place, so nothing typed or stored is lost.
+describe("FileTree inline input with a name that exists (AT-0005 AC-8)", () => {
+  const MESSAGE = '"existing.krs" already exists. Choose another name.';
+
+  it("keeps the input open with a message, then takes another name", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    const { props } = renderTree(fs);
+    await screen.findByText("existing.krs");
+
+    await user.click(screen.getByText("+File"));
+    const input = inlineInput();
+    await user.type(input, "existing{Enter}");
+
+    expect((await screen.findByRole("alert")).textContent).toBe(MESSAGE);
+    expect(inlineInput()).toBe(input);
+    expect(input.value).toBe("existing");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(input.getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
+    expect(await fs.readFile("/project/existing.krs")).toBe("system Shop {}\n");
+    expect(props.onFileCreated).not.toHaveBeenCalled();
+
+    // The same name is refused again, and the input still answers.
+    await user.type(input, "{Enter}");
+    await user.type(input, "-2{Enter}");
+    await waitFor(() => expect(document.querySelector(".file-tree-inline-input")).toBeNull());
+    expect(await fs.readFile("/project/existing-2.krs")).toBe("");
+    expect(props.onFileCreated).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a rename open over another file, and Esc gives up on it", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    await fs.writeFile("/project/other.krs", "other");
+    const { props } = renderTree(fs);
+
+    fireEvent.contextMenu(await screen.findByText("other.krs"));
+    await user.click(screen.getByText("Rename"));
+    await user.clear(inlineInput());
+    await user.type(inlineInput(), "existing.krs{Enter}");
+
+    expect((await screen.findByRole("alert")).textContent).toBe(MESSAGE);
+    await user.type(inlineInput(), "{Escape}");
+    expect(document.querySelector(".file-tree-inline-input")).toBeNull();
+    expect(screen.getByText("other.krs")).toBeTruthy();
+    expect(await fs.readFile("/project/other.krs")).toBe("other");
+    expect(await fs.readFile("/project/existing.krs")).toBe("system Shop {}\n");
+    expect(props.onFileRenamed).not.toHaveBeenCalled();
+  });
+
+  it("closes when the visitor leaves it with the refused name, and their click still lands", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    const { props } = renderTree(fs);
+    await screen.findByText("existing.krs");
+
+    await user.click(screen.getByText("+File"));
+    await user.type(inlineInput(), "existing{Enter}");
+    await screen.findByRole("alert");
+
+    // The rows move when the input closes, so it stays until the release.
+    const row = screen.getByText("existing.krs");
+    await user.pointer({ keys: "[MouseLeft>]", target: row });
+    expect(document.activeElement).not.toBe(inlineInput());
+    await user.pointer({ keys: "[/MouseLeft]", target: row });
+    expect(props.onSelectFile).toHaveBeenCalledWith("/project/existing.krs");
+    await waitFor(() => expect(document.querySelector(".file-tree-inline-input")).toBeNull());
+    expect(await fs.readFile("/project/existing.krs")).toBe("system Shop {}\n");
+  });
+
+  it("puts the visitor back in the input when leaving it submitted a taken name", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    renderTree(fs);
+    await screen.findByText("existing.krs");
+
+    await user.click(screen.getByText("+File"));
+    await user.type(inlineInput(), "existing");
+    await user.click(document.body);
+    expect((await screen.findByRole("alert")).textContent).toBe(MESSAGE);
+    expect(document.activeElement).toBe(inlineInput());
+
+    await user.click(document.body);
+    await waitFor(() => expect(document.querySelector(".file-tree-inline-input")).toBeNull());
+  });
+
+  it("shows a second refusal that arrives after the visitor left", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    await fs.writeFile("/project/other.krs", "other");
+    renderTree(fs);
+    await screen.findByText("existing.krs");
+    await user.click(screen.getByText("+File"));
+    await user.type(inlineInput(), "existing{Enter}");
+    const first = await screen.findByRole("alert");
+
+    let answer = (): void => {};
+    const exists = fs.exists.bind(fs);
+    vi.spyOn(fs, "exists").mockImplementation(async (path) => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return exists(path);
+    });
+    await user.clear(inlineInput());
+    await user.type(inlineInput(), "other{Enter}");
+    await user.click(document.body);
+    await act(async () => answer());
+
+    const second = await screen.findByText('"other.krs" already exists. Choose another name.');
+    // A new element, so the same message is announced again too.
+    expect(second).not.toBe(first);
+    expect(document.activeElement).toBe(inlineInput());
+  });
+
+  it("closes on Esc while the name is still being checked, and stays closed", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    renderTree(fs);
+    await screen.findByText("existing.krs");
+    let answer = (): void => {};
+    vi.spyOn(fs, "exists").mockImplementation(async () => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return true;
+    });
+    await user.click(screen.getByText("+File"));
+    await user.type(inlineInput(), "existing{Enter}");
+    expect(document.querySelector(".file-tree-inline-input")).not.toBeNull();
+
+    await user.keyboard("{Escape}");
+    expect(document.querySelector(".file-tree-inline-input")).toBeNull();
+    await act(async () => answer());
+    expect(document.querySelector(".file-tree-inline-input")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("closes when the store fails, and the next name still works", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    renderTree(fs);
+    await screen.findByText("existing.krs");
+    const failure = new Error("store failed");
+    const unhandled = vi.fn<(reason: unknown) => void>();
+    const others = process.listeners("unhandledRejection");
+    process.removeAllListeners("unhandledRejection");
+    process.on("unhandledRejection", unhandled);
+    try {
+      vi.spyOn(fs, "writeFile").mockRejectedValueOnce(failure);
+      await user.click(screen.getByText("+File"));
+      await user.type(inlineInput(), "fresh{Enter}");
+      await waitFor(() => expect(document.querySelector(".file-tree-inline-input")).toBeNull());
+      // The failure is not swallowed: it reaches the console, as any other.
+      await waitFor(() => expect(unhandled).toHaveBeenCalledWith(failure, expect.anything()));
+    } finally {
+      process.removeListener("unhandledRejection", unhandled);
+      for (const listener of others) process.on("unhandledRejection", listener);
+    }
+
+    await user.click(screen.getByText("+File"));
+    await user.type(inlineInput(), "fresh{Enter}");
+    await waitFor(async () => expect(await fs.exists("/project/fresh.krs")).toBe(true));
+  });
+
+  it("leaves the next input open when the release comes after it opened", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    renderTree(fs);
+    const row = await screen.findByText("existing.krs");
+    await user.click(screen.getByText("+File"));
+    await user.type(inlineInput(), "existing{Enter}");
+    await screen.findByRole("alert");
+
+    await user.pointer({ keys: "[MouseLeft>]", target: row });
+    fireEvent.click(screen.getByText("+Dir"));
+    await user.pointer({ keys: "[/MouseLeft]", target: row });
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+    expect(inlineInput().value).toBe("");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  // A native select sends no mouseup when its option is picked, and the click
+  // that leaves the input may switch the project: the name must not wait.
+  it("submits a name on the press that leaves the input, not on its release", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    renderTree(fs);
+    const row = await screen.findByText("existing.krs");
+
+    for (const [name, target] of [
+      ["outside", document.body],
+      ["on-a-row", row],
+    ] as const) {
+      await user.click(screen.getByText("+File"));
+      await user.type(inlineInput(), name);
+      fireEvent.mouseDown(target);
+      act(() => inlineInput().blur());
+      await waitFor(async () => expect(await fs.exists(`/project/${name}.krs`)).toBe(true));
+      await waitFor(() => expect(document.querySelector(".file-tree-inline-input")).toBeNull());
+    }
+  });
+
+  it("closes at once when a press outside the tree leaves the refused name", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    renderTree(fs);
+    await screen.findByText("existing.krs");
+    await user.click(screen.getByText("+File"));
+    await user.type(inlineInput(), "existing{Enter}");
+    await screen.findByRole("alert");
+
+    await user.pointer({ keys: "[MouseLeft>]", target: document.body });
+    expect(document.querySelector(".file-tree-inline-input")).toBeNull();
+  });
+
+  // Clicking "+Dir" blurs the open input, which submits it: its refusal
+  // arrives when the next input is already open.
+  it("does not carry a refusal over to the input opened next", async () => {
+    const user = userEvent.setup();
+    const fs = await seedFs();
+    renderTree(fs);
+    await screen.findByText("existing.krs");
+
+    await user.click(screen.getByText("+File"));
+    await user.type(inlineInput(), "existing");
+    await user.click(screen.getByText("+Dir"));
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+
+    expect(inlineInput().value).toBe("");
+    expect(document.activeElement).toBe(inlineInput());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(await fs.readFile("/project/existing.krs")).toBe("system Shop {}\n");
+  });
+});
 
 describe("FileTree context menu (AT-0005)", () => {
   it("file context menu offers only Rename/Delete", async () => {

@@ -40,8 +40,10 @@ export function FileTreeItem({
     return (
       <div style={{ paddingLeft: `${8 + depth * 16}px` }}>
         <InlineInput
+          key={inlineInput!.id}
           depth={0}
           initialValue={inlineInput!.initialValue ?? node.name}
+          refusal={inlineInput!.refusal}
           onConfirm={onInlineConfirm}
           onCancel={onInlineCancel}
         />
@@ -66,8 +68,10 @@ export function FileTreeItem({
         <>
           {inlineInput && inlineInput.parentPath === node.path && inlineInput.mode === "create" && (
             <InlineInput
+              key={inlineInput.id}
               depth={depth + 1}
               initialValue=""
+              refusal={inlineInput.refusal}
               onConfirm={onInlineConfirm}
               onCancel={onInlineCancel}
             />

@@ -1,6 +1,7 @@
 import { test, expect } from "../fixtures/opfs";
 import { replaceEditorContent } from "../fixtures/editor.js";
 import { clickAndDownload, downloadToPath } from "../fixtures/download.js";
+import { treeItem } from "../fixtures/file-tree.js";
 
 /**
  * AT-0004: Project management & OPFS.
@@ -17,7 +18,7 @@ import { clickAndDownload, downloadToPath } from "../fixtures/download.js";
  *  - "first-run seeding ..."                           → AC-3 empty-OPFS bootstrap
  *  - "lastProjectId in localStorage restores ..."      → AC-3 last-project restore + AC-1 dropdown switch effect
  *  - "editor edits autosave to OPFS"                   → AC-3 autosave round-trip
- *  - "✎ Rename updates ..."                            → AC-4 rename
+ *  - "✎ Rename updates ..." / "✎ Rename keeps ..."     → AC-4 rename
  *  - "↓ Export downloads ..."                          → AC-4 export
  *  - "↑ Import of an exported ZIP ..."                 → AC-4 import
  *  - "browser Back / Forward ..."                      → AT-0046 TC-3 / TC-4 / TC-5
@@ -260,6 +261,45 @@ test.describe("AT-0004 Project management & OPFS", () => {
         return meta.find((m) => m.id === "alpha")?.name;
       })
       .toBe("Renamed Alpha");
+  });
+
+  test("✎ Rename keeps the open file and view", async ({ page, opfs }) => {
+    const otherKrs = 'system "Other File" {}\norganization "Org" { team T {} }\n';
+    await opfs.seed({
+      projects: [
+        { id: "alpha", name: "Alpha", files: { "index.krs": SAMPLE_KRS_A, "other.krs": otherKrs } },
+        { id: "bravo", name: "Bravo", files: { "index.krs": SAMPLE_KRS_B } },
+      ],
+      lastProjectId: "alpha",
+    });
+    await opfs.gotoApp();
+    const editor = page.locator(".monaco-editor .view-lines").first();
+    await expect(editor).toContainText("Project A");
+    await treeItem(page, "other.krs").click();
+    await expect(editor).toContainText("Other File");
+    const orgTab = page.getByRole("tab", { name: /Org$/ });
+    await orgTab.click();
+    await expect(orgTab).toHaveAttribute("aria-selected", "true");
+
+    await page.getByRole("button", { name: "✎ Rename" }).click();
+    const input = page.getByPlaceholder("Project name");
+    await input.fill("Renamed Alpha");
+    await input.press("Enter");
+
+    const dropdown = page.getByRole("combobox", { name: "Project", exact: true });
+    await expect(dropdown.locator("option:checked")).toHaveText("Renamed Alpha");
+    // The old switch read index.krs right after the rename. An edit that
+    // autosaves to other.krs gives that read a full round trip to land.
+    await replaceEditorContent(page, `${otherKrs}// edited`);
+    await expect.poll(() => opfs.read("/projects/alpha/other.krs")).toContain("// edited");
+    expect(await opfs.read("/projects/alpha/index.krs")).toBe(SAMPLE_KRS_A);
+    await expect(treeItem(page, "other.krs")).toHaveClass(/file-tree-item-selected/);
+    await expect(editor).toContainText("Other File");
+    await expect(orgTab).toHaveAttribute("aria-selected", "true");
+
+    // Another project is still a switch, which opens its index.krs.
+    await dropdown.selectOption("bravo");
+    await expect(editor).toContainText("Project B");
   });
 
   test("↓ Export downloads the project as <name>.zip", async ({ page, opfs }) => {

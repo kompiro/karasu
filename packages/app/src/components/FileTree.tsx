@@ -1,11 +1,16 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import { FileTreeView } from "./file-tree/FileTreeView.js";
 import { loadDir } from "../utils/file-tree-fs.js";
 import { updateNode } from "../utils/file-tree-tree.js";
 import { useFileTreeOps } from "../hooks/useFileTreeOps.js";
 import type { ContextMenuAction } from "./file-tree/ContextMenu.js";
-import type { ContextMenuState, FileTreeNode, InlineInputState } from "./file-tree/types.js";
+import type {
+  ContextMenuState,
+  FileTreeNode,
+  InlineInputState,
+  NameTaken,
+} from "./file-tree/types.js";
 
 interface FileTreeProps {
   rootPath: string;
@@ -48,6 +53,11 @@ export function FileTree({
   const [tree, setTree] = useState<FileTreeNode[]>([]);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [inlineInput, setInlineInput] = useState<InlineInputState | null>(null);
+  const inlineInputCount = useRef(0);
+  const openInlineInput = useCallback((input: Omit<InlineInputState, "id">) => {
+    setInlineInput({ ...input, id: ++inlineInputCount.current });
+  }, []);
+  const closeInlineInput = useCallback(() => setInlineInput(null), []);
 
   const reload = useCallback(async () => {
     const nodes = await loadDir(rootPath, fs);
@@ -142,16 +152,24 @@ export function FileTree({
         setInlineInput(null);
         return;
       }
-      if (inlineInput.mode === "create") {
-        if (inlineInput.kind === "file") {
-          await createFile(inlineInput.parentPath, value);
-        } else {
-          await createDir(inlineInput.parentPath, value);
+      const { id, mode, kind, parentPath, targetPath } = inlineInput;
+      let refusal: NameTaken | null = null;
+      try {
+        if (mode === "create") {
+          refusal = await (kind === "file" ? createFile : createDir)(parentPath, value);
+        } else if (targetPath) {
+          refusal = await renameItem(targetPath, value, kind);
         }
-      } else if (inlineInput.mode === "rename" && inlineInput.targetPath) {
-        await renameItem(inlineInput.targetPath, value, inlineInput.kind);
+      } finally {
+        // Also when the store failed: a submitted input takes no other name, so
+        // it would stay in the tree. The visitor may have closed it meanwhile,
+        // or opened another one: that click blurs, and so submits, this one.
+        setInlineInput((open) => {
+          if (open?.id !== id) return open;
+          if (!refusal) return null;
+          return { ...open, refusal: { ...refusal, attempt: (open.refusal?.attempt ?? 0) + 1 } };
+        });
       }
-      setInlineInput(null);
     },
     [inlineInput, createFile, createDir, renameItem],
   );
@@ -164,13 +182,13 @@ export function FileTree({
 
       switch (action) {
         case "new-file":
-          setInlineInput({ parentPath: node.path, kind: "file", mode: "create" });
+          openInlineInput({ parentPath: node.path, kind: "file", mode: "create" });
           break;
         case "new-dir":
-          setInlineInput({ parentPath: node.path, kind: "directory", mode: "create" });
+          openInlineInput({ parentPath: node.path, kind: "directory", mode: "create" });
           break;
         case "rename":
-          setInlineInput({
+          openInlineInput({
             parentPath: node.path.substring(0, node.path.lastIndexOf("/")),
             kind: node.kind,
             mode: "rename",
@@ -192,7 +210,14 @@ export function FileTree({
           break;
       }
     },
-    [contextMenu, deleteItem, onCompareWithCurrent, onSnapshotNow, onCompareWithSnapshot],
+    [
+      contextMenu,
+      openInlineInput,
+      deleteItem,
+      onCompareWithCurrent,
+      onSnapshotNow,
+      onCompareWithSnapshot,
+    ],
   );
 
   const canCompareContextNode = !!(
@@ -212,12 +237,12 @@ export function FileTree({
   );
 
   const handleNewFile = useCallback(() => {
-    setInlineInput({ parentPath: rootPath, kind: "file", mode: "create" });
-  }, [rootPath]);
+    openInlineInput({ parentPath: rootPath, kind: "file", mode: "create" });
+  }, [rootPath, openInlineInput]);
 
   const handleNewDir = useCallback(() => {
-    setInlineInput({ parentPath: rootPath, kind: "directory", mode: "create" });
-  }, [rootPath]);
+    openInlineInput({ parentPath: rootPath, kind: "directory", mode: "create" });
+  }, [rootPath, openInlineInput]);
 
   return (
     <FileTreeView
@@ -232,7 +257,7 @@ export function FileTree({
       onContentContextMenu={handleContentContextMenu}
       onMenuAction={handleMenuAction}
       onInlineConfirm={handleInlineConfirm}
-      onInlineCancel={() => setInlineInput(null)}
+      onInlineCancel={closeInlineInput}
       onNewFile={handleNewFile}
       onNewDir={handleNewDir}
       canCompareContextNode={canCompareContextNode}

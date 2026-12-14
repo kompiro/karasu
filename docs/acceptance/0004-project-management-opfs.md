@@ -75,6 +75,12 @@ OPFS（Origin Private File System）によるプロジェクトの永続化と�
 - [x] 「✎ Rename」で現在の名前が入った入力欄が表示され、Enter でドロップダウンと `/meta/projects.json` の名前が変わる
 > ✅ Automated — `packages/e2e/tests/at-0004-project-management-opfs.spec.ts` › `✎ Rename updates the dropdown and /meta/projects.json`
 
+- [x] 開いているプロジェクトの名前を変えても、開いているファイルとビューはそのまま残る（[#4056](https://github.com/kompiro/karasu/issues/4056)）
+
+> ✅ Automated — `packages/e2e/tests/at-0004-project-management-opfs.spec.ts` › `✎ Rename keeps the open file and view`
+
+> ✅ Automated — `packages/app/src/hooks/useProjectInitialization.test.ts` › `keeps the open file when the open project is renamed`
+
 - [x] 「↓ Export」で `<プロジェクト名>.zip` がダウンロードされる
 > ✅ Automated — `packages/e2e/tests/at-0004-project-management-opfs.spec.ts` › `↓ Export downloads the project as <name>.zip`
 
