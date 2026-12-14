@@ -749,3 +749,19 @@ describe("property-not-for-node-kind property key variants", () => {
     });
   }
 });
+
+describe("two-way-edge (#3655)", () => {
+  // Two edges are the answer everywhere but between entities, where the relation
+  // is one edge from the side that holds the reference.
+  it.each([
+    ["en", "entities", "holds the reference"],
+    ["ja", "entity 同士", "参照を持つ側"],
+  ] as const)("says what to write between two entities in %s", (locale, between, from) => {
+    const message = renderDiagnostic(
+      { severity: "error", code: "two-way-edge", params: { written: "<->", arrow: "->" } },
+      bindTranslate(locale),
+    );
+    expect(message).toContain(between);
+    expect(message).toContain(from);
+  });
+});

@@ -1,3 +1,4 @@
+import { edgesEn, edgesJa, type EdgeTranslations } from "./edges.js";
 import { firstRunEn, firstRunJa, type FirstRunTranslations } from "./first-run.js";
 import { permalinkEn, permalinkJa, type PermalinkTranslations } from "./permalink.js";
 import { previewEn, previewJa, type PreviewTranslations } from "./preview.js";
@@ -10,6 +11,7 @@ import { physicalRefsEn, physicalRefsJa, type PhysicalRefTranslations } from "./
  * place, so the key order of `en` and `ja` still matches (catalog.test.ts).
  */
 export type PartTranslations = FirstRunTranslations &
+  EdgeTranslations &
   VscodeTranslations &
   PermalinkTranslations &
   PhysicalRefTranslations &
@@ -17,6 +19,7 @@ export type PartTranslations = FirstRunTranslations &
 
 export const partsEn: PartTranslations = {
   ...firstRunEn,
+  ...edgesEn,
   ...vscodeEn,
   ...permalinkEn,
   ...physicalRefsEn,
@@ -25,6 +28,7 @@ export const partsEn: PartTranslations = {
 
 export const partsJa: Partial<PartTranslations> = {
   ...firstRunJa,
+  ...edgesJa,
   ...vscodeJa,
   ...permalinkJa,
   ...physicalRefsJa,

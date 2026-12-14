@@ -240,48 +240,6 @@ export type Translations = {
     ownedKind: string;
   }) => string;
   "warning.crossSystemRefUnresolved.message": (params: { ref: string }) => string;
-  "warning.unresolvedEdgeEndpoint.message": (params: {
-    from: string;
-    to: string;
-    unresolvedId: string;
-  }) => string;
-  "warning.edgeEndpointNotAtScope.message": (params: {
-    from: string;
-    to: string;
-    endpointId: string;
-    endpointKind: string;
-    /** empty when the endpoint has no containing node */
-    ownerId: string;
-    ownerKind: string;
-    scopeId: string;
-    scopeKind: string;
-  }) => string;
-  "warning.edgeEndpointNotAtScope.anchorHint": (params: { from: string; to: string }) => string;
-  "warning.edgeEndpointNotAtScope.qualifyHint": (params: {
-    ownerId: string;
-    endpointId: string;
-  }) => string;
-  /**
-   * The qualified variant (#2577): the path resolves, but it does not spell a
-   * whole path from a top-level `system`. The fix re-spells the path rather
-   * than moving the edge.
-   */
-  "warning.edgeEndpointNotAtScope.descendHint": (params: {
-    endpointId: string;
-    /** the full paths the reference does match, elsewhere in the model */
-    candidates: string[];
-  }) => string;
-  /** The nearest block that can hold the edge, and the target to write there (#4038). */
-  "warning.edgeEndpointNotAtScope.placeHint": (params: {
-    hostKind: string;
-    hostId: string;
-    edge: string;
-  }) => string;
-  "warning.edgeEndpointNotAtScope.apartHint": string;
-  "warning.edgeTargetAmbiguous.message": (params: {
-    path: string;
-    candidates: Array<{ kind: string; path: string }>;
-  }) => string;
   "warning.crossSystemRefImplicitExternal.message": (params: {
     ref: string;
     sourceSystemId: string;
@@ -436,7 +394,6 @@ export type Translations = {
   }) => string;
   "diagnostic.duplicateAnnotation.message": (params: { annotation: string }) => string;
   "diagnostic.linkUrlSchemeNotAllowed.message": (params: { url: string; scheme: string }) => string;
-  "diagnostic.edgeSourceMismatch.message": (params: { from: string; parentId: string }) => string;
   "diagnostic.clientResourceInvalidKind.message": (params: {
     kind: string;
     name: string;
@@ -518,10 +475,6 @@ export type Translations = {
     subId: string;
     missing: "block" | "leaf";
   }) => string;
-  "diagnostic.duplicateEdgeId.message": (params: { authorId: string }) => string;
-  "diagnostic.duplicateEdgeLabel.message": (params: { label: string }) => string;
-  "diagnostic.twoWayEdge.message": (params: { written: string; arrow: string }) => string;
-  "diagnostic.ambiguousEdgeBase.message": (params: { base: string }) => string;
   "diagnostic.styleTokenTypeMismatch.message": (params: {
     expected: string;
     got: string;
