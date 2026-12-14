@@ -195,7 +195,8 @@ export function assembleMultiLevelSvg(levels: ExportLevel[], theme?: DiagramThem
     );
 
     // Re-embed as nested <svg> positioned below the breadcrumb bar within this level.
-    // Nested SVGs keep their own <defs> so marker IDs don't conflict across levels.
+    // Nested SVGs keep their own <defs>. Ids are shared by the whole document, and an
+    // arrow head's id names its colour, so the levels agree on it.
     const nestedSvgContent = level.svgContent
       .replace(
         /^<svg[^>]*>/,

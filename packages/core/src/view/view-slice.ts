@@ -1,4 +1,5 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
+import { nodePathIdentityKey } from "../parser/node-path.js";
 
 /**
  * A single constituent domain edge that was aggregated into an implicit service edge.
@@ -60,6 +61,13 @@ export interface GhostSystem {
 
 export interface GhostDomain {
   node: KrsNode;
+  /**
+   * Layout key, and the ghost's end of its edges: the bare domain id, or
+   * `<service>.<domain>` when another node on the canvas holds that id (#4038).
+   */
+  key: string;
+  /** Full path of the domain, so the card is styled as that node whatever its {@link key}. */
+  path: readonly string[];
   /** Label of the service that owns this domain — shown as sub-label on the ghost node. */
   parentServiceLabel: string;
   /**
@@ -98,18 +106,11 @@ export interface ViewSlice {
   ghostUserEdges: KrsEdge[];
   /** Root view only: all systems for parallel display. Empty at other levels. */
   systems: KrsNode[];
-  /** Root view only: edges with qualified targets (SystemId.ServiceId) between systems. */
-  crossSystemEdges: KrsEdge[];
   /**
-   * For each qualified `to` in {@link crossSystemEdges}, the full path it
-   * resolved to (#2577). The root canvas draws only a system's direct
-   * children, so the renderer anchors the edge on `path[1]` — for the
-   * two-segment `Sys.Svc` that is the same `Svc` the first-dot split used to
-   * produce, and for a deeper target it is the service that contains it.
-   * Resolving once here keeps the renderer from re-parsing the string with an
-   * arity assumption of its own.
+   * Edges that end in another system, or deeper than the children of their own:
+   * all of them on the root view, the second sort on the page of one system.
    */
-  crossSystemTargets: Map<string, NodeIdPath>;
+  crossSystemEdges: KrsEdge[];
   /** Service view only: external systems referenced via cross-system edges (outgoing). */
   ghostSystems: GhostSystem[];
   /** Service view only: the cross-system edges targeting ghost systems (outgoing). */
@@ -141,7 +142,7 @@ export interface ViewSlice {
   /**
    * Entity view only: the cross-domain relation edges to/from ghost entities.
    * Endpoints are normalized so the foreign endpoint is the qualified
-   * `DomainId.EntityId` key and the local endpoint is the bare local entity id,
+   * `DomainId.EntityId` key (`nodePathRefId`, so a dotted id is quoted) and the local endpoint is the bare local entity id,
    * matching how {@link GhostEntity} and local child nodes are keyed in layout.
    */
   ghostEntityEdges: KrsEdge[];
@@ -165,7 +166,7 @@ export interface ViewSlice {
    */
   implicitEdgeDetails: Map<string, DomainEdgeDetail[]>;
   /**
-   * Root view only: per-system-frame edge sets, keyed by system id (#2756).
+   * Root view only: per-system-frame edge sets, keyed by {@link systemFrameKey} (#2756).
    *
    * The multi-system / `__unassigned__` root lays each system out in its own
    * frame and reads its entry here; {@link childEdges} is the union over all of
@@ -256,7 +257,6 @@ export function emptySlice(
     ghostUserEdges: [],
     systems: [],
     crossSystemEdges: [],
-    crossSystemTargets: new Map(),
     ghostSystems: [],
     ghostSystemEdges: [],
     callerGhostSystems: [],
@@ -271,4 +271,37 @@ export function emptySlice(
     systemEdges: new Map(),
     expandedFrames: [],
   };
+}
+
+/**
+ * The key of the `index`-th system in {@link ViewSlice.systemEdges}: its id, and
+ * one of its own for a later block with an id used before. One file may hold two
+ * `system` blocks with one id, and they stay two frames.
+ */
+export function systemFrameKey(systems: readonly KrsNode[], index: number): string {
+  const { id } = systems[index];
+  const before = systems.slice(0, index).filter((s) => s.id === id).length;
+  return before === 0 ? id : nodePathIdentityKey([id, String(before)]);
+}
+
+/** The edges of a slice that a view spelled itself, to be styled with it. */
+export type ViewSpelledEdges = Pick<
+  ViewSlice,
+  "childEdges" | "crossSystemEdges" | "ghostUserEdges" | "ghostDomainEdges" | "ghostEntityEdges"
+>;
+
+/**
+ * The edges a slice may spell in a way the model does not: the ones a view
+ * derives, those to a ghost domain or entity, whose end is the ghost's key
+ * (#4038), and those of a ghost user, where a whole path to the service is its id.
+ * Every caller of `resolveStyles` with a slice passes these as `extraEdges`.
+ */
+export function viewSpelledEdges(slice: ViewSpelledEdges): KrsEdge[] {
+  return [
+    ...slice.childEdges,
+    ...slice.crossSystemEdges,
+    ...slice.ghostUserEdges,
+    ...slice.ghostDomainEdges,
+    ...slice.ghostEntityEdges,
+  ];
 }

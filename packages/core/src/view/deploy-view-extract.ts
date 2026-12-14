@@ -1,6 +1,7 @@
 import type { DeployBlock, DeployNode, KrsFile, NodeIdPath, SystemNode } from "../types/ast.js";
 import type { EdgeKind } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
+import { childEnd } from "../resolver/edge-target.js";
 import { buildEntityResolver } from "../resolver/resource-entity.js";
 import {
   indexPhysicalTargets,
@@ -299,7 +300,8 @@ export function extractDeployView(
 
   for (const system of systems) {
     for (const edge of system.edges) {
-      pushGhost({ from: edge.from, to: edge.to, label: edge.label, kind: edge.kind }, system.id);
+      const to = childEnd(edge, [system.id]) ?? edge.to;
+      pushGhost({ from: edge.from, to, label: edge.label, kind: edge.kind }, system.id);
     }
   }
   // Derive service→infra dependencies one system's services at a time, against

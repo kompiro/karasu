@@ -26,7 +26,6 @@ import {
   buildScopedBoundaryMembership,
   buildNodePathIndex,
 } from "../parser/reference-validation.js";
-import { markCyclicEdges } from "../parser/cyclic-dependencies.js";
 import { resolvePath } from "./path-utils.js";
 import { PropertyReconciler } from "./property-reconcile.js";
 import {
@@ -39,7 +38,7 @@ import {
 
 import { MERGED_SPACE_REFERENCE_CODE_SET } from "./merged-space-codes.js";
 import { NodeArrival } from "./node-arrival.js";
-import { addStyleImport, topLevelHomes } from "./merge-identity.js";
+import { addStyleImport, settleMergedEdges, topLevelHomes } from "./merge-identity.js";
 
 /** One candidate chain of an imported file: the nodes, and their id path. */
 interface ImportChain {
@@ -203,11 +202,10 @@ export class ImportResolver {
     // blocks from two files, `duplicate-boundary-id` (#2246).
     const mergedMembership = buildBoundaryMembership(krsFile);
     krsFile.boundaryMembership = mergedMembership.membership;
-    // Cycles are re-derived on the merged model like the membership above: two
-    // files reopening one scope can each hold half of a cycle, and neither
-    // per-file parse saw it (TPL-2221). The merged edges are the per-file edge
-    // objects, so clearing and re-marking leaves no stale per-file flag (#2791).
-    markCyclicEdges(krsFile);
+    // What an edge ends on and whether it is in a cycle are re-derived on the
+    // merged model like the membership above: two files reopening one scope can
+    // each hold half of a cycle, and neither per-file parse saw it (TPL-2221).
+    settleMergedEdges(krsFile);
     const mergedScoped = buildScopedBoundaryMembership([
       ...krsFile.systems,
       ...krsFile.services,
