@@ -43,7 +43,8 @@ export function canvasEdgesOf(
 ): CardEdge[] {
   const deeper = slice.crossSystemEdges.flatMap((edge): CardEdge[] => {
     const card = edge.target?.[1];
-    if (card === undefined) return [];
+    // An edge into the source's own content is drawn on the source's page.
+    if (card === undefined || card === edge.from) return [];
     return [{ ...edge, to: card, writtenTo: edge.to }];
   });
   return deeper.length > 0 ? [...slice.childEdges, ...deeper] : slice.childEdges;

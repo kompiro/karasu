@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildAllLayersSvg, buildAllViewsSvg, compile } from "./compile.js";
+import { compileSystemDiff } from "./compile-diff.js";
+import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
 import { Parser } from "../parser/parser.js";
 import { analyze } from "../resolver/warnings.js";
 
@@ -53,14 +55,11 @@ describe("an edge whose ends share an id with another node", () => {
     expect(drawn(source.replace("-> B", "-> S.B"))).toEqual(["A>B"]);
   });
 
-  it.each([
-    ["system S { service A { domain D {} } }", "system S { service A {} A -> S.A.D }"],
-    ["system S { service A {} A -> S.A.D }", "system S { service A { domain D {} } }"],
-    ["system S { service B {} }", "system S { service A { domain D {} } A -> S.A.D }"],
-  ])("is drawn on the root when no page holds both ends: %s, %s", (...blocks) => {
-    const source = blocks.join("\n");
-    expect(drawn(source)).toEqual(["A>S.A.D"]);
-    for (const edges of bundled(source)) expect(edges).toEqual(["A>S.A.D"]);
+  it("is drawn on the page of a service in the second of two blocks with one id", () => {
+    const source = `system S { service X {} }
+      system S { service A { domain C { C -> D } domain D {} } }`;
+    expect(drawn(source, ["S", "A"])).toEqual(["C>D"]);
+    for (const edges of bundled(source)) expect(edges).toEqual(["C>D"]);
   });
 
   it.each([
@@ -77,22 +76,24 @@ describe("an edge whose ends share an id with another node", () => {
   });
 
   it.each([
-    ["one system", ""],
-    ["several systems", "system Erp { service Led {} }"],
-  ])("is no loop on a card it leads into, in %s", (_, others) => {
-    const source = `system S { service A { domain D {} } A -> S.A.D }\n${others}`;
-    expect(drawn(source)).toEqual([]);
-    expect(drawn(source, ["S", "A"])).toHaveLength(1);
-    for (const edges of bundled(source)) expect(edges).toHaveLength(1);
+    ["a service", "service A { domain D {} } A -> S.A.D"],
+    ["a service, from its own block", "service A { domain D {} A -> S.A.D }"],
+    ["a domain with entities alone", "domain A { entity D {} } A -> S.A.D"],
+  ])("is drawn on the page of %s that it leads into", (_, body) => {
+    expect(drawn(`system S { ${body} }`, ["S", "A"])).toEqual(["A>S.A.D"]);
+    expect(drawn(`system S { ${body} }`)).toEqual([]);
+    // Several frames keep it on the root too: a file of all pages may have no page for the card.
+    const several = `system S { ${body} }\nsystem R { service Z {} }`;
+    expect(drawn(several, ["S", "A"])).toEqual(["A>S.A.D"]);
+    for (const edges of bundled(several)) expect(edges).toContain("A>S.A.D");
   });
 
-  it.each([
-    ["one system", ""],
-    ["several systems", "system R { service Z {} }"],
-  ])("is in the files of all pages when its card has entities alone, in %s", (_, others) => {
-    const source = `system S { domain C { entity E {} } C -> S.C.E }\n${others}`;
-    expect(drawn(source, ["S", "C"])).toEqual(["C>S.C.E"]);
-    for (const edges of bundled(source)) expect(edges).toHaveLength(1);
+  it("is in the files of all pages in each system that has the card", () => {
+    const source = `system Shop { service Api { domain Orders {} Api -> Shop.Api.Orders } }
+      system Erp { service Api { domain Ledger {} Api -> Erp.Api.Ledger } }`;
+    for (const edges of bundled(source)) {
+      expect(edges).toEqual(expect.arrayContaining(["Api>Shop.Api.Orders", "Api>Erp.Api.Ledger"]));
+    }
   });
 
   it("is not also drawn to a domain with the id of a top-level service", () => {
@@ -106,6 +107,30 @@ describe("an edge whose ends share an id with another node", () => {
 it("an edge from a domain of the system to its own entity is drawn on the domain's page", () => {
   const source = "system S { domain C { entity C {} C -> S.C.C } }";
   expect(drawn(source, ["S", "C"])).toEqual(["C>S.C.C"]);
+});
+
+describe("compare mode with two `system` blocks of one id", () => {
+  const a = "system S { service A {} service B {} A -> B }";
+  const c = "system S { service C {} service D {} C -> D }";
+
+  it.each([
+    ["a block that went", `${a}\n${c}`, a, ["A>B unchanged", "C>D removed"]],
+    ["a block that came", a, `${a}\n${c}`, ["A>B unchanged", "C>D added"]],
+    ["no change", `${a}\n${c}`, `${a}\n${c}`, ["A>B unchanged", "C>D unchanged"]],
+  ])("pairs each block with its counterpart: %s", async (_, before, after, expected) => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile("/before/index.krs", before);
+    await fs.writeFile("/after/index.krs", after);
+    const { svg } = await compileSystemDiff({
+      beforeEntryPath: "/before/index.krs",
+      afterEntryPath: "/after/index.krs",
+      fs,
+    });
+    const states = [...svg.matchAll(/<g [^>]*data-edge-from="(\w+)" data-edge-to="(\w+)"[^>]*>/g)];
+    expect(
+      states.map((m) => `${m[1]}>${m[2]} ${/data-diff-state="(\w+)"/.exec(m[0])?.[1]}`),
+    ).toEqual(expected);
+  });
 });
 
 describe("a file of all views", () => {

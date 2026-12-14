@@ -42,12 +42,15 @@ export function resolveContainerChain(
     unassignedServices.find((c) => nodeId(c) === path[i]) ??
     unassignedDomains.find((c) => nodeId(c) === path[i]);
 
-  const systemNode = systems.find((s) => s.id === path[0]);
-  if (systemNode) {
-    const resolved = walkContainerChain([systemNode], path, 1);
-    if (resolved) return resolved;
+  // One file may hold two `system` blocks with one id; the node may be in either.
+  const named = systems.filter((s) => s.id === path[0]);
+  if (named.length > 0) {
+    for (const system of named) {
+      const resolved = walkContainerChain([system], path, 1);
+      if (resolved) return resolved;
+    }
     const orphan = orphanAt(1);
-    return orphan ? walkContainerChain([systemNode, orphan], path, 2, 1) : null;
+    return orphan ? walkContainerChain([named[0], orphan], path, 2, 1) : null;
   }
 
   const unassigned = systems.find(isUnassignedSystem);

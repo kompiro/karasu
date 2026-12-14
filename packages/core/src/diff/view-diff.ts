@@ -2,7 +2,12 @@ import type { KrsEdge, KrsNode } from "../types/ast.js";
 import { edgeKey, edgeKindKey } from "../view/edge-key.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
 import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
-import type { DomainEdgeDetail, SystemFrameEdges, ViewSlice } from "../view/view-slice.js";
+import {
+  systemFrameKey,
+  type DomainEdgeDetail,
+  type SystemFrameEdges,
+  type ViewSlice,
+} from "../view/view-slice.js";
 
 export type DiffState = "unchanged" | "added" | "removed" | "changed";
 
@@ -126,8 +131,10 @@ function diffNodeArray(
    * {@link diffSystemViewSlices}).
    */
   record: Map<string, NodeDiffMeta> | ((id: string, meta: NodeDiffMeta) => void),
+  /** What pairs the nodes of the two sides. Cards of one canvas pair by id. */
+  keyOf: (nodes: readonly KrsNode[], index: number) => string = (nodes, i) => nodes[i].id,
 ): KrsNode[] {
-  const beforeById = new Map(before.map((n) => [n.id, n]));
+  const beforeByKey = new Map(before.map((n, i) => [keyOf(before, i), n]));
   const merged: KrsNode[] = [];
   const seen = new Set<string>();
   const set =
@@ -136,8 +143,9 @@ function diffNodeArray(
       : (id: string, meta: NodeDiffMeta) => record.set(id, meta);
 
   // Iterate in `after` order first so the union slice presents the new structure.
-  for (const node of after) {
-    const prev = beforeById.get(node.id);
+  for (const [i, node] of after.entries()) {
+    const key = keyOf(after, i);
+    const prev = beforeByKey.get(key);
     if (prev === undefined) {
       set(node.id, { state: "added" });
       merged.push(node);
@@ -151,11 +159,11 @@ function diffNodeArray(
       set(node.id, { state: bodyChanged ? "changed" : "unchanged", changes });
       merged.push(node);
     }
-    seen.add(node.id);
+    seen.add(key);
   }
   // Append removed nodes preserving their original order.
-  for (const node of before) {
-    if (seen.has(node.id)) continue;
+  for (const [i, node] of before.entries()) {
+    if (seen.has(keyOf(before, i))) continue;
     set(node.id, { state: "removed" });
     merged.push(node);
   }
@@ -313,7 +321,7 @@ function diffSystemFrames(
   const a = after.systemEdges;
   if (!b && !a) return undefined;
   const merged = new Map<string, SystemFrameEdges>();
-  for (const systemId of new Set([...(b?.keys() ?? []), ...(a?.keys() ?? [])])) {
+  for (const frame of new Set([...(b?.keys() ?? []), ...(a?.keys() ?? [])])) {
     // Diff this frame into a map of its own, then fold it into the shared one.
     // The frame-scoped copy is what the layout reads: the shared map is keyed by
     // `${from}->${to}` with no system in it, so when two frames both hold an
@@ -327,8 +335,8 @@ function diffSystemFrames(
     // the shared map, and a system added beside one that already held the same
     // edge id rendered `unchanged` instead of `added`. Going through the same
     // helper answers it without a second way to build the same keys.
-    const bf = b?.get(systemId);
-    const af = a?.get(systemId);
+    const bf = b?.get(frame);
+    const af = a?.get(frame);
     const frameDiff = new Map<string, EdgeDiffMeta>();
     const edges = diffEdgeArray(bf?.edges ?? [], af?.edges ?? [], frameDiff);
     const implicitEdgeDetails = diffImplicitEdgeDetails(
@@ -338,7 +346,7 @@ function diffSystemFrames(
       edges,
     );
     for (const [key, meta] of frameDiff) edgeDiff.set(key, meta);
-    merged.set(systemId, {
+    merged.set(frame, {
       edges,
       implicitEdgeDetails,
       edgeDiffState: new Map([...frameDiff].map(([key, meta]) => [key, meta.state])),
@@ -386,9 +394,11 @@ export function diffSystemViewSlices(
   // Systems first, so each frame's pair is known. Their bare states are written
   // after the cards' bare view below, as they always were.
   const systemDiff = new Map<string, NodeDiffMeta>();
-  const unionSystems = diffNodeArray(before.systems, after.systems, systemDiff);
-  const beforeSystemById = new Map(before.systems.map((s) => [s.id, s]));
-  const afterSystemById = new Map(after.systems.map((s) => [s.id, s]));
+  const unionSystems = diffNodeArray(before.systems, after.systems, systemDiff, systemFrameKey);
+  const byFrame = (systems: readonly KrsNode[]) =>
+    new Map(systems.map((s, i) => [systemFrameKey(systems, i), s]));
+  const beforeSystems = byFrame(before.systems);
+  const afterSystems = byFrame(after.systems);
 
   // The primary frame stays in `childNodes`, which carries in-place expansion
   // (#1921). Its before side is the same system's: `before.childNodes` only when
@@ -400,7 +410,7 @@ export function diffSystemViewSlices(
   const beforePrimaryChildren =
     primary === undefined || before.systems[0]?.id === primary.id
       ? before.childNodes
-      : (beforeSystemById.get(primary.id)?.children ?? []);
+      : (beforeSystems.get(primary.id)?.children ?? []);
   // When after has no system at all (the whole model was deleted), the primary
   // is a before-only system and after's canvas scope says nothing about it. The
   // multi-system layout then scopes the frame by the system, as it does every
@@ -419,9 +429,10 @@ export function diffSystemViewSlices(
   // node carries the union of the frame's children, removed ones included.
   const systems = unionSystems.map((sys, i) => {
     if (i === 0) return sys;
+    const key = systemFrameKey(unionSystems, i);
     const children = diffNodeArray(
-      beforeSystemById.get(sys.id)?.children ?? [],
-      afterSystemById.get(sys.id)?.children ?? [],
+      beforeSystems.get(key)?.children ?? [],
+      afterSystems.get(key)?.children ?? [],
       recordCard(frameCardPathOf(sys.id)),
     );
     return { ...sys, children };
