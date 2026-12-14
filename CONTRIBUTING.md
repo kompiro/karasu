@@ -76,8 +76,8 @@ External (you file this) ──────────► Maintainer-internal (
 feature-request ─┬───────────────────────────────────────► /start-dev
                  │  (single, small, design already clear)
                  │
-                 └──► system-requirements ─► design-doc ─► /start-dev
-                      (triage bundle of      (docs/design/
+                 └──► PRD or Epic Issue ───► design-doc ─► /start-dev
+                      (what and why, for     (docs/design/
                        related requests)      <slug>.md via
                                               /hane:design-doc)
 
@@ -85,8 +85,8 @@ bug-report ──────┬────────────────
                  └──► design-doc ─► /start-dev  (when the fix is structural)
 ```
 
-External contributors are **not** expected to author design docs or
-system-requirements bundles — those require deep familiarity with
+External contributors are **not** expected to author design docs, PRDs or
+Epics — those require deep familiarity with
 `docs/concepts.ja.md`, the ADR history, and the
 [Test Perspective Library (TPL)](docs/test-perspectives/README.md). File an
 Issue with the templates and the maintainer will pick the right path.
