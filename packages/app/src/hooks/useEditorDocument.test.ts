@@ -269,11 +269,11 @@ describe("useEditorDocument — the buffer follows the disk (#4059, TPL-1535)", 
         return readFile.call(disk, target);
       });
 
-      const failed = expect(result.current.type("ab")).rejects.toThrow("quota");
+      const save = result.current.type("ab").catch((e: Error) => e.message);
       result.current.dispatch(selectNext);
       await wait(5);
       await fs.writeFile("/next.krs", "outside");
-      await failed;
+      expect(await save).toBe("quota");
       await settle();
       expect(result.current.buffer).toBe("outside");
     });
