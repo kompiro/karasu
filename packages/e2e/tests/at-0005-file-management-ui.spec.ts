@@ -1,7 +1,7 @@
 import { expect, test, type OpfsFixture } from "../fixtures/opfs.js";
 import { replaceEditorContent } from "../fixtures/editor.js";
 import { treeContextMenuAction, treeItem } from "../fixtures/file-tree.js";
-import { editorTextbox, pressChord } from "../fixtures/keyboard.js";
+import { editorTextbox, pressChord, typeAtEditorEnd } from "../fixtures/keyboard.js";
 
 /**
  * AT-0005: File management UI (FileTree CRUD).
@@ -17,10 +17,13 @@ import { editorTextbox, pressChord } from "../fixtures/keyboard.js";
  *    editor, dismiss leaves everything in place
  *  - Clicking the open file keeps an edit whose save has not committed (#3626)
  *  - Creating or renaming onto a taken name is refused in place (#4058)
+ *  - Renaming a folder into itself is refused in place (#4081)
+ *  - The open file follows its folder's rename, and its delete clears the
+ *    editor (#4082)
+ *  - Open folders stay open when files in them are saved or renamed (#4084)
  *
  * Out of scope:
  *  - `.krs.style` extension preservation (unit: `useFileTreeOps.test.ts`).
- *  - Directory rename that succeeds / directory delete (unit: `useFileTreeOps.test.ts`).
  */
 
 const INDEX_KRS = 'system "Index Content" {}\n';
@@ -281,6 +284,169 @@ test.describe("AT-0005 File management UI", () => {
       expect(await opfs.read(`/projects/files/${path}`), path).toBe(content);
     }
     expect(await opfs.read("/projects/files/lib/b.krs")).toBeNull();
+  });
+
+  test("Rename of a folder into itself is refused, and its open file follows a rename (AC-9 / AC-10)", async ({
+    page,
+    opfs,
+  }) => {
+    await opfs.seed({
+      projects: [
+        {
+          id: "files",
+          name: "Files",
+          files: { "index.krs": INDEX_KRS, "src/a.krs": OTHER_KRS, "src2/b.krs": "// src2 b" },
+        },
+      ],
+      lastProjectId: "files",
+    });
+    await opfs.gotoApp();
+    await treeItem(page, "src").click();
+    await treeItem(page, "a.krs").click();
+    const editor = page.locator(".monaco-editor .view-lines").first();
+    await expect(editor).toContainText("Other Content");
+
+    await treeContextMenuAction(page, "src", "Rename");
+    const input = page.getByRole("textbox", { name: "Name", exact: true });
+    await input.fill("src/x");
+    await input.press("Enter");
+    await expect(page.locator(".file-tree").getByRole("alert")).toHaveText(
+      '"src" cannot be moved into itself. Choose another name.',
+    );
+
+    await input.fill("lib");
+    await input.press("Enter");
+    await expect(treeItem(page, "lib")).toHaveCount(1);
+    await expect(treeItem(page, "src")).toHaveCount(0);
+    // The folder stays open under its new name, with the file still selected.
+    await expect(treeItem(page, "a.krs")).toHaveClass(/file-tree-item-selected/);
+
+    // An edit saves to the new path, does not bring `src` back, and closes
+    // neither folder.
+    await treeItem(page, "src2").click();
+    await expect(treeItem(page, "b.krs")).toHaveCount(1);
+    await replaceEditorContent(page, 'system "Edited After Rename" {}\n');
+    await expect
+      .poll(() => opfs.read("/projects/files/lib/a.krs"))
+      .toContain('system "Edited After Rename"');
+    expect(await opfs.read("/projects/files/src/a.krs")).toBeNull();
+    await expect(treeItem(page, "src")).toHaveCount(0);
+    await expect(treeItem(page, "a.krs")).toHaveCount(1);
+    await expect(treeItem(page, "b.krs")).toHaveCount(1);
+  });
+
+  test("text typed while the folder is being renamed is kept and saved (AC-3)", async ({
+    page,
+    opfs,
+  }) => {
+    const files = { "index.krs": INDEX_KRS, "src/a.krs": "// a", "src/z.krs": OTHER_KRS };
+    await opfs.seed({ projects: [{ id: "files", name: "Files", files }], lastProjectId: "files" });
+    await opfs.gotoApp();
+    // A rename copies first. Holding the copy of `z.krs` leaves the time to type
+    // that a folder with many files gives.
+    await page.evaluate(() => {
+      const w = window as unknown as { copyAsked: boolean; releaseCopy: () => void };
+      const getFileHandle = FileSystemDirectoryHandle.prototype.getFileHandle;
+      FileSystemDirectoryHandle.prototype.getFileHandle = async function (name, options) {
+        if (name === "z.krs" && options?.create) {
+          await new Promise<void>((resolve) => {
+            w.releaseCopy = resolve;
+            w.copyAsked = true;
+          });
+        }
+        return getFileHandle.call(this, name, options);
+      };
+    });
+    await treeItem(page, "src").click();
+    await treeItem(page, "a.krs").click();
+    const editor = page.locator(".monaco-editor .view-lines").first();
+    await expect(editor).toContainText("// a");
+
+    await treeContextMenuAction(page, "src", "Rename");
+    const input = page.getByRole("textbox", { name: "Name", exact: true });
+    await input.fill("lib");
+    await input.press("Enter");
+    await page.waitForFunction(() => (window as unknown as { copyAsked: boolean }).copyAsked);
+    expect(await opfs.read("/projects/files/lib/a.krs")).toBe("// a");
+
+    // The rename ends while the keys are still coming.
+    const typed = " typed while the folder moves".repeat(2);
+    const typing = typeAtEditorEnd(page, typed, 30);
+    await expect(editor).toContainText("// a typed wh");
+    await page.evaluate(() => (window as unknown as { releaseCopy: () => void }).releaseCopy());
+    await typing;
+
+    await expect(treeItem(page, "src")).toHaveCount(0);
+    await expect(editor).toContainText(`// a${typed}`);
+    await expect.poll(() => opfs.read("/projects/files/lib/a.krs")).toBe(`// a${typed}`);
+    expect(await opfs.read("/projects/files/src/a.krs")).toBeNull();
+  });
+
+  test("a store that fails says so, and keeps the name free for a retry (AC-11)", async ({
+    page,
+    opfs,
+  }) => {
+    await seedTwoFiles(opfs);
+    await opfs.gotoApp();
+    await expect(treeItem(page, "index.krs")).toHaveCount(1);
+    await page.evaluate(() => {
+      const getFileHandle = FileSystemDirectoryHandle.prototype.getFileHandle;
+      let failed = false;
+      FileSystemDirectoryHandle.prototype.getFileHandle = async function (name, options) {
+        if (name === "fresh.krs" && !failed) {
+          failed = true;
+          throw new DOMException("the store failed", "InvalidStateError");
+        }
+        return getFileHandle.call(this, name, options);
+      };
+    });
+    const input = page.getByRole("textbox", { name: "Name", exact: true });
+
+    await page.getByRole("button", { name: "+File" }).click();
+    await input.fill("fresh");
+    await input.press("Enter");
+    await expect(page.getByText('⚠ Failed to create "fresh": the store failed')).toBeVisible();
+    await expect(input).toHaveCount(0);
+    expect(await opfs.read("/projects/files/fresh.krs")).toBeNull();
+
+    await page.getByRole("button", { name: "+File" }).click();
+    await input.fill("fresh");
+    await input.press("Enter");
+    await expect(treeItem(page, "fresh.krs")).toHaveCount(1);
+  });
+
+  test("Delete of a folder clears the editor when the open file was in it (AC-4)", async ({
+    page,
+    opfs,
+  }) => {
+    await opfs.seed({
+      projects: [
+        {
+          id: "files",
+          name: "Files",
+          files: { "index.krs": INDEX_KRS, "src/a.krs": OTHER_KRS, "src2/b.krs": OTHER_KRS },
+        },
+      ],
+      lastProjectId: "files",
+    });
+    await opfs.gotoApp();
+    const editor = page.locator(".monaco-editor .view-lines").first();
+
+    // The folder next to it, whose name starts the same, takes nothing along.
+    await treeItem(page, "src2").click();
+    await treeItem(page, "b.krs").click();
+    await expect(editor).toContainText("Other Content");
+    page.once("dialog", (d) => void d.accept());
+    await treeContextMenuAction(page, "src", "Delete");
+    await expect(treeItem(page, "src")).toHaveCount(0);
+    await expect(treeItem(page, "b.krs")).toHaveClass(/file-tree-item-selected/);
+    await expect(editor).toContainText("Other Content");
+
+    page.once("dialog", (d) => void d.accept());
+    await treeContextMenuAction(page, "src2", "Delete");
+    await expect(treeItem(page, "src2")).toHaveCount(0);
+    await expect(editor).not.toContainText("Other Content");
+    expect(await opfs.read("/projects/files/src2/b.krs")).toBeNull();
   });
 
   test("clicking the open file keeps an edit that is still being saved (AC-7)", async ({

@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { InMemoryFileSystemProvider } from "@karasu-tools/core";
-import { loadDir, copyDirRecursive } from "./file-tree-fs.js";
+import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
+import { copyForRename, loadDir, loadTree, copyDirRecursive } from "./file-tree-fs.js";
 
 async function setupFs() {
   const fs = new InMemoryFileSystemProvider();
@@ -36,6 +37,34 @@ describe("loadDir", () => {
   });
 });
 
+// #4084
+describe("loadTree", () => {
+  it("reads the open folders at any depth, and only those", async () => {
+    const fs = await setupFs();
+    await fs.writeFile("/project/sub/deep/c.krs", "");
+    await fs.writeFile("/project/closed/d.krs", "");
+
+    const nodes = await loadTree(
+      "/project",
+      fs,
+      new Set(["/project/sub", "/project/sub/deep", "/project/gone"]),
+    );
+
+    expect(nodes.map((n) => [n.name, n.expanded])).toEqual([
+      ["closed", false],
+      ["index.krs", false],
+      ["sub", true],
+    ]);
+    expect(nodes[0].children).toBeUndefined();
+    const sub = nodes[2].children ?? [];
+    expect(sub.map((n) => [n.name, n.expanded])).toEqual([
+      ["b.krs", false],
+      ["deep", true],
+    ]);
+    expect(sub[1].children?.map((n) => n.path)).toEqual(["/project/sub/deep/c.krs"]);
+  });
+});
+
 describe("copyDirRecursive", () => {
   it("copies files and nested directories to the destination", async () => {
     const fs = await setupFs();
@@ -51,5 +80,51 @@ describe("copyDirRecursive", () => {
 
     expect(await fs.readFile("/project/index.krs")).toBe("system A {}");
     expect(await fs.readFile("/project/sub/b.krs")).toBe("system B {}");
+  });
+});
+
+// #4082: a name that a failed rename left behind would be refused on the retry.
+describe("copyForRename", () => {
+  it.each([
+    ["/project/sub", "/project/lib", "directory"],
+    ["/project/index.krs", "/project/main.krs", "file"],
+  ] as const)("leaves %s, and nothing at %s, when the copy fails", async (from, to, kind) => {
+    const fs = await setupFs();
+    const failed = kind === "file" ? "writeFile" : "readFile";
+    vi.spyOn(fs, failed).mockRejectedValueOnce(new Error("store failed"));
+
+    const moveEditor = vi.fn<() => Promise<null>>(async () => null);
+    await expect(copyForRename(fs, from, to, kind, moveEditor)).rejects.toThrow("store failed");
+
+    expect(moveEditor).not.toHaveBeenCalled();
+    expect(await fs.exists(to)).toBe(false);
+    expect(await fs.exists(from)).toBe(true);
+    await copyForRename(fs, from, to, kind, moveEditor);
+    expect(await fs.exists(to)).toBe(true);
+  });
+
+  it("does not bring back a file deleted meanwhile", async () => {
+    const fs = new ObservableFileSystemProvider(await setupFs());
+    await copyForRename(fs, "/project/sub", "/project/lib", "directory", async () => {
+      await fs.delete("/project/sub/b.krs");
+      return null;
+    });
+
+    expect(await fs.exists("/project/lib")).toBe(true);
+    expect(await fs.exists("/project/lib/b.krs")).toBe(false);
+  });
+
+  it("copies again what was saved meanwhile, but not over what the editor saved", async () => {
+    const fs = new ObservableFileSystemProvider(await setupFs());
+    await fs.writeFile("/project/sub/open.krs", "old");
+    await copyForRename(fs, "/project/sub", "/project/lib", "directory", async () => {
+      await fs.writeFile("/project/sub/b.krs", "saved late");
+      await fs.writeFile("/project/sub/open.krs", "saved late");
+      await fs.writeFile("/project/lib/open.krs", "saved by the editor");
+      return "/project/lib/open.krs";
+    });
+
+    expect(await fs.readFile("/project/lib/b.krs")).toBe("saved late");
+    expect(await fs.readFile("/project/lib/open.krs")).toBe("saved by the editor");
   });
 });

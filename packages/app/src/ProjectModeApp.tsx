@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ProjectSelector } from "./components/ProjectSelector.js";
 import { SwitchProjectCommand } from "./components/SwitchProjectCommand.js";
 import { FileTree } from "./components/FileTree.js";
-import { AppShell } from "./components/AppShell.js";
+import { AppShell, type EditorSaves } from "./components/AppShell.js";
 import { PasteCompareDialog } from "./components/PasteCompareDialog.js";
 import { ErrorBanner } from "./components/ErrorBanner.js";
 import { FirstRunExperience } from "./components/first-run/FirstRunExperience.js";
@@ -22,6 +22,7 @@ import { ProjectManager } from "./fs/project-manager.js";
 import { SnapshotManager } from "./fs/snapshot-manager.js";
 import { useProjectNavigation, type DecideInitialHash } from "./hooks/useProjectNavigation.js";
 import { useFileSelection } from "./hooks/useFileSelection.js";
+import { useOpenFileTracking } from "./hooks/useOpenFileTracking.js";
 import { useProjectInitialization } from "./hooks/useProjectInitialization.js";
 import { useProjectActions } from "./hooks/useProjectActions.js";
 import { usePasteCompare } from "./hooks/usePasteCompare.js";
@@ -113,7 +114,7 @@ export function ProjectModeApp() {
     dispatch,
     decideInitialHash,
   );
-  const { selectFile, keepOpenFile, clickFile } = useFileSelection(fs, dispatch);
+  const { selectFile, keepOpenFile, clickFile, followFileChange } = useFileSelection(fs, dispatch);
 
   const { seededDefaults } = useProjectInitialization({
     pm,
@@ -184,23 +185,16 @@ export function ProjectModeApp() {
     [selectFile],
   );
 
-  const handleFileDeleted = useCallback(
-    (path: string) => {
-      if (currentFilePath === path) {
-        dispatch({ type: "SELECT_FILE", path: "", content: "" });
-      }
-    },
-    [currentFilePath, dispatch],
-  );
-
-  const handleFileRenamed = useCallback(
-    (oldPath: string, newPath: string) => {
-      if (currentFilePath === oldPath) {
-        void selectFile(newPath);
-      }
-    },
-    [currentFilePath, selectFile],
-  );
+  const editorSavesRef = useRef<EditorSaves | null>(null);
+  const saveBuffer = useCallback(async () => editorSavesRef.current?.saveBuffer(), []);
+  const settleSaves = useCallback(async () => editorSavesRef.current?.settle(), []);
+  const { handleFileRenameStart, handleFileRenamed, handleFileDeleted } = useOpenFileTracking({
+    currentFilePath,
+    fileContent,
+    dispatch,
+    followFileChange,
+    saveBuffer,
+  });
 
   const handleSelectProject = useCallback(
     (project: Project) => {
@@ -252,7 +246,10 @@ export function ProjectModeApp() {
       onSelectFile={handleFileClicked}
       onFileCreated={handleFileCreated}
       onFileDeleted={handleFileDeleted}
+      onFileRenameStart={handleFileRenameStart}
       onFileRenamed={handleFileRenamed}
+      settleSaves={settleSaves}
+      reportError={reportError}
       onCompareWithCurrent={handleCompareWithCurrent}
       onCompareWithPaste={paste.openPasteDialog}
       onSnapshotNow={snapshot.snapshotNow}
@@ -269,6 +266,7 @@ export function ProjectModeApp() {
         sidebarContent={sidebarContent}
         onViewPasted={compareSource?.kind === "pasted" ? paste.viewPasted : undefined}
         onFileChange={selectFile}
+        editorSavesRef={editorSavesRef}
       />
       <SwitchProjectCommand
         projects={projects}
