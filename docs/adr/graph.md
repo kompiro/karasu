@@ -240,6 +240,7 @@ flowchart TD
     ADR_3977["ADR-3977<br/>Dependabot security alert 2026-12-03（minimatch ..."]
     ADR_4005["ADR-4005<br/>Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま..."]
     ADR_4028["ADR-4028<br/>Low PR merger の App に Issues の書き込み権限を足し、マージした P..."]
+    ADR_4094["ADR-4094<br/>PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは P..."]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -327,6 +328,7 @@ flowchart TD
     ADR_2477["ADR-2477<br/>並列エッジの perpendicular nudge は「重なっているか」で判定する"]
     ADR_2501["ADR-2501<br/>起点スコープに反するエッジ宣言はどのビューにも描画しない"]
     ADR_3480["ADR-3480<br/>edge の canonical id（base form）は `.krs.style` で読..."]
+    ADR_3655["ADR-3655<br/>エッジの宛先はモデルを作るときに 1 回だけ決め、宛先があるエッジは描くか報告する"]
     ADR_3702["ADR-3702<br/>解決済み edge スタイルの kind 無しキーと kind 付きキーを重ならないようにする"]
     ADR_9019["ADR-9019<br/>`.krs.style` の edge `direction` プロパティ — 矢印の流れる向..."]
   end
@@ -716,6 +718,7 @@ flowchart TD
   ADR_3896 --> ADR_3286
   ADR_3896 --> ADR_3542
   ADR_4028 --> ADR_3673
+  ADR_4094 --> ADR_3896
   ADR_9007 --> ADR_9008
   ADR_9007 --> ADR_21
   ADR_9011 --> ADR_9007
@@ -1240,6 +1243,7 @@ flowchart TD
   class ADR_3601 accepted
   class ADR_3620 accepted
   class ADR_3654 accepted
+  class ADR_3655 accepted
   class ADR_3673 accepted
   class ADR_3689 accepted
   class ADR_3702 accepted
@@ -1264,6 +1268,7 @@ flowchart TD
   class ADR_3978 accepted
   class ADR_4005 accepted
   class ADR_4028 accepted
+  class ADR_4094 accepted
   class ADR_9001 accepted
   class ADR_9002 accepted
   class ADR_9003 accepted
