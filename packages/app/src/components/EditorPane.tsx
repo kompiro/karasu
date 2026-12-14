@@ -161,21 +161,34 @@ export function EditorPane({ path, value, onChange, onEditorReady, onFormat }: E
   // keeps the onChange of the file it was typed in (#4101).
   const isComposingRef = useRef(false);
   const pendingRef = useRef<{ value: string; onChange: (value: string) => void } | null>(null);
+  const endComposition = useCallback(() => {
+    isComposingRef.current = false;
+    const pending = pendingRef.current;
+    pendingRef.current = null;
+    // In a microtask: when a file switch ends the composition, this runs inside
+    // React's own effects, where flushSync does nothing.
+    if (pending) queueMicrotask(() => renderChange(pending.onChange, pending.value));
+  }, []);
 
-  // A model lasts as long as its file stays open, so what a file held before a
-  // rename, a delete or an outside write cannot come back with it (#4100).
-  // Monaco itself gives the undo history back when a file is opened again with
+  // A model lasts as long as its file stays open, so undo never reaches the
+  // content of another file, or of one that had the name before (#4100). Monaco
+  // itself gives the undo history back when a path is opened again with exactly
   // the content it was left with. KarasuEditor's effects run first, so it has
   // switched to the model of `path` by now.
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const modelRef = useRef<editor.ITextModel | null>(null);
   useEffect(() => {
     const opened = editorRef.current?.getModel() ?? null;
-    if (modelRef.current !== opened) modelRef.current?.dispose();
+    if (modelRef.current !== opened) {
+      modelRef.current?.dispose();
+      // Where Monaco types into a textarea (no EditContext: Firefox, Safari), a
+      // switch drops the composition without an event.
+      endComposition();
+    }
     modelRef.current = opened;
     // `path` is a trigger, not a value this body reads: the model changes with it.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
-  }, [path]);
+  }, [path, endComposition]);
 
   const handleBeforeMount = useCallback((monaco: Monaco) => {
     monacoRef.current = monaco;
@@ -199,16 +212,9 @@ export function EditorPane({ path, value, onChange, onEditorReady, onFormat }: E
       editorInstance.onDidCompositionStart(() => {
         isComposingRef.current = true;
       });
-      editorInstance.onDidCompositionEnd(() => {
-        isComposingRef.current = false;
-        const pending = pendingRef.current;
-        pendingRef.current = null;
-        // Not flushed here: when opening another file ends the composition, this
-        // runs inside React's own effects.
-        if (pending) queueMicrotask(() => renderChange(pending.onChange, pending.value));
-      });
+      editorInstance.onDidCompositionEnd(endComposition);
     },
-    [onEditorReady],
+    [onEditorReady, endComposition],
   );
 
   const handleChange = useCallback(

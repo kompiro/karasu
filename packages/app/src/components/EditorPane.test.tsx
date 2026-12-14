@@ -140,6 +140,22 @@ describe("EditorPane IME composition gating", () => {
     expect(onIndexChange).toHaveBeenCalledExactlyOnceWith("index に");
     expect(onOtherChange).not.toHaveBeenCalled();
   });
+
+  it("ends a composition that the switch dropped without an event", async () => {
+    const onIndexChange = vi.fn<(value: string) => void>();
+    const onOtherChange = vi.fn<(value: string) => void>();
+    const { rerender } = renderEditor(onIndexChange);
+
+    compositionStartListener?.();
+    lastChange?.("index に");
+    currentModel = makeModel();
+    rerender(pane(onOtherChange, "/other.krs"));
+    await Promise.resolve();
+    lastChange?.("other typed");
+
+    expect(onIndexChange).toHaveBeenCalledExactlyOnceWith("index に");
+    expect(onOtherChange).toHaveBeenCalledExactlyOnceWith("other typed");
+  });
 });
 
 describe("EditorPane keeps the value in step with the keys", () => {

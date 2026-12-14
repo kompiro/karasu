@@ -30,7 +30,8 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-4100-editor-file-switch.spec.ts` › `undo does not bring back the content a renamed or deleted file had (AT-C, AT-D)`
 
-- [ ] AT-D: 消したファイルと同じ名前で作り直したファイルで undo しても、消したファイルの内容は戻らない
+- [ ] AT-D: 消したファイルと同じ名前で作り直したファイルで undo しても、消したファイルの内容は戻らない。ただし、中身を空にして
+  から消したファイルは、作り直した空のファイルと区別できず、undo で空にする前の内容に戻る（AT-B と同じ扱い）
 
   > ✅ Automated — `packages/e2e/tests/at-4100-editor-file-switch.spec.ts` › `undo does not bring back the content a renamed or deleted file had (AT-C, AT-D)`
 
@@ -38,11 +39,11 @@ type: product
 
 - [ ] AT-E: 次のファイルの読み込みを待つ間に変換を始め、変換中に次のファイルが開いても、次のファイルに前のファイルの内容は入らない
 
-  > ✅ Automated — `packages/e2e/tests/at-4100-editor-file-switch.spec.ts` › `a composition open while the next file opens stays in the file it was typed in (AT-E, AT-F)`
+  > ✅ Automated — `packages/e2e/tests/at-4100-editor-file-switch.spec.ts` › `a composition open while the next file opens stays in the file it was typed in (AT-E, AT-F)` / `a composition stays in its file where Monaco types into a textarea (AT-E, AT-F)`
 
-- [ ] AT-F: そのとき変換中だった文字列は、打っていたファイルに保存される
+- [ ] AT-F: そのとき変換中だった文字列は、打っていたファイルに保存される。そのあと次のファイルに打った内容も保存される
 
-  > ✅ Automated — `packages/e2e/tests/at-4100-editor-file-switch.spec.ts` › `a composition open while the next file opens stays in the file it was typed in (AT-E, AT-F)` ／ `packages/app/src/components/EditorPane.test.tsx` › `hands a composition that another file cut short to the file it was typed in`
+  > ✅ Automated — `packages/e2e/tests/at-4100-editor-file-switch.spec.ts` › `a composition open while the next file opens stays in the file it was typed in (AT-E, AT-F)` / `a composition stays in its file where Monaco types into a textarea (AT-E, AT-F)` ／ `packages/app/src/components/EditorPane.test.tsx` › `hands a composition that another file cut short to the file it was typed in` / `ends a composition that the switch dropped without an event`
 
 ### AC-3: 速く打っても文字が落ちない
 

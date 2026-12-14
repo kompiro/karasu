@@ -44,6 +44,44 @@ async function undoThenType(page: Page, times: number, mark: string) {
   await page.keyboard.type(mark);
 }
 
+/** Composes in index.krs while other.krs opens, then types in other.krs: each file gets its own. */
+async function composeWhileNextFileOpens(page: Page, opfs: OpfsFixture) {
+  // React logs a flushSync called inside its own effects, and does not flush.
+  const reactErrors: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error" && m.text().includes("flushSync")) reactErrors.push(m.text());
+  });
+  // Holds the read of other.krs, so that typing goes on in index.krs meanwhile.
+  await page.addInitScript(() => {
+    const w = window as unknown as { releaseRead: () => void };
+    const gate = new Promise<void>((resolve) => {
+      w.releaseRead = resolve;
+    });
+    const getFile = FileSystemFileHandle.prototype.getFile;
+    FileSystemFileHandle.prototype.getFile = async function () {
+      if (this.name === "other.krs") await gate;
+      return getFile.call(this);
+    };
+  });
+  await openIndex(page, opfs);
+  await treeItem(page, "other.krs").click();
+  await focusEditor(page);
+  await page.keyboard.press("ControlOrMeta+End");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.imeSetComposition", { text: "に", selectionStart: 1, selectionEnd: 1 });
+  await expect(viewLines(page)).toContainText("に");
+  await page.evaluate(() => (window as unknown as { releaseRead: () => void }).releaseRead());
+  await expect(viewLines(page)).toContainText("Other Content");
+
+  // Typing goes on in the file now open, and is saved there.
+  await focusEditor(page);
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("// typed");
+  await expect.poll(() => opfs.read(OTHER_PATH)).toBe(`${OTHER}// typed`);
+  await expect.poll(() => opfs.read(INDEX_PATH)).toBe(`${INDEX}に`);
+  expect(reactErrors).toEqual([]);
+}
+
 test.describe("AT-4100 switching files in the editor", () => {
   test("undo after opening a file reaches neither the last file's content nor its edits (AT-A, AT-B)", async ({
     page,
@@ -105,33 +143,16 @@ test.describe("AT-4100 switching files in the editor", () => {
     page,
     opfs,
   }) => {
-    // Holds the read of other.krs, so that typing goes on in index.krs meanwhile.
-    await page.addInitScript(() => {
-      const w = window as unknown as { releaseRead: () => void };
-      const gate = new Promise<void>((resolve) => {
-        w.releaseRead = resolve;
-      });
-      const getFile = FileSystemFileHandle.prototype.getFile;
-      FileSystemFileHandle.prototype.getFile = async function () {
-        if (this.name === "other.krs") await gate;
-        return getFile.call(this);
-      };
-    });
-    await openIndex(page, opfs);
-    await treeItem(page, "other.krs").click();
-    await focusEditor(page);
-    await page.keyboard.press("ControlOrMeta+End");
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Input.imeSetComposition", { text: "に", selectionStart: 1, selectionEnd: 1 });
-    await expect(viewLines(page)).toContainText("に");
-    await page.evaluate(() => (window as unknown as { releaseRead: () => void }).releaseRead());
-    await expect(viewLines(page)).toContainText("Other Content");
+    await composeWhileNextFileOpens(page, opfs);
+  });
 
-    // Typing goes on in the file now open, and is saved there.
-    await focusEditor(page);
-    await page.keyboard.press("ControlOrMeta+End");
-    await page.keyboard.type("// typed");
-    await expect.poll(() => opfs.read(OTHER_PATH)).toBe(`${OTHER}// typed`);
-    await expect.poll(() => opfs.read(INDEX_PATH)).toBe(`${INDEX}に`);
+  test("a composition stays in its file where Monaco types into a textarea (AT-E, AT-F)", async ({
+    page,
+    opfs,
+  }) => {
+    // Firefox and Safari have no EditContext, and Monaco then uses a textarea.
+    await page.addInitScript(() => Reflect.deleteProperty(window, "EditContext"));
+    await composeWhileNextFileOpens(page, opfs);
+    await expect(page.locator(".monaco-editor textarea.inputarea")).toHaveCount(1);
   });
 });
