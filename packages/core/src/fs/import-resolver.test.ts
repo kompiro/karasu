@@ -5056,6 +5056,58 @@ facet pii {
       },
     );
 
+    it.each(orders(`import "./extra.krs"\n`, `import "./common.krs"\n`))(
+      "a collision is reported whichever declaration without content came first, %s",
+      async (_n, both) => {
+        const { apis, codes } = await project({
+          "index.krs": `import "./x.krs"\nimport { S.Api } from "./y.krs"\n`,
+          "x.krs": `${both}import { Api } from "./api.krs"\n`,
+          "y.krs": `import "./common.krs"\nimport { Api } from "./other.krs"\n`,
+          "extra.krs": names,
+          "common.krs": names,
+          "api.krs": definition,
+          "other.krs": `service Api {\n  domain Pay {}\n}\n`,
+        });
+        expect(apis).toEqual([["Order"]]);
+        expect(codes).toEqual(["duplicate-node-in-system"]);
+      },
+    );
+
+    it.each(orders(`import "./mid.krs"\n`, `import { Api } from "./api.krs"\n`))(
+      "a system with parts does not ask for the definition because a top-level service joined them, %s",
+      async (_n, index) => {
+        const { krsFile } = await project({
+          "index.krs": `${index}${names}`,
+          "mid.krs": `import { Legacy.Api.Stock } from "./legacy.krs"\nimport { Api } from "./names.krs"\n`,
+          "legacy.krs": `system Legacy {\n  service Api {\n    domain Stock {}\n  }\n}\n`,
+          "names.krs": `service Api {}\n`,
+          "api.krs": definition,
+        });
+        const children = krsFile.systems.map((s) => [
+          s.id,
+          ...s.children.flatMap((n) => n.children.map((c) => c.id)),
+        ]);
+        expect(children.sort()).toEqual([
+          ["Legacy", "Stock"],
+          ["S", "Order"],
+        ]);
+      },
+    );
+
+    it.each(orders(`import "./other.krs"\n`, `import "./api.krs"\n`))(
+      "a copy of a top-level service counts with it, wherever that one is listed, %s",
+      async (_n, both) => {
+        const { codes } = await project({
+          "index.krs": `${both}import "./uses.krs"\n`,
+          "other.krs": `service Api {\n  domain Pay {}\n}\n`,
+          "api.krs": definition,
+          "tagged.krs": `service Api [x] {}\n`,
+          "uses.krs": `import { Api } from "./api.krs"\nimport { Api } from "./tagged.krs"\nsystem S {\n  client W {}\n  W -> Api\n}\n`,
+        });
+        expect(codes).toEqual(["node-id-multiple-locations"]);
+      },
+    );
+
     it("two services with content stay two when one definition replaces both (#4044)", async () => {
       const { krsFile, codes } = await project({
         "index.krs": `import { Api } from "./api.krs"\nsystem Legacy {\n  service Api @deprecated { domain A {} }\n}\nsystem Next {\n  service Api @migration_target { domain B {} }\n}\n`,
@@ -5099,7 +5151,7 @@ facet pii {
           "",
         ),
       });
-      expect(keys).toHaveBeenCalledTimes(40 + 1);
+      expect(keys).toHaveBeenCalledTimes(40);
       keys.mockRestore();
     });
 

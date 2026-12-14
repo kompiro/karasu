@@ -213,7 +213,7 @@ export class NodeArrival {
     for (const system of owner.systems) {
       const service = findService(system, id);
       if (
-        (service && this.blocks.namingOf(service)) ||
+        (service && this.blocks.namingOf(service)?.inSystem) ||
         system.edges.some((e) => touchesChild(e, system, id))
       ) {
         asking.push(system);

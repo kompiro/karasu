@@ -61,6 +61,8 @@ export class BlockOwnership {
   private standings = new WeakMap<KrsNode, ReadonlySet<KrsNode>>();
   private ownStandings = new WeakMap<KrsNode, Set<KrsNode>>();
   private namings = new WeakMap<KrsNode, Naming>();
+  /** Declarations without content that met at one node, each linked towards the same one. */
+  private metWith = new WeakMap<KrsNode, KrsNode>();
   /** A service whose body a definition replaced (#4044): the body it had first. */
   private replaced = new WeakMap<KrsNode, KrsNode>();
   /** What each place for a service was made from, whose facets it shows. */
@@ -256,7 +258,7 @@ export class BlockOwnership {
   addNaming(block: KrsNode, other: Naming): void {
     const known = this.namings.get(block);
     if (known === undefined) this.namings.set(block, other);
-    if (known === undefined || !addsTo(known, other)) return;
+    if (known === undefined || !this.meet(known, other)) return;
     let own = known;
     if (known.of !== block || !known.from) {
       own = {
@@ -282,7 +284,28 @@ export class BlockOwnership {
   saysNothingNew(held: KrsNode, incoming: KrsNode): boolean {
     if (incoming.children.length > 0 || this.bodyOf(incoming)) return false;
     const [mine, theirs] = [this.namingOf(held), this.namingOf(incoming)];
-    return mine !== undefined && theirs !== undefined && !addsTo(mine, theirs);
+    return mine !== undefined && theirs !== undefined && !this.meet(mine, theirs);
+  }
+
+  /**
+   * Both arrived at one node, so they declare one service: whichever of them came
+   * first, {@link sameLineage} finds it. Whether `other` adds anything to `known`.
+   */
+  private meet(known: Naming, other: Naming): boolean {
+    const [a, b] = [this.lineageOf(known), this.lineageOf(other)];
+    if (a !== b) this.metWith.set(b, a);
+    return addsTo(known, other);
+  }
+
+  private lineageOf(naming: Naming): KrsNode {
+    let node = naming.first;
+    for (let next = this.metWith.get(node); next; next = this.metWith.get(node)) {
+      // Halves the way for the next one that asks: very many can be linked.
+      const after = this.metWith.get(next);
+      if (after) this.metWith.set(node, after);
+      node = after ?? next;
+    }
+    return node;
   }
 
   /**
@@ -415,15 +438,13 @@ export class BlockOwnership {
   /**
    * Whether the two, which collide, are versions of one service: two files each
    * gave a definition to one declaration without content, or put one over the
-   * same body. Where several of those arrived, only the first is compared.
+   * same body.
    */
   sameLineage(held: KrsNode, incoming: KrsNode): boolean {
     const body = (node: KrsNode) => this.replaced.get(node) ?? this.bodyOf(node);
-    const named = this.namingOf(held)?.first;
-    return (
-      body(held) === body(incoming) ||
-      (named !== undefined && named === this.namingOf(incoming)?.first)
-    );
+    if (body(held) === body(incoming)) return true;
+    const [mine, theirs] = [this.namingOf(held), this.namingOf(incoming)];
+    return !!mine && !!theirs && this.lineageOf(mine) === this.lineageOf(theirs);
   }
 
   /**
