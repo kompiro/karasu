@@ -972,6 +972,28 @@ system Shop { service A {} }`,
       },
     );
 
+    it("leaves an edge through a child that stands for another system in its file (#3655)", async () => {
+      await fs.writeFile(
+        "/project/index.krs",
+        `import { Erp } from "lib.krs"
+system Shop { service A {} }`,
+      );
+      await fs.writeFile(
+        "/project/lib.krs",
+        `import "erp.krs"
+system Shop {
+  service A {}
+  service Erp [external] {}
+  A -> Erp.Ledger "posts"
+}`,
+      );
+      await fs.writeFile("/project/erp.krs", `system Erp { service Ledger {} }`);
+
+      const { krsFile } = await resolver.resolve("/project/index.krs");
+      expect(krsFile.systems[0].children.map((c) => c.id)).toContain("Erp");
+      expect(krsFile.systems[0].edges).toEqual([]);
+    });
+
     it("keeps edges over the same pair that differ in kind or label (#2780)", async () => {
       // The spec's dedup identity is (from, to, kind, label). This path once
       // compared only (from, to): the importer's `->` decided the arrow for

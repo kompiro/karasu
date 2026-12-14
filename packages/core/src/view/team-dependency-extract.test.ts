@@ -240,6 +240,24 @@ organization O {
 });
 
 describe("extractTeamDependencies — reach and ownership units", () => {
+  it("pairs an id that names several nodes with the owner of each, and a path with one", () => {
+    const teamsOf = (target: string) =>
+      report(`
+system S {
+  service A { domain D { D -> ${target} } }
+  service B { domain E {} }
+  service C { domain E {} }
+}
+organization O {
+  team ta { owns A }
+  team tb { owns B }
+  team tc { owns C }
+}
+`).dependencies.map((d) => d.toTeam);
+    expect(teamsOf("E")).toEqual(["tb", "tc"]);
+    expect(teamsOf("S.C.E")).toEqual(["tc"]);
+  });
+
   it("does not pair a bare endpoint with a same-named node in another system", () => {
     // The scope rule exempts `domain -> domain`, so this edge resolves through
     // the whole-model fallback. Unbounded, that fallback reaches `Db` in S2 and

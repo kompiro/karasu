@@ -1,6 +1,7 @@
 import type {
   KrsNode,
   KrsEdge,
+  KrsFile,
   DeployNode,
   NodeIdPath,
   OrganizationBlock,
@@ -817,29 +818,29 @@ function styleSliceEdges(
   }
 }
 
-const flattenedRulesCache = new WeakMap<StyleSheet[], StyleRule[]>();
-
 /**
- * Give a view slice's derived edges a style entry after `resolveStyles` ran.
+ * The styles of each page of a static bundle. They are resolved once for the
+ * model, and `stylesOf` gives a page's slice a copy with an entry for every edge
+ * of it, as the compile path does by handing its slice to `resolveStyles` as
+ * `extraEdges`.
  *
- * The compile path hands the slice's edges to `resolveStyles` as `extraEdges`
- * up front. The static bundles cannot: they resolve styles once and then
- * extract one slice per drill-down page, so an edge that exists only on a page
- * — `[implicit]` service edges, `[projected]` store relations (#2721) — fell
- * back to `defaultEdgeStyle` there, losing its colour and even its `[async]`
- * dash. Calling this on each page's slice closes that gap (TPL-219: the static
- * bundle shows what the app shows). Returns the slice for use inline.
+ * Without an entry an edge that exists only on a page (`[implicit]` service
+ * edges, `[projected]` store relations, #2721) falls back to `defaultEdgeStyle`,
+ * losing its colour and even its `[async]` dash (TPL-219: the static bundle shows
+ * what the app shows). In one map for all pages, two edges on two pages between
+ * the same two ids would take each other's style (#3655).
  */
-export function styleDerivedEdges<T extends ViewSpelledEdges>(
-  slice: T,
-  styles: ResolvedStyles,
+export function pageStyles(
+  systems: KrsNode[],
   sheets: StyleSheet[],
-): T {
-  let rules = flattenedRulesCache.get(sheets);
-  if (!rules) {
-    rules = flattenSheetsInCascadeOrder(sheets);
-    flattenedRulesCache.set(sheets, rules);
-  }
-  styleSliceEdges(styles.edges, rules, viewSpelledEdges(slice));
-  return slice;
+  nodePathRanking: KrsFile["nodePathRanking"] | undefined,
+): { warnings: ResolvedStyleWarning[]; stylesOf: (slice: ViewSpelledEdges) => ResolvedStyles } {
+  const base = resolveStyles(systems, sheets, [], undefined, undefined, undefined, nodePathRanking);
+  const rules = flattenSheetsInCascadeOrder(sheets);
+  const stylesOf = (slice: ViewSpelledEdges): ResolvedStyles => {
+    const edges = new Map(base.edges);
+    styleSliceEdges(edges, rules, viewSpelledEdges(slice));
+    return { ...base, edges };
+  };
+  return { warnings: base.warnings, stylesOf };
 }

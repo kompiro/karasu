@@ -12,7 +12,7 @@ import type { RenderOptions } from "./render-options.js";
 import { buildGroupLabelIndex, buildTeamLabelIndex, declaredGroupOrderOf } from "./group-labels.js";
 import { renderOrgView } from "./org-renderer.js";
 import { escapeXml } from "./svg-builder.js";
-import { resolveStyles, styleDerivedEdges } from "../resolver/style-resolver.js";
+import { pageStyles, resolveStyles } from "../resolver/style-resolver.js";
 import { collectLegendUsage } from "../legend/usage.js";
 import { getBuiltinStyleSheet, type AnnotationBadgeLabels } from "../builtins/default-style.js";
 import { withDisplayModeSheet } from "../builtins/display-mode-sheets.js";
@@ -298,15 +298,7 @@ export function buildAllLayersSvg(
   }
 
   const { sheets, diagnostics } = buildStyles(displayMode, styleSource, theme, badgeLabels);
-  const styles = resolveStyles(
-    effectiveSystems,
-    sheets,
-    [],
-    undefined,
-    undefined,
-    undefined,
-    krsFile.nodePathRanking,
-  );
+  const { stylesOf } = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking);
   const rootNode = effectiveSystems[0];
   const rootLabel = rootNode.label ?? rootNode.id;
   const ownerIndex = krsFile.ownerIndex ?? new Map();
@@ -318,14 +310,14 @@ export function buildAllLayersSvg(
   const levels: AllLayersLevel[] = [];
   collectAllLayersLevelsGeneric(
     {
-      getSlice: (path) => styleDerivedEdges(extract(path), styles, sheets),
+      getSlice: extract,
       hasContent: (slice) => slice.childNodes.length > 0 || slice.systems.length > 0,
       getChildren: systemDrillChildren,
       // Each stacked band carries the legends for its own depth scope
       // (Issue #1513): top band = system / unscoped, service bands =
       // `legend service`, domain bands = `legend domain`.
       render: (slice, links) =>
-        render(slice, styles, undefined, ownerIndex, displayMode, links, {
+        render(slice, stylesOf(slice), undefined, ownerIndex, displayMode, links, {
           theme,
           ...legendOptions,
           viewScope: legendScopeForLogicalSlice(slice),

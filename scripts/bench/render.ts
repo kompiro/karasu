@@ -37,10 +37,7 @@ import {
   legendScopeForLogicalSlice,
   render,
 } from "../../packages/core/src/renderer/svg-renderer.ts";
-import {
-  resolveStyles,
-  styleDerivedEdges,
-} from "../../packages/core/src/resolver/style-resolver.ts";
+import { pageStyles } from "../../packages/core/src/resolver/style-resolver.ts";
 import type { KrsFile, KrsNode } from "../../packages/core/src/types/ast.ts";
 import { withUnassignedSystem } from "../../packages/core/src/view/unassigned-system.ts";
 import { createViewExtractor } from "../../packages/core/src/view/view-extract.ts";
@@ -108,7 +105,7 @@ function walkLevels(krsFile: KrsFile): LevelTiming[] {
   // build; the per-level numbers then cover extraction alone.
   const extractSlice = createViewExtractor(systems);
   const { sheets } = buildStyles(undefined);
-  const styles = resolveStyles(systems, sheets, []);
+  const { stylesOf } = pageStyles(systems, sheets, undefined);
   const ownerIndex = krsFile.ownerIndex ?? new Map<string, string>();
   const legendOptions = buildLegendRenderOptions(krsFile, sheets);
   const groupLabels = buildGroupLabelIndex(krsFile, undefined);
@@ -120,7 +117,7 @@ function walkLevels(krsFile: KrsFile): LevelTiming[] {
   const childrenOf = (slice: ViewSlice): KrsNode[] =>
     slice.systems.length > 0 ? slice.systems.flatMap((s) => s.children) : slice.childNodes;
   const extract = (path: string[]): { value: ViewSlice; ms: number } =>
-    timed(() => styleDerivedEdges(extractSlice(path), styles, sheets));
+    timed(() => extractSlice(path));
 
   const levels: LevelTiming[] = [];
   const walk = (path: string[]): void => {
@@ -138,7 +135,7 @@ function walkLevels(krsFile: KrsFile): LevelTiming[] {
     const links = new Map(drillable.map((c) => [c.id, anchorId("system", c.id)]));
     const slice = level.value;
     const rendered = timed(() =>
-      render(slice, styles, undefined, ownerIndex, undefined, links, {
+      render(slice, stylesOf(slice), undefined, ownerIndex, undefined, links, {
         ...legendOptions,
         viewScope: legendScopeForLogicalSlice(slice),
         boundaryMembership: krsFile.boundaryMembership,

@@ -40,21 +40,25 @@ export function readEdgeTarget(
   edge: Pick<KrsEdge, "from" | "to" | "toPath">,
 ): EdgeTargetReading {
   const peers = index.peers(container);
+  const isOwn = container.children.some((c) => c.id === edge.from);
   const readings = targetReadings(edge).map((ref) => resolveEdgeEndpoint(index, container, ref));
   for (const resolution of readings) {
     const spelled = { from: edge.from, to: edge.to, toPath: resolution.ref };
     const drawn = resolution.matches.filter((m) => drawsEdgeTarget(index, container, spelled, m));
+    // An edge between two children of the block itself is drawn in its own view,
+    // although the rule keeps the end out of reach (#4050).
+    const inside = isOwn
+      ? resolution.matches.find((m) => childOf(m.path, index.pathOf(container)) !== undefined)
+      : undefined;
+    // So the sibling comes before a peer of the block that shares its id.
+    if (inside && edge.from !== container.id) {
+      return { resolution, target: inside.path, inReach: drawn.length > 0 };
+    }
     // A peer comes first; between domains of two other services the last one wins (#4053).
     const reached =
       drawn.find((m) => peers.has(nodePathIdentityKey(m.path))) ??
       (container.kind === "domain" ? drawn[drawn.length - 1] : drawn[0]);
     if (reached) return { resolution, target: reached.path, inReach: true };
-
-    // Between two children of the block itself: its own view draws the edge,
-    // although the rule keeps it out of reach (#4050).
-    const inside = container.children.some((c) => c.id === edge.from)
-      ? resolution.matches.find((m) => childOf(m.path, index.pathOf(container)) !== undefined)
-      : undefined;
     if (inside) return { resolution, target: inside.path, inReach: false };
   }
   const resolution = readings.find((r) => r.matches.length > 0) ?? readings[0];

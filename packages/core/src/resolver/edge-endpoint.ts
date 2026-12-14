@@ -62,7 +62,7 @@ export function edgeEndpointRef(endpoint: string): NodeIdPath {
  * segments beside the joined string, so a quoted segment with a dot
  * (`Shop."a.b".Core`) stays one. Only a lone quoted id is read by splitting.
  */
-export function edgeTargetRef(edge: Pick<KrsEdge, "to" | "toPath">): NodeIdPath {
+function edgeTargetRef(edge: Pick<KrsEdge, "to" | "toPath">): NodeIdPath {
   return edge.toPath ?? edgeEndpointRef(edge.to);
 }
 

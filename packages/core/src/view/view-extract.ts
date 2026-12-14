@@ -1,12 +1,12 @@
 import type { KrsEdge, KrsNode, NodeIdPath } from "../types/ast.js";
 import { buildGhostEndpointResolver, type GhostEndpointMatch } from "../resolver/edge-endpoint.js";
-import { childEnd } from "../resolver/edge-target.js";
 import { buildEntityResolver, type EntityResolver } from "../resolver/resource-entity.js";
 import {
   collectAnchoredPeerEdges,
   containerCanvasEdges,
   nodeId,
   withChildAnchoredEdges,
+  ownChildEnd,
 } from "./anchored-edges.js";
 import {
   deriveCanvasEdges,
@@ -177,11 +177,16 @@ function extractOrphanView(orphans: KrsNode[], path: ViewPath, ctx: ViewExtractC
   };
 }
 
-/** The edges of `system` that end in another system, or deeper than its own children. */
+/**
+ * The edges of `system` that end in another system, or deeper than its own
+ * children. One that ends inside the card it starts at is drawn in that card's
+ * own view, and would be a loop here.
+ */
 function edgesPastPeers(system: KrsNode): KrsEdge[] {
-  return withChildAnchoredEdges(system).filter(
-    (e) => e.target && e.target.length > 1 && childEnd(e, [system.id]) === undefined,
-  );
+  return withChildAnchoredEdges(system).filter((e) => {
+    if (!e.target || e.target.length < 2 || ownChildEnd(e, system, [system.id])) return false;
+    return e.target[0] !== system.id || e.target[1] !== e.from;
+  });
 }
 
 /**

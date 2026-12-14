@@ -21,7 +21,7 @@ import {
 import { renderOrgView } from "./org-renderer.js";
 import { renderDeploy } from "./deploy-renderer.js";
 import { escapeXml } from "./svg-builder.js";
-import { resolveStyles, styleDerivedEdges } from "../resolver/style-resolver.js";
+import { pageStyles, resolveStyles } from "../resolver/style-resolver.js";
 import { collectModelWarnings, resolvedStyleWarningToWarning } from "../resolver/model-warnings.js";
 import {
   extractSvgParts,
@@ -186,15 +186,7 @@ export function buildDrillDownSvg(
   }
 
   const { sheets, diagnostics } = buildStyles(displayMode, styleSource, theme, badgeLabels);
-  const styles = resolveStyles(
-    effectiveSystems,
-    sheets,
-    [],
-    undefined,
-    undefined,
-    undefined,
-    krsFile.nodePathRanking,
-  );
+  const { stylesOf } = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking);
   const ownerIndex = krsFile.ownerIndex ?? new Map();
   const teamLabels = buildTeamLabelIndex(krsFile);
   const groupLabels = buildGroupLabelIndex(krsFile, groupBy);
@@ -205,7 +197,7 @@ export function buildDrillDownSvg(
   const levels: BundledLevel[] = [];
   collectDrillDownLevels(
     {
-      getSlice: (path) => styleDerivedEdges(extract(path), styles, sheets),
+      getSlice: extract,
       hasContent: (slice) => slice.childNodes.length > 0 || slice.systems.length > 0,
       // At the multi-system root view we need every owning system's children
       // (real + synthesized "Unassigned" pseudo-system) so drill-down pages
@@ -215,7 +207,7 @@ export function buildDrillDownSvg(
       ownsAnchor,
       linkKey: (child) => cardLinkKey(child.path),
       render: (slice, links) =>
-        render(slice, styles, undefined, ownerIndex, displayMode, links, {
+        render(slice, stylesOf(slice), undefined, ownerIndex, displayMode, links, {
           theme,
           ...legendOptions,
           viewScope: legendScopeForLogicalSlice(slice),
@@ -313,16 +305,8 @@ export function renderEntityView(
 ): EntityViewResult {
   const effectiveSystems = withUnassignedSystem(krsFile);
   const { sheets, diagnostics } = buildStyles(displayMode, styleSource, theme, badgeLabels);
-  const styles = resolveStyles(
-    effectiveSystems,
-    sheets,
-    [],
-    undefined,
-    undefined,
-    undefined,
-    krsFile.nodePathRanking,
-  );
-  const slice = styleDerivedEdges(extractEntityView(effectiveSystems, viewPath), styles, sheets);
+  const { stylesOf } = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking);
+  const slice = extractEntityView(effectiveSystems, viewPath);
   if (slice.childNodes.length === 0) {
     return {
       svg: buildNoDiagramSvg(emptyStateLabels, true, theme),
@@ -335,7 +319,7 @@ export function renderEntityView(
   // Grouping resolves per view: entity members frame here, like any other
   // level (#1983). No `interactive` / `collapsedGroups` — frames only, the
   // collapse ⊖ control stays a system-view affordance (ADR-1821).
-  const svg = render(slice, styles, undefined, ownerIndex, displayMode, new Map(), {
+  const svg = render(slice, stylesOf(slice), undefined, ownerIndex, displayMode, new Map(), {
     theme,
     ...legendOptions,
     viewScope: legendScopeForLogicalSlice(slice),
@@ -454,15 +438,7 @@ function collectEntityLevels(
   nodePathRanking?: KrsFile["nodePathRanking"],
 ): BundledLevel[] {
   const levels: BundledLevel[] = [];
-  const styles = resolveStyles(
-    effectiveSystems,
-    sheets,
-    [],
-    undefined,
-    undefined,
-    undefined,
-    nodePathRanking,
-  );
+  const { stylesOf } = pageStyles(effectiveSystems, sheets, nodePathRanking);
 
   // Enumerate every domain at any depth (domain under system / service, or a
   // nested sub-domain) with its full drill path, mirroring how the system view
@@ -479,9 +455,9 @@ function collectEntityLevels(
 
   for (const { domain, path } of domainsWithPath) {
     if (!ownsAnchor(path)) continue;
-    const slice = styleDerivedEdges(extractEntityView(effectiveSystems, path), styles, sheets);
+    const slice = extractEntityView(effectiveSystems, path);
     if (slice.childNodes.length === 0) continue;
-    const svg = render(slice, styles, undefined, ownerIndex, displayMode, new Map(), {
+    const svg = render(slice, stylesOf(slice), undefined, ownerIndex, displayMode, new Map(), {
       theme,
       ...legendOptions,
       viewScope: legendScopeForLogicalSlice(slice),
@@ -709,26 +685,18 @@ export function buildAllViewsSvg(
   const extract = createViewExtractor(effectiveSystems, [], [], physicalTargetsOf(krsFile));
   const systemRootSlice = extract([]);
   if (systemRootSlice.childNodes.length > 0) {
-    const styles = resolveStyles(
-      effectiveSystems,
-      sheets,
-      [],
-      undefined,
-      undefined,
-      undefined,
-      krsFile.nodePathRanking,
-    );
-    styleWarningPasses.push(styles.warnings);
+    const pages = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking);
+    styleWarningPasses.push(pages.warnings);
     const ownerIndex = krsFile.ownerIndex ?? new Map();
     collectDrillDownLevels(
       {
-        getSlice: (path) => styleDerivedEdges(extract(path), styles, sheets),
+        getSlice: extract,
         hasContent: (slice) => slice.childNodes.length > 0 || slice.systems.length > 0,
         getChildren: systemDrillChildren,
         ownsAnchor,
         linkKey: (child) => cardLinkKey(child.path),
         render: (slice, links) =>
-          render(slice, styles, undefined, ownerIndex, displayMode, links, {
+          render(slice, pages.stylesOf(slice), undefined, ownerIndex, displayMode, links, {
             theme,
             ...legendOptions,
             viewScope: legendScopeForLogicalSlice(slice),

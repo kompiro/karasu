@@ -45,7 +45,10 @@ export function comesWithChild(edge: KrsEdge, system: KrsNode, id: string): bool
   const startsAtChild = (path: NodeIdPath) => path[0] === system.id && path[1] === id;
   if (touchesChild(edge, system, id)) return true;
   if (edge.target) return startsAtChild(edge.target);
-  return targetReadings(edge).some((ref) => ref[0] === id || startsAtChild(ref));
+  // A service tagged `[external]` stands for another system, so a path through it
+  // names that system's node and does not start at this child.
+  const isStandIn = system.children.some((c) => c.id === id && c.tags.includes("external"));
+  return targetReadings(edge).some((ref) => (ref[0] === id && !isStandIn) || startsAtChild(ref));
 }
 
 /**

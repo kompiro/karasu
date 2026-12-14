@@ -12,7 +12,7 @@ type: product
   - `packages/core/src/view/entity-relations.ts`（`projectStoreRelations`）
   - `packages/core/src/view/anchored-edges.ts`（`containerCanvasEdges`）
   - `packages/core/src/builtins/default-style.ts`（`edge[projected]`）
-  - `packages/core/src/resolver/style-resolver.ts`（静的バンドルで派生エッジにスタイルを当てる `styleDerivedEdges`）
+  - `packages/core/src/resolver/style-resolver.ts`（静的バンドルで派生エッジにスタイルを当てる `pageStyles`）
   - `docs/spec/syntax.md` / `syntax.ja.md`（§ Store-scoped ER view）、`docs/spec/tags-annotations.md` / `.ja.md`（`[projected]`）
   - `packages/core/src/translate/db.ts`（`collectRootRelations` / `emitTableEdges`。slice B）
   - `packages/core/src/view/coverage-extract.ts`（`diffStoreRelations`）、`packages/cli/src/coverage.ts`（slice C）

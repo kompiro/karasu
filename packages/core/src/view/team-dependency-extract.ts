@@ -35,10 +35,10 @@ import { OWNS_TARGET_KIND_SET } from "../types/ast.js";
 import {
   buildEdgeEndpointIndex,
   edgeEndpointRef,
-  edgeTargetRef,
   resolveEdgeEndpoint,
   type EdgeEndpointIndex,
 } from "../resolver/edge-endpoint.js";
+import { targetReadings } from "../resolver/edge-target.js";
 
 /**
  * How two teams stand to each other in the org tree.
@@ -380,7 +380,12 @@ export function extractTeamDependencies(file: KrsFile): TeamDependencyReport {
 
     for (const edge of container.edges) {
       const fromMatches = endpointNodes(endpointIndex, container, edgeEndpointRef(edge.from));
-      const toMatches = endpointNodes(endpointIndex, container, edge.target ?? edgeTargetRef(edge));
+      // Read here and not from `edge.target`: an id that names several nodes
+      // stands for all of them, and not only for the one a view draws.
+      const toMatches =
+        targetReadings(edge)
+          .map((ref) => endpointNodes(endpointIndex, container, ref))
+          .find((matches) => matches.length > 0) ?? [];
       const resolve = (matches: readonly DeclaredNodePath[]) =>
         matches.map((match) => ({ match, owners: resolveOwners(match.path, ownership) }));
       const fromResolved = resolve(fromMatches);

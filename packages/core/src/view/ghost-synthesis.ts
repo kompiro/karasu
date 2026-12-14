@@ -1,8 +1,13 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
 import { nodePathIdentityKey, nodePathKey } from "../parser/node-path.js";
 import { type GhostEndpointMatch } from "../resolver/edge-endpoint.js";
-import { childEnd } from "../resolver/edge-target.js";
-import { nodeId, withChildAnchoredEdges, withTarget } from "./anchored-edges.js";
+import {
+  nodeId,
+  ownChildEnd,
+  peerEdge,
+  withChildAnchoredEdges,
+  withTarget,
+} from "./anchored-edges.js";
 import { domainsByPath } from "./derived-edges.js";
 import { withoutUnassignedSegment } from "./unassigned-system.js";
 import type { GhostDomain, GhostSystem } from "./view-slice.js";
@@ -193,7 +198,7 @@ export function synthesizeGhosts(
   // system-scope lookup below reads them too.
   const systemPath = withoutUnassignedSegment([system.id]);
   const systemScopeEdges = withChildAnchoredEdges(system).map((e) =>
-    withTarget(e, childEnd(e, systemPath) ?? e.to),
+    withTarget(e, ownChildEnd(e, system, systemPath) ?? e.to),
   );
   const users = system.children.filter((c) => c.kind === "user");
   const connectedEdges = systemScopeEdges.filter(
@@ -212,9 +217,17 @@ export function synthesizeGhosts(
   const ghostUsers = users.filter((p) => connectedUserIds.has(nodeId(p)));
   const ghostUserEdges = connectedEdges;
 
-  // Ghost systems: edges from this service to qualified targets in other known systems
+  // Ghost systems: edges from this service to qualified targets in other known
+  // systems. An edge of the service that goes from a child with its id to another
+  // child is already on this canvas.
+  const containerPath = [...systemPath, containerId];
+  const cards = containerNode.children.filter((c) => c.kind !== "entity");
+  const childIds = new Set(cards.map(nodeId));
   const candidateEdges = systemScopeEdges.filter(
-    (e) => e.from === containerId && childEnd(e, systemPath) === undefined,
+    (e) =>
+      e.from === containerId &&
+      !ownChildEnd(e, system, systemPath) &&
+      !(containerNode.edges.includes(e) && peerEdge(e, containerPath, childIds)),
   );
   const ghostSystems = buildGhostSystems(candidateEdges, resolveGhost);
   // Only include edges that resolved to a known ghost system. Asking the
