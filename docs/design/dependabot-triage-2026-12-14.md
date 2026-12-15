@@ -43,7 +43,7 @@ bump 種別を問わず、16 件すべてを見た。npm の 15 件は次の手�
 
 全体の結果は次のとおり。
 
-- 公開からの経過は、188 版すべてがトリアージの時点で 7.8 日以上
+- 公開からの経過は、188 版すべてがトリアージの時点で 7.7 日以上
 - lifecycle script の追加・変更は無い
 - publisher と `repository` が前の版から変わったものは無い。maintainers の変化は `@vitejs/plugin-react` の 1 件だけ（下記）
 - provenance の無い 7 版（`knip`・`globster`・`unbash`・`fflate`・`dompurify`・`js-yaml` 5.5.1・`brace-expansion` 5.1.4）は、
@@ -120,13 +120,20 @@ override の floor `dompurify: ^3.5.0` は上げなくてよい。12-03 まで�
 ### #4111 radix group
 
 `@radix-ui/*` の 4 component と、その下の 24 個が `radix-ui/primitives` の trusted publishing で揃って上がる。lock に古い版は
-残らない。`@radix-ui/primitive`・`@radix-ui/rect`・`@radix-ui/react-use-rect`・`aria-hidden` は lock から消える。
+残らない。`@radix-ui/primitive`・`@radix-ui/rect`・`@radix-ui/react-use-rect`・`aria-hidden`、
+`tslib` 2.8.1 は lock から消える。
 
-- **新しいパッケージ名 `@radix-ui/utils` 0.0.5**: `@radix-ui/primitive` などの共有コードの移し先。同じリポジトリの同じ
-  workflow から出ていて、maintainers も radix-ui の 4 名。dependencies と lifecycle script は無く、通信・`eval`・
-  `process.env` を使うコードも無い
+- **lock に無かったパッケージ `@radix-ui/utils` 0.0.5**: `@radix-ui/primitive` などの共有コードの移し先。npm では新しい名前ではなく、
+  2020-12 から 2021-01 に 0.0.1〜0.0.3 が出た後、約 6 年止まっていて、12-06 の 0.0.4 で再開した。休眠していた名前の再開は乗っ取りの
+  兆候でもあるので、出どころを確かめた。`repository` は 0.0.1 から `radix-ui/primitives` で変わらず、0.0.5 は他の 27 個と
+  同じ workflow の trusted publishing で、maintainers は radix-ui の 4 名。dependencies と lifecycle script は無く、通信・`eval`・
+  `process.env` を使うコードも無い。low と判断した
 - **`aria-hidden` の内製化**: 外部パッケージ `aria-hidden` が、`@radix-ui/utils` の中の実装に置き換わった。modal を開いたときに
-  背後を支援技術から隠す処理で、upstream は挙動を変えないと書いている。#4111 では Playwright の job が green
+  背後を支援技術から隠す処理で、upstream は modal の挙動を変えないと書いている。ただし、描画されない要素に印を付けなくなり、
+  `<script>` があっても祖先を隠すようになった
+- **挙動の修正**: iOS Safari で overlay のタップが modal を閉じない問題、`id` を渡した `Dialog.Title` の aria 参照、IME の変換中の
+  `Escape`・`Tab` の扱い、menu の focus と submenu の閉じ方など。karasu では、`id` を渡す 3 つの dialog と、dialog での日本語入力が
+  当たる。どれも bug fix で、#4111 では Playwright の job が green
 - tarball が大きくなったのは、sourcemap のために `src` を同梱するようになったため
 
 ### #4113 `tailwind-merge` 3.7.1 → 3.7.3
@@ -134,8 +141,8 @@ override の floor `dompurify: ^3.5.0` は上げなくてよい。12-03 まで�
 provenance は前の版と同じ。3.7.2 は、font size が前にある `leading-*` を消す 3.7.0 までの挙動に戻す。3.7.3 は `truncate` などの
 競合の扱いを直す。新旧の `twMerge` に app のソースの文字列を通して比べた。
 
-- 1 つの文字列だけを渡した場合は、1,780 個すべてで同じ結果になる
-- `cn` か `cva` を使うファイルの文字列と、app 全体の文字列を組にすると（317,832 通り）、`leading-*` を含む 7 個の文字列でだけ
+- 1 つの文字列だけを渡した場合は、component の 1,780 個すべてで同じ結果になる
+- `cn` か `cva` を使うファイルの文字列と、app 全体の文字列を組にすると（114 個 × 2,788 個の 317,832 通り）、`leading-*` を含む 7 個の文字列でだけ
   違いが出る。`TourPanel.tsx` の 6 個は `cn` に渡していない。残る 1 個は `DialogTitle` の既定のクラス（`leading-none`）で、
   `leading-*` を伴わない font size を渡したときに違いが出る
 - `DialogTitle` に `className` を渡す呼び出しは `sr-only` と `text-lg leading-snug` の 2 種類で、どちらも新旧で同じ結果になる
@@ -153,9 +160,10 @@ provenance は前の版と同じ。export は 7,388 から 7,511 に増え、減
 タグ `v7.2.0` の commit は `8fccf151e` で、`actions.lock` に入った SHA と一致する。lockfile の差分は同じ PR に入っていて、
 `verify` は green。release は immutable で、公開は 12-02。6 commit はすべて署名が検証済みである。
 
-変更は、manifest を取る API が 403 / 429 を返したときに `raw.githubusercontent.com` の同じファイルへ切り替えること、`latest` から
-prerelease を外すこと、`mirror-token` を GitHub に送らないこと、`allow-alpha` の追加。新しい通信先はこの raw の URL だけ。karasu の
-workflow は `node-version: "24"` と `cache` しか指定していないので、manifest の切り替え以外は当たらない。
+変更は、manifest を取る API が失敗したとき（403 / 429 はすぐ、ほかは 3 回試した後）に `raw.githubusercontent.com` の同じファイルへ
+切り替えること、`latest` から prerelease を外すこと、`mirror-token` を GitHub に送らないこと、`allow-alpha` の追加。新しい通信先は
+この raw の URL だけ。karasu の workflow は `node-version: "24"` と cache の設定しか指定していないので、manifest の切り替え以外は
+当たらない。
 
 ### #4117 `vscode-extension-tester` 8.30.0 → 8.31.0
 
@@ -209,7 +217,7 @@ provenance は前の版と同じ。差分は、同梱の `cross-spawn` を 7.1.0
 
 - **#4118 `@vitejs/plugin-react`**: `server.fs.strict: 'extended'` のときだけの修正で、karasu は使っていない。maintainers に
   sapphi-red（Vite のコアメンバー）が加わった。publish は引き続き trusted publishing
-- **#4120 `@testing-library/user-event`**: `month`・`week` の input で暗黙の submit をしない修正
+- **#4120 `@testing-library/user-event`**: `month`・`week` の input の暗黙の submit の修正。karasu にこの型の input は無い
 - **#4123 `@babel/parser`**: `@babel/types` など 4 パッケージが揃って上がる。`repository` は URL の書き方だけが変わった
 
 ## 現時点の方針
@@ -234,12 +242,26 @@ ADR-4005 と同じ条件で 1 本ずつマージする。
 - head は `--match-head-commit` で固定し、required check が green で mergeStateStatus が `CLEAN` であることを前提にする
 - **事後の照合**: マージでできた main の commit の `pnpm-lock.yaml` が、PR の head の lock と同一であることを確かめる
 
-順序は次のとおり。`tinyexec` 1.5.1 を共有する #4112 と #4116 を続け、推移依存が多く動く #4117 を最後に置く。
+rebase は、その時点で cooldown を抜けている最新の版で解決し直す。待つほど分析の外の版が入るので、**次の版が早く cooldown を抜ける
+PR から順に入れる**。
 
 1. #4110（lock を動かさない）
-2. #4125・#4121・#4114・#4113・#4120・#4118・#4111（app）
-3. #4115・#4123・#4119・#4124・`oxlint` の差し替え PR（root の dev）
-4. #4112 → #4116 → #4117
+2. #4125（lock を動かす最初の 1 本にして、rebase なしで入れる。`lucide-react` 1.89.0 は既に cooldown を抜けていて、rebase すると
+   入る）
+3. #4123 → #4112 → #4117 → #4116 → #4115 → #4120（下の表）
+4. #4121・#4114・#4113・#4118・#4111（12-15 の時点で、直接の bump に次の版が無い）
+5. #4119・#4124・`oxlint` の差し替え PR（次の版が抜けるのは 12-21）
+
+| PR    | 次の版（cooldown を抜ける時刻、UTC）                                                                      |
+| ----- | --------------------------------------------------------------------------------------------------------- |
+| #4123 | `@babel/parser` 8.1.6（12-15 18:45）                                                                      |
+| #4112 | `knip` 6.54.0（12-15 21:17）、6.55.0（12-16 14:42）                                                       |
+| #4117 | `glob` 15.0.3（12-15 18:25）、`tar` 8.1.6（12-16 15:46）、`vscode-extension-tester` 8.32.0（12-17 11:21） |
+| #4116 | `astro` 7.5.0（12-17 11:50）                                                                              |
+| #4115 | `@playwright/test` 1.66.0（12-17 19:55）                                                                  |
+| #4120 | `@testing-library/user-event` 14.6.15（12-17 09:42）                                                      |
+
+前回は 14 本に約 25 時間かかったので、この順でも表の版のいくつかは入る見込みである。入った版は「版の照合」で分析し直す。
 
 すべて入れた後の main で `pnpm install --frozen-lockfile` と docs-site のビルドを通す。
 
