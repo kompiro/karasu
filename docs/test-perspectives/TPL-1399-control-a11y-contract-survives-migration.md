@@ -58,6 +58,7 @@ interactive control（button / tab / list item / menu item / toggle）は、ク�
 
 ## 関連テスト
 
+- `packages/app/src/components/PreviewPane.test.tsx` — `the ⊕/⊖ controls drawn inside the diagram have accessible names (#4027)`: 図の SVG に描く service・帯・team の ⊕/⊖ の `aria-label` を、英語と日本語で、記号を含むラベルでも assert
 - `packages/app/src/components/PreviewColumn.test.tsx` — toggle 状態を `aria-pressed` で assert（shadcn Button 移行で class → 属性に変更）
 - `packages/e2e/tests/at-0033-drilldown-export.spec.ts` / `at-0044-org-tree-view.spec.ts` / `at-0048-resource-shape-icon-mode.spec.ts` — トグルの `aria-pressed` を E2E で固定
 - `packages/app/src/components/DiffModeBanner.test.tsx` — Swap トグルの可視ラベルが状態に応じて「⇄ Swap」/「⇄ Swap back」に変わり、`aria-pressed` も `false` / `true` で一致することを固定する（`aria-pressed` だけでなく可視ラベルでも押下状態が区別できること。#1399）
