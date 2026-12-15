@@ -132,9 +132,15 @@ override の floor `dompurify: ^3.5.0` は上げなくてよい。12-03 まで�
 ### #4113 `tailwind-merge` 3.7.1 → 3.7.3
 
 provenance は前の版と同じ。3.7.2 は、font size が前にある `leading-*` を消す 3.7.0 までの挙動に戻す。3.7.3 は `truncate` などの
-競合の扱いを直す。app のソースの文字列 1,780 個を新旧の `twMerge` に通し、結果はすべて同じだった。`cn` か `cva` を使うファイルでは
-2 つの文字列の組 2,886 通りも比べ、違いは `TourPanel.tsx` の 13 組だけに出た。このファイルの `cn` の呼び出しは
-`cn("self-start", lockClass)` の 1 か所で、13 組はどれも実際には一緒に渡されない。画面は変わらない。
+競合の扱いを直す。新旧の `twMerge` に app のソースの文字列を通して比べた。
+
+- 1 つの文字列だけを渡した場合は、1,780 個すべてで同じ結果になる
+- `cn` か `cva` を使うファイルの文字列と、app 全体の文字列を組にすると（317,832 通り）、`leading-*` を含む 7 個の文字列でだけ
+  違いが出る。`TourPanel.tsx` の 6 個は `cn` に渡していない。残る 1 個は `DialogTitle` の既定のクラス（`leading-none`）で、
+  `leading-*` を伴わない font size を渡したときに違いが出る
+- `DialogTitle` に `className` を渡す呼び出しは `sr-only` と `text-lg leading-snug` の 2 種類で、どちらも新旧で同じ結果になる
+
+したがって画面は変わらない。
 
 ### #4125 `lucide-react` 1.84.0 → 1.88.0
 
