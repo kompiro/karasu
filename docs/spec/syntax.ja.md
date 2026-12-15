@@ -2219,6 +2219,7 @@ system Blog {
 > - [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md) — 同名 `database` / `queue` / `storage` の再宣言は union merge、info 診断（S4.5）
 > - [TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — `system` と infra block の再オープンや、import したノードへの path import が変えるのは import した側だけで、同じファイルのほかの import の中身は変えない（S2 / S5）
 > - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — どの import の形と順序でも、ノードは診断なしに減らず、1 つの宣言が 2 つ描かれない。S3 で「まだ対象外」とした形を除く（S3 / S5 / S7、「パス構文」）
+> - [TPL-4106](../test-perspectives/TPL-4106-per-place-value-not-on-shared-object.md) — import が複数の system に置いた定義のエッジは、最後の system だけでなく、どの system でも、1 つの system に置いたときと同じく描かれるか報告される（S2）
 
 ---
 
