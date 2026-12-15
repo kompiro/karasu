@@ -59,6 +59,15 @@ export interface GhostSystem {
   visibleServices: GhostService[];
 }
 
+/**
+ * An edge whose two ends a view renamed: the caller is `<system>.<service>` there
+ * and the target is the page's own service. Style rules match `written`, the edge
+ * as the model has it, so `edge[from=Web]` reaches it on this page too (#4055).
+ */
+export interface RespelledEdge extends KrsEdge {
+  written?: KrsEdge;
+}
+
 export interface GhostDomain {
   node: KrsNode;
   /**
@@ -95,6 +104,8 @@ export interface GhostEntity {
    * (`entity-anchor-collision`), so two foreign entities could share a bare id.
    */
   key: string;
+  /** Full path of the entity, so the card is styled as that node whatever its {@link key}. */
+  path: readonly string[];
 }
 
 export interface ViewSlice {
@@ -121,7 +132,7 @@ export interface ViewSlice {
    * Service view only: incoming cross-system edges from caller ghost systems.
    * Edge format: from = "CallerSystemId.CallerServiceId", to = containerId.
    */
-  callerGhostSystemEdges: KrsEdge[];
+  callerGhostSystemEdges: RespelledEdge[];
   /**
    * Service view only: domains in other services connected via cross-service domain edges.
    * Each entry pairs the foreign domain node with its parent service label for display.
@@ -287,20 +298,29 @@ export function systemFrameKey(systems: readonly KrsNode[], index: number): stri
 /** The edges of a slice that a view spelled itself, to be styled with it. */
 export type ViewSpelledEdges = Pick<
   ViewSlice,
-  "childEdges" | "crossSystemEdges" | "ghostUserEdges" | "ghostDomainEdges" | "ghostEntityEdges"
+  | "childEdges"
+  | "crossSystemEdges"
+  | "ghostUserEdges"
+  | "ghostSystemEdges"
+  | "callerGhostSystemEdges"
+  | "ghostDomainEdges"
+  | "ghostEntityEdges"
 >;
 
 /**
  * The edges a slice may spell in a way the model does not: the ones a view
  * derives, those to a ghost domain or entity, whose end is the ghost's key
- * (#4038), and those of a ghost user, where a whole path to the service is its id.
+ * (#4038), those of a ghost user, where a whole path to the service is its id, and
+ * those of a ghost system, whose service may share its id with one of this system.
  * Every caller of `resolveStyles` with a slice passes these as `extraEdges`.
  */
-export function viewSpelledEdges(slice: ViewSpelledEdges): KrsEdge[] {
+export function viewSpelledEdges(slice: ViewSpelledEdges): RespelledEdge[] {
   return [
     ...slice.childEdges,
     ...slice.crossSystemEdges,
     ...slice.ghostUserEdges,
+    ...slice.ghostSystemEdges,
+    ...slice.callerGhostSystemEdges,
     ...slice.ghostDomainEdges,
     ...slice.ghostEntityEdges,
   ];

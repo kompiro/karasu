@@ -323,6 +323,7 @@ describe("a domain edge spelled as a whole path (#4038)", () => {
   it("draws both directions of a cross-service edge", () => {
     expect(judge("domain", "Orders", "Shop.Web.Catalog").drawn).toEqual([
       "root: Api -> Web",
+      "Shop: Api -> Web",
       "Shop/Api: Orders -> Catalog",
       "Shop/Web: Orders -> Catalog",
     ]);
@@ -340,6 +341,7 @@ system Shop {
     const file = twins("Shop.New.Billing");
     expect(drawnOn(file)).toEqual([
       "root: Old -> New",
+      "Shop: Old -> New",
       "Shop/Old: Orders -> New.Billing",
       "Shop/New: Orders -> Billing",
     ]);
@@ -360,6 +362,7 @@ system Shop {
 }`).value;
     expect(drawnOn(file)).toEqual([
       "root: B -> A",
+      "Shop: B -> A",
       "Shop/A: B.Orders -> Core",
       "Shop/B: Orders -> Core",
     ]);

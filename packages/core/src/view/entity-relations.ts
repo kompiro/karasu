@@ -189,14 +189,14 @@ export function projectStoreRelations(store: KrsNode, systems: readonly KrsNode[
 function entityAt(
   edge: KrsEdge,
   index: readonly DomainEntityEntry[],
-): { domain: KrsNode; entity: KrsNode } | undefined {
+): (DomainEntityEntry & { entity: KrsNode }) | undefined {
   const { target } = edge;
   const entityId = target?.[target.length - 1];
   if (!target || entityId === undefined) return undefined;
   const key = nodePathIdentityKey(target);
   const entry = index.find((e) => nodePathIdentityKey([...e.path, entityId]) === key);
   const entity = entry?.entities.get(entityId);
-  return entry && entity && { domain: entry.domain, entity };
+  return entry && entity && { ...entry, entity };
 }
 
 /**
@@ -236,13 +236,18 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
   const index = buildDomainEntityIndex(owningSystem);
   const ghostMap = new Map<string, GhostEntity>();
   const ghostEntityEdges: KrsEdge[] = [];
-  const addGhost = (foreignDomain: KrsNode, foreignEntity: KrsNode, key: string): void => {
+  const addGhost = (
+    { domain: foreignDomain, path: domainPath }: DomainEntityEntry,
+    foreignEntity: KrsNode,
+    key: string,
+  ): void => {
     if (!ghostMap.has(key)) {
       ghostMap.set(key, {
         node: foreignEntity,
         parentDomainLabel: foreignDomain.label ?? foreignDomain.id,
         parentDomainId: foreignDomain.id,
         key,
+        path: [...domainPath, foreignEntity.id],
       });
     }
   };
@@ -265,7 +270,7 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
         continue;
       }
       const key = nodePathRefId([foreign.domain.id, foreign.entity.id]);
-      addGhost(foreign.domain, foreign.entity, key);
+      addGhost(foreign, foreign.entity, key);
       ghostEntityEdges.push({ ...edge, from: entity.id, to: key });
     }
   }
@@ -279,7 +284,7 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
         const target = entityAt(edge, index);
         if (target?.domain !== domain) continue;
         const key = nodePathRefId([entry.domain.id, foreignEntity.id]);
-        addGhost(entry.domain, foreignEntity, key);
+        addGhost(entry, foreignEntity, key);
         ghostEntityEdges.push({ ...edge, from: key, to: target.entity.id });
       }
     }

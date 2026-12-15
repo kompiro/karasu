@@ -645,7 +645,7 @@ class Canvas {
     );
   }
 
-  /** One arrowhead per line colour. */
+  /** One arrowhead per line colour, 8 times the 1.5px line whatever CSS widens it to (#3495). */
   private marker(stroke: string): string {
     let id = this.markers.get(stroke);
     if (!id) {
@@ -659,7 +659,7 @@ class Canvas {
     const defs = [...this.markers]
       .map(
         ([stroke, id]) =>
-          `<marker id="${id}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="${escapeXml(stroke)}"/></marker>`,
+          `<marker id="${id}" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="${escapeXml(stroke)}"/></marker>`,
       )
       .join("");
     const w = Math.ceil(width);

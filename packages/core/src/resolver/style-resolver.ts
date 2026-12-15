@@ -20,7 +20,7 @@ import { assignEdgeCanonicalIds } from "./canonical-id.js";
 import { withoutLosingBuiltinVariants } from "./variant-rules.js";
 import { NON_AUTHOR_SHEET_IDS } from "../builtins/non-author-sheets.js";
 import { flattenSheetsInCascadeOrder, mergeInCascadeOrder } from "../style/cascade.js";
-import { viewSpelledEdges, type ViewSpelledEdges } from "../view/view-slice.js";
+import { viewSpelledEdges, type RespelledEdge, type ViewSpelledEdges } from "../view/view-slice.js";
 import type {
   StyleSheet,
   StyleRule,
@@ -811,13 +811,13 @@ export function nodeStyleKey(id: string, annotations: readonly string[] | undefi
 function styleSliceEdges(
   edgeStyles: Map<string, ResolvedEdgeStyle>,
   rules: StyleRule[],
-  edges: readonly KrsEdge[],
+  edges: readonly RespelledEdge[],
   cyclicTag = true,
 ): void {
   for (const edge of edges) {
     const keys = [edge.kind, undefined].map((kind) => edgeStyleKey(edge.from, edge.to, kind));
     if (edge.target === undefined && edgeStyles.has(keys[0])) continue;
-    const style = resolveEdgeStyle(edge, rules, cyclicTag);
+    const style = resolveEdgeStyle(edge.written ?? edge, rules, cyclicTag);
     for (const key of keys) {
       if (edge.target !== undefined || !edgeStyles.has(key)) edgeStyles.set(key, style);
     }

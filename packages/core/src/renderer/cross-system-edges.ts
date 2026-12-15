@@ -10,7 +10,7 @@ import { withChildAnchoredEdges } from "../view/anchored-edges.js";
 import type { ViewSlice } from "../view/view-slice.js";
 import { markParallelBundles } from "./edge-routing-bundles.js";
 import { nodePathIdentityKey } from "../parser/node-path.js";
-import type { LayoutNode, LayoutEdge } from "./layout-types.js";
+import type { LayoutNode, LayoutEdge, Rect } from "./layout-types.js";
 
 /** Where each system's folds sent its children, accumulated across systems. */
 export interface CrossSystemRemap {
@@ -78,6 +78,25 @@ export function recordSystemFolds(
   for (const e of withChildAnchoredEdges(sys)) {
     remap.source.set(e, sys.id);
   }
+}
+
+/**
+ * Anchors on the sides of the two cards that face each other (#4019). Systems
+ * are placed left to right in declaration order, so either card may be the left
+ * one, and a path into another card of the same system may end on a card above
+ * or below. An anchor on a far side would run the line behind its own card,
+ * which hides the arrowhead.
+ */
+function facingAnchors(from: Rect, to: Rect): Pick<LayoutEdge, "fromPoint" | "toPoint"> {
+  const centre = (r: Rect) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+  const [a, b] = [centre(from), centre(to)];
+  const right = (r: Rect) => ({ x: r.x + r.width, y: centre(r).y });
+  const left = (r: Rect) => ({ x: r.x, y: centre(r).y });
+  if (from.x + from.width <= to.x) return { fromPoint: right(from), toPoint: left(to) };
+  if (to.x + to.width <= from.x) return { fromPoint: left(from), toPoint: right(to) };
+  return a.y <= b.y
+    ? { fromPoint: { x: a.x, y: from.y + from.height }, toPoint: { x: b.x, y: to.y } }
+    : { fromPoint: { x: a.x, y: from.y }, toPoint: { x: b.x, y: to.y + to.height } };
 }
 
 /**
@@ -157,14 +176,7 @@ export function layoutCrossSystemEdges(
       to: toField,
       // A re-targeted edge stands for one-or-more real edges, so drop its label.
       label: retargeted ? undefined : edge.label,
-      fromPoint: {
-        x: fromNode.x + fromNode.width,
-        y: fromNode.y + fromNode.height / 2,
-      },
-      toPoint: {
-        x: toNode.x,
-        y: toNode.y + toNode.height / 2,
-      },
+      ...facingAnchors(fromNode, toNode),
     };
     out.push(le);
     const group = crossEdgesBySource.get(sourceSystem);

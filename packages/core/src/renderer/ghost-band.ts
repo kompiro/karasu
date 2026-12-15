@@ -40,7 +40,7 @@ interface BandItem {
   /** Layout key the ghost is stored under, and that its edges' endpoints remap to. */
   key: string;
   /** See `LayoutNode.sourcePath`. */
-  sourcePath?: readonly string[];
+  sourcePath: readonly string[];
   /** The owning domain (entity view) or service (service view) — the frame's identity. */
   groupId: string;
   /** Its label: the frame title, or a lone card's sub-label. */

@@ -10,7 +10,7 @@ import {
 } from "./anchored-edges.js";
 import { domainsByPath } from "./derived-edges.js";
 import { withoutUnassignedSegment } from "./unassigned-system.js";
-import type { GhostDomain, GhostSystem } from "./view-slice.js";
+import type { GhostDomain, GhostSystem, RespelledEdge } from "./view-slice.js";
 
 /**
  * Find all services in other systems that have a cross-system edge targeting
@@ -22,12 +22,12 @@ function buildCallerGhostSystems(
   containerId: string,
   containerSystemId: string,
   allSystems: KrsNode[],
-): { callerGhostSystems: GhostSystem[]; callerGhostSystemEdges: KrsEdge[] } {
+): { callerGhostSystems: GhostSystem[]; callerGhostSystemEdges: RespelledEdge[] } {
   // Identity, not text (#3111): a dotted join let the domain `S.a.b` (`b` in
   // service `a`) answer for the container `"a.b"` and draw its caller there.
   const targetKey = nodePathIdentityKey([containerSystemId, containerId]);
   const map = new Map<string, GhostSystem>();
-  const edges: KrsEdge[] = [];
+  const edges: RespelledEdge[] = [];
 
   for (const sys of allSystems) {
     if (sys.id === containerSystemId) continue;
@@ -45,7 +45,7 @@ function buildCallerGhostSystems(
         gs.visibleServices.push({ node: callerService, path: callerPath });
       }
       // Qualify the from-ID so layout can find it in layoutNodes by qualified key
-      edges.push({ ...edge, from: nodePathKey(callerPath), to: containerId });
+      edges.push({ ...edge, from: nodePathKey(callerPath), to: containerId, written: edge });
     }
   }
   return {
@@ -162,7 +162,7 @@ export interface GhostSynthesis {
   ghostSystems: GhostSystem[];
   ghostSystemEdges: KrsEdge[];
   callerGhostSystems: GhostSystem[];
-  callerGhostSystemEdges: KrsEdge[];
+  callerGhostSystemEdges: RespelledEdge[];
   ghostDomains: GhostDomain[];
   ghostDomainEdges: KrsEdge[];
 }

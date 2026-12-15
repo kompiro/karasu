@@ -2,8 +2,20 @@ import { CATEGORY_STUB_TAG, categoryOf, type CategoryId } from "./category-colla
 import type { LayoutNode, LayoutResult } from "./layout-types.js";
 import { el, escapeXml } from "./svg-builder.js";
 import type { DiagramPalette } from "./palette.js";
+import { DEFAULT_EMPTY_STATE_LABELS, type EmptyStateLabels } from "./empty-state-labels.js";
 import { FACET_DIM_OPACITY } from "./facet-overlay.js";
 import { renderFacetRings } from "./node-card.js";
+
+/**
+ * The accessible name of a ⊖/⊕ control: which way it goes and what it acts on.
+ * The glyph alone says neither to a screen reader (#4027).
+ */
+function controlName(expands: boolean, name: string, labels: EmptyStateLabels | undefined): string {
+  const key = expands ? "controlExpand" : "controlCollapse";
+  const template = labels?.[key] ?? DEFAULT_EMPTY_STATE_LABELS[key];
+  // A replacer function: `$&` in a label is text, not a pattern.
+  return template.replace("{name}", () => name);
+}
 
 /**
  * The circle + ⊖/⊕ strokes shared by every collapse affordance — category
@@ -164,6 +176,7 @@ function clusterByXGap(nodes: LayoutNode[], gap: number): LayoutNode[][] {
 export function renderCategoryControls(
   layoutResult: LayoutResult,
   palette: DiagramPalette,
+  labels?: EmptyStateLabels,
 ): string {
   const byCat = new Map<CategoryId, LayoutNode[]>();
   for (const [, node] of layoutResult.nodes) {
@@ -178,6 +191,8 @@ export function renderCategoryControls(
 
   const groups: string[] = [];
   for (const [cat, nodes] of byCat) {
+    const key = cat === "infra" ? "controlInfra" : "controlExternal";
+    const name = labels?.[key] ?? DEFAULT_EMPTY_STATE_LABELS[key];
     for (const cluster of clusterByXGap(nodes, 80)) {
       const bb = bboxOf(cluster);
       const pad = 8;
@@ -208,6 +223,7 @@ export function renderCategoryControls(
               class: "krs-cat-collapse",
               "data-collapse-category": cat,
               role: "button",
+              "aria-label": controlName(false, name, labels),
               tabindex: "0",
               transform: `translate(${fx + fw - 2},${fy + 2})`,
             },
@@ -237,6 +253,7 @@ export function renderGroupControls(
   layoutResult: LayoutResult,
   palette: DiagramPalette,
   collapsedGroups: ReadonlySet<string> | undefined,
+  labels?: EmptyStateLabels,
 ): string {
   const buttons: string[] = [];
   for (const container of layoutResult.containers) {
@@ -255,6 +272,7 @@ export function renderGroupControls(
           class: "krs-group-collapse",
           "data-collapse-group": container.groupId,
           role: "button",
+          "aria-label": controlName(collapsed, container.label, labels),
           tabindex: "0",
           transform: `translate(${bx},${by})`,
         },
@@ -274,7 +292,11 @@ export function renderGroupControls(
  * `data-expand-node=<serviceId>` for the app's click delegation. Interactive
  * chrome only — never emitted in static output (mirrors renderGroupControls).
  */
-export function renderExpandControls(layoutResult: LayoutResult, palette: DiagramPalette): string {
+export function renderExpandControls(
+  layoutResult: LayoutResult,
+  palette: DiagramPalette,
+  labels?: EmptyStateLabels,
+): string {
   const buttons: string[] = [];
   // ⊖ on expanded frames (click collapses).
   for (const container of layoutResult.containers) {
@@ -288,6 +310,7 @@ export function renderExpandControls(layoutResult: LayoutResult, palette: Diagra
           class: "krs-expand-control",
           "data-expand-node": container.nodeId,
           role: "button",
+          "aria-label": controlName(false, container.label, labels),
           tabindex: "0",
           transform: `translate(${bx},${by})`,
         },
@@ -308,6 +331,7 @@ export function renderExpandControls(layoutResult: LayoutResult, palette: Diagra
           class: "krs-expand-control",
           "data-expand-node": node.id,
           role: "button",
+          "aria-label": controlName(true, node.label, labels),
           tabindex: "0",
           transform: `translate(${bx},${by})`,
         },

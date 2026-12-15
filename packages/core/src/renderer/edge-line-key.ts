@@ -13,7 +13,7 @@ import type { LayoutEdge } from "./layout-types.js";
 /**
  * The resolved style an edge is drawn with. Prefers the kind-qualified entry so
  * parallel sync/async edges between the same pair keep their own stroke style;
- * falls back to the bare key for synthetic layout edges (delivers, owns, ghosts,
+ * falls back to the bare key for synthetic layout edges (delivers, owns,
  * aggregated domain edges).
  */
 export function resolvedEdgeStyle(

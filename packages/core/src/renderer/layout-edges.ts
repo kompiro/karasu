@@ -149,25 +149,22 @@ export function computeLayoutEdges(
     const from = remapGhostEndpoint(edge.from);
     const to = remapGhostEndpoint(edge.to);
     const mainContainer = containers.find((c) => !c.ghost && c.ghostBand === undefined);
-    const ghostNode = layoutNodes.get(from === containerId ? to : from);
+    const toUser = from === containerId;
+    const ghostNode = layoutNodes.get(toUser ? to : from);
     if (!ghostNode || !mainContainer) continue;
 
-    const fromPoint = {
-      x: ghostNode.x + ghostNode.width,
-      y: ghostNode.y + ghostNode.height / 2,
-    };
-    const toPoint = {
-      x: mainContainer.x,
-      y: ghostNode.y + ghostNode.height / 2,
-    };
+    const y = ghostNode.y + ghostNode.height / 2;
+    const atUser = { x: ghostNode.x + ghostNode.width, y };
+    const atContainer = { x: mainContainer.x, y };
 
     layoutEdges.push({
       from,
       to,
       label: edge.label,
       ...edgeDetailOf(edge),
-      fromPoint,
-      toPoint,
+      // The arrow points at the user when the edge does.
+      fromPoint: toUser ? atContainer : atUser,
+      toPoint: toUser ? atUser : atContainer,
       ghost: true,
     });
   }
@@ -185,28 +182,32 @@ export function computeLayoutEdges(
 }
 
 /**
- * Append muted (top/bottom-anchored) ghost edges to `layoutEdges`. Shared by the
- * ghost-domain and ghost-entity edge lists; both are laid out identically (a
- * short vertical connector between the main content and the ghost row below).
- * Endpoints missing from `layoutNodes` are skipped.
- */
-/**
  * The edge property block's payload, spread onto a LayoutEdge (#2543, #2544).
- * Ghost renderings reduce an edge (they drop `canonicalId`, `kind`, `tags`),
- * but the prose and the facet membership are the *content* of the edge rather
- * than its addressing, and on a cross-service service view the ghost form is
- * the only place that edge is drawn — dropping either there would make the
- * accepted vocabulary invisible on exactly the view it was written for
- * (TPL-1503).
+ * Ghost renderings reduce an edge (they drop `canonicalId` and `tags`), but the
+ * prose and the facet membership are the *content* of the edge rather than its
+ * addressing, and on a cross-service service view the ghost form is the only
+ * place that edge is drawn — dropping either there would make the accepted
+ * vocabulary invisible on exactly the view it was written for (TPL-1503).
+ * `kind` is content for the same reason: without it a sync and an async edge of
+ * one pair share the pair's last style (#4055).
  */
-function edgeDetailOf(edge: KrsEdge): Pick<LayoutEdge, "description" | "links" | "facets"> {
+function edgeDetailOf(
+  edge: KrsEdge,
+): Pick<LayoutEdge, "kind" | "description" | "links" | "facets"> {
   return {
+    kind: edge.kind,
     ...(edge.description !== undefined ? { description: edge.description } : {}),
     ...(edge.links !== undefined && edge.links.length > 0 ? { links: edge.links } : {}),
     ...(edge.facets !== undefined && edge.facets.length > 0 ? { facets: edge.facets } : {}),
   };
 }
 
+/**
+ * Append muted (top/bottom-anchored) ghost edges to `layoutEdges`. Shared by the
+ * ghost-domain and ghost-entity edge lists; both are laid out identically (a
+ * short vertical connector between the main content and the ghost row below).
+ * Endpoints missing from `layoutNodes` are skipped.
+ */
 function pushGhostEdges(
   edges: KrsEdge[],
   layoutNodes: Map<string, LayoutNode>,
@@ -359,7 +360,6 @@ export function computeEdgePoints(
     to: edge.to,
     ...(edge.writtenTo !== undefined ? { writtenTo: edge.writtenTo } : {}),
     label: edge.label,
-    kind: edge.kind,
     fromPoint,
     toPoint,
     cyclic: edge.cyclic,

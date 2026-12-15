@@ -3,7 +3,7 @@ import type { ViewSlice } from "../view/view-slice.js";
 import { layout } from "./layout.js";
 import { CATEGORY_STUB_TAG } from "./category-collapse.js";
 import type { DisplayMode, LayoutNode, LayoutResult, Rect } from "./layout-types.js";
-import { arrowMarkerId, renderArrowMarker } from "./edge-routing.js";
+import { renderArrowMarker } from "./edge-routing.js";
 import { edgeLineKeyOf } from "./edge-line-key.js";
 import { containerStyleOf, renderBandFrame, renderContainer } from "./container-frame.js";
 import { buildLegendFooter, el, escapeXml } from "./svg-builder.js";
@@ -217,24 +217,10 @@ export function renderFromLayout(
   const parts: string[] = [];
 
   // Defs: arrow markers
-  const defParts: string[] = [];
-  const defaultEdgeColor = styles.defaultEdgeStyle.color;
-  defParts.push(renderArrowMarker("arrow-default", defaultEdgeColor));
-
-  const edgeColors = new Set<string>();
-  for (const [, style] of styles.edges) {
-    edgeColors.add(style.color);
-  }
-  const colorToMarkerId = new Map<string, string>();
-  colorToMarkerId.set(defaultEdgeColor, "arrow-default");
-  for (const color of edgeColors) {
-    if (!colorToMarkerId.has(color)) {
-      const id = arrowMarkerId(color);
-      defParts.push(renderArrowMarker(id, color));
-      colorToMarkerId.set(color, id);
-    }
-  }
-  parts.push(el("defs", {}, ...defParts));
+  const arrowMarkers = new Set(
+    [styles.defaultEdgeStyle, ...styles.edges.values()].map(renderArrowMarker),
+  );
+  parts.push(el("defs", {}, ...arrowMarkers));
 
   // Background
   parts.push(el("rect", { width, height, fill: palette.canvasBg, rx: 0 }));
@@ -316,15 +302,7 @@ export function renderFromLayout(
       : (facetMembership?.get(nodeId) ?? facetMembership?.get(layoutId))) ?? [];
 
   parts.push(
-    ...renderEdgeLayer(
-      layoutResult,
-      styles,
-      palette,
-      colorToMarkerId,
-      facetsFor,
-      overlay,
-      options?.edgeDiffState,
-    ),
+    ...renderEdgeLayer(layoutResult, styles, palette, facetsFor, overlay, options?.edgeDiffState),
   );
 
   // Nodes (ghost users first, then normal children). As with edges, a ghost
@@ -411,9 +389,14 @@ export function renderFromLayout(
   // each open `external` / `infra` group on the system view (Issue #1821).
   // Interactive chrome only — omitted from static outputs (export / render / CLI).
   if (options?.interactive) {
-    const categoryControls = renderCategoryControls(layoutResult, palette);
+    const categoryControls = renderCategoryControls(layoutResult, palette, options.emptyLabels);
     if (categoryControls) parts.push(categoryControls);
-    const groupControls = renderGroupControls(layoutResult, palette, options?.collapsedGroups);
+    const groupControls = renderGroupControls(
+      layoutResult,
+      palette,
+      options.collapsedGroups,
+      options.emptyLabels,
+    );
     if (groupControls) parts.push(groupControls);
     // In-place expansion is orthogonal to Group by: team and Phase 1 targets the
     // ungrouped, single-system view (view extraction only derives expansion for
@@ -421,7 +404,7 @@ export function renderFromLayout(
     // `render()` sets `expandable` from the slice's system count; a multi-system
     // root gets no expand affordance (the ⊕ would be a no-op there).
     if (!options?.groupBy && options?.expandable) {
-      const expandControls = renderExpandControls(layoutResult, palette);
+      const expandControls = renderExpandControls(layoutResult, palette, options.emptyLabels);
       if (expandControls) parts.push(expandControls);
     }
   }
