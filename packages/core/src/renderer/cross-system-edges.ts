@@ -6,6 +6,7 @@
  * them here (#1884 for groups, #2646 for categories).
  */
 import type { KrsNode, KrsEdge } from "../types/ast.js";
+import { unionEdgeFacets } from "../types/edge.js";
 import { withChildAnchoredEdges } from "../view/anchored-edges.js";
 import type { ViewSlice } from "../view/view-slice.js";
 import { markParallelBundles } from "./edge-routing-bundles.js";
@@ -94,11 +95,15 @@ export function recordSystemFolds(
  */
 export function claimFramePaths(
   remap: CrossSystemRemap,
-  viewSlice: Pick<ViewSlice, "crossSystemEdges" | "systems">,
+  viewSlice: Pick<ViewSlice, "childNodes" | "crossSystemEdges" | "systems">,
   sys: KrsNode,
 ): KrsEdge[] {
+  // The first frame's cards are the slice's own: compare mode keeps a removed
+  // card there and not in the system's children.
   const holds = (system: KrsNode, id: string | undefined) =>
-    system.children.some((c) => c.id === id);
+    (system === viewSlice.systems[0] ? viewSlice.childNodes : system.children).some(
+      (c) => c.id === id,
+    );
   const own = viewSlice.crossSystemEdges.filter((edge) => {
     const card = edge.target?.[1];
     if (edge.target?.[0] !== sys.id || card === edge.from || !holds(sys, card)) return false;
@@ -146,7 +151,7 @@ export function layoutCrossSystemEdges(
   // *only* re-targeted edges (one stub can absorb several), so authored
   // parallel cross-system edges between two expanded nodes are untouched and
   // the un-collapsed path stays byte-identical.
-  const seenCrossStub = new Set<string>();
+  const seenCrossStub = new Map<string, LayoutEdge>();
   /**
    * Identity unless *that system's* copy of `id` was folded into a stub. A known
    * system is answered from its own fold alone — a miss there means that system
@@ -193,23 +198,29 @@ export function layoutCrossSystemEdges(
     // target (no system prefix) falls back to the unique bare id.
     const toNode = nodeIn(targetPath.length > 1 ? targetPath[0] : undefined, toServiceRemapped);
     if (!fromNode || !toNode) continue;
+    let stubKey: string | undefined;
     if (retargeted) {
       // Two systems may now each keep an `Api` card that reaches the same
       // stub (#2917), so the de-dupe identity carries the source system: only
       // edges folded within one source system merge. The kind is in it as in
       // the collapse passes, so a sync and an async edge stay two.
-      const key = JSON.stringify([sourceSystem ?? null, fromId, toField, edge.kind]);
-      if (seenCrossStub.has(key)) continue;
-      seenCrossStub.add(key);
+      stubKey = JSON.stringify([sourceSystem ?? null, fromId, toField, edge.kind]);
+      const foldedInto = seenCrossStub.get(stubKey);
+      if (foldedInto) {
+        // The line stands for this edge too, so it is in its facets (#2544).
+        foldedInto.facets = unionEdgeFacets(foldedInto.facets, edge.facets);
+        continue;
+      }
     }
     const le: LayoutEdge = {
       from: fromId,
       to: toField,
       // A re-targeted edge stands for one-or-more real edges, so drop its label.
       label: retargeted ? undefined : edge.label,
-      ...(retargeted ? { kind: edge.kind } : edgeDetailOf(edge)),
+      ...(retargeted ? { kind: edge.kind, facets: edge.facets } : edgeDetailOf(edge)),
       ...facingAnchors(fromNode, toNode),
     };
+    if (stubKey !== undefined) seenCrossStub.set(stubKey, le);
     if (ports) seatStraightEnds(le, fromNode, toNode, ports);
     out.push(le);
     const group = crossEdgesBySource.get(sourceSystem);

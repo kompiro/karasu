@@ -21,9 +21,9 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/diagram-appearance.test.ts` › `a cross-system edge ends on the side that faces its source (#4019)` › `target system declared after the source system` ／ `target system declared before the source system`
 
-- [ ] AT-11: system が 2 つ以上ある root でも、同じ system の中への path の edge は、system が 1 つのときと同じに配置され、同じ 2 枚を結ぶほかの線と重ならない。比較モードでは自分の状態（追加・削除）で描かれる
+- [ ] AT-11: system が 2 つ以上ある root でも、同じ system の中への path の edge は、system が 1 つのときと同じに配置され、同じ 2 枚を結ぶほかの線と重ならない。比較モードでは自分の状態（追加・削除）で描かれ、どちらかのカードが削除されていても、畳んだ帯の中にあっても同じ
 
-  > ✅ Automated — `packages/core/src/renderer/diagram-appearance.test.ts` › `two edges of one pair never share a line on a root of several systems (#4019)` › `a path and an ordinary edge` ／ `and one that comes back` ／ `a path past a card in between` ／ `places the two as the same system alone does` ／ `shows the state of a path edge in compare mode, not its neighbour's`
+  > ✅ Automated — `packages/core/src/renderer/diagram-appearance.test.ts` › `two edges of one pair never share a line on a root of several systems (#4019)` › `a path and an ordinary edge` ／ `and one that comes back` ／ `a path past a card in between` ／ `places the two as the same system alone does` ／ `in compare mode` › `shows the path edge's own state, not its neighbour's` ／ `places the edges of a removed %s in the frame (%s, the %s system)` ／ `gives the state of a path edge to the stub its card is folded into`
 
 - [ ] AT-2: 配線の評価用モデルのどれでも、自分が着くカードの中を横切る線が無い
 

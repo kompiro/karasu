@@ -7,6 +7,7 @@ import { describe, it, expect } from "vitest";
 import { buildAllViewsSvg, compile, renderEntityView } from "../index.js";
 import { compileSystemDiff } from "../compile/compile-diff.js";
 import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
+import type { CategoryId } from "./category-collapse.js";
 import type { DiagramTheme } from "./palette.js";
 
 interface Line {
@@ -101,13 +102,12 @@ describe("two edges of one pair never share a line on a root of several systems 
     expect(new Set(places(lines)).size).toBe(count);
   });
 
-  it("shows the state of a path edge in compare mode, not its neighbour's", async () => {
-    const model = (extra: string) => `system Shop { service Api { ${extra} }
-      service Web { domain Catalog {} }
-      Api -> Web }
-system Other { service X {} }`;
-    const path = "-> Shop.Web.Catalog";
-    const states = async (before: string, after: string) => {
+  describe("in compare mode", () => {
+    const svgOf = async (
+      before: string,
+      after: string,
+      options: { collapsedCategories?: ReadonlySet<CategoryId> } = {},
+    ) => {
       const fs = new InMemoryFileSystemProvider();
       await fs.writeFile("/before.krs", before);
       await fs.writeFile("/after.krs", after);
@@ -115,13 +115,81 @@ system Other { service X {} }`;
         beforeEntryPath: "/before.krs",
         afterEntryPath: "/after.krs",
         fs,
+        ...options,
       });
-      return [...svg.matchAll(/<g data-edge-from="Api"[^>]*data-diff-state="(\w+)"/g)].map(
-        (m) => m[1],
-      );
+      return svg;
     };
-    expect(await states(model(""), model(path))).toEqual(["unchanged", "added"]);
-    expect(await states(model(path), model(""))).toEqual(["unchanged", "removed"]);
+    const states = (svg: string) =>
+      [...svg.matchAll(/<g data-edge-from="Api"[^>]*data-diff-state="(\w+)"/g)].map((m) => m[1]);
+    const shop = (body: string) => `system Shop { ${body} }`;
+    const other = "system Other { service X {} }";
+    const api = (path: string) => `service Api { ${path} }`;
+    const web = "service Web { domain Catalog {} }";
+    const path = "-> Shop.Web.Catalog";
+    /** Both ends of every line of a vertical pair, as [width, whether it goes down]. */
+    const directions = (svg: string) =>
+      linesOf(svg).map((l) => [
+        Number(l.attr("x2")) - Number(l.attr("x1")),
+        Number(l.attr("y2")) > Number(l.attr("y1")),
+      ]);
+
+    it("shows the path edge's own state, not its neighbour's", async () => {
+      const [without, withPath] = ["", path].map(
+        (p) => `${shop(`${api(p)} ${web} Api -> Web`)}\n${other}`,
+      );
+      expect(states(await svgOf(without, withPath))).toEqual(["unchanged", "added"]);
+      const removed = await svgOf(withPath, without);
+      expect(states(removed)).toEqual(["unchanged", "removed"]);
+      expect(new Set(places(linesOf(removed))).size).toBe(2);
+    });
+
+    it.each([
+      ["target", api(""), "first"],
+      ["source", web, "first"],
+      ["target", api(""), "second"],
+      ["source", web, "second"],
+    ])("places the edges of a removed %s in the frame (%s, the %s system)", async (...row) => {
+      const [, left, position] = row;
+      const file = (body: string) =>
+        (position === "first" ? [shop(body), other] : [other, shop(body)]).join("\n");
+      const svg = await svgOf(file(`${api(path)} ${web} Api -> Web`), file(left));
+      expect(states(svg)).toEqual(["removed", "removed"]);
+      expect(directions(svg)).toEqual([
+        [0, true],
+        [0, true],
+      ]);
+      expect(new Set(places(linesOf(svg))).size).toBe(2);
+    });
+
+    it("gives the state of a path edge to the stub its card is folded into", async () => {
+      const file = (p: string) =>
+        `${shop(`${api(p)} service Web [external] { domain Catalog {} }`)}\n${other}`;
+      const collapsedCategories = new Set<CategoryId>(["external"]);
+      expect(states(await svgOf(file(""), file(path), { collapsedCategories }))).toEqual(["added"]);
+      expect(states(await svgOf(file(path), file(""), { collapsedCategories }))).toEqual([
+        "removed",
+      ]);
+    });
+  });
+
+  it("keeps the kinds and the facets of edges folded into another system's stub", () => {
+    const { svg } = compile(
+      `facet Pii {}
+system Portal { service Web {
+  -> Shop.Pay "a"
+  -> Shop.Pay "b" { facets Pii }
+  --> Shop.Pay "c" } }
+system Shop { service Pay [external] {} }`,
+      { collapsedCategories: new Set<CategoryId>(["external"]), selectedFacets: ["Pii"] },
+    );
+    const folded = [...svg.matchAll(/<g data-edge-from="Web"[^>]*>/g)].map(([tag]) => [
+      /data-edge-kind="(\w+)"/.exec(tag)?.[1],
+      tag.includes('data-facet-member="Pii"'),
+    ]);
+    expect(folded).toEqual([
+      ["sync", true],
+      ["async", false],
+    ]);
   });
 
   it("places the two as the same system alone does", () => {
