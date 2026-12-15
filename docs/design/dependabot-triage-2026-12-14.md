@@ -133,7 +133,7 @@ override の floor `dompurify: ^3.5.0` は上げなくてよい。12-03 まで�
   背後を支援技術から隠す処理で、upstream は modal の挙動を変えないと書いている。ただし、描画されない要素に印を付けなくなり、
   `<script>` があっても祖先を隠すようになった
 - **karasu に当たる bug fix**: iOS Safari で overlay のタップが modal を閉じないことがある問題（`ui/dialog.tsx` が overlay を描く）、
-  IME の変換中の `Escape`・`Tab` の扱い（dialog での日本語入力）、閉じる途中の menu が focus を動かす問題（`ui/dropdown-menu.tsx`）。
+  IME の変換中の `Escape`・`Tab` の扱い（dialog での日本語入力）、閉じる途中の menu が focus を動かす問題（`ui/dropdown-menu.tsx`）など。
   `id` を渡した `Dialog.Title` の aria 参照の修正は、該当する 3 つの dialog が `aria-labelledby` を自分で渡しているので結果が
   変わらない。submenu の修正は、karasu が submenu を使わないので当たらない
 - tarball が大きくなったのは、sourcemap のために `src` を同梱するようになったため
