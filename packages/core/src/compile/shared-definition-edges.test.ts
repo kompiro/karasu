@@ -71,6 +71,20 @@ describe("a definition that several systems use", () => {
     }
   });
 
+  it("keeps an entity of a domain with an edge one anchor", async () => {
+    const files = {
+      "/api.krs": `service Api {
+        domain Order { entity Line {} Order -> Stock "reserves" }
+        domain Stock {}
+      }`,
+      "/index.krs": `import { Api } from "./api.krs"
+        ${SYSTEMS.map((s) => `system ${s} { client ${s}Ui {} ${s}Ui -> Api }`).join("\n")}`,
+    };
+    const { edges, codes } = await page(files, ["Shop", "Api"]);
+    expect(edges).toEqual(["Order>Stock"]);
+    expect(codes).not.toContain("entity-anchor-collision");
+  });
+
   it("draws an edge inside it in the file that holds all pages", async () => {
     const files = {
       "/api.krs": API,
