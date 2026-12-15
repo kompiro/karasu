@@ -33,11 +33,12 @@ bump 種別を問わず、16 件すべてを見た。npm の 15 件は次の手�
 2. **registry のメタデータ**: 新しく入る 188 版（うち platform binding が 113 版）のすべてについて、公開日時、publisher、
    lifecycle script、`repository`、maintainers、依存の増減を、lock にある前の版と比べた
 3. **provenance の出どころ**: provenance を持つ 181 版について、ビルド元のリポジトリ・workflow・ref を読んだ
-4. **tarball の差分**: platform binding と、`@shikijs/langs`・`@shikijs/themes`・新規の `@radix-ui/utils` を除く 72 組で
+4. **tarball の差分**: platform binding と、`@shikijs/langs`・`@shikijs/themes`・lock に無かった `@radix-ui/utils` を除く 72 組で
    `npm diff` を取り、追加行に `child_process`・`eval`・`new Function`・ネットワーク API・token の名前などが出るかを数え、
    出たものは文脈を読んだ。`@radix-ui/utils` は前の版が lock に無いので、中身をそのまま調べた
 5. **advisory**: 188 版すべてを npm の advisory API に問い合わせた。該当は 0 件
-6. **karasu での使い方**: リリースノートの変更のうち karasu に当たるものは、新旧の版を手元で動かして比べた
+6. **karasu での使い方**: リリースノートの変更のうち karasu に当たるものを探した。CI が確かめない挙動（`fflate`・`tailwind-merge`・
+   `lefthook`・docs-site のビルド）と、最新の main での lint・format・knip は手元で動かした
 
 #4110 は action のタグ・commit・`actions.lock` の一致と、ソースの差分を見た。
 
@@ -48,7 +49,7 @@ bump 種別を問わず、16 件すべてを見た。npm の 15 件は次の手�
 - publisher と `repository` が前の版から変わったものは無い。maintainers の変化は `@vitejs/plugin-react` の 1 件だけ（下記）
 - provenance の無い 7 版（`knip`・`globster`・`unbash`・`fflate`・`dompurify`・`js-yaml` 5.5.1・`brace-expansion` 5.1.4）は、
   前の版も provenance が無く、publisher も同じ
-- 新しいパッケージ名は `@radix-ui/utils` の 1 つだけ（下記）
+- lock に無かったパッケージ名は `@radix-ui/utils` の 1 つだけ（下記）
 
 ## 一覧
 
@@ -248,18 +249,18 @@ PR から順に入れる**。
 1. #4110（lock を動かさない）
 2. #4125（lock を動かす最初の 1 本にして、rebase なしで入れる。`lucide-react` 1.89.0 は既に cooldown を抜けていて、rebase すると
    入る）
-3. #4123 → #4112 → #4117 → #4116 → #4115 → #4120（下の表）
+3. #4117 → #4123 → #4112 → #4120 → #4116 → #4115（下の表）
 4. #4121・#4114・#4113・#4118・#4111（12-15 の時点で、直接の bump に次の版が無い）
 5. #4119・#4124・`oxlint` の差し替え PR（次の版が抜けるのは 12-21）
 
 | PR    | 次の版（cooldown を抜ける時刻、UTC）                                                                      |
 | ----- | --------------------------------------------------------------------------------------------------------- |
+| #4117 | `glob` 15.0.3（12-15 18:25）、`tar` 8.1.6（12-16 15:46）、`vscode-extension-tester` 8.32.0（12-17 11:21） |
 | #4123 | `@babel/parser` 8.1.6（12-15 18:45）                                                                      |
 | #4112 | `knip` 6.54.0（12-15 21:17）、6.55.0（12-16 14:42）                                                       |
-| #4117 | `glob` 15.0.3（12-15 18:25）、`tar` 8.1.6（12-16 15:46）、`vscode-extension-tester` 8.32.0（12-17 11:21） |
+| #4120 | `@testing-library/user-event` 14.6.15（12-17 09:42）                                                      |
 | #4116 | `astro` 7.5.0（12-17 11:50）                                                                              |
 | #4115 | `@playwright/test` 1.66.0（12-17 19:55）                                                                  |
-| #4120 | `@testing-library/user-event` 14.6.15（12-17 09:42）                                                      |
 
 前回は 14 本に約 25 時間かかったので、この順でも表の版のいくつかは入る見込みである。入った版は「版の照合」で分析し直す。
 
