@@ -178,7 +178,7 @@ describe("two edges of one pair never share a line on a root of several systems 
 system Portal { service Web {
   -> Shop.Pay "a"
   -> Shop.Pay "b" { facets Pii }
-  --> Shop.Pay "c" } }
+  --> Shop.Pay "c" { facets Pii } } }
 system Shop { service Pay [external] {} }`,
       { collapsedCategories: new Set<CategoryId>(["external"]), selectedFacets: ["Pii"] },
     );
@@ -188,7 +188,7 @@ system Shop { service Pay [external] {} }`,
     ]);
     expect(folded).toEqual([
       ["sync", true],
-      ["async", false],
+      ["async", true],
     ]);
   });
 
