@@ -9,6 +9,8 @@ import type { KrsNode, KrsEdge } from "../types/ast.js";
 import { withChildAnchoredEdges } from "../view/anchored-edges.js";
 import type { ViewSlice } from "../view/view-slice.js";
 import { markParallelBundles } from "./edge-routing-bundles.js";
+import { edgeDetailOf } from "./layout-edges.js";
+import { seatStraightEnds, type PortResolver } from "./port-frame.js";
 import { nodePathIdentityKey } from "../parser/node-path.js";
 import type { LayoutNode, LayoutEdge, Rect } from "./layout-types.js";
 
@@ -35,7 +37,7 @@ export interface CrossSystemRemap {
    */
   unscoped: Map<string, string | null>;
   /**
-   * Which system each cross-system edge starts in. `viewSlice.crossSystemEdges`
+   * The system each cross-system edge starts in. `viewSlice.crossSystemEdges`
    * is flattened across systems and does not carry that, and the source endpoint
    * has to re-anchor onto *its own* system's stub. Keyed by edge identity, since
    * `withChildAnchoredEdges` hands back the model's own edge objects rather than
@@ -43,11 +45,20 @@ export interface CrossSystemRemap {
    * text and belong to different systems. A miss (compare mode's removed edges)
    * falls through to the unscoped map above.
    */
-  source: Map<KrsEdge, string>;
+  source: Map<KrsEdge, KrsNode>;
+  /** The edges a frame draws itself ({@link claimFramePaths}). */
+  drawnInFrame: Set<KrsEdge>;
 }
 
-export function createCrossSystemRemap(): CrossSystemRemap {
-  return { scoped: new Map(), unscoped: new Map(), source: new Map() };
+export function createCrossSystemRemap(systems: readonly KrsNode[]): CrossSystemRemap {
+  // Read from the declared set, not a frame's derived one: that keeps only edges
+  // whose endpoints are both the frame's children, so every qualified target is
+  // filtered out of it, and #2646's re-anchor would have no source system.
+  const source = new Map<KrsEdge, KrsNode>();
+  for (const sys of systems) {
+    for (const edge of withChildAnchoredEdges(sys)) source.set(edge, sys);
+  }
+  return { scoped: new Map(), unscoped: new Map(), source, drawnInFrame: new Set() };
 }
 
 /**
@@ -71,32 +82,49 @@ export function recordSystemFolds(
     const prior = remap.unscoped.get(n.id);
     remap.unscoped.set(n.id, prior === undefined || prior === mapped ? mapped : null);
   }
-  // Read from the declared set, not `systemRawEdges`: a frame's derived set
-  // keeps only edges whose endpoints are both this frame's children, so every
-  // qualified target is filtered out of it. Taking the provenance from there
-  // would leave #2646's collapsed-endpoint re-anchor with no source system.
-  for (const e of withChildAnchoredEdges(sys)) {
-    remap.source.set(e, sys.id);
-  }
+}
+
+/**
+ * The edges of `viewSlice.crossSystemEdges` that stay inside `sys`: a path into
+ * another card of the same system. The system's own frame draws them, placed and
+ * routed with its other edges, so two edges of one pair do not land on one line
+ * (#4019). Marks them as drawn, so {@link layoutCrossSystemEdges} leaves them out.
+ * A path into the source's own content has no second card and stays there: a file
+ * of all pages may have no page to draw it on (#3655).
+ */
+export function claimFramePaths(
+  remap: CrossSystemRemap,
+  viewSlice: Pick<ViewSlice, "crossSystemEdges" | "systems">,
+  sys: KrsNode,
+): KrsEdge[] {
+  const holds = (system: KrsNode, id: string | undefined) =>
+    system.children.some((c) => c.id === id);
+  const own = viewSlice.crossSystemEdges.filter((edge) => {
+    const card = edge.target?.[1];
+    if (edge.target?.[0] !== sys.id || card === edge.from || !holds(sys, card)) return false;
+    const source = remap.source.get(edge);
+    if (source) return source === sys;
+    // Compare mode's removed edge names no system: claim it only when this is
+    // the one system with a card of that id.
+    const holders = viewSlice.systems.filter((s) => holds(s, edge.from));
+    return holders.length === 1 && holders[0] === sys;
+  });
+  for (const edge of own) remap.drawnInFrame.add(edge);
+  return own;
 }
 
 /**
  * Anchors on the sides of the two cards that face each other (#4019). Systems
- * are placed left to right in declaration order, so either card may be the left
- * one, and a path into another card of the same system may end on a card above
- * or below. An anchor on a far side would run the line behind its own card,
- * which hides the arrowhead.
+ * stand side by side in declaration order, so the target may be on the left. An
+ * anchor on a far side would run the line behind its own card, which hides the
+ * arrowhead.
  */
 function facingAnchors(from: Rect, to: Rect): Pick<LayoutEdge, "fromPoint" | "toPoint"> {
-  const centre = (r: Rect) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
-  const [a, b] = [centre(from), centre(to)];
-  const right = (r: Rect) => ({ x: r.x + r.width, y: centre(r).y });
-  const left = (r: Rect) => ({ x: r.x, y: centre(r).y });
-  if (from.x + from.width <= to.x) return { fromPoint: right(from), toPoint: left(to) };
-  if (to.x + to.width <= from.x) return { fromPoint: left(from), toPoint: right(to) };
-  return a.y <= b.y
-    ? { fromPoint: { x: a.x, y: from.y + from.height }, toPoint: { x: b.x, y: to.y } }
-    : { fromPoint: { x: a.x, y: from.y }, toPoint: { x: b.x, y: to.y + to.height } };
+  const toLeft = to.x < from.x;
+  return {
+    fromPoint: { x: toLeft ? from.x : from.x + from.width, y: from.y + from.height / 2 },
+    toPoint: { x: toLeft ? to.x + to.width : to.x, y: to.y + to.height / 2 },
+  };
 }
 
 /**
@@ -108,6 +136,7 @@ export function layoutCrossSystemEdges(
   viewSlice: Pick<ViewSlice, "crossSystemEdges">,
   remap: CrossSystemRemap,
   allLayoutNodes: ReadonlyMap<string, LayoutNode>,
+  ports: PortResolver | undefined,
 ): LayoutEdge[] {
   const out: LayoutEdge[] = [];
   // When a team is collapsed (#1884), an endpoint here may have been folded
@@ -145,7 +174,8 @@ export function layoutCrossSystemEdges(
   // `Api -> Other.Svc` together.
   const crossEdgesBySource = new Map<string | undefined, LayoutEdge[]>();
   for (const edge of viewSlice.crossSystemEdges) {
-    const sourceSystem = remap.source.get(edge);
+    if (remap.drawnInFrame.has(edge)) continue;
+    const sourceSystem = remap.source.get(edge)?.id;
     const fromId = remapCrossEndpoint(sourceSystem, edge.from);
     // The root canvas draws a system's direct children only, so the target is
     // anchored on `path[1]` of the path view extraction resolved (#2577). For
@@ -166,8 +196,9 @@ export function layoutCrossSystemEdges(
     if (retargeted) {
       // Two systems may now each keep an `Api` card that reaches the same
       // stub (#2917), so the de-dupe identity carries the source system: only
-      // edges folded within one source system merge.
-      const key = JSON.stringify([sourceSystem ?? null, fromId, toField]);
+      // edges folded within one source system merge. The kind is in it as in
+      // the collapse passes, so a sync and an async edge stay two.
+      const key = JSON.stringify([sourceSystem ?? null, fromId, toField, edge.kind]);
       if (seenCrossStub.has(key)) continue;
       seenCrossStub.add(key);
     }
@@ -176,8 +207,10 @@ export function layoutCrossSystemEdges(
       to: toField,
       // A re-targeted edge stands for one-or-more real edges, so drop its label.
       label: retargeted ? undefined : edge.label,
+      ...(retargeted ? { kind: edge.kind } : edgeDetailOf(edge)),
       ...facingAnchors(fromNode, toNode),
     };
+    if (ports) seatStraightEnds(le, fromNode, toNode, ports);
     out.push(le);
     const group = crossEdgesBySource.get(sourceSystem);
     if (group) group.push(le);

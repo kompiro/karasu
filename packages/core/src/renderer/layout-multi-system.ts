@@ -4,7 +4,7 @@
  * (`cross-system-edges.ts`). Called from the single-system pipeline, which
  * hands it its measurement context.
  */
-import type { KrsNode, KrsEdge } from "../types/ast.js";
+import type { KrsNode } from "../types/ast.js";
 import { displayGroupId } from "../types/ast.js";
 import { collapseCategories } from "./category-collapse.js";
 import type { GroupBand } from "./group-layout.js";
@@ -53,7 +53,9 @@ import {
 import { nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
 import { edgeKey, edgeKindKey } from "../view/edge-key.js";
 import { withFolded } from "./collapse-stub.js";
+import { canvasEdgesOf, writtenEdgeKey, type CardEdge } from "./card-edge.js";
 import {
+  claimFramePaths,
   createCrossSystemRemap,
   layoutCrossSystemEdges,
   recordSystemFolds,
@@ -116,7 +118,7 @@ export function layoutMultipleSystems(
   const foldedEdgeDiffState = new Map<string, string>();
   // Where each system's folds sent its children, for the cross-system edges
   // drawn after the loop (#1884, #2646).
-  const crossSystemRemap = createCrossSystemRemap();
+  const crossSystemRemap = createCrossSystemRemap(viewSlice.systems);
   // Expanded service of each spliced domain (#1921), for the per-frame paths.
   const expandedParentOf = new Map<string, string>();
   for (const frame of viewSlice.expandedFrames) {
@@ -145,7 +147,13 @@ export function layoutMultipleSystems(
     // family the same way, one stage too low; the fallback keeps that patch as
     // the answer for a hand-built slice that carries no `systemEdges`.
     const systemFrame = viewSlice.systemEdges?.get(systemFrameKey(viewSlice.systems, si));
-    const systemRawEdges = systemFrame?.edges ?? withChildAnchoredEdges(sys);
+    // A path into another card of this system belongs to the frame too, as on
+    // the single-system canvas (#4019).
+    const framePaths = claimFramePaths(crossSystemRemap, viewSlice, sys);
+    const systemRawEdges = canvasEdgesOf({
+      childEdges: systemFrame?.edges ?? withChildAnchoredEdges(sys),
+      crossSystemEdges: framePaths,
+    });
     // Category collapse (#1821), with the same edge re-targeting the
     // single-system path applies (#1872, #2646): fold this system's
     // external/infra tier to a `⊕ N` stub and re-anchor the edges that crossed
@@ -161,7 +169,16 @@ export function layoutMultipleSystems(
     // system in its key, so an `Api -> Db` changed in one system would decide the
     // stub edge of an identical, unchanged `Api -> Db` in another. The folds are
     // keyed by stub ids scoped to this system, so they can share one map.
-    const frameEdgeDiffState = systemFrame?.edgeDiffState ?? edgeDiffState;
+    // The frame's map has no path edge, whose state is in the shared one.
+    const pathDiffState = new Map<string, string>();
+    for (const edge of framePaths) {
+      const state = edgeDiffState?.get(edgeKey(edge));
+      if (state !== undefined) pathDiffState.set(edgeKey(edge), state);
+    }
+    const frameEdgeDiffState = withFolded(
+      systemFrame?.edgeDiffState ?? edgeDiffState,
+      pathDiffState,
+    );
     const sysCollapsedCat = collapseCategories(
       systemNodes,
       systemRawEdges,
@@ -180,7 +197,7 @@ export function layoutMultipleSystems(
     // fold collapsed teams to `<Team> (N)` stubs, then band nodes by team via
     // `assignGroupedLayers`. Gated on group-by so ungrouped output is unchanged.
     let workNodes = rawNodes;
-    let workEdges: KrsEdge[] = sysEdges;
+    let workEdges: CardEdge[] = sysEdges;
     let groupedLayers: Map<string, number> | null = null;
     let groupBandsS: Map<string, GroupBand> | null = null;
     let groupOrderS: string[] = [];
@@ -433,13 +450,16 @@ export function layoutMultipleSystems(
           // on every line the root view newly draws. Reading a per-frame map
           // rather than the slice-wide one is what keeps two systems that both
           // aggregate an `Api`→`Store` pair from showing each other's rows.
-          const domainEdges = systemFrame?.implicitEdgeDetails.get(edgeKindKey(edge));
+          const domainEdges =
+            edge.writtenTo === undefined
+              ? systemFrame?.implicitEdgeDetails.get(edgeKindKey(edge))
+              : undefined;
           if (domainEdges) le.domainEdges = domainEdges;
           // Stamp the frame's own compare-mode state onto the edge, for the same
           // reason as the details above: `edgeKey` is not unique across
           // frames here, so the renderer cannot ask a shared keyed map which
           // system a line belongs to (#2756).
-          const frameDiffState = systemFrame?.edgeDiffState?.get(edgeKey(edge));
+          const frameDiffState = frameEdgeDiffState?.get(writtenEdgeKey(edge));
           if (frameDiffState !== undefined) le.diffState = frameDiffState;
           // The endpoints' keys in the merged Map, the same keys the cards are
           // stored under below (#2934).
@@ -526,7 +546,9 @@ export function layoutMultipleSystems(
   }
 
   // Cross-system edges (#1884, #2646, #2917), after every frame is placed.
-  allEdges.push(...layoutCrossSystemEdges(viewSlice, crossSystemRemap, allLayoutNodes));
+  allEdges.push(
+    ...layoutCrossSystemEdges(viewSlice, crossSystemRemap, allLayoutNodes, portResolver(options)),
+  );
 
   // The first system's left side column (#1728) can extend to negative x;
   // shift everything back into the positive quadrant so it isn't clipped.

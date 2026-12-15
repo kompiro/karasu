@@ -101,7 +101,7 @@ function buildGhostSystems(
 function buildGhostDomains(
   container: KrsNode,
   system: KrsNode,
-): { ghostDomains: GhostDomain[]; ghostDomainEdges: KrsEdge[] } {
+): { ghostDomains: GhostDomain[]; ghostDomainEdges: RespelledEdge[] } {
   const systemPath = withoutUnassignedSegment([system.id]);
   const services = system.children.filter((c) => c.kind === "service");
   const targetOf = domainsByPath(services, systemPath);
@@ -128,7 +128,7 @@ function buildGhostDomains(
     });
     return key;
   };
-  const ghostDomainEdges: KrsEdge[] = [];
+  const ghostDomainEdges: RespelledEdge[] = [];
 
   // Outgoing: edges from this service's domains to domains in other services
   for (const domain of domainsOf(container)) {
@@ -148,7 +148,9 @@ function buildGhostDomains(
         if (target?.service !== container) continue;
         const key = keyOf(domain, service);
         const into = withTarget(edge, target.domain.id);
-        ghostDomainEdges.push(edge.from === domain.id ? { ...into, from: key } : into);
+        ghostDomainEdges.push(
+          edge.from === domain.id ? { ...into, from: key, written: into } : into,
+        );
       }
     }
   }
@@ -164,7 +166,7 @@ export interface GhostSynthesis {
   callerGhostSystems: GhostSystem[];
   callerGhostSystemEdges: RespelledEdge[];
   ghostDomains: GhostDomain[];
-  ghostDomainEdges: KrsEdge[];
+  ghostDomainEdges: RespelledEdge[];
 }
 
 export function emptyGhostSynthesis(): GhostSynthesis {

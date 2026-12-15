@@ -3098,6 +3098,8 @@ system Shop {
       label "Payment"
       description "Authorizes and captures payments"
     }
+
+    -> Portal.Account "looks up the customer"
   }
 }
 `,

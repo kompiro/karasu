@@ -60,9 +60,9 @@ export interface GhostSystem {
 }
 
 /**
- * An edge whose two ends a view renamed: the caller is `<system>.<service>` there
- * and the target is the page's own service. Style rules match `written`, the edge
- * as the model has it, so `edge[from=Web]` reaches it on this page too (#4055).
+ * An edge whose source a view renamed: it is a ghost there, named by the ghost's
+ * key (`Portal.Web`). `written` is the edge as the page of its source spells it. A
+ * style rule matches either, so `edge[from=Web]` reaches the edge on both pages.
  */
 export interface RespelledEdge extends KrsEdge {
   written?: KrsEdge;
@@ -142,7 +142,7 @@ export interface ViewSlice {
    * Service view only: cross-service domain edges connecting this service's domains
    * to ghost domains in other services (both outgoing and incoming).
    */
-  ghostDomainEdges: KrsEdge[];
+  ghostDomainEdges: RespelledEdge[];
   /**
    * Entity view only: entities in other domains connected to this domain's
    * entities via a cross-domain relation (both outgoing and incoming), rendered
@@ -156,7 +156,7 @@ export interface ViewSlice {
    * `DomainId.EntityId` key (`nodePathRefId`, so a dotted id is quoted) and the local endpoint is the bare local entity id,
    * matching how {@link GhostEntity} and local child nodes are keyed in layout.
    */
-  ghostEntityEdges: KrsEdge[];
+  ghostEntityEdges: RespelledEdge[];
   /**
    * Maps dot-notation resource node IDs (e.g. "OrderDB.OrderTable") to the
    * resolved label of the referenced infra sub-resource (e.g. "注文テーブル").

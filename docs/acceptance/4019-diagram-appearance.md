@@ -17,9 +17,13 @@ type: product
 
 ### AC-1: 別の system への矢印は、向き合う辺から出て向き合う辺に着く（#4019）
 
-- [ ] AT-1: 相手の system が右にあっても左にあっても、線は 2 枚のカードの向き合う辺を結び、矢じりはカードの外側に見える。同じ system の中で上下に並ぶカードへは、上下の向き合う辺を結ぶ
+- [ ] AT-1: 相手の system が右にあっても左にあっても、線は 2 枚のカードの向き合う辺を結び、矢じりはカードの外側に見える
 
-  > ✅ Automated — `packages/core/src/renderer/diagram-appearance.test.ts` › `a cross-system edge ends on the side that faces its source (#4019)` › `target system declared after the source system` ／ `target system declared before the source system` ／ `a path into a card below in the same system leaves by the facing sides` ／ `a path into a card above in the same system leaves by the facing sides`
+  > ✅ Automated — `packages/core/src/renderer/diagram-appearance.test.ts` › `a cross-system edge ends on the side that faces its source (#4019)` › `target system declared after the source system` ／ `target system declared before the source system`
+
+- [ ] AT-11: system が 2 つ以上ある root でも、同じ system の中への path の edge は、system が 1 つのときと同じに配置され、同じ 2 枚を結ぶほかの線と重ならない。比較モードでは自分の状態（追加・削除）で描かれる
+
+  > ✅ Automated — `packages/core/src/renderer/diagram-appearance.test.ts` › `two edges of one pair never share a line on a root of several systems (#4019)` › `a path and an ordinary edge` ／ `and one that comes back` ／ `a path past a card in between` ／ `places the two as the same system alone does` ／ `shows the state of a path edge in compare mode, not its neighbour's`
 
 - [ ] AT-2: 配線の評価用モデルのどれでも、自分が着くカードの中を横切る線が無い
 
@@ -35,15 +39,19 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/diagram-appearance.test.ts` › `a ghost card takes the colours of the node it shows (#4023)` › `a rule of the author's sheet reaches the ghost, in the all-views file too`
 
-### AC-3: ghost への線が、sync / async と向きを保つ（#4055）
+- [ ] AT-12: 別の system の queue への矢印の先が、root でも呼ぶ側のページでも、queue の輪郭に着く
 
-- [ ] AT-5: 同じ 2 枚を結ぶ `->` と `-->` は、書く順によらず実線と破線になる。ghost domain でも、ghost system の両側から見たページでも同じ
+  > ✅ Automated — `packages/core/src/renderer/diagram-appearance.test.ts` › `an arrow into another system touches the shape it points at (#4023)` › `on the root` ／ `on the caller's page`
 
-  > ✅ Automated — `packages/core/src/renderer/diagram-appearance.test.ts` › `a ghost edge keeps its arrow (#4055)` › `two edges to one ghost domain: -> then -->` ／ `two edges to one ghost domain: --> then ->` ／ `two edges to one card of a ghost system, seen from either end`
+### AC-3: 別の system と ghost への線が、sync / async と向きを保つ（#4055）
 
-- [ ] AT-6: ghost system から来る線に、著者の `edge[from=…][to=…]` の規則が効く
+- [ ] AT-5: 同じ 2 枚を結ぶ `->` と `-->` は、書く順によらず実線と破線になる。ghost domain でも、別の system への線を root と両側のページで見ても同じ
 
-  > ✅ Automated — `packages/core/src/renderer/diagram-appearance.test.ts` › `a ghost edge keeps its arrow (#4055)` › `the author's rule for an edge reaches it on the page of the service it calls`
+  > ✅ Automated — `packages/core/src/renderer/diagram-appearance.test.ts` › `a ghost edge keeps its arrow (#4055)` › `two edges to one ghost domain: -> then -->` ／ `two edges to one ghost domain: --> then ->` ／ `two edges into another system, on the root and on the page of either end`
+
+- [ ] AT-6: ghost から来る線に、著者の `edge[from=…]` の規則が、線の出どころのページと同じに効く
+
+  > ✅ Automated — `packages/core/src/renderer/diagram-appearance.test.ts` › `a ghost edge keeps its arrow (#4055)` › `the author's rule for an edge reaches it on the page of the service it calls` ／ `the same rule reaches a ghost domain and a ghost entity whose key is qualified`
 
 - [ ] AT-7: user から service への線は service を、service から user への線は user を指す
 

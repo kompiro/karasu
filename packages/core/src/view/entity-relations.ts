@@ -4,7 +4,13 @@ import { withoutUnassignedSegment } from "./unassigned-system.js";
 import { derivedEdge, isAnchoredAt, nodeId, withTarget } from "./anchored-edges.js";
 import { resolveContainerChain } from "./view-path.js";
 import { edgeKey } from "./edge-key.js";
-import { emptySlice, type GhostEntity, type ViewPath, type ViewSlice } from "./view-slice.js";
+import {
+  emptySlice,
+  type GhostEntity,
+  type RespelledEdge,
+  type ViewPath,
+  type ViewSlice,
+} from "./view-slice.js";
 
 interface DomainEntityEntry {
   domain: KrsNode;
@@ -235,7 +241,7 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
 
   const index = buildDomainEntityIndex(owningSystem);
   const ghostMap = new Map<string, GhostEntity>();
-  const ghostEntityEdges: KrsEdge[] = [];
+  const ghostEntityEdges: RespelledEdge[] = [];
   const addGhost = (
     { domain: foreignDomain, path: domainPath }: DomainEntityEntry,
     foreignEntity: KrsNode,
@@ -285,7 +291,13 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
         if (target?.domain !== domain) continue;
         const key = nodePathRefId([entry.domain.id, foreignEntity.id]);
         addGhost(entry, foreignEntity, key);
-        ghostEntityEdges.push({ ...edge, from: key, to: target.entity.id });
+        ghostEntityEdges.push({
+          ...edge,
+          from: key,
+          to: target.entity.id,
+          // As the page of the entity that holds the reference spells it.
+          written: { ...edge, to: nodePathRefId([domain.id, target.entity.id]) },
+        });
       }
     }
   }

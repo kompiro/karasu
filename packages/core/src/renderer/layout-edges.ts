@@ -191,7 +191,7 @@ export function computeLayoutEdges(
  * `kind` is content for the same reason: without it a sync and an async edge of
  * one pair share the pair's last style (#4055).
  */
-function edgeDetailOf(
+export function edgeDetailOf(
   edge: KrsEdge,
 ): Pick<LayoutEdge, "kind" | "description" | "links" | "facets"> {
   return {

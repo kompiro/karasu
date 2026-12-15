@@ -5,6 +5,8 @@
  */
 import { describe, it, expect } from "vitest";
 import { buildAllViewsSvg, compile, renderEntityView } from "../index.js";
+import { compileSystemDiff } from "../compile/compile-diff.js";
+import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
 import type { DiagramTheme } from "./palette.js";
 
 interface Line {
@@ -60,24 +62,79 @@ describe("a cross-system edge ends on the side that faces its source (#4019)", (
     expect([Math.min(x1, x2), Math.max(x1, x2)]).toEqual([left.x + left.width, right.x]);
     expect(x1 < x2).toBe(targetSide === "right");
   });
+});
+
+describe("two edges of one pair never share a line on a root of several systems (#4019)", () => {
+  const spans = (body: string) =>
+    linesOf(compile(`system Shop { ${body} }\nsystem Other { service X {} }`).svg);
+  const places = (lines: Line[]) =>
+    lines.map(
+      (l) => l.attr("d") ?? l.attr("points") ?? ["x1", "y1", "x2", "y2"].map(l.attr).join(),
+    );
 
   it.each([
     [
-      "below",
-      "service Api { -> Shop.Web.Catalog }\n service Web { domain Catalog {} }\n Api -> Web",
+      "a path and an ordinary edge",
+      `service Api { -> Shop.Web.Catalog "reads" }
+       service Web { domain Catalog {} }
+       Api --> Web "calls"`,
+      2,
     ],
     [
-      "above",
-      "service Web { domain Catalog {} }\n service Api { -> Shop.Web.Catalog }\n Web -> Api",
+      "and one that comes back",
+      `service Api { domain A {} -> Shop.Web.Catalog "reads" }
+       service Web { domain Catalog {} --> Shop.Api.A "tells" }
+       Api --> Web "calls"`,
+      3,
     ],
-  ])("a path into a card %s in the same system leaves by the facing sides", (where, body) => {
-    const { svg } = compile(`system Shop { ${body} }\nsystem Other { service X {} }`);
-    const line = linesOf(svg).find((l) => l.to === "Shop.Web.Catalog")!;
-    const [api, web] = [cardOf(svg, "Api"), cardOf(svg, "Web")];
-    const [y1, y2] = [Number(line.attr("y1")), Number(line.attr("y2"))];
-    const below = where === "below";
-    expect(web.y > api.y).toBe(below);
-    expect([y1, y2]).toEqual(below ? [api.y + api.height, web.y] : [api.y, web.y + web.height]);
+    [
+      "a path past a card in between",
+      `service Api { -> Shop.Web.Catalog } service Mid {}
+       service Web { domain Catalog {} }
+       Api -> Mid
+       Mid -> Web`,
+      3,
+    ],
+  ])("%s", (_name, body, count) => {
+    const lines = spans(body);
+    expect(lines).toHaveLength(count);
+    expect(new Set(places(lines)).size).toBe(count);
+  });
+
+  it("shows the state of a path edge in compare mode, not its neighbour's", async () => {
+    const model = (extra: string) => `system Shop { service Api { ${extra} }
+      service Web { domain Catalog {} }
+      Api -> Web }
+system Other { service X {} }`;
+    const path = "-> Shop.Web.Catalog";
+    const states = async (before: string, after: string) => {
+      const fs = new InMemoryFileSystemProvider();
+      await fs.writeFile("/before.krs", before);
+      await fs.writeFile("/after.krs", after);
+      const { svg } = await compileSystemDiff({
+        beforeEntryPath: "/before.krs",
+        afterEntryPath: "/after.krs",
+        fs,
+      });
+      return [...svg.matchAll(/<g data-edge-from="Api"[^>]*data-diff-state="(\w+)"/g)].map(
+        (m) => m[1],
+      );
+    };
+    expect(await states(model(""), model(path))).toEqual(["unchanged", "added"]);
+    expect(await states(model(path), model(""))).toEqual(["unchanged", "removed"]);
+  });
+
+  it("places the two as the same system alone does", () => {
+    const body = `service Api { -> Shop.Web.Catalog "reads" }
+      service Web { domain Catalog {} }
+      Api --> Web "calls"`;
+    const shape = (lines: Line[]) =>
+      lines.map((l) => {
+        const [x1, y1, x2, y2] = ["x1", "y1", "x2", "y2"].map((name) => Number(l.attr(name)));
+        const gap = x1 - Number(lines[0].attr("x1"));
+        return [Math.round(gap), x2 - x1, y2 - y1, l.attr("stroke-dasharray")];
+      });
+    expect(shape(spans(body))).toEqual(shape(linesOf(compile(`system Shop { ${body} }`).svg)));
   });
 });
 
@@ -141,16 +198,16 @@ describe("a ghost edge keeps its arrow (#4055)", () => {
     expect(dashes(svg)).toEqual(expected);
   });
 
-  it("two edges to one card of a ghost system, seen from either end", () => {
+  it("two edges into another system, on the root and on the page of either end", () => {
     const krs = `system Portal { service Web { domain Cart {}
     -> Shop.Checkout "asks"
     --> Shop.Checkout "notifies" } }
 system Shop { service Checkout { domain Payment {} } }`;
-    const seen = [
-      ["Portal", "Web"],
-      ["Shop", "Checkout"],
-    ].map((viewPath) => dashes(compile(krs, { viewPath }).svg));
+    const seen = [[], ["Portal", "Web"], ["Shop", "Checkout"]].map((viewPath) =>
+      dashes(compile(krs, { viewPath }).svg),
+    );
     expect(seen).toEqual([
+      [false, true],
       [false, true],
       [false, true],
     ]);
@@ -167,6 +224,22 @@ system Shop { service Checkout { domain Payment {} } service Web { -> Checkout }
     expect(ghostColour(buildAllViewsSvg(krs, styleSource).svg!)).toEqual(["#123456"]);
   });
 
+  it("the same rule reaches a ghost domain and a ghost entity whose key is qualified", () => {
+    const styleSource = `edge[from=Orders] { color: #123456; } edge[from=Receipt] { color: #654321; }`;
+    const krs = `system S {
+  service Api { domain Orders { -> Catalog  entity Receipt { Receipt -> Catalog.Item } } }
+  service Web { domain Orders {}  domain Catalog { entity Item {} } }
+}`;
+    const colours = (svg: string) => linesOf(svg).map((l) => l.attr("stroke"));
+    expect(colours(compile(krs, { viewPath: ["S", "Web"], styleSource }).svg)).toEqual(["#123456"]);
+    for (const page of [
+      ["S", "Api", "Orders"],
+      ["S", "Web", "Catalog"],
+    ]) {
+      expect(colours(renderEntityView(krs, page, styleSource).svg)).toEqual(["#654321"]);
+    }
+  });
+
   it.each([
     ["Buyer -> Mail", "right"],
     ["Mail -> Buyer", "left"],
@@ -177,6 +250,22 @@ system Shop { service Checkout { domain Payment {} } service Web { -> Checkout }
     const [line] = linesOf(svg);
     // The user stands on the left of the frame.
     expect(Number(line.attr("x1")) < Number(line.attr("x2"))).toBe(direction === "right");
+  });
+});
+
+describe("an arrow into another system touches the shape it points at (#4023)", () => {
+  // The left side of a queue is hollow: its outline is 15 right of the box's corner.
+  const KRS = `system Portal { service Web { domain D {} -> Shop.Q } }
+system Shop { queue Q {} }`;
+  const PAGES: [name: string, viewPath: string[], id: string][] = [
+    ["the root", [], "Q"],
+    ["the caller's page", ["Portal", "Web"], "Shop.Q"],
+  ];
+  it.each(PAGES)("on %s", (_name, viewPath, id) => {
+    const { svg } = compile(KRS, { viewPath });
+    const card = svg.slice(svg.indexOf(`data-node-id="${id}"`));
+    const corner = Number(/<path d="M([\d.]+) /.exec(card)![1]);
+    expect(Number(linesOf(svg)[0].attr("x2"))).toBe(corner + 15);
   });
 });
 
