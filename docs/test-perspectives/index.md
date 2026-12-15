@@ -67,6 +67,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-2791](TPL-2791-read-passes-do-not-write-the-model.md) — モデルを読むだけのパス（解析・描画・書き出し）は、渡された KrsFile に書き込まない (#2791) · unguarded 0/3, judgment 1
 - [TPL-3847](TPL-3847-merge-does-not-write-into-shared-cached-result.md) — メモ化した結果を複数の利用者が共有するとき、利用者は自分が作ったものにだけ書き込む (#3847) · unguarded 0/4
 - [TPL-4048](TPL-4048-import-order-and-form-do-not-lose-nodes.md) — 同じ id のノードが届く順序と書き方を変えても、ノードは診断なしに減らない (#4048) · unguarded 0/5
+- [TPL-4106](TPL-4106-per-place-value-not-on-shared-object.md) — 場所ごとに決まる値を、複数の場所が共有する実体に書き込まない (#4106) · unguarded 0/4, judgment 1
 
 ### renderer
 
@@ -154,7 +155,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-1402](TPL-1402-involutive-toggle-renders-both-states.md) — involutive な toggle は両方の結果状態を end-to-end でレンダリング検証する (#1402) · partial 1/4
 - [TPL-1419](TPL-1419-global-shortcut-text-input-inhibition.md) — グローバルキーボードショートカットはテキスト入力フォーカス下での挙動を契約として検証する (#3207) · partial 2/6
 - [TPL-1468](TPL-1468-overlay-z-index-scale.md) — overlay/portal surface の重なり順はマジックナンバーではなく文書化された z-index スケールから選ぶ (#1468) · partial 2/4
-- [TPL-1530](TPL-1530-persistent-store-init-and-mutation-resilience.md) — 永続ストアの初期化・更新は fail-closed に — RMW は直列化し、not-found と read error を区別する (#1530, #1531) · unguarded 0/6
+- [TPL-1530](TPL-1530-persistent-store-init-and-mutation-resilience.md) — 永続ストアの初期化・更新は fail-closed に — RMW は直列化し、not-found と read error を区別する (#1530, #1531, #4091) · unguarded 0/6
 - [TPL-1534](TPL-1534-cancel-stale-async-effect-results.md) — 非同期 effect は入力変化・unmount で in-flight 結果を破棄してから publish する (#1534, #1540) · unguarded 0/4
 - [TPL-1535](TPL-1535-edit-and-watch-same-store.md) — 自分で書き込みつつ監視するストアでは、書き込みを直列化し自己エコーと非同期 read レースを処理する (#1535, #1536, #3626, #4056) · unguarded 0/7
 - [TPL-1537](TPL-1537-react-passive-event-preventdefault-noop.md) — React の synthetic onWheel / onTouchMove では preventDefault が no-op になる (#1537) · partial 2/6
@@ -166,7 +167,8 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-3162](TPL-3162-link-for-others-built-on-reachable-origin.md) — 他人に渡すリンクは、受け取った人が開ける origin から作る (#3162) · unguarded 0/4, judgment 1
 - [TPL-3180](TPL-3180-svg-control-hit-area-is-its-region.md) — SVG の押せる要素は、描いた線と文字の形ではなく、押せる領域を当たり判定に持つ (#3180) · unguarded 0/4
 - [TPL-3437](TPL-3437-tap-target-needs-its-own-pressability-cue.md) — 押せる要素は、ブラウザから見ても押せる要素であること。クリックを祖先に委譲すると、タッチのタップが近くの別の要素に移る (#3027) · unguarded 0/2, judgment 1
-- [TPL-4058](TPL-4058-named-target-is-not-overwritten.md) — 利用者が付けた名前へ書き込む操作は、先にその名前が空いているかを確かめ、黙って置き換えない (#4058) · unguarded 0/5
+- [TPL-4058](TPL-4058-named-target-is-not-overwritten.md) — 利用者が付けた名前へ書き込む操作は、先にその名前が空いているかを確かめ、黙って置き換えない (#4058, #4081) · unguarded 0/6
+- [TPL-4082](TPL-4082-folder-change-reaches-every-held-path.md) — フォルダの名前の変更と削除は、その下のパスを持つ状態すべてに効かせ、区切りごとに比べる (#4082, #4084) · unguarded 0/7
 
 ### project
 
