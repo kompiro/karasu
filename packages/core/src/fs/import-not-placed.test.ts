@@ -99,6 +99,36 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
       `import { Api } from "./tagged.krs"\nimport "./same.krs"\n`,
       "Api",
     ],
+    [
+      "a later line brings the same facets on a service with content",
+      `import { Api } from "./pii.krs"\nimport "./pii-body.krs"\n`,
+      "Api",
+    ],
+    [
+      "a later line brings the same facets on a service without content",
+      `import { Api } from "./pii.krs"\nimport "./pii2.krs"\n`,
+      "Api",
+    ],
+    [
+      "a later line brings the content, whose label is the one that is drawn",
+      `import { Api } from "./labelled.krs"\nimport "./lib.krs"\n`,
+      "Api",
+    ],
+    [
+      "a place has the facets already",
+      `import { Api } from "./reopen.krs"\nimport { S.Api.Order } from "./reopen.krs"\n`,
+      "Api",
+    ],
+    [
+      "an error says that it collides",
+      `import { Api } from "./same.krs"\nimport "./lib.krs"\nimport "./same.krs"\n`,
+      "Api",
+    ],
+    [
+      "a later line brings the one of another system",
+      `import { Api } from "./two.krs"\nimport { V2.Api } from "./two.krs"\n`,
+      "Api",
+    ],
     ["the id is a system too", `import { S } from "./both.krs"\n`, "S"],
     ["the id is a top-level service too", `import { Top } from "./both.krs"\n`, "Top"],
     ["the id is a deploy unit too", `import { unit } from "./both.krs"\n`, "unit"],
@@ -114,6 +144,11 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
       "infra.krs": `import "./db.krs"\nsystem S {\n  database DB {\n    table users {}\n  }\n}\n`,
       "tagged.krs": `system S {\n  service Api [external] @deprecated {}\n}\n`,
       "same.krs": `system S {\n  service Api [external] @deprecated {\n    domain Order {}\n  }\n}\n`,
+      "labelled.krs": `system S {\n  service Api { label "API" }\n}\n`,
+      "pii.krs": `system S {\n  service Api { facets pii }\n}\n`,
+      "pii2.krs": `system S {\n  service Api { facets pii }\n}\n`,
+      "pii-body.krs": `system S {\n  service Api {\n    facets pii\n    domain Order {}\n  }\n}\n`,
+      "reopen.krs": `import "./pii.krs"\nsystem S {\n  service Api {\n    domain Order {}\n  }\n}\n`,
       "both.krs": `system S {\n  client S {}\n  client Top {}\n  client unit {}\n}\nservice Top {}\ndeploy D {\n  oci unit {}\n}\n`,
       "two.krs": `system V1 {\n  service Api {}\n}\nsystem V2 {\n  service Api {}\n}\n`,
     });
@@ -177,6 +212,18 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
     expect(says.params).toEqual([notPlaced()]);
     const saysNothing = await project({ ...files, "lib.krs": `system S {\n  service Api {}\n}\n` });
     expect(saysNothing.params).toEqual([]);
+  });
+
+  it.each([
+    ["label", `label "API"`],
+    ["description", `description "public"`],
+    ["link", `link "https://example.com/api" "API"`],
+  ])("is reported where a place shows no %s of the service", async (_what, line) => {
+    const index = `import { Api } from "./say.krs"\nimport { S.Api.Order } from "./lib.krs"\n`;
+    const say = (body: string) => `system S {\n  service Api { ${body} }\n}\n`;
+    const missing = await project({ "index.krs": index, "say.krs": say(line) });
+    expect(missing.params).toEqual([notPlaced("Api", "S", "./say.krs")]);
+    expect((await project({ "index.krs": index, "say.krs": say("") })).params).toEqual([]);
   });
 
   it("names the first system that an entry can name", async () => {

@@ -15,9 +15,9 @@ export class UnplacedImports {
   }
 
   /**
-   * Adds one warning to `diagnostics` for each entry whose node is not in `mergedFile`. Asked once
-   * every line is read: a later one can bring the node with its system, and then
-   * nothing is missing.
+   * Adds a warning to `diagnostics` for each entry of which nothing is in
+   * `mergedFile`. Asked once every line is read: a later one can bring the node
+   * with its system, and then nothing is missing.
    */
   report(mergedFile: KrsFile, arrival: NodeArrival, diagnostics: Diagnostic[]): void {
     // An id can be named very many times, and what it names can be large. One node
@@ -34,7 +34,7 @@ export class UnplacedImports {
       const id = entry.path[0];
       const systems = importedFile.systems.filter((s) => s.children.some((c) => c.id === id));
       if (systems.some((s) => s.children.some((c) => c.id === id && arrived(s, c)))) continue;
-      // An entry is made of bare ids, so a system whose id needs quotes has no path.
+      // An entry is made of bare ids, so none is given for an id that needs quotes.
       const { id: systemId } = systems.find((s) => !needsQuotes(s.id)) ?? systems[0];
       const target = needsQuotes(systemId) ? undefined : nodePathKey([systemId, id]);
       diagnostics.push({

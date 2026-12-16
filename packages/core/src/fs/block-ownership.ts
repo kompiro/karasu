@@ -287,9 +287,17 @@ export class BlockOwnership {
     if (theirs.annotations && !mine?.annotations) {
       if (!isSameList(held.annotations, node.annotations)) return true;
     }
+    // A place is not declared: it shows what the declaration it was made from says,
+    // until one arrives.
+    if (!this.isDeclared(held) && hasTextOfItsOwn(held, node)) return true;
     if (!hasFacets(theirs) || mine?.from?.has(theirs)) return false;
-    const known = new Set(this.bodyOf(held)?.facets);
-    if (mine) for (const { facets } of declarationsIn(mine)) facets?.forEach((f) => known.add(f));
+    let shown: KrsNode | undefined = held;
+    while (shown && !this.isDeclared(shown)) shown = this.placeFor.get(shown);
+    const naming = shown && this.namingOf(shown);
+    const known = new Set(shown && this.bodyOf(shown)?.facets);
+    if (naming) {
+      for (const { facets } of declarationsIn(naming)) facets?.forEach((f) => known.add(f));
+    }
     for (const { facets } of declarationsIn(theirs)) {
       if (facets?.some((f) => !known.has(f))) return true;
     }
@@ -477,6 +485,11 @@ export class BlockOwnership {
     this.collisions.set(parent, known.add(declaration));
     return true;
   }
+
+  /** Whether `incoming` was reported to collide under `parent`. */
+  hasCollided(parent: KrsNode, incoming: KrsNode): boolean {
+    return this.collisions.get(parent)?.has(this.bodyOf(incoming) ?? incoming) ?? false;
+  }
 }
 
 /** A declaration whose id its block declares again, with the others at that id. */
@@ -533,6 +546,17 @@ function isBodiless(declaration: KrsNode): boolean {
     declaration.children.length === 0 &&
     declaration.edges.length === 0 &&
     !declaration.boundaries?.length
+  );
+}
+
+/** Whether `node` has a label, a description or a link that `held` does not show. */
+function hasTextOfItsOwn(held: KrsNode, node: KrsNode): boolean {
+  const { label, properties } = node;
+  return (
+    (label !== undefined && label !== held.label) ||
+    (properties.description !== undefined &&
+      properties.description !== held.properties.description) ||
+    properties.links.some(({ url }) => !held.properties.links.some((l) => l.url === url))
   );
 }
 

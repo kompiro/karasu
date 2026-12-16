@@ -2240,7 +2240,7 @@ system Backoffice {
 }
 ```
 
-The warning is decided once every `import` line of the file is read: it is not there when other lines bring all that the path would bring. An id that also names something else in the file it is imported from (a `system`, a top-level `service`, a deploy unit), or a node in another `system` that does have a place, has brought something in, and draws no warning.
+The warning is decided once every `import` line of the file is read: it is not there when other lines bring all that the path would bring. An id can name several things in the file it is imported from: a node in each of two `system`s, a `system`, a top-level `service`, a deploy unit. The warning is there only when none of them has come in.
 
 #### Failure mode
 

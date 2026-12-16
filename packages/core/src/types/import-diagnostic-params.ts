@@ -43,7 +43,7 @@ export interface ImportDiagnosticParams {
     path: string;
     /** The first `system` of the imported file that has the id. */
     systemId: string;
-    /** The entry that brings the node with that system; absent where none can be written. */
+    /** The entry that brings the node with that system; absent where the system's id needs quotes. */
     target?: string;
   };
   "import-path-not-found": {

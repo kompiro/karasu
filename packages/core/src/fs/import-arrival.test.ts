@@ -730,8 +730,8 @@ describe("a bare-id import into a file without its system (#4047)", { timeout: 3
   const pairs = ["a", "b", "empty", "kind", "says", "bounded"].flatMap((lib) =>
     (["a", "b", "says"].includes(lib) ? ["Api", "DB"] : ["Api"]).flatMap((id) =>
       [...others]
-        // A declaration without content brings nothing there either, but the last
-        // line would take from the place the tags it has from its declaration.
+        // This one has nothing to say, but as the last line it would take from the
+        // place the tags it has from its declaration.
         .filter((other) => !(lib === "empty" && other === statement("S.Api.Order", "bounded")))
         .map((other) => [statement(id, lib), other] as const),
     ),
