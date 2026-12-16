@@ -8,6 +8,7 @@ import { appReducer, initialState } from "../state/app-reducer.js";
 import { useEditorDocument } from "./useEditorDocument.js";
 import { useFileSelection, type FileSelectionStatus } from "./useFileSelection.js";
 import { useFileTreeOps } from "./useFileTreeOps.js";
+import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
 
 afterEach(cleanup);
 
@@ -34,6 +35,17 @@ describe("useFileSelection", () => {
 
       expect(fs.readFile).not.toHaveBeenCalled();
       expect(dispatch).toHaveBeenCalledWith({ type: "RESET_FILE_VIEW" });
+    });
+
+    it("ends a deep link restoration still pending (#4145)", () => {
+      const end = vi.fn<() => void>();
+      const unregister = registerDeepLinkRestore(end);
+      const { result } = renderHook(() => useFileSelection(makeFs(), vi.fn<() => void>()));
+
+      act(() => result.current.keepOpenFile());
+
+      expect(end).toHaveBeenCalledTimes(1);
+      unregister();
     });
 
     it("keeps a read still in flight from landing, and a later selection of that file reads again", async () => {

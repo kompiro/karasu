@@ -136,6 +136,15 @@ export function useHistoryNavigation({
     highlightedNodeId?: string;
     filePath?: string;
   }>({});
+  // The drill of a hash move that arrived before the open file's path index
+  // (#4145), held until that file's compile settles. It is not part of the
+  // cold-boot restoration above, which waits on an empty index for as long as
+  // it takes: this one is applied or dropped the moment the compile settles.
+  const pendingMoveRef = useRef<{
+    nodeId: string;
+    activeView: ActiveView;
+    filePath: string | null;
+  } | null>(null);
   // Set when the hash's file did not open, so effect ③ re-checks the
   // restoration without it even if no other state changes.
   const [fileWaitEnded, setFileWaitEnded] = useState(false);
@@ -149,6 +158,7 @@ export function useHistoryNavigation({
     pendingHighlightRef.current = null;
     restoreTargetRef.current = {};
     restoringDeepLinkRef.current = false;
+    pendingMoveRef.current = null;
   });
   useEffect(() => registerDeepLinkRestore(() => endRestoreRef.current()), []);
 
@@ -320,6 +330,25 @@ export function useHistoryNavigation({
     // eslint-disable-next-line react/exhaustive-effect-dependencies
   }, [nodePathIndex, orgPathIndex, dispatch, currentFilePath, fileWaitEnded, pathIndexState]);
 
+  // Resolve the drill of a hash move that came before the index (#4145).
+  // Declared before effect ④, so it runs with a new index before the popstate
+  // listener is bound to it: a move lands either there or here.
+  useEffect(() => {
+    const move = pendingMoveRef.current;
+    if (!move) return;
+    const sameFile = move.filePath === currentFilePath;
+    if (sameFile && pathIndexState === "compiling") return;
+    pendingMoveRef.current = null;
+    if (!sameFile || pathIndexState === "failed") return;
+    const path = (move.activeView === "org" ? orgPathIndex : nodePathIndex)?.get(move.nodeId);
+    if (!path) return;
+    // The entry the move made already stands for this drill: until it is
+    // committed, effect ③ rewrites that entry instead of adding one.
+    restoreTargetRef.current = { viewPath: path };
+    restoringDeepLinkRef.current = true;
+    dispatch({ type: "SET_VIEW_PATH", path });
+  }, [nodePathIndex, orgPathIndex, pathIndexState, currentFilePath, dispatch]);
+
   // ③ Sync state changes → hash (Issue #811)
   // Includes `currentFilePath` so file switches participate in browser
   // history. The push/replace/skip decision depends on the file transition:
@@ -414,7 +443,7 @@ export function useHistoryNavigation({
   useEffect(() => {
     const handlePopState = () => {
       // Back / Forward is the visitor's: a restoration still running ends.
-      if (restoringDeepLinkRef.current) endRestoreRef.current();
+      endRestoreRef.current();
       const parsed = parseHash(location.hash);
       if (!parsed) return;
 
@@ -447,31 +476,27 @@ export function useHistoryNavigation({
       setIsOrgTreeViewRef.current(parsed.isOrgTreeView);
       setIsEntityViewRef.current(parsed.isEntityView);
 
-      // The diagram and the path index come from separate compiles, and this
-      // listener is rebound only after the paint, so a move can arrive while
-      // the diagram is on screen and the index here is still the previous
-      // one (#4145). The drill then waits for effect ② as on a cold boot: it
-      // runs with the new index before this listener is bound to it. Opening
-      // another file drops it. A hash that names another file does not wait:
-      // that file's SELECT_FILE resets the drill.
-      const openFile = currentFilePathRef.current;
-      const indexPending =
-        parsed.nodeId !== null &&
-        pathIndexState === "compiling" &&
-        (parsed.filePath === null || parsed.filePath === openFile);
-      if (indexPending) {
-        pendingNodeIdRef.current = parsed.nodeId;
-        pendingActiveViewRef.current = parsed.activeView;
-        restoreTargetRef.current = { filePath: openFile ?? undefined };
-        restoringDeepLinkRef.current = true;
-      }
       const path =
-        parsed.nodeId === null || indexPending
+        parsed.nodeId === null
           ? []
           : parsed.activeView === "org"
             ? (orgPathIndex?.get(parsed.nodeId) ?? [])
             : (nodePathIndex.get(parsed.nodeId) ?? []);
       dispatch({ type: "SET_VIEW_PATH", path });
+      // The diagram and the path index come from separate compiles, and this
+      // listener is rebound only after the paint, so a move can arrive with
+      // the diagram on screen and the index here still the previous one
+      // (#4145). A hash naming another file does not wait: that file's
+      // SELECT_FILE resets the drill.
+      const openFile = currentFilePathRef.current;
+      if (
+        parsed.nodeId !== null &&
+        pathIndexState === "compiling" &&
+        (parsed.filePath === null || parsed.filePath === openFile)
+      ) {
+        const { nodeId, activeView: view } = parsed;
+        pendingMoveRef.current = { nodeId, activeView: view, filePath: openFile };
+      }
 
       queueMicrotask(() => {
         isProgrammaticNavRef.current = false;
@@ -502,7 +527,7 @@ export function useHistoryNavigation({
   // and a guide's scene go to `dispatch` directly.
   const navigateActiveView = useCallback(
     (view: ActiveView) => {
-      if (restoringDeepLinkRef.current) endRestoreRef.current();
+      endRestoreRef.current();
       dispatch({ type: "SET_ACTIVE_VIEW", activeView: view });
     },
     [dispatch],
@@ -510,7 +535,7 @@ export function useHistoryNavigation({
 
   const navigateViewPath = useCallback(
     (path: string[]) => {
-      if (restoringDeepLinkRef.current) endRestoreRef.current();
+      endRestoreRef.current();
       dispatch({ type: "SET_VIEW_PATH", path });
     },
     [dispatch],
