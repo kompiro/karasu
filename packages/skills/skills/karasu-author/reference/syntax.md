@@ -2247,11 +2247,11 @@ When the same `system` id appears in more than one file (the importer's own file
   - **A `service` without content** (no children, edges or boundaries) says that the service is defined elsewhere, so it is no second declaration. Whichever side it is on, the two are one node with the children, edges, boundaries, `label` and properties of the one that has content, and the parts path imports added stay. Its own tags and annotations win where it has any, and its facets are added to the definition's. Two of them are one node, with the tags and annotations of the first that has some, and the `label` and properties of the first (#3720). This holds at the top level too, except that two `service` blocks that each have content, or parts, from different declarations stay side by side, even where one declaration without content is behind both.
   - **A top-level `service` named by its id** (`import { A }`) goes to the first of these that there are:
     1. every `system` that asks for it: one that declares `A` without content, or one that has an edge from or to `A` written directly in it, and no `A` whose content was written inside a `system`. In the edge, a whole path from that `system` through `A`, such as `S.A.B` in `S`, counts too. A `system` goes on asking after it got a definition, so a second, different one collides there
-    2. every `system` where path imports put only parts of `A`
+    2. every `system` that has `A` because a path import put it there, whole or in parts, where its content was not written inside a `system`
     3. a `system` that has an `A` whose content was written inside a `system`: the two collide. An `A` without content collides with none, and goes into each
     4. a `system` that has an edge from or to an `A` of another kind: the two collide
 
-    So a migration can fill `New.A` and leave `Legacy.A` alone. A definition that collides in several `system`s is reported once. Where no `system` has anything to do with `A`, it stays at the top level. An import of the whole file (`import "a.krs"`) puts it into no `system`: it stays at the top level, beside the `A` of a `system`, and `node-id-multiple-locations` reports the two, unless the `system` does not declare `A` itself and has the same definition.
+    So a migration can fill `New.A` and leave `Legacy.A` alone, as long as no file declares `Legacy.A` without content: an annotation such as `@deprecated` goes on the `Legacy.A` that has the content. A definition that collides in several `system`s is reported once. Where there is none of these, it stays at the top level, also beside an `A` of another kind that no edge points at. An import of the whole file (`import "a.krs"`) puts it into no `system`: it stays at the top level, beside the `A` of a `system`, and `node-id-multiple-locations` reports the two, unless the `system` does not declare `A` itself and has the same definition.
   - The children of the two meet by the same rule, at every depth. Below the system's direct children a collision is a `duplicate-node-id-parent` error on the child that collides; its siblings are still merged.
 - **Edges**: union. Exact duplicates (same `from`, `to`, kind, label) are deduplicated; otherwise both are kept. `to` is the node the edge names, so `A -> B` in one file and `A -> S.B` in another are duplicates.
 
@@ -2348,7 +2348,7 @@ The same project always produces the same merged AST.
 
 Swapping `import` lines can change the order of the merged nodes and, where two declarations collide, which of them stays. It does not change whether something collides. Where nothing does, the nodes are the same in every order, and so are the codes and ids of the diagnostics; how many times one is reported can differ. The exceptions are:
 
-- a bare-id import, whose node goes where a `system` already has a place for it when its line is read (#4047);
+- a bare-id import, whose node goes where a `system` already has a place for it when its line is read, so the line also decides whether it collides there (#4047);
 - which `label`, other properties, tags, facets and boundaries a block shows when several declarations are behind it and the rules above do not say whose, and with it the diagnostics about those, such as `system-property-conflict` and `contains-target-not-found` (#3720, #3809, #4070).
 
 > **Related TPLs**:

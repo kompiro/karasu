@@ -72,8 +72,8 @@ export class BlockOwnership {
   private standingKeys = new WeakMap<ReadonlySet<KrsNode>, string>();
   /** The services written in a `system`. */
   private writtenInSystem = new WeakSet<KrsNode>();
-  /** The block of each declaration whose id that block declares again. */
-  private declaresTwice = new WeakMap<KrsNode, KrsNode>();
+  /** One for each declaration whose id its block declares again, and for its copies. */
+  private twins = new WeakMap<KrsNode, Twin>();
 
   /** `onCopy` carries what the resolver records per node over to the copy. */
   constructor(private readonly onCopy: (copy: KrsNode, source: KrsNode) => void) {}
@@ -106,17 +106,21 @@ export class BlockOwnership {
       for (const child of block.children) {
         const other = first.get(child.id);
         if (!other) first.set(child.id, child);
-        else for (const node of [other, child]) this.declaresTwice.set(node, block);
+        else {
+          const { siblings } = this.twins.get(other) ?? { siblings: new Twins() };
+          if (!this.twins.has(other)) this.twins.set(other, { siblings });
+          this.twins.set(child, { siblings });
+        }
         walk(child);
       }
     };
     for (const roots of topLevelHomes(file).values()) roots.forEach(walk);
   }
 
-  /** Whether one block of one file declares both, which have one id. */
-  areDeclaredTogether(a: KrsNode, b: KrsNode): boolean {
-    const block = this.declaresTwice.get(this.bodyOf(a) ?? a);
-    return block !== undefined && block === this.declaresTwice.get(this.bodyOf(b) ?? b);
+  /** `node` is a copy of `source`, or a place for it. */
+  private inheritTwin(node: KrsNode, source: KrsNode): void {
+    const twin = this.twins.get(source);
+    if (twin) this.twins.set(node, twin);
   }
 
   /** Whether the body of `node` is one a file writes in a `system`. */
@@ -157,6 +161,7 @@ export class BlockOwnership {
     this.ownerOf.set(place, owner);
     this.bodies.set(place, null);
     if (declaration.kind === "service") this.placeFor.set(place, declaration);
+    this.inheritTwin(place, declaration);
     this.inheritStanding(place, declaration);
     this.onCopy(place, declaration);
   }
@@ -218,6 +223,7 @@ export class BlockOwnership {
     this.borrowing.add(by);
     this.copyOf.set(by, block);
     this.inheritStanding(by, block);
+    this.inheritTwin(by, block);
     const placeFor = this.placeFor.get(block);
     if (placeFor) this.placeFor.set(by, placeFor);
     const naming = this.namingOf(block);
@@ -396,27 +402,33 @@ export class BlockOwnership {
   }
 
   /**
-   * Finds the position, among the children `parent` has now, of the child that a
-   * given node arrives as: the same declaration first, then the one with its id.
-   * Siblings have unique ids whatever their kind, so the id alone decides, unless
-   * one file declares two kinds at it. Its parser reports that, and here each
-   * meets the one of its own kind.
+   * The position in `children` of the one `node` arrives at. Siblings have unique
+   * ids whatever their kind, so the id decides. Only a block that declares an id
+   * twice has more than one there. Its parser reports that, and here they stay
+   * side by side: each meets itself, and none of the others. What another file
+   * has at the id meets the one of its kind.
    */
+  positionFor(children: readonly KrsNode[], node: KrsNode): number | undefined {
+    const twin = this.twins.get(node);
+    if (twin) return twin.siblings.positionFor(twin, children, node, (n) => this.twins.get(n));
+    const sameKind = children.findIndex((c) => c.id === node.id && c.kind === node.kind);
+    const position = sameKind < 0 ? children.findIndex((c) => c.id === node.id) : sameKind;
+    return position < 0 ? undefined : position;
+  }
+
+  /** The same for very many nodes, among the children `parent` has now. */
   childFinder(parent: KrsNode): (child: KrsNode) => number | undefined {
-    const byBody = new Map<KrsNode, number>();
     const byKind = new Map<string, number>();
     const byId = new Map<string, number>();
     const kindAndId = (child: KrsNode) => `${child.kind} ${child.id}`;
     parent.children.forEach((child, i) => {
-      const body = this.bodyOf(child);
-      if (body && !byBody.has(body)) byBody.set(body, i);
       if (!byKind.has(kindAndId(child))) byKind.set(kindAndId(child), i);
       if (!byId.has(child.id)) byId.set(child.id, i);
     });
-    return (child) => {
-      const body = this.bodyOf(child);
-      return (body && byBody.get(body)) ?? byKind.get(kindAndId(child)) ?? byId.get(child.id);
-    };
+    return (child) =>
+      this.twins.has(child)
+        ? this.positionFor(parent.children, child)
+        : (byKind.get(kindAndId(child)) ?? byId.get(child.id));
   }
 
   /**
@@ -430,6 +442,49 @@ export class BlockOwnership {
     if (known.has(declaration)) return false;
     this.collisions.set(parent, known.add(declaration));
     return true;
+  }
+}
+
+/** A declaration whose id its block declares again, with the others at that id. */
+interface Twin {
+  readonly siblings: Twins;
+}
+
+/**
+ * What one block declares at one id, where that is more than one declaration.
+ *
+ * There can be very many, and each is looked for in the same list. A list only
+ * grows, and what replaces a child takes its position, so what was read of the
+ * last one stays right.
+ */
+class Twins {
+  private children: readonly KrsNode[] = [];
+  private known = 0;
+  private own = new Map<Twin, number>();
+  private others = new Map<string, number>();
+
+  /** See {@link BlockOwnership.positionFor}. `twin` is `node`'s. */
+  positionFor(
+    twin: Twin,
+    children: readonly KrsNode[],
+    node: KrsNode,
+    twinOf: (node: KrsNode) => Twin | undefined,
+  ): number | undefined {
+    if (children !== this.children) {
+      this.children = children;
+      this.known = 0;
+      this.own.clear();
+      this.others.clear();
+    }
+    for (; this.known < children.length; this.known++) {
+      const child = children[this.known];
+      if (child.id !== node.id) continue;
+      const other = twinOf(child);
+      if (other?.siblings === this) this.own.set(other, this.known);
+      else if (!this.others.has(child.kind)) this.others.set(child.kind, this.known);
+    }
+    const [first] = this.others.values();
+    return this.own.get(twin) ?? this.others.get(node.kind) ?? first;
   }
 }
 

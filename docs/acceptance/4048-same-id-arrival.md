@@ -171,6 +171,8 @@ type: feature
   >
   > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `is not put beside another kind an edge points at`
   >
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `another kind no edge points at leaves it at the top level`
+  >
   > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `so do two systems that only point at it, and one report is enough`
 
 - [ ] AT-28: 移行のモデルで、`New.Api` に中身が無く `Legacy.Api` に中身があるとき、`import { Api }` は `New.Api` だけを埋め、`Legacy.Api` は残る。衝突のエラーは出ない。`Legacy` の中に `Api` を指すエッジがあっても同じである
@@ -186,6 +188,8 @@ type: feature
 - [ ] AT-30: 1 つのファイルが 1 つのブロックの中で同じ id を 2 回宣言しているとき、名指しで import しても両方が残り、エラーはそのファイルの 1 件だけである
 
   > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `what one block declares twice stays, with its one report, after %j`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `another file's nodes at that id collide with them`
 
 ## 手動確認
 

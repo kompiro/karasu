@@ -160,18 +160,89 @@ describe("another kind at the id (#4044)", () => {
     expect(reports).toEqual([inSystem("X")]);
   });
 
+  const both = `import "./both.krs"\n`;
+  const x = `import { S.X } from "./both.krs"\n`;
+  const d = `import { S.X.D } from "./both.krs"\n`;
+
   it.each([
-    `import { S.X } from "./both.krs"\n`,
-    `import { X } from "./both.krs"\nsystem S {}\n`,
-    `import { S.X } from "./both.krs"\nimport "./both.krs"\nimport { S.X } from "./both.krs"\n`,
+    [x],
+    [x + x],
+    [`import { X } from "./both.krs"\nsystem S {}\n`],
+    [x + both + x],
+    [d + x],
+    [x + d],
+    [d + both],
+    [both + d],
+    [`import "./barrel.krs"\n${x}system S {}\n`],
   ])("what one block declares twice stays, with its one report, after %j", async (index) => {
     const { systems, reports } = await project({
       "index.krs": index,
       "both.krs": `system S {\n  client X {}\n  service X {\n    domain D {}\n  }\n}\n`,
+      "barrel.krs": `${both}system S {}\n`,
+    });
+    expect(systems).toHaveLength(1);
+    expect(systems[0]).toMatch(
+      /^system S \{ (client X, service X \{ domain D \}|service X \{ domain D \}, client X) \}$/,
+    );
+    expect(reports.filter(([code]) => code !== "import-target-ambiguous")).toEqual([below("X")]);
+  });
+
+  it("so does it where another file fills one of them", async () => {
+    const { systems, reports } = await project({
+      "index.krs": `import { S.X } from "./filled.krs"\n${both}`,
+      "filled.krs": `${x}import { S.X } from "./content.krs"\n`,
+      "both.krs": `system S {\n  client X {}\n  service X {}\n}\n`,
+      "content.krs": `system S {\n  service X {\n    domain D {}\n  }\n}\n`,
     });
     expect(systems).toEqual(["system S { client X, service X { domain D } }"]);
     expect(reports.filter(([code]) => code !== "import-target-ambiguous")).toEqual([below("X")]);
   });
+
+  it("so do two of one kind, and two further down", async () => {
+    const twice = `service X {\n    domain A {\n      usecase P {}\n      entity P {}\n    }\n  }`;
+    const { systems, reports } = await project({
+      "index.krs": `import { S.X.A.P } from "./both.krs"\n${x}${x}`,
+      "both.krs": `system S {\n  service X {\n    domain B {}\n  }\n  ${twice}\n}\n`,
+    });
+    expect(systems).toEqual([
+      "system S { service X { domain A { usecase P, entity P } }, service X { domain B } }",
+    ]);
+    const codes = reports.filter(([code]) => code !== "import-target-ambiguous");
+    expect(codes).toEqual([below("X"), below("P")]);
+  });
+
+  it("another file's nodes at that id collide with them", async () => {
+    const two = `system S {\n  client X {}\n  service X {\n    domain D {}\n  }\n}\n`;
+    const { systems, reports } = await project({
+      "index.krs": `${x}import { S.X } from "./again.krs"\n`,
+      "both.krs": two,
+      "again.krs": two,
+    });
+    expect(systems).toEqual(["system S { client X, service X { domain D } }"]);
+    expect(reports).toContainEqual(inSystem("X"));
+  });
+
+  it("and each of another file's two meets the one of its kind", async () => {
+    const { systems } = await project({
+      "index.krs": `${both}system S {\n  client X {}\n  service X {}\n}\n`,
+      "both.krs": `system S {\n  client X {}\n  service X {\n    domain D {}\n  }\n}\n`,
+    });
+    expect(systems).toEqual(["system S { client X, service X { domain D } }"]);
+  });
+
+  // 25 KB used to take seconds, and 80 KB most of a minute.
+  it(
+    "very many of them, named very many times, are merged in time",
+    { timeout: 5000 },
+    async () => {
+      const many = Array.from({ length: 1500 }, (_, i) => `service X {\n    domain D${i} {}\n  }`);
+      const { systems } = await project({
+        "index.krs": `import { ${Array(1500).fill("S.X").join(", ")} } from "./both.krs"\n`,
+        "both.krs": `system S {\n  ${many.join("\n  ")}\n}\n`,
+      });
+      expect(systems[0].match(/service X/g)).toHaveLength(1500);
+    },
+  );
 
   it("two kinds one file declares itself each meet their own", async () => {
     const { systems, reports } = await project({
@@ -319,6 +390,46 @@ describe("where a top-level definition goes (#4044, ADR-412, ADR-927)", () => {
     expect(systems).toEqual(["system S { database Api, service A }"]);
     expect(services).toEqual([]);
     expect(reports).toEqual([inSystem("Api")]);
+  });
+
+  it("another kind no edge points at leaves it at the top level", async () => {
+    const { systems, services, reports } = await project({
+      ...files,
+      "index.krs": `${api}system S {\n  client Api {}\n}\n`,
+    });
+    expect(systems).toEqual(["system S { client Api }"]);
+    expect(services).toEqual(["service Api { domain Order }"]);
+    expect(reports.map(([code]) => code)).toEqual(["node-id-multiple-locations"]);
+  });
+
+  it("it goes to the service where a system declares two kinds at the id", async () => {
+    const { systems, reports } = await project({
+      ...files,
+      "index.krs": `${api}system S {\n  client Api {}\n  service Api {}\n}\n`,
+    });
+    expect(systems).toEqual(["system S { client Api, service Api { domain Order } }"]);
+    expect(reports).toEqual([below("Api")]);
+  });
+
+  it("a system whose service came from another top-level definition collides", async () => {
+    const { systems, reports } = await project({
+      ...files,
+      "x.krs": `${api}${pointing}`,
+      "index.krs": `import { S.Api } from "./x.krs"\n${pay}`,
+    });
+    expect(systems).toEqual(["system S { service Api { domain Order } }"]);
+    expect(reports).toEqual([inSystem("Api")]);
+  });
+
+  it("a system that also declares the service without content asks for it", async () => {
+    const { systems, reports } = await project({
+      ...files,
+      "legacy.krs": `system Legacy {\n  service Api {\n    domain Old {}\n  }\n}\n`,
+      "index.krs": `import "./legacy.krs"\n${api}system New {\n  service Api {}\n}\nsystem Legacy {\n  service Api @deprecated {}\n}\n`,
+    });
+    expect(systems).toContain("system New { service Api { domain Order } }");
+    expect(systems).toContain("system Legacy { service Api { domain Old } }");
+    expect(reports).toContainEqual(inSystem("Api", "Legacy"));
   });
 
   it("another kind is no error where the definition has a system to go to", async () => {

@@ -208,10 +208,11 @@ export class NodeArrival {
    *
    * 1. every system that asks for it: one that declares the service without
    *    content, or has an edge from or to it and no definition written in a system
-   * 2. every system that has the service because a path import put parts of it
-   *    there: one that merely collected some is not asking for the rest
-   * 3. the systems with a definition of their own. Content collides there, and
-   *    one of them is enough to say so; what has none is merged into each
+   * 2. every system that has the service because a path import put it there,
+   *    whole or in parts: one that merely collected some is not asking for the rest
+   * 3. the systems with a definition of their own. Content collides there, so
+   *    the first is enough and the rest are not copied for it; what has none is
+   *    merged into each
    * 4. a system with an edge from or to a node of another kind, a collision
    *
    * Being filled does not change which of them a system is, or the next
@@ -329,31 +330,15 @@ export class NodeArrival {
 
   /** The same. `false`, with no report, when it collides. */
   private putNamedChild(owner: KrsFile, parent: KrsNode, node: KrsNode): boolean {
-    const held = this.heldAt(parent, node, this.blocks.bodyOf(node));
+    const held = this.heldAt(parent, node);
     if (held) return this.fold(owner, parent.children, held, node);
     parent.children.push(node);
     return true;
   }
 
-  /**
-   * The child of `parent` that `node` meets: the one with `body`, where that is
-   * given, or else the one with its id, whatever its kind. Only a file that
-   * declares an id twice in one block has more than one, which its parser
-   * reports; those stand side by side here too, and the one of `node`'s kind
-   * comes first.
-   */
-  private heldAt(parent: KrsNode, node: KrsNode, body?: KrsNode): KrsNode | undefined {
-    let sameKind: KrsNode | undefined;
-    let sameId: KrsNode | undefined;
-    for (const child of parent.children) {
-      if (child.id !== node.id) continue;
-      const alike = child.kind === node.kind;
-      if (alike && (!body || this.blocks.bodyOf(child) === body)) return child;
-      if (this.blocks.areDeclaredTogether(child, node)) continue;
-      if (alike) sameKind ??= child;
-      sameId ??= child;
-    }
-    return sameKind ?? sameId;
+  private heldAt(parent: KrsNode, node: KrsNode): KrsNode | undefined {
+    const position = this.blocks.positionFor(parent.children, node);
+    return position === undefined ? undefined : parent.children[position];
   }
 
   /**
