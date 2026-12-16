@@ -43,9 +43,9 @@ export const BUTTON_LABEL_EXEMPTIONS: readonly { selector: string; reason: strin
       "The caret half of a split button: its text label is the main half beside it (.claude/rules/app-ui.md, Split buttons).",
   },
   {
-    selector: ".krs-expand-control",
+    selector: ".krs-expand-control, .krs-cat-collapse, .krs-group-collapse",
     reason:
-      "The ⊕/⊖ expand control the core renderer draws on a service card inside the diagram SVG: no room for text on the card. It has no accessible name yet (#4027).",
+      "The ⊕/⊖ controls the core renderer draws inside the diagram SVG, on a service card, the infra / external band and a team frame: no room for text on a card corner or a frame border. Named by aria-label (#4027).",
   },
   {
     selector: ".node-detail-close",

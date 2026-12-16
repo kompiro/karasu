@@ -92,7 +92,6 @@ export function renderEdgeLayer(
   layoutResult: LayoutResult,
   styles: ResolvedStyles,
   palette: DiagramPalette,
-  colorToMarkerId: ReadonlyMap<string, string>,
   facetsFor: (nodeId: string, layoutId: string, path?: readonly string[]) => readonly string[],
   overlay: FacetOverlay | undefined,
   edgeDiffState: Map<string, string> | undefined,
@@ -157,7 +156,6 @@ export function renderEdgeLayer(
   for (const edgeLayout of layoutResult.edges) {
     const edgeStyle = edgeStyleFor(edgeLayout);
     edgeStroke.push({ color: edgeStyle.color, strokeWidth: edgeStyle.strokeWidth });
-    const markerId = colorToMarkerId.get(edgeStyle.color) ?? "arrow-default";
     // An edge that resolved its own state while being laid out wins over the
     // keyed map (#2756): on the multi-system root the `edgeKey` is shared by every
     // frame that draws the same pair, so the map cannot tell them apart. Layout
@@ -185,7 +183,6 @@ export function renderEdgeLayer(
     const rendered = renderEdge(
       edgeLayout,
       edgeStyle,
-      markerId,
       diffState,
       hopsByEdge.get(edgeIndex),
       labelPlacements.get(edgeIndex),

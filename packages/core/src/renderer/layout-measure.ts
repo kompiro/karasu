@@ -187,8 +187,8 @@ export function measureNode(
   ctx: MeasureContext,
   /**
    * The card's full path (`LayoutNode.path`), so the shape it is measured for
-   * is the one it is drawn with when two nodes share its id (#2934). Ghost
-   * placers have none and measure by id.
+   * is the one it is drawn with when two nodes share its id (#2934), or a
+   * ghost's `sourcePath`. Ghost users have neither and measure by id.
    */
   path?: readonly string[],
 ): { width: number; height: number } {

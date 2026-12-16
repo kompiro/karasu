@@ -10,7 +10,7 @@ import {
 } from "./anchored-edges.js";
 import { domainsByPath } from "./derived-edges.js";
 import { withoutUnassignedSegment } from "./unassigned-system.js";
-import type { GhostDomain, GhostSystem } from "./view-slice.js";
+import type { GhostDomain, GhostSystem, RespelledEdge } from "./view-slice.js";
 
 /**
  * Find all services in other systems that have a cross-system edge targeting
@@ -22,12 +22,12 @@ function buildCallerGhostSystems(
   containerId: string,
   containerSystemId: string,
   allSystems: KrsNode[],
-): { callerGhostSystems: GhostSystem[]; callerGhostSystemEdges: KrsEdge[] } {
+): { callerGhostSystems: GhostSystem[]; callerGhostSystemEdges: RespelledEdge[] } {
   // Identity, not text (#3111): a dotted join let the domain `S.a.b` (`b` in
   // service `a`) answer for the container `"a.b"` and draw its caller there.
   const targetKey = nodePathIdentityKey([containerSystemId, containerId]);
   const map = new Map<string, GhostSystem>();
-  const edges: KrsEdge[] = [];
+  const edges: RespelledEdge[] = [];
 
   for (const sys of allSystems) {
     if (sys.id === containerSystemId) continue;
@@ -45,7 +45,7 @@ function buildCallerGhostSystems(
         gs.visibleServices.push({ node: callerService, path: callerPath });
       }
       // Qualify the from-ID so layout can find it in layoutNodes by qualified key
-      edges.push({ ...edge, from: nodePathKey(callerPath), to: containerId });
+      edges.push({ ...edge, from: nodePathKey(callerPath), to: containerId, written: edge });
     }
   }
   return {
@@ -101,7 +101,7 @@ function buildGhostSystems(
 function buildGhostDomains(
   container: KrsNode,
   system: KrsNode,
-): { ghostDomains: GhostDomain[]; ghostDomainEdges: KrsEdge[] } {
+): { ghostDomains: GhostDomain[]; ghostDomainEdges: RespelledEdge[] } {
   const systemPath = withoutUnassignedSegment([system.id]);
   const services = system.children.filter((c) => c.kind === "service");
   const targetOf = domainsByPath(services, systemPath);
@@ -128,7 +128,7 @@ function buildGhostDomains(
     });
     return key;
   };
-  const ghostDomainEdges: KrsEdge[] = [];
+  const ghostDomainEdges: RespelledEdge[] = [];
 
   // Outgoing: edges from this service's domains to domains in other services
   for (const domain of domainsOf(container)) {
@@ -148,7 +148,9 @@ function buildGhostDomains(
         if (target?.service !== container) continue;
         const key = keyOf(domain, service);
         const into = withTarget(edge, target.domain.id);
-        ghostDomainEdges.push(edge.from === domain.id ? { ...into, from: key } : into);
+        ghostDomainEdges.push(
+          edge.from === domain.id ? { ...into, from: key, written: into } : into,
+        );
       }
     }
   }
@@ -162,9 +164,9 @@ export interface GhostSynthesis {
   ghostSystems: GhostSystem[];
   ghostSystemEdges: KrsEdge[];
   callerGhostSystems: GhostSystem[];
-  callerGhostSystemEdges: KrsEdge[];
+  callerGhostSystemEdges: RespelledEdge[];
   ghostDomains: GhostDomain[];
-  ghostDomainEdges: KrsEdge[];
+  ghostDomainEdges: RespelledEdge[];
 }
 
 export function emptyGhostSynthesis(): GhostSynthesis {

@@ -127,3 +127,26 @@ export function totalPenetrations(res: LayoutResult): number {
   }
   return total;
 }
+
+/**
+ * Edges whose line runs through a card they end on. `totalPenetrations` leaves
+ * those two cards out, so a line that leaves by the far side of its own card, and
+ * hides its arrowhead under the other, counts as clear there (#4019). Ghost and
+ * cyclic edges are counted here: their arrowhead is hidden the same way.
+ *
+ * Measured on the middle half of the card: a port on a curved outline (a
+ * database, a user) is seated a little inside the bounding box by design.
+ */
+export function ownCardPenetrations(res: LayoutResult): LayoutEdge[] {
+  return res.edges.filter((e) => {
+    const own = endpointsOf(res, e)
+      .filter((n) => n !== undefined)
+      .map((n) => ({
+        x: n.x + n.width / 4,
+        y: n.y + n.height / 4,
+        width: n.width / 2,
+        height: n.height / 2,
+      }));
+    return countPolylinePenetrations(pointsOf(e), own) > 0;
+  });
+}

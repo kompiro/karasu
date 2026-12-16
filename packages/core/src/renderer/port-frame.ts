@@ -232,7 +232,15 @@ export function seatPortsOnOutline(
   obstaclesFor: (edge: LayoutEdge) => ObstacleQuery,
 ): void {
   for (const edge of edges) {
-    if (isPeripheralEdge(edge)) continue;
+    if (isPeripheralEdge(edge)) {
+      // Only a ghost that shows a node has that node's shape (#4023).
+      const shown = (id: string) => {
+        const node = nodes.get(id);
+        return node?.sourcePath ? node : undefined;
+      };
+      seatStraightEnds(edge, shown(edge.from), shown(edge.to), resolve);
+      continue;
+    }
     const obstacles = obstaclesFor(edge);
     seatEndpoint(edge, true, nodes, resolve, obstacles);
     seatEndpoint(edge, false, nodes, resolve, obstacles);
@@ -275,8 +283,39 @@ function seatEndpoint(
     planSlide(edge, isFrom, side, along, outlineTarget, length, obstacles, true);
   slide?.apply();
 
-  const settled = slide ? slide.target : along;
-  const depth = depthAt(ports.frame[side], settled);
+  moveInward(edge, isFrom, node, side, depthAt(ports.frame[side], slide ? slide.target : along));
+}
+
+/**
+ * Seats the ends of a line no pass routes (a ghost system's, one between two
+ * systems) on the outline of their cards. They are anchored on the middle of a
+ * side, so moving inward is enough. An end without a card is left as it is.
+ */
+export function seatStraightEnds(
+  edge: LayoutEdge,
+  from: LayoutNode | undefined,
+  to: LayoutNode | undefined,
+  resolve: PortResolver,
+): void {
+  for (const [node, isFrom] of [
+    [from, true],
+    [to, false],
+  ] as const) {
+    const ports = node && resolve(node);
+    const side = node && sideOf(isFrom ? edge.fromPoint : edge.toPoint, node);
+    if (node && ports && side)
+      moveInward(edge, isFrom, node, side, depthAt(ports.frame[side], 0.5));
+  }
+}
+
+/** Moves one end of an edge from `side` of its card inward by `depth`. */
+function moveInward(
+  edge: LayoutEdge,
+  isFrom: boolean,
+  node: LayoutNode,
+  side: Side,
+  depth: number,
+): void {
   // Written as a fresh object, never mutated in place: `aggregateGroupTrunks`
   // hands one `Point` to every sibling of a trunk, so a `+=` here would drag
   // endpoints whose own waypoints stay put and leave diagonal, unchecked stubs.
