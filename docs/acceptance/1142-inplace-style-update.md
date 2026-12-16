@@ -35,6 +35,9 @@ type: product
 - [x] AT-M: 同一 selector の最後のブロックが in-place の対象でないとき（複数プロパティ、コメント入り、同じプロパティの 2 回の宣言、ほかの selector との共有）は、前のブロックを書き換えずに末尾へ append する（前のブロックを書き換えても、後のブロックが勝って選んだ値が効かない）
   > ✅ Automated — `packages/app/src/lib/append-style-rule.test.ts` › `upsertStyleProperty › appends when the last block of the selector %s`
 
+  同じ edge を別の綴りで書いた rule（`edge#"a"->b`、`edge#a -> b`）も、同じ selector として数える
+  > ✅ Automated — `packages/app/src/lib/append-style-rule.test.ts` › `upsertStyleProperty › counts a rule that spells the same edge as %s`
+
 - [x] AT-N: 引用符付きの端点・文字列の値・コメントの中にある、rule に見える文字列は書き換えない（[#3524](https://github.com/kompiro/karasu/issues/3524)）
   > ✅ Automated — `packages/app/src/lib/append-style-rule.test.ts` › `upsertStyleProperty › does not rewrite text that looks like the rule inside %s (#3524)`
 

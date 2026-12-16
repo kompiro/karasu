@@ -1,4 +1,4 @@
-import type { EdgeDirection, FileSystemProvider } from "@karasu-tools/core";
+import type { EdgeDirection, FileSystemProvider, StyleRule } from "@karasu-tools/core";
 import { Parser, StyleParser, basename, resolvePath } from "@karasu-tools/core";
 
 /**
@@ -112,9 +112,10 @@ function updateLastSingleProperty(
 ): string | null {
   // Quotes and comments may hold `{`, `}` and whole rules, so the block comes
   // from the style parser's positions, not from a scan of the text (#3524).
-  const { rules } = StyleParser.parse(content).value;
-  const rule = rules
-    .filter(({ selector: { loc } }) => content.slice(loc.start.offset, loc.end.offset) === selector)
+  // Selectors compare parsed, so `edge#"a"->b` is found for `edge#a->b`.
+  const target = selectorKey(StyleParser.parse(`${selector} {}`).value.rules[0]);
+  const rule = StyleParser.parse(content)
+    .value.rules.filter((candidate) => selectorKey(candidate) === target)
     .at(-1);
   const declaration = rule?.declarationLocs[property];
   if (!rule || !declaration) return null;
@@ -122,9 +123,12 @@ function updateLastSingleProperty(
   // What is left of the rule around the declaration must be bare braces: no
   // second selector, declaration or comment, and a closed block.
   const declarationText = content.slice(declaration.start.offset, declaration.end.offset);
-  const before = content.slice(rule.loc.start.offset, declaration.start.offset);
   const after = content.slice(declaration.end.offset, rule.loc.end.offset);
-  if (!before.startsWith(selector) || before.slice(selector.length).trim() !== "{") return null;
+  const { start, end } = rule.selector.loc;
+  const beforeSelector = content.slice(rule.loc.start.offset, start.offset);
+  if (beforeSelector !== "" || content.slice(end.offset, declaration.start.offset).trim() !== "{") {
+    return null;
+  }
   if (after.trim() !== "}" || !isCommentFree(declarationText)) return null;
 
   const nameAndColon = /^[^:]*:\s*/.exec(declarationText)?.[0];
@@ -134,6 +138,11 @@ function updateLastSingleProperty(
     `${nameAndColon}${value};` +
     content.slice(declaration.end.offset)
   );
+}
+
+/** What a rule's selector matches, without where or how it was written. */
+function selectorKey({ selector }: StyleRule): string {
+  return JSON.stringify({ ...selector, loc: undefined });
 }
 
 function appendSingleLineRule(

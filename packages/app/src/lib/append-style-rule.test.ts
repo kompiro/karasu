@@ -250,6 +250,25 @@ describe("upsertStyleProperty", () => {
     );
   });
 
+  it.each(['edge#"a"->b', "edge#a -> b"])(
+    "counts a rule that spells the same edge as %s",
+    (spelling) => {
+      const own = "edge#a->b { direction: down; }\n";
+      const shared = `${own}${spelling} { color: red; direction: left; }\n`;
+      expect(upsertStyleProperty(shared, "edge#a->b", "direction", "up")).toBe(
+        `${shared}edge#a->b { direction: up; }\n`,
+      );
+      expect(
+        upsertStyleProperty(
+          `${own}${spelling} { direction: left; }\n`,
+          "edge#a->b",
+          "direction",
+          "up",
+        ),
+      ).toBe(`${own}${spelling} { direction: up; }\n`);
+    },
+  );
+
   it("appends when the only block of the selector sets another property", () => {
     const before = "edge#a { color: red; }\n";
     expect(upsertStyleProperty(before, "edge#a", "direction", "up")).toBe(

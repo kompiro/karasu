@@ -7,15 +7,17 @@ import type { languages } from "monaco-editor";
  */
 const NON_LEXER_KEYWORDS = ["store"];
 
-const LETTER = String.raw`a-zA-Z_\u00C0-\u024F\u0370-\u03FF\u3000-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF`;
-const WORD = `[${LETTER}][${LETTER}0-9]*`;
+/** A name, with the characters the lexer reads as one (`isBareWord` in core). */
+const WORD = String.raw`[\p{L}_][\p{L}\p{M}\p{N}_]*`;
 
 /**
  * Syntax highlighting of the app's editor, for `.krs` and `.krs.style` alike.
  * The keywords come from the lexer, so a keyword added there is highlighted
  * here without a second edit (#3795).
  */
-export const KRS_MONARCH_LANGUAGE: languages.IMonarchLanguage = {
+export const KRS_MONARCH_LANGUAGE: languages.IMonarchLanguage & { unicode: true } = {
+  // Monaco reads this flag (`\p{…}` needs it) but leaves it out of its types.
+  unicode: true,
   keywords: [...KRS_KEYWORD_NAMES, ...NON_LEXER_KEYWORDS],
   tokenizer: {
     root: [
@@ -28,11 +30,16 @@ export const KRS_MONARCH_LANGUAGE: languages.IMonarchLanguage = {
       [/\{/, "delimiter.curly"],
       [/\}/, "delimiter.curly"],
       // One name (`label-offset`, `[team-1]`), not a keyword and a rest.
-      [new RegExp(`${WORD}(?:-[${LETTER}0-9]+)+`), "identifier"],
+      [new RegExp(`${WORD}(?:-[\\p{L}\\p{M}\\p{N}_]+)+`), "identifier"],
       [new RegExp(WORD), { cases: { "@keywords": "keyword", "@default": "identifier" } }],
-      [/"[^"]*"/, "string"],
+      [/"""/, "string", "@tripleQuoted"],
+      [/"(?:[^"\\]|\\.)*"/, "string"],
       [/\/\/.*$/, "comment"],
       [/\/\*/, "comment", "@comment"],
+    ],
+    tripleQuoted: [
+      [/"""/, "string", "@pop"],
+      [/[^"]+|"/, "string"],
     ],
     comment: [
       [/[^/*]+/, "comment"],
