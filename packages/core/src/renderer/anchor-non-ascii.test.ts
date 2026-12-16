@@ -145,6 +145,23 @@ system Shop {
     expect(levelBody(svg, "krs-entity-a_b")).toContain('data-node-id="E"');
   });
 
+  // A browser opens the first of two elements with one `id`, and a parent's level
+  // came before its sibling's: published `#krs-system-a_b` links opened `U1`.
+  it("leaves a shared ASCII anchor on the level it opened, whatever the depth", () => {
+    const { svg } = build(`
+system S {
+  service X { domain "a/b" { usecase U1 {} } }
+  service "a.b" { domain D { usecase U2 {} } }
+}
+`);
+    expect(repeated(anchorsOf(svg))).toEqual([]);
+    expect(levelBody(svg, "krs-system-a_b")).toContain('data-node-id="U1"');
+    expect(cardLinks(levelBody(svg, "krs-system-X"))).toEqual({ "S.X.a/b": "krs-system-a_b" });
+    // `a.b` has no level; the one below it is still written.
+    expect(cardLinks(levelBody(svg, "krs-system-root"))).toEqual({ "S.X": "krs-system-X" });
+    expect(levelBody(svg, "krs-system-D")).toContain('data-node-id="U2"');
+  });
+
   it("points the back button of an entity view at a level of its own path", () => {
     const { svg } = build(`
 system S {
@@ -181,6 +198,18 @@ organization Acme {
   expect(levelBody(svg, "krs-org-運用")).toContain("bob");
   expect(levelBody(svg, "krs-org-a_b")).toContain("carol");
   expect(repeated(anchorsOf(svg))).toEqual([]);
+});
+
+it("leaves a shared ASCII anchor of two teams on the level it opened (#4138)", () => {
+  const { svg } = buildDrillDownSvgOrg(
+    Parser.parse(`
+organization Acme {
+  team P { team "a/b" { member carol {} } }
+  team "a.b" { member dave {} }
+}
+`).value,
+  );
+  expect(levelBody(svg, "krs-org-a_b")).toContain("carol");
 });
 
 describe("every shipped example", () => {

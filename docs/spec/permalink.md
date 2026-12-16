@@ -50,9 +50,10 @@ fragment you copy from a rendered SVG resolves in the app, and vice versa.
     (`#krs-system-%E7%B7%A8%E9%9B%86`). Both forms open the same element.
   - Ids that differ only in the replaced characters (`a/b` and `a.b`) share one
     anchor, which opens one level. The static bundle gives it to the first of
-    them in walk order and draws the other's card without a link. The SPA opens
-    the element whose `id` is written exactly as the anchor has it, so an anchor
-    in which a character was replaced opens the view's top level there.
+    them in walk order and draws the other's card without a link. The SPA looks
+    for an element whose `id` is written exactly as the anchor has it: for
+    `#krs-system-a_b` it opens the element `a_b` if the model has one, and the
+    view's top level if it has only `a/b`.
 - **`:<highlight>`** _(SPA only)_ — an optional `id` to focus-highlight on
   arrival. The static SVG has no highlight channel (CSS `:target` selects one
   element only), so this suffix is dropped there.

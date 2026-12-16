@@ -11,7 +11,7 @@ type: product
 - **Related TPLs**: [TPL-1827](../test-perspectives/TPL-1827-deep-link-anchor-cross-surface-parity.md)（静的 SVG とアプリで 1 つの文法。AC-1・AC-3）、[TPL-1352](../test-perspectives/TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md)（外へ出すキーのエンコードが別の id を同じ文字列にしない。AC-1）、[TPL-2920](../test-perspectives/TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md)（1 つのアンカーを 2 つのノードが名乗るときの着地点。AC-1）、[TPL-1842](../test-perspectives/TPL-1842-restore-state-survive-later-reset.md)（hash からの復元。AC-3）
 - **対象ファイル**:
   - `packages/core/src/renderer/svg-renderer.ts`（`sanitizeId`）
-  - `packages/core/src/renderer/anchor-owner.ts`（1 つのアンカーを持つノードの決定）
+  - `packages/core/src/renderer/anchor-owner.ts`（1 つのアンカーを持つノードの決定）、`packages/core/src/renderer/drill-down-plan.ts`（書き出すレベルの一覧）
   - `packages/app/src/hooks/history-hash.ts`（`buildHash`・`parseHash`・`isSameHash`）、`packages/app/src/hooks/useHistoryNavigation.ts`
   - `packages/app/src/render/share-page.ts`（`/s` からアプリへのアンカーの受け渡し）
 
@@ -47,6 +47,10 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/anchor-non-ascii.test.ts` › sanitizeId › leaves the anchor of the ASCII id %s as it was ／ … › maps each ASCII character as it always has
 
+- [x] AT-K: 記号だけが違う ASCII の id が別々の深さにあるとき、共有する `#krs-system-a_b`・`#krs-org-a_b` は今までと同じレベルを開く
+
+  > ✅ Automated — `packages/core/src/renderer/anchor-non-ascii.test.ts` › buildDrillDownSvg: non-ASCII ids of one length (#4138) › leaves a shared ASCII anchor on the level it opened, whatever the depth ／ buildAllViewsSvg: … 同じ ／ leaves a shared ASCII anchor of two teams on the level it opened (#4138)
+
 ### AC-3: アプリは日本語の id のリンクを開く
 
 - [x] AT-E: `公開` に入って再読み込みすると `公開` のまま開き、戻ると親、進むと `公開` が開く。再読み込みで履歴の項目は増えない
@@ -61,7 +65,7 @@ type: product
 
   > ✅ Automated — `packages/app/src/render/share-page.test.ts` › buildSharePage › bounces #%s to the SPA with its anchor
 
-- [x] AT-H: 以前の形のリンク（`#krs-system-__`）と、記号が置き換わったリンク（`#krs-system-受注_発注`）は、別のノードを開かずに最上位を開く。壊れたエンコードでも例外を出さない
+- [x] AT-H: 以前の形のリンク（`#krs-system-__`）と、記号が置き換わったリンク（`#krs-system-受注_発注`）は、その文字どおりの id がモデルに無ければ最上位を開く。壊れたエンコードでも例外を出さない
 
   > ✅ Automated — `packages/app/src/hooks/useHistoryNavigation.test.ts` › a drill into a non-ASCII id (#4138) › %s opens the root ／ a hash with a non-ASCII id (#4138) › keeps a % that starts no valid sequence instead of throwing
 

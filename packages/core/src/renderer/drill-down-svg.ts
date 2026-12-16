@@ -9,13 +9,14 @@ import type { ViewPath } from "../view/view-slice.js";
 import { withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
-import { render, sanitizeId, anchorId, legendScopeForLogicalSlice } from "./svg-renderer.js";
+import { render, anchorId, legendScopeForLogicalSlice } from "./svg-renderer.js";
 import {
   orgAnchorOwner,
   systemAnchorOwners,
-  type OwnsAnchor,
+  type AnchorOwner,
   type SystemAnchorOwners,
 } from "./anchor-owner.js";
+import { planDrillDown, type AnchoredDrillCallbacks } from "./drill-down-plan.js";
 import { cardLinkKey } from "./node-card.js";
 import {
   buildGroupLabelIndex,
@@ -36,8 +37,6 @@ import {
   systemDrillChildren,
   orgDrillChildren,
   type LegendRenderOptions,
-  type DrillChild,
-  type DrillDownCallbacks,
   type SvgResult,
   type AllViewsSvgResult,
 } from "./all-layers-svg.js";
@@ -70,46 +69,16 @@ interface BundledLevel {
   height: number;
 }
 
-/**
- * Walk the drill hierarchy from `path` and push one `<g id="krs-<view>-<id>">`
- * level per node that owns its anchor.
- *
- * A node that does not own its anchor (a same-id node that is not the
- * `nodePathIndex` winner, #2933) emits no level and no card link, but the walk
- * still descends into it: a uniquely named descendant has its own anchor and
- * gets its level. `parentViewId` is the nearest ancestor that emitted one, so
- * a back button never points at a level that shows another node.
- */
+/** Draws the levels {@link planDrillDown} lists, one `<g id="krs-<view>-<id>">` each. */
 function collectDrillDownLevels<S>(
-  callbacks: DrillDownCallbacks<S>,
-  path: string[],
-  viewId: string,
-  parentViewId: string | null,
-  emit: boolean,
-  levels: BundledLevel[],
+  callbacks: AnchoredDrillCallbacks<S>,
   viewPrefix: string,
-): void {
-  const slice = callbacks.getSlice(path);
-  if (!callbacks.hasContent(slice)) return;
-
-  const children = callbacks.getChildren(slice, path);
-  // A child is drillable only if it actually emits a level. Having children is
-  // necessary but not sufficient: a domain whose only children are entities
-  // renders an empty usecase view (entities live in the separate
-  // #krs-entity-<id> view), so `hasContent` is false and no #krs-system-<id>
-  // level is emitted. Linking to it would dead-end and bounce back to root.
-  const drillable = children.filter(
-    (c) => c.node.children.length > 0 && callbacks.hasContent(callbacks.getSlice(c.path)),
-  );
-  const ownsAnchor = (c: DrillChild): boolean => callbacks.ownsAnchor?.(c.path) ?? true;
-
-  if (emit) {
-    // A card links only to its own level: a same-id card whose anchor names
-    // another node's level stays unlinked rather than landing there (#2933).
+): BundledLevel[] {
+  return planDrillDown(callbacks).map(({ slice, viewId, parentViewId, linked }) => {
+    // A card links only to its own level: one whose anchor opens another
+    // node's level stays unlinked rather than landing there (#2933).
     const childLevelLinks = new Map(
-      drillable
-        .filter(ownsAnchor)
-        .map((c) => [callbacks.linkKey?.(c) ?? c.node.id, anchorId(viewPrefix, c.node.id)]),
+      linked.map((c) => [callbacks.linkKey?.(c) ?? c.node.id, anchorId(viewPrefix, c.node.id)]),
     );
 
     const svg = callbacks.render(slice, childLevelLinks);
@@ -123,20 +92,8 @@ function collectDrillDownLevels<S>(
     const innerSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="100%" height="100%">${innerContent}${backButton}</svg>`;
     const cssClass = parentViewId === null ? "krs-view krs-root-level" : "krs-view";
     const element = `<g id="${anchorId(viewPrefix, viewId)}" class="${cssClass}">${innerSvg}</g>`;
-    levels.push({ element, width, height });
-  }
-
-  for (const child of drillable) {
-    collectDrillDownLevels(
-      callbacks,
-      child.path,
-      sanitizeId(child.node.id),
-      emit ? viewId : parentViewId,
-      ownsAnchor(child),
-      levels,
-      viewPrefix,
-    );
-  }
+    return { element, width, height };
+  });
 }
 
 /**
@@ -178,8 +135,7 @@ export function buildDrillDownSvg(
   const legendOptions = buildLegendRenderOptions(krsFile, sheets);
 
   const anchorOwners = systemAnchorOwners(krsFile.nodePathIndex);
-  const levels: BundledLevel[] = [];
-  collectDrillDownLevels(
+  const levels = collectDrillDownLevels(
     {
       getSlice: extract,
       hasContent: (slice) => slice.childNodes.length > 0 || slice.systems.length > 0,
@@ -188,7 +144,7 @@ export function buildDrillDownSvg(
       // are produced for each. For deeper levels slice.systems is empty and
       // we fall back to the container's direct children.
       getChildren: systemDrillChildren,
-      ownsAnchor: anchorOwners.system,
+      anchors: anchorOwners.system,
       linkKey: (child) => cardLinkKey(child.path),
       render: (slice, links) =>
         render(slice, stylesOf(slice), undefined, ownerIndex, displayMode, links, {
@@ -211,11 +167,6 @@ export function buildDrillDownSvg(
           diagnosticSink: diagnostics,
         }),
     },
-    [],
-    "root",
-    null,
-    true,
-    levels,
     "system",
   );
 
@@ -351,23 +302,17 @@ export function buildDrillDownSvgOrg(
   const styles = resolveStyles(krsFile.systems, sheets, [], krsFile.organizations);
   const legendOptions = buildLegendRenderOptions(krsFile, sheets);
 
-  const levels: BundledLevel[] = [];
-  collectDrillDownLevels(
+  const levels = collectDrillDownLevels(
     {
       getSlice: (path) => extractOrgView(krsFile.organizations, path),
       hasContent: (slice) => slice.focusedTeam !== null || slice.teams.length > 0,
       getChildren: orgDrillChildren,
-      ownsAnchor: orgAnchorOwner(),
+      anchors: orgAnchorOwner(),
       // renderOrgView paints the legend footer on its top-level branch only,
       // so drilled team levels stay legend-free (org has no depth vocabulary).
       render: (slice, links) =>
         renderOrgView(slice, styles, displayMode, links, { theme, ...legendOptions }),
     },
-    [],
-    "root",
-    null,
-    true,
-    levels,
     "org",
   );
 
@@ -416,9 +361,9 @@ function collectEntityLevels(
   /**
    * The bundle's anchor owners (#2933): a same-id domain that is not the
    * one `#krs-entity-<id>` names emits no level, and a back button skips an
-   * ancestor whose anchor names another node. Absent: every node owns its anchor.
+   * ancestor whose anchor names another node. Its system levels are planned.
    */
-  anchorOwners: SystemAnchorOwners = { system: () => true, entity: () => true },
+  anchorOwners: SystemAnchorOwners = systemAnchorOwners(new Map()),
   /** `KrsFile.nodePathRanking`, for the bare-id style entries (#2934). */
   nodePathRanking?: KrsFile["nodePathRanking"],
 ): BundledLevel[] {
@@ -440,8 +385,8 @@ function collectEntityLevels(
 
   for (const { domain, path } of domainsWithPath) {
     const slice = extractEntityView(effectiveSystems, path);
-    // Asked last: a domain without entities must not keep the anchor (#4138).
-    if (slice.childNodes.length === 0 || !anchorOwners.entity(path)) continue;
+    // Claimed last: a domain without entities must not keep the anchor (#4138).
+    if (slice.childNodes.length === 0 || !anchorOwners.entity.claim(path)) continue;
     const svg = render(slice, stylesOf(slice), undefined, ownerIndex, displayMode, new Map(), {
       theme,
       ...legendOptions,
@@ -488,9 +433,9 @@ function collectEntityLevels(
  * The id of the nearest node on `path`, itself included, whose level shows its
  * own node, or `"root"`. `path[0]` is the system, whose level is the root (#2933).
  */
-function nearestOwnLevel(path: readonly string[], ownsAnchor: OwnsAnchor): string {
+function nearestOwnLevel(path: readonly string[], anchors: AnchorOwner): string {
   for (let depth = path.length; depth >= 2; depth--) {
-    if (ownsAnchor(path.slice(0, depth))) return path[depth - 1];
+    if (anchors.opens(path.slice(0, depth))) return path[depth - 1];
   }
   return "root";
 }
@@ -660,7 +605,7 @@ export function buildAllViewsSvg(
   const groupLabels = buildGroupLabelIndex(krsFile, groupBy);
   const facetOverlay = resolveFacetOverlay(krsFile, selectedFacets);
   const teamLabels = buildTeamLabelIndex(krsFile);
-  const systemLevels: BundledLevel[] = [];
+  let systemLevels: BundledLevel[] = [];
   // Shared by the system levels and the entity levels: both anchor on a node
   // id and resolve the same way in the SPA (#2933).
   const anchorOwners = systemAnchorOwners(krsFile.nodePathIndex);
@@ -671,12 +616,12 @@ export function buildAllViewsSvg(
     const pages = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
     styleWarningPasses.push(pages.warnings);
     const ownerIndex = krsFile.ownerIndex ?? new Map();
-    collectDrillDownLevels(
+    systemLevels = collectDrillDownLevels(
       {
         getSlice: extract,
         hasContent: (slice) => slice.childNodes.length > 0 || slice.systems.length > 0,
         getChildren: systemDrillChildren,
-        ownsAnchor: anchorOwners.system,
+        anchors: anchorOwners.system,
         linkKey: (child) => cardLinkKey(child.path),
         render: (slice, links) =>
           render(slice, pages.stylesOf(slice), undefined, ownerIndex, displayMode, links, {
@@ -699,11 +644,6 @@ export function buildAllViewsSvg(
             diagnosticSink: diagnostics,
           }),
       },
-      [],
-      "root",
-      null,
-      true,
-      systemLevels,
       "system",
     );
   }
@@ -740,25 +680,20 @@ export function buildAllViewsSvg(
   );
 
   // Collect org levels
-  const orgLevels: BundledLevel[] = [];
+  let orgLevels: BundledLevel[] = [];
   const topLevelTeams = krsFile.organizations?.flatMap((o) => o.teams) ?? [];
   if (topLevelTeams.length > 0) {
     const styles = resolveStyles(krsFile.systems, sheets, [], krsFile.organizations);
     styleWarningPasses.push(styles.warnings);
-    collectDrillDownLevels(
+    orgLevels = collectDrillDownLevels(
       {
         getSlice: (path) => extractOrgView(krsFile.organizations, path),
         hasContent: (slice) => slice.focusedTeam !== null || slice.teams.length > 0,
         getChildren: orgDrillChildren,
-        ownsAnchor: orgAnchorOwner(),
+        anchors: orgAnchorOwner(),
         render: (slice, links) =>
           renderOrgView(slice, styles, displayMode, links, { theme, ...legendOptions }),
       },
-      [],
-      "root",
-      null,
-      true,
-      orgLevels,
       "org",
     );
   }

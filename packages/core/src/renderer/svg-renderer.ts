@@ -26,8 +26,7 @@ import {
 /**
  * Sanitizes a node ID for use in a URL fragment (e.g. href="#krs-view-X").
  * Letters, combining marks and digits of every script stay, as do `-` and `_`;
- * every other character becomes `_`. These are the characters an unquoted id
- * is written with (`isIdentPart`), so two Japanese ids of one length keep
+ * every other character becomes `_`. So two Japanese ids of one length keep
  * different anchors (#4138). Nothing changes for an ASCII id.
  */
 export function sanitizeId(id: string): string {
