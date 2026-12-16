@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { Parser } from "../../parser/parser.js";
 import type { KrsFile } from "../../types/ast.js";
+import { loadExampleCorpus } from "../../renderer/fixtures/example-corpus.js";
 import { buildDrawio } from "./build-drawio-project.js";
 
 function parse(src: string): KrsFile {
@@ -186,4 +187,80 @@ deploy prod {
     expect(cellOf("Admin_Api")).toContain("@deprecated");
     expect(cellOf("Admin_Api")).not.toContain("#external");
   });
+});
+
+// draw.io adds a cell's geometry to its parent's origin, so a cell stored in any
+// other frame opens outside the container it belongs to (#3884). Every page of
+// every example is read back the way draw.io reads it.
+describe("buildDrawio: nested cells open inside their parent", () => {
+  interface Cell {
+    id: string;
+    parent: string;
+    container: boolean;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }
+
+  function vertices(xml: string): Cell[] {
+    const cell =
+      /<mxCell id="([^"]*)"[^>]*? parent="([^"]*)" vertex="1"([^>]*)>\s*<mxGeometry x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"/g;
+    return [...xml.matchAll(cell)].map((m) => ({
+      id: m[1]!,
+      parent: m[2]!,
+      container: m[3]!.includes('data-karasu-kind="container"'),
+      x: Number(m[4]),
+      y: Number(m[5]),
+      width: Number(m[6]),
+      height: Number(m[7]),
+    }));
+  }
+
+  it("gives every page, and every card of a page, its own id (#3884)", async () => {
+    const shared: string[] = [];
+    for (const entry of await loadExampleCorpus()) {
+      const xml = buildDrawio(entry.krsFile);
+      const ids = [...diagramIds(xml), ...vertices(xml).map((c) => c.id)];
+      const repeated = ids.filter((id, i) => ids.indexOf(id) !== i);
+      if (repeated.length > 0) shared.push(`${entry.name}: ${repeated.join(", ")}`);
+    }
+    expect(shared).toEqual([]);
+  }, 60_000);
+
+  it("attaches an edge to the card it names when both ids are Japanese", () => {
+    const krs = parse(`
+      system S {
+        service "編集" {}
+        service "公開" {}
+        service Web { -> "公開" }
+      }
+    `);
+    const xml = buildDrawio(krs, { view: "system" });
+    const target = /source="[^"]*-Web" target="([^"]*)"/.exec(xml)?.[1];
+    expect(xml).toMatch(new RegExp(`<mxCell id="${target}"[^>]*data-karasu-id="公開"`));
+    expect(xml).not.toMatch(new RegExp(`<mxCell id="${target}"[^>]*data-karasu-id="編集"`));
+  });
+
+  it("holds for every container and card of every example", async () => {
+    const outside: string[] = [];
+    let nestedContainers = 0;
+    for (const entry of await loadExampleCorpus()) {
+      const cells = vertices(buildDrawio(entry.krsFile));
+      const byId = new Map(cells.map((c) => [c.id, c]));
+      for (const cell of cells) {
+        const parent = byId.get(cell.parent);
+        if (!parent) continue;
+        if (cell.container) nestedContainers++;
+        const fits =
+          cell.x >= 0 &&
+          cell.y >= 0 &&
+          cell.x + cell.width <= parent.width + 1e-6 &&
+          cell.y + cell.height <= parent.height + 1e-6;
+        if (!fits) outside.push(`${entry.name}: ${cell.id} in ${parent.id}`);
+      }
+    }
+    expect(nestedContainers).toBeGreaterThan(0);
+    expect(outside).toEqual([]);
+  }, 60_000);
 });

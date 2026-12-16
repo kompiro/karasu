@@ -3,8 +3,8 @@ import type {
   LayoutEdge,
   LayoutNode,
   LayoutResult,
+  Rect,
 } from "../../renderer/layout-types.js";
-import { sanitizeId } from "../../renderer/svg-renderer.js";
 import { nodePathRefId } from "../../parser/node-path.js";
 import { escapeXml, renderAttrs, renderStyle, type AttrValue } from "./mxgraph-builder.js";
 import {
@@ -54,8 +54,18 @@ export function exportDrawio(input: DrawioExportInput): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<mxfile host="karasu" type="export">\n${pagesXml}\n</mxfile>\n`;
 }
 
+/**
+ * A page or cell id for a karasu id. Letters and digits of every script stay,
+ * so two Japanese ids of the same length keep two cells; `sanitizeId` turns
+ * both into the same run of `_`, and an edge to the second card then attaches
+ * to the first. An ASCII id comes out as `sanitizeId` spells it.
+ */
+function drawioId(raw: string): string {
+  return raw.replace(/[^\p{L}\p{M}\p{N}_-]/gu, "_");
+}
+
 function renderPage(page: DrawioPage): string {
-  const pageId = sanitizeId(page.id);
+  const pageId = drawioId(page.id);
   const { width, height } = page.layout;
   const diagramAttrs = renderAttrs({ id: pageId, name: page.name });
   const graphAttrs = renderAttrs({
@@ -105,17 +115,17 @@ interface Cell {
   edge?: boolean;
   source?: string;
   target?: string;
-  geometry: { x: number; y: number; width: number; height: number } | "edge";
+  geometry: Rect | "edge";
   /** Custom attributes preserved for round-trip tooling (data-karasu-*). */
   customAttrs?: Record<string, AttrValue>;
 }
 
 function buildCellsForPage(page: DrawioPage): Cell[] {
-  const pageId = sanitizeId(page.id);
+  const pageId = drawioId(page.id);
   const rootParent = `${pageId}-1`;
   const cells: Cell[] = [];
 
-  const cellId = (raw: string): string => `${pageId}-${sanitizeId(raw)}`;
+  const cellId = (raw: string): string => `${pageId}-${drawioId(raw)}`;
 
   // Containers: sort by area descending so larger (outer) containers come first,
   // letting inner containers/nodes reference them as parents.
@@ -144,12 +154,7 @@ function buildCellsForPage(page: DrawioPage): Cell[] {
       }),
       style,
       vertex: true,
-      geometry: {
-        x: container.x,
-        y: container.y,
-        width: container.width,
-        height: container.height,
-      },
+      geometry: geometryWithin(container, parentContainer),
       customAttrs: buildContainerCustomAttrs(container.id, meta),
     });
   }
@@ -170,18 +175,6 @@ function buildCellsForPage(page: DrawioPage): Cell[] {
     const enclosing = findEnclosingContainerForNode(node, sortedContainers);
     const parentContainerId = enclosing ? cellId(enclosing.id) : rootParent;
 
-    // When a node is placed inside a container cell, mxGraph geometry is
-    // relative to the parent. Subtract the container origin.
-    const geom =
-      enclosing !== null
-        ? {
-            x: node.x - enclosing.x,
-            y: node.y - enclosing.y,
-            width: node.width,
-            height: node.height,
-          }
-        : { x: node.x, y: node.y, width: node.width, height: node.height };
-
     const nodeKind = node.kind as NodeKind;
     const meta =
       (node.path !== undefined ? page.metadataByPath?.get(nodePathRefId(node.path)) : undefined) ??
@@ -198,7 +191,7 @@ function buildCellsForPage(page: DrawioPage): Cell[] {
         ghost: node.ghost,
       }),
       vertex: true,
-      geometry: geom,
+      geometry: geometryWithin(node, enclosing),
       customAttrs: buildNodeCustomAttrs(node, tags),
     });
   }
@@ -237,6 +230,20 @@ function buildCellsForPage(page: DrawioPage): Cell[] {
   }
 
   return cells;
+}
+
+/**
+ * A cell's geometry as mxGraph stores it: relative to the origin of its parent
+ * cell, so absolute only for a cell at the root. Containers nest as well as
+ * nodes, and both go through here (#3884).
+ */
+function geometryWithin(rect: Rect, parent: ContainerRect | null): Rect {
+  return {
+    x: rect.x - (parent?.x ?? 0),
+    y: rect.y - (parent?.y ?? 0),
+    width: rect.width,
+    height: rect.height,
+  };
 }
 
 function buildNodeCustomAttrs(node: LayoutNode, tags?: string[]): Record<string, AttrValue> {
