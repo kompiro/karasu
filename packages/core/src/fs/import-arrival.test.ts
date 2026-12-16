@@ -716,7 +716,7 @@ function generate(next: () => number, topInSystem = false): { files: Files; stat
   return { files, statements };
 }
 
-// Takes about 4.7 s in CI, too close to the default of 5 s (#4128).
+// One of these takes 3 to 6 s in CI, past the default limit of 5 s (#4128).
 describe("three imports in every order, generated (TPL-4048)", { timeout: 30_000 }, () => {
   it.each([
     ["an entry of its own", OWN],
