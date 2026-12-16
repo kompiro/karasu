@@ -76,8 +76,8 @@ External (you file this) ──────────► Maintainer-internal (
 feature-request ─┬───────────────────────────────────────► /start-dev
                  │  (single, small, design already clear)
                  │
-                 └──► system-requirements ─► design-doc ─► /start-dev
-                      (triage bundle of      (docs/design/
+                 └──► PRD or Epic Issue ───► design-doc ─► /start-dev
+                      (what and why, for     (docs/design/
                        related requests)      <slug>.md via
                                               /hane:design-doc)
 
@@ -85,8 +85,8 @@ bug-report ──────┬────────────────
                  └──► design-doc ─► /start-dev  (when the fix is structural)
 ```
 
-External contributors are **not** expected to author design docs or
-system-requirements bundles — those require deep familiarity with
+External contributors are **not** expected to author design docs, PRDs or
+Epics — those require deep familiarity with
 `docs/concepts.ja.md`, the ADR history, and the
 [Test Perspective Library (TPL)](docs/test-perspectives/README.md). File an
 Issue with the templates and the maintainer will pick the right path.
@@ -179,10 +179,27 @@ is required to contribute: a plain `git` / `pnpm` / `gh` workflow works.
 5. A PR from an author outside the maintainers is always High (the
    classifier does not give lighter tiers to outside authors), so it is
    labeled `risk: high`, and CodeRabbit posts an automated review. It neither approves nor requests changes: each finding
-   carries a severity. Fix a finding that is right, whatever its severity,
-   even when the code it points at was there before your PR. If it is wrong,
-   or the fix belongs in a separate Issue, reply with your reasoning on the
-   thread and resolve it. What we ask you not to do is resolve a comment silently.
+   carries a severity. Fix a finding that is right, whatever its severity, when
+
+   - your change brought the problem in,
+   - the problem is part of what your PR sets out to fix, even in a file you
+     have not changed,
+   - it is an older problem in files you already change, and the fix is small
+     (about 50 lines, tests included), or
+   - it is a comment or a doc line that is merely out of date.
+
+   If the finding is wrong, or is a separate problem that fits none of these,
+   reply with your reasoning on the thread and resolve it. Such a separate
+   problem needs an Issue only when it loses data or makes a diagram or a
+   diagnostic wrong in ordinary use (you can reproduce it with a model like
+   those in `docs/spec/` and `examples/`, or by using the app, the CLI or the
+   VS Code extension), or when it blocks planned work. Search for an existing
+   Issue first, and link the Issue from the thread. The full rule is the table
+   in [decisions.md](docs/process/decisions.md) (in Japanese). If the separate
+   problem is a vulnerability, report it privately as [SECURITY.md](SECURITY.md)
+   says, and write on the thread only that you did. What we ask you not to do is
+   resolve a comment silently.
+
    CodeRabbit does not re-review on every push; once you have fixed a
    Critical or Major finding, post `@coderabbitai review` as a **top-level
    PR comment** (it is ignored inside a thread reply). If no CodeRabbit

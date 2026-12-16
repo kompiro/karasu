@@ -54,7 +54,7 @@ const TOP_LEVEL = {
       "The resolved project's `nodeImports` is not populated, not even with the entry's own.",
   },
   systems: { src: `system Shop {\n  service Orders\n}\n` },
-  services: { src: `service Billing {\n  label "Billing"\n}\n` },
+  services: { src: `service Billing {\n  domain Invoice {}\n}\n` },
   clients: { src: `client Browser [web] {\n  label "Browser"\n}\n` },
   domains: { src: `domain Pricing {\n  label "Pricing"\n}\n` },
   databases: { src: `database ShopDB {\n  table Orders\n}\n` },
@@ -295,7 +295,7 @@ const REOPEN = {
     properties: { label: true, description: true },
     collision: "duplicate-node-in-system",
     block: (props, children) =>
-      `system B {\n${propLines(props)}${children.map((c) => `  service ${c}\n`).join("")}}\n`,
+      `system B {\n${propLines(props)}${children.map((c) => `  client ${c}\n`).join("")}}\n`,
     read: (f, p) => {
       const b = blockB(f.systems);
       return p === "label" ? b?.label : b?.properties.description;

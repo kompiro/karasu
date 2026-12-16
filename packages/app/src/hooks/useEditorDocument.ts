@@ -16,6 +16,8 @@ interface UseEditorDocumentArgs {
 interface EditorDocument {
   /** Persist an editor edit: update state, write, recompile. */
   handleEditorChange: (value: string) => Promise<void>;
+  /** Resolves once the saves under way have ended, of this file or of one left before. */
+  settleSaves: () => Promise<void>;
   /** Format the current `.krs` source; no-op on parse error or no change. */
   handleFormat: () => void;
   /** Tidy the current `.krs.style` source; no-op when nothing changes. */
@@ -45,6 +47,11 @@ export function useEditorDocument({
 }: UseEditorDocumentArgs): EditorDocument {
   const editCountsRef = useRef(new Map<string, number>());
 
+  const savesRef = useRef(new Set<Promise<void>>());
+  const settleSaves = useCallback(async () => {
+    await Promise.allSettled(savesRef.current);
+  }, []);
+
   const handleEditorChange = useCallback(
     async (value: string) => {
       dispatch({ type: "UPDATE_FILE_CONTENT", path: currentFilePath, content: value });
@@ -54,13 +61,17 @@ export function useEditorDocument({
         counts.set(currentFilePath, (counts.get(currentFilePath) ?? 0) + 1);
       };
       countEdit();
+      const save = fs.writeFile(currentFilePath, value);
+      savesRef.current.add(save);
       try {
-        await fs.writeFile(currentFilePath, value);
+        await save;
       } catch (e) {
         // The disk keeps an older save. Counting the failure drops a read that
         // is about to return it, so what was typed stays in the editor.
         countEdit();
         throw e;
+      } finally {
+        savesRef.current.delete(save);
       }
       recompile();
     },
@@ -104,5 +115,5 @@ export function useEditorDocument({
 
   const isStyleFile = currentFilePath?.endsWith(".krs.style") ?? false;
 
-  return { handleEditorChange, handleFormat, handleTidyStyle, isStyleFile };
+  return { handleEditorChange, settleSaves, handleFormat, handleTidyStyle, isStyleFile };
 }

@@ -13,6 +13,7 @@ related_to:
   - ADR-3337
   - ADR-3340
   - ADR-3673
+  - ADR-4094
 scope:
   packages: []
   concerns: [ci]

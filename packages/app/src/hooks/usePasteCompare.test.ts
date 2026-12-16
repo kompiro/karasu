@@ -50,6 +50,31 @@ describe("usePasteCompare", () => {
     await waitFor(() => expect(fs.delete).toHaveBeenCalledWith(PASTED));
   });
 
+  // #4091: the cleanup runs in an effect, so nobody else would catch it.
+  it.each(["exists", "delete"] as const)("stays quiet when %s fails", async (method) => {
+    const fail = vi.fn<(p: string) => Promise<never>>(async () => {
+      throw new Error("store failed");
+    });
+    const fs = makeFs({
+      exists: vi.fn<(p: string) => Promise<boolean>>(() => Promise.resolve(true)),
+      [method]: fail,
+    });
+    const unhandled = vi.fn<(reason: unknown) => void>();
+    const others = process.listeners("unhandledRejection");
+    process.removeAllListeners("unhandledRejection");
+    process.on("unhandledRejection", unhandled);
+    try {
+      const dispatch = vi.fn<(a: unknown) => void>();
+      renderHook(() => usePasteCompare({ fs, projectRoot: "/p1", compareSource: null, dispatch }));
+      await waitFor(() => expect(fail).toHaveBeenCalledWith(PASTED));
+      await new Promise((r) => setTimeout(r, 10));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.removeListener("unhandledRejection", unhandled);
+      for (const listener of others) process.on("unhandledRejection", listener);
+    }
+  });
+
   it("does NOT delete the temp file while the pasted source is active", async () => {
     const fs = makeFs({
       exists: vi.fn<(p: string) => Promise<boolean>>(() => Promise.resolve(true)),

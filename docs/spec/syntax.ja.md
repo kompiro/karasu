@@ -2106,8 +2106,10 @@ importer が吸収するもの:
   - **同じ宣言**が 2 回、または分かれて届いた（`import { S.A.B }` のあとに `import { S }`）: 届いたものがすべてそろった 1 つのノードになる。診断は出ない
   - path import が作った**場所**と宣言: 宣言が場所を埋める。先にあった子は残り、`label`・プロパティ・エッジ・境界は宣言のものになる
   - **別々の宣言**: `duplicate-node-in-system` エラーになり、先のものが残る。`database` / `queue` / `storage` は、エラーにせず合わせる（S4.5）
+  - **中身の無い `service`**（子・エッジ・境界がどれも無い）は、「定義は別の場所にある」という意味なので、2 つ目の宣言には数えない。どちらが先に届いても 1 つのノードになる。子・エッジ・境界・`label`・プロパティは中身のあるほうのものになり、path import が足した部分は残る。タグとアノテーションは、中身の無い側に書かれていればそれが勝ち、facet は両方を合わせる。中身の無いもの同士も 1 つのノードになり、タグとアノテーションは、先に届いたもののうち書かれているものが、`label` とプロパティは先に届いたほうのものが残る（#3720）。トップレベルでも同じである。ただしトップレベルでは、別々の宣言の中身か部分をそれぞれ持つ 2 つの `service` は、同じ中身の無い宣言が両方の背後にあっても、並んだまま残る
+  - **素の id で名指したトップレベルの `service`**（`import { A }`）は、中身の無い `A` の宣言か、`A` を端点とするエッジ（`S` に書いた `S.A.B` のように、その `system` から `A` を通る完全な path も含む）を直下に持つ `system` の、すべてに入る。そういう `system` が無ければ、path import が `A` の部分だけを置いた `system` を埋める。`A` を持つ `system` が 1 つも無ければ、トップレベルに置かれる。ファイル全体の import（`import "a.krs"`）では、どの `system` にも入らない。トップレベルに残って `system` の `A` と並び、`node-id-multiple-locations` が 2 つを報告する。ただし、`system` が自分では `A` を宣言せず、同じ定義を持っているときは報告しない
   - 両者の子も、どの深さでも同じ規則で合わせる。system の直下より深い所の衝突は、衝突した子に `duplicate-node-id-parent` エラーが出る。その兄弟は合わさる
-  - まだ対象外: 別の宣言が既にある child を名指しで import すると（`import { A }`、`import { S.A }`）、診断なしで捨てられ、kind が違えば隣に並ぶ（#4044）。中身の無い `service` も、トップレベルを含めてまだ 1 つの宣言に数える。それを補完する定義が届くと、path import が足していた部分は捨てられる（#4045）
+  - まだ対象外: 別の宣言が既にある child を名指しで import すると（`import { A }`、`import { S.A }`）、診断なしで捨てられ、kind が違えば隣に並ぶ。path import（`import { S.A.B }`）の `A` が、kind の違う child に当たると、`B` はその child の中に入る。トップレベルの `service` を素の id で名指すと、`system` にある同じ id の `service` の中身が置き換わり、それを知らせる診断は出ない（#4044）
 - **edges**: union。完全に同一な edge（`from` / `to` / kind / label すべて一致）のみ dedup、それ以外は両方残る。`to` は edge が指すノードで比べるので、あるファイルの `A -> B` と別のファイルの `A -> S.B` は同一である。
 
 これが 1 つの大きな `system` を複数ファイルに分割する canonical な方法。App / CLI で「今開いているファイル」が自然と top-level system メタデータの source of truth になる。
@@ -2203,9 +2205,9 @@ system Blog {
 
 `import` の行を入れ替えると、merge 後のノードの並び順と、別々の宣言が衝突したときにどちらが残るかは変わりうる。衝突があるかどうかは変わらない。衝突が無ければ、どの順序でもノードは同じで、診断のコードと対象の id も同じである（同じ診断が出る回数は変わりうる）。例外は次の 3 つである:
 
-- S3 で「まだ対象外」とした形（#4044、#4045）
+- S3 で「まだ対象外」とした形（#4044）
 - 素の id の import。ノードは、その行を読んだ時点で `system` に置き場所があればそこに入る（#4047）
-- 1 つのブロックの背後に複数の宣言があり、上の規則がどれのものかを決めていないときの `label`・タグ・facet・境界と、それらについての診断（`system-property-conflict`、`contains-target-not-found` など）（#3720、#3809、#4070）
+- 1 つのブロックの背後に複数の宣言があり、上の規則がどれのものかを決めていないときの `label`・ほかのプロパティ・タグ・facet・境界と、それらについての診断（`system-property-conflict`、`contains-target-not-found` など）（#3720、#3809、#4070）
 
 > **関連 TPL**:
 > - [TPL-1381](../test-perspectives/TPL-1381-import-dag-not-cycle.md) — DAG 経由再到達は循環ではない（S5）
@@ -2217,6 +2219,7 @@ system Blog {
 > - [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md) — 同名 `database` / `queue` / `storage` の再宣言は union merge、info 診断（S4.5）
 > - [TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — `system` と infra block の再オープンや、import したノードへの path import が変えるのは import した側だけで、同じファイルのほかの import の中身は変えない（S2 / S5）
 > - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — どの import の形と順序でも、ノードは診断なしに減らず、1 つの宣言が 2 つ描かれない。S3 で「まだ対象外」とした形を除く（S3 / S5 / S7、「パス構文」）
+> - [TPL-4106](../test-perspectives/TPL-4106-per-place-value-not-on-shared-object.md) — import が複数の system に置いた定義のエッジは、最後の system だけでなく、どの system でも、1 つの system に置いたときと同じく描かれるか報告される（S2）
 
 ---
 

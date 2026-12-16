@@ -228,6 +228,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3977](3977-dependabot-security-2026-12-03.md) — Dependabot security alert 2026-12-03（minimatch は lsp group を vscode-languageclient 12 へ対で上げて直し、cross-spawn は同じ major の中で、開発時だけの tar・glob・minimatch は major をまたいで override する）
 - [ADR-4005](4005-dependabot-triage-2026-12-07.md) — Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま採用し、rebase で動いた 8 版は分析し直してマージする
 - [ADR-4028](4028-merger-closes-linked-issues.md) — Low PR merger の App に Issues の書き込み権限を足し、マージした PR の Closes で Issue が閉じるようにする
+- [ADR-4094](4094-file-issues-by-effect.md) — PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは PR の記録に残す
 - [ADR-9001](9001-monorepo.md) — モノレポ構成の採用
 - [ADR-9020](9020-npm-trusted-publishing-oidc.md) — npm publish を Trusted Publishing（GitHub OIDC）に移行し `NPM_TOKEN` を廃止する
 
@@ -313,6 +314,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2477](2477-parallel-edge-nudge-gate-colocation.md) — 並列エッジの perpendicular nudge は「重なっているか」で判定する
 - [ADR-2501](2501-errored-edge-declaration-renders-nowhere.md) — 起点スコープに反するエッジ宣言はどのビューにも描画しない
 - [ADR-3480](3480-edge-canonical-id-quoted-endpoints.md) — edge の canonical id（base form）は `.krs.style` で読み戻せる形にする
+- [ADR-3655](3655-edge-target-settled-once.md) — エッジの宛先はモデルを作るときに 1 回だけ決め、宛先があるエッジは描くか報告する
 - [ADR-3702](3702-edge-style-kind-key-disjoint.md) — 解決済み edge スタイルの kind 無しキーと kind 付きキーを重ならないようにする
 - [ADR-9019](9019-edge-direction-style.md) — `.krs.style` の edge `direction` プロパティ — 矢印の流れる向きを 5 値 enum で指定
 

@@ -435,13 +435,28 @@ function rows(): Row[] {
       "barrel-b.krs": `${statement("*", "empty")}\n${statement("Top.Tax", "b")}\n`,
     },
   });
-  // A part of a service the system names, and the definition that completes it.
-  for (const part of ["S.Api", "S.Api.Stock"]) {
+  // The definition that completes a service the system names, with a part of
+  // another declaration, or with another declaration without content. `barrel`
+  // re-exports the part, so it arrives on a block another file made.
+  for (const [two, barrel] of [
+    ["b:S.Api"],
+    ["b:S.Api.Stock"],
+    ["b:S.Api.Order.Refund"],
+    ["empty:*"],
+    ["empty:S.Api"],
+    ["barrel:*", `import { S.Api.Stock } from "./b.krs"\n`],
+    [
+      "barrel:S.Api",
+      `import { S.Api.Stock } from "./b.krs"\nimport { S.Api } from "./empty.krs"\n`,
+    ],
+    ["barrel:S.Api", `import { S.Api.Stock } from "./b.krs"\nimport { Api } from "./def.krs"\n`],
+  ]) {
     const { own } = ENTRIES["names Api in S"];
+    const [file, form] = two.split(":");
     out.push({
-      name: `names Api in S: def:Api + b:${part}`,
-      statements: [statement("Api", "def"), statement(part, "b")],
-      files: LIBS,
+      name: `names Api in S: def:Api + ${two}${barrel ? ` (${barrel.trim().replace(/\n/g, ", ")})` : ""}`,
+      statements: [statement("Api", "def"), statement(form, file)],
+      files: { ...LIBS, ...(barrel ? { "barrel.krs": barrel } : {}) },
       own,
       alone: own,
     });
@@ -496,21 +511,6 @@ const KNOWN_GAPS: {
     ],
   },
   {
-    issue: "#4045",
-    broken: ["order"],
-    second: "empty",
-    pairs: [
-      [
-        ["a:*", "a:S"],
-        ["Api", "S.Api"],
-      ],
-      [
-        ["a:Top.Pay", "a:Top.Bill"],
-        ["*", "Top"],
-      ],
-    ],
-  },
-  {
     issue: "#4044",
     broken: ["order"],
     second: "kind",
@@ -522,17 +522,6 @@ const KNOWN_GAPS: {
       [
         ["a:Api", "a:S.Api"],
         ["*", "S"],
-      ],
-    ],
-  },
-  {
-    issue: "#4045",
-    broken: ["lost", "order"],
-    second: "empty",
-    pairs: [
-      [
-        ["a:Api", "a:S.Api"],
-        ["*", "S", "Api", "S.Api"],
       ],
     ],
   },
@@ -547,41 +536,13 @@ const KNOWN_GAPS: {
       ],
     ],
   },
+  // Not a gap to close: sharing only a declaration without content does not make
+  // two top-level nodes the same, so it is drawn once with each definition.
   {
-    issue: "#4045",
-    broken: ["order"],
-    second: "empty2",
-    pairs: [
-      [
-        ["empty:*", "empty:S"],
-        ["Api", "S.Api"],
-      ],
-      [
-        ["empty:Api", "empty:S.Api"],
-        ["*", "S"],
-      ],
-    ],
-  },
-  {
-    issue: "#4045",
+    issue: "#4048",
     broken: ["doubled"],
     second: "empty",
     pairs: [[["(empty:* with a:Top.Bill)"], ["* with b:Top.Tax"]]],
-  },
-  {
-    issue: "#4045",
-    broken: ["doubled", "order"],
-    second: "a",
-    pairs: [
-      [
-        ["names Top: a:*", "names Top: a:Top"],
-        ["Top.Pay", "Top.Bill"],
-      ],
-      [
-        ["names Top: a:Top.Pay", "names Top: a:Top.Bill"],
-        ["*", "Top"],
-      ],
-    ],
   },
   {
     issue: "#4044",
@@ -589,37 +550,27 @@ const KNOWN_GAPS: {
     second: "b",
     pairs: [[["names Top in S: a:Top"], ["Top"]]],
   },
-  // A named import of a service the entry names without content is dropped.
+  // The first of two definitions fills the service the entry names.
   {
-    issue: "#4045",
-    broken: ["lost"],
-    second: "a",
-    pairs: [
-      [
-        ["names Api in S: a:Api", "names Api in S: a:S.Api"],
-        ["Api", "S.Api", "S.Api.Order.Place"],
-      ],
-      [["names Api in S: a:S.Api.Order.Place"], ["Api", "S.Api"]],
-    ],
-  },
-  {
-    issue: "#4045",
-    broken: ["lost"],
-    second: "b",
-    pairs: [
-      [
-        ["names Api in S: a:Api", "names Api in S: a:S.Api"],
-        ["Api", "S.Api", "S.Api.Order.Refund"],
-      ],
-      [["names Api in S: a:S.Api.Order.Place"], ["Api", "S.Api"]],
-    ],
-  },
-  // A part, and then the definition that completes the service without it.
-  {
-    issue: "#4045",
+    issue: "#4044",
     broken: ["lost", "order"],
     second: "b",
-    pairs: [[["names Api in S: def:Api"], ["S.Api.Stock"]]],
+    pairs: [
+      [
+        ["names Api in S: a:*", "names Api in S: a:S"],
+        ["Api", "S.Api"],
+      ],
+      [
+        ["names Api in S: a:Api", "names Api in S: a:S.Api"],
+        ["*", "S", "Api", "S.Api"],
+      ],
+    ],
+  },
+  {
+    issue: "#4044",
+    broken: ["lost"],
+    second: "b",
+    pairs: [[["names Api in S: def:Api"], ["S.Api"]]],
   },
   // A named import of a service the entry has another declaration of.
   {
@@ -708,9 +659,10 @@ const ALL_ORDERS = [
  * Two declaring files, two barrels that each import parts of them, and three
  * import statements for the entry. The declaring files share the ids of the
  * blocks and name their own parts apart, so a path only ever names something
- * one file declares: naming what another file declares too is #4044. With
+ * one file declares: naming what another file declares too is #4044. `empty.krs`
+ * declares the services without content, which collides with nothing. With
  * `topInSystem` the system has a service `Top` as well, which completing it with
- * the top-level one replaces (#4045).
+ * the top-level one replaces (#4044).
  */
 function generate(next: () => number, topInSystem = false): { files: Files; statements: string[] } {
   const chance = (p: number) => next() < p;
@@ -748,7 +700,9 @@ function generate(next: () => number, topInSystem = false): { files: Files; stat
       ]),
     ].join("");
   }
+  files["empty.krs"] = `system S {\nservice Api [named] {}\n}\nservice Top {}\n`;
   const fromDeclaring = (): string => {
+    if (chance(0.2)) return statement(pick(["*", "S", "S.Api", "Top"]), "empty");
     if (chance(0.5)) return statement(pick(["*", "S", "Top"]), pick(["f0", "f1"]));
     const { file, path } = pick(paths);
     return statement(path, file);
@@ -763,15 +717,18 @@ function generate(next: () => number, topInSystem = false): { files: Files; stat
 }
 
 describe("three imports in every order, generated (TPL-4048)", () => {
-  it("nothing is lost, doubled, or decided by the order", async () => {
+  it.each([
+    ["an entry of its own", OWN],
+    ["an entry that names the services", `\nsystem S {\n  service Api {}\n}\nservice Top {}\n`],
+  ])("nothing is lost, doubled, or decided by the order, %s", async (_name, own) => {
     const next = random(4048);
     const models = Array.from({ length: 500 }, () => generate(next));
     const failures: unknown[] = [];
     let colliding = 0;
     for (const { files, statements } of models) {
-      const broken = await check(files, OWN, statements, ALL_ORDERS);
+      const broken = await check(files, own, statements, ALL_ORDERS, OWN);
       if (broken.length > 0) failures.push({ broken, files, statements });
-      const { collides } = await resolve({ ...files, "index.krs": statements.join("\n") + OWN });
+      const { collides } = await resolve({ ...files, "index.krs": statements.join("\n") + own });
       if (collides) colliding++;
     }
     expect(failures).toEqual([]);

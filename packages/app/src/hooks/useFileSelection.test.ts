@@ -236,6 +236,30 @@ describe("useFileSelection", () => {
       expect(dispatch).not.toHaveBeenCalled();
     });
 
+    // #4091: when the store cannot say whether the file is there, it may be.
+    it("does not open an empty buffer when the existence check fails too", async () => {
+      const fs = makeFs({
+        readFile: vi.fn<(path: string) => Promise<string>>(async () => {
+          throw new Error("I/O error");
+        }),
+        exists: vi.fn<(path: string) => Promise<boolean>>(async () => {
+          throw new Error("I/O error");
+        }),
+      });
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const dispatch = vi.fn<() => void>();
+      const { result } = renderHook(() => useFileSelection(fs, dispatch));
+
+      let landed: FileSelectionStatus = "opened";
+      await act(async () => {
+        landed = await result.current.selectFile("/maybe.krs");
+      });
+
+      expect(landed).toBe("failed");
+      expect(dispatch).not.toHaveBeenCalled();
+      vi.restoreAllMocks();
+    });
+
     // #1536: rapid clicks A then B — if A's read resolves after B's, only B's
     // selection must win (no stale overwrite by the slower earlier read).
     it("lets the latest selection win when reads resolve out of order", async () => {

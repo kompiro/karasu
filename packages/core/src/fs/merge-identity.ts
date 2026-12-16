@@ -2,6 +2,7 @@ import { nodePathIdentityKey } from "../parser/node-path.js";
 import { markCyclicEdges } from "../parser/cyclic-dependencies.js";
 import { holdsPath, settleEdgeTargets, targetReadings } from "../resolver/edge-target.js";
 import type { KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
+import { giveEachPlaceItsEdges, type OnCopy } from "./edge-places.js";
 
 /**
  * Whether two edges are the same edge for the cross-file union.
@@ -62,9 +63,11 @@ export function comesWithChild(edge: KrsEdge, system: KrsNode, id: string): bool
 /**
  * Re-derives what the per-file parse wrote on the edges. The merged edges are the
  * per-file edge objects, so each pass clears what it finds before it writes and
- * leaves no stale per-file verdict (#2791).
+ * leaves no stale per-file verdict (#2791). A definition in several places gets
+ * edges of its own in each first, or one place's target would serve them all (#4106).
  */
-export function settleMergedEdges(file: KrsFile): void {
+export function settleMergedEdges(file: KrsFile, onCopy: OnCopy): void {
+  giveEachPlaceItsEdges(file, onCopy);
   settleEdgeTargets(file);
   dropRespelledEdges(file);
   markCyclicEdges(file);
@@ -96,22 +99,6 @@ function dropRespelledEdges(file: KrsFile): void {
 /** Appends a resolved style path unless the merged model already holds it. */
 export function addStyleImport(mergedFile: KrsFile, styleImport: string): void {
   if (!mergedFile.styleImports.includes(styleImport)) mergedFile.styleImports.push(styleImport);
-}
-
-/**
- * A copy of a block whose arrays and properties are its own, so reopening it
- * (pushing children, edges, scoped boundaries; reconciling `label` /
- * `description`) leaves the declaration it was copied from, and every cached
- * resolution holding that declaration, unchanged. The children are shared.
- */
-export function copyForReopen<T extends KrsNode>(node: T): T {
-  return {
-    ...node,
-    properties: { ...node.properties },
-    children: [...node.children],
-    edges: [...node.edges],
-    ...(node.boundaries ? { boundaries: [...node.boundaries] } : {}),
-  };
 }
 
 /**

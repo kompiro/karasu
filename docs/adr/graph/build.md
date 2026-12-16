@@ -167,6 +167,7 @@ flowchart TD
     ADR_3977["ADR-3977<br/>Dependabot security alert 2026-12-03（minimatch ..."]
     ADR_4005["ADR-4005<br/>Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま..."]
     ADR_4028["ADR-4028<br/>Low PR merger の App に Issues の書き込み権限を足し、マージした P..."]
+    ADR_4094["ADR-4094<br/>PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは P..."]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -201,6 +202,7 @@ flowchart TD
   ADR_3896 --> ADR_3286
   ADR_3896 --> ADR_3542
   ADR_4028 --> ADR_3673
+  ADR_4094 --> ADR_3896
   ADR_1974 --> ADR_1820
   ADR_2065 --> ADR_1314
   ADR_2065 --> ADR_1820
@@ -400,6 +402,7 @@ flowchart TD
   class ADR_3977 accepted
   class ADR_4005 accepted
   class ADR_4028 accepted
+  class ADR_4094 accepted
   class ADR_9001 accepted
   class ADR_9020 accepted
   class ADR_8 ghost

@@ -6,6 +6,7 @@ type: product
 
 - **日付**: 2026-07-30
 - **関連 Issue**: [#2075](https://github.com/kompiro/karasu/issues/2075)、[#3655](https://github.com/kompiro/karasu/issues/3655)、[#4036](https://github.com/kompiro/karasu/issues/4036)、[#4038](https://github.com/kompiro/karasu/issues/4038)
+- **関連 ADR**: [ADR-3655](../adr/3655-edge-target-settled-once.md)
 - **Related TPLs**: [TPL-2075](../test-perspectives/TPL-2075-parsed-construct-renders-or-warns.md)（parse を通った構造は描画されるか診断される）, [TPL-2184](../test-perspectives/TPL-2184-equivalent-placements-share-one-diagnostic.md)（同じ状態を表す配置は同じ診断を出す）, [TPL-1936](../test-perspectives/TPL-1936-cross-domain-entity-reference-qualified.md)（cross-domain entity 参照は限定子付き）, [TPL-1522](../test-perspectives/TPL-1522-style-coupled-diagnostics-sheetless-context.md)（LSP 単一ドキュメント文脈での挙動を明示的に決めて記録する）
 - **対象ファイル**:
   - `packages/core/src/types/warnings.ts`（`edge-endpoint-not-at-scope` の kind / params）
