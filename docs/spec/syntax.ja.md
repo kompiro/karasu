@@ -2120,7 +2120,7 @@ importer が吸収するもの:
 
 これが 1 つの大きな `system` を複数ファイルに分割する canonical な方法。App / CLI で「今開いているファイル」が自然と top-level system メタデータの source of truth になる。
 
-素の id で名指した定義の行き先の例。`orders.krs` が定義を宣言している:
+素の id で名指したトップレベルの定義の行き先の例。`orders.krs` が定義を宣言している:
 
 ```krs
 service Orders {
