@@ -162,6 +162,17 @@ system S {
     expect(levelBody(svg, "krs-system-D")).toContain('data-node-id="U2"');
   });
 
+  // Two nodes of one id that the path index does not cover: the shallower one
+  // names the anchor (#2933), though the walk writes the other one first.
+  it("keeps #krs-system-q on the node it named when an id repeats at two depths", () => {
+    const { svg } = build(
+      `system S { domain A { usecase q { resource r } } database q { table t {} } }`,
+    );
+    const q = levelBody(svg, "krs-system-q");
+    expect(q).toContain('data-node-path="S.q.t"');
+    expect(q).not.toContain('data-node-path="S.A.q.r"');
+  });
+
   it("points the back button of an entity view at a level of its own path", () => {
     const { svg } = build(`
 system S {
