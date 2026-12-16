@@ -32,7 +32,10 @@ function krsPath(path: NodeIdPath): string {
 
 /** The blocks an edge's source names. */
 export interface EdgeSource {
-  /** Every block the source can mean, the ones in the declaring block's own system first. */
+  /**
+   * Every block the source can mean, the nearest to the declaring block first.
+   * A block around the declaring one or beside it is meant alone.
+   */
   matches: DeclaredNodePath[];
   /** Set when no block has the source as its id, and it reads as a path to one (#4062). */
   isPath: boolean;
@@ -50,9 +53,27 @@ export function readEdgeSource(
   const found = isPath
     ? resolveNodePathBySuffix(ref, index.declared.get(ref[ref.length - 1]) ?? [])
     : byId;
-  const root = index.pathOf(container)[0];
-  const near = found.filter((m) => m.path[0] === root);
-  return { matches: [...near, ...found.filter((m) => m.path[0] !== root)], isPath };
+  const matches = nearestFirst(found, index.pathOf(container));
+  const [nearest] = matches;
+  const isSettled =
+    nearest !== undefined &&
+    (isWithin(index.pathOf(container), nearest.path) ||
+      index.peers(container).has(index.keyOf(nearest.path)));
+  return { matches: isSettled ? [nearest] : matches, isPath };
+}
+
+/** Whether `path` is the block at `block` or stands inside it. */
+function isWithin(path: NodeIdPath, block: NodeIdPath): boolean {
+  return block.every((segment, i) => segment === path[i]);
+}
+
+/** Sorted by how much of `from` they share, and then by depth; declaration order otherwise. */
+function nearestFirst(nodes: readonly DeclaredNodePath[], from: NodeIdPath): DeclaredNodePath[] {
+  const shared = ({ path }: DeclaredNodePath) => {
+    const end = path.findIndex((segment, i) => segment !== from[i]);
+    return end === -1 ? path.length : end;
+  };
+  return [...nodes].sort((a, b) => shared(b) - shared(a) || a.path.length - b.path.length);
 }
 
 /** The fix for an undrawn edge, with the nodes it takes the two ends for. */
@@ -66,10 +87,10 @@ export interface EdgeScopeReading {
 
 /**
  * The fix for an edge declared in `container`. Where the source's id names
- * several blocks, one that can hold the edge as the author wrote its source
- * comes before one whose edge would have to start at another block; then comes
- * a target in the source's own system. `targets` is empty when the target names
- * nothing: then the edge is only sent to the block it starts at.
+ * several blocks, the nearest one that can hold the edge with the source the
+ * author wrote is taken; an edge that starts at another block is offered only
+ * when none can. `targets` is empty when the target names nothing: then the
+ * edge is only sent to the block it starts at.
  */
 export function edgeScopeFix(
   index: EdgeEndpointIndex,
@@ -94,34 +115,40 @@ export function edgeScopeFix(
 
   // Both ends can be ids that hundreds of blocks have, and every pair is tried.
   const limit = own ? Infinity : 100;
+  const ends = nearestFirst(targets, index.pathOf(container)).slice(0, limit);
   let best: { rank: number; reading: EdgeScopeReading } | undefined;
-  const spellings: string[] = [];
   for (const { at, node } of starts.slice(0, limit)) {
-    for (const target of targets.slice(0, limit)) {
+    const spellings: string[] = [];
+    for (const target of ends) {
       const change = own
         ? fixToward(index, container, own, ref, target)
         : fixFromAfar(index, container, node, source.isPath, ref, target);
       if (change.fix === "spell") spellings.push(...(change.candidates ?? []));
       const near = index.isInsideSystem(target.path) && target.path[0] === at.path[0];
       const rank = rankOf(change, node, near);
-      if (best && best.rank <= rank) continue;
-      best = { rank, reading: { source: at, target, change } };
-      // Nothing comes before this one. Of a target to respell, every spelling is listed.
-      if (rank === 0 && change.fix !== "spell") return best.reading;
+      if (best === undefined || rank < best.rank) {
+        best = { rank, reading: { source: at, target, change } };
+      }
     }
+    if (best === undefined || best.rank >= OTHER_SOURCE) continue;
+    const { change } = best.reading;
+    if (change.fix !== "spell") return best.reading;
+    return { ...best.reading, change: { fix: "spell", candidates: spellings } };
   }
-  if (!best) return { source: source.matches[0], target: targets[0], change: { fix: "apart" } };
-  const { change } = best.reading;
-  if (change.fix !== "spell") return best.reading;
-  return { ...best.reading, change: { fix: "spell", candidates: spellings } };
+  return (
+    best?.reading ?? { source: source.matches[0], target: targets[0], change: { fix: "apart" } }
+  );
 }
 
-/** Lower comes first. An edge the author did not write is worse than a far target. */
+/** The ranks from here on start the edge at a block the author did not write. */
+const OTHER_SOURCE = 2;
+
+/** Lower comes first: the author's source, and then a target in the source's own system. */
 function rankOf(change: EdgeScopeFix, source: KrsNode, near: boolean): number {
   if (change.fix === "apart") return Infinity;
   const { placement } = change;
   const keepsSource = placement === undefined || placement.source === krsPath([source.id]);
-  return (keepsSource ? 0 : 2) + (near ? 0 : 1);
+  return (keepsSource ? 0 : OTHER_SOURCE) + (near ? 0 : 1);
 }
 
 /** The block `from` stands for where the edge is written: the block itself, or a child of it. */
@@ -182,13 +209,35 @@ function drawnSpelling(
   const draws = (toPath: NodeIdPath) =>
     drawsEdgeTarget(index, container, { from: source.id, to: nodePathKey(toPath), toPath }, target);
   if (draws(ref)) return ref;
+  const id = target.path.slice(-1);
+  // The bare id reads the same in every system that shares the block.
+  if (isBeside(index, container, source, target) && draws(id)) return id;
   if (container.kind === "entity" && draws(target.path)) return target.path.slice(-2);
   // An edge into the block's own content is one to reconsider, not to respell.
-  const inward = ref.length === 1 && holds(index, source, target);
+  const inward = ref.length === 1 && isWithin(target.path, index.pathOf(source));
   if (!inward && draws(target.path)) return target.path;
   // Outside every system a path has no root to run from, and only the id is left.
-  const id = target.path.slice(-1);
   return index.declared.get(id[0])?.length === 1 && draws(id) ? id : undefined;
+}
+
+/**
+ * Whether one view shows `target` beside `source`, an end of an edge in
+ * `container`: a peer of the block, or another child of it for a child. An
+ * entity is not on its domain's view.
+ */
+function isBeside(
+  index: EdgeEndpointIndex,
+  container: KrsNode,
+  source: KrsNode,
+  target: DeclaredNodePath,
+): boolean {
+  if (container.kind === "system" || source === container) {
+    return index.peers(container).has(index.keyOf(target.path));
+  }
+  return (
+    isChildPath(target.path, index.pathOf(container)) &&
+    index.drawnChildIds(container).has(source.id)
+  );
 }
 
 /** The fix for an edge whose source, `source`, is right where the edge is written. */
@@ -200,12 +249,11 @@ function fixToward(
   target: DeclaredNodePath,
 ): EdgeScopeFix {
   // A child of the block meets only the other children on its view, however the
-  // target is spelled, and an entity is not on that view at all.
+  // target is spelled.
   const isChild = container.kind !== "system" && source !== container;
-  const meets =
-    isChildPath(target.path, index.pathOf(container)) &&
-    index.drawnChildIds(container).has(source.id);
-  if (isChild && !meets) return hostAbove(index, source, target);
+  if (isChild && !isBeside(index, container, source, target)) {
+    return hostAbove(index, source, target);
+  }
 
   const to = drawnSpelling(index, container, source, ref, target);
   if (to === undefined || nodePathIdentityKey(to) === nodePathIdentityKey(ref)) {
@@ -224,16 +272,12 @@ function hostAbove(
   let host: KrsNode | undefined = source;
   for (; host !== undefined && host.kind !== "system"; host = index.parentOf(host)) {
     // A block that holds the target is not beside it.
-    if (holds(index, host, target)) continue;
-    const spelled = { from: host.id, to: nodePathKey(target.path), toPath: target.path };
+    if (isWithin(target.path, index.pathOf(host))) continue;
+    const toPath = isBeside(index, host, host, target) ? target.path.slice(-1) : target.path;
+    const spelled = { from: host.id, to: nodePathKey(toPath), toPath };
     if (drawsEdgeTarget(index, host, spelled, target)) {
-      return moved(index, "place", host, host.id, target.path);
+      return moved(index, "place", host, host.id, toPath);
     }
   }
   return { fix: "apart" };
-}
-
-/** Whether `target` is `block` or stands inside it. */
-function holds(index: EdgeEndpointIndex, block: KrsNode, target: DeclaredNodePath): boolean {
-  return index.pathOf(block).every((segment, i) => segment === target.path[i]);
 }

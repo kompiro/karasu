@@ -288,11 +288,11 @@ describe("an edge between two children of the block that declares it", () => {
     expect(at("database", "a -> S.Box.b")).toEqual(at("database", "a -> b"));
   });
 
-  it("reports a path that does not start at a system, and spells the whole one", () => {
+  it("reports a path that does not start at a system, and offers the id", () => {
     const { drawn, reports } = at("database", "a -> Box.b");
     expect(drawn).toEqual([]);
     expect(reports.map((w) => w.params)).toEqual([
-      expect.objectContaining({ endpointId: "Box.b", fix: "spell", candidates: ["S.Box.b"] }),
+      expect.objectContaining({ endpointId: "Box.b", fix: "spell", candidates: ["b"] }),
     ]);
   });
 
@@ -461,6 +461,36 @@ system Shop { service Api {} service Web {} "Shop.Api" -> Web }`);
     }
   });
 
+  // The same id stands in a block nearer to the edge and in one declared before it.
+  it.each([
+    [
+      "the block around it",
+      `system Shop {
+         service New { domain Orders {} }
+         service Old { domain Orders { usecase Buy { Orders -> Refund } } domain Refund {} }
+       }`,
+      { hostKind: "domain", host: "Shop.Old.Orders", target: "Refund" },
+    ],
+    [
+      "the block beside it",
+      `system Erp { service Api {} service Ledger {} }
+       system Shop { service Api {} client App [web] { Api -> Ledger } }`,
+      { hostKind: "service", host: "Shop.Api", target: "Erp.Ledger" },
+    ],
+    [
+      "the entity beside it",
+      `system Shop { service Api {
+         domain Old { entity Invoice {} entity Line {} }
+         domain New { entity Invoice {} entity Line {} usecase Bill { Invoice -> Line } }
+       } }`,
+      { hostKind: "entity", host: "Shop.Api.New.Invoice", target: "Line" },
+    ],
+  ])("takes the source of an edge for %s", (_, source, placement) => {
+    const reports = paramsOf(source);
+    expect(reports.length).toBeGreaterThan(0);
+    for (const params of reports) expect(params).toMatchObject({ placement });
+  });
+
   it("describes the source as the block the hint sends the edge to", () => {
     const [source] = paramsOf(`system Shop {
       service A { domain Order {} domain Aux { entity Cat {} } }
@@ -487,7 +517,7 @@ system Shop { service Api {} service Web {} "Shop.Api" -> Web }`);
           host: "Place",
           source: "Place",
           arrow: "->",
-          target: "Shop.Api.Orders.Cancel",
+          target: "Cancel",
         },
       });
     }
@@ -542,7 +572,7 @@ system Shop { service Api {} service Web { domain Catalog {} } ${from} -> Catalo
     expect(at('service "x.a" {} service x { domain a {} }')).toEqual([]);
     const [params] = at('service A { domain "x.a" {} }');
     expect(params).toMatchObject({
-      placement: { host: "A", source: "A", arrow: "->", target: "S.b" },
+      placement: { host: "A", source: "A", arrow: "->", target: "b" },
     });
     expect(params).not.toHaveProperty("pathSource");
   });

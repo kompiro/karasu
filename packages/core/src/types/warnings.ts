@@ -206,8 +206,7 @@ export interface WarningParamsByKind {
     /** kind of that block */
     scopeKind: string;
     /**
-     * Set when the endpoint is a dotted path that does not spell a whole path
-     * from a top-level `system`. Selects the "spell it from a system" hint.
+     * Set when the endpoint is a dotted path, which no view draws as it is spelled.
      */
     qualified?: true;
     /**

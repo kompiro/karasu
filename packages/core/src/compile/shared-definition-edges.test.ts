@@ -122,6 +122,31 @@ describe("a definition that several systems use", () => {
     }
   });
 
+  // Both systems read one source line, so their hints have to agree on it.
+  it.each([
+    "domain Order { usecase Place { Place -> Stock } }",
+    "domain Order { Order -> Api.Stock }",
+  ])("every system gives the same spelling for %s", async (order) => {
+    const at = async (definition: string) => {
+      const files = {
+        "/api.krs": `service Api { ${definition} domain Stock {} }`,
+        "/index.krs": `import { Api } from "./api.krs"
+          system Shop { client U {} U -> Api }
+          system Admin { client V {} V -> Api }`,
+      };
+      const { warnings } = await compileProject("/index.krs", await project(files), {
+        diagramType: "system",
+        viewPath: [],
+      });
+      return warnings.filter((w) => w.kind === "edge-endpoint-not-at-scope");
+    };
+    const spelled = (await at(order)).map(
+      ({ params }) => params.placement?.target ?? params.candidates?.join(),
+    );
+    expect(spelled).toEqual(["Stock", "Stock"]);
+    expect(await at("domain Order { Order -> Stock }")).toEqual([]);
+  });
+
   // The entity is one declaration wherever it stands, so a bare `resource` names it (#4127).
   describe("a bare resource that names an entity of it", () => {
     const API_WITH_RESOURCE = `service Api { domain Order {
