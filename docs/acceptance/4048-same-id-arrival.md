@@ -6,7 +6,7 @@ type: feature
 
 - **日付**: 2026-12-13
 - **関連 Issue**: [#4048](https://github.com/kompiro/karasu/issues/4048)（スライス A: [#3846](https://github.com/kompiro/karasu/issues/3846)、[#4030](https://github.com/kompiro/karasu/issues/4030)、スライス B: [#4045](https://github.com/kompiro/karasu/issues/4045)、スライス C: [#4044](https://github.com/kompiro/karasu/issues/4044)）
-- **関連 ADR**: [ADR-1381](../adr/1381-multi-file-import-semantics.md)、[ADR-412](../adr/412-named-import-toplevel-service.md)、[ADR-927](../adr/927-import-system-nested.md)
+- **関連 ADR**: [ADR-1381](../adr/1381-multi-file-import-semantics.md)、[ADR-412](../adr/412-named-import-toplevel-service.md)、[ADR-927](../adr/927-import-system-nested.md)、[ADR-4048](../adr/4048-same-id-arrival.md)
 - **Related TPLs**: [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md)、[TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md)、[TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md)
 - **対象ファイル**: `packages/core/src/fs/node-arrival.ts`、`packages/core/src/fs/block-ownership.ts`、`packages/core/src/fs/top-level-index.ts`、`packages/core/src/fs/import-resolver.ts`
 

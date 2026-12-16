@@ -7,6 +7,8 @@ topic: parser
 depends_on:
   - ADR-292
   - ADR-281
+related_to:
+  - ADR-4048
 scope:
   packages:
     - core
