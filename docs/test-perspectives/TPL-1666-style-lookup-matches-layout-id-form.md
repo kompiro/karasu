@@ -9,6 +9,8 @@ applicable_to:
   - "`?? defaultNodeStyle` / `?? default` のような silent fallback を伴う lookup を書くとき"
 discovered_from:
   - issue: "#1666"
+  - issue: "#4023"
+  - issue: "#4055"
   - root_cause_file: "packages/core/src/renderer/svg-renderer.ts"
 related_to:
   - TPL-1352
@@ -40,6 +42,10 @@ silent fallback（`?? default`）はこの不一致を **例外でなく見た�
   （#1666: deploy Icon Mode が icon を一切描かなかった）。
 - 解決済みの shape / color / annotation バッジ等が「指定したのに効かない」形で消える。
 - 修飾 id を導入した新ビューを足したとき、style lookup の id 形だけ更新し忘れる。
+- ghost のように、別のページの node や edge を言い換えた id でもう一度描くとき、元の path
+  （`sourcePath`）や `kind` を写しに渡さず、写しだけが default の見た目になる。ghost system の
+  カードが灰色になり（#4023）、ghost への `-->` が `->` と同じ線になった（#4055）。edge では
+  著者の `edge[from=…]` も、言い換えた id ではなくモデルの綴りと照合する。
 
 ## チェックリスト
 
@@ -64,3 +70,7 @@ per-node の解決済み style / metadata を id で引くコードを書く / �
 - `packages/core/src/renderer/deploy-renderer.test.ts` —
   「draws the registered icon glyph for a unit in Icon Mode (#1666)」。icon を登録し、
   解決済み `shape: url(...)` が描画（icon glyph wrapper）に現れることを assert する。
+- `packages/core/src/renderer/diagram-appearance.test.ts` —
+  `a ghost card takes the colours of the node it shows (#4023)` と
+  `a ghost edge keeps its arrow (#4055)`。ghost のカードの色を本来のページのカードと比べ、
+  ghost への 2 本の線が実線と破線になることを assert する。

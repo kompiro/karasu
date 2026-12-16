@@ -78,6 +78,8 @@ karasu は未解決参照に対し **warn-don't-error**（spec §S6）に従う�
   代わりにそのパスをメッセージに含む（`file-not-found`、`style-file-not-found`）。
   宣言ではなく id を名指すマージ時の事実（`infra-redeclared-across-files` など）は
   どちらも持たない。`system-property-conflict` は `loc` を持ち、値が負けた側の宣言を指す。
+  import が 2 つ目の宣言を持ち込んだときの `duplicate-node-in-system` と
+  `duplicate-node-id-parent` も `loc` を持ち、残らなかった側の宣言を指す。
 
 各表示面は位置を次のように印字する。
 
@@ -163,7 +165,7 @@ stdout に出し、カタログの行を stderr に出さない:
 | Code | ID | Severity | 発火条件 |
 | --- | --- | --- | --- |
 | `edge-source-mismatch` | KRS001 | error | `service` / `domain` / `entity` ブロック内の explicit な edge source が所属ブロック id と一致しない（**edge origin scope** 規則。`entity` では関連の向き — 起点 = 参照を保持する側 — を強制する）。 |
-| `edge-endpoint-not-at-scope` | KRS002 | warning | 参照先は存在するが、宣言したブロックからではどのビューにも描画されないエッジ（**edge endpoint scope** 規則、[syntax § 端点のスコープ](syntax.ja.md#端点のスコープendpoint-scope)）。例: `service` 配下の `domain` である `A`・`B` を `system` スコープで `A -> B` と書いた場合。どのブロックのエッジも、bare でも qualified でも判定する。1 つの `system` の中の `domain` → `domain` と、`DomainId.EntityId` で書いた `entity` の関連は描画されるので報告しない。メッセージは、エッジが描画されるようになる直し方を 1 つ示す（`params.fix`）: `spell`（参照先を `params.candidates` のどれかで書く。ふつうは `system` からの丸ごとの path）、`qualify`（entity の参照先を `DomainId.EntityId` で書く）、`anchor`（起点のブロックの中で宣言する）、`place`（`params.placement` が示す外側のブロックで宣言する）、`apart`（両端を一緒に描くビューが無いので、別のブロックをつなぐ）。どこにも解決しない id はここでは判定しない。`unresolved-edge-endpoint`（bare）と `cross-system-ref-unresolved`（qualified）を参照。 |
+| `edge-endpoint-not-at-scope` | KRS002 | warning | 参照先は存在するが、宣言したブロックからではどのビューにも描画されないエッジ（**edge endpoint scope** 規則、[syntax § 端点のスコープ](syntax.ja.md#端点のスコープendpoint-scope)）。例: `service` 配下の `domain` である `A`・`B` を `system` スコープで `A -> B` と書いた場合。どのブロックのエッジも、bare でも qualified でも判定する。1 つの `system` の `service` の中にある `domain` どうしのエッジと、`DomainId.EntityId` で書いた `entity` の関連は描画されるので報告しない。宣言したブロックの子どうしを結ぶエッジ（1 つの `database` の `table` どうしなど）も同じである。`service`・`domain`・`entity` では、ブロック自身の id でない起点をパーサーが報告する（`edge-source-mismatch`）。起点を path で書いたエッジ（`"Shop.Api" -> Web`、`params.pathSource`）も報告する。起点に書けるのは 1 つの id だけである。メッセージは、エッジが描画されるようになる直し方を 1 つ示す（`params.fix`）: `spell`（参照先を `params.candidates` のどれかで書く。bare な id か、`system` からの丸ごとの path）、`qualify`（entity の参照先を `DomainId.EntityId` で書く。それが別の domain の entity を指すときは丸ごとの path で書く。綴りは `params.candidates`）、`anchor`（起点のブロックで宣言する。書くブロックとエッジは `params.placement` が示す）、`place`（`params.placement` が示すブロック、ふつうは外側のブロックに、そこに示すとおりに書く）、`apart`（両端を一緒に描くビューが無いので、別のブロックをつなぐ）。ブロックは id で示し、同じ id のブロックがほかにあれば丸ごとの path で示す。どこにも解決しない id はここでは判定しない。`unresolved-edge-endpoint`（bare）と `cross-system-ref-unresolved`（qualified）を参照。参照先がそのような id のエッジは、参照先も直すまで描画されない。 |
 | `edge-target-ambiguous` | KRS003 | warning | qualified な edge endpoint が、スコープの届く範囲の中で (kind, 深さ) の**揃わない**複数ノードに一致した（#2088 共通の判別子。揃った多重一致は意図された broadcast として沈黙する）。メッセージは候補の full path を列挙し、さらに修飾して絞り込めるよう促す。bare は ambiguity を出さない — peer 束縛を維持しており、そこでの多重一致は既存の broadcast であって新しい問いではない。 |
 | `ambiguous-edge-base` | KRS004 | warning | 同じ `from → to` の base を持つ edge が複数あり、識別する author id が無い。 |
 | `duplicate-edge-label` | KRS005 | error | エッジが label を 2 回書いている（位置引数 `A -> B "calls"` と property block 内の `label` プロパティの両方）。どちらかを黙って勝たせることはしないので、片方に寄せる。 |
@@ -188,9 +190,9 @@ id は宣言 scope 内で一意であること。ownership は primary owner を
 | Code | ID | Severity | 発火条件 |
 | --- | --- | --- | --- |
 | `duplicate-edge-id` | KRS015 | error | author 指定の edge id が別の edge id と衝突する。 |
-| `duplicate-node-id-parent` | KRS016 | error | node id が直近の親の中で重複する（1 つの `domain` 配下で `usecase` と `entity` が同じ id を持つケースも含む）。 |
+| `duplicate-node-id-parent` | KRS016 | error | node id が直近の親の中で重複する（1 つの `domain` 配下で `usecase` と `entity` が同じ id を持つケースも含む）。ファイルをまたぐときは、`system` の直下より深い所で、同じ id の別々の宣言が出会ったときも出る。2 つ目をどの import 形が持ち込んだかは問わない（[§ S3](syntax.ja.md#s3-同名-system-ブロックの-mergesystem-再オープン)）。 |
 | `entity-anchor-collision` | KRS017 | warning | `entity` deep-link の名前空間（{全 domain id} ∪ {全 entity id}）で id が複数のターゲットに使われている — entity id が複数 domain にまたがって重複、または entity id が domain id と一致。deep-link の解決が曖昧になるが描画自体は成立する。 |
-| `duplicate-node-in-system` | KRS018 | error | node id が `system` 内で重複する。 |
+| `duplicate-node-in-system` | KRS018 | error | node id が `system` 内で重複する。2 つの kind は問わない。ファイルをまたぐときは、1 つのノードにできない 2 つの宣言で出る。2 つ目をどの import 形が持ち込んだかは問わず、先のものが残る（[§ S3](syntax.ja.md#s3-同名-system-ブロックの-mergesystem-再オープン)）。 |
 | `duplicate-node-in-deploy` | KRS019 | error | node id が `deploy` ブロック内で重複する。 |
 | `duplicate-team-id` | KRS020 | error | team id が重複する。 |
 | `duplicate-team-in-organization` | KRS021 | error | team id が `organization` 内で重複する。 |
@@ -241,7 +243,7 @@ infra node は 1 度だけ宣言される。複数 service から参照される
 
 | Code | ID | Severity | 発火条件 |
 | --- | --- | --- | --- |
-| `infra-redeclared-across-files` | KRS050 | info | 同じ `database` / `queue` / `storage` id が複数の merge 対象ファイルで宣言される。2 つ目の宣言をどの import 形が持ち込んだかに依らず報告する（ファイル全体の import でも、path が当該ブロックを根とする named entry `import { UserDB.users }` でも同じ）。1 つの宣言を 2 つの entry で名指した場合や、その一部とファイル全体の両方を import した場合は、reopen ではなく 1 回の import として扱う。`system` の中のブロックの名指し import（`import { Shop.UserDB }`）は、別の宣言のブロックが既にあれば、診断なしで捨てられる（#4044）。 |
+| `infra-redeclared-across-files` | KRS050 | info | 同じ `database` / `queue` / `storage` id が複数の merge 対象ファイルで宣言される。2 つ目の宣言をどの import 形が持ち込んだかに依らず報告する（ファイル全体の import でも、ブロックかその中を名指す named entry（`import { UserDB.users }`、`import { Shop.UserDB }`）でも同じ）。1 つの宣言を 2 つの entry で名指した場合や、その一部とファイル全体の両方を import した場合は、reopen ではなく 1 回の import として扱う。 |
 | `infra-leaf-redeclared-silently` | KRS051 | info | `table` / `queue-item` / `bucket` の leaf が親 infra 内で再宣言される。 |
 | `shared-infra-fan-in` | KRS052 | info | 2 つ以上の service が 1 つの system 内で同じ store に依存する（欠陥ではなく事実）。 |
 | `cross-domain-store-access` | KRS053 | info | ある domain の usecase が、別の domain が所有する infra leaf を読み書きする（1 system 内。欠陥ではなく境界越えの事実）。所有は `entity` マッピングから導出、leaf 粒度で判定、`[external]` と役割タグ付き（`[index]` / `[cache]` / `[analytics]`）の store は除外。`shared-infra-fan-in` とは直交。 |
@@ -269,7 +271,7 @@ resource への operation / CRUD decoration の文法。
 | `unassigned-database` | KRS060 | warning | database が team 割り当てなしにトップレベルに置かれる。 |
 | `unassigned-queue` | KRS061 | warning | queue が team 割り当てなしにトップレベルに置かれる。 |
 | `unassigned-storage` | KRS062 | warning | storage が team 割り当てなしにトップレベルに置かれる。 |
-| `unassigned-resource` | KRS063 | warning | bare `resource <id>` がどのストアにも解決しない（dot-notation でも `[external]` でも一意な `entity` でもない）。parser ではなく resolver がモデル全体で判定するため、一致する `entity` が宣言されると編集ゼロで昇格し警告は消える。曖昧（一致する entity が複数）な bare id は未解決のまま残り、衝突自体は `entity-anchor-collision` が報告する。 |
+| `unassigned-resource` | KRS063 | warning | bare `resource <id>` がどのストアにも解決しない（dot-notation でも `[external]` でも一意な `entity` でもない）。parser ではなく resolver がモデル全体で判定するため、一致する `entity` が宣言されると編集ゼロで昇格し警告は消える。曖昧（一致する entity の宣言が複数。import が複数の system に置いた 1 つの宣言は 1 つと数える）な bare id は未解決のまま残り、衝突自体は `entity-anchor-collision` が報告する。 |
 | `domain-dispersal` | KRS064 | info | 1 つの domain id が scope 内の複数 service にまたがる（事実）。 |
 | `missing-realizes` | KRS065 | info | deploy node に `realizes` プロパティが無い。 |
 | `missing-runtime` | KRS066 | info | deploy node に `runtime` プロパティが無い。 |

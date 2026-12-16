@@ -9,6 +9,7 @@ related_to:
   - ADR-2161
   - ADR-2410
   - ADR-2550
+  - ADR-4048
 scope:
   packages: [core]
 assumptions:

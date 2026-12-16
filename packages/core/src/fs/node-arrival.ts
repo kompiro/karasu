@@ -12,6 +12,8 @@ import { TopLevelIndex } from "./top-level-index.js";
  * import forms decide what arrives and where; the rule for meeting a node that
  * is already there is here, once:
  *
+ * - What is already there is found by its id alone. One of another kind is a
+ *   collision: siblings have unique ids, whatever their kind.
  * - A node a path import goes *through* is a place: it is entered, and only the
  *   node the path names is added under it.
  * - A node that arrives whole meets the body already there. No body: it is
@@ -63,9 +65,7 @@ export class NodeArrival {
       owner.systems.push(source);
       return;
     }
-    // Only the same object is skipped. A copy of `source` can lack a child of it:
-    // a definition can replace the body of a service (#4044), and the two collide.
-    if (held === source) return;
+    if (this.blocks.isCopyOf(held, source)) return;
     const target = this.blocks.writable(owner, owner.systems, held);
     this.mergeScopedBoundaries(target, source);
     this.reconciler.reconcileLabel(target, source);
@@ -117,7 +117,11 @@ export class NodeArrival {
       if (position !== undefined) index.add(position, root);
     }
     for (const ancestor of chain.slice(1, -1)) {
-      const there = parent.children.find((c) => c.id === ancestor.id);
+      const there = this.heldAt(parent, ancestor);
+      if (there && there.kind !== ancestor.kind) {
+        this.reportCollision(parent, ancestor);
+        return;
+      }
       parent = this.enter(owner, parent.children, there, ancestor);
     }
 
@@ -199,49 +203,48 @@ export class NodeArrival {
   }
 
   /**
-   * Puts a top-level `definition` into every system that declares the service
-   * without content or has an edge from or to it (ADR-412). Where none does, into those
-   * where only parts of one arrived: a system that merely collected some is not
-   * asking for the rest. One with content of its own has it replaced either way
-   * (#4044). `false` when no system has any of them.
+   * Puts a top-level `definition` where its service is, the first of these that
+   * there are (ADR-412, ADR-927):
+   *
+   * 1. every system that asks for it: one that declares the service without
+   *    content, or has an edge from or to it and no definition written in a system
+   * 2. every system that has the service because a path import put it there,
+   *    whole or in parts: one that merely collected some is not asking for the rest
+   * 3. the systems with a definition of their own. Content collides there, so
+   *    the first is enough and the rest are not copied for it; what has none is
+   *    merged into each
+   * 4. a system with an edge from or to a node of another kind, a collision
+   *
+   * Being filled does not change which of them a system is, or the next
+   * definition would go elsewhere. `false` when there is none.
    */
   landDefinition(owner: KrsFile, definition: KrsNode): boolean {
-    const { id } = definition;
     const asking: SystemNode[] = [];
-    const places: SystemNode[] = [];
+    const parts: SystemNode[] = [];
     const defined: SystemNode[] = [];
+    const otherKind: SystemNode[] = [];
     for (const system of owner.systems) {
-      const service = findService(system, id);
-      if (
-        (service && this.blocks.namingOf(service)?.inSystem) ||
-        system.edges.some((e) => touchesChild(e, system, id))
-      ) {
-        asking.push(system);
-      } else if (service) {
-        (this.blocks.bodyOf(service) ? defined : places).push(system);
-      }
+      const held = this.heldAt(system, definition);
+      const pointed = () => system.edges.some((e) => touchesChild(e, system, definition.id));
+      if (held && held.kind !== definition.kind) {
+        if (pointed()) otherKind.push(system);
+      } else if (held && this.blocks.namingOf(held)?.inSystem) asking.push(system);
+      else if (held && this.blocks.isDefinedInSystem(held)) defined.push(system);
+      else if (pointed()) asking.push(system);
+      else if (held) parts.push(system);
     }
-    const homes = [...(asking.length > 0 ? asking : places), ...defined];
-    for (const held of homes) {
-      const system = this.blocks.writable(owner, owner.systems, held);
-      const service = findService(system, id);
-      if (!service) system.children.push(definition);
-      else if (!this.fold(owner, system.children, service, definition)) {
-        this.replaceBody(owner, system.children, service, definition);
-      }
+    const one = this.blocks.bodyOf(definition) ? 1 : undefined;
+    const homes =
+      [asking, parts, defined.slice(0, one), otherKind.slice(0, 1)].find((g) => g.length > 0) ?? [];
+    // Reported once: very many definitions can be left out of very many systems.
+    let reported = false;
+    for (const home of homes) {
+      const system = this.blocks.writable(owner, owner.systems, home);
+      if (this.putNamedChild(owner, system, definition) || reported) continue;
+      this.reportCollision(system, definition);
+      reported = true;
     }
     return homes.length > 0;
-  }
-
-  /**
-   * A definition takes the place of another body, and of what a path import added
-   * to it, without a word (#4044). Tags and annotations stay where there are any.
-   */
-  private replaceBody(owner: KrsFile, list: KrsNode[], held: KrsNode, definition: KrsNode): void {
-    const completed = this.blocks.replaceBody(owner, list, held, definition);
-    this.mergeNaming(completed, held, definition);
-    if (held.tags.length > 0) completed.tags = held.tags;
-    if (held.annotations.length > 0) takeAnnotations(completed, held);
   }
 
   /** {@link BlockOwnership.declarationKey}, for the checks of the merged model. */
@@ -320,29 +323,27 @@ export class NodeArrival {
     }
   }
 
-  /**
-   * Puts a node an import names under `parent`, which is writable. Another
-   * declaration of it is left out without a word, and one of another kind is put
-   * beside it (both #4044); two versions of one service are reported.
-   */
+  /** Puts a node an import names under `parent`, which is writable. */
   private landNamedChild(owner: KrsFile, parent: KrsNode, node: KrsNode): void {
-    if (parent.children.includes(node)) return;
-    const body = this.blocks.bodyOf(node);
-    const held =
-      (body && parent.children.find((c) => this.blocks.bodyOf(c) === body)) ??
-      parent.children.find((c) => c.id === node.id && c.kind === node.kind);
-    if (!held) {
-      parent.children.push(node);
-      return;
-    }
-    if (isInfra(node) && !this.blocks.shareDeclaration(held, node)) return;
-    if (this.fold(owner, parent.children, held, node)) return;
-    if (this.blocks.sameLineage(held, node)) this.reportCollision(parent, node);
+    if (!this.putNamedChild(owner, parent, node)) this.reportCollision(parent, node);
+  }
+
+  /** The same. `false`, with no report, when it collides. */
+  private putNamedChild(owner: KrsFile, parent: KrsNode, node: KrsNode): boolean {
+    const held = this.heldAt(parent, node);
+    if (held) return this.fold(owner, parent.children, held, node);
+    parent.children.push(node);
+    return true;
+  }
+
+  private heldAt(parent: KrsNode, node: KrsNode): KrsNode | undefined {
+    const position = this.blocks.positionFor(parent.children, node);
+    return position === undefined ? undefined : parent.children[position];
   }
 
   /**
-   * The block a path import goes through, writable: `held`, the one `list`
-   * already has at that id, or a new place. An infra block is a declaration
+   * The block a path import goes through, writable: `held`, the one of its kind
+   * `list` already has at that id, or a new place. An infra block is a declaration
    * rather than a place (S4.5, #3967): it brings its facets, and meeting another
    * declaration's block is a redeclaration. The declaration's other children and
    * its edges, which the path does not name, stay out; its boundaries come with
@@ -370,8 +371,6 @@ export class NodeArrival {
       return place;
     }
     const target = this.blocks.writable(owner, list, held);
-    // Entered whatever its kind is (#4044), but it does not become `source`'s.
-    if (target.kind !== source.kind) return target;
     if (isInfra(source)) {
       if (!this.blocks.shareDeclaration(target, source)) this.reportInfraReopen(source);
       unionFacets(target, source);
@@ -479,18 +478,21 @@ export class NodeArrival {
 
   private reportCollision(parent: KrsNode, node: KrsNode): void {
     if (!this.blocks.isNewCollision(parent, node)) return;
+    // The one left out is the one to change, and may be in another file.
+    const { loc } = node;
     this.report(
       parent.kind === "system"
         ? {
             severity: "error",
             code: "duplicate-node-in-system",
             params: { nodeId: node.id, systemId: parent.id },
+            loc,
           }
         : {
             severity: "error",
             code: "duplicate-node-id-parent",
             params: { nodeId: node.id },
-            loc: node.loc,
+            loc,
           },
     );
   }
@@ -506,10 +508,6 @@ export class NodeArrival {
       params: { blockId: node.id, blockKind: node.kind },
     });
   }
-}
-
-function findService(system: SystemNode, id: string): KrsNode | undefined {
-  return system.children.find((c) => c.id === id && c.kind === "service");
 }
 
 /**

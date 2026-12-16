@@ -397,7 +397,13 @@ describe("a band frame takes no more columns than the band's width holds (#2823)
   ];
   const cut = placeGhostBand(
     {
-      items: [e0, e1].map((node) => ({ node, key: `D.${node.id}`, groupId: "D", groupLabel: "D" })),
+      items: [e0, e1].map((node) => ({
+        node,
+        key: `D.${node.id}`,
+        sourcePath: ["S", "D", node.id],
+        groupId: "D",
+        groupLabel: "D",
+      })),
       edges: [],
       remap: (id) => id,
       widthBudget: 0,

@@ -206,7 +206,8 @@ relation's label and its `->` / `-->` kind, and carries the system-assigned
 stays owned by `[sync]` / `[async]`.
 
 **The recorded side.** A `table` leaf may declare edges of its own
-(`table orders { orders -> customers }`), and `translate --from db` writes one
+(`table orders { orders -> customers }`), or the `database` block may declare the
+same edge directly, and `translate --from db` writes one
 edge **per distinct source-target pair** it finds, inside the emitted
 `database` block: a declared `REFERENCES` / `FOREIGN KEY` becomes an untagged
 edge, a Soft FK (a `<stem>_id` / `<stem>_code` column naming another table)
@@ -883,11 +884,14 @@ target is resolved by scope:
   used elsewhere for crossing a boundary (`table OrderDB.orders`, cross-system
   `SystemId.ServiceId`). Qualification is required because entity ids are only
   *warning*-level unique (see **Anchor namespace** below), so a bare id cannot
-  disambiguate a foreign entity. `DomainId` is error-level unique within a
-  system, so `DomainId.EntityId` resolves unambiguously **within the owning
-  system**. Cross-**system** entity references are out of scope in v1: resolution
-  is scoped to the domain's own system, so a `DomainId.EntityId` naming a domain
-  in another system does not resolve (and is dropped from the entity view).
+  disambiguate a foreign entity. `DomainId.EntityId` resolves **within the owning
+  system**. Where two services of that system hold a domain with that id, and
+  both own such an entity, the one in the declaring entity's own domain is
+  taken, and otherwise the first one declared; the whole path
+  (`Shop.Crm.Customers.Customer`) names the other. Cross-**system** entity
+  references are out of scope in v1: resolution is scoped to the domain's own
+  system, so a `DomainId.EntityId` naming a domain in another system does not
+  resolve (and is dropped from the entity view).
 
 In the per-domain **entity view**, a qualified cross-domain target is drawn as a
 muted **ghost** of the foreign entity (both directions: this domain's entities →
@@ -1022,15 +1026,34 @@ Write `peers(C)` for the nodes standing beside a block `C`:
 
 - inside a `system` block — that block's own children (plus top-level
   `domain`s, which the root view splices in beside them);
-- inside a `service` / `domain` / `entity` block — that block and its siblings.
+- inside any other block — that block and its siblings.
 
 Then:
 
+- a **source** is always one id, never a path: `"Shop.Api" -> Web` is reported,
+  because a quoted source names a block only when that is the block's own id;
 - a **bare** endpoint must be in `peers(C)`;
 - a **qualified** endpoint must spell the whole path from a top-level
   `system` down to the target, and the edge must be declared in a `system`
   block, in a block directly inside one, or in a top-level block other than a
   `client`. A whole path to a node in `peers(C)` is that peer, at any depth.
+
+A block also draws, on its own view, an edge it declares **between two of its own
+children**: two `table`s of a `database`, two queues of a `queue`, two buckets of
+a `storage`, two `resource`s of a `usecase`. The target is the bare id or the
+whole path, as above. An `entity` is not on its domain's view, so a relation
+belongs in the `entity` block. A `service` or `domain` block must be the source
+of its edges, so there the edge goes on the child it starts at.
+
+```krs
+system Shop {
+  database DB {
+    table orders {}
+    table lines {}
+    lines -> orders "belongs to"   // ✓ drawn on the view of DB
+  }
+}
+```
 
 Two kinds of edge reach further than `peers(C)`, within one `system`:
 
@@ -1106,9 +1129,11 @@ hint names a change that gets the edge drawn:
   `Shop`, so the reference is a fragment rather than a path. The hint gives the
   anchored spelling (`Shop.Checkout.Payment`). A bare id for a node that does
   not stand beside the edge is the same case; for another domain's entity the
-  spelling is `DomainId.EntityId`.
+  spelling is `DomainId.EntityId`, or the whole path where that names another
+  entity.
 - **Declare it on another block.** Either on the block it starts at, as in the
-  example above, or on an enclosing one: a `domain` → `service` edge, or a
+  example above, with the target spelled so that it is drawn from there, or on an
+  enclosing one: a `domain` → `service` edge, or a
   `domain` edge into another system, is drawn once the enclosing `service`
   declares it.
 - **Connect other blocks**, when no view draws both ends at all. An `entity` →
@@ -2242,14 +2267,45 @@ When the same `system` id appears in more than one file (the importer's own file
 - **Children**: merged by id with find-or-create. Two different ids merge cleanly. When a child arrives at an id the merged system already holds, what counts is which declaration each of the two is, not how it was imported:
   - **The same declaration**, reached twice or in parts (`import { S.A.B }`, then `import { S }`): one node with everything that arrived. No diagnostic.
   - **A place** a path import made, and a declaration: the declaration fills the place. The children already there stay, and `label`, properties, edges and boundaries are the declaration's.
-  - **Two declarations**: a `duplicate-node-in-system` error, and the first one stays. A `database` / `queue` / `storage` merges instead (S4.5).
+  - **Two declarations**: a `duplicate-node-in-system` error, and the first one stays. It does not matter which import form brings the second: the whole file, `import { S }`, `import { A }` or `import { S.A }`. A `database` / `queue` / `storage` merges instead (S4.5).
+  - **Two kinds**: the same error. Siblings have unique ids whatever their kind, so a `client A` and a `service A` collide even where one has no content. A path import that goes through `A` (`import { S.A.B }`) and meets another kind there reports `A`, and `B` stays out.
   - **A `service` without content** (no children, edges or boundaries) says that the service is defined elsewhere, so it is no second declaration. Whichever side it is on, the two are one node with the children, edges, boundaries, `label` and properties of the one that has content, and the parts path imports added stay. Its own tags and annotations win where it has any, and its facets are added to the definition's. Two of them are one node, with the tags and annotations of the first that has some, and the `label` and properties of the first (#3720). This holds at the top level too, except that two `service` blocks that each have content, or parts, from different declarations stay side by side, even where one declaration without content is behind both.
-  - **A top-level `service` named by its id** (`import { A }`) goes into every `system` that declares `A` without content, or has an edge from or to `A` of its own (one written directly in the `system`; there, a whole path from that `system` through `A`, such as `S.A.B` in `S`, counts too). Where no `system` does, it fills those where path imports put only parts of `A`; where no `system` has any `A`, it stays at the top level. An import of the whole file (`import "a.krs"`) puts it into no `system`: it stays at the top level, beside the `A` of a `system`, and `node-id-multiple-locations` reports the two, unless the `system` does not declare `A` itself and has the same definition.
+  - **A top-level `service` named by its id** (`import { A }`) goes to the first of these that there are:
+    1. every `system` that asks for it: one that declares `A` without content, or one that has an edge from or to `A` written directly in it, and has neither an `A` whose content was written inside a `system` nor an `A` of another kind. In the edge, a whole path from that `system` through `A`, such as `S.A.B` in `S`, counts too. A `system` goes on asking after it got a definition, so a second, different one collides there
+    2. every `system` that has `A` because a path import put it there, whole or in parts, where its content was not written inside a `system`
+    3. a `system` that has an `A` whose content was written inside a `system`: the two collide. An `A` without content collides with none, and goes into each
+    4. a `system` that has an edge from or to an `A` of another kind: the two collide
+
+    So a migration can fill `New.A` and leave `Legacy.A` alone, as long as no file declares `Legacy.A` without content: an annotation such as `@deprecated` goes on the `Legacy.A` that has the content. A definition that collides in several `system`s is reported once. Where there is none of these, it stays at the top level, also beside an `A` of another kind that no edge points at. An import of the whole file (`import "a.krs"`) puts it into no `system`: it stays at the top level, beside the `A` of a `system`, and `node-id-multiple-locations` reports the two, unless the `system` does not declare `A` itself and has the same definition, or its `A` is a `user` / `database` / `queue` / `storage`.
   - The children of the two meet by the same rule, at every depth. Below the system's direct children a collision is a `duplicate-node-id-parent` error on the child that collides; its siblings are still merged.
-  - Not covered yet: a named import (`import { A }`, `import { S.A }`) of a child another declaration already holds leaves it out without a diagnostic, and one of a different kind lands beside it. A path import (`import { S.A.B }`) whose `A` meets a child of a different kind puts `B` into that child. A top-level `service` named by its id replaces the content of a same-id `service` a `system` has, and no diagnostic says so (#4044).
 - **Edges**: union. Exact duplicates (same `from`, `to`, kind, label) are deduplicated; otherwise both are kept. `to` is the node the edge names, so `A -> B` in one file and `A -> S.B` in another are duplicates.
 
 This is the canonical way to split a large `system` into several files. The App / CLI's notion of "the current file" naturally becomes the source of truth for top-level system metadata.
+
+An example of where a top-level definition goes when it is named by its id. `orders.krs` declares it:
+
+```krs
+service Orders {
+  domain Checkout {}
+}
+```
+
+The file that imports it has two `system`s. `Shop` gets the definition, because the edge goes through `Shop.Orders`, and `Legacy` keeps its own (`node-id-multiple-locations` warns about the two):
+
+```krs
+import { Orders } from "./orders.krs"
+
+system Shop {
+  client Web {}
+  Web -> Shop.Orders.Checkout
+}
+
+system Legacy {
+  service Orders {
+    domain Cart {}
+  }
+}
+```
 
 ### S4. Same-id `deploy` / `organization` blocks merge
 
@@ -2293,7 +2349,7 @@ The same rules as S3 apply when the same `database`, `queue`, or `storage` id is
 - **Facet membership** (`facets`): unioned. Each declaration's facet ids are kept, deduped, the root entry's first, so a facet a second file puts the block in is not dropped.
 - **Body properties** (`label`, `description`, tags): root-entry-wins silently. Unlike S3 (which warns on conflicting non-empty `label`/`description`), infra body conflicts emit no diagnostic — the intentional asymmetry: shared infra is more often refactored across files than `system`, and a property warning would be noise during a migration.
 - **Children** (`table` declarations and other leaves): merged by id with find-or-create. DAG re-arrival (same node instance reached via two import paths) dedups silently. Two **different** declarations with the same `(id, kind)` — e.g. `table users { ... cols A ... }` in one file and `table users { ... cols B ... }` in another — keep the first one and drop the second; an `infra-leaf-redeclared-silently` **info** diagnostic surfaces the dropped declaration so the loss is visible without blocking the build.
-- **Diagnostic**: an `infra-redeclared-across-files` **info** diagnostic surfaces the fact that the infra was declared in multiple places — listing the id and kind — without prescribing how to fix it. One declaration that arrives in parts (`import { UserDB.users }`, then the whole file) is not a redeclaration. A named import of a block inside a `system` (`import { Shop.UserDB }`) does not merge yet: where another declaration already holds the block, it is left out without a diagnostic (#4044).
+- **Diagnostic**: an `infra-redeclared-across-files` **info** diagnostic surfaces the fact that the infra was declared in multiple places — listing the id and kind — without prescribing how to fix it. One declaration that arrives in parts (`import { UserDB.users }`, then the whole file) is not a redeclaration. It does not matter whether the second declaration comes with its whole file or is named, also inside a `system` (`import { Shop.UserDB }`).
 
 The info register (distinct from `warning`) is intentional: karasu visualizes shared infrastructure (one `database` written to by multiple services across files) but does not refuse to model it. The wording is fact-first; whether the sharing is a smell depends on the project's style and is left to its documentation. See the canonical pattern below.
 
@@ -2342,8 +2398,7 @@ The same project always produces the same merged AST.
 
 Swapping `import` lines can change the order of the merged nodes and, where two declarations collide, which of them stays. It does not change whether something collides. Where nothing does, the nodes are the same in every order, and so are the codes and ids of the diagnostics; how many times one is reported can differ. The exceptions are:
 
-- the cases S3 lists as not covered yet (#4044);
-- a bare-id import, whose node goes where a `system` already has a place for it when its line is read (#4047);
+- a bare-id import, whose node goes where a `system` already has a place for it when its line is read, so the line also decides whether it collides there (#4047);
 - which `label`, other properties, tags, facets and boundaries a block shows when several declarations are behind it and the rules above do not say whose, and with it the diagnostics about those, such as `system-property-conflict` and `contains-target-not-found` (#3720, #3809, #4070).
 
 > **Related TPLs**:
@@ -2355,7 +2410,7 @@ Swapping `import` lines can change the order of the merged nodes and, where two 
 > - [TPL-907](../test-perspectives/TPL-907-cross-reference-validation.md) — every cross-reference form, including the physical `resource` / `table` dot-notation, carries resolver-side validation and an unresolved warning (S6)
 > - [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md) — same-id `database` / `queue` / `storage` reopens union-merge with an info diagnostic (S4.5)
 > - [TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — a reopened `system` or infra block, or a path import into an imported node, changes only the importing file, not what other imports of the same file see (S2 / S5)
-> - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — no import form or order drops a node without a diagnostic, or draws one declaration twice, apart from what S3 lists as not covered yet (S3 / S5 / S7, § Path syntax)
+> - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — no import form or order drops a node without a diagnostic, or draws one declaration twice in one place, except a top-level `service` without content that is behind two definitions (S3 / S5 / S7, § Path syntax)
 > - [TPL-4106](../test-perspectives/TPL-4106-per-place-value-not-on-shared-object.md) — a definition that an import puts into several systems draws or reports each of its edges in every one of them, as it would in one system alone, not only in the last (S2)
 
 ---

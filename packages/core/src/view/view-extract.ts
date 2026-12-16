@@ -340,13 +340,28 @@ function extractSystemDrillDownView(
   // system (#2223). A `database` canvas also draws the entity relations that
   // land on its leaves, unioned with the edges the `.krs` records there
   // (#2721, #2722).
-  const childEdges = unionProjectedRelations(
-    containerCanvasEdges(
-      containerNode,
-      withoutUnassignedSegment([...ancestorChain, containerNode].map(nodeId)),
-    ),
-    projectStoreRelations(containerNode, systems),
-  );
+  // The page of a system draws the edge families its frame on the root view
+  // draws, the ones derived from its services' content included (#3660).
+  const systemFrame =
+    containerNode.kind === "system"
+      ? deriveCanvasEdges({
+          scopeEdges: containerNode.edges,
+          canvasChildren: containerNode.children,
+          anchorChildren: containerNode.children,
+          entityResolver,
+          expandedSet: undefined,
+          system: containerNode,
+        })
+      : undefined;
+  const childEdges =
+    systemFrame?.edges ??
+    unionProjectedRelations(
+      containerCanvasEdges(
+        containerNode,
+        withoutUnassignedSegment([...ancestorChain, containerNode].map(nodeId)),
+      ),
+      projectStoreRelations(containerNode, systems),
+    );
 
   // Ghost users/systems/domains: only for service view.
   // With system ID in path: path.length - startIndex === 1 (e.g. ["ECPlatform", "ECommerce"]).
@@ -403,7 +418,7 @@ function extractSystemDrillDownView(
     ghostEntityEdges: [],
     resourceLabelMap,
     resourceInferredTagsMap,
-    implicitEdgeDetails: new Map(),
+    implicitEdgeDetails: systemFrame?.implicitEdgeDetails ?? new Map(),
     expandedFrames: [],
   };
 }

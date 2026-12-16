@@ -5,8 +5,8 @@ type: feature
 # AT: 同じ id のノードが、分かれて届いても全体で届いても 1 つにそろう（#4048）
 
 - **日付**: 2026-12-13
-- **関連 Issue**: [#4048](https://github.com/kompiro/karasu/issues/4048)（スライス A: [#3846](https://github.com/kompiro/karasu/issues/3846)、[#4030](https://github.com/kompiro/karasu/issues/4030)、スライス B: [#4045](https://github.com/kompiro/karasu/issues/4045)）
-- **関連 ADR**: [ADR-1381](../adr/1381-multi-file-import-semantics.md)、[ADR-412](../adr/412-named-import-toplevel-service.md)、[ADR-927](../adr/927-import-system-nested.md)
+- **関連 Issue**: [#4048](https://github.com/kompiro/karasu/issues/4048)（スライス A: [#3846](https://github.com/kompiro/karasu/issues/3846)、[#4030](https://github.com/kompiro/karasu/issues/4030)、スライス B: [#4045](https://github.com/kompiro/karasu/issues/4045)、スライス C: [#4044](https://github.com/kompiro/karasu/issues/4044)）
+- **関連 ADR**: [ADR-1381](../adr/1381-multi-file-import-semantics.md)、[ADR-412](../adr/412-named-import-toplevel-service.md)、[ADR-927](../adr/927-import-system-nested.md)、[ADR-4048](../adr/4048-same-id-arrival.md)
 - **Related TPLs**: [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md)、[TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md)、[TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md)
 - **対象ファイル**: `packages/core/src/fs/node-arrival.ts`、`packages/core/src/fs/block-ownership.ts`、`packages/core/src/fs/top-level-index.ts`、`packages/core/src/fs/import-resolver.ts`
 
@@ -15,7 +15,7 @@ type: feature
 > 衝突した子だけが報告され、ほかの子は合わさる。
 >
 > 中身の無い `service` は「定義は別の場所にある」という意味なので、衝突に数えない（AC-5）。
-> 名指しの import の衝突を報告する規則は、#4044 の PR で条件を足す。
+> 衝突は、どの import 形が 2 つ目を持ち込んでも報告する。kind が違う 2 つも衝突である（AC-6）。
 
 ## 受け入れ条件
 
@@ -71,11 +71,11 @@ type: feature
 
 ### AC-4: import の形と順序の組み合わせで、ノードが失われない
 
-- [ ] AT-9: 形を 2 つずつ両方の順序で組み合わせたとき、届いたノードが診断なしに消えず、衝突の有無とノードの集合が順序で変わらず、1 つの宣言が 2 つに増えない。破れる組は、#4044 に属するものと、中身の無い宣言だけを共有する 2 つのトップレベルの `service` が並ぶ形（#4048 で決めた）だけである。素の id の import の置き場所（#4047）と、どの宣言の `label`・境界が残るか（#3720、#4070）は比べない
+- [ ] AT-9: 形を 2 つずつ両方の順序で組み合わせたとき、届いたノードが診断なしに消えず、衝突の有無とノードの集合が順序で変わらず、1 つの宣言が 2 つに増えない。破れる組は、中身の無い宣言だけを共有する 2 つのトップレベルの `service` が並ぶ形（#4048 で決めた）だけである。素の id の import の置き場所と、そこで衝突するかどうか（#4047）、どの宣言の `label`・境界が残るか（#3720、#4070）は比べない
 
   > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `every pair of import forms, in both orders (TPL-4048)`
 
-- [ ] AT-10: 別のファイルを挟む形を含めて無作為に作った 3 つの import でも、全部の順序で AT-9 と同じことが成り立つ
+- [ ] AT-10: 別のファイルを挟む形と、2 つのファイルが同じ id を宣言する形を含めて無作為に作った 3 つの import でも、全部の順序で AT-9 と同じことが成り立つ
 
   > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `nothing is lost, doubled, or decided by the order, %s`
 
@@ -138,6 +138,58 @@ type: feature
   > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a service two systems point at is one declaration, in either order`
   >
   > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a service two systems each declare stays two, also when one file completes both`
+
+### AC-6: 別の宣言は、どの import 形で届いても報告される（#4044）
+
+- [ ] AT-23: `system S` に別の中身の `Api` があるとき、`{ S.Api }`、`{ Api }`、`{ S }` のどれで名指しても `duplicate-node-in-system` が 1 件出て、先のものが残る。`system` の直下より深い所を名指したときは `duplicate-node-id-parent` になる
+
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `is an error, and the first stays, %s`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `is an error by its bare id too, and is reported once however often it is named`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `is an error on the node itself further down`
+
+- [ ] AT-24: 2 つのファイルが中身の無い `Api` をそれぞれ別の定義で埋めているとき、そのどちらとも関係の無い 3 つ目のファイルをどこで import しても、エラーが出る
+
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `is an error wherever a file that brings neither is read, %s`
+
+- [ ] AT-25: `system` の中の `database` を、別の宣言がある所へ名指しで import すると、両方の `table` がそろい、`infra-redeclared-across-files`（info）が出る
+
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `merges an infra block, with an info, named %s`
+
+- [ ] AT-26: 同じ id で kind の違う 2 つは並ばず、`system` の直下なら `duplicate-node-in-system`、その下なら `duplicate-node-id-parent` になる。path の途中が別の kind に当たったときも同じで、その先のノードは入らない
+
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `is an error under a system, %s`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `is an error further down, %s`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `is an error in the file that puts the two together, whoever imports that file`
+
+- [ ] AT-27: 中身のある `Api` を持つ `system` にしか行き先が無いとき、`import { Api }` のトップレベルの定義はエラーになり、先にあった中身が残る。`system` がいくつあっても、エラーは定義 1 つにつき 1 件である。エッジの先が別の kind の `Api` のときも同じである
+
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `content a system has is not replaced, and the definition left out is an error`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `is not put beside another kind an edge points at`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `another kind no edge points at leaves it at the top level`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `so do two systems that only point at it, and one report is enough`
+
+- [ ] AT-28: 移行のモデルで、`New.Api` に中身が無く `Legacy.Api` に中身があるとき、`import { Api }` は `New.Api` だけを埋め、`Legacy.Api` は残る。衝突のエラーは出ない。`Legacy` の中に `Api` を指すエッジがあっても同じである
+
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `a migration fills the new system and leaves the old one's service%s`
+
+- [ ] AT-29: `Api` を求める `system` と並ぶ `system` は、`import { Api }` を 2 回書いても、別の定義を続けて import しても、どちらの順序でも元のまま残る。中身の無いトップレベルの `Api` も、行の順序によらず、定義と同じ `system` に入る
+
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `a system beside the one that asks keeps %s, after %s`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `one without content goes where the definition goes, %s`
+
+- [ ] AT-30: 1 つのファイルが 1 つのブロックの中で同じ id を 2 回宣言しているとき、名指しで import しても両方が残り、エラーはそのファイルの 1 件だけである
+
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `what one block declares twice stays, with its one report, after %j`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `another file's nodes at that id collide with them`
 
 ## 手動確認
 

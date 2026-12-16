@@ -151,6 +151,10 @@ export type Translations = {
   "emptyState.teamDependency.none": string;
   "emptyState.teamDependency.unowned": string;
   "emptyState.teamDependency.overlap": string;
+  "canvasControl.expand": string;
+  "canvasControl.collapse": string;
+  "canvasControl.infra": string;
+  "canvasControl.external": string;
 
   // Built-in annotation badge labels (rendered inside SVG by core renderers)
   "badge.deprecated": string;
