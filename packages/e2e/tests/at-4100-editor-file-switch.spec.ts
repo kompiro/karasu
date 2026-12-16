@@ -148,13 +148,16 @@ test.describe("AT-4100 switching files in the editor", () => {
       await expect(viewLines(page)).toHaveText("");
     };
 
-    // Renamed: the name is free again, and a new file takes it.
+    // Renamed: undo takes back what was typed before the rename, and stops there.
+    await typeAtEditorEnd(page, "0", 0);
+    await expect.poll(() => opfs.read(OTHER_PATH)).toBe(`${OTHER}0`);
     await treeContextMenuAction(page, "other.krs", "Rename");
     await name.fill("moved.krs");
     await name.press("Enter");
     await expect(treeItem(page, "moved.krs")).toHaveClass(/file-tree-item-selected/);
     await undoThenType(page, 3, "1");
     await expect.poll(() => opfs.read("/projects/files/moved.krs")).toBe(`${OTHER}1`);
+    // The name is free again, and a new file takes it.
     await createOther();
     await undoThenType(page, 3, "2");
     await expect.poll(() => opfs.read(OTHER_PATH)).toBe("2");

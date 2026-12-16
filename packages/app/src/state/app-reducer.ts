@@ -19,8 +19,8 @@ export interface AppState {
   currentFilePath: string | null;
   /**
    * Names the document in the editor, which keeps its undo history and cursor
-   * per document (#4100). It is the path the file was opened under, so a rename
-   * leaves it alone: what is being typed goes on.
+   * per document (#4100). It comes from the path the file was opened under
+   * (`documentKeyFor`), and a rename leaves it alone: what is being typed goes on.
    */
   documentKey: string;
   fileContent: string;
