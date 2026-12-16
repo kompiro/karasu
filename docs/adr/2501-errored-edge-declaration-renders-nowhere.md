@@ -5,7 +5,7 @@ status: accepted
 date: 2026-09-02
 topic: edges
 refines: [ADR-2223]
-related_to: [ADR-2075, ADR-1567, ADR-2184, ADR-1314]
+related_to: [ADR-2075, ADR-1567, ADR-2184, ADR-1314, ADR-4050]
 scope:
   packages:
     - core

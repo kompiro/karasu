@@ -21,6 +21,7 @@ related_to:
   - ADR-2410
   - ADR-2442
   - ADR-3655
+  - ADR-4050
 scope:
   packages: [core, i18n]
 assumptions:

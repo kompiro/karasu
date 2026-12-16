@@ -26,15 +26,15 @@ interface UseFileSelectionResult {
   /**
    * Treats the open file as selected again without reading it: the view resets
    * as it does on a selection, and a read still in flight no longer lands. The
-   * buffer stays, so an edit whose save has not committed is not replaced by
-   * the older content on disk (TPL-1535).
+   * buffer stays, so a keystroke during a read cannot be replaced by what that
+   * read returns (TPL-1535).
    */
   keepOpenFile: () => void;
   /**
    * The visitor's click on `path` while `openFilePath` is open. Clicking the
    * open file keeps its buffer (`keepOpenFile`); any other file is read. So a
-   * buffer the watcher left behind the disk (#4059, or a write from another
-   * tab) is not reloaded by this click, only by opening another file and back.
+   * write from another tab, which the watcher does not see, is not loaded by
+   * this click, only by opening another file and back.
    */
   clickFile: (path: string, openFilePath: string | null) => void;
   selectFileWithContent: (path: string, content: string) => void;
@@ -44,6 +44,11 @@ interface UseFileSelectionResult {
    * the old path, so it starts over on the new one, or is dropped (#4082).
    */
   followFileChange: (from: string, to: string | null) => void;
+  /**
+   * A rename is copying to `to`. Until `copied` settles, what is there may lack
+   * the last edits made at the old path, so a file there is read after that (#4057).
+   */
+  readAfterCopy: (to: string, copied: Promise<void>) => void;
 }
 
 /**
@@ -55,10 +60,10 @@ interface UseFileSelectionResult {
  *   does NOT fall back to an empty buffer — that buffer would be auto-saved
  *   over the real file on the next keystroke (#1536); the selection is aborted
  *   instead, leaving the current file intact, and so is one where the store
- *   cannot say whether the file exists (#4091). It reads the open file too: an
- *   open file that was gone from disk and is created anew relies on that (#3626).
+ *   cannot say whether the file exists (#4091). It reads the open file too, such
+ *   as one that was gone from disk and is created anew (#3626).
  * - `clickFile(path, openFilePath)` is the file tree's click, which must not
- *   read the open file back over an edit still being saved (#3626).
+ *   read the open file back over what the visitor is typing (#3626).
  * - `selectFileWithContent(path, content)` dispatches SELECT_FILE directly for
  *   callers that already have the content (e.g. HTTP fetch in ServeMode,
  *   bootstrap sample in MemoryMode).
@@ -75,6 +80,8 @@ export function useFileSelection(
   // file a deep link names from the project switch and from the hash, and
   // neither should read the other's request as failed.
   const inFlightRef = useRef<InFlightSelection | null>(null);
+  // Where a rename is copying to, and whether the copy succeeded once it ends.
+  const copyRef = useRef<{ to: string; succeeded: Promise<boolean> } | null>(null);
 
   const selectFile = useCallback(
     (path: string, fallback?: string) => {
@@ -88,6 +95,8 @@ export function useFileSelection(
         // A later request for the same file may add the fallback while this reads.
         const request: Omit<InFlightSelection, "landed"> = { path: target, fallback: orElse };
         const landed = (async (): Promise<FileSelectionStatus> => {
+          const copy = copyRef.current;
+          const copyFailed = !!copy && isAtOrBelow(target, copy.to) && !(await copy.succeeded);
           let content: string;
           try {
             content = await fs.readFile(target);
@@ -95,12 +104,13 @@ export function useFileSelection(
             // Distinguish "missing" (navigate to an empty buffer) from "exists but
             // the read transiently failed" — landing on an editable empty buffer in
             // the latter case lets the next keystroke clobber the real file (#1536).
-            // A store that cannot say either way counts as the latter (#4091).
-            const stillExists = await fs.exists(target).catch(() => true);
+            // A store that cannot say either way counts as the latter (#4091), and
+            // so does a copy that failed: a buffer there would take the name (#4057).
+            const mayExist = copyFailed || (await fs.exists(target).catch(() => true));
             if (seq !== latestSelectionRef.current) return "superseded";
-            if (stillExists) {
+            if (mayExist) {
               // eslint-disable-next-line no-console
-              console.error(`Failed to read existing file; keeping current selection: ${target}`);
+              console.error(`Failed to read file; keeping current selection: ${target}`);
               // Nothing newer was asked for, so the fallback opens instead.
               if (request.fallback) void select(request.fallback);
               return "failed";
@@ -153,6 +163,21 @@ export function useFileSelection(
     [selectFile],
   );
 
+  const readAfterCopy = useCallback((to: string, copied: Promise<void>) => {
+    const done = (ok: boolean) => {
+      if (copyRef.current === copy) copyRef.current = null;
+      return ok;
+    };
+    const copy = {
+      to,
+      succeeded: copied.then(
+        () => done(true),
+        () => done(false),
+      ),
+    };
+    copyRef.current = copy;
+  }, []);
+
   const selectFileWithContent = useCallback(
     (path: string, content: string) => {
       dispatch({ type: "SELECT_FILE", path, content });
@@ -160,5 +185,12 @@ export function useFileSelection(
     [dispatch],
   );
 
-  return { selectFile, keepOpenFile, clickFile, selectFileWithContent, followFileChange };
+  return {
+    selectFile,
+    keepOpenFile,
+    clickFile,
+    selectFileWithContent,
+    followFileChange,
+    readAfterCopy,
+  };
 }

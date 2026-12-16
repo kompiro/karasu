@@ -15,6 +15,7 @@ related_to:
   - ADR-1096
   - ADR-1870
   - ADR-2687
+  - ADR-4050
 scope:
   packages: [core, i18n, lsp, cli]
 assumptions:

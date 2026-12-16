@@ -196,7 +196,7 @@ system ECPlatform {
 （色で区別する。[tags-annotations.ja.md](./tags-annotations.ja.md#システム自動付与タグsystem-assigned-tags) 参照）。
 線種は `[sync]` / `[async]` が所有する。
 
-**記録側。** `table` leaf は自身のエッジを宣言でき（`table orders { orders -> customers }`）、
+**記録側。** `table` leaf は自身のエッジを宣言でき（`table orders { orders -> customers }`）、同じエッジを `database` ブロックに直接書いてもよい。
 `translate --from db` は見つけた**始点と終点の組ごとに 1 本**を出力 `database` ブロック内に書く。
 宣言された `REFERENCES` / `FOREIGN KEY` は無タグのエッジ、Soft FK（他テーブル名を含む
 `<stem>_id` / `<stem>_code` 列）は `orders -> products [inferred]` になる。既定の aggregate 粒度では
@@ -829,6 +829,11 @@ service / domain 間の依存 edge と異なり、entity の関連は両方向�
 - **edge origin scope** 規則が適用される: `entity Order { … }` 内の explicit な
   関連は `Order` を起点にしなければならず、`Customer -> Order` と書くと
   `edge-source-mismatch` になる。これが向きの規則（起点 = 参照保持側）を強制する。
+- 参照先は、同じ domain の entity なら bare な id（`Order -> LineItem`）、別の domain の
+  entity なら `DomainId.EntityId`（`Order -> Customers.Customer`）で書く。後者は所有
+  system の中で解決される。その id の domain が 2 つの service にあり、どちらもその entity を
+  持つときは、関連を書いた entity 自身の domain のものを取り、無ければ先に宣言された
+  ものを取る。もう一方は丸ごとの path（`Shop.Crm.Customers.Customer`）で指す。
 - カーディナリティタグ（`[n:1]` / `[n:m]`）と、entity 関連の domain エッジへの
   畳み上げは **v1 の対象外** — 関連は当面ラベルのみ。
 
@@ -944,15 +949,34 @@ service が共有するかで判定し、こちらは所有境界の越境で判
 
 - `system` ブロック内 — そのブロック自身の直下の子（およびルートビューが並べて
   差し込むトップレベルの `domain`）
-- `service` / `domain` / `entity` ブロック内 — そのブロック自身とその兄弟
+- それ以外のブロック内 — そのブロック自身とその兄弟
 
 そのうえで:
 
+- **起点**に書けるのは 1 つの id だけで、path は書けない。`"Shop.Api" -> Web` は報告される。
+  引用符で囲んだ起点がブロックを指すのは、それがブロック自身の id であるときだけである
 - **bare** の端点は `peers(C)` に属していなければならない
 - **qualified** の端点はトップレベル `system` から対象までの path を丸ごと
   綴らなければならず、そのエッジは `system` ブロックか、その直下のブロックか、
   `client` 以外のトップレベルブロックで宣言しなければならない。`peers(C)` のノードを
   丸ごとの path で綴ったときは、どの深さでもその peer を指す
+
+ブロックは、**自分の子どうしを結ぶエッジ**を自分の中で宣言すると、それも自分自身のビューに
+描く。`database` の `table` どうし、`queue` の中の queue どうし、`storage` の bucket どうし、
+`usecase` の `resource` どうしがこれに当たる。参照先は上と同じく bare id か丸ごとの path で
+書く。`entity` は domain のビューに描かれないので、関連は `entity` ブロックの中に書く。
+`service` と `domain` のブロックでは起点がそのブロック自身でなければならないので、エッジは
+起点になる子のブロックに書く。
+
+```krs
+system Shop {
+  database DB {
+    table orders {}
+    table lines {}
+    lines -> orders "belongs to"   // ✓ DB のビューに描画される
+  }
+}
+```
 
 次の 2 種類のエッジは、1 つの `system` の中に限り `peers(C)` より遠くまで届く:
 
@@ -1025,9 +1049,10 @@ domain Ordering {
 - **参照先を書き直す。** `Checkout.Payment` が指すノードの path は `Shop` から始まる
   ので、この参照は path ではなく断片である。ヒントは anchor された綴り
   （`Shop.Checkout.Payment`）を示す。エッジの隣に無いノードを bare id で指したときも
-  同じである。別の domain の entity なら `DomainId.EntityId` と書く
-- **別のブロックで宣言する。** 上の例のように起点のブロックで宣言するか、それを囲む
-  ブロックで宣言する。`domain` → `service` のエッジと、`domain` から別の system への
+  同じである。別の domain の entity なら `DomainId.EntityId` と書く。それが別の entity を
+  指すときは、丸ごとの path で書く
+- **別のブロックで宣言する。** 上の例のように、起点のブロックで、そこから描画される綴りの
+  参照先を書いて宣言するか、それを囲むブロックで宣言する。`domain` → `service` のエッジと、`domain` から別の system への
   エッジは、囲んでいる `service` で宣言すれば描画される
 - **別のブロックをつなぐ。** 両端を一緒に描くビューが 1 つも無い場合。`entity` →
   `usecase` の関連がその例である
@@ -2105,14 +2130,45 @@ importer が吸収するもの:
 - **children**: id ごとに find-or-create で union。異なる id なら問題なく union される。merge 後の system に既にある id へ child が届いたときは、どう import したかではなく、両者がどの宣言かで決まる:
   - **同じ宣言**が 2 回、または分かれて届いた（`import { S.A.B }` のあとに `import { S }`）: 届いたものがすべてそろった 1 つのノードになる。診断は出ない
   - path import が作った**場所**と宣言: 宣言が場所を埋める。先にあった子は残り、`label`・プロパティ・エッジ・境界は宣言のものになる
-  - **別々の宣言**: `duplicate-node-in-system` エラーになり、先のものが残る。`database` / `queue` / `storage` は、エラーにせず合わせる（S4.5）
+  - **別々の宣言**: `duplicate-node-in-system` エラーになり、先のものが残る。2 つ目をどの import 形が持ち込んだか（ファイル全体、`import { S }`、`import { A }`、`import { S.A }`）は問わない。`database` / `queue` / `storage` は、エラーにせず合わせる（S4.5）
+  - **kind が違う**: 同じエラーになる。兄弟の id は kind によらず一意なので、`client A` と `service A` は、片方に中身が無くても衝突する。`A` を通る path import（`import { S.A.B }`）が別の kind に当たると、`A` を報告し、`B` は入らない
   - **中身の無い `service`**（子・エッジ・境界がどれも無い）は、「定義は別の場所にある」という意味なので、2 つ目の宣言には数えない。どちらが先に届いても 1 つのノードになる。子・エッジ・境界・`label`・プロパティは中身のあるほうのものになり、path import が足した部分は残る。タグとアノテーションは、中身の無い側に書かれていればそれが勝ち、facet は両方を合わせる。中身の無いもの同士も 1 つのノードになり、タグとアノテーションは、先に届いたもののうち書かれているものが、`label` とプロパティは先に届いたほうのものが残る（#3720）。トップレベルでも同じである。ただしトップレベルでは、別々の宣言の中身か部分をそれぞれ持つ 2 つの `service` は、同じ中身の無い宣言が両方の背後にあっても、並んだまま残る
-  - **素の id で名指したトップレベルの `service`**（`import { A }`）は、中身の無い `A` の宣言か、`A` を端点とするエッジ（`S` に書いた `S.A.B` のように、その `system` から `A` を通る完全な path も含む）を直下に持つ `system` の、すべてに入る。そういう `system` が無ければ、path import が `A` の部分だけを置いた `system` を埋める。`A` を持つ `system` が 1 つも無ければ、トップレベルに置かれる。ファイル全体の import（`import "a.krs"`）では、どの `system` にも入らない。トップレベルに残って `system` の `A` と並び、`node-id-multiple-locations` が 2 つを報告する。ただし、`system` が自分では `A` を宣言せず、同じ定義を持っているときは報告しない
+  - **素の id で名指したトップレベルの `service`**（`import { A }`）は、次のうち最初に当てはまるところに入る:
+    1. それを求める `system` のすべて。求めるのは、中身の無い `A` を宣言した `system` と、`A` を端点とするエッジを直下に持ち、`system` の中に中身つきで書かれた `A` も、別の kind の `A` も持たない `system` である。エッジの端点は、`S` に書いた `S.A.B` のように、その `system` から `A` を通る完全な path でもよい。定義が入ったあとも求めるままなので、別の定義が続けて届くと、そこで衝突になる
+    2. path import が `A` を（全体でも部分でも）置いた `system` のうち、その中身が `system` の中に書かれたものでないもののすべて
+    3. `system` の中に中身つきで書かれた `A` を持つ `system`。そこで衝突になる。届いた `A` に中身が無ければ衝突せず、該当する `system` のすべてに入る
+    4. 別の kind の `A` を端点とするエッジを持つ `system`。そこで衝突になる
+
+    だから移行のモデルでは、`New.A` だけを埋めて `Legacy.A` を残せる。ただし、どのファイルも `Legacy.A` を中身無しで宣言していないときに限る。`@deprecated` のようなアノテーションは、中身のある `Legacy.A` のほうに書く。1 つの定義が複数の `system` で衝突しても、報告は 1 件である。どれにも当てはまらなければ、トップレベルに置かれる。どのエッジの端点でもない別の kind の `A` があるときも同じである。ファイル全体の import（`import "a.krs"`）では、どの `system` にも入らない。トップレベルに残って `system` の `A` と並び、`node-id-multiple-locations` が 2 つを報告する。ただし、`system` が自分では `A` を宣言せず、同じ定義を持っているときと、`system` の `A` が `user` / `database` / `queue` / `storage` のときは報告しない
   - 両者の子も、どの深さでも同じ規則で合わせる。system の直下より深い所の衝突は、衝突した子に `duplicate-node-id-parent` エラーが出る。その兄弟は合わさる
-  - まだ対象外: 別の宣言が既にある child を名指しで import すると（`import { A }`、`import { S.A }`）、診断なしで捨てられ、kind が違えば隣に並ぶ。path import（`import { S.A.B }`）の `A` が、kind の違う child に当たると、`B` はその child の中に入る。トップレベルの `service` を素の id で名指すと、`system` にある同じ id の `service` の中身が置き換わり、それを知らせる診断は出ない（#4044）
 - **edges**: union。完全に同一な edge（`from` / `to` / kind / label すべて一致）のみ dedup、それ以外は両方残る。`to` は edge が指すノードで比べるので、あるファイルの `A -> B` と別のファイルの `A -> S.B` は同一である。
 
 これが 1 つの大きな `system` を複数ファイルに分割する canonical な方法。App / CLI で「今開いているファイル」が自然と top-level system メタデータの source of truth になる。
+
+素の id で名指したトップレベルの定義の行き先の例。`orders.krs` が定義を宣言している:
+
+```krs
+service Orders {
+  domain Checkout {}
+}
+```
+
+import する側のファイルには `system` が 2 つある。エッジが `Shop.Orders` を通るので定義は `Shop` に入り、`Legacy` は自分のものを保つ（2 つあることは `node-id-multiple-locations` が警告する）:
+
+```krs
+import { Orders } from "./orders.krs"
+
+system Shop {
+  client Web {}
+  Web -> Shop.Orders.Checkout
+}
+
+system Legacy {
+  service Orders {
+    domain Cart {}
+  }
+}
+```
 
 ### S4. 同名 deploy / organization ブロックの merge
 
@@ -2156,7 +2212,7 @@ S3 と同じ規則を `database` / `queue` / `storage` にも適用する（複�
 - **facet 所属**（`facets`）: union。各宣言の facet id を重複を除いて残す（root entry のものが先）。2 つ目のファイルがブロックを入れた facet も落ちない
 - **本体プロパティ**（`label` / `description` / タグ）: root-entry-wins で silent。S3 と異なり、衝突する non-empty 値があっても warning は出ない（共有 infra は移行途中で複数箇所に同じ宣言が散在しやすく、property warning がノイズになるための意図的な非対称）
 - **children**（`table` 宣言などのリーフ）: id ごとに find-or-create で merge。DAG 再到達（同一インスタンスが複数経路で到達）は silent に dedup。**異なる** 宣言で `(id, kind)` が衝突した場合 — 例: 片方が `table users { ... cols A ... }`、もう片方が `table users { ... cols B ... }` — 先勝ちで後者は drop され、`infra-leaf-redeclared-silently` **info** 診断で「捨てた宣言があった」事実を surface する（build は止めない）
-- **診断**: `infra-redeclared-across-files` **info** 診断が、infra が複数箇所で宣言された事実を id と kind 付きで surface する — 修正方法は指示しない。1 つの宣言が分かれて届いたもの（`import { UserDB.users }` のあとにファイル全体）は、再宣言に数えない。`system` の中のブロックの名指し import（`import { Shop.UserDB }`）はまだ合わさらず、別の宣言のブロックが既にあれば、診断なしで捨てられる（#4044）
+- **診断**: `infra-redeclared-across-files` **info** 診断が、infra が複数箇所で宣言された事実を id と kind 付きで surface する — 修正方法は指示しない。1 つの宣言が分かれて届いたもの（`import { UserDB.users }` のあとにファイル全体）は、再宣言に数えない。2 つ目の宣言がファイル全体で届いても、名指しで届いても同じで、`system` の中のブロック（`import { Shop.UserDB }`）でも変わらない
 
 `warning` ではなく `info` を使うのは意図的: karasu は共有 infra（複数 service がまたがって読み書きする `database`）を **可視化** はするが、それを禁止しない。文言は事実先行 — 共有が smell かどうかはプロジェクトのスタイル次第で、ドキュメントに委ねる。canonical な書き方は下のパターン参照。
 
@@ -2203,10 +2259,9 @@ system Blog {
 
 同じプロジェクトは常に同じ merged AST を生成する。
 
-`import` の行を入れ替えると、merge 後のノードの並び順と、別々の宣言が衝突したときにどちらが残るかは変わりうる。衝突があるかどうかは変わらない。衝突が無ければ、どの順序でもノードは同じで、診断のコードと対象の id も同じである（同じ診断が出る回数は変わりうる）。例外は次の 3 つである:
+`import` の行を入れ替えると、merge 後のノードの並び順と、別々の宣言が衝突したときにどちらが残るかは変わりうる。衝突があるかどうかは変わらない。衝突が無ければ、どの順序でもノードは同じで、診断のコードと対象の id も同じである（同じ診断が出る回数は変わりうる）。例外は次の 2 つである:
 
-- S3 で「まだ対象外」とした形（#4044）
-- 素の id の import。ノードは、その行を読んだ時点で `system` に置き場所があればそこに入る（#4047）
+- 素の id の import。ノードは、その行を読んだ時点で `system` に置き場所があればそこに入る。だから、そこで衝突するかどうかも行の位置で決まる（#4047）
 - 1 つのブロックの背後に複数の宣言があり、上の規則がどれのものかを決めていないときの `label`・ほかのプロパティ・タグ・facet・境界と、それらについての診断（`system-property-conflict`、`contains-target-not-found` など）（#3720、#3809、#4070）
 
 > **関連 TPL**:
@@ -2218,7 +2273,7 @@ system Blog {
 > - [TPL-907](../test-perspectives/TPL-907-cross-reference-validation.md) — 物理の `resource` / `table` dot 記法を含め、すべての cross-reference 形式に resolver 側の検証と unresolved warning がある（S6）
 > - [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md) — 同名 `database` / `queue` / `storage` の再宣言は union merge、info 診断（S4.5）
 > - [TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — `system` と infra block の再オープンや、import したノードへの path import が変えるのは import した側だけで、同じファイルのほかの import の中身は変えない（S2 / S5）
-> - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — どの import の形と順序でも、ノードは診断なしに減らず、1 つの宣言が 2 つ描かれない。S3 で「まだ対象外」とした形を除く（S3 / S5 / S7、「パス構文」）
+> - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — どの import の形と順序でも、ノードは診断なしに減らず、1 つの宣言が同じ場所に 2 つ描かれない。ただし、トップレベルの中身の無い `service` が 2 つの定義の背後にあるときを除く（S3 / S5 / S7、「パス構文」）
 > - [TPL-4106](../test-perspectives/TPL-4106-per-place-value-not-on-shared-object.md) — import が複数の system に置いた定義のエッジは、最後の system だけでなく、どの system でも、1 つの system に置いたときと同じく描かれるか報告される（S2）
 
 ---

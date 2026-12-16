@@ -22,13 +22,14 @@ async function setup(files: string[], open: string) {
   const { result } = renderHook(() => {
     const [state, dispatch] = useReducer(appReducer, initialState);
     const { currentFilePath, fileContent } = state;
-    const { selectFile, followFileChange } = useFileSelection(fs, dispatch);
+    const { selectFile, followFileChange, readAfterCopy } = useFileSelection(fs, dispatch);
     const editor = useEditorDocument({ fs, currentFilePath, fileContent, dispatch, recompile });
     const tracking = useOpenFileTracking({
       currentFilePath,
       fileContent,
       dispatch,
       followFileChange,
+      readAfterCopy,
       saveBuffer: useCallback(async () => {
         const { editor: latest, state: committed } = result.current;
         await latest.handleEditorChange(committed.fileContent);
@@ -116,7 +117,13 @@ describe("useOpenFileTracking (#4082)", () => {
     "leaves the open %s alone when src is renamed or deleted",
     async (open) => {
       const { result, state } = await setup(["src/a.krs", open], open);
-      act(() => result.current.dispatch({ type: "UPDATE_FILE_CONTENT", content: "unsaved" }));
+      act(() =>
+        result.current.dispatch({
+          type: "UPDATE_FILE_CONTENT",
+          path: `/p/${open}`,
+          content: "unsaved",
+        }),
+      );
 
       await act(
         async () => void (await result.current.ops.renameItem("/p/src", "lib", "directory")),
@@ -169,13 +176,22 @@ describe("useOpenFileTracking (#4082)", () => {
 });
 
 describe("useOpenFileTracking with a file being read (#4082)", () => {
+  // The read begins once the copy is past the file: one that began before would
+  // have the copy wait for it, as both take their turn on the file (#4057).
   it("opens it under the new name when its folder was renamed", async () => {
-    const { store, result, state } = await setup(["src/a.krs", "index.krs"], "index.krs");
+    const files = ["src/a.krs", "src/z.krs", "index.krs"];
+    const { store, result, state } = await setup(files, "index.krs");
+    const copy = hold(store, "writeFile", "/p/lib/z.krs");
+    const rename = result.current.ops.renameItem("/p/src", "lib", "directory");
+    await copy.asked;
     const read = hold(store, "readFile", "/p/src/a.krs");
     const selection = result.current.selectFile("/p/src/a.krs");
     await read.asked;
 
-    await act(async () => void (await result.current.ops.renameItem("/p/src", "lib", "directory")));
+    await act(async () => {
+      copy.release();
+      await rename;
+    });
     await act(async () => {
       read.release();
       expect(await selection).toBe("superseded");
@@ -204,6 +220,26 @@ describe("useOpenFileTracking with a file being read (#4082)", () => {
     await settle();
 
     expect(state().currentFilePath).toBe(expected);
+  });
+
+  it("waits for the read before it copies the file", async () => {
+    const { store, result, state } = await setup(["src/a.krs", "index.krs"], "index.krs");
+    const read = hold(store, "readFile", "/p/src/a.krs");
+    const selection = result.current.selectFile("/p/src/a.krs");
+    await read.asked;
+    const rename = result.current.ops.renameItem("/p/src", "lib", "directory");
+    await settle();
+    expect(await store.exists("/p/lib/a.krs")).toBe(false);
+
+    await act(async () => {
+      read.release();
+      expect(await selection).toBe("opened");
+      await rename;
+    });
+
+    expect(state().currentFilePath).toBe("/p/lib/a.krs");
+    expect(state().fileContent).toBe("content of src/a.krs");
+    expect(await store.exists("/p/src")).toBe(false);
   });
 
   it("does not open it when its folder was deleted", async () => {
@@ -272,6 +308,69 @@ describe("useOpenFileTracking while the visitor types (#4082)", () => {
     expect(state().currentFilePath).toBe("/p/lib/a.krs");
     expect(state().fileContent).toBe("typed meanwhile");
     expect(await store.readFile("/p/lib/a.krs")).toBe("typed meanwhile");
+  });
+
+  // The second copy of the file comes after the editor has moved. A selection
+  // must not open the first one, which lacks the edit (#4057).
+  it.each([
+    ["is being opened again when the editor moves", "/p/src/a.krs", "before"],
+    ["is opened again after the editor moved", "/p/lib/a.krs", "after"],
+  ] as const)("keeps what was typed in a file that %s", async (_what, path, when) => {
+    const { store, result, type, select, state, finish } = await duringTheCopy();
+    const save = hold(store, "writeFile", "/p/src/a.krs");
+    const typed = type("typed meanwhile");
+    await save.asked;
+    await select("c.krs");
+    let selection: Promise<unknown> = Promise.resolve();
+    if (when === "before") selection = result.current.selectFile(path);
+    setTimeout(() => {
+      if (when === "after") selection = result.current.selectFile(path);
+    }, 10);
+    setTimeout(save.release, 20);
+    await finish();
+    await act(async () => void (await selection));
+    await typed;
+
+    expect(state().currentFilePath).toBe("/p/lib/a.krs");
+    expect(state().fileContent).toBe("typed meanwhile");
+    expect(await store.readFile("/p/lib/a.krs")).toBe("typed meanwhile");
+  });
+
+  // The tree shows the new folder while it is being made.
+  it("opens a file in the half-made copy once the copy has ended, with the edit", async () => {
+    const { store, result, type, select, state, finish } = await duringTheCopy();
+    await type("typed meanwhile");
+    await select("c.krs");
+    const selection = result.current.selectFile("/p/lib/a.krs");
+    await settle();
+    expect(state().currentFilePath).toBe("/p/c.krs");
+    await finish();
+    await act(async () => void (await selection));
+
+    expect(state().currentFilePath).toBe("/p/lib/a.krs");
+    expect(state().fileContent).toBe("typed meanwhile");
+    expect(await store.readFile("/p/lib/a.krs")).toBe("typed meanwhile");
+  });
+
+  it("keeps the open file when the copy of the one being opened fails", async () => {
+    const { store, result, state } = await setup(["src/a.krs", "src/z.krs", "c.krs"], "c.krs");
+    const copy = hold(store, "writeFile", "/p/lib/z.krs");
+    const rename = result.current.ops.renameItem("/p/src", "lib", "directory");
+    await copy.asked;
+    const selection = result.current.selectFile("/p/lib/a.krs");
+    await act(async () => {
+      copy.reject(new Error("store failed"));
+      await expect(rename).rejects.toThrow("store failed");
+      expect(await selection).toBe("failed");
+    });
+    expect(state().currentFilePath).toBe("/p/c.krs");
+
+    // The failure is over with that rename: the name can be used again.
+    await act(async () => {
+      expect(await result.current.ops.renameItem("/p/src", "lib", "directory")).toBeNull();
+      expect(await result.current.selectFile("/p/lib/a.krs")).toBe("opened");
+    });
+    expect(state().fileContent).toBe("content of src/a.krs");
   });
 
   // The save of each key is still on its way when the next one comes.
