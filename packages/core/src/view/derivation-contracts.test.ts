@@ -611,6 +611,8 @@ const NOT_A_DERIVATION: Record<string, string> = {
   nodeId: "reads a node's id; no output edge or node",
   drawnEdgeKey: "a map key for an edge; no output edge",
   isAnchoredAt: "a predicate",
+  isSourceRejected: "a predicate",
+  anchoredEdgesOf: "selects the authored edges that start at their block, unchanged",
   withTarget: "re-targets one authored edge to the node it names; every field but the path is kept",
   canvasSpelling: "withTarget for an authored edge to a peer; the edge as it is for any other",
   derivedEdge: "the edge its caller derives, without the node the model edge was settled on",
