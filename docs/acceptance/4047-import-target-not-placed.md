@@ -45,7 +45,7 @@ type: feature
 
 ### AC-2: 読み込まれていれば、warning は出ない
 
-- [ ] AT-5: import 元に `system S` があるとき、あとの行が同じ `Api` を持ち込むとき、その id が `system`・トップレベルの `service`・deploy unit も指すとき、2 つの `system` の一方のノードが入るとき、そのノードの衝突が error になるときは出ない
+- [ ] AT-5: import 元に `system S` があるとき、あとの行が同じ `Api` を持ち込むとき、その id が `system`・トップレベルの `service`・deploy unit も指すとき、2 つの `system` の一方のノードが入るとき、そのノードかその中のノードの衝突が error になるときは出ない
 
   > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `is not reported where %s`
 

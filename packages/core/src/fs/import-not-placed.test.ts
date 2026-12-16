@@ -125,6 +125,11 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
       "Api",
     ],
     [
+      "an error says that a part of it collides",
+      `import { Api } from "./lib.krs"\nimport { S.Api.Order } from "./lib.krs"\nimport { S.Api.Pay } from "./pay.krs"\nimport { S.Api.Pay } from "./lib.krs"\n`,
+      "Api",
+    ],
+    [
       "a later line brings the one of another system",
       `import { Api } from "./two.krs"\nimport { V2.Api } from "./two.krs"\n`,
       "Api",
@@ -149,6 +154,7 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
       "pii2.krs": `system S {\n  service Api { facets pii }\n}\n`,
       "pii-body.krs": `system S {\n  service Api {\n    facets pii\n    domain Order {}\n  }\n}\n`,
       "reopen.krs": `import "./pii.krs"\nsystem S {\n  service Api {\n    domain Order {}\n  }\n}\n`,
+      "pay.krs": `system S {\n  service Api {\n    domain Pay {\n      usecase Refund {}\n    }\n  }\n}\n`,
       "both.krs": `system S {\n  client S {}\n  client Top {}\n  client unit {}\n}\nservice Top {}\ndeploy D {\n  oci unit {}\n}\n`,
       "two.krs": `system V1 {\n  service Api {}\n}\nsystem V2 {\n  service Api {}\n}\n`,
     });
@@ -161,12 +167,17 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
     ["with a part of the node", `import { S.Api.Order } from "./lib.krs"\n`],
     ["with another declaration of it", `import "./other.krs"\n`],
     ["with another kind at the id", `import "./client.krs"\n`],
+    [
+      "with a part of it that would collide",
+      `import { S.Api.Order } from "./lib.krs"\nimport { S.Api.Pay } from "./pay.krs"\n`,
+    ],
   ])("is reported where a later line brings the system %s", async (_name, later) => {
     const { params } = await project({
       "index.krs": named + later,
       "web.krs": `system S {\n  client Web {}\n}\n`,
       "other.krs": `system S {\n  service Api {\n    domain Other {}\n  }\n}\n`,
       "client.krs": `system S {\n  client Api {}\n}\n`,
+      "pay.krs": `system S {\n  service Api {\n    domain Pay {\n      usecase Refund {}\n    }\n  }\n}\n`,
     });
     expect(params).toEqual([notPlaced()]);
   });
