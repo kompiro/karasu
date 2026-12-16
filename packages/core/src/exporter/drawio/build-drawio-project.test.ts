@@ -260,8 +260,9 @@ describe("buildDrawio: nested cells open inside their parent", () => {
   it.each([
     ["a service named after its system", "Shop", "Shop"],
     ["two ids that differ only in punctuation", "a.b", "a/b"],
+    ["a service spelled like the first root cell", "S", "0"],
+    ["a service spelled like the second root cell", "S", "1"],
     // `か` with a voicing mark and with a semi-voicing mark, both decomposed.
-    ["a service spelled like a root cell", "S", "0"],
     ["two ids that differ only in a combining mark", "か\u3099", "か\u309a"],
   ])("keeps the cells of %s apart", (_name, system, service) => {
     const krs = parse(`
@@ -278,7 +279,7 @@ describe("buildDrawio: nested cells open inside their parent", () => {
       const ids = [...page.matchAll(/<mxCell id="([^"]*)"/g)].map((m) => m[1]);
       expect(new Set(ids).size).toBe(ids.length);
     }
-    // On the system's page the edge ends on the service's card, not the frame.
+    // On the system's page the edge ends on the service's card.
     const target = /source="[^"]*-Other" target="([^"]*)"/.exec(pages[1]!)?.[1];
     expect(pages[1]).toMatch(
       new RegExp(
@@ -345,22 +346,35 @@ describe("buildDrawio: an edge that ends on a container", () => {
     expect(edges(buildDrawio(krs, { view: "deploy" }))).toEqual(["container:A -> container:B"]);
   });
 
-  it("joins a drill-down's caller to the frame, not to a card named like it", () => {
+  it.each([
+    ["and a card has the frame's name", "Order"],
+    ["and no card has", "Entry"],
+  ])("joins every caller of a drill-down to the frame, when they stack past it %s", (_n, entry) => {
+    const callers = ["U1", "U2", "U3", "U4", "U5", "U6"];
     const krs = parse(`
       system S {
-        user Buyer {}
-        service Order {
-          domain Order { usecase U { resource R } -> Pay }
-          domain Pay {}
-        }
-        Buyer -> Order
+        ${callers.map((u) => `user ${u} {}`).join("\n")}
+        service Order { domain ${entry} { usecase U { resource R } } }
+        ${callers.map((u) => `${u} -> Order`).join("\n")}
       }
     `);
     const page = buildDrawio(krs, { view: "system" }).split("<diagram ")[3]!;
     expect(page).toContain('id="system_S_Order"');
-    expect(edges(page).sort()).toEqual([
-      "domain:Order -> domain:Pay",
-      "user:Buyer -> container:Order",
-    ]);
+    expect(edges(page)).toEqual(callers.map((u) => `user:${u} -> container:Order`));
+  });
+
+  it("joins an edge to the card when the frame around it has the same name", () => {
+    const krs = parse(`
+      system S {
+        service Order {
+          domain Order { usecase U { resource R } }
+          domain Pay { usecase V { resource Q } }
+          Pay -> Order
+        }
+      }
+    `);
+    const page = buildDrawio(krs, { view: "system" }).split("<diagram ")[3]!;
+    expect(page).toContain('id="system_S_Order"');
+    expect(edges(page)).toEqual(["domain:Pay -> domain:Order"]);
   });
 });

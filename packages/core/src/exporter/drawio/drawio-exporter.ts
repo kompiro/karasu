@@ -134,6 +134,7 @@ interface Cell {
 interface EdgeEnd {
   key: string;
   cellId: string;
+  rect: Rect;
 }
 
 function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
@@ -159,10 +160,16 @@ function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
   const parentCellId = (parent: ContainerRect | null): string =>
     (parent && containerCellIds.get(parent)) ?? rootParent;
 
+  const endsById = new Map<string, EdgeEnd[]>();
+  const addEnd = (end: EdgeEnd): void => {
+    endsById.set(end.key, [...(endsById.get(end.key) ?? []), end]);
+  };
+
   for (const container of sortedContainers) {
     const parentContainer = findEnclosingContainer(container, sortedContainers);
     const id = newCellId(container.id);
     containerCellIds.set(container, id);
+    addEnd({ key: container.id, cellId: id, rect: container });
 
     const meta = metadata.get(container.id);
     const style = buildContainerStyle({
@@ -191,13 +198,12 @@ function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
   // is shared, so a cell id does not change when a same-named node is added
   // elsewhere (the reason ADR-2714 keyed deploy containers by path outright).
   const cardByMapKey = new Map<string, EdgeEnd>();
-  const cardById = new Map<string, EdgeEnd>();
   for (const [mapKey, node] of page.layout.nodes) {
     const cellKey =
       node.path !== undefined && mapKey !== node.id ? nodePathRefId(node.path) : node.id;
     const id = newCellId(cellKey);
-    cardByMapKey.set(mapKey, { key: cellKey, cellId: id });
-    cardById.set(node.id, { key: node.id, cellId: id });
+    cardByMapKey.set(mapKey, { key: cellKey, cellId: id, rect: node });
+    addEnd({ key: node.id, cellId: id, rect: node });
     const enclosing = findEnclosingContainer(node, sortedContainers);
 
     const nodeKind = node.kind as NodeKind;
@@ -224,16 +230,17 @@ function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
   // An endpoint resolves through the map key the edge carries when it has one
   // (the multi-system root's intra-system edges, #2934), else by bare id. An id
   // can name a frame as well as a card: every deploy edge joins two containers,
-  // and a drill-down's caller points at the frame it drilled into. The end lies
-  // on the outline of the one it means.
+  // and a drill-down's caller points at the frame it drilled into. The one whose
+  // outline is nearest is meant: the end sits on it, or just past a frame's side
+  // where the callers stack taller than the frame.
   const endpointCell = (
     bare: string,
     mapKey: string | undefined,
     point: LayoutEdge["fromPoint"],
   ): EdgeEnd | undefined => {
     if (mapKey !== undefined) return cardByMapKey.get(mapKey);
-    const frame = sortedContainers.find((c) => c.id === bare && isOnOutline(point, c));
-    return frame ? { key: bare, cellId: parentCellId(frame) } : cardById.get(bare);
+    const away = (end: EdgeEnd): number => distanceToOutline(point, end.rect);
+    return endsById.get(bare)?.reduce((a, b) => (away(b) < away(a) ? b : a));
   };
   for (const edge of page.layout.edges) {
     const from = endpointCell(edge.from, edge.fromKey, edge.fromPoint);
@@ -337,10 +344,13 @@ function findEnclosingContainer(rect: Rect, all: ContainerRect[]): ContainerRect
   return best;
 }
 
-/** Whether a point sits on the border of a rect: its nearest side is no distance away. */
-function isOnOutline(p: LayoutEdge["fromPoint"], r: Rect): boolean {
+/** How far a point is from the border of a rect, on either side of it. */
+function distanceToOutline(p: LayoutEdge["fromPoint"], r: Rect): number {
   const inside = Math.min(p.x - r.x, r.x + r.width - p.x, p.y - r.y, r.y + r.height - p.y);
-  return Math.abs(inside) < 0.5;
+  if (inside >= 0) return inside;
+  const dx = Math.max(r.x - p.x, 0, p.x - r.x - r.width);
+  const dy = Math.max(r.y - p.y, 0, p.y - r.y - r.height);
+  return Math.hypot(dx, dy);
 }
 
 function rectContains(outer: Rect, inner: Rect): boolean {
