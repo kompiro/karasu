@@ -6,7 +6,7 @@ type: product
 
 - **日付**: 2026-12-16
 - **関連 Issue**: [#3795](https://github.com/kompiro/karasu/issues/3795)、[#3834](https://github.com/kompiro/karasu/issues/3834)
-- **Related TPLs**: [TPL-1720](../test-perspectives/TPL-1720-validation-target-set-enumerates-all-kinds.md)（手で写した一覧は、足された種類から順にずれる）
+- **Related TPLs**: [TPL-1415](../test-perspectives/TPL-1415-shared-vocabulary-dual-representation.md)（同じ語彙を 2 か所に持つと、片方だけの更新で静かにずれる）
 - **対象ファイル**:
   - `packages/app/src/components/krs-monarch-language.ts`（色分けの定義。キーワードは core の `KRS_KEYWORD_NAMES` から取る）
   - `packages/app/src/components/EditorPane.tsx`
