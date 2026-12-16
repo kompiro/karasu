@@ -316,6 +316,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3480](3480-edge-canonical-id-quoted-endpoints.md) — edge の canonical id（base form）は `.krs.style` で読み戻せる形にする
 - [ADR-3655](3655-edge-target-settled-once.md) — エッジの宛先はモデルを作るときに 1 回だけ決め、宛先があるエッジは描くか報告する
 - [ADR-3702](3702-edge-style-kind-key-disjoint.md) — 解決済み edge スタイルの kind 無しキーと kind 付きキーを重ならないようにする
+- [ADR-4050](4050-block-draws-edges-between-its-children.md) — ブロックは自分の子どうしのエッジを自分のビューに描き、描けないエッジのヒントは直し方をそのまま写せる形で示す
 - [ADR-9019](9019-edge-direction-style.md) — `.krs.style` の edge `direction` プロパティ — 矢印の流れる向きを 5 値 enum で指定
 
 ## navigation
@@ -483,6 +484,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2442](2442-owns-existence-any-declared-node.md) — owns の存在検査は kind を問わない（system は kind 拒否として報告し、invalid-owns は拒否した kind を名指す）
 - [ADR-2596](2596-node-path-index-merged-model.md) — nodePathIndex はマージ後のモデルで再構築し、多重判定は宣言単位で行う
 - [ADR-2791](2791-cyclic-flag-at-model-construction.md) — `KrsEdge.cyclic` をモデル構築時に導出し、`analyze()` を読むだけのパスにする
+- [ADR-4048](4048-same-id-arrival.md) — import で届いたノードが既にある id と出会ったときの扱いを、import の形によらず 1 つの規則で決める
 
 ## styling
 
