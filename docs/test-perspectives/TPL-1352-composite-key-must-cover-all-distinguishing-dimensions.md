@@ -219,6 +219,7 @@ path は segment の区切りを保つ injective な形に揃えること（call
 - `packages/core/src/resolver/style-resolver.test.ts` — "edgeStyleKey (#3481)" / "keeps kind-less keys apart from kind keys when an endpoint contains # (#3702)"
 - `packages/core/src/view/edge-key.test.ts` — "edgeKindKey (#3111) › never gives a kind-less key the form of a kind key (#3702)"
 - `packages/core/src/index.test.ts` — "compile — edge#<canonical id> written the way the app writes it › gives endpoints containing -> their own id and a rule that names one of them" / "turns only $name up when endpoints contain ->" / "turns only $name $direction when endpoints contain ->" / "colors only $id when an endpoint ends in #sync ($order)" / "turns only $id up when an endpoint ends in #sync ($order)"
+- `packages/core/src/exporter/drawio/build-drawio-project.test.ts` — "gives every page, and every card of a page, its own id (#3884)" / "keeps the cells of %s apart"
 
 ## 派生元 spec
 
