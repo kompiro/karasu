@@ -50,7 +50,7 @@ ADR-1381 は、同じ宣言が 2 回届いたら 1 つにまとめ、別々の�
 - [ ] 別のファイルが一部を足したマージ結果を import する形も、上の組み合わせに入る
 - [ ] 新しい書き方を足したら、上の組み合わせの一覧に入る
 
-置き場所が行の順序で決まる `import { Api }` は、[#4047](https://github.com/kompiro/karasu/issues/4047) が直るまで除く。2 つの宣言の場所が重なったときにどちらの境界と facet が残るかは、[#4070](https://github.com/kompiro/karasu/issues/4070) が直るまで除く。
+置き場所と、そこで衝突するかどうかが行の順序で決まる `import { Api }` は、[#4047](https://github.com/kompiro/karasu/issues/4047) が直るまで除く。2 つの宣言の場所が重なったときにどちらの境界と facet が残るかは、[#4070](https://github.com/kompiro/karasu/issues/4070) が直るまで除く。
 
 ## 既知の対処パターン
 
