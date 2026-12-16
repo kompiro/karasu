@@ -884,9 +884,10 @@ target is resolved by scope:
   used elsewhere for crossing a boundary (`table OrderDB.orders`, cross-system
   `SystemId.ServiceId`). Qualification is required because entity ids are only
   *warning*-level unique (see **Anchor namespace** below), so a bare id cannot
-  disambiguate a foreign entity. `DomainId` is error-level unique within a
-  system, so `DomainId.EntityId` resolves unambiguously **within the owning
-  system**. Cross-**system** entity references are out of scope in v1: resolution
+  disambiguate a foreign entity. `DomainId.EntityId` resolves **within the owning
+  system**. Where two services of that system hold a domain with that id, and
+  both own such an entity, the first one declared is taken; the whole path
+  (`Shop.Crm.Customers.Customer`) names the other. Cross-**system** entity references are out of scope in v1: resolution
   is scoped to the domain's own system, so a `DomainId.EntityId` naming a domain
   in another system does not resolve (and is dropped from the entity view).
 
@@ -1126,7 +1127,8 @@ hint names a change that gets the edge drawn:
   `Shop`, so the reference is a fragment rather than a path. The hint gives the
   anchored spelling (`Shop.Checkout.Payment`). A bare id for a node that does
   not stand beside the edge is the same case; for another domain's entity the
-  spelling is `DomainId.EntityId`.
+  spelling is `DomainId.EntityId`, or the whole path where that names another
+  entity.
 - **Declare it on another block.** Either on the block it starts at, as in the
   example above, with the target spelled so that it is drawn from there, or on an
   enclosing one: a `domain` → `service` edge, or a

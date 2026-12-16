@@ -63,8 +63,13 @@ function edgeTargetRef(edge: Pick<KrsEdge, "to" | "toPath">): NodeIdPath {
   return edge.toPath ?? edgeEndpointRef(edge.to);
 }
 
-/** A set that is only asked whether it holds a key. */
-type KeySet = Pick<ReadonlySet<string>, "has">;
+/**
+ * A set of declared nodes. It is asked for a node by kind and path: a top-level
+ * block may share its id with a `system`, and then their contents share paths.
+ */
+interface NodeSet {
+  has(at: DeclaredNodePath): boolean;
+}
 
 /** Pre-computed scope sets and path lookups for one merged {@link KrsFile}. */
 export interface EdgeEndpointIndex {
@@ -74,10 +79,10 @@ export interface EdgeEndpointIndex {
   pathOf(node: KrsNode): NodeIdPath;
   /** The identity key of a path the index holds, made once: many nodes may share an id. */
   keyOf(path: NodeIdPath): string;
-  /** ADR-2075's `peers(C)`, as full-path identity keys. */
-  peers(container: KrsNode): KeySet;
+  /** ADR-2075's `peers(C)`. */
+  peers(container: KrsNode): NodeSet;
   /** The ids of the children the block's own view draws: an entity is on the entity view instead. */
-  drawnChildIds(container: KrsNode): KeySet;
+  drawnChildIds(container: KrsNode): Pick<ReadonlySet<string>, "has">;
   /**
    * The first block of this kind declared at this exact path: a top-level
    * `database` may share its id with a `system`. Where an import puts one block
@@ -87,14 +92,14 @@ export interface EdgeEndpointIndex {
    */
   nodeAt(at: DeclaredNodePath): KrsNode | undefined;
   /**
-   * Whether a node is declared at this exact path *inside* a top-level
-   * `system` — the ghost renderer's pool, expressed as the set it actually is.
+   * Whether this node is declared *inside* a top-level `system` — the ghost
+   * renderer's pool, expressed as the set it actually is.
    *
    * Not a test on the root segment's id: a top-level orphan may share its id
    * with a system (`domain Shop` beside `system Shop` both parse), and then an
    * id test admits the orphan's subtree, which the renderer still cannot draw.
    */
-  isInsideSystem(path: NodeIdPath): boolean;
+  isInsideSystem(at: DeclaredNodePath): boolean;
   /** The block that declares this node, or `undefined` for a top-level one. */
   parentOf(node: KrsNode): KrsNode | undefined;
   /** The id and kind of the block that declares `target`, if it is not top-level. */
@@ -117,13 +122,13 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
   const pathOf = new Map<KrsNode, NodeIdPath>();
   const nodeAt = new Map<string, KrsNode>();
   const kindAndKey = (kind: string, key: string) => `${kind} ${key}`;
-  const place = (node: KrsNode, path: NodeIdPath): { key: string; here: KrsNode } => {
-    const key = nodePathIdentityKey(path);
+  const slotOf = (kind: string, path: NodeIdPath) => kindAndKey(kind, nodePathIdentityKey(path));
+  const place = (node: KrsNode, path: NodeIdPath): { slot: string; here: KrsNode } => {
+    const slot = slotOf(node.kind, path);
     const here = pathOf.has(node) ? { ...node } : node;
     pathOf.set(here, path);
-    const slot = kindAndKey(node.kind, key);
     if (!nodeAt.has(slot)) nodeAt.set(slot, here);
-    return { key, here };
+    return { slot, here };
   };
   /**
    * Paths of the nodes a system frame can draw — the system's descendants,
@@ -134,9 +139,9 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
 
   const walk = (node: KrsNode, prefix: NodeIdPath, underSystem: boolean, parent?: KrsNode) => {
     const path = [...prefix, node.id];
-    const { key, here } = place(node, path);
+    const { slot, here } = place(node, path);
     if (parent) parentOf.set(here, parent);
-    if (underSystem) insideSystem.add(key);
+    if (underSystem) insideSystem.add(slot);
     for (const child of node.children) walk(child, path, underSystem, here);
   };
 
@@ -162,18 +167,18 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
   // peers of one another (ADR-681 / #2223). Both sets are read from their own
   // builders so the two definitions of "orphan peer" cannot drift — the same
   // reason ADR-2075 gave for reading the wrap set rather than re-deriving it.
-  const orphanDomainKeys = file.domains.map((n) => nodePathIdentityKey([n.id]));
+  const orphanDomainKeys = file.domains.map((n) => slotOf(n.kind, [n.id]));
   const unassignedChildren = synthesizeUnassignedSystem(file)?.children ?? [];
   const kindAndId = (node: KrsNode) => kindAndKey(node.kind, node.id);
   const framedOrphans = new Set(unassignedChildren.map(kindAndId));
   // A top-level `client` may share its id with a block of the wrap.
   const isFramedOrphan = (node: KrsNode) =>
     !parentOf.has(node) && framedOrphans.has(kindAndId(node));
-  const orphanPeerKeys = unassignedChildren.map((c) => nodePathIdentityKey([c.id]));
+  const orphanPeerKeys = unassignedChildren.map((c) => slotOf(c.kind, [c.id]));
 
   const childKeys = (parent: KrsNode): string[] => {
     const base = pathOf.get(parent) ?? [parent.id];
-    return parent.children.map((c) => nodePathIdentityKey([...base, c.id]));
+    return parent.children.map((c) => slotOf(c.kind, [...base, c.id]));
   };
   const memoized = <T>(derive: (node: KrsNode) => T): ((node: KrsNode) => T) => {
     const cache = new Map<KrsNode, T>();
@@ -188,7 +193,7 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
   const siblingKeys = memoized((parent) => new Set(childKeys(parent)));
   const orphanPeers = new Set(orphanPeerKeys);
   const noPeers: ReadonlySet<string> = new Set();
-  const peers = memoized((container): KeySet => {
+  const peerSlots = memoized((container): Pick<ReadonlySet<string>, "has"> => {
     if (container.kind === "system") {
       return new Set([...childKeys(container), ...orphanDomainKeys]);
     }
@@ -199,7 +204,7 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
     const siblings = parent ? siblingKeys(parent) : orphans;
     // The container's own id is the self-anchored source of every edge the parser
     // accepts inside a service / domain / entity block.
-    const own = nodePathIdentityKey(pathOf.get(container) ?? [container.id]);
+    const own = slotOf(container.kind, pathOf.get(container) ?? [container.id]);
     return { has: (key) => key === own || siblings.has(key) };
   });
   const drawnChildIds = memoized(
@@ -213,22 +218,30 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
     return key;
   };
 
+  const slots = new WeakMap<NodeIdPath, { kind: string; slot: string }>();
+  const declaredSlot = ({ kind, path }: DeclaredNodePath): string => {
+    let made = slots.get(path);
+    if (made?.kind !== kind) slots.set(path, (made = { kind, slot: slotOf(kind, path) }));
+    return made.slot;
+  };
+  const peers = memoized((container): NodeSet => {
+    const held = peerSlots(container);
+    return { has: (at) => held.has(declaredSlot(at)) };
+  });
+
   return {
     declared,
     keyOf,
     pathOf: (node) => pathOf.get(node) ?? [node.id],
     peers,
     drawnChildIds,
-    nodeAt: ({ kind, path }) => nodeAt.get(kindAndKey(kind, keyOf(path))),
-    isInsideSystem: (path) => insideSystem.has(keyOf(path)),
+    nodeAt: (at) => nodeAt.get(declaredSlot(at)),
+    isInsideSystem: (at) => insideSystem.has(declaredSlot(at)),
     parentOf: (node) => parentOf.get(node),
-    ownerOf: ({ path }) => {
-      if (path.length < 2) return undefined;
-      const above = path.slice(0, -1);
-      const id = above[above.length - 1];
-      const key = nodePathIdentityKey(above);
-      const owner = declared.get(id)?.find((d) => nodePathIdentityKey(d.path) === key);
-      return owner && { id, kind: owner.kind };
+    ownerOf: (target) => {
+      const node = nodeAt.get(declaredSlot(target));
+      const owner = node && parentOf.get(node);
+      return owner && { id: owner.id, kind: owner.kind };
     },
     isFramedOrphan,
   };
@@ -283,8 +296,8 @@ export function resolveEdgeEndpoint(
   const matches = resolveNodePathBySuffix(ref, candidates);
   const inScope =
     ref.length === 1
-      ? matches.filter((m) => index.peers(container).has(index.keyOf(m.path)))
-      : matches.filter((m) => m.path.length === ref.length && index.isInsideSystem(m.path));
+      ? matches.filter((m) => index.peers(container).has(m))
+      : matches.filter((m) => m.path.length === ref.length && index.isInsideSystem(m));
   const ambiguous = ref.length === 1 ? undefined : ambiguousNodePathCandidates(inScope);
   return { ref, matches, inScope, ...(ambiguous ? { ambiguous } : {}) };
 }
@@ -353,10 +366,11 @@ export function drawsEdgeTarget(
 ): boolean {
   const ref = edgeTargetRef(edge);
   const path = index.pathOf(container);
-  const framed = index.isInsideSystem(target.path);
+  const framed = index.isInsideSystem(target);
   const sameFrame =
-    framed === index.isInsideSystem(path) && (!framed || path[0] === target.path[0]);
-  const isPeer = index.peers(container).has(index.keyOf(target.path));
+    framed === index.isInsideSystem({ kind: container.kind, path }) &&
+    (!framed || path[0] === target.path[0]);
+  const isPeer = index.peers(container).has(target);
 
   const parent = index.parentOf(container);
   // A top-level `client` is drawn on no frame, not even beside itself.

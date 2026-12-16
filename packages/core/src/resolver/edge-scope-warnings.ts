@@ -26,7 +26,7 @@ function standsAtScope(
   // Beside a `usecase` an entity is a peer too, but only the entity view draws it.
   const isDrawn = (m: DeclaredNodePath) => m.kind !== "entity" || container.kind === "entity";
   const named = index.declared.get(from) ?? [];
-  if (named.some((m) => peers.has(index.keyOf(m.path)) && isDrawn(m))) return true;
+  if (named.some((m) => peers.has(m) && isDrawn(m))) return true;
   const path = index.pathOf(container);
   return index.drawnChildIds(container).has(from) && targets.some((t) => isChildPath(t, path));
 }

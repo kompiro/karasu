@@ -521,6 +521,40 @@ system Shop { service Api {} service Web {} "Shop.Api" -> Web }`);
     }
   });
 
+  // A system can share its id with a block inside it, and no edge starts at a system.
+  it.each([
+    [
+      "a service",
+      `system Shop { service Shop {} service Web { domain Catalog {} }
+        client App [web] { Shop -> Catalog } }`,
+      { hostKind: "service", host: "Shop.Shop", target: "Shop.Web.Catalog" },
+    ],
+    [
+      "a domain",
+      "system Shop { service Api { domain Shop {} domain Billing {} } Shop -> Billing }",
+      { hostKind: "domain", host: "Shop.Api.Shop", target: "Billing" },
+    ],
+    [
+      "a top-level store",
+      `system Shop { service Web {} client App [web] { Shop -> Orders } }
+       database Shop { table t } database Orders { table u }`,
+      { hostKind: "database", host: "Shop", target: "Orders" },
+    ],
+  ])("takes %s for the source, not the system around the edge with its id", (_, source, at) => {
+    const reports = paramsOf(source);
+    expect(reports.length).toBeGreaterThan(0);
+    for (const params of reports) {
+      expect(params).toMatchObject({ fix: "anchor", placement: { ...at, source: "Shop" } });
+    }
+  });
+
+  it("names the store that holds the source, not a system with the store's id", () => {
+    const [params] = paramsOf(`system Shop { service Web {} }
+      database Shop { table t } database Orders { table u }
+      system Other { service X {} t -> Orders }`);
+    expect(params).toMatchObject({ endpointId: "t", ownerId: "Shop", ownerKind: "database" });
+  });
+
   // More blocks than the hint tries in full share an id with the end it needs.
   it.each([
     ["source", "table Order", "Shop.Api.Order"],
@@ -597,6 +631,14 @@ system Shop { service Api {} service Web { domain Catalog {} } "Shop.Api" -> Cat
         },
       }),
     ]);
+  });
+
+  it("does not take a store with the system's id for the block around a path source", () => {
+    const [params] = paramsOf(`system Shop { service Web {} "Shop.cart" -> Web }
+      database Shop { table cart }`);
+    expect(params).toMatchObject({ endpointKind: "table", pathSource: true });
+    // `cart -> Web` in the system would name nothing there.
+    expect(params).not.toMatchObject({ placement: { source: "cart" } });
   });
 
   it("keeps the arrow of an async edge", () => {
@@ -689,6 +731,27 @@ system Shop { service Api {
     expect(params).toMatchObject({ fix: "spell", candidates: ["S.A.Cat", "S.B.Cat"] });
     expect(drawnOn(Parser.parse(source("S.A.Cat")).value)).toContain("root: C -> A");
     expect(drawnOn(Parser.parse(source("S.B.Cat")).value)).toContain("root: C -> B");
+  });
+
+  it("a spelling is offered once when two nodes share it", () => {
+    const params = hint(`system S { service A { domain Cat {} } service C { C -> Cat } }
+      system S { service A { domain Cat {} } }`);
+    expect(params).toMatchObject({ fix: "spell", candidates: ["S.A.Cat"] });
+  });
+
+  // A top-level block with a system's id: their contents can share whole paths.
+  it.each([
+    [
+      "a table stands at the path of an entity",
+      `system A { database B { table C } service X {} }
+       service A { domain B { entity C {} usecase E { E -> C } } }`,
+    ],
+    [
+      "an entity stands at the path of a service",
+      `system A { service A { domain A { entity D { D -> A } } } } domain A { entity A {} }`,
+    ],
+  ])("reports the edge and offers nothing that stays undrawn when %s", (_, source) => {
+    expect(hint(source)).toMatchObject({ fix: "apart" });
   });
 
   it("only the spellings that get drawn are offered", () => {

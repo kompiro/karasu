@@ -1044,7 +1044,8 @@ domain Ordering {
 - **参照先を書き直す。** `Checkout.Payment` が指すノードの path は `Shop` から始まる
   ので、この参照は path ではなく断片である。ヒントは anchor された綴り
   （`Shop.Checkout.Payment`）を示す。エッジの隣に無いノードを bare id で指したときも
-  同じである。別の domain の entity なら `DomainId.EntityId` と書く
+  同じである。別の domain の entity なら `DomainId.EntityId` と書く。それが別の entity を
+  指すときは、丸ごとの path で書く
 - **別のブロックで宣言する。** 上の例のように、起点のブロックで、そこから描画される綴りの
   参照先を書いて宣言するか、それを囲むブロックで宣言する。`domain` → `service` のエッジと、`domain` から別の system への
   エッジは、囲んでいる `service` で宣言すれば描画される

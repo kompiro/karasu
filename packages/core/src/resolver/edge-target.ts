@@ -53,7 +53,7 @@ export function readEdgeTarget(
     // A peer comes first; between domains of two other services the last one wins (#4053).
     const beyond = drawn.filter((m) => m !== child);
     const target =
-      drawn.find((m) => peers.has(index.keyOf(m.path))) ??
+      drawn.find((m) => peers.has(m)) ??
       (container.kind === "domain" ? beyond.at(-1) : beyond[0]) ??
       drawn[0];
     return { resolution, target: target.path };

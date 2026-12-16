@@ -54,12 +54,13 @@ export function readEdgeSource(
   const found = isPath
     ? resolveNodePathBySuffix(ref, index.declared.get(ref[ref.length - 1]) ?? [])
     : byId;
-  const matches = nearestFirst(found, index.pathOf(container));
+  // No edge starts at a system, so one is meant only when nothing else has the id.
+  const blocks = found.filter((m) => m.kind !== "system");
+  const matches = nearestFirst(blocks.length > 0 ? blocks : found, index.pathOf(container));
   const [nearest] = matches;
   const isSettled =
     nearest !== undefined &&
-    (isWithin(index.pathOf(container), nearest.path) ||
-      index.peers(container).has(index.keyOf(nearest.path)));
+    (isWithin(index.pathOf(container), nearest.path) || index.peers(container).has(nearest));
   return { matches: isSettled ? [nearest] : matches, isPath };
 }
 
@@ -127,7 +128,7 @@ export function edgeScopeFix(
         ? fixToward(index, container, own, ref, target)
         : fixFromAfar(index, container, node, source.isPath, ref, target);
       if (change.fix === "spell") spellings.push(...(change.candidates ?? []));
-      const near = index.isInsideSystem(target.path) && target.path[0] === at.path[0];
+      const near = index.isInsideSystem(target) && target.path[0] === at.path[0];
       const rank = rankOf(change, node, near);
       if (best === undefined || rank < best.rank) {
         best = { rank, reading: { source: at, target, change } };
@@ -136,7 +137,7 @@ export function edgeScopeFix(
     if (best === undefined || best.rank >= OTHER_SOURCE) continue;
     const { change } = best.reading;
     if (change.fix !== "spell") return best.reading;
-    return { ...best.reading, change: { fix: "spell", candidates: spellings } };
+    return { ...best.reading, change: { fix: "spell", candidates: [...new Set(spellings)] } };
   }
   // The author's source is looked for in every pair before another one is offered.
   if (starts.length > limit || allEnds.length > limit) {
@@ -215,7 +216,7 @@ function keepingSource(
   target: DeclaredNodePath,
 ): EdgeScopeFix | undefined {
   // `"Shop.Api" -> Web` in `Shop` only needs the source written as its id.
-  const isHere = isChildPath(index.pathOf(source), index.pathOf(container));
+  const isHere = index.parentOf(source) === container;
   if (isPath && container.kind === "system" && isHere) {
     const to = drawnSpelling(index, container, source, ref, target);
     if (to) return moved(index, "place", container, source.id, to);
@@ -275,7 +276,7 @@ function isBeside(
   target: DeclaredNodePath,
 ): boolean {
   if (container.kind === "system" || source === container) {
-    return index.peers(container).has(index.keyOf(target.path));
+    return index.peers(container).has(target);
   }
   return (
     isChildPath(target.path, index.pathOf(container)) &&
