@@ -5,10 +5,10 @@
 "karasu-skills": patch
 ---
 
-An import that names a node whose id another declaration already has is now reported, as an import of the whole file always was (#4044). Such a model used to draw without a word, with one of the two missing or with both side by side. It is now an error, and the diagram does not draw until one of them is renamed or no longer imported:
+An import that names a node whose id another declaration already has is now reported when the two cannot be one node, as an import of the whole file always was (#4044). A `service` without content is still filled by the one that has some, and is no error. A model with two that cannot be one used to draw without a word, with one of the two missing or with both side by side. It is now an error, and the diagram does not draw until one of them is renamed or no longer imported:
 
-- `import { S.Api }` or `import { Api }` where `system S` has another `Api` with content: `duplicate-node-in-system`. The second one used to be left out. Below a `system`'s own children, such as `import { S.Api.Order }`, it is `duplicate-node-id-parent`.
-- Two kinds at one id, such as `client Api` and `service Api` in one `system`: the same errors. The two used to be drawn side by side, and `import { S.Api.Order }` used to put `Order` into the `client`.
+- `import { S.Api }` or `import { Api }` where `system S` has another `Api`, and both have content: `duplicate-node-in-system`. The second one used to be left out. Below a `system`'s own children, such as `import { S.Api.Order }`, it is `duplicate-node-id-parent`.
+- Two kinds at one id, such as `client Api` and `service Api` in one `system`: the same errors. The two used to be drawn side by side, and `import { S.Api.Order }` used to put `Order` into the `client`. Here it does not matter whether they have content.
 - `import { Api }` of a top-level `service` where the only `system` for it has an `Api` with content of its own: `duplicate-node-in-system`. The definition used to replace that content. To let an import fill the service, declare it without content (`service Api {}`).
 
 In a migration, where `system New` declares `service Api {}` and `system Legacy` has an `Api` with content, `import { Api }` now fills the one in `New` and leaves `Legacy` as it is; it used to replace both. Write an annotation such as `@deprecated` on the `Api` of `Legacy` that has the content: a second `service Api @deprecated {}` in `Legacy`, without content, asks for the definition too, and the two collide. `import { S.DB }` of a `database` / `queue` / `storage` that another file declares too now merges the two, with an `infra-redeclared-across-files` info, where the second one used to be left out.

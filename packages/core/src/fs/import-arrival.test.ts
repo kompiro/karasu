@@ -608,7 +608,8 @@ function generate(
   return { files, statements };
 }
 
-describe("three imports in every order, generated (TPL-4048)", () => {
+// One of these takes 3 to 6 s in CI, past the default limit of 5 s (#4128).
+describe("three imports in every order, generated (TPL-4048)", { timeout: 30_000 }, () => {
   const NAMES = `\nsystem S {\n  service Api {}\n}\nservice Top {}\n`;
 
   it.each([
