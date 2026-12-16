@@ -124,9 +124,9 @@ function orphanEnd(edge: KrsEdge): string | undefined {
  * consulted while drawing S1's own canvas, and can never satisfy that canvas's
  * "both endpoints are children of S1" filter.
  *
- * The peer set is the drawn siblings' ids, which is exactly the `peersOf` set
- * `detectEdgeEndpointsNotAtScope` uses (`resolver/edge-scope-warnings.ts`). Peer-ness is
- * not the whole keep condition, though: the edge must also be
+ * The peer set is the drawn siblings' ids, which is the `peers` set of
+ * `resolver/edge-endpoint.ts` that the diagnostic reads. Peer-ness is not the
+ * whole keep condition, though: the edge must also be
  * {@link isLiftableToPeerCanvas}, which sends a source-mismatched declaration
  * to the **parser's** `edge-source-mismatch` instead (#2501). So an edge is
  * still drawn here or reported somewhere and never both, but "reported" now

@@ -491,6 +491,35 @@ system Shop { service Api {} service Web {} "Shop.Api" -> Web }`);
     for (const params of reports) expect(params).toMatchObject({ placement });
   });
 
+  it("spells a target so that the edge ends on the node the message names", () => {
+    const shop = (edge: string, own = "") => `system Shop {
+      service A { domain Stock {} } service B { domain Stock {} }
+      service C { domain Order { ${own} } }
+      client App [web] { ${edge} }
+    }`;
+    expect(paramsOf(shop("Order -> Stock"))).toContainEqual(
+      expect.objectContaining({
+        endpointId: "Stock",
+        ownerId: "A",
+        placement: expect.objectContaining({ target: "Shop.A.Stock" }),
+      }),
+    );
+    const followed = Parser.parse(shop("", `Order -> Shop.A.Stock "${LABEL}"`)).value;
+    expect(drawnOn(followed)).toContain("root: C -> A");
+  });
+
+  it("tells apart two blocks whose paths join to one string", () => {
+    const rest = "service W { domain Cat {} } client K [web] { Order -> Cat }";
+    const reports = paramsOf(`
+system "A.B" { service C { domain Order {} } ${rest} }
+system A { service "B.C" { domain Order {} } ${rest} }`);
+    for (const host of ['"A.B".C.Order', 'A."B.C".Order']) {
+      expect(reports).toContainEqual(
+        expect.objectContaining({ placement: expect.objectContaining({ host }) }),
+      );
+    }
+  });
+
   it("describes the source as the block the hint sends the edge to", () => {
     const [source] = paramsOf(`system Shop {
       service A { domain Order {} domain Aux { entity Cat {} } }

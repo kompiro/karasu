@@ -9,6 +9,7 @@ import {
   isChildPath,
   type EdgeEndpointIndex,
 } from "./edge-endpoint.js";
+import { readEdgeTarget } from "./edge-target.js";
 
 type ScopeParams = WarningParamsByKind["edge-endpoint-not-at-scope"];
 
@@ -174,7 +175,7 @@ function moved(
 ): EdgeScopeFix {
   // An id that other blocks have too does not say which of them to open.
   const shared = (index.declared.get(block.id)?.length ?? 0) > 1;
-  const host = shared ? nodePathKey(index.pathOf(block)) : block.id;
+  const host = shared ? krsPath(index.pathOf(block)) : block.id;
   const ends = { source: krsPath([from]), target: krsPath(to) };
   return { fix, placement: { hostKind: block.kind, host, ...ends } };
 }
@@ -198,6 +199,23 @@ function fixFromAfar(
   return to ? moved(index, "anchor", source, source.id, to) : hostAbove(index, source, target);
 }
 
+/**
+ * Whether a view draws the edge `source -> toPath` in `container`, and to
+ * `target`: a bare id can be drawn to another node that shares it.
+ */
+function endsOn(
+  index: EdgeEndpointIndex,
+  container: KrsNode,
+  source: KrsNode,
+  toPath: NodeIdPath,
+  target: DeclaredNodePath,
+): boolean {
+  const edge = { from: source.id, to: nodePathKey(toPath), toPath };
+  if (!drawsEdgeTarget(index, container, edge, target)) return false;
+  const end = readEdgeTarget(index, container, edge).target;
+  return end !== undefined && nodePathIdentityKey(end) === index.keyOf(target.path);
+}
+
 /** How to write the target of an edge from `source` in `container` so that a view draws it. */
 function drawnSpelling(
   index: EdgeEndpointIndex,
@@ -206,8 +224,7 @@ function drawnSpelling(
   ref: NodeIdPath,
   target: DeclaredNodePath,
 ): NodeIdPath | undefined {
-  const draws = (toPath: NodeIdPath) =>
-    drawsEdgeTarget(index, container, { from: source.id, to: nodePathKey(toPath), toPath }, target);
+  const draws = (toPath: NodeIdPath) => endsOn(index, container, source, toPath, target);
   if (draws(ref)) return ref;
   const id = target.path.slice(-1);
   // The bare id reads the same in every system that shares the block.
@@ -274,8 +291,7 @@ function hostAbove(
     // A block that holds the target is not beside it.
     if (isWithin(target.path, index.pathOf(host))) continue;
     const toPath = isBeside(index, host, host, target) ? target.path.slice(-1) : target.path;
-    const spelled = { from: host.id, to: nodePathKey(toPath), toPath };
-    if (drawsEdgeTarget(index, host, spelled, target)) {
+    if (endsOn(index, host, host, toPath, target)) {
       return moved(index, "place", host, host.id, toPath);
     }
   }

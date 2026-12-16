@@ -9,7 +9,7 @@ type: product
 - **Related TPLs**: [TPL-2075](../test-perspectives/TPL-2075-parsed-construct-renders-or-warns.md)（parse を通った構造は描画されるか診断される）, [TPL-2184](../test-perspectives/TPL-2184-equivalent-placements-share-one-diagnostic.md)（同じ状態を表す配置は同じ扱いを受ける）
 - **対象ファイル**:
   - `packages/core/src/view/anchored-edges.ts`（`collectAnchoredPeerEdges` / `withChildAnchoredEdges`）
-  - `packages/core/src/resolver/edge-scope-warnings.ts`（`detectEdgeEndpointsNotAtScope` の `peersOf`）
+  - `packages/core/src/resolver/edge-scope-warnings.ts`（`detectEdgeEndpointsNotAtScope`）
   - `docs/spec/syntax.md` / `syntax.ja.md`（§ Edges inside a service block / §service ブロック内のエッジ）
 
 > `service S1 { S1 -> S2 }` は起点スコープ規則が求める正準形なのに、どのビューにも描画されず診断も出なかった。エッジは**宣言元ブロックをノードとして描くビュー**に描画する — 判定式は `edge-endpoint-not-at-scope` の peer 集合と同一で、描画側と診断側は 1 つの規則の表と裏になる。
