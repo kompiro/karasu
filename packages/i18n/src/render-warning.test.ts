@@ -409,6 +409,14 @@ describe("edge-endpoint-not-at-scope names the fix the detector chose", () => {
     for (const hint of hints(extra)) expect(hint).toContain(text);
   });
 
+  it("says the source is one id, not where to declare the edge, for a path source", () => {
+    const place = hints({ fix: "place" });
+    const path = hints({ fix: "place", pathSource: true });
+    expect(path[0]).not.toBe(place[0]);
+    expect(path[1]).not.toBe(place[1]);
+    expect(path[0]).not.toContain("where it is declared");
+  });
+
   it("says that a source written as a path is the reason", () => {
     const path = { from: "Shop.Api", endpointId: "Shop.Api", pathSource: true };
     for (const locale of ["en", "ja"] as const) {

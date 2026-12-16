@@ -213,7 +213,7 @@ function judge(
  */
 const DRAWIO_ONLY = (place: string, end: string) => place === "system" && end === "Orphan";
 
-/** The edge after its author does what the hint says; nothing when no change is named. */
+/** The edge after its author does what the hint says, once per way it offers. */
 function follow(
   { params }: Warning & { kind: "edge-endpoint-not-at-scope" },
   place: string,
@@ -221,9 +221,9 @@ function follow(
   surroundings?: Surroundings,
 ) {
   const { candidates, placement } = params;
-  if (candidates) return judge(place, from, candidates[0], surroundings);
-  if (!placement) return undefined;
-  return judge(PLACE_OF[placement.host], placement.source, placement.target, surroundings);
+  if (candidates) return candidates.map((to) => judge(place, from, to, surroundings));
+  if (!placement) return [];
+  return [judge(PLACE_OF[placement.host], placement.source, placement.target, surroundings)];
 }
 
 const OUTSIDE_SHOP = /^top-level|in a top-level/;
@@ -252,7 +252,7 @@ describe.each(CASES)("an edge declared in: $place ($surroundings)", (c) => {
         if (w.kind !== "edge-endpoint-not-at-scope") continue;
         const { fix } = w.params;
         const followed = follow(w, place, from, surroundings);
-        if (followed && followed.drawn.length === 0) failed.push(`${to}: ${fix}`);
+        if (followed.some((f) => f.drawn.length === 0)) failed.push(`${to}: ${fix}`);
         // Each edge here starts at its own block, so there is nothing to anchor.
         if (fix === "anchor") failed.push(`${to}: anchor`);
       }
@@ -387,7 +387,7 @@ describe.each(["system", "client", "database", "usecase"])(
               const followed = follow(w, place, from);
               // A target that names nothing stays undrawn wherever the edge goes.
               const dangling = reports.some((r) => r.kind !== w.kind);
-              if (followed && !dangling && followed.drawn.length === 0) {
+              if (!dangling && followed.some((f) => f.drawn.length === 0)) {
                 failed.push(`${from} -> ${to}: ${JSON.stringify(w.params)}`);
               }
             }
@@ -506,6 +506,35 @@ system Shop { service Api {} service Web {} "Shop.Api" -> Web }`);
     );
     const followed = Parser.parse(shop("", `Order -> Shop.A.Stock "${LABEL}"`)).value;
     expect(drawnOn(followed)).toContain("root: C -> A");
+  });
+
+  it("takes a top-level store for the source when a system has its id", () => {
+    const reports = paramsOf(`system Shop { service Web {} }
+      database Shop { table t } database Orders { table u }
+      system Other { service X {} Shop -> Orders }`);
+    expect(reports).toHaveLength(2);
+    for (const params of reports) {
+      expect(params).toMatchObject({
+        fix: "anchor",
+        placement: { hostKind: "database", host: "Shop", source: "Shop", target: "Orders" },
+      });
+    }
+  });
+
+  // More blocks than the hint tries in full share an id with the end it needs.
+  it.each([
+    ["source", "table Order", "Shop.Api.Order"],
+    ["target", "table Billing", "Order"],
+  ])("keeps the source when the %s is the last of many blocks with its id", (_, table, host) => {
+    const stores = Array.from({ length: 100 }, (_store, i) => `database D${i} { ${table} }`).join(
+      " ",
+    );
+    const reports = paramsOf(`system Shop { ${stores}
+      service Api { domain Order {} domain Billing {} } Order -> Billing }`);
+    expect(reports).toHaveLength(2);
+    for (const params of reports) {
+      expect(params).toMatchObject({ placement: { hostKind: "domain", host, source: "Order" } });
+    }
   });
 
   it("tells apart two blocks whose paths join to one string", () => {
@@ -640,6 +669,26 @@ system Shop { service Api {
       ownerId: "Customers",
       candidates: ["Customers.Customer"],
     });
+  });
+
+  it("an entity whose domain has a namesake is named by its whole path", () => {
+    const source = (to: string) => `system S {
+      service A { domain D { entity E {} } }
+      service B { domain D { entity E {} } domain Src { entity X { X -> ${to} "${LABEL}" } } }
+    }`;
+    expect(hint(source("E"))).toMatchObject({ fix: "qualify", candidates: ["S.B.D.E"] });
+    const { systems } = Parser.parse(source("S.B.D.E")).value;
+    const edge = systems[0].children[1].children[1].children[0].edges[0];
+    expect(edge.target).toEqual(["S", "B", "D", "E"]);
+  });
+
+  it("every spelling is offered when the author can mean either node", () => {
+    const source = (to: string) => `system S { service A { domain Cat {} }
+      service B { domain Cat {} } service C { C -> ${to} "${LABEL}" } }`;
+    const params = hint(source("Cat"));
+    expect(params).toMatchObject({ fix: "spell", candidates: ["S.A.Cat", "S.B.Cat"] });
+    expect(drawnOn(Parser.parse(source("S.A.Cat")).value)).toContain("root: C -> A");
+    expect(drawnOn(Parser.parse(source("S.B.Cat")).value)).toContain("root: C -> B");
   });
 
   it("only the spellings that get drawn are offered", () => {

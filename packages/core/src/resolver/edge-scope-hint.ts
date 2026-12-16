@@ -105,7 +105,7 @@ export function edgeScopeFix(
   const starts = own
     ? [{ at: { kind: own.kind, path: index.pathOf(own) }, node: own }]
     : source.matches.flatMap((at) => {
-        const node = index.nodeAt(at.path);
+        const node = index.nodeAt(at);
         return node && node.kind !== "system" ? [{ at, node }] : [];
       });
   if (targets.length === 0) {
@@ -114,9 +114,11 @@ export function edgeScopeFix(
     return { source: start.at, change: moved(index, "anchor", start.node, start.node.id, ref) };
   }
 
-  // Both ends can be ids that hundreds of blocks have, and every pair is tried.
+  // Both ends can be ids that hundreds of blocks have, so only the nearest pairs
+  // are tried in full.
   const limit = own ? Infinity : 100;
-  const ends = nearestFirst(targets, index.pathOf(container)).slice(0, limit);
+  const allEnds = nearestFirst(targets, index.pathOf(container));
+  const ends = allEnds.slice(0, limit);
   let best: { rank: number; reading: EdgeScopeReading } | undefined;
   for (const { at, node } of starts.slice(0, limit)) {
     const spellings: string[] = [];
@@ -135,6 +137,15 @@ export function edgeScopeFix(
     const { change } = best.reading;
     if (change.fix !== "spell") return best.reading;
     return { ...best.reading, change: { fix: "spell", candidates: spellings } };
+  }
+  // The author's source is looked for in every pair before another one is offered.
+  if (starts.length > limit || allEnds.length > limit) {
+    for (const { at, node } of starts) {
+      for (const target of allEnds) {
+        const change = keepingSource(index, container, node, source.isPath, ref, target);
+        if (change) return { source: at, target, change };
+      }
+    }
   }
   return (
     best?.reading ?? { source: source.matches[0], target: targets[0], change: { fix: "apart" } }
@@ -162,7 +173,7 @@ function ownSource(
   const child = container.children.find((c) => c.id === from);
   // A child that other systems share too is looked up at this place.
   if (child === undefined || index.parentOf(child) === container) return child;
-  return index.nodeAt([...index.pathOf(container), from]);
+  return index.nodeAt({ kind: child.kind, path: [...index.pathOf(container), from] });
 }
 
 /** An edge to write as `from -> to` in the block `block`. */
@@ -189,6 +200,20 @@ function fixFromAfar(
   ref: NodeIdPath,
   target: DeclaredNodePath,
 ): EdgeScopeFix {
+  return (
+    keepingSource(index, container, source, isPath, ref, target) ?? hostAbove(index, source, target)
+  );
+}
+
+/** {@link fixFromAfar}, where the edge can still start at `source` itself. */
+function keepingSource(
+  index: EdgeEndpointIndex,
+  container: KrsNode,
+  source: KrsNode,
+  isPath: boolean,
+  ref: NodeIdPath,
+  target: DeclaredNodePath,
+): EdgeScopeFix | undefined {
   // `"Shop.Api" -> Web` in `Shop` only needs the source written as its id.
   const isHere = isChildPath(index.pathOf(source), index.pathOf(container));
   if (isPath && container.kind === "system" && isHere) {
@@ -196,7 +221,7 @@ function fixFromAfar(
     if (to) return moved(index, "place", container, source.id, to);
   }
   const to = drawnSpelling(index, source, source, ref, target);
-  return to ? moved(index, "anchor", source, source.id, to) : hostAbove(index, source, target);
+  return to && moved(index, "anchor", source, source.id, to);
 }
 
 /**
@@ -229,7 +254,8 @@ function drawnSpelling(
   const id = target.path.slice(-1);
   // The bare id reads the same in every system that shares the block.
   if (isBeside(index, container, source, target) && draws(id)) return id;
-  if (container.kind === "entity" && draws(target.path)) return target.path.slice(-2);
+  const short = target.path.slice(-2);
+  if (container.kind === "entity" && draws(short)) return short;
   // An edge into the block's own content is one to reconsider, not to respell.
   const inward = ref.length === 1 && isWithin(target.path, index.pathOf(source));
   if (!inward && draws(target.path)) return target.path;

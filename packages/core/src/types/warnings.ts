@@ -224,7 +224,7 @@ export interface WarningParamsByKind {
      * The change that gets the edge drawn, which picks the hint:
      *
      * - `spell`: write the target as one of {@link candidates};
-     * - `qualify`: name the other domain's entity as `Domain.Entity`;
+     * - `qualify`: name the other domain's entity as `Domain.Entity`, or by its whole path;
      * - `place`: write the edge in the block in {@link placement}, which for a
      *   {@link pathSource} can be the declaring block;
      * - `anchor`: declare the edge on the block it starts at, as {@link placement} spells it;

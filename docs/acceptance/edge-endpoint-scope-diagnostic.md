@@ -15,7 +15,7 @@ type: product
   - `docs/spec/syntax.md` / `syntax.ja.md`（§ Endpoint scope / §端点のスコープ）
   - `docs/spec/diagnostics.md` / `diagnostics.ja.md`（カタログ 1 行）
 
-> edge はそれを宣言したブロックを描画するビューにしか描かれない。endpoint がそのスコープの peer でない edge は全ビューから落ちるため、`edge-endpoint-not-at-scope`（warning）で報告する。実際に描画される 2 配置（cross-service の domain→domain / 限定子付き entity 関連）では発火しない。
+> edge はそれを宣言したブロックを描画するビューにしか描かれない。endpoint がそのスコープの peer でない edge は全ビューから落ちるため、`edge-endpoint-not-at-scope`（warning）で報告する。実際に描画される配置（cross-service の domain→domain / 限定子付き entity 関連 / 宣言したブロックの子どうし（AT-W）など。全体は `drawsEdgeTarget` が決める）では発火しない。
 
 ## 受け入れ条件
 

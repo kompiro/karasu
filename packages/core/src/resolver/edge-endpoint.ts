@@ -79,12 +79,13 @@ export interface EdgeEndpointIndex {
   /** The ids of the children the block's own view draws: an entity is on the entity view instead. */
   drawnChildIds(container: KrsNode): KeySet;
   /**
-   * The first block declared at this exact path. Where an import puts one block
+   * The first block of this kind declared at this exact path: a top-level
+   * `database` may share its id with a `system`. Where an import puts one block
    * into several systems, each place has its own copy here, so that
-   * {@link pathOf} and {@link parentOf} of what this returns answer for `path`
+   * {@link pathOf} and {@link parentOf} of what this returns answer for the path
    * (TPL-4106).
    */
-  nodeAt(path: NodeIdPath): KrsNode | undefined;
+  nodeAt(at: DeclaredNodePath): KrsNode | undefined;
   /**
    * Whether a node is declared at this exact path *inside* a top-level
    * `system` — the ghost renderer's pool, expressed as the set it actually is.
@@ -115,11 +116,13 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
   const parentOf = new Map<KrsNode, KrsNode>();
   const pathOf = new Map<KrsNode, NodeIdPath>();
   const nodeAt = new Map<string, KrsNode>();
+  const kindAndKey = (kind: string, key: string) => `${kind} ${key}`;
   const place = (node: KrsNode, path: NodeIdPath): { key: string; here: KrsNode } => {
     const key = nodePathIdentityKey(path);
     const here = pathOf.has(node) ? { ...node } : node;
     pathOf.set(here, path);
-    if (!nodeAt.has(key)) nodeAt.set(key, here);
+    const slot = kindAndKey(node.kind, key);
+    if (!nodeAt.has(slot)) nodeAt.set(slot, here);
     return { key, here };
   };
   /**
@@ -161,7 +164,7 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
   // reason ADR-2075 gave for reading the wrap set rather than re-deriving it.
   const orphanDomainKeys = file.domains.map((n) => nodePathIdentityKey([n.id]));
   const unassignedChildren = synthesizeUnassignedSystem(file)?.children ?? [];
-  const kindAndId = (node: KrsNode) => `${node.kind} ${node.id}`;
+  const kindAndId = (node: KrsNode) => kindAndKey(node.kind, node.id);
   const framedOrphans = new Set(unassignedChildren.map(kindAndId));
   // A top-level `client` may share its id with a block of the wrap.
   const isFramedOrphan = (node: KrsNode) =>
@@ -216,7 +219,7 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
     pathOf: (node) => pathOf.get(node) ?? [node.id],
     peers,
     drawnChildIds,
-    nodeAt: (path) => nodeAt.get(keyOf(path)),
+    nodeAt: ({ kind, path }) => nodeAt.get(kindAndKey(kind, keyOf(path))),
     isInsideSystem: (path) => insideSystem.has(keyOf(path)),
     parentOf: (node) => parentOf.get(node),
     ownerOf: ({ path }) => {
