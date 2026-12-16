@@ -716,7 +716,8 @@ function generate(next: () => number, topInSystem = false): { files: Files; stat
   return { files, statements };
 }
 
-describe("three imports in every order, generated (TPL-4048)", () => {
+// Takes about 4.7 s in CI, too close to the default of 5 s (#4128).
+describe("three imports in every order, generated (TPL-4048)", { timeout: 30_000 }, () => {
   it.each([
     ["an entry of its own", OWN],
     ["an entry that names the services", `\nsystem S {\n  service Api {}\n}\nservice Top {}\n`],
