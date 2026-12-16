@@ -12,7 +12,7 @@ type: product
 - **対象ファイル**:
   - `packages/core/src/renderer/svg-renderer.ts`（`sanitizeId`）
   - `packages/core/src/renderer/anchor-owner.ts`（1 つのアンカーを持つノードの決定）
-  - `packages/app/src/hooks/history-hash.ts`（`parseHash`・`isSameHash`・`resolveAnchorPath`）、`packages/app/src/hooks/useHistoryNavigation.ts`
+  - `packages/app/src/hooks/history-hash.ts`（`buildHash`・`parseHash`・`isSameHash`）、`packages/app/src/hooks/useHistoryNavigation.ts`
   - `packages/app/src/render/share-page.ts`（`/s` からアプリへのアンカーの受け渡し）
 
 > `sanitizeId` は ASCII の英数字と `-` `_` 以外をすべて `_` に置き換えていたので、`編集` と `公開` がどちらも `#krs-system-__` になり、静的 SVG では `公開` のカードが `編集` の中身を開いた。アプリでは、日本語の id のノードに入って再読み込みすると最上位に戻った。すべての言語の文字と数字を残し、ブラウザがエンコードした形も読む。ASCII だけの id のリンクは変わらない。
@@ -37,6 +37,10 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/anchor-non-ascii.test.ts` › buildDrillDownSvg: non-ASCII ids of one length (#4138) › never links a card to the level of an id that differs only in symbols ／ buildAllViewsSvg: … › never links a card to the level of an id that differs only in symbols
 
+- [x] AT-J: 記号だけが違う id のノードがあっても、entity ビューは自分の `#krs-entity-…` を失わない。戻るボタンは自分の親のレベルへ向く
+
+  > ✅ Automated — `packages/core/src/renderer/anchor-non-ascii.test.ts` › buildDrillDownSvg: non-ASCII ids of one length (#4138) › keeps the entity view of a domain whose anchor %s would share ／ … › points the back button of an entity view at a level of its own path ／ buildAllViewsSvg: 同じ 2 件
+
 ### AC-2: ASCII だけの id のリンクは変わらない
 
 - [x] AT-I: ASCII の id のアンカーが、公開済みのリンクと同じ文字列になる（`order/svc` は `order_svc`、`Edit a draft` は `Edit_a_draft` など）。ASCII の 128 文字すべてで、置き換わるかどうかが今までと同じ
@@ -57,9 +61,9 @@ type: product
 
   > ✅ Automated — `packages/app/src/render/share-page.test.ts` › buildSharePage › bounces #%s to the SPA with its anchor
 
-- [x] AT-H: 置き換わる文字を含む id（`order/svc`）のリンクは、その形になる id が 1 つだけならその要素を開き、2 つ以上あれば最上位を開く。以前の形のリンク（`#krs-system-__`）と、壊れたエンコードも、例外を出さずに最上位を開く
+- [x] AT-H: 以前の形のリンク（`#krs-system-__`）と、記号が置き換わったリンク（`#krs-system-受注_発注`）は、別のノードを開かずに最上位を開く。壊れたエンコードでも例外を出さない
 
-  > ✅ Automated — `packages/app/src/hooks/useHistoryNavigation.test.ts` › resolveAnchorPath (#4138) › resolves %s to %j ／ a hash with a non-ASCII id (#4138) › keeps a % that starts no valid sequence instead of throwing
+  > ✅ Automated — `packages/app/src/hooks/useHistoryNavigation.test.ts` › a drill into a non-ASCII id (#4138) › %s opens the root ／ a hash with a non-ASCII id (#4138) › keeps a % that starts no valid sequence instead of throwing
 
 ## 手動確認
 

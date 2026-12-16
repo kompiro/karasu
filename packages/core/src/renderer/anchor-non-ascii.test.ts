@@ -127,6 +127,43 @@ system Shop {
     expect(levelBody(svg, "krs-system-受注_発注")).toContain('data-node-id="First"');
     expect(levelBody(svg, "krs-entity-受注_発注")).toContain('data-node-id="A"');
   });
+
+  // Each view has its own anchors, so a node that has no entity view leaves
+  // `#krs-entity-…` to the one that has it; `a_b` is a published ASCII link.
+  it.each([
+    [
+      "a service",
+      `service "a/b" { domain D { usecase U {} } } service W { domain a_b { entity E {} } }`,
+    ],
+    ["a domain without entities", `service W { domain "a/b" {} domain "a.b" { entity E {} } }`],
+    [
+      "a domain with usecases only",
+      `service W { domain "a/b" { usecase U {} } domain a_b { entity E {} } }`,
+    ],
+  ])("keeps the entity view of a domain whose anchor %s would share", (_by, body) => {
+    const { svg } = build(`system S { ${body} }`);
+    expect(levelBody(svg, "krs-entity-a_b")).toContain('data-node-id="E"');
+  });
+
+  it("points the back button of an entity view at a level of its own path", () => {
+    const { svg } = build(`
+system S {
+  service W {
+    domain "a/b" { usecase U {} entity E {} }
+    domain "c" { domain "a.b" { usecase V {} entity F {} } }
+    domain "x/y" { usecase X {} }
+    domain "x.y" { usecase Y {} entity G {} }
+  }
+}
+`);
+    const back = (anchor: string) =>
+      /<a href="#([^"]+)" tabindex="0"><g class="krs-back-button"/.exec(
+        levelBody(svg, anchor),
+      )?.[1];
+    expect(back("krs-entity-a_b")).toBe("krs-system-a_b");
+    // `x.y` has no level of its own: `#krs-system-x_y` shows `x/y`.
+    expect(back("krs-entity-x_y")).toBe("krs-system-W");
+  });
 });
 
 it("opens each team's own level in the org view (#4138)", () => {

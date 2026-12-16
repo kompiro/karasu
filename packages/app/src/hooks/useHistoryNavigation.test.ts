@@ -1,13 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
-import {
-  buildHash,
-  isSameHash,
-  parseHash,
-  resolveAnchorPath,
-  shareTargetToHash,
-} from "./history-hash.js";
+import { buildHash, isSameHash, parseHash, shareTargetToHash } from "./history-hash.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
 import { anchorId } from "@karasu-tools/core";
 import { useReducer } from "react";
@@ -418,47 +412,23 @@ describe("a hash with a non-ASCII id (#4138)", () => {
     }
   });
 
-  it("round-trips a highlight that contains a literal %", () => {
-    const hash = buildHash("system", [], { highlight: "100%41" });
-    expect(parseHash(hash)?.highlightNodeId).toBe("100%41");
-  });
+  it.each(["100%41", "50%", "支払い?", "x?file=/p/other.krs"])(
+    "round-trips the highlight %j next to a file",
+    (highlight) => {
+      const hash = buildHash("system", [], { highlight, file: "/index.krs" });
+      for (const read of [hash, new URL(hash, "https://karasu.example/").hash]) {
+        expect(parseHash(read)).toMatchObject({
+          highlightNodeId: highlight,
+          filePath: "/index.krs",
+        });
+      }
+    },
+  );
 
   it("isSameHash compares what the two hashes name", () => {
     expect(isSameHash(encodeURI("#krs-system-編集"), "#krs-system-編集")).toBe(true);
     expect(isSameHash("#krs-system-%e7%b7%a8", "#krs-system-%E7%B7%A8")).toBe(true);
     expect(isSameHash(encodeURI("#krs-system-編集"), "#krs-system-公開")).toBe(false);
-  });
-});
-
-describe("resolveAnchorPath (#4138)", () => {
-  const index = new Map([
-    ["編集", ["Web", "編集"]],
-    ["公開", ["Web", "公開"]],
-    ["order/svc", ["order/svc"]],
-    ["Order Desk", ["Web", "Order Desk"]],
-    ["Order_Desk", ["Web", "Order_Desk"]],
-    ["a/b", ["a/b"]],
-    ["a.b", ["a.b"]],
-  ]);
-
-  it.each([
-    ["編集", ["Web", "編集"]],
-    ["公開", ["Web", "公開"]],
-    // The sanitized form of one id.
-    ["order_svc", ["order/svc"]],
-    // An id written as it is wins over another id's sanitized form.
-    ["Order_Desk", ["Web", "Order_Desk"]],
-    // Two ids have this form: the root rather than a guess.
-    ["a_b", []],
-    // The form `編集` had before #4138, and an id the model does not have.
-    ["__", []],
-    ["Missing", []],
-  ])("resolves %s to %j", (segment, path) => {
-    expect(resolveAnchorPath(index, segment)).toEqual(path);
-  });
-
-  it("resolves to the root without an index", () => {
-    expect(resolveAnchorPath(undefined, "編集")).toEqual([]);
   });
 });
 
@@ -970,6 +940,18 @@ describe("useHistoryNavigation", () => {
       });
       expect(pushState).toHaveBeenCalledTimes(1);
       pushState.mockRestore();
+    });
+
+    // The form `編集` had before #4138 names no node, and neither does the form
+    // of an id with a symbol, so neither link opens a node it was not made for.
+    it.each(["#krs-system-__", "#krs-system-受注_発注"])("%s opens the root", async (hash) => {
+      history.replaceState(null, "", hash);
+      const index = new Map([...INDEX, ["受注・発注", ["Web", "受注・発注"]]]);
+      const { result } = renderWithReducer(true, index);
+      await act(async () => {
+        result.current.dispatch(seed);
+      });
+      expect(result.current.state.viewPath).toEqual([]);
     });
 
     it("is restored on Back and Forward", async () => {

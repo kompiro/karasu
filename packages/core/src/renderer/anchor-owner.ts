@@ -2,14 +2,17 @@ import { nodePathRefId } from "../parser/node-path.js";
 import { withoutUnassignedSegment } from "../view/unassigned-system.js";
 import { sanitizeId } from "./svg-renderer.js";
 
-/** Whether the node at `path` is the one its anchor names in this bundle. */
+/**
+ * Whether the level of the node at `path` is the one its anchor opens. Asked
+ * only for a node that has a level in the view: the first to ask for an anchor
+ * keeps it, so asking for a node without one would leave the anchor unused.
+ */
 export type OwnsAnchor = (path: readonly string[]) => boolean;
 
 /**
  * Two ids that differ only in characters `sanitizeId` replaces (`a/b`, `a.b`)
- * share one anchor, and a fragment opens one level. The first such id the walk
- * asks about keeps the anchor, so a card never opens the other one's level
- * (#4138).
+ * share one anchor, and a fragment opens one level. The first such id to ask
+ * keeps the anchor, so a card never opens the other one's level (#4138).
  */
 function firstIdPerAnchor(): (id: string) => boolean {
   const owners = new Map<string, string>();
@@ -21,6 +24,14 @@ function firstIdPerAnchor(): (id: string) => boolean {
   };
 }
 
+/** The anchor owners of one static bundle: one namespace per anchor view. */
+export interface SystemAnchorOwners {
+  /** `#krs-system-<id>` */
+  system: OwnsAnchor;
+  /** `#krs-entity-<id>` */
+  entity: OwnsAnchor;
+}
+
 /**
  * Decides which node a system-view anchor names, by the index the SPA resolves
  * `#krs-system-<id>` / `#krs-entity-<id>` through (`nodePathIndex`, TPL-1583),
@@ -29,11 +40,10 @@ function firstIdPerAnchor(): (id: string) => boolean {
  * An id the index does not cover (not one of its kinds) is owned by the first
  * path the walk reaches it at, which is the level the bundle used to show.
  */
-export function systemAnchorOwner(
+export function systemAnchorOwners(
   nodePathIndex: ReadonlyMap<string, readonly string[]>,
-): OwnsAnchor {
+): SystemAnchorOwners {
   const firstSeen = new Map<string, string>();
-  const keepsAnchor = firstIdPerAnchor();
   const ownsId = (id: string, path: readonly string[]): boolean => {
     const key = nodePathRefId(withoutUnassignedSegment(path));
     const winner = nodePathIndex.get(id);
@@ -42,13 +52,20 @@ export function systemAnchorOwner(
     if (seen === undefined) firstSeen.set(id, key);
     return (seen ?? key) === key;
   };
-  return (path) => {
-    const id = path[path.length - 1];
-    return ownsId(id, path) && keepsAnchor(id);
+  const ownerIn = (keepsAnchor: (id: string) => boolean): OwnsAnchor => {
+    return (path) => {
+      const id = path[path.length - 1];
+      return ownsId(id, path) && keepsAnchor(id);
+    };
   };
+  return { system: ownerIn(firstIdPerAnchor()), entity: ownerIn(firstIdPerAnchor()) };
 }
 
-/** The org view's counterpart: a team keeps its anchor unless another id took it. */
+/**
+ * The org view's counterpart for ids that share an anchor. It tells ids apart,
+ * not teams: two organizations may each declare a team of one id, which the
+ * org drill-down does not tell apart either.
+ */
 export function orgAnchorOwner(): OwnsAnchor {
   const keepsAnchor = firstIdPerAnchor();
   return (path) => keepsAnchor(path[path.length - 1]);

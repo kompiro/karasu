@@ -1,4 +1,4 @@
-import { anchorId, sanitizeId } from "@karasu-tools/core";
+import { anchorId } from "@karasu-tools/core";
 import type { ShareTarget } from "@karasu-tools/core";
 import type { ActiveView } from "../state/app-reducer.js";
 
@@ -89,10 +89,10 @@ export function buildHash(
       throw new Error(`unhandled activeView: ${String(_exhaustive)}`);
     }
   }
-  // `%` starts an escape that `parseHash` reads back, so a literal one is escaped.
-  const withHighlight = highlightNodeId
-    ? `${base}:${highlightNodeId.replaceAll("%", "%25")}`
-    : base;
+  // `parseHash` decodes a highlight and ends it at `?`, so an id that holds either
+  // character is written escaped.
+  const highlight = highlightNodeId?.replace(/[%?]/g, encodeURIComponent);
+  const withHighlight = highlight ? `${base}:${highlight}` : base;
   return filePath ? `${withHighlight}?file=${encodeURIComponent(filePath)}` : withHighlight;
 }
 
@@ -131,24 +131,6 @@ function decodeFragment(fragment: string): string {
 /** Whether two hashes name the same place, whichever of them the browser encoded. */
 export function isSameHash(a: string, b: string): boolean {
   return decodeFragment(a) === decodeFragment(b);
-}
-
-/**
- * The view path the `<id>` segment of an anchor names in `index`, or `[]` (the
- * view's root) when it names none. The id written as it is wins; otherwise the
- * segment is the sanitized form of an id (`order/svc` as `order_svc`), which is
- * followed only when a single id has that form, so a link never opens a node it
- * was not made for (docs/spec/permalink.md).
- */
-export function resolveAnchorPath(
-  index: ReadonlyMap<string, string[]> | undefined,
-  segment: string,
-): string[] {
-  if (index === undefined) return [];
-  const exact = index.get(segment);
-  if (exact !== undefined) return exact;
-  const matches = [...index].filter(([id]) => sanitizeId(id) === segment);
-  return matches.length === 1 ? matches[0][1] : [];
 }
 
 /**

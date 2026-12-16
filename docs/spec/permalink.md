@@ -51,9 +51,8 @@ fragment you copy from a rendered SVG resolves in the app, and vice versa.
   - Ids that differ only in the replaced characters (`a/b` and `a.b`) share one
     anchor, which opens one level. The static bundle gives it to the first of
     them in walk order and draws the other's card without a link. The SPA opens
-    the element whose `id` is written exactly as the anchor has it, or else the
-    only element whose `id` has that form; when several have it, it opens the
-    view's top level.
+    the element whose `id` is written exactly as the anchor has it, so an anchor
+    in which a character was replaced opens the view's top level there.
 - **`:<highlight>`** _(SPA only)_ — an optional `id` to focus-highlight on
   arrival. The static SVG has no highlight channel (CSS `:target` selects one
   element only), so this suffix is dropped there.
