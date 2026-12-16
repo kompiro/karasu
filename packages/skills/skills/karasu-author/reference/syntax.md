@@ -206,7 +206,8 @@ relation's label and its `->` / `-->` kind, and carries the system-assigned
 stays owned by `[sync]` / `[async]`.
 
 **The recorded side.** A `table` leaf may declare edges of its own
-(`table orders { orders -> customers }`), and `translate --from db` writes one
+(`table orders { orders -> customers }`), or the `database` block may declare the
+same edge directly, and `translate --from db` writes one
 edge **per distinct source-target pair** it finds, inside the emitted
 `database` block: a declared `REFERENCES` / `FOREIGN KEY` becomes an untagged
 edge, a Soft FK (a `<stem>_id` / `<stem>_code` column naming another table)
@@ -1022,15 +1023,34 @@ Write `peers(C)` for the nodes standing beside a block `C`:
 
 - inside a `system` block — that block's own children (plus top-level
   `domain`s, which the root view splices in beside them);
-- inside a `service` / `domain` / `entity` block — that block and its siblings.
+- inside any other block — that block and its siblings.
 
 Then:
 
+- a **source** is always one id, never a path: `"Shop.Api" -> Web` is reported,
+  because a quoted source names a block only when that is the block's own id;
 - a **bare** endpoint must be in `peers(C)`;
 - a **qualified** endpoint must spell the whole path from a top-level
   `system` down to the target, and the edge must be declared in a `system`
   block, in a block directly inside one, or in a top-level block other than a
   `client`. A whole path to a node in `peers(C)` is that peer, at any depth.
+
+A block also draws, on its own view, an edge it declares **between two of its own
+children**: two `table`s of a `database`, two queues of a `queue`, two buckets of
+a `storage`, two `resource`s of a `usecase`. The target is the bare id or the
+whole path, as above. An `entity` is not on its domain's view, so a relation
+belongs in the `entity` block. A `service` or `domain` block must be the source
+of its edges, so there the edge goes on the child it starts at.
+
+```krs
+system Shop {
+  database DB {
+    table orders {}
+    table lines {}
+    lines -> orders "belongs to"   // ✓ drawn on the view of DB
+  }
+}
+```
 
 Two kinds of edge reach further than `peers(C)`, within one `system`:
 
@@ -1108,7 +1128,8 @@ hint names a change that gets the edge drawn:
   not stand beside the edge is the same case; for another domain's entity the
   spelling is `DomainId.EntityId`.
 - **Declare it on another block.** Either on the block it starts at, as in the
-  example above, or on an enclosing one: a `domain` → `service` edge, or a
+  example above, with the target spelled so that it is drawn from there, or on an
+  enclosing one: a `domain` → `service` edge, or a
   `domain` edge into another system, is drawn once the enclosing `service`
   declares it.
 - **Connect other blocks**, when no view draws both ends at all. An `entity` →
