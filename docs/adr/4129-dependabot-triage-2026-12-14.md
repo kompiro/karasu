@@ -1,30 +1,81 @@
-# Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint だけ差し替え PR で入れる
+---
+id: ADR-4129
+title: Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint だけ差し替え PR で入れ、要らなくなった override の tar@7 を消す
+status: accepted
+date: 2026-12-16
+topic: build
+related_to:
+  - ADR-4005
+  - ADR-3977
+  - ADR-3965
+  - ADR-3915
+  - ADR-2474
+  - ADR-784
+scope:
+  packages: [app, cli, docs-site, vscode-e2e]
+  concerns: [ci, dependencies, security]
+---
 
-- **日付**: 2026-12-15
-- **ステータス**: 検討中
+# ADR-4129: Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint だけ差し替え PR で入れ、要らなくなった override の tar@7 を消す
+
+- **日付**: 2026-12-16
+- **ステータス**: 決定済み
 - **関連**:
+  - Design Doc PR: [#4129](https://github.com/kompiro/karasu/pull/4129)（本 ADR に昇格し削除）
   - 対象 Dependabot PR: [#4110](https://github.com/kompiro/karasu/pull/4110) 〜 [#4125](https://github.com/kompiro/karasu/pull/4125)（16 件）
-  - 前回トリアージ: [ADR-4005](../adr/4005-dependabot-triage-2026-12-07.md)、[ADR-3965](../adr/3965-dependabot-triage-2026-11-30.md)（マージの条件、rebase で版が動いたときの扱い、`oxlint` を差し替え PR にした前例）
-  - 判定語彙: [ADR-2474](../adr/2474-dependabot-replacement-pr-vocabulary.md)
-  - cooldown 7 日: [ADR-784](../adr/784-update-dependencies-20260421.md)
-  - 途中で見つけたテストの問題: [#4128](https://github.com/kompiro/karasu/issues/4128)
+  - `oxlint` の差し替え PR: [#4136](https://github.com/kompiro/karasu/pull/4136)
+  - override の `tar@7` を消す PR: [#4137](https://github.com/kompiro/karasu/pull/4137)
+  - 前回トリアージ: [ADR-4005](./4005-dependabot-triage-2026-12-07.md)、[ADR-3965](./3965-dependabot-triage-2026-11-30.md)（マージの条件、rebase で版が動いたときの扱い、`oxlint` を差し替え PR にした前例）
+  - `tar@7` を足した判断: [ADR-3977](./3977-dependabot-security-2026-12-03.md)
+  - 判定語彙: [ADR-2474](./2474-dependabot-replacement-pr-vocabulary.md)
+  - cooldown 7 日: [ADR-784](./784-update-dependencies-20260421.md)
+  - 途中で見つけたテストの問題: [#4128](https://github.com/kompiro/karasu/issues/4128)、[#4145](https://github.com/kompiro/karasu/issues/4145)
 
-## 背景・課題
+## 決定
+
+1. **16 件をすべて採用する。** 15 件は bot PR のままマージし、#4122（`oxlint`）は close して差し替え PR #4136 で入れる。
+   `@dependabot ignore` はどれにも設定しない
+2. **bot PR より先に #4128 を直す。** 生成テストが 5 秒の上限に近く、どの PR の `Check` も落としうるので、明示の timeout を付ける（#4132）
+3. **16 件の後に、override の `tar@7: ^8.0.2` を消す**（#4137）。#4117 で `vscode-extension-tester` が `tar` を `^8.0.4` で
+   求めるようになり、このキーに当たる依存が無くなった
+
+kompiro は 2026-12-16 に 3 つともこの形で承認した。
+
+| PR | 依存 | from → to | 種別 | 対象 | リスク | 判断 | 反映 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| #4110 | `actions/setup-node` | 7.1.0 → 7.2.0 | minor | workflow 25 本 | low | 採用 | そのままマージ |
+| #4111 | radix group（4 component） | patch 3 つ分 | patch | app（runtime） | low | 採用 | rebase 後にマージ |
+| #4112 | `knip` | 6.50.0 → **6.55.0** | minor | root（dev） | low | 採用 | rebase 後にマージ（6.53.0 から繰り上がり） |
+| #4113 | `tailwind-merge` | 3.7.1 → 3.7.3 | patch | app（runtime） | low | 採用 | rebase 後にマージ |
+| #4114 | `fflate` | 0.8.3 → 0.8.4 | patch | app（runtime） | low | 採用 | rebase 後にマージ |
+| #4115 | `@playwright/test` | 1.65.1 → 1.65.2 | patch | root・e2e（dev） | low | 採用 | rebase 後にマージ |
+| #4116 | `astro` | 7.4.13 → 7.4.14 | patch | docs-site（dev） | low | 採用 | rebase 後にマージ |
+| #4117 | `vscode-extension-tester` | 8.30.0 → 8.31.0 | minor | vscode-e2e（dev） | low | 採用 | rebase 後にマージ |
+| #4118 | `@vitejs/plugin-react` | 6.3.0 → 6.3.1 | patch | app（dev） | low | 採用 | rebase 後にマージ |
+| #4119 | `lefthook` | 2.2.4 → 2.3.2 | minor | root（dev） | low | 採用 | rebase 後にマージ |
+| #4120 | `@testing-library/user-event` | 14.6.13 → 14.6.14 | patch | app（dev） | low | 採用 | rebase 後にマージ |
+| #4121 | `dompurify` | 3.5.0 → 3.5.1 | patch | app（runtime） | low | 採用 | rebase 後にマージ |
+| #4122 | `oxlint` | 1.96.0 → 1.97.0 | minor | root（dev） | low | 採用 | close し、#4136 で差し替え |
+| #4123 | `@babel/parser` | 8.1.3 → **8.1.6** | patch | root（dev） | low | 採用 | rebase 後にマージ（8.1.5 から繰り上がり） |
+| #4124 | `oxfmt` | 0.81.0 → 0.82.0 | minor | root（dev） | low | 採用 | rebase 後にマージ |
+| #4125 | `lucide-react` | 1.84.0 → 1.88.0 | minor | app（runtime） | low | 採用 | そのままマージ |
+
+## 背景
 
 2026-12-14（月）に週次の Dependabot PR が 16 件起票された（npm 15 件、GitHub Actions 1 件）。security update の起票は無く、
-open な security alert も 0 件である。
+open な security alert も 0 件だった。
 
-14 件は CI が green で、次の 2 件は required check の `Check` が落ちている。
+14 件は CI が green で、次の 2 件は required check の `Check` が落ちていた。
 
 | PR               | 落ちた step | 原因                                                                                                    |
 | ---------------- | ----------- | ------------------------------------------------------------------------------------------------------- |
 | #4122 `oxlint`   | Lint        | 新しい版が、karasu のテストに前からあった未使用変数を見つけた。bump を入れるにはコードの修正が要る      |
 | #4119 `lefthook` | Test        | bump とは無関係。`import-arrival.test.ts` の生成テストが 5 秒の上限を超えた（6.2 秒）。#4128 に起こした |
 
-起票時の base は `b00aef3f6` で、いまの `origin/main`（`09cf1ee68`）より古い。その間に main の `pnpm-lock.yaml`・
-`pnpm-workspace.yaml`・`package.json` は動いていない。
+起票時の base は `b00aef3f6` で、トリアージの時点の `origin/main`（`09cf1ee68`）より古かった。その間に main の `pnpm-lock.yaml`・
+`pnpm-workspace.yaml`・`package.json` は動いていなかった。
 
-## リスク分析の方法
+### リスク分析の方法
 
 bump 種別を問わず、16 件すべてを見た。npm の 15 件は次の手順による。
 
@@ -51,28 +102,9 @@ bump 種別を問わず、16 件すべてを見た。npm の 15 件は次の手�
   前の版も provenance が無く、publisher も同じ
 - lock に無かったパッケージ名は `@radix-ui/utils` の 1 つだけ（下記）
 
-## 一覧
+## 理由（PR ごとの分析）
 
-| PR    | 依存                          | from → to         | 種別  | 対象              | CI            | リスク | 推奨                |
-| ----- | ----------------------------- | ----------------- | ----- | ----------------- | ------------- | ------ | ------------------- |
-| #4110 | `actions/setup-node`          | 7.1.0 → 7.2.0     | minor | workflow 25 本    | green         | low    | 採用                |
-| #4111 | radix group（4 component）    | patch 3 つ分      | patch | app（runtime）    | green         | low    | 採用                |
-| #4112 | `knip`                        | 6.50.0 → 6.53.0   | minor | root（dev）       | green         | low    | 採用                |
-| #4113 | `tailwind-merge`              | 3.7.1 → 3.7.3     | patch | app（runtime）    | green         | low    | 採用                |
-| #4114 | `fflate`                      | 0.8.3 → 0.8.4     | patch | app（runtime）    | green         | low    | 採用                |
-| #4115 | `@playwright/test`            | 1.65.1 → 1.65.2   | patch | root・e2e（dev）  | green         | low    | 採用                |
-| #4116 | `astro`                       | 7.4.13 → 7.4.14   | patch | docs-site（dev）  | green         | low    | 採用                |
-| #4117 | `vscode-extension-tester`     | 8.30.0 → 8.31.0   | minor | vscode-e2e（dev） | green         | low    | 採用                |
-| #4118 | `@vitejs/plugin-react`        | 6.3.0 → 6.3.1     | patch | app（dev）        | green         | low    | 採用                |
-| #4119 | `lefthook`                    | 2.2.4 → 2.3.2     | minor | root（dev）       | **Test で赤** | low    | 採用（赤は無関係）  |
-| #4120 | `@testing-library/user-event` | 14.6.13 → 14.6.14 | patch | app（dev）        | green         | low    | 採用                |
-| #4121 | `dompurify`                   | 3.5.0 → 3.5.1     | patch | app（runtime）    | green         | low    | 採用                |
-| #4122 | `oxlint`                      | 1.96.0 → 1.97.0   | minor | root（dev）       | **Lint で赤** | low    | 採用（差し替え PR） |
-| #4123 | `@babel/parser`               | 8.1.3 → 8.1.5     | patch | root（dev）       | green         | low    | 採用                |
-| #4124 | `oxfmt`                       | 0.81.0 → 0.82.0   | minor | root（dev）       | green         | low    | 採用                |
-| #4125 | `lucide-react`                | 1.84.0 → 1.88.0   | minor | app（runtime）    | green         | low    | 採用                |
-
-## PR ごとのリスク分析
+16 件すべてを low と判断した。以下は起票時の版についての分析で、rebase で入った版は「結果」に書く。
 
 ### #4122 `oxlint` 1.96.0 → 1.97.0（差し替え PR）
 
@@ -84,8 +116,8 @@ provenance（`oxc-project/oxc` の `release_apps.yml`）と 19 個の binding �
 最新の main に 1.97.0 を当てても、指摘はこの 1 件だけである。main の側でも直っていないので、rebase しても #4122 は green に
 ならない。
 
-**#4122 を close し、bump と未使用変数の削除を 1 本にした差し替え PR で入れる。** ADR-3965 の #3976 で kompiro が選んだ形と
-同じである。
+そのため #4122 を close し、bump と未使用変数の削除を 1 本にした差し替え PR #4136 で入れた。ADR-3965 の #3976 で kompiro が
+選んだ形と同じである。
 
 ### #4119 `lefthook` 2.2.4 → 2.3.2
 
@@ -189,12 +221,12 @@ provenance は前の版と同じ。非公開の fork から入った修正が 3 
 エンコード、`image.remotePatterns` の data URI）。docs-site は action も `remotePatterns` も使わない静的サイトで、影響は小さい。
 
 lock では `sharp` 0.35.6、`shiki` 4.6.1、`undici` 8.14.1、`tinyexec` 1.5.1 などが動く。docs-site の `vite` が 8.3.8 から app と同じ
-8.4.1 に移り、lock の `vite` は 1 版になる。`sharp` は override の floor `^0.35.5`、`undici` は `^8.12.2` の内側。
+8.4.1 に移り、lock の `vite` は 1 版になる（マージした版では 8.4.2 になり、app の 8.4.1 と 2 版が残った。「結果」を参照）。`sharp` は override の floor `^0.35.5`、`undici` は `^8.12.2` の内側。
 
 CI は docs-site をビルドしないので、#4116 の head で手元でビルドした。81 ページを出力して成功し、WARN は前回と同じ 2 件
 （`i18n` collection が空、404 の entry が無い）。
 
-### #4112 `knip` 6.50.0 → 6.53.0
+### #4112 `knip` 6.50.0 → 6.53.0（マージしたのは 6.55.0）
 
 publisher は前の版と同じ webpro。plugin の追加と誤検出の修正が中心。`globster` 1.0.1・`unbash` 6.0.6 は同じ作者、
 `oxc-parser` 0.161.0・`oxc-resolver` 11.25.0 は trusted publishing。最新の main に #4112 の lock を当てて `pnpm run knip` を実行し、
@@ -220,55 +252,75 @@ provenance は前の版と同じ。差分は、同梱の `cross-spawn` を 7.1.0
 - **#4118 `@vitejs/plugin-react`**: `server.fs.strict: 'extended'` のときだけの修正で、karasu は使っていない。maintainers に
   sapphi-red（Vite のコアメンバー）が加わった。publish は引き続き trusted publishing
 - **#4120 `@testing-library/user-event`**: `month`・`week` の input の暗黙の submit の修正。karasu にこの型の input は無い
-- **#4123 `@babel/parser`**: `@babel/types` など 4 パッケージが揃って上がる。`repository` は URL の書き方だけが変わった
+- **#4123 `@babel/parser`**（マージしたのは 8.1.6）: `@babel/types` など 4 パッケージが揃って上がる。`repository` は URL の書き方だけが変わった
 
-## 現時点の方針
+## 結果
 
-**16 件すべてを採用する。** 15 件は bot PR のままマージし、#4122（`oxlint`）は close して差し替え PR で入れる。
-`@dependabot ignore` はどれにも設定しない。
-
-### 先に #4128 を直す
-
-生成テストの所要時間は、最新の main で 4.7 秒、今回の bot PR で 3.3〜4.6 秒で、上限の 5 秒に近い。1 本ずつ rebase してマージするので
-`Check` は 15 回以上走り、そのどれもが同じ理由で落ちうる。テストに明示の timeout を付ける小さな PR を先に入れる。
-
-### マージの手順
-
-ADR-4005 と同じ条件で 1 本ずつマージする。
+ADR-4005 と同じ条件で、15 本の bot PR を 1 本ずつマージした。
 
 - **マージの条件**: PR の merge-base と、その時点の `origin/main` とで、`pnpm-lock.yaml`・`pnpm-workspace.yaml`・ルートと
-  `packages/*` の `package.json` が同一であること。違えば `@dependabot rebase` を頼み、新しい head の CI を待つ。#4110 は
-  `.github/workflows/` で同じ条件を見る
-- **版の照合**: 新しい head が足す版が、本 Design Doc で分析した版であること。外側の版があれば同じ手順で分析し直す。low なら
-  続け、low でない版か新しいパッケージ名が出たら止めて kompiro に確認する
-- head は `--match-head-commit` で固定し、required check が green で mergeStateStatus が `CLEAN` であることを前提にする
-- **事後の照合**: マージでできた main の commit の `pnpm-lock.yaml` が、PR の head の lock と同一であることを確かめる
+  `packages/*` の `package.json` が同一であること。#4110 は `.github/workflows/` で同じ条件を見た
+- **版の照合**: 新しい head が足す版が、分析した版であること。外側の版があれば止めて分析し直した
+- head は `--match-head-commit` で固定し、required check が green で mergeStateStatus が `CLEAN` であることを前提にした
+- **事後の照合**: マージでできた main の commit の lock が、PR の head の lock と同一であること。15 本すべてで同一だった
 
-rebase は、その時点で cooldown を抜けている最新の版で解決し直す。待つほど分析の外の版が入るので、**次の版が早く cooldown を抜ける
-PR から順に入れる**。
+マージの順序は #4110・#4125・#4117・#4123・#4112・#4116・#4118・#4120・#4115・#4121・#4114・#4113・#4111・#4119・#4124 で、
+2026-12-16 の 12:59 から 20:29 UTC までかかった。次の版が早く cooldown を抜ける PR から入れるという Design Doc の順序から、
+#4116 と #4118 が #4120 より先になった点がずれている。Dependabot が rebase を済ませた PR から取ったためである（下記）。
 
-1. #4110（lock を動かさない）
-2. #4125（lock を動かす最初の 1 本にして、rebase なしで入れる。`lucide-react` 1.89.0 は既に cooldown を抜けていて、rebase すると
-   入る）
-3. #4117 → #4123 → #4112 → #4120 → #4116 → #4115（下の表）
-4. #4121・#4114・#4113・#4118・#4111（12-15 の時点で、直接の bump に次の版が無い）
-5. #4119・#4124・`oxlint` の差し替え PR（次の版が抜けるのは 12-21。まだ先なので、4 と前後してよい）
+トリアージの時点の main（`09cf1ee68`）と 15 本を入れた後の main（`72b2ac91e`）の lock を比べると、増えた 189 版はすべて分析済みで、
+新しいパッケージ名は `@radix-ui/utils` だけだった。同じ main で `pnpm install --frozen-lockfile` が通り、docs-site のビルドも
+81 ページを出力して成功した（WARN はトリアージ時と同じ 2 件）。
 
-| PR    | 次の版（cooldown を抜ける時刻、UTC）                                                                                                                                          |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #4117 | `minimatch` 11.0.12（12-15 18:07）、`glob` 15.0.3（12-15 18:25）、`tar` 8.1.6（12-16 15:46）、`js-yaml` 5.6.0（12-16 16:32）、`vscode-extension-tester` 8.32.0（12-17 11:21） |
-| #4123 | `@babel/parser` 8.1.6（12-15 18:45）                                                                                                                                          |
-| #4112 | `knip` 6.54.0（12-15 21:17）、6.55.0（12-16 14:42）                                                                                                                           |
-| #4120 | `@testing-library/user-event` 14.6.15（12-17 09:42）                                                                                                                          |
-| #4116 | `astro` 7.5.0（12-17 11:50）                                                                                                                                                  |
-| #4115 | `@playwright/test` 1.66.0（12-17 19:55）                                                                                                                                      |
+### rebase で入った版
 
-前回は 14 本に約 25 時間かかったので、この順でも表の版のいくつかは入る見込みである。入った版は「版の照合」で分析し直す。
+4 本で、分析した版の外の版が入った。どれもトリアージと同じ手順で分析し直し、low だった。publisher と `repository` は前の版と同じで、
+lifecycle script の追加、新しいパッケージ名、advisory の該当は無い。どれも公開から 7 日以上たっていた。
 
-すべて入れた後の main で `pnpm install --frozen-lockfile` と docs-site のビルドを通す。
+| PR | 版 | 経路 | 公開（UTC） | 分析の結論 |
+| --- | --- | --- | --- | --- |
+| #4117 | `glob` 15.0.3、`minimatch` 11.0.12 | `vscode-extension-tester` の下 | 12-08 | どちらも trusted publishing のまま |
+| #4117 | `yargs` 18.2.0 → 18.2.1 | vscode-e2e | 12-08 | trusted publishing（`release-please.yml`）のまま。変更は `extends` のパスの判定、`--no-` の補完の修正、翻訳。maintainers から `oss-bot` が外れた |
+| #4123 | `@babel/parser`・`@babel/types` 8.1.6 | root | 12-08 | trusted publishing（`release.yml`、tag `v8.1.6`）のまま |
+| #4112 | `knip` 6.55.0（直接の bump） | root | 12-09 | publisher は同じ webpro。#4112 の CI の knip は green |
+| #4112 | `get-tsconfig` 4.14.6 | `knip` の下 | 12-04 | trusted publishing のまま |
+| #4116 | `vite` 8.4.2 | docs-site | 12-08 | trusted publishing のまま。app の `vite` は 8.4.1 から動かない |
+| #4116 | `rolldown` 1.4.0 と 16 個の binding、`@rolldown/pluginutils` 1.1.2 | `vite` 8.4.2 の下（docs-site） | 12-02、12-09 | trusted publishing のまま。挙動の変更を含む minor なので、#4116 の head で docs-site をビルドし、81 ページ、WARN は同じ 2 件 |
 
-## 未解決の問い
+### Dependabot の rebase の動き
 
-1. **override の `tar@7: ^8.0.2` を消すか**: lock の `tar` の利用者は `vscode-extension-tester` だけで、8.31.0 は `tar` を
-   `^8.0.4` で求める。#4117 が入ると、`tar@7` のキーに当たる依存は無くなる。残しても害は無いが、16 件をすべて入れた後に小さな PR で消すことを
-   推奨する
+`@dependabot rebase` のコメントには、反応が付かないまま何も起きないことが何度もあった（#4120 では 4 回続いた）。一方で、
+マージで lock が conflict した PR は、頼まなくても数分で rebase されることが多かった。そこで途中から、rebase が済んだ PR を
+先に取り、しばらく待っても 1 本も済まないときだけ `rebase` と `recreate` を交互に頼む形に変えた。
+
+### マージを止めたテスト
+
+- **#4128**: `import-arrival.test.ts` の生成テストが、CI で 5 秒の上限を超えることがあった。#4132 で 30 秒の timeout を付けた
+- **#4145**: #4120・#4121・#4124 の Playwright が、`at-3883-fit-diagram-to-pane.spec.ts` の entity view のテストで落ちた。
+  bump ではなく、途中で main に入った #4103 の後から起きている app の不具合だった（手元の繰り返しで、#4103 の直前は 24 回中 0 回、
+  #4103 では 24 回中 4 回）。落ちたのがこのテストだけのときに限って再実行し、green になってからマージした
+
+### override の `tar@7`
+
+#4137 で `tar@7` のキーを消した。lock を作り直しても変わるのは `overrides` の行だけで、解決される版は動かない。ADR-3977 の
+`assumptions` はこのキーがあることを確かめていたので、同じ PR で外した。ADR-3977 の本文は変えていない。
+
+同じ時期に足したほかのキーも 1 つずつ外して試した。`glob@10`・`glob@13`・`minimatch@9`・`minimatch@10`・`css-what@7` は
+外すと解決が変わるので残す。`minimatch@11` は外しても何も変わらないが、同じ major の中の security の floor なので残す。
+
+## 却下した案
+
+### `tar@7` のキーを残す
+
+**却下**。残しても害は無いが、当たる依存が無いキーは、次に override を読む人に「まだ要る」と思わせる。
+
+### rebase で繰り上がった版を、分析した版に戻す差し替え PR で入れる
+
+**却下**。ADR-3915・ADR-3965・ADR-4005 と同じ理由。繰り上がった版はどれも cooldown を抜けており、分析し直した結果は low だった。
+
+## 対象外の観測
+
+- マージの途中で、`semver` 7.8.5 の alert #136（ReDoS、medium）が開いた。lock では `@vscode/test-electron` の下だけにあり、今回の
+  bump では動いていない。`/hane:security-alert` で扱う
+- `vscode-extension-tester` 8.31.0 に、Linux ARM で ARM 版の ChromeDriver を取る修正が入った。手元の devcontainer（aarch64）で
+  WebView の E2E が動くようになったかは試していない
