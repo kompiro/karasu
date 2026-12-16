@@ -2257,6 +2257,23 @@ When the same `system` id appears in more than one file (the importer's own file
 
 This is the canonical way to split a large `system` into several files. The App / CLI's notion of "the current file" naturally becomes the source of truth for top-level system metadata.
 
+Where a top-level definition named by its id goes, in an example: `orders.krs` has a top-level `service Orders` with a `domain Checkout`. `Shop` gets it, because the edge goes through `Shop.Orders`, and `Legacy` keeps its own:
+
+```krs
+import { Orders } from "./orders.krs"
+
+system Shop {
+  client Web {}
+  Web -> Shop.Orders.Checkout
+}
+
+system Legacy {
+  service Orders {
+    domain Cart {}
+  }
+}
+```
+
 ### S4. Same-id `deploy` / `organization` blocks merge
 
 Same rules as S3, applied to `deploy.nodes` (oci / k8s / vm / …) and `organization.teams` (and members). `realizes` / `owns` relations are unioned. `import "p.krs"` therefore brings `deploy` and `organization` content alongside `system` content — there is no separate import form for the physical / org views.

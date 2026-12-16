@@ -2120,6 +2120,23 @@ importer が吸収するもの:
 
 これが 1 つの大きな `system` を複数ファイルに分割する canonical な方法。App / CLI で「今開いているファイル」が自然と top-level system メタデータの source of truth になる。
 
+素の id で名指した定義の行き先の例。`orders.krs` は、トップレベルに `domain Checkout` を持つ `service Orders` を宣言している。エッジが `Shop.Orders` を通るので `Shop` に入り、`Legacy` は自分のものを保つ:
+
+```krs
+import { Orders } from "./orders.krs"
+
+system Shop {
+  client Web {}
+  Web -> Shop.Orders.Checkout
+}
+
+system Legacy {
+  service Orders {
+    domain Cart {}
+  }
+}
+```
+
 ### S4. 同名 deploy / organization ブロックの merge
 
 S3 と同じ規則を `deploy.nodes`（oci / k8s / vm / …）と `organization.teams`（および member）に適用する。`realizes` / `owns` の relation は union される。`import "p.krs"` は `system` だけでなく `deploy` / `organization` も同時に取り込む — 物理ビュー / 組織ビュー専用の別 import 形式は存在しない。
