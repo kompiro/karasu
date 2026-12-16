@@ -416,19 +416,33 @@ export class BlockOwnership {
     return position < 0 ? undefined : position;
   }
 
-  /** The same for very many nodes, among the children `parent` has now. */
+  /** The same for very many nodes, among the children `parent` has now, read once. */
   childFinder(parent: KrsNode): (child: KrsNode) => number | undefined {
-    const byKind = new Map<string, number>();
-    const byId = new Map<string, number>();
-    const kindAndId = (child: KrsNode) => `${child.kind} ${child.id}`;
-    parent.children.forEach((child, i) => {
-      if (!byKind.has(kindAndId(child))) byKind.set(kindAndId(child), i);
-      if (!byId.has(child.id)) byId.set(child.id, i);
+    const own = new Map<Twin, number>();
+    // The first position of each id, and of each kind at it. `next` is the first
+    // one outside the block that declares the one at `at` twice.
+    const found = new Map<string, { at: number; siblings?: Twins; next?: number }>();
+    const keysOf = (child: KrsNode) => [`${child.kind} ${child.id}`, child.id];
+    parent.children.forEach((child, at) => {
+      const twin = this.twins.get(child);
+      if (twin) own.set(twin, at);
+      for (const key of keysOf(child)) {
+        const first = found.get(key);
+        if (!first) found.set(key, { at, siblings: twin?.siblings });
+        else if (first.siblings !== twin?.siblings) first.next ??= at;
+      }
     });
-    return (child) =>
-      this.twins.has(child)
-        ? this.positionFor(parent.children, child)
-        : (byKind.get(kindAndId(child)) ?? byId.get(child.id));
+    return (child) => {
+      const twin = this.twins.get(child);
+      const itself = twin && own.get(twin);
+      if (itself !== undefined) return itself;
+      for (const key of keysOf(child)) {
+        const first = found.get(key);
+        const position = twin && first?.siblings === twin.siblings ? first.next : first?.at;
+        if (position !== undefined) return position;
+      }
+      return undefined;
+    };
   }
 
   /**
