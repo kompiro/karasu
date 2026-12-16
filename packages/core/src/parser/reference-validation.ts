@@ -507,10 +507,11 @@ interface MembershipResult<T> {
  * neither file can see, so a per-file build reports nothing and the union
  * that used to follow it silently kept whichever file arrived first
  * (TPL-2221). The Parser calls this with the file it just parsed, the
- * ImportResolver with the merged model.
+ * ImportResolver with the merged model and its own `declarationKey`.
  */
 export function buildNodePathIndex(
   file: KrsFile,
+  declarationKey: (node: KrsNode) => unknown = (node) => node,
 ): MembershipResult<Map<string, string[]>> & { ranking: Map<string, string[][]> } {
   const diagnostics: Diagnostic[] = [];
   const index = new Map<string, string[]>();
@@ -521,13 +522,9 @@ export function buildNodePathIndex(
   // excluded so a resource shared across usecases does not register two
   // locations for one id.
   //
-  // `owns` is NOT among the consumers, though it was until #2082: editing this
-  // set no longer changes which `owns` targets resolve. That question is
-  // answered by `collectDeclaredNodePaths` above, against the merged tree,
-  // and since #2442 it does not consult kinds at all —
-  // any declared node resolves, and refusing a kind is `invalid-owns`' sentence.
-  // An index built per file could only answer it for whichever ids a given
-  // merge path carried.
+  // `owns` is NOT among the consumers (#2082): `collectDeclaredNodePaths` above
+  // decides which targets resolve, against the merged tree and whatever the kind
+  // (#2442), and refusing a kind is `invalid-owns`' sentence.
   const INDEXED_KINDS = new Set(["service", "domain", "client"]);
   // Collect-then-decide (#2550): the passes below only RECORD every
   // indexable occurrence of an id — the index winner and the multiplicity
@@ -543,8 +540,7 @@ export function buildNodePathIndex(
   //
   // The occurrence's priority MUST be computed in-walk: a domain with no
   // annotations of its own inherits its parent service's annotations
-  // (consistent with the rendering inheritance — see
-  // ADR-517), and that context is
+  // (consistent with the rendering inheritance, ADR-517), and that context is
   // unrecoverable after the walk. This makes
   // `service Legacy @deprecated { domain Order {} }` and
   // `service NewSvc @migration_target { domain Order {} }` a legal
@@ -567,7 +563,7 @@ export function buildNodePathIndex(
     priority: number;
     layer: "logical" | "physical";
   }
-  const candidates = new Map<string, PathCandidate[]>();
+  const candidates = new Map<string, Map<KrsNode, PathCandidate>>();
   const record = (
     node: KrsNode,
     path: string[],
@@ -575,22 +571,14 @@ export function buildNodePathIndex(
     layer: PathCandidate["layer"],
   ): void => {
     const entry: PathCandidate = { path, node, kind: node.kind, loc: node.loc, priority, layer };
-    const list = candidates.get(node.id);
-    if (list === undefined) {
-      candidates.set(node.id, [entry]);
-      return;
-    }
-    // A candidate is a DECLARATION, not an occurrence: the merge can put one
-    // declared node into the tree more than once, and neither copy is a second
-    // declaration the author could rename. Two ways that happens, both only on
-    // the merged model (#2596): importing one file wholesale *and* by name
-    // pushes the same node into `services` twice, and a named-imported service
-    // referenced by two systems' edges is mounted into both. Identity is the
-    // test because two distinct declarations are always distinct objects,
-    // whereas `loc` alone would confuse same-line declarations in two files
-    // (a Diagnostic's loc carries no file).
-    if (list.some((c) => c.node === node)) return;
-    list.push(entry);
+    const list = candidates.get(node.id) ?? new Map<KrsNode, PathCandidate>();
+    candidates.set(node.id, list);
+    // One object counts once, at its best place: a merge can put it into the tree
+    // twice (#2596), by importing a file wholesale *and* by name, or a service into
+    // both systems whose edges point at it. Deleted first, to keep traversal order.
+    if ((list.get(node)?.priority ?? -1) >= priority) return;
+    list.delete(node);
+    list.set(node, entry);
   };
   const walk = (node: KrsNode, path: string[], parentServiceAnnotations: string[]): void => {
     const currentPath = [...path, node.id];
@@ -649,9 +637,9 @@ export function buildNodePathIndex(
   // traversal order (TPL-1583's rule, shared with buildOwnerIndex).
   //
   // The WARNING is a logical-layer verdict (decided with the reviewer in
-  // PR #2570): it fires only when two or more LOGICAL candidates share the
-  // id and they are not all domains, and each logical non-winner draws one
-  // warning at its own loc. Same names across the logical/physical
+  // PR #2570): it fires only when two or more LOGICAL declarations share the
+  // id and they are not all domains, and each logical one that does not win
+  // draws one warning at its own loc. Same names across the logical/physical
   // boundary and within the physical layer are tolerated silently — the
   // layers are separate vocabularies (docs/concepts.md) and physical
   // references are dot-qualified (`resource OrderDB.users`, #2078), so
@@ -664,7 +652,7 @@ export function buildNodePathIndex(
   for (const [id, list] of candidates) {
     const seenPaths = new Set<string>();
     const distinct: PathCandidate[] = [];
-    for (const candidate of list) {
+    for (const candidate of list.values()) {
       const key = nodePathRefId(candidate.path);
       if (candidate.path.length > 1 && seenPaths.has(key)) continue;
       seenPaths.add(key);
@@ -683,8 +671,19 @@ export function buildNodePathIndex(
     );
     const logical = distinct.filter((c) => c.layer === "logical");
     if (logical.length < 2 || logical.every((c) => c.kind === "domain")) continue;
-    for (const candidate of logical) {
-      if (candidate === winner) continue;
+    // Counted by DECLARATION: a merge that writes into a service two systems share
+    // copies it into each, which the author cannot rename away (#4045). Two that
+    // stand side by side at the top level are two, whatever they have in common.
+    const isNewIn = (seen: Set<unknown>, key: unknown) => !seen.has(key) && !!seen.add(key);
+    const atTop = new Set<unknown>();
+    const keys = logical.map((c) => {
+      const key = declarationKey(c.node);
+      return c.path.length > 1 || isNewIn(atTop, key) ? key : c.node;
+    });
+    const counted = new Set([keys[logical.indexOf(winner)]]);
+    const losers = logical.filter((_, i) => isNewIn(counted, keys[i]));
+    if (losers.length < 2 && winner.layer !== "logical") continue;
+    for (const candidate of losers) {
       diagnostics.push({
         severity: "warning",
         code: "node-id-multiple-locations",

@@ -62,6 +62,6 @@ type: product
 
 ## 補足
 
-- 本実装は **MVP**: `FileTree` は変更通知を受けるたびに `loadDir(rootPath)` で **全 reload** する。partial update（ノード単位の追加・削除）は将来課題（Design Doc 参照）。
+- 本実装は **MVP**: `FileTree` は変更通知を受けるたびに `loadTree` で、ルートと開いているフォルダを **全 reload** する。partial update（ノード単位の追加・削除）は将来課題（Design Doc 参照）。
 - rename 操作は `useFileTreeOps.renameItem` で `writeFile(new) + delete(old)` の合成として行われるため、本 wrapper は自然に `create` + `delete` の 2 イベントを emit する。新しい `renamed` イベント種別を追加する必要は無かった（Design Doc では 4 種類を想定していたが、interface 既存の 3 種類で足りると確認した）。
 - `SnapshotOverlayFs` はラップしない。diff 表示用の overlay は underlying fs に書き込むため、underlying 側で 1 回だけ通知される設計（Design Doc の確定方針どおり）。

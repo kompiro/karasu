@@ -1174,10 +1174,9 @@ function detectUnassignedStorages(file: KrsFile): Warning[] {
  */
 function detectEntityAnchorCollisions(file: KrsFile): Warning[] {
   const domainIds = new Set<string>();
-  // entity id -> set of DISTINCT owning domain NODES (object identity, not id:
-  // the same domain id dispersed across systems is two distinct domain nodes,
-  // hence two distinct entity anchors).
-  const entityOwnerNodes = new Map<string, Set<KrsNode>>();
+  // entity id -> its owning domains' DISTINCT declarations, by `loc`: one id in
+  // two systems is two anchors, one definition placed in both is one (#4106).
+  const entityOwnerNodes = new Map<string, Set<KrsNode["loc"]>>();
   const entityFirstLoc = new Map<string, KrsNode["loc"]>();
 
   const visit = (node: KrsNode, parentDomain: KrsNode | undefined): void => {
@@ -1186,11 +1185,11 @@ function detectEntityAnchorCollisions(file: KrsFile): Warning[] {
     } else if (node.kind === "entity") {
       let owners = entityOwnerNodes.get(node.id);
       if (!owners) {
-        owners = new Set<KrsNode>();
+        owners = new Set<KrsNode["loc"]>();
         entityOwnerNodes.set(node.id, owners);
         entityFirstLoc.set(node.id, node.loc);
       }
-      if (parentDomain !== undefined) owners.add(parentDomain);
+      if (parentDomain !== undefined) owners.add(parentDomain.loc);
     }
     const childDomain = node.kind === "domain" ? node : parentDomain;
     for (const child of node.children) visit(child, childDomain);
@@ -1205,7 +1204,7 @@ function detectEntityAnchorCollisions(file: KrsFile): Warning[] {
   const warnings: Warning[] = [];
   for (const [id, loc] of entityFirstLoc) {
     // Two same-id entities under ONE domain node are already a
-    // duplicate-node-id-parent error — count DISTINCT owning domain nodes so
+    // duplicate-node-id-parent error — count DISTINCT owning domains so
     // we warn only on a genuine cross-domain / entity-vs-domain anchor clash.
     const spansMultipleDomains = (entityOwnerNodes.get(id)?.size ?? 0) > 1;
     const clashesWithDomain = domainIds.has(id);

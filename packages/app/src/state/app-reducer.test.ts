@@ -179,6 +179,49 @@ describe("appReducer — activeView / highlightedNodeId", () => {
     });
   });
 
+  // #4082. What each path held by the state does is in `useOpenFileTracking.test.ts`.
+  describe("FILE_OR_FOLDER_MOVED / FILE_OR_FOLDER_DELETED", () => {
+    const open = (path: string, entry: string | null): AppState => ({
+      ...initialState,
+      currentFilePath: path,
+      fileContent: "edited",
+      lastKrsFilePath: entry,
+      viewPath: ["ECommerce"],
+    });
+
+    it("moves the open file with its buffer, and resets the view as a selection does", () => {
+      const next = appReducer(open("/p/src/a.krs", "/p/src/a.krs"), {
+        type: "FILE_OR_FOLDER_MOVED",
+        from: "/p/src",
+        to: "/p/lib",
+      });
+      expect(next).toMatchObject({
+        currentFilePath: "/p/lib/a.krs",
+        fileContent: "edited",
+        lastKrsFilePath: "/p/lib/a.krs",
+        viewPath: [],
+      });
+    });
+
+    it("leaves a file open elsewhere, and its view", () => {
+      const state = open("/p/src2/a.krs", "/p/src2/a.krs");
+      expect(
+        appReducer(state, { type: "FILE_OR_FOLDER_MOVED", from: "/p/src", to: "/p/lib" }),
+      ).toEqual(state);
+      expect(appReducer(state, { type: "FILE_OR_FOLDER_DELETED", path: "/p/src" })).toEqual(state);
+    });
+
+    // The diagram is drawn from a `.krs` only.
+    it.each([
+      ["/p/a.krs", "/p/a.krs", "/p/a.krs.style", null],
+      ["/p/a.krs.style", "/p/b.krs", "/p/a.krs", "/p/a.krs"],
+      ["/p/a.krs.style", "/p/b.krs", "/p/c.krs.style", "/p/b.krs"],
+    ])("draws the open %s (entry %s), renamed to %s, from %s", (path, entry, to, expected) => {
+      const next = appReducer(open(path, entry), { type: "FILE_OR_FOLDER_MOVED", from: path, to });
+      expect(next.lastKrsFilePath).toBe(expected);
+    });
+  });
+
   describe("SET_CURRENT_PROJECT", () => {
     it("resets activeView to system", () => {
       const state = stateWith({ activeView: "deploy" });

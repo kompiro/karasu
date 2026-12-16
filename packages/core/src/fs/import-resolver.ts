@@ -111,9 +111,11 @@ export class ImportResolver {
     // Pass 1: 全ファイルをロード（循環検出・ファイル不在の報告）
     const fileMap = await this.loadFileMap(entryPath);
     this.reconciler.measureFileDepths(fileMap, entryPath, this.dirExpansions);
+    this.arrival.recordDeclarations(fileMap.values());
 
     // Pass 2: エントリから再帰的にマージ
     const krsFile = this.resolveKrsFromMap(fileMap, entryPath);
+    this.arrival.gatherFacets(krsFile);
 
     // The bare-id navigation index is rebuilt from the merged tree rather than
     // unioned per file (#2596). The union could only ever answer within one
@@ -128,9 +130,8 @@ export class ImportResolver {
     // window where `krsFile.nodePathIndex` is an empty Map closes with the
     // merge. An empty index fails open — `.get(id)` is `undefined`, which reads
     // as "no such node" — so a future check that consults it while it is still
-    // empty would silently resolve nothing rather than throw. That is exactly
-    // how `owns` broke in #2082.
-    const mergedNodePaths = buildNodePathIndex(krsFile);
+    // empty would silently resolve nothing, which is how `owns` broke in #2082.
+    const mergedNodePaths = buildNodePathIndex(krsFile, this.arrival.declarationKey);
     krsFile.nodePathIndex = mergedNodePaths.membership;
     krsFile.nodePathRanking = mergedNodePaths.ranking;
     // Filed by the path each node sits at in the merged tree (#2934), for the
@@ -205,7 +206,7 @@ export class ImportResolver {
     // What an edge ends on and whether it is in a cycle are re-derived on the
     // merged model like the membership above: two files reopening one scope can
     // each hold half of a cycle, and neither per-file parse saw it (TPL-2221).
-    settleMergedEdges(krsFile);
+    settleMergedEdges(krsFile, (copy, source) => this.inheritDeclaringFile(copy, source));
     const mergedScoped = buildScopedBoundaryMembership([
       ...krsFile.systems,
       ...krsFile.services,
@@ -678,19 +679,12 @@ export class ImportResolver {
       }
     }
 
-    for (const service of importedFile.services) {
-      if (service.id === id) {
-        // Into every system that names the service or has an edge to it
-        // (ADR-412); a top-level service where no system does.
-        let mergedIntoSystem = false;
-        for (const held of [...mergedFile.systems]) {
-          if (this.arrival.landDefinition(mergedFile, held, service)) mergedIntoSystem = true;
-        }
-        if (!mergedIntoSystem) {
-          this.arrival.landTopLevel(mergedFile, mergedFile.services, service);
-        }
-        found = true;
+    for (const service of this.arrival.servicesNamed(importedFile, id)) {
+      // A top-level service where no system has a place for it.
+      if (!this.arrival.landDefinition(mergedFile, service)) {
+        this.arrival.landTopLevel(mergedFile, mergedFile.services, service);
       }
+      found = true;
     }
 
     for (const deploy of importedFile.deploys) {

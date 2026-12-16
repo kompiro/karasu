@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
 import { InMemoryFileSystemProvider } from "@karasu-tools/core";
-import { useFileTreeOps } from "./useFileTreeOps.js";
+import { useFileTreeOps, type FileRenamedHandler } from "./useFileTreeOps.js";
 
 afterEach(cleanup);
 
@@ -18,7 +18,9 @@ function setup(args: {
   reload?: () => Promise<void>;
   onFileCreated?: (p: string) => void;
   onFileDeleted?: (p: string) => void;
-  onFileRenamed?: (oldP: string, newP: string) => void;
+  onFileRenamed?: FileRenamedHandler;
+  onFileRenameStart?: () => void;
+  settleSaves?: () => Promise<void>;
   confirm?: (msg: string) => boolean;
 }) {
   const reload = args.reload ?? vi.fn<() => Promise<void>>(async () => {});
@@ -30,6 +32,8 @@ function setup(args: {
       onFileCreated: args.onFileCreated,
       onFileDeleted: args.onFileDeleted,
       onFileRenamed: args.onFileRenamed,
+      onFileRenameStart: args.onFileRenameStart,
+      settleSaves: args.settleSaves,
       confirm,
     }),
   );
@@ -169,6 +173,159 @@ describe("useFileTreeOps with a name that already exists (#4058)", () => {
 
     expect(await result.current.createDir("/project", name)).toEqual({ takenName: name });
     expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+// #4081: the copy would list its own output and never end.
+describe("useFileTreeOps with a destination inside the item (#4081)", () => {
+  async function seeded() {
+    const fs = await setupFs();
+    await fs.writeFile("/project/src/a.krs", "src a");
+    return fs;
+  }
+
+  it.each([
+    ["src", "src/x", "directory"],
+    ["src", "src/x/y", "directory"],
+    ["src", "/src//x", "directory"],
+    ["src", "./src/x", "directory"],
+    ["src", "../project/src/x", "directory"],
+    ["existing.krs", "existing.krs/x.krs", "file"],
+  ] as const)("does not rename %s to %s", async (name, typed, kind) => {
+    const fs = await seeded();
+    const mkdir = vi.spyOn(fs, "mkdir");
+    const onFileRenamed = vi.fn<(o: string, n: string) => void>();
+    const { result, reload } = setup({ fs, onFileRenamed });
+
+    const refused = await result.current.renameItem(`/project/${name}`, typed, kind);
+
+    expect(refused).toEqual({ movedName: name });
+    expect(mkdir).not.toHaveBeenCalled();
+    expect(await fs.readFile("/project/src/a.krs")).toBe("src a");
+    expect(await fs.readFile("/project/existing.krs")).toBe("old");
+    expect(reload).not.toHaveBeenCalled();
+    expect(onFileRenamed).not.toHaveBeenCalled();
+  });
+
+  it.each(["src2", "src2/x", "lib/src", "lib/src/"])("still renames src to %s", async (typed) => {
+    const fs = await seeded();
+    const onFileRenamed = vi.fn<(o: string, n: string) => void>();
+    const { result } = setup({ fs, onFileRenamed });
+
+    expect(await result.current.renameItem("/project/src", typed, "directory")).toBeNull();
+
+    const to = `/project/${typed.replace(/\/$/, "")}`;
+    expect(await fs.readFile(`${to}/a.krs`)).toBe("src a");
+    expect(await fs.exists("/project/src")).toBe(false);
+    expect(onFileRenamed).toHaveBeenCalledWith("/project/src", to);
+  });
+});
+
+// #4091
+describe("useFileTreeOps when the store cannot say whether a name is taken", () => {
+  it.each(["createFile", "createDir", "renameItem"] as const)(
+    "%s fails without writing",
+    async (op) => {
+      const fs = await setupFs();
+      await fs.writeFile("/project/other.krs", "other");
+      const { result, reload } = setup({ fs });
+      vi.spyOn(fs, "exists").mockRejectedValueOnce(new Error("store failed"));
+
+      await expect(
+        op === "renameItem"
+          ? result.current.renameItem("/project/other.krs", "existing.krs", "file")
+          : result.current[op]("/project", "existing.krs"),
+      ).rejects.toThrow("store failed");
+
+      expect(await fs.readFile("/project/existing.krs")).toBe("old");
+      expect(await fs.readFile("/project/other.krs")).toBe("other");
+      expect(reload).not.toHaveBeenCalled();
+    },
+  );
+});
+
+// #4082: until the open file has left the old path, a keystroke saves there.
+describe("useFileTreeOps order of the callback and the reload", () => {
+  it.each(["renameItem", "deleteItem"] as const)(
+    "%s tells the caller before it reads the tree again",
+    async (op) => {
+      const fs = await setupFs();
+      const order: string[] = [];
+      const { result } = setup({
+        fs,
+        reload: async () => void order.push("reload"),
+        onFileDeleted: () => void order.push("callback"),
+        onFileRenamed: () => void order.push("callback"),
+      });
+      if (op === "renameItem") {
+        await result.current.renameItem("/project/existing.krs", "b.krs", "file");
+      } else {
+        await result.current.deleteItem("/project/existing.krs");
+      }
+      expect(order).toEqual(["callback", "reload"]);
+    },
+  );
+
+  // A key pressed while a large folder is being removed would save to it.
+  it("deletes once the caller has left the path and its saves have ended", async () => {
+    const fs = await setupFs();
+    const order: string[] = [];
+    const { result } = setup({
+      fs,
+      onFileDeleted: () => order.push("left"),
+      settleSaves: async () => void order.push("settled"),
+    });
+    vi.spyOn(fs, "delete").mockImplementation(async () => void order.push("removed"));
+
+    await result.current.deleteItem("/project/existing.krs");
+
+    expect(order).toEqual(["left", "settled", "removed"]);
+  });
+
+  it("removes the old path once the caller has moved, and then starts the next rename", async () => {
+    const fs = await setupFs();
+    const order: string[] = [];
+    const { result } = setup({
+      fs,
+      onFileRenameStart: () => order.push("start"),
+      onFileRenamed: async (from, to) => {
+        order.push("moving");
+        await new Promise<void>((resolve) => setTimeout(resolve, 5));
+        expect(await fs.exists(from)).toBe(true);
+        expect(await fs.exists(to)).toBe(true);
+        order.push("moved");
+        return null;
+      },
+    });
+    const remove = vi
+      .spyOn(fs, "delete")
+      .mockImplementation(async () => void order.push("removed"));
+
+    await Promise.all([
+      result.current.renameItem("/project/existing.krs", "b.krs", "file"),
+      result.current.renameItem("/project/existing.krs", "c.krs", "file"),
+    ]);
+
+    expect(remove).toHaveBeenCalledTimes(2);
+    const one = ["start", "moving", "moved", "removed"];
+    expect(order).toEqual([...one, ...one]);
+  });
+});
+
+describe("useFileTreeOps.createFile on a store that fails", () => {
+  it("leaves no entry behind, so the name is free for a retry", async () => {
+    const fs = await setupFs();
+    const { result } = setup({ fs });
+    // OPFS makes the entry first, and then fails to write to it.
+    const write = fs.writeFile.bind(fs);
+    vi.spyOn(fs, "writeFile").mockImplementationOnce(async (path) => {
+      await write(path, "");
+      throw new Error("store failed");
+    });
+
+    await expect(result.current.createFile("/project", "fresh")).rejects.toThrow("store failed");
+    expect(await fs.exists("/project/fresh.krs")).toBe(false);
+    expect(await result.current.createFile("/project", "fresh")).toBeNull();
   });
 });
 

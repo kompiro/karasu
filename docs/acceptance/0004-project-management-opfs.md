@@ -53,6 +53,13 @@ OPFS（Origin Private File System）によるプロジェクトの永続化と�
 - [x] プロジェクト切り替え時に `index.krs` が自動的に選択・表示される
 > ✅ Automated — `packages/e2e/tests/at-0004-project-management-opfs.spec.ts` › `FileTree click switches the editor and applies the selected highlight`
 
+- [x] 起動時にプロジェクトの一覧を調べられなかったときは、`Failed to load your projects.` と原因が出て、サンプルの作成も一覧の書き込みも起きない。再読み込みでストレージが直っていれば、元のプロジェクトが出る（[#4091](https://github.com/kompiro/karasu/issues/4091)）
+> ✅ Automated — `packages/e2e/tests/at-0004-project-management-opfs.spec.ts` › `a failed look at the project index shows the error and keeps the projects`
+
+> ✅ Automated — `packages/app/src/hooks/useProjectInitialization.test.ts` › `shows the error and writes nothing when the look at the project index fails`
+
+> ✅ Automated — `packages/app/src/fs/opfs-provider.test.ts` › `keeps the project index when %s fails while a project is created`
+
 - [x] エディタでの編集が OPFS に自動保存される
 > ✅ Automated — `packages/e2e/tests/at-0004-project-management-opfs.spec.ts` › `editor edits autosave to OPFS`
 

@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import { buildAllViewsSvgProject, compileProject } from "./compile.js";
+import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
+
+type Files = Record<string, string>;
+
+const edgesIn = (svg: string) =>
+  [...svg.matchAll(/data-edge-from="([^"]+)" data-edge-to="([^"]+)"/g)].map(
+    (m) => `${m[1]}>${m[2]}`,
+  );
+
+async function project(files: Files): Promise<InMemoryFileSystemProvider> {
+  const fs = new InMemoryFileSystemProvider();
+  for (const [path, source] of Object.entries(files)) await fs.writeFile(path, source);
+  return fs;
+}
+
+/** The edges the page at `viewPath` draws, and the codes reported with it. */
+async function page(files: Files, viewPath: string[]) {
+  const result = await compileProject("/index.krs", await project(files), {
+    diagramType: "system",
+    viewPath,
+  });
+  const codes = [...result.diagnostics.map((d) => d.code), ...result.warnings.map((w) => w.kind)];
+  return { edges: edgesIn(result.svg), codes };
+}
+
+const SYSTEMS = ["Shop", "Admin", "Erp"];
+
+const API = `service Api {
+  domain Order { Order -> Stock "reserves" }
+  domain Stock {}
+}`;
+
+/**
+ * An import can put one definition into several systems. Each system's page
+ * draws the definition's edges, as one system alone would (#4106, TPL-2075).
+ */
+describe("a definition that several systems use", () => {
+  it.each([
+    [
+      "a named import",
+      SYSTEMS.map((s) => `system ${s} { client ${s}Ui {} ${s}Ui -> Api }`).join("\n"),
+    ],
+    [
+      "a named import and a service without content in each system (ADR-412)",
+      SYSTEMS.map((s) => `system ${s} { client ${s}Ui {} service Api {} ${s}Ui -> Api }`).join(
+        "\n",
+      ),
+    ],
+  ])("draws an edge inside it on the page of every system, by %s", async (_, systems) => {
+    const files = { "/api.krs": API, "/index.krs": `import { Api } from "./api.krs"\n${systems}` };
+    for (const system of SYSTEMS) {
+      expect({ system, ...(await page(files, [system, "Api"])) }).toEqual({
+        system,
+        edges: ["Order>Stock"],
+        codes: expect.not.arrayContaining(["edge-endpoint-not-at-scope"]),
+      });
+    }
+  });
+
+  it("draws an edge that leaves it on the page of every system", async () => {
+    const files = {
+      "/api.krs": `service Api { domain Order {} Api -> Ledger "posts" }`,
+      "/index.krs": `import { Api } from "./api.krs"
+        ${SYSTEMS.map((s) => `system ${s} { service Ledger {} service Api {} }`).join("\n")}`,
+    };
+    for (const system of SYSTEMS) {
+      const { edges } = await page(files, [system]);
+      expect({ system, edges }).toEqual({ system, edges: ["Api>Ledger"] });
+    }
+  });
+
+  it("keeps an entity of a domain with an edge one anchor", async () => {
+    const files = {
+      "/api.krs": `service Api {
+        domain Order { entity Line {} Order -> Stock "reserves" }
+        domain Stock {}
+      }`,
+      "/index.krs": `import { Api } from "./api.krs"
+        ${SYSTEMS.map((s) => `system ${s} { client ${s}Ui {} ${s}Ui -> Api }`).join("\n")}`,
+    };
+    const { edges, codes } = await page(files, ["Shop", "Api"]);
+    expect(edges).toEqual(["Order>Stock"]);
+    expect(codes).not.toContain("entity-anchor-collision");
+  });
+
+  it("draws an edge inside it in the file that holds all pages", async () => {
+    const files = {
+      "/api.krs": API,
+      "/index.krs": `import { Api } from "./api.krs"
+        ${SYSTEMS.map((s) => `system ${s} { client ${s}Ui {} ${s}Ui -> Api }`).join("\n")}`,
+    };
+    const { svg } = await buildAllViewsSvgProject("/index.krs", await project(files));
+    expect(edgesIn(svg)).toContain("Order>Stock");
+  });
+});

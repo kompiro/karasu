@@ -18,10 +18,18 @@ export interface NameTaken {
   takenName: string;
 }
 
-export interface InlineInputRefusal extends NameTaken {
+/** A rename refused because it would put the item inside itself (#4081): nothing on disk changed. */
+interface MoveIntoItself {
+  /** The current name of the item. */
+  movedName: string;
+}
+
+export type NameRefusal = NameTaken | MoveIntoItself;
+
+export type InlineInputRefusal = NameRefusal & {
   /** Counts the refusals of one input, so a repeated one is announced again. */
   attempt: number;
-}
+};
 
 export interface InlineInputState {
   /** One per opening, so a new input never inherits the text or message of the last one. */

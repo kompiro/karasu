@@ -46,8 +46,13 @@ export function usePasteCompare({
     if (!pastedPath) return;
     if (compareSource?.kind === "pasted" && compareSource.path === pastedPath) return;
     void (async () => {
-      if (await fs.exists(pastedPath)) {
-        await fs.delete(pastedPath);
+      try {
+        if (await fs.exists(pastedPath)) {
+          await fs.delete(pastedPath);
+        }
+      } catch {
+        // Non-fatal: the next paste overwrites the file, and the startup sweep
+        // in `useProjectInitialization` tries again (#4091).
       }
     })();
   }, [fs, pastedPath, compareSource]);

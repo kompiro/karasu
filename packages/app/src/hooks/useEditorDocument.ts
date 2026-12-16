@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { format, FormatError, tidyStyleSheet } from "@karasu-tools/core";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import type { AppAction } from "../state/app-reducer.js";
@@ -17,6 +17,8 @@ interface UseEditorDocumentArgs {
 interface EditorDocument {
   /** Persist an editor edit: update state, serialize the write, recompile. */
   handleEditorChange: (value: string) => Promise<void>;
+  /** Resolves once the saves under way have ended, of this file or of one left before. */
+  settleSaves: () => Promise<void>;
   /** Format the current `.krs` source; no-op on parse error or no change. */
   handleFormat: () => void;
   /** Tidy the current `.krs.style` source; no-op when nothing changes. */
@@ -43,11 +45,22 @@ export function useEditorDocument({
   // echoes (#1535).
   const { write: saveCurrentFile, isOwnWrite } = useSerializedFileWrite(fs, currentFilePath);
 
+  const savesRef = useRef(new Set<Promise<void>>());
+  const settleSaves = useCallback(async () => {
+    await Promise.allSettled(savesRef.current);
+  }, []);
+
   const handleEditorChange = useCallback(
     async (value: string) => {
       dispatch({ type: "UPDATE_FILE_CONTENT", content: value });
       if (!currentFilePath) return;
-      await saveCurrentFile(currentFilePath, value);
+      const save = saveCurrentFile(currentFilePath, value);
+      savesRef.current.add(save);
+      try {
+        await save;
+      } finally {
+        savesRef.current.delete(save);
+      }
       recompile();
     },
     [currentFilePath, saveCurrentFile, dispatch, recompile],
@@ -90,5 +103,5 @@ export function useEditorDocument({
 
   const isStyleFile = currentFilePath?.endsWith(".krs.style") ?? false;
 
-  return { handleEditorChange, handleFormat, handleTidyStyle, isStyleFile };
+  return { handleEditorChange, settleSaves, handleFormat, handleTidyStyle, isStyleFile };
 }
