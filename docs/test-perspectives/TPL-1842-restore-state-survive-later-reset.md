@@ -54,8 +54,10 @@ dispatch した値と state を突き合わせて「反映済み」を判定す�
 空）のことがある。index が render された後も、`popstate` の listener が新しい index で張り直されるのは
 描画の後の passive effect なので、そのあいだの移動は古い index を見る。ここで「index に無い id は root」と
 解決すると、hash は drill 先を指したまま図だけが root に残り、後から index が届いても直らない。
-drill を退避し、compile が落ち着いた effect で解決する。mount の退避と違い、index が空でも compile が失敗しても、
+図は root に置いて drill を退避し（前の index の path を当てない）、compile が落ち着いた effect で解決する。mount の退避と違い、index が空でも compile が失敗しても、
 落ち着いた時点で必ず捨てる。待ち続けると、次の操作が push でなく replace になり、後で書かれた node へ図が勝手に移る。
+退避するのは、開いているファイルの index を待つ移動だけである。別のファイルを名指す移動と、最初のファイルが開く前の
+移動は、そのファイルの `SELECT_FILE` が view を reset するので、まだ drill が失われる。
 
 ## 想定される失敗モード
 
@@ -78,7 +80,7 @@ URL/共有から state を復元する hook を実装・修正するとき:
 - [ ] node だけでなく highlight / 選択中ブロック等、**復元値すべて**に deferral があるか（非対称な取りこぼしがないか）
 - [ ] 「mount → 子で復元 dispatch → 親 seed が reset → index 充填」を模した回帰テスト（空 index で再適用なし → index 充填で再適用、を rerender で検証）があるか
 - [ ] mount から復元が commit されるまでの hash の書き込みがすべて replace で、cold boot 後の `history.length` が 1 だけ増えるか。復元が終わった後のユーザー操作は push に戻るか（#3284）
-- [ ] `popstate` でも、index が今のファイルのものでないあいだの drill は退避し、届いてから解決しているか。待っているあいだに訪問者が動いたとき・index が空のとき・compile が失敗したときに捨てるか（#4145）
+- [ ] `popstate` でも、開いているファイルの index が届く前の drill は退避し、届いてから解決しているか。待っているあいだに訪問者が動いたとき・index が空のとき・compile が失敗したときに捨てるか（#4145）
 
 ## 既知の対処パターン
 

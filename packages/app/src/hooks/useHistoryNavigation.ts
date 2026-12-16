@@ -476,27 +476,27 @@ export function useHistoryNavigation({
       setIsOrgTreeViewRef.current(parsed.isOrgTreeView);
       setIsEntityViewRef.current(parsed.isEntityView);
 
+      // The diagram and the path index come from separate compiles, and this
+      // listener is rebound only after the paint, so a move can arrive with
+      // the diagram on screen and the index here still the previous one
+      // (#4145). It waits on the root, not on a path of the previous index.
+      // A hash naming another file does not wait: that file's SELECT_FILE
+      // resets the drill.
+      const openFile = currentFilePathRef.current;
+      const waits =
+        pathIndexState === "compiling" &&
+        (parsed.filePath === null || parsed.filePath === openFile);
+      if (parsed.nodeId !== null && waits) {
+        const { nodeId, activeView: view } = parsed;
+        pendingMoveRef.current = { nodeId, activeView: view, filePath: openFile };
+      }
       const path =
-        parsed.nodeId === null
+        parsed.nodeId === null || waits
           ? []
           : parsed.activeView === "org"
             ? (orgPathIndex?.get(parsed.nodeId) ?? [])
             : (nodePathIndex.get(parsed.nodeId) ?? []);
       dispatch({ type: "SET_VIEW_PATH", path });
-      // The diagram and the path index come from separate compiles, and this
-      // listener is rebound only after the paint, so a move can arrive with
-      // the diagram on screen and the index here still the previous one
-      // (#4145). A hash naming another file does not wait: that file's
-      // SELECT_FILE resets the drill.
-      const openFile = currentFilePathRef.current;
-      if (
-        parsed.nodeId !== null &&
-        pathIndexState === "compiling" &&
-        (parsed.filePath === null || parsed.filePath === openFile)
-      ) {
-        const { nodeId, activeView: view } = parsed;
-        pendingMoveRef.current = { nodeId, activeView: view, filePath: openFile };
-      }
 
       queueMicrotask(() => {
         isProgrammaticNavRef.current = false;

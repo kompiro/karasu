@@ -1159,9 +1159,12 @@ describe("useHistoryNavigation", () => {
     // #4145: the diagram is drawn by another compile than the index, so a
     // move arrives while the index is still the previous file's.
     describe("a move that arrives before the open file's index (#4145)", () => {
-      async function moveWhileCompiling(hash: string, content = KRS) {
+      async function moveWhileCompiling(
+        hash: string,
+        { content = KRS, previous = "system S {}\n" } = {},
+      ) {
         history.replaceState(null, "", "#krs-system-root");
-        const hook = renderOnIndexKrs(false, { mountContent: "system S {}\n" });
+        const hook = renderOnIndexKrs(false, { mountContent: previous });
         await act(async () => {
           hook.result.current.dispatch({ type: "SELECT_FILE", path: "/b.krs", content });
         });
@@ -1219,20 +1222,27 @@ describe("useHistoryNavigation", () => {
         expect(dispatch).toHaveBeenLastCalledWith({ type: "SET_VIEW_PATH", path: ["A"] });
       });
 
+      // The previous file has `A` in these, so its index could answer.
       it("drops the drill when the visitor opens another file first", async () => {
-        const { result, compileNow, pushState } = await moveWhileCompiling("#krs-system-A");
+        const { result, compileNow, pushState } = await moveWhileCompiling("#krs-system-A", {
+          previous: KRS,
+        });
         await act(async () => {
           result.current.dispatch({ type: "SELECT_FILE", path: "/c.krs", content: KRS });
         });
+        expect(result.current.state.viewPath).toEqual([]);
         await compileNow();
         expect(result.current.state.viewPath).toEqual([]);
         pushState.mockRestore();
       });
 
       it("stays on the root when the compile fails", async () => {
-        const { result, failNow, compileNow, pushState } =
-          await moveWhileCompiling("#krs-system-A");
+        const { result, failNow, compileNow, pushState } = await moveWhileCompiling(
+          "#krs-system-A",
+          { previous: KRS },
+        );
         await failNow();
+        expect(result.current.state.viewPath).toEqual([]);
         await act(async () => {
           result.current.dispatch({ type: "SET_ACTIVE_VIEW", activeView: "deploy" });
         });
@@ -1242,12 +1252,42 @@ describe("useHistoryNavigation", () => {
         pushState.mockRestore();
       });
 
+      it("stays on the root when only the previous file has the node", async () => {
+        const { result, compileNow, pushState } = await moveWhileCompiling("#krs-system-A", {
+          content: "system S {\n  service B {}\n}\n",
+          previous: KRS,
+        });
+        await compileNow();
+        expect(result.current.state.viewPath).toEqual([]);
+        pushState.mockRestore();
+      });
+
+      it("does not drill the open file when the hash names another one", async () => {
+        const { result, compileNow, pushState } = await moveWhileCompiling(
+          "#krs-system-A?file=%2Fc.krs",
+        );
+        await compileNow();
+        expect(result.current.state.currentFilePath).toBe("/b.krs");
+        expect(result.current.state.viewPath).toEqual([]);
+        pushState.mockRestore();
+      });
+
+      it("gives the drill up on a later move to the root", async () => {
+        const { result, compileNow, pushState } = await moveWhileCompiling("#krs-system-A");
+        history.replaceState(null, "", "#krs-system-root");
+        await act(async () => {
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        });
+        await compileNow();
+        expect(result.current.state.viewPath).toEqual([]);
+        pushState.mockRestore();
+      });
+
       // A file with no teams, or no services yet, compiles to an empty index.
       it("gives the drill up when the file's own index is empty", async () => {
-        const { result, compileNow, pushState } = await moveWhileCompiling(
-          "#krs-system-A",
-          "system S {}\n",
-        );
+        const { result, compileNow, pushState } = await moveWhileCompiling("#krs-system-A", {
+          content: "system S {}\n",
+        });
         await compileNow();
         await act(async () => {
           result.current.dispatch({ type: "SET_ACTIVE_VIEW", activeView: "deploy" });
