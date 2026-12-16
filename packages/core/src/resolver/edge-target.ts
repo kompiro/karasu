@@ -1,9 +1,9 @@
 import type { KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
-import type { DeclaredNodePath } from "../parser/reference-validation.js";
 import {
   buildEdgeEndpointIndex,
   drawsEdgeTarget,
   edgeEndpointRef,
+  isChildPath,
   resolveEdgeEndpoint,
   type EdgeEndpointIndex,
   type EdgeEndpointResolution,
@@ -28,10 +28,8 @@ export function targetReadings(edge: Pick<KrsEdge, "to" | "toPath">): NodeIdPath
 export interface EdgeTargetReading {
   /** The reading that was taken, with every node it matches. */
   resolution: EdgeEndpointResolution;
-  /** The full path of the node a view draws the edge to; absent when none does. */
+  /** The full path of the node a view draws the edge to ({@link drawsEdgeTarget}); absent when none does. */
   target?: NodeIdPath;
-  /** Whether the spec lets an edge of this block reach the target ({@link drawsEdgeTarget}). */
-  inReach: boolean;
 }
 
 export function readEdgeTarget(
@@ -40,31 +38,28 @@ export function readEdgeTarget(
   edge: Pick<KrsEdge, "from" | "to" | "toPath">,
 ): EdgeTargetReading {
   const peers = index.peers(container);
-  const isOwn = index.childIds(container).has(edge.from);
+  const isOwn = index.drawnChildIds(container).has(edge.from);
   const readings = targetReadings(edge).map((ref) => resolveEdgeEndpoint(index, container, ref));
   for (const resolution of readings) {
     const spelled = { from: edge.from, to: edge.to, toPath: resolution.ref };
-    const draws = (m: DeclaredNodePath) => drawsEdgeTarget(index, container, spelled, m);
-    // An edge between two children of the block itself is drawn in its own view,
-    // although the rule keeps the end out of reach (#4050).
-    const inside = isOwn
-      ? resolution.matches.find((m) => childOf(m.path, index.pathOf(container)) !== undefined)
+    const drawn = resolution.matches.filter((m) => drawsEdgeTarget(index, container, spelled, m));
+    if (drawn.length === 0) continue;
+    const child = isOwn
+      ? drawn.find((m) => isChildPath(m.path, index.pathOf(container)))
       : undefined;
-    // So the sibling comes before a peer of the block that shares its id.
-    if (inside && edge.from !== container.id) {
-      return { resolution, target: inside.path, inReach: resolution.matches.some(draws) };
-    }
+    // An edge from a child ends on the child beside it, before a peer of the
+    // block that shares its id.
+    if (child && edge.from !== container.id) return { resolution, target: child.path };
     // A peer comes first; between domains of two other services the last one wins (#4053).
-    const reached =
-      resolution.matches.find((m) => peers.has(index.keyOf(m.path)) && draws(m)) ??
-      (container.kind === "domain"
-        ? resolution.matches.filter(draws).at(-1)
-        : resolution.matches.find(draws));
-    if (reached) return { resolution, target: reached.path, inReach: true };
-    if (inside) return { resolution, target: inside.path, inReach: false };
+    const beyond = drawn.filter((m) => m !== child);
+    const target =
+      drawn.find((m) => peers.has(index.keyOf(m.path))) ??
+      (container.kind === "domain" ? beyond.at(-1) : beyond[0]) ??
+      drawn[0];
+    return { resolution, target: target.path };
   }
   const resolution = readings.find((r) => r.matches.length > 0) ?? readings[0];
-  return { resolution, inReach: false };
+  return { resolution };
 }
 
 /**
@@ -99,14 +94,8 @@ export function holdsPath(node: KrsNode, path: NodeIdPath): boolean {
   return node.children.some((c) => c.id === path[0] && holdsPath(c, path.slice(1)));
 }
 
-/** The id at the end of `path` when it is a child of the block at `containerPath`. */
-function childOf(path: NodeIdPath, containerPath: NodeIdPath): string | undefined {
-  const isChild =
-    path.length === containerPath.length + 1 && containerPath.every((s, i) => s === path[i]);
-  return isChild ? path[path.length - 1] : undefined;
-}
-
 /** The child of the block at `containerPath` that `edge` ends on, if it ends on one. */
 export function childEnd(edge: KrsEdge, containerPath: NodeIdPath): string | undefined {
-  return edge.target && childOf(edge.target, containerPath);
+  const { target } = edge;
+  return target && isChildPath(target, containerPath) ? target[target.length - 1] : undefined;
 }

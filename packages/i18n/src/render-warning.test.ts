@@ -95,6 +95,12 @@ const SAMPLES: Record<WarningKind, Warning> = {
       scopeId: "ECPlatform",
       scopeKind: "system",
       fix: "anchor",
+      placement: {
+        hostKind: "domain",
+        hostId: "Ordering",
+        source: "Ordering",
+        target: "Billing",
+      },
     },
   },
   "edge-target-ambiguous": {
@@ -381,7 +387,7 @@ describe("edge-endpoint-not-at-scope names the fix the detector chose", () => {
 
   it.each([
     [{ fix: "spell", candidates: ["Shop.Web.Catalog"] }, "Shop.Web.Catalog"],
-    [{ fix: "qualify", ownerId: "Billing", endpointId: "Invoice" }, "Billing.Invoice"],
+    [{ fix: "qualify", candidates: ['"A B".Invoice'] }, '`"A B".Invoice`'],
     [
       {
         fix: "place",
@@ -389,9 +395,21 @@ describe("edge-endpoint-not-at-scope names the fix the detector chose", () => {
       },
       '`"A B" -> Erp.Led`',
     ],
-    [{ fix: "anchor" }, "Ordering { -> Billing }"],
+    [{ fix: "anchor" }, "`Ordering -> Billing`"],
+    [{ fix: "place", pathSource: true }, "`Ordering -> Billing`"],
     [{ fix: "apart" }, "system"],
   ])("%o", (extra, text) => {
     for (const hint of hints(extra)) expect(hint).toContain(text);
+  });
+
+  it("says that a source written as a path is the reason", () => {
+    const path = { from: "Shop.Api", endpointId: "Shop.Api", pathSource: true };
+    for (const locale of ["en", "ja"] as const) {
+      const { message } = renderWarning(
+        { kind, params: { ...params, ...path } } as Warning,
+        bindTranslate(locale),
+      );
+      expect(message).toMatch(/has the path "Shop\.Api" as its source|path（"Shop\.Api"）/);
+    }
   });
 });

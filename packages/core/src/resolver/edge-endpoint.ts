@@ -26,7 +26,7 @@
 // so admitting it would resolve a reference the view then drops in silence,
 // which is what TPL-2075 forbids. Both are reported instead.
 //
-// Callers: `resolver/warnings.ts` (the scope / ambiguity / cross-system
+// Callers: `resolver/edge-scope-warnings.ts` (the scope / ambiguity
 // diagnostics), `view/view-extract.ts` (cross-system edges) and
 // `view/ghost-synthesis.ts` (ghost systems), which used to split on the first
 // dot and anchor `[systemId, directChild]` — the assumption this module retires.
@@ -34,14 +34,11 @@
 
 import type { KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
 import { collectDeclaredNodePaths, type DeclaredNodePath } from "../parser/reference-validation.js";
-import { quoteId } from "../formatter/quote-id.js";
 import {
   ambiguousNodePathCandidates,
   nodePathIdentityKey,
-  nodePathKey,
   resolveNodePathBySuffix,
 } from "../parser/node-path.js";
-import type { WarningParamsByKind } from "../types/warnings.js";
 import { synthesizeUnassignedSystem } from "../view/unassigned-system.js";
 
 /**
@@ -79,8 +76,10 @@ export interface EdgeEndpointIndex {
   keyOf(path: NodeIdPath): string;
   /** ADR-2075's `peers(C)`, as full-path identity keys. */
   peers(container: KrsNode): KeySet;
-  /** The ids of the block's own children. */
-  childIds(container: KrsNode): KeySet;
+  /** The ids of the children the block's own view draws: an entity is on the entity view instead. */
+  drawnChildIds(container: KrsNode): KeySet;
+  /** The first block declared at this exact path. */
+  nodeAt(path: NodeIdPath): KrsNode | undefined;
   /**
    * Whether a node is declared at this exact path *inside* a top-level
    * `system` — the ghost renderer's pool, expressed as the set it actually is.
@@ -110,6 +109,13 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
   const declared = collectDeclaredNodePaths(file);
   const parentOf = new Map<KrsNode, KrsNode>();
   const pathOf = new Map<KrsNode, NodeIdPath>();
+  const nodeAt = new Map<string, KrsNode>();
+  const place = (node: KrsNode, path: NodeIdPath): string => {
+    const key = nodePathIdentityKey(path);
+    pathOf.set(node, path);
+    if (!nodeAt.has(key)) nodeAt.set(key, node);
+    return key;
+  };
   /**
    * Paths of the nodes a system frame can draw — the system's descendants,
    * excluding the system itself. Collected on this walk rather than derived
@@ -119,8 +125,8 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
 
   const walk = (node: KrsNode, prefix: NodeIdPath, underSystem: boolean): void => {
     const path = [...prefix, node.id];
-    pathOf.set(node, path);
-    if (underSystem) insideSystem.add(nodePathIdentityKey(path));
+    const key = place(node, path);
+    if (underSystem) insideSystem.add(key);
     for (const child of node.children) {
       parentOf.set(child, node);
       walk(child, path, underSystem);
@@ -138,7 +144,7 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
   for (const system of file.systems) {
     // The system is the frame, not something drawn inside one, so it seeds the
     // walk without joining `insideSystem`.
-    pathOf.set(system, [system.id]);
+    place(system, [system.id]);
     for (const child of system.children) {
       parentOf.set(child, system);
       walk(child, [system.id], true);
@@ -188,7 +194,9 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
     const own = nodePathIdentityKey(pathOf.get(container) ?? [container.id]);
     return { has: (key) => key === own || siblings.has(key) };
   });
-  const childIds = memoized((container) => new Set(container.children.map((c) => c.id)));
+  const drawnChildIds = memoized(
+    (container) => new Set(container.children.filter((c) => c.kind !== "entity").map((c) => c.id)),
+  );
 
   const keys = new WeakMap<NodeIdPath, string>();
   const keyOf = (path: NodeIdPath): string => {
@@ -202,7 +210,8 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
     keyOf,
     pathOf: (node) => pathOf.get(node) ?? [node.id],
     peers,
-    childIds,
+    drawnChildIds,
+    nodeAt: (path) => nodeAt.get(keyOf(path)),
     isInsideSystem: (path) => insideSystem.has(keyOf(path)),
     parentOf: (node) => parentOf.get(node),
     ownerOf: ({ path }) => {
@@ -277,7 +286,36 @@ export function resolveEdgeEndpoint(
  * reports a foreign source there (`edge-source-mismatch`), so a target check
  * has nothing to add to it.
  */
-const ORIGIN_SCOPED_KINDS: ReadonlySet<KrsNode["kind"]> = new Set(["service", "domain", "entity"]);
+export const ORIGIN_SCOPED_KINDS: ReadonlySet<KrsNode["kind"]> = new Set([
+  "service",
+  "domain",
+  "entity",
+]);
+
+/** Whether `path` names a child of the block at `containerPath`. */
+export function isChildPath(path: NodeIdPath, containerPath: NodeIdPath): boolean {
+  return path.length === containerPath.length + 1 && containerPath.every((s, i) => s === path[i]);
+}
+
+/**
+ * Does the block's own view draw this edge, between two of its children (#4050)?
+ * Two tables of one `database` are the plain case. In a `service` or a `domain`
+ * the parser rejects such an edge (`edge-source-mismatch`) unless the child
+ * shares the block's id, but the view draws it either way.
+ */
+function drawsBetweenChildren(
+  index: EdgeEndpointIndex,
+  container: KrsNode,
+  from: string,
+  target: DeclaredNodePath,
+): boolean {
+  const children = index.drawnChildIds(container);
+  return (
+    isChildPath(target.path, index.pathOf(container)) &&
+    children.has(from) &&
+    children.has(target.path[target.path.length - 1])
+  );
+}
 
 /**
  * Does some view draw an edge declared in `container` and pointing at `target`?
@@ -289,6 +327,7 @@ const ORIGIN_SCOPED_KINDS: ReadonlySet<KrsNode["kind"]> = new Set(["service", "d
  *   nothing that is not an entity.
  * - **peers**: the canvas that shows `container` and its siblings as nodes
  *   (`collectAnchoredPeerEdges`). An entity is not a node there.
+ * - **children**: the canvas of `container` itself ({@link drawsBetweenChildren}).
  * - **domain to domain**: two domains in services of one frame, at any
  *   distance (`deriveImplicitServiceEdges`, `buildGhostDomains`). A domain
  *   declared directly in the system, or in another system, is in no service of
@@ -326,6 +365,7 @@ export function drawsEdgeTarget(
     if (atSystem && atSource) return true;
   }
   if (isPeer) return target.kind !== "entity";
+  if (drawsBetweenChildren(index, container, edge.from, target)) return true;
 
   const serviceDepth = framed ? 3 : 2;
   return (
@@ -335,98 +375,6 @@ export function drawsEdgeTarget(
     path.length === serviceDepth &&
     target.path.length === serviceDepth
   );
-}
-
-/** The change that gets an undrawn edge drawn, for `edge-endpoint-not-at-scope`'s hint. */
-type EdgeScopeFix = Pick<
-  WarningParamsByKind["edge-endpoint-not-at-scope"],
-  "fix" | "candidates" | "placement"
->;
-
-/** Respelling keeps the edge where it is, so it is offered before moving the edge. */
-const FIX_ORDER: readonly EdgeScopeFix["fix"][] = ["qualify", "spell", "place", "anchor", "apart"];
-
-/**
- * Which change would get an edge drawn that {@link drawsEdgeTarget} refused for
- * every match, and the match that change reaches. Each suggestion is put back
- * through that rule, so a hint never sends the author to a spelling or a block
- * that loses the edge again. Where an id names several nodes, one in the
- * declaring block's own system comes before one elsewhere.
- */
-export function edgeScopeFix(
-  index: EdgeEndpointIndex,
-  container: KrsNode,
-  edge: Pick<KrsEdge, "from" | "to" | "toPath">,
-  { ref, matches }: EdgeEndpointResolution,
-): { target: DeclaredNodePath; change: EdgeScopeFix } {
-  const root = index.pathOf(container)[0];
-  const options = matches.map((target) => ({
-    target,
-    change: fixToward(index, container, edge, ref, target),
-    near: index.isInsideSystem(target.path) && target.path[0] === root,
-  }));
-  const rank = ({ change, near }: (typeof options)[number]): number =>
-    change.fix === "apart" ? Infinity : FIX_ORDER.indexOf(change.fix) + (near ? 0 : 10);
-  const best = options.reduce((a, b) => (rank(b) < rank(a) ? b : a));
-  if (best.change.fix !== "spell") return best;
-  const candidates = options.flatMap((o) => o.change.candidates ?? []);
-  return { target: best.target, change: { fix: "spell", candidates } };
-}
-
-/** A path as the `.krs` spells it, for a hint to copy: `Shop."a.b".Core`. */
-function krsPath(path: NodeIdPath): string {
-  return path.map(quoteId).join(".");
-}
-
-/** The change that would get the edge drawn if it meant `target`. */
-function fixToward(
-  index: EdgeEndpointIndex,
-  container: KrsNode,
-  edge: Pick<KrsEdge, "from" | "to" | "toPath">,
-  ref: NodeIdPath,
-  target: DeclaredNodePath,
-): EdgeScopeFix {
-  const id = target.path[target.path.length - 1];
-  const whole = krsPath(target.path);
-  const spelled = (path: NodeIdPath) => ({ to: nodePathKey(path), toPath: path });
-  const draws = (path: NodeIdPath) =>
-    nodePathIdentityKey(path) !== nodePathIdentityKey(ref) &&
-    drawsEdgeTarget(index, container, { from: edge.from, ...spelled(path) }, target);
-
-  // The block the edge starts at. An edge written outside it is moved there first.
-  const source =
-    container.kind === "system"
-      ? container.children.find((c) => c.id === edge.from)
-      : edge.from === container.id
-        ? container
-        : undefined;
-
-  if (source === undefined && (ref.length === 1 || container.kind !== "system")) {
-    return { fix: "anchor" };
-  }
-  if (ref.length === 1 && container.kind === "entity" && draws(target.path))
-    return { fix: "qualify" };
-  const holdsTarget = (block: KrsNode) =>
-    index.pathOf(block).every((segment, i) => segment === target.path[i]);
-  // An edge into the block's own content is one to reconsider, not to respell.
-  const inward = ref.length === 1 && source !== undefined && holdsTarget(source);
-  if (!inward && draws(target.path)) return { fix: "spell", candidates: [whole] };
-  // Outside every system a path has no root to run from, and only the id is left.
-  if (index.declared.get(id)?.length === 1 && draws([id])) {
-    return { fix: "spell", candidates: [krsPath([id])] };
-  }
-  if (source === undefined) return { fix: "anchor" };
-
-  let host: KrsNode | undefined = source;
-  for (; host !== undefined && host.kind !== "system"; host = index.parentOf(host)) {
-    // A block that holds the target is not beside it.
-    if (holdsTarget(host)) continue;
-    if (drawsEdgeTarget(index, host, { from: host.id, ...spelled(target.path) }, target)) {
-      const ends = { source: krsPath([host.id]), target: whole };
-      return { fix: "place", placement: { hostKind: host.kind, hostId: host.id, ...ends } };
-    }
-  }
-  return { fix: "apart" };
 }
 
 /** Where a qualified endpoint lands, for the view that has to draw it as a ghost. */

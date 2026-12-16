@@ -152,8 +152,10 @@ export interface WarningParamsByKind {
    * block (`domain A { -> B }`) or, for a cross-domain entity relation, names
    * the target qualified (`OtherDomain.Entity`).
    *
-   * An endpoint is *at scope* when it is in `peers(container)`, computed per
-   * node **instance** (not per id — see the detector's comment):
+   * An edge between two children of the container is drawn on the container's
+   * own view, so it is not reported either (#4050). Any other endpoint is *at
+   * scope* when it is in `peers(container)`, computed per node **instance**
+   * (not per id — see the detector's comment):
    *
    * - container is a `system` → that block's own children, plus the top-level
    *   orphan `domain`s the drawio exporter splices into the root frame;
@@ -209,9 +211,14 @@ export interface WarningParamsByKind {
      */
     qualified?: true;
     /**
-     * Full paths the reference *does* match elsewhere in the model, so the
-     * hint can name a reachable spelling. Set with {@link qualified}, and only
-     * when a view would draw that spelling from this block.
+     * Set when the endpoint is the source and is written as a path
+     * (`"Shop.Api" -> Web`). A source is one id, so no view reads it as that
+     * block; the placement spells it (#4062).
+     */
+    pathSource?: true;
+    /**
+     * The spellings of the target that a view would draw from this block, as
+     * the `.krs` takes them. Set with `fix: "spell"` and `fix: "qualify"`.
      */
     candidates?: string[];
     /**
@@ -220,11 +227,11 @@ export interface WarningParamsByKind {
      * - `spell`: write the target as one of {@link candidates};
      * - `qualify`: name the other domain's entity as `Domain.Entity`;
      * - `place`: declare the edge on the block in {@link placement};
-     * - `anchor`: move the edge into its source block;
+     * - `anchor`: declare the edge on the block it starts at, as {@link placement} spells it;
      * - `apart`: no block can hold this edge, so connect other blocks.
      */
     fix: "spell" | "qualify" | "place" | "anchor" | "apart";
-    /** Set with `fix: "place"`: the nearest block that can hold the edge, and its ends as the `.krs` spells them. */
+    /** Set with `place` and `anchor`: the block to write the edge in, and its ends as the `.krs` spells them. */
     placement?: { hostKind: string; hostId: string; source: string; target: string };
   };
   /**

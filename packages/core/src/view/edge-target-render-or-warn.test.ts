@@ -53,12 +53,15 @@ const PLACES = {
   "top-level database": "OrphanDB",
 } as const satisfies Record<LogicalNodeKind, string> & Record<string, string>;
 
-/** A block's id → its place, for a `place` hint, which never names a system. */
-const PLACE_OF = Object.fromEntries(
-  Object.entries(PLACES)
-    .filter(([place]) => place !== "system")
-    .map(([place, id]) => [id, place]),
-);
+/** A block's id → its place, for a hint that names a block to write the edge in. */
+const PLACE_OF: Record<string, string> = {
+  ...Object.fromEntries(
+    Object.entries(PLACES)
+      .filter(([place]) => place !== "system")
+      .map(([place, id]) => [id, place]),
+  ),
+  Shop: "system",
+};
 
 /** The blocks outside `Shop`; without them the model has a single system. */
 type Surroundings = "with others" | "alone";
@@ -208,7 +211,20 @@ function judge(
  * Drawn by the drawio export, which puts a top-level domain beside a system's
  * own children, and by no SVG view; the diagnostic counts it as drawn (ADR-2075).
  */
-const DRAWIO_ONLY = (place: string, to: string) => place === "system" && to === "Orphan";
+const DRAWIO_ONLY = (place: string, end: string) => place === "system" && end === "Orphan";
+
+/** The edge after its author does what the hint says; nothing when no change is named. */
+function follow(
+  { params }: Warning & { kind: "edge-endpoint-not-at-scope" },
+  place: string,
+  from: string,
+  surroundings?: Surroundings,
+) {
+  const { candidates, placement } = params;
+  if (candidates) return judge(place, from, candidates[0], surroundings);
+  if (!placement) return undefined;
+  return judge(PLACE_OF[placement.hostId], placement.source, placement.target, surroundings);
+}
 
 const OUTSIDE_SHOP = /^top-level|in a top-level/;
 const CASES = Object.entries(PLACES).flatMap(([place, from]) => [
@@ -234,15 +250,8 @@ describe.each(CASES)("an edge declared in: $place ($surroundings)", (c) => {
     for (const to of TARGETS) {
       for (const w of judged(place, from, to).reports) {
         if (w.kind !== "edge-endpoint-not-at-scope") continue;
-        const { fix, candidates, placement, ownerId, endpointId } = w.params;
-        const followed =
-          fix === "spell"
-            ? judged(place, from, candidates![0])
-            : fix === "qualify"
-              ? judged(place, from, `${ownerId}.${endpointId}`)
-              : fix === "place"
-                ? judged(PLACE_OF[placement!.hostId], placement!.hostId, placement!.target)
-                : undefined;
+        const { fix } = w.params;
+        const followed = follow(w, place, from, surroundings);
         if (followed && followed.drawn.length === 0) failed.push(`${to}: ${fix}`);
         // Each edge here starts at its own block, so there is nothing to anchor.
         if (fix === "anchor") failed.push(`${to}: anchor`);
@@ -252,14 +261,168 @@ describe.each(CASES)("an edge declared in: $place ($surroundings)", (c) => {
   });
 });
 
-describe("an edge written outside its source block", () => {
-  it.each([
-    ["client", "Api", "Erp.Led"],
-    ["database", "Api", "Erp.Led"],
-  ])("in a %s, with a whole path, is sent to its source", (place, from, to) => {
-    const { drawn, reports } = judge(place, from, to);
+// Two children of one block are nodes of that block's own view, so it draws an
+// edge between them that the block declares (#4050).
+describe("an edge between two children of the block that declares it", () => {
+  const STORES: Record<string, (edge: string) => string> = {
+    database: (edge) => `system S { service A {} database Box { table a table b ${edge} } }`,
+    queue: (edge) => `system S { service A {} queue Box { queue a {} queue b {} ${edge} } }`,
+    storage: (edge) => `system S { service A {} storage Box { bucket a {} bucket b {} ${edge} } }`,
+    usecase: (edge) => `system S { service A { domain D {
+      usecase Box { resource a {} resource b {} ${edge} } } } }`,
+    "top-level database": (edge) => `database Box { table a table b ${edge} }`,
+  };
+  const at = (block: string, edge: string) => {
+    const { value } = Parser.parse(STORES[block](`${edge} "${LABEL}"`));
+    const reports = analyze(value, []).filter((w) => UNDRAWN.has(w.kind));
+    return { drawn: drawnOn(value), reports };
+  };
+
+  it.each(Object.keys(STORES))("%s: is drawn on its own view and not reported", (block) => {
+    const { drawn, reports } = at(block, "a -> b");
+    expect(drawn).toEqual([expect.stringMatching(/Box: a -> b$/)]);
+    expect(reports).toEqual([]);
+  });
+
+  it("takes the whole path of the other child too", () => {
+    expect(at("database", "a -> S.Box.b")).toEqual(at("database", "a -> b"));
+  });
+
+  it("reports a path that does not start at a system, and spells the whole one", () => {
+    const { drawn, reports } = at("database", "a -> Box.b");
     expect(drawn).toEqual([]);
-    expect(reports.map((w) => "fix" in w.params && w.params.fix)).toEqual(["anchor"]);
+    expect(reports.map((w) => w.params)).toEqual([
+      expect.objectContaining({ endpointId: "Box.b", fix: "spell", candidates: ["S.Box.b"] }),
+    ]);
+  });
+
+  it.each([
+    ["a -> A", "A"],
+    ["A -> a", "a"],
+  ])("%s runs out of the block, so it is reported", (edge) => {
+    const { drawn, reports } = at("database", edge);
+    expect(drawn).toEqual([]);
+    expect(reports).toHaveLength(1);
+  });
+
+  it.each([
+    ["service", "service Box { domain Box {} domain b {} Box -> b", "}"],
+    ["domain", "service A { domain Box { usecase Box {} usecase b {} Box -> b", "} }"],
+  ])("a %s whose child has its id", (_, open, close) => {
+    const { value } = Parser.parse(`system S { ${open} "${LABEL}" ${close} }`);
+    expect(drawnOn(value)).toEqual([expect.stringMatching(/Box: Box -> b$/)]);
+    expect(analyze(value, []).filter((w) => UNDRAWN.has(w.kind))).toEqual([]);
+  });
+
+  it("an entity is not a node of its domain's view, so the edge is reported", () => {
+    const { value } = Parser.parse(
+      `system S { service A { domain Box { entity Box {} entity b {} Box -> b "${LABEL}" } } }`,
+    );
+    expect(drawnOn(value)).toEqual([]);
+    expect(analyze(value, []).filter((w) => UNDRAWN.has(w.kind))).toHaveLength(1);
+  });
+
+  it("leaves a source that a service may not have to the parser's error", () => {
+    const { value, diagnostics } = Parser.parse(
+      `system S { service Box { domain a {} domain b {} a -> b "${LABEL}" } }`,
+    );
+    expect(diagnostics.map((d) => d.code)).toEqual(["edge-source-mismatch"]);
+    expect(analyze(value, []).filter((w) => UNDRAWN.has(w.kind))).toEqual([]);
+  });
+});
+
+// The blocks that take an edge with any source. Their hint names the block the
+// edge starts at, and following it once has to be enough (#4052).
+describe.each(["system", "client", "database"])(
+  "an edge written in a %s, outside its source block",
+  (place) => {
+    const SOURCES = Object.values(PLACES).filter(
+      (id) => id !== PLACES[place as keyof typeof PLACES],
+    );
+    const spellings = {
+      "its id": SOURCES,
+      // No view reads a source as a path (#4062).
+      "a path": DECLARED.filter(
+        (p) => p.includes(".") && SOURCES.some((id) => p.endsWith(`.${id}`)),
+      ),
+    };
+
+    it.each(Object.entries(spellings))(
+      "with %s as the source",
+      (spelling, sources) => {
+        const failed: string[] = [];
+        for (const source of sources) {
+          const from = source.includes(".") ? `"${source}"` : source;
+          for (const to of TARGETS) {
+            if (DRAWIO_ONLY(place, from) || DRAWIO_ONLY(place, to)) continue;
+            const { drawn, reports } = judge(place, from, to);
+            if (drawn.length > 0 === reports.length > 0)
+              failed.push(`${from} -> ${to}: both or none`);
+            if (drawn.length > 0 && spelling === "a path") failed.push(`${from} -> ${to}: drawn`);
+            for (const w of reports) {
+              if (w.kind !== "edge-endpoint-not-at-scope") continue;
+              const followed = follow(w, place, from);
+              // A target that names nothing stays undrawn wherever the edge goes.
+              const dangling = reports.some((r) => r.kind !== w.kind);
+              if (followed && !dangling && followed.drawn.length === 0) {
+                failed.push(`${from} -> ${to}: ${JSON.stringify(w.params)}`);
+              }
+            }
+          }
+        }
+        expect(failed).toEqual([]);
+      },
+      30_000,
+    );
+  },
+);
+
+describe("the hint for an edge that its source block has to declare", () => {
+  const paramsOf = (source: string) =>
+    analyze(Parser.parse(source).value, [])
+      .filter((w) => UNDRAWN.has(w.kind))
+      .map((w) => w.params);
+
+  it("names the final form at once (#4052)", () => {
+    const [params] = paramsOf(`
+system Shop { service Api {} service Web { domain Catalog {} } client K [web] { Api -> Catalog } }`);
+    expect(params).toMatchObject({
+      fix: "anchor",
+      placement: { hostKind: "service", hostId: "Api", source: "Api", target: "Shop.Web.Catalog" },
+    });
+  });
+
+  it("keeps a source path's edge in its block when the id is enough (#4062)", () => {
+    const [params, ...rest] = paramsOf(`
+system Shop { service Api {} service Web {} "Shop.Api" -> Web }`);
+    expect(rest).toEqual([]);
+    expect(params).toMatchObject({
+      endpointId: "Shop.Api",
+      pathSource: true,
+      fix: "place",
+      placement: { hostKind: "system", hostId: "Shop", source: "Api", target: "Web" },
+    });
+  });
+
+  it("reads a quoted source with a dot as an id first", () => {
+    const at = (services: string) => paramsOf(`system S { ${services} service b {} "x.a" -> b }`);
+    expect(at('service "x.a" {}')).toEqual([]);
+    expect(at('service "x.a" {} service x { domain a {} }')).toEqual([]);
+    const [params] = at('service A { domain "x.a" {} }');
+    expect(params).toMatchObject({ placement: { hostId: "A", source: "A", target: "S.b" } });
+    expect(params).not.toHaveProperty("pathSource");
+  });
+
+  it.each([
+    ["A B", '"A B".E'],
+    ["a.b", '"a.b".E'],
+  ])("quotes the domain %s of an entity, and the respelling is drawn", (domain, respelled) => {
+    const source = (to: string) => `system S { service A {
+      domain Orders { entity Order { Order -> ${to} "${LABEL}" } }
+      domain "${domain}" { entity E {} }
+    } }`;
+    expect(paramsOf(source("E"))).toMatchObject([{ fix: "qualify", candidates: [respelled] }]);
+    expect(drawnOn(Parser.parse(source(respelled)).value)).not.toEqual([]);
   });
 });
 
@@ -279,7 +442,11 @@ system Shop { service Api {
   domain Orders { entity Order { Order -> Customer } }
   domain Customers { entity Customer {} }
 } }`);
-    expect(params).toMatchObject({ fix: "qualify", ownerId: "Customers", ownerKind: "domain" });
+    expect(params).toMatchObject({
+      fix: "qualify",
+      ownerId: "Customers",
+      candidates: ["Customers.Customer"],
+    });
   });
 
   it("only the spellings that get drawn are offered", () => {

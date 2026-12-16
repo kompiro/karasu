@@ -155,6 +155,11 @@ export function renderWarning(w: Warning, t: TranslateFn): FormattedWarning {
       };
     case "edge-endpoint-not-at-scope": {
       const { ownerId, endpointId, endpointKind, scopeKind, from, to } = w.params;
+      const details = [edgeScopeHint(w.params, t)];
+      if (w.params.pathSource) {
+        const message = t("warning.edgeEndpointNotAtScope.pathSourceMessage", { from, to });
+        return { message, details };
+      }
       return {
         message: t("warning.edgeEndpointNotAtScope.message", {
           from,
@@ -166,7 +171,7 @@ export function renderWarning(w: Warning, t: TranslateFn): FormattedWarning {
           scopeId: w.params.scopeId,
           scopeKind,
         }),
-        details: [edgeScopeHint(w.params, t)],
+        details,
       };
     }
     case "edge-target-ambiguous":
@@ -346,22 +351,18 @@ function edgeScopeHint(
   p: WarningParamsByKind["edge-endpoint-not-at-scope"],
   t: TranslateFn,
 ): string {
-  const { from, to, endpointId } = p;
+  const [target = ""] = p.candidates ?? [];
   if (p.fix === "spell") {
-    const candidates = p.candidates ?? [];
+    const { endpointId, candidates = [] } = p;
     return t("warning.edgeEndpointNotAtScope.descendHint", { endpointId, candidates });
   }
-  if (p.fix === "qualify") {
-    return t("warning.edgeEndpointNotAtScope.qualifyHint", {
-      ownerId: p.ownerId ?? "",
-      endpointId,
-    });
+  if (p.fix === "qualify") return t("warning.edgeEndpointNotAtScope.qualifyHint", { target });
+  if (p.fix !== "apart" && p.placement !== undefined) {
+    const { hostKind, hostId, source, target: to } = p.placement;
+    const placement = { hostKind, hostId, edge: `${source} -> ${to}` };
+    if (p.pathSource) return t("warning.edgeEndpointNotAtScope.pathSourceHint", placement);
+    if (p.fix === "anchor") return t("warning.edgeEndpointNotAtScope.anchorHint", placement);
+    return t("warning.edgeEndpointNotAtScope.placeHint", placement);
   }
-  if (p.fix === "place" && p.placement !== undefined) {
-    const { hostKind, hostId, source, target } = p.placement;
-    const edge = `${source} -> ${target}`;
-    return t("warning.edgeEndpointNotAtScope.placeHint", { hostKind, hostId, edge });
-  }
-  if (p.fix === "anchor") return t("warning.edgeEndpointNotAtScope.anchorHint", { from, to });
   return t("warning.edgeEndpointNotAtScope.apartHint");
 }
