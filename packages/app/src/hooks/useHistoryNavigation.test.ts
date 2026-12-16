@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
-import { buildHash, parseHash, shareTargetToHash } from "./history-hash.js";
+import {
+  buildHash,
+  isSameHash,
+  parseHash,
+  resolveAnchorPath,
+  shareTargetToHash,
+} from "./history-hash.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
 import { anchorId } from "@karasu-tools/core";
 import { useReducer } from "react";
@@ -21,6 +27,8 @@ describe("anchor parity: buildHash ↔ core anchorId", () => {
     ["system", "Payment"],
     ["org", "ecTeam"],
     ["system", "weird id/with.chars"],
+    ["system", "編集"],
+    ["org", "開発 チーム"],
     ["org", "root"],
   ])("buildHash(%s,[%s]) base matches #anchorId", (view, id) => {
     const hash = buildHash(view as "system" | "org", [id]);
@@ -378,6 +386,82 @@ describe("parseHash", () => {
   });
 });
 
+// ─── Non-ASCII ids (#4138, docs/spec/permalink.md) ────────────────────────────
+// A browser returns the non-ASCII characters of `location.hash` percent-encoded.
+
+describe("a hash with a non-ASCII id (#4138)", () => {
+  it("reads the browser's encoded form and the plain form alike", () => {
+    for (const hash of ["#krs-system-編集:受付", encodeURI("#krs-system-編集:受付")]) {
+      expect(parseHash(hash)).toMatchObject({
+        activeView: "system",
+        nodeId: "編集",
+        highlightNodeId: "受付",
+      });
+    }
+    expect(parseHash(encodeURI("#krs-org-開発"))?.nodeId).toBe("開発");
+    expect(parseHash(encodeURI("#krs-entity-注文"))).toMatchObject({
+      nodeId: "注文",
+      isEntityView: true,
+    });
+  });
+
+  it("does not read an encoded separator as one", () => {
+    expect(parseHash("#krs-deploy:a%3Ab%3Fc?file=%2Findex.krs")).toMatchObject({
+      highlightNodeId: "a:b?c",
+      filePath: "/index.krs",
+    });
+  });
+
+  it("keeps a % that starts no valid sequence instead of throwing", () => {
+    for (const id of ["%", "%zz", "%E7%B7", "%FF"]) {
+      expect(parseHash(`#krs-system-${id}`)?.nodeId).toBe(id);
+    }
+  });
+
+  it("round-trips a highlight that contains a literal %", () => {
+    const hash = buildHash("system", [], { highlight: "100%41" });
+    expect(parseHash(hash)?.highlightNodeId).toBe("100%41");
+  });
+
+  it("isSameHash compares what the two hashes name", () => {
+    expect(isSameHash(encodeURI("#krs-system-編集"), "#krs-system-編集")).toBe(true);
+    expect(isSameHash("#krs-system-%e7%b7%a8", "#krs-system-%E7%B7%A8")).toBe(true);
+    expect(isSameHash(encodeURI("#krs-system-編集"), "#krs-system-公開")).toBe(false);
+  });
+});
+
+describe("resolveAnchorPath (#4138)", () => {
+  const index = new Map([
+    ["編集", ["Web", "編集"]],
+    ["公開", ["Web", "公開"]],
+    ["order/svc", ["order/svc"]],
+    ["Order Desk", ["Web", "Order Desk"]],
+    ["Order_Desk", ["Web", "Order_Desk"]],
+    ["a/b", ["a/b"]],
+    ["a.b", ["a.b"]],
+  ]);
+
+  it.each([
+    ["編集", ["Web", "編集"]],
+    ["公開", ["Web", "公開"]],
+    // The sanitized form of one id.
+    ["order_svc", ["order/svc"]],
+    // An id written as it is wins over another id's sanitized form.
+    ["Order_Desk", ["Web", "Order_Desk"]],
+    // Two ids have this form: the root rather than a guess.
+    ["a_b", []],
+    // The form `編集` had before #4138, and an id the model does not have.
+    ["__", []],
+    ["Missing", []],
+  ])("resolves %s to %j", (segment, path) => {
+    expect(resolveAnchorPath(index, segment)).toEqual(path);
+  });
+
+  it("resolves to the root without an index", () => {
+    expect(resolveAnchorPath(undefined, "編集")).toEqual([]);
+  });
+});
+
 // ─── useHistoryNavigation ─────────────────────────────────────────────────────
 
 function makeDispatch() {
@@ -413,14 +497,15 @@ function makeOptions(overrides: Partial<Parameters<typeof useHistoryNavigation>[
  * render; without it, only after `indexNow()` (a model compiled a render
  * later).
  */
-function renderWithReducer(withSeed: boolean) {
+function renderWithReducer(
+  withSeed: boolean,
+  index: Map<string, string[]> = new Map([["A", ["A"]]]),
+) {
   let indexed = false;
   const hook = renderHook(() => {
     const [state, dispatch] = useReducer(appReducer, initialState);
     const nodePathIndex =
-      state.fileContent && (withSeed || indexed)
-        ? new Map([["A", ["A"]]])
-        : new Map<string, string[]>();
+      state.fileContent && (withSeed || indexed) ? index : new Map<string, string[]>();
     useHistoryNavigation(
       makeOptions({
         dispatch,
@@ -843,6 +928,59 @@ describe("useHistoryNavigation", () => {
       });
       expect(pushState).toHaveBeenCalledTimes(1);
       pushState.mockRestore();
+    });
+  });
+
+  // #4138: `#krs-system-__` named no node, so a reload fell back to the root;
+  // and the hash the hook builds never equals the encoded one it reads back.
+  describe("a drill into a non-ASCII id (#4138)", () => {
+    const INDEX = new Map([
+      ["編集", ["Web", "編集"]],
+      ["公開", ["Web", "公開"]],
+    ]);
+    const seed: AppAction = { type: "SELECT_FILE", path: "/index.krs", content: "system S {}" };
+
+    it("is restored from its hash without a history entry", async () => {
+      history.replaceState(null, "", "#krs-system-公開:公開?file=%2Findex.krs");
+      expect(location.hash).toContain("%E5%85%AC");
+      const { result } = renderWithReducer(true, INDEX);
+      const pushState = vi.spyOn(history, "pushState");
+      await act(async () => {
+        result.current.dispatch(seed);
+      });
+      expect(result.current.state.viewPath).toEqual(["Web", "公開"]);
+      expect(result.current.state.highlightedNodeId).toBe("公開");
+      expect(pushState).not.toHaveBeenCalled();
+      pushState.mockRestore();
+    });
+
+    it("adds one entry, and none when the same place is written again", async () => {
+      history.replaceState(null, "", "#krs-system-root?file=%2Findex.krs");
+      const { result } = renderWithReducer(true, INDEX);
+      await act(async () => {
+        result.current.dispatch(seed);
+      });
+      const pushState = vi.spyOn(history, "pushState");
+      await act(async () => {
+        result.current.dispatch({ type: "SET_VIEW_PATH", path: ["Web", "編集"] });
+      });
+      // A new array for the same path runs the state → hash effect again.
+      await act(async () => {
+        result.current.dispatch({ type: "SET_VIEW_PATH", path: ["Web", "編集"] });
+      });
+      expect(pushState).toHaveBeenCalledTimes(1);
+      pushState.mockRestore();
+    });
+
+    it("is restored on Back and Forward", async () => {
+      const dispatch = makeDispatch();
+      renderHook(() => useHistoryNavigation(makeOptions({ dispatch, nodePathIndex: INDEX })));
+      dispatch.mockClear();
+      history.replaceState(null, "", "#krs-system-編集");
+      await act(async () => {
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      expect(dispatch).toHaveBeenCalledWith({ type: "SET_VIEW_PATH", path: ["Web", "編集"] });
     });
   });
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Dispatch } from "react";
 import type { AppAction, ActiveView, HighlightAttribute } from "../state/app-reducer.js";
-import { buildHash, parseHash } from "./history-hash.js";
+import { buildHash, isSameHash, parseHash, resolveAnchorPath } from "./history-hash.js";
 import { useLatestRef } from "./useLatestRef.js";
 import type { FileSelectionStatus } from "./useFileSelection.js";
 import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
@@ -291,7 +291,7 @@ export function useHistoryNavigation({
       pendingNodeIdRef.current = null;
     } else if (nodeId !== null) {
       if (!index || index.size === 0) return;
-      const resolvedPath = index.get(nodeId) ?? [];
+      const resolvedPath = resolveAnchorPath(index, nodeId);
       pendingNodeIdRef.current = null;
       restoreTargetRef.current.viewPath = resolvedPath;
       dispatch({ type: "SET_VIEW_PATH", path: resolvedPath });
@@ -367,7 +367,7 @@ export function useHistoryNavigation({
       highlight: highlightedNodeId,
       file: currentFilePath,
     });
-    if (location.hash !== newHash) {
+    if (!isSameHash(location.hash, newHash)) {
       const isInitialLoad = prev === null && currentFilePath !== null;
       if (isInitialLoad || restoringDeepLinkRef.current) {
         history.replaceState(null, "", newHash);
@@ -451,8 +451,8 @@ export function useHistoryNavigation({
         parsed.nodeId === null
           ? []
           : parsed.activeView === "org"
-            ? (orgPathIndex?.get(parsed.nodeId) ?? [])
-            : (nodePathIndex.get(parsed.nodeId) ?? []);
+            ? resolveAnchorPath(orgPathIndex, parsed.nodeId)
+            : resolveAnchorPath(nodePathIndex, parsed.nodeId);
       dispatch({ type: "SET_VIEW_PATH", path });
 
       queueMicrotask(() => {

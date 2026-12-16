@@ -1,4 +1,4 @@
-import { anchorId } from "@karasu-tools/core";
+import { anchorId, sanitizeId } from "@karasu-tools/core";
 import type { ShareTarget } from "@karasu-tools/core";
 import type { ActiveView } from "../state/app-reducer.js";
 
@@ -89,7 +89,10 @@ export function buildHash(
       throw new Error(`unhandled activeView: ${String(_exhaustive)}`);
     }
   }
-  const withHighlight = highlightNodeId ? `${base}:${highlightNodeId}` : base;
+  // `%` starts an escape that `parseHash` reads back, so a literal one is escaped.
+  const withHighlight = highlightNodeId
+    ? `${base}:${highlightNodeId.replaceAll("%", "%25")}`
+    : base;
   return filePath ? `${withHighlight}?file=${encodeURIComponent(filePath)}` : withHighlight;
 }
 
@@ -107,6 +110,45 @@ export function shareTargetToHash(target: ShareTarget): string {
     entityView: target.entityView ?? false,
     highlight: target.highlight ?? null,
   });
+}
+
+/**
+ * Undo the percent-encoding of a fragment. A browser returns a non-ASCII
+ * character of `location.hash` encoded (`編集` as `%E7%B7%A8%E9%9B%86`), and a
+ * copied link carries that form too. A `%` that starts no valid sequence stays
+ * as it is: the value comes from a URL anyone can write, so it must not throw.
+ */
+function decodeFragment(fragment: string): string {
+  return fragment.replace(/(?:%[0-9a-fA-F]{2})+/g, (escaped) => {
+    try {
+      return decodeURIComponent(escaped);
+    } catch {
+      return escaped;
+    }
+  });
+}
+
+/** Whether two hashes name the same place, whichever of them the browser encoded. */
+export function isSameHash(a: string, b: string): boolean {
+  return decodeFragment(a) === decodeFragment(b);
+}
+
+/**
+ * The view path the `<id>` segment of an anchor names in `index`, or `[]` (the
+ * view's root) when it names none. The id written as it is wins; otherwise the
+ * segment is the sanitized form of an id (`order/svc` as `order_svc`), which is
+ * followed only when a single id has that form, so a link never opens a node it
+ * was not made for (docs/spec/permalink.md).
+ */
+export function resolveAnchorPath(
+  index: ReadonlyMap<string, string[]> | undefined,
+  segment: string,
+): string[] {
+  if (index === undefined) return [];
+  const exact = index.get(segment);
+  if (exact !== undefined) return exact;
+  const matches = [...index].filter(([id]) => sanitizeId(id) === segment);
+  return matches.length === 1 ? matches[0][1] : [];
 }
 
 /**
@@ -141,9 +183,11 @@ export function parseHash(hash: string): {
   let highlightNodeId: string | null = null;
   let base = core;
   if (colonIdx !== -1) {
-    highlightNodeId = core.slice(colonIdx + 1) || null;
+    highlightNodeId = decodeFragment(core.slice(colonIdx + 1)) || null;
     base = core.slice(0, colonIdx);
   }
+  // Decoded after the split, so an encoded `:` or `?` is not read as a separator.
+  base = decodeFragment(base);
 
   // Exhaustive dispatch table — `satisfies Record<ActiveView, ...>` on
   // PARSE_DISPATCHERS makes adding a new ActiveView a compile error here as

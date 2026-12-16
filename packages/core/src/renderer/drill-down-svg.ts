@@ -6,11 +6,11 @@ import { VIEW_TYPES, type ViewType } from "./bundle-views.js";
 import { extractEntityView } from "../view/entity-relations.js";
 import { createViewExtractor, physicalTargetsOf } from "../view/view-extract.js";
 import type { ViewPath } from "../view/view-slice.js";
-import { withUnassignedSystem, withoutUnassignedSegment } from "../view/unassigned-system.js";
-import { nodePathRefId } from "../parser/node-path.js";
+import { withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { render, sanitizeId, anchorId, legendScopeForLogicalSlice } from "./svg-renderer.js";
+import { orgAnchorOwner, systemAnchorOwner } from "./anchor-owner.js";
 import { cardLinkKey } from "./node-card.js";
 import {
   buildGroupLabelIndex,
@@ -132,27 +132,6 @@ function collectDrillDownLevels<S>(
       viewPrefix,
     );
   }
-}
-
-/**
- * Decides which node a system-view anchor names, by the index the SPA resolves
- * `#krs-system-<id>` / `#krs-entity-<id>` through (`nodePathIndex`, TPL-1583),
- * so the static bundle and the app land on the same node (TPL-1827, #2933).
- *
- * An id the index does not cover (not one of its kinds) is owned by the first
- * path the walk reaches it at, which is the level the bundle used to show.
- */
-function systemAnchorOwner(nodePathIndex: ReadonlyMap<string, readonly string[]>) {
-  const firstSeen = new Map<string, string>();
-  return (path: readonly string[]): boolean => {
-    const id = path[path.length - 1];
-    const key = nodePathRefId(withoutUnassignedSegment(path));
-    const winner = nodePathIndex.get(id);
-    if (winner !== undefined) return nodePathRefId(winner) === key;
-    const seen = firstSeen.get(id);
-    if (seen === undefined) firstSeen.set(id, key);
-    return (seen ?? key) === key;
-  };
 }
 
 /**
@@ -373,6 +352,7 @@ export function buildDrillDownSvgOrg(
       getSlice: (path) => extractOrgView(krsFile.organizations, path),
       hasContent: (slice) => slice.focusedTeam !== null || slice.teams.length > 0,
       getChildren: orgDrillChildren,
+      ownsAnchor: orgAnchorOwner(),
       // renderOrgView paints the legend footer on its top-level branch only,
       // so drilled team levels stay legend-free (org has no depth vocabulary).
       render: (slice, links) =>
@@ -767,6 +747,7 @@ export function buildAllViewsSvg(
         getSlice: (path) => extractOrgView(krsFile.organizations, path),
         hasContent: (slice) => slice.focusedTeam !== null || slice.teams.length > 0,
         getChildren: orgDrillChildren,
+        ownsAnchor: orgAnchorOwner(),
         render: (slice, links) =>
           renderOrgView(slice, styles, displayMode, links, { theme, ...legendOptions }),
       },

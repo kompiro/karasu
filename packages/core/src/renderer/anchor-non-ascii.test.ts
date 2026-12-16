@@ -1,0 +1,173 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { Parser } from "../parser/parser.js";
+import type { SvgResult } from "./all-layers-svg.js";
+import { buildAllViewsSvg, buildDrillDownSvg, buildDrillDownSvgOrg } from "./drill-down-svg.js";
+import { loadExampleCorpus, renderEveryView } from "./fixtures/example-corpus.js";
+import { resetRegistryToBuiltins } from "./shapes.js";
+import { anchorId, sanitizeId } from "./svg-renderer.js";
+
+// #4138: `sanitizeId` turned every non-ASCII character into `_`, so two Japanese
+// ids of one length shared an anchor and one card opened the other's level. AT-4138.
+
+beforeEach(() => {
+  resetRegistryToBuiltins();
+});
+
+const anchorsOf = (svg: string): string[] =>
+  [...svg.matchAll(/\sid="(krs-[^"]*)"/g)].map((m) => m[1]);
+
+const repeated = (values: string[]): string[] =>
+  values.filter((value, i) => values.indexOf(value) !== i);
+
+/** The body of the only level with this anchor. */
+const levelBody = (svg: string, anchor: string): string => {
+  const levels = svg.split(/(?=<g id="krs-[^"]*" class="krs-view)/);
+  const own = levels.filter((level) => level.startsWith(`<g id="${anchor}"`));
+  expect(own).toHaveLength(1);
+  return own[0];
+};
+
+/** Path of every linked card on a level, with the anchor its link opens. */
+const cardLinks = (body: string): Record<string, string> =>
+  Object.fromEntries(
+    [...body.matchAll(/<a href="#([^"]+)"><g data-node-id="[^"]+" data-node-path="([^"]+)"/g)].map(
+      (m) => [m[2], m[1]],
+    ),
+  );
+
+describe("sanitizeId", () => {
+  // Published permalinks hold these (docs/spec/permalink.md): the right-hand
+  // side is what karasu has always emitted and must not change.
+  it.each([
+    ["Payment", "Payment"],
+    ["payment-api", "payment-api"],
+    ["order_svc2", "order_svc2"],
+    ["order/svc", "order_svc"],
+    ["OrderDB.OrderTable", "OrderDB_OrderTable"],
+    ["Edit a draft", "Edit_a_draft"],
+    ["a:b?c#d%e", "a_b_c_d_e"],
+  ])("leaves the anchor of the ASCII id %s as it was", (id, segment) => {
+    expect(sanitizeId(id)).toBe(segment);
+  });
+
+  it("maps each ASCII character as it always has", () => {
+    for (let code = 0; code < 0x80; code++) {
+      const ch = String.fromCharCode(code);
+      expect(sanitizeId(ch)).toBe(/[a-zA-Z0-9_-]/.test(ch) ? ch : "_");
+    }
+  });
+
+  it.each(["編集", "公開", "ユーザー管理", "注文2", "Größe", "заказ", "café", "𠮷野家", "क्षमा"])(
+    "keeps the letters, marks and digits of %s",
+    (id) => {
+      expect(sanitizeId(id)).toBe(id);
+    },
+  );
+
+  it("replaces a symbol of any script", () => {
+    expect(sanitizeId("受注・発注 (新)")).toBe("受注_発注__新_");
+  });
+});
+
+// The model of the Issue.
+const SAME_LENGTH = `
+system Shop {
+  service Web {
+    domain "編集" { usecase Draft { resource DraftTable } }
+    domain "公開" { usecase Publish { resource PostTable } }
+  }
+}
+`;
+
+const BUILDERS: [string, (src: string) => SvgResult][] = [
+  ["buildDrillDownSvg", (src) => buildDrillDownSvg(Parser.parse(src).value)],
+  ["buildAllViewsSvg", (src) => buildAllViewsSvg(Parser.parse(src).value)],
+];
+
+describe.each(BUILDERS)("%s: non-ASCII ids of one length (#4138)", (_name, build) => {
+  it("opens each card's own level", () => {
+    const { svg } = build(SAME_LENGTH);
+    expect(cardLinks(levelBody(svg, "krs-system-Web"))).toEqual({
+      "Shop.Web.編集": "krs-system-編集",
+      "Shop.Web.公開": "krs-system-公開",
+    });
+    expect(levelBody(svg, "krs-system-編集")).toContain('data-node-id="Draft"');
+    expect(levelBody(svg, "krs-system-公開")).toContain('data-node-id="Publish"');
+  });
+
+  it("gives the entity views their own anchors too", () => {
+    const { svg } = build(`
+system Shop {
+  service Web {
+    domain "注文" { entity Order {} }
+    domain "請求" { entity Invoice {} }
+  }
+}
+`);
+    expect(levelBody(svg, "krs-entity-注文")).toContain('data-node-id="Order"');
+    expect(levelBody(svg, "krs-entity-請求")).toContain('data-node-id="Invoice"');
+  });
+
+  // Ids that differ only in symbols still meet in one anchor. A fragment opens
+  // one level, so the second card is drawn without a link, as for two nodes of
+  // one id (#2933), instead of opening the first one's level.
+  it("never links a card to the level of an id that differs only in symbols", () => {
+    const { svg } = build(`
+system Shop {
+  service Web {
+    domain "受注/発注" { usecase First {} entity A {} }
+    domain "受注・発注" { usecase Second {} entity B {} }
+  }
+}
+`);
+    expect(repeated(anchorsOf(svg))).toEqual([]);
+    const web = levelBody(svg, "krs-system-Web");
+    expect(Object.values(cardLinks(web))).toEqual(["krs-system-受注_発注"]);
+    expect(web).toContain('data-node-id="受注・発注"');
+    expect(levelBody(svg, "krs-system-受注_発注")).toContain('data-node-id="First"');
+    expect(levelBody(svg, "krs-entity-受注_発注")).toContain('data-node-id="A"');
+  });
+});
+
+it("opens each team's own level in the org view (#4138)", () => {
+  const { svg } = buildDrillDownSvgOrg(
+    Parser.parse(`
+organization Acme {
+  team "開発" { member alice {} }
+  team "運用" { member bob {} }
+  team "a/b" { member carol {} }
+  team "a.b" { member dave {} }
+}
+`).value,
+  );
+  expect(levelBody(svg, "krs-org-開発")).toContain("alice");
+  expect(levelBody(svg, "krs-org-運用")).toContain("bob");
+  expect(levelBody(svg, "krs-org-a_b")).toContain("carol");
+  expect(repeated(anchorsOf(svg))).toEqual([]);
+});
+
+describe("every shipped example", () => {
+  it("emits each anchor once", async () => {
+    const problems: string[] = [];
+    let japanese = 0;
+    for (const entry of await loadExampleCorpus()) {
+      const anchors = anchorsOf(renderEveryView(entry, "none"));
+      problems.push(...repeated(anchors).map((anchor) => `${entry.name}: ${anchor} twice`));
+      japanese += anchors.filter((anchor) => /\P{ASCII}/u.test(anchor)).length;
+    }
+    expect(problems).toEqual([]);
+    // `ja/multi-file-system` has quoted Japanese ids, so the walk is not empty.
+    expect(japanese).toBeGreaterThan(0);
+  }, 120_000);
+
+  it("ja/multi-file-system: the domains that shared #krs-system-__ have their own levels", async () => {
+    const entry = (await loadExampleCorpus()).find(
+      (e) => e.name === "ja/multi-file-system/index.krs",
+    )!;
+    const anchors = anchorsOf(renderEveryView(entry, "none"));
+    expect(anchors).not.toContain("krs-system-__");
+    expect(anchors).toEqual(
+      expect.arrayContaining([anchorId("system", "編集"), anchorId("system", "公開")]),
+    );
+  }, 120_000);
+});

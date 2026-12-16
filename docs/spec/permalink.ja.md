@@ -39,9 +39,19 @@ SVG からコピーした fragment はアプリでも解決し、その逆も成
   entity サブモードを ON にし、`buildHash` が `#krs-system-<domainId>` の代わりに
   `#krs-entity-<domainId>` を出力、`parseHash` が復元する。share `target` では
   boolean の `entityView` フラグで運ぶ（`orgTree` を踏襲）。
-- **`<id>`** — ドリル先要素の**著者が付けた `id`**。`sanitizeId` を通す
-  （`[A-Za-z0-9_-]` 以外は `_`）。リテラル `root` は view の最上位を表す。
-  identity は常に `id` であり、`label` や翻訳 / 表示文字列は使わない。
+- **`<id>`** — ドリル先要素の**著者が付けた `id`**。`sanitizeId` を通す:
+  すべての言語の文字・結合文字・数字と、`-` と `_` はそのまま残り、ほかの文字は
+  `_` になる。`編集` は `#krs-system-編集`、`order/svc` は `#krs-system-order_svc`
+  になる。リテラル `root` は view の最上位を表す。identity は常に `id` であり、
+  `label` や翻訳 / 表示文字列は使わない。
+  - ブラウザは ASCII 以外の id をパーセントエンコードした形
+    （`#krs-system-%E7%B7%A8%E9%9B%86`）で見せたりコピーしたりすることがある。
+    どちらの形でも同じ要素を開く。
+  - 置き換わる文字だけが違う id（`a/b` と `a.b`）は 1 つのアンカーを共有し、開く階層は
+    1 つになる。静的バンドルは、たどる順で最初の id にアンカーを与え、もう一方の
+    カードはリンク無しで描く。SPA は、`id` がアンカーの文字どおりの要素を開く。
+    無ければ、その形になる `id` の要素が 1 つだけのときにそれを開き、2 つ以上なら
+    view の最上位を開く。
 - **`:<highlight>`** _(SPA のみ)_ — 着地時にフォーカス強調する `id`（任意）。
   静的 SVG は highlight チャネルを持たない（CSS `:target` は1要素のみ選択）ため、
   この接尾は静的 SVG では落とす。
@@ -109,5 +119,10 @@ repo-backed 形が **generation ではなく resolution** であることから 
 の anchor が解決しなくなると CI を落とす（#1830）。`label` に
 アンカーして回避してはならない — label は表示 / i18n 文字列であり identity では
 ない。
+
+**ASCII 以外の文字がすべて `_` になっていた頃のアンカーも stale である**
+（[#4138](https://github.com/kompiro/karasu/issues/4138)）。`#krs-system-__` は 2 文字の
+日本語の id ならどれでも指していたので、rename した `id` と同じく view の最上位を開く。
+リンクをコピーし直せば、要素を指すものになる。ASCII だけの id のアンカーは変わらない。
 
 > Related TPLs: [TPL-1827](../test-perspectives/TPL-1827-deep-link-anchor-cross-surface-parity.md) — 静的 SVG と SPA ハッシュのアンカーは1つの id ベース文法を保たねばならない。drift すると permalink が片方のサーフェスでしか解決しなくなる。[TPL-2920](../test-perspectives/TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md) — 同じ id のノードが 2 つあるとき、bare id を引く消費側ごとに着地点を決める。静的バンドルの着地点は SPA と同じ。[TPL-3113](../test-perspectives/TPL-3113-written-path-resolves-to-its-node.md) — ノードについて書いた path（index の値、カードの `data-node-path`）はそのノードに解決し戻る。system の段のない path で開いたトップレベルのノードが、描かれるノードになる。
