@@ -176,7 +176,7 @@ export class NodeArrival {
 
   /**
    * Whether `owner`'s model has `node`, a child of `system` in a file it imports:
-   * every declaration behind it and behind what is under it.
+   * landing it now would add nothing and collide with nothing.
    */
   holds(owner: KrsFile, system: KrsNode, node: KrsNode): boolean {
     const parent = owner.systems.find((s) => s.id === system.id);
@@ -188,13 +188,29 @@ export class NodeArrival {
     if (held === node) return true;
     if (held.kind !== node.kind) return false;
     if (this.blocks.includes(held, node)) return true;
-    for (const declaration of this.blocks.declarationsOf(node)) {
-      if (!this.blocks.standsFor(held, declaration)) return false;
+    // Infra of another file is the same infra (S4.5), and its leaves with it.
+    if (isInfra(node)) {
+      if (!node.children.every((c) => held.children.some((h) => h.id === c.id))) return false;
+    } else {
+      for (const declaration of this.blocks.declarationsOf(node)) {
+        if (!this.blocks.standsFor(held, declaration)) return false;
+      }
+      if (!this.coversChildren(held, node)) return false;
     }
-    if (node.children.length === 0 || node.children === held.children) return true;
-    const positionOf = this.blocks.childFinder(held);
-    return node.children.every((child) => {
-      const position = positionOf(child);
+    // A place stands for its declaration without having these.
+    return (
+      (node.edges === held.edges ||
+        node.edges.every((e) => held.edges.some((h) => h === e || isSameEdge(h, e)))) &&
+      (node.boundaries ?? []).every((b) => held.boundaries?.includes(b))
+    );
+  }
+
+  private coversChildren(held: KrsNode, node: KrsNode): boolean {
+    if (node.children === held.children) return true;
+    let positionOf: ReturnType<BlockOwnership["childFinder"]> | undefined;
+    return node.children.every((child, i) => {
+      if (held.children[i] === child) return true;
+      const position = (positionOf ??= this.blocks.childFinder(held))(child);
       return position !== undefined && this.covers(held.children[position], child);
     });
   }

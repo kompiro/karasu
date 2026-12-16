@@ -20,11 +20,14 @@ export class UnplacedImports {
    * nothing is missing.
    */
   diagnostics(mergedFile: KrsFile, arrival: NodeArrival): Diagnostic[] {
-    // An id can be named very many times, and what it names can be large.
-    const known = new Map<KrsNode, boolean>();
+    // An id can be named very many times, and what it names can be large. One node
+    // can be in several systems, so the answer is kept for each.
+    const known = new Map<string, Map<KrsNode, boolean>>();
     const arrived = (system: KrsNode, node: KrsNode): boolean => {
-      const there = known.get(node) ?? arrival.holds(mergedFile, system, node);
-      known.set(node, there);
+      const inSystem = known.get(system.id) ?? new Map<KrsNode, boolean>();
+      known.set(system.id, inSystem);
+      const there = inSystem.get(node) ?? arrival.holds(mergedFile, system, node);
+      inSystem.set(node, there);
       return there;
     };
     const diagnostics: Diagnostic[] = [];
@@ -32,8 +35,8 @@ export class UnplacedImports {
       const id = entry.path[0];
       const systems = importedFile.systems.filter((s) => s.children.some((c) => c.id === id));
       if (systems.some((s) => s.children.some((c) => c.id === id && arrived(s, c)))) continue;
-      const systemId = systems[0].id;
       // An entry is made of bare ids, so a system whose id needs quotes has no path.
+      const { id: systemId } = systems.find((s) => !needsQuotes(s.id)) ?? systems[0];
       const target = needsQuotes(systemId) ? undefined : nodePathKey([systemId, id]);
       diagnostics.push({
         severity: "warning",

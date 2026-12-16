@@ -84,6 +84,16 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
       `import { Api } from "./barrel.krs"\nimport "./lib.krs"\n`,
       "Api",
     ],
+    [
+      "the node is in another system of the file it is named from",
+      `import { Api } from "./shared.krs"\nimport { V2 } from "./shared.krs"\n`,
+      "Api",
+    ],
+    [
+      "a later line brings an infra block without a declaration that adds nothing",
+      `import { DB } from "./infra.krs"\nimport "./db.krs"\n`,
+      "DB",
+    ],
     ["the id is a system too", `import { S } from "./both.krs"\n`, "S"],
     ["the id is a top-level service too", `import { Top } from "./both.krs"\n`, "Top"],
     ["the id is a deploy unit too", `import { unit } from "./both.krs"\n`, "unit"],
@@ -93,6 +103,10 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
       "index.krs": index,
       "barrel.krs": `import "./lib.krs"\nsystem S {}\n`,
       "more.krs": `system S {\n  service Api {}\n}\n`,
+      "api.krs": `service Api {\n  domain Order {}\n}\n`,
+      "shared.krs": `import { Api } from "./api.krs"\nsystem V1 {\n  service W1 {}\n  W1 -> Api\n}\nsystem V2 {\n  service W2 {}\n  W2 -> Api\n}\n`,
+      "db.krs": `system S {\n  database DB {\n    table users {}\n  }\n}\n`,
+      "infra.krs": `import "./db.krs"\nsystem S {\n  database DB {\n    table users {}\n  }\n}\n`,
       "both.krs": `system S {\n  client S {}\n  client Top {}\n  client unit {}\n}\nservice Top {}\ndeploy D {\n  oci unit {}\n}\n`,
       "two.krs": `system V1 {\n  service Api {}\n}\nsystem V2 {\n  service Api {}\n}\n`,
     });
@@ -113,6 +127,25 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
       "client.krs": `system S {\n  client Api {}\n}\n`,
     });
     expect(params).toEqual([notPlaced()]);
+  });
+
+  it.each([
+    ["edge", "Api", `import { S.Api.Order, S.Web } from "./full.krs"\n`],
+    ["relation", "DB", `import { S.DB.users, S.DB.sessions } from "./full.krs"\n`],
+  ])("is reported where later lines bring its parts without its %s", async (_name, id, later) => {
+    const { params } = await project({
+      "index.krs": `import { ${id} } from "./full.krs"\n${later}`,
+      "full.krs": `system S {\n  service Api {\n    domain Order {}\n    Api -> Web\n  }\n  client Web {}\n  database DB {\n    table users {}\n    table sessions {}\n    sessions -> users\n  }\n}\n`,
+    });
+    expect(params).toEqual([notPlaced(id, "S", "./full.krs")]);
+  });
+
+  it("names the first system that an entry can name", async () => {
+    const { params } = await project({
+      "lib.krs": `system "my shop" {\n  service Api {}\n}\nsystem V2 {\n  service Api {}\n}\n`,
+      "index.krs": named,
+    });
+    expect(params).toEqual([notPlaced("Api", "V2")]);
   });
 
   it("is reported once, in the file that has the line", async () => {
