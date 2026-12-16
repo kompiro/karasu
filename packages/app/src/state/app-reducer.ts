@@ -129,7 +129,11 @@ export type AppAction =
   | { type: "RESET_FILE_VIEW" }
   | { type: "FILE_OR_FOLDER_MOVED"; from: string; to: string }
   | { type: "FILE_OR_FOLDER_DELETED"; path: string }
-  | { type: "UPDATE_FILE_CONTENT"; content: string }
+  /**
+   * New content for `path`, as the dispatcher last saw it open. Ignored when
+   * another file is selected by then: that file's next save would write it.
+   */
+  | { type: "UPDATE_FILE_CONTENT"; path: string | null; content: string }
   | { type: "SET_FILE_TREE"; tree: DirEntry[] }
   | { type: "SET_VIEW_PATH"; path: string[] }
   | {
@@ -230,6 +234,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     }
 
     case "UPDATE_FILE_CONTENT":
+      if (action.path !== state.currentFilePath) return state;
       return { ...state, fileContent: action.content };
 
     case "SET_FILE_TREE":

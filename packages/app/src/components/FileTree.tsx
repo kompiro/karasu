@@ -25,7 +25,7 @@ interface FileTreeProps {
   onFileDeleted?: (path: string) => void;
   /** See `useFileTreeOps`. */
   onFileRenamed?: FileRenamedHandler;
-  onFileRenameStart?: () => void;
+  onFileRenameStart?: (newPath: string, copied: Promise<void>) => void;
   /** See `useFileTreeOps`. */
   settleSaves?: () => Promise<void>;
   /** Surface a failed create, rename or delete to the user (banner / toast). */

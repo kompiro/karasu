@@ -8,7 +8,9 @@ type: product
 - **関連 Issue**: [#1150](https://github.com/kompiro/karasu/issues/1150)（親 [#1076](https://github.com/kompiro/karasu/issues/1076) / [#1098](https://github.com/kompiro/karasu/issues/1098) / [#1144](https://github.com/kompiro/karasu/issues/1144)）
 - **対象ファイル**:
   - `packages/app/src/hooks/useEditorExternalRefresh.ts`、`packages/app/src/hooks/useEditorExternalRefresh.test.ts`
-  - `packages/app/src/components/AppShell.tsx`
+  - `packages/app/src/hooks/useEditorDocument.ts`
+  - `packages/app/src/state/app-reducer.ts`
+  - `packages/app/src/fs/observable-provider.ts`
 - **関連 Design Doc**: [`docs/adr/1150-editor-external-refresh.md`](../adr/1150-editor-external-refresh.md)
 - **関連 ADR**: [ADR-1076](../adr/1076-gui-driven-style-editing.md)（cascade-tail-wins）、[ADR-1144](../adr/1144-krs-style-open-affordance.md)（`.krs.style` 直接編集の append target）
 - **依存実装**: [#1151](https://github.com/kompiro/karasu/pull/1151)（`ObservableFileSystemProvider`）
@@ -36,11 +38,23 @@ type: product
 - [x] AT-G: 開いているファイルが delete されたとき hook は dispatch せず、stale read を行わない（delete event は無視）
   > ✅ Automated — `useEditorExternalRefresh.test.ts › does not throw on a delete event for the open file`
 
-- [ ] AT-H（manual）: Preview で `.krs.style` を開いた状態で edge を右クリック → Direction ▸ Right を選び、エディタ右ペインの buffer 表示が GUI append された rule を含む状態に **即座に更新** されることを目視
-  > 🧑 Manual — 本番 app（https://karasu.kompiro.dev/）を開き、GUI flow を実行し、Monaco の表示行が disk と一致することを確認
+- [x] AT-H: `.krs.style` を開いた状態で Preview の edge を右クリックして方向を選ぶと、エディタの表示が選んだ方向の rule に変わる
+  > ✅ Automated — `packages/e2e/tests/at-1150-editor-external-refresh.spec.ts` › `directions picked in the diagram reach the open style file, also one the editor wrote before (AT-H, AT-I)`
+
+- [x] AT-I: 外から書かれた内容が、エディタが少し前に書いた内容と同じでも反映される（エディタで `down` と書き、図で `up`、`down` の順に選ぶと、エディタは `down` になる）。次の打鍵は、選んだ方向を取り消さない（[#4059](https://github.com/kompiro/karasu/issues/4059)）
+  > ✅ Automated — `packages/e2e/tests/at-1150-editor-external-refresh.spec.ts` › `directions picked in the diagram reach the open style file, also one the editor wrote before (AT-H, AT-I)`
+  > ✅ Automated — `packages/app/src/hooks/useEditorDocument.test.ts` › `shows an outside write of content the editor wrote a moment ago`
+
+- [x] AT-J: 打鍵の途中の保存が後から届いても、エディタは古い内容に戻らない。外からの書き込みを読んでいるあいだの打鍵も消えない（[#1535](https://github.com/kompiro/karasu/issues/1535)、[#4059](https://github.com/kompiro/karasu/issues/4059)）
+  > ✅ Automated — `packages/app/src/hooks/useEditorDocument.test.ts` › `never goes back to an older keystroke while its saves commit` / `keeps a keystroke that comes while an outside write is being read`
+
+- [x] AT-K: 保存が失敗しても、打った文字はエディタに残り、次の打鍵で保存される。別のファイルを開いている途中に前のファイルへの書き込みや打鍵が届いても、新しく開いたファイルの内容は変わらない。新しく開いたファイルへの外からの書き込みは、開いている途中のものも、前のファイルの保存が失敗したときも、前のファイルへの書き込みと同じ内容でも、反映される
+  > ✅ Automated — `packages/app/src/hooks/useEditorDocument.test.ts` › `keeps what was typed when its save fails` / `while the next file opens › does not show an outside write to the file that was open` / `while the next file opens › saves a last keystroke to the file it was typed in, and shows the next one` / `while the next file opens › shows an outside write to the next file while the last one's save fails` / `while the next file opens › shows an outside write that repeats one to the last file`
+  > ✅ Automated — `packages/app/src/hooks/useFileSelection.test.ts` › `shows an outside write asked for while the file is being read`
+  > ✅ Automated — `packages/app/src/state/app-reducer.test.ts` › `UPDATE_FILE_CONTENT (#4057) › leaves the open file alone when the content is for another one`
 
 ## 補足
 
-- **echo loop 回避の根拠**: エディタの auto-save (`handleEditorChange`) が `dispatch(UPDATE_FILE_CONTENT)` → `fs.writeFile` の順で実行されるため、watch event が届く時点で `state.fileContent` は既に最新 = disk と一致 → 差分検出で skip される。詳細は Design Doc 「Conflict guard の取り扱い」節
+- **echo loop 回避の根拠**: エディタの auto-save (`handleEditorChange`) が `dispatch(UPDATE_FILE_CONTENT)` → `fs.writeFile` の順で実行されるため、watch event が届く時点で `state.fileContent` は既に最新 = disk と一致 → 差分検出で skip される。打鍵が続いているときは、読み取りが先に頼んだ保存を待つこと（#4057）と、読み取りの途中に編集があれば捨てること（#4059）で、この一致が保たれる。詳細は Design Doc 「Conflict guard の取り扱い」節
 - **dirty buffer guard punt**: 現行モデルは auto-save のため buffer = disk が常に保たれ、独立した dirty buffer 概念が無い。GUI append と editor 入力のレースは ADR-1076 の cascade-tail-wins で意味付けられているため、最後に disk に書かれた内容を buffer に反映する素直な挙動で十分。将来 dirty buffer を導入する場合は再評価する
 - **delete event の扱い**: 開いているファイルが消された場合の UX（"file disappeared" メッセージなど）は現状未整備。本 hook は delete event を無視するに留め、改善が必要なら別 issue 化

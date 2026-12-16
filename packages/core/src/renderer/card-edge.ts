@@ -35,8 +35,8 @@ export function foldedEdge(edge: CardEdge, from: string, to: string): CardEdge {
 }
 
 /**
- * The edges of a single-system canvas. The multi-system root draws the deeper
- * paths after its frames are placed instead (`layoutCrossSystemEdges`).
+ * The edges of one system's canvas: a single-system view, or one frame of the
+ * multi-system root, which passes the paths that stay inside that system.
  */
 export function canvasEdgesOf(
   slice: Pick<ViewSlice, "childEdges" | "crossSystemEdges">,

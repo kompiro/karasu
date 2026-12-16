@@ -49,7 +49,7 @@ export function edgeKindKey(edge: Pick<KrsEdge, "from" | "to" | "kind">): string
  * async `A --> B`) must each keep their own resolved style — `kind` drives the
  * stroke style, so keying the map by `from->to` alone makes the last edge clobber
  * the others. Appending the kind disambiguates them. Synthetic layout-only edges
- * (delivers, owns, ghosts, aggregated domain edges) pass `kind === undefined` and
+ * (delivers, owns, aggregated domain edges) pass `kind === undefined` and
  * fall back to the bare `from->to` key, which the resolver also registers.
  *
  * The pair goes through `edgeKey` / `edgeKindKey`, so `a -> "b->c"` and

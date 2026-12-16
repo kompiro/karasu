@@ -134,6 +134,7 @@ function placeGhostEntities(
       items: viewSlice.ghostEntities.map((ge) => ({
         node: ge.node,
         key: ge.key,
+        sourcePath: ge.path,
         groupId: ge.parentDomainId,
         groupLabel: ge.parentDomainLabel,
       })),
@@ -278,7 +279,7 @@ function layoutGhostSystem(
     // the two spellings agree unless a segment carries a `.`.
     const qualifiedId = nodePathKey(path);
     const owner = ownerOf(svc.kind, nodePathRefId(path));
-    const dims = measureNode(svc, owner, ctx);
+    const dims = measureNode(svc, owner, ctx, path);
     const x = originX + CONTAINER_PADDING;
     nodes.set(
       qualifiedId,
@@ -290,6 +291,7 @@ function layoutGhostSystem(
         // and this card; absent for a direct child, so existing ghosts keep
         // their geometry.
         ...(subLabel !== undefined ? { subLabel } : {}),
+        sourcePath: path,
         x,
         y,
         width: dims.width,

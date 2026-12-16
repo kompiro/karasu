@@ -146,7 +146,7 @@ jobs:
 
       - uses: pnpm/action-setup@v6.1.1
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
           cache: "pnpm"
@@ -361,7 +361,7 @@ jobs:
           fetch-depth: 0 # the script reads existing release-* tags
 
       # Node 24 runs the .mts script through type stripping; no install needed.
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
 

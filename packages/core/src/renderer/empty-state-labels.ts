@@ -1,5 +1,6 @@
 /**
- * Localized labels for renderer-embedded placeholder messages.
+ * Localized labels for the text the renderers embed on their own: placeholder
+ * messages, captions, and the accessible names of the canvas controls.
  * The app supplies these via its i18n layer so the core renderers stay
  * locale-agnostic. All fields are optional; English fallbacks are used
  * when a label is omitted.
@@ -43,6 +44,17 @@ export interface EmptyStateLabels {
    * leave the stronger of the two signals invisible on the visual surface.
    */
   teamDependencyOverlap?: string;
+  /**
+   * Accessible name of a canvas control that opens what it stands on, with
+   * `{name}` substituted by the service, team, boundary or category (#4027).
+   */
+  controlExpand?: string;
+  /** The same for a control that folds it. */
+  controlCollapse?: string;
+  /** `{name}` of the infra band's control. */
+  controlInfra?: string;
+  /** `{name}` of the external band's control. */
+  controlExternal?: string;
 }
 
 export const DEFAULT_EMPTY_STATE_LABELS = {
@@ -57,4 +69,8 @@ export const DEFAULT_EMPTY_STATE_LABELS = {
   teamDependencyNone: "No team dependencies derived",
   teamDependencyUnowned: "{count} endpoint(s) owned by no team",
   teamDependencyOverlap: "{count} node(s) owned across a containment boundary",
+  controlExpand: "Expand {name}",
+  controlCollapse: "Collapse {name}",
+  controlInfra: "infrastructure",
+  controlExternal: "external systems",
 } as const satisfies Required<EmptyStateLabels>;

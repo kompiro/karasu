@@ -20,7 +20,7 @@ import { assignEdgeCanonicalIds } from "./canonical-id.js";
 import { withoutLosingBuiltinVariants } from "./variant-rules.js";
 import { NON_AUTHOR_SHEET_IDS } from "../builtins/non-author-sheets.js";
 import { flattenSheetsInCascadeOrder, mergeInCascadeOrder } from "../style/cascade.js";
-import { viewSpelledEdges, type ViewSpelledEdges } from "../view/view-slice.js";
+import { viewSpelledEdges, type RespelledEdge, type ViewSpelledEdges } from "../view/view-slice.js";
 import type {
   StyleSheet,
   StyleRule,
@@ -210,10 +210,8 @@ export function resolveStyles(
       // An entry for every node reached, empty when no hint resolved, so a card
       // can tell "no hints of its own" from "a path this pass never saw".
       layoutHintsByPath.set(pathKey, hints ?? {});
-      // Also store under the annotation-qualified key so that two nodes sharing the same
-      // ID but carrying different annotations (migration coexistence) each get their own
-      // distinct style entry. A card that knows its path reads `nodesByPath`; the
-      // qualified key serves the ones that do not (ghosts, stubs), ahead of the simple key.
+      // Also keyed by the annotations, so two nodes of one id (migration coexistence)
+      // keep their own style on a card that knows no path (a ghost user, a stub).
       const qualifiedKey = nodeStyleKey(node.id, resolvedNode.annotations);
       if (qualifiedKey !== node.id) {
         nodeStyles.set(qualifiedKey, style);
@@ -539,8 +537,10 @@ function collectEdges(node: KrsNode, path: NodeIdPath): KrsEdge[] {
   return edges;
 }
 
-function resolveEdgeStyle(edge: KrsEdge, rules: StyleRule[], cyclicTag = true): ResolvedEdgeStyle {
-  const matching = rules.filter((rule) => edgeSelectorMatches(edge, rule.selector, cyclicTag));
+function resolveEdgeStyle(edge: RespelledEdge, rules: StyleRule[], cyclicTag = true) {
+  const matching = rules.filter(({ selector }) =>
+    [edge, edge.written ?? edge].some((e) => edgeSelectorMatches(e, selector, cyclicTag)),
+  );
   return toResolvedEdgeStyle(mergeInCascadeOrder(matching));
 }
 
@@ -811,7 +811,7 @@ export function nodeStyleKey(id: string, annotations: readonly string[] | undefi
 function styleSliceEdges(
   edgeStyles: Map<string, ResolvedEdgeStyle>,
   rules: StyleRule[],
-  edges: readonly KrsEdge[],
+  edges: readonly RespelledEdge[],
   cyclicTag = true,
 ): void {
   for (const edge of edges) {

@@ -27,8 +27,13 @@ interface UseFileTreeOpsArgs {
    * `newPath` that the caller has saved itself, if any (#4082).
    */
   onFileRenamed?: FileRenamedHandler;
-  /** Called when a rename starts: an edit made from here on may miss the copy. */
-  onFileRenameStart?: () => void;
+  /**
+   * Called when a rename starts: an edit made from here on may miss the copy, and
+   * what was saved meanwhile is copied once more after `onFileRenamed`. `copied`
+   * settles when that is done; a file read at `newPath` before may lack an edit
+   * (#4057).
+   */
+  onFileRenameStart?: (newPath: string, copied: Promise<void>) => void;
   /**
    * Resolves once the editor's saves under way have ended. Asked before a path is
    * removed: a save that ends later is lost with it, or brings it back (#4082).
@@ -148,13 +153,17 @@ export function useFileTreeOps({
       }
 
       const taken = await writeIfFree(newPath, itemName, async () => {
-        onFileRenameStart?.();
-        await settleSaves?.();
-        await copyForRename(fs, oldPath, newPath, kind, async () => {
-          const savedByEditor = await onFileRenamed?.(oldPath, newPath);
+        const copy = async () => {
           await settleSaves?.();
-          return savedByEditor ?? null;
-        });
+          await copyForRename(fs, oldPath, newPath, kind, async () => {
+            const savedByEditor = await onFileRenamed?.(oldPath, newPath);
+            await settleSaves?.();
+            return savedByEditor ?? null;
+          });
+        };
+        const copied = copy();
+        onFileRenameStart?.(newPath, copied);
+        await copied;
         await fs.delete(oldPath);
       });
       if (taken) return taken;
