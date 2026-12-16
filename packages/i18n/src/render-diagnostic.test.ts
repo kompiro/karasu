@@ -448,6 +448,16 @@ const SAMPLES: SamplesByCode = {
     code: "import-id-not-found",
     params: { id: "OrderService", path: "services/orders.krs" },
   },
+  "import-target-not-placed": {
+    severity: "warning",
+    code: "import-target-not-placed",
+    params: {
+      id: "OrderService",
+      path: "services/orders.krs",
+      systemId: "Acme",
+      target: "Acme.OrderService",
+    },
+  },
   "import-path-not-found": {
     severity: "error",
     code: "import-path-not-found",
@@ -570,6 +580,7 @@ const IDENTIFIERS: Record<DiagnosticCode, string[]> = {
   "infra-redeclared-across-files": ["database", "OrderDB"],
   "infra-leaf-redeclared-silently": ["table", "orders", "database", "OrderDB"],
   "import-id-not-found": ["OrderService", "services/orders.krs"],
+  "import-target-not-placed": ["OrderService", "services/orders.krs", "Acme.OrderService"],
   "import-path-not-found": ["Acme.Payments.Ledger", "Ledger", "Payments"],
   "style-file-not-found": ["missing.krs.style"],
   "app-project-compile-error": [],
@@ -708,6 +719,23 @@ describe("unexpected-token-in-block blockKind key variants", () => {
       });
     });
   }
+});
+
+// An import entry takes bare ids only, so a system whose id needs quotes has no
+// path to suggest (#4047).
+describe("import-target-not-placed without an entry to write", () => {
+  it.each(["en", "ja"] as const)("names another way in %s where no entry can be written", (l) => {
+    const out = renderDiagnostic(
+      {
+        severity: "warning",
+        code: "import-target-not-placed",
+        params: { id: "Api", path: "./lib.krs", systemId: "my shop" },
+      },
+      bindTranslate(l),
+    );
+    expect(out).toContain('system "my shop"');
+    expect(out).not.toMatch(/undefined|\{/);
+  });
 });
 
 // `property-not-for-node-kind` dispatches to one static translation key per
