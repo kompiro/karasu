@@ -117,7 +117,7 @@ export class NodeArrival {
       if (position !== undefined) index.add(position, root);
     }
     for (const ancestor of chain.slice(1, -1)) {
-      const there = heldAt(parent, ancestor);
+      const there = this.heldAt(parent, ancestor);
       if (there && there.kind !== ancestor.kind) {
         this.reportCollision(parent, ancestor);
         return;
@@ -203,41 +203,45 @@ export class NodeArrival {
   }
 
   /**
-   * Puts a top-level `definition` into every system that asks for it: one that
-   * declares the service without content, or has an edge from or to it and no
-   * definition of its own (ADR-412). Where none does, into those where only parts
-   * of one arrived: a system that merely collected some is not asking for the
-   * rest. A system with another definition is left as it is (ADR-927), unless
-   * there is nowhere else to go: that is a collision, and one is enough. Without
-   * content, `definition` collides with none of those and reaches them all.
-   * `false` when no system has anything at that id.
+   * Puts a top-level `definition` where its service is, the first of these that
+   * there are (ADR-412, ADR-927):
+   *
+   * 1. every system that asks for it: one that declares the service without
+   *    content, or has an edge from or to it and no definition written in a system
+   * 2. every system that has the service because a path import put parts of it
+   *    there: one that merely collected some is not asking for the rest
+   * 3. the systems with a definition of their own. Content collides there, and
+   *    one of them is enough to say so; what has none is merged into each
+   * 4. a system with an edge from or to a node of another kind, a collision
+   *
+   * Being filled does not change which of them a system is, or the next
+   * definition would go elsewhere. `false` when there is none.
    */
   landDefinition(owner: KrsFile, definition: KrsNode): boolean {
-    const body = this.blocks.bodyOf(definition);
     const asking: SystemNode[] = [];
-    const places: SystemNode[] = [];
-    const same: SystemNode[] = [];
-    const taken: SystemNode[] = [];
+    const parts: SystemNode[] = [];
+    const defined: SystemNode[] = [];
     const otherKind: SystemNode[] = [];
     for (const system of owner.systems) {
-      const held = heldAt(system, definition);
+      const held = this.heldAt(system, definition);
       const pointed = () => system.edges.some((e) => touchesChild(e, system, definition.id));
-      if (held?.kind !== "service") {
-        if (pointed()) (held ? otherKind : asking).push(system);
-        continue;
-      }
-      const there = this.blocks.bodyOf(held);
-      if (this.blocks.namingOf(held)?.inSystem) asking.push(system);
-      else if (there) (there === body ? same : taken).push(system);
-      else (pointed() ? asking : places).push(system);
+      if (held && held.kind !== definition.kind) {
+        if (pointed()) otherKind.push(system);
+      } else if (held && this.blocks.namingOf(held)?.inSystem) asking.push(system);
+      else if (held && this.blocks.isDefinedInSystem(held)) defined.push(system);
+      else if (pointed()) asking.push(system);
+      else if (held) parts.push(system);
     }
-    const homes = [...(asking.length > 0 ? asking : places), ...same];
-    if (homes.length === 0) {
-      homes.push(...(body ? taken.slice(0, 1) : taken));
-      if (homes.length === 0) homes.push(...otherKind.slice(0, 1));
-    }
-    for (const held of homes) {
-      this.landNamedChild(owner, this.blocks.writable(owner, owner.systems, held), definition);
+    const one = this.blocks.bodyOf(definition) ? 1 : undefined;
+    const homes =
+      [asking, parts, defined.slice(0, one), otherKind.slice(0, 1)].find((g) => g.length > 0) ?? [];
+    // Reported once: very many definitions can be left out of very many systems.
+    let reported = false;
+    for (const home of homes) {
+      const system = this.blocks.writable(owner, owner.systems, home);
+      if (this.putNamedChild(owner, system, definition) || reported) continue;
+      this.reportCollision(system, definition);
+      reported = true;
     }
     return homes.length > 0;
   }
@@ -320,11 +324,36 @@ export class NodeArrival {
 
   /** Puts a node an import names under `parent`, which is writable. */
   private landNamedChild(owner: KrsFile, parent: KrsNode, node: KrsNode): void {
-    const body = this.blocks.bodyOf(node);
-    const held =
-      (body && parent.children.find((c) => this.blocks.bodyOf(c) === body)) ?? heldAt(parent, node);
-    if (!held) parent.children.push(node);
-    else if (!this.fold(owner, parent.children, held, node)) this.reportCollision(parent, node);
+    if (!this.putNamedChild(owner, parent, node)) this.reportCollision(parent, node);
+  }
+
+  /** The same. `false`, with no report, when it collides. */
+  private putNamedChild(owner: KrsFile, parent: KrsNode, node: KrsNode): boolean {
+    const held = this.heldAt(parent, node, this.blocks.bodyOf(node));
+    if (held) return this.fold(owner, parent.children, held, node);
+    parent.children.push(node);
+    return true;
+  }
+
+  /**
+   * The child of `parent` that `node` meets: the one with `body`, where that is
+   * given, or else the one with its id, whatever its kind. Only a file that
+   * declares an id twice in one block has more than one, which its parser
+   * reports; those stand side by side here too, and the one of `node`'s kind
+   * comes first.
+   */
+  private heldAt(parent: KrsNode, node: KrsNode, body?: KrsNode): KrsNode | undefined {
+    let sameKind: KrsNode | undefined;
+    let sameId: KrsNode | undefined;
+    for (const child of parent.children) {
+      if (child.id !== node.id) continue;
+      const alike = child.kind === node.kind;
+      if (alike && (!body || this.blocks.bodyOf(child) === body)) return child;
+      if (this.blocks.areDeclaredTogether(child, node)) continue;
+      if (alike) sameKind ??= child;
+      sameId ??= child;
+    }
+    return sameKind ?? sameId;
   }
 
   /**
@@ -491,16 +520,6 @@ export class NodeArrival {
       params: { blockId: node.id, blockKind: node.kind },
     });
   }
-}
-
-/**
- * The child of `parent` at the id of `node`, whatever its kind. Two of them are
- * only where one file declares both, an error its parser reports; then the one of
- * `node`'s kind.
- */
-function heldAt(parent: KrsNode, node: Pick<KrsNode, "id" | "kind">): KrsNode | undefined {
-  const sameId = parent.children.filter((c) => c.id === node.id);
-  return sameId.find((c) => c.kind === node.kind) ?? sameId[0];
 }
 
 /**

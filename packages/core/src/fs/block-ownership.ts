@@ -1,4 +1,5 @@
 import type { KrsFile, KrsNode } from "../types/ast.js";
+import { topLevelHomes } from "./merge-identity.js";
 
 /**
  * What the services declared without content that arrived whole at a node say of
@@ -71,6 +72,8 @@ export class BlockOwnership {
   private standingKeys = new WeakMap<ReadonlySet<KrsNode>, string>();
   /** The services written in a `system`. */
   private writtenInSystem = new WeakSet<KrsNode>();
+  /** The block of each declaration whose id that block declares again. */
+  private declaresTwice = new WeakMap<KrsNode, KrsNode>();
 
   /** `onCopy` carries what the resolver records per node over to the copy. */
   constructor(private readonly onCopy: (copy: KrsNode, source: KrsNode) => void) {}
@@ -98,6 +101,28 @@ export class BlockOwnership {
   /** `file` as parsed. Before any of its blocks is merged. */
   recordDeclarations(file: KrsFile): void {
     for (const { children } of file.systems) for (const c of children) this.writtenInSystem.add(c);
+    const walk = (block: KrsNode): void => {
+      const first = new Map<string, KrsNode>();
+      for (const child of block.children) {
+        const other = first.get(child.id);
+        if (!other) first.set(child.id, child);
+        else for (const node of [other, child]) this.declaresTwice.set(node, block);
+        walk(child);
+      }
+    };
+    for (const roots of topLevelHomes(file).values()) roots.forEach(walk);
+  }
+
+  /** Whether one block of one file declares both, which have one id. */
+  areDeclaredTogether(a: KrsNode, b: KrsNode): boolean {
+    const block = this.declaresTwice.get(this.bodyOf(a) ?? a);
+    return block !== undefined && block === this.declaresTwice.get(this.bodyOf(b) ?? b);
+  }
+
+  /** Whether the body of `node` is one a file writes in a `system`. */
+  isDefinedInSystem(node: KrsNode): boolean {
+    const body = this.bodyOf(node);
+    return body !== undefined && this.writtenInSystem.has(body);
   }
 
   /** `undefined` where no declaration without content arrived at `node`. */
@@ -187,25 +212,14 @@ export class BlockOwnership {
     list: T[],
     block: T,
     by: T,
-    at?: number,
-  ): void {
-    this.takePosition(owner, list, block, by, at);
-    this.copyOf.set(by, block);
-    this.inheritStanding(by, block);
-    const placeFor = this.placeFor.get(block);
-    if (placeFor) this.placeFor.set(by, placeFor);
-  }
-
-  /** The same, taking over only what any node at that position is named by. */
-  private takePosition<T extends KrsNode>(
-    owner: KrsFile,
-    list: T[],
-    block: T,
-    by: T,
     at = list.indexOf(block),
   ): void {
     this.ownerOf.set(by, owner);
     this.borrowing.add(by);
+    this.copyOf.set(by, block);
+    this.inheritStanding(by, block);
+    const placeFor = this.placeFor.get(block);
+    if (placeFor) this.placeFor.set(by, placeFor);
     const naming = this.namingOf(block);
     if (naming) this.namings.set(by, naming);
     // A record this merge made moves along. Wrapped in another for every block

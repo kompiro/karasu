@@ -165,15 +165,27 @@ type: feature
   >
   > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `is an error in the file that puts the two together, whoever imports that file`
 
-- [ ] AT-27: 中身のある `Api` を持つ `system` にしか行き先が無いとき、`import { Api }` のトップレベルの定義はエラーになり、先にあった中身が残る。エッジの先が別の kind の `Api` のときも同じである
+- [ ] AT-27: 中身のある `Api` を持つ `system` にしか行き先が無いとき、`import { Api }` のトップレベルの定義はエラーになり、先にあった中身が残る。`system` がいくつあっても、エラーは定義 1 つにつき 1 件である。エッジの先が別の kind の `Api` のときも同じである
 
   > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `content a system has is not replaced, and the definition left out is an error`
   >
   > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `is not put beside another kind an edge points at`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `so do two systems that only point at it, and one report is enough`
 
 - [ ] AT-28: 移行のモデルで、`New.Api` に中身が無く `Legacy.Api` に中身があるとき、`import { Api }` は `New.Api` だけを埋め、`Legacy.Api` は残る。衝突のエラーは出ない。`Legacy` の中に `Api` を指すエッジがあっても同じである
 
   > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `a migration fills the new system and leaves the old one's service%s`
+
+- [ ] AT-29: `Api` を求める `system` と並ぶ `system` は、`import { Api }` を 2 回書いても、別の定義を続けて import しても、どちらの順序でも元のまま残る。中身の無いトップレベルの `Api` も、行の順序によらず、定義と同じ `system` に入る
+
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `a system beside the one that asks keeps %s, after %s`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `one without content goes where the definition goes, %s`
+
+- [ ] AT-30: 1 つのファイルが 1 つのブロックの中で同じ id を 2 回宣言しているとき、名指しで import しても両方が残り、エラーはそのファイルの 1 件だけである
+
+  > ✅ Automated — `packages/core/src/fs/import-collision.test.ts` › `what one block declares twice stays, with its one report, after %j`
 
 ## 手動確認
 

@@ -2108,7 +2108,13 @@ importer が吸収するもの:
   - **別々の宣言**: `duplicate-node-in-system` エラーになり、先のものが残る。2 つ目をどの import 形が持ち込んだか（ファイル全体、`import { S }`、`import { A }`、`import { S.A }`）は問わない。`database` / `queue` / `storage` は、エラーにせず合わせる（S4.5）
   - **kind が違う**: 同じエラーになる。兄弟の id は kind によらず一意なので、`client A` と `service A` は、片方に中身が無くても衝突する。`A` を通る path import（`import { S.A.B }`）が別の kind に当たると、`A` を報告し、`B` は入らない
   - **中身の無い `service`**（子・エッジ・境界がどれも無い）は、「定義は別の場所にある」という意味なので、2 つ目の宣言には数えない。どちらが先に届いても 1 つのノードになる。子・エッジ・境界・`label`・プロパティは中身のあるほうのものになり、path import が足した部分は残る。タグとアノテーションは、中身の無い側に書かれていればそれが勝ち、facet は両方を合わせる。中身の無いもの同士も 1 つのノードになり、タグとアノテーションは、先に届いたもののうち書かれているものが、`label` とプロパティは先に届いたほうのものが残る（#3720）。トップレベルでも同じである。ただしトップレベルでは、別々の宣言の中身か部分をそれぞれ持つ 2 つの `service` は、同じ中身の無い宣言が両方の背後にあっても、並んだまま残る
-  - **素の id で名指したトップレベルの `service`**（`import { A }`）は、それを求める `system` のすべてに入る。求めるのは、中身の無い `A` を宣言した `system` と、`A` を端点とするエッジ（`S` に書いた `S.A.B` のように、その `system` から `A` を通る完全な path も含む）を直下に持ち、別の中身の `A` を持たない `system` である。求める `system` が無ければ、path import が `A` の部分だけを置いた `system` を埋める。別の中身の `A` を持つ `system` はそのまま残る。だから移行のモデルでは、`New.A` だけを埋めて `Legacy.A` を残せる。どの `system` にも入らず、別の中身の `A` を持つ `system` か、別の kind の `A` を端点とするエッジを持つ `system` があれば、そこで衝突になる。中身の無い `A` を宣言した `system` が、すでに別の定義で埋まっているときも、そこで衝突になる。`A` に関わる `system` が 1 つも無ければ、トップレベルに置かれる。ファイル全体の import（`import "a.krs"`）では、どの `system` にも入らない。トップレベルに残って `system` の `A` と並び、`node-id-multiple-locations` が 2 つを報告する。ただし、`system` が自分では `A` を宣言せず、同じ定義を持っているときは報告しない
+  - **素の id で名指したトップレベルの `service`**（`import { A }`）は、次のうち最初に当てはまるところに入る:
+    1. それを求める `system` のすべて。求めるのは、中身の無い `A` を宣言した `system` と、`A` を端点とするエッジを直下に持ち、`system` の中に中身つきで書かれた `A` は持たない `system` である。エッジの端点は、`S` に書いた `S.A.B` のように、その `system` から `A` を通る完全な path でもよい。定義が入ったあとも求めるままなので、別の定義が続けて届くと、そこで衝突になる
+    2. path import が `A` の部分だけを置いた `system` のすべて
+    3. `system` の中に中身つきで書かれた `A` を持つ `system`。そこで衝突になる。届いた `A` に中身が無ければ衝突せず、該当する `system` のすべてに入る
+    4. 別の kind の `A` を端点とするエッジを持つ `system`。そこで衝突になる
+
+    だから移行のモデルでは、`New.A` だけを埋めて `Legacy.A` を残せる。1 つの定義が複数の `system` で衝突しても、報告は 1 件である。`A` に関わる `system` が 1 つも無ければ、トップレベルに置かれる。ファイル全体の import（`import "a.krs"`）では、どの `system` にも入らない。トップレベルに残って `system` の `A` と並び、`node-id-multiple-locations` が 2 つを報告する。ただし、`system` が自分では `A` を宣言せず、同じ定義を持っているときは報告しない
   - 両者の子も、どの深さでも同じ規則で合わせる。system の直下より深い所の衝突は、衝突した子に `duplicate-node-id-parent` エラーが出る。その兄弟は合わさる
 - **edges**: union。完全に同一な edge（`from` / `to` / kind / label すべて一致）のみ dedup、それ以外は両方残る。`to` は edge が指すノードで比べるので、あるファイルの `A -> B` と別のファイルの `A -> S.B` は同一である。
 
@@ -2217,7 +2223,7 @@ system Blog {
 > - [TPL-907](../test-perspectives/TPL-907-cross-reference-validation.md) — 物理の `resource` / `table` dot 記法を含め、すべての cross-reference 形式に resolver 側の検証と unresolved warning がある（S6）
 > - [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md) — 同名 `database` / `queue` / `storage` の再宣言は union merge、info 診断（S4.5）
 > - [TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — `system` と infra block の再オープンや、import したノードへの path import が変えるのは import した側だけで、同じファイルのほかの import の中身は変えない（S2 / S5）
-> - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — どの import の形と順序でも、ノードは診断なしに減らず、1 つの宣言が 2 つ描かれない。S3 で「まだ対象外」とした形を除く（S3 / S5 / S7、「パス構文」）
+> - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — どの import の形と順序でも、ノードは診断なしに減らず、1 つの宣言が 2 つ描かれない（S3 / S5 / S7、「パス構文」）
 > - [TPL-4106](../test-perspectives/TPL-4106-per-place-value-not-on-shared-object.md) — import が複数の system に置いた定義のエッジは、最後の system だけでなく、どの system でも、1 つの system に置いたときと同じく描かれるか報告される（S2）
 
 ---

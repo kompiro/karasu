@@ -23,6 +23,7 @@ async function project(files: Record<string, string>) {
   return {
     systems: outline(krsFile.systems),
     services: outline(krsFile.services),
+    tags: krsFile.systems.map((s) => s.children.flatMap((c) => c.tags)),
     reports: diagnostics
       .filter((d) => d.code !== "service-outside-system")
       .map((d) => [d.code, d.params]),
@@ -159,6 +160,19 @@ describe("another kind at the id (#4044)", () => {
     expect(reports).toEqual([inSystem("X")]);
   });
 
+  it.each([
+    `import { S.X } from "./both.krs"\n`,
+    `import { X } from "./both.krs"\nsystem S {}\n`,
+    `import { S.X } from "./both.krs"\nimport "./both.krs"\nimport { S.X } from "./both.krs"\n`,
+  ])("what one block declares twice stays, with its one report, after %j", async (index) => {
+    const { systems, reports } = await project({
+      "index.krs": index,
+      "both.krs": `system S {\n  client X {}\n  service X {\n    domain D {}\n  }\n}\n`,
+    });
+    expect(systems).toEqual(["system S { client X, service X { domain D } }"]);
+    expect(reports.filter(([code]) => code !== "import-target-ambiguous")).toEqual([below("X")]);
+  });
+
   it("two kinds one file declares itself each meet their own", async () => {
     const { systems, reports } = await project({
       "index.krs": `import "./both.krs"\nimport "./again.krs"\nsystem S {}\n`,
@@ -240,6 +254,63 @@ describe("where a top-level definition goes (#4044, ADR-412, ADR-927)", () => {
     expect(krsFile.services).toEqual([]);
     expect(diagnostics.map((d) => d.code)).toEqual(["node-id-multiple-locations"]);
   });
+
+  // Filling a system does not stop it from asking: the next definition, or the
+  // same one again, must not go to a system that did not ask.
+  const pointing = `system S {\n  client W {}\n  W -> Api\n}\n`;
+  const part = `import { T.Api.Part } from "./lib.krs"\n`;
+  const lib = `system T {\n  service Api {\n    domain Part {}\n    domain Rest {}\n  }\n}\n`;
+
+  const beside = [
+    ["only parts", part, `system T {\n  client V {}\n}\n`, "client V, service Api { domain Part }"],
+    [
+      "a definition of its own",
+      "",
+      `system T {\n  service Api {\n    domain Own {}\n  }\n}\n`,
+      "service Api { domain Own }",
+    ],
+  ];
+  const pay = `import { Api } from "./pay.krs"\n`;
+  const named = [
+    ["one definition twice", api + api, "Order", []],
+    ["two definitions", api + pay, "Order", [inSystem("Api")]],
+    ["two definitions, reversed", pay + api, "Pay", [inSystem("Api")]],
+  ] as const;
+
+  it.each(beside.flatMap((b) => named.map((n) => [b[0], n[0], b, n] as const)))(
+    "a system beside the one that asks keeps %s, after %s",
+    async (_beside, _named, [, first, other, kept], [, imports, content, collisions]) => {
+      const { systems, reports } = await project({
+        ...files,
+        "lib.krs": lib,
+        "index.krs": first + imports + pointing + other,
+      });
+      expect(systems).toEqual([
+        `system S { client W, service Api { domain ${content} } }`,
+        `system T { ${kept} }`,
+      ]);
+      expect(reports.filter(([code]) => code !== "node-id-multiple-locations")).toEqual(collisions);
+    },
+  );
+
+  it.each(orders(`import { Api } from "./tags.krs"`, `import { Api } from "./api.krs"`))(
+    "one without content goes where the definition goes, %s",
+    async (_name, index) => {
+      const own = `system T {\n  service Api {\n    domain Own {}\n  }\n}\n`;
+      const tags = { "tags.krs": `service Api [external] {}\n` };
+      const asked = await project({ ...files, ...tags, "index.krs": index + pointing + own });
+      expect(asked.systems).toEqual([
+        "system S { client W, service Api { domain Order } }",
+        "system T { service Api { domain Own } }",
+      ]);
+      expect(asked.tags).toEqual([["external"], []]);
+      expect(asked.reports.map(([code]) => code)).toEqual(["node-id-multiple-locations"]);
+      const alone = await project({ ...files, ...tags, "index.krs": index + own });
+      expect(alone.systems).toEqual(["system T { service Api { domain Own } }"]);
+      expect(alone.tags).toEqual([["external"]]);
+      expect(alone.reports).toEqual([inSystem("Api", "T")]);
+    },
+  );
 
   const other = `system S {\n  database Api {}\n  service A {}\n  A -> Api\n}\n`;
 
