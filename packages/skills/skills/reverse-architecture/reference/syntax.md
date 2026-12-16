@@ -2257,7 +2257,15 @@ When the same `system` id appears in more than one file (the importer's own file
 
 This is the canonical way to split a large `system` into several files. The App / CLI's notion of "the current file" naturally becomes the source of truth for top-level system metadata.
 
-Where a top-level definition named by its id goes, in an example: `orders.krs` has a top-level `service Orders` with a `domain Checkout`. `Shop` gets it, because the edge goes through `Shop.Orders`, and `Legacy` keeps its own (`node-id-multiple-locations` warns about the two):
+An example of where a top-level definition goes when it is named by its id. `orders.krs` declares it:
+
+```krs
+service Orders {
+  domain Checkout {}
+}
+```
+
+The file that imports it has two `system`s. `Shop` gets the definition, because the edge goes through `Shop.Orders`, and `Legacy` keeps its own (`node-id-multiple-locations` warns about the two):
 
 ```krs
 import { Orders } from "./orders.krs"

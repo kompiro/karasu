@@ -2120,7 +2120,15 @@ importer が吸収するもの:
 
 これが 1 つの大きな `system` を複数ファイルに分割する canonical な方法。App / CLI で「今開いているファイル」が自然と top-level system メタデータの source of truth になる。
 
-素の id で名指した定義の行き先の例。`orders.krs` は、トップレベルに `domain Checkout` を持つ `service Orders` を宣言している。エッジが `Shop.Orders` を通るので `Shop` に入り、`Legacy` は自分のものを保つ（2 つあることは `node-id-multiple-locations` が警告する）:
+素の id で名指した定義の行き先の例。`orders.krs` が定義を宣言している:
+
+```krs
+service Orders {
+  domain Checkout {}
+}
+```
+
+import する側のファイルには `system` が 2 つある。エッジが `Shop.Orders` を通るので定義は `Shop` に入り、`Legacy` は自分のものを保つ（2 つあることは `node-id-multiple-locations` が警告する）:
 
 ```krs
 import { Orders } from "./orders.krs"
