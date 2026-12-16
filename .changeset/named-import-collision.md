@@ -12,3 +12,5 @@ An import that names a node whose id another declaration already has is now repo
 - `import { Api }` of a top-level `service` where the only `system` for it has an `Api` with content of its own: `duplicate-node-in-system`. The definition used to replace that content. To let an import fill the service, declare it without content (`service Api {}`).
 
 In a migration, where `system New` declares `service Api {}` and `system Legacy` has an `Api` with content, `import { Api }` now fills the one in `New` and leaves `Legacy` as it is; it used to replace both. Write an annotation such as `@deprecated` on the `Api` of `Legacy` that has the content: a second `service Api @deprecated {}` in `Legacy`, without content, asks for the definition too, and the two collide. `import { S.DB }` of a `database` / `queue` / `storage` that another file declares too now merges the two, with an `infra-redeclared-across-files` info, where the second one used to be left out.
+
+The `duplicate-node-in-system` error now has the file and line of the declaration that is left out, as `duplicate-node-id-parent` has. It had no location, whichever import form brought the second declaration.

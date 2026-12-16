@@ -478,18 +478,21 @@ export class NodeArrival {
 
   private reportCollision(parent: KrsNode, node: KrsNode): void {
     if (!this.blocks.isNewCollision(parent, node)) return;
+    // The one left out is the one to change, and may be in another file.
+    const { loc } = node;
     this.report(
       parent.kind === "system"
         ? {
             severity: "error",
             code: "duplicate-node-in-system",
             params: { nodeId: node.id, systemId: parent.id },
+            loc,
           }
         : {
             severity: "error",
             code: "duplicate-node-id-parent",
             params: { nodeId: node.id },
-            loc: node.loc,
+            loc,
           },
     );
   }

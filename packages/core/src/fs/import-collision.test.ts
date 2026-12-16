@@ -28,6 +28,7 @@ async function project(files: Record<string, string>) {
       .filter((d) => d.code !== "service-outside-system")
       .map((d) => [d.code, d.params]),
     files: diagnostics.map((d) => d.loc?.file),
+    lines: diagnostics.map((d) => d.loc?.start.line),
   };
 }
 
@@ -59,6 +60,38 @@ describe("naming another declaration of a node that is there (#4044)", () => {
     const kept = first === "first" ? "Order" : "Pay";
     expect(systems).toEqual([`system S { service Api { domain ${kept} } }`]);
     expect(reports).toEqual([inSystem("Api")]);
+  });
+
+  // The author has to find the declaration to rename: the one that is not drawn.
+  it.each([
+    ["the whole file", `import "./one.krs"\nimport "./two.krs"\n`, "/p/two.krs", 2],
+    ["its system", `import "./one.krs"\nimport { S } from "./two.krs"\n`, "/p/two.krs", 2],
+    ["its path", `import "./two.krs"\nimport { S.Api } from "./one.krs"\n`, "/p/one.krs", 2],
+    ["its bare id", `import { Api } from "./two.krs"\n${one}`, "/p/two.krs", 2],
+    [
+      "a path through another kind",
+      `import { S.Api.Order } from "./one.krs"\nsystem S {\n  client Api {}\n}\n`,
+      "/p/one.krs",
+      2,
+    ],
+    ["a top-level definition", `import { Api } from "./top.krs"\n${one}`, "/p/top.krs", 1],
+    [
+      "a declaration another file fills",
+      `import "./one.krs"\nimport { S.Api } from "./filled.krs"\n`,
+      "/p/top.krs",
+      1,
+    ],
+  ])("the error points at the declaration left out, by %s", async (_name, index, file, line) => {
+    const { reports, files, lines } = await project({
+      "index.krs": index,
+      "one.krs": one,
+      "two.krs": two,
+      "top.krs": `service Api {\n  domain Top {}\n}\n`,
+      "filled.krs": `import { Api } from "./top.krs"\nsystem S {\n  service Api {}\n}\n`,
+    });
+    expect(reports).toEqual([inSystem("Api")]);
+    expect(files).toEqual([file]);
+    expect(lines).toEqual([line]);
   });
 
   it("is an error by its bare id too, and is reported once however often it is named", async () => {
