@@ -1,4 +1,5 @@
 import type { KrsFile, KrsNode } from "../types/ast.js";
+import { topLevelHomes } from "./merge-identity.js";
 
 /**
  * What the services declared without content that arrived whole at a node say of
@@ -11,8 +12,6 @@ import type { KrsFile, KrsNode } from "../types/ast.js";
 export interface Naming {
   /** The declaration itself, or the block the record was made for: only its own may be added to. */
   of: KrsNode;
-  /** The first of them. */
-  readonly first: KrsNode;
   /** Those of the records put together here that have facets. Absent on a declaration's own. */
   readonly from?: Set<Naming>;
   /** Whether one of them is written in a `system`, which so declares the service itself. */
@@ -61,10 +60,6 @@ export class BlockOwnership {
   private standings = new WeakMap<KrsNode, ReadonlySet<KrsNode>>();
   private ownStandings = new WeakMap<KrsNode, Set<KrsNode>>();
   private namings = new WeakMap<KrsNode, Naming>();
-  /** Declarations without content that met at one node, each linked towards the same one. */
-  private metWith = new WeakMap<KrsNode, KrsNode>();
-  /** A service whose body a definition replaced (#4044): the body it had first. */
-  private replaced = new WeakMap<KrsNode, KrsNode>();
   /** What each place for a service was made from, whose facets it shows. */
   private placeFor = new WeakMap<KrsNode, KrsNode>();
   /** The blocks already merged into each block, so one arriving again costs nothing. */
@@ -77,6 +72,8 @@ export class BlockOwnership {
   private standingKeys = new WeakMap<ReadonlySet<KrsNode>, string>();
   /** The services written in a `system`. */
   private writtenInSystem = new WeakSet<KrsNode>();
+  /** One for each declaration whose id its block declares again, and for its copies. */
+  private twins = new WeakMap<KrsNode, Twin>();
 
   /** `onCopy` carries what the resolver records per node over to the copy. */
   constructor(private readonly onCopy: (copy: KrsNode, source: KrsNode) => void) {}
@@ -104,6 +101,32 @@ export class BlockOwnership {
   /** `file` as parsed. Before any of its blocks is merged. */
   recordDeclarations(file: KrsFile): void {
     for (const { children } of file.systems) for (const c of children) this.writtenInSystem.add(c);
+    const walk = (block: KrsNode): void => {
+      const first = new Map<string, KrsNode>();
+      for (const child of block.children) {
+        const other = first.get(child.id);
+        if (!other) first.set(child.id, child);
+        else {
+          const { siblings } = this.twins.get(other) ?? { siblings: new Twins() };
+          if (!this.twins.has(other)) this.twins.set(other, { siblings });
+          this.twins.set(child, { siblings });
+        }
+        walk(child);
+      }
+    };
+    for (const roots of topLevelHomes(file).values()) roots.forEach(walk);
+  }
+
+  /** `node` is a copy of `source`, or a place for it. */
+  private inheritTwin(node: KrsNode, source: KrsNode): void {
+    const twin = this.twins.get(source);
+    if (twin) this.twins.set(node, twin);
+  }
+
+  /** Whether the body of `node` is one a file writes in a `system`. */
+  isDefinedInSystem(node: KrsNode): boolean {
+    const body = this.bodyOf(node);
+    return body !== undefined && this.writtenInSystem.has(body);
   }
 
   /** `undefined` where no declaration without content arrived at `node`. */
@@ -112,7 +135,6 @@ export class BlockOwnership {
     if (known || this.bodies.has(node) || !isBodiless(node)) return known;
     const naming: Naming = {
       of: node,
-      first: node,
       inSystem: this.writtenInSystem.has(node),
       tags: node.tags.length > 0,
       annotations: node.annotations.length > 0,
@@ -139,6 +161,7 @@ export class BlockOwnership {
     this.ownerOf.set(place, owner);
     this.bodies.set(place, null);
     if (declaration.kind === "service") this.placeFor.set(place, declaration);
+    this.inheritTwin(place, declaration);
     this.inheritStanding(place, declaration);
     this.onCopy(place, declaration);
   }
@@ -182,32 +205,10 @@ export class BlockOwnership {
     this.bodies.set(filled, this.bodyOf(incoming) ?? null);
     this.replace(owner, list, held, filled, at);
     this.onCopy(filled, incoming);
-    const replaced = this.replaced.get(incoming);
-    if (replaced && !this.replaced.has(filled)) this.replaced.set(filled, replaced);
     const reported = this.collisions.get(held);
     if (reported && this.ownerOf.get(held) === owner) this.collisions.set(filled, reported);
     if (held.children.length > 0) this.writable(owner, list, filled).children = [...held.children];
     return filled;
-  }
-
-  /**
-   * `held`, a service in a system with a body of its own, with the one of
-   * `definition` in its place (#4044). The body it had first is kept: two
-   * versions of one service are told apart by it.
-   *
-   * Nothing links to the block this replaces: one import statement can name a
-   * service any number of times, and a chain would keep every one of them.
-   */
-  replaceBody(owner: KrsFile, list: KrsNode[], held: KrsNode, definition: KrsNode): KrsNode {
-    const completed = { ...definition };
-    this.bodies.set(completed, this.bodyOf(definition) ?? null);
-    this.takePosition(owner, list, held, completed);
-    this.copyOf.set(completed, definition);
-    this.inheritStanding(completed, definition);
-    const first = this.replaced.get(held) ?? this.bodyOf(held);
-    if (first) this.replaced.set(completed, first);
-    this.onCopy(completed, definition);
-    return completed;
   }
 
   /** `by`, a copy made for it, takes the position of `block` and what is recorded of it. */
@@ -216,27 +217,15 @@ export class BlockOwnership {
     list: T[],
     block: T,
     by: T,
-    at?: number,
-  ): void {
-    this.takePosition(owner, list, block, by, at);
-    this.copyOf.set(by, block);
-    this.inheritStanding(by, block);
-    const replaced = this.replaced.get(block);
-    if (replaced) this.replaced.set(by, replaced);
-    const placeFor = this.placeFor.get(block);
-    if (placeFor) this.placeFor.set(by, placeFor);
-  }
-
-  /** The same, taking over only what any node at that position is named by. */
-  private takePosition<T extends KrsNode>(
-    owner: KrsFile,
-    list: T[],
-    block: T,
-    by: T,
     at = list.indexOf(block),
   ): void {
     this.ownerOf.set(by, owner);
     this.borrowing.add(by);
+    this.copyOf.set(by, block);
+    this.inheritStanding(by, block);
+    this.inheritTwin(by, block);
+    const placeFor = this.placeFor.get(block);
+    if (placeFor) this.placeFor.set(by, placeFor);
     const naming = this.namingOf(block);
     if (naming) this.namings.set(by, naming);
     // A record this merge made moves along. Wrapped in another for every block
@@ -258,7 +247,7 @@ export class BlockOwnership {
   addNaming(block: KrsNode, other: Naming): void {
     const known = this.namings.get(block);
     if (known === undefined) this.namings.set(block, other);
-    if (known === undefined || !this.meet(known, other)) return;
+    if (known === undefined || !addsTo(known, other)) return;
     let own = known;
     if (known.of !== block || !known.from) {
       own = {
@@ -284,28 +273,7 @@ export class BlockOwnership {
   saysNothingNew(held: KrsNode, incoming: KrsNode): boolean {
     if (incoming.children.length > 0 || this.bodyOf(incoming)) return false;
     const [mine, theirs] = [this.namingOf(held), this.namingOf(incoming)];
-    return mine !== undefined && theirs !== undefined && !this.meet(mine, theirs);
-  }
-
-  /**
-   * Both arrived at one node, so they declare one service: whichever of them came
-   * first, {@link sameLineage} finds it. Whether `other` adds anything to `known`.
-   */
-  private meet(known: Naming, other: Naming): boolean {
-    const [a, b] = [this.lineageOf(known), this.lineageOf(other)];
-    if (a !== b) this.metWith.set(b, a);
-    return addsTo(known, other);
-  }
-
-  private lineageOf(naming: Naming): KrsNode {
-    let node = naming.first;
-    for (let next = this.metWith.get(node); next; next = this.metWith.get(node)) {
-      // Halves the way for the next one that asks: very many can be linked.
-      const after = this.metWith.get(next);
-      if (after) this.metWith.set(node, after);
-      node = after ?? next;
-    }
-    return node;
+    return mine !== undefined && theirs !== undefined && !addsTo(mine, theirs);
   }
 
   /**
@@ -404,8 +372,6 @@ export class BlockOwnership {
    * The same for two blocks that are one declaration a merge put at two places,
    * each with a copy of its own. Two systems that each declare the service
    * themselves are two declarations, also where one definition completes both.
-   * So are two whose content a second definition replaced: the warning is the only
-   * sign of that until #4044.
    *
    * Nothing here may depend on what arrived first: the order of two imports does
    * not decide whether there is a warning.
@@ -414,7 +380,7 @@ export class BlockOwnership {
    */
   declarationKey(node: KrsNode): unknown {
     const [body, naming] = [this.bodyOf(node), this.namingOf(node)];
-    if (naming?.inSystem || this.replaced.has(node) || (!body && !naming)) return node;
+    if (naming?.inSystem || (!body && !naming)) return node;
     return body ? this.numberOf(body) : this.standingKey(this.standings.get(node));
   }
 
@@ -436,43 +402,46 @@ export class BlockOwnership {
   }
 
   /**
-   * Whether the two, which collide, are versions of one service: two files each
-   * gave a definition to one declaration without content, or put one over the
-   * same body.
+   * The position in `children` of the one `node` arrives at. Siblings have unique
+   * ids whatever their kind, so the id decides. Only a block that declares an id
+   * twice has more than one there. Its parser reports that, and here they stay
+   * side by side: each meets itself, and none of the others. What another file
+   * has at the id meets the one of its kind.
    */
-  sameLineage(held: KrsNode, incoming: KrsNode): boolean {
-    const body = (node: KrsNode) => this.replaced.get(node) ?? this.bodyOf(node);
-    if (body(held) === body(incoming)) return true;
-    const [mine, theirs] = [this.namingOf(held), this.namingOf(incoming)];
-    return !!mine && !!theirs && this.lineageOf(mine) === this.lineageOf(theirs);
+  positionFor(children: readonly KrsNode[], node: KrsNode): number | undefined {
+    const twin = this.twins.get(node);
+    if (twin) return twin.siblings.positionFor(twin, children, node, (n) => this.twins.get(n));
+    const sameKind = children.findIndex((c) => c.id === node.id && c.kind === node.kind);
+    const position = sameKind < 0 ? children.findIndex((c) => c.id === node.id) : sameKind;
+    return position < 0 ? undefined : position;
   }
 
-  /**
-   * Finds the position, among the children `parent` has now, of the child that a
-   * given node arrives as: the same declaration first, then the first child with
-   * its id. Ids are unique among siblings whatever their kind, so the id alone
-   * decides unless a file already broke that rule.
-   */
+  /** The same for very many nodes, among the children `parent` has now, read once. */
   childFinder(parent: KrsNode): (child: KrsNode) => number | undefined {
-    const byBody = new Map<KrsNode, number>();
-    const byId = new Map<string, number>();
-    const services = new Map<string, number>();
-    parent.children.forEach((child, i) => {
-      const body = this.bodyOf(child);
-      if (body && !byBody.has(body)) byBody.set(body, i);
-      if (!byId.has(child.id)) byId.set(child.id, i);
-      if (child.kind === "service" && !services.has(child.id)) services.set(child.id, i);
+    const own = new Map<Twin, number>();
+    // The first position of each id, and of each kind at it. `next` is the first
+    // one outside the block that declares the one at `at` twice.
+    const found = new Map<string, { at: number; siblings?: Twins; next?: number }>();
+    const keysOf = (child: KrsNode) => [`${child.kind} ${child.id}`, child.id];
+    parent.children.forEach((child, at) => {
+      const twin = this.twins.get(child);
+      if (twin) own.set(twin, at);
+      for (const key of keysOf(child)) {
+        const first = found.get(key);
+        if (!first) found.set(key, { at, siblings: twin?.siblings });
+        else if (first.siblings !== twin?.siblings) first.next ??= at;
+      }
     });
     return (child) => {
-      const body = this.bodyOf(child);
-      const found = (body && byBody.get(body)) ?? byId.get(child.id);
-      // A named import can put two kinds at one id (#4044). A service without
-      // content has no body to be found by, but can be the one already there.
-      const service = child.kind === "service" ? services.get(child.id) : undefined;
-      if (found === undefined || service === undefined) return found;
-      if (parent.children[found].kind === "service") return found;
-      const held = parent.children[service];
-      return this.includes(held, child) || this.isCopyOf(child, held) ? service : found;
+      const twin = this.twins.get(child);
+      const itself = twin && own.get(twin);
+      if (itself !== undefined) return itself;
+      for (const key of keysOf(child)) {
+        const first = found.get(key);
+        const position = twin && first?.siblings === twin.siblings ? first.next : first?.at;
+        if (position !== undefined) return position;
+      }
+      return undefined;
     };
   }
 
@@ -487,6 +456,49 @@ export class BlockOwnership {
     if (known.has(declaration)) return false;
     this.collisions.set(parent, known.add(declaration));
     return true;
+  }
+}
+
+/** A declaration whose id its block declares again, with the others at that id. */
+interface Twin {
+  readonly siblings: Twins;
+}
+
+/**
+ * What one block declares at one id, where that is more than one declaration.
+ *
+ * There can be very many, and each is looked for in the same list. A list only
+ * grows, and what replaces a child takes its position, so what was read of the
+ * last one stays right.
+ */
+class Twins {
+  private children: readonly KrsNode[] = [];
+  private known = 0;
+  private own = new Map<Twin, number>();
+  private others = new Map<string, number>();
+
+  /** See {@link BlockOwnership.positionFor}. `twin` is `node`'s. */
+  positionFor(
+    twin: Twin,
+    children: readonly KrsNode[],
+    node: KrsNode,
+    twinOf: (node: KrsNode) => Twin | undefined,
+  ): number | undefined {
+    if (children !== this.children) {
+      this.children = children;
+      this.known = 0;
+      this.own.clear();
+      this.others.clear();
+    }
+    for (; this.known < children.length; this.known++) {
+      const child = children[this.known];
+      if (child.id !== node.id) continue;
+      const other = twinOf(child);
+      if (other?.siblings === this) this.own.set(other, this.known);
+      else if (!this.others.has(child.kind)) this.others.set(child.kind, this.known);
+    }
+    const [first] = this.others.values();
+    return this.own.get(twin) ?? this.others.get(node.kind) ?? first;
   }
 }
 

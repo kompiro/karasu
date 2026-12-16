@@ -4619,55 +4619,6 @@ facet pii {
       expect(codes).toEqual([]);
     });
 
-    it("one that arrives twice meets itself, and not a sibling of another kind with its id", async () => {
-      const { krsFile, codes } = await project({
-        "index.krs": `import "./m.krs"\nimport "./m.krs"\nsystem S {}\n`,
-        "m.krs": `import { S.Api } from "./a.krs"\nimport { S.Api } from "./b.krs"\n`,
-        "a.krs": `system S {\n  client Api {}\n}\n`,
-        "b.krs": names,
-      });
-      expect(krsFile.systems[0].children.map((c) => c.kind)).toEqual(["client", "service"]);
-      expect(codes).toEqual([]);
-    });
-
-    it("one that met another in between still meets itself when it arrives again", async () => {
-      const { krsFile, codes } = await project({
-        "index.krs": `import "./m.krs"\nimport "./z.krs"\n`,
-        "m.krs": `import { S.Api } from "./a.krs"\nimport { S.Api } from "./b.krs"\n`,
-        "z.krs": `import "./m.krs"\nimport { S.Api } from "./n2.krs"\n`,
-        "a.krs": `system S {\n  client Api {}\n}\n`,
-        "b.krs": names,
-        "n2.krs": names,
-      });
-      expect(krsFile.systems[0].children.map((c) => c.kind)).toEqual(["client", "service"]);
-      expect(codes).toEqual([]);
-    });
-
-    it("what a definition replaced before is still told apart from what it fills", async () => {
-      const { codes } = await project({
-        "index.krs": `import "./x.krs"\nimport { S.Api } from "./lib.krs"\n${names}`,
-        "x.krs": `import "./lib.krs"\nimport { Api } from "./api.krs"\n`,
-        "lib.krs": lib,
-        "api.krs": definition,
-      });
-      expect(codes).toEqual(["duplicate-node-in-system"]);
-    });
-
-    it("one that was filled in between still meets itself when it arrives again", async () => {
-      const { krsFile, codes } = await project({
-        "index.krs": `import "./m.krs"\nimport { S.Api } from "./lib.krs"\nimport "./m.krs"\nsystem S {}\n`,
-        "m.krs": `import { S.Api } from "./a.krs"\nimport { S.Api } from "./b.krs"\n`,
-        "a.krs": `system S {\n  client Api {}\n}\n`,
-        "b.krs": names,
-        "lib.krs": lib,
-      });
-      expect(krsFile.systems[0].children.map((c) => [c.kind, c.children.length])).toEqual([
-        ["client", 0],
-        ["service", 2],
-      ]);
-      expect(codes).toEqual([]);
-    });
-
     it("two of them in two files are one", async () => {
       const { apis, codes } = await project({
         "index.krs": `import "./one.krs"\nimport "./two.krs"\n`,
@@ -5044,18 +4995,6 @@ facet pii {
       });
     });
 
-    it.each(orders(`import { Api } from "./api.krs"\n`, `import { Api } from "./other.krs"\n`))(
-      "two definitions of one service that two systems use are not silent, %s",
-      async (_n, index) => {
-        const { codes } = await project({
-          "index.krs": `${index}system S {\n  client W {}\n  W -> Api\n}\nsystem T {\n  client V {}\n  V -> Api\n}\n`,
-          "api.krs": definition,
-          "other.krs": `service Api {\n  domain Pay {}\n}\n`,
-        });
-        expect(codes).toEqual(["node-id-multiple-locations"]);
-      },
-    );
-
     it.each(orders(`import "./extra.krs"\n`, `import "./common.krs"\n`))(
       "a collision is reported whichever declaration without content came first, %s",
       async (_n, both) => {
@@ -5107,15 +5046,6 @@ facet pii {
         expect(codes).toEqual(["node-id-multiple-locations"]);
       },
     );
-
-    it("two services with content stay two when one definition replaces both (#4044)", async () => {
-      const { krsFile, codes } = await project({
-        "index.krs": `import { Api } from "./api.krs"\nsystem Legacy {\n  service Api @deprecated { domain A {} }\n}\nsystem Next {\n  service Api @migration_target { domain B {} }\n}\n`,
-        "api.krs": definition,
-      });
-      expect(krsFile.nodePathIndex.get("Api")).toEqual(["Next", "Api"]);
-      expect(codes).toContain("node-id-multiple-locations");
-    });
 
     // The system that writes the service itself has a declaration of its own.
     it.each([
