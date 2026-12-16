@@ -447,8 +447,26 @@ export function useHistoryNavigation({
       setIsOrgTreeViewRef.current(parsed.isOrgTreeView);
       setIsEntityViewRef.current(parsed.isEntityView);
 
+      // The diagram and the path index come from separate compiles, and this
+      // listener is rebound only after the paint, so a move can arrive while
+      // the diagram is on screen and the index here is still the previous
+      // one (#4145). The drill then waits for effect ② as on a cold boot: it
+      // runs with the new index before this listener is bound to it. Opening
+      // another file drops it. A hash that names another file does not wait:
+      // that file's SELECT_FILE resets the drill.
+      const openFile = currentFilePathRef.current;
+      const indexPending =
+        parsed.nodeId !== null &&
+        pathIndexState === "compiling" &&
+        (parsed.filePath === null || parsed.filePath === openFile);
+      if (indexPending) {
+        pendingNodeIdRef.current = parsed.nodeId;
+        pendingActiveViewRef.current = parsed.activeView;
+        restoreTargetRef.current = { filePath: openFile ?? undefined };
+        restoringDeepLinkRef.current = true;
+      }
       const path =
-        parsed.nodeId === null
+        parsed.nodeId === null || indexPending
           ? []
           : parsed.activeView === "org"
             ? (orgPathIndex?.get(parsed.nodeId) ?? [])
@@ -469,6 +487,7 @@ export function useHistoryNavigation({
     dispatch,
     nodePathIndex,
     orgPathIndex,
+    pathIndexState,
     activeViewRef,
     currentFilePathRef,
     onFileChangeRef,
