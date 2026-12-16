@@ -2,10 +2,10 @@
 type: product
 ---
 
-# AT: 起点スコープに反するエッジはどのビューにも描画しない（#2501）
+# AT: 起点スコープに反するエッジはブロックの外のビューに描画しない（#2501）
 
 - **日付**: 2026-09-02
-- **関連 Issue**: [#2501](https://github.com/kompiro/karasu/issues/2501)
+- **関連 Issue**: [#2501](https://github.com/kompiro/karasu/issues/2501)、[#4142](https://github.com/kompiro/karasu/issues/4142)
 - **設計 (ADR)**: [ADR-2501](../adr/2501-errored-edge-declaration-renders-nowhere.md)
 - **Related TPLs**: [TPL-2075](../test-perspectives/TPL-2075-parsed-construct-renders-or-warns.md)（parse を通った構造は描画されるか診断されるかのちょうど一方）
 - **対象ファイル**:
@@ -26,6 +26,14 @@ type: product
 - [x] AT-B: 同じ規則の 1 段下 — `domain C { A -> B }`（A / B は sibling domain）がサービスビューに描画されない。#2223 以前から残っていた側も閉じる
 
   > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › service-anchored edges (#2223) › does not render an edge whose source is not the declaring domain (#2501)
+
+- [x] AT-B2: `domain` の中の弾かれたエッジが別の `service` の `domain` を指しても、`service` どうしの矢印、ゴーストの `domain`、team の依存にならない。`system` の外でも同じ（#4142）
+
+  > ✅ Automated — `packages/core/src/view/rejected-edge-outside-views.test.ts` › a domain's edge to another service
+
+- [x] AT-B3: ブロックの子どうしを結ぶ弾かれたエッジ（`service Box { a -> b }`）は、`Box` 自身のビューにだけ描画される（#4050、#4142）
+
+  > ✅ Automated — `packages/core/src/view/rejected-edge-outside-views.test.ts` › a rejected edge between two children of its block
 
 ### AC-2: entity ビューでも描画されない
 

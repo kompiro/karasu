@@ -993,10 +993,16 @@ declared node as their source. This rule and its diagnostic are catalogued in
 the [diagnostics & rules reference](diagnostics.md).
 
 A rejected declaration is kept in the AST so the rest of the block still parses,
-but it **draws on no view** — the error is the whole signal, and moving the edge
-to the block it starts from is what makes it appear. Drawing it would give one
-relation a second spelling: `service S1 { S2 -> S3 }` would render exactly like
-the `S2 -> S3` the rule actually asks for, written inside `S2`.
+but **no view outside the block uses it**: it gives no edge there, no arrow
+between two services, no ghost domain, and no team dependency. The error is the
+whole signal, and moving the edge to the block it starts from is what makes it
+appear. Drawing it would give one relation a second spelling:
+`service S1 { S2 -> S3 }` would render exactly like the `S2 -> S3` the rule
+actually asks for, written inside `S2`.
+
+The block's own view is the exception. It draws an edge between two of the
+block's children as written, also while the error stands: `a -> b` in a
+`service` that holds the domains `a` and `b`.
 
 **Cross-boundary dependencies.** The rule binds the *source*, not the *target*,
 so a block can still depend on things it does not own:

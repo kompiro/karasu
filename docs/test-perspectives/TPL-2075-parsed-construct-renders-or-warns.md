@@ -23,6 +23,7 @@ discovered_from:
   - issue: "#4050"
   - issue: "#4052"
   - issue: "#4062"
+  - issue: "#4142"
   - root_cause_file: "packages/core/src/view/derived-edges.ts:deriveCanvasEdges"
 related_to:
   - TPL-1503
@@ -73,6 +74,8 @@ silent drop はとくに view 抽出側の filter で生まれる。
   error recovery で AST に残った宣言を「両端が peer なら描く」だけの条件で拾うと、
   診断されているのに描画もされる（本観点の「どちらか一方」の反対側）。正準形で書いた
   同じエッジと絵が一致するため、error を直しても見た目が変わらない
+- 弾いた宣言を描かないと決めても、**エッジから別のものを導く経路が残る**（#4142）。エッジ自身を描く 3 か所は直っていたが、
+  `domain` のエッジから作る `service` どうしの矢印、ゴーストの `domain`、team の依存は、弾かれたエッジも使っていた
 - 検出器を**配置を 1 つずつ足して**育てると、誰も挙げなかった「宣言するブロック × 参照先の綴り」の
   組が沈黙のまま残る（#3655・#4038）。実測では 350 組のうち 124 組が、描画も診断もされていなかった。
   原因は、描ける条件を view 側と診断側が別々に書いていたこと
@@ -102,6 +105,8 @@ silent drop はとくに view 抽出側の filter で生まれる。
 - [ ] 「診断されているか」を数えるとき、**parser の diagnostics も含めたか**。resolver の
       warning だけを見ると、parse 時 error で弾かれた宣言が「描画も診断もされている」状態を
       素通りする（#2501）
+- [ ] 弾いた宣言を使わないことを、エッジ自身を描く view だけでなく、エッジから矢印・ゴースト・集計を**導く**経路でも
+      確かめたか [guard: `packages/core/src/view/rejected-edge-outside-views.test.ts`]
 - [ ] 宣言できるブロックと、起点の置き場所（ブロック自身・その子・よそのブロック）と、起点と参照先の綴りを**総当たり**にして、すべての組で「描画される」か「1 件だけ診断される」かの
       どちらか一方になる（起点と参照先の両方が届かない組では、端点ごとに 1 件まで）ことを確かめたか。ヒントのある診断は、ヒントのとおりに直すと描画されることまで
       確かめたか
@@ -143,6 +148,7 @@ silent drop はとくに view 抽出側の filter で生まれる。
 - `packages/core/src/view/edge-target-render-or-warn.test.ts` — 宣言するブロック × 参照先の綴りの総当たり（#3655、#4038）。
   ブロックの子どうしのエッジ、起点をよそのブロックに持つエッジ、起点を path で書いたエッジも見る（#4050、#4052、#4062）。
   ブロックの種別は増えると型エラーになるが、参照先の表は手で保つので、新しい入れ子は自分で行を足す
+- `packages/core/src/view/rejected-edge-outside-views.test.ts`: 起点で弾かれたエッジを、ブロックの外のどの view も使わない（#4142）
 - `packages/i18n/src/render-warning.test.ts` › `cross-system-ref-unresolved says what the diagram shows` — 文面と SVG を同じテストで照らす（#4036）
 - `packages/core/src/parser/two-way-edge.test.ts` — 両向きの矢印が片方向として読まれずにエラーになる（#3655）
 - `packages/core/src/resolver/warnings.test.ts` › `edge-endpoint-not-at-scope warning`
