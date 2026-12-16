@@ -11,13 +11,14 @@ type: product
 - **対象ファイル**:
   - `packages/core/src/view/anchored-edges.ts`（`isAnchoredAt` / `isLiftableToPeerCanvas` / `collectAnchoredPeerEdges`）
   - `packages/core/src/view/entity-relations.ts`（`extractEntityView`）
+  - `packages/core/src/view/derived-edges.ts` / `ghost-synthesis.ts` / `team-dependency-extract.ts`
   - `docs/spec/syntax.md` / `syntax.ja.md`（§ Edge declaration — Edge origin scope）
 
-> `service S1 { S2 -> S3 }` は起点スコープ規則が禁じる綴りで、parser は `edge-source-mismatch`（error）で弾く。それでも error recovery で AST に残った宣言を描画側が拾い、診断されているのに矢印も描かれていた。[AT-2223](service-anchored-edge-render.md) が開いた描画経路は**宣言元ブロックを起点とするエッジだけ**に限る。判定は `isAnchoredAt` 1 つに集約し、描画経路 3 か所（親の canvas・system スコープ機構・entity ビュー）が共有する。
+> `service S1 { S2 -> S3 }` は起点スコープ規則が禁じる綴りで、parser は `edge-source-mismatch`（error）で弾く。それでも error recovery で AST に残った宣言を描画側が拾い、診断されているのに矢印も描かれていた。[AT-2223](service-anchored-edge-render.md) が開いた描画経路は**宣言元ブロックを起点とするエッジだけ**に限る。判定は `isAnchoredAt` 1 つに集約し、ブロックの外を描く経路（親の canvas・system スコープ機構・entity ビューと、`domain` のエッジから導く矢印・ゴースト・team の依存）が共有する。
 
 ## 受け入れ条件
 
-### AC-1: error で弾かれた宣言は描画されない
+### AC-1: error で弾かれた宣言は、ブロックの外のビューに描画されない
 
 - [x] AT-A: `service S1 { S2 -> S3 }` がルートのシステムビューにも system ドリルダウンにも描画されない
 
