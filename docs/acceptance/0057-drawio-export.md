@@ -50,6 +50,8 @@ node packages/cli/dist/index.js render examples/ja/ec-platform/05-multifile/syst
   > 🟡 Partially automated — 入れ子の枠と中のノードの座標が親の枠を基準にしていることは `packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `holds for every container and card of every example` と `packages/core/src/exporter/drawio/drawio-exporter.test.ts` › `stores a nested container relative to its parent container, at any depth (#3884)` で fence（draw.io 上の見た目と、枠を動かしたときに中が付いてくることは手動）
 - [x] id が日本語のカードどうしが別のセルになり、エッジが指すカードにつながる
   > ✅ Automated — `packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `gives every page, and every card of a page, its own id (#3884)` / `attaches an edge to the card it names when both ids are Japanese`
+- [x] 枠につながるエッジ（Deploy ページのコンテナ間、ドリルダウンの呼び出し元から枠へ）が出力される
+  > ✅ Automated — `packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `joins the containers of the deploy page, not the units named like them` / `joins a drill-down's caller to the frame, not to a card named like it`
 
 > manual / visual review — 第三者ツール（draw.io / diagrams.net）での描画結果の検証は外部ツールに依存するため自動化対象外。
 

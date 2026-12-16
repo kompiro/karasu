@@ -130,7 +130,7 @@ interface Cell {
   customAttrs?: Record<string, AttrValue>;
 }
 
-/** A card an edge can end on: the key the edge's own id spells, and its cell. */
+/** A cell an edge can end on: the key the edge's own id spells, and the cell. */
 interface EdgeEnd {
   key: string;
   cellId: string;
@@ -197,9 +197,7 @@ function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
       node.path !== undefined && mapKey !== node.id ? nodePathRefId(node.path) : node.id;
     const id = newCellId(cellKey);
     cardByMapKey.set(mapKey, { key: cellKey, cellId: id });
-    if (mapKey === node.id || !cardById.has(node.id)) {
-      cardById.set(node.id, { key: node.id, cellId: id });
-    }
+    cardById.set(node.id, { key: node.id, cellId: id });
     const enclosing = findEnclosingContainer(node, sortedContainers);
 
     const nodeKind = node.kind as NodeKind;
@@ -224,12 +222,22 @@ function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
   }
 
   // An endpoint resolves through the map key the edge carries when it has one
-  // (the multi-system root's intra-system edges, #2934), else by bare id.
-  const endpointCell = (bare: string, mapKey: string | undefined): EdgeEnd | undefined =>
-    mapKey !== undefined ? cardByMapKey.get(mapKey) : cardById.get(bare);
+  // (the multi-system root's intra-system edges, #2934), else by bare id. An id
+  // can name a frame as well as a card: every deploy edge joins two containers,
+  // and a drill-down's caller points at the frame it drilled into. The end lies
+  // on the outline of the one it means.
+  const endpointCell = (
+    bare: string,
+    mapKey: string | undefined,
+    point: LayoutEdge["fromPoint"],
+  ): EdgeEnd | undefined => {
+    if (mapKey !== undefined) return cardByMapKey.get(mapKey);
+    const frame = sortedContainers.find((c) => c.id === bare && isOnOutline(point, c));
+    return frame ? { key: bare, cellId: parentCellId(frame) } : cardById.get(bare);
+  };
   for (const edge of page.layout.edges) {
-    const from = endpointCell(edge.from, edge.fromKey);
-    const to = endpointCell(edge.to, edge.toKey);
+    const from = endpointCell(edge.from, edge.fromKey, edge.fromPoint);
+    const to = endpointCell(edge.to, edge.toKey, edge.toPoint);
     // Skip edges whose endpoints aren't rendered on this page.
     if (from === undefined || to === undefined) continue;
     cells.push({
@@ -327,6 +335,12 @@ function findEnclosingContainer(rect: Rect, all: ContainerRect[]): ContainerRect
     }
   }
   return best;
+}
+
+/** Whether a point sits on the border of a rect: its nearest side is no distance away. */
+function isOnOutline(p: LayoutEdge["fromPoint"], r: Rect): boolean {
+  const inside = Math.min(p.x - r.x, r.x + r.width - p.x, p.y - r.y, r.y + r.height - p.y);
+  return Math.abs(inside) < 0.5;
 }
 
 function rectContains(outer: Rect, inner: Rect): boolean {
