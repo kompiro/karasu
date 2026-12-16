@@ -886,7 +886,8 @@ target is resolved by scope:
   *warning*-level unique (see **Anchor namespace** below), so a bare id cannot
   disambiguate a foreign entity. `DomainId.EntityId` resolves **within the owning
   system**. Where two services of that system hold a domain with that id, and
-  both own such an entity, the first one declared is taken; the whole path
+  both own such an entity, the one in the declaring entity's own domain is
+  taken, and otherwise the first one declared; the whole path
   (`Shop.Crm.Customers.Customer`) names the other. Cross-**system** entity references are out of scope in v1: resolution
   is scoped to the domain's own system, so a `DomainId.EntityId` naming a domain
   in another system does not resolve (and is dropped from the entity view).
