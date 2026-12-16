@@ -96,7 +96,9 @@ describe("layoutDeploy stops the width-budget search once widening is moot (#279
     ["one container", slice({ containers: containers(1, () => units(2)) })],
     // Nine containers break into rows of three on the column count alone.
     ["rows broken by the column count only", slice({ containers: containers(9, () => units(1)) })],
-    ["a unit grid that fits", slice({ containers: containers(1, () => units(12)) })],
+    ["a full unit grid that fits", slice({ containers: containers(1, () => units(12)) })],
+    // Five units make rows of three and two: the last row is short, not cut.
+    ["a unit grid with a short last row", slice({ containers: containers(1, () => units(5)) })],
     [
       "a layer, a job band and an unclassified row that all fit",
       slice({

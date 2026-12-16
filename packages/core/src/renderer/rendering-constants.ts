@@ -1,6 +1,6 @@
 /**
  * Shared numeric constants used across SVG rendering pipeline.
- * Centralised here to avoid duplication across layout, deploy-layout,
+ * Centralised here to avoid duplication across layout, deploy-unit-grid,
  * svg-renderer, and org-renderer.
  */
 
@@ -9,7 +9,7 @@ export const CHAR_WIDTH = 9; // approximate px per character at base font size
 export const NODE_PADDING_X = 40; // horizontal padding inside nodes
 export const NODE_PADDING_Y = 24; // vertical padding inside nodes
 
-// Text-stack layout constants shared by layout.ts / deploy-layout.ts
+// Text-stack layout constants shared by layout.ts / deploy-unit-grid.ts
 // measurement and (eventually) the renderer's drawn line advance (#2366 B).
 export const LINE_HEIGHT = 18; // px reserved per text line in node measurement
 export const DESCRIPTION_FONT_RATIO = 0.85; // description char-width ratio (measurement)
@@ -38,7 +38,7 @@ export const ICON_DESC_MAX_WIDTH = 144; // px available for description text
  * 1.0× factor overestimated Latin text by ~25%, which made description
  * truncation fire long before the card was actually full (#2366 proposal C).
  *
- * This is the shared heuristic used by node measurement (layout / deploy-layout)
+ * This is the shared heuristic used by node measurement (layout / deploy-unit-grid)
  * and text fitting (svg-builder's truncate/wrap). `renderer/matrix-svg.ts`
  * intentionally uses a different, wider-coverage heuristic tuned for table
  * column sizing — see the comment there before unifying the two.

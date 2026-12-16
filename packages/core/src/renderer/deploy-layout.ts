@@ -546,8 +546,8 @@ export function layoutDeploy(slice: DeployViewSlice, labels?: DeployBandLabels):
     (result) => ({
       width: result.width,
       height: result.height,
-      // Unlike `layout()`, the budget reaches this placement through two wraps
-      // (see `placeGroupBlock`), and `widthBound` covers both (#2792).
+      // The budget reaches this placement through two wraps (see
+      // `placeGroupBlock`), and `widthBound` covers both (#2792).
       exhausted: result.widthBound === false,
     }),
     { floor: MAX_LAYER_WIDTH },

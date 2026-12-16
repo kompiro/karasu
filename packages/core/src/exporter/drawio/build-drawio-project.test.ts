@@ -242,6 +242,42 @@ describe("buildDrawio: nested cells open inside their parent", () => {
     expect(xml).not.toMatch(new RegExp(`<mxCell id="${target}"[^>]*data-karasu-id="編集"`));
   });
 
+  it.each([
+    ["a service named after its system", "Shop", "Shop"],
+    ["two ids that differ only in punctuation", "a.b", "a/b"],
+    // `か` with a voicing mark and with a semi-voicing mark, both decomposed.
+    ["two ids that differ only in a combining mark", "か\u3099", "か\u309a"],
+  ])("keeps the cells of %s apart", (_name, system, service) => {
+    const krs = parse(`
+      system "${system}" {
+        service "${service}" {
+          domain D { usecase U { resource R } -> E }
+          domain E {}
+        }
+        service Other { -> "${service}" }
+      }
+    `);
+    const pages = buildDrawio(krs, { view: "system" }).split("<diagram ").slice(1);
+    for (const page of pages) {
+      const ids = [...page.matchAll(/<mxCell id="([^"]*)"/g)].map((m) => m[1]);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+    // On the system's page the edge ends on the service's card, not the frame.
+    const target = /source="[^"]*-Other" target="([^"]*)"/.exec(pages[1]!)?.[1];
+    expect(pages[1]).toMatch(
+      new RegExp(
+        `<mxCell id="${target}"[^>]*data-karasu-id="${service}" data-karasu-kind="service"`,
+      ),
+    );
+    // On the service's page its frame sits in the system's, and the cards in it.
+    const cells = vertices(pages[2]!);
+    const [outer, inner] = cells.filter((c) => c.container);
+    expect(inner!.parent).toBe(outer!.id);
+    expect(inner!.x).toBeLessThan(outer!.width);
+    const domains = cells.filter((c) => /-[DE]$/.test(c.id));
+    expect(domains.map((c) => c.parent)).toEqual([inner!.id, inner!.id]);
+  });
+
   it("holds for every container and card of every example", async () => {
     const outside: string[] = [];
     let nestedContainers = 0;
