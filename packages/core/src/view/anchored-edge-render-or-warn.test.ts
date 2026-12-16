@@ -12,7 +12,7 @@ import type { KrsFile, KrsNode, ParseResult } from "../types/ast.js";
  * some view or reported — never silently dropped, and never both.
  *
  * The view side (`collectAnchoredPeerEdges` in `anchored-edges.ts`) and the
- * diagnostic side (`peersOf` in `resolver/warnings.ts`) implement the same peer
+ * diagnostic side (`peers` in `resolver/edge-endpoint.ts`) implement the same peer
  * rule from opposite directions, so this table is what stops one of them from
  * being changed alone (#2075 gave the rule its diagnostic, #2223 gave the
  * service-anchored spelling its canvas).

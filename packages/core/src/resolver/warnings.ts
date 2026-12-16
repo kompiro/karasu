@@ -25,14 +25,9 @@ import {
 import { facetWalkRoots } from "../renderer/facet-overlay.js";
 import { canvasSpelling } from "../view/anchored-edges.js";
 import { edgeBaseId } from "./canonical-id.js";
-import {
-  buildEdgeEndpointIndex,
-  edgeEndpointRef,
-  edgeScopeFix,
-  resolveEdgeEndpoint,
-  type EdgeEndpointIndex,
-} from "./edge-endpoint.js";
-import { childEnd, readEdgeTarget, targetReadings } from "./edge-target.js";
+import { buildEdgeEndpointIndex, type EdgeEndpointIndex } from "./edge-endpoint.js";
+import { detectEdgeEndpointsNotAtScope } from "./edge-scope-warnings.js";
+import { childEnd, targetReadings } from "./edge-target.js";
 import { buildEntityResolver } from "./resource-entity.js";
 import { physicalTargetsOf } from "../spec/infra-index.js";
 import { REFERENCE_DATA, LOGICAL_CONTAINMENT } from "../builtins/reference-data.js";
@@ -1518,123 +1513,6 @@ function detectUnresolvedEdgeEndpoints(
   ]) {
     walkEdges(node);
   }
-
-  return warnings;
-}
-
-/**
- * An authored edge renders only where its endpoints stand side by side: the
- * view of the block it is declared in, or — for an edge anchored inside a
- * child block — the view that draws that child as a node (`anchored-edges.ts`,
- * `collectAnchoredPeerEdges`; ADR-2223). Either way extraction keeps the edges
- * whose two endpoints are peers at that scope, so an endpoint resolving to a
- * node *outside* the peer set drops the edge from every view. Before #2075 the
- * drop was silent; this surfaces it.
- *
- * Which targets a view reaches from which block is `drawsEdgeTarget`'s answer
- * (`edge-endpoint.ts`), the rule the views follow. The other condition
- * extraction applies — the edge must start at the block that declares it —
- * already has its diagnostic upstream (`edge-source-mismatch`, raised by the
- * parser; ADR-2501).
- *
- * The peer set is per **node instance**, mirroring what the renderer does:
- * `layout.ts`'s multi-system path draws a system's edge only when both
- * endpoints are in that system's own `idSet`. Unioning peers by id would hide
- * two real drops — two same-id `system` blocks in one file (they stay separate
- * AST nodes; only *imported* ones merge into one node via `import-resolver.ts`,
- * where per-instance peers are already correct), and the same `domain` id
- * dispersed across two services, which the entity view keeps distinct by node
- * identity.
- *
- * Skips (owned by other detectors) and the exemptions are documented on
- * `WarningParamsByKind["edge-endpoint-not-at-scope"]`.
- */
-function detectEdgeEndpointsNotAtScope(
-  file: KrsFile,
-  scopeIndex: () => EdgeEndpointIndex,
-): Warning[] {
-  const warnings: Warning[] = [];
-
-  const topLevel = [
-    ...file.services,
-    ...file.domains,
-    ...file.clients,
-    ...file.databases,
-    ...file.queues,
-    ...file.storages,
-  ];
-
-  // `peers(C)` — and the orphan-frame reasoning behind it — moved to
-  // `edge-endpoint.ts` with slice E (#2577), so this detector and the ghost
-  // resolution in `view-extract.ts` / `ghost-synthesis.ts` read one definition. The bare set is
-  // unchanged; what the qualified branch below adds is a second condition of
-  // its own, root-anchoring, which does not consult the container at all.
-  const readSource = (container: KrsNode, id: string) => {
-    const resolution = resolveEdgeEndpoint(scopeIndex(), container, edgeEndpointRef(id));
-    return { resolution, inReach: resolution.inScope.length > 0 };
-  };
-  const check = (container: KrsNode): void => {
-    for (const edge of container.edges) {
-      const scope = scopeIndex();
-      for (const side of ["from", "to"] as const) {
-        const endpointId = edge[side];
-        const { resolution, inReach } =
-          side === "to"
-            ? readEdgeTarget(scope, container, edge)
-            : readSource(container, endpointId);
-        const { ref } = resolution;
-        if (resolution.ambiguous) {
-          warnings.push({
-            kind: "edge-target-ambiguous",
-            params: {
-              path: nodePathKey(ref),
-              candidates: resolution.ambiguous.map((c) => ({
-                kind: c.kind,
-                path: nodePathKey(c.path),
-              })),
-            },
-            loc: edge.loc,
-          });
-        }
-        // Absent from the model entirely: `detectUnresolvedEdgeEndpoints`.
-        if (resolution.matches.length === 0) continue;
-        // The source only has to stand at the scope; where the *target* lands
-        // decides which canvas draws the edge, so it answers to the rule the
-        // views follow rather than to the peer set alone (#4038).
-        if (inReach) continue;
-
-        // A bare source reads as the first node declared with that id
-        // (ADR-2075). A target is described as the node the hint reaches, so
-        // the message and the hint name one node.
-        const [first] = resolution.matches;
-        const bareDomain = ref.length === 1 && first.kind === "domain";
-        if (side === "from" && container.kind === "domain" && bareDomain) continue;
-        const { target, change } =
-          side === "to"
-            ? edgeScopeFix(scope, container, edge, resolution)
-            : { target: first, change: { fix: "anchor" as const } };
-        const owner = ref.length === 1 ? scope.ownerOf(target) : undefined;
-        warnings.push({
-          kind: "edge-endpoint-not-at-scope",
-          params: {
-            from: edge.from,
-            to: edge.to,
-            endpointId,
-            endpointKind: target.kind,
-            ...(owner !== undefined ? { ownerId: owner.id, ownerKind: owner.kind } : {}),
-            scopeId: container.id,
-            scopeKind: container.kind,
-            ...(ref.length > 1 ? { qualified: true as const } : {}),
-            ...change,
-          },
-          loc: edge.loc,
-        });
-      }
-    }
-    for (const child of container.children) check(child);
-  };
-  for (const system of file.systems) check(system);
-  for (const node of topLevel) check(node);
 
   return warnings;
 }
