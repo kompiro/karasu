@@ -5,8 +5,11 @@ import { flushSync } from "react-dom";
 import { useTheme } from "../theme/index.js";
 
 interface EditorPaneProps {
-  /** The open file, or `null` when none is. Each file gets a Monaco model of its own. */
-  path: string | null;
+  /**
+   * Names the document being edited (`AppState.documentKey`): the same one after
+   * a rename, another one for another file. Each gets a Monaco model of its own.
+   */
+  documentKey: string;
   value: string;
   onChange: (value: string) => void;
   /** Called once when the Monaco editor instance is ready */
@@ -143,7 +146,13 @@ function renderChange(onChange: (value: string) => void, value: string): void {
   flushSync(() => onChange(value));
 }
 
-export function EditorPane({ path, value, onChange, onEditorReady, onFormat }: EditorPaneProps) {
+export function EditorPane({
+  documentKey,
+  value,
+  onChange,
+  onEditorReady,
+  onFormat,
+}: EditorPaneProps) {
   const { effectiveTheme } = useTheme();
   const monacoRef = useRef<Monaco | null>(null);
   // Keep a ref so the Shift+Alt+F keybinding always calls the latest onFormat,
@@ -170,11 +179,11 @@ export function EditorPane({ path, value, onChange, onEditorReady, onFormat }: E
     if (pending) queueMicrotask(() => renderChange(pending.onChange, pending.value));
   }, []);
 
-  // A model lasts as long as its file stays open, so undo never reaches the
+  // A model lasts as long as its document stays open, so undo never reaches the
   // content of another file, or of one that had the name before (#4100). Monaco
-  // itself gives the undo history back when a path is opened again with exactly
+  // itself gives the undo history back when a key is opened again with exactly
   // the content it was left with. KarasuEditor's effects run first, so it has
-  // switched to the model of `path` by now.
+  // switched to the model of `documentKey` by now.
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const modelRef = useRef<editor.ITextModel | null>(null);
   useEffect(() => {
@@ -186,9 +195,15 @@ export function EditorPane({ path, value, onChange, onEditorReady, onFormat }: E
       endComposition();
     }
     modelRef.current = opened;
-    // `path` is a trigger, not a value this body reads: the model changes with it.
+    // `documentKey` is a trigger, not a value this body reads: the model changes with it.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
-  }, [path, endComposition]);
+  }, [documentKey, endComposition]);
+
+  // A composition still held back here is in the open document, so a rename
+  // meanwhile moved it too. One that a switch cut short was handed over above.
+  useEffect(() => {
+    if (pendingRef.current) pendingRef.current.onChange = onChange;
+  }, [onChange]);
 
   const handleBeforeMount = useCallback((monaco: Monaco) => {
     monacoRef.current = monaco;
@@ -236,7 +251,7 @@ export function EditorPane({ path, value, onChange, onEditorReady, onFormat }: E
         language={KRS_LANGUAGE_ID}
         theme={effectiveTheme === "light" ? "karasu-light" : "karasu-dark"}
         // Monaco parses it as a URI, which would read `a%20b` and `a b` as one file.
-        path={encodeURIComponent(path ?? "")}
+        path={encodeURIComponent(documentKey)}
         value={value}
         onChange={handleChange}
         beforeMount={handleBeforeMount}

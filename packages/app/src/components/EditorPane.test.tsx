@@ -4,7 +4,10 @@ import { cleanup, render } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import type { editor } from "monaco-editor";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  onModelSwitch = undefined;
+});
 
 type ChangeHandler = (value: string | undefined) => void;
 type MountHandler = (editorInstance: editor.IStandaloneCodeEditor) => void;
@@ -22,6 +25,8 @@ let appliedValue: string | undefined;
 let lastChange: ChangeHandler | undefined;
 let compositionStartListener: (() => void) | undefined;
 let compositionEndListener: (() => void) | undefined;
+/** Stands in for what Monaco does while KarasuEditor switches its model. */
+let onModelSwitch: (() => void) | undefined;
 
 const makeModel = () => ({ dispose: vi.fn<() => void>() });
 let currentModel = makeModel();
@@ -55,6 +60,9 @@ vi.mock("@monaco-editor/react", () => {
         onMount?.(fakeEditor);
       }, [onMount]);
       useEffect(() => {
+        onModelSwitch?.();
+      }, [path]);
+      useEffect(() => {
         appliedValue = value;
       }, [value]);
       return <div data-testid="mock-monaco" />;
@@ -65,9 +73,9 @@ vi.mock("@monaco-editor/react", () => {
 import { EditorPane } from "./EditorPane.js";
 import { ThemeProvider } from "../theme/index.js";
 
-const pane = (onChange: (value: string) => void, path = "/index.krs") => (
+const pane = (onChange: (value: string) => void, documentKey = "/index.krs") => (
   <ThemeProvider initialTheme="dark">
-    <EditorPane path={path} value="" onChange={onChange} />
+    <EditorPane documentKey={documentKey} value="" onChange={onChange} />
   </ThemeProvider>
 );
 
@@ -134,11 +142,32 @@ describe("EditorPane IME composition gating", () => {
 
     compositionStartListener?.();
     lastChange?.("index に");
+    // With EditContext, Monaco ends the composition as the model is switched.
+    onModelSwitch = () => {
+      currentModel = makeModel();
+      compositionEndListener?.();
+    };
     rerender(pane(onOtherChange, "/other.krs"));
-    await endComposition();
+    await Promise.resolve();
 
     expect(onIndexChange).toHaveBeenCalledExactlyOnceWith("index に");
     expect(onOtherChange).not.toHaveBeenCalled();
+  });
+
+  it("saves a composition under the name the file got meanwhile", async () => {
+    const onOldPathChange = vi.fn<(value: string) => void>();
+    const onNewPathChange = vi.fn<(value: string) => void>();
+    const { rerender } = renderEditor(onOldPathChange);
+
+    compositionStartListener?.();
+    lastChange?.("に");
+    // A rename keeps the document, and with it the composition.
+    rerender(pane(onNewPathChange));
+    expect(onNewPathChange).not.toHaveBeenCalled();
+    await endComposition();
+
+    expect(onNewPathChange).toHaveBeenCalledExactlyOnceWith("に");
+    expect(onOldPathChange).not.toHaveBeenCalled();
   });
 
   it("ends a composition that the switch dropped without an event", async () => {
@@ -165,7 +194,7 @@ describe("EditorPane IME composition gating", () => {
 describe("EditorPane keeps the value in step with the keys", () => {
   function Controlled() {
     const [value, setValue] = useState("");
-    return <EditorPane path="/index.krs" value={value} onChange={setValue} />;
+    return <EditorPane documentKey="/index.krs" value={value} onChange={setValue} />;
   }
 
   it("has applied an edit before the next key can come", () => {
@@ -191,7 +220,7 @@ describe("EditorPane keeps the value in step with the keys", () => {
   });
 });
 
-describe("EditorPane model per open file", () => {
+describe("EditorPane model per document", () => {
   it("disposes the model of the file it leaves, and only that one", () => {
     const onChange = vi.fn<(value: string) => void>();
     const indexModel = (currentModel = makeModel());
@@ -199,7 +228,7 @@ describe("EditorPane model per open file", () => {
     rerender(pane(vi.fn<(value: string) => void>()));
     expect(indexModel.dispose).not.toHaveBeenCalled();
 
-    // KarasuEditor switches the model itself when `path` changes.
+    // KarasuEditor switches the model itself when the key changes.
     const otherModel = (currentModel = makeModel());
     rerender(pane(onChange, "/other.krs"));
     expect(indexModel.dispose).toHaveBeenCalledOnce();

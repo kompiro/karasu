@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test, type OpfsFixture } from "../fixtures/opfs.js";
 import { treeContextMenuAction, treeItem } from "../fixtures/file-tree.js";
-import { editorTextbox, focusEditor } from "../fixtures/keyboard.js";
+import { focusEditor, typeAtEditorEnd } from "../fixtures/keyboard.js";
 
 /**
  * AT-4100: what the editor holds for one file never reaches another one.
@@ -32,12 +32,6 @@ async function openFile(page: Page, name: string, shows: string) {
   await expect(viewLines(page)).toContainText(shows);
 }
 
-/** Types one character at the end of the open file. */
-async function typeAtEnd(page: Page, key: string) {
-  await editorTextbox(page).press("ControlOrMeta+End");
-  await editorTextbox(page).press(key);
-}
-
 /**
  * Undo `times` times, then type `mark` at the end. The mark is there to wait on:
  * an undo that does nothing shows nothing, and once the mark is on disk, a save
@@ -46,7 +40,7 @@ async function typeAtEnd(page: Page, key: string) {
 async function undoThenType(page: Page, times: number, mark: string) {
   await focusEditor(page);
   for (let i = 0; i < times; i++) await page.keyboard.press("ControlOrMeta+Z");
-  await typeAtEnd(page, mark);
+  await typeAtEditorEnd(page, mark, 0);
 }
 
 /** Composes in index.krs while other.krs opens, then types in other.krs: each file gets its own. */
@@ -74,9 +68,49 @@ async function composeWhileNextFileOpens(page: Page, opfs: OpfsFixture) {
   await expect(viewLines(page)).toContainText("Other Content");
 
   // Typing goes on in the file now open, and is saved there.
-  await typeAtEnd(page, "1");
+  await typeAtEditorEnd(page, "1", 0);
   await expect.poll(() => opfs.read(OTHER_PATH)).toBe(`${OTHER}1`);
   await expect.poll(() => opfs.read(INDEX_PATH)).toBe(`${INDEX}に`);
+}
+
+/** Renames other.krs while it is being composed in: the text stays, and is saved to the new name. */
+async function composeWhileFileIsRenamed(page: Page, opfs: OpfsFixture) {
+  await openIndex(page, opfs);
+  await openFile(page, "other.krs", "Other Content");
+  // Holds the write under the new name, so that typing goes on meanwhile.
+  await page.evaluate(() => {
+    const w = window as unknown as { renameAsked: boolean; releaseRename: () => void };
+    const getFileHandle = FileSystemDirectoryHandle.prototype.getFileHandle;
+    FileSystemDirectoryHandle.prototype.getFileHandle = async function (name, options) {
+      if (name === "moved.krs" && options?.create && !w.renameAsked) {
+        await new Promise<void>((resolve) => {
+          w.releaseRename = resolve;
+          w.renameAsked = true;
+        });
+      }
+      return getFileHandle.call(this, name, options);
+    };
+  });
+  await treeContextMenuAction(page, "other.krs", "Rename");
+  const name = page.getByRole("textbox", { name: "Name", exact: true });
+  await name.fill("moved.krs");
+  await name.press("Enter");
+  await page.waitForFunction(() => (window as unknown as { renameAsked: boolean }).renameAsked);
+
+  await focusEditor(page);
+  await page.keyboard.press("ControlOrMeta+End");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.imeSetComposition", { text: "に", selectionStart: 1, selectionEnd: 1 });
+  await expect(viewLines(page)).toContainText("に");
+  await page.evaluate(() => (window as unknown as { releaseRename: () => void }).releaseRename());
+  await expect(treeItem(page, "moved.krs")).toHaveClass(/file-tree-item-selected/);
+  await expect(treeItem(page, "other.krs")).toHaveCount(0);
+
+  await cdp.send("Input.insertText", { text: "に" });
+  await typeAtEditorEnd(page, "1", 0);
+  await expect(viewLines(page)).toContainText(`${OTHER}に1`);
+  await expect.poll(() => opfs.read("/projects/files/moved.krs")).toBe(`${OTHER}に1`);
+  expect(await opfs.read(OTHER_PATH)).toBeNull();
 }
 
 test.describe("AT-4100 switching files in the editor", () => {
@@ -85,7 +119,7 @@ test.describe("AT-4100 switching files in the editor", () => {
     opfs,
   }) => {
     await openIndex(page, opfs);
-    await typeAtEnd(page, "1");
+    await typeAtEditorEnd(page, "1", 0);
     await expect.poll(() => opfs.read(INDEX_PATH)).toBe(`${INDEX}1`);
 
     await openFile(page, "other.krs", "Other Content");
@@ -148,6 +182,22 @@ test.describe("AT-4100 switching files in the editor", () => {
     // Firefox and Safari have no EditContext, and Monaco then uses a textarea.
     await page.addInitScript(() => Reflect.deleteProperty(window, "EditContext"));
     await composeWhileNextFileOpens(page, opfs);
+    await expect(page.locator(".monaco-editor textarea.inputarea")).toHaveCount(1);
+  });
+
+  test("a composition goes on while its file is renamed, and is saved to the new name (AT-H)", async ({
+    page,
+    opfs,
+  }) => {
+    await composeWhileFileIsRenamed(page, opfs);
+  });
+
+  test("a composition goes on through a rename where Monaco types into a textarea (AT-H)", async ({
+    page,
+    opfs,
+  }) => {
+    await page.addInitScript(() => Reflect.deleteProperty(window, "EditContext"));
+    await composeWhileFileIsRenamed(page, opfs);
     await expect(page.locator(".monaco-editor textarea.inputarea")).toHaveCount(1);
   });
 });

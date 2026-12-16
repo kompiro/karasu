@@ -8,8 +8,8 @@ import { EditPaneToolbar } from "./EditPaneToolbar.js";
 import { SettingsPane } from "./SettingsPane.js";
 
 interface EditPaneProps {
-  /** The open file, or `null` when none is. */
-  path: string | null;
+  /** Names the document in the editor (`AppState.documentKey`). */
+  documentKey: string;
   value: string;
   onChange: (value: string) => void;
   onEditorReady?: (editor: editor.IStandaloneCodeEditor) => void;
@@ -28,7 +28,7 @@ interface EditPaneProps {
 }
 
 export function EditPane({
-  path,
+  documentKey,
   value,
   onChange,
   onEditorReady,
@@ -52,7 +52,7 @@ export function EditPane({
       />
       {activeTab === "editor" && (
         <EditorPane
-          path={path}
+          documentKey={documentKey}
           value={value}
           onChange={onChange}
           onEditorReady={onEditorReady}

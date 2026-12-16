@@ -222,6 +222,42 @@ describe("appReducer — activeView / highlightedNodeId", () => {
     });
   });
 
+  // #4100: the editor keeps its undo history, cursor and composition per key.
+  describe("documentKey", () => {
+    const select = (state: AppState, path: string) =>
+      appReducer(state, { type: "SELECT_FILE", path, content: "" });
+    const rename = (state: AppState, from: string, to: string) =>
+      appReducer(state, { type: "FILE_OR_FOLDER_MOVED", from, to });
+    const opened = select(initialState, "/p/a.krs");
+
+    it("differs between files, and is the same again on coming back", () => {
+      const other = select(opened, "/p/b.krs");
+      expect(other.documentKey).not.toBe(opened.documentKey);
+      expect(select(other, "/p/a.krs").documentKey).toBe(opened.documentKey);
+    });
+
+    it("stays when the open file is renamed, and when it is read again", () => {
+      const renamed = rename(opened, "/p/a.krs", "/p/b.krs");
+      expect(renamed.documentKey).toBe(opened.documentKey);
+      expect(select(renamed, "/p/b.krs").documentKey).toBe(opened.documentKey);
+    });
+
+    it("differs for a new file that takes the name the open one had, each time", () => {
+      let state = opened;
+      for (const to of ["/p/b.krs", "/p/c.krs"]) {
+        const renamed = rename(state, "/p/a.krs", to);
+        state = select(renamed, "/p/a.krs");
+        expect(state.documentKey).not.toBe(renamed.documentKey);
+      }
+    });
+
+    it("is empty once the open file is deleted or the project is left", () => {
+      const deleted = appReducer(opened, { type: "FILE_OR_FOLDER_DELETED", path: "/p/a.krs" });
+      const left = appReducer(opened, { type: "SET_CURRENT_PROJECT", project: PROJECT });
+      expect([deleted.documentKey, left.documentKey]).toEqual(["", ""]);
+    });
+  });
+
   describe("SET_CURRENT_PROJECT", () => {
     it("resets activeView to system", () => {
       const state = stateWith({ activeView: "deploy" });

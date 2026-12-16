@@ -6,8 +6,8 @@ type: product
 
 - **日付**: 2026-12-14
 - **関連 Issue**: [#4100](https://github.com/kompiro/karasu/issues/4100)、[#4101](https://github.com/kompiro/karasu/issues/4101)
-- **関連 AT**: [AT-1053](./1053-ime-composition-stable.md)（変換中の入力）
-- **対象**: `packages/app/src/components/EditorPane.tsx`
+- **関連 AT**: [AT-1053](./1053-ime-composition-stable.md)（変換中の入力）、[AT-0005](./0005-file-management-ui.md)（名前の変更中に打った内容）
+- **対象**: `packages/app/src/components/EditorPane.tsx`、`packages/app/src/state/app-reducer.ts`（`documentKey`）
 
 ## 概要
 
@@ -26,7 +26,7 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-4100-editor-file-switch.spec.ts` › `undo after opening a file reaches neither the last file's content nor its edits (AT-A, AT-B)`
 
-- [ ] AT-C: 名前を変えたファイルで undo しても内容は変わらない。空いた名前で作ったファイルにも、前の内容は戻らない
+- [ ] AT-C: 名前を変えたファイルで undo すると、戻るのは自分が打った分までで、内容はそのファイルのまま残る。空いた名前で作ったファイルには、前の内容は戻らない
 
   > ✅ Automated — `packages/e2e/tests/at-4100-editor-file-switch.spec.ts` › `undo does not bring back the content a renamed or deleted file had (AT-C, AT-D)`
 
@@ -46,6 +46,10 @@ AT-C と AT-D には例外が 1 つある。同じ名前で開いたファイル
 - [ ] AT-F: そのとき変換中だった文字列は、打っていたファイルに保存される。そのあと次のファイルに打った内容も保存される
 
   > ✅ Automated — `packages/e2e/tests/at-4100-editor-file-switch.spec.ts` › `a composition open while the next file opens stays in the file it was typed in (AT-E, AT-F)` / `a composition stays in its file where Monaco types into a textarea (AT-E, AT-F)` ／ `packages/app/src/components/EditorPane.test.tsx` › `hands a composition that another file cut short to the file it was typed in` / `ends a composition that the switch dropped without an event`
+
+- [ ] AT-H: 変換中にそのファイルの名前が変わっても、変換はそのまま続き、確定した文字列は新しい名前のファイルに保存される
+
+  > ✅ Automated — `packages/e2e/tests/at-4100-editor-file-switch.spec.ts` › `a composition goes on while its file is renamed, and is saved to the new name (AT-H)` / `a composition goes on through a rename where Monaco types into a textarea (AT-H)` ／ `packages/app/src/components/EditorPane.test.tsx` › `saves a composition under the name the file got meanwhile`
 
 ### AC-3: 速く打っても文字が落ちない
 

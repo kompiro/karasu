@@ -46,6 +46,8 @@ scope:
   保存されない（EditContext の無いブラウザで、Monaco は変換の終了を知らせずに入力欄を捨てる）
 - 文書ごとに状態を分けたが、名前の変更や削除のあとも古い状態を名前で引けるので、同じ名前で作った別の文書に
   前の内容が戻る
+- 文書の識別子に path を使うと、開いている文書の名前が変わっただけで「別の文書」になる。打っている途中でカーソルが
+  先頭に飛び、続きがファイルの先頭に入って保存される。変換中の文字列も失われる
 - 内容が偶然同じ 2 つの文書を切り替えると、値が変わらないので差し替えが走らず、前の文書の状態のままになる
 
 ## チェックリスト
@@ -56,6 +58,7 @@ scope:
 - [ ] 切り替えをまたいで届く変更（ためていた値、debounce、composition の終了）が、それが作られた文書の
       ハンドラを呼ぶか。「最新のハンドラ」を入れた ref を読んでいないか
 - [ ] 文書ごとに残した状態を、名前の変更・削除・外からの書き込みのあとに引けないか
+- [ ] 文書の識別子が、名前の変更では変わらず、空いた名前を別の文書が使うときには変わるか
 - [ ] テストが画面の表示だけでなく、切り替え前後の**両方の文書の、保存された内容**を読んでいるか
 
 ## 既知の対処パターン
@@ -63,6 +66,7 @@ scope:
 - エディタには文書ごとの識別子を渡し、model を分ける（`@monaco-editor/react` の `path`）。離れた文書の model は
   破棄する。Monaco は、`file` スキームの model の履歴を破棄後も覚えていて、同じ内容で開き直したときだけ戻すので、
   別のファイルを見て戻っても undo は続き、内容の違う文書には戻らない
+- 識別子は path そのものにせず、文書を開いたときに決めて、名前の変更では変えない（`AppState.documentKey`）
 - ためる値は、作られた時点のハンドラと組で持つ（`EditorPane` の `pendingRef`）。受け取る側も、どの文書の内容かを
   見る
 - ウィジェットごと作り直してよければ、文書の識別子を React の `key` にする
@@ -74,5 +78,6 @@ scope:
 ## 関連テスト
 
 - `packages/e2e/tests/at-4100-editor-file-switch.spec.ts`（実際の Monaco と OPFS で、undo と変換が切り替えをまたがない）
-- `packages/app/src/components/EditorPane.test.tsx`（`EditorPane model per open file` /
+- `packages/app/src/components/EditorPane.test.tsx`（`EditorPane model per document` /
   `hands a composition that another file cut short to the file it was typed in`）
+- `packages/app/src/state/app-reducer.test.ts`（`documentKey`）
