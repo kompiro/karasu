@@ -56,6 +56,26 @@ describe("distributePorts", () => {
     expect(edges[0].fromPoint.y).toBe(60);
   });
 
+  it("spreads the edges of a node whose quoted id contains `#` (#3731, TPL-1352)", () => {
+    // `y#sync` and `y` are two nodes, and `y#bottom` spells a side name.
+    for (const hub of ["y#sync", "y#bottom", "#"]) {
+      const nodes = new Map<string, LayoutNode>([
+        [hub, node(hub, 100, 0, 200, 60)],
+        ["y", node("y", 600, 0)],
+        ["a", node("a", 0, 200)],
+        ["b", node("b", 400, 200)],
+      ]);
+      const edges: LayoutEdge[] = [
+        { from: hub, to: "a", fromPoint: { x: 200, y: 60 }, toPoint: { x: 50, y: 200 } },
+        { from: hub, to: "b", fromPoint: { x: 200, y: 60 }, toPoint: { x: 450, y: 200 } },
+      ];
+      distributePorts(nodes, edges);
+      // Ports at 1/3 and 2/3 of [100..300].
+      expect(edges[0].fromPoint.x).toBeCloseTo(100 + 200 / 3);
+      expect(edges[1].fromPoint.x).toBeCloseTo(100 + 400 / 3);
+    }
+  });
+
   it("does not cross edges at the node side", () => {
     // Targets in shuffled input order; sorted by x they become a, b.
     // We expect leftmost source port → leftmost target.
