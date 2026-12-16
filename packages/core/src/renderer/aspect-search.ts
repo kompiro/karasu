@@ -188,8 +188,8 @@ export function searchWidthBudget<T>(
 
     // Nothing left to try: the caller has told us this result is insensitive
     // to the budget, so no later candidate can differ. This is the only sound
-    // early exit — the caller derives it from the one channel the budget
-    // reaches the placement through.
+    // early exit — the caller derives it from every wrap the budget
+    // reaches the placement through (one for `layout()`, two for the deploy view).
     if (exhausted) break;
   }
 
