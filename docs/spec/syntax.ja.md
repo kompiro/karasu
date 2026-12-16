@@ -829,6 +829,11 @@ service / domain 間の依存 edge と異なり、entity の関連は両方向�
 - **edge origin scope** 規則が適用される: `entity Order { … }` 内の explicit な
   関連は `Order` を起点にしなければならず、`Customer -> Order` と書くと
   `edge-source-mismatch` になる。これが向きの規則（起点 = 参照保持側）を強制する。
+- 参照先は、同じ domain の entity なら bare な id（`Order -> LineItem`）、別の domain の
+  entity なら `DomainId.EntityId`（`Order -> Customers.Customer`）で書く。後者は所有
+  system の中で解決される。その id の domain が 2 つの service にあり、どちらもその entity を
+  持つときは、関連を書いた entity 自身の domain のものを取り、無ければ先に宣言された
+  ものを取る。もう一方は丸ごとの path（`Shop.Crm.Customers.Customer`）で指す。
 - カーディナリティタグ（`[n:1]` / `[n:m]`）と、entity 関連の domain エッジへの
   畳み上げは **v1 の対象外** — 関連は当面ラベルのみ。
 

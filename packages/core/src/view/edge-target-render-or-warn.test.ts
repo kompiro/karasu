@@ -615,6 +615,13 @@ system A { service "B.C" { domain Order {} } ${rest} }`);
     }
   });
 
+  it("does not respell an entity for a usecase beside it, which no view shows together", () => {
+    const [params] = paramsOf(
+      "system Shop { domain Cust { usecase Sell {} entity Line {} Sell -> Line } }",
+    );
+    expect(params).toMatchObject({ endpointId: "Line", fix: "apart" });
+  });
+
   it("reports a path source once, with the whole edge to write", () => {
     expect(
       paramsOf(`

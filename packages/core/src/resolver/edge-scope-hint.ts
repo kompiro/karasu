@@ -279,6 +279,7 @@ function isBeside(
     return index.peers(container).has(target);
   }
   return (
+    target.kind !== "entity" &&
     isChildPath(target.path, index.pathOf(container)) &&
     index.drawnChildIds(container).has(source.id)
   );

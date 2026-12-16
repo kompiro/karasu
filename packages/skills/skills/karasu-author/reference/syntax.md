@@ -888,9 +888,10 @@ target is resolved by scope:
   system**. Where two services of that system hold a domain with that id, and
   both own such an entity, the one in the declaring entity's own domain is
   taken, and otherwise the first one declared; the whole path
-  (`Shop.Crm.Customers.Customer`) names the other. Cross-**system** entity references are out of scope in v1: resolution
-  is scoped to the domain's own system, so a `DomainId.EntityId` naming a domain
-  in another system does not resolve (and is dropped from the entity view).
+  (`Shop.Crm.Customers.Customer`) names the other. Cross-**system** entity
+  references are out of scope in v1: resolution is scoped to the domain's own
+  system, so a `DomainId.EntityId` naming a domain in another system does not
+  resolve (and is dropped from the entity view).
 
 In the per-domain **entity view**, a qualified cross-domain target is drawn as a
 muted **ghost** of the foreign entity (both directions: this domain's entities →
