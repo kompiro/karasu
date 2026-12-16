@@ -42,6 +42,10 @@ type: product
 
   > ✅ Automated — `packages/app/src/hooks/useViewSvg.test.tsx` › useViewSvg > export bundles are built on demand, from settled content (#2758) › feeds the live entity view the settled content, so the screen and the exports stay in step (TC-F)
 
+- [x] TC-G: 同じ facet の選択が新しい配列で渡されて再描画されても、All layers の SVG は組み立て直されず、getter も前の結果を保つ（`useSystemView` は描画のたびに選択の配列を作り直す。[#3974](https://github.com/kompiro/karasu/issues/3974)）。別の facet を選ぶと、3 つとも新しい選択で組み立て直される
+
+  > ✅ Automated — `packages/app/src/hooks/useViewSvg.test.tsx` › useViewSvg > export bundles are built on demand, from settled content (#2758) › builds nothing again for an equal facet selection in a new array, and rebuilds for another one (#3974)
+
 ### AC-3: 非コンテンツ入力は窓を待たずに届く（TPL-219）
 
 - [x] TC-D: displayMode の切り替えはタイマーを進めなくても getter の結果に反映され、その内容は icon mode で直接 build した結果と一致する

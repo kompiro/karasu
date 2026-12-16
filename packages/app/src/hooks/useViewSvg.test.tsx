@@ -455,6 +455,46 @@ describe("useViewSvg > export bundles are built on demand, from settled content 
     expect(result.current.allLayersSvg).toBeUndefined();
   });
 
+  it("builds nothing again for an equal facet selection in a new array, and rebuilds for another one (#3974)", () => {
+    // useSystemView filters the selection on every render, so the array is new
+    // each time AppShell renders, keystrokes included.
+    const FACET_SOURCE = `facet pii { label "Personal data" }
+facet pci { label "Card data" }
+system EC {
+  service Frontend { facets pii }
+  service Billing { facets pci }
+}`;
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    const { result, rerender } = renderHook(
+      ({ facets }: { facets: readonly string[] }) =>
+        useViewSvgOpen(FACET_SOURCE, "shape", undefined, undefined, undefined, undefined, facets),
+      { initialProps: { facets: ["pii"] } },
+    );
+    const { getDrillDownSvg, getAllViewsSvg, allLayersSvg } = result.current;
+    getDrillDownSvg();
+    getAllViewsSvg();
+    expect(allLayersSvg).toContain('data-facet-ring="pii"');
+    const built = exportBuildCounts();
+
+    rerender({ facets: ["pii"] });
+    expect(result.current.getDrillDownSvg).toBe(getDrillDownSvg);
+    expect(result.current.getAllViewsSvg).toBe(getAllViewsSvg);
+    result.current.getDrillDownSvg();
+    result.current.getAllViewsSvg();
+    expect(exportBuildCounts()).toEqual(built);
+
+    rerender({ facets: ["pci"] });
+    for (const svg of [
+      result.current.allLayersSvg,
+      result.current.getDrillDownSvg(),
+      result.current.getAllViewsSvg(),
+    ]) {
+      expect(svg).toContain('data-facet-ring="pci"');
+      expect(svg).not.toContain('data-facet-ring="pii"');
+    }
+  });
+
   it("feeds the live entity view the settled content, so the screen and the exports stay in step (TC-F)", () => {
     const ENTITY_A = `system Shop {
   service Orders {
