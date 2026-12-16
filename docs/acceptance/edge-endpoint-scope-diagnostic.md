@@ -2,20 +2,20 @@
 type: product
 ---
 
-# AT: 宣言スコープで描画できない edge endpoint の診断（#2075、#3655、#4036、#4038）
+# AT: 宣言スコープで描画できない edge endpoint の診断（#2075、#3655、#4036、#4038、#4050、#4052、#4062）
 
 - **日付**: 2026-07-30
-- **関連 Issue**: [#2075](https://github.com/kompiro/karasu/issues/2075)、[#3655](https://github.com/kompiro/karasu/issues/3655)、[#4036](https://github.com/kompiro/karasu/issues/4036)、[#4038](https://github.com/kompiro/karasu/issues/4038)
+- **関連 Issue**: [#2075](https://github.com/kompiro/karasu/issues/2075)、[#3655](https://github.com/kompiro/karasu/issues/3655)、[#4036](https://github.com/kompiro/karasu/issues/4036)、[#4038](https://github.com/kompiro/karasu/issues/4038)、[#4050](https://github.com/kompiro/karasu/issues/4050)、[#4052](https://github.com/kompiro/karasu/issues/4052)、[#4062](https://github.com/kompiro/karasu/issues/4062)
 - **関連 ADR**: [ADR-3655](../adr/3655-edge-target-settled-once.md)
 - **Related TPLs**: [TPL-2075](../test-perspectives/TPL-2075-parsed-construct-renders-or-warns.md)（parse を通った構造は描画されるか診断される）, [TPL-2184](../test-perspectives/TPL-2184-equivalent-placements-share-one-diagnostic.md)（同じ状態を表す配置は同じ診断を出す）, [TPL-1936](../test-perspectives/TPL-1936-cross-domain-entity-reference-qualified.md)（cross-domain entity 参照は限定子付き）, [TPL-1522](../test-perspectives/TPL-1522-style-coupled-diagnostics-sheetless-context.md)（LSP 単一ドキュメント文脈での挙動を明示的に決めて記録する）
 - **対象ファイル**:
   - `packages/core/src/types/warnings.ts`（`edge-endpoint-not-at-scope` の kind / params）
-  - `packages/core/src/resolver/warnings.ts`（`detectEdgeEndpointsNotAtScope`）
-  - `packages/i18n/src/en.ts` / `ja.ts` / `types.ts` / `render-warning.ts`（メッセージ 2 variant）
+  - `packages/core/src/resolver/edge-scope-warnings.ts`（`detectEdgeEndpointsNotAtScope`）/ `edge-scope-hint.ts`（直し方）/ `edge-endpoint.ts`（描く範囲）
+  - `packages/i18n/src/edges.ts` / `render-warning.ts`（メッセージ）
   - `docs/spec/syntax.md` / `syntax.ja.md`（§ Endpoint scope / §端点のスコープ）
   - `docs/spec/diagnostics.md` / `diagnostics.ja.md`（カタログ 1 行）
 
-> edge はそれを宣言したブロックを描画するビューにしか描かれない。endpoint がそのスコープの peer でない edge は全ビューから落ちるため、`edge-endpoint-not-at-scope`（warning）で報告する。実際に描画される 2 配置（cross-service の domain→domain / 限定子付き entity 関連）では発火しない。
+> edge はそれを宣言したブロックを描画するビューにしか描かれない。endpoint がそのスコープの peer でない edge は全ビューから落ちるため、`edge-endpoint-not-at-scope`（warning）で報告する。実際に描画される配置（cross-service の domain→domain / 限定子付き entity 関連 / 宣言したブロックの子どうし（AT-W）など。全体は `drawsEdgeTarget` が決める）では発火しない。
 
 ## 受け入れ条件
 
@@ -106,6 +106,22 @@ type: product
 - [x] AT-V: draw.io の 1 ページで、同じ 2 つのカードを結ぶエッジがそれぞれ別のセル id を持つ
 
   > ✅ Automated — `packages/core/src/exporter/drawio/drawio-exporter.test.ts` › gives each of several edges between two cards a cell id, keeping the first one's
+
+- [x] AT-W: `database` の `table` どうしのように、ブロックの子どうしを結ぶエッジをそのブロックに書くと、ブロック自身のビューに描画され、診断が出ない。子がブロックと同じ id を持つときも同じ（#4050）
+
+  > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge between two children of the block that declares it
+
+- [x] AT-X: 起点がよそのブロックにあるエッジを `system` / `client` / `database` / `usecase` に書いたとき、ヒントのとおりに 1 回直せば描画される。同じ id のブロックがいくつかあれば、書かれた起点のままエッジを持てるブロックを示す（#4052）
+
+  > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge written in a …, outside its source block › with its id as the source
+
+- [x] AT-Y: 起点を引用符つきの path で書いたエッジ（`"Shop.Api" -> Web`）が描画されずに報告され、ヒントのとおりに直すと描画される（#4062）
+
+  > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge written in a …, outside its source block › with a path as the source
+
+- [x] AT-Z: ヒントが示す entity の綴りが、空白やドットを含む domain の id を引用符で囲み、そのまま書くと描画される（#4052）
+
+  > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › the hint for an edge that its source block has to declare › quotes the domain … of an entity, and the respelling is drawn
 
 ### AC-5: 診断の文面が図と一致する（#4036）
 
