@@ -43,7 +43,7 @@ interface ResolvedResourceRef {
    */
   clientStorage?: DeclaredClientStorage;
   /**
-   * True when a bare id matched more than one entity model-wide. Such a
+   * True when a bare id matched more than one entity declaration model-wide. Such a
    * reference is left unresolved (the root cause is separately surfaced by the
    * `entity-anchor-collision` warning).
    */
@@ -54,16 +54,18 @@ export interface EntityResolver {
   resolve(resource: ResourceNode): ResolvedResourceRef;
 }
 
-/** Collect every `entity` node in the subtree, indexed by id (ids may collide). */
+/**
+ * Index every `entity` of the subtree by id (ids may collide). One declaration
+ * placed in several systems is one entity, so it is counted by its `loc`, which
+ * the copies made for each place share (#4106, #4127).
+ */
 function collectEntities(node: KrsNode, out: Map<string, EntityNode[]>): void {
-  for (const child of node.children) {
-    if (child.kind === "entity") {
-      const arr = out.get(child.id);
-      if (arr) arr.push(child as EntityNode);
-      else out.set(child.id, [child as EntityNode]);
-    }
-    collectEntities(child, out);
+  if (node.kind === "entity") {
+    const declared = out.get(node.id);
+    if (!declared) out.set(node.id, [node as EntityNode]);
+    else if (!declared.some((e) => e.loc === node.loc)) declared.push(node as EntityNode);
   }
+  for (const child of node.children) collectEntities(child, out);
 }
 
 /**
@@ -72,7 +74,7 @@ function collectEntities(node: KrsNode, out: Map<string, EntityNode[]>): void {
  * declared in another domain / service), so callers pass the whole model scope,
  * not a single container's children.
  *
- * Resolution requires a **unique** entity match: a duplicated entity id is
+ * Resolution requires a **unique** entity match: an entity id declared twice is
  * ambiguous and left unresolved, mirroring the unique-target requirement the
  * design specifies (`docs/adr/1870-domain-entity-modeling.md`, §resource 解決).
  */
@@ -86,14 +88,7 @@ export function buildEntityResolver(
   physicalTargets: PhysicalTargetIndex = indexPhysicalTargets(roots),
 ): EntityResolver {
   const index = new Map<string, EntityNode[]>();
-  for (const root of roots) {
-    if (root.kind === "entity") {
-      const arr = index.get(root.id);
-      if (arr) arr.push(root as EntityNode);
-      else index.set(root.id, [root as EntityNode]);
-    }
-    collectEntities(root, index);
-  }
+  for (const root of roots) collectEntities(root, index);
 
   return {
     resolve(resource: ResourceNode): ResolvedResourceRef {

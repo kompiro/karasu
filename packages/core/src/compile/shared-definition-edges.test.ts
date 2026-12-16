@@ -94,4 +94,39 @@ describe("a definition that several systems use", () => {
     const { svg } = await buildAllViewsSvgProject("/index.krs", await project(files));
     expect(edgesIn(svg)).toContain("Order>Stock");
   });
+
+  // The entity is one declaration wherever it stands, so a bare `resource` names it (#4127).
+  describe("a bare resource that names an entity of it", () => {
+    const API_WITH_RESOURCE = `service Api { domain Order {
+      entity Line { table DB.lines }
+      usecase Buy { resource Line }
+    } }`;
+    const unassigned = (codes: string[]) => codes.filter((code) => code === "unassigned-resource");
+
+    it.each([
+      ["a service without content", "service Api {}"],
+      ["an edge that names it", "client Ui {} Ui -> Api"],
+    ])("resolves in every system that brings it in by %s", async (_, content) => {
+      const files = {
+        "/api.krs": API_WITH_RESOURCE,
+        "/index.krs": `import { Api } from "./api.krs"
+          ${SYSTEMS.map((s) => `system ${s} { database DB { table lines } ${content} }`).join("\n")}`,
+      };
+      // The page with every system draws the access through the entity's table in each.
+      const { edges, codes } = await page(files, []);
+      expect(edges.filter((edge) => edge === "Api>DB")).toHaveLength(SYSTEMS.length);
+      expect(unassigned(codes)).toEqual([]);
+    });
+
+    it("stays ambiguous between two declarations of one id", async () => {
+      const files = {
+        "/index.krs": `system Shop { service Api {
+          domain Order { entity Line {} }
+          domain Cart { entity Line {} }
+          domain Desk { usecase Buy { resource Line } }
+        } }`,
+      };
+      expect(unassigned((await page(files, ["Shop"])).codes)).toEqual(["unassigned-resource"]);
+    });
+  });
 });
