@@ -223,7 +223,7 @@ function follow(
   const { candidates, placement } = params;
   if (candidates) return judge(place, from, candidates[0], surroundings);
   if (!placement) return undefined;
-  return judge(PLACE_OF[placement.hostId], placement.source, placement.target, surroundings);
+  return judge(PLACE_OF[placement.host], placement.source, placement.target, surroundings);
 }
 
 const OUTSIDE_SHOP = /^top-level|in a top-level/;
@@ -322,6 +322,21 @@ describe("an edge between two children of the block that declares it", () => {
     expect(analyze(value, []).filter((w) => UNDRAWN.has(w.kind))).toHaveLength(1);
   });
 
+  // `Shop.cart` is the service beside the store, not the store's own table.
+  it("reports an edge whose path names a node outside a block with the system's id", () => {
+    const { value } = Parser.parse(`system Shop { service cart {}
+      database Shop { table cart table orders orders -> Shop.cart "${LABEL}" } }`);
+    expect(drawnOn(value)).toEqual([]);
+    expect(analyze(value, []).filter((w) => UNDRAWN.has(w.kind))).toHaveLength(1);
+  });
+
+  it.each(["Cancel", "Place"])("reports an entity beside a usecase as a source, to %s", (to) => {
+    const { value } = Parser.parse(`system S { service A { domain D {
+      entity Order {} usecase Cancel {} usecase Place { Order -> ${to} "${LABEL}" } } } }`);
+    expect(drawnOn(value)).toEqual([]);
+    expect(analyze(value, []).filter((w) => UNDRAWN.has(w.kind))).toHaveLength(1);
+  });
+
   it("leaves a source that a service may not have to the parser's error", () => {
     const { value, diagnostics } = Parser.parse(
       `system S { service Box { domain a {} domain b {} a -> b "${LABEL}" } }`,
@@ -333,7 +348,7 @@ describe("an edge between two children of the block that declares it", () => {
 
 // The blocks that take an edge with any source. Their hint names the block the
 // edge starts at, and following it once has to be enough (#4052).
-describe.each(["system", "client", "database"])(
+describe.each(["system", "client", "database", "usecase"])(
   "an edge written in a %s, outside its source block",
   (place) => {
     const SOURCES = Object.values(PLACES).filter(
@@ -388,7 +403,7 @@ describe("the hint for an edge that its source block has to declare", () => {
 system Shop { service Api {} service Web { domain Catalog {} } client K [web] { Api -> Catalog } }`);
     expect(params).toMatchObject({
       fix: "anchor",
-      placement: { hostKind: "service", hostId: "Api", source: "Api", target: "Shop.Web.Catalog" },
+      placement: { hostKind: "service", host: "Api", source: "Api", target: "Shop.Web.Catalog" },
     });
   });
 
@@ -400,8 +415,75 @@ system Shop { service Api {} service Web {} "Shop.Api" -> Web }`);
       endpointId: "Shop.Api",
       pathSource: true,
       fix: "place",
-      placement: { hostKind: "system", hostId: "Shop", source: "Api", target: "Web" },
+      placement: { hostKind: "system", host: "Shop", source: "Api", target: "Web" },
     });
+  });
+
+  // The hint starts from the block that can hold the edge the author wrote, not
+  // from a store or a domain that happens to hold a node with the same id.
+  it.each([
+    [
+      "a resource",
+      `service Web { domain Cart { usecase Buy { resource Order {} } } }
+       service Api { domain Order {} domain Billing {} }`,
+    ],
+    [
+      "a table",
+      `database DB { table Order }
+       service Api { domain Order {} domain Billing {} }`,
+    ],
+    [
+      "an entity",
+      `service Api { domain Cart { entity Order {} } domain Order {} domain Billing {} }`,
+    ],
+  ])("keeps the source when %s has its id too", (_, blocks) => {
+    const reports = paramsOf(`system Shop { ${blocks} Order -> Billing }`);
+    expect(reports).toHaveLength(2);
+    for (const params of reports) {
+      expect(params).toMatchObject({
+        fix: "anchor",
+        placement: { hostKind: "domain", host: "Shop.Api.Order", source: "Order" },
+      });
+    }
+  });
+
+  it("describes the source as the block the hint sends the edge to", () => {
+    const [source] = paramsOf(`system Shop {
+      service A { domain Order {} domain Aux { entity Cat {} } }
+      service B { domain Aux { entity Order {} entity Cat {} } }
+      client App [web] { Order -> Cat }
+    }`);
+    expect(source).toMatchObject({
+      endpointId: "Order",
+      endpointKind: "entity",
+      ownerId: "Aux",
+      placement: { hostKind: "entity", host: "Shop.B.Aux.Order" },
+    });
+  });
+
+  it("gives a child of the block the same hint for every spelling of a block beside it", () => {
+    const at = (to: string) =>
+      paramsOf(`system Shop { service Api { domain Orders { usecase Cancel {}
+        usecase Place { resource Slip {} Slip -> ${to} } } } }`);
+    for (const to of ["Cancel", "Orders.Cancel", "Shop.Api.Orders.Cancel"]) {
+      expect(at(to)[0]).toMatchObject({
+        endpointId: "Slip",
+        fix: "place",
+        placement: { host: "Place", source: "Place", target: "Shop.Api.Orders.Cancel" },
+      });
+    }
+  });
+
+  it("reports a path source once, with the whole edge to write", () => {
+    expect(
+      paramsOf(`
+system Shop { service Api {} service Web { domain Catalog {} } "Shop.Api" -> Catalog }`),
+    ).toEqual([
+      expect.objectContaining({
+        endpointId: "Shop.Api",
+        placement: { hostKind: "system", host: "Shop", source: "Api", target: "Shop.Web.Catalog" },
+      }),
+    ]);
   });
 
   it("reads a quoted source with a dot as an id first", () => {
@@ -409,7 +491,7 @@ system Shop { service Api {} service Web {} "Shop.Api" -> Web }`);
     expect(at('service "x.a" {}')).toEqual([]);
     expect(at('service "x.a" {} service x { domain a {} }')).toEqual([]);
     const [params] = at('service A { domain "x.a" {} }');
-    expect(params).toMatchObject({ placement: { hostId: "A", source: "A", target: "S.b" } });
+    expect(params).toMatchObject({ placement: { host: "A", source: "A", target: "S.b" } });
     expect(params).not.toHaveProperty("pathSource");
   });
 

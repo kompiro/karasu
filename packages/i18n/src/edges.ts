@@ -5,7 +5,7 @@
  */
 
 /** An edge to write, as the `.krs` takes it, and the block to write it in. */
-type EdgePlacement = { hostKind: string; hostId: string; edge: string };
+type EdgePlacement = { hostKind: string; host: string; edge: string };
 
 export type EdgeTranslations = {
   "warning.unresolvedEdgeEndpoint.message": (params: {
@@ -76,16 +76,16 @@ export const edgesEn: EdgeTranslations = {
     } — not at that scope, so the edge renders on no view`,
   "warning.edgeEndpointNotAtScope.pathSourceMessage": ({ from, to }) =>
     `Edge "${from} → ${to}" has the path "${from}" as its source. A source is the id of one block, not a path, so the edge renders on no view`,
-  "warning.edgeEndpointNotAtScope.pathSourceHint": ({ hostKind, hostId, edge }) =>
-    `Write \`${edge}\` in the block of ${hostKind} "${hostId}"`,
-  "warning.edgeEndpointNotAtScope.anchorHint": ({ hostKind, hostId, edge }) =>
-    `Declare the edge in the block it starts at: write \`${edge}\` in the block of ${hostKind} "${hostId}"`,
+  "warning.edgeEndpointNotAtScope.pathSourceHint": ({ hostKind, host, edge }) =>
+    `Write \`${edge}\` in the block of ${hostKind} "${host}"`,
+  "warning.edgeEndpointNotAtScope.anchorHint": ({ hostKind, host, edge }) =>
+    `Declare the edge in the block it starts at: write \`${edge}\` in the block of ${hostKind} "${host}"`,
   "warning.edgeEndpointNotAtScope.qualifyHint": ({ target }) =>
     `Write the target as \`${target}\` so the relation renders in the entity view`,
   "warning.edgeEndpointNotAtScope.descendHint": ({ endpointId, candidates }) =>
     `No view draws this edge with its target written as "${endpointId}". Write the target as ${candidates.join(" or ")}`,
-  "warning.edgeEndpointNotAtScope.placeHint": ({ hostKind, hostId, edge }) =>
-    `No view draws this edge where it is declared. Write \`${edge}\` in the block of ${hostKind} "${hostId}" instead`,
+  "warning.edgeEndpointNotAtScope.placeHint": ({ hostKind, host, edge }) =>
+    `No view draws this edge where it is declared. Write \`${edge}\` in the block of ${hostKind} "${host}" instead`,
   "warning.edgeEndpointNotAtScope.apartHint":
     "No view draws this edge. Connect two blocks that one view shows together, such as two domains or two services of the same system",
   "warning.edgeTargetAmbiguous.message": ({ path, candidates }) =>
@@ -122,16 +122,16 @@ export const edgesJa: EdgeTranslations = {
     } ${endpointKind} です。このスコープの peer ではないため、このエッジはどのビューにも描画されません`,
   "warning.edgeEndpointNotAtScope.pathSourceMessage": ({ from, to }) =>
     `エッジ "${from} → ${to}" は source が path（"${from}"）で書かれています。source に書けるのは 1 つのブロックの id だけで、path は書けません。そのため、このエッジはどのビューにも描画されません`,
-  "warning.edgeEndpointNotAtScope.pathSourceHint": ({ hostKind, hostId, edge }) =>
-    `${hostKind} "${hostId}" のブロックの中に \`${edge}\` と書いてください`,
-  "warning.edgeEndpointNotAtScope.anchorHint": ({ hostKind, hostId, edge }) =>
-    `エッジは source のブロックに書いてください。${hostKind} "${hostId}" のブロックの中に \`${edge}\` と書きます`,
+  "warning.edgeEndpointNotAtScope.pathSourceHint": ({ hostKind, host, edge }) =>
+    `${hostKind} "${host}" のブロックの中に \`${edge}\` と書いてください`,
+  "warning.edgeEndpointNotAtScope.anchorHint": ({ hostKind, host, edge }) =>
+    `エッジは source のブロックに書いてください。${hostKind} "${host}" のブロックの中に \`${edge}\` と書きます`,
   "warning.edgeEndpointNotAtScope.qualifyHint": ({ target }) =>
     `参照先を \`${target}\` と書くと、entity ビューに描画されます`,
   "warning.edgeEndpointNotAtScope.descendHint": ({ endpointId, candidates }) =>
     `参照先を "${endpointId}" と書いたエッジを描画するビューはありません。参照先を ${candidates.join(" または ")} と書いてください`,
-  "warning.edgeEndpointNotAtScope.placeHint": ({ hostKind, hostId, edge }) =>
-    `ここで宣言したエッジを描画するビューはありません。代わりに ${hostKind} "${hostId}" のブロックの中に \`${edge}\` と書いてください`,
+  "warning.edgeEndpointNotAtScope.placeHint": ({ hostKind, host, edge }) =>
+    `ここで宣言したエッジを描画するビューはありません。代わりに ${hostKind} "${host}" のブロックの中に \`${edge}\` と書いてください`,
   "warning.edgeEndpointNotAtScope.apartHint":
     "このエッジを描画するビューはありません。同じ system の domain 同士や service 同士のように、1 つのビューに並ぶブロックをつないでください",
   "warning.edgeTargetAmbiguous.message": ({ path, candidates }) =>

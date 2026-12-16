@@ -97,7 +97,7 @@ const SAMPLES: Record<WarningKind, Warning> = {
       fix: "anchor",
       placement: {
         hostKind: "domain",
-        hostId: "Ordering",
+        host: "Ordering",
         source: "Ordering",
         target: "Billing",
       },
@@ -391,7 +391,7 @@ describe("edge-endpoint-not-at-scope names the fix the detector chose", () => {
     [
       {
         fix: "place",
-        placement: { hostKind: "service", hostId: "A B", source: '"A B"', target: "Erp.Led" },
+        placement: { hostKind: "service", host: "A B", source: '"A B"', target: "Erp.Led" },
       },
       '`"A B" -> Erp.Led`',
     ],

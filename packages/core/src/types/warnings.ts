@@ -226,13 +226,18 @@ export interface WarningParamsByKind {
      *
      * - `spell`: write the target as one of {@link candidates};
      * - `qualify`: name the other domain's entity as `Domain.Entity`;
-     * - `place`: declare the edge on the block in {@link placement};
+     * - `place`: write the edge in the block in {@link placement}, which for a
+     *   {@link pathSource} can be the declaring block;
      * - `anchor`: declare the edge on the block it starts at, as {@link placement} spells it;
      * - `apart`: no block can hold this edge, so connect other blocks.
      */
     fix: "spell" | "qualify" | "place" | "anchor" | "apart";
-    /** Set with `place` and `anchor`: the block to write the edge in, and its ends as the `.krs` spells them. */
-    placement?: { hostKind: string; hostId: string; source: string; target: string };
+    /**
+     * Set with `place` and `anchor`: the block to write the edge in (its id, or
+     * its whole path when other blocks have that id), and the edge's two ends as
+     * the `.krs` spells them.
+     */
+    placement?: { hostKind: string; host: string; source: string; target: string };
   };
   /**
    * A qualified edge endpoint resolves, within the declaring scope's reach, to

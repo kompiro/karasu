@@ -111,7 +111,7 @@ type: product
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge between two children of the block that declares it
 
-- [x] AT-X: 起点がよそのブロックにあるエッジを `system` / `client` / `database` に書いたとき、ヒントのとおりに 1 回直せば描画される（#4052）
+- [x] AT-X: 起点がよそのブロックにあるエッジを `system` / `client` / `database` / `usecase` に書いたとき、ヒントのとおりに 1 回直せば描画される。同じ id のブロックがいくつかあれば、書かれた起点のままエッジを持てるブロックを示す（#4052）
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge written in a …, outside its source block › with its id as the source
 

@@ -3,7 +3,12 @@ import type { DeclaredNodePath } from "../parser/reference-validation.js";
 import type { WarningParamsByKind } from "../types/warnings.js";
 import { quoteId } from "../formatter/quote-id.js";
 import { nodePathIdentityKey, nodePathKey, resolveNodePathBySuffix } from "../parser/node-path.js";
-import { drawsEdgeTarget, edgeEndpointRef, type EdgeEndpointIndex } from "./edge-endpoint.js";
+import {
+  drawsEdgeTarget,
+  edgeEndpointRef,
+  isChildPath,
+  type EdgeEndpointIndex,
+} from "./edge-endpoint.js";
 
 /**
  * Which change gets an edge drawn that no view draws, for the hint of
@@ -11,15 +16,12 @@ import { drawsEdgeTarget, edgeEndpointRef, type EdgeEndpointIndex } from "./edge
  * {@link drawsEdgeTarget}, so a hint never sends the author to a spelling or a
  * block that loses the edge again, and it is spelled as the `.krs` takes it.
  */
-export type EdgeScopeFix = Pick<
+type EdgeScopeFix = Pick<
   WarningParamsByKind["edge-endpoint-not-at-scope"],
   "fix" | "candidates" | "placement"
 >;
 
 type AuthoredEdge = Pick<KrsEdge, "from" | "to" | "toPath">;
-
-/** Respelling keeps the edge where it is, so it is offered before moving the edge. */
-const FIX_ORDER: readonly EdgeScopeFix["fix"][] = ["qualify", "spell", "place", "anchor", "apart"];
 
 /** A path as the `.krs` spells it, for a hint to copy: `Shop."a.b".Core`. */
 function krsPath(path: NodeIdPath): string {
@@ -51,11 +53,21 @@ export function readEdgeSource(
   return { matches: [...near, ...found.filter((m) => m.path[0] !== root)], isPath };
 }
 
+/** The fix for an undrawn edge, with the nodes it takes the two ends for. */
+export interface EdgeScopeReading {
+  /** The block the fix starts from; absent when the source names no block. */
+  source?: DeclaredNodePath;
+  /** The node the fix reaches; absent when the target names nothing. */
+  target?: DeclaredNodePath;
+  change: EdgeScopeFix;
+}
+
 /**
- * The fix for an edge declared in `container`, and the target it reaches. Where
- * an id names several nodes, one in the source's own system comes first.
- * `targets` is empty when the target names nothing: then the edge is only sent
- * to the block it starts at.
+ * The fix for an edge declared in `container`. Where the source's id names
+ * several blocks, one that can hold the edge as the author wrote its source
+ * comes before one whose edge would have to start at another block; then comes
+ * a target in the source's own system. `targets` is empty when the target names
+ * nothing: then the edge is only sent to the block it starts at.
  */
 export function edgeScopeFix(
   index: EdgeEndpointIndex,
@@ -63,38 +75,56 @@ export function edgeScopeFix(
   edge: AuthoredEdge,
   ref: NodeIdPath,
   targets: readonly DeclaredNodePath[],
-): { target?: DeclaredNodePath; change: EdgeScopeFix } {
+): EdgeScopeReading {
   const source = readEdgeSource(index, container, edge.from);
   const own = ownSource(container, edge.from);
   const starts = own
-    ? [own]
-    : source.matches.flatMap((m) => index.nodeAt(m.path) ?? []).filter((n) => n.kind !== "system");
+    ? [{ at: { kind: own.kind, path: pathOfOwn(index, container, own) }, node: own }]
+    : source.matches.flatMap((at) => {
+        const node = index.nodeAt(at.path);
+        return node && node.kind !== "system" ? [{ at, node }] : [];
+      });
   if (targets.length === 0) {
     const [start] = starts;
-    const change = start ? moved("anchor", start, start.id, ref) : { fix: "apart" as const };
-    return { change };
+    if (!start) return { source: source.matches[0], change: { fix: "apart" } };
+    return { source: start.at, change: moved(index, "anchor", start.node, start.node.id, ref) };
   }
-  const options = starts.flatMap((start) =>
-    targets.map((target) => {
-      const root = index.pathOf(start)[0];
-      return {
-        target,
-        change: own
-          ? fixToward(index, container, own, ref, target)
-          : fixFromAfar(index, container, start, source.isPath, ref, target),
-        near: index.isInsideSystem(target.path) && target.path[0] === root,
-      };
-    }),
-  );
-  if (options.length === 0) return { target: targets[0], change: { fix: "apart" } };
-  const rank = ({ change, near }: (typeof options)[number]): number =>
-    change.fix === "apart" ? Infinity : FIX_ORDER.indexOf(change.fix) + (near ? 0 : 10);
-  const best = options.reduce((a, b) => (rank(b) < rank(a) ? b : a));
-  if (best.change.fix !== "spell") return best;
-  const candidates = options.flatMap((o) =>
-    o.change.fix === "spell" ? (o.change.candidates ?? []) : [],
-  );
-  return { target: best.target, change: { fix: "spell", candidates } };
+
+  // Both ends can be ids that hundreds of blocks have, and every pair is tried.
+  const limit = own ? Infinity : 100;
+  let best: { rank: number; reading: EdgeScopeReading } | undefined;
+  const spellings: string[] = [];
+  for (const { at, node } of starts.slice(0, limit)) {
+    for (const target of targets.slice(0, limit)) {
+      const change = own
+        ? fixToward(index, container, own, ref, target)
+        : fixFromAfar(index, container, node, source.isPath, ref, target);
+      if (change.fix === "spell") spellings.push(...(change.candidates ?? []));
+      const near = index.isInsideSystem(target.path) && target.path[0] === at.path[0];
+      const rank = rankOf(change, node, near);
+      if (best && best.rank <= rank) continue;
+      best = { rank, reading: { source: at, target, change } };
+      // Nothing comes before this one. Of a target to respell, every spelling is listed.
+      if (rank === 0 && change.fix !== "spell") return best.reading;
+    }
+  }
+  if (!best) return { source: source.matches[0], target: targets[0], change: { fix: "apart" } };
+  const { change } = best.reading;
+  if (change.fix !== "spell") return best.reading;
+  return { ...best.reading, change: { fix: "spell", candidates: spellings } };
+}
+
+/** Lower comes first. An edge the author did not write is worse than a far target. */
+function rankOf(change: EdgeScopeFix, source: KrsNode, near: boolean): number {
+  if (change.fix === "apart") return Infinity;
+  const { placement } = change;
+  const keepsSource = placement === undefined || placement.source === krsPath([source.id]);
+  return (keepsSource ? 0 : 2) + (near ? 0 : 1);
+}
+
+function pathOfOwn(index: EdgeEndpointIndex, container: KrsNode, own: KrsNode): NodeIdPath {
+  const path = index.pathOf(container);
+  return own === container ? path : [...path, own.id];
 }
 
 /** The block `from` stands for where the edge is written: the block itself, or a child of it. */
@@ -103,10 +133,19 @@ function ownSource(container: KrsNode, from: string): KrsNode | undefined {
   return container.children.find((c) => c.id === from);
 }
 
-/** An edge to write as `from -> to` in the block `host`. */
-function moved(fix: "place" | "anchor", host: KrsNode, from: string, to: NodeIdPath): EdgeScopeFix {
+/** An edge to write as `from -> to` in the block `block`. */
+function moved(
+  index: EdgeEndpointIndex,
+  fix: "place" | "anchor",
+  block: KrsNode,
+  from: string,
+  to: NodeIdPath,
+): EdgeScopeFix {
+  // An id that other blocks have too does not say which of them to open.
+  const shared = (index.declared.get(block.id)?.length ?? 0) > 1;
+  const host = shared ? nodePathKey(index.pathOf(block)) : block.id;
   const ends = { source: krsPath([from]), target: krsPath(to) };
-  return { fix, placement: { hostKind: host.kind, hostId: host.id, ...ends } };
+  return { fix, placement: { hostKind: block.kind, host, ...ends } };
 }
 
 /** The fix for an edge that starts at `source`, a block its own block does not know by that id. */
@@ -121,10 +160,10 @@ function fixFromAfar(
   // `"Shop.Api" -> Web` in `Shop` only needs the source written as its id.
   if (isPath && container.kind === "system" && container.children.includes(source)) {
     const to = drawnSpelling(index, container, source, ref, target);
-    if (to) return moved("place", container, source.id, to);
+    if (to) return moved(index, "place", container, source.id, to);
   }
   const to = drawnSpelling(index, source, source, ref, target);
-  return to ? moved("anchor", source, source.id, to) : hostAbove(index, source, target);
+  return to ? moved(index, "anchor", source, source.id, to) : hostAbove(index, source, target);
 }
 
 /** How to write the target of an edge from `source` in `container` so that a view draws it. */
@@ -155,6 +194,12 @@ function fixToward(
   ref: NodeIdPath,
   target: DeclaredNodePath,
 ): EdgeScopeFix {
+  // A child of the block meets only the other children on a view, however the
+  // target is spelled.
+  const path = index.pathOf(container);
+  const isChild = container.kind !== "system" && source !== container;
+  if (isChild && !isChildPath(target.path, path)) return hostAbove(index, source, target);
+
   const to = drawnSpelling(index, container, source, ref, target);
   if (to === undefined || nodePathIdentityKey(to) === nodePathIdentityKey(ref)) {
     return hostAbove(index, source, target);
@@ -175,7 +220,7 @@ function hostAbove(
     if (holds(index, host, target)) continue;
     const spelled = { from: host.id, to: nodePathKey(target.path), toPath: target.path };
     if (drawsEdgeTarget(index, host, spelled, target)) {
-      return moved("place", host, host.id, target.path);
+      return moved(index, "place", host, host.id, target.path);
     }
   }
   return { fix: "apart" };

@@ -1,9 +1,9 @@
-import type { KrsFile, KrsNode } from "../types/ast.js";
+import type { KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
 import type { Warning, WarningParamsByKind } from "../types/warnings.js";
 import type { DeclaredNodePath } from "../parser/reference-validation.js";
 import { nodePathIdentityKey, nodePathKey } from "../parser/node-path.js";
 import { isChildPath, ORIGIN_SCOPED_KINDS, type EdgeEndpointIndex } from "./edge-endpoint.js";
-import { edgeScopeFix, readEdgeSource } from "./edge-scope-hint.js";
+import { edgeScopeFix, readEdgeSource, type EdgeScopeReading } from "./edge-scope-hint.js";
 import { readEdgeTarget } from "./edge-target.js";
 
 type ScopeParams = WarningParamsByKind["edge-endpoint-not-at-scope"];
@@ -15,19 +15,22 @@ type EndpointReport = Pick<
 >;
 
 /**
- * Whether the block `from` stands where the edge is written: the declaring block
- * or a node beside it, or a child of it when the target names another child.
+ * Whether a view draws the block `from` where the edge is written: the declaring
+ * block or a node beside it, or a child of it when the target is another child.
  */
 function standsAtScope(
   index: EdgeEndpointIndex,
   container: KrsNode,
   from: string,
-  targets: readonly DeclaredNodePath[],
+  targets: readonly NodeIdPath[],
 ): boolean {
   const peers = index.peers(container);
-  if (index.declared.get(from)?.some((m) => peers.has(index.keyOf(m.path)))) return true;
+  // Beside a `usecase` an entity is a peer too, but only the entity view draws it.
+  const isDrawn = (m: DeclaredNodePath) => m.kind !== "entity" || container.kind === "entity";
+  const named = index.declared.get(from) ?? [];
+  if (named.some((m) => peers.has(index.keyOf(m.path)) && isDrawn(m))) return true;
   const path = index.pathOf(container);
-  return index.drawnChildIds(container).has(from) && targets.some((m) => isChildPath(m.path, path));
+  return index.drawnChildIds(container).has(from) && targets.some((t) => isChildPath(t, path));
 }
 
 /**
@@ -97,7 +100,15 @@ export function detectEdgeEndpointsNotAtScope(
         });
       };
 
-      if (!standsAtScope(scope, container, edge.from, resolution.matches)) {
+      // The node the target settled on, or else every node it can mean.
+      const end = target && nodePathIdentityKey(target);
+      const ends = resolution.matches.filter((m) => !end || scope.keyOf(m.path) === end);
+      let reading: EdgeScopeReading | undefined;
+      const fix = () => (reading ??= edgeScopeFix(scope, container, edge, resolution.ref, ends));
+
+      let isPathReported = false;
+      const endPaths = ends.map((m) => m.path);
+      if (!standsAtScope(scope, container, edge.from, endPaths)) {
         const source = readEdgeSource(scope, container, edge.from);
         const [first] = source.matches;
         // In these the parser has reported a source that is not the block itself.
@@ -107,11 +118,9 @@ export function detectEdgeEndpointsNotAtScope(
           (source.isPath && ORIGIN_SCOPED_KINDS.has(container.kind));
         // Absent from the model entirely: `detectUnresolvedEdgeEndpoints`.
         if (first !== undefined && !told) {
-          const end = target && nodePathIdentityKey(target);
-          const ends = resolution.matches.filter((m) => !end || scope.keyOf(m.path) === end);
-          const { change } = edgeScopeFix(scope, container, edge, resolution.ref, ends);
+          isPathReported = source.isPath;
           const pathSource = source.isPath ? { pathSource: true as const } : {};
-          report(edge.from, first, { ...pathSource, ...change });
+          report(edge.from, fix().source ?? first, { ...pathSource, ...fix().change });
         }
       }
 
@@ -129,12 +138,12 @@ export function detectEdgeEndpointsNotAtScope(
           loc: edge.loc,
         });
       }
-      if (target || resolution.matches.length === 0) continue;
-      // A target is described as the node the hint reaches, so the message and
-      // the hint name one node.
-      const fix = edgeScopeFix(scope, container, edge, ref, resolution.matches);
+      // The hint for a path source spells the whole edge, its target included.
+      if (target || resolution.matches.length === 0 || isPathReported) continue;
+      // Each end is described as the node the hint takes it for, so the message
+      // and the hint name one node.
       const qualified = ref.length > 1 ? { qualified: true as const } : {};
-      report(edge.to, fix.target ?? resolution.matches[0], { ...qualified, ...fix.change });
+      report(edge.to, fix().target ?? resolution.matches[0], { ...qualified, ...fix().change });
     }
     for (const child of container.children) check(child);
   };
