@@ -54,7 +54,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-1720](TPL-1720-validation-target-set-enumerates-all-kinds.md) — cross-reference 検証の valid-target set は spec が許す全 kind を列挙し、重複する集合は同期させる (#1720, #2408) · unguarded 0/5, judgment 1
 - [TPL-1967](TPL-1967-domain-ownership-derived-from-entity-not-declared.md) — infra leaf のドメイン所有は entity 層から導出する — 物理 table に再宣言せず、leaf 粒度・所有集合で扱う · unguarded 0/9
 - [TPL-2032](TPL-2032-reference-existence-validated-on-merged-space.md) — 参照存在チェック（contains / owns 等）は per-file ではなくマージ後の id 空間で検証する (#2032, #2036, #2082) · partial 1/8
-- [TPL-2075](TPL-2075-parsed-construct-renders-or-warns.md) — parse を通った構造は、どこかの view で描画されるか診断されるかのどちらかである (#2075, #2223, #2501, #3655, #4036, #4038) · partial 1/9
+- [TPL-2075](TPL-2075-parsed-construct-renders-or-warns.md) — parse を通った構造は、どこかの view で描画されるか診断されるかのどちらかである (#2075, #2223, #2501, #3655, #4036, #4038, #4050, #4052, #4062) · partial 1/9
 - [TPL-2167](TPL-2167-id-not-label-for-identity.md) — identity 判定 / 比較 / 集約のキーには `id` を使い、`label` などの表示・翻訳文字列を使わない · partial 1/6
 - [TPL-2168](TPL-2168-system-reopen-merge.md) — 同名 system / deploy / organization の再オープンは children を union し、property は import-graph root に近い側が勝つ (#1381) · partial 2/5
 - [TPL-2169](TPL-2169-deploy-org-wildcard-propagation.md) — whole-file import は system だけでなく deploy / organization も伝搬する (#1381) · partial 3/4
@@ -67,14 +67,14 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-2791](TPL-2791-read-passes-do-not-write-the-model.md) — モデルを読むだけのパス（解析・描画・書き出し）は、渡された KrsFile に書き込まない (#2791) · unguarded 0/3, judgment 1
 - [TPL-3847](TPL-3847-merge-does-not-write-into-shared-cached-result.md) — メモ化した結果を複数の利用者が共有するとき、利用者は自分が作ったものにだけ書き込む (#3847) · unguarded 0/4
 - [TPL-4048](TPL-4048-import-order-and-form-do-not-lose-nodes.md) — 同じ id のノードが届く順序と書き方を変えても、ノードは診断なしに減らない (#4048) · unguarded 0/5
-- [TPL-4106](TPL-4106-per-place-value-not-on-shared-object.md) — 場所ごとに決まる値を、複数の場所が共有する実体に書き込まない (#4106) · unguarded 0/4, judgment 1
+- [TPL-4106](TPL-4106-per-place-value-not-on-shared-object.md) — 場所ごとに決まる値を、複数の場所が共有する実体に書き込まない (#4106, #4127) · unguarded 0/4, judgment 1
 
 ### renderer
 
 - [TPL-999](TPL-999-implicit-data-filtering.md) — データ表示の暗黙フィルタ（宣言漏れ / resolver / null 戻り）を全経路で確認する (#999, #132) · unguarded 0/2, judgment 2
 - [TPL-1001](TPL-1001-display-mode-cross-surface.md) — 表示モード / グローバルレンダリング切替は全描画面の点検と precedence 設計が必要 (#1001, #279, #132, #183, #1479, #2482) · partial 4/7
 - [TPL-1415](TPL-1415-shared-vocabulary-dual-representation.md) — 同一語彙を複数の表現で持つときは片方更新による静かな drift を検証する (#1415, #1856) · partial 1/3, judgment 3
-- [TPL-1666](TPL-1666-style-lookup-matches-layout-id-form.md) — ノード style/metadata の lookup は layout が使う id 形（bare / 修飾）をすべて試す (#1666) · unguarded 0/3
+- [TPL-1666](TPL-1666-style-lookup-matches-layout-id-form.md) — ノード style/metadata の lookup は layout が使う id 形（bare / 修飾）をすべて試す (#1666, #4023, #4055) · unguarded 0/3
 - [TPL-1736](TPL-1736-tier-split-no-edge-penetration.md) — system-view のティアを分割/挿入したら、新たに段を跨ぐエッジが中間カードを貫通しないことを確認する · partial 2/5
 - [TPL-1738](TPL-1738-relayout-into-group-preserves-placement-and-edges.md) — 要素を主構造から抜き出して別グループに再配置するとき、全要素ちょうど一度配置 + 参照エッジの端点保持を検証する (#1738, #1874) · unguarded 0/5
 - [TPL-1761](TPL-1761-external-side-placement-invariant.md) — system-view で external をサイドに置く配置は、他 kind の配置帯を侵さず決定的で、column override を尊重する (#2384, #2394, #2625) · partial 5/10, judgment 1
@@ -112,7 +112,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-3132](TPL-3132-resource-inside-a-frame-measured-against-the-frame.md) — 枠の中で分け合う資源（チャネル・レーン）は、その枠の内側を境界として測り、足りなければ枠を広げる (#3132, #3154) · unguarded 0/5, judgment 1
 - [TPL-3134](TPL-3134-zero-length-segment-escapes-claim-and-gains-length-later.md) — 長さ 0 の区間を経路に残すなら、後のパスがそれに長さを与えないことを確かめる。与えるなら経路から外す (#3134) · unguarded 0/5, judgment 1
 - [TPL-3197](TPL-3197-removed-card-reads-every-per-node-value-from-before-by-path.md) — compare モードで削除されたカードを描くのに引く per-node の値は、すべて before 側から自分の path で補う (#3197) · unguarded 0/2, judgment 1
-- [TPL-3494](TPL-3494-edge-never-crosses-its-own-endpoint-cards.md) — エッジは自分の端点のカードの内側も通らない。障害物の検査は端点を除外するので、別に測る (#3494) · unguarded 0/3, judgment 1
+- [TPL-3494](TPL-3494-edge-never-crosses-its-own-endpoint-cards.md) — エッジは自分の端点のカードの内側も通らない。障害物の検査は端点を除外するので、別に測る (#3494, #4019) · unguarded 0/3, judgment 1
 
 ### edges
 
@@ -157,7 +157,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-1468](TPL-1468-overlay-z-index-scale.md) — overlay/portal surface の重なり順はマジックナンバーではなく文書化された z-index スケールから選ぶ (#1468) · partial 2/4
 - [TPL-1530](TPL-1530-persistent-store-init-and-mutation-resilience.md) — 永続ストアの初期化・更新は fail-closed に — RMW は直列化し、not-found と read error を区別する (#1530, #1531, #4091) · unguarded 0/6
 - [TPL-1534](TPL-1534-cancel-stale-async-effect-results.md) — 非同期 effect は入力変化・unmount で in-flight 結果を破棄してから publish する (#1534, #1540) · unguarded 0/4
-- [TPL-1535](TPL-1535-edit-and-watch-same-store.md) — 自分で書き込みつつ監視するストアでは、書き込みを直列化し自己エコーと非同期 read レースを処理する (#1535, #1536, #3626, #4056) · unguarded 0/7
+- [TPL-1535](TPL-1535-edit-and-watch-same-store.md) — 自分で書き込みつつ監視するストアでは、書き込みを直列化し自己エコーと非同期 read レースを処理する (#1535, #1536, #3626, #4056, #4057, #4059) · unguarded 0/11
 - [TPL-1537](TPL-1537-react-passive-event-preventdefault-noop.md) — React の synthetic onWheel / onTouchMove では preventDefault が no-op になる (#1537) · partial 2/6
 - [TPL-2019](TPL-2019-i18n-key-naming-max-4-segments.md) — i18n key は <feature>.<sub-feature?>.<element>.<state> の最大 4 段命名規約に従う (#2019) · guarded 2/2, judgment 2
 - [TPL-2316](TPL-2316-declarable-construct-reachable-from-reference.md) — 宣言できる構文は Reference から到達できる — 半分だけ載っている状態を作らない (#2316) · partial 1/3, judgment 3
