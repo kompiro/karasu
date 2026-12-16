@@ -8,6 +8,7 @@ import { isAtOrBelow } from "../utils/path-scope.js";
 export type FileRenamedHandler = (
   oldPath: string,
   newPath: string,
+  copied: Promise<void>,
 ) => void | Promise<string | null>;
 
 interface UseFileTreeOpsArgs {
@@ -24,7 +25,10 @@ interface UseFileTreeOpsArgs {
   /**
    * Called when the copy at `newPath` is complete and the item is still at
    * `oldPath` as well, which is removed later. Resolves to the path at or below
-   * `newPath` that the caller has saved itself, if any (#4082).
+   * `newPath` that the caller has saved itself, if any (#4082). Files saved at
+   * `oldPath` meanwhile are copied once more after this, and `copied` settles
+   * when they are: a file read at `newPath` before that may lack an edit (#4057).
+   * Not to be waited for in the callback, as it waits for the callback.
    */
   onFileRenamed?: FileRenamedHandler;
   /** Called when a rename starts: an edit made from here on may miss the copy. */
@@ -150,11 +154,12 @@ export function useFileTreeOps({
       const taken = await writeIfFree(newPath, itemName, async () => {
         onFileRenameStart?.();
         await settleSaves?.();
-        await copyForRename(fs, oldPath, newPath, kind, async () => {
-          const savedByEditor = await onFileRenamed?.(oldPath, newPath);
+        const copied = copyForRename(fs, oldPath, newPath, kind, async () => {
+          const savedByEditor = await onFileRenamed?.(oldPath, newPath, copied);
           await settleSaves?.();
           return savedByEditor ?? null;
         });
+        await copied;
         await fs.delete(oldPath);
       });
       if (taken) return taken;

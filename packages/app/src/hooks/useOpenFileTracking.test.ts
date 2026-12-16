@@ -309,6 +309,32 @@ describe("useOpenFileTracking while the visitor types (#4082)", () => {
     expect(await store.readFile("/p/lib/a.krs")).toBe("typed meanwhile");
   });
 
+  // The second copy of the file comes after the editor has moved. A selection
+  // must not open the first one, which lacks the edit (#4057).
+  it.each([
+    ["is being opened again when the editor moves", "/p/src/a.krs", "before"],
+    ["is opened again after the editor moved", "/p/lib/a.krs", "after"],
+  ] as const)("keeps what was typed in a file that %s", async (_what, path, when) => {
+    const { store, result, type, select, state, finish } = await duringTheCopy();
+    const save = hold(store, "writeFile", "/p/src/a.krs");
+    const typed = type("typed meanwhile");
+    await save.asked;
+    await select("c.krs");
+    let selection: Promise<unknown> = Promise.resolve();
+    if (when === "before") selection = result.current.selectFile(path);
+    setTimeout(() => {
+      if (when === "after") selection = result.current.selectFile(path);
+    }, 10);
+    setTimeout(save.release, 20);
+    await finish();
+    await act(async () => void (await selection));
+    await typed;
+
+    expect(state().currentFilePath).toBe("/p/lib/a.krs");
+    expect(state().fileContent).toBe("typed meanwhile");
+    expect(await store.readFile("/p/lib/a.krs")).toBe("typed meanwhile");
+  });
+
   // The save of each key is still on its way when the next one comes.
   it.each([
     ["the file", "/p/src/a.krs", "b.krs", "file", "/p/src/b.krs"],

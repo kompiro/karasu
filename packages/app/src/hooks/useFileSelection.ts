@@ -42,8 +42,11 @@ interface UseFileSelectionResult {
    * The file or folder `from` was moved to `to`, or deleted (`null`). A read in
    * flight for a file there would end as "missing" and open an empty buffer on
    * the old path, so it starts over on the new one, or is dropped (#4082).
+   *
+   * Until `copied` settles, what is at `to` may lack the last edits made at
+   * `from`, so a file there is read once it has, also one selected later (#4057).
    */
-  followFileChange: (from: string, to: string | null) => void;
+  followFileChange: (from: string, to: string | null, copied?: Promise<void>) => void;
 }
 
 /**
@@ -75,6 +78,8 @@ export function useFileSelection(
   // file a deep link names from the project switch and from the hash, and
   // neither should read the other's request as failed.
   const inFlightRef = useRef<InFlightSelection | null>(null);
+  // Where the last rename moved to, and the end of its copy. Never rejects.
+  const copyRef = useRef<{ to: string; ended: Promise<void> } | null>(null);
 
   const selectFile = useCallback(
     (path: string, fallback?: string) => {
@@ -88,6 +93,8 @@ export function useFileSelection(
         // A later request for the same file may add the fallback while this reads.
         const request: Omit<InFlightSelection, "landed"> = { path: target, fallback: orElse };
         const landed = (async (): Promise<FileSelectionStatus> => {
+          const copy = copyRef.current;
+          if (copy && isAtOrBelow(target, copy.to)) await copy.ended;
           let content: string;
           try {
             content = await fs.readFile(target);
@@ -136,7 +143,8 @@ export function useFileSelection(
   );
 
   const followFileChange = useCallback(
-    (from: string, to: string | null) => {
+    (from: string, to: string | null, copied?: Promise<void>) => {
+      if (to !== null && copied) copyRef.current = { to, ended: copied.catch(() => {}) };
       const pending = inFlightRef.current;
       if (!pending) return;
       if (pending.fallback && isAtOrBelow(pending.fallback, from)) {

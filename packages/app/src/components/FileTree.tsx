@@ -162,10 +162,10 @@ export function FileTree({
   );
 
   const handleFileRenamed = useCallback(
-    (oldPath: string, newPath: string) => {
+    (oldPath: string, newPath: string, copied: Promise<void>) => {
       leavingRef.current.set(oldPath, newPath);
       updateExpanded((paths) => paths.map((path) => pathAfterMove(path, oldPath, newPath)));
-      return onFileRenamed?.(oldPath, newPath);
+      return onFileRenamed?.(oldPath, newPath, copied);
     },
     [updateExpanded, onFileRenamed],
   );

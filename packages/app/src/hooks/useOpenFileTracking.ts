@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, type Dispatch } from "react";
 import { flushSync } from "react-dom";
 import type { AppAction } from "../state/app-reducer.js";
 import { isAtOrBelow } from "../utils/path-scope.js";
+import type { FileRenamedHandler } from "./useFileTreeOps.js";
 import { useLatestRef } from "./useLatestRef.js";
 
 interface UseOpenFileTrackingArgs {
   currentFilePath: string | null;
   fileContent: string;
   dispatch: Dispatch<AppAction>;
-  followFileChange: (from: string, to: string | null) => void;
+  followFileChange: (from: string, to: string | null, copied?: Promise<void>) => void;
   /** Saves the buffer to the open file's path, after every save asked for before. */
   saveBuffer: () => Promise<void>;
 }
@@ -16,7 +17,7 @@ interface UseOpenFileTrackingArgs {
 interface OpenFileTracking {
   handleFileRenameStart: () => void;
   /** Resolves to the open file's new path when its buffer was saved there. */
-  handleFileRenamed: (oldPath: string, newPath: string) => Promise<string | null>;
+  handleFileRenamed: FileRenamedHandler;
   handleFileDeleted: (path: string) => void;
 }
 
@@ -56,13 +57,13 @@ export function useOpenFileTracking({
   }, [openRef]);
 
   const handleFileRenamed = useCallback(
-    async (oldPath: string, newPath: string) => {
+    async (oldPath: string, newPath: string, copied: Promise<void>) => {
       // A key pressed just before may not be committed yet.
       flushSync(() => {});
       const { touched } = sinceStartRef.current;
       // Committed at once: a key pressed from here on saves to the new path.
       flushSync(() => dispatch({ type: "FILE_OR_FOLDER_MOVED", from: oldPath, to: newPath }));
-      followFileChange(oldPath, newPath);
+      followFileChange(oldPath, newPath, copied);
       const { path } = openRef.current;
       if (!touched || !path || !isAtOrBelow(path, newPath)) return null;
       await saveBuffer();

@@ -217,7 +217,7 @@ describe("useFileTreeOps with a destination inside the item (#4081)", () => {
     const to = `/project/${typed.replace(/\/$/, "")}`;
     expect(await fs.readFile(`${to}/a.krs`)).toBe("src a");
     expect(await fs.exists("/project/src")).toBe(false);
-    expect(onFileRenamed).toHaveBeenCalledWith("/project/src", to);
+    expect(onFileRenamed).toHaveBeenCalledWith("/project/src", to, expect.any(Promise));
   });
 });
 
@@ -366,7 +366,11 @@ describe("useFileTreeOps.renameItem", () => {
 
     expect(await fs.exists("/project/existing.krs")).toBe(false);
     expect(await fs.readFile("/project/renamed.krs")).toBe("old");
-    expect(onFileRenamed).toHaveBeenCalledWith("/project/existing.krs", "/project/renamed.krs");
+    expect(onFileRenamed).toHaveBeenCalledWith(
+      "/project/existing.krs",
+      "/project/renamed.krs",
+      expect.any(Promise),
+    );
   });
 
   it("renames a directory by copying recursively and deleting the source", async () => {
