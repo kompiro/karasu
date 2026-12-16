@@ -145,6 +145,9 @@ export function useHistoryNavigation({
     activeView: ActiveView;
     filePath: string | null;
   } | null>(null);
+  // The very array that move's drill was dispatched with. Effect ③ knows the
+  // commit it lands in by identity, so nothing is left on if it never lands.
+  const movedPathRef = useRef<string[] | null>(null);
   // Set when the hash's file did not open, so effect ③ re-checks the
   // restoration without it even if no other state changes.
   const [fileWaitEnded, setFileWaitEnded] = useState(false);
@@ -340,12 +343,10 @@ export function useHistoryNavigation({
     if (sameFile && pathIndexState === "compiling") return;
     pendingMoveRef.current = null;
     if (!sameFile || pathIndexState === "failed") return;
-    const path = (move.activeView === "org" ? orgPathIndex : nodePathIndex)?.get(move.nodeId);
-    if (!path) return;
-    // The entry the move made already stands for this drill: until it is
-    // committed, effect ③ rewrites that entry instead of adding one.
-    restoreTargetRef.current = { viewPath: path };
-    restoringDeepLinkRef.current = true;
+    const found = (move.activeView === "org" ? orgPathIndex : nodePathIndex)?.get(move.nodeId);
+    if (!found) return;
+    const path = [...found];
+    movedPathRef.current = path;
     dispatch({ type: "SET_VIEW_PATH", path });
   }, [nodePathIndex, orgPathIndex, pathIndexState, currentFilePath, dispatch]);
 
@@ -366,6 +367,10 @@ export function useHistoryNavigation({
   // would not restore the project: the auto-`selectFile(index.krs)` after
   // SET_CURRENT_PROJECT triggers a pushState that clears forward history.
   useEffect(() => {
+    // The entry a hash move made already stands for the drill it waited for
+    // (#4145): the write for that commit, and only that one, replaces it.
+    const moveLanded = viewPath === movedPathRef.current;
+    if (moveLanded) movedPathRef.current = null;
     if (isProgrammaticNavRef.current) return;
     const prev = prevFilePathRef.current;
 
@@ -398,7 +403,7 @@ export function useHistoryNavigation({
     });
     if (location.hash !== newHash) {
       const isInitialLoad = prev === null && currentFilePath !== null;
-      if (isInitialLoad || restoringDeepLinkRef.current) {
+      if (isInitialLoad || restoringDeepLinkRef.current || moveLanded) {
         history.replaceState(null, "", newHash);
       } else {
         history.pushState(null, "", newHash);

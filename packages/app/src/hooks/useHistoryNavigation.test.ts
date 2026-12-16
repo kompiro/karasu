@@ -4,7 +4,8 @@ import { renderHook, act, cleanup } from "@testing-library/react";
 import { buildHash, parseHash, shareTargetToHash } from "./history-hash.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
 import { anchorId } from "@karasu-tools/core";
-import { useLayoutEffect, useReducer } from "react";
+import { createElement, useLayoutEffect, useReducer, useState } from "react";
+import { createRoot } from "react-dom/client";
 import { appReducer, initialState, type AppAction } from "../state/app-reducer.js";
 import type { FileSelectionStatus } from "./useFileSelection.js";
 import { endDeepLinkRestore } from "../state/deep-link-restore.js";
@@ -1196,30 +1197,79 @@ describe("useHistoryNavigation", () => {
         pushState.mockRestore();
       });
 
-      // The diagram's commit is painted before its passive effects run: the
-      // index is rendered, and the listener still holds the previous one.
-      it("opens the drill when the index is rendered but the listener is not rebound", async () => {
-        history.replaceState(null, "", "#krs-system-root");
-        const dispatch = makeDispatch();
-        let onLayout = () => {};
-        const { rerender } = renderHook(
-          (options: ReturnType<typeof makeOptions>) => {
-            useHistoryNavigation(options);
-            // Layout effects run after the commit and before passive effects.
-            useLayoutEffect(() => onLayout());
-          },
-          { initialProps: makeOptions({ dispatch, pathIndexState: "compiling" }) },
-        );
-        dispatch.mockClear();
-        onLayout = () => {
-          onLayout = () => {};
-          history.replaceState(null, "", "#krs-system-A");
+      // Without `act`, which would flush the passive effects along with the
+      // commit: the diagram is painted before they run, so a move can come
+      // when the index is rendered and the listener still holds the previous
+      // one.
+      it.each([
+        ["while the index compiles", "#krs-system-A"],
+        ["while the index compiles", "#krs-system-A?file=%2Fb.krs"],
+        ["before the listener is rebound", "#krs-system-A"],
+        ["before the listener is rebound", "#krs-system-A?file=%2Fb.krs"],
+      ] as const)("%s, %s drills, and each later file switch is one entry", async (when, hash) => {
+        const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+        const actEnvironment = env.IS_REACT_ACT_ENVIRONMENT;
+        env.IS_REACT_ACT_ENVIRONMENT = false;
+        history.replaceState(null, "", "#krs-system-root?file=%2Fb.krs");
+        const pushState = vi.spyOn(history, "pushState");
+        const empty = new Map<string, string[]>();
+        const index = new Map([["A", ["A"]]]);
+        let afterCommit = () => {};
+        let app!: {
+          state: typeof initialState;
+          dispatch: (action: AppAction) => void;
+          compiled: () => void;
+        };
+        function App() {
+          const [state, dispatch] = useReducer(appReducer, {
+            ...initialState,
+            currentFilePath: "/b.krs",
+            fileContent: KRS,
+          });
+          const [ready, setReady] = useState(false);
+          useHistoryNavigation(
+            makeOptions({
+              dispatch,
+              nodePathIndex: ready ? index : empty,
+              viewPath: state.viewPath,
+              currentFilePath: state.currentFilePath,
+              pathIndexState: ready ? "current" : "compiling",
+            }),
+          );
+          useLayoutEffect(() => afterCommit());
+          app = { state, dispatch, compiled: () => setReady(true) };
+          return null;
+        }
+        const move = () => {
+          history.replaceState(null, "", hash);
           window.dispatchEvent(new PopStateEvent("popstate"));
         };
-        await act(async () => {
-          rerender(makeOptions({ dispatch, nodePathIndex: new Map([["A", ["A"]]]) }));
-        });
-        expect(dispatch).toHaveBeenLastCalledWith({ type: "SET_VIEW_PATH", path: ["A"] });
+        const root = createRoot(document.createElement("div"));
+        try {
+          root.render(createElement(App));
+          await vi.waitFor(() => expect(app).toBeDefined());
+          if (when === "while the index compiles") {
+            move();
+          } else {
+            afterCommit = () => {
+              afterCommit = () => {};
+              queueMicrotask(move);
+            };
+          }
+          app.compiled();
+          await vi.waitFor(() => expect(app.state.viewPath).toEqual(["A"]));
+          expect(pushState).not.toHaveBeenCalled();
+
+          for (const [i, path] of ["/c.krs", "/d.krs"].entries()) {
+            app.dispatch({ type: "SELECT_FILE", path, content: KRS });
+            await vi.waitFor(() => expect(location.hash).toContain(encodeURIComponent(path)));
+            expect(pushState).toHaveBeenCalledTimes(i + 1);
+          }
+        } finally {
+          root.unmount();
+          env.IS_REACT_ACT_ENVIRONMENT = actEnvironment;
+          pushState.mockRestore();
+        }
       });
 
       // The previous file has `A` in these, so its index could answer.
