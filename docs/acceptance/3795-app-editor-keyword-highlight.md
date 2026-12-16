@@ -24,7 +24,7 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/krs-monarch-language.test.ts` › KRS_MONARCH_LANGUAGE (#3795) › highlights no other word than `store`, which only the parser reserves
 
-- [x] AT-C: ハイフンを含む名前（`label-offset` など）は 1 語として扱われ、前半だけが色付くことはない。文字列とコメントの中のキーワードも色付かない
+- [x] AT-C: ハイフンを含む名前（`label-offset`、`[team-1]` など）は 1 語として扱われ、前半だけが色付くことはない。文字列とコメントの中のキーワードも色付かない
 
   > ✅ Automated — `packages/app/src/components/krs-monarch-language.test.ts` › KRS_MONARCH_LANGUAGE (#3795) › reads a hyphenated name as one word, and an arrow as an operator ／ tells a keyword from a name, a string and a comment
 

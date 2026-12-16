@@ -49,6 +49,7 @@ describe("KRS_MONARCH_LANGUAGE (#3795)", () => {
       ["label-offset", "identifier"],
       ["label", "keyword"],
     ]);
+    expect(tokensOf("[team-1]").map(([text]) => text)).toEqual(["[", "team-1", "]"]);
     expect(tokensOf("Web-->Api->Db").map(([text]) => text)).toEqual([
       "Web",
       "-->",

@@ -495,6 +495,34 @@ system EC {
     }
   });
 
+  it("keeps the facet rings and the entity view when quoted ids contain a newline", () => {
+    const source = `facet "p\\ni" { label "Personal data" }
+system Shop {
+  service Orders {
+    facets "p\\ni"
+    domain "Order\\nDomain" {
+      entity Order { facets "p\\ni" }
+    }
+  }
+}`;
+    const { result } = renderHook(() =>
+      useViewSvgOpen(
+        source,
+        "shape",
+        undefined,
+        undefined,
+        undefined,
+        ["Shop", "Orders", "Order\nDomain"],
+        ["p\ni"],
+      ),
+    );
+    expect(result.current.allLayersSvg).toContain("data-facet-ring=");
+    expect(result.current.getDrillDownSvg()).toContain("data-facet-ring=");
+    expect(result.current.getAllViewsSvg()).toContain("data-facet-ring=");
+    expect(result.current.hasEntityView).toBe(true);
+    expect(result.current.entityViewSvg).toContain("data-facet-ring=");
+  });
+
   it("feeds the live entity view the settled content, so the screen and the exports stay in step (TC-F)", () => {
     const ENTITY_A = `system Shop {
   service Orders {
