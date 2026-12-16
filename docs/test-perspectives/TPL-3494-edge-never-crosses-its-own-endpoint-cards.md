@@ -10,6 +10,7 @@ known_consumers:
   - renderer
 discovered_from:
   - issue: "#3494"
+  - issue: "#4019"
   - root_cause_file: "packages/core/src/renderer/layout-edges.ts"
 related_to:
   - TPL-1927
@@ -33,6 +34,7 @@ scope:
 ## 想定される失敗モード
 
 - **配置の単位を描画上の位置と取り違える**（#3494）: 初期アンカーは「同じ layer なら横並び」として左右の辺を使っていた。幅の上限で 1 つの layer が複数の行に折り返すと、同じ layer の 2 枚が別の行にあり、右辺から左辺への直線が両方のカードを突っ切る。Umami の `UmamiApp` で 41 本中 12 か所、矢印が隠れたのは 6 本。#3027 で両方向の組を 1 本にすると、両端の矢印が隠れて向きの無い線に見えた。
+- **辺を選ぶ場所がもう 1 つある**（#4019）: 別の system への線は別の関数が引き、相手の位置によらず右辺から左辺へ結んでいた。相手の system が左にあると、線が両方のカードを突っ切って矢印が隠れた。
 - **柵が green のまま見逃す**: 貫通 0 の柵は端点を除外する定義どおりに動いていて、メトリクスは正しい。端点の内側は測る対象に入っていなかった。
 
 ## チェックリスト
@@ -48,3 +50,5 @@ scope:
 
 - `packages/core/src/renderer/layout-edges.test.ts` — `anchors between cards of one layer on different rows (#3494, TPL-3494)`: Umami の `UmamiApp` で、自分の端点カードの内側を通るエッジが無いこと、矢印が終点カードの外にあること、同じ行のカードは左右の辺のままであること。修正前のツリーで前の 2 件が落ちる
 - `packages/core/src/renderer/layout-edges.test.ts` — `computeEdgePoints anchors by row, not by layer (#3494, TPL-3494)`: 手で置いた同じ layer の 3 枚で、同じ行は左右の辺、後の行へは下から上、前の行へは上から下。実モデルの折り返しに頼らないので、幅の上限が変わって Umami が折り返さなくなっても柵が残る。修正前のツリーで後の 2 件が落ちる
+- `packages/core/src/renderer/routing-corpus.test.ts` — `no edge runs through a card it ends on (#4019)`: 配線の評価用モデルすべてで、線が自分の端点カードの中央を横切らないこと
+- `packages/core/src/renderer/diagram-appearance.test.ts` — `a cross-system edge ends on the side that faces its source (#4019)`: 相手の system が左右どちらにあっても、向き合う辺を結ぶこと

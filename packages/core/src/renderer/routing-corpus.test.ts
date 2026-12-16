@@ -30,7 +30,12 @@ import {
   renderEveryView,
   type GroupByMode,
 } from "./fixtures/example-corpus.js";
-import { endpointsOf, pointsOf, totalPenetrations } from "./fixtures/routing-metrics.js";
+import {
+  endpointsOf,
+  ownCardPenetrations,
+  pointsOf,
+  totalPenetrations,
+} from "./fixtures/routing-metrics.js";
 
 const laidOut: LayoutResult[] = [];
 vi.mock("./layout.js", async (importOriginal) => {
@@ -132,6 +137,13 @@ describe("routing over every view of every example (TPL-1927)", { timeout: 60_00
       };
     });
     expect(perMode).toEqual(GROUP_BY_MODES.map((mode) => ({ mode, many: true, crosses: true })));
+  });
+
+  it("no edge runs through a card it ends on (#4019)", () => {
+    const through = canvases.flatMap(({ where, res }) =>
+      ownCardPenetrations(res).map((e) => `${where}: ${e.from} -> ${e.to}`),
+    );
+    expect(through).toEqual([]);
   });
 
   it("every crossing carries a hop mark, so it reads as 'not connected'", () => {

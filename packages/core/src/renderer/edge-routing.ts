@@ -143,7 +143,6 @@ function renderFacetCasings(
 export function renderEdge(
   edge: LayoutEdge,
   style: ResolvedEdgeStyle,
-  markerId: string,
   diffState?: string,
   hops?: HopMark[],
   labelAnchorOverride?: Point,
@@ -188,7 +187,7 @@ export function renderEdge(
     stroke: style.color,
     "stroke-width": style.strokeWidth,
     "stroke-dasharray": dashArray,
-    "marker-end": `url(#${markerId})`,
+    "marker-end": `url(#${arrowMarkerId(style)})`,
     class: edge.cyclic ? "krs-edge--cyclic" : undefined,
   };
 
@@ -560,27 +559,40 @@ function fractionalLabelAnchor(
   };
 }
 
+/** What an arrowhead takes from the line it ends. */
+type ArrowLine = Pick<ResolvedEdgeStyle, "color" | "strokeWidth">;
+
 /**
- * The id of the arrow head in `color`. It is made from the colour alone: a file of
- * all pages is one document, where a browser takes the first definition of an id,
- * so an id counted per page could give an arrow head the colour of another page.
+ * The id of the arrowhead of a line. It is made from what the arrowhead looks like
+ * alone: a file of all pages is one document, where a browser takes the first
+ * definition of an id, so an id counted per page could give a line the arrowhead of
+ * another page.
  */
-export function arrowMarkerId(color: string): string {
-  return `arrow-${color.replace(/[^A-Za-z0-9]/g, (c) => `_${c.charCodeAt(0).toString(16)}`)}`;
+function arrowMarkerId({ color, strokeWidth }: ArrowLine): string {
+  const word = (text: string) =>
+    text.replace(/[^A-Za-z0-9]/g, (c) => `_${c.charCodeAt(0).toString(16)}`);
+  return `arrow-${word(color)}-${word(String(strokeWidth))}`;
 }
 
-export function renderArrowMarker(id: string, color: string): string {
+/**
+ * The arrowhead of a line, 8 times as wide as the line at rest. Sized in user
+ * units: in the default unit, the stroke width, it grew with a stroke the app
+ * widens on hover (#3495).
+ */
+export function renderArrowMarker(line: ArrowLine): string {
+  const size = 8 * line.strokeWidth;
   return el(
     "marker",
     {
-      id,
+      id: arrowMarkerId(line),
       viewBox: "0 0 10 10",
       refX: 10,
       refY: 5,
-      markerWidth: 8,
-      markerHeight: 8,
+      markerUnits: "userSpaceOnUse",
+      markerWidth: size,
+      markerHeight: size,
       orient: "auto-start-reverse",
     },
-    el("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: color }),
+    el("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: line.color }),
   );
 }

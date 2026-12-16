@@ -5,7 +5,8 @@ import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { PreviewPane } from "./PreviewPane.js";
 import { LocaleProvider } from "../i18n/index.js";
-import type { NodeDiffMeta, NodeMetadata } from "@karasu-tools/core";
+import { compile, type NodeDiffMeta, type NodeMetadata } from "@karasu-tools/core";
+import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
 
 afterEach(cleanup);
 
@@ -1202,5 +1203,58 @@ describe("data-node-path resolves the clicked card (#2917)", () => {
     );
     click(previewOf(container), () => container.querySelector('[data-node-id="Leaf"]')!);
     expect(getByText("Bare leaf")).toBeTruthy();
+  });
+});
+
+describe("the ⊕/⊖ controls drawn inside the diagram have accessible names (#4027)", () => {
+  const KRS = `system Shop {
+  service Web { label "Web $& <\\"beta\\">"
+    domain Cart {} }
+  service Api { domain Orders {} }
+  service Ext [external] {}
+  database DB {}
+}
+organization Org { team Core { label "Core team" owns Web } }`;
+
+  function Diagram(options: Parameters<typeof compile>[1]) {
+    const emptyStateLabels = useEmptyStateLabels();
+    const { svg } = compile(KRS, { ...options, interactive: true, emptyStateLabels });
+    return <PreviewPane {...baseProps()} svg={svg} />;
+  }
+
+  it.each([
+    [
+      "en",
+      [
+        "Collapse external systems",
+        "Collapse infrastructure",
+        "Collapse Api",
+        'Expand Web $& <"beta">',
+      ],
+      ["Expand Core team"],
+      ["Collapse Core team"],
+    ],
+    [
+      "ja",
+      ["外部システム を畳む", "インフラ を畳む", "Api を畳む", 'Web $& <"beta"> を展開'],
+      ["Core team を展開"],
+      ["Core team を畳む"],
+    ],
+  ] as const)("%s", (locale, ungrouped, groupClosed, groupOpen) => {
+    const names = (options: Parameters<typeof compile>[1]) => {
+      const { container } = render(<Diagram {...options} />, locale);
+      const found = [
+        ...container.querySelectorAll(
+          ".krs-expand-control, .krs-cat-collapse, .krs-group-collapse",
+        ),
+      ].map((el) => el.getAttribute("aria-label"));
+      cleanup();
+      return found.sort();
+    };
+    expect(names({ expandedContainers: new Set(["Api"]) })).toEqual([...ungrouped].sort());
+    const team = (collapsed: string[]) =>
+      names({ groupBy: "team", collapsedGroups: new Set(collapsed) });
+    expect(team([])).toEqual(expect.arrayContaining([...groupOpen]));
+    expect(team(["Core"])).toEqual(expect.arrayContaining([...groupClosed]));
   });
 });
