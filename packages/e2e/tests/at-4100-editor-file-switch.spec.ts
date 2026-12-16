@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test, type OpfsFixture } from "../fixtures/opfs.js";
 import { treeContextMenuAction, treeItem } from "../fixtures/file-tree.js";
-import { focusEditor } from "../fixtures/keyboard.js";
+import { editorTextbox, focusEditor } from "../fixtures/keyboard.js";
 
 /**
  * AT-4100: what the editor holds for one file never reaches another one.
@@ -32,6 +32,12 @@ async function openFile(page: Page, name: string, shows: string) {
   await expect(viewLines(page)).toContainText(shows);
 }
 
+/** Types one character at the end of the open file. */
+async function typeAtEnd(page: Page, key: string) {
+  await editorTextbox(page).press("ControlOrMeta+End");
+  await editorTextbox(page).press(key);
+}
+
 /**
  * Undo `times` times, then type `mark` at the end. The mark is there to wait on:
  * an undo that does nothing shows nothing, and once the mark is on disk, a save
@@ -40,8 +46,7 @@ async function openFile(page: Page, name: string, shows: string) {
 async function undoThenType(page: Page, times: number, mark: string) {
   await focusEditor(page);
   for (let i = 0; i < times; i++) await page.keyboard.press("ControlOrMeta+Z");
-  await page.keyboard.press("ControlOrMeta+End");
-  await page.keyboard.type(mark);
+  await typeAtEnd(page, mark);
 }
 
 /** Composes in index.krs while other.krs opens, then types in other.krs: each file gets its own. */
@@ -69,10 +74,8 @@ async function composeWhileNextFileOpens(page: Page, opfs: OpfsFixture) {
   await expect(viewLines(page)).toContainText("Other Content");
 
   // Typing goes on in the file now open, and is saved there.
-  await focusEditor(page);
-  await page.keyboard.press("ControlOrMeta+End");
-  await page.keyboard.type("// typed");
-  await expect.poll(() => opfs.read(OTHER_PATH)).toBe(`${OTHER}// typed`);
+  await typeAtEnd(page, "1");
+  await expect.poll(() => opfs.read(OTHER_PATH)).toBe(`${OTHER}1`);
   await expect.poll(() => opfs.read(INDEX_PATH)).toBe(`${INDEX}に`);
 }
 
@@ -82,20 +85,18 @@ test.describe("AT-4100 switching files in the editor", () => {
     opfs,
   }) => {
     await openIndex(page, opfs);
-    await focusEditor(page);
-    await page.keyboard.press("ControlOrMeta+End");
-    await page.keyboard.type("// one");
-    await expect.poll(() => opfs.read(INDEX_PATH)).toBe(`${INDEX}// one`);
+    await typeAtEnd(page, "1");
+    await expect.poll(() => opfs.read(INDEX_PATH)).toBe(`${INDEX}1`);
 
     await openFile(page, "other.krs", "Other Content");
-    await undoThenType(page, 3, "// two");
-    await expect.poll(() => opfs.read(OTHER_PATH)).toBe(`${OTHER}// two`);
+    await undoThenType(page, 3, "2");
+    await expect.poll(() => opfs.read(OTHER_PATH)).toBe(`${OTHER}2`);
 
     // Back to the first file: undo takes back what was typed in it, and stops there.
     await openFile(page, "index.krs", "Index Content");
-    await undoThenType(page, 3, "// three");
-    await expect.poll(() => opfs.read(INDEX_PATH)).toBe(`${INDEX}// three`);
-    expect(await opfs.read(OTHER_PATH)).toBe(`${OTHER}// two`);
+    await undoThenType(page, 3, "3");
+    await expect.poll(() => opfs.read(INDEX_PATH)).toBe(`${INDEX}3`);
+    expect(await opfs.read(OTHER_PATH)).toBe(`${OTHER}2`);
   });
 
   test("undo does not bring back the content a renamed or deleted file had (AT-C, AT-D)", async ({
@@ -118,19 +119,19 @@ test.describe("AT-4100 switching files in the editor", () => {
     await name.fill("moved.krs");
     await name.press("Enter");
     await expect(treeItem(page, "moved.krs")).toHaveClass(/file-tree-item-selected/);
-    await undoThenType(page, 3, "// moved");
-    await expect.poll(() => opfs.read("/projects/files/moved.krs")).toBe(`${OTHER}// moved`);
+    await undoThenType(page, 3, "1");
+    await expect.poll(() => opfs.read("/projects/files/moved.krs")).toBe(`${OTHER}1`);
     await createOther();
-    await undoThenType(page, 3, "// new");
-    await expect.poll(() => opfs.read(OTHER_PATH)).toBe("// new");
+    await undoThenType(page, 3, "2");
+    await expect.poll(() => opfs.read(OTHER_PATH)).toBe("2");
 
     // Deleted while open, then created again.
     page.once("dialog", (d) => void d.accept());
     await treeContextMenuAction(page, "other.krs", "Delete");
     await expect(treeItem(page, "other.krs")).toHaveCount(0);
     await createOther();
-    await undoThenType(page, 3, "// again");
-    await expect.poll(() => opfs.read(OTHER_PATH)).toBe("// again");
+    await undoThenType(page, 3, "3");
+    await expect.poll(() => opfs.read(OTHER_PATH)).toBe("3");
   });
 
   test("a composition open while the next file opens stays in the file it was typed in (AT-E, AT-F)", async ({
