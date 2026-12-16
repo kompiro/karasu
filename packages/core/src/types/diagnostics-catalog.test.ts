@@ -21,15 +21,22 @@ function read(relative: string): string {
   return readFileSync(resolve(repoRoot, relative), "utf8");
 }
 
-/** Member keys of `export interface DiagnosticParamsByCode { ... }`. */
+/** The interface that holds the params of every code, and the parts it extends. */
+const PARAMS_INTERFACES = [
+  ["packages/core/src/types/ast.ts", "DiagnosticParamsByCode"],
+  ["packages/core/src/types/import-diagnostic-params.ts", "ImportDiagnosticParams"],
+] as const;
+
+/** Member keys of `DiagnosticParamsByCode`. A part missing above fails "has a severity for exactly the diagnostic codes". */
 function diagnosticCodes(): string[] {
-  const src = read("packages/core/src/types/ast.ts");
-  const block = /export interface DiagnosticParamsByCode\s*{([\s\S]*?)\n}/.exec(src);
-  if (!block) throw new Error("DiagnosticParamsByCode interface not found");
-  // Member keys are quoted strings at the start of a line followed by `:`.
-  // Nested param objects use bare identifier keys, and string union *values*
-  // sit on the right of a colon, so neither matches this anchored pattern.
-  return [...block[1].matchAll(/^\s*"([a-z][a-z0-9-]+)":/gm)].map((m) => m[1]);
+  return PARAMS_INTERFACES.flatMap(([file, name]) => {
+    const block = new RegExp(`export interface ${name}\\b[^{]*{([\\s\\S]*?)\\n}`).exec(read(file));
+    if (!block) throw new Error(`${name} interface not found`);
+    // Member keys are quoted strings at the start of a line followed by `:`.
+    // Nested param objects use bare identifier keys, and string union *values*
+    // sit on the right of a colon, so neither matches this anchored pattern.
+    return [...block[1].matchAll(/^\s*"([a-z][a-z0-9-]+)":/gm)].map((m) => m[1]);
+  });
 }
 
 /** Members of the `export type WarningKind = | "a" | "b" ...` union. */

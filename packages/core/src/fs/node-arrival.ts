@@ -175,6 +175,31 @@ export class NodeArrival {
   }
 
   /**
+   * Whether `owner`'s model has `node`, a child of `system` in a file it imports:
+   * every declaration behind it and behind what is under it.
+   */
+  holds(owner: KrsFile, system: KrsNode, node: KrsNode): boolean {
+    const parent = owner.systems.find((s) => s.id === system.id);
+    const held = parent && this.heldAt(parent, node);
+    return held !== undefined && this.covers(held, node);
+  }
+
+  private covers(held: KrsNode, node: KrsNode): boolean {
+    if (held === node) return true;
+    if (held.kind !== node.kind) return false;
+    if (this.blocks.includes(held, node)) return true;
+    for (const declaration of this.blocks.declarationsOf(node)) {
+      if (!this.blocks.standsFor(held, declaration)) return false;
+    }
+    if (node.children.length === 0 || node.children === held.children) return true;
+    const positionOf = this.blocks.childFinder(held);
+    return node.children.every((child) => {
+      const position = positionOf(child);
+      return position !== undefined && this.covers(held.children[position], child);
+    });
+  }
+
+  /**
    * The top-level services an import that names `id` takes from `source`. Those
    * without content say one thing together and arrive as one: each would be
    * merged into every system that has the service, for every file that names it.

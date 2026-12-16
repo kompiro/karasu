@@ -2220,6 +2220,28 @@ import { OrderSystemV2.OrderService } from "./services.krs"
 
 Bare ids (`import { ECommerce }`) keep working — they remain the simplest form when the id is unambiguous.
 
+A bare id that names a node **inside** a `system` goes into the `system` of that id in the importing file. Where the file has none, the import brings nothing in, and `import-target-not-placed` (warning) says so. A path brings the node together with its `system`:
+
+```krs
+// index.krs (services.krs has: system ECPlatform { service ECommerce { … } })
+import { ECommerce } from "./services.krs"             // warning: no system ECPlatform here
+
+system Backoffice {
+  service Billing {}
+}
+```
+
+```krs
+// index.krs, with the path instead
+import { ECPlatform.ECommerce } from "./services.krs"  // ECPlatform, with ECommerce in it
+
+system Backoffice {
+  service Billing {}
+}
+```
+
+The warning is decided once every `import` line of the file is read: it is not there when another line brings the same node. An id that also names something else in the file it is imported from (a `system`, a top-level `service`, a deploy unit), or a node in another `system` that does have a place, has brought something in, and draws no warning.
+
 #### Failure mode
 
 A path that resolves to nothing emits an `import-path-not-found` diagnostic. The failing segment is found by narrowing right-to-left (the suffix analogue of walking down from the root): the reported segment is the one that eliminated every candidate, and `lastResolvedId` names the neighboring segment that still had matches:
@@ -2398,7 +2420,7 @@ The same project always produces the same merged AST.
 
 Swapping `import` lines can change the order of the merged nodes and, where two declarations collide, which of them stays. It does not change whether something collides. Where nothing does, the nodes are the same in every order, and so are the codes and ids of the diagnostics; how many times one is reported can differ. The exceptions are:
 
-- a bare-id import, whose node goes where a `system` already has a place for it when its line is read, so the line also decides whether it collides there (#4047);
+- a bare-id import, whose node goes where a `system` already has a place for it when its line is read, so the line also decides whether it collides there, and whether `import-target-not-placed` is reported (#4047);
 - which `label`, other properties, tags, facets and boundaries a block shows when several declarations are behind it and the rules above do not say whose, and with it the diagnostics about those, such as `system-property-conflict` and `contains-target-not-found` (#3720, #3809, #4070).
 
 > **Related TPLs**:

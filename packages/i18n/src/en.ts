@@ -465,6 +465,12 @@ export const en: Translations = {
     `${blockKind} "${blockId}" is declared in multiple files; karasu merged them.`,
   "diagnostic.importIdNotFound.message": ({ id, path }) =>
     `Imported identifier "${id}" not found in ${path}`,
+  "diagnostic.importTargetNotPlaced.message": ({ id, path, systemId, target }) =>
+    `Importing "${id}" from ${path} brings nothing in: it is inside system "${systemId}" there, and this file has no system "${systemId}" at this line. ${
+      target === undefined
+        ? `Import the whole file, or declare system "${systemId}" here`
+        : `Write { ${target} } to import it with its system`
+    }`,
   "diagnostic.importPathNotFound.message": ({
     path,
     failedAt,

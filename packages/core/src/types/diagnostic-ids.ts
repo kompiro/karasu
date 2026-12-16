@@ -147,6 +147,7 @@ export const DIAGNOSTIC_IDS: Readonly<Record<DiagnosticCode | WarningKind, Diagn
   "resource-target-ambiguous": "KRS115",
   "client-resource-duplicate-id": "KRS116",
   "two-way-edge": "KRS117",
+  "import-target-not-placed": "KRS118",
 };
 
 /**

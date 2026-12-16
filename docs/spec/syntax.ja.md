@@ -2083,6 +2083,28 @@ import { OrderSystemV2.OrderService } from "./services.krs"
 
 素の id（`import { ECommerce }`）も引き続き機能する — id が一意に定まる場合は最も簡潔な形式であり続ける。
 
+素の id が `system` の**中**のノードを名指すとき、ノードは import 元のファイルにある同じ id の `system` に入る。その `system` が無ければ何も読み込まれず、`import-target-not-placed`（warning）がそれを知らせる。path で書けば、ノードは `system` ごと入る:
+
+```krs
+// index.krs（services.krs の中身: system ECPlatform { service ECommerce { … } }）
+import { ECommerce } from "./services.krs"             // warning: ここに system ECPlatform が無い
+
+system Backoffice {
+  service Billing {}
+}
+```
+
+```krs
+// index.krs（path で書いた場合）
+import { ECPlatform.ECommerce } from "./services.krs"  // ECPlatform と、その中の ECommerce
+
+system Backoffice {
+  service Billing {}
+}
+```
+
+この warning は、ファイルのすべての `import` の行を読んでから決まる。ほかの行が同じノードを持ち込んでいれば出ない。その id が import 先でほかのもの（`system`、トップレベルの `service`、deploy unit）も指しているときと、置き場所のある別の `system` のノードも指しているときは、何かが読み込まれているので出ない。
+
 #### 失敗時の挙動
 
 何にも解決しないパスは `import-path-not-found` 診断を発行する。失敗セグメントは右から左への絞り込み（root から下る walk の接尾辞版）で決まる: 候補を空にしたセグメントが報告され、`lastResolvedId` はまだ候補が残っていた隣のセグメントを名指す:
@@ -2261,7 +2283,7 @@ system Blog {
 
 `import` の行を入れ替えると、merge 後のノードの並び順と、別々の宣言が衝突したときにどちらが残るかは変わりうる。衝突があるかどうかは変わらない。衝突が無ければ、どの順序でもノードは同じで、診断のコードと対象の id も同じである（同じ診断が出る回数は変わりうる）。例外は次の 2 つである:
 
-- 素の id の import。ノードは、その行を読んだ時点で `system` に置き場所があればそこに入る。だから、そこで衝突するかどうかも行の位置で決まる（#4047）
+- 素の id の import。ノードは、その行を読んだ時点で `system` に置き場所があればそこに入る。だから、そこで衝突するかどうかと、`import-target-not-placed` が出るかどうかも行の位置で決まる（#4047）
 - 1 つのブロックの背後に複数の宣言があり、上の規則がどれのものかを決めていないときの `label`・ほかのプロパティ・タグ・facet・境界と、それらについての診断（`system-property-conflict`、`contains-target-not-found` など）（#3720、#3809、#4070）
 
 > **関連 TPL**:

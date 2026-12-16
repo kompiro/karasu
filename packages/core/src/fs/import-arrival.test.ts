@@ -22,8 +22,9 @@ import { topLevelHomes } from "./merge-identity";
 // there has to still break it.
 //
 // Not compared: which declaration's `label`, tags, facets and boundaries win
-// (#3720, #3809, #4070), and a bare-id import whose system is missing or arrives
-// later (#4047). The entry declares `system S` itself for that reason.
+// (#3720, #3809, #4070), and the order of the lines where a bare-id import's
+// system is missing or arrives later (#4047). The entry declares `system S`
+// itself for that reason; the rows without one compare what is reported.
 
 type Files = Record<string, string>;
 
@@ -48,7 +49,7 @@ const REPORTS_LOSS = new Set([...COLLISIONS, "infra-leaf-redeclared-silently"]);
 /** The id a diagnostic is about. */
 function subject({ params }: Diagnostic): string {
   const p = params as Record<string, unknown>;
-  return String(p.leafId ?? p.nodeId ?? p.blockId ?? p.serviceId ?? "");
+  return String(p.leafId ?? p.nodeId ?? p.blockId ?? p.serviceId ?? p.id ?? "");
 }
 
 function walk(file: KrsFile, visit: (path: string[], node: KrsNode) => void): void {
@@ -513,6 +514,50 @@ describe("every pair of import forms, in both orders (TPL-4048)", () => {
 
   it.each(all)("$name", async (row) => {
     expect(await checkRow(row)).toEqual(BY_DESIGN.get(row.name) ?? []);
+  });
+});
+
+// ─── A bare id without a system to go to ─────────────────────────────────────
+
+describe("a bare-id import into a file without its system (#4047)", () => {
+  const others = [
+    ...rows().flatMap((r) => (r.own === undefined ? r.statements : [])),
+    statement("*", "copy"),
+    statement("S.Api", "copy"),
+  ];
+  const files: Files = {
+    ...LIBS,
+    "barrel.krs": statement("S.Api.Stock", "b") + OWN.replace("Own", "Barrel"),
+    "copy.krs": `${statement("*", "a")}
+system S {
+  service Api {}
+}
+`,
+  };
+  const pairs = ["a", "b", "empty", "kind"].flatMap((lib) =>
+    (lib === "a" || lib === "b" ? ["Api", "DB"] : ["Api"]).flatMap((id) =>
+      [...new Set(others)].map((other) => [statement(id, lib), other, id] as const),
+    ),
+  );
+
+  it.each(pairs)("%s with %s: reported exactly where it is missing", async (named, other, id) => {
+    const arrived = [...(await resolve({ ...files, "index.krs": named + OWN })).leaves].filter(
+      (leaf) => !leaf.includes("@/p/index.krs"),
+    );
+    expect(arrived).not.toEqual([]);
+    for (const lines of [
+      `${named}
+${other}`,
+      `${other}
+${named}`,
+    ]) {
+      const outcome = await resolve({ ...files, "index.krs": lines });
+      // What collides is reported as that, so it need not be reported here.
+      const missing = lost(arrived, outcome).length > 0;
+      const absent = lost(arrived, { ...outcome, diagnostics: [] }).length > 0;
+      const reported = outcome.diagnostics.includes(`import-target-not-placed ${id}`);
+      expect({ lines, reported }).toEqual({ lines, reported: missing || (reported && absent) });
+    }
   });
 });
 
