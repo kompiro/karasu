@@ -196,7 +196,7 @@ system ECPlatform {
 （色で区別する。[tags-annotations.ja.md](./tags-annotations.ja.md#システム自動付与タグsystem-assigned-tags) 参照）。
 線種は `[sync]` / `[async]` が所有する。
 
-**記録側。** `table` leaf は自身のエッジを宣言でき（`table orders { orders -> customers }`）、
+**記録側。** `table` leaf は自身のエッジを宣言でき（`table orders { orders -> customers }`）、同じエッジを `database` ブロックに直接書いてもよい。
 `translate --from db` は見つけた**始点と終点の組ごとに 1 本**を出力 `database` ブロック内に書く。
 宣言された `REFERENCES` / `FOREIGN KEY` は無タグのエッジ、Soft FK（他テーブル名を含む
 `<stem>_id` / `<stem>_code` 列）は `orders -> products [inferred]` になる。既定の aggregate 粒度では
@@ -829,6 +829,11 @@ service / domain 間の依存 edge と異なり、entity の関連は両方向�
 - **edge origin scope** 規則が適用される: `entity Order { … }` 内の explicit な
   関連は `Order` を起点にしなければならず、`Customer -> Order` と書くと
   `edge-source-mismatch` になる。これが向きの規則（起点 = 参照保持側）を強制する。
+- 参照先は、同じ domain の entity なら bare な id（`Order -> LineItem`）、別の domain の
+  entity なら `DomainId.EntityId`（`Order -> Customers.Customer`）で書く。後者は所有
+  system の中で解決される。その id の domain が 2 つの service にあり、どちらもその entity を
+  持つときは、関連を書いた entity 自身の domain のものを取り、無ければ先に宣言された
+  ものを取る。もう一方は丸ごとの path（`Shop.Crm.Customers.Customer`）で指す。
 - カーディナリティタグ（`[n:1]` / `[n:m]`）と、entity 関連の domain エッジへの
   畳み上げは **v1 の対象外** — 関連は当面ラベルのみ。
 
@@ -944,15 +949,34 @@ service が共有するかで判定し、こちらは所有境界の越境で判
 
 - `system` ブロック内 — そのブロック自身の直下の子（およびルートビューが並べて
   差し込むトップレベルの `domain`）
-- `service` / `domain` / `entity` ブロック内 — そのブロック自身とその兄弟
+- それ以外のブロック内 — そのブロック自身とその兄弟
 
 そのうえで:
 
+- **起点**に書けるのは 1 つの id だけで、path は書けない。`"Shop.Api" -> Web` は報告される。
+  引用符で囲んだ起点がブロックを指すのは、それがブロック自身の id であるときだけである
 - **bare** の端点は `peers(C)` に属していなければならない
 - **qualified** の端点はトップレベル `system` から対象までの path を丸ごと
   綴らなければならず、そのエッジは `system` ブロックか、その直下のブロックか、
   `client` 以外のトップレベルブロックで宣言しなければならない。`peers(C)` のノードを
   丸ごとの path で綴ったときは、どの深さでもその peer を指す
+
+ブロックは、**自分の子どうしを結ぶエッジ**を自分の中で宣言すると、それも自分自身のビューに
+描く。`database` の `table` どうし、`queue` の中の queue どうし、`storage` の bucket どうし、
+`usecase` の `resource` どうしがこれに当たる。参照先は上と同じく bare id か丸ごとの path で
+書く。`entity` は domain のビューに描かれないので、関連は `entity` ブロックの中に書く。
+`service` と `domain` のブロックでは起点がそのブロック自身でなければならないので、エッジは
+起点になる子のブロックに書く。
+
+```krs
+system Shop {
+  database DB {
+    table orders {}
+    table lines {}
+    lines -> orders "belongs to"   // ✓ DB のビューに描画される
+  }
+}
+```
 
 次の 2 種類のエッジは、1 つの `system` の中に限り `peers(C)` より遠くまで届く:
 
@@ -1025,9 +1049,10 @@ domain Ordering {
 - **参照先を書き直す。** `Checkout.Payment` が指すノードの path は `Shop` から始まる
   ので、この参照は path ではなく断片である。ヒントは anchor された綴り
   （`Shop.Checkout.Payment`）を示す。エッジの隣に無いノードを bare id で指したときも
-  同じである。別の domain の entity なら `DomainId.EntityId` と書く
-- **別のブロックで宣言する。** 上の例のように起点のブロックで宣言するか、それを囲む
-  ブロックで宣言する。`domain` → `service` のエッジと、`domain` から別の system への
+  同じである。別の domain の entity なら `DomainId.EntityId` と書く。それが別の entity を
+  指すときは、丸ごとの path で書く
+- **別のブロックで宣言する。** 上の例のように、起点のブロックで、そこから描画される綴りの
+  参照先を書いて宣言するか、それを囲むブロックで宣言する。`domain` → `service` のエッジと、`domain` から別の system への
   エッジは、囲んでいる `service` で宣言すれば描画される
 - **別のブロックをつなぐ。** 両端を一緒に描くビューが 1 つも無い場合。`entity` →
   `usecase` の関連がその例である
