@@ -14,6 +14,7 @@ related_to:
   - ADR-1870
   - ADR-681
   - ADR-2223
+  - ADR-4050
 scope:
   packages:
     - core
