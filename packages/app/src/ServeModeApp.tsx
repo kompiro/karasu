@@ -122,7 +122,7 @@ export function ServeModeApp() {
       dispatch({ type: "SET_LOADING", loading: false });
     } else if (shownEntry.current !== content) {
       // UPDATE_FILE_CONTENT, not SELECT_FILE: keeps the view the user drilled into.
-      dispatch({ type: "UPDATE_FILE_CONTENT", content });
+      dispatch({ type: "UPDATE_FILE_CONTENT", path: entry, content });
     }
     shownEntry.current = content;
     setSourceRevision((r) => r + 1);

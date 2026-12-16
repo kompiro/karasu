@@ -114,7 +114,10 @@ export function ProjectModeApp() {
     dispatch,
     decideInitialHash,
   );
-  const { selectFile, keepOpenFile, clickFile, followFileChange } = useFileSelection(fs, dispatch);
+  const { selectFile, keepOpenFile, clickFile, followFileChange, readAfterCopy } = useFileSelection(
+    fs,
+    dispatch,
+  );
 
   const { seededDefaults } = useProjectInitialization({
     pm,
@@ -193,6 +196,7 @@ export function ProjectModeApp() {
     fileContent,
     dispatch,
     followFileChange,
+    readAfterCopy,
     saveBuffer,
   });
 

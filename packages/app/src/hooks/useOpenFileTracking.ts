@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, type Dispatch } from "react";
 import { flushSync } from "react-dom";
 import type { AppAction } from "../state/app-reducer.js";
 import { isAtOrBelow } from "../utils/path-scope.js";
+import type { FileRenamedHandler } from "./useFileTreeOps.js";
 import { useLatestRef } from "./useLatestRef.js";
 
 interface UseOpenFileTrackingArgs {
@@ -9,14 +10,15 @@ interface UseOpenFileTrackingArgs {
   fileContent: string;
   dispatch: Dispatch<AppAction>;
   followFileChange: (from: string, to: string | null) => void;
+  readAfterCopy: (to: string, copied: Promise<void>) => void;
   /** Saves the buffer to the open file's path, after every save asked for before. */
   saveBuffer: () => Promise<void>;
 }
 
 interface OpenFileTracking {
-  handleFileRenameStart: () => void;
+  handleFileRenameStart: (newPath: string, copied: Promise<void>) => void;
   /** Resolves to the open file's new path when its buffer was saved there. */
-  handleFileRenamed: (oldPath: string, newPath: string) => Promise<string | null>;
+  handleFileRenamed: FileRenamedHandler;
   handleFileDeleted: (path: string) => void;
 }
 
@@ -35,6 +37,7 @@ export function useOpenFileTracking({
   fileContent,
   dispatch,
   followFileChange,
+  readAfterCopy,
   saveBuffer,
 }: UseOpenFileTrackingArgs): OpenFileTracking {
   const openRef = useLatestRef({ path: currentFilePath, content: fileContent });
@@ -51,9 +54,13 @@ export function useOpenFileTracking({
     if (since.path !== currentFilePath || since.content !== fileContent) since.touched = true;
   }, [currentFilePath, fileContent]);
 
-  const handleFileRenameStart = useCallback(() => {
-    sinceStartRef.current = { ...openRef.current, touched: false };
-  }, [openRef]);
+  const handleFileRenameStart = useCallback(
+    (newPath: string, copied: Promise<void>) => {
+      sinceStartRef.current = { ...openRef.current, touched: false };
+      readAfterCopy(newPath, copied);
+    },
+    [openRef, readAfterCopy],
+  );
 
   const handleFileRenamed = useCallback(
     async (oldPath: string, newPath: string) => {
