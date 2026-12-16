@@ -1,6 +1,7 @@
 import type { KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
 import type { Warning, WarningParamsByKind } from "../types/warnings.js";
 import type { DeclaredNodePath } from "../parser/reference-validation.js";
+import { edgeArrow } from "../types/edge.js";
 import { nodePathIdentityKey, nodePathKey } from "../parser/node-path.js";
 import { isChildPath, ORIGIN_SCOPED_KINDS, type EdgeEndpointIndex } from "./edge-endpoint.js";
 import { edgeScopeFix, readEdgeSource, type EdgeScopeReading } from "./edge-scope-hint.js";
@@ -9,10 +10,7 @@ import { readEdgeTarget } from "./edge-target.js";
 type ScopeParams = WarningParamsByKind["edge-endpoint-not-at-scope"];
 
 /** What a report says besides the edge, the endpoint and the block. */
-type EndpointReport = Pick<
-  ScopeParams,
-  "qualified" | "pathSource" | "fix" | "candidates" | "placement"
->;
+type EndpointReport = Pick<ScopeParams, "qualified" | "pathSource"> & EdgeScopeReading["change"];
 
 /**
  * Whether a view draws the block `from` where the edge is written: the declaring
@@ -82,7 +80,11 @@ export function detectEdgeEndpointsNotAtScope(
     for (const edge of container.edges) {
       const scope = scopeIndex();
       const { resolution, target } = readEdgeTarget(scope, container, edge);
-      const report = (endpointId: string, at: DeclaredNodePath, rest: EndpointReport): void => {
+      const report = (
+        endpointId: string,
+        at: DeclaredNodePath,
+        { placement, ...rest }: EndpointReport,
+      ): void => {
         const owner = rest.qualified || rest.pathSource ? undefined : scope.ownerOf(at);
         warnings.push({
           kind: "edge-endpoint-not-at-scope",
@@ -95,6 +97,7 @@ export function detectEdgeEndpointsNotAtScope(
             scopeId: container.id,
             scopeKind: container.kind,
             ...rest,
+            ...(placement ? { placement: { ...placement, arrow: edgeArrow(edge.kind) } } : {}),
           },
           loc: edge.loc,
         });
@@ -106,7 +109,10 @@ export function detectEdgeEndpointsNotAtScope(
       let reading: EdgeScopeReading | undefined;
       const fix = () => (reading ??= edgeScopeFix(scope, container, edge, resolution.ref, ends));
 
-      let isPathReported = false;
+      // Set when the report on the source says all there is to say: the hint for a
+      // path source spells the whole edge, and a source that names nothing
+      // (`detectUnresolvedEdgeEndpoints`) has to be fixed before its target is judged.
+      let isSettled = false;
       const endPaths = ends.map((m) => m.path);
       if (!standsAtScope(scope, container, edge.from, endPaths)) {
         const source = readEdgeSource(scope, container, edge.from);
@@ -116,9 +122,8 @@ export function detectEdgeEndpointsNotAtScope(
         const told =
           (container.kind === "domain" && bareDomain) ||
           (source.isPath && ORIGIN_SCOPED_KINDS.has(container.kind));
-        // Absent from the model entirely: `detectUnresolvedEdgeEndpoints`.
+        isSettled = first === undefined || (source.isPath && !told);
         if (first !== undefined && !told) {
-          isPathReported = source.isPath;
           const pathSource = source.isPath ? { pathSource: true as const } : {};
           report(edge.from, fix().source ?? first, { ...pathSource, ...fix().change });
         }
@@ -138,8 +143,7 @@ export function detectEdgeEndpointsNotAtScope(
           loc: edge.loc,
         });
       }
-      // The hint for a path source spells the whole edge, its target included.
-      if (target || resolution.matches.length === 0 || isPathReported) continue;
+      if (target || resolution.matches.length === 0 || isSettled) continue;
       // Each end is described as the node the hint takes it for, so the message
       // and the hint name one node.
       const qualified = ref.length > 1 ? { qualified: true as const } : {};

@@ -99,6 +99,7 @@ const SAMPLES: Record<WarningKind, Warning> = {
         hostKind: "domain",
         host: "Ordering",
         source: "Ordering",
+        arrow: "->",
         target: "Billing",
       },
     },
@@ -391,9 +392,15 @@ describe("edge-endpoint-not-at-scope names the fix the detector chose", () => {
     [
       {
         fix: "place",
-        placement: { hostKind: "service", host: "A B", source: '"A B"', target: "Erp.Led" },
+        placement: {
+          hostKind: "service",
+          host: "A B",
+          source: '"A B"',
+          arrow: "-->",
+          target: "Erp.Led",
+        },
       },
-      '`"A B" -> Erp.Led`',
+      '`"A B" --> Erp.Led`',
     ],
     [{ fix: "anchor" }, "`Ordering -> Billing`"],
     [{ fix: "place", pathSource: true }, "`Ordering -> Billing`"],

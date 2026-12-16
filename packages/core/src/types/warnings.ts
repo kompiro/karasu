@@ -234,10 +234,16 @@ export interface WarningParamsByKind {
     fix: "spell" | "qualify" | "place" | "anchor" | "apart";
     /**
      * Set with `place` and `anchor`: the block to write the edge in (its id, or
-     * its whole path when other blocks have that id), and the edge's two ends as
-     * the `.krs` spells them.
+     * its whole path when other blocks have that id), and the edge's two ends and
+     * arrow as the `.krs` spells them.
      */
-    placement?: { hostKind: string; host: string; source: string; target: string };
+    placement?: {
+      hostKind: string;
+      host: string;
+      source: string;
+      arrow: "->" | "-->";
+      target: string;
+    };
   };
   /**
    * A qualified edge endpoint resolves, within the declaring scope's reach, to

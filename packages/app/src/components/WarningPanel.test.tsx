@@ -114,7 +114,7 @@ function makeWarning(kind: Warning["kind"]): Warning {
           scopeId: "test-system",
           scopeKind: "system",
           fix: "anchor",
-          placement: { hostKind: "domain", host: "A", source: "A", target: "B" },
+          placement: { hostKind: "domain", host: "A", source: "A", arrow: "->", target: "B" },
         },
       };
     case "edge-target-ambiguous":

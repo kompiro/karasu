@@ -95,6 +95,33 @@ describe("a definition that several systems use", () => {
     expect(edgesIn(svg)).toContain("Order>Stock");
   });
 
+  // A block without an edge stays one object for every system (TPL-4106), so the
+  // hint has to take its place from the system the edge is in.
+  it.each([
+    ["Order -> Catalog", "Order", "Catalog"],
+    ['"Api.Order" -> Catalog', "Order", "Catalog"],
+    ["Order -> Stock", "Order", "Stock"],
+  ])("the hint for %s stays in the system that declares it", async (edge, source, target) => {
+    const files = {
+      "/api.krs": "service Api { domain Order {} domain Stock {} }",
+      "/index.krs": `import { Api } from "./api.krs"
+        system Shop { client U {} service Web { domain Catalog {} } ${edge} U -> Api }
+        system Admin { client V {} V -> Api }`,
+    };
+    const { warnings } = await compileProject("/index.krs", await project(files), {
+      diagramType: "system",
+      viewPath: [],
+    });
+    const hints = warnings.filter((w) => w.kind === "edge-endpoint-not-at-scope");
+    expect(hints.length).toBeGreaterThan(0);
+    for (const { params } of hints) {
+      expect(params).toMatchObject({
+        fix: "anchor",
+        placement: { hostKind: "domain", host: "Shop.Api.Order", source, target },
+      });
+    }
+  });
+
   // The entity is one declaration wherever it stands, so a bare `resource` names it (#4127).
   describe("a bare resource that names an entity of it", () => {
     const API_WITH_RESOURCE = `service Api { domain Order {

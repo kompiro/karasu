@@ -10,16 +10,18 @@ import {
   type EdgeEndpointIndex,
 } from "./edge-endpoint.js";
 
+type ScopeParams = WarningParamsByKind["edge-endpoint-not-at-scope"];
+
 /**
  * Which change gets an edge drawn that no view draws, for the hint of
  * `edge-endpoint-not-at-scope`. Every suggestion is put back through
  * {@link drawsEdgeTarget}, so a hint never sends the author to a spelling or a
  * block that loses the edge again, and it is spelled as the `.krs` takes it.
  */
-type EdgeScopeFix = Pick<
-  WarningParamsByKind["edge-endpoint-not-at-scope"],
-  "fix" | "candidates" | "placement"
->;
+interface EdgeScopeFix extends Pick<ScopeParams, "fix" | "candidates"> {
+  /** Without the arrow, which is the edge's own. */
+  placement?: Omit<NonNullable<ScopeParams["placement"]>, "arrow">;
+}
 
 type AuthoredEdge = Pick<KrsEdge, "from" | "to" | "toPath">;
 
@@ -77,9 +79,9 @@ export function edgeScopeFix(
   targets: readonly DeclaredNodePath[],
 ): EdgeScopeReading {
   const source = readEdgeSource(index, container, edge.from);
-  const own = ownSource(container, edge.from);
+  const own = ownSource(index, container, edge.from);
   const starts = own
-    ? [{ at: { kind: own.kind, path: pathOfOwn(index, container, own) }, node: own }]
+    ? [{ at: { kind: own.kind, path: index.pathOf(own) }, node: own }]
     : source.matches.flatMap((at) => {
         const node = index.nodeAt(at.path);
         return node && node.kind !== "system" ? [{ at, node }] : [];
@@ -122,15 +124,17 @@ function rankOf(change: EdgeScopeFix, source: KrsNode, near: boolean): number {
   return (keepsSource ? 0 : 2) + (near ? 0 : 1);
 }
 
-function pathOfOwn(index: EdgeEndpointIndex, container: KrsNode, own: KrsNode): NodeIdPath {
-  const path = index.pathOf(container);
-  return own === container ? path : [...path, own.id];
-}
-
 /** The block `from` stands for where the edge is written: the block itself, or a child of it. */
-function ownSource(container: KrsNode, from: string): KrsNode | undefined {
+function ownSource(
+  index: EdgeEndpointIndex,
+  container: KrsNode,
+  from: string,
+): KrsNode | undefined {
   if (container.kind !== "system" && container.id === from) return container;
-  return container.children.find((c) => c.id === from);
+  const child = container.children.find((c) => c.id === from);
+  // A child that other systems share too is looked up at this place.
+  if (child === undefined || index.parentOf(child) === container) return child;
+  return index.nodeAt([...index.pathOf(container), from]);
 }
 
 /** An edge to write as `from -> to` in the block `block`. */
@@ -158,7 +162,8 @@ function fixFromAfar(
   target: DeclaredNodePath,
 ): EdgeScopeFix {
   // `"Shop.Api" -> Web` in `Shop` only needs the source written as its id.
-  if (isPath && container.kind === "system" && container.children.includes(source)) {
+  const isHere = isChildPath(index.pathOf(source), index.pathOf(container));
+  if (isPath && container.kind === "system" && isHere) {
     const to = drawnSpelling(index, container, source, ref, target);
     if (to) return moved(index, "place", container, source.id, to);
   }
@@ -194,11 +199,13 @@ function fixToward(
   ref: NodeIdPath,
   target: DeclaredNodePath,
 ): EdgeScopeFix {
-  // A child of the block meets only the other children on a view, however the
-  // target is spelled.
-  const path = index.pathOf(container);
+  // A child of the block meets only the other children on its view, however the
+  // target is spelled, and an entity is not on that view at all.
   const isChild = container.kind !== "system" && source !== container;
-  if (isChild && !isChildPath(target.path, path)) return hostAbove(index, source, target);
+  const meets =
+    isChildPath(target.path, index.pathOf(container)) &&
+    index.drawnChildIds(container).has(source.id);
+  if (isChild && !meets) return hostAbove(index, source, target);
 
   const to = drawnSpelling(index, container, source, ref, target);
   if (to === undefined || nodePathIdentityKey(to) === nodePathIdentityKey(ref)) {

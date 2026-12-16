@@ -330,6 +330,14 @@ describe("an edge between two children of the block that declares it", () => {
     expect(analyze(value, []).filter((w) => UNDRAWN.has(w.kind))).toHaveLength(1);
   });
 
+  it("reports an edge of a top-level client that shares its id with a service", () => {
+    const { value } = Parser.parse(
+      `client App [web] { App -> Orders "${LABEL}" } service App {} service Orders {}`,
+    );
+    expect(drawnOn(value)).toEqual([]);
+    expect(analyze(value, []).filter((w) => UNDRAWN.has(w.kind))).toHaveLength(1);
+  });
+
   it.each(["Cancel", "Place"])("reports an entity beside a usecase as a source, to %s", (to) => {
     const { value } = Parser.parse(`system S { service A { domain D {
       entity Order {} usecase Cancel {} usecase Place { Order -> ${to} "${LABEL}" } } } }`);
@@ -403,7 +411,13 @@ describe("the hint for an edge that its source block has to declare", () => {
 system Shop { service Api {} service Web { domain Catalog {} } client K [web] { Api -> Catalog } }`);
     expect(params).toMatchObject({
       fix: "anchor",
-      placement: { hostKind: "service", host: "Api", source: "Api", target: "Shop.Web.Catalog" },
+      placement: {
+        hostKind: "service",
+        host: "Api",
+        source: "Api",
+        arrow: "->",
+        target: "Shop.Web.Catalog",
+      },
     });
   });
 
@@ -415,7 +429,7 @@ system Shop { service Api {} service Web {} "Shop.Api" -> Web }`);
       endpointId: "Shop.Api",
       pathSource: true,
       fix: "place",
-      placement: { hostKind: "system", host: "Shop", source: "Api", target: "Web" },
+      placement: { hostKind: "system", host: "Shop", source: "Api", arrow: "->", target: "Web" },
     });
   });
 
@@ -469,7 +483,12 @@ system Shop { service Api {} service Web {} "Shop.Api" -> Web }`);
       expect(at(to)[0]).toMatchObject({
         endpointId: "Slip",
         fix: "place",
-        placement: { host: "Place", source: "Place", target: "Shop.Api.Orders.Cancel" },
+        placement: {
+          host: "Place",
+          source: "Place",
+          arrow: "->",
+          target: "Shop.Api.Orders.Cancel",
+        },
       });
     }
   });
@@ -481,9 +500,40 @@ system Shop { service Api {} service Web { domain Catalog {} } "Shop.Api" -> Cat
     ).toEqual([
       expect.objectContaining({
         endpointId: "Shop.Api",
-        placement: { hostKind: "system", host: "Shop", source: "Api", target: "Shop.Web.Catalog" },
+        placement: {
+          hostKind: "system",
+          host: "Shop",
+          source: "Api",
+          arrow: "->",
+          target: "Shop.Web.Catalog",
+        },
       }),
     ]);
+  });
+
+  it("keeps the arrow of an async edge", () => {
+    const [params] = paramsOf(`
+system Shop { service Api {} service Web { domain Catalog {} } client K [web] { Api --> Catalog } }`);
+    expect(params).toMatchObject({ placement: { arrow: "-->" } });
+  });
+
+  it.each(["Apii", '"Shop.Apii"'])("leaves an edge from %s, which names nothing, alone", (from) => {
+    const { value } = Parser.parse(`
+system Shop { service Api {} service Web { domain Catalog {} } ${from} -> Catalog }`);
+    const kinds = analyze(value, [])
+      .filter((w) => UNDRAWN.has(w.kind))
+      .map((w) => w.kind);
+    expect(kinds).toHaveLength(1);
+    expect(kinds).not.toContain("edge-endpoint-not-at-scope");
+  });
+
+  it.each([
+    ["in a system", "domain Sales", ""],
+    ["in a service", "service Api { domain Sales", "}"],
+  ])("sends an edge of an entity to the entity, from a domain %s", (_, open, close) => {
+    const [params] = paramsOf(`system S { ${open} {
+      entity Order {} entity Line {} Order -> Sales.Line } ${close} }`);
+    expect(params).toMatchObject({ placement: { hostKind: "entity", host: "Order" } });
   });
 
   it("reads a quoted source with a dot as an id first", () => {
@@ -491,7 +541,9 @@ system Shop { service Api {} service Web { domain Catalog {} } "Shop.Api" -> Cat
     expect(at('service "x.a" {}')).toEqual([]);
     expect(at('service "x.a" {} service x { domain a {} }')).toEqual([]);
     const [params] = at('service A { domain "x.a" {} }');
-    expect(params).toMatchObject({ placement: { host: "A", source: "A", target: "S.b" } });
+    expect(params).toMatchObject({
+      placement: { host: "A", source: "A", arrow: "->", target: "S.b" },
+    });
     expect(params).not.toHaveProperty("pathSource");
   });
 

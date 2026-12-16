@@ -39,6 +39,7 @@ import は 1 つの定義を複数の system に置くことがある。その�
 - **ノードは別でもエッジが共有されている。** system ごとに `service Api {}` を書いて定義で埋めると、`Api` のノードは場所ごとに別の実体になるが、`edges` の中身は定義のエッジのままである。ノードの共有だけを見ても漏れる
 - **場所ごとの実体を作ると、実体で数える処理の答えが変わる。** `entity-anchor-collision` は entity を持つ domain を実体で数えていたので、edge を持つ domain だけが場所ごとに複製されると、1 つの定義なのに 2 つの domain と数えて警告した（#4106 のレビュー）。数えるのは宣言（`loc`）にする
 - **置かれた場所の数だけ数える。** bare な `resource` が指す entity を場所ごとに集めていたので、1 つの宣言を 2 つの system に置くと「同じ id が複数ある」と読み、`unassigned-resource` を場所の数だけ出していた（#4127）。これも宣言（`loc`）で数える
+- **共有された実体から場所を引く。** 書き込みでなく読み取りでも起きる。ノードの実体 → パスの Map は、共有された実体に 1 か所のパスしか返さない。KRS002 のヒントがこれを引いて、`Shop` に書いたエッジの直し先に `Admin` のブロックを挙げた（#4052 の実装のレビュー）。パスから引くときは、その場所のコピーを返す（`EdgeEndpointIndex.nodeAt`）
 - **テストが 1 か所しか見ない。** 共有された定義のエッジを、1 つの system のページだけで確かめると、最後に歩いた場所がたまたまその system なら通ってしまう（#4067 のテストが見逃した）
 
 ## チェックリスト
@@ -56,7 +57,7 @@ import は 1 つの定義を複数の system に置くことがある。その�
 
 ## 関連テスト
 
-- `packages/core/src/compile/shared-definition-edges.test.ts`：named import と、中身の無い `service Api {}` を各 system に書く形で、3 つの system のすべてのページに定義の中のエッジが描かれること、定義の外へ出るエッジが各 system に描かれること、全ページをまとめた SVG にも描かれること、edge と entity を持つ domain を共有しても `entity-anchor-collision` が出ないこと、entity を指す bare な `resource` がどの system でも解決すること（#4127）
+- `packages/core/src/compile/shared-definition-edges.test.ts`：named import と、中身の無い `service Api {}` を各 system に書く形で、3 つの system のすべてのページに定義の中のエッジが描かれること、定義の外へ出るエッジが各 system に描かれること、全ページをまとめた SVG にも描かれること、edge と entity を持つ domain を共有しても `entity-anchor-collision` が出ないこと、entity を指す bare な `resource` がどの system でも解決すること（#4127）、共有された定義の中のブロックを起点にしたエッジのヒントが、宣言した system のブロックを挙げること（#4052）
 
 ## 派生元 spec
 

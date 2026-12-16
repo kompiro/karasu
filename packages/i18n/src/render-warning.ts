@@ -358,8 +358,8 @@ function edgeScopeHint(
   }
   if (p.fix === "qualify") return t("warning.edgeEndpointNotAtScope.qualifyHint", { target });
   if (p.fix !== "apart" && p.placement !== undefined) {
-    const { hostKind, host, source, target: to } = p.placement;
-    const placement = { hostKind, host, edge: `${source} -> ${to}` };
+    const { hostKind, host, source, arrow, target: to } = p.placement;
+    const placement = { hostKind, host, edge: `${source} ${arrow} ${to}` };
     if (p.pathSource) return t("warning.edgeEndpointNotAtScope.pathSourceHint", placement);
     if (p.fix === "anchor") return t("warning.edgeEndpointNotAtScope.anchorHint", placement);
     return t("warning.edgeEndpointNotAtScope.placeHint", placement);
