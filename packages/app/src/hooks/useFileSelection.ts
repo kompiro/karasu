@@ -80,8 +80,8 @@ export function useFileSelection(
   // file a deep link names from the project switch and from the hash, and
   // neither should read the other's request as failed.
   const inFlightRef = useRef<InFlightSelection | null>(null);
-  // Where the last rename copies to, and the end of its copy. Never rejects.
-  const copyRef = useRef<{ to: string; ended: Promise<void> } | null>(null);
+  // Where a rename is copying to, and whether the copy succeeded once it ends.
+  const copyRef = useRef<{ to: string; succeeded: Promise<boolean> } | null>(null);
 
   const selectFile = useCallback(
     (path: string, fallback?: string) => {
@@ -96,7 +96,7 @@ export function useFileSelection(
         const request: Omit<InFlightSelection, "landed"> = { path: target, fallback: orElse };
         const landed = (async (): Promise<FileSelectionStatus> => {
           const copy = copyRef.current;
-          if (copy && isAtOrBelow(target, copy.to)) await copy.ended;
+          const copyFailed = !!copy && isAtOrBelow(target, copy.to) && !(await copy.succeeded);
           let content: string;
           try {
             content = await fs.readFile(target);
@@ -104,12 +104,13 @@ export function useFileSelection(
             // Distinguish "missing" (navigate to an empty buffer) from "exists but
             // the read transiently failed" — landing on an editable empty buffer in
             // the latter case lets the next keystroke clobber the real file (#1536).
-            // A store that cannot say either way counts as the latter (#4091).
-            const stillExists = await fs.exists(target).catch(() => true);
+            // A store that cannot say either way counts as the latter (#4091), and
+            // so does a copy that failed: a buffer there would take the name (#4057).
+            const mayExist = copyFailed || (await fs.exists(target).catch(() => true));
             if (seq !== latestSelectionRef.current) return "superseded";
-            if (stillExists) {
+            if (mayExist) {
               // eslint-disable-next-line no-console
-              console.error(`Failed to read existing file; keeping current selection: ${target}`);
+              console.error(`Failed to read file; keeping current selection: ${target}`);
               // Nothing newer was asked for, so the fallback opens instead.
               if (request.fallback) void select(request.fallback);
               return "failed";
@@ -163,7 +164,18 @@ export function useFileSelection(
   );
 
   const readAfterCopy = useCallback((to: string, copied: Promise<void>) => {
-    copyRef.current = { to, ended: copied.catch(() => {}) };
+    const done = (ok: boolean) => {
+      if (copyRef.current === copy) copyRef.current = null;
+      return ok;
+    };
+    const copy = {
+      to,
+      succeeded: copied.then(
+        () => done(true),
+        () => done(false),
+      ),
+    };
+    copyRef.current = copy;
   }, []);
 
   const selectFileWithContent = useCallback(

@@ -352,6 +352,27 @@ describe("useOpenFileTracking while the visitor types (#4082)", () => {
     expect(await store.readFile("/p/lib/a.krs")).toBe("typed meanwhile");
   });
 
+  it("keeps the open file when the copy of the one being opened fails", async () => {
+    const { store, result, state } = await setup(["src/a.krs", "src/z.krs", "c.krs"], "c.krs");
+    const copy = hold(store, "writeFile", "/p/lib/z.krs");
+    const rename = result.current.ops.renameItem("/p/src", "lib", "directory");
+    await copy.asked;
+    const selection = result.current.selectFile("/p/lib/a.krs");
+    await act(async () => {
+      copy.reject(new Error("store failed"));
+      await expect(rename).rejects.toThrow("store failed");
+      expect(await selection).toBe("failed");
+    });
+    expect(state().currentFilePath).toBe("/p/c.krs");
+
+    // The failure is over with that rename: the name can be used again.
+    await act(async () => {
+      expect(await result.current.ops.renameItem("/p/src", "lib", "directory")).toBeNull();
+      expect(await result.current.selectFile("/p/lib/a.krs")).toBe("opened");
+    });
+    expect(state().fileContent).toBe("content of src/a.krs");
+  });
+
   // The save of each key is still on its way when the next one comes.
   it.each([
     ["the file", "/p/src/a.krs", "b.krs", "file", "/p/src/b.krs"],
