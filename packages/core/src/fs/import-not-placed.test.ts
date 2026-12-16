@@ -130,6 +130,26 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
       "Api",
     ],
     [
+      "an error in a file it imports says so, and a line adds beside it",
+      `import { Api } from "./lib.krs"\nimport "./collides.krs"\nimport { S.Cart } from "./cart.krs"\n`,
+      "Api",
+    ],
+    [
+      "an error in a file it imports says so of a part, and a line adds beside that",
+      `import { Api } from "./lib.krs"\nimport "./part-collides.krs"\nimport { S.Api.Extra } from "./extra.krs"\n`,
+      "Api",
+    ],
+    [
+      "that file arrives where a line has put the system",
+      `import { Api } from "./lib.krs"\nimport { S.Cart } from "./cart.krs"\nimport "./collides.krs"\n`,
+      "Api",
+    ],
+    [
+      "that file arrives where a line has put the node",
+      `import { Api } from "./lib.krs"\nimport { S.Api.Extra } from "./extra.krs"\nimport "./part-collides.krs"\n`,
+      "Api",
+    ],
+    [
       "a later line brings the one of another system",
       `import { Api } from "./two.krs"\nimport { V2.Api } from "./two.krs"\n`,
       "Api",
@@ -154,6 +174,10 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
       "pii2.krs": `system S {\n  service Api { facets pii }\n}\n`,
       "pii-body.krs": `system S {\n  service Api {\n    facets pii\n    domain Order {}\n  }\n}\n`,
       "reopen.krs": `import "./pii.krs"\nsystem S {\n  service Api {\n    domain Order {}\n  }\n}\n`,
+      "collides.krs": `import "./same.krs"\nimport "./lib.krs"\n`,
+      "cart.krs": `system S {\n  service Cart {}\n}\n`,
+      "part-collides.krs": `import { S.Api.Order } from "./lib.krs"\nimport { S.Api.Pay } from "./pay.krs"\nimport { S.Api.Pay } from "./lib.krs"\n`,
+      "extra.krs": `system S {\n  service Api {\n    domain Extra {}\n  }\n}\n`,
       "pay.krs": `system S {\n  service Api {\n    domain Pay {\n      usecase Refund {}\n    }\n  }\n}\n`,
       "both.krs": `system S {\n  client S {}\n  client Top {}\n  client unit {}\n}\nservice Top {}\ndeploy D {\n  oci unit {}\n}\n`,
       "two.krs": `system V1 {\n  service Api {}\n}\nsystem V2 {\n  service Api {}\n}\n`,
@@ -253,6 +277,30 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
     expect(missing.params).toEqual([notPlaced("Api", "S", "./say.krs")]);
     const nothing = { "index.krs": index, "part.krs": part, "say.krs": say("") };
     expect((await project(nothing)).params).toEqual([]);
+  });
+
+  it.each([
+    ["label", `label "API"`, ""],
+    ["facet", `facets pii`, ""],
+    ["tag", "", "[external]"],
+    ["annotation", "", "@deprecated"],
+  ])("is reported where a place has every part but not the %s", async (_what, line, head) => {
+    const declared = (at: string, body: string) =>
+      `system S {\n  service Api ${at} {\n    ${body}\n    domain Order {}\n    domain Pay {}\n  }\n}\n`;
+    const index = `import { Api } from "./lib.krs"\nimport { S.Api.Extra } from "./extra.krs"\nimport { S.Api.Order, S.Api.Pay } from "./lib.krs"\n`;
+    const extra = `system S {\n  service Api {\n    domain Extra {}\n  }\n}\n`;
+    const files = { "index.krs": index, "extra.krs": extra };
+    expect((await project({ ...files, "lib.krs": declared(head, line) })).params).toEqual([
+      notPlaced(),
+    ]);
+    expect((await project({ ...files, "lib.krs": declared("", "") })).params).toEqual([]);
+    // The same where another file declares the service without content.
+    const withName = { ...files, "name.krs": `system S {\n  service Api {}\n}\n` };
+    withName["index.krs"] += `import "./name.krs"\n`;
+    expect((await project({ ...withName, "lib.krs": declared(head, line) })).params).toEqual([
+      notPlaced(),
+    ]);
+    expect((await project({ ...withName, "lib.krs": declared("", "") })).params).toEqual([]);
   });
 
   it("names the first system that an entry can name", async () => {

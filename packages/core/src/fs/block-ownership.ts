@@ -1,5 +1,6 @@
 import type { KrsFile, KrsNode } from "../types/ast.js";
 import { topLevelHomes } from "./merge-identity.js";
+import { Twins, type Twin } from "./twins.js";
 
 /**
  * What the services declared without content that arrived whole at a node say of
@@ -63,7 +64,7 @@ export class BlockOwnership {
   /** What each place for a service was made from, whose facets it shows. */
   private placeFor = new WeakMap<KrsNode, KrsNode>();
   /** The blocks already merged into each block, so one arriving again costs nothing. */
-  private merged = new WeakMap<KrsNode, WeakSet<KrsNode>>();
+  private merged = new WeakMap<KrsNode, Set<KrsNode>>();
   /** The declarations already reported as colliding under each parent. */
   private collisions = new WeakMap<KrsNode, WeakSet<KrsNode>>();
   /** For {@link declarationKey}. */
@@ -277,22 +278,29 @@ export class BlockOwnership {
   }
 
   /**
-   * Whether the declarations without content behind `node` would change what
-   * `held` says of itself, if `node` arrived there now.
+   * Whether `node` would change what `held` says of itself, if it arrived there
+   * now: by its body, where `held` has none, and by the declarations without
+   * content behind it.
    */
   isRestatedBy(held: KrsNode, node: KrsNode): boolean {
-    const [mine, theirs] = [this.namingOf(held), this.namingOf(node)];
-    if (theirs === undefined || mine === theirs) return false;
-    if (theirs.tags && !mine?.tags && !isSameList(held.tags, node.tags)) return true;
-    if (theirs.annotations && !mine?.annotations) {
+    const body = this.bodyOf(held) ? undefined : this.bodyOf(node);
+    const [mine, arriving] = [this.namingOf(held), this.namingOf(node)];
+    const theirs = arriving === mine ? undefined : arriving;
+    if (!body && !theirs) return false;
+    const gives = (list: readonly string[], named?: boolean) => (body ? list.length > 0 : named);
+    if (gives(node.tags, theirs?.tags) && !mine?.tags && !isSameList(held.tags, node.tags)) {
+      return true;
+    }
+    if (gives(node.annotations, theirs?.annotations) && !mine?.annotations) {
       const params = ({ annotations, annotationParams }: KrsNode) =>
         JSON.stringify(annotations.map((name) => [name, annotationParams?.[name]]));
       if (params(held) !== params(node)) return true;
     }
     // A place is not declared: it shows what the declaration it was made from says,
     // until one arrives.
-    if (!this.isDeclared(held) && hasTextOfItsOwn(held, node)) return true;
-    if (!hasFacets(theirs) || mine?.from?.has(theirs)) return false;
+    if ((body || !this.isDeclared(held)) && hasTextOfItsOwn(held, node)) return true;
+    const named = theirs && hasFacets(theirs) && !mine?.from?.has(theirs) ? theirs : undefined;
+    if (!named && !body?.facets?.length) return false;
     let shown: KrsNode | undefined = held;
     while (shown && !this.isDeclared(shown)) shown = this.placeFor.get(shown);
     const naming = shown && this.namingOf(shown);
@@ -300,7 +308,8 @@ export class BlockOwnership {
     if (naming) {
       for (const { facets } of declarationsIn(naming)) facets?.forEach((f) => known.add(f));
     }
-    for (const { facets } of declarationsIn(theirs)) {
+    if (body?.facets?.some((f) => !known.has(f))) return true;
+    for (const { facets } of named ? declarationsIn(named) : []) {
       if (facets?.some((f) => !known.has(f))) return true;
     }
     return false;
@@ -345,7 +354,7 @@ export class BlockOwnership {
   markMerged(block: KrsNode, incoming: KrsNode): void {
     const merged = this.merged.get(block);
     if (merged) merged.add(incoming);
-    else this.merged.set(block, new WeakSet([incoming]));
+    else this.merged.set(block, new Set([incoming]));
   }
 
   /**
@@ -488,52 +497,21 @@ export class BlockOwnership {
     return true;
   }
 
-  /** Whether `incoming` was reported to collide under `parent`. */
+  /**
+   * Whether `incoming` was reported to collide under `parent`, in this file or in
+   * one that `parent` or something in it came from.
+   */
   hasCollided(parent: KrsNode, incoming: KrsNode): boolean {
-    return this.collisions.get(parent)?.has(this.bodyOf(incoming) ?? incoming) ?? false;
-  }
-}
-
-/** A declaration whose id its block declares again, with the others at that id. */
-interface Twin {
-  readonly siblings: Twins;
-}
-
-/**
- * What one block declares at one id, where that is more than one declaration.
- *
- * There can be very many, and each is looked for in the same list. A list only
- * grows, and what replaces a child takes its position, so what was read of the
- * last one stays right.
- */
-class Twins {
-  private children: readonly KrsNode[] = [];
-  private known = 0;
-  private own = new Map<Twin, number>();
-  private others = new Map<string, number>();
-
-  /** See {@link BlockOwnership.positionFor}. `twin` is `node`'s. */
-  positionFor(
-    twin: Twin,
-    children: readonly KrsNode[],
-    node: KrsNode,
-    twinOf: (node: KrsNode) => Twin | undefined,
-  ): number | undefined {
-    if (children !== this.children) {
-      this.children = children;
-      this.known = 0;
-      this.own.clear();
-      this.others.clear();
+    const declaration = this.bodyOf(incoming) ?? incoming;
+    // A set also takes what is added while it is gone through, each block once.
+    const blocks = new Set([parent]);
+    for (const block of blocks) {
+      if (this.collisions.get(block)?.has(declaration)) return true;
+      const source = this.copyOf.get(block);
+      if (source) blocks.add(source);
+      this.merged.get(block)?.forEach((other) => blocks.add(other));
     }
-    for (; this.known < children.length; this.known++) {
-      const child = children[this.known];
-      if (child.id !== node.id) continue;
-      const other = twinOf(child);
-      if (other?.siblings === this) this.own.set(other, this.known);
-      else if (!this.others.has(child.kind)) this.others.set(child.kind, this.known);
-    }
-    const [first] = this.others.values();
-    return this.own.get(twin) ?? this.others.get(node.kind) ?? first;
+    return false;
   }
 }
 

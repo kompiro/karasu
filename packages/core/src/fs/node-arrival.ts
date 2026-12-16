@@ -70,6 +70,7 @@ export class NodeArrival {
     this.mergeScopedBoundaries(target, source);
     this.reconciler.reconcileLabel(target, source);
     this.reconciler.reconcileDescription(target, source);
+    this.blocks.markMerged(target, source);
     this.landChildren(owner, target, source);
     this.mergeEdges(target, source);
   }
@@ -195,7 +196,6 @@ export class NodeArrival {
     if (held === node) return true;
     if (held.kind !== node.kind) return false;
     if (this.blocks.includes(held, node)) return true;
-    if (this.blocks.isRestatedBy(held, node)) return false;
     // Infra of another file is the same infra (S4.5), and its leaves with it.
     if (isInfra(node)) {
       const ids = new Set(held.children.map((c) => c.id));
@@ -203,6 +203,7 @@ export class NodeArrival {
       const facets = new Set(held.facets);
       if (!(node.facets ?? []).every((f) => facets.has(f))) return false;
     } else {
+      if (this.blocks.isRestatedBy(held, node)) return false;
       for (const declaration of this.blocks.declarationsOf(node)) {
         if (!this.blocks.standsFor(held, declaration)) return false;
       }

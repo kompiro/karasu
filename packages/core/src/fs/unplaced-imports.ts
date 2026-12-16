@@ -15,9 +15,9 @@ export class UnplacedImports {
   }
 
   /**
-   * Adds a warning to `diagnostics` for each entry of which nothing is in
-   * `mergedFile`. Asked once every line is read: a later one can bring the node
-   * with its system, and then nothing is missing.
+   * Adds a warning to `diagnostics` for each entry that names something
+   * `mergedFile` does not have all of. Asked once every line is read: a later one
+   * can bring the node with its system, and then nothing is missing.
    */
   report(mergedFile: KrsFile, arrival: NodeArrival, diagnostics: Diagnostic[]): void {
     // An id can be named very many times, and what it names can be large. One node

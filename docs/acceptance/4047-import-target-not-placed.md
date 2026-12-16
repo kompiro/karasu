@@ -38,6 +38,8 @@ type: feature
   > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `is reported where later lines bring its parts without its %s`
   >
   > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `is reported where a service without content has a %s of its own`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `is reported where a place has every part but not the %s`
 
 - [ ] AT-4: その行を持つファイルが 2 つの経路で import されても、warning は 1 件で、その行のあるファイルを指す
 
