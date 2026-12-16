@@ -203,27 +203,45 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
     ["tag", "service Api [external] {}"],
     ["annotation", "service Api @deprecated {}"],
     ["facet", "service Api { facets pii }"],
-  ])("is reported where a service without content has a %s of its own", async (_what, api) => {
-    const files = {
-      "index.krs": named + `import "./body.krs"\n`,
-      "body.krs": `system S {\n  service Api {\n    domain Order {}\n  }\n}\n`,
-    };
-    const says = await project({ ...files, "lib.krs": `system S {\n  ${api}\n}\n` });
-    expect(says.params).toEqual([notPlaced()]);
-    const saysNothing = await project({ ...files, "lib.krs": `system S {\n  service Api {}\n}\n` });
-    expect(saysNothing.params).toEqual([]);
-  });
+    [
+      "parameter of an annotation",
+      `service Api @experimental(until: "2027") {}`,
+      `@experimental(until: "2026")`,
+    ],
+  ])(
+    "is reported where a service without content has a %s of its own",
+    async (_what, api, held = "") => {
+      const files = {
+        "index.krs": named + `import "./body.krs"\n`,
+        "body.krs": `system S {\n  service Api ${held} {\n    domain Order {}\n  }\n}\n`,
+      };
+      const says = await project({ ...files, "lib.krs": `system S {\n  ${api}\n}\n` });
+      expect(says.params).toEqual([notPlaced()]);
+      const saysNothing = await project({
+        ...files,
+        "lib.krs": `system S {\n  service Api {}\n}\n`,
+      });
+      expect(saysNothing.params).toEqual([]);
+    },
+  );
 
   it.each([
     ["label", `label "API"`],
     ["description", `description "public"`],
-    ["link", `link "https://example.com/api" "API"`],
+    ["link", `link "https://example.com/other" "Docs"`],
+    ["caption of a link", `link "https://example.com/api" "API"`],
   ])("is reported where a place shows no %s of the service", async (_what, line) => {
-    const index = `import { Api } from "./say.krs"\nimport { S.Api.Order } from "./lib.krs"\n`;
+    const index = `import { Api } from "./say.krs"\nimport { S.Api.Order } from "./part.krs"\n`;
+    const part = `system S {\n  service Api {\n    link "https://example.com/api" "Docs"\n    domain Order {}\n  }\n}\n`;
     const say = (body: string) => `system S {\n  service Api { ${body} }\n}\n`;
-    const missing = await project({ "index.krs": index, "say.krs": say(line) });
+    const missing = await project({
+      "index.krs": index,
+      "part.krs": part,
+      "say.krs": say(line),
+    });
     expect(missing.params).toEqual([notPlaced("Api", "S", "./say.krs")]);
-    expect((await project({ "index.krs": index, "say.krs": say("") })).params).toEqual([]);
+    const nothing = { "index.krs": index, "part.krs": part, "say.krs": say("") };
+    expect((await project(nothing)).params).toEqual([]);
   });
 
   it("names the first system that an entry can name", async () => {

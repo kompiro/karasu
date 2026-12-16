@@ -285,7 +285,9 @@ export class BlockOwnership {
     if (theirs === undefined || mine === theirs) return false;
     if (theirs.tags && !mine?.tags && !isSameList(held.tags, node.tags)) return true;
     if (theirs.annotations && !mine?.annotations) {
-      if (!isSameList(held.annotations, node.annotations)) return true;
+      const params = ({ annotations, annotationParams }: KrsNode) =>
+        JSON.stringify(annotations.map((name) => [name, annotationParams?.[name]]));
+      if (params(held) !== params(node)) return true;
     }
     // A place is not declared: it shows what the declaration it was made from says,
     // until one arrives.
@@ -556,7 +558,9 @@ function hasTextOfItsOwn(held: KrsNode, node: KrsNode): boolean {
     (label !== undefined && label !== held.label) ||
     (properties.description !== undefined &&
       properties.description !== held.properties.description) ||
-    properties.links.some(({ url }) => !held.properties.links.some((l) => l.url === url))
+    properties.links.some(
+      (link) => !held.properties.links.some((l) => l.url === link.url && l.label === link.label),
+    )
   );
 }
 
