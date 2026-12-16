@@ -2105,11 +2105,11 @@ importer が吸収するもの:
 - **children**: id ごとに find-or-create で union。異なる id なら問題なく union される。merge 後の system に既にある id へ child が届いたときは、どう import したかではなく、両者がどの宣言かで決まる:
   - **同じ宣言**が 2 回、または分かれて届いた（`import { S.A.B }` のあとに `import { S }`）: 届いたものがすべてそろった 1 つのノードになる。診断は出ない
   - path import が作った**場所**と宣言: 宣言が場所を埋める。先にあった子は残り、`label`・プロパティ・エッジ・境界は宣言のものになる
-  - **別々の宣言**: `duplicate-node-in-system` エラーになり、先のものが残る。`database` / `queue` / `storage` は、エラーにせず合わせる（S4.5）
+  - **別々の宣言**: `duplicate-node-in-system` エラーになり、先のものが残る。2 つ目をどの import 形が持ち込んだか（ファイル全体、`import { S }`、`import { A }`、`import { S.A }`）は問わない。`database` / `queue` / `storage` は、エラーにせず合わせる（S4.5）
+  - **kind が違う**: 同じエラーになる。兄弟の id は kind によらず一意なので、`client A` と `service A` は、片方に中身が無くても衝突する。`A` を通る path import（`import { S.A.B }`）が別の kind に当たると、`A` を報告し、`B` は入らない
   - **中身の無い `service`**（子・エッジ・境界がどれも無い）は、「定義は別の場所にある」という意味なので、2 つ目の宣言には数えない。どちらが先に届いても 1 つのノードになる。子・エッジ・境界・`label`・プロパティは中身のあるほうのものになり、path import が足した部分は残る。タグとアノテーションは、中身の無い側に書かれていればそれが勝ち、facet は両方を合わせる。中身の無いもの同士も 1 つのノードになり、タグとアノテーションは、先に届いたもののうち書かれているものが、`label` とプロパティは先に届いたほうのものが残る（#3720）。トップレベルでも同じである。ただしトップレベルでは、別々の宣言の中身か部分をそれぞれ持つ 2 つの `service` は、同じ中身の無い宣言が両方の背後にあっても、並んだまま残る
-  - **素の id で名指したトップレベルの `service`**（`import { A }`）は、中身の無い `A` の宣言か、`A` を端点とするエッジ（`S` に書いた `S.A.B` のように、その `system` から `A` を通る完全な path も含む）を直下に持つ `system` の、すべてに入る。そういう `system` が無ければ、path import が `A` の部分だけを置いた `system` を埋める。`A` を持つ `system` が 1 つも無ければ、トップレベルに置かれる。ファイル全体の import（`import "a.krs"`）では、どの `system` にも入らない。トップレベルに残って `system` の `A` と並び、`node-id-multiple-locations` が 2 つを報告する。ただし、`system` が自分では `A` を宣言せず、同じ定義を持っているときは報告しない
+  - **素の id で名指したトップレベルの `service`**（`import { A }`）は、それを求める `system` のすべてに入る。求めるのは、中身の無い `A` を宣言した `system` と、`A` を端点とするエッジ（`S` に書いた `S.A.B` のように、その `system` から `A` を通る完全な path も含む）を直下に持ち、別の中身の `A` を持たない `system` である。求める `system` が無ければ、path import が `A` の部分だけを置いた `system` を埋める。別の中身の `A` を持つ `system` はそのまま残る。だから移行のモデルでは、`New.A` だけを埋めて `Legacy.A` を残せる。どの `system` にも入らず、別の中身の `A` を持つ `system` か、別の kind の `A` を端点とするエッジを持つ `system` があれば、そこで衝突になる。中身の無い `A` を宣言した `system` が、すでに別の定義で埋まっているときも、そこで衝突になる。`A` に関わる `system` が 1 つも無ければ、トップレベルに置かれる。ファイル全体の import（`import "a.krs"`）では、どの `system` にも入らない。トップレベルに残って `system` の `A` と並び、`node-id-multiple-locations` が 2 つを報告する。ただし、`system` が自分では `A` を宣言せず、同じ定義を持っているときは報告しない
   - 両者の子も、どの深さでも同じ規則で合わせる。system の直下より深い所の衝突は、衝突した子に `duplicate-node-id-parent` エラーが出る。その兄弟は合わさる
-  - まだ対象外: 別の宣言が既にある child を名指しで import すると（`import { A }`、`import { S.A }`）、診断なしで捨てられ、kind が違えば隣に並ぶ。path import（`import { S.A.B }`）の `A` が、kind の違う child に当たると、`B` はその child の中に入る。トップレベルの `service` を素の id で名指すと、`system` にある同じ id の `service` の中身が置き換わり、それを知らせる診断は出ない（#4044）
 - **edges**: union。完全に同一な edge（`from` / `to` / kind / label すべて一致）のみ dedup、それ以外は両方残る。`to` は edge が指すノードで比べるので、あるファイルの `A -> B` と別のファイルの `A -> S.B` は同一である。
 
 これが 1 つの大きな `system` を複数ファイルに分割する canonical な方法。App / CLI で「今開いているファイル」が自然と top-level system メタデータの source of truth になる。
@@ -2156,7 +2156,7 @@ S3 と同じ規則を `database` / `queue` / `storage` にも適用する（複�
 - **facet 所属**（`facets`）: union。各宣言の facet id を重複を除いて残す（root entry のものが先）。2 つ目のファイルがブロックを入れた facet も落ちない
 - **本体プロパティ**（`label` / `description` / タグ）: root-entry-wins で silent。S3 と異なり、衝突する non-empty 値があっても warning は出ない（共有 infra は移行途中で複数箇所に同じ宣言が散在しやすく、property warning がノイズになるための意図的な非対称）
 - **children**（`table` 宣言などのリーフ）: id ごとに find-or-create で merge。DAG 再到達（同一インスタンスが複数経路で到達）は silent に dedup。**異なる** 宣言で `(id, kind)` が衝突した場合 — 例: 片方が `table users { ... cols A ... }`、もう片方が `table users { ... cols B ... }` — 先勝ちで後者は drop され、`infra-leaf-redeclared-silently` **info** 診断で「捨てた宣言があった」事実を surface する（build は止めない）
-- **診断**: `infra-redeclared-across-files` **info** 診断が、infra が複数箇所で宣言された事実を id と kind 付きで surface する — 修正方法は指示しない。1 つの宣言が分かれて届いたもの（`import { UserDB.users }` のあとにファイル全体）は、再宣言に数えない。`system` の中のブロックの名指し import（`import { Shop.UserDB }`）はまだ合わさらず、別の宣言のブロックが既にあれば、診断なしで捨てられる（#4044）
+- **診断**: `infra-redeclared-across-files` **info** 診断が、infra が複数箇所で宣言された事実を id と kind 付きで surface する — 修正方法は指示しない。1 つの宣言が分かれて届いたもの（`import { UserDB.users }` のあとにファイル全体）は、再宣言に数えない。2 つ目の宣言がファイル全体で届いても、名指しで届いても同じで、`system` の中のブロック（`import { Shop.UserDB }`）でも変わらない
 
 `warning` ではなく `info` を使うのは意図的: karasu は共有 infra（複数 service がまたがって読み書きする `database`）を **可視化** はするが、それを禁止しない。文言は事実先行 — 共有が smell かどうかはプロジェクトのスタイル次第で、ドキュメントに委ねる。canonical な書き方は下のパターン参照。
 
@@ -2203,9 +2203,8 @@ system Blog {
 
 同じプロジェクトは常に同じ merged AST を生成する。
 
-`import` の行を入れ替えると、merge 後のノードの並び順と、別々の宣言が衝突したときにどちらが残るかは変わりうる。衝突があるかどうかは変わらない。衝突が無ければ、どの順序でもノードは同じで、診断のコードと対象の id も同じである（同じ診断が出る回数は変わりうる）。例外は次の 3 つである:
+`import` の行を入れ替えると、merge 後のノードの並び順と、別々の宣言が衝突したときにどちらが残るかは変わりうる。衝突があるかどうかは変わらない。衝突が無ければ、どの順序でもノードは同じで、診断のコードと対象の id も同じである（同じ診断が出る回数は変わりうる）。例外は次の 2 つである:
 
-- S3 で「まだ対象外」とした形（#4044）
 - 素の id の import。ノードは、その行を読んだ時点で `system` に置き場所があればそこに入る（#4047）
 - 1 つのブロックの背後に複数の宣言があり、上の規則がどれのものかを決めていないときの `label`・ほかのプロパティ・タグ・facet・境界と、それらについての診断（`system-property-conflict`、`contains-target-not-found` など）（#3720、#3809、#4070）
 

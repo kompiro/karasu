@@ -1,0 +1,14 @@
+---
+"@karasu-tools/core": patch
+"karasu": patch
+"karasu-vscode": patch
+"karasu-skills": patch
+---
+
+An import that names a node whose id another declaration already has is now reported, as an import of the whole file always was (#4044). Such a model used to draw without a word, with one of the two missing or with both side by side. It is now an error, and the diagram does not draw until one of them is renamed or no longer imported:
+
+- `import { S.Api }` or `import { Api }` where `system S` has another `Api` with content: `duplicate-node-in-system`. The second one used to be left out. Below a `system`'s own children, such as `import { S.Api.Order }`, it is `duplicate-node-id-parent`.
+- Two kinds at one id, such as `client Api` and `service Api` in one `system`: the same errors. The two used to be drawn side by side, and `import { S.Api.Order }` used to put `Order` into the `client`.
+- `import { Api }` of a top-level `service` where the only `system` for it has an `Api` with content of its own: `duplicate-node-in-system`. The definition used to replace that content. To let an import fill the service, declare it without content (`service Api {}`).
+
+In a migration, where `system New` declares `service Api {}` and `system Legacy` has an `Api` with content, `import { Api }` now fills the one in `New` and leaves `Legacy` as it is; it used to replace both. `import { S.DB }` of a `database` / `queue` / `storage` that another file declares too now merges the two, with an `infra-redeclared-across-files` info, where the second one used to be left out.

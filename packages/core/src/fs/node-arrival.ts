@@ -12,6 +12,8 @@ import { TopLevelIndex } from "./top-level-index.js";
  * import forms decide what arrives and where; the rule for meeting a node that
  * is already there is here, once:
  *
+ * - What is already there is found by its id alone. One of another kind is a
+ *   collision: siblings have unique ids, whatever their kind.
  * - A node a path import goes *through* is a place: it is entered, and only the
  *   node the path names is added under it.
  * - A node that arrives whole meets the body already there. No body: it is
@@ -63,9 +65,7 @@ export class NodeArrival {
       owner.systems.push(source);
       return;
     }
-    // Only the same object is skipped. A copy of `source` can lack a child of it:
-    // a definition can replace the body of a service (#4044), and the two collide.
-    if (held === source) return;
+    if (this.blocks.isCopyOf(held, source)) return;
     const target = this.blocks.writable(owner, owner.systems, held);
     this.mergeScopedBoundaries(target, source);
     this.reconciler.reconcileLabel(target, source);
@@ -117,7 +117,11 @@ export class NodeArrival {
       if (position !== undefined) index.add(position, root);
     }
     for (const ancestor of chain.slice(1, -1)) {
-      const there = parent.children.find((c) => c.id === ancestor.id);
+      const there = heldAt(parent, ancestor);
+      if (there && there.kind !== ancestor.kind) {
+        this.reportCollision(parent, ancestor);
+        return;
+      }
       parent = this.enter(owner, parent.children, there, ancestor);
     }
 
@@ -199,49 +203,43 @@ export class NodeArrival {
   }
 
   /**
-   * Puts a top-level `definition` into every system that declares the service
-   * without content or has an edge from or to it (ADR-412). Where none does, into those
-   * where only parts of one arrived: a system that merely collected some is not
-   * asking for the rest. One with content of its own has it replaced either way
-   * (#4044). `false` when no system has any of them.
+   * Puts a top-level `definition` into every system that asks for it: one that
+   * declares the service without content, or has an edge from or to it and no
+   * definition of its own (ADR-412). Where none does, into those where only parts
+   * of one arrived: a system that merely collected some is not asking for the
+   * rest. A system with another definition is left as it is (ADR-927), unless
+   * there is nowhere else to go: that is a collision, and one is enough. Without
+   * content, `definition` collides with none of those and reaches them all.
+   * `false` when no system has anything at that id.
    */
   landDefinition(owner: KrsFile, definition: KrsNode): boolean {
-    const { id } = definition;
+    const body = this.blocks.bodyOf(definition);
     const asking: SystemNode[] = [];
     const places: SystemNode[] = [];
-    const defined: SystemNode[] = [];
+    const same: SystemNode[] = [];
+    const taken: SystemNode[] = [];
+    const otherKind: SystemNode[] = [];
     for (const system of owner.systems) {
-      const service = findService(system, id);
-      if (
-        (service && this.blocks.namingOf(service)?.inSystem) ||
-        system.edges.some((e) => touchesChild(e, system, id))
-      ) {
-        asking.push(system);
-      } else if (service) {
-        (this.blocks.bodyOf(service) ? defined : places).push(system);
+      const held = heldAt(system, definition);
+      const pointed = () => system.edges.some((e) => touchesChild(e, system, definition.id));
+      if (held?.kind !== "service") {
+        if (pointed()) (held ? otherKind : asking).push(system);
+        continue;
       }
+      const there = this.blocks.bodyOf(held);
+      if (this.blocks.namingOf(held)?.inSystem) asking.push(system);
+      else if (there) (there === body ? same : taken).push(system);
+      else (pointed() ? asking : places).push(system);
     }
-    const homes = [...(asking.length > 0 ? asking : places), ...defined];
+    const homes = [...(asking.length > 0 ? asking : places), ...same];
+    if (homes.length === 0) {
+      homes.push(...(body ? taken.slice(0, 1) : taken));
+      if (homes.length === 0) homes.push(...otherKind.slice(0, 1));
+    }
     for (const held of homes) {
-      const system = this.blocks.writable(owner, owner.systems, held);
-      const service = findService(system, id);
-      if (!service) system.children.push(definition);
-      else if (!this.fold(owner, system.children, service, definition)) {
-        this.replaceBody(owner, system.children, service, definition);
-      }
+      this.landNamedChild(owner, this.blocks.writable(owner, owner.systems, held), definition);
     }
     return homes.length > 0;
-  }
-
-  /**
-   * A definition takes the place of another body, and of what a path import added
-   * to it, without a word (#4044). Tags and annotations stay where there are any.
-   */
-  private replaceBody(owner: KrsFile, list: KrsNode[], held: KrsNode, definition: KrsNode): void {
-    const completed = this.blocks.replaceBody(owner, list, held, definition);
-    this.mergeNaming(completed, held, definition);
-    if (held.tags.length > 0) completed.tags = held.tags;
-    if (held.annotations.length > 0) takeAnnotations(completed, held);
   }
 
   /** {@link BlockOwnership.declarationKey}, for the checks of the merged model. */
@@ -320,29 +318,18 @@ export class NodeArrival {
     }
   }
 
-  /**
-   * Puts a node an import names under `parent`, which is writable. Another
-   * declaration of it is left out without a word, and one of another kind is put
-   * beside it (both #4044); two versions of one service are reported.
-   */
+  /** Puts a node an import names under `parent`, which is writable. */
   private landNamedChild(owner: KrsFile, parent: KrsNode, node: KrsNode): void {
-    if (parent.children.includes(node)) return;
     const body = this.blocks.bodyOf(node);
     const held =
-      (body && parent.children.find((c) => this.blocks.bodyOf(c) === body)) ??
-      parent.children.find((c) => c.id === node.id && c.kind === node.kind);
-    if (!held) {
-      parent.children.push(node);
-      return;
-    }
-    if (isInfra(node) && !this.blocks.shareDeclaration(held, node)) return;
-    if (this.fold(owner, parent.children, held, node)) return;
-    if (this.blocks.sameLineage(held, node)) this.reportCollision(parent, node);
+      (body && parent.children.find((c) => this.blocks.bodyOf(c) === body)) ?? heldAt(parent, node);
+    if (!held) parent.children.push(node);
+    else if (!this.fold(owner, parent.children, held, node)) this.reportCollision(parent, node);
   }
 
   /**
-   * The block a path import goes through, writable: `held`, the one `list`
-   * already has at that id, or a new place. An infra block is a declaration
+   * The block a path import goes through, writable: `held`, the one of its kind
+   * `list` already has at that id, or a new place. An infra block is a declaration
    * rather than a place (S4.5, #3967): it brings its facets, and meeting another
    * declaration's block is a redeclaration. The declaration's other children and
    * its edges, which the path does not name, stay out; its boundaries come with
@@ -370,8 +357,6 @@ export class NodeArrival {
       return place;
     }
     const target = this.blocks.writable(owner, list, held);
-    // Entered whatever its kind is (#4044), but it does not become `source`'s.
-    if (target.kind !== source.kind) return target;
     if (isInfra(source)) {
       if (!this.blocks.shareDeclaration(target, source)) this.reportInfraReopen(source);
       unionFacets(target, source);
@@ -508,8 +493,14 @@ export class NodeArrival {
   }
 }
 
-function findService(system: SystemNode, id: string): KrsNode | undefined {
-  return system.children.find((c) => c.id === id && c.kind === "service");
+/**
+ * The child of `parent` at the id of `node`, whatever its kind. Two of them are
+ * only where one file declares both, an error its parser reports; then the one of
+ * `node`'s kind.
+ */
+function heldAt(parent: KrsNode, node: Pick<KrsNode, "id" | "kind">): KrsNode | undefined {
+  const sameId = parent.children.filter((c) => c.id === node.id);
+  return sameId.find((c) => c.kind === node.kind) ?? sameId[0];
 }
 
 /**

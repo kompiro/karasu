@@ -11,8 +11,6 @@ import type { KrsFile, KrsNode } from "../types/ast.js";
 export interface Naming {
   /** The declaration itself, or the block the record was made for: only its own may be added to. */
   of: KrsNode;
-  /** The first of them. */
-  readonly first: KrsNode;
   /** Those of the records put together here that have facets. Absent on a declaration's own. */
   readonly from?: Set<Naming>;
   /** Whether one of them is written in a `system`, which so declares the service itself. */
@@ -61,10 +59,6 @@ export class BlockOwnership {
   private standings = new WeakMap<KrsNode, ReadonlySet<KrsNode>>();
   private ownStandings = new WeakMap<KrsNode, Set<KrsNode>>();
   private namings = new WeakMap<KrsNode, Naming>();
-  /** Declarations without content that met at one node, each linked towards the same one. */
-  private metWith = new WeakMap<KrsNode, KrsNode>();
-  /** A service whose body a definition replaced (#4044): the body it had first. */
-  private replaced = new WeakMap<KrsNode, KrsNode>();
   /** What each place for a service was made from, whose facets it shows. */
   private placeFor = new WeakMap<KrsNode, KrsNode>();
   /** The blocks already merged into each block, so one arriving again costs nothing. */
@@ -112,7 +106,6 @@ export class BlockOwnership {
     if (known || this.bodies.has(node) || !isBodiless(node)) return known;
     const naming: Naming = {
       of: node,
-      first: node,
       inSystem: this.writtenInSystem.has(node),
       tags: node.tags.length > 0,
       annotations: node.annotations.length > 0,
@@ -182,32 +175,10 @@ export class BlockOwnership {
     this.bodies.set(filled, this.bodyOf(incoming) ?? null);
     this.replace(owner, list, held, filled, at);
     this.onCopy(filled, incoming);
-    const replaced = this.replaced.get(incoming);
-    if (replaced && !this.replaced.has(filled)) this.replaced.set(filled, replaced);
     const reported = this.collisions.get(held);
     if (reported && this.ownerOf.get(held) === owner) this.collisions.set(filled, reported);
     if (held.children.length > 0) this.writable(owner, list, filled).children = [...held.children];
     return filled;
-  }
-
-  /**
-   * `held`, a service in a system with a body of its own, with the one of
-   * `definition` in its place (#4044). The body it had first is kept: two
-   * versions of one service are told apart by it.
-   *
-   * Nothing links to the block this replaces: one import statement can name a
-   * service any number of times, and a chain would keep every one of them.
-   */
-  replaceBody(owner: KrsFile, list: KrsNode[], held: KrsNode, definition: KrsNode): KrsNode {
-    const completed = { ...definition };
-    this.bodies.set(completed, this.bodyOf(definition) ?? null);
-    this.takePosition(owner, list, held, completed);
-    this.copyOf.set(completed, definition);
-    this.inheritStanding(completed, definition);
-    const first = this.replaced.get(held) ?? this.bodyOf(held);
-    if (first) this.replaced.set(completed, first);
-    this.onCopy(completed, definition);
-    return completed;
   }
 
   /** `by`, a copy made for it, takes the position of `block` and what is recorded of it. */
@@ -221,8 +192,6 @@ export class BlockOwnership {
     this.takePosition(owner, list, block, by, at);
     this.copyOf.set(by, block);
     this.inheritStanding(by, block);
-    const replaced = this.replaced.get(block);
-    if (replaced) this.replaced.set(by, replaced);
     const placeFor = this.placeFor.get(block);
     if (placeFor) this.placeFor.set(by, placeFor);
   }
@@ -258,7 +227,7 @@ export class BlockOwnership {
   addNaming(block: KrsNode, other: Naming): void {
     const known = this.namings.get(block);
     if (known === undefined) this.namings.set(block, other);
-    if (known === undefined || !this.meet(known, other)) return;
+    if (known === undefined || !addsTo(known, other)) return;
     let own = known;
     if (known.of !== block || !known.from) {
       own = {
@@ -284,28 +253,7 @@ export class BlockOwnership {
   saysNothingNew(held: KrsNode, incoming: KrsNode): boolean {
     if (incoming.children.length > 0 || this.bodyOf(incoming)) return false;
     const [mine, theirs] = [this.namingOf(held), this.namingOf(incoming)];
-    return mine !== undefined && theirs !== undefined && !this.meet(mine, theirs);
-  }
-
-  /**
-   * Both arrived at one node, so they declare one service: whichever of them came
-   * first, {@link sameLineage} finds it. Whether `other` adds anything to `known`.
-   */
-  private meet(known: Naming, other: Naming): boolean {
-    const [a, b] = [this.lineageOf(known), this.lineageOf(other)];
-    if (a !== b) this.metWith.set(b, a);
-    return addsTo(known, other);
-  }
-
-  private lineageOf(naming: Naming): KrsNode {
-    let node = naming.first;
-    for (let next = this.metWith.get(node); next; next = this.metWith.get(node)) {
-      // Halves the way for the next one that asks: very many can be linked.
-      const after = this.metWith.get(next);
-      if (after) this.metWith.set(node, after);
-      node = after ?? next;
-    }
-    return node;
+    return mine !== undefined && theirs !== undefined && !addsTo(mine, theirs);
   }
 
   /**
@@ -404,8 +352,6 @@ export class BlockOwnership {
    * The same for two blocks that are one declaration a merge put at two places,
    * each with a copy of its own. Two systems that each declare the service
    * themselves are two declarations, also where one definition completes both.
-   * So are two whose content a second definition replaced: the warning is the only
-   * sign of that until #4044.
    *
    * Nothing here may depend on what arrived first: the order of two imports does
    * not decide whether there is a warning.
@@ -414,7 +360,7 @@ export class BlockOwnership {
    */
   declarationKey(node: KrsNode): unknown {
     const [body, naming] = [this.bodyOf(node), this.namingOf(node)];
-    if (naming?.inSystem || this.replaced.has(node) || (!body && !naming)) return node;
+    if (naming?.inSystem || (!body && !naming)) return node;
     return body ? this.numberOf(body) : this.standingKey(this.standings.get(node));
   }
 
@@ -436,43 +382,26 @@ export class BlockOwnership {
   }
 
   /**
-   * Whether the two, which collide, are versions of one service: two files each
-   * gave a definition to one declaration without content, or put one over the
-   * same body.
-   */
-  sameLineage(held: KrsNode, incoming: KrsNode): boolean {
-    const body = (node: KrsNode) => this.replaced.get(node) ?? this.bodyOf(node);
-    if (body(held) === body(incoming)) return true;
-    const [mine, theirs] = [this.namingOf(held), this.namingOf(incoming)];
-    return !!mine && !!theirs && this.lineageOf(mine) === this.lineageOf(theirs);
-  }
-
-  /**
    * Finds the position, among the children `parent` has now, of the child that a
-   * given node arrives as: the same declaration first, then the first child with
-   * its id. Ids are unique among siblings whatever their kind, so the id alone
-   * decides unless a file already broke that rule.
+   * given node arrives as: the same declaration first, then the one with its id.
+   * Siblings have unique ids whatever their kind, so the id alone decides, unless
+   * one file declares two kinds at it. Its parser reports that, and here each
+   * meets the one of its own kind.
    */
   childFinder(parent: KrsNode): (child: KrsNode) => number | undefined {
     const byBody = new Map<KrsNode, number>();
+    const byKind = new Map<string, number>();
     const byId = new Map<string, number>();
-    const services = new Map<string, number>();
+    const kindAndId = (child: KrsNode) => `${child.kind} ${child.id}`;
     parent.children.forEach((child, i) => {
       const body = this.bodyOf(child);
       if (body && !byBody.has(body)) byBody.set(body, i);
+      if (!byKind.has(kindAndId(child))) byKind.set(kindAndId(child), i);
       if (!byId.has(child.id)) byId.set(child.id, i);
-      if (child.kind === "service" && !services.has(child.id)) services.set(child.id, i);
     });
     return (child) => {
       const body = this.bodyOf(child);
-      const found = (body && byBody.get(body)) ?? byId.get(child.id);
-      // A named import can put two kinds at one id (#4044). A service without
-      // content has no body to be found by, but can be the one already there.
-      const service = child.kind === "service" ? services.get(child.id) : undefined;
-      if (found === undefined || service === undefined) return found;
-      if (parent.children[found].kind === "service") return found;
-      const held = parent.children[service];
-      return this.includes(held, child) || this.isCopyOf(child, held) ? service : found;
+      return (body && byBody.get(body)) ?? byKind.get(kindAndId(child)) ?? byId.get(child.id);
     };
   }
 

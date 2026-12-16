@@ -18,9 +18,8 @@ import { topLevelHomes } from "./merge-identity";
 // is, whoever imports it later (TPL-3847). A merge that writes into it breaks
 // `leaked`.
 //
-// `KNOWN_GAPS` lists the pairs that break one of them, with the Issue that
-// covers it. A pair listed there has to still break it, so the entry goes when
-// the fix lands.
+// `BY_DESIGN` lists the pairs that break one of them on purpose. A pair listed
+// there has to still break it.
 //
 // Not compared: which declaration's `label`, tags, facets and boundaries win
 // (#3720, #3809, #4070), and a bare-id import whose system is missing or arrives
@@ -343,6 +342,15 @@ const ENTRIES: Record<string, { own: string; alone?: string; forms: string[] }> 
     own: `\nservice Top {\n  domain Own {}\n}\n`,
     forms: ["*", "Top", "Top.Pay", "Top.Bill"],
   },
+  // Another kind at the id: nothing may go into it, or beside it.
+  "has a client Api": {
+    own: `\nsystem S {\n  client Api {}\n}\n`,
+    forms: ["*", "S", "Api", "S.Api", "S.Api.Order.Place"],
+  },
+  "points at its client Top": {
+    own: `\nsystem S {\n  client Top {}\n  client Web {}\n  Web -> Top\n}\n`,
+    forms: ["Top"],
+  },
 };
 /** `a`'s paths and what `b` calls the part only it has. */
 const IN_B: Record<string, string> = {
@@ -478,137 +486,19 @@ function checkRow({ files, own = OWN, alone = OWN, statements }: Row): Promise<B
 }
 
 /**
- * The pairs that still break: each form on the left with each on the right,
- * where the right one is read from the file named `second`.
+ * Sharing only a declaration without content does not make two top-level nodes
+ * the same (#4048), so it is drawn once with each definition.
  */
-const KNOWN_GAPS: {
-  issue: string;
-  broken: Broken[];
-  second: string;
-  pairs: [string[], string[]][];
-}[] = [
-  {
-    issue: "#4044",
-    broken: ["lost", "order"],
-    second: "b",
-    pairs: [
-      [
-        ["a:*", "a:S"],
-        ["Api", "S.Api", "S.Api.Order", "DB", "S.DB"],
-      ],
-      [
-        ["a:Api", "a:S.Api", "a:S.Api.Order"],
-        ["*", "S", "Api", "S.Api", "S.Api.Order"],
-      ],
-      [
-        ["a:DB", "a:S.DB"],
-        ["*", "S", "DB", "S.DB", "S.DB.users", "S.DB.carts"],
-      ],
-      [
-        ["a:S.DB.users", "a:S.DB.items"],
-        ["DB", "S.DB"],
-      ],
-    ],
-  },
-  {
-    issue: "#4044",
-    broken: ["order"],
-    second: "kind",
-    pairs: [
-      [
-        ["a:*", "a:S"],
-        ["Api", "S.Api"],
-      ],
-      [
-        ["a:Api", "a:S.Api"],
-        ["*", "S"],
-      ],
-    ],
-  },
-  {
-    issue: "#4044",
-    broken: ["lost", "order"],
-    second: "kind",
-    pairs: [
-      [
-        ["a:S.Api.Order", "a:S.Api.Order.Place", "a:S.Api.Catalog"],
-        ["*", "S", "Api", "S.Api"],
-      ],
-    ],
-  },
-  // Not a gap to close: sharing only a declaration without content does not make
-  // two top-level nodes the same, so it is drawn once with each definition.
-  {
-    issue: "#4048",
-    broken: ["doubled"],
-    second: "empty",
-    pairs: [[["(empty:* with a:Top.Bill)"], ["* with b:Top.Tax"]]],
-  },
-  {
-    issue: "#4044",
-    broken: ["lost", "order"],
-    second: "b",
-    pairs: [[["names Top in S: a:Top"], ["Top"]]],
-  },
-  // The first of two definitions fills the service the entry names.
-  {
-    issue: "#4044",
-    broken: ["lost", "order"],
-    second: "b",
-    pairs: [
-      [
-        ["names Api in S: a:*", "names Api in S: a:S"],
-        ["Api", "S.Api"],
-      ],
-      [
-        ["names Api in S: a:Api", "names Api in S: a:S.Api"],
-        ["*", "S", "Api", "S.Api"],
-      ],
-    ],
-  },
-  {
-    issue: "#4044",
-    broken: ["lost"],
-    second: "b",
-    pairs: [[["names Api in S: def:Api"], ["S.Api"]]],
-  },
-  // A named import of a service the entry has another declaration of.
-  {
-    issue: "#4044",
-    broken: ["lost"],
-    second: "a",
-    pairs: [
-      [["has its own Api: a:S.Api"], ["S.Api", "S.Api.Order.Place"]],
-      [["has its own Api: a:S.Api.Order.Place"], ["S.Api"]],
-    ],
-  },
-  {
-    issue: "#4044",
-    broken: ["lost"],
-    second: "b",
-    pairs: [
-      [["has its own Api: a:S.Api"], ["S.Api", "S.Api.Order.Refund"]],
-      [["has its own Api: a:S.Api.Order.Place"], ["S.Api"]],
-    ],
-  },
-];
-
-const GAP_BY_ROW = new Map<string, { issue: string; broken: Broken[] }>(
-  KNOWN_GAPS.flatMap(({ issue, broken, second, pairs }) =>
-    pairs.flatMap(([ones, twos]) =>
-      ones.flatMap((one) =>
-        twos.map((two) => [`${one} + ${second}:${two}`, { issue, broken }] as const),
-      ),
-    ),
-  ),
-);
+const BY_DESIGN = new Map<string, Broken[]>([
+  ["(empty:* with a:Top.Bill) + empty:* with b:Top.Tax", ["doubled"]],
+]);
 
 describe("every pair of import forms, in both orders (TPL-4048)", () => {
   const all = rows();
 
-  it("every KNOWN_GAPS entry names a row", () => {
+  it("every BY_DESIGN entry names a row", () => {
     const names = new Set(all.map((r) => r.name));
-    expect([...GAP_BY_ROW.keys()].filter((name) => !names.has(name))).toEqual([]);
+    expect([...BY_DESIGN.keys()].filter((name) => !names.has(name))).toEqual([]);
   });
 
   // Each form has to bring something, or its rows compare nothing.
@@ -621,16 +511,9 @@ describe("every pair of import forms, in both orders (TPL-4048)", () => {
     expect(diagnostics.filter((d) => d.startsWith("import-"))).toEqual([]);
   });
 
-  it.each(all.filter((r) => !GAP_BY_ROW.has(r.name)))("$name", async (row) => {
-    expect(await checkRow(row)).toEqual([]);
+  it.each(all)("$name", async (row) => {
+    expect(await checkRow(row)).toEqual(BY_DESIGN.get(row.name) ?? []);
   });
-
-  it.each(all.filter((r) => GAP_BY_ROW.has(r.name)))(
-    "$name still breaks (known gap, remove from KNOWN_GAPS when fixed)",
-    async (row) => {
-      expect(await checkRow(row)).toEqual(GAP_BY_ROW.get(row.name)?.broken);
-    },
-  );
 });
 
 // ─── Three imports, in every order ───────────────────────────────────────────
@@ -658,19 +541,28 @@ const ALL_ORDERS = [
 /**
  * Two declaring files, two barrels that each import parts of them, and three
  * import statements for the entry. The declaring files share the ids of the
- * blocks and name their own parts apart, so a path only ever names something
- * one file declares: naming what another file declares too is #4044. `empty.krs`
- * declares the services without content, which collides with nothing. With
- * `topInSystem` the system has a service `Top` as well, which completing it with
- * the top-level one replaces (#4044).
+ * blocks and name their own parts apart, so a path names something only one file
+ * declares. `empty.krs` declares the services without content, which collides
+ * with nothing. With `topInSystem` the system has a service `Top` as well. With
+ * `shared` both files use some ids for parts of their own, at times on another
+ * kind, and the blocks they both declare are named too.
  */
-function generate(next: () => number, topInSystem = false): { files: Files; statements: string[] } {
+function generate(
+  next: () => number,
+  { topInSystem = false, shared = false } = {},
+): { files: Files; statements: string[] } {
   const chance = (p: number) => next() < p;
   const pick = <T>(items: readonly T[]): T => items[Math.floor(next() * items.length)];
   const files: Files = {};
   const paths: { file: string; path: string }[] = [];
-  for (const n of [0, 1]) {
-    const file = `f${n}`;
+  for (const own of [0, 1]) {
+    const file = `f${own}`;
+    const n = shared && chance(0.5) ? "" : own;
+    const other = shared && own === 1 && chance(0.5);
+    const [web, usecase] = other ? ["client", "entity"] : ["service", "usecase"];
+    if (shared) {
+      for (const path of ["Api", "S.Api", "S.Api.Order", "DB", "S.DB"]) paths.push({ file, path });
+    }
     const part = (path: string, source: string) => {
       paths.push({ file, path });
       return source;
@@ -684,9 +576,9 @@ function generate(next: () => number, topInSystem = false): { files: Files; stat
           `service Api {\n${part(`S.Api.A${n}`, `domain A${n} {}\n`)}${some([
             () => part(`S.Api.B${n}`, `domain B${n} {}\n`),
             () =>
-              `domain Order {\n${part(`S.Api.Order.U${n}`, `usecase U${n} {}\n`)}${part(`S.Api.Order.V${n}`, `usecase V${n} {}\n`)}}\n`,
+              `domain Order {\n${part(`S.Api.Order.U${n}`, `${usecase} U${n} {}\n`)}${part(`S.Api.Order.V${n}`, `usecase V${n} {}\n`)}}\n`,
           ])}}\n`,
-        () => part(`S.Web${n}`, `service Web${n} {\ndomain W${n} {}\n}\n`),
+        () => part(`S.Web${n}`, `${web} Web${n} {${other ? "" : `\ndomain W${n} {}\n`}}\n`),
         () =>
           `database DB {\n${part(`S.DB.t${n}`, `table t${n} {}\n`)}${part(`S.DB.u${n}`, `table u${n} {}\n`)}}\n`,
       ]),
@@ -717,16 +609,27 @@ function generate(next: () => number, topInSystem = false): { files: Files; stat
 }
 
 describe("three imports in every order, generated (TPL-4048)", () => {
+  const NAMES = `\nsystem S {\n  service Api {}\n}\nservice Top {}\n`;
+
   it.each([
-    ["an entry of its own", OWN],
-    ["an entry that names the services", `\nsystem S {\n  service Api {}\n}\nservice Top {}\n`],
-  ])("nothing is lost, doubled, or decided by the order, %s", async (_name, own) => {
-    const next = random(4048);
-    const models = Array.from({ length: 500 }, () => generate(next));
+    ["an entry of its own", OWN, {}],
+    ["an entry that names the services", NAMES, {}],
+    ["an entry of its own, ids both files use", OWN, { shared: true }],
+    ["an entry that names the services, ids both files use", NAMES, { shared: true }],
+    [
+      "two systems that name a service, ids both files use",
+      ENTRIES["names Top in S"].own,
+      { shared: true, topInSystem: true },
+    ],
+  ])("nothing is lost, doubled, or decided by the order, %s", async (_name, own, options) => {
+    const next = random("shared" in options ? 4044 : 4048);
+    const models = Array.from({ length: 500 }, () => generate(next, options));
+    // The two systems decide where `Top` goes, so there it is tried with them.
+    const alone = "topInSystem" in options ? own : OWN;
     const failures: unknown[] = [];
     let colliding = 0;
     for (const { files, statements } of models) {
-      const broken = await check(files, own, statements, ALL_ORDERS, OWN);
+      const broken = await check(files, own, statements, ALL_ORDERS, alone);
       if (broken.length > 0) failures.push({ broken, files, statements });
       const { collides } = await resolve({ ...files, "index.krs": statements.join("\n") + own });
       if (collides) colliding++;
@@ -741,7 +644,7 @@ describe("three imports in every order, generated (TPL-4048)", () => {
     const next = random(3847);
     const leaks: unknown[] = [];
     for (let i = 0; i < 1000; i++) {
-      const { files, statements } = generate(next, true);
+      const { files, statements } = generate(next, { topInSystem: true });
       const { leaked } = await resolve({
         ...files,
         "index.krs": statements.join("\n") + ENTRIES["names Top in S"].own,
