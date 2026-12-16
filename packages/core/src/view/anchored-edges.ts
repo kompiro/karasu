@@ -25,12 +25,22 @@ export function drawnEdgeKey(edge: KrsEdge): string {
  * rejects a mismatch with `edge-source-mismatch` but keeps the declaration for
  * recovery, so the render side has to ask the same question again (#2501).
  *
- * Kept as one definition because the answer feeds three separate paths — the
- * peer canvas, the system-scope machinery, and the entity view — and a rule
- * spelled three times is a rule that drifts.
+ * Kept as one definition because the answer feeds every path outside the block:
+ * the peer canvas, the system-scope machinery, the entity view, the arrows and
+ * ghosts derived from a domain's edges, and the team dependencies. A rule
+ * spelled once per path is a rule that drifts.
  */
 export function isAnchoredAt(child: KrsNode, edge: KrsEdge): boolean {
   return edge.from === nodeId(child);
+}
+
+/**
+ * The edges of `block` that start at it. What another view derives from a
+ * `domain`'s edges (an arrow between two services, a ghost domain) starts from
+ * these: the rest would claim a dependency of a block that declares none (#4142).
+ */
+export function anchoredEdgesOf(block: KrsNode): KrsEdge[] {
+  return block.edges.filter((edge) => isAnchoredAt(block, edge));
 }
 
 /**
@@ -41,6 +51,11 @@ export function isAnchoredAt(child: KrsNode, edge: KrsEdge): boolean {
  */
 const ORIGIN_SCOPED_KINDS: ReadonlySet<KrsNode["kind"]> = new Set(["service", "domain", "entity"]);
 
+/** Did the parser reject this edge of `block` for its source (`edge-source-mismatch`)? */
+export function isSourceRejected(block: KrsNode, edge: KrsEdge): boolean {
+  return ORIGIN_SCOPED_KINDS.has(block.kind) && !isAnchoredAt(block, edge);
+}
+
 /**
  * May the parent canvas lift this edge off `child`? Anchored edges always may.
  * An edge in a block with **no** origin-scope rule may too, exactly as written:
@@ -50,7 +65,7 @@ const ORIGIN_SCOPED_KINDS: ReadonlySet<KrsNode["kind"]> = new Set(["service", "d
  * than making it newly renderable or newly invisible.
  */
 function isLiftableToPeerCanvas(child: KrsNode, edge: KrsEdge): boolean {
-  return !ORIGIN_SCOPED_KINDS.has(child.kind) || isAnchoredAt(child, edge);
+  return !isSourceRejected(child, edge);
 }
 
 /**
@@ -184,9 +199,7 @@ export function collectAnchoredPeerEdges(
  * between extraction and layout.
  */
 export function withChildAnchoredEdges(system: KrsNode): KrsEdge[] {
-  const anchored = system.children.flatMap((child) =>
-    child.edges.filter((e) => isAnchoredAt(child, e)),
-  );
+  const anchored = system.children.flatMap(anchoredEdgesOf);
   return anchored.length > 0 ? [...system.edges, ...anchored] : system.edges;
 }
 

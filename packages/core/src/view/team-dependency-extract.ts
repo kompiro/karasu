@@ -39,6 +39,7 @@ import {
   type EdgeEndpointIndex,
 } from "../resolver/edge-endpoint.js";
 import { childEnd, targetReadings } from "../resolver/edge-target.js";
+import { isSourceRejected } from "./anchored-edges.js";
 
 /**
  * How two teams stand to each other in the org tree.
@@ -379,6 +380,8 @@ export function extractTeamDependencies(file: KrsFile): TeamDependencyReport {
     if (container.kind === "entity") continue;
 
     for (const edge of container.edges) {
+      // A rejected edge is no dependency on any view outside its block (#4142).
+      if (isSourceRejected(container, edge)) continue;
       const fromMatches = endpointNodes(endpointIndex, container, edgeEndpointRef(edge.from));
       // An edge between two children of this block ends on that sibling. Any other
       // is read here and not from `edge.target`: an id that names several nodes
