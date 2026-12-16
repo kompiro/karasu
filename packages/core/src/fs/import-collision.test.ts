@@ -402,7 +402,7 @@ describe("where a top-level definition goes (#4044, ADR-412, ADR-927)", () => {
     expect(reports.map(([code]) => code)).toEqual(["node-id-multiple-locations"]);
   });
 
-  it("it goes to the service where a system declares two kinds at the id", async () => {
+  it("goes to the service where a system declares two kinds at the id", async () => {
     const { systems, reports } = await project({
       ...files,
       "index.krs": `${api}system S {\n  client Api {}\n  service Api {}\n}\n`,
