@@ -2114,13 +2114,13 @@ importer が吸収するもの:
     3. `system` の中に中身つきで書かれた `A` を持つ `system`。そこで衝突になる。届いた `A` に中身が無ければ衝突せず、該当する `system` のすべてに入る
     4. 別の kind の `A` を端点とするエッジを持つ `system`。そこで衝突になる
 
-    だから移行のモデルでは、`New.A` だけを埋めて `Legacy.A` を残せる。ただし、どのファイルも `Legacy.A` を中身無しで宣言していないときに限る。`@deprecated` のようなアノテーションは、中身のある `Legacy.A` のほうに書く。1 つの定義が複数の `system` で衝突しても、報告は 1 件である。どれにも当てはまらなければ、トップレベルに置かれる。どのエッジの端点でもない別の kind の `A` があるときも同じである。ファイル全体の import（`import "a.krs"`）では、どの `system` にも入らない。トップレベルに残って `system` の `A` と並び、`node-id-multiple-locations` が 2 つを報告する。ただし、`system` が自分では `A` を宣言せず、同じ定義を持っているときと、`system` の `A` が `database` / `queue` / `storage` のときは報告しない
+    だから移行のモデルでは、`New.A` だけを埋めて `Legacy.A` を残せる。ただし、どのファイルも `Legacy.A` を中身無しで宣言していないときに限る。`@deprecated` のようなアノテーションは、中身のある `Legacy.A` のほうに書く。1 つの定義が複数の `system` で衝突しても、報告は 1 件である。どれにも当てはまらなければ、トップレベルに置かれる。どのエッジの端点でもない別の kind の `A` があるときも同じである。ファイル全体の import（`import "a.krs"`）では、どの `system` にも入らない。トップレベルに残って `system` の `A` と並び、`node-id-multiple-locations` が 2 つを報告する。ただし、`system` が自分では `A` を宣言せず、同じ定義を持っているときと、`system` の `A` が `user` / `database` / `queue` / `storage` のときは報告しない
   - 両者の子も、どの深さでも同じ規則で合わせる。system の直下より深い所の衝突は、衝突した子に `duplicate-node-id-parent` エラーが出る。その兄弟は合わさる
 - **edges**: union。完全に同一な edge（`from` / `to` / kind / label すべて一致）のみ dedup、それ以外は両方残る。`to` は edge が指すノードで比べるので、あるファイルの `A -> B` と別のファイルの `A -> S.B` は同一である。
 
 これが 1 つの大きな `system` を複数ファイルに分割する canonical な方法。App / CLI で「今開いているファイル」が自然と top-level system メタデータの source of truth になる。
 
-素の id で名指した定義の行き先の例。`orders.krs` は、トップレベルに `domain Checkout` を持つ `service Orders` を宣言している。エッジが `Shop.Orders` を通るので `Shop` に入り、`Legacy` は自分のものを保つ:
+素の id で名指した定義の行き先の例。`orders.krs` は、トップレベルに `domain Checkout` を持つ `service Orders` を宣言している。エッジが `Shop.Orders` を通るので `Shop` に入り、`Legacy` は自分のものを保つ（2 つあることは `node-id-multiple-locations` が警告する）:
 
 ```krs
 import { Orders } from "./orders.krs"
@@ -2240,7 +2240,7 @@ system Blog {
 > - [TPL-907](../test-perspectives/TPL-907-cross-reference-validation.md) — 物理の `resource` / `table` dot 記法を含め、すべての cross-reference 形式に resolver 側の検証と unresolved warning がある（S6）
 > - [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md) — 同名 `database` / `queue` / `storage` の再宣言は union merge、info 診断（S4.5）
 > - [TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — `system` と infra block の再オープンや、import したノードへの path import が変えるのは import した側だけで、同じファイルのほかの import の中身は変えない（S2 / S5）
-> - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — どの import の形と順序でも、ノードは診断なしに減らず、1 つの宣言が 2 つ描かれない。ただし、トップレベルの中身の無い `service` が 2 つの定義の背後にあるときを除く（S3 / S5 / S7、「パス構文」）
+> - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — どの import の形と順序でも、ノードは診断なしに減らず、1 つの宣言が同じ場所に 2 つ描かれない。ただし、トップレベルの中身の無い `service` が 2 つの定義の背後にあるときを除く（S3 / S5 / S7、「パス構文」）
 > - [TPL-4106](../test-perspectives/TPL-4106-per-place-value-not-on-shared-object.md) — import が複数の system に置いた定義のエッジは、最後の system だけでなく、どの system でも、1 つの system に置いたときと同じく描かれるか報告される（S2）
 
 ---

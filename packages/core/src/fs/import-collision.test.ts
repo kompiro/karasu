@@ -230,7 +230,7 @@ describe("another kind at the id (#4044)", () => {
     expect(systems).toEqual(["system S { client X, service X { domain D } }"]);
   });
 
-  // Both of these take well under a second, and took most of a minute when looking
+  // Both of these take about a second, and took most of a minute when looking
   // for a node read the children again each time. CI measures coverage, hence the room.
   it(
     "very many of them, named very many times, are merged in time",
@@ -246,14 +246,14 @@ describe("another kind at the id (#4044)", () => {
   );
 
   it("so are very many ids declared twice, through many files", { timeout: 15_000 }, async () => {
-    const ids = Array.from({ length: 3000 }, (_, i) => `  client X${i} {}\n  client X${i} {}`);
-    const through = Array.from({ length: 300 }, (_, i) => `b${i}.krs`);
+    const ids = Array.from({ length: 4000 }, (_, i) => `  client X${i} {}\n  client X${i} {}`);
+    const through = Array.from({ length: 400 }, (_, i) => `b${i}.krs`);
     const { systems } = await project({
       "index.krs": through.map((name) => `import "./${name}"\n`).join(""),
       "both.krs": `system S {\n${ids.join("\n")}\n}\n`,
       ...Object.fromEntries(through.map((name) => [name, `${both}system S {}\n`])),
     });
-    expect(systems[0].match(/client X/g)).toHaveLength(6000);
+    expect(systems[0].match(/client X/g)).toHaveLength(8000);
   });
 
   it("two kinds one file declares itself each meet their own", async () => {

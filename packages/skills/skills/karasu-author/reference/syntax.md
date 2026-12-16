@@ -2251,13 +2251,13 @@ When the same `system` id appears in more than one file (the importer's own file
     3. a `system` that has an `A` whose content was written inside a `system`: the two collide. An `A` without content collides with none, and goes into each
     4. a `system` that has an edge from or to an `A` of another kind: the two collide
 
-    So a migration can fill `New.A` and leave `Legacy.A` alone, as long as no file declares `Legacy.A` without content: an annotation such as `@deprecated` goes on the `Legacy.A` that has the content. A definition that collides in several `system`s is reported once. Where there is none of these, it stays at the top level, also beside an `A` of another kind that no edge points at. An import of the whole file (`import "a.krs"`) puts it into no `system`: it stays at the top level, beside the `A` of a `system`, and `node-id-multiple-locations` reports the two, unless the `system` does not declare `A` itself and has the same definition, or its `A` is a `database` / `queue` / `storage`.
+    So a migration can fill `New.A` and leave `Legacy.A` alone, as long as no file declares `Legacy.A` without content: an annotation such as `@deprecated` goes on the `Legacy.A` that has the content. A definition that collides in several `system`s is reported once. Where there is none of these, it stays at the top level, also beside an `A` of another kind that no edge points at. An import of the whole file (`import "a.krs"`) puts it into no `system`: it stays at the top level, beside the `A` of a `system`, and `node-id-multiple-locations` reports the two, unless the `system` does not declare `A` itself and has the same definition, or its `A` is a `user` / `database` / `queue` / `storage`.
   - The children of the two meet by the same rule, at every depth. Below the system's direct children a collision is a `duplicate-node-id-parent` error on the child that collides; its siblings are still merged.
 - **Edges**: union. Exact duplicates (same `from`, `to`, kind, label) are deduplicated; otherwise both are kept. `to` is the node the edge names, so `A -> B` in one file and `A -> S.B` in another are duplicates.
 
 This is the canonical way to split a large `system` into several files. The App / CLI's notion of "the current file" naturally becomes the source of truth for top-level system metadata.
 
-Where a top-level definition named by its id goes, in an example: `orders.krs` has a top-level `service Orders` with a `domain Checkout`. `Shop` gets it, because the edge goes through `Shop.Orders`, and `Legacy` keeps its own:
+Where a top-level definition named by its id goes, in an example: `orders.krs` has a top-level `service Orders` with a `domain Checkout`. `Shop` gets it, because the edge goes through `Shop.Orders`, and `Legacy` keeps its own (`node-id-multiple-locations` warns about the two):
 
 ```krs
 import { Orders } from "./orders.krs"
@@ -2377,7 +2377,7 @@ Swapping `import` lines can change the order of the merged nodes and, where two 
 > - [TPL-907](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-907-cross-reference-validation.md) — every cross-reference form, including the physical `resource` / `table` dot-notation, carries resolver-side validation and an unresolved warning (S6)
 > - [TPL-1385](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-1385-infra-redeclared-across-files.md) — same-id `database` / `queue` / `storage` reopens union-merge with an info diagnostic (S4.5)
 > - [TPL-3847](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — a reopened `system` or infra block, or a path import into an imported node, changes only the importing file, not what other imports of the same file see (S2 / S5)
-> - [TPL-4048](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — no import form or order drops a node without a diagnostic, or draws one declaration twice, except a top-level `service` without content that is behind two definitions (S3 / S5 / S7, § Path syntax)
+> - [TPL-4048](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — no import form or order drops a node without a diagnostic, or draws one declaration twice in one place, except a top-level `service` without content that is behind two definitions (S3 / S5 / S7, § Path syntax)
 > - [TPL-4106](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-4106-per-place-value-not-on-shared-object.md) — a definition that an import puts into several systems draws or reports each of its edges in every one of them, as it would in one system alone, not only in the last (S2)
 
 ---
