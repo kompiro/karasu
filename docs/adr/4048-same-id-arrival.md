@@ -31,7 +31,7 @@ assumptions:
 - **関連**:
   - 親 Issue [#4048](https://github.com/kompiro/karasu/issues/4048)、設計 PR [#4063](https://github.com/kompiro/karasu/pull/4063)（旧 `docs/design/same-id-arrival.md`。本 ADR に集約して削除）
   - 実装 PR: スライス A [#4072](https://github.com/kompiro/karasu/pull/4072)（[#3846](https://github.com/kompiro/karasu/issues/3846)・[#4030](https://github.com/kompiro/karasu/issues/4030)）、B [#4092](https://github.com/kompiro/karasu/pull/4092)（[#4045](https://github.com/kompiro/karasu/issues/4045)）、C [#4133](https://github.com/kompiro/karasu/pull/4133)（[#4044](https://github.com/kompiro/karasu/issues/4044)）
-  - [ADR-1381](1381-multi-file-import-semantics.md)（複数ファイルの merge。**accepted のまま、「別インスタンス + 同 id は `duplicate-node-in-system`」を、中身の無い `service` について改める**）
+  - [ADR-1381](1381-multi-file-import-semantics.md)（複数ファイルの merge。**accepted のまま、「別インスタンス + 同 id は `duplicate-node-in-system`」を、インスタンスではなく宣言の本体で判定する形に改める。場所と中身の無い `service` は衝突に数えない**）
   - [ADR-412](412-named-import-toplevel-service.md)（トップレベルの `service` の named import。**accepted のまま、中身のある `service` は置き換えず、`facets` は両方を残す形に改める**）
   - [ADR-2596](2596-node-path-index-merged-model.md)（`node-id-multiple-locations` の判定。**accepted のまま、宣言の数え方を決定 6 で改める**）
   - [ADR-927](927-import-system-nested.md)（path 構文。移行のモデルの前提）
@@ -67,7 +67,7 @@ import の形を 2 つずつ両方の順序で組み合わせて測ると、Issu
    衝突では先にあったほうを残し、`system` の直下なら `duplicate-node-in-system`、それより深い所なら `duplicate-node-id-parent` の error を出す。error は、残らなかった宣言のファイルと行を指す。衝突した子だけを報告し、ほかの子は同じ規則で合わせる。`system` は S3、infra（`database` / `queue` / `storage`）は S4.5 の規則で合わせ、別の宣言でも衝突にしない。path の途中の infra は、場所ではなく宣言として扱う
 3. **中身の無い `service` は、どの import の形でも衝突に数えない。** どちらが先に届いても、中身のあるほうで埋まる。タグとアノテーション（引数も含む）は、中身の無い側に書かれていればそれが勝つ。`facets` は両方を合わせる。子・エッジ・境界・`label`・ほかのプロパティは定義のもので、path import が足した部分は残る
 4. **名指したトップレベルの `service` の定義は、次のうち最初に当てはまるところに入る。** どれにも当てはまらなければ、トップレベルに置く
-   1. それを求める `system` のすべて。中身の無い宣言を自分で書いた `system` と、その id を端点とするエッジを直下に持ち、`system` の中に書かれた中身も、別の kind のノードもその id に持たない `system` である
+   1. それを求める `system` のすべて。中身の無い宣言が、どのファイルでもよいのでその `system` の中に書かれている `system` と、その id を端点とするエッジを直下に持ち、`system` の中に書かれた中身も、別の kind のノードもその id に持たない `system` である
    2. path import がその `service` を（全体でも部分でも）置いた `system` のうち、中身が `system` の中に書かれたものでないもののすべて
    3. `system` の中に書かれた中身を持つ `system`。ここで衝突になる。届いた定義に中身が無ければ衝突しない
    4. 別の kind のノードがその id にあり、それを端点とするエッジを持つ `system`。ここで衝突になる
@@ -78,7 +78,7 @@ import の形を 2 つずつ両方の順序で組み合わせて測ると、Issu
 
 ### 保証すること
 
-S7 に書き、TPL-4048 の観点にした。
+3 つとも TPL-4048 の観点にし、2 は S7 に書いた。
 
 1. 届いたのに merge 後のモデルに無いノードがあれば、そこか、その祖先に診断がある
 2. `import` の行を入れ替えても、衝突があるかどうかは変わらない。衝突が無ければ、ノードの集合も、診断のコードと対象の id も変わらない
@@ -95,12 +95,12 @@ S7 に書き、TPL-4048 の観点にした。
 
 ### 代償
 
-- これまで描けていたモデルの一部が error になり、直すまで図が出ない。どれも、片方が診断なしで消えるか置き換わるか、同じ id の兄弟が並んでいた形である。直し方は、片方の id を変えるか、要らない import を消すか、`service` を中身の無い形で書くことである
+- これまで描けていたモデルの一部が error になり、直すまで図が出ない。どれも、片方が診断なしで消えるか置き換わるか、同じ id の兄弟が並ぶか、kind の違うノードの中へ子が入っていた形である。直し方は、片方の id を変えるか、要らない import を消すか、`service` を中身の無い形で書くことである
 - トップレベルの `service` や `domain` に、別々のファイルの宣言から path で子を集めていたモデルは、ブロックが分かれて並ぶ。`system` の中に書けば 1 つにまとまる
 - 中身の無い同じ `service` を誤って 2 か所に書いても、error は出なくなる
 - `system Legacy` に中身のある `Orders` があり、別の場所に `service Orders @deprecated {}` とも書いていると、`Legacy` も定義を求めていることになり、移行のモデルが error になる。アノテーションは、中身のあるほうに書く（[kompiro の回答](https://github.com/kompiro/karasu/pull/4133#issuecomment-7776898075)）
 - 中身の無い `service` にだけ書いた `label` は表示されない。#3720 で決めるまで、このままとする（[kompiro の回答](https://github.com/kompiro/karasu/pull/4092#issuecomment-7702168049)）
-- 足した部分を捨てなくなったので、極端に大きい入力では、#4092 の前より遅い形が 3 つある。ふつうの大きさでは差が無い（[計測と kompiro の回答](https://github.com/kompiro/karasu/pull/4092#issuecomment-7702168049)）
+- 極端に大きい入力では、#4092 の前より遅い形が 3 つある。足した部分を捨てなくなったことと、ブロックごとの記録とコピーが増えたことによる。ふつうの大きさでは差が無い（[計測と kompiro の回答](https://github.com/kompiro/karasu/pull/4092#issuecomment-7702168049)）
 
 ## 却下した案
 
@@ -118,8 +118,8 @@ S7 に書き、TPL-4048 の観点にした。
 | --- | --- | --- |
 | エッジを持つ `system` は、求める `system` に数える | `system` の中に書かれた中身も持つ `system` は数えない。定義の行き先がほかにあれば、そのまま残る（決定 4 の 1 と 3） | [このまま](https://github.com/kompiro/karasu/pull/4133#issuecomment-7776898075) |
 | 場所として作られただけの `service` は、求める `system` が無いときに埋める | path import が丸ごと持ち込んだ `service` も、中身がトップレベルに書かれたものなら、場所と同じ組に数える（決定 4 の 2） | [このまま](https://github.com/kompiro/karasu/pull/4133#issuecomment-7776898075) |
-| 中身の無い `service` の宣言がある `system` は、求める `system` に数える | path import で中身の無い `service` が届いただけで、自分で宣言もエッジも書いていない `system` は数えない。ほかの `system` が求めていれば、埋まらない | [このまま](https://github.com/kompiro/karasu/pull/4092#issuecomment-7717556647) |
-| 衝突は、その場所で 1 回だけ報告する | 1 つの定義が複数の `system` で衝突しても、報告は 1 件である | [このまま](https://github.com/kompiro/karasu/pull/4133#issuecomment-7776898075) |
+| 中身の無い `service` の宣言がある `system` は、求める `system` に数える | トップレベルに書かれた中身の無い `service` が、別のファイルを通って path import で届いただけの `system` は数えない（どのファイルも、その `system` の中に中身の無い宣言もエッジも書いていないとき）。ほかの `system` が求めていれば、埋まらない | [このまま](https://github.com/kompiro/karasu/pull/4092#issuecomment-7717556647) |
+| 衝突は、その場所で 1 回だけ報告する | 1 つの定義が複数の `system` で衝突しても、報告は 1 件である。逆に、1 つのファイルが同じ id を 2 回宣言し、両方が別のファイルのノードと衝突すると、同じ文の error が 2 件出る | [どちらもこのまま](https://github.com/kompiro/karasu/pull/4133#issuecomment-7776898075) |
 | 1 つのブロックが同じ id を 2 回宣言した形に触れていない | その 2 つは並んだまま残り、parser の error だけが出る。別のファイルのノードは、kind が同じほう（無ければ先のほう）と突き合わせる | [このまま](https://github.com/kompiro/karasu/pull/4133#issuecomment-7776898075) |
 | 保証 3 に例外を書いていない | 中身の無いトップレベルの `service` を共有する 2 つのファイルが、別々の宣言の中身か部分をそれぞれ足すと、2 つ並ぶ。トップレベルの選び方（決定 5）がそう決めている | [このまま](https://github.com/kompiro/karasu/pull/4092#issuecomment-7702168049) |
 | 保証 2 の例外に、境界と `facets` を挙げていない | 2 つの宣言の場所が重なると、どちらの境界と `facets` が残るか、それについての診断が出るかは、順序で変わる（#4070） | [ADR に残す](https://github.com/kompiro/karasu/pull/4072#issuecomment-7667946507) |
@@ -135,12 +135,13 @@ S7 に書き、TPL-4048 の観点にした。
 - 「その id を指すエッジ」と書いていた。その id から始まるエッジも数える
 - 中身のある `service` にしか行き先が無ければ衝突、と書いていた。届いた定義に中身が無ければ衝突しない
 
-スライスの途中にだけあった違い（A と B のあいだ一時的に変わった診断、一時的に残した記録）は、C で無くなった。
+C の前まで一時的に変わっていた診断と、一時的に残していた記録は、C で無くなった。
 
 ## 残した例外
 
 - **素の id の import の置き場所は、行の順序で決まる。** `import { Api }` は、その行を読んだ時点で `system` を探す。置き場所が後の行で届くと、定義はトップレベルに残る。`system` の中の `Api` を名指したのに、その `system` がまだ無ければ、診断なしで何も入らない。だから保証 1 と 2 はこの形では成り立たない。[#4047](https://github.com/kompiro/karasu/issues/4047) で決める
 - **`deploy` と `organization` の再オープンは、この規則の外にある。** import したファイルの解決済みの結果に、いまも書き込む。[#3847](https://github.com/kompiro/karasu/issues/3847) で直す
-- **どの宣言の `label` やタグが勝つかは、決めていない。** path import が既にある `system` に届いたときの `label` は [#3720](https://github.com/kompiro/karasu/issues/3720)、再オープンした `system` のタグは [#3809](https://github.com/kompiro/karasu/issues/3809) で決める
-- **場所が重なったときの境界と `facets`**（上の表の #4070）は、まれな形なので、open の Issue を残していない
+- **どの宣言の `label`・タグ・ほかのプロパティが勝つかは、決めていない形がある。** どれが残るかと、それについての診断（`system-property-conflict` など）は行の順序で変わり、保証 2 の例外になる。path import が既にある `system` に届いたときの `label` は [#3720](https://github.com/kompiro/karasu/issues/3720)、再オープンした `system` のタグは [#3809](https://github.com/kompiro/karasu/issues/3809) で決める
+- **1 つの宣言が、トップレベルに 2 つ並ぶ形がある。** 中身の無いトップレベルの `service` を共有する 2 つのファイルが、それぞれ別の宣言の中身か部分を足したときで、保証 3 はこの形では成り立たない（上の表）。決めたとおりの動きで、`import-arrival.test.ts` の `BY_DESIGN` に書いてある
+- **場所が重なったときの境界と `facets`**（上の表の #4070）も、保証 2 の例外である。まれな形なので、open の Issue を残していない
 - **1 つのブロックが同じ id を 2 回宣言していると**、別のファイルのノードとの 2 件目の error が出るかどうかが、行の順序で変わることがある。どの順序でも parser の error で図は出ないので、Issue にしていない
