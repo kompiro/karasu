@@ -448,7 +448,7 @@ export class ImportResolver {
       }
     }
 
-    this.diagnostics.push(...unplaced.diagnostics(mergedFile, this.arrival));
+    unplaced.report(mergedFile, this.arrival, this.diagnostics);
     this.arrival.finish(mergedFile);
     this.resolvingKrs.delete(filePath);
     this.resolvedCache.set(filePath, mergedFile);

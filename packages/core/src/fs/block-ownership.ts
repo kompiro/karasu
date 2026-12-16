@@ -277,6 +277,26 @@ export class BlockOwnership {
   }
 
   /**
+   * Whether the declarations without content behind `node` would change what
+   * `held` says of itself, if `node` arrived there now.
+   */
+  isRestatedBy(held: KrsNode, node: KrsNode): boolean {
+    const [mine, theirs] = [this.namingOf(held), this.namingOf(node)];
+    if (theirs === undefined || mine === theirs) return false;
+    if (theirs.tags && !mine?.tags && !isSameList(held.tags, node.tags)) return true;
+    if (theirs.annotations && !mine?.annotations) {
+      if (!isSameList(held.annotations, node.annotations)) return true;
+    }
+    if (!hasFacets(theirs) || mine?.from?.has(theirs)) return false;
+    const known = new Set(this.bodyOf(held)?.facets);
+    if (mine) for (const { facets } of declarationsIn(mine)) facets?.forEach((f) => known.add(f));
+    for (const { facets } of declarationsIn(theirs)) {
+      if (facets?.some((f) => !known.has(f))) return true;
+    }
+    return false;
+  }
+
+  /**
    * The facets of the service `node`: those of its body and of every declaration
    * without content that arrived at it, or, for a place, those of what it was
    * made from. Asked once nothing more arrives, and only of the model that is
@@ -514,6 +534,10 @@ function isBodiless(declaration: KrsNode): boolean {
     declaration.edges.length === 0 &&
     !declaration.boundaries?.length
   );
+}
+
+function isSameList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((item, i) => item === b[i]);
 }
 
 function hasFacets(naming: Naming): boolean {

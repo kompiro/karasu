@@ -15,11 +15,11 @@ export class UnplacedImports {
   }
 
   /**
-   * One warning for each entry whose node is not in `mergedFile`. Asked once
+   * Adds one warning to `diagnostics` for each entry whose node is not in `mergedFile`. Asked once
    * every line is read: a later one can bring the node with its system, and then
    * nothing is missing.
    */
-  diagnostics(mergedFile: KrsFile, arrival: NodeArrival): Diagnostic[] {
+  report(mergedFile: KrsFile, arrival: NodeArrival, diagnostics: Diagnostic[]): void {
     // An id can be named very many times, and what it names can be large. One node
     // can be in several systems, so the answer is kept for each.
     const known = new Map<string, Map<KrsNode, boolean>>();
@@ -30,7 +30,6 @@ export class UnplacedImports {
       inSystem.set(node, there);
       return there;
     };
-    const diagnostics: Diagnostic[] = [];
     for (const { importedFile, entry, path } of this.entries) {
       const id = entry.path[0];
       const systems = importedFile.systems.filter((s) => s.children.some((c) => c.id === id));
@@ -45,6 +44,5 @@ export class UnplacedImports {
         loc: entry.loc,
       });
     }
-    return diagnostics;
   }
 }

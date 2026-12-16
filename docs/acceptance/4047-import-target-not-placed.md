@@ -33,9 +33,11 @@ type: feature
 
   > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `is reported where a later line brings the system %s`
 
-  あとの行が `Api` の子をすべて持ち込んでも、`Api` のエッジが無ければ warning が出る
+  あとの行が子をすべて持ち込んでも、エッジ・境界・facet・タグ・アノテーションが欠けていれば warning が出る
 
   > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `is reported where later lines bring its parts without its %s`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `is reported where a service without content has a %s of its own`
 
 - [ ] AT-4: その行を持つファイルが 2 つの経路で import されても、warning は 1 件で、その行のあるファイルを指す
 
@@ -47,7 +49,7 @@ type: feature
 
   > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `is not reported where %s`
 
-- [ ] AT-6: `system S` の無いファイルで、素の id の import とほかの import の形をどちらの順に組み合わせても、同じ行を最後にもう 1 度書けば何かが増えるときにだけ出る。固定の seed で作った import の組でも同じである
+- [ ] AT-6: `system S` の無いファイルで、素の id の import とほかの import の形をどちらの順に組み合わせても、メッセージの示す path を最後の行に足せば何かが増えるときにだけ出る。固定の seed で作った import の組でも同じである
 
   > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `%s with %s: reported exactly where it is missing`
   >

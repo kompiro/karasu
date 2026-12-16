@@ -94,6 +94,11 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
       `import { DB } from "./infra.krs"\nimport "./db.krs"\n`,
       "DB",
     ],
+    [
+      "a later line brings the same tags and annotations",
+      `import { Api } from "./tagged.krs"\nimport "./same.krs"\n`,
+      "Api",
+    ],
     ["the id is a system too", `import { S } from "./both.krs"\n`, "S"],
     ["the id is a top-level service too", `import { Top } from "./both.krs"\n`, "Top"],
     ["the id is a deploy unit too", `import { unit } from "./both.krs"\n`, "unit"],
@@ -107,6 +112,8 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
       "shared.krs": `import { Api } from "./api.krs"\nsystem V1 {\n  service W1 {}\n  W1 -> Api\n}\nsystem V2 {\n  service W2 {}\n  W2 -> Api\n}\n`,
       "db.krs": `system S {\n  database DB {\n    table users {}\n  }\n}\n`,
       "infra.krs": `import "./db.krs"\nsystem S {\n  database DB {\n    table users {}\n  }\n}\n`,
+      "tagged.krs": `system S {\n  service Api [external] @deprecated {}\n}\n`,
+      "same.krs": `system S {\n  service Api [external] @deprecated {\n    domain Order {}\n  }\n}\n`,
       "both.krs": `system S {\n  client S {}\n  client Top {}\n  client unit {}\n}\nservice Top {}\ndeploy D {\n  oci unit {}\n}\n`,
       "two.krs": `system V1 {\n  service Api {}\n}\nsystem V2 {\n  service Api {}\n}\n`,
     });
@@ -131,13 +138,45 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
 
   it.each([
     ["edge", "Api", `import { S.Api.Order, S.Web } from "./full.krs"\n`],
+    ["boundary", "Api", `import "./name.krs"\nimport { S.Api.Order, S.Web } from "./full.krs"\n`],
     ["relation", "DB", `import { S.DB.users, S.DB.sessions } from "./full.krs"\n`],
-  ])("is reported where later lines bring its parts without its %s", async (_name, id, later) => {
-    const { params } = await project({
-      "index.krs": `import { ${id} } from "./full.krs"\n${later}`,
-      "full.krs": `system S {\n  service Api {\n    domain Order {}\n    Api -> Web\n  }\n  client Web {}\n  database DB {\n    table users {}\n    table sessions {}\n    sessions -> users\n  }\n}\n`,
-    });
-    expect(params).toEqual([notPlaced(id, "S", "./full.krs")]);
+    ["facet", "DB", `import "./leaves.krs"\n`],
+  ])("is reported where later lines bring its parts without its %s", async (what, id, later) => {
+    const lines: Record<string, string> = {
+      edge: "    Api -> Web\n",
+      boundary: "    boundary Core { contains Order }\n",
+      relation: "    sessions -> users\n",
+      facet: "    facets pii\n",
+    };
+    const [api, db] = id === "Api" ? [lines[what], ""] : ["", lines[what]];
+    const full = `system S {\n  service Api {\n    domain Order {}\n${api}  }\n  client Web {}\n  database DB {\n    table users {}\n    table sessions {}\n${db}  }\n}\n`;
+    const files = {
+      "full.krs": full,
+      "name.krs": `system S {\n  service Api {}\n}\n`,
+      "leaves.krs": `system S {\n  database DB {\n    table users {}\n    table sessions {}\n  }\n}\n`,
+    };
+    const index = `import { ${id} } from "./full.krs"\n${later}`;
+    expect((await project({ ...files, "index.krs": index })).params).toEqual([
+      notPlaced(id, "S", "./full.krs"),
+    ]);
+    // Without it, nothing is missing.
+    const bare = { ...files, "full.krs": full.replace(lines[what], "") };
+    expect((await project({ ...bare, "index.krs": index })).params).toEqual([]);
+  });
+
+  it.each([
+    ["tag", "service Api [external] {}"],
+    ["annotation", "service Api @deprecated {}"],
+    ["facet", "service Api { facets pii }"],
+  ])("is reported where a service without content has a %s of its own", async (_what, api) => {
+    const files = {
+      "index.krs": named + `import "./body.krs"\n`,
+      "body.krs": `system S {\n  service Api {\n    domain Order {}\n  }\n}\n`,
+    };
+    const says = await project({ ...files, "lib.krs": `system S {\n  ${api}\n}\n` });
+    expect(says.params).toEqual([notPlaced()]);
+    const saysNothing = await project({ ...files, "lib.krs": `system S {\n  service Api {}\n}\n` });
+    expect(saysNothing.params).toEqual([]);
   });
 
   it("names the first system that an entry can name", async () => {

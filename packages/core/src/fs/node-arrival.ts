@@ -176,7 +176,7 @@ export class NodeArrival {
 
   /**
    * Whether `owner`'s model has `node`, a child of `system` in a file it imports:
-   * landing it now would add nothing and collide with nothing.
+   * a path import of it would add nothing and collide with nothing.
    */
   holds(owner: KrsFile, system: KrsNode, node: KrsNode): boolean {
     const parent = owner.systems.find((s) => s.id === system.id);
@@ -188,9 +188,13 @@ export class NodeArrival {
     if (held === node) return true;
     if (held.kind !== node.kind) return false;
     if (this.blocks.includes(held, node)) return true;
+    if (this.blocks.isRestatedBy(held, node)) return false;
     // Infra of another file is the same infra (S4.5), and its leaves with it.
     if (isInfra(node)) {
-      if (!node.children.every((c) => held.children.some((h) => h.id === c.id))) return false;
+      const ids = new Set(held.children.map((c) => c.id));
+      if (!node.children.every((c) => ids.has(c.id))) return false;
+      const facets = new Set(held.facets);
+      if (!(node.facets ?? []).every((f) => facets.has(f))) return false;
     } else {
       for (const declaration of this.blocks.declarationsOf(node)) {
         if (!this.blocks.standsFor(held, declaration)) return false;

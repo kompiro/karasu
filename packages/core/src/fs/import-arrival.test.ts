@@ -660,26 +660,31 @@ describe("three imports in every order, generated (TPL-4048)", { timeout: 30_000
 // ─── A bare id without a system to go to ─────────────────────────────────────
 
 /**
- * Whether the bare-id import `named`, one of `lines`, should be reported: the same
- * line once more at the end, where every system the file gets is there, would
- * still bring something in, or there is no `system S` for it at all.
+ * Whether the bare-id import `named`, one of `lines`, should be reported: the
+ * entry its message gives, added as a last line, would still bring something in
+ * or collide with something new.
  */
 async function bringsNothing(files: Files, lines: readonly string[], named: string) {
   const id = /{ (\w+) }/.exec(named)?.[1];
-  const collisions = ({ diagnostics }: Outcome) =>
-    diagnostics.filter((d) => COLLISIONS.has(d.split(" ")[0]));
-  const says = (o: Outcome) => JSON.stringify([o.nodes, [...o.leaves].sort(), collisions(o)]);
-  const once = await resolve({ ...files, "index.krs": lines.join("\n") });
-  const again = await resolve({ ...files, "index.krs": [...lines, named].join("\n") });
-  const { krsFile, diagnostics } = await resolveEntry(
-    { ...files, "index.krs": lines.join("\n") },
-    "index.krs",
-  );
+  const outcome = async (all: readonly string[]) => {
+    const source = { ...files, "index.krs": all.join("\n") };
+    const { krsFile, diagnostics } = await resolveEntry(source, "index.krs");
+    const collisions = diagnostics
+      .filter((d) => COLLISIONS.has(d.code))
+      .map((d) => subject(d))
+      .sort();
+    // Not which file a node is from: another file's says the same or collides.
+    const says = fingerprint(krsFile).replace(/ @\S+(?= \[)/g, "");
+    return { collisions, diagnostics, says: says.split("\n").sort() };
+  };
+  const once = await outcome(lines);
+  const again = await outcome([...lines, named.replace(`{ ${id} }`, `{ S.${id} }`)]);
+  const inModel = (o: typeof once) => JSON.stringify([o.says, [...new Set(o.collisions)]]);
   return {
-    expected: !krsFile.systems.some((s) => s.id === "S") || says(once) !== says(again),
-    collides: collisions(once).some((d) => d.endsWith(` ${id}`)),
+    expected: inModel(once) !== inModel(again),
+    collides: once.collisions.includes(String(id)),
     // Another line, also one in a file it imports, can be reported for its own sake.
-    reported: diagnostics.some(
+    reported: once.diagnostics.some(
       ({ code, loc }) =>
         code === "import-target-not-placed" &&
         loc?.file === "/p/index.krs" &&
@@ -693,15 +698,42 @@ describe("a bare-id import into a file without its system (#4047)", { timeout: 3
     ...rows().flatMap((r) => (r.own === undefined ? r.statements : [])),
     statement("*", "copy"),
     statement("S.Api", "copy"),
+    ...["says", "bounded"].flatMap((f) => [statement("*", f), statement("S.Api", f)]),
+    statement("S.Api.Order", "bounded"),
+    statement("S.DB", "says"),
   ]);
   const files: Files = {
     ...LIBS,
     "barrel.krs": statement("S.Api.Stock", "b") + OWN.replace("Own", "Barrel"),
+    // What a declaration says besides its children, with and without content.
+    "says.krs": `system S {
+  service Api [external] @deprecated { facets pii }
+  database DB {
+    facets pii
+    table users {}
+  }
+}
+`,
+    "bounded.krs": `system S {
+  service Api [legacy] {
+    facets pci
+    domain Order {}
+    boundary Core { contains Order }
+    Api -> Web
+  }
+  client Web {}
+  Web -> Api
+}
+`,
     "copy.krs": `${statement("*", "a")}\nsystem S {\n  service Api {}\n}\n`,
   };
-  const pairs = ["a", "b", "empty", "kind"].flatMap((lib) =>
-    (lib === "a" || lib === "b" ? ["Api", "DB"] : ["Api"]).flatMap((id) =>
-      [...others].map((other) => [statement(id, lib), other] as const),
+  const pairs = ["a", "b", "empty", "kind", "says", "bounded"].flatMap((lib) =>
+    (["a", "b", "says"].includes(lib) ? ["Api", "DB"] : ["Api"]).flatMap((id) =>
+      [...others]
+        // A declaration without content brings nothing there either, but the last
+        // line would take from the place the tags it has from its declaration.
+        .filter((other) => !(lib === "empty" && other === statement("S.Api.Order", "bounded")))
+        .map((other) => [statement(id, lib), other] as const),
     ),
   );
 
