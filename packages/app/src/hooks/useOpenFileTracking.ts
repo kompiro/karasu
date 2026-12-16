@@ -9,13 +9,14 @@ interface UseOpenFileTrackingArgs {
   currentFilePath: string | null;
   fileContent: string;
   dispatch: Dispatch<AppAction>;
-  followFileChange: (from: string, to: string | null, copied?: Promise<void>) => void;
+  followFileChange: (from: string, to: string | null) => void;
+  readAfterCopy: (to: string, copied: Promise<void>) => void;
   /** Saves the buffer to the open file's path, after every save asked for before. */
   saveBuffer: () => Promise<void>;
 }
 
 interface OpenFileTracking {
-  handleFileRenameStart: () => void;
+  handleFileRenameStart: (newPath: string, copied: Promise<void>) => void;
   /** Resolves to the open file's new path when its buffer was saved there. */
   handleFileRenamed: FileRenamedHandler;
   handleFileDeleted: (path: string) => void;
@@ -36,6 +37,7 @@ export function useOpenFileTracking({
   fileContent,
   dispatch,
   followFileChange,
+  readAfterCopy,
   saveBuffer,
 }: UseOpenFileTrackingArgs): OpenFileTracking {
   const openRef = useLatestRef({ path: currentFilePath, content: fileContent });
@@ -52,18 +54,22 @@ export function useOpenFileTracking({
     if (since.path !== currentFilePath || since.content !== fileContent) since.touched = true;
   }, [currentFilePath, fileContent]);
 
-  const handleFileRenameStart = useCallback(() => {
-    sinceStartRef.current = { ...openRef.current, touched: false };
-  }, [openRef]);
+  const handleFileRenameStart = useCallback(
+    (newPath: string, copied: Promise<void>) => {
+      sinceStartRef.current = { ...openRef.current, touched: false };
+      readAfterCopy(newPath, copied);
+    },
+    [openRef, readAfterCopy],
+  );
 
   const handleFileRenamed = useCallback(
-    async (oldPath: string, newPath: string, copied: Promise<void>) => {
+    async (oldPath: string, newPath: string) => {
       // A key pressed just before may not be committed yet.
       flushSync(() => {});
       const { touched } = sinceStartRef.current;
       // Committed at once: a key pressed from here on saves to the new path.
       flushSync(() => dispatch({ type: "FILE_OR_FOLDER_MOVED", from: oldPath, to: newPath }));
-      followFileChange(oldPath, newPath, copied);
+      followFileChange(oldPath, newPath);
       const { path } = openRef.current;
       if (!touched || !path || !isAtOrBelow(path, newPath)) return null;
       await saveBuffer();

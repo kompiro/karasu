@@ -42,11 +42,13 @@ interface UseFileSelectionResult {
    * The file or folder `from` was moved to `to`, or deleted (`null`). A read in
    * flight for a file there would end as "missing" and open an empty buffer on
    * the old path, so it starts over on the new one, or is dropped (#4082).
-   *
-   * Until `copied` settles, what is at `to` may lack the last edits made at
-   * `from`, so a file there is read once it has, also one selected later (#4057).
    */
-  followFileChange: (from: string, to: string | null, copied?: Promise<void>) => void;
+  followFileChange: (from: string, to: string | null) => void;
+  /**
+   * A rename is copying to `to`. Until `copied` settles, what is there may lack
+   * the last edits made at the old path, so a file there is read after that (#4057).
+   */
+  readAfterCopy: (to: string, copied: Promise<void>) => void;
 }
 
 /**
@@ -78,7 +80,7 @@ export function useFileSelection(
   // file a deep link names from the project switch and from the hash, and
   // neither should read the other's request as failed.
   const inFlightRef = useRef<InFlightSelection | null>(null);
-  // Where the last rename moved to, and the end of its copy. Never rejects.
+  // Where the last rename copies to, and the end of its copy. Never rejects.
   const copyRef = useRef<{ to: string; ended: Promise<void> } | null>(null);
 
   const selectFile = useCallback(
@@ -143,8 +145,7 @@ export function useFileSelection(
   );
 
   const followFileChange = useCallback(
-    (from: string, to: string | null, copied?: Promise<void>) => {
-      if (to !== null && copied) copyRef.current = { to, ended: copied.catch(() => {}) };
+    (from: string, to: string | null) => {
       const pending = inFlightRef.current;
       if (!pending) return;
       if (pending.fallback && isAtOrBelow(pending.fallback, from)) {
@@ -161,6 +162,10 @@ export function useFileSelection(
     [selectFile],
   );
 
+  const readAfterCopy = useCallback((to: string, copied: Promise<void>) => {
+    copyRef.current = { to, ended: copied.catch(() => {}) };
+  }, []);
+
   const selectFileWithContent = useCallback(
     (path: string, content: string) => {
       dispatch({ type: "SELECT_FILE", path, content });
@@ -168,5 +173,12 @@ export function useFileSelection(
     [dispatch],
   );
 
-  return { selectFile, keepOpenFile, clickFile, selectFileWithContent, followFileChange };
+  return {
+    selectFile,
+    keepOpenFile,
+    clickFile,
+    selectFileWithContent,
+    followFileChange,
+    readAfterCopy,
+  };
 }

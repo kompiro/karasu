@@ -637,7 +637,6 @@ describe("FileTree context menu (AT-0005)", () => {
     expect(props.onFileRenamed).toHaveBeenCalledWith(
       "/project/existing.krs",
       "/project/renamed.krs",
-      expect.any(Promise),
     );
   });
 

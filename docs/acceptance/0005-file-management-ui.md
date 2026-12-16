@@ -78,7 +78,7 @@ FileTree コンポーネントにファイル管理機能を追加する。ヘ�
 
 > ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `text typed while the folder is being renamed is kept and saved (AC-3)`（コピーを止めたまま入力を始め、打ち続けているあいだに終わらせる）
 
-> ✅ Automated — `packages/app/src/hooks/useOpenFileTracking.test.ts` › `keeps what was typed during the copy, in the editor and on disk` / `keeps what was typed during the copy in a file left for another one` / `keeps what was typed during the copy in a file left and opened again` / `waits for the save of a file left for another one` / `drops no key typed around the end of a rename of %s` / `saves the text as it was before an edit that was undone` / `writes nothing over the moved file when nothing was typed meanwhile` / `opens it under the new name when its folder was renamed` / `keeps what was typed in a file that %s`
+> ✅ Automated — `packages/app/src/hooks/useOpenFileTracking.test.ts` › `keeps what was typed during the copy, in the editor and on disk` / `keeps what was typed during the copy in a file left for another one` / `keeps what was typed during the copy in a file left and opened again` / `waits for the save of a file left for another one` / `drops no key typed around the end of a rename of %s` / `saves the text as it was before an edit that was undone` / `writes nothing over the moved file when nothing was typed meanwhile` / `opens it under the new name when its folder was renamed` / `keeps what was typed in a file that %s` / `opens a file in the half-made copy once the copy has ended, with the edit`
 
 ### AC-4: 削除
 

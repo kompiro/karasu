@@ -22,13 +22,14 @@ async function setup(files: string[], open: string) {
   const { result } = renderHook(() => {
     const [state, dispatch] = useReducer(appReducer, initialState);
     const { currentFilePath, fileContent } = state;
-    const { selectFile, followFileChange } = useFileSelection(fs, dispatch);
+    const { selectFile, followFileChange, readAfterCopy } = useFileSelection(fs, dispatch);
     const editor = useEditorDocument({ fs, currentFilePath, fileContent, dispatch, recompile });
     const tracking = useOpenFileTracking({
       currentFilePath,
       fileContent,
       dispatch,
       followFileChange,
+      readAfterCopy,
       saveBuffer: useCallback(async () => {
         const { editor: latest, state: committed } = result.current;
         await latest.handleEditorChange(committed.fileContent);
@@ -329,6 +330,22 @@ describe("useOpenFileTracking while the visitor types (#4082)", () => {
     await finish();
     await act(async () => void (await selection));
     await typed;
+
+    expect(state().currentFilePath).toBe("/p/lib/a.krs");
+    expect(state().fileContent).toBe("typed meanwhile");
+    expect(await store.readFile("/p/lib/a.krs")).toBe("typed meanwhile");
+  });
+
+  // The tree shows the new folder while it is being made.
+  it("opens a file in the half-made copy once the copy has ended, with the edit", async () => {
+    const { store, result, type, select, state, finish } = await duringTheCopy();
+    await type("typed meanwhile");
+    await select("c.krs");
+    const selection = result.current.selectFile("/p/lib/a.krs");
+    await settle();
+    expect(state().currentFilePath).toBe("/p/c.krs");
+    await finish();
+    await act(async () => void (await selection));
 
     expect(state().currentFilePath).toBe("/p/lib/a.krs");
     expect(state().fileContent).toBe("typed meanwhile");
