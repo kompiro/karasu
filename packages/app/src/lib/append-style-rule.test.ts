@@ -282,6 +282,30 @@ describe("upsertStyleProperty", () => {
     );
   });
 
+  it("rewrites the block that sets the property when a later one sets another", () => {
+    const before = "edge#a { direction: down; }\nedge#a { color: red; }\n";
+    expect(upsertStyleProperty(before, "edge#a", "direction", "up")).toBe(
+      "edge#a { direction: up; }\nedge#a { color: red; }\n",
+    );
+  });
+
+  it.each(["edge#a", "edge#a {", "edge#a { color: red;\n", "edge#a { direction"])(
+    "takes effect while the sheet ends with the unfinished rule %j",
+    (tail) => {
+      const picked = ["up", "right"].reduce(
+        (sheet, direction) => upsertStyleProperty(sheet, "edge#a", "direction", direction),
+        `edge#a { direction: down; }\n${tail}`,
+      );
+      expect(picked).toBe(`edge#a { direction: right; }\n${tail}`);
+    },
+  );
+
+  it("rewrites a block with a stray semicolon", () => {
+    expect(upsertStyleProperty("edge#a { direction: down;; }\n", "edge#a", "direction", "up")).toBe(
+      "edge#a { direction: up;; }\n",
+    );
+  });
+
   it("appends after a block that is never closed", () => {
     const before = "edge#a { direction: down;\n";
     expect(upsertStyleProperty(before, "edge#a", "direction", "up")).toBe(

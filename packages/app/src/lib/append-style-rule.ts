@@ -79,15 +79,15 @@ export function injectStyleImport(krsContent: string, styleFileName: string): st
 }
 
 /**
- * Update the value of `property` inside the last block matching `selector`,
- * or append a fresh single-line rule when that block cannot be rewritten. The
+ * Update the value of `property` inside the last block matching `selector`
+ * that sets it, or append a fresh single-line rule when that block cannot be rewritten. The
  * block is eligible for in-place rewrite when:
  *
  *   - it declares exactly the requested selector, and no other,
  *   - it contains no block or line comments, and
  *   - the targeted property is its one declaration.
  *
- * Only the last block counts: rewriting an earlier one would leave the later
+ * Only that last block counts: rewriting an earlier one would leave the later
  * one in effect. Any other shape falls through to append. The cascade puts
  * the new rule last, so behavior is preserved either way — the upgrade is
  * that GUI-emitted single-line rules collapse into one entry instead of
@@ -115,7 +115,10 @@ function updateLastSingleProperty(
   // Selectors compare parsed, so `edge#"a"->b` is found for `edge#a->b`.
   const target = selectorKey(StyleParser.parse(`${selector} {}`).value.rules[0]);
   const rule = StyleParser.parse(content)
-    .value.rules.filter((candidate) => selectorKey(candidate) === target)
+    .value.rules.filter(
+      (candidate) =>
+        Object.hasOwn(candidate.properties, property) && selectorKey(candidate) === target,
+    )
     .at(-1);
   const declaration = rule?.declarationLocs[property];
   if (!rule || !declaration) return null;
@@ -129,7 +132,7 @@ function updateLastSingleProperty(
   if (beforeSelector !== "" || content.slice(end.offset, declaration.start.offset).trim() !== "{") {
     return null;
   }
-  if (after.trim() !== "}" || !isCommentFree(declarationText)) return null;
+  if (!/^[\s;]*\}$/.test(after) || !isCommentFree(declarationText)) return null;
 
   const nameAndColon = /^[^:]*:\s*/.exec(declarationText)?.[0];
   if (!nameAndColon) return null;

@@ -47,26 +47,36 @@ describe("KRS_MONARCH_LANGUAGE (#3795)", () => {
     ]);
   });
 
-  it("keeps a string with escaped quotes, and one over several lines, a string", () => {
-    expect(tokensOf(String.raw`label "say \"system label\" ok" label`)).toEqual([
-      ["label", "keyword"],
-      [String.raw`"say \"system label\" ok"`, "string"],
-      ["label", "keyword"],
+  it("keeps a string with escaped quotes a string", () => {
+    const text = tokensOf(String.raw`label "say \"system label\" ok" label`);
+    expect(text.filter(([, token]) => token === "keyword").map(([word]) => word)).toEqual([
+      "label",
+      "label",
     ]);
-    const [description, ...rest] = tokensOf(
-      'description """\n  the "service" label // x\n  """\nlabel',
-    );
-    expect(description).toEqual(["description", "keyword"]);
-    expect(rest.pop()).toEqual(["label", "keyword"]);
+    expect(text.slice(1, -1).map(([word]) => word)).toEqual([
+      String.raw`"say \"system label\" ok"`,
+    ]);
+  });
+
+  it.each(['"', '"""'])("keeps a %s string over several lines a string", (quote) => {
+    const [label, ...rest] = tokensOf(`label ${quote}\n  the service label // x\n  ${quote}\nteam`);
+    expect(label).toEqual(["label", "keyword"]);
+    expect(rest.pop()).toEqual(["team", "keyword"]);
+    expect(rest.map(([text]) => text.trim())).toContain("the service label // x");
     expect(new Set(rest.map(([, token]) => token))).toEqual(new Set(["string"]));
   });
 
-  it.each(["Жlabel", "Ж-label", "cafe\u0301-label", "ラベル-label"])(
-    "reads %s as one name, as the lexer does",
-    (name) => {
-      expect(tokensOf(name)).toEqual([[name, "identifier"]]);
-    },
-  );
+  it.each([
+    "Жlabel",
+    "Ж-label",
+    "cafe\u0301-label",
+    "ラベル-label",
+    "می\u200Cخواهم",
+    "2label",
+    "3-system",
+  ])("reads %s as one name, as the lexer does", (name) => {
+    expect(tokensOf(name)).toEqual([[name, "identifier"]]);
+  });
 
   it("reads a hyphenated name as one word, and an arrow as an operator", () => {
     expect(tokensOf("label-offset label")).toEqual([
@@ -74,6 +84,7 @@ describe("KRS_MONARCH_LANGUAGE (#3795)", () => {
       ["label", "keyword"],
     ]);
     expect(tokensOf("[team-1]").map(([text]) => text)).toEqual(["[", "team-1", "]"]);
+    expect(tokensOf("@legacy-system")).toEqual([["@legacy-system", "annotation"]]);
     expect(tokensOf("Web-->Api->Db").map(([text]) => text)).toEqual([
       "Web",
       "-->",

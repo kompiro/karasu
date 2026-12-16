@@ -32,7 +32,7 @@ type: product
 - [x] AT-F: 同一 selector が複数回出現するファイルでは、**最後の出現** を更新する（cascade-tail と整合）
   > ✅ Automated — `packages/app/src/lib/append-style-rule.test.ts` › `upsertStyleProperty › updates the LAST matching block when the same selector appears multiple times`
 
-- [x] AT-M: 同一 selector の最後のブロックが in-place の対象でないとき（複数プロパティ、コメント入り、同じプロパティの 2 回の宣言、ほかの selector との共有）は、前のブロックを書き換えずに末尾へ append する（前のブロックを書き換えても、後のブロックが勝って選んだ値が効かない）
+- [x] AT-M: 同一 selector でそのプロパティを宣言する最後のブロックが in-place の対象でないとき（複数プロパティ、コメント入り、同じプロパティの 2 回の宣言、ほかの selector との共有）は、前のブロックを書き換えずに末尾へ append する（前のブロックを書き換えても、後のブロックが勝って選んだ値が効かない）
   > ✅ Automated — `packages/app/src/lib/append-style-rule.test.ts` › `upsertStyleProperty › appends when the last block of the selector %s`
 
   同じ edge を別の綴りで書いた rule（`edge#"a"->b`、`edge#a -> b`）も、同じ selector として数える

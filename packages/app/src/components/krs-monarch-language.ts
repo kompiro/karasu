@@ -7,8 +7,10 @@ import type { languages } from "monaco-editor";
  */
 const NON_LEXER_KEYWORDS = ["store"];
 
-/** A name, with the characters the lexer reads as one (`isBareWord` in core). */
-const WORD = String.raw`[\p{L}_][\p{L}\p{M}\p{N}_]*`;
+/** The characters of a name, as the lexer reads them: letters, marks, digits, joiners. */
+const PART = String.raw`[\p{L}\p{M}\p{N}_\u200C\u200D]+`;
+/** A hyphenated name (`label-offset`, `[team-1]`) is one, not a keyword and a rest. */
+const NAME = `${PART}(?:-${PART})*`;
 
 /**
  * Syntax highlighting of the app's editor, for `.krs` and `.krs.style` alike.
@@ -21,21 +23,24 @@ export const KRS_MONARCH_LANGUAGE: languages.IMonarchLanguage & { unicode: true 
   keywords: [...KRS_KEYWORD_NAMES, ...NON_LEXER_KEYWORDS],
   tokenizer: {
     root: [
-      [/@@import/, "keyword"],
-      [/@@\w+/, "annotation"],
+      [/@@import\b/, "keyword"],
+      [new RegExp(`@@${NAME}`), "annotation"],
       [/-->/, "operator"],
       [/->/, "operator"],
       [/\[/, "delimiter.bracket"],
       [/\]/, "delimiter.bracket"],
       [/\{/, "delimiter.curly"],
       [/\}/, "delimiter.curly"],
-      // One name (`label-offset`, `[team-1]`), not a keyword and a rest.
-      [new RegExp(`${WORD}(?:-[\\p{L}\\p{M}\\p{N}_]+)+`), "identifier"],
-      [new RegExp(WORD), { cases: { "@keywords": "keyword", "@default": "identifier" } }],
+      [new RegExp(NAME), { cases: { "@keywords": "keyword", "@default": "identifier" } }],
       [/"""/, "string", "@tripleQuoted"],
-      [/"(?:[^"\\]|\\.)*"/, "string"],
+      [/"/, "string", "@quoted"],
       [/\/\/.*$/, "comment"],
       [/\/\*/, "comment", "@comment"],
+    ],
+    // Either string runs to its closing quote, over line breaks too.
+    quoted: [
+      [/[^"\\]+|\\.?/, "string"],
+      [/"/, "string", "@pop"],
     ],
     tripleQuoted: [
       [/"""/, "string", "@pop"],
