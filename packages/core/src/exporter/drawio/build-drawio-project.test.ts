@@ -242,6 +242,12 @@ describe("buildDrawio: nested cells open inside their parent", () => {
     expect(xml).not.toMatch(new RegExp(`<mxCell id="${target}"[^>]*data-karasu-id="編集"`));
   });
 
+  it("spells an id with the letters, marks and digits of its script", () => {
+    // Decomposed `が`: a letter and a combining mark.
+    const xml = buildDrawio(parse('system "か\u3099注文2" { service A {} }'), { view: "system" });
+    expect(diagramIds(xml)).toContain("system_か\u3099注文2");
+  });
+
   it.each([
     ["a service named after its system", "Shop", "Shop"],
     ["two ids that differ only in punctuation", "a.b", "a/b"],
