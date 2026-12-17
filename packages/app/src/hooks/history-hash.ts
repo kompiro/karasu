@@ -128,9 +128,14 @@ function decodeFragment(fragment: string): string {
   });
 }
 
-/** Whether two hashes name the same place, whichever of them the browser encoded. */
+/**
+ * Whether two hashes name the same place, whichever of them the browser encoded.
+ * `?file=` is compared as written: `buildHash` encodes it already, and `+` and
+ * `%2B` name different files there.
+ */
 export function isSameHash(a: string, b: string): boolean {
-  return decodeFragment(a) === decodeFragment(b);
+  const decodeAnchor = (hash: string) => hash.replace(/^[^?]*/, decodeFragment);
+  return decodeAnchor(a) === decodeAnchor(b);
 }
 
 /**

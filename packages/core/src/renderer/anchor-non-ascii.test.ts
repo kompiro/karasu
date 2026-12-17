@@ -223,6 +223,41 @@ organization Acme {
   expect(levelBody(svg, "krs-org-a_b")).toContain("carol");
 });
 
+// An anchor that two nodes would emit is written once, and a card links only to
+// a level that shows its own node.
+it.each([
+  [
+    "a top-level node and a system's node with one index path",
+    `system d { domain c { usecase x {} } } domain d { usecase c { resource r } }`,
+    "krs-system-c",
+    "S.d.c.x",
+  ],
+  [
+    "two top-level nodes of one id",
+    `service x { domain D { usecase U {} } } domain x { usecase V {} }`,
+    "krs-system-x",
+    "S.__unassigned__.x.D",
+  ],
+  ["a node whose id is root", `system S { service root { domain D { usecase U {} } } }`, "", ""],
+])("writes each anchor once for %s", (_case, src, anchor, shown) => {
+  for (const build of [buildDrillDownSvg, buildAllViewsSvg]) {
+    const { svg } = build(Parser.parse(src).value);
+    expect(repeated(anchorsOf(svg))).toEqual([]);
+    const ids = new Set(anchorsOf(svg));
+    for (const [, href] of svg.matchAll(/href="#(krs-[^"]+)"/g)) expect(ids).toContain(href);
+    if (anchor) expect(levelBody(svg, anchor)).toContain(`data-node-path="${shown.slice(2)}"`);
+  }
+});
+
+it("writes the anchor of two teams of one id at two depths once", () => {
+  const { svg } = buildDrillDownSvgOrg(
+    Parser.parse(`organization A { team P { team T { member x {} } } team T { member y {} } }`)
+      .value,
+  );
+  expect(repeated(anchorsOf(svg))).toEqual([]);
+  expect(levelBody(svg, "krs-org-T")).toContain("x");
+});
+
 describe("every shipped example", () => {
   it("emits each anchor once", async () => {
     const problems: string[] = [];

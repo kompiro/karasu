@@ -128,8 +128,8 @@ and are explicitly not identity.
 
 **An anchor made when every non-ASCII character became `_` is stale too**
 ([#4138](https://github.com/kompiro/karasu/issues/4138)). `#krs-system-__` stood
-for any two-character Japanese id, so it opens the view's top level like a
-renamed `id`; copy the link again to get one that names the element. Anchors of
-ASCII ids are as they always were.
+for any two-character Japanese id. Unless the model has an element whose `id` is
+`__`, it opens the view's top level like a renamed `id`; copy the link again to
+get one that names the element. Anchors of ASCII ids are as they always were.
 
 > Related TPLs: [TPL-1827](../test-perspectives/TPL-1827-deep-link-anchor-cross-surface-parity.md) — the static-SVG and SPA-hash anchors must stay one id-based grammar; a divergence makes a permalink resolve on one surface but not the other; [TPL-2920](../test-perspectives/TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md) — where two nodes share an id, each consumer of the bare id names its landing, and the static bundle's is the SPA's; [TPL-3113](../test-perspectives/TPL-3113-written-path-resolves-to-its-node.md) — a path written for a node (the index entry, a card's `data-node-path`) resolves back to that node, so a top-level node reached by its system-less path is the one drawn.

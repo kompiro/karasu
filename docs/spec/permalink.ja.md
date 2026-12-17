@@ -122,7 +122,7 @@ repo-backed 形が **generation ではなく resolution** であることから 
 
 **ASCII 以外の文字がすべて `_` になっていた頃のアンカーも stale である**
 （[#4138](https://github.com/kompiro/karasu/issues/4138)）。`#krs-system-__` は 2 文字の
-日本語の id ならどれでも指していたので、rename した `id` と同じく view の最上位を開く。
-リンクをコピーし直せば、要素を指すものになる。ASCII だけの id のアンカーは変わらない。
+日本語の id ならどれでも指していた。`id` が `__` の要素がモデルに無ければ、rename した
+`id` と同じく view の最上位を開く。リンクをコピーし直せば、要素を指すものになる。ASCII だけの id のアンカーは変わらない。
 
 > Related TPLs: [TPL-1827](../test-perspectives/TPL-1827-deep-link-anchor-cross-surface-parity.md) — 静的 SVG と SPA ハッシュのアンカーは1つの id ベース文法を保たねばならない。drift すると permalink が片方のサーフェスでしか解決しなくなる。[TPL-2920](../test-perspectives/TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md) — 同じ id のノードが 2 つあるとき、bare id を引く消費側ごとに着地点を決める。静的バンドルの着地点は SPA と同じ。[TPL-3113](../test-perspectives/TPL-3113-written-path-resolves-to-its-node.md) — ノードについて書いた path（index の値、カードの `data-node-path`）はそのノードに解決し戻る。system の段のない path で開いたトップレベルのノードが、描かれるノードになる。

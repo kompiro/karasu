@@ -429,6 +429,8 @@ describe("a hash with a non-ASCII id (#4138)", () => {
     expect(isSameHash(encodeURI("#krs-system-編集"), "#krs-system-編集")).toBe(true);
     expect(isSameHash("#krs-system-%e7%b7%a8", "#krs-system-%E7%B7%A8")).toBe(true);
     expect(isSameHash(encodeURI("#krs-system-編集"), "#krs-system-公開")).toBe(false);
+    // `+` is a space in `?file=`, so these open `/a b.krs` and `/a+b.krs`.
+    expect(isSameHash("#krs-deploy?file=/a+b.krs", "#krs-deploy?file=/a%2Bb.krs")).toBe(false);
   });
 });
 

@@ -8,7 +8,8 @@ import { sanitizeId } from "./svg-renderer.js";
  *
  * - nodes of one id (#2933): {@link namesNode} picks one of them;
  * - nodes whose ids differ only in characters `sanitizeId` replaces (`a/b`,
- *   `a.b`, #4138): the first to {@link claim} the anchor keeps it.
+ *   `a.b`, #4138), and two nodes that {@link namesNode} both picks: the first
+ *   to {@link claim} the anchor keeps it.
  */
 export interface AnchorOwner {
   /** Whether the node at `path` is the one its bare id stands for. */
@@ -24,19 +25,29 @@ export interface AnchorOwner {
   opens(path: readonly string[]): boolean;
 }
 
-function anchorOwner(namesNode: AnchorOwner["namesNode"]): AnchorOwner {
-  const owners = new Map<string, string>();
-  const opens: AnchorOwner["opens"] = (path) => {
-    const id = path[path.length - 1];
-    return namesNode(path) && owners.get(sanitizeId(id)) === id;
-  };
+/** The anchor of a view's top level, which no node can take. */
+const ROOT_SEGMENT = "root";
+
+/**
+ * @param taken Anchors that are not a node's, such as the view's top level.
+ */
+function anchorOwner(namesNode: AnchorOwner["namesNode"], taken: string[] = []): AnchorOwner {
+  // Keyed by the full path: a top-level node and a system's node can have one
+  // index path (`d.c`), and two teams of one id can sit at two depths.
+  const owners = new Map(taken.map((segment) => [segment, ""]));
+  const written = new Set<string>();
+  const opens: AnchorOwner["opens"] = (path) =>
+    namesNode(path) && owners.get(sanitizeId(path[path.length - 1])) === nodePathRefId(path);
   return {
     namesNode,
     claim(path) {
-      const id = path[path.length - 1];
-      const segment = sanitizeId(id);
-      if (namesNode(path) && !owners.has(segment)) owners.set(segment, id);
-      return opens(path);
+      const segment = sanitizeId(path[path.length - 1]);
+      const key = nodePathRefId(path);
+      if (namesNode(path) && !owners.has(segment)) owners.set(segment, key);
+      // Two top-level nodes of one id have one path: the second writes no level.
+      if (!opens(path) || written.has(key)) return false;
+      written.add(key);
+      return true;
     },
     opens,
   };
@@ -71,13 +82,14 @@ export function systemAnchorOwners(
     if (seen === undefined) firstSeen.set(id, key);
     return (seen ?? key) === key;
   };
-  return { system: anchorOwner(namesNode), entity: anchorOwner(namesNode) };
+  return { system: anchorOwner(namesNode, [ROOT_SEGMENT]), entity: anchorOwner(namesNode) };
 }
 
 /**
  * The org view's counterpart. It tells ids apart, not teams: two teams of one
- * id both name it, as the org drill-down does not tell them apart (#4149).
+ * id in two organizations both name it, and the first one keeps it, as the org
+ * drill-down does not tell them apart (#4149).
  */
 export function orgAnchorOwner(): AnchorOwner {
-  return anchorOwner(() => true);
+  return anchorOwner(() => true, [ROOT_SEGMENT]);
 }

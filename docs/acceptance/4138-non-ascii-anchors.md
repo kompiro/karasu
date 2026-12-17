@@ -51,6 +51,10 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/anchor-non-ascii.test.ts` › buildDrillDownSvg: non-ASCII ids of one length (#4138) › leaves a shared ASCII anchor on the level it opened, whatever the depth ／ buildAllViewsSvg: … 同じ ／ leaves a shared ASCII anchor of two teams on the level it opened (#4138)
 
+- [x] AT-L: 1 つの SVG に同じアンカーを 2 回書かない。トップレベルのノードとシステムの中のノードが同じ経路になるとき、トップレベルに同じ id のノードが 2 つあるとき、id が `root` のノード、深さの違う同じ id の team でも、最初に書いていたレベルだけを残す
+
+  > ✅ Automated — `packages/core/src/renderer/anchor-non-ascii.test.ts` › writes each anchor once for %s ／ writes the anchor of two teams of one id at two depths once
+
 ### AC-3: アプリは日本語の id のリンクを開く
 
 - [x] AT-E: `公開` に入って再読み込みすると `公開` のまま開き、戻ると親、進むと `公開` が開く。再読み込みで履歴の項目は増えない
