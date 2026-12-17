@@ -1,9 +1,15 @@
 import KarasuEditor, { type Monaco } from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
 import { useCallback, useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import { useTheme } from "../theme/index.js";
 
 interface EditorPaneProps {
+  /**
+   * Names the document being edited (`AppState.documentKey`): the same one after
+   * a rename, another one for another file. Each gets a Monaco model of its own.
+   */
+  documentKey: string;
   value: string;
   onChange: (value: string) => void;
   /** Called once when the Monaco editor instance is ready */
@@ -131,7 +137,22 @@ function registerKrsLanguage(monaco: Monaco): void {
   });
 }
 
-export function EditorPane({ value, onChange, onEditorReady, onFormat }: EditorPaneProps) {
+/**
+ * Hands an edit to the parent and renders it before the next key. KarasuEditor
+ * writes a `value` that differs from the buffer into it, so a render that comes
+ * a key late would take that key back.
+ */
+function renderChange(onChange: (value: string) => void, value: string): void {
+  flushSync(() => onChange(value));
+}
+
+export function EditorPane({
+  documentKey,
+  value,
+  onChange,
+  onEditorReady,
+  onFormat,
+}: EditorPaneProps) {
   const { effectiveTheme } = useTheme();
   const monacoRef = useRef<Monaco | null>(null);
   // Keep a ref so the Shift+Alt+F keybinding always calls the latest onFormat,
@@ -141,20 +162,48 @@ export function EditorPane({ value, onChange, onEditorReady, onFormat }: EditorP
     onFormatRef.current = onFormat;
   }, [onFormat]);
 
-  // Latest onChange in a ref so composition-end handler (registered once at
-  // mount) can flush via the current parent callback.
-  const onChangeRef = useRef(onChange);
-  useEffect(() => {
-    onChangeRef.current = onChange;
-  }, [onChange]);
-
   // Gate value propagation while an IME composition is in flight. Pushing
   // intermediate values back into the controlled `value` prop disturbs the
   // browser-level composition (e.g. Google JP IME on Blink), causing dropped
   // or duplicated characters. Buffer the latest value and flush on
-  // compositionEnd.
+  // compositionEnd. Opening another file ends the composition, so the value
+  // keeps the onChange of the file it was typed in (#4101).
   const isComposingRef = useRef(false);
-  const pendingValueRef = useRef<string | null>(null);
+  const pendingRef = useRef<{ value: string; onChange: (value: string) => void } | null>(null);
+  const endComposition = useCallback(() => {
+    isComposingRef.current = false;
+    const pending = pendingRef.current;
+    pendingRef.current = null;
+    // In a microtask: when a file switch ends the composition, this runs inside
+    // React's own effects, where flushSync does nothing.
+    if (pending) queueMicrotask(() => renderChange(pending.onChange, pending.value));
+  }, []);
+
+  // A model lasts as long as its document stays open, so undo never reaches the
+  // content of another file, or of one that had the name before (#4100). Monaco
+  // itself gives the undo history back when a key is opened again with exactly
+  // the content it was left with. KarasuEditor's effects run first, so it has
+  // switched to the model of `documentKey` by now.
+  const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
+  const modelRef = useRef<editor.ITextModel | null>(null);
+  useEffect(() => {
+    const opened = editorRef.current?.getModel() ?? null;
+    if (modelRef.current !== opened) {
+      modelRef.current?.dispose();
+      // Where Monaco types into a textarea (no EditContext: Firefox, Safari), a
+      // switch drops the composition without an event.
+      endComposition();
+    }
+    modelRef.current = opened;
+    // `documentKey` is a trigger, not a value this body reads: the model changes with it.
+    // eslint-disable-next-line react/exhaustive-effect-dependencies
+  }, [documentKey, endComposition]);
+
+  // A composition still held back here is in the open document, so a rename
+  // meanwhile moved it too. One that a switch cut short was handed over above.
+  useEffect(() => {
+    if (pendingRef.current) pendingRef.current.onChange = onChange;
+  }, [onChange]);
 
   const handleBeforeMount = useCallback((monaco: Monaco) => {
     monacoRef.current = monaco;
@@ -163,6 +212,8 @@ export function EditorPane({ value, onChange, onEditorReady, onFormat }: EditorP
 
   const handleMount = useCallback(
     (editorInstance: editor.IStandaloneCodeEditor) => {
+      editorRef.current = editorInstance;
+      modelRef.current = editorInstance.getModel();
       onEditorReady?.(editorInstance);
       const monaco = monacoRef.current;
       if (monaco) {
@@ -176,26 +227,19 @@ export function EditorPane({ value, onChange, onEditorReady, onFormat }: EditorP
       editorInstance.onDidCompositionStart(() => {
         isComposingRef.current = true;
       });
-      editorInstance.onDidCompositionEnd(() => {
-        isComposingRef.current = false;
-        const pending = pendingValueRef.current;
-        pendingValueRef.current = null;
-        if (pending !== null) {
-          onChangeRef.current(pending);
-        }
-      });
+      editorInstance.onDidCompositionEnd(endComposition);
     },
-    [onEditorReady],
+    [onEditorReady, endComposition],
   );
 
   const handleChange = useCallback(
     (newValue: string | undefined) => {
       const next = newValue ?? "";
       if (isComposingRef.current) {
-        pendingValueRef.current = next;
+        pendingRef.current = { value: next, onChange };
         return;
       }
-      onChange(next);
+      renderChange(onChange, next);
     },
     [onChange],
   );
@@ -206,6 +250,8 @@ export function EditorPane({ value, onChange, onEditorReady, onFormat }: EditorP
         height="100%"
         language={KRS_LANGUAGE_ID}
         theme={effectiveTheme === "light" ? "karasu-light" : "karasu-dark"}
+        // Monaco parses it as a URI, which would read `a%20b` and `a b` as one file.
+        path={encodeURIComponent(documentKey)}
         value={value}
         onChange={handleChange}
         beforeMount={handleBeforeMount}

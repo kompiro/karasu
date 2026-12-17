@@ -8,6 +8,8 @@ import { EditPaneToolbar } from "./EditPaneToolbar.js";
 import { SettingsPane } from "./SettingsPane.js";
 
 interface EditPaneProps {
+  /** Names the document in the editor (`AppState.documentKey`). */
+  documentKey: string;
   value: string;
   onChange: (value: string) => void;
   onEditorReady?: (editor: editor.IStandaloneCodeEditor) => void;
@@ -26,6 +28,7 @@ interface EditPaneProps {
 }
 
 export function EditPane({
+  documentKey,
   value,
   onChange,
   onEditorReady,
@@ -49,6 +52,7 @@ export function EditPane({
       />
       {activeTab === "editor" && (
         <EditorPane
+          documentKey={documentKey}
           value={value}
           onChange={onChange}
           onEditorReady={onEditorReady}
