@@ -6,12 +6,14 @@ date: 2026-06-30
 applicable_to:
   - "mount 時に hash / 共有ペイロードから state を復元する hook（activeView / viewPath / highlight / 選択中ブロック など）"
   - "子 effect で復元 dispatch した後に、親の seed/初期化 effect が SELECT_FILE → VIEW_RESET 等で同じ state を巻き戻す構成（MemoryModeApp + useHistoryNavigation）"
+  - "`popstate` で受けた hash の id を、図とは別に届く index で解決する hook"
 known_consumers:
   - history-navigation
 discovered_from:
   - issue: "#1842"
   - issue: "#3208"
   - issue: "#3284"
+  - issue: "#4145"
   - root_cause_file: "packages/app/src/hooks/useHistoryNavigation.ts"
 related_to:
   - TPL-1827
@@ -46,6 +48,17 @@ commit されるまで、hash の書き込みはすべて replace にする。**
 だけでは足りない。effect ② の dispatch は同じ commit の effect ③ にはまだ見えないので、
 dispatch した値と state を突き合わせて「反映済み」を判定する。
 
+### mount だけでなく、開いた直後の hash の移動も index を待つ（#4145）
+
+図と node-path index は別々の compile から来るので、図が画面に出た時点で index がまだ前のもの（起動直後なら
+空）のことがある。index が render された後も、`popstate` の listener が新しい index で張り直されるのは
+描画の後の passive effect なので、そのあいだの移動は古い index を見る。ここで「index に無い id は root」と
+解決すると、hash は drill 先を指したまま図だけが root に残り、後から index が届いても直らない。
+図は root に置いて drill を退避し（前の index の path を当てない）、compile が落ち着いた effect で解決する。mount の退避と違い、index が空でも compile が失敗しても、
+落ち着いた時点で必ず捨てる。待ち続けると、次の操作が push でなく replace になり、後で書かれた node へ図が勝手に移る。
+退避するのは、開いているファイルの index を待つ移動だけである。別のファイルを名指す移動と、最初のファイルが開く前の
+移動は、そのファイルの `SELECT_FILE` が view を reset するので、まだ drill が失われる。
+
 ## 想定される失敗モード
 
 - 共有リンクを開くと drill 先 node は復元されるのに highlight（選択強調）だけ消える、のような **復元値の非対称な欠落**
@@ -54,6 +67,7 @@ dispatch した値と state を突き合わせて「反映済み」を判定す�
 - 再適用を「index 充填を待たず」に行い、seed reset の**前**に走って結局上書きされる（順序の取り違え）
 - 再適用が index 変化のたびに発火し、ユーザー編集で index が再計算されるたび古い highlight が蘇る（一度きりにしていない）
 - **deep link を開いただけで history に entry が増え**、Back がリンク元に戻らず `#krs-system-root` などの途中の状態に着く（#3284）。replace の判定をフィールドごとに足すと、足し忘れたフィールドの再適用が push のまま残る
+- 図が出た直後に hash のリンクを踏む・Back を押すと、hash だけ変わって図が root のまま残る（#4145）。負荷の高い CI でだけ落ちる E2E として現れ、テスト側の待ちを足すと製品の不具合が隠れる
 - 復元の完了を「pending ref が空」だけで判定し、まだ commit されていない dispatch の直前の書き込みを push する
 
 ## チェックリスト
@@ -66,6 +80,7 @@ URL/共有から state を復元する hook を実装・修正するとき:
 - [ ] node だけでなく highlight / 選択中ブロック等、**復元値すべて**に deferral があるか（非対称な取りこぼしがないか）
 - [ ] 「mount → 子で復元 dispatch → 親 seed が reset → index 充填」を模した回帰テスト（空 index で再適用なし → index 充填で再適用、を rerender で検証）があるか
 - [ ] mount から復元が commit されるまでの hash の書き込みがすべて replace で、cold boot 後の `history.length` が 1 だけ増えるか。復元が終わった後のユーザー操作は push に戻るか（#3284）
+- [ ] `popstate` でも、開いているファイルの index が届く前の drill は退避し、届いてから解決しているか。待っているあいだに訪問者が動いたとき・index が空のとき・compile が失敗したときに捨てるか（#4145）
 
 ## 既知の対処パターン
 
@@ -87,3 +102,5 @@ URL/共有から state を復元する hook を実装・修正するとき:
 - `packages/app/src/hooks/useHistoryNavigation.test.ts` › `a cold boot on a deep link adds no history entry (#3284)`（実 reducer で、復元が commit されるまで `pushState` が 0 回、その後のユーザー操作は push）
 - `packages/e2e/tests/at-3284-deep-link-cold-boot-history.spec.ts` › `a cold boot at ${hash} adds one history entry, and Back leaves it (AT-B)`（実アプリの cold boot で `history.length` が 1 だけ増え、Back でリンク元に戻る）
 - `packages/app/src/hooks/history-restore-matrix.test.ts` — `parseHash` が返す全フィールド（`keyof` への `Record`。新しいフィールドは行を足すまで型検査で落ちる）について、Project mode の cold boot の順序を実 reducer の上で通す。seed のファイルが開いていて index もある状態で hash 付きで mount し、hook が hash の名指すファイルを `onFileChange` で開かせ、その `SELECT_FILE` が view を reset する。各フィールドの各部分（org tree なら tab と mode、entity なら drill と mode）が reset を越えて戻ること（2 つ目の項目）と、訪問者が離れた後に index が変わり再描画されても、どの部分も再適用されないこと（3 つ目の項目）を確かめる。dispatch の回数に上限を置き、消費しない pending ref の再適用ループもハングではなく失敗になる。highlight を退避しない・highlight / view の pending を消費しない・node を退避しない・名指すファイルを開かない・ファイルを待たずに再適用する、の 6 つで赤くなるのを確かめた。org tree と entity の mode は reducer の外の state なので、reset で消えないことは hook でなく持ち主の作りによる。Memory / Serve mode の順序（index が後から埋まる）は #3284 のテストが見る。対象はこの hook だけで、別の hook が URL から state を復元し始めても表には加わらない。このため 1・4・5 つ目の項目は印なし
+- `packages/app/src/hooks/useHistoryNavigation.test.ts` › `a move that arrives before the open file's index (#4145)`（index が前のファイルのまま・index は render 済みで listener が張り直される前、の両方で drill が届き、その後のファイルの切り替えは 1 回ずつ push。後者は `act` が passive effect を commit と一緒に流すので、`act` を使わずに再現する。訪問者の操作・空の index・compile の失敗では捨て、終わった後の操作は push）
+- `packages/e2e/tests/at-3883-fit-diagram-to-pane.spec.ts` › `another domain's entity view starts whole (AT-E)`（起動直後に hash で移る。修正前は並列 10 の繰り返し 250 回で 116 回落ちた）
