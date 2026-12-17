@@ -12,7 +12,7 @@ related_to:
   - ADR-2474
   - ADR-784
 scope:
-  packages: [app, cli, docs-site, vscode-e2e]
+  packages: [app, cli, core, docs-site, e2e, vscode-e2e]
   concerns: [ci, dependencies, security]
 ---
 
@@ -49,8 +49,8 @@ kompiro は 2026-12-16 に 3 つともこの形で承認した。
 | #4113 | `tailwind-merge` | 3.7.1 → 3.7.3 | patch | app（runtime） | low | 採用 | rebase 後にマージ |
 | #4114 | `fflate` | 0.8.3 → 0.8.4 | patch | app（runtime） | low | 採用 | rebase 後にマージ |
 | #4115 | `@playwright/test` | 1.65.1 → 1.65.2 | patch | root・e2e（dev） | low | 採用 | rebase 後にマージ |
-| #4116 | `astro` | 7.4.13 → 7.4.14 | patch | docs-site（dev） | low | 採用 | rebase 後にマージ |
-| #4117 | `vscode-extension-tester` | 8.30.0 → 8.31.0 | minor | vscode-e2e（dev） | low | 採用 | rebase 後にマージ |
+| #4116 | `astro` | 7.4.13 → 7.4.14 | patch | docs-site（dev） | low | 採用 | rebase 後にマージ（推移依存が繰り上がり） |
+| #4117 | `vscode-extension-tester` | 8.30.0 → 8.31.0 | minor | vscode-e2e（dev） | low | 採用 | rebase 後にマージ（推移依存が繰り上がり） |
 | #4118 | `@vitejs/plugin-react` | 6.3.0 → 6.3.1 | patch | app（dev） | low | 採用 | rebase 後にマージ |
 | #4119 | `lefthook` | 2.2.4 → 2.3.2 | minor | root（dev） | low | 採用 | rebase 後にマージ |
 | #4120 | `@testing-library/user-event` | 14.6.13 → 14.6.14 | patch | app（dev） | low | 採用 | rebase 後にマージ |
@@ -208,6 +208,7 @@ extension host の job も green。追加行の `child_process` は、同梱さ�
 lock の動きは次のとおり。
 
 - `glob` 15.0.2 とその下の `minimatch` 11.0.11・`path-scurry` 4.1.1・`brace-expansion` 5.1.4 は `vscode-extension-tester` の下だけ
+  （マージした版では `glob` 15.0.3 と `minimatch` 11.0.12。「結果」を参照）
 - `tar` 8.1.5 と `js-yaml` 5.5.1 は、8.1.0 と 5.5.0 を置き換える
 - `mocha` 11.8.0 と `test-exclude` の `glob` が 14.0.6 から 14.0.7 に移る。`glob` 14.0.7 の下の `path-scurry` は 3.0.3 から 3.0.0 に
   下がるが、3.0.0 は `glob` 14.0.6 の下で既に使っている版である
@@ -260,13 +261,14 @@ ADR-4005 と同じ条件で、15 本の bot PR を 1 本ずつマージした。
 
 - **マージの条件**: PR の merge-base と、その時点の `origin/main` とで、`pnpm-lock.yaml`・`pnpm-workspace.yaml`・ルートと
   `packages/*` の `package.json` が同一であること。#4110 は `.github/workflows/` で同じ条件を見た
-- **版の照合**: 新しい head が足す版が、分析した版であること。外側の版があれば止めて分析し直した
+- **版の照合**: 新しい head が足す版が、分析した版であること。外側の版があれば
+  分析し直し、low なら続ける。low でない版か新しいパッケージ名が出たら止めて kompiro に確認する（今回は該当なし）
 - head は `--match-head-commit` で固定し、required check が green で mergeStateStatus が `CLEAN` であることを前提にした
 - **事後の照合**: マージでできた main の commit の lock が、PR の head の lock と同一であること。15 本すべてで同一だった
 
 マージの順序は #4110・#4125・#4117・#4123・#4112・#4116・#4118・#4120・#4115・#4121・#4114・#4113・#4111・#4119・#4124 で、
 2026-12-16 の 12:59 から 20:29 UTC までかかった。次の版が早く cooldown を抜ける PR から入れるという Design Doc の順序から、
-#4116 と #4118 が #4120 より先になった点がずれている。Dependabot が rebase を済ませた PR から取ったためである（下記）。
+#4116 が #4120 より、#4118 が #4120・#4115・#4121・#4114・#4113 より先になった点がずれている。Dependabot が rebase を済ませた PR から取ったためである（下記）。
 
 トリアージの時点の main（`09cf1ee68`）と 15 本を入れた後の main（`72b2ac91e`）の lock を比べると、増えた 189 版はすべて分析済みで、
 新しいパッケージ名は `@radix-ui/utils` だけだった。同じ main で `pnpm install --frozen-lockfile` が通り、docs-site のビルドも
@@ -281,7 +283,7 @@ lifecycle script の追加、新しいパッケージ名、advisory の該当は
 | PR | 版 | 経路 | 公開（UTC） | 分析の結論 |
 | --- | --- | --- | --- | --- |
 | #4117 | `glob` 15.0.3、`minimatch` 11.0.12 | `vscode-extension-tester` の下 | 12-08 | どちらも trusted publishing のまま |
-| #4117 | `yargs` 18.2.0 → 18.2.1 | vscode-e2e | 12-08 | trusted publishing（`release-please.yml`）のまま。変更は `extends` のパスの判定、`--no-` の補完の修正、翻訳。maintainers から `oss-bot` が外れた |
+| #4117 | `yargs` 18.2.0 → 18.2.1 | `vscode-extension-tester` の下の `c8` | 12-08 | trusted publishing（`release-please.yml`）のまま。変更は `extends` のパスの判定、`--no-` の補完の修正、翻訳。maintainers から `oss-bot` が外れた |
 | #4123 | `@babel/parser`・`@babel/types` 8.1.6 | root | 12-08 | trusted publishing（`release.yml`、tag `v8.1.6`）のまま |
 | #4112 | `knip` 6.55.0（直接の bump） | root | 12-09 | publisher は同じ webpro。#4112 の CI の knip は green |
 | #4112 | `get-tsconfig` 4.14.6 | `knip` の下 | 12-04 | trusted publishing のまま |
@@ -323,5 +325,3 @@ lifecycle script の追加、新しいパッケージ名、advisory の該当は
 
 - マージの途中で、`semver` 7.8.5 の alert #136（ReDoS、medium）が開いた。lock では `@vscode/test-electron` の下だけにあり、今回の
   bump では動いていない。`/hane:security-alert` で扱う
-- `vscode-extension-tester` 8.31.0 に、Linux ARM で ARM 版の ChromeDriver を取る修正が入った。手元の devcontainer（aarch64）で
-  WebView の E2E が動くようになったかは試していない
