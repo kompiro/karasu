@@ -230,22 +230,39 @@ it.each([
     "a top-level node and a system's node with one index path",
     `system d { domain c { usecase x {} } } domain d { usecase c { resource r } }`,
     "krs-system-c",
-    "S.d.c.x",
+    "d.c.x",
   ],
   [
     "two top-level nodes of one id",
     `service x { domain D { usecase U {} } } domain x { usecase V {} }`,
     "krs-system-x",
-    "S.__unassigned__.x.D",
+    "__unassigned__.x.D",
   ],
-  ["a node whose id is root", `system S { service root { domain D { usecase U {} } } }`, "", ""],
+  [
+    "a node whose id is root",
+    `system S { service root { domain D { usecase U {} } } }`,
+    "krs-system-D",
+    "S.root.D.U",
+  ],
 ])("writes each anchor once for %s", (_case, src, anchor, shown) => {
   for (const build of [buildDrillDownSvg, buildAllViewsSvg]) {
     const { svg } = build(Parser.parse(src).value);
     expect(repeated(anchorsOf(svg))).toEqual([]);
     const ids = new Set(anchorsOf(svg));
     for (const [, href] of svg.matchAll(/href="#(krs-[^"]+)"/g)) expect(ids).toContain(href);
-    if (anchor) expect(levelBody(svg, anchor)).toContain(`data-node-path="${shown.slice(2)}"`);
+    expect(levelBody(svg, anchor)).toContain(`data-node-path="${shown}"`);
+  }
+});
+
+// `#krs-system-root` and `#krs-entity-root` open the top level, in the app too.
+it("leaves a node whose id is root without a level of its own", () => {
+  for (const build of [buildDrillDownSvg, buildAllViewsSvg]) {
+    const { svg } = build(
+      Parser.parse(`system S { service A { domain root { usecase U {} entity E {} } } }`).value,
+    );
+    expect(cardLinks(levelBody(svg, "krs-system-A"))).toEqual({});
+    expect(anchorsOf(svg)).not.toContain("krs-entity-root");
+    expect(levelBody(svg, "krs-system-root")).not.toContain('data-node-path="S.A.root.U"');
   }
 });
 
@@ -255,7 +272,9 @@ it("writes the anchor of two teams of one id at two depths once", () => {
       .value,
   );
   expect(repeated(anchorsOf(svg))).toEqual([]);
-  expect(levelBody(svg, "krs-org-T")).toContain("x");
+  const t = levelBody(svg, "krs-org-T");
+  expect(t).toContain(">x<");
+  expect(t).not.toContain(">y<");
 });
 
 describe("every shipped example", () => {

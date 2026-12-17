@@ -51,9 +51,9 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/anchor-non-ascii.test.ts` › buildDrillDownSvg: non-ASCII ids of one length (#4138) › leaves a shared ASCII anchor on the level it opened, whatever the depth ／ buildAllViewsSvg: … 同じ ／ leaves a shared ASCII anchor of two teams on the level it opened (#4138)
 
-- [x] AT-L: 1 つの SVG に同じアンカーを 2 回書かない。トップレベルのノードとシステムの中のノードが同じ経路になるとき、トップレベルに同じ id のノードが 2 つあるとき、id が `root` のノード、深さの違う同じ id の team でも、最初に書いていたレベルだけを残す
+- [x] AT-L: 1 つの SVG に同じアンカーを 2 回書かない。トップレベルのノードとシステムの中のノードが同じ経路になるとき、トップレベルに同じ id のノードが 2 つあるとき、深さの違う同じ id の team でも、最初に書いていたレベルだけを残す。id が `root` のノードはレベルもカードのリンクも持たない（`#krs-system-root`・`#krs-entity-root` はアプリでも最上位を開く）
 
-  > ✅ Automated — `packages/core/src/renderer/anchor-non-ascii.test.ts` › writes each anchor once for %s ／ writes the anchor of two teams of one id at two depths once
+  > ✅ Automated — `packages/core/src/renderer/anchor-non-ascii.test.ts` › writes each anchor once for %s ／ leaves a node whose id is root without a level of its own ／ writes the anchor of two teams of one id at two depths once
 
 ### AC-3: アプリは日本語の id のリンクを開く
 

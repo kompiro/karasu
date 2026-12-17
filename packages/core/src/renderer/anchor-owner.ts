@@ -82,7 +82,7 @@ export function systemAnchorOwners(
     if (seen === undefined) firstSeen.set(id, key);
     return (seen ?? key) === key;
   };
-  return { system: anchorOwner(namesNode, [ROOT_SEGMENT]), entity: anchorOwner(namesNode) };
+  return { system: anchorOwner(namesNode, [ROOT_SEGMENT]), entity: anchorOwner(namesNode, [ROOT_SEGMENT]) };
 }
 
 /**
