@@ -229,6 +229,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-4005](4005-dependabot-triage-2026-12-07.md) — Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま採用し、rebase で動いた 8 版は分析し直してマージする
 - [ADR-4028](4028-merger-closes-linked-issues.md) — Low PR merger の App に Issues の書き込み権限を足し、マージした PR の Closes で Issue が閉じるようにする
 - [ADR-4094](4094-file-issues-by-effect.md) — PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは PR の記録に残す
+- [ADR-4129](4129-dependabot-triage-2026-12-14.md) — Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint だけ差し替え PR で入れ、要らなくなった override の tar@7 を消す
 - [ADR-9001](9001-monorepo.md) — モノレポ構成の採用
 - [ADR-9020](9020-npm-trusted-publishing-oidc.md) — npm publish を Trusted Publishing（GitHub OIDC）に移行し `NPM_TOKEN` を廃止する
 
