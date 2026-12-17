@@ -17,6 +17,12 @@ export interface AppState {
   projects: Project[];
   // ファイル管理
   currentFilePath: string | null;
+  /**
+   * Names the document in the editor, which keeps its undo history and cursor
+   * per document (#4100). It comes from the path the file was opened under
+   * (`documentKeyFor`), and a rename leaves it alone: what is being typed goes on.
+   */
+  documentKey: string;
   fileContent: string;
   fileTree: DirEntry[];
   /**
@@ -68,6 +74,7 @@ export const initialState: AppState = {
   currentProject: null,
   projects: [],
   currentFilePath: null,
+  documentKey: "",
   fileContent: "",
   fileTree: [],
   lastKrsFilePath: null,
@@ -146,6 +153,13 @@ export type AppAction =
   | { type: "SET_COMPARE_SOURCE"; source: CompareSource | null }
   | { type: "TOGGLE_DIFF_SWAPPED" };
 
+function documentKeyFor({ currentFilePath, documentKey }: AppState, path: string): string {
+  if (path === currentFilePath) return documentKey;
+  // The open file was renamed from `path`, and another file has that name now.
+  // No path ends in a slash, so the key cannot be one another file gets.
+  return path === documentKey ? `${path}/` : path;
+}
+
 export function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
     case "SET_PROJECTS":
@@ -157,6 +171,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         ...VIEW_RESET,
         currentProject: action.project,
         currentFilePath: null,
+        documentKey: "",
         fileContent: "",
         fileTree: [],
         lastKrsFilePath: null,
@@ -169,6 +184,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         ...state,
         ...VIEW_RESET,
         currentFilePath: action.path,
+        documentKey: documentKeyFor(state, action.path),
         fileContent: action.content,
         lastKrsFilePath:
           action.path === "" ? null : isKrsFile(action.path) ? action.path : state.lastKrsFilePath,
@@ -211,7 +227,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       const entryIsGone = !!lastKrsFilePath && isAtOrBelow(lastKrsFilePath, action.path);
       return {
         ...state,
-        ...(openIsGone && { ...VIEW_RESET, currentFilePath: "", fileContent: "" }),
+        ...(openIsGone && { ...VIEW_RESET, currentFilePath: "", documentKey: "", fileContent: "" }),
         lastKrsFilePath: openIsGone || entryIsGone ? null : lastKrsFilePath,
         ...(comparedIsGone && { compareSource: null, diffSwapped: false }),
       };

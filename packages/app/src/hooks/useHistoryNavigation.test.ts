@@ -4,9 +4,11 @@ import { renderHook, act, cleanup } from "@testing-library/react";
 import { buildHash, isSameHash, parseHash, shareTargetToHash } from "./history-hash.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
 import { anchorId } from "@karasu-tools/core";
-import { useReducer } from "react";
+import { createElement, useLayoutEffect, useReducer, useState } from "react";
+import { createRoot } from "react-dom/client";
 import { appReducer, initialState, type AppAction } from "../state/app-reducer.js";
 import type { FileSelectionStatus } from "./useFileSelection.js";
+import { endDeepLinkRestore } from "../state/deep-link-restore.js";
 import { useCrossNavigation } from "./useCrossNavigation.js";
 
 afterEach(cleanup);
@@ -1275,6 +1277,219 @@ describe("useHistoryNavigation", () => {
       await act(async () => result.current.nav.navigateActiveView("system"));
       expect(pushState).toHaveBeenCalledTimes(1);
       pushState.mockRestore();
+    });
+
+    // #4145: the diagram is drawn by another compile than the index, so a
+    // move arrives while the index is still the previous file's.
+    describe("a move that arrives before the open file's index (#4145)", () => {
+      async function moveWhileCompiling(
+        hash: string,
+        { content = KRS, previous = "system S {}\n" } = {},
+      ) {
+        history.replaceState(null, "", "#krs-system-root");
+        const hook = renderOnIndexKrs(false, { mountContent: previous });
+        await act(async () => {
+          hook.result.current.dispatch({ type: "SELECT_FILE", path: "/b.krs", content });
+        });
+        history.pushState(null, "", hash);
+        const pushState = vi.spyOn(history, "pushState");
+        await act(async () => {
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        });
+        expect(hook.result.current.state.viewPath).toEqual([]);
+        return { ...hook, pushState };
+      }
+
+      it.each([
+        ["#krs-system-A", "system"],
+        ["#krs-org-A", "org"],
+        ["#krs-system-A?file=%2Fb.krs", "system"],
+      ] as const)("%s opens the drill once the index is in", async (hash, view) => {
+        const { result, compileNow, pushState } = await moveWhileCompiling(hash);
+        await compileNow();
+        expect(result.current.state.activeView).toBe(view);
+        expect(result.current.state.viewPath).toEqual(["A"]);
+        expect(pushState).not.toHaveBeenCalled();
+
+        // The restoration has ended: the visitor's next move is an entry.
+        await act(async () => {
+          result.current.dispatch({ type: "SET_ACTIVE_VIEW", activeView: "deploy" });
+        });
+        expect(pushState).toHaveBeenCalledTimes(1);
+        pushState.mockRestore();
+      });
+
+      // Without `act`, which would flush the passive effects along with the
+      // commit: the diagram is painted before they run, so a move can come
+      // when the index is rendered and the listener still holds the previous
+      // one.
+      it.each([
+        ["while the index compiles", "#krs-system-A"],
+        ["while the index compiles", "#krs-system-A?file=%2Fb.krs"],
+        ["before the listener is rebound", "#krs-system-A"],
+        ["before the listener is rebound", "#krs-system-A?file=%2Fb.krs"],
+      ] as const)("%s, %s drills, and each later file switch is one entry", async (when, hash) => {
+        const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+        const actEnvironment = env.IS_REACT_ACT_ENVIRONMENT;
+        env.IS_REACT_ACT_ENVIRONMENT = false;
+        history.replaceState(null, "", "#krs-system-root?file=%2Fb.krs");
+        const pushState = vi.spyOn(history, "pushState");
+        const empty = new Map<string, string[]>();
+        const index = new Map([["A", ["A"]]]);
+        let afterCommit = () => {};
+        let app!: {
+          state: typeof initialState;
+          dispatch: (action: AppAction) => void;
+          compiled: () => void;
+        };
+        function App() {
+          const [state, dispatch] = useReducer(appReducer, {
+            ...initialState,
+            currentFilePath: "/b.krs",
+            fileContent: KRS,
+          });
+          const [ready, setReady] = useState(false);
+          useHistoryNavigation(
+            makeOptions({
+              dispatch,
+              nodePathIndex: ready ? index : empty,
+              viewPath: state.viewPath,
+              currentFilePath: state.currentFilePath,
+              pathIndexState: ready ? "current" : "compiling",
+            }),
+          );
+          useLayoutEffect(() => afterCommit());
+          app = { state, dispatch, compiled: () => setReady(true) };
+          return null;
+        }
+        const move = () => {
+          history.replaceState(null, "", hash);
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        };
+        const root = createRoot(document.createElement("div"));
+        try {
+          root.render(createElement(App));
+          await vi.waitFor(() => expect(app).toBeDefined());
+          if (when === "while the index compiles") {
+            move();
+          } else {
+            afterCommit = () => {
+              afterCommit = () => {};
+              queueMicrotask(move);
+            };
+          }
+          app.compiled();
+          await vi.waitFor(() => expect(app.state.viewPath).toEqual(["A"]));
+          expect(pushState).not.toHaveBeenCalled();
+
+          for (const [i, path] of ["/c.krs", "/d.krs"].entries()) {
+            app.dispatch({ type: "SELECT_FILE", path, content: KRS });
+            await vi.waitFor(() => expect(location.hash).toContain(encodeURIComponent(path)));
+            expect(pushState).toHaveBeenCalledTimes(i + 1);
+          }
+        } finally {
+          root.unmount();
+          env.IS_REACT_ACT_ENVIRONMENT = actEnvironment;
+          pushState.mockRestore();
+        }
+      });
+
+      // The previous file has `A` in these, so its index could answer.
+      it("drops the drill when the visitor opens another file first", async () => {
+        const { result, compileNow, pushState } = await moveWhileCompiling("#krs-system-A", {
+          previous: KRS,
+        });
+        await act(async () => {
+          result.current.dispatch({ type: "SELECT_FILE", path: "/c.krs", content: KRS });
+        });
+        expect(result.current.state.viewPath).toEqual([]);
+        await compileNow();
+        expect(result.current.state.viewPath).toEqual([]);
+        pushState.mockRestore();
+      });
+
+      it("stays on the root when the compile fails", async () => {
+        const { result, failNow, compileNow, pushState } = await moveWhileCompiling(
+          "#krs-system-A",
+          { previous: KRS },
+        );
+        await failNow();
+        expect(result.current.state.viewPath).toEqual([]);
+        await act(async () => {
+          result.current.dispatch({ type: "SET_ACTIVE_VIEW", activeView: "deploy" });
+        });
+        expect(pushState).toHaveBeenCalledTimes(1);
+        await compileNow();
+        expect(result.current.state.viewPath).toEqual([]);
+        pushState.mockRestore();
+      });
+
+      it("stays on the root when only the previous file has the node", async () => {
+        const { result, compileNow, pushState } = await moveWhileCompiling("#krs-system-A", {
+          content: "system S {\n  service B {}\n}\n",
+          previous: KRS,
+        });
+        await compileNow();
+        expect(result.current.state.viewPath).toEqual([]);
+        pushState.mockRestore();
+      });
+
+      it("does not drill the open file when the hash names another one", async () => {
+        const { result, compileNow, pushState } = await moveWhileCompiling(
+          "#krs-system-A?file=%2Fc.krs",
+        );
+        await compileNow();
+        expect(result.current.state.currentFilePath).toBe("/b.krs");
+        expect(result.current.state.viewPath).toEqual([]);
+        pushState.mockRestore();
+      });
+
+      it("gives the drill up on a later move to the root", async () => {
+        const { result, compileNow, pushState } = await moveWhileCompiling("#krs-system-A");
+        history.replaceState(null, "", "#krs-system-root");
+        await act(async () => {
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        });
+        await compileNow();
+        expect(result.current.state.viewPath).toEqual([]);
+        pushState.mockRestore();
+      });
+
+      // A file with no teams, or no services yet, compiles to an empty index.
+      it("gives the drill up when the file's own index is empty", async () => {
+        const { result, compileNow, pushState } = await moveWhileCompiling("#krs-system-A", {
+          content: "system S {}\n",
+        });
+        await compileNow();
+        await act(async () => {
+          result.current.dispatch({ type: "SET_ACTIVE_VIEW", activeView: "deploy" });
+        });
+        expect(pushState).toHaveBeenCalledTimes(1);
+
+        // `A` is written later: the view does not jump to it.
+        await act(async () => {
+          result.current.dispatch({ type: "UPDATE_FILE_CONTENT", path: "/b.krs", content: KRS });
+        });
+        await compileNow();
+        expect(result.current.state.viewPath).toEqual([]);
+        pushState.mockRestore();
+      });
+
+      it.each(["drill", "tab", "file click"])(
+        "gives the drill up on the visitor's %s",
+        async (by) => {
+          const { result, compileNow, pushState } = await moveWhileCompiling("#krs-system-A");
+          await act(async () => {
+            if (by === "drill") result.current.nav.navigateViewPath([]);
+            else if (by === "tab") result.current.nav.navigateActiveView("deploy");
+            // What a click on the open file does (`useFileSelection`).
+            else endDeepLinkRestore();
+          });
+          await compileNow();
+          expect(result.current.state.viewPath).toEqual([]);
+          pushState.mockRestore();
+        },
+      );
     });
 
     // The named file opened as an empty buffer, so the hash's tab waits for
