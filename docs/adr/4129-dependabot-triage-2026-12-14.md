@@ -256,7 +256,7 @@ provenance は前の版と同じ。差分は、同梱の `cross-spawn` を 7.1.0
 
 ## 結果
 
-ADR-4005 と同じ条件で、15 本の bot PR を 1 本ずつマージした。
+ADR-4005 と同じ条件で、15 本の bot PR を 1 本ずつマージした。12-17 に kompiro が #4136 と #4137 をマージし、決定の 3 つがすべて main に入った。
 
 - **マージの条件**: PR の merge-base と、その時点の `origin/main` とで、`pnpm-lock.yaml`・`pnpm-workspace.yaml`・ルートと
   `packages/*` の `package.json` が同一であること。#4110 は `.github/workflows/` で同じ条件を見た
@@ -270,7 +270,8 @@ ADR-4005 と同じ条件で、15 本の bot PR を 1 本ずつマージした。
 
 トリアージの時点の main（`09cf1ee68`）と 15 本を入れた後の main（`72b2ac91e`）の lock を比べると、増えた 189 版はすべて分析済みで、
 新しいパッケージ名は `@radix-ui/utils` だけだった。同じ main で `pnpm install --frozen-lockfile` が通り、docs-site のビルドも
-81 ページを出力して成功した（WARN はトリアージ時と同じ 2 件）。
+81 ページを出力して成功した（WARN はトリアージ時と同じ 2 件）。#4136 と #4137 を入れた後の main（`f7aefc2f7`）でも、
+install・lint・docs-site のビルドが通った。
 
 ### rebase で入った版
 
