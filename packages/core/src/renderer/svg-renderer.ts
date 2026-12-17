@@ -24,11 +24,13 @@ import {
 } from "./canvas-controls.js";
 
 /**
- * Sanitizes a node ID for use in a CSS fragment identifier (e.g. href="#krs-view-X").
- * Replaces characters that are not alphanumeric, hyphen, or underscore with underscores.
+ * Sanitizes a node ID for use in a URL fragment (e.g. href="#krs-view-X").
+ * Letters, combining marks and digits of every script stay, as do `-` and `_`;
+ * every other character becomes `_`. So two Japanese ids of one length keep
+ * different anchors (#4138). Nothing changes for an ASCII id.
  */
 export function sanitizeId(id: string): string {
-  return id.replace(/[^a-zA-Z0-9_-]/g, "_");
+  return id.replace(/[^\p{L}\p{M}\p{N}_-]/gu, "_");
 }
 
 /**

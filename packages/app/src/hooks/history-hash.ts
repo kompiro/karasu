@@ -89,7 +89,10 @@ export function buildHash(
       throw new Error(`unhandled activeView: ${String(_exhaustive)}`);
     }
   }
-  const withHighlight = highlightNodeId ? `${base}:${highlightNodeId}` : base;
+  // `parseHash` decodes a highlight and ends it at `?`, so an id that holds either
+  // character is written escaped.
+  const highlight = highlightNodeId?.replace(/[%?]/g, encodeURIComponent);
+  const withHighlight = highlight ? `${base}:${highlight}` : base;
   return filePath ? `${withHighlight}?file=${encodeURIComponent(filePath)}` : withHighlight;
 }
 
@@ -107,6 +110,32 @@ export function shareTargetToHash(target: ShareTarget): string {
     entityView: target.entityView ?? false,
     highlight: target.highlight ?? null,
   });
+}
+
+/**
+ * Undo the percent-encoding of a fragment. A browser returns a non-ASCII
+ * character of `location.hash` encoded (`編集` as `%E7%B7%A8%E9%9B%86`), and a
+ * copied link carries that form too. A `%` that starts no valid sequence stays
+ * as it is: the value comes from a URL anyone can write, so it must not throw.
+ */
+function decodeFragment(fragment: string): string {
+  return fragment.replace(/(?:%[0-9a-fA-F]{2})+/g, (escaped) => {
+    try {
+      return decodeURIComponent(escaped);
+    } catch {
+      return escaped;
+    }
+  });
+}
+
+/**
+ * Whether two hashes name the same place, whichever of them the browser encoded.
+ * `?file=` is compared as written: `buildHash` encodes it already, and `+` and
+ * `%2B` name different files there.
+ */
+export function isSameHash(a: string, b: string): boolean {
+  const decodeAnchor = (hash: string) => hash.replace(/^[^?]*/, decodeFragment);
+  return decodeAnchor(a) === decodeAnchor(b);
 }
 
 /**
@@ -141,9 +170,11 @@ export function parseHash(hash: string): {
   let highlightNodeId: string | null = null;
   let base = core;
   if (colonIdx !== -1) {
-    highlightNodeId = core.slice(colonIdx + 1) || null;
+    highlightNodeId = decodeFragment(core.slice(colonIdx + 1)) || null;
     base = core.slice(0, colonIdx);
   }
+  // Decoded after the split, so an encoded `:` or `?` is not read as a separator.
+  base = decodeFragment(base);
 
   // Exhaustive dispatch table — `satisfies Record<ActiveView, ...>` on
   // PARSE_DISPATCHERS makes adding a new ActiveView a compile error here as

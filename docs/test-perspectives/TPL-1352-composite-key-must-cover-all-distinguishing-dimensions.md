@@ -21,6 +21,7 @@ discovered_from:
   - issue: "#3111"
   - issue: "#3481"
   - issue: "#3702"
+  - issue: "#4138"
   - root_cause_file: "packages/core/src/resolver/style-resolver.ts"
 related_to:
   - TPL-2167
@@ -201,8 +202,24 @@ path は segment の区切りを保つ injective な形に揃えること（call
 `edgeKey` が `#`（`edgeKindKey` が足す区切り）を含む端点も囲むこと。kind 無しのキーは `#sync` /
 `#async` で終わらなくなる。`ownsEdgeKey`（`#owns#` の区切り）が同じ規則をすでに使っていた。
 
+## 既知の consumer: deep link のアンカー（#4138）
+
+アンカー `krs-<view>-<id>` の `<id>` は `sanitizeId` を通り、ASCII の英数字以外がすべて `_` に
+なっていた。`編集` と `公開` がどちらも `#krs-system-__` になり、静的 SVG で片方のカードがもう一方の
+中身を開いた。文字を別の 1 文字に置き換える正規化は、置き換わる文字の側で違う id を同じ文字列にする。
+
+- 置き換える文字を減らす（全言語の文字と数字を残す）。公開済みの ASCII のアンカーは変えられないので、
+  記号だけが違う id（`a/b` と `a.b`）の衝突は残る
+- 残る衝突では、アンカーを持つノードを 1 つに決め（`anchor-owner.ts`）、もう一方のカードはリンク無しで
+  描く。決めるのは view ごと（`krs-system-` と `krs-entity-`）で、レベルを出すノードだけが持てる。
+  出さないノードが先に取ると、どこにも着かないアンカーになる
+- アプリは id の文字どおりに引くだけにする。置き換わった形から元の id を探すなら、モデルのすべての id を
+  見ないと候補の数を誤る。`nodePathIndex` は usecase を持たないので、それだけで探すと usecase のリンクが
+  別の domain を開いた
+
 ## 関連テスト
 
+- `packages/core/src/renderer/anchor-non-ascii.test.ts` — "non-ASCII ids of one length (#4138)" / "every shipped example › emits each anchor once"
 - `packages/core/src/renderer/svg-renderer.test.ts` — "keeps the sync edge solid when a parallel async edge exists between the same pair"
 - `packages/core/src/renderer/scoped-boundary-render.test.ts` — "collapses a same-named boundary independently per scope"
 - `packages/core/src/parser/node-path.test.ts` — "nodePathRefId (#2714) › tells apart the paths a plain join collapses"

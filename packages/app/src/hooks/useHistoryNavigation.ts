@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Dispatch } from "react";
 import type { AppAction, ActiveView, HighlightAttribute } from "../state/app-reducer.js";
-import { buildHash, parseHash } from "./history-hash.js";
+import { buildHash, isSameHash, parseHash } from "./history-hash.js";
 import { useLatestRef } from "./useLatestRef.js";
 import type { FileSelectionStatus } from "./useFileSelection.js";
 import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
@@ -401,7 +401,7 @@ export function useHistoryNavigation({
       highlight: highlightedNodeId,
       file: currentFilePath,
     });
-    if (location.hash !== newHash) {
+    if (!isSameHash(location.hash, newHash)) {
       const isInitialLoad = prev === null && currentFilePath !== null;
       if (isInitialLoad || restoringDeepLinkRef.current || moveLanded) {
         history.replaceState(null, "", newHash);

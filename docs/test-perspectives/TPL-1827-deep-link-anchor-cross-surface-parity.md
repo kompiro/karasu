@@ -12,6 +12,7 @@ known_consumers:
   - app-shell
 discovered_from:
   - issue: "#1827"
+  - issue: "#4138"
 related_to:
   - TPL-219
   - TPL-2167
@@ -49,6 +50,9 @@ identity キー）を各サーフェスが独立に組み立てると、一方�
   古い分岐のままで、その view への deep-link が片方で無言に壊れる。
 - target 値を `label` で組み立て、rename / i18n でアンカーが静かに陳腐化する。
 - 未検証の target を解決経路に流し、不正値で例外 / 誤遷移が起きる。
+- アンカーに ASCII 以外の文字が入り、ブラウザがパーセントエンコードして返した `location.hash` を
+  そのまま比べたり引いたりする。再読み込みで root に落ち、書いた hash と読んだ hash が一致しないので
+  履歴の項目が増える。途中でアンカーを受け渡す正規表現が `%` を通さず、アンカーを捨てる（#4138）。
 
 ## チェックリスト
 
@@ -58,6 +62,7 @@ identity キー）を各サーフェスが独立に組み立てると、一方�
 - [ ] identity キーは `id` であり `label` ではない（highlight / node / view すべて） [guard: `packages/app/src/permalink-corpus.test.ts`]
 - [ ] 静的 SVG（`drill-down-svg.ts`）と SPA（`buildHash`）が同一入力で同一アンカーを返す parity test がある
 - [ ] 外部 URL から来る target を validate し、未知 view / 解決不能 id は throw せず degrade する
+- [ ] URL から読んだアンカーを、ASCII 以外の id（`編集`）の生の形とパーセントエンコードされた形の両方で試す。読む側・比べる側・受け渡す側のどれも対象にする
 - [ ] 新しい `view`（`ActiveView` / `ShareTargetView`）を足したら両 producer・両パーサが網羅する（[TPL-1094](TPL-1094-enum-member-addition.md)） [guard: `packages/app/src/permalink-views.test.ts`]
 
 ## 既知の対処パターン
@@ -73,9 +78,11 @@ history hook をマウントさせ、既存のドリル / フォーカス解決�
 - `packages/app/src/hooks/useHistoryNavigation.test.ts` — `buildHash` ↔ `anchorId` parity
 - `packages/core/src/renderer/drill-down-svg.test.ts` — 静的 SVG の `<g id>` が `anchorId` 文法に一致
 - `packages/app/src/utils/inline-share.test.ts` — `decodeShare` の `target` round-trip と不正 view の degrade
+- `packages/app/src/hooks/useHistoryNavigation.test.ts` — "a hash with a non-ASCII id (#4138)" / "a drill into a non-ASCII id (#4138)"（5 つ目の項目）
+- `packages/app/src/render/share-page.test.ts` — "bounces #%s to the SPA with its anchor"（`/s` の受け渡し。5 つ目の項目）
 - `packages/app/src/utils/deep-link-anchor.test.ts` — `resolveDeepLinkHash` が `?krs=` と `#s=` payload target のどちらからでも `#krs-…` を返す
 - `packages/app/src/permalink-corpus.test.ts` — 同梱の全 example と、`sanitizeId` が書き換える id・id と違うラベル・全アンカー view（system / deploy / org / entity）を持つ fixture を静的バンドルに描き、差分出力のバンドル（`bundleSingleLevelViews`）も anchor を持たない 1 階層の SVG で描く。出てきた `id="krs-…"` がすべて、その view が指せる id（system / entity は論理ノード、org はチーム、deploy は `root` だけ）の `anchorId(view, id)` で、`href="#krs-…"` がすべてそのどれかに着くこと（1 つ目の項目）。全要素のラベルを変えて描き直しても、アンカー・リンク・SPA が復元した highlight と drill を照合する属性（`HighlightAttribute` の全要素への `Record` と `data-node-path`）が変わらないこと（2 つ目の項目）。最後のテストが、corpus がこの形を含むことを確かめる。producer を直書きにして sanitize しない、カードのリンクをラベルで引く、の 2 つで赤くなるのを確かめた
-- `packages/app/src/permalink-views.test.ts` — `ActiveView` と `ShareTargetView` が同じ集合であることを型で検査する。両側の producer とパーサ（`buildHash` の switch、`PARSE_DISPATCHERS`、`SHARE_TARGET_VIEWS`、静的バンドルの `BUNDLE_VIEWS`）はそれぞれ自分の union について網羅的なので、どちらの union に view を足しても全 producer・全パーサが型検査で落ちる（5 つ目の項目）。静的バンドルで落ちるのは「描くかどうか」の決定までで、描くと決めた view の pane の CSS や level の収集は手で足す
+- `packages/app/src/permalink-views.test.ts` — `ActiveView` と `ShareTargetView` が同じ集合であることを型で検査する。両側の producer とパーサ（`buildHash` の switch、`PARSE_DISPATCHERS`、`SHARE_TARGET_VIEWS`、静的バンドルの `BUNDLE_VIEWS`）はそれぞれ自分の union について網羅的なので、どちらの union に view を足しても全 producer・全パーサが型検査で落ちる（6 つ目の項目）。静的バンドルで落ちるのは「描くかどうか」の決定までで、描くと決めた view の pane の CSS や level の収集は手で足す
 - 4 つ目の項目は印なし。外部入力の入口（`parseHash`・`decodeShare`・`resolveDeepLinkHash`・`parseRepoPermalink`）を列挙する閉じた集合がコードに無く、入口を足しても fuzz の対象に加わらない
 
 ## 派生元 spec

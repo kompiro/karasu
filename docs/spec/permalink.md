@@ -41,9 +41,19 @@ fragment you copy from a rendered SVG resolves in the app, and vice versa.
   `#krs-system-<domainId>` and `parseHash` restores it. The share `target`
   carries it as the boolean `entityView` flag (mirroring `orgTree`).
 - **`<id>`** — the **author-given `id`** of the element to drill to, passed
-  through `sanitizeId` (non-`[A-Za-z0-9_-]` → `_`). The literal `root` denotes
-  the view's top level. Identity is always the `id`, never a `label` or any
-  translated/display string.
+  through `sanitizeId`: the letters, combining marks and digits of every script
+  stay, as do `-` and `_`, and every other character becomes `_`. `編集` is
+  `#krs-system-編集`, and `order/svc` is `#krs-system-order_svc`. The literal
+  `root` denotes the view's top level. Identity is always the `id`, never a
+  `label` or any translated/display string.
+  - A browser may show or copy a non-ASCII id percent-encoded
+    (`#krs-system-%E7%B7%A8%E9%9B%86`). Both forms open the same element.
+  - Ids that differ only in the replaced characters (`a/b` and `a.b`) share one
+    anchor, which opens one level. The static bundle gives it to the first of
+    them in walk order and draws the other's card without a link. The SPA looks
+    for an element whose `id` is written exactly as the anchor has it: for
+    `#krs-system-a_b` it opens the element `a_b` if the model has one, and the
+    view's top level if it has only `a/b`.
 - **`:<highlight>`** _(SPA only)_ — an optional `id` to focus-highlight on
   arrival. The static SVG has no highlight channel (CSS `:target` selects one
   element only), so this suffix is dropped there.
@@ -115,5 +125,11 @@ renames by `pnpm adr:check-permalinks` (the `@kompiro/adr-tools` `krs` kind),
 which fails CI when a `permalink:` anchor no longer resolves (#1830).
 Do not work around it by anchoring on `label` — labels are display/i18n strings
 and are explicitly not identity.
+
+**An anchor made when every non-ASCII character became `_` is stale too**
+([#4138](https://github.com/kompiro/karasu/issues/4138)). `#krs-system-__` stood
+for any two-character Japanese id. Unless the model has an element whose `id` is
+`__`, it opens the view's top level like a renamed `id`; copy the link again to
+get one that names the element. Anchors of ASCII ids are as they always were.
 
 > Related TPLs: [TPL-1827](../test-perspectives/TPL-1827-deep-link-anchor-cross-surface-parity.md) — the static-SVG and SPA-hash anchors must stay one id-based grammar; a divergence makes a permalink resolve on one surface but not the other; [TPL-2920](../test-perspectives/TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md) — where two nodes share an id, each consumer of the bare id names its landing, and the static bundle's is the SPA's; [TPL-3113](../test-perspectives/TPL-3113-written-path-resolves-to-its-node.md) — a path written for a node (the index entry, a card's `data-node-path`) resolves back to that node, so a top-level node reached by its system-less path is the one drawn.
