@@ -135,6 +135,7 @@ export function AppShell({
     highlightAttribute,
     displayMode,
     currentFilePath,
+    documentKey,
     currentProject,
     compareSource,
     diffSwapped,
@@ -469,6 +470,7 @@ export function AppShell({
           previewFocused={previewFocused}
           editorContent={
             <EditPane
+              documentKey={documentKey}
               value={fileContent}
               onChange={handleEditorChange}
               onEditorReady={handleEditorReady}
