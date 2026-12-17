@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { Parser } from "../../parser/parser.js";
 import type { KrsFile } from "../../types/ast.js";
+import { loadExampleCorpus } from "../../renderer/fixtures/example-corpus.js";
 import { buildDrawio } from "./build-drawio-project.js";
 
 function parse(src: string): KrsFile {
@@ -185,5 +186,195 @@ deploy prod {
     expect(cellOf("Shop_Api")).not.toContain("@deprecated");
     expect(cellOf("Admin_Api")).toContain("@deprecated");
     expect(cellOf("Admin_Api")).not.toContain("#external");
+  });
+});
+
+// draw.io adds a cell's geometry to its parent's origin, so a cell stored in any
+// other frame opens outside the container it belongs to (#3884). Every page of
+// every example is read back the way draw.io reads it.
+describe("buildDrawio: nested cells open inside their parent", () => {
+  interface Cell {
+    id: string;
+    parent: string;
+    container: boolean;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }
+
+  function vertices(xml: string): Cell[] {
+    const cell =
+      /<mxCell id="([^"]*)"[^>]*? parent="([^"]*)" vertex="1"([^>]*)>\s*<mxGeometry x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"/g;
+    return [...xml.matchAll(cell)].map((m) => ({
+      id: m[1]!,
+      parent: m[2]!,
+      container: m[3]!.includes('data-karasu-kind="container"'),
+      x: Number(m[4]),
+      y: Number(m[5]),
+      width: Number(m[6]),
+      height: Number(m[7]),
+    }));
+  }
+
+  it("gives every page, and every card of a page, its own id (#3884)", async () => {
+    const shared: string[] = [];
+    for (const entry of await loadExampleCorpus()) {
+      const xml = buildDrawio(entry.krsFile);
+      const ids = [...diagramIds(xml), ...vertices(xml).map((c) => c.id)];
+      const repeated = ids.filter((id, i) => ids.indexOf(id) !== i);
+      if (repeated.length > 0) shared.push(`${entry.name}: ${repeated.join(", ")}`);
+    }
+    expect(shared).toEqual([]);
+  }, 60_000);
+
+  it("attaches an edge to the card it names when both ids are Japanese", () => {
+    const krs = parse(`
+      system S {
+        service "編集" {}
+        service "公開" {}
+        service Web { -> "公開" }
+      }
+    `);
+    const xml = buildDrawio(krs, { view: "system" });
+    const target = /source="[^"]*-Web" target="([^"]*)"/.exec(xml)?.[1];
+    expect(xml).toMatch(new RegExp(`<mxCell id="${target}"[^>]*data-karasu-id="公開"`));
+    expect(xml).not.toMatch(new RegExp(`<mxCell id="${target}"[^>]*data-karasu-id="編集"`));
+  });
+
+  it("gives two systems whose ids differ only in punctuation their own pages", () => {
+    const source = `
+      system "a.b" { service X {} }
+      system "a/b" { service Y {} }
+    `;
+    const ids = diagramIds(buildDrawio(parse(source), { view: "system" }));
+    expect(ids).toEqual(["system", "system_a_b", "system_a_b_2"]);
+  });
+
+  it("spells an id with the letters, marks and digits of any script", () => {
+    // Decomposed `が`: a letter and a combining mark.
+    const xml = buildDrawio(parse('system "か\u3099注文２" { service A {} }'), { view: "system" });
+    expect(diagramIds(xml)).toContain("system_か\u3099注文２");
+  });
+
+  it.each([
+    ["a service named after its system", "Shop", "Shop"],
+    ["two ids that differ only in punctuation", "a.b", "a/b"],
+    ["a service spelled like the first root cell", "S", "0"],
+    ["a service spelled like the second root cell", "S", "1"],
+    // `か` with a voicing mark and with a semi-voicing mark, both decomposed.
+    ["two ids that differ only in a combining mark", "か\u3099", "か\u309a"],
+  ])("keeps the cells of %s apart", (_name, system, service) => {
+    const krs = parse(`
+      system "${system}" {
+        service "${service}" {
+          domain D { usecase U { resource R } -> E }
+          domain E {}
+        }
+        service Other { -> "${service}" }
+      }
+    `);
+    const pages = buildDrawio(krs, { view: "system" }).split("<diagram ").slice(1);
+    for (const page of pages) {
+      const ids = [...page.matchAll(/<mxCell id="([^"]*)"/g)].map((m) => m[1]);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+    // On the system's page the edge ends on the service's card.
+    const target = /source="[^"]*-Other" target="([^"]*)"/.exec(pages[1]!)?.[1];
+    expect(pages[1]).toMatch(
+      new RegExp(
+        `<mxCell id="${target}"[^>]*data-karasu-id="${service}" data-karasu-kind="service"`,
+      ),
+    );
+    // On the service's page its frame sits in the system's, and the cards in it.
+    const cells = vertices(pages[2]!);
+    const [outer, inner] = cells.filter((c) => c.container);
+    expect(inner!.parent).toBe(outer!.id);
+    expect(inner!.x).toBeLessThan(outer!.width);
+    const domains = cells.filter((c) => /-[DE]$/.test(c.id));
+    expect(domains.map((c) => c.parent)).toEqual([inner!.id, inner!.id]);
+  });
+
+  it("holds for every container and card of every example", async () => {
+    const outside: string[] = [];
+    let nestedContainers = 0;
+    for (const entry of await loadExampleCorpus()) {
+      const cells = vertices(buildDrawio(entry.krsFile));
+      const byId = new Map(cells.map((c) => [c.id, c]));
+      for (const cell of cells) {
+        const parent = byId.get(cell.parent);
+        if (!parent) continue;
+        if (cell.container) nestedContainers++;
+        const fits =
+          cell.x >= 0 &&
+          cell.y >= 0 &&
+          cell.x + cell.width <= parent.width + 1e-6 &&
+          cell.y + cell.height <= parent.height + 1e-6;
+        if (!fits) outside.push(`${entry.name}: ${cell.id} in ${parent.id}`);
+      }
+    }
+    expect(nestedContainers).toBeGreaterThan(0);
+    expect(outside).toEqual([]);
+  }, 60_000);
+});
+
+// An edge's end can be a container's frame rather than a card. Those edges were
+// left out, which on the deploy page is all of them.
+describe("buildDrawio: an edge that ends on a container", () => {
+  /** Every edge of a page as `source kind:id -> target kind:id`. */
+  function edges(page: string): string[] {
+    const name = new Map(
+      [
+        ...page.matchAll(
+          /<mxCell id="([^"]*)"[^>]*data-karasu-id="([^"]*)" data-karasu-kind="([^"]*)"/g,
+        ),
+      ].map((m) => [m[1], `${m[3]}:${m[2]}`]),
+    );
+    return [...page.matchAll(/ source="([^"]*)" target="([^"]*)"/g)].map(
+      (m) => `${name.get(m[1])} -> ${name.get(m[2])}`,
+    );
+  }
+
+  it("joins the containers of the deploy page, not the units named like them", () => {
+    const krs = parse(`
+      system S { service A {} service B {} A -> B "calls" }
+      deploy prod {
+        oci B { realizes A }
+        oci A { realizes B }
+      }
+    `);
+    expect(edges(buildDrawio(krs, { view: "deploy" }))).toEqual(["container:A -> container:B"]);
+  });
+
+  it.each([
+    ["and a card has the frame's name", "Order"],
+    ["and no card has", "Entry"],
+  ])("joins every caller of a drill-down to the frame, when they stack past it %s", (_n, entry) => {
+    const callers = ["U1", "U2", "U3", "U4", "U5", "U6"];
+    const krs = parse(`
+      system S {
+        ${callers.map((u) => `user ${u} {}`).join("\n")}
+        service Order { domain ${entry} { usecase U { resource R } } }
+        ${callers.map((u) => `${u} -> Order`).join("\n")}
+      }
+    `);
+    const page = buildDrawio(krs, { view: "system" }).split("<diagram ")[3]!;
+    expect(page).toContain('id="system_S_Order"');
+    expect(edges(page)).toEqual(callers.map((u) => `user:${u} -> container:Order`));
+  });
+
+  it("joins an edge to the card when the frame around it has the same name", () => {
+    const krs = parse(`
+      system S {
+        service Order {
+          domain Order { usecase U { resource R } }
+          domain Pay { usecase V { resource Q } }
+          Pay -> Order
+        }
+      }
+    `);
+    const page = buildDrawio(krs, { view: "system" }).split("<diagram ")[3]!;
+    expect(page).toContain('id="system_S_Order"');
+    expect(edges(page)).toEqual(["domain:Pay -> domain:Order"]);
   });
 });

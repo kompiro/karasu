@@ -9,7 +9,7 @@ import { collectModelWarnings } from "../resolver/model-warnings.js";
 import { getBuiltinStyleSheet } from "../builtins/default-style.js";
 import { extractView } from "../view/view-extract.js";
 import { compile } from "../compile/compile.js";
-import { edgeKey } from "../diff/view-diff.js";
+import { edgeKey } from "../view/edge-key.js";
 import { layout } from "./layout.js";
 import { edgeLineKeyOf } from "./edge-line-key.js";
 import { applyMutualPairs, chooseSplit, findMutualPairs, pairLabelSegment } from "./mutual-pair.js";

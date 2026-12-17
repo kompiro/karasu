@@ -126,6 +126,37 @@ describe("exportDrawio", () => {
     expect(xml).toMatch(/id="p-inner"[^>]*parent="p-outer"/);
   });
 
+  it("stores a nested container relative to its parent container, at any depth (#3884)", () => {
+    const rect = (id: string, x: number, y: number, size: number) => ({
+      ...{ id, label: id, x, y, width: size, height: size, ghost: false },
+    });
+    const xml = exportDrawio({
+      pages: [
+        {
+          id: "p",
+          name: "P",
+          layout: makeLayout({
+            containers: [
+              rect("inner", 170, 260, 100),
+              rect("outer", 100, 120, 400),
+              rect("middle", 130, 180, 200),
+              rect("beside", 600, 120, 50),
+            ],
+          }),
+        },
+      ],
+    });
+    const cell = (id: string) =>
+      new RegExp(`id="p-${id}"[^>]*parent="p-([^"]*)"[^>]*>\\s*<mxGeometry x="(\\d+)" y="(\\d+)"`)
+        .exec(xml)
+        ?.slice(1);
+    // At the root: absolute. Nested: offset from the parent's origin.
+    expect(cell("outer")).toEqual(["1", "100", "120"]);
+    expect(cell("beside")).toEqual(["1", "600", "120"]);
+    expect(cell("middle")).toEqual(["outer", "30", "60"]);
+    expect(cell("inner")).toEqual(["middle", "40", "80"]);
+  });
+
   it("renders edges as edge cells with source/target and aggregated attribute when applicable", () => {
     const layout = makeLayout({
       nodes: new Map([

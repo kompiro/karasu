@@ -47,6 +47,11 @@ node packages/cli/dist/index.js render examples/ja/ec-platform/05-multifile/syst
 - [ ] Organization ページで、team が入れ子のコンテナ、member が中のノードとして描画される
 - [ ] 各ノードが karasu の SVG 描画と似た位置関係で配置されている（厳密なピクセル一致は不要）
 - [ ] コンテナ（system / service）が入れ子の枠として描画され、中のノードが一緒に動く
+  > 🟡 Partially automated — 入れ子の枠と中のノードの座標が親の枠を基準にしていることは `packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `holds for every container and card of every example` と `packages/core/src/exporter/drawio/drawio-exporter.test.ts` › `stores a nested container relative to its parent container, at any depth (#3884)` で fence（draw.io 上の見た目と、枠を動かしたときに中が付いてくることは手動）
+- [x] id が日本語のカードどうしが別のセルになり、エッジが指すカードにつながる
+  > ✅ Automated — `packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `gives every page, and every card of a page, its own id (#3884)` / `attaches an edge to the card it names when both ids are Japanese`
+- [x] 枠につながるエッジ（Deploy ページのコンテナ間、ドリルダウンの呼び出し元から枠へ）が出力される
+  > ✅ Automated — `packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `joins the containers of the deploy page, not the units named like them` / `joins every caller of a drill-down to the frame, when they stack past it`、`packages/core/src/exporter/drawio/drawio-edges-corpus.test.ts` › `exports every edge the layout draws, on every page of every example`
 
 > manual / visual review — 第三者ツール（draw.io / diagrams.net）での描画結果の検証は外部ツールに依存するため自動化対象外。
 

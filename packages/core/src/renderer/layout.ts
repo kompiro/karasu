@@ -91,8 +91,9 @@ export function layout(viewSlice: ViewSlice, options: LayoutOptions = {}): Layou
     (candidate) => ({
       width: candidate.result.width,
       height: candidate.result.height,
-      // A budget reaches the placement only through the row-width bound, so a
-      // run whose rows were never cut by it cannot be improved by widening.
+      // A budget reaches the placement only through the wraps of the rows and of
+      // the ghost bands, and `widthBound` covers both, so a run that none of
+      // them cut cannot be improved by widening.
       // Most views are in this shape, and skipping their remaining candidates
       // is what keeps the search off the render hot path.
       exhausted: candidate.result.widthBound === false,
