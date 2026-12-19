@@ -40,7 +40,7 @@ type: product
 
 - [x] AT-D3: 両方のサービスが realize されていれば、deploy ビューも 2 つのコンテナを結ぶ（`system` スコープの綴りと同じ、#4140）
 
-  > ✅ Automated — `packages/core/src/view/deploy-view-extract.test.ts` › an edge written inside a service block (#4140) › joins the two containers, %s, as the system view draws it ／ leaves out an edge between two children of the service
+  > ✅ Automated — `packages/core/src/view/deploy-view-extract.test.ts` › an edge written inside a service block (#4140) › joins the two containers, %s, as the system view draws it ／ leaves out an edge from a service to its own child, whatever holds that id elsewhere
 
 ### AC-2: 描画側と診断側が同じ規則を共有する
 

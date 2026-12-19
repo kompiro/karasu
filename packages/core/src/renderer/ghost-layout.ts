@@ -22,6 +22,9 @@ import {
   type OwnerResolver,
 } from "./layout-measure.js";
 
+/** The rounded corner of a frame, which an edge must not meet. */
+const FRAME_CORNER = 8;
+
 export function placeGhostUsers(
   viewSlice: ViewSlice,
   layoutNodes: Map<string, LayoutNode>,
@@ -82,9 +85,6 @@ export function placeGhostUsers(
     }
   }
 }
-
-/** The rounded corner of a frame, which an edge must not meet. */
-const FRAME_CORNER = 8;
 
 /** Horizontal gap between a ghost system frame and its neighbor / the main container. */
 const GHOST_SYSTEM_GAP = 80;

@@ -637,12 +637,14 @@ deploy prod {
     expect(slice.ghostEdges).toEqual([{ from: "A", to: "B", label: "calls", kind: "sync" }]);
   });
 
-  it("leaves out an edge between two children of the service", () => {
+  it("leaves out an edge from a service to its own child, whatever holds that id elsewhere", () => {
     const file = Parser.parse(`
-system S {
-  service A { domain D { -> E } domain E {} }
+system S { service A { -> Sub "x" domain Sub {} } }
+system T { service Sub {} }
+deploy prod {
+  oci x { realizes A }
+  oci y { realizes T.Sub }
 }
-deploy prod { oci x { realizes A } }
 `).value;
     expect(extractDeployView(file.deploys, withUnassignedSystem(file)).ghostEdges).toEqual([]);
   });

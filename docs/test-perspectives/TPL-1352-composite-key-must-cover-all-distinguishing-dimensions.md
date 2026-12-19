@@ -220,7 +220,9 @@ path は segment の区切りを保つ injective な形に揃えること（call
 - `packages/core/src/view/edge-key.test.ts` — "edgeKindKey (#3111) › never gives a kind-less key the form of a kind key (#3702)"
 - `packages/core/src/index.test.ts` — "compile — edge#<canonical id> written the way the app writes it › gives endpoints containing -> their own id and a rule that names one of them" / "turns only $name up when endpoints contain ->" / "turns only $name $direction when endpoints contain ->" / "colors only $id when an endpoint ends in #sync ($order)" / "turns only $id up when an endpoint ends in #sync ($order)"
 - `packages/core/src/exporter/drawio/build-drawio-project.test.ts` — "gives every page, and every card of a page, its own id (#3884)" / "keeps the cells of %s apart"
-- `packages/core/src/renderer/mutual-pair.test.ts` › `pairs two edges each way between the same two cards of two systems (#4139)`、`packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `joins an edge between two systems to the cards of each (#4139)` — 複数 system のルートで system をまたぐ edge も (system, id) のキーでカードを名指すこと
+- `packages/core/src/renderer/mutual-pair.test.ts` — "pairs two edges each way between the same two cards of two systems (#4139)"
+- `packages/core/src/exporter/drawio/build-drawio-project.test.ts` — "joins an edge between two systems to the cards of each (#4139)"
+- `packages/core/src/renderer/facet-overlay.test.ts` — "reads an edge between two systems through its own cards, not a same-named one (#4139)"
 
 ## 派生元 spec
 

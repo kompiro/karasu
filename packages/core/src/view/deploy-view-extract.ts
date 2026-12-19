@@ -9,7 +9,7 @@ import {
   type PhysicalTargetIndex,
 } from "../spec/infra-index.js";
 import { withUnassignedSystem } from "./unassigned-system.js";
-import { withChildAnchoredEdges } from "./anchored-edges.js";
+import { isAnchoredAt } from "./anchored-edges.js";
 import { deriveInfraEdges } from "./derived-edges.js";
 import {
   nodePathIdentityKey,
@@ -252,8 +252,7 @@ export function extractDeployView(
 
   // Build ghost edges between realized targets. Two sources are merged:
   //   1. the system's service→service edges, those written in a service block
-  //      included (`withChildAnchoredEdges`, as the system view lifts them,
-  //      #2223, #4140), and
+  //      included (as the system view lifts them, #2223, #4140), and
   //   2. synthesized `service → infra` dependency edges (`deriveInfraEdges`,
   //      from usecase `resource <Infra>.<Sub>` refs) — so a service container
   //      connects to the realized store's container (#1658). The same helper
@@ -301,11 +300,24 @@ export function extractDeployView(
   };
 
   for (const system of systems) {
-    for (const edge of withChildAnchoredEdges(system)) {
+    for (const edge of system.edges) {
       const to = childEnd(edge, [system.id]) ?? edge.to;
       pushGhost({ from: edge.from, to, label: edge.label, kind: edge.kind }, system.id);
     }
+    // An edge written in a service block ends where the system view draws it
+    // (`edge.target`), and on nothing when no view draws it: the bare id of
+    // `service A { -> Sub }` naming A's own domain would otherwise fall through
+    // to another system's same-named service.
+    for (const child of system.children) {
+      for (const edge of child.edges) {
+        if (!isAnchoredAt(child, edge) || edge.target === undefined) continue;
+        const to = childEnd(edge, [system.id]) ?? (edge.target.length === 1 ? edge.to : undefined);
+        if (to === undefined) continue;
+        pushGhost({ from: edge.from, to, label: edge.label, kind: edge.kind }, system.id);
+      }
+    }
   }
+
   // Derive service→infra dependencies one system's services at a time, against
   // the infra of EVERY system: shared infra is commonly declared at the top
   // level (a dedicated infra file) and referenced by services inside a
