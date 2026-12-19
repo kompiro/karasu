@@ -1,7 +1,14 @@
-import type { DeployBlock, DeployNode, KrsFile, NodeIdPath, SystemNode } from "../types/ast.js";
+import type {
+  DeployBlock,
+  DeployNode,
+  KrsEdge,
+  KrsFile,
+  NodeIdPath,
+  SystemNode,
+} from "../types/ast.js";
 import type { EdgeKind } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
-import { childEnd } from "../resolver/edge-target.js";
+import { childEnd, holdsPath } from "../resolver/edge-target.js";
 import { buildEntityResolver } from "../resolver/resource-entity.js";
 import {
   indexPhysicalTargets,
@@ -9,6 +16,7 @@ import {
   type PhysicalTargetIndex,
 } from "../spec/infra-index.js";
 import { withUnassignedSystem } from "./unassigned-system.js";
+import { isAnchoredAt } from "./anchored-edges.js";
 import { deriveInfraEdges } from "./derived-edges.js";
 import {
   nodePathIdentityKey,
@@ -250,13 +258,13 @@ export function extractDeployView(
   }
 
   // Build ghost edges between realized targets. Two sources are merged:
-  //   1. raw top-level `system.edges` (service→service communication), and
+  //   1. the system's service→service edges, those written in a service block
+  //      included (as the system view lifts them, #2223, #4140), and
   //   2. synthesized `service → infra` dependency edges (`deriveInfraEdges`,
   //      from usecase `resource <Infra>.<Sub>` refs) — so a service container
   //      connects to the realized store's container (#1658). The same helper
   //      backs the system view, keeping both views' dependency sets in sync.
-  // Edges nested inside service children are not considered. Both endpoints must
-  // be realized (have a deploy unit); dedup by `from->to`.
+  // Both endpoints must be realized (have a deploy unit); dedup by `from->to`.
   const ghostEdges: DeployGhostEdge[] = [];
   const seenGhost = new Set<string>();
 
@@ -299,11 +307,33 @@ export function extractDeployView(
   };
 
   for (const system of systems) {
-    for (const edge of system.edges) {
-      const to = childEnd(edge, [system.id]) ?? edge.to;
+    // The end is the node the edge settled on when that is a child of the
+    // system or a top-level node, else the bare id, which `containerIdFor`
+    // looks up outside the system as the system-scope spelling always has. A
+    // bare id the source service holds itself names its own child, a domain,
+    // which no container realizes: taken bare, it would fall through to another
+    // system's same-named node (#4140).
+    const endOf = (edge: KrsEdge): string | undefined => {
+      const settled = childEnd(edge, [system.id]);
+      if (settled !== undefined) return settled;
+      if (edge.target?.length === 1) return edge.target[0];
+      const source = system.children.find((c) => c.id === edge.from);
+      return source && holdsPath(source, [edge.to]) ? undefined : edge.to;
+    };
+    // The system's edges, and the edges a service block declares from the
+    // service itself (`isAnchoredAt`), as the system view lifts them (#2223).
+    // A block's edge from another source is the parser's `edge-source-mismatch`.
+    const written = [
+      ...system.edges,
+      ...system.children.flatMap((child) => child.edges.filter((e) => isAnchoredAt(child, e))),
+    ];
+    for (const edge of written) {
+      const to = endOf(edge);
+      if (to === undefined) continue;
       pushGhost({ from: edge.from, to, label: edge.label, kind: edge.kind }, system.id);
     }
   }
+
   // Derive service→infra dependencies one system's services at a time, against
   // the infra of EVERY system: shared infra is commonly declared at the top
   // level (a dedicated infra file) and referenced by services inside a

@@ -72,3 +72,4 @@ scope:
 - `packages/core/src/renderer/edge-routing-frame-sides.test.ts` — `drill-down gutters are measured inside the frame (#3154, TPL-3132)`。枠の横の ghost カードがガターの基準（`contentBounds`）にならないこと
 - `packages/core/src/renderer/edge-routing-lanes.test.ts` — `the enclosing frame bounds the outer channels (#3132)`（#3154 で側面も確かめる）
 - `packages/core/src/renderer/layer-layout-logics.test.ts` — `reserves below the last row through the ordinal one past it (#3132)`
+- `packages/core/src/renderer/ghost-users-frame.test.ts` — ドリルダウンの枠の左辺に呼び出し元の edge が並ぶとき、呼び出し元が枠より高く積まれたら枠が下へ広がり、どの edge も枠の左辺で終わること。収まっているページの枠は広げないこと（#4141）
