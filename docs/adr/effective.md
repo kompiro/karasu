@@ -229,6 +229,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-4005](4005-dependabot-triage-2026-12-07.md) — Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま採用し、rebase で動いた 8 版は分析し直してマージする
 - [ADR-4028](4028-merger-closes-linked-issues.md) — Low PR merger の App に Issues の書き込み権限を足し、マージした PR の Closes で Issue が閉じるようにする
 - [ADR-4094](4094-file-issues-by-effect.md) — PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは PR の記録に残す
+- [ADR-4129](4129-dependabot-triage-2026-12-14.md) — Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint だけ差し替え PR で入れ、要らなくなった override の tar@7 を消す
 - [ADR-9001](9001-monorepo.md) — モノレポ構成の採用
 - [ADR-9020](9020-npm-trusted-publishing-oidc.md) — npm publish を Trusted Publishing（GitHub OIDC）に移行し `NPM_TOKEN` を廃止する
 
@@ -316,6 +317,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3480](3480-edge-canonical-id-quoted-endpoints.md) — edge の canonical id（base form）は `.krs.style` で読み戻せる形にする
 - [ADR-3655](3655-edge-target-settled-once.md) — エッジの宛先はモデルを作るときに 1 回だけ決め、宛先があるエッジは描くか報告する
 - [ADR-3702](3702-edge-style-kind-key-disjoint.md) — 解決済み edge スタイルの kind 無しキーと kind 付きキーを重ならないようにする
+- [ADR-4050](4050-block-draws-edges-between-its-children.md) — ブロックは自分の子どうしのエッジを自分のビューに描き、描けないエッジのヒントは直し方をそのまま写せる形で示す
 - [ADR-9019](9019-edge-direction-style.md) — `.krs.style` の edge `direction` プロパティ — 矢印の流れる向きを 5 値 enum で指定
 
 ## navigation
@@ -483,6 +485,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2442](2442-owns-existence-any-declared-node.md) — owns の存在検査は kind を問わない（system は kind 拒否として報告し、invalid-owns は拒否した kind を名指す）
 - [ADR-2596](2596-node-path-index-merged-model.md) — nodePathIndex はマージ後のモデルで再構築し、多重判定は宣言単位で行う
 - [ADR-2791](2791-cyclic-flag-at-model-construction.md) — `KrsEdge.cyclic` をモデル構築時に導出し、`analyze()` を読むだけのパスにする
+- [ADR-4048](4048-same-id-arrival.md) — import で届いたノードが既にある id と出会ったときの扱いを、import の形によらず 1 つの規則で決める
 
 ## styling
 

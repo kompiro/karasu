@@ -94,13 +94,14 @@ export function useViewSvg(
   const { allLayersOpen = false } = options;
   const emptyStateLabels = useEmptyStateLabels();
   const badgeLabels = useAnnotationBadgeLabels();
-  // Newline-joined so it can't collide across segment boundaries (node ids
-  // never contain newlines): ["a","bc"] and ["ab","c"] map to distinct keys.
-  const viewPathKey = (viewPath ?? []).join("\n");
+  // JSON, not a join: a quoted id may contain any separator, newlines included.
+  const viewPathKey = JSON.stringify(viewPath ?? []);
   // The same for the facet selection: callers build a new array on every
-  // render (useSystemView filters it against the model), so the entity view
-  // depends on the selection's content, not on the array's identity.
-  const selectedFacetsKey = (selectedFacets ?? []).join("\n");
+  // render (useSystemView filters it against the model), so every builder below
+  // depends on this copy, which changes only when the selection's content does
+  // (#3974).
+  const selectedFacetsKey = JSON.stringify(selectedFacets ?? []);
+  const facets = useMemo<string[]>(() => JSON.parse(selectedFacetsKey), [selectedFacetsKey]);
 
   // The two content-derived inputs travel as one memoized pair so they never
   // disagree (a `.krs.style` from the next edit paired with the previous
@@ -125,7 +126,7 @@ export function useViewSvg(
           theme,
           badgeLabels,
           groupBy,
-          selectedFacets,
+          facets,
         ).svg,
     );
   }, [
@@ -136,7 +137,7 @@ export function useViewSvg(
     theme,
     badgeLabels,
     groupBy,
-    selectedFacets,
+    facets,
   ]);
 
   const getAllViewsSvg = useMemo(() => {
@@ -151,7 +152,7 @@ export function useViewSvg(
           theme,
           badgeLabels,
           groupBy,
-          selectedFacets,
+          facets,
         ).svg,
     );
   }, [
@@ -162,7 +163,7 @@ export function useViewSvg(
     theme,
     badgeLabels,
     groupBy,
-    selectedFacets,
+    facets,
   ]);
 
   // Org builders take no `groupBy` — grouping is a system-view concept.
@@ -194,7 +195,7 @@ export function useViewSvg(
         theme,
         badgeLabels,
         groupBy,
-        selectedFacets,
+        facets,
       ),
     );
   }, [
@@ -206,7 +207,7 @@ export function useViewSvg(
     theme,
     badgeLabels,
     groupBy,
-    selectedFacets,
+    facets,
   ]);
 
   const orgAllLayersResult = useMemo(() => {
@@ -239,12 +240,10 @@ export function useViewSvg(
   // usecase/entity toggle to domains that actually have an entity view.
   // Fed the settled content too, so it lands on the same edit as the compiled
   // system view: the screen and the export stay in step.
-  // The path and the facet selection are rebuilt from their keys, so the memo
-  // depends on their content rather than on the identity of the arrays the
-  // caller passes.
+  // The path is rebuilt from its key, so the memo depends on its content
+  // rather than on the identity of the array the caller passes.
   const entityViewResult = useMemo(() => {
-    const path = viewPathKey === "" ? [] : viewPathKey.split("\n");
-    const facets = selectedFacetsKey === "" ? undefined : selectedFacetsKey.split("\n");
+    const path: string[] = JSON.parse(viewPathKey);
     if (!settledContent || path.length === 0) return undefined;
     return safeBuild(() =>
       renderEntityView(
@@ -268,7 +267,7 @@ export function useViewSvg(
     theme,
     badgeLabels,
     groupBy,
-    selectedFacetsKey,
+    facets,
   ]);
 
   return {

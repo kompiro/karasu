@@ -1,6 +1,7 @@
 import { useCallback, useRef, type Dispatch } from "react";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import type { AppAction } from "../state/app-reducer.js";
+import { endDeepLinkRestore } from "../state/deep-link-restore.js";
 import { isAtOrBelow, pathAfterMove } from "../utils/path-scope.js";
 
 /**
@@ -134,6 +135,8 @@ export function useFileSelection(
   const keepOpenFile = useCallback(() => {
     latestSelectionRef.current++;
     inFlightRef.current = null;
+    // The click asks for the root: a drill still pending must not land over it.
+    endDeepLinkRestore();
     dispatch({ type: "RESET_FILE_VIEW" });
   }, [dispatch]);
 

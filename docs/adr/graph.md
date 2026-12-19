@@ -241,6 +241,7 @@ flowchart TD
     ADR_4005["ADR-4005<br/>Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま..."]
     ADR_4028["ADR-4028<br/>Low PR merger の App に Issues の書き込み権限を足し、マージした P..."]
     ADR_4094["ADR-4094<br/>PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは P..."]
+    ADR_4129["ADR-4129<br/>Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint ..."]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -330,6 +331,7 @@ flowchart TD
     ADR_3480["ADR-3480<br/>edge の canonical id（base form）は `.krs.style` で読..."]
     ADR_3655["ADR-3655<br/>エッジの宛先はモデルを作るときに 1 回だけ決め、宛先があるエッジは描くか報告する"]
     ADR_3702["ADR-3702<br/>解決済み edge スタイルの kind 無しキーと kind 付きキーを重ならないようにする"]
+    ADR_4050["ADR-4050<br/>ブロックは自分の子どうしのエッジを自分のビューに描き、描けないエッジのヒントは直し方をそのまま..."]
     ADR_9019["ADR-9019<br/>`.krs.style` の edge `direction` プロパティ — 矢印の流れる向..."]
   end
   subgraph navigation["navigation"]
@@ -501,6 +503,7 @@ flowchart TD
     ADR_2442["ADR-2442<br/>owns の存在検査は kind を問わない（system は kind 拒否として報告し、i..."]
     ADR_2596["ADR-2596<br/>nodePathIndex はマージ後のモデルで再構築し、多重判定は宣言単位で行う"]
     ADR_2791["ADR-2791<br/>`KrsEdge.cyclic` をモデル構築時に導出し、`analyze()` を読むだけの..."]
+    ADR_4048["ADR-4048<br/>import で届いたノードが既にある id と出会ったときの扱いを、import の形によら..."]
   end
   subgraph styling["styling"]
     ADR_8["ADR-8<br/>ビルトインスタイルの一元化と構造化リファレンス"]
@@ -1268,7 +1271,10 @@ flowchart TD
   class ADR_3978 accepted
   class ADR_4005 accepted
   class ADR_4028 accepted
+  class ADR_4048 accepted
+  class ADR_4050 accepted
   class ADR_4094 accepted
+  class ADR_4129 accepted
   class ADR_9001 accepted
   class ADR_9002 accepted
   class ADR_9003 accepted

@@ -33,4 +33,4 @@
 ## 補足
 
 - 根本原因: `EditorPane` が Monaco の `onChange`（IME 変換中も発火）を毎回親へ伝播し、親 state 更新→`value` プロップ往復によって `@monaco-editor/react` が in-flight な composition を破壊する（特に Blink + Google JP IME で顕著）
-- 修正: `editor.onDidCompositionStart` / `onDidCompositionEnd` で composition 状態をトラックし、composition 中は最新値を `pendingValueRef` にバッファ。`compositionend` で 1 度だけ親 `onChange` に flush する
+- 修正: `editor.onDidCompositionStart` / `onDidCompositionEnd` で composition 状態をトラックし、composition 中は最新値を `pendingRef` にバッファ。`compositionend` で 1 度だけ親 `onChange` に flush する

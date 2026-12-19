@@ -55,11 +55,11 @@ type: product
   >
   > ✅ Automated — `packages/core/src/index.test.ts` › `compile — edge#<canonical id> written the way the app writes it` › `gives endpoints containing -> their own id and a rule that names one of them`
 
-- [x] AT-F: app の `upsertEdgeDirectionRule` が quoted な canonical id で書いた `.krs.style` はエラーなく parse され、2 回目の方向選択は同じ rule を書き換える（端点に `{` / `}` を含む edge は rule が追記される既知の挙動。#3524）
+- [x] AT-F: app の `upsertEdgeDirectionRule` が quoted な canonical id で書いた `.krs.style` はエラーなく parse され、2 回目の方向選択は同じ rule を書き換える。端点に `{` / `}` やコメントの記号を含む edge でも同じ（#3524）
 
   > ✅ Automated — `packages/app/src/lib/append-style-rule.test.ts` › `upsertEdgeDirectionRule` › `writes a rule that parses back to the id of %s`
   >
-  > ✅ Automated — `packages/app/src/lib/append-style-rule.test.ts` › `upsertEdgeDirectionRule` › `appends again for an endpoint containing { or } (#3524)`
+  > ✅ Automated — `packages/app/src/lib/append-style-rule.test.ts` › `upsertEdgeDirectionRule` › `rewrites the rule of an endpoint containing %s in place (#3524)`
 
 ### AC-4: セレクタは引用符付きの端点を受け付けて正規化する
 

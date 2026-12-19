@@ -105,6 +105,10 @@ CSS だけに新 variant を足すと Outline view が古いアイコンを出�
 - `packages/core/src/builtins/reference-spec-sync.test.ts` — `docs/spec/*.md`
   の表と `REFERENCE_DATA` という同一語彙の 2 表現を突き合わせる parity テスト
   （spec → reference の片方向 subset。向きの選択は TPL-1296）。
+- `packages/app/src/components/krs-monarch-language.test.ts` — app のエディタの
+  色分けが lexer のキーワードとずれないこと（#3795）。キーワードは lexer の
+  `KRS_KEYWORD_NAMES` から取り、テストは全キーワードを実際にトークン化する。
+  lexer に無いのに色付く語は `store` だけに固定する。
 
 ## 派生元 spec
 

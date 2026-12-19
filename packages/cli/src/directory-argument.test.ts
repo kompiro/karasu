@@ -27,23 +27,18 @@ describe("a directory argument", () => {
   let tmpDir: string;
   let dir: string;
   let stderr: string;
-  let stdout: string;
 
   beforeEach(() => {
     tmpDir = mkdtempSync(join(tmpdir(), "karasu-dir-arg-"));
     dir = join(tmpDir, "e");
     mkdirSync(dir);
     stderr = "";
-    stdout = "";
     stdin.content = "service Added {}\n";
     vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
       stderr += String(chunk);
       return true;
     });
-    vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
-      stdout += String(chunk);
-      return true;
-    });
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
     // Throw so a command stops where it exits, as the real process would.
     vi.spyOn(process, "exit").mockImplementation(((code?: number) => {
       throw new Error(`process.exit(${code})`);

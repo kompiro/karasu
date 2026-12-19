@@ -88,6 +88,15 @@ describe("useResolvedCompareSource", () => {
     expect(seen).toEqual([null]);
   });
 
+  it("keeps the previous resolution while a snapshot is read, so diff mode stays on", async () => {
+    const { result, rerender } = renderResolved({ kind: "file", path: "/project/a.krs" });
+    rerender({ source: { kind: "snapshot", filePath: "index.krs", snapshotId: "s3" } });
+    expect(result.current).toEqual({ compareEntryPath: "/project/a.krs", compareFs: fs });
+    await waitFor(() =>
+      expect(result.current.compareEntryPath).toBe("/.snapshot-view/s3/index.krs"),
+    );
+  });
+
   it("keeps the result when the source object is rebuilt with the same content", () => {
     const { result, rerender } = renderResolved({ kind: "file", path: "/project/a.krs" });
     const first = result.current;

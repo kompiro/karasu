@@ -30,8 +30,10 @@ function resolveSync(
 
 /**
  * Resolves a `CompareSource` into the shape the three diff view hooks consume.
- * Returns `{ compareEntryPath: null, compareFs: null }` while resolution is pending
- * or when there is no source.
+ * Returns `{ compareEntryPath: null, compareFs: null }` when there is no source,
+ * when the source cannot be resolved, and while the first one is being read. When
+ * the source changes to a snapshot or pasted text, the previous resolution stays
+ * until the new one has been read, so diff mode does not turn off in between.
  */
 export function useResolvedCompareSource(
   source: CompareSource | null,

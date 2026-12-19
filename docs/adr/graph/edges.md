@@ -27,6 +27,7 @@ flowchart TD
     ADR_3480["ADR-3480<br/>edge の canonical id（base form）は `.krs.style` で読..."]
     ADR_3655["ADR-3655<br/>エッジの宛先はモデルを作るときに 1 回だけ決め、宛先があるエッジは描くか報告する"]
     ADR_3702["ADR-3702<br/>解決済み edge スタイルの kind 無しキーと kind 付きキーを重ならないようにする"]
+    ADR_4050["ADR-4050<br/>ブロックは自分の子どうしのエッジを自分のビューに描き、描けないエッジのヒントは直し方をそのまま..."]
     ADR_9019["ADR-9019<br/>`.krs.style` の edge `direction` プロパティ — 矢印の流れる向..."]
   end
   ADR_19["ADR-19<br/>[parser] ID 必須化と `label` のプロパティ化"]
@@ -74,6 +75,7 @@ flowchart TD
   class ADR_3480 accepted
   class ADR_3655 accepted
   class ADR_3702 accepted
+  class ADR_4050 accepted
   class ADR_9019 accepted
   class ADR_19 ghost
   class ADR_281 ghost
