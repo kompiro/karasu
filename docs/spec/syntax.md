@@ -993,10 +993,17 @@ declared node as their source. This rule and its diagnostic are catalogued in
 the [diagnostics & rules reference](diagnostics.md).
 
 A rejected declaration is kept in the AST so the rest of the block still parses,
-but it **draws on no view** — the error is the whole signal, and moving the edge
-to the block it starts from is what makes it appear. Drawing it would give one
-relation a second spelling: `service S1 { S2 -> S3 }` would render exactly like
-the `S2 -> S3` the rule actually asks for, written inside `S2`.
+but **no view outside the block draws it**: it gives no edge there, no arrow
+between two services, no ghost domain, and no team dependency. The error is the
+whole signal, and moving the edge to the block it starts from is what makes it
+appear. Drawing it would give one relation a second spelling:
+`service S1 { S2 -> S3 }` would render exactly like the `S2 -> S3` the rule
+actually asks for, written inside `S2`.
+
+The block's own view is the exception. It draws an edge between two of the
+block's children as written, also while the error stands: `a -> b` in a
+`service` that holds the domains `a` and `b`. An `entity` is no such child: it
+is not on its domain's view.
 
 **Cross-boundary dependencies.** The rule binds the *source*, not the *target*,
 so a block can still depend on things it does not own:
@@ -2220,6 +2227,28 @@ import { OrderSystemV2.OrderService } from "./services.krs"
 
 Bare ids (`import { ECommerce }`) keep working — they remain the simplest form when the id is unambiguous.
 
+A bare id that names a node **inside** a `system` goes into the `system` of that id in the importing file. Where the file has none, the import brings nothing in, and `import-target-not-placed` (warning) says so. A path brings the node together with its `system`:
+
+```krs
+// index.krs (services.krs has: system ECPlatform { service ECommerce { … } })
+import { ECommerce } from "./services.krs"             // warning: no system ECPlatform here
+
+system Backoffice {
+  service Billing {}
+}
+```
+
+```krs
+// index.krs, with the path instead
+import { ECPlatform.ECommerce } from "./services.krs"  // ECPlatform, with ECommerce in it
+
+system Backoffice {
+  service Billing {}
+}
+```
+
+The warning is decided once every `import` line of the file is read: it is not there when other lines bring all that the path would bring. An id can name several things in the file it is imported from: a node in each of two `system`s, a `system`, a top-level `service`, a deploy unit. The warning is there only when none of them has come in.
+
 #### Failure mode
 
 A path that resolves to nothing emits an `import-path-not-found` diagnostic. The failing segment is found by narrowing right-to-left (the suffix analogue of walking down from the root): the reported segment is the one that eliminated every candidate, and `lastResolvedId` names the neighboring segment that still had matches:
@@ -2398,7 +2427,7 @@ The same project always produces the same merged AST.
 
 Swapping `import` lines can change the order of the merged nodes and, where two declarations collide, which of them stays. It does not change whether something collides. Where nothing does, the nodes are the same in every order, and so are the codes and ids of the diagnostics; how many times one is reported can differ. The exceptions are:
 
-- a bare-id import, whose node goes where a `system` already has a place for it when its line is read, so the line also decides whether it collides there (#4047);
+- a bare-id import, whose node goes where a `system` already has a place for it when its line is read, so the line also decides whether it collides there, and whether `import-target-not-placed` is reported (#4047);
 - which `label`, other properties, tags, facets and boundaries a block shows when several declarations are behind it and the rules above do not say whose, and with it the diagnostics about those, such as `system-property-conflict` and `contains-target-not-found` (#3720, #3809, #4070).
 
 > **Related TPLs**:

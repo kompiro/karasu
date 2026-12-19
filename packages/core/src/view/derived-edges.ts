@@ -3,6 +3,7 @@ import { INFRA_KIND_SET, unionEdgeFacets } from "../types/ast.js";
 import type { EntityResolver } from "../resolver/resource-entity.js";
 import { nodePathIdentityKey } from "../parser/node-path.js";
 import {
+  anchoredEdgesOf,
   collectAnchoredPeerEdges,
   drawnEdgeKey,
   derivedEdge,
@@ -110,7 +111,7 @@ export function deriveImplicitServiceEdges(
     if (service.kind !== "service") continue;
     for (const domain of service.children) {
       if (domain.kind !== "domain") continue;
-      for (const edge of domain.edges) {
+      for (const edge of anchoredEdgesOf(domain)) {
         const target = targetOf(edge);
         if (!target) continue;
         const targetServiceId = target.service.id;
@@ -145,10 +146,9 @@ export function deriveImplicitServiceEdges(
         } else {
           grouped.set(groupKey, {
             // Between two expanded services the line is the authored edge itself.
-            edge:
-              bothExpanded && edge.from === fromEndpoint
-                ? withTarget(edge, toEndpoint)
-                : derivedEdge(edge, fromEndpoint, toEndpoint, ["implicit"]),
+            edge: bothExpanded
+              ? withTarget(edge, toEndpoint)
+              : derivedEdge(edge, fromEndpoint, toEndpoint, ["implicit"]),
             count: 1,
             details: [detail],
             facets: unionEdgeFacets(undefined, edge.facets),

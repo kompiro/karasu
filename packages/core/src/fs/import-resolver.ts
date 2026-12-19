@@ -39,12 +39,8 @@ import {
 import { MERGED_SPACE_REFERENCE_CODE_SET } from "./merged-space-codes.js";
 import { NodeArrival } from "./node-arrival.js";
 import { addStyleImport, settleMergedEdges, topLevelHomes } from "./merge-identity.js";
-
-/** One candidate chain of an imported file: the nodes, and their id path. */
-interface ImportChain {
-  path: string[];
-  chain: KrsNode[];
-}
+import { importChainsOnce, type ImportChain } from "./import-chains.js";
+import { UnplacedImports } from "./unplaced-imports.js";
 import type { StyleSheet } from "../types/style.js";
 
 export interface ResolvedProject {
@@ -406,6 +402,7 @@ export class ImportResolver {
     // import を処理
     // service-outside-system 警告は同じファイルに対して 1 回だけ出す（DAG 経由でも重複させない）
     const warnedServiceOutsideSystem = new Set<string>();
+    const unplaced = new UnplacedImports();
 
     for (const nodeImport of file.nodeImports) {
       if (nodeImport.path === "") continue;
@@ -447,10 +444,11 @@ export class ImportResolver {
         this.mergeWildcardResolved(mergedFile, resolvedImported);
       } else {
         // Named: 指定 ID のノードのみをマージ
-        this.mergeNamedImport(mergedFile, resolvedImported, nodeImport);
+        this.mergeNamedImport(mergedFile, resolvedImported, nodeImport, unplaced);
       }
     }
 
+    unplaced.report(mergedFile, this.arrival, this.diagnostics);
     this.arrival.finish(mergedFile);
     this.resolvingKrs.delete(filePath);
     this.resolvedCache.set(filePath, mergedFile);
@@ -628,16 +626,18 @@ export class ImportResolver {
     mergedFile: KrsFile,
     importedFile: KrsFile,
     nodeImport: ImportDeclaration,
+    unplaced: UnplacedImports,
   ): void {
     // The candidate chains are a property of the imported file, not of the
     // entry, so one walk serves the whole statement: rebuilding it per entry
     // made `import { A.B, C.D, … }` cost O(entries × nodes in the file), on a
     // shape generated models produce routinely. Lazy, so a statement of bare
     // ids never walks at all.
-    const chains = this.importChainsOnce(importedFile);
+    const chains = importChainsOnce(importedFile);
     for (const entry of nodeImport.ids) {
       if (entry.path.length === 1) {
-        this.resolveBareIdImport(mergedFile, importedFile, entry, nodeImport);
+        const placed = this.resolveBareIdImport(mergedFile, importedFile, entry, nodeImport);
+        if (!placed) unplaced.add(importedFile, entry, nodeImport.path);
       } else {
         this.resolveMultiSegmentImport(mergedFile, chains, entry, nodeImport);
       }
@@ -651,15 +651,18 @@ export class ImportResolver {
    * single-id lookup against system ids, direct system children,
    * top-level services, and deploy nodes. Behavior is unchanged from
    * before path syntax existed.
+   *
+   * `false` when the id is there and nothing of it had a place to go.
    */
   private resolveBareIdImport(
     mergedFile: KrsFile,
     importedFile: KrsFile,
     entry: ImportEntry,
     nodeImport: ImportDeclaration,
-  ): void {
+  ): boolean {
     const id = entry.path[0];
     let found = false;
+    let placed = false;
 
     for (const system of importedFile.systems) {
       const matchingChildren = system.children.filter((child) => child.id === id);
@@ -668,14 +671,16 @@ export class ImportResolver {
           // Where the importer has no system of that id, the node has no place
           // to go (#4047).
           const held = mergedFile.systems.find((s) => s.id === system.id);
-          if (held) this.arrival.landInSystem(mergedFile, held, system, matchedChild);
+          if (!held) continue;
+          this.arrival.landInSystem(mergedFile, held, system, matchedChild);
+          placed = true;
         }
         found = true;
       }
 
       if (system.id === id) {
         this.arrival.landSystem(mergedFile, system);
-        found = true;
+        found = placed = true;
       }
     }
 
@@ -684,13 +689,13 @@ export class ImportResolver {
       if (!this.arrival.landDefinition(mergedFile, service)) {
         this.arrival.landTopLevel(mergedFile, mergedFile.services, service);
       }
-      found = true;
+      found = placed = true;
     }
 
     for (const deploy of importedFile.deploys) {
       const matchingNodes = deploy.nodes.filter((n) => n.id === id);
       if (matchingNodes.length > 0) {
-        found = true;
+        found = placed = true;
         const existingDeploy = mergedFile.deploys.find((d) => d.id === deploy.id);
         // Both branches fill the block through `mergeDeployNodes` so the named
         // path enforces unit-id uniqueness the way the wildcard path does
@@ -715,31 +720,7 @@ export class ImportResolver {
         loc: entry.loc,
       });
     }
-  }
-
-  /**
-   * Every node chain in an imported file, `[root, …, node]`, with its id
-   * path — the candidate pool a multi-segment entry resolves against.
-   *
-   * Built at most once per import statement: it is a property of the file,
-   * not of the entry, and the walk is O(nodes in the file).
-   */
-  private importChainsOnce(importedFile: KrsFile): () => ImportChain[] {
-    let cached: ImportChain[] | undefined;
-    return () => {
-      if (cached) return cached;
-      const candidates: ImportChain[] = [];
-      const walk = (node: KrsNode, prefix: readonly KrsNode[]): void => {
-        const chain = [...prefix, node];
-        candidates.push({ path: chain.map((n) => n.id), chain });
-        for (const child of node.children) walk(child, chain);
-      };
-      for (const roots of topLevelHomes(importedFile).values()) {
-        for (const root of roots) walk(root, []);
-      }
-      cached = candidates;
-      return cached;
-    };
+    return placed || !found;
   }
 
   /**

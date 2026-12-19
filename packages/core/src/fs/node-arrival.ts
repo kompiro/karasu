@@ -70,6 +70,7 @@ export class NodeArrival {
     this.mergeScopedBoundaries(target, source);
     this.reconciler.reconcileLabel(target, source);
     this.reconciler.reconcileDescription(target, source);
+    this.blocks.markMerged(target, source);
     this.landChildren(owner, target, source);
     this.mergeEdges(target, source);
   }
@@ -172,6 +173,58 @@ export class NodeArrival {
       if (!comesWithChild(edge, sourceSystem, node.id)) continue;
       if (!target.edges.some((e) => isSameEdge(e, edge))) target.edges.push(edge);
     }
+  }
+
+  /**
+   * Whether `owner`'s model has `node`, a child of `system` in a file it imports:
+   * a path import of it would add nothing. What collided there counts, the node or
+   * a part of it, since an error says that it is left out.
+   */
+  holds(owner: KrsFile, system: KrsNode, node: KrsNode): boolean {
+    const parent = owner.systems.find((s) => s.id === system.id);
+    if (!parent) return false;
+    const held = this.heldAt(parent, node);
+    return held !== undefined && this.settled(parent, held, node);
+  }
+
+  /** Whether `node` would change nothing at `held`, the child of `parent` it meets. */
+  private settled(parent: KrsNode, held: KrsNode, node: KrsNode): boolean {
+    return this.covers(held, node) || this.blocks.hasCollided(parent, node);
+  }
+
+  private covers(held: KrsNode, node: KrsNode): boolean {
+    if (held === node) return true;
+    if (held.kind !== node.kind) return false;
+    if (this.blocks.includes(held, node)) return true;
+    // Infra of another file is the same infra (S4.5), and its leaves with it.
+    if (isInfra(node)) {
+      const ids = new Set(held.children.map((c) => c.id));
+      if (!node.children.every((c) => ids.has(c.id))) return false;
+      const facets = new Set(held.facets);
+      if (!(node.facets ?? []).every((f) => facets.has(f))) return false;
+    } else {
+      if (this.blocks.isRestatedBy(held, node)) return false;
+      for (const declaration of this.blocks.declarationsOf(node)) {
+        if (!this.blocks.standsFor(held, declaration)) return false;
+      }
+      if (!this.coversChildren(held, node)) return false;
+    }
+    // A place stands for its declaration without having these.
+    return (
+      (node.edges === held.edges ||
+        node.edges.every((e) => held.edges.some((h) => h === e || isSameEdge(h, e)))) &&
+      (node.boundaries ?? []).every((b) => held.boundaries?.includes(b))
+    );
+  }
+
+  private coversChildren(held: KrsNode, node: KrsNode): boolean {
+    if (node.children === held.children) return true;
+    let positionOf: ReturnType<BlockOwnership["childFinder"]> | undefined;
+    return node.children.every((child, i) => {
+      if (held.children[i] === child) return true;
+      const position = (positionOf ??= this.blocks.childFinder(held))(child);
+      return position !== undefined && this.settled(held, held.children[position], child);
+    });
   }
 
   /**

@@ -22,8 +22,9 @@ import { topLevelHomes } from "./merge-identity";
 // there has to still break it.
 //
 // Not compared: which declaration's `label`, tags, facets and boundaries win
-// (#3720, #3809, #4070), and a bare-id import whose system is missing or arrives
-// later (#4047). The entry declares `system S` itself for that reason.
+// (#3720, #3809, #4070), and the order of the lines where a bare-id import's
+// system is missing or arrives later (#4047). The entry declares `system S`
+// itself for that reason; the rows without one compare what is reported.
 
 type Files = Record<string, string>;
 
@@ -48,7 +49,7 @@ const REPORTS_LOSS = new Set([...COLLISIONS, "infra-leaf-redeclared-silently"]);
 /** The id a diagnostic is about. */
 function subject({ params }: Diagnostic): string {
   const p = params as Record<string, unknown>;
-  return String(p.leafId ?? p.nodeId ?? p.blockId ?? p.serviceId ?? "");
+  return String(p.leafId ?? p.nodeId ?? p.blockId ?? p.serviceId ?? p.id ?? "");
 }
 
 function walk(file: KrsFile, visit: (path: string[], node: KrsNode) => void): void {
@@ -653,5 +654,119 @@ describe("three imports in every order, generated (TPL-4048)", { timeout: 30_000
       if (leaked.length > 0) leaks.push({ leaked, files, statements });
     }
     expect(leaks).toEqual([]);
+  });
+});
+
+// ─── A bare id without a system to go to ─────────────────────────────────────
+
+/**
+ * Whether the bare-id import `named`, one of `lines`, should be reported: the
+ * entry its message gives, added as a last line, would still bring something in
+ * or collide with something new.
+ */
+async function bringsNothing(files: Files, lines: readonly string[], named: string) {
+  const id = /{ (\w+) }/.exec(named)?.[1];
+  const outcome = async (all: readonly string[]) => {
+    const source = { ...files, "index.krs": all.join("\n") };
+    const { krsFile, diagnostics } = await resolveEntry(source, "index.krs");
+    const collisions = diagnostics
+      .filter((d) => COLLISIONS.has(d.code))
+      .map((d) => subject(d))
+      .sort();
+    // Not which file a node is from: another file's says the same or collides.
+    const says = fingerprint(krsFile).replace(/ @\S+(?= \[)/g, "");
+    return { collisions, diagnostics, says: says.split("\n").sort() };
+  };
+  const once = await outcome(lines);
+  const again = await outcome([...lines, named.replace(`{ ${id} }`, `{ S.${id} }`)]);
+  const inModel = (o: typeof once) => JSON.stringify([o.says, [...new Set(o.collisions)]]);
+  return {
+    expected: inModel(once) !== inModel(again),
+    collides: once.collisions.includes(String(id)),
+    // Another line, also one in a file it imports, can be reported for its own sake.
+    reported: once.diagnostics.some(
+      ({ code, loc }) =>
+        code === "import-target-not-placed" &&
+        loc?.file === "/p/index.krs" &&
+        loc.start.line === lines.indexOf(named) + 1,
+    ),
+  };
+}
+
+describe("a bare-id import into a file without its system (#4047)", { timeout: 30_000 }, () => {
+  const others = new Set([
+    ...rows().flatMap((r) => (r.own === undefined ? r.statements : [])),
+    statement("*", "copy"),
+    statement("S.Api", "copy"),
+    ...["says", "bounded"].flatMap((f) => [statement("*", f), statement("S.Api", f)]),
+    statement("S.Api.Order", "bounded"),
+    statement("S.DB", "says"),
+  ]);
+  const files: Files = {
+    ...LIBS,
+    "barrel.krs": statement("S.Api.Stock", "b") + OWN.replace("Own", "Barrel"),
+    // What a declaration says besides its children, with and without content.
+    "says.krs": `system S {
+  service Api [external] @deprecated { facets pii }
+  database DB {
+    facets pii
+    table users {}
+  }
+}
+`,
+    "bounded.krs": `system S {
+  service Api [legacy] {
+    facets pci
+    domain Order {}
+    boundary Core { contains Order }
+    Api -> Web
+  }
+  client Web {}
+  Web -> Api
+}
+`,
+    "copy.krs": `${statement("*", "a")}\nsystem S {\n  service Api {}\n}\n`,
+  };
+  const pairs = ["a", "b", "empty", "kind", "says", "bounded"].flatMap((lib) =>
+    (["a", "b", "says"].includes(lib) ? ["Api", "DB"] : ["Api"]).flatMap((id) =>
+      [...others]
+        // This one has nothing to say, but as the last line it would take from the
+        // place the tags it has from its declaration.
+        .filter((other) => !(lib === "empty" && other === statement("S.Api.Order", "bounded")))
+        .map((other) => [statement(id, lib), other] as const),
+    ),
+  );
+
+  it.each(pairs)("%s with %s: reported exactly where it is missing", async (named, other) => {
+    for (const lines of [
+      [named, other],
+      [other, named],
+    ]) {
+      const { expected, reported } = await bringsNothing(files, lines, named);
+      expect({ lines, reported }).toEqual({ lines, reported: expected });
+    }
+  });
+
+  it("is reported exactly where it is missing, among generated imports", async () => {
+    const next = random(4047);
+    const pick = <T>(items: readonly T[]): T => items[Math.floor(next() * items.length)];
+    const failures: unknown[] = [];
+    const seen = { reported: 0, silent: 0 };
+    for (let i = 0; i < 1500; i++) {
+      const { files: made, statements } = generate(next, { shared: i % 2 === 0 });
+      const ids = ["Api", "DB", "Web0", "Web1", "Web"];
+      const named = statement(pick(ids), pick(["f0", "f1", "x", "y", "empty"]));
+      const alone = await resolve({ ...made, "index.krs": named });
+      if (alone.diagnostics.some((d) => d.startsWith("import-id-not-found"))) continue;
+      const lines = [named, ...statements.slice(0, 1 + (i % 3))];
+      const { expected, reported, collides } = await bringsNothing(made, lines, named);
+      // Where a later line's copy of it collided, an error says that it is missing.
+      if (collides) continue;
+      if (expected !== reported) failures.push({ expected, reported, made, lines });
+      seen[reported ? "reported" : "silent"]++;
+    }
+    expect(failures).toEqual([]);
+    expect(seen.reported).toBeGreaterThan(100);
+    expect(seen.silent).toBeGreaterThan(100);
   });
 });
