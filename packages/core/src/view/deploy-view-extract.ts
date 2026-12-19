@@ -1,7 +1,14 @@
-import type { DeployBlock, DeployNode, KrsFile, NodeIdPath, SystemNode } from "../types/ast.js";
+import type {
+  DeployBlock,
+  DeployNode,
+  KrsEdge,
+  KrsFile,
+  NodeIdPath,
+  SystemNode,
+} from "../types/ast.js";
 import type { EdgeKind } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
-import { childEnd } from "../resolver/edge-target.js";
+import { childEnd, holdsPath } from "../resolver/edge-target.js";
 import { buildEntityResolver } from "../resolver/resource-entity.js";
 import {
   indexPhysicalTargets,
@@ -300,21 +307,28 @@ export function extractDeployView(
   };
 
   for (const system of systems) {
-    for (const edge of system.edges) {
-      const to = childEnd(edge, [system.id]) ?? edge.to;
+    // The end is the child of the system the edge settled on, else the bare id,
+    // which may name top-level infra or a store of another system. A bare id the
+    // source service holds itself names its own child, a domain, which no
+    // container realizes: taken bare, it would fall through to another system's
+    // same-named service (#4140).
+    const endOf = (edge: KrsEdge): string | undefined => {
+      const settled = childEnd(edge, [system.id]);
+      if (settled !== undefined) return settled;
+      const source = system.children.find((c) => c.id === edge.from);
+      return source && holdsPath(source, [edge.to]) ? undefined : edge.to;
+    };
+    // The system's edges, and the edges a service block declares from the
+    // service itself (`isAnchoredAt`), as the system view lifts them (#2223).
+    // A block's edge from another source is the parser's `edge-source-mismatch`.
+    const written = [
+      ...system.edges,
+      ...system.children.flatMap((child) => child.edges.filter((e) => isAnchoredAt(child, e))),
+    ];
+    for (const edge of written) {
+      const to = endOf(edge);
+      if (to === undefined) continue;
       pushGhost({ from: edge.from, to, label: edge.label, kind: edge.kind }, system.id);
-    }
-    // An edge written in a service block ends where the system view draws it
-    // (`edge.target`), and on nothing when no view draws it: the bare id of
-    // `service A { -> Sub }` naming A's own domain would otherwise fall through
-    // to another system's same-named service.
-    for (const child of system.children) {
-      for (const edge of child.edges) {
-        if (!isAnchoredAt(child, edge) || edge.target === undefined) continue;
-        const to = childEnd(edge, [system.id]) ?? (edge.target.length === 1 ? edge.to : undefined);
-        if (to === undefined) continue;
-        pushGhost({ from: edge.from, to, label: edge.label, kind: edge.kind }, system.id);
-      }
     }
   }
 

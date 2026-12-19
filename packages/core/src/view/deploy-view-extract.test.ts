@@ -637,16 +637,58 @@ deploy prod {
     expect(slice.ghostEdges).toEqual([{ from: "A", to: "B", label: "calls", kind: "sync" }]);
   });
 
-  it("leaves out an edge from a service to its own child, whatever holds that id elsewhere", () => {
-    const file = Parser.parse(`
-system S { service A { -> Sub "x" domain Sub {} } }
+  const ghostEdgesOf = (src: string) => {
+    const file = Parser.parse(src).value;
+    return extractDeployView(file.deploys, withUnassignedSystem(file)).ghostEdges;
+  };
+
+  it.each([
+    ["inside the block", 'system S { service A { -> Sub "x" domain Sub {} } }'],
+    ["at system scope", 'system S { service A { domain Sub {} } A -> Sub "x" }'],
+  ])("leaves out an edge from a service to its own child written %s", (_name, s) => {
+    const src = `${s}
 system T { service Sub {} }
 deploy prod {
   oci x { realizes A }
   oci y { realizes T.Sub }
+}`;
+    expect(ghostEdgesOf(src)).toEqual([]);
+  });
+
+  it.each([
+    ["inside the block", "system S { service A { -> Db } }"],
+    ["at system scope", "system S { service A {} A -> Db }"],
+  ])("joins top-level infra the same way, written %s", (_name, s) => {
+    const src = `database Db {}
+${s}
+deploy prod {
+  oci x { realizes A }
+  store y { type "Postgres" realizes Db }
+}`;
+    expect(ghostEdgesOf(src)).toEqual([{ from: "A", to: "Db", kind: "sync" }]);
+  });
+
+  it("joins two top-level services when the edge is in a block (__unassigned__)", () => {
+    const src = `service A { -> B "calls" }
+service B {}
+deploy prod {
+  oci x { realizes A }
+  oci y { realizes B }
+}`;
+    expect(ghostEdgesOf(src)).toEqual([{ from: "A", to: "B", label: "calls", kind: "sync" }]);
+  });
+
+  it("leaves out an edge in a block that does not start at the block", () => {
+    const src = `system S {
+  service A { B -> C }
+  service B {}
+  service C {}
 }
-`).value;
-    expect(extractDeployView(file.deploys, withUnassignedSystem(file)).ghostEdges).toEqual([]);
+deploy prod {
+  oci y { realizes B }
+  oci z { realizes C }
+}`;
+    expect(ghostEdgesOf(src)).toEqual([]);
   });
 });
 
