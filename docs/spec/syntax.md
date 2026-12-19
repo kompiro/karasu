@@ -1279,9 +1279,7 @@ system Shop {
 
 The edge renders **on the view that draws the declaring service as a node** —
 the system view, and the drill-down into that system — which is the same place
-the `system`-scope spelling of the dependency lands. The deploy view joins the
-two services' containers when both are realized, as it does for the
-`system`-scope spelling. Prefer this anchored form:
+the `system`-scope spelling of the dependency lands. Prefer this anchored form:
 it keeps the edge next to the source it belongs to, and it is what the
 [edge origin scope](#edge-declaration) rule asks for.
 
