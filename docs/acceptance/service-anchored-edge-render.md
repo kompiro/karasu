@@ -38,6 +38,10 @@ type: product
 
   > ✅ Automated — `packages/core/src/view/anchored-edge-render-or-warn.test.ts` › the root canvas draws a service-anchored edge in every root shape
 
+- [x] AT-D3: 両方のサービスが realize されていれば、deploy ビューも 2 つのコンテナを結ぶ（`system` スコープの綴りと同じ、#4140）
+
+  > ✅ Automated — `packages/core/src/view/deploy-view-extract.test.ts` › an edge written inside a service block (#4140) › joins the two containers, %s, as the system view draws it ／ leaves out an edge between two children of the service
+
 ### AC-2: 描画側と診断側が同じ規則を共有する
 
 - [x] AT-E: 各配置について「どこかの view に描画される」か「`edge-endpoint-not-at-scope` で報告される」かのちょうど一方だけが成り立つ（silent drop も二重報告も無い）

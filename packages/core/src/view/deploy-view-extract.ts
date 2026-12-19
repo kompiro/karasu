@@ -9,6 +9,7 @@ import {
   type PhysicalTargetIndex,
 } from "../spec/infra-index.js";
 import { withUnassignedSystem } from "./unassigned-system.js";
+import { withChildAnchoredEdges } from "./anchored-edges.js";
 import { deriveInfraEdges } from "./derived-edges.js";
 import {
   nodePathIdentityKey,
@@ -250,13 +251,14 @@ export function extractDeployView(
   }
 
   // Build ghost edges between realized targets. Two sources are merged:
-  //   1. raw top-level `system.edges` (service→service communication), and
+  //   1. the system's service→service edges, those written in a service block
+  //      included (`withChildAnchoredEdges`, as the system view lifts them,
+  //      #2223, #4140), and
   //   2. synthesized `service → infra` dependency edges (`deriveInfraEdges`,
   //      from usecase `resource <Infra>.<Sub>` refs) — so a service container
   //      connects to the realized store's container (#1658). The same helper
   //      backs the system view, keeping both views' dependency sets in sync.
-  // Edges nested inside service children are not considered. Both endpoints must
-  // be realized (have a deploy unit); dedup by `from->to`.
+  // Both endpoints must be realized (have a deploy unit); dedup by `from->to`.
   const ghostEdges: DeployGhostEdge[] = [];
   const seenGhost = new Set<string>();
 
@@ -299,7 +301,7 @@ export function extractDeployView(
   };
 
   for (const system of systems) {
-    for (const edge of system.edges) {
+    for (const edge of withChildAnchoredEdges(system)) {
       const to = childEnd(edge, [system.id]) ?? edge.to;
       pushGhost({ from: edge.from, to, label: edge.label, kind: edge.kind }, system.id);
     }

@@ -618,6 +618,36 @@ deploy Prod {
   });
 });
 
+describe("an edge written inside a service block (#4140)", () => {
+  it.each([
+    ["with its source", 'service A { A -> B "calls" }'],
+    ["in the short form", 'service A { -> B "calls" }'],
+  ])("joins the two containers, %s, as the system view draws it", (_name, serviceA) => {
+    const file = Parser.parse(`
+system S {
+  ${serviceA}
+  service B { domain D {} }
+}
+deploy prod {
+  oci x { realizes A }
+  oci y { realizes B }
+}
+`).value;
+    const slice = extractDeployView(file.deploys, withUnassignedSystem(file));
+    expect(slice.ghostEdges).toEqual([{ from: "A", to: "B", label: "calls", kind: "sync" }]);
+  });
+
+  it("leaves out an edge between two children of the service", () => {
+    const file = Parser.parse(`
+system S {
+  service A { domain D { -> E } domain E {} }
+}
+deploy prod { oci x { realizes A } }
+`).value;
+    expect(extractDeployView(file.deploys, withUnassignedSystem(file)).ghostEdges).toEqual([]);
+  });
+});
+
 describe("qualified realizes narrows the container (#2549, PR #2579 review)", () => {
   const TWO_TENANTS = `
 system TenantA {
