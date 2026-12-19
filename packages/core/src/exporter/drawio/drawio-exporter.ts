@@ -228,11 +228,10 @@ function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
   }
 
   // An endpoint resolves through the map key the edge carries when it has one
-  // (the multi-system root's intra-system edges, #2934), else by bare id. An id
+  // (every edge of the multi-system root, #2934, #4139), else by bare id. An id
   // can name a frame as well as a card: every deploy edge joins two containers,
   // and a drill-down's caller points at the frame it drilled into. The one whose
-  // outline is nearest is meant: the end sits on it, or just past a frame's side
-  // where the callers stack taller than the frame.
+  // outline is nearest is meant, as the end sits on it.
   const endpointCell = (
     bare: string,
     mapKey: string | undefined,

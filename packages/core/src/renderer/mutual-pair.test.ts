@@ -10,6 +10,7 @@ import { getBuiltinStyleSheet } from "../builtins/default-style.js";
 import { extractView } from "../view/view-extract.js";
 import { compile } from "../compile/compile.js";
 import { edgeKey } from "../view/edge-key.js";
+import { nodePathIdentityKey } from "../parser/node-path.js";
 import { layout } from "./layout.js";
 import { edgeLineKeyOf } from "./edge-line-key.js";
 import { applyMutualPairs, chooseSplit, findMutualPairs, pairLabelSegment } from "./mutual-pair.js";
@@ -424,6 +425,23 @@ system Two {
       const r = laidOut(src, []);
       expect(r.edges.filter((e) => e.fromKey !== undefined)).toHaveLength(2);
       expect(halves(r)).toHaveLength(0);
+    });
+
+    it("pairs two edges each way between the same two cards of two systems (#4139)", () => {
+      const src = `system One {
+  service Api { -> Two.Store }
+}
+system Two {
+  service Store { -> One.Api }
+}`;
+      const r = laidOut(src, []);
+      // Each end is the card of its own system, so the pair is one line as
+      // inside one system; the two lines used to lie on top of each other.
+      expect(r.edges.map((e) => [e.fromKey, e.toKey])).toEqual([
+        [nodePathIdentityKey(["One", "Api"]), nodePathIdentityKey(["Two", "Store"])],
+        [nodePathIdentityKey(["Two", "Store"]), nodePathIdentityKey(["One", "Api"])],
+      ]);
+      expect(halves(r)).toHaveLength(2);
     });
 
     it("pairs within one system on the multi-system root", () => {

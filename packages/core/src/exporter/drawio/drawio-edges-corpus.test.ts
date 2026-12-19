@@ -30,12 +30,8 @@ it("exports every edge the layout draws, on every page of every example", async 
     const diagrams = buildDrawio(krsFile).split("<diagram ").slice(1);
     for (const [i, page] of pages.entries()) {
       const cells = [...diagrams[i]!.matchAll(/ edge="1"/g)].length;
-      // An edge between two systems is still left out of the root page (#4139).
-      const crossSystem = page.id === "system" && krsFile.systems.length > 1;
-      const expected = page.layout.edges.filter((e) => !crossSystem || e.fromKey !== undefined);
-      if (cells !== expected.length) {
-        missing.push(`${name} ${page.id}: ${cells} of ${expected.length}`);
-      }
+      const expected = page.layout.edges.length;
+      if (cells !== expected) missing.push(`${name} ${page.id}: ${cells} of ${expected}`);
       drawn += cells;
     }
   }

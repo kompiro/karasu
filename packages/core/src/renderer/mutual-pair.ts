@@ -81,10 +81,10 @@ function eligible(e: LayoutEdge): boolean {
 }
 
 /**
- * The card an endpoint names. On the multi-system root an intra-system edge
- * carries the (system, id) key, so two systems that both hold an `Api` and a
- * `Store` never pair across systems (TPL-1352); a cross-system edge carries no
- * key and so never pairs with an intra-system one.
+ * The card an endpoint names. On the multi-system root every edge carries the
+ * (system, id) keys of its cards, so two systems that both hold an `Api` and a
+ * `Store` never pair across systems (TPL-1352), and two edges each way between
+ * the cards of two systems pair as they do inside one (#4139).
  */
 const endpoint = (e: LayoutEdge, end: "from" | "to") =>
   end === "from" ? (e.fromKey ?? e.from) : (e.toKey ?? e.to);

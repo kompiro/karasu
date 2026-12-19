@@ -349,7 +349,7 @@ describe("buildDrawio: an edge that ends on a container", () => {
   it.each([
     ["and a card has the frame's name", "Order"],
     ["and no card has", "Entry"],
-  ])("joins every caller of a drill-down to the frame, when they stack past it %s", (_n, entry) => {
+  ])("joins every caller of a drill-down to the frame, when they stack tall %s", (_n, entry) => {
     const callers = ["U1", "U2", "U3", "U4", "U5", "U6"];
     const krs = parse(`
       system S {
@@ -376,5 +376,20 @@ describe("buildDrawio: an edge that ends on a container", () => {
     const page = buildDrawio(krs, { view: "system" }).split("<diagram ")[3]!;
     expect(page).toContain('id="system_S_Order"');
     expect(edges(page)).toEqual(["domain:Pay -> domain:Order"]);
+  });
+
+  it("joins an edge between two systems to the cards of each (#4139)", () => {
+    // Both systems hold an `Api`, so only the system tells the two cards apart.
+    const krs = parse(`
+      system One { service Api { -> Two.Api "calls" } }
+      system Two { service Api {} }
+    `);
+    const root = buildDrawio(krs, { view: "system" }).split("<diagram ")[1]!;
+    const [edge] = [...root.matchAll(/ source="([^"]*)" target="([^"]*)"/g)];
+    expect(edge).toBeDefined();
+    const systemOf = (cell: string) =>
+      new RegExp(`<mxCell id="${cell}"[^>]*parent="([^"]*)"`).exec(root)?.[1];
+    expect(systemOf(edge![1]!)).not.toBe(systemOf(edge![2]!));
+    expect(edges(root)).toEqual(["service:Api -> service:Api"]);
   });
 });
