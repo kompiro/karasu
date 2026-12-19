@@ -54,7 +54,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-1720](TPL-1720-validation-target-set-enumerates-all-kinds.md) — cross-reference 検証の valid-target set は spec が許す全 kind を列挙し、重複する集合は同期させる (#1720, #2408) · unguarded 0/5, judgment 1
 - [TPL-1967](TPL-1967-domain-ownership-derived-from-entity-not-declared.md) — infra leaf のドメイン所有は entity 層から導出する — 物理 table に再宣言せず、leaf 粒度・所有集合で扱う · unguarded 0/9
 - [TPL-2032](TPL-2032-reference-existence-validated-on-merged-space.md) — 参照存在チェック（contains / owns 等）は per-file ではなくマージ後の id 空間で検証する (#2032, #2036, #2082) · partial 1/8
-- [TPL-2075](TPL-2075-parsed-construct-renders-or-warns.md) — parse を通った構造は、どこかの view で描画されるか診断されるかのどちらかである (#2075, #2223, #2501, #3655, #4036, #4038, #4050, #4052, #4062) · partial 1/9
+- [TPL-2075](TPL-2075-parsed-construct-renders-or-warns.md) — parse を通った構造は、どこかの view で描画されるか診断されるかのどちらかである (#2075, #2223, #2501, #3655, #4036, #4038, #4050, #4052, #4062, #4142) · partial 1/10
 - [TPL-2167](TPL-2167-id-not-label-for-identity.md) — identity 判定 / 比較 / 集約のキーには `id` を使い、`label` などの表示・翻訳文字列を使わない · partial 1/6
 - [TPL-2168](TPL-2168-system-reopen-merge.md) — 同名 system / deploy / organization の再オープンは children を union し、property は import-graph root に近い側が勝つ (#1381) · partial 2/5
 - [TPL-2169](TPL-2169-deploy-org-wildcard-propagation.md) — whole-file import は system だけでなく deploy / organization も伝搬する (#1381) · partial 3/4
