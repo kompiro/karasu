@@ -146,26 +146,23 @@ describe("upsertEdgeDirectionRule", () => {
     ]);
   });
 
-  // Known (#3524): the rule scanner does not read quotes, so an endpoint with
-  // `{` / `}` hides the existing rule and each pick appends another. The rules
-  // still parse to the edge's id; the later one wins.
-  it("appends again for an endpoint containing { or } (#3524)", async () => {
-    const canonicalId = edgeBaseId({
-      kind: "sync",
-      tags: [],
-      loc: EDGE_LOC,
-      from: "x{y}",
-      to: "c",
-    });
+  // #3524: a quoted endpoint may hold the characters that delimit a rule.
+  it.each([
+    ["{ and }", "x{y}"],
+    ["a lone {", "x{"],
+    ["a lone }", "x}"],
+    ["an escaped quote before {", 'x"{'],
+    ["comment markers", "x/*{//"],
+  ])("rewrites the rule of an endpoint containing %s in place (#3524)", async (_name, from) => {
+    const canonicalId = edgeBaseId({ kind: "sync", tags: [], loc: EDGE_LOC, from, to: "c" });
     const fs = new InMemoryFileSystemProvider();
     await upsertEdgeDirectionRule(fs, "/site.krs.style", canonicalId, "down");
     await upsertEdgeDirectionRule(fs, "/site.krs.style", canonicalId, "right");
-    const sheet = StyleParser.parse(await fs.readFile("/site.krs.style"));
+    const written = await fs.readFile("/site.krs.style");
+    expect(written).toBe(`edge#${canonicalId} { direction: right; }\n`);
+    const sheet = StyleParser.parse(written);
     expect(sheet.diagnostics).toEqual([]);
-    expect(sheet.value.rules.map((r) => [r.selector.edgeId, r.properties.direction])).toEqual([
-      [canonicalId, "down"],
-      [canonicalId, "right"],
-    ]);
+    expect(sheet.value.rules.map((r) => r.selector.edgeId)).toEqual([canonicalId]);
   });
 });
 
@@ -220,6 +217,100 @@ describe("upsertStyleProperty", () => {
     const before = "#OrderDB { color: red; }\n";
     const after = upsertStyleProperty(before, "#OrderDB", "color", "blue");
     expect(after).toBe("#OrderDB { color: blue; }\n");
+  });
+
+  it.each([
+    ["another rule's endpoint", 'edge#"x} edge#a { direction: down; }"->c { color: red; }\n'],
+    ["a property value", 'edge { label: "} edge#a { direction: down; }"; }\n'],
+    ["a comment", "/* } edge#a { direction: down; } */\nedge { color: red; }\n"],
+  ])("does not rewrite text that looks like the rule inside %s (#3524)", (_name, before) => {
+    expect(upsertStyleProperty(before, "edge#a", "direction", "up")).toBe(
+      `${before}edge#a { direction: up; }\n`,
+    );
+  });
+
+  it("finds the rule after a comment holding an unbalanced quote or brace", () => {
+    const before = '/* 5" wide { */\n// it\'s } "\nedge#a { direction: down; }\n';
+    expect(upsertStyleProperty(before, "edge#a", "direction", "up")).toBe(
+      '/* 5" wide { */\n// it\'s } "\nedge#a { direction: up; }\n',
+    );
+  });
+
+  // Rewriting an earlier block would leave the later one in effect, and the
+  // pick would change nothing on screen (ADR-1142: the last block decides).
+  it.each([
+    ["holds several properties", "edge#a { color: red; direction: left; }\n"],
+    ["holds a comment", "edge#a { /* kept */ direction: left; }\n"],
+    ["declares the property twice", "edge#a { direction: left; direction: right; }\n"],
+    ["is shared with another selector", "edge#b, edge#a { direction: left; }\n"],
+  ])("appends when the last block of the selector %s", (_name, last) => {
+    const before = `edge#a { direction: down; }\n${last}`;
+    expect(upsertStyleProperty(before, "edge#a", "direction", "up")).toBe(
+      `${before}edge#a { direction: up; }\n`,
+    );
+  });
+
+  it.each(['edge#"a"->b', "edge#a -> b"])(
+    "counts a rule that spells the same edge as %s",
+    (spelling) => {
+      const own = "edge#a->b { direction: down; }\n";
+      const shared = `${own}${spelling} { color: red; direction: left; }\n`;
+      expect(upsertStyleProperty(shared, "edge#a->b", "direction", "up")).toBe(
+        `${shared}edge#a->b { direction: up; }\n`,
+      );
+      expect(
+        upsertStyleProperty(
+          `${own}${spelling} { direction: left; }\n`,
+          "edge#a->b",
+          "direction",
+          "up",
+        ),
+      ).toBe(`${own}${spelling} { direction: up; }\n`);
+    },
+  );
+
+  it("appends when the only block of the selector sets another property", () => {
+    const before = "edge#a { color: red; }\n";
+    expect(upsertStyleProperty(before, "edge#a", "direction", "up")).toBe(
+      "edge#a { color: red; }\nedge#a { direction: up; }\n",
+    );
+  });
+
+  it("adds the missing semicolon and keeps the spacing of a hand-written rule", () => {
+    expect(upsertStyleProperty("edge#a {direction:down}\n", "edge#a", "direction", "up")).toBe(
+      "edge#a {direction:up;}\n",
+    );
+  });
+
+  it("rewrites the block that sets the property when a later one sets another", () => {
+    const before = "edge#a { direction: down; }\nedge#a { color: red; }\n";
+    expect(upsertStyleProperty(before, "edge#a", "direction", "up")).toBe(
+      "edge#a { direction: up; }\nedge#a { color: red; }\n",
+    );
+  });
+
+  it.each(["edge#a", "edge#a {", "edge#a { color: red;\n", "edge#a { direction"])(
+    "takes effect while the sheet ends with the unfinished rule %j",
+    (tail) => {
+      const picked = ["up", "right"].reduce(
+        (sheet, direction) => upsertStyleProperty(sheet, "edge#a", "direction", direction),
+        `edge#a { direction: down; }\n${tail}`,
+      );
+      expect(picked).toBe(`edge#a { direction: right; }\n${tail}`);
+    },
+  );
+
+  it("rewrites a block with a stray semicolon", () => {
+    expect(upsertStyleProperty("edge#a { direction: down;; }\n", "edge#a", "direction", "up")).toBe(
+      "edge#a { direction: up;; }\n",
+    );
+  });
+
+  it("appends after a block that is never closed", () => {
+    const before = "edge#a { direction: down;\n";
+    expect(upsertStyleProperty(before, "edge#a", "direction", "up")).toBe(
+      `${before}edge#a { direction: up; }\n`,
+    );
   });
 
   it("preserves the rest of the file verbatim around the rewrite", () => {

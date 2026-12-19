@@ -32,6 +32,15 @@ type: product
 - [x] AT-F: 同一 selector が複数回出現するファイルでは、**最後の出現** を更新する（cascade-tail と整合）
   > ✅ Automated — `packages/app/src/lib/append-style-rule.test.ts` › `upsertStyleProperty › updates the LAST matching block when the same selector appears multiple times`
 
+- [x] AT-M: 同一 selector でそのプロパティを宣言する最後のブロックが in-place の対象でないとき（複数プロパティ、コメント入り、同じプロパティの 2 回の宣言、ほかの selector との共有）は、前のブロックを書き換えずに末尾へ append する（前のブロックを書き換えても、後のブロックが勝って選んだ値が効かない）
+  > ✅ Automated — `packages/app/src/lib/append-style-rule.test.ts` › `upsertStyleProperty › appends when the last block of the selector %s`
+
+  同じ edge を別の綴りで書いた rule（`edge#"a"->b`、`edge#a -> b`）も、同じ selector として数える
+  > ✅ Automated — `packages/app/src/lib/append-style-rule.test.ts` › `upsertStyleProperty › counts a rule that spells the same edge as %s`
+
+- [x] AT-N: 引用符付きの端点・文字列の値・コメントの中にある、rule に見える文字列は書き換えない（[#3524](https://github.com/kompiro/karasu/issues/3524)）
+  > ✅ Automated — `packages/app/src/lib/append-style-rule.test.ts` › `upsertStyleProperty › does not rewrite text that looks like the rule inside %s (#3524)`
+
 - [x] AT-G: selector 種別非依存 — node ID 形式 `#<id>` でも同じロジックで動作する
   > ✅ Automated — `packages/app/src/lib/append-style-rule.test.ts` › `upsertStyleProperty › works for node-style id selectors (general for ...)`
 
@@ -55,8 +64,9 @@ type: product
 - 本実装は `.krs.style` への書き込みパス全体を `appendEdgeDirectionRule`
   → `upsertEdgeDirectionRule` に切り替える。AppShell 側の呼び出しと
   関連テストも追従。
-- 「単一プロパティ・コメント無し」判定は防御的に書く: `;` 区切りで
-  property 宣言数を数え、`/*`・`*/`・`//` の含有を拒否する。判定不能な
-  shape に当たったら append にフォールバックする。
+- 「単一プロパティ・コメント無し」判定は防御的に書く: ブロックの位置は
+  `StyleParser` から取り、対象の宣言の前後に `{` と `}` しか無いことを
+  確かめ、宣言の中の `/*`・`*/`・`//` を拒否する。判定不能な shape に
+  当たったら append にフォールバックする。
 - 過去に append された累積 rule の整理は **本実装の対象外**。Tidy Style
   コマンド（別 Issue）で扱う。

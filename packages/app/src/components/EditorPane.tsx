@@ -3,6 +3,7 @@ import type { editor } from "monaco-editor";
 import { useCallback, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { useTheme } from "../theme/index.js";
+import { KRS_MONARCH_LANGUAGE } from "./krs-monarch-language.js";
 
 interface EditorPaneProps {
   /**
@@ -27,67 +28,7 @@ function registerKrsLanguage(monaco: Monaco): void {
 
   monaco.languages.register({ id: KRS_LANGUAGE_ID });
 
-  monaco.languages.setMonarchTokensProvider(KRS_LANGUAGE_ID, {
-    keywords: [
-      "system",
-      "service",
-      "client",
-      "domain",
-      "usecase",
-      "resource",
-      "user",
-      "role",
-      "description",
-      "team",
-      "link",
-      "deploy",
-      "war",
-      "jar",
-      "oci",
-      "lambda",
-      "function",
-      "assets",
-      "job",
-      "artifact",
-      "store",
-      "runtime",
-      "realizes",
-      "schedule",
-      "image",
-      "type",
-      "import",
-      "from",
-    ],
-    tokenizer: {
-      root: [
-        [/@@import/, "keyword"],
-        [/@@\w+/, "annotation"],
-        [/-->/, "operator"],
-        [/->/, "operator"],
-        [/\[/, "delimiter.bracket"],
-        [/\]/, "delimiter.bracket"],
-        [/\{/, "delimiter.curly"],
-        [/\}/, "delimiter.curly"],
-        [
-          /[a-zA-Z_\u00C0-\u024F\u0370-\u03FF\u3000-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF]+[\w\u00C0-\u024F\u0370-\u03FF\u3000-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF]*/,
-          {
-            cases: {
-              "@keywords": "keyword",
-              "@default": "identifier",
-            },
-          },
-        ],
-        [/"[^"]*"/, "string"],
-        [/\/\/.*$/, "comment"],
-        [/\/\*/, "comment", "@comment"],
-      ],
-      comment: [
-        [/[^/*]+/, "comment"],
-        [/\*\//, "comment", "@pop"],
-        [/[/*]/, "comment"],
-      ],
-    },
-  });
+  monaco.languages.setMonarchTokensProvider(KRS_LANGUAGE_ID, KRS_MONARCH_LANGUAGE);
 
   monaco.editor.defineTheme("karasu-dark", {
     base: "vs-dark",
