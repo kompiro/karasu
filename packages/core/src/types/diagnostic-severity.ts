@@ -103,6 +103,7 @@ export const DIAGNOSTIC_SEVERITY = {
   "infra-leaf-redeclared-silently": "info",
   "import-id-not-found": "error",
   "import-path-not-found": "error",
+  "import-target-not-placed": "warning",
   "import-target-ambiguous": "warning",
   "style-file-not-found": "warning",
   "boundary-membership-not-drawn": "info",

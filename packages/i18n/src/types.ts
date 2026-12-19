@@ -546,6 +546,12 @@ export type Translations = {
     infraKind: "database" | "queue" | "storage";
   }) => string;
   "diagnostic.importIdNotFound.message": (params: { id: string; path: string }) => string;
+  "diagnostic.importTargetNotPlaced.message": (params: {
+    id: string;
+    path: string;
+    systemId: string;
+    target?: string;
+  }) => string;
   "diagnostic.importPathNotFound.message": (params: {
     path: string;
     failedAt: number;

@@ -199,6 +199,8 @@ export function renderDiagnostic(d: Diagnostic, t: TranslateFn): string {
       return t("diagnostic.infraLeafRedeclaredSilently.message", d.params);
     case "import-id-not-found":
       return t("diagnostic.importIdNotFound.message", d.params);
+    case "import-target-not-placed":
+      return t("diagnostic.importTargetNotPlaced.message", d.params);
     case "import-path-not-found":
       return t("diagnostic.importPathNotFound.message", {
         path: d.params.path.join("."),
