@@ -307,14 +307,16 @@ export function extractDeployView(
   };
 
   for (const system of systems) {
-    // The end is the child of the system the edge settled on, else the bare id,
-    // which may name top-level infra or a store of another system. A bare id the
-    // source service holds itself names its own child, a domain, which no
-    // container realizes: taken bare, it would fall through to another system's
-    // same-named service (#4140).
+    // The end is the node the edge settled on when that is a child of the
+    // system or a top-level node, else the bare id, which `containerIdFor`
+    // looks up outside the system as the system-scope spelling always has. A
+    // bare id the source service holds itself names its own child, a domain,
+    // which no container realizes: taken bare, it would fall through to another
+    // system's same-named node (#4140).
     const endOf = (edge: KrsEdge): string | undefined => {
       const settled = childEnd(edge, [system.id]);
       if (settled !== undefined) return settled;
+      if (edge.target?.length === 1) return edge.target[0];
       const source = system.children.find((c) => c.id === edge.from);
       return source && holdsPath(source, [edge.to]) ? undefined : edge.to;
     };

@@ -668,6 +668,31 @@ deploy prod {
     expect(ghostEdgesOf(src)).toEqual([{ from: "A", to: "Db", kind: "sync" }]);
   });
 
+  it.each([
+    [
+      "a service of the same system",
+      "system S { service A { domain Sub {} } service Sub {} A -> Sub }",
+      "oci y { realizes Sub }",
+      "Sub",
+    ],
+    [
+      "top-level infra",
+      "database Sub {}\nservice A { -> Sub domain Sub {} }",
+      'store y { type "Postgres" realizes Sub }',
+      "Sub",
+    ],
+  ])(
+    "joins the node an edge settled on, %s, though the service has a domain of that id",
+    (_name, model, unit, to) => {
+      const src = `${model}
+deploy prod {
+  oci x { realizes A }
+  ${unit}
+}`;
+      expect(ghostEdgesOf(src).map((e) => [e.from, e.to])).toEqual([["A", to]]);
+    },
+  );
+
   it("joins two top-level services when the edge is in a block (__unassigned__)", () => {
     const src = `service A { -> B "calls" }
 service B {}

@@ -40,7 +40,7 @@ type: product
 
 - [x] AT-D3: 両方のサービスが realize されていれば、deploy ビューも 2 つのコンテナを結ぶ（`system` スコープの綴りと同じ、#4140）
 
-  > ✅ Automated — `packages/core/src/view/deploy-view-extract.test.ts` › an edge written inside a service block (#4140) › joins the two containers, %s, as the system view draws it ／ leaves out an edge from a service to its own child written %s ／ joins top-level infra the same way, written %s ／ leaves out an edge in a block that does not start at the block
+  > ✅ Automated — `packages/core/src/view/deploy-view-extract.test.ts` › an edge written inside a service block (#4140) › joins the two containers, %s, as the system view draws it ／ leaves out an edge from a service to its own child written %s ／ joins top-level infra the same way, written %s ／ joins two top-level services when the edge is in a block (__unassigned__) ／ joins the node an edge settled on, %s, though the service has a domain of that id ／ leaves out an edge in a block that does not start at the block
 
 ### AC-2: 描画側と診断側が同じ規則を共有する
 
