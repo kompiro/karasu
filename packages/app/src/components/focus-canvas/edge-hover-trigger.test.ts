@@ -10,17 +10,19 @@ import { EDGE_HOVER_DIM, EDGE_HOVER_TRIGGER } from "./node-focus.js";
  * crossing marks in JS, which `:hover` cannot reach. Both halves must fire on
  * the same edges, or the lines and their marks disagree (TPL-2632, TPL-3090).
  *
- * Every stylesheet under `src/` is read. A rule whose selector (with the
- * selectors it is nested in) names an edge, by `krs-edge` or `data-edge`, may
- * use `:hover` only as `<EDGE_HOVER_TRIGGER>:hover` or
- * `<EDGE_HOVER_TRIGGER>:not(:hover)`. Any other `:hover` there fails the test,
+ * Every stylesheet under `src/` is read. A rule whose selector, together with
+ * the selectors it is nested in, names an edge by `krs-edge` or `data-edge` may
+ * use `:hover` anywhere in that combined selector only as
+ * `<EDGE_HOVER_TRIGGER>:hover` or `<EDGE_HOVER_TRIGGER>:not(:hover)`. Any other
+ * `:hover` there fails the test,
  * whether it keys on another class or is written in a form this reader does not
  * resolve (`:is(…):hover`, `&:hover`, `g:hover.x`): unreadable is a failure, not
  * a pass (TPL-2804).
  *
  * Not read: a hover rule on an element whose selector names no edge class or
- * attribute, and the CSS that core embeds in the SVG itself
- * (`canvas-controls.ts`, a category frame's `:hover`).
+ * attribute, the CSS that core embeds in the SVG itself (`canvas-controls.ts`,
+ * a category frame's `:hover`), and the JS call sites: only the constant is
+ * read, not where `node-focus.ts` passes it to `closest()` / `matches()`.
  */
 
 const SRC = fileURLToPath(new URL("../..", import.meta.url));
@@ -87,7 +89,7 @@ function resolvedHovers(selector: string): string[] {
 describe("edge hover fires on one trigger in CSS and JS (#3090, TPL-2632)", () => {
   const edgeHoverRules = sheets.flatMap(({ name, css }) =>
     rulesOf(css)
-      .filter((r) => r.own.includes(":hover") && NAMES_AN_EDGE.test(r.full))
+      .filter((r) => r.full.includes(":hover") && NAMES_AN_EDGE.test(r.full))
       .map((r) => ({ name, ...r })),
   );
 
@@ -95,9 +97,11 @@ describe("edge hover fires on one trigger in CSS and JS (#3090, TPL-2632)", () =
     // The highlight, the peer dim and the ghost-group lift are all edge hover rules.
     expect(edgeHoverRules.length).toBeGreaterThanOrEqual(3);
     const offenders = edgeHoverRules
-      .filter(({ own }) => {
-        const hovers = own.match(/:hover/g)?.length ?? 0;
-        const onTrigger = resolvedHovers(own).filter((chain) => chain === EDGE_HOVER_TRIGGER);
+      .filter(({ full }) => {
+        // Read with the selectors it is nested in: `.x:hover { .krs-edge {…} }`
+        // keys an edge rule on `.x`.
+        const hovers = full.match(/:hover/g)?.length ?? 0;
+        const onTrigger = resolvedHovers(full).filter((chain) => chain === EDGE_HOVER_TRIGGER);
         return onTrigger.length !== hovers;
       })
       .map(({ name, full }) => `${name}: ${full}`);
@@ -106,8 +110,10 @@ describe("edge hover fires on one trigger in CSS and JS (#3090, TPL-2632)", () =
 
   it("the CSS dims the peer edges to EDGE_HOVER_DIM, as the JS dims their marks", () => {
     const peerDim = `:has(${EDGE_HOVER_TRIGGER}:hover) ${EDGE_HOVER_TRIGGER}:not(:hover)`;
-    const bodies = edgeHoverRules.filter((r) => r.own.includes(peerDim)).map((r) => r.body);
+    const bodies = edgeHoverRules.filter((r) => r.full.includes(peerDim)).map((r) => r.body);
     expect(bodies).toHaveLength(1);
-    expect(Number(/opacity:\s*([\d.]+)/.exec(bodies[0])?.[1])).toBe(EDGE_HOVER_DIM);
+    // `opacity` itself, not the tail of `stroke-opacity` or `fill-opacity`.
+    const opacity = /(?:^|[;\s{])opacity\s*:\s*([\d.]+)/.exec(bodies[0])?.[1];
+    expect(Number(opacity)).toBe(EDGE_HOVER_DIM);
   });
 });

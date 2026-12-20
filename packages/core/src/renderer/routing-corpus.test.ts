@@ -49,10 +49,14 @@ import {
 const laidOut: LayoutResult[] = [];
 /**
  * What each logical canvas's cards offer an edge, from the options it was laid
- * out with: the outline insets the arrowhead check allows a tip. A deploy canvas
- * has none, so its tips sit on the box.
+ * out with: the outline insets the arrowhead check allows a tip.
  */
 const portsOf = new WeakMap<LayoutResult, PortResolver | undefined>();
+/**
+ * The deploy canvases. Their edges run between containers, which are not in
+ * `res.nodes`, and end on the container's box: a container is a rectangle.
+ */
+const deployCanvases = new WeakSet<LayoutResult>();
 vi.mock("./layout.js", async (importOriginal) => {
   const mod = await importOriginal<typeof import("./layout.js")>();
   return {
@@ -72,6 +76,7 @@ vi.mock("./deploy-layout.js", async (importOriginal) => {
     layoutDeploy: (...args: Parameters<typeof mod.layoutDeploy>) => {
       const res = mod.layoutDeploy(...args);
       laidOut.push(res);
+      deployCanvases.add(res);
       return res;
     },
   };
@@ -167,11 +172,11 @@ const strictlyInside = (p: Point, r: Rect): boolean =>
 /** How far in a card's drawn outline sits at `along` (0..1) on `side`: 0 for a rectangle. */
 function outlineDepth(
   ports: PortResolver | undefined,
-  card: LayoutNode,
+  card: LayoutNode | undefined,
   side: Side,
   along: number,
 ): number {
-  const frame = ports?.(card)?.frame[side];
+  const frame = card && ports?.(card)?.frame[side];
   if (!frame) return 0;
   // Past the spans the shape covers, its outline is the box (`depthAt`).
   if (!frame.spans.some((s) => along >= s.from - 1e-9 && along <= s.to + 1e-9)) return 0;
@@ -194,8 +199,8 @@ const SEAT_TOLERANCE = 0.5;
  */
 function arrowheadOf(
   e: LayoutEdge,
-  card: LayoutNode,
-  ports: PortResolver | undefined,
+  card: Rect,
+  depthAt: (side: Side, along: number) => number,
 ): { base: Point; side: Side; seated: boolean; deep: boolean } | undefined {
   const pts = pointsOf(e);
   const tip = pts[pts.length - 1];
@@ -217,7 +222,7 @@ function arrowheadOf(
     const onSide = horizontal
       ? { x: tip.x, y: side === "top" ? card.y : card.y + card.height }
       : { x: side === "left" ? card.x : card.x + card.width, y: tip.y };
-    return { side, gap, onSide, slack: gap - outlineDepth(ports, card, side, along) };
+    return { side, gap, onSide, slack: gap - depthAt(side, along) };
   });
   const base = (from: Point) => ({ x: from.x - dx * ARROW_LENGTH, y: from.y - dy * ARROW_LENGTH });
   if (!strictlyInside(tip, card)) {
@@ -317,11 +322,17 @@ describe("routing over every view of every example (TPL-1927)", { timeout: 60_00
     const hidden: string[] = [];
     const sides = new Set<Side>();
     let seated = 0;
+    let deployMeasured = 0;
     for (const { where, res } of canvases) {
+      const deploy = deployCanvases.has(res);
       for (const e of res.edges) {
-        const card = endpointsOf(res, e)[1];
+        const node = endpointsOf(res, e)[1];
+        const card: Rect | undefined =
+          node ?? (deploy ? res.containers.find((c) => c.id === e.to) : undefined);
         if (!card) continue;
-        const head = arrowheadOf(e, card, portsOf.get(res));
+        if (deploy) deployMeasured++;
+        const ports = portsOf.get(res);
+        const head = arrowheadOf(e, card, (side, along) => outlineDepth(ports, node, side, along));
         if (!head) continue;
         sides.add(head.side);
         if (head.seated && !head.deep) seated++;
@@ -333,9 +344,11 @@ describe("routing over every view of every example (TPL-1927)", { timeout: 60_00
     // Arrowheads arrive at every side of a card, and some tips sit inside the
     // box on a curved outline (moved out by its inset, not by their depth), so
     // the check is not carried by one easy case.
-    expect({ sides: [...sides].sort(), seated: seated > 0 }).toEqual({
+    // The deploy edges, which end on containers, are measured too.
+    expect({ sides: [...sides].sort(), seated: seated > 0, deploy: deployMeasured > 0 }).toEqual({
       sides: ["bottom", "left", "right", "top"],
       seated: true,
+      deploy: true,
     });
   });
 

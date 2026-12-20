@@ -94,11 +94,13 @@ scope:
 - `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx`: canonical id の無いエッジの
   クリックで focus canvas が開き、hover でほかのエッジのマークが沈むこと
 - `packages/app/src/components/focus-canvas/edge-hover-trigger.test.ts`: `packages/app/src/` の下のすべての
-  stylesheet で、セレクタ（入れ子の親を含む）が `krs-edge` / `data-edge` を名指す規則の `:hover` が、
-  どれも `node-focus.ts` の `EDGE_HOVER_TRIGGER` に `:hover` / `:not(:hover)` の形で付いていること。
+  stylesheet で、入れ子の親まで含めたセレクタが `krs-edge` / `data-edge` を名指す規則について、その
+  セレクタ（親を含む）にある `:hover` が、どれも `node-focus.ts` の `EDGE_HOVER_TRIGGER` に `:hover` / `:not(:hover)` の形で付いていること。
   別の class に付いた `:hover` も、読めない書き方（`:is(…):hover`・`&:hover`・`g:hover.x` など）も
   落とす。peer の減光の規則が JS の `EDGE_HOVER_DIM` と同じ不透明度であることも確かめる。エッジの
   class も属性も名指さない規則の `:hover`、core が SVG に埋め込む CSS（`canvas-controls.ts`）、
-  `node-focus.ts` 以外の JS が定数を使わずに書いた発火条件、CSS-in-JS の規則は見ない
+  CSS-in-JS の規則は見ない。JS 側は定数だけを読み、それを使う箇所（`node-focus.ts` 自身の `closest()` /
+  `matches()` を含む）は読まない。`node-focus.ts` の `closest()` に狭めたリテラルを書くと落ちるのは
+  `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` のほうである
 - `packages/e2e/tests/at-2632-deploy-edge-hover.spec.ts`: Chromium で、deploy エッジの実効
   opacity が焦点 1 / peer 0.25 になること、`<path>` のエッジが太くなること

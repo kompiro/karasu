@@ -102,6 +102,7 @@ scope:
   は掛け合わされるので構わない）。ホップの `<path>`・合流の数の `<circle>` と `<text>`・trunk band の
   `<polyline>` がすべて描かれること、overlay が沈めるマークがあることも確かめる。diff モード
   （compare の描画）でだけ描かれる要素、`data-edges` を持たない装飾（項目 1 の違反）、bundle 以外の
-  入口（`compile`・all-layers など。同じ `renderEdgeLayer` を通る）だけが描く要素は見ない
+  入口（`compile`・all-layers など。同じ `renderEdgeLayer` を通る）だけが描く要素、SVG に埋め込んだ
+  `<style>` の class の規則がマークに与える `opacity` は見ない
 - `packages/e2e/tests/at-3090-crossing-marks-follow-edge-focus.spec.ts`: Chromium で computed opacity が
   0.12 / 0.25 になり、焦点のマークは 1 のままであること
