@@ -36,6 +36,7 @@ import { categoryOf } from "./category-collapse.js";
 import {
   GROUP_BY_MODES,
   loadExampleCorpus,
+  renderEveryComparison,
   renderEveryView,
   type GroupByMode,
 } from "./fixtures/example-corpus.js";
@@ -92,7 +93,8 @@ const canvases: Canvas[] = [];
 /**
  * The all-views bundle of each example under each mode, as the renderer drew
  * it, and again with each of the example's facets selected for the overlay,
- * which is when the renderer dims crossing marks.
+ * which is when the renderer dims crossing marks, and the compare-mode system
+ * view of neighbouring examples, which is when marks carry a diff state.
  */
 const bundles: { where: string; svg: string }[] = [];
 
@@ -112,6 +114,12 @@ beforeAll(async () => {
       }
     }
   }
+  for (const mode of GROUP_BY_MODES) {
+    for (const { name, svg } of await renderEveryComparison(mode)) {
+      bundles.push({ where: `compare ${name} [${mode}]`, svg });
+    }
+  }
+  laidOut.length = 0;
 }, 120_000);
 
 /**
@@ -358,11 +366,14 @@ describe("routing over every view of every example (TPL-1927)", { timeout: 60_00
     // The facet overlay dims a mark by wrapping it (`followEdges`).
     const dimWrapper = `<g opacity="${FACET_DIM_OPACITY}">`;
     let dimmed = 0;
+    let compared = 0;
     for (const { where, svg } of bundles) {
       for (const m of svg.matchAll(/<(\w+)\b[^>]*\sdata-edges="[^"]*"[^>]*>/g)) {
         const [tag, name] = m;
         kinds.add(name);
         if (svg.slice(m.index - dimWrapper.length, m.index) === dimWrapper) dimmed++;
+        // Only compare mode gives a mark a diff state.
+        if (/\sdata-diff-state="/.test(tag)) compared++;
         // An `opacity` attribute, or an `opacity` declaration in `style`; the
         // stroke and fill opacities multiply with the CSS dim and are fine.
         const style = /\sstyle="([^"]*)"/.exec(tag)?.[1] ?? "";
@@ -374,6 +385,8 @@ describe("routing over every view of every example (TPL-1927)", { timeout: 60_00
     expect(opaque).toEqual([]);
     // The overlay renders reach marks it dims, the case the CSS-only corpus has none of.
     expect(dimmed).toBeGreaterThan(0);
+    // The compare renders reach marks with a diff state, which no other render draws.
+    expect(compared).toBeGreaterThan(0);
     // Every kind of mark is drawn somewhere in the corpus: hop paths, count
     // chips with their numerals, and trunk bands.
     expect([...kinds]).toEqual(expect.arrayContaining(["circle", "path", "polyline", "text"]));

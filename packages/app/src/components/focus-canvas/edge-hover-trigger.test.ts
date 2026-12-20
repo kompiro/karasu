@@ -76,13 +76,15 @@ const NAMES_AN_EDGE = /krs-edge|data-edge/;
 
 /**
  * The `:hover`s of a selector this reader resolves: a class and attribute chain
- * standing as a whole compound (nothing glued in front of it) followed by
- * `:hover` or `:not(:hover)`. Returns each chain; `.krs-edge:hover` gives
- * `.krs-edge`.
+ * standing as a whole compound, with nothing glued in front of it and nothing
+ * after its `:hover` or `:not(:hover)` (`.krs-edge:hover[data-x]` is not
+ * resolved). Returns each chain; `.krs-edge:hover` gives `.krs-edge`.
  */
 function resolvedHovers(selector: string): string[] {
   return [
-    ...selector.matchAll(/(?<![\w\-)\]&*:])((?:\.[\w-]+|\[[^\]]*\])+)(?::not\(\s*)?:hover/g),
+    ...selector.matchAll(
+      /(?<![\w\-)\]&*:])((?:\.[\w-]+|\[[^\]]*\])+)(?::hover|:not\(\s*:hover\s*\))(?=$|[\s,)>+~])/g,
+    ),
   ].map((m) => m[1]);
 }
 
@@ -115,16 +117,28 @@ describe("edge hover fires on one trigger in CSS and JS (#3090, TPL-2632)", () =
       .filter((r) => r.full.split(",").some((sel) => sel.trim().endsWith(peer)))
       .map((r) => ({
         ...r,
-        // ...and that sets their `opacity` itself, not the tail of
-        // `stroke-opacity` or `fill-opacity`. Nested rules are left out of the body.
-        opacity: /(?:^|[;\s{])opacity\s*:\s*([\d.]+)/.exec(
-          r.body.replace(/[^;{}]*\{[^{}]*\}/g, ""),
-        )?.[1],
+        // ...and the values of its own `opacity` declarations: not the tail of
+        // `stroke-opacity` or `fill-opacity`, and not those of nested rules.
+        opacities: [
+          ...r.body
+            .replace(/[^;{}]*\{[^{}]*\}/g, "")
+            .matchAll(/(?:^|[;\s{])opacity\s*:\s*([^;}]*)/g),
+        ].map((m) => m[1].replace(/!important/, "").trim()),
       }))
-      .filter((r) => r.opacity !== undefined);
+      .filter((r) => r.opacities.length > 0);
     expect(dims.length).toBeGreaterThanOrEqual(1);
+    // One plain number per rule: a second declaration overrides the first, and
+    // a `calc()` or `var()` cannot be compared, so both fail rather than pass
+    // unread (TPL-2804).
     expect(
-      dims.filter((r) => Number(r.opacity) !== EDGE_HOVER_DIM).map((r) => `${r.name}: ${r.full}`),
+      dims
+        .filter(
+          (r) =>
+            r.opacities.length !== 1 ||
+            !/^\d*\.?\d+$/.test(r.opacities[0]) ||
+            Number(r.opacities[0]) !== EDGE_HOVER_DIM,
+        )
+        .map((r) => `${r.name}: ${r.full} { opacity: ${r.opacities.join(" / ")} }`),
     ).toEqual([]);
   });
 });
