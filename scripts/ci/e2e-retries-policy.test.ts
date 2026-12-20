@@ -27,23 +27,26 @@ import { ROOT, trackedFiles } from "./workflow-yaml";
 //   `0 || 2`) fails. The word is reserved in these roots even outside the
 //   runner's own options (a helper's `{ retries: 3 }` fails too), because a
 //   constant could otherwise carry a retry into `test.describe.configure`.
-//   Only a member read (`testInfo.retries`) passes, since it sets nothing;
+//   Only a member read (`testInfo.retries`) passes, since it sets nothing; a
+//   compound assignment (`??=`, `+=`) or `++` / `--` is a write;
 // - every tracked file but prose: a `--retries` flag must be `--retries=0` or
 //   `--retries 0`, and no `--last-failed` (a re-run of what failed) is passed.
 //   That covers the workflows, package scripts and hooks;
 // - every workflow: no step uses a retry action (a `uses:` whose name holds
-//   `retry`, or a `max_attempts` / `retry_on` input).
+//   `retry`, or a `max_attempts` / `retry_on` input), and none re-runs a run
+//   or its failed jobs (`gh run rerun`, the `rerun-failed-jobs` or `/rerun`
+//   API).
 //
 // Out of reach: a retry written in shell (`cmd || cmd`, a loop around the
-// test command), a retry count set under a key not spelled `retries` (a
-// computed key), and one set in a module outside these roots that a config
-// imports.
+// test command), a second step that runs the suite again on `if: failure()`,
+// a retry count set under a key not spelled `retries` (a computed key), and
+// one set in a module outside these roots that a config imports.
 
 /** Dependencies that bring a test runner with a `retries` option. */
 const RUNNERS = ["@playwright/test", "mocha", "@vscode/test-cli", "vscode-extension-tester"];
 const RUNNER_CONFIG =
-  /^(?:playwright\.config|\.vscode-test|\.mocharc)\.[cm]?[jt]s$|^\.mocharc\.(?:json|ya?ml)$/;
-const SOURCE = /\.(?:[cm]?[jt]sx?|json|ya?ml)$/;
+  /^(?:playwright(?:\.[\w-]+)?\.config|\.vscode-test|\.mocharc)\.[cm]?[jt]s$|^\.mocharc\.(?:jsonc?|ya?ml)$/;
+const SOURCE = /\.(?:[cm]?[jt]sx?|jsonc?|ya?ml)$/;
 const SELF = relative(ROOT, import.meta.filename);
 
 function e2eRoots(): string[] {
@@ -132,18 +135,26 @@ function retrySettings(file: string, source: string): string[] {
   const zeroCall = /^\s*\(\s*0\s*\)/;
   const bad = (code: string, index: number, length: number) =>
     !zero.test(code.slice(index + length)) && !zeroCall.test(code.slice(index + length));
-  if (yaml || json) {
-    const code = yaml ? source.replace(/(^|\s)#.*$/gm, (_, lead: string) => lead) : source;
+  if (yaml || json || file.endsWith(".jsonc")) {
+    const code = yaml
+      ? source.replace(/(^|\s)#.*$/gm, (_, lead: string) => lead)
+      : json
+        ? source
+        : blank(source, false);
     return [...code.matchAll(/["']?\bretries\b/g)]
       .filter((match) => bad(code, match.index, match[0].length))
       .map((match) => `${file}:${lineOf(code, match.index)}`);
   }
   const code = blank(source, true);
   const withStrings = blank(source, false);
-  // A member read (`testInfo.retries`) sets nothing; a call or an assignment does.
+  // A member read (`testInfo.retries`) sets nothing; a call or an assignment
+  // does, compound (`??=`, `+=`) and `++` / `--` included.
+  const writes = (index: number) =>
+    /^\s*(?:\(|(?:[-+*/%&|^]|\?\?|\*\*|<<|>>>?|&&|\|\|)?=(?!=)|\+\+|--)/.test(
+      code.slice(index + "retries".length),
+    ) || /(?:\+\+|--)\s*(?:[\w$.]*\.)?$/.test(code.slice(0, index));
   const identifiers = [...code.matchAll(/\bretries\b/g)].filter((match) => {
-    const after = code.slice(match.index + "retries".length);
-    const read = code[match.index - 1] === "." && !/^\s*(?:\(|=(?!=))/.test(after);
+    const read = code[match.index - 1] === "." && !writes(match.index);
     return !read && bad(code, match.index, "retries".length);
   });
   // A quoted key (`{ "retries": 1 }`), whose name the string blanking hid.
@@ -167,6 +178,8 @@ function retryActions(file: string, source: string): string[] {
   return [
     ...source.matchAll(/^\s*(?:-\s+)?uses:\s*["']?[^\s"'#]*retry[^\s"'#]*/gim),
     ...source.matchAll(/^\s*(?:max_attempts|retry_on|retry_wait_seconds)\s*:/gm),
+    // A re-run of the run or its failed jobs.
+    ...source.matchAll(/\bgh\s+run\s+rerun\b|rerun-failed-jobs|\/rerun\b/g),
   ].map((match) => `${file}:${lineOf(source, match.index)}`);
 }
 
@@ -232,6 +245,10 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["a project-level value", "projects: [{ name: 'c', retries: 1 }]"],
       ["a Mocha call", "this.retries(3);"],
       ["an assignment", "config.retries = 2;"],
+      ["a nullish assignment", "config.retries ??= 2;"],
+      ["an added assignment", "config.retries += 1;"],
+      ["an increment", "config.retries++;"],
+      ["a prefix increment", "++config.retries;"],
       ["a quoted key", '{ "retries": 1 }'],
       ["a fractional zero", "retries: 0.5,"],
       ["a zero or more", "retries: 0 || 2,"],
@@ -260,6 +277,13 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["a zero", '{ "mocha": { "retries": 0 } }', 0],
     ])("reads %s in package.json", (_name, source, count) => {
       expect(retrySettings("package.json", source)).toHaveLength(count);
+    });
+
+    it.each([
+      ["a value", '{\n  // flaky on CI\n  "retries": 2\n}', 1],
+      ["a commented-out value", '{\n  // "retries": 2\n  "ui": "bdd"\n}', 0],
+    ])("reads %s in .mocharc.jsonc", (_name, source, count) => {
+      expect(retrySettings(".mocharc.jsonc", source)).toHaveLength(count);
     });
 
     it.each([
@@ -303,6 +327,13 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
         2,
       ],
       ["a retry input alone", "        with:\n          max_attempts: 3", 1],
+      ["a run re-run", '        run: gh run rerun "$RUN" --failed', 1],
+      [
+        "the failed-jobs API",
+        "        run: gh api -X POST repos/o/r/actions/runs/1/rerun-failed-jobs",
+        1,
+      ],
+      ["the re-run API", "        run: gh api -X POST repos/o/r/actions/runs/1/rerun", 1],
       ["a checkout", "      - uses: actions/checkout@v7.0.1", 0],
     ])("reads %s as %i retry action line(s)", (_name, yaml, count) => {
       expect(retryActions("x.yml", yaml)).toHaveLength(count);

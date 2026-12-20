@@ -156,16 +156,18 @@ scope:
   重大度の無い指摘を Major として扱うこと
 - `scripts/review/test-changes.test.ts`：描画後の本文から閉じる Issue を読むとき、インラインコードとコードブロックの中の
   closing keyword を数えないこと、コードや表の区切りを挟んだ keyword と番号をつなげないこと（#4042）
-- `scripts/ci/review-tier-policy.test.ts`：`tier.ts` と、それから値を（ほかのスクリプト越しにも）import する `scripts/` の
-  スクリプト（静的・副作用・動的の import と `require`。型だけの import は数えない）を列挙し、それを走らせる workflow の
+- `scripts/ci/review-tier-policy.test.ts`：`tier.ts` と、それから値を（ほかのファイル越しにも）import する repo の
+  追跡ファイル（test を除く JS/TS すべて。静的・副作用・動的の import と `require`、指定子の拡張子の有無や `dir/index.ts`
+  を問わない。型だけの import は数えない）を列挙し、それを走らせる workflow の
   step をすべて見る。step の `run:`、step・job・workflow の `env:` の値（拡張子の有無を問わない）、それを走らせる
   package.json の script（`pnpm` / `npm` / `yarn`）、local の composite action のどれで名指ししても拾う。
   PR で始まるものは、`types` に push・ラベル・本文の変更が揃うこと、パスとブランチのフィルタ、job・step の `if`、
   `continue-on-error`、`needs` が無いこと、同じ check 名を名乗る別の job（skip 用の stub）が無いこと、checkout が
   `fetch-depth: 0` であること、分類器を base の worktree から走らせることを見る。最後のものは、step の script を
   runner の既定の変数とファイルを付けて作業用の repo で 1 回実際に走らせ、走らせたスクリプトがすべて base のもので、
-  base に `tier.ts` が無いときだけ head のものであると確かめる。`pnpm`・`gh`・composite action を通す step はそこで
-  走らないので、この test を直すまで落ちる。`schedule`・`workflow_run`・`workflow_dispatch`（dispatch は `main` で
+  base に `tier.ts` が無いときだけ head のものであると確かめる。判定のスクリプトのパスを持ってそこの `node` に
+  届かない step（`pnpm <name>` のような package.json の script、`gh`、composite action）は何も記録されないので、
+  この test を直すまで落ちる。`schedule`・`workflow_run`・`workflow_dispatch`（dispatch は `main` で
   行う前提）だけで始まるもの（Low の PR の merger）は、この repo の `main` 以外を checkout しないこと（`ref:`・
   `repository:`）と、`run:` で `git checkout`・`git switch`・`gh pr checkout` をしないことを見る。それ以外の event
   （`push`・`merge_group`・`workflow_call` など）で始まる判定は落とす。届かないもの：実行時に組み立てたパス、literal

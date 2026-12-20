@@ -27,11 +27,12 @@ import {
 //   Only while the base has no `tier.ts` (the PR that adds it) does the head's
 //   copy run.
 //
-// The sites are found, not listed. A judging script is `tier.ts` or a script
-// under `scripts/` that imports a value from it, directly or through other
-// scripts, by a static, side-effect, re-export or dynamic `import` (or
-// `require`) with a literal relative path. A type-only import runs nothing and
-// does not count. A judging step names one of them (with or without its
+// The sites are found, not listed. A judging script is `tier.ts` or any
+// tracked non-test JS/TS file in the repo that imports a value from it,
+// directly or through other files, by a static, side-effect, re-export or
+// dynamic `import` (or `require`) with a literal relative path, with or
+// without an extension (`./tier`, `./tier.js`, `./dir` for `dir/index.ts`). A
+// type-only import runs nothing and does not count. A judging step names one of them (with or without its
 // extension) in its `run:` or in an `env:` value of the step, job or workflow,
 // or starts a package.json script (root or package, through `pnpm` / `npm` /
 // `yarn`) that does, or uses a local composite action that does. Every
@@ -41,8 +42,9 @@ import {
 //   runs the step's script once against a scratch repository, with the
 //   runner's default variables and files set and a `node` that records what it
 //   was asked to run: every script it runs must be the base's copy, and the
-//   head's only when the base has no `tier.ts`. A step that runs the judge
-//   through `pnpm`, `gh` or a composite action cannot run there and fails
+//   head's only when the base has no `tier.ts`. A step whose judge does not
+//   reach that `node` with the script's path (a package.json script such as
+//   `pnpm <name>`, `gh`, a composite action) records nothing and fails
 //   closed, until this test is taught to run it;
 // - one started only by `schedule` or `workflow_run` runs the default
 //   branch's workflow; `workflow_dispatch` runs the workflow of the ref its
@@ -99,10 +101,24 @@ const CLASSIFIER = "scripts/review/tier.ts";
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Every non-test script under `scripts/` that is `tier.ts` or reaches it, transitively. */
+/** The files a relative import specifier may name: as written, with an extension, or a directory's index. */
+const candidates = (from: string, spec: string): string[] => {
+  const path = join(dirname(from), spec);
+  const stem = path.replace(/\.[cm]?[jt]s$/, "");
+  return [
+    path,
+    ...["ts", "mts", "cts", "js", "mjs", "cjs"].map((ext) => `${stem}.${ext}`),
+    ...["ts", "mts", "js", "mjs"].map((ext) => `${path}/index.${ext}`),
+  ];
+};
+
+/** Every tracked non-test JS/TS file that is `tier.ts` or reaches it, transitively. */
 function judgingScripts(): string[] {
   const scripts = trackedFiles().filter(
-    (file) => /^scripts\/.*\.[cm]?[jt]s$/.test(file) && !/\.test\.[cm]?[jt]s$/.test(file),
+    (file) =>
+      /\.[cm]?[jt]s$/.test(file) &&
+      !/\.(?:test|spec)\.[cm]?[jt]s$/.test(file) &&
+      !/(?:^|\/)(?:node_modules|dist|out)\//.test(file),
   );
   const sources = new Map(
     scripts.map((file) => [file, readFileSync(resolve(ROOT, file), "utf-8")] as const),
@@ -116,9 +132,7 @@ function judgingScripts(): string[] {
           /(?:\bfrom|\bimport|\bimport\s*\(|\brequire\s*\()\s*["'](\.{1,2}\/[^"']+)["']/g,
         ),
       ];
-      const targets = specifiers.map(([, spec]) =>
-        join(dirname(file), spec!).replace(/\.js$/, ".ts"),
-      );
+      const targets = specifiers.flatMap(([, spec]) => candidates(file, spec!));
       return [file, targets] as const;
     }),
   );
@@ -150,9 +164,9 @@ const namesJudge = (text: string): boolean =>
     .some((line) =>
       JUDGING.some((file) => {
         const stem = escape(basename(file).replace(/\.[cm]?[jt]s$/, ""));
-        const end = `(?=["'\\s;)&|]|$)`;
+        const end = `(?=["'\`\\s;)&|<>]|$)`;
         return (
-          new RegExp(`(?:^|[\\s"'/=])${stem}\\.[cm]?[jt]s${end}`).test(line) ||
+          new RegExp(`(?:^|[\\s"'\`/=(])${stem}\\.[cm]?[jt]s${end}`).test(line) ||
           new RegExp(`/${stem}${end}`).test(line)
         );
       }),

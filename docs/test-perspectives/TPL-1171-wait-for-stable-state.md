@@ -81,6 +81,7 @@ E2E で UI 状態の assertion / 連鎖操作を書くとき、以下を確認�
   `retries` の key（引用符付きも含む）・呼び出し・代入が literal の 0 で終わらなければ落とす。変数・式・shorthand・
   `0 || 2` も落とし、runner 以外の helper の option でも落とす（定数で `test.describe.configure` へ運べるため）。
   `testInfo.retries` のような読み出しだけは通す。repo のすべての追跡ファイル（散文を除く）で `--retries` の 0 以外の値と
-  `--last-failed` を、workflow で retry の action（`uses:` の名前に `retry`、`max_attempts` / `retry_on`）を落とす。
-  shell で書いた再実行（`cmd || cmd`、ループ）、`retries` と綴らない key（computed key）、走査の外のモジュールから
-  import した設定には届かない（項目 5 のガード）
+  `--last-failed` を、workflow で retry の action（`uses:` の名前に `retry`、`max_attempts` / `retry_on`）と run の
+  再実行（`gh run rerun`、`rerun-failed-jobs` / `/rerun` の API）を落とす。`??=`・`+=`・`++` のような書き込みも落とす。
+  shell で書いた再実行（`cmd || cmd`、ループ）、`if: failure()` で suite をもう一度走らせる次の step、`retries` と綴らない
+  key（computed key）、走査の外のモジュールから import した設定には届かない（項目 5 のガード）

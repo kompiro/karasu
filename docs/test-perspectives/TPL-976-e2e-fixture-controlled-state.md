@@ -80,9 +80,10 @@ E2E テスト / 共通 fixture を追加・修正するとき、以下を確認�
   `retries` の key（引用符付きも含む）・呼び出し・代入が literal の 0 で終わらなければ落とす。変数・式・shorthand・
   `0 || 2` も落とし、runner 以外の helper の option でも落とす（定数で `test.describe.configure` へ運べるため）。
   `testInfo.retries` のような読み出しだけは通す。repo のすべての追跡ファイル（散文を除く）で `--retries` の 0 以外の値と
-  `--last-failed` を、workflow で retry の action（`uses:` の名前に `retry`、`max_attempts` / `retry_on`）を落とす。
-  shell で書いた再実行（`cmd || cmd`、ループ）、`retries` と綴らない key（computed key）、走査の外のモジュールから
-  import した設定には届かない（チェックリスト項目 4）。
+  `--last-failed` を、workflow で retry の action（`uses:` の名前に `retry`、`max_attempts` / `retry_on`）と run の
+  再実行（`gh run rerun`、`rerun-failed-jobs` / `/rerun` の API）を落とす。`??=`・`+=`・`++` のような書き込みも落とす。
+  shell で書いた再実行（`cmd || cmd`、ループ）、`if: failure()` で suite をもう一度走らせる次の step、`retries` と綴らない
+  key（computed key）、走査の外のモジュールから import した設定には届かない（チェックリスト項目 4）。
   retry が常に 0 なら retry-pass は起きず、数える retry も無い。`toPass` や vscode-e2e の「File: Open File...」の 3 回の再試行のような、テストの中の操作の
   再試行は見ない
 - `scripts/lint/no-direct-page-goto.ts` — `packages/e2e/tests` / `packages/vscode-e2e/tests` 配下の `page.goto(...)` 直接呼び出しを検出して fail させる lint（fixture 経由のブートを強制。チェックリスト項目 1）
