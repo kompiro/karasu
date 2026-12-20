@@ -67,6 +67,18 @@ jobs:
             --period-label "$PERIOD_LABEL" \
             > /tmp/tpl-review-body.md
 
+      # The REVIEW.md rules are distilled from TPL checklist items and cite them
+      # (#4160), so the review also asks which rules to add or remove. The
+      # generator knows nothing about REVIEW.md, so the question is appended here.
+      - name: Ask about the REVIEW.md rules
+        run: |
+          cat >> /tmp/tpl-review-body.md <<'BODY'
+
+          ## REVIEW.md rules
+
+          The `REVIEW.md` files (root and per directory) hold the TPL checklist items a reviewer can decide and a program cannot, each citing its TPLs. For each TPL above, should a rule be added to `REVIEW.md` (an item a reviewer can check from the diff and the repo) or removed from it (the item gained `[guard: …]`, or no longer fails in practice)? `pnpm lint:review-md-refs` already fails a citation of a TPL that is not active or whose items are all `[guard: …]`.
+          BODY
+
       - name: Open review Issue
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

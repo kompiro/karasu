@@ -18,6 +18,8 @@ coverage/**
 
 # Build / repo tooling
 scripts/**
+# Review rules for code review of this package (Issue #4160), not for users
+REVIEW.md
 .vscode/**
 .gitignore
 .eslintrc*
