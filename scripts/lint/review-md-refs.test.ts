@@ -158,6 +158,27 @@ describe("checklistItems", () => {
     expect(checklistItems(text)).toEqual([{ guarded: true }]);
   });
 
+  it("reads fence indentation against the item that holds the fence, as tpl-tools does", () => {
+    const text = [
+      "## チェックリスト",
+      "",
+      // Four spaces in at the top level is indented code, not a fence.
+      "    ~~~",
+      "",
+      "- [ ] first",
+      "  ```",
+      // Four spaces past the item's content column: code, so it does not close.
+      "      ```",
+      "  - [ ] inside the fence [guard: `x.test.ts`]",
+      "  ```",
+      "- [ ] second [guard: `y.test.ts`]",
+    ].join("\n");
+    expect(checklistItems(text)).toEqual([{ guarded: false }, { guarded: true }]);
+    const status = statusOf(text, CHECKLIST_HEADING);
+    expect(status.guarded + status.unguarded + status.judgment).toBe(2);
+    expect(status.guarded).toBe(1);
+  });
+
   it("reads frontmatter written with CRLF", () => {
     const text =
       "---\r\nid: TPL-12\r\nstatus: active\r\n---\r\n\r\n## チェックリスト\r\n\r\n- [ ] x\r\n";
@@ -250,6 +271,42 @@ describe("parseRules, fenced examples", () => {
       "- When B.",
     ].join("\n");
     expect(parseRules(text).map((rule) => rule.text)).toEqual(["- When A. (TPL-1)", "- When B."]);
+  });
+});
+
+describe("parseRules, fence lines that are not fences", () => {
+  it("reads a fenced example written with CRLF", () => {
+    const text = [
+      "# R",
+      "",
+      "- When A. (TPL-1)",
+      "",
+      "```md",
+      "- not a rule",
+      "```",
+      "",
+      "- When B.",
+    ].join("\r\n");
+    expect(parseRules(text).map((rule) => rule.text)).toEqual(["- When A. (TPL-1)", "- When B."]);
+  });
+
+  it("does not open or close a fence on a line indented four spaces past its container", () => {
+    expect(parseRules("# R\n\n    ~~~\n\n- When B.").map((rule) => rule.text)).toEqual([
+      "- When B.",
+    ]);
+    const text = [
+      "# R",
+      "",
+      "- When A. (TPL-1)",
+      "",
+      "  ```md",
+      "      ```",
+      "  - not a rule",
+      "  ```",
+      "",
+      "- When B.",
+    ].join("\n");
+    expect(parseRules(text).map((rule) => rule.line)).toEqual([3, 10]);
   });
 });
 

@@ -108,6 +108,76 @@ function closesFence(line: string, open: string): boolean {
   const m = FENCE.exec(line);
   return m !== null && m[1][0] === open[0] && m[1].length >= open.length && m[2].trim() === "";
 }
+/** An item marker at most three spaces in, with the whitespace after it. */
+const LIST_MARKER = /^ {0,3}(?:[-*+]|\d{1,9}[.)])[ \t]+/;
+
+/**
+ * The content column of an item whose marker (with its trailing whitespace) is
+ * `marker`. Five or more spaces after the marker start indented code, so the
+ * content sits one space after the marker and nothing on that line can open a fence.
+ */
+function itemWidth(marker: string): { width: number; indentedCode: boolean } {
+  const bare = marker.trimEnd().length;
+  return marker.length - bare > 4
+    ? { width: bare + 1, indentedCode: true }
+    : { width: marker.length, indentedCode: false };
+}
+
+/** `text` with at most `width` leading spaces removed: the container's indentation, no more. */
+function dropIndent(text: string, width: number): string {
+  let at = 0;
+  while (at < width && text[at] === " ") at++;
+  return text.slice(at);
+}
+
+/** An open fence: its delimiter, and the content column of the item that holds it (undefined at the top level). */
+interface OpenFence {
+  delim: string;
+  indent: number | undefined;
+}
+
+/**
+ * The fence `line` opens, if any. At the top level the line may be indented at
+ * most three spaces; inside an item, only the item's own indentation is removed
+ * first, so a line indented four spaces past its container is code, not a fence.
+ * A backtick fence's info string cannot hold a backtick (CommonMark).
+ */
+function fenceOpener(
+  line: string,
+  itemStart: RegExpExecArray | null,
+  currentWidth: number | undefined,
+): OpenFence | undefined {
+  let subject = line;
+  let indent: number | undefined;
+  if (itemStart !== null) {
+    const { width, indentedCode } = itemWidth(itemStart[0]);
+    if (indentedCode) return undefined;
+    indent = width;
+    subject = line.slice(itemStart[0].length);
+  } else if (currentWidth !== undefined && line.trim() !== "" && /^\s/.test(line)) {
+    indent = currentWidth;
+    subject = dropIndent(line, indent);
+    const nested = LIST_MARKER.exec(subject);
+    if (nested !== null) {
+      indent += nested[0].length;
+      subject = subject.slice(nested[0].length);
+    }
+  }
+  const m = FENCE.exec(subject);
+  if (m === null || (m[1][0] === "`" && m[2].includes("`"))) return undefined;
+  return { delim: m[1], indent };
+}
+
+/**
+ * What `line` does to the open fence `open`: an unindented line ends an item's
+ * fence along with the item ("leave"); a closing fence after the container's
+ * indentation closes it ("close"); anything else stays inside ("inside").
+ */
+function stepFence(line: string, open: OpenFence): "leave" | "close" | "inside" {
+  if (open.indent !== undefined && line.trim() !== "" && !/^\s/.test(line)) return "leave";
+  const subject = open.indent === undefined ? line : dropIndent(line, open.indent);
+  return closesFence(subject, open.delim) ? "close" : "inside";
+}
 const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const COMMENT_LINE = /^\s*<!--[\s\S]*-->\s*$/;
 /** A code span: a backtick run closed by the next run of exactly the same length (CommonMark). */
@@ -135,23 +205,35 @@ export function checklistItems(markdown: string): { guarded: boolean }[] | undef
     const close = lines.findIndex((line, k) => k > 0 && /^---\s*$/.test(line));
     i = close === -1 ? lines.length : close + 1;
   }
-  const items: string[][] = [];
-  let current: string[] | undefined;
+  const items: { width: number; lines: string[] }[] = [];
+  let current: { width: number; lines: string[] } | undefined;
   let inChecklist = false;
   let found = false;
-  let fence: string | undefined;
+  let fence: OpenFence | undefined;
   let afterBlank = false;
   for (; i < lines.length; i++) {
     const line = lines[i];
     if (fence !== undefined) {
-      if (closesFence(line.trimStart(), fence)) fence = undefined;
-      continue;
+      const step = stepFence(line, fence);
+      if (step === "inside") continue;
+      const leftItem = step === "leave";
+      if (step === "close" && fence.indent !== undefined) afterBlank = true;
+      fence = undefined;
+      if (!leftItem) continue;
+      current = undefined;
     }
-    const opener = FENCE.exec(line.replace(ITEM_START, ""));
-    // A backtick fence's info string cannot hold a backtick (CommonMark).
-    if (opener && !(opener[1][0] === "`" && opener[2].includes("`"))) {
-      fence = opener[1];
-      if (inChecklist && ITEM_START.test(line)) items.push((current = [line]));
+    const itemStart = ITEM_START.exec(line);
+    const opener = fenceOpener(line, itemStart, current?.width);
+    if (opener !== undefined) {
+      fence = opener;
+      if (inChecklist && itemStart !== null) {
+        items.push(
+          (current = { width: opener.indent ?? itemStart[0].length, lines: [itemStart[0]] }),
+        );
+      } else if (opener.indent === undefined) {
+        current = undefined;
+      }
+      afterBlank = false;
       continue;
     }
     const heading = HEADING.exec(line);
@@ -164,8 +246,8 @@ export function checklistItems(markdown: string): { guarded: boolean }[] | undef
     if (!inChecklist) continue;
     if (THEMATIC_BREAK.test(line)) {
       if (current === undefined || !/^\s/.test(line)) current = undefined;
-    } else if (ITEM_START.test(line)) {
-      items.push((current = [line]));
+    } else if (itemStart !== null) {
+      items.push((current = { width: itemWidth(itemStart[0]).width, lines: [line] }));
       afterBlank = false;
     } else if (line.trim() === "") {
       afterBlank = true;
@@ -173,7 +255,7 @@ export function checklistItems(markdown: string): { guarded: boolean }[] | undef
       if (current === undefined || !/^\s/.test(line)) current = undefined;
       else afterBlank = true;
     } else if (current && (!afterBlank || /^\s/.test(line))) {
-      current.push(line);
+      current.lines.push(line);
       afterBlank = false;
     } else {
       current = undefined;
@@ -181,7 +263,7 @@ export function checklistItems(markdown: string): { guarded: boolean }[] | undef
   }
   if (!found) return undefined;
   return items.map((item) => ({
-    guarded: /\[\s*guard\b/i.test(item.join("\n").replace(CODE_SPAN, "")),
+    guarded: /\[\s*guard\b/i.test(item.lines.join("\n").replace(CODE_SPAN, "")),
   }));
 }
 
@@ -206,34 +288,52 @@ export function parseRules(markdown: string): Rule[] {
   const rules: Rule[] = [];
   let current: Rule | undefined;
   let preamble = false;
-  let fence: string | undefined;
-  markdown.split("\n").forEach((text, i) => {
-    if (fence !== undefined) {
-      if (closesFence(text.trimStart(), fence)) fence = undefined;
-      return;
-    }
-    const opener = FENCE.exec(text.trimStart());
-    if (opener && !(opener[1][0] === "`" && opener[2].includes("`"))) {
-      fence = opener[1];
-      return;
-    }
-    const heading = /^#{1,6} (.*)$/.exec(text);
-    if (heading) {
-      current = undefined;
-      preamble = PREAMBLE_SECTIONS.includes(heading[1].trim());
-      return;
-    }
-    if (ITEM_START.test(text) && !THEMATIC_BREAK.test(text)) {
-      current = preamble ? undefined : { line: i + 1, text };
-      if (current) rules.push(current);
-      return;
-    }
-    if (current && /^\s+\S/.test(text)) {
-      current.text += `\n${text}`;
-      return;
-    }
-    if (text.trim() !== "" || !current) current = undefined;
-  });
+  let fence: OpenFence | undefined;
+  markdown
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .forEach((text, i) => {
+      if (fence !== undefined) {
+        const step = stepFence(text, fence);
+        if (step === "inside") return;
+        fence = undefined;
+        if (step === "close") return;
+        current = undefined;
+      }
+      const itemStart = ITEM_START.exec(text);
+      const currentStart = current === undefined ? null : ITEM_START.exec(current.text);
+      const opener = fenceOpener(
+        text,
+        itemStart,
+        currentStart ? itemWidth(currentStart[0]).width : undefined,
+      );
+      if (opener !== undefined) {
+        fence = opener;
+        if (itemStart !== null) {
+          current = preamble ? undefined : { line: i + 1, text };
+          if (current) rules.push(current);
+        } else if (opener.indent === undefined) {
+          current = undefined;
+        }
+        return;
+      }
+      const heading = /^#{1,6} (.*)$/.exec(text);
+      if (heading) {
+        current = undefined;
+        preamble = PREAMBLE_SECTIONS.includes(heading[1].trim());
+        return;
+      }
+      if (ITEM_START.test(text) && !THEMATIC_BREAK.test(text)) {
+        current = preamble ? undefined : { line: i + 1, text };
+        if (current) rules.push(current);
+        return;
+      }
+      if (current && /^\s+\S/.test(text)) {
+        current.text += `\n${text}`;
+        return;
+      }
+      if (text.trim() !== "" || !current) current = undefined;
+    });
   return rules;
 }
 
