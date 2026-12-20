@@ -222,6 +222,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3870](3870-dependabot-triage-2026-11-16.md) — Dependabot トリアージ 2026-11-16：16 件を採用し jsdom 31 は差し替え PR で入れ、同じ base の lock を続けてマージして壊した main を直す
 - [ADR-3896](3896-review-decision-principles.md) — レビューの指摘への対応は原則に従って Claude が決め、kompiro は一覧を見て違うものにだけ答える
 - [ADR-3915](3915-dependabot-triage-2026-11-23.md) — Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と dompurify は差し替え PR で入れ、rebase で版が繰り上がった 3 本は分析し直してマージする
+- [ADR-3923](3923-open-verify-session.md) — 実装セッションは、検証セッションがいなければ開くボタンを出し、受け渡しの行を prompt で渡す
 - [ADR-3944](3944-approve-rerun-independent-of-vscode.md) — release:approve は stage のジョブの結果だけで続け、タグが公開済みと示す拡張の版は出し直さない
 - [ADR-3965](3965-dependabot-triage-2026-11-30.md) — Dependabot トリアージ 2026-11-30：15 件をすべて採用し dompurify・knip・oxlint は差し替え PR で入れ、rebase で動いた 6 版は分析し直してマージする
 - [ADR-3969](3969-session-handoff-issue-or-pr.md) — セッション同士の受け渡しは Issue か PR の番号で宛先を決め、受け手は head を確かめてから動く
@@ -524,6 +525,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3289](3289-tpl-index-daily-regeneration.md) — TPL の索引は PR に含めず、ADR の生成物と同じ毎日の再生成 PR で生成する
 - [ADR-3429](3429-synthetic-edge-style-fixtures.md) — 合成エッジのスタイル解決テストは、本物の受け渡しと同じ `extraEdges` で渡し、`.krs` から SVG までの柵と組にする
 - [ADR-3706](3706-tpl-recall-keys-remeasured.md) — 変更ファイルから TPL を引く鍵に、ガードの印と後から足した接頭辞を含める
+- [ADR-4160](4160-review-md-rules-from-tpls.md) — TPL のチェックリストのうちレビューでしか判定できない項目を REVIEW.md の規則にし、引用を検査で保つ
 - [ADR-9012](9012-app-testing-strategy.md) — `packages/app` のテスト戦略 — `@testing-library/react` + renderHook + ARIA
 
 ## vscode
