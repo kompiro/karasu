@@ -99,7 +99,7 @@ per-file で消してよいのは **他ファイルの宣言で解決が変わ�
 - [ ] 集合の導出は 1 箇所か（呼び出し側が各自組み立てていないか）
 - [ ] 抑止対象は存在検証系だけに絞れているか（種別・構文診断を巻き込んでいないか）
 - [ ] 「cross-file で在る → 出ない」「どこにも無い → 出る」の両方を、code + severity を
-      明示した absence/presence assertion で固定したか（[[TPL-1608]]） [guard: `packages/core/src/fs/merged-space-codes.test.ts`]
+      明示した absence/presence assertion で固定したか（[[TPL-1608]]）
 - [ ] **import 形ごとにケースがあるか** — wildcard / named（bare id・path 形）/ ディレクトリ。
       wildcard だけ緑で named が赤という経路依存を、テストの形で禁止する [guard: `packages/core/src/fs/merged-space-codes.test.ts`]
 
@@ -127,11 +127,9 @@ per-file で消してよいのは **他ファイルの宣言で解決が変わ�
   無ければ 1 件であることを assert する。表は `satisfies Record<MergedSpaceReferenceCode, …>` なので、存在検証の
   コードを集合に足すと表に行を足すまで型検査が落ち、足した行はすべての形を通る（チェックリスト「import 形ごとに
   ケースがあるか」のガード）。形の一覧はテスト側の表なので、新しい import の形は自動では加わらない。
-  集合は `ImportResolver` がファイル単位の診断を外すときに引く集合そのもので（`import-resolver.ts`）、コードはここに
-  載って初めてマージ後に判定される。集合に載せ忘れたコードはファイル単位で判定されたままになり、それはチェックリストの
-  「ImportResolver は該当診断コードを per-file から抑止し」の項目が扱う失敗である。同じ表が「cross-file で在る → 出ない」
-  「どこにも無い → 出る」の両方を全コードで assert するので、その項目のガードでもある。severity は `Diagnostic` の型で
-  コードごとに 1 つに決まるので、code で数えれば severity も決まる
+  集合は `ImportResolver` が各ファイルの結果から外すコードの一覧で、マージ後の判定は `resolve()` の中の個々の検証の
+  呼び出しが行う。存在検証の新しいコードを集合に足すことを強制する突き合わせは無いので、集合に載らないコードには
+  この表が届かない。そのため「cross-file で在る → 出ない・どこにも無い → 出る」の項目は印なしにしている（#4014）
 
 ## 派生元 spec
 
