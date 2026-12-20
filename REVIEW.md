@@ -127,6 +127,9 @@ a test, a lint or a CI check, not here.
 
 ## Tests and guards that cannot fail
 
+- When a diff adds or narrows a `paths:` filter (or a lefthook `glob:`) on a consistency or drift
+  check, list the files the check reads and check that a change to any of them still triggers it.
+  _(Important)_ (TPL-1480)
 - When a diff adds a test that asserts absence (no diagnostics, not drawn, zero overlaps), check
   that it filters by severity or says it means every severity, pairs it with a positive assertion
   where the element should appear, and selects every element type involved (`polyline` too).

@@ -5,9 +5,6 @@ Only rules a program cannot decide. Rules end with their source TPLs (`docs/test
 
 ## Gates that must not pass without running
 
-- When a diff adds or narrows a `paths:` filter (or a lefthook `glob:`) on a consistency or drift
-  check, list the files the check reads and check that a change to any of them still triggers it.
-  _(Important)_ (TPL-1480)
 - When a diff adds `continue-on-error`, `if: always()`, `|| true`, `set +e` or a caught error around
   a gate, check that a gate that cannot reach a verdict fails the run and that later steps with
   side effects stop. When a script waits on another job, only an explicit `success` continues.
