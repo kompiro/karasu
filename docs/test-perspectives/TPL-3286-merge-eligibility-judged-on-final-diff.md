@@ -89,19 +89,19 @@ scope:
 
 ## チェックリスト
 
-- [ ] 判定はマージ直前の差分に対して、push のたびに走るか（PR 作成時の 1 回だけになっていないか）
+- [ ] 判定はマージ直前の差分に対して、push のたびに走るか（PR 作成時の 1 回だけになっていないか） [guard: `scripts/ci/review-tier-policy.test.ts`]
 - [ ] 判定結果とラベルが食い違ったとき、マージを止める required check として失敗するか
 - [ ] どの規則にも当たらないパスを入力したテストがあり、自動マージを許さない段階になると assert しているか [guard: `scripts/review/tier.test.ts`]
 - [ ] 1 つのファイルの中で重さが変わるもの（`package.json` の依存と scripts など）を、ファイル名ではなく
       差分の中身で分けているか
-- [ ] 判定する検査に、軽い段階の PR を飛ばすパスフィルタが付いていないか
+- [ ] 判定する検査に、軽い段階の PR を飛ばすパスフィルタが付いていないか [guard: `scripts/ci/review-tier-policy.test.ts`]
 - [ ] レビューの記録を条件にする検査は、記録がレビューしたコミットと PR の HEAD を比べ、その間に main の取り込み以外の
       コミットがあれば失敗するか。main の取り込みだけでも、取り込みの前後で PR の差分の追加行と削除行の集合が
       変わっていれば（コンフリクトの解消で PR の行を書き換えた）失敗するか。比較はファイルごとの追加行と削除行の
       順序付きの並びと、行に現れない変化（変更の種類・リネーム元・ファイルモード・バイナリと空ファイルの blob）で行い、
       別ファイルへの移動、同じ内容の行の増減、同じファイルの中での行の入れ替え、モードやバイナリだけの変更を
       「同じ」とみなさないか [guard: `scripts/review/local-review-record.test.ts`, `scripts/review/tier.test.ts`]
-- [ ] 判定に使う分類器は base 側のものか（PR が書き換えた分類器で、その PR 自身を判定していないか）
+- [ ] 判定に使う分類器は base 側のものか（PR が書き換えた分類器で、その PR 自身を判定していないか） [guard: `scripts/ci/review-tier-policy.test.ts`]
 - [ ] 記録が「直した」と書くコミットが、記録の `head` の祖先であることを確かめているか [guard: `scripts/review/local-review-record.test.ts`]
 - [ ] 記録を読む場所は、作成者と maintainer しか書けない場所（PR 本文など）か
 - [ ] ラベルが無いときは最も重い段階として扱ったうえで、その実効のラベルが差分から出した段階より低いときに失敗するか
@@ -156,6 +156,13 @@ scope:
   重大度の無い指摘を Major として扱うこと
 - `scripts/review/test-changes.test.ts`：描画後の本文から閉じる Issue を読むとき、インラインコードとコードブロックの中の
   closing keyword を数えないこと、コードや表の区切りを挟んだ keyword と番号をつなげないこと（#4042）
+- `scripts/ci/review-tier-policy.test.ts`：`tier.ts` と、それを（ほかのスクリプト越しにも）import する `scripts/` の
+  スクリプトを走らせるすべての workflow を列挙する。PR で始まるものは、`types` に push・ラベル・本文の変更が揃うこと、
+  パスフィルタと job・step の `if` が無いこと、同じ check 名を名乗る skip 用の stub が無いこと、分類器を base の
+  worktree から走らせること（step の script を作業用の repo で実際に走らせ、base に `tier.ts` が無いときだけ head の
+  ものを走らせると確かめる）を見る。PR で始まらないもの（Low の PR の merger）は `main` 以外を checkout しないことを見る。
+  title や本文を step に渡す PR の workflow が `edited` で走り直すことも見るが、title や本文をスクリプトの中で
+  取りにいく検査には届かないので、項目 17 の印にはしない
 - `scripts/review/low-pr-merger-flow.test.ts`：Low の PR の merger（#3673）が、判定した head の SHA で結論を出すこと、
   push で head が動いたら待つこと、実際の workflow が `skipped` で skip 用の stub が `success` の PR を通さないこと、
   結論を出せない PR をマージ可にしないこと

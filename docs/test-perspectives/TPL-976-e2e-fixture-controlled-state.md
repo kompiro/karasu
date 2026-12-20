@@ -57,7 +57,7 @@ E2E テスト / 共通 fixture を追加・修正するとき、以下を確認�
 - [ ] テスト本体が **`page.goto()` 直接呼び出しではなく fixture 経由** でブートしているか（必ず `wipe()` → `seed()` のライフサイクルに乗る） [guard: `scripts/lint/no-direct-page-goto.test.ts`]
 - [ ] runner 依存の環境値（`navigator.language` / locale / timezone / 認証 token / feature flag / 外部ホストへの通信）が **fixture 側で pin** されているか。i18n 等を意図的に test する spec のみが opt-out できる構造か
 - [ ] テスト終了時に fixture が **状態を破棄** するか（次のテストが前のテストの状態を見ない保証がある）。`afterEach(cleanup)` を含む
-- [ ] flake が `flaky` retry-pass として **隠蔽されていない** か。CI ログで retry 発生数を可視化しているか
+- [ ] flake が `flaky` retry-pass として **隠蔽されていない** か。CI ログで retry 発生数を可視化しているか [guard: `scripts/ci/e2e-retries-policy.test.ts`]
 - [ ] **post-merge / nightly** で E2E が走る経路があるか。PR-gated だけだと main の flake が見えなくなる [guard: `scripts/ci/e2e-suite-nightly-policy.test.ts`]
 
 ## 既知の対処パターン
@@ -75,5 +75,9 @@ E2E テスト / 共通 fixture を追加・修正するとき、以下を確認�
 - `packages/e2e/fixtures/network.ts` / `tests/fixtures/network.smoke.spec.ts` — Google Fonts へのリクエストがスタブで答えられることを確認する
 - `packages/e2e/fixtures/README.md` — fixture 利用方針
 - `scripts/ci/playwright-flaky-summary.ts` — Playwright JSON report を解析して retry-pass（flaky）テストを `::warning::` annotation と `$GITHUB_STEP_SUMMARY` の markdown 表で surface する。`e2e.yml` / `e2e-nightly.yml` の "Surface flaky retry-passes" ステップから `if: always()` で実行（gap GT13-2 / #1271）
+- `scripts/ci/e2e-retries-policy.test.ts` — E2E の package と runner の設定ファイルをすべて走査し、`retries` が literal の 0 で
+  ないとき、`--retries` に 0 以外を渡すときに落とす（チェックリスト項目 4）。retry が常に 0 なら retry-pass は起きず、
+  数える retry も無い。`toPass` や vscode-e2e の「File: Open File...」の 3 回の再試行のような、テストの中の操作の
+  再試行は見ない
 - `scripts/lint/no-direct-page-goto.ts` — `packages/e2e/tests` / `packages/vscode-e2e/tests` 配下の `page.goto(...)` 直接呼び出しを検出して fail させる lint（fixture 経由のブートを強制。チェックリスト項目 1）
 - `scripts/lint/no-direct-page-goto.test.ts` — 上記 lint の scanner テスト：実 repo の両ディレクトリに違反が 0 件であること、`page.goto` の各表記を検出し `pages.goto` やコメントは誤検出しないこと（`regression rehearsal`）、`packages/e2e/fixtures` は走査対象外であること（`fixture exemption`）

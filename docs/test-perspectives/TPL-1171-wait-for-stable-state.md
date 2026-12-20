@@ -58,7 +58,7 @@ E2E で UI 状態の assertion / 連鎖操作を書くとき、以下を確認�
 - [ ] auto-retry が効く assertion（`toHaveCount` / `toHaveClass` / `toHaveText`）で **timeout を伸ばさず** に通るか。伸ばさないと通らないなら待機点が間違っている可能性が高い [guard: `packages/e2e/fixtures/expect.ts`]
 - [ ] Monaco Editor 等の async mount コンポーネントに対しては、**fixture が「ready」を保証する helper** を提供しているか（直接 keystroke を送らない）
 - [ ] 「class が付いた瞬間」のような **transient な state** を assertion せず、「**stable な後続状態**」（次の操作が enabled になっている等）で代替できないか検討したか [judgment]
-- [ ] retry を 2 → 1 → 0 と段階的に絞ったときに通り続けるか。`retries=0` で通らないテストは **隠れ flake** を抱えている
+- [ ] retry を 2 → 1 → 0 と段階的に絞ったときに通り続けるか。`retries=0` で通らないテストは **隠れ flake** を抱えている [guard: `scripts/ci/e2e-retries-policy.test.ts`]
 
 ## 既知の対処パターン
 
@@ -76,3 +76,7 @@ E2E で UI 状態の assertion / 連鎖操作を書くとき、以下を確認�
 - `packages/e2e/fixtures/editor.ts` — `replaceEditorContent` 等の wait-for-ready helper
 - `packages/e2e/tests/at-0014-memory-project-mode-unification.spec.ts`（`Clicking a deploy container switches to System` のテスト）
 - `packages/e2e/playwright.config.ts` — retries 設定
+- `scripts/ci/e2e-retries-policy.test.ts` — test runner（Playwright Test・Mocha）に依存する package と runner の設定ファイルの
+  置き場をすべて走査し、コード中の `retries` が literal の 0 でなければ落とす。変数・式・shorthand も落とす。
+  repo のすべての追跡ファイル（散文を除く）で `--retries` の 0 以外の値も落とす。`retries` と綴らない key（computed key）と、
+  走査の外のモジュールから import した設定には届かない（項目 5 のガード）
