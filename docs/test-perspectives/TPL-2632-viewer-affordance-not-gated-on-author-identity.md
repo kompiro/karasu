@@ -71,7 +71,7 @@ scope:
       ごとにテストしている（TPL-1983 / TPL-219）
 - [ ] 要素の形（`line` / `polyline` / `path`）と祖先グループの `opacity` まで含めて、実効値で
       確かめている（子の computed 値だけ見ない）
-- [ ] 同じ発火条件を持つ箇所（CSS と JS）を同時に変えている
+- [ ] 同じ発火条件を持つ箇所（CSS と JS）を同時に変えている [guard: `packages/app/src/components/focus-canvas/edge-hover-trigger.test.ts`]
 
 ## 既知の対処パターン
 
@@ -93,5 +93,10 @@ scope:
   description があれば detail panel を開く
 - `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx`: canonical id の無いエッジの
   クリックで focus canvas が開き、hover でほかのエッジのマークが沈むこと
+- `packages/app/src/components/focus-canvas/edge-hover-trigger.test.ts`: `packages/app/src/` の下のすべての
+  stylesheet から、エッジ（`krs-edge` / `data-edge` を含む class・属性の並び）に付いた `:hover` と
+  `:not(:hover)` を集め、どれも `node-focus.ts` の `EDGE_HOVER_TRIGGER` と同じであること、peer の減光の
+  規則が JS の `EDGE_HOVER_DIM` と同じ不透明度であること。JS 側は定数を読むだけなので、`node-focus.ts`
+  以外の JS が定数を使わずに発火条件を書いた場合と、CSS-in-JS の規則は見ない
 - `packages/e2e/tests/at-2632-deploy-edge-hover.spec.ts`: Chromium で、deploy エッジの実効
   opacity が焦点 1 / peer 0.25 になること、`<path>` のエッジが太くなること
