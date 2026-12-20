@@ -15,10 +15,10 @@ import { ROOT, trackedFiles } from "./workflow-yaml";
 //   retries (Playwright Test, Mocha and the VS Code runners on it), and the
 //   directory of any runner config file (`playwright.config.*`,
 //   `.vscode-test.*`, `.mocharc.*`) anywhere in the repo;
-// - in each, every tracked source and JSON file. Every `retries` in code
-//   (comments aside) must read the literal 0: `retries: 0` or `retries(0)`.
-//   A value that is not a literal 0 (a number, a variable, a shorthand
-//   property, an expression on `CI`) fails, so a constant cannot carry a retry
+// - in each, every tracked source, JSON and YAML file. Every `retries` in code
+//   (comments aside) must read the literal 0 and end there: `retries: 0` or
+//   `retries(0)`. A value that is not a literal 0 (a number, a variable, a
+//   shorthand property, an expression on `CI`, `0 || 2`) fails, so a constant cannot carry a retry
 //   past this scan the way it can carry a timeout past e2e-spec-conventions;
 // - every tracked file but prose: a `--retries` flag must be `--retries=0` or
 //   `--retries 0`. That covers the workflows, package scripts and hooks.
@@ -30,7 +30,7 @@ import { ROOT, trackedFiles } from "./workflow-yaml";
 const RUNNERS = ["@playwright/test", "mocha", "@vscode/test-cli", "vscode-extension-tester"];
 const RUNNER_CONFIG =
   /^(?:playwright\.config|\.vscode-test|\.mocharc)\.[cm]?[jt]s$|^\.mocharc\.(?:json|ya?ml)$/;
-const SOURCE = /\.(?:[cm]?[jt]sx?|json)$/;
+const SOURCE = /\.(?:[cm]?[jt]sx?|json|ya?ml)$/;
 const SELF = relative(ROOT, import.meta.filename);
 
 function e2eRoots(): string[] {
@@ -80,11 +80,20 @@ const lineOf = (text: string, index: number) => text.slice(0, index).split("\n")
 
 /** Every `retries` in code that does not set the literal 0. */
 function retrySettings(file: string, source: string): string[] {
-  const code = file.endsWith(".json") ? source : blankComments(source);
+  const yaml = /\.ya?ml$/.test(file);
+  const code = file.endsWith(".json")
+    ? source
+    : yaml
+      ? source.replace(/(^|\s)#.*$/gm, (_, lead: string) => lead)
+      : blankComments(source);
+  // The literal 0 and nothing after it but the end of the value: `0 || 2` or
+  // `0 + n` is not a 0. A YAML value ends at its line; a JS one may continue
+  // on the next, so only a closing token ends it there.
+  const zero = yaml ? /^["']?\s*:[ \t]*0[ \t]*(?:\n|$)/ : /^["']?\s*:\s*0\s*(?:[,}\]);]|$)/;
   return [...code.matchAll(/\bretries\b/g)]
     .filter((match) => {
       const after = code.slice(match.index + "retries".length);
-      return !/^["']?\s*:\s*0(?![\w.])/.test(after) && !/^\s*\(\s*0\s*\)/.test(after);
+      return !zero.test(after) && !/^\s*\(\s*0\s*\)/.test(after);
     })
     .map((match) => `${file}:${lineOf(code, match.index)}`);
 }
@@ -150,12 +159,26 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["a Mocha call", "this.retries(3);"],
       ["a quoted key", '{ "retries": 1 }'],
       ["a fractional zero", "retries: 0.5,"],
+      ["a zero or more", "retries: 0 || 2,"],
+      ["a zero plus more", "retries: 0 + n,"],
+      ["a zero continued on the next line", "retries: 0\n    || 2,"],
     ])("flags %s", (_name, source) => {
       expect(retrySettings("x.ts", source)).toHaveLength(1);
     });
 
     it.each([
+      ["a YAML value", "ui: bdd\nretries: 2\ntimeout: 1", 1],
+      ["a YAML zero", "ui: bdd\nretries: 0\ntimeout: 1", 0],
+      ["a YAML zero at the end", "retries: 0", 0],
+      ["a YAML comment", "# retries: 2 hid the flake\nui: bdd", 0],
+    ])("reads %s in .mocharc.yml", (_name, source, count) => {
+      expect(retrySettings(".mocharc.yml", source)).toHaveLength(count);
+    });
+
+    it.each([
       ["a zero", "retries: 0,"],
+      ["a last zero", "{ retries: 0 }"],
+      ["a zero on its own line", "{\n  retries: 0\n}"],
       ["a Mocha zero", "this.retries(0);"],
       ["a JSON zero", '{ "retries": 0 }'],
       ["a line comment", "// retries=2 hid the flake\nconst a = 1;"],

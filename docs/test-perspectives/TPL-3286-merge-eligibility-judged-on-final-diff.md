@@ -157,10 +157,15 @@ scope:
 - `scripts/review/test-changes.test.ts`：描画後の本文から閉じる Issue を読むとき、インラインコードとコードブロックの中の
   closing keyword を数えないこと、コードや表の区切りを挟んだ keyword と番号をつなげないこと（#4042）
 - `scripts/ci/review-tier-policy.test.ts`：`tier.ts` と、それを（ほかのスクリプト越しにも）import する `scripts/` の
-  スクリプトを走らせるすべての workflow を列挙する。PR で始まるものは、`types` に push・ラベル・本文の変更が揃うこと、
-  パスフィルタと job・step の `if` が無いこと、同じ check 名を名乗る skip 用の stub が無いこと、分類器を base の
-  worktree から走らせること（step の script を作業用の repo で実際に走らせ、base に `tier.ts` が無いときだけ head の
-  ものを走らせると確かめる）を見る。PR で始まらないもの（Low の PR の merger）は `main` 以外を checkout しないことを見る。
+  スクリプト（静的・副作用・動的の import と `require`）を列挙し、それを走らせる workflow の step をすべて見る。
+  step の `run:`、step・job・workflow の `env:` の値、それを走らせる package.json の script（`pnpm` / `npm` / `yarn`）、
+  local の composite action のどれで名指ししても拾う。PR で始まるものは、`types` に push・ラベル・本文の変更が揃うこと、
+  パスとブランチのフィルタ、job・step の `if`、`needs` が無いこと、同じ check 名を名乗る skip 用の stub が無いこと、
+  分類器を base の worktree から走らせること（step の script を runner の既定の変数を付けて作業用の repo で実際に走らせ、
+  base に `tier.ts` が無いときだけ head のものを走らせると確かめる）を見る。`schedule`・`workflow_dispatch`・`workflow_run`
+  だけで始まるもの（Low の PR の merger）は `main` 以外を checkout しないことを見る。それ以外の event（`push`・
+  `merge_group`・`workflow_call` など）で始まる判定は落とす。実行時に組み立てたパス、literal でない import の指定子、
+  子プロセスとして判定のスクリプトを起こすスクリプトには届かない。
   title や本文を step に渡す PR の workflow が `edited` で走り直すことも見るが、title や本文をスクリプトの中で
   取りにいく検査には届かないので、項目 17 の印にはしない
 - `scripts/review/low-pr-merger-flow.test.ts`：Low の PR の merger（#3673）が、判定した head の SHA で結論を出すこと、
