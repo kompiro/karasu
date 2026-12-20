@@ -8,8 +8,7 @@ depends_on:
   - ADR-1192
   - ADR-3038
 related_to:
-  - ADR-2640
-  - ADR-3486
+  - ADR-3706
   - ADR-3286
   - ADR-3896
 scope:
@@ -34,13 +33,13 @@ assumptions:
   - Issue [#4160](https://github.com/kompiro/karasu/issues/4160)
   - 実装の PR [#4161](https://github.com/kompiro/karasu/pull/4161)（kompiro の答えは [コメント](https://github.com/kompiro/karasu/pull/4161#issuecomment-7888183266)）
   - [ADR-1192](1192-test-perspective-library.md)（TPL の運用）、[ADR-3038](3038-tpl-enforcement-status.md)（チェックリストの印）
-  - [ADR-3486](3486-tpl-changed-files-recall.md)（変更ファイルから TPL を引く）、[ADR-2640](2640-coderabbit-pr-review.md)（CodeRabbit）
-  - [ADR-3286](3286-risk-based-review-tiers.md)（リスク段階）、[ADR-3896](3896-review-decision-principles.md)（指摘への対応の原則）
+  - [ADR-3706](3706-tpl-recall-keys-remeasured.md)（変更ファイルから TPL を引く）
+  - [ADR-3286](3286-risk-based-review-tiers.md)（リスク段階、CodeRabbit の設定の置き場）、[ADR-3896](3896-review-decision-principles.md)（指摘への対応の原則）
   - ガードの候補: Issue [#4014](https://github.com/kompiro/karasu/issues/4014)
 
 ## 背景
 
-TPL（`docs/test-perspectives/`）は 200 件、チェックリストの項目は 1079 件あり、どれも一度は出荷された失敗である。TPL は
+TPL（`docs/test-perspectives/`）は 2026-12-19 の時点で 200 件、チェックリストの項目は 1079 件あり、どれも一度は出荷された失敗である。TPL は
 思い出されたときにしか役に立たない。レビューする人に TPL を届ける経路は `/branch-review`（`tpl related --changed-files`）だけで、
 GitHub の Claude Code Review、手元の `/code-review`、CodeRabbit は TPL を読んでいなかった。ガードが拾わない限り、既知の
 失敗を繰り返す PR に指摘が付かなかった。
@@ -86,8 +85,8 @@ pre-push、`ci.yml`、docs だけの PR に走る `ci-skip.yml` で走る。`ci-
 - `REVIEW.md` の規則と同じことを言う `path_instructions` を外した。残すのは CodeRabbit の振る舞いに固有の指示と、まだ TPL が
   裏付けていない指示である
 - `filePatterns` のコメントを CodeRabbit の文書に合わせた。既定のパターンは `**/REVIEW.md`・`**/CLAUDE.md`・
-  `.claude/rules/**/*.md` を読み、`filePatterns` は既定に足される。`.github/REVIEW.md` だけは、ドット始まりのフォルダの中を
-  既定が `.claude/` にしか読まないので、明示して足す
+  `**/.claude/rules/**/*.md`・ルートの `.claude/skills/*/SKILL.md` を読み、`filePatterns` は既定に足される。文書は
+  `.claude/` 以外のドット始まりのフォルダに既定が届くと書いていないので、`.github/REVIEW.md` は明示して足す
 
 ### 実装の PR で kompiro が決めたこと（2026-12-20）
 
