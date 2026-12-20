@@ -10,7 +10,7 @@ known_consumers:
   - focus-canvas
 discovered_from:
   - issue: "#4087"
-  - root_cause_file: "packages/app/src/components/focus-canvas/label.ts"
+  - root_cause_file: "packages/app/src/components/focus-canvas/build.ts"
 related_to:
   - TPL-3180
 topic: app-ui

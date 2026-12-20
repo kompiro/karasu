@@ -46,6 +46,19 @@ describe("wrapLabel", () => {
     expect(lines.map((l) => Array.from(l).length)).toEqual([20, 10]);
   });
 
+  it("does not cut an emoji from its skin tone or a joined sequence apart", () => {
+    const toned = wrapLabel(`a${"👍🏽".repeat(12)}`);
+    expect(toned.length).toBeGreaterThan(1);
+    for (const line of toned) expect(line.startsWith("🏽")).toBe(false);
+    const family = wrapLabel("👨‍👩‍👧".repeat(8));
+    expect(family.length).toBeGreaterThan(1);
+    for (const line of family) {
+      expect(line.startsWith("\u200D")).toBe(false);
+      expect(line.endsWith("\u200D")).toBe(false);
+    }
+    expect(family.join("")).toBe("👨‍👩‍👧".repeat(8));
+  });
+
   it("returns nothing for an empty label", () => {
     expect(wrapLabel("")).toEqual([]);
   });

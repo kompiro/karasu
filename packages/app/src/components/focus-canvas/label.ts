@@ -12,8 +12,9 @@ import { estimateTextWidth } from "@karasu-tools/core";
 export const LABEL_WIDTH = 300;
 export const LABEL_FONT = 12;
 /**
- * A label character's width: 0.6 em Latin, 1 em CJK, 1.25 em for an emoji or a
- * symbol (outside the BMP, or arrows to dingbats, U+2190–U+2BFF). Core's 0.48 /
+ * A label code point's width: 0.6 em Latin, 1 em CJK, 1.25 em for an emoji or a
+ * symbol (outside the BMP, or arrows to dingbats, U+2190–U+2BFF). An emoji of
+ * several code points counts each, so it wraps early rather than late. Core's 0.48 /
  * 0.9 em ran short of the drawn text, so a full line reached under the next card
  * (#4087). These cover prose in Chromium's sans-serif. They are an estimate, not
  * a bound: a long run of digits, of wide capitals (M, W) or of dashes draws wider.
@@ -40,9 +41,27 @@ export function labelTextWidth(text: string): number {
   );
 }
 
+const ZWJ = "\u200D";
+const MARK = /^\p{M}$/u;
+/** A code point that attaches to the one before it: a mark, a joiner, a variation selector, a skin tone. */
+function isClusterGlue(ch: string | undefined): boolean {
+  if (ch === undefined) return false;
+  const code = ch.codePointAt(0)!;
+  return (
+    ch === ZWJ ||
+    code === 0xfe0e ||
+    code === 0xfe0f ||
+    (code >= 0x1f3fb && code <= 0x1f3ff) ||
+    MARK.test(ch)
+  );
+}
+
 /**
  * Greedy word wrap at {@link LABEL_WIDTH}. A token wider than the line (a
- * path, a sentence written without spaces) is cut by code point.
+ * path, a sentence written without spaces) is cut by code point, never inside a
+ * cluster: not before a mark, a variation selector or a skin tone, and not on
+ * either side of a joiner. (Code points rather than `Intl.Segmenter`, as core's
+ * `displayEdgeLabel` cuts: the same label breaks the same way in every runtime.)
  */
 export function wrapLabel(text: string, width = LABEL_WIDTH): string[] {
   const lines: string[] = [];
@@ -58,6 +77,9 @@ export function wrapLabel(text: string, width = LABEL_WIDTH): string[] {
     while (rest.length > 1 && labelTextWidth(rest.join("")) > width) {
       let n = rest.length - 1;
       while (n > 1 && labelTextWidth(rest.slice(0, n).join("")) > width) n--;
+      let cut = n;
+      while (cut > 1 && (isClusterGlue(rest[cut]) || rest[cut - 1] === ZWJ)) cut--;
+      if (!isClusterGlue(rest[cut]) && rest[cut - 1] !== ZWJ) n = cut;
       lines.push(rest.slice(0, n).join(""));
       rest = rest.slice(n);
     }
