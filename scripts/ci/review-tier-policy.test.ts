@@ -28,25 +28,41 @@ import {
 //   copy run.
 //
 // The sites are found, not listed. A judging script is `tier.ts` or a script
-// under `scripts/` that imports it, directly or through other scripts, by a
-// static, side-effect, re-export or dynamic `import` (or `require`) with a
-// literal relative path. A judging step names one of them in its `run:` or
-// in an `env:` value of the step, job or workflow, or starts a package.json
-// script (root or package, through `pnpm` / `npm` / `yarn`) that does, or uses a
-// local composite action that does. Every workflow with such a step is judged
-// here, so a second one is held the same way as `review-tier.yml`:
-// - one started by a PR must run the classifier from the base worktree, which
-//   this checks by running the step's script against a scratch repository
-//   with the runner's default variables set;
-// - one started only by `schedule`, `workflow_dispatch` or `workflow_run`
-//   runs the default branch's copy and may check out only `main`;
+// under `scripts/` that imports a value from it, directly or through other
+// scripts, by a static, side-effect, re-export or dynamic `import` (or
+// `require`) with a literal relative path. A type-only import runs nothing and
+// does not count. A judging step names one of them (with or without its
+// extension) in its `run:` or in an `env:` value of the step, job or workflow,
+// or starts a package.json script (root or package, through `pnpm` / `npm` /
+// `yarn`) that does, or uses a local composite action that does. Every
+// workflow with such a step is judged here, so a second one is held the same
+// way as `review-tier.yml`:
+// - one started by a PR must run the classifier from the base worktree. This
+//   runs the step's script once against a scratch repository, with the
+//   runner's default variables and files set and a `node` that records what it
+//   was asked to run: every script it runs must be the base's copy, and the
+//   head's only when the base has no `tier.ts`. A step that runs the judge
+//   through `pnpm`, `gh` or a composite action cannot run there and fails
+//   closed, until this test is taught to run it;
+// - one started only by `schedule` or `workflow_run` runs the default
+//   branch's workflow; `workflow_dispatch` runs the workflow of the ref its
+//   dispatcher picks, which takes write access, and this test assumes a
+//   maintainer dispatches it on `main`. Such a workflow may check out only
+//   `main` of this repository (no other `ref:`, no `repository:`), and its
+//   judging job may not switch the working tree in a `run:` (`git checkout`,
+//   `git switch`, `gh pr checkout`);
 // - any other event (`push`, `merge_group`, `workflow_call`, ...) runs the
 //   PR's own code with nothing in between, so it fails until this test is
 //   taught to hold it.
 //
 // Out of reach: a path assembled at run time from pieces (string concatenation
-// or a variable computed in the step), an import whose specifier is not a
-// literal, and a script that starts a judging script as a child process.
+// or a variable computed in the step); an import whose specifier is not a
+// literal; a script that starts a judging script as a child process; a
+// condition inside the step's script that the one scratch input does not take
+// (a skip on the changed paths, a choice made from the event's labels); a
+// status posted under the check's name by a step rather than a job; and, in a
+// workflow not started by a PR, a checkout done any other way than those named
+// above.
 //
 // The `edited` trigger is asserted for the tier check and for any PR workflow
 // whose YAML hands the PR's title or body to a step. That is a related test of
@@ -58,7 +74,10 @@ type Map = { [key: string]: Yaml };
 /** Events that start a workflow on a PR, with the PR's merge ref or head in reach. */
 const PR_EVENTS = ["pull_request", "pull_request_target"];
 
-/** Events whose run uses the default branch's workflow and checkout. */
+/**
+ * Events whose workflow is not the PR's: `schedule` and `workflow_run` run the
+ * default branch's; `workflow_dispatch` runs the dispatched ref's, assumed `main`.
+ */
 const DEFAULT_BRANCH_EVENTS = ["schedule", "workflow_dispatch", "workflow_run"];
 
 /**
@@ -90,8 +109,10 @@ function judgingScripts(): string[] {
   );
   const imports = new Map(
     [...sources].map(([file, source]) => {
+      // A type-only import is erased before the script runs.
+      const code = source.replace(/\b(?:import|export)\s+type\b[^;]*?\bfrom\s*["'][^"']+["']/g, "");
       const specifiers = [
-        ...source.matchAll(
+        ...code.matchAll(
           /(?:\bfrom|\bimport|\bimport\s*\(|\brequire\s*\()\s*["'](\.{1,2}\/[^"']+)["']/g,
         ),
       ];
@@ -117,15 +138,24 @@ function judgingScripts(): string[] {
 
 const JUDGING = judgingScripts();
 
-/** Whether a command text names a judging script by path (`scripts/…/x.ts`, `$dir/x.ts`, `x.ts`). */
+/**
+ * Whether a command text names a judging script: by name with an extension
+ * (`scripts/…/x.ts`, `$dir/x.ts`, `x.mts`), or by a path without one
+ * (`scripts/review/tier`, as `tsx` takes it).
+ */
 const namesJudge = (text: string): boolean =>
   text
     .split("\n")
     .filter((line) => !line.trim().startsWith("#"))
     .some((line) =>
-      JUDGING.some((file) =>
-        new RegExp(`(?:^|[\\s"'/=])${escape(basename(file))}(?=["'\\s;)&|]|$)`).test(line),
-      ),
+      JUDGING.some((file) => {
+        const stem = escape(basename(file).replace(/\.[cm]?[jt]s$/, ""));
+        const end = `(?=["'\\s;)&|]|$)`;
+        return (
+          new RegExp(`(?:^|[\\s"'/=])${stem}\\.[cm]?[jt]s${end}`).test(line) ||
+          new RegExp(`/${stem}${end}`).test(line)
+        );
+      }),
     );
 
 /** The `scripts` of the root and every workspace package.json. */
@@ -432,6 +462,16 @@ function runStep(s: JudgingStep, baseHasClassifier: boolean): string {
         },
       }),
     );
+    // The files the runner hands every step, so a step that writes to them runs.
+    const files = Object.fromEntries(
+      ["GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_PATH", "GITHUB_STATE"].map(
+        (name) => {
+          const path = join(dir, name.toLowerCase());
+          writeFileSync(path, "");
+          return [name, path];
+        },
+      ),
+    );
     const log = join(dir, "ran");
     writeFileSync(log, "");
     const run = spawnSync(
@@ -455,6 +495,7 @@ function runStep(s: JudgingStep, baseHasClassifier: boolean): string {
           GITHUB_WORKSPACE: repo,
           RUNNER_OS: "Linux",
           RUNNER_TEMP: runnerTemp,
+          ...files,
           ...env,
           PATH: `${bin}:${process.env.PATH}`,
           HOME: dir,
@@ -475,8 +516,14 @@ describe("the classifier that judges a PR is the base's (TPL-3286 #7)", () => {
   it.each(PR_STEPS.map((s) => [where(s), s] as const))(
     "%s runs the base's copy, and the head's only while the base has none",
     (_name, s) => {
-      expect(runStep(s, true)).toBe("base\n");
-      expect(runStep(s, false)).toBe("head\n");
+      // Every script the step ran is the expected copy, and it ran at least one.
+      const ran = (baseHas: boolean) => runStep(s, baseHas).split("\n").filter(Boolean);
+      const withBase = ran(true);
+      expect(withBase.length).toBeGreaterThan(0);
+      expect(withBase.filter((line) => line !== "base")).toEqual([]);
+      const bootstrap = ran(false);
+      expect(bootstrap.length).toBeGreaterThan(0);
+      expect(bootstrap.filter((line) => line !== "head")).toEqual([]);
     },
   );
 
@@ -491,14 +538,28 @@ describe("the classifier that judges a PR is the base's (TPL-3286 #7)", () => {
   );
 
   it("runs the default branch's copy where no PR starts the workflow", () => {
-    const outside = STEPS.filter((s) => !s.prStarted).flatMap((s) =>
-      asList(s.job.steps)
-        .map(asMap)
+    const outside = STEPS.filter((s) => !s.prStarted).flatMap((s) => {
+      const steps = asList(s.job.steps).map(asMap);
+      const checkouts = steps
         .filter((step) => String(step.uses ?? "").startsWith("actions/checkout@"))
-        .map((step) => asMap(step.with).ref ?? null)
-        .filter((ref) => ref !== null && ref !== "main")
-        .map((ref) => `${where(s)} checks out ${String(ref)}`),
-    );
+        .map((step) => asMap(step.with));
+      const switches = steps
+        .filter((step) => typeof step.run === "string")
+        .flatMap((step) =>
+          String(step.run)
+            .split("\n")
+            .filter((line) => /\b(?:git\s+(?:checkout|switch)|gh\s+pr\s+checkout)\b/.test(line)),
+        );
+      return [
+        ...checkouts
+          .filter((w) => w.ref !== undefined && w.ref !== "main")
+          .map((w) => `${where(s)} checks out ${String(w.ref)}`),
+        ...checkouts
+          .filter((w) => w.repository !== undefined)
+          .map((w) => `${where(s)} checks out ${String(w.repository)}`),
+        ...switches.map((line) => `${where(s)} switches the tree: ${line.trim()}`),
+      ];
+    });
     expect(outside).toEqual([]);
   });
 });

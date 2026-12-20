@@ -76,7 +76,11 @@ E2E で UI 状態の assertion / 連鎖操作を書くとき、以下を確認�
 - `packages/e2e/fixtures/editor.ts` — `replaceEditorContent` 等の wait-for-ready helper
 - `packages/e2e/tests/at-0014-memory-project-mode-unification.spec.ts`（`Clicking a deploy container switches to System` のテスト）
 - `packages/e2e/playwright.config.ts` — retries 設定
-- `scripts/ci/e2e-retries-policy.test.ts` — test runner（Playwright Test・Mocha）に依存する package と runner の設定ファイルの
-  置き場をすべて走査し、コード中の `retries` が literal の 0 でなければ落とす。変数・式・shorthand も落とす。
-  repo のすべての追跡ファイル（散文を除く）で `--retries` の 0 以外の値も落とす。`retries` と綴らない key（computed key）と、
-  走査の外のモジュールから import した設定には届かない（項目 5 のガード）
+- `scripts/ci/e2e-retries-policy.test.ts` — E2E の root（test runner に依存する package と、runner の設定ファイルの置き場。repo の root に設定ファイルがあれば
+  repo 全体）にある追跡ファイルと root の package.json を走査する。コメント・正規表現リテラル・文字列の中身を除いたうえで、
+  `retries` の key（引用符付きも含む）・呼び出し・代入が literal の 0 で終わらなければ落とす。変数・式・shorthand・
+  `0 || 2` も落とし、runner 以外の helper の option でも落とす（定数で `test.describe.configure` へ運べるため）。
+  `testInfo.retries` のような読み出しだけは通す。repo のすべての追跡ファイル（散文を除く）で `--retries` の 0 以外の値と
+  `--last-failed` を、workflow で retry の action（`uses:` の名前に `retry`、`max_attempts` / `retry_on`）を落とす。
+  shell で書いた再実行（`cmd || cmd`、ループ）、`retries` と綴らない key（computed key）、走査の外のモジュールから
+  import した設定には届かない（項目 5 のガード）

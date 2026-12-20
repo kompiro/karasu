@@ -75,9 +75,15 @@ E2E テスト / 共通 fixture を追加・修正するとき、以下を確認�
 - `packages/e2e/fixtures/network.ts` / `tests/fixtures/network.smoke.spec.ts` — Google Fonts へのリクエストがスタブで答えられることを確認する
 - `packages/e2e/fixtures/README.md` — fixture 利用方針
 - `scripts/ci/playwright-flaky-summary.ts` — Playwright JSON report を解析して retry-pass（flaky）テストを `::warning::` annotation と `$GITHUB_STEP_SUMMARY` の markdown 表で surface する。`e2e.yml` / `e2e-nightly.yml` の "Surface flaky retry-passes" ステップから `if: always()` で実行（gap GT13-2 / #1271）
-- `scripts/ci/e2e-retries-policy.test.ts` — E2E の package と runner の設定ファイルをすべて走査し、`retries` が literal の 0 で
-  ないとき、`--retries` に 0 以外を渡すときに落とす（チェックリスト項目 4）。retry が常に 0 なら retry-pass は起きず、
-  数える retry も無い。`toPass` や vscode-e2e の「File: Open File...」の 3 回の再試行のような、テストの中の操作の
+- `scripts/ci/e2e-retries-policy.test.ts` — E2E の root（test runner に依存する package と、runner の設定ファイルの置き場。repo の root に設定ファイルがあれば
+  repo 全体）にある追跡ファイルと root の package.json を走査する。コメント・正規表現リテラル・文字列の中身を除いたうえで、
+  `retries` の key（引用符付きも含む）・呼び出し・代入が literal の 0 で終わらなければ落とす。変数・式・shorthand・
+  `0 || 2` も落とし、runner 以外の helper の option でも落とす（定数で `test.describe.configure` へ運べるため）。
+  `testInfo.retries` のような読み出しだけは通す。repo のすべての追跡ファイル（散文を除く）で `--retries` の 0 以外の値と
+  `--last-failed` を、workflow で retry の action（`uses:` の名前に `retry`、`max_attempts` / `retry_on`）を落とす。
+  shell で書いた再実行（`cmd || cmd`、ループ）、`retries` と綴らない key（computed key）、走査の外のモジュールから
+  import した設定には届かない（チェックリスト項目 4）。
+  retry が常に 0 なら retry-pass は起きず、数える retry も無い。`toPass` や vscode-e2e の「File: Open File...」の 3 回の再試行のような、テストの中の操作の
   再試行は見ない
 - `scripts/lint/no-direct-page-goto.ts` — `packages/e2e/tests` / `packages/vscode-e2e/tests` 配下の `page.goto(...)` 直接呼び出しを検出して fail させる lint（fixture 経由のブートを強制。チェックリスト項目 1）
 - `scripts/lint/no-direct-page-goto.test.ts` — 上記 lint の scanner テスト：実 repo の両ディレクトリに違反が 0 件であること、`page.goto` の各表記を検出し `pages.goto` やコメントは誤検出しないこと（`regression rehearsal`）、`packages/e2e/fixtures` は走査対象外であること（`fixture exemption`）
