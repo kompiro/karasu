@@ -75,7 +75,7 @@ scope:
 - 同じく `commitsWithSameChange` は、main の取り込みだけが後に続き PR の変更が変わっていないコミットを HEAD と同じに
   扱う。判定は本文の表現ではなく git で行う（ローカルレビューの記録と同じ問い。TPL-3286）
 - 同じく `cleanSummaryOfHead` は、HEAD を挙げた要約に文が無くても、`operational_warnings` 欄に「Review coverage is
-  incomplete」があれば HEAD への答えとして読む。この要約はレビューが終わったことしか言わず、指摘の有無は HEAD への
+  incomplete」があれば（欄に「Actionable comments posted」と書いた古い形を除く）HEAD への答えとして読む。この要約はレビューが終わったことしか言わず、指摘の有無は HEAD への
   review と thread が決める。読めなかったファイルは `unreviewedFiles` で出力に出し、答えとして読んだことで隠さない（#3730）
 
 ## 関連テスト

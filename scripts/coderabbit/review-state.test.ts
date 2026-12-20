@@ -538,7 +538,7 @@ describe("classify", () => {
       expect(state).toEqual({ kind: "waiting" });
     });
 
-    it("waits when the summary says it filed findings (older layout)", () => {
+    it("waits when a verdict section says it filed findings", () => {
       const state = classify(
         snapshot({
           comments: [
