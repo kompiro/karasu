@@ -1427,6 +1427,9 @@ describe("useHistoryNavigation", () => {
             expect(result.current.state.activeView).toBe(view);
             expect(result.current.state.viewPath).toEqual(path);
             expect(result.current.state.highlightedNodeId).toBe(highlight);
+            expect(result.current.state.highlightAttribute).toBe(
+              view === "deploy" ? "data-realized-node-id" : "data-node-id",
+            );
             expect(location.hash).toBe(hash);
             expect(pushState).not.toHaveBeenCalled();
 
@@ -1512,6 +1515,28 @@ describe("useHistoryNavigation", () => {
         await act(async () => result.current.nav.navigateActiveView("org"));
         expect(pushState).toHaveBeenCalledTimes(2);
         pushState.mockRestore();
+      });
+
+      // Clicking the file they came from, once the entry's file is in, is
+      // the visitor's own move: the entry's drill does not wait for it.
+      it("ends the move when the visitor goes back to the file they left", async () => {
+        const { result, open, compileNow, pushState } = await backToIndexKrs(
+          "#krs-system-A?file=%2Findex.krs",
+          false,
+        );
+        await open("/index.krs");
+        await act(async () => {
+          result.current.dispatch({ type: "SELECT_FILE", path: "/other.krs", content: OTHER });
+        });
+        await compileNow();
+        expect(result.current.state.viewPath).toEqual([]);
+        expect(pushState.mock.calls.map((call) => call[2])).toEqual([
+          "#krs-system-root?file=%2Fother.krs",
+        ]);
+        await act(async () => {
+          result.current.dispatch({ type: "SET_ACTIVE_VIEW", activeView: "org" });
+        });
+        expect(pushState).toHaveBeenCalledTimes(2);
       });
 
       it("stays on the open file when the entry's file does not open", async () => {

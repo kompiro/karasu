@@ -147,9 +147,10 @@ export function useHistoryNavigation({
     /**
      * Set on a move to an entry of another file (#4155): that file's
      * SELECT_FILE resets the view, so the tab and the highlight wait with the
-     * drill until it lands. `from` is the file open when the move came.
+     * drill until it lands. `from` is the file open when the move came, until
+     * the move leaves it: going back to it later is the visitor's own move.
      */
-    across?: { from: string | null; highlightNodeId: string | null };
+    across?: { from?: string | null; highlightNodeId: string | null };
   } | null>(null);
   // Set while that move's drill is dispatched and not yet committed, to the
   // commit it was dispatched in: the next one, or a file switch, ends it.
@@ -360,6 +361,7 @@ export function useHistoryNavigation({
     if (!move) return;
     const { across } = move;
     if (across && currentFilePath === across.from) return;
+    if (across) across.from = undefined;
     const sameFile = move.filePath === currentFilePath;
     if (sameFile && pathIndexState === "compiling") return;
     pendingMoveRef.current = null;
