@@ -191,17 +191,19 @@ const SEAT_TOLERANCE = 0.5;
  * along the last segment, which is the direction the marker is drawn in.
  *
  * A tip seated on a curved outline (a database, a queue) sits inside the card's
- * box by that shape's inset on its side (TPL-2385), so such a tip is first moved
- * out by that inset. An arrowhead that arrives from outside then starts outside
- * the box, and one that arrives through the card starts inside it. A tip deeper
- * in the box than its card's outline (any depth, on a rectangle) has its
- * arrowhead under the card already: `deep`.
+ * box by that shape's inset on its side (TPL-2385), so its arrowhead is allowed
+ * that much more length: the base is stepped back from the real tip by the
+ * arrow's length plus the inset. An arrowhead that arrives across the side then
+ * starts as far outside the box as one on a rectangle, and one that runs along
+ * the side or arrives through the card starts inside it. A tip deeper in the box
+ * than its card's outline (any depth, on a rectangle) has its arrowhead under
+ * the card already: `deep`. `inset` is the outline depth the tip was allowed.
  */
 function arrowheadOf(
   e: LayoutEdge,
   card: Rect,
   depthAt: (side: Side, along: number) => number,
-): { base: Point; side: Side; seated: boolean; deep: boolean } | undefined {
+): { base: Point; side: Side; inset: number; deep: boolean } | undefined {
   const pts = pointsOf(e);
   const tip = pts[pts.length - 1];
   // The last segment with a direction; a zero-length one has none to draw along.
@@ -219,24 +221,22 @@ function arrowheadOf(
       left: tip.x - card.x,
       right: card.x + card.width - tip.x,
     }[side];
-    const onSide = horizontal
-      ? { x: tip.x, y: side === "top" ? card.y : card.y + card.height }
-      : { x: side === "left" ? card.x : card.x + card.width, y: tip.y };
-    return { side, gap, onSide, slack: gap - depthAt(side, along) };
+    const inset = depthAt(side, along);
+    return { side, gap, inset, slack: gap - inset };
   });
-  const base = (from: Point) => ({ x: from.x - dx * ARROW_LENGTH, y: from.y - dy * ARROW_LENGTH });
+  const base = (back: number) => ({ x: tip.x - dx * back, y: tip.y - dy * back });
   if (!strictlyInside(tip, card)) {
     const { side } = sides.reduce((a, b) => (Math.abs(b.gap) < Math.abs(a.gap) ? b : a));
-    return { base: base(tip), side, seated: false, deep: false };
+    return { base: base(ARROW_LENGTH), side, inset: 0, deep: false };
   }
   const on = sides
     .filter((s) => s.slack <= SEAT_TOLERANCE)
     .sort((a, b) => Math.abs(a.slack) - Math.abs(b.slack))[0];
   if (!on) {
     const { side } = sides.reduce((a, b) => (b.gap < a.gap ? b : a));
-    return { base: base(tip), side, seated: true, deep: true };
+    return { base: base(ARROW_LENGTH), side, inset: 0, deep: true };
   }
-  return { base: base(on.onSide), side: on.side, seated: true, deep: false };
+  return { base: base(ARROW_LENGTH + on.gap), side: on.side, inset: on.inset, deep: false };
 }
 
 // Each test walks every view of every example. Under coverage instrumentation
@@ -321,7 +321,7 @@ describe("routing over every view of every example (TPL-1927)", { timeout: 60_00
   it("every arrowhead lies outside the card it points at (#3494, TPL-3494)", () => {
     const hidden: string[] = [];
     const sides = new Set<Side>();
-    let seated = 0;
+    let curved = 0;
     let deployMeasured = 0;
     for (const { where, res } of canvases) {
       const deploy = deployCanvases.has(res);
@@ -335,19 +335,19 @@ describe("routing over every view of every example (TPL-1927)", { timeout: 60_00
         const head = arrowheadOf(e, card, (side, along) => outlineDepth(ports, node, side, along));
         if (!head) continue;
         sides.add(head.side);
-        if (head.seated && !head.deep) seated++;
+        if (head.inset > SEAT_TOLERANCE) curved++;
         if (head.deep) hidden.push(`${where}: ${e.from} -> ${e.to} (tip inside its outline)`);
         else if (strictlyInside(head.base, card)) hidden.push(`${where}: ${e.from} -> ${e.to}`);
       }
     }
     expect(hidden).toEqual([]);
-    // Arrowheads arrive at every side of a card, and some tips sit inside the
-    // box on a curved outline (moved out by its inset, not by their depth), so
-    // the check is not carried by one easy case.
-    // The deploy edges, which end on containers, are measured too.
-    expect({ sides: [...sides].sort(), seated: seated > 0, deploy: deployMeasured > 0 }).toEqual({
+    // Arrowheads arrive at every side of a card, some tips sit inside the box
+    // on a curved outline (allowed its inset, not their depth), and the deploy
+    // edges, which end on containers, are measured too: the check is not
+    // carried by one easy case.
+    expect({ sides: [...sides].sort(), curved: curved > 0, deploy: deployMeasured > 0 }).toEqual({
       sides: ["bottom", "left", "right", "top"],
-      seated: true,
+      curved: true,
       deploy: true,
     });
   });
@@ -397,5 +397,25 @@ describe("routing over every view of every example (TPL-1927)", { timeout: 60_00
       ),
       "no infra or external",
     ).toBe(true);
+  });
+});
+
+describe("an arrowhead on a curved outline is measured from its real tip (TPL-3494)", () => {
+  // A 100 x 60 card whose top outline sits 10px inside the box.
+  const card: Rect = { x: 0, y: 0, width: 100, height: 60 };
+  const depthAt = (side: Side): number => (side === "top" ? 10 : 0);
+  const edge = (from: Point, to: Point) =>
+    ({ from: "A", to: "B", fromPoint: from, toPoint: to }) as LayoutEdge;
+
+  it("one that arrives across the side starts outside the box", () => {
+    const head = arrowheadOf(edge({ x: 50, y: -40 }, { x: 50, y: 10 }), card, depthAt);
+    expect(head).toMatchObject({ side: "top", inset: 10, deep: false });
+    expect(strictlyInside(head!.base, card)).toBe(false);
+  });
+
+  it("one that runs along the side starts inside the box", () => {
+    const head = arrowheadOf(edge({ x: 60, y: 10 }, { x: 20, y: 10 }), card, depthAt);
+    expect(head).toMatchObject({ side: "top", deep: false });
+    expect(strictlyInside(head!.base, card)).toBe(true);
   });
 });

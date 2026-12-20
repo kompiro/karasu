@@ -97,7 +97,7 @@ scope:
   stylesheet で、入れ子の親まで含めたセレクタが `krs-edge` / `data-edge` を名指す規則について、その
   セレクタ（親を含む）にある `:hover` が、どれも `node-focus.ts` の `EDGE_HOVER_TRIGGER` に `:hover` / `:not(:hover)` の形で付いていること。
   別の class に付いた `:hover` も、読めない書き方（`:is(…):hover`・`&:hover`・`g:hover.x` など）も
-  落とす。peer の減光の規則が JS の `EDGE_HOVER_DIM` と同じ不透明度であることも確かめる。エッジの
+  落とす。`<EDGE_HOVER_TRIGGER>:not(:hover)` で終わり `opacity` を宣言する規則（peer の減光）が 1 つ以上あり、そのどれもが JS の `EDGE_HOVER_DIM` と同じ不透明度であることも確かめる。エッジの
   class も属性も名指さない規則の `:hover`、core が SVG に埋め込む CSS（`canvas-controls.ts`）、
   CSS-in-JS の規則は見ない。JS 側は定数だけを読み、それを使う箇所（`node-focus.ts` 自身の `closest()` /
   `matches()` を含む）は読まない。`node-focus.ts` の `closest()` に狭めたリテラルを書くと落ちるのは

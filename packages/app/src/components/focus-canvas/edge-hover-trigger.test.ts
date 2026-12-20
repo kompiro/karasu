@@ -108,12 +108,23 @@ describe("edge hover fires on one trigger in CSS and JS (#3090, TPL-2632)", () =
     expect(offenders).toEqual([]);
   });
 
-  it("the CSS dims the peer edges to EDGE_HOVER_DIM, as the JS dims their marks", () => {
-    const peerDim = `:has(${EDGE_HOVER_TRIGGER}:hover) ${EDGE_HOVER_TRIGGER}:not(:hover)`;
-    const bodies = edgeHoverRules.filter((r) => r.full.includes(peerDim)).map((r) => r.body);
-    expect(bodies).toHaveLength(1);
-    // `opacity` itself, not the tail of `stroke-opacity` or `fill-opacity`.
-    const opacity = /(?:^|[;\s{])opacity\s*:\s*([\d.]+)/.exec(bodies[0])?.[1];
-    expect(Number(opacity)).toBe(EDGE_HOVER_DIM);
+  it("every rule that dims the peer edges dims them to EDGE_HOVER_DIM, as the JS dims their marks", () => {
+    const peer = `${EDGE_HOVER_TRIGGER}:not(:hover)`;
+    const dims = edgeHoverRules
+      // A rule whose selector ends on the edges that are not hovered...
+      .filter((r) => r.full.split(",").some((sel) => sel.trim().endsWith(peer)))
+      .map((r) => ({
+        ...r,
+        // ...and that sets their `opacity` itself, not the tail of
+        // `stroke-opacity` or `fill-opacity`. Nested rules are left out of the body.
+        opacity: /(?:^|[;\s{])opacity\s*:\s*([\d.]+)/.exec(
+          r.body.replace(/[^;{}]*\{[^{}]*\}/g, ""),
+        )?.[1],
+      }))
+      .filter((r) => r.opacity !== undefined);
+    expect(dims.length).toBeGreaterThanOrEqual(1);
+    expect(
+      dims.filter((r) => Number(r.opacity) !== EDGE_HOVER_DIM).map((r) => `${r.name}: ${r.full}`),
+    ).toEqual([]);
   });
 });
