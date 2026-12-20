@@ -25,7 +25,7 @@
 | --- | --- |
 | 中身の無い宣言と定義（どちらが先でも） | 定義のもの。定義に無ければ空のまま |
 | 中身の無い宣言どうし（定義はまだ無い） | 先に届いたほうのもの。先のほうに無ければ、後のほうに書いてあっても空のまま |
-| 中身の無い宣言と、定義を通る path import が作った場所（どちらが先でも） | 空のまま。場所は作るときに定義の `label` を写すが、中身の無い宣言が場所を埋めると消える。path import が後なら、場所に入るだけで値を写さない。今回 `import { S.A.B }` と中身の無い `service A` で、両方の順序を確かめた |
+| 中身の無い宣言と、定義を通る path import が作った場所（どちらが先でも） | 中身の無い宣言の値。定義に値があっても使われない（ADR-412 の「定義側」と逆）。中身の無い宣言に値が無ければ空。場所は作るときに定義の `label` を写すが、中身の無い宣言が場所を埋めると置き換わる。path import が後なら、場所に入るだけで値を写さない。今回 `import { S.A.B }` と中身の無い `service A` で、両方の順序を確かめた |
 | タグ・アノテーション（参考） | 中身の無い側に書かれていればそれ。中身の無い宣言どうしでは、先に届いたもののうち書かれているもの |
 
 宣言どうしの出会いは `NodeArrival.fold` が扱い、タグとアノテーションは `mergeNaming` が決めている。1 つのファイルの中身の無いトップレベルの `service` どうしは `servicesNamed` / `joined` が `mergeNaming` を直接呼び、path import が既にあるノードを通るときは `enter` が扱う。どの道でも、届いたものが何も足さないと `BlockOwnership.saysNothingNew` などが判断すると、`mergeNaming` まで進まない。`saysNothingNew` と `addsTo` はタグ・アノテーション・facet などを見ていて、`label` / `description` を見ていない（`isRestatedBy` は、本体を持って来たときと場所に届いたときだけ `hasTextOfItsOwn` で見る）。
@@ -54,7 +54,7 @@ path import の場所は、取り込み元のファイルの merge 後のモデ�
 
 - 書いた値が、ほかに値が無いのに消える、ということが無くなる。定義を path import で取り込む形で、定義の `label` が消えることも無くなる
 - 値を宣言から読むので、ノードがどの道でできたか（場所、埋めたノード、コピー）によらない
-- ADR-412 の「定義側が勝つ」をそのまま残せる。今のモデルで、定義に値があるものは何も変わらない
+- ADR-412 の「定義側が勝つ」をそのまま残せる。定義に値があるモデルで変わるのは、定義が path import でしか届かず、中身の無い宣言にも値がある形だけで、その形では今 ADR-412 と逆に中身の無い側が勝っている
 - 中身の無い宣言どうしの扱いがタグ・アノテーションと揃う
 
 **デメリット**
@@ -90,7 +90,7 @@ S3 と同じく距離で決め、S7 の例外から外す。
 
 ## 現時点の方針
 
-**案1 を採用する。** kompiro が選んだ「空なら埋める」をそのまま形にしたもので、今のモデルのうち変わるのは「どこにも値が無いはずだったところ」と、定義の値が場所から消えていたところだけである。path import が通っただけの定義の値も定義の値と数えるのは、kompiro の選択に含まれていなかった点なので、PR で確かめる。案2 の warning は、定義が勝つという決定に対して意味が分かれるので入れない。中身の無い宣言どうしで値が違う形は、タグ・アノテーションと同じく先のものが勝ち、S7 の例外として書く。
+**案1 を採用する。** kompiro が選んだ「空なら埋める」をそのまま形にしたもので、今のモデルのうち変わるのは「どこにも値が無いはずだったところ」と、定義が path import でしか届かない形だけである。後者では、今は中身の無い宣言の値（無ければ空）が出ていて、これからは定義の値が出る。path import が通っただけの定義の値も定義の値と数えるのは、kompiro の選択に含まれていなかった点なので、PR で確かめる。案2 の warning は、定義が勝つという決定に対して意味が分かれるので入れない。中身の無い宣言どうしで値が違う形は、タグ・アノテーションと同じく先のものが勝ち、S7 の例外として書く。
 
 ### 仕様の変更
 
@@ -163,9 +163,11 @@ S3 と同じく距離で決め、S7 の例外から外す。
    - `DeployOrgMerge.landDeployUnits`: 既にある `deploy` に unit が届くとき、`reconcileLabel` を当てる
 2. 2 の実装
    - `Naming` に、中身の無い宣言が `label` / `description` を持つかを足す。何も足さない到着を見分ける判断（`saysNothingNew`・`addsTo`・`addNaming`・`isRestatedBy`、`holds` の `covers`）が、`label` / `description` だけを持って来た中身の無い宣言を「何も足さない」と数えないようにする
-   - 値は宣言から読む。定義の値は、ノードの本体（`bodyOf`）か、ノードが立つ中身のある宣言（path import が通ったもの）に書かれた値。中身の無い宣言の値は、`Naming` がたどる宣言（`declarationsIn`）に書かれた値。merge 後のノードの `label` / `properties.description` は読まない
+   - 値は宣言から読む。定義の値は、ノードの本体（`bodyOf`）に書かれた値。本体の無いノード（場所）だけ、ノードが立つ中身のある宣言（path import が通ったもの）のうち先のものに書かれた値を使う。本体を先に読むので、場所を先に作った順序でも、定義が後から場所を埋めた順序でも、同じ宣言の値になる
+   - 中身の無い宣言の値は、`Naming` がたどる宣言に書かれた値。今の `addNaming` は、facet を持つ記録だけを `from` に残すので、`label` か `description` を持つ記録も、届いた順に残すようにする（`declarationsIn` が label だけの宣言を落とさないように）
+   - merge 後のノードの `label` / `properties.description` は読まない
    - `NodeArrival.mergeNaming` で、タグ・アノテーションと並べて `label` と `description` を決め直す。定義の値があればそれ、無ければ中身の無い宣言のうち先に届いたもので値を持つもの。`servicesNamed` / `joined` も同じ `mergeNaming` を通るので、トップレベルの中身の無い宣言どうしもこれで決まる
-   - `NodeArrival.enter`: path import が既にあるノードを通るとき、通った宣言を立つものに足したあと、同じ規則で決め直す。新しい場所を作るときは、取り込み元のノードの `Naming` も場所に引き継ぐ
+   - `NodeArrival.enter`: path import が既にあるノードを通るとき、通った宣言を立つものに足したあと、同じ規則で決め直す。新しい場所を作るときは、場所に `Naming` を付けない（付けると `isDeclared` が変わり、`compare`・`isRestatedBy`・`facetsOf` と `landDefinition` の行き先が変わる）。取り込み元のノードの中身の無い宣言の値は、`facetsOf` と同じく `placeFor` のつながりから読む
    - ノードが立つ中身のある宣言が 2 つ以上ある形（別々の宣言の部分がそろったノード）は、先に届いたものの値を使う。S7 の例外の「先のもの」に入る
    - 書き込むのは `owner` のマージが作ったブロックだけ（`BlockOwnership.writable` / `restatable`、TPL-3847）。`description` は `properties` に入るので、`properties` を自前に持つブロックにしてから書く
 3. テスト
@@ -180,7 +182,7 @@ S3 と同じく距離で決め、S7 の例外から外す。
 
 ### 影響範囲・マイグレーション
 
-- 既存ユーザーへの影響: 中身の無い `service` に `label` / `description` を書き、定義に無かったモデルで、図にその値が出るようになる。名前付き import でブロックを 2 回目に持ち込むモデルで、`label` / `description` が entry に近いほうになり、`system-property-conflict` が出ることがある
+- 既存ユーザーへの影響: 中身の無い `service` に `label` / `description` を書き、定義に無かったモデルで、図にその値が出るようになる。定義を path import（`import { S.A.B }`）でしか取り込まず、中身の無い `service A` もあるモデルでは、中身の無い側の値（無ければ空）の代わりに定義の値が出るようになる。名前付き import でブロックを 2 回目に持ち込むモデルで、`label` / `description` が entry に近いほうになり、`system-property-conflict` が出ることがある
 - ドキュメント更新: `docs/spec/syntax.md` / `syntax.ja.md`（上の差分）と、同梱の `packages/skills/skills/*/reference/syntax.md`（`lint:skill-reference-bundle-sync --write`）
 - テスト・examples への影響: examples の診断の基準（`examples-diagnostic-baseline.test.ts`）が変わらないことを確かめる
 - changeset: `@karasu-tools/core` と `karasu` に patch。同梱の skill の reference を変えるので `karasu-skills` にも patch（`.claude/rules/changesets.md`）
