@@ -17,14 +17,9 @@
  * runtime, and the unit tests can count collisions on what they get back.
  */
 
-import { estimateTextWidth } from "@karasu-tools/core";
+import { LABEL_FONT, LABEL_WIDTH, labelTextWidth, wrapLabel } from "./label.js";
 
 const PAD = 28;
-/** Width the label text wraps at. */
-const LABEL_WIDTH = 300;
-const LABEL_FONT = 12;
-/** Width per character for {@link estimateTextWidth}, as core measures edge labels. */
-const LABEL_CHAR_WIDTH = LABEL_FONT * 0.6;
 const LINE_HEIGHT = 16;
 /** A lane is its label block plus this much above it and below its line. */
 const LANE_PAD = 10;
@@ -375,37 +370,6 @@ export function edgesOf(
 export function relationsCount(source: FocusSource, id: string): number {
   const { incoming, outgoing } = edgesOf(source, id);
   return incoming.length + outgoing.length;
-}
-
-// ── Measuring ────────────────────────────────────────────────────────────────
-
-export const labelTextWidth = (text: string): number => estimateTextWidth(text, LABEL_CHAR_WIDTH);
-
-/**
- * Greedy word wrap at {@link LABEL_WIDTH}. A token wider than the line (a
- * path, a sentence written without spaces) is cut by code point.
- */
-export function wrapLabel(text: string, width = LABEL_WIDTH): string[] {
-  const lines: string[] = [];
-  let line = "";
-  for (const token of text.split(/\s+/).filter(Boolean)) {
-    const joined = line ? `${line} ${token}` : token;
-    if (labelTextWidth(joined) <= width) {
-      line = joined;
-      continue;
-    }
-    if (line) lines.push(line);
-    let rest = Array.from(token);
-    while (rest.length > 1 && labelTextWidth(rest.join("")) > width) {
-      let n = rest.length - 1;
-      while (n > 1 && labelTextWidth(rest.slice(0, n).join("")) > width) n--;
-      lines.push(rest.slice(0, n).join(""));
-      rest = rest.slice(n);
-    }
-    line = rest.join("");
-  }
-  if (line) lines.push(line);
-  return lines;
 }
 
 interface Lane {

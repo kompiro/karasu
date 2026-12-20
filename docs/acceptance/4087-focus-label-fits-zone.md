@@ -1,0 +1,23 @@
+---
+type: product
+---
+
+# AT: Relations のキャンバスの長いラベルは、隣のカードの下に入らない（#4087）
+
+- **日付**: 2026-12-20
+- **関連 Issue**: [#4087](https://github.com/kompiro/karasu/issues/4087)
+- **対象ファイル**: `packages/app/src/components/focus-canvas/build.ts`（`labelTextWidth`）、`packages/core/src/renderer/rendering-constants.ts`（`estimateTextWidth`）
+
+> Relations のキャンバス（focus canvas）は、ラベルを 300 px で折り返す。折り返しは文字幅の見積もりで決めるが、見積もりが実際に描かれる幅より短く、行いっぱいの日本語のラベルは隣のカードの下まで伸びていた。英語でも同じく短かった。見積もりを描かれる幅より短くならないようにし、判定はブラウザが描いた幅で行う。
+
+## 受け入れ条件
+
+### AC-1: どの行もラベルの領域に収まる
+
+- [x] AT-A: 長い日本語のラベルと長い英語のラベルを持つノードの Relations を開くと、ラベルのどの行も描かれた幅が 300 px 以下で、どのカードとも重ならず、ラベルの文字はすべて描かれている
+
+  > ✅ Automated — `packages/e2e/tests/at-4087-focus-label-fits-zone.spec.ts` › `AT-4087 a long label on the focus canvas stays inside the label zone`
+
+## 手動確認
+
+N/A — 自動テストですべて覆っている
