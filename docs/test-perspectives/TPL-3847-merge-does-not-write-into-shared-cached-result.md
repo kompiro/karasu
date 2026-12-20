@@ -60,7 +60,7 @@ scope:
 - `packages/core/src/fs/import-resolver.test.ts` の "reopening an imported system writes into this file's own copy (#3847)"：system に書き込む経路（named / whole-file の再オープン、子の named import、path import、service の補完）と、path import が通る `service` / `domain` / トップレベルの service で漏れないこと、infra block が 3 つの経路で漏れないこと、2 つのファイルのコピーが両方の import 順で 1 つに揃うこと、別の宣言は子孫の階層の衝突も含めて重複のままであることを固定する
 - 同ファイルの "a part added to a completed service stays out of its definition (TPL-3847)"：補完した `service` に path import が足した子が、定義に漏れないこと
 - 同ファイルの "leaves another importer's view of a named-imported system's infra block alone" と "leaves a stub another file's merge made alone when this file reopens it"：named import した system の infra block と、別のファイルが作ったスタブ
-- 同ファイルの "reopening an imported deploy or organization writes into this file's own copy (#3847)"：`deploy` と `organization` の whole-file / named の再オープンが、ほかの import 元に漏れないこと、2 つのファイルのコピーが両方の import 順で 1 つに揃うこと、別の宣言は重複のままであることを固定する
+- 同ファイルの "reopening an imported deploy or organization writes into this file's own copy (#3847)"：`deploy` の whole-file / named（ユニットの import）の再オープンと `organization` の whole-file の再オープンが、ほかの import 元に漏れないこと（`organization` には named の経路が無い）、2 つのファイルのコピーが両方の import 順で 1 つに揃うこと、別の宣言は重複のままであることを固定する
 - `packages/core/src/fs/import-arrival.test.ts`：import の組み合わせと無作為に作ったモデルの全部で、import されたファイルの解決結果が、そのファイルを単独で解決した結果と同じままであること
 
 ## 派生元 spec
