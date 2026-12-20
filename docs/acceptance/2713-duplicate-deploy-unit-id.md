@@ -9,7 +9,7 @@ type: product
 - **Related TPLs**: [TPL-2552](../test-perspectives/TPL-2552-repeated-relation-is-idempotent-across-counting-and-keyed-consumers.md)（件数を数える消費側と id で畳む消費側を一致させる — 本 Issue は同観点の 2 例目）
 - **対象ファイル**:
   - `packages/core/src/parser/finalize-file.ts`（`collectDeployNodeIds`）
-  - `packages/core/src/fs/import-resolver.ts`（`pushDeployNode` — wildcard / named 両経路の共通ガード）
+  - `packages/core/src/fs/deploy-org-merge.ts`（`mergeDeployUnits` — wildcard / named 両経路の共通ガード。#3847 で `import-resolver.ts` の `pushDeployNode` から移した）
   - `packages/core/src/renderer/deploy-layout.ts`（`placeGroupBlock` の `nodeKeyOf`）
 
 > 同じ deploy ブロックに同じ id のユニットが 2 つあると、`placeGroupBlock` が件数でセルを確保する一方 `layoutNodes` が `${containerId}::${unitId}` で後勝ちに畳むため、#2552 で潰した空きセルが別の producer から再現していた。加えて `duplicate-node-in-deploy` は wildcard import の merge 経路からしか出ておらず、`docs/spec/diagnostics.md` が経路を限定せずに書いている約束を満たしていなかった。id の一意性は既に決まっている規則なので、残る 3 経路をその 1 経路に合わせる。
