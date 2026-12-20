@@ -42,7 +42,7 @@ scope:
 端点の辺や位置を決める・動かす変更で確認する:
 
 - [ ] 各エッジの線と、その 2 枚の端点カードの内側の交差を数え、0 であることを確かめた（矩形のカードで測る。円筒などの外形は縁が bbox の内側にあり、bbox で測ると外形どおりの端点まで数えてしまう）
-- [ ] 終点の矢印（終点から少し戻った点）が終点カードの外にあることを確かめた
+- [ ] 終点の矢印（終点から少し戻った点）が終点カードの外にあることを確かめた [guard: `packages/core/src/renderer/routing-corpus.test.ts`]
 - [ ] 辺を選ぶ条件が、layer や tier の番号ではなく、描画上の位置（縦に重なるか、どちらが上か）で決まっていることを確かめた
 - [ ] 足したテストが修正前のツリーで落ちることを確認した [judgment]
 
@@ -51,4 +51,5 @@ scope:
 - `packages/core/src/renderer/layout-edges.test.ts` — `anchors between cards of one layer on different rows (#3494, TPL-3494)`: Umami の `UmamiApp` で、自分の端点カードの内側を通るエッジが無いこと、矢印が終点カードの外にあること、同じ行のカードは左右の辺のままであること。修正前のツリーで前の 2 件が落ちる
 - `packages/core/src/renderer/layout-edges.test.ts` — `computeEdgePoints anchors by row, not by layer (#3494, TPL-3494)`: 手で置いた同じ layer の 3 枚で、同じ行は左右の辺、後の行へは下から上、前の行へは上から下。実モデルの折り返しに頼らないので、幅の上限が変わって Umami が折り返さなくなっても柵が残る。修正前のツリーで後の 2 件が落ちる
 - `packages/core/src/renderer/routing-corpus.test.ts` — `no edge runs through a card it ends on (#4019)`: 配線の評価用モデルすべてで、線が自分の端点カードの中央を横切らないこと
+- `packages/core/src/renderer/routing-corpus.test.ts` — `every arrowhead lies outside the card it points at (#3494, TPL-3494)`: 全 example の全ビュー（drill-down・deploy を含む）を全 Group-by モードで描き、各エッジの終点から最後の区間に沿って矢印の長さ（組み込みのスタイルで最も太い線の矢印、20px）だけ戻った点が終点カードの箱の外にあること。曲線の外形で箱の内側に置かれた終点は、箱の最も近い辺へ出してから測る。矢印が 4 辺すべてに着くこと、箱の内側に置かれた終点があることも確かめるので、素通りしない。終点を外形より深く置きすぎた矢印は、この出し方で見えなくなるので測らない（TPL-2385 の側）。描画が太くしたスタイルの矢印の長さは見ない
 - `packages/core/src/renderer/diagram-appearance.test.ts` — `a cross-system edge ends on the side that faces its source (#4019)`: 相手の system が左右どちらにあっても、向き合う辺を結ぶこと

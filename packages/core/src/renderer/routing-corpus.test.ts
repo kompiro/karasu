@@ -19,10 +19,16 @@
  *   the degenerate canvases too (one frame, no frame under a Group-by mode, no
  *   infra or external), and the last test pins that it still does, so the zero
  *   is measured on them rather than assumed.
+ * - **every arrowhead lies outside the card it points at** (TPL-3494): the card
+ *   is drawn over the edges, so an arrowhead inside it is hidden.
+ *
+ * And on the SVG the bundle draws: **no crossing mark carries an `opacity`
+ * attribute** (TPL-3090), so the CSS that dims a mark with its edges multiplies
+ * the mark's own transparency instead of replacing it.
  */
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { LayoutResult } from "./layout-types.js";
-import type { Point } from "./edge-geometry.js";
+import type { LayoutEdge, LayoutResult } from "./layout-types.js";
+import type { Point, Rect } from "./edge-geometry.js";
 import { categoryOf } from "./category-collapse.js";
 import {
   GROUP_BY_MODES,
@@ -68,13 +74,15 @@ interface Canvas {
 }
 
 const canvases: Canvas[] = [];
+/** The all-views bundle of each example under each mode, as the renderer drew it. */
+const bundles: { where: string; svg: string }[] = [];
 
 // Resolves and renders the whole corpus once; 120 s leaves the same CI headroom as the tests.
 beforeAll(async () => {
   for (const entry of await loadExampleCorpus()) {
     for (const mode of GROUP_BY_MODES) {
       laidOut.length = 0;
-      renderEveryView(entry, mode);
+      bundles.push({ where: `${entry.name} [${mode}]`, svg: renderEveryView(entry, mode) });
       laidOut.forEach((res, i) =>
         canvases.push({ where: `${entry.name} [${mode}] #${i}`, mode, res }),
       );
@@ -122,6 +130,58 @@ function crossingsOf(res: LayoutResult): { at: Point; edges: [number, number] }[
     }
   }
   return out;
+}
+
+type Side = "top" | "bottom" | "left" | "right";
+
+/**
+ * The longest arrowhead the built-in style sheet draws: `renderArrowMarker`
+ * makes it 8 times the stroke width, and the widest built-in edge stroke is 2.5.
+ */
+const ARROW_LENGTH = 20;
+
+const strictlyInside = (p: Point, r: Rect): boolean =>
+  p.x > r.x && p.x < r.x + r.width && p.y > r.y && p.y < r.y + r.height;
+
+/**
+ * Where an edge's arrowhead starts: the tip moved back by the arrow's length
+ * along the last segment, which is the direction the marker is drawn in.
+ *
+ * A tip seated on a curved outline (a database, a queue) sits a little inside
+ * the card's box by design (TPL-2385), so the tip is first moved out to the
+ * nearest side of the box. An arrowhead that arrives from outside then starts
+ * outside the box, and one that arrives through the card starts inside it.
+ */
+function arrowheadOf(
+  e: LayoutEdge,
+  card: Rect,
+): { base: Point; side: Side; seated: boolean } | undefined {
+  const pts = pointsOf(e);
+  const tip = pts[pts.length - 1];
+  // The last segment with a direction; a zero-length one has none to draw along.
+  let k = pts.length - 2;
+  while (k >= 0 && pts[k].x === tip.x && pts[k].y === tip.y) k--;
+  if (k < 0) return undefined;
+  const len = Math.hypot(tip.x - pts[k].x, tip.y - pts[k].y);
+  const [dx, dy] = [(tip.x - pts[k].x) / len, (tip.y - pts[k].y) / len];
+  const gaps: [Side, number][] = [
+    ["left", tip.x - card.x],
+    ["right", card.x + card.width - tip.x],
+    ["top", tip.y - card.y],
+    ["bottom", card.y + card.height - tip.y],
+  ];
+  const [side] = gaps.reduce((a, b) => (Math.abs(b[1]) < Math.abs(a[1]) ? b : a));
+  const seated = strictlyInside(tip, card);
+  const onBox = !seated
+    ? tip
+    : side === "left" || side === "right"
+      ? { x: side === "left" ? card.x : card.x + card.width, y: tip.y }
+      : { x: tip.x, y: side === "top" ? card.y : card.y + card.height };
+  return {
+    base: { x: onBox.x - dx * ARROW_LENGTH, y: onBox.y - dy * ARROW_LENGTH },
+    side,
+    seated,
+  };
 }
 
 // Each test walks every view of every example. Under coverage instrumentation
@@ -201,6 +261,45 @@ describe("routing over every view of every example (TPL-1927)", { timeout: 60_00
       .map(({ where, res }) => [where, totalPenetrations(res)] as const)
       .filter(([, n]) => n > 0);
     expect({ unresolved, pierced }).toEqual({ unresolved: [], pierced: [] });
+  });
+
+  it("every arrowhead lies outside the card it points at (#3494, TPL-3494)", () => {
+    const hidden: string[] = [];
+    const sides = new Set<Side>();
+    let seated = 0;
+    for (const { where, res } of canvases) {
+      for (const e of res.edges) {
+        const card = endpointsOf(res, e)[1];
+        if (!card) continue;
+        const head = arrowheadOf(e, card);
+        if (!head) continue;
+        sides.add(head.side);
+        if (head.seated) seated++;
+        if (strictlyInside(head.base, card)) hidden.push(`${where}: ${e.from} -> ${e.to}`);
+      }
+    }
+    expect(hidden).toEqual([]);
+    // Arrowheads arrive at every side of a card, and some tips sit inside the
+    // box on a curved outline, so the check is not carried by one easy case.
+    expect({ sides: [...sides].sort(), seated: seated > 0 }).toEqual({
+      sides: ["bottom", "left", "right", "top"],
+      seated: true,
+    });
+  });
+
+  it("no crossing mark carries an opacity attribute, which CSS dimming would replace (#3090, TPL-3090)", () => {
+    const kinds = new Set<string>();
+    const opaque: string[] = [];
+    for (const { where, svg } of bundles) {
+      for (const [tag, name] of svg.matchAll(/<(\w+)\b[^>]*\sdata-edges="[^"]*"[^>]*>/g)) {
+        kinds.add(name);
+        if (/\sopacity="/.test(tag)) opaque.push(`${where}: ${tag}`);
+      }
+    }
+    expect(opaque).toEqual([]);
+    // Every kind of mark is drawn somewhere in the corpus: hop paths, count
+    // chips with their numerals, and trunk bands.
+    expect([...kinds]).toEqual(expect.arrayContaining(["circle", "path", "polyline", "text"]));
   });
 
   it("the corpus holds the degenerate canvases, so the zero above covers them", () => {
