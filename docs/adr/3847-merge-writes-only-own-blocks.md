@@ -1,6 +1,6 @@
 ---
 id: ADR-3847
-title: import のマージは自分が作ったブロックにだけ書き込み、ほかのファイルの解決結果はコピーしてから書き換える
+title: import のマージは自分が作ったブロックにだけ書き込み、ほかのブロックはコピーしてから書き換える
 status: accepted
 date: 2026-12-21
 topic: resolver
@@ -22,7 +22,7 @@ assumptions:
   - "file: docs/test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md"
 ---
 
-# ADR-3847: import のマージは自分が作ったブロックにだけ書き込み、ほかのファイルの解決結果はコピーしてから書き換える
+# ADR-3847: import のマージは自分が作ったブロックにだけ書き込み、ほかのブロックはコピーしてから書き換える
 
 - **日付**: 2026-12-21
 - **ステータス**: 決定済み・実装完了
@@ -59,7 +59,7 @@ system Unrelated { service U }
 
 **マージが書き込むのは、そのファイルのマージが作ったブロックだけとする。ほかのファイルの解決結果か、パースしたままのブロックに書き込む前に、そのブロックのコピーを、それを入れているリストの位置に置き、コピーに書き込む。**
 
-1. **書き込む前に持ち主を確かめる処理を 1 か所に置く。** ノードの木（`system`・その子孫・トップレベルの `service` / `client` / `domain`・infra block）は `BlockOwnership.writable`、`deploy` と `organization` は `DeployOrgMerge` がこれを行う。どちらも、自分のマージが作ったブロックならそのまま返し、そうでなければコピーを作って差し替える
+1. **書き込む前に持ち主を確かめる処理を、ブロックの種類ごとに 1 つのクラスに置く。** ノードの木（`system`・その子孫・トップレベルの `service` / `client` / `domain`・infra block）は `BlockOwnership`（`writable` と、その前段の `restatable`・`fill`）、`deploy` と `organization` は `DeployOrgMerge` がこれを行う。どちらも、自分のマージが作ったブロックならそのまま返し、そうでなければコピーを作って差し替える
 2. **コピーは、書き込むリストも自分のものを持つ。** `children`・`edges`・`boundaries`・`properties`、`deploy` の `nodes`、`organization` の `teams` と `properties` をコピーする。ブロックを入れているリストも、自分のマージが作ったものでなければならない。中に入っている `deploy` のユニットと `organization` のチームは、マージが書き換えないので、コピーしない
 3. **コピーは、元のブロックと同じ宣言として扱う。** コピーには元のブロックを記録する。元のブロックがもう一度届いたときは、何も足さない。`label` と `description` がどのファイルから来たか（S3・S4 の「entry に近いほうが勝つ」の判定に使う距離）は、`PropertyReconciler.inherit` でコピーに移す
 4. **2 つのファイルのコピーが 3 つ目のファイルで出会ったら、1 つのブロックにまとめる。** ノードの木では、どの宣言の本体を持つかで判定する（ADR-4048）。`deploy` と `organization` では、ユニットとチームがコピーされない同じオブジェクトなので、インスタンスの一致で重複を除く。どちらでも、別々の宣言が同じ id を持つときは、これまでどおり重複として報告する
@@ -81,4 +81,4 @@ system Unrelated { service U }
 
 - ADR-4048 の「残した例外」のうち、「`deploy` と `organization` の再オープンは、この規則の外にある」は解消した。ほかの例外はそのまま残る
 - `import-resolver.ts` は、`deploy` と `organization` のマージを `deploy-org-merge.ts` に移して 908 行から 804 行になり、行数の上限も 804 に下げた
-- 回帰テストは `import-resolver.test.ts` の 2 つの describe（`system` と infra block、`deploy` と `organization`）と、`import-arrival.test.ts` の無作為に作ったモデルで、import されたファイルの解決結果が単独で解決した結果と同じままであることを確かめる
+- 回帰テストは `import-resolver.test.ts` の 2 つの describe（`system` と infra block、`deploy` と `organization`）で、entry が受け取るものに、別のファイルの再オープンが漏れないことを確かめる。`import-arrival.test.ts` は、無作為に作ったモデルで、import されたファイルの解決結果が単独で解決した結果と同じままであることを確かめる。このモデルには `deploy` と `organization` が無いので、この 2 つは `import-resolver.test.ts` だけが確かめる
