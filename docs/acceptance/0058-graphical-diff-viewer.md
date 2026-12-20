@@ -277,6 +277,46 @@ deploy Production {
 
 > The file-swap procedure is the pre-#765 form. #765 shipped the in-place **⇄ Swap** control (AT-0062), so the direction can be flipped without touching files, and the specs drive it that way.
 
+
+### TC-10: Edges between the same two nodes are compared one by one (Issue #4102)
+
+- **関連 Issue**: [#4102](https://github.com/kompiro/karasu/issues/4102)
+
+Compare this `before.krs` with an `index.krs` that adds a second edge between the same two services:
+
+```krs
+system Shop {
+  service Api {}
+  service Web {}
+  Api -> Web "asks"
+}
+```
+
+```krs
+system Shop {
+  service Api {}
+  service Web {}
+  Api -> Web "asks"
+  Api --> Web "pays"
+}
+```
+
+- [x] `asks` is drawn `unchanged` and `pays` is drawn `added`; swapped, `pays` is still drawn, as `removed`
+
+> ✅ Automated — `packages/core/src/diff/parallel-edge-diff.test.ts` › `on a system's page`
+
+- [x] An edge whose label changed (`"asks"` → `"pays"`) is drawn twice: the old one `removed`, the new one `added`. A change of arrow kind (`->` → `-->`) reads the same way
+
+> ✅ Automated — `packages/core/src/diff/parallel-edge-diff.test.ts` › `draws an edge whose label changed twice, removed and added`
+
+- [x] The same holds in a frame of the multi-system root and on a cross-system edge there
+
+> ✅ Automated — `packages/core/src/diff/parallel-edge-diff.test.ts` › `in one frame of the multi-system root`
+
+- [x] A collapsed category stub that stands for both edges is decorated `changed`
+
+> ✅ Automated — `packages/core/src/diff/parallel-edge-diff.test.ts` › `decorates the stub edge when one of two edges to the folded card was added`
+
 ---
 
 ## Known limitations (tracked separately)

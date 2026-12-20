@@ -21,6 +21,7 @@ discovered_from:
   - issue: "#3111"
   - issue: "#3481"
   - issue: "#3702"
+  - issue: "#4102"
   - root_cause_file: "packages/core/src/resolver/style-resolver.ts"
 related_to:
   - TPL-2167
@@ -48,6 +49,7 @@ scope:
 - 同じ `(from, to)` を持つ parallel edge（sync `A -> B` と async `A --> B`）の両方が、後勝ちで同じ stroke style（破線）で描画される（#1352）。
 - 同じ ID を持つ移行共存ノード（annotation 違い）が同じスタイルで描画される（nodeStyleKey が annotations を含むことで対処済み）。
 - diff メタデータ・レイアウトヒントなど、`id` 系キーで引く他のキャッシュでも同型の衝突が起こりうる。
+- 比較表示が edge を `(from, to)` だけで対にし、同じ 2 つの間の 2 本目の edge の追加・削除、ラベルや kind の変更がすべて「変更なし」になる（#4102）。状態は edge ごとのキー（`edgeDiffKey`: 端点・kind・書いたラベル）に書き、ペアのキーには畳んだ状態を置く。
 
 ## チェックリスト
 
