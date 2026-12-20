@@ -2,13 +2,14 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { statusOf } from "@kompiro/tpl-tools";
 import {
   CHECKLIST_HEADING,
   check,
   checklistItems,
   identifierExistsIn,
+  pathExistsIn,
   identifiers,
   type Input,
   parseRules,
@@ -48,7 +49,7 @@ function input(
     reviewFiles: [{ path: "packages/x/REVIEW.md", text }],
     tpls: TPLS,
     identifierExists: (name) => known.includes(name),
-    pathExists: (path) => paths.includes(path),
+    pathExists: (path, under) => paths.includes(path) || paths.includes(`${under}/${path}`),
     externalNames,
   };
 }
@@ -253,14 +254,6 @@ describe("check", () => {
     ]);
   });
 
-  it("reads a member path segment by segment, but not a file name", () => {
-    const text = doc("- When `KrsFile.systems`, `Gone.member` or `gone.ts` changes. (TPL-1)");
-    const problems = check(input(text, ["KrsFile", "systems", "gone", "member"]));
-    expect(problems).toHaveLength(2);
-    expect(problems[0]).toMatch(/^packages\/x\/REVIEW\.md:5: `Gone\.member` is not a file/);
-    expect(problems[1]).toMatch(/^packages\/x\/REVIEW\.md:5: `gone\.ts` is not a file/);
-  });
-
   it("accepts a listed platform API, and fails an entry no REVIEW.md names", () => {
     const text = doc("- When `waitForURL` is skipped. (TPL-1)");
     expect(check(input(text, [], [], { waitForURL: "Playwright", cloneElement: "React" }))).toEqual(
@@ -286,37 +279,61 @@ describe("check", () => {
   });
 });
 
-describe("identifierExistsIn", () => {
+describe("identifierExistsIn and pathExistsIn", () => {
+  const files: Record<string, string> = {
+    "packages/core/src/a.ts": "export function resolveThingTags() {}\nconst inCode = 1;",
+    "packages/core/src/model.ts": "export interface ModelFile { systems: string[] }",
+    "packages/core/src/other.ts": "const Lonely = 1;\nconst members = 2;",
+    "packages/core/config.json": '{ "inConfig": true, "run": "lint:thing" }',
+    "packages/lsp/src/locale.ts": "export {};",
+    "docs/test-perspectives/TPL-1-x.md": "`onlyInTpl`",
+    "packages/core/README.md": "onlyInMarkdown",
+    "scripts/lint/review-md-refs.test.ts": "onlyInThisTest",
+  };
+  let root = "";
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), "review-md-refs-"));
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    }
+    execFileSync("git", ["init", "-q"], { cwd: root });
+    execFileSync("git", ["add", "."], { cwd: root });
+  });
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
   // The search scope is what makes a rename visible: prose (a TPL, an ADR, a
   // guide) and this check's own files keep a name after the code drops it.
   it("finds names in code and config only, as whole tokens", () => {
-    const root = mkdtempSync(join(tmpdir(), "review-md-refs-"));
-    try {
-      const files: Record<string, string> = {
-        "packages/core/src/a.ts": "export function resolveThingTags() {}\nconst inCode = 1;",
-        "packages/core/config.json": '{ "inConfig": true }',
-        "docs/test-perspectives/TPL-1-x.md": "`onlyInTpl`",
-        "packages/core/README.md": "onlyInMarkdown",
-        "scripts/lint/review-md-refs.test.ts": "onlyInThisTest",
-      };
-      for (const [path, text] of Object.entries(files)) {
-        mkdirSync(dirname(join(root, path)), { recursive: true });
-        writeFileSync(join(root, path), text);
-      }
-      execFileSync("git", ["init", "-q"], { cwd: root });
-      execFileSync("git", ["add", "."], { cwd: root });
-      const exists = identifierExistsIn(root);
-      expect(["inCode", "inConfig", "resolveThingTags"].filter(exists)).toEqual([
-        "inCode",
-        "inConfig",
-        "resolveThingTags",
-      ]);
-      expect(
-        ["onlyInTpl", "onlyInMarkdown", "onlyInThisTest", "resolveThingTag"].filter(exists),
-      ).toEqual([]);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
+    const exists = identifierExistsIn(root);
+    expect(["inCode", "inConfig", "resolveThingTags", "lint:thing"].filter(exists)).toEqual([
+      "inCode",
+      "inConfig",
+      "resolveThingTags",
+      "lint:thing",
+    ]);
+    expect(
+      ["onlyInTpl", "onlyInMarkdown", "onlyInThisTest", "resolveThingTag"].filter(exists),
+    ).toEqual([]);
+  });
+
+  it("finds a member path only where one file holds every segment, and not a file name", () => {
+    const exists = identifierExistsIn(root);
+    expect(exists("ModelFile.systems")).toBe(true);
+    expect(exists("Lonely.systems")).toBe(false); // the segments are in different files
+    expect(exists("Lonely.members")).toBe(true);
+    expect(exists("other.ts")).toBe(false); // a file name is a path, not a member
+  });
+
+  it("finds a path from the root, from the REVIEW.md's directory, or as a tail under it", () => {
+    const exists = pathExistsIn(root);
+    expect(exists("packages/core/src/a.ts", "packages/core")).toBe(true);
+    expect(exists("src/a.ts", "packages/core")).toBe(true);
+    expect(exists("a.ts", "packages/core")).toBe(true);
+    // A tail elsewhere in the repository does not keep a rule's path alive.
+    expect(exists("src/locale.ts", "packages/i18n")).toBe(false);
+    expect(exists("src/locale.ts", "")).toBe(true);
+    expect(exists("gone.ts", "packages/core")).toBe(false);
   });
 });
 

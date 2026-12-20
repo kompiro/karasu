@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { dirname, join as joinPosix, normalize } from "node:path/posix";
+import { dirname, normalize } from "node:path/posix";
 
 // Holds the `REVIEW.md` files to the TPLs they are distilled from (Issue #4160).
 //
@@ -81,15 +81,18 @@ export interface Input {
   tpls: ReadonlyMap<string, Tpl>;
   /** Whether a backticked name occurs in a tracked file outside IDENTIFIER_SEARCH_EXCLUDES. */
   identifierExists: (name: string) => boolean;
-  /** Whether a path names a file or directory: exactly, or as the tail of a tracked path. */
-  pathExists: (path: string) => boolean;
+  /**
+   * Whether `path` names a file or directory, from the root or from `under` (the
+   * REVIEW.md's directory), or as the tail of a tracked path under `under`.
+   */
+  pathExists: (path: string, under: string) => boolean;
   /** Platform API names a rule may give (EXTERNAL_NAMES). */
   externalNames: Readonly<Record<string, string>>;
 }
 
 const TPL_REF = /\bTPL-(\d+)\b/g;
 /** A code span that holds one name: an identifier, a dotted or slashed path, or a call. */
-const IDENTIFIER_SPAN = /`([A-Za-z_][\w.\-/]*)(\(\))?`/g;
+const IDENTIFIER_SPAN = /`([.-]?[A-Za-z_][\w.\-/:]*)(\(\))?`/g;
 /** Short or generic words that occur everywhere, so finding them proves nothing. */
 const IDENTIFIER_SKIP = new Set(["true", "false", "code", "else", "default"]);
 
@@ -101,6 +104,8 @@ const COMMENT_LINE = /^\s*<!--[\s\S]*-->\s*$/;
 const CODE_SPAN = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
 /** A plain identifier, matched as a whole token rather than a substring. */
 const PLAIN_IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+/** `Type.member`: dotted identifiers, unless the last part is a file extension. */
+const MEMBER_PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/;
 const HEADING = /^ {0,3}#{1,6}(?:[ \t]+(.*?))?[ \t]*#*[ \t]*$/;
 
 /**
@@ -219,7 +224,8 @@ export function identifiers(markdown: string): string[] {
   const names = new Set<string>();
   for (const m of markdown.matchAll(IDENTIFIER_SPAN)) {
     const name = m[1];
-    if (name.length > 3 && !IDENTIFIER_SKIP.has(name)) names.add(name);
+    // `dir/index.krs:3:5` shows a position in an example, not a name to keep.
+    if (name.length > 3 && !IDENTIFIER_SKIP.has(name) && !/:\d/.test(name)) names.add(name);
   }
   return [...names];
 }
@@ -292,20 +298,16 @@ export function check(input: Input): string[] {
 
 /**
  * Whether a backticked name still names something: a platform API listed in
- * EXTERNAL_NAMES, a path (from the root, from the REVIEW.md's directory, or as
- * the tail of a tracked path, so `parser/node-path.ts` finds
- * `packages/core/src/parser/node-path.ts`), text in code or config, or a member
- * path (`KrsFile.systems`) whose every segment is.
+ * EXTERNAL_NAMES, a path under the REVIEW.md's directory (so `parser/node-path.ts`
+ * in packages/core/REVIEW.md finds `packages/core/src/parser/node-path.ts`), or
+ * a name in code or config.
  */
 function nameExists(input: Input, from: string, name: string): boolean {
   if (Object.hasOwn(input.externalNames, name)) return true;
-  const asPath = [normalize(name), normalize(joinPosix(dirname(from), name))];
-  if (asPath.some((path) => input.pathExists(path))) return true;
-  if (input.identifierExists(name)) return true;
-  if (!/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/.test(name) || FILE_EXTENSION.test(name)) {
-    return false;
-  }
-  return name.split(".").every((segment) => input.identifierExists(segment));
+  const under = dirname(from);
+  return (
+    input.pathExists(normalize(name), under === "." ? "" : under) || input.identifierExists(name)
+  );
 }
 
 /** Every `REVIEW.md` in the repository, tracked or not yet added (but not ignored). */
@@ -333,8 +335,11 @@ export function readTpls(root: string): Map<string, Tpl> {
 
 /**
  * Whether `name` occurs in a tracked text file outside IDENTIFIER_SEARCH_EXCLUDES.
- * The files are read once and searched in memory: one `git grep` per name took
- * seconds for the ~150 names the rules hold.
+ * A plain identifier must be a whole token, so `resolveLocaleTag` is not found
+ * inside `resolveLocaleTags` after a rename. A member path (`KrsFile.systems`)
+ * is found as written, or when one file holds every segment as a token, since
+ * code reaches a member through a variable. The files are read once and searched
+ * in memory: one `git grep` per name took seconds for the ~150 names.
  */
 export function identifierExistsIn(root: string): (name: string) => boolean {
   const texts: string[] = [];
@@ -349,18 +354,33 @@ export function identifierExistsIn(root: string): (name: string) => boolean {
     texts.push(bytes.toString("utf8"));
   }
   const corpus = texts.join("\n");
-  const tokens = new Set(corpus.match(/[A-Za-z_$][\w$]*/g));
-  // A plain identifier must be a whole token, so `resolveLocaleTag` is not
-  // found inside `resolveLocaleTags` after a rename.
-  return (name) => (PLAIN_IDENTIFIER.test(name) ? tokens.has(name) : corpus.includes(name));
+  const tokensOf = (text: string) => new Set(text.match(/[A-Za-z_$][\w$]*/g));
+  const tokens = tokensOf(corpus);
+  let perFile: Set<string>[] | undefined;
+  return (name) => {
+    if (PLAIN_IDENTIFIER.test(name)) return tokens.has(name);
+    if (corpus.includes(name)) return true;
+    if (!MEMBER_PATH.test(name) || FILE_EXTENSION.test(name)) return false;
+    perFile ??= texts.map(tokensOf);
+    const segments = name.split(".");
+    return perFile.some((fileTokens) => segments.every((segment) => fileTokens.has(segment)));
+  };
 }
 
-/** Whether a path exists from the root, or is the tail of a tracked path. */
-export function pathExistsIn(root: string): (path: string) => boolean {
+/** See Input.pathExists. */
+export function pathExistsIn(root: string): (path: string, under: string) => boolean {
   const tracked = trackedPaths(root, []);
-  return (path) =>
-    existsSync(join(root, path)) ||
-    tracked.some((file) => file.endsWith(`/${path}`) || file.includes(`/${path}/`));
+  return (path, under) => {
+    const prefix = under === "" ? "" : `${under}/`;
+    return (
+      existsSync(join(root, path)) ||
+      existsSync(join(root, under, path)) ||
+      tracked.some(
+        (file) =>
+          file.startsWith(prefix) && (file.endsWith(`/${path}`) || file.includes(`/${path}/`)),
+      )
+    );
+  };
 }
 
 function trackedPaths(root: string, excludes: readonly string[]): string[] {
