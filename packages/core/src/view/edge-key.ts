@@ -49,8 +49,10 @@ export function edgeKindKey(edge: Pick<KrsEdge, "from" | "to" | "kind">): string
  * was added or removed, or an edge whose label or kind changed, is told apart
  * from the others of its pair (a changed one reads as removed and added,
  * kompiro's decision on #4102). A machine-made label (`N domain edges`, the
- * `W` / `R` markers) is not part of it: the aggregated edge stays one edge while
- * its count moves, and its constituents are compared instead.
+ * `W` / `R` markers) is not part of it, and neither is the label of a service
+ * edge derived from domain edges (`implicit`): that edge carries its one domain
+ * edge's label and turns into `N domain edges` from two, so it stays one edge
+ * while its count moves, and its constituents are compared instead.
  *
  * Never parsed back. It is a JSON array, so it starts with `["` and no
  * {@link edgeKey} does (an endpoint holding `"` is quoted, and starts with `"`):
@@ -63,8 +65,13 @@ export function edgeDiffKey(edge: {
   kind?: EdgeKind;
   label?: string;
   syntheticLabel?: boolean;
+  /** The model edge's tags; `implicit` marks a service edge derived from domain edges. */
+  tags?: readonly string[];
+  /** The layout edge's copy of the `implicit` tag (`LayoutEdge.implicit`). */
+  implicit?: boolean;
 }): string {
-  const label = edge.syntheticLabel ? "" : (edge.label ?? "");
+  const derived = edge.implicit === true || edge.tags?.includes("implicit") === true;
+  const label = edge.syntheticLabel || derived ? "" : (edge.label ?? "");
   return JSON.stringify([edgeKey(edge), edge.kind ?? "", label]);
 }
 

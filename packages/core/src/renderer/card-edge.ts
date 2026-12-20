@@ -30,6 +30,8 @@ export function edgeDiffStateOf(
   edgeDiffState: ReadonlyMap<string, string> | undefined,
   edge: Pick<CardEdge, "from" | "to" | "writtenTo" | "label" | "syntheticLabel"> & {
     kind?: CardEdge["kind"];
+    tags?: readonly string[];
+    implicit?: boolean;
   },
 ): string | undefined {
   if (edgeDiffState === undefined) return undefined;

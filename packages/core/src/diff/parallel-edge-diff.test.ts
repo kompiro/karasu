@@ -189,6 +189,35 @@ system Shop {
   });
 });
 
+describe("a service edge derived from domain edges stays one edge (#4102)", () => {
+  // While it stands for one domain edge the derived service edge carries that
+  // edge's label; from two it reads `N domain edges`. Its identity leaves the
+  // label out, so a second domain edge does not turn it into removed and added.
+  const model = (second: boolean) => `
+system Shop {
+  service Catalog {
+    domain CatalogA { CatalogA -> OrdersA "reads" }
+${second ? '    domain CatalogB { CatalogB -> OrdersA "reads" }' : ""}
+  }
+  service Orders {
+    domain OrdersA
+  }
+}
+`;
+  it.each([
+    ["one to two", false, true],
+    ["two to one", true, false],
+  ])("draws one line, neither removed nor added, from %s domain edges", async (_, b, a) => {
+    const svg = await compileDiff(model(b), model(a), ["Shop"]);
+    const drawn = [...svg.matchAll(/<g [^>]*data-edge-from="Catalog"[^>]*>/g)]
+      .filter(([tag]) => tag.includes('data-edge-to="Orders"'))
+      .map(([tag]) => /data-diff-state="([^"]*)"/.exec(tag)?.[1] ?? null);
+    expect(drawn).toHaveLength(1);
+    expect(drawn[0]).not.toBe("removed");
+    expect(drawn[0]).not.toBe("added");
+  });
+});
+
 describe("a collapsed stub folds the states of each edge it stands for (#4102)", () => {
   it("decorates the stub edge when one of two edges to the folded card was added", async () => {
     // Before #4102 both edges read the pair's one state, `unchanged`, so the

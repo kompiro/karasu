@@ -62,11 +62,13 @@ export interface DiffedView {
 }
 
 /**
- * Compare-mode identity of an edge. Defined in `view/edge-key.ts` (#3111), so
- * view extraction can key its dedup sets on the same injective form without
- * importing from `diff/`; re-exported here because it is public API.
+ * The two keys of {@link DiffedView.edges}: `edgeDiffKey`, the compare-mode
+ * identity of one edge (#4102), and `edgeKey`, the endpoint pair's. Defined in
+ * `view/edge-key.ts` (#3111), so view extraction can key its dedup sets on the
+ * same injective form without importing from `diff/`; re-exported here because
+ * they are public API.
  */
-export { edgeKey } from "../view/edge-key.js";
+export { edgeDiffKey, edgeKey } from "../view/edge-key.js";
 
 function nodeChanges(before: KrsNode, after: KrsNode): NodeDiffMeta["changes"] | undefined {
   const out: NonNullable<NodeDiffMeta["changes"]> = {};

@@ -193,9 +193,10 @@ export function computeLayoutEdges(
  */
 export function edgeDetailOf(
   edge: KrsEdge,
-): Pick<LayoutEdge, "kind" | "description" | "links" | "facets"> {
+): Pick<LayoutEdge, "kind" | "description" | "links" | "facets" | "implicit"> {
   return {
     kind: edge.kind,
+    ...(edge.tags?.includes("implicit") ? { implicit: true } : {}),
     ...(edge.description !== undefined ? { description: edge.description } : {}),
     ...(edge.links !== undefined && edge.links.length > 0 ? { links: edge.links } : {}),
     ...(edge.facets !== undefined && edge.facets.length > 0 ? { facets: edge.facets } : {}),

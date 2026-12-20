@@ -111,6 +111,13 @@ export interface LayoutEdge {
   /** "sync" (`->`) or "async" (`-->`); needed to disambiguate canonicalId in the SVG output. */
   kind?: "sync" | "async";
   /**
+   * The view derived this edge between two services from the domain edges
+   * inside them (`tags: ["implicit"]`). Its label is the one domain edge's while
+   * it stands for one, and `N domain edges` from two, so compare mode leaves the
+   * label out of its identity (`edgeDiffKey`, #4102).
+   */
+  implicit?: boolean;
+  /**
    * The resolver-derived canonical id for `edge#<id>` style selectors. Mirrors
    * `KrsEdge.canonicalId`; left undefined for edges that lost their id to a
    * base collision or for synthetic layout-only edges (ghosts, delivers, etc.)

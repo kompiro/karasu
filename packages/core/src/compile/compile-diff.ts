@@ -202,7 +202,10 @@ export interface SystemDiffCompileResult {
    * one entry and this map holds each card's own.
    */
   nodeDiffByPath: Map<string, NodeDiffMeta>;
-  /** Diff metadata per edge key (`from->to`). */
+  /**
+   * Diff metadata per edge under its `edgeDiffKey`, and per endpoint pair under
+   * its `edgeKey` (the pair's state folded, #4102). See `DiffedView.edges`.
+   */
   edgeDiff: Map<string, EdgeDiffMeta>;
 }
 
