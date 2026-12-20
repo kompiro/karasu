@@ -99,6 +99,8 @@ scope:
 新しい箇所も捕まえるかはプログラムでは判定できないので、TPL を変える PR のレビューが見る。間違った
 `[guard: …]` は、守られていない項目を守られていると読ませるので、印が無いより悪い。迷ったら印を付けない。
 
+印の無い項目と `[judgment]` の項目の一部は、レビューする人が読む `REVIEW.md` の規則にもなっている（規則の末尾に TPL を引く。[#4160](https://github.com/kompiro/karasu/issues/4160)）。印や項目を変えたら、その TPL を引いている `REVIEW.md` の行も同じ PR で見直す（`.claude/rules/review-md.md`）。引用先が `active` で `[guard: …]` の無い項目が残っていることは `pnpm lint:review-md-refs` が検査する。
+
 印から TPL ごとの状態を導出する（TPL に状態を書かない）。
 
 | 状態 | 条件 | 意味 |
@@ -144,6 +146,8 @@ deprecation の **トリガー** は月次の定期レビューで起こす。`a
 1. 引用された `root_cause_file` / `root_cause_adr` は今も存在するか? 関数 / パターンは生き残っているか?
 2. アーキテクチャの前提が変わっていないか?（例: 「user stylesheet は常に最後」 → 「mode-locked properties は user sheet を bypass する」）
 3. この TPL を包含するより新しい TPL があるか?（あれば `superseded_by` として deprecate — ADR と同じ運用）
+
+本文の末尾に、ワークフローが「REVIEW.md rules」の節を足す。TPL ごとに、`REVIEW.md` に規則を足すか（レビューする人が差分と repo から判定できる項目）、外すか（項目に `[guard: …]` が付いた、もう起きない）を問う（#4160）。
 
 > 作業ディレクトリに `tpl.config.json` が無く `--config` も渡さないと、生成器は状態を読まずに共通の観点だけを出す。ワークフローと `pnpm tpl:review:body` は、作業ディレクトリに頼らないよう明示して渡している。
 >
