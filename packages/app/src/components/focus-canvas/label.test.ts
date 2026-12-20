@@ -1,13 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { labelTextWidth, wrapLabel } from "./label.js";
+import { wrapLabel } from "./label.js";
 
 describe("wrapLabel", () => {
   it("wraps between words within the width", () => {
     const lines = wrapLabel(
       "authorizes every request via @/permissions (canViewWebsiteSection, canViewReport) and parseRequest/checkAuth",
     );
+    // 41 Latin characters fill the line (below).
     expect(lines.length).toBeGreaterThan(1);
-    for (const line of lines) expect(labelTextWidth(line)).toBeLessThanOrEqual(300);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(41);
   });
 
   it("cuts a token wider than the line by code point", () => {
@@ -15,8 +16,8 @@ describe("wrapLabel", () => {
       "リクエストごとに権限を確認し認証トークンを検証してから処理を委譲する".repeat(2),
       120,
     );
-    expect(lines.length).toBeGreaterThan(1);
-    for (const line of lines) expect(labelTextWidth(line)).toBeLessThanOrEqual(120);
+    // Ten 12 px CJK characters fill 120 px.
+    expect(lines.map((l) => Array.from(l).length)).toEqual([10, 10, 10, 10, 10, 10, 8]);
     expect(lines.join("")).toBe(
       "リクエストごとに権限を確認し認証トークンを検証してから処理を委譲する".repeat(2),
     );
@@ -33,6 +34,11 @@ describe("wrapLabel", () => {
   it("gives a Latin character 0.6 em, so 41 of them fill the line", () => {
     const lines = wrapLabel("a".repeat(100));
     expect(lines.map((l) => l.length)).toEqual([41, 41, 18]);
+  });
+
+  it("gives an emoji 1.25 em, so 20 of them fill the line", () => {
+    const lines = wrapLabel("🔒".repeat(30));
+    expect(lines.map((l) => Array.from(l).length)).toEqual([20, 10]);
   });
 
   it("returns nothing for an empty label", () => {

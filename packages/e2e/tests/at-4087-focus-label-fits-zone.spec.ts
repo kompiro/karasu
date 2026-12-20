@@ -25,7 +25,7 @@ const MODEL = `system Shop {
 }
 `;
 
-/** `LABEL_WIDTH` in `focus-canvas/build.ts`. */
+/** `LABEL_WIDTH` in `focus-canvas/label.ts`. */
 const LABEL_WIDTH = 300;
 
 test("AT-4087 a long label on the focus canvas stays inside the label zone", async ({
@@ -41,7 +41,7 @@ test("AT-4087 a long label on the focus canvas stays inside the label zone", asy
   const drawn = await page.locator(".focus-canvas").evaluate((canvas) => {
     const rect = (el: Element) => el.getBoundingClientRect();
     const cards = [...canvas.querySelectorAll(".focus-canvas__card")].map(rect);
-    return [...canvas.querySelectorAll(".focus-canvas__label tspan")].map((t) => {
+    const lines = [...canvas.querySelectorAll(".focus-canvas__label tspan")].map((t) => {
       const r = rect(t);
       return {
         text: t.textContent ?? "",
@@ -51,13 +51,17 @@ test("AT-4087 a long label on the focus canvas stays inside the label zone", asy
         ),
       };
     });
+    return { cards: cards.length, lines };
   });
 
+  // App and its two neighbours: the overlap check below has cards to miss.
+  expect(drawn.cards).toBe(3);
+
   // Both labels were wrapped, and every character of them is drawn.
-  expect(drawn.length).toBeGreaterThan(4);
+  expect(drawn.lines.length).toBeGreaterThan(4);
   const squeeze = (s: string) => s.replace(/\s+/g, "");
-  expect(squeeze(drawn.map((l) => l.text).join(""))).toBe(squeeze(JA + EN));
-  for (const line of drawn) {
+  expect(squeeze(drawn.lines.map((l) => l.text).join(""))).toBe(squeeze(JA + EN));
+  for (const line of drawn.lines) {
     expect(line.width, line.text).toBeLessThanOrEqual(LABEL_WIDTH);
     expect(line.under, line.text).toBe(false);
   }
