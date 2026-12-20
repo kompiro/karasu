@@ -13,6 +13,7 @@ description: >
 argument-hint: "[<PR number> | <PR number>@<sha> | <branch>]"
 context: fork
 agent: general-purpose
+model: sonnet
 ---
 
 # Branch Review

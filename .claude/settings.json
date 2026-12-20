@@ -97,5 +97,8 @@
     "tpl-tools@kompiro-hane": true,
     "coderabbit@claude-plugins-official": true
   },
-  "defaultMode": "acceptEdits"
+  "defaultMode": "acceptEdits",
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
+  }
 }
