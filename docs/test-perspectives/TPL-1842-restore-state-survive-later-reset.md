@@ -58,8 +58,9 @@ dispatch した値と state を突き合わせて「反映済み」を判定す�
 図は root に置いて drill を退避し（前の index の path を当てない）、compile が落ち着いた effect で解決する。mount の退避と違い、index が空でも compile が失敗しても、
 落ち着いた時点で必ず捨てる。待ち続けると、次の操作が push でなく replace になり、後で書かれた node へ図が勝手に移る。
 別のファイルを名指す移動（#4155）は、そのファイルの `SELECT_FILE` が view を reset するので、drill だけでなくタブと
-highlight も退避し、そのファイルが開いて compile が落ち着いてから当てる。待つあいだの書き込みは、ファイルが開いた commit を
-含めてすべて replace にする（push すると Forward の履歴が消える）。読み込みが失敗したとき、訪問者が先に別のファイルを
+highlight も退避し、そのファイルが開いて compile が落ち着いてから当てる。entry はすでに行き先を指しているので、待つあいだは
+ファイルが開いた commit を含めて何も書かず、drill が commit されたときの書き込みだけを replace にする（push すると
+Forward の履歴が消え、root を replace で書くと、待つあいだに Forward した後の Back が root に着く）。読み込みが失敗したとき、訪問者が先に別のファイルを
 開いたときは捨てる。最初のファイルが開く前の移動は、まだ退避していない。
 
 ## 想定される失敗モード
@@ -85,7 +86,7 @@ URL/共有から state を復元する hook を実装・修正するとき:
 - [ ] 「mount → 子で復元 dispatch → 親 seed が reset → index 充填」を模した回帰テスト（空 index で再適用なし → index 充填で再適用、を rerender で検証）があるか
 - [ ] mount から復元が commit されるまでの hash の書き込みがすべて replace で、cold boot 後の `history.length` が 1 だけ増えるか。復元が終わった後のユーザー操作は push に戻るか（#3284）
 - [ ] `popstate` でも、開いているファイルの index が届く前の drill は退避し、届いてから解決しているか。待っているあいだに訪問者が動いたとき・index が空のとき・compile が失敗したときに捨てるか（#4145）
-- [ ] 別のファイルを名指す `popstate` で、タブ・highlight・drill のすべてをそのファイルが開いて index が届くまで退避し、それまでの書き込みを replace にしているか（#4155）
+- [ ] 別のファイルを名指す `popstate` で、タブ・highlight・drill のすべてをそのファイルが開いて index が届くまで退避し、それまで entry に何も書かず、drill の commit を replace にしているか（#4155）
 
 ## 既知の対処パターン
 

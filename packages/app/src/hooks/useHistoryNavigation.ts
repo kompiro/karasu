@@ -151,9 +151,10 @@ export function useHistoryNavigation({
      */
     across?: { from: string | null; highlightNodeId: string | null };
   } | null>(null);
-  // The very array that move's drill was dispatched with. Effect ③ knows the
-  // commit it lands in by identity, so nothing is left on if it never lands.
-  const movedPathRef = useRef<string[] | null>(null);
+  // Set while that move's drill is dispatched and not yet committed, to the
+  // viewPath of the commit it was dispatched in: the next one is its commit.
+  const movedFromRef = useRef<string[] | null>(null);
+  const viewPathRef = useLatestRef(viewPath);
   // What effect ③ would write for the state now, for a move whose file did
   // not open to put back in place of the entry it named (#4155).
   const stateHashRef = useLatestRef(
@@ -178,7 +179,7 @@ export function useHistoryNavigation({
     restoreTargetRef.current = {};
     restoringDeepLinkRef.current = false;
     pendingMoveRef.current = null;
-    movedPathRef.current = null;
+    movedFromRef.current = null;
   });
   useEffect(() => registerDeepLinkRestore(() => endRestoreRef.current()), []);
 
@@ -375,11 +376,10 @@ export function useHistoryNavigation({
         highlightAttribute: hashHighlightAttribute(move.activeView),
       });
     }
-    // A fresh array even for the root, so effect ③ knows the commit it lands in.
-    const path = found ? [...found] : [];
-    movedPathRef.current = path;
-    dispatch({ type: "SET_VIEW_PATH", path });
-  }, [nodePathIndex, orgPathIndex, pathIndexState, currentFilePath, dispatch]);
+    // A new array even for the root, so effect ③ sees the commit it lands in.
+    movedFromRef.current = viewPathRef.current;
+    dispatch({ type: "SET_VIEW_PATH", path: found ? [...found] : [] });
+  }, [nodePathIndex, orgPathIndex, pathIndexState, currentFilePath, dispatch, viewPathRef]);
 
   // ③ Sync state changes → hash (Issue #811)
   // Includes `currentFilePath` so file switches participate in browser
@@ -398,13 +398,12 @@ export function useHistoryNavigation({
   // would not restore the project: the auto-`selectFile(index.krs)` after
   // SET_CURRENT_PROJECT triggers a pushState that clears forward history.
   useEffect(() => {
-    // The entry a hash move made already stands for the drill it waited for
-    // (#4145): the write for that commit, and only that one, replaces it.
-    const moveLanded = viewPath === movedPathRef.current;
-    if (moveLanded) movedPathRef.current = null;
-    // Until a move lands, the entry is the one it was made to, not a new one:
-    // its file's SELECT_FILE and the commits before the drill are replaced (#4155).
-    const moving = moveLanded || pendingMoveRef.current !== null || movedPathRef.current !== null;
+    // The entry a hash move made already names where it goes (#4145, #4155):
+    // nothing is written over it until its drill commits in its file, and the
+    // write for that commit replaces it, even if a later dispatch took the path.
+    const moveLanded = movedFromRef.current !== null && viewPath !== movedFromRef.current;
+    if (moveLanded) movedFromRef.current = null;
+    const moving = pendingMoveRef.current !== null || movedFromRef.current !== null;
     if (isProgrammaticNavRef.current) return;
     const prev = prevFilePathRef.current;
 
@@ -435,9 +434,9 @@ export function useHistoryNavigation({
       highlight: highlightedNodeId,
       file: currentFilePath,
     });
-    if (location.hash !== newHash) {
+    if (location.hash !== newHash && !moving) {
       const isInitialLoad = prev === null && currentFilePath !== null;
-      if (isInitialLoad || restoringDeepLinkRef.current || moving) {
+      if (isInitialLoad || restoringDeepLinkRef.current || moveLanded) {
         history.replaceState(null, "", newHash);
       } else {
         history.pushState(null, "", newHash);

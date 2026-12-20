@@ -55,8 +55,9 @@ test("Back and Forward across files open the view each entry names, and add no e
   await expect(nodeLocator(page, "Ordering", { firstMatch: true })).toBeVisible();
   await expect(page.locator(".breadcrumb-current")).toHaveText("Orders");
   await expect.poll(() => page.evaluate(() => location.hash)).toBe(drilled);
-  expect(await page.evaluate(() => history.length)).toBe(length);
 
+  // A push here would replace the Forward entry and keep the length, so it
+  // is Forward reaching `other.krs` that shows nothing was pushed.
   await page.goForward();
   await expect(nodeLocator(page, "Invoices", { firstMatch: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe(other);

@@ -4,7 +4,7 @@ import { renderHook, act, cleanup } from "@testing-library/react";
 import { buildHash, parseHash, shareTargetToHash } from "./history-hash.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
 import { anchorId } from "@karasu-tools/core";
-import { createElement, useLayoutEffect, useReducer, useState } from "react";
+import { createElement, useEffect, useLayoutEffect, useReducer, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { appReducer, initialState, type AppAction } from "../state/app-reducer.js";
 import type { FileSelectionStatus } from "./useFileSelection.js";
@@ -873,6 +873,11 @@ describe("useHistoryNavigation", () => {
         openAtMount = "/index.krs" as string | null,
         mountContent = KRS,
         fileRoot = null as string | null,
+        // An effect declared after the hook, as `useAutoSwitchView` is in the app.
+        afterNav = (() => {}) as (
+          state: typeof initialState,
+          dispatch: (a: AppAction) => void,
+        ) => void,
       } = {},
     ) {
       let compiled = { path: openAtMount, content: openAtMount ? mountContent : "" };
@@ -927,6 +932,7 @@ describe("useHistoryNavigation", () => {
           orgNodePathIndex: nodePathIndex,
           navigateViewPath: nav.navigateViewPath,
         });
+        useEffect(() => afterNav(state, dispatch));
         return { state, dispatch, nav, cross };
       });
       return {
@@ -1377,9 +1383,13 @@ describe("useHistoryNavigation", () => {
       const OTHER = "system S {\n  service B {}\n}\n";
 
       /** On `/other.krs`, with an entry of `/index.krs` to go Back to. */
-      async function backToIndexKrs(hash: string, withSeed: boolean) {
+      async function backToIndexKrs(
+        hash: string,
+        withSeed: boolean,
+        afterNav?: (state: typeof initialState, dispatch: (a: AppAction) => void) => void,
+      ) {
         history.replaceState(null, "", "#krs-system-root?file=%2Findex.krs");
-        const hook = renderOnIndexKrs(withSeed);
+        const hook = renderOnIndexKrs(withSeed, { afterNav });
         await hook.compileNow();
         await act(async () => {
           hook.result.current.dispatch({ type: "SELECT_FILE", path: "/other.krs", content: OTHER });
@@ -1428,6 +1438,50 @@ describe("useHistoryNavigation", () => {
           }
         },
       );
+
+      // The file is in and its index is not: the entry already names the
+      // drill, so a Forward now leaves it to come back to.
+      it("writes nothing over the entry while the file's index compiles", async () => {
+        const hash = "#krs-system-A?file=%2Findex.krs";
+        const { result, open, compileNow, pushState } = await backToIndexKrs(hash, false);
+        const replaceState = vi.spyOn(history, "replaceState");
+        await open("/index.krs");
+        expect(result.current.state.currentFilePath).toBe("/index.krs");
+        expect(location.hash).toBe(hash);
+        await compileNow();
+        expect(result.current.state.viewPath).toEqual(["A"]);
+        expect(replaceState).not.toHaveBeenCalled();
+        expect(pushState).not.toHaveBeenCalled();
+        replaceState.mockRestore();
+        pushState.mockRestore();
+      });
+
+      // A switch of the tab in the commit the drill is dispatched in takes the
+      // path: that commit is still the move's, and the next one is the visitor's.
+      it("ends the move when a later dispatch of its commit takes the drill", async () => {
+        let armed = false;
+        const { result, open, compileNow, pushState } = await backToIndexKrs(
+          "#krs-system-A?file=%2Findex.krs",
+          false,
+          (_state, dispatch) => {
+            if (!armed) return;
+            armed = false;
+            dispatch({ type: "SET_ACTIVE_VIEW", activeView: "org" });
+          },
+        );
+        await open("/index.krs");
+        armed = true;
+        await compileNow();
+        expect(result.current.state.activeView).toBe("org");
+        expect(location.hash).toBe("#krs-org-root?file=%2Findex.krs");
+        expect(pushState).not.toHaveBeenCalled();
+
+        await act(async () => {
+          result.current.dispatch({ type: "SELECT_FILE", path: "/c.krs", content: KRS });
+        });
+        expect(pushState).toHaveBeenCalledTimes(1);
+        pushState.mockRestore();
+      });
 
       it("stays on the open file when the entry's file does not open", async () => {
         const { result, open, pushState } = await backToIndexKrs(
