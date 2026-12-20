@@ -72,6 +72,13 @@ jobs:
       - name: No Design Doc citations outside docs/
         run: pnpm run lint:design-doc-refs
 
+      # Every REVIEW.md rule cites an active TPL that a guard does not fully
+      # hold, and its backticked names still exist (Issue #4160). Runs here for
+      # the code rename that breaks a name, and in `ci-skip.yml` for the
+      # REVIEW.md or TPL edit this workflow's `paths-ignore` skips (TPL-1480).
+      - name: REVIEW.md rules cite live TPLs and names
+        run: pnpm run lint:review-md-refs
+
       # Every app command (`useCommand` id / keybinding) must be driven by some
       # packages/e2e/tests spec (Issue #3042, TPL-3039). It reads only app
       # source and specs, which docs-only PRs (`ci-skip.yml`) cannot change.
