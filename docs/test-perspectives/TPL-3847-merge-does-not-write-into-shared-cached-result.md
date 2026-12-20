@@ -53,13 +53,14 @@ scope:
 - コピーには元のブロックと、どの宣言の本体を持つかを記録し、再到達の判定をインスタンスの一致ではなく「同じ宣言か」（`BlockOwnership.compare`）で行う
 - 合わせられない部分は、その場所で報告する。`NodeArrival`（`packages/core/src/fs/node-arrival.ts`）は、子を 1 つずつ同じ規則で置き、衝突した子だけを残して報告し、兄弟は合流させる。全部か無しかにすると、残るノードが import の順序で変わる（[[TPL-4048]]、#3846）
 - **書き込む経路は全部まとめて切り替える。** 一部の種別だけ共有に直接書いたまま残すと、コピーした後で元のほうが増えるので、「コピーは元を全部含む」という `BlockOwnership.includes` の前提が崩れ、増えた分が黙って消える（#3848 のレビュー）
-- `deploy` と `organization` の再オープンは、コピーを作らず共有のまま書き込んでいる（#3847 に残っている）
+- `deploy` と `organization` の再オープンも同じ規則に従う。`DeployOrgMerge`（`packages/core/src/fs/deploy-org-merge.ts`）が、自分のマージが作ったブロックでなければ、ブロックと `nodes` / `teams`（`organization` は `properties` も）をコピーしてリストに差し替えてから書き込む。ユニットとチームはコピーしないので、2 つのファイルのコピーが合流しても、インスタンスの一致で重複せずに揃う
 
 ## 関連テスト
 
 - `packages/core/src/fs/import-resolver.test.ts` の "reopening an imported system writes into this file's own copy (#3847)"：system に書き込む経路（named / whole-file の再オープン、子の named import、path import、service の補完）と、path import が通る `service` / `domain` / トップレベルの service で漏れないこと、infra block が 3 つの経路で漏れないこと、2 つのファイルのコピーが両方の import 順で 1 つに揃うこと、別の宣言は子孫の階層の衝突も含めて重複のままであることを固定する
 - 同ファイルの "a part added to a completed service stays out of its definition (TPL-3847)"：補完した `service` に path import が足した子が、定義に漏れないこと
 - 同ファイルの "leaves another importer's view of a named-imported system's infra block alone" と "leaves a stub another file's merge made alone when this file reopens it"：named import した system の infra block と、別のファイルが作ったスタブ
+- 同ファイルの "reopening an imported deploy or organization writes into this file's own copy (#3847)"：`deploy` と `organization` の whole-file / named の再オープンが、ほかの import 元に漏れないこと、2 つのファイルのコピーが両方の import 順で 1 つに揃うこと、別の宣言は重複のままであることを固定する
 - `packages/core/src/fs/import-arrival.test.ts`：import の組み合わせと無作為に作ったモデルの全部で、import されたファイルの解決結果が、そのファイルを単独で解決した結果と同じままであること
 
 ## 派生元 spec
