@@ -2,14 +2,19 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { statusOf } from "@kompiro/tpl-tools";
 import {
+  CHECKLIST_HEADING,
   check,
+  checklistItems,
   identifiers,
   type Input,
   parseRules,
   parseTpl,
   readReviewFiles,
+  readTpls,
   type Tpl,
+  TPL_DIR,
 } from "./review-md-refs.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
@@ -31,12 +36,18 @@ const TPLS = new Map(
   ].map((t) => [t.id, t]),
 );
 
-function input(text: string, known: string[] = [], paths: string[] = []): Input {
+function input(
+  text: string,
+  known: string[] = [],
+  paths: string[] = [],
+  externalNames: Record<string, string> = {},
+): Input {
   return {
     reviewFiles: [{ path: "packages/x/REVIEW.md", text }],
     tpls: TPLS,
     identifierExists: (name) => known.includes(name),
     pathExists: (path) => paths.includes(path),
+    externalNames,
   };
 }
 
@@ -71,6 +82,66 @@ describe("parseTpl", () => {
       status: "active",
       items: [{ guarded: true }, { guarded: false }, { guarded: false }],
     });
+  });
+});
+
+describe("checklistItems", () => {
+  it("reads a marker on a continuation line, and an item without a box", () => {
+    const text = [
+      "## チェックリスト",
+      "",
+      "- [ ] a long item that wraps",
+      "  onto a second line [guard: `a.test.ts`]",
+      "- [ ] wraps lazily",
+      "without indent [guard: `b.test.ts`]",
+      "- an item without a box",
+      "- [ ] names `[guard: x]` only inside a code span",
+      "",
+      "A paragraph after a blank line ends the item [guard: `c.test.ts`]",
+      "",
+      "```md",
+      "- [ ] inside a fence",
+      "```",
+      "",
+      "### 次の節",
+      "",
+      "- [ ] after the checklist",
+    ].join("\n");
+    expect(checklistItems(text)).toEqual([
+      { guarded: true },
+      { guarded: true },
+      { guarded: false },
+      { guarded: false },
+    ]);
+  });
+
+  // ci-skip.yml cannot install tpl-tools, so the script carries its own reader.
+  // It has to agree with tpl-tools, which `tpl validate` and the TPL status use,
+  // on every TPL: a disagreement either fails a rule whose TPL a reviewer still
+  // needs, or passes one CI already holds.
+  it("agrees with tpl-tools on every TPL in the repository", () => {
+    const tpls = [...readTpls(REPO_ROOT).values()];
+    expect(tpls.length).toBeGreaterThan(100);
+    const ours = tpls.map((t) => ({
+      id: t.id,
+      items: t.items.length,
+      guarded: t.items.filter((item) => item.guarded).length,
+    }));
+    const theirs = tpls.map((t) => {
+      const status = statusOf(readFileSync(join(REPO_ROOT, t.path), "utf8"), CHECKLIST_HEADING);
+      return {
+        id: t.id,
+        items: status.guarded + status.unguarded + status.judgment,
+        guarded: status.guarded,
+      };
+    });
+    expect(ours).toEqual(theirs);
+    // The heading the script reads is the one tpl-tools is configured with.
+    const config = JSON.parse(readFileSync(join(REPO_ROOT, "tpl.config.json"), "utf8")) as {
+      checklistHeading: string;
+    };
+    expect(config.checklistHeading).toBe(CHECKLIST_HEADING);
+    expect(TPL_DIR).toBe("docs/test-perspectives");
   });
 });
 
@@ -137,11 +208,26 @@ describe("check", () => {
     );
   });
 
-  it("fails a backticked name that is neither in the repository nor a path", () => {
+  it("fails a backticked name that is neither in code nor a path", () => {
     const text = doc("- When `gone` or `present` or `src/a.ts` or `REVIEW.md` changes. (TPL-1)");
     expect(check(input(text, ["present"], ["packages/x/src/a.ts", "REVIEW.md"]))).toEqual([
-      "packages/x/REVIEW.md:5: `gone` no longer occurs in the repository outside docs/adr",
+      "packages/x/REVIEW.md:5: `gone` is not a file and occurs in no code or config; rename it in the rule, or add it to EXTERNAL_NAMES if it is a platform API",
     ]);
+  });
+
+  it("reads a member path segment by segment, but not a file name", () => {
+    const text = doc("- When `KrsFile.systems`, `Gone.member` or `gone.ts` changes. (TPL-1)");
+    const problems = check(input(text, ["KrsFile", "systems", "gone", "member"]));
+    expect(problems).toHaveLength(2);
+    expect(problems[0]).toMatch(/^packages\/x\/REVIEW\.md:5: `Gone\.member` is not a file/);
+    expect(problems[1]).toMatch(/^packages\/x\/REVIEW\.md:5: `gone\.ts` is not a file/);
+  });
+
+  it("accepts a listed platform API, and fails an entry no REVIEW.md names", () => {
+    const text = doc("- When `waitForURL` is skipped. (TPL-1)");
+    expect(check(input(text, [], [], { waitForURL: "Playwright", cloneElement: "React" }))).toEqual(
+      ["EXTERNAL_NAMES lists `cloneElement`, which no REVIEW.md names; remove the entry"],
+    );
   });
 
   it("fails a REVIEW.md with no rule, and no REVIEW.md at all, rather than passing on nothing", () => {

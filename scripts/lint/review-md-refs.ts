@@ -17,7 +17,9 @@ import { dirname, join as joinPosix, normalize } from "node:path/posix";
 //   perspective and the rule asks a reviewer to re-check what a test already
 //   checks (the root `REVIEW.md` tells reviewers not to);
 // - code a rule names in backticks is renamed or removed, so the rule sends the
-//   reviewer looking for something that is gone.
+//   reviewer looking for something that is gone. Names are searched for in code
+//   and config only: Markdown and `docs/` (the TPL the rule came from, ADR
+//   bodies) keep a name after the code drops it, and would hide the rename.
 //
 // It also fails a rule (a top-level bullet outside the preamble sections) that
 // cites no TPL, and a `REVIEW.md` in which it finds no rule at all, so a change
@@ -30,15 +32,25 @@ import { dirname, join as joinPosix, normalize } from "node:path/posix";
 // no `pnpm install`, so this file is erasable TypeScript run by plain `node`.
 
 export const TPL_DIR = "docs/test-perspectives";
-/** The checklist heading, as `tpl.config.json` `checklistHeading` sets it. */
-export const CHECKLIST_HEADING = "## チェックリスト";
+/** The checklist heading's text, as `tpl.config.json` `checklistHeading` sets it. */
+export const CHECKLIST_HEADING = "チェックリスト";
 /** Sections whose bullets tell a reviewer how to report, not what to check. */
 export const PREAMBLE_SECTIONS = ["Severity", "Do not report"];
 /**
- * Paths not searched for a backticked name: ADR bodies keep names as they were
- * on their date (ADR-2687), and a `REVIEW.md` would find its own mention.
+ * Paths not searched for a backticked name: prose keeps a name after the code
+ * drops it (a TPL, an ADR body, a guide), and a `REVIEW.md` finds its own mention.
  */
-export const IDENTIFIER_SEARCH_EXCLUDES = [":(exclude)docs/adr", ":(exclude,glob)**/REVIEW.md"];
+export const IDENTIFIER_SEARCH_EXCLUDES = [":(exclude)docs", ":(exclude,glob)**/*.md"];
+/**
+ * Names a rule may give that are not in this repository's code: APIs of the
+ * platforms karasu builds on. Each entry must still be named by some `REVIEW.md`.
+ */
+export const EXTERNAL_NAMES: Record<string, string> = {
+  cloneElement: "React's API, named by a rule about Radix `asChild` children",
+  waitForURL: "Playwright's API, named by a rule about waiting for a reached state",
+};
+/** File extensions: a dotted name ending in one is a file name, not `Type.member`. */
+const FILE_EXTENSION = /\.(?:[cm]?[jt]sx?|json|md|ya?ml|krs|style|css|html|sh)$/;
 
 export interface Tpl {
   id: string;
@@ -62,10 +74,12 @@ export interface Rule {
 export interface Input {
   reviewFiles: readonly ReviewFile[];
   tpls: ReadonlyMap<string, Tpl>;
-  /** Whether a backticked name still occurs in the repository. */
+  /** Whether a backticked name occurs in a tracked file outside IDENTIFIER_SEARCH_EXCLUDES. */
   identifierExists: (name: string) => boolean;
-  /** Whether a repository-relative path exists. */
+  /** Whether a path names a file or directory: exactly, or as the tail of a tracked path. */
   pathExists: (path: string) => boolean;
+  /** Platform API names a rule may give (EXTERNAL_NAMES). */
+  externalNames: Readonly<Record<string, string>>;
 }
 
 const TPL_REF = /\bTPL-(\d+)\b/g;
@@ -73,6 +87,69 @@ const TPL_REF = /\bTPL-(\d+)\b/g;
 const IDENTIFIER_SPAN = /`([A-Za-z_][\w.\-/]*)(\(\))?`/g;
 /** Short or generic words that occur everywhere, so finding them proves nothing. */
 const IDENTIFIER_SKIP = new Set(["true", "false", "code", "else", "default"]);
+
+const ITEM_START = /^(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+const HEADING = /^ {0,3}#{1,6}(?:[ \t]+(.*?))?[ \t]*#*[ \t]*$/;
+
+/**
+ * Whether each checklist item carries a `[guard: …]` marker, read the way
+ * `@kompiro/tpl-tools` `extractChecklist` reads it (the parser `tpl validate`
+ * uses): an item is a list item at column 0 under the checklist heading, with or
+ * without a `[ ]` box, and runs on over the lines that follow it until a blank
+ * line followed by an unindented one; the marker may sit on any of its lines,
+ * outside code spans. This copy exists because `ci-skip.yml` runs without
+ * `pnpm install`; `review-md-refs.test.ts` compares it with tpl-tools over every
+ * TPL in the repository.
+ */
+export function checklistItems(markdown: string): { guarded: boolean }[] {
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  let i = 0;
+  if (lines[0]?.trim() === "---") {
+    const close = lines.findIndex((line, k) => k > 0 && /^---\s*$/.test(line));
+    i = close === -1 ? lines.length : close + 1;
+  }
+  const items: string[][] = [];
+  let current: string[] | undefined;
+  let inChecklist = false;
+  let fence: string | undefined;
+  let afterBlank = false;
+  for (; i < lines.length; i++) {
+    const line = lines[i];
+    const opener = FENCE.exec(line.replace(ITEM_START, ""));
+    if (fence !== undefined) {
+      if (opener && opener[1][0] === fence[0] && opener[1].length >= fence.length)
+        fence = undefined;
+      continue;
+    }
+    if (opener) {
+      fence = opener[1];
+      if (inChecklist && ITEM_START.test(line)) items.push((current = [line]));
+      continue;
+    }
+    const heading = HEADING.exec(line);
+    if (heading) {
+      if (inChecklist) break;
+      inChecklist = (heading[1] ?? "").trim() === CHECKLIST_HEADING;
+      continue;
+    }
+    if (!inChecklist) continue;
+    if (ITEM_START.test(line)) {
+      items.push((current = [line]));
+      afterBlank = false;
+    } else if (line.trim() === "") {
+      afterBlank = true;
+    } else if (current && (!afterBlank || /^\s/.test(line))) {
+      current.push(line);
+      afterBlank = false;
+    } else {
+      current = undefined;
+    }
+  }
+  return items.map((item) => ({
+    guarded: /\[\s*guard\b/i.test(item.join("\n").replace(/`[^`\n]*`/g, "")),
+  }));
+}
 
 /** Parses one TPL file: frontmatter `id` and `status`, and its checklist items. */
 export function parseTpl(path: string, text: string): Tpl | undefined {
@@ -82,18 +159,7 @@ export function parseTpl(path: string, text: string): Tpl | undefined {
     new RegExp(`^${name}:\\s*"?([^"\\n]*)"?\\s*$`, "m").exec(front[1])?.[1].trim() ?? "";
   const id = field("id");
   if (id === "") return undefined;
-  const items: { guarded: boolean }[] = [];
-  let inChecklist = false;
-  for (const line of text.split("\n")) {
-    if (/^## /.test(line)) {
-      inChecklist = line.trim() === CHECKLIST_HEADING;
-      continue;
-    }
-    if (inChecklist && /^\s*- \[[ xX]\] /.test(line)) {
-      items.push({ guarded: /\[guard: [^\]]*\]\s*$/.test(line) });
-    }
-  }
-  return { id, path, status: field("status"), items };
+  return { id, path, status: field("status"), items: checklistItems(text) };
 }
 
 /**
@@ -140,6 +206,7 @@ export function identifiers(markdown: string): string[] {
 
 export function check(input: Input): string[] {
   const problems: string[] = [];
+  const named = new Set<string>();
   if (input.reviewFiles.length === 0)
     problems.push("no REVIEW.md found; the check would pass on nothing");
 
@@ -182,18 +249,39 @@ export function check(input: Input): string[] {
     });
 
     for (const name of identifiers(file.text)) {
-      // A name that is a path, from the root or from this file's directory
-      // (`src/path-arg.ts` in packages/cli/REVIEW.md), is checked as one.
-      const asPath = [normalize(name), normalize(joinPosix(dirname(file.path), name))];
-      if (!asPath.some((path) => input.pathExists(path)) && !input.identifierExists(name)) {
+      named.add(name);
+      if (!nameExists(input, file.path, name)) {
         const line = lines.findIndex((text) => text.includes(`\`${name}`)) + 1;
         problems.push(
-          `${file.path}:${line}: \`${name}\` no longer occurs in the repository outside docs/adr`,
+          `${file.path}:${line}: \`${name}\` is not a file and occurs in no code or config; rename it in the rule, or add it to EXTERNAL_NAMES if it is a platform API`,
         );
       }
     }
   }
+  for (const name of Object.keys(input.externalNames)) {
+    if (!named.has(name)) {
+      problems.push(`EXTERNAL_NAMES lists \`${name}\`, which no REVIEW.md names; remove the entry`);
+    }
+  }
   return problems;
+}
+
+/**
+ * Whether a backticked name still names something: a platform API listed in
+ * EXTERNAL_NAMES, a path (from the root, from the REVIEW.md's directory, or as
+ * the tail of a tracked path, so `parser/node-path.ts` finds
+ * `packages/core/src/parser/node-path.ts`), text in code or config, or a member
+ * path (`KrsFile.systems`) whose every segment is.
+ */
+function nameExists(input: Input, from: string, name: string): boolean {
+  if (Object.hasOwn(input.externalNames, name)) return true;
+  const asPath = [normalize(name), normalize(joinPosix(dirname(from), name))];
+  if (asPath.some((path) => input.pathExists(path))) return true;
+  if (input.identifierExists(name)) return true;
+  if (!/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/.test(name) || FILE_EXTENSION.test(name)) {
+    return false;
+  }
+  return name.split(".").every((segment) => input.identifierExists(segment));
 }
 
 /** Every `REVIEW.md` in the repository, tracked or not yet added (but not ignored). */
@@ -225,13 +313,8 @@ export function readTpls(root: string): Map<string, Tpl> {
  * seconds for the ~150 names the rules hold.
  */
 export function identifierExistsIn(root: string): (name: string) => boolean {
-  const listed = execFileSync("git", ["ls-files", "-z", "--", ".", ...IDENTIFIER_SEARCH_EXCLUDES], {
-    cwd: root,
-    encoding: "utf8",
-  });
   const texts: string[] = [];
-  for (const path of listed.split("\0")) {
-    if (path === "") continue;
+  for (const path of trackedPaths(root, IDENTIFIER_SEARCH_EXCLUDES)) {
     let bytes: Buffer;
     try {
       bytes = readFileSync(join(root, path));
@@ -245,13 +328,30 @@ export function identifierExistsIn(root: string): (name: string) => boolean {
   return (name) => corpus.includes(name);
 }
 
+/** Whether a path exists from the root, or is the tail of a tracked path. */
+export function pathExistsIn(root: string): (path: string) => boolean {
+  const tracked = trackedPaths(root, []);
+  return (path) =>
+    existsSync(join(root, path)) ||
+    tracked.some((file) => file.endsWith(`/${path}`) || file.includes(`/${path}/`));
+}
+
+function trackedPaths(root: string, excludes: readonly string[]): string[] {
+  const listed = execFileSync("git", ["ls-files", "-z", "--", ".", ...excludes], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  return listed.split("\0").filter((path) => path !== "");
+}
+
 function main(): void {
   const root = process.cwd();
   const input: Input = {
     reviewFiles: readReviewFiles(root),
     tpls: readTpls(root),
     identifierExists: identifierExistsIn(root),
-    pathExists: (path) => existsSync(join(root, path)),
+    pathExists: pathExistsIn(root),
+    externalNames: EXTERNAL_NAMES,
   };
   const problems = check(input);
   if (problems.length > 0) {
