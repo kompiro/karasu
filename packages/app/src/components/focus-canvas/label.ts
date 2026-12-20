@@ -12,25 +12,31 @@ import { estimateTextWidth } from "@karasu-tools/core";
 export const LABEL_WIDTH = 300;
 export const LABEL_FONT = 12;
 /**
- * A label character's width: 0.6 em Latin, 1 em CJK, 1.25 em for a character
- * outside the BMP (an emoji). Core's 0.48 / 0.72 em ran short of the drawn text,
- * so a full line reached under the next card (#4087). These cover prose in
- * Chromium's sans-serif. They are an estimate, not a bound: a long run of
- * digits or of wide capitals (M, W) still draws wider.
+ * A label character's width: 0.6 em Latin, 1 em CJK, 1.25 em for an emoji or a
+ * symbol (outside the BMP, or arrows to dingbats, U+2190–U+2BFF). Core's 0.48 /
+ * 0.9 em ran short of the drawn text, so a full line reached under the next card
+ * (#4087). These cover prose in Chromium's sans-serif. They are an estimate, not
+ * a bound: a long run of digits, of wide capitals (M, W) or of dashes draws wider.
  */
 const LABEL_LATIN_WIDTH = LABEL_FONT * 0.6;
 const LABEL_CJK_WIDTH = LABEL_FONT;
-const LABEL_ASTRAL_EXTRA = LABEL_FONT * 0.25;
+const LABEL_SYMBOL_WIDTH = LABEL_FONT * 1.25;
+
+const isSymbol = (code: number) => code > 0xffff || (code >= 0x2190 && code <= 0x2bff);
 
 /**
- * `estimateTextWidth` takes a Latin character as 0.8 × its `charWidth`, and an
- * emoji as a CJK character (its first UTF-16 unit is above U+2E80).
+ * A symbol at its own width; the rest by `estimateTextWidth`, which takes a Latin
+ * character as 0.8 × its `charWidth` and a CJK one as `cjkWidth`.
  */
 export function labelTextWidth(text: string): number {
-  let astral = 0;
-  for (const ch of text) if (ch.codePointAt(0)! > 0xffff) astral++;
+  let symbols = 0;
+  let rest = "";
+  for (const ch of text) {
+    if (isSymbol(ch.codePointAt(0)!)) symbols++;
+    else rest += ch;
+  }
   return (
-    estimateTextWidth(text, LABEL_LATIN_WIDTH / 0.8, LABEL_CJK_WIDTH) + astral * LABEL_ASTRAL_EXTRA
+    symbols * LABEL_SYMBOL_WIDTH + estimateTextWidth(rest, LABEL_LATIN_WIDTH / 0.8, LABEL_CJK_WIDTH)
   );
 }
 

@@ -41,6 +41,11 @@ describe("wrapLabel", () => {
     expect(lines.map((l) => Array.from(l).length)).toEqual([20, 10]);
   });
 
+  it("gives a symbol in the BMP 1.25 em too", () => {
+    const lines = wrapLabel("✅".repeat(30));
+    expect(lines.map((l) => Array.from(l).length)).toEqual([20, 10]);
+  });
+
   it("returns nothing for an empty label", () => {
     expect(wrapLabel("")).toEqual([]);
   });

@@ -47,9 +47,9 @@ karasu の描画は、ブラウザに測らせずに文字幅を見積もって�
 
 ## 既知の対処パターン
 
-- **見積もりを、ふつうの文の描かれる幅より短くならない値にする**（#4087）。focus canvas のラベルは、Latin 文字を 0.6 em、CJK 文字を 1 em、BMP の外の文字（絵文字）を 1.25 em と数える（`packages/app/src/components/focus-canvas/label.ts`）。core の `estimateTextWidth` に、CJK 文字の幅を渡す省略可能な引数を足した。dense fixture の英語のラベルで、描かれた幅は見積もりの 0.93 倍以下、日本語は 1.0 倍（Chromium の sans-serif）。上限ではないので、長い数字の並びや M・W の並びは見積もりより広く描かれる
+- **見積もりを、ふつうの文の描かれる幅より短くならない値にする**（#4087）。focus canvas のラベルは、Latin 文字を 0.6 em、CJK 文字を 1 em、絵文字と記号（BMP の外の文字と、U+2190〜U+2BFF の矢印・記号・dingbats）を 1.25 em と数える（`packages/app/src/components/focus-canvas/label.ts`）。core の `estimateTextWidth` に、CJK 文字の幅を渡す省略可能な引数を足した。dense fixture の英語のラベルで、描かれた幅は見積もりの 0.93 倍以下、日本語は 1.0 倍（Chromium の sans-serif）。上限ではないので、長い数字の並び、M・W の並び、ダッシュの並びは見積もりより広く描かれる
 
 ## 関連テスト
 
 - `packages/e2e/tests/at-4087-focus-label-fits-zone.spec.ts` › `AT-4087 a long label on the focus canvas stays inside the label zone`: 日本語と英語の長いラベルの各行が、描かれた幅で 300 px 以下で、どのカードとも重ならない。修正前のツリーでは日本語の行が 306 px になって落ちる
-- `packages/app/src/components/focus-canvas/label.test.ts` › `wrapLabel`: CJK 文字は 1 行に 25 文字、Latin 文字は 41 文字、絵文字は 20 文字
+- `packages/app/src/components/focus-canvas/label.test.ts` › `wrapLabel`: CJK 文字は 1 行に 25 文字、Latin 文字は 41 文字、絵文字と記号は 20 文字
