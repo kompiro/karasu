@@ -15,13 +15,21 @@ type: product
 
 ### AC-1: カードからのドラッグは図を動かし、何も選択しない
 
-- [x] AT-A: `system Shop { service A  service B  A -> B }` を開き、カード `A` を押してドラッグすると、図が動き、`getSelection().toString()` は空である
+- [x] AT-A: 次のモデルを開き、カード `A` を押してドラッグすると、図が動き、`getSelection().toString()` は空である
+
+  ```krs
+  system Shop {
+    service A { label "Alpha" }
+    service B { label "Beta" }
+    A -> B "calls"
+  }
+  ```
 
   > ✅ Automated — `packages/e2e/tests/at-4060-pan-selects-nothing.spec.ts` › `AT-4060 a pan selects nothing` › `a drag from a card pans the diagram and selects no text (AT-A)`
 
 ### AC-2: 図の外の文字は選択できる
 
-- [x] AT-B: カードをクリックして開いた詳細パネルの名前と、Relations のキャンバスのラベルは、選択できる
+- [x] AT-B: 同じモデルで、カード `A` をクリックして開いた詳細パネルの名前（`Alpha`）と、Relations のキャンバスのラベル（`calls`）は、選択できる
 
   > ✅ Automated — `packages/e2e/tests/at-4060-pan-selects-nothing.spec.ts` › `AT-4060 a pan selects nothing` › `the detail panel's and the focus canvas's text stays selectable (AT-B)`
 

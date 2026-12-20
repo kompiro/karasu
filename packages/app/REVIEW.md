@@ -57,7 +57,7 @@ Adds to the root `REVIEW.md`. Only rules a program cannot decide. Rules end with
   diagnostics shown and a distinct React key. _(Important)_ (TPL-2800)
 - When a diff adds a surface that pans by drag, or puts a panel inside one, check that text
   selection is turned off for the dragged drawing only, and that text meant to be read and copied
-  (detail panels, focus canvas labels) stays selectable. (TPL-4060)
+  (detail panels, focus canvas labels) stays selectable. _(Important)_ (TPL-4060)
 - When a diff publishes a measured size (CSS custom property, context, prop) or positions a
   surface from one, check that it publishes the offset the consumer needs under a name that says
   so (`--x-bottom`, not `--x-h`), never both height and offset for one quantity. _(Important)_
