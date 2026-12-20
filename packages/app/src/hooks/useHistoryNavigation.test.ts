@@ -1381,6 +1381,8 @@ describe("useHistoryNavigation", () => {
     // wait for it and its index, and nothing is pushed on the way.
     describe("Back or Forward to an entry in another file (#4155)", () => {
       const OTHER = "system S {\n  service B {}\n}\n";
+      // A failed assertion must not leave a spy on `history` for the next test.
+      afterEach(() => vi.restoreAllMocks());
 
       /** On `/other.krs`, with an entry of `/index.krs` to go Back to. */
       async function backToIndexKrs(
@@ -1445,6 +1447,8 @@ describe("useHistoryNavigation", () => {
         const hash = "#krs-system-A?file=%2Findex.krs";
         const { result, open, compileNow, pushState } = await backToIndexKrs(hash, false);
         const replaceState = vi.spyOn(history, "replaceState");
+        // A compile of the file still open does not end the wait.
+        await compileNow();
         await open("/index.krs");
         expect(result.current.state.currentFilePath).toBe("/index.krs");
         expect(location.hash).toBe(hash);
@@ -1480,6 +1484,33 @@ describe("useHistoryNavigation", () => {
           result.current.dispatch({ type: "SELECT_FILE", path: "/c.krs", content: KRS });
         });
         expect(pushState).toHaveBeenCalledTimes(1);
+        pushState.mockRestore();
+      });
+
+      // `SELECT_FILE` leaves the same `[]` each time, so the drill's commit
+      // cannot be told by the path alone: the file switch ends the move, and
+      // is the visitor's entry.
+      it("pushes a file the visitor opens in the commit the drill lands in", async () => {
+        let armed = false;
+        const { result, open, compileNow, pushState } = await backToIndexKrs(
+          "#krs-system-A?file=%2Findex.krs",
+          false,
+          (_state, dispatch) => {
+            if (!armed) return;
+            armed = false;
+            dispatch({ type: "SELECT_FILE", path: "/c.krs", content: KRS });
+          },
+        );
+        await open("/index.krs");
+        armed = true;
+        await compileNow();
+        expect(result.current.state.currentFilePath).toBe("/c.krs");
+        expect(pushState.mock.calls.map((call) => call[2])).toEqual([
+          "#krs-system-root?file=%2Fc.krs",
+        ]);
+
+        await act(async () => result.current.nav.navigateActiveView("org"));
+        expect(pushState).toHaveBeenCalledTimes(2);
         pushState.mockRestore();
       });
 

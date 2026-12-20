@@ -152,8 +152,8 @@ export function useHistoryNavigation({
     across?: { from: string | null; highlightNodeId: string | null };
   } | null>(null);
   // Set while that move's drill is dispatched and not yet committed, to the
-  // viewPath of the commit it was dispatched in: the next one is its commit.
-  const movedFromRef = useRef<string[] | null>(null);
+  // commit it was dispatched in: the next one, or a file switch, ends it.
+  const movedFromRef = useRef<{ path: string[]; file: string | null } | null>(null);
   const viewPathRef = useLatestRef(viewPath);
   // What effect ③ would write for the state now, for a move whose file did
   // not open to put back in place of the entry it named (#4155).
@@ -377,7 +377,7 @@ export function useHistoryNavigation({
       });
     }
     // A new array even for the root, so effect ③ sees the commit it lands in.
-    movedFromRef.current = viewPathRef.current;
+    movedFromRef.current = { path: viewPathRef.current, file: currentFilePath };
     dispatch({ type: "SET_VIEW_PATH", path: found ? [...found] : [] });
   }, [nodePathIndex, orgPathIndex, pathIndexState, currentFilePath, dispatch, viewPathRef]);
 
@@ -401,7 +401,9 @@ export function useHistoryNavigation({
     // The entry a hash move made already names where it goes (#4145, #4155):
     // nothing is written over it until its drill commits in its file, and the
     // write for that commit replaces it, even if a later dispatch took the path.
-    const moveLanded = movedFromRef.current !== null && viewPath !== movedFromRef.current;
+    // `SELECT_FILE` leaves one shared `[]`, so a file switch ends it as well.
+    const moved = movedFromRef.current;
+    const moveLanded = !!moved && (viewPath !== moved.path || currentFilePath !== moved.file);
     if (moveLanded) movedFromRef.current = null;
     const moving = pendingMoveRef.current !== null || movedFromRef.current !== null;
     if (isProgrammaticNavRef.current) return;
@@ -436,7 +438,8 @@ export function useHistoryNavigation({
     });
     if (location.hash !== newHash && !moving) {
       const isInitialLoad = prev === null && currentFilePath !== null;
-      if (isInitialLoad || restoringDeepLinkRef.current || moveLanded) {
+      const landedInFile = moveLanded && currentFilePath === moved?.file;
+      if (isInitialLoad || restoringDeepLinkRef.current || landedInFile) {
         history.replaceState(null, "", newHash);
       } else {
         history.pushState(null, "", newHash);
