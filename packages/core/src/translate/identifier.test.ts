@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { Parser } from "../parser/parser.js";
 import {
   canonicalId,
   canonicalReference,
@@ -136,29 +137,71 @@ describe("ids that parsed before #3790 do not change", () => {
 });
 
 describe("canonicalReference", () => {
+  // Already a reference: kept (exact), including a lower-case or `_` id and a
+  // quoted id, which resolved before #3790 and must still. Whitespace between
+  // the tokens is dropped; the path names the same node.
   it.each([
-    // Already a reference: kept exactly, including a lower-case or `_` id
-    // and a quoted id, which resolved before #3790 and must still.
     ["OrderService", "OrderService"],
     ["order_service", "order_service"],
     ["Shop.Api", "Shop.Api"],
     [" Shop.Api ", "Shop.Api"],
-    ["Shop . Api", "Shop . Api"],
+    ["Shop . Api", "Shop.Api"],
+    ["Shop\n.Api", "Shop.Api"],
     ['"order service"', '"order service"'],
     ['Shop."order service"', 'Shop."order service"'],
     ['"a.b"', '"a.b"'],
-    // Not a reference: canonicalized segment by segment.
+    ['"say \\"hi\\""', '"say \\"hi\\""'],
+  ])("%j is a reference: %j", (raw, expected) => {
+    expect(canonicalReference(raw)).toEqual({ ref: expected, exact: true });
+  });
+
+  // Not a reference: canonicalized segment by segment. The lexer skips a
+  // comment or a character it does not know and reads an unclosed string to
+  // the end, so those are not kept as written.
+  it.each([
     ["Foo }", "Foo"],
     ["Shop.Order Api", "Shop.OrderApi"],
     ['Foo, "Bar"', "FooBar"],
+    ["Foo /* note", "FooNote"],
+    ["Foo // note", "FooNote"],
+    ['"Foo', "Foo"],
+    ['"Foo\\"', "Foo"],
+    ["Foo;", "Foo"],
+    ["#Foo", "Foo"],
+    ["Shop.service", "Shop.Service"],
     // A label cannot add a declaration: it comes out as one id.
     ["Foo\n}\nservice X {", "FooServiceX"],
-  ])("%j → %j", (raw, expected) => {
-    expect(canonicalReference(raw)).toBe(expected);
+  ])("%j is canonicalized to %j", (raw, expected) => {
+    expect(canonicalReference(raw)).toEqual({ ref: expected, exact: false });
   });
 
-  it.each(["}", "Shop.}", "Shop..Api"])("%j has a segment with nothing usable", (raw) => {
+  it.each(["}", "-", "Shop.}", "Shop..Api"])("%j has a segment with nothing usable", (raw) => {
     expect(canonicalReference(raw)).toBeUndefined();
+  });
+
+  // TPL-3480: every result, written where translate writes it, parses back
+  // to one realizes target and nothing else.
+  it.each([
+    "Shop.Api",
+    "Shop . Api",
+    '"order service"',
+    'Shop."order service"',
+    '"say \\"hi\\""',
+    "Foo }",
+    "Foo /* note",
+    "Foo // note",
+    '"Foo',
+    '"Foo\\"',
+    "Foo;",
+    "#Foo",
+    "Foo\n}\nservice X {",
+  ])("%j parses back as one realizes target", (raw) => {
+    const ref = canonicalReference(raw)?.ref;
+    const krs = `deploy "d" {\n  oci "u" {\n    realizes ${ref}\n  }\n  oci "v" {\n    realizes Next\n  }\n}\n`;
+    const result = Parser.parse(krs);
+    expect(result.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    const units = result.value.deploys[0].nodes;
+    expect(units.map((u) => u.properties.realizes?.length)).toEqual([1, 1]);
   });
 });
 

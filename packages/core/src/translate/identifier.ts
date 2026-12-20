@@ -1,6 +1,6 @@
 import { Lexer, codePointAt, isIdentPart, isIdentStart } from "../lexer/lexer.js";
 import { TokenType } from "../types/tokens.js";
-import { needsQuotes } from "../formatter/quote-id.js";
+import { needsQuotes, quotedIdLiteral } from "../formatter/quote-id.js";
 
 /**
  * The one place where a translator turns a name taken from its input (an
@@ -74,39 +74,66 @@ export function isKrsId(name: string): boolean {
 }
 
 /**
- * Whether the `.krs` lexer reads `raw` as one reference path and nothing
- * else: ids or quoted ids joined by `.` (`Shop.Api`, `"order service"`,
- * `Shop."order service"`), as `realizes` accepts them. The lexer decides, so
- * a quoted id that resolves today is recognized (TPL-3480).
+ * `raw` as a reference path when the `.krs` lexer reads it as exactly one:
+ * ids or closed quoted ids joined by `.` (`Shop.Api`, `"order service"`,
+ * `Shop."order service"`), as `realizes` accepts them, with nothing but
+ * whitespace between the tokens. The lexer skips comments and characters it
+ * does not know, and reads an unclosed string to the end, so each of those
+ * leaves a gap or an open string and is refused here (TPL-3480). The path is
+ * rebuilt from the tokens, so no comment or line break reaches the output.
  */
-function isReferencePath(raw: string): boolean {
+function referencePath(raw: string): string | undefined {
   let tokens;
   try {
     tokens = new Lexer(raw).tokenize();
   } catch {
-    return false;
+    return undefined;
   }
-  const isSegment = (type: TokenType | undefined) =>
-    type === TokenType.Identifier || type === TokenType.StringLiteral;
-  let i = 0;
-  if (!isSegment(tokens[i++]?.type)) return false;
-  while (tokens[i]?.type === TokenType.Dot) {
-    if (!isSegment(tokens[i + 1]?.type)) return false;
-    i += 2;
+  const onlySpace = (from: number, to: number) => /^\s*$/.test(raw.slice(from, to));
+  const parts: string[] = [];
+  let pos = 0;
+  let wantSegment = true;
+  for (const token of tokens) {
+    if (token.type === TokenType.EOF) break;
+    const end = token.end?.offset;
+    if (end === undefined || !onlySpace(pos, token.loc.offset)) return undefined;
+    if (!wantSegment) {
+      if (token.type !== TokenType.Dot) return undefined;
+    } else if (token.type === TokenType.Identifier && isKrsId(token.value)) {
+      parts.push(token.value);
+    } else if (
+      token.type === TokenType.StringLiteral &&
+      closesString(raw.slice(token.loc.offset, end))
+    ) {
+      parts.push(quotedIdLiteral(token.value));
+    } else {
+      return undefined;
+    }
+    wantSegment = !wantSegment;
+    pos = end;
   }
-  return tokens[i]?.type === TokenType.EOF && i === tokens.length - 1;
+  if (wantSegment || !onlySpace(pos, raw.length)) return undefined;
+  return parts.join(".");
+}
+
+/** Whether a string literal's source text ends with its own closing `"`, not an escaped one. */
+function closesString(text: string): boolean {
+  if (text.length < 2 || !text.endsWith('"')) return false;
+  const backslashes = /\\*$/.exec(text.slice(0, -1))?.[0].length ?? 0;
+  return backslashes % 2 === 0;
 }
 
 /**
  * A `realizes` target as a `.krs` reference. A target the lexer already reads
- * as a reference path is kept as written, quoted ids included, so a target
- * that names a node correctly is never changed. Otherwise each `.`-separated
- * segment is kept when it is an id and canonicalized when not (`Foo }` →
- * `Foo`, `Shop.Order Api` → `Shop.OrderApi`). Returns undefined when a
- * segment has nothing usable.
+ * as a reference path is kept (`exact`), quoted ids included, so a target that
+ * names a node correctly still names it. Otherwise each `.`-separated segment
+ * is kept when it is an id and canonicalized when not (`Foo }` → `Foo`,
+ * `Shop.Order Api` → `Shop.OrderApi`), and `exact` is false: the result may
+ * not name the node meant. Returns undefined when a segment has nothing usable.
  */
-export function canonicalReference(raw: string): string | undefined {
-  if (isReferencePath(raw.trim())) return raw.trim();
+export function canonicalReference(raw: string): { ref: string; exact: boolean } | undefined {
+  const path = referencePath(raw);
+  if (path !== undefined) return { ref: path, exact: true };
   const segments = raw.trim().split(".");
   const out: string[] = [];
   for (const segment of segments) {
@@ -115,7 +142,7 @@ export function canonicalReference(raw: string): string | undefined {
     if (id === undefined) return undefined;
     out.push(id);
   }
-  return out.join(".");
+  return { ref: out.join("."), exact: false };
 }
 
 /**

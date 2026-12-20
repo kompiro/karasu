@@ -79,7 +79,7 @@ export function resolveRealizes(
   // the user never wrote (`2fa-svc` → `_2faSvc`, `web-}` → `Web`).
   if (unitName.includes("-")) {
     const guess = canonicalReference(kebabToPascal(unitName));
-    if (guess !== undefined) return { resolved: true, services: [guess] };
+    if (guess !== undefined) return { resolved: true, services: [guess.ref] };
   }
 
   return { resolved: false };
@@ -100,12 +100,13 @@ function realizesTargets(
 ): string[] {
   const targets: string[] = [];
   for (const raw of services) {
-    const target = canonicalReference(raw);
-    if (target === undefined) {
+    const canonical = canonicalReference(raw);
+    if (canonical === undefined) {
       onWarning?.(`Ignored realizes target "${raw}" for "${unitName}": it is not a node id`);
       continue;
     }
-    if (target !== raw.trim()) {
+    const target = canonical.ref;
+    if (!canonical.exact) {
       onWarning?.(
         `realizes target "${raw}" for "${unitName}" is not a node id; emitted "${target}"`,
       );
