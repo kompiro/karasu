@@ -229,6 +229,13 @@ function reachableFrames(frames: FrameBorder[], box: Rect, maxShift: number): Ne
 interface LabelPlacementOptions {
   /** Max nudge steps to try on each side of the edge (candidates = 2·maxSteps + 1). */
   maxSteps?: number;
+  /**
+   * The lines of the ghost edges (#4135), which only a ghost label (`late`)
+   * avoids and measures itself against. A ghost label names a ghost line, so
+   * the other ghost lines are what it can be mistaken for; a real label never
+   * yields to a dimmed line (#2360), so they stay out of its search.
+   */
+  ghostLines?: EdgeLine[];
 }
 
 // Cap on nudge steps per side. The resolver stops at the first (smallest) clear
@@ -281,7 +288,7 @@ export function buildLabelInputs(
   edges: LayoutEdge[],
   nodes: Map<string, LayoutNode>,
   styleFor: (edge: LayoutEdge, index: number) => ResolvedEdgeStyle,
-): { inputs: LabelInput[]; nodeRects: Rect[]; edgeLines: EdgeLine[] } {
+): { inputs: LabelInput[]; nodeRects: Rect[]; edgeLines: EdgeLine[]; ghostLines: EdgeLine[] } {
   const nodeRects: Rect[] = [...nodes.values()].map((n) => ({
     x: n.x,
     y: n.y,
@@ -296,6 +303,9 @@ export function buildLabelInputs(
   // whatever the cyclic edge's own label is: "may leave off" must mean "would
   // have been unreadable", and an unlabelled cyclic line is just as opaque.
   const cyclicLines: EdgeLine[] = [];
+  // Every ghost line, labelled or not: a ghost label placed against them must not
+  // sit on another ghost's line, or read as that line's label (#4135).
+  const ghostLines: EdgeLine[] = [];
   edges.forEach((edge, index) => {
     const style = styleFor(edge, index);
     const points: Point[] = [edge.fromPoint, ...(edge.waypoints ?? []), edge.toPoint];
@@ -313,6 +323,7 @@ export function buildLabelInputs(
     if (edge.cyclic === true && edge.ghost !== true) {
       cyclicLines.push(edgeLine(index, points, style.strokeWidth));
     }
+    if (edge.ghost === true) ghostLines.push(edgeLine(index, points, style.strokeWidth));
     // Ghost/cyclic edges are peripheral (dimmed / back-arc styled). Most passes
     // skip them (ADR-968); a ghost band edge is routed (#3881) but stays dimmed,
     // so its label is treated as any ghost's here. They stay out of this pass,
@@ -348,7 +359,7 @@ export function buildLabelInputs(
     edgeLines.push(...cyclicLines);
     edgeLines.sort((a, b) => a.index - b.index);
   }
-  return { inputs, nodeRects, edgeLines };
+  return { inputs, nodeRects, edgeLines, ghostLines };
 }
 
 /**
@@ -876,6 +887,10 @@ export function resolveLabelPlacements(
     ]),
   );
   const lines = new LineIndex(edgeLines);
+  // A ghost label searches against the ghost lines too (#4135); a real one does not.
+  const ghostLines = options.ghostLines ?? [];
+  const withGhostLines = ghostLines.length > 0 ? [...edgeLines, ...ghostLines] : edgeLines;
+  const ghostLineIndex = ghostLines.length > 0 ? new LineIndex(withGhostLines) : lines;
 
   // Fixed (author-positioned) labels are immovable obstacles — commit them first
   // so eligible labels route around them, regardless of index order.
@@ -901,14 +916,22 @@ export function resolveLabelPlacements(
     const candidates = candidateOffsets(maxSteps);
     // The label's own line, which must not push it away (a label is meant to sit
     // on the line it names) and which it must stay nearest to (#2360).
-    const ownLine = edgeLines.find((line) => line.index === label.index);
+    const pool = label.late === true ? withGhostLines : edgeLines;
+    const index = label.late === true ? ghostLineIndex : lines;
+    const ownLine = pool.find((line) => line.index === label.index);
     // Only lines the bounded search can actually reach. Without this every one
     // of the ~169 candidates rescans every line in the diagram, which is
     // quadratic in edge count on a dense graph. See `searchReach`.
-    const reachable = reachableLines(edgeLines, label, maxSteps * step);
-    lines.restrictTo(reachable);
+    const reachable = reachableLines(pool, label, maxSteps * step);
+    index.restrictTo(reachable);
     const defaultBox = labelBox(label.anchor, label.width, label.fontSize);
-    const nearFrames = reachableFrames(frames, defaultBox, maxSteps * step);
+    // A ghost label may cross a border its own line crosses (#4135): its line
+    // leaves one system's frame for another's, and a label beside the line reads
+    // as that line's, where one pushed clear of both frames reads as no line's.
+    const nearFrames = reachableFrames(frames, defaultBox, maxSteps * step).filter(
+      (frame) =>
+        !(label.late === true && ownLine !== undefined && linesCross(ownLine, frame.border.line)),
+    );
 
     let bestAnchor = label.anchor;
     let bestBox = defaultBox;
@@ -927,7 +950,7 @@ export function resolveLabelPlacements(
         anchor,
         label,
         obstacles,
-        lines,
+        index,
         reachable,
         ownLine,
         nearFrames,
@@ -974,6 +997,26 @@ export function resolveLabelPlacements(
   }
 
   return overrides;
+}
+
+/** Whether any segment of `a` crosses any segment of `b`. */
+function linesCross(a: EdgeLine, b: EdgeLine): boolean {
+  if (!boundsIntersect(a.bounds, b.bounds)) return false;
+  for (let i = 0; i < a.points.length - 1; i++) {
+    for (let j = 0; j < b.points.length - 1; j++) {
+      if (segmentsCross(a.points[i], a.points[i + 1], b.points[j], b.points[j + 1])) return true;
+    }
+  }
+  return false;
+}
+
+function segmentsCross(p1: Point, p2: Point, q1: Point, q2: Point): boolean {
+  const d = (a: Point, b: Point, c: Point) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  const d1 = d(q1, q2, p1);
+  const d2 = d(q1, q2, p2);
+  const d3 = d(p1, p2, q1);
+  const d4 = d(p1, p2, q2);
+  return d1 * d2 < 0 && d3 * d4 < 0;
 }
 
 /**

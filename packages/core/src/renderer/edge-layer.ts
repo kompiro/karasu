@@ -33,11 +33,14 @@ function placeLabels(layoutResult: LayoutResult, styles: ResolvedStyles, palette
     inputs: labelInputs,
     nodeRects,
     edgeLines,
+    ghostLines,
   } = buildLabelInputs(layoutResult.edges, layoutResult.nodes, (edge) =>
     resolvedEdgeStyle(styles, edge),
   );
   const frameBorders = frameBordersOf(layoutResult, styles, palette);
-  const labelPlacements = resolveLabelPlacements(labelInputs, nodeRects, edgeLines, frameBorders);
+  const labelPlacements = resolveLabelPlacements(labelInputs, nodeRects, edgeLines, frameBorders, {
+    ghostLines,
+  });
   return { labelInputs, labelPlacements };
 }
 
