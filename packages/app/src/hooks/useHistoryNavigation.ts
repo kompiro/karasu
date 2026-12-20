@@ -141,13 +141,29 @@ export function useHistoryNavigation({
   // cold-boot restoration above, which waits on an empty index for as long as
   // it takes: this one is applied or dropped the moment the compile settles.
   const pendingMoveRef = useRef<{
-    nodeId: string;
+    nodeId: string | null;
     activeView: ActiveView;
     filePath: string | null;
+    /**
+     * Set on a move to an entry of another file (#4155): that file's
+     * SELECT_FILE resets the view, so the tab and the highlight wait with the
+     * drill until it lands. `from` is the file open when the move came.
+     */
+    across?: { from: string | null; highlightNodeId: string | null };
   } | null>(null);
   // The very array that move's drill was dispatched with. Effect ③ knows the
   // commit it lands in by identity, so nothing is left on if it never lands.
   const movedPathRef = useRef<string[] | null>(null);
+  // What effect ③ would write for the state now, for a move whose file did
+  // not open to put back in place of the entry it named (#4155).
+  const stateHashRef = useLatestRef(
+    buildHash(activeView, viewPath, {
+      orgTree: isOrgTreeView,
+      entityView: isEntityView,
+      highlight: highlightedNodeId,
+      file: currentFilePath,
+    }),
+  );
   // Set when the hash's file did not open, so effect ③ re-checks the
   // restoration without it even if no other state changes.
   const [fileWaitEnded, setFileWaitEnded] = useState(false);
@@ -162,6 +178,7 @@ export function useHistoryNavigation({
     restoreTargetRef.current = {};
     restoringDeepLinkRef.current = false;
     pendingMoveRef.current = null;
+    movedPathRef.current = null;
   });
   useEffect(() => registerDeepLinkRestore(() => endRestoreRef.current()), []);
 
@@ -336,16 +353,30 @@ export function useHistoryNavigation({
   // Resolve the drill of a hash move that came before the index (#4145).
   // Declared before effect ④, so it runs with a new index before the popstate
   // listener is bound to it: a move lands either there or here.
+  // A move to another file waits for that file to open first (#4155).
   useEffect(() => {
     const move = pendingMoveRef.current;
     if (!move) return;
+    const { across } = move;
+    if (across && currentFilePath === across.from) return;
     const sameFile = move.filePath === currentFilePath;
     if (sameFile && pathIndexState === "compiling") return;
     pendingMoveRef.current = null;
-    if (!sameFile || pathIndexState === "failed") return;
-    const found = (move.activeView === "org" ? orgPathIndex : nodePathIndex)?.get(move.nodeId);
-    if (!found) return;
-    const path = [...found];
+    if (!sameFile) return;
+    const index = move.activeView === "org" ? orgPathIndex : nodePathIndex;
+    const found =
+      move.nodeId === null || pathIndexState === "failed" ? undefined : index?.get(move.nodeId);
+    if (!found && !across) return;
+    if (across) {
+      dispatch({
+        type: "SET_ACTIVE_VIEW",
+        activeView: move.activeView,
+        highlightNodeId: across.highlightNodeId,
+        highlightAttribute: hashHighlightAttribute(move.activeView),
+      });
+    }
+    // A fresh array even for the root, so effect ③ knows the commit it lands in.
+    const path = found ? [...found] : [];
     movedPathRef.current = path;
     dispatch({ type: "SET_VIEW_PATH", path });
   }, [nodePathIndex, orgPathIndex, pathIndexState, currentFilePath, dispatch]);
@@ -371,6 +402,9 @@ export function useHistoryNavigation({
     // (#4145): the write for that commit, and only that one, replaces it.
     const moveLanded = viewPath === movedPathRef.current;
     if (moveLanded) movedPathRef.current = null;
+    // Until a move lands, the entry is the one it was made to, not a new one:
+    // its file's SELECT_FILE and the commits before the drill are replaced (#4155).
+    const moving = moveLanded || pendingMoveRef.current !== null || movedPathRef.current !== null;
     if (isProgrammaticNavRef.current) return;
     const prev = prevFilePathRef.current;
 
@@ -403,7 +437,7 @@ export function useHistoryNavigation({
     });
     if (location.hash !== newHash) {
       const isInitialLoad = prev === null && currentFilePath !== null;
-      if (isInitialLoad || restoringDeepLinkRef.current || moveLanded) {
+      if (isInitialLoad || restoringDeepLinkRef.current || moving) {
         history.replaceState(null, "", newHash);
       } else {
         history.pushState(null, "", newHash);
@@ -454,14 +488,31 @@ export function useHistoryNavigation({
 
       isProgrammaticNavRef.current = true;
 
-      // Restore the open file first (Issue #811). Downstream dispatches
-      // happen synchronously below; the async file load completes later
-      // and SELECT_FILE will reset viewPath in the reducer, but by that
-      // point the user-intended viewPath has already been pushed.
-      if (parsed.filePath !== currentFilePathRef.current && onFileChangeRef.current) {
-        if (parsed.filePath) {
-          void onFileChangeRef.current(parsed.filePath);
-        }
+      setIsOrgTreeViewRef.current(parsed.isOrgTreeView);
+      setIsEntityViewRef.current(parsed.isEntityView);
+
+      // An entry of another file (Issue #811) opens that file first. Its
+      // SELECT_FILE resets the view, so the rest of the entry waits for it
+      // and for its index (#4155). A read that does not land drops the move,
+      // and the entry is put back to the file still open.
+      const openFile = currentFilePathRef.current;
+      if (parsed.filePath && parsed.filePath !== openFile && onFileChangeRef.current) {
+        const move = {
+          nodeId: parsed.nodeId,
+          activeView: parsed.activeView,
+          filePath: parsed.filePath,
+          across: { from: openFile, highlightNodeId: parsed.highlightNodeId },
+        };
+        pendingMoveRef.current = move;
+        void onFileChangeRef.current(parsed.filePath).then((status) => {
+          if (status === "opened" || pendingMoveRef.current !== move) return;
+          pendingMoveRef.current = null;
+          if (status === "failed") history.replaceState(null, "", stateHashRef.current);
+        });
+        queueMicrotask(() => {
+          isProgrammaticNavRef.current = false;
+        });
+        return;
       }
 
       if (parsed.activeView !== activeViewRef.current) {
@@ -478,16 +529,10 @@ export function useHistoryNavigation({
           highlightAttribute: hashHighlightAttribute(parsed.activeView),
         });
       }
-      setIsOrgTreeViewRef.current(parsed.isOrgTreeView);
-      setIsEntityViewRef.current(parsed.isEntityView);
-
       // The diagram and the path index come from separate compiles, and this
       // listener is rebound only after the paint, so a move can arrive with
       // the diagram on screen and the index here still the previous one
       // (#4145). It waits on the root, not on a path of the previous index.
-      // A hash naming another file does not wait: that file's SELECT_FILE
-      // resets the drill.
-      const openFile = currentFilePathRef.current;
       const waits =
         pathIndexState === "compiling" &&
         (parsed.filePath === null || parsed.filePath === openFile);
@@ -523,6 +568,7 @@ export function useHistoryNavigation({
     onFileChangeRef,
     setIsOrgTreeViewRef,
     setIsEntityViewRef,
+    stateHashRef,
   ]);
 
   // ─── Public API ─────────────────────────────────────────────────────────────
