@@ -72,11 +72,13 @@ kompiro は 2026-11-28 に、`verify-<N>` を開くところを最初に自動�
    終えて渡すのが次の受け渡しになる（HEAD が変わっていなくてもよい）
 4. **High の PR を渡すのは `/coderabbit-converge` だけ**: converge が「人間に渡せる」で終わるときに `/impl` の 4 節の手順で
    渡し、最後のメッセージに「送った」「ボタンを出した」「kompiro に渡した」のどれかを書く。converge の外の `/impl` は、
-   High の PR を送らず、ボタンも出さない
+   High の PR を送らず、ボタンも出さない。kompiro が converge を待たずに渡すと決めたときだけ、`/impl` が自分で渡す
 5. **開いたセッション**: `verify-<N>` は自分の名前を確かめたあと、prompt の 2 行目を、`from` の確かめの代わりに PR M が
    `N` に紐付くことを確かめて、届いた `ready-for-verify` と同じに扱う。紐付かないか head が違えば始めず、`declined` は
-   返さずに（送り手がいない）kompiro に知らせる。名前の確かめで止まったときは 2 行目を失わず、kompiro が直したあと
-   `/verify <N>` を打ち直さずに続ける。2 行目の無い `/verify <N>`（手で打ったとき）は、今と同じく `ready-for-verify` を待つ
+   返さずに（送り手がいない）kompiro に知らせる。名前が自動のままか、同じ名前のセッションがほかにあって止まったときは
+   2 行目を失わず、kompiro が直したあと `/verify <N>` を打ち直さずに続ける。別の役割の名前のセッションに届いたときは
+   役割を始めず、2 行をそのまま新しいセッションの最初の prompt として送るよう kompiro に伝える。2 行目の無い `/verify <N>`
+   （手で打ったとき）は、今と同じく `ready-for-verify` を待つ
 6. **hook**: `scripts/session/name-from-prompt.sh` は、prompt が `/verify <N>` と `ready-for-verify PR #<数字> head=<40 桁の sha>` の
    2 行だけのときも `verify-<N>` を返し、`additionalContext` で、ほかのことより先に `verify` スキルを、`/verify ` を除いた
    2 行を引数にして呼ぶよう伝える。2 行目を許すのは `verify` だけで、形が違えば今と同じく何も返さない
@@ -115,15 +117,19 @@ ADR-3969 の決定のうち、次の 4 つを `/verify` についてだけ変え
 （[PR #4078 のコメント](https://github.com/kompiro/karasu/pull/4078#issuecomment-7673992746)）。
 
 1. **head の確かめを、送るときにも行う。** Design Doc はボタンを出す前にだけ HEAD と PR の head を比べていた。実装は
-   `verify-<N>` がいて送るときも同じに比べるので、push が PR に届いていない受け渡しは、送る前に kompiro に渡る。ここで送る `<sha>` を 40 桁の PR の head と決めたので、converge が送る `<sha>` の定義（#3987）もこの PR で閉じた。
-   ほかのメッセージの `head=` が 40 桁であることは、後から #4016 で `docs/process/review.md` に書いた
+   `verify-<N>` がいて送るときも同じに比べるので、push が PR に届いていない受け渡しは、送る前に kompiro に渡る。
+   ほかのメッセージ（`review-request`・`review-result`）の `head=` も 40 桁であることは、#4016 で `docs/process/review.md` に書く
 2. **High の PR を渡すのは converge だけにした。** Design Doc は、`/impl` の 4 節が converge の最後のメッセージを読み、
    「送った」「ボタンを出した」「kompiro に渡した」のどれかがあれば渡さない、としていた。実装は、High では converge が
-   いつも渡し、converge の外の `/impl` は渡さない。前のメッセージを読んで決める形には、実装 PR のローカルレビューで穴が
+   いつも渡し、converge の外の `/impl` は、kompiro が converge を待たずに渡すと決めたときのほかは渡さない。前のメッセージを読んで決める形には、実装 PR のローカルレビューで穴が
    続けて見つかった（差し戻しのあとに 2 回目の受け渡しをする、converge が渡さずに止まったのに `/impl` も渡さない、
    converge の途中に届いた依頼で 2 回渡す）。渡す役を 1 つにして、これらをまとめて無くした。差し戻しを直し終えたときも、
    converge を回し直して、その終わりに渡す
-3. **hook が渡す引数は、`/verify ` を除いた 2 行である。** Design Doc は「この 2 行を引数にして」と書いていた。手で打った
+3. **別の役割の名前のセッションに 2 行の prompt が届いたときの扱いを足した。** Design Doc は、名前の確かめで止まっても
+   2 行目を失わない場合として、名前が自動のままのときと同じ名前のセッションがあるときだけを挙げていた。実装 PR の
+   CodeRabbit CLI のレビューで、このとき `/pr-verify <M>` を勧めると紐付きと head の確かめが抜けると指摘され、2 行を
+   そのまま新しいセッションの最初の prompt として送るよう伝える形にした
+4. **hook が渡す引数は、`/verify ` を除いた 2 行である。** Design Doc は「この 2 行を引数にして」と書いていた。手で打った
    `/verify <N>` の引数も `<N>` から始まるので、同じ 2 行として扱う（P1f、kompiro が 2026-12-14 に了承）
 
 ## 確かめて分かったこと
