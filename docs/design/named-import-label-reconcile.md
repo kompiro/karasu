@@ -5,7 +5,7 @@
 - **関連**:
   - 引き金 Issue: [#3720](https://github.com/kompiro/karasu/issues/3720)
   - 関連 ADR: [ADR-1381](../adr/1381-multi-file-import-semantics.md)（S3 / S4）、[ADR-412](../adr/412-named-import-toplevel-service.md)（中身の無い `service` と定義）、[ADR-4048](../adr/4048-same-id-arrival.md)（既にある id に届いたとき）
-  - 関連 TPL: [TPL-2168](../test-perspectives/TPL-2168-system-reopen-merge.md)、[TPL-1720](../test-perspectives/TPL-1720-validation-target-set-enumerates-all-kinds.md)、[TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md)
+  - 関連 TPL: [TPL-2168](../test-perspectives/TPL-2168-system-reopen-merge.md)、[TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md)、[TPL-1720](../test-perspectives/TPL-1720-validation-target-set-enumerates-all-kinds.md)、[TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md)
   - コード: `packages/core/src/fs/node-arrival.ts`、`packages/core/src/fs/deploy-org-merge.ts`、`packages/core/src/fs/property-reconcile.ts`、`packages/core/src/fs/block-ownership.ts`
 
 ## 背景・課題
@@ -28,12 +28,14 @@
 | 中身の無い宣言と、定義を通る path import が作った場所（どちらが先でも） | 空のまま。場所は作るときに定義の `label` を写すが、中身の無い宣言が場所を埋めると消える。path import が後なら、場所に入るだけで値を写さない。今回 `import { S.A.B }` と中身の無い `service A` で、両方の順序を確かめた |
 | タグ・アノテーション（参考） | 中身の無い側に書かれていればそれ。中身の無い宣言どうしでは、先に届いたもののうち書かれているもの |
 
-宣言どうしの出会いは `NodeArrival.fold` が扱い、タグとアノテーションは `mergeNaming` が決めている。1 つのファイルの中身の無いトップレベルの `service` どうしは `servicesNamed` / `joined` が `mergeNaming` を直接呼び、path import が既にあるノードを通るときは `enter` が扱う。どの道でも、届いたものが何も足さないと `BlockOwnership.saysNothingNew` などが判断すると、`mergeNaming` まで進まない。その判断はタグ・アノテーション・facet などを見ていて、`label` / `description` を見ていない。
+宣言どうしの出会いは `NodeArrival.fold` が扱い、タグとアノテーションは `mergeNaming` が決めている。1 つのファイルの中身の無いトップレベルの `service` どうしは `servicesNamed` / `joined` が `mergeNaming` を直接呼び、path import が既にあるノードを通るときは `enter` が扱う。どの道でも、届いたものが何も足さないと `BlockOwnership.saysNothingNew` などが判断すると、`mergeNaming` まで進まない。`saysNothingNew` と `addsTo` はタグ・アノテーション・facet などを見ていて、`label` / `description` を見ていない（`isRestatedBy` は、本体を持って来たときと場所に届いたときだけ `hasTextOfItsOwn` で見る）。
+
+path import の場所は、取り込み元のファイルの merge 後のモデルのノードを写して作る。そのノードの `label` は、取り込み元のファイルの中で中身の無い宣言から来たものでもありうる。
 
 ## 制約・前提
 
 - 定義に値があれば定義が勝つ（ADR-412）は変えない。変えるのは「定義に値が無いとき」だけ
-- 定義と中身の無い宣言の出会いでは、どちらが先に届いても、どの import の形でも、結果を同じにする（ADR-4048 の保証 2）。中身の無い宣言どうしは、タグ・アノテーションと同じく先に届いたものが勝つので、この保証の外（S7 の例外）に置く
+- 定義と中身の無い宣言の出会いでは、どちらが先に届いても（ADR-4048 の保証 2）、どの import の形でも（ADR-4048 の決定「どう import したかは問わない」）、結果を同じにする。中身の無い宣言どうしは、タグ・アノテーションと同じく先に届いたものが勝つので、この保証の外（S7 の例外）に置く
 - 扱うのは `label` と `description` だけ。`links`・`handles`・`delivers` は今までどおり定義のもの（`PropertyReconciler` が S3 で照合する 2 つに合わせる）
 - 中身の無い `service` は `system` の中にもトップレベルにも書ける。どちらも同じ規則にする
 - 1 の修正は、決まっている規則の実装なので、この Design Doc の選択肢には入れない
@@ -44,11 +46,14 @@
 
 `label` と `description` それぞれについて、定義に値があれば定義のもの、無ければ中身の無い宣言のうち先に届いたもので値を持つもの。中身の無い宣言どうしでも、先に届いたもののうち書かれているもの（タグ・アノテーションと同じ）。定義と中身の無い宣言の値が違っても診断は出さない。
 
-path import が定義を通って作った場所は、この 2 つについて定義として数える。場所は定義の値を写して作られるので、中身の無い宣言が場所を埋めても、その値を残す。中身の無い宣言が先にあり、path import が後からそれを通るときも、定義の値を入れる。こうしないと「定義が勝つ」の「定義」が、定義が path import でしか届かない形で決まらず、今のように定義の `label` が消える。
+「定義の値」は、定義の宣言に書かれた値とする。merge 後のノードの今の値は使わない。ノードの今の値は、深いファイルで中身の無い宣言から埋まったものでもありうるので、それを定義の値と数えると、同じファイルを path import で取り込むか whole-file で取り込むかで結果が変わる。path import が定義を通っただけで、定義の宣言そのものが届いていないときも、通った定義に書かれた値を定義の値とする（ノードは、path import が通った宣言を「立つもの」として `BlockOwnership` に記録している）。こうしないと、定義が path import でしか届かない形で「定義が勝つ」が決まらず、今のように定義の `label` が消える。
+
+中身の無い宣言のほうも、宣言に書かれた値で数える。path import が中身の無い宣言のあるノードを通ってきたときは、その宣言も届いた中身の無い宣言に入れる。
 
 **メリット**
 
 - 書いた値が、ほかに値が無いのに消える、ということが無くなる。定義を path import で取り込む形で、定義の `label` が消えることも無くなる
+- 値を宣言から読むので、ノードがどの道でできたか（場所、埋めたノード、コピー）によらない
 - ADR-412 の「定義側が勝つ」をそのまま残せる。今のモデルで、定義に値があるものは何も変わらない
 - 中身の無い宣言どうしの扱いがタグ・アノテーションと揃う
 
@@ -85,11 +90,11 @@ S3 と同じく距離で決め、S7 の例外から外す。
 
 ## 現時点の方針
 
-**案1 を採用する。** kompiro が選んだ「空なら埋める」をそのまま形にしたもので、今のモデルのうち変わるのは「どこにも値が無いはずだったところ」と、定義の値が場所から消えていたところだけである。場所を定義として数えるのは、kompiro の選択に含まれていなかった点なので、PR で確かめる。案2 の warning は、定義が勝つという決定に対して意味が分かれるので入れない。中身の無い宣言どうしで値が違う形は、タグ・アノテーションと同じく先のものが勝ち、S7 の例外として書く。
+**案1 を採用する。** kompiro が選んだ「空なら埋める」をそのまま形にしたもので、今のモデルのうち変わるのは「どこにも値が無いはずだったところ」と、定義の値が場所から消えていたところだけである。path import が通っただけの定義の値も定義の値と数えるのは、kompiro の選択に含まれていなかった点なので、PR で確かめる。案2 の warning は、定義が勝つという決定に対して意味が分かれるので入れない。中身の無い宣言どうしで値が違う形は、タグ・アノテーションと同じく先のものが勝ち、S7 の例外として書く。
 
 ### 仕様の変更
 
-1 と 2 の両方の文面である。1 は S3 の但し書き（#3720 を名指した部分）を外し、ブロックを持ち込む import の形を並べる。`system` の子の素の id の import（`import { A }`）は、子だけを既にある `system` に入れ、`system` のブロックを持ち込まない（#4047 で、`system` が無ければ何も入らない）ので、ブロックのプロパティも持ち込まないと書く。deploy unit の素の id の import は、`deploy` が無ければ作るので、ブロックを持ち込む側に入る。2 は中身の無い `service` の節に「定義に無ければ埋める」と場所の扱いを足し、場所と宣言の節にその例外を書く。S7 の例外からは #3720 を外し、「先のもの」と決めている形を例外に含める。
+1 と 2 の両方の文面である。1 は S3 の但し書き（#3720 を名指した部分）を外し、ブロックを持ち込む import の形を並べる。`system` の子の素の id の import（`import { A }`）は、子だけを既にある `system` に入れ、`system` のブロックを持ち込まない（#4047 で、`system` が無ければ何も入らない）ので、ブロックのプロパティも持ち込まないと書く。deploy unit の素の id の import は、`deploy` が無ければ作るので、ブロックを持ち込む側に入る。2 は中身の無い `service` の節に「定義に無ければ埋める」と「定義の値とは定義に書かれた値」を足し、場所と宣言の節から、中身の無い `service` のときはその規則に従うと指す。S7 の例外からは #3720 を外し、「先のもの」と決めている形を例外に含める。
 
 ```diff file=docs/spec/syntax.md
 @@ -2291,14 +2291,14 @@ The importer absorbs:
@@ -102,11 +107,11 @@ S3 と同じく距離で決め、S7 の例外から外す。
  - **Children**: merged by id with find-or-create. Two different ids merge cleanly. When a child arrives at an id the merged system already holds, what counts is which declaration each of the two is, not how it was imported:
    - **The same declaration**, reached twice or in parts (`import { S.A.B }`, then `import { S }`): one node with everything that arrived. No diagnostic.
 -  - **A place** a path import made, and a declaration: the declaration fills the place. The children already there stay, and `label`, properties, edges and boundaries are the declaration's.
-+  - **A place** a path import made, and a declaration: the declaration fills the place. The children already there stay, and `label`, properties, edges and boundaries are the declaration's, except that a `service` without content keeps the place's `label` and `description` (below).
++  - **A place** a path import made, and a declaration: the declaration fills the place. The children already there stay, and `label`, properties, edges and boundaries are the declaration's. Where the declaration is a `service` without content, `label` and `description` follow the rule below.
    - **Two declarations**: a `duplicate-node-in-system` error, and the first one stays. It does not matter which import form brings the second: the whole file, `import { S }`, `import { A }` or `import { S.A }`. A `database` / `queue` / `storage` merges instead (S4.5).
    - **Two kinds**: the same error. Siblings have unique ids whatever their kind, so a `client A` and a `service A` collide even where one has no content. A path import that goes through `A` (`import { S.A.B }`) and meets another kind there reports `A`, and `B` stays out.
 -  - **A `service` without content** (no children, edges or boundaries) says that the service is defined elsewhere, so it is no second declaration. Whichever side it is on, the two are one node with the children, edges, boundaries, `label` and properties of the one that has content, and the parts path imports added stay. Its own tags and annotations win where it has any, and its facets are added to the definition's. Two of them are one node, with the tags and annotations of the first that has some, and the `label` and properties of the first (#3720). This holds at the top level too, except that two `service` blocks that each have content, or parts, from different declarations stay side by side, even where one declaration without content is behind both.
-+  - **A `service` without content** (no children, edges or boundaries) says that the service is defined elsewhere, so it is no second declaration. Whichever side it is on, the two are one node with the children, edges, boundaries, `label` and properties of the one that has content, and the parts path imports added stay. Where the definition has no `label` or `description`, the one without content fills it. A place that a path import made through the definition counts as the definition for these two. Its own tags and annotations win where it has any, and its facets are added to the definition's. Two of them are one node, with the tags, annotations, `label` and `description` of the first that has each, and the other properties of the first. This holds at the top level too, except that two `service` blocks that each have content, or parts, from different declarations stay side by side, even where one declaration without content is behind both.
++  - **A `service` without content** (no children, edges or boundaries) says that the service is defined elsewhere, so it is no second declaration. Whichever side it is on, the two are one node with the children, edges, boundaries, `label` and properties of the one that has content, and the parts path imports added stay. Where the definition has no `label` or `description`, the one without content fills it. The definition's values are the ones written in it, also where a path import only went through it; a value filled in from elsewhere does not count. Its own tags and annotations win where it has any, and its facets are added to the definition's. Two of them are one node, with the tags, annotations, `label` and `description` of the first that has each, and the other properties of the first. This holds at the top level too, except that two `service` blocks that each have content, or parts, from different declarations stay side by side, even where one declaration without content is behind both.
    - **A top-level `service` named by its id** (`import { A }`) goes to the first of these that there are:
      1. every `system` that asks for it: one that declares `A` without content, or one that has an edge from or to `A` written directly in it, and has neither an `A` whose content was written inside a `system` nor an `A` of another kind. In the edge, a whole path from that `system` through `A`, such as `S.A.B` in `S`, counts too. A `system` goes on asking after it got a definition, so a second, different one collides there
      2. every `system` that has `A` because a path import put it there, whole or in parts, where its content was not written inside a `system`
@@ -132,11 +137,11 @@ S3 と同じく距離で決め、S7 の例外から外す。
  - **children**: id ごとに find-or-create で union。異なる id なら問題なく union される。merge 後の system に既にある id へ child が届いたときは、どう import したかではなく、両者がどの宣言かで決まる:
    - **同じ宣言**が 2 回、または分かれて届いた（`import { S.A.B }` のあとに `import { S }`）: 届いたものがすべてそろった 1 つのノードになる。診断は出ない
 -  - path import が作った**場所**と宣言: 宣言が場所を埋める。先にあった子は残り、`label`・プロパティ・エッジ・境界は宣言のものになる
-+  - path import が作った**場所**と宣言: 宣言が場所を埋める。先にあった子は残り、`label`・プロパティ・エッジ・境界は宣言のものになる。ただし中身の無い `service` は、場所の `label` と `description` を残す（下）
++  - path import が作った**場所**と宣言: 宣言が場所を埋める。先にあった子は残り、`label`・プロパティ・エッジ・境界は宣言のものになる。宣言が中身の無い `service` なら、`label` と `description` は下の規則に従う
    - **別々の宣言**: `duplicate-node-in-system` エラーになり、先のものが残る。2 つ目をどの import 形が持ち込んだか（ファイル全体、`import { S }`、`import { A }`、`import { S.A }`）は問わない。`database` / `queue` / `storage` は、エラーにせず合わせる（S4.5）
    - **kind が違う**: 同じエラーになる。兄弟の id は kind によらず一意なので、`client A` と `service A` は、片方に中身が無くても衝突する。`A` を通る path import（`import { S.A.B }`）が別の kind に当たると、`A` を報告し、`B` は入らない
 -  - **中身の無い `service`**（子・エッジ・境界がどれも無い）は、「定義は別の場所にある」という意味なので、2 つ目の宣言には数えない。どちらが先に届いても 1 つのノードになる。子・エッジ・境界・`label`・プロパティは中身のあるほうのものになり、path import が足した部分は残る。タグとアノテーションは、中身の無い側に書かれていればそれが勝ち、facet は両方を合わせる。中身の無いもの同士も 1 つのノードになり、タグとアノテーションは、先に届いたもののうち書かれているものが、`label` とプロパティは先に届いたほうのものが残る（#3720）。トップレベルでも同じである。ただしトップレベルでは、別々の宣言の中身か部分をそれぞれ持つ 2 つの `service` は、同じ中身の無い宣言が両方の背後にあっても、並んだまま残る
-+  - **中身の無い `service`**（子・エッジ・境界がどれも無い）は、「定義は別の場所にある」という意味なので、2 つ目の宣言には数えない。どちらが先に届いても 1 つのノードになる。子・エッジ・境界・`label`・プロパティは中身のあるほうのものになり、path import が足した部分は残る。定義に `label` や `description` が無ければ、中身の無い側の値で埋める。path import が定義を通って作った場所も、この 2 つについては定義として数える。タグとアノテーションは、中身の無い側に書かれていればそれが勝ち、facet は両方を合わせる。中身の無いもの同士も 1 つのノードになり、タグ・アノテーション・`label`・`description` は、先に届いたもののうちそれぞれ書かれているものが、ほかのプロパティは先に届いたほうのものが残る。トップレベルでも同じである。ただしトップレベルでは、別々の宣言の中身か部分をそれぞれ持つ 2 つの `service` は、同じ中身の無い宣言が両方の背後にあっても、並んだまま残る
++  - **中身の無い `service`**（子・エッジ・境界がどれも無い）は、「定義は別の場所にある」という意味なので、2 つ目の宣言には数えない。どちらが先に届いても 1 つのノードになる。子・エッジ・境界・`label`・プロパティは中身のあるほうのものになり、path import が足した部分は残る。定義に `label` や `description` が無ければ、中身の無い側の値で埋める。定義の値とは定義に書かれた値で、path import が定義を通っただけのときも同じである。ほかから埋めた値は数えない。タグとアノテーションは、中身の無い側に書かれていればそれが勝ち、facet は両方を合わせる。中身の無いもの同士も 1 つのノードになり、タグ・アノテーション・`label`・`description` は、先に届いたもののうちそれぞれ書かれているものが、ほかのプロパティは先に届いたほうのものが残る。トップレベルでも同じである。ただしトップレベルでは、別々の宣言の中身か部分をそれぞれ持つ 2 つの `service` は、同じ中身の無い宣言が両方の背後にあっても、並んだまま残る
    - **素の id で名指したトップレベルの `service`**（`import { A }`）は、次のうち最初に当てはまるところに入る:
      1. それを求める `system` のすべて。求めるのは、中身の無い `A` を宣言した `system` と、`A` を端点とするエッジを直下に持ち、`system` の中に中身つきで書かれた `A` も、別の kind の `A` も持たない `system` である。エッジの端点は、`S` に書いた `S.A.B` のように、その `system` から `A` を通る完全な path でもよい。定義が入ったあとも求めるままなので、別の定義が続けて届くと、そこで衝突になる
      2. path import が `A` を（全体でも部分でも）置いた `system` のうち、その中身が `system` の中に書かれたものでないもののすべて
@@ -158,12 +163,14 @@ S3 と同じく距離で決め、S7 の例外から外す。
    - `DeployOrgMerge.landDeployUnits`: 既にある `deploy` に unit が届くとき、`reconcileLabel` を当てる
 2. 2 の実装
    - `Naming` に、中身の無い宣言が `label` / `description` を持つかを足す。何も足さない到着を見分ける判断（`saysNothingNew`・`addsTo`・`addNaming`・`isRestatedBy`、`holds` の `covers`）が、`label` / `description` だけを持って来た中身の無い宣言を「何も足さない」と数えないようにする
-   - `NodeArrival.mergeNaming` で、タグ・アノテーションと並べて `label` と `description` を決める。定義（本体、または定義を通る path import が作った場所）の値があればそれ、無ければ中身の無い宣言のうち先に届いたもので値を持つもの。`servicesNamed` / `joined` も同じ `mergeNaming` を通るので、トップレベルの中身の無い宣言どうしもこれで決まる
-   - `NodeArrival.enter`: path import が、中身の無い宣言だけのノードを通るとき、通った定義の値を「定義」として入れる。本体を持つノードを通るときは何もしない
+   - 値は宣言から読む。定義の値は、ノードの本体（`bodyOf`）か、ノードが立つ中身のある宣言（path import が通ったもの）に書かれた値。中身の無い宣言の値は、`Naming` がたどる宣言（`declarationsIn`）に書かれた値。merge 後のノードの `label` / `properties.description` は読まない
+   - `NodeArrival.mergeNaming` で、タグ・アノテーションと並べて `label` と `description` を決め直す。定義の値があればそれ、無ければ中身の無い宣言のうち先に届いたもので値を持つもの。`servicesNamed` / `joined` も同じ `mergeNaming` を通るので、トップレベルの中身の無い宣言どうしもこれで決まる
+   - `NodeArrival.enter`: path import が既にあるノードを通るとき、通った宣言を立つものに足したあと、同じ規則で決め直す。新しい場所を作るときは、取り込み元のノードの `Naming` も場所に引き継ぐ
+   - ノードが立つ中身のある宣言が 2 つ以上ある形（別々の宣言の部分がそろったノード）は、先に届いたものの値を使う。S7 の例外の「先のもの」に入る
    - 書き込むのは `owner` のマージが作ったブロックだけ（`BlockOwnership.writable` / `restatable`、TPL-3847）。`description` は `properties` に入るので、`properties` を自前に持つブロックにしてから書く
 3. テスト
    - `import-merge-tables.test.ts` の `REOPEN` に名前付き import の形の列を足し、`system` と `deploy` で、名前付き import が先でも後でも近いほうが勝ち、警告が負けた宣言を指すことを確かめる（organization は名前付き import で届かないので、理由を書いて外す）
-   - 中身の無い宣言と定義を、両方の順序、`import { A }`・whole-file・path import（定義を通る形を含む）で組み、定義に値が無いときに中身の無い側の値になること、定義に値があれば定義のままで診断が出ないことを確かめる。中身の無い宣言どうしは、先に届いたもののうち書かれているものになること。中身の無い宣言が 2 つ続き、後のほうだけが `label` を持つ形も入れる（何も足さない到着と数えない確認）
+   - 中身の無い宣言と定義を、両方の順序、`import { A }`・whole-file・path import（定義を通る形と、取り込み元のファイルの中で中身の無い宣言から値が埋まった形を含む）で組み、定義に値が無いときに中身の無い側の値になること、定義に値があれば定義のままで診断が出ないことを確かめる。中身の無い宣言どうしは、先に届いたもののうち書かれているものになること。中身の無い宣言が 2 つ続き、後のほうだけが `label` を持つ形も入れる（何も足さない到着と数えない確認）
    - `import-arrival.test.ts` の冒頭の「比べないもの」は残す。entry が直接 import するファイルどうしは距離が同じで、`system` の `label` も行の順序で変わるからである。#3720 の番号だけを外し、理由を S7 の例外に合わせて書き直す
 4. AT: `docs/acceptance/3720-named-import-label.md`。どれも `karasu render` か App で、マージ前に確かめられる
    - 中身の無い `service` に `label` を書き、定義に `label` が無いと、図にその `label` が出る
