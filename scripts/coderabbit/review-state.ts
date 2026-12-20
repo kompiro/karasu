@@ -44,6 +44,18 @@ const RECENT_REVIEW_STATUS_SECTION =
   /<!-- recent_review_status_start -->([\s\S]*?)<!-- recent_review_status_end -->/;
 /** What those sections say when a review found nothing to file. */
 const NO_ACTIONABLE_COMMENTS = "No actionable comments were generated";
+/** What those sections say when a review filed findings. */
+const ACTIONABLE_COMMENTS_POSTED = "Actionable comments posted";
+/** The summary comment's section of warnings about the review run itself (#3730). */
+const OPERATIONAL_WARNINGS_SECTION =
+  /<!-- operational_warnings_start -->([\s\S]*?)<!-- operational_warnings_end -->/;
+/**
+ * The warning a review writes there when it could not read some files. Such a review
+ * drops the clean sentence even when it found nothing (#3730, on #3729).
+ */
+const COVERAGE_INCOMPLETE = "Review coverage is incomplete";
+/** The `recent_review` entry that lists the files the review could not read. */
+const UNREVIEWED_FILES_ENTRY = /Files not fully reviewed\b[\s\S]*?<\/details>/;
 
 export interface CodeRabbitReview {
   state: string;
@@ -274,21 +286,53 @@ export function changeCommittedAt(
  * The verdict is in that section or, since #3657, in
  * `recent_review_status`; both are matched by section because the rest of the
  * comment summarizes the PR and may quote the sentence.
+ *
+ * A review that could not read some files writes no verdict at all, only a
+ * coverage warning in `operational_warnings` (#3730). Without "Actionable comments
+ * posted" that is a round that filed nothing; the files it skipped are reported
+ * apart ({@link unreviewedFiles}), so the author can name them to a human.
  */
 function cleanSummaryOfHead(s: Snapshot): number | null {
   let at: number | null = null;
-  for (const c of s.comments) {
-    const section = RECENT_REVIEW_SECTION.exec(c.body)?.[1];
-    if (section === undefined) continue;
-    const status = RECENT_REVIEW_STATUS_SECTION.exec(c.body)?.[1] ?? "";
-    if (!section.includes(NO_ACTIONABLE_COMMENTS) && !status.includes(NO_ACTIONABLE_COMMENTS)) {
-      continue;
-    }
-    const reviewed = parseNoticeHeadSha(section);
-    if (reviewed === null || !isHeadCommit(s, reviewed)) continue;
-    at = Math.max(at ?? -Infinity, ms(c.updatedAt));
+  for (const { comment, section, status } of summariesOfHead(s)) {
+    const clean =
+      section.includes(NO_ACTIONABLE_COMMENTS) ||
+      status.includes(NO_ACTIONABLE_COMMENTS) ||
+      ((OPERATIONAL_WARNINGS_SECTION.exec(comment.body)?.[1] ?? "").includes(COVERAGE_INCOMPLETE) &&
+        !section.includes(ACTIONABLE_COMMENTS_POSTED) &&
+        !status.includes(ACTIONABLE_COMMENTS_POSTED));
+    if (clean) at = Math.max(at ?? -Infinity, ms(comment.updatedAt));
   }
   return at;
+}
+
+/** Summary comments whose `recent_review` "Commits" line names the head. */
+function summariesOfHead(
+  s: Snapshot,
+): { comment: CodeRabbitComment; section: string; status: string }[] {
+  return s.comments.flatMap((comment) => {
+    const section = RECENT_REVIEW_SECTION.exec(comment.body)?.[1];
+    if (section === undefined) return [];
+    const reviewed = parseNoticeHeadSha(section);
+    if (reviewed === null || !isHeadCommit(s, reviewed)) return [];
+    const status = RECENT_REVIEW_STATUS_SECTION.exec(comment.body)?.[1] ?? "";
+    return [{ comment, section, status }];
+  });
+}
+
+/**
+ * The files the latest review of the head could not read ("Files not fully reviewed
+ * because their changes were unavailable"), from the newest summary that names the
+ * head. No bot read these, so `converged` does not cover them (#3730). Empty when the
+ * review read every file, or when no summary names the head.
+ */
+export function unreviewedFiles(s: Snapshot): string[] {
+  const latest = summariesOfHead(s).sort(
+    (a, b) => ms(b.comment.updatedAt) - ms(a.comment.updatedAt),
+  )[0];
+  const entry = latest && UNREVIEWED_FILES_ENTRY.exec(latest.section)?.[0];
+  if (!entry) return [];
+  return [...entry.matchAll(/^\s*\*\s+`?([^`\n]+?)`?\s*$/gm)].map((m) => m[1]);
 }
 
 /**
