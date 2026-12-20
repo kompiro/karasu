@@ -75,7 +75,9 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
   ラベルを判定し直す。そのパスの変更をすべて戻した PR では比較が走らず、最後の判定のラベルが残る。判定の表は
   `scripts/render-equivalence/label.ts`
 - **差分がセキュリティの境界か `.github/workflows/**` に触れる PR は、段階とは別に `/security-review` を当てる**
-  （分類器の `securityReview` が true になる）
+  （分類器の `securityReview` が true になる）。`/security-review` の subagent は Agent ツールに `model: "opus"` を渡して
+  起動する。ほかの subagent は project の既定（`.claude/settings.json` の `CLAUDE_CODE_SUBAGENT_MODEL`、sonnet）で動く。
+  起動時の指定が既定より優先されるのは Claude Code 2.1.251 以降
 - **段階のラベルは draft のうちに付ける。** CodeRabbit は `risk: high` / `risk: design` の付いた PR だけを、draft を
   外れたときにレビューする。ラベルを上げるのはよい（人間が CodeRabbit に見せたいと判断した PR など）。ready の後に
   `risk: high` へ上げた PR でレビューが始まらなければ、`@coderabbitai full review` を投げる。Low の ADR の PR だけは
