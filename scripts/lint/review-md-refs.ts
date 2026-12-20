@@ -1,6 +1,6 @@
 /* eslint-disable no-console -- CLI entry point; stdout/stderr reporting is the whole job */
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dirname, normalize } from "node:path/posix";
 
@@ -53,6 +53,8 @@ export const IDENTIFIER_SEARCH_EXCLUDES = [
 export const EXTERNAL_NAMES: Record<string, string> = {
   cloneElement: "React's API, named by a rule about Radix `asChild` children",
   waitForURL: "Playwright's API, named by a rule about waiting for a reached state",
+  "navigator.languages":
+    "the browser's API, named by the locale rule as a source the app does not read",
 };
 /** File extensions: a dotted name ending in one is a file name, not `Type.member`. */
 const FILE_EXTENSION = /\.(?:[cm]?[jt]sx?|json|md|ya?ml|krs|style|css|html|sh)$/;
@@ -186,7 +188,9 @@ const CODE_SPAN = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
 const PLAIN_IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 /** `Type.member`: dotted identifiers, unless the last part is a file extension. */
 const MEMBER_PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/;
-const HEADING = /^ {0,3}#{1,6}(?:[ \t]+(.*?))?[ \t]*#*[ \t]*$/;
+const HEADING = /^ {0,3}#{1,6}(?:[ \t]+(.*?))?[ \t]*$/;
+/** A heading's closing sequence, removed from its text as tpl-tools removes it. */
+const CLOSING_HASHES = /[ \t]+#+$|^#+$/;
 
 /**
  * Whether each checklist item carries a `[guard: …]` marker, read the way
@@ -239,7 +243,7 @@ export function checklistItems(markdown: string): { guarded: boolean }[] | undef
     const heading = HEADING.exec(line);
     if (heading) {
       if (inChecklist) break;
-      inChecklist = (heading[1] ?? "").trim() === CHECKLIST_HEADING;
+      inChecklist = (heading[1] ?? "").replace(CLOSING_HASHES, "").trim() === CHECKLIST_HEADING;
       found ||= inChecklist;
       continue;
     }
@@ -262,6 +266,9 @@ export function checklistItems(markdown: string): { guarded: boolean }[] | undef
     }
   }
   if (!found) return undefined;
+  // Any `[guard` outside a code span counts. tpl-tools would call a malformed
+  // marker neither guarded nor unguarded, but `tpl:validate` rejects it in the
+  // same CI runs, so such a TPL cannot reach main.
   return items.map((item) => ({
     guarded: /\[\s*guard\b/i.test(item.lines.join("\n").replace(CODE_SPAN, "")),
   }));
@@ -487,12 +494,17 @@ export function identifierExistsIn(root: string): (name: string) => boolean {
 
 /** See Input.pathExists. */
 export function pathExistsIn(root: string): (path: string, under: string) => boolean {
+  // Tracked files only: ci-skip.yml checks out a clean tree, so a file that
+  // exists only on this disk (a build output, node_modules) must not pass here.
   const tracked = trackedPaths(root, []);
-  return (path, under) => {
+  const names = (path: string): boolean =>
+    tracked.some((file) => file === path || file.startsWith(`${path}/`));
+  return (rawPath, under) => {
+    const path = rawPath.replace(/\/+$/, "");
     const prefix = under === "" ? "" : `${under}/`;
     return (
-      existsSync(join(root, path)) ||
-      existsSync(join(root, under, path)) ||
+      names(path) ||
+      names(`${prefix}${path}`) ||
       tracked.some(
         (file) =>
           file.startsWith(prefix) && (file.endsWith(`/${path}`) || file.includes(`/${path}/`)),

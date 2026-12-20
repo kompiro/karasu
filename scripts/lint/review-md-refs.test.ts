@@ -179,6 +179,19 @@ describe("checklistItems", () => {
     expect(status.guarded).toBe(1);
   });
 
+  it("reads a closing sequence of hashes as tpl-tools does", () => {
+    const text = [
+      "## チェックリスト ##",
+      "",
+      "- [ ] a",
+      "#######",
+      "- [ ] b [guard: `b.test.ts`]",
+    ].join("\n");
+    expect(checklistItems(text)).toEqual([{ guarded: false }, { guarded: true }]);
+    expect(checklistItems("## チェックリスト#\n\n- [ ] a\n")).toBeUndefined();
+    expect(statusOf(text, CHECKLIST_HEADING)).toMatchObject({ guarded: 1, unguarded: 1 });
+  });
+
   it("reads frontmatter written with CRLF", () => {
     const text =
       "---\r\nid: TPL-12\r\nstatus: active\r\n---\r\n\r\n## チェックリスト\r\n\r\n- [ ] x\r\n";
@@ -441,6 +454,12 @@ describe("identifierExistsIn and pathExistsIn", () => {
     expect(exists("src/locale.ts", "packages/i18n")).toBe(false);
     expect(exists("src/locale.ts", "")).toBe(true);
     expect(exists("gone.ts", "packages/core")).toBe(false);
+    expect(exists("packages/core/src/", "")).toBe(true); // a directory
+  });
+
+  it("does not take a file that exists only on disk, which a clean checkout lacks", () => {
+    writeFileSync(join(root, "packages/core/untracked.ts"), "");
+    expect(pathExistsIn(root)("packages/core/untracked.ts", "")).toBe(false);
   });
 });
 

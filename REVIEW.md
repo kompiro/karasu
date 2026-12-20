@@ -76,8 +76,8 @@ a test, a lint or a CI check, not here.
 ## Locale
 
 - When a diff changes where a host reads the locale from (the browser in
-  `packages/app/src/i18n/locale.ts`, the environment in the CLI, LSP or VS Code extension) or how
-  `packages/i18n/src/locale.ts` normalizes it, check that it follows the host's whole precedence
+  `packages/app/src/i18n/locale.ts`, the environment in the CLI, the client's locale in the LSP
+  server and the VS Code extension) or how `packages/i18n/src/locale.ts` normalizes it, check that it follows the host's whole precedence
   chain (POSIX `LC_ALL` > `LC_MESSAGES` > `LANG`, browser `navigator.languages`), treats empty
   values as unset, and names any source it skips with a reason in a comment. _(Important)_
   (TPL-2536)
