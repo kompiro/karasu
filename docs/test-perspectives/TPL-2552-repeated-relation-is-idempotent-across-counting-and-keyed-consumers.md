@@ -117,7 +117,7 @@ scope:
   **自分が keying するキーで数える**（#2713）。黙って畳めない（2 件は別々の宣言）ので、
   一致は宣言側ではなく「数える側」の修正で取る
 - **報告の担当を層で分ける**: `collectDeployNodeIds`（parser）が 1 ファイル内で見える衝突を、
-  `mergeDeployNodes`（import）が merge でしか見えない衝突を受け持ち、merge は source 内で
+  `DeployOrgMerge.mergeDeployUnits`（import）が merge でしか見えない衝突を受け持ち、merge は source 内で
   閉じた重複を畳むだけで再報告しない。両方が同じ衝突を報告すると、1 つの誤りが層の数だけ
   並ぶ（#2713 のレビューで実際に 2 件出た）
 - **幾何で fence する**: 幽霊スロットのような「数えた結果」の食い違いは、要素数や Map の

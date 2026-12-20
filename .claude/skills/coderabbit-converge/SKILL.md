@@ -47,6 +47,9 @@ CodeRabbit は approve も changes-requested も出さない（`request_changes_
 要約コメントの `recent_review_status` 欄（古いコメントでは `recent_review` 欄）が「No actionable comments were generated」に書き換わるだけになる。
 スクリプトは `recent_review` 欄の "Commits" 行が HEAD を対象に挙げていれば HEAD への答えとして読む。ほかの答えと同じく CodeRabbit が
 90 秒静かになるまでは `in_progress` で、その後、未解決の thread が無ければ `converged` を返す（#3385、#3657）。
+読めないファイルがあった回はこの文を書かず、要約コメントの `operational_warnings` 欄に「Review coverage is incomplete」と
+書くだけなので、その警告も HEAD への答えとして読む（#3730）。指摘があれば HEAD への review と thread が届き、ほかの答えと
+同じく thread の数で `changes` か `converged` かが決まる。
 
 main を取り込むだけの push に CodeRabbit はレビューを走らせず、要約コメントの先頭に「Review skipped」、HEAD の
 check に `skipped` を出す。これは未レビューを意味しない。取り込みの前のコミットへの答えはコメントの下に残っており、
@@ -105,6 +108,9 @@ stdout の JSON の `outcome` で分岐する。**`outcome` が何であって�
 いるあいだの答え（「修正がまだ見えない」など）は `outcome` に現れない（#2954。#2943 で読まれずに残った）。
 読んだら 3 と同じ判定で応じる。修正が既に push 済みなのに CodeRabbit が古い状態を見ていたなら、
 その commit を示して thread で確認し直しを頼む。
+
+`unreviewedFiles` は、HEAD への最後のレビューが読めなかったファイル（変更を取得できなかったもの）である。
+`converged` でも、これらはどの bot も読んでいない。空でなければ、下の「終わり方」のまとめに並べる（#3730）。
 
 ### 2. `outcome` ごとの行動
 
@@ -226,6 +232,7 @@ PR 本文のローカルレビューの記録に、このラウンドまでの C
 - 結果（`converged` / Minor だけのラウンドで終えた / 止まった理由）と PR の URL
 - ラウンド数、再レビューを頼んだ回数、rate limit で待った時間
 - 直した指摘・却下した指摘（理由付き。Issue を起こさずに残した別の問題を含む）・Issue に回した指摘・質問した指摘（thread へのリンク）
+- 最後の出力の `unreviewedFiles` が空でなければ、そのファイル（CodeRabbit が読めなかったので、人間が読む）
 
 「人間に渡せる」で終わり、Review tier の走り直しが終わったら、検証セッションに渡す。このセッションの名前が
 `impl-<N>`（`ListAgents` の 1 行目）なら、`.claude/skills/impl/SKILL.md` の 4 節「渡し方」（`<M>` はこの PR）に従い、
