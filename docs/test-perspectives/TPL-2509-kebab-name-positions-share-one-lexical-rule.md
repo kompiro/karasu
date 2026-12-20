@@ -12,6 +12,7 @@ discovered_from:
   - issue: "#2707"
   - issue: "#2849"
   - issue: "#3140"
+  - issue: "#3523"
   - root_cause_file: "packages/core/src/parser/parser.ts"
 related_to:
   - TPL-1415
