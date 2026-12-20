@@ -111,6 +111,8 @@ export function renderDiagnostic(d: Diagnostic, t: TranslateFn): string {
       return t("diagnostic.duplicateBoundaryAssignment.message", d.params);
     case "boundary-membership-not-drawn":
       return t("diagnostic.boundaryMembershipNotDrawn.message", d.params);
+    case "drill-anchor-shared":
+      return t("diagnostic.drillAnchorShared.message", d.params);
     case "contains-target-not-found":
       return t("diagnostic.containsTargetNotFound.message", d.params);
     case "contains-target-ambiguous":

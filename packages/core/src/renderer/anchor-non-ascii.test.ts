@@ -19,6 +19,10 @@ const anchorsOf = (svg: string): string[] =>
 const repeated = (values: string[]): string[] =>
   values.filter((value, i) => values.indexOf(value) !== i);
 
+/** The params of every `drill-anchor-shared` the bundle reported. */
+const shared = ({ diagnostics }: SvgResult) =>
+  diagnostics.flatMap((d) => (d.code === "drill-anchor-shared" ? [d.params] : []));
+
 /** The body of the only level with this anchor. */
 const levelBody = (svg: string, anchor: string): string => {
   const levels = svg.split(/(?=<g id="krs-[^"]*" class="krs-view)/);
@@ -86,7 +90,9 @@ const BUILDERS: [string, (src: string) => SvgResult][] = [
 
 describe.each(BUILDERS)("%s: non-ASCII ids of one length (#4138)", (_name, build) => {
   it("opens each card's own level", () => {
-    const { svg } = build(SAME_LENGTH);
+    const result = build(SAME_LENGTH);
+    expect(shared(result)).toEqual([]);
+    const { svg } = result;
     expect(cardLinks(levelBody(svg, "krs-system-Web"))).toEqual({
       "Shop.Web.編集": "krs-system-編集",
       "Shop.Web.公開": "krs-system-公開",
@@ -112,7 +118,7 @@ system Shop {
   // one level, so the second card is drawn without a link, as for two nodes of
   // one id (#2933), instead of opening the first one's level.
   it("never links a card to the level of an id that differs only in symbols", () => {
-    const { svg } = build(`
+    const result = build(`
 system Shop {
   service Web {
     domain "受注/発注" { usecase First {} entity A {} }
@@ -120,6 +126,12 @@ system Shop {
   }
 }
 `);
+    // Nothing else tells the author that `受注・発注` has no level (TPL-2075).
+    expect(shared(result)).toEqual([
+      { nodeId: "受注・発注", anchor: "krs-system-受注_発注", ownerId: "受注/発注" },
+      { nodeId: "受注・発注", anchor: "krs-entity-受注_発注", ownerId: "受注/発注" },
+    ]);
+    const { svg } = result;
     expect(repeated(anchorsOf(svg))).toEqual([]);
     const web = levelBody(svg, "krs-system-Web");
     expect(Object.values(cardLinks(web))).toEqual(["krs-system-受注_発注"]);
@@ -148,12 +160,14 @@ system Shop {
   // A browser opens the first of two elements with one `id`, and a parent's level
   // came before its sibling's: published `#krs-system-a_b` links opened `U1`.
   it("leaves a shared ASCII anchor on the level it opened, whatever the depth", () => {
-    const { svg } = build(`
+    const result = build(`
 system S {
   service X { domain "a/b" { usecase U1 {} } }
   service "a.b" { domain D { usecase U2 {} } }
 }
 `);
+    expect(shared(result)).toEqual([{ nodeId: "a.b", anchor: "krs-system-a_b", ownerId: "a/b" }]);
+    const { svg } = result;
     expect(repeated(anchorsOf(svg))).toEqual([]);
     expect(levelBody(svg, "krs-system-a_b")).toContain('data-node-id="U1"');
     expect(cardLinks(levelBody(svg, "krs-system-X"))).toEqual({ "S.X.a/b": "krs-system-a_b" });
@@ -165,9 +179,12 @@ system S {
   // Two nodes of one id that the path index does not cover: the shallower one
   // names the anchor (#2933), though the walk writes the other one first.
   it("keeps #krs-system-q on the node it named when an id repeats at two depths", () => {
-    const { svg } = build(
+    const result = build(
       `system S { domain A { usecase q { resource r } } database q { table t {} } }`,
     );
+    // Nodes of one id are documented in permalink.md, not reported (#2933).
+    expect(shared(result)).toEqual([]);
+    const { svg } = result;
     const q = levelBody(svg, "krs-system-q");
     expect(q).toContain('data-node-path="S.q.t"');
     expect(q).not.toContain('data-node-path="S.A.q.r"');
@@ -195,7 +212,7 @@ system S {
 });
 
 it("opens each team's own level in the org view (#4138)", () => {
-  const { svg } = buildDrillDownSvgOrg(
+  const result = buildDrillDownSvgOrg(
     Parser.parse(`
 organization Acme {
   team "開発" { member alice {} }
@@ -205,6 +222,8 @@ organization Acme {
 }
 `).value,
   );
+  expect(shared(result)).toEqual([{ nodeId: "a.b", anchor: "krs-org-a_b", ownerId: "a/b" }]);
+  const { svg } = result;
   expect(levelBody(svg, "krs-org-開発")).toContain("alice");
   expect(levelBody(svg, "krs-org-運用")).toContain("bob");
   expect(levelBody(svg, "krs-org-a_b")).toContain("carol");
@@ -231,22 +250,28 @@ it.each([
     `system d { domain c { usecase x {} } } domain d { usecase c { resource r } }`,
     "krs-system-c",
     "d.c.x",
+    [],
   ],
   [
     "two top-level nodes of one id",
     `service x { domain D { usecase U {} } } domain x { usecase V {} }`,
     "krs-system-x",
     "__unassigned__.x.D",
+    [],
   ],
   [
     "a node whose id is root",
     `system S { service root { domain D { usecase U {} } } }`,
     "krs-system-D",
     "S.root.D.U",
+    [{ nodeId: "root", anchor: "krs-system-root" }],
   ],
-])("writes each anchor once for %s", (_case, src, anchor, shown) => {
+])("writes each anchor once for %s", (_case, src, anchor, shown, reported) => {
   for (const build of [buildDrillDownSvg, buildAllViewsSvg]) {
-    const { svg } = build(Parser.parse(src).value);
+    const result = build(Parser.parse(src).value);
+    // Only a node whose id differs from the anchor's holder is reported.
+    expect(shared(result)).toEqual(reported);
+    const { svg } = result;
     expect(repeated(anchorsOf(svg))).toEqual([]);
     const ids = new Set(anchorsOf(svg));
     for (const [, href] of svg.matchAll(/href="#(krs-[^"]+)"/g)) expect(ids).toContain(href);
@@ -257,9 +282,14 @@ it.each([
 // `#krs-system-root` and `#krs-entity-root` open the top level, in the app too.
 it("leaves a node whose id is root without a level of its own", () => {
   for (const build of [buildDrillDownSvg, buildAllViewsSvg]) {
-    const { svg } = build(
+    const result = build(
       Parser.parse(`system S { service A { domain root { usecase U {} entity E {} } } }`).value,
     );
+    expect(shared(result)).toEqual([
+      { nodeId: "root", anchor: "krs-system-root" },
+      { nodeId: "root", anchor: "krs-entity-root" },
+    ]);
+    const { svg } = result;
     expect(cardLinks(levelBody(svg, "krs-system-A"))).toEqual({});
     expect(anchorsOf(svg)).not.toContain("krs-entity-root");
     expect(levelBody(svg, "krs-system-root")).not.toContain('data-node-path="S.A.root.U"');
@@ -267,10 +297,12 @@ it("leaves a node whose id is root without a level of its own", () => {
 });
 
 it("writes the anchor of two teams of one id at two depths once", () => {
-  const { svg } = buildDrillDownSvgOrg(
+  const result = buildDrillDownSvgOrg(
     Parser.parse(`organization A { team P { team T { member x {} } } team T { member y {} } }`)
       .value,
   );
+  expect(shared(result)).toEqual([]);
+  const { svg } = result;
   expect(repeated(anchorsOf(svg))).toEqual([]);
   const t = levelBody(svg, "krs-org-T");
   expect(t).toContain(">x<");

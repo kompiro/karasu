@@ -134,7 +134,7 @@ export function buildDrillDownSvg(
   const facetOverlay = resolveFacetOverlay(krsFile, selectedFacets);
   const legendOptions = buildLegendRenderOptions(krsFile, sheets);
 
-  const anchorOwners = systemAnchorOwners(krsFile.nodePathIndex);
+  const anchorOwners = systemAnchorOwners(krsFile.nodePathIndex, diagnostics);
   const levels = collectDrillDownLevels(
     {
       getSlice: extract,
@@ -307,7 +307,7 @@ export function buildDrillDownSvgOrg(
       getSlice: (path) => extractOrgView(krsFile.organizations, path),
       hasContent: (slice) => slice.focusedTeam !== null || slice.teams.length > 0,
       getChildren: orgDrillChildren,
-      anchors: orgAnchorOwner(),
+      anchors: orgAnchorOwner(diagnostics),
       // renderOrgView paints the legend footer on its top-level branch only,
       // so drilled team levels stay legend-free (org has no depth vocabulary).
       render: (slice, links) =>
@@ -363,7 +363,7 @@ function collectEntityLevels(
    * one `#krs-entity-<id>` names emits no level, and a back button skips an
    * ancestor whose anchor names another node. Its system levels are planned.
    */
-  anchorOwners: SystemAnchorOwners = systemAnchorOwners(new Map()),
+  anchorOwners: SystemAnchorOwners = systemAnchorOwners(new Map(), diagnostics),
   /** `KrsFile.nodePathRanking`, for the bare-id style entries (#2934). */
   nodePathRanking?: KrsFile["nodePathRanking"],
 ): BundledLevel[] {
@@ -608,7 +608,7 @@ export function buildAllViewsSvg(
   let systemLevels: BundledLevel[] = [];
   // Shared by the system levels and the entity levels: both anchor on a node
   // id and resolve the same way in the SPA (#2933).
-  const anchorOwners = systemAnchorOwners(krsFile.nodePathIndex);
+  const anchorOwners = systemAnchorOwners(krsFile.nodePathIndex, diagnostics);
   // One extractor per build: the model is fixed for the whole walk (#2759).
   const extract = createViewExtractor(effectiveSystems, [], [], physicalTargetsOf(krsFile));
   const systemRootSlice = extract([]);
@@ -690,7 +690,7 @@ export function buildAllViewsSvg(
         getSlice: (path) => extractOrgView(krsFile.organizations, path),
         hasContent: (slice) => slice.focusedTeam !== null || slice.teams.length > 0,
         getChildren: orgDrillChildren,
-        anchors: orgAnchorOwner(),
+        anchors: orgAnchorOwner(diagnostics),
         render: (slice, links) =>
           renderOrgView(slice, styles, displayMode, links, { theme, ...legendOptions }),
       },

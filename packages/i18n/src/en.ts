@@ -382,6 +382,12 @@ export const en: Translations = {
     `"${nodeId}" belongs to more than one boundary (including "${existingBoundary}")`,
   "diagnostic.boundaryMembershipNotDrawn.message": ({ nodeId, boundaryId }) =>
     `The "${boundaryId}" frame does not reach "${nodeId}" in this view; the membership is marked on the card`,
+  "diagnostic.drillAnchorShared.message": ({ nodeId, anchor, ownerId }) =>
+    `"${nodeId}" has no drill-down level of its own in the exported diagram: its anchor #${anchor} ${
+      ownerId === undefined
+        ? "opens the top level of the view. Rename it"
+        : `already opens "${ownerId}". Make the two ids differ in a letter or a digit`
+    }`,
   "diagnostic.containsTargetNotFound.message": ({ memberId }) =>
     `"${memberId}" referenced in "contains" was not found in the system hierarchy`,
   "diagnostic.containsTargetAmbiguous.message": ({ path, candidates }) =>

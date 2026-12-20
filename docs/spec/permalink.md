@@ -53,7 +53,8 @@ the model has none (see `<id>` below).
     (`#krs-system-%E7%B7%A8%E9%9B%86`). Both forms open the same element.
   - Ids that differ only in the replaced characters (`a/b` and `a.b`) share one
     anchor, which opens one level. The static bundle gives it to the first of
-    them in walk order and draws the other's card without a link. The SPA looks
+    them in walk order and draws the other's card without a link, and reports
+    `drill-anchor-shared` for it ([diagnostics](diagnostics.md)). The SPA looks
     for an element whose `id` is written exactly as the anchor has it: for
     `#krs-system-a_b` it opens the element `a_b` if the model has one, and the
     view's top level if it has only `a/b`.
