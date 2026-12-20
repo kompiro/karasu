@@ -20,7 +20,8 @@ import { ROOT, trackedFiles } from "./workflow-yaml";
 //   scripts) does not, but the file itself is always read (a `mocha` key);
 // - in each root, every tracked source, JSON and YAML file. Comments, regex
 //   literals and the contents of strings are set aside, so a test title or a
-//   comment that says "retries" is not one. Every other `retries` must read
+//   comment that says "retries" is not one; in JSON and YAML only a `retries`
+//   key counts, not the word inside a value. Every other `retries` must read
 //   the literal 0 and end there: a key (`retries: 0`, quoted or not), a call
 //   (`retries(0)`) or an assignment. A value that is not a literal 0 (a
 //   number, a variable, a shorthand property, an expression on `CI`,
@@ -132,17 +133,26 @@ function retrySettings(file: string, source: string): string[] {
   const zero = yaml
     ? /^["']?[ \t]*:[ \t]*0[ \t]*(?:\n|$)/
     : /^["'`]?\s*(?::|=(?!=))\s*0\s*(?:[,}\]);]|$)/;
-  const zeroCall = /^\s*\(\s*0\s*\)/;
+  const zeroCall = /^\s*(?:\?\.)?\(\s*0\s*\)/;
   const bad = (code: string, index: number, length: number) =>
     !zero.test(code.slice(index + length)) && !zeroCall.test(code.slice(index + length));
   if (yaml || json || file.endsWith(".jsonc")) {
+    // Data files: only a `retries` key counts, not the word inside a value
+    // (a script `"mocha --retries=0"`, a path `tests/retries.spec.js`).
     const code = yaml
       ? source.replace(/(^|\s)#.*$/gm, (_, lead: string) => lead)
       : json
         ? source
         : blank(source, false);
-    return [...code.matchAll(/["']?\bretries\b/g)]
-      .filter((match) => bad(code, match.index, match[0].length))
+    const key = yaml
+      ? /(?:^|[{,])[ \t]*(?:-[ \t]+)?(["']?)retries\1(?=[ \t]*:)/gm
+      : /"retries"(?=\s*:)/g;
+    return [...code.matchAll(key)]
+      .filter((match) => {
+        const at = match.index + match[0].indexOf("retries");
+        const end = at + "retries".length + (match[1] ? 1 : 0) + (yaml ? 0 : 1);
+        return bad(code, end, 0);
+      })
       .map((match) => `${file}:${lineOf(code, match.index)}`);
   }
   const code = blank(source, true);
@@ -150,24 +160,33 @@ function retrySettings(file: string, source: string): string[] {
   // A member read (`testInfo.retries`) sets nothing; a call or an assignment
   // does, compound (`??=`, `+=`) and `++` / `--` included.
   const writes = (index: number) =>
-    /^\s*(?:\(|(?:[-+*/%&|^]|\?\?|\*\*|<<|>>>?|&&|\|\|)?=(?!=)|\+\+|--)/.test(
+    /^\s*(?:\(|\?\.\(|(?:[-+*/%&|^]|\?\?|\*\*|<<|>>>?|&&|\|\|)?=(?!=)|\+\+|--)/.test(
       code.slice(index + "retries".length),
     ) || /(?:\+\+|--)\s*(?:[\w$.]*\.)?$/.test(code.slice(0, index));
   const identifiers = [...code.matchAll(/\bretries\b/g)].filter((match) => {
     const read = code[match.index - 1] === "." && !writes(match.index);
     return !read && bad(code, match.index, "retries".length);
   });
-  // A quoted key (`{ "retries": 1 }`), whose name the string blanking hid.
-  const quoted = [...withStrings.matchAll(/(["'`])retries\1(?=\s*:)/g)].filter((match) =>
-    bad(withStrings, match.index, match[0].length),
+  // A quoted key (`{ "retries": 1 }`), whose name the string blanking hid. It
+  // must be a string token of its own: in the blanked code its opening quote
+  // is still there, while a `"retries":` inside a test title is blanked away.
+  const quoted = [...withStrings.matchAll(/(["'`])retries\1(?=\s*:)/g)].filter(
+    (match) => code[match.index] === match[1] && bad(withStrings, match.index, match[0].length),
   );
   return [...identifiers, ...quoted].map((match) => `${file}:${lineOf(code, match.index)}`).sort();
 }
 
-/** Every `--retries` flag whose value is not 0, and every `--last-failed`. */
+/**
+ * Every `--retries` flag whose value is not the complete literal 0, and every
+ * `--last-failed`. `--retries=0` and `--retries 0` (optionally quoted) pass
+ * only when the 0 ends the argument: `--retries=0${N}` expands to more.
+ */
 function retryFlags(file: string, source: string): string[] {
-  const flags = [...source.matchAll(/--retries\b(?:[= ]\s*(\S+))?/g)].filter(
-    (match) => !/^["']?0(?![\w.])/.test(match[1] ?? ""),
+  const flags = [...source.matchAll(/--retries\b/g)].filter(
+    (match) =>
+      !/^(?:=|[ \t]+)(["']?)0\1(?=[\s"'`;&|)]|$)/.test(
+        source.slice(match.index + "--retries".length),
+      ),
   );
   const reruns = [...source.matchAll(/--last-failed\b/g)];
   return [...flags, ...reruns].map((match) => `${file}:${lineOf(source, match.index)}`).sort();
@@ -244,6 +263,7 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["a shorthand property", "test.describe.configure({ retries });"],
       ["a project-level value", "projects: [{ name: 'c', retries: 1 }]"],
       ["a Mocha call", "this.retries(3);"],
+      ["an optional Mocha call", "this.retries?.(3);"],
       ["an assignment", "config.retries = 2;"],
       ["a nullish assignment", "config.retries ??= 2;"],
       ["an added assignment", "config.retries += 1;"],
@@ -268,6 +288,9 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["a YAML zero", "ui: bdd\nretries: 0\ntimeout: 1", 0],
       ["a YAML zero at the end", "retries: 0", 0],
       ["a YAML comment", "# retries: 2 hid the flake\nui: bdd", 0],
+      ["a value that names a file", 'spec: "tests/retries.spec.js"\nui: bdd', 0],
+      ["a quoted YAML key", '"retries": 2', 1],
+      ["an indented YAML key", "mocha:\n  retries: 2", 1],
     ])("reads %s in .mocharc.yml", (_name, source, count) => {
       expect(retrySettings(".mocharc.yml", source)).toHaveLength(count);
     });
@@ -275,6 +298,7 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
     it.each([
       ["a Mocha key", '{ "mocha": { "retries": 2 } }', 1],
       ["a zero", '{ "mocha": { "retries": 0 } }', 0],
+      ["a script that passes a zero", '{ "scripts": { "test": "mocha --retries=0" } }', 0],
     ])("reads %s in package.json", (_name, source, count) => {
       expect(retrySettings("package.json", source)).toHaveLength(count);
     });
@@ -295,6 +319,8 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["a line comment", "// retries=2 hid the flake\nconst a = 1;"],
       ["a block comment", "/* retries: 2 */ const a = 1;"],
       ["a test title", 'test("retries nothing on its own", async () => {});'],
+      ["a quoted key inside a test title", "test('handles {\"retries\": 2}', async () => {});"],
+      ["an optional Mocha zero", "this.retries?.(0);"],
       ["a member read", "expect(testInfo.retries).toBe(0);"],
       ["a regex literal", "const r = /retries: 2/;"],
       ["the retry index", "if (test.info().retry > 0) {}"],
@@ -313,8 +339,13 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["playwright test --retries 1", 1],
       ["mocha --retries", 1],
       ["playwright test || playwright test --last-failed", 1],
+      ["mocha --retries=0${COUNT}", 1],
+      ["mocha --retries 0$N", 1],
+      ["mocha --retries=$RETRIES", 1],
       ["playwright test --retries=0", 0],
       ["playwright test --retries 0", 0],
+      ['"test": "mocha --retries=0"', 0],
+      ["playwright test --retries=0 && echo ok", 0],
       ["curl --retry 3", 0],
     ])("reads `%s` as %i retry flag(s)", (line, count) => {
       expect(retryFlags("x.yml", line)).toHaveLength(count);

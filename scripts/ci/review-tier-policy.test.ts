@@ -112,6 +112,24 @@ const candidates = (from: string, spec: string): string[] => {
   ];
 };
 
+/**
+ * The files a script may load through a value import. A type-only import
+ * (`import type { A } from`, `import type A from`, `export type { A } from`)
+ * is erased before the script runs; the eraser stops at the bindings, so in a
+ * file without semicolons it does not run on into the next import.
+ */
+function importTargets(file: string, source: string): string[] {
+  const code = source.replace(
+    /\b(?:import|export)\s+type\s+(?:\{[^}]*\}|\*\s+as\s+[\w$]+|[\w$]+)\s+from\s*["'][^"']+["']/g,
+    "",
+  );
+  return [
+    ...code.matchAll(
+      /(?:\bfrom|\bimport|\bimport\s*\(|\brequire\s*\()\s*["'](\.{1,2}\/[^"']+)["']/g,
+    ),
+  ].flatMap(([, spec]) => candidates(file, spec!));
+}
+
 /** Every tracked non-test JS/TS file that is `tier.ts` or reaches it, transitively. */
 function judgingScripts(): string[] {
   const scripts = trackedFiles().filter(
@@ -124,17 +142,7 @@ function judgingScripts(): string[] {
     scripts.map((file) => [file, readFileSync(resolve(ROOT, file), "utf-8")] as const),
   );
   const imports = new Map(
-    [...sources].map(([file, source]) => {
-      // A type-only import is erased before the script runs.
-      const code = source.replace(/\b(?:import|export)\s+type\b[^;]*?\bfrom\s*["'][^"']+["']/g, "");
-      const specifiers = [
-        ...code.matchAll(
-          /(?:\bfrom|\bimport|\bimport\s*\(|\brequire\s*\()\s*["'](\.{1,2}\/[^"']+)["']/g,
-        ),
-      ];
-      const targets = specifiers.flatMap(([, spec]) => candidates(file, spec!));
-      return [file, targets] as const;
-    }),
+    [...sources].map(([file, source]) => [file, importTargets(file, source)] as const),
   );
   const found = new Set([CLASSIFIER]);
   for (let grew = true; grew;) {
@@ -280,6 +288,31 @@ function judgingSteps(): JudgingStep[] {
 const STEPS = judgingSteps();
 const PR_STEPS = STEPS.filter((s) => s.prStarted);
 const where = (s: JudgingStep) => `${s.file}#${s.jobId}`;
+
+describe("what the import reader follows", () => {
+  const FROM = "scripts/review/x.ts";
+  it.each([
+    ["a value import", 'import { checkPr } from "./tier.ts";', true],
+    ["an import without an extension", 'import { checkPr } from "./tier";', true],
+    ["a side-effect import", 'import "./tier.ts";', true],
+    ["a dynamic import", 'await import("./tier.js");', true],
+    ["a type-only import", 'import type { PrCheck } from "./tier.ts";', false],
+    ["a type-only default import", 'import type Tier from "./tier.ts";', false],
+    ["a type-only re-export", 'export type { PrCheck } from "./tier.ts";', false],
+    [
+      "a value import after a type alias, without semicolons",
+      'export type Foo = string\nimport { classify } from "./tier"\n',
+      true,
+    ],
+    [
+      "a value import after a type-only one, without semicolons",
+      'import type { A } from "./other"\nimport { classify } from "./tier"\n',
+      true,
+    ],
+  ])("%s", (_name, source, reaches) => {
+    expect(importTargets(FROM, source).includes(CLASSIFIER)).toBe(reaches);
+  });
+});
 
 describe("the review tier check runs on every change (TPL-3286 #1, #5)", () => {
   it("finds the judging scripts and the tier check among the workflows", () => {
@@ -449,7 +482,7 @@ function runStep(s: JudgingStep, baseHasClassifier: boolean): string {
     mkdirSync(bin);
     writeFileSync(
       join(bin, "node"),
-      '#!/usr/bin/env bash\nfor a in "$@"; do case "$a" in *.ts) cat "$a" >> "$STUB_LOG";; esac; done\n',
+      '#!/usr/bin/env bash\nfor a in "$@"; do case "$a" in *.ts|*.mts|*.cts|*.js|*.mjs|*.cjs) cat "$a" >> "$STUB_LOG";; esac; done\n',
       { mode: 0o755 },
     );
     const runnerTemp = join(dir, "runner-temp");
