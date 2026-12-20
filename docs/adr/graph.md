@@ -234,6 +234,7 @@ flowchart TD
     ADR_3896["ADR-3896<br/>レビューの指摘への対応は原則に従って Claude が決め、kompiro は一覧を見て違うも..."]
     ADR_3915["ADR-3915<br/>Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と ..."]
     ADR_3920["ADR-3920<br/>実装・レビュー・検証のセッションが名前で宛先を決めて直接やりとりする"]
+    ADR_3923["ADR-3923<br/>実装セッションは、検証セッションがいなければ開くボタンを出し、受け渡しの行を prompt で渡す"]
     ADR_3944["ADR-3944<br/>release:approve は stage のジョブの結果だけで続け、タグが公開済みと示す..."]
     ADR_3965["ADR-3965<br/>Dependabot トリアージ 2026-11-30：15 件をすべて採用し dompuri..."]
     ADR_3969["ADR-3969<br/>セッション同士の受け渡しは Issue か PR の番号で宛先を決め、受け手は head を確..."]
@@ -544,6 +545,7 @@ flowchart TD
     ADR_3429["ADR-3429<br/>合成エッジのスタイル解決テストは、本物の受け渡しと同じ `extraEdges` で渡し、`...."]
     ADR_3486["ADR-3486<br/>PR の変更ファイルから関係する TPL を引き、PR を作った直後に出す"]
     ADR_3706["ADR-3706<br/>変更ファイルから TPL を引く鍵に、ガードの印と後から足した接頭辞を含める"]
+    ADR_4160["ADR-4160<br/>TPL のチェックリストのうちレビューでしか判定できない項目を REVIEW.md の規則にし..."]
     ADR_9012["ADR-9012<br/>`packages/app` のテスト戦略 — `@testing-library/react..."]
   end
   subgraph vscode["vscode"]
@@ -720,8 +722,11 @@ flowchart TD
   ADR_3673 --> ADR_3286
   ADR_3896 --> ADR_3286
   ADR_3896 --> ADR_3542
+  ADR_3923 --> ADR_3969
   ADR_4028 --> ADR_3673
   ADR_4094 --> ADR_3896
+  ADR_4160 --> ADR_1192
+  ADR_4160 --> ADR_3038
   ADR_9007 --> ADR_9008
   ADR_9007 --> ADR_21
   ADR_9011 --> ADR_9007
@@ -1264,6 +1269,7 @@ flowchart TD
   class ADR_3896 accepted
   class ADR_3915 accepted
   class ADR_3920 superseded
+  class ADR_3923 accepted
   class ADR_3944 accepted
   class ADR_3965 accepted
   class ADR_3969 accepted
@@ -1275,6 +1281,7 @@ flowchart TD
   class ADR_4050 accepted
   class ADR_4094 accepted
   class ADR_4129 accepted
+  class ADR_4160 accepted
   class ADR_9001 accepted
   class ADR_9002 accepted
   class ADR_9003 accepted
