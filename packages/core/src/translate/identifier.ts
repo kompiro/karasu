@@ -1,4 +1,5 @@
-import { codePointAt, isIdentPart, isIdentStart } from "../lexer/lexer.js";
+import { Lexer, codePointAt, isIdentPart, isIdentStart } from "../lexer/lexer.js";
+import { TokenType } from "../types/tokens.js";
 import { needsQuotes } from "../formatter/quote-id.js";
 
 /**
@@ -73,12 +74,39 @@ export function isKrsId(name: string): boolean {
 }
 
 /**
- * A `realizes` target as a `.krs` reference: each `.`-separated segment kept
- * when it is already an id, canonicalized otherwise (`Foo }` → `Foo`,
- * `Shop.Order Api` → `Shop.OrderApi`). A target that names a node correctly
- * is never changed. Returns undefined when a segment has nothing usable.
+ * Whether the `.krs` lexer reads `raw` as one reference path and nothing
+ * else: ids or quoted ids joined by `.` (`Shop.Api`, `"order service"`,
+ * `Shop."order service"`), as `realizes` accepts them. The lexer decides, so
+ * a quoted id that resolves today is recognized (TPL-3480).
+ */
+function isReferencePath(raw: string): boolean {
+  let tokens;
+  try {
+    tokens = new Lexer(raw).tokenize();
+  } catch {
+    return false;
+  }
+  const isSegment = (type: TokenType | undefined) =>
+    type === TokenType.Identifier || type === TokenType.StringLiteral;
+  let i = 0;
+  if (!isSegment(tokens[i++]?.type)) return false;
+  while (tokens[i]?.type === TokenType.Dot) {
+    if (!isSegment(tokens[i + 1]?.type)) return false;
+    i += 2;
+  }
+  return tokens[i]?.type === TokenType.EOF && i === tokens.length - 1;
+}
+
+/**
+ * A `realizes` target as a `.krs` reference. A target the lexer already reads
+ * as a reference path is kept as written, quoted ids included, so a target
+ * that names a node correctly is never changed. Otherwise each `.`-separated
+ * segment is kept when it is an id and canonicalized when not (`Foo }` →
+ * `Foo`, `Shop.Order Api` → `Shop.OrderApi`). Returns undefined when a
+ * segment has nothing usable.
  */
 export function canonicalReference(raw: string): string | undefined {
+  if (isReferencePath(raw.trim())) return raw.trim();
   const segments = raw.trim().split(".");
   const out: string[] = [];
   for (const segment of segments) {

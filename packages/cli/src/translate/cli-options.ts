@@ -127,7 +127,9 @@ export function resolveTranslateCliOptions(
     };
   }
   // The pattern admits a keyword (`service`), which `system <name>` cannot use.
-  if (system !== undefined && !isKrsId(system)) {
+  // openapi / db emit the name as given (wrapInSystem refuses a keyword too);
+  // wrangler canonicalizes it and the other formats ignore it, as in the App.
+  if (system !== undefined && (raw.from === "openapi" || raw.from === "db") && !isKrsId(system)) {
     return {
       ok: false,
       message: `Error: --system value "${system}" is a keyword; choose another name\n`,

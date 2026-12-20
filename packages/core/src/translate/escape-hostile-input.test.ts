@@ -287,6 +287,16 @@ describe("translate emitters survive hostile names in id positions (#3790)", () 
     ]);
   });
 
+  it("compose: a quoted realizes target is kept as written, so it still resolves", async () => {
+    const yaml =
+      'services:\n  api:\n    labels:\n      karasu/realizes: \'"order service", Shop."order service"\'\n';
+    const { krs, warnings } = await translateInfraConfig(yaml, { from: "compose" });
+    expect(parseErrors(krs)).toEqual([]);
+    expect(krs).toContain('    realizes "order service"\n');
+    expect(krs).toContain('    realizes Shop."order service"\n');
+    expect(warnings).toEqual([]);
+  });
+
   it("k8s: a realizes label with nothing usable leaves the TODO, as an unresolved one does", async () => {
     const yaml = [
       "apiVersion: apps/v1",

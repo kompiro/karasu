@@ -279,6 +279,15 @@ describe("resolveTranslateCliOptions", () => {
       });
     });
 
+    it("leaves a keyword --system to wrangler, which canonicalizes it as the App does", () => {
+      expect(
+        resolveTranslateCliOptions(raw({ from: "wrangler", system: "service" })),
+      ).toMatchObject({
+        ok: true,
+        options: { system: "service" },
+      });
+    });
+
     it("rejects a --system value that is not a valid identifier", () => {
       const result = resolveTranslateCliOptions(raw({ from: "openapi", system: "not valid" }));
       expect(result).toEqual({

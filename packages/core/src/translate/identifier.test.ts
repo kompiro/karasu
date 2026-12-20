@@ -137,15 +137,22 @@ describe("ids that parsed before #3790 do not change", () => {
 
 describe("canonicalReference", () => {
   it.each([
-    // Already a reference: kept exactly, including a lower-case or `_` id.
+    // Already a reference: kept exactly, including a lower-case or `_` id
+    // and a quoted id, which resolved before #3790 and must still.
     ["OrderService", "OrderService"],
     ["order_service", "order_service"],
     ["Shop.Api", "Shop.Api"],
     [" Shop.Api ", "Shop.Api"],
+    ["Shop . Api", "Shop . Api"],
+    ['"order service"', '"order service"'],
+    ['Shop."order service"', 'Shop."order service"'],
+    ['"a.b"', '"a.b"'],
     // Not a reference: canonicalized segment by segment.
     ["Foo }", "Foo"],
     ["Shop.Order Api", "Shop.OrderApi"],
-    ["Shop . Api", "Shop.Api"],
+    ['Foo, "Bar"', "FooBar"],
+    // A label cannot add a declaration: it comes out as one id.
+    ["Foo\n}\nservice X {", "FooServiceX"],
   ])("%j → %j", (raw, expected) => {
     expect(canonicalReference(raw)).toBe(expected);
   });
