@@ -38,9 +38,14 @@ export const CHECKLIST_HEADING = "チェックリスト";
 export const PREAMBLE_SECTIONS = ["Severity", "Do not report"];
 /**
  * Paths not searched for a backticked name: prose keeps a name after the code
- * drops it (a TPL, an ADR body, a guide), and a `REVIEW.md` finds its own mention.
+ * drops it (a TPL, an ADR body, a guide), a `REVIEW.md` finds its own mention,
+ * and this check and its test quote real names as examples.
  */
-export const IDENTIFIER_SEARCH_EXCLUDES = [":(exclude)docs", ":(exclude,glob)**/*.md"];
+export const IDENTIFIER_SEARCH_EXCLUDES = [
+  ":(exclude)docs",
+  ":(exclude,glob)**/*.md",
+  ":(exclude,glob)scripts/lint/review-md-refs*",
+];
 /**
  * Names a rule may give that are not in this repository's code: APIs of the
  * platforms karasu builds on. Each entry must still be named by some `REVIEW.md`.
@@ -56,8 +61,8 @@ export interface Tpl {
   id: string;
   path: string;
   status: string;
-  /** Checklist items, each with whether it ends in a `[guard: …]` marker. */
-  items: { guarded: boolean }[];
+  /** Checklist items, each with whether it carries a `[guard: …]` marker; undefined without a checklist heading. */
+  items: { guarded: boolean }[] | undefined;
 }
 
 export interface ReviewFile {
@@ -90,6 +95,12 @@ const IDENTIFIER_SKIP = new Set(["true", "false", "code", "else", "default"]);
 
 const ITEM_START = /^(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)/;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+const COMMENT_LINE = /^\s*<!--[\s\S]*-->\s*$/;
+/** A code span: a backtick run closed by the next run of exactly the same length (CommonMark). */
+const CODE_SPAN = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
+/** A plain identifier, matched as a whole token rather than a substring. */
+const PLAIN_IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const HEADING = /^ {0,3}#{1,6}(?:[ \t]+(.*?))?[ \t]*#*[ \t]*$/;
 
 /**
@@ -102,7 +113,7 @@ const HEADING = /^ {0,3}#{1,6}(?:[ \t]+(.*?))?[ \t]*#*[ \t]*$/;
  * `pnpm install`; `review-md-refs.test.ts` compares it with tpl-tools over every
  * TPL in the repository.
  */
-export function checklistItems(markdown: string): { guarded: boolean }[] {
+export function checklistItems(markdown: string): { guarded: boolean }[] | undefined {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   let i = 0;
   if (lines[0]?.trim() === "---") {
@@ -112,6 +123,7 @@ export function checklistItems(markdown: string): { guarded: boolean }[] {
   const items: string[][] = [];
   let current: string[] | undefined;
   let inChecklist = false;
+  let found = false;
   let fence: string | undefined;
   let afterBlank = false;
   for (; i < lines.length; i++) {
@@ -131,14 +143,20 @@ export function checklistItems(markdown: string): { guarded: boolean }[] {
     if (heading) {
       if (inChecklist) break;
       inChecklist = (heading[1] ?? "").trim() === CHECKLIST_HEADING;
+      found ||= inChecklist;
       continue;
     }
     if (!inChecklist) continue;
-    if (ITEM_START.test(line)) {
+    if (THEMATIC_BREAK.test(line)) {
+      if (current === undefined || !/^\s/.test(line)) current = undefined;
+    } else if (ITEM_START.test(line)) {
       items.push((current = [line]));
       afterBlank = false;
     } else if (line.trim() === "") {
       afterBlank = true;
+    } else if (COMMENT_LINE.test(line)) {
+      if (current === undefined || !/^\s/.test(line)) current = undefined;
+      else afterBlank = true;
     } else if (current && (!afterBlank || /^\s/.test(line))) {
       current.push(line);
       afterBlank = false;
@@ -146,8 +164,9 @@ export function checklistItems(markdown: string): { guarded: boolean }[] {
       current = undefined;
     }
   }
+  if (!found) return undefined;
   return items.map((item) => ({
-    guarded: /\[\s*guard\b/i.test(item.join("\n").replace(/`[^`\n]*`/g, "")),
+    guarded: /\[\s*guard\b/i.test(item.join("\n").replace(CODE_SPAN, "")),
   }));
 }
 
@@ -163,7 +182,8 @@ export function parseTpl(path: string, text: string): Tpl | undefined {
 }
 
 /**
- * The rules of a `REVIEW.md`: each top-level bullet with its continuation lines,
+ * The rules of a `REVIEW.md`: each top-level list item (`-`, `*`, `+` or
+ * numbered) with its continuation lines,
  * outside fenced code and outside the preamble sections.
  */
 export function parseRules(markdown: string): Rule[] {
@@ -180,7 +200,7 @@ export function parseRules(markdown: string): Rule[] {
       preamble = PREAMBLE_SECTIONS.includes(heading[1].trim());
       return;
     }
-    if (/^- /.test(text)) {
+    if (ITEM_START.test(text) && !THEMATIC_BREAK.test(text)) {
       current = preamble ? undefined : { line: i + 1, text };
       if (current) rules.push(current);
       return;
@@ -214,7 +234,7 @@ export function check(input: Input): string[] {
     const rules = parseRules(file.text);
     if (rules.length === 0) {
       problems.push(
-        `${file.path}: no rule found (a top-level "- " bullet outside ${PREAMBLE_SECTIONS.join(" / ")})`,
+        `${file.path}: no rule found (a top-level list item outside ${PREAMBLE_SECTIONS.join(" / ")})`,
       );
     }
     for (const rule of rules) {
@@ -239,6 +259,10 @@ export function check(input: Input): string[] {
         } else if (tpl.status !== "active") {
           problems.push(
             `${where}: ${id} is ${tpl.status || "without a status"} (${tpl.path}); cite the TPL that replaced it or drop the rule`,
+          );
+        } else if (tpl.items === undefined || tpl.items.length === 0) {
+          problems.push(
+            `${where}: ${id} has no checklist under "## ${CHECKLIST_HEADING}" (${tpl.path}); a rule cites the TPL for its checklist`,
           );
         } else if (!tpl.items.some((item) => !item.guarded)) {
           problems.push(
@@ -325,7 +349,10 @@ export function identifierExistsIn(root: string): (name: string) => boolean {
     texts.push(bytes.toString("utf8"));
   }
   const corpus = texts.join("\n");
-  return (name) => corpus.includes(name);
+  const tokens = new Set(corpus.match(/[A-Za-z_$][\w$]*/g));
+  // A plain identifier must be a whole token, so `resolveLocaleTag` is not
+  // found inside `resolveLocaleTags` after a rename.
+  return (name) => (PLAIN_IDENTIFIER.test(name) ? tokens.has(name) : corpus.includes(name));
 }
 
 /** Whether a path exists from the root, or is the tail of a tracked path. */

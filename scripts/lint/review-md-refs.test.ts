@@ -1,12 +1,14 @@
-import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { statusOf } from "@kompiro/tpl-tools";
 import {
   CHECKLIST_HEADING,
   check,
   checklistItems,
+  identifierExistsIn,
   identifiers,
   type Input,
   parseRules,
@@ -115,6 +117,31 @@ describe("checklistItems", () => {
     ]);
   });
 
+  it("ends an item at a thematic break or an unindented comment, and strips any code span", () => {
+    const text = [
+      "## チェックリスト",
+      "",
+      "- [ ] ended by a comment",
+      "<!-- note -->",
+      "lazy text [guard: `a.test.ts`]",
+      "- [ ] ended by a break",
+      "***",
+      "lazy text [guard: `b.test.ts`]",
+      "- - -",
+      "- [ ] names ``[guard: `x`]`` only inside a double-backtick span",
+    ].join("\n");
+    expect(checklistItems(text)).toEqual([
+      { guarded: false },
+      { guarded: false },
+      { guarded: false },
+    ]);
+  });
+
+  it("tells a TPL without a checklist heading from one with an empty checklist", () => {
+    expect(checklistItems("## 発生パターン\n\n- [ ] x\n")).toBeUndefined();
+    expect(checklistItems("## チェックリスト\n\nProse only.\n")).toEqual([]);
+  });
+
   // ci-skip.yml cannot install tpl-tools, so the script carries its own reader.
   // It has to agree with tpl-tools, which `tpl validate` and the TPL status use,
   // on every TPL: a disagreement either fails a rule whose TPL a reviewer still
@@ -124,8 +151,8 @@ describe("checklistItems", () => {
     expect(tpls.length).toBeGreaterThan(100);
     const ours = tpls.map((t) => ({
       id: t.id,
-      items: t.items.length,
-      guarded: t.items.filter((item) => item.guarded).length,
+      items: t.items?.length ?? 0,
+      guarded: t.items?.filter((item) => item.guarded).length ?? 0,
     }));
     const theirs = tpls.map((t) => {
       const status = statusOf(readFileSync(join(REPO_ROOT, t.path), "utf8"), CHECKLIST_HEADING);
@@ -171,6 +198,17 @@ describe("parseRules", () => {
     expect(parseRules(text)).toEqual([
       { line: 13, text: "- When a diff reads\n  a value. (TPL-1)" },
       { line: 15, text: "- When a diff writes. (TPL-4)" },
+    ]);
+  });
+});
+
+describe("parseRules, other list forms", () => {
+  it("takes `*`, `+` and numbered items as rules too, but not a thematic break", () => {
+    const text = ["# R", "", "* When A.", "+ When B.", "1. When C.", "***", ""].join("\n");
+    expect(parseRules(text).map((rule) => rule.text)).toEqual([
+      "* When A.",
+      "+ When B.",
+      "1. When C.",
     ]);
   });
 });
@@ -230,13 +268,55 @@ describe("check", () => {
     );
   });
 
+  it("names a cited TPL that has no checklist", () => {
+    const tpls = new Map(TPLS);
+    tpls.set("TPL-5", { id: "TPL-5", path: "p", status: "active", items: undefined });
+    expect(check({ ...input(doc("- When X. (TPL-5)")), tpls })).toEqual([
+      'packages/x/REVIEW.md:5: TPL-5 has no checklist under "## チェックリスト" (p); a rule cites the TPL for its checklist',
+    ]);
+  });
+
   it("fails a REVIEW.md with no rule, and no REVIEW.md at all, rather than passing on nothing", () => {
     expect(check(input("# Review rules\n\nProse only.\n"))).toEqual([
-      'packages/x/REVIEW.md: no rule found (a top-level "- " bullet outside Severity / Do not report)',
+      "packages/x/REVIEW.md: no rule found (a top-level list item outside Severity / Do not report)",
     ]);
     expect(check({ ...input(""), reviewFiles: [] })).toEqual([
       "no REVIEW.md found; the check would pass on nothing",
     ]);
+  });
+});
+
+describe("identifierExistsIn", () => {
+  // The search scope is what makes a rename visible: prose (a TPL, an ADR, a
+  // guide) and this check's own files keep a name after the code drops it.
+  it("finds names in code and config only, as whole tokens", () => {
+    const root = mkdtempSync(join(tmpdir(), "review-md-refs-"));
+    try {
+      const files: Record<string, string> = {
+        "packages/core/src/a.ts": "export function resolveThingTags() {}\nconst inCode = 1;",
+        "packages/core/config.json": '{ "inConfig": true }',
+        "docs/test-perspectives/TPL-1-x.md": "`onlyInTpl`",
+        "packages/core/README.md": "onlyInMarkdown",
+        "scripts/lint/review-md-refs.test.ts": "onlyInThisTest",
+      };
+      for (const [path, text] of Object.entries(files)) {
+        mkdirSync(dirname(join(root, path)), { recursive: true });
+        writeFileSync(join(root, path), text);
+      }
+      execFileSync("git", ["init", "-q"], { cwd: root });
+      execFileSync("git", ["add", "."], { cwd: root });
+      const exists = identifierExistsIn(root);
+      expect(["inCode", "inConfig", "resolveThingTags"].filter(exists)).toEqual([
+        "inCode",
+        "inConfig",
+        "resolveThingTags",
+      ]);
+      expect(
+        ["onlyInTpl", "onlyInMarkdown", "onlyInThisTest", "resolveThingTag"].filter(exists),
+      ).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 
