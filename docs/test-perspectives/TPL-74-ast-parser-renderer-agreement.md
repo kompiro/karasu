@@ -34,7 +34,7 @@ scope:
 karasu の AST には `BaseNodeFields`（`packages/core/src/types/ast.ts`）という共通インターフェースがあり、`label`, `tags`, `annotations` など全ノード共通のはずの field はここに定義される。**ある field を「全 kind が持つべき」と決めたら、3 点で同意を取る必要がある:**
 
 1. **AST 型** — その node 型が `BaseNodeFields` を `extends` しているか
-2. **parser** — その keyword が当該 node の `*_PROPERTY_KEYWORDS` に含まれ、`parseXxxNode` が AST に書き込んでいるか
+2. **parser** — その node kind を読む parser がその keyword を受け付け、AST に書き込んでいるか
 3. **renderer** — 表示時に `node.label ?? node.id` のような fallback で正しく扱っているか
 
 #74 の deploy node では、`DeployNode` が `BaseNodeFields` を extends していない（`label?: string` を持たない）ため、（a）AST 型に label が無い、（b）`DEPLOY_PROPERTY_KEYWORDS` に `label` が無い、（c）`deploy-layout.ts` が `unit.id` を直接表示する、の **3 つすべてが連動して欠落** していた。`reference.ts` の `sampleKrs` は既に `label "本番環境"` 構文を使っているのに、parser がそれを受理しない、という不整合まで発生していた。
@@ -53,7 +53,7 @@ karasu の AST には `BaseNodeFields`（`packages/core/src/types/ast.ts`）と�
 ノードの共通 field を追加・変更するとき、以下を確認する:
 
 - [ ] その field を持つべき全 node kind が `BaseNodeFields` のような **共通基底を extends している** か（していないなら、まず継承構造の修正から）
-- [ ] 新 field の keyword を、その field を持つ全 node kind の parser が読むか。論理の kind は `block-contents.ts` の共通ループが読み、`deploy`・`infra`・`org` の各ブロックはそれぞれの parser（`deploy-parser.ts`・`infra-parser.ts`・`org-parser.ts`）が別に読む（deploy unit 固有の keyword は `DEPLOY_PROPERTY_KEYWORDS`）
+- [ ] 新 field の keyword を、その field を持つ全 node kind の parser が読むか。論理の kind は `block-contents.ts` の共通ループが読み、deploy ブロック・infra ブロック（`database` / `queue` / `storage`）・`organization` ブロックはそれぞれの parser（`deploy-parser.ts`・`infra-parser.ts`・`org-parser.ts`）が別に読む（deploy unit 固有の keyword は `DEPLOY_PROPERTY_KEYWORDS`）
 - [ ] 各 `parseXxxNode` が field を AST に書き込むコードを持っているか（keyword だけ追加して書き込みを忘れていないか）
 - [ ] renderer / layout で `node.<field> ?? fallback` のような **defensive な default** が使われているか。`node.id` を直接表示している箇所が無いか
 - [ ] `sampleKrs` / `examples/` / `docs/spec/syntax.md` の記述と実装が一致しているか（spec が先行している場合、実装の遅れに気づける）
@@ -61,7 +61,7 @@ karasu の AST には `BaseNodeFields`（`packages/core/src/types/ast.ts`）と�
 ## 既知の対処パターン
 
 - 全 node kind を 1 つの **共通基底（`BaseNodeFields`）** に集約し、新 field の追加はそこに 1 行加えるだけで全 kind に伝播させる。kind ごとに独自フィールドを持つ場合のみ、個別 interface で extend
-- parser 側は共通 field の keyword を **1 か所で読む**（論理の kind は `block-contents.ts` の共通ループ）。`deploy`・`infra`・`org` のように別の parser が読む kind は、共通 field を足すたびにそれぞれに足す必要があり、追加漏れを誘発する
+- parser 側は共通 field の keyword を **1 か所で読む**（論理の kind は `block-contents.ts` の共通ループ）。deploy・infra・organization のように別の parser が読むブロックは、共通 field を足すたびにそれぞれに足す必要があり、追加漏れを誘発する
 - renderer は `node.label ?? node.id` のような fallback を **共通ヘルパ関数** に集約し、各レイアウトで再実装しない
 - 「spec / sample で使えるが parser が受理しない」状態を CI で検出するため、`sampleKrs` および `examples/**.krs` を全件 parse してエラーが無いことを smoke test する
 
