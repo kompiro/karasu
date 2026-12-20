@@ -53,7 +53,7 @@ karasu の AST には `BaseNodeFields`（`packages/core/src/types/ast.ts`）と�
 ノードの共通 field を追加・変更するとき、以下を確認する:
 
 - [ ] その field を持つべき全 node kind が `BaseNodeFields` のような **共通基底を extends している** か（していないなら、まず継承構造の修正から）
-- [ ] parser 側の `*_PROPERTY_KEYWORDS` セット（system / deploy / org など各 kind 群）すべてに新 field の keyword が含まれているか
+- [ ] 新 field の keyword を、その field を持つ全 node kind の parser が読むか。論理の kind は `block-contents.ts` の共通ループが読み、`deploy`・`infra`・`org` の各ブロックはそれぞれの parser（`deploy-parser.ts`・`infra-parser.ts`・`org-parser.ts`）が別に読む（deploy unit 固有の keyword は `DEPLOY_PROPERTY_KEYWORDS`）
 - [ ] 各 `parseXxxNode` が field を AST に書き込むコードを持っているか（keyword だけ追加して書き込みを忘れていないか）
 - [ ] renderer / layout で `node.<field> ?? fallback` のような **defensive な default** が使われているか。`node.id` を直接表示している箇所が無いか
 - [ ] `sampleKrs` / `examples/` / `docs/spec/syntax.md` の記述と実装が一致しているか（spec が先行している場合、実装の遅れに気づける）

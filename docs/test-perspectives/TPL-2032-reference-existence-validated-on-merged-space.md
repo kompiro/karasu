@@ -99,7 +99,7 @@ per-file で消してよいのは **他ファイルの宣言で解決が変わ�
 - [ ] 集合の導出は 1 箇所か（呼び出し側が各自組み立てていないか）
 - [ ] 抑止対象は存在検証系だけに絞れているか（種別・構文診断を巻き込んでいないか）
 - [ ] 「cross-file で在る → 出ない」「どこにも無い → 出る」の両方を、code + severity を
-      明示した absence/presence assertion で固定したか（[[TPL-1608]]）
+      明示した absence/presence assertion で固定したか（[[TPL-1608]]） [guard: `packages/core/src/fs/merged-space-codes.test.ts`]
 - [ ] **import 形ごとにケースがあるか** — wildcard / named（bare id・path 形）/ ディレクトリ。
       wildcard だけ緑で named が赤という経路依存を、テストの形で禁止する [guard: `packages/core/src/fs/merged-space-codes.test.ts`]
 
