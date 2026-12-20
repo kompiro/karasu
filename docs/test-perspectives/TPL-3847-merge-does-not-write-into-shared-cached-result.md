@@ -65,4 +65,4 @@ scope:
 
 ## 派生元 spec
 
-- `docs/spec/syntax.md` §「Multi-file import semantics」 S2 / S5
+- `docs/spec/syntax.md` §「Multi-file import semantics」 S2 / S4 / S4.5 / S5
