@@ -80,8 +80,8 @@ kompiro は 2026-11-28 に、`verify-<N>` を開くところを最初に自動�
    役割を始めず、2 行をそのまま新しいセッションの最初の prompt として送るよう kompiro に伝える。2 行目の無い `/verify <N>`
    （手で打ったとき）は、今と同じく `ready-for-verify` を待つ
 6. **hook**: `scripts/session/name-from-prompt.sh` は、prompt が `/verify <N>` と `ready-for-verify PR #<数字> head=<40 桁の sha>` の
-   2 行だけのときも `verify-<N>` を返し、`additionalContext` で、ほかのことより先に `verify` スキルを、`/verify ` を除いた
-   2 行を引数にして呼ぶよう伝える。2 行目を許すのは `verify` だけで、形が違えば今と同じく何も返さない
+   2 行だけのときも `verify-<N>` を返し、`additionalContext` で、ほかのことより先に、`verify` スキルがまだ読み込まれて
+   いなければ、`/verify ` を除いた 2 行を引数にして呼ぶよう伝える。2 行目を許すのは `verify` だけで、形が違えば今と同じく何も返さない
 7. **`/verify` のフラグ**: `disable-model-invocation` を外す。`description` には「prompt が `/verify <番号>` で始まるときだけ使い、
    PR の検証を頼まれたら `pr-verify` を使う」と書く
 
@@ -117,8 +117,7 @@ ADR-3969 の決定のうち、次の 4 つを `/verify` についてだけ変え
 （[PR #4078 のコメント](https://github.com/kompiro/karasu/pull/4078#issuecomment-7673992746)）。
 
 1. **head の確かめを、送るときにも行う。** Design Doc はボタンを出す前にだけ HEAD と PR の head を比べていた。実装は
-   `verify-<N>` がいて送るときも同じに比べるので、push が PR に届いていない受け渡しは、送る前に kompiro に渡る。
-   ほかのメッセージ（`review-request`・`review-result`）の `head=` も 40 桁であることは、#4016 で `docs/process/review.md` に書く
+   `verify-<N>` がいて送るときも同じに比べるので、push が PR に届いていない受け渡しは、送る前に kompiro に渡る
 2. **High の PR を渡すのは converge だけにした。** Design Doc は、`/impl` の 4 節が converge の最後のメッセージを読み、
    「送った」「ボタンを出した」「kompiro に渡した」のどれかがあれば渡さない、としていた。実装は、High では converge が
    いつも渡し、converge の外の `/impl` は、kompiro が converge を待たずに渡すと決めたときのほかは渡さない。前のメッセージを読んで決める形には、実装 PR のローカルレビューで穴が
@@ -128,7 +127,8 @@ ADR-3969 の決定のうち、次の 4 つを `/verify` についてだけ変え
 3. **別の役割の名前のセッションに 2 行の prompt が届いたときの扱いを足した。** Design Doc は、名前の確かめで止まっても
    2 行目を失わない場合として、名前が自動のままのときと同じ名前のセッションがあるときだけを挙げていた。実装 PR への
    CodeRabbit のレビュー（f22f17be3 への指摘）で、このとき `/pr-verify <M>` を勧めると紐付きと head の確かめが抜けると指摘され、2 行を
-   そのまま新しいセッションの最初の prompt として送るよう伝える形にした
+   そのまま新しいセッションの最初の prompt として送るよう伝える形にした。kompiro が 2 行を手で打つとスラッシュコマンドが
+   展開されて `verify` がすでに読み込まれるので、同じ修正（ab290928a）で hook の文脈も「まだ読み込まれていなければ呼ぶ」に変えた
 4. **hook が渡す引数は、`/verify ` を除いた 2 行である。** Design Doc は「この 2 行を引数にして」と書いていた。手で打った
    `/verify <N>` の引数も `<N>` から始まるので、同じ 2 行として扱う（P1f、kompiro が 2026-12-14 に了承）
 
