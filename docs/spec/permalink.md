@@ -14,8 +14,11 @@ Two surfaces resolve the same anchor:
 | **Static rendered SVG** (`buildDrillDownSvg` / all-views export) | Pure CSS `:target` + `:has()`. Opening `<svg-url>#krs-system-Payment` shows that level — no JavaScript. When two nodes share an id, the bundle emits one level for the anchor. For an id the node-path index covers (`service` / `domain` / `client`, top-level infra) that level is the node the SPA resolves the anchor to (the `nodePathIndex` winner); any other id keeps the first level in walk order. The other node's card is drawn without a link, and its uniquely named descendants keep their own levels, opened by their anchor (no card links to them) (#2933). |
 | **nest/app SPA** (`useHistoryNavigation`)                        | Parses the `#krs-…` hash on mount / `popstate` and drills + focuses through the node-path index. The index writes a top-level (Unassigned) node's path without a system segment (`["Api", "Parked"]`); a path without one resolves under the Unassigned frame first, and only falls back to a system's child when no top-level node walks it, so a top-level node sharing an id with a system's child is still reachable (#3113).                                                                                                                                             |
 
-Because both surfaces use the **same grammar**, one anchor is portable: the
-fragment you copy from a rendered SVG resolves in the app, and vice versa.
+Because both surfaces use the **same grammar**, one anchor is portable for an
+id that `sanitizeId` leaves as written: the fragment you copy from a rendered SVG
+resolves in the app, and vice versa. For an id it rewrites (`a/b` to `a_b`), the
+SPA looks for the id written as the anchor and opens the view's top level when
+the model has none (see `<id>` below).
 
 ## Anchor grammar
 
@@ -62,7 +65,8 @@ The single source of the grammar is `anchorId(viewPrefix, id)` in
 `@karasu-tools/core` (`packages/core/src/renderer/svg-renderer.ts`). The
 element-anchor producers — the static SVG (`drill-down-svg.ts`) and the SPA
 hash builder for the drillable system/org views (`buildHash` in `packages/app`)
-— route through `anchorId`, so the two surfaces can't drift (parity-tested).
+— route through `anchorId`, so the two surfaces write the same anchor for an
+id (parity-tested).
 
 **Not every fragment is an element anchor.** The SPA also has single-level
 whole-view tabs (`#krs-deploy`, `#krs-matrix`) and an org Tree View mode

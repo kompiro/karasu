@@ -14,8 +14,11 @@
 | **静的レンダリング SVG**（`buildDrillDownSvg` / all-views エクスポート） | 純 CSS `:target` + `:has()`。`<svg-url>#krs-system-Payment` を開くとその階層が表示される（JS 不要）。同じ id のノードが 2 つあるとき、バンドルはその anchor のレベルを 1 つだけ出す。node path index が扱う id（`service` / `domain` / `client`、トップレベルの infra）では、中身は SPA が同じ anchor を解決するノード（`nodePathIndex` の勝者）である。それ以外の id は walk 順で最初のレベルを残す。もう一方のノードのカードはリンクを持たずに描かれ、その下の一意な id のノードは自分のレベルを持つ。そのレベルへリンクするカードは無いので、anchor で開く（#2933）。 |
 | **nest/app SPA**（`useHistoryNavigation`）                               | mount 時 / `popstate` で `#krs-…` ハッシュを解析し、node-path index 経由でドリル + フォーカスする。index はトップレベル（Unassigned）のノードの path を system の段なしで書く（`["Api", "Parked"]`）。system の段のない path はまず Unassigned の枠の下で解決し、トップレベルのノードで歩けないときだけ system の子に戻る。このため system の子と id を共有するトップレベルのノードにも着く（#3113）。                                                                                                                                                                   |
 
-両サーフェスが**同一の文法**を使うため、1つのアンカーは可搬である。レンダリング
-SVG からコピーした fragment はアプリでも解決し、その逆も成り立つ。
+両サーフェスが**同一の文法**を使うため、`sanitizeId` が書いたとおりに残す id
+では、1つのアンカーは可搬である。レンダリング SVG からコピーした fragment は
+アプリでも解決し、その逆も成り立つ。`sanitizeId` が書き換える id（`a/b` が
+`a_b` になる）では、SPA はアンカーの文字どおりの id を探し、モデルに無ければ
+view の最上位を開く（下の `<id>` を参照）。
 
 ## アンカー文法
 
@@ -60,7 +63,7 @@ SVG からコピーした fragment はアプリでも解決し、その逆も成
 （`packages/core/src/renderer/svg-renderer.ts`）。element アンカーの生成側 —
 静的 SVG（`drill-down-svg.ts`）と、ドリル可能な system/org ビューの SPA ハッシュ
 生成（`packages/app` の `buildHash`） — は `anchorId` を経由し、2サーフェスが
-drift しないことを保証する（parity test 済み）。
+同じ id に同じアンカーを書くことを保証する（parity test 済み）。
 
 **すべての fragment が element アンカーではない。** SPA には単一階層の
 whole-view タブ（`#krs-deploy`・`#krs-matrix`）と org Tree View モード

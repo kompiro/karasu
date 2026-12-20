@@ -62,7 +62,7 @@ identity キー）を各サーフェスが独立に組み立てると、一方�
 - [ ] identity キーは `id` であり `label` ではない（highlight / node / view すべて） [guard: `packages/app/src/permalink-corpus.test.ts`]
 - [ ] 静的 SVG（`drill-down-svg.ts`）と SPA（`buildHash`）が同一入力で同一アンカーを返す parity test がある
 - [ ] 外部 URL から来る target を validate し、未知 view / 解決不能 id は throw せず degrade する
-- [ ] URL から読んだアンカーを、ASCII 以外の id（`編集`）の生の形とパーセントエンコードされた形の両方で試す。読む側・比べる側・受け渡す側のどれも対象にする
+- [ ] URL から読んだアンカーを、ASCII 以外の id（`編集`）の生の形とパーセントエンコードされた形の両方で試す。読む側・比べる側・受け渡す側のどれも対象にし、区切り（`:` と `?`）で分けてからデコードする（エンコードされた `%3A` は id の一部で、highlight の区切りではない）
 - [ ] 新しい `view`（`ActiveView` / `ShareTargetView`）を足したら両 producer・両パーサが網羅する（[TPL-1094](TPL-1094-enum-member-addition.md)） [guard: `packages/app/src/permalink-views.test.ts`]
 
 ## 既知の対処パターン
