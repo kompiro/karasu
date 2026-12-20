@@ -147,6 +147,8 @@ deprecation の **トリガー** は月次の定期レビューで起こす。`a
 2. アーキテクチャの前提が変わっていないか?（例: 「user stylesheet は常に最後」 → 「mode-locked properties は user sheet を bypass する」）
 3. この TPL を包含するより新しい TPL があるか?（あれば `superseded_by` として deprecate — ADR と同じ運用）
 
+本文の末尾に、ワークフローが「REVIEW.md rules」の節を足す。TPL ごとに、`REVIEW.md` に規則を足すか（レビューする人が差分と repo から判定できる項目）、外すか（項目に `[guard: …]` が付いた、もう起きない）を問う（#4160）。
+
 > 作業ディレクトリに `tpl.config.json` が無く `--config` も渡さないと、生成器は状態を読まずに共通の観点だけを出す。ワークフローと `pnpm tpl:review:body` は、作業ディレクトリに頼らないよう明示して渡している。
 >
 > 見出しの期間名はワークフローが `--period-label` で渡す（タイトルと同じ暦月）。渡さないと生成器は ISO 週を書き、タイトルと本文が違う期間を名乗る（#2622 が実例。修正は [tpl-tools#20](https://github.com/kompiro/tpl-tools/issues/20)）。ローカルで中身だけ見たいときは `pnpm tpl:review:body`（見出しは ISO 週）で足りる。
