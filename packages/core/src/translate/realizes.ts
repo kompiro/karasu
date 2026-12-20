@@ -74,9 +74,12 @@ export function resolveRealizes(
   const mapped = mapFile.get(unitName);
   if (mapped && mapped.length > 0) return { resolved: true, services: mapped };
 
-  // Stage 3: naming heuristic (only apply when name contains a hyphen)
+  // Stage 3: naming heuristic (only apply when name contains a hyphen). The
+  // guess is made a reference here, so realizesLines does not report a name
+  // the user never wrote (`2fa-svc` → `_2faSvc`, `web-}` → `Web`).
   if (unitName.includes("-")) {
-    return { resolved: true, services: [kebabToPascal(unitName)] };
+    const guess = canonicalReference(kebabToPascal(unitName));
+    if (guess !== undefined) return { resolved: true, services: [guess] };
   }
 
   return { resolved: false };

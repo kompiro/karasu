@@ -271,6 +271,14 @@ describe("resolveTranslateCliOptions", () => {
   });
 
   describe("invalid --system", () => {
+    it("rejects a keyword, which the identifier pattern admits (#3790)", () => {
+      expect(resolveTranslateCliOptions(raw({ from: "openapi", system: "service" }))).toEqual({
+        ok: false,
+        message: `Error: --system value "service" is a keyword; choose another name\n`,
+        warnings: [],
+      });
+    });
+
     it("rejects a --system value that is not a valid identifier", () => {
       const result = resolveTranslateCliOptions(raw({ from: "openapi", system: "not valid" }));
       expect(result).toEqual({

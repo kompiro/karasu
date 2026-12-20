@@ -230,8 +230,9 @@ function emitResourceUsecases(
     ].join("\n");
     lines.push(...emitDescription(descriptionBody, "    ").split("\n"));
     if (options.emitBindings) {
-      // `ManageX2` (a suffixed id) gives `X2Resource`.
-      const resourceId = `${id.slice("Manage".length)}Resource`;
+      // `ManageX2` (a suffixed id) gives `X2Resource`. The words can start
+      // with a digit (`/2fa` → `Manage2fa`), so the id is finished again.
+      const resourceId = finishId(`${id.slice("Manage".length)}Resource`) ?? "Resource";
       const opsLine = buildOperationsLine(ops, options.emitCrudDecoration);
       lines.push(`    resource ${resourceId} {`);
       lines.push(`      operations ${opsLine}`);

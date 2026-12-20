@@ -126,6 +126,14 @@ export function resolveTranslateCliOptions(
       warnings,
     };
   }
+  // The pattern admits a keyword (`service`), which `system <name>` cannot use.
+  if (system !== undefined && !isKrsId(system)) {
+    return {
+      ok: false,
+      message: `Error: --system value "${system}" is a keyword; choose another name\n`,
+      warnings,
+    };
+  }
 
   // `--service` (openapi) / `--database` (db) are emitted as ids as given; one
   // that is not an id would produce `.krs` that does not parse (#3790).

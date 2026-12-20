@@ -26,6 +26,8 @@ export function wrapInSystem(body: string, name: string): string {
       `system name "${name}" is not a valid identifier (expected [A-Za-z_][A-Za-z0-9_]*)`,
     );
   }
+  // The pattern admits a keyword (`service`), which does not parse as a name.
+  if (!isKrsId(name)) throw new Error(`system name "${name}" is a keyword; choose another name`);
   const trimmed = body.replace(/\n+$/, "");
   if (trimmed.length === 0) {
     return `system ${name} {\n}\n`;

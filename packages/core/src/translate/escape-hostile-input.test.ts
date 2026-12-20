@@ -128,6 +128,34 @@ describe("translate emitters survive hostile names in id positions (#3790)", () 
     expect(krs).toContain("usecase Get2fa {");
   });
 
+  it("openapi: a resource whose name starts with a digit gets parseable usecase and resource ids", async () => {
+    const { krs } = await openapi(
+      { info: { title: "Auth" }, paths: { "/2fa/codes": { get: {} } } },
+      { emitCrudDecoration: true },
+    );
+    expect(parseErrors(krs)).toEqual([]);
+    expect(krs).toContain("usecase Manage2fa {");
+    expect(krs).toContain("resource _2faResource {");
+  });
+
+  it("compose: the naming heuristic's guess is made a reference without a warning", async () => {
+    const { krs, warnings } = await translateInfraConfig("services:\n  2fa-svc:\n    image: x\n", {
+      from: "compose",
+    });
+    expect(parseErrors(krs)).toEqual([]);
+    expect(krs).toContain("realizes _2faSvc");
+    expect(warnings).toEqual([]);
+  });
+
+  it("system: a keyword is refused as the system name", async () => {
+    await expect(
+      translateInfraConfig(JSON.stringify({ info: { title: "A" }, paths: {} }), {
+        from: "openapi",
+        system: "service",
+      }),
+    ).rejects.toThrow('system name "service" is a keyword; choose another name');
+  });
+
   it("openapi: resources whose names give the same id share one usecase (ADR-643)", async () => {
     const { krs, warnings } = await openapi(
       {
@@ -250,12 +278,12 @@ describe("translate emitters survive hostile names in id positions (#3790)", () 
     // `Foo }` and `Foo` name the same node: one line.
     expect(krs.match(/realizes Foo$/gm)).toHaveLength(1);
     expect(krs).toContain("realizes Shop.Api");
-    // The naming heuristic goes through the same canonicalization.
+    // The naming heuristic goes through the same canonicalization, without a
+    // warning about a name the user never wrote.
     expect(krs).toContain("realizes Web");
     expect(warnings).toEqual([
       'realizes target "Foo }" for "api" is not a node id; emitted "Foo"',
       'Ignored realizes target "}" for "api": it is not a node id',
-      'realizes target "Web}" for "web-}" is not a node id; emitted "Web"',
     ]);
   });
 
