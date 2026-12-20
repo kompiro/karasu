@@ -26,6 +26,11 @@ describe("canonicalId", () => {
     ["2fa_codes", "_2faCodes"],
     ["注文 API", "注文API"],
     ["café", "Café"],
+    // The shapes TPL-3480 names: a quote, a backslash, an arrow, a `#`.
+    ['say "hi"', "SayHi"],
+    ["a\\b", "AB"],
+    ["a->b", "AB"],
+    ["#ff0000", "Ff0000"],
     // A keyword is lower-case; the upper-cased first letter makes it an id.
     ["service", "Service"],
     ["store", "Store"],
