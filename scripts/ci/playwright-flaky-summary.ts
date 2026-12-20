@@ -1,10 +1,11 @@
 // Surface Playwright retry-pass (flaky) tests in CI.
 //
-// Closes the TPL-976 / GT13-2 gap (#1271): Playwright is configured
-// with `retries: 1` in CI, so a test that fails on attempt 0 and passes on
-// attempt 1 is reported as `flaky` in Playwright's run summary but does not
-// fail the job. That is the exact failure mode #976 described — retry-pass
-// hides flakes — and there is no per-PR signal today.
+// Closes the TPL-976 / GT13-2 gap (#1271). When this was written, Playwright
+// ran with `retries: 1` in CI, so a test that failed on attempt 0 and passed on
+// attempt 1 was reported as `flaky` but did not fail the job: retry-pass hid
+// flakes (#976). Retries are 0 everywhere since #1008, and
+// `e2e-retries-policy.test.ts` keeps them there, so this summary should report
+// no flaky test; it stays as a second signal if a retry slips back in.
 //
 // This script reads the Playwright JSON report, walks its suite tree, and
 // emits two surfaces:
