@@ -43,6 +43,32 @@ export function edgeKindKey(edge: Pick<KrsEdge, "from" | "to" | "kind">): string
 }
 
 /**
+ * Compare-mode identity of one edge (#4102): its endpoint pair, its arrow kind
+ * and its authored label. Two edges between the same two nodes are the same
+ * edge across two revisions only when all three agree, so a second edge that
+ * was added or removed, or an edge whose label or kind changed, is told apart
+ * from the others of its pair (a changed one reads as removed and added,
+ * kompiro's decision on #4102). A machine-made label (`N domain edges`, the
+ * `W` / `R` markers) is not part of it: the aggregated edge stays one edge while
+ * its count moves, and its constituents are compared instead.
+ *
+ * Never parsed back. It is a JSON array, so it starts with `["` and no
+ * {@link edgeKey} does (an endpoint holding `"` is quoted, and starts with `"`):
+ * a diff map holds both forms, the pair one for readers that know no more than
+ * the pair (collapse stubs).
+ */
+export function edgeDiffKey(edge: {
+  from: string;
+  to: string;
+  kind?: EdgeKind;
+  label?: string;
+  syntheticLabel?: boolean;
+}): string {
+  const label = edge.syntheticLabel ? "" : (edge.label ?? "");
+  return JSON.stringify([edgeKey(edge), edge.kind ?? "", label]);
+}
+
+/**
  * Build the style-map key for an edge.
  *
  * Parallel edges between the same `(from, to)` pair (e.g. a sync `A -> B` and an

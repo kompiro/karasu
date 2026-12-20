@@ -1,5 +1,5 @@
 import type { KrsEdge, KrsNode } from "../types/ast.js";
-import { edgeKey, edgeKindKey } from "../view/edge-key.js";
+import { edgeDiffKey, edgeKey, edgeKindKey } from "../view/edge-key.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
 import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
 import {
@@ -52,9 +52,11 @@ export interface DiffedView {
    */
   nodesByPath: Map<string, NodeDiffMeta>;
   /**
-   * Diff state keyed by {@link edgeKey}.
-   * Matches the LayoutEdge identification used by edge-layer; sync/async
-   * pairs that share endpoints are treated as a single edge for diff purposes.
+   * Diff state of each edge under its {@link edgeDiffKey} (endpoints, kind and
+   * authored label, #4102), and of each endpoint pair under its {@link edgeKey}:
+   * the pair's one state when all its edges share it, `changed` when they
+   * differ. The renderer reads an edge's own entry first (`edgeDiffStateOf`)
+   * and the pair's for a collapse stub, which stands for the pair.
    */
   edges: Map<string, EdgeDiffMeta>;
 }
@@ -175,23 +177,54 @@ function diffEdgeArray(
   after: readonly KrsEdge[],
   diff: Map<string, EdgeDiffMeta>,
 ): KrsEdge[] {
-  const beforeByKey = new Map(before.map((e) => [edgeKey(e), e]));
+  // Each edge is paired by its own identity, not by its endpoints alone (#4102):
+  // two edges between the same two nodes are ordinary input, and pairing by the
+  // pair gave all of them one state. An edge whose label or kind changed has no
+  // partner and reads as removed and added (kompiro's decision on #4102).
+  // Counted, so a second copy of an identical edge pairs with a second copy.
+  const unpaired = new Map<string, number>();
+  for (const edge of before) {
+    const key = edgeDiffKey(edge);
+    unpaired.set(key, (unpaired.get(key) ?? 0) + 1);
+  }
   const merged: KrsEdge[] = [];
-  const seen = new Set<string>();
+  const own = new Map<string, EdgeDiffMeta>();
+  const byPair = new Map<string, DiffState[]>();
+  const record = (edge: KrsEdge, state: DiffState) => {
+    // Copies of one identical edge share a key; one that is still there keeps it
+    // `unchanged` rather than the last copy deciding.
+    const key = edgeDiffKey(edge);
+    if (own.get(key)?.state !== "unchanged") own.set(key, { state });
+    const pair = edgeKey(edge);
+    byPair.set(pair, [...(byPair.get(pair) ?? []), state]);
+    merged.push(withoutCyclic(edge));
+  };
 
   for (const edge of after) {
-    const key = edgeKey(edge);
-    diff.set(key, { state: beforeByKey.has(key) ? "unchanged" : "added" });
-    merged.push(withoutCyclic(edge));
-    seen.add(key);
+    const key = edgeDiffKey(edge);
+    const left = unpaired.get(key) ?? 0;
+    if (left > 0) unpaired.set(key, left - 1);
+    record(edge, left > 0 ? "unchanged" : "added");
   }
   for (const edge of before) {
-    const key = edgeKey(edge);
-    if (seen.has(key)) continue;
-    diff.set(key, { state: "removed" });
-    merged.push(withoutCyclic(edge));
+    const key = edgeDiffKey(edge);
+    const left = unpaired.get(key) ?? 0;
+    if (left === 0) continue;
+    unpaired.set(key, left - 1);
+    record(edge, "removed");
   }
+  for (const [key, meta] of own) diff.set(key, meta);
+  for (const [pair, states] of byPair) diff.set(pair, { state: foldPairStates(states) });
   return merged;
+}
+
+/**
+ * The state of a pair as a whole, for readers that know only the pair: one state
+ * when every edge of it has that state, `changed` when they differ.
+ */
+function foldPairStates(states: readonly DiffState[]): DiffState {
+  const distinct = new Set(states);
+  return distinct.size === 1 ? states[0] : "changed";
 }
 
 /**
@@ -232,18 +265,18 @@ function diffImplicitEdgeDetails(
   const merged = new Map<string, DomainEdgeDetail[]>();
   const keys = new Set<string>([...before.keys(), ...after.keys()]);
   // The details map is keyed `edgeKindKey` (derived-edges' `groupKey`). Its
-  // diff state lives under `edgeKey` of the same edge, so map one to the other
+  // diff state lives under the keys of the same edge, so map one to the other
   // through the edges themselves: cutting the detail key at its first `#`
   // misreads an endpoint that carries `#` or `->` (#2819).
-  const edgeDiffKeyOf = new Map<string, string>();
+  const ownerOf = new Map<string, KrsEdge>();
   for (const edge of edges) {
-    edgeDiffKeyOf.set(edgeKindKey(edge), edgeKey(edge));
+    ownerOf.set(edgeKindKey(edge), edge);
   }
 
   for (const key of keys) {
     const b = before.get(key);
     const a = after.get(key);
-    const edgeDiffKey = edgeDiffKeyOf.get(key);
+    const owner = ownerOf.get(key);
 
     if (b === undefined || a === undefined) {
       // Only one side has details. Leave the underlying edge's state as-is
@@ -283,13 +316,17 @@ function diffImplicitEdgeDetails(
     }
     merged.set(key, rows);
 
-    if ((added.length > 0 || removed.length > 0) && edgeDiffKey !== undefined) {
-      const meta = edgeDiff.get(edgeDiffKey);
-      if (meta && meta.state === "unchanged") {
-        edgeDiff.set(edgeDiffKey, {
-          state: "changed",
-          changes: { domainEdges: { added, removed } },
-        });
+    if ((added.length > 0 || removed.length > 0) && owner !== undefined) {
+      // The edge's own entry, which the renderer reads first (#4102), and its
+      // pair's, which an unchanged pair now folds to `changed` with it.
+      for (const diffKey of [edgeDiffKey(owner), edgeKey(owner)]) {
+        const meta = edgeDiff.get(diffKey);
+        if (meta && meta.state === "unchanged") {
+          edgeDiff.set(diffKey, {
+            state: "changed",
+            changes: { domainEdges: { added, removed } },
+          });
+        }
       }
     }
   }
