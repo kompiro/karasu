@@ -144,6 +144,8 @@ HEAD を見ていないことを表すので、手順 4 で使う。`otherFailed
   未解決スレッド。各スレッドの `firstLine` と URL を挙げる
 - `coderabbitUnmarkedBodyFindings` が 1 以上: CodeRabbit がレビュー本文で数えたが ID を付けなかった指摘。
   PR 上のコメントでは消せず、扱いは kompiro が決める
+- `coderabbit.unreviewedFiles` が空でない: CodeRabbit の HEAD へのレビューが変更を読めなかったファイル。どの bot も
+  読んでいないので、ファイルを挙げ、kompiro が読むかを決める（#3730）
 `headSha` は手順 6 でマージする commit と照らし合わせるので控えておく。
 
 `gate.sh` が JSON を出さずに失敗したら、エラーを kompiro に伝えて終わる（判定できないまま先へ進まない）。

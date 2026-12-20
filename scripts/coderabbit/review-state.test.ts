@@ -538,7 +538,7 @@ describe("classify", () => {
       expect(state).toEqual({ kind: "waiting" });
     });
 
-    it("waits when the review says it filed findings", () => {
+    it("waits when the summary says it filed findings (older layout)", () => {
       const state = classify(
         snapshot({
           comments: [
@@ -558,6 +558,8 @@ describe("classify", () => {
       expect(state).toEqual({ kind: "waiting" });
     });
 
+    // Current reviews with findings say so nowhere in the summary: the review of the
+    // head and its threads are what keep such a round from reading as clean.
     it("still reads the threads the review opened", () => {
       const state = classify(
         snapshot({

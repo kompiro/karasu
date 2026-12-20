@@ -48,7 +48,8 @@ CodeRabbit は approve も changes-requested も出さない（`request_changes_
 スクリプトは `recent_review` 欄の "Commits" 行が HEAD を対象に挙げていれば HEAD への答えとして読む。ほかの答えと同じく CodeRabbit が
 90 秒静かになるまでは `in_progress` で、その後、未解決の thread が無ければ `converged` を返す（#3385、#3657）。
 読めないファイルがあった回はこの文を書かず、要約コメントの `operational_warnings` 欄に「Review coverage is incomplete」と
-書くので、「Actionable comments posted」が無ければ、それも指摘の無い回として読む（#3730）。
+書くだけなので、その警告も HEAD への答えとして読む（#3730）。指摘があれば HEAD への review と thread が届き、ほかの答えと
+同じく thread の数で `changes` か `converged` かが決まる。
 
 main を取り込むだけの push に CodeRabbit はレビューを走らせず、要約コメントの先頭に「Review skipped」、HEAD の
 check に `skipped` を出す。これは未レビューを意味しない。取り込みの前のコミットへの答えはコメントの下に残っており、

@@ -44,7 +44,11 @@ const RECENT_REVIEW_STATUS_SECTION =
   /<!-- recent_review_status_start -->([\s\S]*?)<!-- recent_review_status_end -->/;
 /** What those sections say when a review found nothing to file. */
 const NO_ACTIONABLE_COMMENTS = "No actionable comments were generated";
-/** What those sections say when a review filed findings. */
+/**
+ * What those sections said, in an older layout, when a review filed findings. Current
+ * reviews with findings write it nowhere in the summary; they post a review of the head
+ * and its threads, and those decide the outcome.
+ */
 const ACTIONABLE_COMMENTS_POSTED = "Actionable comments posted";
 /** The summary comment's section of warnings about the review run itself (#3730). */
 const OPERATIONAL_WARNINGS_SECTION =
@@ -288,9 +292,11 @@ export function changeCommittedAt(
  * comment summarizes the PR and may quote the sentence.
  *
  * A review that could not read some files writes no verdict at all, only a
- * coverage warning in `operational_warnings` (#3730). Without "Actionable comments
- * posted" that is a round that filed nothing; the files it skipped are reported
- * apart ({@link unreviewedFiles}), so the author can name them to a human.
+ * coverage warning in `operational_warnings` (#3730). The summary then says only that
+ * the review of the head ended, not whether it found anything: what it found arrives
+ * as a review of the head and its threads, which {@link classify} reads as for any
+ * answer, after the same quiet period. The files it skipped are reported apart
+ * ({@link unreviewedFiles}), so the author can name them to a human.
  */
 function cleanSummaryOfHead(s: Snapshot): number | null {
   let at: number | null = null;
