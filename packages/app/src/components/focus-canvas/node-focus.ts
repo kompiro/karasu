@@ -158,7 +158,7 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
   };
 
   const focusAt = (target: Element) => {
-    const edge = target.closest(".krs-edge");
+    const edge = target.closest(EDGE_HOVER_TRIGGER);
     if (edge) {
       focusEdge(edge);
       return;

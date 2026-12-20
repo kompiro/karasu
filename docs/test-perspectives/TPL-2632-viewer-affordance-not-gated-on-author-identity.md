@@ -94,9 +94,11 @@ scope:
 - `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx`: canonical id の無いエッジの
   クリックで focus canvas が開き、hover でほかのエッジのマークが沈むこと
 - `packages/app/src/components/focus-canvas/edge-hover-trigger.test.ts`: `packages/app/src/` の下のすべての
-  stylesheet から、エッジ（`krs-edge` / `data-edge` を含む class・属性の並び）に付いた `:hover` と
-  `:not(:hover)` を集め、どれも `node-focus.ts` の `EDGE_HOVER_TRIGGER` と同じであること、peer の減光の
-  規則が JS の `EDGE_HOVER_DIM` と同じ不透明度であること。JS 側は定数を読むだけなので、`node-focus.ts`
-  以外の JS が定数を使わずに発火条件を書いた場合と、CSS-in-JS の規則は見ない
+  stylesheet で、セレクタ（入れ子の親を含む）が `krs-edge` / `data-edge` を名指す規則の `:hover` が、
+  どれも `node-focus.ts` の `EDGE_HOVER_TRIGGER` に `:hover` / `:not(:hover)` の形で付いていること。
+  別の class に付いた `:hover` も、読めない書き方（`:is(…):hover`・`&:hover`・`g:hover.x` など）も
+  落とす。peer の減光の規則が JS の `EDGE_HOVER_DIM` と同じ不透明度であることも確かめる。エッジの
+  class も属性も名指さない規則の `:hover`、core が SVG に埋め込む CSS（`canvas-controls.ts`）、
+  `node-focus.ts` 以外の JS が定数を使わずに書いた発火条件、CSS-in-JS の規則は見ない
 - `packages/e2e/tests/at-2632-deploy-edge-hover.spec.ts`: Chromium で、deploy エッジの実効
   opacity が焦点 1 / peer 0.25 になること、`<path>` のエッジが太くなること

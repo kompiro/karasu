@@ -27,8 +27,11 @@
  * the mark's own transparency instead of replacing it.
  */
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { LayoutEdge, LayoutResult } from "./layout-types.js";
+import type { LayoutEdge, LayoutNode, LayoutResult } from "./layout-types.js";
 import type { Point, Rect } from "./edge-geometry.js";
+import type { PortResolver, Side } from "./port-frame.js";
+import { portResolver } from "./layout-edges.js";
+import { FACET_DIM_OPACITY, knownFacetIds } from "./facet-overlay.js";
 import { categoryOf } from "./category-collapse.js";
 import {
   GROUP_BY_MODES,
@@ -44,6 +47,12 @@ import {
 } from "./fixtures/routing-metrics.js";
 
 const laidOut: LayoutResult[] = [];
+/**
+ * What each logical canvas's cards offer an edge, from the options it was laid
+ * out with: the outline insets the arrowhead check allows a tip. A deploy canvas
+ * has none, so its tips sit on the box.
+ */
+const portsOf = new WeakMap<LayoutResult, PortResolver | undefined>();
 vi.mock("./layout.js", async (importOriginal) => {
   const mod = await importOriginal<typeof import("./layout.js")>();
   return {
@@ -51,6 +60,7 @@ vi.mock("./layout.js", async (importOriginal) => {
     layout: (...args: Parameters<typeof mod.layout>) => {
       const res = mod.layout(...args);
       laidOut.push(res);
+      portsOf.set(res, portResolver(args[1] ?? {}));
       return res;
     },
   };
@@ -74,7 +84,11 @@ interface Canvas {
 }
 
 const canvases: Canvas[] = [];
-/** The all-views bundle of each example under each mode, as the renderer drew it. */
+/**
+ * The all-views bundle of each example under each mode, as the renderer drew
+ * it, and again with each of the example's facets selected for the overlay,
+ * which is when the renderer dims crossing marks.
+ */
 const bundles: { where: string; svg: string }[] = [];
 
 // Resolves and renders the whole corpus once; 120 s leaves the same CI headroom as the tests.
@@ -86,6 +100,11 @@ beforeAll(async () => {
       laidOut.forEach((res, i) =>
         canvases.push({ where: `${entry.name} [${mode}] #${i}`, mode, res }),
       );
+      // Only the SVG is kept: the geometry fences run on the plain renders.
+      for (const facet of knownFacetIds(entry.krsFile)) {
+        const svg = renderEveryView(entry, mode, [facet]);
+        bundles.push({ where: `${entry.name} [${mode}] facet ${facet}`, svg });
+      }
     }
   }
 }, 120_000);
@@ -132,30 +151,52 @@ function crossingsOf(res: LayoutResult): { at: Point; edges: [number, number] }[
   return out;
 }
 
-type Side = "top" | "bottom" | "left" | "right";
-
 /**
  * The longest arrowhead the built-in style sheet draws: `renderArrowMarker`
- * makes it 8 times the stroke width, and the widest built-in edge stroke is 2.5.
+ * makes it 8 times the stroke width, and the widest built-in edge stroke is 2.5
+ * (`edge[cyclic]`). Written out because neither number is exported: the factor
+ * is inline in `renderArrowMarker` and the widths are CSS text in
+ * `default-style.ts`. Any positive length finds a line that arrives through its
+ * card; this one keeps the whole arrowhead in view.
  */
 const ARROW_LENGTH = 20;
 
 const strictlyInside = (p: Point, r: Rect): boolean =>
   p.x > r.x && p.x < r.x + r.width && p.y > r.y && p.y < r.y + r.height;
 
+/** How far in a card's drawn outline sits at `along` (0..1) on `side`: 0 for a rectangle. */
+function outlineDepth(
+  ports: PortResolver | undefined,
+  card: LayoutNode,
+  side: Side,
+  along: number,
+): number {
+  const frame = ports?.(card)?.frame[side];
+  if (!frame) return 0;
+  // Past the spans the shape covers, its outline is the box (`depthAt`).
+  if (!frame.spans.some((s) => along >= s.from - 1e-9 && along <= s.to + 1e-9)) return 0;
+  return typeof frame.depth === "function" ? frame.depth(along) : frame.depth;
+}
+
+/** How far a seated tip may sit from where its outline puts it, for float noise only. */
+const SEAT_TOLERANCE = 0.5;
+
 /**
  * Where an edge's arrowhead starts: the tip moved back by the arrow's length
  * along the last segment, which is the direction the marker is drawn in.
  *
- * A tip seated on a curved outline (a database, a queue) sits a little inside
- * the card's box by design (TPL-2385), so the tip is first moved out to the
- * nearest side of the box. An arrowhead that arrives from outside then starts
- * outside the box, and one that arrives through the card starts inside it.
+ * A tip seated on a curved outline (a database, a queue) sits inside the card's
+ * box by that shape's inset on its side (TPL-2385), so such a tip is first moved
+ * out by that inset. An arrowhead that arrives from outside then starts outside
+ * the box, and one that arrives through the card starts inside it. A tip deeper
+ * in the box than its card's outline (any depth, on a rectangle) has its
+ * arrowhead under the card already: `deep`.
  */
 function arrowheadOf(
   e: LayoutEdge,
-  card: Rect,
-): { base: Point; side: Side; seated: boolean } | undefined {
+  card: LayoutNode,
+  ports: PortResolver | undefined,
+): { base: Point; side: Side; seated: boolean; deep: boolean } | undefined {
   const pts = pointsOf(e);
   const tip = pts[pts.length - 1];
   // The last segment with a direction; a zero-length one has none to draw along.
@@ -164,24 +205,33 @@ function arrowheadOf(
   if (k < 0) return undefined;
   const len = Math.hypot(tip.x - pts[k].x, tip.y - pts[k].y);
   const [dx, dy] = [(tip.x - pts[k].x) / len, (tip.y - pts[k].y) / len];
-  const gaps: [Side, number][] = [
-    ["left", tip.x - card.x],
-    ["right", card.x + card.width - tip.x],
-    ["top", tip.y - card.y],
-    ["bottom", card.y + card.height - tip.y],
-  ];
-  const [side] = gaps.reduce((a, b) => (Math.abs(b[1]) < Math.abs(a[1]) ? b : a));
-  const seated = strictlyInside(tip, card);
-  const onBox = !seated
-    ? tip
-    : side === "left" || side === "right"
-      ? { x: side === "left" ? card.x : card.x + card.width, y: tip.y }
-      : { x: tip.x, y: side === "top" ? card.y : card.y + card.height };
-  return {
-    base: { x: onBox.x - dx * ARROW_LENGTH, y: onBox.y - dy * ARROW_LENGTH },
-    side,
-    seated,
-  };
+  const sides = (["top", "bottom", "left", "right"] as const).map((side) => {
+    const horizontal = side === "top" || side === "bottom";
+    const along = horizontal ? (tip.x - card.x) / card.width : (tip.y - card.y) / card.height;
+    const gap = {
+      top: tip.y - card.y,
+      bottom: card.y + card.height - tip.y,
+      left: tip.x - card.x,
+      right: card.x + card.width - tip.x,
+    }[side];
+    const onSide = horizontal
+      ? { x: tip.x, y: side === "top" ? card.y : card.y + card.height }
+      : { x: side === "left" ? card.x : card.x + card.width, y: tip.y };
+    return { side, gap, onSide, slack: gap - outlineDepth(ports, card, side, along) };
+  });
+  const base = (from: Point) => ({ x: from.x - dx * ARROW_LENGTH, y: from.y - dy * ARROW_LENGTH });
+  if (!strictlyInside(tip, card)) {
+    const { side } = sides.reduce((a, b) => (Math.abs(b.gap) < Math.abs(a.gap) ? b : a));
+    return { base: base(tip), side, seated: false, deep: false };
+  }
+  const on = sides
+    .filter((s) => s.slack <= SEAT_TOLERANCE)
+    .sort((a, b) => Math.abs(a.slack) - Math.abs(b.slack))[0];
+  if (!on) {
+    const { side } = sides.reduce((a, b) => (b.gap < a.gap ? b : a));
+    return { base: base(tip), side, seated: true, deep: true };
+  }
+  return { base: base(on.onSide), side: on.side, seated: true, deep: false };
 }
 
 // Each test walks every view of every example. Under coverage instrumentation
@@ -271,32 +321,46 @@ describe("routing over every view of every example (TPL-1927)", { timeout: 60_00
       for (const e of res.edges) {
         const card = endpointsOf(res, e)[1];
         if (!card) continue;
-        const head = arrowheadOf(e, card);
+        const head = arrowheadOf(e, card, portsOf.get(res));
         if (!head) continue;
         sides.add(head.side);
-        if (head.seated) seated++;
-        if (strictlyInside(head.base, card)) hidden.push(`${where}: ${e.from} -> ${e.to}`);
+        if (head.seated && !head.deep) seated++;
+        if (head.deep) hidden.push(`${where}: ${e.from} -> ${e.to} (tip inside its outline)`);
+        else if (strictlyInside(head.base, card)) hidden.push(`${where}: ${e.from} -> ${e.to}`);
       }
     }
     expect(hidden).toEqual([]);
     // Arrowheads arrive at every side of a card, and some tips sit inside the
-    // box on a curved outline, so the check is not carried by one easy case.
+    // box on a curved outline (moved out by its inset, not by their depth), so
+    // the check is not carried by one easy case.
     expect({ sides: [...sides].sort(), seated: seated > 0 }).toEqual({
       sides: ["bottom", "left", "right", "top"],
       seated: true,
     });
   });
 
-  it("no crossing mark carries an opacity attribute, which CSS dimming would replace (#3090, TPL-3090)", () => {
+  it("no crossing mark carries an opacity, which CSS dimming would replace (#3090, TPL-3090)", () => {
     const kinds = new Set<string>();
     const opaque: string[] = [];
+    // The facet overlay dims a mark by wrapping it (`followEdges`).
+    const dimWrapper = `<g opacity="${FACET_DIM_OPACITY}">`;
+    let dimmed = 0;
     for (const { where, svg } of bundles) {
-      for (const [tag, name] of svg.matchAll(/<(\w+)\b[^>]*\sdata-edges="[^"]*"[^>]*>/g)) {
+      for (const m of svg.matchAll(/<(\w+)\b[^>]*\sdata-edges="[^"]*"[^>]*>/g)) {
+        const [tag, name] = m;
         kinds.add(name);
-        if (/\sopacity="/.test(tag)) opaque.push(`${where}: ${tag}`);
+        if (svg.slice(m.index - dimWrapper.length, m.index) === dimWrapper) dimmed++;
+        // An `opacity` attribute, or an `opacity` declaration in `style`; the
+        // stroke and fill opacities multiply with the CSS dim and are fine.
+        const style = /\sstyle="([^"]*)"/.exec(tag)?.[1] ?? "";
+        if (/\sopacity="/.test(tag) || /(?:^|;)\s*opacity\s*:/.test(style)) {
+          opaque.push(`${where}: ${tag}`);
+        }
       }
     }
     expect(opaque).toEqual([]);
+    // The overlay renders reach marks it dims, the case the CSS-only corpus has none of.
+    expect(dimmed).toBeGreaterThan(0);
     // Every kind of mark is drawn somewhere in the corpus: hop paths, count
     // chips with their numerals, and trunk bands.
     expect([...kinds]).toEqual(expect.arrayContaining(["circle", "path", "polyline", "text"]));

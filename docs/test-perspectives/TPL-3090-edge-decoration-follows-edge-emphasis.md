@@ -95,11 +95,13 @@ scope:
   diff モードでも、マークは名指すエッジがすべて薄いときだけ薄くなること（どちらも無いときは出力が変わらない）
 - `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx`: node focus と edge hover の規則が
   無関係なマークだけを選ぶこと
-- `packages/core/src/renderer/routing-corpus.test.ts` › `no crossing mark carries an opacity attribute, which CSS dimming would replace (#3090, TPL-3090)`:
+- `packages/core/src/renderer/routing-corpus.test.ts` › `no crossing mark carries an opacity, which CSS dimming would replace (#3090, TPL-3090)`:
   全 example の all-views bundle（system・drill-down・deploy の各ビュー）を全 Group-by モードで描き、
-  `data-edges` を持つ要素のどれも presentation 属性の `opacity` を持たないこと。ホップの `<path>`・
-  合流の数の `<circle>` と `<text>`・trunk band の `<polyline>` がすべて corpus に描かれることも確かめる。
-  `data-edges` を持たない装飾（項目 1 の違反）と、bundle 以外の入口（`compile`・all-layers など。
-  同じ `renderEdgeLayer` を通る）だけが描く要素は見ない
+  facet を持つ example はその facet を 1 つずつ overlay で選んでもう一度描いて、`data-edges` を持つ
+  要素のどれも `opacity` を属性にも `style` の宣言にも持たないこと（`stroke-opacity` / `fill-opacity`
+  は掛け合わされるので構わない）。ホップの `<path>`・合流の数の `<circle>` と `<text>`・trunk band の
+  `<polyline>` がすべて描かれること、overlay が沈めるマークがあることも確かめる。diff モード
+  （compare の描画）でだけ描かれる要素、`data-edges` を持たない装飾（項目 1 の違反）、bundle 以外の
+  入口（`compile`・all-layers など。同じ `renderEdgeLayer` を通る）だけが描く要素は見ない
 - `packages/e2e/tests/at-3090-crossing-marks-follow-edge-focus.spec.ts`: Chromium で computed opacity が
   0.12 / 0.25 になり、焦点のマークは 1 のままであること
