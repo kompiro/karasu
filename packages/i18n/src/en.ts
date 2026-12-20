@@ -383,7 +383,7 @@ export const en: Translations = {
   "diagnostic.boundaryMembershipNotDrawn.message": ({ nodeId, boundaryId }) =>
     `The "${boundaryId}" frame does not reach "${nodeId}" in this view; the membership is marked on the card`,
   "diagnostic.drillAnchorShared.message": ({ nodeId, anchor, ownerId }) =>
-    `"${nodeId}" has no drill-down level of its own in the exported diagram: its anchor #${anchor} ${
+    `The exported diagram has no level for "${nodeId}" at #${anchor}: the anchor ${
       ownerId === undefined
         ? "opens the top level of the view. Rename it"
         : `already opens "${ownerId}". Make the two ids differ in a letter or a digit`

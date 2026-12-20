@@ -38,8 +38,8 @@ type AnchorView = "system" | "entity" | "org";
 type Holder = { key: string; id?: string };
 
 /**
- * @param diagnostics Where a node left without a level is reported; once per
- *   node, as a bundle may plan one view twice.
+ * @param diagnostics Where a node left without a level is reported; once, as
+ *   two top-level nodes of one id have one path and both would report it.
  */
 function anchorOwner(
   view: AnchorView,
