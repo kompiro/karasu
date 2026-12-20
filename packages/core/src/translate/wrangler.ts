@@ -1,6 +1,7 @@
 import { quoteString } from "../formatter/quote-string.js";
 import { parse as parseToml } from "smol-toml";
 import type { Translator, TranslatorContext } from "./translator.js";
+import { canonicalId, reserveId } from "./identifier.js";
 
 /**
  * `--from wrangler` — extract the physical layer of a Cloudflare Workers app
@@ -50,8 +51,6 @@ interface ExternalService {
   label?: string;
 }
 
-const IDENT_START = /[A-Za-z_]/;
-
 /**
  * Top-level `wrangler.toml` binding keys this translator maps. Anything else
  * that looks like a binding (array-of-tables with a `binding` field) triggers
@@ -64,19 +63,6 @@ const HANDLED_BINDING_KEYS = new Set([
   "vectorize",
   "services",
 ]);
-
-/**
- * Turn an arbitrary binding / resource name into a valid `.krs` PascalCase
- * identifier. Non-alphanumeric runs become word boundaries; a leading digit is
- * prefixed with `_`. Returns undefined when nothing usable remains.
- */
-function toIdentifier(raw: unknown): string | undefined {
-  if (typeof raw !== "string") return undefined;
-  const parts = raw.split(/[^A-Za-z0-9]+/).filter(Boolean);
-  if (parts.length === 0) return undefined;
-  const pascal = parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join("");
-  return IDENT_START.test(pascal) ? pascal : `_${pascal}`;
-}
 
 function asArray(value: unknown): Record<string, unknown>[] {
   if (!Array.isArray(value)) return [];
@@ -94,16 +80,9 @@ function dedupe(
   used: Set<string>,
   onWarning?: (message: string) => void,
 ): string {
-  let id = candidate;
-  let n = 2;
-  while (used.has(id)) {
-    id = `${candidate}${n++}`;
-  }
-  if (id !== candidate) {
-    onWarning?.(`Duplicate binding name "${candidate}"; renamed to "${id}".`);
-  }
-  used.add(id);
-  return id;
+  return reserveId(candidate, used, (from, to) =>
+    onWarning?.(`Duplicate binding name "${from}"; renamed to "${to}".`),
+  );
 }
 
 /**
@@ -117,7 +96,7 @@ function bindingId(
   used: Set<string>,
   onWarning?: (message: string) => void,
 ): string {
-  const candidate = toIdentifier(entry.binding) ?? toIdentifier(entry[resourceNameKey]) ?? fallback;
+  const candidate = canonicalId(entry.binding) ?? canonicalId(entry[resourceNameKey]) ?? fallback;
   return dedupe(candidate, used, onWarning);
 }
 
@@ -141,8 +120,7 @@ function durableObjectService(
 ): ExternalService {
   const taken = (id: string) => used.has(id) || serviceTargets.has(id);
   const className = typeof entry.class_name === "string" ? entry.class_name : undefined;
-  const candidate =
-    toIdentifier(entry.binding) ?? toIdentifier(entry.class_name) ?? "DurableObject";
+  const candidate = canonicalId(entry.binding) ?? canonicalId(entry.class_name) ?? "DurableObject";
   if (!taken(candidate)) {
     used.add(candidate);
     return { id: candidate };
@@ -173,8 +151,8 @@ export class WranglerTranslator implements Translator {
 
     const onWarning = context.onWarning;
     const workerName = typeof doc.name === "string" ? doc.name : (context.inputName ?? "worker");
-    const systemName = toIdentifier(context.system) ?? toIdentifier(workerName) ?? "Worker";
-    const workerId = toIdentifier(workerName) ?? systemName;
+    const systemName = canonicalId(context.system) ?? canonicalId(workerName) ?? "Worker";
+    const workerId = canonicalId(workerName) ?? systemName;
 
     const used = new Set<string>([workerId]);
     const infra: InfraNode[] = [];
@@ -226,14 +204,14 @@ export class WranglerTranslator implements Translator {
     }
     // Workers AI → external model service
     if (doc.ai && typeof doc.ai === "object") {
-      const candidate = toIdentifier((doc.ai as Record<string, unknown>).binding) ?? "WorkersAi";
+      const candidate = canonicalId((doc.ai as Record<string, unknown>).binding) ?? "WorkersAi";
       externals.push({ id: dedupe(candidate, used, onWarning) });
     }
     // Service binding targets, read before the Durable Objects so a Durable
     // Object id cannot land on one of them (see durableObjectService).
     const serviceTargets: string[] = [];
     for (const e of asArray(doc.services)) {
-      const id = toIdentifier(e.service) ?? toIdentifier(e.binding);
+      const id = canonicalId(e.service) ?? canonicalId(e.binding);
       if (id) serviceTargets.push(id);
     }
     // Durable Objects → service [external] (opaque stateful actor; notation-watch)

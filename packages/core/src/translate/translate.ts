@@ -4,6 +4,7 @@ import { K8sTranslator } from "./k8s.js";
 import { OpenApiTranslator } from "./openapi.js";
 import { WranglerTranslator } from "./wrangler.js";
 import type { Translator, TranslatorContext } from "./translator.js";
+import { isKrsId } from "./identifier.js";
 
 /** Input formats accepted by {@link translateInfraConfig}. */
 export type TranslateFormat = "compose" | "k8s" | "openapi" | "db" | "wrangler";
@@ -107,6 +108,18 @@ export async function translateInfraConfig(
     emitCrudDecoration: options.emitCrudDecoration,
     onWarning: (message) => warnings.push(message),
   };
+
+  // A name given explicitly is the user's choice, so it is checked rather than
+  // rewritten like the names taken from the input (#3790).
+  const explicitNames = [
+    ["service", options.from === "openapi" ? options.service : undefined],
+    ["database", options.from === "db" ? options.database : undefined],
+  ] as const;
+  for (const [kind, name] of explicitNames) {
+    if (name !== undefined && !isKrsId(name)) {
+      throw new Error(`${kind} name "${name}" is not a valid identifier`);
+    }
+  }
 
   let krs = await translatorFor(options.from).translate(input, context);
 

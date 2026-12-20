@@ -4,6 +4,7 @@ import { ComposeTranslator } from "./compose.js";
 import { K8sTranslator } from "./k8s.js";
 import { Parser } from "../parser/parser.js";
 import type { TranslatorContext } from "./translator.js";
+import { translateInfraConfig, type TranslateInfraOptions } from "./translate.js";
 
 // Translate emitters take values from files karasu does not control — an
 // OpenAPI `summary` is free-form prose. Before #2087 those were interpolated
@@ -83,5 +84,204 @@ describe("translate emitters survive hostile input", () => {
       inputName: "k8s",
     } as TranslatorContext);
     expect(parseErrors(krs)).toEqual([]);
+  });
+});
+
+// #3790: the cases above are string values. A name karasu does not control
+// also lands in id positions (`service <id>`, `usecase <id>`, `realizes <ref>`),
+// where it cannot be quoted away; every one goes through identifier.ts.
+describe("translate emitters survive hostile names in id positions (#3790)", () => {
+  const openapi = (spec: object, extra: Partial<TranslateInfraOptions> = {}) =>
+    translateInfraConfig(JSON.stringify(spec), { from: "openapi", inputName: "api", ...extra });
+
+  it("openapi: the Issue's reproduction parses, with the braces dropped from the ids", async () => {
+    const yaml = [
+      "openapi: 3.0.0",
+      'info: { title: "Orders }", version: "1" }',
+      "paths:",
+      "  /x}:",
+      '    get: { responses: { "200": { description: ok } } }',
+      "",
+    ].join("\n");
+    const { krs } = await translateInfraConfig(yaml, { from: "openapi", inputName: "api" });
+    expect(parseErrors(krs)).toEqual([]);
+    expect(krs).toContain("service Orders {");
+    expect(krs).toContain("  domain OrdersApi {");
+    expect(krs).toContain("    usecase ManageX {");
+    // The label keeps the name as written.
+    expect(krs).toContain('label "manage x}"');
+  });
+
+  it("openapi: a title with nothing usable falls back to the input name", async () => {
+    const { krs } = await openapi({ info: { title: "}}" }, paths: { "/a": { get: {} } } });
+    expect(parseErrors(krs)).toEqual([]);
+    expect(krs).toContain("service Api {");
+  });
+
+  it("openapi: a leading digit gets a leading _, and only where it leads", async () => {
+    const { krs } = await openapi(
+      { info: { title: "2fa" }, paths: { "/2fa": { get: {} } } },
+      { granularity: "operation" },
+    );
+    expect(parseErrors(krs)).toEqual([]);
+    expect(krs).toContain("service _2fa {");
+    expect(krs).toContain("usecase Get2fa {");
+  });
+
+  it("openapi: resources whose names give the same id share one usecase (ADR-643)", async () => {
+    const { krs, warnings } = await openapi(
+      {
+        info: { title: "Shop" },
+        paths: {
+          "/x}": { get: {} },
+          "/x": { post: {} },
+          "/order-items": { get: {} },
+          "/order_items": { delete: {} },
+        },
+      },
+      { emitBindings: true },
+    );
+    expect(parseErrors(krs)).toEqual([]);
+    expect(krs.match(/usecase ManageX \{/g)).toHaveLength(1);
+    expect(krs).toContain("- GET /x}");
+    expect(krs).toContain("- POST /x");
+    expect(krs.match(/usecase ManageOrderItems \{/g)).toHaveLength(1);
+    expect(krs).toContain("resource OrderItemsResource {");
+    expect(warnings).toEqual([]);
+  });
+
+  it("openapi: two operations whose ids collide get a numeric suffix and a warning", async () => {
+    const { krs, warnings } = await openapi(
+      {
+        info: { title: "Shop" },
+        paths: { "/a": { get: { operationId: "getX" } }, "/b": { get: { operationId: "get_x" } } },
+      },
+      { granularity: "operation" },
+    );
+    expect(parseErrors(krs)).toEqual([]);
+    expect(krs).toContain('usecase GetX { label "GET /a" }');
+    expect(krs).toContain('usecase GetX2 { label "GET /b" }');
+    expect(warnings).toEqual(['Two usecases map to the id "GetX"; renamed one to "GetX2".']);
+  });
+
+  it("openapi: a resource usecase and an operation usecase that collide; the resource keeps its pair", async () => {
+    const { krs } = await openapi(
+      {
+        info: { title: "Shop" },
+        paths: { "/x": { get: {} }, "/{id}": { get: { operationId: "ManageX" } } },
+      },
+      { emitBindings: true },
+    );
+    expect(parseErrors(krs)).toEqual([]);
+    expect(krs).toContain("usecase ManageX {");
+    expect(krs).toContain("resource XResource {");
+    expect(krs).toContain('usecase ManageX2 { label "GET /{id}" }');
+  });
+
+  it("openapi: an explicit service name that is not an id is refused, not rewritten", async () => {
+    const spec = { info: { title: "Shop" }, paths: { "/a": { get: {} } } };
+    await expect(openapi(spec, { service: "Order Service" })).rejects.toThrow(
+      'service name "Order Service" is not a valid identifier',
+    );
+    await expect(openapi(spec, { service: "service" })).rejects.toThrow(/not a valid identifier/);
+    // An id the lexer reads, ASCII or not, is used as given.
+    expect((await openapi(spec, { service: "注文" })).krs).toContain("service 注文 {");
+    // `service` is an openapi option; another format ignores it.
+    await expect(
+      translateInfraConfig("services: {}\n", { from: "compose", service: "Order Service" }),
+    ).resolves.toBeDefined();
+  });
+
+  it("db: a table name with a leading digit becomes an id", async () => {
+    const sql = "CREATE TABLE 2fa_codes (id INT PRIMARY KEY);\n";
+    const { krs } = await translateInfraConfig(sql, {
+      from: "db",
+      inputName: "app",
+      emitBindings: true,
+    });
+    expect(parseErrors(krs)).toEqual([]);
+    expect(krs).toContain("table _2faCodesTable");
+    expect(krs).toContain("entity _2faCodes {");
+    expect(krs).toContain("usecase Manage2faCodes {");
+  });
+
+  it("db: two tables whose ids collide are suffixed alike in every id that names them", async () => {
+    const sql = [
+      "CREATE TABLE order_items (id INT PRIMARY KEY);",
+      "CREATE TABLE orderItems (id INT PRIMARY KEY);",
+      "",
+    ].join("\n");
+    const { krs, warnings } = await translateInfraConfig(sql, {
+      from: "db",
+      inputName: "app",
+      emitBindings: true,
+    });
+    expect(parseErrors(krs)).toEqual([]);
+    for (const id of ["OrderItems", "OrderItems2"]) {
+      expect(krs).toContain(`table ${id}Table`);
+      expect(krs).toContain(`entity ${id} {`);
+      expect(krs).toContain(`table App.${id}Table`);
+      expect(krs).toContain(`usecase Manage${id} {`);
+      expect(krs).toContain(`resource App.${id}Table {`);
+    }
+    expect(warnings).toEqual([
+      'Two tables map to the id "OrderItems"; renamed one to "OrderItems2".',
+    ]);
+  });
+
+  it("db: an explicit database name that is not an id is refused", async () => {
+    await expect(
+      translateInfraConfig("CREATE TABLE a (id INT);\n", { from: "db", database: "1db" }),
+    ).rejects.toThrow('database name "1db" is not a valid identifier');
+  });
+
+  it("compose: a realizes label that is not a reference is canonicalized, with a warning", async () => {
+    const yaml = [
+      "services:",
+      "  api:",
+      "    labels:",
+      '      karasu/realizes: "Foo }, Foo, Shop.Api, }"',
+      "  web-}:",
+      "    image: web",
+      "",
+    ].join("\n");
+    const { krs, warnings } = await translateInfraConfig(yaml, { from: "compose" });
+    expect(parseErrors(krs)).toEqual([]);
+    // `Foo }` and `Foo` name the same node: one line.
+    expect(krs.match(/realizes Foo$/gm)).toHaveLength(1);
+    expect(krs).toContain("realizes Shop.Api");
+    // The naming heuristic goes through the same canonicalization.
+    expect(krs).toContain("realizes Web");
+    expect(warnings).toEqual([
+      'realizes target "Foo }" for "api" is not a node id; emitted "Foo"',
+      'Ignored realizes target "}" for "api": it is not a node id',
+      'realizes target "Web}" for "web-}" is not a node id; emitted "Web"',
+    ]);
+  });
+
+  it("k8s: a realizes label with nothing usable leaves the TODO, as an unresolved one does", async () => {
+    const yaml = [
+      "apiVersion: apps/v1",
+      "kind: Deployment",
+      "metadata:",
+      "  name: api",
+      "  labels:",
+      '    karasu/realizes: "}"',
+      "",
+    ].join("\n");
+    const { krs, warnings } = await translateInfraConfig(yaml, { from: "k8s" });
+    expect(parseErrors(krs)).toEqual([]);
+    expect(krs).toContain("// TODO: realizes ?");
+    expect(warnings).toEqual([
+      'Ignored realizes target "}" for "api": it is not a node id',
+      'Could not resolve realizes for "api"',
+    ]);
+  });
+
+  it("wrangler: a binding name with a leading digit becomes an id", async () => {
+    const toml = 'name = "w"\n\n[[kv_namespaces]]\nbinding = "2FA"\nid = "x"\n';
+    const { krs } = await translateInfraConfig(toml, { from: "wrangler" });
+    expect(parseErrors(krs)).toEqual([]);
+    expect(krs).toContain("_2FA");
   });
 });

@@ -1,4 +1,5 @@
 import { parse as parseYaml } from "yaml";
+import { canonicalReference } from "./identifier.js";
 
 /**
  * Parses `karasu.map.yaml` content into a map from deploy unit name →
@@ -82,6 +83,36 @@ export function resolveRealizes(
 }
 
 /**
+ * The resolved targets as `.krs` references. A target comes from a label, the
+ * map file or the unit name, none of which karasu controls, so each goes
+ * through canonicalReference (#3790): a target that is already a reference is
+ * kept as written, one that is not (`Foo }`) is canonicalized with a warning,
+ * since it may no longer name the node meant, and one with nothing usable is
+ * dropped with a warning. Targets that end up the same are emitted once.
+ */
+function realizesTargets(
+  unitName: string,
+  services: readonly string[],
+  onWarning?: (message: string) => void,
+): string[] {
+  const targets: string[] = [];
+  for (const raw of services) {
+    const target = canonicalReference(raw);
+    if (target === undefined) {
+      onWarning?.(`Ignored realizes target "${raw}" for "${unitName}": it is not a node id`);
+      continue;
+    }
+    if (target !== raw.trim()) {
+      onWarning?.(
+        `realizes target "${raw}" for "${unitName}" is not a node id; emitted "${target}"`,
+      );
+    }
+    if (!targets.includes(target)) targets.push(target);
+  }
+  return targets;
+}
+
+/**
  * Emits `realizes` lines for a resolved result, or a TODO comment.
  * Reports a warning through `onWarning` when unresolved — the CLI routes it to
  * stderr, the App surfaces it in the UI.
@@ -92,7 +123,8 @@ export function realizesLines(
   onWarning?: (message: string) => void,
 ): string[] {
   if (result.resolved) {
-    return result.services.map((s) => `    realizes ${s}`);
+    const targets = realizesTargets(unitName, result.services, onWarning);
+    if (targets.length > 0) return targets.map((s) => `    realizes ${s}`);
   }
   onWarning?.(`Could not resolve realizes for "${unitName}"`);
   return [
