@@ -138,6 +138,37 @@ describe("checklistItems", () => {
     ]);
   });
 
+  it("keeps a fence open until a line closes it the CommonMark way", () => {
+    const text = [
+      "## チェックリスト",
+      "",
+      "- [ ] held [guard: `a.test.ts`]",
+      "",
+      "````md",
+      "```md",
+      "- [ ] an example inside the fence",
+      "```",
+      "````",
+      "",
+      "```",
+      "```md",
+      "- [ ] after a fence line with an info string",
+      "```",
+    ].join("\n");
+    expect(checklistItems(text)).toEqual([{ guarded: true }]);
+  });
+
+  it("reads frontmatter written with CRLF", () => {
+    const text =
+      "---\r\nid: TPL-12\r\nstatus: active\r\n---\r\n\r\n## チェックリスト\r\n\r\n- [ ] x\r\n";
+    expect(parseTpl("p", text)).toEqual({
+      id: "TPL-12",
+      path: "p",
+      status: "active",
+      items: [{ guarded: false }],
+    });
+  });
+
   it("tells a TPL without a checklist heading from one with an empty checklist", () => {
     expect(checklistItems("## 発生パターン\n\n- [ ] x\n")).toBeUndefined();
     expect(checklistItems("## チェックリスト\n\nProse only.\n")).toEqual([]);
@@ -200,6 +231,25 @@ describe("parseRules", () => {
       { line: 13, text: "- When a diff reads\n  a value. (TPL-1)" },
       { line: 15, text: "- When a diff writes. (TPL-4)" },
     ]);
+  });
+});
+
+describe("parseRules, fenced examples", () => {
+  it("does not let a shorter fence line inside a longer fence end it", () => {
+    const text = [
+      "# R",
+      "",
+      "- When A. (TPL-1)",
+      "",
+      "````md",
+      "```",
+      "- not a rule",
+      "```",
+      "````",
+      "",
+      "- When B.",
+    ].join("\n");
+    expect(parseRules(text).map((rule) => rule.text)).toEqual(["- When A. (TPL-1)", "- When B."]);
   });
 });
 

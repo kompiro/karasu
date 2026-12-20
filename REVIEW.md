@@ -73,6 +73,15 @@ a test, a lint or a CI check, not here.
   or a style, check that it edits the text through the editor/document path and lets compile
   re-derive the view. _(Important)_ (TPL-1207)
 
+## Locale
+
+- When a diff changes where a host reads the locale from (the browser in
+  `packages/app/src/i18n/locale.ts`, the environment in the CLI, LSP or VS Code extension) or how
+  `packages/i18n/src/locale.ts` normalizes it, check that it follows the host's whole precedence
+  chain (POSIX `LC_ALL` > `LC_MESSAGES` > `LANG`, browser `navigator.languages`), treats empty
+  values as unset, and names any source it skips with a reason in a comment. _(Important)_
+  (TPL-2536)
+
 ## Diagnostic positions
 
 - When a diff prints or converts a diagnostic position, check that it uses the file carried in the

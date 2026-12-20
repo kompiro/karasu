@@ -4,8 +4,9 @@ Adds to the root `REVIEW.md`. Only rules a program cannot decide. Rules end with
 (`docs/test-perspectives/`).
 
 - When a diff adds a command that takes a path or changes how one is read, check that it goes
-  through `src/path-arg.ts` (`resolveKrsFileOrExit`, `fileArgumentOrExit`, `resolveTargets`) and
-  that diagnostic positions name the file actually read (`dir/index.krs:3:5`). _(Important)_
+  through the shared path helpers (`resolveKrsFileOrExit` in `src/compile-system-view.ts`,
+  `fileArgumentOrExit` in `src/path-arg.ts`, `resolveTargets` in `src/find-files.ts`) and that
+  diagnostic positions name the file actually read (`dir/index.krs:3:5`). _(Important)_
   (TPL-2942)
 - When a diff changes how the CLI fills the file system passed to `compileProject`, check that
   every file reachable by imports (including `.krs.style`) is written at its real relative path,

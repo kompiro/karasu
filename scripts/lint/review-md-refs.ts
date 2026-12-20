@@ -97,7 +97,17 @@ const IDENTIFIER_SPAN = /`([.-]?[A-Za-z_][\w.\-/:]*)(\(\))?`/g;
 const IDENTIFIER_SKIP = new Set(["true", "false", "code", "else", "default"]);
 
 const ITEM_START = /^(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)/;
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+
+/**
+ * Whether `line` closes the fence `open` (CommonMark): the same character, at
+ * least as long, and nothing but whitespace after it. A longer example fence can
+ * hold a shorter fence line, and ` ```md ` inside a block does not close it.
+ */
+function closesFence(line: string, open: string): boolean {
+  const m = FENCE.exec(line);
+  return m !== null && m[1][0] === open[0] && m[1].length >= open.length && m[2].trim() === "";
+}
 const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const COMMENT_LINE = /^\s*<!--[\s\S]*-->\s*$/;
 /** A code span: a backtick run closed by the next run of exactly the same length (CommonMark). */
@@ -133,13 +143,13 @@ export function checklistItems(markdown: string): { guarded: boolean }[] | undef
   let afterBlank = false;
   for (; i < lines.length; i++) {
     const line = lines[i];
-    const opener = FENCE.exec(line.replace(ITEM_START, ""));
     if (fence !== undefined) {
-      if (opener && opener[1][0] === fence[0] && opener[1].length >= fence.length)
-        fence = undefined;
+      if (closesFence(line.trimStart(), fence)) fence = undefined;
       continue;
     }
-    if (opener) {
+    const opener = FENCE.exec(line.replace(ITEM_START, ""));
+    // A backtick fence's info string cannot hold a backtick (CommonMark).
+    if (opener && !(opener[1][0] === "`" && opener[2].includes("`"))) {
       fence = opener[1];
       if (inChecklist && ITEM_START.test(line)) items.push((current = [line]));
       continue;
@@ -176,7 +186,8 @@ export function checklistItems(markdown: string): { guarded: boolean }[] | undef
 }
 
 /** Parses one TPL file: frontmatter `id` and `status`, and its checklist items. */
-export function parseTpl(path: string, text: string): Tpl | undefined {
+export function parseTpl(path: string, raw: string): Tpl | undefined {
+  const text = raw.replace(/\r\n/g, "\n");
   const front = /^---\n([\s\S]*?)\n---/.exec(text);
   if (!front) return undefined;
   const field = (name: string): string =>
@@ -195,10 +206,17 @@ export function parseRules(markdown: string): Rule[] {
   const rules: Rule[] = [];
   let current: Rule | undefined;
   let preamble = false;
-  let fenced = false;
+  let fence: string | undefined;
   markdown.split("\n").forEach((text, i) => {
-    if (/^\s*```/.test(text)) fenced = !fenced;
-    if (fenced) return;
+    if (fence !== undefined) {
+      if (closesFence(text.trimStart(), fence)) fence = undefined;
+      return;
+    }
+    const opener = FENCE.exec(text.trimStart());
+    if (opener && !(opener[1][0] === "`" && opener[2].includes("`"))) {
+      fence = opener[1];
+      return;
+    }
     const heading = /^#{1,6} (.*)$/.exec(text);
     if (heading) {
       current = undefined;
