@@ -65,3 +65,9 @@ jobs:
       # `scripts/lint/design-doc-refs.test.ts` fails if either side loses the step.
       - name: No Design Doc citations outside docs/
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/lint/design-doc-refs.ts
+
+      # Same reasoning for REVIEW.md (Issue #4160): a REVIEW.md or a TPL edit,
+      # which can strand a citation, reaches only this stub.
+      # `scripts/lint/review-md-refs.test.ts` fails if either side loses the step.
+      - name: REVIEW.md rules cite live TPLs and names
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/lint/review-md-refs.ts

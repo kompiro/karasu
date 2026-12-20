@@ -116,6 +116,13 @@ pre-push:
       # workflows and rules can all gain one. CI runs it from both jobs that
       # report `Check`: `ci.yml` and the docs-only stub `ci-skip.yml`.
       run: pnpm run lint:design-doc-refs
+    review-md-refs:
+      # Every REVIEW.md rule cites an active TPL that still has an item no guard
+      # holds, and the names it puts in backticks still exist (Issue #4160).
+      # No `glob` on purpose: a code rename breaks a rule without touching a
+      # REVIEW.md. CI runs it from both jobs that report `Check`: `ci.yml` and
+      # the docs-only stub `ci-skip.yml`.
+      run: pnpm run lint:review-md-refs
     at-check-coverage:
       # Also globs packages/e2e/tests/** so the exact e2e linkage guards
       # (orphan-spec / stale-spec-ref, Issue #1680) fire when a spec is added

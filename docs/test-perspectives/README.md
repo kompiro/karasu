@@ -99,6 +99,8 @@ scope:
 新しい箇所も捕まえるかはプログラムでは判定できないので、TPL を変える PR のレビューが見る。間違った
 `[guard: …]` は、守られていない項目を守られていると読ませるので、印が無いより悪い。迷ったら印を付けない。
 
+印の無い項目と `[judgment]` の項目の一部は、レビューする人が読む `REVIEW.md` の規則にもなっている（規則の末尾に TPL を引く。[#4160](https://github.com/kompiro/karasu/issues/4160)）。印や項目を変えたら、その TPL を引いている `REVIEW.md` の行も同じ PR で見直す（`.claude/rules/review-md.md`）。引用先が `active` で `[guard: …]` の無い項目が残っていることは `pnpm lint:review-md-refs` が検査する。
+
 印から TPL ごとの状態を導出する（TPL に状態を書かない）。
 
 | 状態 | 条件 | 意味 |

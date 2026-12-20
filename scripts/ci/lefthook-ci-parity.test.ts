@@ -143,6 +143,16 @@ const PARITY: Record<string, Parity> = {
         "ci-skip.yml runs the same script with plain node so the docs-only stub needs no `pnpm install` (ADR-953).",
     },
   },
+  "pre-push review-md-refs": {
+    ci: {
+      commands: [
+        "tsx scripts/lint/review-md-refs.ts",
+        "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/lint/review-md-refs.ts",
+      ],
+      reason:
+        "ci-skip.yml runs the same script with plain node so the docs-only stub needs no `pnpm install` (ADR-953).",
+    },
+  },
   "pre-push at-check-coverage": {},
   "pre-push krs-fences": { mirror: "scripts/lint/krs-fences.test.ts" },
   "pre-push app-shortcut-docs-sync": {
