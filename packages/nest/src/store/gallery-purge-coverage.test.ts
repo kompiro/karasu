@@ -227,6 +227,55 @@ describe("account purge under a listing that lags its deletes (TPL-2284)", () =>
   });
 });
 
+/**
+ * A KV whose listing has not caught up with recent writes: a key put while
+ * `hiding` is on stays out of `list` until `reveal()`, the way a record
+ * written during a purge can be missing from that purge's listing. `get`
+ * sees it at once.
+ */
+class LateWritesKV extends MemoryKV {
+  hiding = true;
+  private readonly hidden = new Set<string>();
+
+  override put(key: string, value: string, options?: Parameters<MemoryKV["put"]>[2]) {
+    if (this.hiding) this.hidden.add(key);
+    return super.put(key, value, options);
+  }
+
+  reveal(): void {
+    this.hidden.clear();
+  }
+
+  override async list(options?: { prefix?: string; cursor?: string; limit?: number }) {
+    const page = await super.list(options);
+    return { ...page, keys: page.keys.filter((key) => !this.hidden.has(key.name)) };
+  }
+}
+
+describe("account purge run again after a late write shows up (TPL-2284)", () => {
+  it("deletes on the second run what the first run's listing could not see", async () => {
+    // One call cannot see a record its listing has not caught up with, so
+    // the purge is complete only once it is run again after the listing
+    // catches up. The second run, on the same store, has to find and delete
+    // what the first missed, and between them every record is counted once:
+    // a purge that remembered "this account is done" would leave it behind.
+    for (const space of SPACES) {
+      const kv = new LateWritesKV();
+      await SEEDERS[space](kv, ACCOUNT);
+      kv.hiding = false;
+      const store = new GalleryStore(kv);
+      const first = await store.purgeAccount(ACCOUNT);
+      kv.reveal();
+      const second = await store.purgeAccount(ACCOUNT);
+      expect({ space, total: first[space] + second[space], left: kv.keys() }).toEqual({
+        space,
+        total: 1,
+        left: [],
+      });
+    }
+  });
+});
+
 describe("GalleryStore.authenticate", () => {
   it("resolves a live session to its account", async () => {
     const kv = new MemoryKV();

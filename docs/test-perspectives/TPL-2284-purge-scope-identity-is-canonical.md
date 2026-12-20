@@ -82,7 +82,12 @@ prefix / 名前空間で一括削除する store を足す・変えるときに�
   空間の purge が成功を返さずに失敗すること（1 回見ただけで完全性を主張しない）。prefix を一覧しない空間（exact key で消す
   account の記録）は、成功を返して何も残していないことを確かめる。一覧する空間が 1 つも無ければテスト自体が落ちる。
   新しい空間は `SEEDERS` の型でここに入る。届くのは `GalleryStore.purgeAccount` を通る purge だけで、そのファサードを
-  通らずに一覧して消す新しいループ（一括削除・定期の掃除など）は赤くならない（1 つ目の項目のガードと同じ到達範囲）
+  通らずに一覧して消す新しいループ（一括削除・定期の掃除など）は赤くならない（1 つ目の項目のガードと同じ到達範囲）。一覧の遅れは `list` の呼び出し回数で数えていて、本物の KV の時間による遅れとは違う
+- `packages/nest/src/store/gallery-purge-coverage.test.ts`: `account purge run again after a late write shows up`。空間ごとに、
+  書いた鍵を一覧がまだ返さない KV（`LateWritesKV`）の上で同じ `GalleryStore` の `purgeAccount` を 2 回呼び、1 回目の一覧が
+  見られなかった記録を、一覧が追いついたあとの 2 回目が消すこと、2 回を合わせて各空間の件数がちょうど 1 で何も残らない
+  ことを確かめる（「消し終えたアカウント」を覚えて 2 回目を空にする purge は赤くなる）。これと上のテストで、6 つ目の
+  項目の「再実行できる」と「1 回で完全性を主張しない」の両方を見る
 - `packages/nest/src/store/sweep.test.ts` — `purgeByPrefix`。削除件数を返すこと、eventually consistent な一覧で再出現した鍵を 1 回だけ数えること、
   削除が効かないときに成功を返さず prefix を名指して失敗すること
 
