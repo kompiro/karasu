@@ -49,9 +49,9 @@ export function distributePorts(
 ): void {
   // Group every edge endpoint by (nodeId, side). Endpoints not anchored
   // on any side (e.g. ghost edges with custom positions) are skipped.
-  // The `#` separator is safe because karasu's identifier grammar (parser
-  // accepts kebab/camel/snake) does not allow `#` in node IDs, and
-  // qualified ghost-system IDs use `.` as the separator.
+  // The key splits at its **last** `#` below, which is safe whatever the node
+  // id holds: a quoted id (`service "y#sync" {}`) can contain `#`, but the side
+  // name after the separator never does.
   const groups = new Map<string, Anchor[]>();
 
   for (const edge of layoutEdges) {

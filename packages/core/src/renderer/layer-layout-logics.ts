@@ -106,6 +106,16 @@ export function wrapLayerIntoRows<T>(
 }
 
 /**
+ * Whether {@link wrapLayerIntoRows} broke any of these rows on the width bound.
+ * It breaks on `reachedColumnCap || wouldOverflowWidth`, so a row that ends
+ * short of the column count, other than the last, was cut by the width. `false`
+ * means a wider bound returns the same rows.
+ */
+export function rowsCutByWidth<T>(rows: readonly T[][], columnCount: number): boolean {
+  return rows.slice(0, -1).some((row) => row.length < columnCount);
+}
+
+/**
  * Bucket items by their resolved `column` hint (`left` / unspecified-or-center / `right`),
  * preserving the relative input order within each bucket. Used to honor the
  * `.krs.style` `column` property in system view (see ADR-969).
@@ -356,20 +366,15 @@ export function placeNodesInLayers(input: PlaceNodesInput): {
 
     const dimsById = new Map<string, { width: number; height: number }>();
     for (const nid of nodesInLayer) dimsById.set(nid, measure(nid));
+    const columnCount = gridColumnCount(nodesInLayer.length, gridHint);
     const rows = wrapLayerIntoRows(
       nodesInLayer,
       (nid) => dimsById.get(nid)!.width,
-      gridColumnCount(nodesInLayer.length, gridHint),
+      columnCount,
       widthBudget,
       nodeGap,
     );
-
-    // `wrapLayerIntoRows` breaks on `reachedColumnCap || wouldOverflowWidth`, so
-    // a row that ends short of the column count was cut by the width budget.
-    const columnCount = gridColumnCount(nodesInLayer.length, gridHint);
-    for (let i = 0; i < rows.length - 1; i++) {
-      if (rows[i].length < columnCount) widthBound = true;
-    }
+    if (rowsCutByWidth(rows, columnCount)) widthBound = true;
 
     let rowY = layerBaselineY;
     let layerBottom = layerBaselineY;

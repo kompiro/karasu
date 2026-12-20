@@ -91,3 +91,10 @@ jobs:
       # for the code-PR side, for the same reason as the step above.
       - name: TPL records are valid and name source paths that exist
         run: pnpm run tpl:validate
+
+      # `review-md-refs.ts` reads TPL checklists with its own copy of the
+      # tpl-tools reader, because `ci-skip.yml` runs it without an install. Its
+      # test compares the copy with tpl-tools over every TPL, and a TPL-only PR
+      # reaches only this workflow, not `ci.yml` (Issue #4160).
+      - name: The REVIEW.md check reads TPL checklists as tpl-tools does
+        run: pnpm exec vitest run --project scripts scripts/lint/review-md-refs.test.ts

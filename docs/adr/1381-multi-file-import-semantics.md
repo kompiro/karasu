@@ -17,7 +17,7 @@ assumptions:
   - "symbol: packages/core/src/fs/import-resolver.ts :: resolvedCache"
   - "symbol: packages/core/src/fs/import-resolver.ts :: loadingKrs"
   - "symbol: packages/core/src/fs/import-resolver.ts :: reconcileLabel"
-  - "grep: packages/core/src/types/ast.ts :: system-property-conflict"
+  - "grep: packages/core/src/types/import-diagnostic-params.ts :: system-property-conflict"
   - "grep: docs/spec/syntax.md :: Multi-file import semantics"
   - "file: examples/ja/multi-file-system/index.krs"
   - "file: examples/ja/multi-file-system/infra.krs"

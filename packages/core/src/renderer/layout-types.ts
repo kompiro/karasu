@@ -140,12 +140,12 @@ export interface LayoutEdge {
    */
   diffState?: string;
   /**
-   * The `LayoutResult.nodes` keys of this edge's endpoints, set on the
-   * multi-system root's intra-system edges only (#2934). There the map is keyed
-   * by (system, id), so the bare `from` / `to` cannot name the card when two
-   * systems both hold an `Api`; a consumer that walks the map (the draw.io
-   * exporter) resolves the endpoints through these. Unset elsewhere, where
-   * `from` / `to` are the map keys.
+   * The `LayoutResult.nodes` keys of this edge's endpoints, set on every edge
+   * of the multi-system root (#2934, #4139). There the map is keyed by (system,
+   * id), so the bare `from` / `to` cannot name the card when two systems both
+   * hold an `Api`; the draw.io exporter and the mutual-pair search resolve the
+   * endpoints through these. Unset elsewhere, where `from` / `to` are the map
+   * keys.
    */
   fromKey?: string;
   toKey?: string;

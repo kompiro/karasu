@@ -11,7 +11,8 @@ type: product
   - `packages/core/src/renderer/aspect-search.ts`（候補列・帯判定・面積最小の探索）
   - `packages/core/src/renderer/layout.ts`（`layout()` が探索を回す）
   - `packages/core/src/renderer/layer-layout-logics.ts`（列キャップの緩和）
-  - `packages/core/src/renderer/deploy-layout.ts`（コンテナ内 unit の grid + 探索）
+  - `packages/core/src/renderer/deploy-layout.ts`（`layoutDeploy()` が探索を回す）
+  - `packages/core/src/renderer/deploy-unit-grid.ts`（コンテナ内 unit の grid）
 
 > 幅は `GRID_COLUMN_CAP` と `MAX_LAYER_WIDTH` で二重に縛られ、高さは一度も縛られていなかった。出来上がったバウンディングボックスを読み返す経路がパイプラインに無いため、カードがわずかに太いだけで 1 行 2 枚に折り返され、以降はひたすら下に伸びる。**帯（縦 16:9〜横 16:9）に収まる候補のうちキャンバス面積が最小のもの**を選ぶ。中身の面積は候補によらず一定なので、面積最小 = 空き最小。
 

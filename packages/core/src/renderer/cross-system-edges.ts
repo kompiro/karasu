@@ -170,6 +170,8 @@ export function layoutCrossSystemEdges(
     byBareId.set(node.id, byBareId.has(node.id) ? null : node);
   }
   const uniqueByBareId = (id: string): LayoutNode | undefined => byBareId.get(id) ?? undefined;
+  const keyOf = new Map<LayoutNode, string>();
+  for (const [key, node] of allLayoutNodes) keyOf.set(node, key);
   const nodeIn = (systemId: string | undefined, id: string): LayoutNode | undefined =>
     systemId !== undefined
       ? allLayoutNodes.get(nodePathIdentityKey([systemId, id]))
@@ -215,6 +217,8 @@ export function layoutCrossSystemEdges(
     const le: LayoutEdge = {
       from: fromId,
       to: toField,
+      fromKey: keyOf.get(fromNode),
+      toKey: keyOf.get(toNode),
       // A re-targeted edge stands for one-or-more real edges, so drop its label.
       label: retargeted ? undefined : edge.label,
       ...(retargeted ? { kind: edge.kind, facets: edge.facets } : edgeDetailOf(edge)),

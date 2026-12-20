@@ -2,22 +2,23 @@
 type: product
 ---
 
-# AT: 起点スコープに反するエッジはどのビューにも描画しない（#2501）
+# AT: 起点スコープに反するエッジはブロックの外のビューに描画しない（#2501）
 
 - **日付**: 2026-09-02
-- **関連 Issue**: [#2501](https://github.com/kompiro/karasu/issues/2501)
+- **関連 Issue**: [#2501](https://github.com/kompiro/karasu/issues/2501)、[#4142](https://github.com/kompiro/karasu/issues/4142)
 - **設計 (ADR)**: [ADR-2501](../adr/2501-errored-edge-declaration-renders-nowhere.md)
 - **Related TPLs**: [TPL-2075](../test-perspectives/TPL-2075-parsed-construct-renders-or-warns.md)（parse を通った構造は描画されるか診断されるかのちょうど一方）
 - **対象ファイル**:
   - `packages/core/src/view/anchored-edges.ts`（`isAnchoredAt` / `isLiftableToPeerCanvas` / `collectAnchoredPeerEdges`）
   - `packages/core/src/view/entity-relations.ts`（`extractEntityView`）
+  - `packages/core/src/view/derived-edges.ts` / `ghost-synthesis.ts` / `team-dependency-extract.ts`
   - `docs/spec/syntax.md` / `syntax.ja.md`（§ Edge declaration — Edge origin scope）
 
-> `service S1 { S2 -> S3 }` は起点スコープ規則が禁じる綴りで、parser は `edge-source-mismatch`（error）で弾く。それでも error recovery で AST に残った宣言を描画側が拾い、診断されているのに矢印も描かれていた。[AT-2223](service-anchored-edge-render.md) が開いた描画経路は**宣言元ブロックを起点とするエッジだけ**に限る。判定は `isAnchoredAt` 1 つに集約し、描画経路 3 か所（親の canvas・system スコープ機構・entity ビュー）が共有する。
+> `service S1 { S2 -> S3 }` は起点スコープ規則が禁じる綴りで、parser は `edge-source-mismatch`（error）で弾く。それでも error recovery で AST に残った宣言を描画側が拾い、診断されているのに矢印も描かれていた。[AT-2223](service-anchored-edge-render.md) が開いた描画経路は**宣言元ブロックを起点とするエッジだけ**に限る。判定は `isAnchoredAt` 1 つに集約し、ブロックの外を描く経路（親の canvas・system スコープ機構・entity ビューと、`domain` のエッジから導く矢印・ゴースト・team の依存）が共有する。
 
 ## 受け入れ条件
 
-### AC-1: error で弾かれた宣言は描画されない
+### AC-1: error で弾かれた宣言は、ブロックの外のビューに描画されない
 
 - [x] AT-A: `service S1 { S2 -> S3 }` がルートのシステムビューにも system ドリルダウンにも描画されない
 
@@ -26,6 +27,14 @@ type: product
 - [x] AT-B: 同じ規則の 1 段下 — `domain C { A -> B }`（A / B は sibling domain）がサービスビューに描画されない。#2223 以前から残っていた側も閉じる
 
   > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › service-anchored edges (#2223) › does not render an edge whose source is not the declaring domain (#2501)
+
+- [x] AT-B2: `domain` の中の弾かれたエッジが別の `service` の `domain` を指しても、`service` どうしの矢印、ゴーストの `domain`、team の依存にならない。`system` の外でも同じ（#4142）
+
+  > ✅ Automated — `packages/core/src/view/rejected-edge-outside-views.test.ts` › a domain's edge to another service
+
+- [x] AT-B3: ブロックの子どうしを結ぶ弾かれたエッジ（`service Box { a -> b }`）は、`Box` 自身のビューにだけ描画される（#4050、#4142）
+
+  > ✅ Automated — `packages/core/src/view/rejected-edge-outside-views.test.ts` › a rejected edge between two children of its block
 
 ### AC-2: entity ビューでも描画されない
 

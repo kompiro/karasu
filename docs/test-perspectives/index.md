@@ -54,7 +54,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-1720](TPL-1720-validation-target-set-enumerates-all-kinds.md) — cross-reference 検証の valid-target set は spec が許す全 kind を列挙し、重複する集合は同期させる (#1720, #2408) · unguarded 0/5, judgment 1
 - [TPL-1967](TPL-1967-domain-ownership-derived-from-entity-not-declared.md) — infra leaf のドメイン所有は entity 層から導出する — 物理 table に再宣言せず、leaf 粒度・所有集合で扱う · unguarded 0/9
 - [TPL-2032](TPL-2032-reference-existence-validated-on-merged-space.md) — 参照存在チェック（contains / owns 等）は per-file ではなくマージ後の id 空間で検証する (#2032, #2036, #2082) · partial 1/8
-- [TPL-2075](TPL-2075-parsed-construct-renders-or-warns.md) — parse を通った構造は、どこかの view で描画されるか診断されるかのどちらかである (#2075, #2223, #2501, #3655, #4036, #4038, #4050, #4052, #4062) · partial 1/9
+- [TPL-2075](TPL-2075-parsed-construct-renders-or-warns.md) — parse を通った構造は、どこかの view で描画されるか診断されるかのどちらかである (#2075, #2223, #2501, #3655, #4036, #4038, #4050, #4052, #4062, #4142) · partial 1/10
 - [TPL-2167](TPL-2167-id-not-label-for-identity.md) — identity 判定 / 比較 / 集約のキーには `id` を使い、`label` などの表示・翻訳文字列を使わない · partial 1/6
 - [TPL-2168](TPL-2168-system-reopen-merge.md) — 同名 system / deploy / organization の再オープンは children を union し、property は import-graph root に近い側が勝つ (#1381) · partial 2/5
 - [TPL-2169](TPL-2169-deploy-org-wildcard-propagation.md) — whole-file import は system だけでなく deploy / organization も伝搬する (#1381) · partial 3/4
@@ -137,7 +137,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 
 - [TPL-1094](TPL-1094-enum-member-addition.md) — 列挙型メンバー追加時に消費側の網羅性を型で強制する (#1094) · unguarded 0/1, judgment 3
 - [TPL-1827](TPL-1827-deep-link-anchor-cross-surface-parity.md) — deep-link アンカーは id ベースの単一文法を全サーフェスで共有する (#1827) · partial 3/5
-- [TPL-1842](TPL-1842-restore-state-survive-later-reset.md) — URL/共有から復元する state は、後発の seed reset を越えて再適用する (#1842, #3208, #3284) · partial 2/6
+- [TPL-1842](TPL-1842-restore-state-survive-later-reset.md) — URL/共有から復元する state は、後発の seed reset を越えて再適用する (#1842, #3208, #3284, #4145) · partial 2/7
 - [TPL-1961](TPL-1961-catch-all-route-inverts-default.md) — 既定を反転させる catch-all ルートは、反転しない側の経路を判別子か機械チェックで固定する (#1961) · partial 5/7, judgment 1
 - [TPL-2249](TPL-2249-resolution-stays-deterministic.md) — 解決（resolution）に生成・パーソナライズを混ぜない — URL が内容を決める性質を壊さず、生成は別資源として mint する (#2249) · unguarded 0/1, judgment 4
 - [TPL-2259](TPL-2259-shared-budget-enforced-at-every-producer.md) — 共有された予算・上限は、定数を export するのではなく判定そのものを共有し、生成点すべてで強制する (#2259) · guarded 3/3, judgment 2
@@ -169,6 +169,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-3437](TPL-3437-tap-target-needs-its-own-pressability-cue.md) — 押せる要素は、ブラウザから見ても押せる要素であること。クリックを祖先に委譲すると、タッチのタップが近くの別の要素に移る (#3027) · unguarded 0/2, judgment 1
 - [TPL-4058](TPL-4058-named-target-is-not-overwritten.md) — 利用者が付けた名前へ書き込む操作は、先にその名前が空いているかを確かめ、黙って置き換えない (#4058, #4081) · unguarded 0/6
 - [TPL-4082](TPL-4082-folder-change-reaches-every-held-path.md) — フォルダの名前の変更と削除は、その下のパスを持つ状態すべてに効かせ、区切りごとに比べる (#4082, #4084) · unguarded 0/7
+- [TPL-4100](TPL-4100-reused-widget-carries-state-of-the-last-document.md) — 文書をまたいで使い回すウィジェットは、前の文書の内部状態を次の文書へ持ち越さない (#4100, #4101) · unguarded 0/5, judgment 1
 
 ### project
 

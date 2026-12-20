@@ -1,5 +1,5 @@
-import type { EdgeDirection, FileSystemProvider } from "@karasu-tools/core";
-import { Parser, basename, resolvePath } from "@karasu-tools/core";
+import type { EdgeDirection, FileSystemProvider, StyleRule } from "@karasu-tools/core";
+import { Parser, StyleParser, basename, resolvePath } from "@karasu-tools/core";
 
 /**
  * Resolve the path of the `.krs.style` file the GUI append writer should
@@ -79,16 +79,16 @@ export function injectStyleImport(krsContent: string, styleFileName: string): st
 }
 
 /**
- * Update the value of `property` inside the last block matching `selector`,
- * or append a fresh single-line rule when no eligible block exists. A block
- * is eligible for in-place rewrite when:
+ * Update the value of `property` inside the last block matching `selector`
+ * that sets it, or append a fresh single-line rule when that block cannot be rewritten. The
+ * block is eligible for in-place rewrite when:
  *
- *   - it declares exactly the requested selector (full match, not prefix),
+ *   - it declares exactly the requested selector, and no other,
  *   - it contains no block or line comments, and
- *   - it declares the targeted property exactly once.
+ *   - the targeted property is its one declaration.
  *
- * Multi-property blocks, comment-bearing blocks, and any shape this scanner
- * cannot confidently round-trip fall through to append. The cascade puts
+ * Only that last block counts: rewriting an earlier one would leave the later
+ * one in effect. Any other shape falls through to append. The cascade puts
  * the new rule last, so behavior is preserved either way — the upgrade is
  * that GUI-emitted single-line rules collapse into one entry instead of
  * stacking on every edit (see ADR-1142, supersedes ADR-1076).
@@ -110,32 +110,42 @@ function updateLastSingleProperty(
   property: string,
   value: string,
 ): string | null {
-  const blockRe = /([^{}]*)\{([^{}]*)\}/g;
-  let lastMatch: { selectorStart: number; bodyStart: number; bodyEnd: number } | null = null;
-  let m: RegExpExecArray | null;
-  while ((m = blockRe.exec(content)) !== null) {
-    const head = m[1];
-    const body = m[2];
-    const headStart = m.index;
-    const bodyStart = headStart + head.length + 1;
-    const bodyEnd = bodyStart + body.length;
-    if (!isExactSelector(head, selector)) continue;
-    if (!isCommentFree(body)) continue;
-    if (countPropertyDeclarations(body) !== 1) continue;
-    lastMatch = { selectorStart: headStart, bodyStart, bodyEnd };
+  // Quotes and comments may hold `{`, `}` and whole rules, so the block comes
+  // from the style parser's positions, not from a scan of the text (#3524).
+  // Selectors compare parsed, so `edge#"a"->b` is found for `edge#a->b`.
+  const target = selectorKey(StyleParser.parse(`${selector} {}`).value.rules[0]);
+  const rule = StyleParser.parse(content)
+    .value.rules.filter(
+      (candidate) =>
+        Object.hasOwn(candidate.properties, property) && selectorKey(candidate) === target,
+    )
+    .at(-1);
+  const declaration = rule?.declarationLocs[property];
+  if (!rule || !declaration) return null;
+
+  // What is left of the rule around the declaration must be bare braces: no
+  // second selector, declaration or comment, and a closed block.
+  const declarationText = content.slice(declaration.start.offset, declaration.end.offset);
+  const after = content.slice(declaration.end.offset, rule.loc.end.offset);
+  const { start, end } = rule.selector.loc;
+  const beforeSelector = content.slice(rule.loc.start.offset, start.offset);
+  if (beforeSelector !== "" || content.slice(end.offset, declaration.start.offset).trim() !== "{") {
+    return null;
   }
-  if (!lastMatch) return null;
-  const body = content.slice(lastMatch.bodyStart, lastMatch.bodyEnd);
-  const propRe = new RegExp(`(${escapeRegex(property)}\\s*:\\s*)([^;]*)(;?)`);
-  const propMatch = propRe.exec(body);
-  if (!propMatch) return null;
-  const newBody =
-    body.slice(0, propMatch.index) +
-    propMatch[1] +
-    value +
-    (propMatch[3] || ";") +
-    body.slice(propMatch.index + propMatch[0].length);
-  return content.slice(0, lastMatch.bodyStart) + newBody + content.slice(lastMatch.bodyEnd);
+  if (!/^[\s;]*\}$/.test(after) || !isCommentFree(declarationText)) return null;
+
+  const nameAndColon = /^[^:]*:\s*/.exec(declarationText)?.[0];
+  if (!nameAndColon) return null;
+  return (
+    content.slice(0, declaration.start.offset) +
+    `${nameAndColon}${value};` +
+    content.slice(declaration.end.offset)
+  );
+}
+
+/** What a rule's selector matches, without where or how it was written. */
+function selectorKey({ selector }: StyleRule): string {
+  return JSON.stringify({ ...selector, loc: undefined });
 }
 
 function appendSingleLineRule(
@@ -149,23 +159,8 @@ function appendSingleLineRule(
   return content + separator + block;
 }
 
-function isExactSelector(head: string, selector: string): boolean {
-  return head.trim() === selector;
-}
-
 function isCommentFree(body: string): boolean {
   return !body.includes("/*") && !body.includes("*/") && !body.includes("//");
-}
-
-function countPropertyDeclarations(body: string): number {
-  return body
-    .split(";")
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0 && s.includes(":")).length;
-}
-
-function escapeRegex(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /**

@@ -2,6 +2,7 @@ import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
 import { nodePathIdentityKey, nodePathKey } from "../parser/node-path.js";
 import { type GhostEndpointMatch } from "../resolver/edge-endpoint.js";
 import {
+  anchoredEdgesOf,
   nodeId,
   ownChildEnds,
   peerEdge,
@@ -132,7 +133,7 @@ function buildGhostDomains(
 
   // Outgoing: edges from this service's domains to domains in other services
   for (const domain of domainsOf(container)) {
-    for (const edge of domain.edges) {
+    for (const edge of anchoredEdgesOf(domain)) {
       const target = targetOf(edge);
       if (!target || target.service === container) continue;
       ghostDomainEdges.push(withTarget(edge, keyOf(target.domain, target.service)));
@@ -143,14 +144,12 @@ function buildGhostDomains(
   for (const service of services) {
     if (service === container) continue;
     for (const domain of domainsOf(service)) {
-      for (const edge of domain.edges) {
+      for (const edge of anchoredEdgesOf(domain)) {
         const target = targetOf(edge);
         if (target?.service !== container) continue;
         const key = keyOf(domain, service);
         const into = withTarget(edge, target.domain.id);
-        ghostDomainEdges.push(
-          edge.from === domain.id ? { ...into, from: key, written: into } : into,
-        );
+        ghostDomainEdges.push({ ...into, from: key, written: into });
       }
     }
   }

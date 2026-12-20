@@ -61,15 +61,13 @@ reviews:
     - "!docs/guide/diagrams/**"
     - "!pnpm-lock.yaml"
 
+  # What to check and what not to report, for every reviewer, lives in the
+  # `REVIEW.md` files (root and per directory, Issue #4160), which CodeRabbit
+  # reads as code guidelines. Reporting every place of one problem in one
+  # finding is in the root `REVIEW.md` "Severity". An instruction below holds
+  # only what is specific to CodeRabbit: a convention it kept getting wrong, or
+  # a rule no TPL backs yet. Do not restate a `REVIEW.md` rule here.
   path_instructions:
-
-    # Findings in later rounds were mostly more instances of something an earlier
-    # round had already flagged in the same file (#3286), each costing a round.
-    - path: "**"
-      instructions: |
-        When you flag a problem, report every place in this PR where the same
-        problem occurs, in one comment that lists them all, rather than one
-        instance per comment or per round.
 
     - path: "packages/**/*.{ts,tsx}"
       instructions: |
@@ -121,32 +119,12 @@ reviews:
           is what callers branch on, so its messages are outside the
           `docs/spec/i18n.md` scope — do not ask for them to move into
           `@karasu-tools/i18n`.
-        - Every KV key prefix this package writes has to be sweepable and has to
-          be stated. A new prefix needs a seeder entry in the purge-coverage
-          ledger (`gallery-purge-coverage.test.ts` — TPL-2226) and a retention
-          row in `docs/policy/nest-data-handling.md`, which
-          `scripts/lint/nest-retention-policy-sync.test.ts` then holds against
-          the constants. Those guards cannot see a prefix nobody added to them,
-          which is the one part of this a reviewer has to carry. The document is
-          a claim about what the service does with what a submitter entrusted to
-          it, so a prefix missing from it is a broken promise rather than a
-          stale doc.
 
     - path: ".github/workflows/**"
       instructions: |
-        - A path-filtered required check needs a paired skip stub: a companion
-          `*-skip.yml` declaring the same job `name:`, whose filter is the exact
-          complement of the main workflow's (ADR-953). Which key carries the
-          filter differs by pair — `ci.yml` filters with `paths-ignore:` against
-          `ci-skip.yml`'s `paths:`, while `e2e.yml`, `adr-validate.yml` and
-          `reference-docs-check.yml` filter with `paths:` against their stub's
-          `paths-ignore:` — so compare the two path sets, never the key names.
-          Flag a changed filter whose companion was not updated in the same PR,
-          and any pair whose sets stopped being complements: without a firing
-          stub the required check hangs pending forever and the PR cannot merge.
-        - Jobs that need repository secrets must skip on bot-authored PRs;
-          secrets are not passed to them and the job fails unconditionally
-          (ADR-903).
+        Jobs that need repository secrets must skip on bot-authored PRs;
+        secrets are not passed to them and the job fails unconditionally
+        (ADR-903).
 
     - path: "docs/adr/**/*.md"
       instructions: |
@@ -167,9 +145,8 @@ reviews:
         The body and the `assumptions:` frontmatter have opposite rules, so
         judge them separately.
 
-        The body records a decision at its date. It is not rewritten when the
-        code moves on: a later ADR supersedes it, and the old one stays as it
-        was (ADR-706 states this for a rename). Flag a changed sentence in the
+        The body is a record at its date and is superseded, not rewritten
+        (root `REVIEW.md`, "Do not report"). Flag a changed sentence in the
         body of an existing ADR.
 
         One line is exempt, and changing it is required rather than tolerated:
@@ -193,16 +170,11 @@ reviews:
     - path: "docs/**/*.md"
       instructions: |
         - `docs/spec/*.md` and `docs/concepts.md` are English with a `*.ja.md`
-          twin; the pair must keep an identical heading structure, so a section
-          added, removed or re-leveled on one side only is a defect. A file
-          forms a pair only when its `*.ja.md` sibling exists:
+          twin. A file forms a pair only when its `*.ja.md` sibling exists:
           `docs/spec/i18n.md` has none and is written in Japanese, so never ask
           for its translation or a twin. Everything else under `docs/`
           (process, adr, design, test-perspectives) is Japanese — do not
           propose translating it or restyling its prose.
-        - Regions between `<!-- gen:reference:* -->` markers in `docs/spec/*.md`
-          are generated from `packages/core/src/builtins/reference-data.ts` by
-          `pnpm gen:reference`. A hand edit inside one is always wrong.
         - Review documents for factual drift instead: stale command names, dead
           relative links, and claims contradicted by the code in the same PR.
 
@@ -210,8 +182,8 @@ reviews:
       instructions: |
         Design docs are Japanese drafts and transient by design: once the
         decision lands, the content is promoted into `docs/adr/` and the file is
-        deleted. Do not comment on the wording, structure or completeness of the
-        document itself.
+        deleted. Beyond their wording (root `REVIEW.md`), do not comment on the
+        structure or completeness of the document itself.
         `- **ステータス**: 検討中` alongside a `## 現時点の方針` section that picks an
         option (「案N を採用する」) is the register `docs/design/TEMPLATE.md`
         prescribes, not a contradiction: the status field tracks ADR promotion,
@@ -232,10 +204,8 @@ reviews:
 
     - path: "docs/acceptance/**/*.md"
       instructions: |
-        Unchecked manual items (`- [ ]`) are the normal steady state — they are
-        re-run every release rather than closed out once. Never suggest checking
-        them off. Do flag acceptance criteria that no longer match the behavior
-        the PR implements.
+        Flag acceptance criteria that no longer match the behavior the PR
+        implements.
 
     - path: "docs/test-perspectives/**/*.md"
       instructions: |
@@ -325,12 +295,17 @@ reviews:
 knowledge_base:
   code_guidelines:
     enabled: true
-    # `.claude/rules/*.md` is the source of truth for editing conventions; the
-    # default pattern set does not reach it. Listing CLAUDE.md explicitly keeps
-    # it in scope now that the defaults are replaced.
+    # The default patterns already read `**/CLAUDE.md`, `**/REVIEW.md`,
+    # `**/.claude/rules/**/*.md` and the root `.claude/skills/*/SKILL.md`, and
+    # the patterns listed here are added to the defaults rather than replacing
+    # them (https://docs.coderabbit.ai/knowledge-base/code-guidelines). A
+    # guideline file applies to its own directory and below, so a nested
+    # `REVIEW.md` reaches only the changes under it, as Claude Code Review
+    # reads it. `.github/REVIEW.md` is listed because the docs read the bare
+    # names inside a dot folder only for `.claude/`, and nothing confirms the
+    # glob reaches `.github/`.
     filePatterns:
-      - "CLAUDE.md"
       - "CONTRIBUTING.md"
       - "docs/process.md"
       - "docs/process/*.md"
-      - ".claude/rules/*.md"
+      - ".github/REVIEW.md"

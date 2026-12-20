@@ -15,7 +15,7 @@ scope:
 assumptions:
   - "file: packages/core/src/fs/import-resolver.ts"
   - "symbol: packages/core/src/types/ast.ts :: NodeIdPath"
-  - "grep: packages/core/src/types/ast.ts :: \"import-path-not-found\""
+  - "grep: packages/core/src/types/import-diagnostic-params.ts :: \"import-path-not-found\""
   - "grep: packages/core/src/parser/parser.ts :: NodeIdPath"
 ---
 

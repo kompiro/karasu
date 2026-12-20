@@ -916,11 +916,16 @@ service が共有するかで判定し、こちらは所有境界の越境で判
 ノードを起点にできる。この規則と診断は
 [診断と規則のリファレンス](diagnostics.md)にカタログ化されている。
 
-弾かれた宣言はブロックの残りを解析するために AST に保持されるが、**どのビューにも
-描画されない**。信号はエラーだけであり、起点となるブロックへエッジを移して初めて
+弾かれた宣言はブロックの残りを解析するために AST に保持されるが、**ブロックの外の
+ビューはそれを描画しない**。エッジも、`service` どうしの矢印も、ゴーストの `domain` も、
+team の依存も出ない。信号はエラーだけであり、起点となるブロックへエッジを移して初めて
 描画される。描画してしまうと 1 つの関係に 2 つの綴りを与えることになる:
 `service S1 { S2 -> S3 }` は、規則が本来求める形（`S2` の中に書いた `S2 -> S3`）と
 まったく同じ絵になる。
+
+例外はブロック自身のビューである。ブロックの子どうしを結ぶエッジは、エラーになっていても
+書いたとおりに描画する。たとえば、`domain` の `a` と `b` を持つ `service` の中の `a -> b`。
+`entity` は `domain` のビューに出ないので、この例外に当たらない。
 
 **境界をまたぐ依存。** この規則が縛るのは *起点*（source）であって *依存先*
 （target）ではない。所有していない相手への依存はそのまま記述できる:
@@ -2083,6 +2088,28 @@ import { OrderSystemV2.OrderService } from "./services.krs"
 
 素の id（`import { ECommerce }`）も引き続き機能する — id が一意に定まる場合は最も簡潔な形式であり続ける。
 
+素の id が `system` の**中**のノードを名指すとき、ノードは import 元のファイルにある同じ id の `system` に入る。その `system` が無ければ何も読み込まれず、`import-target-not-placed`（warning）がそれを知らせる。path で書けば、ノードは `system` ごと入る:
+
+```krs
+// index.krs（services.krs の中身: system ECPlatform { service ECommerce { … } }）
+import { ECommerce } from "./services.krs"             // warning: ここに system ECPlatform が無い
+
+system Backoffice {
+  service Billing {}
+}
+```
+
+```krs
+// index.krs（path で書いた場合）
+import { ECPlatform.ECommerce } from "./services.krs"  // ECPlatform と、その中の ECommerce
+
+system Backoffice {
+  service Billing {}
+}
+```
+
+この warning は、ファイルのすべての `import` の行を読んでから決まる。その path で持ち込まれるものを、ほかの行がすべて持ち込んでいれば出ない。1 つの id が、import 先で複数のもの（2 つの `system` のそれぞれのノード、`system`、トップレベルの `service`、deploy unit）を指すことがある。どれも入らなかったときにだけ出る。
+
 #### 失敗時の挙動
 
 何にも解決しないパスは `import-path-not-found` 診断を発行する。失敗セグメントは右から左への絞り込み（root から下る walk の接尾辞版）で決まる: 候補を空にしたセグメントが報告され、`lastResolvedId` はまだ候補が残っていた隣のセグメントを名指す:
@@ -2261,7 +2288,7 @@ system Blog {
 
 `import` の行を入れ替えると、merge 後のノードの並び順と、別々の宣言が衝突したときにどちらが残るかは変わりうる。衝突があるかどうかは変わらない。衝突が無ければ、どの順序でもノードは同じで、診断のコードと対象の id も同じである（同じ診断が出る回数は変わりうる）。例外は次の 2 つである:
 
-- 素の id の import。ノードは、その行を読んだ時点で `system` に置き場所があればそこに入る。だから、そこで衝突するかどうかも行の位置で決まる（#4047）
+- 素の id の import。ノードは、その行を読んだ時点で `system` に置き場所があればそこに入る。だから、そこで衝突するかどうかと、`import-target-not-placed` が出るかどうかも行の位置で決まる（#4047）
 - 1 つのブロックの背後に複数の宣言があり、上の規則がどれのものかを決めていないときの `label`・ほかのプロパティ・タグ・facet・境界と、それらについての診断（`system-property-conflict`、`contains-target-not-found` など）（#3720、#3809、#4070）
 
 > **関連 TPL**:

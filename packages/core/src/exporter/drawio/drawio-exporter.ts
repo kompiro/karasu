@@ -3,8 +3,8 @@ import type {
   LayoutEdge,
   LayoutNode,
   LayoutResult,
+  Rect,
 } from "../../renderer/layout-types.js";
-import { sanitizeId } from "../../renderer/svg-renderer.js";
 import { nodePathRefId } from "../../parser/node-path.js";
 import { escapeXml, renderAttrs, renderStyle, type AttrValue } from "./mxgraph-builder.js";
 import {
@@ -50,12 +50,32 @@ export interface DrawioExportInput {
 }
 
 export function exportDrawio(input: DrawioExportInput): string {
-  const pagesXml = input.pages.map(renderPage).join("\n");
+  const pageId = idAllocator();
+  const pagesXml = input.pages.map((page) => renderPage(page, pageId(page.id))).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<mxfile host="karasu" type="export">\n${pagesXml}\n</mxfile>\n`;
 }
 
-function renderPage(page: DrawioPage): string {
-  const pageId = sanitizeId(page.id);
+/**
+ * Spells ids for the pages of a file or the cells of a page, never the same one
+ * twice: draw.io finds a cell's parent and an edge's ends by id, so a shared one
+ * attaches them to the wrong cell. Letters and digits of every script stay, so
+ * an id is readable and two Japanese ids of one length differ (`sanitizeId`
+ * turns both into the same run of `_`). Ids that still come out alike (`a.b` and
+ * `a/b`, or a service named after its system) keep the plain id for the first
+ * and number each later one.
+ */
+function idAllocator(): (raw: string) => string {
+  const used = new Set<string>();
+  return (raw) => {
+    const plain = raw.replace(/[^\p{L}\p{M}\p{N}_-]/gu, "_");
+    let id = plain;
+    for (let n = 2; used.has(id); n++) id = `${plain}_${n}`;
+    used.add(id);
+    return id;
+  };
+}
+
+function renderPage(page: DrawioPage, pageId: string): string {
   const { width, height } = page.layout;
   const diagramAttrs = renderAttrs({ id: pageId, name: page.name });
   const graphAttrs = renderAttrs({
@@ -76,7 +96,7 @@ function renderPage(page: DrawioPage): string {
     shadow: 0,
   });
 
-  const cells = buildCellsForPage(page);
+  const cells = buildCellsForPage(page, pageId);
   const cellsXml = cells.map((c) => renderCell(c)).join("\n");
 
   return [
@@ -105,17 +125,27 @@ interface Cell {
   edge?: boolean;
   source?: string;
   target?: string;
-  geometry: { x: number; y: number; width: number; height: number } | "edge";
+  geometry: Rect | "edge";
   /** Custom attributes preserved for round-trip tooling (data-karasu-*). */
   customAttrs?: Record<string, AttrValue>;
 }
 
-function buildCellsForPage(page: DrawioPage): Cell[] {
-  const pageId = sanitizeId(page.id);
+/** A cell an edge can end on: the key the edge's own id spells, and the cell. */
+interface EdgeEnd {
+  key: string;
+  cellId: string;
+  rect: Rect;
+}
+
+function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
   const rootParent = `${pageId}-1`;
   const cells: Cell[] = [];
 
-  const cellId = (raw: string): string => `${pageId}-${sanitizeId(raw)}`;
+  const allocate = idAllocator();
+  const newCellId = (raw: string): string => `${pageId}-${allocate(raw)}`;
+  // The two root cells `renderPage` writes.
+  allocate("0");
+  allocate("1");
 
   // Containers: sort by area descending so larger (outer) containers come first,
   // letting inner containers/nodes reference them as parents.
@@ -125,9 +155,21 @@ function buildCellsForPage(page: DrawioPage): Cell[] {
 
   const metadata = page.metadata ?? new Map<string, DrawioNodeMeta>();
 
+  // By container, not by its id: a service can be named after the system around it.
+  const containerCellIds = new Map<ContainerRect, string>();
+  const parentCellId = (parent: ContainerRect | null): string =>
+    (parent && containerCellIds.get(parent)) ?? rootParent;
+
+  const endsById = new Map<string, EdgeEnd[]>();
+  const addEnd = (end: EdgeEnd): void => {
+    endsById.set(end.key, [...(endsById.get(end.key) ?? []), end]);
+  };
+
   for (const container of sortedContainers) {
     const parentContainer = findEnclosingContainer(container, sortedContainers);
-    const parentId = parentContainer ? cellId(parentContainer.id) : rootParent;
+    const id = newCellId(container.id);
+    containerCellIds.set(container, id);
+    addEnd({ key: container.id, cellId: id, rect: container });
 
     const meta = metadata.get(container.id);
     const style = buildContainerStyle({
@@ -135,8 +177,8 @@ function buildCellsForPage(page: DrawioPage): Cell[] {
       ghostBand: container.ghostBand !== undefined,
     });
     cells.push({
-      id: cellId(container.id),
-      parent: parentId,
+      id,
+      parent: parentCellId(parentContainer),
       value: formatCellValue({
         label: container.label,
         annotations: meta?.annotations,
@@ -144,12 +186,7 @@ function buildCellsForPage(page: DrawioPage): Cell[] {
       }),
       style,
       vertex: true,
-      geometry: {
-        x: container.x,
-        y: container.y,
-        width: container.width,
-        height: container.height,
-      },
+      geometry: geometryWithin(container, parentContainer),
       customAttrs: buildContainerCustomAttrs(container.id, meta),
     });
   }
@@ -160,27 +197,14 @@ function buildCellsForPage(page: DrawioPage): Cell[] {
   // every card takes the key from its path (`Shop.Api`), whether or not its id
   // is shared, so a cell id does not change when a same-named node is added
   // elsewhere (the reason ADR-2714 keyed deploy containers by path outright).
-  const cellKeyByMapKey = new Map<string, string>();
-  const nodeIds = new Set<string>();
+  const cardByMapKey = new Map<string, EdgeEnd>();
   for (const [mapKey, node] of page.layout.nodes) {
     const cellKey =
       node.path !== undefined && mapKey !== node.id ? nodePathRefId(node.path) : node.id;
-    cellKeyByMapKey.set(mapKey, cellKey);
-    nodeIds.add(node.id);
-    const enclosing = findEnclosingContainerForNode(node, sortedContainers);
-    const parentContainerId = enclosing ? cellId(enclosing.id) : rootParent;
-
-    // When a node is placed inside a container cell, mxGraph geometry is
-    // relative to the parent. Subtract the container origin.
-    const geom =
-      enclosing !== null
-        ? {
-            x: node.x - enclosing.x,
-            y: node.y - enclosing.y,
-            width: node.width,
-            height: node.height,
-          }
-        : { x: node.x, y: node.y, width: node.width, height: node.height };
+    const id = newCellId(cellKey);
+    cardByMapKey.set(mapKey, { key: cellKey, cellId: id, rect: node });
+    addEnd({ key: node.id, cellId: id, rect: node });
+    const enclosing = findEnclosingContainer(node, sortedContainers);
 
     const nodeKind = node.kind as NodeKind;
     const meta =
@@ -189,8 +213,8 @@ function buildCellsForPage(page: DrawioPage): Cell[] {
     const annotations = node.annotations ?? meta?.annotations;
     const tags = meta?.tags;
     cells.push({
-      id: cellId(cellKey),
-      parent: parentContainerId,
+      id,
+      parent: parentCellId(enclosing),
       value: formatCellValue({ label: node.label, kind: nodeKind, annotations, tags }),
       style: buildNodeStyle({
         kind: nodeKind,
@@ -198,45 +222,60 @@ function buildCellsForPage(page: DrawioPage): Cell[] {
         ghost: node.ghost,
       }),
       vertex: true,
-      geometry: geom,
+      geometry: geometryWithin(node, enclosing),
       customAttrs: buildNodeCustomAttrs(node, tags),
     });
   }
 
   // An endpoint resolves through the map key the edge carries when it has one
-  // (the multi-system root's intra-system edges, #2934), else by bare id.
-  const endpointCell = (bare: string, mapKey: string | undefined): string | undefined =>
-    mapKey !== undefined ? cellKeyByMapKey.get(mapKey) : nodeIds.has(bare) ? bare : undefined;
-  // Several edges may join the same two cards (a sync and an async one, two
-  // paths into one service). The first keeps the plain id and each later one is
-  // numbered, so no two cells of a page share an id whatever the edges spell.
-  const usedIds = new Set(cells.map((c) => c.id));
-  const edgeCellId = (from: string, to: string): string => {
-    const plain = cellId(`edge-${from}->${to}`);
-    let id = plain;
-    for (let n = 2; usedIds.has(id); n++) id = `${plain}_${n}`;
-    usedIds.add(id);
-    return id;
+  // (every edge of the multi-system root, #2934, #4139), else by bare id. An id
+  // can name a frame as well as a card: every deploy edge joins two containers,
+  // and a drill-down's caller points at the frame it drilled into. The one whose
+  // outline is nearest is meant, as the end sits on it.
+  const endpointCell = (
+    bare: string,
+    mapKey: string | undefined,
+    point: LayoutEdge["fromPoint"],
+  ): EdgeEnd | undefined => {
+    if (mapKey !== undefined) return cardByMapKey.get(mapKey);
+    const away = (end: EdgeEnd): number => distanceToOutline(point, end.rect);
+    return endsById.get(bare)?.reduce((a, b) => (away(b) < away(a) ? b : a));
   };
   for (const edge of page.layout.edges) {
-    const from = endpointCell(edge.from, edge.fromKey);
-    const to = endpointCell(edge.to, edge.toKey);
+    const from = endpointCell(edge.from, edge.fromKey, edge.fromPoint);
+    const to = endpointCell(edge.to, edge.toKey, edge.toPoint);
     // Skip edges whose endpoints aren't rendered on this page.
     if (from === undefined || to === undefined) continue;
     cells.push({
-      id: edgeCellId(from, to),
+      // Several edges may join the same two cards (a sync and an async one, two
+      // paths into one service); each gets its own id.
+      id: newCellId(`edge-${from.key}->${to.key}`),
       parent: rootParent,
       value: edge.label ?? "",
       style: buildEdgeStyle({ ghost: edge.ghost, cyclic: edge.cyclic }),
       edge: true,
-      source: cellId(from),
-      target: cellId(to),
+      source: from.cellId,
+      target: to.cellId,
       geometry: "edge",
       customAttrs: buildEdgeCustomAttrs(edge),
     });
   }
 
   return cells;
+}
+
+/**
+ * A cell's geometry as mxGraph stores it: relative to the origin of its parent
+ * cell, so absolute only for a cell at the root. Containers nest as well as
+ * nodes, and both go through here (#3884).
+ */
+function geometryWithin(rect: Rect, parent: ContainerRect | null): Rect {
+  return {
+    x: rect.x - (parent?.x ?? 0),
+    y: rect.y - (parent?.y ?? 0),
+    width: rect.width,
+    height: rect.height,
+  };
 }
 
 function buildNodeCustomAttrs(node: LayoutNode, tags?: string[]): Record<string, AttrValue> {
@@ -287,18 +326,14 @@ function buildEdgeCustomAttrs(edge: LayoutEdge): Record<string, AttrValue> | und
 }
 
 /**
- * Find the smallest container that strictly contains `container`.
- * Returns null if `container` is the outermost (or overlaps none).
+ * Find the smallest container that strictly contains `rect`, a card or another
+ * container. Returns null if nothing does.
  */
-function findEnclosingContainer(
-  container: ContainerRect,
-  all: ContainerRect[],
-): ContainerRect | null {
+function findEnclosingContainer(rect: Rect, all: ContainerRect[]): ContainerRect | null {
   let best: ContainerRect | null = null;
   let bestArea = Infinity;
   for (const candidate of all) {
-    if (candidate === container || candidate.id === container.id) continue;
-    if (!rectContains(candidate, container)) continue;
+    if (!rectContains(candidate, rect)) continue;
     const area = candidate.width * candidate.height;
     if (area < bestArea) {
       best = candidate;
@@ -308,27 +343,16 @@ function findEnclosingContainer(
   return best;
 }
 
-function findEnclosingContainerForNode(
-  node: LayoutNode,
-  all: ContainerRect[],
-): ContainerRect | null {
-  let best: ContainerRect | null = null;
-  let bestArea = Infinity;
-  for (const candidate of all) {
-    if (!rectContainsPoint(candidate, node)) continue;
-    const area = candidate.width * candidate.height;
-    if (area < bestArea) {
-      best = candidate;
-      bestArea = area;
-    }
-  }
-  return best;
+/** How far a point is from the border of a rect, on either side of it. */
+function distanceToOutline(p: LayoutEdge["fromPoint"], r: Rect): number {
+  const inside = Math.min(p.x - r.x, r.x + r.width - p.x, p.y - r.y, r.y + r.height - p.y);
+  if (inside >= 0) return inside;
+  const dx = Math.max(r.x - p.x, 0, p.x - r.x - r.width);
+  const dy = Math.max(r.y - p.y, 0, p.y - r.y - r.height);
+  return Math.hypot(dx, dy);
 }
 
-function rectContains(
-  outer: { x: number; y: number; width: number; height: number },
-  inner: { x: number; y: number; width: number; height: number },
-): boolean {
+function rectContains(outer: Rect, inner: Rect): boolean {
   return (
     inner.x >= outer.x &&
     inner.y >= outer.y &&
@@ -341,13 +365,6 @@ function rectContains(
       inner.height === outer.height
     )
   );
-}
-
-function rectContainsPoint(
-  outer: { x: number; y: number; width: number; height: number },
-  node: { x: number; y: number; width: number; height: number },
-): boolean {
-  return rectContains(outer, node);
 }
 
 // ---------------------------------------------------------------------------

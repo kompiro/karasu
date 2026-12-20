@@ -618,6 +618,105 @@ deploy Prod {
   });
 });
 
+describe("an edge written inside a service block (#4140)", () => {
+  it.each([
+    ["with its source", 'service A { A -> B "calls" }'],
+    ["in the short form", 'service A { -> B "calls" }'],
+  ])("joins the two containers, %s, as the system view draws it", (_name, serviceA) => {
+    const file = Parser.parse(`
+system S {
+  ${serviceA}
+  service B { domain D {} }
+}
+deploy prod {
+  oci x { realizes A }
+  oci y { realizes B }
+}
+`).value;
+    const slice = extractDeployView(file.deploys, withUnassignedSystem(file));
+    expect(slice.ghostEdges).toEqual([{ from: "A", to: "B", label: "calls", kind: "sync" }]);
+  });
+
+  const ghostEdgesOf = (src: string) => {
+    const file = Parser.parse(src).value;
+    return extractDeployView(file.deploys, withUnassignedSystem(file)).ghostEdges;
+  };
+
+  it.each([
+    ["inside the block", 'system S { service A { -> Sub "x" domain Sub {} } }'],
+    ["at system scope", 'system S { service A { domain Sub {} } A -> Sub "x" }'],
+  ])("leaves out an edge from a service to its own child written %s", (_name, s) => {
+    const src = `${s}
+system T { service Sub {} }
+deploy prod {
+  oci x { realizes A }
+  oci y { realizes T.Sub }
+}`;
+    expect(ghostEdgesOf(src)).toEqual([]);
+  });
+
+  it.each([
+    ["inside the block", "system S { service A { -> Db } }"],
+    ["at system scope", "system S { service A {} A -> Db }"],
+  ])("joins top-level infra the same way, written %s", (_name, s) => {
+    const src = `database Db {}
+${s}
+deploy prod {
+  oci x { realizes A }
+  store y { type "Postgres" realizes Db }
+}`;
+    expect(ghostEdgesOf(src)).toEqual([{ from: "A", to: "Db", kind: "sync" }]);
+  });
+
+  it.each([
+    [
+      "a service of the same system",
+      "system S { service A { domain Sub {} } service Sub {} A -> Sub }",
+      "oci y { realizes Sub }",
+      "Sub",
+    ],
+    [
+      "top-level infra",
+      "database Sub {}\nservice A { -> Sub domain Sub {} }",
+      'store y { type "Postgres" realizes Sub }',
+      "Sub",
+    ],
+  ])(
+    "joins the node an edge settled on, %s, though the service has a domain of that id",
+    (_name, model, unit, to) => {
+      const src = `${model}
+deploy prod {
+  oci x { realizes A }
+  ${unit}
+}`;
+      expect(ghostEdgesOf(src).map((e) => [e.from, e.to])).toEqual([["A", to]]);
+    },
+  );
+
+  it("joins two top-level services when the edge is in a block (__unassigned__)", () => {
+    const src = `service A { -> B "calls" }
+service B {}
+deploy prod {
+  oci x { realizes A }
+  oci y { realizes B }
+}`;
+    expect(ghostEdgesOf(src)).toEqual([{ from: "A", to: "B", label: "calls", kind: "sync" }]);
+  });
+
+  it("leaves out an edge in a block that does not start at the block", () => {
+    const src = `system S {
+  service A { B -> C }
+  service B {}
+  service C {}
+}
+deploy prod {
+  oci y { realizes B }
+  oci z { realizes C }
+}`;
+    expect(ghostEdgesOf(src)).toEqual([]);
+  });
+});
+
 describe("qualified realizes narrows the container (#2549, PR #2579 review)", () => {
   const TWO_TENANTS = `
 system TenantA {

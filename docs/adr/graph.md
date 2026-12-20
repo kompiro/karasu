@@ -241,6 +241,7 @@ flowchart TD
     ADR_4005["ADR-4005<br/>Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま..."]
     ADR_4028["ADR-4028<br/>Low PR merger の App に Issues の書き込み権限を足し、マージした P..."]
     ADR_4094["ADR-4094<br/>PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは P..."]
+    ADR_4129["ADR-4129<br/>Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint ..."]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -1273,6 +1274,7 @@ flowchart TD
   class ADR_4048 accepted
   class ADR_4050 accepted
   class ADR_4094 accepted
+  class ADR_4129 accepted
   class ADR_9001 accepted
   class ADR_9002 accepted
   class ADR_9003 accepted

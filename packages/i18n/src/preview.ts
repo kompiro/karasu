@@ -25,6 +25,7 @@ export type PreviewTranslations = {
   "preview.entities.ariaLabel": string;
   "preview.allLayers.label": string;
   "preview.allLayers.ariaLabel": string;
+  "preview.allLayers.frameTitle": string;
   "preview.openAllViews.label": string;
   "preview.openAllViews.ariaLabel": string;
   "preview.fit.label": string;
@@ -101,6 +102,7 @@ export const previewEn: PreviewTranslations = {
   "preview.entities.ariaLabel": "Toggle entity view",
   "preview.allLayers.label": "Show All Layers",
   "preview.allLayers.ariaLabel": "Toggle all layers",
+  "preview.allLayers.frameTitle": "Full diagram view",
   "preview.openAllViews.label": "Open All Views",
   "preview.openAllViews.ariaLabel": "Open all views in new window",
   "preview.fit.label": "⤢ Fit",
@@ -182,6 +184,7 @@ export const previewJa: PreviewTranslations = {
   "preview.entities.ariaLabel": "エンティティ表示を切り替える",
   "preview.allLayers.label": "全レイヤー表示",
   "preview.allLayers.ariaLabel": "全レイヤー表示を切り替える",
+  "preview.allLayers.frameTitle": "全レイヤーの図",
   "preview.openAllViews.label": "全ビューを開く",
   "preview.openAllViews.ariaLabel": "全ビューを別ウィンドウで開く",
   "preview.fit.label": "⤢ 全体を表示",

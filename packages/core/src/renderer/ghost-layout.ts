@@ -22,6 +22,9 @@ import {
   type OwnerResolver,
 } from "./layout-measure.js";
 
+/** The rounded corner of a frame, which an edge must not meet. */
+const FRAME_CORNER = 8;
+
 export function placeGhostUsers(
   viewSlice: ViewSlice,
   layoutNodes: Map<string, LayoutNode>,
@@ -56,9 +59,22 @@ export function placeGhostUsers(
 
   // Expand outermost container to include ghost users
   if (ghostUserNodes.length > 0 && containers.length > 0) {
-    const minX = Math.min(...ghostUserNodes.map((n) => n.x)) - GHOST_MARGIN;
-    const maxY = Math.max(...ghostUserNodes.map((n) => n.y + n.height)) + GHOST_MARGIN;
+    const usersBottom = Math.max(...ghostUserNodes.map((n) => n.y + n.height));
     const outermost = containers[0];
+    // A caller's edge meets the main frame level with the caller, so the frame
+    // reaches past the last caller (#4141): a stack taller than the frame would
+    // otherwise end its lower edges in empty space. The outermost frame keeps
+    // its margin around both.
+    let maxY = usersBottom + GHOST_MARGIN;
+    if (mainContainer && mainContainer !== outermost) {
+      const lastEdgeY = Math.max(...ghostUserNodes.map((n) => n.y + n.height / 2));
+      const mainBottom = usersBottom + NODE_GAP / 2;
+      if (lastEdgeY > mainContainer.y + mainContainer.height - FRAME_CORNER) {
+        mainContainer.height = mainBottom - mainContainer.y;
+        maxY = Math.max(maxY, mainBottom + GHOST_MARGIN);
+      }
+    }
+    const minX = Math.min(...ghostUserNodes.map((n) => n.x)) - GHOST_MARGIN;
     if (minX < outermost.x) {
       const dx = outermost.x - minX;
       outermost.width += dx;

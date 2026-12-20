@@ -235,6 +235,18 @@ describe("facet overlay — edges", () => {
     expect(dimWrappers).toHaveLength(0);
   });
 
+  it("reads an edge between two systems through its own cards, not a same-named one (#4139)", () => {
+    // One's Api holds pii; the edge leaves Two's Api, which does not.
+    const file = parse(`
+facet pii {}
+system One { service Api { facets pii } }
+system Two { service Api { -> Three.Store "writes" } }
+system Three { service Store {} }
+`);
+    const svg = renderSystem(file, ["pii"]);
+    expect([...svg.matchAll(/<g opacity="0\.28">/g)]).toHaveLength(1);
+  });
+
   it("dims an edge whose endpoints are both outside the selection", () => {
     const file = parse(`
 facet pii {}
