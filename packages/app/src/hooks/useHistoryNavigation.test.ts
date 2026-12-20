@@ -1471,9 +1471,10 @@ describe("useHistoryNavigation", () => {
           "#krs-system-A?file=%2Findex.krs",
           false,
           (_state, dispatch) => {
-            if (!armed) return;
-            armed = false;
-            dispatch({ type: "SET_ACTIVE_VIEW", activeView: "org" });
+            if (armed) {
+              armed = false;
+              dispatch({ type: "SET_ACTIVE_VIEW", activeView: "org" });
+            }
           },
         );
         await open("/index.krs");
@@ -1499,9 +1500,10 @@ describe("useHistoryNavigation", () => {
           "#krs-system-A?file=%2Findex.krs",
           false,
           (_state, dispatch) => {
-            if (!armed) return;
-            armed = false;
-            dispatch({ type: "SELECT_FILE", path: "/c.krs", content: KRS });
+            if (armed) {
+              armed = false;
+              dispatch({ type: "SELECT_FILE", path: "/c.krs", content: KRS });
+            }
           },
         );
         await open("/index.krs");
