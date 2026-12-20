@@ -61,7 +61,7 @@ karasu の AST には `BaseNodeFields`（`packages/core/src/types/ast.ts`）と�
 ## 既知の対処パターン
 
 - 全 node kind を 1 つの **共通基底（`BaseNodeFields`）** に集約し、新 field の追加はそこに 1 行加えるだけで全 kind に伝播させる。kind ごとに独自フィールドを持つ場合のみ、個別 interface で extend
-- parser 側は `PROPERTY_KEYWORDS` を **kind 群ごとの単一 set** にしておき、parseXxx が共通の keyword 処理関数を呼ぶ。各 kind に分散させると追加漏れを誘発する
+- parser 側は共通 field の keyword を **1 か所で読む**（論理の kind は `block-contents.ts` の共通ループ）。`deploy`・`infra`・`org` のように別の parser が読む kind は、共通 field を足すたびにそれぞれに足す必要があり、追加漏れを誘発する
 - renderer は `node.label ?? node.id` のような fallback を **共通ヘルパ関数** に集約し、各レイアウトで再実装しない
 - 「spec / sample で使えるが parser が受理しない」状態を CI で検出するため、`sampleKrs` および `examples/**.krs` を全件 parse してエラーが無いことを smoke test する
 

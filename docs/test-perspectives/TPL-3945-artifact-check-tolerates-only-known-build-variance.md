@@ -58,7 +58,7 @@ scope:
 
 ## 関連テスト
 
-- `scripts/release/tarball.test.ts` の `compareTarballs` › `the root package.json`: #3945 で観測した 2 つの順が一致すること、依存の版の変更・依存の追加・依存の表の外のキーの順・ルート以外の `package.json`・想定の形でないテキストはなお差として報告されること。許す差は `compareTarballs` に書いた 2 つだけを固定していて、新しく足した許しや形を確かめない正規化は赤くならない（ファイル全体を許す変更を入れても通る）ので、チェックリストの 2 つ目と 3 つ目は印なし
+- `scripts/release/tarball.test.ts` の `compareTarballs` › `the root package.json`: #3945 で観測した 2 つの順が一致すること、依存の版の変更・依存の追加・依存の表の外のキーの順・ルート以外の `package.json`・想定の形でないテキストはなお差として報告されること。許す差は `compareTarballs` に書いた 2 つだけを固定していて、新しく足した許しや形を確かめない正規化は赤くならない（別のファイルを丸ごと許す条件を足しても通る）ので、チェックリストの 2 つ目と 3 つ目は印なし
 
 ## 関連 TPL
 

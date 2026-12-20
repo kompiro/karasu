@@ -61,7 +61,7 @@ cross-reference を持つ宣言の検証 / resolver 経路を実装 / 変更す�
   他の cross-reference は同じファイルの `unresolved-realizes warning` と `unresolved-handles warning` が見ている
 
 - `packages/core/src/compile/dangling-reference-corpus.test.ts` — 出荷している全 example を変異させて回す
-  （2・3 項目目のガード）。各 example が読み込む全ファイルの、model に入っている全エッジについて、片方の endpoint を
+  （1〜3 項目目のガード）。各 example が読み込む全ファイルの、model に入っている全エッジについて、片方の endpoint を
   どこにも無い id に書き換え、`unresolved-edge-endpoint` がその id を名指すことと、変異前に描かれていた全ノードが
   まだ描かれていることを確かめる。また各 import 行を 1 本ずつ落とし、entry が丸ごと読み込むファイル（whole-file と
   ディレクトリ import を辿る）で宣言された全ノードが merge 結果と描画に残ることを確かめる。新しい example・エッジ・
