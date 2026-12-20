@@ -10,10 +10,11 @@ import type { DomainEdgeDetail } from "../view/view-slice.js";
 import type { EdgeDirection, ResolvedLayoutHints } from "../types/style.js";
 import type { CategoryId } from "./category-collapse.js";
 import type { GroupLabelIndex } from "./group-labels.js";
-import type { Point } from "./edge-geometry.js";
 import type { CrossingMarks } from "./crossing-mark-types.js";
 
 export type { HopMark, JunctionMark, TrunkBand, CrossingMarks } from "./crossing-mark-types.js";
+import type { WithheldLabel } from "./withheld-label.js";
+export type { WithheldLabel } from "./withheld-label.js";
 
 export type LayoutNodeProperties = CommonProperties & {
   role?: string;
@@ -111,10 +112,8 @@ export interface LayoutEdge {
   /** "sync" (`->`) or "async" (`-->`); needed to disambiguate canonicalId in the SVG output. */
   kind?: "sync" | "async";
   /**
-   * The view derived this edge between two services from the domain edges
-   * inside them (`tags: ["implicit"]`). Its label is the one domain edge's while
-   * it stands for one, and `N domain edges` from two, so compare mode leaves the
-   * label out of its identity (`edgeDiffKey`, #4102).
+   * Derived between two services from their domain edges (`tags: ["implicit"]`):
+   * its label is one domain edge's or `N domain edges`, so `edgeDiffKey` leaves it out (#4102).
    */
   implicit?: boolean;
   /**
@@ -597,11 +596,4 @@ export interface LayoutOptions {
    * keep their diff decoration, re-keyed onto the stub id (#1886).
    */
   edgeDiffState?: ReadonlyMap<string, string>;
-}
-
-/** A label the renderer's pass could not seat, at its default anchor, with its box size (#3036). */
-export interface WithheldLabel {
-  anchor: Point;
-  width: number;
-  height: number;
 }
