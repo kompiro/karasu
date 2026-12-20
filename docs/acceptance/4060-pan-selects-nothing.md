@@ -13,17 +13,19 @@ type: product
 
 ## 受け入れ条件
 
+どの項目も次のモデルで確かめる。
+
+```krs
+system Shop {
+  service A { label "Alpha" }
+  service B { label "Beta" }
+  A -> B "calls"
+}
+```
+
 ### AC-1: カードからのドラッグは図を動かし、何も選択しない
 
-- [x] AT-A: 次のモデルを開き、カード `A` を押してドラッグすると、図が動き、`getSelection().toString()` は空である
-
-  ```krs
-  system Shop {
-    service A { label "Alpha" }
-    service B { label "Beta" }
-    A -> B "calls"
-  }
-  ```
+- [x] AT-A: モデルを開き、カード `A` を押してドラッグすると、図が動き、`getSelection().toString()` は空である
 
   > ✅ Automated — `packages/e2e/tests/at-4060-pan-selects-nothing.spec.ts` › `AT-4060 a pan selects nothing` › `a drag from a card pans the diagram and selects no text (AT-A)`
 
