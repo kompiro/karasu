@@ -68,11 +68,16 @@ export class NodeArrival {
     if (this.blocks.isCopyOf(held, source)) return;
     const target = this.blocks.writable(owner, owner.systems, held);
     this.mergeScopedBoundaries(target, source);
-    this.reconciler.reconcileLabel(target, source);
-    this.reconciler.reconcileDescription(target, source);
+    this.reconcileSystem(target, source);
     this.blocks.markMerged(target, source);
     this.landChildren(owner, target, source);
     this.mergeEdges(target, source);
+  }
+
+  /** S3: the `label` / `description` of `target`, a `system` that `source` reopens. */
+  private reconcileSystem(target: SystemNode, source: SystemNode): void {
+    this.reconciler.reconcileLabel(target, source);
+    this.reconciler.reconcileDescription(target, source);
   }
 
   /** Adds a top-level service / client / domain, or merges it into the node it belongs to. */
@@ -105,12 +110,14 @@ export class NodeArrival {
 
     let parent: KrsNode;
     if (root.kind === "system" || isInfra(root)) {
-      parent = this.enter(
-        owner,
-        home,
-        home.find((n) => n.id === root.id),
-        root,
-      );
+      const held = home.find((n) => n.id === root.id);
+      parent = this.enter(owner, home, held, root);
+      // The path brings the system's own `label` / `description` too: a new
+      // place copies them, and a system already there decides them by S3, as
+      // every other form that brings it (#3720).
+      if (held && root.kind === "system") {
+        this.reconcileSystem(parent as SystemNode, root as SystemNode);
+      }
     } else {
       const index = this.indexOf(home);
       const position = index.find(root);
