@@ -235,6 +235,41 @@ describe("resolveTranslateCliOptions", () => {
     });
   });
 
+  // #3790: `--service` / `--database` are emitted as ids as given, so one
+  // that is not an id is refused like `--system`, not rewritten.
+  describe("--service / --database", () => {
+    const reason = "(letters, digits and _, not starting with a digit, and not a keyword)";
+
+    it.each([
+      ["openapi", { service: "Orders }" }, `--service value "Orders }"`],
+      ["openapi", { service: "1Orders" }, `--service value "1Orders"`],
+      ["openapi", { service: "service" }, `--service value "service"`],
+      ["db", { database: "app db" }, `--database value "app db"`],
+    ] as const)("rejects with --from %s: %j", (from, flags, what) => {
+      const result = resolveTranslateCliOptions(raw({ from, ...flags }));
+      expect(result).toEqual({
+        ok: false,
+        message: `Error: ${what} is not a valid identifier ${reason}\n`,
+        warnings: [],
+      });
+    });
+
+    it("accepts an id the lexer reads, ASCII or not", () => {
+      for (const service of ["Orders", "order_service", "注文"]) {
+        expect(resolveTranslateCliOptions(raw({ from: "openapi", service }))).toMatchObject({
+          ok: true,
+          options: { service },
+        });
+      }
+    });
+
+    it("does not check a name the format does not use", () => {
+      expect(
+        resolveTranslateCliOptions(raw({ from: "compose", service: "a b", database: "c d" })),
+      ).toMatchObject({ ok: true });
+    });
+  });
+
   describe("invalid --system", () => {
     it("rejects a --system value that is not a valid identifier", () => {
       const result = resolveTranslateCliOptions(raw({ from: "openapi", system: "not valid" }));

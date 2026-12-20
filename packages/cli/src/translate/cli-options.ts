@@ -1,4 +1,4 @@
-import { SYSTEM_NAME_PATTERN } from "./index.js";
+import { SYSTEM_NAME_PATTERN, isKrsId } from "./index.js";
 
 /**
  * The raw, string-typed shape commander hands the `translate` action —
@@ -125,6 +125,21 @@ export function resolveTranslateCliOptions(
       message: `Error: --system value "${system}" is not a valid identifier (expected [A-Za-z_][A-Za-z0-9_]*)\n`,
       warnings,
     };
+  }
+
+  // `--service` (openapi) / `--database` (db) are emitted as ids as given; one
+  // that is not an id would produce `.krs` that does not parse (#3790).
+  for (const [flag, name] of [
+    ["--service", raw.from === "openapi" ? raw.service : undefined],
+    ["--database", raw.from === "db" ? raw.database : undefined],
+  ] as const) {
+    if (name !== undefined && !isKrsId(name)) {
+      return {
+        ok: false,
+        message: `Error: ${flag} value "${name}" is not a valid identifier (letters, digits and _, not starting with a digit, and not a keyword)\n`,
+        warnings,
+      };
+    }
   }
 
   return {
