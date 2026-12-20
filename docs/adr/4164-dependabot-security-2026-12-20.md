@@ -45,15 +45,16 @@ related_to: [ADR-3586, ADR-4129, ADR-2401]
 - 修正版が利用元の宣言レンジの中にあるので、upstream が支える組み合わせのまま直せる。override は lock の解決を宣言の外へ
   曲げる道具で、ここでは要らない。足すと、親が先へ進んだ後に何にも当たらないキーとして残り、外す作業が後で要る
   （ADR-4129 で `tar@7` のキーを外したのと同じ形）
-- lock の依存エッジを peer suffix を落として `main` と比べ、動いたのは `@vscode/test-electron@3.1.0 → semver` の 7.8.5 → 7.8.6
+- lock の依存エッジを peer suffix を落として修正前の `main`（#4166 を作った時点）と比べ、動いたのは `@vscode/test-electron@3.1.0 → semver` の 7.8.5 → 7.8.6
   の 1 本だけだった。`grep -c "semver@7.8.5" pnpm-lock.yaml` は 0
 - 7.8.6 は lock の 12 か所ですでに使われていた版で、グラフに新しく入る名前は無い。7.8.5 と 7.8.6 はどちらも GitHub Actions
   から SLSA provenance 付きで公開され、lifecycle script は無い。7.8.5 → 7.8.6 の差分で増えた `require` は
   `semver` 自身の `internal/trim-comparator-whitespace.js` と `./constants` だけで、advisory が挙げる修正（node-semver の
   PR 918）に当たる
 - 悪用の条件は当方では満たされない。advisory の条件は、信頼できない range の文字列を range の解析 API に渡すこと。
-  `@vscode/test-electron` が解析する range は、テスト対象の拡張の `engines.vscode`（`out/download.js` の
-  `fetchTargetInferredVersion`）だけで、karasu 自身の `packages/vscode/package.json` から来る。緊急度が低くても直したのは、
+  `packages/vscode-e2e/.vscode-test.mjs` は `version: "stable"` を指定するので、`@vscode/test-electron` の `download()` は
+  `fetchTargetStableVersion` を通り、拡張の `engines.vscode` を読む `fetchTargetInferredVersion` には入らない。解析する range は
+  `out/download.js` に書かれた定数 `'>= 1.85.0'`（`win32-archive` のときだけ）である。緊急度が低くても直したのは、
   直す手段が lock の更新だけで済み、壊れる経路が無いからである
 
 ## 却下した案
@@ -75,7 +76,8 @@ lock の更新で同じ解決になる。override を足すと、利用元が先
 
 ## 影響
 
-- CodeRabbit は `pnpm-lock.yaml` だけの PR をレビューしない。`.coderabbit.yaml` の path filter が lock を外しており、PR の
-  レビューも手元の CLI も「対象ファイルなし」で終わる。#4166 は実装の文脈を持たないサブエージェントのレビューだけで kompiro に
-  渡した。lock だけの security 修正では、これが既定の形になる
+- CodeRabbit は `pnpm-lock.yaml` だけの PR をレビューしない。CodeRabbit の既定の除外（`!**/pnpm-lock.yaml`）と `.coderabbit.yaml`
+  の path filter（`!pnpm-lock.yaml`）の両方が lock を外しており、PR のレビューは「Review skipped」、手元の CLI は
+  「No files to review」で終わった。kompiro がレビューを別にトリガーしても、#4166 にはスキップの要約しか残らなかった。
+  #4166 は、実装の文脈を持たないサブエージェントのレビュー（指摘 0 件）と CI で kompiro に渡した
 - `@vscode/test-electron` を使う VS Code の E2E（ExTester と extension host）は #4166 の CI で通った
