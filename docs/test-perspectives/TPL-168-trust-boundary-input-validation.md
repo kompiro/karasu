@@ -31,6 +31,8 @@ discovered_from:
   - root_cause_file: "packages/cli/src/serve.ts"
   - issue: "#3773"
   - root_cause_file: "packages/core/src/renderer/ogp-frame.ts:wrapSvgForOgpFrame"
+  - issue: "#3790"
+  - root_cause_file: "packages/core/src/translate/identifier.ts:pascalWords"
 topic: cli
 scope:
   packages:
@@ -56,6 +58,8 @@ karasu の `karasu serve` のような HTTP API、VS Code 拡張の message hand
 #1526 / #1527 で同じ観点が **app の ZIP インポート** で再観測された。アップロードされた `.zip` も trust boundary の外の input である。エントリ名（`../../x.krs` / 絶対パス / バックスラッシュ）を `/projects/<id>/<path>` にそのまま書くと、in-memory provider の `normalizePath` が `..` を畳んでプロジェクト外へ脱出する（zip-slip）。さらに **アーカイブは「巨大入力」の一形態**であり、`unzipSync` が全エントリをメモリ展開する前に **エントリ名のサニタイズ** と **解凍前のサイズ/件数キャップ**（解凍爆弾対策）を境界で機械的に行う必要がある（`packages/app/src/utils/import-project-zip.ts`）。
 
 #1525 では **ユーザー由来の URL を `<a href>` に描画する経路** で同じ観点が再観測された。`.krs` の `link` URL がスキーム未検証のまま app / VS Code webview の `href` に渡っており、`javascript:` URL がクリックで実行可能だった（React は javascript: href をブロックしない。dev 警告のみ）。修正は **パース時にスキーム allowlist（http/https/mailto）で警告を出すが link は AST に保持し（Format でユーザーのソースを消さない）、`<a href>` を出す各レンダラー（app の detail panel / VS Code webview の host 側）で `isSafeLinkUrl` フィルタを掛けて除外する**（`packages/core/src/parser/link-url.ts`）。「parse で落とす」とソースが消える破壊的編集になるため、**サニタイズは「描画の境界」で行い、モデルは faithful に保つ**のが定石。
+
+#3790 では **`karasu translate` が入力の名前から `.krs` の id を組み立てる経路** で同じ観点が再観測された。OpenAPI の title や path、`karasu/realizes` ラベルは karasu が制御しないファイルの値で、文字列の位置（`label`・`description`）はエスケープしていたが、id の位置（`service <id>`・`realizes <ref>`）には `}` や空白を残したまま出しており、出力が `karasu check` を通らなかった。id の位置は quote で逃がせないので、修正は **どの翻訳器の id も 1 つの関数（`packages/core/src/translate/identifier.ts`）で canonicalize し、すでに id として読める名前は変えない** 形。利用者が明示した `--service` / `--database` は書き換えずに検査して拒否する（入力の値は canonicalize、利用者の指定は validate、と境界ごとに扱いを分ける）。
 
 ## 想定される失敗モード
 
