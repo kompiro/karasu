@@ -56,7 +56,7 @@ export interface DiffedView {
    * authored label, #4102), and of each endpoint pair under its {@link edgeKey}:
    * the pair's one state when all its edges share it, `changed` when they
    * differ. The renderer reads an edge's own entry first (`edgeDiffStateOf`)
-   * and the pair's for a collapse stub, which stands for the pair.
+   * and falls back on the pair's.
    */
   edges: Map<string, EdgeDiffMeta>;
 }

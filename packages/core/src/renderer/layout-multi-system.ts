@@ -171,7 +171,7 @@ export function layoutMultipleSystems(
     // keyed by stub ids scoped to this system, so they can share one map.
     // The frame's map has no path edge, whose state is in the shared one.
     const pathDiffState = new Map<string, string>();
-    // Both forms (#4102): the edge's own key, and the pair key a stub folds by.
+    // Both forms (#4102): the edge's own key, and the pair key `edgeDiffStateOf` falls back on.
     for (const edge of framePaths) {
       for (const key of [edgeDiffKey(edge), edgeKey(edge)]) {
         const state = edgeDiffState?.get(key);

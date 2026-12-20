@@ -2,10 +2,10 @@ import type { EdgeKind, KrsEdge } from "../types/ast.js";
 import { quotedIdLiteral } from "../formatter/quote-id.js";
 
 /**
- * Identity of an edge by its endpoint pair: the key every diff map is written
- * under and every renderer reads back (`edge-layer.ts`, `group-collapse.ts`,
- * the root view's per-frame lookup in `layout-multi-system.ts`, the deploy
- * ghost-edge diff), the key every view-extract dedup and suppression set
+ * Identity of an edge by its endpoint pair: the key a diff map holds each pair's
+ * folded state under (each edge's own state is under {@link edgeDiffKey}, #4102),
+ * a collapse writes its stub edges' folded state under, and the deploy ghost-edge
+ * diff writes under, the key every view-extract dedup and suppression set
  * compares on, the parallel-bundle grouping in `edge-routing-bundles.ts`, and the
  * resolved style map with the layout's `direction` lookups (`edgeStyleKey`, #3481).
  * Build it here and nowhere else, so the writers and readers cannot drift
@@ -53,12 +53,14 @@ export function edgeKindKey(edge: Pick<KrsEdge, "from" | "to" | "kind">): string
  * edge derived from domain edges (`implicit`): that edge carries its one domain
  * edge's label and turns into `N domain edges` from two, so it stays one edge
  * while its count moves. Its constituents are compared when both sides
- * aggregate; from one to two they are not yet (#4179).
+ * aggregate; from one to two, or when its one domain edge changes, they are not
+ * yet (#4179).
  *
  * Never parsed back. It is a JSON array, so it starts with `["` and no
  * {@link edgeKey} does (an endpoint holding `"` is quoted, and starts with `"`):
- * a diff map holds both forms, the pair one for readers that know no more than
- * the pair (collapse stubs).
+ * a diff map holds both forms. The pair one carries the pair's folded state, for
+ * the public `DiffedView.edges` and for a reader whose edge has no entry of its
+ * own (`edgeDiffStateOf`).
  */
 export function edgeDiffKey(edge: {
   from: string;
