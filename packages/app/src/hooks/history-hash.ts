@@ -130,12 +130,16 @@ function decodeFragment(fragment: string): string {
 
 /**
  * Whether two hashes name the same place, whichever of them the browser encoded.
- * `?file=` is compared as written: `buildHash` encodes it already, and `+` and
- * `%2B` name different files there.
+ * Compares what {@link parseHash} reads, so an encoded `:` (`#krs-system-A%3AB`,
+ * node `A:B`) stays apart from a literal one (`#krs-system-A:B`, node `A` with
+ * highlight `B`), and `+` and `%2B` in `?file=` name different files. A hash
+ * that is not a karasu anchor is compared as written.
  */
 export function isSameHash(a: string, b: string): boolean {
-  const decodeAnchor = (hash: string) => hash.replace(/^[^?]*/, decodeFragment);
-  return decodeAnchor(a) === decodeAnchor(b);
+  const left = parseHash(a);
+  const right = parseHash(b);
+  if (!left || !right) return a === b;
+  return (Object.keys(left) as (keyof typeof left)[]).every((key) => left[key] === right[key]);
 }
 
 /**

@@ -433,6 +433,12 @@ describe("a hash with a non-ASCII id (#4138)", () => {
     expect(isSameHash(encodeURI("#krs-system-編集"), "#krs-system-公開")).toBe(false);
     // `+` is a space in `?file=`, so these open `/a b.krs` and `/a+b.krs`.
     expect(isSameHash("#krs-deploy?file=/a+b.krs", "#krs-deploy?file=/a%2Bb.krs")).toBe(false);
+    // An encoded `:` is part of the id (node `A:B`); a literal one starts the
+    // highlight (node `A`, highlight `B`).
+    expect(isSameHash("#krs-system-A%3AB", "#krs-system-A:B")).toBe(false);
+    expect(isSameHash("#krs-system-A%3FB", "#krs-system-A?B")).toBe(false);
+    expect(isSameHash("#s=abc", "#s=abc")).toBe(true);
+    expect(isSameHash("#s=abc", "#s=abd")).toBe(false);
   });
 });
 
