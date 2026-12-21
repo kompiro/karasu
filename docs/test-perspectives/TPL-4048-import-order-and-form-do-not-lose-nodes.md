@@ -61,7 +61,7 @@ ADR-1381 は、同じ宣言が 2 回届いたら 1 つにまとめ、別々の�
 - 一部を置くために作った親と、本体を持つノードを区別する。前者は本体が届いたら埋める
 - 中身の無い宣言は、本体とは別に記録する。タグのように、その宣言に書かれたものが勝つ項目は、届いた順序によらずその記録から決める
 - 合わせられない部分は、その場所で報告する。衝突の診断は、残らなかった宣言の `loc` を持つ
-- `NodeArrival`（`packages/core/src/fs/node-arrival.ts`）がこの規則を持ち、`BlockOwnership` が「どの宣言の本体を持つか」を記録する。同じ id の別の宣言が並べるトップレベルでは、`TopLevelIndex` が「同じ宣言のノード」を探す
+- `NodeArrival`（`packages/core/src/fs/node-arrival.ts`）がこの規則を持ち、`BlockOwnership` が「どの宣言の本体を持つか」を記録する。同じ id の別の宣言が並べるトップレベルでは、`TopLevelIndex` が「同じ宣言のノード」を探す。`deploy` のユニットと `organization` の team は `DeployOrgMerge`（`packages/core/src/fs/deploy-org-merge.ts`）が合わせ、衝突を同じ形で報告する
 
 ## 関連テスト
 

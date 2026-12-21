@@ -559,10 +559,10 @@ describe("a deploy unit or team declared in two files names the one not kept (#4
   });
 
   // The collision is made in mid.krs's merge; the files that import mid.krs
-  // carry that one report up instead of making another. Every path here meets
-  // the two files in the same order. A file whose own merge meets them in the
-  // other order reports its own collision, as for `duplicate-node-in-system`
-  // (`BlockOwnership.isNewCollision` keys on the merging file's block).
+  // carry that one report up instead of making another. Here only mid.krs's
+  // merge meets both declarations. A file whose own merge meets them too (it
+  // also imports shared.krs or other.krs directly) reports its own collision,
+  // as `duplicate-node-in-system` does.
   it.each([
     ["a two-level chain", { "index.krs": `import "./mid.krs"\n` }],
     [
