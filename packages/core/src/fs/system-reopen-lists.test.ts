@@ -154,6 +154,16 @@ describe("a reopened system unions its annotations, facets and links (#3809)", (
     expect(set.b.annotationParams).toEqual({ deprecated: { until: "2026-Q4" } });
   });
 
+  it("an annotation's parameters from a closer file win over ones merged before it", async () => {
+    const { b } = await resolveB({
+      "index.krs": `import "./m.krs"\nimport "./n.krs"\n`,
+      "m.krs": `import "./z.krs"\n${block("@deprecated", "", "M")}`,
+      "z.krs": block(`@deprecated(until: "Z")`, "", "Z"),
+      "n.krs": block(`@deprecated(until: "N")`, "", "N"),
+    });
+    expect(b.annotationParams).toEqual({ deprecated: { until: "N" } });
+  });
+
   it("facets: both, the entry's first", async () => {
     const { b, diagnostics } = await resolveB({
       "index.krs": `import "./x.krs"\nfacet F1 {}\n${block("", "  facets F1\n")}`,
@@ -199,6 +209,22 @@ describe("a reopened organization unions its links (#3809, S4)", () => {
       "https://x.example",
     ]);
     expect(org.teams.map((t) => t.id)).toEqual(["A", "C"]);
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it("a link both have is kept once, and one from two levels down comes last", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    const org = (links: string[], team: string) =>
+      `organization O {\n${links.map((l) => `  link "${l}" "L"\n`).join("")}  team ${team} { label "${team}" }\n}\n`;
+    await fs.writeFile("/p/index.krs", `import "./y.krs"\n${org(["https://a"], "A")}`);
+    await fs.writeFile("/p/y.krs", `import "./z.krs"\n${org(["https://y", "https://a"], "Y")}`);
+    await fs.writeFile("/p/z.krs", org(["https://z", "https://y"], "Z"));
+    const result = await new ImportResolver(fs).resolve("/p/index.krs");
+    expect(result.krsFile.organizations[0].properties.links.map((l) => l.url)).toEqual([
+      "https://a",
+      "https://y",
+      "https://z",
+    ]);
     expect(result.diagnostics).toEqual([]);
   });
 });
