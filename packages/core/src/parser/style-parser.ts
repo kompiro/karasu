@@ -1,4 +1,4 @@
-import { TokenType, type Token, type SourceLocation, type SourceRange } from "../types/tokens.js";
+import { TokenType, type Token, type SourceRange } from "../types/tokens.js";
 import type {
   StyleSheet,
   StyleRule,
@@ -8,8 +8,9 @@ import type {
 } from "../types/style.js";
 import type { Diagnostic, ParseResult } from "../types/ast.js";
 import { StyleLexer } from "../lexer/style-lexer.js";
-import { inFile, rangeBetweenTokens, tokenLoc } from "./style-source-range.js";
-import { buildValueNode, classifyIdentAtom } from "./style-value-node.js";
+import { rangeBetweenTokens, tokenLoc } from "./style-source-range.js";
+import { quoteString } from "../formatter/quote-string.js";
+import { buildValueNode, classifyIdentAtom, dashedIdentifier } from "./style-value-node.js";
 import { edgeBaseForm } from "../style/edge-endpoint-literal.js";
 import { splitSameLineTrivia, takeLeadingTrivia } from "./style-trivia.js";
 
@@ -101,17 +102,7 @@ export class StyleParser {
   }
 
   private rangeBetween(start: Token, end: Token): SourceRange {
-    return inFile({ start: { ...start.loc }, end: this.endOfToken(end) }, this.filePath);
-  }
-
-  private endOfToken(token: Token): SourceLocation {
-    if (token.end) return { ...token.end };
-    const len = token.value.length;
-    return {
-      line: token.loc.line,
-      column: token.loc.column + len,
-      offset: token.loc.offset + len,
-    };
+    return rangeBetweenTokens(start, end, this.filePath);
   }
 
   parseStyleSheet(): ParseResult<StyleSheet> {
@@ -425,16 +416,23 @@ export class StyleParser {
       this.peek().type !== TokenType.EOF
     ) {
       const token = this.peek();
+      const dashed = dashedIdentifier(token, this.peekAt(1));
       if (token.type === TokenType.StringLiteral) {
         const t = this.advance();
-        parts.push(`"${t.value}"`);
+        // The declaration text is what `fmt` writes back and what the resolver
+        // reads, so the decoded value goes back in the escaped form: written
+        // raw, `"say \"hi\""` came out as `"say "hi""` and `\n` as a line
+        // break (#3523).
+        parts.push(quoteString(t.value));
         atoms.push({
           kind: "string",
           value: t.value,
           loc: tokenLoc(t, this.filePath),
         });
-      } else if (token.type === TokenType.Identifier) {
-        const t = this.advance();
+      } else if (token.type === TokenType.Identifier || dashed) {
+        if (dashed) this.advance(); // the `-` of `-apple-system`, joined to the identifier
+        const read = this.advance();
+        const t = dashed ?? read;
         const ident = t.value;
         // Function call like url("...")
         if (this.peek().type === TokenType.LeftParen) {
@@ -453,7 +451,7 @@ export class StyleParser {
           }
           const close = this.peek().type === TokenType.RightParen ? this.peek() : null;
           this.expect(TokenType.RightParen);
-          parts.push(`${ident}("${arg}")`);
+          parts.push(`${ident}(${quoteString(arg)})`);
           atoms.push({
             kind: "function",
             name: ident,
