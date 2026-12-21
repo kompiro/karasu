@@ -40,6 +40,9 @@ const DIFF_INLINE_STYLE = `
 [data-diff-state="changed"] line:not(.krs-edge__hitline),
 [data-diff-state="changed"] polyline:not(.krs-edge__hitline) { stroke: #f59e0b; }
 
+/* An edge label's click target is a transparent rect: never stroke it. */
+[data-diff-state] rect.krs-edge__label-hit { stroke: none; }
+
 /* The badge ring is drawn on the chip's pill — a rect since #2420. */
 [data-node-badge] { opacity: 1; }
 [data-node-badge][data-diff-state="added"] rect { stroke: #22c55e; stroke-width: 2; }

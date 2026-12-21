@@ -38,6 +38,13 @@ describe("diff stylesheet and the edge's hit line (#4173)", () => {
     },
   );
 
+  it("leaves an edge label's click target unstroked, over every state's rect rule", () => {
+    const rule = rules.find((r) => r.selector === "[data-diff-state] rect.krs-edge__label-hit");
+    expect(rule?.body).toContain("stroke: none");
+    // It must outrank `[data-diff-state="…"] rect`: one more class, so it does.
+    expect(rules.some((r) => r.selector === '[data-diff-state="changed"] rect')).toBe(true);
+  });
+
   it("names the class the renderer gives the hit line", async () => {
     const head = "system Shop {\n  service Api {}\n  service Web {}\n";
     const fs = new InMemoryFileSystemProvider();

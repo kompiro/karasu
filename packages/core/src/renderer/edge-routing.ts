@@ -317,6 +317,8 @@ export function renderEdge(
       // Wrap in a clickable group so PreviewPane can open a detail panel on click.
       // A transparent hit rect widens the click target beyond the text bounding box.
       const hitRect = el("rect", {
+        // Named so the compare stylesheet leaves it transparent (#4173).
+        class: "krs-edge__label-hit",
         x: midX - 60,
         y: midY - 20,
         width: 120,

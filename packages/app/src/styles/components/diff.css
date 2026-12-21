@@ -136,6 +136,11 @@
   stroke: var(--diff-color-changed) !important;
 }
 
+/* An edge label's click target is a transparent rect: never stroke it (#4173). */
+.preview-pane svg [data-diff-state] rect.krs-edge__label-hit {
+  stroke: none !important;
+}
+
 /* Annotation badge diff (Issue #738 / design doc D-2).
    A node whose only change is its annotation set keeps data-diff-state="unchanged"
    on the main group so the body stays readable; the merged badge itself carries
