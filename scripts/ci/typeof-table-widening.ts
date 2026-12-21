@@ -36,6 +36,20 @@ export interface WidenedRead {
   reason: string;
 }
 
+/**
+ * The failure line for one read: where, why the contract is empty, and the
+ * two ways out.
+ */
+export function describeWidened(w: WidenedRead): string {
+  return (
+    `${w.at}: typeof ${w.name} reads ${w.declaration}, where ${w.reason}, so the contract ` +
+    "it builds is the fixed type, not what the table lists. Either name the element type " +
+    "the contract needs instead of reading it off the table, or keep the table's literals " +
+    "and check them with `satisfies` (`const T = [...] as const satisfies readonly Row[]`)" +
+    (w.reason.includes("widens") ? ", declared with `const`." : ".")
+  );
+}
+
 export type Verdict =
   | { kind: "literal" }
   | { kind: "fixed"; at: string; reason: string }
@@ -401,7 +415,15 @@ function isAssertionHelper(file: string, name: string, seen = new Set<string>())
     .get(name)
     ?.find((b) => b.role === "import");
   if (!binding || binding.imported === "*") return false;
-  const target = resolveModule(file, binding.source as string);
+  // Looking for a helper must not fail on a module the scan has no entry for
+  // (`Payload<…>` from an app subpath): such a type is just not a helper. Only
+  // a `typeof` that needs the module fails loud, in `resolveExport`.
+  let target: string;
+  try {
+    target = resolveModule(file, binding.source as string);
+  } catch {
+    return false;
+  }
   return target !== "outside" && isAssertionHelper(target, binding.imported as string, seen);
 }
 

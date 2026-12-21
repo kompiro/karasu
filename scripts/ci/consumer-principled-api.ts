@@ -23,11 +23,14 @@ export const CORE = "@karasu-tools/core";
 
 /**
  * Core's entry by path, as a script that cannot resolve the package name
- * reaches it (docs-site's `scripts/lib/core.ts`): read the same as `CORE`.
+ * reaches it (docs-site's `scripts/lib/core.ts`): a `../` path to core's
+ * directory, its `src` directory or `src/index`, read the same as `CORE`.
  */
-const CORE_ENTRY_PATH = /(^|\/)core\/src\/index(\.[cm]?[jt]s)?$/;
+const CORE_ENTRY_PATH = /^(?:\.\.\/)+(?:[^/]+\/)*core(?:\/src)?(?:\/index(?:\.[cm]?[jt]s)?)?\/?$/;
 const isCore = (specifier: string | undefined) =>
   specifier !== undefined && (specifier === CORE || CORE_ENTRY_PATH.test(specifier));
+/** A path into core's source past its entry: refused outright. */
+const CORE_SOURCE_PATH = /(^|\/)core\/src\//;
 const OXLINT = join(ROOT, "node_modules/.bin/oxlint");
 
 /** Core's convenience APIs: each function export with an `…Project` twin. */
@@ -241,6 +244,82 @@ function returnsBound(fn: Node, isBound: (e: unknown) => boolean, bound: Set<str
   return found;
 }
 
+/** The names an object pattern takes, or undefined when one is computed or a rest. */
+function patternNames(pattern: Node): string[] | undefined {
+  const names: string[] = [];
+  for (const property of pattern.properties as Node[]) {
+    if (property.type !== "ObjectProperty" || property.computed) {
+      const key = literalString(property.key);
+      if (property.type === "ObjectProperty" && key !== undefined) {
+        names.push(key);
+        continue;
+      }
+      return undefined;
+    }
+    const key = property.key as Node;
+    names.push((key.name ?? key.value) as string);
+  }
+  return names;
+}
+
+/**
+ * A runtime load of core, judged by the names it is read for: destructured
+ * (`const { compileProject } = await import(core)`), read as a member
+ * (`(await import(core)).compileProject`), or destructured in `.then`. A twin
+ * among them is refused; a load whose names cannot be read is refused too.
+ */
+function lazyCoreProblems(
+  load: Node,
+  parents: Map<Node, Node | null>,
+  convenience: string[],
+  where: string,
+): string[] {
+  let expr = load;
+  let parent = parents.get(expr) ?? null;
+  while (
+    parent &&
+    (parent.type === "AwaitExpression" ||
+      parent.type === "ParenthesizedExpression" ||
+      parent.type === "TSAsExpression" ||
+      parent.type === "TSNonNullExpression")
+  ) {
+    expr = parent;
+    parent = parents.get(expr) ?? null;
+  }
+  const awaited = expr !== load || load.type === "CallExpression";
+  let names: string[] | undefined;
+  if (parent?.type === "VariableDeclarator" && parent.init === expr) {
+    const id = parent.id as Node;
+    if (id.type === "ObjectPattern") names = patternNames(id);
+  } else if (
+    (parent?.type === "MemberExpression" || parent?.type === "OptionalMemberExpression") &&
+    parent.object === expr
+  ) {
+    const property = parent.computed
+      ? literalString(parent.property)
+      : ((parent.property as Node).name as string | undefined);
+    if (!awaited && property === "then") {
+      const call = parents.get(parent);
+      const callback = (call?.arguments as Node[] | undefined)?.[0];
+      const param = (callback?.params as Node[] | undefined)?.[0];
+      if (param?.type === "ObjectPattern") names = patternNames(param);
+    } else if (awaited && property !== undefined) {
+      names = [property];
+    }
+  }
+  if (names === undefined) {
+    return [
+      `${where}: a runtime load of core whose names this cannot read. Destructure them (\`const { compileProject } = await import("${CORE}")\`) so the twin check can see them.`,
+    ];
+  }
+  return names
+    .filter((name) => convenience.includes(name))
+    .map(
+      (name) =>
+        `${where}: a runtime load of core for '${name}', a convenience twin. Use its \`…Project\` twin, or import it statically under a reasoned opt-out.`,
+    );
+}
+
 /**
  * What the syntax tree tells about a file: a namespace import or `export *`
  * of core, a runtime load of core, commander's `parse()`, and opt-out
@@ -256,6 +335,8 @@ function readTree(
   const { program, comments } = parseFile(file);
   const at = (n: Node) => `${file}:${lineOf(n)}`;
   const importsByLine = new Map<number, Node>();
+  const parents = new Map<Node, Node | null>();
+  walk(program, (n, parent) => parents.set(n, parent));
   walk(program, (n) => {
     const fromCore =
       (n.type === "ImportDeclaration" ||
@@ -283,13 +364,13 @@ function readTree(
       (n.callee as Node).name === "require";
     if (n.type === "ImportExpression" || isRequire) {
       const argument = n.type === "ImportExpression" ? n.source : (n.arguments as Node[])[0];
+      // A computed specifier (a locale file, a code-split chunk, a file URL)
+      // names no module this can read; it is let through (a stated limit).
       const specifier = literalString(argument);
-      if (
-        specifier === undefined ||
-        specifier === CORE ||
-        /(^|\/)core\/src(\/|$)/.test(specifier)
-      ) {
-        problems.push(`${at(n)}: a runtime load of ${specifier ?? "a computed module"}`);
+      if (isCore(specifier)) {
+        problems.push(...lazyCoreProblems(n, parents, convenience, at(n)));
+      } else if (specifier !== undefined && CORE_SOURCE_PATH.test(specifier)) {
+        problems.push(`${at(n)}: a runtime load of ${specifier}, a path into core's source`);
       }
     }
     if (n.type === "TSImportEqualsDeclaration") {
@@ -329,15 +410,43 @@ function readTree(
     node: n,
   }));
   const coreImportOn = (line: number) => coreImports.find((r) => r.start <= line && line <= r.end);
+  // Every import or re-export from any module, to tell an opt-out left above
+  // a deleted import from one that serves the repo's rule for another module.
+  const anyImports: [number, number][] = [];
+  walk(program, (n) => {
+    const isImport =
+      n.type === "ImportDeclaration" ||
+      n.type === "ExportAllDeclaration" ||
+      (n.type === "ExportNamedDeclaration" && n.source);
+    if (isImport) {
+      anyImports.push([lineOf(n), (n.loc as unknown as { end: { line: number } }).end.line]);
+    }
+  });
   for (const d of directivesOf(comments)) {
     if (!silencesImports(d)) continue;
+    const line = d.kind === "disable-line" ? d.line : d.line + 1;
     const target =
-      d.kind === "disable"
-        ? coreImports.find((r) => r.start > d.line)
-        : coreImportOn(d.kind === "disable-line" ? d.line : d.line + 1);
-    if (target === undefined) continue;
-    optOutLines.add(d.line);
+      d.kind === "disable" ? coreImports.find((r) => r.start > d.line) : coreImportOn(line);
     const where = `${file}:${d.line}`;
+    if (target === undefined) {
+      // A `no-restricted-imports` line disable on a line that imports nothing
+      // silences nothing in any config: its import was deleted.
+      const named = d.rules.length > 0;
+      const onImport = anyImports.some(([start, end]) => start <= line && line <= end);
+      if (named && d.kind !== "disable" && !onImport) {
+        problems.push(
+          `${where}: this no-restricted-imports opt-out sits on no import; the import it served is gone, so remove it.`,
+        );
+      }
+      continue;
+    }
+    optOutLines.add(d.line);
+    if (d.rules.length === 0) {
+      problems.push(
+        `${where}: name the rule (\`oxlint-disable-next-line no-restricted-imports -- <reason>\`): a disable with no rule silences every rule of the repo's lint on that line.`,
+      );
+      continue;
+    }
     if (d.reason === "") {
       problems.push(
         `${where}: a disable comment that can silence no-restricted-imports on a core import gives no reason after " -- "`,
@@ -402,6 +511,7 @@ export function principledApiProblems(
             {
               group: [
                 "**/core/src/**",
+                "!**/core/src/",
                 "!**/core/src/index",
                 "!**/core/src/index.ts",
                 "!**/core/src/index.js",

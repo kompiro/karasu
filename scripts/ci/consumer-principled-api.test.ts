@@ -30,25 +30,37 @@ import { ROOT, SCRIPT_FILE, TEST_FILE, trackedFiles } from "./source-ast.js";
 //   through the app. A new package that depends on core is scanned at once;
 //   leaving it out takes an entry in NOT_CONSUMERS with a reason.
 //
-// `consumer-principled-api.ts` says how each form is read. Refused besides a
-// twin import: a namespace import of core or `export *` from it (the check
-// cannot see which names are then used), a runtime `import()` / `require()`
-// of core, a path into core's source other than its entry file (the entry is
-// read as core itself, which is how docs-site's scripts reach it), an opt-out
-// without a reason, an opt-out that is not a next-line disable on a one-name
-// import of a twin, an opt-out that no longer silences anything (oxlint runs
-// with `--report-unused-disable-directives`), and commander's `.parse()`
-// (#507) on a
-// name that holds a `Command`: one imported from commander, typed with its
-// type, assigned or initialised from one (fields `this.x` included), or
-// returned by a function or method.
+// `consumer-principled-api.ts` says how each form is read. The source read is
+// every `.ts` / `.tsx` / `.js`-family file and the code of every `.astro` file
+// (frontmatter and `<script>` blocks). Core is reached by its package name,
+// or by a `../` path to core's directory, its `src` or `src/index` (read as
+// core itself, which is how docs-site's scripts reach it); a path further into
+// core's source is refused outright. Refused besides a twin import:
+// - a namespace import of core or `export *` from it (the check cannot see
+//   which names are then used);
+// - a runtime `import()` / `require()` of core for a twin, or one whose names
+//   cannot be read. A lazy load of a principled name passes when the names
+//   are destructured (`const { compileProject } = await import(core)`, also in
+//   `.then`) or read as a member (`(await import(core)).compileProject`). A
+//   lazy twin has no opt-out: import it statically under one;
+// - an opt-out that names no rule, gives no reason, is not a next-line disable
+//   on a one-name import of a twin, no longer silences anything (oxlint runs
+//   with `--report-unused-disable-directives`), or names
+//   `no-restricted-imports` on a line that imports nothing (its import was
+//   deleted). An opt-out above another module's import serves the repo's own
+//   rule for it and is not judged;
+// - commander's `.parse()` (#507) on a name that holds a `Command`: one
+//   imported from commander, typed with its type, assigned or initialised
+//   from one (fields `this.x` included), or returned by a function or method.
 //
 // What it does not see: a twin named some other way than `X` / `XProject`; a
-// twin reached through another workspace package that re-exports it; and
-// commander's `parse` reached through destructuring (`const { parse } = p`),
-// `.call` / `.apply`, an untyped value from another module, or a name the
-// file also uses for something else (names are matched per file, without
-// scopes).
+// twin reached through another workspace package that re-exports it; a
+// runtime load whose specifier is computed (`import(\`./${locale}.ts\`)`,
+// `import(pathToFileURL(p).href)`), which is let through so ordinary lazy
+// loading passes; and commander's `parse` reached through destructuring
+// (`const { parse } = p`), `.call` / `.apply`, an untyped value from another
+// module, or a name the file also uses for something else (names are matched
+// per file, without scopes).
 
 /** Workspace packages that depend on core and are not scanned, with why. */
 const NOT_CONSUMERS: NotAConsumer[] = [];
@@ -110,10 +122,35 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
       `export { compile as c5 } from "../../../core/src/index.ts";`,
       `export { compileProject as ok2 } from "../../../core/src/index.ts";`,
       `import * as k2 from "../../core/src/index.js";`,
+      `import { compile as c6 } from "../../core";`,
+      `import { buildAllViewsSvg as b6 } from "../../../core/src/";`,
+      `import { compileProject as ok3 } from "../../core";`,
     ];
+    // 14, 15: a runtime load whose names cannot be read; 17: a computed
+    // specifier, let through.
     expect(refusedLines(lines.join("\n"))).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 11, 13, 14, 15, 16, 17, 20, 22,
+      1, 2, 3, 4, 5, 6, 7, 8, 11, 13, 14, 15, 16, 20, 22, 23, 24,
     ]);
+  });
+
+  it("judges a runtime load of core by the names it reads, and lets a computed specifier through", () => {
+    const lines = [
+      `const { compileProject } = await import("${CORE}");`,
+      `const { compile } = await import("${CORE}");`,
+      `const run = (await import("${CORE}")).compileProject;`,
+      `const bad = (await import("${CORE}")).buildAllViewsSvg;`,
+      `import("${CORE}").then(({ compileProject: cp }) => cp);`,
+      `import("${CORE}").then(({ compile: c }) => c);`,
+      `import("${CORE}").then((m) => m.compile);`,
+      `const { compile: r } = require("${CORE}");`,
+      `const { ...rest } = await import("${CORE}");`,
+      `const lazy = await import("../../core/src/compile/compile.js");`,
+      `export const loadCatalog = (l: string) => import(\`./\${l}.ts\`);`,
+      `const url = await import(pathToFileURL(p).href);`,
+      `const chunk = await import("./chunk.js");`,
+    ];
+    // 10 is reported by both readers.
+    expect(refusedLines(lines.join("\n"))).toEqual([2, 4, 6, 7, 8, 9, 10, 10]);
   });
 
   it("takes an opt-out only as a reasoned next-line disable on a one-name twin import that it still silences", () => {
@@ -137,12 +174,18 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
       `} from "${CORE}";`,
       `// oxlint-disable-next-line no-restricted-imports -- the repo's rule for another module`,
       `import { jsx } from "react/jsx-runtime";`,
+      `// oxlint-disable-next-line no-restricted-imports -- its import was deleted`,
+      `const afterDeletion = 1;`,
+      `// oxlint-disable-next-line -- no rule named`,
+      `import { buildAllViewsSvg as b3 } from "${CORE}";`,
+      `// oxlint-disable-next-line -- another rule's blanket, on no core import`,
+      `const other = 1;`,
     ];
     // 3: no reason; 5: two names under one reason; 7: a block disable; 9:
     // silences nothing, and sits above no twin; 15: inside a multi-name
-    // import. 18 serves the repo's own rule for another module and is not
-    // judged here.
-    expect(refusedLines(lines.join("\n"))).toEqual([3, 5, 7, 9, 9, 15]);
+    // import; 20: sits on no import; 22: names no rule. 18 serves the repo's
+    // own rule for another module, and 24 another rule: neither is judged here.
+    expect(refusedLines(lines.join("\n"))).toEqual([3, 5, 7, 9, 9, 15, 20, 22]);
   });
 
   it("refuses commander's parse() on each way a name can hold a Command", () => {

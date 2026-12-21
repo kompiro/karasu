@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { trackedFiles } from "./source-ast.js";
-import { widenedReads } from "./typeof-table-widening.js";
+import { describeWidened, widenedReads } from "./typeof-table-widening.js";
 
 // A contract read off a table with `typeof` is empty when the table's
 // declaration fixes its type (TPL-3589): `(typeof T)[number]["kind"]` is then
@@ -17,7 +17,11 @@ import { widenedReads } from "./typeof-table-widening.js";
 // `type R = typeof T` read one of those ways. A type argument of a utility
 // type (`Partial`, `Pick`, `ReturnType`, `Record`) reshapes the value's type
 // rather than comparing it, so it does not count.
-// `typeof-table-widening.ts` says how each read is resolved.
+// `typeof-table-widening.ts` says how each read is resolved. An import the
+// scan cannot follow fails the test when a `typeof` needs it; a generic type
+// imported from such a module is read as "not an assertion helper" instead.
+// The failure line names both fixes: a named element type, or the table's
+// literals kept and checked with `satisfies` / `as const satisfies`.
 //
 // What it does not see, and why TPL-3589's first item stays unmarked:
 // - a table annotated as `Record<Union, X>` whose keys the annotation itself
@@ -179,6 +183,31 @@ type D5 = Record<"x", typeof STATE>;
     );
   });
 
+  it("does not fail on a generic type from a module it has no entry for, read without typeof", () => {
+    // Looking for an assertion helper reads every generic type's import; one
+    // the scan cannot follow is just not a helper.
+    const [main] = probe({
+      "table.ts": TABLE,
+      "main.ts": `import type { Payload } from "@karasu-tools/app/src/protocol.js";
+import type { Gone } from "./nowhere.js";
+import { ROWS } from "./table.js";
+type A = Payload<typeof ROWS>;
+type B = Gone<typeof ROWS>;
+`,
+    });
+    expect(flagged([main.replace("table.ts", "main.ts")])).toEqual([]);
+  });
+
+  it("says how to fix a read it flags", () => {
+    const [main] = probe({
+      "main.ts": `${TABLE}type K = (typeof ROWS)[number]["kind"];
+`,
+    });
+    const [message] = widenedReads([main]).widened.map(describeWidened);
+    expect(message).toMatch(/name the element type/);
+    expect(message).toMatch(/as const satisfies readonly Row\[\]/);
+  });
+
   it("finds none in the TypeScript the repo tracks", () => {
     const { extracting, widened } = widenedReads(trackedFiles(["."]));
     // The corpus holds the shape this fences: #3589's own contract reads its
@@ -191,8 +220,6 @@ type D5 = Record<"x", typeof STATE>;
     );
     expect(kindFixtures.length).toBeGreaterThan(0);
     expect(kindFixtures.every((r) => r.verdict === "literal")).toBe(true);
-    expect(
-      widened.map((w) => `${w.at}: typeof ${w.name} reads ${w.declaration}, where ${w.reason}`),
-    ).toEqual([]);
+    expect(widened.map(describeWidened)).toEqual([]);
   });
 });

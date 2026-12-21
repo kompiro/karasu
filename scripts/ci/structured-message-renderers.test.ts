@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { DIAGNOSTIC_IDS } from "../../packages/core/src/types/diagnostic-ids.js";
 import {
@@ -18,30 +18,41 @@ import {
 // A `Warning` or a `Diagnostic` becomes text in one place: `renderWarning` /
 // `renderDiagnostic` in `@karasu-tools/i18n` (TPL-1417). A second
 // kind-to-text map is how #1417 put English and Japanese side by side in the
-// Problems panel. This reads every non-test source file in the packages and
-// in functions/ (core included: core cannot import i18n, so a map there is
-// always a re-implementation) and fails on a file that names three or more of
-// the values, in kebab or camelCase, as any of: a `case` label, an object key,
-// a side of an `===` / `!==` comparison, the first element of a
-// `[key, value]` pair, an enum key, or a field of a row in an array of two or
-// more object rows (`[{ kind: "…", text: "…" }, …]`).
+// Problems panel. This reads every source file in the packages and in
+// functions/ (core included: core cannot import i18n, so a map there is always
+// a re-implementation; `.astro` files by their frontmatter and <script> blocks,
+// and their template as markup). It fails on a top-level declaration that
+// names three or more of the values, in kebab or camelCase, as any of: a
+// `case` label, an object key, a side of an `===` / `!==` comparison, the head
+// of a tuple (`["domain-dispersal", "…", …]`, any length from two), an enum
+// key, or a field of a row in an array of two or more object rows
+// (`[{ kind: "…", text: "…" }, …]`).
 //
-// What is let through is a declaration, not a file: the two renderer
-// functions, and four top-level declarations that map the values to something
-// other than text, each with a reason (an entry with an empty reason fails).
-// A map written elsewhere in one of those files still counts. A listed
-// declaration that no longer maps the values fails as stale.
+// The unit is the declaration: each variable of a `const a = …, b = …` is one,
+// each function, class and enum is one, and the remaining top-level statements
+// of a file are one together. The same unit is let through and checked for
+// staleness: the two renderer functions, and four declarations that map the
+// values to something other than text, each with a reason (an entry with an
+// empty reason fails; a listed declaration naming fewer than three values fails
+// as stale). A map beside a listed one, in the same file or the same
+// statement, still counts.
+//
+// Not read: test files, and test support. Test support is derived, not listed:
+// a file in a `fixtures/` or `testing/` directory that only test files (and
+// other test support) import, and that no `package.json` names. A fixture a
+// product file imports is read again.
 //
 // The values come from `DIAGNOSTIC_IDS`, which is typed
 // `Record<DiagnosticCode | WarningKind, …>`: the type check makes it list every
 // code and kind, and nothing else.
 //
-// What it does not see: a map of one or two values; a value spelled some
-// other way (built from parts, upper case, a different separator); an `if`
-// chain on something other than `===` (`startsWith`, a regex); rows added one
-// by one (`rows.push({ kind, text })`) or a one-row array; a second map
-// inside a listed declaration; and test files. A source file of a kind it does
-// not read fails rather than being skipped.
+// What it does not see: a map of one or two values, including a renderer split
+// across declarations that name fewer than three values each; a value spelled
+// some other way (built from parts, upper case, a different separator); an
+// `if` chain on something other than `===` (`startsWith`, a regex); rows added
+// one by one (`rows.push({ kind, text })`) or a one-row array; a second map
+// inside a listed declaration. A source file of a kind it does not read fails
+// rather than being skipped, and so does an import it cannot resolve.
 
 /**
  * A declaration allowed to hold a map of the values: a top-level `const`,
@@ -99,7 +110,7 @@ const NOT_TEXT: Holder[] = [
 const entriesWithoutReason = (entries: Holder[]) =>
   entries.filter((e) => e.reason.trim() === "").map((e) => `${e.file}#${e.holder}`);
 
-/** How many distinct values make a file a map of them. */
+/** How many distinct values make a declaration a map of them. */
 const THRESHOLD = 3;
 
 /** Files the scan reads as data, not code, by extension. */
@@ -130,31 +141,39 @@ for (const code of CODES) {
 /** Hits by the top-level declaration that holds them, each value with a line. */
 type Hits = Map<string, Map<string, number>>;
 
-/** The name a top-level statement declares, or "(top level)". */
-function holderName(statement: Node): string {
+/**
+ * The declarations a top-level statement holds, each with its name: every
+ * variable of a `const a = …, b = …` is a holder of its own, so a second map
+ * written beside a listed one in the same statement is not let through with it.
+ */
+function holdersOf(statement: Node): [string, Node][] {
   let current = statement;
   if (current.type === "ExportNamedDeclaration" || current.type === "ExportDefaultDeclaration") {
     current = (current.declaration as Node | null) ?? current;
   }
   if (current.type === "VariableDeclaration") {
-    const id = (current.declarations as Node[])[0]?.id as Node | undefined;
-    if (id?.type === "Identifier") return id.name as string;
+    return (current.declarations as Node[]).map((declarator) => {
+      const id = declarator.id as Node;
+      const name =
+        id.type === "Identifier" ? (id.name as string) : `(pattern at line ${lineOf(declarator)})`;
+      return [name, declarator];
+    });
   }
   const id = current.id as Node | undefined;
-  if (id?.type === "Identifier") return id.name as string;
-  return "(top level)";
+  return [[id?.type === "Identifier" ? (id.name as string) : "(top level)", statement]];
 }
 
 /** The values a file names in a position that maps them, by holder. */
 function valuesIn(file: string): Hits {
   const hits: Hits = new Map();
   for (const statement of parseFile(file).program.body as Node[]) {
-    const found = valuesInNode(statement);
-    if (found.size === 0) continue;
-    const name = holderName(statement);
-    const merged = hits.get(name) ?? new Map<string, number>();
-    for (const [code, line] of found) if (!merged.has(code)) merged.set(code, line);
-    hits.set(name, merged);
+    for (const [name, node] of holdersOf(statement)) {
+      const found = valuesInNode(node);
+      if (found.size === 0) continue;
+      const merged = hits.get(name) ?? new Map<string, number>();
+      for (const [code, line] of found) if (!merged.has(code)) merged.set(code, line);
+      hits.set(name, merged);
+    }
   }
   return hits;
 }
@@ -202,7 +221,9 @@ function valuesInNode(root: Node): Map<string, number> {
             }
           }
         }
-        if ((n.elements as unknown[]).length === 2) note((n.elements as Node[])[0], n);
+        // A tuple-shaped table keys each row by its head:
+        // `[["domain-dispersal", "a"], …]` or `["domain-dispersal", "a", "b"]`.
+        if ((n.elements as unknown[]).length >= 2) note((n.elements as Node[])[0], n);
         break;
       case "ObjectMethod":
         noteKey(n.key as Node, n.computed === true, n);
@@ -274,9 +295,16 @@ const whole = (found: Map<string, number>): Hits =>
 
 function scan(file: string): Hits {
   const extension = /\.([^./]+)$/.exec(file)?.[1] ?? "";
+  if (extension === "astro") {
+    // The frontmatter and the <script> blocks are code; the template is markup.
+    const hits = valuesIn(file);
+    const markup = valuesInMarkup(file);
+    if (markup.size > 0) hits.set("(markup)", markup);
+    return hits;
+  }
   if (SCRIPT_FILE.test(file)) return file.endsWith(".d.ts") ? new Map() : valuesIn(file);
   if (extension === "json") return whole(valuesInJson(file));
-  if (extension === "astro" || extension === "html") return whole(valuesInMarkup(file));
+  if (extension === "html") return whole(valuesInMarkup(file));
   if (DATA_EXTENSIONS.has(extension) || /(^|\/)(LICENSE|_redirects)$/.test(file)) return new Map();
   throw new Error(
     `${file}: the scan does not know this kind of file. Read it (scripts/ci/structured-message-renderers.test.ts) or list its extension as data.`,
@@ -288,10 +316,136 @@ const describeHits = (file: string, hits: Hits) =>
     .flatMap(([holder, found]) => [...found].map(([code, line]) => `${code}@${line} (${holder})`))
     .join(", ")}`;
 
-/** The values a file names outside the holders listed for it. */
-function outside(file: string, hits: Hits, allowed: Holder[]): Set<string> {
+/**
+ * The holders of one file that map the values and are not listed for it. The
+ * unit is the holder, the same unit the stale check reads: a declaration that
+ * names three or more values is a map.
+ */
+function unlistedMaps(file: string, hits: Hits, allowed: Holder[]): Hits {
   const exempt = new Set(allowed.filter((e) => e.file === file).map((e) => e.holder));
-  return allValues(new Map([...hits].filter(([holder]) => !exempt.has(holder))));
+  return new Map(
+    [...hits].filter(([holder, found]) => !exempt.has(holder) && found.size >= THRESHOLD),
+  );
+}
+
+/** The modules a file imports by a literal specifier. */
+function specifiersOf(file: string): string[] {
+  const found: string[] = [];
+  walk(parseFile(file).program, (n) => {
+    const source =
+      n.type === "ImportDeclaration" ||
+      n.type === "ExportNamedDeclaration" ||
+      n.type === "ExportAllDeclaration" ||
+      n.type === "ImportExpression" ||
+      n.type === "TSImportType"
+        ? n.source
+        : n.type === "CallExpression" &&
+            (n.callee as Node).type === "Identifier" &&
+            (n.callee as Node).name === "require"
+          ? (n.arguments as Node[])[0]
+          : undefined;
+    const value = literalString(source);
+    if (value !== undefined) found.push(value);
+  });
+  return found;
+}
+
+/** The `paths` aliases of the package a file is in (`@/*` → `src/*`). */
+function aliasesOf(file: string): [string, string][] {
+  const pkg = /^(packages\/[^/]+)\//.exec(relative(ROOT, resolve(ROOT, file)))?.[1];
+  if (pkg === undefined || !existsSync(resolve(ROOT, pkg, "tsconfig.json"))) return [];
+  const config = JSON.parse(readFileSync(resolve(ROOT, pkg, "tsconfig.json"), "utf8")) as {
+    compilerOptions?: { paths?: Record<string, string[]> };
+  };
+  return Object.entries(config.compilerOptions?.paths ?? {}).map(([from, [to]]) => [
+    from.replace(/\*$/, ""),
+    join(pkg, to.replace(/\*$/, "")),
+  ]);
+}
+
+/** The tracked file a specifier names, or undefined for a package outside. */
+function resolveImport(file: string, specifier: string, known: Set<string>): string | undefined {
+  const bare = specifier.replace(/\?.*$/, "");
+  let base: string | undefined;
+  if (bare.startsWith(".")) base = join(dirname(file), bare);
+  else {
+    const alias = aliasesOf(file).find(([from]) => bare.startsWith(from));
+    if (alias === undefined) return undefined;
+    base = join(alias[1], bare.slice(alias[0].length));
+  }
+  const stem = base.replace(/\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$/, "");
+  const candidates = [
+    base,
+    ...["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "astro"].map((e) => `${stem}.${e}`),
+    ...["ts", "tsx", "js"].map((e) => join(base, `index.${e}`)),
+  ];
+  const hit = candidates.find((c) => known.has(c));
+  if (hit === undefined) {
+    throw new Error(
+      `${file}: cannot find the file ${specifier} names (tried ${candidates.join(", ")}).`,
+    );
+  }
+  return hit;
+}
+
+/** The directories test support lives in. */
+const SUPPORT_DIR = /(^|\/)(fixtures|testing)\//;
+
+/**
+ * Test support: a source file in a `fixtures/` or `testing/` directory that
+ * test files import and nothing else does, directly or through other test
+ * support. Both halves are needed: an entry (the CLI's `index.ts`, a worker, a
+ * Vite config) is also imported only by tests, and a fixture a product file
+ * starts importing is product code again. A file a package's `package.json`
+ * names is never support.
+ */
+function testSupport(files: string[], entries: Set<string>): Set<string> {
+  const known = new Set(files);
+  const importers = new Map<string, Set<string>>();
+  for (const file of files.filter((f) => SCRIPT_FILE.test(f) && !f.endsWith(".d.ts"))) {
+    for (const specifier of specifiersOf(file)) {
+      const target = resolveImport(file, specifier, known);
+      if (target === undefined || target === file) continue;
+      const set = importers.get(target) ?? new Set<string>();
+      set.add(file);
+      importers.set(target, set);
+    }
+  }
+  const support = new Set<string>();
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const [target, from] of importers) {
+      if (support.has(target) || TEST_FILE.test(target) || entries.has(target)) continue;
+      if (!SUPPORT_DIR.test(target)) continue;
+      if ([...from].every((f) => TEST_FILE.test(f) || support.has(f))) {
+        support.add(target);
+        grew = true;
+      }
+    }
+  }
+  return support;
+}
+
+/** The source files each package's `package.json` names as its entries. */
+function packageEntries(files: string[]): Set<string> {
+  const entries = new Set<string>();
+  const strings = (value: unknown): string[] =>
+    typeof value === "string"
+      ? [value]
+      : value !== null && typeof value === "object"
+        ? Object.values(value).flatMap(strings)
+        : [];
+  for (const manifest of files.filter((f) => /^packages\/[^/]+\/package\.json$/.test(f))) {
+    const json = JSON.parse(readFileSync(resolve(ROOT, manifest), "utf8")) as Record<
+      string,
+      unknown
+    >;
+    for (const path of strings([json.main, json.exports, json.bin])) {
+      entries.add(join(dirname(manifest), path));
+    }
+  }
+  return entries;
 }
 
 const work = mkdtempSync(join(tmpdir(), "karasu-renderers-"));
@@ -346,6 +500,22 @@ describe("Warning and Diagnostic values become text only in the i18n renderers (
       valuesInJson(write("c.json", `{ "domain-dispersal": "a", "x": { "styleConflict": "b" } }`))
         .size,
     ).toBe(2);
+    // An .astro file: its frontmatter is code, its template markup.
+    const astro = scan(
+      write(
+        "page.astro",
+        [
+          `---`,
+          `const T = { "domain-dispersal": "a", "missing-runtime": "b", "style-conflict": "c" };`,
+          `---`,
+          `<p data-k="token-type-mismatch">{T["domain-dispersal"]}</p>`,
+        ].join("\n"),
+      ),
+    );
+    expect(Object.fromEntries([...astro].map(([h, found]) => [h, found.size]))).toEqual({
+      T: 3,
+      "(markup)": 4,
+    });
     expect(() => scan(write("x.vue", ""))).toThrow(/does not know this kind of file/);
   });
 
@@ -354,36 +524,92 @@ describe("Warning and Diagnostic values become text only in the i18n renderers (
     expect(entriesWithoutReason([{ file: "a.ts", holder: "M", reason: "  " }])).toEqual(["a.ts#M"]);
   });
 
-  it("lets a listed holder through, but not a second map beside it", () => {
+  it("counts per declaration: a listed holder is let through, a map beside it is not", () => {
     const dir = join(work, "holder");
     mkdirSync(dir, { recursive: true });
     const path = join(dir, "listed.ts");
     writeFileSync(
       path,
       [
-        `export const LISTED = { "domain-dispersal": 1, "missing-runtime": 2, "style-conflict": 3 };`,
+        `export const LISTED = { "domain-dispersal": 1, "missing-runtime": 2, "style-conflict": 3 },`,
+        `  BESIDE = { "domain-dispersal": "a", "missing-runtime": "b", "token-type-mismatch": "c" };`,
         `export function text(k: string) {`,
         `  return k === "domain-dispersal" ? "a" : k === "missing-runtime" ? "b" : k === "style-conflict" ? "c" : "";`,
         `}`,
+        `export const TUPLES = [["domain-dispersal", "a", "x"], ["missing-runtime", "b", "y"], ["style-conflict", "c", "z"]];`,
+        // Two small predicates of two values each are not a map.
+        `export const isA = (k: string) => k === "domain-dispersal" || k === "missing-runtime";`,
+        `export const isB = (k: string) => k === "style-conflict" || k === "token-type-mismatch";`,
       ].join("\n"),
     );
     const listed = [{ file: path, holder: "LISTED", reason: "probe" }];
-    expect([...outside(path, valuesIn(path), listed)].sort()).toEqual([
-      "domain-dispersal",
-      "missing-runtime",
-      "style-conflict",
+    expect([...unlistedMaps(path, valuesIn(path), listed).keys()]).toEqual([
+      "BESIDE",
+      "text",
+      "TUPLES",
     ]);
   });
 
+  it("does not read test support, and derives it from who imports a file", () => {
+    const dir = join(work, "support");
+    mkdirSync(dir, { recursive: true });
+    const write = (name: string, text: string) => {
+      writeFileSync(join(dir, name), text);
+      return join(dir, name);
+    };
+    mkdirSync(join(dir, "fixtures"), { recursive: true });
+    const files = [
+      write(
+        "a.test.ts",
+        `import { F } from "./fixtures/f.js"; import { G } from "./fixtures/deep.js";`,
+      ),
+      write("fixtures/f.ts", `export const F = 1;`),
+      write("fixtures/deep.ts", `export { H as G } from "./deeper.js";`),
+      write("fixtures/deeper.ts", `export const H = 1;`),
+      write("fixtures/lazy.ts", `export const Z = 1;`),
+      write("c.test.ts", `import { E } from "./fixtures/entry.js"; import("./fixtures/lazy.js");`),
+      write("fixtures/entry.ts", `export const E = 1;`),
+      // A fixture a product file imports is product code.
+      write("product.ts", `import { S } from "./fixtures/shared.js"; export const P = S;`),
+      write("fixtures/shared.ts", `export const S = 1;`),
+      write(
+        "b.test.ts",
+        `import { S } from "./fixtures/shared.js"; import { T } from "./only-tests.js";`,
+      ),
+      // Imported only by tests, but not in a support directory: an entry.
+      write("only-tests.ts", `export const T = 1;`),
+      write("fixtures/lonely.ts", `export const L = 1;`),
+    ];
+    const support = testSupport(files, new Set([join(dir, "fixtures/entry.ts")]));
+    expect([...support].map((f) => f.slice(dir.length + 1)).sort()).toEqual([
+      "fixtures/deep.ts",
+      "fixtures/deeper.ts",
+      "fixtures/f.ts",
+      "fixtures/lazy.ts",
+    ]);
+    expect(() => testSupport([write("broken.ts", `import "./missing.js";`)], new Set())).toThrow(
+      /cannot find the file/,
+    );
+  });
+
   it("finds a map only in the renderers and the declarations listed with a reason", () => {
-    const files = trackedFiles(["packages", "functions"]).filter((f) => !TEST_FILE.test(f));
+    const tracked = trackedFiles(["packages", "functions"]);
+    const support = testSupport(tracked, packageEntries(tracked));
+    // Not vacuous, and not too wide: fixtures and fakes are support, a
+    // package entry and a product file are not.
+    expect(support).toContain("packages/core/src/testing/hostile-ids.ts");
+    expect(support).toContain("packages/nest/src/testing/memory-kv.ts");
+    expect(support).not.toContain("packages/core/src/index.ts");
+    expect(support).not.toContain("packages/i18n/src/render-warning.ts");
+    const files = tracked.filter((f) => !TEST_FILE.test(f) && !support.has(f));
     const allowed = [...RENDERERS, ...NOT_TEXT];
     const unexpected: string[] = [];
     const byFile = new Map<string, Hits>();
     for (const file of files) {
       const hits = scan(file);
       byFile.set(file, hits);
-      if (outside(file, hits, allowed).size >= THRESHOLD) unexpected.push(describeHits(file, hits));
+      const maps = unlistedMaps(file, hits, allowed);
+      if (maps.size > 0) unexpected.push(describeHits(file, maps));
     }
     // Not vacuous: the renderers are maps by this scan's own reading, and
     // between them they name every value `DIAGNOSTIC_IDS` lists.
@@ -391,8 +617,8 @@ describe("Warning and Diagnostic values become text only in the i18n renderers (
       RENDERERS.flatMap((e) => [...(byFile.get(e.file)?.get(e.holder)?.keys() ?? [])]),
     );
     expect([...rendered].sort()).toEqual([...CODES].sort());
-    // Each listed holder still maps the values: a stale entry would let a
-    // future declaration of that name through unexamined.
+    // Each listed holder still maps the values by the same count: a stale
+    // entry would let a future declaration of that name through unexamined.
     const stale = NOT_TEXT.filter(
       (e) => (byFile.get(e.file)?.get(e.holder)?.size ?? 0) < THRESHOLD,
     ).map((e) => `${e.file}#${e.holder}`);

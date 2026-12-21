@@ -28,8 +28,31 @@ export function trackedFiles(pathspecs: string[]): string[] {
     .filter((f) => f !== "");
 }
 
-/** The extensions `parseFile` reads. */
-export const SCRIPT_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
+/**
+ * The extensions `parseFile` reads. An `.astro` file is read as its code: the
+ * frontmatter between the leading `---` fences and each `<script>` block.
+ */
+export const SCRIPT_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|astro)$/;
+
+/**
+ * The code blocks of an `.astro` file, each as text the length of the whole
+ * file with everything outside the block blanked, so a line number in the
+ * block is the line in the file.
+ */
+function astroBlocks(text: string): string[] {
+  const blank = (from: number, to: number) => text.slice(from, to).replace(/[^\n]/g, " ");
+  const ranges: [number, number][] = [];
+  const front = /^---\r?\n([\s\S]*?)\r?\n---\s*(\r?\n|$)/.exec(text);
+  if (front) {
+    const start = text.indexOf("\n") + 1;
+    ranges.push([start, start + front[1].length]);
+  }
+  for (const match of text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
+    const start = (match.index ?? 0) + match[0].indexOf(">") + 1;
+    ranges.push([start, start + match[1].length]);
+  }
+  return ranges.map(([from, to]) => blank(0, from) + text.slice(from, to) + blank(to, text.length));
+}
 
 /** A test file by name: vitest's and Playwright's naming. */
 export const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
@@ -49,17 +72,26 @@ export function parseFile(file: string): { program: Node; comments: Node[] } {
   const plugins: ParserPlugin[] = ["decorators", "decoratorAutoAccessors"];
   if (/\.[cm]?tsx?$/.test(file)) plugins.push("typescript");
   if (!/\.[cm]?ts$/.test(file)) plugins.push("jsx");
+  if (/\.astro$/.test(file)) plugins.push("typescript");
   let result: { program: Node; comments: Node[] };
   try {
-    const ast = parse(readFileSync(resolve(ROOT, file), "utf8"), {
-      // A CommonJS file may `return` at its top level (Node wraps it in a function).
-      sourceType: /\.cjs$/.test(file) ? "script" : "module",
-      allowReturnOutsideFunction: /\.cjs$/.test(file),
-      plugins,
-    });
+    const text = readFileSync(resolve(ROOT, file), "utf8");
+    const sources = /\.astro$/.test(file) ? astroBlocks(text) : [text];
+    const asts = sources.map((source) =>
+      parse(source, {
+        // A CommonJS file may `return` at its top level (Node wraps it in a function).
+        sourceType: /\.cjs$/.test(file) ? "script" : "module",
+        allowReturnOutsideFunction: /\.cjs$/.test(file),
+        plugins,
+      }),
+    );
+    // One program over the blocks (one block for every file but `.astro`).
     result = {
-      program: ast.program as unknown as Node,
-      comments: (ast.comments ?? []) as unknown as Node[],
+      program: {
+        type: "Program",
+        body: asts.flatMap((ast) => ast.program.body),
+      } as unknown as Node,
+      comments: asts.flatMap((ast) => ast.comments ?? []) as unknown as Node[],
     };
   } catch (error) {
     throw new Error(`${file} does not parse: ${(error as Error).message}`, { cause: error });
