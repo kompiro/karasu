@@ -192,6 +192,49 @@ describe("what the review found leaking", () => {
   });
 });
 
+describe("what it must still catch next to Japanese text (#3879)", () => {
+  // #3879 narrows `assigned-secret-bare` so that Japanese prose after a
+  // secret-sounding name stops reading as a value. These are the real
+  // credentials that sit next to Japanese text and must stay caught.
+  const value = "a1B2c3D4e5F6g7H8";
+
+  it.each([
+    [
+      "a .env line followed by a Japanese comment",
+      `API_KEY=${value} # 本番用`,
+      "assigned-secret-bare",
+    ],
+    ["Japanese right after the value", `API_KEY=${value}です`, "assigned-secret-bare"],
+    ["Japanese right before the name", `本番のAPI_KEY=${value}`, "assigned-secret-bare"],
+    [
+      "a YAML line with a Japanese comment",
+      `api_key: ${value}  # 開発環境`,
+      "assigned-secret-bare",
+    ],
+    [
+      ".npmrc next to Japanese",
+      `社内用 //registry.npmjs.org/:_authToken=${value}`,
+      "assigned-secret-bare",
+    ],
+    [
+      "a quoted value inside Japanese prose",
+      `設定は password = "${value}" です`,
+      "assigned-secret",
+    ],
+    [
+      "a .krs description in Japanese",
+      `description "APIキーは API_KEY=${value} を使う"`,
+      "assigned-secret-bare",
+    ],
+    ["a vendor token in Japanese prose", `トークン: ${fake.githubToken} を使う`, "github-token"],
+  ])("catches %s", (_name, source, ruleId) => {
+    const result = redact(source);
+    expect(result.findings.map((finding) => finding.ruleId)).toEqual([ruleId]);
+    expect(result.text).not.toContain(value);
+    expect(result.text).not.toContain(fake.githubToken);
+  });
+});
+
 describe("assertStructureOnly", () => {
   it("accepts a .krs that carries no credential", () => {
     expect(() => assertStructureOnly("system Payments {\n  service Ledger\n}\n")).not.toThrow();
