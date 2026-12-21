@@ -369,7 +369,7 @@ export function useHistoryNavigation({
     const index = move.activeView === "org" ? orgPathIndex : nodePathIndex;
     const found =
       move.nodeId === null || pathIndexState === "failed" ? undefined : index?.get(move.nodeId);
-    if (!found && !across) return;
+    if (!found?.length && !across) return;
     if (across) {
       dispatch({
         type: "SET_ACTIVE_VIEW",

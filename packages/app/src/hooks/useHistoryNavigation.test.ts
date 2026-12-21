@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
-import { buildHash, isSameHash, parseHash, shareTargetToHash } from "./history-hash.js";
+import {
+  anchorPathIndex,
+  buildHash,
+  isSameHash,
+  parseHash,
+  shareTargetToHash,
+} from "./history-hash.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
 import { anchorId } from "@karasu-tools/core";
 import { createElement, useEffect, useLayoutEffect, useReducer, useState } from "react";
@@ -427,6 +433,20 @@ describe("a hash with a non-ASCII id (#4138)", () => {
     },
   );
 
+  it("anchorPathIndex answers to the anchor form, and opens the top level for a shared one", () => {
+    const index = new Map([
+      ["受注・発注", ["Web", "受注・発注"]],
+      ["order_svc", ["order_svc"]],
+    ]);
+    // `order/svc` is a usecase: in no index, but it shares `order_svc`.
+    const found = anchorPathIndex(index, ["受注・発注", "order_svc", "order/svc"]);
+    expect(Object.fromEntries(found)).toEqual({
+      受注_発注: ["Web", "受注・発注"],
+      "受注・発注": ["Web", "受注・発注"],
+      order_svc: [],
+    });
+  });
+
   it("isSameHash compares what the two hashes name", () => {
     expect(isSameHash(encodeURI("#krs-system-編集"), "#krs-system-編集")).toBe(true);
     expect(isSameHash("#krs-system-%e7%b7%a8", "#krs-system-%E7%B7%A8")).toBe(true);
@@ -480,6 +500,7 @@ function makeOptions(overrides: Partial<Parameters<typeof useHistoryNavigation>[
 function renderWithReducer(
   withSeed: boolean,
   index: Map<string, string[]> = new Map([["A", ["A"]]]),
+  anchorIds?: readonly string[],
 ) {
   let indexed = false;
   const hook = renderHook(() => {
@@ -489,7 +510,7 @@ function renderWithReducer(
     useHistoryNavigation(
       makeOptions({
         dispatch,
-        nodePathIndex,
+        nodePathIndex: anchorIds ? anchorPathIndex(nodePathIndex, anchorIds) : nodePathIndex,
         activeView: state.activeView,
         viewPath: state.viewPath,
         currentFilePath: state.currentFilePath,
@@ -952,16 +973,55 @@ describe("useHistoryNavigation", () => {
       pushState.mockRestore();
     });
 
-    // The form `編集` had before #4138 names no node, and neither does the form
-    // of an id with a symbol, so neither link opens a node it was not made for.
-    it.each(["#krs-system-__", "#krs-system-受注_発注"])("%s opens the root", async (hash) => {
+    // The form `編集` had before #4138 names no node, so it opens the root.
+    // An id with a symbol arrives in its anchor form (`受注_発注`) and opens its
+    // node, unless another id of the model shares that anchor: the link cannot
+    // say which of the two it was made for, so it opens neither.
+    const SYMBOL = new Map([...INDEX, ["受注・発注", ["Web", "受注・発注"]]]);
+    it.each([
+      ["#krs-system-__", [...SYMBOL.keys()], []],
+      ["#krs-system-受注_発注", [...SYMBOL.keys()], ["Web", "受注・発注"]],
+      [encodeURI("#krs-system-受注_発注"), [...SYMBOL.keys()], ["Web", "受注・発注"]],
+      // A link written by hand with the id itself opens it too.
+      ["#krs-system-受注・発注", [...SYMBOL.keys()], ["Web", "受注・発注"]],
+      // A usecase is in no index, but shares the anchor all the same (#4189).
+      ["#krs-system-受注_発注", [...SYMBOL.keys(), "受注_発注"], []],
+      // ASCII: an exact id opens, as it always did; a shared anchor does not.
+      ["#krs-system-order_svc", ["order_svc"], ["order_svc"]],
+      ["#krs-system-order_svc", ["order_svc", "order/svc"], []],
+    ])("%s with the ids %j opens %j", async (hash, ids, path) => {
       history.replaceState(null, "", hash);
-      const index = new Map([...INDEX, ["受注・発注", ["Web", "受注・発注"]]]);
-      const { result } = renderWithReducer(true, index);
+      const index = new Map([...SYMBOL, ["order_svc", ["order_svc"]]]);
+      const { result } = renderWithReducer(true, index, ids);
       await act(async () => {
         result.current.dispatch(seed);
       });
-      expect(result.current.state.viewPath).toEqual([]);
+      expect(result.current.state.viewPath).toEqual(path);
+    });
+
+    it("opens a node with a symbol on Back and Forward, and in the org view", async () => {
+      const dispatch = makeDispatch();
+      const orgPathIndex = new Map([["営業・企画", ["営業・企画"]]]);
+      renderHook(() =>
+        useHistoryNavigation(
+          makeOptions({
+            dispatch,
+            nodePathIndex: anchorPathIndex(SYMBOL, [...SYMBOL.keys()]),
+            orgPathIndex: anchorPathIndex(orgPathIndex, ["営業・企画"]),
+          }),
+        ),
+      );
+      dispatch.mockClear();
+      history.replaceState(null, "", "#krs-system-受注_発注");
+      await act(async () => {
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      expect(dispatch).toHaveBeenCalledWith({ type: "SET_VIEW_PATH", path: ["Web", "受注・発注"] });
+      history.replaceState(null, "", "#krs-org-営業_企画");
+      await act(async () => {
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      expect(dispatch).toHaveBeenCalledWith({ type: "SET_VIEW_PATH", path: ["営業・企画"] });
     });
 
     it("is restored on Back and Forward", async () => {

@@ -1,4 +1,4 @@
-import { anchorId } from "@karasu-tools/core";
+import { anchorId, anchorIdIndex } from "@karasu-tools/core";
 import type { ShareTarget } from "@karasu-tools/core";
 import type { ActiveView } from "../state/app-reducer.js";
 
@@ -126,6 +126,27 @@ function decodeFragment(fragment: string): string {
       return escaped;
     }
   });
+}
+
+/**
+ * The path index the history hook looks a hash's node up in (#4138). A hash
+ * names a node by its anchor form (`受注_発注` for `受注・発注`), so each id of
+ * `index` is kept under that form as well as under its own. An anchor that two
+ * ids of the model share (`ids`, usecases included) opens the top level (`[]`):
+ * it cannot say which of them it was made for, and the other must not open.
+ */
+export function anchorPathIndex(
+  index: ReadonlyMap<string, string[]>,
+  ids: readonly string[],
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const [anchor, id] of anchorIdIndex([...ids, ...index.keys()])) {
+    const path = id === null ? [] : index.get(id);
+    if (path === undefined) continue;
+    out.set(anchor, path);
+    if (id !== null) out.set(id, path);
+  }
+  return out;
 }
 
 /**

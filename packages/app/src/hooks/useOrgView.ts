@@ -13,6 +13,7 @@ import {
   type OrganizationBlock,
   type ResolvedStyles,
   type TeamDependencyReport,
+  type ModelAnchorIds,
 } from "@karasu-tools/core";
 import { useMemo } from "react";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
@@ -30,6 +31,8 @@ interface OrgViewState {
   orgDiagnostics: Diagnostic[];
   orgWarnings: Warning[];
   nodePathIndex: Map<string, string[]>;
+  /** Every id of the model an anchor can name, from the same compile (#4138). */
+  anchorIds: ModelAnchorIds;
   organizations: OrganizationBlock[];
   styles: ResolvedStyles | undefined;
   /**
@@ -131,6 +134,7 @@ export function useOrgView(
         orgDiagnostics: diagnostics,
         orgWarnings: prev.orgWarnings,
         nodePathIndex: prev.nodePathIndex,
+        anchorIds: prev.anchorIds,
         organizations: prev.organizations,
         styles: prev.styles,
         teamDependencies: prev.teamDependencies,
@@ -142,6 +146,7 @@ export function useOrgView(
         orgDiagnostics: diagnostics,
         orgWarnings: orgBase.warnings,
         nodePathIndex: orgBase.nodePathIndex,
+        anchorIds: orgBase.anchorIds,
         organizations: orgBase.organizations,
         styles: orgBase.styles,
         teamDependencies: orgBase.teamDependencies,
@@ -163,6 +168,7 @@ export function useOrgView(
       orgDiagnostics: [],
       orgWarnings: [],
       nodePathIndex: new Map(),
+      anchorIds: { system: [], org: [] },
       organizations: [],
       styles: undefined,
       teamDependencies: EMPTY_TEAM_DEPENDENCIES,

@@ -22,6 +22,7 @@ import { useSystemView } from "./useSystemView.js";
 import { useDeployView } from "./useDeployView.js";
 import { useOrgView } from "./useOrgView.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
+import { anchorPathIndex } from "./history-hash.js";
 import {
   useAutoSwitchView,
   shouldAutoSwitchToDeploy,
@@ -291,6 +292,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     orgDiagnostics,
     orgWarnings,
     nodePathIndex,
+    anchorIds,
     organizations,
     compiledEntryPath,
     settledEntryPath,
@@ -333,12 +335,21 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     return { teamPathIndex: teamPaths, orgPathIndex: orgPaths };
   }, [organizations]);
 
+  // A hash names a node by its anchor form (#4138), which these also answer to.
+  const historyIndexes = useMemo(
+    () => ({
+      system: anchorPathIndex(nodePathIndex, anchorIds.system),
+      org: anchorPathIndex(orgPathIndex, anchorIds.org),
+    }),
+    [nodePathIndex, orgPathIndex, anchorIds],
+  );
+
   const { navigateActiveView, navigateViewPath } = useHistoryNavigation({
     activeView,
     viewPath,
     currentFilePath,
-    nodePathIndex,
-    orgPathIndex,
+    nodePathIndex: historyIndexes.system,
+    orgPathIndex: historyIndexes.org,
     dispatch,
     isOrgTreeView: isOrgTreeViewOpen,
     setIsOrgTreeView: setIsOrgTreeViewOpen,
