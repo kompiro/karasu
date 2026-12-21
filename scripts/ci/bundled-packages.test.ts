@@ -143,7 +143,8 @@ describe("cssImportedPackages (#4014)", () => {
   let root: string;
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "karasu-css-"));
+    // Real path, so expected manifests compare with the real paths returned.
+    root = realpathSync(mkdtempSync(join(tmpdir(), "karasu-css-")));
     mkdirSync(join(root, "node_modules/tw"), { recursive: true });
     mkdirSync(join(root, "node_modules/@scope/kit"), { recursive: true });
     mkdirSync(join(root, "node_modules/deep"), { recursive: true });
@@ -184,6 +185,25 @@ describe("cssImportedPackages (#4014)", () => {
         join(root, "node_modules/deep/package.json"),
         join(root, "node_modules/tw/package.json"),
       ].sort(),
+    );
+  });
+
+  it("resolves a package stylesheet's imports beside the package's real directory, as under pnpm", () => {
+    // pnpm links node_modules/tw to its store directory; tw's own dependency
+    // `inner` sits only beside that directory, not beside the link.
+    const store = join(root, "node_modules/.pnpm/tw@1.0.0/node_modules");
+    mkdirSync(join(store, "tw"), { recursive: true });
+    mkdirSync(join(store, "inner"), { recursive: true });
+    writeFileSync(join(store, "tw/package.json"), JSON.stringify({ style: "./index.css" }));
+    writeFileSync(join(store, "tw/index.css"), '@import "inner/base.css";');
+    writeFileSync(join(store, "inner/package.json"), "{}");
+    writeFileSync(join(store, "inner/base.css"), "* { margin: 0 }");
+    mkdirSync(join(root, "app/node_modules"), { recursive: true });
+    symlinkSync(join(store, "tw"), join(root, "app/node_modules/tw"), "dir");
+    mkdirSync(join(root, "app/src"), { recursive: true });
+    writeFileSync(join(root, "app/src/index.css"), '@import "tw";');
+    expect(cssImportedPackages(join(root, "app/src/index.css")).sort()).toEqual(
+      [join(store, "inner/package.json"), join(store, "tw/package.json")].sort(),
     );
   });
 

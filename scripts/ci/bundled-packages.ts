@@ -7,7 +7,7 @@
  * rather than kept by hand: a dependency that enters a bundle later is checked
  * without anyone adding its name.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -226,12 +226,18 @@ function packageStylesheet(
   throw new Error(`${importer} imports ${spec}, but ${packageDir} has no stylesheet for it.`);
 }
 
-/** `node_modules/<name>/package.json` in `fromDir` or the nearest directory above it that has one. */
+/**
+ * `node_modules/<name>/package.json` in `fromDir` or the nearest directory above
+ * it that has one, as its real path. Under pnpm `node_modules/<name>` is a link
+ * into `.pnpm/<id>/node_modules/<name>`, and the package's own dependencies sit
+ * beside the real directory, so a stylesheet inside it resolves its imports from
+ * there, as the bundler does.
+ */
 function findPackageManifest(fromDir: string, name: string, importer: string): string {
   for (let dir = fromDir; ; dir = dirname(dir)) {
     const manifest = join(dir, "node_modules", name, "package.json");
     if (existsSync(manifest)) {
-      return manifest;
+      return realpathSync(manifest);
     }
     if (dirname(dir) === dir) {
       throw new Error(`${importer} imports ${name}, which no node_modules above it holds.`);
