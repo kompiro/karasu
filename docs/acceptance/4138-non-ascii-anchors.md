@@ -41,7 +41,7 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/anchor-non-ascii.test.ts` › buildDrillDownSvg: non-ASCII ids of one length (#4138) › keeps the entity view of a domain whose anchor %s would share ／ … › points the back button of an entity view at a level of its own path ／ buildAllViewsSvg: 同じ 2 件
 
-- [x] AT-M: 記号だけが違う id のノードと id が `root` のノードは、自分のレベルを持たないことを `drill-anchor-shared` の警告で報告する（system・entity・org のどのビューでも）。同じ id のノード（#2933）は報告しない
+- [x] AT-M: 階層を持つはずのノード（子や entity を持ち、ドリルダウンで開けるノード）のうち、記号だけが違う id のノードと id が `root` のノードは、自分のレベルを持たないことを `drill-anchor-shared` の警告で報告する（system・entity・org のどのビューでも）。もともと階層を持たないノードは、アンカーを共有していても報告しない。同じ id のノード（#2933）は報告しない
 
   > ✅ Automated — `packages/core/src/renderer/anchor-non-ascii.test.ts` › buildDrillDownSvg: non-ASCII ids of one length (#4138) › never links a card to the level of an id that differs only in symbols ／ … › keeps #krs-system-q on the node it named when an id repeats at two depths ／ opens each team's own level in the org view (#4138) ／ leaves a node whose id is root without a level of its own ／ writes each anchor once for %s ／ `packages/i18n/src/render-diagnostic.test.ts` › drill-anchor-shared with the top level › names the top level in %s
 
