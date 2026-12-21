@@ -4284,6 +4284,7 @@ facet pii {
         deploys: result.krsFile.deploys.length,
         organizations: result.krsFile.organizations.length,
         codes: result.diagnostics.map((d) => d.code),
+        krsFile: result.krsFile,
       };
     };
     const unrelated = `system Unrelated {\n  service U {}\n}\n`;
@@ -4334,6 +4335,38 @@ facet pii {
         "other.krs": shared,
       });
       expect(codes.sort()).toEqual(["duplicate-node-in-deploy", "duplicate-team-in-organization"]);
+    });
+
+    // a.krs reopens shared.krs's D and O through extra.krs, so it holds copies of
+    // them. When shared.krs arrives again in the entry, a copy already holds all
+    // of it, so the entry keeps a.krs's block as it is instead of making another
+    // copy. Another copy would draw the same, so the test compares the objects
+    // (#3847, `isCopyOf`).
+    it.each([
+      ["directly", `import "./a.krs"\nimport "./shared.krs"\n`],
+      ["through another file", `import "./a.krs"\nimport "./b.krs"\n`],
+    ])("the source of a copy arriving again %s adds nothing", async (_how, index) => {
+      const labelled =
+        `deploy D {\n  label "shared"\n  oci Base { runtime "k" }\n}\n` +
+        `organization O {\n  label "shared"\n  description "from shared"\n  team Base {}\n}\n`;
+      const result = await project({
+        "index.krs": index,
+        "a.krs": `import "./shared.krs"\nimport "./extra.krs"\n`,
+        "b.krs": `import "./shared.krs"\n`,
+        "shared.krs": labelled,
+        "extra.krs": `deploy D {\n  oci A { runtime "k" }\n}\norganization O {\n  team A {}\n}\n`,
+      });
+      expect(result.deploy).toEqual({ label: "shared", units: ["Base", "A"] });
+      expect(result.org).toEqual({
+        label: "shared",
+        description: "from shared",
+        teams: ["Base", "A"],
+      });
+      expect([result.deploys, result.organizations]).toEqual([1, 1]);
+      expect(result.codes).toEqual([]);
+      const a = resolver["resolvedCache"].get("/p/a.krs");
+      expect(result.krsFile.deploys[0]).toBe(a?.deploys[0]);
+      expect(result.krsFile.organizations[0]).toBe(a?.organizations[0]);
     });
   });
 

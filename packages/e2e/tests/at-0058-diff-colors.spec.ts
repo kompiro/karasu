@@ -208,11 +208,22 @@ test.describe("AT-0058 diff colour contract", () => {
       .poll(
         styleOf(
           page,
-          '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="added"] line',
+          '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="added"] line:not(.krs-edge__hitline)',
           "stroke",
         ),
       )
       .toBe(tokens.added);
+    // The edge's 14px hit line stays transparent, or the added line reads as a
+    // wide green bar (#4173).
+    await expect
+      .poll(
+        styleOf(
+          page,
+          '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="added"] line.krs-edge__hitline',
+          "stroke",
+        ),
+      )
+      .toBe("rgba(0, 0, 0, 0)");
 
     // TC-3: label-only change → amber border.
     await expect
@@ -253,7 +264,7 @@ test.describe("AT-0058 diff colour contract", () => {
     await expect.poll(styleOf(page, removedRect, "strokeDasharray")).toMatch(/\d/);
 
     const removedEdge =
-      '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="removed"] line';
+      '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="removed"] line:not(.krs-edge__hitline)';
     await expect.poll(styleOf(page, removedEdge, "stroke")).toBe(tokens.removed);
     await expect.poll(styleOf(page, removedEdge, "strokeDasharray")).toMatch(/\d/);
   });
@@ -292,6 +303,28 @@ test.describe("AT-0058 diff colour contract", () => {
     const ghost = '[data-node-badge="Orders"][data-diff-state="removed"] rect';
     await expect.poll(styleOf(page, ghost, "stroke")).toBe(tokens.removed);
     await expect.poll(styleOf(page, ghost, "strokeDasharray")).toMatch(/\d/);
+  });
+
+  test("a badge added to a card whose label changed is green, not the card's amber (TC-4)", async ({
+    page,
+    opfs,
+  }) => {
+    // The badge sits inside the changed card's group, so both the badge's
+    // `added` rule and the card's `changed` rect rule match its pill; the
+    // badge's must win (#4173 kept the card's rules from outranking it).
+    const shop = (orders: string) => `system Shop {\n  ${orders}\n}\n`;
+    await seedAndOpen(opfs, {
+      "index.krs": shop('service Orders @deprecated { label "Order desk" }'),
+      "before.krs": shop("service Orders"),
+    });
+    await enterDiff(page);
+    const tokens = await diffTokens(page);
+    await expect(
+      page.locator('[data-node-id="Orders"][data-diff-state="changed"]').first(),
+    ).toBeAttached();
+    await expect
+      .poll(styleOf(page, '[data-node-badge="Orders"][data-diff-state="added"] rect', "stroke"))
+      .toBe(tokens.added);
   });
 
   test("comparing identical files paints no diff colour anywhere (TC-8)", async ({
@@ -418,7 +451,7 @@ test.describe("AT-0058 diff colour contract", () => {
       .poll(
         styleOf(
           page,
-          '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="added"] line',
+          '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="added"] line:not(.krs-edge__hitline)',
           "stroke",
         ),
       )
@@ -430,8 +463,76 @@ test.describe("AT-0058 diff colour contract", () => {
     await expect.poll(styleOf(page, removedUnit, "stroke")).toBe(tokens.removed);
     await expect.poll(styleOf(page, removedUnit, "strokeDasharray")).toMatch(/\d/);
     const removedGhost =
-      '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="removed"] line';
+      '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="removed"] line:not(.krs-edge__hitline)';
     await expect.poll(styleOf(page, removedGhost, "stroke")).toBe(tokens.removed);
     await expect.poll(styleOf(page, removedGhost, "strokeDasharray")).toMatch(/\d/);
+  });
+  test("a routed edge takes its colour, and its hit line, facet casing and a card's facet ring do not (#4173)", async ({
+    page,
+    opfs,
+  }) => {
+    // `Api -> Web` is routed around `Mid`, so it is drawn as a polyline.
+    const shop = (extra: string) => `facet pii { label "Personal data" }
+system Shop {
+  service Api {}
+  service Mid {}
+  service Web {}
+  Api -> Mid "a"
+  Mid -> Web "b"
+${extra}}
+`;
+    await seedAndOpen(opfs, {
+      "index.krs": shop('  service Ops { facets pii }\n  Api -> Web "skips" { facets pii }\n'),
+      "before.krs": shop(""),
+    });
+    await enterDiff(page);
+    const tokens = await diffTokens(page);
+    const edge = '[data-edge-from="Api"][data-edge-to="Web"][data-diff-state="added"]';
+
+    await expect
+      .poll(styleOf(page, `${edge} polyline:not(.krs-edge__hitline)`, "stroke"))
+      .toBe(tokens.added);
+    await expect
+      .poll(styleOf(page, `${edge} polyline.krs-edge__hitline`, "stroke"))
+      .toBe("rgba(0, 0, 0, 0)");
+
+    // The facet's casing keeps the facet's colour under the `!important` rules.
+    await page.getByRole("button", { name: /Facets/ }).click();
+    await page.getByRole("menuitemcheckbox", { name: /Personal data/ }).click();
+    await page.keyboard.press("Escape");
+    const casing = `${edge} [data-facet-casing="pii"]`;
+    await expect(page.locator(casing).first()).toBeAttached();
+    const casingStroke = await styleOf(page, casing, "stroke")();
+    expect([tokens.added, tokens.removed, tokens.changed, ""]).not.toContain(casingStroke);
+    // So does the ring of an added card in the facet.
+    const ring = '[data-node-id="Ops"][data-diff-state="added"] [data-facet-ring="pii"]';
+    await expect(page.locator(ring).first()).toBeAttached();
+    expect(await styleOf(page, ring, "stroke")()).toBe(casingStroke);
+  });
+
+  test("a bundled edge's label target stays unstroked when the bundle changed (#4173)", async ({
+    page,
+    opfs,
+  }) => {
+    const shop = (domains: string) => `system Shop {
+  service Catalog {
+${domains}  }
+  service Orders {
+    domain OrdersA
+  }
+}
+`;
+    const two =
+      '    domain CatalogA { CatalogA -> OrdersA "reads" }\n' +
+      '    domain CatalogB { CatalogB -> OrdersA "writes" }\n';
+    await seedAndOpen(opfs, {
+      "index.krs": shop(two + '    domain CatalogC { CatalogC -> OrdersA "lists" }\n'),
+      "before.krs": shop(two),
+    });
+    await enterDiff(page);
+    const target =
+      '[data-edge-from="Catalog"][data-edge-to="Orders"][data-diff-state="changed"] rect.krs-edge__label-hit';
+    await expect(page.locator(target).first()).toBeAttached();
+    await expect.poll(styleOf(page, target, "stroke")).toBe("none");
   });
 });

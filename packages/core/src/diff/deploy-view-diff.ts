@@ -4,7 +4,12 @@ import type {
   DeployGhostEdge,
   DeployViewSlice,
 } from "../view/deploy-view-extract.js";
-import { edgeKey, type DiffState, type EdgeDiffMeta, type NodeDiffMeta } from "./view-diff.js";
+import {
+  pairEdgesOneByOne,
+  type DiffState,
+  type EdgeDiffMeta,
+  type NodeDiffMeta,
+} from "./view-diff.js";
 
 export interface DiffedDeployView {
   /** Union DeployViewSlice — passed to the existing layout/render pipeline. */
@@ -14,7 +19,11 @@ export interface DiffedDeployView {
    * `container:<serviceId>` keys for whole-container additions/removals).
    */
   nodes: Map<string, NodeDiffMeta>;
-  /** Diff state per ghost edge keyed by `edgeKey`. */
+  /**
+   * Diff state per ghost edge under its `edgeDiffKey`, and per container pair
+   * under its `edgeKey` (folded: `changed` when its edges differ), as
+   * `DiffedView.edges`.
+   */
   edges: Map<string, EdgeDiffMeta>;
   /** Diff state per container keyed by `serviceId` (Issue #750). */
   containers: Map<string, DiffState>;
@@ -107,33 +116,22 @@ function diffGhostEdges(
   after: readonly DeployGhostEdge[],
   diff: Map<string, EdgeDiffMeta>,
 ): DeployGhostEdge[] {
-  // `edgeKey`, the same key the renderer reads back: a container id may carry
-  // `->` (a quoted `service "b->c"`), so a local `${from}->${to}` join let two
-  // edges share one diff state (#2819).
-  const beforeByKey = new Map(before.map((e) => [edgeKey(e), e]));
-  const merged: DeployGhostEdge[] = [];
-  const seen = new Set<string>();
-
-  for (const edge of after) {
-    const k = edgeKey(edge);
-    diff.set(k, { state: beforeByKey.has(k) ? "unchanged" : "added" });
-    merged.push(edge);
-    seen.add(k);
-  }
-  for (const edge of before) {
-    const k = edgeKey(edge);
-    if (seen.has(k)) continue;
-    diff.set(k, { state: "removed" });
-    merged.push(edge);
-  }
-  return merged;
+  // One by one, as the system view (#4175): the one line a container pair
+  // draws is its first edge, so a relabel, or losing that first edge, changes
+  // which edge the line is. Each line carries its own state, because the
+  // layout drops `kind` (a ghost line is drawn the same for every kind) and the
+  // renderer could not tell an old line from a new one by the key.
+  return pairEdgesOneByOne(before, after, diff).map(({ edge, state }) => ({
+    ...edge,
+    diffState: state,
+  }));
 }
 
 /**
  * Produce a union DeployViewSlice of two deploy views plus per-element diff state.
  *
- * Containers are matched by `serviceId`, deploy units by their id, ghost edges by
- * `edgeKey`. The "after" elements appear first so the union layout reflects the
+ * Containers are matched by `serviceId`, deploy units by their id, ghost edges
+ * one by one by `edgeDiffKey` (endpoints, kind and label). The "after" elements appear first so the union layout reflects the
  * new structure; removed elements are appended in their original order so the
  * reader still sees what disappeared.
  *

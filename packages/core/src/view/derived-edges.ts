@@ -64,7 +64,7 @@ export function domainsByPath(
  *
  * `explicitKeys` holds the {@link edgeKey} of every authored pair. Returns both the
  * synthesized edges and a detail map keyed by {@link edgeKindKey} of each synthesized
- * edge, containing the constituent domain edges for each aggregated pair.
+ * edge, containing its constituent domain edges (one for a single passthrough).
  */
 export function deriveImplicitServiceEdges(
   services: KrsNode[],
@@ -182,13 +182,13 @@ export function deriveImplicitServiceEdges(
     return aggregated;
   });
 
-  // Only include detail map entries for aggregated (multi-edge) pairs
+  // Every group's constituents, a single passthrough's included: compare mode
+  // reads them to tell a renamed or replaced domain edge, or a second one,
+  // behind a line whose identity leaves out its label (#4179). Which lines
+  // list them is the reader's call (`listedDomainEdges`): a revision that
+  // aggregates and one that does not must both have rows to set-diff.
   const details = new Map<string, DomainEdgeDetail[]>();
-  for (const [key, { count, details: d }] of grouped) {
-    if (count > 1) {
-      details.set(key, d);
-    }
-  }
+  for (const [key, { details: d }] of grouped) details.set(key, d);
 
   return { edges, details, internalEdges };
 }
