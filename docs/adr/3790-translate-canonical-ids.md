@@ -45,7 +45,7 @@ assumptions:
 - openapi と db は `toPascalCase` を使っていた。末尾の記号の並びの最後の 1 文字を残し（`Orders }` は `Orders}`）、先頭の数字も直さなかった。ASCII 以外の文字は一部だけ残った（`注文 API` は `API`、`注文` は `文`）
 - wrangler は独自の `toIdentifier` を持ち、ASCII 以外の名前は代わりの名前に置き換えていた。末尾の `_` を落としていた
 - compose と k8s の `realizes` は、`karasu/realizes` ラベルや map ファイルの値を何も通さずに書いていた
-- 利用者が明示する `--service` も検査せずに書いていた
+- 利用者が明示する `--service`（openapi）と `--database`（db）も検査せずに書いていた
 
 Issue #3790 は、id の位置に出すものを canonicalize するか quote するかのどちらかで、出力が必ずパースできるようにすることを求めた。
 
@@ -56,7 +56,7 @@ translate が入力から作る id は、すべて `identifier.ts` の 1 つの 
 ### 1. 入力から作る id は canonicalize する
 
 - 名前を `.krs` の lexer が区切る位置（と `_`）で語に分け、各語の先頭を大文字にしてつなぐ。先頭が数字なら `_` を前に置く。`Orders }` は `Orders`、`2fa_codes` は `_2faCodes`、`注文 API` は `注文API`
-- ASCII の入力では、以前の `toPascalCase` がパースできる id を出していた場合と同じ id になる。以前パースできていた id を変えるのは次の 2 つだけにした
+- ASCII の入力では、以前の `toPascalCase` がパースできる id を出していた場合と同じ id になる。以前パースできていた id を変えるのは次の 2 つだけにした（`_` と記号だけの名前は以前 `_` になっていたが、今は語が無いので各翻訳器の代わりの名前になる。これは数えない）
   - ASCII 以外の文字を残す（`注文 API` は `注文API`）。以前の 2 つの作り方は互いに食い違い、どちらも名前の一部を捨てていた
   - wrangler の binding が `_` で終わるとき、`_` を 1 つ残す（`CACHE_`）。openapi と db はもともと残しており、そちらのほうが使う場所が多い
 
