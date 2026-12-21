@@ -386,7 +386,7 @@ export {
 // ---------------------------------------------------------------------------
 
 export type { DiffState, NodeDiffMeta, EdgeDiffMeta, DiffedView } from "./diff/view-diff.js";
-export { diffSystemViewSlices, edgeKey } from "./diff/view-diff.js";
+export { diffSystemViewSlices, edgeDiffKey, edgeKey } from "./diff/view-diff.js";
 export type { DiffedDeployView } from "./diff/deploy-view-diff.js";
 export { diffDeployViewSlices } from "./diff/deploy-view-diff.js";
 export type { DiffedOrgView } from "./diff/org-view-diff.js";
@@ -413,6 +413,8 @@ export {
 // ─── translate (infra config / API spec → .krs scaffold) ──────────────────────
 // Shared by the `karasu translate` CLI and the App's translate UI.
 export { translateInfraConfig, wrapInSystem, SYSTEM_NAME_PATTERN } from "./translate/translate.js";
+// Checks an explicit `--service` / `--database` name before translating (#3790).
+export { isKrsId, isKrsKeyword } from "./translate/identifier.js";
 export type {
   TranslateFormat,
   TranslateInfraOptions,
