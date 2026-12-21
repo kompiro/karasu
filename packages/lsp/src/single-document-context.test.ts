@@ -53,10 +53,13 @@ describe("SINGLE_DOCUMENT_CONTEXT (TPL-1522)", () => {
   // One document per kind recorded `fires-on-imported-target`, whose target is
   // declared only in the file it imports. The set must match the ledger's, so
   // a kind cannot be recorded there without showing it, nor left out of it
-  // while it fires here.
+  // while it fires here. unresolved-handles and facet-not-declared fire on
+  // purpose (ADR-2173, kept by #3726); the edge kinds are suppressed instead.
   const IMPORTED_TARGET: Partial<Record<WarningKind, string>> = {
     "cross-system-ref-unresolved": `import "billing.krs"\nsystem S {\n  service Web {}\n  Web -> Billing.Api "calls"\n}`,
     "unresolved-edge-endpoint": `import "b.krs"\nsystem S {\n  service Web {}\n  Web -> Api "calls"\n}`,
+    "unresolved-handles": `import "model.krs"\nsystem S {\n  client App [web] {\n    handles Order\n  }\n}`,
+    "facet-not-declared": `import "model.krs"\nsystem S {\n  service A {\n    facets pii\n  }\n}`,
   };
 
   it("fixtures exactly the kinds recorded as firing on an imported target", () => {
@@ -79,10 +82,8 @@ describe("SINGLE_DOCUMENT_CONTEXT (TPL-1522)", () => {
   // fires: the editor keeps reporting a reference that is really unresolved.
   const DECLINED: Partial<Record<WarningKind, string>> = {
     "unresolved-realizes": `import "model.krs"\ndeploy P {\n  oci app {\n    runtime "k8s"\n    realizes Billing\n  }\n}`,
-    "unresolved-handles": `import "model.krs"\nsystem S {\n  client App [web] {\n    handles Order\n  }\n}`,
     "unassigned-resource": `import "model.krs"\nsystem S {\n  service A {\n    domain D {\n      usecase U {\n        resource OrdersTable { operations read }\n      }\n    }\n  }\n}`,
     "delivers-target-not-client": `import "model.krs"\nsystem S {\n  service Bff {\n    delivers App\n  }\n}`,
-    "facet-not-declared": `import "model.krs"\nsystem S {\n  service A {\n    facets pii\n  }\n}`,
     "legend-ref-unresolved": `import "model.krs"\nlegend "L" {\n  ref [mobile] "Mobile"\n}`,
   };
   const withoutImport = (src: string) => src.replace(/^import "model\.krs"\n/, "");

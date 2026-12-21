@@ -70,7 +70,8 @@ surface 間の診断差分が「意図された制約」なのか「バグ」な
 | `owns-target-ambiguous` | 判定しない | 検査側（`validateOwnsReferences`, #2548 — 存在と同じ宣言ノード空間で判定するため同じガードに乗る） |
 | `contains-target-ambiguous` | 判定しない | 検査側（`validateContainsReferences`, #2548） |
 | `realizes-target-ambiguous` | 判定しない | 検査側（`validateRealizesReferences`, #2549） |
-| `unresolved-realizes` / `unresolved-handles` / `unassigned-resource` / `delivers-target-not-client` / `facet-not-declared` / `legend-ref-unresolved` | 判定しない（import を持たない文書では出す） | 検査側（`targetsMayBeImported` による早期 return, #3726） |
+| `unresolved-realizes` / `unassigned-resource` / `delivers-target-not-client` / `legend-ref-unresolved` | 判定しない（import を持たない文書では出す） | 検査側（`targetsMayBeImported` による早期 return, #3726） |
+| `facet-not-declared` / `unresolved-handles` | 出す（import 先の対象でも偽陽性を許容） | —（ADR-2173。打ち間違いを書いたその場で示すことを優先し、#3726 もこの決定を保った） |
 | `duplicate-owner-assignment` | 判定しない（merged rebuild が正） | 検査側ではなく resolver — ownerIndex が path キー化で merged rebuild になり（#2548）、per-file の verdict は `MERGED_SPACE_REFERENCE_CODES` で strip される |
 
 `invalid-owns` の行だけ「置き場所」の性質が違う。import ガードを足したのではなく、
@@ -121,9 +122,11 @@ stylesheet を入力に取る diagnostic を追加・変更するとき:
   style 依存型の `style-*` 診断が `analyze(file, [])`（シートなし）で出ないことを単体テストで固定する
 - `packages/lsp/src/single-document-context.test.ts` — 台帳の `dependent` / `not-analyzed` の kind が、
   同梱 example をシートなしで analyze() したときに出ないこと、`fires-on-imported-target` と記録した kind の
-  集合が fixture の集合と一致し、それぞれ import 先に対象がある単一ドキュメントで発火すること、
+  集合が fixture の集合と一致し、それぞれ import 先に対象がある単一ドキュメントで発火すること
+  （`facet-not-declared` / `unresolved-handles` は ADR-2173 による意図した発火）、
   `declines-with-imports` と記録した kind の集合も fixture の集合と一致し、それぞれ import を持つ文書では
   出ず、同じ参照で import を外した文書では出ること（#3726）、
   `legend-ref-unresolved`（style 抑制型）がシートなしで発火し対象を選ぶシートで消えることを確かめる
 - `packages/core/src/resolver/import-declined-warnings.test.ts` — `declines-with-imports` の kind が、
-  マージ後モデルでは import 先の対象を見つけて出ず、どのファイルにも無い対象には出ること（#3726）
+  マージ後モデルでは import 先の対象を見つけて出ず、どのファイルにも無い対象には出ること（#3726）。
+  ADR-2173 が出し続ける `facet-not-declared` / `unresolved-handles` は、import を持つ単一の文書でも出ることを同じファイルで固定する

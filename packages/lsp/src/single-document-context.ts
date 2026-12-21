@@ -64,6 +64,18 @@ const DECLINES = (why: string): SingleDocumentSide => ({
   why: `${why} The target may be declared in an imported file, so a document with imports does not decide it.`,
 });
 
+/**
+ * Fires in the LSP even when the target sits in an imported file. ADR-2173 keeps
+ * these kinds firing there on purpose, and #3726 kept that decision.
+ */
+const KEPT_BY_ADR_2173 = (why: string): SingleDocumentSide => ({
+  sheets: "independent",
+  imports: "fires-on-imported-target",
+  why:
+    `${why} It fires even when the target is declared in an imported file: ADR-2173 keeps it ` +
+    "in the editor, where a typo is made, and accepts that false positive (#3726 kept it).",
+});
+
 const UNASSIGNED = LOCAL(
   "Reports a node that sits at the top level, in no system. It reads no owns line, so the " +
     "merged model reports the same node.",
@@ -110,7 +122,7 @@ export const SINGLE_DOCUMENT_CONTEXT: Record<WarningKind, SingleDocumentSide> = 
   "unassigned-domain": UNASSIGNED,
   "unassigned-service": UNASSIGNED,
   "unassigned-client": UNASSIGNED,
-  "unresolved-handles": DECLINES("Reports a handles domain no edge target exposes."),
+  "unresolved-handles": KEPT_BY_ADR_2173("Reports a handles domain no edge target exposes."),
   "unassigned-database": UNASSIGNED,
   "unassigned-queue": UNASSIGNED,
   "unassigned-storage": UNASSIGNED,
@@ -152,7 +164,9 @@ export const SINGLE_DOCUMENT_CONTEXT: Record<WarningKind, SingleDocumentSide> = 
   "annotation-not-builtin": LOCAL("Checks an annotation against the builtin list."),
   "style-tag-selector-not-builtin": SHEET_CONTENT,
   "style-annotation-selector-not-builtin": SHEET_CONTENT,
-  "facet-not-declared": DECLINES("Reports a facets reference that names no declared facet block."),
+  "facet-not-declared": KEPT_BY_ADR_2173(
+    "Reports a facets reference that names no declared facet block.",
+  ),
   "entity-anchor-collision": UNDER("Needs both colliding entities in this document."),
   "legend-ref-unresolved": {
     sheets: "suppressed",

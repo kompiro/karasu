@@ -10,6 +10,10 @@ import { analyze } from "./warnings";
 // merged model the App and the CLI analyze has none, so there every reference
 // is decided: an imported target is found, and a target declared nowhere is
 // still reported.
+//
+// unresolved-handles and facet-not-declared are import-coupled too, but they
+// keep firing in a file with imports: ADR-2173 keeps a typo's squiggle in the
+// editor and accepts the false positive, and #3726 kept that decision.
 
 interface Case {
   /** The entry file. Its first line imports `other.krs`. */
@@ -25,10 +29,6 @@ const CASES: Record<string, Case> = {
     entry: `import "other.krs"\ndeploy P {\n  oci app {\n    runtime "k8s"\n    realizes Billing\n  }\n}`,
     declares: `system S { service Billing {} }`,
   },
-  "unresolved-handles": {
-    entry: `import "other.krs"\nsystem S {\n  client App [web] {\n    handles Order\n  }\n  service Api {}\n  App -> Api\n}`,
-    declares: `system S { service Api { domain Order {} } }`,
-  },
   "unassigned-resource": {
     entry: `import "other.krs"\nsystem S {\n  service A {\n    domain D {\n      usecase U {\n        resource Orders { operations read }\n      }\n    }\n  }\n}`,
     declares: `system T { service B { domain E { entity Orders {} } } }`,
@@ -37,13 +37,20 @@ const CASES: Record<string, Case> = {
     entry: `import "other.krs"\nsystem S {\n  service Bff {\n    delivers App\n  }\n}`,
     declares: `system S { client App [web] {} }`,
   },
-  "facet-not-declared": {
-    entry: `import "other.krs"\nsystem S {\n  service A {\n    facets pii\n  }\n}`,
-    declares: `facet pii { label "PII" }`,
-  },
   "legend-ref-unresolved": {
     entry: `import "other.krs"\nlegend "L" {\n  ref [mobile] "Mobile"\n}`,
     declares: `system S { client App [mobile] {} }`,
+  },
+};
+
+const KEPT_BY_ADR_2173: Record<string, Case> = {
+  "unresolved-handles": {
+    entry: `import "other.krs"\nsystem S {\n  client App [web] {\n    handles Order\n  }\n  service Api {}\n  App -> Api\n}`,
+    declares: `system S { service Api { domain Order {} } }`,
+  },
+  "facet-not-declared": {
+    entry: `import "other.krs"\nsystem S {\n  service A {\n    facets pii\n  }\n}`,
+    declares: `facet pii { label "PII" }`,
   },
 };
 
@@ -80,6 +87,23 @@ describe("reference kinds a file with imports does not decide (#3726)", () => {
       expect(await mergedKinds(entry, OTHER_WITHOUT_TARGET)).toContain(kind);
     });
   });
+
+  describe.each(Object.entries(KEPT_BY_ADR_2173))(
+    "%s (kept firing by ADR-2173)",
+    (kind, { entry, declares }) => {
+      it("fires in the file alone even while it has imports", () => {
+        expect(singleKinds(entry)).toContain(kind);
+      });
+
+      it("finds a target the imported file declares in the merged model", async () => {
+        expect(await mergedKinds(entry, declares)).not.toContain(kind);
+      });
+
+      it("still fires in the merged model when no file declares the target", async () => {
+        expect(await mergedKinds(entry, OTHER_WITHOUT_TARGET)).toContain(kind);
+      });
+    },
+  );
 
   it("leaves unassigned-* alone: an owns line in an imported organization does not place the node", async () => {
     const entry = `import "other.krs"\nservice Billing { label "Billing" }`;

@@ -390,12 +390,12 @@ function detectStyleSelectorsNotBuiltin(sheets: StyleSheet[], systemSheetCount: 
  * than by a suppress-and-re-derive pass.
  *
  * **Sheet-less / single-document context (TPL-20260612-01):** this warning is
- * import-coupled, so a document that still has node imports does not decide it
- * (`targetsMayBeImported`): facets declared in an imported file would otherwise
- * over-report in the editor. ADR-2173 kept it firing there even with imports;
- * #3726 narrowed that to documents with no node imports, which keep detection
- * against the declared set, its whole point. The App and the CLI decide every
- * reference on the merged model.
+ * *not* suppressed in the LSP. It is import-coupled, so a project that declares
+ * its facets in one file and references them in another over-reports there —
+ * the same trade `invalid-owns` and `unresolved-handles` already make. The
+ * alternative costs more: typo detection against the declared set is this
+ * diagnostic's whole point, and suppressing it would switch that off in the
+ * editor, which is exactly where a typo gets made (ADR-2173; #3726 kept it).
  *
  * Walks the **declaration sites** rather than reading `facetIndex`. The index is
  * keyed by bare node id and unions across scopes, so resolving a location from
@@ -408,7 +408,6 @@ function detectStyleSelectorsNotBuiltin(sheets: StyleSheet[], systemSheetCount: 
  * tree, so walking it is still a merged-space check.
  */
 function detectFacetsNotDeclared(file: KrsFile): Warning[] {
-  if (targetsMayBeImported(file)) return [];
   const declared = new Set(file.facets.map((f) => f.id));
   const warnings: Warning[] = [];
 
@@ -943,7 +942,6 @@ function detectUnassignedClients(file: KrsFile): Warning[] {
  *   participate.
  */
 function detectUnresolvedHandles(file: KrsFile): Warning[] {
-  if (targetsMayBeImported(file)) return [];
   const warnings: Warning[] = [];
 
   for (const system of file.systems) {
