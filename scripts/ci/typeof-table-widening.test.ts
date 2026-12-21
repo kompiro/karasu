@@ -7,19 +7,29 @@ import { widenedReads } from "./typeof-table-widening.js";
 
 // A contract read off a table with `typeof` is empty when the table's
 // declaration fixes its type (TPL-3589): `(typeof T)[number]["kind"]` is then
-// the annotation's `kind`, whatever T lists. This resolves every `typeof` that
-// takes a part of a value's type (indexed, `keyof`, a type argument, or an
-// alias of one of those) to its declaration, through imports and re-exports,
-// and fails on a declaration with a type annotation, a cast, or `let` / `var`.
-// `typeof-table-widening.ts` says what it reads.
+// the annotation's `kind`, whatever T lists. This resolves every `typeof` a
+// contract can be built on to its declaration, through imports and
+// re-exports, and fails on a declaration with a type annotation, a cast, or
+// `let` / `var`. A contract read is: indexed (`(typeof T)[n]`), `keyof typeof
+// T`, a type argument of a type-level assertion helper (a type alias whose
+// body is a conditional type, such as the repo's `Equal` and `IsUnion`, in the
+// file or imported) or of vitest's `expectTypeOf` / `assertType`, or an alias
+// `type R = typeof T` read one of those ways. A type argument of a utility
+// type (`Partial`, `Pick`, `ReturnType`, `Record`) reshapes the value's type
+// rather than comparing it, so it does not count.
+// `typeof-table-widening.ts` says how each read is resolved.
 //
 // What it does not see, and why TPL-3589's first item stays unmarked:
 // - a table annotated as `Record<Union, X>` whose keys the annotation itself
 //   checks, with no `typeof` read. That is not empty, but the item asks for
 //   `satisfies` there too, so a new one is not caught;
 // - a type taken by inference instead of `typeof` (`check(TABLE)` with a
-//   generic parameter), and `typeof value.member` on a value that is not a
-//   module namespace;
+//   generic parameter); an assertion helper that is not a conditional type
+//   alias (an interface, a generic function); and `typeof value.member` on a
+//   value that is not a module namespace;
+// - a table built by a factory whose return type is annotated
+//   (`const T = defineRows([...])` with `defineRows(): Row[]`): the scan reads
+//   the call as keeping its literals;
 // - an entry widened inside the table (`kind: "x" as Kind`), which is the
 //   second item's concern.
 
@@ -79,6 +89,27 @@ type A7 = (typeof ANGLE)[number];
     ]);
   });
 
+  it("counts a type argument of an assertion helper, imported or vitest's, but not of a utility type", () => {
+    const paths = probe({
+      "helpers.ts": `export type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;\n`,
+      "main.ts": `
+import { expectTypeOf } from "vitest";
+import type { Same } from "./helpers.js";
+interface Row { kind: "a" | "b" }
+const ROWS: readonly Row[] = [];
+const _s: Same<typeof ROWS, readonly Row[]> = true;
+expectTypeOf<typeof ROWS>().toEqualTypeOf<readonly Row[]>();
+expectTypeOf(1).toEqualTypeOf<typeof ROWS>();
+type NotAContract = Partial<typeof ROWS>;
+`,
+    });
+    expect(widenedReads([paths[1]]).widened.map((w) => w.at.replace(/.*:/, ""))).toEqual([
+      "6",
+      "7",
+      "8",
+    ]);
+  });
+
   it("follows the table into the file that declares it", () => {
     const paths = probe({
       "table.ts": TABLE,
@@ -119,6 +150,12 @@ declare const AMBIENT: readonly Row[];
 type C4 = (typeof AMBIENT)[number];
 const STATE: Row = { kind: "a" };
 let whole: typeof STATE;
+type D1 = Partial<typeof STATE>;
+type D2 = Readonly<typeof STATE>;
+type D3 = Pick<typeof STATE, "kind">;
+const make = (): Row => STATE;
+type D4 = ReturnType<typeof make>;
+type D5 = Record<"x", typeof STATE>;
 `,
     });
     expect(flagged([main])).toEqual([]);

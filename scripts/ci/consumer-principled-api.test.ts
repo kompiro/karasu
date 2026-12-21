@@ -1,231 +1,92 @@
-import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import * as core from "../../packages/core/src/index.js";
 import {
-  type Node,
-  ROOT,
-  SCRIPT_FILE,
-  TEST_FILE,
-  lineOf,
-  literalString,
-  parseFile,
-  trackedFiles,
-  walk,
-} from "./source-ast.js";
+  CORE,
+  type NotAConsumer,
+  consumerRoots,
+  convenienceTwins,
+  principledApiProblems,
+  reachesCore,
+} from "./consumer-principled-api.js";
+import { ROOT, SCRIPT_FILE, TEST_FILE, trackedFiles } from "./source-ast.js";
 
-// Where karasu is called from outside (the CLI, the LSP, the VS Code
-// extension, karasu-nest), the principled twin of a core API is the default:
-// `compileProject` resolves `import`s, `compile` reads one text and leaves
-// them unresolved (#239, TPL-239). This fails on any import of a convenience
-// twin into those packages' non-test source unless an
-// `oxlint-disable(-next-line) no-restricted-imports -- <reason>` comment on
-// the site says why one text is the whole input there.
+// Where karasu is called from outside, the principled twin of a core API is
+// the default: `compileProject` resolves `import`s, `compile` reads one text
+// and leaves them unresolved (#239, TPL-239). This fails on any import of a
+// convenience twin into a consumer's non-test source, unless the name sits on
+// an import of its own under
+// `// oxlint-disable-next-line no-restricted-imports -- <reason>`.
 //
-// The twins are not a list kept here. They are read from core's public
-// exports: every `X` that sits beside an `XProject` is the convenience side.
-// A new `fooProject` makes `foo` banned in the same commit.
+// Nothing here is a hand-kept list:
+// - the twins are read from core's exports: every function `X` beside an
+//   `XProject` is the convenience side, so a new pair is banned in the commit
+//   that adds it;
+// - the consumers are every workspace package whose package.json names core
+//   in `dependencies`, `devDependencies` or `peerDependencies` (the CLI bundles
+//   core from `devDependencies`), plus `functions/` while it reaches core
+//   through the app. A new package that depends on core is scanned at once;
+//   leaving it out takes an entry in NOT_CONSUMERS with a reason.
 //
-// The imports are read by oxlint's `no-restricted-imports` (a parser), with a
-// config of its own, so an alias, a namespace import (`import * as core`), a
-// re-export, `export *` and a multi-line import are all caught. A runtime
-// `import()` or `require()` of core, which that rule does not read, is refused
-// outright in these packages, as is a path into core's source. commander's
-// pair (`parse` / `parseAsync`, #507) is read from the syntax tree: `.parse()`
-// on a name bound to commander fails.
+// `consumer-principled-api.ts` says how each form is read. Refused besides a
+// twin import: a namespace import of core or `export *` from it (the check
+// cannot see which names are then used), a runtime `import()` / `require()`
+// of core, a path into core's source other than its entry file (the entry is
+// read as core itself, which is how docs-site's scripts reach it), an opt-out
+// without a reason, an opt-out that is not a next-line disable on a one-name
+// import of a twin, an opt-out that no longer silences anything (oxlint runs
+// with `--report-unused-disable-directives`), and commander's `.parse()`
+// (#507) on a
+// name that holds a `Command`: one imported from commander, typed with its
+// type, assigned or initialised from one (fields `this.x` included), or
+// returned by a function or method.
 //
-// What it does not see: a twin named some other way than `X` / `XProject`;
-// a twin reached through another workspace package that re-exports it;
-// commander's `parse()` on a `Command` that arrives as a parameter; the
-// packages' `scripts/` folders (build steps); and the app (packages/app),
-// whose share render and editor hooks take one text by design. The VS Code
-// preview runs the app's viewer, which `mount-viewer.test.tsx` holds to
-// `compileProject` with an `import` fixture.
+// What it does not see: a twin named some other way than `X` / `XProject`; a
+// twin reached through another workspace package that re-exports it; and
+// commander's `parse` reached through destructuring (`const { parse } = p`),
+// `.call` / `.apply`, an untyped value from another module, or a name the
+// file also uses for something else (names are matched per file, without
+// scopes).
 
-const OXLINT = join(ROOT, "node_modules/.bin/oxlint");
-const CONSUMERS = [
-  "packages/cli/src",
-  "packages/lsp/src",
-  "packages/vscode/src",
-  "packages/nest/src",
-];
-const CORE = "@karasu-tools/core";
+/** Workspace packages that depend on core and are not scanned, with why. */
+const NOT_CONSUMERS: NotAConsumer[] = [];
 
-/** Core's convenience APIs: each export with a `…Project` twin. */
-const exported = new Set(Object.keys(core));
-const CONVENIENCE = [...exported]
-  .filter(
-    (name) =>
-      exported.has(`${name}Project`) &&
-      typeof (core as Record<string, unknown>)[name] === "function",
-  )
-  .sort();
+const CONVENIENCE = convenienceTwins(core as Record<string, unknown>);
 
-const MESSAGE =
-  "A consumer of karasu uses the principled twin (`compileProject`, `buildAllViewsSvgProject`, …), which resolves imports (TPL-239). If this site really reads one text, say why in `// oxlint-disable-next-line no-restricted-imports -- <reason>`.";
+const sourceFiles = (roots: string[]) =>
+  trackedFiles(roots).filter((f) => SCRIPT_FILE.test(f) && !TEST_FILE.test(f));
 
-const config = {
-  plugins: [],
-  categories: Object.fromEntries(
-    ["correctness", "suspicious", "pedantic", "perf", "style", "restriction", "nursery"].map(
-      (c) => [c, "off"],
-    ),
-  ),
-  rules: {
-    "no-restricted-imports": [
-      "error",
-      {
-        paths: [{ name: CORE, importNames: CONVENIENCE, message: MESSAGE }],
-        patterns: [
-          {
-            regex: "(^|/)core/src(/|$)",
-            message: `Import core through ${CORE}, so the TPL-239 check can read which API it uses.`,
-          },
-        ],
-      },
-    ],
-  },
-};
-
-const work = mkdtempSync(join(tmpdir(), "karasu-principled-api-"));
-const configPath = join(work, "oxlintrc.json");
-writeFileSync(configPath, JSON.stringify(config));
+const work = mkdtempSync(join(tmpdir(), "karasu-principled-api-test-"));
 afterAll(() => rmSync(work, { recursive: true, force: true }));
 
-interface OxlintReport {
-  diagnostics: { message: string; filename: string; labels?: { span: { line: number } }[] }[];
-  number_of_files: number;
-}
-
-function lint(cwd: string, targets: string[]): OxlintReport {
-  const run = spawnSync(OXLINT, ["-c", configPath, "-f", "json", "--no-ignore", ...targets], {
-    cwd,
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  if (run.error) throw run.error;
-  try {
-    return JSON.parse(run.stdout) as OxlintReport;
-  } catch {
-    throw new Error(
-      `oxlint exited ${run.status} without a JSON report:\nstdout:\n${run.stdout}\nstderr:\n${run.stderr}`,
-    );
-  }
-}
-
-const DIRECTIVE = /^\s*(?:eslint|oxlint)-disable(?:-next-line|-line)?(?=\s|$)(.*)$/s;
-
-/**
- * Problems with how a file reaches core that the import rule cannot read: a
- * runtime load of core, and a disable comment that could silence the rule
- * without a reason.
- */
-function sideDoors(file: string): string[] {
-  const problems: string[] = [];
-  const { program, comments } = parseFile(file);
-  // commander's twin pair is `parse` / `parseAsync` (#507): `parse` does not
-  // await an async action, so its rejection escapes the exit code. A name
-  // bound to commander (imported from it, or a variable made from one) must
-  // not call `.parse`.
-  const commander = new Set<string>();
-  walk(program, (n) => {
-    if (n.type === "ImportDeclaration" && (n.source as Node).value === "commander") {
-      for (const specifier of n.specifiers as Node[])
-        commander.add((specifier.local as Node).name as string);
-    }
-  });
-  const rootName = (node: Node): string | undefined => {
-    let current = node;
-    for (;;) {
-      if (current.type === "Identifier") return current.name as string;
-      if (current.type === "MemberExpression" || current.type === "OptionalMemberExpression") {
-        current = current.object as Node;
-      } else if (current.type === "CallExpression" || current.type === "OptionalCallExpression") {
-        current = current.callee as Node;
-      } else if (current.type === "NewExpression") {
-        current = current.callee as Node;
-      } else if (current.type === "TSNonNullExpression" || current.type === "TSAsExpression") {
-        current = current.expression as Node;
-      } else return undefined;
-    }
-  };
-  walk(program, (n) => {
-    if (n.type === "VariableDeclarator" && (n.id as Node).type === "Identifier" && n.init) {
-      const root = rootName(n.init as Node);
-      if (root !== undefined && commander.has(root)) commander.add((n.id as Node).name as string);
-    }
-  });
-  walk(program, (n) => {
-    if (n.type === "CallExpression" || n.type === "OptionalCallExpression") {
-      const callee = n.callee as Node;
-      if (
-        (callee.type === "MemberExpression" || callee.type === "OptionalMemberExpression") &&
-        !callee.computed &&
-        (callee.property as Node).name === "parse"
-      ) {
-        const root = rootName(callee.object as Node);
-        if (root !== undefined && commander.has(root)) {
-          problems.push(`${file}:${lineOf(n)}: commander's parse(), not parseAsync()`);
-        }
-      }
-    }
-    if (
-      n.type === "ImportExpression" ||
-      (n.type === "CallExpression" &&
-        (n.callee as Node).type === "Identifier" &&
-        (n.callee as Node).name === "require")
-    ) {
-      const argument = n.type === "ImportExpression" ? n.source : (n.arguments as Node[])[0];
-      const specifier = literalString(argument);
-      if (
-        specifier === undefined ||
-        specifier === CORE ||
-        /(^|\/)core\/src(\/|$)/.test(specifier)
-      ) {
-        problems.push(
-          `${file}:${lineOf(n)}: a runtime load of ${specifier ?? "a computed module"}`,
-        );
-      }
-    }
-    if (n.type === "TSImportEqualsDeclaration") {
-      const reference = n.moduleReference as Node;
-      if (
-        reference.type === "TSExternalModuleReference" &&
-        literalString(reference.expression) === CORE
-      ) {
-        problems.push(`${file}:${lineOf(n)}: import = require() of ${CORE}`);
-      }
-    }
-  });
-  for (const comment of comments) {
-    const match = DIRECTIVE.exec(comment.value as string);
-    if (!match) continue;
-    const [rules, ...reason] = match[1].split(/\s--\s/);
-    const names = rules.split(/[\s,]+/).filter((r) => r !== "");
-    const silences =
-      names.length === 0 || names.some((r) => /(^|\/)no-restricted-imports$/.test(r));
-    if (silences && reason.join(" -- ").trim() === "") {
-      problems.push(
-        `${file}:${lineOf(comment)}: a disable comment that can silence no-restricted-imports gives no reason after " -- "`,
-      );
-    }
-  }
-  return problems;
+let probeCount = 0;
+/** Check one probe file and return the lines it was refused on. */
+function refusedLines(text: string): number[] {
+  const dir = join(work, `p${probeCount++}`);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "probe.ts"), text);
+  return principledApiProblems(dir, ["probe.ts"], CONVENIENCE)
+    .map((p) => Number(/:(\d+):/.exec(p)?.[1]))
+    .sort((a, b) => a - b);
 }
 
 describe("consumers of karasu import the principled core API (TPL-239)", () => {
-  it("reads the twins from core's exports", () => {
-    // Not vacuous: #239's own pair is among them.
+  it("reads the twins from core's exports and the consumers from the workspace", () => {
+    // Not vacuous: #239's own pair is among the twins, and the consumers
+    // include every package that calls karasu from outside.
     expect(CONVENIENCE).toContain("compile");
     expect(CONVENIENCE).toContain("buildAllViewsSvg");
+    const roots = consumerRoots(NOT_CONSUMERS);
+    for (const dir of ["app", "cli", "lsp", "nest", "vscode"]) {
+      expect(roots).toContain(`packages/${dir}`);
+    }
+    expect(roots).not.toContain("packages/core");
+    expect(NOT_CONSUMERS.filter((e) => e.reason.trim() === "")).toEqual([]);
   });
 
-  it("reports every form of importing a twin in a probe file", () => {
-    const probe = join(work, "probe");
-    rmSync(probe, { recursive: true, force: true });
-    mkdirSync(probe, { recursive: true });
+  it("refuses every form of reaching a twin", () => {
     const lines = [
       `import { compile } from "${CORE}";`,
       `import { compile as c2 } from "${CORE}";`,
@@ -240,49 +101,65 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
       `  compile as c3,`,
       `} from "${CORE}";`,
       `export * as ns from "${CORE}";`,
-      `// oxlint-disable-next-line no-restricted-imports -- one text by design`,
-      `import { compile as c4 } from "${CORE}";`,
+      `const a = await import("${CORE}");`,
+      `const b = require("${CORE}");`,
+      `import c = require("${CORE}");`,
+      `const d = await import(name);`,
+      `const e = await import("./sibling.js");`,
       `import { compileProject as ok } from "${CORE}";`,
+      `export { compile as c5 } from "../../../core/src/index.ts";`,
+      `export { compileProject as ok2 } from "../../../core/src/index.ts";`,
+      `import * as k2 from "../../core/src/index.js";`,
     ];
-    writeFileSync(join(probe, "probe.ts"), lines.join("\n"));
-    const hitLines = lint(probe, ["probe.ts"])
-      .diagnostics.map((d) => d.labels?.[0]?.span.line ?? 0)
-      .sort((a, b) => a - b);
-    expect(hitLines).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 11, 13]);
-
-    writeFileSync(
-      join(probe, "doors.ts"),
-      [
-        `const a = await import("${CORE}");`,
-        `const b = require("${CORE}");`,
-        `import c = require("${CORE}");`,
-        `const d = await import(name);`,
-        `// oxlint-disable-next-line no-restricted-imports`,
-        `/* eslint-disable */`,
-        `// oxlint-disable-next-line no-console -- not this rule`,
-        `// oxlint-disable-line typescript/no-explicit-any, no-restricted-imports -- one text by design`,
-        `const e = await import("./sibling.js");`,
-        `import { program, Command as Cmd } from "commander";`,
-        `program.parse(process.argv);`,
-        `const sub = new Cmd("x");`,
-        `sub.option("-a").parse();`,
-        `program.parseAsync(process.argv);`,
-        `JSON.parse("{}");`,
-      ].join("\n"),
-    );
-    expect(sideDoors(join(probe, "doors.ts")).map((p) => Number(/:(\d+):/.exec(p)?.[1]))).toEqual([
-      1, 2, 3, 4, 11, 13, 5, 6,
+    expect(refusedLines(lines.join("\n"))).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 11, 13, 14, 15, 16, 17, 20, 22,
     ]);
   });
 
-  it("finds none in the consumer packages' source", () => {
-    const files = trackedFiles(CONSUMERS).filter((f) => SCRIPT_FILE.test(f) && !TEST_FILE.test(f));
-    // Every file was read: a run that skipped files would also report nothing.
-    const report = lint(ROOT, files);
-    expect(report.number_of_files).toBe(files.length);
-    expect(
-      report.diagnostics.map((d) => `${d.filename}:${d.labels?.[0]?.span.line}: ${d.message}`),
-    ).toEqual([]);
-    expect(files.flatMap(sideDoors)).toEqual([]);
+  it("takes an opt-out only as a reasoned next-line disable on a one-name twin import that it still silences", () => {
+    const lines = [
+      `// oxlint-disable-next-line no-restricted-imports -- one text by design`,
+      `import { compile } from "${CORE}";`,
+      `// oxlint-disable-next-line no-restricted-imports`,
+      `import { buildAllViewsSvg } from "${CORE}";`,
+      `// oxlint-disable-next-line no-restricted-imports -- one text by design`,
+      `import { compile as c2, buildAllViewsSvg as b2 } from "${CORE}";`,
+      `/* oxlint-disable no-restricted-imports -- a block */`,
+      `import { compile as c3 } from "${CORE}";`,
+      `// oxlint-disable-next-line no-restricted-imports -- left behind`,
+      `import { compileProject } from "${CORE}";`,
+      `// oxlint-disable-next-line no-console -- another rule`,
+      `console.log(1);`,
+    ];
+    // 3: no reason; 5: two names under one reason; 7: a block disable; 9:
+    // silences nothing, and sits above no twin.
+    expect(refusedLines(lines.join("\n"))).toEqual([3, 5, 7, 9, 9]);
+  });
+
+  it("refuses commander's parse() on each way a name can hold a Command", () => {
+    const lines = [
+      `import { program, Command as Cmd, type Command } from "commander";`,
+      `program.parse(process.argv);`,
+      `const sub = new Cmd("x");`,
+      `sub.option("-a").parse();`,
+      `let later;`,
+      `later = program;`,
+      `later.parse();`,
+      `const mk = () => new Cmd("y");`,
+      `mk().parse();`,
+      `function typed(p: Command) { p["parse"](); }`,
+      `class Holder { p = program; run() { this.p.parse(); } make(): Command { return new Cmd(); } go() { this.make().parse(); } }`,
+      `program.parseAsync(process.argv);`,
+      `JSON.parse("{}");`,
+    ];
+    expect(refusedLines(lines.join("\n"))).toEqual([2, 4, 7, 9, 10, 11, 11]);
+  });
+
+  it("finds none in the consumers' source", () => {
+    const roots = consumerRoots(NOT_CONSUMERS);
+    const functions = sourceFiles(["functions"]);
+    const scanned = reachesCore(functions, roots) ? [...roots, "functions"] : roots;
+    const files = sourceFiles(scanned);
+    expect(principledApiProblems(ROOT, files, CONVENIENCE)).toEqual([]);
   });
 });

@@ -44,13 +44,17 @@ const parsed = new Map<string, { program: Node; comments: Node[] }>();
 export function parseFile(file: string): { program: Node; comments: Node[] } {
   const cached = parsed.get(file);
   if (cached) return cached;
-  const plugins: ParserPlugin[] = [];
+  // What TypeScript and esbuild also accept: decorators and `accessor` fields.
+  // Without these a valid file would read as unparsable.
+  const plugins: ParserPlugin[] = ["decorators", "decoratorAutoAccessors"];
   if (/\.[cm]?tsx?$/.test(file)) plugins.push("typescript");
   if (!/\.[cm]?ts$/.test(file)) plugins.push("jsx");
   let result: { program: Node; comments: Node[] };
   try {
     const ast = parse(readFileSync(resolve(ROOT, file), "utf8"), {
-      sourceType: "module",
+      // A CommonJS file may `return` at its top level (Node wraps it in a function).
+      sourceType: /\.cjs$/.test(file) ? "script" : "module",
+      allowReturnOutsideFunction: /\.cjs$/.test(file),
       plugins,
     });
     result = {

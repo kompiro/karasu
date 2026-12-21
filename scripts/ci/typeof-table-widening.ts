@@ -362,13 +362,45 @@ function followPath(verdict: Verdict, path: string[], seen: Set<string>): Verdic
 const unwrapType = (node: Node): Node =>
   node.type === "TSParenthesizedType" ? unwrapType(node.typeAnnotation as Node) : node;
 
+/** vitest's type assertions: their type arguments are compared, not transformed. */
+const VITEST_TYPE_ASSERTIONS = new Set(["expectTypeOf", "assertType"]);
+
 /**
- * The `typeof` reads that take a part of a value's type or hand it to a type
- * function, which is how a contract reads a table: `(typeof T)[number]`,
- * `keyof typeof T`, `Equal<typeof T, …>`, and the same through an alias
- * `type Rows = typeof T` that is then indexed, `keyof`-ed or passed on.
+ * Whether `name`, as a type read in `file`, is a type-level assertion helper:
+ * a type alias whose body is a conditional type (`Equal<A, B>`, `IsUnion<T>`),
+ * declared in the file or imported from a repo file. A utility type of the
+ * language (`Partial`, `Pick`, `ReturnType`, `Record`) is not: its argument
+ * is reshaped, not compared, so a type read through it is not a contract.
  */
-function extractingQueries(program: Node): Set<Node> {
+function isAssertionHelper(file: string, name: string, seen = new Set<string>()): boolean {
+  const key = `${file}#${name}`;
+  if (seen.has(key) || !/\.[cm]?tsx?$/.test(file)) return false;
+  seen.add(key);
+  const program = parseFile(file).program;
+  let found: boolean | undefined;
+  walk(program, (n) => {
+    if (found !== undefined) return;
+    if (n.type === "TSTypeAliasDeclaration" && (n.id as Node).name === name) {
+      found = unwrapType(n.typeAnnotation as Node).type === "TSConditionalType";
+    }
+  });
+  if (found !== undefined) return found;
+  const binding = bindingsOf(file)
+    .get(name)
+    ?.find((b) => b.role === "import");
+  if (!binding || binding.imported === "*") return false;
+  const target = resolveModule(file, binding.source as string);
+  return target !== "outside" && isAssertionHelper(target, binding.imported as string, seen);
+}
+
+/**
+ * The `typeof` reads that a contract can be built on: a part of a value's type
+ * (`(typeof T)[number]`, `keyof typeof T`), a type argument of a type-level
+ * assertion helper (`Equal<typeof T, …>`, see `isAssertionHelper`) or of
+ * vitest's `expectTypeOf` / `assertType` and their matchers, and the same
+ * through an alias `type Rows = typeof T` that is then read one of those ways.
+ */
+function extractingQueries(file: string, program: Node): Set<Node> {
   const direct = new Set<Node>();
   const aliasQuery = new Map<string, Node>();
   const usedAliases = new Set<string>();
@@ -380,11 +412,31 @@ function extractingQueries(program: Node): Set<Node> {
       usedAliases.add((inner.typeName as Node).name as string);
     }
   };
-  walk(program, (n) => {
+  /** Whether a call's type arguments are a vitest type assertion's. */
+  const assertsTypes = (call: Node) => {
+    let callee = call.callee as Node;
+    // `expectTypeOf<A>().toEqualTypeOf<B>()`: the matcher hangs off the call.
+    if (callee.type === "MemberExpression") {
+      let object = callee.object as Node;
+      while (object.type === "MemberExpression" || object.type === "CallExpression") {
+        object = (object.type === "MemberExpression" ? object.object : object.callee) as Node;
+      }
+      callee = object;
+    }
+    return callee.type === "Identifier" && VITEST_TYPE_ASSERTIONS.has(callee.name as string);
+  };
+  walk(program, (n, parent) => {
     if (n.type === "TSIndexedAccessType") mark(n.objectType as Node);
     else if (n.type === "TSTypeOperator" && n.operator === "keyof") mark(n.typeAnnotation as Node);
-    else if (n.type === "TSTypeParameterInstantiation") {
-      for (const param of n.params as Node[]) mark(param);
+    else if (n.type === "TSTypeParameterInstantiation" && parent) {
+      const helper =
+        parent.type === "TSTypeReference" &&
+        (parent.typeName as Node).type === "Identifier" &&
+        isAssertionHelper(file, (parent.typeName as Node).name as string);
+      const vitest =
+        (parent.type === "CallExpression" || parent.type === "OptionalCallExpression") &&
+        assertsTypes(parent);
+      if (helper || vitest) for (const param of n.params as Node[]) mark(param);
     } else if (n.type === "TSTypeAliasDeclaration") {
       const inner = unwrapType(n.typeAnnotation as Node);
       if (inner.type === "TSTypeQuery") aliasQuery.set((n.id as Node).name as string, inner);
@@ -409,7 +461,7 @@ export function widenedReads(files: string[]): {
   for (const file of files) {
     if (!isTypeScript(file)) continue;
     const program = parseFile(file).program;
-    const extracting = extractingQueries(program);
+    const extracting = extractingQueries(file, program);
     walk(program, (n) => {
       if (n.type !== "TSTypeQuery") return;
       reads++;

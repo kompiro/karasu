@@ -1,0 +1,459 @@
+// What `consumer-principled-api.test.ts` checks, kept apart so the test holds
+// only the policy and its probes (TPL-239).
+//
+// Two readers, each for what it alone can tell:
+//
+// - oxlint's `no-restricted-imports` (a parser, with a config of its own) reads
+//   the import and export declarations: an import of a convenience twin from
+//   core under any alias, on any line of a multi-line import, as a type, or
+//   re-exported. Run with `--report-unused-disable-directives`, it also tells
+//   which opt-out comments no longer silence anything.
+// - @babel/parser reads what that rule cannot: a namespace import of core or
+//   `export *` from it (the rule cannot see which names are then used), a
+//   runtime `import()` / `require()` of core, the shape of each opt-out
+//   comment, and commander's `parse()` (#507).
+
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
+import { type Node, ROOT, lineOf, literalString, parseFile, walk } from "./source-ast.js";
+
+export const CORE = "@karasu-tools/core";
+
+/**
+ * Core's entry by path, as a script that cannot resolve the package name
+ * reaches it (docs-site's `scripts/lib/core.ts`): read the same as `CORE`.
+ */
+const CORE_ENTRY_PATH = /(^|\/)core\/src\/index(\.[cm]?[jt]s)?$/;
+const isCore = (specifier: string | undefined) =>
+  specifier !== undefined && (specifier === CORE || CORE_ENTRY_PATH.test(specifier));
+const OXLINT = join(ROOT, "node_modules/.bin/oxlint");
+
+/** Core's convenience APIs: each function export with an `…Project` twin. */
+export function convenienceTwins(exports: Record<string, unknown>): string[] {
+  const names = new Set(Object.keys(exports));
+  return [...names]
+    .filter((name) => names.has(`${name}Project`) && typeof exports[name] === "function")
+    .sort();
+}
+
+/** A workspace package that depends on core but is not scanned, and why. */
+export interface NotAConsumer {
+  dir: string;
+  reason: string;
+}
+
+/**
+ * The folders whose source is a consumer of core: every workspace package
+ * whose `package.json` names core in `dependencies`, `devDependencies` or
+ * `peerDependencies` (the CLI bundles core from `devDependencies`), and
+ * `functions/` when it imports core or a consumer package. Core itself and
+ * the packages in `exempt` are left out.
+ */
+export function consumerRoots(exempt: NotAConsumer[]): string[] {
+  // The workspace is `packages/*` and nothing else; a new glob would hide a
+  // package from this derivation, so it fails instead.
+  const workspace = readFileSync(join(ROOT, "pnpm-workspace.yaml"), "utf8");
+  const globs = /^packages:\n((?:\s+-\s+.*\n)+)/m.exec(workspace)?.[1];
+  const listed = (globs ?? "")
+    .split("\n")
+    .map((line) =>
+      line
+        .replace(/^\s+-\s+/, "")
+        .replace(/["']/g, "")
+        .trim(),
+    )
+    .filter((line) => line !== "");
+  if (listed.join(",") !== "packages/*") {
+    throw new Error(
+      `pnpm-workspace.yaml lists ${JSON.stringify(listed)}; consumerRoots reads packages/* only. Teach it the new globs.`,
+    );
+  }
+  const roots: string[] = [];
+  const exemptDirs = new Set(exempt.map((e) => e.dir));
+  for (const entry of readdirSync(join(ROOT, "packages"), { withFileTypes: true })) {
+    const manifest = join(ROOT, "packages", entry.name, "package.json");
+    if (!entry.isDirectory() || !existsSync(manifest)) continue;
+    const pkg = JSON.parse(readFileSync(manifest, "utf8")) as Record<string, unknown>;
+    if (pkg.name === CORE) continue;
+    const depends = ["dependencies", "devDependencies", "peerDependencies"].some(
+      (field) => CORE in ((pkg[field] as Record<string, string> | undefined) ?? {}),
+    );
+    const dir = `packages/${entry.name}`;
+    if (depends && !exemptDirs.has(dir)) roots.push(dir);
+  }
+  return roots.sort();
+}
+
+/** Whether `functions/` reaches core, directly or through a consumer package. */
+export function reachesCore(files: string[], roots: string[]): boolean {
+  return files.some((file) => {
+    let reaches = false;
+    walk(parseFile(file).program, (n) => {
+      if (n.type !== "ImportDeclaration" && n.type !== "ExportNamedDeclaration") return;
+      const specifier = literalString(n.source);
+      if (specifier === undefined) return;
+      if (specifier === CORE) reaches = true;
+      if (specifier.startsWith(".")) {
+        const target = relative(ROOT, resolve(ROOT, file, "..", specifier));
+        if (roots.some((root) => target.startsWith(`${root}/`))) reaches = true;
+      }
+    });
+    return reaches;
+  });
+}
+
+const DIRECTIVE =
+  /^\s*(?:eslint|oxlint)-(disable|disable-line|disable-next-line|enable)(?=\s|$)(.*)$/s;
+
+interface Directive {
+  line: number;
+  kind: string;
+  rules: string[];
+  reason: string;
+}
+
+function directivesOf(comments: Node[]): Directive[] {
+  const out: Directive[] = [];
+  for (const comment of comments) {
+    const match = DIRECTIVE.exec(comment.value as string);
+    if (!match || match[1] === "enable") continue;
+    const [rules, ...reason] = match[2].split(/\s--\s/);
+    out.push({
+      line: (comment.loc as unknown as { end: { line: number } }).end.line,
+      kind: match[1],
+      rules: rules.split(/[\s,]+/).filter((r) => r !== ""),
+      reason: reason.join(" -- ").trim(),
+    });
+  }
+  return out;
+}
+
+const silencesImports = (d: Directive) =>
+  d.rules.length === 0 || d.rules.some((r) => /(^|\/)no-restricted-imports$/.test(r));
+
+/** The leftmost name of an expression, `this.x` for a field. */
+function rootName(node: Node): string | undefined {
+  let current = node;
+  for (;;) {
+    switch (current.type) {
+      case "Identifier":
+        return current.name as string;
+      case "MemberExpression":
+      case "OptionalMemberExpression":
+        if ((current.object as Node).type === "ThisExpression" && !current.computed) {
+          return `this.${(current.property as Node).name as string}`;
+        }
+        current = current.object as Node;
+        break;
+      case "CallExpression":
+      case "OptionalCallExpression":
+      case "NewExpression":
+        current = current.callee as Node;
+        break;
+      case "TSNonNullExpression":
+      case "TSAsExpression":
+      case "TSSatisfiesExpression":
+      case "ParenthesizedExpression":
+      case "AwaitExpression":
+        current = (current.expression ?? current.argument) as Node;
+        break;
+      default:
+        return undefined;
+    }
+  }
+}
+
+/** The name a type annotation refers to (`Command`, `commander.Command`). */
+function typeRoot(annotation: unknown): string | undefined {
+  const type = (annotation as Node | undefined)?.typeAnnotation as Node | undefined;
+  if (type?.type !== "TSTypeReference") return undefined;
+  let name = type.typeName as Node;
+  while (name.type === "TSQualifiedName") name = name.left as Node;
+  return name.type === "Identifier" ? (name.name as string) : undefined;
+}
+
+/**
+ * The names in a file that hold a commander `Command`: what it imports from
+ * commander, a binding or field typed with one of those, a binding, field or
+ * assignment whose value starts from one, and a function that returns one.
+ * Grown until nothing new joins.
+ */
+function commanderNames(program: Node): Set<string> {
+  const bound = new Set<string>();
+  walk(program, (n) => {
+    if (n.type === "ImportDeclaration" && (n.source as Node).value === "commander") {
+      for (const s of n.specifiers as Node[]) bound.add((s.local as Node).name as string);
+    }
+  });
+  if (bound.size === 0) return bound;
+  const isBound = (expr: unknown) => {
+    const root = expr ? rootName(expr as Node) : undefined;
+    return root !== undefined && bound.has(root);
+  };
+  const typed = (node: Node) => {
+    const root = typeRoot(node.typeAnnotation);
+    return root !== undefined && bound.has(root);
+  };
+  for (let size = -1; size !== bound.size;) {
+    size = bound.size;
+    walk(program, (n) => {
+      if (n.type === "Identifier" && typed(n)) bound.add(n.name as string);
+      if (n.type === "VariableDeclarator" && (n.id as Node).type === "Identifier") {
+        const init = n.init as Node | null;
+        const isFunction =
+          init?.type === "ArrowFunctionExpression" || init?.type === "FunctionExpression";
+        if (isFunction ? returnsBound(init, isBound, bound) : isBound(init)) {
+          bound.add((n.id as Node).name as string);
+        }
+      }
+      if (n.type === "AssignmentExpression" && isBound(n.right)) {
+        const left = n.left as Node;
+        if (left.type === "Identifier") bound.add(left.name as string);
+        const root = rootName(left);
+        if (left.type !== "Identifier" && root?.startsWith("this.")) bound.add(root);
+      }
+      if ((n.type === "ClassProperty" || n.type === "ClassAccessorProperty") && !n.computed) {
+        if (isBound(n.value) || typed(n)) bound.add(`this.${(n.key as Node).name as string}`);
+      }
+      // A method that returns a Command is read as `this.m()`.
+      if (n.type === "ClassMethod" && !n.computed && returnsBound(n, isBound, bound)) {
+        bound.add(`this.${(n.key as Node).name as string}`);
+      }
+      if (n.type === "FunctionDeclaration" && n.id && returnsBound(n, isBound, bound)) {
+        bound.add((n.id as Node).name as string);
+      }
+    });
+  }
+  return bound;
+}
+
+function returnsBound(fn: Node, isBound: (e: unknown) => boolean, bound: Set<string>): boolean {
+  const returnType = typeRoot(fn.returnType);
+  if (returnType !== undefined && bound.has(returnType)) return true;
+  const body = fn.body as Node;
+  if (body.type !== "BlockStatement") return isBound(body);
+  let found = false;
+  walk(body, (n) => {
+    if (n.type === "ReturnStatement" && isBound(n.argument)) found = true;
+  });
+  return found;
+}
+
+/**
+ * What the syntax tree tells about a file: a namespace import or `export *`
+ * of core, a runtime load of core, commander's `parse()`, and opt-out
+ * comments that are not a reasoned next-line disable on a one-name import of
+ * a twin. Returns the opt-out lines too, to judge oxlint's unused reports.
+ */
+function readTree(
+  file: string,
+  convenience: string[],
+): { problems: string[]; optOutLines: Set<number> } {
+  const problems: string[] = [];
+  const optOutLines = new Set<number>();
+  const { program, comments } = parseFile(file);
+  const at = (n: Node) => `${file}:${lineOf(n)}`;
+  const importsByLine = new Map<number, Node>();
+  walk(program, (n) => {
+    const fromCore =
+      (n.type === "ImportDeclaration" ||
+        n.type === "ExportNamedDeclaration" ||
+        n.type === "ExportAllDeclaration") &&
+      isCore(literalString(n.source));
+    if (fromCore) importsByLine.set(lineOf(n), n);
+    if (fromCore && n.type === "ExportAllDeclaration") {
+      problems.push(
+        `${at(n)}: \`export *\` from core is refused at a consumer boundary: the twin check cannot see which names it passes on.`,
+      );
+    }
+    if (fromCore) {
+      for (const s of (n.specifiers as Node[] | undefined) ?? []) {
+        if (s.type === "ImportNamespaceSpecifier" || s.type === "ExportNamespaceSpecifier") {
+          problems.push(
+            `${at(n)}: a namespace import of core is refused at a consumer boundary: the twin check cannot see which names it uses. Import the names.`,
+          );
+        }
+      }
+    }
+    const isRequire =
+      n.type === "CallExpression" &&
+      (n.callee as Node).type === "Identifier" &&
+      (n.callee as Node).name === "require";
+    if (n.type === "ImportExpression" || isRequire) {
+      const argument = n.type === "ImportExpression" ? n.source : (n.arguments as Node[])[0];
+      const specifier = literalString(argument);
+      if (
+        specifier === undefined ||
+        specifier === CORE ||
+        /(^|\/)core\/src(\/|$)/.test(specifier)
+      ) {
+        problems.push(`${at(n)}: a runtime load of ${specifier ?? "a computed module"}`);
+      }
+    }
+    if (n.type === "TSImportEqualsDeclaration") {
+      const reference = n.moduleReference as Node;
+      if (
+        reference.type === "TSExternalModuleReference" &&
+        isCore(literalString(reference.expression))
+      ) {
+        problems.push(`${at(n)}: import = require() of ${CORE}`);
+      }
+    }
+  });
+
+  const commander = commanderNames(program);
+  if (commander.size > 0) {
+    walk(program, (n) => {
+      if (n.type !== "CallExpression" && n.type !== "OptionalCallExpression") return;
+      const callee = n.callee as Node;
+      if (callee.type !== "MemberExpression" && callee.type !== "OptionalMemberExpression") return;
+      const property = callee.computed
+        ? literalString(callee.property)
+        : ((callee.property as Node).name as string);
+      if (property !== "parse") return;
+      const root = rootName(callee.object as Node);
+      if (root !== undefined && commander.has(root)) {
+        problems.push(`${at(n)}: commander's parse(), not parseAsync()`);
+      }
+    });
+  }
+
+  for (const d of directivesOf(comments)) {
+    if (!silencesImports(d)) continue;
+    optOutLines.add(d.line);
+    const where = `${file}:${d.line}`;
+    if (d.reason === "") {
+      problems.push(
+        `${where}: a disable comment that can silence no-restricted-imports gives no reason after " -- "`,
+      );
+      continue;
+    }
+    if (d.kind !== "disable-next-line") {
+      problems.push(
+        `${where}: opt out with \`oxlint-disable-next-line no-restricted-imports -- <reason>\` on the line above the import, not \`${d.kind}\`, so each twin carries its own reason.`,
+      );
+      continue;
+    }
+    const target = importsByLine.get(d.line + 1);
+    const names = ((target?.specifiers as Node[] | undefined) ?? []).map((s) => {
+      const imported = (s.imported ?? s.local) as Node;
+      return (imported.name ?? imported.value) as string;
+    });
+    if (names.length !== 1 || !convenience.includes(names[0])) {
+      problems.push(
+        `${where}: an opt-out must sit above an import of exactly one convenience twin from core, so a twin added to that import later needs its own reason.`,
+      );
+    }
+  }
+  return { problems, optOutLines };
+}
+
+interface OxlintReport {
+  diagnostics: {
+    message: string;
+    help?: string;
+    code?: string;
+    filename: string;
+    labels?: { span: { line: number } }[];
+  }[];
+  number_of_files: number;
+}
+
+/**
+ * Every way `files` (paths relative to `cwd`) reach a convenience twin of
+ * core, or opt out of the check without a reason that still applies.
+ */
+export function principledApiProblems(
+  cwd: string,
+  files: string[],
+  convenience: string[],
+): string[] {
+  const message =
+    "A consumer of karasu uses the principled twin (`…Project`), which resolves imports (TPL-239). If this site really reads one text, put the name on an import of its own under `// oxlint-disable-next-line no-restricted-imports -- <reason>`.";
+  const config = {
+    plugins: [],
+    categories: Object.fromEntries(
+      ["correctness", "suspicious", "pedantic", "perf", "style", "restriction", "nursery"].map(
+        (c) => [c, "off"],
+      ),
+    ),
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [{ name: CORE, importNames: convenience, message }],
+          patterns: [
+            { regex: CORE_ENTRY_PATH.source, importNames: convenience, message },
+            {
+              group: [
+                "**/core/src/**",
+                "!**/core/src/index",
+                "!**/core/src/index.ts",
+                "!**/core/src/index.js",
+              ],
+              message: `Import core through ${CORE} (or its entry file), so the TPL-239 check can read which API it uses.`,
+            },
+          ],
+        },
+      ],
+    },
+  };
+  const work = mkdtempSync(join(tmpdir(), "karasu-principled-api-"));
+  try {
+    const configPath = join(work, "oxlintrc.json");
+    writeFileSync(configPath, JSON.stringify(config));
+    const run = spawnSync(
+      OXLINT,
+      [
+        "-c",
+        configPath,
+        "-f",
+        "json",
+        "--no-ignore",
+        "--report-unused-disable-directives",
+        ...files,
+      ],
+      { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+    );
+    if (run.error) throw run.error;
+    let report: OxlintReport;
+    try {
+      report = JSON.parse(run.stdout) as OxlintReport;
+    } catch {
+      throw new Error(
+        `oxlint exited ${run.status} without a JSON report:\nstdout:\n${run.stdout}\nstderr:\n${run.stderr}`,
+      );
+    }
+    // Every file was read: a run that skipped files would also report nothing.
+    if (report.number_of_files !== files.length) {
+      throw new Error(`oxlint read ${report.number_of_files} of ${files.length} files`);
+    }
+    const problems: string[] = [];
+    const trees = new Map(files.map((f) => [f, readTree(resolve(cwd, f), convenience)]));
+    for (const d of report.diagnostics) {
+      const line = d.labels?.[0]?.span.line ?? 0;
+      const tree = trees.get(d.filename);
+      if (d.message.startsWith("Unused ")) {
+        // Only an opt-out of this rule is judged here: the config enables no
+        // other rule, so any other directive reads as unused in this run.
+        if (tree?.optOutLines.has(line)) {
+          problems.push(
+            `${d.filename}:${line}: this opt-out silences nothing; the site no longer imports a twin, so remove it.`,
+          );
+        }
+        continue;
+      }
+      // A namespace import is reported by readTree with its own message.
+      if (d.message.startsWith("* import is invalid")) continue;
+      problems.push(`${d.filename}:${line}: ${d.message} ${d.help ?? ""}`.trim());
+    }
+    for (const [file, tree] of trees) {
+      problems.push(...tree.problems.map((p) => p.replace(resolve(cwd, file), file)));
+    }
+    return problems;
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
