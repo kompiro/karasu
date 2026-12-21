@@ -1,4 +1,4 @@
-import { SYSTEM_NAME_PATTERN } from "./index.js";
+import { isKrsId, isKrsKeyword } from "./index.js";
 
 /**
  * The raw, string-typed shape commander hands the `translate` action —
@@ -119,12 +119,43 @@ export function resolveTranslateCliOptions(
   }
 
   const system: string | undefined = raw.system;
-  if (system !== undefined && !SYSTEM_NAME_PATTERN.test(system)) {
+  // Any id the lexer reads is accepted, letters outside ASCII included (`注文`),
+  // as for `--service` / `--database` (#3790).
+  if (system !== undefined && !isKrsId(system) && !isKrsKeyword(system)) {
     return {
       ok: false,
-      message: `Error: --system value "${system}" is not a valid identifier (expected [A-Za-z_][A-Za-z0-9_]*)\n`,
+      message: `Error: --system value "${system}" is not a valid identifier (letters, digits and _, not starting with a digit)\n`,
       warnings,
     };
+  }
+  // A keyword (`service`) has the shape of an id but cannot follow `system`.
+  // openapi / db emit the name as given (wrapInSystem refuses a keyword too);
+  // wrangler canonicalizes it and the other formats ignore it, as in the App.
+  if (
+    system !== undefined &&
+    (raw.from === "openapi" || raw.from === "db") &&
+    isKrsKeyword(system)
+  ) {
+    return {
+      ok: false,
+      message: `Error: --system value "${system}" is a keyword; choose another name\n`,
+      warnings,
+    };
+  }
+
+  // `--service` (openapi) / `--database` (db) are emitted as ids as given; one
+  // that is not an id would produce `.krs` that does not parse (#3790).
+  for (const [flag, name] of [
+    ["--service", raw.from === "openapi" ? raw.service : undefined],
+    ["--database", raw.from === "db" ? raw.database : undefined],
+  ] as const) {
+    if (name !== undefined && !isKrsId(name)) {
+      return {
+        ok: false,
+        message: `Error: ${flag} value "${name}" is not a valid identifier (letters, digits and _, not starting with a digit, and not a keyword)\n`,
+        warnings,
+      };
+    }
   }
 
   return {
