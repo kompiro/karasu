@@ -5,7 +5,7 @@
  * pipelines run (TPL-219).
  */
 import type { KrsEdge } from "../types/ast.js";
-import type { ViewSlice } from "../view/view-slice.js";
+import type { DomainEdgeDetail, ViewSlice } from "../view/view-slice.js";
 import { edgeKindKey } from "../view/edge-key.js";
 import { routeOrthogonalEdges } from "./edge-routing-channels.js";
 import {
@@ -56,11 +56,7 @@ export function computeLayoutEdges(
   for (const edge of allEdges) {
     const le = computeEdgePoints(edge, layoutNodes, layers, sideExternals, expandedFrames);
     if (!le) continue;
-    // Only the derived edge of the pair stands for domain edges.
-    const domainEdges =
-      edge.writtenTo === undefined
-        ? viewSlice.implicitEdgeDetails.get(edgeKindKey(edge))
-        : undefined;
+    const domainEdges = listedDomainEdges(viewSlice.implicitEdgeDetails, edge);
     if (domainEdges) {
       le.domainEdges = domainEdges;
     }
@@ -511,4 +507,20 @@ export function runRoutingChain(
     seatPortsOnOutline(nodes, canvas, ports, obstaclesFor);
   }
   routeBandEdges(nodes, edges, groupFrames, opts, limits, grouped);
+}
+
+/**
+ * The constituent domain edges the edge detail panel lists for `edge`, or
+ * nothing. Only the derived edge of a pair stands for domain edges, and one row
+ * is not listed: a single passthrough is the authored edge itself, so its row
+ * repeats the line. In a compare, a single passthrough whose domain edge changed
+ * has two rows, the old one and the new one, and they are listed (#4179).
+ */
+export function listedDomainEdges(
+  details: ReadonlyMap<string, DomainEdgeDetail[]> | undefined,
+  edge: Pick<CardEdge, "from" | "to" | "kind" | "writtenTo">,
+): DomainEdgeDetail[] | undefined {
+  if (edge.writtenTo !== undefined) return undefined;
+  const rows = details?.get(edgeKindKey(edge));
+  return rows !== undefined && rows.length > 1 ? rows : undefined;
 }

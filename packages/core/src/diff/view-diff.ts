@@ -268,8 +268,8 @@ function detailKey(d: DomainEdgeDetail): string {
 }
 
 /**
- * For each aggregated implicit edge present in both slices, set-diff the
- * constituent domain edges. Produces a union detail map annotated with
+ * For each derived service edge present in both slices, an aggregate or a
+ * single passthrough (#4179), set-diff the constituent domain edges. Produces a union detail map annotated with
  * per-row diffState and, when the set differs, updates the owning edge's
  * diff meta to `changed` with a `changes.domainEdges` payload.
  */

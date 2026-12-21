@@ -27,7 +27,13 @@ import {
   normalizeCoordinates,
   translateEdgePoints,
 } from "./layout-geometry.js";
-import { computeEdgePoints, NO_BAND, portResolver, runRoutingChain } from "./layout-edges.js";
+import {
+  computeEdgePoints,
+  listedDomainEdges,
+  NO_BAND,
+  portResolver,
+  runRoutingChain,
+} from "./layout-edges.js";
 import {
   canvasLayoutHints,
   canvasMembershipFor,
@@ -453,10 +459,7 @@ export function layoutMultipleSystems(
           // on every line the root view newly draws. Reading a per-frame map
           // rather than the slice-wide one is what keeps two systems that both
           // aggregate an `Api`→`Store` pair from showing each other's rows.
-          const domainEdges =
-            edge.writtenTo === undefined
-              ? systemFrame?.implicitEdgeDetails.get(edgeKindKey(edge))
-              : undefined;
+          const domainEdges = listedDomainEdges(systemFrame?.implicitEdgeDetails, edge);
           if (domainEdges) le.domainEdges = domainEdges;
           // Stamp the frame's own compare-mode state onto the edge, for the same
           // reason as the details above: `edgeKey` is not unique across

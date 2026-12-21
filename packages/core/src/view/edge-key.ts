@@ -52,9 +52,8 @@ export function edgeKindKey(edge: Pick<KrsEdge, "from" | "to" | "kind">): string
  * `W` / `R` markers) is not part of it, and neither is the label of a service
  * edge derived from domain edges (`implicit`): that edge carries its one domain
  * edge's label and turns into `N domain edges` from two, so it stays one edge
- * while its count moves. Its constituents are compared when both sides
- * aggregate; from one to two, or when its one domain edge changes, they are not
- * yet (#4179).
+ * while its count moves. Whether it changed is read from the domain edges
+ * behind it, a single one included (#4179).
  *
  * Never parsed back. It is a JSON array, so it starts with `["` and no
  * {@link edgeKey} does (an endpoint holding `"` is quoted, and starts with `"`):

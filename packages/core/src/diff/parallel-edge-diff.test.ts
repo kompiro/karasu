@@ -189,32 +189,93 @@ system Shop {
   });
 });
 
-describe("a service edge derived from domain edges stays one edge (#4102)", () => {
+describe("a service edge derived from domain edges stays one edge, changed by its domain edges (#4102, #4179)", () => {
   // While it stands for one domain edge the derived service edge carries that
   // edge's label; from two it reads `N domain edges`. Its identity leaves the
-  // label out, so a second domain edge does not turn it into removed and added.
-  const model = (second: boolean) => `
+  // label out, so it stays one line; whether it changed is read from the domain
+  // edges behind it, a single one included (#4179).
+  const model = (domains: string) => `
 system Shop {
   service Catalog {
-    domain CatalogA { CatalogA -> OrdersA "reads" }
-${second ? '    domain CatalogB { CatalogB -> OrdersA "reads" }' : ""}
+${domains}
   }
   service Orders {
     domain OrdersA
   }
 }
 `;
+  const READS = '    domain CatalogA { CatalogA -> OrdersA "reads" }';
+  const WRITES = '    domain CatalogB { CatalogB -> OrdersA "writes" }';
+  const LISTS = '    domain CatalogC { CatalogC -> OrdersA "lists" }';
+
+  /** The `Catalog` → `Orders` lines: their state and the detail rows they list. */
+  const drawn = async (before: string, after: string) => {
+    const svg = await compileDiff(model(before), model(after), ["Shop"]);
+    return [
+      ...svg.matchAll(
+        /<g [^>]*data-edge-from="Catalog"[^>]*>[\s\S]*?<\/g>\s*<\/g>|<g [^>]*data-edge-from="Catalog"[^>]*>[\s\S]*?<\/g>/g,
+      ),
+    ]
+      .filter(([g]) => /^<g [^>]*data-edge-to="Orders"/.test(g))
+      .map(([g]) => {
+        const rows = /data-domain-edges="([^"]*)"/.exec(g)?.[1];
+        const listed = rows
+          ? (
+              JSON.parse(rows.replaceAll("&quot;", '"')) as Array<{
+                label: string;
+                diffState: string;
+              }>
+            )
+              .map((r) => `${r.label}:${r.diffState}`)
+              .sort()
+          : [];
+        return { state: /data-diff-state="([^"]*)"/.exec(g)?.[1], listed };
+      });
+  };
+
   it.each([
-    ["one to two", false, true],
-    ["two to one", true, false],
-  ])("draws one line, neither removed nor added, from %s domain edges", async (_, b, a) => {
-    const svg = await compileDiff(model(b), model(a), ["Shop"]);
-    const drawn = [...svg.matchAll(/<g [^>]*data-edge-from="Catalog"[^>]*>/g)]
-      .filter(([tag]) => tag.includes('data-edge-to="Orders"'))
-      .map(([tag]) => /data-diff-state="([^"]*)"/.exec(tag)?.[1] ?? null);
-    expect(drawn).toHaveLength(1);
-    expect(drawn[0]).not.toBe("removed");
-    expect(drawn[0]).not.toBe("added");
+    [
+      "gains a second domain edge",
+      READS,
+      `${READS}\n${WRITES}`,
+      ["reads:unchanged", "writes:added"],
+    ],
+    [
+      "loses its second domain edge",
+      `${READS}\n${WRITES}`,
+      READS,
+      ["reads:unchanged", "writes:removed"],
+    ],
+    [
+      "has its one domain edge renamed",
+      READS,
+      READS.replace("reads", "writes"),
+      ["reads:removed", "writes:added"],
+    ],
+    ["has its one domain edge replaced", READS, WRITES, ["reads:removed", "writes:added"]],
+    [
+      "gains a third domain edge",
+      `${READS}\n${WRITES}`,
+      `${READS}\n${WRITES}\n${LISTS}`,
+      ["lists:added", "reads:unchanged", "writes:unchanged"],
+    ],
+  ])(
+    "draws one line, changed, that %s, listing each domain edge's state",
+    async (_, b, a, rows) => {
+      expect(await drawn(b, a)).toEqual([{ state: "changed", listed: rows }]);
+    },
+  );
+
+  it("reads each frame's own domain edges in the multi-system root", async () => {
+    // Each frame keeps its own details (#2756); a single passthrough's too.
+    const other = `\nsystem Admin {\n  service Console {}\n}\n`;
+    const svg = await compileDiff(model(READS) + other, model(`${READS}\n${WRITES}`) + other);
+    const line = /<g [^>]*data-edge-from="Catalog"[^>]*data-edge-to="Orders"[^>]*>/.exec(svg)?.[0];
+    expect(line).toContain('data-diff-state="changed"');
+  });
+
+  it("draws an untouched single passthrough unchanged, with nothing to list", async () => {
+    expect(await drawn(READS, READS)).toEqual([{ state: "unchanged", listed: [] }]);
   });
 });
 
