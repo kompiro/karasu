@@ -78,6 +78,39 @@ describe("a reopened system unions its tags (#3809)", () => {
     expect(xFirst.b.tags).toEqual(["fromX", "fromZ"]);
   });
 
+  it("a closer file that repeats a deeper file's entry keeps its own order, in either import order", async () => {
+    const files = (imports: string[]) => ({
+      "index.krs": imports.map((f) => `import "./${f}"\n`).join(""),
+      "y.krs": `import "./z.krs"\n`,
+      "z.krs": block(`[t1] @deprecated`, `  link "https://t"\n`, "D"),
+      "x.krs": block(
+        `[s1, t1] @experimental @deprecated`,
+        `  link "https://s"\n  link "https://t"\n`,
+        "C",
+      ),
+    });
+    for (const imports of [
+      ["y.krs", "x.krs"],
+      ["x.krs", "y.krs"],
+    ]) {
+      const { b } = await resolveB(files(imports));
+      expect(b.tags).toEqual(["s1", "t1"]);
+      expect(b.annotations).toEqual(["experimental", "deprecated"]);
+      expect(b.properties.links.map((l) => l.url)).toEqual(["https://s", "https://t"]);
+    }
+  });
+
+  it("a file reached through two others is merged once, after both", async () => {
+    const files = (imports: string[]) => ({
+      "index.krs": imports.map((f) => `import "./${f}"\n`).join(""),
+      "a.krs": `import "./c.krs"\n${block("[a]", "", "AC")}`,
+      "b.krs": `import "./c.krs"\n${block("[b]", "", "BC")}`,
+      "c.krs": block("[c]", "", "CC"),
+    });
+    expect((await resolveB(files(["a.krs", "b.krs"]))).b.tags).toEqual(["a", "b", "c"]);
+    expect((await resolveB(files(["b.krs", "a.krs"]))).b.tags).toEqual(["b", "a", "c"]);
+  });
+
   it("swapping the entry and its import swaps the order", async () => {
     const tags = async (entry: "a" | "b") => {
       const other = entry === "a" ? "b" : "a";
