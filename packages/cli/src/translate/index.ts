@@ -7,7 +7,7 @@ import { fileArgumentOrExit } from "../path-arg.js";
 // Re-exported for the CLI command layer (`cli/src/index.ts`) and tests, which
 // validate `--system` before invoking translate. The implementations live in
 // `@karasu-tools/core` so the App can share them.
-export { SYSTEM_NAME_PATTERN, wrapInSystem } from "@karasu-tools/core";
+export { isKrsId, isKrsKeyword, wrapInSystem } from "@karasu-tools/core";
 
 interface TranslateOptions {
   from: TranslateFormat;

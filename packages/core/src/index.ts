@@ -414,6 +414,8 @@ export {
 // ─── translate (infra config / API spec → .krs scaffold) ──────────────────────
 // Shared by the `karasu translate` CLI and the App's translate UI.
 export { translateInfraConfig, wrapInSystem, SYSTEM_NAME_PATTERN } from "./translate/translate.js";
+// Checks an explicit `--service` / `--database` name before translating (#3790).
+export { isKrsId, isKrsKeyword } from "./translate/identifier.js";
 export type {
   TranslateFormat,
   TranslateInfraOptions,
