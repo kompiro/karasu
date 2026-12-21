@@ -208,7 +208,13 @@ export const REDACTION_RULES: readonly RedactionRule[] = [
     // Brackets are excluded from the value so a `[REDACTED:…]` placeholder
     // cannot be partially captured — that made `assertStructureOnly` refuse
     // output this module had itself produced.
-    pattern: new RegExp(`\\b${ASSIGNMENT_KEY}([^\\s"'\\n#;,}\\]\\[)]{8,})`),
+    // Non-ASCII ends the value too (#3879). Japanese does not put spaces
+    // between words, so `ApiKeySetup: 保存されたキーがないとき、Chat` read as
+    // one long value and was refused, where the English sentence stops at its
+    // first space. Stopping at non-ASCII makes Japanese end a value the way a
+    // space does. An unquoted secret that starts with non-ASCII text is no
+    // longer caught; a quoted one still is, by `assigned-secret`.
+    pattern: new RegExp(`\\b${ASSIGNMENT_KEY}([^\\s"'\\n#;,}\\]\\[)\\u0080-\\uffff]{8,})`),
     secretGroup: 2,
     keyGroup: 1,
   },

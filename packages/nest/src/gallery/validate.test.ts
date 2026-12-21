@@ -144,6 +144,20 @@ describe("validateSubmission", () => {
     expect(message).not.toMatch(/private-key-block at line/);
   });
 
+  it("accepts Japanese prose after a secret-sounding name (#3879)", () => {
+    // The same sentence in English was accepted: its value stopped at the
+    // first space. Japanese has none, so the whole sentence read as a secret.
+    const krs = withDescription("ApiKeySetup: 保存されたキーがないとき、Chat タブに通知を表示する");
+    expect(validateSubmission("Shop", krs).ok).toBe(true);
+  });
+
+  it("still refuses a bare secret written inside Japanese prose (#3879)", () => {
+    // Built at run time so no literal in this file reads as a key to `gitleaks`.
+    const value = "a1B2c3D4".repeat(2);
+    const krs = withDescription(`APIキーは API_KEY=${value} を使う`);
+    expect(rejection("Shop", krs).message).toMatch(/assigned-secret-bare at line 3/);
+  });
+
   it("never puts the matched value in the message, wherever it was found", () => {
     const secret = `ghp_${"a".repeat(36)}`;
     expect(rejection(`Shop ${secret}`, KRS).message).not.toContain(secret);

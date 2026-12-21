@@ -192,10 +192,11 @@ describe("what the review found leaking", () => {
   });
 });
 
-describe("what it must still catch next to Japanese text (#3879)", () => {
+describe("Japanese text around an assignment (#3879)", () => {
   // #3879 narrows `assigned-secret-bare` so that Japanese prose after a
-  // secret-sounding name stops reading as a value. These are the real
-  // credentials that sit next to Japanese text and must stay caught.
+  // secret-sounding name stops reading as a value. The `catches` rows are the
+  // real credentials that sit next to Japanese text and must stay caught; they
+  // were written and passing before the rule changed.
   const value = "a1B2c3D4e5F6g7H8";
 
   it.each([
@@ -232,6 +233,37 @@ describe("what it must still catch next to Japanese text (#3879)", () => {
     expect(result.findings.map((finding) => finding.ruleId)).toEqual([ruleId]);
     expect(result.text).not.toContain(value);
     expect(result.text).not.toContain(fake.githubToken);
+  });
+
+  it("ends a bare value where Japanese text starts, as it does at a space", () => {
+    expect(redact(`API_KEY=${value}です`)).toEqual({
+      text: "API_KEY=[REDACTED:assigned-secret-bare]です",
+      findings: [{ ruleId: "assigned-secret-bare", where: "input", length: value.length }],
+    });
+  });
+
+  it.each([
+    [
+      "the sentence #3879 reported",
+      "ApiKeySetup: 保存されたキーがないとき、Chat タブに通知を表示する",
+    ],
+    ["a sentence after token:", "token: 認証に使う文字列をここに保存する"],
+    ["a sentence after password=", "password=ユーザーが入力したものをそのまま使わない"],
+    ["a sentence ending in a full stop", "SecretStore: 鍵を暗号化して保存する。"],
+    ["a short ASCII word inside the sentence", "authToken: 有効期限はConfigで決める"],
+  ])("leaves %s untouched", (_name, source) => {
+    // Japanese puts no space between words, so a whole sentence after the
+    // colon used to read as one long bare value.
+    expect(redact(source)).toEqual({ text: source, findings: [] });
+  });
+
+  it("catches a Japanese passphrase only when it is quoted", () => {
+    // The cost of the narrowing, written down: an unquoted value that starts
+    // with non-ASCII text reads as prose. Quoted, it is still a value.
+    expect(redact("PASSPHRASE=日本語のパスフレーズです").findings).toEqual([]);
+    expect(redact('PASSPHRASE="日本語のパスフレーズです"').findings.map((f) => f.ruleId)).toEqual([
+      "assigned-secret",
+    ]);
   });
 });
 

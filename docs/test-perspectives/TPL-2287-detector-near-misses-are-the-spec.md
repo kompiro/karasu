@@ -12,6 +12,7 @@ known_consumers:
 discovered_from:
   - issue: "#2287"
   - issue: "#3639"
+  - issue: "#3879"
 related_to:
   - TPL-168
   - TPL-1503
@@ -41,6 +42,7 @@ scope:
 - **部分文字列置換で位置を取り違える**。`match.replace(secret, …)` は match 内の**最初の**出現を置換するので、鍵名や scheme に同じ文字列があると**本物のほうが残る**（#2287 実測: `hunter2plus_password = "hunter2plus"` で値が素通り）
 - **正規表現が入力長に対して二次**。`prefix* + keyword + suffix*` の形は near-miss の繰り返しで爆発する（#2287 実測: 240 KB で約 4 秒）。信頼できない入力を CPU 制限のある環境で走らせるなら、これは可用性の問題である
 - **除外ヒューリスティックが本物を通す**。「`$` で始まるものは環境変数参照」は bcrypt hash（`$2b$…`）を全部見逃す
+- **値の終わりを ASCII の区切りだけで決める**。空白で値を止める規則は、分かち書きをしない言語の文を 1 つの長い値に読む（#3879 実測: `ApiKeySetup: 保存されたキーがないとき、Chat` が `assigned-secret-bare` で拒否され、同じ英文は通った）。near-miss 集合が英語の文だけだと気づかない
 
 ## チェックリスト
 
@@ -49,6 +51,7 @@ scope:
 - [ ] positive テストは**結果の文字列を完全一致で**検証しているか。`toContain` は規則が壊れていても通る
 - [ ] finding / 診断の**中身も完全一致で**検証しているか（件数・ラベル・位置）。ラベルが別規則に化けても `toContain` は気づかない
 - [ ] **near-miss 集合**があるか。その規則が当たりそうで当ててはいけない入力を、規則ごとに最低 1 つ
+- [ ] near-miss 集合に**英語以外の文**（分かち書きをしない日本語など）があるか。規則を狭めるときは、先に本物の検出を固定するテストを書いてから狭めたか [judgment]
 - [ ] 規則同士の**相互作用**をテストしたか。汎用規則と個別規則が同じ入力に当たる例、置換後のテキストが次の規則に当たる例 [judgment]
 - [ ] 検出器が**自分の出力を再検出しない**ことを確認したか。出力側の検査にも同じ規則集合を使うなら必須
 - [ ] 位置指定の置換に**インデックス**を使っているか（`RegExp` の `d` フラグなど）。部分文字列置換は取り違える
@@ -73,7 +76,8 @@ scope:
   finding（ラベル・件数・長さ）を完全一致で検証し、`what it must leave alone` は commit SHA・UUID・`tokenizer`・env 参照などの
   near-miss 表で無変更を完全一致で検証する。`what the review found leaking` が規則の相互作用（「keeps a specific finding rather than
   letting a generic rule overwrite it」）、自分の placeholder を再検出しないこと（「does not refuse a document that quotes its own
-  placeholder」）、bcrypt hash の除外、敵対的入力での実行時間（「scans a pathological near-miss input in bounded time」）を固定する
+  placeholder」）、bcrypt hash の除外、敵対的入力での実行時間（「scans a pathological near-miss input in bounded time」）を固定する。
+  `Japanese text around an assignment (#3879)` は日本語の文の near-miss と、規則を狭める前に固定した日本語の隣の本物の検出を持つ
 
 ## 由来
 
