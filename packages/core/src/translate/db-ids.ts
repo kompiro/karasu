@@ -1,4 +1,4 @@
-import { canonicalId, finishId, pascalWords, reserveId } from "./identifier.js";
+import { canonicalId, finishId, pascalWords, reserveId, reserveIds } from "./identifier.js";
 
 /**
  * The ids derived from each table name, allocated once per translation so a
@@ -14,24 +14,26 @@ import { canonicalId, finishId, pascalWords, reserveId } from "./identifier.js";
  * (KRS016).
  */
 export class TableIds {
+  /** Keyed lowercased, as parseTables keys tables. */
   private readonly wordsByName = new Map<string, string>();
   private readonly used = new Set<string>();
+  private readonly onRename: (from: string, to: string) => void;
 
-  constructor(
-    tables: readonly { name: string }[],
-    private readonly onWarning?: (message: string) => void,
-  ) {
-    for (const t of tables) this.words(t.name);
+  constructor(tables: readonly { name: string }[], onWarning?: (message: string) => void) {
+    this.onRename = (from, to) =>
+      onWarning?.(`Two tables map to the id "${from}"; renamed one to "${to}".`);
+    // All tables at once, so which table is renamed does not depend on order.
+    const names = [...new Map(tables.map((t) => [t.name.toLowerCase(), t.name])).values()];
+    const words = reserveIds(names.map(wordsOf), this.used, this.onRename);
+    names.forEach((name, i) => this.wordsByName.set(name.toLowerCase(), words[i]));
   }
 
-  /** Keyed lowercased, as parseTables keys tables. */
+  /** A name not given to the constructor (an FK to an undeclared table) is reserved on first use. */
   private words(tableName: string): string {
     const key = tableName.toLowerCase();
     let words = this.wordsByName.get(key);
     if (words === undefined) {
-      words = reserveId(pascalWords(tableName) || "Unnamed", this.used, (from, to) =>
-        this.onWarning?.(`Two tables map to the id "${from}"; renamed one to "${to}".`),
-      );
+      words = reserveId(wordsOf(tableName), this.used, this.onRename);
       this.wordsByName.set(key, words);
     }
     return words;
@@ -48,6 +50,10 @@ export class TableIds {
   usecase(tableName: string): string {
     return finishId(`Manage${this.words(tableName)}`) ?? "Manage";
   }
+}
+
+function wordsOf(tableName: string): string {
+  return pascalWords(tableName) || "Unnamed";
 }
 
 export function deriveDbName(inputName: string | undefined): string {

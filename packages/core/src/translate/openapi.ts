@@ -1,7 +1,7 @@
 import { quoteString, emitDescription } from "../formatter/quote-string.js";
 import { parse as parseYaml } from "yaml";
 import type { Translator, TranslatorContext } from "./translator.js";
-import { canonicalId, finishId, pascalWords, reserveId } from "./identifier.js";
+import { canonicalId, finishId, pascalWords, reserveIds } from "./identifier.js";
 
 // ─── OpenAPI types (minimal subset) ──────────────────────────────────────────
 
@@ -98,25 +98,26 @@ function collectOperations(paths: Record<string, OpenApiPathItem>): CollectedOpe
 }
 
 /**
- * Ids of the usecases emitted into one domain. Two operations whose names
- * canonicalize to the same id (`getX` and `get_x`) are different usecases, so
- * the later one gets a numeric suffix and a warning, as wrangler does for
- * bindings: a sibling declared twice is rejected by the parser (KRS016).
+ * Ids of the usecases emitted into one domain, all reserved together. Two
+ * operations or resources whose names canonicalize to the same id (`getX` and
+ * `get_x`, `/order-items` and `/order_items`) are different usecases, so the
+ * later one gets a numeric suffix and a warning: a sibling declared twice is
+ * rejected by the parser (KRS016).
  */
-interface UsecaseIds {
-  used: Set<string>;
-  onWarning?: (message: string) => void;
-}
-
-function reserveUsecaseId(candidate: string, ids: UsecaseIds): string {
-  return reserveId(candidate, ids.used, (from, to) =>
-    ids.onWarning?.(`Two usecases map to the id "${from}"; renamed one to "${to}".`),
+function reserveUsecaseIds(
+  candidates: readonly string[],
+  onWarning: ((message: string) => void) | undefined,
+): string[] {
+  return reserveIds(candidates, new Set(), (from, to) =>
+    onWarning?.(`Two usecases map to the id "${from}"; renamed one to "${to}".`),
   );
 }
 
-function emitOperationUsecase(op: CollectedOperation, ids: UsecaseIds): string {
-  const candidate = canonicalId(op.operation.operationId) ?? deriveUsecaseId(op.method, op.path);
-  const usecaseId = reserveUsecaseId(candidate, ids);
+function operationIdCandidate(op: CollectedOperation): string {
+  return canonicalId(op.operation.operationId) ?? deriveUsecaseId(op.method, op.path);
+}
+
+function emitOperationUsecase(op: CollectedOperation, usecaseId: string): string {
   const label = `${op.method.toUpperCase()} ${op.path}`;
   return `  usecase ${usecaseId} { label ${quoteString(label)} }`;
 }
@@ -180,7 +181,7 @@ function buildOperationsLine(ops: CollectedOperation[], decorated: boolean): str
 function emitResourceUsecases(
   operations: CollectedOperation[],
   options: { emitBindings: boolean; emitCrudDecoration: boolean },
-  ids: UsecaseIds,
+  onWarning: ((message: string) => void) | undefined,
 ): string[] {
   // Paths differing only in case (`/Orders` vs `/orders`) are one resource and
   // share one group, keyed lowercased (ADR-643). Different names whose ids
@@ -207,9 +208,13 @@ function emitResourceUsecases(
     group.ops.push(op);
   }
 
+  const usecaseIds = reserveUsecaseIds(
+    [...groups.map((g) => `Manage${g.words}`), ...ungrouped.map(operationIdCandidate)],
+    onWarning,
+  );
   const lines: string[] = [];
-  for (const { displayName, words, ops } of groups) {
-    const id = reserveUsecaseId(`Manage${words}`, ids);
+  for (const [i, { displayName, ops }] of groups.entries()) {
+    const id = usecaseIds[i];
     const labelText = `manage ${formatResourceLabel(displayName)}`;
     lines.push(`  usecase ${id} {`);
     lines.push(`    label ${quoteString(labelText)}`);
@@ -236,8 +241,8 @@ function emitResourceUsecases(
     }
     lines.push(`  }`);
   }
-  for (const op of ungrouped) {
-    lines.push(emitOperationUsecase(op, ids));
+  for (const [i, op] of ungrouped.entries()) {
+    lines.push(emitOperationUsecase(op, usecaseIds[groups.length + i]));
   }
   return lines;
 }
@@ -267,11 +272,12 @@ export class OpenApiTranslator implements Translator {
 
     const emitCrudDecoration = context.emitCrudDecoration ?? false;
     const emitBindings = emitCrudDecoration || (context.emitBindings ?? false);
-    const ids: UsecaseIds = { used: new Set(), onWarning: context.onWarning };
     const bodyLines =
       granularity === "operation"
-        ? operations.map((op) => emitOperationUsecase(op, ids))
-        : emitResourceUsecases(operations, { emitBindings, emitCrudDecoration }, ids);
+        ? reserveUsecaseIds(operations.map(operationIdCandidate), context.onWarning).map((id, i) =>
+            emitOperationUsecase(operations[i], id),
+          )
+        : emitResourceUsecases(operations, { emitBindings, emitCrudDecoration }, context.onWarning);
 
     // A usecase directly under a service is rejected (`node-not-in-context`,
     // an error from `.krs language v2.0`, #2924), so the operations go in one

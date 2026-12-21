@@ -5,8 +5,10 @@ import {
   canonicalReference,
   finishId,
   isKrsId,
+  isKrsKeyword,
   pascalWords,
   reserveId,
+  reserveIds,
 } from "./identifier.js";
 
 // #3790: every id a translator emits goes through identifier.ts. These pin
@@ -214,5 +216,46 @@ describe("reserveId", () => {
     expect(reserveId("GetX", used, onRename)).toBe("GetX2");
     expect(reserveId("GetX", used, onRename)).toBe("GetX3");
     expect(renames).toEqual(["GetX→GetX2", "GetX→GetX3"]);
+  });
+});
+
+describe("reserveIds", () => {
+  // A name whose own id looks suffixed keeps it, whatever the order (#3790).
+  it.each([
+    [
+      ["X", "X", "X2"],
+      ["X", "X3", "X2"],
+    ],
+    [
+      ["X2", "X", "X"],
+      ["X2", "X", "X3"],
+    ],
+    [
+      ["X", "X2", "X"],
+      ["X", "X2", "X3"],
+    ],
+  ])("%j gives %j", (candidates, expected) => {
+    const renames: string[] = [];
+    const ids = reserveIds(candidates, new Set(), (from, to) => renames.push(`${from}→${to}`));
+    expect(ids).toEqual(expected);
+    expect(renames).toEqual(["X→X3"]);
+  });
+
+  it("skips ids already taken", () => {
+    expect(reserveIds(["A", "B"], new Set(["A"]))).toEqual(["A2", "B"]);
+  });
+});
+
+describe("isKrsKeyword", () => {
+  it.each([
+    ["service", true],
+    ["store", true],
+    ["Service", false],
+    ["注文", false],
+    ["a b", false],
+    ["1x", false],
+    ["", false],
+  ])("%j → %s", (name, expected) => {
+    expect(isKrsKeyword(name)).toBe(expected);
   });
 });

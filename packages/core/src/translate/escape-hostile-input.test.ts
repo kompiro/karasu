@@ -188,6 +188,25 @@ describe("translate emitters survive hostile names in id positions (#3790)", () 
 
   it.each([
     [
+      ["/x", "/x}", "/x2"],
+      ["ManageX", "ManageX3", "ManageX2"],
+    ],
+    [
+      ["/x2", "/x", "/x}"],
+      ["ManageX2", "ManageX", "ManageX3"],
+    ],
+  ])("openapi: %j: a resource whose own id looks suffixed keeps it", async (paths, ids) => {
+    const { krs, warnings } = await openapi({
+      info: { title: "Shop" },
+      paths: Object.fromEntries(paths.map((p) => [p, { get: {} }])),
+    });
+    expect(parseErrors(krs)).toEqual([]);
+    expect(krs.match(/usecase \w+ \{/g)).toEqual(ids.map((id) => `usecase ${id} {`));
+    expect(warnings).toEqual(['Two usecases map to the id "ManageX"; renamed one to "ManageX3".']);
+  });
+
+  it.each([
+    [
       ["/order-items", "/ORDER-ITEMS", "/ORDER_ITEMS"],
       ["ManageOrderItems", "ManageORDERITEMS"],
     ],
@@ -286,6 +305,25 @@ describe("translate emitters survive hostile names in id positions (#3790)", () 
     }
     expect(warnings).toEqual([
       'Two tables map to the id "OrderItems"; renamed one to "OrderItems2".',
+    ]);
+  });
+
+  it.each([
+    [
+      ["order_items", "orderItems", "order_items2"],
+      ["OrderItems", "OrderItems3", "OrderItems2"],
+    ],
+    [
+      ["order_items2", "order_items", "orderItems"],
+      ["OrderItems2", "OrderItems", "OrderItems3"],
+    ],
+  ])("db: %j: a table whose own id looks suffixed keeps it", async (tables, ids) => {
+    const sql = tables.map((t) => `CREATE TABLE ${t} (id INT PRIMARY KEY);`).join("\n");
+    const { krs, warnings } = await translateInfraConfig(sql, { from: "db", inputName: "app" });
+    expect(parseErrors(krs)).toEqual([]);
+    expect(krs.match(/table \w+Table/g)).toEqual(ids.map((id) => `table ${id}Table`));
+    expect(warnings).toEqual([
+      'Two tables map to the id "OrderItems"; renamed one to "OrderItems3".',
     ]);
   });
 

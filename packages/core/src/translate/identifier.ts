@@ -174,3 +174,24 @@ export function reserveId(
   used.add(id);
   return id;
 }
+
+/**
+ * {@link reserveId} for a whole set of siblings at once. Each candidate first
+ * keeps its own id if no earlier candidate has it; only then do the repeats get
+ * a numeric suffix, skipping every id a candidate claimed. So a name whose own
+ * id looks suffixed is never renamed because of a collision between other
+ * names: `/x`, `/x}`, `/x2` give `X`, `X3`, `X2` in any order, where reserving
+ * one by one could give `X`, `X2`, `X22`.
+ */
+export function reserveIds(
+  candidates: readonly string[],
+  used: Set<string>,
+  onRename?: (candidate: string, id: string) => void,
+): string[] {
+  const own = candidates.map((candidate) => {
+    if (used.has(candidate)) return undefined;
+    used.add(candidate);
+    return candidate;
+  });
+  return candidates.map((candidate, i) => own[i] ?? reserveId(candidate, used, onRename));
+}
