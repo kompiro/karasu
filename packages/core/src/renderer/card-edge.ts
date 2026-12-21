@@ -1,5 +1,5 @@
 import type { KrsEdge } from "../types/ast.js";
-import { edgeKey } from "../view/edge-key.js";
+import { edgeDiffKey, edgeKey } from "../view/edge-key.js";
 import type { ViewSlice } from "../view/view-slice.js";
 
 /**
@@ -17,6 +17,26 @@ export interface CardEdge extends KrsEdge {
 /** The {@link edgeKey} of the edge the model wrote. */
 export function writtenEdgeKey(edge: Pick<CardEdge, "from" | "to" | "writtenTo">): string {
   return edgeKey({ from: edge.from, to: edge.writtenTo ?? edge.to });
+}
+
+/**
+ * The compare-mode state of the edge the model wrote, from a diff map. The diff
+ * writes each edge under its own {@link edgeDiffKey}, so two edges of one pair
+ * keep their own states (#4102), and each pair under its {@link edgeKey}. The
+ * pair entry answers an edge the diff did not write by itself: a collapse stub,
+ * or a deploy ghost edge, which that view draws once per pair.
+ */
+export function edgeDiffStateOf(
+  edgeDiffState: ReadonlyMap<string, string> | undefined,
+  edge: Pick<CardEdge, "from" | "to" | "writtenTo" | "label" | "syntheticLabel"> & {
+    kind?: CardEdge["kind"];
+    tags?: readonly string[];
+    implicit?: boolean;
+  },
+): string | undefined {
+  if (edgeDiffState === undefined) return undefined;
+  const to = edge.writtenTo ?? edge.to;
+  return edgeDiffState.get(edgeDiffKey({ ...edge, to })) ?? edgeDiffState.get(writtenEdgeKey(edge));
 }
 
 /** A copy of `edge` between two stubs or cards, standing for more than itself. */

@@ -7,7 +7,7 @@
 
 import type { ResolvedEdgeStyle, ResolvedStyles } from "../types/style.js";
 import { edgeStyleKey } from "../view/edge-key.js";
-import { writtenEdgeKey } from "./card-edge.js";
+import { edgeDiffStateOf } from "./card-edge.js";
 import type { LayoutEdge } from "./layout-types.js";
 
 /**
@@ -40,7 +40,7 @@ export function edgeLineKeyOf(
 ): (edge: LayoutEdge) => string {
   return (edge) => {
     const style = resolvedEdgeStyle(styles, edge);
-    const diffState = edge.diffState ?? edgeDiffState?.get(writtenEdgeKey(edge)) ?? "";
+    const diffState = edge.diffState ?? edgeDiffStateOf(edgeDiffState, edge) ?? "";
     return `${style.color}|${style.strokeWidth}|${style.strokeStyle}|${diffState}`;
   };
 }

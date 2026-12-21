@@ -436,6 +436,7 @@ function layoutDeployForBudget(
       label: edge.label,
       fromPoint,
       toPoint,
+      ...(edge.diffState === undefined ? {} : { diffState: edge.diffState }),
     });
   }
 
