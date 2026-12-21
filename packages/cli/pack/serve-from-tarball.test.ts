@@ -13,6 +13,15 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BUILTIN_ICON_SOURCES } from "../../core/src/shapes/builtin-icons.generated.ts";
+import {
+  esbuildModulePaths,
+  formatPackage,
+  noticedPackages,
+  type PackageId,
+  packagesOfModules,
+  rootOnlyDependencies,
+  viteChunksInMemory,
+} from "../../../scripts/ci/bundled-packages.ts";
 
 /**
  * `karasu serve` from the tarball npm users install (#3017, TPL-1024 /
@@ -25,6 +34,8 @@ import { BUILTIN_ICON_SOURCES } from "../../core/src/shapes/builtin-icons.genera
  * `node_modules`, so the test needs no network.
  */
 const CLI_ROOT = resolve(import.meta.dirname, "..");
+const REPO_ROOT = resolve(CLI_ROOT, "../..");
+const APP_ROOT = resolve(REPO_ROOT, "packages/app");
 
 let work: string;
 let entries: string[];
@@ -88,6 +99,15 @@ function startServe(bundle: string, dir: string, listenPort: number): Promise<Ch
   });
 }
 
+/** The packages in `packages` that the notices at `noticesPath` do not name at that version. */
+function missingFrom(noticesPath: string, packages: readonly PackageId[]): string[] {
+  const noticed = new Set(
+    noticedPackages(readFileSync(join(work, noticesPath), "utf8")).map(formatPackage),
+  );
+  if (noticed.size === 0) throw new Error(`${noticesPath} names no package.`);
+  return [...new Set(packages.map(formatPackage))].filter((id) => !noticed.has(id));
+}
+
 async function get(path: string): Promise<{ status: number; body: string }> {
   const res = await fetch(`http://localhost:${port}${path}`);
   return { status: res.status, body: await res.text() };
@@ -95,7 +115,13 @@ async function get(path: string): Promise<{ status: number; body: string }> {
 
 beforeAll(async () => {
   work = mkdtempSync(join(tmpdir(), "karasu-pack-"));
-  execFileSync("pnpm", ["pack", "--pack-destination", work], { cwd: CLI_ROOT, stdio: "pipe" });
+  execFileSync("pnpm", ["pack", "--pack-destination", work], {
+    cwd: CLI_ROOT,
+    stdio: "pipe",
+    // Vitest sets NODE_ENV to `test`, and `prepack`'s Vite build would ship
+    // React's development code from it; a release packs with it unset.
+    env: { ...process.env, NODE_ENV: undefined },
+  });
   const tarball = readdirSync(work).find((name) => name.endsWith(".tgz"));
   if (tarball === undefined) throw new Error(`pnpm pack wrote no tarball into ${work}`);
   entries = execFileSync("tar", ["tzf", join(work, tarball)], { encoding: "utf8" })
@@ -132,10 +158,44 @@ describe("the karasu tarball (TPL-1681)", () => {
     // its dependencies must not leak in.
     const notices = readFileSync(join(work, "package/THIRD_PARTY_NOTICES.md"), "utf8");
     expect(notices).toMatch(/^## smol-toml@/m);
-    expect(notices).not.toContain("@resvg/resvg-wasm");
+    const rootOnly = rootOnlyDependencies(CLI_ROOT, REPO_ROOT);
+    // Without one, this check would hold for any notices.
+    expect(rootOnly).toContain("@resvg/resvg-wasm");
+    const leaked = noticedPackages(notices).filter(({ name }) => rootOnly.includes(name));
+    expect(leaked.map(formatPackage)).toEqual([]);
     const appNotices = readFileSync(join(work, "package/dist/app/THIRD_PARTY_NOTICES.md"), "utf8");
     expect(appNotices).toMatch(/^## smol-toml@/m);
   });
+
+  // The packages are read from the bundles, not listed here, so a dependency
+  // that enters a bundle later is checked too (#4014, TPL-3137).
+  it("names every package bundled into dist/index.js at its version", () => {
+    const modules = esbuildModulePaths(readFileSync(join(work, "package/dist/index.js"), "utf8"));
+    // The entry's own comment shows that the bundle still carries module
+    // comments (it is not minified) and that they are relative to CLI_ROOT,
+    // where `build` runs.
+    expect(modules).toContain("src/index.ts");
+    const packages = packagesOfModules(modules, CLI_ROOT);
+    expect(packages.length).toBeGreaterThan(0);
+    expect(missingFrom("package/THIRD_PARTY_NOTICES.md", packages)).toEqual([]);
+  });
+
+  it("names every package bundled into the preview app at its version", async () => {
+    const chunks = await viteChunksInMemory(APP_ROOT, "vite.serve.config.ts");
+    const packages: PackageId[] = [];
+    for (const chunk of chunks) {
+      // The modules describe the shipped file only if the build gives the same bytes.
+      expect(
+        Buffer.from(chunk.code).equals(
+          readFileSync(join(work, "package/dist/app", chunk.fileName)),
+        ),
+        `building vite.serve.config.ts again gave a ${chunk.fileName} that differs from the tarball's`,
+      ).toBe(true);
+      packages.push(...packagesOfModules(chunk.modules, APP_ROOT));
+    }
+    expect(packages.length).toBeGreaterThan(0);
+    expect(missingFrom("package/dist/app/THIRD_PARTY_NOTICES.md", packages)).toEqual([]);
+  }, 120_000);
 
   it("ships no sourcemaps and none of the files that serve Pages only", () => {
     const unwanted = entries.filter((entry) =>
