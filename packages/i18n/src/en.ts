@@ -384,9 +384,7 @@ export const en: Translations = {
     `The "${boundaryId}" frame does not reach "${nodeId}" in this view; the membership is marked on the card`,
   "diagnostic.drillAnchorShared.message": ({ nodeId, anchor, ownerId }) =>
     `The exported diagram has no level for "${nodeId}" at #${anchor}: the anchor ${
-      ownerId === undefined
-        ? "opens the top level of the view. Rename it"
-        : `already opens "${ownerId}". Make the two ids differ in a letter or a digit`
+      ownerId === undefined ? "opens the top level of the view" : `already opens "${ownerId}"`
     }`,
   "diagnostic.containsTargetNotFound.message": ({ memberId }) =>
     `"${memberId}" referenced in "contains" was not found in the system hierarchy`,
