@@ -28,7 +28,11 @@ export class TableIds {
     names.forEach((name, i) => this.wordsByName.set(name.toLowerCase(), words[i]));
   }
 
-  /** A name not given to the constructor (an FK to an undeclared table) is reserved on first use. */
+  /**
+   * db.ts asks only for declared tables (an FK to a table outside the schema
+   * is dropped before), so every name is in the map; one that is not would be
+   * reserved on first use rather than fail.
+   */
   private words(tableName: string): string {
     const key = tableName.toLowerCase();
     let words = this.wordsByName.get(key);
