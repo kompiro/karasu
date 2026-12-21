@@ -560,8 +560,8 @@ describe("a deploy unit or team declared in two files names the one not kept (#4
 
   // The collision is made in mid.krs's merge; the files that import mid.krs
   // carry that one report up instead of making another. Here only mid.krs's
-  // merge meets both declarations. A file whose own merge meets them too (it
-  // also imports shared.krs or other.krs directly) reports its own collision,
+  // merge meets both declarations. A file whose own merge meets the left-out
+  // one again (it also imports other.krs directly) reports its own collision,
   // as `duplicate-node-in-system` does.
   it.each([
     ["a two-level chain", { "index.krs": `import "./mid.krs"\n` }],
@@ -580,6 +580,19 @@ describe("a deploy unit or team declared in two files names the one not kept (#4
       "shared.krs": declares("shared"),
       "other.krs": declares("other"),
     });
+    expect(result.reports).toEqual(both("/p/other.krs"));
+  });
+
+  // other.krs reaches index.krs's own merge twice, directly and through a.krs:
+  // one collision, one report.
+  it("once, when the left-out declaration arrives through two imports", async () => {
+    const result = await collisions({
+      "index.krs": `import "./shared.krs"\nimport "./other.krs"\nimport "./a.krs"\n`,
+      "a.krs": `import "./other.krs"\n`,
+      "shared.krs": declares("shared"),
+      "other.krs": declares("other"),
+    });
+    expect(result.kept).toEqual({ unit: ["/p/shared.krs"], team: ["/p/shared.krs"] });
     expect(result.reports).toEqual(both("/p/other.krs"));
   });
 });

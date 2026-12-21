@@ -22,6 +22,8 @@ type DeployUnit = DeployBlock["nodes"][number];
 export class DeployOrgMerge {
   private ownerOf = new WeakMap<object, KrsFile>();
   private copyOf = new WeakMap<object, object>();
+  /** The units and teams already reported as colliding in each block. */
+  private collisions = new WeakMap<object, WeakSet<object>>();
 
   constructor(
     private readonly reconciler: PropertyReconciler,
@@ -70,6 +72,7 @@ export class DeployOrgMerge {
     for (const team of source.teams) {
       if (target.teams.includes(team)) continue;
       if (target.teams.some((t) => t.id === team.id)) {
+        if (!this.isNewCollision(target, team)) continue;
         // The one left out is the one to change, and may be in another file
         // (as `duplicate-node-in-system`, ADR-4048).
         this.report({
@@ -93,6 +96,19 @@ export class DeployOrgMerge {
     this.copyOf.set(own, block);
     list[list.indexOf(block)] = own;
     return own;
+  }
+
+  /**
+   * Whether `declaration` colliding in `block` is news, so a unit or team that
+   * reaches one file's merge through two imports is reported once, as
+   * `BlockOwnership.isNewCollision` does for a system's nodes. `block` is the
+   * merging file's own block: another file's merge reports its own collision.
+   */
+  private isNewCollision(block: object, declaration: object): boolean {
+    const known = this.collisions.get(block) ?? new WeakSet<object>();
+    if (known.has(declaration)) return false;
+    this.collisions.set(block, known.add(declaration));
+    return true;
   }
 
   /** Whether `block` is `other` or a copy of it (of a copy…). */
@@ -129,6 +145,7 @@ export class DeployOrgMerge {
       seenInSource.add(unit.id);
       if (target.nodes.includes(unit)) continue;
       if (target.nodes.some((n) => n.id === unit.id)) {
+        if (!this.isNewCollision(target, unit)) continue;
         this.report({
           severity: "error",
           code: "duplicate-node-in-deploy",
