@@ -161,6 +161,7 @@ flowchart TD
     ADR_3896["ADR-3896<br/>レビューの指摘への対応は原則に従って Claude が決め、kompiro は一覧を見て違うも..."]
     ADR_3915["ADR-3915<br/>Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と ..."]
     ADR_3920["ADR-3920<br/>実装・レビュー・検証のセッションが名前で宛先を決めて直接やりとりする"]
+    ADR_3923["ADR-3923<br/>実装セッションは、検証セッションがいなければ開くボタンを出し、受け渡しの行を prompt で渡す"]
     ADR_3944["ADR-3944<br/>release:approve は stage のジョブの結果だけで続け、タグが公開済みと示す..."]
     ADR_3965["ADR-3965<br/>Dependabot トリアージ 2026-11-30：15 件をすべて採用し dompuri..."]
     ADR_3969["ADR-3969<br/>セッション同士の受け渡しは Issue か PR の番号で宛先を決め、受け手は head を確..."]
@@ -202,6 +203,7 @@ flowchart TD
   ADR_3673 --> ADR_3286
   ADR_3896 --> ADR_3286
   ADR_3896 --> ADR_3542
+  ADR_3923 --> ADR_3969
   ADR_4028 --> ADR_3673
   ADR_4094 --> ADR_3896
   ADR_1974 --> ADR_1820
@@ -397,6 +399,7 @@ flowchart TD
   class ADR_3896 accepted
   class ADR_3915 accepted
   class ADR_3920 superseded
+  class ADR_3923 accepted
   class ADR_3944 accepted
   class ADR_3965 accepted
   class ADR_3969 accepted

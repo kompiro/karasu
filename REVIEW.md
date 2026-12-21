@@ -152,6 +152,10 @@ a test, a lint or a CI check, not here.
   generated from the same code, and a corpus test asserts that the corpus contains the shape it
   fences. Ask for the PR to show it going red with the fix reverted. _(Important)_
   (TPL-1101, TPL-2707, TPL-2804, TPL-1415, TPL-2158, TPL-2598)
+- When a diff places or wraps text by an estimated width (`estimateTextWidth`, `charDisplayWidth`)
+  or changes the estimate's factors, check that a browser test measures the drawn width against
+  the space reserved for it with both Japanese and English text, and that unit tests check fixed
+  numbers rather than measuring with the same estimate. _(Important)_ (TPL-4087)
 - When a diff adds a detector rule (redaction, lint scanner, diagnostic detector), check that its
   tests assert the full output with `toBe`/`toEqual` and include a near-miss input per rule.
   (TPL-2287)

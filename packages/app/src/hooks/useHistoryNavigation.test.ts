@@ -4,7 +4,7 @@ import { renderHook, act, cleanup } from "@testing-library/react";
 import { buildHash, isSameHash, parseHash, shareTargetToHash } from "./history-hash.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
 import { anchorId } from "@karasu-tools/core";
-import { createElement, useLayoutEffect, useReducer, useState } from "react";
+import { createElement, useEffect, useLayoutEffect, useReducer, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { appReducer, initialState, type AppAction } from "../state/app-reducer.js";
 import type { FileSelectionStatus } from "./useFileSelection.js";
@@ -1001,6 +1001,11 @@ describe("useHistoryNavigation", () => {
         openAtMount = "/index.krs" as string | null,
         mountContent = KRS,
         fileRoot = null as string | null,
+        // An effect declared after the hook, as `useAutoSwitchView` is in the app.
+        afterNav = (() => {}) as (
+          state: typeof initialState,
+          dispatch: (a: AppAction) => void,
+        ) => void,
       } = {},
     ) {
       let compiled = { path: openAtMount, content: openAtMount ? mountContent : "" };
@@ -1055,6 +1060,7 @@ describe("useHistoryNavigation", () => {
           orgNodePathIndex: nodePathIndex,
           navigateViewPath: nav.navigateViewPath,
         });
+        useEffect(() => afterNav(state, dispatch));
         return { state, dispatch, nav, cross };
       });
       return {
@@ -1496,6 +1502,205 @@ describe("useHistoryNavigation", () => {
           pushState.mockRestore();
         },
       );
+    });
+
+    // #4155: Back or Forward to an entry of another file. That file's
+    // SELECT_FILE resets the view, so the entry's tab, highlight and drill
+    // wait for it and its index, and nothing is pushed on the way.
+    describe("Back or Forward to an entry in another file (#4155)", () => {
+      const OTHER = "system S {\n  service B {}\n}\n";
+      // A failed assertion must not leave a spy on `history` for the next test.
+      afterEach(() => vi.restoreAllMocks());
+
+      /** On `/other.krs`, with an entry of `/index.krs` to go Back to. */
+      async function backToIndexKrs(
+        hash: string,
+        withSeed: boolean,
+        afterNav?: (state: typeof initialState, dispatch: (a: AppAction) => void) => void,
+      ) {
+        history.replaceState(null, "", "#krs-system-root?file=%2Findex.krs");
+        const hook = renderOnIndexKrs(withSeed, { afterNav });
+        await hook.compileNow();
+        await act(async () => {
+          hook.result.current.dispatch({ type: "SELECT_FILE", path: "/other.krs", content: OTHER });
+        });
+        await hook.compileNow();
+        expect(location.hash).toBe("#krs-system-root?file=%2Fother.krs");
+        const pushState = vi.spyOn(history, "pushState");
+        history.replaceState(null, "", hash);
+        await act(async () => {
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        });
+        expect(hook.onFileChange).toHaveBeenLastCalledWith("/index.krs");
+        return { ...hook, pushState };
+      }
+
+      it.each([
+        ["#krs-system-A?file=%2Findex.krs", "system", ["A"], null],
+        ["#krs-org-A?file=%2Findex.krs", "org", ["A"], null],
+        ["#krs-system-root:A?file=%2Findex.krs", "system", [], "A"],
+        ["#krs-deploy:A?file=%2Findex.krs", "deploy", [], "A"],
+      ] as const)(
+        "%s opens the entry once the file and its index are in, and adds no entry",
+        async (hash, view, path, highlight) => {
+          for (const withSeed of [false, true]) {
+            const { result, open, compileNow, pushState, unmount } = await backToIndexKrs(
+              hash,
+              withSeed,
+            );
+            await open("/index.krs");
+            await compileNow();
+
+            expect(result.current.state.currentFilePath).toBe("/index.krs");
+            expect(result.current.state.activeView).toBe(view);
+            expect(result.current.state.viewPath).toEqual(path);
+            expect(result.current.state.highlightedNodeId).toBe(highlight);
+            expect(result.current.state.highlightAttribute).toBe(
+              view === "deploy" ? "data-realized-node-id" : "data-node-id",
+            );
+            expect(location.hash).toBe(hash);
+            expect(pushState).not.toHaveBeenCalled();
+
+            // The move has ended: the visitor's next one is an entry.
+            await act(async () =>
+              result.current.nav.navigateActiveView(view === "system" ? "org" : "system"),
+            );
+            expect(pushState).toHaveBeenCalledTimes(1);
+            pushState.mockRestore();
+            unmount();
+          }
+        },
+      );
+
+      // The file is in and its index is not: the entry already names the
+      // drill, so a Forward now leaves it to come back to.
+      it("writes nothing over the entry while the file's index compiles", async () => {
+        const hash = "#krs-system-A?file=%2Findex.krs";
+        const { result, open, compileNow, pushState } = await backToIndexKrs(hash, false);
+        const replaceState = vi.spyOn(history, "replaceState");
+        // A compile of the file still open does not end the wait.
+        await compileNow();
+        await open("/index.krs");
+        expect(result.current.state.currentFilePath).toBe("/index.krs");
+        expect(location.hash).toBe(hash);
+        await compileNow();
+        expect(result.current.state.viewPath).toEqual(["A"]);
+        expect(replaceState).not.toHaveBeenCalled();
+        expect(pushState).not.toHaveBeenCalled();
+        replaceState.mockRestore();
+        pushState.mockRestore();
+      });
+
+      // A switch of the tab in the commit the drill is dispatched in takes the
+      // path: that commit is still the move's, and the next one is the visitor's.
+      it("ends the move when a later dispatch of its commit takes the drill", async () => {
+        let armed = false;
+        const { result, open, compileNow, pushState } = await backToIndexKrs(
+          "#krs-system-A?file=%2Findex.krs",
+          false,
+          (_state, dispatch) => {
+            if (armed) {
+              armed = false;
+              dispatch({ type: "SET_ACTIVE_VIEW", activeView: "org" });
+            }
+          },
+        );
+        await open("/index.krs");
+        armed = true;
+        await compileNow();
+        expect(result.current.state.activeView).toBe("org");
+        expect(location.hash).toBe("#krs-org-root?file=%2Findex.krs");
+        expect(pushState).not.toHaveBeenCalled();
+
+        await act(async () => {
+          result.current.dispatch({ type: "SELECT_FILE", path: "/c.krs", content: KRS });
+        });
+        expect(pushState).toHaveBeenCalledTimes(1);
+        pushState.mockRestore();
+      });
+
+      // `SELECT_FILE` leaves the same `[]` each time, so the drill's commit
+      // cannot be told by the path alone: the file switch ends the move, and
+      // is the visitor's entry.
+      it("pushes a file the visitor opens in the commit the drill lands in", async () => {
+        let armed = false;
+        const { result, open, compileNow, pushState } = await backToIndexKrs(
+          "#krs-system-A?file=%2Findex.krs",
+          false,
+          (_state, dispatch) => {
+            if (armed) {
+              armed = false;
+              dispatch({ type: "SELECT_FILE", path: "/c.krs", content: KRS });
+            }
+          },
+        );
+        await open("/index.krs");
+        armed = true;
+        await compileNow();
+        expect(result.current.state.currentFilePath).toBe("/c.krs");
+        expect(pushState.mock.calls.map((call) => call[2])).toEqual([
+          "#krs-system-root?file=%2Fc.krs",
+        ]);
+
+        await act(async () => result.current.nav.navigateActiveView("org"));
+        expect(pushState).toHaveBeenCalledTimes(2);
+        pushState.mockRestore();
+      });
+
+      // Clicking the file they came from, once the entry's file is in, is
+      // the visitor's own move: the entry's drill does not wait for it.
+      it("ends the move when the visitor goes back to the file they left", async () => {
+        const { result, open, compileNow, pushState } = await backToIndexKrs(
+          "#krs-system-A?file=%2Findex.krs",
+          false,
+        );
+        await open("/index.krs");
+        await act(async () => {
+          result.current.dispatch({ type: "SELECT_FILE", path: "/other.krs", content: OTHER });
+        });
+        await compileNow();
+        expect(result.current.state.viewPath).toEqual([]);
+        expect(pushState.mock.calls.map((call) => call[2])).toEqual([
+          "#krs-system-root?file=%2Fother.krs",
+        ]);
+        await act(async () => {
+          result.current.dispatch({ type: "SET_ACTIVE_VIEW", activeView: "org" });
+        });
+        expect(pushState).toHaveBeenCalledTimes(2);
+      });
+
+      it("stays on the open file when the entry's file does not open", async () => {
+        const { result, open, pushState } = await backToIndexKrs(
+          "#krs-system-A?file=%2Findex.krs",
+          true,
+        );
+        await open("/index.krs", "failed");
+
+        expect(result.current.state.currentFilePath).toBe("/other.krs");
+        expect(result.current.state.viewPath).toEqual([]);
+        expect(location.hash).toBe("#krs-system-root?file=%2Fother.krs");
+        expect(pushState).not.toHaveBeenCalled();
+        pushState.mockRestore();
+      });
+
+      it("does not apply the entry to a file the visitor opens before it lands", async () => {
+        const { result, open, compileNow, pushState } = await backToIndexKrs(
+          "#krs-system-A?file=%2Findex.krs",
+          true,
+        );
+        await act(async () => {
+          result.current.dispatch({ type: "SELECT_FILE", path: "/c.krs", content: KRS });
+        });
+        await open("/index.krs", "superseded");
+        await compileNow();
+
+        expect(result.current.state.currentFilePath).toBe("/c.krs");
+        expect(result.current.state.viewPath).toEqual([]);
+        expect(pushState.mock.calls.map((call) => call[2])).toEqual([
+          "#krs-system-root?file=%2Fc.krs",
+        ]);
+        pushState.mockRestore();
+      });
     });
 
     // The named file opened as an empty buffer, so the hash's tab waits for

@@ -434,7 +434,7 @@ deploy Production {
       ])(
         "reports a source-local collision once when a %s import merges into an open block",
         async (_name, importLine) => {
-          // Both merge paths fold through `mergeDeployNodes`. Before #2713 the
+          // Both merge paths fold through `DeployOrgMerge.mergeDeployUnits`. Before #2713 the
           // parser said nothing here, so the merge's report was the only one;
           // adding the per-file check would have made every such collision
           // report twice had the merge not stopped repeating it.
@@ -4262,6 +4262,111 @@ facet pii {
         "extra.krs": `system S {\n  client Api {}\n}\n`,
       });
       expect(codes).toEqual(["duplicate-node-in-system"]);
+    });
+  });
+
+  // The rest of #3847: a `deploy` or `organization` that landed through an
+  // import is the imported file's cached resolution too, so a reopen writes into
+  // a copy of this file's own and leaves the other importers' view alone.
+  describe("reopening an imported deploy or organization writes into this file's own copy (#3847)", () => {
+    const project = async (files: Record<string, string>) => {
+      for (const [name, source] of Object.entries(files)) await fs.writeFile(`/p/${name}`, source);
+      const result = await resolver.resolve("/p/index.krs");
+      const deploy = result.krsFile.deploys.find((d) => d.id === "D");
+      const org = result.krsFile.organizations.find((o) => o.id === "O");
+      return {
+        deploy: deploy && { label: deploy.label, units: deploy.nodes.map((n) => n.id) },
+        org: org && {
+          label: org.label,
+          description: org.properties.description,
+          teams: org.teams.map((t) => t.id),
+        },
+        deploys: result.krsFile.deploys.length,
+        organizations: result.krsFile.organizations.length,
+        codes: result.diagnostics.map((d) => d.code),
+        krsFile: result.krsFile,
+      };
+    };
+    const unrelated = `system Unrelated {\n  service U {}\n}\n`;
+    const shared = `deploy D {\n  oci Base { runtime "k" }\n}\norganization O {\n  team Base {}\n}\n`;
+    const extra =
+      `deploy D {\n  label "extra"\n  oci Extra { runtime "k" }\n}\n` +
+      `organization O {\n  label "extra"\n  description "from extra"\n  team Extra {}\n}\n`;
+
+    it.each([
+      ["a whole-file reopen", `import "./extra.krs"\n`],
+      ["a named import of a unit", `import { Extra } from "./extra.krs"\n`],
+    ])("%s does not reach the imported file's other importers", async (_name, reopen) => {
+      const result = await project({
+        "index.krs": `import { Unrelated } from "./a.krs"\nimport "./shared.krs"\n`,
+        "a.krs": `import "./shared.krs"\n${reopen}${unrelated}`,
+        "shared.krs": shared,
+        "extra.krs": extra,
+      });
+      expect({ deploy: result.deploy, org: result.org }).toEqual({
+        deploy: { label: undefined, units: ["Base"] },
+        org: { label: undefined, description: undefined, teams: ["Base"] },
+      });
+      expect(result.codes).toEqual([]);
+    });
+
+    // a.krs and b.krs each reopen shared.krs's blocks; their copies meet in the
+    // entry as one block with both additions, and no duplicate is reported.
+    it.each([
+      ["a first", `import "./a.krs"\nimport "./b.krs"\n`],
+      ["b first", `import "./b.krs"\nimport "./a.krs"\n`],
+    ])("two files' copies meet as one block, %s", async (_order, index) => {
+      const result = await project({
+        "index.krs": index,
+        "a.krs": `import "./shared.krs"\ndeploy D {\n  oci A { runtime "k" }\n}\norganization O {\n  team A {}\n}\n`,
+        "b.krs": `import "./shared.krs"\ndeploy D {\n  oci B { runtime "k" }\n}\norganization O {\n  team B {}\n}\n`,
+        "shared.krs": shared,
+      });
+      expect(result.deploy?.units.sort()).toEqual(["A", "B", "Base"]);
+      expect(result.org?.teams.sort()).toEqual(["A", "B", "Base"]);
+      expect([result.deploys, result.organizations]).toEqual([1, 1]);
+      expect(result.codes).toEqual([]);
+    });
+
+    it("two different declarations of one unit or team are still a duplicate", async () => {
+      const { codes } = await project({
+        "index.krs": `import "./shared.krs"\nimport "./other.krs"\n`,
+        "shared.krs": shared,
+        "other.krs": shared,
+      });
+      expect(codes.sort()).toEqual(["duplicate-node-in-deploy", "duplicate-team-in-organization"]);
+    });
+
+    // a.krs reopens shared.krs's D and O through extra.krs, so it holds copies of
+    // them. When shared.krs arrives again in the entry, a copy already holds all
+    // of it, so the entry keeps a.krs's block as it is instead of making another
+    // copy. Another copy would draw the same, so the test compares the objects
+    // (#3847, `isCopyOf`).
+    it.each([
+      ["directly", `import "./a.krs"\nimport "./shared.krs"\n`],
+      ["through another file", `import "./a.krs"\nimport "./b.krs"\n`],
+    ])("the source of a copy arriving again %s adds nothing", async (_how, index) => {
+      const labelled =
+        `deploy D {\n  label "shared"\n  oci Base { runtime "k" }\n}\n` +
+        `organization O {\n  label "shared"\n  description "from shared"\n  team Base {}\n}\n`;
+      const result = await project({
+        "index.krs": index,
+        "a.krs": `import "./shared.krs"\nimport "./extra.krs"\n`,
+        "b.krs": `import "./shared.krs"\n`,
+        "shared.krs": labelled,
+        "extra.krs": `deploy D {\n  oci A { runtime "k" }\n}\norganization O {\n  team A {}\n}\n`,
+      });
+      expect(result.deploy).toEqual({ label: "shared", units: ["Base", "A"] });
+      expect(result.org).toEqual({
+        label: "shared",
+        description: "from shared",
+        teams: ["Base", "A"],
+      });
+      expect([result.deploys, result.organizations]).toEqual([1, 1]);
+      expect(result.codes).toEqual([]);
+      const a = resolver["resolvedCache"].get("/p/a.krs");
+      expect(result.krsFile.deploys[0]).toBe(a?.deploys[0]);
+      expect(result.krsFile.organizations[0]).toBe(a?.organizations[0]);
     });
   });
 

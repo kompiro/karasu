@@ -134,6 +134,10 @@
    diagram is fitted to the width only (#3883). */
 .preview-zoom-clip {
   position: relative;
+  /* A press on the diagram starts a pan, so it must not also select a card's
+     label (#4060). The panels and the focus canvas sit beside this frame, not
+     in it, and keep their text selectable. */
+  user-select: none;
   flex-shrink: 0;
   width: 100%;
   height: 100%;
