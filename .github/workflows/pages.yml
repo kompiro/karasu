@@ -24,7 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      # The URL comes from whichever deploy attempt succeeded (#4154).
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -49,6 +50,21 @@ jobs:
         with:
           path: packages/docs-site/dist
 
+      # deploy-pages sometimes starts before the artifact uploaded in the
+      # previous step is listed, and fails with "No artifacts named
+      # github-pages were found" (#4154). A rerun with no change succeeds, so
+      # a failed first attempt waits and deploys once more. The run stays red
+      # only when the second attempt fails too.
       - name: Deploy to GitHub Pages
-        id: deployment
+        id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v5.0.1
+
+      - name: Wait before retrying the deploy
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+
+      - name: Deploy to GitHub Pages (retry)
+        id: deploy_retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5.0.1
