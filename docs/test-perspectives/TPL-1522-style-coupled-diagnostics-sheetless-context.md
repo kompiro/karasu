@@ -35,11 +35,12 @@ scope:
 stylesheet を入力に取る diagnostic は、この文脈差で挙動が **2 方向**に割れる:
 
 1. **style 依存型** — stylesheet がなければ発火しようがない
-   （`style-conflict`, `legend-ref-unresolved`）。LSP では単に出ない
+   （`style-conflict`）。LSP では単に出ない
 2. **style 抑制型** — stylesheet は「出さない」判断にだけ使われる。LSP では
-   **抑制なしで発火**し、app より診断が増える。実例は言語 v1.x の
-   `annotation-possible-typo`（セレクタ定義による抑制）だったが、言語 v2.0 で
-   抑制条件の無い parser error になり（#2677）、現在この型の診断は無い
+   **抑制なしで発火**し、app より診断が増える。最初の実例は言語 v1.x の
+   `annotation-possible-typo`（セレクタ定義による抑制）で、言語 v2.0 で
+   抑制条件の無い parser error になった（#2677）。今は `legend-ref-unresolved` がこの型で、
+   シートなしでは発火し、対象を選ぶ style rule があるシートでは消える
 
 どちらの割れ方も設計上は許容しうるが、**どちらに割れるかを実装時に明示的に
 決め、コード（当該 surface のコメント）に記録する**こと。決めずに出荷すると、
@@ -69,6 +70,7 @@ surface 間の診断差分が「意図された制約」なのか「バグ」な
 | `owns-target-ambiguous` | 判定しない | 検査側（`validateOwnsReferences`, #2548 — 存在と同じ宣言ノード空間で判定するため同じガードに乗る） |
 | `contains-target-ambiguous` | 判定しない | 検査側（`validateContainsReferences`, #2548） |
 | `realizes-target-ambiguous` | 判定しない | 検査側（`validateRealizesReferences`, #2549） |
+| `unresolved-realizes` / `unresolved-handles` / `unassigned-resource` / `delivers-target-not-client` / `facet-not-declared` / `legend-ref-unresolved` | 判定しない（import を持たない文書では出す） | 検査側（`targetsMayBeImported` による早期 return, #3726） |
 | `duplicate-owner-assignment` | 判定しない（merged rebuild が正） | 検査側ではなく resolver — ownerIndex が path キー化で merged rebuild になり（#2548）、per-file の verdict は `MERGED_SPACE_REFERENCE_CODES` で strip される |
 
 `invalid-owns` の行だけ「置き場所」の性質が違う。import ガードを足したのではなく、
