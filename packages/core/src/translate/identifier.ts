@@ -1,4 +1,4 @@
-import { Lexer, codePointAt, isIdentPart, isIdentStart } from "../lexer/lexer.js";
+import { Lexer, codePointAt, isBareWord, isIdentPart, isIdentStart } from "../lexer/lexer.js";
 import { TokenType } from "../types/tokens.js";
 import { needsQuotes, quotedIdLiteral } from "../formatter/quote-id.js";
 
@@ -66,11 +66,19 @@ export function canonicalId(raw: unknown): string | undefined {
 /**
  * Whether `name` can be emitted as an id as it is: the lexer reads it back as
  * one plain identifier, not a keyword. Names the user gives explicitly
- * (`--service`, `--database`) are checked with this instead of being
- * rewritten.
+ * (`--service`, `--database`, `--system`) are checked with this instead of
+ * being rewritten.
  */
 export function isKrsId(name: string): boolean {
   return !needsQuotes(name);
+}
+
+/**
+ * Whether `name` has the shape of an id but is a keyword (`service`, `store`),
+ * so a refusal can say which of the two is wrong.
+ */
+export function isKrsKeyword(name: string): boolean {
+  return isBareWord(name) && !isKrsId(name);
 }
 
 /**

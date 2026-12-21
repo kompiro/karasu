@@ -4,30 +4,38 @@ import { K8sTranslator } from "./k8s.js";
 import { OpenApiTranslator } from "./openapi.js";
 import { WranglerTranslator } from "./wrangler.js";
 import type { Translator, TranslatorContext } from "./translator.js";
-import { isKrsId } from "./identifier.js";
+import { isKrsId, isKrsKeyword } from "./identifier.js";
 
 /** Input formats accepted by {@link translateInfraConfig}. */
 export type TranslateFormat = "compose" | "k8s" | "openapi" | "db" | "wrangler";
 
-/** A valid `.krs` identifier — used to validate the `system` wrapper name. */
+/**
+ * An ASCII `.krs` identifier. It admits keywords and refuses ids the lexer
+ * reads outside ASCII (`注文`).
+ *
+ * @deprecated Check a system name with `isKrsId`, as {@link wrapInSystem}
+ * does (#3790).
+ */
 export const SYSTEM_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /**
  * Wrap translator output in a `system <Name> { ... }` block, indenting the
  * body by two spaces. Blank lines are preserved as blank (no trailing spaces).
  *
- * Throws if `name` is not a valid `.krs` identifier — emitting an unquoted
- * name with whitespace or punctuation would produce a syntactically invalid
- * `.krs` file. Programmatic callers must pass a validated name.
+ * Throws if `name` is not an id the lexer reads back (`isKrsId`) — emitting
+ * an unquoted name with whitespace or punctuation, or a keyword, would produce
+ * a syntactically invalid `.krs` file. Letters outside ASCII are accepted
+ * (`注文`), as for `--service` / `--database` (#3790).
  */
 export function wrapInSystem(body: string, name: string): string {
-  if (!SYSTEM_NAME_PATTERN.test(name)) {
+  if (isKrsKeyword(name)) {
+    throw new Error(`system name "${name}" is a keyword; choose another name`);
+  }
+  if (!isKrsId(name)) {
     throw new Error(
-      `system name "${name}" is not a valid identifier (expected [A-Za-z_][A-Za-z0-9_]*)`,
+      `system name "${name}" is not a valid identifier (letters, digits and _, not starting with a digit)`,
     );
   }
-  // The pattern admits a keyword (`service`), which does not parse as a name.
-  if (!isKrsId(name)) throw new Error(`system name "${name}" is a keyword; choose another name`);
   const trimmed = body.replace(/\n+$/, "");
   if (trimmed.length === 0) {
     return `system ${name} {\n}\n`;

@@ -600,6 +600,22 @@ paths:
     expect(stderr).toContain('realizes target "Foo }" for "api" is not a node id; emitted "Foo"');
   });
 
+  it("a non-ASCII --system name passes check", async () => {
+    const { krs, errors } = await translateThenCheck(
+      "api.yaml",
+      `openapi: 3.0.0
+info: { title: "Orders", version: "1" }
+paths:
+  /orders:
+    get: {}
+`,
+      { from: "openapi", system: "注文" },
+    );
+    expect(errors).toEqual([]);
+    expect(process.exitCode).toBeUndefined();
+    expect(krs).toContain("system 注文 {");
+  });
+
   it("ids that were valid before are unchanged", async () => {
     const { krs, errors } = await translateThenCheck(
       "api.yaml",

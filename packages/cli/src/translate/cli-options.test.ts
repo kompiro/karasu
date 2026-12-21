@@ -112,6 +112,15 @@ describe("resolveTranslateCliOptions", () => {
       expect(result).toMatchObject({ ok: true, options: { system: "Orders" }, warnings: [] });
     });
 
+    // Any id the lexer reads, as for --service / --database (#3790).
+    it.each(["openapi", "db", "wrangler"])(
+      "accepts a non-ASCII --system id with --from %s",
+      (from) => {
+        const result = resolveTranslateCliOptions(raw({ from, system: "注文" }));
+        expect(result).toMatchObject({ ok: true, options: { system: "注文" }, warnings: [] });
+      },
+    );
+
     it("passes through --map / --output / --service / --database verbatim", () => {
       const result = resolveTranslateCliOptions(
         raw({
@@ -292,7 +301,7 @@ describe("resolveTranslateCliOptions", () => {
       const result = resolveTranslateCliOptions(raw({ from: "openapi", system: "not valid" }));
       expect(result).toEqual({
         ok: false,
-        message: `Error: --system value "not valid" is not a valid identifier (expected [A-Za-z_][A-Za-z0-9_]*)\n`,
+        message: `Error: --system value "not valid" is not a valid identifier (letters, digits and _, not starting with a digit)\n`,
         warnings: [],
       });
     });
@@ -301,7 +310,7 @@ describe("resolveTranslateCliOptions", () => {
       const result = resolveTranslateCliOptions(raw({ from: "openapi", system: "1System" }));
       expect(result).toEqual({
         ok: false,
-        message: `Error: --system value "1System" is not a valid identifier (expected [A-Za-z_][A-Za-z0-9_]*)\n`,
+        message: `Error: --system value "1System" is not a valid identifier (letters, digits and _, not starting with a digit)\n`,
         warnings: [],
       });
     });
@@ -314,7 +323,7 @@ describe("resolveTranslateCliOptions", () => {
       );
       expect(result).toEqual({
         ok: false,
-        message: `Error: --system value "bad name" is not a valid identifier (expected [A-Za-z_][A-Za-z0-9_]*)\n`,
+        message: `Error: --system value "bad name" is not a valid identifier (letters, digits and _, not starting with a digit)\n`,
         warnings: [
           `Warning: --emit-bindings / --emit-crud-decoration are only supported with --from openapi or --from db; ignoring.\n`,
         ],
