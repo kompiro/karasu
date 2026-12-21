@@ -1,7 +1,7 @@
 import { quoteString, emitDescription } from "../formatter/quote-string.js";
 import { parse as parseYaml } from "yaml";
 import type { Translator, TranslatorContext } from "./translator.js";
-import { toPascalCase } from "./identifier.js";
+import { canonicalId, finishId, pascalWords, reserveIds } from "./identifier.js";
 
 // ─── OpenAPI types (minimal subset) ──────────────────────────────────────────
 
@@ -46,19 +46,18 @@ function deriveUsecaseId(method: string, path: string): string {
   const pathPart = path
     .split("/")
     .filter(Boolean)
-    .map((seg) => toPascalCase(seg.replace(/[{}]/g, "")))
+    .map((seg) => pascalWords(seg))
     .join("");
-  return `${methodPart}${pathPart}`;
+  // `method` is one of HTTP_METHODS, so the id starts with a letter.
+  return finishId(`${methodPart}${pathPart}`) ?? methodPart;
 }
 
-/** Derive a service name from info.title. */
-function deriveServiceName(title: string): string {
-  return toPascalCase(title);
-}
-
-/** Derive a service name from the input name when info.title is absent. */
-function deriveServiceNameFromInputName(inputName: string | undefined): string {
-  return toPascalCase(inputName ?? "Service");
+/**
+ * Derive the service name from info.title, else from the input name. A name
+ * with nothing usable in it (`title: "}}"`) falls through to the next one.
+ */
+function deriveServiceName(title: string | undefined, inputName: string | undefined): string {
+  return canonicalId(title) ?? canonicalId(inputName) ?? "Service";
 }
 
 /**
@@ -98,10 +97,27 @@ function collectOperations(paths: Record<string, OpenApiPathItem>): CollectedOpe
   return collected;
 }
 
-function emitOperationUsecase(op: CollectedOperation): string {
-  const usecaseId = op.operation.operationId
-    ? toPascalCase(op.operation.operationId)
-    : deriveUsecaseId(op.method, op.path);
+/**
+ * Ids of the usecases emitted into one domain, all reserved together. Two
+ * operations or resources whose names canonicalize to the same id (`getX` and
+ * `get_x`, `/order-items` and `/order_items`) are different usecases, so the
+ * later one gets a numeric suffix and a warning: a sibling declared twice is
+ * rejected by the parser (KRS016).
+ */
+function reserveUsecaseIds(
+  candidates: readonly string[],
+  onWarning: ((message: string) => void) | undefined,
+): string[] {
+  return reserveIds(candidates, new Set(), (from, to) =>
+    onWarning?.(`Two usecases map to the id "${from}"; renamed one to "${to}".`),
+  );
+}
+
+function operationIdCandidate(op: CollectedOperation): string {
+  return canonicalId(op.operation.operationId) ?? deriveUsecaseId(op.method, op.path);
+}
+
+function emitOperationUsecase(op: CollectedOperation, usecaseId: string): string {
   const label = `${op.method.toUpperCase()} ${op.path}`;
   return `  usecase ${usecaseId} { label ${quoteString(label)} }`;
 }
@@ -109,6 +125,8 @@ function emitOperationUsecase(op: CollectedOperation): string {
 interface ResourceGroup {
   /** First-seen casing of the resource segment, used for the label. */
   displayName: string;
+  /** The resource part of the group's ids (`OrderItems`), from displayName. */
+  words: string;
   ops: CollectedOperation[];
 }
 
@@ -163,11 +181,15 @@ function buildOperationsLine(ops: CollectedOperation[], decorated: boolean): str
 function emitResourceUsecases(
   operations: CollectedOperation[],
   options: { emitBindings: boolean; emitCrudDecoration: boolean },
+  onWarning: ((message: string) => void) | undefined,
 ): string[] {
-  // Map key is lowercased so that paths differing only in case (`/Orders` vs
-  // `/orders`) collapse into one group — toPascalCase would otherwise produce
-  // duplicate `ManageOrders` ids in the same service block.
-  const groups = new Map<string, ResourceGroup>();
+  // Paths differing only in case (`/Orders` vs `/orders`) are one resource and
+  // share one group, keyed lowercased (ADR-643). Different names whose ids
+  // come out alike (`/order-items` vs `/order_items`, `/x}` vs `/x`) stay
+  // separate resources: the later one's usecase gets a numeric suffix and a
+  // warning, as operations do (#3790).
+  const groups: ResourceGroup[] = [];
+  const byName = new Map<string, ResourceGroup>();
   const ungrouped: CollectedOperation[] = [];
 
   for (const op of operations) {
@@ -176,18 +198,23 @@ function emitResourceUsecases(
       ungrouped.push(op);
       continue;
     }
-    const key = resource.toLowerCase();
-    const existing = groups.get(key);
-    if (existing) {
-      existing.ops.push(op);
-    } else {
-      groups.set(key, { displayName: resource, ops: [op] });
+    const nameKey = resource.toLowerCase();
+    let group = byName.get(nameKey);
+    if (group === undefined) {
+      group = { displayName: resource, words: pascalWords(resource), ops: [] };
+      groups.push(group);
+      byName.set(nameKey, group);
     }
+    group.ops.push(op);
   }
 
+  const usecaseIds = reserveUsecaseIds(
+    [...groups.map((g) => `Manage${g.words}`), ...ungrouped.map(operationIdCandidate)],
+    onWarning,
+  );
   const lines: string[] = [];
-  for (const { displayName, ops } of groups.values()) {
-    const id = `Manage${toPascalCase(displayName)}`;
+  for (const [i, { displayName, ops }] of groups.entries()) {
+    const id = usecaseIds[i];
     const labelText = `manage ${formatResourceLabel(displayName)}`;
     lines.push(`  usecase ${id} {`);
     lines.push(`    label ${quoteString(labelText)}`);
@@ -204,7 +231,9 @@ function emitResourceUsecases(
     ].join("\n");
     lines.push(...emitDescription(descriptionBody, "    ").split("\n"));
     if (options.emitBindings) {
-      const resourceId = `${toPascalCase(displayName)}Resource`;
+      // `ManageX2` (a suffixed id) gives `X2Resource`. The words can start
+      // with a digit (`/2fa` → `Manage2fa`), so the id is finished again.
+      const resourceId = finishId(`${id.slice("Manage".length)}Resource`) ?? "Resource";
       const opsLine = buildOperationsLine(ops, options.emitCrudDecoration);
       lines.push(`    resource ${resourceId} {`);
       lines.push(`      operations ${opsLine}`);
@@ -212,8 +241,8 @@ function emitResourceUsecases(
     }
     lines.push(`  }`);
   }
-  for (const op of ungrouped) {
-    lines.push(emitOperationUsecase(op));
+  for (const [i, op] of ungrouped.entries()) {
+    lines.push(emitOperationUsecase(op, usecaseIds[groups.length + i]));
   }
   return lines;
 }
@@ -234,11 +263,8 @@ export class OpenApiTranslator implements Translator {
       throw new Error(`Failed to parse OpenAPI file: ${reason}`, { cause: err });
     }
 
-    const serviceName =
-      context.service ??
-      (doc.info?.title
-        ? deriveServiceName(doc.info.title)
-        : deriveServiceNameFromInputName(context.inputName));
+    // An explicit `service` is checked by translateInfraConfig, not rewritten.
+    const serviceName = context.service ?? deriveServiceName(doc.info?.title, context.inputName);
 
     const paths = doc.paths ?? {};
     const operations = collectOperations(paths);
@@ -248,8 +274,10 @@ export class OpenApiTranslator implements Translator {
     const emitBindings = emitCrudDecoration || (context.emitBindings ?? false);
     const bodyLines =
       granularity === "operation"
-        ? operations.map(emitOperationUsecase)
-        : emitResourceUsecases(operations, { emitBindings, emitCrudDecoration });
+        ? reserveUsecaseIds(operations.map(operationIdCandidate), context.onWarning).map((id, i) =>
+            emitOperationUsecase(operations[i], id),
+          )
+        : emitResourceUsecases(operations, { emitBindings, emitCrudDecoration }, context.onWarning);
 
     // A usecase directly under a service is rejected (`node-not-in-context`,
     // an error from `.krs language v2.0`, #2924), so the operations go in one
