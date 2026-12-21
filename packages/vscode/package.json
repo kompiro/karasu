@@ -38,7 +38,8 @@
     "publish": "pnpm run build && vsce publish --no-dependencies",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts"
+    "test:pack": "vitest run --config vitest.pack.config.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts && tsc --noEmit -p pack"
   },
   "dependencies": {
     "@karasu-tools/core": "workspace:*",

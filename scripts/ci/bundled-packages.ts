@@ -1,0 +1,274 @@
+/**
+ * The third-party packages inside a bundle, and the packages a notices file
+ * names (#4014, TPL-3137). The pack tests of the `.vsix`
+ * (`packages/vscode/pack/vsix-notices.test.ts`) and of the CLI tarball
+ * (`packages/cli/pack/serve-from-tarball.test.ts`) compare the two for every
+ * bundle they ship, so the set they check is read from the bundles themselves
+ * rather than kept by hand: a dependency that enters a bundle later is checked
+ * without anyone adding its name.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { bundledWorkspaceDirs } from "./generate-third-party-notices.ts";
+
+/** A package as `## <name>@<version>` names it in `THIRD_PARTY_NOTICES.md`. */
+export interface PackageId {
+  name: string;
+  version: string;
+}
+
+export function formatPackage({ name, version }: PackageId): string {
+  return `${name}@${version}`;
+}
+
+/**
+ * The directory of the package `modulePath` belongs to: the path up to the
+ * last `node_modules/<name>` (or `node_modules/@scope/name`), or `null` for a
+ * module outside `node_modules` (the workspace's own sources). A leading NUL
+ * and a `?query`, which bundlers put on virtual module ids, are dropped.
+ */
+export function packageDirOf(modulePath: string): string | null {
+  const path = modulePath.replace(/^\0/, "").replace(/\?.*$/, "").replaceAll("\\", "/");
+  const match = /^((?:.*\/)?node_modules\/(?:@[^/]+\/)?[^/@.][^/]*)(?:\/|$)/.exec(path);
+  if (match === null) {
+    return null;
+  }
+  // `/node_modules/.pnpm/<id>/node_modules/<name>` matches at the inner
+  // `node_modules`, since the pattern is greedy and `.pnpm` starts with a dot.
+  return match[1] ?? null;
+}
+
+/**
+ * The module paths in an unminified esbuild bundle. esbuild opens each
+ * module's code with a `// <path>` comment, relative to the directory the
+ * build ran in. A minified bundle has none, so the caller must check that the
+ * entry's own comment is among them before trusting the set.
+ */
+export function esbuildModulePaths(code: string): string[] {
+  return [...code.matchAll(/^\/\/ (\S+\.[cm]?[jt]sx?)$/gm)].map((match) => match[1] as string);
+}
+
+/** Read `name` and `version` from the package at `dir`; throws when it has neither. */
+function readPackageId(dir: string): PackageId {
+  const manifestPath = join(dir, "package.json");
+  if (!existsSync(manifestPath)) {
+    throw new Error(`${dir} looks like a package directory, but has no package.json.`);
+  }
+  const { name, version } = JSON.parse(readFileSync(manifestPath, "utf8")) as Partial<PackageId>;
+  if (typeof name !== "string" || typeof version !== "string") {
+    throw new Error(`${manifestPath} has no name or no version.`);
+  }
+  return { name, version };
+}
+
+/**
+ * The third-party packages the given module paths belong to, keyed by
+ * `name@version`. Relative paths resolve against `baseDir`. Workspace
+ * packages are linked into `node_modules` under `@karasu-tools/`; they ship
+ * under the repo's own LICENSE, so they are left out like the generator does.
+ */
+export function packagesOfModules(modulePaths: readonly string[], baseDir: string): PackageId[] {
+  const byId = new Map<string, PackageId>();
+  for (const modulePath of modulePaths) {
+    const dir = packageDirOf(modulePath);
+    if (dir === null) {
+      continue;
+    }
+    const pkg = readPackageId(resolve(baseDir, dir));
+    if (pkg.name.startsWith("@karasu-tools/")) {
+      continue;
+    }
+    byId.set(formatPackage(pkg), pkg);
+  }
+  return [...byId.values()].sort((a, b) => formatPackage(a).localeCompare(formatPackage(b)));
+}
+
+const NOTICES_TITLE = "# Third-Party Notices";
+
+/**
+ * The packages a generated `THIRD_PARTY_NOTICES.md` lists, from its
+ * `## <name>@<version>` headings. Headings inside a fenced license text
+ * (`## Purpose` in the Blue Oak licence) are skipped. Throws when the file
+ * does not open with the generator's title, so a renamed or hand-written file
+ * fails here instead of reading as "lists nothing".
+ */
+export function noticedPackages(markdown: string): PackageId[] {
+  if (!markdown.startsWith(`${NOTICES_TITLE}\n`)) {
+    throw new Error(`The notices do not start with "${NOTICES_TITLE}".`);
+  }
+  const packages: PackageId[] = [];
+  let inFence = false;
+  for (const line of markdown.split("\n")) {
+    if (line.startsWith("```")) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) {
+      continue;
+    }
+    const match = /^## ((?:@[^/\s]+\/)?[^@\s]+)@(\S+)$/.exec(line);
+    if (match !== null) {
+      packages.push({ name: match[1] as string, version: match[2] as string });
+    }
+  }
+  return packages;
+}
+
+/** A script chunk of a Vite build, with the modules that put code into it. */
+export interface BuiltChunk {
+  fileName: string;
+  code: string;
+  /**
+   * Ids of the modules whose code the chunk carries (tree-shaken ones left
+   * out); of the stylesheets it imports, whose code Vite moves into a CSS
+   * asset and reports here with no rendered length; and the `package.json` of
+   * each package those stylesheets `@import` (`cssImportedPackages`).
+   */
+  modules: string[];
+}
+
+const STYLESHEET = /\.(?:css|scss|sass|less|styl)(?:\?|$)/;
+
+/**
+ * The `package.json` of every package the stylesheet at `cssPath` reaches by
+ * a bare `@import`, `@plugin` or `@reference` (`@import "tailwindcss"`),
+ * following its relative imports. The CSS processor inlines that code into
+ * the CSS asset without making it a module, so the chunk does not list it.
+ * Remote URLs are skipped. Throws when an import resolves to nothing.
+ */
+export function cssImportedPackages(cssPath: string, seen = new Set<string>()): string[] {
+  if (seen.has(cssPath)) {
+    return [];
+  }
+  seen.add(cssPath);
+  const css = readFileSync(cssPath, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const found: string[] = [];
+  for (const match of css.matchAll(
+    /@(?:import|plugin|reference)\s+(?:url\(\s*)?["']([^"']+)["']/g,
+  )) {
+    const spec = match[1] as string;
+    if (/^[a-z]+:/i.test(spec)) {
+      continue;
+    }
+    if (spec.startsWith(".") || spec.startsWith("/")) {
+      const target = resolve(dirname(cssPath), spec);
+      if (!existsSync(target)) {
+        throw new Error(`${cssPath} imports ${spec}, which does not exist.`);
+      }
+      found.push(...cssImportedPackages(target, seen));
+      continue;
+    }
+    const name = /^(?:@[^/]+\/)?[^/]+/.exec(spec)?.[0] as string;
+    found.push(findPackageManifest(dirname(cssPath), name, cssPath));
+  }
+  return found;
+}
+
+/** `node_modules/<name>/package.json` in `fromDir` or the nearest directory above it that has one. */
+function findPackageManifest(fromDir: string, name: string, importer: string): string {
+  for (let dir = fromDir; ; dir = dirname(dir)) {
+    const manifest = join(dir, "node_modules", name, "package.json");
+    if (existsSync(manifest)) {
+      return manifest;
+    }
+    if (dirname(dir) === dir) {
+      throw new Error(`${importer} imports ${name}, which no node_modules above it holds.`);
+    }
+  }
+}
+
+/** The parts of Vite's API and of its output that `viteChunksInMemory` reads. */
+interface Vite {
+  build(config: Record<string, unknown>): Promise<unknown>;
+}
+interface ViteOutputFile {
+  type: "chunk" | "asset";
+  fileName: string;
+  code?: string;
+  modules?: Record<string, { renderedLength: number }>;
+}
+
+/**
+ * Run the Vite build `configFile` of the package at `packageRoot` again
+ * without writing it, and return its script chunks. Vite is resolved from that
+ * package. The caller compares each chunk with the shipped file before
+ * trusting its modules. Throws when the build has no chunk.
+ */
+export async function viteChunksInMemory(
+  packageRoot: string,
+  configFile: string,
+): Promise<BuiltChunk[]> {
+  const vitePath = createRequire(join(packageRoot, "package.json")).resolve("vite");
+  const vite = (await import(pathToFileURL(vitePath).href)) as Vite;
+  // Vitest sets NODE_ENV to `test`, and Vite would build React's development
+  // code from it; the package scripts run the build with it unset.
+  const nodeEnv = process.env.NODE_ENV;
+  delete process.env.NODE_ENV;
+  let result: unknown;
+  try {
+    result = await vite.build({
+      root: packageRoot,
+      configFile: join(packageRoot, configFile),
+      logLevel: "silent",
+      build: { write: false },
+    });
+  } finally {
+    if (nodeEnv !== undefined) process.env.NODE_ENV = nodeEnv;
+  }
+  const outputs = (Array.isArray(result) ? result : [result]) as { output?: ViteOutputFile[] }[];
+  const chunks = outputs
+    .flatMap((output) => output.output ?? [])
+    .filter((file) => file.type === "chunk")
+    .map((file) => {
+      if (file.code === undefined || file.modules === undefined) {
+        throw new Error(`Vite's chunk ${file.fileName} has no code or no modules.`);
+      }
+      const modules = Object.entries(file.modules)
+        .filter(([id, module]) => module.renderedLength > 0 || STYLESHEET.test(id))
+        .map(([id]) => id);
+      // A virtual stylesheet would have no file to read; readFileSync throws on it.
+      const cssPackages = modules
+        .filter((id) => STYLESHEET.test(id))
+        .flatMap((id) => cssImportedPackages(id.replace(/^\0/, "").replace(/\?.*$/, "")));
+      return { fileName: file.fileName, code: file.code, modules: [...modules, ...cssPackages] };
+    });
+  if (chunks.length === 0) {
+    throw new Error(`Building ${configFile} in memory gave no script chunk.`);
+  }
+  return chunks;
+}
+
+type Manifest = Partial<
+  Record<
+    "dependencies" | "devDependencies" | "peerDependencies" | "optionalDependencies",
+    Record<string, string>
+  >
+>;
+
+const readManifest = (dir: string): Manifest =>
+  JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as Manifest;
+
+/**
+ * The workspace root's dependencies that no workspace package bundled into
+ * `packageDir`'s artifact declares: they have no way into its notices. The
+ * private root shares the name `karasu` with the CLI, and a filter by name
+ * once pulled them in (#3137).
+ */
+export function rootOnlyDependencies(packageDir: string, repoRoot: string): string[] {
+  const declared = new Set(
+    bundledWorkspaceDirs(packageDir).flatMap((dir) => {
+      const manifest = readManifest(dir);
+      return Object.keys({
+        ...manifest.dependencies,
+        ...manifest.devDependencies,
+        ...manifest.peerDependencies,
+        ...manifest.optionalDependencies,
+      });
+    }),
+  );
+  return Object.keys(readManifest(repoRoot).dependencies ?? {}).filter(
+    (name) => !declared.has(name),
+  );
+}
