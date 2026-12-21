@@ -102,7 +102,8 @@
   stroke-width: 2.5 !important;
 }
 
-.preview-pane svg [data-diff-state="added"] line {
+.preview-pane svg [data-diff-state="added"] line:not(.krs-edge__hitline),
+.preview-pane svg [data-diff-state="added"] polyline:not(.krs-edge__hitline) {
   stroke: var(--diff-color-added) !important;
 }
 
@@ -116,7 +117,8 @@
   opacity: 0.7;
 }
 
-.preview-pane svg [data-diff-state="removed"] line {
+.preview-pane svg [data-diff-state="removed"] line:not(.krs-edge__hitline),
+.preview-pane svg [data-diff-state="removed"] polyline:not(.krs-edge__hitline) {
   stroke: var(--diff-color-removed) !important;
   stroke-dasharray: 6 4;
 }
@@ -129,7 +131,8 @@
   stroke-width: 2.5 !important;
 }
 
-.preview-pane svg [data-diff-state="changed"] line {
+.preview-pane svg [data-diff-state="changed"] line:not(.krs-edge__hitline),
+.preview-pane svg [data-diff-state="changed"] polyline:not(.krs-edge__hitline) {
   stroke: var(--diff-color-changed) !important;
 }
 

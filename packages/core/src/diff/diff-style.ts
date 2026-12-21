@@ -23,19 +23,22 @@ const DIFF_INLINE_STYLE = `
 [data-diff-state="added"] path,
 [data-diff-state="added"] circle,
 [data-diff-state="added"] polygon { stroke: #22c55e; stroke-width: 2.5; }
-[data-diff-state="added"] line { stroke: #22c55e; }
+[data-diff-state="added"] line:not(.krs-edge__hitline),
+[data-diff-state="added"] polyline:not(.krs-edge__hitline) { stroke: #22c55e; }
 
 [data-diff-state="removed"] rect,
 [data-diff-state="removed"] path,
 [data-diff-state="removed"] circle,
 [data-diff-state="removed"] polygon { stroke: #ef4444; stroke-width: 2; stroke-dasharray: 6 4; opacity: 0.7; }
-[data-diff-state="removed"] line { stroke: #ef4444; stroke-dasharray: 6 4; }
+[data-diff-state="removed"] line:not(.krs-edge__hitline),
+[data-diff-state="removed"] polyline:not(.krs-edge__hitline) { stroke: #ef4444; stroke-dasharray: 6 4; }
 
 [data-diff-state="changed"] rect,
 [data-diff-state="changed"] path,
 [data-diff-state="changed"] circle,
 [data-diff-state="changed"] polygon { stroke: #f59e0b; stroke-width: 2.5; }
-[data-diff-state="changed"] line { stroke: #f59e0b; }
+[data-diff-state="changed"] line:not(.krs-edge__hitline),
+[data-diff-state="changed"] polyline:not(.krs-edge__hitline) { stroke: #f59e0b; }
 
 /* The badge ring is drawn on the chip's pill — a rect since #2420. */
 [data-node-badge] { opacity: 1; }

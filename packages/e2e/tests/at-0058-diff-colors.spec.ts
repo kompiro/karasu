@@ -208,11 +208,22 @@ test.describe("AT-0058 diff colour contract", () => {
       .poll(
         styleOf(
           page,
-          '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="added"] line',
+          '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="added"] line:not(.krs-edge__hitline)',
           "stroke",
         ),
       )
       .toBe(tokens.added);
+    // The edge's 14px hit line stays transparent, or the added line reads as a
+    // wide green bar (#4173).
+    await expect
+      .poll(
+        styleOf(
+          page,
+          '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="added"] line.krs-edge__hitline',
+          "stroke",
+        ),
+      )
+      .toBe("rgba(0, 0, 0, 0)");
 
     // TC-3: label-only change → amber border.
     await expect
@@ -253,7 +264,7 @@ test.describe("AT-0058 diff colour contract", () => {
     await expect.poll(styleOf(page, removedRect, "strokeDasharray")).toMatch(/\d/);
 
     const removedEdge =
-      '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="removed"] line';
+      '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="removed"] line:not(.krs-edge__hitline)';
     await expect.poll(styleOf(page, removedEdge, "stroke")).toBe(tokens.removed);
     await expect.poll(styleOf(page, removedEdge, "strokeDasharray")).toMatch(/\d/);
   });
@@ -418,7 +429,7 @@ test.describe("AT-0058 diff colour contract", () => {
       .poll(
         styleOf(
           page,
-          '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="added"] line',
+          '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="added"] line:not(.krs-edge__hitline)',
           "stroke",
         ),
       )
@@ -430,7 +441,7 @@ test.describe("AT-0058 diff colour contract", () => {
     await expect.poll(styleOf(page, removedUnit, "stroke")).toBe(tokens.removed);
     await expect.poll(styleOf(page, removedUnit, "strokeDasharray")).toMatch(/\d/);
     const removedGhost =
-      '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="removed"] line';
+      '[data-edge-from="Orders"][data-edge-to="Payments"][data-diff-state="removed"] line:not(.krs-edge__hitline)';
     await expect.poll(styleOf(page, removedGhost, "stroke")).toBe(tokens.removed);
     await expect.poll(styleOf(page, removedGhost, "strokeDasharray")).toMatch(/\d/);
   });
