@@ -57,7 +57,7 @@ import {
   type OwnerResolver,
 } from "./layout-measure.js";
 import { nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
-import { edgeDiffKey, edgeKey, edgeKindKey } from "../view/edge-key.js";
+import { edgeDiffKey, edgeKey } from "../view/edge-key.js";
 import { withFolded } from "./collapse-stub.js";
 import { canvasEdgesOf, edgeDiffStateOf, type CardEdge } from "./card-edge.js";
 import {
