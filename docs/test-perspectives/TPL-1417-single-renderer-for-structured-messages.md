@@ -56,7 +56,7 @@ consumer ごとに表示が割れる。
 新しく構造化メッセージの文字列化を書く / 触るときに確認する:
 
 - [ ] `WarningKind` / `DiagnosticCode` を `switch` で文字列化する関数が、その用途
-      （ユーザー向け表示）について 1 つだけか。2 つ目を足そうとしていないか
+      （ユーザー向け表示）について 1 つだけか。2 つ目を足そうとしていないか [guard: `scripts/ci/structured-message-renderers.test.ts`]
 - [ ] 新しい consumer（app / lsp / cli / その他）は、既存の共有 renderer
       （`@karasu-tools/i18n` の `renderWarning` / `renderDiagnostic`）を呼んでいるか。
       独自の文字列化を再実装していないか
@@ -89,3 +89,4 @@ consumer ごとに表示が割れる。
   en / ja 両方で空でない・プレースホルダ未解決でないことを検証
 - `packages/lsp/src/diagnostics.test.ts` — locale ごとの出力差分（en / ja）
 - `packages/cli/src/i18n.test.ts` — `resolveCliLocale` の locale 解決
+- `scripts/ci/structured-message-renderers.test.ts` — packages と functions の test でないソースを構文木で読み、`WarningKind` / `DiagnosticCode` の値を 3 つ以上、`case` のラベル・object のキー・`===` / `!==` の片側・`[key, value]` の先頭・enum のキーとして書いたファイルがあると落ちる（kebab と camelCase の両方。JSON はキー、`.astro` / `.html` は引用符の中の値を数え、読み方を知らない拡張子のファイルがあれば落ちる）。値は `DIAGNOSTIC_IDS`（`Record<DiagnosticCode | WarningKind, …>` で型が全件を強制する）から読む。通すのは 2 つの renderer と、値を文字列でないものに写す 4 ファイル（`diagnostic-ids.ts`・`diagnostic-severity.ts`・`model-warnings.ts`・lsp の `single-document-context.ts`）だけで、それぞれ理由を書き、もう値を写していない項目は落ちる。renderer 2 つが全値を写していることも確かめるので、数え方が空振りすれば落ちる。core も同じ走査に入るので、core の test でないソースに 3 値以上の写しを書けば落ちる。見ないもの: 1〜2 値だけの写し、別の綴り（組み立てた文字列、大文字、別の区切り）、`===` 以外の分岐（`startsWith`・正規表現）、test のファイル。3 つ目の項目（core の内部のメッセージと core の test で再実装しない）に印が無いのはこのため: core の test は項目のとおり `d.code === "…"` で assert するので、走査には再実装と区別できず、1 値だけの内部メッセージも閾値の下にある
