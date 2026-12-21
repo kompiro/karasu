@@ -30,6 +30,8 @@ interface OrgViewState {
   orgDiagnostics: Diagnostic[];
   orgWarnings: Warning[];
   nodePathIndex: Map<string, string[]>;
+  /** `OrgCompileResult.systemAnchorPaths`: where a usecase-level hash restores to (#4189). */
+  systemAnchorPaths: Map<string, string[]>;
   organizations: OrganizationBlock[];
   styles: ResolvedStyles | undefined;
   /**
@@ -131,6 +133,7 @@ export function useOrgView(
         orgDiagnostics: diagnostics,
         orgWarnings: prev.orgWarnings,
         nodePathIndex: prev.nodePathIndex,
+        systemAnchorPaths: prev.systemAnchorPaths,
         organizations: prev.organizations,
         styles: prev.styles,
         teamDependencies: prev.teamDependencies,
@@ -142,6 +145,7 @@ export function useOrgView(
         orgDiagnostics: diagnostics,
         orgWarnings: orgBase.warnings,
         nodePathIndex: orgBase.nodePathIndex,
+        systemAnchorPaths: orgBase.systemAnchorPaths,
         organizations: orgBase.organizations,
         styles: orgBase.styles,
         teamDependencies: orgBase.teamDependencies,
@@ -163,6 +167,7 @@ export function useOrgView(
       orgDiagnostics: [],
       orgWarnings: [],
       nodePathIndex: new Map(),
+      systemAnchorPaths: new Map(),
       organizations: [],
       styles: undefined,
       teamDependencies: EMPTY_TEAM_DEPENDENCIES,

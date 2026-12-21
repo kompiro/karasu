@@ -253,6 +253,12 @@ export interface OrgCompileResult {
   diagnostics: Diagnostic[];
   warnings: Warning[];
   nodePathIndex: Map<string, string[]>;
+  /**
+   * The level `#krs-system-<id>` names for a drillable id `nodePathIndex` does
+   * not cover, such as a usecase (#4189): the level the static bundle shows
+   * for it. The app restores such a hash through this map.
+   */
+  systemAnchorPaths: Map<string, string[]>;
   organizations: OrganizationBlock[];
   /** Maps each owned service/domain id to its resolved primary owner team id. */
   ownerIndex: Map<string, string>;

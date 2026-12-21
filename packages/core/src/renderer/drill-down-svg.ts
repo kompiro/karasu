@@ -6,12 +6,16 @@ import { VIEW_TYPES, type ViewType } from "./bundle-views.js";
 import { extractEntityView } from "../view/entity-relations.js";
 import { createViewExtractor, physicalTargetsOf } from "../view/view-extract.js";
 import type { ViewPath } from "../view/view-slice.js";
-import { withUnassignedSystem, withoutUnassignedSegment } from "../view/unassigned-system.js";
-import { nodePathRefId } from "../parser/node-path.js";
+import { withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { render, sanitizeId, anchorId, legendScopeForLogicalSlice } from "./svg-renderer.js";
 import { cardLinkKey } from "./node-card.js";
+import {
+  buildSystemAnchorPaths,
+  systemAnchorOwner,
+  systemSliceHasContent,
+} from "./system-anchor-paths.js";
 import {
   buildGroupLabelIndex,
   buildTeamLabelIndex,
@@ -135,27 +139,6 @@ function collectDrillDownLevels<S>(
 }
 
 /**
- * Decides which node a system-view anchor names, by the index the SPA resolves
- * `#krs-system-<id>` / `#krs-entity-<id>` through (`nodePathIndex`, TPL-1583),
- * so the static bundle and the app land on the same node (TPL-1827, #2933).
- *
- * An id the index does not cover (not one of its kinds) is owned by the first
- * path the walk reaches it at, which is the level the bundle used to show.
- */
-function systemAnchorOwner(nodePathIndex: ReadonlyMap<string, readonly string[]>) {
-  const firstSeen = new Map<string, string>();
-  return (path: readonly string[]): boolean => {
-    const id = path[path.length - 1];
-    const key = nodePathRefId(withoutUnassignedSegment(path));
-    const winner = nodePathIndex.get(id);
-    if (winner !== undefined) return nodePathRefId(winner) === key;
-    const seen = firstSeen.get(id);
-    if (seen === undefined) firstSeen.set(id, key);
-    return (seen ?? key) === key;
-  };
-}
-
-/**
  * Builds a single SVG with all drill-down levels navigable via CSS :target + :has().
  * No JavaScript required. Each level is hidden/shown by CSS based on the URL fragment.
  */
@@ -193,12 +176,15 @@ export function buildDrillDownSvg(
   const facetOverlay = resolveFacetOverlay(krsFile, selectedFacets);
   const legendOptions = buildLegendRenderOptions(krsFile, sheets);
 
-  const ownsAnchor = systemAnchorOwner(krsFile.nodePathIndex);
+  const ownsAnchor = systemAnchorOwner(
+    krsFile.nodePathIndex,
+    buildSystemAnchorPaths(krsFile, extract),
+  );
   const levels: BundledLevel[] = [];
   collectDrillDownLevels(
     {
       getSlice: extract,
-      hasContent: (slice) => slice.childNodes.length > 0 || slice.systems.length > 0,
+      hasContent: systemSliceHasContent,
       // At the multi-system root view we need every owning system's children
       // (real + synthesized "Unassigned" pseudo-system) so drill-down pages
       // are produced for each. For deeper levels slice.systems is empty and
@@ -376,7 +362,10 @@ export function buildDrillDownSvgOrg(
       // renderOrgView paints the legend footer on its top-level branch only,
       // so drilled team levels stay legend-free (org has no depth vocabulary).
       render: (slice, links) =>
-        renderOrgView(slice, styles, displayMode, links, { theme, ...legendOptions }),
+        renderOrgView(slice, styles, displayMode, links, {
+          theme,
+          ...legendOptions,
+        }),
     },
     [],
     "root",
@@ -680,9 +669,12 @@ export function buildAllViewsSvg(
   const systemLevels: BundledLevel[] = [];
   // Shared by the system levels and the entity levels: both anchor on a node
   // id and resolve the same way in the SPA (#2933).
-  const ownsAnchor = systemAnchorOwner(krsFile.nodePathIndex);
   // One extractor per build: the model is fixed for the whole walk (#2759).
   const extract = createViewExtractor(effectiveSystems, [], [], physicalTargetsOf(krsFile));
+  const ownsAnchor = systemAnchorOwner(
+    krsFile.nodePathIndex,
+    buildSystemAnchorPaths(krsFile, extract),
+  );
   const systemRootSlice = extract([]);
   if (systemRootSlice.childNodes.length > 0) {
     const pages = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
@@ -691,7 +683,7 @@ export function buildAllViewsSvg(
     collectDrillDownLevels(
       {
         getSlice: extract,
-        hasContent: (slice) => slice.childNodes.length > 0 || slice.systems.length > 0,
+        hasContent: systemSliceHasContent,
         getChildren: systemDrillChildren,
         ownsAnchor,
         linkKey: (child) => cardLinkKey(child.path),
@@ -768,7 +760,10 @@ export function buildAllViewsSvg(
         hasContent: (slice) => slice.focusedTeam !== null || slice.teams.length > 0,
         getChildren: orgDrillChildren,
         render: (slice, links) =>
-          renderOrgView(slice, styles, displayMode, links, { theme, ...legendOptions }),
+          renderOrgView(slice, styles, displayMode, links, {
+            theme,
+            ...legendOptions,
+          }),
       },
       [],
       "root",
@@ -863,7 +858,12 @@ export function bundleSingleLevelViews(
     return { element, width, height };
   };
 
-  const built: { type: ViewType; element: string; width: number; height: number }[] = [];
+  const built: {
+    type: ViewType;
+    element: string;
+    width: number;
+    height: number;
+  }[] = [];
   if (panes.system !== undefined) built.push({ type: "system", ...wrap("system", panes.system) });
   if (panes.deploy !== undefined) built.push({ type: "deploy", ...wrap("deploy", panes.deploy) });
   if (panes.org !== undefined) built.push({ type: "org", ...wrap("org", panes.org) });

@@ -291,6 +291,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     orgDiagnostics,
     orgWarnings,
     nodePathIndex,
+    systemAnchorPaths,
     organizations,
     compiledEntryPath,
     settledEntryPath,
@@ -333,11 +334,21 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     return { teamPathIndex: teamPaths, orgPathIndex: orgPaths };
   }, [organizations]);
 
+  // A hash names a system level by its leaf id. `nodePathIndex` leaves out
+  // usecases, so a usecase level restores through the path the static bundle
+  // opens its anchor at (#4189); an id the index covers keeps its winner.
+  const historyPathIndex = useMemo(() => {
+    if (systemAnchorPaths.size === 0) return nodePathIndex;
+    const merged = new Map(systemAnchorPaths);
+    for (const [id, path] of nodePathIndex) merged.set(id, path);
+    return merged;
+  }, [nodePathIndex, systemAnchorPaths]);
+
   const { navigateActiveView, navigateViewPath } = useHistoryNavigation({
     activeView,
     viewPath,
     currentFilePath,
-    nodePathIndex,
+    nodePathIndex: historyPathIndex,
     orgPathIndex,
     dispatch,
     isOrgTreeView: isOrgTreeViewOpen,
