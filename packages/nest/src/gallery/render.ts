@@ -19,6 +19,9 @@
  * make a static site's build a dependency of this Worker; `@karasu-tools/core`
  * is the piece both faces genuinely have in common, and both call it directly.
  */
+// A submission is one stored `.krs` text with no filesystem beside it, so
+// there is no `import` to resolve and `compileProject` has nothing to read.
+/* oxlint-disable no-restricted-imports -- one stored text per submission, no files to import from (TPL-239) */
 import {
   buildAllViewsSvg,
   compile,
@@ -27,6 +30,7 @@ import {
   type DisplayMode,
   wrapSvgForOgpFrame,
 } from "@karasu-tools/core";
+/* oxlint-enable no-restricted-imports */
 import { OG_IMAGE_BACKGROUND, OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH } from "./og-image.js";
 
 export interface RenderResult {

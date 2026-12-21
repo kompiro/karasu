@@ -53,7 +53,7 @@ consumer 境界（拡張 / CLI / IPC / package public API）で karasu core を�
 
 - [ ] 呼ぶ関数に **convenience / principled の双子が存在するか** 確認したか（grep で `compile` / `parse` などの名前を含む関数を一覧する） [judgment]
 - [ ] convenience を選ぶ場合、principled が提供する追加の振る舞い（multi-file / async / error 伝播）が **不要であることが明確** か。Design Doc / コメントで根拠を残しているか [judgment]
-- [ ] consumer 境界では **default で principled** を選び、convenience を選ぶのは「principled がオーバースペックである理由」が言える場合だけにしているか
+- [ ] consumer 境界では **default で principled** を選び、convenience を選ぶのは「principled がオーバースペックである理由」が言える場合だけにしているか [guard: `scripts/ci/consumer-principled-api.test.ts`]
 - [ ] convenience の存在が「テストやスクリプト用の補助 API」として明確にラベル付けされているか（公開 API として晒すと misuse を誘発する） [judgment]
 
 ## 既知の対処パターン
@@ -68,6 +68,7 @@ consumer 境界（拡張 / CLI / IPC / package public API）で karasu core を�
 - `packages/cli/src/index.test.ts` — `program.parseAsync` 経由で CLI エントリの async handler 境界を exercise（#507）
 - `packages/cli/src/render-endpoint.test.ts` — `compileProject` による multi-file 解決の principled 境界を exercise（#239 系）
 - `packages/app/src/viewer/mount-viewer.test.tsx` › `hands the host the node and the file that defines it` — VS Code の preview が使う viewer を、`import` を含む fixture で動かす（#239 の consumer の今の柵）
+- `scripts/ci/consumer-principled-api.test.ts` — cli / lsp / vscode / nest の test でないソースが core の convenience 側を import すると落ちる。双子は手で並べず、core の公開 export から「`X` と `XProject` が両方ある `X`」を読む（いまは `compile`・`buildAllViewsSvg`・`buildDrawio`）ので、`fooProject` を足した commit で `foo` も禁止になる。import は oxlint の `no-restricted-imports` で読むので、別名・`import * as`・再 export・`export *`・複数行の import も落ちる。core の `import()`・`require()`、core の `src` へのパス、commander の名前に対する `.parse()`（#507）も落ちる。convenience を使い続ける箇所は `oxlint-disable(-next-line) no-restricted-imports -- <理由>` を付け、理由の無い disable コメントは落ちる（いまは `packages/cli/src/render-endpoint.ts` と `packages/nest/src/gallery/render.ts` の 2 箇所）。見ないもの: `X` / `XProject` 以外の名前の双子、別の workspace package が再 export した双子、引数で受け取った `Command` の `.parse()`、各 package の `scripts/`、packages/app（share の描画と editor の hook は 1 つのテキストを読む作り。VS Code の preview は上の `mount-viewer.test.tsx` が持つ）
 
 <!-- absent-path-next-line: deleted test, named as history -->
 > 旧 `packages/vscode/test/preview-panel.test.ts` は削除済み。#3312（ADR-2996）以降、拡張ホストの `packages/vscode/src/preview-panel.ts` は compile しない。webview の中で app の viewer が `useSystemView` 経由で `compileProject` を呼ぶので、#239 の consumer は app と同じ経路になり、上の `mount-viewer.test.tsx` が柵になる。frontmatter の `preview-panel.ts:143` の引用は、その行が無くなったので 2026-10 のレビュー（#3357）で外した。

@@ -1,0 +1,101 @@
+// Shared by the scans in this directory that read the repo's source as a
+// syntax tree (@babel/parser) instead of as text, so an alias, a re-export or
+// a line break cannot hide what they look for.
+
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { type ParserPlugin, parse } from "@babel/parser";
+
+export const ROOT = resolve(import.meta.dirname, "../..");
+
+/** A syntax tree node, read loosely: the scans look at a few fields only. */
+export interface Node {
+  type: string;
+  loc?: { start: { line: number } };
+  [key: string]: unknown;
+}
+
+/** The files git tracks under `pathspecs`, relative to the repo root. */
+export function trackedFiles(pathspecs: string[]): string[] {
+  // `-z` prints each path raw: without it core.quotePath quotes a non-ASCII
+  // name, which then matches no extension and drops out of the scan.
+  return execFileSync("git", ["ls-files", "-z", "--", ...pathspecs], {
+    cwd: ROOT,
+    encoding: "utf8",
+  })
+    .split("\0")
+    .filter((f) => f !== "");
+}
+
+/** The extensions `parseFile` reads. */
+export const SCRIPT_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
+
+/** A test file by name: vitest's and Playwright's naming. */
+export const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
+
+const parsed = new Map<string, { program: Node; comments: Node[] }>();
+
+/**
+ * The syntax tree of a file (path relative to the repo root, or absolute). A file
+ * that does not parse throws with its path: a scan that skipped it would read
+ * as a clean result.
+ */
+export function parseFile(file: string): { program: Node; comments: Node[] } {
+  const cached = parsed.get(file);
+  if (cached) return cached;
+  const plugins: ParserPlugin[] = [];
+  if (/\.[cm]?tsx?$/.test(file)) plugins.push("typescript");
+  if (!/\.[cm]?ts$/.test(file)) plugins.push("jsx");
+  let result: { program: Node; comments: Node[] };
+  try {
+    const ast = parse(readFileSync(resolve(ROOT, file), "utf8"), {
+      sourceType: "module",
+      plugins,
+    });
+    result = {
+      program: ast.program as unknown as Node,
+      comments: (ast.comments ?? []) as unknown as Node[],
+    };
+  } catch (error) {
+    throw new Error(`${file} does not parse: ${(error as Error).message}`, { cause: error });
+  }
+  parsed.set(file, result);
+  return result;
+}
+
+/** Visit every node under `node`, each with its parent. */
+export function walk(node: unknown, visit: (node: Node, parent: Node | null) => void): void {
+  const go = (current: unknown, parent: Node | null) => {
+    if (Array.isArray(current)) {
+      for (const child of current) go(child, parent);
+      return;
+    }
+    if (current === null || typeof current !== "object") return;
+    const n = current as Node;
+    if (typeof n.type !== "string") return;
+    visit(n, parent);
+    for (const [key, child] of Object.entries(n)) {
+      if (key === "loc" || key === "leadingComments" || key === "trailingComments") continue;
+      if (key === "innerComments" || key === "extra") continue;
+      if (child !== null && typeof child === "object") go(child, n);
+    }
+  };
+  go(node, null);
+}
+
+/**
+ * The string a node spells: a string literal, or a template literal with no
+ * `${}`. Anything else is undefined.
+ */
+export function literalString(node: unknown): string | undefined {
+  const n = node as Node | null | undefined;
+  if (!n) return undefined;
+  if (n.type === "StringLiteral") return n.value as string;
+  if (n.type === "TemplateLiteral" && (n.expressions as unknown[]).length === 0) {
+    return ((n.quasis as Node[])[0].value as { cooked: string }).cooked;
+  }
+  return undefined;
+}
+
+export const lineOf = (node: Node): number => node.loc?.start.line ?? 0;

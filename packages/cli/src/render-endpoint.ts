@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+// oxlint-disable-next-line no-restricted-imports -- /render takes one posted text with no files beside it; see respondWithSvg (TPL-239)
 import { compile, buildAllViewsSvg } from "@karasu-tools/core";
 import type { DiagramType } from "@karasu-tools/core";
 import { formatDiagnostic } from "./i18n.js";
