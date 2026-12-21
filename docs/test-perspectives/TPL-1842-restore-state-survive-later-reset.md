@@ -14,6 +14,7 @@ discovered_from:
   - issue: "#3208"
   - issue: "#3284"
   - issue: "#4145"
+  - issue: "#4155"
   - root_cause_file: "packages/app/src/hooks/useHistoryNavigation.ts"
 related_to:
   - TPL-1827
@@ -56,8 +57,12 @@ dispatch した値と state を突き合わせて「反映済み」を判定す�
 解決すると、hash は drill 先を指したまま図だけが root に残り、後から index が届いても直らない。
 図は root に置いて drill を退避し（前の index の path を当てない）、compile が落ち着いた effect で解決する。mount の退避と違い、index が空でも compile が失敗しても、
 落ち着いた時点で必ず捨てる。待ち続けると、次の操作が push でなく replace になり、後で書かれた node へ図が勝手に移る。
-退避するのは、開いているファイルの index を待つ移動だけである。別のファイルを名指す移動と、最初のファイルが開く前の
-移動は、そのファイルの `SELECT_FILE` が view を reset するので、まだ drill が失われる。
+別のファイルを名指す移動（#4155）は、そのファイルの `SELECT_FILE` が view を reset するので、drill だけでなくタブと
+highlight も退避し、そのファイルが開いて compile が落ち着いてから当てる。entry はすでに行き先を指しているので、待つあいだは
+ファイルが開いた commit を含めて何も書かず、drill が commit されたときの書き込みだけを replace にする（push すると
+Forward の履歴が消え、root を replace で書くと、待つあいだに Forward した後の Back が root に着く）。読み込みが失敗したとき、訪問者が先に別のファイルを
+開いたときは捨てる。失敗したときは、entry を開いたままのファイルの状態で replace する（entry が、開いていない
+ファイルを指したまま残らないように）。ファイルを名指さない hash の移動が最初のファイルが開く前に来たときは、まだ退避していない。
 
 ## 想定される失敗モード
 
@@ -67,6 +72,7 @@ dispatch した値と state を突き合わせて「反映済み」を判定す�
 - 再適用を「index 充填を待たず」に行い、seed reset の**前**に走って結局上書きされる（順序の取り違え）
 - 再適用が index 変化のたびに発火し、ユーザー編集で index が再計算されるたび古い highlight が蘇る（一度きりにしていない）
 - **deep link を開いただけで history に entry が増え**、Back がリンク元に戻らず `#krs-system-root` などの途中の状態に着く（#3284）。replace の判定をフィールドごとに足すと、足し忘れたフィールドの再適用が push のまま残る
+- 別のファイルの entry へ Back / Forward すると、そのファイルが root で開き、その root が新しい entry として push されて Forward の履歴が消える（#4155）
 - 図が出た直後に hash のリンクを踏む・Back を押すと、hash だけ変わって図が root のまま残る（#4145）。負荷の高い CI でだけ落ちる E2E として現れ、テスト側の待ちを足すと製品の不具合が隠れる
 - 復元の完了を「pending ref が空」だけで判定し、まだ commit されていない dispatch の直前の書き込みを push する
 
@@ -81,6 +87,7 @@ URL/共有から state を復元する hook を実装・修正するとき:
 - [ ] 「mount → 子で復元 dispatch → 親 seed が reset → index 充填」を模した回帰テスト（空 index で再適用なし → index 充填で再適用、を rerender で検証）があるか
 - [ ] mount から復元が commit されるまでの hash の書き込みがすべて replace で、cold boot 後の `history.length` が 1 だけ増えるか。復元が終わった後のユーザー操作は push に戻るか（#3284）
 - [ ] `popstate` でも、開いているファイルの index が届く前の drill は退避し、届いてから解決しているか。待っているあいだに訪問者が動いたとき・index が空のとき・compile が失敗したときに捨てるか（#4145）
+- [ ] 別のファイルを名指す `popstate` で、タブ・highlight・drill のすべてをそのファイルが開いて index が届くまで退避し、それまで entry に何も書かず、drill の commit を replace にしているか（#4155）
 
 ## 既知の対処パターン
 
