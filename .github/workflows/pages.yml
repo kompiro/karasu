@@ -24,7 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      # The URL comes from whichever deploy attempt succeeded (#4154).
+      # The URL comes from the first deploy attempt that created a deployment;
+      # both attempts give the same site URL (#4154).
       url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7.0.1

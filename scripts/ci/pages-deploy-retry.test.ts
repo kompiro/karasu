@@ -27,8 +27,9 @@ describe("pages.yml deploy retry (#4154)", () => {
   const [first, retry] = deploys;
   const failed = `steps.${String(first?.id)}.outcome == 'failure'`;
 
-  it("lets the first attempt fail without failing the job", () => {
+  it("always runs the first attempt and lets it fail without failing the job", () => {
     expect(typeof first?.id).toBe("string");
+    expect(first?.if).toBeUndefined();
     expect(first?.["continue-on-error"]).toBe("true");
   });
 
@@ -42,10 +43,11 @@ describe("pages.yml deploy retry (#4154)", () => {
 
   it("fails the job when the retry fails too", () => {
     expect(retry?.["continue-on-error"]).toBeUndefined();
+    expect(job["continue-on-error"]).toBeUndefined();
     expect(typeof retry?.id).toBe("string");
   });
 
-  it("takes the environment URL from whichever attempt succeeded", () => {
+  it("takes the environment URL from either attempt", () => {
     const url = asMap(job.environment).url;
     expect(url).toBe(
       `\${{ steps.${String(first?.id)}.outputs.page_url || steps.${String(retry?.id)}.outputs.page_url }}`,
