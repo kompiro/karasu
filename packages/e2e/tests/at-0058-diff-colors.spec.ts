@@ -305,6 +305,28 @@ test.describe("AT-0058 diff colour contract", () => {
     await expect.poll(styleOf(page, ghost, "strokeDasharray")).toMatch(/\d/);
   });
 
+  test("a badge added to a card whose label changed is green, not the card's amber (TC-4)", async ({
+    page,
+    opfs,
+  }) => {
+    // The badge sits inside the changed card's group, so both the badge's
+    // `added` rule and the card's `changed` rect rule match its pill; the
+    // badge's must win (#4173 kept the card's rules from outranking it).
+    const shop = (orders: string) => `system Shop {\n  ${orders}\n}\n`;
+    await seedAndOpen(opfs, {
+      "index.krs": shop('service Orders @deprecated { label "Order desk" }'),
+      "before.krs": shop("service Orders"),
+    });
+    await enterDiff(page);
+    const tokens = await diffTokens(page);
+    await expect(
+      page.locator('[data-node-id="Orders"][data-diff-state="changed"]').first(),
+    ).toBeAttached();
+    await expect
+      .poll(styleOf(page, '[data-node-badge="Orders"][data-diff-state="added"] rect', "stroke"))
+      .toBe(tokens.added);
+  });
+
   test("comparing identical files paints no diff colour anywhere (TC-8)", async ({
     page,
     opfs,

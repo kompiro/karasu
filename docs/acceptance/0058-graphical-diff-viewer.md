@@ -87,11 +87,11 @@ Open `index.krs` so it is the current file.
 
 - [x] The added edge is drawn as a line, not as a wide bar: the edge's transparent hit line, and the click target of a bundled edge's label, stay transparent (Issue #4173)
 
-> ✅ Automated — `packages/e2e/tests/at-0058-diff-colors.spec.ts` › `added node and edge are green, a label change is amber, unchanged is dimmed (TC-1/TC-3/TC-5)` and `a bundled edge's label target stays unstroked when the bundle changed (#4173)`; the stylesheet the CLI and the VS Code extension embed by `packages/core/src/diff/diff-style.test.ts` › `never paints the transparent hit line a line or a routed edge carries` and `leaves an edge label's click target and a node's facet ring out of every rect rule`
+> ✅ Automated — `packages/e2e/tests/at-0058-diff-colors.spec.ts` › `added node and edge are green, a label change is amber, unchanged is dimmed (TC-1/TC-3/TC-5)` and `a bundled edge's label target stays unstroked when the bundle changed (#4173)`; the stylesheet the CLI and the VS Code extension embed by `packages/core/src/diff/diff-style.test.ts` › `keeps the hit line, the label's click target, casings and rings out of every %s rule`
 
 - [x] An added edge routed around a card (drawn bent) is green too, as a straight one, and the casing of a facet it belongs to keeps the facet's colour, as does the ring of an added card in that facet
 
-> ✅ Automated — `packages/e2e/tests/at-0058-diff-colors.spec.ts` › `a routed edge takes its colour, and its hit line, facet casing and a card's facet ring do not (#4173)`; the embedded stylesheet by `packages/core/src/diff/diff-style.test.ts` › `strokes a straight and a routed %s edge in its colour` and `never repaints a facet casing, which carries the facet's colour`
+> ✅ Automated — `packages/e2e/tests/at-0058-diff-colors.spec.ts` › `a routed edge takes its colour, and its hit line, facet casing and a card's facet ring do not (#4173)`; the embedded stylesheet by `packages/core/src/diff/diff-style.test.ts` › `strokes a straight and a routed %s edge in its colour` and `keeps the hit line, the label's click target, casings and rings out of every %s rule`
 
 > How the colour is asserted (applies to TC-1 / TC-2 / TC-3 / TC-4 / TC-5 / TC-8 / TC-8a / TC-9): the spec compares the computed `stroke` against the resolved `--diff-color-{added,removed,changed}` token, and separately classifies those tokens as green / red / amber and mutually distinct (`the palette itself is green / red / amber and mutually distinct`). A palette tune therefore does not break the fence, while a lost diff rule or an inverted palette does. What stays manual is the residual perceptual judgment — whether *this* green reads well, including for colour-vision-deficient readers.
 
@@ -122,6 +122,10 @@ Open `index.krs` so it is the current file.
 - [x] The `⚠ 廃止予定` badge on `Orders` is decorated with a **green ring** (`<g data-node-badge data-diff-state="added">`)
 
 > ✅ Automated — `packages/e2e/tests/at-0058-diff-colors.spec.ts` › `an annotation-only change rings the badge and leaves the body undecorated (TC-4)` — the ring takes the added token and stays at full opacity even though its dimmed `unchanged` ancestor would otherwise fade it.
+
+- [x] When the card's label changed too, the card is amber and the badge it gained is still green
+
+> ✅ Automated — `packages/e2e/tests/at-0058-diff-colors.spec.ts` › `a badge added to a card whose label changed is green, not the card's amber (TC-4)`; the rule order behind it by `packages/core/src/diff/diff-style.test.ts` › `adds no specificity with the exclusions, so a badge's ring still outranks a card's rect rule`
 
 - [x] Clicking `Orders` opens the detail panel; the "⇄ Annotation diff" section lists `+ @deprecated`
 

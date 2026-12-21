@@ -3,62 +3,96 @@ import { compileSystemDiff } from "../compile/compile-diff.js";
 import { InMemoryFileSystemProvider } from "../index.js";
 import { injectDiffStyle } from "./diff-style.js";
 
+/** Split `a, b:where(:not(c, d))` at its top-level commas only. */
+function splitSelectors(list: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let from = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] === "(") depth++;
+    else if (list[i] === ")") depth--;
+    else if (list[i] === "," && depth === 0) {
+      out.push(list.slice(from, i).trim());
+      from = i + 1;
+    }
+  }
+  out.push(list.slice(from).trim());
+  return out;
+}
+
 /** `selector → declarations` for every rule of the injected stylesheet. */
 function rulesOf(svg: string): Array<{ selector: string; body: string }> {
   const css = svg.match(/<style>\/\* karasu-diff-style \*\/([\s\S]*?)<\/style>/)?.[1] ?? "";
   const rules: Array<{ selector: string; body: string }> = [];
   for (const m of css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^}]*)\}/g)) {
-    for (const selector of m[1].split(",")) rules.push({ selector: selector.trim(), body: m[2] });
+    for (const selector of splitSelectors(m[1])) rules.push({ selector, body: m[2] });
   }
   return rules;
 }
 
+/**
+ * Specificity as `[ids, classes/attributes/pseudo-classes, types]`, enough for
+ * these rules: `:where(…)` counts nothing, and an element name counts one.
+ */
+function specificity(selector: string): [number, number, number] {
+  let rest = selector;
+  while (rest.includes(":where(")) rest = rest.replace(/:where\((?:[^()]|\([^()]*\))*\)/, "");
+  const ids = (rest.match(/#[\w-]+/g) ?? []).length;
+  const classes = (rest.match(/\[[^\]]*\]|\.[\w-]+|:[\w-]+/g) ?? []).length;
+  const types = (rest.match(/(?:^|[\s>+~])[a-z][\w-]*/g) ?? []).length;
+  return [ids, classes, types];
+}
+
 const STROKE = { added: "#22c55e", removed: "#ef4444", changed: "#f59e0b" } as const;
+const EXCLUDED = {
+  line: ":where(:not(.krs-edge__hitline, [data-facet-casing]))",
+  polyline: ":where(:not(.krs-edge__hitline, [data-facet-casing]))",
+  path: ":where(:not([data-facet-casing]))",
+  rect: ":where(:not([data-facet-ring], .krs-edge__label-hit))",
+} as const;
 
-describe("diff stylesheet and the edge's hit line (#4173)", () => {
+describe("diff stylesheet leaves hit targets and facet marks alone (#4173)", () => {
   const rules = rulesOf(injectDiffStyle("<svg></svg>"));
+  const stateRules = (shape: string) =>
+    rules.filter((r) => new RegExp(`^\\[data-diff-state="\\w+"\\] ${shape}\\b`).test(r.selector));
 
-  it("never paints the transparent hit line a line or a routed edge carries", () => {
-    const edgeShapes = rules.filter((r) => /\b(line|polyline)\b/.test(r.selector));
-    expect(edgeShapes.length).toBeGreaterThan(0);
-    for (const { selector } of edgeShapes) {
-      expect(selector).toMatch(
-        /(line|polyline):not\(\.krs-edge__hitline\):not\(\[data-facet-casing\]\)$/,
-      );
-    }
-  });
+  it.each(Object.entries(EXCLUDED))(
+    "keeps the hit line, the label's click target, casings and rings out of every %s rule",
+    (shape, exclusion) => {
+      // The hit line and the label's click target are transparent; a casing or
+      // a ring carries its facet's colour, by an inline style the app's
+      // `!important` copy outranks, or by an attribute any rule outranks.
+      const shapes = stateRules(shape);
+      expect(shapes).toHaveLength(3);
+      for (const { selector } of shapes)
+        expect(selector).toMatch(new RegExp(`${shape}${exclusion.replace(/[()[\].]/g, "\\$&")}$`));
+    },
+  );
 
   it.each(Object.entries(STROKE))(
     "strokes a straight and a routed %s edge in its colour",
     (state, colour) => {
-      for (const shape of ["line", "polyline"]) {
+      for (const shape of ["line", "polyline"] as const) {
         const rule = rules.find(
-          (r) =>
-            r.selector ===
-            `[data-diff-state="${state}"] ${shape}:not(.krs-edge__hitline):not([data-facet-casing])`,
+          (r) => r.selector === `[data-diff-state="${state}"] ${shape}${EXCLUDED[shape]}`,
         );
         expect(rule?.body, `${state} ${shape}`).toContain(`stroke: ${colour}`);
       }
     },
   );
 
-  it("never repaints a facet casing, which carries the facet's colour", () => {
-    // The casing's inline style outranks these rules here, but not the app's
-    // `!important` copy; both copies leave it out.
-    const shapes = rules.filter((r) => /\b(line|polyline|path)\b/.test(r.selector));
-    expect(shapes.length).toBeGreaterThan(0);
-    for (const { selector } of shapes) expect(selector).toContain(":not([data-facet-casing])");
-  });
-
-  it("leaves an edge label's click target and a node's facet ring out of every rect rule", () => {
-    // A ring's colour is a presentation attribute, which any rule outranks; the
-    // label's click target is transparent and must stay so.
-    const rects = rules.filter((r) => /^\[data-diff-state="\w+"\] rect\b/.test(r.selector));
-    expect(rects).toHaveLength(3);
-    for (const { selector } of rects) {
-      expect(selector).toBe(
-        `${selector.split(" ")[0]} rect:not([data-facet-ring]):not(.krs-edge__label-hit)`,
+  it("adds no specificity with the exclusions, so a badge's ring still outranks a card's rect rule", () => {
+    // A badge sits inside its card's group: on a changed card that gained an
+    // annotation, the badge's `added` rule must beat the card's `changed` one.
+    for (const state of Object.keys(STROKE)) {
+      const card = rules.find(
+        (r) => r.selector === `[data-diff-state="${state}"] rect${EXCLUDED.rect}`,
       );
+      const badge = rules.find(
+        (r) => r.selector === `[data-node-badge][data-diff-state="${state}"] rect`,
+      );
+      expect(specificity(card!.selector)).toEqual([0, 1, 1]);
+      expect(specificity(badge!.selector)).toEqual([0, 2, 1]);
     }
   });
 
