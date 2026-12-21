@@ -222,17 +222,17 @@ id は宣言 scope 内で一意であること。ownership は primary owner を
 | `contains-target-ambiguous` | KRS035 | warning | `owns-target-ambiguous` の `contains` 版（top-level `boundary` 用）: kind または深さの混在する多重一致を候補 full path つきで報告する。揃っている多重一致は broadcast として沈黙。スコープ形では構造的に到達不能（member は sibling 一意な直下の子に解決される）。import 結合: マージ後モデルでのみ判定する。 |
 | `realizes-target-ambiguous` | KRS036 | warning | `realizes` の参照（接尾辞 path。bare id を含む）が realizable な kind（service / domain / client / infra ブロック）の 2 つ以上のノードに解決され、(kind, 深さ) が揃っていない。候補は full path で列挙する。揃っている多重一致は沈黙。存在検査は `unresolved-realizes` の担当。import 結合: マージ後モデルでのみ判定する。 |
 | `import-target-ambiguous` | KRS037 | warning | 複数セグメントの `import { … }` エントリが接尾辞規則で (kind, 深さ) の揃わない 2 つ以上のノードに一致した。一致はすべて import される（bare id の import は元々 broadcast）。warning が候補 full path を列挙し、著者は path 修飾で絞れる。 |
-| `facet-not-declared` | KRS038 | warning | `facets` の参照先の `facet` ブロックが宣言されていない（存在検証はマージ後のモデルで行うので、import 先の宣言も有効）。near-miss の annotation ヒントと違い、宣言集合が「正」を与えるためこの検査は完全で、著者定義の名前どうしの取り違えも検出する。報告位置は参照を書いた要素（ノードまたはエッジ）の宣言位置で、`facets` の行そのものではない — 他の要素単位の診断と同じ範囲になる。名指しはノードなら node id、エッジなら（エッジ自身の id が無いので）canonical base 形（`A-->B`）で、これは `edge#<id>` が同じエッジを指すのと同じ綴り。 |
+| `facet-not-declared` | KRS038 | warning | `facets` の参照先の `facet` ブロックが宣言されていない（存在検証はマージ後のモデルで行うので、import 先の宣言も有効）。near-miss の annotation ヒントと違い、宣言集合が「正」を与えるためこの検査は完全で、著者定義の名前どうしの取り違えも検出する。報告位置は参照を書いた要素（ノードまたはエッジ）の宣言位置で、`facets` の行そのものではない — 他の要素単位の診断と同じ範囲になる。名指しはノードなら node id、エッジなら（エッジ自身の id が無いので）canonical base 形（`A-->B`）で、これは `edge#<id>` が同じエッジを指すのと同じ綴り。import 結合の診断であり、未解決の import が残るドキュメントでは判定しない（LSP の単一ドキュメント文脈では沈黙し、App / CLI がマージ後モデルで判定する。#3726）。 |
 | `import-id-not-found` | KRS039 | error | named import の id パスが解決できない。 |
 | `import-path-not-found` | KRS040 | error | import パスがいずれかのセグメントで解決できない。 |
 | `import-target-not-placed` | KRS118 | warning | 素の id の `import { … }` エントリが、import 先の `system` の中のノードを名指しているが、その行を読む時点で import 元に同じ id の `system` が無く、何も読み込まれない。ファイルの import をすべて読んでから決めるので、その path で持ち込まれるものをほかの行がすべて持ち込んでいれば出ない。メッセージが、`system` ごと import する path を示す。`system` の id に引用符が要り path で書けないときは、ほかの直し方を示す。 |
 | `unresolved-edge-endpoint` | KRS041 | warning | edge の端点 id が merge 後のモデルのどこにも見つからない。 |
-| `unresolved-handles` | KRS042 | warning | `handles` 対象の domain が one-hop expose 規則で到達できない。参照はノード参照 path で、system 直下の子のさらに直下にある `domain` を対象に解決し、警告は参照そのものに anchor する（`handles A, B` の片方だけが失敗しうる）。`owns` / `contains` / `realizes` と違い `handles` に `*-target-ambiguous` は無い: この対象集合では候補がすべて同じ深さの `domain` なので多重一致は構造上つねに揃っており（マルチテナントの broadcast）、より長い path で修飾するという対処が成立しないため。対象集合の外にある domain を名指した参照は ambiguity ではなく本コードで報告する。 |
-| `unresolved-realizes` | KRS043 | warning | deploy node が論理層に無い対象を `realizes` する。 |
-| `legend-ref-unresolved` | KRS044 | warning | `legend` の `ref` がどのスタイル規則にも node にも一致しない。 |
+| `unresolved-handles` | KRS042 | warning | `handles` 対象の domain が one-hop expose 規則で到達できない。参照はノード参照 path で、system 直下の子のさらに直下にある `domain` を対象に解決し、警告は参照そのものに anchor する（`handles A, B` の片方だけが失敗しうる）。`owns` / `contains` / `realizes` と違い `handles` に `*-target-ambiguous` は無い: この対象集合では候補がすべて同じ深さの `domain` なので多重一致は構造上つねに揃っており（マルチテナントの broadcast）、より長い path で修飾するという対処が成立しないため。対象集合の外にある domain を名指した参照は ambiguity ではなく本コードで報告する。import 結合の診断であり、未解決の import が残るドキュメントでは判定しない（LSP の単一ドキュメント文脈では沈黙し、App / CLI がマージ後モデルで判定する。#3726）。 |
+| `unresolved-realizes` | KRS043 | warning | deploy node が論理層に無い対象を `realizes` する。import 結合の診断であり、未解決の import が残るドキュメントでは判定しない（LSP の単一ドキュメント文脈では沈黙し、App / CLI がマージ後モデルで判定する。#3726）。 |
+| `legend-ref-unresolved` | KRS044 | warning | `legend` の `ref` がどのスタイル規則にも node にも一致しない。import 結合の診断であり、未解決の import が残るドキュメントでは判定しない（LSP の単一ドキュメント文脈では沈黙し、App / CLI がマージ後モデルで判定する。#3726）。 |
 | `cross-system-ref-unresolved` | KRS045 | warning | qualified の edge 端点（`Sys.Svc`、`Domain.Entity`）が、merge 後のモデルのどのノードも指していない。どのブロックで宣言したエッジも対象になる。そのエッジはどのビューにも描画されない。 |
 | `cross-system-ref-implicit-external` | KRS046 | warning | cross-system edge が `[external]` 未付与の system に跨る。 |
-| `delivers-target-not-client` | KRS047 | warning | `delivers` の対象が `client` node でない。 |
+| `delivers-target-not-client` | KRS047 | warning | `delivers` の対象が `client` node でない。import 結合の診断であり、未解決の import が残るドキュメントでは判定しない（LSP の単一ドキュメント文脈では沈黙し、App / CLI がマージ後モデルで判定する。#3726）。 |
 | `unresolved-resource-ref` | KRS048 | warning | dot 記法の `resource <Parent>.<Child>` が、merge 後のモデルに宣言されていない infra ブロックでも client でもない親、または親が宣言していない子（infra ブロックの leaf か、client の storage の id。#3794。`parentKind` がどちらかを示す）を指している。どちらが欠けているかをメッセージに出す — 修復が異なるため（ブロックごと欠けていれば `database` / `queue` / `storage` 宣言そのものの喪失、leaf だけなら sub-resource の欠落）。`[external]` の resource は `unassigned-resource` と揃えて対象外。import-coupled — 共有 infra は各スライスが import する専用ファイルで宣言するのが正準形（§S4.5）なので、単一ドキュメントでは判定しない。 |
 | `resource-target-ambiguous` | KRS115 | warning | `resource <Parent>.<Child>` の親が 1 つに決まらない（#3794）。`infra-and-client`: scope の違う infra ブロックと、id 付きの storage を宣言した client が同じ id を持つ。参照は client が解決先になる前と同じく infra ブロックを指し（leaf が無ければ `unresolved-resource-ref` のまま）、client の storage は参照できない。`multiple-clients`: 同じ id の client ノード（KRS018 / KRS030）の 2 つ以上が子を宣言しているので、参照は解決しない。`[external]` の resource は対象外。import 結合: マージ後モデルでのみ判定する。 |
 | `unresolved-table-ref` | KRS049 | warning | `entity` の `table <Infra>.<Leaf>` が未宣言のブロック / leaf を指している。`missing` の区別・`[external]` 除外・import-coupling は `unresolved-resource-ref` と同じ。`table` を **持たない** entity は正当な状態（forward design、read-model projection、KV backed）なのでここでは一切報告しない — 数えるのは `karasu coverage` の役割。 |
@@ -266,13 +266,13 @@ resource への operation / CRUD decoration の文法。
 
 | Code | ID | Severity | 発火条件 |
 | --- | --- | --- | --- |
-| `unassigned-service` | KRS057 | warning | service が team 割り当てなしにトップレベルに置かれる。 |
+| `unassigned-service` | KRS057 | warning | service がトップレベルに置かれ、どの system にも属さない。 |
 | `unassigned-domain` | KRS058 | warning | domain がどの service にも割り当てられていない（トップレベル、または `system` 直下に置かれている）。2 つの配置は同じモデリング状態を表すため両方で発火する（[#2184](https://github.com/kompiro/karasu/issues/2184)）。`(Unassigned)` 擬似 system に包まれるのはトップレベル形のみ。 |
-| `unassigned-client` | KRS059 | warning | client が team 割り当てなしにトップレベルに置かれる。 |
-| `unassigned-database` | KRS060 | warning | database が team 割り当てなしにトップレベルに置かれる。 |
-| `unassigned-queue` | KRS061 | warning | queue が team 割り当てなしにトップレベルに置かれる。 |
-| `unassigned-storage` | KRS062 | warning | storage が team 割り当てなしにトップレベルに置かれる。 |
-| `unassigned-resource` | KRS063 | warning | bare `resource <id>` がどのストアにも解決しない（dot-notation でも `[external]` でも一意な `entity` でもない）。parser ではなく resolver がモデル全体で判定するため、一致する `entity` が宣言されると編集ゼロで昇格し警告は消える。曖昧（一致する entity の宣言が複数。import が複数の system に置いた 1 つの宣言は 1 つと数える）な bare id は未解決のまま残り、衝突自体は `entity-anchor-collision` が報告する。 |
+| `unassigned-client` | KRS059 | warning | client がトップレベルに置かれ、どの system にも属さない。 |
+| `unassigned-database` | KRS060 | warning | database がトップレベルに置かれ、どの system にも属さない。 |
+| `unassigned-queue` | KRS061 | warning | queue がトップレベルに置かれ、どの system にも属さない。 |
+| `unassigned-storage` | KRS062 | warning | storage がトップレベルに置かれ、どの system にも属さない。 |
+| `unassigned-resource` | KRS063 | warning | bare `resource <id>` がどのストアにも解決しない（dot-notation でも `[external]` でも一意な `entity` でもない）。parser ではなく resolver がモデル全体で判定するため、一致する `entity` が宣言されると編集ゼロで昇格し警告は消える。曖昧（一致する entity の宣言が複数。import が複数の system に置いた 1 つの宣言は 1 つと数える）な bare id は未解決のまま残り、衝突自体は `entity-anchor-collision` が報告する。import 結合の診断であり、未解決の import が残るドキュメントでは判定しない（LSP の単一ドキュメント文脈では沈黙し、App / CLI がマージ後モデルで判定する。#3726）。 |
 | `domain-dispersal` | KRS064 | info | 1 つの domain id が scope 内の複数 service にまたがる（事実）。 |
 | `missing-realizes` | KRS065 | info | deploy node に `realizes` プロパティが無い。 |
 | `missing-runtime` | KRS066 | info | deploy node に `runtime` プロパティが無い。 |

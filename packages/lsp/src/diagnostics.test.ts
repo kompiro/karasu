@@ -222,6 +222,35 @@ boundary cluster {
     expect(contains[0].severity).toBe(DiagnosticSeverity.Warning);
   });
 
+  // #3726: a reference whose target is declared in an imported file. The
+  // document references a facet, a delivered client and a realized service it
+  // does not declare; the imported file may declare them, so the editor stays
+  // silent. Each kind's own fixture is in `single-document-context.test.ts`.
+  const crossFileRefs = `system S {
+  service Bff {
+    facets pii
+    delivers App
+  }
+}
+deploy P {
+  oci app {
+    runtime "k8s"
+    realizes Billing
+  }
+}`;
+
+  it("stays silent on references an imported file may declare (#3726)", () => {
+    expect(computeDiagnostics(`import "./model.krs"\n${crossFileRefs}`, false)).toHaveLength(0);
+  });
+
+  it("still reports the same references in a document with no imports (#3726)", () => {
+    const messages = computeDiagnostics(crossFileRefs, false).map(messageOf);
+    expect(messages).toHaveLength(3);
+    expect(messages.find((m) => m.includes("pii"))).toBeDefined();
+    expect(messages.find((m) => m.includes('"App"'))).toBeDefined();
+    expect(messages.find((m) => m.includes("Billing"))).toBeDefined();
+  });
+
   it("tags every karasu diagnostic with source 'karasu'", () => {
     const src = `system EC {
   service A { domain Dup {} }

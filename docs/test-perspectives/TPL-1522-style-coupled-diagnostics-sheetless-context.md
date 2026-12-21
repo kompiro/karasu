@@ -103,7 +103,7 @@ stylesheet を入力に取る diagnostic を追加・変更するとき:
 - **型で強制する asymmetry の台帳**: `packages/lsp/src/single-document-context.ts` の
   `SINGLE_DOCUMENT_CONTEXT` が、kind ごとにシート不在文脈での振る舞い（style 依存型 /
   style 抑制型 / シート非依存 / analyze() が出さない）、import 未解決での振る舞い（文書内だけ /
-  過少報告 / import 先の対象で誤発火）、単一ドキュメント文脈で落とすかを、理由とともに持つ
+  過少報告 / import 先の対象で誤発火 / import がある間は判定しない）、単一ドキュメント文脈で落とすかを、理由とともに持つ
   単一の記録点になっている。`computeDiagnostics` の抑制はこの台帳から
   導く。#1522 の時点では analyze() 呼び出し直上のコメントがこの役を持っていた
 - **register による緩和**: 抑制なしで発火する側に割れる hint は info register
@@ -119,5 +119,8 @@ stylesheet を入力に取る diagnostic を追加・変更するとき:
 - `packages/lsp/src/single-document-context.test.ts` — 台帳の `dependent` / `not-analyzed` の kind が、
   同梱 example をシートなしで analyze() したときに出ないこと、`fires-on-imported-target` と記録した kind の
   集合が fixture の集合と一致し、それぞれ import 先に対象がある単一ドキュメントで発火すること、
-  `legend-ref-unresolved`（style 抑制型）がシートなしで発火し対象を選ぶシートで消えることを確かめる。
-  import 先の対象で誤発火する kind の多くは今も LSP に出る（台帳に記録済み、挙動は変えていない）
+  `declines-with-imports` と記録した kind の集合も fixture の集合と一致し、それぞれ import を持つ文書では
+  出ず、同じ参照で import を外した文書では出ること（#3726）、
+  `legend-ref-unresolved`（style 抑制型）がシートなしで発火し対象を選ぶシートで消えることを確かめる
+- `packages/core/src/resolver/import-declined-warnings.test.ts` — `declines-with-imports` の kind が、
+  マージ後モデルでは import 先の対象を見つけて出ず、どのファイルにも無い対象には出ること（#3726）
