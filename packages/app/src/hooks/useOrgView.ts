@@ -126,7 +126,13 @@ export function useOrgView(
       // Org's fingerprint intentionally omits nodeMetadata (it carries none).
       // The entry is part of it: two files can draw the same org view, and the
       // path index of the one now open must still replace the other's (#3598).
-      fingerprint: `${entryPath}\n${computeViewResultFingerprint({ svg, warnings: orgBase.warnings, diagnostics })}`,
+      // So are the path index and the ids, which an edit outside the org view
+      // (a new service or usecase) changes without changing its SVG (#4138).
+      fingerprint: [
+        entryPath,
+        computeViewResultFingerprint({ svg, warnings: orgBase.warnings, diagnostics }),
+        JSON.stringify([[...orgBase.nodePathIndex], orgBase.anchorIds]),
+      ].join("\n"),
       // On error keep the prior org metadata (only swap in the stale SVG +
       // fresh diagnostics), matching the prior per-hook behavior.
       errorState: (svgToShow, prev) => ({
