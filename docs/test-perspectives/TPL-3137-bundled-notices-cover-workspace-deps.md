@@ -44,17 +44,19 @@ scope:
 - [ ] 配布物がバンドルする workspace パッケージを列挙し、その prod 依存が notices に載っているか（dependencies だけでなく、alias でバンドルする devDependencies も見る）
 - [ ] notices の生成器は、バンドルする workspace パッケージを手で列挙せず、依存グラフかバンドルの中身から求めているか
 - [ ] 依存一覧を引くとき、パッケージを名前でなくディレクトリで指しているか（同名の root やパッケージに当たらないか）
-- [ ] 実際の tarball / `.vsix` の notices を、バンドルに入る既知の第三者パッケージ名で検査するテストがあるか
+- [ ] 実際の tarball / `.vsix` の notices を、バンドルに入る既知の第三者パッケージ名で検査するテストがあるか [guard: `packages/vscode/pack/vsix-notices.test.ts`, `packages/cli/pack/serve-from-tarball.test.ts`]
 
 ## 既知の対処パターン
 
 - 生成器が `workspace:` の依存を辿り、到達したパッケージのディレクトリを `--filter <dir>` で並べて 1 回で一覧する（#3137 で実装。pnpm は相対パスの `--filter` しか照合しないので、パッケージのディレクトリから相対で渡す。対象パッケージ自身は devDependencies も辿り、辿った先は devDependencies を辿らない。peerDependencies と optionalDependencies はバンドラが解決するので、どちらでも辿る。pnpm は一致しない `--filter` を黙って捨てて exit 0 で終わるので、`pnpm ls` で選ばれたプロジェクトを照合し、漏れたら落とす）
 - esbuild の metafile から出力に寄与した `node_modules` 配下のパッケージを数え、notices と照合する。Vite のバンドルには使えない（#3137 で検討し、生成には採らなかった）
+- 照合するパッケージは手で並べず、出荷するバンドルから読む（#4014）。esbuild のバンドルは minify していなければ各モジュールの前に `// <path>` のコメントを書くので、そのパスが指す `node_modules/<name>/package.json` から名前と版を取る。Vite のバンドルは同じ設定でメモリ上にもう一度ビルドし、出荷したファイルとバイト単位で一致することを確かめてから、chunk の `modules` とスタイルシートの `@import` が指すパッケージを読む。Vitest の中では `NODE_ENV=test` が Vite のビルドに入るので外す
 
 ## 関連テスト
 
 - `scripts/ci/generate-third-party-notices.test.ts`（`bundledWorkspaceDirs`）: 対象パッケージは devDependencies も辿る、辿った先は devDependencies を辿らない、peerDependencies と optionalDependencies も辿る、循環で止まる、link が無ければ落ちる、を fixture で検査する。`directoryFilters` と `unselectedDirs` で、`--filter` のパスの形と、pnpm が選ばなかったディレクトリの検出を確かめる。実 repo でも CLI から core / i18n に届き、workspace root に届かないことを確かめる
-- `packages/cli/pack/serve-from-tarball.test.ts`（`pnpm --filter ./packages/cli run test:pack`）: 実際の tarball の notices に `smol-toml` が載り、root だけの依存 `@resvg/resvg-wasm` が載らないことを検査する。同梱した app の notices にも `smol-toml` が載ることを見る
+- `packages/cli/pack/serve-from-tarball.test.ts`（`pnpm --filter ./packages/cli run test:pack`）: 実際の tarball の notices に `smol-toml` が載ることを検査する。`dist/index.js` と同梱した app（`dist/app/`）の各バンドルについて、中に入った第三者パッケージをバンドルから読み、それぞれの notices に同じ版で載ることを確かめる。root の依存のうち、バンドルする workspace パッケージのどれも宣言しないもの（今は `@resvg/resvg-wasm`）が載らないことも見る。読み方は `scripts/ci/bundled-packages.ts` にあり、`scripts/ci/bundled-packages.test.ts` が fixture で確かめる
+- `packages/vscode/pack/vsix-notices.test.ts`（`pnpm --filter karasu-vscode run test:pack`、CI では `Build (vscode)` の後）: `vsce package --no-dependencies` で `.vsix` を作って展開し、`out/extension.js`・`out/server.js`・`out/webview/viewer.js` に入った第三者パッケージが、`.vsix` の notices に同じ版で載ることを検査する。root だけの依存が載らないことも CLI と同じ形で見る。CSS の `url()` が指すパッケージのファイル（フォントなど）と、依存が自分の dist に取り込んだ別パッケージのコードは数えない
 
 ## 関連 TPL
 
