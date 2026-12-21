@@ -10,8 +10,9 @@ Adds to the root `REVIEW.md`. Only rules a program cannot decide. Rules end with
   that view compile/render goes through `useDebouncedCompile`, and that a test resolves a slow
   earlier run after a fast later one. _(Important)_ (TPL-1534, TPL-1535)
 - When a diff restores state from a URL hash or share payload outside `parseHash`, check that the
-  value is re-applied after the later seed reset, not only dispatched on mount. _(Important)_
-  (TPL-1842)
+  value is re-applied after the later seed reset, not only dispatched on mount. When a Back or
+  Forward entry names another file, check that its tab, highlight and drill wait for that file's
+  reset and index, and that nothing is written over the entry until then. _(Important)_ (TPL-1842)
 - When a diff builds a link for other people from `window.location`, check that the origin is one
   the recipient can open (supplied by the host), that the current pathname is not carried over,
   and that the destination serves the path. _(Important)_ (TPL-3162)
