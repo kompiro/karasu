@@ -24,9 +24,6 @@ assumptions:
   - "grep: packages/core/src/view/deploy-view-extract.ts :: diffState\\?: string"
   - "grep: packages/core/src/diff/diff-style.ts :: line:where\\(:not\\(\\.krs-edge__hitline"
   - "grep: packages/app/src/styles/components/diff.css :: krs-edge__hitline"
-  - "file: packages/core/src/diff/parallel-edge-diff.test.ts"
-  - "file: packages/core/src/diff/deploy-parallel-edge-diff.test.ts"
-  - "file: packages/core/src/diff/diff-style.test.ts"
 ---
 
 # ADR-4102: 比較モードは辺を両端・種類・書かれたラベルで 1 本ずつ対応付け、ラベルか種類が変わった辺は消えた辺と足された辺として描く
@@ -62,7 +59,7 @@ assumptions:
 
 1. **辺の同一性は `edgeDiffKey` が決める。** 両端・種類・書かれたラベルからなる。機械が付けるラベル（`N domain edges`、リソースの辺の `W` / `R`）と、domain の辺から導いた service の辺（`implicit`）のラベルは含めない。導いた辺は、もとの domain の辺の本数やラベルが変わっても 1 本の同じ辺のままにする
 2. **対応付けは `pairEdgesOneByOne` が 1 か所で行う。** 同じキーのコピーは数えて 1 本ずつ組にし、相手の無い before 側の辺も描く対象（union）に残す。System ビューと Deploy ビューが同じ関数を使う
-3. **diff のマップは 2 種類のキーを持つ。** 各辺の状態を `edgeDiffKey` の下に、両端の組の状態を `edgeKey` の下に書く。組の状態は組の中の状態を畳んだもの（すべて同じならその状態、違えば `changed`）で、組しか知らない読み手（畳んだカテゴリの stub、マップを外から読む利用者）が答えを得られる。2 つのキーの形は重ならない（`edgeDiffKey` は `["` で始まり、`edgeKey` はそうならない。ADR-3702 と同じ考え方）。読み手はすべて `edgeDiffStateOf` を通る
+3. **diff のマップは 2 種類のキーを持つ。** 各辺の状態を `edgeDiffKey` の下に、両端の組の状態を `edgeKey` の下に書く。組の状態は組の中の状態を畳んだもの（すべて同じならその状態、違えば `changed`）で、組しか知らない読み手（マップを外から読む利用者、自分のエントリを持たない辺の読み手。`edgeDiffStateOf` の fallback）が答えを得られる。2 つのキーの形は重ならない（`edgeDiffKey` は `["` で始まり、`edgeKey` はそうならない。ADR-3702 と同じ考え方）。読み手はすべて `edgeDiffStateOf` を通る
 4. **Deploy ビューの依存線も同じ規則に従う**（kompiro の決定、#4175、2026-12-21）。依存線は組の最初の辺を描く。その辺が変われば、1 本を `changed` にするのではなく、古い線を removed、新しい線を added として 2 本描く。線は種類を持たずに描かれるので、状態は描画側でキーを作り直さず、線そのもの（`DeployGhostEdge.diffState`）に載せる。kompiro はこれに伴う 2 つの結果も受け入れた
    - 2 本のうち最初の辺を消すと、残った辺が added に見える（あったが描かれていなかった辺が、描かれる辺になる）
    - Deploy ビューが描かない 2 本目の辺を足しても、線は unchanged のまま
