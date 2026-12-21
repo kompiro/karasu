@@ -112,21 +112,22 @@ describe("formatter node-property comment placement", () => {
 // writes a spelling the parser reads back differently. The table above makes a
 // new construct bring a fixture, so it joins this check too.
 describe("formatter node-property coverage with ids that need quotes", () => {
-  const respellings = Object.keys(HOSTILE_RESPELLINGS) as HostileRespelling[];
+  const respellings: HostileRespelling[] = Object.keys(HOSTILE_RESPELLINGS);
   for (const [key, src] of Object.entries(FIXTURES)) {
     it.each(respellings)(
       `round-trips the ${key} fixture with every id respelled: %s`,
       (respelling) => {
-        const hostile = withHostileIds(src, respelling);
-        expect(hostile).not.toBe(src);
-        const before = Parser.parse(hostile);
-        expect(before.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+        for (const hostile of withHostileIds(src, respelling)) {
+          expect(hostile).not.toBe(src);
+          const before = Parser.parse(hostile);
+          expect(before.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
 
-        const formatted = format(hostile);
-        const after = Parser.parse(formatted);
-        expect(after.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-        expect(stripLocations(after.value)).toEqual(stripLocations(before.value));
-        expect(format(formatted)).toBe(formatted);
+          const formatted = format(hostile);
+          const after = Parser.parse(formatted);
+          expect(after.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+          expect(stripLocations(after.value)).toEqual(stripLocations(before.value));
+          expect(format(formatted)).toBe(formatted);
+        }
       },
     );
   }

@@ -45,7 +45,7 @@ const FIXTURES = {
   databases: `database DB {\n  label "DB"\n}\n`,
   queues: `queue Q {\n  label "Q"\n}\n`,
   storages: `storage St {\n  label "St"\n}\n`,
-  deploys: `deploy P {\n  oci "api" {\n    runtime "Node.js 20"\n  }\n}\n`,
+  deploys: `deploy P {\n  oci api {\n    runtime "Node.js 20"\n  }\n}\n`,
   organizations: `organization O {\n  team T { label "T" }\n}\n`,
   boundaries: `system S {\n  service A { label "A" }\n}\nboundary g {\n  label "G"\n  contains A\n}\n`,
   facets: `facet pii {\n  label "PII"\n  description "Handled per ADR-1421"\n  link "https://example.com/adr/1421" "ADR-1421"\n}\n`,
@@ -118,21 +118,22 @@ describe("formatter top-level coverage", () => {
 // writes a spelling the parser reads back differently. The table above makes a
 // new construct bring a fixture, so it joins this check too.
 describe("formatter top-level coverage with ids that need quotes", () => {
-  const respellings = Object.keys(HOSTILE_RESPELLINGS) as HostileRespelling[];
+  const respellings: HostileRespelling[] = Object.keys(HOSTILE_RESPELLINGS);
   for (const [key, src] of Object.entries(FIXTURES)) {
     it.each(respellings)(
       `round-trips the ${key} fixture with every id respelled: %s`,
       (respelling) => {
-        const hostile = withHostileIds(src, respelling);
-        expect(hostile).not.toBe(src);
-        const before = Parser.parse(hostile);
-        expect(before.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+        for (const hostile of withHostileIds(src, respelling)) {
+          expect(hostile).not.toBe(src);
+          const before = Parser.parse(hostile);
+          expect(before.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
 
-        const formatted = format(hostile);
-        const after = Parser.parse(formatted);
-        expect(after.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-        expect(stripLocations(after.value)).toEqual(stripLocations(before.value));
-        expect(format(formatted)).toBe(formatted);
+          const formatted = format(hostile);
+          const after = Parser.parse(formatted);
+          expect(after.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+          expect(stripLocations(after.value)).toEqual(stripLocations(before.value));
+          expect(format(formatted)).toBe(formatted);
+        }
       },
     );
   }

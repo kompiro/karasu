@@ -237,6 +237,11 @@ describe("REFERENCE_DATA.nodeKinds ↔ parser", () => {
   // `canContain`, so it warns wherever the kind is nested and both sides
   // agree. Whether a kind may stand at the top level is measured, not listed:
   // `<kind> X {}` alone in a file must parse cleanly into a node of that kind.
+  // A future top-level kind whose bare `X {}` form errors (one that needs a
+  // property to parse) is counted as nested, so it fails here until it is
+  // listed under a parent or this probe learns its form: loud, not silent.
+  // Not covered: a kind that may stand at the top level and is also meant to
+  // nest, and a kind's own `canContain`.
   it("lists every kind that cannot stand at the top level in some parent's canContain", () => {
     const kinds = REFERENCE_DATA.nodeKinds.map((k) => k.kind);
     const topLevel = kinds.filter(parsesAtTopLevel);

@@ -100,6 +100,29 @@ function permutations(n: number): number[][] {
   );
 }
 
+/** Above this many imports, every order is too many to resolve (6! = 720). */
+const MAX_FULL_PERMUTATION = 5;
+
+/**
+ * The orders to resolve `n` imports in: all of them up to
+ * `MAX_FULL_PERMUTATION`, and above it every rotation plus every swap of two
+ * statements, so each statement still comes first once and each pair is
+ * tried both ways round.
+ */
+function orders(n: number): number[][] {
+  if (n <= MAX_FULL_PERMUTATION) return permutations(n);
+  const identity = Array.from({ length: n }, (_, i) => i);
+  const rotations = identity.map((_, by) => [...identity.slice(by), ...identity.slice(0, by)]);
+  const swaps = identity.flatMap((a) =>
+    identity.slice(a + 1).map((b) => {
+      const order = [...identity];
+      [order[a], order[b]] = [order[b], order[a]];
+      return order;
+    }),
+  );
+  return [...rotations, ...swaps];
+}
+
 interface Entry {
   name: string;
   source: string;
@@ -166,9 +189,9 @@ describe("every example with two or more imports", () => {
   it("gives the same collision verdict, nodes and diagnostics in every import order", async () => {
     const differ: string[] = [];
     for (const entry of entries) {
-      const orders = permutations(entry.spans.length);
+      const tried = orders(entry.spans.length);
       const outcomes = await Promise.all(
-        orders.map((order) => resolveWith(files, entry.name, reorder(entry, order))),
+        tried.map((order) => resolveWith(files, entry.name, reorder(entry, order))),
       );
       const [first] = outcomes;
       for (const [i, outcome] of outcomes.entries()) {
@@ -177,7 +200,7 @@ describe("every example with two or more imports", () => {
           : !first.collides &&
             outcome.nodes.join("\n") === first.nodes.join("\n") &&
             outcome.diagnostics.join("\n") === first.diagnostics.join("\n");
-        if (!same) differ.push(`${entry.name} order ${orders[i].join(",")}`);
+        if (!same) differ.push(`${entry.name} order ${tried[i].join(",")}`);
       }
     }
     expect(differ).toEqual([]);

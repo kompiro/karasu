@@ -40,18 +40,25 @@ const ANCHOR_VIEWS = ["system", "deploy", "org", "entity"] as const;
 
 /**
  * How the SPA addresses the level a static anchor names: the `buildHash` call
- * for the same view and id. A `Record` over `ANCHOR_VIEWS`, and a static anchor
- * outside those views is a stray above, so a new anchor view does not compile
- * until it says how the SPA reaches it. `deploy` is `null`: in the SPA it is a
- * single-level whole-view tab, `#krs-deploy`, outside the `anchorId` grammar
- * (the documented exception in docs/spec/permalink.md).
+ * for the same view, with the drill path the SPA holds for that id (the path
+ * index it restores a hash with: `nodePathIndex` for system and entity, the
+ * team path for org; `[]` at the root). A `Record` over `ANCHOR_VIEWS`, and a
+ * static anchor outside those views is a stray above, so a new anchor view
+ * does not compile until it says how the SPA reaches it.
+ *
+ * `deploy` is `null`, not compared. The SPA's deploy view is the single-level
+ * tab `#krs-deploy`, which docs/spec/permalink.md documents as outside the
+ * `anchorId` grammar. The static bundle's deploy level is `#krs-deploy-root`,
+ * which the spec does not mention and the SPA's `parseHash` does not read, so
+ * a static deploy anchor does not open the deploy view in the app. That gap is
+ * an open question for the maintainer, not a decision recorded anywhere.
  */
 const SPA_HASH = {
-  system: (id) => buildHash("system", id === "root" ? [] : [id]),
-  entity: (id) => buildHash("system", id === "root" ? [] : [id], { entityView: true }),
-  org: (id) => buildHash("org", id === "root" ? [] : [id]),
+  system: (path) => buildHash("system", path),
+  entity: (path) => buildHash("system", path, { entityView: true }),
+  org: (path) => buildHash("org", path),
   deploy: null,
-} satisfies Record<(typeof ANCHOR_VIEWS)[number], ((id: string) => string) | null>;
+} satisfies Record<(typeof ANCHOR_VIEWS)[number], ((path: string[]) => string) | null>;
 
 /**
  * Every attribute the SPA matches a hash's `:<highlight>` against. A `Record`
@@ -186,6 +193,62 @@ function relabel(value: unknown): void {
   }
 }
 
+/**
+ * The drill path the SPA holds for `id` in `view`. For system and entity levels
+ * it is the path `useHistoryNavigation` restores a hash with, `nodePathIndex`;
+ * that index holds services, domains and clients only, so for another level the
+ * bundle draws (a usecase) it is the path down the model to the node. For org it
+ * is the team's path from its top-level team down (`orgPathIndex` in
+ * `useAppViews`). Fails loud when the model has no path for an id the bundle
+ * drew a level for.
+ */
+function spaPath(krsFile: KrsFile, view: (typeof ANCHOR_VIEWS)[number], id: string): string[] {
+  const path =
+    view === "org"
+      ? teamPath(krsFile, id)
+      : (krsFile.nodePathIndex.get(id) ?? logicalPath(krsFile, id));
+  if (path === undefined) throw new Error(`no ${view} path for ${id}`);
+  return path;
+}
+
+type Tree = { id: string; kind?: string; children?: Tree[] };
+
+/** The first path from a top-level logical node down to `id`. */
+function logicalPath(krsFile: KrsFile, id: string): string[] | undefined {
+  const roots = [
+    ...krsFile.systems,
+    ...krsFile.services,
+    ...krsFile.domains,
+    ...krsFile.clients,
+  ] as Tree[];
+  for (const root of roots) {
+    const found = pathTo(root, id, []);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function pathTo(node: Tree, id: string, above: string[], only?: string): string[] | undefined {
+  const path = [...above, node.id];
+  if (node.id === id) return path;
+  for (const child of node.children ?? []) {
+    if (only !== undefined && child.kind !== only) continue;
+    const found = pathTo(child, id, path, only);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function teamPath(krsFile: KrsFile, id: string): string[] | undefined {
+  for (const org of krsFile.organizations) {
+    for (const team of org.teams as Tree[]) {
+      const found = pathTo(team, id, [], "team");
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
 function matches(svg: string, pattern: RegExp): string[] {
   return [...svg.matchAll(pattern)].map((m) => m[1]);
 }
@@ -231,10 +294,11 @@ describe("every static bundle", () => {
 
   // TPL-1827: the same target gives the same fragment on both surfaces. Every
   // element anchor the bundle emits is looked up by its view and id, and the
-  // SPA's hash for that view and id has to be exactly `#` and that anchor.
+  // SPA's hash for that view and the drill path it holds for that id has to be
+  // exactly `#` and that anchor.
   it("emits for every element anchor the fragment the SPA builds for the same view and id", () => {
     const compared = new Set<string>();
-    const differ = drawn.flatMap(({ name, ids, svg }) => {
+    const differ = drawn.flatMap(({ name, krsFile, ids, svg }) => {
       const anchors = new Set(anchorsOf(svg));
       return ANCHOR_VIEWS.flatMap((view) => {
         const spa = SPA_HASH[view];
@@ -243,7 +307,8 @@ describe("every static bundle", () => {
           const anchor = anchorId(view, id);
           if (!anchors.has(anchor)) return [];
           compared.add(view);
-          const hash = spa(id);
+          const path = id === "root" ? [] : spaPath(krsFile, view, id);
+          const hash = spa(path);
           return hash === `#${anchor}` ? [] : [`${name}: ${view} ${id}: #${anchor} vs ${hash}`];
         });
       });
