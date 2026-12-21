@@ -132,7 +132,7 @@ describe("the karasu .vsix (TPL-3137)", () => {
   it.each(ESBUILD_BUNDLES)(
     "names every package bundled into $file at its version",
     ({ file, builtIn, entry }) => {
-      const modules = esbuildModulePaths(shipped(file).toString("utf8"));
+      const modules = esbuildModulePaths(shipped(file).toString("utf8"), builtIn);
       // The entry's own comment shows that the bundle still carries module
       // comments (it is not minified) and that they are relative to `builtIn`.
       expect(modules).toContain(entry);

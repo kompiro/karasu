@@ -7,7 +7,7 @@
  * rather than kept by hand: a dependency that enters a bundle later is checked
  * without anyone adding its name.
  */
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -42,15 +42,39 @@ export function packageDirOf(modulePath: string): string | null {
 
 /**
  * The module paths in an unminified esbuild bundle. esbuild opens each
- * module's code with a `// <path>` comment, relative to the directory the
- * build ran in, whatever the module's type (`.js`, `.json`, `.css`, …), so any
- * one-word line comment is taken; one that is not a path under `node_modules`
- * names no package and is dropped later. A minified bundle has none, so the
- * caller must check that the entry's own comment is among them before
- * trusting the set.
+ * module's code with a `// <path>` line at column 0: the path as it is, spaces
+ * included and nothing escaped, relative to the directory the build ran in
+ * (`baseDir`), whatever the module's type (`.js`, `.json`, …). So the rest of
+ * such a line is the path, and it counts when it names an existing file under
+ * `baseDir`; a comment that names no file (a license banner, a word) is not a
+ * module, and one under `node_modules` that names no file throws. A minified bundle has none, so the caller must check that the
+ * entry's own comment is among them before trusting the set.
  */
-export function esbuildModulePaths(code: string): string[] {
-  return [...code.matchAll(/^\/\/ (\S+)$/gm)].map((match) => match[1] as string);
+export function esbuildModulePaths(code: string, baseDir: string): string[] {
+  const paths = new Set<string>();
+  for (const line of code.split("\n")) {
+    if (!line.startsWith("// ")) {
+      continue;
+    }
+    const path = line.slice("// ".length).replace(/\r$/, "");
+    if (path !== "" && isFile(resolve(baseDir, path))) {
+      paths.add(path);
+    } else if (packageDirOf(path) !== null) {
+      // It names a package's file that is not there: the bundle was built
+      // somewhere else, or the path was read wrong. Either way the set
+      // would miss that package.
+      throw new Error(`The bundle's module comment "${line}" names no file under ${baseDir}.`);
+    }
+  }
+  return [...paths];
+}
+
+function isFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
 }
 
 /** A file a JavaScript runtime loads: what a bundle check must account for. */
@@ -94,31 +118,27 @@ export function packagesOfModules(modulePaths: readonly string[], baseDir: strin
 const NOTICES_TITLE = "# Third-Party Notices";
 
 /**
- * The packages a generated `THIRD_PARTY_NOTICES.md` lists, from its
- * `## <name>@<version>` headings. Headings inside a fenced license text
- * (`## Purpose` in the Blue Oak licence) are skipped. Throws when the file
- * does not open with the generator's title, so a renamed or hand-written file
- * fails here instead of reading as "lists nothing".
+ * The packages a generated `THIRD_PARTY_NOTICES.md` lists. The generator
+ * (`renderNotices`) opens each entry with `## <name>@<version>`, a blank line
+ * and `License: <SPDX>`, so a heading counts only in that frame. License
+ * texts are pasted in unescaped, so they may hold their own `## ` headings
+ * (`## Purpose` in the Blue Oak licence) and even stray code fences; neither
+ * is read as an entry, and a stray fence cannot hide the entries after it.
+ * Throws when the file does not open with the generator's title, so a renamed
+ * or hand-written file fails here instead of reading as "lists nothing".
  */
 export function noticedPackages(markdown: string): PackageId[] {
   if (!markdown.startsWith(`${NOTICES_TITLE}\n`)) {
     throw new Error(`The notices do not start with "${NOTICES_TITLE}".`);
   }
+  const lines = markdown.split("\n");
   const packages: PackageId[] = [];
-  let inFence = false;
-  for (const line of markdown.split("\n")) {
-    if (line.startsWith("```")) {
-      inFence = !inFence;
-      continue;
-    }
-    if (inFence) {
-      continue;
-    }
+  lines.forEach((line, i) => {
     const match = /^## ((?:@[^/\s]+\/)?[^@\s]+)@(\S+)$/.exec(line);
-    if (match !== null) {
+    if (match !== null && lines[i + 1] === "" && lines[i + 2]?.startsWith("License: ")) {
       packages.push({ name: match[1] as string, version: match[2] as string });
     }
-  }
+  });
   return packages;
 }
 
@@ -137,33 +157,93 @@ export interface BuiltChunk {
 
 const STYLESHEET = /\.(?:css|scss|sass|less|styl)(?:\?|$)/;
 
+/** The part of PostCSS that `cssImportedPackages` uses: its parser and the at-rules it finds. */
+export interface CssParser {
+  parse(
+    css: string,
+    options: { from: string },
+  ): { walkAtRules(callback: (rule: { name: string; params: string }) => void): void };
+}
+
+/**
+ * PostCSS as the Vite build of the package at `packageRoot` carries it (Vite
+ * depends on it), so reading a stylesheet needs no dependency of its own.
+ */
+export function postcssFrom(packageRoot: string): CssParser {
+  const vitePath = createRequire(join(packageRoot, "package.json")).resolve("vite");
+  return createRequire(vitePath)("postcss") as CssParser;
+}
+
+/** The at-rules that pull another stylesheet, or a plugin that writes CSS, into the output. */
+const IMPORTING_AT_RULES = new Set(["import", "plugin", "reference"]);
+
+/**
+ * The URL an `@import`, `@plugin` or `@reference` names: the string or `url()`
+ * its parameters open with (`"x"`, `'x'`, `url(x)`, `url("x")`), before any
+ * `layer()` or media query. Throws on any other form, so a spelling this does
+ * not know fails instead of being skipped.
+ */
+function atRuleUrl(params: string): string {
+  const text = params.trim();
+  const quoted = /^(["'])((?:\\.|(?!\1)[^\\])*)\1/.exec(text);
+  if (quoted !== null) {
+    return unescapeCss(quoted[2] as string);
+  }
+  const url = /^url\(\s*(?:(["'])((?:\\.|(?!\1)[^\\])*)\1|([^"'()\s]+))\s*\)/i.exec(text);
+  if (url !== null) {
+    return unescapeCss((url[2] ?? url[3]) as string);
+  }
+  throw new Error(`Cannot read the URL of an at-rule with parameters ${params}.`);
+}
+
+function unescapeCss(text: string): string {
+  return text.replace(/\\(.)/g, "$1");
+}
+
+/** Whether `spec` names a file on another host (`https:`, `data:`, protocol-relative `//`). */
+function isRemote(spec: string): boolean {
+  return /^[a-z][a-z0-9+.-]*:/i.test(spec) || spec.startsWith("//");
+}
+
 /**
  * The `package.json` of every package the stylesheet at `cssPath` reaches by
- * a bare `@import`, `@plugin` or `@reference` (`@import "tailwindcss"`). The
- * CSS processor inlines that code into the CSS asset without making it a
- * module, so the chunk does not list it. Relative imports are followed (and
- * count the package a path into `node_modules` lands in), and
- * so is the stylesheet a bare `@import` or `@reference` lands on inside its
- * package (`packageStylesheet`), so a package's stylesheet that imports
- * another package is counted too. `@plugin` names a build-time plugin whose
- * output is CSS, so its package is counted and not read. Remote URLs are
- * skipped. Throws when an import resolves to nothing.
+ * an `@import`, `@plugin` or `@reference` (`@import "tailwindcss"`). The CSS
+ * processor inlines that code into the CSS asset without making it a module,
+ * so the chunk does not list it. The stylesheet is parsed with PostCSS, so
+ * only real at-rules count: a comment or a string that spells one does not.
+ * Relative imports, and `/`-rooted ones against the Vite `root`, are followed
+ * (and count the package a path into `node_modules` lands in); so is the
+ * stylesheet a bare `@import` or `@reference` lands on inside its package
+ * (`packageStylesheet`), so a package's stylesheet that imports another
+ * package is counted too. `@plugin` names a build-time plugin whose output is
+ * CSS, so its package is counted and not read. Remote URLs are skipped.
+ * Throws when an import resolves to nothing.
  */
-export function cssImportedPackages(cssPath: string, seen = new Set<string>()): string[] {
+export function cssImportedPackages(
+  cssPath: string,
+  options: { root: string; parser: CssParser },
+  seen = new Set<string>(),
+): string[] {
   if (seen.has(cssPath)) {
     return [];
   }
   seen.add(cssPath);
-  const css = readFileSync(cssPath, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules: { name: string; params: string }[] = [];
+  options.parser.parse(readFileSync(cssPath, "utf8"), { from: cssPath }).walkAtRules((rule) => {
+    if (IMPORTING_AT_RULES.has(rule.name.toLowerCase())) {
+      rules.push({ name: rule.name.toLowerCase(), params: rule.params });
+    }
+  });
   const found: string[] = [];
-  for (const match of css.matchAll(/@(import|plugin|reference)\s+(?:url\(\s*)?["']([^"']+)["']/g)) {
-    const rule = match[1] as string;
-    const spec = match[2] as string;
-    if (/^[a-z]+:/i.test(spec)) {
+  for (const rule of rules) {
+    const spec = atRuleUrl(rule.params);
+    if (isRemote(spec)) {
       continue;
     }
     if (spec.startsWith(".") || spec.startsWith("/")) {
-      const target = resolve(dirname(cssPath), spec);
+      const target = spec.startsWith("/")
+        ? join(options.root, spec)
+        : resolve(dirname(cssPath), spec);
       if (!existsSync(target)) {
         throw new Error(`${cssPath} imports ${spec}, which does not exist.`);
       }
@@ -173,15 +253,15 @@ export function cssImportedPackages(cssPath: string, seen = new Set<string>()): 
       if (packageDir !== null) {
         found.push(join(packageDir, "package.json"));
       }
-      found.push(...cssImportedPackages(target, seen));
+      found.push(...cssImportedPackages(target, options, seen));
       continue;
     }
     const name = /^(?:@[^/]+\/)?[^/]+/.exec(spec)?.[0] as string;
     const manifest = findPackageManifest(dirname(cssPath), name, cssPath);
     found.push(manifest);
-    if (rule !== "plugin") {
+    if (rule.name !== "plugin") {
       const target = packageStylesheet(dirname(manifest), spec.slice(name.length), cssPath, spec);
-      found.push(...cssImportedPackages(target, seen));
+      found.push(...cssImportedPackages(target, options, seen));
     }
   }
   return found;
@@ -275,6 +355,7 @@ export async function viteChunksInMemory(
 ): Promise<BuiltChunk[]> {
   const vitePath = createRequire(join(packageRoot, "package.json")).resolve("vite");
   const vite = (await import(pathToFileURL(vitePath).href)) as Vite;
+  const parser = postcssFrom(packageRoot);
   // Vitest sets NODE_ENV to `test`, and Vite would build React's development
   // code from it; the package scripts run the build with it unset. They also
   // run it from the package's directory, and rolldown's chunk names depend on
@@ -325,7 +406,12 @@ export async function viteChunksInMemory(
       // A virtual stylesheet would have no file to read; readFileSync throws on it.
       const cssPackages = modules
         .filter((id) => STYLESHEET.test(id))
-        .flatMap((id) => cssImportedPackages(id.replace(/^\0/, "").replace(/\?.*$/, "")));
+        .flatMap((id) =>
+          cssImportedPackages(id.replace(/^\0/, "").replace(/\?.*$/, ""), {
+            root: packageRoot,
+            parser,
+          }),
+        );
       return { fileName: file.fileName, code: file.code, modules: [...modules, ...cssPackages] };
     });
   if (chunks.length === 0) {

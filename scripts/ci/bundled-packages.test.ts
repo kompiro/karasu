@@ -19,6 +19,7 @@ import {
   noticedPackages,
   packageDirOf,
   packagesOfModules,
+  postcssFrom,
   rootOnlyDependencies,
   viteChunksInMemory,
 } from "./bundled-packages.ts";
@@ -53,29 +54,58 @@ describe("packageDirOf (#4014)", () => {
 });
 
 describe("esbuildModulePaths (#4014)", () => {
-  it("reads the module comments esbuild writes, and nothing else", () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "karasu-esbuild-"));
+    for (const file of [
+      "src/extension.ts",
+      "node_modules/semver/index.js",
+      "node_modules/dep/sub dir/x.js",
+      "node_modules/@babel/parser/package.json",
+    ]) {
+      mkdirSync(join(root, file, ".."), { recursive: true });
+      writeFileSync(join(root, file), "");
+    }
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("reads each column-0 comment that names a file, spaces and all", () => {
     const code = [
       '"use strict";',
+      "  // src/extension.ts (indented: a helper's comment)",
       "// src/extension.ts",
       "var a = 1; // not a path",
-      "// ../../node_modules/.pnpm/semver@7.8.6/node_modules/semver/index.js",
+      "// node_modules/semver/index.js",
       "// a comment in the source",
-      "// ../../node_modules/@babel/parser/package.json",
+      "// node_modules/dep/sub dir/x.js",
+      "// node_modules/@babel/parser/package.json",
+      "// src/extension.ts",
     ].join("\n");
-    expect(esbuildModulePaths(code)).toEqual([
+    expect(esbuildModulePaths(code, root)).toEqual([
       "src/extension.ts",
-      "../../node_modules/.pnpm/semver@7.8.6/node_modules/semver/index.js",
-      "../../node_modules/@babel/parser/package.json",
+      "node_modules/semver/index.js",
+      "node_modules/dep/sub dir/x.js",
+      "node_modules/@babel/parser/package.json",
     ]);
+  });
+
+  it("throws on a comment that names a package file which is not there", () => {
+    expect(() => esbuildModulePaths("// node_modules/ghost/index.js\n", root)).toThrow(/ghost/);
   });
 });
 
 describe("noticedPackages (#4014)", () => {
-  it("reads the headings, skipping the ones inside a license text", () => {
+  it("reads the entries, and no heading inside a license text", () => {
     const notices = [
       "# Third-Party Notices",
       "",
       "## @floating-ui/core@1.8.0",
+      "",
+      "License: MIT",
       "",
       "```",
       "## Purpose",
@@ -84,11 +114,35 @@ describe("noticedPackages (#4014)", () => {
       "",
       "## yaml@2.9.1",
       "",
+      "License: ISC",
+      "",
     ].join("\n");
     expect(noticedPackages(notices)).toEqual([
       { name: "@floating-ui/core", version: "1.8.0" },
       { name: "yaml", version: "2.9.1" },
     ]);
+  });
+
+  it("keeps reading after a license text with a stray code fence", () => {
+    const notices = [
+      "# Third-Party Notices",
+      "",
+      "## a@1.0.0",
+      "",
+      "License: MIT",
+      "",
+      "```",
+      "Use it like this:",
+      "```",
+      "a()",
+      "```",
+      "",
+      "## b@2.0.0",
+      "",
+      "License: MIT",
+      "",
+    ].join("\n");
+    expect(noticedPackages(notices).map(({ name }) => name)).toEqual(["a", "b"]);
   });
 
   it("throws on a file the generator did not write", () => {
@@ -165,6 +219,10 @@ describe("cssImportedPackages (#4014)", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  // PostCSS as packages/app's Vite carries it; `root` stands for the Vite root.
+  const parser = postcssFrom(resolve(import.meta.dirname, "../../packages/app"));
+  const read = (path: string): string[] => cssImportedPackages(join(root, path), { root, parser });
+
   it("follows relative imports, and package stylesheets, to the packages a stylesheet pulls in", () => {
     writeFileSync(
       join(root, "src/index.css"),
@@ -179,7 +237,7 @@ describe("cssImportedPackages (#4014)", () => {
       join(root, "src/parts/a.css"),
       '@plugin "@scope/kit/plugin";\n@import "../index.css";',
     );
-    expect(cssImportedPackages(join(root, "src/index.css")).sort()).toEqual(
+    expect(read("src/index.css").sort()).toEqual(
       [
         join(root, "node_modules/@scope/kit/package.json"),
         join(root, "node_modules/deep/package.json"),
@@ -202,7 +260,7 @@ describe("cssImportedPackages (#4014)", () => {
     symlinkSync(join(store, "tw"), join(root, "app/node_modules/tw"), "dir");
     mkdirSync(join(root, "app/src"), { recursive: true });
     writeFileSync(join(root, "app/src/index.css"), '@import "tw";');
-    expect(cssImportedPackages(join(root, "app/src/index.css")).sort()).toEqual(
+    expect(read("app/src/index.css").sort()).toEqual(
       [join(store, "inner/package.json"), join(store, "tw/package.json")].sort(),
     );
   });
@@ -223,19 +281,52 @@ describe("cssImportedPackages (#4014)", () => {
       join(root, "src/index.css"),
       '@import "../node_modules/.pnpm/prism@1.0.0/node_modules/prism/themes/prism.css";',
     );
-    expect(cssImportedPackages(join(root, "src/index.css"))).toEqual([
+    expect(read("src/index.css")).toEqual([
       join(root, "node_modules/.pnpm/prism@1.0.0/node_modules/prism/package.json"),
     ]);
   });
 
+  it("reads only real at-rules, in every URL spelling", () => {
+    mkdirSync(join(root, "node_modules/dep"), { recursive: true });
+    writeFileSync(join(root, "node_modules/dep/package.json"), "{}");
+    writeFileSync(join(root, "node_modules/dep/theme.css"), "a { color: red }");
+    writeFileSync(join(root, "local.css"), "@import url(deep/base.css);");
+    writeFileSync(
+      join(root, "src/index.css"),
+      [
+        // A string that spells an at-rule is not one.
+        `a::before { content: '@import "ghost"'; }`,
+        // Unquoted url() is followed like the quoted form.
+        "@import url(../node_modules/dep/theme.css);",
+        // Protocol-relative is remote, like https:.
+        '@import url("//fonts.example/theme.css");',
+        // `/` is the Vite root, not the file system's.
+        '@import "/local.css" screen;',
+        "@IMPORT 'tw' layer(base);",
+      ].join("\n"),
+    );
+    expect([...new Set(read("src/index.css"))].sort()).toEqual(
+      [
+        join(root, "node_modules/deep/package.json"),
+        join(root, "node_modules/dep/package.json"),
+        join(root, "node_modules/tw/package.json"),
+      ].sort(),
+    );
+  });
+
+  it("throws on an at-rule whose URL it cannot read", () => {
+    writeFileSync(join(root, "src/index.css"), "@import theme;");
+    expect(() => read("src/index.css")).toThrow(/Cannot read the URL/);
+  });
+
   it("throws when an import resolves to nothing", () => {
     writeFileSync(join(root, "src/index.css"), '@import "missing";');
-    expect(() => cssImportedPackages(join(root, "src/index.css"))).toThrow(/missing/);
+    expect(() => read("src/index.css")).toThrow(/missing/);
     writeFileSync(join(root, "src/index.css"), '@import "./gone.css";');
-    expect(() => cssImportedPackages(join(root, "src/index.css"))).toThrow(/gone\.css/);
+    expect(() => read("src/index.css")).toThrow(/gone\.css/);
     // A package import with no stylesheet to land on.
     writeFileSync(join(root, "src/index.css"), '@import "@scope/kit";');
-    expect(() => cssImportedPackages(join(root, "src/index.css"))).toThrow(/no stylesheet/);
+    expect(() => read("src/index.css")).toThrow(/no stylesheet/);
   });
 });
 

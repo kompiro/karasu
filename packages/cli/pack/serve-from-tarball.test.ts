@@ -197,7 +197,10 @@ describe("the karasu tarball and its notices (TPL-1681, TPL-3137, #4014)", () =>
   });
 
   it("names every package bundled into dist/index.js at its version", () => {
-    const modules = esbuildModulePaths(readFileSync(join(work, "package/dist/index.js"), "utf8"));
+    const modules = esbuildModulePaths(
+      readFileSync(join(work, "package/dist/index.js"), "utf8"),
+      CLI_ROOT,
+    );
     // The entry's own comment shows that the bundle still carries module
     // comments (it is not minified) and that they are relative to CLI_ROOT,
     // where `build` runs.
