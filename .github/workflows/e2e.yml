@@ -60,6 +60,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
+      # THROWAWAY (#3528): fail the real job on purpose to see whether the
+      # paired stub's success lets the PR merge. Never merge this.
+      - name: Deliberate failure for #3528 (Playwright)
+        run: exit 1
+
       - uses: pnpm/action-setup@v6.1.1
 
       - uses: actions/setup-node@v7.2.0

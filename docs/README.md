@@ -37,3 +37,5 @@ karasu/
 | テスト                 | Vitest                      |
 | CLI                    | commander                   |
 | 言語サーバー           | LSP（vscode-languageserver） |
+
+<!-- THROWAWAY #3528: a docs path so the paired stub also reports. Never merge. -->
