@@ -20,6 +20,7 @@ import { assignEdgeCanonicalIds } from "./canonical-id.js";
 import { withoutLosingBuiltinVariants } from "./variant-rules.js";
 import { NON_AUTHOR_SHEET_IDS } from "../builtins/non-author-sheets.js";
 import { flattenSheetsInCascadeOrder, mergeInCascadeOrder } from "../style/cascade.js";
+import { unquoteString } from "../formatter/quote-string.js";
 import { viewSpelledEdges, type RespelledEdge, type ViewSpelledEdges } from "../view/view-slice.js";
 import type {
   StyleSheet,
@@ -687,8 +688,8 @@ function toResolvedNodeStyle(props: Record<string, string>): ResolvedNodeStyle {
   if (props["shape"]) {
     const shapeVal = props["shape"];
     if (shapeVal.startsWith("url(")) {
-      const match = shapeVal.match(/url\("(.+?)"\)/);
-      style.shape = match ? { url: match[1] } : "box";
+      const match = shapeVal.match(/url\(("(?:[^"\\]|\\.)+")\)/);
+      style.shape = match ? { url: unquoteString(match[1]) } : "box";
     } else if (SHAPE_KEYWORDS.has(shapeVal)) {
       style.shape = shapeVal as ShapeKind;
     } else if (hasShape(shapeVal)) {
@@ -696,8 +697,8 @@ function toResolvedNodeStyle(props: Record<string, string>): ResolvedNodeStyle {
     }
   }
   if (props["badge-color"]) style.badgeColor = props["badge-color"];
-  if (props["badge-icon"]) style.badgeIcon = stripQuotes(props["badge-icon"]);
-  if (props["badge-label"]) style.badgeLabel = stripQuotes(props["badge-label"]);
+  if (props["badge-icon"]) style.badgeIcon = unquoteString(props["badge-icon"]);
+  if (props["badge-label"]) style.badgeLabel = unquoteString(props["badge-label"]);
 
   return style;
 }
@@ -777,11 +778,6 @@ function toResolvedEdgeStyle(props: Record<string, string>): ResolvedEdgeStyle {
   }
 
   return style;
-}
-
-function stripQuotes(s: string): string {
-  if (s.startsWith('"') && s.endsWith('"')) return s.slice(1, -1);
-  return s;
 }
 
 /**
