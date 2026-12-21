@@ -32,6 +32,11 @@ import {
  * package that ships without the app. This one packs through the real
  * `prepack`, unpacks the tarball elsewhere and runs its bundle.
  *
+ * It also checks the tarball's notices against its bundles (#3137, #4014,
+ * TPL-3137): every third-party package inside `dist/index.js` and the
+ * preview app, read from the bundles, is named at its version, and the
+ * tarball ships no script those checks did not read.
+ *
  * The package's dependencies resolve through a symlink to the workspace's
  * `node_modules`, so the test needs no network.
  */
@@ -144,7 +149,7 @@ afterAll(() => {
   if (work !== undefined) rmSync(work, { recursive: true, force: true });
 });
 
-describe("the karasu tarball (TPL-1681)", () => {
+describe("the karasu tarball and its notices (TPL-1681, TPL-3137, #4014)", () => {
   /** The preview app's chunks, built again in memory (#4014). */
   let appChunks: BuiltChunk[];
 

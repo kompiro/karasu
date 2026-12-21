@@ -141,7 +141,8 @@ const STYLESHEET = /\.(?:css|scss|sass|less|styl)(?:\?|$)/;
  * The `package.json` of every package the stylesheet at `cssPath` reaches by
  * a bare `@import`, `@plugin` or `@reference` (`@import "tailwindcss"`). The
  * CSS processor inlines that code into the CSS asset without making it a
- * module, so the chunk does not list it. Relative imports are followed, and
+ * module, so the chunk does not list it. Relative imports are followed (and
+ * count the package a path into `node_modules` lands in), and
  * so is the stylesheet a bare `@import` or `@reference` lands on inside its
  * package (`packageStylesheet`), so a package's stylesheet that imports
  * another package is counted too. `@plugin` names a build-time plugin whose
@@ -165,6 +166,12 @@ export function cssImportedPackages(cssPath: string, seen = new Set<string>()): 
       const target = resolve(dirname(cssPath), spec);
       if (!existsSync(target)) {
         throw new Error(`${cssPath} imports ${spec}, which does not exist.`);
+      }
+      // A path straight into a package (`../node_modules/x/theme.css`) ships
+      // that package's code as much as `@import "x/theme.css"` does.
+      const packageDir = packageDirOf(target);
+      if (packageDir !== null) {
+        found.push(join(packageDir, "package.json"));
       }
       found.push(...cssImportedPackages(target, seen));
       continue;
@@ -263,9 +270,15 @@ export async function viteChunksInMemory(
   const vitePath = createRequire(join(packageRoot, "package.json")).resolve("vite");
   const vite = (await import(pathToFileURL(vitePath).href)) as Vite;
   // Vitest sets NODE_ENV to `test`, and Vite would build React's development
-  // code from it; the package scripts run the build with it unset.
+  // code from it; the package scripts run the build with it unset. They also
+  // run it from the package's directory, and rolldown's chunk names depend on
+  // the working directory once the build splits into several chunks.
+  // `process.chdir` throws in a worker thread, so a test run in Vitest's
+  // `threads` pool fails here instead of building from the wrong directory.
   const nodeEnv = process.env.NODE_ENV;
+  const cwd = process.cwd();
   delete process.env.NODE_ENV;
+  process.chdir(packageRoot);
   let result: unknown;
   try {
     result = await vite.build({
@@ -275,6 +288,7 @@ export async function viteChunksInMemory(
       build: { write: false },
     });
   } finally {
+    process.chdir(cwd);
     if (nodeEnv !== undefined) process.env.NODE_ENV = nodeEnv;
   }
   const outputs = (Array.isArray(result) ? result : [result]) as { output?: ViteOutputFile[] }[];

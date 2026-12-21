@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -20,7 +21,7 @@ import {
  * TPL-3137). `scripts/ci/generate-third-party-notices.test.ts` checks how the
  * generator walks the workspace; only the packed extension shows whether
  * what it wrote covers what ships. This packs `out/` as the release workflow
- * does (`vsce package --no-dependencies`), unzips it, and requires every
+ * does (`vsce package --no-dependencies`), reads it, and requires every
  * third-party package inside its bundles to be named in its
  * `THIRD_PARTY_NOTICES.md` at the version bundled, and every script it ships
  * to be one of those bundles.
@@ -57,13 +58,24 @@ const WEBVIEW = {
 } as const;
 
 let work: string;
-let unpacked: string;
+/** The `.vsix`'s files by path (`extension/out/extension.js`, …). */
+let packed: Record<string, Uint8Array>;
 let entries: string[];
 let noticed: Set<string>;
 /** The webview's chunks, built again in memory, each with the file it ships as. */
 let webview: { file: string; chunk: BuiltChunk }[];
 
-const shipped = (file: string): string => join(unpacked, "extension", file);
+/** The bytes of `file` (relative to the extension root) inside the `.vsix`. */
+function shipped(file: string): Buffer {
+  const data = packed[`extension/${file}`];
+  if (data === undefined) throw new Error(`The .vsix has no extension/${file}.`);
+  return Buffer.from(data);
+}
+
+/** fflate, which packages/app depends on, to read the `.vsix` (a zip) without an `unzip` binary. */
+const { unzipSync } = createRequire(join(APP_ROOT, "package.json"))("fflate") as {
+  unzipSync(data: Uint8Array): Record<string, Uint8Array>;
+};
 
 /** The packages in `packages` that the notices do not name at that version. */
 function missingFromNotices(packages: readonly PackageId[]): string[] {
@@ -90,13 +102,10 @@ beforeAll(async () => {
     cwd: EXTENSION_ROOT,
     stdio: "pipe",
   });
-  entries = execFileSync("unzip", ["-Z1", vsix], { encoding: "utf8" })
-    .split("\n")
-    .filter((entry) => entry !== "");
-  unpacked = join(work, "unpacked");
-  execFileSync("unzip", ["-q", vsix, "-d", unpacked]);
+  packed = unzipSync(readFileSync(vsix));
+  entries = Object.keys(packed).filter((entry) => !entry.endsWith("/"));
   noticed = new Set(
-    noticedPackages(readFileSync(shipped("THIRD_PARTY_NOTICES.md"), "utf8")).map(formatPackage),
+    noticedPackages(shipped("THIRD_PARTY_NOTICES.md").toString("utf8")).map(formatPackage),
   );
   if (noticed.size === 0) {
     throw new Error("The .vsix's THIRD_PARTY_NOTICES.md names no package.");
@@ -123,7 +132,7 @@ describe("the karasu .vsix (TPL-3137)", () => {
   it.each(ESBUILD_BUNDLES)(
     "names every package bundled into $file at its version",
     ({ file, builtIn, entry }) => {
-      const modules = esbuildModulePaths(readFileSync(shipped(file), "utf8"));
+      const modules = esbuildModulePaths(shipped(file).toString("utf8"));
       // The entry's own comment shows that the bundle still carries module
       // comments (it is not minified) and that they are relative to `builtIn`.
       expect(modules).toContain(entry);
@@ -138,7 +147,7 @@ describe("the karasu .vsix (TPL-3137)", () => {
     for (const { file, chunk } of webview) {
       // The modules describe the shipped file only if the build gives the same bytes.
       expect(
-        Buffer.from(chunk.code).equals(readFileSync(shipped(file))),
+        Buffer.from(chunk.code).equals(shipped(file)),
         `building ${WEBVIEW.config} again gave a ${chunk.fileName} that differs from the .vsix's ${file}`,
       ).toBe(true);
       packages.push(...packagesOfModules(chunk.modules, APP_ROOT));

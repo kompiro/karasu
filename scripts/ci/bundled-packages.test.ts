@@ -1,14 +1,26 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   cssImportedPackages,
   esbuildModulePaths,
+  formatPackage,
   noticedPackages,
   packageDirOf,
   packagesOfModules,
   rootOnlyDependencies,
+  viteChunksInMemory,
 } from "./bundled-packages.ts";
 
 describe("packageDirOf (#4014)", () => {
@@ -175,6 +187,27 @@ describe("cssImportedPackages (#4014)", () => {
     );
   });
 
+  it("counts the package a relative path into node_modules lands in", () => {
+    mkdirSync(join(root, "node_modules/.pnpm/prism@1.0.0/node_modules/prism/themes"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(root, "node_modules/.pnpm/prism@1.0.0/node_modules/prism/package.json"),
+      "{}",
+    );
+    writeFileSync(
+      join(root, "node_modules/.pnpm/prism@1.0.0/node_modules/prism/themes/prism.css"),
+      "pre { color: red }",
+    );
+    writeFileSync(
+      join(root, "src/index.css"),
+      '@import "../node_modules/.pnpm/prism@1.0.0/node_modules/prism/themes/prism.css";',
+    );
+    expect(cssImportedPackages(join(root, "src/index.css"))).toEqual([
+      join(root, "node_modules/.pnpm/prism@1.0.0/node_modules/prism/package.json"),
+    ]);
+  });
+
   it("throws when an import resolves to nothing", () => {
     writeFileSync(join(root, "src/index.css"), '@import "missing";');
     expect(() => cssImportedPackages(join(root, "src/index.css"))).toThrow(/missing/);
@@ -201,5 +234,62 @@ describe("rootOnlyDependencies (#4014)", () => {
     expect(rootOnlyDependencies(join(repoRoot, "packages/nest"), repoRoot)).not.toContain(
       "@resvg/resvg-wasm",
     );
+  });
+});
+
+describe("viteChunksInMemory (#4014)", () => {
+  // Vite from packages/app, linked into a fixture project that splits into an
+  // entry chunk and a lazy chunk which imports a package.
+  const vite = realpathSync(resolve(import.meta.dirname, "../../packages/app/node_modules/vite"));
+  let root: string;
+
+  beforeEach(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), "karasu-vite-")));
+    mkdirSync(join(root, "src"));
+    mkdirSync(join(root, "node_modules/dep"), { recursive: true });
+    symlinkSync(vite, join(root, "node_modules/vite"), "dir");
+    writeFileSync(join(root, "package.json"), JSON.stringify({ name: "fx", type: "module" }));
+    writeFileSync(
+      join(root, "node_modules/dep/package.json"),
+      JSON.stringify({ name: "dep", version: "1.2.3", main: "index.js" }),
+    );
+    writeFileSync(
+      join(root, "node_modules/dep/index.js"),
+      "export function d(x) { return x.repeat(2); }",
+    );
+    writeFileSync(
+      join(root, "vite.config.mjs"),
+      'export default { build: { rollupOptions: { input: "src/main.js" } } };',
+    );
+    writeFileSync(join(root, "src/main.js"), 'import("./lazy.js").then((m) => console.log(m.l));');
+    writeFileSync(
+      join(root, "src/lazy.js"),
+      'import { d } from "dep";\nexport const l = d(location.hash);',
+    );
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("names the chunks as a build run from the package's directory does", async () => {
+    // The reference: `vite build` in the fixture, as `build:serve` runs in packages/app.
+    execFileSync(process.execPath, [join(vite, "bin/vite.js"), "build", "--logLevel", "silent"], {
+      cwd: root,
+    });
+    const written = readdirSync(join(root, "dist/assets")).sort();
+    expect(written.length).toBe(2);
+    // This test runs from another directory, where rolldown names the entry
+    // chunk differently unless the build moves into the package.
+    expect(process.cwd()).not.toBe(root);
+    const chunks = await viteChunksInMemory(root, "vite.config.mjs");
+    expect(chunks.map((chunk) => chunk.fileName.replace(/^assets\//, "")).sort()).toEqual(written);
+    for (const chunk of chunks) {
+      expect(Buffer.from(chunk.code).equals(readFileSync(join(root, "dist", chunk.fileName)))).toBe(
+        true,
+      );
+    }
+    const packages = chunks.flatMap((chunk) => packagesOfModules(chunk.modules, root));
+    expect(packages.map(formatPackage)).toEqual(["dep@1.2.3"]);
   });
 });
