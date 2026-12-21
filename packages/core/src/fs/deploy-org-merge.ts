@@ -67,6 +67,7 @@ export class DeployOrgMerge {
     const target = this.writable(owner, owner.organizations, held, copyOrganization);
     this.reconciler.reconcileLabel(target, source);
     this.reconciler.reconcileDescription(target, source);
+    this.reconciler.unionLinks(target, source);
     for (const team of source.teams) {
       if (target.teams.includes(team)) continue;
       if (target.teams.some((t) => t.id === team.id)) {

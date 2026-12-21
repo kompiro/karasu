@@ -1,8 +1,12 @@
-import type { Diagnostic, KrsFile } from "../types/ast.js";
+import type { Diagnostic, KrsFile, LinkEntry, SystemNode } from "../types/ast.js";
 import type { SourceRange } from "../types/tokens.js";
 import { resolvePath } from "./path-utils.js";
 
 type ReconciledProperty = "label" | "description";
+/** The list-valued parts of a reopened `system` that S3 unions instead of choosing one. */
+type UnionedProperty = "tags" | "annotations" | "annotationParams" | "facets" | "links";
+/** A block whose `link` lines S3 / S4 union: `system` and `organization`. */
+type LinkedBlock = { properties: { links: LinkEntry[] } };
 type BlockKind = "system" | "deploy" | "organization";
 
 /** A top-level block S3 reconciles across files: `system`, `deploy` or `organization`. */
@@ -43,6 +47,11 @@ export class PropertyReconciler {
    * must not decide the warning.
    */
   private conflicts = new WeakMap<object, Map<ReconciledProperty, Map<string, PropertyOrigin>>>();
+  /**
+   * For a block a union was made on, the distance of the closest declaration
+   * of each entry, by entry key. An entry without one is the block's own.
+   */
+  private entryDepth = new WeakMap<object, Map<UnionedProperty, Map<string, number>>>();
 
   constructor(private readonly report: (diagnostic: Diagnostic) => void) {}
 
@@ -64,6 +73,13 @@ export class PropertyReconciler {
       this.conflicts.set(
         copy,
         new Map([...conflicts].map(([property, values]) => [property, new Map(values)])),
+      );
+    }
+    const depths = this.entryDepth.get(source);
+    if (depths) {
+      this.entryDepth.set(
+        copy,
+        new Map([...depths].map(([property, byKey]) => [property, new Map(byKey)])),
       );
     }
   }
@@ -129,6 +145,112 @@ export class PropertyReconciler {
         block.properties.description = value;
       },
     );
+  }
+
+  /**
+   * S3: a reopened `system`'s tags, annotations (with their parameters), facets
+   * and links are the union of every declaration's, with no diagnostic (#3809).
+   * Each entry is ordered by the distance of the closest declaration that has
+   * it, then by merge order, so the result does not depend on which file the
+   * bottom-up merge reached first. A parameter of an annotation comes from the
+   * closest declaration that gives one.
+   */
+  unionLists(target: SystemNode, source: SystemNode): void {
+    this.unionLinks(target, source);
+    const same = (value: string) => value;
+    this.union(
+      target,
+      source,
+      "tags",
+      (b) => b.tags,
+      same,
+      (b, v) => {
+        b.tags = v;
+      },
+    );
+    this.union(
+      target,
+      source,
+      "annotations",
+      (b) => b.annotations,
+      same,
+      (b, v) => {
+        b.annotations = v;
+      },
+    );
+    this.union(
+      target,
+      source,
+      "annotationParams",
+      (b) => Object.entries(b.annotationParams ?? {}),
+      ([name]) => name,
+      (b, v) => {
+        if (v.length > 0) b.annotationParams = Object.fromEntries(v);
+      },
+    );
+    this.union(
+      target,
+      source,
+      "facets",
+      (b) => b.facets ?? [],
+      same,
+      (b, v) => {
+        if (v.length > 0) b.facets = v;
+      },
+    );
+  }
+
+  /**
+   * The links of a reopened `system` or `organization` (S3 / S4), as
+   * {@link unionLists}. One with the same URL and label is kept once.
+   */
+  unionLinks(target: LinkedBlock, source: LinkedBlock): void {
+    this.union(
+      target,
+      source,
+      "links",
+      (b) => b.properties.links,
+      (link) => JSON.stringify([link.url, link.label ?? null]),
+      (b, v) => {
+        b.properties.links = v;
+      },
+    );
+  }
+
+  private union<B extends object, T>(
+    target: B,
+    source: B,
+    property: UnionedProperty,
+    get: (block: B) => readonly T[],
+    key: (entry: T) => string,
+    set: (block: B, entries: T[]) => void,
+  ): void {
+    if (get(source).length === 0) return;
+    const entries = new Map<string, { entry: T; depth: number; order: number }>();
+    for (const block of [target, source]) {
+      const known = this.entryDepth.get(block)?.get(property);
+      const own = this.blockDepth(block);
+      for (const entry of get(block)) {
+        const k = key(entry);
+        const depth = known?.get(k) ?? own;
+        const held = entries.get(k);
+        if (!held) entries.set(k, { entry, depth, order: entries.size });
+        else if (depth < held.depth) entries.set(k, { entry, depth, order: held.order });
+      }
+    }
+    const sorted = [...entries].sort(([, a], [, b]) =>
+      a.depth === b.depth ? a.order - b.order : a.depth < b.depth ? -1 : 1,
+    );
+    set(
+      target,
+      sorted.map(([, e]) => e.entry),
+    );
+    let byProperty = this.entryDepth.get(target);
+    if (!byProperty) {
+      byProperty = new Map();
+      this.entryDepth.set(target, byProperty);
+    }
+    byProperty.set(property, new Map(sorted.map(([k, e]) => [k, e.depth])));
   }
 
   /**
@@ -228,9 +350,14 @@ export class PropertyReconciler {
   private originOf(block: ReconciledBlock, property: ReconciledProperty): PropertyOrigin {
     const recorded = this.propertyOrigin.get(block)?.get(property);
     if (recorded) return recorded;
+    return { depth: this.blockDepth(block), loc: block.loc };
+  }
+
+  /** The distance of the file `block` was declared in; unknown files sort last. */
+  private blockDepth(block: object): number {
     const file = this.blockFile.get(block);
     const depth = file !== undefined ? this.fileDepth.get(file) : undefined;
-    return { depth: depth ?? Number.POSITIVE_INFINITY, loc: block.loc };
+    return depth ?? Number.POSITIVE_INFINITY;
   }
 
   private originsOf(block: object): Map<ReconciledProperty, PropertyOrigin> {
