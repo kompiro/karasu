@@ -70,10 +70,13 @@ export class DeployOrgMerge {
     for (const team of source.teams) {
       if (target.teams.includes(team)) continue;
       if (target.teams.some((t) => t.id === team.id)) {
+        // The one left out is the one to change, and may be in another file
+        // (as `duplicate-node-in-system`, ADR-4048).
         this.report({
           severity: "error",
           code: "duplicate-team-in-organization",
           params: { teamId: team.id, orgId: target.id },
+          loc: team.loc,
         });
       } else {
         target.teams.push(team);
@@ -115,6 +118,9 @@ export class DeployOrgMerge {
    * id conflict: it catches the *identical object* arriving twice, which
    * `import { app, app }` does, and which would otherwise be reported as a
    * conflict with itself.
+   *
+   * The report points at the unit left out, which may be in another file, as
+   * the parser's points at the repeat (#4183).
    */
   private mergeDeployUnits(target: DeployBlock, units: readonly DeployUnit[]): void {
     const seenInSource = new Set<string>();
@@ -127,6 +133,7 @@ export class DeployOrgMerge {
           severity: "error",
           code: "duplicate-node-in-deploy",
           params: { nodeId: unit.id, deployId: target.id },
+          loc: unit.loc,
         });
       } else {
         target.nodes.push(unit);

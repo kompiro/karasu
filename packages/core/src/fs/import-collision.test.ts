@@ -489,3 +489,94 @@ describe("where a top-level definition goes (#4044, ADR-412, ADR-927)", () => {
     expect(reports.filter(([code]) => code === "duplicate-node-in-system")).toEqual([]);
   });
 });
+
+// The merge reports a unit or team two files declare in one `deploy` /
+// `organization`. Like `duplicate-node-in-system`, the error points at the
+// declaration that was not kept, in its own file (#4183, ADR-4048).
+describe("a deploy unit or team declared in two files names the one not kept (#4183)", () => {
+  // `oci X` on line 2, `team T` on line 5.
+  const declares = (runtime: string) =>
+    `deploy D {\n  oci X { runtime "${runtime}" }\n}\norganization O {\n  team T {}\n}\n`;
+
+  async function collisions(files: Record<string, string>) {
+    const fs = new InMemoryFileSystemProvider();
+    for (const [name, source] of Object.entries(files)) await fs.writeFile(`/p/${name}`, source);
+    const { krsFile, diagnostics } = await new ImportResolver(fs).resolve("/p/index.krs");
+    return {
+      kept: {
+        unit: krsFile.deploys[0]?.nodes.map((n) => n.loc.file),
+        team: krsFile.organizations[0]?.teams.map((t) => t.loc.file),
+      },
+      reports: diagnostics.map((d) => [d.code, d.loc?.file, d.loc?.start.line]),
+    };
+  }
+
+  const both = (file: string) => [
+    ["duplicate-node-in-deploy", file, 2],
+    ["duplicate-team-in-organization", file, 5],
+  ];
+
+  it.each([
+    [
+      "shared first",
+      `import "./shared.krs"\nimport "./other.krs"\n`,
+      "/p/shared.krs",
+      "/p/other.krs",
+    ],
+    [
+      "other first",
+      `import "./other.krs"\nimport "./shared.krs"\n`,
+      "/p/other.krs",
+      "/p/shared.krs",
+    ],
+  ])("through whole-file imports, %s", async (_order, index, kept, dropped) => {
+    const result = await collisions({
+      "index.krs": index,
+      "shared.krs": declares("shared"),
+      "other.krs": declares("other"),
+    });
+    expect(result.kept).toEqual({ unit: [kept], team: [kept] });
+    expect(result.reports).toEqual(both(dropped));
+  });
+
+  it("against the importing file's own declaration", async () => {
+    const result = await collisions({
+      "index.krs": `import "./other.krs"\n${declares("mine")}`,
+      "other.krs": declares("other"),
+    });
+    expect(result.kept).toEqual({ unit: ["/p/index.krs"], team: ["/p/index.krs"] });
+    expect(result.reports).toEqual(both("/p/other.krs"));
+  });
+
+  it("through named imports of the unit", async () => {
+    const result = await collisions({
+      "index.krs": `import { X } from "./shared.krs"\nimport { X } from "./other.krs"\n`,
+      "shared.krs": declares("shared"),
+      "other.krs": declares("other"),
+    });
+    expect(result.kept.unit).toEqual(["/p/shared.krs"]);
+    expect(result.reports).toEqual([["duplicate-node-in-deploy", "/p/other.krs", 2]]);
+  });
+
+  // The collision is made in mid.krs's merge; the files that import mid.krs
+  // carry that one report up instead of making another.
+  it.each([
+    ["a two-level chain", { "index.krs": `import "./mid.krs"\n` }],
+    [
+      "a diamond",
+      {
+        "index.krs": `import "./a.krs"\nimport "./b.krs"\n`,
+        "a.krs": `import "./mid.krs"\n`,
+        "b.krs": `import "./mid.krs"\n`,
+      },
+    ],
+  ])("once, through %s", async (_shape, files) => {
+    const result = await collisions({
+      ...files,
+      "mid.krs": `import "./shared.krs"\nimport "./other.krs"\n`,
+      "shared.krs": declares("shared"),
+      "other.krs": declares("other"),
+    });
+    expect(result.reports).toEqual(both("/p/other.krs"));
+  });
+});

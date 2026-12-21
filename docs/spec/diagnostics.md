@@ -89,8 +89,9 @@ and the document they index into.
   `style-file-not-found`). Merge-time facts that name ids rather than
   declarations (`infra-redeclared-across-files` and the like) carry neither.
   `system-property-conflict` does carry a `loc`: the declaration whose value
-  lost. So do `duplicate-node-in-system` and `duplicate-node-id-parent` when an
-  import brings the second declaration: the one that is left out.
+  lost. So do `duplicate-node-in-system`, `duplicate-node-id-parent`,
+  `duplicate-node-in-deploy` and `duplicate-team-in-organization` when an import
+  brings the second declaration: the one that is left out.
 
 Each surface prints a location as follows.
 

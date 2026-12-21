@@ -78,8 +78,9 @@ karasu は未解決参照に対し **warn-don't-error**（spec §S6）に従う�
   代わりにそのパスをメッセージに含む（`file-not-found`、`style-file-not-found`）。
   宣言ではなく id を名指すマージ時の事実（`infra-redeclared-across-files` など）は
   どちらも持たない。`system-property-conflict` は `loc` を持ち、値が負けた側の宣言を指す。
-  import が 2 つ目の宣言を持ち込んだときの `duplicate-node-in-system` と
-  `duplicate-node-id-parent` も `loc` を持ち、残らなかった側の宣言を指す。
+  import が 2 つ目の宣言を持ち込んだときの `duplicate-node-in-system`・
+  `duplicate-node-id-parent`・`duplicate-node-in-deploy`・`duplicate-team-in-organization`
+  も `loc` を持ち、残らなかった側の宣言を指す。
 
 各表示面は位置を次のように印字する。
 
