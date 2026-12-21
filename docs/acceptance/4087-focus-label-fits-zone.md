@@ -8,6 +8,7 @@ type: product
 - **関連 Issue**: [#4087](https://github.com/kompiro/karasu/issues/4087)
 - **Related TPLs**: [TPL-4087](../test-perspectives/TPL-4087-text-width-estimate-checked-against-drawn-width.md)
 - **対象ファイル**: `packages/app/src/components/focus-canvas/label.ts`（`labelTextWidth`）、`packages/core/src/renderer/rendering-constants.ts`（`estimateTextWidth`）
+- **関連 ADR**: [ADR-4060](../adr/4060-pan-selects-nothing-and-focus-label-width.md)
 
 > Relations のキャンバス（focus canvas）は、ラベルを 300 px で折り返す。折り返しは文字幅の見積もりで決めるが、見積もりが実際に描かれる幅より短く、行いっぱいの日本語のラベルは隣のカードの下まで伸びていた。英語でも同じく短かった。見積もりを、ふつうの文が描かれる幅より短くならない値にし（長い数字の並びなど、なお広く描かれる入力はある）、判定はブラウザが描いた幅で行う。
 

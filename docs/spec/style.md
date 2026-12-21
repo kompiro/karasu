@@ -21,7 +21,9 @@ system Example {
 Two differences ([#3140](https://github.com/kompiro/karasu/issues/3140)):
 
 - A word may also contain `-` (`font-size`, `[team-1]`), and a `.` followed by a word joins a dot-notation id (`OrderDB.OrderTable`).
-- A `-` starts a signed number before a digit (`-20px`) and an arrow in `->` / `-->`. Any other `-` or `--`, like a non-ASCII character that starts no word, is a token no position accepts: in a value it is reported as `style-token-type-mismatch` and the declaration takes no effect (`label-offset: - 20px` is refused, not read as `20px`).
+- A `-` starts a signed number before a digit (`-20px`) and an arrow in `->` / `-->`. In a value, a `-` with a word right after it starts that word, as in CSS (`font-family: -apple-system`, [#3430](https://github.com/kompiro/karasu/issues/3430)). Any other `-` or `--`, like a non-ASCII character that starts no word, is a token no position accepts: in a value it is reported as `style-token-type-mismatch` and the declaration takes no effect (`label-offset: - 20px` is refused, not read as `20px`). A selector does not start a word with `-` (`[-x]` and `#-x` are refused).
+
+A string is written in double quotes and reads as a `.krs` string does ([syntax.md § String values and escapes](syntax.md#string-values-and-escapes)): `\n` is a newline, `\"` a double quote, `\\` a backslash, and any other `\X` is `X`. A quoted id or value copied from a model therefore means the same in a sheet (`edge#"a\nb"->c` names the edge from `"a\nb"`). `karasu fmt` writes a string value back on one line with these escapes ([#3523](https://github.com/kompiro/karasu/issues/3523)).
 
 > Related TPLs: [TPL-2707](../test-perspectives/TPL-2707-lexer-must-not-drop-what-the-parser-must-refuse.md) (a character the lexer drops cannot be refused), [TPL-2509](../test-perspectives/TPL-2509-kebab-name-positions-share-one-lexical-rule.md) (every name position reads names with one lexical rule)
 
@@ -384,7 +386,8 @@ length needs its `px`, except `0`, which is the same in every unit
 (`border-width: 0`). A whole value that holds more than one part without a
 comma (`opacity: 0.5 0.2`) is rejected, except where a property takes two
 parts (`label-offset`) or a font name of several words (`font-family: Noto
-Sans, sans-serif`).
+Sans, sans-serif`). An unquoted font name may start with `-`
+(`font-family: -apple-system, sans-serif`).
 
 > Related TPLs: [TPL-3141](../test-perspectives/TPL-3141-style-diagnostic-describes-drawing.md) — a value's bounds live in the schema only and an invalid declaration is dropped once, in the cascade, so the diagnostic describes what is drawn.
 
