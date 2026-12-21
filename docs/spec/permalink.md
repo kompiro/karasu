@@ -14,11 +14,10 @@ Two surfaces resolve the same anchor:
 | **Static rendered SVG** (`buildDrillDownSvg` / all-views export) | Pure CSS `:target` + `:has()`. Opening `<svg-url>#krs-system-Payment` shows that level — no JavaScript. When two nodes share an id, the bundle emits one level for the anchor. For an id the node-path index covers (`service` / `domain` / `client`, top-level infra) that level is the node the SPA resolves the anchor to (the `nodePathIndex` winner); any other id keeps the first level in walk order. The other node's card is drawn without a link, and its uniquely named descendants keep their own levels, opened by their anchor (no card links to them) (#2933). |
 | **nest/app SPA** (`useHistoryNavigation`)                        | Parses the `#krs-…` hash on mount / `popstate` and drills + focuses through the node-path index. The index writes a top-level (Unassigned) node's path without a system segment (`["Api", "Parked"]`); a path without one resolves under the Unassigned frame first, and only falls back to a system's child when no top-level node walks it, so a top-level node sharing an id with a system's child is still reachable (#3113).                                                                                                                                             |
 
-Because both surfaces use the **same grammar**, one anchor is portable for an
-id that `sanitizeId` leaves as written: the fragment you copy from a rendered SVG
-resolves in the app, and vice versa. For an id it rewrites (`a/b` to `a_b`), the
-SPA looks for the id written as the anchor and opens the view's top level when
-the model has none (see `<id>` below).
+Because both surfaces use the **same grammar**, one anchor is portable: the
+fragment you copy from a rendered SVG resolves in the app, and vice versa. This
+holds for an id that `sanitizeId` rewrites (`a/b` to `a_b`) too, as long as no
+other id of the model shares its anchor (see `<id>` below).
 
 ## Anchor grammar
 
@@ -54,10 +53,16 @@ the model has none (see `<id>` below).
   - Ids that differ only in the replaced characters (`a/b` and `a.b`) share one
     anchor, which opens one level. The static bundle gives it to the first of
     them in walk order and draws the other's card without a link, and reports
-    `drill-anchor-shared` for it ([diagnostics](diagnostics.md)). The SPA looks
-    for an element whose `id` is written exactly as the anchor has it: for
-    `#krs-system-a_b` it opens the element `a_b` if the model has one, and the
-    view's top level if it has only `a/b`.
+    `drill-anchor-shared` for it ([diagnostics](diagnostics.md)).
+  - The SPA finds the id an anchor names among every id the model declares for
+    its view (`anchorIdIndex` over `modelAnchorIds` in core): every node of the
+    logical and physical tree, usecases included, for `system` and `entity`, and
+    every organization, team and member for `org`. It is the one id
+    `sanitizeId` turns into the anchor's `<id>`. `#krs-system-order_svc`
+    opens `order/svc`. When two ids share the anchor, the SPA opens the view's
+    top level instead, as the link cannot say which of them it was made for.
+    This holds for an ASCII id too: with both `order_svc` and `order/svc` in the
+    model, `#krs-system-order_svc` opens neither.
 - **`:<highlight>`** _(SPA only)_ — an optional `id` to focus-highlight on
   arrival. The static SVG has no highlight channel (CSS `:target` selects one
   element only), so this suffix is dropped there.
@@ -133,8 +138,8 @@ and are explicitly not identity.
 
 **An anchor made when every non-ASCII character became `_` is stale too**
 ([#4138](https://github.com/kompiro/karasu/issues/4138)). `#krs-system-__` stood
-for any two-character Japanese id. Unless the model has an element whose `id` is
-`__`, it opens the view's top level like a renamed `id`; copy the link again to
-get one that names the element. Anchors of ASCII ids are as they always were.
+for any two-character Japanese id. Unless exactly one id of the model has the
+anchor form `__`, it opens the view's top level like a renamed `id`; copy the
+link again to get one that names the element. Anchors of ASCII ids are as they always were.
 
 > Related TPLs: [TPL-1827](../test-perspectives/TPL-1827-deep-link-anchor-cross-surface-parity.md) — the static-SVG and SPA-hash anchors must stay one id-based grammar; a divergence makes a permalink resolve on one surface but not the other; [TPL-2920](../test-perspectives/TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md) — where two nodes share an id, each consumer of the bare id names its landing, and the static bundle's is the SPA's; [TPL-3113](../test-perspectives/TPL-3113-written-path-resolves-to-its-node.md) — a path written for a node (the index entry, a card's `data-node-path`) resolves back to that node, so a top-level node reached by its system-less path is the one drawn.

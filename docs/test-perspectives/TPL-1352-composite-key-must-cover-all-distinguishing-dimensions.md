@@ -213,13 +213,14 @@ path は segment の区切りを保つ injective な形に揃えること（call
 - 残る衝突では、アンカーを持つノードを 1 つに決め（`anchor-owner.ts`）、もう一方のカードはリンク無しで
   描く。決めるのは view ごと（`krs-system-` と `krs-entity-`）で、レベルを出すノードだけが持てる。
   出さないノードが先に取ると、どこにも着かないアンカーになる
-- アプリは id の文字どおりに引くだけにする。置き換わった形から元の id を探すなら、モデルのすべての id を
-  見ないと候補の数を誤る。`nodePathIndex` は usecase を持たないので、それだけで探すと usecase のリンクが
-  別の domain を開いた
+- アプリは置き換わった形から元の id を、モデルのすべての id（`modelAnchorIds`）から探す（`anchorIdIndex`、`anchorPathIndex`）。
+  候補が 2 つなら開かない。id は view ごとに分ける（team は `krs-org-` だけ）。分けないと別のアンカーの id が衝突に数えられる。`nodePathIndex` だけで探すと候補の数を誤る。`nodePathIndex` は usecase を
+  持たないので、usecase と同じアンカーの domain を開いてしまう
 
 ## 関連テスト
 
 - `packages/core/src/renderer/anchor-non-ascii.test.ts` — "non-ASCII ids of one length (#4138)" / "every shipped example › emits each anchor once"
+- `packages/core/src/renderer/anchor-ids.test.ts` — "anchorIdIndex"
 - `packages/core/src/renderer/svg-renderer.test.ts` — "keeps the sync edge solid when a parallel async edge exists between the same pair"
 - `packages/core/src/renderer/scoped-boundary-render.test.ts` — "collapses a same-named boundary independently per scope"
 - `packages/core/src/parser/node-path.test.ts` — "nodePathRefId (#2714) › tells apart the paths a plain join collapses"

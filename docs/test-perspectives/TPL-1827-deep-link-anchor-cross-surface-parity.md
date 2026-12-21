@@ -79,6 +79,7 @@ history hook をマウントさせ、既存のドリル / フォーカス解決�
 - `packages/core/src/renderer/drill-down-svg.test.ts` — 静的 SVG の `<g id>` が `anchorId` 文法に一致
 - `packages/app/src/utils/inline-share.test.ts` — `decodeShare` の `target` round-trip と不正 view の degrade
 - `packages/app/src/hooks/useHistoryNavigation.test.ts` — "a hash with a non-ASCII id (#4138)" / "a drill into a non-ASCII id (#4138)"（5 つ目の項目）
+- `packages/core/src/renderer/anchor-ids.test.ts` — "anchorIdIndex › finds the id of every element anchor the example bundles draw"。静的バンドルが描くアンカーがすべて、SPA が引く id（`modelAnchorIds` を `anchorIdIndex` で引いた 1 つ）に戻ること。`sanitizeId` が書き換える id のアンカーも含む（#4138）
 - `packages/app/src/render/share-page.test.ts` — "bounces #%s to the SPA with its anchor"（`/s` の受け渡し。5 つ目の項目）
 - `packages/app/src/utils/deep-link-anchor.test.ts` — `resolveDeepLinkHash` が `?krs=` と `#s=` payload target のどちらからでも `#krs-…` を返す
 - `packages/app/src/permalink-corpus.test.ts` — 同梱の全 example と、`sanitizeId` が書き換える id・id と違うラベル・全アンカー view（system / deploy / org / entity）を持つ fixture を静的バンドルに描き、差分出力のバンドル（`bundleSingleLevelViews`）も anchor を持たない 1 階層の SVG で描く。出てきた `id="krs-…"` がすべて、その view が指せる id（system / entity は論理ノード、org はチーム、deploy は `root` だけ）の `anchorId(view, id)` で、`href="#krs-…"` がすべてそのどれかに着くこと（1 つ目の項目）。全要素のラベルを変えて描き直しても、アンカー・リンク・SPA が復元した highlight と drill を照合する属性（`HighlightAttribute` の全要素への `Record` と `data-node-path`）が変わらないこと（2 つ目の項目）。最後のテストが、corpus がこの形を含むことを確かめる。producer を直書きにして sanitize しない、カードのリンクをラベルで引く、の 2 つで赤くなるのを確かめた

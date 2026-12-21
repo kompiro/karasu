@@ -14,11 +14,10 @@
 | **静的レンダリング SVG**（`buildDrillDownSvg` / all-views エクスポート） | 純 CSS `:target` + `:has()`。`<svg-url>#krs-system-Payment` を開くとその階層が表示される（JS 不要）。同じ id のノードが 2 つあるとき、バンドルはその anchor のレベルを 1 つだけ出す。node path index が扱う id（`service` / `domain` / `client`、トップレベルの infra）では、中身は SPA が同じ anchor を解決するノード（`nodePathIndex` の勝者）である。それ以外の id は walk 順で最初のレベルを残す。もう一方のノードのカードはリンクを持たずに描かれ、その下の一意な id のノードは自分のレベルを持つ。そのレベルへリンクするカードは無いので、anchor で開く（#2933）。 |
 | **nest/app SPA**（`useHistoryNavigation`）                               | mount 時 / `popstate` で `#krs-…` ハッシュを解析し、node-path index 経由でドリル + フォーカスする。index はトップレベル（Unassigned）のノードの path を system の段なしで書く（`["Api", "Parked"]`）。system の段のない path はまず Unassigned の枠の下で解決し、トップレベルのノードで歩けないときだけ system の子に戻る。このため system の子と id を共有するトップレベルのノードにも着く（#3113）。                                                                                                                                                                   |
 
-両サーフェスが**同一の文法**を使うため、`sanitizeId` が書いたとおりに残す id
-では、1つのアンカーは可搬である。レンダリング SVG からコピーした fragment は
-アプリでも解決し、その逆も成り立つ。`sanitizeId` が書き換える id（`a/b` が
-`a_b` になる）では、SPA はアンカーの文字どおりの id を探し、モデルに無ければ
-view の最上位を開く（下の `<id>` を参照）。
+両サーフェスが**同一の文法**を使うため、1つのアンカーは可搬である。レンダリング
+SVG からコピーした fragment はアプリでも解決し、その逆も成り立つ。`sanitizeId` が
+書き換える id（`a/b` が `a_b` になる）でも、モデルのほかの id がそのアンカーを
+共有しない限り同じである（下の `<id>` を参照）。
 
 ## アンカー文法
 
@@ -53,9 +52,16 @@ view の最上位を開く（下の `<id>` を参照）。
   - 置き換わる文字だけが違う id（`a/b` と `a.b`）は 1 つのアンカーを共有し、開く階層は
     1 つになる。静的バンドルは、たどる順で最初の id にアンカーを与え、もう一方の
     カードはリンク無しで描き、そのノードに `drill-anchor-shared` を報告する
-    （[診断](diagnostics.ja.md)）。SPA は `id` がアンカーの文字どおりの要素を探す。
-    `#krs-system-a_b` なら、モデルに `a_b` があればそれを開き、`a/b` しか無ければ
-    view の最上位を開く。
+    （[診断](diagnostics.ja.md)）。
+  - SPA は、アンカーが指す id を、モデルがその view について宣言するすべての id
+    から探す（core の `modelAnchorIds` に対する `anchorIdIndex`）。`system` と
+    `entity` では論理・物理のツリーのすべてのノード（usecase を含む）、`org` では
+    すべての organization・team・member である。`sanitizeId` がアンカーの `<id>` に
+    変える id が 1 つだけあれば、それを開く。
+    `#krs-system-order_svc` は `order/svc` を開く。2 つの id がアンカーを共有する
+    ときは、リンクがどちらのために作られたかを決められないので、view の最上位を
+    開く。ASCII の id でも同じで、モデルに `order_svc` と `order/svc` の両方が
+    あれば、`#krs-system-order_svc` はどちらも開かない。
 - **`:<highlight>`** _(SPA のみ)_ — 着地時にフォーカス強調する `id`（任意）。
   静的 SVG は highlight チャネルを持たない（CSS `:target` は1要素のみ選択）ため、
   この接尾は静的 SVG では落とす。
@@ -126,7 +132,7 @@ repo-backed 形が **generation ではなく resolution** であることから 
 
 **ASCII 以外の文字がすべて `_` になっていた頃のアンカーも stale である**
 （[#4138](https://github.com/kompiro/karasu/issues/4138)）。`#krs-system-__` は 2 文字の
-日本語の id ならどれでも指していた。`id` が `__` の要素がモデルに無ければ、rename した
-`id` と同じく view の最上位を開く。リンクをコピーし直せば、要素を指すものになる。ASCII だけの id のアンカーは変わらない。
+日本語の id ならどれでも指していた。アンカーの形が `__` になる id がモデルにちょうど 1 つ
+ある場合を除き、rename した `id` と同じく view の最上位を開く。リンクをコピーし直せば、要素を指すものになる。ASCII だけの id のアンカーは変わらない。
 
 > Related TPLs: [TPL-1827](../test-perspectives/TPL-1827-deep-link-anchor-cross-surface-parity.md) — 静的 SVG と SPA ハッシュのアンカーは1つの id ベース文法を保たねばならない。drift すると permalink が片方のサーフェスでしか解決しなくなる。[TPL-2920](../test-perspectives/TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md) — 同じ id のノードが 2 つあるとき、bare id を引く消費側ごとに着地点を決める。静的バンドルの着地点は SPA と同じ。[TPL-3113](../test-perspectives/TPL-3113-written-path-resolves-to-its-node.md) — ノードについて書いた path（index の値、カードの `data-node-path`）はそのノードに解決し戻る。system の段のない path で開いたトップレベルのノードが、描かれるノードになる。
