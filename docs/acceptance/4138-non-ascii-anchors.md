@@ -73,7 +73,7 @@ type: product
 
   > ✅ Automated — `packages/app/src/render/share-page.test.ts` › buildSharePage › bounces #%s to the SPA with its anchor
 
-- [x] AT-H: 記号が置き換わったリンク（`#krs-system-受注_発注`）は、再読み込みでも戻る・進むでも、元の id（`受注・発注`）のノードを開く。org view でも同じ。モデルのほかの id（usecase を含む）が同じアンカーを持つときと、以前の形のリンク（`#krs-system-__`）は、別のノードを開かずに最上位を開く。壊れたエンコードでも例外を出さない
+- [x] AT-H: 記号が置き換わったリンク（`#krs-system-受注_発注`）は、再読み込みでも戻る・進むでも、元の id（`受注・発注`）のノードを開く。org view でも同じ。モデルのほかの id（usecase を含む）が同じアンカーを持つときは、別のノードを開かずに最上位を開く。以前の形のリンク（`#krs-system-__`）も、アンカーの形が `__` になる id がちょうど 1 つある場合を除き、最上位を開く。壊れたエンコードでも例外を出さない
 
   > ✅ Automated — `packages/app/src/hooks/useHistoryNavigation.test.ts` › a drill into a non-ASCII id (#4138) › %s with the ids %j opens %j ／ opens a node with a symbol on Back and Forward, and in the org view ／ a hash with a non-ASCII id (#4138) › keeps a % that starts no valid sequence instead of throwing ／ `packages/app/src/hooks/useAppViews.test.tsx` › useAppViews — a hash with a replaced symbol › restores %s to %j ／ `packages/core/src/renderer/anchor-ids.test.ts` › anchorIdIndex › finds the id of every element anchor the example bundles draw
 
