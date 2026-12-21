@@ -8,6 +8,7 @@ import {
   ROOT,
   SCRIPT_FILE,
   TEST_FILE,
+  astroTemplate,
   lineOf,
   literalString,
   parseFile,
@@ -20,8 +21,9 @@ import {
 // kind-to-text map is how #1417 put English and Japanese side by side in the
 // Problems panel. This reads every source file in the packages and in
 // functions/ (core included: core cannot import i18n, so a map there is always
-// a re-implementation; `.astro` files by their frontmatter and <script> blocks,
-// and their template as markup). It fails on a top-level declaration that
+// a re-implementation; `.astro` files by their frontmatter and the <script>
+// blocks the browser runs as code, and the rest of the file, data scripts
+// such as JSON-LD included, as markup). It fails on a top-level declaration that
 // names three or more of the values, in kebab or camelCase, as any of: a
 // `case` label, an object key, a side of an `===` / `!==` comparison, the head
 // of a tuple (`["domain-dispersal", "…", …]`, any length from two), an enum
@@ -279,9 +281,9 @@ function valuesInJson(file: string): Map<string, number> {
 }
 
 /** Markup the scan does not parse: any value in quotes counts. */
-function valuesInMarkup(file: string): Map<string, number> {
+function valuesInMarkup(text: string): Map<string, number> {
   const found = new Map<string, number>();
-  const lines = readFileSync(resolve(ROOT, file), "utf8").split("\n");
+  const lines = text.split("\n");
   lines.forEach((line, i) => {
     for (const [value, code] of VALUES) {
       if (new RegExp(`["'\`]${value}["'\`]`).test(line) && !found.has(code)) found.set(code, i + 1);
@@ -297,14 +299,15 @@ function scan(file: string): Hits {
   const extension = /\.([^./]+)$/.exec(file)?.[1] ?? "";
   if (extension === "astro") {
     // The frontmatter and the <script> blocks are code; the template is markup.
+    // Each is read once: the markup scan sees the template only.
     const hits = valuesIn(file);
-    const markup = valuesInMarkup(file);
+    const markup = valuesInMarkup(astroTemplate(readFileSync(resolve(ROOT, file), "utf8")));
     if (markup.size > 0) hits.set("(markup)", markup);
     return hits;
   }
   if (SCRIPT_FILE.test(file)) return file.endsWith(".d.ts") ? new Map() : valuesIn(file);
   if (extension === "json") return whole(valuesInJson(file));
-  if (extension === "html") return whole(valuesInMarkup(file));
+  if (extension === "html") return whole(valuesInMarkup(readFileSync(resolve(ROOT, file), "utf8")));
   if (DATA_EXTENSIONS.has(extension) || /(^|\/)(LICENSE|_redirects)$/.test(file)) return new Map();
   throw new Error(
     `${file}: the scan does not know this kind of file. Read it (scripts/ci/structured-message-renderers.test.ts) or list its extension as data.`,
@@ -467,6 +470,7 @@ describe("Warning and Diagnostic values become text only in the i18n renderers (
       pairs: `export const M = new Map([["domain-dispersal", "a"], ["missing-runtime", "b"], ["style-conflict", "c"]]);`,
       enumKeys: `export enum E { "domain-dispersal" = "a", missingRuntime = "b", "style-conflict" = "c" }`,
       rows: `const R = [{ kind: "domain-dispersal", text: "a" }, { kind: "missing-runtime", text: "b" }, { code: "token-type-mismatch", text: "c" }];\nexport const t = (k: string) => R.find((r) => r.kind === k)?.text;`,
+      asConst: `export const R = [{ kind: "domain-dispersal" as const, text: "a" }, { kind: <const>"missing-runtime", text: "b" }, { kind: "style-conflict" satisfies string, text: "c" }];`,
       jsx: `export const C = (k: string) => <p>{k === "domain-dispersal" ? "a" : k === "missing-runtime" ? "b" : k === "style-conflict" ? "c" : ""}</p>;`,
     };
     const counts = Object.fromEntries(
@@ -483,6 +487,7 @@ describe("Warning and Diagnostic values become text only in the i18n renderers (
       pairs: 3,
       enumKeys: 3,
       rows: 3,
+      asConst: 3,
       jsx: 3,
     });
     // A producer returns one diagnostic at a time; that is not a table.
@@ -514,7 +519,7 @@ describe("Warning and Diagnostic values become text only in the i18n renderers (
     );
     expect(Object.fromEntries([...astro].map(([h, found]) => [h, found.size]))).toEqual({
       T: 3,
-      "(markup)": 4,
+      "(markup)": 2,
     });
     expect(() => scan(write("x.vue", ""))).toThrow(/does not know this kind of file/);
   });
@@ -624,5 +629,6 @@ describe("Warning and Diagnostic values become text only in the i18n renderers (
     ).map((e) => `${e.file}#${e.holder}`);
     expect(stale).toEqual([]);
     expect(unexpected).toEqual([]);
-  });
+    // A whole-repo scan: room for a slow CI runner.
+  }, 30_000);
 });

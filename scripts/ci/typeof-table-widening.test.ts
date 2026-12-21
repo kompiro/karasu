@@ -13,8 +13,12 @@ import { describeWidened, widenedReads } from "./typeof-table-widening.js";
 // `let` / `var`. A contract read is: indexed (`(typeof T)[n]`), `keyof typeof
 // T`, a type argument of a type-level assertion helper (a type alias whose
 // body is a conditional type, such as the repo's `Equal` and `IsUnion`, in the
-// file or imported) or of vitest's `expectTypeOf` / `assertType`, or an alias
-// `type R = typeof T` read one of those ways. A type argument of a utility
+// file, imported, or re-exported through a barrel or `export *`) or of
+// vitest's `expectTypeOf` / `assertType` (known by binding: an aliased import,
+// `v.expectTypeOf` off a namespace import, or the global), or an alias
+// `type R = typeof T` read one of those ways. A name is resolved in the scope
+// it is read in: a parameter or local of the same name inside a function is
+// another binding. A type argument of a utility
 // type (`Partial`, `Pick`, `ReturnType`, `Record`) reshapes the value's type
 // rather than comparing it, so it does not count.
 // `typeof-table-widening.ts` says how each read is resolved. An import the
@@ -140,6 +144,79 @@ type B5 = (typeof barrel.ROWS)[number];
     ]);
   });
 
+  it("finds a helper through a barrel, and vitest's assertions under any name", () => {
+    const paths = probe({
+      "helpers.ts": `export type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;\n`,
+      "barrel.ts": `export type { Same } from "./helpers.js";\nexport { type Same as Eq } from "./helpers.js";\n`,
+      "star.ts": `export * from "./helpers.js";\n`,
+      "local.ts": `import type { Same } from "./helpers.js";\nexport type { Same as Local };\n`,
+      "main.ts": `
+import { expectTypeOf as check, assertType as holds } from "vitest";
+import * as v from "vitest";
+import type { Same, Eq } from "./barrel.js";
+import type { Same as Starred } from "./star.js";
+import type { Local } from "./local.js";
+interface Row { kind: "a" | "b" }
+const ROWS: readonly Row[] = [];
+const _a: Same<typeof ROWS, readonly Row[]> = true;
+const _b: Eq<typeof ROWS, readonly Row[]> = true;
+const _c: Starred<typeof ROWS, readonly Row[]> = true;
+const _d: Local<typeof ROWS, readonly Row[]> = true;
+check<typeof ROWS>().toEqualTypeOf<readonly Row[]>();
+v.expectTypeOf(1).not.toEqualTypeOf<typeof ROWS>();
+holds<typeof ROWS>([]);
+v.assertType<typeof ROWS>([]);
+`,
+    });
+    expect(widenedReads([paths[4]]).widened.map((w) => w.at.replace(/.*:/, ""))).toEqual([
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+    ]);
+    // A function of the same name that is not vitest's is not an assertion.
+    const [own] = probe({
+      "main.ts": `${TABLE}const expectTypeOf = <T>() => ({ ok: (): T | undefined => undefined });\nexpectTypeOf<typeof ROWS>().ok();\n`,
+    });
+    expect(flagged([own])).toEqual([]);
+  });
+
+  it("resolves a name through the scope it is read in", () => {
+    // Each function's parameter shadows the module's table: the aliases
+    // inside them form no cycle, and the module-level read is the table.
+    const [cycle] = probe({
+      "main.ts": `
+const A = ["a"] as const;
+function f(A: readonly string[]) { const B = A; return B; }
+function g(B: readonly string[]) { const A = B; return A; }
+type K = (typeof A)[number];
+`,
+    });
+    expect(flagged([cycle])).toEqual([]);
+    // A table shadowed by an annotated local: each read is judged by its own.
+    const [shadow] = probe({
+      "main.ts": `
+const T = ["a"] as const;
+type Outer = (typeof T)[number];
+export function f() {
+  const T: readonly string[] = [];
+  type Inner = (typeof T)[number];
+  return T;
+}
+`,
+    });
+    expect(widenedReads([shadow]).widened.map((w) => w.at.replace(/.*:/, ""))).toEqual(["6"]);
+    // A real cycle in one scope does not loop.
+    const [loop] = probe({
+      "main.ts": `const a = b;\nconst b = a;\ntype K = (typeof a)[number];\n`,
+    });
+    expect(flagged([loop])).toEqual([]);
+  });
+
   it("passes a table that keeps its literals, and declarations that need an annotation", () => {
     const [main] = probe({
       "main.ts": `
@@ -221,5 +298,6 @@ type B = Gone<typeof ROWS>;
     expect(kindFixtures.length).toBeGreaterThan(0);
     expect(kindFixtures.every((r) => r.verdict === "literal")).toBe(true);
     expect(widened.map(describeWidened)).toEqual([]);
-  });
+    // A whole-repo scan: room for a slow CI runner.
+  }, 30_000);
 });

@@ -63,7 +63,34 @@ interface Binding {
   role: "variable" | "import" | "other";
   source?: string;
   imported?: string;
+  /** The node whose extent the name is visible in (block, function, Program). */
+  scope: Node;
 }
+
+const FUNCTION_TYPES = new Set([
+  "FunctionDeclaration",
+  "FunctionExpression",
+  "ArrowFunctionExpression",
+  "ObjectMethod",
+  "ClassMethod",
+  "ClassPrivateMethod",
+  "TSDeclareFunction",
+  "TSDeclareMethod",
+]);
+/** Nodes a `let`, `const`, `class` or function declaration is scoped to. */
+const BLOCK_TYPES = new Set([
+  "Program",
+  "BlockStatement",
+  "StaticBlock",
+  "SwitchStatement",
+  "ForStatement",
+  "ForInStatement",
+  "ForOfStatement",
+  "TSModuleBlock",
+  ...FUNCTION_TYPES,
+]);
+/** Nodes a `var` is scoped to. */
+const VAR_TYPES = new Set(["Program", "StaticBlock", "TSModuleBlock", ...FUNCTION_TYPES]);
 
 const bindingsCache = new Map<string, Map<string, Binding[]>>();
 
@@ -72,30 +99,48 @@ function bindingsOf(file: string): Map<string, Binding[]> {
   const cached = bindingsCache.get(file);
   if (cached) return cached;
   const out = new Map<string, Binding[]>();
+  const program = parseFile(file).program;
+  const parents = new Map<Node, Node | null>();
+  walk(program, (n, parent) => parents.set(n, parent));
+  /** The nearest node above `from` (itself included) of one of `types`. */
+  const enclosing = (from: Node | null | undefined, types: Set<string>): Node => {
+    let current = from ?? null;
+    while (current && !types.has(current.type)) current = parents.get(current) ?? null;
+    return current ?? program;
+  };
   const add = (name: string, binding: Binding) => {
     const list = out.get(name) ?? [];
     list.push(binding);
     out.set(name, list);
   };
-  const addPattern = (pattern: unknown, role: Binding["role"]) => {
+  const addPattern = (pattern: unknown, role: Binding["role"], scope: Node) => {
     walk(pattern, (n, parent) => {
       if (n.type !== "Identifier") return;
       // `{ a: b }` binds b, not a; a default value is an expression.
       if (parent?.type === "ObjectProperty" && parent.key === n && !parent.shorthand) return;
       if (parent?.type === "AssignmentPattern" && parent.right === n) return;
       if (parent && parent.type.startsWith("TS")) return;
-      add(n.name as string, { node: n, role });
+      add(n.name as string, { node: n, role, scope });
     });
   };
-  walk(parseFile(file).program, (n, parent) => {
+  walk(program, (n, parent) => {
     switch (n.type) {
       case "VariableDeclarator": {
         const id = n.id as Node;
+        const scope =
+          parent?.kind === "var"
+            ? enclosing(parents.get(parent), VAR_TYPES)
+            : enclosing(parents.get(parent as Node), BLOCK_TYPES);
         if (id.type === "Identifier") {
-          add(id.name as string, { node: n, declaration: parent ?? undefined, role: "variable" });
+          add(id.name as string, {
+            node: n,
+            declaration: parent ?? undefined,
+            role: "variable",
+            scope,
+          });
         } else {
           // A destructured binding takes its type from the value it reads.
-          addPattern(id, "other");
+          addPattern(id, "other", scope);
         }
         break;
       }
@@ -113,6 +158,7 @@ function bindingsOf(file: string): Map<string, Binding[]> {
           role: "import",
           source: ((parent as Node).source as Node).value as string,
           imported,
+          scope: program,
         });
         break;
       }
@@ -122,7 +168,11 @@ function bindingsOf(file: string): Map<string, Binding[]> {
       case "TSEnumDeclaration":
       case "TSModuleDeclaration":
         if (n.id && (n.id as Node).type === "Identifier") {
-          add((n.id as Node).name as string, { node: n, role: "other" });
+          add((n.id as Node).name as string, {
+            node: n,
+            role: "other",
+            scope: enclosing(parent, BLOCK_TYPES),
+          });
         }
         break;
       case "FunctionExpression":
@@ -131,19 +181,19 @@ function bindingsOf(file: string): Map<string, Binding[]> {
       case "ClassMethod":
       case "ClassPrivateMethod":
       case "TSDeclareMethod":
-        for (const param of n.params as Node[]) addPattern(param, "other");
+        for (const param of n.params as Node[]) addPattern(param, "other", n);
         if (n.type === "FunctionExpression" && n.id) {
-          add((n.id as Node).name as string, { node: n, role: "other" });
+          add((n.id as Node).name as string, { node: n, role: "other", scope: n });
         }
         break;
       case "CatchClause":
-        if (n.param) addPattern(n.param, "other");
+        if (n.param) addPattern(n.param, "other", n);
         break;
       default:
         break;
     }
     if (n.type === "FunctionDeclaration" || n.type === "TSDeclareFunction") {
-      for (const param of n.params as Node[]) addPattern(param, "other");
+      for (const param of n.params as Node[]) addPattern(param, "other", n);
     }
   });
   bindingsCache.set(file, out);
@@ -304,20 +354,42 @@ function initVerdict(file: string, init: Node, seen: Set<string>): Verdict {
   }
   if (inner.type === "TSAsExpression") return initVerdict(file, inner.expression as Node, seen);
   // `const B = A` has A's type, so an alias of a fixed table is fixed too.
-  if (inner.type === "Identifier") return resolveLocal(file, inner.name as string, seen);
+  if (inner.type === "Identifier") {
+    return resolveLocal(file, inner.name as string, seen, inner.start as number);
+  }
   return { kind: "literal" };
 }
 
-/** What `name`, as read inside `file`, resolves to. */
-function resolveLocal(file: string, name: string, seen: Set<string>): Verdict {
-  const bindings = bindingsOf(file).get(name);
+/**
+ * What `name`, read at offset `at` in `file`, resolves to: the binding of the
+ * innermost scope around `at` (module scope when `at` is undefined, as for an
+ * export). A name declared twice in one scope (overloads, a namespace merged
+ * with a function) holds the stricter answer. A local resolution already in
+ * progress (`const a = b; const b = a;`) is not followed again.
+ */
+function resolveLocal(file: string, name: string, seen: Set<string>, at?: number): Verdict {
+  const all = bindingsOf(file).get(name) ?? [];
+  const visible = all.filter((b) =>
+    at === undefined
+      ? b.scope.type === "Program"
+      : (b.scope.start as number) <= at && at < (b.scope.end as number),
+  );
   // Not declared here: a global (`typeof window`), whose declaration is ambient.
-  if (!bindings) return { kind: "outside" };
-  const verdicts = bindings.map((b) => bindingVerdict(file, b, seen));
-  const fixed = verdicts.find((v) => v.kind === "fixed");
-  // Same name declared in two scopes: without scope analysis the scan cannot
-  // tell which one a `typeof` reads, so it holds the stricter answer.
-  return fixed ?? verdicts[0];
+  if (visible.length === 0) return { kind: "outside" };
+  const innermost = Math.max(...visible.map((b) => b.scope.start as number));
+  const verdicts = visible
+    .filter((b) => (b.scope.start as number) === innermost)
+    .map((b) => {
+      const key = `local:${file}#${name}@${b.node.start as number}`;
+      if (seen.has(key)) return { kind: "literal" } as Verdict;
+      seen.add(key);
+      try {
+        return bindingVerdict(file, b, seen);
+      } finally {
+        seen.delete(key);
+      }
+    });
+  return verdicts.find((v) => v.kind === "fixed") ?? verdicts[0];
 }
 
 function bindingVerdict(file: string, binding: Binding, seen: Set<string>): Verdict {
@@ -405,6 +477,24 @@ function typeAliasesOf(file: string): Map<string, boolean> {
   return out;
 }
 
+/** The repo file a specifier names, or undefined when the scan cannot follow it. */
+function followModule(file: string, specifier: string): string | undefined {
+  try {
+    const target = resolveModule(file, specifier);
+    return target === "outside" ? undefined : target;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether `name`, as a type read in `file` or exported by it, is an assertion
+ * helper: an alias declared there, an import of one, or a re-export of one
+ * (`export type { Same } from`, `export { Same as Eq } from`, `export * from`).
+ * Looking for a helper must not fail on a module the scan has no entry for
+ * (`Payload<…>` from an app subpath): such a type is just not a helper. Only
+ * a `typeof` that needs the module fails loud, in `resolveExport`.
+ */
 function isAssertionHelper(file: string, name: string, seen = new Set<string>()): boolean {
   const key = `${file}#${name}`;
   if (seen.has(key) || !/\.[cm]?tsx?$/.test(file)) return false;
@@ -414,17 +504,70 @@ function isAssertionHelper(file: string, name: string, seen = new Set<string>())
   const binding = bindingsOf(file)
     .get(name)
     ?.find((b) => b.role === "import");
-  if (!binding || binding.imported === "*") return false;
-  // Looking for a helper must not fail on a module the scan has no entry for
-  // (`Payload<…>` from an app subpath): such a type is just not a helper. Only
-  // a `typeof` that needs the module fails loud, in `resolveExport`.
-  let target: string;
-  try {
-    target = resolveModule(file, binding.source as string);
-  } catch {
-    return false;
+  if (binding) {
+    if (binding.imported === "*") return false;
+    const target = followModule(file, binding.source as string);
+    return target !== undefined && isAssertionHelper(target, binding.imported as string, seen);
   }
-  return target !== "outside" && isAssertionHelper(target, binding.imported as string, seen);
+  const stars: string[] = [];
+  for (const statement of parseFile(file).program.body as Node[]) {
+    if (statement.type === "ExportAllDeclaration" && !statement.exported) {
+      stars.push((statement.source as Node).value as string);
+      continue;
+    }
+    if (statement.type !== "ExportNamedDeclaration" || statement.declaration) continue;
+    for (const specifier of (statement.specifiers as Node[]) ?? []) {
+      const exported = specifier.exported as Node;
+      if ((exported.name ?? exported.value) !== name) continue;
+      if (specifier.type !== "ExportSpecifier") return false;
+      const local = specifier.local as Node;
+      const localName = (local.name ?? local.value) as string;
+      if (!statement.source) return localName !== name && isAssertionHelper(file, localName, seen);
+      const target = followModule(file, (statement.source as Node).value as string);
+      return target !== undefined && isAssertionHelper(target, localName, seen);
+    }
+  }
+  return stars.some((source) => {
+    const target = followModule(file, source);
+    return target !== undefined && isAssertionHelper(target, name, seen);
+  });
+}
+
+/**
+ * Whether a call's type arguments are a vitest type assertion's, by binding:
+ * `expectTypeOf` / `assertType` imported from vitest under any name, read off
+ * a namespace import of vitest, or used as vitest's global (no binding in the
+ * file), and any matcher chained off one
+ * (`expectTypeOf<A>().not.toEqualTypeOf<B>()`).
+ */
+function isVitestAssertion(file: string, call: Node): boolean {
+  const vitestImports = (name: string) =>
+    (bindingsOf(file).get(name) ?? []).filter((b) => b.role === "import" && b.source === "vitest");
+  const isAssertionName = (name: string) => {
+    const bindings = bindingsOf(file).get(name);
+    if (bindings === undefined) return VITEST_TYPE_ASSERTIONS.has(name);
+    return vitestImports(name).some((b) => VITEST_TYPE_ASSERTIONS.has(b.imported as string));
+  };
+  let node = call.callee as Node;
+  for (;;) {
+    if (node.type === "Identifier") return isAssertionName(node.name as string);
+    if (node.type === "MemberExpression" || node.type === "OptionalMemberExpression") {
+      const object = node.object as Node;
+      if (object.type === "Identifier") {
+        const property = node.computed ? undefined : ((node.property as Node).name as string);
+        const namespace = vitestImports(object.name as string).some((b) => b.imported === "*");
+        return (
+          (namespace && property !== undefined && VITEST_TYPE_ASSERTIONS.has(property)) ||
+          isAssertionName(object.name as string)
+        );
+      }
+      node = object;
+    } else if (node.type === "CallExpression" || node.type === "OptionalCallExpression") {
+      node = node.callee as Node;
+    } else {
+      return false;
+    }
+  }
 }
 
 /**
@@ -446,19 +589,6 @@ function extractingQueries(file: string, program: Node): Set<Node> {
       usedAliases.add((inner.typeName as Node).name as string);
     }
   };
-  /** Whether a call's type arguments are a vitest type assertion's. */
-  const assertsTypes = (call: Node) => {
-    let callee = call.callee as Node;
-    // `expectTypeOf<A>().toEqualTypeOf<B>()`: the matcher hangs off the call.
-    if (callee.type === "MemberExpression") {
-      let object = callee.object as Node;
-      while (object.type === "MemberExpression" || object.type === "CallExpression") {
-        object = (object.type === "MemberExpression" ? object.object : object.callee) as Node;
-      }
-      callee = object;
-    }
-    return callee.type === "Identifier" && VITEST_TYPE_ASSERTIONS.has(callee.name as string);
-  };
   walk(program, (n, parent) => {
     if (n.type === "TSIndexedAccessType") mark(n.objectType as Node);
     else if (n.type === "TSTypeOperator" && n.operator === "keyof") mark(n.typeAnnotation as Node);
@@ -469,7 +599,7 @@ function extractingQueries(file: string, program: Node): Set<Node> {
         isAssertionHelper(file, (parent.typeName as Node).name as string);
       const vitest =
         (parent.type === "CallExpression" || parent.type === "OptionalCallExpression") &&
-        assertsTypes(parent);
+        isVitestAssertion(file, parent);
       if (helper || vitest) for (const param of n.params as Node[]) mark(param);
     } else if (n.type === "TSTypeAliasDeclaration") {
       const inner = unwrapType(n.typeAnnotation as Node);
@@ -526,7 +656,7 @@ export function widenedReads(files: string[]): {
           );
         }
         name = [root.name as string, ...path].join(".");
-        const rootVerdict = resolveLocal(file, root.name as string, seen);
+        const rootVerdict = resolveLocal(file, root.name as string, seen, root.start as number);
         // `typeof value.member` reads a member of a value's type, not a table:
         // only a module namespace (`typeof core.TABLE`) is followed.
         if (path.length > 0 && rootVerdict.kind !== "module") return;

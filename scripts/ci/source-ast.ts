@@ -30,9 +30,38 @@ export function trackedFiles(pathspecs: string[]): string[] {
 
 /**
  * The extensions `parseFile` reads. An `.astro` file is read as its code: the
- * frontmatter between the leading `---` fences and each `<script>` block.
+ * frontmatter between the leading `---` fences and each `<script>` block the
+ * browser runs as JavaScript (no `type`, or a JavaScript one).
  */
 export const SCRIPT_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|astro)$/;
+
+/** A `<script>` type the browser runs as JavaScript; no `type` is one too. */
+const EXECUTABLE_SCRIPT =
+  /^(module|text\/javascript|application\/javascript|text\/ecmascript|application\/ecmascript)$/i;
+
+/**
+ * The code ranges of an `.astro` file: the frontmatter and each `<script>`
+ * the browser would run (no `type`, or a JavaScript one). A `<script>` of
+ * another type (`application/ld+json`, `text/template`) is data, not code.
+ */
+function astroCodeRanges(text: string): [number, number][] {
+  const ranges: [number, number][] = [];
+  const front = /^---\r?\n([\s\S]*?)\r?\n---\s*(\r?\n|$)/.exec(text);
+  if (front) {
+    const start = text.indexOf("\n") + 1;
+    ranges.push([start, start + front[1].length]);
+  }
+  for (const match of text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+    const type = /\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(match[1]);
+    const value = type ? (type[1] ?? type[2] ?? type[3]).trim() : undefined;
+    if (value !== undefined && !EXECUTABLE_SCRIPT.test(value)) continue;
+    const start = (match.index ?? 0) + match[0].indexOf(">") + 1;
+    ranges.push([start, start + match[2].length]);
+  }
+  return ranges;
+}
+
+const blankText = (text: string) => text.replace(/[^\n]/g, " ");
 
 /**
  * The code blocks of an `.astro` file, each as text the length of the whole
@@ -40,18 +69,22 @@ export const SCRIPT_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|astro)$/;
  * block is the line in the file.
  */
 function astroBlocks(text: string): string[] {
-  const blank = (from: number, to: number) => text.slice(from, to).replace(/[^\n]/g, " ");
-  const ranges: [number, number][] = [];
-  const front = /^---\r?\n([\s\S]*?)\r?\n---\s*(\r?\n|$)/.exec(text);
-  if (front) {
-    const start = text.indexOf("\n") + 1;
-    ranges.push([start, start + front[1].length]);
+  return astroCodeRanges(text).map(
+    ([from, to]) =>
+      blankText(text.slice(0, from)) + text.slice(from, to) + blankText(text.slice(to)),
+  );
+}
+
+/**
+ * The template of an `.astro` file: the file with its code blocks blanked, so
+ * a markup scan reads only what `parseFile` does not, at the same lines.
+ */
+export function astroTemplate(text: string): string {
+  let out = text;
+  for (const [from, to] of astroCodeRanges(text)) {
+    out = out.slice(0, from) + blankText(out.slice(from, to)) + out.slice(to);
   }
-  for (const match of text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
-    const start = (match.index ?? 0) + match[0].indexOf(">") + 1;
-    ranges.push([start, start + match[1].length]);
-  }
-  return ranges.map(([from, to]) => blank(0, from) + text.slice(from, to) + blank(to, text.length));
+  return out;
 }
 
 /** A test file by name: vitest's and Playwright's naming. */
@@ -86,9 +119,12 @@ export function parseFile(file: string): { program: Node; comments: Node[] } {
       }),
     );
     // One program over the blocks (one block for every file but `.astro`).
+    // Each block is as long as the file, so offsets stay the file's.
     result = {
       program: {
         type: "Program",
+        start: 0,
+        end: text.length,
         body: asts.flatMap((ast) => ast.program.body),
       } as unknown as Node,
       comments: asts.flatMap((ast) => ast.comments ?? []) as unknown as Node[],
@@ -125,7 +161,18 @@ export function walk(node: unknown, visit: (node: Node, parent: Node | null) => 
  * `${}`. Anything else is undefined.
  */
 export function literalString(node: unknown): string | undefined {
-  const n = node as Node | null | undefined;
+  let n = node as Node | null | undefined;
+  // A cast or `satisfies` around a literal does not change its text.
+  while (
+    n &&
+    (n.type === "TSAsExpression" ||
+      n.type === "TSSatisfiesExpression" ||
+      n.type === "TSTypeAssertion" ||
+      n.type === "TSNonNullExpression" ||
+      n.type === "ParenthesizedExpression")
+  ) {
+    n = n.expression as Node;
+  }
   if (!n) return undefined;
   if (n.type === "StringLiteral") return n.value as string;
   if (n.type === "TemplateLiteral" && (n.expressions as unknown[]).length === 0) {

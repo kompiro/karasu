@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import * as core from "../../packages/core/src/index.js";
 import {
@@ -27,7 +27,9 @@ import { ROOT, SCRIPT_FILE, TEST_FILE, trackedFiles } from "./source-ast.js";
 // - the consumers are every workspace package whose package.json names core
 //   in `dependencies`, `devDependencies` or `peerDependencies` (the CLI bundles
 //   core from `devDependencies`), plus `functions/` while it reaches core
-//   through the app. A new package that depends on core is scanned at once;
+//   or a consumer by any load form (`import`, `import type`, `export … from`,
+//   `export * from`, `import()`, `require()`, an `import("…")` type), by name
+//   or by path. A new package that depends on core is scanned at once;
 //   leaving it out takes an entry in NOT_CONSUMERS with a reason.
 //
 // `consumer-principled-api.ts` says how each form is read. The source read is
@@ -42,7 +44,10 @@ import { ROOT, SCRIPT_FILE, TEST_FILE, trackedFiles } from "./source-ast.js";
 //   cannot be read. A lazy load of a principled name passes when the names
 //   are destructured (`const { compileProject } = await import(core)`, also in
 //   `.then`) or read as a member (`(await import(core)).compileProject`). A
-//   lazy twin has no opt-out: import it statically under one;
+//   cast, `!`, `satisfies` or parentheses around the load are not an await:
+//   `(import(core) as X).then(({ compile }) => …)` reads `compile`. A load
+//   whose value nobody reads (`void import(core)`) uses no name. A lazy twin
+//   has no opt-out: import it statically under one;
 // - an opt-out that names no rule, gives no reason, is not a next-line disable
 //   on a one-name import of a twin, no longer silences anything (oxlint runs
 //   with `--report-unused-disable-directives`), or names
@@ -156,9 +161,16 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
       `export const loadCatalog = (l: string) => import(\`./\${l}.ts\`);`,
       `const url = await import(pathToFileURL(p).href);`,
       `const chunk = await import("./chunk.js");`,
+      `(import("${CORE}")!).then(({ compile: n }) => n);`,
+      `(import("${CORE}") as Promise<unknown>).then(({ compile: a }) => a);`,
+      `(import("${CORE}") satisfies Promise<unknown>).then(({ compileProject: s }) => s);`,
+      `void import("${CORE}");`,
+      `const { compile: w } = (await import("${CORE}")) satisfies object;`,
     ];
-    // 10 is reported by both readers.
-    expect(refusedLines(lines.join("\n"))).toEqual([2, 4, 6, 7, 8, 9, 10, 10]);
+    // 10 is reported by both readers. 14 and 15: a wrapper is not an await,
+    // so `then` is the method and the callback names the twin. 17 reads no
+    // name.
+    expect(refusedLines(lines.join("\n"))).toEqual([2, 4, 6, 7, 8, 9, 10, 10, 14, 15, 18]);
   });
 
   it("takes an opt-out only as a reasoned next-line disable on a one-name twin import that it still silences", () => {
@@ -217,6 +229,40 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
       `JSON.parse("{}");`,
     ];
     expect(refusedLines(lines.join("\n"))).toEqual([2, 4, 7, 9, 10, 11, 11]);
+  });
+
+  it("takes functions/ in when any form of load reaches core or a consumer", () => {
+    const dir = join(work, `discovery${probeCount++}`);
+    mkdirSync(join(dir, "functions"), { recursive: true });
+    mkdirSync(join(dir, "app"), { recursive: true });
+    writeFileSync(join(dir, "app", "package.json"), JSON.stringify({ name: "@probe/app" }));
+    const roots = [relative(ROOT, join(dir, "app"))];
+    const forms = {
+      staticImport: `import { a } from "../app/x.js";`,
+      typeImport: `import type { A } from "../app/x.js";`,
+      reExport: `export { a } from "../app/x.js";`,
+      starReExport: `export * from "../app/x.js";`,
+      dynamicImport: `export const f = () => import("../app/x.js");`,
+      requireCall: `const m = require("../app/x.js");`,
+      importType: `export type T = import("../app/x.js").A;`,
+      consumerByName: `import { a } from "@probe/app/x";`,
+      coreByName: `export const f = () => import("${CORE}");`,
+      coreSubpath: `import icon from "${CORE}/icons/a.svg";`,
+      coreByPath: `export * from "../../core/src/index.js";`,
+      coreSource: `const c = require("../../core/src/compile/compile.js");`,
+      nothing: `import { z } from "zod"; export const g = () => import(name);`,
+    };
+    const reached = Object.fromEntries(
+      Object.entries(forms).map(([name, text]) => {
+        const file = join(dir, "functions", `${name}.ts`);
+        writeFileSync(file, text);
+        return [name, reachesCore([file], roots)];
+      }),
+    );
+    expect(reached).toEqual({
+      ...Object.fromEntries(Object.keys(forms).map((k) => [k, true])),
+      nothing: false,
+    });
   });
 
   it("finds none in the consumers' source", () => {

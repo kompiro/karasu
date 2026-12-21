@@ -89,22 +89,60 @@ export function consumerRoots(exempt: NotAConsumer[]): string[] {
   return roots.sort();
 }
 
-/** Whether `functions/` reaches core, directly or through a consumer package. */
-export function reachesCore(files: string[], roots: string[]): boolean {
-  return files.some((file) => {
-    let reaches = false;
-    walk(parseFile(file).program, (n) => {
-      if (n.type !== "ImportDeclaration" && n.type !== "ExportNamedDeclaration") return;
-      const specifier = literalString(n.source);
-      if (specifier === undefined) return;
-      if (specifier === CORE) reaches = true;
-      if (specifier.startsWith(".")) {
-        const target = relative(ROOT, resolve(ROOT, file, "..", specifier));
-        if (roots.some((root) => target.startsWith(`${root}/`))) reaches = true;
-      }
-    });
-    return reaches;
+/**
+ * Every module a file names by a literal specifier, in any form that loads
+ * or re-exports it: `import`, `import type`, `export … from`, `export * from`,
+ * `import()`, `require()` and `import("…")` types.
+ */
+function moduleSpecifiers(file: string): string[] {
+  const found: string[] = [];
+  walk(parseFile(file).program, (n) => {
+    let source: unknown;
+    if (
+      n.type === "ImportDeclaration" ||
+      n.type === "ExportNamedDeclaration" ||
+      n.type === "ExportAllDeclaration" ||
+      n.type === "ImportExpression" ||
+      n.type === "TSImportType"
+    ) {
+      source = n.source;
+    } else if (
+      n.type === "CallExpression" &&
+      (n.callee as Node).type === "Identifier" &&
+      (n.callee as Node).name === "require"
+    ) {
+      source = (n.arguments as Node[])[0];
+    }
+    const specifier = literalString(source);
+    if (specifier !== undefined) found.push(specifier);
   });
+  return found;
+}
+
+/**
+ * Whether `functions/` reaches core: by core's name or a path to its entry, by
+ * a consumer package's name, or by a relative path into a consumer package.
+ * `roots` are the consumers' directories, relative to the repo root.
+ */
+export function reachesCore(files: string[], roots: string[]): boolean {
+  const names = new Set(
+    roots.flatMap((root) => {
+      const manifest = resolve(ROOT, root, "package.json");
+      if (!existsSync(manifest)) return [];
+      return [(JSON.parse(readFileSync(manifest, "utf8")) as { name?: string }).name ?? ""];
+    }),
+  );
+  return files.some((file) =>
+    moduleSpecifiers(file).some((specifier) => {
+      if (isCore(specifier) || specifier.startsWith(`${CORE}/`)) return true;
+      if (specifier.startsWith(".") && CORE_SOURCE_PATH.test(specifier)) return true;
+      const bare = /^(@[^/]+\/[^/]+|[^./@][^/]*)/.exec(specifier)?.[1];
+      if (bare !== undefined && names.has(bare)) return true;
+      if (!specifier.startsWith(".")) return false;
+      const target = relative(ROOT, resolve(ROOT, file, "..", specifier));
+      return roots.some((root) => target === root || target.startsWith(`${root}/`));
+    }),
+  );
 }
 
 const DIRECTIVE =
@@ -276,17 +314,30 @@ function lazyCoreProblems(
 ): string[] {
   let expr = load;
   let parent = parents.get(expr) ?? null;
+  // `require()` hands over the module itself; `import()` only once awaited.
+  // A cast, `!`, `satisfies` or parentheses around the load change neither.
+  let awaited = load.type === "CallExpression";
   while (
     parent &&
     (parent.type === "AwaitExpression" ||
       parent.type === "ParenthesizedExpression" ||
       parent.type === "TSAsExpression" ||
+      parent.type === "TSSatisfiesExpression" ||
+      parent.type === "TSTypeAssertion" ||
       parent.type === "TSNonNullExpression")
   ) {
+    if (parent.type === "AwaitExpression") awaited = true;
     expr = parent;
     parent = parents.get(expr) ?? null;
   }
-  const awaited = expr !== load || load.type === "CallExpression";
+  // A load whose value nobody reads (`void import(core)`, a bare statement)
+  // uses no name.
+  if (
+    parent?.type === "ExpressionStatement" ||
+    (parent?.type === "UnaryExpression" && parent.operator === "void")
+  ) {
+    return [];
+  }
   let names: string[] | undefined;
   if (parent?.type === "VariableDeclarator" && parent.init === expr) {
     const id = parent.id as Node;
