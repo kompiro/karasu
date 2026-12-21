@@ -13,15 +13,43 @@ const RESERVED_WORDS = [
   ...new Set([...KRS_KEYWORD_NAMES, ...LOGICAL_KEYWORDS, ...DEPLOY_KEYWORDS]),
 ];
 
-/**
- * Every printable ASCII character other than the space that cannot continue a
- * bare word, measured with the lexer (`a<c>a` is not one word). Each gets a
- * respelling of its own, so an id that needs quotes for that character alone,
- * with no whitespace beside it, is tried in every fixture.
- */
-const NON_WORD_ASCII = Array.from({ length: 0x7e - 0x20 }, (_, i) =>
+/** Every printable ASCII character other than the space. */
+const PRINTABLE_ASCII = Array.from({ length: 0x7e - 0x20 }, (_, i) =>
   String.fromCharCode(0x21 + i),
-).filter((c) => !isBareWord(`a${c}a`));
+);
+
+/**
+ * The characters that cannot continue a bare word, measured with the lexer
+ * (`a<c>a` is not one word). Each gets a respelling of its own, so an id that
+ * needs quotes for that character alone, with no whitespace beside it, is
+ * tried in every fixture.
+ */
+const NON_WORD_ASCII = PRINTABLE_ASCII.filter((c) => !isBareWord(`a${c}a`));
+
+/**
+ * The characters that can continue a bare word but not start one, measured
+ * with the lexer. Today that is the digits.
+ */
+const NON_LEADING_ASCII = PRINTABLE_ASCII.filter(
+  (c) => isBareWord(`a${c}`) && !isBareWord(`${c}a`),
+);
+if (NON_LEADING_ASCII.length === 0)
+  throw new Error("no character continues a bare word but cannot start one");
+
+/**
+ * One way to respell an id. `spell` gets the id and an index: the id's
+ * position among the fixture's ids, plus the round. A respelling with
+ * `rounds` rewrites the fixture that many times, so every id takes every
+ * value it rotates through.
+ */
+interface Respelling {
+  spell: (id: string, index: number) => string;
+  rounds?: number;
+}
+
+const CHAR_RESPELLINGS = Object.fromEntries(
+  NON_WORD_ASCII.map((c): [string, Respelling] => [`char ${c}`, { spell: (id) => `${id}${c}x` }]),
+) as Record<`char ${string}`, Respelling>;
 
 /**
  * Ways to respell an id so that it must be quoted (TPL-2707, TPL-1101). Each
@@ -29,42 +57,47 @@ const NON_WORD_ASCII = Array.from({ length: 0x7e - 0x20 }, (_, i) =>
  * `quoteId`:
  *
  * - `punctuated`: a `-` and a space, which no bare word holds.
- * - `dotted`: a `.` inside one id. Printed bare it reads back as a path of
- *   two segments; where the fixture already spells a path (`DB.T`), each
- *   segment carries its own `.` and must be quoted on its own.
  * - `escaped`: a `"` and a `\`, which the quoted form has to escape, beside
  *   `//`, `#` and braces, which mean something outside a string.
  * - `nonAscii`: CJK letters, a letter outside the BMP and an ideographic
  *   space (U+3000). Every character but the space could be bare, so a
  *   bareness check that only knows ASCII whitespace prints it bare.
- * - `leadingDigit`: a digit first, which a bare word cannot start with.
+ * - `leadingDigit`: one of `NON_LEADING_ASCII` first, rotated so every id
+ *   starts with each of them once.
  * - `char <c>`: one character of `NON_WORD_ASCII` and nothing else that needs
  *   quotes, so a check that quotes only for whitespace or a few listed
- *   characters prints it bare.
+ *   characters prints it bare. `char .` is an id that reads back as a path of
+ *   two segments when printed bare; where the fixture already spells a path
+ *   (`DB.T`), each segment carries its own `.` and must be quoted on its own.
  * - `keyword`: a reserved word. It has the shape of a bare word, so a
  *   bareness check copied by hand without the reserved set prints it bare and
- *   it reads back as the keyword. Distinct ids get distinct words, and
- *   {@link withHostileIds} repeats the fixture with the words rotated, so every
- *   id is spelled as every reserved word once.
+ *   it reads back as the keyword. Distinct ids get distinct words, rotated so
+ *   every id is spelled as every reserved word once.
  */
-export const HOSTILE_RESPELLINGS: Record<string, (id: string, index: number) => string> = {
-  punctuated: (id) => `${id}-x ${id}`,
-  dotted: (id) => `${id}.x`,
-  escaped: (id) => `${id} "q" \\ // # { } ${id}`,
-  nonAscii: (id) => `${id}日本\u{20BB7}\u3000${id}`,
-  leadingDigit: (id) => `1${id}`,
-  ...Object.fromEntries(
-    NON_WORD_ASCII.map((c) => [`char ${c}`, (id: string) => `${id}${c}x`] as const),
-  ),
-  keyword: (_id, index) => RESERVED_WORDS[index % RESERVED_WORDS.length],
-};
+const NAMED_RESPELLINGS = {
+  punctuated: { spell: (id) => `${id}-x ${id}` },
+  escaped: { spell: (id) => `${id} "q" \\ // # { } ${id}` },
+  nonAscii: { spell: (id) => `${id}日本\u{20BB7}\u3000${id}` },
+  leadingDigit: {
+    spell: (id, index) => `${NON_LEADING_ASCII[index % NON_LEADING_ASCII.length]}${id}`,
+    rounds: NON_LEADING_ASCII.length,
+  },
+  keyword: {
+    spell: (_id, index) => RESERVED_WORDS[index % RESERVED_WORDS.length],
+    rounds: RESERVED_WORDS.length,
+  },
+} satisfies Record<string, Respelling>;
+
+export const HOSTILE_RESPELLINGS: Record<
+  keyof typeof NAMED_RESPELLINGS | `char ${string}`,
+  Respelling
+> = { ...NAMED_RESPELLINGS, ...CHAR_RESPELLINGS };
 
 export type HostileRespelling = keyof typeof HOSTILE_RESPELLINGS;
 
 /**
  * Rewrite a `.krs` fixture so every id it declares is spelled in a way that
- * needs quotes, once per round: one round for most respellings, and for
- * `keyword` one per reserved word, so every id takes every word once.
+ * needs quotes, once per round of the respelling (see `Respelling.rounds`).
  *
  * The ids are found generically, as every `id` field the parsed file holds,
  * and every bare token spelling one of them (its declaration and every
@@ -83,8 +116,7 @@ export function withHostileIds(source: string, respelling: HostileRespelling): s
   if (ids.length > RESERVED_WORDS.length) {
     throw new Error("fixture declares more ids than there are reserved words");
   }
-  const rounds = respelling === "keyword" ? RESERVED_WORDS.length : 1;
-  const spell = HOSTILE_RESPELLINGS[respelling];
+  const { spell, rounds = 1 }: Respelling = HOSTILE_RESPELLINGS[respelling];
   // Every bare token spelling an id is rewritten, so a fixture must not reuse
   // an id's spelling as a vocabulary word (`[web]` beside a node `web`). That
   // would only turn the check red, never hide a bare id.

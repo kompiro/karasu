@@ -118,7 +118,7 @@ describe("formatter top-level coverage", () => {
 // writes a spelling the parser reads back differently. The table above makes a
 // new construct bring a fixture, so it joins this check too.
 describe("formatter top-level coverage with ids that need quotes", () => {
-  const respellings: HostileRespelling[] = Object.keys(HOSTILE_RESPELLINGS);
+  const respellings = Object.keys(HOSTILE_RESPELLINGS) as HostileRespelling[];
   for (const [key, src] of Object.entries(FIXTURES)) {
     it.each(respellings)(
       `round-trips the ${key} fixture with every id respelled: %s`,

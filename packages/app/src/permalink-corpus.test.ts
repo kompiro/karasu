@@ -39,12 +39,16 @@ import { buildHash } from "./hooks/history-hash.js";
 const ANCHOR_VIEWS = ["system", "deploy", "org", "entity"] as const;
 
 /**
- * How the SPA addresses the level a static anchor names: the `buildHash` call
- * for the same view, with the drill path the SPA holds for that id (the path
- * index it restores a hash with: `nodePathIndex` for system and entity, the
- * team path for org; `[]` at the root). A `Record` over `ANCHOR_VIEWS`, and a
- * static anchor outside those views is a stray above, so a new anchor view
- * does not compile until it says how the SPA reaches it.
+ * How the SPA writes the hash for the level a static anchor names: the
+ * `buildHash` call for the same view, with a drill path to that id (see
+ * `spaPath`; `[]` at the root). A `Record` over `ANCHOR_VIEWS`, and a static
+ * anchor outside those views is a stray above, so a new anchor view does not
+ * compile until it says how the SPA writes it.
+ *
+ * This checks the build direction only: the static anchor and the hash the app
+ * builds agree. It does not show that the app restores the level from that
+ * hash, and today it does not for usecase levels (#4189) nor for ids that
+ * `sanitizeId` rewrites (#4138).
  *
  * `deploy` is `null`, not compared. The SPA's deploy view is the single-level
  * tab `#krs-deploy`, which docs/spec/permalink.md documents as outside the
@@ -194,13 +198,15 @@ function relabel(value: unknown): void {
 }
 
 /**
- * The drill path the SPA holds for `id` in `view`. For system and entity levels
- * it is the path `useHistoryNavigation` restores a hash with, `nodePathIndex`;
- * that index holds services, domains and clients only, so for another level the
- * bundle draws (a usecase) it is the path down the model to the node. For org it
- * is the team's path from its top-level team down (`orgPathIndex` in
- * `useAppViews`). Fails loud when the model has no path for an id the bundle
- * drew a level for.
+ * A drill path to `id` in `view`, to build the hash with. For system and entity
+ * levels it is the path in `nodePathIndex` when the id is there (that index
+ * walks services, domains and clients, plus top-level infra: `INDEXED_KINDS` in
+ * `parser/reference-validation.ts`), and otherwise the path down the model to
+ * the node, which is how a usecase level gets one. For org it is the team's
+ * path from its top-level team down (`orgPathIndex` in `useAppViews`). Only
+ * the last segment reaches the hash, so the path is for checking that
+ * `buildHash` takes that segment. Fails loud when the model has no path for an
+ * id the bundle drew a level for.
  */
 function spaPath(krsFile: KrsFile, view: (typeof ANCHOR_VIEWS)[number], id: string): string[] {
   const path =
@@ -292,10 +298,11 @@ describe("every static bundle", () => {
     expect(dangling).toEqual([]);
   });
 
-  // TPL-1827: the same target gives the same fragment on both surfaces. Every
-  // element anchor the bundle emits is looked up by its view and id, and the
-  // SPA's hash for that view and the drill path it holds for that id has to be
-  // exactly `#` and that anchor.
+  // TPL-1827: the same target gives the same fragment on both surfaces, in the
+  // build direction. Every element anchor the bundle emits is looked up by its
+  // view and id, and the hash `buildHash` writes for that view and a drill path
+  // to that id has to be exactly `#` and that anchor. Restoring a level from the
+  // hash is not checked here (#4189, #4138).
   it("emits for every element anchor the fragment the SPA builds for the same view and id", () => {
     const compared = new Set<string>();
     const differ = drawn.flatMap(({ name, krsFile, ids, svg }) => {
