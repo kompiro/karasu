@@ -51,7 +51,7 @@ container 系ブロックの再オープン / merge を実装 / 変更すると�
 - [ ] children を id ごとの find-or-create で union しているか（順序依存になっていないか） [guard: `packages/core/src/fs/import-merge-tables.test.ts`]
 - [ ] 同じ id を持つ 2 つのファイルが entry と sub-import で逆転したとき、テストで「開いているファイルが変わると採用値も変わる」ことを assert しているか
 - [ ] `deploy` / `organization` にも同じ規則が適用されているか（spec S3 + S4） [guard: `packages/core/src/fs/import-merge-tables.test.ts`]
-- [ ] タグ・アノテーション・`facets`・`link` のように一つを選ばない欄は、どの宣言のものも落とさず和集合にし、並びが import の順ではなく距離で決まるか
+- [ ] タグ・アノテーション・`facets`・`link` のように一つを選ばない欄は、どの宣言のものも落とさず和集合にし、並びが import の順ではなく距離で決まるか（import の順が効くのは、同じ距離のときの決め方だけ）
 
 ## 既知の対処パターン
 
