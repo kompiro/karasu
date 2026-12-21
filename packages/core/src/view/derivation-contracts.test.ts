@@ -651,6 +651,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
     "composes deriveInfraEdges, deriveImplicitServiceEdges and deriveDeliversEdges (each a row) with authored edges; sets no attribute itself",
   // edge-key.ts
   edgeKey: "a map key",
+  edgeDiffKey: "a map key",
   edgeKindKey: "a map key",
   edgeStyleKey: "a map key",
   // ghost-synthesis.ts
