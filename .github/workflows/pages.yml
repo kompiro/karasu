@@ -52,8 +52,8 @@ jobs:
           path: packages/docs-site/dist
 
       # deploy-pages sometimes starts before the artifact uploaded in the
-      # previous step is listed, and fails with "No artifacts named
-      # github-pages were found" (#4154). A rerun with no change succeeds, so
+      # previous step is listed, and fails with 'No artifacts named
+      # "github-pages" were found for this workflow run.' (#4154). A rerun with no change succeeds, so
       # a failed first attempt waits and deploys once more. The run stays red
       # only when the second attempt fails too.
       - name: Deploy to GitHub Pages
