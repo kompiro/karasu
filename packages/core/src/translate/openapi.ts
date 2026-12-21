@@ -199,16 +199,38 @@ function emitResourceUsecases(
     }
     const nameKey = resource.toLowerCase();
     const words = pascalWords(resource);
-    const existing = byName.get(nameKey) ?? byWords.get(words);
-    if (existing) {
-      existing.ops.push(op);
-      byName.set(nameKey, existing);
-    } else {
-      const group = { displayName: resource, words, ops: [op] };
+    const byNameGroup = byName.get(nameKey);
+    const byWordsGroup = byWords.get(words);
+    let group = byNameGroup ?? byWordsGroup;
+    if (group === undefined) {
+      group = { displayName: resource, words, ops: [] };
       groups.push(group);
-      byName.set(nameKey, group);
-      byWords.set(words, group);
+    } else if (
+      byNameGroup !== undefined &&
+      byWordsGroup !== undefined &&
+      byNameGroup !== byWordsGroup
+    ) {
+      // This path links two groups (`/ORDER-ITEMS` shares its name with
+      // `/order-items` and its words with `/ORDER_ITEMS`): one group, whatever
+      // the order the paths come in, named by the path seen first.
+      const [kept, merged] =
+        groups.indexOf(byNameGroup) < groups.indexOf(byWordsGroup)
+          ? [byNameGroup, byWordsGroup]
+          : [byWordsGroup, byNameGroup];
+      kept.ops.push(...merged.ops);
+      groups.splice(groups.indexOf(merged), 1);
+      for (const map of [byName, byWords]) {
+        for (const [key, g] of map) if (g === merged) map.set(key, kept);
+      }
+      group = kept;
     }
+    group.ops.push(op);
+    byName.set(nameKey, group);
+    if (!byWords.has(words)) byWords.set(words, group);
+  }
+  // A merge appends the ops it brings, so restore the spec's order.
+  for (const group of groups) {
+    group.ops.sort((a, b) => operations.indexOf(a) - operations.indexOf(b));
   }
 
   const lines: string[] = [];

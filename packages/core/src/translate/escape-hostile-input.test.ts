@@ -88,8 +88,8 @@ describe("translate emitters survive hostile input", () => {
 });
 
 // #3790: the cases above are string values. A name karasu does not control
-// also lands in id positions (`service <id>`, `usecase <id>`, `realizes <ref>`),
-// where it cannot be quoted away; every one goes through identifier.ts.
+// also lands in id positions (`service <id>`, `usecase <id>`, `realizes <ref>`);
+// every one goes through identifier.ts.
 describe("translate emitters survive hostile names in id positions (#3790)", () => {
   const openapi = (spec: object, extra: Partial<TranslateInfraOptions> = {}) =>
     translateInfraConfig(JSON.stringify(spec), { from: "openapi", inputName: "api", ...extra });
@@ -176,6 +176,21 @@ describe("translate emitters survive hostile names in id positions (#3790)", () 
     expect(krs.match(/usecase ManageOrderItems \{/g)).toHaveLength(1);
     expect(krs).toContain("resource OrderItemsResource {");
     expect(warnings).toEqual([]);
+  });
+
+  it.each([
+    [["/order-items", "/ORDER-ITEMS", "/ORDER_ITEMS"], "ManageOrderItems"],
+    [["/ORDER_ITEMS", "/order-items", "/ORDER-ITEMS"], "ManageORDERITEMS"],
+  ])("openapi: %j share one usecase whatever their order", async (paths, id) => {
+    const { krs } = await openapi({
+      info: { title: "Shop" },
+      paths: Object.fromEntries(paths.map((p) => [p, { get: {} }])),
+    });
+    expect(parseErrors(krs)).toEqual([]);
+    expect(krs.match(/usecase \w+ \{/g)).toEqual([`usecase ${id} {`]);
+    // The operations are listed in the spec's order.
+    const listed = krs.match(/- GET \S+/g);
+    expect(listed).toEqual(paths.map((p) => `- GET ${p}`));
   });
 
   it("openapi: two operations whose ids collide get a numeric suffix and a warning", async () => {
