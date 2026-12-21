@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { Lexer } from "../lexer/lexer.js";
@@ -128,6 +128,8 @@ interface Entry {
   source: string;
   /** Each import statement's `[start, end)` offsets in `source`, in source order. */
   spans: [number, number][];
+  /** The file each statement imports, resolved against `name`, in the same order as `spans`. */
+  targets: string[];
 }
 
 /** `source` with the statement texts put back in `order`, each at the next statement's place. */
@@ -181,7 +183,8 @@ beforeAll(() => {
         throw new Error(`${name}: import statement span is not a whole statement: ${text}`);
       }
     }
-    entries.push({ name, source, spans });
+    const targets = nodeImports.map(({ path }) => posix.resolve(posix.dirname(name), path));
+    entries.push({ name, source, spans, targets });
   }
 });
 
@@ -222,10 +225,18 @@ describe("the corpus", () => {
           );
         }),
       );
-      const seen = new Set<string>();
-      for (const set of brought) {
-        for (const node of set) if (seen.has(node)) meeting.push(`${entry.name}: ${node}`);
-        for (const node of set) seen.add(node);
+      // Two statements that import the same file are not two files meeting, so
+      // a node counts only when it arrives through two different targets.
+      const from = new Map<string, Set<string>>();
+      for (const [i, set] of brought.entries()) {
+        for (const node of set) {
+          const targets = from.get(node) ?? new Set<string>();
+          targets.add(entry.targets[i]);
+          from.set(node, targets);
+        }
+      }
+      for (const [node, targets] of from) {
+        if (targets.size > 1) meeting.push(`${entry.name}: ${node}`);
       }
     }
     expect(meeting.length).toBeGreaterThan(0);

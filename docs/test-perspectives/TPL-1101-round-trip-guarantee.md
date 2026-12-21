@@ -145,7 +145,8 @@ round-trip テストは、コメントがどこに出ても、あるいは消え
 - [ ] **同じ AST になる綴りが複数あるとき、出力テキストの綴りを pin したか**（#2650。AST 等価のテストはこの領域を見ない。前提として、その綴りを復元できる情報が AST に残っている必要がある — 上記「AST 等価は綴りの保存を意味しない」節）
 - [ ] `--check` / dry-run モードで idempotent か（同じ入力に 2 回かけて差分が出ないか）
 - [ ] **新しく出力する行のコメントが、その行の上か行末に残るか**（#3263）。AST に位置が無い行は、トークン列から位置を引かないとコメントを付けられない
-- [ ] 元のコードで使われていた構文の variations すべてに対して動作するか（quoted ID / bare ID / dot-notation / 特殊文字を含む ID / 予約語と衝突する ID） [guard: `packages/core/src/formatter/formatter-top-level-coverage.test.ts`, `packages/core/src/formatter/formatter-property-coverage.test.ts`]
+- [ ] formatter の出力が、元のコードで使われていた構文の variations すべてに対して読み戻せるか（quoted ID / bare ID / dot-notation / 特殊文字を含む ID / 予約語と衝突する ID） [guard: `packages/core/src/formatter/formatter-top-level-coverage.test.ts`, `packages/core/src/formatter/formatter-property-coverage.test.ts`]
+- [ ] formatter の外で `.krs` の id を書く箇所（translate、診断のヒントに path を書く `edge-scope-hint.ts` など）も、同じ variations の id を読み戻せる形で書くか。`quoteId` / `quotedIdLiteral` を通すか、lexer が 1 語の裸の id として読み、予約語にならない形だけを作る。上の項目のテストは `format()` の出力しか見ないので、ここは通らない
 - [ ] **parser が受理する構文を漏れなく出力するか**。変換層が AST のプロパティを手で列挙している箇所（`printFile` の top-level リストなど）は、期待集合を型・スキーマから導出したテストで網羅性を固定したか（#2076） [guard: `packages/core/src/formatter/formatter-top-level-coverage.test.ts`, `packages/core/src/formatter/formatter-property-coverage.test.ts`]
 - [ ] **ネストされた構文も、それを描く emit 経路すべてで round-trip するか**。`KrsFile` の top-level 配列から導出したガードは**ノード内の構文を守らない**。スコープ内 `boundary`（#2036 slice A で `fmt` が黙って削除した実例）や `annotationParams`（#2571）のように per-node に持つ構文は、ネスト位置ごとに round-trip テストを用意し、1 プロパティに複数の emit 経路があるとき（`renderNode` / `renderTeam` など）は fixture を経路ごとに回す。#2571 は片方がパラメータのみ、もう片方がアノテーション丸ごとを落としていた
 - [ ] 新しい top-level 構文 / AST プロパティを足したとき、変換層に配線し忘れると **テストか typecheck が落ちる**か [guard: `packages/core/src/formatter/formatter-top-level-coverage.test.ts`, `packages/core/src/formatter/formatter-property-coverage.test.ts`]
