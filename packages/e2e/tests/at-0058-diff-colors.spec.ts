@@ -445,7 +445,7 @@ test.describe("AT-0058 diff colour contract", () => {
     await expect.poll(styleOf(page, removedGhost, "stroke")).toBe(tokens.removed);
     await expect.poll(styleOf(page, removedGhost, "strokeDasharray")).toMatch(/\d/);
   });
-  test("a routed edge takes its colour, and its hit line and facet casing do not (#4173)", async ({
+  test("a routed edge takes its colour, and its hit line, facet casing and a card's facet ring do not (#4173)", async ({
     page,
     opfs,
   }) => {
@@ -460,7 +460,7 @@ system Shop {
 ${extra}}
 `;
     await seedAndOpen(opfs, {
-      "index.krs": shop('  Api -> Web "skips" { facets pii }\n'),
+      "index.krs": shop('  service Ops { facets pii }\n  Api -> Web "skips" { facets pii }\n'),
       "before.krs": shop(""),
     });
     await enterDiff(page);
@@ -482,6 +482,10 @@ ${extra}}
     await expect(page.locator(casing).first()).toBeAttached();
     const casingStroke = await styleOf(page, casing, "stroke")();
     expect([tokens.added, tokens.removed, tokens.changed, ""]).not.toContain(casingStroke);
+    // So does the ring of an added card in the facet.
+    const ring = '[data-node-id="Ops"][data-diff-state="added"] [data-facet-ring="pii"]';
+    await expect(page.locator(ring).first()).toBeAttached();
+    expect(await styleOf(page, ring, "stroke")()).toBe(casingStroke);
   });
 
   test("a bundled edge's label target stays unstroked when the bundle changed (#4173)", async ({

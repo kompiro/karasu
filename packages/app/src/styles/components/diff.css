@@ -94,7 +94,7 @@
   opacity: 1 !important;
 }
 
-.preview-pane svg [data-diff-state="added"] rect,
+.preview-pane svg [data-diff-state="added"] rect:not([data-facet-ring]):not(.krs-edge__label-hit),
 .preview-pane svg [data-diff-state="added"] path:not([data-facet-casing]),
 .preview-pane svg [data-diff-state="added"] circle,
 .preview-pane svg [data-diff-state="added"] polygon {
@@ -110,7 +110,7 @@
   stroke: var(--diff-color-added) !important;
 }
 
-.preview-pane svg [data-diff-state="removed"] rect,
+.preview-pane svg [data-diff-state="removed"] rect:not([data-facet-ring]):not(.krs-edge__label-hit),
 .preview-pane svg [data-diff-state="removed"] path:not([data-facet-casing]),
 .preview-pane svg [data-diff-state="removed"] circle,
 .preview-pane svg [data-diff-state="removed"] polygon {
@@ -129,7 +129,7 @@
   stroke-dasharray: 6 4;
 }
 
-.preview-pane svg [data-diff-state="changed"] rect,
+.preview-pane svg [data-diff-state="changed"] rect:not([data-facet-ring]):not(.krs-edge__label-hit),
 .preview-pane svg [data-diff-state="changed"] path:not([data-facet-casing]),
 .preview-pane svg [data-diff-state="changed"] circle,
 .preview-pane svg [data-diff-state="changed"] polygon {
@@ -143,11 +143,6 @@
   [data-diff-state="changed"]
   polyline:not(.krs-edge__hitline):not([data-facet-casing]) {
   stroke: var(--diff-color-changed) !important;
-}
-
-/* An edge label's click target is a transparent rect: never stroke it (#4173). */
-.preview-pane svg [data-diff-state] rect.krs-edge__label-hit {
-  stroke: none !important;
 }
 
 /* Annotation badge diff (Issue #738 / design doc D-2).

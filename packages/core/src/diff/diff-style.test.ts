@@ -50,11 +50,16 @@ describe("diff stylesheet and the edge's hit line (#4173)", () => {
     for (const { selector } of shapes) expect(selector).toContain(":not([data-facet-casing])");
   });
 
-  it("leaves an edge label's click target unstroked, over every state's rect rule", () => {
-    const rule = rules.find((r) => r.selector === "[data-diff-state] rect.krs-edge__label-hit");
-    expect(rule?.body).toContain("stroke: none");
-    // It must outrank `[data-diff-state="…"] rect`: one more class, so it does.
-    expect(rules.some((r) => r.selector === '[data-diff-state="changed"] rect')).toBe(true);
+  it("leaves an edge label's click target and a node's facet ring out of every rect rule", () => {
+    // A ring's colour is a presentation attribute, which any rule outranks; the
+    // label's click target is transparent and must stay so.
+    const rects = rules.filter((r) => /^\[data-diff-state="\w+"\] rect\b/.test(r.selector));
+    expect(rects).toHaveLength(3);
+    for (const { selector } of rects) {
+      expect(selector).toBe(
+        `${selector.split(" ")[0]} rect:not([data-facet-ring]):not(.krs-edge__label-hit)`,
+      );
+    }
   });
 
   it("names the class the renderer gives the hit line", async () => {
