@@ -390,10 +390,10 @@ function detectStyleSelectorsNotBuiltin(sheets: StyleSheet[], systemSheetCount: 
  * than by a suppress-and-re-derive pass.
  *
  * **Sheet-less / single-document context (TPL-20260612-01):** this warning is
- * import-coupled, so a document that still has imports does not decide it
+ * import-coupled, so a document that still has node imports does not decide it
  * (`targetsMayBeImported`): facets declared in an imported file would otherwise
  * over-report in the editor. ADR-2173 kept it firing there even with imports;
- * #3726 narrowed that to documents with no imports, which keep typo detection
+ * #3726 narrowed that to documents with no node imports, which keep detection
  * against the declared set, its whole point. The App and the CLI decide every
  * reference on the merged model.
  *
