@@ -372,18 +372,30 @@ const VITEST_TYPE_ASSERTIONS = new Set(["expectTypeOf", "assertType"]);
  * language (`Partial`, `Pick`, `ReturnType`, `Record`) is not: its argument
  * is reshaped, not compared, so a type read through it is not a contract.
  */
+const typeAliasCache = new Map<string, Map<string, boolean>>();
+
+/** Each type alias a file declares, and whether its body is a conditional type. */
+function typeAliasesOf(file: string): Map<string, boolean> {
+  const cached = typeAliasCache.get(file);
+  if (cached) return cached;
+  const out = new Map<string, boolean>();
+  walk(parseFile(file).program, (n) => {
+    if (n.type === "TSTypeAliasDeclaration" && !out.has((n.id as Node).name as string)) {
+      out.set(
+        (n.id as Node).name as string,
+        unwrapType(n.typeAnnotation as Node).type === "TSConditionalType",
+      );
+    }
+  });
+  typeAliasCache.set(file, out);
+  return out;
+}
+
 function isAssertionHelper(file: string, name: string, seen = new Set<string>()): boolean {
   const key = `${file}#${name}`;
   if (seen.has(key) || !/\.[cm]?tsx?$/.test(file)) return false;
   seen.add(key);
-  const program = parseFile(file).program;
-  let found: boolean | undefined;
-  walk(program, (n) => {
-    if (found !== undefined) return;
-    if (n.type === "TSTypeAliasDeclaration" && (n.id as Node).name === name) {
-      found = unwrapType(n.typeAnnotation as Node).type === "TSConditionalType";
-    }
-  });
+  const found = typeAliasesOf(file).get(name);
   if (found !== undefined) return found;
   const binding = bindingsOf(file)
     .get(name)

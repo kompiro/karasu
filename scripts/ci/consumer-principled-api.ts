@@ -320,25 +320,38 @@ function readTree(
     });
   }
 
+  // Only an opt-out that can silence this check on a core import is judged
+  // here: a `no-restricted-imports` disable above another import serves the
+  // repo's own rules for that package (the app's and e2e's), and is theirs.
+  const coreImports = [...importsByLine.values()].map((n) => ({
+    start: lineOf(n),
+    end: (n.loc as unknown as { end: { line: number } }).end.line,
+    node: n,
+  }));
+  const coreImportOn = (line: number) => coreImports.find((r) => r.start <= line && line <= r.end);
   for (const d of directivesOf(comments)) {
     if (!silencesImports(d)) continue;
+    const target =
+      d.kind === "disable"
+        ? coreImports.find((r) => r.start > d.line)
+        : coreImportOn(d.kind === "disable-line" ? d.line : d.line + 1);
+    if (target === undefined) continue;
     optOutLines.add(d.line);
     const where = `${file}:${d.line}`;
     if (d.reason === "") {
       problems.push(
-        `${where}: a disable comment that can silence no-restricted-imports gives no reason after " -- "`,
+        `${where}: a disable comment that can silence no-restricted-imports on a core import gives no reason after " -- "`,
       );
       continue;
     }
-    if (d.kind !== "disable-next-line") {
+    if (d.kind !== "disable-next-line" || target.start !== d.line + 1) {
       problems.push(
-        `${where}: opt out with \`oxlint-disable-next-line no-restricted-imports -- <reason>\` on the line above the import, not \`${d.kind}\`, so each twin carries its own reason.`,
+        `${where}: opt out with \`oxlint-disable-next-line no-restricted-imports -- <reason>\` on the line above the import, not \`${d.kind}\` inside or around it, so each twin carries its own reason.`,
       );
       continue;
     }
-    const target = importsByLine.get(d.line + 1);
-    const names = ((target?.specifiers as Node[] | undefined) ?? []).map((s) => {
-      const imported = (s.imported ?? s.local) as Node;
+    const names = ((target.node.specifiers as Node[] | undefined) ?? []).map((spec) => {
+      const imported = (spec.imported ?? spec.local) as Node;
       return (imported.name ?? imported.value) as string;
     });
     if (names.length !== 1 || !convenience.includes(names[0])) {

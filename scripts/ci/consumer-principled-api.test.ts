@@ -130,10 +130,19 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
       `import { compileProject } from "${CORE}";`,
       `// oxlint-disable-next-line no-console -- another rule`,
       `console.log(1);`,
+      `import {`,
+      `  compileProject as cp2,`,
+      `  // oxlint-disable-next-line no-restricted-imports -- inside a multi-name import`,
+      `  compile as c4,`,
+      `} from "${CORE}";`,
+      `// oxlint-disable-next-line no-restricted-imports -- the repo's rule for another module`,
+      `import { jsx } from "react/jsx-runtime";`,
     ];
     // 3: no reason; 5: two names under one reason; 7: a block disable; 9:
-    // silences nothing, and sits above no twin.
-    expect(refusedLines(lines.join("\n"))).toEqual([3, 5, 7, 9, 9]);
+    // silences nothing, and sits above no twin; 15: inside a multi-name
+    // import. 18 serves the repo's own rule for another module and is not
+    // judged here.
+    expect(refusedLines(lines.join("\n"))).toEqual([3, 5, 7, 9, 9, 15]);
   });
 
   it("refuses commander's parse() on each way a name can hold a Command", () => {
