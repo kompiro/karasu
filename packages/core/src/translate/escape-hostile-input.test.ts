@@ -156,7 +156,7 @@ describe("translate emitters survive hostile names in id positions (#3790)", () 
     ).rejects.toThrow('system name "service" is a keyword; choose another name');
   });
 
-  it("openapi: resources whose names give the same id share one usecase (ADR-643)", async () => {
+  it("openapi: different resources whose names give the same id stay apart, the later one suffixed", async () => {
     const { krs, warnings } = await openapi(
       {
         info: { title: "Shop" },
@@ -170,28 +170,45 @@ describe("translate emitters survive hostile names in id positions (#3790)", () 
       { emitBindings: true },
     );
     expect(parseErrors(krs)).toEqual([]);
-    expect(krs.match(/usecase ManageX \{/g)).toHaveLength(1);
-    expect(krs).toContain("- GET /x}");
-    expect(krs).toContain("- POST /x");
-    expect(krs.match(/usecase ManageOrderItems \{/g)).toHaveLength(1);
-    expect(krs).toContain("resource OrderItemsResource {");
-    expect(warnings).toEqual([]);
+    expect(krs.match(/usecase \w+ \{/g)).toEqual([
+      "usecase ManageX {",
+      "usecase ManageX2 {",
+      "usecase ManageOrderItems {",
+      "usecase ManageOrderItems2 {",
+    ]);
+    expect(krs).toContain('label "manage x}"');
+    expect(krs).toContain('label "manage x"');
+    expect(krs).toContain("resource X2Resource {");
+    expect(krs).toContain("resource OrderItems2Resource {");
+    expect(warnings).toEqual([
+      'Two usecases map to the id "ManageX"; renamed one to "ManageX2".',
+      'Two usecases map to the id "ManageOrderItems"; renamed one to "ManageOrderItems2".',
+    ]);
   });
 
   it.each([
-    [["/order-items", "/ORDER-ITEMS", "/ORDER_ITEMS"], "ManageOrderItems"],
-    [["/ORDER_ITEMS", "/order-items", "/ORDER-ITEMS"], "ManageORDERITEMS"],
-  ])("openapi: %j share one usecase whatever their order", async (paths, id) => {
-    const { krs } = await openapi({
-      info: { title: "Shop" },
-      paths: Object.fromEntries(paths.map((p) => [p, { get: {} }])),
-    });
-    expect(parseErrors(krs)).toEqual([]);
-    expect(krs.match(/usecase \w+ \{/g)).toEqual([`usecase ${id} {`]);
-    // The operations are listed in the spec's order.
-    const listed = krs.match(/- GET \S+/g);
-    expect(listed).toEqual(paths.map((p) => `- GET ${p}`));
-  });
+    [
+      ["/order-items", "/ORDER-ITEMS", "/ORDER_ITEMS"],
+      ["ManageOrderItems", "ManageORDERITEMS"],
+    ],
+    [
+      ["/ORDER_ITEMS", "/order-items", "/ORDER-ITEMS"],
+      ["ManageORDERITEMS", "ManageOrderItems"],
+    ],
+  ])(
+    "openapi: %j: only the paths differing in case share a usecase (ADR-643)",
+    async (paths, ids) => {
+      const { krs } = await openapi({
+        info: { title: "Shop" },
+        paths: Object.fromEntries(paths.map((p) => [p, { get: {} }])),
+      });
+      expect(parseErrors(krs)).toEqual([]);
+      expect(krs.match(/usecase \w+ \{/g)).toEqual(ids.map((id) => `usecase ${id} {`));
+      // `/order-items` and `/ORDER-ITEMS` are one resource, in the spec's order.
+      const caseGroup = krs.slice(krs.indexOf("usecase ManageOrderItems {"));
+      expect(caseGroup).toMatch(/- GET \/order-items\n\s*- GET \/ORDER-ITEMS\n/);
+    },
+  );
 
   it("openapi: two operations whose ids collide get a numeric suffix and a warning", async () => {
     const { krs, warnings } = await openapi(

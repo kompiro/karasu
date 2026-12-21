@@ -182,13 +182,13 @@ function emitResourceUsecases(
   options: { emitBindings: boolean; emitCrudDecoration: boolean },
   ids: UsecaseIds,
 ): string[] {
-  // Resources that would get the same id share one group (ADR-643): paths
-  // differing only in case (`/Orders` vs `/orders`, keyed lowercased) and
-  // paths whose names canonicalize alike (`/order-items` vs `/order_items`,
-  // `/x}` vs `/x`, keyed by the id's words).
+  // Paths differing only in case (`/Orders` vs `/orders`) are one resource and
+  // share one group, keyed lowercased (ADR-643). Different names whose ids
+  // come out alike (`/order-items` vs `/order_items`, `/x}` vs `/x`) stay
+  // separate resources: the later one's usecase gets a numeric suffix and a
+  // warning, as operations do (#3790).
   const groups: ResourceGroup[] = [];
   const byName = new Map<string, ResourceGroup>();
-  const byWords = new Map<string, ResourceGroup>();
   const ungrouped: CollectedOperation[] = [];
 
   for (const op of operations) {
@@ -198,39 +198,13 @@ function emitResourceUsecases(
       continue;
     }
     const nameKey = resource.toLowerCase();
-    const words = pascalWords(resource);
-    const byNameGroup = byName.get(nameKey);
-    const byWordsGroup = byWords.get(words);
-    let group = byNameGroup ?? byWordsGroup;
+    let group = byName.get(nameKey);
     if (group === undefined) {
-      group = { displayName: resource, words, ops: [] };
+      group = { displayName: resource, words: pascalWords(resource), ops: [] };
       groups.push(group);
-    } else if (
-      byNameGroup !== undefined &&
-      byWordsGroup !== undefined &&
-      byNameGroup !== byWordsGroup
-    ) {
-      // This path links two groups (`/ORDER-ITEMS` shares its name with
-      // `/order-items` and its words with `/ORDER_ITEMS`): one group, whatever
-      // the order the paths come in, named by the path seen first.
-      const [kept, merged] =
-        groups.indexOf(byNameGroup) < groups.indexOf(byWordsGroup)
-          ? [byNameGroup, byWordsGroup]
-          : [byWordsGroup, byNameGroup];
-      kept.ops.push(...merged.ops);
-      groups.splice(groups.indexOf(merged), 1);
-      for (const map of [byName, byWords]) {
-        for (const [key, g] of map) if (g === merged) map.set(key, kept);
-      }
-      group = kept;
+      byName.set(nameKey, group);
     }
     group.ops.push(op);
-    byName.set(nameKey, group);
-    if (!byWords.has(words)) byWords.set(words, group);
-  }
-  // A merge appends the ops it brings, so restore the spec's order.
-  for (const group of groups) {
-    group.ops.sort((a, b) => operations.indexOf(a) - operations.indexOf(b));
   }
 
   const lines: string[] = [];
