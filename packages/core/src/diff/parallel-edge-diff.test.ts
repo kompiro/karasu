@@ -274,6 +274,26 @@ ${domains}
     expect(line).toContain('data-diff-state="changed"');
   });
 
+  it("lists nothing on a relabelled domain edge between two expanded services", async () => {
+    // Between two expanded services the line is the authored domain edge, so
+    // its relabel reads as two lines, removed and added, each with no list.
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile("/before.krs", model(READS));
+    await fs.writeFile("/after.krs", model(READS.replace("reads", "writes")));
+    const { svg } = await compileSystemDiff({
+      beforeEntryPath: "/before.krs",
+      afterEntryPath: "/after.krs",
+      fs,
+      // Services expand in place on the root view (#1921).
+      expandedContainers: new Set(["Catalog", "Orders"]),
+    });
+    const lines = [...svg.matchAll(/<g [^>]*data-edge-from="CatalogA"[^>]*>/g)].map(
+      ([tag]) => /data-diff-state="([^"]*)"/.exec(tag)?.[1],
+    );
+    expect(lines.sort()).toEqual(["added", "removed"]);
+    expect(svg).not.toContain("data-domain-edges");
+  });
+
   it("draws an untouched single passthrough unchanged, with nothing to list", async () => {
     expect(await drawn(READS, READS)).toEqual([{ state: "unchanged", listed: [] }]);
   });
