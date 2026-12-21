@@ -179,27 +179,42 @@ function diffEdgeArray(
   after: readonly KrsEdge[],
   diff: Map<string, EdgeDiffMeta>,
 ): KrsEdge[] {
-  // Each edge is paired by its own identity, not by its endpoints alone (#4102):
-  // two edges between the same two nodes are ordinary input, and pairing by the
-  // pair gave all of them one state. An edge whose label or kind changed has no
-  // partner and reads as removed and added (kompiro's decision on #4102).
-  // Counted, so a second copy of an identical edge pairs with a second copy.
+  return pairEdgesOneByOne(before, after, diff).map(({ edge }) => withoutCyclic(edge));
+}
+
+/**
+ * Pair the edges of two sides one by one, write each edge's state under its
+ * `edgeDiffKey` and each endpoint pair's folded state under its `edgeKey`, and
+ * return the union: the after side's edges, then the before side's leftovers.
+ *
+ * Each edge is paired by its own identity, not by its endpoints alone (#4102):
+ * two edges between the same two nodes are ordinary input, and pairing by the
+ * pair gave all of them one state. An edge whose label or kind changed has no
+ * partner and reads as removed and added (kompiro's decision on #4102, and on
+ * #4175 for the deploy view). Counted, so a second copy of an identical edge
+ * pairs with a second copy.
+ */
+export function pairEdgesOneByOne<E extends Parameters<typeof edgeDiffKey>[0]>(
+  before: readonly E[],
+  after: readonly E[],
+  diff: Map<string, EdgeDiffMeta>,
+): Array<{ edge: E; state: DiffState }> {
   const unpaired = new Map<string, number>();
   for (const edge of before) {
     const key = edgeDiffKey(edge);
     unpaired.set(key, (unpaired.get(key) ?? 0) + 1);
   }
-  const merged: KrsEdge[] = [];
+  const union: Array<{ edge: E; state: DiffState }> = [];
   const own = new Map<string, EdgeDiffMeta>();
   const byPair = new Map<string, DiffState[]>();
-  const record = (edge: KrsEdge, state: DiffState) => {
+  const record = (edge: E, state: DiffState) => {
     // Copies of one identical edge share a key; one that is still there keeps it
     // `unchanged` rather than the last copy deciding.
     const key = edgeDiffKey(edge);
     if (own.get(key)?.state !== "unchanged") own.set(key, { state });
     const pair = edgeKey(edge);
     byPair.set(pair, [...(byPair.get(pair) ?? []), state]);
-    merged.push(withoutCyclic(edge));
+    union.push({ edge, state });
   };
 
   for (const edge of after) {
@@ -217,7 +232,7 @@ function diffEdgeArray(
   }
   for (const [key, meta] of own) diff.set(key, meta);
   for (const [pair, states] of byPair) diff.set(pair, { state: foldPairStates(states) });
-  return merged;
+  return union;
 }
 
 /**
