@@ -8,6 +8,7 @@ type: product
 - **関連 Issue**: [#4060](https://github.com/kompiro/karasu/issues/4060)
 - **Related TPLs**: [TPL-4060](../test-perspectives/TPL-4060-drag-to-pan-surface-selects-nothing.md)、[TPL-2800](../test-perspectives/TPL-2800-diagram-pane-shared-viewer-affordances.md)
 - **対象ファイル**: `packages/app/src/styles/layout.css`（`.preview-zoom-clip`）
+- **関連 ADR**: [ADR-4060](../adr/4060-pan-selects-nothing-and-focus-label-width.md)
 
 > プレビューの図をカードの上からドラッグして動かすと、そのカードの文字が選択され、ドラッグを終えても選択の背景色が残っていた。図の上での押下はパンなので、図の中の文字は選択しない。図の外に出る詳細パネルと Relations のキャンバスの文字は、これまでどおり選択してコピーできる。
 
