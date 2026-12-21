@@ -77,7 +77,7 @@ pnpm gen:reference --check
       いないか（上記の例外 4 つ以外）。例外を足したなら spec の一覧表も同じ PR で
       更新したか。
 - [ ] 新 kind を足したなら、その kind の `canContain` と、その kind を子に取れる
-      親の `canContain` の**両方**を更新したか。
+      親の `canContain` の**両方**を更新したか。 [guard: `packages/core/src/builtins/reference-parser-sync.test.ts`]
 - [ ] 変更後に `reference-parser-sync.test.ts` が通るか（表 ↔ parser の双方向）。 [guard: `packages/core/src/builtins/reference-parser-sync.test.ts`]
 - [ ] `pnpm gen:reference --check` が通るか（表 ↔ データ）。 [guard: `scripts/reference/gen-docs.ts`]
 - [ ] `examples/**/*.krs` が `node-not-in-context` ゼロのままか（出荷サンプルが自分の
@@ -105,7 +105,15 @@ pnpm gen:reference --check
 
 - `packages/core/src/builtins/reference-parser-sync.test.ts` — `REFERENCE_DATA.nodeKinds ↔ parser` の
   「canContain matches exactly the children the parser accepts without `node-not-in-context`」。全
-  (parent, child) 組み合わせで表と parser を双方向に突き合わせる
+  (parent, child) 組み合わせで表と parser を双方向に突き合わせる。同じファイルの
+  「lists every kind that cannot stand at the top level in some parent's canContain」（2 つ目の項目）は、
+  `REFERENCE_DATA.nodeKinds` の全 kind を `<kind> X {}` だけのファイルで parse し、エラーなしでその kind の
+  ノードになるものをトップレベルの kind とする。それ以外の kind は、どれかの kind の `canContain` に載っていなければ
+  赤くなる。トップレベルの kind と入れ子の kind の両方があることも確かめる。上の突き合わせは、どの親にも載らない
+  kind を見落とす。parser も同じ `canContain` から規則を作るので、表と parser がそろって「どこにも置けない」と
+  言うからである（`usecase` の `canContain` から `resource` を外すと、赤くなるのはこのテストだけだった）。
+  項目の前半、新しい kind 自身の `canContain` は守らない。子を持たない kind の `[]` と、子を書き忘れた `[]` を
+  機械は見分けられない
 - `packages/core/src/examples.test.ts` — `examples: every shipped .krs is free of node-not-in-context warnings`。
   `examples/**/*.krs` 全件を parse して `node-not-in-context` がゼロであること（出荷資産の regression fence）
 

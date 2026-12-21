@@ -8,12 +8,23 @@ import { quoteId } from "../formatter/quote-id.js";
  * different way an emit path can get bareness wrong without `quoteId`:
  *
  * - `punctuated`: a `-` and a space, which no bare word holds.
+ * - `dotted`: a `.` inside one id. Printed bare it reads back as a path of
+ *   two segments; where the fixture already spells a path (`DB.T`), each
+ *   segment carries its own `.` and must be quoted on its own (TPL-1101).
+ * - `escaped`: a `"` and a `\`, which the quoted form has to escape, beside
+ *   `//`, `#` and braces, which mean something outside a string.
+ * - `nonAscii`: CJK letters, a letter outside the BMP and an ideographic
+ *   space (U+3000). Every character but the space could be bare, so a
+ *   bareness check that only knows ASCII whitespace prints it bare.
  * - `keyword`: a word the lexer reserves. It has the shape of a bare word, so
  *   a bareness check copied by hand without the lexer's keyword set prints it
  *   bare and it reads back as the keyword. Distinct ids get distinct keywords.
  */
 export const HOSTILE_RESPELLINGS = {
   punctuated: (id: string) => `${id}-x ${id}`,
+  dotted: (id: string) => `${id}.x`,
+  escaped: (id: string) => `${id} "q" \\ // # { } ${id}`,
+  nonAscii: (id: string) => `${id}日本\u{20BB7}　${id}`,
   keyword: (_id: string, index: number) => {
     const keyword = KRS_KEYWORD_NAMES[index];
     if (keyword === undefined) throw new Error("fixture declares more ids than there are keywords");

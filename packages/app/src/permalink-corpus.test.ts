@@ -12,6 +12,7 @@ import {
   type ExampleEntry,
 } from "../../core/src/renderer/fixtures/example-corpus.js";
 import type { HighlightAttribute } from "./state/app-reducer.js";
+import { buildHash } from "./hooks/history-hash.js";
 
 /**
  * Deep-link anchors over every shipped example (TPL-1827, docs/spec/permalink.md).
@@ -27,6 +28,8 @@ import type { HighlightAttribute } from "./state/app-reducer.js";
  * - **identity is the id.** Relabelling every element leaves every anchor, every
  *   link and every attribute the SPA matches a restored highlight or drill
  *   against unchanged.
+ * - **one fragment on both surfaces.** For every element anchor, the SPA's
+ *   `buildHash` for the same view and id returns `#` and that anchor.
  *
  * A new example joins the day it is added; the last test checks the corpus still
  * has the shapes these properties are about.
@@ -34,6 +37,21 @@ import type { HighlightAttribute } from "./state/app-reducer.js";
 
 /** Element-anchor view tokens (`docs/spec/permalink.md` "Anchor grammar"). */
 const ANCHOR_VIEWS = ["system", "deploy", "org", "entity"] as const;
+
+/**
+ * How the SPA addresses the level a static anchor names: the `buildHash` call
+ * for the same view and id. A `Record` over `ANCHOR_VIEWS`, and a static anchor
+ * outside those views is a stray above, so a new anchor view does not compile
+ * until it says how the SPA reaches it. `deploy` is `null`: in the SPA it is a
+ * single-level whole-view tab, `#krs-deploy`, outside the `anchorId` grammar
+ * (the documented exception in docs/spec/permalink.md).
+ */
+const SPA_HASH = {
+  system: (id) => buildHash("system", id === "root" ? [] : [id]),
+  entity: (id) => buildHash("system", id === "root" ? [] : [id], { entityView: true }),
+  org: (id) => buildHash("org", id === "root" ? [] : [id]),
+  deploy: null,
+} satisfies Record<(typeof ANCHOR_VIEWS)[number], ((id: string) => string) | null>;
 
 /**
  * Every attribute the SPA matches a hash's `:<highlight>` against. A `Record`
@@ -77,6 +95,7 @@ organization Acme {
   team "team.a" {
     label "Team A"
     owns "order/svc"
+    team "team.b" { label "Team B" }
   }
 }
 deploy Prod {
@@ -210,6 +229,34 @@ describe("every static bundle", () => {
     expect(dangling).toEqual([]);
   });
 
+  // TPL-1827: the same target gives the same fragment on both surfaces. Every
+  // element anchor the bundle emits is looked up by its view and id, and the
+  // SPA's hash for that view and id has to be exactly `#` and that anchor.
+  it("emits for every element anchor the fragment the SPA builds for the same view and id", () => {
+    const compared = new Set<string>();
+    const differ = drawn.flatMap(({ name, ids, svg }) => {
+      const anchors = new Set(anchorsOf(svg));
+      return ANCHOR_VIEWS.flatMap((view) => {
+        const spa = SPA_HASH[view];
+        if (spa === null) return [];
+        return [...ids[view], "root"].flatMap((id) => {
+          const anchor = anchorId(view, id);
+          if (!anchors.has(anchor)) return [];
+          compared.add(view);
+          const hash = spa(id);
+          return hash === `#${anchor}` ? [] : [`${name}: ${view} ${id}: #${anchor} vs ${hash}`];
+        });
+      });
+    });
+    expect(differ).toEqual([]);
+    // Every view the SPA addresses was compared on some anchor (the corpus test
+    // below makes sure a sanitized id is among each view's).
+    const uncompared = ANCHOR_VIEWS.filter(
+      (view) => SPA_HASH[view] !== null && !compared.has(view),
+    );
+    expect(uncompared).toEqual([]);
+  });
+
   it("keeps every anchor, link and identity attribute when every label changes", () => {
     const changed = drawn.flatMap(({ name, krsFile, svg, redraw }) => {
       const relabelled = structuredClone(krsFile);
@@ -241,8 +288,8 @@ describe("the corpus", () => {
     for (const view of ANCHOR_VIEWS) {
       expect(anchors.some((a) => a.startsWith(`krs-${view}-`))).toBe(true);
     }
-    // A level for an id sanitizeId rewrites, in each drilled view that has one.
-    for (const view of ["system", "entity"] as const) {
+    // A level for an id sanitizeId rewrites, in each drilled view.
+    for (const view of ["system", "entity", "org"] as const) {
       const sanitized = drawn.some(({ ids, svg }) =>
         [...ids[view]].some(
           (id) => sanitizeId(id) !== id && anchorsOf(svg).includes(anchorId(view, id)),

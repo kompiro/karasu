@@ -1,0 +1,210 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { beforeAll, describe, expect, it } from "vitest";
+import { Lexer } from "../lexer/lexer.js";
+import { Parser } from "../parser/parser.js";
+import { TokenType } from "../types/tokens.js";
+import type { Diagnostic } from "../types/ast.js";
+import { ImportResolver } from "./import-resolver.js";
+import { InMemoryFileSystemProvider } from "./in-memory-provider.js";
+
+// Import line order over every shipped example (#4048, TPL-4048).
+//
+// `import-arrival.test.ts` combines import forms in both orders over a table of
+// forms kept by hand. This file takes the forms the examples actually use: every
+// shipped `.krs` file with two or more import statements is resolved with its
+// statements in every order, and each order has to give the same verdict on
+// whether something collides, and, where nothing does, the same nodes (counted
+// with duplicates) and the same diagnostics (code and id). A new example joins
+// the day it is added; the last test checks the corpus still has an entry whose
+// imports bring the same node from two files, where the order could matter.
+
+const EXAMPLES = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../examples");
+
+const COLLISIONS = new Set(["duplicate-node-in-system", "duplicate-node-id-parent"]);
+
+type Files = Map<string, string>;
+
+interface Outcome {
+  collides: boolean;
+  /** `path kind` per node and `path from->to` per edge, sorted, duplicates kept. */
+  nodes: string[];
+  /** `code id`, once each, sorted. */
+  diagnostics: string[];
+  /** `path @file` per node, to tell which file brought it. */
+  arrivals: string[];
+}
+
+function walk(dir: string, out: string[]): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = resolve(dir, entry.name);
+    if (entry.isDirectory()) walk(path, out);
+    else out.push(path);
+  }
+  return out;
+}
+
+/** The id a diagnostic is about. */
+function subject({ params }: Diagnostic): string {
+  const p = (params ?? {}) as Record<string, unknown>;
+  return String(p.leafId ?? p.nodeId ?? p.blockId ?? p.serviceId ?? p.id ?? "");
+}
+
+/**
+ * Every node of the resolved model, whatever array holds it (logical nodes,
+ * infra leaves, deploy units, teams), and every edge, under the ids above it.
+ */
+function collect(value: unknown, above: string[], out: Outcome): void {
+  if (Array.isArray(value)) {
+    for (const item of value) collect(item, above, out);
+    return;
+  }
+  if (value === null || typeof value !== "object") return;
+  const record = value as Record<string, unknown>;
+  let path = above;
+  if (typeof record.id === "string") {
+    path = [...above, record.id];
+    const kind = typeof record.kind === "string" ? record.kind : "?";
+    out.nodes.push(`${path.join(".")} ${kind}`);
+    const loc = record.loc as { file?: string } | undefined;
+    out.arrivals.push(`${path.join(".")} ${kind} @${loc?.file ?? "?"}`);
+  } else if (typeof record.from === "string" && typeof record.to === "string") {
+    out.nodes.push(`${above.join(".")} ${record.from}->${record.to}`);
+  }
+  for (const [key, child] of Object.entries(record)) {
+    if (key !== "loc" && key !== "nodeImports" && key !== "styleImports") collect(child, path, out);
+  }
+}
+
+async function resolveWith(files: Files, entry: string, source: string): Promise<Outcome> {
+  const fs = new InMemoryFileSystemProvider();
+  for (const [name, text] of files) await fs.writeFile(name, name === entry ? source : text);
+  const { krsFile, diagnostics } = await new ImportResolver(fs).resolve(entry);
+  const out: Outcome = {
+    collides: diagnostics.some((d) => COLLISIONS.has(d.code)),
+    nodes: [],
+    diagnostics: [...new Set(diagnostics.map((d) => `${d.code} ${subject(d)}`))].sort(),
+    arrivals: [],
+  };
+  collect(krsFile, [], out);
+  out.nodes.sort();
+  return out;
+}
+
+/** Every order of `0..n-1`. */
+function permutations(n: number): number[][] {
+  if (n === 0) return [[]];
+  return permutations(n - 1).flatMap((rest) =>
+    Array.from({ length: n }, (_, at) => [...rest.slice(0, at), n - 1, ...rest.slice(at)]),
+  );
+}
+
+interface Entry {
+  name: string;
+  source: string;
+  /** Each import statement's `[start, end)` offsets in `source`, in source order. */
+  spans: [number, number][];
+}
+
+/** `source` with the statement texts put back in `order`, each at the next statement's place. */
+function reorder({ source, spans }: Entry, order: readonly number[]): string {
+  const texts = spans.map(([s, e]) => source.slice(s, e));
+  let out = source;
+  for (let i = spans.length - 1; i >= 0; i--) {
+    const [s, e] = spans[i];
+    out = out.slice(0, s) + texts[order[i]] + out.slice(e);
+  }
+  return out;
+}
+
+/** `source` with only statement `keep` left; the others are blanked to keep every line where it was. */
+function only({ source, spans }: Entry, keep: number): string {
+  let out = source;
+  for (let i = spans.length - 1; i >= 0; i--) {
+    if (i === keep) continue;
+    const [s, e] = spans[i];
+    out = out.slice(0, s) + out.slice(s, e).replace(/[^\n]/g, " ") + out.slice(e);
+  }
+  return out;
+}
+
+const files: Files = new Map();
+const entries: Entry[] = [];
+
+beforeAll(() => {
+  for (const file of walk(EXAMPLES, []).sort()) {
+    files.set(`/${relative(EXAMPLES, file)}`, readFileSync(file, "utf8"));
+  }
+  for (const [name, source] of files) {
+    if (!name.endsWith(".krs")) continue;
+    const { nodeImports } = Parser.parse(source).value;
+    if (nodeImports.length < 2) continue;
+    // A statement's range ends before its path, so it runs to the path's
+    // string token: the first one after the statement starts.
+    const strings = new Lexer(source)
+      .tokenize()
+      .filter((t) => t.type === TokenType.StringLiteral && t.end);
+    const spans = nodeImports.map(({ loc, path }): [number, number] => {
+      const token = strings.find((t) => t.loc.offset > loc.start.offset && t.value === path);
+      if (!token?.end) throw new Error(`${name}: no path token for import "${path}"`);
+      return [loc.start.offset, token.end.offset];
+    });
+    // Fail loud on a span that is not one whole statement: swapping a part of
+    // one would test something other than line order.
+    for (const [s, e] of spans) {
+      const text = source.slice(s, e);
+      if (!/^import\b[\s\S]*"[^"]*"$/.test(text)) {
+        throw new Error(`${name}: import statement span is not a whole statement: ${text}`);
+      }
+    }
+    entries.push({ name, source, spans });
+  }
+});
+
+describe("every example with two or more imports", () => {
+  it("gives the same collision verdict, nodes and diagnostics in every import order", async () => {
+    const differ: string[] = [];
+    for (const entry of entries) {
+      const orders = permutations(entry.spans.length);
+      const outcomes = await Promise.all(
+        orders.map((order) => resolveWith(files, entry.name, reorder(entry, order))),
+      );
+      const [first] = outcomes;
+      for (const [i, outcome] of outcomes.entries()) {
+        const same = outcome.collides
+          ? first.collides
+          : !first.collides &&
+            outcome.nodes.join("\n") === first.nodes.join("\n") &&
+            outcome.diagnostics.join("\n") === first.diagnostics.join("\n");
+        if (!same) differ.push(`${entry.name} order ${orders[i].join(",")}`);
+      }
+    }
+    expect(differ).toEqual([]);
+  });
+});
+
+describe("the corpus", () => {
+  it("has an entry whose imports bring the same node from two files", async () => {
+    expect(entries.length).toBeGreaterThan(0);
+    const meeting: string[] = [];
+    for (const entry of entries) {
+      const brought = await Promise.all(
+        entry.spans.map(async (_, i) => {
+          const { arrivals } = await resolveWith(files, entry.name, only(entry, i));
+          return new Set(
+            arrivals
+              .filter((a) => !a.endsWith(`@${entry.name}`))
+              .map((a) => a.slice(0, a.lastIndexOf(" @"))),
+          );
+        }),
+      );
+      const seen = new Set<string>();
+      for (const set of brought) {
+        for (const node of set) if (seen.has(node)) meeting.push(`${entry.name}: ${node}`);
+        for (const node of set) seen.add(node);
+      }
+    }
+    expect(meeting.length).toBeGreaterThan(0);
+  });
+});

@@ -64,6 +64,7 @@ ADR-1381 は、同じ宣言が 2 回届いたら 1 つにまとめ、別々の�
 ## 関連テスト
 
 - `packages/core/src/fs/import-arrival.test.ts`：import の形を 2 つずつ、両方の順序で組み合わせ、上の 3 つ（減らない、順序で変わらない、2 つに増えない）を確かめる。同じ宣言の 2 回の到着、別のファイルが再 export した一部、別々の宣言、中身の無い `service`、同じ id で kind の違うノード、同じ id を先に宣言している entry を含み、エッジも比べる。決めたとおりに破れる組は `BY_DESIGN` に書き、破れなくなれば落ちる。加えて、seed を固定して作った 3 つの import を全部の順序で比べる。2 つのファイルが同じ id を宣言し、それを名指す形も含む。形の一覧は手で持つ表で、新しい形を足しても登録は強制されない（#3942）ので、チェックリストに印は付けない
+- `packages/core/src/fs/import-order-corpus.test.ts`：import 文を 2 つ以上書いた同梱の `.krs` ファイルすべてを、import 文の全部の順序で解決し、衝突の有無が同じで、衝突が無ければノードとエッジの集合（重複も数える）と診断のコードと対象の id も同じであることを確かめる（3 つ目の項目）。文の範囲は parser の `nodeImports` と、その path の文字列トークンから取り、1 文まるごとでない範囲は落とす。corpus に、2 つの import が同じノードを持ち込む entry があることも確かめる。`landSystem` が同じ system の 2 回目以降の到着を捨てるように変えると赤くなった。印は付けない。example が使う import の形は、ファイル全体の import と、system のある素の id の名指しだけで、path の名指しなど他の形の経路が順序で結果を変えても、その形を使う example が無ければ通る。新しい形を足しても、example を足すことは強制されない
 - `packages/core/src/fs/import-collision.test.ts`：衝突する形と、衝突したときにモデルに残るもの
 - `packages/core/src/fs/import-not-placed.test.ts`：素の id の行き先の `system` が無い形と、診断の出ない形。`import-arrival.test.ts` は、`system` の無い entry で、ノードが欠けたときにだけ診断が出ることを組み合わせで確かめる
 - `packages/core/src/fs/import-resolver.test.ts`：個別の形の回帰テスト。組み合わせを網羅してはいない

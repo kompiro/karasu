@@ -145,7 +145,7 @@ round-trip テストは、コメントがどこに出ても、あるいは消え
 - [ ] **同じ AST になる綴りが複数あるとき、出力テキストの綴りを pin したか**（#2650。AST 等価のテストはこの領域を見ない。前提として、その綴りを復元できる情報が AST に残っている必要がある — 上記「AST 等価は綴りの保存を意味しない」節）
 - [ ] `--check` / dry-run モードで idempotent か（同じ入力に 2 回かけて差分が出ないか）
 - [ ] **新しく出力する行のコメントが、その行の上か行末に残るか**（#3263）。AST に位置が無い行は、トークン列から位置を引かないとコメントを付けられない
-- [ ] 元のコードで使われていた構文の variations すべてに対して動作するか（quoted ID / bare ID / dot-notation / 特殊文字を含む ID / 予約語と衝突する ID）
+- [ ] 元のコードで使われていた構文の variations すべてに対して動作するか（quoted ID / bare ID / dot-notation / 特殊文字を含む ID / 予約語と衝突する ID） [guard: `packages/core/src/formatter/formatter-top-level-coverage.test.ts`, `packages/core/src/formatter/formatter-property-coverage.test.ts`]
 - [ ] **parser が受理する構文を漏れなく出力するか**。変換層が AST のプロパティを手で列挙している箇所（`printFile` の top-level リストなど）は、期待集合を型・スキーマから導出したテストで網羅性を固定したか（#2076） [guard: `packages/core/src/formatter/formatter-top-level-coverage.test.ts`, `packages/core/src/formatter/formatter-property-coverage.test.ts`]
 - [ ] **ネストされた構文も、それを描く emit 経路すべてで round-trip するか**。`KrsFile` の top-level 配列から導出したガードは**ノード内の構文を守らない**。スコープ内 `boundary`（#2036 slice A で `fmt` が黙って削除した実例）や `annotationParams`（#2571）のように per-node に持つ構文は、ネスト位置ごとに round-trip テストを用意し、1 プロパティに複数の emit 経路があるとき（`renderNode` / `renderTeam` など）は fixture を経路ごとに回す。#2571 は片方がパラメータのみ、もう片方がアノテーション丸ごとを落としていた
 - [ ] 新しい top-level 構文 / AST プロパティを足したとき、変換層に配線し忘れると **テストか typecheck が落ちる**か [guard: `packages/core/src/formatter/formatter-top-level-coverage.test.ts`, `packages/core/src/formatter/formatter-property-coverage.test.ts`]
@@ -175,6 +175,7 @@ round-trip テストは、コメントがどこに出ても、あるいは消え
 - `packages/core/src/formatter/formatter.test.ts`
 - `packages/core/src/formatter/formatter-top-level-coverage.test.ts`（top-level 構文の網羅性ガード）
 - `packages/core/src/formatter/formatter-property-coverage.test.ts`（ノードのプロパティの網羅性ガード。#3101。同じ fixture でコメントの置き場所も検査する。#3263）
+- `packages/core/src/formatter/formatter-top-level-coverage.test.ts` と `packages/core/src/formatter/formatter-property-coverage.test.ts` の「ids that need quotes」（id の綴りの項目）。型から導いた全 fixture の id を、`packages/core/src/testing/hostile-ids.ts` の `HOSTILE_RESPELLINGS` の種類ごとに書き換え（宣言と参照の両方）、format して読み戻した AST が書き換えた入力の AST と同じで、2 回目の format で変わらないことを確かめる。種類は `-` と空白、`.` を含む id（裸で出すと path に読まれる。`DB.T` のような path では segment ごとに引用符が付く）、`"` と `\`（エスケープが要る）に `//`・`#`・波括弧を添えたもの、CJK と BMP 外の文字に全角空白（U+3000）を添えたもの、予約語の 5 つ。裸の id は書き換える前の fixture が確かめる。新しい構文は型から fixture の登録を強制されるので、全種類に自動で加わる。`quoteId` の判定を 1 種類ずつ壊す（`.` を裸で許す、`"` をエスケープしない、ASCII 以外を含む id を裸で出す）と、その種類の行だけが赤くなることを確かめた。見るのは `format()` の出力だけで、formatter の外で `.krs` の綴りを書く箇所（translate、診断のヒントに path を書く `edge-scope-hint.ts` など）は通らない。綴りの種類は手で持つ一覧なので、ここに無い種類の綴り（裸で書ける非 ASCII の id など）は守らない
 - `packages/core/src/formatter/quote-id.test.ts`
 - `packages/core/src/formatter/quote-string.test.ts`（値のエスケープ規則 + 生補間の構造ガード）
 - `packages/core/src/formatter/escape-round-trip.test.ts`（各構文の hostile value round-trip）
