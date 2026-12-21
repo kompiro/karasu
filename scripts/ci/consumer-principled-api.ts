@@ -324,14 +324,17 @@ function lazyCoreProblems(
  * What the syntax tree tells about a file: a namespace import or `export *`
  * of core, a runtime load of core, commander's `parse()`, and opt-out
  * comments that are not a reasoned next-line disable on a one-name import of
- * a twin. Returns the opt-out lines too, to judge oxlint's unused reports.
+ * a twin. Returns the opt-out lines too, to judge oxlint's unused reports:
+ * those on a core import, and the `no-restricted-imports` ones on another
+ * module's import, which only the repo's own lint can say are still used.
  */
 function readTree(
   file: string,
   convenience: string[],
-): { problems: string[]; optOutLines: Set<number> } {
+): { problems: string[]; optOutLines: Set<number>; otherOptOutLines: Set<number> } {
   const problems: string[] = [];
   const optOutLines = new Set<number>();
+  const otherOptOutLines = new Set<number>();
   const { program, comments } = parseFile(file);
   const at = (n: Node) => `${file}:${lineOf(n)}`;
   const importsByLine = new Map<number, Node>();
@@ -437,6 +440,8 @@ function readTree(
         problems.push(
           `${where}: this no-restricted-imports opt-out sits on no import; the import it served is gone, so remove it.`,
         );
+      } else if (named && d.kind !== "disable") {
+        otherOptOutLines.add(d.line);
       }
       continue;
     }
@@ -469,7 +474,7 @@ function readTree(
       );
     }
   }
-  return { problems, optOutLines };
+  return { problems, optOutLines, otherOptOutLines };
 }
 
 interface OxlintReport {
@@ -487,10 +492,35 @@ interface OxlintReport {
  * Every way `files` (paths relative to `cwd`) reach a convenience twin of
  * core, or opt out of the check without a reason that still applies.
  */
+/** Run oxlint with one config over files, with unused directives reported. */
+function runOxlint(cwd: string, configPath: string, files: string[]): OxlintReport {
+  const run = spawnSync(
+    OXLINT,
+    ["-c", configPath, "-f", "json", "--no-ignore", "--report-unused-disable-directives", ...files],
+    { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  );
+  if (run.error) throw run.error;
+  let report: OxlintReport;
+  try {
+    report = JSON.parse(run.stdout) as OxlintReport;
+  } catch {
+    throw new Error(
+      `oxlint exited ${run.status} without a JSON report:\nstdout:\n${run.stdout}\nstderr:\n${run.stderr}`,
+    );
+  }
+  // Every file was read: a run that skipped files would also report nothing.
+  if (report.number_of_files !== files.length) {
+    throw new Error(`oxlint read ${report.number_of_files} of ${files.length} files`);
+  }
+  return report;
+}
+
 export function principledApiProblems(
   cwd: string,
   files: string[],
   convenience: string[],
+  /** The repo's own lint config, which may restrict other modules' imports. */
+  repoConfig = join(ROOT, ".oxlintrc.json"),
 ): string[] {
   const message =
     "A consumer of karasu uses the principled twin (`…Project`), which resolves imports (TPL-239). If this site really reads one text, put the name on an import of its own under `// oxlint-disable-next-line no-restricted-imports -- <reason>`.";
@@ -527,32 +557,7 @@ export function principledApiProblems(
   try {
     const configPath = join(work, "oxlintrc.json");
     writeFileSync(configPath, JSON.stringify(config));
-    const run = spawnSync(
-      OXLINT,
-      [
-        "-c",
-        configPath,
-        "-f",
-        "json",
-        "--no-ignore",
-        "--report-unused-disable-directives",
-        ...files,
-      ],
-      { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-    );
-    if (run.error) throw run.error;
-    let report: OxlintReport;
-    try {
-      report = JSON.parse(run.stdout) as OxlintReport;
-    } catch {
-      throw new Error(
-        `oxlint exited ${run.status} without a JSON report:\nstdout:\n${run.stdout}\nstderr:\n${run.stderr}`,
-      );
-    }
-    // Every file was read: a run that skipped files would also report nothing.
-    if (report.number_of_files !== files.length) {
-      throw new Error(`oxlint read ${report.number_of_files} of ${files.length} files`);
-    }
+    const report = runOxlint(cwd, configPath, files);
     const problems: string[] = [];
     const trees = new Map(files.map((f) => [f, readTree(resolve(cwd, f), convenience)]));
     for (const d of report.diagnostics) {
@@ -574,6 +579,21 @@ export function principledApiProblems(
     }
     for (const [file, tree] of trees) {
       problems.push(...tree.problems.map((p) => p.replace(resolve(cwd, file), file)));
+    }
+    // An opt-out of no-restricted-imports above another module's import may
+    // serve the repo's own rule for that module: it is stale only when the
+    // repo's lint, too, says it silences nothing (its core import was deleted
+    // and another import moved up under it).
+    const others = files.filter((f) => (trees.get(f)?.otherOptOutLines.size ?? 0) > 0);
+    if (others.length > 0) {
+      for (const d of runOxlint(cwd, repoConfig, others).diagnostics) {
+        const line = d.labels?.[0]?.span.line ?? 0;
+        if (d.message.startsWith("Unused ") && trees.get(d.filename)?.otherOptOutLines.has(line)) {
+          problems.push(
+            `${d.filename}:${line}: this no-restricted-imports opt-out silences nothing, here or in the repo's lint; the import it served is gone, so remove it.`,
+          );
+        }
+      }
     }
     return problems;
   } finally {

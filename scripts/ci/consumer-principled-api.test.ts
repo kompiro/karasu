@@ -46,9 +46,10 @@ import { ROOT, SCRIPT_FILE, TEST_FILE, trackedFiles } from "./source-ast.js";
 // - an opt-out that names no rule, gives no reason, is not a next-line disable
 //   on a one-name import of a twin, no longer silences anything (oxlint runs
 //   with `--report-unused-disable-directives`), or names
-//   `no-restricted-imports` on a line that imports nothing (its import was
-//   deleted). An opt-out above another module's import serves the repo's own
-//   rule for it and is not judged;
+//   `no-restricted-imports` on a line whose core import was deleted: on a
+//   line that imports nothing, or above another module's import that the
+//   repo's own lint (`.oxlintrc.json`, run the same way) does not restrict
+//   either. One the repo's lint still uses serves its rule and passes;
 // - commander's `.parse()` (#507) on a name that holds a `Command`: one
 //   imported from commander, typed with its type, assigned or initialised
 //   from one (fields `this.x` included), or returned by a function or method.
@@ -79,7 +80,14 @@ function refusedLines(text: string): number[] {
   const dir = join(work, `p${probeCount++}`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "probe.ts"), text);
-  return principledApiProblems(dir, ["probe.ts"], CONVENIENCE)
+  // Stands in for the repo's lint: it restricts one other module.
+  writeFileSync(
+    join(dir, "repo-oxlintrc.json"),
+    JSON.stringify({
+      rules: { "no-restricted-imports": ["error", { paths: [{ name: "react/jsx-runtime" }] }] },
+    }),
+  );
+  return principledApiProblems(dir, ["probe.ts"], CONVENIENCE, join(dir, "repo-oxlintrc.json"))
     .map((p) => Number(/:(\d+):/.exec(p)?.[1]))
     .sort((a, b) => a - b);
 }
@@ -180,12 +188,16 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
       `import { buildAllViewsSvg as b3 } from "${CORE}";`,
       `// oxlint-disable-next-line -- another rule's blanket, on no core import`,
       `const other = 1;`,
+      `// oxlint-disable-next-line no-restricted-imports -- its core import was deleted, another moved up`,
+      `import { decodeShare } from "./inline-share.js";`,
     ];
     // 3: no reason; 5: two names under one reason; 7: a block disable; 9:
     // silences nothing, and sits above no twin; 15: inside a multi-name
-    // import; 20: sits on no import; 22: names no rule. 18 serves the repo's
-    // own rule for another module, and 24 another rule: neither is judged here.
-    expect(refusedLines(lines.join("\n"))).toEqual([3, 5, 7, 9, 9, 15, 20, 22]);
+    // import; 20: sits on no import; 22: names no rule; 26: above another
+    // module's import that neither this check nor the repo's lint restricts.
+    // 18 serves the repo's own rule for another module, and 24 another rule:
+    // neither is refused.
+    expect(refusedLines(lines.join("\n"))).toEqual([3, 5, 7, 9, 9, 15, 20, 22, 26]);
   });
 
   it("refuses commander's parse() on each way a name can hold a Command", () => {
