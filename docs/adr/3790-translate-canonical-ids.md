@@ -8,6 +8,7 @@ depends_on:
   - ADR-355
 related_to:
   - ADR-643
+  - ADR-2087
 scope:
   packages:
     - core
@@ -28,7 +29,7 @@ assumptions:
 - **ステータス**: 決定済み
 - **関連**:
   - Issue #3790, PR #4188
-  - ADR-355（translate の導入）、ADR-643（OpenAPI のリソース単位の集約）
+  - ADR-355（translate の導入）、ADR-643（OpenAPI のリソース単位の集約）、ADR-2087（出力する文字列の値の escape。この ADR は id の位置の側）
   - TPL-168（信頼境界の入力を、出力を組み立てる前に canonicalize する）
   - `packages/core/src/translate/identifier.ts`
   - `packages/core/src/translate/db-ids.ts`
@@ -41,7 +42,7 @@ assumptions:
 
 原因は翻訳器ごとに id の作り方が違っていたことにある。
 
-- openapi と db は `toPascalCase` を使っていた。末尾の記号の並びを残し、先頭の数字も直さなかった。ASCII 以外の文字は一部だけ残った（`注文 API` は `API`、`注文` は `文`）
+- openapi と db は `toPascalCase` を使っていた。末尾の記号の並びの最後の 1 文字を残し（`Orders }` は `Orders}`）、先頭の数字も直さなかった。ASCII 以外の文字は一部だけ残った（`注文 API` は `API`、`注文` は `文`）
 - wrangler は独自の `toIdentifier` を持ち、ASCII 以外の名前は代わりの名前に置き換えていた。末尾の `_` を落としていた
 - compose と k8s の `realizes` は、`karasu/realizes` ラベルや map ファイルの値を何も通さずに書いていた
 - 利用者が明示する `--service` も検査せずに書いていた
@@ -50,7 +51,7 @@ Issue #3790 は、id の位置に出すものを canonicalize するか quote �
 
 ## 決定
 
-translate が入力から作る id は、すべて `identifier.ts` の 1 つの canonicalize（`canonicalId`）を通して、quote の要らない id にする。利用者が明示した名前（`--service`・`--database`・`--system`）は書き換えずに検査して、id でなければ拒否する。
+translate が入力から作る id は、すべて `identifier.ts` の 1 つの canonicalize（`pascalWords`・`finishId`、それをまとめた `canonicalId`）を通して、quote の要らない id にする。利用者が明示した名前（`--service`・`--database`・`--system`）は書き換えずに検査して、id でなければ拒否する。
 
 ### 1. 入力から作る id は canonicalize する
 
@@ -63,19 +64,20 @@ translate が入力から作る id は、すべて `identifier.ts` の 1 つの 
 
 - lexer がそのまま参照のパス（id か閉じた quote 付きの id を `.` でつないだもの）として読む値は変えない。`"order service"` のような quote した参照は、そのまま同じノードを指し続ける
 - それ以外は `.` で区切った各部分を canonicalize し、意図したノードを指さないかもしれないと警告する。使える部分が無ければ、警告を出してその行を出さない
-- コメントや閉じない文字列を含む値は参照として読めたことにしない。lexer はコメントを読み飛ばし、閉じない文字列を末尾まで読むので、そのまま書くと後ろの行まで壊れる（TPL-3480）
+- コメントや閉じない文字列を含む値は参照として読めたことにしない（TPL-3480）。lexer は閉じないブロックコメントや閉じない文字列を末尾まで読むので、そのまま書くと後ろの行まで壊れる。閉じたコメント（`Foo // x`）はそのまま書いてもパースできたが、コメントや改行を出力に持ち込まないよう、同じく canonicalize する（`FooX` になり、警告を出す）。以前は `Foo` を指していた値が変わるが、警告で気づける
 
 ### 3. 兄弟の id がぶつかったら、まとめずに数字の接尾辞を付ける
 
 - 別の名前が同じ id になったとき（operation の `getX` と `get_x`、テーブル、OpenAPI のリソースの `/order-items` と `/order_items`）は、後のほうに数字の接尾辞を付けて警告を出す。同じ親の下に同じ id を 2 回宣言すると KRS016 になるため
 - OpenAPI のリソースでも、ADR-643 の集約を広げてまとめることはしない。ADR-643 がまとめるのは大文字小文字だけが違う path（`/Orders` と `/orders`）で、これは同じリソースとみなせる。`/order-items` と `/order_items` は別の名前なので、別の usecase のまま残す
-- 接尾辞は兄弟の id をまとめて取る（`reserveIds`）。まず各名前が自分の id を取り、そのあとで重なったものに、どの名前も取っていない接尾辞を付ける。`/x`、`/x}`、`/x2` は並び順によらず `ManageX`、`ManageX3`、`ManageX2` になる。1 つずつ取ると `/x2` の id が並び順で変わる
+- 接尾辞は兄弟の id をまとめて取る（`reserveIds`）。まず各名前が自分の id を取り、そのあとで重なったものに、どの名前も取っていない接尾辞を付ける。`/x`、`/x}`、`/x2` では、`/x2` は並び順によらず `ManageX2` を保ち、`/x` と `/x}` のうち後に出たほうが `ManageX3` になる。1 つずつ取ると `/x2` の id が並び順で変わる（`/x`、`/x}`、`/x2` の順なら `ManageX22`）
 - db はテーブルごとに語を 1 回だけ取り（`TableIds`）、同じテーブルの `table`・`entity`・`usecase` には同じ接尾辞を付ける
 
 ### 4. 利用者が明示した名前は検査する
 
 - `--service`（openapi）と `--database`（db）は id でなければ拒否する。CLI と `translateInfraConfig` の両方で検査するので、App のダイアログにも同じエラーが出る
 - `--system` は lexer が id として読むものなら受け付ける。ASCII 以外の文字（`--system 注文`）も受け付ける。キーワード（`service` など）は、名前をそのまま書く openapi と db では拒否する
+- 例外が 1 つある。App から wrangler を translate すると、system の欄の id でない名前（`a b`）は拒否されずに canonicalize される（`AB`）。CLI はどの形式でも先に拒否する。この例外を残した理由は「却下した案」の最後の項目に書いた
 - `SYSTEM_NAME_PATTERN`（ASCII の id だけを受け付ける正規表現）は使わなくなった。core の公開 export として `@deprecated` を付けて残している
 
 ## 理由
