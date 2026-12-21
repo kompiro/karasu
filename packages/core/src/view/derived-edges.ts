@@ -182,17 +182,13 @@ export function deriveImplicitServiceEdges(
     return aggregated;
   });
 
-  // Every derived edge's constituents, a single passthrough's included: compare
-  // mode reads them to tell a renamed or replaced domain edge, or a second one,
-  // behind a line whose identity leaves out its label (#4179). The detail panel
-  // lists them only from two rows on (`listedDomainEdges`). A single edge
-  // between two expanded services is the authored domain edge, not a derived
-  // one: its label is in its identity, so a relabel already reads as removed and
-  // added, and a detail entry would list the two lines' rows on both.
+  // Every group's constituents, a single passthrough's included: compare mode
+  // reads them to tell a renamed or replaced domain edge, or a second one,
+  // behind a line whose identity leaves out its label (#4179). Which lines
+  // list them is the reader's call (`listedDomainEdges`): a revision that
+  // aggregates and one that does not must both have rows to set-diff.
   const details = new Map<string, DomainEdgeDetail[]>();
-  for (const [key, { edge, count, details: d }] of grouped) {
-    if (count > 1 || edge.tags?.includes("implicit")) details.set(key, d);
-  }
+  for (const [key, { details: d }] of grouped) details.set(key, d);
 
   return { edges, details, internalEdges };
 }

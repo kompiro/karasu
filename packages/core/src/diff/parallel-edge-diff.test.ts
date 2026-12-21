@@ -274,12 +274,11 @@ ${domains}
     expect(line).toContain('data-diff-state="changed"');
   });
 
-  it("lists nothing on a relabelled domain edge between two expanded services", async () => {
-    // Between two expanded services the line is the authored domain edge, so
-    // its relabel reads as two lines, removed and added, each with no list.
+  /** Lines from `CatalogA` with both services expanded: `<state>:<listed rows>`. */
+  const expandedLines = async (before: string, after: string) => {
     const fs = new InMemoryFileSystemProvider();
-    await fs.writeFile("/before.krs", model(READS));
-    await fs.writeFile("/after.krs", model(READS.replace("reads", "writes")));
+    await fs.writeFile("/before.krs", model(before));
+    await fs.writeFile("/after.krs", model(after));
     const { svg } = await compileSystemDiff({
       beforeEntryPath: "/before.krs",
       afterEntryPath: "/after.krs",
@@ -287,12 +286,49 @@ ${domains}
       // Services expand in place on the root view (#1921).
       expandedContainers: new Set(["Catalog", "Orders"]),
     });
-    const lines = [...svg.matchAll(/<g [^>]*data-edge-from="CatalogA"[^>]*>/g)].map(
-      ([tag]) => /data-diff-state="([^"]*)"/.exec(tag)?.[1],
-    );
-    expect(lines.sort()).toEqual(["added", "removed"]);
-    expect(svg).not.toContain("data-domain-edges");
+    const groups = svg.split(/(?=<g [^>]*data-edge-from=)/).slice(1);
+    return groups
+      .filter((g) => g.startsWith('<g data-edge-from="CatalogA"'))
+      .map((g) => {
+        const state = /data-diff-state="([^"]*)"/.exec(g)?.[1];
+        const rows = /data-domain-edges="([^"]*)"/.exec(g)?.[1];
+        const listed = rows
+          ? (
+              JSON.parse(rows.replaceAll("&quot;", '"')) as Array<{
+                label: string;
+                diffState: string;
+              }>
+            )
+              .map((r) => `${r.label}:${r.diffState}`)
+              .sort()
+              .join(",")
+          : "-";
+        return `${state}:${listed}`;
+      })
+      .sort();
+  };
+  const ONE_EDGE = '    domain CatalogA { CatalogA -> OrdersA "reads" }';
+  const TWO_EDGES =
+    '    domain CatalogA {\n      CatalogA -> OrdersA "reads"\n      CatalogA -> OrdersA "writes"\n    }';
+
+  it("lists nothing on a relabelled domain edge between two expanded services", async () => {
+    // Between two expanded services the line is the authored domain edge, so
+    // its relabel reads as two lines, removed and added, each with no list.
+    expect(await expandedLines(ONE_EDGE, ONE_EDGE.replace("reads", "writes"))).toEqual([
+      "added:-",
+      "removed:-",
+    ]);
   });
+
+  it.each([
+    ["one to two", ONE_EDGE, TWO_EDGES, ["added:reads:unchanged,writes:added", "removed:-"]],
+    ["two to one", TWO_EDGES, ONE_EDGE, ["added:-", "removed:reads:unchanged,writes:removed"]],
+  ])(
+    "between two expanded services, from %s domain edges, lists rows on the aggregate only",
+    async (_, b, a, lines) => {
+      expect(await expandedLines(b, a)).toEqual(lines);
+    },
+  );
 
   it("draws an untouched single passthrough unchanged, with nothing to list", async () => {
     expect(await drawn(READS, READS)).toEqual([{ state: "unchanged", listed: [] }]);

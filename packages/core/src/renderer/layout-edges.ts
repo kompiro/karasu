@@ -511,16 +511,20 @@ export function runRoutingChain(
 
 /**
  * The constituent domain edges the edge detail panel lists for `edge`, or
- * nothing. Only the derived edge of a pair stands for domain edges, and one row
- * is not listed: a single passthrough is the authored edge itself, so its row
- * repeats the line. In a compare, a single passthrough whose domain edge changed
- * has two rows, the old one and the new one, and they are listed (#4179).
+ * nothing. Only a line that stands for domain edges lists them: a derived
+ * service edge (`implicit`) or an aggregate (`N domain edges`), the edges whose
+ * compare identity leaves the label out (`edgeDiffKey`). An authored domain
+ * edge between two expanded services is itself, not a stand-in. One row is not
+ * listed either: a single passthrough's row repeats the line. In a compare, a
+ * single passthrough whose domain edge changed has two rows, the old one and
+ * the new one, and they are listed (#4179).
  */
 export function listedDomainEdges(
   details: ReadonlyMap<string, DomainEdgeDetail[]> | undefined,
-  edge: Pick<CardEdge, "from" | "to" | "kind" | "writtenTo">,
+  edge: Pick<CardEdge, "from" | "to" | "kind" | "writtenTo" | "tags" | "syntheticLabel">,
 ): DomainEdgeDetail[] | undefined {
   if (edge.writtenTo !== undefined) return undefined;
+  if (!edge.syntheticLabel && edge.tags?.includes("implicit") !== true) return undefined;
   const rows = details?.get(edgeKindKey(edge));
   return rows !== undefined && rows.length > 1 ? rows : undefined;
 }
