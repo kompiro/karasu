@@ -43,12 +43,18 @@ export function packageDirOf(modulePath: string): string | null {
 /**
  * The module paths in an unminified esbuild bundle. esbuild opens each
  * module's code with a `// <path>` comment, relative to the directory the
- * build ran in. A minified bundle has none, so the caller must check that the
- * entry's own comment is among them before trusting the set.
+ * build ran in, whatever the module's type (`.js`, `.json`, `.css`, …), so any
+ * one-word line comment is taken; one that is not a path under `node_modules`
+ * names no package and is dropped later. A minified bundle has none, so the
+ * caller must check that the entry's own comment is among them before
+ * trusting the set.
  */
 export function esbuildModulePaths(code: string): string[] {
-  return [...code.matchAll(/^\/\/ (\S+\.[cm]?[jt]sx?)$/gm)].map((match) => match[1] as string);
+  return [...code.matchAll(/^\/\/ (\S+)$/gm)].map((match) => match[1] as string);
 }
+
+/** A file a JavaScript runtime loads: what a bundle check must account for. */
+export const SCRIPT_FILE = /\.[cm]?js$/;
 
 /** Read `name` and `version` from the package at `dir`; throws when it has neither. */
 function readPackageId(dir: string): PackageId {
@@ -133,10 +139,14 @@ const STYLESHEET = /\.(?:css|scss|sass|less|styl)(?:\?|$)/;
 
 /**
  * The `package.json` of every package the stylesheet at `cssPath` reaches by
- * a bare `@import`, `@plugin` or `@reference` (`@import "tailwindcss"`),
- * following its relative imports. The CSS processor inlines that code into
- * the CSS asset without making it a module, so the chunk does not list it.
- * Remote URLs are skipped. Throws when an import resolves to nothing.
+ * a bare `@import`, `@plugin` or `@reference` (`@import "tailwindcss"`). The
+ * CSS processor inlines that code into the CSS asset without making it a
+ * module, so the chunk does not list it. Relative imports are followed, and
+ * so is the stylesheet a bare `@import` or `@reference` lands on inside its
+ * package (`packageStylesheet`), so a package's stylesheet that imports
+ * another package is counted too. `@plugin` names a build-time plugin whose
+ * output is CSS, so its package is counted and not read. Remote URLs are
+ * skipped. Throws when an import resolves to nothing.
  */
 export function cssImportedPackages(cssPath: string, seen = new Set<string>()): string[] {
   if (seen.has(cssPath)) {
@@ -145,10 +155,9 @@ export function cssImportedPackages(cssPath: string, seen = new Set<string>()): 
   seen.add(cssPath);
   const css = readFileSync(cssPath, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const found: string[] = [];
-  for (const match of css.matchAll(
-    /@(?:import|plugin|reference)\s+(?:url\(\s*)?["']([^"']+)["']/g,
-  )) {
-    const spec = match[1] as string;
+  for (const match of css.matchAll(/@(import|plugin|reference)\s+(?:url\(\s*)?["']([^"']+)["']/g)) {
+    const rule = match[1] as string;
+    const spec = match[2] as string;
     if (/^[a-z]+:/i.test(spec)) {
       continue;
     }
@@ -161,9 +170,53 @@ export function cssImportedPackages(cssPath: string, seen = new Set<string>()): 
       continue;
     }
     const name = /^(?:@[^/]+\/)?[^/]+/.exec(spec)?.[0] as string;
-    found.push(findPackageManifest(dirname(cssPath), name, cssPath));
+    const manifest = findPackageManifest(dirname(cssPath), name, cssPath);
+    found.push(manifest);
+    if (rule !== "plugin") {
+      const target = packageStylesheet(dirname(manifest), spec.slice(name.length), cssPath, spec);
+      found.push(...cssImportedPackages(target, seen));
+    }
   }
   return found;
+}
+
+/**
+ * The stylesheet `@import "<name><subpath>"` loads from the package at
+ * `packageDir`: the `style` condition of its `exports` (or its `style` field)
+ * for the bare name, the file itself for a subpath (with `.css` added when the
+ * subpath has no extension, as Tailwind's `tailwindcss/theme` does). Throws
+ * when there is none, rather than skip the package's own imports.
+ */
+function packageStylesheet(
+  packageDir: string,
+  subpath: string,
+  importer: string,
+  spec: string,
+): string {
+  const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")) as {
+    style?: string;
+    exports?: Record<string, unknown>;
+  };
+  const entry = manifest.exports?.[subpath === "" ? "." : `.${subpath}`];
+  const exported =
+    typeof entry === "string"
+      ? entry
+      : typeof entry === "object" && entry !== null
+        ? (entry as Record<string, unknown>).style
+        : undefined;
+  const candidates = [
+    typeof exported === "string" ? exported : undefined,
+    subpath === "" ? manifest.style : undefined,
+    subpath === "" ? undefined : `.${subpath}`,
+    subpath === "" ? undefined : `.${subpath}.css`,
+  ].filter((candidate): candidate is string => candidate !== undefined);
+  for (const candidate of candidates) {
+    const path = resolve(packageDir, candidate);
+    if (STYLESHEET.test(path) && existsSync(path)) {
+      return path;
+    }
+  }
+  throw new Error(`${importer} imports ${spec}, but ${packageDir} has no stylesheet for it.`);
 }
 
 /** `node_modules/<name>/package.json` in `fromDir` or the nearest directory above it that has one. */
@@ -190,11 +243,18 @@ interface ViteOutputFile {
   modules?: Record<string, { renderedLength: number }>;
 }
 
+/** A module id that Vite turns into a worker built apart from the chunk. */
+const WORKER_QUERY = /[?&](?:shared)?worker(?:[&=]|$)/;
+
 /**
  * Run the Vite build `configFile` of the package at `packageRoot` again
  * without writing it, and return its script chunks. Vite is resolved from that
  * package. The caller compares each chunk with the shipped file before
- * trusting its modules. Throws when the build has no chunk.
+ * trusting its modules. Throws when the build has no chunk, and on output
+ * whose modules it cannot read: a script emitted as an asset (a
+ * `new Worker(new URL(…))` worker, a `?url` import) and a `?worker` import,
+ * whose code Vite builds apart and inlines or emits without listing its
+ * modules in the chunk.
  */
 export async function viteChunksInMemory(
   packageRoot: string,
@@ -218,12 +278,26 @@ export async function viteChunksInMemory(
     if (nodeEnv !== undefined) process.env.NODE_ENV = nodeEnv;
   }
   const outputs = (Array.isArray(result) ? result : [result]) as { output?: ViteOutputFile[] }[];
-  const chunks = outputs
-    .flatMap((output) => output.output ?? [])
+  const files = outputs.flatMap((output) => output.output ?? []);
+  const scriptAssets = files.filter(
+    (file) => file.type === "asset" && SCRIPT_FILE.test(file.fileName),
+  );
+  if (scriptAssets.length > 0) {
+    throw new Error(
+      `Building ${configFile} emitted scripts as assets, whose modules are unknown: ${scriptAssets.map((file) => file.fileName).join(", ")}.`,
+    );
+  }
+  const chunks = files
     .filter((file) => file.type === "chunk")
     .map((file) => {
       if (file.code === undefined || file.modules === undefined) {
         throw new Error(`Vite's chunk ${file.fileName} has no code or no modules.`);
+      }
+      const workers = Object.keys(file.modules).filter((id) => WORKER_QUERY.test(id));
+      if (workers.length > 0) {
+        throw new Error(
+          `${file.fileName} imports workers, whose modules the chunk does not list: ${workers.join(", ")}.`,
+        );
       }
       const modules = Object.entries(file.modules)
         .filter(([id, module]) => module.renderedLength > 0 || STYLESHEET.test(id))

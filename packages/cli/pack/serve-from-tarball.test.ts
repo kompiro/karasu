@@ -14,12 +14,14 @@ import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BUILTIN_ICON_SOURCES } from "../../core/src/shapes/builtin-icons.generated.ts";
 import {
+  type BuiltChunk,
   esbuildModulePaths,
   formatPackage,
   noticedPackages,
   type PackageId,
   packagesOfModules,
   rootOnlyDependencies,
+  SCRIPT_FILE,
   viteChunksInMemory,
 } from "../../../scripts/ci/bundled-packages.ts";
 
@@ -143,6 +145,13 @@ afterAll(() => {
 });
 
 describe("the karasu tarball (TPL-1681)", () => {
+  /** The preview app's chunks, built again in memory (#4014). */
+  let appChunks: BuiltChunk[];
+
+  beforeAll(async () => {
+    appChunks = await viteChunksInMemory(APP_ROOT, "vite.serve.config.ts");
+  });
+
   it("ships the bundle, the preview app and both notices", () => {
     expect(entries).toContain("package/dist/index.js");
     expect(entries).toContain("package/dist/app/index.html");
@@ -159,8 +168,10 @@ describe("the karasu tarball (TPL-1681)", () => {
     const notices = readFileSync(join(work, "package/THIRD_PARTY_NOTICES.md"), "utf8");
     expect(notices).toMatch(/^## smol-toml@/m);
     const rootOnly = rootOnlyDependencies(CLI_ROOT, REPO_ROOT);
-    // Without one, this check would hold for any notices.
-    expect(rootOnly).toContain("@resvg/resvg-wasm");
+    expect(
+      rootOnly,
+      "the root no longer has a dependency the CLI cannot reach, so this check holds for any notices: pin another or drop it",
+    ).toContain("@resvg/resvg-wasm");
     const leaked = noticedPackages(notices).filter(({ name }) => rootOnly.includes(name));
     expect(leaked.map(formatPackage)).toEqual([]);
     const appNotices = readFileSync(join(work, "package/dist/app/THIRD_PARTY_NOTICES.md"), "utf8");
@@ -169,6 +180,17 @@ describe("the karasu tarball (TPL-1681)", () => {
 
   // The packages are read from the bundles, not listed here, so a dependency
   // that enters a bundle later is checked too (#4014, TPL-3137).
+  it("ships no script but the bundles checked below", () => {
+    // A script outside this set (a worker, a second entry) would carry
+    // packages no test reads.
+    const scripts = entries.filter((entry) => SCRIPT_FILE.test(entry)).sort();
+    const checked = [
+      "package/dist/index.js",
+      ...appChunks.map((chunk) => `package/dist/app/${chunk.fileName}`),
+    ].sort();
+    expect(scripts).toEqual(checked);
+  });
+
   it("names every package bundled into dist/index.js at its version", () => {
     const modules = esbuildModulePaths(readFileSync(join(work, "package/dist/index.js"), "utf8"));
     // The entry's own comment shows that the bundle still carries module
@@ -180,10 +202,9 @@ describe("the karasu tarball (TPL-1681)", () => {
     expect(missingFrom("package/THIRD_PARTY_NOTICES.md", packages)).toEqual([]);
   });
 
-  it("names every package bundled into the preview app at its version", async () => {
-    const chunks = await viteChunksInMemory(APP_ROOT, "vite.serve.config.ts");
+  it("names every package bundled into the preview app at its version", () => {
     const packages: PackageId[] = [];
-    for (const chunk of chunks) {
+    for (const chunk of appChunks) {
       // The modules describe the shipped file only if the build gives the same bytes.
       expect(
         Buffer.from(chunk.code).equals(
@@ -195,7 +216,7 @@ describe("the karasu tarball (TPL-1681)", () => {
     }
     expect(packages.length).toBeGreaterThan(0);
     expect(missingFrom("package/dist/app/THIRD_PARTY_NOTICES.md", packages)).toEqual([]);
-  }, 120_000);
+  });
 
   it("ships no sourcemaps and none of the files that serve Pages only", () => {
     const unwanted = entries.filter((entry) =>

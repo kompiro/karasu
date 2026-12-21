@@ -4,12 +4,14 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  type BuiltChunk,
   esbuildModulePaths,
   formatPackage,
   noticedPackages,
   type PackageId,
   packagesOfModules,
   rootOnlyDependencies,
+  SCRIPT_FILE,
   viteChunksInMemory,
 } from "../../../scripts/ci/bundled-packages.ts";
 
@@ -19,12 +21,15 @@ import {
  * generator walks the workspace; only the packed extension shows whether
  * what it wrote covers what ships. This packs `out/` as the release workflow
  * does (`vsce package --no-dependencies`), unzips it, and requires every
- * third-party package inside its three bundles to be named in its
- * `THIRD_PARTY_NOTICES.md` at the version bundled.
+ * third-party package inside its bundles to be named in its
+ * `THIRD_PARTY_NOTICES.md` at the version bundled, and every script it ships
+ * to be one of those bundles.
  *
  * The packages are read from the bundles, not listed here: the esbuild
- * bundles name each module in a comment, and the webview bundle is built
- * again in memory, checked to be the same bytes, and asked for its modules.
+ * bundles name each module in a comment, and the webview is built again in
+ * memory, checked to be the same bytes, and asked for its modules. The two
+ * esbuild bundles are listed by hand; the shipped-scripts check fails when
+ * another script appears.
  *
  * Run after `pnpm --filter karasu-vscode run build`, which writes `out/` and
  * the notices.
@@ -41,17 +46,22 @@ const ESBUILD_BUNDLES = [
   { file: "out/server.js", builtIn: resolve(REPO_ROOT, "packages/lsp"), entry: "src/server.ts" },
 ] as const;
 
-/** The webview `stage-webview.ts` copies from the app's `build:vscode-webview`. */
+/**
+ * The webview: `stage-webview.ts` copies the `assets/` directory of the app's
+ * `build:vscode-webview` into `out/webview/`.
+ */
 const WEBVIEW = {
-  file: "out/webview/viewer.js",
   config: "vite.vscode-webview.config.ts",
-  chunk: "assets/viewer.js",
+  builtDir: "assets/",
+  stagedDir: "out/webview/",
 } as const;
 
 let work: string;
 let unpacked: string;
 let entries: string[];
 let noticed: Set<string>;
+/** The webview's chunks, built again in memory, each with the file it ships as. */
+let webview: { file: string; chunk: BuiltChunk }[];
 
 const shipped = (file: string): string => join(unpacked, "extension", file);
 
@@ -60,12 +70,20 @@ function missingFromNotices(packages: readonly PackageId[]): string[] {
   return packages.map(formatPackage).filter((id) => !noticed.has(id));
 }
 
-beforeAll(() => {
-  for (const file of [...ESBUILD_BUNDLES.map((bundle) => bundle.file), WEBVIEW.file]) {
+beforeAll(async () => {
+  for (const file of ESBUILD_BUNDLES.map((bundle) => bundle.file)) {
     if (!existsSync(join(EXTENSION_ROOT, file))) {
       throw new Error(`No ${file}. Run \`pnpm --filter karasu-vscode run build\` first.`);
     }
   }
+  webview = (await viteChunksInMemory(APP_ROOT, WEBVIEW.config)).map((chunk) => {
+    if (!chunk.fileName.startsWith(WEBVIEW.builtDir)) {
+      throw new Error(
+        `The webview chunk ${chunk.fileName} is outside ${WEBVIEW.builtDir}, which is all that is staged.`,
+      );
+    }
+    return { file: WEBVIEW.stagedDir + chunk.fileName.slice(WEBVIEW.builtDir.length), chunk };
+  });
   work = mkdtempSync(join(tmpdir(), "karasu-vsix-"));
   const vsix = join(work, "karasu-vscode.vsix");
   execFileSync("pnpm", ["exec", "vsce", "package", "--no-dependencies", "--out", vsix], {
@@ -90,11 +108,16 @@ afterAll(() => {
 });
 
 describe("the karasu .vsix (TPL-3137)", () => {
-  it("ships the notices and the three bundles they must cover", () => {
+  it("ships the notices, and no script but the bundles checked below", () => {
     expect(entries).toContain("extension/THIRD_PARTY_NOTICES.md");
-    for (const file of [...ESBUILD_BUNDLES.map((bundle) => bundle.file), WEBVIEW.file]) {
-      expect(entries).toContain(`extension/${file}`);
-    }
+    // A script outside this set (a worker, a second entry) would carry
+    // packages no test reads.
+    const scripts = entries.filter((entry) => SCRIPT_FILE.test(entry)).sort();
+    const checked = [
+      ...ESBUILD_BUNDLES.map((bundle) => bundle.file),
+      ...webview.map(({ file }) => file),
+    ].map((file) => `extension/${file}`);
+    expect(scripts).toEqual(checked.sort());
   });
 
   it.each(ESBUILD_BUNDLES)(
@@ -110,24 +133,26 @@ describe("the karasu .vsix (TPL-3137)", () => {
     },
   );
 
-  it("names every package bundled into the webview at its version", async () => {
-    const chunks = await viteChunksInMemory(APP_ROOT, WEBVIEW.config);
-    expect(chunks.map((chunk) => chunk.fileName)).toEqual([WEBVIEW.chunk]);
-    const [script] = chunks as [(typeof chunks)[number]];
-    // The modules describe the shipped file only if the build gives the same bytes.
-    expect(
-      Buffer.from(script.code).equals(readFileSync(shipped(WEBVIEW.file))),
-      `building ${WEBVIEW.config} again gave a ${WEBVIEW.chunk} that differs from the .vsix's ${WEBVIEW.file}`,
-    ).toBe(true);
-    const packages = packagesOfModules(script.modules, APP_ROOT);
+  it("names every package bundled into the webview at its version", () => {
+    const packages: PackageId[] = [];
+    for (const { file, chunk } of webview) {
+      // The modules describe the shipped file only if the build gives the same bytes.
+      expect(
+        Buffer.from(chunk.code).equals(readFileSync(shipped(file))),
+        `building ${WEBVIEW.config} again gave a ${chunk.fileName} that differs from the .vsix's ${file}`,
+      ).toBe(true);
+      packages.push(...packagesOfModules(chunk.modules, APP_ROOT));
+    }
     expect(packages.length).toBeGreaterThan(0);
     expect(missingFromNotices(packages)).toEqual([]);
-  }, 120_000);
+  });
 
   it("names none of the workspace root's own dependencies", () => {
     const rootOnly = rootOnlyDependencies(EXTENSION_ROOT, REPO_ROOT);
-    // Without one, this check would hold for any notices.
-    expect(rootOnly.length).toBeGreaterThan(0);
+    expect(
+      rootOnly,
+      "the root no longer has a dependency the extension cannot reach, so this check holds for any notices: pin another or drop it",
+    ).toContain("@resvg/resvg-wasm");
     const leaked = [...noticed].filter((id) => rootOnly.some((name) => id.startsWith(`${name}@`)));
     expect(leaked).toEqual([]);
   });

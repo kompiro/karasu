@@ -48,10 +48,12 @@ describe("esbuildModulePaths (#4014)", () => {
       "var a = 1; // not a path",
       "// ../../node_modules/.pnpm/semver@7.8.6/node_modules/semver/index.js",
       "// a comment in the source",
+      "// ../../node_modules/@babel/parser/package.json",
     ].join("\n");
     expect(esbuildModulePaths(code)).toEqual([
       "src/extension.ts",
       "../../node_modules/.pnpm/semver@7.8.6/node_modules/semver/index.js",
+      "../../node_modules/@babel/parser/package.json",
     ]);
   });
 });
@@ -132,7 +134,16 @@ describe("cssImportedPackages (#4014)", () => {
     root = mkdtempSync(join(tmpdir(), "karasu-css-"));
     mkdirSync(join(root, "node_modules/tw"), { recursive: true });
     mkdirSync(join(root, "node_modules/@scope/kit"), { recursive: true });
-    writeFileSync(join(root, "node_modules/tw/package.json"), "{}");
+    mkdirSync(join(root, "node_modules/deep"), { recursive: true });
+    // tw's stylesheet is its `style` export, which imports a third package.
+    writeFileSync(
+      join(root, "node_modules/tw/package.json"),
+      JSON.stringify({ exports: { ".": { style: "./index.css", import: "./index.mjs" } } }),
+    );
+    writeFileSync(join(root, "node_modules/tw/index.css"), '@import "deep/base.css";');
+    writeFileSync(join(root, "node_modules/deep/package.json"), "{}");
+    writeFileSync(join(root, "node_modules/deep/base.css"), "* { margin: 0 }");
+    // A plugin is code that writes CSS at build time; it has no stylesheet to read.
     writeFileSync(join(root, "node_modules/@scope/kit/package.json"), "{}");
     mkdirSync(join(root, "src/parts"), { recursive: true });
   });
@@ -141,7 +152,7 @@ describe("cssImportedPackages (#4014)", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it("follows relative imports to the packages a stylesheet pulls in", () => {
+  it("follows relative imports, and package stylesheets, to the packages a stylesheet pulls in", () => {
     writeFileSync(
       join(root, "src/index.css"),
       [
@@ -158,6 +169,7 @@ describe("cssImportedPackages (#4014)", () => {
     expect(cssImportedPackages(join(root, "src/index.css")).sort()).toEqual(
       [
         join(root, "node_modules/@scope/kit/package.json"),
+        join(root, "node_modules/deep/package.json"),
         join(root, "node_modules/tw/package.json"),
       ].sort(),
     );
@@ -168,6 +180,9 @@ describe("cssImportedPackages (#4014)", () => {
     expect(() => cssImportedPackages(join(root, "src/index.css"))).toThrow(/missing/);
     writeFileSync(join(root, "src/index.css"), '@import "./gone.css";');
     expect(() => cssImportedPackages(join(root, "src/index.css"))).toThrow(/gone\.css/);
+    // A package import with no stylesheet to land on.
+    writeFileSync(join(root, "src/index.css"), '@import "@scope/kit";');
+    expect(() => cssImportedPackages(join(root, "src/index.css"))).toThrow(/no stylesheet/);
   });
 });
 
