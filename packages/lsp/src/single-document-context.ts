@@ -66,14 +66,15 @@ const DECLINES = (why: string): SingleDocumentSide => ({
 
 /**
  * Fires in the LSP even when the target sits in an imported file. ADR-2173 keeps
- * these kinds firing there on purpose, and #3726 kept that decision.
+ * facet-not-declared firing there on purpose and names unresolved-handles as
+ * making the same trade; #3726 kept both.
  */
 const KEPT_BY_ADR_2173 = (why: string): SingleDocumentSide => ({
   sheets: "independent",
   imports: "fires-on-imported-target",
   why:
-    `${why} It fires even when the target is declared in an imported file: ADR-2173 keeps it ` +
-    "in the editor, where a typo is made, and accepts that false positive (#3726 kept it).",
+    `${why} It fires even when the target is declared in an imported file, accepting that ` +
+    "false positive to keep a typo flagged in the editor, where it is made (ADR-2173, kept by #3726).",
 });
 
 const UNASSIGNED = LOCAL(

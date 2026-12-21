@@ -392,7 +392,7 @@ function detectStyleSelectorsNotBuiltin(sheets: StyleSheet[], systemSheetCount: 
  * **Sheet-less / single-document context (TPL-20260612-01):** this warning is
  * *not* suppressed in the LSP. It is import-coupled, so a project that declares
  * its facets in one file and references them in another over-reports there —
- * the same trade `invalid-owns` and `unresolved-handles` already make. The
+ * the same trade `unresolved-handles` already makes. The
  * alternative costs more: typo detection against the declared set is this
  * diagnostic's whole point, and suppressing it would switch that off in the
  * editor, which is exactly where a typo gets made (ADR-2173; #3726 kept it).
