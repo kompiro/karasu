@@ -88,11 +88,12 @@ function boxesInOrder(res: LayoutResult, ghostKeys: readonly string[]) {
   const frames = bandFrames(res);
   const cards = ghostCards(res, ghostKeys);
   const lone = cards.filter((n) => !frames.some((f) => inside(n, f)));
-  const boxes: { rect: Rect; members: LayoutNode[] }[] = [
+  type Box = { rect: Rect; members: LayoutNode[] };
+  const boxes: Box[] = [
     ...frames.map((f) => ({ rect: f as Rect, members: cards.filter((n) => inside(n, f)) })),
     ...lone.map((n) => ({ rect: n as Rect, members: [n] })),
   ];
-  const result: Record<"above" | "below", typeof boxes> = { above: [], below: [] };
+  const result: Record<"above" | "below", Box[]> = { above: [], below: [] };
   for (const side of ["above", "below"] as const) {
     // A row shares its facing edge: tops below the focus, bottoms above it.
     const edge = (r: Rect) => (side === "below" ? r.y : -(r.y + r.height));
