@@ -12,6 +12,7 @@ discovered_from:
   - issue: "#1522"
   - issue: "#2082"
   - issue: "#2410"
+  - issue: "#3726"
   - root_cause_file: "packages/lsp/src/single-document-context.ts:annotation-possible-typo"
 related_to:
   - TPL-1386

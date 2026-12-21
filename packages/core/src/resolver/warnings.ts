@@ -394,8 +394,8 @@ function detectStyleSelectorsNotBuiltin(sheets: StyleSheet[], systemSheetCount: 
  * (`targetsMayBeImported`, #3726): a project that declares its facets in one
  * file and references them in another would otherwise over-report in the
  * editor. A document with no imports keeps typo detection against the declared
- * set, which is this diagnostic's whole point, and the App and the CLI decide
- * every reference on the merged model.
+ * set, its whole point (ADR-2173 kept it firing everywhere), and the App and the
+ * CLI decide every reference on the merged model.
  *
  * Walks the **declaration sites** rather than reading `facetIndex`. The index is
  * keyed by bare node id and unions across scopes, so resolving a location from
