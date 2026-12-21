@@ -2438,7 +2438,7 @@ Swapping `import` lines can change the order of the merged nodes and, where two 
 > - [TPL-2170](../test-perspectives/TPL-2170-dangling-edge-preserves-node.md) — unresolved edge endpoint does not drop the surviving node (S6)
 > - [TPL-907](../test-perspectives/TPL-907-cross-reference-validation.md) — every cross-reference form, including the physical `resource` / `table` dot-notation, carries resolver-side validation and an unresolved warning (S6)
 > - [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md) — same-id `database` / `queue` / `storage` reopens union-merge with an info diagnostic (S4.5)
-> - [TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — a reopened `system` or infra block, or a path import into an imported node, changes only the importing file, not what other imports of the same file see (S2 / S5)
+> - [TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — a reopened `system`, `deploy`, `organization` or infra block, or a path import into an imported node, changes only the importing file, not what other imports of the same file see (S2 / S3 / S4 / S4.5 / S5, § Path syntax)
 > - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — no import form or order drops a node without a diagnostic, or draws one declaration twice in one place, except a top-level `service` without content that is behind two definitions (S3 / S5 / S7, § Path syntax)
 > - [TPL-4106](../test-perspectives/TPL-4106-per-place-value-not-on-shared-object.md) — a definition that an import puts into several systems draws or reports each of its edges in every one of them, as it would in one system alone, not only in the last (S2)
 
