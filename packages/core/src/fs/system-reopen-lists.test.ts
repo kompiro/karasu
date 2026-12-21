@@ -100,15 +100,27 @@ describe("a reopened system unions its tags (#3809)", () => {
     }
   });
 
-  it("a file reached through two others is merged once, after both", async () => {
+  it("a file reached through two others puts its entry once, after both", async () => {
     const files = (imports: string[]) => ({
       "index.krs": imports.map((f) => `import "./${f}"\n`).join(""),
       "a.krs": `import "./c.krs"\n${block("[a]", "", "AC")}`,
       "b.krs": `import "./c.krs"\n${block("[b]", "", "BC")}`,
       "c.krs": block("[c]", "", "CC"),
     });
-    expect((await resolveB(files(["a.krs", "b.krs"]))).b.tags).toEqual(["a", "b", "c"]);
+    const aFirst = await resolveB(files(["a.krs", "b.krs"]));
+    expect(aFirst.b.tags).toEqual(["a", "b", "c"]);
+    expect(aFirst.diagnostics).toEqual([]);
     expect((await resolveB(files(["b.krs", "a.krs"]))).b.tags).toEqual(["b", "a", "c"]);
+  });
+
+  it("at equal distance, the file merged first keeps an entry and its parameters", async () => {
+    const { b } = await resolveB({
+      "index.krs": `import "./a.krs"\nimport "./b.krs"\n`,
+      "a.krs": block(`[x, y] @deprecated(until: "A")`, "", "AC"),
+      "b.krs": block(`[x] @deprecated(until: "B")`, "", "BC"),
+    });
+    expect(b.tags).toEqual(["x", "y"]);
+    expect(b.annotationParams).toEqual({ deprecated: { until: "A" } });
   });
 
   it("swapping the entry and its import swaps the order", async () => {
@@ -166,10 +178,10 @@ describe("a reopened system unions its annotations, facets and links (#3809)", (
 
   it("facets: both, the entry's first", async () => {
     const { b, diagnostics } = await resolveB({
-      "index.krs": `import "./x.krs"\nfacet F1 {}\n${block("", "  facets F1\n")}`,
-      "x.krs": `facet F2 {}\n${block("", "  facets F1, F2\n", "C")}`,
+      "index.krs": `import "./x.krs"\nfacet F2 {}\n${block("", "  facets F2\n")}`,
+      "x.krs": `facet F1 {}\n${block("", "  facets F1, F2\n", "C")}`,
     });
-    expect(b.facets).toEqual(["F1", "F2"]);
+    expect(b.facets).toEqual(["F2", "F1"]);
     expect(diagnostics).toEqual([]);
   });
 
@@ -226,5 +238,25 @@ describe("a reopened organization unions its links (#3809, S4)", () => {
       "https://z",
     ]);
     expect(result.diagnostics).toEqual([]);
+  });
+
+  it("a link one level down comes before one carried up from two levels down, in either import order", async () => {
+    for (const imports of [
+      ["y.krs", "x.krs"],
+      ["x.krs", "y.krs"],
+    ]) {
+      const fs = new InMemoryFileSystemProvider();
+      const org = (link: string, team: string) =>
+        `organization O {\n  link "${link}" "L"\n  team ${team} { label "${team}" }\n}\n`;
+      await fs.writeFile("/p/index.krs", imports.map((f) => `import "./${f}"\n`).join(""));
+      await fs.writeFile("/p/y.krs", `import "./z.krs"\n`);
+      await fs.writeFile("/p/z.krs", org("https://z", "Z"));
+      await fs.writeFile("/p/x.krs", org("https://x", "X"));
+      const result = await new ImportResolver(fs).resolve("/p/index.krs");
+      expect(result.krsFile.organizations[0].properties.links.map((l) => l.url)).toEqual([
+        "https://x",
+        "https://z",
+      ]);
+    }
   });
 });
