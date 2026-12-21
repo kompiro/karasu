@@ -22,7 +22,9 @@ describe("diff stylesheet and the edge's hit line (#4173)", () => {
     const edgeShapes = rules.filter((r) => /\b(line|polyline)\b/.test(r.selector));
     expect(edgeShapes.length).toBeGreaterThan(0);
     for (const { selector } of edgeShapes) {
-      expect(selector).toMatch(/(line|polyline):not\(\.krs-edge__hitline\)$/);
+      expect(selector).toMatch(
+        /(line|polyline):not\(\.krs-edge__hitline\):not\(\[data-facet-casing\]\)$/,
+      );
     }
   });
 
@@ -31,12 +33,22 @@ describe("diff stylesheet and the edge's hit line (#4173)", () => {
     (state, colour) => {
       for (const shape of ["line", "polyline"]) {
         const rule = rules.find(
-          (r) => r.selector === `[data-diff-state="${state}"] ${shape}:not(.krs-edge__hitline)`,
+          (r) =>
+            r.selector ===
+            `[data-diff-state="${state}"] ${shape}:not(.krs-edge__hitline):not([data-facet-casing])`,
         );
         expect(rule?.body, `${state} ${shape}`).toContain(`stroke: ${colour}`);
       }
     },
   );
+
+  it("never repaints a facet casing, which carries the facet's colour", () => {
+    // The casing's inline style outranks these rules here, but not the app's
+    // `!important` copy; both copies leave it out.
+    const shapes = rules.filter((r) => /\b(line|polyline|path)\b/.test(r.selector));
+    expect(shapes.length).toBeGreaterThan(0);
+    for (const { selector } of shapes) expect(selector).toContain(":not([data-facet-casing])");
+  });
 
   it("leaves an edge label's click target unstroked, over every state's rect rule", () => {
     const rule = rules.find((r) => r.selector === "[data-diff-state] rect.krs-edge__label-hit");

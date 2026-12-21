@@ -445,4 +445,68 @@ test.describe("AT-0058 diff colour contract", () => {
     await expect.poll(styleOf(page, removedGhost, "stroke")).toBe(tokens.removed);
     await expect.poll(styleOf(page, removedGhost, "strokeDasharray")).toMatch(/\d/);
   });
+  test("a routed edge takes its colour, and its hit line and facet casing do not (#4173)", async ({
+    page,
+    opfs,
+  }) => {
+    // `Api -> Web` is routed around `Mid`, so it is drawn as a polyline.
+    const shop = (extra: string) => `facet pii { label "Personal data" }
+system Shop {
+  service Api {}
+  service Mid {}
+  service Web {}
+  Api -> Mid "a"
+  Mid -> Web "b"
+${extra}}
+`;
+    await seedAndOpen(opfs, {
+      "index.krs": shop('  Api -> Web "skips" { facets pii }\n'),
+      "before.krs": shop(""),
+    });
+    await enterDiff(page);
+    const tokens = await diffTokens(page);
+    const edge = '[data-edge-from="Api"][data-edge-to="Web"][data-diff-state="added"]';
+
+    await expect
+      .poll(styleOf(page, `${edge} polyline:not(.krs-edge__hitline)`, "stroke"))
+      .toBe(tokens.added);
+    await expect
+      .poll(styleOf(page, `${edge} polyline.krs-edge__hitline`, "stroke"))
+      .toBe("rgba(0, 0, 0, 0)");
+
+    // The facet's casing keeps the facet's colour under the `!important` rules.
+    await page.getByRole("button", { name: /Facets/ }).click();
+    await page.getByRole("menuitemcheckbox", { name: /Personal data/ }).click();
+    await page.keyboard.press("Escape");
+    const casing = `${edge} [data-facet-casing="pii"]`;
+    await expect(page.locator(casing).first()).toBeAttached();
+    const casingStroke = await styleOf(page, casing, "stroke")();
+    expect([tokens.added, tokens.removed, tokens.changed, ""]).not.toContain(casingStroke);
+  });
+
+  test("a bundled edge's label target stays unstroked when the bundle changed (#4173)", async ({
+    page,
+    opfs,
+  }) => {
+    const shop = (domains: string) => `system Shop {
+  service Catalog {
+${domains}  }
+  service Orders {
+    domain OrdersA
+  }
+}
+`;
+    const two =
+      '    domain CatalogA { CatalogA -> OrdersA "reads" }\n' +
+      '    domain CatalogB { CatalogB -> OrdersA "writes" }\n';
+    await seedAndOpen(opfs, {
+      "index.krs": shop(two + '    domain CatalogC { CatalogC -> OrdersA "lists" }\n'),
+      "before.krs": shop(two),
+    });
+    await enterDiff(page);
+    const target =
+      '[data-edge-from="Catalog"][data-edge-to="Orders"][data-diff-state="changed"] rect.krs-edge__label-hit';
+    await expect(page.locator(target).first()).toBeAttached();
+    await expect.poll(styleOf(page, target, "stroke")).toBe("none");
+  });
 });

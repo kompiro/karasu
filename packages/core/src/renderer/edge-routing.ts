@@ -117,6 +117,8 @@ const CASING_WIDTH = 3;
  * presentation attribute — so on a removed edge the casings would come out red
  * and dashed, losing the facet identity they exist to carry. An inline style
  * outranks that rule, which is what keeps "PII is teal" true in diff mode too.
+ * The app's copy of the rules is `!important`, which outranks an inline style,
+ * so both copies also leave `[data-facet-casing]` out (#4173).
  */
 function renderFacetCasings(
   facets: readonly string[],
