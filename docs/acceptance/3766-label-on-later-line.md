@@ -8,6 +8,7 @@ type: product
 - **関連 Issue**: [#3766](https://github.com/kompiro/karasu/issues/3766)（#3752 で切り出した判断）
 - **Related TPLs**: [TPL-3752](../test-perspectives/TPL-3752-optional-trailing-token-stops-at-next-statement.md), [TPL-2133](../test-perspectives/TPL-2133-parser-acceptance-documented-in-spec.md)
 - **対象ファイル**: `packages/core/src/parser/property-readers.ts`, `packages/core/src/parser/edge-parser.ts`, `packages/i18n/src/edges.ts`
+- **設計 (ADR)**: [ADR-3766](../adr/3766-label-on-later-line.md)
 
 > edge の label と link の label は、target や URL の次の行に書いても黙って受理されていた。「後の行の文字列は、
 > その行に矢印が続かなければ label」という、spec に無い規則である。label は target（link では URL）が終わる行に
