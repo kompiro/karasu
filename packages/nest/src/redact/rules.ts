@@ -71,10 +71,14 @@ export function isSecretKey(key: string): boolean {
 const ASSIGNMENT_KEY = String.raw`["']?([A-Za-z_][A-Za-z0-9_.\-]{0,63})["']?\s*[:=]\s*`;
 
 /**
- * Character-class ranges for the scripts that put no space between words, as
- * they appear in Japanese and Chinese prose: CJK punctuation, kana,
+ * Character-class ranges for the CJK scripts that put no space between words,
+ * as they appear in Japanese and Chinese prose: CJK punctuation, kana,
  * ideographs and fullwidth forms (fullwidth letters, digits and `：` included,
  * since Japanese text uses them). Written for a class without the `u` flag.
+ *
+ * CJK only. Thai and Myanmar also go without spaces and are still read as one
+ * value, and so is an ASCII identifier right after the name
+ * (`apiKey: localStorageに…`), in Japanese as in English.
  */
 const UNSPACED_SCRIPTS = String.raw`　-ヿ㐀-䶿一-鿿豈-﫿＀-￯`;
 

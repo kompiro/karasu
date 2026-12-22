@@ -196,43 +196,52 @@ describe("Japanese text around an assignment (#3879)", () => {
   // #3879 narrows `assigned-secret-bare` so that Japanese prose after a
   // secret-sounding name stops reading as a value. The `catches` rows are the
   // real credentials that sit next to Japanese text and must stay caught; they
-  // were written and passing before the rule changed.
+  // were pinned before the rule changed, and the exact text shows where each
+  // value now ends.
   const value = "a1B2c3D4e5F6g7H8";
+  const bare = "[REDACTED:assigned-secret-bare]";
 
   it.each([
     [
       "a .env line followed by a Japanese comment",
       `API_KEY=${value} # 本番用`,
-      "assigned-secret-bare",
+      `API_KEY=${bare} # 本番用`,
     ],
-    ["Japanese right after the value", `API_KEY=${value}です`, "assigned-secret-bare"],
-    ["Japanese right before the name", `本番のAPI_KEY=${value}`, "assigned-secret-bare"],
+    ["Japanese right after the value", `API_KEY=${value}です`, `API_KEY=${bare}です`],
+    ["Japanese right before the name", `本番のAPI_KEY=${value}`, `本番のAPI_KEY=${bare}`],
     [
       "a YAML line with a Japanese comment",
       `api_key: ${value}  # 開発環境`,
-      "assigned-secret-bare",
+      `api_key: ${bare}  # 開発環境`,
     ],
     [
       ".npmrc next to Japanese",
       `社内用 //registry.npmjs.org/:_authToken=${value}`,
-      "assigned-secret-bare",
+      `社内用 //registry.npmjs.org/:_authToken=${bare}`,
     ],
     [
       "a quoted value inside Japanese prose",
       `設定は password = "${value}" です`,
-      "assigned-secret",
+      '設定は password = "[REDACTED:assigned-secret]" です',
     ],
     [
       "a .krs description in Japanese",
       `description "APIキーは API_KEY=${value} を使う"`,
-      "assigned-secret-bare",
+      `description "APIキーは API_KEY=${bare} を使う"`,
     ],
-    ["a vendor token in Japanese prose", `トークン: ${fake.githubToken} を使う`, "github-token"],
-  ])("catches %s", (_name, source, ruleId) => {
-    const result = redact(source);
-    expect(result.findings.map((finding) => finding.ruleId)).toEqual([ruleId]);
-    expect(result.text).not.toContain(value);
-    expect(result.text).not.toContain(fake.githubToken);
+  ])("catches %s", (_name, source, expected) => {
+    const ruleId = expected.includes(bare) ? "assigned-secret-bare" : "assigned-secret";
+    expect(redact(source)).toEqual({
+      text: expected,
+      findings: [{ ruleId, where: "input", length: value.length }],
+    });
+  });
+
+  it("catches a vendor token in Japanese prose", () => {
+    expect(redact(`トークン: ${fake.githubToken} を使う`)).toEqual({
+      text: "トークン: [REDACTED:github-token] を使う",
+      findings: [{ ruleId: "github-token", where: "input", length: fake.githubToken.length }],
+    });
   });
 
   it("ends a bare value where Japanese text starts, as it does at a space", () => {
@@ -283,10 +292,16 @@ describe("Japanese text around an assignment (#3879)", () => {
     });
   });
 
+  /** Eight characters from one range, so only that range can end the value. */
+  const run = (first: number): string =>
+    Array.from({ length: 8 }, (_unused, index) => String.fromCharCode(first + index)).join("");
+
   it.each([
-    ["a fullwidth colon", "token: 値は：設定画面で入力する"],
-    ["fullwidth letters", "password=ＡＢＣ認証のための文字列"],
-    ["halfwidth katakana", "apiKey: ｶﾅで書いた説明文ですよ"],
+    ["fullwidth letters", "password=ＡＢＣＤＥＦＧＨＩＪ"],
+    ["fullwidth brackets and letters", "token: （ＡＢＣＤＥＦＧ）"],
+    ["halfwidth katakana", "apiKey: ｶﾀｶﾅﾃﾞｶｲﾀｾﾂﾒｲﾌﾞﾝ"],
+    ["CJK Extension A ideographs", `token: ${run(0x3400)}`],
+    ["CJK compatibility ideographs", `token: ${run(0xf900)}`],
   ])("leaves %s in Japanese prose untouched", (_name, source) => {
     expect(redact(source)).toEqual({ text: source, findings: [] });
   });
