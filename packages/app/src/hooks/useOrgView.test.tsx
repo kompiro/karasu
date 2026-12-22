@@ -286,6 +286,9 @@ describe("useOrgView path indexes follow an edit the org view does not show (#41
   });
 });
 
+/** The rendered dependency edge from T1 to T2, whichever order the attributes come in. */
+const EDGE_T1_T2 = /data-team-from="T1"[^>]*data-team-to="T2"/;
+
 describe("useOrgView team dependencies follow an edge edit", () => {
   const OWNED = (edge: string) => `organization O {
   team T1 { owns S.A }
@@ -306,12 +309,12 @@ ${edge}}
       timeout: 1000,
     });
     await waitFor(() => expect(result.current.teamDependencySvg).toContain("T1"));
-    const before = result.current.teamDependencySvg;
+    expect(result.current.teamDependencySvg).not.toMatch(EDGE_T1_T2);
 
     await fs.writeFile(ENTRY_PATH, OWNED("  A -> B\n"));
     act(() => result.current.recompile());
 
-    await waitFor(() => expect(result.current.teamDependencySvg).not.toBe(before), {
+    await waitFor(() => expect(result.current.teamDependencySvg).toMatch(EDGE_T1_T2), {
       timeout: 1000,
     });
   });
@@ -326,7 +329,7 @@ ${edge}}
       timeout: 1000,
     });
     await waitFor(() => expect(result.current.teamDependencySvg).toContain("T1"));
-    const before = result.current.teamDependencySvg;
+    expect(result.current.teamDependencySvg).not.toMatch(EDGE_T1_T2);
 
     const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 1000)));
     // A compile while the graph is closed publishes once (the report leaves the
@@ -339,7 +342,7 @@ ${edge}}
     await settle();
     rerender({ open: true });
 
-    await waitFor(() => expect(result.current.teamDependencySvg).not.toBe(before), {
+    await waitFor(() => expect(result.current.teamDependencySvg).toMatch(EDGE_T1_T2), {
       timeout: 1000,
     });
   });
