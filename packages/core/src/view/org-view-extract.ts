@@ -82,7 +82,8 @@ function walkTeams(organization: OrganizationBlock, ids: readonly string[]): Tea
  * organization has no such team: another organization's team never stands in.
  * A path without an organization is still read: each segment is a direct child
  * of the previous team, or the first descendant of that id, and the first
- * organization that has it wins.
+ * organization that has it wins. When its first id is also an organization's,
+ * it is read as starting with that organization.
  */
 export function resolveTeamChain(
   organizations: readonly OrganizationBlock[],
