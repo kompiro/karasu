@@ -267,6 +267,30 @@ describe("Japanese text around an assignment (#3879)", () => {
     expect(redact(source)).toEqual({ text: source, findings: [] });
   });
 
+  it.each([
+    ["a placeholder word", "DB_PASSWORD=", ["change_me", "９r7V2"]],
+    ["a mask", "token=", ["xxxxxxxx", "本番r7V2"]],
+    ["a dotted path", "password=", ["config.token", "本番a1B2"]],
+  ])("catches a value whose prefix before a CJK character reads as %s", (_name, key, parts) => {
+    // Ending the value at the CJK character left a prefix that
+    // `isPlaceholder` accepts, and the whole credential passed (found by
+    // CodeRabbit on #3879). ASCII after the run up to a real stop carries
+    // the value on. Joined at run time so `gitleaks` reads no literal.
+    const secret = parts.join("");
+    expect(redact(`${key}${secret}`)).toEqual({
+      text: `${key}[REDACTED:assigned-secret-bare]`,
+      findings: [{ ruleId: "assigned-secret-bare", where: "input", length: secret.length }],
+    });
+  });
+
+  it.each([
+    ["a placeholder followed by Japanese", "password=changemeです"],
+    ["a mask followed by a sentence holding ASCII", "token: xxxxxxxxでAPIを呼ぶ"],
+    ["a placeholder followed by a bracketed note", "password=changeme（初期値）"],
+  ])("leaves %s untouched", (_name, source) => {
+    expect(redact(source)).toEqual({ text: source, findings: [] });
+  });
+
   it("catches a Japanese passphrase only when it is quoted", () => {
     // The cost of the narrowing, written down: an unquoted value that starts
     // with Japanese text reads as prose. Quoted, it is still a value.

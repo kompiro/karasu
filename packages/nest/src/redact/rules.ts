@@ -84,6 +84,12 @@ const ASSIGNMENT_KEY = String.raw`["']?([A-Za-z_][A-Za-z0-9_.\-]{0,63})["']?\s*[
  */
 const UNSPACED_SCRIPTS = String.raw`\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef`;
 
+/** A character of an unquoted value: not a stop, and not from `UNSPACED_SCRIPTS`. */
+const BARE_VALUE_CHAR = String.raw`[^\s"'#;,}\]\[)${UNSPACED_SCRIPTS}]`;
+
+/** What ends an unquoted value in every script. */
+const BARE_VALUE_STOP = String.raw`[\s"'#;,}\]\[)]`;
+
 /**
  * Every rule is written without the global flag. A shared stateful regex
  * across calls is a classic source of every-other-match bugs, so the scanner
@@ -230,7 +236,13 @@ export const REDACTION_RULES: readonly RedactionRule[] = [
     // is still a value. An unquoted value with one of these characters within
     // its first eight is no longer caught; quoted, it still is, by
     // `assigned-secret`.
-    pattern: new RegExp(`\\b${ASSIGNMENT_KEY}([^\\s"'\\n#;,}\\]\\[)${UNSPACED_SCRIPTS}]{8,})`),
+    // The value carries on through such a run when ASCII value characters
+    // follow it up to a real stop. Otherwise `change_me９r7V2` ended at
+    // `change_me`, which `isPlaceholder` accepts, and the whole credential
+    // passed. `changemeです` and `xxxxxxxxでAPIを呼ぶ` still end at the run.
+    pattern: new RegExp(
+      `\\b${ASSIGNMENT_KEY}(${BARE_VALUE_CHAR}{8,}(?:[${UNSPACED_SCRIPTS}]+${BARE_VALUE_CHAR}+(?=${BARE_VALUE_STOP}|$))?)`,
+    ),
     secretGroup: 2,
     keyGroup: 1,
   },
