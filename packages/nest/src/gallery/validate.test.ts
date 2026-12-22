@@ -127,9 +127,10 @@ describe("validateSubmission", () => {
     expect(rejection("Shop", document).message).toMatch(/github-token at line 3/);
   });
 
-  it("names a multi-line rule without inventing a line for it", () => {
-    // `private-key-block` spans lines on purpose, so the line-by-line pass
-    // cannot see it. Reporting it without a line beats reporting a wrong one.
+  it("places a multi-line rule on the line where it begins", () => {
+    // `private-key-block` spans lines on purpose. A line-by-line pass could not
+    // see it and reported it without a line; the lines now come from the scan
+    // itself (#3667), so the block is placed where it starts.
     // The armour is assembled from a label rather than written out, so the
     // literal `gitleaks` scans for never appears in this source file
     // (`redact.test.ts` builds its fixture the same way).
@@ -140,8 +141,30 @@ describe("validateSubmission", () => {
       "Shop",
       `system Shop {\n  service api {\n    description "${pem}"\n  }\n}\n`,
     ).message;
-    expect(message).toContain("private-key-block");
-    expect(message).not.toMatch(/private-key-block at line/);
+    expect(message).toContain("(private-key-block at line 3)");
+  });
+
+  it("names every line a rule fired on, once each, in order", () => {
+    const secret = `ghp_${"a".repeat(36)}`;
+    const document =
+      `system Shop {\n  service api {\n    description "${secret} ${secret}"\n  }\n` +
+      `  service web {\n    description "${secret}"\n  }\n}\n`;
+    expect(rejection("Shop", document).message).toContain("(github-token at line 3, 6)");
+  });
+
+  it("locates a refusal in a document at the size cap in bounded time (#3667)", () => {
+    // Locating used to scan every line again with every rule: 1 MiB of blank
+    // lines holding one token took over four seconds, against a 5-second CPU
+    // limit on the Worker. One scan places it in tens of milliseconds.
+    const secret = `ghp_${"a".repeat(36)}`;
+    const tail = `  service api {\n    description "${secret}"\n  }\n}\n`;
+    const head = "system Shop {\n";
+    const blank = MAX_SUBMISSION_BYTES - head.length - tail.length;
+    const document = head + "\n".repeat(blank) + tail;
+    const started = performance.now();
+    const message = rejection("Shop", document).message;
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(message).toContain(`(github-token at line ${blank + 3})`);
   });
 
   it("accepts Japanese prose after a secret-sounding name (#3879)", () => {

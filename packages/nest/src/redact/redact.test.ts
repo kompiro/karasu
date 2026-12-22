@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertStructureOnly, redact, StructureOnlyViolation } from "./redact.js";
+import { assertStructureOnly, locateFindings, redact, StructureOnlyViolation } from "./redact.js";
 
 /**
  * Composed at runtime rather than written as literals, so this file trips
@@ -301,5 +301,46 @@ describe("assertStructureOnly", () => {
     expect(() =>
       assertStructureOnly("system S {\n  service Api\n  // auth: [REDACTED:jwt]\n}\n"),
     ).not.toThrow();
+  });
+});
+
+describe("locateFindings (#3667)", () => {
+  it("gives each finding the line it starts on in the original text", () => {
+    const password = "a1B2c3D4".repeat(2);
+    const source = [`const a = "${fake.githubToken}";`, `password = "${password}"`].join("\n");
+    expect(locateFindings(source)).toEqual([
+      { ruleId: "github-token", line: 1 },
+      { ruleId: "assigned-secret", line: 2 },
+    ]);
+  });
+
+  it("counts the lines a replaced multi-line block took, for findings after it", () => {
+    // `private-key-block` runs before `jwt`, so by the time `jwt` matches, the
+    // three lines of the block are one placeholder. Counting newlines in that
+    // rewritten text would put the token on line 4.
+    const source = ["system S {", fake.pem, "", `token = "${fake.jwt}"`, "}"].join("\n");
+    expect(locateFindings(source)).toEqual([
+      { ruleId: "private-key-block", line: 2 },
+      { ruleId: "jwt", line: 6 },
+    ]);
+  });
+
+  it("places a finding that swallowed an earlier placeholder where its own value starts", () => {
+    const source = `\npassword = "prefix ${fake.githubToken} suffix"`;
+    expect(locateFindings(source)).toEqual([
+      { ruleId: "github-token", line: 2 },
+      { ruleId: "assigned-secret", line: 2 },
+    ]);
+  });
+
+  it("finds what redact finds, in the same order", () => {
+    const source = [fake.pem, `k = "${fake.stripe}"`, `API_KEY=${"a1B2c3D4".repeat(2)}`].join("\n");
+    expect(locateFindings(source).map((f) => f.ruleId)).toEqual(
+      redact(source).findings.map((f) => f.ruleId),
+    );
+  });
+
+  it("finds nothing in a document with no credential", () => {
+    expect(locateFindings("system S {\n  service Api\n}\n")).toEqual([]);
   });
 });
