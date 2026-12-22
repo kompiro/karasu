@@ -118,3 +118,22 @@ export function topLevelHomes(file: KrsFile): Map<string, KrsNode[]> {
     ["storage", file.storages as KrsNode[]],
   ]);
 }
+
+/**
+ * Whether `incoming` can have something to put into the lists of `held`, whose
+ * body is the same or which has the only one. Copies of one definition share its
+ * lists until something is added to them, and comparing those says nothing.
+ */
+export function bringsLists(held: KrsNode, incoming: KrsNode): boolean {
+  return (
+    (incoming.children.length > 0 && incoming.children !== held.children) ||
+    (incoming.edges.length > 0 && incoming.edges !== held.edges) ||
+    ((incoming.boundaries?.length ?? 0) > 0 && incoming.boundaries !== held.boundaries)
+  );
+}
+
+/** An annotation's parameters say nothing without it, so the two move together. */
+export function takeAnnotations(target: KrsNode, source: KrsNode): void {
+  target.annotations = source.annotations;
+  target.annotationParams = source.annotationParams;
+}

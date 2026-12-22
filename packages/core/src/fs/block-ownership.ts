@@ -485,9 +485,9 @@ export class BlockOwnership {
   }
 
   /**
-   * Whether `incoming` colliding under `parent` is news, so a repeated import
-   * reports it once. `parent` is the merging file's own block, which keeps the
-   * same collision in another system or another file apart.
+   * Whether `incoming` colliding under `parent`, the merging file's own block, is
+   * news. It is kept for each block, since {@link hasCollided} asks what one file's
+   * model left out; `CollisionReports` makes one report of what several files met.
    */
   isNewCollision(parent: KrsNode, incoming: KrsNode): boolean {
     const declaration = this.bodyOf(incoming) ?? incoming;
