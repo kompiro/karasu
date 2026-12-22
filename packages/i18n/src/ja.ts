@@ -378,6 +378,10 @@ export const ja: Partial<Translations> = {
     `"${nodeId}" は複数の boundary に所属しています（"${existingBoundary}" を含む）`,
   "diagnostic.boundaryMembershipNotDrawn.message": ({ nodeId, boundaryId }) =>
     `このビューでは boundary "${boundaryId}" の枠が "${nodeId}" に届きません。所属はカード上に表示しています`,
+  "diagnostic.drillAnchorShared.message": ({ nodeId, anchor, ownerId }) =>
+    `書き出した図には #${anchor} の "${nodeId}" の階層がありません。このアンカーは${
+      ownerId === undefined ? " view の最上位を開きます" : `すでに "${ownerId}" を開きます`
+    }`,
   "diagnostic.containsTargetNotFound.message": ({ memberId }) =>
     `"contains" で参照されている "${memberId}" が system 階層内に見つかりません`,
   "diagnostic.containsTargetAmbiguous.message": ({ path, candidates }) =>

@@ -59,6 +59,9 @@ a test, a lint or a CI check, not here.
   `postMessage`) or reads a node path to find a node, check that the value is in the id space the
   receiver looks up and that the reader goes through core's `resolveContainerChain`.
   _(Important)_ (TPL-2818, TPL-3113)
+- When a diff reads, compares or passes on a `#krs-…` anchor from a URL, check that a test feeds
+  it both the raw form and the percent-encoded form of a non-ASCII id (`編集`), and that it splits
+  the `:` and `?` separators before decoding. _(Important)_ (TPL-1827)
 - When a diff writes a generated id into `.krs` or `.krs.style` text, check that it uses the shared
   literal helper that quotes what the lexer cannot read, and that a test parses the written text
   back to the same id. _(Important)_ (TPL-3480)

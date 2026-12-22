@@ -22,7 +22,7 @@
 
 ### AC-2: `/s` bounce が deep anchor を `?krs=` に載せ替える
 
-- [x] AT-B: bounce script は `location.hash` の `#krs-…`（grammar `#(krs-[\w:-]+)`）を検出し `?krs=<anchor>` を付けて bounce する。anchor 無しは従来どおり `/#s=<payload>`。payload は常に `#s=` fragment に残る
+- [x] AT-B: bounce script は `location.hash` の `#krs-…`（grammar `#(krs-[\w:%-]+)`）を検出し `?krs=<anchor>` を付けて bounce する。anchor 無しは従来どおり `/#s=<payload>`。payload は常に `#s=` fragment に残る
 
   > ✅ Automated — `packages/app/src/render/share-page.test.ts` › `buildSharePage` › `emits OGP meta pointing at the system PNG and bounces to the fragment`
 
