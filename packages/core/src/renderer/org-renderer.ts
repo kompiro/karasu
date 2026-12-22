@@ -10,6 +10,7 @@ import {
   renderIconCard,
   diffStateAttr,
 } from "./svg-builder.js";
+import { childLevelLink, nodePathAttr, type RenderOrgOptions } from "./org-card.js";
 import { badgeChildren } from "./badge.js";
 import { getIconDef, pictogramGroup, PICTOGRAM_OFFSET } from "../shapes/shape-registry.js";
 import { ownsEdgeKey } from "../diff/org-view-diff.js";
@@ -21,28 +22,8 @@ import {
   ICON_DESC_CJK_WIDTH,
   ICON_DESC_MAX_WIDTH,
 } from "./rendering-constants.js";
-import { DEFAULT_EMPTY_STATE_LABELS, type EmptyStateLabels } from "./empty-state-labels.js";
-import type { LegendBlock } from "../types/ast.js";
-import type { LegendUsage } from "../legend/usage.js";
-import type { StyleSheet } from "../types/style.js";
-import { type DiagramPalette, type DiagramTheme, resolvePalette } from "./palette.js";
-
-interface RenderOrgOptions {
-  /** Diff state per team / member id. */
-  nodeDiffState?: Map<string, string>;
-  /** Diff state per `ownsEdgeKey(teamId, serviceId)`. */
-  edgeDiffState?: Map<string, string>;
-  /** Localized empty-state labels. English fallback when omitted. */
-  emptyLabels?: EmptyStateLabels;
-  /** Legend blocks (Issue #887). Filtered by scope === "org" or unset. */
-  legends?: LegendBlock[];
-  /** Resolved style sheets for legend `ref` color resolution. */
-  styleSheets?: StyleSheet[];
-  /** Tag/annotation/id/kind usage for legend fallback resolution (Issue #999). */
-  legendUsage?: LegendUsage;
-  /** Diagram theme. Drives the chrome palette. Defaults to `"dark"`. */
-  theme?: DiagramTheme;
-}
+import { DEFAULT_EMPTY_STATE_LABELS } from "./empty-state-labels.js";
+import { type DiagramPalette, resolvePalette } from "./palette.js";
 
 // Shape mode constants
 const CARD_WIDTH = 220;
@@ -211,11 +192,13 @@ function renderTeamCard(
   x: number,
   y: number,
   style: ResolvedNodeStyle,
+  path: readonly string[] | undefined,
   options?: RenderOrgOptions,
 ): string {
   const id = escapeXml(team.id);
   const label = escapeXml(team.label ?? team.id);
-  const teamDiff = options?.nodeDiffState?.get(team.id);
+  const diffState = options?.teamDiffState?.get(team) ?? options;
+  const teamDiff = diffState?.nodeDiffState?.get(team.id);
   const { memberCount, subTeamCount } = extractTeamCounts(team);
   const hasChildren = team.children.length > 0;
 
@@ -262,7 +245,7 @@ function renderTeamCard(
     // form (#2819): `owns Shop.Api` and `owns "Shop.Api"` name different nodes,
     // so their buttons must not carry one id.
     const serviceId = nodePathRefId(ref);
-    const ownsDiff = options?.edgeDiffState?.get(ownsEdgeKey(team.id, serviceId));
+    const ownsDiff = diffState?.edgeDiffState?.get(ownsEdgeKey(team.id, serviceId));
     parts.push(
       el(
         "g",
@@ -332,6 +315,7 @@ function renderTeamCard(
     {
       transform: `translate(${x},${y})`,
       "data-node-id": id,
+      ...nodePathAttr(path),
       ...(hasChildren ? { "data-has-children": "true" } : {}),
       ...diffStateAttr(teamDiff),
       style: "cursor: pointer",
@@ -407,13 +391,15 @@ function renderTeamIconCard(
   x: number,
   y: number,
   style: ResolvedNodeStyle,
+  path: readonly string[] | undefined,
   options?: RenderOrgOptions,
 ): string {
   const { memberCount, subTeamCount } = extractTeamCounts(team);
   const hasChildren = team.children.length > 0;
   const descText = formatTeamCountText(memberCount, subTeamCount);
 
-  const teamDiff = options?.nodeDiffState?.get(team.id);
+  const diffState = options?.teamDiffState?.get(team) ?? options;
+  const teamDiff = diffState?.nodeDiffState?.get(team.id);
   const badgeParts = badgeChildren(
     style,
     ICON_CARD_WIDTH - 12,
@@ -430,6 +416,7 @@ function renderTeamIconCard(
     descText,
     overlay,
     wrapperAttrs: {
+      ...nodePathAttr(path),
       ...(hasChildren ? { "data-has-children": "true" } : {}),
       ...diffStateAttr(teamDiff),
       style: "cursor: pointer",
@@ -527,9 +514,10 @@ function renderOrgViewIconMode(
           positions[i].x,
           positions[i].y,
           item.style,
+          slice.teamPaths?.get(item.node),
           options,
         );
-        const linkId = childLevelLinks?.get(item.node.id);
+        const linkId = childLevelLink(item.node, slice, childLevelLinks);
         return linkId ? el("a", { href: `#${linkId}` }, card) : card;
       }
       return renderMemberIconCard(item.node, positions[i].x, positions[i].y, item.style, options);
@@ -594,8 +582,15 @@ function renderOrgViewIconMode(
     if (item.type === "member") {
       return renderMemberIconCard(item.node, positions[i].x, positions[i].y, item.style, options);
     }
-    const card = renderTeamIconCard(item.node, positions[i].x, positions[i].y, item.style, options);
-    const linkId = childLevelLinks?.get(item.node.id);
+    const card = renderTeamIconCard(
+      item.node,
+      positions[i].x,
+      positions[i].y,
+      item.style,
+      slice.teamPaths?.get(item.node),
+      options,
+    );
+    const linkId = childLevelLink(item.node, slice, childLevelLinks);
     return linkId ? el("a", { href: `#${linkId}` }, card) : card;
   });
 
@@ -651,8 +646,8 @@ export function renderOrgView(
     const cards = teams.map((team, i) => {
       const style = styles.nodes.get(team.id) ?? styles.defaultNodeStyle;
       const { x, y } = cardPos(i);
-      const card = renderTeamCard(team, x, y, style, options);
-      const linkId = childLevelLinks?.get(team.id);
+      const card = renderTeamCard(team, x, y, style, slice.teamPaths?.get(team), options);
+      const linkId = childLevelLink(team, slice, childLevelLinks);
       return linkId ? el("a", { href: `#${linkId}` }, card) : card;
     });
 
@@ -714,9 +709,10 @@ export function renderOrgView(
             x,
             y,
             styles.nodes.get(child.id) ?? styles.defaultNodeStyle,
+            slice.teamPaths?.get(child),
             options,
           );
-          const linkId = childLevelLinks?.get(child.id);
+          const linkId = childLevelLink(child, slice, childLevelLinks);
           return linkId ? el("a", { href: `#${linkId}` }, card) : card;
         },
       };

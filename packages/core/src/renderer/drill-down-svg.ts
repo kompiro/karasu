@@ -7,15 +7,9 @@ import { extractEntityView } from "../view/entity-relations.js";
 import { createViewExtractor, physicalTargetsOf } from "../view/view-extract.js";
 import type { ViewPath } from "../view/view-slice.js";
 import { withUnassignedSystem } from "../view/unassigned-system.js";
-import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { render, anchorId, legendScopeForLogicalSlice } from "./svg-renderer.js";
-import {
-  orgAnchorOwner,
-  systemAnchorOwners,
-  type AnchorOwner,
-  type SystemAnchorOwners,
-} from "./anchor-owner.js";
+import { systemAnchorOwners, type AnchorOwner, type SystemAnchorOwners } from "./anchor-owner.js";
 import { planDrillDown, type AnchoredDrillCallbacks } from "./drill-down-plan.js";
 import { bundleAnchorOwners } from "./system-anchor-paths.js";
 import { cardLinkKey } from "./node-card.js";
@@ -25,7 +19,7 @@ import {
   declaredGroupOrderOf,
   type GroupLabelIndex,
 } from "./group-labels.js";
-import { renderOrgView } from "./org-renderer.js";
+import { orgDrillCallbacks } from "./org-drill.js";
 import { renderDeploy } from "./deploy-renderer.js";
 import { escapeXml } from "./svg-builder.js";
 import { pageStyles, resolveStyles } from "../resolver/style-resolver.js";
@@ -36,7 +30,6 @@ import {
   buildNoDiagramSvg,
   buildLegendRenderOptions,
   systemDrillChildren,
-  orgDrillChildren,
   type LegendRenderOptions,
   type SvgResult,
   type AllViewsSvgResult,
@@ -304,16 +297,7 @@ export function buildDrillDownSvgOrg(
   const legendOptions = buildLegendRenderOptions(krsFile, sheets);
 
   const levels = collectDrillDownLevels(
-    {
-      getSlice: (path) => extractOrgView(krsFile.organizations, path),
-      hasContent: (slice) => slice.focusedTeam !== null || slice.teams.length > 0,
-      getChildren: orgDrillChildren,
-      anchors: orgAnchorOwner(diagnostics),
-      // renderOrgView paints the legend footer on its top-level branch only,
-      // so drilled team levels stay legend-free (org has no depth vocabulary).
-      render: (slice, links) =>
-        renderOrgView(slice, styles, displayMode, links, { theme, ...legendOptions }),
-    },
+    orgDrillCallbacks(krsFile, styles, displayMode, diagnostics, { theme, ...legendOptions }),
     "org",
   );
 
@@ -687,14 +671,7 @@ export function buildAllViewsSvg(
     const styles = resolveStyles(krsFile.systems, sheets, [], krsFile.organizations);
     styleWarningPasses.push(styles.warnings);
     orgLevels = collectDrillDownLevels(
-      {
-        getSlice: (path) => extractOrgView(krsFile.organizations, path),
-        hasContent: (slice) => slice.focusedTeam !== null || slice.teams.length > 0,
-        getChildren: orgDrillChildren,
-        anchors: orgAnchorOwner(diagnostics),
-        render: (slice, links) =>
-          renderOrgView(slice, styles, displayMode, links, { theme, ...legendOptions }),
-      },
+      orgDrillCallbacks(krsFile, styles, displayMode, diagnostics, { theme, ...legendOptions }),
       "org",
     );
   }

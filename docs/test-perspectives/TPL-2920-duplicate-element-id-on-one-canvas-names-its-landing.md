@@ -17,6 +17,7 @@ discovered_from:
   - root_cause_file: "docs/spec/permalink.md"
   - issue: "#2917"
   - issue: "#2933"
+  - issue: "#4149"
 related_to:
   - TPL-1352
   - TPL-1583
@@ -127,6 +128,9 @@ bare id の key で片方が上書きされ、1 つしか描かれない）、�
 - `packages/e2e/tests/at-2917-multi-system-root-same-id.spec.ts`（ルートに同じ `data-node-id` が
   2 つ描かれ、2 枚目のクリックが自分の system に潜る。strict locator は `data-node-path` で着地点を
   明示する）
+- `packages/core/src/renderer/org-same-id-teams.test.ts` › links each card to its own level only ／
+  buildOrgPathIndex › names the level the static bundle opens（org view の同じ id の team。
+  organization を含む path でカードを分ける、#4149）
 
 - `packages/core/src/parser/node-path-index.test.ts`: `node-id-multiple-locations` と
   `nodePathIndex` の勝者規則（TPL-1583）
