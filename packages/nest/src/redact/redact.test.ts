@@ -196,8 +196,7 @@ describe("Japanese text around an assignment (#3879)", () => {
   // #3879 narrows `assigned-secret-bare` so that Japanese prose after a
   // secret-sounding name stops reading as a value. The `catches` rows are the
   // real credentials that sit next to Japanese text and must stay caught; they
-  // were pinned before the rule changed, and the exact text shows where each
-  // value now ends.
+  // were pinned before the rule changed.
   const value = "a1B2c3D4e5F6g7H8";
   const bare = "[REDACTED:assigned-secret-bare]";
 
@@ -207,9 +206,7 @@ describe("Japanese text around an assignment (#3879)", () => {
       `API_KEY=${value} # 本番用`,
       `API_KEY=${bare} # 本番用`,
     ],
-    ["Japanese right after the value", `API_KEY=${value}です`, `API_KEY=${bare}です`],
     ["Japanese right before the name", `本番のAPI_KEY=${value}`, `本番のAPI_KEY=${bare}`],
-    ["a kanji right after the value", `API_KEY=${value}本番`, `API_KEY=${bare}本番`],
     [
       "a YAML line with a Japanese comment",
       `api_key: ${value}  # 開発環境`,
@@ -245,10 +242,13 @@ describe("Japanese text around an assignment (#3879)", () => {
     });
   });
 
-  it("ends a bare value where Japanese text starts, as it does at a space", () => {
-    expect(redact(`API_KEY=${value}です`)).toEqual({
-      text: "API_KEY=[REDACTED:assigned-secret-bare]です",
-      findings: [{ ruleId: "assigned-secret-bare", where: "input", length: value.length }],
+  it.each([
+    ["kana", `${value}です`],
+    ["a kanji", `${value}本番`],
+  ])("runs a bare value on through %s to a real stop", (_name, secret) => {
+    expect(redact(`API_KEY=${secret} を使う`)).toEqual({
+      text: `API_KEY=${bare} を使う`,
+      findings: [{ ruleId: "assigned-secret-bare", where: "input", length: secret.length }],
     });
   });
 
@@ -269,29 +269,27 @@ describe("Japanese text around an assignment (#3879)", () => {
 
   it.each([
     ["a placeholder word", "DB_PASSWORD=", ["change_me", "９r7V2"]],
+    ["a placeholder word, with two CJK runs", "DB_PASSWORD=", ["change_me", "９r7V2９Q3"]],
+    ["a placeholder word, ending in CJK", "DB_PASSWORD=", ["change_me", "９r7V2９"]],
     ["a mask", "token=", ["xxxxxxxx", "本番r7V2"]],
     ["a dotted path", "password=", ["config.token", "本番a1B2"]],
+    // Prose, refused as the price of judging the whole value: nothing in the
+    // text tells it from the rows above.
+    ["a placeholder word, in a sentence", "password=", ["changeme", "です"]],
+    ["a dotted path, in a sentence", "token: ", ["config.token", "から読む"]],
   ])("catches a value whose prefix before a CJK character reads as %s", (_name, key, parts) => {
-    // Ending the value at the CJK character left a prefix that
-    // `isPlaceholder` accepts, and the whole credential passed (found by
-    // CodeRabbit on #3879). ASCII after the run up to a real stop carries
-    // the value on. Joined at run time so `gitleaks` reads no literal.
+    // Judging only that prefix let the whole credential pass (found by
+    // CodeRabbit on #4229). Joined at run time so `gitleaks` reads no literal.
     const secret = parts.join("");
     expect(redact(`${key}${secret}`)).toEqual({
-      text: `${key}[REDACTED:assigned-secret-bare]`,
+      text: `${key}${bare}`,
       findings: [{ ruleId: "assigned-secret-bare", where: "input", length: secret.length }],
     });
   });
 
-  it.each([
-    ["a placeholder followed by Japanese", "password=changemeです"],
-    ["a mask followed by a sentence holding ASCII", "token: xxxxxxxxでAPIを呼ぶ"],
-    ["a placeholder followed by a bracketed note", "password=changeme（初期値）"],
-    [
-      "a placeholder, an ideographic space and a word",
-      `password=changeme${String.fromCharCode(0x3000)}status`,
-    ],
-  ])("leaves %s untouched", (_name, source) => {
+  it("leaves a placeholder before an ideographic space untouched", () => {
+    // U+3000 is in the CJK ranges, but it is a space and ends the value.
+    const source = `password=changeme${String.fromCharCode(0x3000)}status`;
     expect(redact(source)).toEqual({ text: source, findings: [] });
   });
 
@@ -311,8 +309,9 @@ describe("Japanese text around an assignment (#3879)", () => {
     ["an Arabic token", "token: ", ["ابجد", "_سري_جدا_123456"]],
     ["a Greek-led key", "api_key=", ["π3.1415", "9265358979abc"]],
   ])("still catches %s, written in a script that spaces its words", (_name, key, parts) => {
-    // Only the scripts that put no space between words end a value. Stopping
-    // at every non-ASCII character missed these (found by the review of #3879).
+    // Only the scripts that put no space between words are kept out of the
+    // first eight characters. Keeping out every non-ASCII character missed
+    // these (found by the review of #3879).
     // Joined at run time so no literal here reads as a key to `gitleaks`.
     const secret = parts.join("");
     expect(redact(`${key}${secret}`)).toEqual({
@@ -321,7 +320,7 @@ describe("Japanese text around an assignment (#3879)", () => {
     });
   });
 
-  /** Eight characters from one range, so only that range can end the value. */
+  /** Eight characters from one range, so only that range can keep it from being one. */
   const run = (first: number): string =>
     Array.from({ length: 8 }, (_unused, index) => String.fromCharCode(first + index)).join("");
 

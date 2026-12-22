@@ -84,11 +84,8 @@ const ASSIGNMENT_KEY = String.raw`["']?([A-Za-z_][A-Za-z0-9_.\-]{0,63})["']?\s*[
  */
 const UNSPACED_SCRIPTS = String.raw`\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef`;
 
-/** A character of an unquoted value: not a stop, and not from `UNSPACED_SCRIPTS`. */
-const BARE_VALUE_CHAR = String.raw`[^\s"'#;,}\]\[)${UNSPACED_SCRIPTS}]`;
-
-/** What ends an unquoted value in every script. */
-const BARE_VALUE_STOP = String.raw`[\s"'#;,}\]\[)]`;
+/** What ends an unquoted value in every script, for use inside a class. */
+const BARE_VALUE_STOPS = String.raw`\s"'#;,}\]\[)`;
 
 /**
  * Every rule is written without the global flag. A shared stateful regex
@@ -228,21 +225,20 @@ export const REDACTION_RULES: readonly RedactionRule[] = [
     // Brackets are excluded from the value so a `[REDACTED:…]` placeholder
     // cannot be partially captured — that made `assertStructureOnly` refuse
     // output this module had itself produced.
-    // Text written without spaces between words ends the value too (#3879):
-    // `ApiKeySetup: 保存されたキーがないとき、Chat` read as one long value and
-    // was refused, where the English sentence stops at its first space. So
-    // `UNSPACED_SCRIPTS` ends a value the way a space does. Only those
+    // A value needs eight characters before any from `UNSPACED_SCRIPTS`
+    // (#3879). Japanese puts no space between words, so
+    // `ApiKeySetup: 保存されたキーがないとき、Chat` read as one long value and was
+    // refused, where the English sentence stops at its first space. Only those
     // scripts: an accented, Cyrillic or Arabic password (`Sécurité2024!xyz`)
     // is still a value. An unquoted value with one of these characters within
     // its first eight is no longer caught; quoted, it still is, by
     // `assigned-secret`.
-    // The value carries on through such a run when ASCII value characters
-    // follow it up to a real stop. Otherwise `change_me９r7V2` ended at
-    // `change_me`, which `isPlaceholder` accepts, and the whole credential
-    // passed. `changemeです` and `xxxxxxxxでAPIを呼ぶ` still end at the run.
-    // The run skips whitespace: U+3000 is in `UNSPACED_SCRIPTS` but is a space.
+    // Past those eight the value runs to a real stop, whatever the script, so
+    // `isPlaceholder` judges all of it. Judging only the part before the first
+    // CJK character let `change_me９r7V2` pass as `change_me`. The cost is that
+    // a placeholder with Japanese right after it (`changemeです`) is refused.
     pattern: new RegExp(
-      `\\b${ASSIGNMENT_KEY}(${BARE_VALUE_CHAR}{8,}(?:(?:(?!\\s)[${UNSPACED_SCRIPTS}])+${BARE_VALUE_CHAR}+(?=${BARE_VALUE_STOP}|$))?)`,
+      `\\b${ASSIGNMENT_KEY}([^${BARE_VALUE_STOPS}${UNSPACED_SCRIPTS}]{8,}[^${BARE_VALUE_STOPS}]*)`,
     ),
     secretGroup: 2,
     keyGroup: 1,
