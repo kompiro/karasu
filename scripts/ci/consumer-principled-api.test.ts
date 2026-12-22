@@ -319,8 +319,9 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
     // An alias into the consumer, read from functions/'s tsconfig.
     writeFileSync(
       join(dir, "functions", "tsconfig.json"),
-      `{ "compilerOptions": { "paths": { "@app/*": ["../app/*"], "@core": ["../core/src/index.ts"] } } }`,
+      `{ "compilerOptions": { "paths": { "@app/*": ["../app/*"], "@core": ["../core/src/index.ts"], "@local": ["./local.ts", "../core/src/index.ts"] } } }`,
     );
+    writeFileSync(join(dir, "functions", "local.ts"), `export const l = 1;`);
     const roots = [relative(ROOT, join(dir, "app"))];
     const forms = {
       staticImport: `import { a } from "../app/x.js";`,
@@ -338,6 +339,8 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
       coreByPath: `export * from "../../core/src/index.js";`,
       coreSource: `const c = require("../../core/src/compile/compile.js");`,
       nothing: `import { z } from "zod"; export const g = () => import(name);`,
+      // TypeScript stops at the first substitution that exists: not core.
+      aliasToLocalFirst: `import { l } from "@local";`,
     };
     const reached = Object.fromEntries(
       Object.entries(forms).map(([name, text]) => {
@@ -349,6 +352,7 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
     expect(reached).toEqual({
       ...Object.fromEntries(Object.keys(forms).map((k) => [k, true])),
       nothing: false,
+      aliasToLocalFirst: false,
     });
   });
 

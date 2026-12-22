@@ -413,9 +413,10 @@ function installed(file: string, name: string): boolean {
 }
 
 /**
- * The paths a tsconfig `paths` alias maps a specifier to, absolute and in
- * TypeScript's order, read from the tsconfig nearest above `file`. Undefined
- * for a relative specifier, or when no alias matches.
+ * The path a tsconfig `paths` alias maps a specifier to, absolute, read from
+ * the tsconfig nearest above `file`: the first substitution that names a
+ * file, as TypeScript picks it, or all of them when none does. Undefined for
+ * a relative specifier, or when no alias matches.
  */
 export function aliasTargets(file: string, specifier: string): string[] | undefined {
   const bare = specifier.replace(/\?.*$/, "");
@@ -425,7 +426,9 @@ export function aliasTargets(file: string, specifier: string): string[] | undefi
   const options = compilerOptions(tsconfig);
   const paths = options.paths as Record<string, string[]> | undefined;
   const substitutions = paths === undefined ? undefined : pathsSubstitutions(paths, bare);
-  return substitutions?.map((s) => resolve(options.pathsBasePath as string, s));
+  const targets = substitutions?.map((s) => resolve(options.pathsBasePath as string, s));
+  const first = targets?.find(namesModule);
+  return first === undefined ? targets : [first];
 }
 
 /** A specifier's target: paths to try, or a package outside the repo's source. */
@@ -435,8 +438,8 @@ export type ModuleTarget = { kind: "path"; bases: string[] } | { kind: "package"
  * What a module specifier written in `file` names, read the way TypeScript
  * resolves it:
  * - a path: a relative specifier, or one the `paths` of the file's nearest
- *   tsconfig maps (`@/lib/x`); `bases` are the paths to try, in TypeScript's
- *   order, before any extension is added, relative to the repo root (absolute
+ *   tsconfig maps (`@/lib/x`, the first substitution that names a file);
+ *   `bases` holds that path, before any extension is added, relative to the repo root (absolute
  *   when `file` is);
  * - a package: an installed one (a workspace package included), a Node
  *   builtin, or a module the host provides (`astro:content`).

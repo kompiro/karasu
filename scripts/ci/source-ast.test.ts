@@ -156,7 +156,14 @@ describe("moduleTarget", () => {
     mkdirSync(join(dir, "node_modules", "zod"), { recursive: true });
     writeFileSync(
       join(dir, "tsconfig.json"),
-      JSON.stringify({ compilerOptions: { paths: { "*": ["./src/*"] } } }),
+      JSON.stringify({
+        compilerOptions: {
+          paths: {
+            "*": ["./src/*"],
+            "@table": ["./src/none.ts", "./src/data.json", "./src/local.ts"],
+          },
+        },
+      }),
     );
     writeFileSync(join(dir, "src", "local.ts"), "export const l = 1;\n");
     // `$&` in a specifier is text, not a replacement pattern.
@@ -167,6 +174,13 @@ describe("moduleTarget", () => {
       bases: [join(dir, "src", "local")],
     });
     expect(moduleTarget(main, "a$&b")).toEqual({ kind: "path", bases: [join(dir, "src", "a$&b")] });
+    // Only the first substitution that names a file is the target: a reader
+    // that saw the later ones could pick a file the import does not name.
+    writeFileSync(join(dir, "src", "data.json"), "[]");
+    expect(moduleTarget(main, "@table")).toEqual({
+      kind: "path",
+      bases: [join(dir, "src", "data.json")],
+    });
     // The catch-all names no file for `zod`, so the installed package is it.
     expect(moduleTarget(main, "zod")).toEqual({ kind: "package", name: "zod" });
     expect(moduleTarget(main, "node:fs")).toEqual({ kind: "package", name: "node:fs" });
