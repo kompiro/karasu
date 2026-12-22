@@ -222,6 +222,7 @@ flowchart TD
     ADR_3421["ADR-3421<br/>Copilot で推論する gh-aw の workflow を外し、個人の課金で動かせるまで..."]
     ADR_3504["ADR-3504<br/>Low の ADR の PR は draft を経ずに作り、ゲートはその create を 1..."]
     ADR_3514["ADR-3514<br/>gh pr ready のゲートは --repo をそのまま渡して同じ PR を読み、base..."]
+    ADR_3528["ADR-3528<br/>paired stub が同名の check を success で報告しても、実 run の..."]
     ADR_3542["ADR-3542<br/>High の PR で人間が読む範囲を、合意済みの Design Doc で絞り、仕様の文面が..."]
     ADR_3571["ADR-3571<br/>PRD は docs/prd に置かず prd ラベルの Issue にし、展開した Epic..."]
     ADR_3575["ADR-3575<br/>Dependabot トリアージ 2026-11-02：npm 8 件をすべて採用し、LSP ..."]
@@ -356,6 +357,7 @@ flowchart TD
     ADR_2259["ADR-2259<br/>repo-backed permalink の payload 上限 — degrade せず..."]
     ADR_2818["ADR-2818<br/>クロスナビゲーションのハイライトは、手渡す側が名指した 1 つの属性でノード id を突き合わせる"]
     ADR_3113["ADR-3113<br/>system の段のない path は、トップレベルのノードとして先に解決する"]
+    ADR_4138["ADR-4138<br/>ドリルダウンのアンカーは全言語の文字と数字を残し、2 つの id が共有するアンカーは最初のレ..."]
   end
   subgraph parser["parser"]
     ADR_7["ADR-7<br/>YAML スタイル構文移行の見送り"]
@@ -508,6 +510,8 @@ flowchart TD
     ADR_2442["ADR-2442<br/>owns の存在検査は kind を問わない（system は kind 拒否として報告し、i..."]
     ADR_2596["ADR-2596<br/>nodePathIndex はマージ後のモデルで再構築し、多重判定は宣言単位で行う"]
     ADR_2791["ADR-2791<br/>`KrsEdge.cyclic` をモデル構築時に導出し、`analyze()` を読むだけの..."]
+    ADR_3726["ADR-3726<br/>import 先で解決しうる参照の警告 4 種は import が残る file で判定せず、..."]
+    ADR_3809["ADR-3809<br/>再オープンした system のタグ・アノテーション・facets・link は、どれかを選ば..."]
     ADR_3847["ADR-3847<br/>import のマージは自分が作ったブロックにだけ書き込み、ほかのブロックはコピーしてから書き換える"]
     ADR_4048["ADR-4048<br/>import で届いたノードが既にある id と出会ったときの扱いを、import の形によら..."]
   end
@@ -1246,6 +1250,7 @@ flowchart TD
   class ADR_3486 superseded
   class ADR_3504 accepted
   class ADR_3514 accepted
+  class ADR_3528 accepted
   class ADR_3542 accepted
   class ADR_3571 accepted
   class ADR_3575 accepted
@@ -1262,6 +1267,7 @@ flowchart TD
   class ADR_3689 accepted
   class ADR_3702 accepted
   class ADR_3706 accepted
+  class ADR_3726 accepted
   class ADR_3751 accepted
   class ADR_3752 accepted
   class ADR_3767 accepted
@@ -1270,6 +1276,7 @@ flowchart TD
   class ADR_3790 accepted
   class ADR_3794 accepted
   class ADR_3799 accepted
+  class ADR_3809 accepted
   class ADR_3818 accepted
   class ADR_3847 accepted
   class ADR_3870 accepted
@@ -1291,6 +1298,7 @@ flowchart TD
   class ADR_4094 accepted
   class ADR_4102 accepted
   class ADR_4129 accepted
+  class ADR_4138 accepted
   class ADR_4160 accepted
   class ADR_4164 accepted
   class ADR_9001 accepted
