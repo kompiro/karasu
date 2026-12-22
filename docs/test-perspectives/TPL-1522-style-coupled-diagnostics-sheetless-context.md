@@ -40,7 +40,8 @@ stylesheet を入力に取る diagnostic は、この文脈差で挙動が **2 �
    **抑制なしで発火**し、app より診断が増える。最初の実例は言語 v1.x の
    `annotation-possible-typo`（セレクタ定義による抑制）で、言語 v2.0 で
    抑制条件の無い parser error になった（#2677）。今は `legend-ref-unresolved` がこの型で、
-   シートなしでは発火し、対象を選ぶ style rule があるシートでは消える
+   node import を持たない文書ではシートなしでも発火し、対象を選ぶ style rule があるシートでは消える
+   （node import を持つ文書では import 軸の側で判定しない。#3726）
 
 どちらの割れ方も設計上は許容しうるが、**どちらに割れるかを実装時に明示的に
 決め、コード（当該 surface のコメント）に記録する**こと。決めずに出荷すると、
