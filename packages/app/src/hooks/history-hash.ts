@@ -1,4 +1,4 @@
-import { anchorId } from "@karasu-tools/core";
+import { anchorId, anchorIdIndex } from "@karasu-tools/core";
 import type { ShareTarget } from "@karasu-tools/core";
 import type { ActiveView } from "../state/app-reducer.js";
 
@@ -89,7 +89,10 @@ export function buildHash(
       throw new Error(`unhandled activeView: ${String(_exhaustive)}`);
     }
   }
-  const withHighlight = highlightNodeId ? `${base}:${highlightNodeId}` : base;
+  // `parseHash` decodes a highlight and ends it at `?`, so an id that holds either
+  // character is written escaped.
+  const highlight = highlightNodeId?.replace(/[%?]/g, encodeURIComponent);
+  const withHighlight = highlight ? `${base}:${highlight}` : base;
   return filePath ? `${withHighlight}?file=${encodeURIComponent(filePath)}` : withHighlight;
 }
 
@@ -107,6 +110,57 @@ export function shareTargetToHash(target: ShareTarget): string {
     entityView: target.entityView ?? false,
     highlight: target.highlight ?? null,
   });
+}
+
+/**
+ * Undo the percent-encoding of a fragment. A browser returns a non-ASCII
+ * character of `location.hash` encoded (`編集` as `%E7%B7%A8%E9%9B%86`), and a
+ * copied link carries that form too. A `%` that starts no valid sequence stays
+ * as it is: the value comes from a URL anyone can write, so it must not throw.
+ */
+function decodeFragment(fragment: string): string {
+  return fragment.replace(/(?:%[0-9a-fA-F]{2})+/g, (escaped) => {
+    try {
+      return decodeURIComponent(escaped);
+    } catch {
+      return escaped;
+    }
+  });
+}
+
+/**
+ * The path index the history hook looks a hash's node up in (#4138). A hash
+ * names a node by its anchor form (`受注_発注` for `受注・発注`), so each id of
+ * `index` is kept under that form as well as under its own. An anchor that two
+ * ids of the model share (`ids`, usecases included) opens the top level (`[]`):
+ * it cannot say which of them it was made for, and the other must not open.
+ */
+export function anchorPathIndex(
+  index: ReadonlyMap<string, string[]>,
+  ids: readonly string[],
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const [anchor, id] of anchorIdIndex([...ids, ...index.keys()])) {
+    const path = id === null ? [] : index.get(id);
+    if (path === undefined) continue;
+    out.set(anchor, path);
+    if (id !== null) out.set(id, path);
+  }
+  return out;
+}
+
+/**
+ * Whether two hashes name the same place, whichever of them the browser encoded.
+ * Compares what {@link parseHash} reads, so an encoded `:` (`#krs-system-A%3AB`,
+ * node `A:B`) stays apart from a literal one (`#krs-system-A:B`, node `A` with
+ * highlight `B`), and `+` and `%2B` in `?file=` name different files. A hash
+ * that is not a karasu anchor is compared as written.
+ */
+export function isSameHash(a: string, b: string): boolean {
+  const left = parseHash(a);
+  const right = parseHash(b);
+  if (!left || !right) return a === b;
+  return (Object.keys(left) as (keyof typeof left)[]).every((key) => left[key] === right[key]);
 }
 
 /**
@@ -141,9 +195,11 @@ export function parseHash(hash: string): {
   let highlightNodeId: string | null = null;
   let base = core;
   if (colonIdx !== -1) {
-    highlightNodeId = core.slice(colonIdx + 1) || null;
+    highlightNodeId = decodeFragment(core.slice(colonIdx + 1)) || null;
     base = core.slice(0, colonIdx);
   }
+  // Decoded after the split, so an encoded `:` or `?` is not read as a separator.
+  base = decodeFragment(base);
 
   // Exhaustive dispatch table — `satisfies Record<ActiveView, ...>` on
   // PARSE_DISPATCHERS makes adding a new ActiveView a compile error here as

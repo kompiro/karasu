@@ -21,6 +21,7 @@ flowchart TD
     ADR_3418["ADR-3418<br/>`karasu serve` を loopback で listen し、ローカルでない `H..."]
     ADR_3426["ADR-3426<br/>`/render?src=` の SSRF 対策を、解決後のアドレスとリダイレクトの各ホップで行う"]
     ADR_3654["ADR-3654<br/>診断に重大度によらない KRS の ID を振り、人には行の接頭辞で、機械には check -..."]
+    ADR_3790["ADR-3790<br/>translate が入力から作る id は 1 つの関数で canonicalize し、利..."]
     ADR_9013["ADR-9013<br/>CLI `karasu serve` モード — ローカル `.krs` のリアルタイムプレビュー"]
   end
   ADR_2585["ADR-2585<br/>[core-concepts] ストアスコープの ER ビュー — FK は記録し、entity 関連は投影し、確認済みかどう..."]
@@ -33,6 +34,7 @@ flowchart TD
   ADR_643 --> ADR_355
   ADR_644 --> ADR_355
   ADR_3418 --> ADR_3426
+  ADR_3790 --> ADR_355
   ADR_9013 --> ADR_9006
   ADR_2585 --> ADR_644
 
@@ -57,6 +59,7 @@ flowchart TD
   class ADR_3418 accepted
   class ADR_3426 accepted
   class ADR_3654 accepted
+  class ADR_3790 accepted
   class ADR_9013 accepted
   class ADR_2585 ghost
   class ADR_9006 ghost

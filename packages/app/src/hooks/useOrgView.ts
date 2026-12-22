@@ -13,6 +13,7 @@ import {
   type OrganizationBlock,
   type ResolvedStyles,
   type TeamDependencyReport,
+  type ModelAnchorIds,
 } from "@karasu-tools/core";
 import { useMemo } from "react";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
@@ -30,6 +31,8 @@ interface OrgViewState {
   orgDiagnostics: Diagnostic[];
   orgWarnings: Warning[];
   nodePathIndex: Map<string, string[]>;
+  /** Every id of the model an anchor can name, from the same compile (#4138). */
+  anchorIds: ModelAnchorIds;
   organizations: OrganizationBlock[];
   styles: ResolvedStyles | undefined;
   /**
@@ -123,7 +126,13 @@ export function useOrgView(
       // Org's fingerprint intentionally omits nodeMetadata (it carries none).
       // The entry is part of it: two files can draw the same org view, and the
       // path index of the one now open must still replace the other's (#3598).
-      fingerprint: `${entryPath}\n${computeViewResultFingerprint({ svg, warnings: orgBase.warnings, diagnostics })}`,
+      // So are the path index and the ids, which an edit outside the org view
+      // (a new service or usecase) changes without changing its SVG (#4138).
+      fingerprint: [
+        entryPath,
+        computeViewResultFingerprint({ svg, warnings: orgBase.warnings, diagnostics }),
+        JSON.stringify([[...orgBase.nodePathIndex], orgBase.anchorIds]),
+      ].join("\n"),
       // On error keep the prior org metadata (only swap in the stale SVG +
       // fresh diagnostics), matching the prior per-hook behavior.
       errorState: (svgToShow, prev) => ({
@@ -131,6 +140,7 @@ export function useOrgView(
         orgDiagnostics: diagnostics,
         orgWarnings: prev.orgWarnings,
         nodePathIndex: prev.nodePathIndex,
+        anchorIds: prev.anchorIds,
         organizations: prev.organizations,
         styles: prev.styles,
         teamDependencies: prev.teamDependencies,
@@ -142,6 +152,7 @@ export function useOrgView(
         orgDiagnostics: diagnostics,
         orgWarnings: orgBase.warnings,
         nodePathIndex: orgBase.nodePathIndex,
+        anchorIds: orgBase.anchorIds,
         organizations: orgBase.organizations,
         styles: orgBase.styles,
         teamDependencies: orgBase.teamDependencies,
@@ -163,6 +174,7 @@ export function useOrgView(
       orgDiagnostics: [],
       orgWarnings: [],
       nodePathIndex: new Map(),
+      anchorIds: { system: [], org: [] },
       organizations: [],
       styles: undefined,
       teamDependencies: EMPTY_TEAM_DEPENDENCIES,

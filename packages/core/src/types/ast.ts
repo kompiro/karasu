@@ -5,6 +5,7 @@ import type { ClientResource, ClientCapability } from "./client.js";
 import type { ResourceOperation } from "../spec/operations.js";
 import type { DIAGNOSTIC_SEVERITY } from "./diagnostic-severity.js";
 import type { ImportDiagnosticParams } from "./import-diagnostic-params.js";
+import type { RenderDiagnosticParams } from "./render-diagnostic-params.js";
 
 export type LogicalNodeKind =
   | "system"
@@ -831,7 +832,7 @@ export type { DiagnosticSeverity } from "./diagnostic-severity.js";
  *
  * See ADR-34.
  */
-export interface DiagnosticParamsByCode extends ImportDiagnosticParams {
+export interface DiagnosticParamsByCode extends ImportDiagnosticParams, RenderDiagnosticParams {
   // ── Token / parse structure ─────────────────────────────────────────────
   "token-type-mismatch": { expected: string; got: string; value: string };
   "unexpected-token-root": { tokenType: string; value: string };
@@ -970,19 +971,6 @@ export interface DiagnosticParamsByCode extends ImportDiagnosticParams {
    * `url()` argument as written, so a typo is visible in the message.
    */
   "style-unknown-icon": { property: string; name: string };
-
-  // ── Renderer: what a view resolved ──────────────────────────────────────
-  // Stated by the laid-out view, not by the parser, and so carries no `loc`:
-  // whether a membership can be drawn depends on where the cards landed, which
-  // only exists after layout. Emitted per render, and only under
-  // `groupBy: "boundary"` — the other axes draw no boundary frames.
-  //
-  // Distinct from `duplicate-boundary-assignment` on purpose (TPL-1386): that
-  // one states a fact about the *model* ("this node is in two boundaries"),
-  // this one states a fact about *this drawing* ("that frame could not reach
-  // it, so it is on the card as a tab"). Folding them together would make the
-  // model diagnostic change with the viewport.
-  "boundary-membership-not-drawn": { nodeId: string; boundaryId: string };
 
   // ── App-level synthetic diagnostics ─────────────────────────────────────
   // Constructed by the app when compile() throws, to surface a generic

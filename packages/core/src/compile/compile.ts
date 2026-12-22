@@ -42,6 +42,7 @@ import {
 import type { DisplayMode } from "../renderer/layout.js";
 import { type DiagramTheme } from "../renderer/palette.js";
 import { renderOrgView as _renderOrgView } from "../renderer/org-renderer.js";
+import { modelAnchorIds } from "../renderer/anchor-ids.js";
 import { collectLegendUsage } from "../legend/usage.js";
 import { resolveFacetOverlay, knownFacetIds } from "../renderer/facet-overlay.js";
 import { buildFacetOverview } from "../renderer/facet-overview.js";
@@ -51,10 +52,7 @@ import { viewSpelledEdges, type ViewPath, type ViewSlice } from "../view/view-sl
 import { withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
-import {
-  extractTeamDependencies,
-  type TeamDependencyReport,
-} from "../view/team-dependency-extract.js";
+import { withLazyTeamDependencies } from "./lazy-team-dependencies.js";
 import { ImportResolver } from "../fs/import-resolver.js";
 import { getBuiltinStyleSheet, type AnnotationBadgeLabels } from "../builtins/default-style.js";
 import { withDisplayModeSheet } from "../builtins/display-mode-sheets.js";
@@ -152,6 +150,7 @@ function _compileFromPreparedInput(
         diagnostics,
         warnings,
         nodePathIndex: krsFile.nodePathIndex,
+        anchorIds: modelAnchorIds(krsFile),
         organizations: krsFile.organizations,
         ownerIndex: krsFile.ownerIndex,
         styles,
@@ -333,30 +332,6 @@ function _compileCore(krsSource: string, opts: CompileOptions): CompileResult {
     { krsFile: parseResult.value, diagnostics, sheets, nodeFileIndex: new Map<string, string>() },
     opts,
   );
-}
-
-/**
- * Attach `teamDependencies` to `result` as an accessor that derives on first
- * read and caches after.
- *
- * Defined **on the result object**, never spread onto it: object spread reads
- * every own enumerable property, so `{ ...carrier }` invokes the getter and
- * copies a plain value — the derivation would run on every org compile and the
- * laziness would be silently undone. `enumerable` and `configurable` keep the
- * shape a plain reader expects; a later spread or `JSON.stringify` of the
- * result does materialize it, which is the honest behaviour for a field the
- * type says is always there.
- */
-function withLazyTeamDependencies<T extends object>(
-  result: T,
-  krsFile: KrsFile,
-): T & { teamDependencies: TeamDependencyReport } {
-  let cached: TeamDependencyReport | undefined;
-  return Object.defineProperty(result, "teamDependencies", {
-    get: () => (cached ??= extractTeamDependencies(krsFile)),
-    enumerable: true,
-    configurable: true,
-  }) as T & { teamDependencies: TeamDependencyReport };
 }
 
 async function _compileProjectCore(

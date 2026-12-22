@@ -132,12 +132,6 @@ export interface DrillDownCallbacks<S> {
   hasContent(slice: S): boolean;
   getChildren(slice: S, path: string[]): DrillChild[];
   render(slice: S, childLevelLinks?: Map<string, string>): string;
-  /**
-   * Whether the node at `path` is the one its bare-id anchor names. Two nodes
-   * can share an id, and `#krs-<view>-<id>` has room for one level (#2933).
-   * Absent: every node owns its anchor (ids are unique in that view).
-   */
-  ownsAnchor?(path: string[]): boolean;
   /** Key of `childLevelLinks` for a child's card. Absent: the bare id. */
   linkKey?(child: DrillChild): string;
 }
