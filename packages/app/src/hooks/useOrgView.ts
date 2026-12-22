@@ -13,6 +13,7 @@ import {
   type OrganizationBlock,
   type ResolvedStyles,
   type TeamDependencyReport,
+  type ModelAnchorIds,
 } from "@karasu-tools/core";
 import { useMemo } from "react";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
@@ -32,6 +33,8 @@ interface OrgViewState {
   nodePathIndex: Map<string, string[]>;
   /** `OrgCompileResult.systemAnchorPaths`: where a usecase-level hash restores to (#4189). */
   systemAnchorPaths: Map<string, string[]>;
+  /** Every id of the model an anchor can name, from the same compile (#4138). */
+  anchorIds: ModelAnchorIds;
   organizations: OrganizationBlock[];
   styles: ResolvedStyles | undefined;
   /**
@@ -126,13 +129,17 @@ export function useOrgView(
       // Org's fingerprint intentionally omits nodeMetadata (it carries none).
       // The entry is part of it: two files can draw the same org view, and the
       // path index of the one now open must still replace the other's (#3598).
-      // So are the path indexes: adding a domain or a usecase leaves the org
-      // view as it was, and the history hook must still drill to it (#4189).
+      // So are the path indexes and the ids, which an edit outside the org view
+      // (a new domain, service or usecase) changes without changing its SVG
+      // (#4138, #4189): the history hook must still drill to it.
       fingerprint: [
         entryPath,
-        JSON.stringify([...orgBase.nodePathIndex]),
-        JSON.stringify([...orgBase.systemAnchorPaths]),
         computeViewResultFingerprint({ svg, warnings: orgBase.warnings, diagnostics }),
+        JSON.stringify([
+          [...orgBase.nodePathIndex],
+          [...orgBase.systemAnchorPaths],
+          orgBase.anchorIds,
+        ]),
       ].join("\n"),
       // On error keep the prior org metadata (only swap in the stale SVG +
       // fresh diagnostics), matching the prior per-hook behavior.
@@ -142,6 +149,7 @@ export function useOrgView(
         orgWarnings: prev.orgWarnings,
         nodePathIndex: prev.nodePathIndex,
         systemAnchorPaths: prev.systemAnchorPaths,
+        anchorIds: prev.anchorIds,
         organizations: prev.organizations,
         styles: prev.styles,
         teamDependencies: prev.teamDependencies,
@@ -154,6 +162,7 @@ export function useOrgView(
         orgWarnings: orgBase.warnings,
         nodePathIndex: orgBase.nodePathIndex,
         systemAnchorPaths: orgBase.systemAnchorPaths,
+        anchorIds: orgBase.anchorIds,
         organizations: orgBase.organizations,
         styles: orgBase.styles,
         teamDependencies: () => orgBase.teamDependencies,
@@ -176,6 +185,7 @@ export function useOrgView(
       orgWarnings: [],
       nodePathIndex: new Map(),
       systemAnchorPaths: new Map(),
+      anchorIds: { system: [], org: [] },
       organizations: [],
       styles: undefined,
       teamDependencies: () => EMPTY_TEAM_DEPENDENCIES,

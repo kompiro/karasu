@@ -42,6 +42,7 @@ import {
 import type { DisplayMode } from "../renderer/layout.js";
 import { type DiagramTheme } from "../renderer/palette.js";
 import { renderOrgView as _renderOrgView } from "../renderer/org-renderer.js";
+import { modelAnchors } from "../renderer/system-anchor-paths.js";
 import { collectLegendUsage } from "../legend/usage.js";
 import { resolveFacetOverlay, knownFacetIds } from "../renderer/facet-overlay.js";
 import { buildFacetOverview } from "../renderer/facet-overview.js";
@@ -52,7 +53,6 @@ import { withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { withLazyTeamDependencies } from "./lazy-team-dependencies.js";
-import { buildSystemAnchorPaths } from "../renderer/system-anchor-paths.js";
 import { ImportResolver } from "../fs/import-resolver.js";
 import { getBuiltinStyleSheet, type AnnotationBadgeLabels } from "../builtins/default-style.js";
 import { withDisplayModeSheet } from "../builtins/display-mode-sheets.js";
@@ -150,7 +150,7 @@ function _compileFromPreparedInput(
         diagnostics,
         warnings,
         nodePathIndex: krsFile.nodePathIndex,
-        systemAnchorPaths: buildSystemAnchorPaths(krsFile),
+        ...modelAnchors(krsFile),
         organizations: krsFile.organizations,
         ownerIndex: krsFile.ownerIndex,
         styles,

@@ -22,6 +22,7 @@ import { useSystemView } from "./useSystemView.js";
 import { useDeployView } from "./useDeployView.js";
 import { useOrgView } from "./useOrgView.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
+import { anchorPathIndex } from "./history-hash.js";
 import {
   useAutoSwitchView,
   shouldAutoSwitchToDeploy,
@@ -292,6 +293,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     orgWarnings,
     nodePathIndex,
     systemAnchorPaths,
+    anchorIds,
     organizations,
     compiledEntryPath,
     settledEntryPath,
@@ -334,22 +336,25 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     return { teamPathIndex: teamPaths, orgPathIndex: orgPaths };
   }, [organizations]);
 
-  // A hash names a system level by its leaf id. `nodePathIndex` leaves out
-  // usecases, so a usecase level restores through the path the static bundle
-  // opens its anchor at (#4189); an id the index covers keeps its winner.
-  const historyPathIndex = useMemo(() => {
-    if (systemAnchorPaths.size === 0) return nodePathIndex;
-    const merged = new Map(systemAnchorPaths);
-    for (const [id, path] of nodePathIndex) merged.set(id, path);
-    return merged;
-  }, [nodePathIndex, systemAnchorPaths]);
+  // A hash names a node by its anchor form (#4138), which these also answer to.
+  // `nodePathIndex` leaves out usecases, so a usecase level restores through
+  // the path the static bundle opens its anchor at (#4189); an id the index
+  // covers keeps its winner.
+  const historyIndexes = useMemo(() => {
+    const systemPaths = new Map(systemAnchorPaths);
+    for (const [id, path] of nodePathIndex) systemPaths.set(id, path);
+    return {
+      system: anchorPathIndex(systemPaths, anchorIds.system),
+      org: anchorPathIndex(orgPathIndex, anchorIds.org),
+    };
+  }, [nodePathIndex, systemAnchorPaths, orgPathIndex, anchorIds]);
 
   const { navigateActiveView, navigateViewPath } = useHistoryNavigation({
     activeView,
     viewPath,
     currentFilePath,
-    nodePathIndex: historyPathIndex,
-    orgPathIndex,
+    nodePathIndex: historyIndexes.system,
+    orgPathIndex: historyIndexes.org,
     dispatch,
     isOrgTreeView: isOrgTreeViewOpen,
     setIsOrgTreeView: setIsOrgTreeViewOpen,

@@ -11,7 +11,8 @@ import { anchorId } from "./svg-renderer.js";
 import { withUnassignedSystem } from "../view/unassigned-system.js";
 import type { KrsNode } from "../types/ast.js";
 import { resetRegistryToBuiltins } from "./shapes.js";
-import { buildSystemAnchorPaths, systemAnchorOwner } from "./system-anchor-paths.js";
+import { buildSystemAnchorPaths } from "./system-anchor-paths.js";
+import { systemAnchorOwners } from "./anchor-owner.js";
 
 // #4189: a hash names a system level by its leaf id, and `nodePathIndex` covers
 // only service / domain / client (and top-level infra). A usecase level reloaded
@@ -87,9 +88,9 @@ system Shop {
     const paths = buildSystemAnchorPaths(file);
     expect(paths.get("Same")).toEqual(["Shop", "A", "DA", "Same"]);
 
-    const owns = systemAnchorOwner(file.nodePathIndex, paths);
-    expect(owns(["Shop", "A", "DA", "Same"])).toBe(true);
-    expect(owns(["Shop", "B", "DB2", "Same"])).toBe(false);
+    const { system } = systemAnchorOwners(file.nodePathIndex, [], paths);
+    expect(system.namesNode(["Shop", "A", "DA", "Same"])).toBe(true);
+    expect(system.namesNode(["Shop", "B", "DB2", "Same"])).toBe(false);
     // One level for the anchor in the bundle.
     const ids = levelIds(buildDrillDownSvg(file).svg);
     expect(ids.filter((id) => id === anchorId("system", "Same"))).toHaveLength(1);

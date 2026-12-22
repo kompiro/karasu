@@ -12,6 +12,7 @@ import type {
   ClientCapability as ClientCapabilityImpl,
 } from "../types/ast.js";
 import type { ResolvedStyles } from "../types/style.js";
+import type { ModelAnchorIds } from "../renderer/anchor-ids.js";
 import type { Warning } from "../types/warnings.js";
 import type { DraftState } from "../annotations/draft-confidence.js";
 import type { MigrationIntent } from "../annotations/migration-intent.js";
@@ -259,6 +260,12 @@ export interface OrgCompileResult {
    * for it. The app restores such a hash through this map.
    */
   systemAnchorPaths: Map<string, string[]>;
+  /**
+   * Every id of the model an anchor can name (`modelAnchorIds`). A hash names a
+   * node by its anchor form, which an index keyed by id cannot look up (#4138):
+   * `anchorIdIndex` finds the id among these first.
+   */
+  anchorIds: ModelAnchorIds;
   organizations: OrganizationBlock[];
   /** Maps each owned service/domain id to its resolved primary owner team id. */
   ownerIndex: Map<string, string>;

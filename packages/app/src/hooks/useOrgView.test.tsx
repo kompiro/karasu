@@ -158,6 +158,34 @@ describe("useOrgView", () => {
 
 // #3598: a deep link's restoration waits for the path index of the entry now
 // open, and goes ahead without it once that entry's compile has failed.
+// #4138: the path index and the ids an anchor can name come off the org
+// compile, and an edit outside the org view changes them without changing
+// its SVG. They must still be published.
+describe("useOrgView path index and anchor ids", () => {
+  it("publishes a new service or usecase that leaves the org SVG as it was", async () => {
+    const fs = await makeFs(`${ORG_SOURCE_A}\nsystem S { service order_svc {} }`);
+    const { result } = renderHook(() => useOrgView(ENTRY_PATH, fs, []));
+    await waitFor(() => expect(result.current.anchorIds.system).toContain("order_svc"), {
+      timeout: 1000,
+    });
+    const svg = result.current.orgSvg;
+
+    await act(async () => {
+      await fs.writeFile(
+        ENTRY_PATH,
+        `${ORG_SOURCE_A}\nsystem S { service order_svc {} service Shop { domain D { usecase "order/svc" {} } } }`,
+      );
+      result.current.recompile();
+    });
+
+    await waitFor(() => expect(result.current.anchorIds.system).toContain("order/svc"), {
+      timeout: 1000,
+    });
+    expect(result.current.nodePathIndex.get("Shop")).toEqual(["S", "Shop"]);
+    expect(result.current.orgSvg).toBe(svg);
+  });
+});
+
 describe("useOrgView entry tracking (#3598)", () => {
   const OTHER = "/test/other.krs";
 

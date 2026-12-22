@@ -6,11 +6,13 @@ import {
 } from "../view/view-extract.js";
 import type { ViewSlice } from "../view/view-slice.js";
 import { withUnassignedSystem, withoutUnassignedSegment } from "../view/unassigned-system.js";
-import { nodePathRefId } from "../parser/node-path.js";
+import type { Diagnostic } from "../types/ast.js";
 import { systemDrillChildren } from "./all-layers-svg.js";
+import { modelAnchorIds, type ModelAnchorIds } from "./anchor-ids.js";
+import { systemAnchorOwners, type SystemAnchorOwners } from "./anchor-owner.js";
 
 /** Whether a system-view level draws anything: the bundle emits no level for an empty one. */
-export function systemSliceHasContent(slice: ViewSlice): boolean {
+function systemSliceHasContent(slice: ViewSlice): boolean {
   return slice.childNodes.length > 0 || slice.systems.length > 0;
 }
 
@@ -67,21 +69,23 @@ export function buildSystemAnchorPaths(
 }
 
 /**
- * Decides which node a system-view anchor names, by what the SPA resolves
- * `#krs-system-<id>` / `#krs-entity-<id>` through: `nodePathIndex` first
- * (TPL-1583), then {@link buildSystemAnchorPaths} for an id the index does not
- * cover. The static bundle and the app so land on the same node (TPL-1827,
- * #2933, #4189). A path neither names is owned by its own node.
+ * The anchor owners of a static bundle's system and entity levels. They read
+ * {@link buildSystemAnchorPaths}, the map the SPA restores a hash through, so
+ * the bundle and the app open the same level for an anchor (TPL-1827, #4189).
  */
-export function systemAnchorOwner(
-  nodePathIndex: ReadonlyMap<string, readonly string[]>,
-  anchorPaths: ReadonlyMap<string, readonly string[]>,
-): (path: readonly string[]) => boolean {
-  return (path) => {
-    const id = path[path.length - 1];
-    const owner = nodePathIndex.get(id) ?? anchorPaths.get(id);
-    return (
-      owner === undefined || nodePathRefId(owner) === nodePathRefId(withoutUnassignedSegment(path))
-    );
-  };
+export function bundleAnchorOwners(
+  krsFile: KrsFile,
+  extract: ViewExtractor,
+  diagnostics: Diagnostic[],
+): SystemAnchorOwners {
+  const anchorPaths = buildSystemAnchorPaths(krsFile, extract);
+  return systemAnchorOwners(krsFile.nodePathIndex, diagnostics, anchorPaths);
+}
+
+/** What an anchor in a hash can name, for the app to restore it: the org compile carries these. */
+export function modelAnchors(krsFile: KrsFile): {
+  anchorIds: ModelAnchorIds;
+  systemAnchorPaths: Map<string, string[]>;
+} {
+  return { anchorIds: modelAnchorIds(krsFile), systemAnchorPaths: buildSystemAnchorPaths(krsFile) };
 }
