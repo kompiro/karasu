@@ -88,9 +88,10 @@ const UNSPACED_SCRIPTS = String.raw`\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf90
  * An identifier or word running straight into Japanese (`localStorageに保存する`).
  *
  * The value holds CJK text and is otherwise ASCII letters only: a digit
- * (fullwidth included), a symbol or an accented letter keeps it a value, and so
- * does having no CJK text at all. What it gives up is an unquoted letters-only
- * secret with Japanese directly after it.
+ * (fullwidth included), an ASCII symbol or an accented letter keeps it a
+ * value, and so does having no CJK text at all. Fullwidth symbols count as CJK
+ * text, since `（` and `、` belong to the prose. What it gives up is an unquoted
+ * letters-only secret with Japanese directly after it.
  */
 const CJK_NOT_DIGIT = String.raw`(?![\uff10-\uff19])[${UNSPACED_SCRIPTS}]`;
 const LETTERS_INTO_CJK = new RegExp(`^[A-Za-z]+${CJK_NOT_DIGIT}(?:[A-Za-z]|${CJK_NOT_DIGIT})*$`);

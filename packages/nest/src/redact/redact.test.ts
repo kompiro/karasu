@@ -291,6 +291,10 @@ describe("Japanese text around an assignment (#3879)", () => {
     ["a fullwidth digit", "password=", ["hunterhunter", "９です"]],
     ["a digit after the Japanese", "token=", ["hunterhunter", "本番7"]],
     ["a symbol", "password=", ["correct-horse", "-batteryです"]],
+    ["an underscore before the Japanese", "password=", ["hunter_hunter", "です"]],
+    ["a fullwidth digit after the Japanese", "password=", ["hunterhunter", "です９"]],
+    ["a symbol after the Japanese", "password=", ["hunterhunter", "です!"]],
+    ["an underscore after the Japanese", "password=", ["hunterhunter", "です_x"]],
     ["an accented letter", "password=", ["Sécurité", "secretです"]],
     ["letters only, with no Japanese", "password=", ["correcthorse", "battery"]],
   ])("catches a value holding %s, which the prose test must not pass", (_name, key, parts) => {
@@ -310,6 +314,21 @@ describe("Japanese text around an assignment (#3879)", () => {
   ])("leaves %s running into Japanese untouched", (_name, source) => {
     expect(redact(source)).toEqual({ text: source, findings: [] });
   });
+
+  it("needs eight characters before the Japanese, and no more", () => {
+    const eight = "a1B2c3D4";
+    expect(redact(`token=${eight}です`).text).toBe(`token=${bare}`);
+    expect(redact(`token=${eight.slice(1)}です`).findings).toEqual([]);
+  });
+
+  it.each([",", ";", "#", "}", ")", "'"])(
+    "ends a value that ran through Japanese at `%s`, and catches the next one",
+    (stop) => {
+      expect(redact(`token=${value}です${stop}API_KEY=${value}`).text).toBe(
+        `token=${bare}${stop}API_KEY=${bare}`,
+      );
+    },
+  );
 
   it("does not catch a letters-only secret with Japanese right after it, unless quoted", () => {
     // The cost of the prose test, written down (kompiro accepted it on #4229).
