@@ -12,6 +12,7 @@ discovered_from:
   - issue: "#1522"
   - issue: "#2082"
   - issue: "#2410"
+  - issue: "#3726"
   - root_cause_file: "packages/lsp/src/single-document-context.ts:annotation-possible-typo"
 related_to:
   - TPL-1386
@@ -34,11 +35,13 @@ scope:
 stylesheet を入力に取る diagnostic は、この文脈差で挙動が **2 方向**に割れる:
 
 1. **style 依存型** — stylesheet がなければ発火しようがない
-   （`style-conflict`, `legend-ref-unresolved`）。LSP では単に出ない
+   （`style-conflict`）。LSP では単に出ない
 2. **style 抑制型** — stylesheet は「出さない」判断にだけ使われる。LSP では
-   **抑制なしで発火**し、app より診断が増える。実例は言語 v1.x の
-   `annotation-possible-typo`（セレクタ定義による抑制）だったが、言語 v2.0 で
-   抑制条件の無い parser error になり（#2677）、現在この型の診断は無い
+   **抑制なしで発火**し、app より診断が増える。最初の実例は言語 v1.x の
+   `annotation-possible-typo`（セレクタ定義による抑制）で、言語 v2.0 で
+   抑制条件の無い parser error になった（#2677）。今は `legend-ref-unresolved` がこの型で、
+   node import を持たない文書ではシートなしでも発火し、対象を選ぶ style rule があるシートでは消える
+   （node import を持つ文書では import 軸の側で判定しない。#3726）
 
 どちらの割れ方も設計上は許容しうるが、**どちらに割れるかを実装時に明示的に
 決め、コード（当該 surface のコメント）に記録する**こと。決めずに出荷すると、
@@ -68,6 +71,8 @@ surface 間の診断差分が「意図された制約」なのか「バグ」な
 | `owns-target-ambiguous` | 判定しない | 検査側（`validateOwnsReferences`, #2548 — 存在と同じ宣言ノード空間で判定するため同じガードに乗る） |
 | `contains-target-ambiguous` | 判定しない | 検査側（`validateContainsReferences`, #2548） |
 | `realizes-target-ambiguous` | 判定しない | 検査側（`validateRealizesReferences`, #2549） |
+| `unresolved-realizes` / `unassigned-resource` / `delivers-target-not-client` / `legend-ref-unresolved` | 判定しない（import を持たない文書では出す） | 検査側（`targetsMayBeImported` による早期 return, #3726） |
+| `facet-not-declared` / `unresolved-handles` | 出す（import 先の対象でも偽陽性を許容） | —（ADR-2173。打ち間違いを書いたその場で示すことを優先し、#3726 もこの決定を保った） |
 | `duplicate-owner-assignment` | 判定しない（merged rebuild が正） | 検査側ではなく resolver — ownerIndex が path キー化で merged rebuild になり（#2548）、per-file の verdict は `MERGED_SPACE_REFERENCE_CODES` で strip される |
 
 `invalid-owns` の行だけ「置き場所」の性質が違う。import ガードを足したのではなく、
@@ -103,7 +108,7 @@ stylesheet を入力に取る diagnostic を追加・変更するとき:
 - **型で強制する asymmetry の台帳**: `packages/lsp/src/single-document-context.ts` の
   `SINGLE_DOCUMENT_CONTEXT` が、kind ごとにシート不在文脈での振る舞い（style 依存型 /
   style 抑制型 / シート非依存 / analyze() が出さない）、import 未解決での振る舞い（文書内だけ /
-  過少報告 / import 先の対象で誤発火）、単一ドキュメント文脈で落とすかを、理由とともに持つ
+  過少報告 / import 先の対象で誤発火 / import がある間は判定しない）、単一ドキュメント文脈で落とすかを、理由とともに持つ
   単一の記録点になっている。`computeDiagnostics` の抑制はこの台帳から
   導く。#1522 の時点では analyze() 呼び出し直上のコメントがこの役を持っていた
 - **register による緩和**: 抑制なしで発火する側に割れる hint は info register
@@ -118,6 +123,11 @@ stylesheet を入力に取る diagnostic を追加・変更するとき:
   style 依存型の `style-*` 診断が `analyze(file, [])`（シートなし）で出ないことを単体テストで固定する
 - `packages/lsp/src/single-document-context.test.ts` — 台帳の `dependent` / `not-analyzed` の kind が、
   同梱 example をシートなしで analyze() したときに出ないこと、`fires-on-imported-target` と記録した kind の
-  集合が fixture の集合と一致し、それぞれ import 先に対象がある単一ドキュメントで発火すること、
-  `legend-ref-unresolved`（style 抑制型）がシートなしで発火し対象を選ぶシートで消えることを確かめる。
-  import 先の対象で誤発火する kind の多くは今も LSP に出る（台帳に記録済み、挙動は変えていない）
+  集合が fixture の集合と一致し、それぞれ import 先に対象がある単一ドキュメントで発火すること
+  （`facet-not-declared` / `unresolved-handles` は ADR-2173 による意図した発火）、
+  `declines-with-imports` と記録した kind の集合も fixture の集合と一致し、それぞれ import を持つ文書では
+  出ず、同じ参照で import を外した文書では出ること（#3726）、
+  `legend-ref-unresolved`（style 抑制型）がシートなしで発火し対象を選ぶシートで消えることを確かめる
+- `packages/core/src/resolver/import-declined-warnings.test.ts` — `declines-with-imports` の kind が、
+  マージ後モデルでは import 先の対象を見つけて出ず、どのファイルにも無い対象には出ること（#3726）。
+  ADR-2173 が出し続ける `facet-not-declared` / `unresolved-handles` は、import を持つ単一の文書でも出ることを同じファイルで固定する
