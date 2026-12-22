@@ -171,9 +171,9 @@ export interface ViewSlice {
    */
   resourceInferredTagsMap: ReadonlyMap<string, string>;
   /**
-   * Maps `edgeKindKey` of an implicit service edge to the list of constituent domain edges
-   * that were aggregated into a single "N domain edges" implicit service edge.
-   * Only populated for pairs with 2 or more domain edges.
+   * Maps `edgeKindKey` of an implicit service edge to its constituent domain edges:
+   * the ones aggregated into an "N domain edges" edge, or the one a single
+   * passthrough re-anchors (#4179). The detail panel lists them from two rows on.
    */
   implicitEdgeDetails: Map<string, DomainEdgeDetail[]>;
   /**

@@ -737,6 +737,30 @@ describe("StyleParser ValueNode AST (Phase 3 / step 1)", () => {
     expect(node.loc.end.offset).toBeGreaterThan(node.loc.start.offset);
   });
 
+  // #3613: a string atom took its end from the decoded value, which has lost
+  // the quotes and escapes, so it stopped before the closing quote and inside
+  // its own declaration's range.
+  it.each([
+    ['"a b"', "without escapes"],
+    ['"say \\"hi\\""', "with escapes"],
+    ['"a\\nb"', "with a \\n escape"],
+  ])("ends a string atom %s (%s) at its closing quote", (literal) => {
+    const source = `service { label: ${literal}; }`;
+    const rule = StyleParser.parse(source).value.rules[0];
+    const node = rule.valueNodes!.label;
+    expect([node.loc.start.offset, node.loc.end.offset]).toEqual([
+      source.indexOf(literal),
+      source.indexOf(literal) + literal.length,
+    ]);
+    expect(node.loc.end.offset).toBeLessThanOrEqual(rule.declarationLocs.label.end.offset);
+  });
+
+  it("ends a url() atom at its closing parenthesis", () => {
+    const source = 'service { shape: url("db"); }';
+    const node = StyleParser.parse(source).value.rules[0].valueNodes!.shape;
+    expect(node.loc.end.offset).toBe(source.indexOf(")") + 1);
+  });
+
   it("keeps the canonical string properties intact alongside the ValueNode", () => {
     // Existing consumers (resolver / Tidy / svg-builder) read
     // `properties` — adding `valueNodes` must not change that side.

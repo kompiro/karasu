@@ -5,7 +5,12 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { GALLERY_PAGES, type GalleryRenderOptions, resolveEntry } from "./lib/examples-manifest.ts";
+import {
+  GALLERY_PAGES,
+  type GalleryPage,
+  type GalleryRenderOptions,
+  resolveEntry,
+} from "./lib/examples-manifest.ts";
 import { examplePageMarkdown, indexPageMarkdown } from "./lib/gallery-pages.ts";
 import { extractTitle, frontmatter } from "./lib/markdown.ts";
 import { renderDiagram, type RenderedDiagram } from "./lib/render-examples.ts";
@@ -67,7 +72,7 @@ async function generateGallery(): Promise<number> {
     cache.set(key, rendered);
     return rendered;
   };
-  const renderPage = async (page: (typeof GALLERY_PAGES)[number], locale: Locale) =>
+  const renderPage = async (page: GalleryPage, locale: Locale) =>
     Promise.all(page.diagrams.map((d) => render(resolveEntry(d.entry, locale), d.render)));
 
   for (const page of GALLERY_PAGES) {

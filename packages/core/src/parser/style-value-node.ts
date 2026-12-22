@@ -1,4 +1,4 @@
-import type { SourceRange, Token } from "../types/tokens.js";
+import { TokenType, type SourceRange, type Token } from "../types/tokens.js";
 import type { ValueNode } from "../types/style.js";
 import { inFile, tokenLoc } from "./style-source-range.js";
 
@@ -37,6 +37,23 @@ export function classifyIdentAtom(
     };
   }
   return { kind: "ident", value, loc: tokenLoc(token, file) };
+}
+
+/**
+ * A value identifier that starts with `-`, as in `font-family: -apple-system`
+ * (#3430): `dash` is a `-` token and `next` an identifier right after it, with
+ * no space. Returns the one identifier they spell, or `undefined`.
+ *
+ * The lexer reads a `-` that starts no number or arrow as its own token, so a
+ * selector (`[-x]`, `#-x`) keeps refusing it; only a value joins the two. A
+ * space (`- 20px`), a `--`, or a `-` before a color (`-#abc`) is still refused
+ * (#3140, TPL-2707).
+ */
+export function dashedIdentifier(dash: Token, next: Token): Token | undefined {
+  if (dash.type !== TokenType.Unknown || dash.value !== "-") return undefined;
+  if (next.type !== TokenType.Identifier || next.value.startsWith("#")) return undefined;
+  if (next.loc.offset !== dash.loc.offset + 1) return undefined;
+  return { ...next, value: `-${next.value}`, loc: dash.loc };
 }
 
 /**

@@ -20,6 +20,9 @@ flowchart TD
     ADR_2442["ADR-2442<br/>owns の存在検査は kind を問わない（system は kind 拒否として報告し、i..."]
     ADR_2596["ADR-2596<br/>nodePathIndex はマージ後のモデルで再構築し、多重判定は宣言単位で行う"]
     ADR_2791["ADR-2791<br/>`KrsEdge.cyclic` をモデル構築時に導出し、`analyze()` を読むだけの..."]
+    ADR_3726["ADR-3726<br/>import 先で解決しうる参照の警告 4 種は import が残る file で判定せず、..."]
+    ADR_3809["ADR-3809<br/>再オープンした system のタグ・アノテーション・facets・link は、どれかを選ば..."]
+    ADR_3847["ADR-3847<br/>import のマージは自分が作ったブロックにだけ書き込み、ほかのブロックはコピーしてから書き換える"]
     ADR_4048["ADR-4048<br/>import で届いたノードが既にある id と出会ったときの扱いを、import の形によら..."]
   end
   ADR_351["ADR-351<br/>[renderer] resource shape 自動推論とインフラノード Icon Mode 対応"]
@@ -70,6 +73,9 @@ flowchart TD
   class ADR_2442 accepted
   class ADR_2596 accepted
   class ADR_2791 accepted
+  class ADR_3726 accepted
+  class ADR_3809 accepted
+  class ADR_3847 accepted
   class ADR_4048 accepted
   class ADR_351 ghost
   class ADR_496 ghost

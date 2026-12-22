@@ -21,6 +21,11 @@ discovered_from:
   - issue: "#3111"
   - issue: "#3481"
   - issue: "#3702"
+  - issue: "#4102"
+  - issue: "#4175"
+  - issue: "#4179"
+  - issue: "#4138"
+  - issue: "#4149"
   - root_cause_file: "packages/core/src/resolver/style-resolver.ts"
 related_to:
   - TPL-2167
@@ -48,6 +53,10 @@ scope:
 - 同じ `(from, to)` を持つ parallel edge（sync `A -> B` と async `A --> B`）の両方が、後勝ちで同じ stroke style（破線）で描画される（#1352）。
 - 同じ ID を持つ移行共存ノード（annotation 違い）が同じスタイルで描画される（nodeStyleKey が annotations を含むことで対処済み）。
 - diff メタデータ・レイアウトヒントなど、`id` 系キーで引く他のキャッシュでも同型の衝突が起こりうる。
+- 比較表示が edge を `(from, to)` だけで対にし、同じ 2 つの間の 2 本目の edge の追加・削除、ラベルや kind の変更がすべて「変更なし」になる（#4102）。状態は edge ごとのキー（`edgeDiffKey`: 端点・kind・書いたラベル）に書き、ペアのキーには畳んだ状態を置く。
+- 同じ取り違えが deploy ビューの比較に残る。コンテナの組ごとに 1 本だけ描く線をコンテナの組で対にし、ラベルの変更や、組の最初の edge の削除が「変更なし」になる（#4175）。描く線が kind を持たないとき、キーで引き直すと古い線と新しい線を区別できないので、状態は線そのものに載せる。
+- キーからラベルを外した派生 edge（domain edge から作るサービスの edge）は、外したラベルの代わりに、その裏の domain edge で変化を判定する。裏の一覧を 2 本以上のときだけ持つと、1 本の改名・差し替え・2 本目の追加が「変更なし」になる（#4179）。
+- org view が team を organization の無いパス（`["T"]`）で引き、2 つ目の organization の同じ id の team がどこからも開けない（#4149）。id が一意な範囲（1 つの organization の中）の外で引くなら、その範囲を名指す次元をパスに入れる。
 
 ## チェックリスト
 
@@ -201,8 +210,25 @@ path は segment の区切りを保つ injective な形に揃えること（call
 `edgeKey` が `#`（`edgeKindKey` が足す区切り）を含む端点も囲むこと。kind 無しのキーは `#sync` /
 `#async` で終わらなくなる。`ownsEdgeKey`（`#owns#` の区切り）が同じ規則をすでに使っていた。
 
+## 既知の consumer: deep link のアンカー（#4138）
+
+アンカー `krs-<view>-<id>` の `<id>` は `sanitizeId` を通り、ASCII の英数字以外がすべて `_` に
+なっていた。`編集` と `公開` がどちらも `#krs-system-__` になり、静的 SVG で片方のカードがもう一方の
+中身を開いた。文字を別の 1 文字に置き換える正規化は、置き換わる文字の側で違う id を同じ文字列にする。
+
+- 置き換える文字を減らす（全言語の文字と数字を残す）。公開済みの ASCII のアンカーは変えられないので、
+  記号だけが違う id（`a/b` と `a.b`）の衝突は残る
+- 残る衝突では、アンカーを持つノードを 1 つに決め（`anchor-owner.ts`）、もう一方のカードはリンク無しで
+  描く。決めるのは view ごと（`krs-system-` と `krs-entity-`）で、レベルを出すノードだけが持てる。
+  出さないノードが先に取ると、どこにも着かないアンカーになる
+- アプリは置き換わった形から元の id を、モデルのすべての id（`modelAnchorIds`）から探す（`anchorIdIndex`、`anchorPathIndex`）。
+  候補が 2 つなら開かない。id は view ごとに分ける（team は `krs-org-` だけ）。分けないと別のアンカーの id が衝突に数えられる。`nodePathIndex` だけで探すと候補の数を誤る。`nodePathIndex` は usecase を
+  持たないので、usecase と同じアンカーの domain を開いてしまう
+
 ## 関連テスト
 
+- `packages/core/src/renderer/anchor-non-ascii.test.ts` — "non-ASCII ids of one length (#4138)" / "every shipped example › emits each anchor once"
+- `packages/core/src/renderer/anchor-ids.test.ts` — "anchorIdIndex"
 - `packages/core/src/renderer/svg-renderer.test.ts` — "keeps the sync edge solid when a parallel async edge exists between the same pair"
 - `packages/core/src/renderer/scoped-boundary-render.test.ts` — "collapses a same-named boundary independently per scope"
 - `packages/core/src/parser/node-path.test.ts` — "nodePathRefId (#2714) › tells apart the paths a plain join collapses"

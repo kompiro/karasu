@@ -11,6 +11,7 @@ import {
   parseNoticeHeadSha,
   threadsAwaitingReply,
   unmarkedBodyFindings,
+  unreviewedFiles,
   type CodeRabbitComment,
   type Snapshot,
 } from "./review-state.ts";
@@ -120,6 +121,61 @@ function statusSummary(
       "<details>",
       "<summary><strong>Commits</strong></summary>",
       `Reviewing files that changed from the base of the PR and between 762d7acf27310987374c27493a731afa00d15587 and ${head}.`,
+      "</details>",
+      "<!-- recent_review_end -->",
+    ].join("\n"),
+  };
+}
+
+/**
+ * The summary comment after a review that could not read some files, trimmed from
+ * #3729 (#3730): no verdict anywhere, a coverage warning, and the skipped files
+ * listed in `recent_review`. `verdict` adds one to `recent_review_status`.
+ */
+function partialSummary(
+  updatedAt: string,
+  head = HEAD,
+  { verdict = "", warning = true } = {},
+): CodeRabbitComment {
+  return {
+    createdAt: "2026-09-15T12:56:11Z",
+    updatedAt,
+    body: [
+      "<!-- This is an auto-generated comment: summarize by coderabbit.ai -->",
+      ...(verdict === ""
+        ? []
+        : ["<!-- recent_review_status_start -->", verdict, "<!-- recent_review_status_end -->"]),
+      "<!-- operational_warnings_start -->",
+      ...(warning
+        ? [
+            "> [!WARNING]",
+            "> Review coverage is incomplete: 2 files could not be fully reviewed. Findings from completed review steps are included; see review info for details.",
+          ]
+        : []),
+      "<!-- operational_warnings_end -->",
+      "<!-- recent_review_start -->",
+      "<details>",
+      "<summary><strong>Commits</strong></summary>",
+      `Reviewing files that changed from the base of the PR and between d7ee4e97ad002233ca322061bae84f2b54d811ed and ${head}.`,
+      "</details>",
+      "<details>",
+      "<summary><strong>Files selected for processing: 3</strong></summary>",
+      "",
+      "* `docs/spec/diagnostics.md`",
+      "* `scripts/lint/skill-diagnostic-codes.ts`",
+      "",
+      "</details>",
+      "<details>",
+      '<summary><strong><picture><img src="file-unavailable.svg"></picture> Files not fully reviewed because their changes were unavailable: 2</strong></summary>',
+      "<dl>",
+      "<dd>",
+      "<br>",
+      "",
+      "* docs/spec/diagnostics.md",
+      "* packages/skills/skills/karasu-author/reference/diagnostics.md",
+      "",
+      "</dd>",
+      "</dl>",
       "</details>",
       "<!-- recent_review_end -->",
     ].join("\n"),
@@ -470,6 +526,58 @@ describe("classify", () => {
     });
   });
 
+  describe("a review that could not read some files (#3730)", () => {
+    it("is converged when the review of the head filed nothing", () => {
+      expect(classify(snapshot({ comments: [partialSummary("2026-09-15T14:05:00Z")] }))).toEqual({
+        kind: "converged",
+      });
+    });
+
+    it("waits when the summary describes a commit pushed over since", () => {
+      const state = classify(snapshot({ comments: [partialSummary("2026-09-15T14:05:00Z", OLD)] }));
+      expect(state).toEqual({ kind: "waiting" });
+    });
+
+    it("waits when a verdict section says it filed findings", () => {
+      const state = classify(
+        snapshot({
+          comments: [
+            partialSummary("2026-09-15T14:05:00Z", HEAD, {
+              verdict: "Actionable comments posted: 1",
+            }),
+          ],
+        }),
+      );
+      expect(state).toEqual({ kind: "waiting" });
+    });
+
+    it("waits when the summary names the head without a verdict or a warning", () => {
+      const state = classify(
+        snapshot({ comments: [partialSummary("2026-09-15T14:05:00Z", HEAD, { warning: false })] }),
+      );
+      expect(state).toEqual({ kind: "waiting" });
+    });
+
+    // Current reviews with findings say so nowhere in the summary: the review of the
+    // head and its threads are what keep such a round from reading as clean.
+    it("still reads the threads the review opened", () => {
+      const state = classify(
+        snapshot({
+          comments: [partialSummary("2026-09-15T14:05:00Z")],
+          threads: [
+            {
+              isResolved: false,
+              lastCommentAt: "2026-09-15T14:04:00Z",
+              lastCommentByCodeRabbit: true,
+              severity: "major",
+            },
+          ],
+        }),
+      );
+      expect(state).toEqual({ kind: "changes", unresolved: 1, heavy: 1 });
+    });
+  });
+
   // #3628: a clean review of the commit before a merge of main. CodeRabbit skips the
   // merge-only push, so the verdict never names HEAD (ADR-3286).
   describe("a commit HEAD only merged the base into (#3657)", () => {
@@ -740,6 +848,40 @@ describe("commitsWithSameChange (#3657)", () => {
       expect(commitsWithSameChange("c", git)).toEqual([]);
     },
   );
+});
+
+describe("unreviewedFiles (#3730)", () => {
+  it("lists the files the latest review of the head could not read", () => {
+    expect(
+      unreviewedFiles(snapshot({ comments: [partialSummary("2026-09-15T14:05:00Z")] })),
+    ).toEqual([
+      "docs/spec/diagnostics.md",
+      "packages/skills/skills/karasu-author/reference/diagnostics.md",
+    ]);
+  });
+
+  it("is empty when the review read every file", () => {
+    expect(unreviewedFiles(snapshot({ comments: [cleanSummary("2026-09-15T14:05:00Z")] }))).toEqual(
+      [],
+    );
+  });
+
+  it("ignores a summary of a commit pushed over since", () => {
+    expect(
+      unreviewedFiles(snapshot({ comments: [partialSummary("2026-09-15T14:05:00Z", OLD)] })),
+    ).toEqual([]);
+  });
+
+  it("reads the files of a commit HEAD only merged the base into", () => {
+    expect(
+      unreviewedFiles(
+        snapshot({
+          sameChangeCommits: [OLD],
+          comments: [partialSummary("2026-09-15T14:05:00Z", OLD)],
+        }),
+      ),
+    ).toHaveLength(2);
+  });
 });
 
 describe("parseAnnouncedWaitMs", () => {

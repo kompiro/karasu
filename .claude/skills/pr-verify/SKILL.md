@@ -137,13 +137,16 @@ CodeRabbit がレビューするのは `risk: high`（または段階のラベ�
 それ以外では `coderabbit` は `null` になる。`coderabbitReviewedHead: false` は CodeRabbit の PR レビューが
 HEAD を見ていないことを表すので、手順 4 で使う。`otherFailedChecks`（必須でない check の失敗）は判定を
 変えないが、手順 6 の根拠で触れる。`isDraft: true` は差し戻しの理由にしないが、手順 6 で触れる。
-次の 2 つも判定を変えないが、実装セッションでは片付けられないので手順 6 の「マージ前に決めてほしいこと」に
+次の 3 つも判定を変えないが、実装セッションでは片付けられないので手順 6 の「マージ前に決めてほしいこと」に
 入れる。
 
 - `otherUnresolvedThreads`: CodeRabbit 以外（kompiro 自身のインラインの依頼、Copilot など）が開いた
   未解決スレッド。各スレッドの `firstLine` と URL を挙げる
 - `coderabbitUnmarkedBodyFindings` が 1 以上: CodeRabbit がレビュー本文で数えたが ID を付けなかった指摘。
   PR 上のコメントでは消せず、扱いは kompiro が決める
+- `coderabbit.unreviewedFiles` が空でない: CodeRabbit の HEAD へのレビューが変更を読めなかったファイル。どの bot も
+  読んでいないので、ファイルを挙げ、kompiro が読むかを決める（#3730）
+
 `headSha` は手順 6 でマージする commit と照らし合わせるので控えておく。
 
 `gate.sh` が JSON を出さずに失敗したら、エラーを kompiro に伝えて終わる（判定できないまま先へ進まない）。

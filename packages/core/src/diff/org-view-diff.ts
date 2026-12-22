@@ -1,7 +1,13 @@
-import type { MemberNode, NodeIdPath, TeamNode } from "../types/ast.js";
+import type { MemberNode, NodeIdPath, OrganizationBlock, TeamNode } from "../types/ast.js";
 import { nodePathRefId } from "../parser/node-path.js";
 import { quotedIdLiteral } from "../formatter/quote-id.js";
-import type { OrgViewSlice } from "../view/org-view-extract.js";
+import {
+  extractOrgView,
+  resolveTeamChain,
+  type OrgViewSlice,
+  type ResolvedTeamChain,
+} from "../view/org-view-extract.js";
+import type { ViewPath } from "../view/view-slice.js";
 import type { DiffState, EdgeDiffMeta, NodeDiffMeta } from "./view-diff.js";
 
 export interface DiffedOrgView {
@@ -11,6 +17,12 @@ export interface DiffedOrgView {
   nodes: Map<string, NodeDiffMeta>;
   /** Diff state keyed by `ownsEdgeKey(teamId, ref)`. */
   edges: Map<string, EdgeDiffMeta>;
+  /**
+   * The same two maps for each top-level team on its own. Two organizations can
+   * each have a team of one id, and the maps above hold one of them (#4149).
+   * Absent below the top level, where every card is of one organization.
+   */
+  byTeam?: ReadonlyMap<TeamNode, Pick<DiffedOrgView, "nodes" | "edges">>;
 }
 
 /**
@@ -178,32 +190,131 @@ function mergeTeam(
   };
 }
 
-function mergeTopLevelTeams(
-  before: readonly TeamNode[],
-  after: readonly TeamNode[],
-  nodes: Map<string, NodeDiffMeta>,
-  edges: Map<string, EdgeDiffMeta>,
-): TeamNode[] {
-  const beforeById = new Map(before.map((t) => [t.id, t]));
-  const merged: TeamNode[] = [];
-  const seen = new Set<string>();
+/** Key of a top-level team across the two sides: its organization and id, or its id alone. */
+function teamKey(slice: OrgViewSlice, team: TeamNode): string {
+  return nodePathRefId(slice.teamPaths?.get(team) ?? [team.id]);
+}
 
-  for (const team of after) {
-    const prev = beforeById.get(team.id);
-    if (prev === undefined) {
-      setDescriptiveStateForTeam(team, "added", nodes, edges);
-      merged.push(team);
-    } else {
-      merged.push(mergeTeam(prev, team, nodes, edges));
+/**
+ * The before-side team each after-side top-level team is compared with: the one
+ * at its own path (#4149), else one of its id that no team is at the path of,
+ * so a team still compares with itself when it moved to another organization or
+ * its organization was renamed.
+ */
+function pairTopLevelTeams(before: OrgViewSlice, after: OrgViewSlice): Map<TeamNode, TeamNode> {
+  const left = new Set(before.teams);
+  const pairs = new Map<TeamNode, TeamNode>();
+  const pair = (matches: (prev: TeamNode, team: TeamNode) => boolean): void => {
+    for (const team of after.teams) {
+      if (pairs.has(team)) continue;
+      const prev = [...left].find((t) => matches(t, team));
+      if (!prev) continue;
+      pairs.set(team, prev);
+      left.delete(prev);
     }
-    seen.add(team.id);
+  };
+  pair((prev, team) => teamKey(before, prev) === teamKey(after, team));
+  pair((prev, team) => prev.id === team.id);
+  return pairs;
+}
+
+/**
+ * The path that reaches, on each side, the team `path` names on the other. They
+ * differ only when the team's organization does (see {@link pairTopLevelTeams});
+ * a side that has no such team gets the root path.
+ */
+function orgDiffPaths(
+  before: OrganizationBlock[],
+  after: OrganizationBlock[],
+  path: ViewPath,
+): { before: ViewPath; after: ViewPath } {
+  // Only a match that read `path[0]` as the organization counts (it has one team
+  // fewer than `path` has segments): a side without that organization may still
+  // have a team of its id.
+  const find = (organizations: OrganizationBlock[]): ResolvedTeamChain | null => {
+    const found = resolveTeamChain(organizations, path);
+    return found && found.teams.length < path.length ? found : null;
+  };
+  const inBefore = find(before);
+  const inAfter = find(after);
+  if (!inBefore === !inAfter) return { before: path, after: path };
+
+  const beforeRoot = extractOrgView(before, []);
+  const afterRoot = extractOrgView(after, []);
+  const pairs = [...pairTopLevelTeams(beforeRoot, afterRoot)];
+  const [topId, ...rest] = (inAfter ?? inBefore)!.path.slice(1);
+  const orgId = (inAfter ?? inBefore)!.path[0];
+  const named = nodePathRefId([orgId, topId]);
+  if (inAfter) {
+    const prev = pairs.find(([team]) => teamKey(afterRoot, team) === named)?.[1];
+    const base = prev && beforeRoot.teamPaths?.get(prev);
+    return { before: base ? [...base, ...rest] : [], after: path };
   }
-  for (const team of before) {
-    if (seen.has(team.id)) continue;
-    setDescriptiveStateForTeam(team, "removed", nodes, edges);
-    merged.push(team);
+  const next = pairs.find(([, prev]) => teamKey(beforeRoot, prev) === named)?.[0];
+  const base = next && afterRoot.teamPaths?.get(next);
+  return { before: path, after: base ? [...base, ...rest] : [] };
+}
+
+function mergeTopLevelTeams(before: OrgViewSlice, after: OrgViewSlice): Required<DiffedOrgView> {
+  const pairs = pairTopLevelTeams(before, after);
+  const nodes: DiffedOrgView["nodes"] = new Map();
+  const edges: DiffedOrgView["edges"] = new Map();
+  const byTeam = new Map<TeamNode, Pick<DiffedOrgView, "nodes" | "edges">>();
+  const teamPaths = new Map<TeamNode, string[]>();
+
+  const add = (
+    side: OrgViewSlice,
+    team: TeamNode,
+    merge: (own: Pick<DiffedOrgView, "nodes" | "edges">) => TeamNode,
+  ): void => {
+    const own = { nodes: new Map(), edges: new Map() };
+    const merged = merge(own);
+    byTeam.set(merged, own);
+    const path = side.teamPaths?.get(team);
+    if (path) teamPaths.set(merged, path);
+    for (const [id, meta] of own.nodes) nodes.set(id, meta);
+    for (const [key, meta] of own.edges) edges.set(key, meta);
+  };
+
+  for (const team of after.teams) {
+    add(after, team, (own) => {
+      const prev = pairs.get(team);
+      if (prev) return mergeTeam(prev, team, own.nodes, own.edges);
+      setDescriptiveStateForTeam(team, "added", own.nodes, own.edges);
+      return team;
+    });
   }
-  return merged;
+  const paired = new Set(pairs.values());
+  for (const team of before.teams) {
+    if (paired.has(team)) continue;
+    add(before, team, (own) => {
+      setDescriptiveStateForTeam(team, "removed", own.nodes, own.edges);
+      return team;
+    });
+  }
+  const teams = [...byTeam.keys()];
+  return {
+    slice: { teams, focusedTeam: null, ancestorChain: [], teamPaths },
+    nodes,
+    edges,
+    byTeam,
+  };
+}
+
+/** The paths of a drilled level's child teams, all below the focused team's own path. */
+function childTeamPaths(
+  teams: readonly TeamNode[],
+  ...sides: OrgViewSlice[]
+): OrgViewSlice["teamPaths"] {
+  const paths = new Map<TeamNode, string[]>();
+  for (const team of teams) {
+    for (const side of sides) {
+      const own = side.teams.find((t) => t.id === team.id);
+      const path = own && side.teamPaths?.get(own);
+      if (path && !paths.has(team)) paths.set(team, path);
+    }
+  }
+  return paths;
 }
 
 /**
@@ -219,25 +330,22 @@ function mergeTopLevelTeams(
  * as fully added / removed.
  */
 export function diffOrgViewSlices(before: OrgViewSlice, after: OrgViewSlice): DiffedOrgView {
+  if (before.focusedTeam === null && after.focusedTeam === null) {
+    return mergeTopLevelTeams(before, after);
+  }
+
   const nodes = new Map<string, NodeDiffMeta>();
   const edges = new Map<string, EdgeDiffMeta>();
 
-  if (before.focusedTeam === null && after.focusedTeam === null) {
-    const teams = mergeTopLevelTeams(before.teams, after.teams, nodes, edges);
-    return {
-      slice: { teams, focusedTeam: null, ancestorChain: [] },
-      nodes,
-      edges,
-    };
-  }
-
   if (before.focusedTeam && after.focusedTeam && before.focusedTeam.id === after.focusedTeam.id) {
     const mergedFocused = mergeTeam(before.focusedTeam, after.focusedTeam, nodes, edges);
+    const teams = mergedFocused.children.filter((c): c is TeamNode => c.kind === "team");
     return {
       slice: {
-        teams: mergedFocused.children.filter((c): c is TeamNode => c.kind === "team"),
+        teams,
         focusedTeam: mergedFocused,
         ancestorChain: after.ancestorChain,
+        teamPaths: childTeamPaths(teams, after, before),
       },
       nodes,
       edges,
@@ -261,8 +369,22 @@ export function diffOrgViewSlices(before: OrgViewSlice, after: OrgViewSlice): Di
       teams: focused.children.filter((c): c is TeamNode => c.kind === "team"),
       focusedTeam: focused,
       ancestorChain: (after.focusedTeam ? after : before).ancestorChain,
+      teamPaths: (after.focusedTeam ? after : before).teamPaths,
     },
     nodes,
     edges,
   };
+}
+
+/** The org view both sides of a diff draw at `path`, merged by {@link diffOrgViewSlices}. */
+export function diffOrgViews(
+  before: OrganizationBlock[],
+  after: OrganizationBlock[],
+  path: ViewPath,
+): DiffedOrgView {
+  const paths = orgDiffPaths(before, after, path);
+  return diffOrgViewSlices(
+    extractOrgView(before, paths.before),
+    extractOrgView(after, paths.after),
+  );
 }

@@ -7,9 +7,7 @@ import {
   buildFocusCanvas,
   canFocus,
   edgesOf,
-  labelTextWidth,
   readFocusSource,
-  wrapLabel,
   type Box,
   type FocusDrawing,
   type Point,
@@ -335,31 +333,5 @@ describe("canFocus", () => {
 
   it("does not focus a self-loop", () => {
     expect(canFocus(source, { kind: "edge", from: edge.from, to: edge.from })).toBe(false);
-  });
-});
-
-describe("wrapLabel", () => {
-  it("wraps between words within the width", () => {
-    const lines = wrapLabel(
-      "authorizes every request via @/permissions (canViewWebsiteSection, canViewReport) and parseRequest/checkAuth",
-    );
-    expect(lines.length).toBeGreaterThan(1);
-    for (const line of lines) expect(labelTextWidth(line)).toBeLessThanOrEqual(300);
-  });
-
-  it("cuts a token wider than the line by code point", () => {
-    const lines = wrapLabel(
-      "リクエストごとに権限を確認し認証トークンを検証してから処理を委譲する".repeat(2),
-      120,
-    );
-    expect(lines.length).toBeGreaterThan(1);
-    for (const line of lines) expect(labelTextWidth(line)).toBeLessThanOrEqual(120);
-    expect(lines.join("")).toBe(
-      "リクエストごとに権限を確認し認証トークンを検証してから処理を委譲する".repeat(2),
-    );
-  });
-
-  it("returns nothing for an empty label", () => {
-    expect(wrapLabel("")).toEqual([]);
   });
 });

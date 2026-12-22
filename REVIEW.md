@@ -59,6 +59,9 @@ a test, a lint or a CI check, not here.
   `postMessage`) or reads a node path to find a node, check that the value is in the id space the
   receiver looks up and that the reader goes through core's `resolveContainerChain`.
   _(Important)_ (TPL-2818, TPL-3113)
+- When a diff reads, compares or passes on a `#krs-…` anchor from a URL, check that a test feeds
+  it both the raw form and the percent-encoded form of a non-ASCII id (`編集`), and that it splits
+  the `:` and `?` separators before decoding. _(Important)_ (TPL-1827)
 - When a diff writes a generated id into `.krs` or `.krs.style` text, check that it uses the shared
   literal helper that quotes what the lexer cannot read, and that a test parses the written text
   back to the same id. _(Important)_ (TPL-3480)
@@ -149,6 +152,10 @@ a test, a lint or a CI check, not here.
   generated from the same code, and a corpus test asserts that the corpus contains the shape it
   fences. Ask for the PR to show it going red with the fix reverted. _(Important)_
   (TPL-1101, TPL-2707, TPL-2804, TPL-1415, TPL-2158, TPL-2598)
+- When a diff places or wraps text by an estimated width (`estimateTextWidth`, `charDisplayWidth`)
+  or changes the estimate's factors, check that a browser test measures the drawn width against
+  the space reserved for it with both Japanese and English text, and that unit tests check fixed
+  numbers rather than measuring with the same estimate. _(Important)_ (TPL-4087)
 - When a diff adds a detector rule (redaction, lint scanner, diagnostic detector), check that its
   tests assert the full output with `toBe`/`toEqual` and include a near-miss input per rule.
   (TPL-2287)

@@ -70,6 +70,17 @@ system "shop.v2" {
       entity Line {}
     }
   }
+  service "受付" {
+    label "Reception"
+    domain "編集" {
+      label "Editing"
+      usecase Draft {}
+    }
+    domain "公開" {
+      label "Publishing"
+      usecase Publish {}
+    }
+  }
   service Pay { label "Payment" }
   "order/svc" -> Pay "charges"
 }
@@ -200,6 +211,17 @@ describe("every static bundle", () => {
     expect(strays).toEqual([]);
   });
 
+  // One fragment opens one level, so a repeated anchor opens another node's (#4138).
+  it("emits no anchor twice", () => {
+    const repeated = drawn.flatMap(({ name, svg }) => {
+      const anchors = anchorsOf(svg);
+      return anchors
+        .filter((anchor, i) => anchors.indexOf(anchor) !== i)
+        .map((anchor) => `${name}: ${anchor}`);
+    });
+    expect(repeated).toEqual([]);
+  });
+
   it("links only to anchors it emits", () => {
     const dangling = drawn.flatMap(({ name, svg }) => {
       const anchors = new Set(anchorsOf(svg));
@@ -250,6 +272,8 @@ describe("the corpus", () => {
       );
       expect(sanitized).toBe(true);
     }
+    // Levels for non-ASCII ids of one length, which once shared an anchor.
+    for (const id of ["編集", "公開"]) expect(anchors).toContain(anchorId("system", id));
     // Every identity attribute is drawn, and relabelling changes what is drawn,
     // so the invariance above is measured on labels that are on the canvas.
     for (const attribute of IDENTITY_ATTRIBUTES) {

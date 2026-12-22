@@ -28,10 +28,13 @@ flowchart TD
     ADR_3429["ADR-3429<br/>合成エッジのスタイル解決テストは、本物の受け渡しと同じ `extraEdges` で渡し、`...."]
     ADR_3486["ADR-3486<br/>PR の変更ファイルから関係する TPL を引き、PR を作った直後に出す"]
     ADR_3706["ADR-3706<br/>変更ファイルから TPL を引く鍵に、ガードの印と後から足した接頭辞を含める"]
+    ADR_4160["ADR-4160<br/>TPL のチェックリストのうちレビューでしか判定できない項目を REVIEW.md の規則にし..."]
     ADR_9012["ADR-9012<br/>`packages/app` のテスト戦略 — `@testing-library/react..."]
   end
   ADR_529["ADR-529<br/>[chat-ai] Playwright と AI による視覚レビューの併用"]
   ADR_3978["ADR-3978<br/>[chat-ai] app の Chat パネルを撤去し、保存済みの API キーを起動時に消す"]
+  ADR_4160 --> ADR_1192
+  ADR_4160 --> ADR_3038
   ADR_9012 --> ADR_40
   ADR_1014 -.supersedes.-> ADR_926
   ADR_3706 -.supersedes.-> ADR_3486
@@ -66,6 +69,7 @@ flowchart TD
   class ADR_3429 accepted
   class ADR_3486 superseded
   class ADR_3706 accepted
+  class ADR_4160 accepted
   class ADR_9012 accepted
   class ADR_529 ghost
   class ADR_3978 ghost
