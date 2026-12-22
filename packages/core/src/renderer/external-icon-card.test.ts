@@ -63,7 +63,7 @@ function renderDescribedService(style: string, displayMode?: DisplayMode): strin
 /** A client carrying every extra line the default stack can draw. */
 function renderChipRichClient(style: string): string {
   return renderFromSource(
-    `system S { client Svc { label "App" description "${CLIENT_DESCRIPTION}" capability "read" link "docs" "https://example.com" } }`,
+    `system S { client Svc { label "App" description "${CLIENT_DESCRIPTION}" capability read link "docs" "https://example.com" } }`,
     style,
   );
 }

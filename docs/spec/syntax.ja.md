@@ -80,6 +80,7 @@ system Shop {
 - **エッジと `link` のラベル。** エッジの接続先、`link` の URL が終わる行に書く。後の行の
   文字列は、その行に `->` か `-->` が続けば次のエッジの起点になり、続かなければ
   `label-on-later-line` エラーになる。
+- **`entity` の `table` の参照先。** path の最初の id は、キーワードと同じ行に書く。
 - **`client` の引用符付きの storage id に続く名前。** 後の行に書くと、引用符付きの文字列の
   ほうが名前として読まれる
   （[§ usecase から client の storage を参照する](#usecase-から-client-の-storage-を参照するexperimental)を参照）。

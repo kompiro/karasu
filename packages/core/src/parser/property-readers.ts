@@ -321,9 +321,7 @@ function parseOneOperation(ctx: ParseContext, verbToken: Token): ParsedOperation
     ctx.peek().type === TokenType.Comma &&
     isIdOrString(ctx.peekAt(1)) &&
     ctx.peekAt(2).type !== TokenType.Colon &&
-    // `x -> b` after the comma is the next edge, not a CRUD word.
-    ctx.peekAt(2).type !== TokenType.Arrow &&
-    ctx.peekAt(2).type !== TokenType.DashedArrow
+    !opensEdgeOnLaterLine(ctx, ctx.peek(), 1)
   ) {
     ctx.advance(); // consume `,`
     decoration.push(consumeDecorationItem(ctx));

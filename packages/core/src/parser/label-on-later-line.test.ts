@@ -257,6 +257,30 @@ describe("a value missing before the next line's edge (#3766)", () => {
     expect(textAt(errors[0].loc)).toBe("capability");
   });
 
+  it("keeps a capability without a name out of the model, and reads its block", () => {
+    const { value, diagnostics } = Parser.parse(
+      `system S {\n  client W [web] {\n    capability { label "x" }\n    capability\n  }\n}\n`,
+    );
+    expect(diagnostics.map((d) => d.code)).toEqual(["expected-id-after", "expected-id-after"]);
+    expect(JSON.stringify(value.systems[0])).toContain('"capabilities":[]');
+  });
+
+  // A client whose id is a storage kind.
+  it("does not read the edge's source as a storage kind", () => {
+    const { labels, errors } = parse(
+      `system S {\n  client opfs [web] {\n    resource\n    opfs -> a\n  }\n  service a {}\n}\n`,
+    );
+    expect(labels).toEqual([{ owner: "opfs -> a", label: undefined }]);
+    expect(errors.map((d) => d.code)).toEqual(["expected-node-id", "node-not-in-context"]);
+  });
+
+  it("still reads a CRUD word on a later line that opens no edge", () => {
+    const { value } = Parser.parse(
+      `system S {\n  service A { domain D { usecase U {\n    resource DB.T {\n      operations change:read,\n        update\n    }\n  } } }\n  database DB { table T {} }\n}\n`,
+    );
+    expect(JSON.stringify(value.systems[0])).toContain('["read","update"]');
+  });
+
   it.each(["operations read:", "operations list:read,"])(
     "does not read the edge's source as a CRUD word after `%s`",
     (line) => {

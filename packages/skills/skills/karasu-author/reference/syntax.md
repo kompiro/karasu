@@ -84,6 +84,8 @@ These do not continue on a later line:
   target, or the link's URL, ends. A string on a later line is the source of the
   next edge when `->` or `-->` follows it on its own line, and otherwise a
   `label-on-later-line` error.
+- **The target of an `entity`'s `table`.** The first id of the path sits on the
+  keyword's line.
 - **The name after a quoted storage id of a `client`.** On a later line, it leaves
   the quoted string to be read as the name
   (see [§ Referencing a client storage from a usecase](#referencing-a-client-storage-from-a-usecase-experimental)).

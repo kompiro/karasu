@@ -19,6 +19,9 @@ known_consumers:
   - link-url
   - deploy-property-value
   - client-resource-name
+  - client-resource-kind
+  - client-capability-name
+  - operations-crud-word
 discovered_from:
   - issue: "#3752"
   - root_cause_file: "packages/core/src/parser/edge-parser.ts:parseEdge"
@@ -97,7 +100,7 @@ TPL-2542 の「区切りの後で次の行を消費しない」は、カンマ�
 ## チェックリスト
 
 - [ ] 任意で続く id・文字列リテラルを読む reader は、`opensEdgeOnLaterLine` が真のときに読まずに残しているか（`grep -nE 'peek\(\)\.type === TokenType\.(StringLiteral|Identifier)|isIdOrString\(ctx\.peek\(\)\)|match\(TokenType\.StringLiteral\)' packages/core/src/parser/*.ts` で任意の要素を読む箇所を挙げる） [judgment]
-- [ ] 必須の値を読む reader は `readValueAfter` で読み、値が無いときは `reportMissingValue` で構文の先頭から報告しているか。`ctx.expect(TokenType.(StringLiteral|Identifier))` で値を読む箇所（`grep -nE 'ctx\.expect\(TokenType\.(StringLiteral|Identifier)\)' packages/core/src/parser/*.ts`）は、edge を書けない場所（`import` の path、deploy・deploy unit の id、legend の entry）にあるものだけか。client の block は明示した source の edge を受け付けるので、client の `resource` の名前は `readValueAfter` で読み（`resource opfs` の次の行の `"WebApp" -> A` を名前にしない。#3794）、`capability` の名前は、`ctx.expect` の前に `opensEdgeOnLaterLine` で止まる（#3766） [judgment]
+- [ ] 必須の値を読む reader は `readValueAfter` で読み、値が無いときは `reportMissingValue` で構文の先頭から報告しているか。`ctx.expect(TokenType.(StringLiteral|Identifier))` で値を読む箇所（`grep -nE 'ctx\.expect\(TokenType\.(StringLiteral|Identifier)\)' packages/core/src/parser/*.ts`）は、edge を書けない場所（`import` の path、deploy・deploy unit の id、legend の entry）にあるものだけか。client の block は明示した source の edge を受け付けるので、client の `resource` の名前は `readValueAfter` で読む（`resource opfs` の次の行の `"WebApp" -> A` を名前にしない。#3794）。`resource` の種別を読む前には、呼び出し元が `opensEdgeOnLaterLine` で確かめる（#3766） [judgment]
 - [ ] 必須の値が無いとき、読まずに残した token を値にしていないか。target の無い edge と URL の無い link はモデルに残らないか
 - [ ] `opensEdgeOnLaterLine` に渡す token は、直前に読んだ token（`ctx.previous()` など）か。判定を reader の中に書き写していないか
 - [ ] テストは、次の行に引用符付きの source の edge を置いたとき、system 直下では 2 本の edge になり、node の block の中では書いた通りの edge（source がその node でなければ `edge-source-mismatch`）になることを確かめているか
@@ -109,11 +112,11 @@ TPL-2542 の「区切りの後で次の行を消費しない」は、カンマ�
 - **必須の値は共有の reader で読む**: `property-readers.ts` の `readValueAfter(ctx, after, ...types)` が
   値の token か `undefined` を返し、`reportMissingValue(ctx, start, code, params)` が構文の先頭から
   直前に読んだ token までに診断を出す。`readStringValue`・`parseDescriptionValue`・`parseLink`・
-  `parseIdOrString` と、宣言の id・`contains`・`owns`・deploy の値・client の `resource` の名前（`parseClientResource`、#3794）がこれを使う。`parseEdge` は target が
+  `parseIdOrString` と、宣言の id・`contains`・`owns`・deploy の値・client の `resource` の名前（`parseClientResource`、#3794）・`capability` の名前（#3766）がこれを使う。`parseEdge` は target が
   無いとき edge を読み切って `undefined` を返し、`ctx.tryParseEdge` は `{ edge: undefined }` で
   「edge を読んだが target が無い」を伝える（#3767）
 - **共有のヘルパーで止める**: `node-path.ts` の `opensEdgeOnLaterLine(cursor, after)`。
-  `readNodeIdPathTail`（末尾のドットの後の段）、`readOptionalLabel`（edge の positional label と link の label）、`parseAuthorIdSuffix`（edge の `#id`）、`rejectMisplacedProperty` の `role`、
+  `readNodeIdPathTail`（末尾のドットの後の段）、`readOptionalLabel`（edge の positional label と link の label）、`parseAuthorIdSuffix`（edge の `#id`）、client の `resource` の種別（`block-contents.ts`）、`parseOneOperation`（`operations` の `:` と `,` の後の CRUD の語）、`rejectMisplacedProperty` の `role`、
   削除済みの `team` プロパティの回復（`block-contents.ts`）、organization 系の宣言の positional label と、
   id が無い宣言の本体（`org-parser.ts` の `opensNextEdge`）がこれを使う。行は token の終わり（lexer が付ける `end`）で比べる。`parseEdge` は `ctx.previous()` と比べる。
   末尾のドットのとき `toEnd` は読まずに残した次の行の token を指すため

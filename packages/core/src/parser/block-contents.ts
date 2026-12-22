@@ -245,6 +245,7 @@ export function parseBlockContentsWithProperties(
       kind === "client" &&
       token.type === TokenType.Resource &&
       ctx.peekAt(1).type === TokenType.Identifier &&
+      !opensEdgeOnLaterLine(ctx, token, 1) &&
       (isClientResourceKind(ctx.peekAt(1).value) ||
         ctx.peekAt(2).type === TokenType.StringLiteral ||
         ((ctx.peekAt(2).type === TokenType.Identifier ||
@@ -260,9 +261,8 @@ export function parseBlockContentsWithProperties(
     // Client-only: `capability <name>` or `capability <name> { label "..." description "..." }`.
     // Identifier set is open by design — see ADR-837.
     if (kind === "client" && token.type === TokenType.Capability) {
-      properties.capabilities ??= [];
       const capability = parseClientCapability(ctx);
-      if (capability) properties.capabilities.push(capability);
+      if (capability) (properties.capabilities ??= []).push(capability);
       continue;
     }
 
@@ -407,18 +407,15 @@ function parseClientCapability(
   ctx: ParseContext,
 ): import("../types/ast.js").ClientCapability | undefined {
   const start = ctx.expect(TokenType.Capability);
-  // The source of the next line's edge is not the name (TPL-3752).
-  if (opensEdgeOnLaterLine(ctx, start)) {
+  const nameToken = readValueAfter(ctx, start, TokenType.Identifier);
+  if (!nameToken) {
     reportMissingValue(ctx, start.loc, "expected-id-after", { property: "capability" });
-    return undefined;
   }
-  const nameToken = ctx.expect(TokenType.Identifier);
   // Capability identifiers are kebab-case by convention (e.g. screen-wake-lock,
   // face-id). Stitch the `<word> - <word>` token run back into one name —
   // shared with tags / annotations / legend refs (#2509, kebab-name.ts).
-  const stitched = stitchKebabTail(nameToken, ctx);
-  const name = stitched.name;
-  let end: Token = stitched.end;
+  const stitched = nameToken && stitchKebabTail(nameToken, ctx);
+  let end: Token = stitched?.end ?? start;
   let label: string | undefined;
   let description: string | undefined;
 
@@ -446,8 +443,10 @@ function parseClientCapability(
     end = ctx.expect(TokenType.RightBrace);
   }
 
+  // Read whole, but kept out of the model when it has no name (TPL-3752).
+  if (!stitched) return undefined;
   return {
-    name,
+    name: stitched.name,
     ...(label !== undefined ? { label } : {}),
     ...(description !== undefined ? { description } : {}),
     loc: ctx.range(start.loc, end.loc),

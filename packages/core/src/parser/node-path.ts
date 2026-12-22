@@ -43,10 +43,14 @@ import type { NodeIdPath } from "../types/ast.js";
  * Both compare where a token ends, not where it starts, because a string
  * literal may span lines: `a -> "b⏎c" "x" -> c` puts `"x"` on the line the
  * target closes on, which is the same line as far as the author can see.
+ *
+ * `ahead` asks the same of a token further on, for a reader that has to decide
+ * before it consumes what stands in front of it; `after` is then the token
+ * before that one.
  */
-export function opensEdgeOnLaterLine(cursor: TokenCursor, after: Token): boolean {
-  const next = cursor.peek();
-  const arrow = cursor.peekAt(1);
+export function opensEdgeOnLaterLine(cursor: TokenCursor, after: Token, ahead = 0): boolean {
+  const next = cursor.peekAt(ahead);
+  const arrow = cursor.peekAt(ahead + 1);
   return (
     next.loc.line > endLine(after) &&
     (next.type === TokenType.Identifier || next.type === TokenType.StringLiteral) &&
