@@ -76,11 +76,13 @@ const ASSIGNMENT_KEY = String.raw`["']?([A-Za-z_][A-Za-z0-9_.\-]{0,63})["']?\s*[
  * ideographs and fullwidth forms (fullwidth letters, digits and `：` included,
  * since Japanese text uses them). Written for a class without the `u` flag.
  *
- * CJK only. Thai and Myanmar also go without spaces and are still read as one
- * value, and so is an ASCII identifier right after the name
- * (`apiKey: localStorageに…`), in Japanese as in English.
+ * CJK only, and BMP blocks only. Thai and Myanmar also go without spaces and
+ * are still read as one value, as are astral ideographs (`𠮟`) and U+3100 to
+ * U+33FF (Bopomofo, `㈱`, `㍉`), which prose rarely runs eight of. So is an
+ * ASCII identifier right after the name (`apiKey: localStorageに…`), in
+ * Japanese as in English.
  */
-const UNSPACED_SCRIPTS = String.raw`　-ヿ㐀-䶿一-鿿豈-﫿＀-￯`;
+const UNSPACED_SCRIPTS = String.raw`\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef`;
 
 /**
  * Every rule is written without the global flag. A shared stateful regex

@@ -209,6 +209,7 @@ describe("Japanese text around an assignment (#3879)", () => {
     ],
     ["Japanese right after the value", `API_KEY=${value}です`, `API_KEY=${bare}です`],
     ["Japanese right before the name", `本番のAPI_KEY=${value}`, `本番のAPI_KEY=${bare}`],
+    ["a kanji right after the value", `API_KEY=${value}本番`, `API_KEY=${bare}本番`],
     [
       "a YAML line with a Japanese comment",
       `api_key: ${value}  # 開発環境`,
@@ -300,6 +301,7 @@ describe("Japanese text around an assignment (#3879)", () => {
     ["fullwidth letters", "password=ＡＢＣＤＥＦＧＨＩＪ"],
     ["fullwidth brackets and letters", "token: （ＡＢＣＤＥＦＧ）"],
     ["halfwidth katakana", "apiKey: ｶﾀｶﾅﾃﾞｶｲﾀｾﾂﾒｲﾌﾞﾝ"],
+    ["CJK unified ideographs", `token: ${run(0x4e00)}`],
     ["CJK Extension A ideographs", `token: ${run(0x3400)}`],
     ["CJK compatibility ideographs", `token: ${run(0xf900)}`],
   ])("leaves %s in Japanese prose untouched", (_name, source) => {
@@ -362,6 +364,25 @@ describe("locateFindings (#3667)", () => {
     expect(locateFindings(source)).toEqual([
       { ruleId: "private-key-block", line: 2 },
       { ruleId: "jwt", line: 6 },
+    ]);
+  });
+
+  it("composes the mapping across several rules that each replaced something", () => {
+    // `github-token` and `private-key-block` both rewrite the text before `jwt`
+    // runs, so the jwt's offset has to map back through both.
+    const source = [`x ${fake.githubToken}`, fake.pem, "", "", `t = "${fake.jwt}"`].join("\n");
+    expect(locateFindings(source)).toEqual([
+      { ruleId: "github-token", line: 1 },
+      { ruleId: "private-key-block", line: 2 },
+      { ruleId: "jwt", line: 7 },
+    ]);
+  });
+
+  it("places a value that starts on an earlier placeholder where the placeholder was", () => {
+    const source = `\n\npassword = "${fake.githubToken} suffix"`;
+    expect(locateFindings(source)).toEqual([
+      { ruleId: "github-token", line: 3 },
+      { ruleId: "assigned-secret", line: 3 },
     ]);
   });
 
