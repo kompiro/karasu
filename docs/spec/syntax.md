@@ -55,6 +55,57 @@ system Shop {
 
 > Related TPLs: [TPL-2707](../test-perspectives/TPL-2707-lexer-must-not-drop-what-the-parser-must-refuse.md) — the lexer must not drop what the parser must refuse; `lexer-discard.test.ts` checks every non-ASCII code point against this table and pins the dropped ASCII set exactly.
 
+## Statements and line breaks
+
+One statement may be written over several lines. An edge may break before its
+arrow, its target, its tags, its `#<id>` or its property block, a declaration
+before its id, a property before its value, and a
+[path](#node-reference-path-notation) before a dot or a segment. `karasu fmt`
+joins the parts of an edge back onto one line.
+
+```krs
+system Shop {
+  service Web {}
+  service Api {}
+
+  Web
+    -> Api "calls"
+    [async]
+    #checkout
+}
+```
+
+These do not continue on a later line:
+
+- **A comma-separated list.** Each separator, and each element after one, sits on
+  the line where the previous element ended
+  (see [§ Comma-separated value lists](#comma-separated-value-lists)).
+- **The label of an edge or of a `link`.** It sits on the line where the edge's
+  target, or the link's URL, ends. A string on a later line is the source of the
+  next edge when `->` or `-->` follows it on its own line, and otherwise a
+  `label-on-later-line` error.
+- **The name after a quoted storage id of a `client`.** On a later line, it leaves
+  the quoted string to be read as the name
+  (see [§ Referencing a client storage from a usecase](#referencing-a-client-storage-from-a-usecase-experimental)).
+
+```krs invalid
+system Shop {
+  service Web {
+    link "https://example.com/web"
+      "Runbook"   // label-on-later-line
+  }
+  service Api {}
+
+  Web -> Api
+    "calls"       // label-on-later-line
+}
+```
+
+An id or a string that opens an edge on its own line (`Web -> Api`) always begins
+the next statement, also where the statement before it still lacks a value.
+
+> Related TPLs: [TPL-3752](../test-perspectives/TPL-3752-optional-trailing-token-stops-at-next-statement.md) — a reader does not take the token that begins the next statement; `label-on-later-line.test.ts` pins which parts may continue on a later line and which may not.
+
 ---
 
 ## Overview of concepts
@@ -353,7 +404,7 @@ Properties are written inside the body block `{ }`. Properties come before child
 | `description` | `description "<text>"` | All | Description text (use `"""..."""` for multi-line) |
 | `role` | `role "<role-name>"` | user | Actor archetype, or a short one-line description of what this user does. **Not** an authz primitive (no `requires role = ...` predicate, no RBAC permission bundle) — see [ADR-832](../adr/832-no-runtime-authz-modeling.md) and [ADR-1281](../adr/1281-user-role-keyword-clarification.md) |
 | `delivers` | `delivers <ClientId>[, <ClientId>...]` | service | Client(s) this service ships (BFF / SSR pattern). The renderer draws each entry as a distinct dashed edge from the service to the referenced `client` |
-| `link` | `link "<URL>" "<label>"` | All | Link to related documentation (multiple allowed). Label is optional |
+| `link` | `link "<URL>" "<label>"` | All | Link to related documentation (multiple allowed). Label is optional, and sits on the line where the URL ends ([§ Statements and line breaks](#statements-and-line-breaks)) |
 | `resource` | `resource <storageKind> [<Id>] "<name>"` | client | Operation-tied local storage on the client. Multiple allowed. The optional id is what a usecase's `resource <ClientId>.<Id>` resolves to (experimental). See client resource kinds below |
 | `capability` | `capability <name>` or `capability <name> { label "..." description "..." }` | client | Device / browser capability the client requests (camera, geolocation, notification, etc.). Multiple allowed. See client capabilities below |
 
@@ -979,6 +1030,11 @@ no `entity` mapping a leaf leaves the leaf unowned, so no diagnostic fires
 ```
 
 Edges can be written inside `system`, `service`, and `domain` blocks.
+
+The label is optional, and sits on the line where the target ends. A string on a
+later line is the source of the next edge when an arrow follows it on that line,
+and otherwise a `label-on-later-line` error
+(see [§ Statements and line breaks](#statements-and-line-breaks)).
 
 An edge points one way. A two-way arrow (`<->`, `<-->`) is a `two-way-edge`
 error: write one edge from each end instead. An `entity` relation is still written

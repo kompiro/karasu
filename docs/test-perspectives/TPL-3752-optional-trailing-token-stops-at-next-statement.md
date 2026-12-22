@@ -68,8 +68,10 @@ TPL-2542 の「区切りの後で次の行を消費しない」は、カンマ�
 - 末尾のドットの後で、path の reader が次の行の edge の source を段として取り込む（#3499）
 - 比べる相手を「直前に読んだ token」ではなく構文の末尾（`toEnd` など）にすると、回復で読まずに
   残した次の行の token が末尾になり、判定が効かない（#3752 の Design Doc のレビューで実測）
-- 矢印が同じ行にあることを見ないと、`-> b` / `"calls"` / `-> c` の `"calls"`（次の行に書いた
+- 矢印が同じ行にあることを見ないと、`-> b` / `"calls"` / `-> c` の `"calls"`（行を誤った
   label）を edge の source として読み、`-> c` の暗黙の source が変わる
+- 次の文を始めない後の行の文字列を、黙って label として受理する。「その行に矢印が続かなければ
+  label」という、spec に無い規則が残る（#3766）
 - 行を token の始まりで比べると、複数行にまたがる文字列リテラルで誤る。`a -> "b⏎c" "x" -> c` の
   `"x"` は target の始まりより後の行にあるが、target が閉じる行と同じ行にある。`a -> b` の次の
   行の `"x⏎y" -> b` は、矢印が id の始まりの行に無い。どちらも token の終わり（`end`）で比べる
@@ -99,7 +101,8 @@ TPL-2542 の「区切りの後で次の行を消費しない」は、カンマ�
 - [ ] 必須の値が無いとき、読まずに残した token を値にしていないか。target の無い edge と URL の無い link はモデルに残らないか
 - [ ] `opensEdgeOnLaterLine` に渡す token は、直前に読んだ token（`ctx.previous()` など）か。判定を reader の中に書き写していないか
 - [ ] テストは、次の行に引用符付きの source の edge を置いたとき、system 直下では 2 本の edge になり、node の block の中では書いた通りの edge（source がその node でなければ `edge-source-mismatch`）になることを確かめているか
-- [ ] 同じ行の書き損じ（`a -> b "x" -> c`）と、次の行に書いた要素の後に暗黙の source の edge が続く形（`-> b` / `"calls"` / `-> c`）の読み方が変わらないことも確かめているか
+- [ ] 同じ行の書き損じ（`a -> b "x" -> c`）と、次の行に書いた要素の後に暗黙の source の edge が続く形（`-> b` / `"calls"` / `-> c`）で、後の edge が書いた通りに残ることも確かめているか
+- [ ] edge と link の label は、直前の token が終わる行にだけ書ける。label を読む reader は `readOptionalLabel` を使い、後の行の文字列を、edge を始めるなら残し、始めないなら `label-on-later-line` で報告して値を残しているか
 
 ## 既知の対処パターン
 
@@ -110,11 +113,13 @@ TPL-2542 の「区切りの後で次の行を消費しない」は、カンマ�
   無いとき edge を読み切って `undefined` を返し、`ctx.tryParseEdge` は `{ edge: undefined }` で
   「edge を読んだが target が無い」を伝える（#3767）
 - **共有のヘルパーで止める**: `node-path.ts` の `opensEdgeOnLaterLine(cursor, after)`。
-  `readNodeIdPathTail`（末尾のドットの後の段）、`parseEdge`（positional label）、
-  `parseLink`（link の label）、`parseAuthorIdSuffix`（edge の `#id`）、`rejectMisplacedProperty` の `role`、
+  `readNodeIdPathTail`（末尾のドットの後の段）、`readOptionalLabel`（edge の positional label と link の label）、`parseAuthorIdSuffix`（edge の `#id`）、`rejectMisplacedProperty` の `role`、
   削除済みの `team` プロパティの回復（`block-contents.ts`）、organization 系の宣言の positional label と、
   id が無い宣言の本体（`org-parser.ts` の `opensNextEdge`）がこれを使う。行は token の終わり（lexer が付ける `end`）で比べる。`parseEdge` は `ctx.previous()` と比べる。
   末尾のドットのとき `toEnd` は読まずに残した次の行の token を指すため
+- **行を越えない要素は、読んだうえで error にする**: `property-readers.ts` の
+  `readOptionalLabel(ctx, after, construct)`。`opensEdgeOnLaterLine` が真なら読まずに残し、偽で後の行に
+  あれば `label-on-later-line` を文字列に出して、値を label として返す（#3766）
 - **同じ順でも逆の順でも同じモデルになることを比べる**: 2 本の edge を入れ替えて書いた
   source が、同じ edge の集合になることを確かめると、片方の順だけで通るテストを避けられる
 
@@ -123,8 +128,11 @@ TPL-2542 の「区切りの後で次の行を消費しない」は、カンマ�
 - `packages/core/src/parser/optional-string-next-edge.test.ts` — system 直下（`->` / `-->`、
   宣言の順を入れ替えたモデルとの比較、複数行の文字列）、node の block の中（暗黙の source の edge・
   link・削除済みの `team` の後）、
-  末尾のドットの後、変わらないもの（次の行に書いた label、`-> b` / `"calls"` / `-> c`、同じ行の
-  書き損じ）
+  末尾のドットの後、自分の行で edge を始めない文字列（次の行に書いた label、`-> b` / `"calls"` / `-> c`、
+  同じ行の書き損じ）
+- `packages/core/src/parser/label-on-later-line.test.ts` — 後の行の label が edge と link のどの場所でも
+  error 1 件になり、値が残ること。後の行に続けてよいもの（矢印、target、段、tags、`#<id>`、block、URL）と、
+  次の行で始まる edge が error にならないこと（#3766）
 - `packages/core/src/parser/required-value-next-edge.test.ts` — 必須の値の reader ごとに、値の位置に
   次の行の `"x y" -> b` を置いたとき値にならず、診断が構文の先頭に 1 件出ること。target の無い edge と
   URL の無い link がモデルに残らないこと。変わらないもの（同じ行の値、次の行の値で矢印が続かない形、
@@ -136,3 +144,10 @@ TPL-2542 の「区切りの後で次の行を消費しない」は、カンマ�
   the next line unconsumed」と「reads a segment whose following arrow is on a later line」
 - `packages/core/src/index.test.ts` — `ARROW_PAIR` の 2 つの宣言順で、`->` を含む端点の edge が
   それぞれの canonical id とスタイルで描かれる
+
+## 派生元 spec
+
+- `docs/spec/syntax.md` / `docs/spec/syntax.ja.md` — §Statements and line breaks（1 つの文は複数の行に
+  分けて書いてよいこと、カンマ区切りのリストと edge・link の label は行を越えないこと、自分の行で edge を
+  始める id と文字列は必ず次の文の始まりになること）。本 TPL は、値を読む reader がその境目を越えて次の文の
+  token を読んだときに検出する観点。

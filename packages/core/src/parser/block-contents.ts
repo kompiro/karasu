@@ -13,7 +13,7 @@ import { INFRA_KIND_SET, CLIENT_RESOURCE_KINDS } from "../types/ast.js";
 import { KRS_KEYWORD_TOKEN_TYPES } from "../lexer/lexer.js";
 import { LOGICAL_CONTAINMENT } from "../builtins/reference-data.js";
 import { stitchKebabTail } from "./kebab-name.js";
-import { opensEdgeOnLaterLine } from "./node-path.js";
+import { endLine, opensEdgeOnLaterLine } from "./node-path.js";
 import { consumeRejected, rejectConstruct, rejectEdge, rejectNode } from "./rejected-construct.js";
 import { handleNestedLegend } from "./legend-parser.js";
 import {
@@ -365,12 +365,12 @@ function parseClientResource(ctx: ParseContext): ClientResource {
     // follows on the same line: a lone string is the name, as it always was.
     idToken.type === TokenType.StringLiteral &&
     ctx.peekAt(1).type === TokenType.StringLiteral &&
-    ctx.peekAt(1).loc.line === endLineOf(idToken) &&
+    ctx.peekAt(1).loc.line === endLine(idToken) &&
     !opensEdgeOnLaterLine(ctx, last)
   ) {
     id = ctx.advance().value;
     last = idToken;
-  } else if (KRS_KEYWORD_TOKEN_TYPES.has(idToken.type) && idToken.loc.line === endLineOf(last)) {
+  } else if (KRS_KEYWORD_TOKEN_TYPES.has(idToken.type) && idToken.loc.line === endLine(last)) {
     // A word the lexer reads as a keyword (`table`, `storage`, …) cannot be an
     // id. Consumed, so the name after it is still read.
     ctx.error("expected-identifier", { got: String(idToken.type), value: idToken.value });
@@ -400,11 +400,6 @@ function parseClientResource(ctx: ParseContext): ClientResource {
     name: nameToken?.value ?? "",
     loc,
   };
-}
-
-/** The line a token ends on (a string literal may span lines). */
-function endLineOf(token: Token): number {
-  return (token.end ?? token.loc).line;
 }
 
 function parseClientCapability(ctx: ParseContext): import("../types/ast.js").ClientCapability {

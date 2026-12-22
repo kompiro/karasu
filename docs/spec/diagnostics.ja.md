@@ -359,6 +359,7 @@ token が妥当な構文を成さないときに上がる低レベルのパー�
 | `expected-property-value` | KRS106 | error | パーサがプロパティ値を期待した。 |
 | `expected-id-after` | KRS107 | error | パーサがプロパティ keyword の後に id を期待した。 |
 | `infra-path-too-long` | KRS108 | error | `table` 対応や `resource` 参照が `<Infra>.<Leaf>` の leaf より先に続く（3 段目、または leaf の後のドット）。 |
+| `label-on-later-line` | KRS120 | error | エッジのラベルが接続先より後の行に、または `link` のラベルが URL より後の行に書かれている（[syntax.ja.md](syntax.ja.md#文と改行)）。文字列はラベルとして残す。その行に `->` か `-->` が続く文字列は次のエッジの起点なので、報告しない。 |
 | `invalid-node-kind` | KRS109 | error | node kind の keyword が認識されない。 |
 | `property-not-for-node-kind` | KRS110 | error | プロパティがその node kind に対して妥当でない。 |
 | `link-url-scheme-not-allowed` | KRS111 | warning | `link` URL の scheme が許可集合（http / https / mailto）に無い。 |
