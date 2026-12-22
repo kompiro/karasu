@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { parseExpression } from "@babel/parser";
 import { afterAll, describe, expect, it } from "vitest";
 import { DIAGNOSTIC_IDS } from "../../packages/core/src/types/diagnostic-ids.js";
 import {
@@ -11,6 +12,7 @@ import {
   astroTemplate,
   lineOf,
   literalString,
+  moduleTarget,
   parseFile,
   trackedFiles,
   walk,
@@ -22,7 +24,7 @@ import {
 // Problems panel. This reads every source file in the packages and in
 // functions/ (core included: core cannot import i18n, so a map there is always
 // a re-implementation; `.astro` files by their frontmatter and the <script>
-// blocks the browser runs as code, and the rest of the file, data scripts
+// blocks after it the browser runs as code, and the rest of the file, data scripts
 // such as JSON-LD included, as markup). It fails on a top-level declaration that
 // names three or more of the values, in kebab or camelCase, as any of: a
 // `case` label, an object key, a side of an `===` / `!==` comparison, the head
@@ -54,7 +56,9 @@ import {
 // `if` chain on something other than `===` (`startsWith`, a regex); rows added
 // one by one (`rows.push({ kind, text })`) or a one-row array; a second map
 // inside a listed declaration. A source file of a kind it does not read fails
-// rather than being skipped, and so does an import it cannot resolve.
+// rather than being skipped, and so does an import it cannot resolve: a
+// tsconfig `paths` alias is resolved from the tsconfig as TypeScript reads it,
+// and a specifier that is no path, alias or installed package fails.
 
 /**
  * A declaration allowed to hold a map of the values: a top-level `const`,
@@ -266,15 +270,26 @@ function valuesInJson(file: string): Map<string, number> {
   try {
     parsed = JSON.parse(text);
   } catch {
-    // tsconfig.json and the like carry comments; strip them and try again.
+    // tsconfig.json and the like are JSON with comments and trailing commas,
+    // which a JavaScript parser reads as an object literal.
+    let expression: Node;
     try {
-      parsed = JSON.parse(text.replace(/^\s*\/\/.*$/gm, "").replace(/,(\s*[}\]])/g, "$1"));
+      expression = parseExpression(text) as unknown as Node;
     } catch (error) {
       throw new Error(
-        `${file} is neither JSON nor JSON with line comments: ${(error as Error).message}`,
-        { cause: error },
+        `${file} is neither JSON nor JSON with comments: ${(error as Error).message}`,
+        {
+          cause: error,
+        },
       );
     }
+    walk(expression, (n) => {
+      if (n.type !== "ObjectProperty") return;
+      const key = literalString(n.key);
+      const code = key === undefined ? undefined : VALUES.get(key);
+      if (code !== undefined) found.set(code, 0);
+    });
+    return found;
   }
   visit(parsed);
   return found;
@@ -353,35 +368,22 @@ function specifiersOf(file: string): string[] {
   return found;
 }
 
-/** The `paths` aliases of the package a file is in (`@/*` → `src/*`). */
-function aliasesOf(file: string): [string, string][] {
-  const pkg = /^(packages\/[^/]+)\//.exec(relative(ROOT, resolve(ROOT, file)))?.[1];
-  if (pkg === undefined || !existsSync(resolve(ROOT, pkg, "tsconfig.json"))) return [];
-  const config = JSON.parse(readFileSync(resolve(ROOT, pkg, "tsconfig.json"), "utf8")) as {
-    compilerOptions?: { paths?: Record<string, string[]> };
-  };
-  return Object.entries(config.compilerOptions?.paths ?? {}).map(([from, [to]]) => [
-    from.replace(/\*$/, ""),
-    join(pkg, to.replace(/\*$/, "")),
-  ]);
-}
-
-/** The tracked file a specifier names, or undefined for a package outside. */
+/**
+ * The tracked file a specifier names, or undefined for a package outside. A
+ * path is relative or a tsconfig `paths` alias, read as TypeScript reads it
+ * (`moduleTarget`); a specifier that is neither throws there.
+ */
 function resolveImport(file: string, specifier: string, known: Set<string>): string | undefined {
-  const bare = specifier.replace(/\?.*$/, "");
-  let base: string | undefined;
-  if (bare.startsWith(".")) base = join(dirname(file), bare);
-  else {
-    const alias = aliasesOf(file).find(([from]) => bare.startsWith(from));
-    if (alias === undefined) return undefined;
-    base = join(alias[1], bare.slice(alias[0].length));
-  }
-  const stem = base.replace(/\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$/, "");
-  const candidates = [
-    base,
-    ...["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "astro"].map((e) => `${stem}.${e}`),
-    ...["ts", "tsx", "js"].map((e) => join(base, `index.${e}`)),
-  ];
+  const target = moduleTarget(file, specifier);
+  if (target.kind === "package") return undefined;
+  const candidates = target.bases.flatMap((base) => {
+    const stem = base.replace(/\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$/, "");
+    return [
+      base,
+      ...["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "astro"].map((e) => `${stem}.${e}`),
+      ...["ts", "tsx", "js"].map((e) => join(base, `index.${e}`)),
+    ];
+  });
   const hit = candidates.find((c) => known.has(c));
   if (hit === undefined) {
     throw new Error(
@@ -505,6 +507,15 @@ describe("Warning and Diagnostic values become text only in the i18n renderers (
       valuesInJson(write("c.json", `{ "domain-dispersal": "a", "x": { "styleConflict": "b" } }`))
         .size,
     ).toBe(2);
+    // JSON with comments of both kinds and trailing commas, as tsconfig allows.
+    expect(
+      valuesInJson(
+        write(
+          "d.json",
+          `{ /* a */ "domain-dispersal": "a", // b\n "x": { "styleConflict": "b", }, }`,
+        ),
+      ).size,
+    ).toBe(2);
     // An .astro file: its frontmatter is code, its template markup.
     const astro = scan(
       write(
@@ -595,6 +606,28 @@ describe("Warning and Diagnostic values become text only in the i18n renderers (
     expect(() => testSupport([write("broken.ts", `import "./missing.js";`)], new Set())).toThrow(
       /cannot find the file/,
     );
+    // A tsconfig `paths` alias is an import too, read from the tsconfig as
+    // TypeScript reads it (comments and trailing commas included).
+    const aliased = join(dir, "aliased");
+    mkdirSync(join(aliased, "src", "fixtures"), { recursive: true });
+    const put = (name: string, text: string) => {
+      writeFileSync(join(aliased, name), text);
+      return join(aliased, name);
+    };
+    put(
+      "tsconfig.json",
+      `{\n  // the probe's alias\n  "compilerOptions": { "paths": { "@/*": ["./src/*",], }, },\n}\n`,
+    );
+    const aliasedFiles = [
+      put("src/product.ts", `import { S } from "@/fixtures/shared.js"; export const P = S;`),
+      put("src/a.test.ts", `import { S } from "@/fixtures/shared.js";`),
+      put("src/fixtures/shared.ts", `export const S = 1;`),
+    ];
+    expect([...testSupport(aliasedFiles, new Set())]).toEqual([]);
+    // An alias nothing maps is refused, not read as a package outside.
+    expect(() =>
+      testSupport([put("src/unknown.ts", `import { S } from "~/fixtures/shared.js";`)], new Set()),
+    ).toThrow(/names no installed package/);
   });
 
   it("finds a map only in the renderers and the declarations listed with a reason", () => {

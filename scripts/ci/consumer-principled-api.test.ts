@@ -29,12 +29,15 @@ import { ROOT, SCRIPT_FILE, TEST_FILE, trackedFiles } from "./source-ast.js";
 //   core from `devDependencies`), plus `functions/` while it reaches core
 //   or a consumer by any load form (`import`, `import type`, `export … from`,
 //   `export * from`, `import()`, `require()`, an `import("…")` type), by name
-//   or by path. A new package that depends on core is scanned at once;
+//   or by path (a tsconfig `paths` alias read as TypeScript reads it; a
+//   specifier that is no path, alias or installed package fails). A new
+//   package that depends on core is scanned at once;
 //   leaving it out takes an entry in NOT_CONSUMERS with a reason.
 //
 // `consumer-principled-api.ts` says how each form is read. The source read is
 // every `.ts` / `.tsx` / `.js`-family file and the code of every `.astro` file
-// (frontmatter and `<script>` blocks). Core is reached by its package name,
+// (frontmatter, and the `<script>` blocks after it that the browser runs: no
+// `type`, an empty one or a JavaScript one). Core is reached by its package name,
 // or by a `../` path to core's directory, its `src` or `src/index` (read as
 // core itself, which is how docs-site's scripts reach it); a path further into
 // core's source is refused outright. Refused besides a twin import:
@@ -49,12 +52,16 @@ import { ROOT, SCRIPT_FILE, TEST_FILE, trackedFiles } from "./source-ast.js";
 //   whose value nobody reads (`void import(core)`) uses no name. A lazy twin
 //   has no opt-out: import it statically under one;
 // - an opt-out that names no rule, gives no reason, is not a next-line disable
-//   on a one-name import of a twin, no longer silences anything (oxlint runs
+//   on a one-name import of a twin, covers two core imports on one line, no
+//   longer silences anything (oxlint runs
 //   with `--report-unused-disable-directives`), or names
 //   `no-restricted-imports` on a line whose core import was deleted: on a
 //   line that imports nothing, or above another module's import that the
 //   repo's own lint (`.oxlintrc.json`, run the same way) does not restrict
-//   either. One the repo's lint still uses serves its rule and passes;
+//   either. One the repo's lint still uses serves its rule and passes. What
+//   an opt-out covers is what oxlint silences with it: a block disable runs
+//   to the `enable` that closes it, so one closed before any core import is
+//   not this check's;
 // - commander's `.parse()` (#507) on a name that holds a `Command`: one
 //   imported from commander, typed with its type, assigned or initialised
 //   from one (fields `this.x` included), or returned by a function or method.
@@ -81,10 +88,10 @@ afterAll(() => rmSync(work, { recursive: true, force: true }));
 
 let probeCount = 0;
 /** Check one probe file and return the lines it was refused on. */
-function refusedLines(text: string): number[] {
+function refusedLines(text: string, name = "probe.ts"): number[] {
   const dir = join(work, `p${probeCount++}`);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "probe.ts"), text);
+  writeFileSync(join(dir, name), text);
   // Stands in for the repo's lint: it restricts one other module.
   writeFileSync(
     join(dir, "repo-oxlintrc.json"),
@@ -92,7 +99,7 @@ function refusedLines(text: string): number[] {
       rules: { "no-restricted-imports": ["error", { paths: [{ name: "react/jsx-runtime" }] }] },
     }),
   );
-  return principledApiProblems(dir, ["probe.ts"], CONVENIENCE, join(dir, "repo-oxlintrc.json"))
+  return principledApiProblems(dir, [name], CONVENIENCE, join(dir, "repo-oxlintrc.json"))
     .map((p) => Number(/:(\d+):/.exec(p)?.[1]))
     .sort((a, b) => a - b);
 }
@@ -212,6 +219,40 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
     expect(refusedLines(lines.join("\n"))).toEqual([3, 5, 7, 9, 9, 15, 20, 22, 26]);
   });
 
+  it("matches an opt-out to the core imports oxlint silences with it", () => {
+    const lines = [
+      `// oxlint-disable-next-line no-restricted-imports -- one reason for two`,
+      `import { compile } from "${CORE}"; import { buildAllViewsSvg } from "${CORE}";`,
+      `/* oxlint-disable no-restricted-imports -- the repo's rule for another module */`,
+      `import { jsx } from "react/jsx-runtime";`,
+      `/* oxlint-enable no-restricted-imports */`,
+      `// oxlint-disable-next-line no-restricted-imports -- one text by design`,
+      `import { compile as c2 } from "${CORE}";`,
+      `/* oxlint-disable no-restricted-imports -- closed, but around a twin */`,
+      `import { buildAllViewsSvg as b2 } from "${CORE}";`,
+      `/* oxlint-enable no-restricted-imports */`,
+      `/* oxlint-disable no-restricted-imports -- an enable with no rule does not close it */`,
+      `/* oxlint-enable */`,
+      `import { compile as c3 } from "${CORE}";`,
+    ];
+    // 1: one next-line opt-out silences both imports on its line. 3 is closed
+    // before the next core import, so 6 is that import's own; 8 is closed
+    // too, but covers a twin; 11 stays open past an enable that names no
+    // rule (oxlint closes a rule's disable only by an enable of that rule).
+    expect(refusedLines(lines.join("\n"))).toEqual([1, 8, 11]);
+  });
+
+  it("reads the scripts of an .astro file, an empty type included", () => {
+    const lines = [
+      `---`,
+      `const example = "<script>import('${CORE}')</script>";`,
+      `---`,
+      `<script type="">const { compile } = await import("${CORE}");</script>`,
+      `<script type="application/ld+json">{ "compile": "${CORE}" }</script>`,
+    ];
+    expect(refusedLines(lines.join("\n"), "probe.astro")).toEqual([4]);
+  });
+
   it("refuses commander's parse() on each way a name can hold a Command", () => {
     const lines = [
       `import { program, Command as Cmd, type Command } from "commander";`,
@@ -236,6 +277,10 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
     mkdirSync(join(dir, "functions"), { recursive: true });
     mkdirSync(join(dir, "app"), { recursive: true });
     writeFileSync(join(dir, "app", "package.json"), JSON.stringify({ name: "@probe/app" }));
+    // The packages the probes name, installed where a load from functions/ finds them.
+    for (const name of ["zod", "@probe/app"]) {
+      mkdirSync(join(dir, "node_modules", name), { recursive: true });
+    }
     const roots = [relative(ROOT, join(dir, "app"))];
     const forms = {
       staticImport: `import { a } from "../app/x.js";`,

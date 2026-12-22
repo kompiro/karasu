@@ -15,6 +15,20 @@ const write = (name: string, text: string) => {
   return join(work, name);
 };
 
+/** Each variable a file declares, as `name@line`. */
+function declaredNames(file: string): string[] {
+  const names: string[] = [];
+  walk(parseFile(file).program, (n: Node) => {
+    if (n.type !== "VariableDeclarator") return;
+    const id = n.id as Node;
+    if (id.type === "Identifier") names.push(`${id.name as string}@${lineOf(n)}`);
+    for (const p of (id.properties as Node[] | undefined) ?? []) {
+      names.push(`${(p.key as Node).name as string}@${lineOf(n)}`);
+    }
+  });
+  return names;
+}
+
 describe("parseFile", () => {
   it("reads what TypeScript and Node accept: decorators, accessor fields, a CommonJS top-level return", () => {
     expect(() =>
@@ -55,6 +69,37 @@ describe("parseFile", () => {
     expect(template[3]).toContain("schema.org");
     expect(template[5]).toBe(`<script>${" ".repeat("const b = 2;".length)}</script>`);
     expect(template[7]).toBe(`<p data-k="v">{a}</p>`);
+  });
+
+  it("looks for <script> blocks after the frontmatter only, as oxlint's Astro loader does", () => {
+    const text = [
+      `---`,
+      `const example = "<script>const = ;</script>";`,
+      `---`,
+      `<script>const real = 1;</script>`,
+    ].join("\n");
+    expect(declaredNames(write("fence.astro", text))).toEqual(["example@2", "real@4"]);
+  });
+
+  it("reads a <script> as the browser does: an empty or legacy JavaScript type is code, a data- attribute is not its type", () => {
+    const text = [
+      `<script type="">const { compile } = await import("@karasu-tools/core");</script>`,
+      `<script type>const bare = 1;</script>`,
+      `<script data-type="application/ld+json">const dataAttribute = 1;</script>`,
+      `<script type="text/x-javascript">const legacy = 1;</script>`,
+      `<script type="text/javascript; charset=utf-8">const parameter = 1;</script>`,
+      `<script language="javascript">const language = 1;</script>`,
+      `<script type="application/ld+json">{ "@context": "https://schema.org" }</script>`,
+      `<script type="importmap">{ "imports": {} }</script>`,
+    ].join("\n");
+    expect(declaredNames(write("types.astro", text))).toEqual([
+      "compile@1",
+      "bare@2",
+      "dataAttribute@3",
+      "legacy@4",
+      "parameter@5",
+      "language@6",
+    ]);
   });
 
   it("throws with the path on a file that does not parse", () => {

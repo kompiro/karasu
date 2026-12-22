@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { trackedFiles } from "./source-ast.js";
 import { describeWidened, widenedReads } from "./typeof-table-widening.js";
@@ -17,12 +17,16 @@ import { describeWidened, widenedReads } from "./typeof-table-widening.js";
 // vitest's `expectTypeOf` / `assertType` (known by binding: an aliased import,
 // `v.expectTypeOf` off a namespace import, or the global), or an alias
 // `type R = typeof T` read one of those ways. A name is resolved in the scope
-// it is read in: a parameter or local of the same name inside a function is
-// another binding. A type argument of a utility
+// it is read in: a parameter (a constructor's parameter property included)
+// or local of the same name inside a function is another binding, and a name
+// read in a parameter's default value is not one. An import is followed
+// through relative paths and tsconfig `paths` aliases. A type argument of a utility
 // type (`Partial`, `Pick`, `ReturnType`, `Record`) reshapes the value's type
 // rather than comparing it, so it does not count.
 // `typeof-table-widening.ts` says how each read is resolved. An import the
-// scan cannot follow fails the test when a `typeof` needs it; a generic type
+// scan cannot follow (a missing file, a specifier that is no path, alias or
+// installed package, a tsconfig TypeScript reports an error in) fails the
+// test when a `typeof` needs it; a generic type
 // imported from such a module is read as "not an assertion helper" instead.
 // The failure line names both fixes: a named element type, or the table's
 // literals kept and checked with `satisfies` / `as const satisfies`.
@@ -50,6 +54,7 @@ function probe(files: Record<string, string>): string[] {
   const dir = join(work, `p${probeCount++}`);
   mkdirSync(dir, { recursive: true });
   return Object.entries(files).map(([name, text]) => {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
     return join(dir, name);
   });
@@ -215,6 +220,57 @@ export function f() {
       "main.ts": `const a = b;\nconst b = a;\ntype K = (typeof a)[number];\n`,
     });
     expect(flagged([loop])).toEqual([]);
+  });
+
+  it("binds only the names a parameter declares, not the names its default value reads", () => {
+    const [main] = probe({
+      "main.ts": `
+interface Row { kind: "a" | "b" }
+const T: readonly Row[] = [];
+export function f(x = T.length) { type K = (typeof T)[number]; return x; }
+export function g({ a = use(T) }: { a?: number }) { type K = (typeof T)[number]; return a; }
+export const h = ([b = () => T] = []) => { type K = (typeof T)[number]; return b; };
+export function k(...[c = T]: Row[][]) { type K = (typeof T)[number]; return c; }
+export function m() { const { d = T } = {} as { d?: Row[] }; type K = (typeof T)[number]; return d; }
+function use(_: unknown) { return 1; }
+`,
+    });
+    expect(widenedReads([main]).widened.map((w) => w.at.replace(/.*:/, ""))).toEqual([
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+    ]);
+    // A constructor's parameter property declares its parameter: the read
+    // inside the constructor is the parameter, not the table outside.
+    const [property] = probe({
+      "main.ts": `
+const x: readonly string[] = [];
+export class C { constructor(private x: readonly string[]) { type E = (typeof x)[number]; } }
+`,
+    });
+    expect(flagged([property])).toEqual([]);
+  });
+
+  it("follows a tsconfig paths alias as TypeScript does, and refuses one it cannot resolve", () => {
+    const paths = probe({
+      // JSON with a comment and trailing commas, as tsc reads it.
+      "tsconfig.json": `{\n  // the probe's alias\n  "compilerOptions": { "paths": { "@/*": ["./src/*",], }, },\n}\n`,
+      "src/table.ts": TABLE,
+      "main.ts": `import { ROWS } from "@/table.js";\ntype K = (typeof ROWS)[number];\n`,
+    });
+    expect(flagged([paths[2]])).toEqual(["ROWS (a type annotation fixes its type)"]);
+    const [unknown] = probe({
+      "main.ts": `import { ROWS } from "~/table.js";\ntype K = (typeof ROWS)[number];\n`,
+    });
+    expect(() => widenedReads([unknown])).toThrow(/names no installed package/);
+    const broken = probe({
+      "tsconfig.json": `{ "extends": "./nowhere.json", "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }`,
+      "src/table.ts": TABLE,
+      "main.ts": `import { ROWS } from "@/table.js";\ntype K = (typeof ROWS)[number];\n`,
+    });
+    expect(() => widenedReads([broken[2]])).toThrow(/TS5083/);
   });
 
   it("passes a table that keeps its literals, and declarations that need an annotation", () => {

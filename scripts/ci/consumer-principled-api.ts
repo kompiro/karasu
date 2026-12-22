@@ -16,8 +16,16 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
-import { type Node, ROOT, lineOf, literalString, parseFile, walk } from "./source-ast.js";
+import { dirname, join, relative, resolve } from "node:path";
+import {
+  type Node,
+  ROOT,
+  lineOf,
+  literalString,
+  moduleTarget,
+  parseFile,
+  walk,
+} from "./source-ast.js";
 
 export const CORE = "@karasu-tools/core";
 
@@ -121,8 +129,10 @@ function moduleSpecifiers(file: string): string[] {
 
 /**
  * Whether `functions/` reaches core: by core's name or a path to its entry, by
- * a consumer package's name, or by a relative path into a consumer package.
- * `roots` are the consumers' directories, relative to the repo root.
+ * a consumer package's name, or by a path into a consumer package, relative
+ * or through a tsconfig `paths` alias. `roots` are the consumers' directories,
+ * relative to the repo root. A specifier that is neither a path nor an
+ * installed package throws (`moduleTarget`), so an alias cannot hide a load.
  */
 export function reachesCore(files: string[], roots: string[]): boolean {
   const names = new Set(
@@ -135,12 +145,16 @@ export function reachesCore(files: string[], roots: string[]): boolean {
   return files.some((file) =>
     moduleSpecifiers(file).some((specifier) => {
       if (isCore(specifier) || specifier.startsWith(`${CORE}/`)) return true;
-      if (specifier.startsWith(".") && CORE_SOURCE_PATH.test(specifier)) return true;
-      const bare = /^(@[^/]+\/[^/]+|[^./@][^/]*)/.exec(specifier)?.[1];
-      if (bare !== undefined && names.has(bare)) return true;
-      if (!specifier.startsWith(".")) return false;
-      const target = relative(ROOT, resolve(ROOT, file, "..", specifier));
-      return roots.some((root) => target === root || target.startsWith(`${root}/`));
+      const target = moduleTarget(file, specifier);
+      if (target.kind === "package") return names.has(target.name);
+      return target.bases.some((base) => {
+        const absolute = resolve(ROOT, base);
+        const path = relative(ROOT, absolute);
+        // Core by a path, as `isCore` reads one: to its entry, or into its source.
+        const fromFile = relative(dirname(resolve(ROOT, file)), absolute);
+        if (CORE_SOURCE_PATH.test(path) || CORE_ENTRY_PATH.test(fromFile)) return true;
+        return roots.some((root) => path === root || path.startsWith(`${root}/`));
+      });
     }),
   );
 }
@@ -149,25 +163,70 @@ const DIRECTIVE =
   /^\s*(?:eslint|oxlint)-(disable|disable-line|disable-next-line|enable)(?=\s|$)(.*)$/s;
 
 interface Directive {
+  /** The comment's last line, where oxlint reports it as unused. */
   line: number;
   kind: string;
   rules: string[];
   reason: string;
+  /**
+   * The offsets the directive silences its rules over, as oxlint builds them
+   * (oxc `crates/oxc_linter/src/disable_directives.rs`): a next-line disable
+   * from the comment to the end of the next line; a line disable from the
+   * start of its line to the comment; a block disable from the comment to the
+   * first later `enable` that closes it, or to the end of the file. An
+   * `enable` with no rule closes only a disable with no rule, and one with
+   * rules closes the disable of each rule it names, by the same spelling.
+   */
+  from: number;
+  to: number;
 }
 
-function directivesOf(comments: Node[]): Directive[] {
-  const out: Directive[] = [];
-  for (const comment of comments) {
+function directivesOf(comments: Node[], text: string): Directive[] {
+  const parsed = comments.flatMap((comment) => {
     const match = DIRECTIVE.exec(comment.value as string);
-    if (!match || match[1] === "enable") continue;
+    if (!match) return [];
     const [rules, ...reason] = match[2].split(/\s--\s/);
+    return [
+      {
+        comment,
+        kind: match[1],
+        rules: rules.split(/[\s,]+/).filter((r) => r !== ""),
+        reason: reason.join(" -- ").trim(),
+      },
+    ];
+  });
+  const out: Directive[] = [];
+  parsed.forEach(({ comment, kind, rules, reason }, index) => {
+    if (kind === "enable") return;
+    const start = comment.start as number;
+    const end = comment.end as number;
+    let from = end;
+    let to: number;
+    if (kind === "disable-next-line") {
+      const afterLine = text.indexOf("\n", end);
+      const nextLineEnd = afterLine === -1 ? -1 : text.indexOf("\n", afterLine + 1);
+      to = afterLine === -1 ? text.length : nextLineEnd === -1 ? text.length : nextLineEnd;
+    } else if (kind === "disable-line") {
+      from = text.lastIndexOf("\n", start - 1) + 1;
+      to = start;
+    } else {
+      const closes = (e: (typeof parsed)[number]) =>
+        e.kind === "enable" &&
+        (rules.length === 0
+          ? e.rules.length === 0
+          : e.rules.some((r) => rules.includes(r) && /(^|\/)no-restricted-imports$/.test(r)));
+      const enable = parsed.slice(index + 1).find(closes);
+      to = enable === undefined ? text.length : (enable.comment.start as number);
+    }
     out.push({
       line: (comment.loc as unknown as { end: { line: number } }).end.line,
-      kind: match[1],
-      rules: rules.split(/[\s,]+/).filter((r) => r !== ""),
-      reason: reason.join(" -- ").trim(),
+      kind,
+      rules,
+      reason,
+      from,
+      to,
     });
-  }
+  });
   return out;
 }
 
@@ -388,7 +447,8 @@ function readTree(
   const otherOptOutLines = new Set<number>();
   const { program, comments } = parseFile(file);
   const at = (n: Node) => `${file}:${lineOf(n)}`;
-  const importsByLine = new Map<number, Node>();
+  // Every declaration, also two on one line: a line can hold more than one.
+  const coreDeclarations: Node[] = [];
   const parents = new Map<Node, Node | null>();
   walk(program, (n, parent) => parents.set(n, parent));
   walk(program, (n) => {
@@ -397,7 +457,7 @@ function readTree(
         n.type === "ExportNamedDeclaration" ||
         n.type === "ExportAllDeclaration") &&
       isCore(literalString(n.source));
-    if (fromCore) importsByLine.set(lineOf(n), n);
+    if (fromCore) coreDeclarations.push(n);
     if (fromCore && n.type === "ExportAllDeclaration") {
       problems.push(
         `${at(n)}: \`export *\` from core is refused at a consumer boundary: the twin check cannot see which names it passes on.`,
@@ -458,12 +518,12 @@ function readTree(
   // Only an opt-out that can silence this check on a core import is judged
   // here: a `no-restricted-imports` disable above another import serves the
   // repo's own rules for that package (the app's and e2e's), and is theirs.
-  const coreImports = [...importsByLine.values()].map((n) => ({
+  const coreImports = coreDeclarations.map((n) => ({
     start: lineOf(n),
-    end: (n.loc as unknown as { end: { line: number } }).end.line,
+    from: n.start as number,
+    to: n.end as number,
     node: n,
   }));
-  const coreImportOn = (line: number) => coreImports.find((r) => r.start <= line && line <= r.end);
   // Every import or re-export from any module, to tell an opt-out left above
   // a deleted import from one that serves the repo's rule for another module.
   const anyImports: [number, number][] = [];
@@ -472,26 +532,24 @@ function readTree(
       n.type === "ImportDeclaration" ||
       n.type === "ExportAllDeclaration" ||
       (n.type === "ExportNamedDeclaration" && n.source);
-    if (isImport) {
-      anyImports.push([lineOf(n), (n.loc as unknown as { end: { line: number } }).end.line]);
-    }
+    if (isImport) anyImports.push([n.start as number, n.end as number]);
   });
-  for (const d of directivesOf(comments)) {
+  const overlaps = (d: Directive, [from, to]: [number, number]) => from < d.to && d.from < to;
+  for (const d of directivesOf(comments, readFileSync(file, "utf8"))) {
     if (!silencesImports(d)) continue;
-    const line = d.kind === "disable-line" ? d.line : d.line + 1;
-    const target =
-      d.kind === "disable" ? coreImports.find((r) => r.start > d.line) : coreImportOn(line);
+    const covered = coreImports.filter((r) => overlaps(d, [r.from, r.to]));
     const where = `${file}:${d.line}`;
-    if (target === undefined) {
-      // A `no-restricted-imports` line disable on a line that imports nothing
+    if (covered.length === 0) {
+      // A block disable that covers no core import (closed by an enable
+      // before the next one, or with none after it) is not this check's. A
+      // `no-restricted-imports` line disable on a line that imports nothing
       // silences nothing in any config: its import was deleted.
-      const named = d.rules.length > 0;
-      const onImport = anyImports.some(([start, end]) => start <= line && line <= end);
-      if (named && d.kind !== "disable" && !onImport) {
+      if (d.kind === "disable" || d.rules.length === 0) continue;
+      if (!anyImports.some((range) => overlaps(d, range))) {
         problems.push(
           `${where}: this no-restricted-imports opt-out sits on no import; the import it served is gone, so remove it.`,
         );
-      } else if (named && d.kind !== "disable") {
+      } else {
         otherOptOutLines.add(d.line);
       }
       continue;
@@ -509,13 +567,19 @@ function readTree(
       );
       continue;
     }
-    if (d.kind !== "disable-next-line" || target.start !== d.line + 1) {
+    if (d.kind !== "disable-next-line" || covered.some((r) => r.start !== d.line + 1)) {
       problems.push(
         `${where}: opt out with \`oxlint-disable-next-line no-restricted-imports -- <reason>\` on the line above the import, not \`${d.kind}\` inside or around it, so each twin carries its own reason.`,
       );
       continue;
     }
-    const names = ((target.node.specifiers as Node[] | undefined) ?? []).map((spec) => {
+    if (covered.length > 1) {
+      problems.push(
+        `${where}: this opt-out covers ${covered.length} imports from core on the next line, and silences them all under one reason. Put each twin on a line of its own, under its own opt-out.`,
+      );
+      continue;
+    }
+    const names = ((covered[0].node.specifiers as Node[] | undefined) ?? []).map((spec) => {
       const imported = (spec.imported ?? spec.local) as Node;
       return (imported.name ?? imported.value) as string;
     });

@@ -10,14 +10,15 @@
 //
 // So the rule is about the reader, not a list of tables: every `typeof` in
 // TypeScript source is resolved to the declaration it names (in the same
-// file, through relative imports, through the workspace packages' entry
-// files and their re-exports), and that declaration must not fix its type.
+// file, through relative imports and tsconfig `paths` aliases, through the
+// workspace packages' entry files and their re-exports), and that
+// declaration must not fix its type.
 // `unique symbol` and ambient `declare` declarations can only be written with
 // an annotation, so they pass.
 
 import { existsSync } from "node:fs";
-import { dirname, join, normalize, resolve } from "node:path";
-import { type Node, ROOT, lineOf, parseFile, walk } from "./source-ast.js";
+import { join, resolve } from "node:path";
+import { type Node, ROOT, lineOf, moduleTarget, parseFile, walk } from "./source-ast.js";
 
 /** Where a workspace package's own entry lives, by package name. */
 const WORKSPACE_ENTRIES: Record<string, string> = {
@@ -113,15 +114,45 @@ function bindingsOf(file: string): Map<string, Binding[]> {
     list.push(binding);
     out.set(name, list);
   };
-  const addPattern = (pattern: unknown, role: Binding["role"], scope: Node) => {
-    walk(pattern, (n, parent) => {
-      if (n.type !== "Identifier") return;
-      // `{ a: b }` binds b, not a; a default value is an expression.
-      if (parent?.type === "ObjectProperty" && parent.key === n && !parent.shorthand) return;
-      if (parent?.type === "AssignmentPattern" && parent.right === n) return;
-      if (parent && parent.type.startsWith("TS")) return;
-      add(n.name as string, { node: n, role, scope });
-    });
+  /**
+   * The names a pattern declares, and only those: a default value
+   * (`x = T.length`), a computed key or a type annotation inside it is read,
+   * not declared. A pattern of a kind this does not know throws.
+   */
+  const addPattern = (pattern: Node, role: Binding["role"], scope: Node): void => {
+    switch (pattern.type) {
+      case "Identifier":
+        add(pattern.name as string, { node: pattern, role, scope });
+        return;
+      case "ObjectPattern":
+        for (const property of pattern.properties as Node[]) {
+          addPattern(
+            (property.type === "RestElement" ? property : property.value) as Node,
+            role,
+            scope,
+          );
+        }
+        return;
+      case "ArrayPattern":
+        for (const element of pattern.elements as (Node | null)[]) {
+          if (element) addPattern(element, role, scope);
+        }
+        return;
+      case "RestElement":
+        addPattern(pattern.argument as Node, role, scope);
+        return;
+      case "AssignmentPattern":
+        addPattern(pattern.left as Node, role, scope);
+        return;
+      // `constructor(private x: T)` declares the parameter `x`, as well as a field.
+      case "TSParameterProperty":
+        addPattern(pattern.parameter as Node, role, scope);
+        return;
+      default:
+        throw new Error(
+          `${file}:${lineOf(pattern)}: a binding pattern of type ${pattern.type}, which this scan does not know`,
+        );
+    }
   };
   walk(program, (n, parent) => {
     switch (n.type) {
@@ -187,7 +218,7 @@ function bindingsOf(file: string): Map<string, Binding[]> {
         }
         break;
       case "CatchClause":
-        if (n.param) addPattern(n.param, "other", n);
+        if (n.param) addPattern(n.param as Node, "other", n);
         break;
       default:
         break;
@@ -202,30 +233,34 @@ function bindingsOf(file: string): Map<string, Binding[]> {
 
 const isTypeScript = (file: string) => /\.[cm]?tsx?$/.test(file) && !file.endsWith(".d.ts");
 
-/** The repo file a specifier names from `file`, or "outside" for a dependency. */
+/**
+ * The repo file a specifier names from `file`, or "outside" for a dependency.
+ * A tsconfig `paths` alias is followed like a relative path; a specifier that
+ * is neither a path nor an installed package throws (`moduleTarget`).
+ */
 function resolveModule(file: string, specifier: string): string | "outside" {
   if (specifier in WORKSPACE_ENTRIES) return WORKSPACE_ENTRIES[specifier];
-  if (!specifier.startsWith(".")) {
-    if (specifier.startsWith("@karasu-tools/") || specifier.startsWith("karasu")) {
-      throw new Error(
-        `${file}: a typeof reads a binding from ${specifier}, a workspace package this scan ` +
-          "has no entry for. Add it to WORKSPACE_ENTRIES in scripts/ci/typeof-table-widening.ts.",
-      );
-    }
-    return "outside";
+  if (specifier.startsWith("@karasu-tools/") || specifier.startsWith("karasu")) {
+    throw new Error(
+      `${file}: a typeof reads a binding from ${specifier}, a workspace package this scan ` +
+        "has no entry for. Add it to WORKSPACE_ENTRIES in scripts/ci/typeof-table-widening.ts.",
+    );
   }
-  const base = normalize(join(dirname(file), specifier));
-  const stem = base.replace(/\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$/, "");
-  const candidates = [
-    base,
-    `${stem}.ts`,
-    `${stem}.tsx`,
-    `${stem}.mts`,
-    `${stem}.cts`,
-    `${stem}.d.ts`,
-    join(base, "index.ts"),
-    join(base, "index.tsx"),
-  ];
+  const target = moduleTarget(file, specifier);
+  if (target.kind === "package") return "outside";
+  const candidates = target.bases.flatMap((base) => {
+    const stem = base.replace(/\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$/, "");
+    return [
+      base,
+      `${stem}.ts`,
+      `${stem}.tsx`,
+      `${stem}.mts`,
+      `${stem}.cts`,
+      `${stem}.d.ts`,
+      join(base, "index.ts"),
+      join(base, "index.tsx"),
+    ];
+  });
   for (const candidate of candidates) {
     if (/\.[cm]?[jt]sx?$/.test(candidate) && existsSync(resolve(ROOT, candidate))) return candidate;
   }
@@ -482,7 +517,8 @@ function followModule(file: string, specifier: string): string | undefined {
   try {
     const target = resolveModule(file, specifier);
     return target === "outside" ? undefined : target;
-  } catch {
+  } catch (error) {
+    if ((error as Error).name === "TsconfigError") throw error;
     return undefined;
   }
 }
