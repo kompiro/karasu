@@ -98,6 +98,15 @@ organization X { team X { team T { member inner {} } } team T { member outer {} 
     expect(resolveTeamChain(orgsOf(TWO_ORGS), ["U"])?.path).toEqual(["B", "T", "U"]);
   });
 
+  it("keeps a level open when its organization is renamed, unless two could be meant", () => {
+    const renamed = "organization Bx { team V { member y {} } }";
+    const path = ["B", "V"];
+    expect(resolveTeamChain(orgsOf(renamed), path)?.path).toEqual(["Bx", "V"]);
+    expect(resolveTeamChain(orgsOf(`${renamed} organization C { team V {} }`), path)).toBeNull();
+    // `B` is still there, and lost its `V`: no other organization's team stands in.
+    expect(resolveTeamChain(orgsOf(`${renamed} organization B { team W {} }`), path)).toBeNull();
+  });
+
   it("names nothing for an organization alone or an unknown team", () => {
     expect(resolveTeamChain(orgsOf(TWO_ORGS), ["B"])).toBeNull();
     expect(resolveTeamChain(orgsOf(TWO_ORGS), ["A", "U"])).toBeNull();
@@ -169,5 +178,10 @@ describe("compileOrgDiff", () => {
     expect(await diff(A, renamed, ["C", "T"])).toEqual(["x unchanged"]);
     // A path of the before side reaches the same pair.
     expect(await diff(A, renamed, ["A", "T"])).toEqual(["x unchanged"]);
+
+    const moved = "organization A { team V {} } organization B { team T { member x {} } }";
+    const from = "organization A { team V {} team T { member x {} } } organization B { team W {} }";
+    expect(await diff(from, moved)).toEqual(["A.V unchanged", "B.T unchanged", "B.W removed"]);
+    expect(await diff(from, moved, ["B", "T"])).toEqual(["x unchanged"]);
   });
 });

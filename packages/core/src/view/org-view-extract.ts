@@ -60,6 +60,20 @@ function findTeamById(teams: TeamNode[], id: string): TeamNode | null {
   return null;
 }
 
+/** The teams `ids` names from the top of `organization` down, or `null`. */
+function walkTeams(organization: OrganizationBlock, ids: readonly string[]): TeamNode[] | null {
+  if (ids.length === 0) return null;
+  const teams: TeamNode[] = [];
+  let candidates = organization.teams;
+  for (const id of ids) {
+    const found = candidates.find((t) => t.id === id);
+    if (!found) return null;
+    teams.push(found);
+    candidates = teamChildren(found);
+  }
+  return teams;
+}
+
 /**
  * Walk an org view path to its team, or `null` when it names none.
  *
@@ -75,25 +89,24 @@ export function resolveTeamChain(
 ): ResolvedTeamChain | null {
   if (path.length === 0) return null;
 
+  const below = organizations.flatMap((organization) => {
+    const teams = walkTeams(organization, path.slice(1));
+    return teams ? [{ organization, teams, path: [organization.id, ...path.slice(1)] }] : [];
+  });
   // One file may hold two `organization` blocks with one id; the team may be in either.
-  for (const organization of organizations) {
-    if (path.length < 2 || organization.id !== path[0]) continue;
-    const teams: TeamNode[] = [];
-    let candidates = organization.teams;
-    for (const segment of path.slice(1)) {
-      const found = candidates.find((t) => t.id === segment);
-      if (!found) break;
-      teams.push(found);
-      candidates = teamChildren(found);
-    }
-    if (teams.length === path.length - 1) return { organization, teams, path: [...path] };
-  }
+  const named = below.find((chain) => chain.organization.id === path[0]);
+  if (named) return named;
 
   const teams: TeamNode[] = [];
   let candidates = organizations.flatMap((org) => org.teams);
   for (const segment of path) {
     const found = candidates.find((t) => t.id === segment) ?? findTeamById(candidates, segment);
-    if (!found) return null;
+    if (!found) {
+      // The organization was renamed under an open level: the level stays open
+      // as long as one organization alone has the rest of the path.
+      const renamed = !organizations.some((org) => org.id === path[0]);
+      return renamed && below.length === 1 ? below[0] : null;
+    }
     teams.push(found);
     candidates = teamChildren(found);
   }

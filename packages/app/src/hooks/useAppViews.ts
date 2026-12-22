@@ -165,12 +165,6 @@ interface UseAppViewsResult {
    * Top-level teams map to [] (visible at root); sub-teams map to their parent's path.
    */
   teamPathIndex: Map<string, string[]>;
-  /**
-   * Maps each team ID to the full org viewPath needed to show that team's children.
-   * e.g., top-level "ec-team" → ["ec-team"], sub-team "oncall" under "platform-team" →
-   * ["platform-team", "oncall"].
-   */
-  orgPathIndex: Map<string, string[]>;
   navigateActiveView: (view: ActiveView) => void;
   navigateViewPath: (path: string[]) => void;
   recompile: () => void;
@@ -448,7 +442,6 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       hasTeamDependencyView: organizations.length > 0,
     },
     teamPathIndex,
-    orgPathIndex,
     navigateActiveView,
     navigateViewPath,
     recompile,

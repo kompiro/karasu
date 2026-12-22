@@ -1,7 +1,12 @@
 import type { MemberNode, NodeIdPath, OrganizationBlock, TeamNode } from "../types/ast.js";
 import { nodePathRefId } from "../parser/node-path.js";
 import { quotedIdLiteral } from "../formatter/quote-id.js";
-import { extractOrgView, resolveTeamChain, type OrgViewSlice } from "../view/org-view-extract.js";
+import {
+  extractOrgView,
+  resolveTeamChain,
+  type OrgViewSlice,
+  type ResolvedTeamChain,
+} from "../view/org-view-extract.js";
 import type { ViewPath } from "../view/view-slice.js";
 import type { DiffState, EdgeDiffMeta, NodeDiffMeta } from "./view-diff.js";
 
@@ -215,15 +220,22 @@ function pairTopLevelTeams(before: OrgViewSlice, after: OrgViewSlice): Map<TeamN
 
 /**
  * The path that reaches, on each side, the team `path` names on the other. They
- * differ only when the team's organization does (see {@link pairTopLevelTeams}).
+ * differ only when the team's organization does (see {@link pairTopLevelTeams});
+ * a side that has no such team gets the root path.
  */
 function orgDiffPaths(
   before: OrganizationBlock[],
   after: OrganizationBlock[],
   path: ViewPath,
 ): { before: ViewPath; after: ViewPath } {
-  const inBefore = resolveTeamChain(before, path);
-  const inAfter = resolveTeamChain(after, path);
+  // A team of another organization than the one `path` names is not a match
+  // here: whether it is the same team is what the pairing decides.
+  const find = (organizations: OrganizationBlock[]): ResolvedTeamChain | null => {
+    const found = resolveTeamChain(organizations, path);
+    return found && (found.path[0] === path[0] || found.path.length > path.length) ? found : null;
+  };
+  const inBefore = find(before);
+  const inAfter = find(after);
   if (!inBefore === !inAfter) return { before: path, after: path };
 
   const beforeRoot = extractOrgView(before, []);
@@ -235,11 +247,11 @@ function orgDiffPaths(
   if (inAfter) {
     const prev = pairs.find(([team]) => teamKey(afterRoot, team) === named)?.[1];
     const base = prev && beforeRoot.teamPaths?.get(prev);
-    return { before: base ? [...base, ...rest] : path, after: path };
+    return { before: base ? [...base, ...rest] : [], after: path };
   }
   const next = pairs.find(([, prev]) => teamKey(beforeRoot, prev) === named)?.[0];
   const base = next && afterRoot.teamPaths?.get(next);
-  return { before: path, after: base ? [...base, ...rest] : path };
+  return { before: path, after: base ? [...base, ...rest] : [] };
 }
 
 function mergeTopLevelTeams(before: OrgViewSlice, after: OrgViewSlice): Required<DiffedOrgView> {
