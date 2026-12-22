@@ -34,7 +34,6 @@ import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractView } from "../view/view-extract.js";
 import { viewSpelledEdges, type ViewPath } from "../view/view-slice.js";
 import { withUnassignedSystem } from "../view/unassigned-system.js";
-import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { ImportResolver, type ResolvedProject } from "../fs/import-resolver.js";
 import { getBuiltinStyleSheet, type AnnotationBadgeLabels } from "../builtins/default-style.js";
@@ -43,7 +42,8 @@ import type { EmptyStateLabels } from "../renderer/empty-state-labels.js";
 
 import { diffSystemViewSlices, type EdgeDiffMeta, type NodeDiffMeta } from "../diff/view-diff.js";
 import { diffDeployViewSlices } from "../diff/deploy-view-diff.js";
-import { diffOrgViewSlices } from "../diff/org-view-diff.js";
+import { toDiffStateMaps } from "../diff/diff-state-maps.js";
+import { diffOrgViews } from "../diff/org-view-diff.js";
 import { injectDiffStyle } from "../diff/diff-style.js";
 import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
 import { collectModelWarnings } from "../resolver/model-warnings.js";
@@ -173,21 +173,6 @@ function unionRanking(
   return ranking;
 }
 
-/**
- * Flatten diff metadata maps into the plain `Map<id, state>` shape the
- * renderers consume for `data-diff-state` stamping.
- */
-function toDiffStateMaps(diffed: {
-  nodes: Map<string, NodeDiffMeta>;
-  edges: Map<string, EdgeDiffMeta>;
-}): { nodeDiffState: Map<string, string>; edgeDiffState: Map<string, string> } {
-  const nodeDiffState = new Map<string, string>();
-  for (const [id, meta] of diffed.nodes) nodeDiffState.set(id, meta.state);
-  const edgeDiffState = new Map<string, string>();
-  for (const [key, meta] of diffed.edges) edgeDiffState.set(key, meta.state);
-  return { nodeDiffState, edgeDiffState };
-}
-
 export interface SystemDiffCompileResult {
   diagramType: "system";
   svg: string;
@@ -202,7 +187,7 @@ export interface SystemDiffCompileResult {
    * one entry and this map holds each card's own.
    */
   nodeDiffByPath: Map<string, NodeDiffMeta>;
-  /** Diff metadata per edge key (`from->to`). */
+  /** Per edge (`edgeDiffKey`) and per endpoint pair (`edgeKey`), as `DiffedView.edges`. */
   edgeDiff: Map<string, EdgeDiffMeta>;
 }
 
@@ -740,10 +725,11 @@ export async function compileOrgDiff(
     afterEntryPath,
   );
 
-  const beforeSlice = extractOrgView(beforeResolved.krsFile.organizations, viewPath ?? []);
-  const afterSlice = extractOrgView(afterResolved.krsFile.organizations, viewPath ?? []);
-
-  const diffed = diffOrgViewSlices(beforeSlice, afterSlice);
+  const diffed = diffOrgViews(
+    beforeResolved.krsFile.organizations,
+    afterResolved.krsFile.organizations,
+    viewPath ?? [],
+  );
 
   const resolveSheets = assembleDiffSheets(
     beforeResolved,
@@ -768,6 +754,9 @@ export async function compileOrgDiff(
   const svg = _renderOrgView(diffed.slice, styles, displayMode, undefined, {
     nodeDiffState,
     edgeDiffState,
+    teamDiffState: new Map(
+      [...(diffed.byTeam ?? [])].map(([team, own]) => [team, toDiffStateMaps(own)]),
+    ),
     emptyLabels: emptyStateLabels,
     theme,
   });

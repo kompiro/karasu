@@ -19,23 +19,26 @@ const DIFF_INLINE_STYLE = `
 [data-diff-state="removed"],
 [data-diff-state="changed"] { opacity: 1; }
 
-[data-diff-state="added"] rect,
-[data-diff-state="added"] path,
+[data-diff-state="added"] rect:where(:not([data-facet-ring], .krs-edge__label-hit)),
+[data-diff-state="added"] path:where(:not([data-facet-casing])),
 [data-diff-state="added"] circle,
 [data-diff-state="added"] polygon { stroke: #22c55e; stroke-width: 2.5; }
-[data-diff-state="added"] line { stroke: #22c55e; }
+[data-diff-state="added"] line:where(:not(.krs-edge__hitline, [data-facet-casing])),
+[data-diff-state="added"] polyline:where(:not(.krs-edge__hitline, [data-facet-casing])) { stroke: #22c55e; }
 
-[data-diff-state="removed"] rect,
-[data-diff-state="removed"] path,
+[data-diff-state="removed"] rect:where(:not([data-facet-ring], .krs-edge__label-hit)),
+[data-diff-state="removed"] path:where(:not([data-facet-casing])),
 [data-diff-state="removed"] circle,
 [data-diff-state="removed"] polygon { stroke: #ef4444; stroke-width: 2; stroke-dasharray: 6 4; opacity: 0.7; }
-[data-diff-state="removed"] line { stroke: #ef4444; stroke-dasharray: 6 4; }
+[data-diff-state="removed"] line:where(:not(.krs-edge__hitline, [data-facet-casing])),
+[data-diff-state="removed"] polyline:where(:not(.krs-edge__hitline, [data-facet-casing])) { stroke: #ef4444; stroke-dasharray: 6 4; }
 
-[data-diff-state="changed"] rect,
-[data-diff-state="changed"] path,
+[data-diff-state="changed"] rect:where(:not([data-facet-ring], .krs-edge__label-hit)),
+[data-diff-state="changed"] path:where(:not([data-facet-casing])),
 [data-diff-state="changed"] circle,
 [data-diff-state="changed"] polygon { stroke: #f59e0b; stroke-width: 2.5; }
-[data-diff-state="changed"] line { stroke: #f59e0b; }
+[data-diff-state="changed"] line:where(:not(.krs-edge__hitline, [data-facet-casing])),
+[data-diff-state="changed"] polyline:where(:not(.krs-edge__hitline, [data-facet-casing])) { stroke: #f59e0b; }
 
 /* The badge ring is drawn on the chip's pill — a rect since #2420. */
 [data-node-badge] { opacity: 1; }

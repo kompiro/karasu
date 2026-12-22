@@ -305,7 +305,11 @@ export class StyleLexer {
     while (this.pos < this.source.length && this.peek() !== '"') {
       if (this.peek() === "\\") {
         this.advance();
-        value += this.advance();
+        // The `.krs` lexer's escapes, so a quoted id or value copied from a
+        // model means the same here: `\n` is a newline, and any other `\X`
+        // (`\"`, `\\` included) is `X`. `\n` used to read as `n` (#3523).
+        const escaped = this.advance();
+        value += escaped === "n" ? "\n" : escaped;
       } else {
         value += this.advance();
       }

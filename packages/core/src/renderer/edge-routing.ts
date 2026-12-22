@@ -117,6 +117,7 @@ const CASING_WIDTH = 3;
  * presentation attribute — so on a removed edge the casings would come out red
  * and dashed, losing the facet identity they exist to carry. An inline style
  * outranks that rule, which is what keeps "PII is teal" true in diff mode too.
+ * The app's `!important` copy outranks it, so both skip casings (#4173).
  */
 function renderFacetCasings(
   facets: readonly string[],
@@ -317,6 +318,7 @@ export function renderEdge(
       // Wrap in a clickable group so PreviewPane can open a detail panel on click.
       // A transparent hit rect widens the click target beyond the text bounding box.
       const hitRect = el("rect", {
+        class: "krs-edge__label-hit", // left unstroked in compare mode (#4173)
         x: midX - 60,
         y: midY - 20,
         width: 120,

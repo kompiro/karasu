@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { translateInfraConfig, wrapInSystem, SYSTEM_NAME_PATTERN } from "./translate.js";
+import { Parser } from "../parser/parser.js";
 
 // ---------------------------------------------------------------------------
 // wrapInSystem
@@ -24,6 +25,12 @@ describe("wrapInSystem", () => {
 
   it("handles body that is only newlines", () => {
     expect(wrapInSystem("\n\n", "Empty")).toBe(`system Empty {\n}\n`);
+  });
+
+  it("accepts an id with letters outside ASCII (#3790)", () => {
+    const out = wrapInSystem("service Foo {}\n", "注文");
+    expect(out).toBe("system 注文 {\n  service Foo {}\n}\n");
+    expect(Parser.parse(out).diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   });
 
   it("throws on invalid identifier — space in name", () => {

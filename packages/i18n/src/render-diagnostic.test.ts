@@ -197,6 +197,11 @@ const SAMPLES: SamplesByCode = {
     code: "boundary-membership-not-drawn",
     params: { nodeId: "OrderService", boundaryId: "PciScope" },
   },
+  "drill-anchor-shared": {
+    severity: "warning",
+    code: "drill-anchor-shared",
+    params: { nodeId: "受注・発注", anchor: "krs-system-受注_発注", ownerId: "受注/発注" },
+  },
   "boundary-not-in-context": {
     severity: "error",
     code: "boundary-not-in-context",
@@ -315,6 +320,11 @@ const SAMPLES: SamplesByCode = {
     severity: "error",
     code: "two-way-edge",
     params: { written: "<-->", arrow: "-->" },
+  },
+  "label-on-later-line": {
+    severity: "error",
+    code: "label-on-later-line",
+    params: { construct: "edge" },
   },
   "ambiguous-edge-base": {
     severity: "warning",
@@ -538,6 +548,7 @@ const IDENTIFIERS: Record<DiagnosticCode, string[]> = {
   "duplicate-owner-assignment": ["OrderService", "Checkout"],
   "duplicate-boundary-assignment": ["OrderService", "OrderIntake"],
   "boundary-membership-not-drawn": ["OrderService", "PciScope"],
+  "drill-anchor-shared": ["受注・発注", "#krs-system-受注_発注", "受注/発注"],
   "boundary-not-in-context": ["entity"],
   "duplicate-boundary-id": ["OrderIntake"],
   "duplicate-facet-id": ["pii"],
@@ -557,6 +568,7 @@ const IDENTIFIERS: Record<DiagnosticCode, string[]> = {
   "duplicate-edge-id": ["#checkout"],
   "duplicate-edge-label": ["places an order"],
   "two-way-edge": ['"<-->"', '"-->"'],
+  "label-on-later-line": [],
   "ambiguous-edge-base": ["edge#OrderService->PaymentService"],
   "style-token-type-mismatch": ["Identifier", "Semicolon"],
   "expected-style-property-name": ["Colon"],
@@ -738,6 +750,23 @@ describe("import-target-not-placed without an entry to write", () => {
   });
 });
 
+// A node whose id is `root` shares the anchor of the view's top level (#4138).
+describe("drill-anchor-shared with the top level", () => {
+  it.each(["en", "ja"] as const)("names the top level in %s", (l) => {
+    const out = renderDiagnostic(
+      {
+        severity: "warning",
+        code: "drill-anchor-shared",
+        params: { nodeId: "root", anchor: "krs-system-root" },
+      },
+      bindTranslate(l),
+    );
+    expect(out).toContain("#krs-system-root");
+    expect(out).toMatch(/top level|最上位/);
+    expect(out).not.toMatch(/undefined|\{/);
+  });
+});
+
 // `property-not-for-node-kind` dispatches to one static translation key per
 // property. The SAMPLES entry covers `role`; handles / delivers / operations
 // get the same fence here so that each per-property key must exist in both
@@ -791,5 +820,21 @@ describe("two-way-edge (#3655)", () => {
     );
     expect(message).toContain(between);
     expect(message).toContain(from);
+  });
+});
+
+describe("label-on-later-line (#3766)", () => {
+  // The two constructs keep the label beside different values.
+  it.each([
+    ["en", "edge", "target"],
+    ["en", "link", "URL"],
+    ["ja", "edge", "接続先"],
+    ["ja", "link", "URL"],
+  ] as const)("says in %s where the label of the %s goes", (locale, construct, place) => {
+    const message = renderDiagnostic(
+      { severity: "error", code: "label-on-later-line", params: { construct } },
+      bindTranslate(locale),
+    );
+    expect(message).toContain(place);
   });
 });

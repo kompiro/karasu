@@ -111,6 +111,8 @@ export function renderDiagnostic(d: Diagnostic, t: TranslateFn): string {
       return t("diagnostic.duplicateBoundaryAssignment.message", d.params);
     case "boundary-membership-not-drawn":
       return t("diagnostic.boundaryMembershipNotDrawn.message", d.params);
+    case "drill-anchor-shared":
+      return t("diagnostic.drillAnchorShared.message", d.params);
     case "contains-target-not-found":
       return t("diagnostic.containsTargetNotFound.message", d.params);
     case "contains-target-ambiguous":
@@ -153,6 +155,10 @@ export function renderDiagnostic(d: Diagnostic, t: TranslateFn): string {
       return t("diagnostic.duplicateEdgeLabel.message", d.params);
     case "two-way-edge":
       return t("diagnostic.twoWayEdge.message", d.params);
+    case "label-on-later-line":
+      return d.params.construct === "edge"
+        ? t("diagnostic.labelOnLaterLine.edge")
+        : t("diagnostic.labelOnLaterLine.link");
     case "ambiguous-edge-base":
       return t("diagnostic.ambiguousEdgeBase.message", d.params);
     case "style-token-type-mismatch":

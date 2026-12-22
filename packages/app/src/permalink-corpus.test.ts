@@ -47,8 +47,7 @@ const ANCHOR_VIEWS = ["system", "deploy", "org", "entity"] as const;
  *
  * This checks the build direction only: the static anchor and the hash the app
  * builds agree. It does not show that the app restores the level from that
- * hash, and today it does not for usecase levels (#4189) nor for ids that
- * `sanitizeId` rewrites (#4138).
+ * hash; core's `anchor-ids.test.ts` checks the way back from anchor to id.
  *
  * `deploy` is `null`, not compared. The SPA's deploy view is the single-level
  * tab `#krs-deploy`, which docs/spec/permalink.md documents as outside the
@@ -97,6 +96,17 @@ system "shop.v2" {
         Order -> Line "has"
       }
       entity Line {}
+    }
+  }
+  service "受付" {
+    label "Reception"
+    domain "編集" {
+      label "Editing"
+      usecase Draft {}
+    }
+    domain "公開" {
+      label "Publishing"
+      usecase Publish {}
     }
   }
   service Pay { label "Payment" }
@@ -203,7 +213,7 @@ function relabel(value: unknown): void {
  * walks services, domains and clients, plus top-level infra: `INDEXED_KINDS` in
  * `parser/reference-validation.ts`), and otherwise the path down the model to
  * the node, which is how a usecase level gets one. For org it is the team's
- * path from its top-level team down (`orgPathIndex` in `useAppViews`). Only
+ * path from its organization down (#4149). Only
  * the last segment reaches the hash, so the path is for checking that
  * `buildHash` takes that segment. Fails loud when the model has no path for an
  * id the bundle drew a level for.
@@ -248,7 +258,7 @@ function pathTo(node: Tree, id: string, above: string[], only?: string): string[
 function teamPath(krsFile: KrsFile, id: string): string[] | undefined {
   for (const org of krsFile.organizations) {
     for (const team of org.teams as Tree[]) {
-      const found = pathTo(team, id, [], "team");
+      const found = pathTo(team, id, [org.id], "team");
       if (found) return found;
     }
   }
@@ -288,6 +298,17 @@ describe("every static bundle", () => {
     expect(strays).toEqual([]);
   });
 
+  // One fragment opens one level, so a repeated anchor opens another node's (#4138).
+  it("emits no anchor twice", () => {
+    const repeated = drawn.flatMap(({ name, svg }) => {
+      const anchors = anchorsOf(svg);
+      return anchors
+        .filter((anchor, i) => anchors.indexOf(anchor) !== i)
+        .map((anchor) => `${name}: ${anchor}`);
+    });
+    expect(repeated).toEqual([]);
+  });
+
   it("links only to anchors it emits", () => {
     const dangling = drawn.flatMap(({ name, svg }) => {
       const anchors = new Set(anchorsOf(svg));
@@ -302,7 +323,7 @@ describe("every static bundle", () => {
   // build direction. Every element anchor the bundle emits is looked up by its
   // view and id, and the hash `buildHash` writes for that view and a drill path
   // to that id has to be exactly `#` and that anchor. Restoring a level from the
-  // hash is not checked here (#4189, #4138).
+  // hash is not checked here.
   it("emits for every element anchor the fragment the SPA builds for the same view and id", () => {
     const compared = new Set<string>();
     const differ = drawn.flatMap(({ name, krsFile, ids, svg }) => {
@@ -369,6 +390,8 @@ describe("the corpus", () => {
       );
       expect(sanitized).toBe(true);
     }
+    // Levels for non-ASCII ids of one length, which once shared an anchor.
+    for (const id of ["編集", "公開"]) expect(anchors).toContain(anchorId("system", id));
     // Every identity attribute is drawn, and relabelling changes what is drawn,
     // so the invariance above is measured on labels that are on the canvas.
     for (const attribute of IDENTITY_ATTRIBUTES) {

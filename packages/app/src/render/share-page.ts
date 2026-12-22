@@ -1,3 +1,4 @@
+// oxlint-disable-next-line no-restricted-imports -- the page titles its unfurl from the one share payload in the query, with no files beside it to import from (TPL-239)
 import { compile } from "@karasu-tools/core";
 import { decodeShare } from "../utils/inline-share.js";
 
@@ -134,10 +135,11 @@ function renderHtml(s: string, origin: string): string {
 // fragment onto this /s redirect target. The payload must stay in the #s=
 // fragment (never sent to the server), so the anchor — a non-sensitive element
 // id — rides in a ?krs= query that the SPA reads and normalizes to #krs-…
-// (App.resolveDeepLinkHash). No anchor → the plain #s= bounce, unchanged.
+// (App.resolveDeepLinkHash). The browser percent-encodes a non-ASCII id, hence
+// the "%" the pattern accepts. No anchor → the plain #s= bounce, unchanged.
 (function () {
   var s = ${JSON.stringify(s)};
-  var m = /^#(krs-[\\w:-]+)$/.exec(location.hash || "");
+  var m = /^#(krs-[\\w:%-]+)$/.exec(location.hash || "");
   var q = m ? "?krs=" + encodeURIComponent(m[1]) : "";
   location.replace(location.origin + "/" + q + "#s=" + s);
 })();

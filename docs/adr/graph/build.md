@@ -148,6 +148,7 @@ flowchart TD
     ADR_3421["ADR-3421<br/>Copilot で推論する gh-aw の workflow を外し、個人の課金で動かせるまで..."]
     ADR_3504["ADR-3504<br/>Low の ADR の PR は draft を経ずに作り、ゲートはその create を 1..."]
     ADR_3514["ADR-3514<br/>gh pr ready のゲートは --repo をそのまま渡して同じ PR を読み、base..."]
+    ADR_3528["ADR-3528<br/>paired stub が同名の check を success で報告しても、実 run の..."]
     ADR_3542["ADR-3542<br/>High の PR で人間が読む範囲を、合意済みの Design Doc で絞り、仕様の文面が..."]
     ADR_3571["ADR-3571<br/>PRD は docs/prd に置かず prd ラベルの Issue にし、展開した Epic..."]
     ADR_3575["ADR-3575<br/>Dependabot トリアージ 2026-11-02：npm 8 件をすべて採用し、LSP ..."]
@@ -170,6 +171,7 @@ flowchart TD
     ADR_4028["ADR-4028<br/>Low PR merger の App に Issues の書き込み権限を足し、マージした P..."]
     ADR_4094["ADR-4094<br/>PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは P..."]
     ADR_4129["ADR-4129<br/>Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint ..."]
+    ADR_4164["ADR-4164<br/>Dependabot security alert 2026-12-20（semver は @..."]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -386,6 +388,7 @@ flowchart TD
   class ADR_3421 accepted
   class ADR_3504 accepted
   class ADR_3514 accepted
+  class ADR_3528 accepted
   class ADR_3542 accepted
   class ADR_3571 accepted
   class ADR_3575 accepted
@@ -408,6 +411,7 @@ flowchart TD
   class ADR_4028 accepted
   class ADR_4094 accepted
   class ADR_4129 accepted
+  class ADR_4164 accepted
   class ADR_9001 accepted
   class ADR_9020 accepted
   class ADR_8 ghost

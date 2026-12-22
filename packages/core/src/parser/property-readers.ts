@@ -8,7 +8,7 @@ import type {
 } from "../types/ast.js";
 import { isRecognizedResourceOperation } from "../spec/operations.js";
 import { ALLOWED_LINK_SCHEMES, parseUrlScheme } from "./link-url.js";
-import { opensEdgeOnLaterLine, readNodeIdPathTail, pathPastLeaf } from "./node-path.js";
+import { endLine, opensEdgeOnLaterLine, readNodeIdPathTail, pathPastLeaf } from "./node-path.js";
 import type { ParseContext } from "./parse-context.js";
 import { rejectConstruct, rejectProperty } from "./rejected-construct.js";
 import type { ErrorDiagnosticCode } from "../types/diagnostic-severity.js";
@@ -94,6 +94,31 @@ export function parseDescriptionValue(ctx: ParseContext, keyword: Token): string
 }
 
 /**
+ * Read the optional label of an edge or a link, or return `undefined`,
+ * consuming nothing, when there is none. `after` is the token read last.
+ *
+ * A label sits on the line `after` ends on (#3766). A string on a later line is
+ * the source of the next edge when it opens one there (#3752), and otherwise a
+ * label in the wrong place: that is an error, and the string is still returned
+ * so that what the author wrote stays in the model (ADR-2208).
+ */
+export function readOptionalLabel(
+  ctx: ParseContext,
+  after: Token,
+  construct: DiagnosticParamsByCode["label-on-later-line"]["construct"],
+): Token | undefined {
+  if (ctx.peek().type !== TokenType.StringLiteral || opensEdgeOnLaterLine(ctx, after)) {
+    return undefined;
+  }
+  const label = ctx.advance();
+  if (label.loc.line > endLine(after)) {
+    const loc = ctx.range(label.loc, label.end ?? label.loc);
+    rejectConstruct(ctx, loc, "label-on-later-line", { construct });
+  }
+  return label;
+}
+
+/**
  * Read a link after `link`, which has just been consumed as `keyword`. A link
  * without a URL is reported on the keyword and yields `undefined`: the link is
  * rejected whole rather than kept with a token it never read as its URL
@@ -106,17 +131,8 @@ export function parseLink(ctx: ParseContext, keyword: Token): LinkEntry | undefi
     reportMissingValue(ctx, keyword.loc, "expected-string-after", { property: "link" });
     return undefined;
   }
-  let label: string | undefined;
-  let end = url.loc;
-  // A quoted id that opens the next line's edge is not this link's label
-  // (#3752): inside a node block it would leave the arrow behind as an
-  // implicit-source edge, and the model would change with no diagnostic.
-  if (ctx.peek().type === TokenType.StringLiteral && !opensEdgeOnLaterLine(ctx, url)) {
-    const labelToken = ctx.advance();
-    label = labelToken.value;
-    end = labelToken.loc;
-  }
-  const loc = ctx.range(start, end);
+  const label = readOptionalLabel(ctx, url, "link");
+  const loc = ctx.range(start, (label ?? url).loc);
   // Trust-boundary scheme allowlist (#1525 / TPL-168): link URLs are
   // untrusted .krs content rendered as <a href> in the app and the VS Code
   // webview, where a javascript: URL executes in the app origin. We WARN here
@@ -135,7 +151,7 @@ export function parseLink(ctx: ParseContext, keyword: Token): LinkEntry | undefi
       loc,
     });
   }
-  return { url: url.value, label, loc };
+  return { url: url.value, label: label?.value, loc };
 }
 
 /**
@@ -286,8 +302,8 @@ function parseOneOperation(ctx: ParseContext, verbToken: Token): ParsedOperation
   if (ctx.peek().type !== TokenType.Colon) {
     return { verb, decoration: undefined, decorationLoc: undefined };
   }
-  ctx.advance(); // consume `:`
-  if (!isIdOrString(ctx.peek())) {
+  const colon = ctx.advance(); // consume `:`
+  if (!isIdOrString(ctx.peek()) || opensEdgeOnLaterLine(ctx, colon)) {
     // Empty RHS. `empty-crud-decoration` is raised later by the resource
     // builder, which has the resourceId the message needs.
     return { verb, decoration: [], decorationLoc: verbToken.loc };
@@ -304,7 +320,8 @@ function parseOneOperation(ctx: ParseContext, verbToken: Token): ParsedOperation
   while (
     ctx.peek().type === TokenType.Comma &&
     isIdOrString(ctx.peekAt(1)) &&
-    ctx.peekAt(2).type !== TokenType.Colon
+    ctx.peekAt(2).type !== TokenType.Colon &&
+    !opensEdgeOnLaterLine(ctx, ctx.peek(), 1)
   ) {
     ctx.advance(); // consume `,`
     decoration.push(consumeDecorationItem(ctx));

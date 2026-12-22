@@ -68,6 +68,12 @@ export interface DeployGhostEdge {
   to: string;
   label?: string;
   kind: EdgeKind;
+  /**
+   * Set only on the union slice of a compare (`diffDeployViewSlices`): the
+   * line's own diff state, since two lines of one container pair share their
+   * endpoints and the drawn line carries no kind to tell them apart (#4175).
+   */
+  diffState?: string;
 }
 
 export interface DeployViewSlice {

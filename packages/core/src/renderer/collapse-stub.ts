@@ -1,6 +1,6 @@
 import type { KrsNode } from "../types/ast.js";
 import { edgeKey } from "../view/edge-key.js";
-import { writtenEdgeKey, type CardEdge } from "./card-edge.js";
+import { edgeDiffStateOf, type CardEdge } from "./card-edge.js";
 import type { SourceRange } from "../types/tokens.js";
 
 /**
@@ -76,7 +76,7 @@ function foldEdgeDiffStates(states: readonly string[]): string {
  * records nothing.
  */
 export function diffStateFolder(edgeDiffState: ReadonlyMap<string, string> | undefined): {
-  add: (edge: Pick<CardEdge, "from" | "to" | "writtenTo">, from: string, to: string) => void;
+  add: (edge: CardEdge, from: string, to: string) => void;
   folded: () => Map<string, string>;
 } {
   const accum = new Map<string, string[]>();
@@ -84,7 +84,7 @@ export function diffStateFolder(edgeDiffState: ReadonlyMap<string, string> | und
     add: (edge, from, to) => {
       if (!edgeDiffState) return;
       const renderKey = edgeKey({ from, to });
-      const state = edgeDiffState.get(writtenEdgeKey(edge)) ?? "unchanged";
+      const state = edgeDiffStateOf(edgeDiffState, edge) ?? "unchanged";
       const bucket = accum.get(renderKey);
       if (bucket) bucket.push(state);
       else accum.set(renderKey, [state]);

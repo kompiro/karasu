@@ -158,6 +158,34 @@ describe("useOrgView", () => {
 
 // #3598: a deep link's restoration waits for the path index of the entry now
 // open, and goes ahead without it once that entry's compile has failed.
+// #4138: the path index and the ids an anchor can name come off the org
+// compile, and an edit outside the org view changes them without changing
+// its SVG. They must still be published.
+describe("useOrgView path index and anchor ids", () => {
+  it("publishes a new service or usecase that leaves the org SVG as it was", async () => {
+    const fs = await makeFs(`${ORG_SOURCE_A}\nsystem S { service order_svc {} }`);
+    const { result } = renderHook(() => useOrgView(ENTRY_PATH, fs, []));
+    await waitFor(() => expect(result.current.anchorIds.system).toContain("order_svc"), {
+      timeout: 1000,
+    });
+    const svg = result.current.orgSvg;
+
+    await act(async () => {
+      await fs.writeFile(
+        ENTRY_PATH,
+        `${ORG_SOURCE_A}\nsystem S { service order_svc {} service Shop { domain D { usecase "order/svc" {} } } }`,
+      );
+      result.current.recompile();
+    });
+
+    await waitFor(() => expect(result.current.anchorIds.system).toContain("order/svc"), {
+      timeout: 1000,
+    });
+    expect(result.current.nodePathIndex.get("Shop")).toEqual(["S", "Shop"]);
+    expect(result.current.orgSvg).toBe(svg);
+  });
+});
+
 describe("useOrgView entry tracking (#3598)", () => {
   const OTHER = "/test/other.krs";
 
@@ -190,5 +218,132 @@ describe("useOrgView entry tracking (#3598)", () => {
     rerender({ entry: OTHER });
     await waitFor(() => expect(result.current.settledEntryPath).toBe(OTHER), { timeout: 1000 });
     expect(result.current.compiledEntryPath).toBe(ENTRY_PATH);
+  });
+});
+
+describe("useOrgView team dependencies stay lazy", () => {
+  it("does not derive team dependencies on a compile while the mode is closed", async () => {
+    const fs = await makeFs(ORG_SOURCE_A);
+    const original = core.compileProject;
+    let reads = 0;
+    const spy = vi.spyOn(core, "compileProject").mockImplementation(async (...args) => {
+      const result = await original(...args);
+      // Count reads of the lazy accessor the org result carries.
+      const descriptor = Object.getOwnPropertyDescriptor(result, "teamDependencies");
+      if (descriptor?.get) {
+        const get = descriptor.get;
+        Object.defineProperty(result, "teamDependencies", {
+          get: () => {
+            reads++;
+            return get();
+          },
+          enumerable: true,
+          configurable: true,
+        });
+      }
+      return result;
+    });
+    const { result, rerender } = renderHook(
+      ({ open }) => useOrgView(ENTRY_PATH, fs, [], undefined, null, null, undefined, open),
+      {
+        initialProps: { open: false },
+      },
+    );
+
+    await waitFor(() => expect(result.current.orgSvg).toContain("TeamA"), { timeout: 1000 });
+    expect(result.current.teamDependencySvg).toBe("");
+    expect(reads).toBe(0);
+
+    rerender({ open: true });
+    await waitFor(() => expect(result.current.teamDependencySvg).not.toBe(""));
+    expect(reads).toBeGreaterThan(0);
+    spy.mockRestore();
+  });
+});
+
+describe("useOrgView path indexes follow an edit the org view does not show (#4189)", () => {
+  it("publishes a new usecase's anchor path and a new domain's index entry", async () => {
+    const fs = await makeFs("system S {\n  service A {}\n}\n");
+    const { result } = renderHook(() => useOrgView(ENTRY_PATH, fs, []));
+    await waitFor(() => expect(result.current.compiledEntryPath).toBe(ENTRY_PATH), {
+      timeout: 1000,
+    });
+    const svgBefore = result.current.orgSvg;
+
+    await fs.writeFile(
+      ENTRY_PATH,
+      "system S {\n  database DB { table T {} }\n  service A {\n    domain D {\n      usecase U { resource DB.T }\n    }\n  }\n}\n",
+    );
+    act(() => result.current.recompile());
+
+    await waitFor(() => expect(result.current.systemAnchorPaths.get("U")).toBeDefined(), {
+      timeout: 1000,
+    });
+    expect(result.current.systemAnchorPaths.get("U")).toEqual(["S", "A", "D", "U"]);
+    expect(result.current.nodePathIndex.get("D")).toEqual(["S", "A", "D"]);
+    // The edit leaves the org view as it was: the indexes are what changed.
+    expect(result.current.orgSvg).toBe(svgBefore);
+  });
+});
+
+/** The rendered dependency edge from T1 to T2, whichever order the attributes come in. */
+const EDGE_T1_T2 = /data-team-from="T1"[^>]*data-team-to="T2"/;
+
+describe("useOrgView team dependencies follow an edge edit", () => {
+  const OWNED = (edge: string) => `organization O {
+  team T1 { owns S.A }
+  team T2 { owns S.B }
+}
+system S {
+  service A {}
+  service B {}
+${edge}}
+`;
+
+  it("redraws the open dependency graph when an edge between owned services is added", async () => {
+    const fs = await makeFs(OWNED(""));
+    const { result } = renderHook(() =>
+      useOrgView(ENTRY_PATH, fs, [], undefined, null, null, undefined, true),
+    );
+    await waitFor(() => expect(result.current.compiledEntryPath).toBe(ENTRY_PATH), {
+      timeout: 1000,
+    });
+    await waitFor(() => expect(result.current.teamDependencySvg).toContain("T1"));
+    expect(result.current.teamDependencySvg).not.toMatch(EDGE_T1_T2);
+
+    await fs.writeFile(ENTRY_PATH, OWNED("  A -> B\n"));
+    act(() => result.current.recompile());
+
+    await waitFor(() => expect(result.current.teamDependencySvg).toMatch(EDGE_T1_T2), {
+      timeout: 1000,
+    });
+  });
+
+  it("shows edges added while the mode was closed once it opens", async () => {
+    const fs = await makeFs(OWNED(""));
+    const { result, rerender } = renderHook(
+      ({ open }) => useOrgView(ENTRY_PATH, fs, [], undefined, null, null, undefined, open),
+      { initialProps: { open: true } },
+    );
+    await waitFor(() => expect(result.current.compiledEntryPath).toBe(ENTRY_PATH), {
+      timeout: 1000,
+    });
+    await waitFor(() => expect(result.current.teamDependencySvg).toContain("T1"));
+    expect(result.current.teamDependencySvg).not.toMatch(EDGE_T1_T2);
+
+    const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 1000)));
+    // A compile while the graph is closed publishes once (the report leaves the
+    // fingerprint); the edit's compile after it matches, so it does not publish.
+    rerender({ open: false });
+    act(() => result.current.recompile());
+    await settle();
+    await fs.writeFile(ENTRY_PATH, OWNED("  A -> B\n"));
+    act(() => result.current.recompile());
+    await settle();
+    rerender({ open: true });
+
+    await waitFor(() => expect(result.current.teamDependencySvg).toMatch(EDGE_T1_T2), {
+      timeout: 1000,
+    });
   });
 });

@@ -362,7 +362,7 @@ The other teams (`discovery.krs` / `payments.krs` / `platform.krs`) take the sam
 Key merge rules (S3):
 
 - **Same-id systems merge into one.** Children (service / domain / edge) union by id.
-- **System body properties** (`label`, etc.) follow **root-entry-wins**: the file closer to the import-graph root wins. Above, `index.krs`'s `label "Online shop"` is adopted even if each slice writes a different label. The file you currently have open naturally becomes the source of truth for overview metadata.
+- **System body properties** (`label` / `description`) follow **root-entry-wins**: the file closer to the import-graph root wins. Above, `index.krs`'s `label "Online shop"` is adopted even if each slice writes a different label. The file you currently have open naturally becomes the source of truth for overview metadata.
 - `organization` / `deploy` blocks propagate through whole-file import too, and same-id ones union (S4). If each team writes its own `team` block in its own file, they consolidate into one org chart at `index.krs`.
 
 > **Mapping to CODEOWNERS**: this file split can be put in one-to-one correspondence with the repository's `CODEOWNERS`. Make `fulfillment.krs` owned by the Fulfillment team, and ownership in the model (`owns`) aligns with review rights in the repo — the inverse-Conway boundary rides straight into the PR flow.

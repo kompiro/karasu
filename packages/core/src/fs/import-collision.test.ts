@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { KrsNode } from "../types/ast";
+import type { KrsFile, KrsNode } from "../types/ast";
 import { ImportResolver } from "./import-resolver";
 import { InMemoryFileSystemProvider } from "./in-memory-provider";
 
@@ -487,5 +487,361 @@ describe("where a top-level definition goes (#4044, ADR-412, ADR-927)", () => {
       "system T { service Api { domain Order } }",
     ]);
     expect(reports.filter(([code]) => code === "duplicate-node-in-system")).toEqual([]);
+  });
+});
+
+// The merge reports a unit or team two files declare in one `deploy` /
+// `organization`. Like `duplicate-node-in-system`, the error points at the
+// declaration that was not kept, in its own file (#4183, ADR-4048).
+describe("a deploy unit or team declared in two files names the one not kept (#4183)", () => {
+  // `oci X` on line 2, `team T` on line 5.
+  const declares = (runtime: string) =>
+    `deploy D {\n  oci X { runtime "${runtime}" }\n}\norganization O {\n  team T {}\n}\n`;
+
+  async function collisions(files: Record<string, string>) {
+    const fs = new InMemoryFileSystemProvider();
+    for (const [name, source] of Object.entries(files)) await fs.writeFile(`/p/${name}`, source);
+    const { krsFile, diagnostics } = await new ImportResolver(fs).resolve("/p/index.krs");
+    return {
+      kept: {
+        unit: krsFile.deploys[0]?.nodes.map((n) => n.loc.file),
+        team: krsFile.organizations[0]?.teams.map((t) => t.loc.file),
+      },
+      reports: diagnostics.map((d) => [d.code, d.loc?.file, d.loc?.start.line]),
+    };
+  }
+
+  const both = (file: string) => [
+    ["duplicate-node-in-deploy", file, 2],
+    ["duplicate-team-in-organization", file, 5],
+  ];
+
+  it.each([
+    [
+      "shared first",
+      `import "./shared.krs"\nimport "./other.krs"\n`,
+      "/p/shared.krs",
+      "/p/other.krs",
+    ],
+    [
+      "other first",
+      `import "./other.krs"\nimport "./shared.krs"\n`,
+      "/p/other.krs",
+      "/p/shared.krs",
+    ],
+  ])("through whole-file imports, %s", async (_order, index, kept, dropped) => {
+    const result = await collisions({
+      "index.krs": index,
+      "shared.krs": declares("shared"),
+      "other.krs": declares("other"),
+    });
+    expect(result.kept).toEqual({ unit: [kept], team: [kept] });
+    expect(result.reports).toEqual(both(dropped));
+  });
+
+  it("against the importing file's own declaration", async () => {
+    const result = await collisions({
+      "index.krs": `import "./other.krs"\n${declares("mine")}`,
+      "other.krs": declares("other"),
+    });
+    expect(result.kept).toEqual({ unit: ["/p/index.krs"], team: ["/p/index.krs"] });
+    expect(result.reports).toEqual(both("/p/other.krs"));
+  });
+
+  it("through named imports of the unit", async () => {
+    const result = await collisions({
+      "index.krs": `import { X } from "./shared.krs"\nimport { X } from "./other.krs"\n`,
+      "shared.krs": declares("shared"),
+      "other.krs": declares("other"),
+    });
+    expect(result.kept.unit).toEqual(["/p/shared.krs"]);
+    expect(result.reports).toEqual([["duplicate-node-in-deploy", "/p/other.krs", 2]]);
+  });
+
+  // The collision is made in mid.krs's merge; the files that import mid.krs
+  // carry that one report up instead of making another. Here only mid.krs's
+  // merge meets both declarations; the describe below has the shapes where
+  // several files' merges do.
+  it.each([
+    ["a two-level chain", { "index.krs": `import "./mid.krs"\n` }],
+    [
+      "a diamond",
+      {
+        "index.krs": `import "./a.krs"\nimport "./b.krs"\n`,
+        "a.krs": `import "./mid.krs"\n`,
+        "b.krs": `import "./mid.krs"\n`,
+      },
+    ],
+  ])("once, through %s", async (_shape, files) => {
+    const result = await collisions({
+      ...files,
+      "mid.krs": `import "./shared.krs"\nimport "./other.krs"\n`,
+      "shared.krs": declares("shared"),
+      "other.krs": declares("other"),
+    });
+    expect(result.reports).toEqual(both("/p/other.krs"));
+  });
+
+  // other.krs reaches index.krs's own merge twice, directly and through a.krs:
+  // one collision, one report.
+  it("once, when the left-out declaration arrives through two imports", async () => {
+    const result = await collisions({
+      "index.krs": `import "./shared.krs"\nimport "./other.krs"\nimport "./a.krs"\n`,
+      "a.krs": `import "./other.krs"\n`,
+      "shared.krs": declares("shared"),
+      "other.krs": declares("other"),
+    });
+    expect(result.kept).toEqual({ unit: ["/p/shared.krs"], team: ["/p/shared.krs"] });
+    expect(result.reports).toEqual(both("/p/other.krs"));
+  });
+});
+
+// Each file merges its own imports, so several of them can meet one collision,
+// and keep different sides of it. The project has one error for it, at the
+// declaration the entry's model left out (#4183).
+describe("a collision several files' merges meet is one error (#4183)", () => {
+  // The colliding declaration is on line 2, or 3 where it is below a service.
+  const CASES = {
+    "duplicate-node-in-deploy": {
+      source: (name: string) => `deploy D {\n  oci X { runtime "${name}" }\n}\n`,
+      line: 2,
+      kept: (f: KrsFile) => f.deploys.flatMap((d) => d.nodes),
+    },
+    "duplicate-team-in-organization": {
+      source: (name: string) => `organization O {\n  team X { label "${name}" }\n}\n`,
+      line: 2,
+      kept: (f: KrsFile) => f.organizations.flatMap((o) => o.teams),
+    },
+    "duplicate-node-in-system": {
+      source: (name: string) => `system S {\n  service X {\n    domain ${name} {}\n  }\n}\n`,
+      line: 2,
+      kept: (f: KrsFile) => f.systems.flatMap((s) => s.children),
+    },
+    // Below a service: named by path, so the two `A` are places and only X collides.
+    "duplicate-node-id-parent": {
+      source: (name: string) =>
+        `system S {\n  service A {\n    domain X {\n      usecase ${name} {}\n    }\n  }\n}\n`,
+      line: 3,
+      kept: (f: KrsFile) => f.systems.flatMap((s) => s.children.flatMap((c) => c.children)),
+      named: "{ S.A.X } from ",
+    },
+  };
+
+  const imports = (...names: string[]) => names.map((n) => `import "./${n}.krs"\n`).join("");
+
+  async function collide(code: keyof typeof CASES, files: Record<string, string>) {
+    const { source, kept, ...rest } = CASES[code];
+    const named = "named" in rest ? rest.named : "";
+    const fs = new InMemoryFileSystemProvider();
+    for (const name of ["shared", "other", "third"]) {
+      await fs.writeFile(`/p/${name}.krs`, source(name));
+    }
+    for (const [name, text] of Object.entries(files)) {
+      const declaring = /import (?="\.\/(?:shared|other|third)\.krs")/g;
+      await fs.writeFile(`/p/${name}.krs`, text.replace(declaring, `import ${named}`));
+    }
+    const { krsFile, diagnostics } = await new ImportResolver(fs).resolve("/p/index.krs");
+    return {
+      kept: kept(krsFile).map((n) => n.loc.file),
+      reports: diagnostics
+        .filter((d) => d.code === code)
+        .map((d) => [d.loc?.file, d.loc?.start.line]),
+    };
+  }
+
+  const CODES = Object.keys(CASES) as (keyof typeof CASES)[];
+  const SHAPES: [string, Record<string, string>][] = [
+    [
+      "a.krs in the other order",
+      { index: imports("shared", "other", "a"), a: imports("other", "shared") },
+    ],
+    [
+      "a.krs in the same order",
+      { index: imports("shared", "other", "a"), a: imports("shared", "other") },
+    ],
+    ["a.krs first", { index: imports("a", "shared", "other"), a: imports("other", "shared") }],
+    ["a.krs between", { index: imports("shared", "a", "other"), a: imports("other", "shared") }],
+    [
+      "only a.krs keeping the other side",
+      { index: imports("shared", "a"), a: imports("other", "shared") },
+    ],
+    [
+      "two files that keep different sides",
+      { index: imports("a", "b"), a: imports("shared", "other"), b: imports("other", "shared") },
+    ],
+  ];
+
+  it.each(CODES.flatMap((code) => SHAPES.map(([shape, files]) => [code, shape, files] as const)))(
+    "%s: %s",
+    async (code, _shape, files) => {
+      const { kept, reports } = await collide(code, files);
+      expect(kept).toHaveLength(1);
+      const leftOut = kept[0] === "/p/shared.krs" ? "/p/other.krs" : "/p/shared.krs";
+      expect(reports).toEqual([[leftOut, CASES[code].line]]);
+    },
+  );
+
+  it.each(CODES)("%s: each declaration left out has one error of its own", async (code) => {
+    const { kept, reports } = await collide(code, {
+      index: imports("shared", "other", "third", "a"),
+      a: imports("third", "other", "shared"),
+    });
+    const { line } = CASES[code];
+    expect(kept).toEqual(["/p/shared.krs"]);
+    expect(reports.sort()).toEqual([
+      ["/p/other.krs", line],
+      ["/p/third.krs", line],
+    ]);
+  });
+
+  it.each(CODES)("%s: one error too where the entry shows neither", async (code) => {
+    const { kept, reports } = await collide(code, {
+      index: `import { Z } from "./a.krs"\nimport { Z } from "./b.krs"\n`,
+      a: `${imports("shared", "other")}service Z {}\n`,
+      b: `${imports("other", "shared")}service Z {}\n`,
+    });
+    expect(kept).toEqual([]);
+    expect(reports).toEqual([["/p/other.krs", CASES[code].line]]);
+  });
+
+  // b.krs keeps other.krs, a.krs keeps third.krs and the entry shared.krs, so the
+  // entry's merge never meets other.krs.
+  it.each(CODES)("%s: one the entry's own merge did not meet is named too", async (code) => {
+    const { kept, reports } = await collide(code, {
+      index: imports("shared", "a"),
+      a: imports("third", "b"),
+      b: imports("other", "third"),
+    });
+    const { line } = CASES[code];
+    expect(kept).toEqual(["/p/shared.krs"]);
+    expect(reports.sort()).toEqual([
+      ["/p/other.krs", line],
+      ["/p/third.krs", line],
+    ]);
+  });
+
+  async function located(files: Record<string, string>) {
+    const fs = new InMemoryFileSystemProvider();
+    for (const [name, source] of Object.entries(files)) await fs.writeFile(`/p/${name}`, source);
+    const { diagnostics } = await new ImportResolver(fs).resolve("/p/index.krs");
+    return diagnostics.map((d) => [d.code, d.loc?.file]);
+  }
+
+  it("does not name infra that is merged into the entry's", async () => {
+    const database = (table: string) =>
+      `system S {\n  database X {\n    table ${table} {}\n  }\n}\n`;
+    const reports = await located({
+      "index.krs": imports("one", "two", "a"),
+      "a.krs": imports("client", "two"),
+      "one.krs": database("t1"),
+      "two.krs": database("t2"),
+      "client.krs": `system S {\n  client X {}\n}\n`,
+    });
+    expect(reports.filter(([code]) => code === "duplicate-node-in-system")).toEqual([
+      ["duplicate-node-in-system", "/p/client.krs"],
+    ]);
+  });
+
+  it("does not name a service without content that the entry's fills", async () => {
+    const reports = await located({
+      "index.krs": `import "./shared.krs"\nimport { X } from "./defs.krs"\nimport "./a.krs"\n`,
+      "a.krs": imports("client", "shared"),
+      "shared.krs": `system S {\n  service X {}\n}\n`,
+      "defs.krs": `service X {\n  domain D {}\n}\n`,
+      "client.krs": `system S {\n  client X {}\n}\n`,
+    });
+    expect(reports.filter(([code]) => code === "duplicate-node-in-system")).toEqual([
+      ["duplicate-node-in-system", "/p/client.krs"],
+    ]);
+  });
+
+  it("names infra whose table did not reach the entry", async () => {
+    const database = (table: string) =>
+      `system S {\n  database X {\n    table ${table} {}\n  }\n}\n`;
+    const reports = await located({
+      "index.krs": imports("one", "a"),
+      "a.krs": imports("client", "two"),
+      "one.krs": database("t1"),
+      "two.krs": database("t2"),
+      "client.krs": `system S {\n  client X {}\n}\n`,
+    });
+    expect(reports.filter(([code]) => code === "duplicate-node-in-system").sort()).toEqual([
+      ["duplicate-node-in-system", "/p/client.krs"],
+      ["duplicate-node-in-system", "/p/two.krs"],
+    ]);
+  });
+
+  describe("with only a part of a declaration in some file", () => {
+    const at = (name: string) =>
+      `system S {\n  service A {\n    domain X {\n      usecase ${name} {}\n    }\n  }\n}\n`;
+    const service = (name: string) =>
+      `system S {\n  service X {\n    domain ${name} {}\n    domain ${name}2 {}\n  }\n}\n`;
+
+    it("an X under another service does not count as shown", async () => {
+      const reports = await located({
+        "index.krs": `import { S.A.X } from "./shared.krs"\nimport "./a.krs"\nimport { S.B.X.Q } from "./b.krs"\n`,
+        "a.krs": `import { S.A.X } from "./other.krs"\nimport { S.A.X } from "./shared.krs"\n`,
+        "b.krs": `system S {\n  service B {\n    domain X {\n      usecase Q {}\n    }\n  }\n}\n`,
+        "shared.krs": at("Shared"),
+        "other.krs": at("Other"),
+      });
+      expect(reports.filter(([code]) => code === "duplicate-node-id-parent")).toEqual([
+        ["duplicate-node-id-parent", "/p/other.krs"],
+      ]);
+    });
+
+    it("a declaration that first arrived in part is named when the rest is left out", async () => {
+      const reports = await located({
+        "index.krs": `import { S.X.Shared } from "./shared.krs"\n${imports("client", "other", "shared")}`,
+        "client.krs": `system S {\n  client X {}\n}\n`,
+        "shared.krs": service("Shared"),
+        "other.krs": service("Other"),
+      });
+      expect(reports.filter(([code]) => code === "duplicate-node-in-system")).toEqual([
+        ["duplicate-node-in-system", "/p/shared.krs"],
+        ["duplicate-node-in-system", "/p/client.krs"],
+      ]);
+    });
+
+    it("a part that did not reach the entry is named", async () => {
+      const reports = await located({
+        "index.krs": imports("other", "a"),
+        "a.krs": imports("client", "part"),
+        "part.krs": `import { S.X.Shared } from "./shared.krs"\n`,
+        "client.krs": `system S {\n  client X {}\n}\n`,
+        "shared.krs": service("Shared"),
+        "other.krs": service("Other"),
+      });
+      expect(reports.filter(([code]) => code === "duplicate-node-in-system").sort()).toEqual([
+        ["duplicate-node-in-system", "/p/client.krs"],
+        ["duplicate-node-in-system", "/p/shared.krs"],
+      ]);
+    });
+
+    it("the declaration the entry shows a part of is not the one named", async () => {
+      const reports = await located({
+        "index.krs": `import { Z } from "./a.krs"\nimport { S.X.Shared } from "./shared.krs"\n`,
+        "a.krs": `${imports("other", "shared")}service Z {}\n`,
+        "shared.krs": service("Shared"),
+        "other.krs": service("Other"),
+      });
+      expect(reports.filter(([code]) => code === "duplicate-node-in-system")).toEqual([
+        ["duplicate-node-in-system", "/p/other.krs"],
+      ]);
+    });
+
+    it("the X a system took from a top-level service is not the one named", async () => {
+      const top = (name: string) => `service A {\n  domain X {\n    usecase ${name} {}\n  }\n}\n`;
+      const reports = await located({
+        "index.krs": `import { S.A.X } from "./sys.krs"\nimport "./a.krs"\n`,
+        "sys.krs": `import { A.X } from "./shared.krs"\nimport { A } from "./a.krs"\nsystem S {\n  service A {}\n}\n`,
+        "a.krs": `import { A.X } from "./other.krs"\nimport { A.X } from "./shared.krs"\n`,
+        "shared.krs": top("Shared"),
+        "other.krs": top("Other"),
+      });
+      expect(reports.filter(([code]) => code === "duplicate-node-id-parent")).toEqual([
+        ["duplicate-node-id-parent", "/p/shared.krs"],
+      ]);
+    });
   });
 });

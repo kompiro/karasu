@@ -27,7 +27,13 @@ import {
   normalizeCoordinates,
   translateEdgePoints,
 } from "./layout-geometry.js";
-import { computeEdgePoints, NO_BAND, portResolver, runRoutingChain } from "./layout-edges.js";
+import {
+  computeEdgePoints,
+  listedDomainEdges,
+  NO_BAND,
+  portResolver,
+  runRoutingChain,
+} from "./layout-edges.js";
 import {
   canvasLayoutHints,
   canvasMembershipFor,
@@ -51,9 +57,9 @@ import {
   type OwnerResolver,
 } from "./layout-measure.js";
 import { nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
-import { edgeKey, edgeKindKey } from "../view/edge-key.js";
+import { edgeDiffKey, edgeKey } from "../view/edge-key.js";
 import { withFolded } from "./collapse-stub.js";
-import { canvasEdgesOf, writtenEdgeKey, type CardEdge } from "./card-edge.js";
+import { canvasEdgesOf, edgeDiffStateOf, type CardEdge } from "./card-edge.js";
 import {
   claimFramePaths,
   createCrossSystemRemap,
@@ -171,9 +177,12 @@ export function layoutMultipleSystems(
     // keyed by stub ids scoped to this system, so they can share one map.
     // The frame's map has no path edge, whose state is in the shared one.
     const pathDiffState = new Map<string, string>();
+    // Both forms (#4102): the edge's own key, and the pair key `edgeDiffStateOf` falls back on.
     for (const edge of framePaths) {
-      const state = edgeDiffState?.get(edgeKey(edge));
-      if (state !== undefined) pathDiffState.set(edgeKey(edge), state);
+      for (const key of [edgeDiffKey(edge), edgeKey(edge)]) {
+        const state = edgeDiffState?.get(key);
+        if (state !== undefined) pathDiffState.set(key, state);
+      }
     }
     const frameEdgeDiffState = withFolded(
       systemFrame?.edgeDiffState ?? edgeDiffState,
@@ -450,16 +459,13 @@ export function layoutMultipleSystems(
           // on every line the root view newly draws. Reading a per-frame map
           // rather than the slice-wide one is what keeps two systems that both
           // aggregate an `Api`→`Store` pair from showing each other's rows.
-          const domainEdges =
-            edge.writtenTo === undefined
-              ? systemFrame?.implicitEdgeDetails.get(edgeKindKey(edge))
-              : undefined;
+          const domainEdges = listedDomainEdges(systemFrame?.implicitEdgeDetails, edge);
           if (domainEdges) le.domainEdges = domainEdges;
           // Stamp the frame's own compare-mode state onto the edge, for the same
           // reason as the details above: `edgeKey` is not unique across
           // frames here, so the renderer cannot ask a shared keyed map which
           // system a line belongs to (#2756).
-          const frameDiffState = frameEdgeDiffState?.get(writtenEdgeKey(edge));
+          const frameDiffState = edgeDiffStateOf(frameEdgeDiffState, edge);
           if (frameDiffState !== undefined) le.diffState = frameDiffState;
           // The endpoints' keys in the merged Map, the same keys the cards are
           // stored under below (#2934).
