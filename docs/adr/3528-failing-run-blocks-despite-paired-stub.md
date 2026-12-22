@@ -25,14 +25,15 @@ assumptions:
   - Issue #3528（確かめた結果は Issue のコメント issuecomment-7956716132 にある）
   - 使い捨ての PR #4198（`Playwright`）、#4200（`Check`）。どちらもマージせずに閉じた
   - [ADR-1866](1866-e2e-required-status-check.md)（`Playwright` を required にし、`e2e-skip.yml` で満たす。本 ADR が確かめた前提を置いた ADR）
-  - [ADR-953](953-ci-docs-only-paired-stub-workflow.md)（`Check` を `ci-skip.yml` で満たす。同じ形の前提を持つ）
+  - [ADR-953](953-ci-docs-only-paired-stub-workflow.md)（`Check` を `ci-skip.yml` で満たす。2 つの workflow は片方だけが起動すると考えていた）
 
 ## 背景
 
 ADR-1866 は、E2E の対象のパスとそれ以外のパスを混ぜた PR で `e2e.yml` と `e2e-skip.yml` が両方起動し、
 `Playwright` が二重に報告されることを、既知のトレードオフとして受け入れた。そのとき置いた前提は
-「同名の check は AND されるので、実 run の合否が支配する」である。ADR-953 の `Check`（`ci.yml` と `ci-skip.yml`）も
-同じ前提に立つ。
+「同名の check は AND されるので、実 run の合否が支配する」である。ADR-953 の `Check`（`ci.yml` と `ci-skip.yml`）は、
+2 つの workflow のどちらか片方だけが起動すると考えていた。しかし、混合の PR では両方が起動する。いまは `ci-skip.yml` の
+コメントが、ADR-1866 と同じ前提（同名の check は AND される）を置いている。
 
 この前提は、失敗する場合については確かめられていなかった。#3519（混合の PR）で確かめられたのは、両方が success のとき
 `mergeStateStatus` が `CLEAN` になることだけである。GitHub が同名の check を「最新の run」か「どれか 1 つの success」で
@@ -58,14 +59,14 @@ Issue #3528 の Proposal 3（check ごとに 1 つの workflow を常に走ら�
 - 順序を 2 通り確かめた。stub が先に success になり（`opened`）、後から実 run が失敗した（`ready_for_review`）ときも、
   その後に stub を走り直させ、head のコミットで最も新しい同名の run を stub の success にしたときも、`BLOCKED` で、
   rollup の state は `FAILURE` だった。head には draft のときに skip された実 job の run（`skipped`）もあり、同じ名前の
-  run が 3 つ（success・skipped・failure）並んでいた。1 つでも failure があれば、ほかの run の success では満たされない。
+  run が 3 つ（success・skipped・failure）並んでいた（stub を走り直した後は stub の success が 2 つになり、4 つ）。1 つでも failure があれば、ほかの run の success では満たされない。
   「最新の run が勝つ」でも「どれか 1 つの success が勝つ」でもない
 - 止めたのは、わざと落とした check だけである。両方の PR で、ほかの required check（`Check` か `Playwright`、`Validate`、
   `Reference docs`、`verify`）は success で、`mergeable` は `MERGEABLE` だった。同じ時刻に同じ ruleset の下で、
   required check がすべて success の #4197 は `CLEAN` だった。同名の check が重複してすべて success だった混合の #4191 は
   `BLOCKED` ではなかった
 - `main` を守っているのは classic の branch protection ではなく、repository ruleset「protect default branch」の
-  required status checks である。ADR-1866・ADR-953 とコードのコメントにある「branch protection は同名 check を AND する」は、
+  required status checks である。ADR-1866 と workflow のコメント（`e2e-skip.yml`・`ci-skip.yml`）にある「branch protection は同名 check を AND する」は、
   この ruleset の挙動を指している。今回確かめたのもこの ruleset である
 
 ## 却下した案
