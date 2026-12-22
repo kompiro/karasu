@@ -1,9 +1,9 @@
 import { useCallback, useMemo, type Dispatch, type SetStateAction } from "react";
+import { buildOrgPathIndex } from "@karasu-tools/core";
 import type {
   DiagramTheme,
   DisplayMode,
   FileSystemProvider,
-  TeamNode,
   OrganizationBlock,
   SystemNode,
   PhysicalTargetIndex,
@@ -313,26 +313,14 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     isTeamDependenciesOpen,
   );
 
-  // One traversal builds both team-path maps: `teamPathIndex` maps a team to
-  // its ancestor path (excluding itself), `orgPathIndex` maps it to its full
-  // path (including itself). They differ only by that trailing id.
+  // `orgPathIndex` maps a bare team id to its full path, organization first;
+  // `teamPathIndex` to the level that shows the team's card: its parent team,
+  // or the root for a top-level team, whose parent is its organization.
   const { teamPathIndex, orgPathIndex } = useMemo(() => {
-    const teamPaths = new Map<string, string[]>();
-    const orgPaths = new Map<string, string[]>();
-    function traverse(team: TeamNode, ancestorPath: string[]) {
-      const myPath = [...ancestorPath, team.id];
-      teamPaths.set(team.id, ancestorPath);
-      orgPaths.set(team.id, myPath);
-      const subTeams = team.children.filter((c): c is TeamNode => c.kind === "team");
-      for (const sub of subTeams) {
-        traverse(sub, myPath);
-      }
-    }
-    for (const org of organizations) {
-      for (const team of org.teams) {
-        traverse(team, []);
-      }
-    }
+    const orgPaths = buildOrgPathIndex(organizations);
+    const teamPaths = new Map(
+      [...orgPaths].map(([id, path]) => [id, path.length > 2 ? path.slice(0, -1) : []]),
+    );
     return { teamPathIndex: teamPaths, orgPathIndex: orgPaths };
   }, [organizations]);
 

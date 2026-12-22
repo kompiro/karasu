@@ -2,6 +2,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { renderHook, cleanup } from "@testing-library/react";
 import { useBreadcrumbs } from "./useBreadcrumbs.js";
+import { Parser } from "@karasu-tools/core";
 import type { SystemNode, OrganizationBlock, TeamNode } from "@karasu-tools/core";
 import { compile } from "@karasu-tools/core";
 
@@ -144,9 +145,29 @@ describe("useBreadcrumbs", () => {
         }),
       );
       expect(result.current.orgBreadcrumbItems).toEqual([
-        { id: "__org__", label: "Co" },
-        { id: "platform", label: "Platform" },
+        { id: "__org__", label: "Co", navigatePath: [] },
+        { id: "platform", label: "Platform", navigatePath: ["Co", "platform"] },
       ]);
+    });
+
+    // Two organizations each have a team `T` (#4149).
+    it("names the drilled team's own organization", () => {
+      const { organizations } = Parser.parse(
+        `organization A { team T {} }
+         organization B { label "Beta" team T { label "Second" team U {} } }`,
+      ).value;
+      const items = (viewPath: string[]) =>
+        renderHook(() => useBreadcrumbs({ resolvedSystems: [], organizations, viewPath })).result
+          .current.orgBreadcrumbItems;
+      const drilled = [
+        { id: "__org__", label: "Beta", navigatePath: [] },
+        { id: "T", label: "Second", navigatePath: ["B", "T"] },
+        { id: "U", label: "U", navigatePath: ["B", "T", "U"] },
+      ];
+      expect(items(["B", "T", "U"])).toEqual(drilled);
+      // A path the model has outgrown shows the part that still resolves.
+      expect(items(["B", "T", "Gone"])).toEqual(drilled.slice(0, 2));
+      expect(items([])).toEqual([{ id: "__org__", label: "A", navigatePath: [] }]);
     });
   });
 });

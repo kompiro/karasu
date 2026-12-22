@@ -261,7 +261,6 @@ export function AppShell({
     organizations: views.org.organizations,
     resolvedSystems: views.system.resolvedSystems,
     systemNodeMetadata: views.system.nodeMetadata,
-    orgPathIndex: views.orgPathIndex,
     dispatch,
     navigateViewPath,
   });
