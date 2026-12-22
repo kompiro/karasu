@@ -755,6 +755,22 @@ describe("a collision several files' merges meet is one error (#4183)", () => {
     ]);
   });
 
+  it("names infra whose table did not reach the entry", async () => {
+    const database = (table: string) =>
+      `system S {\n  database X {\n    table ${table} {}\n  }\n}\n`;
+    const reports = await located({
+      "index.krs": imports("one", "a"),
+      "a.krs": imports("client", "two"),
+      "one.krs": database("t1"),
+      "two.krs": database("t2"),
+      "client.krs": `system S {\n  client X {}\n}\n`,
+    });
+    expect(reports.filter(([code]) => code === "duplicate-node-in-system").sort()).toEqual([
+      ["duplicate-node-in-system", "/p/client.krs"],
+      ["duplicate-node-in-system", "/p/two.krs"],
+    ]);
+  });
+
   describe("with only a part of a declaration in some file", () => {
     const at = (name: string) =>
       `system S {\n  service A {\n    domain X {\n      usecase ${name} {}\n    }\n  }\n}\n`;
@@ -784,6 +800,21 @@ describe("a collision several files' merges meet is one error (#4183)", () => {
       expect(reports.filter(([code]) => code === "duplicate-node-in-system")).toEqual([
         ["duplicate-node-in-system", "/p/shared.krs"],
         ["duplicate-node-in-system", "/p/client.krs"],
+      ]);
+    });
+
+    it("a part that did not reach the entry is named", async () => {
+      const reports = await located({
+        "index.krs": imports("other", "a"),
+        "a.krs": imports("client", "part"),
+        "part.krs": `import { S.X.Shared } from "./shared.krs"\n`,
+        "client.krs": `system S {\n  client X {}\n}\n`,
+        "shared.krs": service("Shared"),
+        "other.krs": service("Other"),
+      });
+      expect(reports.filter(([code]) => code === "duplicate-node-in-system").sort()).toEqual([
+        ["duplicate-node-in-system", "/p/client.krs"],
+        ["duplicate-node-in-system", "/p/shared.krs"],
       ]);
     });
 

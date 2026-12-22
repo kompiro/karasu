@@ -1,5 +1,4 @@
 import type { KrsFile, KrsNode } from "../types/ast.js";
-import { isInfra } from "./infra-merge.js";
 import { topLevelHomes } from "./merge-identity.js";
 import { Twins, type Twin } from "./twins.js";
 
@@ -396,16 +395,6 @@ export class BlockOwnership {
     if (a !== undefined && b !== undefined) return a === b ? "same" : "collide";
     if (b !== undefined) return "fill";
     return !this.isDeclared(held) && this.isDeclared(incoming) ? "fill" : "keep";
-  }
-
-  /**
-   * Whether `shown`, at the same id, leaves nothing of `node` out: it has the same
-   * body, `node` has none to leave out, or they are infra, which merges (S4.5).
-   */
-  isPartOf(node: KrsNode, shown: KrsNode): boolean {
-    if (node.kind !== shown.kind) return false;
-    const body = this.bodyOf(node);
-    return isInfra(node) || body === undefined || body === this.bodyOf(shown);
   }
 
   /** Whether some declaration is behind both, so meeting is not a redeclaration. */

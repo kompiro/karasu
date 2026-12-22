@@ -61,7 +61,7 @@ export class NodeArrival {
     inherit: (copy: KrsNode, source: KrsNode) => void,
   ) {
     this.blocks = new BlockOwnership(inherit);
-    this.collisions = new CollisionReports(report, (a, b) => this.blocks.isPartOf(a, b));
+    this.collisions = new CollisionReports(report, (a, b) => this.isPartOf(a, b));
   }
 
   /** {@link BlockOwnership.recordDeclarations}, of every file that was loaded. */
@@ -212,6 +212,12 @@ export class NodeArrival {
   /** Whether `node` would change nothing at `held`, the child of `parent` it meets. */
   private settled(parent: KrsNode, held: KrsNode, node: KrsNode): boolean {
     return this.covers(held, node) || this.blocks.hasCollided(parent, node);
+  }
+
+  /** Whether `shown`, of the entry, has what `node` brings: its body, or without one all of it. */
+  private isPartOf(node: KrsNode, shown: KrsNode): boolean {
+    const body = isInfra(node) ? undefined : this.blocks.bodyOf(node);
+    return body ? body === this.blocks.bodyOf(shown) : this.covers(shown, node);
   }
 
   private covers(held: KrsNode, node: KrsNode): boolean {
