@@ -398,7 +398,7 @@ system Shop {
 | `description` | `description "<説明>"` | 全種別 | ノードの説明文（複数行は `"""..."""` 形式） |
 | `role` | `role "<ロール名>"` | user | actor archetype、または「この user が何をするか」の一行要約。**authz primitive ではない**（`requires role = ...` 述語も RBAC permission bundle も存在しない） — [ADR-832](../adr/832-no-runtime-authz-modeling.md) と [ADR-1281](../adr/1281-user-role-keyword-clarification.md) 参照 |
 | `delivers` | `delivers <ClientId>[, <ClientId>...]` | service | この service が配布する client（BFF / SSR パターン）。レンダラーは各エントリを service から参照先 `client` への破線エッジとして描画する |
-| `link` | `link "<URL>" "<ラベル>"` | 全種別 | 関連ドキュメントへのリンク（複数可）。ラベルは省略可で、URL が終わる行に書く（[§ 文と改行](#文と改行)） |
+| `link` | `link "<URL>" "<ラベル>"` | 全種別 | 関連ドキュメントへのリンク（複数可）。ラベルは省略可で、URL が終わる行に書く。URL のすぐ次に来る文字列が後の行にあるとき、その行に矢印が続けば次のエッジの起点になり、続かなければ `label-on-later-line` エラーになる（[§ 文と改行](#文と改行)） |
 | `resource` | `resource <storageKind> [<Id>] "<name>"` | client | client 上の操作と紐づくローカルストレージ。複数可。省略できる id は usecase の `resource <ClientId>.<Id>` の解決先になる（experimental）。client resource storage kinds は下記参照 |
 | `capability` | `capability <name>` または `capability <name> { label "..." description "..." }` | client | client が要求するデバイス / ブラウザの capability（camera、geolocation、notification など）。複数可。client capability は下記参照 |
 

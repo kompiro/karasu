@@ -145,6 +145,13 @@ describe("a label on a later line than its edge's target or its link's URL (#376
       "link",
     ],
     [
+      "a link in an organization",
+      `organization O {\n  link "https://e.com"\n    "Docs"\n}\n`,
+      '"Docs"',
+      { owner: "https://e.com", label: "Docs" },
+      "link",
+    ],
+    [
       "a link in a team",
       `organization O {\n  team T {\n    link "https://e.com"\n      "Docs"\n  }\n}\n`,
       '"Docs"',
