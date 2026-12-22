@@ -241,3 +241,28 @@ describe("what may still continue on a later line (#3766)", () => {
     expect(labels).toEqual(expected);
   });
 });
+
+// The rule the spec states beside the label's: a line that opens an edge begins
+// the next statement, also where the one before it lacks a value (TPL-3752).
+describe("a value missing before the next line's edge (#3766)", () => {
+  const CLIENT = (line: string) =>
+    `system S {\n  client W [web] {\n    ${line}\n    W -> a\n  }\n  service a {}\n}\n`;
+
+  it("does not read the edge's source as a capability's name", () => {
+    const { labels, errors, textAt } = parse(CLIENT("capability"));
+    expect(labels).toEqual([{ owner: "W -> a", label: undefined }]);
+    expect(errors.map((d) => [d.code, d.params])).toEqual([
+      ["expected-id-after", { property: "capability" }],
+    ]);
+    expect(textAt(errors[0].loc)).toBe("capability");
+  });
+
+  it.each(["operations read:", "operations list:read,"])(
+    "does not read the edge's source as a CRUD word after `%s`",
+    (line) => {
+      const { labels, errors } = parse(CLIENT(line));
+      expect(labels).toEqual([{ owner: "W -> a", label: undefined }]);
+      expect(errors.map((d) => d.code)).toEqual(["property-not-for-node-kind"]);
+    },
+  );
+});

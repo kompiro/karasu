@@ -261,7 +261,8 @@ export function parseBlockContentsWithProperties(
     // Identifier set is open by design — see ADR-837.
     if (kind === "client" && token.type === TokenType.Capability) {
       properties.capabilities ??= [];
-      properties.capabilities.push(parseClientCapability(ctx));
+      const capability = parseClientCapability(ctx);
+      if (capability) properties.capabilities.push(capability);
       continue;
     }
 
@@ -402,8 +403,15 @@ function parseClientResource(ctx: ParseContext): ClientResource {
   };
 }
 
-function parseClientCapability(ctx: ParseContext): import("../types/ast.js").ClientCapability {
+function parseClientCapability(
+  ctx: ParseContext,
+): import("../types/ast.js").ClientCapability | undefined {
   const start = ctx.expect(TokenType.Capability);
+  // The source of the next line's edge is not the name (TPL-3752).
+  if (opensEdgeOnLaterLine(ctx, start)) {
+    reportMissingValue(ctx, start.loc, "expected-id-after", { property: "capability" });
+    return undefined;
+  }
   const nameToken = ctx.expect(TokenType.Identifier);
   // Capability identifiers are kebab-case by convention (e.g. screen-wake-lock,
   // face-id). Stitch the `<word> - <word>` token run back into one name —

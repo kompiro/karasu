@@ -97,7 +97,7 @@ TPL-2542 の「区切りの後で次の行を消費しない」は、カンマ�
 ## チェックリスト
 
 - [ ] 任意で続く id・文字列リテラルを読む reader は、`opensEdgeOnLaterLine` が真のときに読まずに残しているか（`grep -nE 'peek\(\)\.type === TokenType\.(StringLiteral|Identifier)|isIdOrString\(ctx\.peek\(\)\)|match\(TokenType\.StringLiteral\)' packages/core/src/parser/*.ts` で任意の要素を読む箇所を挙げる） [judgment]
-- [ ] 必須の値を読む reader は `readValueAfter` で読み、値が無いときは `reportMissingValue` で構文の先頭から報告しているか。`ctx.expect(TokenType.(StringLiteral|Identifier))` で値を読む箇所（`grep -nE 'ctx\.expect\(TokenType\.(StringLiteral|Identifier)\)' packages/core/src/parser/*.ts`）は、edge を書けない場所（`import` の path、deploy・deploy unit の id、legend の entry）か、edge を持たない block（capability の名前）にあるものだけか。client の block は明示した source の edge を受け付けるので、client の `resource` の名前は `readValueAfter` で読む（`resource opfs` の次の行の `"WebApp" -> A` を名前にしない。#3794） [judgment]
+- [ ] 必須の値を読む reader は `readValueAfter` で読み、値が無いときは `reportMissingValue` で構文の先頭から報告しているか。`ctx.expect(TokenType.(StringLiteral|Identifier))` で値を読む箇所（`grep -nE 'ctx\.expect\(TokenType\.(StringLiteral|Identifier)\)' packages/core/src/parser/*.ts`）は、edge を書けない場所（`import` の path、deploy・deploy unit の id、legend の entry）にあるものだけか。client の block は明示した source の edge を受け付けるので、client の `resource` の名前は `readValueAfter` で読み（`resource opfs` の次の行の `"WebApp" -> A` を名前にしない。#3794）、`capability` の名前は、`ctx.expect` の前に `opensEdgeOnLaterLine` で止まる（#3766） [judgment]
 - [ ] 必須の値が無いとき、読まずに残した token を値にしていないか。target の無い edge と URL の無い link はモデルに残らないか
 - [ ] `opensEdgeOnLaterLine` に渡す token は、直前に読んだ token（`ctx.previous()` など）か。判定を reader の中に書き写していないか
 - [ ] テストは、次の行に引用符付きの source の edge を置いたとき、system 直下では 2 本の edge になり、node の block の中では書いた通りの edge（source がその node でなければ `edge-source-mismatch`）になることを確かめているか
@@ -132,7 +132,8 @@ TPL-2542 の「区切りの後で次の行を消費しない」は、カンマ�
   同じ行の書き損じ）
 - `packages/core/src/parser/label-on-later-line.test.ts` — 後の行の label が edge と link のどの場所でも
   error 1 件になり、値が残ること。後の行に続けてよいもの（矢印、target、段、tags、`#<id>`、block、URL）と、
-  次の行で始まる edge が error にならないこと（#3766）
+  次の行で始まる edge が error にならないこと、値の欠けた `capability` と `operations read:` が
+  次の行の edge の source を値にしないこと（#3766）
 - `packages/core/src/parser/required-value-next-edge.test.ts` — 必須の値の reader ごとに、値の位置に
   次の行の `"x y" -> b` を置いたとき値にならず、診断が構文の先頭に 1 件出ること。target の無い edge と
   URL の無い link がモデルに残らないこと。変わらないもの（同じ行の値、次の行の値で矢印が続かない形、
@@ -149,5 +150,5 @@ TPL-2542 の「区切りの後で次の行を消費しない」は、カンマ�
 
 - `docs/spec/syntax.md` / `docs/spec/syntax.ja.md` — §Statements and line breaks（1 つの文は複数の行に
   分けて書いてよいこと、カンマ区切りのリストと edge・link の label は行を越えないこと、自分の行で edge を
-  始める id と文字列は必ず次の文の始まりになること）。本 TPL は、値を読む reader がその境目を越えて次の文の
+  始める id と文字列は次の文の始まりになること）。本 TPL は、値を読む reader がその境目を越えて次の文の
   token を読んだときに検出する観点。

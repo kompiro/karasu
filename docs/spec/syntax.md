@@ -59,9 +59,8 @@ system Shop {
 
 One statement may be written over several lines. An edge may break before its
 arrow, its target, its tags, its `#<id>` or its property block, a declaration
-before its id, a property before its value, and a
-[path](#node-reference-path-notation) before a dot or a segment. `karasu fmt`
-joins the parts of an edge back onto one line.
+before its id, a property with a quoted value before that value, and a
+[path](#node-reference-path-notation) before a dot or a segment.
 
 ```krs
 system Shop {
@@ -77,8 +76,9 @@ system Shop {
 
 These do not continue on a later line:
 
-- **A comma-separated list.** Each separator, and each element after one, sits on
-  the line where the previous element ended
+- **A comma-separated list.** The first element sits on the keyword's line. Each
+  separator, and each element after one, sits on the line where the previous
+  element ended
   (see [§ Comma-separated value lists](#comma-separated-value-lists)).
 - **The label of an edge or of a `link`.** It sits on the line where the edge's
   target, or the link's URL, ends. A string on a later line is the source of the
@@ -101,8 +101,8 @@ system Shop {
 }
 ```
 
-An id or a string that opens an edge on its own line (`Web -> Api`) always begins
-the next statement, also where the statement before it still lacks a value.
+An id or a string that opens an edge on its own line (`Web -> Api`) begins the
+next statement, also where the statement before it still lacks a value.
 
 > Related TPLs: [TPL-3752](../test-perspectives/TPL-3752-optional-trailing-token-stops-at-next-statement.md) — a reader does not take the token that begins the next statement; `label-on-later-line.test.ts` pins which parts may continue on a later line and which may not.
 

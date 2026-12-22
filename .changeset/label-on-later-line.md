@@ -12,3 +12,5 @@ a -> b
 ```
 
 Write the label on the line where the target (or the URL) ends: `a -> b "calls"`. `karasu fmt` does this for you, but only before you upgrade, because it refuses a file that has an error. While the error stands, no new diagram is drawn. The spec now says which parts of a statement may continue on a later line; everything other than these labels is read as before. The language version stays 2.0.
+
+A `capability` with no name no longer takes the source of the edge on the next line as its name, and neither does an `operations read:` with no CRUD word as that word.

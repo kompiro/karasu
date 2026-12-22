@@ -52,6 +52,10 @@ system Shop {
   >
   > ✅ Automated — `packages/core/src/parser/optional-string-next-edge.test.ts` › `an optional string stops at an edge on a later line (#3752)`
 
+- [x] AT-E: 名前の無い client の `capability` と、CRUD の語の無い `operations read:` は、次の行の edge の source を値として読まず、edge が残る
+
+  > ✅ Automated — `packages/core/src/parser/label-on-later-line.test.ts` › `a value missing before the next line's edge (#3766)`
+
 ## 手動確認
 
 N/A — 自動テストですべて覆っている

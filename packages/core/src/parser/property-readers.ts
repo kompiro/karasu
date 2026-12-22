@@ -302,8 +302,8 @@ function parseOneOperation(ctx: ParseContext, verbToken: Token): ParsedOperation
   if (ctx.peek().type !== TokenType.Colon) {
     return { verb, decoration: undefined, decorationLoc: undefined };
   }
-  ctx.advance(); // consume `:`
-  if (!isIdOrString(ctx.peek())) {
+  const colon = ctx.advance(); // consume `:`
+  if (!isIdOrString(ctx.peek()) || opensEdgeOnLaterLine(ctx, colon)) {
     // Empty RHS. `empty-crud-decoration` is raised later by the resource
     // builder, which has the resourceId the message needs.
     return { verb, decoration: [], decorationLoc: verbToken.loc };
@@ -320,7 +320,10 @@ function parseOneOperation(ctx: ParseContext, verbToken: Token): ParsedOperation
   while (
     ctx.peek().type === TokenType.Comma &&
     isIdOrString(ctx.peekAt(1)) &&
-    ctx.peekAt(2).type !== TokenType.Colon
+    ctx.peekAt(2).type !== TokenType.Colon &&
+    // `x -> b` after the comma is the next edge, not a CRUD word.
+    ctx.peekAt(2).type !== TokenType.Arrow &&
+    ctx.peekAt(2).type !== TokenType.DashedArrow
   ) {
     ctx.advance(); // consume `,`
     decoration.push(consumeDecorationItem(ctx));
