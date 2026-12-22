@@ -504,18 +504,34 @@ describe("viteChunksInMemory (#4014)", () => {
     const packages = chunks.flatMap((chunk) => packagesOfModules(chunk.modules, root));
     expect(packages.map(formatPackage)).toEqual(["dep@1.2.3"]);
   });
+
+  it("follows the imports of every stylesheet type Vite processes, not only .css", async () => {
+    mkdirSync(join(root, "node_modules/theme"), { recursive: true });
+    writeFileSync(
+      join(root, "node_modules/theme/package.json"),
+      JSON.stringify({ name: "theme", version: "3.0.0" }),
+    );
+    writeFileSync(join(root, "node_modules/theme/t.css"), "a { color: red }");
+    writeFileSync(join(root, "src/look.pcss"), '@import "theme/t.css";');
+    writeFileSync(join(root, "src/main.js"), 'import "./look.pcss";\nconsole.log(1);');
+    const chunks = await viteChunksInMemory(root, "vite.config.mjs");
+    const packages = chunks.flatMap((chunk) => packagesOfModules(chunk.modules, root));
+    expect(packages.map(formatPackage)).toEqual(["theme@3.0.0"]);
+  });
 });
 
 describe("stylesheetToRead", () => {
+  const readers = { isStylesheet: (id: string) => /\.css(?:$|\?)/.test(id) };
+
   it("reads a stylesheet the build processes, without its query", () => {
-    expect(stylesheetToRead("/app/src/index.css")).toBe("/app/src/index.css");
-    expect(stylesheetToRead("/app/src/a.css?inline")).toBe("/app/src/a.css");
-    expect(stylesheetToRead("/app/src/a.css?used&lang.css")).toBe("/app/src/a.css");
+    expect(stylesheetToRead("/app/src/index.css", readers)).toBe("/app/src/index.css");
+    expect(stylesheetToRead("/app/src/a.css?inline", readers)).toBe("/app/src/a.css");
+    expect(stylesheetToRead("/app/src/a.css?used&lang.css", readers)).toBe("/app/src/a.css");
   });
 
   it("skips a script and a stylesheet imported as raw text", () => {
-    expect(stylesheetToRead("/app/src/main.ts")).toBeNull();
-    expect(stylesheetToRead("/app/src/a.css?raw")).toBeNull();
-    expect(stylesheetToRead("/app/src/a.css?import&raw")).toBeNull();
+    expect(stylesheetToRead("/app/src/main.ts", readers)).toBeNull();
+    expect(stylesheetToRead("/app/src/a.css?raw", readers)).toBeNull();
+    expect(stylesheetToRead("/app/src/a.css?import&raw", readers)).toBeNull();
   });
 });

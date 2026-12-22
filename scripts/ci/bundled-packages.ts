@@ -188,8 +188,6 @@ export interface BuiltChunk {
   modules: string[];
 }
 
-const STYLESHEET = /\.(?:css|scss|sass|less|styl)(?:\?|$)/;
-
 /** The part of PostCSS that `cssImportedPackages` uses: its parser and the at-rules it finds. */
 interface CssParser {
   parse(
@@ -206,6 +204,11 @@ type Resolve = (spec: string, importer: string) => Promise<string | undefined>;
 
 /** What `cssImportedPackages` reads a stylesheet with. */
 export interface CssReaders {
+  /**
+   * Whether Vite processes a module id as a stylesheet: its own
+   * `isCSSRequest`, so every type it takes (`.pcss`, `.scss`, …) counts.
+   */
+  isStylesheet: (id: string) => boolean;
   /** PostCSS, as the package's Vite carries it (Vite depends on it). */
   parser: CssParser;
   /**
@@ -249,6 +252,7 @@ export async function cssReadersFrom(
 ): Promise<CssReaders> {
   const vitePath = createRequire(join(packageRoot, "package.json")).resolve("vite");
   const vite = (await import(pathToFileURL(vitePath).href)) as {
+    isCSSRequest(id: string): boolean;
     resolveConfig(
       config: Record<string, unknown>,
       command: string,
@@ -277,6 +281,7 @@ export async function cssReadersFrom(
   });
   const js = config.createResolver(config.resolve);
   return {
+    isStylesheet: vite.isCSSRequest,
     parser: createRequire(vitePath)("postcss") as CssParser,
     resolveCss: (spec, importer) => css(spec, importer, false, false),
     resolveJs: (spec, importer) => js(spec, importer, false, false),
@@ -406,20 +411,23 @@ interface ViteOutputFile {
   modules?: Record<string, { renderedLength: number }>;
 }
 
-/** A module id that Vite turns into a worker built apart from the chunk. */
 /**
  * The file of a chunk module whose at-rules the build follows, or `null` when
  * the build does not process it: a script, or a stylesheet imported with `?raw`,
  * whose text is embedded as a string and whose `@import`s pull nothing in. A
  * virtual stylesheet keeps its id, which names no file: reading it throws.
  */
-export function stylesheetToRead(id: string): string | null {
-  if (!STYLESHEET.test(id)) return null;
+export function stylesheetToRead(
+  id: string,
+  { isStylesheet }: Pick<CssReaders, "isStylesheet">,
+): string | null {
+  if (!isStylesheet(id)) return null;
   const query = id.indexOf("?");
   if (query >= 0 && new URLSearchParams(id.slice(query + 1)).has("raw")) return null;
   return id.replace(/^\0/, "").replace(/\?.*$/, "");
 }
 
+/** A module id that Vite turns into a worker built apart from the chunk. */
 const WORKER_QUERY = /[?&](?:shared)?worker(?:[&=]|$)/;
 
 /**
@@ -487,11 +495,11 @@ export async function viteChunksInMemory(
       );
     }
     const modules = Object.entries(file.modules)
-      .filter(([id, module]) => module.renderedLength > 0 || STYLESHEET.test(id))
+      .filter(([id, module]) => module.renderedLength > 0 || readers.isStylesheet(id))
       .map(([id]) => id);
     const cssPackages: string[] = [];
     for (const id of modules) {
-      const path = stylesheetToRead(id);
+      const path = stylesheetToRead(id, readers);
       if (path !== null) cssPackages.push(...(await cssImportedPackages(path, readers)));
     }
     chunks.push({
