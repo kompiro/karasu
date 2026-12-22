@@ -703,4 +703,55 @@ describe("a collision several files' merges meet is one error (#4183)", () => {
     expect(kept).toEqual([]);
     expect(reports).toEqual([["/p/other.krs", CASES[code].line]]);
   });
+
+  // b.krs keeps other.krs, a.krs keeps third.krs and the entry shared.krs, so the
+  // entry's merge never meets other.krs.
+  it.each(CODES)("%s: one the entry's own merge did not meet is named too", async (code) => {
+    const { kept, reports } = await collide(code, {
+      index: imports("shared", "a"),
+      a: imports("third", "b"),
+      b: imports("other", "third"),
+    });
+    const { line } = CASES[code];
+    expect(kept).toEqual(["/p/shared.krs"]);
+    expect(reports.sort()).toEqual([
+      ["/p/other.krs", line],
+      ["/p/third.krs", line],
+    ]);
+  });
+
+  async function located(files: Record<string, string>) {
+    const fs = new InMemoryFileSystemProvider();
+    for (const [name, source] of Object.entries(files)) await fs.writeFile(`/p/${name}`, source);
+    const { diagnostics } = await new ImportResolver(fs).resolve("/p/index.krs");
+    return diagnostics.map((d) => [d.code, d.loc?.file]);
+  }
+
+  it("does not name infra that is merged into the entry's", async () => {
+    const database = (table: string) =>
+      `system S {\n  database X {\n    table ${table} {}\n  }\n}\n`;
+    const reports = await located({
+      "index.krs": imports("one", "two", "a"),
+      "a.krs": imports("client", "two"),
+      "one.krs": database("t1"),
+      "two.krs": database("t2"),
+      "client.krs": `system S {\n  client X {}\n}\n`,
+    });
+    expect(reports.filter(([code]) => code === "duplicate-node-in-system")).toEqual([
+      ["duplicate-node-in-system", "/p/client.krs"],
+    ]);
+  });
+
+  it("does not name a service without content that the entry's fills", async () => {
+    const reports = await located({
+      "index.krs": `import "./shared.krs"\nimport { X } from "./defs.krs"\nimport "./a.krs"\n`,
+      "a.krs": imports("client", "shared"),
+      "shared.krs": `system S {\n  service X {}\n}\n`,
+      "defs.krs": `service X {\n  domain D {}\n}\n`,
+      "client.krs": `system S {\n  client X {}\n}\n`,
+    });
+    expect(reports.filter(([code]) => code === "duplicate-node-in-system")).toEqual([
+      ["duplicate-node-in-system", "/p/client.krs"],
+    ]);
+  });
 });

@@ -23,7 +23,7 @@ type DeployUnit = DeployBlock["nodes"][number];
 export class DeployOrgMerge {
   private ownerOf = new WeakMap<object, KrsFile>();
   private copyOf = new WeakMap<object, object>();
-  private readonly collisions: CollisionReports;
+  private readonly collisions: CollisionReports<DeployUnit | OrganizationBlock["teams"][number]>;
 
   constructor(
     private readonly reconciler: PropertyReconciler,

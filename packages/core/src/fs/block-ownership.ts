@@ -1,3 +1,4 @@
+import { INFRA_KIND_SET } from "../types/ast.js";
 import type { KrsFile, KrsNode } from "../types/ast.js";
 import { topLevelHomes } from "./merge-identity.js";
 import { Twins, type Twin } from "./twins.js";
@@ -395,6 +396,11 @@ export class BlockOwnership {
     if (a !== undefined && b !== undefined) return a === b ? "same" : "collide";
     if (b !== undefined) return "fill";
     return !this.isDeclared(held) && this.isDeclared(incoming) ? "fill" : "keep";
+  }
+
+  /** Whether two nodes at one id merge rather than collide: infra always does (S4.5). */
+  canBeOne(a: KrsNode, b: KrsNode): boolean {
+    return a.kind === b.kind && (INFRA_KIND_SET.has(a.kind) || this.compare(a, b) !== "collide");
   }
 
   /** Whether some declaration is behind both, so meeting is not a redeclaration. */

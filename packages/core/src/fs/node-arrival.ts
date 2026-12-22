@@ -39,7 +39,7 @@ export class NodeArrival {
   /** {@link servicesNamed}, by the file that is done and the id. */
   private named = new WeakMap<KrsFile, Map<string, KrsNode[]>>();
 
-  private readonly collisions: CollisionReports;
+  private readonly collisions: CollisionReports<KrsNode>;
 
   /** `inherit` carries what the resolver records per node over to a copy of it. */
   constructor(
@@ -48,7 +48,7 @@ export class NodeArrival {
     inherit: (copy: KrsNode, source: KrsNode) => void,
   ) {
     this.blocks = new BlockOwnership(inherit);
-    this.collisions = new CollisionReports(report);
+    this.collisions = new CollisionReports(report, (a, b) => this.blocks.canBeOne(a, b));
   }
 
   /** {@link BlockOwnership.recordDeclarations}, of every file that was loaded. */
