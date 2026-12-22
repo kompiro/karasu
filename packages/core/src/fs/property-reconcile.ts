@@ -287,13 +287,25 @@ export class PropertyReconciler {
       keeps("description", target.properties.description, source.properties.description) &&
       holds(target.tags, source.tags) &&
       holds(target.annotations, source.annotations) &&
-      holds(
-        Object.keys(target.annotationParams ?? {}),
-        Object.keys(source.annotationParams ?? {}),
-      ) &&
+      this.keepsParams(target, source) &&
       holds(target.facets, source.facets) &&
       holds(target.properties.links.map(linkKey), source.properties.links.map(linkKey))
     );
+  }
+
+  /** Whether `target` has a parameter list for each of `source`'s, the same or from as close. */
+  private keepsParams(target: ListedBlock, source: ListedBlock): boolean {
+    const depth = (block: ListedBlock, name: string) =>
+      this.entryRank.get(block)?.get("annotationParams")?.get(name)?.depth ??
+      this.blockDepth(block);
+    return Object.entries(source.annotationParams ?? {}).every(([name, theirs]) => {
+      const mine = target.annotationParams?.[name];
+      if (mine === undefined) return false;
+      return (
+        JSON.stringify(mine) === JSON.stringify(theirs) ||
+        depth(target, name) <= depth(source, name)
+      );
+    });
   }
 
   private union<B extends object, T>(

@@ -147,3 +147,16 @@ it.each([
   });
   expect(codes.includes("import-target-not-placed")).toBe(reported);
 });
+
+it.each([
+  ["closer", "", `import "./z.krs"\n`, true],
+  ["as close", `system S {\n  database D @deprecated(until: "Y") {}\n}\n`, "", false],
+])("a bare-id import whose annotation parameters are %s", async (_n, own, below, reported) => {
+  const { codes } = await resolve({
+    "index.krs": `import { D } from "./x.krs"\n${imports("y")}`,
+    "x.krs": `system S {\n  database D @deprecated(until: "X") {}\n}\n`,
+    "y.krs": below + own,
+    "z.krs": `system S {\n  database D @deprecated(until: "Z") {}\n}\n`,
+  });
+  expect(codes.includes("import-target-not-placed")).toBe(reported);
+});
