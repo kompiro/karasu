@@ -37,9 +37,10 @@ interface OrgViewState {
   /**
    * Team dependencies derived from `owns` × the logical edges (#2636). Comes
    * off the same org compile as `organizations`, so the graph cannot show a
-   * different model than the tree beside it.
+   * different model than the tree beside it. A function, so reading the state
+   * does not run the join: copying `orgBase.teamDependencies` would.
    */
-  teamDependencies: TeamDependencyReport;
+  teamDependencies: () => TeamDependencyReport;
   /** The entry `nodePathIndex` and `organizations` were compiled from (#3598). */
   compiledEntryPath: string | null;
   /**
@@ -125,7 +126,14 @@ export function useOrgView(
       // Org's fingerprint intentionally omits nodeMetadata (it carries none).
       // The entry is part of it: two files can draw the same org view, and the
       // path index of the one now open must still replace the other's (#3598).
-      fingerprint: `${entryPath}\n${computeViewResultFingerprint({ svg, warnings: orgBase.warnings, diagnostics })}`,
+      // So are the path indexes: adding a domain or a usecase leaves the org
+      // view as it was, and the history hook must still drill to it (#4189).
+      fingerprint: [
+        entryPath,
+        JSON.stringify([...orgBase.nodePathIndex]),
+        JSON.stringify([...orgBase.systemAnchorPaths]),
+        computeViewResultFingerprint({ svg, warnings: orgBase.warnings, diagnostics }),
+      ].join("\n"),
       // On error keep the prior org metadata (only swap in the stale SVG +
       // fresh diagnostics), matching the prior per-hook behavior.
       errorState: (svgToShow, prev) => ({
@@ -148,7 +156,7 @@ export function useOrgView(
         systemAnchorPaths: orgBase.systemAnchorPaths,
         organizations: orgBase.organizations,
         styles: orgBase.styles,
-        teamDependencies: orgBase.teamDependencies,
+        teamDependencies: () => orgBase.teamDependencies,
         compiledEntryPath: entryPath,
         settledEntryPath: entryPath,
       }),
@@ -170,7 +178,7 @@ export function useOrgView(
       systemAnchorPaths: new Map(),
       organizations: [],
       styles: undefined,
-      teamDependencies: EMPTY_TEAM_DEPENDENCIES,
+      teamDependencies: () => EMPTY_TEAM_DEPENDENCIES,
       compiledEntryPath: null,
       settledEntryPath: null,
     },
@@ -223,12 +231,13 @@ export function useOrgView(
   // empty state. Two callers each deciding what "no teams" looks like is how
   // they end up disagreeing (the toggle's own gate is a different question —
   // whether to offer the mode at all — and stays in `PreviewViewControls`).
+  const { teamDependencies } = state;
   const teamDependencySvg = useMemo(
     () =>
       teamDependenciesOpen
-        ? renderTeamDependencyGraph(state.teamDependencies, { theme, emptyStateLabels })
+        ? renderTeamDependencyGraph(teamDependencies(), { theme, emptyStateLabels })
         : "",
-    [teamDependenciesOpen, state.teamDependencies, theme, emptyStateLabels],
+    [teamDependenciesOpen, teamDependencies, theme, emptyStateLabels],
   );
 
   return {

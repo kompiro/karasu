@@ -8,6 +8,8 @@ import { ImportResolver } from "../fs/import-resolver.js";
 import { compile } from "../compile/compile.js";
 import { buildDrillDownSvg } from "./drill-down-svg.js";
 import { anchorId } from "./svg-renderer.js";
+import { withUnassignedSystem } from "../view/unassigned-system.js";
+import type { KrsNode } from "../types/ast.js";
 import { resetRegistryToBuiltins } from "./shapes.js";
 import { buildSystemAnchorPaths, systemAnchorOwner } from "./system-anchor-paths.js";
 
@@ -143,7 +145,13 @@ describe("every system level a shipped example's bundle emits restores in the ap
         if (id === anchorId("system", "root")) continue;
         if (!restorable.has(id)) missing.push(`${entry} ${id}`);
       }
-      usecaseLevels += paths.size;
+      const usecases = new Set<string>();
+      const collect = (node: KrsNode): void => {
+        if (node.kind === "usecase") usecases.add(node.id);
+        node.children.forEach(collect);
+      };
+      withUnassignedSystem(krsFile).forEach(collect);
+      usecaseLevels += [...paths.keys()].filter((id) => usecases.has(id)).length;
     }
     expect(missing).toEqual([]);
     // The corpus measures the usecase case only if it has usecase levels.

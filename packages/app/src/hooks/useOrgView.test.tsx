@@ -192,3 +192,68 @@ describe("useOrgView entry tracking (#3598)", () => {
     expect(result.current.compiledEntryPath).toBe(ENTRY_PATH);
   });
 });
+
+describe("useOrgView team dependencies stay lazy", () => {
+  it("does not derive team dependencies on a compile while the mode is closed", async () => {
+    const fs = await makeFs(ORG_SOURCE_A);
+    const original = core.compileProject;
+    let reads = 0;
+    const spy = vi.spyOn(core, "compileProject").mockImplementation(async (...args) => {
+      const result = await original(...args);
+      // Count reads of the lazy accessor the org result carries.
+      const descriptor = Object.getOwnPropertyDescriptor(result, "teamDependencies");
+      if (descriptor?.get) {
+        const get = descriptor.get;
+        Object.defineProperty(result, "teamDependencies", {
+          get: () => {
+            reads++;
+            return get();
+          },
+          enumerable: true,
+          configurable: true,
+        });
+      }
+      return result;
+    });
+    const { result, rerender } = renderHook(
+      ({ open }) => useOrgView(ENTRY_PATH, fs, [], undefined, null, null, undefined, open),
+      {
+        initialProps: { open: false },
+      },
+    );
+
+    await waitFor(() => expect(result.current.orgSvg).toContain("TeamA"), { timeout: 1000 });
+    expect(result.current.teamDependencySvg).toBe("");
+    expect(reads).toBe(0);
+
+    rerender({ open: true });
+    await waitFor(() => expect(result.current.teamDependencySvg).not.toBe(""));
+    expect(reads).toBeGreaterThan(0);
+    spy.mockRestore();
+  });
+});
+
+describe("useOrgView path indexes follow an edit the org view does not show (#4189)", () => {
+  it("publishes a new usecase's anchor path and a new domain's index entry", async () => {
+    const fs = await makeFs("system S {\n  service A {}\n}\n");
+    const { result } = renderHook(() => useOrgView(ENTRY_PATH, fs, []));
+    await waitFor(() => expect(result.current.compiledEntryPath).toBe(ENTRY_PATH), {
+      timeout: 1000,
+    });
+    const svgBefore = result.current.orgSvg;
+
+    await fs.writeFile(
+      ENTRY_PATH,
+      "system S {\n  database DB { table T {} }\n  service A {\n    domain D {\n      usecase U { resource DB.T }\n    }\n  }\n}\n",
+    );
+    act(() => result.current.recompile());
+
+    await waitFor(() => expect(result.current.systemAnchorPaths.get("U")).toBeDefined(), {
+      timeout: 1000,
+    });
+    expect(result.current.systemAnchorPaths.get("U")).toEqual(["S", "A", "D", "U"]);
+    expect(result.current.nodePathIndex.get("D")).toEqual(["S", "A", "D"]);
+    // The edit leaves the org view as it was: the indexes are what changed.
+    expect(result.current.orgSvg).toBe(svgBefore);
+  });
+});
