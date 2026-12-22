@@ -22,6 +22,7 @@ import {
   packageDirOf,
   packagesOfModules,
   rootOnlyDependencies,
+  stylesheetToRead,
   viteChunksInMemory,
 } from "./bundled-packages.ts";
 
@@ -502,5 +503,19 @@ describe("viteChunksInMemory (#4014)", () => {
     }
     const packages = chunks.flatMap((chunk) => packagesOfModules(chunk.modules, root));
     expect(packages.map(formatPackage)).toEqual(["dep@1.2.3"]);
+  });
+});
+
+describe("stylesheetToRead", () => {
+  it("reads a stylesheet the build processes, without its query", () => {
+    expect(stylesheetToRead("/app/src/index.css")).toBe("/app/src/index.css");
+    expect(stylesheetToRead("/app/src/a.css?inline")).toBe("/app/src/a.css");
+    expect(stylesheetToRead("/app/src/a.css?used&lang.css")).toBe("/app/src/a.css");
+  });
+
+  it("skips a script and a stylesheet imported as raw text", () => {
+    expect(stylesheetToRead("/app/src/main.ts")).toBeNull();
+    expect(stylesheetToRead("/app/src/a.css?raw")).toBeNull();
+    expect(stylesheetToRead("/app/src/a.css?import&raw")).toBeNull();
   });
 });

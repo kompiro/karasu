@@ -407,6 +407,19 @@ interface ViteOutputFile {
 }
 
 /** A module id that Vite turns into a worker built apart from the chunk. */
+/**
+ * The file of a chunk module whose at-rules the build follows, or `null` when
+ * the build does not process it: a script, or a stylesheet imported with `?raw`,
+ * whose text is embedded as a string and whose `@import`s pull nothing in. A
+ * virtual stylesheet keeps its id, which names no file: reading it throws.
+ */
+export function stylesheetToRead(id: string): string | null {
+  if (!STYLESHEET.test(id)) return null;
+  const query = id.indexOf("?");
+  if (query >= 0 && new URLSearchParams(id.slice(query + 1)).has("raw")) return null;
+  return id.replace(/^\0/, "").replace(/\?.*$/, "");
+}
+
 const WORKER_QUERY = /[?&](?:shared)?worker(?:[&=]|$)/;
 
 /**
@@ -477,11 +490,9 @@ export async function viteChunksInMemory(
       .filter(([id, module]) => module.renderedLength > 0 || STYLESHEET.test(id))
       .map(([id]) => id);
     const cssPackages: string[] = [];
-    for (const id of modules.filter((module) => STYLESHEET.test(module))) {
-      // A virtual stylesheet would have no file to read; readFileSync throws on it.
-      cssPackages.push(
-        ...(await cssImportedPackages(id.replace(/^\0/, "").replace(/\?.*$/, ""), readers)),
-      );
+    for (const id of modules) {
+      const path = stylesheetToRead(id);
+      if (path !== null) cssPackages.push(...(await cssImportedPackages(path, readers)));
     }
     chunks.push({
       fileName: file.fileName,
