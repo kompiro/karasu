@@ -77,7 +77,7 @@
     "demo-video:record": "tsx scripts/demo-video/record.mts"
   },
   "devDependencies": {
-    "@babel/parser": "^8.1.6",
+    "@babel/parser": "^8.1.8",
     "@changesets/cli": "^3.2.0",
     "@karasu-tools/core": "workspace:*",
     "@kompiro/adr-tools": "^0.0.14",
