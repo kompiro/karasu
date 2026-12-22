@@ -296,6 +296,9 @@ describe("Japanese text around an assignment (#3879)", () => {
     ["a symbol after the Japanese", "password=", ["hunterhunter", "です!"]],
     ["an underscore after the Japanese", "password=", ["hunterhunter", "です_x"]],
     ["an accented letter", "password=", ["Sécurité", "secretです"]],
+    ["fullwidth Latin letters", "password=", ["correcthorse", "ｂａｔｔｅｒｙ"]],
+    ["fullwidth Latin letters and Japanese", "password=", ["correcthorse", "ＢＡＴです"]],
+    ["fullwidth punctuation but no Japanese letter", "password=", ["correcthorse", "＿battery"]],
     ["letters only, with no Japanese", "password=", ["correcthorse", "battery"]],
   ])("catches a value holding %s, which the prose test must not pass", (_name, key, parts) => {
     // Pinned before the prose test was added.
@@ -310,6 +313,7 @@ describe("Japanese text around an assignment (#3879)", () => {
     ["an identifier", "apiKey: localStorageに保存する"],
     ["an identifier, with more ASCII letters later", "token: TokenManagerがAPIを呼ぶ"],
     ["a placeholder word", "password=changemeです"],
+    ["an identifier and halfwidth katakana", "apiKey: localStorageﾆﾎｿﾞﾝ"],
     ["a placeholder word and a bracketed note", "password=changeme（初期値）"],
   ])("leaves %s running into Japanese untouched", (_name, source) => {
     expect(redact(source)).toEqual({ text: source, findings: [] });

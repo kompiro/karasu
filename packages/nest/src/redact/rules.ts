@@ -84,17 +84,24 @@ const ASSIGNMENT_KEY = String.raw`["']?([A-Za-z_][A-Za-z0-9_.\-]{0,63})["']?\s*[
  */
 const UNSPACED_SCRIPTS = String.raw`\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef`;
 
+/** Kana (halfwidth included) and ideographs: what makes text Japanese or Chinese. */
+const CJK_LETTERS = String.raw`\u3041-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f`;
+
+/** `UNSPACED_SCRIPTS` without the fullwidth digits and Latin letters. */
+const CJK_PROSE_CHAR = String.raw`(?![\uff10-\uff19\uff21-\uff3a\uff41-\uff5a])[${UNSPACED_SCRIPTS}]`;
+
 /**
  * An identifier or word running straight into Japanese (`localStorageに保存する`).
  *
- * The value holds CJK text and is otherwise ASCII letters only: a digit
- * (fullwidth included), an ASCII symbol or an accented letter keeps it a
- * value, and so does having no CJK text at all. Fullwidth symbols count as CJK
- * text, since `（` and `、` belong to the prose. What it gives up is an unquoted
- * letters-only secret with Japanese directly after it.
+ * The value holds a kana or an ideograph and is otherwise ASCII letters and CJK
+ * punctuation only. A digit or an ASCII symbol keeps it a value, and so do an
+ * accented letter, a fullwidth digit or Latin letter, and having no kana or
+ * ideograph at all. What it gives up is an unquoted letters-only secret with
+ * Japanese directly after it.
  */
-const CJK_NOT_DIGIT = String.raw`(?![\uff10-\uff19])[${UNSPACED_SCRIPTS}]`;
-const LETTERS_INTO_CJK = new RegExp(`^[A-Za-z]+${CJK_NOT_DIGIT}(?:[A-Za-z]|${CJK_NOT_DIGIT})*$`);
+const LETTERS_INTO_CJK = new RegExp(
+  `^(?=.*[${CJK_LETTERS}])[A-Za-z]+(?:[A-Za-z]|${CJK_PROSE_CHAR})*$`,
+);
 
 /** What ends an unquoted value in every script, for use inside a class. */
 const BARE_VALUE_STOPS = String.raw`\s"'#;,}\]\[)`;
