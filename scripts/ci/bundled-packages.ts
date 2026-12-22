@@ -253,7 +253,10 @@ export function cssImportedPackages(
       if (packageDir !== null) {
         found.push(join(packageDir, "package.json"));
       }
-      found.push(...cssImportedPackages(target, options, seen));
+      // A plugin is code that writes CSS at build time, not a stylesheet to read.
+      if (rule.name !== "plugin") {
+        found.push(...cssImportedPackages(target, options, seen));
+      }
       continue;
     }
     const name = /^(?:@[^/]+\/)?[^/]+/.exec(spec)?.[0] as string;

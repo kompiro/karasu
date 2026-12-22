@@ -235,7 +235,12 @@ describe("cssImportedPackages (#4014)", () => {
     );
     writeFileSync(
       join(root, "src/parts/a.css"),
-      '@plugin "@scope/kit/plugin";\n@import "../index.css";',
+      '@plugin "@scope/kit/plugin";\n@plugin "./typography.js";\n@import "../index.css";',
+    );
+    // A local plugin is JavaScript: it is not read as a stylesheet.
+    writeFileSync(
+      join(root, "src/parts/typography.js"),
+      'module.exports = { handler() { return "}"; } };\n',
     );
     expect(read("src/index.css").sort()).toEqual(
       [
