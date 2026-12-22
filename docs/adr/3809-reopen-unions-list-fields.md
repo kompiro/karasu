@@ -66,7 +66,7 @@ spec では `B` に `[external]` が付くはずだが、結果のタグは空�
 次の 2 つは変えない。
 
 - 複数のファイルに書いた infra block（`database` / `queue` / `storage`、S4.5）のタグは、和集合にせず、マージ先になった宣言のものだけを残す。食い違いは知らせない。S3 と違って、いまの実装は距離を比べず、空の値も埋めない（[#4234](https://github.com/kompiro/karasu/issues/4234)）
-- 中身の無い `service` のタグとアノテーションは、和集合にせず、ひとまとまりとして採る（ADR-4048）
+- 中身の無い `service` のタグとアノテーションは、和集合にしない。タグの並びとアノテーションの並び（パラメータも含む）を、それぞれ 1 つの宣言から丸ごと採る（ADR-4048）
 
 ## 理由
 
@@ -85,5 +85,5 @@ spec では `B` に `[external]` が付くはずだが、結果のタグは空�
 
 - **近いファイルから、深いファイルのタグやアノテーションを外す手段は無い。** 外すには、それを書いた宣言のほうを直す
 - **path import（`import { S.A }`）は対象外である。** すでにある `system` への path import は、`label` と `description` を照合せず、4 つの欄も足さない。S3 がこの形を [#3720](https://github.com/kompiro/karasu/issues/3720) に回しており、4 つの欄もその範囲に入れた（[#3720 のコメント](https://github.com/kompiro/karasu/issues/3720#issuecomment-7958780477)）
-- ADR-4048 の「残した例外」のうち、再オープンした `system` のタグは本 ADR で決まった（path import で届いたときは、上のとおり #3720 に残る）。`deploy` と `organization` の再オープンの例外は ADR-3847 が解消済みで、本 ADR はほかの例外を変えない
+- ADR-4048 の「残した例外」のうち、再オープンした `system` のタグは本 ADR で決まった。同じ項目の「ほかのプロパティ」のうち、アノテーション・`facets`・`link` も決まった（path import で届いたときは、上のとおり #3720 に残る）。`deploy` と `organization` の再オープンの例外は ADR-3847 が解消済みで、本 ADR はほかの例外を変えない
 - `system-reopen-lists.test.ts` が、4 つの欄の和集合と並びを固定する。欄は手で並べた一覧なので、新しい欄が和集合から漏れても落ちない。そのため TPL-2168 の 6 項目目（和集合の項目）には `[guard: …]` の印を付けず（[kompiro の回答](https://github.com/kompiro/karasu/pull/4192#issuecomment-7958779596)）、`packages/core/REVIEW.md` の規則でレビューのときに見る
