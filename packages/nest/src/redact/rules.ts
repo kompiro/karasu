@@ -37,6 +37,12 @@ export interface RedactionRule {
   keyGroup?: number;
   /** Whether a captured value is ordinary text, for a rule whose value is wide enough to hold it. */
   isProse?: (value: string) => boolean;
+  /**
+   * For a rule whose value can hold a second assignment: finds each name, with
+   * its separator in group 2. The scan then looks inside the value of a name
+   * that does not read as a secret, instead of skipping past it.
+   */
+  names?: RegExp;
 }
 
 /**
@@ -70,7 +76,25 @@ export function isSecretKey(key: string): boolean {
  */
 // The optional quotes around the key are what let JSON (`"clientSecret": …`)
 // participate; without them the closing quote breaks the match.
-const ASSIGNMENT_KEY = String.raw`["']?([A-Za-z_][A-Za-z0-9_.\-]{0,63})["']?\s*[:=]\s*`;
+const ASSIGNMENT_NAME = String.raw`["']?([A-Za-z_][A-Za-z0-9_.\-]{0,63})["']?\s*`;
+const ASSIGNMENT_KEY = String.raw`${ASSIGNMENT_NAME}[:=]\s*`;
+
+/**
+ * Whether a separator inside another name's value starts an assignment there.
+ *
+ * `=` does (`note:TokenService/token=…`), and so does a colon with a space
+ * after it (`note: api_token: …`). A colon with none is how ports, ARNs, URNs
+ * and image tags are written (`https://token-service:8080/health`), so it does
+ * not. Neither reads its value from the next line.
+ */
+export function separatesEmbedded(separator: string): boolean {
+  return /^(?:=[^\S\n]*|:[^\S\n]+)$/.test(separator);
+}
+
+/** A word after an embedded colon and space is a sentence going on (`…/token: exchanges a code`). */
+export function isEmbeddedProse(separator: string, value: string): boolean {
+  return separator.startsWith(":") && !/\d/.test(value);
+}
 
 /**
  * Character-class ranges for the CJK scripts that put no space between words,
@@ -98,9 +122,12 @@ const CJK_PROSE_CHAR = String.raw`(?![\uff10-\uff19\uff21-\uff3a\uff41-\uff5a])[
  * accented letter, a fullwidth digit or Latin letter, and having no kana or
  * ideograph at all. What it gives up is an unquoted letters-only secret with
  * Japanese directly after it.
+ *
+ * The first letter is one character, not a run: a run overlaps the class after
+ * it, and a failing match then tries every split (10 seconds at 80,000 letters).
  */
 const LETTERS_INTO_CJK = new RegExp(
-  `^(?=.*[${CJK_LETTERS}])[A-Za-z]+(?:[A-Za-z]|${CJK_PROSE_CHAR})*$`,
+  `^(?=.*[${CJK_LETTERS}])[A-Za-z](?:[A-Za-z]|${CJK_PROSE_CHAR})*$`,
 );
 
 /** What ends an unquoted value in every script, for use inside a class. */
@@ -263,6 +290,7 @@ export const REDACTION_RULES: readonly RedactionRule[] = [
     secretGroup: 2,
     keyGroup: 1,
     isProse: (value) => LETTERS_INTO_CJK.test(value),
+    names: new RegExp(`\\b${ASSIGNMENT_NAME}([:=]\\s*)`),
   },
 ];
 

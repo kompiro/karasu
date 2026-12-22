@@ -392,6 +392,91 @@ describe("Japanese text around an assignment (#3879)", () => {
   });
 });
 
+describe("a secret inside the value of a name that is not one (#3879)", () => {
+  const value = "a1B2c3D4e5F6g7H8";
+  const bare = "[REDACTED:assigned-secret-bare]";
+
+  it.each([
+    ["after Japanese", "note: AuthServiceはtoken=", ""],
+    ["after a path", "note:TokenService/token=", ""],
+    ["in a URL query", "url:https://host.example/?token=", ""],
+    ["in a later query parameter", "url:https://host.example/?page=2&api_key=", ""],
+    ["after a second name that is not one", "note:a/kind=b/password=", ""],
+    ["after a port on a secret-sounding host", "url:http://token-service:8080/?token=", ""],
+    ["with spaces around `=`", "note: api_token = ", " を使う"],
+    ["after a colon and a space", "note: api_token: ", " here"],
+  ])("catches one %s", (_name, before, after) => {
+    expect(redact(`${before}${value}${after}`)).toEqual({
+      text: `${before}${bare}${after}`,
+      findings: [{ ruleId: "assigned-secret-bare", where: "input", length: value.length }],
+    });
+  });
+
+  it("catches one made of letters only after `=`", () => {
+    const secret = ["correcthorse", "battery"].join("");
+    expect(redact(`note:x/token=${secret}`).text).toBe(`note:x/token=${bare}`);
+  });
+
+  it("looks past a word after a colon for an `=` in the same run", () => {
+    const secret = ["correcthorse", "battery"].join("");
+    expect(redact(`note:x/token: see?token=${secret}`).text).toBe(
+      `note:x/token: see?token=${bare}`,
+    );
+  });
+
+  it("catches one on each side of a stop", () => {
+    expect(redact(`note:x/token=${value},note:y/token=${value}`).text).toBe(
+      `note:x/token=${bare},note:y/token=${bare}`,
+    );
+  });
+
+  it.each([
+    ["a port on a secret-sounding host", "url: https://token-service:8080/health/live"],
+    ["an ARN", "arn:aws:secretsmanager:us-east-1:123456789012:secret:prod/orders-db-1"],
+    ["a URN", "urn:ietf:params:oauth:token-type:access_token2"],
+    ["an image tag", "image: ghcr.io/example/auth-token:release-2024.1"],
+    ["a sentence after a URL", "see https://host.example/oauth/token: exchanges the code"],
+    ["a sentence after two names", "Note: ApiKeySetup: displays the notice"],
+    ["a Japanese sentence after a path", "note:AuthService/token: 認証に使う文字列を保存する"],
+    ["Japanese after an identifier", "note:AuthService/apiKey=localStorageに保存する"],
+    ["a query with no secret name", "url:https://host.example/?page=2&sort=descending"],
+    ["a short query value", "url:https://host.example/?token=abc"],
+    ["a reference", "note:AuthService/token=config.token"],
+    ["a placeholder word", "note:AuthService/password=changeme"],
+    [
+      "an empty query value, then the next line",
+      "url:https://host.example/?token=\nPayments2Service",
+    ],
+    ["a name ending a line", "note: TokenService/token:\nPayments2Service"],
+  ])("leaves %s untouched", (_name, source) => {
+    expect(redact(source)).toEqual({ text: source, findings: [] });
+  });
+
+  it("does not catch one after a colon with no space, or a word after a colon", () => {
+    // The cost of leaving ports, ARNs, URNs and sentences alone, written down.
+    expect(redact(`note:AuthService/token:${value}`).findings).toEqual([]);
+    expect(redact("note: api_password: correcthorsebattery").findings).toEqual([]);
+  });
+
+  const LETTERS = 80_000;
+  const REPEATS = 100_000;
+  it.each([
+    // 10 seconds at 80,000 letters while the first letter was a run of them.
+    ["letters that turn out not to be prose", `note: ${"a".repeat(LETTERS)}です1`],
+    ["the same after a secret name", `token: ${"a".repeat(LETTERS)}です1`],
+    // Measuring the value again at each name would be quadratic.
+    ["many names in one run", "abc:".repeat(REPEATS)],
+    ["many secret names in one run", `note:${"token:".repeat(REPEATS)}`],
+    ["many secret calls in one run", `note:${"token=f(".repeat(REPEATS)}`],
+    ["many short runs", "note:abcdefgh ".repeat(REPEATS)],
+    ["many embedded colons", `note:abcdefgh/${"token: x?".repeat(REPEATS)}`],
+  ])("scans %s in bounded time", (_name, hostile) => {
+    const started = performance.now();
+    redact(hostile);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
 describe("assertStructureOnly", () => {
   it("accepts a .krs that carries no credential", () => {
     expect(() => assertStructureOnly("system Payments {\n  service Ledger\n}\n")).not.toThrow();

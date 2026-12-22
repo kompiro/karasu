@@ -16,10 +16,12 @@
  * and quietly cleaning it would ship the artifact while hiding the fault.
  */
 import {
+  isEmbeddedProse,
   isOwnPlaceholder,
   isPlaceholder,
   isSecretKey,
   REDACTION_RULES,
+  separatesEmbedded,
   type RedactionRule,
 } from "./rules.js";
 
@@ -52,8 +54,45 @@ const placeholderFor = (ruleId: string): string => `[REDACTED:${ruleId}]`;
  * `postgres://s3cr3t_admin:s3cr3t@host` redacted part of the username and
  * shipped the password. Group indices remove the guesswork.
  */
-const scanPattern = (rule: RedactionRule): RegExp =>
-  new RegExp(rule.pattern.source, `${rule.pattern.flags.replace(/[gd]/g, "")}gd`);
+const scanPattern = (rule: RedactionRule, sticky = ""): RegExp =>
+  new RegExp(rule.pattern.source, `${rule.pattern.flags.replace(/[gd]/g, "")}gd${sticky}`);
+
+/**
+ * The matches of a rule, in order and without overlap.
+ *
+ * A rule with `names` is walked name by name. `matchAll` would resume after the
+ * value of a name that is not a secret, and so miss a secret assigned inside it
+ * (`note:TokenService/token=…`). Such a value is measured once and then walked
+ * into, and a secret name's value is stepped over, so the walk stays linear.
+ */
+function* matchesOf(rule: RedactionRule, text: string): Generator<RegExpExecArray> {
+  if (rule.names === undefined) {
+    yield* text.matchAll(scanPattern(rule));
+    return;
+  }
+  const names = new RegExp(rule.names.source, "g");
+  const assignment = scanPattern(rule, "y");
+  /** Where the value being walked into ends. */
+  let insideUntil = 0;
+  for (let name = names.exec(text); name !== null; name = names.exec(text)) {
+    const [, key = "", separator = ""] = name;
+    const embedded = name.index < insideUntil;
+    const secret = isSecretKey(key);
+    if (embedded && !(secret && separatesEmbedded(separator))) continue;
+    assignment.lastIndex = name.index;
+    const match = assignment.exec(text);
+    if (match === null) continue;
+    const end = assignment.lastIndex;
+    if (!secret) {
+      insideUntil = end;
+      continue;
+    }
+    // Not stepped over: an `=` may still follow in the same run.
+    if (embedded && isEmbeddedProse(separator, match[rule.secretGroup] ?? "")) continue;
+    names.lastIndex = end;
+    yield match;
+  }
+}
 
 /**
  * Replace credential-shaped material with typed placeholders.
@@ -131,7 +170,7 @@ function scan(text: string, where: string): RedactionResult & { offsets: number[
     let copiedTo = 0;
     /** Spans of `current` kept (`[from, to)`) or replaced (`to === -1`, at `from`). */
     const pieces: { from: number; to: number }[] = [];
-    for (const match of current.matchAll(scanPattern(rule))) {
+    for (const match of matchesOf(rule, current)) {
       const span = match.indices?.[rule.secretGroup];
       if (span === undefined) continue;
       const [start, end] = span;
