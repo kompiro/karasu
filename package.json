@@ -83,7 +83,7 @@
     "@kompiro/adr-tools": "^0.0.14",
     "@kompiro/tpl-tools": "^0.1.0",
     "@playwright/test": "^1.65.2",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "knip": "^6.55.0",
     "lefthook": "^2.3.2",
