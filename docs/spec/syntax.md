@@ -78,7 +78,8 @@ These do not continue on a later line:
 
 - **A comma-separated list.** The first element sits on the keyword's line. Each
   separator, and each element after one, sits on the line where the previous
-  element ended
+  element ended. The CRUD words after an `operations` verb (`list:read, update`)
+  belong to one element and may continue on a later line
   (see [§ Comma-separated value lists](#comma-separated-value-lists)).
 - **The label of an edge or of a `link`.** It sits on the line where the edge's
   target, or the link's URL, ends. A string on a later line is the source of the
