@@ -140,6 +140,9 @@ export function useOrgView(
           [...orgBase.systemAnchorPaths],
           orgBase.anchorIds,
         ]),
+        // The dependency graph reads edges the org view does not draw. Only
+        // while it is drawn: reading the report runs the join.
+        teamDependenciesOpen ? JSON.stringify(orgBase.teamDependencies) : "",
       ].join("\n"),
       // On error keep the prior org metadata (only swap in the stale SVG +
       // fresh diagnostics), matching the prior per-hook behavior.
@@ -208,6 +211,9 @@ export function useOrgView(
       compareFs,
       emptyStateLabels,
       annotationBadgeLabels,
+      // Opening the graph recompiles: edits made while it was closed did not
+      // publish, as the report was not in the fingerprint then.
+      teamDependenciesOpen,
     ],
   });
   const { recompile } = state;

@@ -285,3 +285,57 @@ describe("useOrgView path indexes follow an edit the org view does not show (#41
     expect(result.current.orgSvg).toBe(svgBefore);
   });
 });
+
+describe("useOrgView team dependencies follow an edge edit", () => {
+  const OWNED = (edge: string) => `organization O {
+  team T1 { owns S.A }
+  team T2 { owns S.B }
+}
+system S {
+  service A {}
+  service B {}
+${edge}}
+`;
+
+  it("redraws the open dependency graph when an edge between owned services is added", async () => {
+    const fs = await makeFs(OWNED(""));
+    const { result } = renderHook(() =>
+      useOrgView(ENTRY_PATH, fs, [], undefined, null, null, undefined, true),
+    );
+    await waitFor(() => expect(result.current.compiledEntryPath).toBe(ENTRY_PATH), {
+      timeout: 1000,
+    });
+    await waitFor(() => expect(result.current.teamDependencySvg).toContain("T1"));
+    const before = result.current.teamDependencySvg;
+
+    await fs.writeFile(ENTRY_PATH, OWNED("  A -> B\n"));
+    act(() => result.current.recompile());
+
+    await waitFor(() => expect(result.current.teamDependencySvg).not.toBe(before), {
+      timeout: 1000,
+    });
+  });
+
+  it("shows edges added while the mode was closed once it opens", async () => {
+    const fs = await makeFs(OWNED(""));
+    const { result, rerender } = renderHook(
+      ({ open }) => useOrgView(ENTRY_PATH, fs, [], undefined, null, null, undefined, open),
+      { initialProps: { open: true } },
+    );
+    await waitFor(() => expect(result.current.compiledEntryPath).toBe(ENTRY_PATH), {
+      timeout: 1000,
+    });
+    await waitFor(() => expect(result.current.teamDependencySvg).toContain("T1"));
+    const before = result.current.teamDependencySvg;
+
+    rerender({ open: false });
+    await fs.writeFile(ENTRY_PATH, OWNED("  A -> B\n"));
+    act(() => result.current.recompile());
+    await waitFor(() => expect(result.current.compiledEntryPath).toBe(ENTRY_PATH));
+    rerender({ open: true });
+
+    await waitFor(() => expect(result.current.teamDependencySvg).not.toBe(before), {
+      timeout: 1000,
+    });
+  });
+});
