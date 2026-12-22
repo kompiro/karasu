@@ -35,6 +35,8 @@ export interface RedactionRule {
    * eating every string in the repository.
    */
   keyGroup?: number;
+  /** Whether a captured value is ordinary text, for a rule whose value is wide enough to hold it. */
+  isProse?: (value: string) => boolean;
 }
 
 /**
@@ -78,11 +80,20 @@ const ASSIGNMENT_KEY = String.raw`["']?([A-Za-z_][A-Za-z0-9_.\-]{0,63})["']?\s*[
  *
  * CJK only, and BMP blocks only. Thai and Myanmar also go without spaces and
  * are still read as one value, as are astral ideographs (`𠮟`) and U+3100 to
- * U+33FF (Bopomofo, `㈱`, `㍉`), which prose rarely runs eight of. So is an
- * ASCII identifier right after the name (`apiKey: localStorageに…`), in
- * Japanese as in English.
+ * U+33FF (Bopomofo, `㈱`, `㍉`), which prose rarely runs eight of.
  */
 const UNSPACED_SCRIPTS = String.raw`\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef`;
+
+/**
+ * An identifier or word running straight into Japanese (`localStorageに保存する`).
+ *
+ * The value holds CJK text and is otherwise ASCII letters only: a digit
+ * (fullwidth included), a symbol or an accented letter keeps it a value, and so
+ * does having no CJK text at all. What it gives up is an unquoted letters-only
+ * secret with Japanese directly after it.
+ */
+const CJK_NOT_DIGIT = String.raw`(?![\uff10-\uff19])[${UNSPACED_SCRIPTS}]`;
+const LETTERS_INTO_CJK = new RegExp(`^[A-Za-z]+${CJK_NOT_DIGIT}(?:[A-Za-z]|${CJK_NOT_DIGIT})*$`);
 
 /** What ends an unquoted value in every script, for use inside a class. */
 const BARE_VALUE_STOPS = String.raw`\s"'#;,}\]\[)`;
@@ -236,12 +247,14 @@ export const REDACTION_RULES: readonly RedactionRule[] = [
     // Past those eight the value runs to a real stop, whatever the script, so
     // `isPlaceholder` judges all of it. Judging only the part before the first
     // CJK character let `change_me９r7V2` pass as `change_me`. The cost is that
-    // a placeholder with Japanese right after it (`changemeです`) is refused.
+    // a reference with Japanese right after it (`config.tokenから`) is refused;
+    // letters alone (`changemeです`) are let through by `isProse`.
     pattern: new RegExp(
       `\\b${ASSIGNMENT_KEY}([^${BARE_VALUE_STOPS}${UNSPACED_SCRIPTS}]{8,}[^${BARE_VALUE_STOPS}]*)`,
     ),
     secretGroup: 2,
     keyGroup: 1,
+    isProse: (value) => LETTERS_INTO_CJK.test(value),
   },
 ];
 

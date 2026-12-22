@@ -275,7 +275,6 @@ describe("Japanese text around an assignment (#3879)", () => {
     ["a dotted path", "password=", ["config.token", "本番a1B2"]],
     // Prose, refused as the price of judging the whole value: nothing in the
     // text tells it from the rows above.
-    ["a placeholder word, in a sentence", "password=", ["changeme", "です"]],
     ["a dotted path, in a sentence", "token: ", ["config.token", "から読む"]],
   ])("catches a value whose prefix before a CJK character reads as %s", (_name, key, parts) => {
     // Judging only that prefix let the whole credential pass (found by
@@ -301,6 +300,24 @@ describe("Japanese text around an assignment (#3879)", () => {
       text: `${key}${bare} を使う`,
       findings: [{ ruleId: "assigned-secret-bare", where: "input", length: secret.length }],
     });
+  });
+
+  it.each([
+    ["an identifier", "apiKey: localStorageに保存する"],
+    ["an identifier, with more ASCII letters later", "token: TokenManagerがAPIを呼ぶ"],
+    ["a placeholder word", "password=changemeです"],
+    ["a placeholder word and a bracketed note", "password=changeme（初期値）"],
+  ])("leaves %s running into Japanese untouched", (_name, source) => {
+    expect(redact(source)).toEqual({ text: source, findings: [] });
+  });
+
+  it("does not catch a letters-only secret with Japanese right after it, unless quoted", () => {
+    // The cost of the prose test, written down (kompiro accepted it on #4229).
+    const secret = ["correcthorse", "batteryです"].join("");
+    expect(redact(`password=${secret}`).findings).toEqual([]);
+    expect(redact(`password="${secret}"`).findings.map((f) => f.ruleId)).toEqual([
+      "assigned-secret",
+    ]);
   });
 
   it("leaves a placeholder before an ideographic space untouched", () => {

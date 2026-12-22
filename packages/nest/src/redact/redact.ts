@@ -145,6 +145,7 @@ function scan(text: string, where: string): RedactionResult & { offsets: number[
       // The reference and placeholder heuristics apply only where the value
       // is not itself format-constrained. See `isPlaceholder`.
       if (rule.secretGroup > 0 && isPlaceholder(secret)) continue;
+      if (rule.isProse?.(secret)) continue;
       // An assignment rule fires on the name, not the value, which is what
       // lets its value pattern be wide enough to cover `.env` and YAML.
       if (rule.keyGroup !== undefined) {
