@@ -51,7 +51,7 @@ PR #4170 の修正前のコミット（45f7305d0）に `/code-review high` を�
 | `scripts/review/local-review-record.ts` の行 | reviewer は自由な文字列。特別に扱うのは `coderabbit`・`design`・`impl` だけで、`code-review` はほかのレビュアーと同じに検査される | なし |
 | 同じスクリプトの重大度 | `Critical` / `Major` / `Minor` / `Trivial` のほかは `Major` として数える（`severityOf`。TPL-3286） | なし。`/code-review` の `important` / `pre_existing` / `nit` は、記録に書くときに 4 つの名前へ写す（下の方針） |
 | 同じスクリプトの `Reviewers:` 行 | `render` の既定は `/engineering:code-review (fresh subagent), coderabbit CLI --deep`。検査は `coderabbit CLI` の語を見る | なし。`--reviewers` で `/code-review high` を足す |
-| Review tier | High の PR の記録は検査しない | なし（試行は High の PR だけ） |
+| Review tier | High の PR では、記録の対応（`verifyRecord`）を検査しない。記録を読めるかと `## Decided by Claude` の節は検査する（`recordErrors`） | なし（試行は High の PR だけで、行の形はほかのレビュアーと同じ） |
 | ready のゲート（ADR-3342） | CodeRabbit CLI のレビューだけを見る | なし |
 | `.claude/skills/local-review/SKILL.md` | 依頼は `step8`（`/engineering:code-review`）と `cli` の 2 種類で、返す行のレビュアーは `engineering` と `cli` | 下の案 1 なら不要 |
 
@@ -104,8 +104,10 @@ fork の子は同じ背景を受け取るので、層が 1 つ増えるだけに
 
 ### 論点 3: 重大度をどう記録するか
 
-**案 i: 記録の 4 つの名前へ写す。** `important` と `pre_existing` を `Major`、`nit` を `Minor`。`pre_existing` は差分の前から
-ある本物の問題なので重さは `important` と同じに置き、扱いは decisions.md の「別の問題」の表で決める。`review.md`
+**案 i: 記録の 4 つの名前へ写す。** `important` と `pre_existing` を `Major`、`nit` を `Minor`。`/code-review` の 3 つの名前は
+重さと原因をまとめて表す。Claude Code が `/code-review` の報告に使う ReportFindings ツールの定義では、`important` は「変更が
+持ち込んだか悪くしたバグ」、`pre_existing` は「変更の前からあったバグ」、`nit` は「小さな問題」である。`pre_existing` も
+バグなので重さは `important` と同じ `Major` に置き、変更の前からあったことは対応（decisions.md の「別の問題」の表）で表す。`review.md`
 「指摘の重大度と対応」の「重大度はレビュアーが付けたものを使い、付け替えない」は重さを変えないという規則で、名前を写すだけの
 この案はそれに当たらない。試行の節にもそう書く。
 
@@ -133,14 +135,16 @@ fork の子は同じ背景を受け取るので、層が 1 つ増えるだけに
 
 | 数えるもの | 数え方 |
 | --- | --- |
-| 出した指摘 | レビュアーごとの行の数（`engineering`・`code-review`・`cli`・`coderabbit`） |
+| 出した指摘 | レビュアーごとの行の数（`engineering`・`engineering k=<k>`・`code-review`・`cli`・`coderabbit`） |
 | 本物 | 対応が `fixed in <sha>`、`→ #<Issue>`、P1a〜P1c の `declined:` の行 |
 | 誤り | 対応が P1f の `declined:` の行 |
+| 聞いた | kompiro に聞いた行（`declined: asked in For Reviewers` など）。答えが出ていれば、答えのあとの対応で上の 2 つに入れ、報告のときに答えが無ければこの欄に残す |
 | 重なり | `engineering` の 1 回目と `code-review` の行のうち、同じ問題（同じ場所の同じ原因）を指す組。報告を書くときに行を読んで決める |
 | `/code-review` だけの本物 | `/code-review` の本物の行のうち、`engineering` の 1 回目の行に重ならないもの |
 | `/engineering:code-review` だけの本物 | `engineering` の 1 回目の本物の行のうち、`code-review` の行に重ならないもの |
 
-比べるのは、同じ HEAD を見た `/engineering:code-review` の 1 回目と `/code-review` だけである。手順 8 の 2 回目以降、CodeRabbit
+比べるのは、同じ HEAD を見た `/engineering:code-review` の 1 回目と `/code-review` だけである。記録で 1 回目の行を見分けられる
+ように、試行の PR では 2 回目以降の行のレビュアーを `engineering k=<k>` と書く（仕様の変更のブロック）。手順 8 の 2 回目以降、CodeRabbit
 CLI、CodeRabbit の PR のレビュー、`/pr-verify` は、1 回目の指摘を直したあとのコードを見るので、比べる相手に入れない（論点 2）。
 それらの指摘は、試行の PR の様子として報告に件数だけ添える。
 
@@ -152,7 +156,8 @@ CLI、CodeRabbit の PR のレビュー、`/pr-verify` は、1 回目の指摘�
 
 ### 採否の基準
 
-試行の PR が 10 本に達したら報告を書き、kompiro が決める。基準は次のとおりで、kompiro はこれと違う判断をしてよい。
+試行の PR が 10 本に達したら報告を書き、kompiro が決める。数えるのは、試行の PR のうち PR を作った順に最初の 10 本で、報告を
+書くあいだに増えた PR は報告に件数だけ添える。基準は次のとおりで、kompiro はこれと違う判断をしてよい。
 
 - **残す**（手順 8 のレビュアーに足す）: 10 本のうち 3 本以上に、`/code-review` だけの本物がある
 - **やめる**: `/code-review` だけの本物がある PR が 1 本以下
@@ -197,6 +202,8 @@ CLI、CodeRabbit の PR のレビュー、`/pr-verify` は、1 回目の指摘�
 +[#4194](https://github.com/kompiro/karasu/issues/4194) が閉じるまで続き、測ることと採否の基準は
 +[Design Doc](../design/code-review-trial-in-step-8.md) にある。
 +
++- **当てるかの判定**：手順 8 に入る前に `node scripts/review/tier.ts classify` で段階を出し、そのときの段階と差分で決める。
++  手順 8 の修正で段階が変わっても、当てたものはそのまま記録する
 +- **当てる時点**：`/engineering:code-review` の 1 回目と同じ HEAD に、指摘を直す前に 1 回だけ当てる。実装しているセッションが
 +  Skill ツールで `/code-review high origin/main...HEAD` を呼ぶ（`review-<N>` に手順 8 を頼んでいても、これは自分で呼ぶ）。
 +  範囲で渡す（ブランチ名で渡すと、フォルダの `REVIEW.md` を読まない）。`--fix` と `--comment` は付けない。直したあとに
@@ -204,7 +211,9 @@ CLI、CodeRabbit の PR のレビュー、`/pr-verify` は、1 回目の指摘�
 +- **fork で動いたか**：Skill の結果が `forked execution` でなければ、呼んだセッションの中で実装の文脈ごと動いている。
 +  その PR は試行に数えず、`Reviewers:` に `/code-review high (inline, not counted)` と書く
 +- **指摘の扱い**：ほかのレビュアーの指摘と同じに確かめて扱う（上の「指摘の重大度と対応」）
-+- **記録**：レビュアーは `code-review`。重大度は、`/code-review` が付けた名前を記録の 4 つの名前に写して書く。`important` と
++- **記録**：レビュアーは `code-review`。同じ PR の手順 8 の 2 回目以降の `/engineering:code-review` の行は、レビュアーを
++  `engineering k=<k>` と書く（1 回目の行は `engineering` のままにし、同じ HEAD を見た 2 つのレビュアーを見分けられるように
++  する）。重大度は、`/code-review` が付けた名前を記録の 4 つの名前に写して書く。`important` と
 +  `pre_existing` は `Major`、`nit` は `Minor` で、名前を写すだけで重さは付け替えない（上の「指摘の重大度と対応」）。指摘が
 +  0 件の PR も試行に数えるので、`render` に次の `--reviewers` を渡す（CLI を飛ばしたときは、最後を
 +  `coderabbit CLI skipped: <理由>` にする）
