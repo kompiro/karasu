@@ -64,7 +64,11 @@ before its id, a property with a quoted value before that value, and a
 
 ```krs
 system Shop {
-  service Web {}
+  service
+    Web {
+      label
+        "Web front"
+    }
   service Api {
     domain Order {
       usecase PlaceOrder {
@@ -78,9 +82,15 @@ system Shop {
   database OrderDB { table Orders {} }
 
   Web
-    -> Api "calls"
+    ->
+    Api "calls"
     [async]
     #checkout
+    { description "Sends the cart" }
+  Web --> Shop
+    .Api
+  Web -> Shop.
+    Api "polls"
 }
 ```
 

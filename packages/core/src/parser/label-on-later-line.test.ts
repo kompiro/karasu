@@ -245,8 +245,8 @@ describe("what may still continue on a later line (#3766)", () => {
 // The rule the spec states beside the label's: a line that opens an edge begins
 // the next statement, also where the one before it lacks a value (TPL-3752).
 describe("a value missing before the next line's edge (#3766)", () => {
-  const CLIENT = (line: string) =>
-    `system S {\n  client W [web] {\n    ${line}\n    W -> a\n  }\n  service a {}\n}\n`;
+  const CLIENT = (line: string, source = "W") =>
+    `system S {\n  client W [web] {\n    ${line}\n    ${source} -> a\n  }\n  service a {}\n}\n`;
 
   it("does not read the edge's source as a capability's name", () => {
     const { labels, errors, textAt } = parse(CLIENT("capability"));
@@ -281,12 +281,14 @@ describe("a value missing before the next line's edge (#3766)", () => {
     expect(JSON.stringify(value.systems[0])).toContain('["read","update"]');
   });
 
-  it.each(["operations read:", "operations list:read,"])(
-    "does not read the edge's source as a CRUD word after `%s`",
-    (line) => {
-      const { labels, errors } = parse(CLIENT(line));
-      expect(labels).toEqual([{ owner: "W -> a", label: undefined }]);
-      expect(errors.map((d) => d.code)).toEqual(["property-not-for-node-kind"]);
-    },
-  );
+  it.each([
+    ["operations read:", "W"],
+    ["operations read:", '"W"'],
+    ["operations list:read,", "W"],
+    ["operations list:read,", '"W"'],
+  ])("does not read the edge's source as a CRUD word after `%s` (%s -> a)", (line, source) => {
+    const { labels, errors } = parse(CLIENT(line, source));
+    expect(labels).toEqual([{ owner: "W -> a", label: undefined }]);
+    expect(errors.map((d) => d.code)).toEqual(["property-not-for-node-kind"]);
+  });
 });

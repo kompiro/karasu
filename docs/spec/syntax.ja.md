@@ -62,7 +62,11 @@ system Shop {
 
 ```krs
 system Shop {
-  service Web {}
+  service
+    Web {
+      label
+        "Web フロント"
+    }
   service Api {
     domain Order {
       usecase PlaceOrder {
@@ -76,9 +80,15 @@ system Shop {
   database OrderDB { table Orders {} }
 
   Web
-    -> Api "calls"
+    ->
+    Api "calls"
     [async]
     #checkout
+    { description "カートを送る" }
+  Web --> Shop
+    .Api
+  Web -> Shop.
+    Api "polls"
 }
 ```
 
