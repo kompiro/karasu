@@ -240,8 +240,9 @@ export const REDACTION_RULES: readonly RedactionRule[] = [
     // follow it up to a real stop. Otherwise `change_me９r7V2` ended at
     // `change_me`, which `isPlaceholder` accepts, and the whole credential
     // passed. `changemeです` and `xxxxxxxxでAPIを呼ぶ` still end at the run.
+    // The run skips whitespace: U+3000 is in `UNSPACED_SCRIPTS` but is a space.
     pattern: new RegExp(
-      `\\b${ASSIGNMENT_KEY}(${BARE_VALUE_CHAR}{8,}(?:[${UNSPACED_SCRIPTS}]+${BARE_VALUE_CHAR}+(?=${BARE_VALUE_STOP}|$))?)`,
+      `\\b${ASSIGNMENT_KEY}(${BARE_VALUE_CHAR}{8,}(?:(?:(?!\\s)[${UNSPACED_SCRIPTS}])+${BARE_VALUE_CHAR}+(?=${BARE_VALUE_STOP}|$))?)`,
     ),
     secretGroup: 2,
     keyGroup: 1,

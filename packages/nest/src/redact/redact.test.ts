@@ -287,6 +287,10 @@ describe("Japanese text around an assignment (#3879)", () => {
     ["a placeholder followed by Japanese", "password=changemeです"],
     ["a mask followed by a sentence holding ASCII", "token: xxxxxxxxでAPIを呼ぶ"],
     ["a placeholder followed by a bracketed note", "password=changeme（初期値）"],
+    [
+      "a placeholder, an ideographic space and a word",
+      `password=changeme${String.fromCharCode(0x3000)}status`,
+    ],
   ])("leaves %s untouched", (_name, source) => {
     expect(redact(source)).toEqual({ text: source, findings: [] });
   });
