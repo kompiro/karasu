@@ -1,4 +1,4 @@
-# Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 本の差し替え PR で入れ、VS Code の floor を 1.150 に上げる
+# Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 本の差し替え PR で入れ、VS Code の floor を 1.150 に上げる（推奨）
 
 - **日付**: 2026-12-22
 - **ステータス**: 検討中
@@ -25,9 +25,10 @@
 | #4212 `@types/vscode` | Check・Validate・ExTester | `engines.vscode`（`^1.140.0`）と `@types/vscode`（`^1.150.0`）のずれ。`vscode-version-policy.test.ts` と vsce が止めた。前回までと同じ柵 |
 | #4214 `jsdom`         | Check（app のテスト）     | 31.1.0 で `window.matchMedia` が入り、「jsdom には matchMedia が無い」前提のテスト 1 件が `light` を返すようになった                     |
 
-3 件とも、bot が作れる diff の形では CI を通せない（rebase しても直らない）。
+#4210 と #4212 は、bot が作れる diff の形では CI を通せない（main の側で直せるものが無く、rebase しても直らない）。#4214 は、テストの
+前提を main の側で直せば rebase で通る（下の #4214 の節と「未解決の問い」2）。
 
-起票時の base は `df0cde55a` で、いまの `origin/main`（`fba6d5359`）より古い。その間に main の `pnpm-lock.yaml`・
+起票時の base は `df0cde55a` で、いまの `origin/main`（`216b0abee`）より古い。その間に main の `pnpm-lock.yaml`・
 `pnpm-workspace.yaml`・`package.json` は動いていない。
 
 ## リスク分析の方法
@@ -49,7 +50,8 @@ bump 種別を問わず、21 件すべてを見た。手順は ADR-4129 と同�
 - 公開からの経過は、142 版すべてが起票の時点で 7.2 日以上、いまの時点で 7.9 日以上（最も新しいのは `@types/react` 19.3.4、12-14 16:42 UTC）
 - install 系の lifecycle script の追加・変更は無い。`whatwg-url` 17.3.2 の `prepare` が `transform.js` から `transform.mjs` に変わったが、
   `prepare` は registry からの install では走らない
-- publisher と maintainers が前の版から変わったものは無い。`repository` が変わったのは `unifont` だけ（下記）
+- publisher と maintainers が前の版から変わったものは無い。`repository` が変わったのは `unifont` だけ（下記）。`tapable` 2.3.6 は URL の
+  書き方が `git+ssh://` から `git+https://` に変わっただけで、指すリポジトリは同じ
 - provenance の無い 13 版（`@types/react`・`@types/node`・`@types/vscode`・`knip`・`strip-json-comments`・`js-yaml`・`got`・`ws`・
   `bcp-47`・`bcp-47-match`・`mdast-util-to-markdown`・`i18next`・`@vscode/test-cli`）は、前の版も provenance が無く、publisher も同じ
 - lock に無かったパッケージ名は `esrap` の 1 つだけ（下記）
@@ -138,7 +140,7 @@ provenance（`jsdom/jsdom` の `publish.yml`、tag `v31.3.0`）は前の版と�
 `light` を受け取って落ちた。実装（`theme-storage.ts` は `typeof window.matchMedia !== "function"` を見る）は正しい。
 
 テストの側で `matchMedia` を `undefined` に差し替えれば、jsdom の版に関係なく前提を自分で作れる。bump とこの修正を 1 本にした
-差し替え PR で入れる。app の他のテストは 31.3.0 で green である（156 ファイルのうち落ちたのはこの 1 件）。
+差し替え PR で入れる。app の他のテストは 31.3.0 で green である（157 ファイルのうち落ちたのはこの 1 件）。
 
 ほかの変更（XPath、cookie の `__Host-` の扱い、`iframe` の viewport、`DOMMatrix` の追加など）は karasu のテストに当たらない。
 新しく入る `bcp-47`・`bcp-47-match`（`wooorm`、前の版と同じ publisher）は `:lang()` の照合のための依存。
@@ -156,7 +158,9 @@ ADR-3381 で 6.0.0 を保留した理由は 2 つあり、どちらも解消し�
 `packages/cli/src/watcher.ts` は `watch(dir, { ignoreInitial: true, persistent: true })` の `change`・`add`・`unlink` とパスだけを使う。
 `watcher.test.ts` は chokidar を mock するので、CI は実物を動かさない。そこで同じ使い方を 5.0.0 と 6.0.1 で動かし、`.krs` の変更、
 `.krs` の追加、サブディレクトリの `.krs.style` の変更、新しいサブディレクトリの中の `.krs` の追加、`.krs` の削除の 5 つで、
-イベントの種類・順序・相対パスが同じになることを確かめた。
+イベントの種類・順序・相対パスが同じになることを確かめた。確かめたのは Linux（devcontainer）だけである。6.0 の `auto` backend は
+macOS と Windows で `fs.watch({ recursive: true })` を使い、Linux ではディレクトリごとの監視を使うので、macOS と Windows の
+backend はこの確認の外にある。karasu の使い方は upstream のテストが覆う基本の 3 イベントだけなので、low の判断は変えない。
 
 `--external:chokidar` なので利用者の環境に入るのは chokidar 6 そのもの。provenance（`paulmillr/chokidar` の `release.yml`、tag `6.0.1`）
 と `readdirp` 5.1.1（同じく `paulmillr/readdirp`）は 5.0.0 と同じ配布経路。lock の `chokidar` 5.0.0 は vitest などが使うので残る。
@@ -217,6 +221,7 @@ async predicate、aria snapshot の `[required]`、cookie の既定 path は、k
 ## 現時点の方針
 
 **21 件すべてを採用する。** 17 件は bot PR のままマージし、4 件は 3 本の差し替え PR で入れる。`@dependabot ignore` はどれにも設定しない。
+floor を上げない判断（「未解決の問い」1）なら、#4212 は却下して close し（ignore なし）、#4209 は bot PR のままマージする。採用は 20 件になる。
 
 | 差し替え PR | 中身                                                                                               | close する bot PR |
 | ----------- | -------------------------------------------------------------------------------------------------- | ----------------- |
@@ -224,7 +229,12 @@ async predicate、aria snapshot の `[required]`、cookie の既定 path は、k
 | B           | `oxfmt` 0.83.0 + docs-site の 3 ファイルの再整形                                                   | #4210             |
 | C           | `jsdom` 31.3.0 + `theme-storage.test.ts` で `matchMedia` を `undefined` にする                     | #4214             |
 
-差し替え PR の lock は bot ブランチの lock から作り、推移依存を本 Design Doc で分析した版に留める。
+差し替え PR の lock は bot ブランチの lock から作り、推移依存を本 Design Doc で分析した版に留める。手順 3 の時点では先に入れた
+bot PR で main の lock が動いているので、マージの直前に `origin/main` を merge し、lock は main の lock から 7 日の
+`minimumReleaseAge` で解決し直す（#3225 で使った手順）。そのうえで下の「版の照合」をかける。
+
+差し替え PR A が入ったら、#3070 に「ExTester の triage で floor を `vscode-max` に合わせた」ことを書く。#3070 の残り（`@types/vscode`
+の `ignore`、ADR-2562 を覆す ADR）は本トリアージでは決めず、#3070 に残す。
 
 ### マージの手順
 
@@ -253,7 +263,8 @@ rebase は、その時点で cooldown を抜けている最新の版で解決し
 順番は次のとおり。
 
 1. #4215（lock を動かす最初の 1 本にして、rebase なしで 1.91.0 のまま入れる）
-2. #4211 → #4208 → #4204（次の版が近い順）
+2. #4211 → #4208 → #4204（次の版が近い順）。`@dependabot rebase` に反応が無いときは、ADR-4129 と同じく、Dependabot が自分で
+   rebase した PR から入れる。どちらの場合も「版の照合」は同じにかける
 3. 差し替え PR A・B・C
 4. 残りの bot PR。#4216・#4219・#4222 は rebase で次の版が入るので、「版の照合」で分析し直す
 
@@ -265,4 +276,6 @@ rebase は、その時点で cooldown を抜けている最新の版で解決し
    同じ形で入れられる。代わりに、1.150 より古い VS Code と、それを元にした別のエディタの利用者は新しい karasu-vscode を入れられなくなる。
    上げない場合は #4209 を bot PR のままマージし、#4212 を前回までと同じく close する（ignore なし）
 2. **#4214 は差し替え PR でよいか**: テストの修正は jsdom 31.0.1 でも通るので、先に main へ入れて bot PR を rebase する形も取れる。
-   ADR-3965・ADR-4129 の前例（新しい版が求める修正は bump と 1 本にする）に揃えて差し替え PR を推奨する
+   ADR-3965・ADR-4129 の前例（新しい版が求める修正は bump と 1 本にする）に揃えて差し替え PR を推奨する。ただし #4214 は、
+   `.claude/rules/dependabot.md` の「bot が作れる diff の形では正しい変更にならないとき」に当たるとは言い切れない（テストを先に直せば
+   bot の diff で正しくなる）。規則に厳密に従うなら、テストの修正を先に main へ入れて bot PR をマージする
