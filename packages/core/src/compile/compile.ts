@@ -42,7 +42,7 @@ import {
 import type { DisplayMode } from "../renderer/layout.js";
 import { type DiagramTheme } from "../renderer/palette.js";
 import { renderOrgView as _renderOrgView } from "../renderer/org-renderer.js";
-import { modelAnchorIds } from "../renderer/anchor-ids.js";
+import { modelAnchors } from "../renderer/system-anchor-paths.js";
 import { collectLegendUsage } from "../legend/usage.js";
 import { resolveFacetOverlay, knownFacetIds } from "../renderer/facet-overlay.js";
 import { buildFacetOverview } from "../renderer/facet-overview.js";
@@ -150,7 +150,7 @@ function _compileFromPreparedInput(
         diagnostics,
         warnings,
         nodePathIndex: krsFile.nodePathIndex,
-        anchorIds: modelAnchorIds(krsFile),
+        ...modelAnchors(krsFile),
         organizations: krsFile.organizations,
         ownerIndex: krsFile.ownerIndex,
         styles,

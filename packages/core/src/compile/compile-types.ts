@@ -255,6 +255,12 @@ export interface OrgCompileResult {
   warnings: Warning[];
   nodePathIndex: Map<string, string[]>;
   /**
+   * The level `#krs-system-<id>` names for a drillable id `nodePathIndex` does
+   * not cover, such as a usecase (#4189): the level the static bundle shows
+   * for it. The app restores such a hash through this map.
+   */
+  systemAnchorPaths: Map<string, string[]>;
+  /**
    * Every id of the model an anchor can name (`modelAnchorIds`). A hash names a
    * node by its anchor form, which an index keyed by id cannot look up (#4138):
    * `anchorIdIndex` finds the id among these first.
