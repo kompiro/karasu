@@ -78,7 +78,7 @@
   },
   "devDependencies": {
     "@babel/parser": "^8.1.6",
-    "@changesets/cli": "^3.1.0",
+    "@changesets/cli": "^3.2.0",
     "@karasu-tools/core": "workspace:*",
     "@kompiro/adr-tools": "^0.0.14",
     "@kompiro/tpl-tools": "^0.1.0",
