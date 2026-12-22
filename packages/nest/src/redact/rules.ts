@@ -71,6 +71,14 @@ export function isSecretKey(key: string): boolean {
 const ASSIGNMENT_KEY = String.raw`["']?([A-Za-z_][A-Za-z0-9_.\-]{0,63})["']?\s*[:=]\s*`;
 
 /**
+ * Character-class ranges for the scripts that put no space between words, as
+ * they appear in Japanese and Chinese prose: CJK punctuation, kana,
+ * ideographs and fullwidth forms (fullwidth letters, digits and `：` included,
+ * since Japanese text uses them). Written for a class without the `u` flag.
+ */
+const UNSPACED_SCRIPTS = String.raw`　-ヿ㐀-䶿一-鿿豈-﫿＀-￯`;
+
+/**
  * Every rule is written without the global flag. A shared stateful regex
  * across calls is a classic source of every-other-match bugs, so the scanner
  * clones each pattern per use.
@@ -208,13 +216,15 @@ export const REDACTION_RULES: readonly RedactionRule[] = [
     // Brackets are excluded from the value so a `[REDACTED:…]` placeholder
     // cannot be partially captured — that made `assertStructureOnly` refuse
     // output this module had itself produced.
-    // Non-ASCII ends the value too (#3879). Japanese does not put spaces
-    // between words, so `ApiKeySetup: 保存されたキーがないとき、Chat` read as
-    // one long value and was refused, where the English sentence stops at its
-    // first space. Stopping at non-ASCII makes Japanese end a value the way a
-    // space does. An unquoted secret that starts with non-ASCII text is no
-    // longer caught; a quoted one still is, by `assigned-secret`.
-    pattern: new RegExp(`\\b${ASSIGNMENT_KEY}([^\\s"'\\n#;,}\\]\\[)\\u0080-\\uffff]{8,})`),
+    // Text written without spaces between words ends the value too (#3879):
+    // `ApiKeySetup: 保存されたキーがないとき、Chat` read as one long value and
+    // was refused, where the English sentence stops at its first space. So
+    // `UNSPACED_SCRIPTS` ends a value the way a space does. Only those
+    // scripts: an accented, Cyrillic or Arabic password (`Sécurité2024!xyz`)
+    // is still a value. An unquoted value with one of these characters within
+    // its first eight is no longer caught; quoted, it still is, by
+    // `assigned-secret`.
+    pattern: new RegExp(`\\b${ASSIGNMENT_KEY}([^\\s"'\\n#;,}\\]\\[)${UNSPACED_SCRIPTS}]{8,})`),
     secretGroup: 2,
     keyGroup: 1,
   },

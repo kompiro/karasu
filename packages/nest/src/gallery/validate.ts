@@ -170,6 +170,13 @@ function firstCredentialViolation(
  * (#3667). A finding that spans lines (`private-key-block`) is reported on the
  * line where it begins.
  */
+/**
+ * How many lines a refusal names per rule. A document at the size cap can hold
+ * tens of thousands of findings, and listing every line made a message of
+ * hundreds of kilobytes; the first few are enough to start removing them.
+ */
+const MAX_LINES_PER_RULE = 10;
+
 function locate(text: string): string {
   // A rule's findings come in document order, so a Set keeps the lines sorted.
   const lines = new Map<string, Set<number>>();
@@ -179,7 +186,11 @@ function locate(text: string): string {
     lines.set(ruleId, found);
   }
   return [...lines]
-    .map(([ruleId, found]) => `${ruleId} at line ${[...found].join(", ")}`)
+    .map(([ruleId, found]) => {
+      const shown = [...found].slice(0, MAX_LINES_PER_RULE).join(", ");
+      const more = found.size - MAX_LINES_PER_RULE;
+      return `${ruleId} at line ${shown}${more > 0 ? ` and ${more} more` : ""}`;
+    })
     .join("; ");
 }
 

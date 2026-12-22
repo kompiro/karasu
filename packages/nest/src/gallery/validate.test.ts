@@ -152,6 +152,19 @@ describe("validateSubmission", () => {
     expect(rejection("Shop", document).message).toContain("(github-token at line 3, 6)");
   });
 
+  it("names the first ten lines of a rule and counts the rest", () => {
+    // A document at the size cap can hold tens of thousands of findings.
+    const secret = `ghp_${"a".repeat(36)}`;
+    const services = Array.from(
+      { length: 12 },
+      (_unused, index) => `  service s${index} {\n    description "${secret}"\n  }\n`,
+    ).join("");
+    const message = rejection("Shop", `system Shop {\n${services}}\n`).message;
+    expect(message).toContain(
+      "(github-token at line 3, 6, 9, 12, 15, 18, 21, 24, 27, 30 and 2 more)",
+    );
+  });
+
   it("locates a refusal in a document at the size cap in bounded time (#3667)", () => {
     // Locating used to scan every line again with every rule: 1 MiB of blank
     // lines holding one token took over four seconds, against a 5-second CPU

@@ -259,11 +259,36 @@ describe("Japanese text around an assignment (#3879)", () => {
 
   it("catches a Japanese passphrase only when it is quoted", () => {
     // The cost of the narrowing, written down: an unquoted value that starts
-    // with non-ASCII text reads as prose. Quoted, it is still a value.
+    // with Japanese text reads as prose. Quoted, it is still a value.
     expect(redact("PASSPHRASE=日本語のパスフレーズです").findings).toEqual([]);
     expect(redact('PASSPHRASE="日本語のパスフレーズです"').findings.map((f) => f.ruleId)).toEqual([
       "assigned-secret",
     ]);
+  });
+
+  it.each([
+    ["an accented password", "DB_PASSWORD=", ["Sécurité", "2024!xyz"]],
+    ["a German password", "password: ", ["Passwört", "-sehr-geheim-123"]],
+    ["a Cyrillic password", "password=", ["пароль", "_очень_секретный"]],
+    ["an Arabic token", "token: ", ["ابجد", "_سري_جدا_123456"]],
+    ["a Greek-led key", "api_key=", ["π3.1415", "9265358979abc"]],
+  ])("still catches %s, written in a script that spaces its words", (_name, key, parts) => {
+    // Only the scripts that put no space between words end a value. Stopping
+    // at every non-ASCII character missed these (found by the review of #3879).
+    // Joined at run time so no literal here reads as a key to `gitleaks`.
+    const secret = parts.join("");
+    expect(redact(`${key}${secret}`)).toEqual({
+      text: `${key}[REDACTED:assigned-secret-bare]`,
+      findings: [{ ruleId: "assigned-secret-bare", where: "input", length: secret.length }],
+    });
+  });
+
+  it.each([
+    ["a fullwidth colon", "token: 値は：設定画面で入力する"],
+    ["fullwidth letters", "password=ＡＢＣ認証のための文字列"],
+    ["halfwidth katakana", "apiKey: ｶﾅで書いた説明文ですよ"],
+  ])("leaves %s in Japanese prose untouched", (_name, source) => {
+    expect(redact(source)).toEqual({ text: source, findings: [] });
   });
 });
 
