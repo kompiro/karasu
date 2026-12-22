@@ -228,11 +228,12 @@ function orgDiffPaths(
   after: OrganizationBlock[],
   path: ViewPath,
 ): { before: ViewPath; after: ViewPath } {
-  // A team of another organization than the one `path` names is not a match
-  // here: whether it is the same team is what the pairing decides.
+  // Only a match that read `path[0]` as the organization counts (it has one team
+  // fewer than `path` has segments): a side without that organization may still
+  // have a team of its id.
   const find = (organizations: OrganizationBlock[]): ResolvedTeamChain | null => {
     const found = resolveTeamChain(organizations, path);
-    return found && (found.path[0] === path[0] || found.path.length > path.length) ? found : null;
+    return found && found.teams.length < path.length ? found : null;
   };
   const inBefore = find(before);
   const inAfter = find(after);

@@ -154,7 +154,7 @@ describe("useBreadcrumbs", () => {
     it("names the drilled team's own organization", () => {
       const { organizations } = Parser.parse(
         `organization A { team T {} }
-         organization B { label "Beta" team T { label "Second" team U {} } }`,
+         organization B { label "Beta" team T { label "Second" team U {} } team B {} }`,
       ).value;
       const items = (viewPath: string[]) =>
         renderHook(() => useBreadcrumbs({ resolvedSystems: [], organizations, viewPath })).result
@@ -167,7 +167,10 @@ describe("useBreadcrumbs", () => {
       expect(items(["B", "T", "U"])).toEqual(drilled);
       // A path the model has outgrown shows the part that still resolves.
       expect(items(["B", "T", "Gone"])).toEqual(drilled.slice(0, 2));
-      expect(items([])).toEqual([{ id: "__org__", label: "A", navigatePath: [] }]);
+      const root = [{ id: "__org__", label: "A", navigatePath: [] }];
+      expect(items([])).toEqual(root);
+      // `B` is the organization here, not the team that shares its id.
+      expect(items(["B", "Gone"])).toEqual(root);
     });
   });
 });

@@ -62,7 +62,6 @@ function findTeamById(teams: TeamNode[], id: string): TeamNode | null {
 
 /** The teams `ids` names from the top of `organization` down, or `null`. */
 function walkTeams(organization: OrganizationBlock, ids: readonly string[]): TeamNode[] | null {
-  if (ids.length === 0) return null;
   const teams: TeamNode[] = [];
   let candidates = organization.teams;
   for (const id of ids) {
@@ -79,9 +78,11 @@ function walkTeams(organization: OrganizationBlock, ids: readonly string[]): Tea
  *
  * This is the one reader of an org path: the view extraction, the app's
  * breadcrumbs and its outline all call it. A path starts with its organization,
- * which tells two teams of one id apart (#4149). A path without one is still
- * read: each segment is a direct child of the previous team, or the first
- * descendant of that id, and the first organization that has it wins.
+ * which tells two teams of one id apart (#4149), and names nothing once that
+ * organization has no such team: another organization's team never stands in.
+ * A path without an organization is still read: each segment is a direct child
+ * of the previous team, or the first descendant of that id, and the first
+ * organization that has it wins.
  */
 export function resolveTeamChain(
   organizations: readonly OrganizationBlock[],
@@ -89,24 +90,19 @@ export function resolveTeamChain(
 ): ResolvedTeamChain | null {
   if (path.length === 0) return null;
 
-  const below = organizations.flatMap((organization) => {
-    const teams = walkTeams(organization, path.slice(1));
-    return teams ? [{ organization, teams, path: [organization.id, ...path.slice(1)] }] : [];
-  });
   // One file may hold two `organization` blocks with one id; the team may be in either.
-  const named = below.find((chain) => chain.organization.id === path[0]);
-  if (named) return named;
+  const named = path.length > 1 ? organizations.filter((org) => org.id === path[0]) : [];
+  for (const organization of named) {
+    const teams = walkTeams(organization, path.slice(1));
+    if (teams) return { organization, teams, path: [...path] };
+  }
+  if (named.length > 0) return null;
 
   const teams: TeamNode[] = [];
   let candidates = organizations.flatMap((org) => org.teams);
   for (const segment of path) {
     const found = candidates.find((t) => t.id === segment) ?? findTeamById(candidates, segment);
-    if (!found) {
-      // The organization was renamed under an open level: the level stays open
-      // as long as one organization alone has the rest of the path.
-      const renamed = !organizations.some((org) => org.id === path[0]);
-      return renamed && below.length === 1 ? below[0] : null;
-    }
+    if (!found) return null;
     teams.push(found);
     candidates = teamChildren(found);
   }

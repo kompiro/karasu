@@ -64,9 +64,11 @@ export function useBreadcrumbs({
     if (organizations.length === 0) return [];
 
     // The longest prefix that resolves is shown, as in the system view. The
-    // root names the drilled team's organization (#4149), or the first one.
+    // root names the drilled team's organization (#4149), or the first one. A
+    // path is not cut down to its organization's id alone: a team may have it too.
     let resolved: ResolvedTeamChain | null = null;
-    for (let length = viewPath.length; length > 0 && resolved === null; length--) {
+    const shortest = Math.min(viewPath.length, 2);
+    for (let length = viewPath.length; length >= shortest && resolved === null; length--) {
       resolved = resolveTeamChain(organizations, viewPath.slice(0, length));
     }
     const organization = resolved?.organization ?? organizations[0];
