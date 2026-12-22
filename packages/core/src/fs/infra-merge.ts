@@ -1,7 +1,12 @@
-import type { InfraKind, KrsNode } from "../types/ast.js";
+import { INFRA_KIND_SET, type InfraKind, type KrsNode } from "../types/ast.js";
 
 /** A top-level or system-level infra block: the nodes S4.5 reopens across files. */
 export type InfraNode = Extract<KrsNode, { kind: InfraKind }>;
+
+export function isInfra<T extends KrsNode>(node: T): node is T & { kind: InfraKind } {
+  return INFRA_KIND_SET.has(node.kind);
+}
+
 /** Every key of every infra node type, not only the keys they share. */
 type KeysOfUnion<T> = T extends unknown ? keyof T : never;
 type InfraField = KeysOfUnion<InfraNode>;

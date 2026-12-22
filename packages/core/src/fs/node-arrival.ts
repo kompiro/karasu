@@ -1,9 +1,22 @@
 import type { Diagnostic, InfraKind, KrsFile, KrsNode, SystemNode } from "../types/ast.js";
-import { createEmptyKrsFile, INFRA_KIND_SET } from "../types/ast.js";
+import { createEmptyKrsFile } from "../types/ast.js";
 import { BlockOwnership } from "./block-ownership.js";
-import { CollisionReports } from "./collision-reports.js";
-import { INFRA_UNION_FIELDS, type InfraUnionField, unionFacets } from "./infra-merge.js";
-import { comesWithChild, isSameEdge, topLevelHomes, touchesChild } from "./merge-identity.js";
+import {
+  type CollisionPath,
+  CollisionReports,
+  nodeCollision,
+  systemPath,
+  TOP_LEVEL,
+} from "./collision-reports.js";
+import { INFRA_UNION_FIELDS, type InfraUnionField, isInfra, unionFacets } from "./infra-merge.js";
+import {
+  bringsLists,
+  comesWithChild,
+  isSameEdge,
+  takeAnnotations,
+  topLevelHomes,
+  touchesChild,
+} from "./merge-identity.js";
 import type { PropertyReconciler } from "./property-reconcile.js";
 import { TopLevelIndex } from "./top-level-index.js";
 
@@ -48,7 +61,7 @@ export class NodeArrival {
     inherit: (copy: KrsNode, source: KrsNode) => void,
   ) {
     this.blocks = new BlockOwnership(inherit);
-    this.collisions = new CollisionReports(report, (a, b) => this.blocks.canBeOne(a, b));
+    this.collisions = new CollisionReports(report, (a, b) => this.blocks.isPartOf(a, b));
   }
 
   /** {@link BlockOwnership.recordDeclarations}, of every file that was loaded. */
@@ -75,7 +88,7 @@ export class NodeArrival {
     this.reconciler.reconcileLabel(target, source);
     this.reconciler.reconcileDescription(target, source);
     this.blocks.markMerged(target, source);
-    this.landChildren(owner, target, source);
+    this.landChildren(owner, target, source, systemPath(target));
     this.mergeEdges(target, source);
   }
 
@@ -83,7 +96,10 @@ export class NodeArrival {
   landTopLevel<T extends KrsNode>(owner: KrsFile, list: T[], incoming: T): void {
     const index = this.indexOf(list);
     const position = index.find(incoming);
-    if (position !== undefined && this.fold(owner, list, list[position], incoming, position)) {
+    if (
+      position !== undefined &&
+      this.fold(owner, list, list[position], incoming, TOP_LEVEL, position)
+    ) {
       index.add(position, incoming);
     } else {
       list.push(incoming);
@@ -93,7 +109,7 @@ export class NodeArrival {
   /** Adds a top-level `database` / `queue` / `storage`, reopening the same-id one (S4.5). */
   landTopLevelInfra<T extends KrsNode>(owner: KrsFile, list: T[], incoming: T): void {
     const held = list.find((n) => n.id === incoming.id);
-    if (held) this.fold(owner, list, held, incoming);
+    if (held) this.fold(owner, list, held, incoming, TOP_LEVEL);
     else list.push(incoming);
   }
 
@@ -121,17 +137,19 @@ export class NodeArrival {
       parent = this.enter(owner, home, position === undefined ? undefined : home[position], root);
       if (position !== undefined) index.add(position, root);
     }
+    let path = root.kind === "system" ? systemPath(root) : [...TOP_LEVEL, root.id];
     for (const ancestor of chain.slice(1, -1)) {
       const there = this.heldAt(parent, ancestor);
       if (there && there.kind !== ancestor.kind) {
-        this.reportCollision(parent, there, ancestor);
+        this.reportCollision(parent, there, ancestor, path);
         return;
       }
       parent = this.enter(owner, parent.children, there, ancestor);
+      path = [...path, ancestor.id];
     }
 
     if (isInfra(parent)) this.landInfraLeaf(parent, leaf);
-    else this.landNamedChild(owner, parent, leaf);
+    else this.landNamedChild(owner, parent, leaf, path);
   }
 
   /** `owner` takes in nothing more. Its model is kept, so its indexes have to be let go. */
@@ -172,7 +190,7 @@ export class NodeArrival {
   /** Adds a child named by its bare id, with the edges its own system gives it. */
   landInSystem(owner: KrsFile, held: SystemNode, sourceSystem: KrsNode, node: KrsNode): void {
     const target = this.blocks.writable(owner, owner.systems, held);
-    this.landNamedChild(owner, target, node);
+    this.landNamedChild(owner, target, node, systemPath(target));
     for (const edge of sourceSystem.edges) {
       if (!comesWithChild(edge, sourceSystem, node.id)) continue;
       if (!target.edges.some((e) => isSameEdge(e, edge))) target.edges.push(edge);
@@ -297,9 +315,10 @@ export class NodeArrival {
     let reported = false;
     for (const home of homes) {
       const system = this.blocks.writable(owner, owner.systems, home);
-      const held = this.putNamedChild(owner, system, definition);
+      const path = systemPath(system);
+      const held = this.putNamedChild(owner, system, definition, path);
       if (!held || reported) continue;
-      this.reportCollision(system, held, definition);
+      this.reportCollision(system, held, definition, path);
       reported = true;
     }
     return homes.length > 0;
@@ -313,13 +332,15 @@ export class NodeArrival {
   /**
    * Merges `incoming`, which arrives whole, into `held`, the entry of `list` it
    * meets. `false`, and nothing written, when the two collide. What collides
-   * further down is reported there. `at` is the position of `held`, if known.
+   * further down is reported there. `within` is the path of `list`, and `at` the
+   * position of `held`, if known.
    */
   private fold<T extends KrsNode>(
     owner: KrsFile,
     list: T[],
     held: T,
     incoming: T,
+    within: CollisionPath,
     at?: number,
   ): boolean {
     if (held === incoming) return true;
@@ -348,7 +369,7 @@ export class NodeArrival {
     this.mergeNaming(target, held, incoming);
     this.blocks.standFor(target, incoming);
     this.blocks.markMerged(target, incoming);
-    this.landChildren(owner, target, incoming);
+    this.landChildren(owner, target, incoming, [...within, target.id]);
     return true;
   }
 
@@ -369,28 +390,40 @@ export class NodeArrival {
   }
 
   /** Puts every child of `source` under `target`, which is writable where it lacks one. */
-  private landChildren(owner: KrsFile, target: KrsNode, source: KrsNode): void {
+  private landChildren(
+    owner: KrsFile,
+    target: KrsNode,
+    source: KrsNode,
+    path: CollisionPath,
+  ): void {
     if (source.children.length === 0 || source.children === target.children) return;
     const positionOf = this.blocks.childFinder(target);
     for (const child of source.children) {
       const position = positionOf(child);
       if (position === undefined) target.children.push(child);
-      else if (!this.fold(owner, target.children, target.children[position], child, position)) {
-        this.reportCollision(target, target.children[position], child);
+      else {
+        const held = target.children[position];
+        if (this.fold(owner, target.children, held, child, path, position)) continue;
+        this.reportCollision(target, held, child, path);
       }
     }
   }
 
   /** Puts a node an import names under `parent`, which is writable. */
-  private landNamedChild(owner: KrsFile, parent: KrsNode, node: KrsNode): void {
-    const held = this.putNamedChild(owner, parent, node);
-    if (held) this.reportCollision(parent, held, node);
+  private landNamedChild(owner: KrsFile, parent: KrsNode, node: KrsNode, path: CollisionPath) {
+    const held = this.putNamedChild(owner, parent, node, path);
+    if (held) this.reportCollision(parent, held, node, path);
   }
 
   /** The same, with no report. Returns the node it collides with, if any. */
-  private putNamedChild(owner: KrsFile, parent: KrsNode, node: KrsNode): KrsNode | undefined {
+  private putNamedChild(
+    owner: KrsFile,
+    parent: KrsNode,
+    node: KrsNode,
+    path: CollisionPath,
+  ): KrsNode | undefined {
     const held = this.heldAt(parent, node);
-    if (held) return this.fold(owner, parent.children, held, node) ? undefined : held;
+    if (held) return this.fold(owner, parent.children, held, node, path) ? undefined : held;
     parent.children.push(node);
     return undefined;
   }
@@ -535,20 +568,10 @@ export class NodeArrival {
 
   // ─── Diagnostics ──────────────────────────────────────────────────────────
 
-  private reportCollision(parent: KrsNode, held: KrsNode, node: KrsNode): void {
+  /** `path` is that of `parent`. */
+  private reportCollision(parent: KrsNode, held: KrsNode, node: KrsNode, path: CollisionPath) {
     if (!this.blocks.isNewCollision(parent, node)) return;
-    const { id: nodeId } = node;
-    this.collisions.add(
-      parent.kind === "system"
-        ? {
-            severity: "error",
-            code: "duplicate-node-in-system",
-            params: { nodeId, systemId: parent.id },
-          }
-        : { severity: "error", code: "duplicate-node-id-parent", params: { nodeId } },
-      held,
-      node,
-    );
+    this.collisions.add([...path, node.id], nodeCollision(parent, node.id), held, node);
   }
 
   /** Reports the nodes that collided, once `entry`, the file asked for, is merged. */
@@ -567,27 +590,4 @@ export class NodeArrival {
       params: { blockId: node.id, blockKind: node.kind },
     });
   }
-}
-
-/**
- * Whether `incoming` can have something to put into the lists of `held`, whose
- * body is the same or which has the only one. Copies of one definition share its
- * lists until something is added to them, and comparing those says nothing.
- */
-function bringsLists(held: KrsNode, incoming: KrsNode): boolean {
-  return (
-    (incoming.children.length > 0 && incoming.children !== held.children) ||
-    (incoming.edges.length > 0 && incoming.edges !== held.edges) ||
-    ((incoming.boundaries?.length ?? 0) > 0 && incoming.boundaries !== held.boundaries)
-  );
-}
-
-/** An annotation's parameters say nothing without it, so the two move together. */
-function takeAnnotations(target: KrsNode, source: KrsNode): void {
-  target.annotations = source.annotations;
-  target.annotationParams = source.annotationParams;
-}
-
-function isInfra<T extends KrsNode>(node: T): node is T & { kind: InfraKind } {
-  return INFRA_KIND_SET.has(node.kind);
 }

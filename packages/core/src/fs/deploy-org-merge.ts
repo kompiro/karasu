@@ -81,6 +81,7 @@ export class DeployOrgMerge {
       const kept = target.teams.find((t) => t.id === team.id);
       if (kept) {
         this.collisions.add(
+          ["organization", target.id, team.id],
           {
             severity: "error",
             code: "duplicate-team-in-organization",
@@ -142,6 +143,7 @@ export class DeployOrgMerge {
       const held = target.nodes.find((n) => n.id === unit.id);
       if (held) {
         this.collisions.add(
+          ["deploy", target.id, unit.id],
           {
             severity: "error",
             code: "duplicate-node-in-deploy",

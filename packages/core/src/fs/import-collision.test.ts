@@ -754,4 +754,63 @@ describe("a collision several files' merges meet is one error (#4183)", () => {
       ["duplicate-node-in-system", "/p/client.krs"],
     ]);
   });
+
+  describe("with only a part of a declaration in some file", () => {
+    const at = (name: string) =>
+      `system S {\n  service A {\n    domain X {\n      usecase ${name} {}\n    }\n  }\n}\n`;
+    const service = (name: string) =>
+      `system S {\n  service X {\n    domain ${name} {}\n    domain ${name}2 {}\n  }\n}\n`;
+
+    it("an X under another service does not count as shown", async () => {
+      const reports = await located({
+        "index.krs": `import { S.A.X } from "./shared.krs"\nimport "./a.krs"\nimport { S.B.X.Q } from "./b.krs"\n`,
+        "a.krs": `import { S.A.X } from "./other.krs"\nimport { S.A.X } from "./shared.krs"\n`,
+        "b.krs": `system S {\n  service B {\n    domain X {\n      usecase Q {}\n    }\n  }\n}\n`,
+        "shared.krs": at("Shared"),
+        "other.krs": at("Other"),
+      });
+      expect(reports.filter(([code]) => code === "duplicate-node-id-parent")).toEqual([
+        ["duplicate-node-id-parent", "/p/other.krs"],
+      ]);
+    });
+
+    it("a declaration that first arrived in part is named when the rest is left out", async () => {
+      const reports = await located({
+        "index.krs": `import { S.X.Shared } from "./shared.krs"\n${imports("client", "other", "shared")}`,
+        "client.krs": `system S {\n  client X {}\n}\n`,
+        "shared.krs": service("Shared"),
+        "other.krs": service("Other"),
+      });
+      expect(reports.filter(([code]) => code === "duplicate-node-in-system")).toEqual([
+        ["duplicate-node-in-system", "/p/shared.krs"],
+        ["duplicate-node-in-system", "/p/client.krs"],
+      ]);
+    });
+
+    it("the declaration the entry shows a part of is not the one named", async () => {
+      const reports = await located({
+        "index.krs": `import { Z } from "./a.krs"\nimport { S.X.Shared } from "./shared.krs"\n`,
+        "a.krs": `${imports("other", "shared")}service Z {}\n`,
+        "shared.krs": service("Shared"),
+        "other.krs": service("Other"),
+      });
+      expect(reports.filter(([code]) => code === "duplicate-node-in-system")).toEqual([
+        ["duplicate-node-in-system", "/p/other.krs"],
+      ]);
+    });
+
+    it("the X a system took from a top-level service is not the one named", async () => {
+      const top = (name: string) => `service A {\n  domain X {\n    usecase ${name} {}\n  }\n}\n`;
+      const reports = await located({
+        "index.krs": `import { S.A.X } from "./sys.krs"\nimport "./a.krs"\n`,
+        "sys.krs": `import { A.X } from "./shared.krs"\nimport { A } from "./a.krs"\nsystem S {\n  service A {}\n}\n`,
+        "a.krs": `import { A.X } from "./other.krs"\nimport { A.X } from "./shared.krs"\n`,
+        "shared.krs": top("Shared"),
+        "other.krs": top("Other"),
+      });
+      expect(reports.filter(([code]) => code === "duplicate-node-id-parent")).toEqual([
+        ["duplicate-node-id-parent", "/p/shared.krs"],
+      ]);
+    });
+  });
 });

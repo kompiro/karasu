@@ -12,14 +12,38 @@ type CollisionDiagnostic = Extract<
   }
 >;
 
+/** Two children of `parent` have the id `nodeId`. */
+export function nodeCollision(parent: KrsNode, nodeId: string): CollisionDiagnostic {
+  return parent.kind === "system"
+    ? {
+        severity: "error",
+        code: "duplicate-node-in-system",
+        params: { nodeId, systemId: parent.id },
+      }
+    : { severity: "error", code: "duplicate-node-id-parent", params: { nodeId } };
+}
+
 interface Declaration {
   loc: SourceRange;
 }
 
-/** What collided at one place: the declarations, each with those it collided with. */
-interface Place {
+/**
+ * Where two declarations met: `["deploy" | "organization" | "system", id, …ids]`,
+ * or `["", …ids]` below a top-level node.
+ */
+export type CollisionPath = readonly string[];
+
+export const TOP_LEVEL: CollisionPath = [""];
+
+export function systemPath(system: KrsNode): CollisionPath {
+  return ["system", system.id];
+}
+
+/** What collided at one path: the declarations, each with those it collided with. */
+interface Place<T> {
   diagnostic: CollisionDiagnostic;
-  declarations: Map<SourceRange, Declaration>;
+  /** The nodes each came as: a path import brings a declaration without its body. */
+  nodes: Map<SourceRange, Set<T>>;
   against: Map<SourceRange, Set<SourceRange>>;
 }
 
@@ -35,62 +59,54 @@ interface Place {
  * A declaration is known by its `loc` object, which every copy of it shares.
  */
 export class CollisionReports<T extends Declaration> {
-  private places = new Map<string, Place>();
+  private places = new Map<string, Place<T>>();
 
-  /**
-   * `isPartOf` tells whether a declaration is in the model through `shown`, a node
-   * with another `loc`: it was merged in, or could be, and so is not left out.
-   */
+  /** `isPartOf` tells whether `node` is in the model through `shown`, another declaration. */
   constructor(
     private readonly report: (diagnostic: Diagnostic) => void,
-    private readonly isPartOf: (declaration: T, shown: T) => boolean = () => false,
+    private readonly isPartOf: (node: T, shown: T) => boolean = () => false,
   ) {}
 
-  /** `diagnostic` says where the two met; its location is decided in {@link flush}. */
-  add(diagnostic: CollisionDiagnostic, kept: T, leftOut: T): void {
-    const key = placeOf(diagnostic);
-    const place = this.places.get(key) ?? {
-      diagnostic,
-      declarations: new Map(),
-      against: new Map(),
-    };
+  /** `kept` and `leftOut` met at `path`; the location is decided in {@link flush}. */
+  add(path: CollisionPath, diagnostic: CollisionDiagnostic, kept: T, leftOut: T): void {
+    const key = JSON.stringify(path);
+    const place = this.places.get(key) ?? { diagnostic, nodes: new Map(), against: new Map() };
     this.places.set(key, place);
     for (const [one, other] of [
       [kept, leftOut],
       [leftOut, kept],
     ]) {
-      if (!place.declarations.has(one.loc)) place.declarations.set(one.loc, one);
-      const against = place.against.get(one.loc) ?? new Set();
-      place.against.set(one.loc, against.add(other.loc));
+      place.nodes.set(one.loc, (place.nodes.get(one.loc) ?? new Set()).add(one));
+      place.against.set(one.loc, (place.against.get(one.loc) ?? new Set()).add(other.loc));
     }
   }
 
   /** Reports what was added, against `entry`, the finished model of the file asked for. */
   flush(entry: KrsFile): void {
     if (this.places.size === 0) return;
-    const shown = shownIn(entry);
+    const shown = shownIn(entry, this.places) as Map<string, T[]>;
+    // Below a system the message names no parent, so two places can give one error.
+    const reported = new Map<string, Set<SourceRange>>();
     for (const [key, place] of this.places) {
-      const reported = new Set<SourceRange>();
-      const shownHere = (shown.get(key) ?? []) as T[];
-      const isShown = (loc: SourceRange) => {
-        const declaration = place.declarations.get(loc) as T;
-        return shownHere.some((s) => s.loc === loc || this.isPartOf(declaration, s));
-      };
+      const { diagnostic } = place;
+      const message = JSON.stringify([diagnostic.code, diagnostic.params]);
+      const done = reported.get(message) ?? new Set<SourceRange>();
+      reported.set(message, done);
       const report = (loc: SourceRange) => {
-        reported.add(loc);
-        this.report({ ...place.diagnostic, loc });
+        if (done.has(loc)) return;
+        done.add(loc);
+        this.report({ ...diagnostic, loc });
+      };
+      const here = shown.get(key) ?? [];
+      const isShown = (loc: SourceRange) => {
+        const nodes = [...(place.nodes.get(loc) ?? [])];
+        return here.some((s) => s.loc === loc || nodes.every((n) => this.isPartOf(n, s)));
       };
       for (const group of groupsOf(place)) {
         const leftOut = group.filter((loc) => !isShown(loc));
-        // Where the entry shows none of them, the one that was kept first stands.
-        for (const loc of leftOut.length < group.length ? leftOut : group.slice(1)) report(loc);
-        // No collision goes without an error, also where the entry's node could
-        // be one with both sides.
-        for (const loc of group) {
-          for (const other of place.against.get(loc) ?? []) {
-            if (!reported.has(loc) && !reported.has(other)) report(other);
-          }
-        }
+        // Where the entry shows none of them, or all, the one that was kept first stands.
+        const some = leftOut.length > 0 && leftOut.length < group.length;
+        for (const loc of some ? leftOut : group.slice(1)) report(loc);
       }
     }
     this.places.clear();
@@ -98,7 +114,7 @@ export class CollisionReports<T extends Declaration> {
 }
 
 /** The declarations of `place` that collided with each other, directly or through others. */
-function groupsOf({ against }: Place): SourceRange[][] {
+function groupsOf({ against }: Place<unknown>): SourceRange[][] {
   const seen = new Set<SourceRange>();
   const groups: SourceRange[][] = [];
   for (const first of against.keys()) {
@@ -114,55 +130,32 @@ function groupsOf({ against }: Place): SourceRange[][] {
   return groups;
 }
 
-/** The block two declarations met in, and the id they share. */
-function placeOf({ code, params }: CollisionDiagnostic): string {
-  switch (code) {
-    case "duplicate-node-in-deploy":
-      return placeKey("deploy", params.deployId, params.nodeId);
-    case "duplicate-team-in-organization":
-      return placeKey("organization", params.orgId, params.teamId);
-    case "duplicate-node-in-system":
-      return placeKey("system", params.systemId, params.nodeId);
-    case "duplicate-node-id-parent":
-      return placeKey("below", "", params.nodeId);
-  }
-}
-
-function placeKey(block: string, blockId: string, id: string): string {
-  return JSON.stringify([block, blockId, id]);
-}
-
-/**
- * The declarations `entry` shows at each {@link placeOf}. Below a system the
- * diagnostic names no parent, so those are one place for each id.
- */
-function shownIn(entry: KrsFile): Map<string, Declaration[]> {
+/** The declarations `entry` shows at each of `places`. */
+function shownIn(entry: KrsFile, places: ReadonlyMap<string, unknown>): Map<string, Declaration[]> {
   const shown = new Map<string, Declaration[]>();
-  const add = (place: string, declaration: Declaration) => {
-    const here = shown.get(place);
+  const add = (path: CollisionPath, declaration: Declaration) => {
+    const key = JSON.stringify(path);
+    if (!places.has(key)) return;
+    const here = shown.get(key);
     if (here) here.push(declaration);
-    else shown.set(place, [declaration]);
+    else shown.set(key, [declaration]);
   };
   for (const { id, nodes } of entry.deploys) {
-    for (const unit of nodes) add(placeKey("deploy", id, unit.id), unit);
+    for (const unit of nodes) add(["deploy", id, unit.id], unit);
   }
   for (const { id, teams } of entry.organizations) {
-    for (const team of teams) add(placeKey("organization", id, team.id), team);
+    for (const team of teams) add(["organization", id, team.id], team);
   }
-  const open: KrsNode[] = [];
-  for (const { id, children } of entry.systems) {
-    for (const child of children) {
-      add(placeKey("system", id, child.id), child);
-      open.push(child);
-    }
-  }
+  const open: { node: KrsNode; path: CollisionPath }[] = [];
+  for (const system of entry.systems) open.push({ node: system, path: ["system", system.id] });
   for (const list of [entry.services, entry.clients, entry.domains]) {
-    for (const node of list) open.push(node);
+    for (const node of list) open.push({ node, path: ["", node.id] });
   }
-  for (let node = open.pop(); node !== undefined; node = open.pop()) {
-    for (const child of node.children) {
-      add(placeKey("below", "", child.id), child);
-      open.push(child);
+  for (let next = open.pop(); next !== undefined; next = open.pop()) {
+    for (const child of next.node.children) {
+      const path = [...next.path, child.id];
+      add(path, child);
+      open.push({ node: child, path });
     }
   }
   return shown;
