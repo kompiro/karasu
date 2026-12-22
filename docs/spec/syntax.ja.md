@@ -63,7 +63,17 @@ system Shop {
 ```krs
 system Shop {
   service Web {}
-  service Api {}
+  service Api {
+    domain Order {
+      usecase PlaceOrder {
+        resource OrderDB.Orders {
+          operations replace:delete,
+            create
+        }
+      }
+    }
+  }
+  database OrderDB { table Orders {} }
 
   Web
     -> Api "calls"
