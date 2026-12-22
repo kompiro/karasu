@@ -53,7 +53,7 @@ PR #4170 の修正前のコミット（45f7305d0）に `/code-review high` を�
 | 同じスクリプトの `Reviewers:` 行 | `render` の既定は `/engineering:code-review (fresh subagent), coderabbit CLI --deep`。検査は `coderabbit CLI` の語を見る | なし。`--reviewers` で `/code-review high` を足す |
 | Review tier | High の PR では、記録の対応（`verifyRecord`）を検査しない。記録を読めるかと `## Decided by Claude` の節は検査する（`recordErrors`） | なし（試行は High の PR だけで、行の形はほかのレビュアーと同じ） |
 | ready のゲート（ADR-3342） | CodeRabbit CLI のレビューだけを見る | なし |
-| `.claude/skills/local-review/SKILL.md` | 依頼は `step8`（`/engineering:code-review`）と `cli` の 2 種類で、返す行のレビュアーは `engineering` と `cli` | 下の案 1 なら不要 |
+| `.claude/skills/local-review/SKILL.md` | 依頼は `step8`（`/engineering:code-review`）と `cli` の 2 種類で、返す行のレビュアーは `engineering` と `cli` | 下の案 1 なら不要。返った `engineering` の行のうち 1 回目のものは、実装しているセッションが記録に書くときに `engineering (same HEAD)` に書き換える（試行の節） |
 
 ## 制約・前提
 
@@ -135,20 +135,21 @@ fork の子は同じ背景を受け取るので、層が 1 つ増えるだけに
 
 | 数えるもの | 数え方 |
 | --- | --- |
-| 出した指摘 | レビュアーごとの行の数（`engineering`・`engineering k=<k>`・`code-review`・`cli`・`coderabbit`） |
+| 出した指摘 | レビュアーごとの行の数（`engineering (same HEAD)`・`engineering`・`code-review`・`cli`・`coderabbit`） |
 | 本物 | 対応が `fixed in <sha>`、`→ #<Issue>`、P1a〜P1c の `declined:` の行 |
-| 誤り | 対応が P1f の `declined:` の行 |
-| 聞いた | kompiro に聞いた行（`declined: asked in For Reviewers` など）。答えが出ていれば、答えのあとの対応で上の 2 つに入れ、報告のときに答えが無ければこの欄に残す |
-| 重なり | `engineering` の 1 回目と `code-review` の行のうち、同じ問題（同じ場所の同じ原因）を指す組。報告を書くときに行を読んで決める |
-| `/code-review` だけの本物 | `/code-review` の本物の行のうち、`engineering` の 1 回目の行に重ならないもの |
-| `/engineering:code-review` だけの本物 | `engineering` の 1 回目の本物の行のうち、`code-review` の行に重ならないもの |
+| 当たらない | 対応が P1f の `declined:` の行（指摘の事実が誤りか、事実は正しいが何の主張にも規則にも反していない） |
+| 聞いた | kompiro に聞いた行。答えで直したか Issue にしたなら本物に入れる。答えが却下（`declined: <答え> (asked: <URL>)`）なら、答えを読んで、指摘の事実が誤りか何にも反していないと答えたものは当たらないに、ほかは本物に入れる。報告のときに答えが無ければこの欄に残す |
+| 重なり | `engineering (same HEAD)` と `code-review` の行のうち、同じ問題（同じ場所の同じ原因）を指す組。報告を書くときに行を読んで決める |
+| `/code-review` だけの本物 | `/code-review` の本物の行のうち、`engineering (same HEAD)` の行に重ならないもの |
+| `/engineering:code-review` だけの本物 | `engineering (same HEAD)` の本物の行のうち、`code-review` の行に重ならないもの |
 
-比べるのは、同じ HEAD を見た `/engineering:code-review` の 1 回目と `/code-review` だけである。記録で 1 回目の行を見分けられる
-ように、試行の PR では 2 回目以降の行のレビュアーを `engineering k=<k>` と書く（仕様の変更のブロック）。手順 8 の 2 回目以降、CodeRabbit
+比べるのは、同じ HEAD を見た `/engineering:code-review` の 1 回目と `/code-review` だけである。記録でその行を見分けられるように、
+試行の PR では 1 回目の行のレビュアーを `engineering (same HEAD)` と書く（仕様の変更のブロック）。回の番号で見分けると、PR を
+作ったあとの確認（差し戻しの修正の確認は 1 回目から数え直す）が 1 回目に混ざるので、同じ HEAD を見た行のほうに印を付ける。手順 8 の 2 回目以降、CodeRabbit
 CLI、CodeRabbit の PR のレビュー、`/pr-verify` は、1 回目の指摘を直したあとのコードを見るので、比べる相手に入れない（論点 2）。
 それらの指摘は、試行の PR の様子として報告に件数だけ添える。
 
-本物か誤りかは、ほかのレビュアーの指摘と同じく、どの行も確かめて決める（`docs/process/decisions.md`。確かめずに却下する対応は
+本物か当たらないかは、ほかのレビュアーの指摘と同じく、どの行も確かめて決める（`docs/process/decisions.md`。確かめずに却下する対応は
 無い）。`nit` を確かめるのが手間でも、試行の PR ではそうする。
 
 費用（`/code-review` の fork のトークンと時間）は、報告を書くときに、手元に残っているセッションの記録から読める分だけ添える。
@@ -187,7 +188,7 @@ CLI、CodeRabbit の PR のレビュー、`/pr-verify` は、1 回目の指摘�
  直前に置く。レビュアーは `engineering`（/engineering:code-review）、`cli`
  （CodeRabbit CLI）、`coderabbit`（PR での CodeRabbit のレビュー）、`design`（Design Doc との照合）、`impl`（作業中に Claude が
 -自分で見つけた問題）と書く。対応の
-+自分で見つけた問題）と書き、試行中は `code-review`（下の「試行中: 組み込みの `/code-review` を手順 8 に足す」）も使う。対応の
++自分で見つけた問題）と書き、試行中は `code-review` と `engineering (same HEAD)`（下の「試行中: 組み込みの `/code-review` を手順 8 に足す」）も使う。対応の
  `no deviation` は `design` の行にだけ使える。Design での CodeRabbit の 1 回の指摘も同じ表に
  足し、check は Design の `coderabbit` の行だけを判定から外す（レビューが届く前と後で結果が変わらないように）。
  
@@ -197,13 +198,13 @@ CLI、CodeRabbit の PR のレビュー、`/pr-verify` は、1 回目の指摘�
  
 +#### 試行中: 組み込みの `/code-review` を手順 8 に足す
 +
-+**到達状態**: 段階が High で、差分（`git diff --name-only origin/main...HEAD`）に `packages/` の下のファイルがある PR では、
-+記録の `Reviewers:` に `/code-review high` があり、その指摘が `code-review` の行として対応つきで入っている。試行は
++**到達状態**: 手順 8 に入る前の段階が High で、そのときの差分（`git diff --name-only origin/main...HEAD`）に `packages/` の下の
++ファイルがある PR では、記録の `Reviewers:` に `/code-review high` があり、その指摘が `code-review` の行として対応つきで入っている。試行は
 +[#4194](https://github.com/kompiro/karasu/issues/4194) が閉じるまで続き、測ることと採否の基準は
 +[Design Doc](../design/code-review-trial-in-step-8.md) にある。
 +
 +- **当てるかの判定**：手順 8 に入る前に `node scripts/review/tier.ts classify` で段階を出し、そのときの段階と差分で決める。
-+  手順 8 の修正で段階が変わっても、当てたものはそのまま記録する
++  後で段階や差分が変わっても判定し直さない（当てたものはそのまま記録し、後から条件に当たった PR には当てない）
 +- **当てる時点**：`/engineering:code-review` の 1 回目と同じ HEAD に、指摘を直す前に 1 回だけ当てる。実装しているセッションが
 +  Skill ツールで `/code-review high origin/main...HEAD` を呼ぶ（`review-<N>` に手順 8 を頼んでいても、これは自分で呼ぶ）。
 +  範囲で渡す（ブランチ名で渡すと、フォルダの `REVIEW.md` を読まない）。`--fix` と `--comment` は付けない。直したあとに
@@ -211,9 +212,9 @@ CLI、CodeRabbit の PR のレビュー、`/pr-verify` は、1 回目の指摘�
 +- **fork で動いたか**：Skill の結果が `forked execution` でなければ、呼んだセッションの中で実装の文脈ごと動いている。
 +  その PR は試行に数えず、`Reviewers:` に `/code-review high (inline, not counted)` と書く
 +- **指摘の扱い**：ほかのレビュアーの指摘と同じに確かめて扱う（上の「指摘の重大度と対応」）
-+- **記録**：レビュアーは `code-review`。同じ PR の手順 8 の 2 回目以降の `/engineering:code-review` の行は、レビュアーを
-+  `engineering k=<k>` と書く（1 回目の行は `engineering` のままにし、同じ HEAD を見た 2 つのレビュアーを見分けられるように
-+  する）。重大度は、`/code-review` が付けた名前を記録の 4 つの名前に写して書く。`important` と
++- **記録**：レビュアーは `code-review`。`/code-review` と同じ HEAD を見た `/engineering:code-review` の行（手順 8 の 1 回目）は、
++  レビュアーを `engineering (same HEAD)` と書く。`review-<N>` から `engineering` で返った行も、記録に書くときにそう書き換える。
++  ほかの回（手順 8 の 2 回目以降、PR を作ったあとの確認）の行は `engineering` のままにする。重大度は、`/code-review` が付けた名前を記録の 4 つの名前に写して書く。`important` と
 +  `pre_existing` は `Major`、`nit` は `Minor` で、名前を写すだけで重さは付け替えない（上の「指摘の重大度と対応」）。指摘が
 +  0 件の PR も試行に数えるので、`render` に次の `--reviewers` を渡す（CLI を飛ばしたときは、最後を
 +  `coderabbit CLI skipped: <理由>` にする）
