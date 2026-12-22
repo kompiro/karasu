@@ -17,6 +17,7 @@ import {
   type SystemAnchorOwners,
 } from "./anchor-owner.js";
 import { planDrillDown, type AnchoredDrillCallbacks } from "./drill-down-plan.js";
+import { bundleAnchorOwners } from "./system-anchor-paths.js";
 import { cardLinkKey } from "./node-card.js";
 import {
   buildGroupLabelIndex,
@@ -134,7 +135,7 @@ export function buildDrillDownSvg(
   const facetOverlay = resolveFacetOverlay(krsFile, selectedFacets);
   const legendOptions = buildLegendRenderOptions(krsFile, sheets);
 
-  const anchorOwners = systemAnchorOwners(krsFile.nodePathIndex, diagnostics);
+  const anchorOwners = bundleAnchorOwners(krsFile, extract, diagnostics);
   const levels = collectDrillDownLevels(
     {
       getSlice: extract,
@@ -606,11 +607,11 @@ export function buildAllViewsSvg(
   const facetOverlay = resolveFacetOverlay(krsFile, selectedFacets);
   const teamLabels = buildTeamLabelIndex(krsFile);
   let systemLevels: BundledLevel[] = [];
-  // Shared by the system levels and the entity levels: both anchor on a node
-  // id and resolve the same way in the SPA (#2933).
-  const anchorOwners = systemAnchorOwners(krsFile.nodePathIndex, diagnostics);
   // One extractor per build: the model is fixed for the whole walk (#2759).
   const extract = createViewExtractor(effectiveSystems, [], [], physicalTargetsOf(krsFile));
+  // Shared by the system levels and the entity levels: both anchor on a node
+  // id and resolve the same way in the SPA (#2933).
+  const anchorOwners = bundleAnchorOwners(krsFile, extract, diagnostics);
   const systemRootSlice = extract([]);
   if (systemRootSlice.childNodes.length > 0) {
     const pages = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);

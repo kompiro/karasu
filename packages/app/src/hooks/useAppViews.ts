@@ -292,6 +292,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     orgDiagnostics,
     orgWarnings,
     nodePathIndex,
+    systemAnchorPaths,
     anchorIds,
     organizations,
     compiledEntryPath,
@@ -336,13 +337,17 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   }, [organizations]);
 
   // A hash names a node by its anchor form (#4138), which these also answer to.
-  const historyIndexes = useMemo(
-    () => ({
-      system: anchorPathIndex(nodePathIndex, anchorIds.system),
+  // `nodePathIndex` leaves out usecases, so a usecase level restores through
+  // the path the static bundle opens its anchor at (#4189); an id the index
+  // covers keeps its winner.
+  const historyIndexes = useMemo(() => {
+    const systemPaths = new Map(systemAnchorPaths);
+    for (const [id, path] of nodePathIndex) systemPaths.set(id, path);
+    return {
+      system: anchorPathIndex(systemPaths, anchorIds.system),
       org: anchorPathIndex(orgPathIndex, anchorIds.org),
-    }),
-    [nodePathIndex, orgPathIndex, anchorIds],
-  );
+    };
+  }, [nodePathIndex, systemAnchorPaths, orgPathIndex, anchorIds]);
 
   const { navigateActiveView, navigateViewPath } = useHistoryNavigation({
     activeView,
