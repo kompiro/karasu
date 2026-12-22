@@ -287,6 +287,22 @@ describe("Japanese text around an assignment (#3879)", () => {
     });
   });
 
+  it.each([
+    ["a digit", "password=", ["hunterhunter", "2です"]],
+    ["a fullwidth digit", "password=", ["hunterhunter", "９です"]],
+    ["a digit after the Japanese", "token=", ["hunterhunter", "本番7"]],
+    ["a symbol", "password=", ["correct-horse", "-batteryです"]],
+    ["an accented letter", "password=", ["Sécurité", "secretです"]],
+    ["letters only, with no Japanese", "password=", ["correcthorse", "battery"]],
+  ])("catches a value holding %s, which the prose test must not pass", (_name, key, parts) => {
+    // Pinned before the prose test was added.
+    const secret = parts.join("");
+    expect(redact(`${key}${secret} を使う`)).toEqual({
+      text: `${key}${bare} を使う`,
+      findings: [{ ruleId: "assigned-secret-bare", where: "input", length: secret.length }],
+    });
+  });
+
   it("leaves a placeholder before an ideographic space untouched", () => {
     // U+3000 is in the CJK ranges, but it is a space and ends the value.
     const source = `password=changeme${String.fromCharCode(0x3000)}status`;
