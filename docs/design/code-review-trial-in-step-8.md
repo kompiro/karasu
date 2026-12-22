@@ -92,7 +92,9 @@ fork の子は同じ背景を受け取るので、層が 1 つ増えるだけに
 **案 A: `/engineering:code-review` の 1 回目と同じ HEAD に、指摘を直す前に 1 回だけ。**
 
 - メリット: 2 つのレビュアーが同じコードを見るので、重なりを数えられる。費用は PR あたり 1 回で決まる
-- デメリット: 直した箇所を `/code-review` では見直さない（手順 8 の 2 回目以降の `/engineering:code-review` が見る）
+- デメリット: 直した箇所を `/code-review` では見直さない（手順 8 の 2 回目以降の `/engineering:code-review` が見る）。
+  手順 9 の CodeRabbit CLI と CodeRabbit の PR のレビューは、`/code-review` の指摘を直したあとのコードを見るので、それらが
+  `/code-review` の指摘を見つけられたかは測れない（`/engineering:code-review` の指摘についても今と同じである）
 
 **案 B: 手順 8 の回ごとに当てる。** 却下。`/code-review high` は差分の大きさに応じて 2〜8 個の subagent を走らせるので、費用が
 回数の分だけ増える。直した箇所の確認は今の手順 8 が持っている。
@@ -103,7 +105,9 @@ fork の子は同じ背景を受け取るので、層が 1 つ増えるだけに
 ### 論点 3: 重大度をどう記録するか
 
 **案 i: 記録の 4 つの名前へ写す。** `important` と `pre_existing` を `Major`、`nit` を `Minor`。`pre_existing` は差分の前から
-ある本物の問題なので重さは `important` と同じに置き、扱いは decisions.md の「別の問題」の表で決める。
+ある本物の問題なので重さは `important` と同じに置き、扱いは decisions.md の「別の問題」の表で決める。`review.md`
+「指摘の重大度と対応」の「重大度はレビュアーが付けたものを使い、付け替えない」は重さを変えないという規則で、名前を写すだけの
+この案はそれに当たらない。試行の節にもそう書く。
 
 **案 ii: `/code-review` の名前のまま書く。** 却下。`severityOf` は 4 つの名前のほかを `Major` に数えるので、`nit` も `Major`
 になり、記録の件数の内訳が `/engineering:code-review` と比べられなくなる。
@@ -130,12 +134,18 @@ fork の子は同じ背景を受け取るので、層が 1 つ増えるだけに
 | 数えるもの | 数え方 |
 | --- | --- |
 | 出した指摘 | レビュアーごとの行の数（`engineering`・`code-review`・`cli`・`coderabbit`） |
-| 本物 | 対応が `fixed in <sha>`、`→ #<Issue>`、P1a〜P1e の `declined:` の行 |
+| 本物 | 対応が `fixed in <sha>`、`→ #<Issue>`、P1a〜P1c の `declined:` の行 |
 | 誤り | 対応が P1f の `declined:` の行 |
-| 未確認 | `nit` で確かめずに却下した行など、本物か誤りかを決めていない行。多ければ、それ自体を報告に書く |
-| 重なり | 同じ問題（同じ場所の同じ原因）を指す、レビュアーの違う行の組。報告を書くときに行を読んで決める |
-| `/code-review` だけの本物 | `/code-review` の本物の行のうち、ほかの手元のレビュアーにも、PR のレビュー（CodeRabbit のラウンド、`/pr-verify` の差し戻し）にも重ならないもの |
-| 先に見つけた本物 | `/code-review` の本物の行のうち、後で CodeRabbit の PR のレビューか `/pr-verify` も出したもの。`/code-review` が無くても見つかったが、PR を作る前に直せた |
+| 重なり | `engineering` の 1 回目と `code-review` の行のうち、同じ問題（同じ場所の同じ原因）を指す組。報告を書くときに行を読んで決める |
+| `/code-review` だけの本物 | `/code-review` の本物の行のうち、`engineering` の 1 回目の行に重ならないもの |
+| `/engineering:code-review` だけの本物 | `engineering` の 1 回目の本物の行のうち、`code-review` の行に重ならないもの |
+
+比べるのは、同じ HEAD を見た `/engineering:code-review` の 1 回目と `/code-review` だけである。手順 8 の 2 回目以降、CodeRabbit
+CLI、CodeRabbit の PR のレビュー、`/pr-verify` は、1 回目の指摘を直したあとのコードを見るので、比べる相手に入れない（論点 2）。
+それらの指摘は、試行の PR の様子として報告に件数だけ添える。
+
+本物か誤りかは、ほかのレビュアーの指摘と同じく、どの行も確かめて決める（`docs/process/decisions.md`。確かめずに却下する対応は
+無い）。`nit` を確かめるのが手間でも、試行の PR ではそうする。
 
 費用（`/code-review` の fork のトークンと時間）は、報告を書くときに、手元に残っているセッションの記録から読める分だけ添える。
 採否の基準には入れない（下の「未解決の問い」）。
@@ -146,7 +156,7 @@ fork の子は同じ背景を受け取るので、層が 1 つ増えるだけに
 
 - **残す**（手順 8 のレビュアーに足す）: 10 本のうち 3 本以上に、`/code-review` だけの本物がある
 - **やめる**: `/code-review` だけの本物がある PR が 1 本以下
-- **2 本のとき**: 先に見つけた本物の数と費用を見て kompiro が決める
+- **2 本のとき**: その本物の中身（データ・図・診断に届く問題か、テストの穴か）と費用を見て kompiro が決める
 - **置き換え**（`/engineering:code-review` を外す）は、`/engineering:code-review` だけの本物がある PR が 10 本のうち 1 本以下の
   ときにだけ問いとして報告に書く。#4170 では文書の指摘がすべて `/engineering:code-review` だけだったので、この形になる見込みは
   低い
@@ -168,6 +178,15 @@ fork の子は同じ背景を受け取るので、層が 1 つ増えるだけに
 
 ````diff file=docs/process/review.md
 @@
+ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書く。kompiro に聞いた指摘には付けず、`declined: asked in For Reviewers` などと書く（[decisions.md](decisions.md)「決めたことを残す」）。ID の付いた行があれば、`render` は `## Decided by Claude` 節も作って記録の
+ 直前に置く。レビュアーは `engineering`（/engineering:code-review）、`cli`
+ （CodeRabbit CLI）、`coderabbit`（PR での CodeRabbit のレビュー）、`design`（Design Doc との照合）、`impl`（作業中に Claude が
+-自分で見つけた問題）と書く。対応の
++自分で見つけた問題）と書き、試行中は `code-review`（下の「試行中: 組み込みの `/code-review` を手順 8 に足す」）も使う。対応の
+ `no deviation` は `design` の行にだけ使える。Design での CodeRabbit の 1 回の指摘も同じ表に
+ 足し、check は Design の `coderabbit` の行だけを判定から外す（レビューが届く前と後で結果が変わらないように）。
+ 
+@@
  - 記録を作れない事情（人間が手で作った PR など）は `Waived: <理由>` と書く
  - 記録は自己申告で、check が見るのは形式と、記録が HEAD を覆っているかだけである
  
@@ -185,7 +204,8 @@ fork の子は同じ背景を受け取るので、層が 1 つ増えるだけに
 +- **fork で動いたか**：Skill の結果が `forked execution` でなければ、呼んだセッションの中で実装の文脈ごと動いている。
 +  その PR は試行に数えず、`Reviewers:` に `/code-review high (inline, not counted)` と書く
 +- **指摘の扱い**：ほかのレビュアーの指摘と同じに確かめて扱う（上の「指摘の重大度と対応」）
-+- **記録**：レビュアーは `code-review`。重大度は `important` と `pre_existing` を `Major`、`nit` を `Minor` と書く。指摘が
++- **記録**：レビュアーは `code-review`。重大度は、`/code-review` が付けた名前を記録の 4 つの名前に写して書く。`important` と
++  `pre_existing` は `Major`、`nit` は `Minor` で、名前を写すだけで重さは付け替えない（上の「指摘の重大度と対応」）。指摘が
 +  0 件の PR も試行に数えるので、`render` に次の `--reviewers` を渡す（CLI を飛ばしたときは、最後を
 +  `coderabbit CLI skipped: <理由>` にする）
 +
@@ -200,8 +220,9 @@ fork の子は同じ背景を受け取るので、層が 1 つ増えるだけに
 
 ### 実装の指針
 
-1. 試行を始める PR: `docs/process/review.md` に上の「仕様の変更」のブロックの節を足す（`Refs #4194`）。差分がブロックと
-   ちょうど一致すれば、Review tier はそのファイルを Medium に数える
+1. 試行を始める PR: `docs/process/review.md` に上の「仕様の変更」のブロックのとおりに足す（`Refs #4194`）。Review tier は
+   Design Doc を、PR が閉じる Issue（`Closes #N`）からしか探さないので、`Refs #4194` のこの PR は裏付けを得ず High のままで、
+   kompiro は `review.md` の差分を読む（ADR-3818「影響」、#3819）。ブロックは、その差分が合意した文面どおりかを見比べるのに使う
 2. 試行: 条件に当たる PR で、節のとおりに当てて記録する。試行の PR が 10 本に達したら止めずに続け、報告を書く
 3. 報告の PR: 「測ること」の表を試行の PR ごとに埋め、本 Design Doc に結果の節として足す（`Refs #4194`。ADR-3818）
 4. 決定の PR: kompiro の決定を ADR にする。手順 8 を変えるなら ADR-3052 を supersede か改める。`review.md` の試行の節は、
