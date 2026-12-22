@@ -328,10 +328,15 @@ ${edge}}
     await waitFor(() => expect(result.current.teamDependencySvg).toContain("T1"));
     const before = result.current.teamDependencySvg;
 
+    const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 1000)));
+    // A compile while the graph is closed publishes once (the report leaves the
+    // fingerprint); the edit's compile after it matches, so it does not publish.
     rerender({ open: false });
+    act(() => result.current.recompile());
+    await settle();
     await fs.writeFile(ENTRY_PATH, OWNED("  A -> B\n"));
     act(() => result.current.recompile());
-    await waitFor(() => expect(result.current.compiledEntryPath).toBe(ENTRY_PATH));
+    await settle();
     rerender({ open: true });
 
     await waitFor(() => expect(result.current.teamDependencySvg).not.toBe(before), {

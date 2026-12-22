@@ -332,10 +332,14 @@ describe("useAppViews — a hash with a replaced symbol", () => {
   });
 
   const SOURCE = `system Shop {
+  database DB { table T {} }
   service Web {
     domain "受注・発注" { usecase U {} }
     domain "出荷/返品" { usecase U2 {} }
-    domain D { usecase "出荷_返品" {} }
+    domain D {
+      usecase "出荷_返品" {}
+      usecase "注文・確定" { resource DB.T }
+    }
     domain a_b { usecase U3 {} }
   }
 }
@@ -352,6 +356,13 @@ organization Org {
     // The team `a/b` has another anchor (`#krs-org-a_b`): neither blocks the other.
     ["#krs-system-a_b", ["Shop", "Web", "a_b"]],
     ["#krs-org-a_b", ["a/b"]],
+    // A usecase level is in no index; it restores through the path the static
+    // bundle opens it at (#4189), in the anchor form and percent-encoded.
+    ["#krs-system-注文_確定", ["Shop", "Web", "D", "注文・確定"]],
+    [
+      `#krs-system-${encodeURIComponent("注文")}_${encodeURIComponent("確定")}`,
+      ["Shop", "Web", "D", "注文・確定"],
+    ],
   ])("restores %s to %j", async (hash, path) => {
     history.replaceState(null, "", hash);
     const fs = new InMemoryFileSystemProvider();
