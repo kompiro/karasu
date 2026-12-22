@@ -1,4 +1,6 @@
+import { runInNewContext } from "node:vm";
 import { describe, it, expect } from "vitest";
+import { resolveDeepLinkHash } from "../utils/deep-link-anchor.js";
 import { encodeShare } from "../utils/inline-share.js";
 import { buildSharePage } from "./share-page.js";
 
@@ -38,9 +40,32 @@ describe("buildSharePage", () => {
     // location.hash into a ?krs= query (#1958); the payload always stays in the
     // #s= fragment. The <noscript> fallback link is the plain #s= (whole-model).
     expect(res.body).toContain(`var s = ${JSON.stringify(s)};`);
-    expect(res.body).toContain("/^#(krs-[\\w:-]+)$/.exec(location.hash");
+    expect(res.body).toContain("/^#(krs-[\\w:%-]+)$/.exec(location.hash");
     expect(res.body).toContain('location.replace(location.origin + "/" + q + "#s=" + s)');
     expect(res.body).toContain(`href="${ORIGIN}/#s=${s}"`);
+  });
+
+  // The browser hands the script a percent-encoded fragment (#4138).
+  it.each([
+    ["krs-system-Payment", "#krs-system-Payment"],
+    ["krs-system-編集", encodeURI("#krs-system-編集")],
+    ["krs-system-root:受付", encodeURI("#krs-system-root:受付")],
+  ])("bounces #%s to the SPA with its anchor", (anchor, hash) => {
+    const s = encodeShare({ krs: KRS });
+    const script = /<script>([\s\S]*?)<\/script>/.exec(page(s).body)![1];
+    let target = "";
+    runInNewContext(script, {
+      location: {
+        hash: new URL(`${ORIGIN}/s#${anchor}`).hash,
+        origin: ORIGIN,
+        replace: (url: string) => {
+          target = url;
+        },
+      },
+    });
+    const bounced = new URL(target);
+    expect(bounced.hash).toBe(`#s=${s}`);
+    expect(resolveDeepLinkHash(undefined, bounced.search)).toBe(hash);
   });
 
   it("uses the first system's label and description for og:title / og:description", () => {

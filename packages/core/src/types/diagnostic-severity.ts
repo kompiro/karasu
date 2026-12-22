@@ -107,6 +107,7 @@ export const DIAGNOSTIC_SEVERITY = {
   "import-target-ambiguous": "warning",
   "style-file-not-found": "warning",
   "boundary-membership-not-drawn": "info",
+  "drill-anchor-shared": "warning",
   "app-project-compile-error": "error",
   "app-org-parse-error": "error",
   // Tests build this one with whatever severity they need. No production code

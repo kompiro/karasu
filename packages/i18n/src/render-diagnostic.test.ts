@@ -197,6 +197,11 @@ const SAMPLES: SamplesByCode = {
     code: "boundary-membership-not-drawn",
     params: { nodeId: "OrderService", boundaryId: "PciScope" },
   },
+  "drill-anchor-shared": {
+    severity: "warning",
+    code: "drill-anchor-shared",
+    params: { nodeId: "受注・発注", anchor: "krs-system-受注_発注", ownerId: "受注/発注" },
+  },
   "boundary-not-in-context": {
     severity: "error",
     code: "boundary-not-in-context",
@@ -538,6 +543,7 @@ const IDENTIFIERS: Record<DiagnosticCode, string[]> = {
   "duplicate-owner-assignment": ["OrderService", "Checkout"],
   "duplicate-boundary-assignment": ["OrderService", "OrderIntake"],
   "boundary-membership-not-drawn": ["OrderService", "PciScope"],
+  "drill-anchor-shared": ["受注・発注", "#krs-system-受注_発注", "受注/発注"],
   "boundary-not-in-context": ["entity"],
   "duplicate-boundary-id": ["OrderIntake"],
   "duplicate-facet-id": ["pii"],
@@ -734,6 +740,23 @@ describe("import-target-not-placed without an entry to write", () => {
       bindTranslate(l),
     );
     expect(out).toContain('system "my shop"');
+    expect(out).not.toMatch(/undefined|\{/);
+  });
+});
+
+// A node whose id is `root` shares the anchor of the view's top level (#4138).
+describe("drill-anchor-shared with the top level", () => {
+  it.each(["en", "ja"] as const)("names the top level in %s", (l) => {
+    const out = renderDiagnostic(
+      {
+        severity: "warning",
+        code: "drill-anchor-shared",
+        params: { nodeId: "root", anchor: "krs-system-root" },
+      },
+      bindTranslate(l),
+    );
+    expect(out).toContain("#krs-system-root");
+    expect(out).toMatch(/top level|最上位/);
     expect(out).not.toMatch(/undefined|\{/);
   });
 });
