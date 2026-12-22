@@ -375,6 +375,11 @@ describe("cssImportedPackages (#4014)", () => {
     expect(await read("src/index.css")).toEqual([manifest("prism")]);
   });
 
+  it("throws on a Sass import, which it cannot follow", async () => {
+    put("src/index.scss", '@use "tw/theme";');
+    await expect(read("src/index.scss")).rejects.toThrow(/@use is a Sass import/);
+  });
+
   it("counts the package of a @plugin or @config module without reading it", async () => {
     pkg("kit", {}, { "plugin.js": 'module.exports = "@import \\"ghost\\";";' });
     pkg("cfg", {}, { "tailwind.config.js": "module.exports = {};" });

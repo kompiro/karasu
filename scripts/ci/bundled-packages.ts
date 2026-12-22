@@ -296,6 +296,8 @@ export async function cssReadersFrom(
  */
 const IMPORTING_AT_RULES = new Set(["import", "reference", "plugin", "config"]);
 const MODULE_AT_RULES = new Set(["plugin", "config"]);
+/** Sass's own imports, whose resolution (partials, load paths) no reader here follows. */
+const SASS_AT_RULES = new Set(["use", "forward"]);
 
 /**
  * The URL an at-rule names: the string or `url()` its parameters open with
@@ -359,7 +361,8 @@ function isRemote(spec: string): boolean {
  * package, and an imported stylesheet is read in turn, so a package's
  * stylesheet that imports another package is counted too. A `@plugin` or
  * `@config` module is not read, so the packages it loads are not counted.
- * Remote URLs are skipped. Throws when a URL resolves to nothing.
+ * Remote URLs are skipped. Throws when a URL resolves to nothing, and on
+ * Sass's `@use` / `@forward`, which it cannot follow.
  */
 export async function cssImportedPackages(
   cssPath: string,
@@ -373,6 +376,9 @@ export async function cssImportedPackages(
   const rules: { name: string; params: string }[] = [];
   readers.parser.parse(readFileSync(cssPath, "utf8"), { from: cssPath }).walkAtRules((rule) => {
     const name = rule.name.toLowerCase();
+    if (SASS_AT_RULES.has(name)) {
+      throw new Error(`${cssPath}: @${name} is a Sass import, which this check does not follow.`);
+    }
     if (IMPORTING_AT_RULES.has(name)) {
       rules.push({ name, params: rule.params });
     }
