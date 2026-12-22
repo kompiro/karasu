@@ -91,7 +91,8 @@ and the document they index into.
   `system-property-conflict` does carry a `loc`: the declaration whose value
   lost. So do `duplicate-node-in-system`, `duplicate-node-id-parent`,
   `duplicate-node-in-deploy` and `duplicate-team-in-organization` when an import
-  brings the second declaration: the one that is left out.
+  brings the second declaration: the one the entry's model leaves out. Two
+  declarations that collide are reported once, however many files import both.
 
 Each surface prints a location as follows.
 

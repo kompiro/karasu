@@ -1,4 +1,5 @@
 import type { DeployBlock, Diagnostic, KrsFile, OrganizationBlock } from "../types/ast.js";
+import { CollisionReports } from "./collision-reports.js";
 import type { PropertyReconciler } from "./property-reconcile.js";
 
 type DeployUnit = DeployBlock["nodes"][number];
@@ -22,13 +23,19 @@ type DeployUnit = DeployBlock["nodes"][number];
 export class DeployOrgMerge {
   private ownerOf = new WeakMap<object, KrsFile>();
   private copyOf = new WeakMap<object, object>();
-  /** The units and teams already reported as colliding in each block. */
-  private collisions = new WeakMap<object, WeakSet<object>>();
+  private readonly collisions: CollisionReports;
 
   constructor(
     private readonly reconciler: PropertyReconciler,
-    private readonly report: (diagnostic: Diagnostic) => void,
-  ) {}
+    report: (diagnostic: Diagnostic) => void,
+  ) {
+    this.collisions = new CollisionReports(report);
+  }
+
+  /** Reports the units and teams that collided, once `entry`, the file asked for, is merged. */
+  reportCollisions(entry: KrsFile): void {
+    this.collisions.flush(entry);
+  }
 
   /** A whole-file import of `source`. */
   landDeploy(owner: KrsFile, source: DeployBlock): void {
@@ -71,16 +78,17 @@ export class DeployOrgMerge {
     this.reconciler.reconcileDescription(target, source);
     for (const team of source.teams) {
       if (target.teams.includes(team)) continue;
-      if (target.teams.some((t) => t.id === team.id)) {
-        if (!this.isNewCollision(target, team)) continue;
-        // The one left out is the one to change, and may be in another file
-        // (as `duplicate-node-in-system`, ADR-4048).
-        this.report({
-          severity: "error",
-          code: "duplicate-team-in-organization",
-          params: { teamId: team.id, orgId: target.id },
-          loc: team.loc,
-        });
+      const kept = target.teams.find((t) => t.id === team.id);
+      if (kept) {
+        this.collisions.add(
+          {
+            severity: "error",
+            code: "duplicate-team-in-organization",
+            params: { teamId: team.id, orgId: target.id },
+          },
+          kept,
+          team,
+        );
       } else {
         target.teams.push(team);
       }
@@ -96,19 +104,6 @@ export class DeployOrgMerge {
     this.copyOf.set(own, block);
     list[list.indexOf(block)] = own;
     return own;
-  }
-
-  /**
-   * Whether `declaration` colliding in `block` is news, so a unit or team that
-   * reaches one file's merge through two imports is reported once, as
-   * `BlockOwnership.isNewCollision` does for a system's nodes. `block` is the
-   * merging file's own block: another file's merge reports its own collision.
-   */
-  private isNewCollision(block: object, declaration: object): boolean {
-    const known = this.collisions.get(block) ?? new WeakSet<object>();
-    if (known.has(declaration)) return false;
-    this.collisions.set(block, known.add(declaration));
-    return true;
   }
 
   /** Whether `block` is `other` or a copy of it (of a copy…). */
@@ -135,8 +130,8 @@ export class DeployOrgMerge {
    * `import { app, app }` does, and which would otherwise be reported as a
    * conflict with itself.
    *
-   * The report points at the unit left out, which may be in another file, as
-   * the parser's points at the repeat (#4183).
+   * Where the report points, and that other files' merges do not repeat it, is
+   * {@link CollisionReports}' to decide (#4183).
    */
   private mergeDeployUnits(target: DeployBlock, units: readonly DeployUnit[]): void {
     const seenInSource = new Set<string>();
@@ -144,14 +139,17 @@ export class DeployOrgMerge {
       if (seenInSource.has(unit.id)) continue;
       seenInSource.add(unit.id);
       if (target.nodes.includes(unit)) continue;
-      if (target.nodes.some((n) => n.id === unit.id)) {
-        if (!this.isNewCollision(target, unit)) continue;
-        this.report({
-          severity: "error",
-          code: "duplicate-node-in-deploy",
-          params: { nodeId: unit.id, deployId: target.id },
-          loc: unit.loc,
-        });
+      const held = target.nodes.find((n) => n.id === unit.id);
+      if (held) {
+        this.collisions.add(
+          {
+            severity: "error",
+            code: "duplicate-node-in-deploy",
+            params: { nodeId: unit.id, deployId: target.id },
+          },
+          held,
+          unit,
+        );
       } else {
         target.nodes.push(unit);
       }

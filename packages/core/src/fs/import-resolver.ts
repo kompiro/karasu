@@ -108,6 +108,8 @@ export class ImportResolver {
     // Pass 2: エントリから再帰的にマージ
     const krsFile = this.resolveKrsFromMap(fileMap, entryPath);
     this.arrival.gatherFacets(krsFile);
+    this.arrival.reportCollisions(krsFile);
+    this.deployOrg.reportCollisions(krsFile);
 
     // The bare-id navigation index is rebuilt from the merged tree rather than
     // unioned per file (#2596). The union could only ever answer within one
@@ -379,10 +381,8 @@ export class ImportResolver {
     // rebuilds it from the merged declarations, exactly like boundary
     // membership below — a per-file union cannot resolve a path against nodes
     // another file contributes. What travels is `organizations` above.
-    // Boundary membership is not merged here: `resolve()` rebuilds it from the
-    // merged declarations, so the index and its diagnostic have one derivation
-    // and cannot disagree (#2221). What has to travel is the declarations
-    // themselves, which `boundaries` above and the wildcard merge below carry.
+    // Boundary membership is rebuilt in `resolve()` too, for the same reason
+    // (#2221); `boundaries` above and the wildcard merge below carry it.
     // `facetIndex` is deliberately NOT merged entry-by-entry here. It is a pure
     // derivation of the `facets` properties on the merged tree, so `resolve()`
     // rebuilds it once at the end instead — one derivation rather than one per

@@ -1,6 +1,7 @@
 import type { Diagnostic, InfraKind, KrsFile, KrsNode, SystemNode } from "../types/ast.js";
 import { createEmptyKrsFile, INFRA_KIND_SET } from "../types/ast.js";
 import { BlockOwnership } from "./block-ownership.js";
+import { CollisionReports } from "./collision-reports.js";
 import { INFRA_UNION_FIELDS, type InfraUnionField, unionFacets } from "./infra-merge.js";
 import { comesWithChild, isSameEdge, topLevelHomes, touchesChild } from "./merge-identity.js";
 import type { PropertyReconciler } from "./property-reconcile.js";
@@ -38,6 +39,8 @@ export class NodeArrival {
   /** {@link servicesNamed}, by the file that is done and the id. */
   private named = new WeakMap<KrsFile, Map<string, KrsNode[]>>();
 
+  private readonly collisions: CollisionReports;
+
   /** `inherit` carries what the resolver records per node over to a copy of it. */
   constructor(
     private readonly reconciler: PropertyReconciler,
@@ -45,6 +48,7 @@ export class NodeArrival {
     inherit: (copy: KrsNode, source: KrsNode) => void,
   ) {
     this.blocks = new BlockOwnership(inherit);
+    this.collisions = new CollisionReports(report);
   }
 
   /** {@link BlockOwnership.recordDeclarations}, of every file that was loaded. */
@@ -120,7 +124,7 @@ export class NodeArrival {
     for (const ancestor of chain.slice(1, -1)) {
       const there = this.heldAt(parent, ancestor);
       if (there && there.kind !== ancestor.kind) {
-        this.reportCollision(parent, ancestor);
+        this.reportCollision(parent, there, ancestor);
         return;
       }
       parent = this.enter(owner, parent.children, there, ancestor);
@@ -293,8 +297,9 @@ export class NodeArrival {
     let reported = false;
     for (const home of homes) {
       const system = this.blocks.writable(owner, owner.systems, home);
-      if (this.putNamedChild(owner, system, definition) || reported) continue;
-      this.reportCollision(system, definition);
+      const held = this.putNamedChild(owner, system, definition);
+      if (!held || reported) continue;
+      this.reportCollision(system, held, definition);
       reported = true;
     }
     return homes.length > 0;
@@ -371,22 +376,23 @@ export class NodeArrival {
       const position = positionOf(child);
       if (position === undefined) target.children.push(child);
       else if (!this.fold(owner, target.children, target.children[position], child, position)) {
-        this.reportCollision(target, child);
+        this.reportCollision(target, target.children[position], child);
       }
     }
   }
 
   /** Puts a node an import names under `parent`, which is writable. */
   private landNamedChild(owner: KrsFile, parent: KrsNode, node: KrsNode): void {
-    if (!this.putNamedChild(owner, parent, node)) this.reportCollision(parent, node);
+    const held = this.putNamedChild(owner, parent, node);
+    if (held) this.reportCollision(parent, held, node);
   }
 
-  /** The same. `false`, with no report, when it collides. */
-  private putNamedChild(owner: KrsFile, parent: KrsNode, node: KrsNode): boolean {
+  /** The same, with no report. Returns the node it collides with, if any. */
+  private putNamedChild(owner: KrsFile, parent: KrsNode, node: KrsNode): KrsNode | undefined {
     const held = this.heldAt(parent, node);
-    if (held) return this.fold(owner, parent.children, held, node);
+    if (held) return this.fold(owner, parent.children, held, node) ? undefined : held;
     parent.children.push(node);
-    return true;
+    return undefined;
   }
 
   private heldAt(parent: KrsNode, node: KrsNode): KrsNode | undefined {
@@ -529,25 +535,25 @@ export class NodeArrival {
 
   // ─── Diagnostics ──────────────────────────────────────────────────────────
 
-  private reportCollision(parent: KrsNode, node: KrsNode): void {
+  private reportCollision(parent: KrsNode, held: KrsNode, node: KrsNode): void {
     if (!this.blocks.isNewCollision(parent, node)) return;
-    // The one left out is the one to change, and may be in another file.
-    const { loc } = node;
-    this.report(
+    const { id: nodeId } = node;
+    this.collisions.add(
       parent.kind === "system"
         ? {
             severity: "error",
             code: "duplicate-node-in-system",
-            params: { nodeId: node.id, systemId: parent.id },
-            loc,
+            params: { nodeId, systemId: parent.id },
           }
-        : {
-            severity: "error",
-            code: "duplicate-node-id-parent",
-            params: { nodeId: node.id },
-            loc,
-          },
+        : { severity: "error", code: "duplicate-node-id-parent", params: { nodeId } },
+      held,
+      node,
     );
+  }
+
+  /** Reports the nodes that collided, once `entry`, the file asked for, is merged. */
+  reportCollisions(entry: KrsFile): void {
+    this.collisions.flush(entry);
   }
 
   /**

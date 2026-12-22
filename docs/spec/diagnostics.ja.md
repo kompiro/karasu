@@ -80,7 +80,8 @@ karasu は未解決参照に対し **warn-don't-error**（spec §S6）に従う�
   どちらも持たない。`system-property-conflict` は `loc` を持ち、値が負けた側の宣言を指す。
   import が 2 つ目の宣言を持ち込んだときの `duplicate-node-in-system`・
   `duplicate-node-id-parent`・`duplicate-node-in-deploy`・`duplicate-team-in-organization`
-  も `loc` を持ち、残らなかった側の宣言を指す。
+  も `loc` を持ち、エントリのモデルに残らなかった側の宣言を指す。衝突した 2 つの宣言は、
+  両方を import するファイルがいくつあっても 1 回だけ報告する。
 
 各表示面は位置を次のように印字する。
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { KrsNode } from "../types/ast";
+import type { KrsFile, KrsNode } from "../types/ast";
 import { ImportResolver } from "./import-resolver";
 import { InMemoryFileSystemProvider } from "./in-memory-provider";
 
@@ -560,9 +560,8 @@ describe("a deploy unit or team declared in two files names the one not kept (#4
 
   // The collision is made in mid.krs's merge; the files that import mid.krs
   // carry that one report up instead of making another. Here only mid.krs's
-  // merge meets both declarations. A file whose own merge meets the left-out
-  // one again (it also imports other.krs directly) reports its own collision,
-  // as `duplicate-node-in-system` does.
+  // merge meets both declarations; the describe below has the shapes where
+  // several files' merges do.
   it.each([
     ["a two-level chain", { "index.krs": `import "./mid.krs"\n` }],
     [
@@ -594,5 +593,114 @@ describe("a deploy unit or team declared in two files names the one not kept (#4
     });
     expect(result.kept).toEqual({ unit: ["/p/shared.krs"], team: ["/p/shared.krs"] });
     expect(result.reports).toEqual(both("/p/other.krs"));
+  });
+});
+
+// Each file merges its own imports, so several of them can meet one collision,
+// and keep different sides of it. The project has one error for it, at the
+// declaration the entry's model left out (#4183).
+describe("a collision several files' merges meet is one error (#4183)", () => {
+  // The colliding declaration is on line 2, or 3 where it is below a service.
+  const CASES = {
+    "duplicate-node-in-deploy": {
+      source: (name: string) => `deploy D {\n  oci X { runtime "${name}" }\n}\n`,
+      line: 2,
+      kept: (f: KrsFile) => f.deploys.flatMap((d) => d.nodes),
+    },
+    "duplicate-team-in-organization": {
+      source: (name: string) => `organization O {\n  team X { label "${name}" }\n}\n`,
+      line: 2,
+      kept: (f: KrsFile) => f.organizations.flatMap((o) => o.teams),
+    },
+    "duplicate-node-in-system": {
+      source: (name: string) => `system S {\n  service X {\n    domain ${name} {}\n  }\n}\n`,
+      line: 2,
+      kept: (f: KrsFile) => f.systems.flatMap((s) => s.children),
+    },
+    // Below a service: named by path, so the two `A` are places and only X collides.
+    "duplicate-node-id-parent": {
+      source: (name: string) =>
+        `system S {\n  service A {\n    domain X {\n      usecase ${name} {}\n    }\n  }\n}\n`,
+      line: 3,
+      kept: (f: KrsFile) => f.systems.flatMap((s) => s.children.flatMap((c) => c.children)),
+      named: "{ S.A.X } from ",
+    },
+  };
+
+  const imports = (...names: string[]) => names.map((n) => `import "./${n}.krs"\n`).join("");
+
+  async function collide(code: keyof typeof CASES, files: Record<string, string>) {
+    const { source, kept, ...rest } = CASES[code];
+    const named = "named" in rest ? rest.named : "";
+    const fs = new InMemoryFileSystemProvider();
+    for (const name of ["shared", "other", "third"]) {
+      await fs.writeFile(`/p/${name}.krs`, source(name));
+    }
+    for (const [name, text] of Object.entries(files)) {
+      const declaring = /import (?="\.\/(?:shared|other|third)\.krs")/g;
+      await fs.writeFile(`/p/${name}.krs`, text.replace(declaring, `import ${named}`));
+    }
+    const { krsFile, diagnostics } = await new ImportResolver(fs).resolve("/p/index.krs");
+    return {
+      kept: kept(krsFile).map((n) => n.loc.file),
+      reports: diagnostics
+        .filter((d) => d.code === code)
+        .map((d) => [d.loc?.file, d.loc?.start.line]),
+    };
+  }
+
+  const CODES = Object.keys(CASES) as (keyof typeof CASES)[];
+  const SHAPES: [string, Record<string, string>][] = [
+    [
+      "a.krs in the other order",
+      { index: imports("shared", "other", "a"), a: imports("other", "shared") },
+    ],
+    [
+      "a.krs in the same order",
+      { index: imports("shared", "other", "a"), a: imports("shared", "other") },
+    ],
+    ["a.krs first", { index: imports("a", "shared", "other"), a: imports("other", "shared") }],
+    ["a.krs between", { index: imports("shared", "a", "other"), a: imports("other", "shared") }],
+    [
+      "only a.krs keeping the other side",
+      { index: imports("shared", "a"), a: imports("other", "shared") },
+    ],
+    [
+      "two files that keep different sides",
+      { index: imports("a", "b"), a: imports("shared", "other"), b: imports("other", "shared") },
+    ],
+  ];
+
+  it.each(CODES.flatMap((code) => SHAPES.map(([shape, files]) => [code, shape, files] as const)))(
+    "%s: %s",
+    async (code, _shape, files) => {
+      const { kept, reports } = await collide(code, files);
+      expect(kept).toHaveLength(1);
+      const leftOut = kept[0] === "/p/shared.krs" ? "/p/other.krs" : "/p/shared.krs";
+      expect(reports).toEqual([[leftOut, CASES[code].line]]);
+    },
+  );
+
+  it.each(CODES)("%s: each declaration left out has one error of its own", async (code) => {
+    const { kept, reports } = await collide(code, {
+      index: imports("shared", "other", "third", "a"),
+      a: imports("third", "other", "shared"),
+    });
+    const { line } = CASES[code];
+    expect(kept).toEqual(["/p/shared.krs"]);
+    expect(reports.sort()).toEqual([
+      ["/p/other.krs", line],
+      ["/p/third.krs", line],
+    ]);
+  });
+
+  it.each(CODES)("%s: one error too where the entry shows neither", async (code) => {
+    const { kept, reports } = await collide(code, {
+      index: `import { Z } from "./a.krs"\nimport { Z } from "./b.krs"\n`,
+      a: `${imports("shared", "other")}service Z {}\n`,
+      b: `${imports("other", "shared")}service Z {}\n`,
+    });
+    expect(kept).toEqual([]);
+    expect(reports).toEqual([["/p/other.krs", CASES[code].line]]);
   });
 });
