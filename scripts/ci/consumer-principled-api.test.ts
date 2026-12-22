@@ -36,11 +36,15 @@ import { ROOT, SCRIPT_FILE, TEST_FILE, trackedFiles } from "./source-ast.js";
 //
 // `consumer-principled-api.ts` says how each form is read. The source read is
 // every `.ts` / `.tsx` / `.js`-family file and the code of every `.astro` file
-// (frontmatter, and the `<script>` blocks after it that the browser runs: no
-// `type`, an empty one or a JavaScript one). Core is reached by its package name,
-// or by a `../` path to core's directory, its `src` or `src/index` (read as
-// core itself, which is how docs-site's scripts reach it); a path further into
-// core's source is refused outright. Refused besides a twin import:
+// (the frontmatter, and the `<script>` elements the browser runs: no `type`, an
+// empty one or a JavaScript one, as Astro's compiler finds them). Core is
+// reached by its package name, or by a `../` path to core's directory, its
+// `src` or `src/index` (read as core itself, which is how docs-site's scripts
+// reach it); a path further into core's source is refused outright. Refused
+// besides a twin import:
+// - core reached through a tsconfig `paths` alias, in any load form: oxlint
+//   reads the specifier as written, so through an alias it can see neither a
+//   twin nor an opt-out. Load core by its name instead;
 // - a namespace import of core or `export *` from it (the check cannot see
 //   which names are then used);
 // - a runtime `import()` / `require()` of core for a twin, or one whose names
@@ -88,10 +92,11 @@ afterAll(() => rmSync(work, { recursive: true, force: true }));
 
 let probeCount = 0;
 /** Check one probe file and return the lines it was refused on. */
-function refusedLines(text: string, name = "probe.ts"): number[] {
+function refusedLines(text: string, name = "probe.ts", tsconfig?: string): number[] {
   const dir = join(work, `p${probeCount++}`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, name), text);
+  if (tsconfig !== undefined) writeFileSync(join(dir, "tsconfig.json"), tsconfig);
   // Stands in for the repo's lint: it restricts one other module.
   writeFileSync(
     join(dir, "repo-oxlintrc.json"),
@@ -242,6 +247,35 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
     expect(refusedLines(lines.join("\n"))).toEqual([1, 8, 11]);
   });
 
+  it("refuses core reached through a tsconfig alias, in every load form", () => {
+    const tsconfig = JSON.stringify({
+      compilerOptions: {
+        paths: {
+          "@core": ["../core/src/index.ts"],
+          "@core/*": ["../core/src/*"],
+          "@app/*": ["./app/*"],
+        },
+      },
+    });
+    const lines = [
+      `import { compile } from "@core";`,
+      `import { compileProject } from "@core";`,
+      `export { buildAllViewsSvg } from "@core";`,
+      `import { x } from "@core/compile/compile.js";`,
+      `const { compile: c } = await import("@core");`,
+      `const r = require("@core/compile/compile.js");`,
+      `import k = require("@core");`,
+      `// oxlint-disable-next-line no-restricted-imports -- an opt-out cannot work through an alias`,
+      `import { compile as c2 } from "@core";`,
+      `import { thing } from "@app/x.js";`,
+    ];
+    // oxlint reads the specifier as written, so the tree pass refuses each
+    // alias to core (2 too: load core by its name), and 8 silences nothing.
+    expect(refusedLines(lines.join("\n"), "probe.ts", tsconfig)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9,
+    ]);
+  });
+
   it("reads the scripts of an .astro file, an empty type included", () => {
     const lines = [
       `---`,
@@ -277,6 +311,7 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
     mkdirSync(join(dir, "functions"), { recursive: true });
     mkdirSync(join(dir, "app"), { recursive: true });
     writeFileSync(join(dir, "app", "package.json"), JSON.stringify({ name: "@probe/app" }));
+    writeFileSync(join(dir, "app", "x.ts"), `export const a = 1;`);
     // The packages the probes name, installed where a load from functions/ finds them.
     for (const name of ["zod", "@probe/app"]) {
       mkdirSync(join(dir, "node_modules", name), { recursive: true });
@@ -284,7 +319,7 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
     // An alias into the consumer, read from functions/'s tsconfig.
     writeFileSync(
       join(dir, "functions", "tsconfig.json"),
-      `{ "compilerOptions": { "paths": { "@app/*": ["../app/*"] } } }`,
+      `{ "compilerOptions": { "paths": { "@app/*": ["../app/*"], "@core": ["../core/src/index.ts"] } } }`,
     );
     const roots = [relative(ROOT, join(dir, "app"))];
     const forms = {
@@ -297,6 +332,7 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
       importType: `export type T = import("../app/x.js").A;`,
       consumerByName: `import { a } from "@probe/app/x";`,
       consumerByAlias: `import { a } from "@app/x.js";`,
+      coreByAlias: `export const f = () => import("@core");`,
       coreByName: `export const f = () => import("${CORE}");`,
       coreSubpath: `import icon from "${CORE}/icons/a.svg";`,
       coreByPath: `export * from "../../core/src/index.js";`,

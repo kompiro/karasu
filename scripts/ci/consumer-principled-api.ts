@@ -10,8 +10,9 @@
 //   which opt-out comments no longer silence anything.
 // - @babel/parser reads what that rule cannot: a namespace import of core or
 //   `export *` from it (the rule cannot see which names are then used), a
-//   runtime `import()` / `require()` of core, the shape of each opt-out
-//   comment, and commander's `parse()` (#507).
+//   runtime `import()` / `require()` of core, core reached through a tsconfig
+//   `paths` alias (the rule reads only the specifier as written), the shape
+//   of each opt-out comment, and commander's `parse()` (#507).
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -21,6 +22,7 @@ import {
   type Node,
   ROOT,
   lineOf,
+  aliasTargets,
   literalString,
   moduleTarget,
   parseFile,
@@ -35,10 +37,48 @@ export const CORE = "@karasu-tools/core";
  * directory, its `src` directory or `src/index`, read the same as `CORE`.
  */
 const CORE_ENTRY_PATH = /^(?:\.\.\/)+(?:[^/]+\/)*core(?:\/src)?(?:\/index(?:\.[cm]?[jt]s)?)?\/?$/;
-const isCore = (specifier: string | undefined) =>
-  specifier !== undefined && (specifier === CORE || CORE_ENTRY_PATH.test(specifier));
 /** A path into core's source past its entry: refused outright. */
 const CORE_SOURCE_PATH = /(^|\/)core\/src\//;
+
+/** What a specifier reaches of core, and whether a tsconfig alias led there. */
+interface CoreReach {
+  /** Core's entry, a path past it into core's source, or a subpath of the package. */
+  to: "entry" | "source" | "subpath";
+  alias: boolean;
+}
+
+/**
+ * What a specifier written in `file` reaches of core, decided here once for
+ * every form that loads it (discovery, static imports and re-exports,
+ * `import()`, `require`, `import =`): core's entry (its package name, or a
+ * `../` path to core's directory, its `src` or `src/index`), a path further
+ * into core's source, or a subpath of the package. A path is read after
+ * resolving it, relative or through the tsconfig `paths` of the file, so an
+ * alias to core is core. Undefined when the specifier is not core.
+ */
+function coreReach(file: string, specifier: string | undefined): CoreReach | undefined {
+  if (specifier === undefined) return undefined;
+  if (specifier === CORE) return { to: "entry", alias: false };
+  if (specifier.startsWith(`${CORE}/`)) return { to: "subpath", alias: false };
+  const bare = specifier.replace(/\?.*$/, "");
+  const from = dirname(resolve(ROOT, file));
+  const aliased = aliasTargets(file, bare);
+  const targets = bare.startsWith(".") ? [resolve(from, bare)] : (aliased ?? []);
+  for (const target of targets) {
+    const path = relative(from, target);
+    if (CORE_ENTRY_PATH.test(path)) return { to: "entry", alias: aliased !== undefined };
+    if (CORE_SOURCE_PATH.test(path)) return { to: "source", alias: aliased !== undefined };
+  }
+  return undefined;
+}
+
+/**
+ * The refusal of core reached through a tsconfig alias. oxlint, which reads
+ * a static import's names and its opt-outs, sees only the specifier as
+ * written, so through an alias neither the twin check nor an opt-out works.
+ */
+const aliasProblem = (where: string, specifier: string) =>
+  `${where}: ${specifier} reaches core through a tsconfig \`paths\` alias. Load core as ${CORE} (or a \`../\` path to its entry): the twin check, oxlint's no-restricted-imports, reads the specifier as written, so it cannot see a twin, or honour an opt-out, through an alias.`;
 const OXLINT = join(ROOT, "node_modules/.bin/oxlint");
 
 /** Core's convenience APIs: each function export with an `…Project` twin. */
@@ -144,15 +184,11 @@ export function reachesCore(files: string[], roots: string[]): boolean {
   );
   return files.some((file) =>
     moduleSpecifiers(file).some((specifier) => {
-      if (isCore(specifier) || specifier.startsWith(`${CORE}/`)) return true;
+      if (coreReach(file, specifier) !== undefined) return true;
       const target = moduleTarget(file, specifier);
       if (target.kind === "package") return names.has(target.name);
       return target.bases.some((base) => {
-        const absolute = resolve(ROOT, base);
-        const path = relative(ROOT, absolute);
-        // Core by a path, as `isCore` reads one: to its entry, or into its source.
-        const fromFile = relative(dirname(resolve(ROOT, file)), absolute);
-        if (CORE_SOURCE_PATH.test(path) || CORE_ENTRY_PATH.test(fromFile)) return true;
+        const path = relative(ROOT, resolve(ROOT, base));
         return roots.some((root) => path === root || path.startsWith(`${root}/`));
       });
     }),
@@ -452,11 +488,13 @@ function readTree(
   const parents = new Map<Node, Node | null>();
   walk(program, (n, parent) => parents.set(n, parent));
   walk(program, (n) => {
-    const fromCore =
-      (n.type === "ImportDeclaration" ||
-        n.type === "ExportNamedDeclaration" ||
-        n.type === "ExportAllDeclaration") &&
-      isCore(literalString(n.source));
+    const declaration =
+      n.type === "ImportDeclaration" ||
+      n.type === "ExportNamedDeclaration" ||
+      n.type === "ExportAllDeclaration";
+    const reach = declaration ? coreReach(file, literalString(n.source)) : undefined;
+    if (reach?.alias) problems.push(aliasProblem(at(n), literalString(n.source) as string));
+    const fromCore = reach?.to === "entry" && !reach.alias;
     if (fromCore) coreDeclarations.push(n);
     if (fromCore && n.type === "ExportAllDeclaration") {
       problems.push(
@@ -481,18 +519,24 @@ function readTree(
       // A computed specifier (a locale file, a code-split chunk, a file URL)
       // names no module this can read; it is let through (a stated limit).
       const specifier = literalString(argument);
-      if (isCore(specifier)) {
+      const loaded = coreReach(file, specifier);
+      if (loaded?.alias) {
+        problems.push(aliasProblem(at(n), specifier as string));
+      } else if (loaded?.to === "entry") {
         problems.push(...lazyCoreProblems(n, parents, convenience, at(n)));
-      } else if (specifier !== undefined && CORE_SOURCE_PATH.test(specifier)) {
+      } else if (loaded?.to === "source") {
         problems.push(`${at(n)}: a runtime load of ${specifier}, a path into core's source`);
       }
     }
     if (n.type === "TSImportEqualsDeclaration") {
       const reference = n.moduleReference as Node;
-      if (
-        reference.type === "TSExternalModuleReference" &&
-        isCore(literalString(reference.expression))
-      ) {
+      const specifier =
+        reference.type === "TSExternalModuleReference"
+          ? literalString(reference.expression)
+          : undefined;
+      const required = coreReach(file, specifier);
+      if (required?.alias) problems.push(aliasProblem(at(n), specifier as string));
+      else if (required?.to === "entry" || required?.to === "source") {
         problems.push(`${at(n)}: import = require() of ${CORE}`);
       }
     }

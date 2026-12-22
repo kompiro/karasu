@@ -16,7 +16,7 @@
 // `unique symbol` and ambient `declare` declarations can only be written with
 // an annotation, so they pass.
 
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type Node, ROOT, lineOf, moduleTarget, parseFile, walk } from "./source-ast.js";
 
@@ -233,8 +233,14 @@ function bindingsOf(file: string): Map<string, Binding[]> {
 
 const isTypeScript = (file: string) => /\.[cm]?tsx?$/.test(file) && !file.endsWith(".d.ts");
 
+const isFile = (path: string) => {
+  const absolute = resolve(ROOT, path);
+  return existsSync(absolute) && statSync(absolute).isFile();
+};
+
 /**
- * The repo file a specifier names from `file`, or "outside" for a dependency.
+ * The repo file a specifier names from `file`, or "outside" for a dependency
+ * or a file that is not a script.
  * A tsconfig `paths` alias is followed like a relative path; a specifier that
  * is neither a path nor an installed package throws (`moduleTarget`).
  */
@@ -264,6 +270,10 @@ function resolveModule(file: string, specifier: string): string | "outside" {
   for (const candidate of candidates) {
     if (/\.[cm]?[jt]sx?$/.test(candidate) && existsSync(resolve(ROOT, candidate))) return candidate;
   }
+  // A file that is not a script (JSON, a CSS module, an image) has no
+  // declaration that could annotate a table: its type is the bundler's or
+  // TypeScript's own reading of the file.
+  if (target.bases.some((base) => isFile(base) && !/\.[cm]?[jt]sx?$/.test(base))) return "outside";
   throw new Error(
     `${file}: cannot find the file ${specifier} names (tried ${candidates.join(", ")}).`,
   );

@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseExpression } from "@babel/parser";
@@ -24,8 +32,8 @@ import {
 // Problems panel. This reads every source file in the packages and in
 // functions/ (core included: core cannot import i18n, so a map there is always
 // a re-implementation; `.astro` files by their frontmatter and the <script>
-// blocks after it the browser runs as code, and the rest of the file, data scripts
-// such as JSON-LD included, as markup). It fails on a top-level declaration that
+// elements the browser runs as code, as Astro's compiler finds them, and the
+// rest of the file, data scripts such as JSON-LD included, as markup). It fails on a top-level declaration that
 // names three or more of the values, in kebab or camelCase, as any of: a
 // `case` label, an object key, a side of an `===` / `!==` comparison, the head
 // of a tuple (`["domain-dispersal", "…", …]`, any length from two), an enum
@@ -58,7 +66,9 @@ import {
 // inside a listed declaration. A source file of a kind it does not read fails
 // rather than being skipped, and so does an import it cannot resolve: a
 // tsconfig `paths` alias is resolved from the tsconfig as TypeScript reads it,
-// and a specifier that is no path, alias or installed package fails.
+// and a specifier that is no path, alias or installed package fails. An
+// existing file the scan does not read (`../../../README.md?raw`) is outside,
+// like a package.
 
 /**
  * A declaration allowed to hold a map of the values: a top-level `const`,
@@ -368,8 +378,14 @@ function specifiersOf(file: string): string[] {
   return found;
 }
 
+const isFile = (path: string) => {
+  const absolute = resolve(ROOT, path);
+  return existsSync(absolute) && statSync(absolute).isFile();
+};
+
 /**
- * The tracked file a specifier names, or undefined for a package outside. A
+ * The tracked file a specifier names, or undefined for a package outside or
+ * an existing file the scan does not read. A
  * path is relative or a tsconfig `paths` alias, read as TypeScript reads it
  * (`moduleTarget`); a specifier that is neither throws there.
  */
@@ -385,6 +401,10 @@ function resolveImport(file: string, specifier: string, known: Set<string>): str
     ];
   });
   const hit = candidates.find((c) => known.has(c));
+  // A file that exists but is not one this scan reads (outside packages/
+  // and functions/, untracked, or `README.md?raw`) is outside, like a
+  // package: no edge of the test-support graph can pass through it.
+  if (hit === undefined && candidates.some((c) => isFile(c))) return undefined;
   if (hit === undefined) {
     throw new Error(
       `${file}: cannot find the file ${specifier} names (tried ${candidates.join(", ")}).`,
@@ -606,6 +626,15 @@ describe("Warning and Diagnostic values become text only in the i18n renderers (
     expect(() => testSupport([write("broken.ts", `import "./missing.js";`)], new Set())).toThrow(
       /cannot find the file/,
     );
+    // A file that exists but is not among the files read (a README outside
+    // packages/) is outside, like a package; a missing one still fails.
+    writeFileSync(join(work, "README.md"), "# outside\n");
+    expect([
+      ...testSupport([write("raw.ts", `import readme from "../README.md?raw";`)], new Set()),
+    ]).toEqual([]);
+    expect(() =>
+      testSupport([write("raw-missing.ts", `import readme from "../GONE.md?raw";`)], new Set()),
+    ).toThrow(/cannot find the file \.\.\/GONE\.md\?raw/);
     // A tsconfig `paths` alias is an import too, read from the tsconfig as
     // TypeScript reads it (comments and trailing commas included).
     const aliased = join(dir, "aliased");

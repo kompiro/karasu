@@ -26,7 +26,8 @@ import { describeWidened, widenedReads } from "./typeof-table-widening.js";
 // `typeof-table-widening.ts` says how each read is resolved. An import the
 // scan cannot follow (a missing file, a specifier that is no path, alias or
 // installed package, a tsconfig TypeScript reports an error in) fails the
-// test when a `typeof` needs it; a generic type
+// test when a `typeof` needs it. An existing file that is not a script (a
+// JSON or CSS module import) has no annotation to widen and passes; a generic type
 // imported from such a module is read as "not an assertion helper" instead.
 // The failure line names both fixes: a named element type, or the table's
 // literals kept and checked with `satisfies` / `as const satisfies`.
@@ -314,6 +315,23 @@ type D5 = Record<"x", typeof STATE>;
     expect(() => widenedReads([unexported.replace("table.ts", "main.ts")])).toThrow(
       /does not export NOPE/,
     );
+  });
+
+  it("reads a JSON or CSS module import as outside, and still refuses a missing one", () => {
+    const paths = probe({
+      "data.json": `{ "a": 1 }`,
+      "styles.module.css": `.a { color: red; }`,
+      "main.ts": `import data from "./data.json";
+import styles from "./styles.module.css";
+type K = keyof typeof data;
+type S = keyof typeof styles;
+`,
+    });
+    expect(flagged([paths[2]])).toEqual([]);
+    const [missing] = probe({
+      "main.ts": `import data from "./gone.json";\ntype K = keyof typeof data;\n`,
+    });
+    expect(() => widenedReads([missing])).toThrow(/cannot find the file \.\/gone\.json/);
   });
 
   it("does not fail on a generic type from a module it has no entry for, read without typeof", () => {

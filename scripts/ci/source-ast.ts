@@ -1,10 +1,12 @@
 // Shared by the scans in this directory that read the repo's source as a
 // syntax tree (@babel/parser) instead of as text, so an alias, a re-export or
-// a line break cannot hide what they look for.
+// a line break cannot hide what they look for. Each format is read by its own
+// tool where one is installed: an `.astro` file by Astro's compiler, a
+// tsconfig by TypeScript.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { isBuiltin } from "node:module";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { createRequire, isBuiltin } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { type ParserPlugin, parse } from "@babel/parser";
 import { API } from "typescript/unstable/sync";
@@ -32,8 +34,8 @@ export function trackedFiles(pathspecs: string[]): string[] {
 
 /**
  * The extensions `parseFile` reads. An `.astro` file is read as its code: the
- * frontmatter between the leading `---` fences and each `<script>` block the
- * browser runs as JavaScript (see `runsAsJavaScript`).
+ * frontmatter and each `<script>` block the browser runs as JavaScript, as
+ * Astro's own compiler finds them (see `astroCodeRanges`).
  */
 export const SCRIPT_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|astro)$/;
 
@@ -44,55 +46,142 @@ export const SCRIPT_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|astro)$/;
 const JAVASCRIPT_TYPES =
   /^(module|(text|application)\/(x-)?(javascript|ecmascript)|text\/javascript1\.[0-5]|text\/(jscript|livescript))$/i;
 
-/** The value of one attribute in a tag's attribute text, or undefined when absent. */
-function attribute(attributes: string, name: string): string | undefined {
-  // Preceded by space, so `data-type="x"` is not `type`. Written bare
-  // (`<script type>`), its value is the empty string.
-  const match = new RegExp(
-    `(?:^|\\s)${name}(?:\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+)))?(?=[\\s/]|$)`,
-    "i",
-  ).exec(attributes);
-  return match ? (match[1] ?? match[2] ?? match[3] ?? "").trim() : undefined;
-}
-
 /**
  * Whether the browser runs a `<script>` as JavaScript, by the HTML standard's
  * rule: no `type`, an empty one, or a JavaScript type; with no `type`, a
  * `language` attribute names it (`text/<language>`). Parameters after `;` are
  * dropped, as oxlint's Astro loader does, so a block either reader takes is
  * read. Any other type (`application/ld+json`, `text/template`) is data.
+ * An attribute written bare (`<script type>`) has the empty string as value.
  */
-function runsAsJavaScript(attributes: string): boolean {
-  const type = attribute(attributes, "type");
-  const language = attribute(attributes, "language");
-  if (type === undefined && (language === undefined || language === "")) return true;
+function runsAsJavaScript(attributes: { type?: string; language?: string }): boolean {
+  const { type, language } = attributes;
+  if (type === undefined && (language === undefined || language.trim() === "")) return true;
   const value = (type ?? `text/${language as string}`).split(";")[0].trim();
   return value === "" || JAVASCRIPT_TYPES.test(value);
 }
 
+interface AstroParseResult {
+  ast: Node;
+  diagnostics: { severity: string; text: string; labels: { line: number; column: number }[] }[];
+}
+
+let astroParser: ((text: string) => AstroParseResult) | undefined;
+
 /**
- * The code ranges of an `.astro` file: the frontmatter and each `<script>`
- * the browser would run. The `<script>` blocks are looked for after the
- * frontmatter only, as oxlint's Astro loader does: a `<script>` written in a
- * frontmatter string is that string, not a block.
+ * Astro's own parser (`@astrojs/compiler-rs`), the one `astro` itself loads:
+ * reached through docs-site's `astro`, so the version is the one the site
+ * builds with and no dependency is added. Its offsets are UTF-16, as
+ * JavaScript's string offsets are.
  */
-function astroCodeRanges(text: string): [number, number][] {
-  const ranges: [number, number][] = [];
-  const front = /^---\r?\n([\s\S]*?)\r?\n---\s*(\r?\n|$)/.exec(text);
-  let templateStart = 0;
-  if (front) {
-    const start = text.indexOf("\n") + 1;
-    ranges.push([start, start + front[1].length]);
-    templateStart = front[0].length;
+function parseAstro(text: string): AstroParseResult {
+  if (astroParser === undefined) {
+    const fromSite = createRequire(join(ROOT, "packages/docs-site/package.json"));
+    const fromAstro = createRequire(fromSite.resolve("astro/package.json"));
+    astroParser = (fromAstro("@astrojs/compiler-rs") as { parse: typeof astroParser }).parse;
   }
-  const scripts = /<script\b([^>]*)>([\s\S]*?)<\/script>/g;
-  scripts.lastIndex = templateStart;
-  for (let match = scripts.exec(text); match !== null; match = scripts.exec(text)) {
-    if (!runsAsJavaScript(match[1])) continue;
-    const start = match.index + match[0].indexOf(">") + 1;
-    ranges.push([start, start + match[2].length]);
+  return (astroParser as (text: string) => AstroParseResult)(text);
+}
+
+/** Where a code block of an `.astro` file lies, and whether it is the frontmatter. */
+interface AstroBlock {
+  from: number;
+  to: number;
+  frontmatter: boolean;
+}
+
+/** The value an attribute of a `<script>` sets, or undefined when it has none. */
+function scriptAttributes(opening: Node): { type?: string; language?: string } {
+  const out: { type?: string; language?: string } = {};
+  for (const attribute of opening.attributes as Node[]) {
+    if (attribute.type !== "JSXAttribute") {
+      // A spread (`{...props}`) may set the type; nothing here can tell which.
+      throw new Error(`a <script> with a ${attribute.type}, whose type cannot be read`);
+    }
+    const raw = (attribute.name as Node).name;
+    // A namespaced name (`is:inline`, `define:vars`) is Astro's, never `type`.
+    if (typeof raw !== "string") continue;
+    const name = raw.toLowerCase();
+    if (name !== "type" && name !== "language") continue;
+    const value = attribute.value as Node | null;
+    if (value === null) out[name] = "";
+    else if (typeof value.value === "string") out[name] = value.value;
+    else throw new Error(`a <script> whose ${name} is ${value.type}, not a fixed string`);
   }
-  return ranges;
+  return out;
+}
+
+/**
+ * The code ranges of an `.astro` file, read by Astro's compiler: the
+ * frontmatter between its fences, and the content of each `<script>` element
+ * of the template that the browser would run (`runsAsJavaScript`), in markup
+ * or inside an expression. A `<script>` in a string of the frontmatter or in
+ * an HTML comment is not an element; a self-closing one has no content. A
+ * file the compiler reports an error in throws, and so does a shape this does
+ * not know: a range read wrong would be a silent pass.
+ */
+function astroCodeRanges(text: string): AstroBlock[] {
+  const { ast, diagnostics } = parseAstro(text);
+  const errors = diagnostics.filter((d) => d.severity === "error");
+  if (errors.length > 0) {
+    throw new Error(
+      errors
+        .map((d) => `${d.labels[0]?.line ?? "?"}:${d.labels[0]?.column ?? "?"} ${d.text}`)
+        .join("; "),
+    );
+  }
+  const blocks: AstroBlock[] = [];
+  const frontmatter = ast.frontmatter as Node;
+  const [fmStart, fmEnd] = [frontmatter.start as number, frontmatter.end as number];
+  if (fmEnd > fmStart) {
+    const open = text.indexOf("---", fmStart);
+    if (open === -1 || open + 3 > fmEnd - 3 || text.slice(fmEnd - 3, fmEnd) !== "---") {
+      throw new Error(`a frontmatter at ${fmStart}..${fmEnd} without two \`---\` fences`);
+    }
+    blocks.push({ from: open + 3, to: fmEnd - 3, frontmatter: true });
+  }
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    if (node === null || typeof node !== "object") return;
+    const n = node as Node;
+    const opening = n.openingElement as Node | undefined;
+    const name = (opening?.name as Node | undefined)?.name;
+    if (n.type === "JSXElement" && typeof name === "string" && name.toLowerCase() === "script") {
+      const closing = n.closingElement as Node | null;
+      const runs = runsAsJavaScript(scriptAttributes(opening as Node));
+      if (closing === null) {
+        if (!opening?.selfClosing) throw new Error(`a <script> at ${n.start as number} not closed`);
+      } else {
+        const from = (opening as Node).end as number;
+        const to = closing.start as number;
+        if (
+          text[from - 1] !== ">" ||
+          !/^<\/script\s*>$/i.test(text.slice(to, closing.end as number))
+        ) {
+          throw new Error(
+            `a <script> at ${n.start as number} whose tags are not where the compiler says`,
+          );
+        }
+        if (runs) blocks.push({ from, to, frontmatter: false });
+      }
+      return;
+    }
+    for (const [key, child] of Object.entries(n)) {
+      // The frontmatter's code is the frontmatter block; an Astro script's
+      // program is read from its element's range.
+      if (key === "frontmatter" || (n.type === "AstroScript" && key === "program")) continue;
+      if (child !== null && typeof child === "object") visit(child);
+    }
+  };
+  visit(ast.body);
+  blocks.sort((a, b) => a.from - b.from);
+  for (let i = 1; i < blocks.length; i++) {
+    if (blocks[i].from < blocks[i - 1].to) throw new Error("two code blocks overlap");
+  }
+  return blocks;
 }
 
 const blankText = (text: string) => text.replace(/[^\n]/g, " ");
@@ -102,11 +191,11 @@ const blankText = (text: string) => text.replace(/[^\n]/g, " ");
  * file with everything outside the block blanked, so a line number in the
  * block is the line in the file.
  */
-function astroBlocks(text: string): string[] {
-  return astroCodeRanges(text).map(
-    ([from, to]) =>
-      blankText(text.slice(0, from)) + text.slice(from, to) + blankText(text.slice(to)),
-  );
+function astroBlocks(text: string): { source: string; frontmatter: boolean }[] {
+  return astroCodeRanges(text).map(({ from, to, frontmatter }) => ({
+    source: blankText(text.slice(0, from)) + text.slice(from, to) + blankText(text.slice(to)),
+    frontmatter,
+  }));
 }
 
 /**
@@ -115,7 +204,7 @@ function astroBlocks(text: string): string[] {
  */
 export function astroTemplate(text: string): string {
   let out = text;
-  for (const [from, to] of astroCodeRanges(text)) {
+  for (const { from, to } of astroCodeRanges(text)) {
     out = out.slice(0, from) + blankText(out.slice(from, to)) + out.slice(to);
   }
   return out;
@@ -143,12 +232,15 @@ export function parseFile(file: string): { program: Node; comments: Node[] } {
   let result: { program: Node; comments: Node[] };
   try {
     const text = readFileSync(resolve(ROOT, file), "utf8");
-    const sources = /\.astro$/.test(file) ? astroBlocks(text) : [text];
-    const asts = sources.map((source) =>
+    const sources = /\.astro$/.test(file)
+      ? astroBlocks(text)
+      : [{ source: text, frontmatter: false }];
+    const asts = sources.map(({ source, frontmatter }) =>
       parse(source, {
-        // A CommonJS file may `return` at its top level (Node wraps it in a function).
+        // A CommonJS file may `return` at its top level (Node wraps it in a
+        // function), and so may Astro frontmatter (`return Astro.redirect(…)`).
         sourceType: /\.cjs$/.test(file) ? "script" : "module",
-        allowReturnOutsideFunction: /\.cjs$/.test(file),
+        allowReturnOutsideFunction: /\.cjs$/.test(file) || frontmatter,
         plugins,
       }),
     );
@@ -289,7 +381,25 @@ function pathsSubstitutions(
       };
     }
   }
-  return best && paths[best.key].map((s) => s.replace("*", (best as { star: string }).star));
+  // A callback, so a `$&` or `$1` in the specifier is text, not a pattern.
+  const star = best?.star ?? "";
+  return best && paths[best.key].map((s) => s.replace("*", () => star));
+}
+
+/**
+ * The extensions a module path may leave out, in any of the scans' readers:
+ * TypeScript's, JavaScript's and Astro's.
+ */
+const MODULE_EXTENSIONS = ["ts", "tsx", "mts", "cts", "d.ts", "js", "jsx", "mjs", "cjs", "astro"];
+
+/** Whether an absolute path names a file as an import would: as is, with an extension, or as a directory's index. */
+function namesModule(path: string): boolean {
+  const isFile = (p: string) => existsSync(p) && statSync(p).isFile();
+  const stem = path.replace(/\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$/, "");
+  return (
+    isFile(path) ||
+    MODULE_EXTENSIONS.some((e) => isFile(`${stem}.${e}`) || isFile(join(path, `index.${e}`)))
+  );
 }
 
 /** Whether a package of that name is installed where Node or TypeScript would look from `file`. */
@@ -300,6 +410,22 @@ function installed(file: string, name: string): boolean {
     if (existsSync(join(dir, "node_modules", "@types", types))) return true;
     if (dirname(dir) === dir) return false;
   }
+}
+
+/**
+ * The paths a tsconfig `paths` alias maps a specifier to, absolute and in
+ * TypeScript's order, read from the tsconfig nearest above `file`. Undefined
+ * for a relative specifier, or when no alias matches.
+ */
+export function aliasTargets(file: string, specifier: string): string[] | undefined {
+  const bare = specifier.replace(/\?.*$/, "");
+  if (bare.startsWith(".")) return undefined;
+  const tsconfig = nearestTsconfig(resolve(ROOT, file));
+  if (tsconfig === undefined) return undefined;
+  const options = compilerOptions(tsconfig);
+  const paths = options.paths as Record<string, string[]> | undefined;
+  const substitutions = paths === undefined ? undefined : pathsSubstitutions(paths, bare);
+  return substitutions?.map((s) => resolve(options.pathsBasePath as string, s));
 }
 
 /** A specifier's target: paths to try, or a package outside the repo's source. */
@@ -323,22 +449,26 @@ export function moduleTarget(file: string, specifier: string): ModuleTarget {
   const from = resolve(ROOT, file);
   const style = (path: string) => (isAbsolute(file) ? path : relative(ROOT, path));
   if (bare.startsWith(".")) return { kind: "path", bases: [style(join(dirname(from), bare))] };
+  // An alias wins when one of its substitutions names a file; otherwise
+  // TypeScript goes on to packages, so a catch-all (`"*": ["./src/*"]`) does
+  // not hide `zod`.
+  const aliased = aliasTargets(file, bare);
+  if (aliased?.some(namesModule)) return { kind: "path", bases: aliased.map(style) };
   const tsconfig = nearestTsconfig(from);
-  const options = tsconfig === undefined ? {} : compilerOptions(tsconfig);
-  const paths = options.paths as Record<string, string[]> | undefined;
-  const substitutions = paths === undefined ? undefined : pathsSubstitutions(paths, bare);
-  if (substitutions !== undefined) {
-    const base = options.pathsBasePath as string;
-    return { kind: "path", bases: substitutions.map((s) => style(resolve(base, s))) };
-  }
   if (isBuiltin(bare)) return { kind: "package", name: bare };
   // A scheme names a module the host or the bundler provides, never a file.
   if (/^[a-z][a-z0-9+.-]*:/i.test(bare)) return { kind: "package", name: bare };
   const name = /^(@[^/]+\/[^/]+|[^@#/][^/]*)/.exec(bare)?.[1];
   if (name !== undefined && installed(from, name)) return { kind: "package", name };
+  const where =
+    tsconfig === undefined
+      ? "a tsconfig (none above the file)"
+      : isAbsolute(file)
+        ? tsconfig
+        : relative(ROOT, tsconfig);
   throw new Error(
-    `${file}: ${specifier} is not a relative path, matches no \`paths\` alias of ${
-      tsconfig === undefined ? "a tsconfig (none above the file)" : relative(ROOT, tsconfig)
-    }, and names no installed package. Teach scripts/ci/source-ast.ts how it resolves.`,
+    aliased === undefined
+      ? `${file}: ${specifier} is not a relative path, matches no \`paths\` alias of ${where}, and names no installed package. Teach scripts/ci/source-ast.ts how it resolves.`
+      : `${file}: ${specifier} matches a \`paths\` alias of ${where}, but none of its files exists (${aliased.join(", ")}), and it names no installed package.`,
   );
 }
