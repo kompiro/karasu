@@ -2346,9 +2346,10 @@ The importer absorbs:
 
 When the same `system` id appears in more than one file (the importer's own file and an imported file, or two imported files), the blocks are **merged into one** rather than treated as duplicates:
 
-- **System body properties** (`label` / `description` / tags): the declaration in the file **closer to the import-graph root** wins. The root is `ImportResolver.resolve(entryPath)`'s `entryPath` — in practice the file currently open in the App / VS Code extension, or the file passed to `karasu render`. The resolver walks the graph bottom-up; values from deeper imports fill in only where the closer file left them unset.
+- **System body properties** (`label` / `description`): the declaration in the file **closer to the import-graph root** wins. The root is `ImportResolver.resolve(entryPath)`'s `entryPath` — in practice the file currently open in the App / VS Code extension, or the file passed to `karasu render`. The resolver walks the graph bottom-up; values from deeper imports fill in only where the closer file left them unset.
   - "Closer" is the shortest import path from the root, whatever order the `import` lines come in. A value filled in from a deeper file keeps that file's distance, so a file one level down beats a value carried up from two levels down. At equal distance, the file merged first (the earlier `import`) wins. This holds for whole-file and directory imports, and for a named import of a whole `system` (`import { S }`); a path import into a block already there (`import { S.A }`) and a named import of a deploy unit do not reconcile the block's properties yet (#3720).
   - When two files declare conflicting non-empty values, the resolver picks the closer-to-root one and emits a `system-property-conflict` warning with the chosen and ignored values, located at the declaration that lost.
+- **Tags, annotations, `facets` and `link` lines**: the union of every declaration's, with no diagnostic. The entries of the file closer to the root come first, by the same distance and tie-break as above, and one declared twice is kept once (a `link` with the same URL and label). An annotation's parameters (`@deprecated(until: "…")`) come from the closest declaration that gives them. This holds for the same import forms as the properties above (#3809).
 - **Children**: merged by id with find-or-create. Two different ids merge cleanly. When a child arrives at an id the merged system already holds, what counts is which declaration each of the two is, not how it was imported:
   - **The same declaration**, reached twice or in parts (`import { S.A.B }`, then `import { S }`): one node with everything that arrived. No diagnostic.
   - **A place** a path import made, and a declaration: the declaration fills the place. The children already there stay, and `label`, properties, edges and boundaries are the declaration's.
@@ -2394,7 +2395,7 @@ system Legacy {
 
 ### S4. Same-id `deploy` / `organization` blocks merge
 
-Same rules as S3, applied to `deploy.nodes` (oci / k8s / vm / …) and `organization.teams` (and members). `realizes` / `owns` relations are unioned. `import "p.krs"` therefore brings `deploy` and `organization` content alongside `system` content — there is no separate import form for the physical / org views.
+Same rules as S3, applied to `deploy.nodes` (oci / k8s / vm / …) and `organization.teams` (and members). `realizes` / `owns` relations are unioned. Of the lists S3 unions, an `organization` has only `link` lines and a `deploy` has none: neither takes tags, annotations or `facets`. `import "p.krs"` therefore brings `deploy` and `organization` content alongside `system` content — there is no separate import form for the physical / org views.
 
 ### S5. DAG re-arrival vs. true cycles
 

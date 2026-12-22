@@ -70,6 +70,7 @@ export class NodeArrival {
     this.mergeScopedBoundaries(target, source);
     this.reconciler.reconcileLabel(target, source);
     this.reconciler.reconcileDescription(target, source);
+    this.reconciler.unionLists(target, source);
     this.blocks.markMerged(target, source);
     this.landChildren(owner, target, source);
     this.mergeEdges(target, source);

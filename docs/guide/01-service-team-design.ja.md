@@ -359,7 +359,7 @@ organization Shop {
 マージ規則の要点（S3）:
 
 - **同名 system は 1 つに merge** される。children（service / domain / edge）は id ごとに union。
-- **system 本体プロパティ**（`label` など）は **import グラフの root に近いファイルが勝つ**。上の例では `index.krs` の `label "オンラインショップ"` が採用され、各スライスが別のラベルを書いていても上書きされます。「いま開いているファイル」が自然と俯瞰メタデータの source of truth になります。
+- **system 本体プロパティ**（`label` / `description`）は **import グラフの root に近いファイルが勝つ**。上の例では `index.krs` の `label "オンラインショップ"` が採用され、各スライスが別のラベルを書いていても上書きされます。「いま開いているファイル」が自然と俯瞰メタデータの source of truth になります。
 - `organization` / `deploy` ブロックも whole-file import で同時に伝搬し、同名なら union されます（S4）。各チームが自分の `team` ブロックを自分のファイルに書けば、`index.krs` で 1 つの組織図に統合されます。
 
 > **CODEOWNERS との対応**: このファイル分割は、リポジトリの `CODEOWNERS` と 1 対 1 で対応させられます。`fulfillment.krs` を Fulfillment チームの所有にすれば、モデル上のオーナーシップ（`owns`）とリポジトリ上のレビュー権限が一致し、逆コンウェイの境界がそのまま PR フローに乗ります。
