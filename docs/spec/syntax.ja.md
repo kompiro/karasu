@@ -98,9 +98,9 @@ system Shop {
   要素は、直前の要素が終わった行に書く。`operations` の動詞に続く CRUD の語
   （`list:read, update`）は 1 つの要素の中なので、後の行に続けられる
   （[§ カンマ区切りの値リスト](#カンマ区切りの値リスト)を参照）。
-- **エッジと `link` のラベル。** エッジの接続先、`link` の URL が終わる行に書く。後の行の
-  文字列は、その行に `->` か `-->` が続けば次のエッジの起点になり、続かなければ
-  `label-on-later-line` エラーになる。
+- **エッジと `link` のラベル。** エッジの接続先、`link` の URL が終わる行に書く。接続先や
+  URL のすぐ次に来る文字列が後の行にあるとき、その行に `->` か `-->` が続けば次のエッジの
+  起点になり、続かなければ `label-on-later-line` エラーになる。
 - **`entity` の `table` の参照先。** path の最初の id は、キーワードと同じ行に書く。
 - **`client` の引用符付きの storage id に続く名前。** 後の行に書くと、引用符付きの文字列の
   ほうが名前として読まれる
@@ -122,7 +122,7 @@ system Shop {
 自分の行でエッジを始める id と文字列（`Web -> Api`）は、前の文にまだ値が足りないときも、
 次の文の始まりになる。
 
-> Related TPLs: [TPL-3752](../test-perspectives/TPL-3752-optional-trailing-token-stops-at-next-statement.md) — reader は次の文を始める token を読まない。`label-on-later-line.test.ts` が、後の行に続けられる部分と続けられない部分を固定する。
+> Related TPLs: [TPL-3752](../test-perspectives/TPL-3752-optional-trailing-token-stops-at-next-statement.md) — reader は次の文を始める token を読まない。`label-on-later-line.test.ts` が、ラベルを書く行と、エッジの途中で改行できる位置を固定する。
 
 ---
 
@@ -974,8 +974,9 @@ service が共有するかで判定し、こちらは所有境界の越境で判
 
 エッジは `system`・`service`・`domain` ブロックの内部に記述できる。
 
-ラベルは省略でき、接続先が終わる行に書く。後の行の文字列は、その行に矢印が続けば次の
-エッジの起点になり、続かなければ `label-on-later-line` エラーになる
+ラベルは省略でき、接続先が終わる行に書く。接続先のすぐ次に来る文字列が後の
+行にあるとき、その行に矢印が続けば次のエッジの起点になり、続かなければ
+`label-on-later-line` エラーになる
 （[§ 文と改行](#文と改行)を参照）。
 
 エッジの向きは 1 つである。両向きの矢印（`<->`・`<-->`）は `two-way-edge` エラーに

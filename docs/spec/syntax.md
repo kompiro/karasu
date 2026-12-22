@@ -102,9 +102,9 @@ These do not continue on a later line:
   belong to one element and may continue on a later line
   (see [§ Comma-separated value lists](#comma-separated-value-lists)).
 - **The label of an edge or of a `link`.** It sits on the line where the edge's
-  target, or the link's URL, ends. A string on a later line is the source of the
-  next edge when `->` or `-->` follows it on its own line, and otherwise a
-  `label-on-later-line` error.
+  target, or the link's URL, ends. A string that comes right after the target or
+  the URL, on a later line, is the source of the next edge when `->` or `-->`
+  follows it on its own line, and otherwise a `label-on-later-line` error.
 - **The target of an `entity`'s `table`.** The first id of the path sits on the
   keyword's line.
 - **The name after a quoted storage id of a `client`.** On a later line, it leaves
@@ -127,7 +127,7 @@ system Shop {
 An id or a string that opens an edge on its own line (`Web -> Api`) begins the
 next statement, also where the statement before it still lacks a value.
 
-> Related TPLs: [TPL-3752](../test-perspectives/TPL-3752-optional-trailing-token-stops-at-next-statement.md) — a reader does not take the token that begins the next statement; `label-on-later-line.test.ts` pins which parts may continue on a later line and which may not.
+> Related TPLs: [TPL-3752](../test-perspectives/TPL-3752-optional-trailing-token-stops-at-next-statement.md) — a reader does not take the token that begins the next statement; `label-on-later-line.test.ts` pins the label's line and the breaks an edge allows.
 
 ---
 
@@ -1054,9 +1054,9 @@ no `entity` mapping a leaf leaves the leaf unowned, so no diagnostic fires
 
 Edges can be written inside `system`, `service`, and `domain` blocks.
 
-The label is optional, and sits on the line where the target ends. A string on a
-later line is the source of the next edge when an arrow follows it on that line,
-and otherwise a `label-on-later-line` error
+The label is optional, and sits on the line where the target ends. A string that
+comes right after the target, on a later line, is the source of the next edge when
+an arrow follows it on that line, and otherwise a `label-on-later-line` error
 (see [§ Statements and line breaks](#statements-and-line-breaks)).
 
 An edge points one way. A two-way arrow (`<->`, `<-->`) is a `two-way-edge`
