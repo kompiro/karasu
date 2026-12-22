@@ -1,20 +1,25 @@
-import type { Diagnostic, KrsFile, LinkEntry, SystemNode } from "../types/ast.js";
+import type { Diagnostic, KrsFile, KrsNode, LinkEntry } from "../types/ast.js";
 import type { SourceRange } from "../types/tokens.js";
+import { type InfraContentField, type InfraMergedField, isInfra } from "./infra-merge.js";
 import { resolvePath } from "./path-utils.js";
 
 type ReconciledProperty = "label" | "description";
-/** The list-valued parts of a reopened `system` that S3 unions instead of choosing one. */
+/** The list-valued parts of a reopened block that S3 / S4.5 union instead of choosing one. */
 type UnionedProperty = "tags" | "annotations" | "annotationParams" | "facets" | "links";
 /** Where a unioned entry sorts: by distance from the entry, then by rank. */
 interface EntryRank {
   depth: number;
   rank: number;
 }
-/** A block whose `link` lines S3 / S4 union: `system` and `organization`. */
+/** A block whose `link` lines are unioned: `system`, `organization` and infra. */
 type LinkedBlock = { properties: { links: LinkEntry[] } };
+/** A block that has all the unioned lists: `system` and infra. */
+type ListedBlock = LinkedBlock &
+  Pick<KrsNode, "tags" | "annotations" | "annotationParams" | "facets">;
+type TextBlock = ReconciledBlock & { label?: string; properties: { description?: string } };
 type BlockKind = "system" | "deploy" | "organization";
 
-/** A top-level block S3 reconciles across files: `system`, `deploy` or `organization`. */
+/** A block reconciled across files: `system`, `deploy`, `organization` or infra. */
 interface ReconciledBlock {
   id: string;
   loc: SourceRange;
@@ -26,9 +31,12 @@ interface PropertyOrigin {
   loc: SourceRange;
 }
 
+const itself = (value: string): string => value;
+const linkKey = (link: LinkEntry): string => JSON.stringify([link.url, link.label ?? null]);
+
 /**
- * S3 / S4 of the syntax reference: when a `system`, `deploy` or `organization`
- * is reopened across files, its `label` / `description` come from the file
+ * S3 / S4 / S4.5 of the syntax reference: when a `system`, `deploy`,
+ * `organization` or infra block is reopened across files, its `label` / `description` come from the file
  * closest to the entry (`ImportResolver.resolve(entryPath)`).
  *
  * The resolver merges bottom-up, so a deeper file's value can reach a block
@@ -39,7 +47,7 @@ interface PropertyOrigin {
  * the tie-break. One instance per `resolve()`.
  */
 export class PropertyReconciler {
-  /** The file each top-level block was parsed from. */
+  /** The file each reopenable block was parsed from. */
   private blockFile = new WeakMap<object, string>();
   /** Each loaded file's shortest import distance from the entry. */
   private fileDepth = new Map<string, number>();
@@ -63,11 +71,18 @@ export class PropertyReconciler {
 
   constructor(private readonly report: (diagnostic: Diagnostic) => void) {}
 
-  /** Files every top-level `system` / `deploy` / `organization` of `file` under `filePath`. */
+  /** Files every block of `file` that another file can reopen under `filePath`. */
   recordBlocks(file: KrsFile, filePath: string): void {
-    for (const block of [...file.systems, ...file.deploys, ...file.organizations]) {
-      this.blockFile.set(block, filePath);
-    }
+    const blocks: object[] = [
+      ...file.systems,
+      ...file.deploys,
+      ...file.organizations,
+      ...file.databases,
+      ...file.queues,
+      ...file.storages,
+      ...file.systems.flatMap((system) => system.children.filter(isInfra)),
+    ];
+    for (const block of blocks) this.blockFile.set(block, filePath);
   }
 
   /** A copy of `source` (a named-import stub) stands for the same declaration. */
@@ -156,36 +171,66 @@ export class PropertyReconciler {
   }
 
   /**
-   * S3: a reopened `system`'s tags, annotations (with their parameters), facets
-   * and links are the union of every declaration's, with no diagnostic (#3809).
-   * Each entry is ordered by the distance of the closest declaration that has
-   * it, then by merge order, so the result does not depend on which file the
-   * bottom-up merge reached first. A parameter of an annotation comes from the
-   * closest declaration that gives one.
+   * S3 / S4.5: the tags, annotations (with their parameters), facets and links
+   * of a reopened `system` (#3809) or infra block (#4234) are the union of every
+   * declaration's, with no diagnostic. Each entry is ordered by the distance of
+   * the closest declaration that has it, then by merge order, so the result does
+   * not depend on which file the bottom-up merge reached first. A parameter of
+   * an annotation comes from the closest declaration that gives one.
    */
-  unionLists(target: SystemNode, source: SystemNode): void {
+  unionLists(target: ListedBlock, source: ListedBlock): void {
     this.unionLinks(target, source);
-    const same = (value: string) => value;
+    this.unionTags(target, source);
+    this.unionAnnotations(target, source);
+    this.unionAnnotationParams(target, source);
+    this.unionFacets(target, source);
+  }
+
+  /**
+   * S4.5: everything a reopened infra block says of itself, by the same rules as
+   * a `system`'s (#4234). The `Record` does not typecheck while a field that
+   * `INFRA_MERGE_POLICY` merges is missing.
+   */
+  reconcileInfra(target: TextBlock & ListedBlock, source: TextBlock & ListedBlock): void {
+    const merges: Record<Exclude<InfraMergedField, InfraContentField>, () => void> = {
+      label: () => this.reconcileLabel(target, source),
+      description: () => this.reconcileDescription(target, source),
+      tags: () => this.unionTags(target, source),
+      annotations: () => this.unionAnnotations(target, source),
+      annotationParams: () => this.unionAnnotationParams(target, source),
+      facets: () => this.unionFacets(target, source),
+      links: () => this.unionLinks(target, source),
+    };
+    for (const merge of Object.values(merges)) merge();
+  }
+
+  private unionTags(target: ListedBlock, source: ListedBlock): void {
     this.union(
       target,
       source,
       "tags",
       (b) => b.tags,
-      same,
+      itself,
       (b, v) => {
         b.tags = v;
       },
     );
+  }
+
+  private unionAnnotations(target: ListedBlock, source: ListedBlock): void {
     this.union(
       target,
       source,
       "annotations",
       (b) => b.annotations,
-      same,
+      itself,
       (b, v) => {
         b.annotations = v;
       },
     );
+  }
+
+  private unionAnnotationParams(target: ListedBlock, source: ListedBlock): void {
     this.union(
       target,
       source,
@@ -193,35 +238,61 @@ export class PropertyReconciler {
       (b) => Object.entries(b.annotationParams ?? {}),
       ([name]) => name,
       (b, v) => {
-        if (v.length > 0) b.annotationParams = Object.fromEntries(v);
+        b.annotationParams = Object.fromEntries(v);
       },
     );
+  }
+
+  private unionFacets(target: ListedBlock, source: ListedBlock): void {
     this.union(
       target,
       source,
       "facets",
       (b) => b.facets ?? [],
-      same,
+      itself,
       (b, v) => {
-        if (v.length > 0) b.facets = v;
+        b.facets = v;
       },
     );
   }
 
-  /**
-   * The links of a reopened `system` or `organization` (S3 / S4), as
-   * {@link unionLists}. One with the same URL and label is kept once.
-   */
+  /** The links of a reopened `system`, `organization` or infra block. One with the same URL and label is kept once. */
   unionLinks(target: LinkedBlock, source: LinkedBlock): void {
     this.union(
       target,
       source,
       "links",
       (b) => b.properties.links,
-      (link) => JSON.stringify([link.url, link.label ?? null]),
+      linkKey,
       (b, v) => {
         b.properties.links = v;
       },
+    );
+  }
+
+  /**
+   * Whether reopening `target` with `source` would leave its `label`,
+   * `description` and lists as they are, but for the order of the lists.
+   */
+  hasAllOf(target: TextBlock & ListedBlock, source: TextBlock & ListedBlock): boolean {
+    const holds = (mine: readonly string[] = [], theirs: readonly string[] = []) =>
+      theirs.every((entry) => mine.includes(entry));
+    const keeps = (property: ReconciledProperty, mine = "", theirs = "") =>
+      theirs.trim() === "" ||
+      theirs.trim() === mine.trim() ||
+      (mine.trim() !== "" &&
+        this.originOf(target, property).depth <= this.originOf(source, property).depth);
+    return (
+      keeps("label", target.label, source.label) &&
+      keeps("description", target.properties.description, source.properties.description) &&
+      holds(target.tags, source.tags) &&
+      holds(target.annotations, source.annotations) &&
+      holds(
+        Object.keys(target.annotationParams ?? {}),
+        Object.keys(source.annotationParams ?? {}),
+      ) &&
+      holds(target.facets, source.facets) &&
+      holds(target.properties.links.map(linkKey), source.properties.links.map(linkKey))
     );
   }
 
@@ -338,7 +409,8 @@ export class PropertyReconciler {
    * One `system-property-conflict` per value that lost, naming the value the
    * merged model ended with and anchored on the losing declaration (the one to
    * edit). Reads the blocks `merged` holds, so only merges that reached the
-   * model count. Call once, after the merge.
+   * model count. Infra is left out: S4.5 keeps its conflicts silent. Call once,
+   * after the merge.
    */
   reportConflicts(merged: KrsFile): void {
     type Block = ReconciledBlock & { label?: string; properties?: { description?: string } };

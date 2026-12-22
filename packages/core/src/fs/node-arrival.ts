@@ -8,7 +8,7 @@ import {
   systemPath,
   TOP_LEVEL,
 } from "./collision-reports.js";
-import { INFRA_UNION_FIELDS, type InfraUnionField, isInfra, unionFacets } from "./infra-merge.js";
+import { type InfraContentField, isInfra } from "./infra-merge.js";
 import {
   bringsLists,
   comesWithChild,
@@ -229,8 +229,7 @@ export class NodeArrival {
     if (isInfra(node)) {
       const ids = new Set(held.children.map((c) => c.id));
       if (!node.children.every((c) => ids.has(c.id))) return false;
-      const facets = new Set(held.facets);
-      if (!(node.facets ?? []).every((f) => facets.has(f))) return false;
+      if (!this.reconciler.hasAllOf(held, node)) return false;
     } else {
       if (this.blocks.isRestatedBy(held, node)) return false;
       for (const declaration of this.blocks.declarationsOf(node)) {
@@ -443,8 +442,8 @@ export class NodeArrival {
   /**
    * The block a path import goes through, writable: `held`, the one of its kind
    * `list` already has at that id, or a new place. An infra block is a declaration
-   * rather than a place (S4.5, #3967): it brings its facets, and meeting another
-   * declaration's block is a redeclaration. The declaration's other children and
+   * rather than a place (S4.5, #3967): it brings what it says of itself, and
+   * meeting another declaration's block is a redeclaration. The declaration's other children and
    * its edges, which the path does not name, stay out; its boundaries come with
    * a new place only (#4070).
    */
@@ -472,7 +471,7 @@ export class NodeArrival {
     const target = this.blocks.writable(owner, list, held);
     if (isInfra(source)) {
       if (!this.blocks.shareDeclaration(target, source)) this.reportInfraReopen(source);
-      unionFacets(target, source);
+      this.reconciler.reconcileInfra(target, source);
     }
     this.blocks.standFor(target, source);
     return target;
@@ -494,22 +493,22 @@ export class NodeArrival {
   }
 
   /**
-   * Applies the `union` fields of `INFRA_MERGE_POLICY` (`infra-merge.ts`); the
-   * `Record` below does not typecheck while one of them has no merge.
+   * Merges every field `INFRA_MERGE_POLICY` (`infra-merge.ts`) says to; this
+   * `Record` and `reconcileInfra`'s do not typecheck while one has no merge.
    */
   private mergeInfraBody(target: KrsNode, source: KrsNode): void {
-    const unions: Record<InfraUnionField, () => void> = {
+    this.reconciler.reconcileInfra(target, source);
+    const merges: Record<InfraContentField, () => void> = {
       boundaries: () => this.mergeScopedBoundaries(target, source),
       children: () => {
         for (const child of source.children) this.landInfraLeaf(target, child);
       },
-      facets: () => unionFacets(target, source),
       // A `database` body holds edges as well as leaves (`sessions -> users`):
       // merging the tables but dropping the relations between them leaves a
       // block that looks complete and has quietly lost information (#2754).
       edges: () => this.mergeEdges(target, source),
     };
-    for (const field of INFRA_UNION_FIELDS) unions[field]();
+    for (const merge of Object.values(merges)) merge();
   }
 
   /**

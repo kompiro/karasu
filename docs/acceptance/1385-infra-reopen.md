@@ -37,6 +37,12 @@ type: feature
 - [ ] AT-F: App / VS Code 拡張で同名 `database` を宣言した複数ファイルを開いて、`info` 診断が `warning` より控えめに描画される（color / opacity）
   > 🧑 Manual — App / Editor で目視
 
+- [ ] AT-G: entry が `database D {}` と空でも、import した側の `label` / `description`・タグ・アノテーション・`link` が入る（#4234）
+  > ✅ Automated — `infra-reopen-properties.test.ts` `"an entry that declares it empty takes everything the imported file says"`
+
+- [ ] AT-H: 2 段下のファイルと 1 段下のファイルが同じ infra を宣言したら、`import` の行の順によらず 1 段下の `label` が勝ち、タグは両方が残る（#4234）
+  > ✅ Automated — `infra-reopen-properties.test.ts` `"a file one level down beats one two levels down, imports %j"`
+
 ## 関連
 
 - `info` severity 採用の経緯: [#1388](https://github.com/kompiro/karasu/issues/1388)
