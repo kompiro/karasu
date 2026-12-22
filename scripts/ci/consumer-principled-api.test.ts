@@ -358,5 +358,7 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
     const scanned = reachesCore(functions, roots) ? [...roots, "functions"] : roots;
     const files = sourceFiles(scanned);
     expect(principledApiProblems(ROOT, files, CONVENIENCE)).toEqual([]);
-  });
+    // A whole-repo scan that also has TypeScript open each package's
+    // tsconfig (to read its `paths`): room for a slow CI runner.
+  }, 30_000);
 });
