@@ -54,6 +54,76 @@ system Shop {
 
 > Related TPLs: [TPL-2707](../test-perspectives/TPL-2707-lexer-must-not-drop-what-the-parser-must-refuse.md) — lexer は parser が拒否すべき入力を黙って捨ててはならない。`lexer-discard.test.ts` が全ての非 ASCII の code point をこの表と突き合わせ、捨てる ASCII の集合を完全一致で固定する。
 
+## 文と改行
+
+1 つの文は複数の行に分けて書いてよい。エッジは矢印・接続先・タグ・`#<id>`・プロパティ
+ブロックの前で、宣言は id の前で、引用符付きの値を取るプロパティは値の前で、
+[path](#ノード参照の-path-記法) はドットか段の前で改行できる。
+
+```krs
+system Shop {
+  service
+    Web {
+      label
+        "Web フロント"
+    }
+  service Api {
+    domain Order {
+      usecase PlaceOrder {
+        resource OrderDB.Orders {
+          operations replace:delete,
+            create
+        }
+      }
+    }
+  }
+  database OrderDB { table Orders {} }
+
+  Web
+    ->
+    Api "calls"
+    [async]
+    #checkout
+    { description "カートを送る" }
+  Web --> Shop
+    .Api
+  Web -> Shop.
+    Api "polls"
+}
+```
+
+次のものは後の行に続けられない。
+
+- **カンマ区切りのリスト。** 最初の要素はキーワードと同じ行に書く。区切りとその後ろの
+  要素は、直前の要素が終わった行に書く。`operations` の動詞に続く CRUD の語
+  （`list:read, update`）は 1 つの要素の中なので、後の行に続けられる
+  （[§ カンマ区切りの値リスト](#カンマ区切りの値リスト)を参照）。
+- **エッジと `link` のラベル。** エッジの接続先、`link` の URL が終わる行に書く。接続先や
+  URL のすぐ次に来る文字列が後の行にあるとき、その行に `->` か `-->` が続けば次のエッジの
+  起点になり、続かなければ `label-on-later-line` エラーになる。
+- **`entity` の `table` の参照先。** path の最初の id は、キーワードと同じ行に書く。
+- **`client` の引用符付きの storage id に続く名前。** 後の行に書くと、引用符付きの文字列の
+  ほうが名前として読まれる
+  （[§ usecase から client の storage を参照する](#usecase-から-client-の-storage-を参照するexperimental)を参照）。
+
+```krs invalid
+system Shop {
+  service Web {
+    link "https://example.com/web"
+      "Runbook"   // label-on-later-line
+  }
+  service Api {}
+
+  Web -> Api
+    "calls"       // label-on-later-line
+}
+```
+
+自分の行でエッジを始める id と文字列（`Web -> Api`）は、前の文にまだ値が足りないときも、
+次の文の始まりになる。
+
+> Related TPLs: [TPL-3752](../test-perspectives/TPL-3752-optional-trailing-token-stops-at-next-statement.md) — reader は次の文を始める token を読まない。`label-on-later-line.test.ts` が、ラベルを書く行と、エッジの途中で改行できる位置を固定する。
+
 ---
 
 ## 概念の全体像
@@ -328,7 +398,7 @@ system Shop {
 | `description` | `description "<説明>"` | 全種別 | ノードの説明文（複数行は `"""..."""` 形式） |
 | `role` | `role "<ロール名>"` | user | actor archetype、または「この user が何をするか」の一行要約。**authz primitive ではない**（`requires role = ...` 述語も RBAC permission bundle も存在しない） — [ADR-832](../adr/832-no-runtime-authz-modeling.md) と [ADR-1281](../adr/1281-user-role-keyword-clarification.md) 参照 |
 | `delivers` | `delivers <ClientId>[, <ClientId>...]` | service | この service が配布する client（BFF / SSR パターン）。レンダラーは各エントリを service から参照先 `client` への破線エッジとして描画する |
-| `link` | `link "<URL>" "<ラベル>"` | 全種別 | 関連ドキュメントへのリンク（複数可）。ラベルは省略可 |
+| `link` | `link "<URL>" "<ラベル>"` | 全種別 | 関連ドキュメントへのリンク（複数可）。ラベルは省略可で、URL が終わる行に書く。URL のすぐ次に来る文字列が後の行にあるとき、その行に矢印が続けば次のエッジの起点になり、続かなければ `label-on-later-line` エラーになる（[§ 文と改行](#文と改行)） |
 | `resource` | `resource <storageKind> [<Id>] "<name>"` | client | client 上の操作と紐づくローカルストレージ。複数可。省略できる id は usecase の `resource <ClientId>.<Id>` の解決先になる（experimental）。client resource storage kinds は下記参照 |
 | `capability` | `capability <name>` または `capability <name> { label "..." description "..." }` | client | client が要求するデバイス / ブラウザの capability（camera、geolocation、notification など）。複数可。client capability は下記参照 |
 
@@ -903,6 +973,11 @@ service が共有するかで判定し、こちらは所有境界の越境で判
 ```
 
 エッジは `system`・`service`・`domain` ブロックの内部に記述できる。
+
+ラベルは省略でき、接続先が終わる行に書く。接続先のすぐ次に来る文字列が後の
+行にあるとき、その行に矢印が続けば次のエッジの起点になり、続かなければ
+`label-on-later-line` エラーになる
+（[§ 文と改行](#文と改行)を参照）。
 
 エッジの向きは 1 つである。両向きの矢印（`<->`・`<-->`）は `two-way-edge` エラーに
 なる。代わりに、両端からエッジを 1 本ずつ書く。ただし `entity` の関連は、参照を持つ側から
