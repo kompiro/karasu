@@ -1,6 +1,8 @@
+// oxlint-disable-next-line no-restricted-imports -- a share payload is one `{krs, style}` text in the query, with no files beside it to import from (TPL-239)
+import { compile } from "@karasu-tools/core";
+// oxlint-disable-next-line no-restricted-imports -- a share payload is one `{krs, style}` text in the query, with no files beside it to import from (TPL-239)
+import { buildAllViewsSvg } from "@karasu-tools/core";
 import {
-  compile,
-  buildAllViewsSvg,
   type DiagramType,
   type DiagramTheme,
   type DisplayMode,

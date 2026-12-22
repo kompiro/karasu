@@ -69,3 +69,6 @@ positional label（`<kw> <id> "<label>"`）を受理し続け、約 4 ヶ月間�
   node kind の列挙（parser は全 kind で受理するので全 kind を明記、#2173）。カタログ側は
   `reference-data.ts` の各 kind の `properties` に `facets` を載せ、
   `reference-parser-sync.test.ts` が受理 ≡ 広告を双方向に固定する。
+- `docs/spec/syntax.md` §「Statements and line breaks」— 1 つの文を後の行に続けてよい場所と、続けられない
+  もの（#3766）。`packages/core/src/parser/label-on-later-line.test.ts` が、続けてよい形と
+  `label-on-later-line` になる形を固定する。

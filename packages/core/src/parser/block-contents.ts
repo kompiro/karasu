@@ -13,7 +13,7 @@ import { INFRA_KIND_SET, CLIENT_RESOURCE_KINDS } from "../types/ast.js";
 import { KRS_KEYWORD_TOKEN_TYPES } from "../lexer/lexer.js";
 import { LOGICAL_CONTAINMENT } from "../builtins/reference-data.js";
 import { stitchKebabTail } from "./kebab-name.js";
-import { opensEdgeOnLaterLine } from "./node-path.js";
+import { endLine, opensEdgeOnLaterLine } from "./node-path.js";
 import { consumeRejected, rejectConstruct, rejectEdge, rejectNode } from "./rejected-construct.js";
 import { handleNestedLegend } from "./legend-parser.js";
 import {
@@ -245,6 +245,7 @@ export function parseBlockContentsWithProperties(
       kind === "client" &&
       token.type === TokenType.Resource &&
       ctx.peekAt(1).type === TokenType.Identifier &&
+      !opensEdgeOnLaterLine(ctx, token, 1) &&
       (isClientResourceKind(ctx.peekAt(1).value) ||
         ctx.peekAt(2).type === TokenType.StringLiteral ||
         ((ctx.peekAt(2).type === TokenType.Identifier ||
@@ -260,8 +261,8 @@ export function parseBlockContentsWithProperties(
     // Client-only: `capability <name>` or `capability <name> { label "..." description "..." }`.
     // Identifier set is open by design — see ADR-837.
     if (kind === "client" && token.type === TokenType.Capability) {
-      properties.capabilities ??= [];
-      properties.capabilities.push(parseClientCapability(ctx));
+      const capability = parseClientCapability(ctx);
+      if (capability) (properties.capabilities ??= []).push(capability);
       continue;
     }
 
@@ -365,12 +366,12 @@ function parseClientResource(ctx: ParseContext): ClientResource {
     // follows on the same line: a lone string is the name, as it always was.
     idToken.type === TokenType.StringLiteral &&
     ctx.peekAt(1).type === TokenType.StringLiteral &&
-    ctx.peekAt(1).loc.line === endLineOf(idToken) &&
+    ctx.peekAt(1).loc.line === endLine(idToken) &&
     !opensEdgeOnLaterLine(ctx, last)
   ) {
     id = ctx.advance().value;
     last = idToken;
-  } else if (KRS_KEYWORD_TOKEN_TYPES.has(idToken.type) && idToken.loc.line === endLineOf(last)) {
+  } else if (KRS_KEYWORD_TOKEN_TYPES.has(idToken.type) && idToken.loc.line === endLine(last)) {
     // A word the lexer reads as a keyword (`table`, `storage`, …) cannot be an
     // id. Consumed, so the name after it is still read.
     ctx.error("expected-identifier", { got: String(idToken.type), value: idToken.value });
@@ -402,20 +403,19 @@ function parseClientResource(ctx: ParseContext): ClientResource {
   };
 }
 
-/** The line a token ends on (a string literal may span lines). */
-function endLineOf(token: Token): number {
-  return (token.end ?? token.loc).line;
-}
-
-function parseClientCapability(ctx: ParseContext): import("../types/ast.js").ClientCapability {
+function parseClientCapability(
+  ctx: ParseContext,
+): import("../types/ast.js").ClientCapability | undefined {
   const start = ctx.expect(TokenType.Capability);
-  const nameToken = ctx.expect(TokenType.Identifier);
+  const nameToken = readValueAfter(ctx, start, TokenType.Identifier);
+  if (!nameToken) {
+    reportMissingValue(ctx, start.loc, "expected-id-after", { property: "capability" });
+  }
   // Capability identifiers are kebab-case by convention (e.g. screen-wake-lock,
   // face-id). Stitch the `<word> - <word>` token run back into one name —
   // shared with tags / annotations / legend refs (#2509, kebab-name.ts).
-  const stitched = stitchKebabTail(nameToken, ctx);
-  const name = stitched.name;
-  let end: Token = stitched.end;
+  const stitched = nameToken && stitchKebabTail(nameToken, ctx);
+  let end: Token = stitched?.end ?? start;
   let label: string | undefined;
   let description: string | undefined;
 
@@ -443,8 +443,10 @@ function parseClientCapability(ctx: ParseContext): import("../types/ast.js").Cli
     end = ctx.expect(TokenType.RightBrace);
   }
 
+  // Read whole, but kept out of the model when it has no name (TPL-3752).
+  if (!stitched) return undefined;
   return {
-    name,
+    name: stitched.name,
     ...(label !== undefined ? { label } : {}),
     ...(description !== undefined ? { description } : {}),
     loc: ctx.range(start.loc, end.loc),

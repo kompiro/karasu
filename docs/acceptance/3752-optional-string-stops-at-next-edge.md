@@ -37,11 +37,11 @@ type: product
 
   > ✅ Automated — `packages/core/src/parser/optional-string-next-edge.test.ts` › `an optional string stops at an edge on a later line (#3752)` › `after a trailing dot`
 
-### AC-4: 次の行に書いた label と、同じ行の書き損じの読み方は変わらない
+### AC-4: 自分の行で edge を始めない文字列は、次の edge の source として読まれない
 
-- [x] AT-D: target の次の行に書いた `"calls"`、`-> b` / `"calls"` / `-> c` の `"calls"` は label として読まれ、同じ行の `a -> b "x" -> c` は今と同じく label `"x"` と error になる
+- [x] AT-D: target の次の行に書いた `"calls"`、`-> b` / `"calls"` / `-> c` の `"calls"` は label として残り（#3766 からは `label-on-later-line` の error が付く）、同じ行の `a -> b "x" -> c` は今と同じく label `"x"` と error になる
 
-  > ✅ Automated — `packages/core/src/parser/optional-string-next-edge.test.ts` › `an optional string stops at an edge on a later line (#3752)` › `what stays the same`
+  > ✅ Automated — `packages/core/src/parser/optional-string-next-edge.test.ts` › `an optional string stops at an edge on a later line (#3752)` › `a string that opens no edge on its own line`
   >
   > ✅ Automated — `packages/core/src/parser/node-path.test.ts` › `readNodeIdPathTail` › `reads a segment whose following arrow is on a later line`
 

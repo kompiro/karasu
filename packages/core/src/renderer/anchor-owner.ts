@@ -126,9 +126,9 @@ export function systemAnchorOwners(
 }
 
 /**
- * The org view's counterpart. It tells ids apart, not teams: two teams of one
- * id in two organizations both name it, and the first one keeps it, as the org
- * drill-down does not tell them apart (#4149).
+ * The org view's counterpart. Two teams of one id in two organizations both
+ * name it, and the first one the walk writes a level for keeps it (#4149). The
+ * SPA restores the hash to the same one through `buildOrgPathIndex`.
  */
 export function orgAnchorOwner(diagnostics: Diagnostic[]): AnchorOwner {
   return anchorOwner("org", () => true, diagnostics);
