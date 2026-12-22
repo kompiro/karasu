@@ -281,6 +281,11 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
     for (const name of ["zod", "@probe/app"]) {
       mkdirSync(join(dir, "node_modules", name), { recursive: true });
     }
+    // An alias into the consumer, read from functions/'s tsconfig.
+    writeFileSync(
+      join(dir, "functions", "tsconfig.json"),
+      `{ "compilerOptions": { "paths": { "@app/*": ["../app/*"] } } }`,
+    );
     const roots = [relative(ROOT, join(dir, "app"))];
     const forms = {
       staticImport: `import { a } from "../app/x.js";`,
@@ -291,6 +296,7 @@ describe("consumers of karasu import the principled core API (TPL-239)", () => {
       requireCall: `const m = require("../app/x.js");`,
       importType: `export type T = import("../app/x.js").A;`,
       consumerByName: `import { a } from "@probe/app/x";`,
+      consumerByAlias: `import { a } from "@app/x.js";`,
       coreByName: `export const f = () => import("${CORE}");`,
       coreSubpath: `import icon from "${CORE}/icons/a.svg";`,
       coreByPath: `export * from "../../core/src/index.js";`,

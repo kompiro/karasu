@@ -619,11 +619,19 @@ describe("Warning and Diagnostic values become text only in the i18n renderers (
       `{\n  // the probe's alias\n  "compilerOptions": { "paths": { "@/*": ["./src/*",], }, },\n}\n`,
     );
     const aliasedFiles = [
+      // A product file reaches the fixture only through the alias: it is product code.
       put("src/product.ts", `import { S } from "@/fixtures/shared.js"; export const P = S;`),
-      put("src/a.test.ts", `import { S } from "@/fixtures/shared.js";`),
+      put(
+        "src/a.test.ts",
+        `import { S } from "./fixtures/shared.js"; import { O } from "@/fixtures/only.js";`,
+      ),
       put("src/fixtures/shared.ts", `export const S = 1;`),
+      // A test reaches this one only through the alias: it is support.
+      put("src/fixtures/only.ts", `export const O = 1;`),
     ];
-    expect([...testSupport(aliasedFiles, new Set())]).toEqual([]);
+    expect(
+      [...testSupport(aliasedFiles, new Set())].map((f) => f.slice(aliased.length + 1)),
+    ).toEqual(["src/fixtures/only.ts"]);
     // An alias nothing maps is refused, not read as a package outside.
     expect(() =>
       testSupport([put("src/unknown.ts", `import { S } from "~/fixtures/shared.js";`)], new Set()),
