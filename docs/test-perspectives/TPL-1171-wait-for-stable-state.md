@@ -78,10 +78,10 @@ E2E で UI 状態の assertion / 連鎖操作を書くとき、以下を確認�
 - `packages/e2e/playwright.config.ts` — retries 設定
 - `scripts/ci/playwright-flaky-summary.ts` — `e2e.yml` と `e2e-nightly.yml` で E2E の後に走り、Playwright の JSON report に再試行が 1 回でもあった、再試行を設定した project がある、report が読めない、のどれかなら失敗する。再試行が無い実行では、再試行でしか通らないテストは E2E 自体を赤くする（項目 5 のガード）
 - `scripts/ci/e2e-retries-policy.test.ts` — E2E の root（test runner に依存する package と、runner の設定ファイルの置き場。repo の root に設定ファイルがあれば
-  repo 全体）にある追跡ファイルと root の package.json を走査する。コメント・正規表現リテラル・文字列の中身を除いたうえで、
+  repo 全体）にある追跡ファイルと root の package.json を構文木で読む（YAML は key で読む）。
   `retries` の key（引用符付きも含む）・呼び出し・代入が literal の 0 で終わらなければ落とす。変数・式・shorthand・
   `0 || 2` も落とし、runner 以外の helper の option でも落とす（定数で `test.describe.configure` へ運べるため）。
-  `testInfo.retry` や `currentRetry()` のように何回目の実行かを読むコードも root の中では落とす（再試行のときだけ通る
+  `testInfo.retry` や `currentRetry()` のように、何回目の実行かを property から読むコードも root の中では落とす（再試行のときだけ通る
   テストを書けないように）。
   `testInfo.retries` のような設定の読み出しだけは通す。repo のすべての追跡ファイル（散文を除く）で `--retries` の 0 以外の値と
   `--last-failed` を、workflow で retry の action（`uses:` の名前に `retry`、`max_attempts` / `retry_on`）と run の
@@ -90,7 +90,7 @@ E2E で UI 状態の assertion / 連鎖操作を書くとき、以下を確認�
   `playwright-flaky-summary.ts` が実行結果から捕まえ、Mocha（vscode-e2e）には届かない（項目 5 のガード）
 - `scripts/ci/e2e-commands-policy.test.ts` — CI が E2E を 1 回だけ走らせることを固定する。workflow と composite action の step のうち、
   E2E の package・そのディレクトリ・runner の名前を書いたものと、全 package のテストを走らせるものは、この test に並べた
-  コマンドと完全に一致しなければ落とす（`cmd || cmd`、ループ、`working-directory` からの実行も落ちる）。suite は 1 job に 1 つまでで、
+  コマンドと完全に一致しなければ落とす（`cmd || cmd`、ループ、`working-directory` からの実行、scope を省いた `--filter e2e` も落ちる）。action の入力と `env:` に起動のコマンドを書くことも許さない。suite は 1 job に 1 つまでで、
   job と step に `continue-on-error` を許さない。Playwright の後には `playwright-flaky-summary.ts` が
-  `if: ${{ !cancelled() }}` で走ること、package の script と runner のファイルが suite を 1 回だけ起動すること、ほかの追跡ファイルが
-  E2E の package 名を書いて起動しないことも見る。どの名前も書かず、実行時に組み立てたコマンドには届かない（項目 5 のガード）
+  `if: ${{ !cancelled() }}` で走ること、package の script が決めたとおりで、runner のファイルの起動がループや条件の中に無いこと、ほかの追跡ファイルが
+  E2E を起動しないことも見る。どの名前も書かず、実行時に組み立てたコマンドには届かない（項目 5 のガード）

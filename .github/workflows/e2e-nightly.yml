@@ -157,23 +157,21 @@ jobs:
           script: |
             const label = "ci: nightly-e2e";
             const outcome = process.env.OUTCOME;
-            const retryCheckFailed = process.env.RETRY_CHECK === "failure";
-            const testOutcome =
-              process.env.TEST_OUTCOME === "success" && retryCheckFailed
-                ? "failure"
-                : process.env.TEST_OUTCOME;
+            const testOutcome = process.env.TEST_OUTCOME;
+            const retryCheck = process.env.RETRY_CHECK;
 
             // The suite reaches a verdict, or it does not. A job cancelled by
             // its own budget during setup reaches none, and reporting that as a
             // failing test is what #2807 removes — but a job that *failed*
             // before the suite ran (install broke, browsers would not download)
             // still leaves main unverified and has to be reported (#2807).
-            const verdict =
-              testOutcome === "success" || testOutcome === "failure" ? testOutcome : null;
+            // A pass counts only with the retry check's own verdict.
+            const decided = testOutcome === "success" ? retryCheck : testOutcome;
+            const verdict = decided === "success" || decided === "failure" ? decided : null;
 
             if (verdict === null && outcome !== "failure") {
               core.notice(
-                `Nightly E2E reached no suite verdict (job: ${outcome}, tests: ${testOutcome || "never ran"}). ` +
+                `Nightly E2E reached no suite verdict (job: ${outcome}, tests: ${testOutcome || "never ran"}, retry check: ${retryCheck || "never ran"}). ` +
                   "Tracking issue left untouched.",
               );
               return;
@@ -217,7 +215,7 @@ jobs:
             // failed before the suite ran says so, rather than claiming a test
             // failed.
             const headline =
-              verdict === "failure" && process.env.TEST_OUTCOME === "success"
+              verdict === "failure" && testOutcome === "success"
                 ? `Nightly E2E passed on \`${shortSha}\`, but the retry check failed: a test was retried, or the report could not be read.`
                 : verdict === "failure"
                 ? `Nightly E2E failed on \`${shortSha}\`.`

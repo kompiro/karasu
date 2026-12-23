@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
+import { type ParserPlugin, parse, parseExpression } from "@babel/parser";
 import { describe, expect, it } from "vitest";
 import { e2eRoots } from "./e2e-roots";
 import { ROOT, trackedFiles } from "./workflow-yaml";
@@ -19,18 +20,15 @@ import { ROOT, trackedFiles } from "./workflow-yaml";
 //   the repo root makes the whole repo a root, since its tests can live
 //   anywhere. The root package.json's own `@playwright/test` (used by
 //   scripts) does not, but the file itself is always read (a `mocha` key);
-// - in each root, every tracked source, JSON and YAML file. Comments, regex
-//   literals and the contents of strings are set aside, so a test title or a
-//   comment that says "retries" is not one; in JSON and YAML only a `retries`
-//   key counts, not the word inside a value. Every other `retries` must read
-//   the literal 0 and end there: a key (`retries: 0`, quoted or not), a call
-//   (`retries(0)`) or an assignment. A value that is not a literal 0 (a
-//   number, a variable, a shorthand property, an expression on `CI`,
-//   `0 || 2`) fails. The word is reserved in these roots even outside the
-//   runner's own options (a helper's `{ retries: 3 }` fails too), because a
-//   constant could otherwise carry a retry into `test.describe.configure`.
-//   Only a member read (`testInfo.retries`) passes, since it sets nothing; a
-//   compound assignment (`??=`, `+=`) or `++` / `--` is a write;
+// - in each root, every tracked source, JSON and YAML file, read as a syntax tree (YAML
+//   by its keys), so a comment, a string or a test title that says "retries" is not
+//   one. Every `retries` must be the literal 0: a key (`retries: 0`, quoted or not), a
+//   call (`retries(0)`) or an assignment. Anything else fails (a variable, a shorthand
+//   property, an expression on `CI`, `0 || 2`, `??=`, `++`). The word is reserved in
+//   these roots even outside the runner's own options (a helper's `{ retries: 3 }`
+//   fails too), because a constant could otherwise carry a retry into
+//   `test.describe.configure`. Only a member read (`testInfo.retries`) passes, since it
+//   sets nothing;
 // - every tracked file but prose: a `--retries` flag must be `--retries=0` or
 //   `--retries 0`, and no `--last-failed` (a re-run of what failed) is passed.
 //   That covers the workflows, package scripts and hooks;
@@ -39,8 +37,8 @@ import { ROOT, trackedFiles } from "./workflow-yaml";
 //   or its failed jobs (`gh run rerun`, the `rerun-failed-jobs` or `/rerun`
 //   API);
 // - in each root, no test reads which attempt it is on (`testInfo.retry`, Mocha's
-//   `currentRetry()`), since one that does can pass only on a retry. The two words
-//   are reserved there too.
+//   `currentRetry()`), since one that does can pass only on a retry: no property of
+//   either name is read there.
 //
 // How CI starts the suites is held by `e2e-commands-policy.test.ts`: once per job, and
 // for Playwright with a check of what the run did (`playwright-flaky-summary.ts`),
@@ -55,163 +53,89 @@ const SELF = relative(ROOT, import.meta.filename);
 /** Whether `file` lies in `root`; the repo root (`.`) holds every file. */
 const inRoot = (file: string, root: string) => root === "." || file.startsWith(`${root}/`);
 
-/** The index just past the template literal that opens at `start`. */
-function templateEnd(source: string, start: number): number {
-  let i = start + 1;
-  while (i < source.length && source[i] !== "`") {
-    if (source[i] === "\\") i += 2;
-    else if (source.startsWith("${", i)) i = interpolationEnd(source, i + 2) + 1;
-    else i += 1;
+type Node = { type: string; [key: string]: unknown };
+const isNode = (value: unknown): value is Node =>
+  typeof value === "object" && value !== null && typeof (value as Node).type === "string";
+
+/** Visits every node with its ancestors, the nearest last. */
+function walk(value: unknown, visit: (node: Node, above: Node[]) => void, above: Node[] = []) {
+  if (Array.isArray(value)) for (const item of value) walk(item, visit, above);
+  else if (isNode(value)) {
+    visit(value, above);
+    for (const child of Object.values(value)) walk(child, visit, [...above, value]);
   }
-  return Math.min(i + 1, source.length);
 }
 
-/** The index of the `}` that closes the `${` whose code starts at `start`. */
-function interpolationEnd(source: string, start: number): number {
-  let depth = 0;
-  let i = start;
-  while (i < source.length) {
-    const ch = source[i]!;
-    if (ch === "`") i = templateEnd(source, i);
-    else if (ch === '"' || ch === "'") {
-      i += 1;
-      while (i < source.length && source[i] !== ch) i += source[i] === "\\" ? 2 : 1;
-      i += 1;
-    } else {
-      if (ch === "}" && depth === 0) return i;
-      if (ch === "{") depth += 1;
-      else if (ch === "}") depth -= 1;
-      i += 1;
-    }
-  }
-  return source.length;
+/** The syntax tree of a source or JSON file; one that does not parse throws. */
+function tree(file: string, source: string): unknown {
+  if (/\.jsonc?$/.test(file)) return parseExpression(`(${source}\n)`);
+  const plugins: ParserPlugin[] = ["decorators"];
+  if (/\.[cm]?tsx?$/.test(file)) plugins.push("typescript");
+  if (!/\.[cm]?ts$/.test(file)) plugins.push("jsx");
+  return parse(source, { sourceType: "unambiguous", plugins }).program;
 }
 
-/**
- * Blanks comments and regex literals, and the contents of strings when
- * `strings` is set, keeping every line number and the code in a template's `${}`. A `/` starts a regex where an
- * operand is expected (after `(,=:[!&|?{};` or `return`), so `/\/*\/` does not
- * open a comment.
- */
-function blank(source: string, strings: boolean): string {
-  const spaces = (text: string) => text.replace(/[^\n]/g, " ");
-  const regexStart = (index: number): boolean => {
-    if (source[index + 1] === "/" || source[index + 1] === "*") return false;
-    const before = source.slice(0, index);
-    if (/\breturn\s*$/.test(before)) return true;
-    return /(?:^|[(,=:[!&|?{};])\s*$/.test(before);
-  };
-  let out = "";
-  let i = 0;
-  while (i < source.length) {
-    const ch = source[i]!;
-    let end = i + 1;
-    if (ch === "`") {
-      end = templateEnd(source, i);
-      if (!strings) out += source.slice(i, end);
-      else {
-        let j = i;
-        while (j < end) {
-          if (source[j] === "\\") {
-            out += spaces(source.slice(j, Math.min(j + 2, end)));
-            j += 2;
-          } else if (source.startsWith("${", j)) {
-            const close = interpolationEnd(source, j + 2);
-            out += `\${${blank(source.slice(j + 2, close), true)}${source.slice(close, close + 1)}`;
-            j = close + 1;
-          } else {
-            out += source[j] === "`" ? "`" : spaces(source[j]!);
-            j += 1;
-          }
-        }
-      }
-    } else if (ch === '"' || ch === "'") {
-      while (end < source.length && source[end] !== ch) {
-        if (source[end] === "\n") break;
-        end += source[end] === "\\" ? 2 : 1;
-      }
-      end = Math.min(end + 1, source.length);
-      const body = source.slice(i, end);
-      out += strings ? ch + spaces(body.slice(1, -1)) + (body.length > 1 ? ch : "") : body;
-    } else if (ch === "/" && (source[i + 1] === "/" || source[i + 1] === "*")) {
-      const close = source[i + 1] === "/" ? source.indexOf("\n", i) : source.indexOf("*/", i + 2);
-      end = close === -1 ? source.length : source[i + 1] === "/" ? close : close + 2;
-      out += spaces(source.slice(i, end));
-    } else if (ch === "/" && regexStart(i)) {
-      let inClass = false;
-      while (end < source.length && source[end] !== "\n") {
-        const c = source[end]!;
-        if (c === "\\") end += 1;
-        else if (c === "[") inClass = true;
-        else if (c === "]") inClass = false;
-        else if (c === "/" && !inClass) break;
-        end += 1;
-      }
-      end = Math.min(end + 1, source.length);
-      out += spaces(source.slice(i, end));
-    } else {
-      out += ch;
-    }
-    i = end;
-  }
-  return out;
+const lineNumber = (node: Node) => (node.loc as { start: { line: number } }).start.line;
+const isZero = (node: unknown) =>
+  isNode(node) && node.type === "NumericLiteral" && node.value === 0;
+
+/** Whether `node` is the name `word` where `owner` takes a name: `x.word`, `x["word"]`, `{ word: }`. */
+function namesMember(node: Node, owner: Node | undefined, word: string): boolean {
+  if (owner === undefined) return false;
+  const slot = /MemberExpression$/.test(owner.type) ? owner.property : owner.key;
+  if (slot !== node) return false;
+  if (node.type === "Identifier") return node.name === word && !owner.computed;
+  if (node.type === "StringLiteral") return node.value === word;
+  const quasis = node.quasis as { value: { cooked: string } }[] | undefined;
+  return node.type === "TemplateLiteral" && quasis?.length === 1 && quasis[0].value.cooked === word;
 }
 
 const lineOf = (text: string, index: number) => text.slice(0, index).split("\n").length;
 
 /** Every `retries` in code that does not set the literal 0. */
 function retrySettings(file: string, source: string): string[] {
-  const yaml = /\.ya?ml$/.test(file);
-  const json = file.endsWith(".json");
-  // The literal 0 and nothing after it but the end of the value: `0 || 2` or
-  // `0 + n` is not a 0. A YAML value ends at its line, or in a flow mapping
-  // (`{retries: 0}`) at its delimiter, but a comma
-  // before a digit is part of the value (`0,2`); a JS one may continue on the next line,
-  // so only a closing token ends it there.
-  const zero = yaml
-    ? /^["']?[ \t]*:[ \t]*0[ \t]*(?:[}\]\n]|,(?!\s*\d)|$)/
-    : /^["'`]?\s*(?::|=(?!=))\s*0\s*(?:[,}\]);]|$)/;
-  const zeroCall = /^\s*(?:\?\.)?\(\s*0\s*\)/;
-  const bad = (code: string, index: number, length: number) =>
-    !zero.test(code.slice(index + length)) && !zeroCall.test(code.slice(index + length));
-  if (yaml || json || file.endsWith(".jsonc")) {
-    // Data files: only a `retries` key counts, not the word inside a value
-    // (a script `"mocha --retries=0"`, a path `tests/retries.spec.js`).
-    const code = yaml
-      ? source.replace(/(^|\s)#.*$/gm, (_, lead: string) => lead)
-      : json
-        ? source
-        : blank(source, false);
-    const key = yaml
-      ? /(?:^|[{,])[ \t]*(?:-[ \t]+)?(["']?)retries\1(?=[ \t]*:)/gm
-      : /"retries"(?=\s*:)/g;
-    return [...code.matchAll(key)]
-      .filter((match) => {
-        const at = match.index + match[0].indexOf("retries");
-        const end = at + "retries".length + (match[1] ? 1 : 0) + (yaml ? 0 : 1);
-        return bad(code, end, 0);
-      })
-      .map((match) => `${file}:${lineOf(code, match.index)}`);
+  if (/\.ya?ml$/.test(file)) {
+    // Only a `retries` key counts, not the word inside a value. The literal 0 ends at
+    // its line, or in a flow mapping (`{retries: 0}`) at its delimiter; a comma before
+    // a digit is part of the value (`0,2`).
+    const code = source.replace(/(^|\s)#.*$/gm, (_, lead: string) => lead);
+    const zero = /^["']?[ \t]*:[ \t]*0[ \t]*(?:[}\]\n]|,(?!\s*\d)|$)/;
+    return [...code.matchAll(/(?:^|[{,])[ \t]*(?:-[ \t]+)?(["']?)retries(?=\1[ \t]*:)/gm)]
+      .filter((match) => !zero.test(code.slice(match.index + match[0].length)))
+      .map((match) => `${file}:${lineOf(code, match.index + match[0].indexOf("retries"))}`);
   }
-  const code = blank(source, true);
-  const withStrings = blank(source, false);
-  // A member read (`testInfo.retries`) sets nothing; a call or an assignment
-  // does, compound (`??=`, `+=`) and `++` / `--` included.
-  const writes = (index: number) =>
-    /^\s*(?:\(|\?\.\(|(?:[-+*/%&|^]|\?\?|\*\*|<<|>>>?|&&|\|\|)?=(?!=)|\+\+|--)/.test(
-      code.slice(index + "retries".length),
-    ) || /(?:\+\+|--)\s*(?:[\w$.]*\.)?$/.test(code.slice(0, index));
-  const identifiers = [...code.matchAll(/\bretries\b/g)].filter((match) => {
-    const read = code[match.index - 1] === "." && !writes(match.index);
-    return !read && bad(code, match.index, "retries".length);
+  const bad: Node[] = [];
+  walk(tree(file, source), (node, above) => {
+    const owner = above.at(-1);
+    if (namesMember(node, owner, "retries") && owner !== undefined) {
+      if (!/MemberExpression$/.test(owner.type)) {
+        if (!isZero(owner.value)) bad.push(node);
+        return;
+      }
+      // A read (`testInfo.retries`) sets nothing.
+      if (!setsTo0(owner, above.at(-2), true)) bad.push(node);
+    } else if (node.type === "Identifier" && node.name === "retries") {
+      // The value of a shorthand property was judged with its key.
+      if (owner?.type === "ObjectProperty" && owner.shorthand) return;
+      if (!setsTo0(node, owner, false)) bad.push(node);
+    }
   });
-  // A quoted key (`{ "retries": 1 }`), whose name the string blanking hid. It
-  // must be a string token of its own: in the blanked code its opening quote
-  // is still there, while a `"retries":` inside a test title is blanked away.
-  const quoted = [...withStrings.matchAll(/(["'`])retries\1(?=\s*:)/g)].filter(
-    (match) => code[match.index] === match[1] && bad(withStrings, match.index, match[0].length),
-  );
-  return [...identifiers, ...quoted].map((match) => `${file}:${lineOf(code, match.index)}`).sort();
+  return bad.map((node) => `${file}:${lineNumber(node)}`);
+}
+
+/** Whether `user` gives `target` the literal 0; `otherwise` when it gives it nothing. */
+function setsTo0(target: Node, user: Node | undefined, otherwise: boolean): boolean {
+  if (user === undefined) return otherwise;
+  if (/CallExpression$/.test(user.type) && user.callee === target) {
+    const args = user.arguments as unknown[];
+    return args.length === 1 && isZero(args[0]);
+  }
+  if (user.type === "AssignmentExpression" && user.left === target) {
+    return user.operator === "=" && isZero(user.right);
+  }
+  if (user.type === "VariableDeclarator" && user.id === target) return isZero(user.init);
+  if (user.type === "UpdateExpression") return false;
+  return otherwise;
 }
 
 /**
@@ -244,10 +168,16 @@ function retryActions(file: string, source: string): string[] {
 
 /** Every place that reads which attempt a test is on. */
 function attemptReads(file: string, source: string): string[] {
-  const code = blank(source, true);
-  return [...code.matchAll(/\b(?:retry|currentRetry)\b/g)].map(
-    (match) => `${file}:${lineOf(code, match.index)}`,
-  );
+  const found: string[] = [];
+  walk(tree(file, source), (node, above) => {
+    const owner = above.at(-1);
+    // `x.retry`, or `{ retry }` taken out of an object; a variable of that name is not one.
+    const reads =
+      /MemberExpression$/.test(owner?.type ?? "") || above.at(-2)?.type === "ObjectPattern";
+    if (reads && ["retry", "currentRetry"].some((word) => namesMember(node, owner, word)))
+      found.push(`${file}:${lineNumber(node)}`);
+  });
+  return found;
 }
 
 describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
@@ -269,20 +199,22 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
     const found = files.flatMap((file) =>
       retrySettings(file, readFileSync(resolve(ROOT, file), "utf-8")),
     );
-    expect(found).toEqual([]);
+    expect(found, "`retries` may only be the literal 0 in an E2E root (see the header)").toEqual(
+      [],
+    );
   });
 
   it("reads the attempt number in no E2E root", () => {
     const found = trackedFiles()
       .filter((file) => /\.[cm]?[jt]sx?$/.test(file) && roots.some((root) => inRoot(file, root)))
       .flatMap((file) => attemptReads(file, readFileSync(resolve(ROOT, file), "utf-8")));
-    expect(found).toEqual([]);
+    expect(found, "an E2E test may not read which attempt it is on (see the header)").toEqual([]);
   });
 
   it("the Playwright config keeps an explicit `retries: 0`", () => {
     // Playwright's default is 0, but the explicit value carries the #1008 comment.
     const config = readFileSync(resolve(ROOT, "packages/e2e/playwright.config.ts"), "utf-8");
-    expect(blank(config, true)).toMatch(/\bretries:\s*0,/);
+    expect(config).toMatch(/^ {2}retries: 0,$/m);
   });
 
   it("passes no `--retries` or `--last-failed` flag anywhere a process is started from", () => {
@@ -312,11 +244,11 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
   describe("what the scan catches", () => {
     it.each([
       ["a config value", "export default { retries: 2 };"],
-      ["a value on CI", "retries: process.env.CI ? 2 : 0,"],
+      ["a value on CI", "({ retries: process.env.CI ? 2 : 0 });"],
       ["a constant", "const n = 1;\nexport default { retries: n };"],
       ["a describe-level retry", "test.describe.configure({ retries: 2 });"],
       ["a shorthand property", "test.describe.configure({ retries });"],
-      ["a project-level value", "projects: [{ name: 'c', retries: 1 }]"],
+      ["a project-level value", "({ projects: [{ name: 'c', retries: 1 }] });"],
       ["a Mocha call", "this.retries(3);"],
       ["an optional Mocha call", "this.retries?.(3);"],
       ["an assignment", "config.retries = 2;"],
@@ -324,11 +256,14 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["an added assignment", "config.retries += 1;"],
       ["an increment", "config.retries++;"],
       ["a prefix increment", "++config.retries;"],
-      ["a quoted key", '{ "retries": 1 }'],
-      ["a fractional zero", "retries: 0.5,"],
-      ["a zero or more", "retries: 0 || 2,"],
-      ["a zero plus more", "retries: 0 + n,"],
-      ["a zero continued on the next line", "retries: 0\n    || 2,"],
+      ["a quoted key", '({ "retries": 1 });'],
+      ["a computed string key", 'config["retries"] = 1;'],
+      ["code after a template holding a regex", 'f(`${s.replace(/`/g, "")}`);\ng({ retries: 2 });'],
+      ["code after a template holding a comment", "f(`${s /* don't */}`);\nthis.retries(2);"],
+      ["a fractional zero", "({ retries: 0.5 });"],
+      ["a zero or more", "({ retries: 0 || 2 });"],
+      ["a zero plus more", "({ retries: 0 + n });"],
+      ["a zero continued on the next line", "({ retries: 0\n    || 2 });"],
       ["a helper's option", "await withRetry(fn, { retries: 3 });"],
       [
         "code after a regex holding a comment opener",
@@ -370,11 +305,11 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
     });
 
     it.each([
-      ["a zero", "retries: 0,"],
-      ["a last zero", "{ retries: 0 }"],
-      ["a zero on its own line", "{\n  retries: 0\n}"],
+      ["a zero", "({ retries: 0, workers: 1 });"],
+      ["a last zero", "({ retries: 0 });"],
+      ["a zero on its own line", "({\n  retries: 0\n});"],
       ["a Mocha zero", "this.retries(0);"],
-      ["a JSON zero", '{ "retries": 0 }'],
+      ["a quoted zero", '({ "retries": 0 });'],
       ["a line comment", "// retries=2 hid the flake\nconst a = 1;"],
       ["a block comment", "/* retries: 2 */ const a = 1;"],
       ["a test title", 'test("retries nothing on its own", async () => {});'],
@@ -389,13 +324,15 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
     it.each([
       ["a test for a retry only", "expect(testInfo.retry).toBeGreaterThan(0);", 1],
       ["a skipped first attempt", "test.skip(test.info().retry === 0);", 1],
-      ["a destructured attempt", "async ({}, { retry }) => {}", 1],
+      ["a destructured attempt", "test('x', async ({}, { retry }) => {});", 1],
       ["a Mocha attempt", "if (this.test.currentRetry() > 0) {}", 1],
       ["an interpolation", 'test.skip(`${test.info().retry}` === "0");', 1],
       ["a nested template", "f(`a ${b(`${{ c: t.retry }.c}`)} d`);", 1],
       ["a template's text", "test(`free for a retry ${n} \\` retry`, () => {});", 0],
       ["a title and a comment", 'test("free for a retry", () => {}); // retry', 0],
       ["another word", "await openFileWithRetry(path);", 0],
+      ["a variable of the name", "const retry = () => open(); await retry();", 0],
+      ["a quoted name", 'expect(testInfo["retry"]).toBe(1);', 1],
     ])("reads %s as %i attempt read(s)", (_name, source, count) => {
       expect(attemptReads("x.ts", source)).toHaveLength(count);
     });

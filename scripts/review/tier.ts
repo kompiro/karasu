@@ -2521,8 +2521,8 @@ export const JUDGING_WORKFLOWS: readonly string[] = ["review-tier.yml", "low-pr-
 /**
  * Refuses to give a tier in a workflow that is not one of {@link JUDGING_WORKFLOWS}
  * (TPL-3286): one that judges only when the PR opens, or skips some paths, would let
- * a PR through on an old or missing judgment. So a new one fails the first time it
- * runs, however it starts this file. GitHub sets the variable and does not let a
+ * a PR through on an old or missing judgment. So it gets no tier from this file. (The PR
+ * that adds one already fails `tier-importers.test.ts`.) GitHub sets the variable and does not let a
  * workflow override it.
  */
 function assertJudgingWorkflow(): void {

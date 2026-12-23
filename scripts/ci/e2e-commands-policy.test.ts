@@ -19,8 +19,9 @@ import {
 // also be run again around the runner (`test || test`, a loop, a second step after
 // `continue-on-error`), and the second run overwrites the report of the first. So how
 // CI starts a suite is pinned:
-// - a step that names an E2E package, its directory or a runner, or runs the tests of
-//   every package, must be exactly one of `COMMANDS`, with no key beyond `STEP_KEYS`;
+// - a step whose `run:` names an E2E package, its directory or a runner, or runs the
+//   tests of every package, must be exactly one of `COMMANDS`, with no key beyond
+//   `STEP_KEYS`. No action input or `env:` value may hold such a command;
 // - a job runs at most one suite, and neither the job nor the step may pass on a
 //   failure;
 // - after a Playwright suite, `playwright-flaky-summary.ts` fails the job when the run
@@ -47,20 +48,41 @@ const STEP_KEYS = ["name", "id", "if", "timeout-minutes", "env", "run"];
 type Map = { [key: string]: Yaml };
 const packages = e2ePackages();
 
-/** Whether a shell command names an E2E package or runner, or tests every package. */
-function namesE2e(command: string, known: readonly E2ePackage[]): boolean {
-  if (command === SUMMARY) return false;
-  const words = command.split(/[\s"'`;&|()=]+/);
+const escaped = (text: string) => text.replace(/[.\\/@]/g, "\\$&");
+
+/** Whether `text` starts an E2E package, wherever it is written: its name, a filter or path to it, a runner. */
+function startsE2e(text: string, known: readonly E2ePackage[]): boolean {
+  if (text === SUMMARY) return false;
+  const dirs = known.map(({ dir }) => escaped(dir)).join("|");
+  // pnpm resolves `--filter e2e` without the scope.
+  const short = known.map(({ name }) => escaped(name.replace(/^@[^/]+\//, ""))).join("|");
   return (
-    known.some(({ name, dir }) =>
-      words.some((word) => word.includes(name) || `${word}/`.includes(`${dir}/`)),
+    known.some(({ name }) => text.includes(name)) ||
+    new RegExp(`\\s(?:-F|--filter)[\\s=]*\\S*\\b(?:${short})\\b`).test(text) ||
+    new RegExp(
+      `(?:\\bcd|\\s-C|--dir|--prefix|\\b(?:node|tsx|bash|sh))[\\s=]+\\S*(?:${dirs})(?![\\w-])`,
+    ).test(text) ||
+    /\bplaywright["',\s]+test\b|(?:^|[\s;&|(])(?:vscode-test|mocha|extest)(?=$|[\s;&|)])/.test(
+      text,
     ) ||
-    /\b(?:playwright|vscode-test|mocha|extest)\b(?!-)/.test(command) ||
     // `-r test`, or a filter that is a pattern: it reaches the E2E packages too.
-    (/\btest\b/.test(command) &&
-      /\s(?:-r|--recursive)\b|\s(?:-F|--filter)[\s=]*\S*[*!^{[]/.test(command))
+    (/\btest\b/.test(text) && /\s(?:-r|--recursive)\b|\s(?:-F|--filter)[\s=]*\S*[*!^{[]/.test(text))
   );
 }
+
+/** For a `run:`, stricter: any mention of a package's directory or of a runner. */
+const mentionsE2e = (command: string, known: readonly E2ePackage[]) =>
+  startsE2e(command, known) ||
+  known.some(({ dir }) => new RegExp(`${escaped(dir)}(?![\\w-])`).test(command)) ||
+  /\b(?:playwright|vscode-test|mocha|extest)\b(?!-)/.test(command);
+
+/** Every line of every string under `value`, but comment lines. */
+const linesIn = (value: Yaml | undefined): string[] =>
+  typeof value === "string"
+    ? shellCommands(value).filter((line) => !line.startsWith("//"))
+    : value && typeof value === "object"
+      ? Object.values(value).flatMap((item) => linesIn(item as Yaml))
+      : [];
 
 /** What is wrong with how a job (or a composite action) runs E2E suites. */
 function problems(job: Map, workflow: Map, known: readonly E2ePackage[]): string[] {
@@ -70,16 +92,29 @@ function problems(job: Map, workflow: Map, known: readonly E2ePackage[]): string
   );
   const found: string[] = [];
   const suites: { index: number; kind: string }[] = [];
+  for (const line of [...linesIn(workflow.env), ...linesIn(job.env)]) {
+    if (startsE2e(line, known)) found.push(`\`env:\` holds a command that starts E2E: ${line}`);
+  }
   steps.forEach((step, index) => {
     const run = typeof step.run === "string" ? step.run : "";
-    const script = String(asMap(step.with).script ?? "");
     const dir = String(step["working-directory"] ?? (defaultDir[1] || defaultDir[0]));
-    const texts = [...shellCommands(run), ...shellCommands(script)];
+    // A command can also sit in an input of an action, or in a variable the step runs.
+    const aside = [...linesIn(step.with), ...linesIn(step.env)];
     const inPackage = known.some((pkg) => `${dir}/`.includes(`${pkg.dir}/`));
-    if (!(run !== "" && inPackage) && !texts.some((text) => namesE2e(text, known))) return;
+    const mentioned =
+      (run !== "" && inPackage) || shellCommands(run).some((text) => mentionsE2e(text, known));
+    const smuggled = aside.find((text) => startsE2e(text, known));
+    if (smuggled !== undefined) {
+      found.push(`step ${index} starts E2E from outside its \`run:\`: ${smuggled}`);
+      return;
+    }
+    if (!mentioned) return;
     const kind = Object.hasOwn(COMMANDS, run.trim()) ? COMMANDS[run.trim()] : undefined;
     if (kind === undefined) {
-      found.push(`step ${index} runs an E2E package in a way that is not listed`);
+      found.push(
+        `step ${index} names an E2E package or runner, and \`${run.trim()}\` is not in COMMANDS of ` +
+          "scripts/ci/e2e-commands-policy.test.ts. List it there: as `no suite` if it runs no test",
+      );
       return;
     }
     if (kind === "no suite") return;
@@ -147,12 +182,27 @@ describe("CI runs each E2E suite once and checks it (TPL-1171 #5, TPL-976 #4)", 
     expect(Object.keys(e2e).filter((name) => /^(?:pre|post)/.test(name))).toEqual([]);
     expect(Object.keys(vscode).filter((name) => /^(?:pre|post)/.test(name))).toEqual(["pretest"]);
     expect(vscode.pretest).not.toMatch(/vscode-test|run-webview|\btest\b/);
-    const calls = (file: string, name: string) =>
+    // Mocha has no check of the run behind it, so the calls are pinned where they stand:
+    // a loop, a `catch` or a condition around one would indent it.
+    const runner = (file: string) =>
       readFileSync(resolve(ROOT, "packages/vscode-e2e", file), "utf-8")
         .split("\n")
-        .filter((line) => !/^\s*(?:\*|\/\/|\/\*)/.test(line) && line.includes(`${name}(`)).length;
-    expect(calls("run-webview-tests.mjs", "runExtester")).toBe(1);
-    expect(calls("extester-bootstrap.mjs", "runTests")).toBe(1);
+        .filter((line) => !/^\s*(?:\*|\/\/|\/\*)/.test(line));
+    const using = (file: string, name: string) =>
+      runner(file).filter((line) => line.includes(name) && !line.startsWith("import "));
+    expect(
+      [
+        ...using("run-webview-tests.mjs", "runExtester"),
+        ...using("run-webview-tests.mjs", "exitCode"),
+        ...using("extester-bootstrap.mjs", "runTests"),
+      ],
+      "run the suite once here: a retry hides a flake (TPL-1171)",
+    ).toEqual([
+      "const exitCode = await runExtester({",
+      "const exitCode = await runExtester({",
+      "process.exit(exitCode);",
+      "  return await extester.runTests(testGlob, {",
+    ]);
   });
 
   it("starts them from no other tracked file", () => {
@@ -171,13 +221,20 @@ describe("CI runs each E2E suite once and checks it (TPL-1171 #5, TPL-976 #4)", 
         readFileSync(resolve(ROOT, file), "utf-8")
           .split("\n")
           .filter((line) => !/^\s*(?:\*|\/\/|\/\*|#(?!!))/.test(line))
-          .some(
-            (line) =>
-              packages.some(({ name }) => line.includes(name)) ||
-              /\bplaywright["',\s]+test\b/.test(line),
-          ),
+          .some((line) => startsE2e(line, packages)),
       );
     expect(found).toEqual([".changeset/config.json", "scripts/report/screenshot.ts"]);
+  });
+
+  it.each([
+    ['"browser:ci": "cd packages/e2e && (pnpm test || pnpm test)",', true],
+    ["pnpm --filter=vscode-e2e test", true],
+    ["node packages/vscode-e2e/run-webview-tests.mjs", true],
+    ['spawnSync("npx", ["playwright", "test"]);', true],
+    ['const E2E_TESTS_DIR = "packages/e2e/tests";', false],
+    ['glob: "{packages/app/src/**,packages/e2e/tests/**}"', false],
+  ])("reads `%s` as a start: %s", (line, starts) => {
+    expect(startsE2e(line, packages)).toBe(starts);
   });
 
   describe("what it catches", () => {
@@ -207,6 +264,9 @@ describe("CI runs each E2E suite once and checks it (TPL-1171 #5, TPL-976 #4)", 
       ["a `--dir`", [{ run: "pnpm --dir=./packages/e2e test" }]],
       ["a recursive run", [{ run: "pnpm -r test" }]],
       ["a filter pattern", [{ run: "pnpm --filter './packages/*' test" }]],
+      ["a filter without the scope", [{ run: "pnpm --filter e2e test || pnpm --filter e2e test" }]],
+      ["a run from an action's input", [{ uses: "x", with: { run: `${TEST} || ${TEST}` } }]],
+      ["a command in a variable", [{ run: "$SUITE || $SUITE", env: { SUITE: TEST } }]],
       ["a run from github-script", [{ uses: "x", with: { script: `exec("${TEST}")` } }]],
     ])("flags %s", (_name, steps) => {
       expect(problems({ steps }, {}, known)).toHaveLength(1);
@@ -214,6 +274,7 @@ describe("CI runs each E2E suite once and checks it (TPL-1171 #5, TPL-976 #4)", 
 
     it("flags a job that may fail, and a default directory", () => {
       const job = { steps: [RUN, CHECK] };
+      expect(problems({ ...job, env: { SUITE: TEST } }, {}, known)).toHaveLength(1);
       expect(problems({ ...job, "continue-on-error": "true" }, {}, known)).toHaveLength(1);
       const defaults = { run: { "working-directory": "packages/e2e" } };
       expect(problems({ steps: [{ run: "pnpm test" }], defaults }, {}, known)).toHaveLength(1);
@@ -225,6 +286,7 @@ describe("CI runs each E2E suite once and checks it (TPL-1171 #5, TPL-976 #4)", 
       ["another package's tests", [{ run: "pnpm --filter ./packages/cli run test:pack" }]],
       ["a lint of the specs", [{ run: "pnpm run lint:e2e-command-coverage" }]],
       ["a recursive typecheck", [{ run: "pnpm -r run typecheck" }]],
+      ["an upload of the report", [{ uses: "x", with: { path: "packages/e2e/test-results" } }]],
       ["a comment", [{ run: `# ${TEST}\necho ok` }]],
     ])("leaves %s alone", (_name, steps) => {
       expect(problems({ steps }, {}, known)).toEqual([]);

@@ -22,8 +22,8 @@ import { JUDGING_WORKFLOWS } from "../review/tier.ts";
 //   upstream job it waits for, no stub that reports its check name without
 //   judging (#5).
 //
-// Another workflow that judges has to name the classifier, which `tier-importers.test.ts`
-// lets no unlisted file do. The classifier also refuses to give a tier in a workflow that
+// Another workflow that judges has to name the classifier or the Low PR merger,
+// which `tier-importers.test.ts` lets no unlisted file do. The classifier also refuses to give a tier in a workflow that
 // is not on `JUDGING_WORKFLOWS` (`tier-self-check.test.ts`). Every workflow on that list
 // is held by a test, which the first case below checks, and has no job but the known ones.
 //

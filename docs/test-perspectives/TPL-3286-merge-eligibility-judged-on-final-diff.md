@@ -175,7 +175,7 @@ scope:
   title や本文をスクリプトの中で取りにいく検査には届かないので、項目 17 の印にはしない
 - `scripts/review/tier-importers.test.ts`：test 以外の追跡ファイルが `tier.ts` から取り込む値を構文木で読み、許した一覧と
   一致すること（項目 7）。分類器の関数を直接呼んで段階を決めるスクリプトは、上の確認を通らないので、新しい import が
-  増えたら落とす。さらに、散文と test 以外の追跡ファイルで `tier.ts` の名前を書いた行（コメント行を除く）が、許した一覧と
+  増えたら落とす。さらに、散文と test 以外の追跡ファイルで `tier.ts` か、それで判定する `low-pr-merger.ts` の名前を書いた行（コメント行を除く）が、許した一覧と
   一致すること（項目 1・5・7）。判定する workflow・composite action・スクリプトを足すと、その PR で落ちる。届かないもの：
   実行時に組み立てた名前と、分類器のコードの写し
 - `scripts/review/low-pr-merger-flow.test.ts`：Low の PR の merger（#3673）が、判定した head の SHA で結論を出すこと、

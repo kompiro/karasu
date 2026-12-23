@@ -6,10 +6,10 @@ import { ROOT, trackedFiles } from "./workflow-yaml";
 // keep them free of retries: `e2e-retries-policy.test.ts` (settings) and
 // `e2e-commands-policy.test.ts` (how CI runs them).
 
-/** Dependencies that bring a test runner with a `retries` option. */
-const RUNNERS = ["@playwright/test", "mocha", "@vscode/test-cli", "vscode-extension-tester"];
+/** Dependencies, beside Playwright, that bring a test runner with a `retries` option. */
+const RUNNERS = ["mocha", "@vscode/test-cli", "vscode-extension-tester"];
 const RUNNER_CONFIG =
-  /^(?:playwright(?:\.[\w-]+)?\.config|\.vscode-test|\.mocharc)\.[cm]?[jt]s$|^\.mocharc\.(?:jsonc?|ya?ml)$/;
+  /^(?:playwright(?:[.-][\w-]+)?\.config|\.vscode-test|\.mocharc)\.[cm]?[jt]s$|^\.mocharc\.(?:jsonc?|ya?ml)$/;
 
 export interface E2ePackage {
   readonly dir: string;
@@ -28,8 +28,11 @@ export function e2ePackages(): E2ePackage[] {
         scripts?: Record<string, string>;
       } & Record<string, Record<string, string> | undefined>;
       const deps = { ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies };
-      if (!RUNNERS.some((runner) => runner in deps)) return [];
-      const playwright = "@playwright/test" in deps;
+      // The component-testing packages (`@playwright/experimental-ct-react`) run it too.
+      const playwright = Object.keys(deps).some((dep) =>
+        /^@playwright\/(?:test$|experimental-ct-)/.test(dep),
+      );
+      if (!playwright && !RUNNERS.some((runner) => runner in deps)) return [];
       return [{ dir: dirname(file), name: pkg.name, playwright, scripts: pkg.scripts ?? {} }];
     });
 }

@@ -127,11 +127,23 @@ describe("nightly tracking issue follows the suite's verdict (ADR-3257)", () => 
     expect(calls[0].body).toContain("the retry check failed");
   });
 
+  it("leaves the tracker alone when the suite passed but the retry check did not run", async () => {
+    const { calls } = await runNotify({
+      jobResult: "cancelled",
+      testOutcome: "success",
+      retryCheck: "",
+      openIssues: [{ number: 7 }],
+    });
+    expect(calls).toEqual([]);
+  });
+
   it("hands the retry check's outcome to the notify step", () => {
     const workflow = readFileSync(WORKFLOW, "utf8");
     expect(workflow).toContain("retry-check: ${{ steps.retry-check.outcome }}");
     expect(workflow).toContain("RETRY_CHECK: ${{ needs.e2e.outputs.retry-check }}");
-    expect(workflow).toMatch(/id: retry-check\n(?:.*\n){2}\s+run: .*playwright-flaky-summary/);
+    expect(workflow).toMatch(
+      /id: retry-check\n(?:(?! +- ).*\n)*? +run: .*playwright-flaky-summary/,
+    );
   });
 
   it("leaves the tracker alone when the job was cancelled before a verdict", async () => {

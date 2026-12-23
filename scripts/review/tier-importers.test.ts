@@ -13,7 +13,7 @@ import { ROOT, trackedFiles } from "../ci/workflow-yaml";
 // The imports are read from the syntax tree, in any spelling: static, side-effect,
 // re-export, `import()`, `require()` and `import x = require()`. A type-only import
 // runs nothing. Code outside those files (a workflow's inline script, a shell script)
-// is covered by the second pin: every line that names `tier.ts` at all. Out of reach: a
+// is covered by the second pin: every line that names `tier.ts`, or the Low PR merger that judges with it. Out of reach: a
 // name put together at run time, and a copy of the code itself.
 
 const TIER = "scripts/review/tier.ts";
@@ -28,12 +28,19 @@ const ALLOWED: Record<string, string[]> = {
   "scripts/coderabbit/await-review.ts": ["gitFacts"],
 };
 
-/** Every line of code, in any tracked file but prose and tests, that names `tier.ts`. */
+/** Every line of code, in any tracked file but prose and tests, that names a judging script. */
 const NAMED: Record<string, string[]> = {
   // The reviewed judging step (`review-tier-policy.test.ts` pins the whole script).
   ".github/workflows/review-tier.yml": [
     'if git cat-file -e "origin/$BASE:$dir/tier.ts" 2>/dev/null; then',
     'node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$dir/tier.ts" check --pr "$PR"',
+  ],
+  ".github/workflows/low-pr-merger.yml": [
+    "run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/review/low-pr-merger.ts judge",
+    "run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/review/low-pr-merger.ts notify",
+  ],
+  "scripts/review/await-low-merge.ts": [
+    'import { checkTier, gh, restGitHub } from "./low-pr-merger.ts";',
   ],
   "scripts/coderabbit/await-review.ts": ['import { gitFacts } from "../review/tier.ts";'],
   "scripts/lint/design-doc-refs.ts": [
@@ -43,7 +50,10 @@ const NAMED: Record<string, string[]> = {
   "scripts/review/low-pr-merger-notice.ts": [
     '"`tier.ts check` does not pass on this head: the change is not Low, the local review record " +',
   ],
-  "scripts/review/low-pr-merger.ts": ['import { checkPr } from "./tier.ts";'],
+  "scripts/review/low-pr-merger.ts": [
+    'import { checkPr } from "./tier.ts";',
+    'console.error("usage: low-pr-merger.ts [judge | notify]");',
+  ],
   "scripts/review/test-changes.ts": ['import type { ChangedFile, Hunk } from "./tier.ts";'],
 };
 
@@ -55,7 +65,9 @@ const naming = (source: string): string[] =>
     .filter(
       (line) =>
         !/^(?:\/\/|\/?\*|#(?!!))/.test(line) &&
-        /\btier\.(?:test\.)?[cm]?[jt]s\b|(?:review|\.)\/tier\b/.test(line),
+        /\b(?:tier|low-pr-merger)\.(?:test\.)?[cm]?[jt]s\b|(?:review|\.)\/(?:tier|low-pr-merger)(?![\w-])/.test(
+          line,
+        ),
     );
 
 type Node = { type: string; [key: string]: unknown };
@@ -136,7 +148,7 @@ describe("only reviewed scripts import the classifier (TPL-3286 #7)", () => {
     expect(Object.fromEntries(found)).toEqual(ALLOWED);
   });
 
-  it("names tier.ts nowhere but in the listed lines", () => {
+  it("names a judging script nowhere but in the listed lines", () => {
     const files = trackedFiles().filter(
       (file) =>
         file !== TIER &&
@@ -147,7 +159,10 @@ describe("only reviewed scripts import the classifier (TPL-3286 #7)", () => {
     const found = files
       .map((file) => [file, naming(readFileSync(resolve(ROOT, file), "utf-8"))] as const)
       .filter(([, lines]) => lines.length > 0);
-    expect(Object.fromEntries(found)).toEqual(NAMED);
+    expect(
+      Object.fromEntries(found),
+      "a line that names tier.ts or low-pr-merger.ts is new or changed: check that it gives no tier, then list it in NAMED",
+    ).toEqual(NAMED);
   });
 
   it.each([
