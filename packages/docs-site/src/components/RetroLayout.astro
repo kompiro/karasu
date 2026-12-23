@@ -95,7 +95,11 @@ const { title, description } = Astro.props;
       }
       header.hero {
         text-align: center;
-        background: radial-gradient(900px 400px at 50% -10%, rgba(201, 162, 39, 0.16), transparent 70%);
+        background: radial-gradient(
+          900px 400px at 50% -10%,
+          rgba(201, 162, 39, 0.16),
+          transparent 70%
+        );
         border-bottom: 1px solid var(--line);
       }
       .crow-mark {
@@ -123,10 +127,16 @@ const { title, description } = Astro.props;
   <body>
     <div class="topbar">
       <!-- Relative to this page's own fixed route, so base-agnostic. -->
-      <a class="back" href="../" data-i="backHome">← karasu docs</a>
+      <a class="back" href="../" data-i="backHome">
+        ← karasu docs
+      </a>
       <span class="langtoggle">
-        <button data-lang="en" onclick="setLang('en')">English</button>
-        <button data-lang="ja" onclick="setLang('ja')">日本語</button>
+        <button data-lang="en" onclick="setLang('en')">
+          English
+        </button>
+        <button data-lang="ja" onclick="setLang('ja')">
+          日本語
+        </button>
       </span>
     </div>
     <slot />
