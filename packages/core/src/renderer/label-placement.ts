@@ -910,9 +910,11 @@ export function resolveLabelPlacements(
       // beside its own. A label across a dimmed line can still be read, so it
       // goes there rather than away from its line, beside another's, or off
       // the canvas.
-      if (seat.cost > 0 || !isBeside(seat.box, ownLine)) {
+      const besideOwn = isBeside(seat.box, ownLine);
+      if (seat.cost > 0 || !besideOwn) {
         const over = seekGhost(lines, ownLine);
-        if (over.cost < seat.cost || (over.cost === seat.cost && isBeside(over.box, ownLine))) {
+        const nearer = !besideOwn && isBeside(over.box, ownLine);
+        if (over.cost < seat.cost || (over.cost === seat.cost && nearer)) {
           seat = over;
         }
       }

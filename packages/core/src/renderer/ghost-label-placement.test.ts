@@ -58,6 +58,22 @@ const horizontal = (index: number, y: number): EdgeLine =>
 
 const frameAt = (rect: Rect) => frameBorder({ id: "F", label: "F", ...rect, ghost: false }, 0);
 
+/**
+ * Upright ghost lines from y 80 to 120, closer together than a 95px label is
+ * wide: they cut every seat beside a horizontal line at y 100.
+ */
+const upright = Array.from({ length: 9 }, (_, i) => {
+  const x = 155 + (i - 4) * 90;
+  return edgeLine(
+    i + 1,
+    [
+      { x, y: 80 },
+      { x, y: 120 },
+    ],
+    0,
+  );
+});
+
 describe("ghost labels and the other ghost lines (#4135)", () => {
   // Ghost edge 1 runs through the default box (y 83..98) of the label on edge 0.
   const ghostLines = [horizontal(0, 100), horizontal(1, 90)];
@@ -93,26 +109,37 @@ describe("ghost labels and the other ghost lines (#4135)", () => {
   });
 
   it("crosses another ghost line rather than stand away from its own", () => {
-    // Upright ghost lines, closer together than the label is wide, cut every seat
-    // beside the line. The first seat above their ends is clear, and nearest the
-    // label's own line, but stands two steps off it.
-    const upright = Array.from({ length: 9 }, (_, i) => {
-      const x = 155 + (i - 4) * 90;
-      return edgeLine(
-        i + 1,
-        [
-          { x, y: 80 },
-          { x, y: 120 },
-        ],
-        0,
-      );
-    });
+    // The first seat above the upright lines is clear, and nearest the label's own
+    // line, but stands two steps off it.
     const inputs = [ghostLabel(0, { x: 200, y: 100 })];
     const placed = resolveLabelPlacements(inputs, [], [], [], {
       ghostLines: [horizontal(0, 100), ...upright],
     });
     expect(inputs[0].deferred).toBeUndefined();
     expect(placed.size).toBe(0);
+  });
+
+  it("keeps a clear seat beside its line over an equal one across another ghost line", () => {
+    // Under the card only seats below the line are left, all nearer the other line.
+    const inputs = [ghostLabel(0, { x: 200, y: 100 })];
+    const placed = resolveLabelPlacements(
+      inputs,
+      [{ x: -400, y: 0, width: 1200, height: 92 }],
+      [],
+      [],
+      { ghostLines: [horizontal(0, 100), horizontal(1, 106)] },
+    );
+    expect(placed.get(0)).toEqual({ x: 200, y: 130 });
+  });
+
+  it("moves a ghost label off the line of an edge that is not a ghost", () => {
+    const inputs = [ghostLabel(0, { x: 200, y: 100 })];
+    const real = horizontal(1, 90);
+    const placed = resolveLabelPlacements(inputs, [], [real], [], {
+      ghostLines: [horizontal(0, 100)],
+    });
+    const box = labelBox(placed.get(0)!, 95, 11);
+    expect(countLabelLinePenetrations([{ index: 0, box }], [real])).toBe(0);
   });
 
   it("leaves a ghost label clear of every line where it is (byte-stable)", () => {
@@ -164,6 +191,15 @@ describe("ghost labels and the borders their own line crosses (#4135)", () => {
       ghostLines: [line],
     });
     expect(placed.get(0)).toEqual({ x: 185, y: 100 });
+  });
+
+  it("crosses the border and another ghost line together when only that stays beside", () => {
+    const inputs = [ghostLabel(0, { x: 200, y: 100 })];
+    const placed = resolveLabelPlacements(inputs, [], [], [from, to], {
+      ghostLines: [line, ...upright],
+    });
+    expect(inputs[0].deferred).toBeUndefined();
+    expect(placed.size).toBe(0);
   });
 });
 
@@ -233,8 +269,8 @@ system Shop {
 }
 `;
 
-  function placed(viewPath: string[]) {
-    const parsed = Parser.parse(source);
+  function placed(viewPath: string[], text = source) {
+    const parsed = Parser.parse(text);
     expect(parsed.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
     const { systems, ownerIndex } = parsed.value;
     const styles = resolveStyles(systems, [getBuiltinStyleSheet()]);
@@ -310,4 +346,12 @@ system Shop {
       }
     });
   }
+
+  it("counts the line of an edge without a label too", () => {
+    const unlabelled = source.replace(' "sends the receipt"', "");
+    const { labels, ghostLines } = placed(["Portal", "Web"], unlabelled);
+    expect(labels.map((l) => l.text)).toEqual(["pays now"]);
+    expect(ghostLines).toHaveLength(2);
+    expect(linesNear(labels[0].box, ghostLines, 2)).toEqual([labels[0].index]);
+  });
 });
