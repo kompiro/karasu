@@ -43,7 +43,10 @@ const COMMANDS: Record<string, "playwright" | "mocha" | "no suite"> = {
   "pnpm --filter @karasu-tools/e2e exec playwright install --with-deps chromium": "no suite",
   "pnpm --filter @karasu-tools/e2e exec playwright install-deps chromium": "no suite",
 };
-/** The other files that name an E2E package or its directory. None starts a suite. */
+/**
+ * The other files that name an E2E package or its directory. Review holds that none starts
+ * a suite: the scan of their lines sees a shell command, not every call from code.
+ */
 const NAMING = [
   ".changeset/config.json",
   ".claude/skills/pr-verify/scripts/playwright.preview.config.mts",
@@ -60,7 +63,7 @@ const NAMING = [
   "scripts/lint/vitest-projects-sync.ts",
   "scripts/report/screenshot.ts",
 ];
-/** The lines there that read like a start and are not one. */
+/** The lines, in any of the files read, that look like a start and are not one. */
 const HARMLESS = [
   '.changeset/config.json: "@karasu-tools/e2e",',
   '.changeset/config.json: "@karasu-tools/vscode-e2e"',
