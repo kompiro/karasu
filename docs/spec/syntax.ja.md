@@ -2163,7 +2163,7 @@ import { OrderSystemV2.OrderService } from "./services.krs"
 
 素の id（`import { ECommerce }`）も引き続き機能する — id が一意に定まる場合は最も簡潔な形式であり続ける。
 
-素の id が `system` の**中**のノードを名指すとき、ノードは import 元のファイルにある同じ id の `system` に入る。その `system` が無ければ何も読み込まれず、`import-target-not-placed`（warning）がそれを知らせる。path で書けば、ノードは `system` ごと入る:
+素の id が `system` の**中**のノードを名指すとき、ノードは import 元のファイルにある同じ id の `system` に入る。`system` は、そのファイルが宣言したものでも、どれかの `import` の行が持ち込んだものでもよい。その `system` が無ければ何も読み込まれず、`import-target-not-placed`（warning）がそれを知らせる。path で書けば、ノードは `system` ごと入る:
 
 ```krs
 // index.krs（services.krs の中身: system ECPlatform { service ECommerce { … } }）
@@ -2183,7 +2183,7 @@ system Backoffice {
 }
 ```
 
-この warning は、ファイルのすべての `import` の行を読んでから決まる。その path で持ち込まれるものを、ほかの行がすべて持ち込んでいれば出ない。1 つの id が、import 先で複数のもの（2 つの `system` のそれぞれのノード、`system`、トップレベルの `service`、deploy unit）を指すことがある。どれも入らなかったときにだけ出る。
+`import` の行の順番には依らない（S7）。後の行が `system` を持ち込めば、この warning は出ない。1 つの id が、import 先で複数のもの（2 つの `system` のそれぞれのノード、`system`、トップレベルの `service`、deploy unit）を指すことがある。どれも入らなかったときにだけ出る。
 
 #### 失敗時の挙動
 
@@ -2236,7 +2236,7 @@ importer が吸収するもの:
   - **別々の宣言**: `duplicate-node-in-system` エラーになり、先のものが残る。2 つ目をどの import 形が持ち込んだか（ファイル全体、`import { S }`、`import { A }`、`import { S.A }`）は問わない。`database` / `queue` / `storage` は、エラーにせず合わせる（S4.5）
   - **kind が違う**: 同じエラーになる。兄弟の id は kind によらず一意なので、`client A` と `service A` は、片方に中身が無くても衝突する。`A` を通る path import（`import { S.A.B }`）が別の kind に当たると、`A` を報告し、`B` は入らない
   - **中身の無い `service`**（子・エッジ・境界がどれも無い）は、「定義は別の場所にある」という意味なので、2 つ目の宣言には数えない。どちらが先に届いても 1 つのノードになる。子・エッジ・境界・`label`・プロパティは中身のあるほうのものになり、path import が足した部分は残る。タグとアノテーションは、中身の無い側に書かれていればそれが勝ち、facet は両方を合わせる。中身の無いもの同士も 1 つのノードになり、タグとアノテーションは、先に届いたもののうち書かれているものが、`label` とプロパティは先に届いたほうのものが残る（#3720）。トップレベルでも同じである。ただしトップレベルでは、別々の宣言の中身か部分をそれぞれ持つ 2 つの `service` は、同じ中身の無い宣言が両方の背後にあっても、並んだまま残る
-  - **素の id で名指したトップレベルの `service`**（`import { A }`）は、次のうち最初に当てはまるところに入る:
+  - **素の id で名指したトップレベルの `service`**（`import { A }`）は、そのファイルのほかの import をすべて merge したあとで（S7）、次のうち最初に当てはまるところに入る:
     1. それを求める `system` のすべて。求めるのは、中身の無い `A` を宣言した `system` と、`A` を端点とするエッジを直下に持ち、`system` の中に中身つきで書かれた `A` も、別の kind の `A` も持たない `system` である。エッジの端点は、`S` に書いた `S.A.B` のように、その `system` から `A` を通る完全な path でもよい。定義が入ったあとも求めるままなので、別の定義が続けて届くと、そこで衝突になる
     2. path import が `A` を（全体でも部分でも）置いた `system` のうち、その中身が `system` の中に書かれたものでないもののすべて
     3. `system` の中に中身つきで書かれた `A` を持つ `system`。そこで衝突になる。届いた `A` に中身が無ければ衝突せず、該当する `system` のすべてに入る
@@ -2356,16 +2356,15 @@ system Blog {
 
 `mergedFile` の順序は以下で決まる:
 
-1. import 宣言は各ファイル内で source order で処理される
+1. import 宣言は各ファイル内で source order で処理される。ただし、素の id のエントリ（`import { A }`）が `system` の中のノードかトップレベルの `service` を名指すときは、そのファイルのほかの import をすべて merge するまで待つ。そのあと、`system` の中のノードを source order で置き、続けてトップレベルの `service` を source order で置く
 2. ディレクトリ import はファイル名のアルファベット順で展開される
 3. ノードは merged コレクションへの初回登場時に挿入される（以降の merge は find-or-create で既存エントリを変更するだけ）
 
 同じプロジェクトは常に同じ merged AST を生成する。
 
-`import` の行を入れ替えると、merge 後のノードの並び順と、別々の宣言が衝突したときにどちらが残るかは変わりうる。衝突があるかどうかは変わらない。衝突が無ければ、どの順序でもノードは同じで、診断のコードと対象の id も同じである（同じ診断が出る回数は変わりうる）。例外は次の 2 つである:
+だから、素の id の import がノードをどこに置くかは、その行の位置に依らない。`system` や、そのノードを求めるエッジは、後の行で届いてもよい。ほかの import の形が持ち込んだノードと衝突したときは、そちらが残る。
 
-- 素の id の import。ノードは、その行を読んだ時点で `system` に置き場所があればそこに入る。だから、そこで衝突するかどうかと、`import-target-not-placed` が出るかどうかも行の位置で決まる（#4047）
-- 1 つのブロックの背後に複数の宣言があり、上の規則がどれのものかを決めていないときの `label`・ほかのプロパティ・タグ・facet・境界と、それらについての診断（`system-property-conflict`、`contains-target-not-found` など）（#3720、#3809、#4070）
+`import` の行を入れ替えると、merge 後のノードの並び順と、別々の宣言が衝突したときにどちらが残るかは変わりうる。衝突があるかどうかは変わらない。衝突が無ければ、どの順序でもノードは同じで、診断のコードと対象の id も同じである（同じ診断が出る回数は変わりうる）。例外は、1 つのブロックの背後に複数の宣言があり、上の規則がどれのものかを決めていないときの `label`・ほかのプロパティ・タグ・facet・境界と、それらについての診断（`system-property-conflict`、`contains-target-not-found` など）である（#3720、#3809、#4070）。
 
 > **関連 TPL**:
 > - [TPL-1381](../test-perspectives/TPL-1381-import-dag-not-cycle.md) — DAG 経由再到達は循環ではない（S5）

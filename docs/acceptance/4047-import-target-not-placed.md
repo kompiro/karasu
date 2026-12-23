@@ -2,16 +2,17 @@
 type: feature
 ---
 
-# AT: 何も読み込まない素の id の import を知らせる（#4047）
+# AT: 素の id の import は、行の順番に依らずに置かれ、置けなければ知らせる（#4047）
 
-- **日付**: 2026-12-17
-- **関連 Issue**: [#4047](https://github.com/kompiro/karasu/issues/4047)（この AT は、診断の部分だけを扱う。行の順序で置き場所が変わることは扱わない）
-- **関連 ADR**: [ADR-412](../adr/412-named-import-toplevel-service.md)、[ADR-4048](../adr/4048-same-id-arrival.md)
+- **日付**: 2026-12-17（行の順番の部分は 2026-12-23）
+- **関連 Issue**: [#4047](https://github.com/kompiro/karasu/issues/4047)
+- **設計 (ADR)**: [ADR-4047](../adr/4047-bare-id-import-placed-last.md)、[ADR-412](../adr/412-named-import-toplevel-service.md)、[ADR-4048](../adr/4048-same-id-arrival.md)
 - **Related TPLs**: [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md)
-- **対象ファイル**: `packages/core/src/fs/import-resolver.ts`、`packages/core/src/fs/node-arrival.ts`
+- **対象ファイル**: `packages/core/src/fs/bare-id-imports.ts`、`packages/core/src/fs/import-resolver.ts`、`packages/core/src/fs/node-arrival.ts`
 
 > `import { Api }` の `Api` が import 先の `system S` の中にあると、ノードは import 元の `system S` に入る。
-> `system S` が無ければ何も読み込まれない。それを warning で知らせ、直し方を示す。
+> トップレベルの `service` なら、それを求める `system` に入る。どちらも、`import` の行の順番に依らない。
+> `system S` がどの行からも届かなければ何も読み込まれない。それを warning で知らせ、直し方を示す。
 
 ## 受け入れ条件
 
@@ -29,29 +30,39 @@ type: feature
   >
   > ✅ Automated — `packages/i18n/src/render-diagnostic.test.ts` › `names another way in %s where no entry can be written`
 
-- [ ] AT-3: あとの行が `system S` を持ち込んでも、名指した `Api` がそこに無い（別の宣言か、一部だけの）ときは warning が出る
-
-  > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `is reported where a later line brings the system %s`
-
-  あとの行が子をすべて持ち込んでも、エッジ・境界・facet・タグ・アノテーション・ラベルなどが欠けていれば warning が出る
-
-  > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `is reported where later lines bring its parts without its %s`
-  >
-  > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `is reported where a service without content has a %s of its own`
-  >
-  > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `is reported where a place has every part but not the %s`
-
-- [ ] AT-4: その行を持つファイルが 2 つの経路で import されても、warning は 1 件で、その行のあるファイルを指す
+- [ ] AT-3: その行を持つファイルが 2 つの経路で import されても、warning は 1 件で、その行のあるファイルを指す
 
   > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `is reported once, in the file that has the line`
 
-### AC-2: 読み込まれていれば、warning は出ない
+### AC-2: `system` がどの行から届いても、ノードはそこに入る
 
-- [ ] AT-5: import 元に `system S` があるとき、あとの行が同じ `Api` を持ち込むとき、その id が `system`・トップレベルの `service`・deploy unit も指すとき、2 つの `system` の一方のノードが入るとき、そのノードかその中のノードの衝突が error になるときは出ない
+- [ ] AT-4: 後の行が `system S` を持ち込むとき、`Api` は `S` に入り、warning は出ない。`S` に別の宣言の `Api` か、別の kind の `Api` があれば、行がどちらの順でも衝突の error になる
+
+  > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `the node lands where a later line brings the system %s`
+
+- [ ] AT-5: 後の行が `Api` の中のノードだけを path で持ち込んでいても、`Api` のエッジ・境界・facet・ラベルがそろう。中身の無い `Api` のタグ・アノテーション・facet は、後の行が持ち込む中身のある `Api` に付く
+
+  > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `the node has its %s where later lines bring its parts`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `a service without content gives its %s to a later line's`
+
+- [ ] AT-6: import 元に `system S` があるとき、その id が `system`・トップレベルの `service`・deploy unit も指すとき、2 つの `system` の一方のノードが入るときは、warning は出ない
 
   > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `is not reported where %s`
 
-- [ ] AT-6: `system S` の無いファイルで、素の id の import とほかの import の形をどちらの順に組み合わせても、メッセージの示す path を最後の行に足せば何かが増えるときにだけ出る。固定の seed で作った import の組でも同じである
+### AC-3: どの組み合わせでも、行の順番で結果が変わらない
+
+- [ ] AT-7: `system S` の無いファイルで、import の形を 2 つずつ両方の順で組み合わせても、固定の seed で作った 3 つの import を全部の順で並べても、衝突の有無とノードの集合と診断が変わらず、何も診断なしに消えない
+
+  > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `every pair of import forms, into a file without their system (#4047)`
+  >
+  > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `nothing is lost, doubled, or decided by the order, %s`
+
+- [ ] AT-8: トップレベルの定義と、それを求める中身の無い `service` かエッジを、どちらも素の id で名指したとき、3 行をどの順に書いても、定義は `system` に入る
+
+  > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `the definition goes into the system in every order: %s`
+
+- [ ] AT-9: warning は、メッセージの示す path を最後の行に足せば何かが増えるときにだけ出る
 
   > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `%s with %s: reported exactly where it is missing`
   >

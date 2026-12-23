@@ -469,7 +469,7 @@ export const ja: Partial<Translations> = {
   "diagnostic.importIdNotFound.message": ({ id, path }) =>
     `インポートされた識別子 "${id}" が ${path} に見つかりません`,
   "diagnostic.importTargetNotPlaced.message": ({ id, path, systemId, target }) =>
-    `${path} からの "${id}" の import では何も読み込まれません。"${id}" は system "${systemId}" の中にあり、この行の時点でこのファイルに system "${systemId}" がありません。${
+    `${path} からの "${id}" の import では何も読み込まれません。"${id}" は system "${systemId}" の中にありますが、このファイルには system "${systemId}" がありません。${
       target === undefined
         ? `ファイル全体を import するか、このファイルに system "${systemId}" を宣言してください`
         : `system ごと import するには { ${target} } と書いてください`

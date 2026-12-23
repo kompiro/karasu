@@ -4217,7 +4217,7 @@ facet pii {
         "top.krs": `service Api {\n domain Pay {}\n}\n`,
         "extra.krs": extra,
       });
-      expect(child("Api")?.children.map((c) => c.id)).toEqual(["Bill", "Stock", "Pay"]);
+      expect(child("Api")?.children.map((c) => c.id)).toEqual(["Stock", "Bill", "Pay"]);
       expect(codes.filter((c) => c.startsWith("duplicate"))).toEqual([]);
     });
 
@@ -4543,7 +4543,7 @@ facet pii {
         "o.krs": `system S {\n  service Api {\n    domain Extra {}\n  }\n}\n`,
       });
       expect(krsFile.systems.map((s) => parts(s.children))).toEqual([
-        ["Api: Order Extra"],
+        ["Api: Extra Order"],
         ["Api: Order"],
       ]);
       // Both systems of the entry name it, whatever was imported.
