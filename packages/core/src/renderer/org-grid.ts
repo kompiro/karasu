@@ -3,16 +3,16 @@
 // Shape mode constants
 export const CARD_WIDTH = 220;
 export const CARD_HEIGHT = 120;
-export const CARD_GAP = 20;
-export const CARDS_PER_ROW = 3;
+const CARD_GAP = 20;
+const CARDS_PER_ROW = 3;
 export const PADDING = 40;
 export const HEADER_HEIGHT = 36;
 
 // Icon mode constants
 export const ICON_CARD_WIDTH = 160;
 export const ICON_TITLE_HEIGHT = 28;
-export const ICON_CARD_HEIGHT_SHORT = 56;
-export const ICON_CARD_HEIGHT_LONG = 100;
+const ICON_CARD_HEIGHT_SHORT = 56;
+const ICON_CARD_HEIGHT_LONG = 100;
 export const ICON_LABEL_MAX_WIDTH = 116; // effective text budget = 116 - 7.5(ellipsis) = 108.5px
 
 export function iconCardHeight(hasDesc: boolean): number {

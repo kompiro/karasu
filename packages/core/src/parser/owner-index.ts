@@ -45,7 +45,7 @@ export function indexOwners(file: KrsFile): Diagnostic[] {
  * two organizations are two teams, so each gets its own frame and two of them
  * claiming one node is co-ownership like any other (#4237).
  */
-export function buildOwnerIndex(file: KrsFile): MembershipResult<Map<string, string>> {
+function buildOwnerIndex(file: KrsFile): MembershipResult<Map<string, string>> {
   const diagnostics: Diagnostic[] = [];
   const index = new Map<string, string>();
   // Priority of the team currently stored as the primary owner of each node,
