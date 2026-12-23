@@ -3,6 +3,7 @@ import { annotationParamKind } from "../parser/parser-keywords.js";
 import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type SourceRange, type Token } from "../types/tokens.js";
 import { quoteId } from "./quote-id.js";
+import { importLine } from "./import-line.js";
 import { operationsLine } from "./operations-line.js";
 import { tagLiteral } from "./tag-literal.js";
 import { clientResourceLine } from "./client-resource-line.js";
@@ -13,7 +14,6 @@ import type {
   KrsEdge,
   DeployBlock,
   DeployNode,
-  ImportDeclaration,
   OrganizationBlock,
   TeamNode,
   MemberNode,
@@ -213,7 +213,7 @@ class Printer {
       const leadingToks = this.extractLeading(prevEndLine + 1, imp.loc.start.line - 1);
       out.push(...this.renderLeading(leadingToks, ""));
       const trail = this.extractTrailing(imp.loc.start.line);
-      out.push(this.renderImport(imp) + trail);
+      out.push(importLine(imp) + trail);
       prevEndLine = imp.loc.end.line;
     }
 
@@ -448,18 +448,6 @@ class Printer {
     const close = `${indent}}`;
     const trail = loc.end.line > loc.start.line ? this.extractTrailing(loc.end.line) : "";
     return [...this.renderLeading(inner, indent + "  "), close + trail];
-  }
-
-  // ── Import ────────────────────────────────────────────────────────────────
-
-  private renderImport(imp: ImportDeclaration): string {
-    if (imp.ids.length === 0) return `import ${quoteString(imp.path)}`;
-    // Bare ids are stored as `["Foo"]`; multi-segment paths as `["A", "B", "C"]`.
-    // Re-join each path with "." to round-trip through the formatter.
-    // The parser takes only bare names here, so they are printed as read:
-    // `quoteId` would quote `store`, and `import { "store" }` does not parse.
-    const formatted = imp.ids.map((entry) => entry.path.join(".")).join(", ");
-    return `import { ${formatted} } from ${quoteString(imp.path)}`;
   }
 
   // ── Top-level dispatch ────────────────────────────────────────────────────

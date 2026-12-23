@@ -22,6 +22,11 @@ describe("import names round-trip", () => {
       );
     },
   );
+
+  it.each(['"store"', 'A."b"'])("cannot be quoted: `import { %s }` does not parse", (name) => {
+    const { diagnostics } = Parser.parse(`import { ${name} } from "./a.krs"\n`);
+    expect(diagnostics.some((d) => d.severity === "error")).toBe(true);
+  });
 });
 
 describe("tags round-trip", () => {
