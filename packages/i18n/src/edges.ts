@@ -55,6 +55,8 @@ export type EdgeTranslations = {
   "diagnostic.duplicateEdgeId.message": (params: { authorId: string }) => string;
   "diagnostic.duplicateEdgeLabel.message": (params: { label: string }) => string;
   "diagnostic.twoWayEdge.message": (params: { written: string; arrow: string }) => string;
+  "diagnostic.labelOnLaterLine.edge": string;
+  "diagnostic.labelOnLaterLine.link": string;
   "diagnostic.ambiguousEdgeBase.message": (params: { base: string }) => string;
 };
 
@@ -100,6 +102,10 @@ export const edgesEn: EdgeTranslations = {
     `This edge already has a positional label, so the block's label "${label}" is a second one; keep either the positional form or the block property, not both`,
   "diagnostic.twoWayEdge.message": ({ written, arrow }) =>
     `"${written}" is not an edge arrow: an edge points one way. Write "${arrow}", and a second edge from the other end if it also points back. Between two entities, write one edge, from the entity that holds the reference`,
+  "diagnostic.labelOnLaterLine.edge":
+    "This label starts on a later line than the edge's target; an edge's label sits on the line of its target",
+  "diagnostic.labelOnLaterLine.link":
+    "This label starts on a later line than the link's URL; a link's label sits on the line of its URL",
   "diagnostic.ambiguousEdgeBase.message": ({ base }) =>
     `Multiple edges share the base edge#${base} with no #<id> to disambiguate; per-edge style selectors will not match any of them`,
 };
@@ -146,6 +152,10 @@ export const edgesJa: EdgeTranslations = {
     `このエッジには位置引数の label が既にあるため、block の label "${label}" は 2 つ目の label です。位置引数形か block プロパティのどちらか一方だけを書いてください`,
   "diagnostic.twoWayEdge.message": ({ written, arrow }) =>
     `"${written}" はエッジの矢印ではありません。エッジの向きは 1 つです。"${arrow}" と書き、逆向きの関係もあるなら反対側からもう 1 本のエッジを書いてください。entity 同士なら、参照を持つ側の entity から 1 本だけ書いてください`,
+  "diagnostic.labelOnLaterLine.edge":
+    "このラベルは、エッジの接続先より後の行にあります。エッジのラベルは接続先と同じ行に書きます",
+  "diagnostic.labelOnLaterLine.link":
+    "このラベルは、リンクの URL より後の行にあります。リンクのラベルは URL と同じ行に書きます",
   "diagnostic.ambiguousEdgeBase.message": ({ base }) =>
     `複数のエッジが base edge#${base} を共有しており、識別する #<id> がありません。これらのエッジは per-edge style selector では一致しません`,
 };

@@ -1,8 +1,10 @@
-// Checks that compare one client node's own lines, kept apart from
-// `warnings.ts` so it stays inside its line budget.
+// Checks about client nodes: one client's own lines compared, and the
+// clients a service delivers. Kept apart from `warnings.ts` so it stays inside
+// its line budget.
 
 import type { KrsFile, KrsNode } from "../types/ast.js";
 import type { Warning } from "../types/warnings.js";
+import { targetsMayBeImported } from "./import-coupled.js";
 
 /** A client declares the same capability name twice. */
 export function detectDuplicateClientCapabilities(file: KrsFile): Warning[] {
@@ -60,5 +62,40 @@ export function detectDuplicateClientResourceIds(file: KrsFile): Warning[] {
   for (const system of file.systems) for (const child of system.children) visit(child);
   for (const client of file.clients) visit(client);
   for (const service of file.services) visit(service);
+  return warnings;
+}
+
+/** A service `delivers` a target that is not a client in the model. */
+export function detectDeliversTargetNotClient(file: KrsFile): Warning[] {
+  if (targetsMayBeImported(file)) return [];
+  const clientIds = new Set<string>();
+  const services: KrsNode[] = [];
+
+  function walk(nodes: KrsNode[]): void {
+    for (const node of nodes) {
+      if (node.kind === "client") clientIds.add(node.id);
+      if (node.kind === "service") services.push(node);
+      walk(node.children);
+    }
+  }
+  for (const system of file.systems) walk(system.children);
+  walk(file.services);
+  for (const client of file.clients) clientIds.add(client.id);
+
+  const warnings: Warning[] = [];
+  for (const service of services) {
+    const delivers = (service as KrsNode & { properties: { delivers?: string[] } }).properties
+      .delivers;
+    if (!delivers) continue;
+    for (const targetId of delivers) {
+      if (!clientIds.has(targetId)) {
+        warnings.push({
+          kind: "delivers-target-not-client",
+          params: { serviceId: service.id, targetId },
+          loc: service.loc,
+        });
+      }
+    }
+  }
   return warnings;
 }

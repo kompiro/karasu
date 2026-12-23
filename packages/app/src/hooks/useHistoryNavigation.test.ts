@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
-import { buildHash, parseHash, shareTargetToHash } from "./history-hash.js";
+import {
+  anchorPathIndex,
+  buildHash,
+  isSameHash,
+  parseHash,
+  shareTargetToHash,
+} from "./history-hash.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
 import { anchorId } from "@karasu-tools/core";
-import { createElement, useLayoutEffect, useReducer, useState } from "react";
+import { createElement, useEffect, useLayoutEffect, useReducer, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { appReducer, initialState, type AppAction } from "../state/app-reducer.js";
 import type { FileSelectionStatus } from "./useFileSelection.js";
@@ -23,6 +29,8 @@ describe("anchor parity: buildHash ↔ core anchorId", () => {
     ["system", "Payment"],
     ["org", "ecTeam"],
     ["system", "weird id/with.chars"],
+    ["system", "編集"],
+    ["org", "開発 チーム"],
     ["org", "root"],
   ])("buildHash(%s,[%s]) base matches #anchorId", (view, id) => {
     const hash = buildHash(view as "system" | "org", [id]);
@@ -380,6 +388,80 @@ describe("parseHash", () => {
   });
 });
 
+// ─── Non-ASCII ids (#4138, docs/spec/permalink.md) ────────────────────────────
+// A browser returns the non-ASCII characters of `location.hash` percent-encoded.
+
+describe("a hash with a non-ASCII id (#4138)", () => {
+  it("reads the browser's encoded form and the plain form alike", () => {
+    for (const hash of ["#krs-system-編集:受付", encodeURI("#krs-system-編集:受付")]) {
+      expect(parseHash(hash)).toMatchObject({
+        activeView: "system",
+        nodeId: "編集",
+        highlightNodeId: "受付",
+      });
+    }
+    expect(parseHash(encodeURI("#krs-org-開発"))?.nodeId).toBe("開発");
+    expect(parseHash(encodeURI("#krs-entity-注文"))).toMatchObject({
+      nodeId: "注文",
+      isEntityView: true,
+    });
+  });
+
+  it("does not read an encoded separator as one", () => {
+    expect(parseHash("#krs-deploy:a%3Ab%3Fc?file=%2Findex.krs")).toMatchObject({
+      highlightNodeId: "a:b?c",
+      filePath: "/index.krs",
+    });
+  });
+
+  it("keeps a % that starts no valid sequence instead of throwing", () => {
+    for (const id of ["%", "%zz", "%E7%B7", "%FF"]) {
+      expect(parseHash(`#krs-system-${id}`)?.nodeId).toBe(id);
+    }
+  });
+
+  it.each(["100%41", "50%", "支払い?", "x?file=/p/other.krs"])(
+    "round-trips the highlight %j next to a file",
+    (highlight) => {
+      const hash = buildHash("system", [], { highlight, file: "/index.krs" });
+      for (const read of [hash, new URL(hash, "https://karasu.example/").hash]) {
+        expect(parseHash(read)).toMatchObject({
+          highlightNodeId: highlight,
+          filePath: "/index.krs",
+        });
+      }
+    },
+  );
+
+  it("anchorPathIndex answers to the anchor form, and opens the top level for a shared one", () => {
+    const index = new Map([
+      ["受注・発注", ["Web", "受注・発注"]],
+      ["order_svc", ["order_svc"]],
+    ]);
+    // `order/svc` is a usecase: in no index, but it shares `order_svc`.
+    const found = anchorPathIndex(index, ["受注・発注", "order_svc", "order/svc"]);
+    expect(Object.fromEntries(found)).toEqual({
+      受注_発注: ["Web", "受注・発注"],
+      "受注・発注": ["Web", "受注・発注"],
+      order_svc: [],
+    });
+  });
+
+  it("isSameHash compares what the two hashes name", () => {
+    expect(isSameHash(encodeURI("#krs-system-編集"), "#krs-system-編集")).toBe(true);
+    expect(isSameHash("#krs-system-%e7%b7%a8", "#krs-system-%E7%B7%A8")).toBe(true);
+    expect(isSameHash(encodeURI("#krs-system-編集"), "#krs-system-公開")).toBe(false);
+    // `+` is a space in `?file=`, so these open `/a b.krs` and `/a+b.krs`.
+    expect(isSameHash("#krs-deploy?file=/a+b.krs", "#krs-deploy?file=/a%2Bb.krs")).toBe(false);
+    // An encoded `:` is part of the id (node `A:B`); a literal one starts the
+    // highlight (node `A`, highlight `B`).
+    expect(isSameHash("#krs-system-A%3AB", "#krs-system-A:B")).toBe(false);
+    expect(isSameHash("#krs-system-A%3FB", "#krs-system-A?B")).toBe(false);
+    expect(isSameHash("#s=abc", "#s=abc")).toBe(true);
+    expect(isSameHash("#s=abc", "#s=abd")).toBe(false);
+  });
+});
+
 // ─── useHistoryNavigation ─────────────────────────────────────────────────────
 
 function makeDispatch() {
@@ -415,18 +497,20 @@ function makeOptions(overrides: Partial<Parameters<typeof useHistoryNavigation>[
  * render; without it, only after `indexNow()` (a model compiled a render
  * later).
  */
-function renderWithReducer(withSeed: boolean) {
+function renderWithReducer(
+  withSeed: boolean,
+  index: Map<string, string[]> = new Map([["A", ["A"]]]),
+  anchorIds?: readonly string[],
+) {
   let indexed = false;
   const hook = renderHook(() => {
     const [state, dispatch] = useReducer(appReducer, initialState);
     const nodePathIndex =
-      state.fileContent && (withSeed || indexed)
-        ? new Map([["A", ["A"]]])
-        : new Map<string, string[]>();
+      state.fileContent && (withSeed || indexed) ? index : new Map<string, string[]>();
     useHistoryNavigation(
       makeOptions({
         dispatch,
-        nodePathIndex,
+        nodePathIndex: anchorIds ? anchorPathIndex(nodePathIndex, anchorIds) : nodePathIndex,
         activeView: state.activeView,
         viewPath: state.viewPath,
         currentFilePath: state.currentFilePath,
@@ -848,6 +932,110 @@ describe("useHistoryNavigation", () => {
     });
   });
 
+  // #4138: `#krs-system-__` named no node, so a reload fell back to the root;
+  // and the hash the hook builds never equals the encoded one it reads back.
+  describe("a drill into a non-ASCII id (#4138)", () => {
+    const INDEX = new Map([
+      ["編集", ["Web", "編集"]],
+      ["公開", ["Web", "公開"]],
+    ]);
+    const seed: AppAction = { type: "SELECT_FILE", path: "/index.krs", content: "system S {}" };
+
+    it("is restored from its hash without a history entry", async () => {
+      history.replaceState(null, "", "#krs-system-公開:公開?file=%2Findex.krs");
+      expect(location.hash).toContain("%E5%85%AC");
+      const { result } = renderWithReducer(true, INDEX);
+      const pushState = vi.spyOn(history, "pushState");
+      await act(async () => {
+        result.current.dispatch(seed);
+      });
+      expect(result.current.state.viewPath).toEqual(["Web", "公開"]);
+      expect(result.current.state.highlightedNodeId).toBe("公開");
+      expect(pushState).not.toHaveBeenCalled();
+      pushState.mockRestore();
+    });
+
+    it("adds one entry, and none when the same place is written again", async () => {
+      history.replaceState(null, "", "#krs-system-root?file=%2Findex.krs");
+      const { result } = renderWithReducer(true, INDEX);
+      await act(async () => {
+        result.current.dispatch(seed);
+      });
+      const pushState = vi.spyOn(history, "pushState");
+      await act(async () => {
+        result.current.dispatch({ type: "SET_VIEW_PATH", path: ["Web", "編集"] });
+      });
+      // A new array for the same path runs the state → hash effect again.
+      await act(async () => {
+        result.current.dispatch({ type: "SET_VIEW_PATH", path: ["Web", "編集"] });
+      });
+      expect(pushState).toHaveBeenCalledTimes(1);
+      pushState.mockRestore();
+    });
+
+    // The form `編集` had before #4138 names no node, so it opens the root.
+    // An id with a symbol arrives in its anchor form (`受注_発注`) and opens its
+    // node, unless another id of the model shares that anchor: the link cannot
+    // say which of the two it was made for, so it opens neither.
+    const SYMBOL = new Map([...INDEX, ["受注・発注", ["Web", "受注・発注"]]]);
+    it.each([
+      ["#krs-system-__", [...SYMBOL.keys()], []],
+      ["#krs-system-受注_発注", [...SYMBOL.keys()], ["Web", "受注・発注"]],
+      [encodeURI("#krs-system-受注_発注"), [...SYMBOL.keys()], ["Web", "受注・発注"]],
+      // A link written by hand with the id itself opens it too.
+      ["#krs-system-受注・発注", [...SYMBOL.keys()], ["Web", "受注・発注"]],
+      // A usecase is in no index, but shares the anchor all the same (#4189).
+      ["#krs-system-受注_発注", [...SYMBOL.keys(), "受注_発注"], []],
+      // ASCII: an exact id opens, as it always did; a shared anchor does not.
+      ["#krs-system-order_svc", ["order_svc"], ["order_svc"]],
+      ["#krs-system-order_svc", ["order_svc", "order/svc"], []],
+    ])("%s with the ids %j opens %j", async (hash, ids, path) => {
+      history.replaceState(null, "", hash);
+      const index = new Map([...SYMBOL, ["order_svc", ["order_svc"]]]);
+      const { result } = renderWithReducer(true, index, ids);
+      await act(async () => {
+        result.current.dispatch(seed);
+      });
+      expect(result.current.state.viewPath).toEqual(path);
+    });
+
+    it("opens a node with a symbol on Back and Forward, and in the org view", async () => {
+      const dispatch = makeDispatch();
+      const orgPathIndex = new Map([["営業・企画", ["営業・企画"]]]);
+      renderHook(() =>
+        useHistoryNavigation(
+          makeOptions({
+            dispatch,
+            nodePathIndex: anchorPathIndex(SYMBOL, [...SYMBOL.keys()]),
+            orgPathIndex: anchorPathIndex(orgPathIndex, ["営業・企画"]),
+          }),
+        ),
+      );
+      dispatch.mockClear();
+      history.replaceState(null, "", "#krs-system-受注_発注");
+      await act(async () => {
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      expect(dispatch).toHaveBeenCalledWith({ type: "SET_VIEW_PATH", path: ["Web", "受注・発注"] });
+      history.replaceState(null, "", "#krs-org-営業_企画");
+      await act(async () => {
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      expect(dispatch).toHaveBeenCalledWith({ type: "SET_VIEW_PATH", path: ["営業・企画"] });
+    });
+
+    it("is restored on Back and Forward", async () => {
+      const dispatch = makeDispatch();
+      renderHook(() => useHistoryNavigation(makeOptions({ dispatch, nodePathIndex: INDEX })));
+      dispatch.mockClear();
+      history.replaceState(null, "", "#krs-system-編集");
+      await act(async () => {
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      expect(dispatch).toHaveBeenCalledWith({ type: "SET_VIEW_PATH", path: ["Web", "編集"] });
+    });
+  });
+
   // #3598: a hash may name a file other than the `index.krs` a project switch
   // opens. The restoration waits for that file, and re-applies the view and
   // the drill over it rather than over the file open before it, so the file
@@ -873,6 +1061,11 @@ describe("useHistoryNavigation", () => {
         openAtMount = "/index.krs" as string | null,
         mountContent = KRS,
         fileRoot = null as string | null,
+        // An effect declared after the hook, as `useAutoSwitchView` is in the app.
+        afterNav = (() => {}) as (
+          state: typeof initialState,
+          dispatch: (a: AppAction) => void,
+        ) => void,
       } = {},
     ) {
       let compiled = { path: openAtMount, content: openAtMount ? mountContent : "" };
@@ -927,6 +1120,7 @@ describe("useHistoryNavigation", () => {
           orgNodePathIndex: nodePathIndex,
           navigateViewPath: nav.navigateViewPath,
         });
+        useEffect(() => afterNav(state, dispatch));
         return { state, dispatch, nav, cross };
       });
       return {
@@ -1368,6 +1562,205 @@ describe("useHistoryNavigation", () => {
           pushState.mockRestore();
         },
       );
+    });
+
+    // #4155: Back or Forward to an entry of another file. That file's
+    // SELECT_FILE resets the view, so the entry's tab, highlight and drill
+    // wait for it and its index, and nothing is pushed on the way.
+    describe("Back or Forward to an entry in another file (#4155)", () => {
+      const OTHER = "system S {\n  service B {}\n}\n";
+      // A failed assertion must not leave a spy on `history` for the next test.
+      afterEach(() => vi.restoreAllMocks());
+
+      /** On `/other.krs`, with an entry of `/index.krs` to go Back to. */
+      async function backToIndexKrs(
+        hash: string,
+        withSeed: boolean,
+        afterNav?: (state: typeof initialState, dispatch: (a: AppAction) => void) => void,
+      ) {
+        history.replaceState(null, "", "#krs-system-root?file=%2Findex.krs");
+        const hook = renderOnIndexKrs(withSeed, { afterNav });
+        await hook.compileNow();
+        await act(async () => {
+          hook.result.current.dispatch({ type: "SELECT_FILE", path: "/other.krs", content: OTHER });
+        });
+        await hook.compileNow();
+        expect(location.hash).toBe("#krs-system-root?file=%2Fother.krs");
+        const pushState = vi.spyOn(history, "pushState");
+        history.replaceState(null, "", hash);
+        await act(async () => {
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        });
+        expect(hook.onFileChange).toHaveBeenLastCalledWith("/index.krs");
+        return { ...hook, pushState };
+      }
+
+      it.each([
+        ["#krs-system-A?file=%2Findex.krs", "system", ["A"], null],
+        ["#krs-org-A?file=%2Findex.krs", "org", ["A"], null],
+        ["#krs-system-root:A?file=%2Findex.krs", "system", [], "A"],
+        ["#krs-deploy:A?file=%2Findex.krs", "deploy", [], "A"],
+      ] as const)(
+        "%s opens the entry once the file and its index are in, and adds no entry",
+        async (hash, view, path, highlight) => {
+          for (const withSeed of [false, true]) {
+            const { result, open, compileNow, pushState, unmount } = await backToIndexKrs(
+              hash,
+              withSeed,
+            );
+            await open("/index.krs");
+            await compileNow();
+
+            expect(result.current.state.currentFilePath).toBe("/index.krs");
+            expect(result.current.state.activeView).toBe(view);
+            expect(result.current.state.viewPath).toEqual(path);
+            expect(result.current.state.highlightedNodeId).toBe(highlight);
+            expect(result.current.state.highlightAttribute).toBe(
+              view === "deploy" ? "data-realized-node-id" : "data-node-id",
+            );
+            expect(location.hash).toBe(hash);
+            expect(pushState).not.toHaveBeenCalled();
+
+            // The move has ended: the visitor's next one is an entry.
+            await act(async () =>
+              result.current.nav.navigateActiveView(view === "system" ? "org" : "system"),
+            );
+            expect(pushState).toHaveBeenCalledTimes(1);
+            pushState.mockRestore();
+            unmount();
+          }
+        },
+      );
+
+      // The file is in and its index is not: the entry already names the
+      // drill, so a Forward now leaves it to come back to.
+      it("writes nothing over the entry while the file's index compiles", async () => {
+        const hash = "#krs-system-A?file=%2Findex.krs";
+        const { result, open, compileNow, pushState } = await backToIndexKrs(hash, false);
+        const replaceState = vi.spyOn(history, "replaceState");
+        // A compile of the file still open does not end the wait.
+        await compileNow();
+        await open("/index.krs");
+        expect(result.current.state.currentFilePath).toBe("/index.krs");
+        expect(location.hash).toBe(hash);
+        await compileNow();
+        expect(result.current.state.viewPath).toEqual(["A"]);
+        expect(replaceState).not.toHaveBeenCalled();
+        expect(pushState).not.toHaveBeenCalled();
+        replaceState.mockRestore();
+        pushState.mockRestore();
+      });
+
+      // A switch of the tab in the commit the drill is dispatched in takes the
+      // path: that commit is still the move's, and the next one is the visitor's.
+      it("ends the move when a later dispatch of its commit takes the drill", async () => {
+        let armed = false;
+        const { result, open, compileNow, pushState } = await backToIndexKrs(
+          "#krs-system-A?file=%2Findex.krs",
+          false,
+          (_state, dispatch) => {
+            if (armed) {
+              armed = false;
+              dispatch({ type: "SET_ACTIVE_VIEW", activeView: "org" });
+            }
+          },
+        );
+        await open("/index.krs");
+        armed = true;
+        await compileNow();
+        expect(result.current.state.activeView).toBe("org");
+        expect(location.hash).toBe("#krs-org-root?file=%2Findex.krs");
+        expect(pushState).not.toHaveBeenCalled();
+
+        await act(async () => {
+          result.current.dispatch({ type: "SELECT_FILE", path: "/c.krs", content: KRS });
+        });
+        expect(pushState).toHaveBeenCalledTimes(1);
+        pushState.mockRestore();
+      });
+
+      // `SELECT_FILE` leaves the same `[]` each time, so the drill's commit
+      // cannot be told by the path alone: the file switch ends the move, and
+      // is the visitor's entry.
+      it("pushes a file the visitor opens in the commit the drill lands in", async () => {
+        let armed = false;
+        const { result, open, compileNow, pushState } = await backToIndexKrs(
+          "#krs-system-A?file=%2Findex.krs",
+          false,
+          (_state, dispatch) => {
+            if (armed) {
+              armed = false;
+              dispatch({ type: "SELECT_FILE", path: "/c.krs", content: KRS });
+            }
+          },
+        );
+        await open("/index.krs");
+        armed = true;
+        await compileNow();
+        expect(result.current.state.currentFilePath).toBe("/c.krs");
+        expect(pushState.mock.calls.map((call) => call[2])).toEqual([
+          "#krs-system-root?file=%2Fc.krs",
+        ]);
+
+        await act(async () => result.current.nav.navigateActiveView("org"));
+        expect(pushState).toHaveBeenCalledTimes(2);
+        pushState.mockRestore();
+      });
+
+      // Clicking the file they came from, once the entry's file is in, is
+      // the visitor's own move: the entry's drill does not wait for it.
+      it("ends the move when the visitor goes back to the file they left", async () => {
+        const { result, open, compileNow, pushState } = await backToIndexKrs(
+          "#krs-system-A?file=%2Findex.krs",
+          false,
+        );
+        await open("/index.krs");
+        await act(async () => {
+          result.current.dispatch({ type: "SELECT_FILE", path: "/other.krs", content: OTHER });
+        });
+        await compileNow();
+        expect(result.current.state.viewPath).toEqual([]);
+        expect(pushState.mock.calls.map((call) => call[2])).toEqual([
+          "#krs-system-root?file=%2Fother.krs",
+        ]);
+        await act(async () => {
+          result.current.dispatch({ type: "SET_ACTIVE_VIEW", activeView: "org" });
+        });
+        expect(pushState).toHaveBeenCalledTimes(2);
+      });
+
+      it("stays on the open file when the entry's file does not open", async () => {
+        const { result, open, pushState } = await backToIndexKrs(
+          "#krs-system-A?file=%2Findex.krs",
+          true,
+        );
+        await open("/index.krs", "failed");
+
+        expect(result.current.state.currentFilePath).toBe("/other.krs");
+        expect(result.current.state.viewPath).toEqual([]);
+        expect(location.hash).toBe("#krs-system-root?file=%2Fother.krs");
+        expect(pushState).not.toHaveBeenCalled();
+        pushState.mockRestore();
+      });
+
+      it("does not apply the entry to a file the visitor opens before it lands", async () => {
+        const { result, open, compileNow, pushState } = await backToIndexKrs(
+          "#krs-system-A?file=%2Findex.krs",
+          true,
+        );
+        await act(async () => {
+          result.current.dispatch({ type: "SELECT_FILE", path: "/c.krs", content: KRS });
+        });
+        await open("/index.krs", "superseded");
+        await compileNow();
+
+        expect(result.current.state.currentFilePath).toBe("/c.krs");
+        expect(result.current.state.viewPath).toEqual([]);
+        expect(pushState.mock.calls.map((call) => call[2])).toEqual([
+          "#krs-system-root?file=%2Fc.krs",
+        ]);
+        pushState.mockRestore();
+      });
     });
 
     // The named file opened as an empty buffer, so the hash's tab waits for

@@ -14,10 +14,10 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-1223](TPL-1223-scoped-glance-drill-down.md) — 一度に見せる範囲を限定し、drill-down を first-class に保つ · unguarded 0/2, judgment 4
 - [TPL-1225](TPL-1225-three-face-intersection-single-artifact.md) — 論理・物理・組織の三面は一つの `.krs` artifact 内で交差させる · unguarded 0/1, judgment 5
 - [TPL-1281](TPL-1281-keyword-lexical-ambiguity-fence-vs-deprecate.md) — 既存キーワードの語彙的曖昧さは、まず外部 fence（別 ADR）で意味を縛れるか検討してから deprecate を判断する (#1281) · judgment 4
-- [TPL-1352](TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md) — 値ごとに区別が必要な属性は、その値を格納するマップのキーに含める (#1352, #2714, #2817, #2917, #2819, #2933, #3111, #3481, #3702) · unguarded 0/4, judgment 3
+- [TPL-1352](TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md) — 値ごとに区別が必要な属性は、その値を格納するマップのキーに含める (#1352, #2714, #2817, #2917, #2819, #2933, #3111, #3481, #3702, #4102, #4175, #4179, #4138) · unguarded 0/4, judgment 3
 - [TPL-1386](TPL-1386-diagnostic-register-fact-vs-style.md) — 新規 resolver diagnostic の register は「事実か流派判断か」で決める (#1386) · guarded 1/1, judgment 4
 - [TPL-1417](TPL-1417-single-renderer-for-structured-messages.md) — 構造化メッセージ（Warning / Diagnostic）の文字列化は単一の renderer に集約する (#1417) · partial 1/4
-- [TPL-1522](TPL-1522-style-coupled-diagnostics-sheetless-context.md) — style 連動の diagnostic はシート不在の文脈（LSP 単一ドキュメント）での挙動を仕様化する (#1522, #2082, #2410) · partial 1/2, judgment 3
+- [TPL-1522](TPL-1522-style-coupled-diagnostics-sheetless-context.md) — style 連動の diagnostic はシート不在の文脈（LSP 単一ドキュメント）での挙動を仕様化する (#1522, #2082, #2410, #3726) · partial 1/2, judgment 3
 - [TPL-1583](TPL-1583-migration-priority-index-winner.md) — 1:1 index は migration 共存の重複から @migration_target を勝者に選ぶ — 全 index で一貫させる (#1583, #2550, #2934) · unguarded 0/5, judgment 1
 - [TPL-1625](TPL-1625-client-vocabulary-structure-not-implementation.md) — client の語彙はアクセスパスの構造を名指し、実装の詳細を名指さない (#1625) · judgment 5
 - [TPL-1995](TPL-1995-generated-content-is-marked-at-its-seams.md) — 生成物の不確かさは、不確かな場所に印を付け、解決した人が消せる形にする (#1995) · partial 1/3, judgment 4
@@ -39,7 +39,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-2133](TPL-2133-parser-acceptance-documented-in-spec.md) — parser が受理する形は spec に文書化されている（受理 ⊆ 文書化 — 逆方向 drift の検出） (#2133) · unguarded 0/1, judgment 2
 - [TPL-2165](TPL-2165-containment-rule-has-single-definition.md) — containment 規則は定義を 1 つだけ持ち、それを強制するのは parser である（表と実装を二重に書かない） (#2165) · partial 3/5, judgment 1
 - [TPL-2171](TPL-2171-spec-promised-diagnostics-implemented.md) — spec が約束する診断は専用の診断コードとして実装されていることを検証する · partial 2/3, judgment 3
-- [TPL-2509](TPL-2509-kebab-name-positions-share-one-lexical-rule.md) — kebab-case 名を受けるポジションは 1 つの字句規則を共有し、追加時は全ポジションで検証する (#2509, #2707, #2849, #3140) · partial 1/2
+- [TPL-2509](TPL-2509-kebab-name-positions-share-one-lexical-rule.md) — kebab-case 名を受けるポジションは 1 つの字句規則を共有し、追加時は全ポジションで検証する (#2509, #2707, #2849, #3140, #3523) · partial 1/2
 - [TPL-2542](TPL-2542-sugar-form-shares-one-ast-and-element-ranges.md) — 既存プロパティに 2 つ目の受理形（sugar）を足したら、両形が同一 AST に落ちること・formatter の往復・要素単位の range を同じ PR で固定する (#2167, #2543) · unguarded 0/4, judgment 1
 - [TPL-2552](TPL-2552-repeated-relation-is-idempotent-across-counting-and-keyed-consumers.md) — 同じ相手を二度書ける参照リストは、件数を数える消費側と id で畳む消費側の両方に届く — 両者を食い違わせない (#2552, #2713) · unguarded 0/3, judgment 2
 - [TPL-2707](TPL-2707-lexer-must-not-drop-what-the-parser-must-refuse.md) — lexer は parser が拒否すべき入力を黙って捨ててはならない (#2707, #2848, #3093, #3032, #3140) · partial 3/5, judgment 1
@@ -56,7 +56,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-2032](TPL-2032-reference-existence-validated-on-merged-space.md) — 参照存在チェック（contains / owns 等）は per-file ではなくマージ後の id 空間で検証する (#2032, #2036, #2082) · partial 1/8
 - [TPL-2075](TPL-2075-parsed-construct-renders-or-warns.md) — parse を通った構造は、どこかの view で描画されるか診断されるかのどちらかである (#2075, #2223, #2501, #3655, #4036, #4038, #4050, #4052, #4062, #4142) · partial 1/10
 - [TPL-2167](TPL-2167-id-not-label-for-identity.md) — identity 判定 / 比較 / 集約のキーには `id` を使い、`label` などの表示・翻訳文字列を使わない · partial 1/6
-- [TPL-2168](TPL-2168-system-reopen-merge.md) — 同名 system / deploy / organization の再オープンは children を union し、property は import-graph root に近い側が勝つ (#1381) · partial 2/5
+- [TPL-2168](TPL-2168-system-reopen-merge.md) — 同名 system / deploy / organization の再オープンは children を union し、property は import-graph root に近い側が勝つ (#1381) · partial 2/6
 - [TPL-2169](TPL-2169-deploy-org-wildcard-propagation.md) — whole-file import は system だけでなく deploy / organization も伝搬する (#1381) · partial 3/4
 - [TPL-2170](TPL-2170-dangling-edge-preserves-node.md) — edge / relation の片側が未解決でも、解決できた側のノードは drop しない (#1381) · partial 2/4
 - [TPL-2184](TPL-2184-equivalent-placements-share-one-diagnostic.md) — 同じモデリング状態を表す複数の配置は、綴りが違っても同じ診断を出す (#2184) · unguarded 0/3, judgment 3
@@ -136,8 +136,8 @@ Active TPLs grouped by `topic`, then deprecated ones.
 ### navigation
 
 - [TPL-1094](TPL-1094-enum-member-addition.md) — 列挙型メンバー追加時に消費側の網羅性を型で強制する (#1094) · unguarded 0/1, judgment 3
-- [TPL-1827](TPL-1827-deep-link-anchor-cross-surface-parity.md) — deep-link アンカーは id ベースの単一文法を全サーフェスで共有する (#1827) · partial 3/5
-- [TPL-1842](TPL-1842-restore-state-survive-later-reset.md) — URL/共有から復元する state は、後発の seed reset を越えて再適用する (#1842, #3208, #3284, #4145) · partial 2/7
+- [TPL-1827](TPL-1827-deep-link-anchor-cross-surface-parity.md) — deep-link アンカーは id ベースの単一文法を全サーフェスで共有する (#1827, #4138) · partial 3/6
+- [TPL-1842](TPL-1842-restore-state-survive-later-reset.md) — URL/共有から復元する state は、後発の seed reset を越えて再適用する (#1842, #3208, #3284, #4145, #4155) · partial 2/8
 - [TPL-1961](TPL-1961-catch-all-route-inverts-default.md) — 既定を反転させる catch-all ルートは、反転しない側の経路を判別子か機械チェックで固定する (#1961) · partial 5/7, judgment 1
 - [TPL-2249](TPL-2249-resolution-stays-deterministic.md) — 解決（resolution）に生成・パーソナライズを混ぜない — URL が内容を決める性質を壊さず、生成は別資源として mint する (#2249) · unguarded 0/1, judgment 4
 - [TPL-2259](TPL-2259-shared-budget-enforced-at-every-producer.md) — 共有された予算・上限は、定数を export するのではなく判定そのものを共有し、生成点すべてで強制する (#2259) · guarded 3/3, judgment 2
@@ -165,10 +165,12 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-2789](TPL-2789-injected-dom-state-follows-reinjection.md) — 流し込んだ DOM に後から当てた状態は、流し込み直しと同じ契機で当て直す (#2789, #1171) · partial 1/3, judgment 2
 - [TPL-2800](TPL-2800-diagram-pane-shared-viewer-affordances.md) — 図を描くペインは共有ビューアコンポーネントを通す — サブモードごとに操作系を落とさない (#2800, #2799, #3178, #3883) · partial 1/3, judgment 1
 - [TPL-3162](TPL-3162-link-for-others-built-on-reachable-origin.md) — 他人に渡すリンクは、受け取った人が開ける origin から作る (#3162) · unguarded 0/4, judgment 1
-- [TPL-3180](TPL-3180-svg-control-hit-area-is-its-region.md) — SVG の押せる要素は、描いた線と文字の形ではなく、押せる領域を当たり判定に持つ (#3180) · unguarded 0/4
+- [TPL-3180](TPL-3180-svg-control-hit-area-is-its-region.md) — SVG の押せる要素は、描いた線と文字の形ではなく、押せる領域を当たり判定に持つ (#3180, #4173) · unguarded 0/5
 - [TPL-3437](TPL-3437-tap-target-needs-its-own-pressability-cue.md) — 押せる要素は、ブラウザから見ても押せる要素であること。クリックを祖先に委譲すると、タッチのタップが近くの別の要素に移る (#3027) · unguarded 0/2, judgment 1
 - [TPL-4058](TPL-4058-named-target-is-not-overwritten.md) — 利用者が付けた名前へ書き込む操作は、先にその名前が空いているかを確かめ、黙って置き換えない (#4058, #4081) · unguarded 0/6
+- [TPL-4060](TPL-4060-drag-to-pan-surface-selects-nothing.md) — ドラッグで動かす描画面は、押した場所の文字を選択しない。読んでコピーする文字は選択できるまま残す (#4060) · unguarded 0/2, judgment 1
 - [TPL-4082](TPL-4082-folder-change-reaches-every-held-path.md) — フォルダの名前の変更と削除は、その下のパスを持つ状態すべてに効かせ、区切りごとに比べる (#4082, #4084) · unguarded 0/7
+- [TPL-4087](TPL-4087-text-width-estimate-checked-against-drawn-width.md) — 文字幅の見積もりで決めた配置は、見積もりではなく描かれた幅で確かめる (#4087) · unguarded 0/3, judgment 1
 - [TPL-4100](TPL-4100-reused-widget-carries-state-of-the-last-document.md) — 文書をまたいで使い回すウィジェットは、前の文書の内部状態を次の文書へ持ち越さない (#4100, #4101) · unguarded 0/5, judgment 1
 
 ### project
@@ -182,13 +184,13 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-2655](TPL-2655-sliding-expiry-needs-an-unrenewable-cap.md) — 更新で延びる期限には、更新されない上限を併置する — 上限はストアが強制できないので読み取り時に確かめる (#2655) · unguarded 0/3
 - [TPL-2909](TPL-2909-pending-items-need-stable-ids-not-a-moving-window.md) — 処理待ちの項目は、動く窓で絞り込まず項目自身の安定 id で持つ (#2909) · unguarded 0/5
 - [TPL-2995](TPL-2995-purge-must-catch-writes-that-land-after-it.md) — 結果整合のストアで削除を約束したら、削除の後に届く書き込みも消えることを確かめる (#2995) · unguarded 0/1, judgment 6
-- [TPL-3385](TPL-3385-consumer-of-a-signal-the-producer-stops-emitting.md) — 外部サービスの出力の形が変わっても、その出力を待つ側の判定が気づけるようにする (#3385, #3657) · unguarded 0/2, judgment 3
+- [TPL-3385](TPL-3385-consumer-of-a-signal-the-producer-stops-emitting.md) — 外部サービスの出力の形が変わっても、その出力を待つ側の判定が気づけるようにする (#3385, #3657, #3730) · unguarded 0/2, judgment 3
 - [TPL-3470](TPL-3470-timestamp-order-needs-a-tie-break.md) — 時刻で並べる一覧は、同じ時刻の項目にも本当の順序を与える tie-break を持つ (#3470) · unguarded 0/3, judgment 2
 - [TPL-3920](TPL-3920-session-message-is-a-wake-up-not-a-record.md) — 別のセッションからのメッセージは起こす合図として扱い、判定と記録は PR から読み直す (#3920) · judgment 14
 
 ### cli
 
-- [TPL-168](TPL-168-trust-boundary-input-validation.md) — 外部から来る input は trust boundary を越える前に validate / canonicalize する (#168, #1526, #1527, #1525, #3283, #3426, #3418, #3773) · unguarded 0/4, judgment 3
+- [TPL-168](TPL-168-trust-boundary-input-validation.md) — 外部から来る input は trust boundary を越える前に validate / canonicalize する (#168, #1526, #1527, #1525, #3283, #3426, #3418, #3773, #3790) · unguarded 0/4, judgment 3
 - [TPL-239](TPL-239-convenience-vs-principled-api.md) — consumer の境界では convenience API ではなく principled API を使う (#239, #507) · unguarded 0/1, judgment 3
 - [TPL-2536](TPL-2536-locale-source-chain-completeness.md) — 環境から生タグを取り出す consumer は、その環境が定める優先順位の鎖を全部辿る — 一番有名な 1 本だけを読まない (#2536) · unguarded 0/3, judgment 2
 - [TPL-2942](TPL-2942-path-argument-exists-is-not-readable-file.md) — パス引数は「存在する」だけでは読めるファイルではない — 種類まで見て、理由を言うメッセージで止める (#2942, #3106) · unguarded 0/4

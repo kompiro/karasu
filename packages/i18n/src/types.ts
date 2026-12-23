@@ -445,6 +445,11 @@ export type Translations = {
     nodeId: string;
     boundaryId: string;
   }) => string;
+  "diagnostic.drillAnchorShared.message": (params: {
+    nodeId: string;
+    anchor: string;
+    ownerId?: string;
+  }) => string;
   "diagnostic.containsTargetNotFound.message": (params: { memberId: string }) => string;
   "diagnostic.containsTargetAmbiguous.message": (params: {
     path: string;

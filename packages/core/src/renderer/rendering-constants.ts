@@ -88,12 +88,13 @@ export function metaChipWidth(text: string): number {
 
 /**
  * Estimate the rendered pixel width of `text` at `charWidth` px per character,
- * counting CJK characters as 1.5× via {@link charDisplayWidth}.
+ * counting CJK characters as 1.5× via {@link charDisplayWidth}, or as
+ * `cjkWidth` px each when it is given.
  */
-export function estimateTextWidth(text: string, charWidth: number): number {
+export function estimateTextWidth(text: string, charWidth: number, cjkWidth?: number): number {
   let width = 0;
   for (const ch of text) {
-    width += charDisplayWidth(ch, charWidth);
+    width += charDisplayWidth(ch, charWidth, cjkWidth);
   }
   return width;
 }

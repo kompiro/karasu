@@ -1124,9 +1124,12 @@ organization Org {
 describe("trunk ends survive the normalization shift (#2966)", () => {
   // Trunk siblings share one point object for their common end, and a left
   // gutter lane pushes the canvas negative, so `normalizeCoordinates` has to
-  // shift it. Shifting per edge moved the shared end once per sibling. The
-  // examples corpus never has both at once, so each fixture puts a FAN-style
-  // fan-in (which takes the left gutter) above a trunk.
+  // shift it. Shifting per edge moved the shared end once per sibling. Each
+  // fixture puts a FAN-style fan-in (which takes the left gutter) above a
+  // trunk, so the case does not depend on the examples. (Some team-mode canvases
+  // of the examples have a shift and trunk marks, but no trunk siblings sharing
+  // one end point when the shift runs, so the corpus does not reproduce the
+  // shared-end case; #4014.)
   const FAN_PART = `
   service S1 { label "S1" }
   service S2 { label "S2" }

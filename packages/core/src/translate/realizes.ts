@@ -1,4 +1,5 @@
 import { parse as parseYaml } from "yaml";
+import { canonicalReference } from "./identifier.js";
 
 /**
  * Parses `karasu.map.yaml` content into a map from deploy unit name →
@@ -73,12 +74,46 @@ export function resolveRealizes(
   const mapped = mapFile.get(unitName);
   if (mapped && mapped.length > 0) return { resolved: true, services: mapped };
 
-  // Stage 3: naming heuristic (only apply when name contains a hyphen)
+  // Stage 3: naming heuristic (only apply when name contains a hyphen). The
+  // guess is made a reference here, so realizesLines does not report a name
+  // the user never wrote (`2fa-svc` → `_2faSvc`, `web-}` → `Web`).
   if (unitName.includes("-")) {
-    return { resolved: true, services: [kebabToPascal(unitName)] };
+    const guess = canonicalReference(kebabToPascal(unitName));
+    if (guess !== undefined) return { resolved: true, services: [guess.ref] };
   }
 
   return { resolved: false };
+}
+
+/**
+ * The resolved targets as `.krs` references. A target comes from a label, the
+ * map file or the unit name, none of which karasu controls, so each goes
+ * through canonicalReference (#3790): a target that is already a reference is
+ * kept as written, one that is not (`Foo }`) is canonicalized with a warning,
+ * since it may no longer name the node meant, and one with nothing usable is
+ * dropped with a warning. Targets that end up the same are emitted once.
+ */
+function realizesTargets(
+  unitName: string,
+  services: readonly string[],
+  onWarning?: (message: string) => void,
+): string[] {
+  const targets: string[] = [];
+  for (const raw of services) {
+    const canonical = canonicalReference(raw);
+    if (canonical === undefined) {
+      onWarning?.(`Ignored realizes target "${raw}" for "${unitName}": it is not a node id`);
+      continue;
+    }
+    const target = canonical.ref;
+    if (!canonical.exact) {
+      onWarning?.(
+        `realizes target "${raw}" for "${unitName}" is not a node id; emitted "${target}"`,
+      );
+    }
+    if (!targets.includes(target)) targets.push(target);
+  }
+  return targets;
 }
 
 /**
@@ -92,7 +127,8 @@ export function realizesLines(
   onWarning?: (message: string) => void,
 ): string[] {
   if (result.resolved) {
-    return result.services.map((s) => `    realizes ${s}`);
+    const targets = realizesTargets(unitName, result.services, onWarning);
+    if (targets.length > 0) return targets.map((s) => `    realizes ${s}`);
   }
   onWarning?.(`Could not resolve realizes for "${unitName}"`);
   return [

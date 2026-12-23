@@ -21,7 +21,9 @@ system Example {
 違いは 2 つ（[#3140](https://github.com/kompiro/karasu/issues/3140)）:
 
 - 語は `-` も含められる（`font-size`、`[team-1]`）。`.` の後に語が続くと、ドット記法の id としてつながる（`OrderDB.OrderTable`）。
-- `-` は数字の前では符号付きの数（`-20px`）を、`->` / `-->` では矢印を始める。それ以外の `-` や `--` は、語を始めない非 ASCII 文字と同じく、どの位置も受け付けないトークンになる。値の中では `style-token-type-mismatch` として報告され、その宣言は効かない（`label-offset: - 20px` は `20px` として読まれず、拒否される）。
+- `-` は数字の前では符号付きの数（`-20px`）を、`->` / `-->` では矢印を始める。値の中では、すぐ後に語が続く `-` はその語の先頭になる。CSS と同じである（`font-family: -apple-system`、[#3430](https://github.com/kompiro/karasu/issues/3430)）。それ以外の `-` や `--` は、語を始めない非 ASCII 文字と同じく、どの位置も受け付けないトークンになる。値の中では `style-token-type-mismatch` として報告され、その宣言は効かない（`label-offset: - 20px` は `20px` として読まれず、拒否される）。selector では `-` で語を始められない（`[-x]` や `#-x` は拒否される）。
+
+文字列は二重引用符で囲み、`.krs` の文字列と同じに読む（[syntax.ja.md § 文字列値とエスケープ](syntax.ja.md#文字列値とエスケープ)）: `\n` は改行、`\"` は二重引用符、`\\` はバックスラッシュで、それ以外の `\X` は `X` になる。そのため、モデルから写した引用符つきの id や値は、シートでも同じ意味になる（`edge#"a\nb"->c` は `"a\nb"` から出るエッジを指す）。`karasu fmt` は文字列の値を、このエスケープを使って 1 行に書き戻す（[#3523](https://github.com/kompiro/karasu/issues/3523)）。
 
 > Related TPLs: [TPL-2707](../test-perspectives/TPL-2707-lexer-must-not-drop-what-the-parser-must-refuse.md)（lexer が捨てた文字は拒否できない）、[TPL-2509](../test-perspectives/TPL-2509-kebab-name-positions-share-one-lexical-rule.md)（名前の位置はすべて 1 つの字句規則で名前を読む）
 
@@ -360,7 +362,8 @@ badge-label:      "非推奨";
 要る。ただし `0` はどの単位でも同じなので単位なしでよい（`border-width: 0`）。カンマの
 無いまま複数の部分を持つ値（`opacity: 0.5 0.2`）は拒否する。例外は 2 つの部分を取る
 プロパティ（`label-offset`）と、複数語のフォント名（`font-family: Noto Sans,
-sans-serif`）だけである。
+sans-serif`）だけである。引用符の無いフォント名は `-` で始めてよい
+（`font-family: -apple-system, sans-serif`）。
 
 > Related TPLs: [TPL-3141](../test-perspectives/TPL-3141-style-diagnostic-describes-drawing.md) — 値の範囲はスキーマ 1 か所にだけ置き、無効な宣言は cascade で 1 回だけ外すので、診断が描画を説明する。
 
@@ -811,7 +814,7 @@ canvas に label を描くかどうか。デフォルトは `auto`。
 
 | 値 | canvas が label を描く条件 |
 | --- | --- |
-| `auto` | node card・他の label・他の edge の線に重ならず、太さを含む枠の線が label の箱の内部を横切らず、どの枠についても既定位置と同じ側（内か外か）に置けるときだけ |
+| `auto` | node card・他の label・他の edge の線に重ならず、太さを含む枠の線が label の箱の内部を横切らず、どの枠についても既定位置と同じ側（内か外か）に置けるときだけ（ghost edge の label の例外は下） |
 | `always` | 常に。重なる位置でも描く |
 | `hover` | 描かない。viewer が hover で出す |
 
@@ -827,6 +830,14 @@ edge[async] { label-display: hover; }      /* hover するまで出さない */
 canvas から外す。外した label の場所は、
 後から置く label が使える。全部の label が重ならずに置ける canvas は、
 `auto` でも `always` でも同じ出力になる。
+
+ghost edge（いまの view の範囲の外にある card と結ぶ edge）の label は、
+ほかの ghost edge の線も避ける。ghost edge の線が、ghost でない edge の
+label を動かすことはない。自分の線の近くに空いた位置が無いか、あっても
+別の edge の線のほうが近いときに限り、自分の線が横切る枠の線を越えてよい。
+どの線の label かが分かる位置に留めるためである。それでもよい位置が無ければ、
+ほかの ghost edge の線に重ねてよい。
+ghost edge の線だけを理由に、label を canvas から外すことはない。
 
 canvas から外した label には、同じ surface 上で必ず届く。edge は書いた
 文字列を `data-edge-label` と `<title>` に持ち、

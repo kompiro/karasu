@@ -1,13 +1,5 @@
 import type { FileSystemProvider, DirEntry } from "./types.js";
-import type {
-  Diagnostic,
-  KrsFile,
-  KrsNode,
-  DeployBlock,
-  OrganizationBlock,
-  ImportDeclaration,
-  ImportEntry,
-} from "../types/ast.js";
+import type { Diagnostic, KrsFile, KrsNode, ImportDeclaration, ImportEntry } from "../types/ast.js";
 import { createEmptyKrsFile } from "../types/ast.js";
 import { Parser } from "../parser/parser.js";
 import { StyleParser } from "../parser/style-parser.js";
@@ -38,6 +30,7 @@ import {
 
 import { MERGED_SPACE_REFERENCE_CODE_SET } from "./merged-space-codes.js";
 import { NodeArrival } from "./node-arrival.js";
+import { DeployOrgMerge } from "./deploy-org-merge.js";
 import { addStyleImport, settleMergedEdges, topLevelHomes } from "./merge-identity.js";
 import { importChainsOnce, type ImportChain } from "./import-chains.js";
 import { UnplacedImports } from "./unplaced-imports.js";
@@ -79,6 +72,8 @@ export class ImportResolver {
   private reconciler = new PropertyReconciler(() => {});
   /** Puts each imported node where it belongs, and decides what meeting a same-id node does. */
   private arrival = this.newArrival();
+  /** Reopens `deploy` / `organization` blocks, each in a copy of the merging file's own. */
+  private deployOrg = new DeployOrgMerge(this.reconciler, () => {});
   /** ディレクトリ import の展開結果キャッシュ（Pass 1 で構築、Pass 2 で参照） */
   private dirExpansions = new Map<string, string[]>();
   /** Pass 2: ファイル単位の解決済み KrsFile cache（DAG 経由の同一ファイル到達で再利用） */
@@ -97,6 +92,7 @@ export class ImportResolver {
     // Before Pass 1, which files each block under it.
     this.reconciler = new PropertyReconciler((d) => this.diagnostics.push(d));
     this.arrival = this.newArrival();
+    this.deployOrg = new DeployOrgMerge(this.reconciler, (d) => this.diagnostics.push(d));
     this.loadingKrs.clear();
     this.loadedKrs.clear();
     this.diagnostics = [];
@@ -112,6 +108,8 @@ export class ImportResolver {
     // Pass 2: エントリから再帰的にマージ
     const krsFile = this.resolveKrsFromMap(fileMap, entryPath);
     this.arrival.gatherFacets(krsFile);
+    this.arrival.reportCollisions(krsFile);
+    this.deployOrg.reportCollisions(krsFile);
 
     // The bare-id navigation index is rebuilt from the merged tree rather than
     // unioned per file (#2596). The union could only ever answer within one
@@ -383,10 +381,8 @@ export class ImportResolver {
     // rebuilds it from the merged declarations, exactly like boundary
     // membership below — a per-file union cannot resolve a path against nodes
     // another file contributes. What travels is `organizations` above.
-    // Boundary membership is not merged here: `resolve()` rebuilds it from the
-    // merged declarations, so the index and its diagnostic have one derivation
-    // and cannot disagree (#2221). What has to travel is the declarations
-    // themselves, which `boundaries` above and the wildcard merge below carry.
+    // Boundary membership is rebuilt in `resolve()` too, for the same reason
+    // (#2221); `boundaries` above and the wildcard merge below carry it.
     // `facetIndex` is deliberately NOT merged entry-by-entry here. It is a pure
     // derivation of the `facets` properties on the merged tree, so `resolve()`
     // rebuilds it once at the end instead — one derivation rather than one per
@@ -468,23 +464,8 @@ export class ImportResolver {
       this.arrival.landSystem(mergedFile, system);
     }
 
-    for (const deploy of resolved.deploys) {
-      const existing = mergedFile.deploys.find((d) => d.id === deploy.id);
-      if (existing) {
-        this.mergeDeployIntoExisting(existing, deploy);
-      } else {
-        mergedFile.deploys.push(deploy);
-      }
-    }
-
-    for (const org of resolved.organizations) {
-      const existing = mergedFile.organizations.find((o) => o.id === org.id);
-      if (existing) {
-        this.mergeOrgIntoExisting(existing, org);
-      } else {
-        mergedFile.organizations.push(org);
-      }
-    }
+    for (const deploy of resolved.deploys) this.deployOrg.landDeploy(mergedFile, deploy);
+    for (const org of resolved.organizations) this.deployOrg.landOrganization(mergedFile, org);
 
     // services（Case B 警告は resolveKrsFromMap 側で発行済み）。
     // DAG 経由で同じ resolved を 2 回 merge してもインスタンス重複させない。
@@ -543,81 +524,6 @@ export class ImportResolver {
     // since #2596 — see the comment in `resolveKrsFromMap` where the file's own
     // index used to be unioned; `resolve()` rebuilds both from the merged model.
     for (const styleImport of resolved.styleImports) addStyleImport(mergedFile, styleImport);
-  }
-
-  /**
-   * Adds one unit to a deploy block, keeping unit ids unique within it.
-   *
-   * **Both merge paths go through here** (#2713). The wildcard path
-   * ({@link mergeDeployIntoExisting}) owned these two guards while the named
-   * path (`import { app } from …`) appended unconditionally, so the same
-   * collision was an error assembled one way and silent the other. One rule
-   * with two implementations is what drifted; keeping it in one place is what
-   * stops it drifting again (TPL-1720).
-   *
-   * The `includes` short-circuit is not the same check as the id conflict: it
-   * catches the *identical object* arriving twice, which `import { app, app }`
-   * does, and which would otherwise be reported as a conflict with itself.
-   */
-  private pushDeployNode(target: DeployBlock, node: DeployBlock["nodes"][number]): void {
-    if (target.nodes.includes(node)) return;
-    const idConflict = target.nodes.find((n) => n.id === node.id);
-    if (idConflict) {
-      this.diagnostics.push({
-        severity: "error",
-        code: "duplicate-node-in-deploy",
-        params: { nodeId: node.id, deployId: target.id },
-      });
-      return;
-    }
-    target.nodes.push(node);
-  }
-
-  /**
-   * Merges one source block's units into `target`, reporting only the
-   * collisions **the merge itself creates**.
-   *
-   * An id repeated inside one source block was already reported when that file
-   * was parsed (`collectDeployNodeIds`), so pushing both copies here would say
-   * it twice for one mistake. Folding the source-local repeat first leaves each
-   * collision reported by exactly one layer: the parser owns what one file can
-   * see, the merge owns what only the merged model can.
-   *
-   * Both merge paths call this, so a source-local repeat cannot start
-   * double-reporting through whichever path stops using it (TPL-1720).
-   */
-  private mergeDeployNodes(target: DeployBlock, sourceNodes: DeployBlock["nodes"]): void {
-    const seenInSource = new Set<string>();
-    for (const node of sourceNodes) {
-      if (seenInSource.has(node.id)) continue;
-      seenInSource.add(node.id);
-      this.pushDeployNode(target, node);
-    }
-  }
-
-  private mergeDeployIntoExisting(target: DeployBlock, source: DeployBlock): void {
-    if (target === source) return;
-    this.reconciler.reconcileLabel(target, source);
-    this.mergeDeployNodes(target, source.nodes);
-  }
-
-  private mergeOrgIntoExisting(target: OrganizationBlock, source: OrganizationBlock): void {
-    if (target === source) return;
-    this.reconciler.reconcileLabel(target, source);
-    this.reconciler.reconcileDescription(target, source);
-    for (const team of source.teams) {
-      if (target.teams.includes(team)) continue;
-      const idConflict = target.teams.find((t) => t.id === team.id);
-      if (idConflict) {
-        this.diagnostics.push({
-          severity: "error",
-          code: "duplicate-team-in-organization",
-          params: { teamId: team.id, orgId: target.id },
-        });
-      } else {
-        target.teams.push(team);
-      }
-    }
   }
 
   // ─── Named import（既存ロジック） ─────────────────────────────────────────
@@ -696,17 +602,7 @@ export class ImportResolver {
       const matchingNodes = deploy.nodes.filter((n) => n.id === id);
       if (matchingNodes.length > 0) {
         found = placed = true;
-        const existingDeploy = mergedFile.deploys.find((d) => d.id === deploy.id);
-        // Both branches fill the block through `mergeDeployNodes` so the named
-        // path enforces unit-id uniqueness the way the wildcard path does
-        // (#2713). The new-block branch needs it too: `matchingNodes` comes
-        // from one file's `deploy.nodes`, which that file may itself have
-        // declared twice — already reported by the parser, so folded here
-        // rather than reported again.
-        const target = existingDeploy ?? { ...deploy, nodes: [] };
-        if (!existingDeploy) this.reconciler.inherit(target, deploy);
-        this.mergeDeployNodes(target, matchingNodes);
-        if (!existingDeploy) mergedFile.deploys.push(target);
+        this.deployOrg.landDeployUnits(mergedFile, deploy, matchingNodes);
       }
     }
 
