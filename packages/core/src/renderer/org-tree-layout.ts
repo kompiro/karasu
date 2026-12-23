@@ -2,7 +2,7 @@
 
 import type { TeamNode, MemberNode } from "../types/ast.js";
 import type { ResolvedStyles } from "../types/style.js";
-import { teamKey } from "../types/group-key.js";
+import { namesTeam, teamKey } from "../types/group-key.js";
 import { nodePathRefId } from "../parser/node-path.js";
 
 // ---------------------------------------------------------------------------
@@ -49,7 +49,7 @@ export interface MemberGridNode {
 
 /** Whether the set names this team, by its `teamKey` or by its bare id. */
 export function isTeamExpanded(expanded: ReadonlySet<string>, path: readonly string[]): boolean {
-  return expanded.has(teamKey(path)) || expanded.has(path[path.length - 1]);
+  return namesTeam(expanded, teamKey(path));
 }
 
 // ---------------------------------------------------------------------------

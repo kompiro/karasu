@@ -1,4 +1,4 @@
-import { displayGroupId } from "../types/group-key.js";
+import { displayGroupId, teamKey, teamPathOf } from "../types/group-key.js";
 import type { KrsFile } from "../types/ast.js";
 import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
 import { orgCardPath } from "../renderer/org-card.js";
@@ -20,20 +20,26 @@ export interface MergedTeamSides {
  * The after key of each before-side team that has no team at its own path after.
  * It is the team of the same id that is new there, so a team that moved, or
  * whose organization was renamed, keeps one frame, as the org view pairs its
- * cards. With no such team, the team was removed.
+ * cards. A team at the same path below its organization comes first, so two
+ * `Web`s of a renamed organization do not trade places. With no such team, the
+ * team was removed.
  */
 function pairMovedTeams(before: KrsFile, after: KrsFile): Map<string, string> {
   const beforeKeys = declaredGroupOrderOf(before, "team");
   const afterKeys = declaredGroupOrderOf(after, "team");
   const appeared = new Set(afterKeys.filter((key) => !beforeKeys.includes(key)));
   const moved = new Map<string, string>();
-  for (const key of beforeKeys) {
-    if (afterKeys.includes(key)) continue;
-    const next = [...appeared].find((k) => displayGroupId(k) === displayGroupId(key));
-    if (next === undefined) continue;
-    moved.set(key, next);
-    appeared.delete(next);
-  }
+  const pair = (identity: (key: string) => string): void => {
+    for (const key of beforeKeys) {
+      if (afterKeys.includes(key) || moved.has(key)) continue;
+      const next = [...appeared].find((k) => identity(k) === identity(key));
+      if (next === undefined) continue;
+      moved.set(key, next);
+      appeared.delete(next);
+    }
+  };
+  pair((key) => teamKey(teamPathOf(key)?.slice(1) ?? [key]));
+  pair(displayGroupId);
   return moved;
 }
 

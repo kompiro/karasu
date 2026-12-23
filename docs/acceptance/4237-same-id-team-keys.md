@@ -90,8 +90,9 @@ organization B { team T @deprecated { label "TB" owns Q member y {} } }
 
 ### AC-5: VS Code のプレビューからのジャンプも、押した team に届く
 
-- [x] AT-N: ジャンプの要求は、カードのパスを拡張に渡す
+- [x] AT-N: プレビューで `B` の `T` のカードを押すと、カードのパスが拡張に渡り、拡張はそれを受け取る
 
+  > ✅ Automated — `packages/app/src/viewer/mount-viewer.test.tsx` › `hands the host the path of the team that was clicked, among teams of one id (#4237)`
   > ✅ Automated — `packages/vscode/src/message-validation.test.ts` › `accepts %o`
 
 - [x] AT-O: 言語サーバーは、パスの指す team や member の宣言の位置を返す

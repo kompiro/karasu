@@ -81,6 +81,16 @@ export function forEachTeam(
 }
 
 /**
+ * Whether a caller's set names the team of `key`, by the key or by its bare id.
+ * An id that reads as a key itself (`team "[\"A\",\"T\"]"`) counts by its own key
+ * only: in the set, that text is the team `T` of `A`.
+ */
+export function namesTeam(set: ReadonlySet<string>, key: string): boolean {
+  const id = displayGroupId(key);
+  return set.has(key) || (teamPathOf(id) === undefined && set.has(id));
+}
+
+/**
  * A caller's set of collapsed teams as the keys the canvas compares. A bare
  * team id stands for every team of that id.
  */
@@ -89,6 +99,6 @@ export function collapsedTeamKeys(
   declared: readonly string[],
 ): ReadonlySet<string> {
   const keys = new Set(collapsed);
-  for (const key of declared) if (collapsed.has(displayGroupId(key))) keys.add(key);
+  for (const key of declared) if (namesTeam(collapsed, key)) keys.add(key);
   return keys;
 }

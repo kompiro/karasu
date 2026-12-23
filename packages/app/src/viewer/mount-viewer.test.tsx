@@ -248,6 +248,19 @@ describe("mountViewer — host callbacks", () => {
     expect(onRevealNode).toHaveBeenLastCalledWith("Web", ENTRY, undefined);
   });
 
+  it("hands the host the path of the team that was clicked, among teams of one id (#4237)", async () => {
+    const onRevealNode = vi.fn<(id: string, file: string, orgPath?: readonly string[]) => void>();
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      ENTRY,
+      "organization A { team T { member x {} } } organization B { team T { member y {} } }",
+    );
+    const el = mount({ fs, entryPath: ENTRY, onRevealNode });
+    await waitFor(() => expect(el.querySelector("[data-node-path='B.T']")).not.toBeNull());
+    click(el, el.querySelector("[data-node-path='B.T']")!, { metaKey: true });
+    expect(onRevealNode).toHaveBeenLastCalledWith("T", ENTRY, ["B", "T"]);
+  });
+
   it("hands external links to onOpenExternal instead of following them", async () => {
     const onOpenExternal = vi.fn<(url: string) => void>();
     const fs = await projectFs();

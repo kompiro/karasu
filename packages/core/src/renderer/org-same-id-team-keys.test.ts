@@ -103,6 +103,16 @@ describe("the system view of two same-id teams", () => {
     expect(both).not.toContain("P");
   });
 
+  it("does not read a team's key as the bare id of a team spelled like it", () => {
+    const key = teamKey(["A", "T"]);
+    const src = `${SYSTEM}\n${A}\norganization B { team ${JSON.stringify(key)} { owns Q member y {} } }`;
+    const { svg } = compile(src, { groupBy: "team", collapsedGroups: new Set([key]) });
+    expect(nodeIds(svg)).toContain("Q");
+    const tree = renderOrgTreeView(Parser.parse(src).value.organizations, new Set([key]));
+    expect(nodeIds(tree)).toContain("x");
+    expect(nodeIds(tree)).not.toContain("y");
+  });
+
   it("names each service's own team in its chip and its metadata", () => {
     const { nodeMetadata } = viewOf(compile(MODEL), "system");
     expect(nodeMetadata.get("P")).toMatchObject({ teamLabel: "TA", teamPath: ["A", "T"] });
@@ -148,6 +158,15 @@ describe("a compared model with two same-id teams", () => {
     const { svg } = await compileSystemDiff({ ...(await sides(before, after)), groupBy: "team" });
     expect(frames(svg)).toEqual([frame("Z")]);
     expect(nodeIds(svg)).toContain("Q");
+  });
+
+  it("pairs the teams of a renamed organization by their path below it", async () => {
+    const web = (id: string, owns: string) => `team ${id} { team Web { owns ${owns} } }`;
+    const before = `${SYSTEM}\norganization A { ${web("One", "P")} ${web("Two", "Q")} }`;
+    const after = `system S { service Q {} }\norganization Z { ${web("Two", "Q")} team One { team Web {} } }`;
+    const { svg } = await compileSystemDiff({ ...(await sides(before, after)), groupBy: "team" });
+    const key = (team: string) => attr(`__group_${teamKey(["Z", team, "Web"])}__`);
+    expect(new Set(frames(svg))).toEqual(new Set([key("One"), key("Two")]));
   });
 
   it("draws a removed team's card in its own before-side style", async () => {
