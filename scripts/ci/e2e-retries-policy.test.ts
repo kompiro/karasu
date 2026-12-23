@@ -129,11 +129,11 @@ function retrySettings(file: string, source: string): string[] {
   const json = file.endsWith(".json");
   // The literal 0 and nothing after it but the end of the value: `0 || 2` or
   // `0 + n` is not a 0. A YAML value ends at its line, or in a flow mapping
-  // (`{retries: 0}`) at its delimiter (accepted in a block one too, where
-  // `0, 2` is a string and no count); a JS one may continue on the next line,
+  // (`{retries: 0}`) at its delimiter, but a comma
+  // before a digit is part of the value (`0,2`); a JS one may continue on the next line,
   // so only a closing token ends it there.
   const zero = yaml
-    ? /^["']?[ \t]*:[ \t]*0[ \t]*(?:[,}\]\n]|$)/
+    ? /^["']?[ \t]*:[ \t]*0[ \t]*(?:[}\]\n]|,(?!\s*\d)|$)/
     : /^["'`]?\s*(?::|=(?!=))\s*0\s*(?:[,}\]);]|$)/;
   const zeroCall = /^\s*(?:\?\.)?\(\s*0\s*\)/;
   const bad = (code: string, index: number, length: number) =>
@@ -296,6 +296,7 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["a quoted YAML key", '"retries": 2', 1],
       ["an indented YAML key", "mocha:\n  retries: 2", 1],
       ["a flow-mapping value", "{retries: 2}", 1],
+      ["a zero that goes on after a comma", "retries: 0,2", 1],
       ["a flow-mapping zero", "{retries: 0}", 0],
       ["a flow-mapping zero before another key", "{retries: 0, ui: bdd}", 0],
     ])("reads %s in .mocharc.yml", (_name, source, count) => {
@@ -352,6 +353,7 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ['mocha --retries=0"2"', 1],
       ["mocha --retries 0'2'", 1],
       ["mocha --retries=0,2", 1],
+      [`"test": "mocha '--retries=0'"`, 0],
       ['mocha --retries="0"', 0],
       ["run: \"sh -c 'mocha --retries=0'\"", 0],
       ['"test": "mocha --retries=0",', 0],
