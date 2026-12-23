@@ -31,7 +31,7 @@ assumptions:
   - [ADR-3809](3809-reopen-unions-list-fields.md)（再オープンした `system` のリストを和集合にする。**accepted のまま、「次の 2 つは変えない」のうち infra block のタグを本 ADR が改める。中身の無い `service` のほうは変えない**）
   - [ADR-1381](1381-multi-file-import-semantics.md)（複数ファイルの merge）、[ADR-1570](1570-shared-infra-fan-in-diagnostic.md)（infra の共有を知らせる診断）
   - [ADR-3847](3847-merge-writes-only-own-blocks.md)（マージは自分が作ったブロックにだけ書き込む規則）、[ADR-4048](4048-same-id-arrival.md)（既にある id に届いたノードの扱い）
-  - 関連 TPL: [TPL-1385](../test-perspectives/TPL-1385-infra-merge-not-silent.md)、[TPL-2168](../test-perspectives/TPL-2168-system-reopen-merge.md)
+  - 関連 TPL: [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md)、[TPL-2168](../test-perspectives/TPL-2168-system-reopen-merge.md)
   - spec: [`docs/spec/syntax.md` § Multi-file import semantics](../spec/syntax.md#multi-file-import-semantics) の S4.5
 
 ## 背景
@@ -66,7 +66,7 @@ ADR-3809 は `system` のリストを和集合にしたとき、infra block の�
 
 - **書いた値が、知らせなく消えない。** 空の宣言を entry に置くだけで import 元の値が消えるのは、書いた人には気づけない
 - **`system` と infra で覚える規則が 1 つになる。** S4.5 はもともと S3 と同じだと書いていた
-- **衝突を診断しないのは S4.5 の前からの決定である。** 共有 infra は移行の途中で同じ宣言が何か所にも残りやすく、値の警告は直しようの無い知らせになりやすい。宣言が複数あることは `infra-redeclared-across-files` が知らせる
+- **衝突を知らせないことは、S4.5 が前から決めていた。** 共有 infra は移行の途中で同じ宣言が何か所にも残りやすく、値の警告は直しようの無い知らせになりやすい。宣言が複数あることは `infra-redeclared-across-files` が知らせる
 - **1 回だけまとめるのは、処理時間のためである。** マージのたびに作り直すと、ファイル数とリストの長さの積で時間が伸びた。1,600 ファイルが、1,600 個ずつのタグと `link` を持つ 1 つの `database` を再オープンする形で約 2.8 秒かかり、1 回だけまとめる形では約 0.03 秒になった。`system` も同じだけ速くなった
 
 ## 却下した案
