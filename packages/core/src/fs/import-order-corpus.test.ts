@@ -28,12 +28,12 @@ type Files = Map<string, string>;
 
 interface Outcome {
   collides: boolean;
-  /** `path kind` per node and `path from->to` per edge, sorted, duplicates kept. */
+  /** A key per node (path, kind) and per edge (path, ends), sorted, duplicates kept. */
   nodes: string[];
   /** `code id`, once each, sorted. */
   diagnostics: string[];
-  /** `path @file` per node, to tell which file brought it. */
-  arrivals: string[];
+  /** Each node's key and the file that brought it. */
+  arrivals: { node: string; file: string }[];
 }
 
 function walk(dir: string, out: string[]): string[] {
@@ -44,6 +44,9 @@ function walk(dir: string, out: string[]): string[] {
   }
   return out;
 }
+
+/** One string per list of parts: a quoted id may hold any separator, so none is used. */
+const keyOf = (...parts: (string | readonly string[])[]) => JSON.stringify(parts);
 
 /** The id a diagnostic is about. */
 function subject({ params }: Diagnostic): string {
@@ -66,11 +69,12 @@ function collect(value: unknown, above: string[], out: Outcome): void {
   if (typeof record.id === "string") {
     path = [...above, record.id];
     const kind = typeof record.kind === "string" ? record.kind : "?";
-    out.nodes.push(`${path.join(".")} ${kind}`);
+    const node = keyOf(path, kind);
+    out.nodes.push(node);
     const loc = record.loc as { file?: string } | undefined;
-    out.arrivals.push(`${path.join(".")} ${kind} @${loc?.file ?? "?"}`);
+    out.arrivals.push({ node, file: loc?.file ?? "?" });
   } else if (typeof record.from === "string" && typeof record.to === "string") {
-    out.nodes.push(`${above.join(".")} ${record.from}->${record.to}`);
+    out.nodes.push(keyOf(above, record.from, record.to));
   }
   for (const [key, child] of Object.entries(record)) {
     if (key !== "loc" && key !== "nodeImports" && key !== "styleImports") collect(child, path, out);
@@ -211,6 +215,19 @@ describe("every example with two or more imports", () => {
 });
 
 describe("the corpus", () => {
+  it("keeps ids that hold a separator apart in the keys", () => {
+    const nodesOf = (value: unknown) => {
+      const out: Outcome = { collides: false, nodes: [], diagnostics: [], arrivals: [] };
+      collect(value, [], out);
+      return out.nodes;
+    };
+    const service = { kind: "service" };
+    expect(nodesOf({ id: "a", items: [{ id: "b", ...service }] })[1]).not.toBe(
+      nodesOf({ id: "a.b", ...service })[0],
+    );
+    expect(nodesOf({ from: "a->b", to: "c" })).not.toEqual(nodesOf({ from: "a", to: "b->c" }));
+  });
+
   it("has an entry whose imports bring the same node from two files", async () => {
     expect(entries.length).toBeGreaterThan(0);
     const meeting: string[] = [];
@@ -219,9 +236,7 @@ describe("the corpus", () => {
         entry.spans.map(async (_, i) => {
           const { arrivals } = await resolveWith(files, entry.name, only(entry, i));
           return new Set(
-            arrivals
-              .filter((a) => !a.endsWith(`@${entry.name}`))
-              .map((a) => a.slice(0, a.lastIndexOf(" @"))),
+            arrivals.filter(({ file }) => file !== entry.name).map(({ node }) => node),
           );
         }),
       );
