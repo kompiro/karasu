@@ -134,29 +134,53 @@ describe.each(PLACES)("a reopened database, %s (#4234)", (_n, wrap) => {
 });
 
 // A bare-id import that found no `system` to go to is reported unless what it
-// names arrived otherwise, all of it (#4047).
-it.each([
-  ["a tag", "[t]", "", true],
-  ["a label", "", `label "X"`, true],
-  ["a label a closer file has too", "", `label "Entry"`, false],
-])("a bare-id import whose %s is not in the model", async (_n, head, body, reported) => {
-  const { codes } = await resolve({
-    "index.krs": `import { D } from "./x.krs"\n${imports("y")}`,
-    "x.krs": `system S {\n  database D ${head} {\n    ${body}\n  }\n}\n`,
-    "y.krs": `system S {\n  database D {\n    ${reported ? "" : `label "Entry"`}\n  }\n}\n`,
-  });
-  expect(codes.includes("import-target-not-placed")).toBe(reported);
-});
+// names arrived otherwise, all of it (#4047). `x.krs` is one level down; what
+// the model has comes from `y.krs`, or from `z.krs` two levels down.
+describe("a bare-id import whose node did not arrive (#4047, #4234)", () => {
+  const block = (head: string, body = "") => `system S {\n  database D ${head} {\n${body}  }\n}\n`;
+  const label = (v: string) => `    label "${v}"\n`;
+  const description = (v: string) => `    description "${v}"\n`;
+  const link = `    link "https://x"\n`;
+  const until = (v: string) => `@deprecated(until: "${v}")`;
 
-it.each([
-  ["closer", "", `import "./z.krs"\n`, true],
-  ["as close", `system S {\n  database D @deprecated(until: "Y") {}\n}\n`, "", false],
-])("a bare-id import whose annotation parameters are %s", async (_n, own, below, reported) => {
-  const { codes } = await resolve({
-    "index.krs": `import { D } from "./x.krs"\n${imports("y")}`,
-    "x.krs": `system S {\n  database D @deprecated(until: "X") {}\n}\n`,
-    "y.krs": below + own,
-    "z.krs": `system S {\n  database D @deprecated(until: "Z") {}\n}\n`,
+  it.each<{ name: string; x: string; y?: string; z?: string; reported: boolean }>([
+    { name: "a missing tag", x: block("[t]"), y: block(""), reported: true },
+    { name: "a missing annotation", x: block("@deprecated"), y: block(""), reported: true },
+    { name: "a missing link", x: block("", link), y: block(""), reported: true },
+    { name: "a link that is there", x: block("", link), y: block("", link), reported: false },
+    { name: "a missing label", x: block("", label("X")), y: block(""), reported: true },
+    {
+      name: "a label as close",
+      x: block("", label("X")),
+      y: block("", label("Y")),
+      reported: false,
+    },
+    { name: "a closer label", x: block("", label("X")), z: block("", label("Z")), reported: true },
+    { name: "a missing description", x: block("", description("X")), y: block(""), reported: true },
+    {
+      name: "a closer description",
+      x: block("", description("X")),
+      z: block("", description("Z")),
+      reported: true,
+    },
+    { name: "missing parameters", x: block(until("X")), y: block("@deprecated"), reported: true },
+    { name: "parameters as close", x: block(until("X")), y: block(until("Y")), reported: false },
+    { name: "closer parameters", x: block(until("X")), z: block(until("Z")), reported: true },
+    { name: "the same parameters", x: block(until("X")), z: block(until("X")), reported: false },
+    {
+      name: "parameters closer than the ones a close block was filled in with",
+      x: block(until("X")),
+      y: block("@deprecated"),
+      z: block(until("Z")),
+      reported: true,
+    },
+  ])("$name: reported $reported", async ({ x, y = "", z, reported }) => {
+    const { codes } = await resolve({
+      "index.krs": `import { D } from "./x.krs"\n${imports("y")}`,
+      "x.krs": x,
+      "y.krs": (z ? imports("z") : "") + y,
+      ...(z ? { "z.krs": z } : {}),
+    });
+    expect(codes.includes("import-target-not-placed")).toBe(reported);
   });
-  expect(codes.includes("import-target-not-placed")).toBe(reported);
 });

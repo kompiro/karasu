@@ -275,8 +275,12 @@ export class PropertyReconciler {
    * `description` and lists as they are, but for the order of the lists.
    */
   hasAllOf(target: TextBlock & ListedBlock, source: TextBlock & ListedBlock): boolean {
-    const holds = (mine: readonly string[] = [], theirs: readonly string[] = []) =>
-      theirs.every((entry) => mine.includes(entry));
+    // A set: the lists can be long, and this is asked once per importing file.
+    const holds = (mine: readonly string[] = [], theirs: readonly string[] = []) => {
+      if (theirs.length === 0) return true;
+      const held = new Set(mine);
+      return theirs.every((entry) => held.has(entry));
+    };
     const keeps = (property: ReconciledProperty, mine = "", theirs = "") =>
       theirs.trim() === "" ||
       theirs.trim() === mine.trim() ||

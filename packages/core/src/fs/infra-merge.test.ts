@@ -147,6 +147,20 @@ describe.each(CASES)("a %s reopened across files (TPL-1385)", (_n, kind, path) =
     expect(FIELDS.filter(([, r]) => !tested.includes(r))).toEqual([]);
   });
 
+  // The distance is recorded for each kind and place: one left out would fall
+  // back to the order of the imports (#4234).
+  it("a file one level down beats one two levels down, in either import order", async () => {
+    for (const order of [`import "y.krs"\nimport "x.krs"\n`, `import "x.krs"\nimport "y.krs"\n`]) {
+      const fs = new InMemoryFileSystemProvider();
+      await fs.writeFile("/p/index.krs", order);
+      await fs.writeFile("/p/y.krs", `import "z.krs"\n`);
+      await fs.writeFile("/p/z.krs", path.wrap(`${kind} DB [z] {\n  label "Z"\n}\n`));
+      await fs.writeFile("/p/x.krs", path.wrap(`${kind} DB [x] {\n  label "X"\n}\n`));
+      const { krsFile } = await new ImportResolver(fs).resolve("/p/index.krs");
+      expect(path.find(krsFile, kind)).toMatchObject({ label: "X", tags: ["x", "z"] });
+    }
+  });
+
   it("reports the reopen and the leaf both declare as info, and nothing louder", async () => {
     const { diagnostics } = await merged();
     expect(diagnostics.filter((d) => d.severity !== "info")).toEqual([]);
