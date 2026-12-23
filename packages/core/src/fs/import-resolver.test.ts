@@ -1504,7 +1504,7 @@ system ECPlatform {
   // through ImportResolver — complementary to the synthetic-fixture unit
   // tests in `describe("node imports")` above. Closes TPL-1160
   // checklist item 5's coverage at the integration level so a refactor of
-  // `mergeNamedImport` / `resolveBareIdImport` that breaks the user-visible
+  // `mergeNamedImport` / `BareIdImports` that breaks the user-visible
   // example fails CI before #412 reappears.
   describe("ec-platform/05-multifile end-to-end (#412 / TPL-1160)", () => {
     it("merges both ECommerce and Payment into ECPlatform with full content preserved", async () => {
@@ -3146,7 +3146,7 @@ system Shop {
 
     it("reports the wildcard stub collision, and leaves the named form silent", async () => {
       // The one layout where the rebuild adds a warning to an existing model.
-      // A whole-file import does not fill a stub — only `resolveBareIdImport`
+      // A whole-file import does not fill a stub — only `landDefinition`
       // does — so the merged tree really holds two logical `Payment` nodes: the
       // childless stub drawn inside `EC`, and the parked definition carrying
       // `domain Billing`. Bare-id navigation lands on the stub, which is the
@@ -3197,7 +3197,7 @@ system Shop {
     });
 
     it("stays silent when one service is mounted into two systems by edge reference", async () => {
-      // `resolveBareIdImport` puts the same node into every system whose edges
+      // `landDefinition` puts the same node into every system whose edges
       // name it — a supported way to share a service. The node is then at two
       // paths in the merged tree, but there is still one declaration and no
       // rename that would resolve anything, so a warning would have no remedy.
