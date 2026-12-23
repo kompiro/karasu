@@ -38,6 +38,8 @@ export function useJumpToEditor({
 }: UseJumpToEditorArgs): UseJumpToEditorResult {
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const pendingJumpLineRef = useRef<number | null>(null);
+  // Counts jumps, so a slow file read does not replace a jump made after it.
+  const latestJumpRef = useRef(0);
 
   const handleEditorReady = useCallback((instance: editor.IStandaloneCodeEditor) => {
     editorRef.current = instance;
@@ -63,6 +65,7 @@ export function useJumpToEditor({
     async (nodeId: string, orgPath?: readonly string[]) => {
       const ed = editorRef.current;
       if (!ed) return;
+      const jump = ++latestJumpRef.current;
 
       const definitionFilePath = fileOfNode(nodeId, orgPath);
       const targetFilePath = definitionFilePath ?? currentFilePath;
@@ -76,6 +79,7 @@ export function useJumpToEditor({
         } catch {
           return;
         }
+        if (jump !== latestJumpRef.current) return;
         let parseResult;
         try {
           parseResult = Parser.parse(definitionContent);
