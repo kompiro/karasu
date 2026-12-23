@@ -140,8 +140,8 @@ export {
   type DeclaredInfraBlock,
 } from "./spec/infra-index.js";
 export type { ClientStorageEntry, ClientStorageTarget } from "./compile/client-storage-metadata.js";
-export type { OrgViewPath, OrgViewSlice } from "./view/org-view-extract.js";
-export { extractOrgView } from "./view/org-view-extract.js";
+export type { OrgViewPath, OrgViewSlice, ResolvedTeamChain } from "./view/org-view-extract.js";
+export { buildOrgPathIndex, extractOrgView, resolveTeamChain } from "./view/org-view-extract.js";
 export type {
   DeployViewSlice,
   DeployContainer,
@@ -277,6 +277,7 @@ export type { DisplayMode } from "./renderer/layout.js";
 export type { SvgResult, AllViewsSvgResult } from "./renderer/all-layers-svg.js";
 export type { EntityViewResult } from "./renderer/drill-down-svg.js";
 export { render, renderFromLayout, sanitizeId, anchorId } from "./renderer/svg-renderer.js";
+export { modelAnchorIds, anchorIdIndex, type ModelAnchorIds } from "./renderer/anchor-ids.js";
 export type { CategoryId } from "./renderer/category-collapse.js";
 
 /* Contrast is judged with one implementation everywhere text is themed —
@@ -386,7 +387,7 @@ export {
 // ---------------------------------------------------------------------------
 
 export type { DiffState, NodeDiffMeta, EdgeDiffMeta, DiffedView } from "./diff/view-diff.js";
-export { diffSystemViewSlices, edgeKey } from "./diff/view-diff.js";
+export { diffSystemViewSlices, edgeDiffKey, edgeKey } from "./diff/view-diff.js";
 export type { DiffedDeployView } from "./diff/deploy-view-diff.js";
 export { diffDeployViewSlices } from "./diff/deploy-view-diff.js";
 export type { DiffedOrgView } from "./diff/org-view-diff.js";
@@ -413,6 +414,8 @@ export {
 // ─── translate (infra config / API spec → .krs scaffold) ──────────────────────
 // Shared by the `karasu translate` CLI and the App's translate UI.
 export { translateInfraConfig, wrapInSystem, SYSTEM_NAME_PATTERN } from "./translate/translate.js";
+// Checks an explicit `--service` / `--database` name before translating (#3790).
+export { isKrsId, isKrsKeyword } from "./translate/identifier.js";
 export type {
   TranslateFormat,
   TranslateInfraOptions,

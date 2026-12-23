@@ -12,6 +12,7 @@ discovered_from:
   - issue: "#2707"
   - issue: "#2849"
   - issue: "#3140"
+  - issue: "#3523"
   - root_cause_file: "packages/core/src/parser/parser.ts"
 related_to:
   - TPL-1415
@@ -81,6 +82,7 @@ kebab-case 名は `<word> - <word>` のトークン列として parser に届く
 - `packages/core/src/resolver/warnings.test.ts` — `hyphenated tag names warn once with the full name (#2509)`。警告が author の書いた
   名前で 1 件だけ出ること、`.krs.style` の同綴りセレクタがその tag に適用されること（TPL-1415）
 - `packages/core/src/parser/kebab-selector-parity.test.ts` — `StyleSelector` のフィールドをキーにした表（新しいフィールドは行が無いと型検査で落ちる）で、名前を持つ各位置に kebab-case の綴りを書き、`.krs` 側の名前と `.krs.style` の selector の名前が一致することを確かめる。数字で始まる名前（`3d-secure`）も含める。edge id は `.krs` に kebab の書き方が無く、annotation は数字で始まる名前を拒むので、その組み合わせは `.krs` が名前を記録しないことを確かめる（受け付け始めたら一致の検査に加えることになる）
+- `packages/core/src/integration/style-sheet-string-escapes.test.ts` — 引用符つきの文字列も同じ drift を起こす（#3523: style の lexer は `\n` を `n` と読んでいた）。同じ文字列リテラルを `.krs` と `.krs.style` の lexer に通して同じ値になること、`edge#"a\nb"->c` が `.krs` の id `"a\nb"` のエッジを指すことを確かめる
 
 ## 派生元 spec
 

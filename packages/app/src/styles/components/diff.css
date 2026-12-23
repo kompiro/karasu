@@ -94,20 +94,33 @@
   opacity: 1 !important;
 }
 
-.preview-pane svg [data-diff-state="added"] rect,
-.preview-pane svg [data-diff-state="added"] path,
+.preview-pane
+  svg
+  [data-diff-state="added"]
+  rect:where(:not([data-facet-ring], .krs-edge__label-hit)),
+.preview-pane svg [data-diff-state="added"] path:where(:not([data-facet-casing])),
 .preview-pane svg [data-diff-state="added"] circle,
 .preview-pane svg [data-diff-state="added"] polygon {
   stroke: var(--diff-color-added) !important;
   stroke-width: 2.5 !important;
 }
 
-.preview-pane svg [data-diff-state="added"] line {
+.preview-pane
+  svg
+  [data-diff-state="added"]
+  line:where(:not(.krs-edge__hitline, [data-facet-casing])),
+.preview-pane
+  svg
+  [data-diff-state="added"]
+  polyline:where(:not(.krs-edge__hitline, [data-facet-casing])) {
   stroke: var(--diff-color-added) !important;
 }
 
-.preview-pane svg [data-diff-state="removed"] rect,
-.preview-pane svg [data-diff-state="removed"] path,
+.preview-pane
+  svg
+  [data-diff-state="removed"]
+  rect:where(:not([data-facet-ring], .krs-edge__label-hit)),
+.preview-pane svg [data-diff-state="removed"] path:where(:not([data-facet-casing])),
 .preview-pane svg [data-diff-state="removed"] circle,
 .preview-pane svg [data-diff-state="removed"] polygon {
   stroke: var(--diff-color-removed) !important;
@@ -116,20 +129,37 @@
   opacity: 0.7;
 }
 
-.preview-pane svg [data-diff-state="removed"] line {
+.preview-pane
+  svg
+  [data-diff-state="removed"]
+  line:where(:not(.krs-edge__hitline, [data-facet-casing])),
+.preview-pane
+  svg
+  [data-diff-state="removed"]
+  polyline:where(:not(.krs-edge__hitline, [data-facet-casing])) {
   stroke: var(--diff-color-removed) !important;
   stroke-dasharray: 6 4;
 }
 
-.preview-pane svg [data-diff-state="changed"] rect,
-.preview-pane svg [data-diff-state="changed"] path,
+.preview-pane
+  svg
+  [data-diff-state="changed"]
+  rect:where(:not([data-facet-ring], .krs-edge__label-hit)),
+.preview-pane svg [data-diff-state="changed"] path:where(:not([data-facet-casing])),
 .preview-pane svg [data-diff-state="changed"] circle,
 .preview-pane svg [data-diff-state="changed"] polygon {
   stroke: var(--diff-color-changed) !important;
   stroke-width: 2.5 !important;
 }
 
-.preview-pane svg [data-diff-state="changed"] line {
+.preview-pane
+  svg
+  [data-diff-state="changed"]
+  line:where(:not(.krs-edge__hitline, [data-facet-casing])),
+.preview-pane
+  svg
+  [data-diff-state="changed"]
+  polyline:where(:not(.krs-edge__hitline, [data-facet-casing])) {
   stroke: var(--diff-color-changed) !important;
 }
 

@@ -38,15 +38,19 @@ import type { NodeIdPath } from "../types/ast.js";
  * `-> c`, instead of quietly reading a second edge. And the arrow has to be on
  * the line the id ends on. In `-> b` / `"calls"` / `-> c`, the string is also
  * followed by an arrow, but that arrow opens an implicit-source edge on the
- * line after, so `"calls"` stays the label of `-> b`.
+ * line after, so `"calls"` is a label of `-> b` on the wrong line (#3766).
  *
  * Both compare where a token ends, not where it starts, because a string
  * literal may span lines: `a -> "b⏎c" "x" -> c` puts `"x"` on the line the
  * target closes on, which is the same line as far as the author can see.
+ *
+ * `ahead` asks the same of a token further on, for a reader that has to decide
+ * before it consumes what stands in front of it; `after` is then the token
+ * before that one.
  */
-export function opensEdgeOnLaterLine(cursor: TokenCursor, after: Token): boolean {
-  const next = cursor.peek();
-  const arrow = cursor.peekAt(1);
+export function opensEdgeOnLaterLine(cursor: TokenCursor, after: Token, ahead = 0): boolean {
+  const next = cursor.peekAt(ahead);
+  const arrow = cursor.peekAt(ahead + 1);
   return (
     next.loc.line > endLine(after) &&
     (next.type === TokenType.Identifier || next.type === TokenType.StringLiteral) &&
@@ -56,7 +60,7 @@ export function opensEdgeOnLaterLine(cursor: TokenCursor, after: Token): boolean
 }
 
 /** The line a token ends on; a hand-built token without `end` ends where it starts. */
-function endLine(token: Token): number {
+export function endLine(token: Token): number {
   return (token.end ?? token.loc).line;
 }
 

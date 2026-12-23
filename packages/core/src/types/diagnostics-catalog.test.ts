@@ -24,7 +24,9 @@ function read(relative: string): string {
 /** The interface that holds the params of every code, and the parts it extends. */
 const PARAMS_INTERFACES = [
   ["packages/core/src/types/ast.ts", "DiagnosticParamsByCode"],
+  ["packages/core/src/types/edge-diagnostic-params.ts", "EdgeDiagnosticParams"],
   ["packages/core/src/types/import-diagnostic-params.ts", "ImportDiagnosticParams"],
+  ["packages/core/src/types/render-diagnostic-params.ts", "RenderDiagnosticParams"],
 ] as const;
 
 /** Member keys of `DiagnosticParamsByCode`. A part missing above fails "has a severity for exactly the diagnostic codes". */

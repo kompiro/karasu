@@ -288,6 +288,20 @@ describe("the limits the timing fixes put on detection", () => {
   });
 });
 
+describe("names inside another name's value (#3879)", () => {
+  // Each unit is one more name in the same run, so work done per name over the
+  // rest of the run shows as quadratic. The values differ in how the scan turns
+  // them down: too short, cut by Japanese, a call, a reference, a template.
+  const values = ["", "a", "は", "aは", "f(", "<", "{", "{abcdefgh", "abcdefghは", "config.token"];
+  const units = ["/", "?", "&", ":"].flatMap((before) =>
+    values.map((value) => `${before}token=${value}`),
+  );
+
+  it.each(units)("scans a run of `%s` in linear time", (unit) => {
+    expect(growsSuperLinearly(unit, (input) => redact(`note:abcdefgh${input}`))).toBe(false);
+  });
+});
+
 describe("every redaction rule meets the detector contract (TPL-2287)", () => {
   it("has a contract row for exactly the rules in REDACTION_RULES", () => {
     expect(Object.keys(CONTRACTS).sort()).toEqual(REDACTION_RULES.map((r) => r.id).sort());

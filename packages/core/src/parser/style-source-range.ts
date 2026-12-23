@@ -1,4 +1,4 @@
-import type { SourceRange, Token } from "../types/tokens.js";
+import type { SourceLocation, SourceRange, Token } from "../types/tokens.js";
 
 /**
  * Attach the sheet's file to a range when the parse was given one, omitting
@@ -16,18 +16,7 @@ export function inFile(range: SourceRange, file: string | undefined): SourceRang
 }
 
 export function tokenLoc(token: Token, file: string | undefined): SourceRange {
-  const len = token.value.length;
-  return inFile(
-    {
-      start: { ...token.loc },
-      end: {
-        line: token.loc.line,
-        column: token.loc.column + len,
-        offset: token.loc.offset + len,
-      },
-    },
-    file,
-  );
+  return inFile({ start: { ...token.loc }, end: tokenEnd(token) }, file);
 }
 
 export function rangeBetweenTokens(
@@ -35,16 +24,20 @@ export function rangeBetweenTokens(
   end: Token,
   file: string | undefined,
 ): SourceRange {
-  const len = end.value.length;
-  return inFile(
-    {
-      start: { ...start.loc },
-      end: {
-        line: end.loc.line,
-        column: end.loc.column + len,
-        offset: end.loc.offset + len,
-      },
-    },
-    file,
-  );
+  return inFile({ start: { ...start.loc }, end: tokenEnd(end) }, file);
+}
+
+/**
+ * Where `token` ends in the source. A string literal carries the end the lexer
+ * reached, past its closing quote; its `value` has lost the quotes and escapes,
+ * so counting it ended the atom early (#3613).
+ */
+function tokenEnd(token: Token): SourceLocation {
+  if (token.end) return { ...token.end };
+  const len = token.value.length;
+  return {
+    line: token.loc.line,
+    column: token.loc.column + len,
+    offset: token.loc.offset + len,
+  };
 }
