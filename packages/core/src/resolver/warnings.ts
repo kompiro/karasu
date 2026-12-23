@@ -19,9 +19,11 @@ import type { StyleSheet, StyleSelector } from "../types/style.js";
 import type { Warning } from "../types/warnings.js";
 import { collectLegendUsage, legendRefHasUsage } from "../legend/usage.js";
 import {
+  detectDeliversTargetNotClient,
   detectDuplicateClientCapabilities,
   detectDuplicateClientResourceIds,
 } from "./client-warnings.js";
+import { targetsMayBeImported } from "./import-coupled.js";
 import { facetWalkRoots } from "../renderer/facet-overlay.js";
 import { canvasSpelling } from "../view/anchored-edges.js";
 import { edgeBaseId } from "./canonical-id.js";
@@ -90,6 +92,7 @@ export function analyze(file: KrsFile, sheets: StyleSheet[], systemSheetCount = 
  */
 function detectUnresolvedLegendRefs(file: KrsFile, stylesIndex: StyleSelectorIndex): Warning[] {
   if (file.legends.length === 0) return [];
+  if (targetsMayBeImported(file)) return [];
 
   // Single source of truth for "is this ref's target in use". The renderer
   // consumes the same helper (see legend/usage.ts and svg-builder.ts) so
@@ -175,39 +178,6 @@ function stringifyLegendRefTarget(target: LegendRefTarget): string {
     case "selector":
       return target.selector;
   }
-}
-
-function detectDeliversTargetNotClient(file: KrsFile): Warning[] {
-  const clientIds = new Set<string>();
-  const services: KrsNode[] = [];
-
-  function walk(nodes: KrsNode[]): void {
-    for (const node of nodes) {
-      if (node.kind === "client") clientIds.add(node.id);
-      if (node.kind === "service") services.push(node);
-      walk(node.children);
-    }
-  }
-  for (const system of file.systems) walk(system.children);
-  walk(file.services);
-  for (const client of file.clients) clientIds.add(client.id);
-
-  const warnings: Warning[] = [];
-  for (const service of services) {
-    const delivers = (service as KrsNode & { properties: { delivers?: string[] } }).properties
-      .delivers;
-    if (!delivers) continue;
-    for (const targetId of delivers) {
-      if (!clientIds.has(targetId)) {
-        warnings.push({
-          kind: "delivers-target-not-client",
-          params: { serviceId: service.id, targetId },
-          loc: service.loc,
-        });
-      }
-    }
-  }
-  return warnings;
 }
 
 export { SYSTEM_ASSIGNED_TAGS } from "../builtins/tool-vocabulary.js";
@@ -422,10 +392,10 @@ function detectStyleSelectorsNotBuiltin(sheets: StyleSheet[], systemSheetCount: 
  * **Sheet-less / single-document context (TPL-20260612-01):** this warning is
  * *not* suppressed in the LSP. It is import-coupled, so a project that declares
  * its facets in one file and references them in another over-reports there —
- * the same trade `invalid-owns` and `unresolved-handles` already make. The
+ * the same trade `unresolved-handles` already makes. The
  * alternative costs more: typo detection against the declared set is this
  * diagnostic's whole point, and suppressing it would switch that off in the
- * editor, which is exactly where a typo gets made.
+ * editor, which is exactly where a typo gets made (ADR-2173; #3726 kept it).
  *
  * Walks the **declaration sites** rather than reading `facetIndex`. The index is
  * keyed by bare node id and unions across scopes, so resolving a location from
@@ -828,6 +798,7 @@ function detectCrossDomainStoreAccess(file: KrsFile): Warning[] {
  * `detectEntityAnchorCollisions`.
  */
 function detectUnassignedResources(file: KrsFile): Warning[] {
+  if (targetsMayBeImported(file)) return [];
   const roots = [...file.systems, ...file.services, ...file.domains];
   const resolver = buildEntityResolver(roots, physicalTargetsOf(file));
   const warnings: Warning[] = [];
@@ -1297,6 +1268,7 @@ function detectMissingProperties(file: KrsFile): Warning[] {
  *   buckets, matching how `realizes` is consumed by `extractDeployView`.
  */
 function detectUnresolvedRealizes(file: KrsFile): Warning[] {
+  if (targetsMayBeImported(file)) return [];
   const warnings: Warning[] = [];
 
   // A target is a node reference path (#2088), resolved by the suffix rule

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
-import type { NodeMetadata } from "@karasu-tools/core";
+import { Parser, type NodeMetadata, type OrganizationBlock } from "@karasu-tools/core";
 import { useOutline } from "./useOutline.js";
 import type { ActiveView } from "../state/app-reducer.js";
 
@@ -11,7 +11,7 @@ function setup(
   activeView: ActiveView,
   {
     systemNodeMetadata = new Map<string, NodeMetadata>(),
-    orgPathIndex = new Map<string, string[]>(),
+    organizations = [] as OrganizationBlock[],
   } = {},
 ) {
   const dispatch = vi.fn<() => void>();
@@ -20,10 +20,9 @@ function setup(
     useOutline({
       activeView,
       deployTree: [],
-      organizations: [],
+      organizations,
       resolvedSystems: [],
       systemNodeMetadata,
-      orgPathIndex,
       dispatch,
       navigateViewPath,
     }),
@@ -63,13 +62,21 @@ describe("useOutline — onActivateNode (double click drill)", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: "SET_SELECTED_DEPLOY_BLOCK", id: "Prod" });
   });
 
-  it("org: walks orgPathIndex (node first, then ancestors) for the drill path", () => {
-    const orgPathIndex = new Map<string, string[]>([["Team", ["Org"]]]);
-    const { result, dispatch, navigateViewPath } = setup("org", { orgPathIndex });
-    // The node itself has no path; its ancestor "Team" does.
-    act(() => result.current.onActivateNode("Member", ["Org", "Team"]));
-    expect(dispatch).toHaveBeenCalledWith({ type: "SET_HIGHLIGHTED_NODE", nodeId: "Member" });
-    expect(navigateViewPath).toHaveBeenCalledWith(["Org"]);
+  // Two organizations each have a team `T` (#4149): the row's ancestors say which.
+  it.each([
+    ["T", ["A"], ["A", "T"]],
+    ["T", ["B"], ["B", "T"]],
+    // A member has no level: its team's opens.
+    ["y", ["B", "T"], ["B", "T"]],
+    ["B", [], []],
+  ])("org: drills %s under %j to %j", (nodeId, ancestors, path) => {
+    const { organizations } = Parser.parse(
+      "organization A { team T { member x {} } } organization B { team T { member y {} } }",
+    ).value;
+    const { result, dispatch, navigateViewPath } = setup("org", { organizations });
+    act(() => result.current.onActivateNode(nodeId, ancestors));
+    expect(dispatch).toHaveBeenCalledWith({ type: "SET_HIGHLIGHTED_NODE", nodeId });
+    expect(navigateViewPath).toHaveBeenCalledWith(path);
   });
 
   it("system: walks systemNodeMetadata.viewPath, preferring the node's own path", () => {

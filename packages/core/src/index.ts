@@ -140,8 +140,8 @@ export {
   type DeclaredInfraBlock,
 } from "./spec/infra-index.js";
 export type { ClientStorageEntry, ClientStorageTarget } from "./compile/client-storage-metadata.js";
-export type { OrgViewPath, OrgViewSlice } from "./view/org-view-extract.js";
-export { extractOrgView } from "./view/org-view-extract.js";
+export type { OrgViewPath, OrgViewSlice, ResolvedTeamChain } from "./view/org-view-extract.js";
+export { buildOrgPathIndex, extractOrgView, resolveTeamChain } from "./view/org-view-extract.js";
 export type {
   DeployViewSlice,
   DeployContainer,

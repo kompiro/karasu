@@ -4,12 +4,18 @@ import {
   buildDrillDownSvgOrg,
   buildAllLayersSvg,
   buildAllLayersSvgOrg,
-  buildAllViewsSvg,
   renderEntityView,
   type DisplayMode,
   type DiagramTheme,
   type Diagnostic,
 } from "@karasu-tools/core";
+// The export bundles here are built from the current file's text, like the
+// drill-down and all-layers builders beside it, which have no `…Project` twin.
+// `buildAllViewsSvgProject` takes no groupBy, selected facets or empty-state
+// labels, so switching would also stop the export matching the screen (TPL-219)
+// and make it async.
+// oxlint-disable-next-line no-restricted-imports -- the export bundles read the current file's text like their siblings; the project twin drops groupBy/facets/labels (TPL-239, TPL-219)
+import { buildAllViewsSvg } from "@karasu-tools/core";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
 import { useAnnotationBadgeLabels } from "../i18n/use-annotation-badge-labels.js";
 import { DEBOUNCE_MS } from "./useDebouncedCompile.js";

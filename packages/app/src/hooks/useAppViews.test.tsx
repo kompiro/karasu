@@ -332,26 +332,42 @@ describe("useAppViews — a hash with a replaced symbol", () => {
   });
 
   const SOURCE = `system Shop {
+  database DB { table T {} }
   service Web {
     domain "受注・発注" { usecase U {} }
     domain "出荷/返品" { usecase U2 {} }
-    domain D { usecase "出荷_返品" {} }
+    domain D {
+      usecase "出荷_返品" {}
+      usecase "注文・確定" { resource DB.T }
+    }
     domain a_b { usecase U3 {} }
   }
 }
 organization Org {
   team "営業・企画" { team Sales {} }
   team "a/b" { team Ops {} }
-}`;
+  team Dup { member First {} }
+}
+organization Org2 { team Dup { member Second {} } }`;
 
   it.each([
     ["#krs-system-受注_発注", ["Shop", "Web", "受注・発注"]],
     // A usecase in no index shares this anchor, so neither node opens.
     ["#krs-system-出荷_返品", []],
-    ["#krs-org-営業_企画", ["営業・企画"]],
+    ["#krs-org-営業_企画", ["Org", "営業・企画"]],
     // The team `a/b` has another anchor (`#krs-org-a_b`): neither blocks the other.
     ["#krs-system-a_b", ["Shop", "Web", "a_b"]],
-    ["#krs-org-a_b", ["a/b"]],
+    ["#krs-org-a_b", ["Org", "a/b"]],
+    // Two organizations have a team `Dup`: the hash opens the one the static
+    // bundle writes a level for, the first in the drill walk (#4149).
+    ["#krs-org-Dup", ["Org", "Dup"]],
+    // A usecase level is in no index; it restores through the path the static
+    // bundle opens it at (#4189), in the anchor form and percent-encoded.
+    ["#krs-system-注文_確定", ["Shop", "Web", "D", "注文・確定"]],
+    [
+      `#krs-system-${encodeURIComponent("注文")}_${encodeURIComponent("確定")}`,
+      ["Shop", "Web", "D", "注文・確定"],
+    ],
   ])("restores %s to %j", async (hash, path) => {
     history.replaceState(null, "", hash);
     const fs = new InMemoryFileSystemProvider();

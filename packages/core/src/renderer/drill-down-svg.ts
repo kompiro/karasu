@@ -7,16 +7,11 @@ import { extractEntityView } from "../view/entity-relations.js";
 import { createViewExtractor, physicalTargetsOf } from "../view/view-extract.js";
 import type { ViewPath } from "../view/view-slice.js";
 import { withUnassignedSystem } from "../view/unassigned-system.js";
-import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { render, anchorId, legendScopeForLogicalSlice } from "./svg-renderer.js";
-import {
-  orgAnchorOwner,
-  systemAnchorOwners,
-  type AnchorOwner,
-  type SystemAnchorOwners,
-} from "./anchor-owner.js";
+import { systemAnchorOwners, type AnchorOwner, type SystemAnchorOwners } from "./anchor-owner.js";
 import { planDrillDown, type AnchoredDrillCallbacks } from "./drill-down-plan.js";
+import { bundleAnchorOwners } from "./system-anchor-paths.js";
 import { cardLinkKey } from "./node-card.js";
 import {
   buildGroupLabelIndex,
@@ -24,7 +19,7 @@ import {
   declaredGroupOrderOf,
   type GroupLabelIndex,
 } from "./group-labels.js";
-import { renderOrgView } from "./org-renderer.js";
+import { orgDrillCallbacks } from "./org-drill.js";
 import { renderDeploy } from "./deploy-renderer.js";
 import { escapeXml } from "./svg-builder.js";
 import { pageStyles, resolveStyles } from "../resolver/style-resolver.js";
@@ -35,7 +30,6 @@ import {
   buildNoDiagramSvg,
   buildLegendRenderOptions,
   systemDrillChildren,
-  orgDrillChildren,
   type LegendRenderOptions,
   type SvgResult,
   type AllViewsSvgResult,
@@ -134,7 +128,7 @@ export function buildDrillDownSvg(
   const facetOverlay = resolveFacetOverlay(krsFile, selectedFacets);
   const legendOptions = buildLegendRenderOptions(krsFile, sheets);
 
-  const anchorOwners = systemAnchorOwners(krsFile.nodePathIndex, diagnostics);
+  const anchorOwners = bundleAnchorOwners(krsFile, extract, diagnostics);
   const levels = collectDrillDownLevels(
     {
       getSlice: extract,
@@ -303,16 +297,7 @@ export function buildDrillDownSvgOrg(
   const legendOptions = buildLegendRenderOptions(krsFile, sheets);
 
   const levels = collectDrillDownLevels(
-    {
-      getSlice: (path) => extractOrgView(krsFile.organizations, path),
-      hasContent: (slice) => slice.focusedTeam !== null || slice.teams.length > 0,
-      getChildren: orgDrillChildren,
-      anchors: orgAnchorOwner(diagnostics),
-      // renderOrgView paints the legend footer on its top-level branch only,
-      // so drilled team levels stay legend-free (org has no depth vocabulary).
-      render: (slice, links) =>
-        renderOrgView(slice, styles, displayMode, links, { theme, ...legendOptions }),
-    },
+    orgDrillCallbacks(krsFile, styles, displayMode, diagnostics, { theme, ...legendOptions }),
     "org",
   );
 
@@ -606,11 +591,11 @@ export function buildAllViewsSvg(
   const facetOverlay = resolveFacetOverlay(krsFile, selectedFacets);
   const teamLabels = buildTeamLabelIndex(krsFile);
   let systemLevels: BundledLevel[] = [];
-  // Shared by the system levels and the entity levels: both anchor on a node
-  // id and resolve the same way in the SPA (#2933).
-  const anchorOwners = systemAnchorOwners(krsFile.nodePathIndex, diagnostics);
   // One extractor per build: the model is fixed for the whole walk (#2759).
   const extract = createViewExtractor(effectiveSystems, [], [], physicalTargetsOf(krsFile));
+  // Shared by the system levels and the entity levels: both anchor on a node
+  // id and resolve the same way in the SPA (#2933).
+  const anchorOwners = bundleAnchorOwners(krsFile, extract, diagnostics);
   const systemRootSlice = extract([]);
   if (systemRootSlice.childNodes.length > 0) {
     const pages = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
@@ -686,14 +671,7 @@ export function buildAllViewsSvg(
     const styles = resolveStyles(krsFile.systems, sheets, [], krsFile.organizations);
     styleWarningPasses.push(styles.warnings);
     orgLevels = collectDrillDownLevels(
-      {
-        getSlice: (path) => extractOrgView(krsFile.organizations, path),
-        hasContent: (slice) => slice.focusedTeam !== null || slice.teams.length > 0,
-        getChildren: orgDrillChildren,
-        anchors: orgAnchorOwner(diagnostics),
-        render: (slice, links) =>
-          renderOrgView(slice, styles, displayMode, links, { theme, ...legendOptions }),
-      },
+      orgDrillCallbacks(krsFile, styles, displayMode, diagnostics, { theme, ...legendOptions }),
       "org",
     );
   }
