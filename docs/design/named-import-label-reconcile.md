@@ -13,7 +13,7 @@
 #3720 は 2 つのことを預かっている。
 
 1. **名前付き import がブロックを 2 回目に持ち込むと、`label` / `description`（`system` ではタグなどの和集合も）が S3 の規則を通らない。** S3 は「entry に近いファイルの値が勝ち、衝突は `system-property-conflict`」と決め、`system` のタグ・アノテーション・`facets`・`link` 行を和集合にする。whole-file・directory import（#3713）と `import { S }`（#3801）は、これを `PropertyReconciler` で守る（和集合は下の #4192 から）。次の 2 つは守らない
-   - path import が既にある `system` を通る（`import "y.krs"` のあとに `import { S.XSvc } from "x.krs"`）。`x.krs` のほうが近くても、先にあった値が診断なしに残る。S3 が和集合にするタグ・アノテーション（パラメータを含む）・`facets`・`link` 行（#3809、#4192）も同じで、`x.krs` のものが落ちる。main で、この形では `y.krs` のタグだけが残り、whole-file import を 2 つ並べると両方が残ることを確かめた。#4192 は S3 の和集合を whole-file・directory import と `import { S }` に入れ、path import の分をこの Issue に預けた（[kompiro の確認](https://github.com/kompiro/karasu/issues/3720#issuecomment-7958780477)）
+   - path import が既にある `system` を通る（`import "y.krs"` のあとに `import { S.XSvc } from "x.krs"`）。`x.krs` のほうが近くても、先にあった値が診断なしに残る。S3 が和集合にするタグ・アノテーション（パラメータを含む）・`facets`・`link` 行（#3809、#4192）も同じで、`x.krs` のものが落ちる。この PR の検証で、main ではこの形だと `y.krs` のタグだけが残り、whole-file import を 2 つ並べると両方が残ることを確かめた。#4192 は S3 の和集合を whole-file・directory import と `import { S }` に入れ、path import の分をこの Issue に預けた（[kompiro の確認](https://github.com/kompiro/karasu/issues/3720#issuecomment-7958780477)）
    - deploy unit の名前付き import が既にある `deploy` に届く。`deploy` の `label` を照合しない
 2. **中身の無い `service` にだけ書いた `label` は表示されない。** `system S { service A { label "Stub" } }` と、別のファイルの定義 `service A { domain D {} }` があると、定義に `label` が無くても `Stub` は診断なしに消える。ADR-412 は「`label` / `description` / プロパティは定義側」と決め、ADR-4048 はこの形を「#3720 で決めるまで、このまま」とした（[kompiro の回答](https://github.com/kompiro/karasu/pull/4092#issuecomment-7702168049)）
 
