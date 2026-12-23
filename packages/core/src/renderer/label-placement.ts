@@ -36,7 +36,8 @@
  *
  * A ghost edge's label is placed after the real ones and also avoids the other
  * ghost lines (#4135), which never obstruct a real label. When no clear seat
- * beside its own line is left, it may cross a frame border that line crosses.
+ * beside its own line is left, or only one nearer another edge's line, it may
+ * cross a frame border that line crosses, then another ghost line.
  *
  * Overlap is *measured*, not eyeballed: `countLabelPenetrations` /
  * `countLabelOverlaps` / `countLabelLinePenetrations` /
@@ -896,9 +897,9 @@ export function resolveLabelPlacements(
       const held = nearFrames.filter(
         (frame) => countPolylineCrossings(own.points, [frame.border.line.points]) === 0,
       );
-      if (held.length === nearFrames.length || (seat.cost === 0 && beside(seat.box))) return seat;
+      if (seat.cost === 0 && beside(seat.box)) return seat;
       const kept = seek(index, nearFrames, beside);
-      const across = seek(index, held, beside);
+      const across = held.length < nearFrames.length ? seek(index, held, beside) : kept;
       const near = across.cost < kept.cost ? across : kept;
       return near.cost < COLLISION_COST && near.cost <= seat.cost ? near : seat;
     };

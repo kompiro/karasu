@@ -132,6 +132,28 @@ describe("ghost labels and the other ghost lines (#4135)", () => {
     expect(placed.get(0)).toEqual({ x: 200, y: 130 });
   });
 
+  it("slides along its line to a clear seat rather than cross another ghost line", () => {
+    // The nearest clear seat stands above the uprights' ends; four steps back
+    // along the line another is clear and beside it.
+    const pair = [169, 231].map((x, i) =>
+      edgeLine(
+        i + 1,
+        [
+          { x, y: 80 },
+          { x, y: 120 },
+        ],
+        0,
+      ),
+    );
+    const inputs = [{ ...ghostLabel(0, { x: 200, y: 100 }), width: 60 }];
+    const placed = resolveLabelPlacements(inputs, [], [], [], {
+      ghostLines: [horizontal(0, 100), ...pair],
+    });
+    const box = labelBox(placed.get(0)!, 60, 11);
+    expect(placed.get(0)!.y).toBe(100);
+    expect(countLabelLinePenetrations([{ index: 0, box }], pair)).toBe(0);
+  });
+
   it("moves a ghost label off the line of an edge that is not a ghost", () => {
     const inputs = [ghostLabel(0, { x: 200, y: 100 })];
     const real = horizontal(1, 90);

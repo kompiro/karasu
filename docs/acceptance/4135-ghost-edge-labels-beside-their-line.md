@@ -25,6 +25,8 @@ type: product
 - [x] AT-B: ほかの ghost edge の線に掛かる ghost のラベルは、自分の線が最も近い空きへずらされる
 
   > ✅ Automated — `packages/core/src/renderer/ghost-label-placement.test.ts` › `ghost labels and the other ghost lines (#4135)` › `moves a ghost label off another ghost edge's line, still nearest its own`
+  >
+  > ✅ Automated — `packages/core/src/renderer/ghost-label-placement.test.ts` › `ghost labels and the other ghost lines (#4135)` › `slides along its line to a clear seat rather than cross another ghost line`
 
 - [x] AT-C: 自分の線のそばに空きが無い ghost のラベルは、自分の線が横切る枠の線を越えてそばに残る
 
