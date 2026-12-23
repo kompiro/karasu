@@ -81,6 +81,7 @@ E2E で UI 状態の assertion / 連鎖操作を書くとき、以下を確認�
   repo 全体）にある追跡ファイルと root の package.json を構文木で読む（YAML は key で読む）。
   `retries` の key（引用符付きも含む）・呼び出し・代入が literal の 0 で終わらなければ落とす。変数・式・shorthand・
   `0 || 2` も落とし、runner 以外の helper の option でも落とす（定数で `test.describe.configure` へ運べるため）。
+  ちょうど `retries` だけの文字列も、変数で key へ運べるので落とす。
   `testInfo.retry` や `currentRetry()` のように、何回目の実行かを property から読むコードも root の中では落とす（再試行のときだけ通る
   テストを書けないように）。
   `testInfo.retries` のような設定の読み出しだけは通す。repo のすべての追跡ファイル（散文を除く）で `--retries` の 0 以外の値と

@@ -13,7 +13,7 @@ import { ROOT, trackedFiles } from "./workflow-yaml";
 // no runner setting, CI flag or retry action asks for a retry.
 //
 // The sites are found, not listed:
-// - every E2E root: a workspace package that depends on a test runner with
+// - every E2E root: a package other than the root that depends on a test runner with
 //   retries (Playwright Test, Mocha and the VS Code runners on it), and the
 //   directory of any runner config file (`playwright.config.*`,
 //   `.vscode-test.*`, `.mocharc.*`) anywhere in the repo. A runner config at
@@ -21,14 +21,15 @@ import { ROOT, trackedFiles } from "./workflow-yaml";
 //   anywhere. The root package.json's own `@playwright/test` (used by
 //   scripts) does not, but the file itself is always read (a `mocha` key);
 // - in each root, every tracked source, JSON and YAML file, read as a syntax tree (YAML
-//   by its keys), so a comment, a string or a test title that says "retries" is not
-//   one. Every `retries` must be the literal 0: a key (`retries: 0`, quoted or not), a
+//   by its keys), so a comment or a longer string or test title that says "retries" is
+//   not one. Every `retries` must be the literal 0: a key (`retries: 0`, quoted or not), a
 //   call (`retries(0)`) or an assignment. Anything else fails (a variable, a shorthand
 //   property, an expression on `CI`, `0 || 2`, `??=`, `++`). The word is reserved in
 //   these roots even outside the runner's own options (a helper's `{ retries: 3 }`
 //   fails too), because a constant could otherwise carry a retry into
 //   `test.describe.configure`. Only a member read (`testInfo.retries`) passes, since it
-//   sets nothing;
+//   sets nothing. A string that is exactly "retries" fails too, since a variable could
+//   carry it into a key;
 // - every tracked file but prose: a `--retries` flag must be `--retries=0` or
 //   `--retries 0`, and no `--last-failed` (a re-run of what failed) is passed.
 //   That covers the workflows, package scripts and hooks;
@@ -107,14 +108,16 @@ const lineOf = (text: string, index: number) => text.slice(0, index).split("\n")
 
 /**
  * YAML with its comments and the contents of its quoted values blanked. A quoted scalar
- * opens only where a value or a key may start, so an apostrophe in a word opens none,
- * and one that a `:` follows is a key and stays.
+ * opens only where a value or a key may start and closes on its line, so an apostrophe in
+ * prose hides no later line, and one that a `:` follows is a key and stays.
  */
 const yamlKeys = (source: string): string =>
-  source.replace(
-    /(?<=(?:^|[:,[{]|^[ \t]*-|:[ \t]+-)[ \t]*)(?:"(?:\\[^]|[^"\\])*"|'(?:''|[^'])*')(?![ \t]*:)|(?<=^|\s)#.*$/gm,
-    (text) => text.replace(/[^\n]/g, " "),
-  );
+  source
+    .replace(/\\u([\da-f]{4})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(
+      /(?<=(?:^|[:,[{]|^[ \t]*-|:[ \t]+-)[ \t]*)(?:"(?:\\.|[^"\\\n])*"|'(?:''|[^'\n])*')(?![ \t]*:)|(?<=^|\s)#.*$/gm,
+      (text) => text.replace(/[^\n]/g, " "),
+    );
 
 /** Every `retries` in code that does not set the literal 0. */
 function retrySettings(file: string, source: string): string[] {
@@ -142,8 +145,8 @@ function retrySettings(file: string, source: string): string[] {
       // The value of a shorthand property was judged with its key.
       if (owner?.type === "ObjectProperty" && owner.shorthand) return;
       if (!setsTo0(node, owner, false)) bad.push(node);
-    } else if (constant(node) === "retries") {
-      // The bare word as a string, which a variable could carry into a key.
+    } else if (constant(node) === "retries" && constant(owner) === undefined) {
+      // The bare word as a string (the whole of it, not a part of a longer one), which a variable could carry into a key.
       bad.push(node);
     }
   });
@@ -201,7 +204,10 @@ function attemptReads(file: string, source: string): string[] {
     // `x.retry`, or `{ retry }` taken out of an object; a variable of that name is not one.
     const reads =
       /MemberExpression$/.test(owner?.type ?? "") || above.at(-2)?.type === "ObjectPattern";
-    if (reads && ["retry", "currentRetry"].some((word) => namesMember(node, owner, word)))
+    const words = ["retry", "currentRetry"];
+    // A constant of that text could carry the name into `info[k]`.
+    const carried = owner?.type === "VariableDeclarator" && words.includes(constant(node) ?? "");
+    if (carried || (reads && words.some((word) => namesMember(node, owner, word))))
       found.push(`${file}:${lineNumber(node)}`);
   });
   return found;
@@ -316,6 +322,9 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["a flow-mapping zero", "{retries: 0}", 0],
       ["a value after a quoted `#`", '{grep: " # smoke", retries: 2}', 1],
       ["a value after an apostrophe", "title: don't\nretries: 2\nother: 'x'", 1],
+      ["a value after a quote in a block scalar", "d: |\n  'tis flaky\nretries: 2\nspec: 'x'", 1],
+      ["a value after a quote in a plain scalar", "d: rock, 'n roll\nretries: 2\nspec: 'x'", 1],
+      ["an escaped key", '"retr\\u0069es": 2', 1],
       ["the word inside a quoted value", 'title: "{retries: 2}"', 0],
       ["the word inside a quoted list item", "- '{retries: 2}'", 0],
       ["a trailing comment", "ui: bdd # {retries: 2}", 0],
@@ -349,6 +358,7 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["a block comment", "/* retries: 2 */ const a = 1;"],
       ["a test title", 'test("retries nothing on its own", async () => {});'],
       ["a quoted key inside a test title", "test('handles {\"retries\": 2}', async () => {});"],
+      ["a joined key set to zero", 'this["retries" + ""](0);'],
       ["an optional Mocha zero", "this.retries?.(0);"],
       ["a member read", "expect(testInfo.retries).toBe(0);"],
       ["a regex literal", "const r = /retries: 2/;"],
@@ -367,6 +377,7 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["a title and a comment", 'test("free for a retry", () => {}); // retry', 0],
       ["another word", "await openFileWithRetry(path);", 0],
       ["a variable of the name", "const retry = () => open(); await retry();", 0],
+      ["a name held in a constant", 'const k = "retry";\ntest.info()[k];', 1],
       ["a quoted name", 'expect(testInfo["retry"]).toBe(1);', 1],
     ])("reads %s as %i attempt read(s)", (_name, source, count) => {
       expect(attemptReads("x.ts", source)).toHaveLength(count);

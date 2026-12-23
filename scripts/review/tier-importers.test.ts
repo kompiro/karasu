@@ -66,14 +66,14 @@ const decoded = (source: string): string =>
 
 /** The lines of `source` that name the classifier outside a comment line. */
 const naming = (source: string): string[] =>
-  decoded(source)
+  source
     .split("\n")
     .map((line) => line.trim())
     .filter(
       (line) =>
         !/^(?:\/\/|\/?\*|#(?!!))/.test(line) &&
         /\b(?:tier|low-pr-merger)\.(?:test\.)?[cm]?[jt]s\b|(?:review|\.)\/(?:tier|low-pr-merger)(?![\w-])/.test(
-          line,
+          decoded(line),
         ),
     );
 
@@ -178,6 +178,8 @@ describe("only reviewed scripts import the classifier (TPL-3286 #7)", () => {
     ["cd scripts/review && node ./tier check", 1],
     ['import { classifyChange } from "./\\u0074ier.ts";', 1],
     ["import('./\\x74\\u{69}er.ts')", 1],
+    ['const label = "\\x0a//tier.ts";', 1],
+    ["// \\x0atier.ts", 0],
     ["# tier.ts is the classifier", 0],
     ["the review tier", 0],
   ])("reads `%s` as %i naming line(s)", (line, count) => {
