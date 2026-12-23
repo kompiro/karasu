@@ -283,8 +283,8 @@ describe("buildAllLayersSvg with groupBy: team (#1879)", () => {
       undefined,
       "team",
     );
-    expect(svg).toContain('data-container-id="__group_payments__"');
-    expect(svg).toContain('data-container-id="__group_catalog__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;payments&quot;]__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;catalog&quot;]__"');
   });
 
   it("keeps the full structure — no collapse stub — every node drawn once", () => {
@@ -322,7 +322,9 @@ describe("buildAllLayersSvg with groupBy: team (#1879)", () => {
     // is drawn. Grouping resolves per band against the nodes drawn there —
     // the same boundary yields disjoint frames on several bands.
     expect(svg.match(/data-group="true"/g)?.length).toBe(3);
-    expect(svg.match(/data-container-id="__group_payments__"/g)?.length).toBe(2);
+    expect(
+      svg.match(/data-container-id="__group_\[&quot;Org&quot;,&quot;payments&quot;\]__"/g)?.length,
+    ).toBe(2);
     // The owned domain node is present on its (now framed) drill-down band.
     expect(svg).toContain('data-node-id="BillingDomain"');
   });

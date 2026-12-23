@@ -660,6 +660,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   extractOrgView: "slices teams and members as authored",
   resolveTeamChain: "walks a path to the teams it names, as authored",
   buildOrgPathIndex: "indexes the authored teams by id, no relation",
+  findOrgNode: "looks up the authored team or member at a path, no relation",
   // resource-promotion.ts
   buildResourceInferredTagsMap: "the index applyInferredTags reads (applyInferredTags is a row)",
   buildResourceLabelMap: "an index from resource id to its label",

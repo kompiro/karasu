@@ -9,182 +9,31 @@
  * For SVG export, pass forExport:true to render all teams fully expanded.
  */
 
-import type { OrganizationBlock, TeamNode, MemberNode } from "../types/ast.js";
-import type {
-  ResolvedStyles,
-  ResolvedNodeStyle,
-  ResolvedEdgeStyle,
-  ResolvedLayoutHints,
-} from "../types/style.js";
+import type { OrganizationBlock, MemberNode } from "../types/ast.js";
+import type { ResolvedStyles, ResolvedEdgeStyle } from "../types/style.js";
 import { el, escapeXml, diffStateAttr } from "./svg-builder.js";
 import { ownsEdgeKey } from "../diff/org-view-diff.js";
 import { nodePathRefId } from "../parser/node-path.js";
 import { type DiagramPalette, type DiagramTheme, resolvePalette } from "./palette.js";
 import { badgeChildren } from "./badge.js";
+import { nodePathAttr, orgNodeStyle } from "./org-card.js";
+import {
+  CANVAS_PADDING,
+  isTeamExpanded,
+  layoutTree,
+  MEMBER_COL_GAP,
+  MEMBER_H,
+  MEMBER_ROW_GAP,
+  MEMBER_W,
+  TEAM_H,
+  TEAM_W,
+  treeBounds,
+  V_GAP,
+  type MemberGridNode,
+  type TreeNode,
+} from "./org-tree-layout.js";
+import { forEachTeam } from "../types/group-key.js";
 import { DEFAULT_EMPTY_STATE_LABELS, type EmptyStateLabels } from "./empty-state-labels.js";
-
-// ---------------------------------------------------------------------------
-// Layout constants
-// ---------------------------------------------------------------------------
-
-const TEAM_W = 180;
-const TEAM_H = 64;
-const MEMBER_W = 140;
-const MEMBER_H = 52;
-const H_GAP = 60; // horizontal gap between parent and children
-const V_GAP = 16; // vertical gap between sibling nodes
-const MEMBER_COL_GAP = 12;
-const MEMBER_ROW_GAP = 10;
-const MEMBERS_PER_ROW = 3;
-const CANVAS_PADDING = 32;
-
-// ---------------------------------------------------------------------------
-// Layout types
-// ---------------------------------------------------------------------------
-
-interface TreeNode {
-  team: TeamNode;
-  x: number;
-  y: number;
-  /** Vertical span of this subtree (including children and member grid if expanded) */
-  subtreeHeight: number;
-  children: TreeNode[];
-  /** Member grid node if team is expanded and has members */
-  memberGrid: MemberGridNode | null;
-}
-
-interface MemberGridNode {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  members: MemberNode[];
-  /** Resolved column count for this team's member grid. */
-  cols: number;
-}
-
-// ---------------------------------------------------------------------------
-// Subtree height calculation
-// ---------------------------------------------------------------------------
-
-/**
- * Resolve the member-grid column count for a team. The org member grid is
- * already a bounded grid (default {@link MEMBERS_PER_ROW}), so unlike the
- * logical / deploy views it does not auto-balance — the span-of-control "one
- * wide row" symptom cannot occur here. Authors can still override the column
- * count with `grid-columns` on the team (e.g. to widen a flat roster).
- */
-function memberCols(team: TeamNode, layoutHints?: Map<string, ResolvedLayoutHints>): number {
-  const hint = layoutHints?.get(team.id)?.gridColumns;
-  return hint !== undefined && hint > 0 ? hint : MEMBERS_PER_ROW;
-}
-
-function memberGridHeight(count: number, cols: number): number {
-  const rows = Math.ceil(count / cols);
-  return rows * MEMBER_H + Math.max(0, rows - 1) * MEMBER_ROW_GAP;
-}
-
-function memberGridWidth(count: number, cols: number): number {
-  const c = Math.min(count, cols);
-  return c * MEMBER_W + Math.max(0, c - 1) * MEMBER_COL_GAP;
-}
-
-function calcSubtreeHeight(
-  team: TeamNode,
-  expandedIds: ReadonlySet<string>,
-  layoutHints?: Map<string, ResolvedLayoutHints>,
-): number {
-  const subTeams = team.children.filter((c): c is TeamNode => c.kind === "team");
-  const members = team.children.filter((c): c is MemberNode => c.kind === "member");
-
-  const isExpanded = expandedIds.has(team.id);
-
-  let childrenBlockHeight = 0;
-
-  if (subTeams.length > 0) {
-    childrenBlockHeight = subTeams.reduce((sum, st, i) => {
-      return (
-        sum +
-        calcSubtreeHeight(st, expandedIds, layoutHints) +
-        (i < subTeams.length - 1 ? V_GAP : 0)
-      );
-    }, 0);
-  }
-
-  if (isExpanded && members.length > 0) {
-    const mh = memberGridHeight(members.length, memberCols(team, layoutHints));
-    if (subTeams.length > 0) {
-      childrenBlockHeight += V_GAP + mh;
-    } else {
-      childrenBlockHeight = mh;
-    }
-  }
-
-  return Math.max(TEAM_H, childrenBlockHeight);
-}
-
-// ---------------------------------------------------------------------------
-// Tree layout — assign (x, y) to each node
-// ---------------------------------------------------------------------------
-
-function layoutTree(
-  team: TeamNode,
-  x: number,
-  topY: number,
-  expandedIds: ReadonlySet<string>,
-  layoutHints?: Map<string, ResolvedLayoutHints>,
-): TreeNode {
-  const subtreeHeight = calcSubtreeHeight(team, expandedIds, layoutHints);
-  const teamY = topY + (subtreeHeight - TEAM_H) / 2;
-
-  const subTeams = team.children.filter((c): c is TeamNode => c.kind === "team");
-  const members = team.children.filter((c): c is MemberNode => c.kind === "member");
-  const isExpanded = expandedIds.has(team.id);
-
-  const childX = x + TEAM_W + H_GAP;
-  const children: TreeNode[] = [];
-  let memberGrid: MemberGridNode | null = null;
-
-  let curY = topY;
-
-  for (let i = 0; i < subTeams.length; i++) {
-    const child = layoutTree(subTeams[i], childX, curY, expandedIds, layoutHints);
-    children.push(child);
-    curY += child.subtreeHeight + (i < subTeams.length - 1 ? V_GAP : 0);
-  }
-
-  if (isExpanded && members.length > 0) {
-    const cols = memberCols(team, layoutHints);
-    const mh = memberGridHeight(members.length, cols);
-    const mw = memberGridWidth(members.length, cols);
-    const gridY = subTeams.length > 0 ? curY + V_GAP : topY + (subtreeHeight - mh) / 2;
-    memberGrid = { x: childX, y: gridY, width: mw, height: mh, members, cols };
-  }
-
-  return { team, x, y: teamY, subtreeHeight, children, memberGrid };
-}
-
-// ---------------------------------------------------------------------------
-// Bounding box of entire tree
-// ---------------------------------------------------------------------------
-
-function treeBounds(nodes: TreeNode[]): { width: number; height: number } {
-  let maxX = 0;
-  let maxY = 0;
-
-  function walk(node: TreeNode) {
-    maxX = Math.max(maxX, node.x + TEAM_W);
-    maxY = Math.max(maxY, node.y + TEAM_H);
-    if (node.memberGrid) {
-      maxX = Math.max(maxX, node.memberGrid.x + node.memberGrid.width);
-      maxY = Math.max(maxY, node.memberGrid.y + node.memberGrid.height);
-    }
-    for (const child of node.children) walk(child);
-  }
-
-  for (const root of nodes) walk(root);
-  return { width: maxX, height: maxY };
-}
 
 // ---------------------------------------------------------------------------
 // SVG rendering helpers
@@ -224,20 +73,6 @@ function treeDefaults(palette: DiagramPalette): OrgTreeDefaults {
 // Style resolution helpers
 // ---------------------------------------------------------------------------
 
-function resolveTeamStyle(
-  teamId: string,
-  styles: ResolvedStyles | undefined,
-): ResolvedNodeStyle | null {
-  return styles ? (styles.nodes.get(teamId) ?? styles.defaultNodeStyle) : null;
-}
-
-function resolveMemberStyle(
-  memberId: string,
-  styles: ResolvedStyles | undefined,
-): ResolvedNodeStyle | null {
-  return styles ? (styles.nodes.get(memberId) ?? styles.defaultNodeStyle) : null;
-}
-
 function resolveEdgeStyle(styles: ResolvedStyles | undefined): ResolvedEdgeStyle | null {
   return styles ? styles.defaultEdgeStyle : null;
 }
@@ -249,13 +84,13 @@ function renderTreeTeamCard(
   diffState: string | undefined,
   defaults: OrgTreeDefaults,
 ): string {
-  const { team, x, y } = node;
+  const { team, path, x, y } = node;
   const label = escapeXml(team.label ?? team.id);
   const members = team.children.filter((c): c is MemberNode => c.kind === "member");
   const memberCount = members.length;
   const countLabel = memberCount > 0 ? `${memberCount} member${memberCount !== 1 ? "s" : ""}` : "";
 
-  const s = resolveTeamStyle(team.id, styles);
+  const s = styles ? orgNodeStyle(styles, team.id, path) : null;
   const fill = s?.backgroundColor ?? defaults.teamFill;
   const stroke = s?.borderColor ?? defaults.teamStroke;
   const strokeWidth = s?.borderWidth ?? 1.5;
@@ -321,6 +156,7 @@ function renderTreeTeamCard(
       transform: `translate(${x},${y})`,
       "data-team-id": escapeXml(team.id),
       "data-node-id": escapeXml(team.id),
+      ...nodePathAttr(path),
       ...diffStateAttr(diffState),
       style: memberCount > 0 ? "cursor: pointer" : undefined,
     },
@@ -330,6 +166,7 @@ function renderTreeTeamCard(
 
 function renderTreeMemberCard(
   member: MemberNode,
+  path: readonly string[],
   x: number,
   y: number,
   styles: ResolvedStyles | undefined,
@@ -339,7 +176,7 @@ function renderTreeMemberCard(
   const label = escapeXml(member.label ?? member.id);
   const details = [member.properties.slack, member.properties.github].filter(Boolean).join(" · ");
 
-  const s = resolveMemberStyle(member.id, styles);
+  const s = styles ? orgNodeStyle(styles, member.id, path) : null;
   const fill = s?.backgroundColor ?? defaults.memberFill;
   const stroke = s?.borderColor ?? defaults.memberStroke;
   const strokeWidth = s?.borderWidth ?? 1;
@@ -394,6 +231,7 @@ function renderTreeMemberCard(
     {
       transform: `translate(${x},${y})`,
       "data-node-id": escapeXml(member.id),
+      ...nodePathAttr(path),
       ...diffStateAttr(diffState),
     },
     ...parts,
@@ -401,6 +239,7 @@ function renderTreeMemberCard(
 }
 
 function renderMemberGrid(
+  team: TreeNode,
   grid: MemberGridNode,
   styles: ResolvedStyles | undefined,
   options: RenderOrgTreeOptions,
@@ -413,6 +252,7 @@ function renderMemberGrid(
     const my = grid.y + row * (MEMBER_H + MEMBER_ROW_GAP);
     return renderTreeMemberCard(
       member,
+      [...team.path, member.id],
       mx,
       my,
       styles,
@@ -453,7 +293,7 @@ function renderTreeNode(
   options: RenderOrgTreeOptions,
   defaults: OrgTreeDefaults,
 ): void {
-  const isExpanded = expandedIds.has(node.team.id);
+  const isExpanded = isTeamExpanded(expandedIds, node.path);
 
   // Connectors to sub-team children
   for (const child of node.children) {
@@ -506,7 +346,7 @@ function renderTreeNode(
 
   // Member grid
   if (node.memberGrid) {
-    elements.push(renderMemberGrid(node.memberGrid, styles, options, defaults));
+    elements.push(renderMemberGrid(node, node.memberGrid, styles, options, defaults));
   }
 
   // Recurse into sub-teams
@@ -519,18 +359,13 @@ function renderTreeNode(
 // Public API
 // ---------------------------------------------------------------------------
 
-/** Collect all team IDs recursively (for forExport mode). */
+/**
+ * Every team id, nested ones included. In an expanded set, one bare id opens each
+ * team that has it, so this set expands the whole tree.
+ */
 export function collectAllTeamIds(organizations: OrganizationBlock[]): string[] {
   const ids: string[] = [];
-  function walk(team: TeamNode) {
-    ids.push(team.id);
-    for (const child of team.children) {
-      if (child.kind === "team") walk(child);
-    }
-  }
-  for (const org of organizations) {
-    for (const team of org.teams) walk(team);
-  }
+  forEachTeam(organizations, (team) => ids.push(team.id));
   return ids;
 }
 
@@ -558,7 +393,8 @@ export interface RenderOrgTreeOptions {
  * Render the full org hierarchy as a left-right tree SVG.
  *
  * @param organizations - Parsed organization blocks
- * @param expandedTeamIds - Set of team IDs whose members are currently expanded
+ * @param expandedTeamIds - Teams whose members are shown, each by its `teamKey`; a bare
+ *   team id stands for every team of that id
  * @param styles - Resolved node styles
  * @param options - Rendering options
  */
@@ -570,8 +406,9 @@ export function renderOrgTreeView(
   const { styles } = options;
   const palette = resolvePalette(options.theme);
   const defaults = treeDefaults(palette);
-  // Collect all top-level teams across all organization blocks
-  const allTopTeams: TeamNode[] = organizations.flatMap((org) => org.teams);
+  const allTopTeams = organizations.flatMap((org) =>
+    org.teams.map((team) => ({ team, path: [org.id, team.id] })),
+  );
 
   if (allTopTeams.length === 0) {
     return el(
@@ -593,74 +430,28 @@ export function renderOrgTreeView(
     );
   }
 
+  // For export, treat every team as expanded.
+  const expandedIds = options.forExport
+    ? new Set(collectAllTeamIds(organizations))
+    : expandedTeamIds;
+
   // Layout each top-level team as an independent tree root, stacked vertically
   const roots: TreeNode[] = [];
   let curY = CANVAS_PADDING;
-  for (let i = 0; i < allTopTeams.length; i++) {
-    const root = layoutTree(
-      allTopTeams[i],
-      CANVAS_PADDING,
-      curY,
-      expandedTeamIds,
-      styles?.layoutHints,
-    );
+  allTopTeams.forEach(({ team, path }, i) => {
+    const root = layoutTree(team, path, CANVAS_PADDING, curY, expandedIds, styles);
     roots.push(root);
     curY += root.subtreeHeight + (i < allTopTeams.length - 1 ? V_GAP * 3 : 0);
-  }
+  });
 
-  const bounds = treeBounds(roots);
-  const totalWidth = bounds.width + CANVAS_PADDING;
+  const totalWidth = treeBounds(roots).width + CANVAS_PADDING;
   const totalHeight = curY + CANVAS_PADDING;
 
   const elements: string[] = [
     el("rect", { width: totalWidth, height: totalHeight, fill: palette.canvasBg }),
   ];
-
-  // Render the effective expandedIds (for export, treat all as expanded)
-  const effectiveExpandedIds = options.forExport
-    ? new Set(collectAllTeamIds(organizations))
-    : expandedTeamIds;
-
-  // Re-layout with effective expanded IDs (needed for forExport to show all members)
-  if (options.forExport) {
-    roots.length = 0;
-    let exportY = CANVAS_PADDING;
-    for (let i = 0; i < allTopTeams.length; i++) {
-      const root = layoutTree(
-        allTopTeams[i],
-        CANVAS_PADDING,
-        exportY,
-        effectiveExpandedIds,
-        styles?.layoutHints,
-      );
-      roots.push(root);
-      exportY += root.subtreeHeight + (i < allTopTeams.length - 1 ? V_GAP * 3 : 0);
-    }
-    const exportBounds = treeBounds(roots);
-    const exportWidth = exportBounds.width + CANVAS_PADDING;
-    const exportHeight = exportY + CANVAS_PADDING;
-
-    const exportElements: string[] = [
-      el("rect", { width: exportWidth, height: exportHeight, fill: palette.canvasBg }),
-    ];
-    for (const root of roots) {
-      renderTreeNode(root, effectiveExpandedIds, exportElements, styles, options, defaults);
-    }
-
-    return el(
-      "svg",
-      {
-        xmlns: "http://www.w3.org/2000/svg",
-        viewBox: `0 0 ${exportWidth} ${exportHeight}`,
-        width: exportWidth,
-        height: exportHeight,
-      },
-      ...exportElements,
-    );
-  }
-
   for (const root of roots) {
-    renderTreeNode(root, expandedTeamIds, elements, styles, options, defaults);
+    renderTreeNode(root, expandedIds, elements, styles, options, defaults);
   }
 
   return el(

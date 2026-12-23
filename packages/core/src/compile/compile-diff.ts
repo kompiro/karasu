@@ -9,6 +9,7 @@
 import type { Diagnostic, KrsFile, SystemNode } from "../types/ast.js";
 import type { Warning } from "../types/warnings.js";
 import { mergeMembership, parseBoundaryScopeKey } from "../types/ast.js";
+import { collapsedTeamKeys } from "../types/group-key.js";
 import type { StyleSheet } from "../types/style.js";
 import type { FileSystemProvider } from "../fs/types.js";
 import {
@@ -18,12 +19,7 @@ import {
 import { resolveStyles } from "../resolver/style-resolver.js";
 import { render } from "../renderer/svg-renderer.js";
 import { resolveFacetOverlay } from "../renderer/facet-overlay.js";
-import {
-  buildGroupLabelIndex,
-  buildTeamLabelIndex,
-  declaredGroupIds,
-  declaredGroupOrderOf,
-} from "../renderer/group-labels.js";
+import { buildGroupLabelIndex, declaredGroupOrderOf } from "../renderer/group-labels.js";
 import type { CategoryId } from "../renderer/category-collapse.js";
 import { bundleSingleLevelViews } from "../renderer/drill-down-svg.js";
 
@@ -44,6 +40,7 @@ import { diffSystemViewSlices, type EdgeDiffMeta, type NodeDiffMeta } from "../d
 import { diffDeployViewSlices } from "../diff/deploy-view-diff.js";
 import { toDiffStateMaps } from "../diff/diff-state-maps.js";
 import { diffOrgViews } from "../diff/org-view-diff.js";
+import { fillRemovedOrgStyles, mergeTeamSides } from "./diff-team-sides.js";
 import { injectDiffStyle } from "../diff/diff-style.js";
 import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
 import { collectModelWarnings } from "../resolver/model-warnings.js";
@@ -383,12 +380,7 @@ export async function compileSystemDiff(
     ...[...diffed.nodesByPath].filter(([, meta]) => meta.state === "removed").map(([key]) => key),
     ...removedNonCardKeys,
   ];
-  const mergedOwnerIndex = new Map<string, string>(afterResolved.krsFile.ownerIndex);
-  for (const key of removedKeys) {
-    if (mergedOwnerIndex.has(key)) continue;
-    const formerTeam = beforeResolved.krsFile.ownerIndex.get(key);
-    if (formerTeam !== undefined) mergedOwnerIndex.set(key, formerTeam);
-  }
+  const teams = mergeTeamSides(beforeResolved.krsFile, afterResolved.krsFile, removedKeys);
   // Same backfill for the boundary axis (#1822 P2b): a removed node returns to
   // its former boundary frame instead of the trailing un-grouped band. Now that
   // membership is 1:N the backfill restores the node's whole before-side
@@ -492,8 +484,11 @@ export async function compileSystemDiff(
   const afterDeclaredOrder = declaredGroupOrderOf(afterResolved.krsFile, groupBy);
   const mergedDeclaredGroupOrder = [...afterDeclaredOrder];
   const afterDeclaredSet = new Set(afterDeclaredOrder);
+  // A team whose organization alone changed is still declared after (#4237).
+  const declaredAfter = (id: string): boolean =>
+    afterDeclaredSet.has(id) || (groupBy === "team" && teams.movedKeys.has(id));
   for (const groupId of declaredGroupOrderOf(beforeResolved.krsFile, groupBy)) {
-    if (!afterDeclaredSet.has(groupId)) mergedDeclaredGroupOrder.push(groupId);
+    if (!declaredAfter(groupId)) mergedDeclaredGroupOrder.push(groupId);
   }
 
   // Group labels resolve from the after model; a group the after model no
@@ -505,14 +500,13 @@ export async function compileSystemDiff(
   const groupLabels = buildGroupLabelIndex(afterResolved.krsFile, groupBy);
   const beforeGroupLabels = buildGroupLabelIndex(beforeResolved.krsFile, groupBy);
   if (groupLabels && beforeGroupLabels) {
-    const afterDeclared = declaredGroupIds(afterResolved.krsFile, groupBy);
     for (const [id, label] of beforeGroupLabels.model) {
-      if (afterDeclared.has(id)) continue;
+      if (declaredAfter(id)) continue;
       if (!groupLabels.model.has(id)) groupLabels.model.set(id, label);
     }
     for (const [scope, labels] of beforeGroupLabels.scoped) {
       for (const [id, label] of labels) {
-        if (afterDeclared.has(id)) continue;
+        if (declaredAfter(id)) continue;
         let target = groupLabels.scoped.get(scope);
         if (target === undefined) {
           target = new Map<string, string>();
@@ -523,21 +517,7 @@ export async function compileSystemDiff(
     }
   }
 
-  // Owner-chip labels follow the group-label rule above, for the same reason:
-  // after wins, and only a team the after model no longer *declares* backfills
-  // its before label, so a `removed` node's chip still names its former owner
-  // (#2157). The guard is on declaration, not on presence in the label map —
-  // `buildTeamLabelIndex` only holds teams that declare a label, so keying off
-  // it would resurrect a deleted label for a team that still exists (the #1886
-  // stale-state guard, applied to the owner-chip label space).
-  const teamLabels = buildTeamLabelIndex(afterResolved.krsFile);
-  const afterTeams = declaredGroupIds(afterResolved.krsFile, "team");
-  for (const [teamId, label] of buildTeamLabelIndex(beforeResolved.krsFile)) {
-    if (afterTeams.has(teamId)) continue;
-    if (!teamLabels.has(teamId)) teamLabels.set(teamId, label);
-  }
-
-  const svg = render(diffed.slice, styles, undefined, mergedOwnerIndex, displayMode, undefined, {
+  const svg = render(diffed.slice, styles, undefined, teams.ownerIndex, displayMode, undefined, {
     nodeDiffState,
     edgeDiffState,
     nodeDiffMeta: diffed.nodes,
@@ -550,8 +530,11 @@ export async function compileSystemDiff(
     scopedBoundaryMembership: mergedScopedBoundaryMembership,
     declaredGroupOrder: mergedDeclaredGroupOrder,
     groupLabels,
-    teamLabels,
-    collapsedGroups,
+    teamLabels: teams.labels,
+    collapsedGroups:
+      groupBy === "team" && collapsedGroups
+        ? collapsedTeamKeys(collapsedGroups, mergedDeclaredGroupOrder)
+        : collapsedGroups,
     collapsedCategories,
     interactive,
     nodeControls,
@@ -748,6 +731,18 @@ export async function compileOrgDiff(
     undefined,
     NO_CYCLIC_TAG,
   );
+
+  const beforeStyles = resolveStyles(
+    beforeResolved.krsFile.systems,
+    resolveSheets,
+    undefined,
+    beforeResolved.krsFile.organizations,
+    undefined,
+    undefined,
+    undefined,
+    NO_CYCLIC_TAG,
+  );
+  fillRemovedOrgStyles(styles, beforeStyles, diffed.slice);
 
   const { nodeDiffState, edgeDiffState } = toDiffStateMaps(diffed);
 

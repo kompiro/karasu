@@ -9,11 +9,11 @@ import {
   validateFacetDeclarations,
   buildFacetIndexByPath,
   facetUnionByBareId,
-  buildOwnerIndex,
   buildBoundaryMembership,
   buildScopedBoundaryMembership,
   buildNodePathIndex,
 } from "./reference-validation.js";
+import { indexOwners } from "./owner-index.js";
 import { markCyclicEdges } from "./cyclic-dependencies.js";
 import { settleEdgeTargets } from "../resolver/edge-target.js";
 import type { ParseContext } from "./parse-context.js";
@@ -26,9 +26,7 @@ import type { ParseContext } from "./parse-context.js";
  * own diagnostics and in the order the checks run (#3441).
  */
 export function finalizeFile(ctx: ParseContext, file: KrsFile): void {
-  const ownerResult = buildOwnerIndex(file);
-  file.ownerIndex = ownerResult.membership;
-  ctx.pushDiagnostic(...ownerResult.diagnostics);
+  ctx.pushDiagnostic(...indexOwners(file));
   const topLevelMembership = buildBoundaryMembership(file);
   file.boundaryMembership = topLevelMembership.membership;
   ctx.pushDiagnostic(...topLevelMembership.diagnostics);

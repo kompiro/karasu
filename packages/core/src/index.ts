@@ -141,7 +141,12 @@ export {
 } from "./spec/infra-index.js";
 export type { ClientStorageEntry, ClientStorageTarget } from "./compile/client-storage-metadata.js";
 export type { OrgViewPath, OrgViewSlice, ResolvedTeamChain } from "./view/org-view-extract.js";
-export { buildOrgPathIndex, extractOrgView, resolveTeamChain } from "./view/org-view-extract.js";
+export {
+  buildOrgPathIndex,
+  extractOrgView,
+  findOrgNode,
+  resolveTeamChain,
+} from "./view/org-view-extract.js";
 export type {
   DeployViewSlice,
   DeployContainer,
@@ -163,6 +168,7 @@ export {
 export { Parser } from "./parser/parser.js";
 export { isSafeLinkUrl } from "./parser/link-url.js";
 export { nodePathMatchesSuffix, nodePathRefId, parseNodePathRefId } from "./parser/node-path.js";
+export { teamKey } from "./types/group-key.js";
 export { KRS_KEYWORD_NAMES } from "./lexer/lexer.js";
 export { KRS_LANGUAGE_VERSION } from "./language-version.js";
 export {

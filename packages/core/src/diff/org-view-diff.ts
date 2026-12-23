@@ -344,6 +344,7 @@ export function diffOrgViewSlices(before: OrgViewSlice, after: OrgViewSlice): Di
       slice: {
         teams,
         focusedTeam: mergedFocused,
+        focusedPath: after.focusedPath,
         ancestorChain: after.ancestorChain,
         teamPaths: childTeamPaths(teams, after, before),
       },
@@ -368,6 +369,7 @@ export function diffOrgViewSlices(before: OrgViewSlice, after: OrgViewSlice): Di
     slice: {
       teams: focused.children.filter((c): c is TeamNode => c.kind === "team"),
       focusedTeam: focused,
+      focusedPath: (after.focusedTeam ? after : before).focusedPath,
       ancestorChain: (after.focusedTeam ? after : before).ancestorChain,
       teamPaths: (after.focusedTeam ? after : before).teamPaths,
     },

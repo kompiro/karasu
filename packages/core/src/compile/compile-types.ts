@@ -35,6 +35,8 @@ export interface NodeMetadata {
   links: LinkEntry[];
   /** Owning team **id** — the identity `onNavigateToOrg` jumps by. */
   team?: string;
+  /** Its full path, organization first (`["Acme", "Web"]`): `team` alone can name two teams (#4237). */
+  teamPath?: readonly string[];
   /**
    * Owning team's declared `label`, when it has one. Detail panels show this
    * and fall back to {@link team}, matching the card chip (Issue #2157).
@@ -156,8 +158,9 @@ export interface CompileOptions {
    */
   selectedFacets?: readonly string[];
   /**
-   * System-view team ids collapsed to a `<Team> (N)` stub (Issue #1858, P2a).
-   * Only meaningful with `groupBy: "team"`. Cross-group edges re-target onto the
+   * Groups collapsed to a `<Team> (N)` stub (Issue #1858, P2a), as the diagram's
+   * `data-collapse-group` names them. A bare team id collapses every team of it.
+   * Only meaningful with a `groupBy`. Cross-group edges re-target onto the
    * stub, so collapsing every team yields the group-dependency-DAG view. Omit
    * for the default fully-expanded grouped render.
    */
@@ -269,6 +272,8 @@ export interface OrgCompileResult {
   organizations: OrganizationBlock[];
   /** Maps each owned service/domain id to its resolved primary owner team id. */
   ownerIndex: Map<string, string>;
+  /** The defining file of each team and member, keyed by a card's `data-node-path` (#4237). */
+  orgFileIndexByPath: Map<string, string>;
   /** Resolved node/edge styles for use in tree view rendering. */
   styles: ResolvedStyles;
   /**
