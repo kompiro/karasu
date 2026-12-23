@@ -1,9 +1,9 @@
 import { KRS_KEYWORD_TOKEN_TYPES, Lexer } from "../lexer/lexer.js";
 import { stitchKebabTail } from "../parser/kebab-name.js";
 import { TokenType } from "../types/tokens.js";
-import { quotedIdLiteral } from "./quote-id.js";
+import { quoteString } from "./quote-string.js";
 
-/** The tokens a tag may be printed as without quotes. A bracket or a comma would end it. */
+/** The tokens that are a word. `parseTags` reads others too, but `[a, ., b]` is hard to read. */
 const TAG_WORD_TOKENS: ReadonlySet<TokenType> = new Set([
   TokenType.Identifier,
   TokenType.Number,
@@ -12,8 +12,8 @@ const TAG_WORD_TOKENS: ReadonlySet<TokenType> = new Set([
 ]);
 
 /**
- * A tag as it stands in a `[a, b]` list: bare when it reads back as the one tag
- * it is, and quoted otherwise. `["my tag"]` printed bare would read back as the
+ * A tag as it stands in a `[a, b]` list: bare when it is a word that reads back
+ * as this one tag, and quoted otherwise. `["my tag"]` printed bare would read back as the
  * two tags `my` and `tag`.
  *
  * Not `quoteId`: a tag may be a keyword (`[table]`), hold hyphens or start with a
@@ -21,7 +21,7 @@ const TAG_WORD_TOKENS: ReadonlySet<TokenType> = new Set([
  * `parseTags` uses, the lexer and the kebab stitching.
  */
 export function tagLiteral(tag: string): string {
-  return readsBackBare(tag) ? tag : quotedIdLiteral(tag);
+  return readsBackBare(tag) ? tag : quoteString(tag);
 }
 
 function readsBackBare(tag: string): boolean {

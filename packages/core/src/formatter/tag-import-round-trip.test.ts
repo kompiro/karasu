@@ -11,7 +11,7 @@ const parseClean = (source: string) => {
 
 describe("import names round-trip", () => {
   // Every name the parser accepts it accepts bare, and only bare.
-  it.each(["store", "Shop.store", "store.Shop", "A, store", "Shop.Order.store"])(
+  it.each(["store", "Shop.store", "store.Shop", "A, store", "Shop.Order.store", "constructor"])(
     "keeps `import { %s }` as written",
     (names) => {
       const source = `import { ${names} } from "./a.krs"\n`;
@@ -34,6 +34,7 @@ describe("tags round-trip", () => {
     "team-1",
     "legacy-system",
     "日本",
+    "constructor",
   ])("prints `%s` bare", (tag) => {
     expect(tagLiteral(tag)).toBe(tag);
   });
@@ -50,4 +51,10 @@ describe("tags round-trip", () => {
       expect(format(formatted)).toBe(formatted);
     },
   );
+
+  it("keeps a tag with a line break on one line, so a comment beside it stays", () => {
+    const formatted = format('system S {\n  service A ["a\\nb"] // c\n}\n');
+    expect(formatted).toContain('["a\\nb"]');
+    expect(format(formatted)).toBe(formatted);
+  });
 });
