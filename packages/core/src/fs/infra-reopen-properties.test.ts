@@ -156,6 +156,7 @@ describe("a bare-id import whose node did not arrive (#4047, #4234)", () => {
       reported: false,
     },
     { name: "a closer label", x: block("", label("X")), z: block("", label("Z")), reported: true },
+    { name: "the same label", x: block("", label("X")), z: block("", label("X")), reported: false },
     { name: "a missing description", x: block("", description("X")), y: block(""), reported: true },
     {
       name: "a closer description",
