@@ -111,6 +111,16 @@ describe("esbuildModulePaths (#4014)", () => {
     expect(esbuildModulePaths(code, root)).toEqual(["src/extension.ts"]);
   });
 
+  it.each([
+    "@dec class A { @dec m() {} }",
+    "class A { accessor x = 1; }",
+    'import defer * as ns from "x";',
+    'import source mod from "x";',
+  ])("reads a bundle that keeps the syntax esbuild prints as it is: %s", (syntax) => {
+    const code = `// src/extension.ts\n${syntax}\n`;
+    expect(esbuildModulePaths(code, root)).toEqual(["src/extension.ts"]);
+  });
+
   it("throws on a bundle it cannot parse", () => {
     expect(() => esbuildModulePaths("// src/extension.ts\nvar = ;\n", root)).toThrow(
       /Unexpected token/,

@@ -62,6 +62,14 @@ export function esbuildModulePaths(code: string, baseDir: string): string[] {
   const { comments } = parse(code, {
     sourceType: "unambiguous",
     allowReturnOutsideFunction: true,
+    // Syntax esbuild prints unchanged without a `--target`, which Babel reads
+    // only when asked.
+    plugins: [
+      "decorators",
+      "decoratorAutoAccessors",
+      "deferredImportEvaluation",
+      "sourcePhaseImports",
+    ],
   });
   for (const comment of comments ?? []) {
     if (
