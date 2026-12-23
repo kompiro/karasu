@@ -38,10 +38,10 @@ type: feature
   > 🧑 Manual — App / Editor で目視
 
 - [ ] AT-G: entry が `database D {}` と空でも、import した側の `label` / `description`・タグ・アノテーション・`link` が入る（#4234）
-  > ✅ Automated — `infra-reopen-properties.test.ts` `"an entry that declares it empty takes everything the imported file says"`
+  > ✅ Automated — `packages/core/src/fs/infra-reopen-properties.test.ts` › `an entry that declares it empty takes everything the imported file says`
 
 - [ ] AT-H: 2 段下のファイルと 1 段下のファイルが同じ infra を宣言したら、`import` の行の順によらず 1 段下の `label` が勝ち、タグは両方が残る（#4234）
-  > ✅ Automated — `infra-reopen-properties.test.ts` `"a file one level down beats one two levels down, imports %j"`
+  > ✅ Automated — `packages/core/src/fs/infra-reopen-properties.test.ts` › `a file one level down beats one two levels down, imports %j`
 
 ## 関連
 
