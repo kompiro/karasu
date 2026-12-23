@@ -173,9 +173,20 @@ CLI、CodeRabbit の PR のレビュー、`/pr-verify` は、1 回目の指摘�
 `/code-review` に固有のものを持たないので、#3684 の Design Doc はこの表と数え方をそのまま引いてよい。そうすれば、2 つの試行の
 報告を同じ表で並べられる。
 
-同じ PR で 3 つのレビュアーを回すかは、本試行では決めない。`/branch-review` はまだ手順に入っておらず、#3684 の Design Doc が
-基準を決めるまで動かせないので、本試行は #3684 を待たずに始める。#3684 の試行が始まったあとに両方を当てた PR があれば、その PR
-は両方の試行に数える。
+**#3684 の Design Doc が入ったあとは、試行の PR のすべてで `/code-review` と `/branch-review` の両方を当てる**（kompiro の決定、
+2026-12-23）。どちらも、`/engineering:code-review` の 1 回目と同じ HEAD に、指摘を直す前に当てるので、3 つのレビュアーの重なりを
+同じ PR で数えられる。
+
+- **本試行は #3684 を待たずに始める。** #3684 の Design Doc が入る前に作った試行の PR は `/code-review` だけを当て、そのまま本試行に
+  数える
+- **`/branch-review` の当て方は #3684 が書き足す。** 当て方（引数、fork で動いたかの確かめ方）と記録のレビュアーの名前は #3684 の
+  Design Doc が決め、その試行を始める PR が `review.md` の本試行の節に書き足す。本試行の節は、その項が書き足されたあとに手順 8 に
+  入る PR から両方を当てると書いておく（仕様の変更のブロック）。#3684 の Design Doc はこの要求を前提に、試行を始める PR を
+  Design Doc のすぐあとに置く
+- **本試行の基準は変えない。** 「`/code-review` だけの本物」は今の定義のまま、`engineering (same HEAD)` の行との比較で数える。
+  `/branch-review` の行との重なりは、両方を当てた PR について別の欄で報告する。2 つの試行の採否を併せてどうするか（たとえば
+  `/code-review` と `/branch-review` の片方だけを残す）は、両方の報告が揃ったときに kompiro が決める
+- 両方を当てた PR は、2 つの試行のどちらにも数える
 
 確認 1 の結果（fork の子は、呼んだセッションのユーザーのメッセージを背景として受け取る）は、`/branch-review` の
 「実装の文脈を持たない」という前提にも同じに当たる。#3684 の Design Doc はこれを前提として引く。
@@ -211,6 +222,9 @@ CLI、CodeRabbit の PR のレビュー、`/pr-verify` は、1 回目の指摘�
 +  当て直さない（直した箇所は手順 8 の 2 回目以降が見る）
 +- **fork で動いたか**：Skill の結果が `forked execution` でなければ、呼んだセッションの中で実装の文脈ごと動いている。
 +  その PR は試行に数えず、`Reviewers:` に `/code-review high (inline, not counted)` と書く
++- **`/branch-review` も当てる（#3684）**：#3684 の Design Doc が入ると、#3684 の試行を始める PR がこの節に `/branch-review` の
++  当て方と記録のレビュアーの名前を書き足す。書き足されたあとに手順 8 に入る試行の PR では、`/code-review` と `/branch-review` の
++  両方を同じ HEAD に、指摘を直す前に当てる。それより前の試行の PR は `/code-review` だけを当て、そのまま試行に数える
 +- **指摘の扱い**：ほかのレビュアーの指摘と同じに確かめて扱う（上の「指摘の重大度と対応」）
 +- **記録**：レビュアーは `code-review`。`/code-review` と同じ HEAD を見た `/engineering:code-review` の行（手順 8 の 1 回目）は、
 +  レビュアーを `engineering (same HEAD)` と書く。`review-<N>` から `engineering` で返った行も、記録に書くときにそう書き換える。
@@ -234,8 +248,12 @@ CLI、CodeRabbit の PR のレビュー、`/pr-verify` は、1 回目の指摘�
    Design Doc を、PR が閉じる Issue（`Closes #N`）からしか探さないので、`Refs #4194` のこの PR は裏付けを得ず High のままで、
    kompiro は `review.md` の差分を読む（ADR-3818「影響」、#3819）。ブロックは、その差分が合意した文面どおりかを見比べるのに使う
 2. 試行: 条件に当たる PR で、節のとおりに当てて記録する。試行の PR が 10 本に達したら止めずに続け、報告を書く
-3. 報告の PR: 「測ること」の表を試行の PR ごとに埋め、本 Design Doc に結果の節として足す（`Refs #4194`。ADR-3818）
-4. 決定の PR: kompiro の決定を ADR にする。手順 8 を変えるなら ADR-3052 を supersede か改める。`review.md` の試行の節は、
+3. `/branch-review` の項: #3684 の Design Doc が入ったら、#3684 の試行を始める PR（`Refs #3684`）が `review.md` の本試行の節に
+   `/branch-review` の当て方と記録のレビュアーの名前を書き足す。書き手は #3684 の実装しているセッションで、本試行の PR ではない。
+   その PR がマージされたあとに手順 8 に入る試行の PR から、両方を当てる
+4. 報告の PR: 「測ること」の表を試行の PR ごとに埋め、本 Design Doc に結果の節として足す（`Refs #4194`。ADR-3818）。両方を
+   当てた PR は、`/branch-review` との重なりも添える
+5. 決定の PR: kompiro の決定を ADR にする。手順 8 を変えるなら ADR-3052 を supersede か改める。`review.md` の試行の節は、
    残すなら手順の文に書き直し、やめるなら消す。本 Design Doc は同じ PR で消す（`Closes #4194`）
 
 AT は置かない。試行の節は手順の文で、確かめるのは試行の PR の記録そのものである。
@@ -245,7 +263,9 @@ AT は置かない。試行の節は手順の文で、確かめるのは試行�
 - 既存ユーザーへの影響: なし（開発の手順だけ）
 - ドキュメント更新: `docs/process/review.md`（試行を始める PR）
 - 費用: 条件に当たる PR は 2026-11-21〜12-21 のマージで 55 本（High は 88 本）あった。すべてに当てれば、10 本には 1 週間ほどで
-  届き、そのあいだ PR ごとに `/code-review high` の fork が 1 回ずつ増える
+  届き、そのあいだ PR ごとに `/code-review high` の fork が 1 回ずつ増える。#3684 の `/branch-review` の項が入ったあとは、試行の
+  PR ごとに手順 8 のレビュアーが 3 つ（`/engineering:code-review`、`/code-review`、`/branch-review`）になり、その上に CodeRabbit
+  CLI が 1 回走る
 
 ## 未解決の問い / 決めないこと
 
