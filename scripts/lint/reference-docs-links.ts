@@ -1,5 +1,5 @@
 /* eslint-disable no-console -- CLI entry point; stdout/stderr reporting is the whole job */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { DOCS_SITE_ROUTES, localeRoute } from "../../packages/i18n/src/docs-site-links.ts";
 import { GALLERY_PAGES } from "../../packages/docs-site/scripts/lib/examples-manifest.ts";
@@ -41,8 +41,7 @@ import { listSources } from "../../packages/docs-site/scripts/sources.ts";
 const LOCALES: Locale[] = ["en", "ja"];
 
 export const URL_OWNER = "packages/i18n/src/docs-site-links.ts";
-/** Every package that shows a user a link or could (#3712). */
-const SCANNED_SRC_DIRS = ["app", "cli", "i18n", "lsp", "vscode"].map((p) => `packages/${p}/src`);
+const PACKAGES_DIR = "packages";
 const DOCS_SITE_HOST = "kompiro.github.io/karasu";
 const SOURCE_EXT_RE = /\.(tsx?|jsx?)$/;
 const TEST_FILE_RE = /\.(test|spec)\.[jt]sx?$/;
@@ -85,13 +84,17 @@ function sourceFiles(dir: string): string[] {
 }
 
 /**
- * Product modules other than the owner that spell the docs-site host themselves.
+ * Modules of any package's `src`, a new package's included (TPL-2804), other
+ * than the owner, that spell the docs-site host themselves.
  * `ownerRel` is a parameter so a test can withdraw the exemption and see the
  * scan actually report something.
  */
 export function unownedUrlLiterals(repoRoot: string, ownerRel: string = URL_OWNER): string[] {
   const owner = resolve(repoRoot, ownerRel);
-  return SCANNED_SRC_DIRS.flatMap((dir) => sourceFiles(resolve(repoRoot, dir)))
+  return readdirSync(resolve(repoRoot, PACKAGES_DIR))
+    .map((name) => resolve(repoRoot, PACKAGES_DIR, name, "src"))
+    .filter((dir) => existsSync(dir))
+    .flatMap(sourceFiles)
     .filter((file) => file !== owner && readFileSync(file, "utf8").includes(DOCS_SITE_HOST))
     .map((file) => relative(repoRoot, file));
 }

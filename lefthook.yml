@@ -311,5 +311,5 @@ pre-push:
       # `#fragment` is added (a heading slug differs per locale, so the anchor
       # rots silently). The vitest test
       # (scripts/lint/reference-docs-links.test.ts) mirrors this guard in CI.
-      glob: "{packages/{app,cli,i18n,lsp,vscode}/src/**,packages/docs-site/scripts/**,docs/guide/**,docs/spec/**,scripts/lint/reference-docs-links.ts}"
+      glob: "{packages/*/src/**,packages/docs-site/scripts/**,docs/guide/**,docs/spec/**,scripts/lint/reference-docs-links.ts}"
       run: pnpm run lint:reference-docs-links
