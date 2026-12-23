@@ -21,12 +21,12 @@ import {
 //   judging (#5).
 //
 // `review-tier.yml` is the one workflow that reports the check, so its fields and
-// the script of its judging step are pinned here: an edit to the script (a skip
+// the script and `env:` of its judging step are pinned here: an edit to the script (a skip
 // on the changed paths, another classifier) fails until this test is changed too.
 //
 // That the classifier is the base's copy (#7) is not read from the workflows.
-// `checkPr` refuses to judge in CI from any other copy, whichever step, script or
-// action reaches it (`scripts/review/tier-self-check.test.ts`).
+// The classifier refuses, in CI, to give a tier from any other copy, whichever step,
+// script or action starts it (`scripts/review/tier-self-check.test.ts`).
 //
 // Out of reach: a status posted under the check's name by a step rather than a
 // job, or by a job whose `name:` is an expression.
@@ -92,6 +92,14 @@ describe("the Review tier check runs on every change (TPL-3286 #1, #5)", () => {
     // A `shell:` or a `defaults:` could run the same text without `-e`.
     expect(Object.keys(asMap(last)).sort()).toEqual(["env", "name", "run"]);
     expect("defaults" in job || "defaults" in workflow).toBe(false);
+    // `PR` and `BASE` decide what is judged and by whose copy; an outer `env:`
+    // could change how `node` runs.
+    expect(asMap(last?.env)).toEqual({
+      GH_TOKEN: "${{ github.token }}",
+      PR: "${{ github.event.pull_request.number }}",
+      BASE: "${{ github.event.pull_request.base.ref }}",
+    });
+    expect("env" in job || "env" in workflow).toBe(false);
   });
 
   it("checks out full history, once, so the base is in reach", () => {

@@ -2500,8 +2500,8 @@ function designAgreement(input: {
 const CLASSIFIER = "scripts/review/tier.ts";
 
 /**
- * This file and every repo file it loads. `tier-self-check.test.ts` runs this
- * file and fails when the list is not what Node loaded.
+ * This file and every repo file it imports statically. `tier-self-check.test.ts`
+ * runs this file and fails when the list is not what Node loaded at startup.
  */
 export const CLASSIFIER_FILES: readonly string[] = [
   CLASSIFIER,
@@ -2513,9 +2513,11 @@ export const CLASSIFIER_FILES: readonly string[] = [
 
 /**
  * Refuses to judge a PR in CI from a classifier that is not the base's: a PR that
- * edits it must not decide its own tier (TPL-3286). It holds however a workflow
- * step reaches {@link checkPr}, so the workflows need no scan for the ways to
- * start it. While the base has no classifier (the PR that adds it), any copy may
+ * edits it must not decide its own tier (TPL-3286). Every command that gives a
+ * tier asks this first, so a workflow step that runs the wrong copy is refused
+ * however it starts it, and the workflows need no scan for the ways to do so. It
+ * cannot stop a PR that removes this check from the copy it runs: the tests of the
+ * check go red there. While the base has no classifier (the PR that adds it), any copy may
  * judge. A local run judges with the working copy, and gates nothing.
  *
  * It throws rather than adding to `errors`: the workflow is at fault, not the PR,
@@ -2745,6 +2747,7 @@ function main(argv: string[]): number {
   const base = flag(rest, "--base") ?? "origin/main";
 
   if (cmd === "classify") {
+    assertBaseClassifier(base);
     const author = flag(rest, "--author") ?? run("gh", ["api", "user", "--jq", ".login"]).trim();
     const head = flag(rest, "--head") ?? "HEAD";
     const files = changedFiles(base, head);
@@ -2773,7 +2776,14 @@ function main(argv: string[]): number {
     const pr = flag(rest, "--pr");
     if (pr === undefined) throw new Error(USAGE);
     const head = flag(rest, "--head");
-    const result = checkPr(pr, head);
+    let result: PrCheck;
+    try {
+      result = checkPr(pr, head);
+    } catch (e) {
+      // An annotation on the PR, on top of the stack in the log.
+      console.error(`::error::${(e instanceof Error ? e.message : String(e)).split("\n")[0]}`);
+      throw e;
+    }
     if (result.state === "moved") {
       console.error(`::error::PR #${pr} is at ${result.head}, not ${head}: a push arrived.`);
       return 3;

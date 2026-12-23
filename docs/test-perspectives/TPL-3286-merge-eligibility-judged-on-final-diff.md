@@ -159,15 +159,16 @@ scope:
 - `scripts/ci/review-tier-policy.test.ts`：`Review tier` を出すただ 1 つの workflow（`review-tier.yml`）の形を固定する。
   PR の event だけで始まり、`types` に push・ラベル・本文の変更が揃い、`types` 以外の絞り込み（パス、ブランチ）が無いこと、
   job と step に `if`・`needs`・`continue-on-error` が無いこと、checkout が 1 つで `fetch-depth: 0` であること、判定する
-  step の script がこの test に書いた本文と一致すること（script の中に足した skip も落ちる）、同じ check 名を名乗る別の
+  step の script と `env:` がこの test に書いたものと一致すること（script の中に足した skip も落ちる）、同じ check 名を名乗る別の
   job（skip 用の stub）がどの workflow にも無いことを見る。届かないもの：job ではなく step が同じ check 名で出す status、
   `name:` が式の job。title や本文を step に渡す PR の workflow が `edited` で走り直すことも見るが、title や本文を
   スクリプトの中で取りにいく検査には届かないので、項目 17 の印にはしない
-- `scripts/review/tier-self-check.test.ts`：CI の中の `tier.ts check` が、自分と自分の読み込むファイルを base のものと比べ、
-  1 つでも違えば判定せずに失敗すること。判定の入口（`checkPr`）で比べるので、どの workflow・スクリプト・composite action から
+- `scripts/review/tier-self-check.test.ts`：CI の中の `tier.ts check` と `tier.ts classify` が、自分と自分の読み込むファイルを
+  base のものと比べ、1 つでも違えば判定せずに失敗すること。分類器の側で比べるので、どの workflow・スクリプト・composite action から
   走らせても効き、workflow の側を走査しない。base に `tier.ts` が無いとき（それを足す PR）だけ head のもので判定する。
-  比べるファイルの一覧が、Node が実際に読み込んだものと一致することも見る。CI の外では比べない（手元の判定はマージを
-  止めない）。届かないもの：`checkPr` を通らずに段階を決めるスクリプトと、この比較を消す変更（この test が落ちるので、
+  比べるファイルの一覧が、Node が起動時に読み込んだものと一致することも見る。CI の外では比べない（手元の判定はマージを
+  止めない）。base と違わない写しを PR の側から走らせる step は、PR が分類器を変えたときに落ちる。
+  届かないもの：関数の中で後から読み込むファイル、分類器の関数を直接呼んで段階を決めるスクリプト、この比較を消す変更（この test が落ちるので、
   test も一緒に消す変更だけが通る）
 - `scripts/review/low-pr-merger-flow.test.ts`：Low の PR の merger（#3673）が、判定した head の SHA で結論を出すこと、
   push で head が動いたら待つこと、実際の workflow が `skipped` で skip 用の stub が `success` の PR を通さないこと、

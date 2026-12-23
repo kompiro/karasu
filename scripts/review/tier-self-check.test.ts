@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, relative, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CLASSIFIER_FILES } from "./tier.ts";
 
@@ -22,7 +22,8 @@ const ROOT = resolve(import.meta.dirname, "../..");
 const TIER = "scripts/review/tier.ts";
 
 // A caller's GIT_DIR or GIT_INDEX_FILE (a pre-push hook sets them) must not
-// point the scratch repository's git at the real one.
+// point the scratch repository's git at the real one. The prefix takes the
+// runner's GITHUB_* too, so each case says itself whether it is in CI.
 const ENV = {
   ...Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !key.startsWith("GIT") && key !== "NODE_OPTIONS"),
@@ -109,9 +110,23 @@ describe("the classifier judges only from the base's copy (TPL-3286 #7)", () => 
     prEditing(file);
     const own = check(repo);
     expect(own.status).not.toBe(0);
-    expect(own.stderr).toContain(`this classifier is not the copy on origin/main (${file})`);
+    expect(own.stderr).toContain(
+      `::error::this classifier is not the copy on origin/main (${file})`,
+    );
     // The same PR, judged from the base's worktree.
     expect(check(base)).toMatchObject({ status: 0 });
+  });
+
+  it("refuses `classify` from the PR's own copy too", () => {
+    prEditing(TIER);
+    const classify = (from: string) =>
+      spawnSync(process.execPath, [join(from, TIER), "classify", "--author", "kompiro"], {
+        cwd: repo,
+        encoding: "utf-8",
+        env: { ...ENV, GITHUB_ACTIONS: "true" },
+      });
+    expect(classify(repo).stderr).toContain("this classifier is not the copy on origin/main");
+    expect(classify(base).status).toBe(0);
   });
 
   it("lets the PR that adds the classifier judge with it", () => {
@@ -133,8 +148,9 @@ describe("the classifier judges only from the base's copy (TPL-3286 #7)", () => 
     expect(check(repo, {})).toMatchObject({ status: 0 });
   });
 
-  it("compares every repo file the classifier loads", () => {
-    // Node says what it loaded, so an import in any spelling is seen.
+  it("compares every repo file the classifier loads at startup", () => {
+    // Node says what it loaded, so a static import in any spelling is seen. A file
+    // loaded later, by a call inside a function, is not.
     const log = join(dir, "loaded");
     const hook = join(dir, "hook.mjs");
     writeFileSync(
@@ -154,7 +170,7 @@ registerHooks({ load(url, context, next) {
     const loaded = readFileSync(log, "utf-8")
       .split("\n")
       .filter((url) => url.startsWith("file:"))
-      .map((url) => relative(ROOT, new URL(url).pathname));
+      .map((url) => relative(ROOT, fileURLToPath(url)));
     expect([...new Set(loaded)].sort()).toEqual([...CLASSIFIER_FILES].sort());
   });
 });
