@@ -1,23 +1,82 @@
-# Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 本の差し替え PR で入れ、VS Code の floor を 1.150 に上げる（推奨）
+---
+id: ADR-4230
+title: Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 本の差し替え PR で入れ、VS Code の floor を 1.150 に上げる
+status: accepted
+date: 2026-12-22
+topic: build
+related_to:
+  - ADR-4129
+  - ADR-4005
+  - ADR-3965
+  - ADR-3915
+  - ADR-3870
+  - ADR-3751
+  - ADR-3381
+  - ADR-2782
+  - ADR-2562
+  - ADR-2474
+  - ADR-784
+scope:
+  packages: [app, cli, docs-site, e2e, vscode, vscode-e2e]
+  concerns: [ci, dependencies, security]
+---
+
+# ADR-4230: Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 本の差し替え PR で入れ、VS Code の floor を 1.150 に上げる
 
 - **日付**: 2026-12-22
-- **ステータス**: 検討中
+- **ステータス**: 決定済み
 - **関連**:
+  - Design Doc PR: [#4230](https://github.com/kompiro/karasu/pull/4230)（本 ADR に昇格し削除）
   - 対象 Dependabot PR: [#4203](https://github.com/kompiro/karasu/pull/4203) 〜 [#4223](https://github.com/kompiro/karasu/pull/4223)（21 件）
-  - 前回トリアージ: [ADR-4129](../adr/4129-dependabot-triage-2026-12-14.md)、[ADR-4005](../adr/4005-dependabot-triage-2026-12-07.md)（マージの条件、rebase で版が動いたときの扱い、差し替え PR の前例）
-  - chokidar 6 を保留した判断: [ADR-3381](../adr/3381-dependabot-triage-2026-10-26.md)
-  - VS Code の floor: [ADR-2562](../adr/2562-dependabot-triage-2026-08-17.md)（`@types/vscode` と `engines.vscode` を同値にして stable に追随）、[ADR-2782](../adr/2782-vscode-floor-capped-by-extester.md)（ExTester の `vscode-max` を上限にする）、追随方針の見直し [#3070](https://github.com/kompiro/karasu/issues/3070)、floor を ExTester と一緒に上げた前例 [#3225](https://github.com/kompiro/karasu/pull/3225)
-  - `@types/vscode` を close した前例: [ADR-3915](../adr/3915-dependabot-triage-2026-11-23.md)、[ADR-3870](../adr/3870-dependabot-triage-2026-11-16.md)、[ADR-3751](../adr/3751-dependabot-triage-2026-11-09.md)
-  - 判定語彙: [ADR-2474](../adr/2474-dependabot-replacement-pr-vocabulary.md)
-  - cooldown 7 日: [ADR-784](../adr/784-update-dependencies-20260421.md)
+  - 差し替え PR: [#4231](https://github.com/kompiro/karasu/pull/4231)（`oxfmt`）、[#4232](https://github.com/kompiro/karasu/pull/4232)（VS Code の floor と ExTester）、[#4233](https://github.com/kompiro/karasu/pull/4233)（`jsdom`）
+  - 前回トリアージ: [ADR-4129](./4129-dependabot-triage-2026-12-14.md)、[ADR-4005](./4005-dependabot-triage-2026-12-07.md)（マージの条件、rebase で版が動いたときの扱い、差し替え PR の前例）
+  - chokidar 6 を保留した判断: [ADR-3381](./3381-dependabot-triage-2026-10-26.md)
+  - VS Code の floor: [ADR-2562](./2562-dependabot-triage-2026-08-17.md)（`@types/vscode` と `engines.vscode` を同値にして stable に追随）、[ADR-2782](./2782-vscode-floor-capped-by-extester.md)（ExTester の `vscode-max` を上限にする）、追随方針の見直し [#3070](https://github.com/kompiro/karasu/issues/3070)、floor を ExTester と一緒に上げた前例 [#3225](https://github.com/kompiro/karasu/pull/3225)
+  - `@types/vscode` を close した前例: [ADR-3915](./3915-dependabot-triage-2026-11-23.md)、[ADR-3870](./3870-dependabot-triage-2026-11-16.md)、[ADR-3751](./3751-dependabot-triage-2026-11-09.md)
+  - 判定語彙: [ADR-2474](./2474-dependabot-replacement-pr-vocabulary.md)
+  - cooldown 7 日: [ADR-784](./784-update-dependencies-20260421.md)
   - TPL: TPL-1480（2 つの宣言の整合チェックは両側の変更で走る。`@types/vscode` と `engines.vscode`）、TPL-2643（走らずに success を報告する gate。bot PR では docs-site の `astro build` が CI で走らない）
 
-## 背景・課題
+## 決定
+
+1. **21 件をすべて採用する。** 17 件は bot PR のままマージし、4 件は close して 3 本の差し替え PR で入れる。
+   `@dependabot ignore` はどれにも設定しない
+2. **VS Code の floor を 1.140 から 1.150 に上げる**（#4232）。ExTester 8.32.0 の `vscode-max` が 1.150.0 になり、`@types/vscode` と
+   一致したため、ADR-2562 と ADR-2782 の両方を満たす。1.150 より古い VS Code には新しい karasu-vscode を入れられなくなる
+3. **#4214（`jsdom`）は、テストの修正と bump を 1 本にした差し替え PR で入れる**（#4233）
+
+kompiro は 2026-12-22 に 3 つともこの形で承認した。
+
+| PR | 依存 | from → to | 種別 | 対象 | リスク | 判断 | 反映 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| #4203 | `@types/react`（react group） | 19.3.3 → 19.3.4 | patch | app（dev） | low | 採用 | rebase 後にマージ |
+| #4204 | `@playwright/test` | 1.65.2 → 1.66.0 | minor | root・e2e（dev） | low | 採用 | rebase 後にマージ |
+| #4205 | `@changesets/cli` | 3.1.0 → 3.2.0 | minor | root（dev） | low | 採用 | rebase 後にマージ |
+| #4206 | `chokidar` | 5.0.0 → 6.0.1 | major | cli（runtime） | low | 採用 | rebase 後にマージ |
+| #4207 | `lefthook` | 2.3.2 → 2.3.3 | patch | root（dev） | low | 採用 | rebase 後にマージ |
+| #4208 | `knip` | 6.55.0 → 6.56.0 | minor | root（dev） | low | 採用 | rebase 後にマージ |
+| #4209 | `vscode-extension-tester` | 8.31.0 → 8.32.0 | minor | vscode-e2e（dev） | low | 採用 | close し、#4232 で差し替え |
+| #4210 | `oxfmt` | 0.82.0 → 0.83.0 | minor | root（dev） | low | 採用 | close し、#4231 で差し替え |
+| #4211 | `astro` | 7.4.14 → **7.5.2** | minor | docs-site（dev） | low | 採用 | rebase 後にマージ（7.5.1 から繰り上がり） |
+| #4212 | `@types/vscode` | 1.140.0 → 1.150.0 | minor | vscode・vscode-e2e（dev） | low | 採用 | close し、#4232 で差し替え |
+| #4213 | `@testing-library/user-event` | 14.6.14 → 14.6.15 | patch | app（dev） | low | 採用 | rebase 後にマージ |
+| #4214 | `jsdom` | 31.0.1 → 31.3.0 | minor | app（dev） | low | 採用 | close し、#4233 で差し替え |
+| #4215 | `lucide-react` | 1.88.0 → 1.91.0 | minor | app（runtime） | low | 採用 | そのままマージ |
+| #4216 | `vite` | 8.4.1 → **8.4.4** | patch | app（dev） | low | 採用 | rebase 後にマージ（8.4.3 から繰り上がり） |
+| #4217 | `oxlint` | 1.97.0 → 1.98.0 | minor | root（dev） | low | 採用 | rebase 後にマージ |
+| #4218 | `tsx` | 4.23.15 → 4.23.16 | patch | root・docs-site（dev） | low | 採用 | rebase 後にマージ |
+| #4219 | `@babel/parser` | 8.1.6 → **8.1.8** | patch | root（dev） | low | 採用 | rebase 後にマージ（8.1.7 から繰り上がり） |
+| #4220 | `@vscode/test-cli` | 0.0.15 → 0.0.16 | patch | vscode-e2e（dev） | low | 採用 | rebase 後にマージ |
+| #4221 | `@types/node` | 26.6.11 → 26.6.12 | patch | root・8 package（dev） | low | 採用 | rebase 後にマージ |
+| #4222 | `marked` | 18.4.0 → **18.4.2** | patch | app（runtime） | low | 採用 | rebase 後にマージ（18.4.1 から繰り上がり） |
+| #4223 | `@astrojs/starlight` | 0.43.2 → 0.43.3 | patch | docs-site（dev） | low | 採用 | rebase 後にマージ |
+
+## 背景
 
 2026-12-21（月）に週次の Dependabot PR が 21 件起票された（すべて npm）。security update の起票は無く、open な security alert も
-0 件である。
+0 件だった。
 
-18 件は CI が green で、次の 3 件は required check が落ちている。
+18 件は CI が green で、次の 3 件は required check が落ちていた。
 
 | PR                    | 落ちた check              | 原因                                                                                                                                     |
 | --------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -26,12 +85,12 @@
 | #4214 `jsdom`         | Check（app のテスト）     | 31.1.0 で `window.matchMedia` が入り、「jsdom には matchMedia が無い」前提のテスト 1 件が `light` を返すようになった                     |
 
 #4210 と #4212 は、bot が作れる diff の形では CI を通せない（main の側で直せるものが無く、rebase しても直らない）。#4214 は、テストの
-前提を main の側で直せば rebase で通る（下の #4214 の節と「未解決の問い」2）。
+前提を main の側で直せば rebase で通る（「却下した案」を参照）。
 
-起票時の base は `df0cde55a` で、いまの `origin/main`（`216b0abee`）より古い。その間に main の `pnpm-lock.yaml`・
-`pnpm-workspace.yaml`・`package.json` は動いていない。
+起票時の base は `df0cde55a` で、トリアージの時点の `origin/main`（`216b0abee`）より古かった。その間に main の `pnpm-lock.yaml`・
+`pnpm-workspace.yaml`・`package.json` は動いていなかった。
 
-## リスク分析の方法
+### リスク分析の方法
 
 bump 種別を問わず、21 件すべてを見た。手順は ADR-4129 と同じ。
 
@@ -47,7 +106,7 @@ bump 種別を問わず、21 件すべてを見た。手順は ADR-4129 と同�
 
 全体の結果は次のとおり。
 
-- 公開からの経過は、142 版すべてが起票の時点で 7.2 日以上、いまの時点で 7.9 日以上（最も新しいのは `@types/react` 19.3.4、12-14 16:42 UTC）
+- 公開からの経過は、142 版すべてが起票の時点で 7.2 日以上、トリアージの時点で 7.9 日以上（最も新しいのは `@types/react` 19.3.4、12-14 16:42 UTC）
 - install 系の lifecycle script の追加・変更は無い。`whatwg-url` 17.3.2 の `prepare` が `transform.js` から `transform.mjs` に変わったが、
   `prepare` は registry からの install では走らない
 - publisher と maintainers が前の版から変わったものは無い。`repository` が変わったのは `unifont` だけ（下記）。`tapable` 2.3.6 は URL の
@@ -59,37 +118,13 @@ bump 種別を問わず、21 件すべてを見た。手順は ADR-4129 と同�
   `vscode-extension-tester` の新しい editor 起動、`playwright-core` のブラウザ起動、`lucide-react` の `wallet` 系アイコンと JSDoc の
   SVG プレビュー、`es-module-lexer` に埋め込んだ wasm など）
 
-## 一覧
+## 理由（PR ごとの分析）
 
-| PR    | 依存                          | from → to         | 種別  | 対象                      | CI    | リスク | 推奨                         |
-| ----- | ----------------------------- | ----------------- | ----- | ------------------------- | ----- | ------ | ---------------------------- |
-| #4203 | `@types/react`（react group） | 19.3.3 → 19.3.4   | patch | app（dev）                | green | low    | 採用                         |
-| #4204 | `@playwright/test`            | 1.65.2 → 1.66.0   | minor | root・e2e（dev）          | green | low    | 採用                         |
-| #4205 | `@changesets/cli`             | 3.1.0 → 3.2.0     | minor | root（dev）               | green | low    | 採用                         |
-| #4206 | `chokidar`                    | 5.0.0 → 6.0.1     | major | cli（runtime）            | green | low    | 採用                         |
-| #4207 | `lefthook`                    | 2.3.2 → 2.3.3     | patch | root（dev）               | green | low    | 採用                         |
-| #4208 | `knip`                        | 6.55.0 → 6.56.0   | minor | root（dev）               | green | low    | 採用                         |
-| #4209 | `vscode-extension-tester`     | 8.31.0 → 8.32.0   | minor | vscode-e2e（dev）         | green | low    | 採用（差し替え PR A に畳む） |
-| #4210 | `oxfmt`                       | 0.82.0 → 0.83.0   | minor | root（dev）               | red   | low    | 採用（差し替え PR B）        |
-| #4211 | `astro`                       | 7.4.14 → 7.5.1    | minor | docs-site（dev）          | green | low    | 採用                         |
-| #4212 | `@types/vscode`               | 1.140.0 → 1.150.0 | minor | vscode・vscode-e2e（dev） | red   | low    | 採用（差し替え PR A に畳む） |
-| #4213 | `@testing-library/user-event` | 14.6.14 → 14.6.15 | patch | app（dev）                | green | low    | 採用                         |
-| #4214 | `jsdom`                       | 31.0.1 → 31.3.0   | minor | app（dev）                | red   | low    | 採用（差し替え PR C）        |
-| #4215 | `lucide-react`                | 1.88.0 → 1.91.0   | minor | app（runtime）            | green | low    | 採用                         |
-| #4216 | `vite`                        | 8.4.1 → 8.4.3     | patch | app（dev）                | green | low    | 採用                         |
-| #4217 | `oxlint`                      | 1.97.0 → 1.98.0   | minor | root（dev）               | green | low    | 採用                         |
-| #4218 | `tsx`                         | 4.23.15 → 4.23.16 | patch | root・docs-site（dev）    | green | low    | 採用                         |
-| #4219 | `@babel/parser`               | 8.1.6 → 8.1.7     | patch | root（dev）               | green | low    | 採用                         |
-| #4220 | `@vscode/test-cli`            | 0.0.15 → 0.0.16   | patch | vscode-e2e（dev）         | green | low    | 採用                         |
-| #4221 | `@types/node`                 | 26.6.11 → 26.6.12 | patch | root・8 package（dev）    | green | low    | 採用                         |
-| #4222 | `marked`                      | 18.4.0 → 18.4.1   | patch | app（runtime）            | green | low    | 採用                         |
-| #4223 | `@astrojs/starlight`          | 0.43.2 → 0.43.3   | patch | docs-site（dev）          | green | low    | 採用                         |
+21 件すべてを low と判断した。以下は起票時の版についての分析で、rebase で入った版は「結果」に書く。
 
-## PR ごとのリスク分析
+### #4209 `vscode-extension-tester` と #4212 `@types/vscode`（差し替え PR #4232：floor を 1.150 に上げる）
 
-### #4209 `vscode-extension-tester` と #4212 `@types/vscode`（差し替え PR A：floor を 1.150 に上げる）
-
-#4212 は ADR-3751・3870・3915 と同じ柵で落ちている。前の 3 回は、ExTester の `vscode-max` が新しい `@types/vscode` より低く、floor を
+#4212 は ADR-3751・3870・3915 と同じ柵で落ちていた。前の 3 回は、ExTester の `vscode-max` が新しい `@types/vscode` より低く、floor を
 動かせなかったので close した。今回は状況が違う。
 
 - #4209 の `vscode-extension-tester` 8.32.0 は `supportedVersions` を `vscode-min 1.148.0` / `vscode-max 1.150.0` に上げた（8.31.0 は
@@ -102,10 +137,11 @@ bump 種別を問わず、21 件すべてを見た。手順は ADR-4129 と同�
 
 - `packages/vscode/package.json` の `engines.vscode` と `@types/vscode`、`packages/vscode-e2e/package.json` の `@types/vscode` を
   `^1.150.0` に、`vscode-extension-tester` を `^8.32.0` にする
-- lock は #4209 の bot ブランチの lock から作り、推移依存を本 Design Doc で分析した版に留める
+- lock は main の lock から 7 日の `minimumReleaseAge` で解決し直し、入る版を分析した版に留める
 - `karasu-vscode` の利用者から見える変更なので changeset（minor）を付ける
 
-供給側: `vscode-extension-tester` 8.32.0 と `@redhat-developer/page-objects`・`locators` 1.29.0 は `redhat-developer/vscode-extension-tester`
+供給側（`selenium-webdriver`・`tar`・`glob` 15・`path-scurry` 4・`got`・`ws` は #4209 の lock にあった版で、main には入っていない。
+「結果」を参照）: `vscode-extension-tester` 8.32.0 と `@redhat-developer/page-objects`・`locators` 1.29.0 は `redhat-developer/vscode-extension-tester`
 の `auto-release.yml` から provenance 付きで出ている。`selenium-webdriver` 4.55.0 は `SeleniumHQ/selenium` の `release.yml`。同梱の
 `selenium-manager` の binary が差し替わるのは毎リリースのこと。`tar` 8.1.8・`glob` 15.0.5・`minimatch` 11.0.13・`path-scurry` 4.1.2 は
 `isaacs` の各リポジトリの tag から出ている。`got` 16.3.2 と `ws` 8.23.2 は前の版と同じく provenance 無しで、publisher も同じ。
@@ -113,12 +149,12 @@ bump 種別を問わず、21 件すべてを見た。手順は ADR-4129 と同�
 
 **利用者への影響**: VS Code 1.150 は 12-09 公開で、1.150 より古い VS Code では新しい karasu-vscode を入れられない（Marketplace は
 互換のある古い版を出す）。VS Code 本体は自動更新されるので通常の利用者には影響が小さいが、VS Code を元にした別のエディタは本家より
-遅れることがある。これは kompiro の判断が要る（「未解決の問い」1）。
+遅れることがある。kompiro はこれを承知のうえで承認した。
 
 なお ExTester 8.29 以降、`vscode-min` が floor（1.140）より上なので、floor の版では WebView E2E が走っていない（ADR-3965 に記録済み）。
 floor を 1.150 にすると、この食い違いも消える。
 
-### #4210 `oxfmt` 0.82.0 → 0.83.0（差し替え PR B）
+### #4210 `oxfmt` 0.82.0 → 0.83.0（差し替え PR #4231）
 
 provenance（`oxc-project/oxc` の `release_apps.yml`、`main`）と 19 個の binding の構成は前の版と同じ。0.83.0 の BREAKING は
 「`.astro` を自前で整形する」で、`packages/docs-site/src/` の 3 ファイル（`RetroLayout.astro`、`retrospective/index.astro`、
@@ -132,7 +168,7 @@ provenance（`oxc-project/oxc` の `release_apps.yml`、`main`）と 19 個の b
 main の側でも直っていないので、rebase しても #4210 は green にならない。bump と 3 ファイルの再整形を 1 本にした差し替え PR で入れる。
 ADR-3965・ADR-4129 の `oxlint` と同じ形である。
 
-### #4214 `jsdom` 31.0.1 → 31.3.0（差し替え PR C）
+### #4214 `jsdom` 31.0.1 → 31.3.0（差し替え PR #4233）
 
 provenance（`jsdom/jsdom` の `publish.yml`、tag `v31.3.0`）は前の版と同じ。31.1.0 で `window.matchMedia()`・`MediaQueryList` が入り、
 `prefers-color-scheme` は既定で `light` に一致する。[theme-storage.test.ts](../../packages/app/src/theme/theme-storage.test.ts) の
@@ -172,7 +208,7 @@ PR の CI は docs-site の `astro build` を走らせない（`reference-docs-c
 `generator` の meta を除いて比べた。違いは 0 ページ。warning は main と同じ 2 件（`i18n` collection が空、`404` の entry が無い）。
 
 lock では `shiki` 4.6.0 系が外れる（astro 7.5 は `@astrojs/markdown-satteri` 0.5.0 経由で使わなくなった）。Starlight のコードブロックは
-expressive-code が持つ shiki で描くので、出力は変わらない（上の比較のとおり）。
+expressive-code が持つ shiki で描くので、出力は変わらない（このビルドの比較のとおり）。
 
 新しい名前の `esrap` 2.4.2 は `@astrojs/compiler-rs` 0.6.0 の新しい依存。`sveltejs/esrap`（2023-09 から 65 版、maintainers は
 `rich_harris`・`svelte-admin`）の `release.yml` から provenance 付きで出ていて、11-17 公開。
@@ -218,64 +254,79 @@ async predicate、aria snapshot の `[required]`、cookie の既定 path は、k
 - #4218 `tsx` 4.23.16: cache の権限とディレクトリの扱いの修正
 - #4222 `marked` 18.4.1: パーサの修正。lock では `@vscode/vsce` の下の `marked` も 18.2.1 から 18.4.0 に揃う
 
-## 現時点の方針
+## 結果
 
-**21 件すべてを採用する。** 17 件は bot PR のままマージし、4 件は 3 本の差し替え PR で入れる。`@dependabot ignore` はどれにも設定しない。
-floor を上げない判断（「未解決の問い」1）なら、#4212 は却下して close し（ignore なし）、#4209 は bot PR のままマージする。採用は 20 件になる。
-
-| 差し替え PR | 中身                                                                                               | close する bot PR |
-| ----------- | -------------------------------------------------------------------------------------------------- | ----------------- |
-| A           | `vscode-extension-tester` 8.32.0 + `@types/vscode` 1.150.0 + `engines.vscode ^1.150.0` + changeset | #4209・#4212      |
-| B           | `oxfmt` 0.83.0 + docs-site の 3 ファイルの再整形                                                   | #4210             |
-| C           | `jsdom` 31.3.0 + `theme-storage.test.ts` で `matchMedia` を `undefined` にする                     | #4214             |
-
-差し替え PR の lock は bot ブランチの lock から作り、推移依存を本 Design Doc で分析した版に留める。手順 3 の時点では先に入れた
-bot PR で main の lock が動いているので、マージの直前に `origin/main` を merge し、lock は main の lock から 7 日の
-`minimumReleaseAge` で解決し直す（#3225 で使った手順）。そのうえで下の「版の照合」をかける。
-
-差し替え PR A が入ったら、#3070 に「ExTester の triage で floor を `vscode-max` に合わせた」ことを書く。#3070 の残り（`@types/vscode`
-の `ignore`、ADR-2562 を覆す ADR）は本トリアージでは決めず、#3070 に残す。
-
-### マージの手順
-
-ADR-4129 と同じ条件で 1 本ずつマージする。
+すべて ADR-4129 と同じ条件で、1 本ずつ squash マージした。kompiro の許可を受けて、差し替え PR 3 本も Claude がマージした。
+2026-12-22 16:16 から 12-23 01:45 UTC までかかった。
 
 - **マージの条件**: PR の merge-base と、その時点の `origin/main` とで、`pnpm-lock.yaml`・`pnpm-workspace.yaml`・ルートと
-  `packages/*` の `package.json` が同一であること。違えば `@dependabot rebase` を頼み、新しい head の CI を待つ
-- **版の照合**: 新しい head が足す版が、本 Design Doc で分析した版であること。外側の版があれば同じ手順で分析し直す。low なら
-  続け、low でない版か新しいパッケージ名が出たら止めて kompiro に確認する
-- head は `--match-head-commit` で固定し、required check が green で mergeStateStatus が `CLEAN` であることを前提にする
-- **事後の照合**: マージでできた main の commit の `pnpm-lock.yaml` が、PR の head の lock と同一であることを確かめる
+  `packages/*` の `package.json` が同一であること。required check が green で、head は `--match-head-commit` で固定した
+- **版の照合**: 新しい head が足す版が、分析した版であること。外側の版は分析し直し、low なら続ける。low でない版か
+  新しいパッケージ名が出たら止めて kompiro に確認する（今回は該当なし）
+- **事後の照合**: マージでできた main の commit の lock が、PR の head の lock と同一であること。20 本すべてで同一だった
 
-rebase は、その時点で cooldown を抜けている最新の版で解決し直す。直接の bump の次の版は次のとおり（cooldown を抜ける時刻、UTC）。
+順序は #4215・#4203・#4216・#4221・#4204・#4208・#4207・#4217・#4211・#4218・#4223・#4205・#4219・#4222・#4231・#4232・#4233・
+#4213・#4220・#4206。Design Doc では #4215 の後に #4211・#4208・#4204、次に差し替え PR を入れる予定だった。実際は、同じ文書の代替案どおり、
+Dependabot が rebase を済ませた PR から取った。
 
-| PR    | 次の版                                                                                  |
-| ----- | --------------------------------------------------------------------------------------- |
-| #4215 | `lucide-react` 1.92.0（抜けている）、1.93.0（12-23 06:11）、1.94.0（12-24 06:11）       |
-| #4216 | `vite` 8.4.4（抜けている）                                                              |
-| #4219 | `@babel/parser` 8.1.8（抜けている）                                                     |
-| #4222 | `marked` 18.4.2（抜けている）                                                           |
-| #4211 | `astro` 7.5.2（12-22 18:52）                                                            |
-| #4208 | `knip` 6.56.1・6.56.2（12-23 09:26）                                                    |
-| #4204 | `@playwright/test` 1.66.1（12-24 23:42）                                                |
-| A     | `vscode-extension-tester` 8.33.0（12-25 22:28。差し替え PR は版を指定するので動かない） |
+トリアージの時点の main（`216b0abee`）と、すべてを入れた後の main（`a23826c99`）の lock を比べると、増えた 157 版はすべて分析済みで、
+新しいパッケージ名は `esrap` だけだった。同じ main で `pnpm install --frozen-lockfile` が通り、docs-site のビルドも 81 ページを出力して
+成功した。トリアージ時に出ていた 2 件の warning は出なくなっていた（理由は調べていない）。
 
-順番は次のとおり。
+### rebase で入った版
 
-1. #4215（lock を動かす最初の 1 本にして、rebase なしで 1.91.0 のまま入れる）
-2. #4211 → #4208 → #4204（次の版が近い順）。`@dependabot rebase` に反応が無いときは、ADR-4129 と同じく、Dependabot が自分で
-   rebase した PR から入れる。どちらの場合も「版の照合」は同じにかける
-3. 差し替え PR A・B・C
-4. 残りの bot PR。#4216・#4219・#4222 は rebase で次の版が入るので、「版の照合」で分析し直す
+分析した版の外の版が、次の 6 本で入った。どれもトリアージと同じ手順で分析し直し、low だった。advisory の該当、install 系の lifecycle script の
+追加、新しいパッケージ名は無く、どれも公開から 7 日以上たっていた。
 
-すべて入れた後の main で `pnpm install --frozen-lockfile` と docs-site のビルドを通す。
+| PR | 版 | 経路 | 公開（UTC） | 分析の結論 |
+| --- | --- | --- | --- | --- |
+| #4216 | `vite` 8.4.4、`rolldown` 1.5.0 と 16 個の binding | app（docs-site の `vite` は 8.4.2 のまま） | 12-15、12-10 | trusted publishing のまま |
+| #4211 | `astro` 7.5.2、`magic-string` 1.5.0 | docs-site | 12-15 | どちらも trusted publishing のまま。docs-site をビルドし、81 ページの HTML は main と同じ |
+| #4223 | `i18next` 27.2.13 | docs-site の推移依存 | 12-15 | 前の版と同じく provenance は無く、publisher も同じ。81 ページの HTML は main と同じ |
+| #4219 | `@babel/parser`・`@babel/types`・`@babel/helper-string-parser`・`@babel/helper-validator-identifier` 8.1.8 | root | 12-15 | trusted publishing（`release.yml`、tag `v8.1.8`）のまま。差分は構文解析の修正と、クラス定義の並べ替え |
+| #4222 | `marked` 18.4.2 | app | 12-15 | trusted publishing のまま |
+| #4220 | `enhanced-resolve` 5.27.3、`yargs-parser` 22.0.1 | 推移依存 | 12-15 | 下記 |
 
-## 未解決の問い
+`yargs-parser` 22.0.1 は、公開のしかたが変わっていた。22.0.0（2025-05）は `oss-bot` の token で公開され provenance が無く、22.0.1 は
+`yargs/yargs-parser` の `release-please.yml` から provenance 付きの trusted publishing で出ている。ADR-4129 で見た `yargs` 18.2.1 と同じ
+移行である。maintainers からは `oss-bot` が外れ、`shadowspawn` が加わった。`shadowspawn` はこのリポジトリで 10 月から継続して
+コミットしている。書式をそろえて比べると、差分は引数の解析の修正だけだった。
 
-1. **VS Code の floor を 1.150 に上げてよいか（差し替え PR A）**: ADR-2562・ADR-2782・#3070 のどれに従っても 1.150 になり、#3225 と
-   同じ形で入れられる。代わりに、1.150 より古い VS Code と、それを元にした別のエディタの利用者は新しい karasu-vscode を入れられなくなる。
-   上げない場合は #4209 を bot PR のままマージし、#4212 を前回までと同じく close する（ignore なし）
-2. **#4214 は差し替え PR でよいか**: テストの修正は jsdom 31.0.1 でも通るので、先に main へ入れて bot PR を rebase する形も取れる。
-   ADR-3965・ADR-4129 の前例（新しい版が求める修正は bump と 1 本にする）に揃えて差し替え PR を推奨する。ただし #4214 は、
-   `.claude/rules/dependabot.md` の「bot が作れる diff の形では正しい変更にならないとき」に当たるとは言い切れない（テストを先に直せば
-   bot の diff で正しくなる）。規則に厳密に従うなら、テストの修正を先に main へ入れて bot PR をマージする
+### 差し替え PR の lock
+
+3 本とも、マージの直前に `origin/main` を取り込み、main の lock から解決し直した。
+
+- **#4231**: `oxfmt` 0.83.0 の peer 依存が `@astrojs/compiler-rs` 0.6 を受け入れるので、astro と同じ 0.6.0 にまとまり、0.5.3 とその binding が
+  lock から消えた。取り込みの後にも `format:check` は通った
+- **#4232**: 入った版は `vscode-extension-tester` 8.32.0、`@redhat-developer/page-objects`・`locators` 1.29.0、`@types/vscode` 1.150.0 の
+  4 つだけだった。#4209 の lock で上がっていた `selenium-webdriver`・`tar`・`glob` 15 などは、main にある版のままで依存の範囲を満たす
+- **#4233**: 入った版は `jsdom` 31.3.0、`tough-cookie` 6.1.1、`whatwg-url` 17.3.2、`bcp-47` 3.0.1、`bcp-47-match` 3.0.0 の 5 つ
+
+#3070 には floor が 1.150 に動いたことを書いた。`@types/vscode` の `ignore` と、ADR-2562 の追随方針を覆す ADR は、#3070 に残っている。
+
+### Dependabot の rebase の動き
+
+ADR-4129 と同じく、`@dependabot rebase` への反応は安定しなかった。#4205・#4219・#4222 は約 2 分で rebase されたが、#4206 と #4213 は 40 分以上
+反応が無かった。main の lock と衝突していない PR は、Dependabot が自分から rebase することもない。最後の 3 本は、同時に頼んで準備のできた
+ものから入れ、反応が無ければ 20 分ごとに `rebase` と `recreate` を交互に頼む形で進めた。
+
+## 却下した案
+
+### floor を 1.140 のままにし、#4212 を close する
+
+**却下**。前の 3 回（ADR-3751・ADR-3870・ADR-3915）に close したのは、`vscode-max` が新しい `@types/vscode` より低かったからである。
+今回はその理由が無い。
+
+### `jsdom` のテストの修正を先に main へ入れ、#4214 を bot PR のままマージする
+
+**却下**。修正は jsdom 31.0.1 でも通るので、この順序も取れた。新しい版が求める修正は bump と 1 本にするという ADR-3965・ADR-4129 の
+前例に揃えた。
+
+### rebase で繰り上がった版を、分析した版に戻す差し替え PR で入れる
+
+**却下**。ADR-4129 と同じ理由。繰り上がった版はどれも cooldown を抜けており、分析し直した結果は low だった。
+
+## 対象外の観測
+
+- マージの途中で、`domutils` 3.2.2 の alert が 6 件（#137〜#142、うち high 2 件）開いた。advisory は 2026-12-22 に公開され、修正版は
+  4.1.0 である。`domutils` は今回の bump では動いていない。`/hane:security-alert` で扱う
