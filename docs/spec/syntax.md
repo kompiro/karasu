@@ -1689,6 +1689,7 @@ organization TechCorp {
     member alice {
       label "Alice Yamamoto"
       description "Tech lead of the EC team"
+      link "https://example.com/alice"
       slack "@alice"
       github "alice-yamamoto"
     }
@@ -1783,6 +1784,7 @@ Inheritance governs **derived** readings of ownership, not the declared index. `
 |----------|--------|-------------|
 | `label` | `label "<display-name>"` | Display name on the diagram |
 | `description` | `description "<text>"` | Description of the member |
+| `link` | `link "<URL>" "<label>"` | Link to related documentation (multiple allowed, label optional) |
 | `slack` | `slack "<handle>"` | Slack handle |
 | `github` | `github "<username>"` | GitHub username |
 
@@ -2455,8 +2457,8 @@ An entity that carries **no** `table` mapping is a different thing entirely and 
 
 The same rules as S3 apply when the same `database`, `queue`, or `storage` id is declared in more than one file (or in more than one `system` block within one file's import graph):
 
-- **Facet membership** (`facets`): unioned. Each declaration's facet ids are kept, deduped, the root entry's first, so a facet a second file puts the block in is not dropped.
-- **Body properties** (`label`, `description`, tags): root-entry-wins silently. Unlike S3 (which warns on conflicting non-empty `label`/`description`), infra body conflicts emit no diagnostic — the intentional asymmetry: shared infra is more often refactored across files than `system`, and a property warning would be noise during a migration.
+- **Tags, annotations, `facets` and `link` lines**: the union of every declaration's, as in S3: the closer file's first, one declared twice kept once, and an annotation's parameters from the closest declaration that gives them (#4234). A facet a second file puts the block in is not dropped.
+- **Body properties** (`label`, `description`): the declaration in the file closer to the root wins, by S3's distance and tie-break, and a value it leaves unset is filled in from a deeper file. This also holds for a path import through the block (`import { UserDB.users }`), which brings what its declaration says of the block itself. Unlike S3 (which warns on conflicting non-empty `label`/`description`), infra body conflicts emit no diagnostic — the intentional asymmetry: shared infra is more often refactored across files than `system`, and a property warning would be noise during a migration.
 - **Children** (`table` declarations and other leaves): merged by id with find-or-create. DAG re-arrival (same node instance reached via two import paths) dedups silently. Two **different** declarations with the same `(id, kind)` — e.g. `table users { ... cols A ... }` in one file and `table users { ... cols B ... }` in another — keep the first one and drop the second; an `infra-leaf-redeclared-silently` **info** diagnostic surfaces the dropped declaration so the loss is visible without blocking the build.
 - **Diagnostic**: an `infra-redeclared-across-files` **info** diagnostic surfaces the fact that the infra was declared in multiple places — listing the id and kind — without prescribing how to fix it. One declaration that arrives in parts (`import { UserDB.users }`, then the whole file) is not a redeclaration. It does not matter whether the second declaration comes with its whole file or is named, also inside a `system` (`import { Shop.UserDB }`).
 

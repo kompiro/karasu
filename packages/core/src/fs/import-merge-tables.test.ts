@@ -328,14 +328,14 @@ const REOPEN = {
 } satisfies Record<ReopenKind, ReopenCase>;
 
 /**
- * Arrays whose blocks merge by id across files but whose properties S3 does
- * not reconcile, each with the rule that applies instead. An entry here must
+ * Arrays whose blocks merge by id across files but whose conflicts S3 does not
+ * report, each with the rule that applies instead. An entry here must
  * keep merging by id (asserted below), so the list cannot outlive the fact.
  */
 const MERGED_WITHOUT_S3: Partial<Record<TopLevelKey, string>> = {
   databases:
     "S4.5: shared infra merges its body with an `infra-redeclared-across-files` info; " +
-    "the root entry's label wins silently (TPL-1385).",
+    "the label closest to the entry wins silently (TPL-1385, #4234).",
   queues: "S4.5, as for databases.",
   storages: "S4.5, as for databases.",
 };

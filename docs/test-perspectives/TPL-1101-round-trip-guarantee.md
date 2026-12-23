@@ -19,6 +19,7 @@ discovered_from:
   - issue: "#2707"
   - issue: "#3101"
   - issue: "#3263"
+  - issue: "#4248"
   - root_cause_file: "packages/core/src/formatter/formatter.ts:quoteId(node.ref.parent)"
   - root_cause_file: "packages/core/src/types/edge.ts:toPath?: NodeIdPath"
   - root_cause_file: "packages/core/src/formatter/quote-id.ts:needsQuotes"
@@ -175,11 +176,11 @@ round-trip テストは、コメントがどこに出ても、あるいは消え
 
 - `packages/core/src/formatter/formatter.test.ts`
 - `packages/core/src/formatter/formatter-top-level-coverage.test.ts`（top-level 構文の網羅性ガード）
-- `packages/core/src/formatter/formatter-property-coverage.test.ts`（ノードのプロパティと、ノード・エッジ・各ブロックのフィールドの網羅性ガード。#3101、#4014。同じ fixture でコメントの置き場所も検査する。#3263）。formatter が今落とすフィールドが 2 つあり、`lost` として落ちることを固定している: usecase の `resource DB.T #<id>` の `#<id>` と、member の `link`（#4248）。直すとそのテストが赤くなるので、`printed` に変える
+- `packages/core/src/formatter/formatter-property-coverage.test.ts`（ノードのプロパティと、ノード・エッジ・各ブロックのフィールドの網羅性ガード。#3101、#4014。同じ fixture でコメントの置き場所も検査する。#3263）。
 - `packages/core/src/formatter/formatter-top-level-coverage.test.ts` と `packages/core/src/formatter/formatter-property-coverage.test.ts` の「ids that need quotes」（id の綴りの項目）。型から登録を強制した全 fixture の id を、`packages/core/src/testing/hostile-ids.ts` の `HOSTILE_RESPELLINGS` の種類ごとに書き換え（宣言と参照の両方。入力は `quoteId` を通さず常に引用符で書く）、format して読み戻した AST が書き換えた入力の AST と同じで、2 回目の format で変わらないことを確かめる
   - **綴りの種類**: `-` と空白、`"` と `\` に `//`・`#`・波括弧を添えたもの、CJK と BMP 外の文字に全角空白（U+3000）を添えたもの、lexer で測った「語を続けられるが始められない ASCII の文字」（今は数字）を先頭に置いたもの、予約語、そして lexer で測った「裸の語を続けられない ASCII の記号」1 文字ずつ（空白を含まないので、空白や一部の記号だけを見て引用符を付ける判定が裸で出す形を捕まえる。`.` もここに入り、裸で出すと path に読まれる。`DB.T` のような path では segment ごとに引用符が付く）。予約語は lexer のキーワードに parser が値で見るブロックのキーワード（`store` など）を足した集合で、fixture をその数だけ回し、すべての id がすべての予約語になる。裸の id は書き換える前の fixture が確かめる
   - **どの語を id とみなすか**: parser で測る。fixture の裸の語を 1 つずつ引用符つきの目印に置き換え、エラーなしで読めて AST に目印がそのまま残る語を id とする（タグは id ではなく名前だが、引用符つきで書けるので同じように書き換わる）。`operations` の動詞、path の segment、`facets`、アノテーションの参照パラメータもこれで書き換わる。id にならなかった語は fixture ごとの一覧に固定してあり、書き換えから外れた語が出ると赤くなる
-  - **型が登録を強制する範囲**: 次のとおりで、ここに足したものは全種類に加わる: `KrsFile` の配列、ノードの `properties` のキー、全ノード kind の `properties` 以外のフィールド（`facets`、`tableRef` など）、エッジ・deploy のブロックと unit・organization・team・member・`boundary`・`facet`・`legend` のフィールド。登録するときに「印字する」「`.krs` に書けない」「今は落ちる」のどれかを書く
+  - **型が登録を強制する範囲**: 次のとおりで、ここに足したものは全種類に加わる: `KrsFile` の配列、ノードの `properties` のキー、全ノード kind の `properties` 以外のフィールド（`facets`、`tableRef` など）、エッジ・deploy のブロックと unit・organization・team・member・`boundary`・`facet`・`legend` のフィールド。登録するときに「印字する」か「`.krs` に書けない」（理由つき）を書く
   - **強制しないもの**: これらの中に入れ子になった値の型のフィールド（`LinkEntry`・`ClientResource`・`ClientCapability`・`ResourceOperation`・`LegendEntry`・`ImportDeclaration` など）、新しいブロックの型の中のフィールド（ブロックを持つ `KrsFile` の配列や既存の型のフィールドには fixture が要るが、ブロック自身のフィールドの表は手で足す）、同じフィールドを別の kind に置いた形（フィールドごとに、どれか 1 つのノードにあれば足りる）、同じフィールドを別の経路で印字する場所（例: `operations` の CRUD 指定がある形とない形）、「`.krs` に書けない」と書いた理由の正しさ
   - **import の名前**: 書き換えの対象に入らない。parser は import の名前に裸の id だけを受け取り（`import { "A" }` も `import { A."b" }` もエラー）、引用符の要る名前は AST に入らないので、formatter は読んだ名前を裸のまま書く。裸で書ける `store` を引用符で囲まないことは `tag-import-round-trip.test.ts` が見る。`formatter.ts` の残りの `quoteId` は、1 か所ずつ恒等関数に変えると、どの箇所でもこの 2 つのテストのどちらかが赤くなるのを確かめた（#4014）
   - **赤くなるのを確かめた変更**: `quoteId` の判定を 1 種類ずつ壊す（`.` を裸で許す、`"` をエスケープしない、ASCII 以外を含む id を裸で出す）とその種類の行だけが赤くなる。`boundary` と `contains` の出力だけを `/[\s."\\]/u` とキーワードで判定する形に変えると、記号 1 文字と先頭の数字の行が赤くなる。`RESERVED_KEYWORDS` から `boundary` / `contains` / `facet` / `facets` / `operations` のどれか 1 つを外すと赤くなる。`store` を外しても赤くならない。今の文法では、fixture のどの位置でも裸の `store` は同じ AST に読み戻るためである

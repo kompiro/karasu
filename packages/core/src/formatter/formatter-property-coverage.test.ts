@@ -76,10 +76,8 @@ type AllKeys<T> = FieldKeys<T> | PropertyKeys<T>;
  *
  * - `"printed"`: the owner's `source` sets it, and it has to survive.
  * - `notWritten`: no `.krs` source sets it, with the reason.
- * - `lost`: the formatter drops it today, a bug. The sample pins that it does,
- *   so this test goes red once the formatter prints the field.
  */
-type FieldState = "printed" | { notWritten: string } | { lost: string };
+type FieldState = "printed" | { notWritten: string };
 
 interface OwnerFixture<T, Keys extends PropertyKey> {
   source: string;
@@ -111,7 +109,7 @@ const OWNER_FIXTURES = {
         table DB.T
       }
       usecase U {
-        resource DB.T {
+        resource DB.T #write {
           operations read
         }
       }
@@ -140,10 +138,7 @@ const OWNER_FIXTURES = {
       facets: "printed",
       tableRef: "printed",
       ref: "printed",
-      // `resource DB.T #<id>` (ADR-1096) comes back without its `#<id>` (#4248).
-      authorId: {
-        lost: `system S {\n  service A {\n    domain D {\n      usecase U {\n        resource DB.T #write {}\n      }\n    }\n  }\n  database DB {\n    table T {}\n  }\n}\n`,
-      },
+      authorId: "printed",
     },
   } satisfies OwnerFixture<KrsNode, FieldKeys<KrsNode>>,
   edge: {
@@ -275,6 +270,7 @@ organization O {
       description "Who"
       slack "@m"
       github "m"
+      link "https://example.com/m" "Profile"
     }
   }
 }
@@ -285,10 +281,7 @@ organization O {
       id: "printed",
       label: "printed",
       description: "printed",
-      // The parser accepts a member's `link`; `renderMember` does not print it (#4248).
-      links: {
-        lost: `organization O {\n  team T {\n    member M {\n      link "https://example.com/m"\n    }\n  }\n}\n`,
-      },
+      links: "printed",
       slack: "printed",
       github: "printed",
       children: { notWritten: "a member holds no children; the type is `[]`" },
@@ -385,19 +378,6 @@ describe("formatter field coverage outside node properties", () => {
       expect(unset).toEqual([]);
       expectRoundTrip(source);
     });
-
-    for (const [key, state] of fields) {
-      if (state === "printed" || !("lost" in state)) continue;
-      it(`still drops ${owner} ${key}; once this fails, mark the field printed`, () => {
-        const before = Parser.parse(state.lost);
-        expect(before.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-        expect(isSet(pick(before.value), key)).toBe(true);
-        // An output that does not parse would drop the field too, for another reason.
-        const after = Parser.parse(format(state.lost));
-        expect(after.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-        expect(isSet(pick(after.value), key)).toBe(false);
-      });
-    }
   }
 });
 
@@ -477,7 +457,7 @@ describe("formatter node-property coverage with ids that need quotes", () => {
       operations: ["read"], // the decoration of `list:read`, not the verb `read`
       resources: ["localStorage", "indexedDB"],
       capabilities: ["camera", "p2p", "-", "geolocation", "bluetooth"],
-      "node fields": ["deprecated", "until", "migration_target"],
+      "node fields": ["deprecated", "until", "migration_target", "#write"],
       "edge fields": ["#plain", "#qualified"],
       "team fields": ["migration_target"],
       "legend fields": ["#ff0000", "deprecated"],
