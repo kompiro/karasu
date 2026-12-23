@@ -176,6 +176,15 @@ jobs:
       - name: Build (vscode)
         run: pnpm --filter karasu-vscode run build
 
+      # The `.vsix` the build above packs into (#4014, TPL-3137): its
+      # THIRD_PARTY_NOTICES.md must name every third-party package inside its
+      # bundles, read from the bundles themselves. It packs `out/` with vsce and
+      # builds the webview once more in memory, a few seconds; the bound marks
+      # a hang.
+      - name: Pack test (vscode)
+        timeout-minutes: 5
+        run: pnpm --filter karasu-vscode run test:pack
+
       # The gallery viewer (#2997) is a separate build of packages/app that the
       # app's Pages output deliberately leaves out. Build it here so a change
       # to a shared component that breaks it fails the PR, not nest's deploy.
