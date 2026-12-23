@@ -26,18 +26,22 @@ import { FACET_DIM_OPACITY, type FacetOverlay } from "./facet-overlay.js";
  * label-position/label-offset) are excluded from moving but still act as
  * obstacles, so author intent wins (ADR-1184 precedence). A nudge never carries
  * a label onto or across the border of a frame drawn above (#3155), measured
- * on the stroke drawn there.
+ * on the stroke drawn there, except a ghost label's across a border its own
+ * line crosses (#4135).
  */
 function placeLabels(layoutResult: LayoutResult, styles: ResolvedStyles, palette: DiagramPalette) {
   const {
     inputs: labelInputs,
     nodeRects,
     edgeLines,
+    ghostLines,
   } = buildLabelInputs(layoutResult.edges, layoutResult.nodes, (edge) =>
     resolvedEdgeStyle(styles, edge),
   );
   const frameBorders = frameBordersOf(layoutResult, styles, palette);
-  const labelPlacements = resolveLabelPlacements(labelInputs, nodeRects, edgeLines, frameBorders);
+  const labelPlacements = resolveLabelPlacements(labelInputs, nodeRects, edgeLines, frameBorders, {
+    ghostLines,
+  });
   return { labelInputs, labelPlacements };
 }
 

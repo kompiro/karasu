@@ -71,7 +71,7 @@ scope:
       ごとにテストしている（TPL-1983 / TPL-219）
 - [ ] 要素の形（`line` / `polyline` / `path`）と祖先グループの `opacity` まで含めて、実効値で
       確かめている（子の computed 値だけ見ない）
-- [ ] 同じ発火条件を持つ箇所（CSS と JS）を同時に変えている
+- [ ] 同じ発火条件を持つ箇所（CSS と JS）を同時に変えている [guard: `packages/app/src/components/focus-canvas/edge-hover-trigger.test.ts`]
 
 ## 既知の対処パターン
 
@@ -93,5 +93,14 @@ scope:
   description があれば detail panel を開く
 - `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx`: canonical id の無いエッジの
   クリックで focus canvas が開き、hover でほかのエッジのマークが沈むこと
+- `packages/app/src/components/focus-canvas/edge-hover-trigger.test.ts`: `packages/app/src/` の下のすべての
+  stylesheet で、入れ子の親まで含めたセレクタが `krs-edge` / `data-edge` を名指す規則について、その
+  セレクタ（親を含む）にある `:hover` が、どれも `node-focus.ts` の `EDGE_HOVER_TRIGGER` に `:hover` / `:not(:hover)` の形で付き、その後ろに何も続かない（複合セレクタがそれだけで終わる）こと。
+  別の class に付いた `:hover` も、`:hover` の後ろに条件を足した書き方（`.krs-edge:hover[data-x]`）も、読めない書き方（`:is(…):hover`・`&:hover`・`g:hover.x` など）も
+  落とす。`<EDGE_HOVER_TRIGGER>:not(:hover)` で終わり `opacity` を宣言する規則（peer の減光）が 1 つ以上あり、そのどれもが `opacity` をただ 1 つ、数値で宣言し、その値が JS の `EDGE_HOVER_DIM` と同じであることも確かめる（`calc()` や `var()`、2 つ目の宣言は落とす）。エッジの
+  class も属性も名指さない規則の `:hover`、core が SVG に埋め込む CSS（`canvas-controls.ts`）、
+  CSS-in-JS の規則は見ない。JS 側は定数だけを読み、それを使う箇所（`node-focus.ts` 自身の `closest()` /
+  `matches()` を含む）は読まない。`node-focus.ts` の `closest()` に狭めたリテラルを書くと落ちるのは
+  `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` のほうである
 - `packages/e2e/tests/at-2632-deploy-edge-hover.spec.ts`: Chromium で、deploy エッジの実効
   opacity が焦点 1 / peer 0.25 になること、`<path>` のエッジが太くなること
