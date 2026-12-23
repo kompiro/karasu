@@ -15,52 +15,54 @@ type InfraField = KeysOfUnion<InfraNode>;
  * How a field of a reopened infra block is merged (spec S4.5):
  *
  * - `identity`: what makes two declarations the same block; equal by construction.
- * - `root-wins`: the block the merge lands on keeps its value, silently. Body
- *   properties are root-entry-wins without a warning, unlike S3 (TPL-1385).
- * - `union`: both declarations contribute.
+ * - `kept`: the block the merge lands on keeps its own.
+ * - `closest`: the declaration closest to the entry wins, and one that leaves it
+ *   unset is filled in from a deeper one, silently, unlike S3 (TPL-1385, #4234).
+ * - `union`: every declaration contributes.
+ * - `by-key`: each key of the object has a rule of its own.
  */
-export type InfraMergeRule = "identity" | "root-wins" | "union";
+export type InfraMergeRule = "identity" | "kept" | "closest" | "union" | "by-key";
 
 /**
  * Every field of an infra block, with its rule. `satisfies` over the node's own
  * keys makes a field added to the node fail to compile until it is classified,
- * and the resolver's merge takes the `union` fields from here, so a field marked
- * `union` cannot be left out of it (#2754 merged the leaves and dropped the edges).
+ * and the merges of the content (`node-arrival.ts`) and of the lists
+ * (`reopened-lists.ts`) take their fields from here, so none can be left out
+ * (#2754 merged the leaves and dropped the edges).
  */
 export const INFRA_MERGE_POLICY = {
   id: "identity",
   kind: "identity",
-  loc: "root-wins",
-  label: "root-wins",
-  tags: "root-wins",
-  annotations: "root-wins",
-  annotationParams: "root-wins",
-  properties: "root-wins",
-  // Membership in a facet is a fact each declaration states about the block, so
-  // a reopen keeps every declaration's facets, not only the entry's (#3848).
+  loc: "kept",
+  label: "closest",
+  tags: "union",
+  annotations: "union",
+  // One entry per annotation; the same annotation's come from the closest.
+  annotationParams: "union",
+  properties: "by-key",
   facets: "union",
   children: "union",
   edges: "union",
   boundaries: "union",
 } as const satisfies Record<InfraField, InfraMergeRule>;
 
-export type InfraUnionField = {
-  [K in InfraField]: (typeof INFRA_MERGE_POLICY)[K] extends "union" ? K : never;
-}[InfraField];
+/** The same for the keys of `properties`. */
+export const INFRA_PROPERTY_POLICY = {
+  description: "closest",
+  links: "union",
+} as const satisfies Record<keyof InfraNode["properties"], "closest" | "union">;
 
-/** The fields both declarations of a reopened infra block contribute to. */
-export const INFRA_UNION_FIELDS = (Object.keys(INFRA_MERGE_POLICY) as InfraField[]).filter(
-  (field): field is InfraUnionField => INFRA_MERGE_POLICY[field] === "union",
-);
+type MergedKeyOf<P> = {
+  [K in keyof P]: P[K] extends "closest" | "union" ? K : never;
+}[keyof P];
+
+/** What a reopen merges: fields of the block, and keys of its `properties`. */
+export type InfraMergedField =
+  | MergedKeyOf<typeof INFRA_MERGE_POLICY>
+  | MergedKeyOf<typeof INFRA_PROPERTY_POLICY>;
 
 /**
- * A reopened block's facet ids: both declarations', deduped, the entry's first.
- * The target gets a new array rather than a push: a path-import stub is a
- * spread of the declaration it stands for, so its array is that declaration's.
+ * The fields that hold what is inside the block. A path import through it does
+ * not name them, so it brings only the others: what the block says of itself.
  */
-export function unionFacets(target: KrsNode, source: KrsNode): void {
-  const carried = target.facets ?? [];
-  const added = (source.facets ?? []).filter((facet) => !carried.includes(facet));
-  if (added.length === 0) return;
-  target.facets = [...new Set([...carried, ...added])];
-}
+export type InfraContentField = "children" | "edges" | "boundaries";

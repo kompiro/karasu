@@ -19,6 +19,7 @@ discovered_from:
   - issue: "#2707"
   - issue: "#3101"
   - issue: "#3263"
+  - issue: "#4248"
   - root_cause_file: "packages/core/src/formatter/formatter.ts:quoteId(node.ref.parent)"
   - root_cause_file: "packages/core/src/types/edge.ts:toPath?: NodeIdPath"
   - root_cause_file: "packages/core/src/formatter/quote-id.ts:needsQuotes"

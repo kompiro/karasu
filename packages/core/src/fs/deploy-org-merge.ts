@@ -32,8 +32,15 @@ export class DeployOrgMerge {
     this.collisions = new CollisionReports(report);
   }
 
-  /** Reports the units and teams that collided, once `entry`, the file asked for, is merged. */
-  reportCollisions(entry: KrsFile): void {
+  /**
+   * Once `entry`, the file asked for, is merged: puts together the links of its
+   * reopened organizations, and reports the units and teams that collided.
+   */
+  complete(entry: KrsFile): void {
+    for (const org of entry.organizations.filter((o) => this.reconciler.lacksEntries(o))) {
+      const own = this.writable(entry, entry.organizations, org, copyOrganization);
+      this.reconciler.gatherLists(own);
+    }
     this.collisions.flush(entry);
   }
 

@@ -4516,13 +4516,13 @@ facet pii {
       expect(leaves.map((d) => d.loc?.file)).toEqual(["/p/b.krs", "/p/c.krs"]);
     });
 
-    // S4.5: what a block says of itself is the first declaration's, also when
+    // S4.5: at one distance the first declaration's label wins, also when
     // the file that brings the second one had put the two together already.
     it.each([
       ["top-level", "", ""],
       ["in a system", "system S {\n", "}\n"],
     ])(
-      "an infra block keeps its label and annotations when a reopen of it arrives, %s",
+      "an infra block keeps its label and gains annotations when a reopen of it arrives, %s",
       async (_n, open, close) => {
         const { krsFile, parts, codes } = await project({
           "index.krs": `import "./infra.krs"\nimport "./x.krs"\n`,
@@ -4531,7 +4531,7 @@ facet pii {
         });
         const [db] = open ? krsFile.systems[0].children : krsFile.databases;
         expect(parts([db])).toEqual(["DB: a x"]);
-        expect(db).toMatchObject({ label: "Orders DB", annotations: [] });
+        expect(db).toMatchObject({ label: "Orders DB", annotations: ["deprecated"] });
         expect(codes).toEqual(["infra-redeclared-across-files"]);
       },
     );
