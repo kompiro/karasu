@@ -185,3 +185,34 @@ describe("a bare-id import whose node did not arrive (#4047, #4234)", () => {
     expect(codes.includes("import-target-not-placed")).toBe(reported);
   });
 });
+
+// A path through a child tagged `[external]` names a node of that system, so the
+// edge comes with the child it can also name (#3655). The tag is `far.krs`'s, two
+// levels down, and the lists are put together for the entry only.
+it.each([
+  ["", 1],
+  ["[external]", 0],
+])("a bare-id import reads the tags of every declaration, %j", async (tag, edges) => {
+  const { d, cache } = await resolve({
+    "index.krs": `import { D } from "./x.krs"\nsystem S {\n  service Own {}\n}\n`,
+    "x.krs": `${imports("far")}system S {\n  service A {}\n  database D {}\n  A -> D.none\n}\n`,
+    "far.krs": `system S {\n  database D ${tag} {}\n}\n`,
+  });
+  expect(d.tags).toEqual(tag ? ["external"] : []);
+  expect(cache.get("/p/index.krs")?.systems[0].edges).toHaveLength(edges);
+});
+
+// Only the parameters the named declaration ends up with count, not the ones it
+// has from a deeper file: `x.krs` says X over `w.krs`'s W, and the model has X.
+it("a bare-id import whose own deeper parameters differ from the model's", async () => {
+  const block = (v: string) => `system S {\n  database D @deprecated(until: "${v}") {}\n}\n`;
+  const { codes } = await resolve({
+    "index.krs": `import { D } from "./x.krs"\n${imports("y")}`,
+    "x.krs": imports("w") + block("X"),
+    "w.krs": block("W"),
+    "y.krs": imports("z"),
+    "z.krs": imports("far"),
+    "far.krs": block("X"),
+  });
+  expect(codes).not.toContain("import-target-not-placed");
+});

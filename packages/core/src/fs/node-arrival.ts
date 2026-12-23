@@ -17,7 +17,7 @@ import {
   topLevelHomes,
   touchesChild,
 } from "./merge-identity.js";
-import type { PropertyReconciler } from "./property-reconcile.js";
+import { gatherReopened, type PropertyReconciler } from "./property-reconcile.js";
 import { TopLevelIndex } from "./top-level-index.js";
 
 /**
@@ -159,10 +159,11 @@ export class NodeArrival {
   }
 
   /**
-   * Puts together the facets of the services of `entry`, the file that was asked
-   * for. The results of the files it imports keep what each block arrived with.
+   * Puts together the facets of the services and the lists of the reopened blocks
+   * of `entry`, the file asked for. Those of its imports stay as they arrived.
    */
-  gatherFacets(entry: KrsFile): void {
+  gatherLists(entry: KrsFile): void {
+    gatherReopened(entry, this.reconciler, this.blocks);
     for (const system of entry.systems) this.gatherFacetsIn(entry, system);
     this.gatherFacetsIn(entry);
   }
@@ -193,7 +194,7 @@ export class NodeArrival {
     const target = this.blocks.writable(owner, owner.systems, held);
     this.landNamedChild(owner, target, node, systemPath(target));
     for (const edge of sourceSystem.edges) {
-      if (!comesWithChild(edge, sourceSystem, node.id)) continue;
+      if (!comesWithChild(edge, sourceSystem, node.id, this.reconciler.isExternal)) continue;
       if (!target.edges.some((e) => isSameEdge(e, edge))) target.edges.push(edge);
     }
   }
@@ -493,8 +494,8 @@ export class NodeArrival {
   }
 
   /**
-   * Merges every field `INFRA_MERGE_POLICY` (`infra-merge.ts`) says to; this
-   * `Record` and `reconcileInfra`'s do not typecheck while one has no merge.
+   * Merges what `INFRA_MERGE_POLICY` says to. Without a merge for each field of
+   * the content, the `Record` does not typecheck.
    */
   private mergeInfraBody(target: KrsNode, source: KrsNode): void {
     this.reconciler.reconcileInfra(target, source);

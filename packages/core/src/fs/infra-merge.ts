@@ -26,8 +26,8 @@ export type InfraMergeRule = "identity" | "kept" | "closest" | "union" | "by-key
 /**
  * Every field of an infra block, with its rule. `satisfies` over the node's own
  * keys makes a field added to the node fail to compile until it is classified,
- * and the resolver's merge takes the fields to merge from here, so none of them
- * can be left out of it (#2754 merged the leaves and dropped the edges).
+ * and the merges of the content (`node-arrival.ts`) and of the lists
+ * (`reopened-lists.ts`) take their fields from here, so none can be left out (#2754 merged the leaves and dropped the edges).
  */
 export const INFRA_MERGE_POLICY = {
   id: "identity",
