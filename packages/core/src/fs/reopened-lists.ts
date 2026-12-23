@@ -110,7 +110,8 @@ class Statement {
     const state = this.read.get(of) ?? { found: new Map<string, Found>(), next: 0 };
     this.read.set(of, state);
     const { found } = state;
-    while (state.next < this.ordered.length && !(key !== undefined && found.has(key))) {
+    while (state.next < this.ordered.length) {
+      if (key !== undefined && found.has(key)) break;
       const { declaration, depth } = this.ordered[state.next++];
       for (const entry of of.read(declaration)) {
         const k = of.key(entry);
