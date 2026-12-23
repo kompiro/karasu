@@ -46,7 +46,7 @@ system-view の forced layout は、ノードを kind/タグで複数のティ�
 - [ ] 新たに段を跨ぐようになったエッジを列挙し、各々が直交ルーティングまたは pull-up で救済される（中間カードを直線貫通しない）ことを確認した [guard: `packages/core/src/renderer/routing-parity.test.ts`]
 - [ ] 既存ティアの pull-up/pull-down post-pass（#974 / #967）の不変条件が保たれている（新ティア用の floor/clamp が既存の引き上げを抑止していない）
 - [ ] 単一種別しか無いモデル（infra のみ / external のみ）で空ティアが phantom gap を作らない（高さが無駄に増えない）ことを確認した [guard: `packages/core/src/renderer/system-tier-placement.test.ts`]
-- [ ] ティア間で同一始点からファンアウトするエッジ群が、行メンバーシップ変化で交差や x 位置を悪化させていないか確認した
+- [ ] ティア間で同一始点からファンアウトするエッジ群が、行メンバーシップ変化で交差や x 位置を悪化させていないか確認した [judgment]
 - [ ] shape / icon 両 displayMode でティア構造が成立することを確認した（[TPL-1001](TPL-1001-display-mode-cross-surface.md)）
 
 ## 既知の対処パターン
