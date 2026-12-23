@@ -27,7 +27,7 @@ import {
 // - after a Playwright suite, `playwright-flaky-summary.ts` fails the job when the run
 //   retried anything, whatever set the retry up;
 // - the package scripts and runner files behind those commands start the suite once,
-//   and no other tracked file starts one.
+//   and the other tracked files that name an E2E package are pinned.
 //
 // Out of reach: a command built at run time from parts that name none of these.
 
@@ -43,6 +43,30 @@ const COMMANDS: Record<string, "playwright" | "mocha" | "no suite"> = {
   "pnpm --filter @karasu-tools/e2e exec playwright install --with-deps chromium": "no suite",
   "pnpm --filter @karasu-tools/e2e exec playwright install-deps chromium": "no suite",
 };
+/** The other files that name an E2E package or its directory. None starts a suite. */
+const NAMING = [
+  ".changeset/config.json",
+  ".claude/skills/pr-verify/scripts/playwright.preview.config.mts",
+  ".coderabbit.yaml",
+  ".oxlintrc.json",
+  "knip.json",
+  "lefthook.yml",
+  "scripts/acceptance/coverage.ts",
+  "scripts/census/vocabulary.ts",
+  "scripts/ci/playwright-flaky-summary.ts",
+  "scripts/demo-video/lib/vscode.mts",
+  "scripts/lint/e2e-command-coverage.ts",
+  "scripts/lint/no-direct-page-goto.ts",
+  "scripts/lint/vitest-projects-sync.ts",
+  "scripts/report/screenshot.ts",
+];
+/** The lines there that read like a start and are not one. */
+const HARMLESS = [
+  '.changeset/config.json: "@karasu-tools/e2e",',
+  '.changeset/config.json: "@karasu-tools/vscode-e2e"',
+  'scripts/ci/e2e-roots.ts: const RUNNERS = ["mocha", "@vscode/test-cli", "vscode-extension-tester"];',
+  "scripts/report/screenshot.ts: `  pnpm --filter @karasu-tools/e2e install-browsers\\n` +",
+];
 const STEP_KEYS = ["name", "id", "if", "timeout-minutes", "env", "run"];
 
 type Map = { [key: string]: Yaml };
@@ -62,11 +86,14 @@ function startsE2e(text: string, known: readonly E2ePackage[]): boolean {
     new RegExp(
       `(?:\\bcd|\\s-C|--dir|--prefix|\\b(?:node|tsx|bash|sh))[\\s=]+\\S*(?:${dirs})(?![\\w-])`,
     ).test(text) ||
-    /\bplaywright["',\s]+test\b|(?:^|[\s;&|(])(?:vscode-test|mocha|extest)(?=$|[\s;&|)])/.test(
+    /\bplaywright["',\s]+test\b/.test(text) ||
+    /(?:^|[;&|("']\s*|\b(?:npx|exec|dlx|run|-a)\s+)(?:vscode-test|mocha|extest)(?=$|[\s;&|)"'])/.test(
       text,
     ) ||
-    // `-r test`, or a filter that is a pattern: it reaches the E2E packages too.
-    (/\btest\b/.test(text) && /\s(?:-r|--recursive)\b|\s(?:-F|--filter)[\s=]*\S*[*!^{[]/.test(text))
+    // `pnpm -r test`, or a filter that is a pattern or takes dependents: it reaches
+    // the E2E packages too.
+    (/\bpnpm\b.*\btest\b/.test(text) &&
+      /\s(?:-r|--recursive)\b|\s(?:-F|--filter)[\s=]*(?:\S*[*!^{[]|["']?\.{3})/.test(text))
   );
 }
 
@@ -92,8 +119,10 @@ function problems(job: Map, workflow: Map, known: readonly E2ePackage[]): string
   );
   const found: string[] = [];
   const suites: { index: number; kind: string }[] = [];
-  for (const line of [...linesIn(workflow.env), ...linesIn(job.env)]) {
-    if (startsE2e(line, known)) found.push(`\`env:\` holds a command that starts E2E: ${line}`);
+  // A step can run a value of `env:` or of the matrix, and a reusable workflow its input.
+  const outside = Object.entries(job).filter(([key]) => key !== "steps");
+  for (const line of [...linesIn(workflow.env), ...linesIn(Object.fromEntries(outside))]) {
+    if (startsE2e(line, known)) found.push(`holds a command that starts E2E in a value: ${line}`);
   }
   steps.forEach((step, index) => {
     const run = typeof step.run === "string" ? step.run : "";
@@ -119,8 +148,9 @@ function problems(job: Map, workflow: Map, known: readonly E2ePackage[]): string
     }
     if (kind === "no suite") return;
     const extra = Object.keys(step).filter((key) => !STEP_KEYS.includes(key));
-    if (extra.length > 0 || defaultDir.some((d) => d !== "")) {
-      found.push(`step ${index} sets ${extra.join(", ") || "a default directory"}`);
+    // A default directory or shell changes what the same text runs.
+    if (extra.length > 0 || "defaults" in job || "defaults" in workflow) {
+      found.push(`step ${index} runs with ${extra.join(", ") || "`defaults:`"} set`);
     }
     suites.push({ index, kind });
   });
@@ -183,7 +213,8 @@ describe("CI runs each E2E suite once and checks it (TPL-1171 #5, TPL-976 #4)", 
     expect(Object.keys(vscode).filter((name) => /^(?:pre|post)/.test(name))).toEqual(["pretest"]);
     expect(vscode.pretest).not.toMatch(/vscode-test|run-webview|\btest\b/);
     // Mocha has no check of the run behind it, so the calls are pinned where they stand:
-    // a loop, a `catch` or a condition around one would indent it.
+    // a loop, a `try` or a condition around one would indent it, and a `.catch()` would
+    // change its closing line.
     const runner = (file: string) =>
       readFileSync(resolve(ROOT, "packages/vscode-e2e", file), "utf-8")
         .split("\n")
@@ -195,6 +226,8 @@ describe("CI runs each E2E suite once and checks it (TPL-1171 #5, TPL-976 #4)", 
         ...using("run-webview-tests.mjs", "runExtester"),
         ...using("run-webview-tests.mjs", "exitCode"),
         ...using("extester-bootstrap.mjs", "runTests"),
+        ...runner("run-webview-tests.mjs").filter((line) => line.startsWith("})")),
+        ...runner("extester-bootstrap.mjs").filter((line) => line.startsWith("  })")),
       ],
       "run the suite once here: a retry hides a flake (TPL-1171)",
     ).toEqual([
@@ -202,28 +235,45 @@ describe("CI runs each E2E suite once and checks it (TPL-1171 #5, TPL-976 #4)", 
       "const exitCode = await runExtester({",
       "process.exit(exitCode);",
       "  return await extester.runTests(testGlob, {",
+      "});",
+      "  });",
+      "  });",
     ]);
   });
 
-  it("starts them from no other tracked file", () => {
-    // A script a workflow calls could run a suite twice. These name a package without
-    // running its tests: the changesets config, and a message on installing browsers.
-    const found = trackedFiles()
+  it("is named by no other tracked file but the reviewed ones", () => {
+    // A script that a workflow calls could run a suite twice, in more ways than a scan can
+    // recognise (`spawnSync("pnpm", ["test"], { cwd })`). So the files that name an E2E
+    // package or its directory at all are pinned, and none of them may start one.
+    const names = packages.map(({ name }) => name.replace(/^@[^/]+\//, ""));
+    const mention = new RegExp(
+      `(?:${packages.map(({ dir }) => escaped(dir)).join("|")}|@karasu-tools/(?:${names.join("|")})|\\bvscode-e2e|filter\\W+e2e|["']e2e["'])(?![\\w-])`,
+    );
+    const lines = trackedFiles()
       .filter(
         (file) =>
-          !/\.md$|\.test\.[cm]?[jt]sx?$|^\.github\/|^pnpm-lock\.yaml$/.test(file) &&
+          !/\.md$|\.test\.[cm]?[jt]sx?$|^\.github\/.*\.ya?ml$|^pnpm-lock\.yaml$/.test(file) &&
           !packages.some(({ dir }) => file.startsWith(`${dir}/`)) &&
-          /\.(?:[cm]?[jt]s|json|ya?ml|sh)$|(?:^|\/)[^./]+$/.test(file) &&
+          /\.(?:[cm]?[jt]sx?|jsonc?|ya?ml|sh|py)$|(?:^|\/)[^./]+$/.test(file) &&
           // Not a link to a directory.
           lstatSync(resolve(ROOT, file)).isFile(),
       )
-      .filter((file) =>
+      .flatMap((file) =>
         readFileSync(resolve(ROOT, file), "utf-8")
           .split("\n")
           .filter((line) => !/^\s*(?:\*|\/\/|\/\*|#(?!!))/.test(line))
-          .some((line) => startsE2e(line, packages)),
+          .map((line) => ({ file, line })),
       );
-    expect(found).toEqual([".changeset/config.json", "scripts/report/screenshot.ts"]);
+    expect(
+      [...new Set(lines.filter(({ line }) => mention.test(line)).map(({ file }) => file))].sort(),
+      "a file newly names an E2E package: if it starts no suite, list it in NAMING",
+    ).toEqual(NAMING);
+    expect(
+      lines
+        .filter(({ line }) => startsE2e(line, packages))
+        .map(({ file, line }) => `${file}: ${line.trim()}`),
+      "only a workflow may start an E2E suite, in one of COMMANDS",
+    ).toEqual(HARMLESS);
   });
 
   it.each([
@@ -231,6 +281,8 @@ describe("CI runs each E2E suite once and checks it (TPL-1171 #5, TPL-976 #4)", 
     ["pnpm --filter=vscode-e2e test", true],
     ["node packages/vscode-e2e/run-webview-tests.mjs", true],
     ['spawnSync("npx", ["playwright", "test"]);', true],
+    ['grep -r "foo" packages/app/test', false],
+    ['"Runs before the mocha suite"', false],
     ['const E2E_TESTS_DIR = "packages/e2e/tests";', false],
     ['glob: "{packages/app/src/**,packages/e2e/tests/**}"', false],
   ])("reads `%s` as a start: %s", (line, starts) => {
@@ -263,6 +315,7 @@ describe("CI runs each E2E suite once and checks it (TPL-1171 #5, TPL-976 #4)", 
       ["a `cd`", [{ run: "cd packages/e2e && pnpm test" }]],
       ["a `--dir`", [{ run: "pnpm --dir=./packages/e2e test" }]],
       ["a recursive run", [{ run: "pnpm -r test" }]],
+      ["a filter on dependents", [{ run: "pnpm --filter ...@karasu-tools/core test" }]],
       ["a filter pattern", [{ run: "pnpm --filter './packages/*' test" }]],
       ["a filter without the scope", [{ run: "pnpm --filter e2e test || pnpm --filter e2e test" }]],
       ["a run from an action's input", [{ uses: "x", with: { run: `${TEST} || ${TEST}` } }]],
@@ -272,13 +325,19 @@ describe("CI runs each E2E suite once and checks it (TPL-1171 #5, TPL-976 #4)", 
       expect(problems({ steps }, {}, known)).toHaveLength(1);
     });
 
-    it("flags a job that may fail, and a default directory", () => {
+    it("flags a job that may fail, a command in a job's value, and a default directory or shell", () => {
       const job = { steps: [RUN, CHECK] };
+      const matrix = { matrix: { command: [TEST] } };
+      const step = { run: "${{ matrix.command }} || ${{ matrix.command }}" };
+      expect(problems({ strategy: matrix, steps: [step] }, {}, known)).toHaveLength(1);
       expect(problems({ ...job, env: { SUITE: TEST } }, {}, known)).toHaveLength(1);
       expect(problems({ ...job, "continue-on-error": "true" }, {}, known)).toHaveLength(1);
       const defaults = { run: { "working-directory": "packages/e2e" } };
       expect(problems({ steps: [{ run: "pnpm test" }], defaults }, {}, known)).toHaveLength(1);
       expect(problems({ steps: [{ run: "pnpm test" }] }, { defaults }, known)).toHaveLength(1);
+      const shell = { run: { shell: "bash {0} || true" } };
+      expect(problems({ ...job, defaults: shell }, {}, known)).toHaveLength(1);
+      expect(problems(job, { defaults: shell }, known)).toHaveLength(1);
     });
 
     it.each<[string, Map[]]>([

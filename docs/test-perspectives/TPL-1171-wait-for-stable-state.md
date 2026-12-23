@@ -90,7 +90,7 @@ E2E で UI 状態の assertion / 連鎖操作を書くとき、以下を確認�
   `playwright-flaky-summary.ts` が実行結果から捕まえ、Mocha（vscode-e2e）には届かない（項目 5 のガード）
 - `scripts/ci/e2e-commands-policy.test.ts` — CI が E2E を 1 回だけ走らせることを固定する。workflow と composite action の step のうち、
   E2E の package・そのディレクトリ・runner の名前を書いたものと、全 package のテストを走らせるものは、この test に並べた
-  コマンドと完全に一致しなければ落とす（`cmd || cmd`、ループ、`working-directory` からの実行、scope を省いた `--filter e2e` も落ちる）。action の入力と `env:` に起動のコマンドを書くことも許さない。suite は 1 job に 1 つまでで、
+  コマンドと完全に一致しなければ落とす（`cmd || cmd`、ループ、`working-directory` からの実行、scope を省いた `--filter e2e` も落ちる）。action の入力、`env:`、matrix の値に起動のコマンドを書くことも許さない。suite は 1 job に 1 つまでで、
   job と step に `continue-on-error` を許さない。Playwright の後には `playwright-flaky-summary.ts` が
-  `if: ${{ !cancelled() }}` で走ること、package の script が決めたとおりで、runner のファイルの起動がループや条件の中に無いこと、ほかの追跡ファイルが
-  E2E を起動しないことも見る。どの名前も書かず、実行時に組み立てたコマンドには届かない（項目 5 のガード）
+  `if: ${{ !cancelled() }}` で走ること、package の script が決めたとおりで、runner のファイルの起動がループや条件の中に無いこと、ほかの追跡ファイル（散文と test を除く）が
+  E2E の package 名やディレクトリを書くときは一覧に足させ、その中に起動のコマンドが無いことも見る。どの名前も書かず、実行時に組み立てたコマンドには届かない（項目 5 のガード）
