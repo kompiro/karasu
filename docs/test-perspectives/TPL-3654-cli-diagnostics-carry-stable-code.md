@@ -62,7 +62,7 @@ scope:
 診断を人に見せる箇所（CLI・LSP・app）、診断のコード、またはそれを読む手順書を変えるときに確認する:
 
 - [ ] CLI でカタログの診断を流す箇所が、ID を付ける共通の関数（`diagnosticParts` / `warningParts`）を通っているか。 [guard: `packages/cli/src/diagnostic-output.test.ts`]
-- [ ] VS Code の `Diagnostic` の `code` と app のパネルの ID が、同じ診断について CLI の行と同じで、リンクがアンカーの無いカタログのページを指しているか。
+- [ ] VS Code の `Diagnostic` の `code` と app のパネルの ID が、同じ診断について CLI の行と同じで、リンクがアンカーの無いカタログのページを指しているか。診断を見せる面を新しく足したときの ID の付け忘れは、このガードでは見つからない。 [guard: `packages/lsp/src/diagnostics.test.ts`, `packages/app/src/components/PreviewPane.test.tsx`, `packages/app/src/components/WarningPanel.test.tsx`, `scripts/lint/reference-docs-links.ts`]
 - [ ] コードごとの ID が登録簿にあり、`Diagnostic` と `Warning` の同じ名前が同じ ID を持ち、番号に空きが無いか。 [guard: `packages/core/src/types/diagnostic-ids.test.ts`, `packages/core/src/types/diagnostics-catalog.test.ts`]
 - [ ] 公開済みの最新版の登録簿にある ID が、HEAD でも同じコードを（現役か廃止として）指しているか。 [guard: `scripts/lint/diagnostic-ids-history.ts`]
 - [ ] `karasu check --format json` が、locale を `ja` にしても同じ `id`・`code`・`params` を返すか。モデルの error では読める JSON と 1 を返し、カタログの外の失敗（ファイルが無いなど）でだけ stdout を空にして 0 以外で終わるか。
