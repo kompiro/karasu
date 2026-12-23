@@ -29,7 +29,7 @@ type Files = Record<string, string>;
 interface Outcome {
   /** `path kind`, one entry per node, so two nodes at one path count twice. */
   nodes: string[];
-  /** Edges, and nodes without children, as `path @file:line`: told apart by declaration. */
+  /** Edges, and nodes without children, as `path @file:line` (`path system @file:line`): told apart by declaration. */
   leaves: Set<string>;
   /** Declarations that are at one path more than once. */
   doubled: string[];
@@ -110,7 +110,9 @@ async function resolve(files: Files): Promise<Outcome> {
     const at = `${path.join(".")} @${node.loc.file}:${node.loc.start.line}`;
     nodes.push(`${path.join(".")} ${node.kind}`);
     declarations.push(at);
-    if (node.children.length === 0) leaves.add(at);
+    if (node.children.length === 0) {
+      leaves.add(node.kind === "system" ? at.replace(" @", " system @") : at);
+    }
     for (const { from, to, loc } of node.edges) {
       const edge = `${path.join(".")} @${loc.file}:${loc.start.line} ${from}->${to}`;
       nodes.push(`${path.join(".")} ${from}->${to}`);
@@ -142,7 +144,7 @@ function lost(arrived: Iterable<string>, merged: Outcome): string[] {
   return [...arrived].filter(
     (leaf) =>
       !merged.leaves.has(leaf) &&
-      !(!leaf.includes("->") && merged.nodes.includes(`${leaf.split(" ")[0]} system`)) &&
+      !(leaf.includes(" system @") && merged.nodes.includes(`${leaf.split(" ")[0]} system`)) &&
       !(
         /@\/p\/(empty|index)[^>]*$/.test(leaf) &&
         merged.nodes.includes(`${leaf.split(" ")[0]} service`)
