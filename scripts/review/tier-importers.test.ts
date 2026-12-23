@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { type ParserPlugin, parse } from "@babel/parser";
 import { describe, expect, it } from "vitest";
@@ -11,8 +11,10 @@ import { ROOT, trackedFiles } from "../ci/workflow-yaml";
 // here: a new importer, or a new name, fails until it is reviewed and listed.
 //
 // The imports are read from the syntax tree, in any spelling: static, side-effect,
-// re-export, `import()` and `require()`. A type-only import runs nothing. Out of
-// reach: a specifier computed at run time, and a copy of the code itself.
+// re-export, `import()`, `require()` and `import x = require()`. A type-only import
+// runs nothing. Code outside those files (a workflow's inline script, a shell script)
+// is covered by the second pin: every line that names `tier.ts` at all. Out of reach: a
+// name put together at run time, and a copy of the code itself.
 
 const TIER = "scripts/review/tier.ts";
 
@@ -25,6 +27,36 @@ const ALLOWED: Record<string, string[]> = {
   // Git answers about commits.
   "scripts/coderabbit/await-review.ts": ["gitFacts"],
 };
+
+/** Every line of code, in any tracked file but prose and tests, that names `tier.ts`. */
+const NAMED: Record<string, string[]> = {
+  // The reviewed judging step (`review-tier-policy.test.ts` pins the whole script).
+  ".github/workflows/review-tier.yml": [
+    'if git cat-file -e "origin/$BASE:$dir/tier.ts" 2>/dev/null; then',
+    'node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$dir/tier.ts" check --pr "$PR"',
+  ],
+  "scripts/coderabbit/await-review.ts": ['import { gitFacts } from "../review/tier.ts";'],
+  "scripts/lint/design-doc-refs.ts": [
+    `"scripts/review/tier.test.ts": "the tier classifier's tests take Design Doc paths as input",`,
+  ],
+  "scripts/review/decision-agreement.ts": ['import { TRUSTED_AUTHORS } from "./tier.ts";'],
+  "scripts/review/low-pr-merger-notice.ts": [
+    '"`tier.ts check` does not pass on this head: the change is not Low, the local review record " +',
+  ],
+  "scripts/review/low-pr-merger.ts": ['import { checkPr } from "./tier.ts";'],
+  "scripts/review/test-changes.ts": ['import type { ChangedFile, Hunk } from "./tier.ts";'],
+};
+
+/** The lines of `source` that name the classifier outside a comment line. */
+const naming = (source: string): string[] =>
+  source
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(
+      (line) =>
+        !/^(?:\/\/|\/?\*|#(?!!))/.test(line) &&
+        /\btier\.(?:test\.)?[cm]?[jt]s\b|(?:review|\.)\/tier\b/.test(line),
+    );
 
 type Node = { type: string; [key: string]: unknown };
 const isNode = (value: unknown): value is Node =>
@@ -76,6 +108,9 @@ function taken(file: string, source: string): string[] {
       }
     } else if (node.type === "ExportAllDeclaration") {
       if (isTier(literal(node.source)) && node.exportKind !== "type") names.add("*");
+    } else if (node.type === "TSImportEqualsDeclaration") {
+      const reference = node.moduleReference as Node;
+      if (node.importKind !== "type" && isTier(literal(reference.expression))) names.add("*");
     } else if (node.type === "ImportExpression") {
       if (isTier(literal(node.source))) names.add("*");
     } else if (node.type === "CallExpression") {
@@ -101,6 +136,30 @@ describe("only reviewed scripts import the classifier (TPL-3286 #7)", () => {
     expect(Object.fromEntries(found)).toEqual(ALLOWED);
   });
 
+  it("names tier.ts nowhere but in the listed lines", () => {
+    const files = trackedFiles().filter(
+      (file) =>
+        file !== TIER &&
+        !/\.md$|\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file) &&
+        // Not a link to a directory.
+        lstatSync(resolve(ROOT, file)).isFile(),
+    );
+    const found = files
+      .map((file) => [file, naming(readFileSync(resolve(ROOT, file), "utf-8"))] as const)
+      .filter(([, lines]) => lines.length > 0);
+    expect(Object.fromEntries(found)).toEqual(NAMED);
+  });
+
+  it.each([
+    ["run: node -e \"import('./scripts/review/tier.ts')\"", 1],
+    ["const t = await import(`${dir}/tier.mts`);", 1],
+    ["cd scripts/review && node ./tier check", 1],
+    ["# tier.ts is the classifier", 0],
+    ["the review tier", 0],
+  ])("reads `%s` as %i naming line(s)", (line, count) => {
+    expect(naming(line)).toHaveLength(count);
+  });
+
   it.each([
     ['import { classifyChange as c } from "./tier.ts";', ["classifyChange"]],
     ['import { checkPr } from /* a */ "./tier";', ["checkPr"]],
@@ -111,6 +170,7 @@ describe("only reviewed scripts import the classifier (TPL-3286 #7)", () => {
     ['const { classifyChange } = await import("./tier.ts");', ["*"]],
     ["const t = await import(`./tier.ts`);", ["*"]],
     ['const t = require("./tier.ts");', ["*"]],
+    ['import t = require("./tier.ts");', ["*"]],
     ['import type { Tier } from "./tier.ts";', []],
     ['import { type Tier } from "./tier.ts";', []],
     ['import { x } from "../tools/tier.ts";', []],

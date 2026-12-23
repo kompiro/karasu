@@ -38,6 +38,7 @@ type IssueCall = { readonly method: string; readonly body?: string; readonly sta
 async function runNotify(options: {
   jobResult: string;
   testOutcome: string;
+  retryCheck?: string;
   openIssues?: readonly { number: number }[];
 }): Promise<{ calls: IssueCall[]; notices: string[] }> {
   const calls: IssueCall[] = [];
@@ -46,6 +47,7 @@ async function runNotify(options: {
 
   vi.stubEnv("OUTCOME", options.jobResult);
   vi.stubEnv("TEST_OUTCOME", options.testOutcome);
+  vi.stubEnv("RETRY_CHECK", options.retryCheck ?? "success");
 
   const github = {
     rest: {
@@ -101,7 +103,7 @@ describe("nightly tracking issue follows the suite's verdict (ADR-3257)", () => 
   });
 
   it("closes the tracker when the suite passed but a later step failed", async () => {
-    // The flake summary and the artifact uploads run `if: always()`. Their
+    // The artifact uploads run `if: always()`. Their
     // failure makes the job red, but the suite is green and the tracker is
     // about the suite.
     const { calls } = await runNotify({
@@ -111,6 +113,25 @@ describe("nightly tracking issue follows the suite's verdict (ADR-3257)", () => 
     });
     expect(calls.map((call) => call.method)).toEqual(["createComment", "update"]);
     expect(calls[1].state).toBe("closed");
+  });
+
+  it("reports a suite that passed but failed the retry check", async () => {
+    // A retry-pass is not a recovery (TPL-976).
+    const { calls } = await runNotify({
+      jobResult: "failure",
+      testOutcome: "success",
+      retryCheck: "failure",
+      openIssues: [{ number: 7 }],
+    });
+    expect(calls.map((call) => call.method)).toEqual(["createComment"]);
+    expect(calls[0].body).toContain("the retry check failed");
+  });
+
+  it("hands the retry check's outcome to the notify step", () => {
+    const workflow = readFileSync(WORKFLOW, "utf8");
+    expect(workflow).toContain("retry-check: ${{ steps.retry-check.outcome }}");
+    expect(workflow).toContain("RETRY_CHECK: ${{ needs.e2e.outputs.retry-check }}");
+    expect(workflow).toMatch(/id: retry-check\n(?:.*\n){2}\s+run: .*playwright-flaky-summary/);
   });
 
   it("leaves the tracker alone when the job was cancelled before a verdict", async () => {

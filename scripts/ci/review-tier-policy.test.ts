@@ -22,10 +22,10 @@ import { JUDGING_WORKFLOWS } from "../review/tier.ts";
 //   upstream job it waits for, no stub that reports its check name without
 //   judging (#5).
 //
-// Another workflow that judges is not looked for: the classifier refuses to give a
-// tier in one that is not on `JUDGING_WORKFLOWS`, so it fails when it runs
-// (`tier-self-check.test.ts`). Every workflow on that list is held by a test, which
-// the first case below checks.
+// Another workflow that judges has to name the classifier, which `tier-importers.test.ts`
+// lets no unlisted file do. The classifier also refuses to give a tier in a workflow that
+// is not on `JUDGING_WORKFLOWS` (`tier-self-check.test.ts`). Every workflow on that list
+// is held by a test, which the first case below checks, and has no job but the known ones.
 //
 // `review-tier.yml` is the one workflow that reports the check, so its fields and
 // the script and `env:` of its judging step are pinned here: an edit to the script (a skip
@@ -86,6 +86,24 @@ describe("the Review tier check runs on every change (TPL-3286 #1, #5)", () => {
     for (const [file, test] of Object.entries(HELD_BY)) {
       expect(readFileSync(resolve(ROOT, test), "utf-8")).toContain(file);
     }
+    // This file names every key above, so the line before says nothing about it.
+    const own = "scripts/ci/review-tier-policy.test.ts";
+    expect(Object.keys(HELD_BY).filter((file) => HELD_BY[file] === own)).toEqual([WORKFLOW]);
+  });
+
+  it("has no second job that judges in a workflow that may", () => {
+    // `GITHUB_WORKFLOW_REF` names the workflow, not the job: a new job with an `if:` or a
+    // path condition would be let through by the classifier.
+    expect(Object.keys(asMap(workflow.jobs))).toEqual(["review-tier"]);
+    const merger = asMap(readWorkflow("low-pr-merger.yml").jobs);
+    expect(Object.keys(merger)).toEqual(["judge", "merge", "notify", "report"]);
+    expect(Object.keys(asMap(merger.judge))).not.toContain("if");
+    const judging = Object.entries(merger).filter(([, body]) =>
+      asList(asMap(body).steps).some((step) =>
+        /low-pr-merger\.ts judge\b/.test(String(asMap(step).run ?? "")),
+      ),
+    );
+    expect(judging.map(([id]) => id)).toEqual(["judge"]);
   });
 
   it("starts on a PR, on every event that can change the tier or the record, unfiltered", () => {

@@ -1,0 +1,43 @@
+import { readFileSync } from "node:fs";
+import { basename, dirname, resolve } from "node:path";
+import { ROOT, trackedFiles } from "./workflow-yaml";
+
+// Where the E2E suites live, found rather than listed. Read by the two guards that
+// keep them free of retries: `e2e-retries-policy.test.ts` (settings) and
+// `e2e-commands-policy.test.ts` (how CI runs them).
+
+/** Dependencies that bring a test runner with a `retries` option. */
+const RUNNERS = ["@playwright/test", "mocha", "@vscode/test-cli", "vscode-extension-tester"];
+const RUNNER_CONFIG =
+  /^(?:playwright(?:\.[\w-]+)?\.config|\.vscode-test|\.mocharc)\.[cm]?[jt]s$|^\.mocharc\.(?:jsonc?|ya?ml)$/;
+
+export interface E2ePackage {
+  readonly dir: string;
+  readonly name: string;
+  readonly playwright: boolean;
+  readonly scripts: Readonly<Record<string, string>>;
+}
+
+/** The workspace packages that depend on one of the runners. */
+export function e2ePackages(): E2ePackage[] {
+  return trackedFiles()
+    .filter((file) => /^packages\/[^/]+\/package\.json$/.test(file))
+    .flatMap((file) => {
+      const pkg = JSON.parse(readFileSync(resolve(ROOT, file), "utf-8")) as {
+        name: string;
+        scripts?: Record<string, string>;
+      } & Record<string, Record<string, string> | undefined>;
+      const deps = { ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies };
+      if (!RUNNERS.some((runner) => runner in deps)) return [];
+      const playwright = "@playwright/test" in deps;
+      return [{ dir: dirname(file), name: pkg.name, playwright, scripts: pkg.scripts ?? {} }];
+    });
+}
+
+/** Those packages' directories, and the directory of any runner config file. */
+export function e2eRoots(): string[] {
+  const configs = trackedFiles()
+    .filter((file) => RUNNER_CONFIG.test(basename(file)))
+    .map(dirname);
+  return [...new Set([...e2ePackages().map(({ dir }) => dir), ...configs])].sort();
+}

@@ -186,7 +186,7 @@ describe("runMain", () => {
       stdout: (l) => lines.push(l),
     });
     expect(code).toBe(1);
-    expect(lines.join("\n")).toContain("report not found");
+    expect(lines.join("\n")).toContain("no report at");
   });
 
   it("writes the summary to GITHUB_STEP_SUMMARY when set", () => {

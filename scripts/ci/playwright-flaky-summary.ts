@@ -16,7 +16,8 @@
 //
 // It exits 1 when the run retried a test, when a project was set up to retry, or
 // when the report cannot be read (#4014): a retry-pass must not stay green, however
-// the retry was configured.
+// the runner was told to retry. A second run overwrites the report, so
+// `e2e-commands-policy.test.ts` keeps CI to one run per job.
 //
 // The same report also carries per-test durations, so the step summary gets a
 // second table: run wall time, p95 per test, the slowest spec files, and any
@@ -357,7 +358,9 @@ interface MainArgs {
 
 export function runMain(args: MainArgs): number {
   if (!existsSync(args.reportPath)) {
-    args.stdout(`::error::playwright-flaky-summary: report not found at ${args.reportPath}`);
+    args.stdout(
+      `::error::playwright-flaky-summary: no report at ${args.reportPath}; the suite probably did not finish`,
+    );
     return 1;
   }
   let report: PlaywrightReport;

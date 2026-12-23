@@ -50,6 +50,7 @@ jobs:
     timeout-minutes: 45
     outputs:
       result: ${{ steps.run-tests.outcome }}
+      retry-check: ${{ steps.retry-check.outcome }}
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -97,7 +98,9 @@ jobs:
       # Fails when the run retried a test or could have, and shows the count per
       # nightly run (TPL-976 / #1271, #4014): a retry-pass must not stay green.
       - name: Surface flaky retry-passes
-        if: always()
+        id: retry-check
+        # Not on a cancelled run, which leaves no report to read.
+        if: ${{ !cancelled() }}
         run: pnpm exec tsx scripts/ci/playwright-flaky-summary.ts
 
       - name: Upload Playwright report
@@ -147,11 +150,18 @@ jobs:
           # must not be reported as a failing suite (ADR-3257).
           OUTCOME: ${{ needs.e2e.result }}
           TEST_OUTCOME: ${{ needs.e2e.outputs.result }}
+          # A suite that passed on a retry, or whose report cannot be read, has
+          # not shown main to be green (TPL-976).
+          RETRY_CHECK: ${{ needs.e2e.outputs.retry-check }}
         with:
           script: |
             const label = "ci: nightly-e2e";
             const outcome = process.env.OUTCOME;
-            const testOutcome = process.env.TEST_OUTCOME;
+            const retryCheckFailed = process.env.RETRY_CHECK === "failure";
+            const testOutcome =
+              process.env.TEST_OUTCOME === "success" && retryCheckFailed
+                ? "failure"
+                : process.env.TEST_OUTCOME;
 
             // The suite reaches a verdict, or it does not. A job cancelled by
             // its own budget during setup reaches none, and reporting that as a
@@ -182,7 +192,7 @@ jobs:
             });
 
             // Green suite closes the tracker even if a later `if: always()` step
-            // (flake summary, artifact upload) failed: the tracker is about the
+            // (an artifact upload) failed: the tracker is about the
             // suite, and its own run stays red in Actions either way.
             if (verdict === "success") {
               for (const issue of openIssues) {
@@ -207,7 +217,9 @@ jobs:
             // failed before the suite ran says so, rather than claiming a test
             // failed.
             const headline =
-              verdict === "failure"
+              verdict === "failure" && process.env.TEST_OUTCOME === "success"
+                ? `Nightly E2E passed on \`${shortSha}\`, but the retry check failed: a test was retried, or the report could not be read.`
+                : verdict === "failure"
                 ? `Nightly E2E failed on \`${shortSha}\`.`
                 : `Nightly E2E could not run on \`${shortSha}\` — the job failed before the suite reported (job: ${outcome}).`;
             const body = [

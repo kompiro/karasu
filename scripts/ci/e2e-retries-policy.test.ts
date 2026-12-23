@@ -1,16 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { basename, dirname, relative, resolve } from "node:path";
+import { relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  ROOT,
-  type Yaml,
-  asList,
-  asMap,
-  readWorkflow,
-  trackedFiles,
-  workflowFiles,
-} from "./workflow-yaml";
+import { e2eRoots } from "./e2e-roots";
+import { ROOT, trackedFiles } from "./workflow-yaml";
 
 // E2E runs with no retries (#1008, TPL-1171, TPL-976). A retry turns a test that
 // failed once into a pass, and the flake it hid comes back on another PR. With
@@ -47,46 +40,56 @@ import {
 //   API);
 // - in each root, no test reads which attempt it is on (`testInfo.retry`, Mocha's
 //   `currentRetry()`), since one that does can pass only on a retry. The two words
-//   are reserved there too;
-// - every workflow job that runs Playwright then runs `playwright-flaky-summary.ts`,
-//   which fails when the run retried anything, whatever set the retry up. That
-//   covers, for Playwright, the settings this scan cannot read.
+//   are reserved there too.
 //
-// Out of reach, except where that last check sees it: a retry written in shell (`cmd || cmd`, a loop around the
-// test command), a second step that runs the suite again on `if: failure()`,
-// a retry count set under a key not spelled `retries` (a computed key), and
-// one set in a module outside these roots that a config imports.
+// How CI starts the suites is held by `e2e-commands-policy.test.ts`: once per job, and
+// for Playwright with a check of what the run did (`playwright-flaky-summary.ts`),
+// which also sees a retry count set in a way this scan cannot read.
+//
+// Out of reach for Mocha, which has no such check: a retry count set under a key not
+// spelled `retries` (a computed key), or in a module outside these roots.
 
-/** Dependencies that bring a test runner with a `retries` option. */
-const RUNNERS = ["@playwright/test", "mocha", "@vscode/test-cli", "vscode-extension-tester"];
-const RUNNER_CONFIG =
-  /^(?:playwright(?:\.[\w-]+)?\.config|\.vscode-test|\.mocharc)\.[cm]?[jt]s$|^\.mocharc\.(?:jsonc?|ya?ml)$/;
 const SOURCE = /\.(?:[cm]?[jt]sx?|jsonc?|ya?ml)$/;
 const SELF = relative(ROOT, import.meta.filename);
-
-function e2eRoots(): string[] {
-  const files = trackedFiles();
-  const packages = files
-    .filter((file) => /^packages\/[^/]+\/package\.json$/.test(file))
-    .filter((file) => {
-      const pkg = JSON.parse(readFileSync(resolve(ROOT, file), "utf-8")) as Record<
-        string,
-        Record<string, string> | undefined
-      >;
-      const deps = { ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies };
-      return RUNNERS.some((runner) => runner in deps);
-    })
-    .map((file) => dirname(file));
-  const configs = files.filter((file) => RUNNER_CONFIG.test(basename(file))).map(dirname);
-  return [...new Set([...packages, ...configs])].sort();
-}
 
 /** Whether `file` lies in `root`; the repo root (`.`) holds every file. */
 const inRoot = (file: string, root: string) => root === "." || file.startsWith(`${root}/`);
 
+/** The index just past the template literal that opens at `start`. */
+function templateEnd(source: string, start: number): number {
+  let i = start + 1;
+  while (i < source.length && source[i] !== "`") {
+    if (source[i] === "\\") i += 2;
+    else if (source.startsWith("${", i)) i = interpolationEnd(source, i + 2) + 1;
+    else i += 1;
+  }
+  return Math.min(i + 1, source.length);
+}
+
+/** The index of the `}` that closes the `${` whose code starts at `start`. */
+function interpolationEnd(source: string, start: number): number {
+  let depth = 0;
+  let i = start;
+  while (i < source.length) {
+    const ch = source[i]!;
+    if (ch === "`") i = templateEnd(source, i);
+    else if (ch === '"' || ch === "'") {
+      i += 1;
+      while (i < source.length && source[i] !== ch) i += source[i] === "\\" ? 2 : 1;
+      i += 1;
+    } else {
+      if (ch === "}" && depth === 0) return i;
+      if (ch === "{") depth += 1;
+      else if (ch === "}") depth -= 1;
+      i += 1;
+    }
+  }
+  return source.length;
+}
+
 /**
  * Blanks comments and regex literals, and the contents of strings when
- * `strings` is set, keeping every line number. A `/` starts a regex where an
+ * `strings` is set, keeping every line number and the code in a template's `${}`. A `/` starts a regex where an
  * operand is expected (after `(,=:[!&|?{};` or `return`), so `/\/*\/` does not
  * open a comment.
  */
@@ -103,9 +106,28 @@ function blank(source: string, strings: boolean): string {
   while (i < source.length) {
     const ch = source[i]!;
     let end = i + 1;
-    if (ch === '"' || ch === "'" || ch === "`") {
+    if (ch === "`") {
+      end = templateEnd(source, i);
+      if (!strings) out += source.slice(i, end);
+      else {
+        let j = i;
+        while (j < end) {
+          if (source[j] === "\\") {
+            out += spaces(source.slice(j, Math.min(j + 2, end)));
+            j += 2;
+          } else if (source.startsWith("${", j)) {
+            const close = interpolationEnd(source, j + 2);
+            out += `\${${blank(source.slice(j + 2, close), true)}${source.slice(close, close + 1)}`;
+            j = close + 1;
+          } else {
+            out += source[j] === "`" ? "`" : spaces(source[j]!);
+            j += 1;
+          }
+        }
+      }
+    } else if (ch === '"' || ch === "'") {
       while (end < source.length && source[end] !== ch) {
-        if (ch !== "`" && source[end] === "\n") break;
+        if (source[end] === "\n") break;
         end += source[end] === "\\" ? 2 : 1;
       }
       end = Math.min(end + 1, source.length);
@@ -228,48 +250,6 @@ function attemptReads(file: string, source: string): string[] {
   );
 }
 
-/** The workspace packages that depend on Playwright Test: directory and name. */
-function playwrightPackages(): { dir: string; name: string }[] {
-  return trackedFiles()
-    .filter((file) => /^packages\/[^/]+\/package\.json$/.test(file))
-    .map((file) => ({ file, pkg: JSON.parse(readFileSync(resolve(ROOT, file), "utf-8")) }))
-    .filter(({ pkg }) => "@playwright/test" in { ...pkg.dependencies, ...pkg.devDependencies })
-    .map(({ file, pkg }) => ({ dir: dirname(file), name: pkg.name as string }));
-}
-
-const SUMMARY_COMMAND = "pnpm exec tsx scripts/ci/playwright-flaky-summary.ts";
-
-/** Jobs that run a Playwright package's tests without checking the run for retries after. */
-function uncheckedRuns(workflow: { [key: string]: Yaml }, packages: { name: string }[]): string[] {
-  return Object.entries(asMap(workflow.jobs)).flatMap(([id, body]) => {
-    const steps = asList(asMap(body).steps).map(asMap);
-    const commandOf = (step: { [key: string]: Yaml }) => String(step.run ?? "");
-    const runs = steps.flatMap((step, index) =>
-      // Any command that names the package or calls Playwright, but its installer.
-      commandOf(step)
-        .split("\n")
-        .some(
-          (line) =>
-            (packages.some(({ name }) => line.includes(name)) || /\bplaywright\b/.test(line)) &&
-            !/\bplaywright install(?:-deps)?\b/.test(line) &&
-            !line.includes("playwright-flaky-summary"),
-        )
-        ? [index]
-        : [],
-    );
-    const last = runs.at(-1);
-    if (last === undefined) return [];
-    const checked = steps.some(
-      (step, index) =>
-        index > last &&
-        commandOf(step).trim() === SUMMARY_COMMAND &&
-        step.if === "always()" &&
-        !("continue-on-error" in step),
-    );
-    return checked ? [] : [id];
-  });
-}
-
 describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
   const roots = e2eRoots();
 
@@ -297,23 +277,6 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       .filter((file) => /\.[cm]?[jt]sx?$/.test(file) && roots.some((root) => inRoot(file, root)))
       .flatMap((file) => attemptReads(file, readFileSync(resolve(ROOT, file), "utf-8")));
     expect(found).toEqual([]);
-  });
-
-  it("checks every Playwright run for retries", () => {
-    const packages = playwrightPackages();
-    // The summary reads this package's report; another one needs a summary of its own.
-    expect(packages.map(({ dir }) => dir)).toEqual(["packages/e2e"]);
-    const files = workflowFiles();
-    expect(
-      files.filter((file) =>
-        readFileSync(resolve(ROOT, ".github/workflows", file), "utf-8").includes(SUMMARY_COMMAND),
-      ),
-    ).toEqual(["e2e-nightly.yml", "e2e.yml"]);
-    expect(
-      files.flatMap((file) =>
-        uncheckedRuns(readWorkflow(file), packages).map((job) => `${file}#${job}`),
-      ),
-    ).toEqual([]);
   });
 
   it("the Playwright config keeps an explicit `retries: 0`", () => {
@@ -428,26 +391,13 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["a skipped first attempt", "test.skip(test.info().retry === 0);", 1],
       ["a destructured attempt", "async ({}, { retry }) => {}", 1],
       ["a Mocha attempt", "if (this.test.currentRetry() > 0) {}", 1],
+      ["an interpolation", 'test.skip(`${test.info().retry}` === "0");', 1],
+      ["a nested template", "f(`a ${b(`${{ c: t.retry }.c}`)} d`);", 1],
+      ["a template's text", "test(`free for a retry ${n} \\` retry`, () => {});", 0],
       ["a title and a comment", 'test("free for a retry", () => {}); // retry', 0],
       ["another word", "await openFileWithRetry(path);", 0],
     ])("reads %s as %i attempt read(s)", (_name, source, count) => {
       expect(attemptReads("x.ts", source)).toHaveLength(count);
-    });
-
-    const RUN = { run: "pnpm --filter @karasu-tools/e2e test" };
-    const CHECK = { run: SUMMARY_COMMAND, if: "always()" };
-    it.each<[string, { [key: string]: Yaml }[], string[]]>([
-      ["a run with no check", [RUN], ["a"]],
-      ["a check before the run", [CHECK, RUN], ["a"]],
-      ["a check a failed run skips", [RUN, { run: SUMMARY_COMMAND }], ["a"]],
-      ["a check that may fail", [RUN, { ...CHECK, "continue-on-error": "true" }], ["a"]],
-      ["a direct Playwright run", [{ run: "npx playwright test" }], ["a"]],
-      ["a checked run", [RUN, CHECK], []],
-      ["an install", [{ run: "pnpm --filter @karasu-tools/e2e exec playwright install" }], []],
-    ])("judges %s", (_name, steps, found) => {
-      expect(uncheckedRuns({ jobs: { a: { steps } } }, [{ name: "@karasu-tools/e2e" }])).toEqual(
-        found,
-      );
     });
 
     it("keeps comment markers inside strings", () => {
