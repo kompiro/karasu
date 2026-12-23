@@ -326,8 +326,16 @@ const CALL_FORM = /^[A-Za-z_][A-Za-z0-9_]*\s*\(/;
 /** What a call or a `<…>` form starts with, read in place at the start of a value. */
 const OPENS_A_FORM = /[A-Za-z_][A-Za-z0-9_]*\s*\(|</y;
 
-/** One parameter's value in a URL query, which `&` ends as well. */
-const QUERY_VALUE = new RegExp(`[^&${BARE_VALUE_STOPS}]*`, "y");
+/**
+ * One parameter's value in a URL query, which `&` ends as well.
+ *
+ * It starts as the bare rule's value does. Measuring a value that rule then
+ * turns down, at every name, was quadratic (18 seconds for 320 KB of `?token=は`).
+ */
+const QUERY_VALUE = new RegExp(
+  `[^&${BARE_VALUE_STOPS}${UNSPACED_SCRIPTS}]{8,}[^&${BARE_VALUE_STOPS}]*`,
+  "y",
+);
 
 /** `{access_token}`, `${TOKEN}` in a URL template; the closing brace is a stop. */
 const OPEN_TEMPLATE = /^\$?\{[A-Za-z_][A-Za-z0-9_]*$/;
@@ -344,8 +352,9 @@ export function isEmbeddedReference(text: string, nameAt: number, valueAt: numbe
   if (OPENS_A_FORM.test(text)) return true;
   if (!/[?&]/.test(text.charAt(nameAt - 1))) return false;
   QUERY_VALUE.lastIndex = valueAt;
-  const value = QUERY_VALUE.exec(text)?.[0] ?? "";
-  return value.length < 8 || isPlaceholder(value) || OPEN_TEMPLATE.test(value);
+  const value = QUERY_VALUE.exec(text)?.[0];
+  if (value === undefined || isPlaceholder(value)) return true;
+  return OPEN_TEMPLATE.test(value) && text.charAt(QUERY_VALUE.lastIndex) === "}";
 }
 
 /** `config.token`, `process.env.API_KEY` — a path to a value, not the value. */

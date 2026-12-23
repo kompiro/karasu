@@ -477,6 +477,20 @@ describe("a secret inside the value of a name that is not one (#3879)", () => {
     expect(redact(`note:x/token=${eight.slice(1)}&p=12`).findings).toEqual(caught);
   });
 
+  it("reads `{` in a URL query as a template only when it is closed", () => {
+    const name = `{${value}`;
+    expect(redact(`url:https://host.example/?token=${name}}`).findings).toEqual([]);
+    expect(redact(`url:https://host.example/?token=${name}`).text).toBe(
+      `url:https://host.example/?token=${bare}`,
+    );
+  });
+
+  it("does not catch a value cut short by a raw `&`, or one after an open `<`", () => {
+    // The cost of reading a query by its `&`, and of not measuring after `<`.
+    expect(redact(`url:https://host.example/?password=Ab1&${value}`).findings).toEqual([]);
+    expect(redact(`note:x/token=<${value}`).findings).toEqual([]);
+  });
+
   it("does not look inside the value of a secret name that comes first", () => {
     expect(redact(`db_password: connect(password=${value})`).findings).toEqual([]);
     expect(redact(`api_token = settings.api_token = ${value}`).findings).toEqual([]);
