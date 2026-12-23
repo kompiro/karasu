@@ -82,6 +82,14 @@ describe("ghost labels and the other ghost lines (#4135)", () => {
     expect(inputs[0].deferred).toBeUndefined();
   });
 
+  it("leaves a ghost label off the canvas when every seat lies on another ghost line", () => {
+    const inputs = [ghostLabel(0, { x: 200, y: 100 })];
+    // One line every 10px over the whole reach of the search: no gap fits the text.
+    const crowd = Array.from({ length: 40 }, (_, i) => horizontal(i + 1, i * 10 - 95));
+    resolveLabelPlacements(inputs, [], [], [], { ghostLines: [horizontal(0, 100), ...crowd] });
+    expect(inputs[0].deferred).toBe(true);
+  });
+
   it("leaves a ghost label clear of every line where it is (byte-stable)", () => {
     const inputs = [ghostLabel(0, { x: 200, y: 100 })];
     const placed = resolveLabelPlacements(inputs, [], [], [], {
@@ -123,14 +131,66 @@ describe("ghost labels and the borders their own line crosses (#4135)", () => {
   });
 
   it("still keeps to its side of a border its own line does not cross", () => {
-    // The strip holds the default box's centre and its lower border runs through
-    // that box; the line passes under the strip. The seat inside it is one step up.
-    const strip = frameAt({ x: 150, y: 60, width: 100, height: 32 });
+    // The line passes just under the strip, whose right border runs through the
+    // default box. The seat inside it is one step back along the line.
+    const strip = frameAt({ x: 130, y: 40, width: 115, height: 59 });
     const inputs = [ghostLabel(0, { x: 200, y: 100 })];
     const placed = resolveLabelPlacements(inputs, [], [], [from, to, strip], {
       ghostLines: [line],
     });
-    expect(placed.get(0)).toEqual({ x: 200, y: 85 });
+    expect(placed.get(0)).toEqual({ x: 185, y: 100 });
+  });
+});
+
+describe("which seat beside the line a ghost label takes (#4135)", () => {
+  const line = horizontal(0, 100);
+  const narrow = (): LabelInput => ({ ...ghostLabel(0, { x: 200, y: 100 }), width: 36 });
+
+  it("slides further along the line rather than cross, when the nearest clear seat is off it", () => {
+    // A thin card and a frame leave no clear seat within three steps but one above the line.
+    const inputs = [narrow()];
+    const frame = frameAt({ x: 100, y: 60, width: 90, height: 80 });
+    const placed = resolveLabelPlacements(
+      inputs,
+      [{ x: 225, y: 60, width: 5, height: 80 }],
+      [],
+      [frame],
+      { ghostLines: [line] },
+    );
+    expect(placed.get(0)).toEqual({ x: 260, y: 100 });
+  });
+
+  it("does not cross for a seat that is no better than one that keeps off the border", () => {
+    // The other ghost line is as near as its own everywhere above the card.
+    const inputs = [narrow()];
+    const frame = frameAt({ x: 0, y: 0, width: 215, height: 300 });
+    const placed = resolveLabelPlacements(
+      inputs,
+      [{ x: 0, y: 101, width: 400, height: 199 }],
+      [],
+      [frame],
+      { ghostLines: [line, horizontal(1, 90)] },
+    );
+    const box = labelBox(placed.get(0)!, 36, 11);
+    expect(box.x + box.width).toBeLessThanOrEqual(215);
+  });
+
+  it("does not cross for a seat that is not beside the line", () => {
+    // A card covers every seat beside the line. The seat at y 70 crosses both
+    // frames and still stands off the line; the one above them stays the pick.
+    const inputs = [ghostLabel(0, { x: 200, y: 100 })];
+    const frames = [
+      frameAt({ x: 0, y: 40, width: 160, height: 120 }),
+      frameAt({ x: 240, y: 40, width: 160, height: 120 }),
+    ];
+    const placed = resolveLabelPlacements(
+      inputs,
+      [{ x: 0, y: 70, width: 400, height: 90 }],
+      [],
+      frames,
+      { ghostLines: [line] },
+    );
+    expect(placed.get(0)).toEqual({ x: 200, y: 40 });
   });
 });
 

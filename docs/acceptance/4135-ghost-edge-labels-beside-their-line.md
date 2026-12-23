@@ -30,6 +30,10 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/ghost-label-placement.test.ts` › `ghost labels and the borders their own line crosses (#4135)` › `crosses such a border to stay beside its line`
 
+- [x] AT-G: 混んだページで、ほかの ghost edge の線に掛からない空きが無い ghost のラベルは、線の上に描かずに canvas から外す（`label-display: auto`。文は hover で読める）
+
+  > ✅ Automated — `packages/core/src/renderer/ghost-label-placement.test.ts` › `ghost labels and the other ghost lines (#4135)` › `leaves a ghost label off the canvas when every seat lies on another ghost line`
+
 ### AC-2: ほかの規則を変えない
 
 - [x] AT-D: ghost edge の線は、ghost でない edge のラベルを動かさない（#2360）
@@ -43,6 +47,12 @@ type: product
   > ✅ Automated — `packages/core/src/renderer/ghost-label-placement.test.ts` › `ghost labels and the borders their own line crosses (#4135)` › `still keeps to its side of a border its own line does not cross`
   >
   > ✅ Automated — `packages/core/src/renderer/ghost-label-placement.test.ts` › `ghost labels and the borders their own line crosses (#4135)` › `keeps a ghost label off the border while a clear seat beside the line exists`
+  >
+  > ✅ Automated — `packages/core/src/renderer/ghost-label-placement.test.ts` › `which seat beside the line a ghost label takes (#4135)` › `slides further along the line rather than cross, when the nearest clear seat is off it`
+  >
+  > ✅ Automated — `packages/core/src/renderer/ghost-label-placement.test.ts` › `which seat beside the line a ghost label takes (#4135)` › `does not cross for a seat that is no better than one that keeps off the border`
+  >
+  > ✅ Automated — `packages/core/src/renderer/ghost-label-placement.test.ts` › `which seat beside the line a ghost label takes (#4135)` › `does not cross for a seat that is not beside the line`
 
 - [x] AT-F: どの線にも掛かっていない ghost のラベルは動かない
 

@@ -279,12 +279,6 @@ const COLLISION_COST = 2;
 const AMBIGUITY_COST = 1;
 
 /**
- * How far from its own line a ghost label still reads as beside it, in font
- * sizes (#4135): one nudge step off a horizontal line passes, two do not.
- */
-const BESIDE_LINE_RATIO = 2;
-
-/**
  * Tolerance the spatial prefilter adds around a query box. The exact tests are
  * strict-interior with this same epsilon (`rectsOverlap`, `segmentCrossesRect`),
  * so a box the grid is asked about is grown by it and the grid can only ever
@@ -779,7 +773,8 @@ function pointToPolylineDistance(p: Point, line: EdgeLine): number {
  *
  * `frames` are the borders of the frames drawn on the canvas (#3155). A label
  * already clear of every border keeps its default; one whose default box
- * straddles a border is moved off it like any other collision.
+ * straddles a border is moved off it like any other collision. Only a ghost
+ * label may stay across one, where its own line crosses it (#4135).
  */
 export function resolveLabelPlacements(
   labels: LabelInput[],
@@ -846,8 +841,8 @@ export function resolveLabelPlacements(
     const defaultBox = labelBox(label.anchor, label.width, label.fontSize);
     const nearFrames = reachableFrames(frames, defaultBox, maxSteps * step);
 
-    /** The best seat in the bounded search that keeps to `held`'s sides. */
-    const seek = (held: NearFrame[]): Seat => {
+    /** The best seat in the bounded search that keeps to `held`'s sides, among those `allows` takes. */
+    const seek = (held: NearFrame[], allows?: (box: Rect) => boolean): Seat => {
       let best: Seat = {
         anchor: label.anchor,
         box: defaultBox,
@@ -862,6 +857,7 @@ export function resolveLabelPlacements(
           y: label.anchor.y + perp.y * dp + tang.y * dt,
         };
         const box = labelBox(anchor, label.width, label.fontSize);
+        if (allows !== undefined && !allows(box)) continue;
         const cost = candidateCost(
           box,
           anchor,
@@ -889,18 +885,18 @@ export function resolveLabelPlacements(
     // A ghost label may cross a border its own line crosses, but only to stay
     // beside that line (#4135): the line leaves one system's frame for
     // another's, and a label pushed clear of both frames reads as no line's.
-    // While a clear seat beside the line exists, the border rule holds (#3155).
+    // Unless crossing gives a better seat beside the line, the border rule holds (#3155).
     if (label.late === true && ownLine !== undefined) {
-      const beside = (box: Rect) =>
-        boxCrossedByLine(growBox(box, label.fontSize * BESIDE_LINE_RATIO), ownLine);
+      // Within one search step of it, about the height of the text itself.
+      const beside = (box: Rect) => boxCrossedByLine(growBox(box, step), ownLine);
       const held = nearFrames.filter(
         (frame) => countPolylineCrossings(ownLine.points, [frame.border.line.points]) === 0,
       );
       if (held.length < nearFrames.length && !(seat.cost === 0 && beside(seat.box))) {
-        const across = seek(held);
-        if (across.cost < COLLISION_COST && across.cost <= seat.cost && beside(across.box)) {
-          seat = across;
-        }
+        const kept = seek(nearFrames, beside);
+        const across = seek(held, beside);
+        const near = across.cost < kept.cost ? across : kept;
+        if (near.cost < COLLISION_COST && near.cost <= seat.cost) seat = near;
       }
     }
 
