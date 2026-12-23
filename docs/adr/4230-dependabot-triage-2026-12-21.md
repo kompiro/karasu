@@ -133,7 +133,7 @@ bump 種別を問わず、21 件すべてを見た。手順は ADR-4129 と同�
 
 したがって ADR-2562（floor は `@types/vscode` と同値で stable に追随）と ADR-2782（上限は `vscode-max`）の両方を満たして、floor を
 1.150 に上げられる。#3070 の提案（ExTester の bump の triage で floor を `vscode-max` に合わせる）とも同じ結論になる。Dependabot は
-`engines.vscode` を書き換えないので、#3225 と同じ形の差し替え PR で入れる。
+`engines.vscode` を書き換えないので、#3225 と同じ形の差し替え PR で入れた。
 
 - `packages/vscode/package.json` の `engines.vscode` と `@types/vscode`、`packages/vscode-e2e/package.json` の `@types/vscode` を
   `^1.150.0` に、`vscode-extension-tester` を `^8.32.0` にする
@@ -151,8 +151,8 @@ bump 種別を問わず、21 件すべてを見た。手順は ADR-4129 と同�
 互換のある古い版を出す）。VS Code 本体は自動更新されるので通常の利用者には影響が小さいが、VS Code を元にした別のエディタは本家より
 遅れることがある。kompiro はこれを承知のうえで承認した。
 
-なお ExTester 8.29 以降、`vscode-min` が floor（1.140）より上なので、floor の版では WebView E2E が走っていない（ADR-3965 に記録済み）。
-floor を 1.150 にすると、この食い違いも消える。
+なお ExTester 8.29 以降、`vscode-min` が floor（1.140）より上なので、floor の版では WebView E2E が走っていなかった（ADR-3965 に記録済み）。
+floor を 1.150 にしたので、この食い違いも消えた。
 
 ### #4210 `oxfmt` 0.82.0 → 0.83.0（差し替え PR #4231）
 
@@ -165,7 +165,7 @@ provenance（`oxc-project/oxc` の `release_apps.yml`、`main`）と 19 個の b
 `retrospective/index.html` のインライン script の空白（`.map(...)` の折り返し）だけで、本文・リンク・ボタンの HTML は同じだった
 （Astro の `compressHTML` が空白を畳む）。
 
-main の側でも直っていないので、rebase しても #4210 は green にならない。bump と 3 ファイルの再整形を 1 本にした差し替え PR で入れる。
+main の側でも直っていないので、rebase しても #4210 は green にならない。bump と 3 ファイルの再整形を 1 本にした差し替え PR で入れた。
 ADR-3965・ADR-4129 の `oxlint` と同じ形である。
 
 ### #4214 `jsdom` 31.0.1 → 31.3.0（差し替え PR #4233）
@@ -176,7 +176,7 @@ provenance（`jsdom/jsdom` の `publish.yml`、tag `v31.3.0`）は前の版と�
 `light` を受け取って落ちた。実装（`theme-storage.ts` は `typeof window.matchMedia !== "function"` を見る）は正しい。
 
 テストの側で `matchMedia` を `undefined` に差し替えれば、jsdom の版に関係なく前提を自分で作れる。bump とこの修正を 1 本にした
-差し替え PR で入れる。app の他のテストは 31.3.0 で green である（157 ファイルのうち落ちたのはこの 1 件）。
+差し替え PR で入れた。app の他のテストは 31.3.0 で green である（157 ファイルのうち落ちたのはこの 1 件）。
 
 ほかの変更（XPath、cookie の `__Host-` の扱い、`iframe` の viewport、`DOMMatrix` の追加など）は karasu のテストに当たらない。
 新しく入る `bcp-47`・`bcp-47-match`（`wooorm`、前の版と同じ publisher）は `:lang()` の照合のための依存。
@@ -288,8 +288,8 @@ Dependabot が rebase を済ませた PR から取った。
 | #4220 | `enhanced-resolve` 5.27.3、`yargs-parser` 22.0.1 | 推移依存 | 12-15 | 下記 |
 
 `yargs-parser` 22.0.1 は、公開のしかたが変わっていた。22.0.0（2025-05）は `oss-bot` の token で公開され provenance が無く、22.0.1 は
-`yargs/yargs-parser` の `release-please.yml` から provenance 付きの trusted publishing で出ている。ADR-4129 で見た `yargs` 18.2.1 と同じ
-移行である。maintainers からは `oss-bot` が外れ、`shadowspawn` が加わった。`shadowspawn` はこのリポジトリで 10 月から継続して
+`yargs/yargs-parser` の `release-please.yml` から provenance 付きの trusted publishing で出ている。同じ org の `yargs` は、18.2.0（2026-09）で
+先に trusted publishing に移っている。maintainers からは `oss-bot` が外れ、`shadowspawn` が加わった。`shadowspawn` はこのリポジトリに 2025-05 から
 コミットしている。書式をそろえて比べると、差分は引数の解析の修正だけだった。
 
 ### 差し替え PR の lock
@@ -319,8 +319,9 @@ ADR-4129 と同じく、`@dependabot rebase` への反応は安定しなかっ�
 
 ### `jsdom` のテストの修正を先に main へ入れ、#4214 を bot PR のままマージする
 
-**却下**。修正は jsdom 31.0.1 でも通るので、この順序も取れた。新しい版が求める修正は bump と 1 本にするという ADR-3965・ADR-4129 の
-前例に揃えた。
+**却下**。修正は jsdom 31.0.1 でも通るので、この順序も取れた。`.claude/rules/dependabot.md` が差し替え PR の条件とする
+「bot が作れる diff の形では正しい変更にならないとき」に厳密に従うなら、こちらになる。kompiro は、新しい版が求める修正は bump と
+1 本にするという ADR-3965・ADR-4129 の前例に揃える形を承認した。
 
 ### rebase で繰り上がった版を、分析した版に戻す差し替え PR で入れる
 
