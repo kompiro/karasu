@@ -46,6 +46,12 @@ type: feature
   >
   > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `a service without content gives its %s to a later line's`
 
+- [ ] AT-10: `system S` の中の `database` を素の id で名指したとき、entry からの距離が同じ別のファイルが同じ `database` を宣言していれば、行がどちらの順でも、そのファイルの `label` と `description` が残り、タグは両方が残る。もっと深いファイルの宣言には勝つ
+
+  > ✅ Automated — `packages/core/src/fs/infra-reopen-properties.test.ts` › `gives way to %s at equal distance`
+  >
+  > ✅ Automated — `packages/core/src/fs/infra-reopen-properties.test.ts` › `wins over a deeper file`
+
 - [ ] AT-6: import 元に `system S` があるとき、その id が `system`・トップレベルの `service`・deploy unit も指すとき、2 つの `system` の一方のノードが入るときは、warning は出ない
 
   > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `is not reported where %s`
