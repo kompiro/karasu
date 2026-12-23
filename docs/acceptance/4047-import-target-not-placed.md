@@ -52,7 +52,7 @@ type: feature
 
 ### AC-3: どの組み合わせでも、行の順番で結果が変わらない
 
-- [ ] AT-7: どのファイルも単独では error が無いとき、`system S` の無いファイルで、import の形を 2 つずつ両方の順で組み合わせても、固定の seed で作った 3 つの import を全部の順で並べても、衝突の有無とノードの集合と診断が変わらず、何も診断なしに消えない
+- [ ] AT-7: どのファイルも単独では error が無いとき、`system S` の無いファイルで、import の形を 2 つずつ両方の順で組み合わせても、固定の seed で作った 3 つの import を全部の順で並べても、衝突の有無が変わらず、衝突が無ければノードの集合と診断も変わらず、何も診断なしに消えない。衝突するときは、先に入った宣言が残る
 
   > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `every pair of import forms, into a file without their system (#4047)`
   >

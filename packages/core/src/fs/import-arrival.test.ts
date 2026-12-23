@@ -110,8 +110,7 @@ async function resolve(files: Files): Promise<Outcome> {
     const at = `${path.join(".")} @${node.loc.file}:${node.loc.start.line}`;
     nodes.push(`${path.join(".")} ${node.kind}`);
     declarations.push(at);
-    // A system without children gets those of the other files, and is no leaf then.
-    if (node.children.length === 0 && node.kind !== "system") leaves.add(at);
+    if (node.children.length === 0) leaves.add(at);
     for (const { from, to, loc } of node.edges) {
       const edge = `${path.join(".")} @${loc.file}:${loc.start.line} ${from}->${to}`;
       nodes.push(`${path.join(".")} ${from}->${to}`);
@@ -131,7 +130,8 @@ async function resolve(files: Files): Promise<Outcome> {
 
 /**
  * The leaves of `arrived` that `merged` neither holds nor reports on the way to
- * them. A service without content is there when any service is.
+ * them. A service without content is there when any service is, and a system
+ * without children when that system is: it gets those of the other files.
  */
 function lost(arrived: Iterable<string>, merged: Outcome): string[] {
   const reported = new Set(
@@ -142,6 +142,7 @@ function lost(arrived: Iterable<string>, merged: Outcome): string[] {
   return [...arrived].filter(
     (leaf) =>
       !merged.leaves.has(leaf) &&
+      !(!leaf.includes("->") && merged.nodes.includes(`${leaf.split(" ")[0]} system`)) &&
       !(
         /@\/p\/(empty|index)[^>]*$/.test(leaf) &&
         merged.nodes.includes(`${leaf.split(" ")[0]} service`)
