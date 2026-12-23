@@ -12,7 +12,7 @@
 
 #3720 は 2 つのことを預かっている。
 
-1. **名前付き import がブロックを 2 回目に持ち込むと、`label` / `description`（`system` ではタグなどの和集合も）が S3 の規則を通らない。** S3 は「entry に近いファイルの値が勝ち、衝突は `system-property-conflict`」と決めていて、whole-file・directory import と `import { S }`（#3801）はこれを `PropertyReconciler` で守る。次の 2 つは守らない
+1. **名前付き import がブロックを 2 回目に持ち込むと、`label` / `description`（`system` ではタグなどの和集合も）が S3 の規則を通らない。** S3 は「entry に近いファイルの値が勝ち、衝突は `system-property-conflict`」と決め、`system` のタグ・アノテーション・`facets`・`link` 行は和集合にすると決めている。whole-file・directory import と `import { S }` は、値を #3801 から、和集合を #4192 から、`PropertyReconciler` で守る。次の 2 つは守らない
    - path import が既にある `system` を通る（`import "y.krs"` のあとに `import { S.XSvc } from "x.krs"`）。`x.krs` のほうが近くても、先にあった値が診断なしに残る。S3 が和集合にするタグ・アノテーション（パラメータを含む）・`facets`・`link` 行（#3809、#4192）も同じで、`x.krs` のものが落ちる。main で、この形では `y.krs` のタグだけが残り、whole-file import を 2 つ並べると両方が残ることを確かめた。#4192 は S3 の和集合を whole-file・directory import と `import { S }` に入れ、path import の分をこの Issue に預けた（[kompiro の確認](https://github.com/kompiro/karasu/issues/3720#issuecomment-7958780477)）
    - deploy unit の名前付き import が既にある `deploy` に届く。`deploy` の `label` を照合しない
 2. **中身の無い `service` にだけ書いた `label` は表示されない。** `system S { service A { label "Stub" } }` と、別のファイルの定義 `service A { domain D {} }` があると、定義に `label` が無くても `Stub` は診断なしに消える。ADR-412 は「`label` / `description` / プロパティは定義側」と決め、ADR-4048 はこの形を「#3720 で決めるまで、このまま」とした（[kompiro の回答](https://github.com/kompiro/karasu/pull/4092#issuecomment-7702168049)）
@@ -192,7 +192,7 @@ S3 と同じく距離で決め、S7 の例外から外す。
 - ドキュメント更新: `docs/spec/syntax.md` / `syntax.ja.md`（上の差分）と、同梱の `packages/skills/skills/*/reference/syntax.md`（`lint:skill-reference-bundle-sync --write`）
 - テスト・examples への影響: examples の診断の基準（`examples-diagnostic-baseline.test.ts`）が変わらないことを確かめる
 - changeset: `@karasu-tools/core` と `karasu` に patch。同梱の skill の reference を変えるので `karasu-skills` にも patch（`.claude/rules/changesets.md`）
-- 並行作業: #3809 は #4192 で main に入り、上の差分はそれを取り込んだ main に当てて作った。#4234（PR #4243、S4.5）と #4047 の案 A（S7 の最初の例外を外す）が同じ節に触れていて、どちらも 12/27 のリリースのために先に入る。入ったら main を取り込み、S7 の差分の当たる行が変わっていれば作り直す
+- 並行作業: #3809 は #4192 で main に入り、上の差分はそれを取り込んだ main に当てて作った。#4234（PR #4243）と #4047 の案 A は、どちらも 12/27 のリリースのために先に入る。#4243 の仕様の変更は S4.5 だけで上の差分と重ならないが、この実装が触る `node-arrival.ts`（`enter`・`fold`）、`property-reconcile.ts`、`import-merge-tables.test.ts`（`REOPEN` の隣の `MERGED_WITHOUT_S3`）を変える。#4047 の案 A は S7 の最初の例外を外すので、上の S7 の差分の前後の行が変わる。どちらも入ったら main を取り込み、仕様の差分が当たらなくなっていれば作り直す
 
 ## 未解決の問い / 決めないこと
 
