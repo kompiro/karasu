@@ -498,6 +498,15 @@ describe("a secret inside the value of a name that is not one (#3879)", () => {
     );
   });
 
+  it.each(["password", "settings.api_token"])(
+    "catches an open `<` after `%s`, a value that is the next name",
+    (name) => {
+      expect(redact(`note: api_token = ${name} = <${value}`).text).toBe(
+        `note: api_token = ${name} = ${bare}`,
+      );
+    },
+  );
+
   it("looks inside a `<…>` that holds another one", () => {
     expect(redact(`note:x/token=<a?password=${value}&b=<c>`).text).toBe(
       `note:x/token=<a?password=${bare}`,

@@ -76,7 +76,7 @@ function* matchesOf(rule: RedactionRule, text: string): Generator<RegExpExecArra
   const assignment = scanPattern(rule, "y");
   /** Where the value being walked into ends. */
   let insideUntil = 0;
-  /** Where a turned-down value ends. If it is a `<…>`, a `<` inside it runs to the same `>`. */
+  /** Where a `<…>` that was turned down ends. A `<` inside it runs to the same `>`. */
   let referenceUntil = 0;
   for (let name = names.exec(text); name !== null; name = names.exec(text)) {
     const [, key = "", separator = ""] = name;
@@ -95,7 +95,8 @@ function* matchesOf(rule: RedactionRule, text: string): Generator<RegExpExecArra
     }
     const value = match[rule.secretGroup] ?? "";
     if (embedded && (isPlaceholder(value) || rule.isProse?.(value))) {
-      referenceUntil = end;
+      // Only for `<…>`: another value can itself be the next name (`token = token = <`).
+      if (value.startsWith("<")) referenceUntil = end;
       continue;
     }
     names.lastIndex = end;
