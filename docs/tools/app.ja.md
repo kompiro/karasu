@@ -192,7 +192,7 @@ System / Deploy / Org が表す 3 つの次元については
 **「⚠ Diagram is outdated — fix errors to update」** と表示されるため、タイプ
 ミスで画面が真っ白になることはありません。
 
-バナーと、図の下の警告パネルの各行は、診断の ID（`KRS041`）で始まります。ID は
+バナーと、図の下の警告パネルの各行は、severity のアイコンの直後に診断の ID（`KRS041`）を出します。ID は
 [診断カタログ](../spec/diagnostics.ja.md)へのリンクで、どんなときに出る診断かを
 引けます。同じ診断には CLI も VS Code も同じ ID を出します。
 

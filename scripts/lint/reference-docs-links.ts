@@ -15,10 +15,10 @@ import { listSources } from "../../packages/docs-site/scripts/sources.ts";
 // catalog that the app and the language server link a diagnostic's ID to (#3712).
 //
 // The signpost is the reference's only way out to the material that says *when*
-// you would write a form and *what it renders as*. These targets are absolute URLs
-// baked into the app and the extension, which no existing check covers: docs-site's `check-links`
-// validates links *inside* docs/, and stops at the site boundary on purpose
-// (TPL-1621). So a page dropped from `PUBLISHED_EN_FILES`, or renamed, would
+// you would write a form and *what it renders as*. These targets are absolute
+// URLs baked into the app and the extension, which no existing check covers:
+// docs-site's `check-links` validates links *inside* docs/, and stops at the
+// site boundary on purpose (TPL-1621). So a page dropped from `PUBLISHED_EN_FILES`, or renamed, would
 // take the link to a 404 with every test still green — the same silent class
 // of drift as an app shortcut missing from docs/tools (TPL-1716).
 //

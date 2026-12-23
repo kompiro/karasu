@@ -305,8 +305,9 @@ pre-push:
       run: pnpm run lint:locale-normalization
     reference-docs-links:
       # The product's outbound links (the Reference signpost, Issue #2350, and
-      # the diagnostic IDs' catalog link, #3712) are hardcoded absolute URLs into the docs site, which docs-site's own `check-links`
-      # does not reach — it stops at the site boundary on purpose (TPL-1621).
+      # the diagnostic IDs' catalog link, #3712) are hardcoded absolute URLs
+      # into the docs site, which docs-site's own `check-links` does not
+      # reach — it stops at the site boundary on purpose (TPL-1621).
       # Fail when a linked route stops being a published page, or when a
       # `#fragment` is added (a heading slug differs per locale, so the anchor
       # rots silently). The vitest test

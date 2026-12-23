@@ -65,9 +65,9 @@ function toLspDiagnostic(
  * stays a thin wrapper and tests can assert the mapping directly.
  *
  * `locale` controls the language of diagnostic / warning messages and of the
- * catalog page their IDs link to; the
- * server resolves it once from the `initialize` request. It defaults to
- * English so non-LSP callers and tests need not pass it.
+ * catalog page their IDs link to; the server resolves it once from the
+ * `initialize` request. It defaults to English so non-LSP callers and tests
+ * need not pass it.
  */
 export function computeDiagnostics(
   text: string,
