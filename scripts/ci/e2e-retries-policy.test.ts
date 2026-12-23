@@ -2,7 +2,15 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ROOT, trackedFiles } from "./workflow-yaml";
+import {
+  ROOT,
+  type Yaml,
+  asList,
+  asMap,
+  readWorkflow,
+  trackedFiles,
+  workflowFiles,
+} from "./workflow-yaml";
 
 // E2E runs with no retries (#1008, TPL-1171, TPL-976). A retry turns a test that
 // failed once into a pass, and the flake it hid comes back on another PR. With
@@ -36,9 +44,15 @@ import { ROOT, trackedFiles } from "./workflow-yaml";
 // - every workflow: no step uses a retry action (a `uses:` whose name holds
 //   `retry`, or a `max_attempts` / `retry_on` input), and none re-runs a run
 //   or its failed jobs (`gh run rerun`, the `rerun-failed-jobs` or `/rerun`
-//   API).
+//   API);
+// - in each root, no test reads which attempt it is on (`testInfo.retry`, Mocha's
+//   `currentRetry()`), since one that does can pass only on a retry. The two words
+//   are reserved there too;
+// - every workflow job that runs Playwright then runs `playwright-flaky-summary.ts`,
+//   which fails when the run retried anything, whatever set the retry up. That
+//   covers, for Playwright, the settings this scan cannot read.
 //
-// Out of reach: a retry written in shell (`cmd || cmd`, a loop around the
+// Out of reach, except where that last check sees it: a retry written in shell (`cmd || cmd`, a loop around the
 // test command), a second step that runs the suite again on `if: failure()`,
 // a retry count set under a key not spelled `retries` (a computed key), and
 // one set in a module outside these roots that a config imports.
@@ -206,6 +220,56 @@ function retryActions(file: string, source: string): string[] {
   ].map((match) => `${file}:${lineOf(source, match.index)}`);
 }
 
+/** Every place that reads which attempt a test is on. */
+function attemptReads(file: string, source: string): string[] {
+  const code = blank(source, true);
+  return [...code.matchAll(/\b(?:retry|currentRetry)\b/g)].map(
+    (match) => `${file}:${lineOf(code, match.index)}`,
+  );
+}
+
+/** The workspace packages that depend on Playwright Test: directory and name. */
+function playwrightPackages(): { dir: string; name: string }[] {
+  return trackedFiles()
+    .filter((file) => /^packages\/[^/]+\/package\.json$/.test(file))
+    .map((file) => ({ file, pkg: JSON.parse(readFileSync(resolve(ROOT, file), "utf-8")) }))
+    .filter(({ pkg }) => "@playwright/test" in { ...pkg.dependencies, ...pkg.devDependencies })
+    .map(({ file, pkg }) => ({ dir: dirname(file), name: pkg.name as string }));
+}
+
+const SUMMARY_COMMAND = "pnpm exec tsx scripts/ci/playwright-flaky-summary.ts";
+
+/** Jobs that run a Playwright package's tests without checking the run for retries after. */
+function uncheckedRuns(workflow: { [key: string]: Yaml }, packages: { name: string }[]): string[] {
+  return Object.entries(asMap(workflow.jobs)).flatMap(([id, body]) => {
+    const steps = asList(asMap(body).steps).map(asMap);
+    const commandOf = (step: { [key: string]: Yaml }) => String(step.run ?? "");
+    const runs = steps.flatMap((step, index) =>
+      // Any command that names the package or calls Playwright, but its installer.
+      commandOf(step)
+        .split("\n")
+        .some(
+          (line) =>
+            (packages.some(({ name }) => line.includes(name)) || /\bplaywright\b/.test(line)) &&
+            !/\bplaywright install(?:-deps)?\b/.test(line) &&
+            !line.includes("playwright-flaky-summary"),
+        )
+        ? [index]
+        : [],
+    );
+    const last = runs.at(-1);
+    if (last === undefined) return [];
+    const checked = steps.some(
+      (step, index) =>
+        index > last &&
+        commandOf(step).trim() === SUMMARY_COMMAND &&
+        step.if === "always()" &&
+        !("continue-on-error" in step),
+    );
+    return checked ? [] : [id];
+  });
+}
+
 describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
   const roots = e2eRoots();
 
@@ -226,6 +290,30 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       retrySettings(file, readFileSync(resolve(ROOT, file), "utf-8")),
     );
     expect(found).toEqual([]);
+  });
+
+  it("reads the attempt number in no E2E root", () => {
+    const found = trackedFiles()
+      .filter((file) => /\.[cm]?[jt]sx?$/.test(file) && roots.some((root) => inRoot(file, root)))
+      .flatMap((file) => attemptReads(file, readFileSync(resolve(ROOT, file), "utf-8")));
+    expect(found).toEqual([]);
+  });
+
+  it("checks every Playwright run for retries", () => {
+    const packages = playwrightPackages();
+    // The summary reads this package's report; another one needs a summary of its own.
+    expect(packages.map(({ dir }) => dir)).toEqual(["packages/e2e"]);
+    const files = workflowFiles();
+    expect(
+      files.filter((file) =>
+        readFileSync(resolve(ROOT, ".github/workflows", file), "utf-8").includes(SUMMARY_COMMAND),
+      ),
+    ).toEqual(["e2e-nightly.yml", "e2e.yml"]);
+    expect(
+      files.flatMap((file) =>
+        uncheckedRuns(readWorkflow(file), packages).map((job) => `${file}#${job}`),
+      ),
+    ).toEqual([]);
   });
 
   it("the Playwright config keeps an explicit `retries: 0`", () => {
@@ -331,9 +419,35 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["an optional Mocha zero", "this.retries?.(0);"],
       ["a member read", "expect(testInfo.retries).toBe(0);"],
       ["a regex literal", "const r = /retries: 2/;"],
-      ["the retry index", "if (test.info().retry > 0) {}"],
     ])("leaves %s alone", (_name, source) => {
       expect(retrySettings("x.ts", source)).toEqual([]);
+    });
+
+    it.each([
+      ["a test for a retry only", "expect(testInfo.retry).toBeGreaterThan(0);", 1],
+      ["a skipped first attempt", "test.skip(test.info().retry === 0);", 1],
+      ["a destructured attempt", "async ({}, { retry }) => {}", 1],
+      ["a Mocha attempt", "if (this.test.currentRetry() > 0) {}", 1],
+      ["a title and a comment", 'test("free for a retry", () => {}); // retry', 0],
+      ["another word", "await openFileWithRetry(path);", 0],
+    ])("reads %s as %i attempt read(s)", (_name, source, count) => {
+      expect(attemptReads("x.ts", source)).toHaveLength(count);
+    });
+
+    const RUN = { run: "pnpm --filter @karasu-tools/e2e test" };
+    const CHECK = { run: SUMMARY_COMMAND, if: "always()" };
+    it.each<[string, { [key: string]: Yaml }[], string[]]>([
+      ["a run with no check", [RUN], ["a"]],
+      ["a check before the run", [CHECK, RUN], ["a"]],
+      ["a check a failed run skips", [RUN, { run: SUMMARY_COMMAND }], ["a"]],
+      ["a check that may fail", [RUN, { ...CHECK, "continue-on-error": "true" }], ["a"]],
+      ["a direct Playwright run", [{ run: "npx playwright test" }], ["a"]],
+      ["a checked run", [RUN, CHECK], []],
+      ["an install", [{ run: "pnpm --filter @karasu-tools/e2e exec playwright install" }], []],
+    ])("judges %s", (_name, steps, found) => {
+      expect(uncheckedRuns({ jobs: { a: { steps } } }, [{ name: "@karasu-tools/e2e" }])).toEqual(
+        found,
+      );
     });
 
     it("keeps comment markers inside strings", () => {

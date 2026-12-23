@@ -57,7 +57,7 @@ E2E テスト / 共通 fixture を追加・修正するとき、以下を確認�
 - [ ] テスト本体が **`page.goto()` 直接呼び出しではなく fixture 経由** でブートしているか（必ず `wipe()` → `seed()` のライフサイクルに乗る） [guard: `scripts/lint/no-direct-page-goto.test.ts`]
 - [ ] runner 依存の環境値（`navigator.language` / locale / timezone / 認証 token / feature flag / 外部ホストへの通信）が **fixture 側で pin** されているか。i18n 等を意図的に test する spec のみが opt-out できる構造か
 - [ ] テスト終了時に fixture が **状態を破棄** するか（次のテストが前のテストの状態を見ない保証がある）。`afterEach(cleanup)` を含む
-- [ ] flake が `flaky` retry-pass として **隠蔽されていない** か。CI ログで retry 発生数を可視化しているか [guard: `scripts/ci/e2e-retries-policy.test.ts`]
+- [ ] flake が `flaky` retry-pass として **隠蔽されていない** か。CI ログで retry 発生数を可視化しているか [guard: `scripts/ci/playwright-flaky-summary.ts`, `scripts/ci/e2e-retries-policy.test.ts`]
 - [ ] **post-merge / nightly** で E2E が走る経路があるか。PR-gated だけだと main の flake が見えなくなる [guard: `scripts/ci/e2e-suite-nightly-policy.test.ts`]
 
 ## 既知の対処パターン
@@ -74,16 +74,19 @@ E2E テスト / 共通 fixture を追加・修正するとき、以下を確認�
 - `packages/e2e/fixtures/opfs.ts` / `opfs.smoke.spec.ts`
 - `packages/e2e/fixtures/network.ts` / `tests/fixtures/network.smoke.spec.ts` — Google Fonts へのリクエストがスタブで答えられることを確認する
 - `packages/e2e/fixtures/README.md` — fixture 利用方針
-- `scripts/ci/playwright-flaky-summary.ts` — Playwright JSON report を解析して retry-pass（flaky）テストを `::warning::` annotation と `$GITHUB_STEP_SUMMARY` の markdown 表で surface する。`e2e.yml` / `e2e-nightly.yml` の "Surface flaky retry-passes" ステップから `if: always()` で実行（gap GT13-2 / #1271）
+- `scripts/ci/playwright-flaky-summary.ts` — Playwright JSON report を解析して retry-pass（flaky）テストの数を `$GITHUB_STEP_SUMMARY` の表と `::error::` annotation に出す。再試行が 1 回でもあった、再試行を設定した project がある、report が読めない、のどれかなら失敗する（チェックリスト項目 4）。`e2e.yml` / `e2e-nightly.yml` の "Surface flaky retry-passes" ステップから `if: always()` で実行（gap GT13-2 / #1271）
 - `scripts/ci/e2e-retries-policy.test.ts` — E2E の root（test runner に依存する package と、runner の設定ファイルの置き場。repo の root に設定ファイルがあれば
   repo 全体）にある追跡ファイルと root の package.json を走査する。コメント・正規表現リテラル・文字列の中身を除いたうえで、
   `retries` の key（引用符付きも含む）・呼び出し・代入が literal の 0 で終わらなければ落とす。変数・式・shorthand・
   `0 || 2` も落とし、runner 以外の helper の option でも落とす（定数で `test.describe.configure` へ運べるため）。
-  `testInfo.retries` のような読み出しだけは通す。repo のすべての追跡ファイル（散文を除く）で `--retries` の 0 以外の値と
+  `testInfo.retry` や `currentRetry()` のように何回目の実行かを読むコードも root の中では落とす（再試行のときだけ通る
+  テストを書けないように）。Playwright を走らせる job がすべて、その後に `playwright-flaky-summary.ts` を `if: always()` で
+  走らせることも見る。
+  `testInfo.retries` のような設定の読み出しだけは通す。repo のすべての追跡ファイル（散文を除く）で `--retries` の 0 以外の値と
   `--last-failed` を、workflow で retry の action（`uses:` の名前に `retry`、`max_attempts` / `retry_on`）と run の
   再実行（`gh run rerun`、`rerun-failed-jobs` / `/rerun` の API）を落とす。`??=`・`+=`・`++` のような書き込みも落とす。
   shell で書いた再実行（`cmd || cmd`、ループ）、`if: failure()` で suite をもう一度走らせる次の step、`retries` と綴らない
-  key（computed key）、走査の外のモジュールから import した設定には届かない（チェックリスト項目 4）。
+  key（computed key）、走査の外のモジュールから import した設定には届かない。Playwright ならそれも実行結果の確認が捕まえ、Mocha（vscode-e2e）には届かない（チェックリスト項目 4）。
   retry が常に 0 なら retry-pass は起きず、数える retry も無い。`toPass` や vscode-e2e の「File: Open File...」の 3 回の再試行のような、テストの中の操作の
   再試行は見ない
 - `scripts/lint/no-direct-page-goto.ts` — `packages/e2e/tests` / `packages/vscode-e2e/tests` 配下の `page.goto(...)` 直接呼び出しを検出して fail させる lint（fixture 経由のブートを強制。チェックリスト項目 1）

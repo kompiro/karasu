@@ -13,9 +13,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 const ROOT = resolve(import.meta.dirname, "../..");
 const FIXTURES = join(import.meta.dirname, "fixtures/spec-agreement-3320");
 // A caller's GIT_DIR or GIT_INDEX_FILE (a pre-push hook sets them) must not
-// point the throwaway repository's git at the real one.
+// point the throwaway repository's git at the real one. GITHUB_* goes too: in a
+// workflow that is not a judging one, the classifier refuses to give a tier.
 const ENV = {
-  ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_"))),
+  ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT"))),
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
 };

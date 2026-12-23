@@ -8,6 +8,7 @@ import {
   renderAnnotations,
   renderSummary,
   renderTimingSummary,
+  retryProblems,
   runMain,
   summarizeTimings,
   type FlakyTest,
@@ -28,7 +29,7 @@ function makeReport(
     testTitle: string;
     results: Array<"passed" | "failed" | "timedOut" | "skipped">;
   }>,
-): { suites: FakeSuite[] } {
+): { config: { projects: { name: string; retries: number }[] }; suites: FakeSuite[] } {
   const root: FakeSuite[] = [{ specs: [] }];
   for (const s of specs) {
     let target: FakeSuite = root[0];
@@ -54,7 +55,7 @@ function makeReport(
       ],
     });
   }
-  return { suites: root };
+  return { config: { projects: [{ name: "chromium", retries: 0 }] }, suites: root };
 }
 
 describe("collectFlakies", () => {
@@ -162,29 +163,29 @@ describe("renderSummary", () => {
 });
 
 describe("renderAnnotations", () => {
-  it("emits a ::warning:: per flaky with file/line when available", () => {
+  it("emits an ::error:: per flaky with file/line when available", () => {
     const annotations = renderAnnotations([
       { file: "tests/a.spec.ts", line: 7, title: "x", attempts: 2 },
       { file: "tests/b.spec.ts", title: "y", attempts: 3 },
     ]);
     expect(annotations[0]).toBe(
-      "::warning file=tests/a.spec.ts,line=7::Flaky (passed on retry, 2 attempts): x",
+      "::error file=tests/a.spec.ts,line=7::Flaky (passed on retry, 2 attempts): x",
     );
     expect(annotations[1]).toBe(
-      "::warning file=tests/b.spec.ts::Flaky (passed on retry, 3 attempts): y",
+      "::error file=tests/b.spec.ts::Flaky (passed on retry, 3 attempts): y",
     );
   });
 });
 
 describe("runMain", () => {
-  it("skips with a message when the report is missing", () => {
+  it("fails with a message when the report is missing", () => {
     const lines: string[] = [];
     const code = runMain({
       reportPath: "/nonexistent/results.json",
       summaryPath: undefined,
       stdout: (l) => lines.push(l),
     });
-    expect(code).toBe(0);
+    expect(code).toBe(1);
     expect(lines.join("\n")).toContain("report not found");
   });
 
@@ -205,14 +206,14 @@ describe("runMain", () => {
     writeFileSync(summaryPath, ""); // pre-create — runMain appends
     const lines: string[] = [];
     const code = runMain({ reportPath, summaryPath, stdout: (l) => lines.push(l) });
-    expect(code).toBe(0);
+    expect(code).toBe(1);
     const written = readFileSync(summaryPath, "utf8");
     expect(written).toContain("flaky one");
     // Annotation is on stdout, not in the summary file.
-    expect(lines.some((l) => l.startsWith("::warning"))).toBe(true);
+    expect(lines.some((l) => l.startsWith("::error file="))).toBe(true);
   });
 
-  it("returns 0 even when many flakies are present (informative-only)", () => {
+  it("fails when a test passed on a retry", () => {
     const dir = mkdtempSync(join(tmpdir(), "flaky-summary-"));
     const reportPath = join(dir, "results.json");
     const report = makeReport([
@@ -235,16 +236,48 @@ describe("runMain", () => {
       summaryPath: undefined,
       stdout: () => {},
     });
-    expect(code).toBe(0);
+    expect(code).toBe(1);
   });
 
-  it("handles a malformed JSON report without crashing", () => {
+  const passed = [
+    { file: "tests/a.spec.ts", specTitle: "a", testTitle: "1", results: ["passed" as const] },
+  ];
+  it.each<[string, (report: ReturnType<typeof makeReport>) => void, number, string]>([
+    ["a clean run", () => {}, 0, ""],
+    [
+      "a project set up to retry, though nothing did",
+      (report) => (report.config.projects[0].retries = 2),
+      1,
+      "retries: 2",
+    ],
+    ["a report with no project", (report) => (report.config.projects = []), 1, "names no project"],
+  ])("judges %s", (_name, change, expected, message) => {
+    const reportPath = join(mkdtempSync(join(tmpdir(), "flaky-summary-")), "results.json");
+    const report = makeReport(passed);
+    change(report);
+    writeFileSync(reportPath, JSON.stringify(report));
+    const lines: string[] = [];
+    const stdout = (line: string) => lines.push(line);
+    expect(runMain({ reportPath, summaryPath: undefined, stdout })).toBe(expected);
+    expect(lines.filter((l) => l.startsWith("::error::")).join("\n")).toContain(message);
+  });
+
+  it("counts a retry that failed too", () => {
+    const report = makeReport([
+      { file: "tests/a.spec.ts", specTitle: "a", testTitle: "1", results: ["failed", "failed"] },
+    ]);
+    expect(retryProblems(report as unknown as Parameters<typeof retryProblems>[0])).toEqual([
+      "1 attempt(s) were retries",
+    ]);
+  });
+
+  it("fails on a malformed JSON report", () => {
     const dir = mkdtempSync(join(tmpdir(), "flaky-summary-"));
     const reportPath = join(dir, "results.json");
     writeFileSync(reportPath, "{ not valid json");
     const lines: string[] = [];
     const code = runMain({ reportPath, summaryPath: undefined, stdout: (l) => lines.push(l) });
-    expect(code).toBe(0);
+    expect(code).toBe(1);
     expect(lines.join("\n")).toContain("failed to parse");
   });
 });

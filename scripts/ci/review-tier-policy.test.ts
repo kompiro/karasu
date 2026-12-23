@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  ROOT,
   WORKFLOW_DIR,
   type Yaml,
   asList,
@@ -12,6 +13,7 @@ import {
   triggers,
   workflowFiles,
 } from "./workflow-yaml";
+import { JUDGING_WORKFLOWS } from "../review/tier.ts";
 
 // The `Review tier` check (Issue #3286, TPL-3286) is held by where and when its
 // classifier runs, which no unit test of `scripts/review/tier.ts` can see:
@@ -19,6 +21,11 @@ import {
 // - nothing lets a light PR skip it: no path or branch filter, no `if`, no
 //   upstream job it waits for, no stub that reports its check name without
 //   judging (#5).
+//
+// Another workflow that judges is not looked for: the classifier refuses to give a
+// tier in one that is not on `JUDGING_WORKFLOWS`, so it fails when it runs
+// (`tier-self-check.test.ts`). Every workflow on that list is held by a test, which
+// the first case below checks.
 //
 // `review-tier.yml` is the one workflow that reports the check, so its fields and
 // the script and `env:` of its judging step are pinned here: an edit to the script (a skip
@@ -67,7 +74,20 @@ const steps = asList(job.steps).map(asMap);
 const usesCheckout = (step: { [key: string]: Yaml }) =>
   String(step.uses ?? "").startsWith("actions/checkout@");
 
+/** The test that holds when each judging workflow runs. */
+const HELD_BY: Record<string, string> = {
+  [WORKFLOW]: "scripts/ci/review-tier-policy.test.ts",
+  "low-pr-merger.yml": "scripts/ci/low-pr-merger-triggers.test.ts",
+};
+
 describe("the Review tier check runs on every change (TPL-3286 #1, #5)", () => {
+  it("knows the test that holds each workflow that may judge", () => {
+    expect([...JUDGING_WORKFLOWS].sort()).toEqual(Object.keys(HELD_BY).sort());
+    for (const [file, test] of Object.entries(HELD_BY)) {
+      expect(readFileSync(resolve(ROOT, test), "utf-8")).toContain(file);
+    }
+  });
+
   it("starts on a PR, on every event that can change the tier or the record, unfiltered", () => {
     // The whole trigger: a `paths:` or `branches:` key would let a PR skip the check.
     expect(Object.keys(on)).toEqual(["pull_request"]);

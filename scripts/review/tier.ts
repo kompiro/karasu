@@ -2512,6 +2512,31 @@ export const CLASSIFIER_FILES: readonly string[] = [
 ];
 
 /**
+ * The workflows that may give a tier. `review-tier-policy.test.ts` holds the first
+ * to run on every change with nothing that skips it, and `low-pr-merger-triggers.test.ts`
+ * holds the second to run from `main`. A workflow added here needs its own.
+ */
+export const JUDGING_WORKFLOWS: readonly string[] = ["review-tier.yml", "low-pr-merger.yml"];
+
+/**
+ * Refuses to give a tier in a workflow that is not one of {@link JUDGING_WORKFLOWS}
+ * (TPL-3286): one that judges only when the PR opens, or skips some paths, would let
+ * a PR through on an old or missing judgment. So a new one fails the first time it
+ * runs, however it starts this file. GitHub sets the variable and does not let a
+ * workflow override it.
+ */
+function assertJudgingWorkflow(): void {
+  const ref = process.env.GITHUB_WORKFLOW_REF ?? "";
+  const workflow = /\/\.github\/workflows\/([^/@]+)@/.exec(ref)?.[1];
+  if (workflow !== undefined && JUDGING_WORKFLOWS.includes(workflow)) return;
+  throw new Error(
+    `${workflow ?? "an unnamed workflow"} may not give a review tier. ` +
+      `Read the \`Review tier\` check instead, or add the workflow to JUDGING_WORKFLOWS in ` +
+      `${CLASSIFIER} with a test that holds when it runs.`,
+  );
+}
+
+/**
  * Refuses to judge a PR in CI from a classifier that is not the base's: a PR that
  * edits it must not decide its own tier (TPL-3286). Every command that gives a
  * tier asks this first, so a workflow step that runs the wrong copy is refused
@@ -2524,8 +2549,9 @@ export const CLASSIFIER_FILES: readonly string[] = [
  * and the Low PR merger comments on a PR whose `errors` are not empty. The merger
  * also lands here when `main` moved after its checkout, and its next run judges.
  */
-function assertBaseClassifier(baseRef: string): void {
+function assertMayJudge(baseRef: string): void {
   if (process.env.GITHUB_ACTIONS !== "true") return;
+  assertJudgingWorkflow();
   if (gitShow(baseRef, CLASSIFIER) === null) return;
   const root = join(import.meta.dirname, "../..");
   const differing = CLASSIFIER_FILES.filter(
@@ -2570,7 +2596,7 @@ export type PrCheck =
  * below High also needs a valid local review record, and any tier's record and its
  * `## Decided by Claude` section must agree. Git and GitHub failures
  * other than an Issue read throw, and so does a classifier in CI that is not the
- * base's ({@link assertBaseClassifier}).
+ * base's ({@link assertMayJudge}).
  */
 export function checkPr(pr: string, head?: string): PrCheck {
   const fields = JSON.parse(
@@ -2598,7 +2624,7 @@ export function checkPr(pr: string, head?: string): PrCheck {
   ]);
   const view: PrView = { ...fields, bodyHtml };
   const baseRef = `origin/${view.baseRefName}`;
-  assertBaseClassifier(baseRef);
+  assertMayJudge(baseRef);
   const files = changedFiles(baseRef, view.headRefOid);
   const labeled = labelTier(view.labels.map((l) => l.name));
   const plain = classifyChange({ files, author: view.author.login });
@@ -2747,7 +2773,7 @@ function main(argv: string[]): number {
   const base = flag(rest, "--base") ?? "origin/main";
 
   if (cmd === "classify") {
-    assertBaseClassifier(base);
+    assertMayJudge(base);
     const author = flag(rest, "--author") ?? run("gh", ["api", "user", "--jq", ".login"]).trim();
     const head = flag(rest, "--head") ?? "HEAD";
     const files = changedFiles(base, head);
