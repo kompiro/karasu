@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { synthesizeSharePayload } from "@karasu-tools/core";
+import { nodePathRefId, parseNodePathRefId, synthesizeSharePayload } from "@karasu-tools/core";
 import { useEditorWidth } from "../hooks/useEditorWidth.js";
 import { useLatestRef } from "../hooks/useLatestRef.js";
 import type { SharePayload } from "../utils/inline-share.js";
@@ -81,7 +81,7 @@ interface AppShellProps {
    * detail panel's "Jump to editor" and Cmd/Ctrl+click are offered. Without it,
    * the jump goes to the app's own editor, and an editor-less mode has none.
    */
-  onRevealNode?: (nodeId: string, filePath: string) => void;
+  onRevealNode?: (nodeId: string, filePath: string, orgPath?: readonly string[]) => void;
   /** The host cannot write files yet: GUI writes (edge direction) are not offered. */
   readOnly?: boolean;
   /**
@@ -133,6 +133,7 @@ export function AppShell({
     selectedDeployBlockId,
     highlightedNodeId,
     highlightAttribute,
+    highlightedNodePath,
     displayMode,
     currentFilePath,
     documentKey,
@@ -219,26 +220,36 @@ export function AppShell({
     viewPath,
   });
 
+  // The defining file is looked up here, not by the host: the index is the
+  // compile's, and the open file is the fallback for a node the index lacks.
+  const nodeFileIndex = views.system.nodeFileIndex;
+  const orgFileIndexByPath = views.org.orgFileIndexByPath;
+  const fileOfNode = useCallback(
+    (nodeId: string, orgPath?: readonly string[]) =>
+      orgPath ? orgFileIndexByPath.get(nodePathRefId(orgPath)) : nodeFileIndex.get(nodeId),
+    [nodeFileIndex, orgFileIndexByPath],
+  );
   const { handleEditorReady, handleJumpToEditor } = useJumpToEditor({
-    nodeFileIndex: views.system.nodeFileIndex,
+    fileOfNode,
     currentFilePath,
     fileContent,
     fs,
     dispatch,
   });
 
-  // The defining file is looked up here, not by the host: the index is the
-  // compile's, and the open file is the fallback for a node the index lacks.
-  const nodeFileIndex = views.system.nodeFileIndex;
-  const revealNode = useMemo(
-    () =>
-      onRevealNode
-        ? (nodeId: string) => {
-            const filePath = nodeFileIndex.get(nodeId) ?? currentFilePath;
-            if (filePath) onRevealNode(nodeId, filePath);
-          }
-        : undefined,
-    [onRevealNode, nodeFileIndex, currentFilePath],
+  const canJump = onRevealNode !== undefined || !hideEditor;
+  const jumpToDefinition = useCallback(
+    (nodeId: string, nodePath?: string | null) => {
+      // Only an org card's path starts with an organization.
+      const orgPath = activeView === "org" && nodePath ? parseNodePathRefId(nodePath) : undefined;
+      if (!onRevealNode) {
+        void handleJumpToEditor(nodeId, orgPath);
+        return;
+      }
+      const filePath = fileOfNode(nodeId, orgPath) ?? currentFilePath;
+      if (filePath) onRevealNode(nodeId, filePath, orgPath);
+    },
+    [activeView, onRevealNode, handleJumpToEditor, fileOfNode, currentFilePath],
   );
 
   const nav = useCrossNavigation({
@@ -393,6 +404,7 @@ export function AppShell({
     selectedDeployBlockId,
     highlightedNodeId,
     highlightAttribute,
+    highlightedNodePath,
     nodeMetadata,
     nodeMetadataByPath,
     // Passed straight through (#2015 point 8) — `usePreviewContextValue`'s arg
@@ -419,7 +431,7 @@ export function AppShell({
     exportBundlesAvailable: exportAvailable && !hasParseErrors,
     previewFocused,
     togglePreviewFocus,
-    onJumpToEditor: revealNode ?? (!hideEditor ? handleJumpToEditor : undefined),
+    onJumpToEditor: canJump ? jumpToDefinition : undefined,
     isOrgTreeViewOpen,
     toggleOrgTreeView,
     isTeamDependenciesOpen,
@@ -461,6 +473,7 @@ export function AppShell({
               <OutlineView
                 nodes={outline.nodes}
                 highlightedNodeId={highlightedNodeId}
+                highlightedNodePath={highlightedNodePath}
                 onSelectNode={outline.onSelectNode}
                 onActivateNode={outline.onActivateNode}
               />

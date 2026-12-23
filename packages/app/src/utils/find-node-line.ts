@@ -1,11 +1,21 @@
-import type { KrsFile, KrsNode, OrgNode } from "@karasu-tools/core";
+import { findOrgNode, type KrsFile, type KrsNode, type OrgNode } from "@karasu-tools/core";
 
 /**
  * Find the 0-based start line of a node in the KrsFile AST.
  * Returns null if the node is not found.
  * AST positions are 1-based, so we subtract 1 to convert to LSP/Monaco convention.
  */
-export function findNodeLine(krsFile: KrsFile, nodeId: string): number | null {
+export function findNodeLine(
+  krsFile: KrsFile,
+  nodeId: string,
+  /** A team's or member's full path, organization first: the id may name several (#4237). */
+  orgPath?: readonly string[],
+): number | null {
+  if (orgPath) {
+    const node = findOrgNode(krsFile.organizations, orgPath);
+    return node ? node.loc.start.line - 1 : null;
+  }
+
   function searchKrsNode(node: KrsNode): number | null {
     if (node.id === nodeId) return node.loc.start.line - 1;
     for (const child of node.children) {

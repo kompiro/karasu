@@ -473,6 +473,7 @@ export function PreviewColumn() {
           onOwnedServiceClick={view.onOwnedServiceClick}
           highlightedNodeId={view.highlightedNodeId}
           highlightAttribute={view.highlightAttribute}
+          highlightedNodePath={view.highlightedNodePath}
           onClearHighlight={view.onClearHighlight}
           onJumpToEditor={onJumpToEditor}
           nodeDiff={view.nodeDiff}

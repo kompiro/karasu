@@ -227,6 +227,27 @@ describe("PreviewPane", () => {
       expect(node?.classList.contains("karasu-highlighted")).toBe(true);
     });
 
+    it("lights the card at the highlighted path among cards of one id (#4237)", () => {
+      const svg = `<div data-node-id="T" data-node-path="A.T"></div><div data-node-id="T" data-node-path="B.T"></div>`;
+      const lit = (path: string | null) => {
+        const { container } = render(
+          <PreviewPane
+            {...baseProps()}
+            svg={svg}
+            highlightedNodeId="T"
+            highlightedNodePath={path}
+          />,
+        );
+        return [...container.querySelectorAll(".karasu-highlighted")].map((el) =>
+          el.getAttribute("data-node-path"),
+        );
+      };
+      expect(lit("B.T")).toEqual(["B.T"]);
+      expect(lit("C.T")).toEqual([]);
+      // A shared anchor carries the id alone: the first card.
+      expect(lit(null)).toEqual(["A.T"]);
+    });
+
     it("keeps .karasu-highlighted across a re-render that leaves the diagram unchanged (#2789)", () => {
       const svg = `<div data-node-id="svc"></div>`;
 
@@ -333,7 +354,7 @@ describe("PreviewPane", () => {
       // Click "Jump to editor" in the detail panel
       fireEvent.click(getByText(/Jump to editor/));
 
-      expect(onJumpToEditor).toHaveBeenCalledWith("leaf-svc");
+      expect(onJumpToEditor).toHaveBeenCalledWith("leaf-svc", null);
     });
 
     // ADR-177 / #3311: Cmd/Ctrl+click is the jump, on any node. A drillable
@@ -367,10 +388,38 @@ describe("PreviewPane", () => {
           () => container.querySelector("[data-node-id='parent-svc']")!,
           modifier,
         );
-        expect(onJumpToEditor).toHaveBeenCalledWith("parent-svc");
+        expect(onJumpToEditor).toHaveBeenCalledWith("parent-svc", null);
         expect(onDrillDown).not.toHaveBeenCalled();
       },
     );
+
+    it.each([
+      ["jumps to", "metaKey", "onJumpToEditor", ["T", "B.T"]],
+      ["expands", undefined, "onTeamToggle", ['["B","T"]']],
+    ] as const)("%s the clicked team among teams of one id (#4237)", (_, modifier, prop, args) => {
+      const handler = vi.fn<(...a: unknown[]) => void>();
+      const svg = `<div data-node-id="T" data-team-id="T" data-node-path="A.T"></div><div data-node-id="T" data-team-id="T" data-node-path="B.T"></div>`;
+      const { container } = render(
+        <PreviewPane {...baseProps()} svg={svg} {...{ [prop]: handler }} />,
+      );
+      const card = () => container.querySelector("[data-node-path='B.T']")!;
+      const pane = container.querySelector(".preview-container") as HTMLElement;
+      if (modifier) modifierClick(pane, card, modifier);
+      else click(pane, card);
+      expect(handler).toHaveBeenCalledWith(...args);
+    });
+
+    it("hands over the path of the team chip that was clicked (#4237)", () => {
+      const onTeamButtonClick = vi.fn<(id: string, path?: readonly string[]) => void>();
+      const svg = `<div data-team-button="T" data-team-path="B.T"></div>`;
+      const { container } = render(
+        <PreviewPane {...baseProps()} svg={svg} onTeamButtonClick={onTeamButtonClick} />,
+      );
+      click(container.querySelector(".preview-container") as HTMLElement, () =>
+        container.querySelector("[data-team-button]")!,
+      );
+      expect(onTeamButtonClick).toHaveBeenCalledWith("T", ["B", "T"]);
+    });
 
     it("jumps to the node a deploy card realizes, not its composite key", () => {
       const onJumpToEditor = vi.fn<(id: string) => void>();
@@ -384,7 +433,7 @@ describe("PreviewPane", () => {
         () => container.querySelector("[data-node-id='Api::api-pod']")!,
         "metaKey",
       );
-      expect(onJumpToEditor).toHaveBeenCalledWith("Api");
+      expect(onJumpToEditor).toHaveBeenCalledWith("Api", null);
 
       modifierClick(
         previewContainer,

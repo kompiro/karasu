@@ -1,4 +1,4 @@
-import { iconNameForNode, renderPictogram } from "@karasu-tools/core";
+import { iconNameForNode, nodePathRefId, renderPictogram } from "@karasu-tools/core";
 import { InjectedHtml } from "./InjectedHtml.js";
 
 /**
@@ -26,8 +26,10 @@ interface OutlineViewProps {
   nodes: OutlineNode[];
   /** Currently highlighted node id (shared with the preview). */
   highlightedNodeId: string | null;
+  /** The highlighted card's `nodePathRefId` path, when known: of rows sharing its id, only that one is selected. */
+  highlightedNodePath?: string | null;
   /** Single click — highlight the node in the preview. */
-  onSelectNode: (nodeId: string) => void;
+  onSelectNode: (nodeId: string, ancestorIds: string[]) => void;
   /**
    * Double click — drill the preview down to reveal the node. `ancestorIds`
    * is the chain of ancestor node ids (root first, parent last), used to
@@ -70,6 +72,7 @@ const ICON_SIZE = 16;
 export function OutlineView({
   nodes,
   highlightedNodeId,
+  highlightedNodePath = null,
   onSelectNode,
   onActivateNode,
 }: OutlineViewProps) {
@@ -86,6 +89,7 @@ export function OutlineView({
               ancestors={[]}
               depth={0}
               highlightedNodeId={highlightedNodeId}
+              highlightedNodePath={highlightedNodePath}
               onSelectNode={onSelectNode}
               onActivateNode={onActivateNode}
             />
@@ -102,7 +106,8 @@ interface OutlineItemProps {
   ancestors: string[];
   depth: number;
   highlightedNodeId: string | null;
-  onSelectNode: (nodeId: string) => void;
+  highlightedNodePath: string | null;
+  onSelectNode: (nodeId: string, ancestorIds: string[]) => void;
   onActivateNode: (nodeId: string, ancestorIds: string[]) => void;
 }
 
@@ -111,10 +116,14 @@ function OutlineItem({
   ancestors,
   depth,
   highlightedNodeId,
+  highlightedNodePath,
   onSelectNode,
   onActivateNode,
 }: OutlineItemProps) {
-  const selected = node.id === highlightedNodeId;
+  const selected =
+    node.id === highlightedNodeId &&
+    (highlightedNodePath === null ||
+      nodePathRefId([...ancestors, node.id]) === highlightedNodePath);
   const label = node.label ?? node.id;
   // Shared `(kind, tags) → icon` resolution with the preview's Icon Mode,
   // so tag-driven variants (`client[mobile]`, `resource[table]`, …) match.
@@ -127,7 +136,7 @@ function OutlineItem({
         type="button"
         className={`outline-item${selected ? " outline-item--selected" : ""}`}
         style={{ paddingLeft: 10 + depth * 14 }}
-        onClick={() => onSelectNode(node.id)}
+        onClick={() => onSelectNode(node.id, ancestors)}
         onDoubleClick={() => onActivateNode(node.id, ancestors)}
         aria-current={selected ? "true" : undefined}
         title={`${label} (${node.kind})`}
@@ -156,6 +165,7 @@ function OutlineItem({
             ancestors={childAncestors}
             depth={depth + 1}
             highlightedNodeId={highlightedNodeId}
+            highlightedNodePath={highlightedNodePath}
             onSelectNode={onSelectNode}
             onActivateNode={onActivateNode}
           />

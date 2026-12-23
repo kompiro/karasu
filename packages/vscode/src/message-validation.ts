@@ -88,7 +88,16 @@ export function parseWebviewMessage(data: unknown): WebviewMessage | null {
       return { type: "fs", id: m.id, op: m.op as HostFsOp, path: m.path };
     case "revealNode":
       if (!isNodeId(m.nodeId) || !isNonEmptyString(m.filePath)) return null;
-      return { type: "revealNode", nodeId: m.nodeId, filePath: m.filePath };
+      if (m.orgPath === undefined) {
+        return { type: "revealNode", nodeId: m.nodeId, filePath: m.filePath };
+      }
+      if (!Array.isArray(m.orgPath) || !m.orgPath.every(isNodeId)) return null;
+      return {
+        type: "revealNode",
+        nodeId: m.nodeId,
+        filePath: m.filePath,
+        orgPath: [...m.orgPath],
+      };
     case "openExternal":
       if (!isAllowedExternalUrl(m.url)) return null;
       return { type: "openExternal", url: m.url };

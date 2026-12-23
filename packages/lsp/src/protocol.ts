@@ -50,6 +50,8 @@ export const NodeAtPositionRequest = new RequestType<
 export interface PositionOfNodeParams {
   uri: string;
   nodeId: string;
+  /** A team's or member's full path, organization first: the id may name several (#4237). */
+  orgPath?: readonly string[];
 }
 
 export interface PositionOfNodeResult {

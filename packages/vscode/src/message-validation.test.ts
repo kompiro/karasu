@@ -87,6 +87,7 @@ describe("parseWebviewMessage (#3312, TPL-168)", () => {
     [{ type: "fs", id: 7, op: "readDir", path: "/p" }],
     [{ type: "fs", id: 9, op: "exists", path: "/p/a.krs.style" }],
     [{ type: "revealNode", nodeId: "Api", filePath: "/p/index.krs" }],
+    [{ type: "revealNode", nodeId: "T", filePath: "/p/index.krs", orgPath: ["B", "T"] }],
     [{ type: "openExternal", url: "https://example.com/" }],
     [{ type: "fs", id: 3, op: "writeFile", path: "/p/a.krs.style", content: "edge#a {}" }],
     [{ type: "fs", id: 4, op: "writeFile", path: "/p/a.krs", content: "x", base: "y" }],
@@ -123,6 +124,14 @@ describe("parseWebviewMessage (#3312, TPL-168)", () => {
     ["a missing path", { type: "fs", id: 1, op: "readFile" }],
     ["an empty node id", { type: "revealNode", nodeId: "", filePath: "/p/a.krs" }],
     ["a non-string file path", { type: "revealNode", nodeId: "Api", filePath: 3 }],
+    [
+      "an org path that is not a list",
+      { type: "revealNode", nodeId: "T", filePath: "/p/a.krs", orgPath: "B.T" },
+    ],
+    [
+      "an org path with an empty id",
+      { type: "revealNode", nodeId: "T", filePath: "/p/a.krs", orgPath: ["B", ""] },
+    ],
     ["a file: URL", { type: "openExternal", url: "file:///etc/passwd" }],
   ])("refuses %s", (_name, data) => {
     expect(parseWebviewMessage(data)).toBeNull();

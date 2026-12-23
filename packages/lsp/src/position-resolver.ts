@@ -1,4 +1,4 @@
-import { physicalTargetsOf, resolvePhysicalRef } from "@karasu-tools/core";
+import { findOrgNode, physicalTargetsOf, resolvePhysicalRef } from "@karasu-tools/core";
 import type { KrsFile, KrsNode, TeamNode } from "@karasu-tools/core";
 import type { Range } from "vscode-languageserver/node";
 import { toLspRange, type LspPosition } from "./lsp-position.js";
@@ -232,6 +232,12 @@ export function findRangeOfNode(
   if (!entry) return null;
 
   return toLspRange(entry);
+}
+
+/** The range of the team or member at `path` (organization first), or null. */
+export function findRangeOfOrgNode(krsFile: KrsFile, path: readonly string[]): Range | null {
+  const node = findOrgNode(krsFile.organizations, path);
+  return node ? toLspRange(node.loc) : null;
 }
 
 // ─── Phase 5 helpers ─────────────────────────────────────────────────────────
