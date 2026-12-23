@@ -11,6 +11,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { parse } from "@babel/parser";
 import { bundledWorkspaceDirs } from "./generate-third-party-notices.ts";
 
 /** A package as `## <name>@<version>` names it in `THIRD_PARTY_NOTICES.md`. */
@@ -45,9 +46,11 @@ export function packageDirOf(modulePath: string): string | null {
  * module's code with a `// <path>` line at column 0: the path as it is, spaces
  * included and nothing escaped, relative to the directory the build ran in
  * (`baseDir`), whatever the module's type (`.js`, `.json`, …). So the rest of
- * such a line (less a CRLF's `\r`) is the path, and it counts when it
- * resolves from `baseDir` to an existing file, wherever that is
- * (`../../node_modules/…` leaves `baseDir`). A comment that resolves to no
+ * such a comment is the path, and it counts when it resolves from `baseDir`
+ * to an existing file, wherever that is (`../../node_modules/…` leaves
+ * `baseDir`). The comments come from a parse of the bundle, so a line that
+ * only looks like one, inside a template literal or a block comment, is not
+ * read; a bundle that does not parse throws. A comment that resolves to no
  * file (a license banner, a word) is not a module, and one that names a
  * package's file which is not there throws. A minified bundle has none, so
  * the caller must check that the entry's own comment is among them before
@@ -55,18 +58,29 @@ export function packageDirOf(modulePath: string): string | null {
  */
 export function esbuildModulePaths(code: string, baseDir: string): string[] {
   const paths = new Set<string>();
-  for (const line of code.split("\n")) {
-    if (!line.startsWith("// ")) {
+  // A CommonJS bundle may `return` at the top level; an ESM one may not.
+  const { comments } = parse(code, {
+    sourceType: "unambiguous",
+    allowReturnOutsideFunction: true,
+  });
+  for (const comment of comments ?? []) {
+    if (
+      comment.type !== "CommentLine" ||
+      comment.loc?.start.column !== 0 ||
+      !comment.value.startsWith(" ")
+    ) {
       continue;
     }
-    const path = line.slice("// ".length).replace(/\r$/, "");
+    const path = comment.value.slice(1);
     if (path !== "" && isFile(resolve(baseDir, path))) {
       paths.add(path);
     } else if (packageDirOf(path) !== null) {
       // It names a package's file that is not there: the bundle was built
       // somewhere else, or the path was read wrong. Either way the set
       // would miss that package.
-      throw new Error(`The bundle's module comment "${line}" names no file under ${baseDir}.`);
+      throw new Error(
+        `The bundle's module comment "//${comment.value}" names no file under ${baseDir}.`,
+      );
     }
   }
   return [...paths];

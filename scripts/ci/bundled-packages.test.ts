@@ -97,6 +97,26 @@ describe("esbuildModulePaths (#4014)", () => {
     ]);
   });
 
+  it("reads no line inside a template literal or a block comment", () => {
+    const code = [
+      "// src/extension.ts",
+      "var help = `usage:",
+      "// node_modules/ghost/index.js",
+      "// node_modules/semver/index.js",
+      "`;",
+      "/*",
+      "// node_modules/ghost/index.js",
+      "*/",
+    ].join("\n");
+    expect(esbuildModulePaths(code, root)).toEqual(["src/extension.ts"]);
+  });
+
+  it("throws on a bundle it cannot parse", () => {
+    expect(() => esbuildModulePaths("// src/extension.ts\nvar = ;\n", root)).toThrow(
+      /Unexpected token/,
+    );
+  });
+
   it("throws on a comment that names a package file which is not there", () => {
     expect(() => esbuildModulePaths("// node_modules/ghost/index.js\n", root)).toThrow(/ghost/);
   });
