@@ -44,7 +44,7 @@ opaque origin で動かす場合、script が出す fetch には `SameSite=Lax` 
 
 第三者の内容を script で描画する面を足すとき:
 
-- [ ] その script が走る document の origin から、セッション cookie を読めないか（別ホスト、または opaque origin）
+- [ ] その script が走る document の origin から、セッション cookie を読めないか（別ホスト、または opaque origin） [guard: `packages/nest/src/routes/session-pages.test.ts`]
 - [ ] 状態を変える `POST` のルートがすべて `Origin` 検査を持つか。状態を変える `GET` のルートは、それぞれに script から起動されても効かない固有の検査（例: OAuth の state の二重送信）があるか
 - [ ] 同じホストで分離するなら、応答の CSP に `sandbox` があり `allow-same-origin` が無いか（テストでヘッダを検査する）。iframe で埋め込む場合は iframe の `sandbox` 属性も同様か
 - [ ] 描画に要る本文は document に埋め込まれていて、viewer がセッションを持つ origin の API を叩かずに動くか
