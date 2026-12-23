@@ -323,8 +323,8 @@ const REFERENCE_FORMS = [/^\$\{[^}]*\}$/, /^\{\{.*\}\}$/, /^<[^>]*>$/, /^\$[A-Z]
 /** `getSecret(name)` — a call, not a value. */
 const CALL_FORM = /^[A-Za-z_][A-Za-z0-9_]*\s*\(/;
 
-/** What a call or a `<…>` form starts with, read in place at the start of a value. */
-const OPENS_A_FORM = /[A-Za-z_][A-Za-z0-9_]*\s*\(|</y;
+/** What a call starts with (`CALL_FORM`), read in place at the start of a value. */
+const OPENS_A_CALL = /[A-Za-z_][A-Za-z0-9_]*\s*\(/y;
 
 /**
  * One parameter's value in a URL query, which `&` ends as well.
@@ -344,16 +344,16 @@ const OPEN_TEMPLATE = /^\$?\{[A-Za-z_][A-Za-z0-9_]*$/;
  * Whether an assignment inside another name's value plainly holds no secret of
  * its own, told from the start of its value without measuring all of it. A
  * later name can then be read inside the same value, and the scan stays linear.
- *
- * `<` counts even when nothing closes it: finding out means measuring.
  */
 export function isEmbeddedReference(text: string, nameAt: number, valueAt: number): boolean {
-  OPENS_A_FORM.lastIndex = valueAt;
-  if (OPENS_A_FORM.test(text)) return true;
+  OPENS_A_CALL.lastIndex = valueAt;
+  if (OPENS_A_CALL.test(text)) return true;
   if (!/[?&]/.test(text.charAt(nameAt - 1))) return false;
   QUERY_VALUE.lastIndex = valueAt;
   const value = QUERY_VALUE.exec(text)?.[0];
-  if (value === undefined || isPlaceholder(value)) return true;
+  if (value === undefined) return true;
+  // One `<…>` holding another is left to the caller, which measures it once.
+  if (isPlaceholder(value)) return !value.includes("<", 1);
   return OPEN_TEMPLATE.test(value) && text.charAt(QUERY_VALUE.lastIndex) === "}";
 }
 

@@ -485,10 +485,23 @@ describe("a secret inside the value of a name that is not one (#3879)", () => {
     );
   });
 
-  it("does not catch a value cut short by a raw `&`, or one after an open `<`", () => {
-    // The cost of reading a query by its `&`, and of not measuring after `<`.
+  it("does not catch a query value cut short by a raw `&`", () => {
+    // The cost of reading a query by its `&`.
     expect(redact(`url:https://host.example/?password=Ab1&${value}`).findings).toEqual([]);
-    expect(redact(`note:x/token=<${value}`).findings).toEqual([]);
+  });
+
+  it("reads `<` as a reference only when it is closed", () => {
+    expect(redact(`note:x/token=<${value}>`).findings).toEqual([]);
+    expect(redact(`note:x/token=<${value}`).text).toBe(`note:x/token=${bare}`);
+    expect(redact(`url:https://host.example/?token=<${value}`).text).toBe(
+      `url:https://host.example/?token=${bare}`,
+    );
+  });
+
+  it("looks inside a `<…>` that holds another one", () => {
+    expect(redact(`note:x/token=<a?password=${value}&b=<c>`).text).toBe(
+      `note:x/token=<a?password=${bare}`,
+    );
   });
 
   it("does not look inside the value of a secret name that comes first", () => {
@@ -522,6 +535,8 @@ describe("a secret inside the value of a name that is not one (#3879)", () => {
     ["many secret calls in one run", `note:${"token=f(".repeat(REPEATS)}`],
     ["many short runs", "note:abcdefgh ".repeat(REPEATS)],
     ["many `<` in one run", `note:${"token=<".repeat(REPEATS)}>`],
+    ["many `<` in one query", `note:${"?token=<".repeat(REPEATS)}>`],
+    ["many closed `<…>` in one run", `note:${"/token=<abcdefgh>".repeat(REPEATS)}`],
     ["many query parameters", `note:?${"token=abc&".repeat(REPEATS)}`],
   ])("scans %s in bounded time", (_name, hostile) => {
     const started = performance.now();
