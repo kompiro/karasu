@@ -3146,8 +3146,8 @@ system Shop {
 
     it("reports the wildcard stub collision, and leaves the named form silent", async () => {
       // The one layout where the rebuild adds a warning to an existing model.
-      // A whole-file import does not fill a stub — only `landDefinition`
-      // does — so the merged tree really holds two logical `Payment` nodes: the
+      // A whole-file import does not put a top-level definition into a stub —
+      // only `landDefinition` does — so the merged tree really holds two logical `Payment` nodes: the
       // childless stub drawn inside `EC`, and the parked definition carrying
       // `domain Billing`. Bare-id navigation lands on the stub, which is the
       // question the warning answers, and ADR-2550 already decided a parked
