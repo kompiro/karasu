@@ -34,6 +34,10 @@
  * box. A label whose default already sits outside a frame (its own run left
  * the frame) stays outside; one whose default is inside stays inside.
  *
+ * A ghost edge's label is placed after the real ones and also avoids the other
+ * ghost lines (#4135), which never obstruct a real label. When no clear seat
+ * beside its own line is left, it may cross a frame border that line crosses.
+ *
  * Overlap is *measured*, not eyeballed: `countLabelPenetrations` /
  * `countLabelOverlaps` / `countLabelLinePenetrations` /
  * `countLabelFrameCrossings` give the numeric guards the tests assert on
@@ -44,7 +48,19 @@ import type { ContainerRect, LayoutEdge, LayoutNode } from "./layout-types.js";
 import type { ResolvedEdgeStyle } from "../types/style.js";
 import { estimateTextWidth } from "./rendering-constants.js";
 import { labelAnchorWithSegment, ownLabelSegment, resolveLabelPosition } from "./edge-routing.js";
-import { segmentCrossesRect } from "./edge-geometry.js";
+import { countPolylineCrossings } from "./edge-geometry.js";
+import {
+  boundsIntersect,
+  growBox,
+  normalize,
+  perpendicular,
+  pointToRectDistance,
+  pointToSegmentDistance,
+  polylineBounds,
+  rectsOverlap,
+  segmentCrossesGrownBox,
+  unionBounds,
+} from "./label-geometry.js";
 import { BoxGrid, chooseCellSize } from "./spatial-grid.js";
 import { canvasLabel } from "./edge-label-disclosure.js";
 import { drawnFrame } from "./frame-geometry.js";
@@ -226,6 +242,15 @@ function reachableFrames(frames: FrameBorder[], box: Rect, maxShift: number): Ne
   return out;
 }
 
+/** Where the bounded search seats a label, and what the seat costs (`candidateCost`). */
+interface Seat {
+  anchor: Point;
+  box: Rect;
+  cost: number;
+  /** Whether it is off the default anchor. */
+  moved: boolean;
+}
+
 interface LabelPlacementOptions {
   /** Max nudge steps to try on each side of the edge (candidates = 2·maxSteps + 1). */
   maxSteps?: number;
@@ -252,6 +277,12 @@ const DEFAULT_MAX_STEPS = 6;
  */
 const COLLISION_COST = 2;
 const AMBIGUITY_COST = 1;
+
+/**
+ * How far from its own line a ghost label still reads as beside it, in font
+ * sizes (#4135): one nudge step off a horizontal line passes, two do not.
+ */
+const BESIDE_LINE_RATIO = 2;
 
 /**
  * Tolerance the spatial prefilter adds around a query box. The exact tests are
@@ -282,7 +313,8 @@ function edgeLabelWidth(label: string, fontSize: number): number {
  * `edgeLines` covers **every** non-ghost/cyclic edge, labelled or not: an
  * unlabelled edge's stroke obscures label text just as thoroughly as a labelled
  * one's (#2360). A cyclic edge whose label may be left off the canvas
- * (`label-display: auto`) joins both lists; a ghost edge joins `inputs` only.
+ * (`label-display: auto`) joins both lists. A ghost edge's line goes to
+ * `ghostLines`, which only ghost labels avoid (#4135).
  */
 export function buildLabelInputs(
   edges: LayoutEdge[],
@@ -373,45 +405,6 @@ export function edgeLine(index: number, points: Point[], strokeWidth: number): E
 }
 
 /**
- * Axis-aligned bounds of a polyline, grown by `pad` on every side. Degenerate
- * (zero width or height) for an axis-parallel run at `pad === 0`.
- */
-function polylineBounds(points: Point[], pad: number): Rect {
-  let minX = Number.POSITIVE_INFINITY;
-  let minY = Number.POSITIVE_INFINITY;
-  let maxX = Number.NEGATIVE_INFINITY;
-  let maxY = Number.NEGATIVE_INFINITY;
-  for (const p of points) {
-    if (p.x < minX) minX = p.x;
-    if (p.x > maxX) maxX = p.x;
-    if (p.y < minY) minY = p.y;
-    if (p.y > maxY) maxY = p.y;
-  }
-  return {
-    x: minX - pad,
-    y: minY - pad,
-    width: maxX - minX + pad * 2,
-    height: maxY - minY + pad * 2,
-  };
-}
-
-/** Axis-aligned bounds enclosing every rect; a zero rect at the origin when there are none. */
-function unionBounds(rects: Rect[]): Rect {
-  if (rects.length === 0) return { x: 0, y: 0, width: 0, height: 0 };
-  let minX = Number.POSITIVE_INFINITY;
-  let minY = Number.POSITIVE_INFINITY;
-  let maxX = Number.NEGATIVE_INFINITY;
-  let maxY = Number.NEGATIVE_INFINITY;
-  for (const r of rects) {
-    if (r.x < minX) minX = r.x;
-    if (r.y < minY) minY = r.y;
-    if (r.x + r.width > maxX) maxX = r.x + r.width;
-    if (r.y + r.height > maxY) maxY = r.y + r.height;
-  }
-  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
-}
-
-/**
  * Axis-aligned bounding box of a label drawn at `anchor`. Mirrors how
  * `renderEdge` emits the text: `text-anchor="middle"` (centred on `anchor.x`)
  * with the baseline at `anchor.y - 6`. The box spans the ascender height above
@@ -430,16 +423,6 @@ export function labelBox(anchor: Point, width: number, fontSize: number): Rect {
   };
 }
 
-/** True if two axis-aligned rectangles share positive-area interior overlap (touching does not count). */
-function rectsOverlap(a: Rect, b: Rect): boolean {
-  return (
-    a.x < b.x + b.width - 1e-6 &&
-    a.x + a.width > b.x + 1e-6 &&
-    a.y < b.y + b.height - 1e-6 &&
-    a.y + a.height > b.y + 1e-6
-  );
-}
-
 /** Count of `boxes` entries that overlap at least one obstacle rect (label↔node penetrations). */
 export function countLabelPenetrations(boxes: Rect[], obstacles: Rect[]): number {
   let n = 0;
@@ -447,18 +430,6 @@ export function countLabelPenetrations(boxes: Rect[], obstacles: Rect[]): number
     if (obstacles.some((o) => rectsOverlap(box, o))) n++;
   }
   return n;
-}
-
-/**
- * Inclusive AABB intersection, used only as a cheap reject before the exact
- * segment test. Inclusive (not strict-interior like `rectsOverlap`) because an
- * axis-parallel polyline's bounds are degenerate — a horizontal line has zero
- * height, and a strict test would reject every one of them.
- */
-function boundsIntersect(a: Rect, b: Rect): boolean {
-  return (
-    a.x <= b.x + b.width && a.x + a.width >= b.x && a.y <= b.y + b.height && a.y + a.height >= b.y
-  );
 }
 
 /**
@@ -480,31 +451,6 @@ function boxCrossedByLine(box: Rect, line: EdgeLine): boolean {
     if (segmentCrossesGrownBox(line.points[i], line.points[i + 1], grown)) return true;
   }
   return false;
-}
-
-/** `box` grown by `pad` on every side — the box itself when `pad` is 0. */
-function growBox(box: Rect, pad: number): Rect {
-  return pad === 0
-    ? box
-    : { x: box.x - pad, y: box.y - pad, width: box.width + pad * 2, height: box.height + pad * 2 };
-}
-
-/**
- * One segment's share of `boxCrossedByLine`: does the segment `a`–`b` cross the
- * interior of the (already grown) box? An inclusive bounds reject runs first —
- * a segment whose bounds lie strictly outside the box has no point inside it,
- * so the clip would return false anyway; this only skips its work (#2760).
- */
-function segmentCrossesGrownBox(a: Point, b: Point, grown: Rect): boolean {
-  if (
-    Math.max(a.x, b.x) < grown.x ||
-    Math.min(a.x, b.x) > grown.x + grown.width ||
-    Math.max(a.y, b.y) < grown.y ||
-    Math.min(a.y, b.y) > grown.y + grown.height
-  ) {
-    return false;
-  }
-  return segmentCrossesRect(a, b, grown);
 }
 
 /**
@@ -825,33 +771,6 @@ function pointToPolylineDistance(p: Point, line: EdgeLine): number {
   return Math.max(0, best - line.halfStroke);
 }
 
-/** Shortest distance from `p` to the segment `a`–`b` (not the infinite line). */
-function pointToSegmentDistance(p: Point, a: Point, b: Point): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const lenSq = dx * dx + dy * dy;
-  if (lenSq < 1e-12) return Math.hypot(p.x - a.x, p.y - a.y);
-  // Project p onto the segment, clamped to its ends.
-  let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq;
-  t = t < 0 ? 0 : t > 1 ? 1 : t;
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
-}
-
-/** Shortest distance from `p` to a rectangle; 0 when `p` is inside it. */
-function pointToRectDistance(p: Point, r: Rect): number {
-  const dx = Math.max(r.x - p.x, 0, p.x - (r.x + r.width));
-  const dy = Math.max(r.y - p.y, 0, p.y - (r.y + r.height));
-  return Math.hypot(dx, dy);
-}
-
-/** Unit vector perpendicular to `dir`. Falls back to straight up for a zero-length chord (self-loop). */
-function perpendicular(dir: Point): Point {
-  const len = Math.hypot(dir.x, dir.y);
-  if (len < 1e-6) return { x: 0, y: -1 };
-  // Rotate the chord 90°: (dx, dy) -> (-dy, dx), then normalise.
-  return { x: -dir.y / len, y: dir.x / len };
-}
-
 /**
  * Resolve auto label positions. Returns a map `edgeIndex -> anchor` containing
  * **only** labels that were nudged off their default; edges absent from the map
@@ -925,56 +844,63 @@ export function resolveLabelPlacements(
     const reachable = reachableLines(pool, label, maxSteps * step);
     index.restrictTo(reachable);
     const defaultBox = labelBox(label.anchor, label.width, label.fontSize);
-    // A ghost label may cross a border its own line crosses (#4135): its line
-    // leaves one system's frame for another's, and a label beside the line reads
-    // as that line's, where one pushed clear of both frames reads as no line's.
-    const nearFrames = reachableFrames(frames, defaultBox, maxSteps * step).filter(
-      (frame) =>
-        !(label.late === true && ownLine !== undefined && linesCross(ownLine, frame.border.line)),
-    );
+    const nearFrames = reachableFrames(frames, defaultBox, maxSteps * step);
 
-    let bestAnchor = label.anchor;
-    let bestBox = defaultBox;
-    let bestCost = Number.POSITIVE_INFINITY;
-    let bestDist = 0;
-    for (const [i, j] of candidates) {
-      const dp = i * step;
-      const dt = j * step;
-      const anchor: Point = {
-        x: label.anchor.x + perp.x * dp + tang.x * dt,
-        y: label.anchor.y + perp.y * dp + tang.y * dt,
+    /** The best seat in the bounded search that keeps to `held`'s sides. */
+    const seek = (held: NearFrame[]): Seat => {
+      let best: Seat = {
+        anchor: label.anchor,
+        box: defaultBox,
+        cost: Number.POSITIVE_INFINITY,
+        moved: false,
       };
-      const box = labelBox(anchor, label.width, label.fontSize);
-      const cost = candidateCost(
-        box,
-        anchor,
-        label,
-        obstacles,
-        index,
-        reachable,
-        ownLine,
-        nearFrames,
-        bestCost,
-      );
-      if (cost === 0) {
-        // Candidates are ordered by increasing displacement, so the first clear
-        // one is the smallest move (and (0,0) is first → a clear default stays put).
-        bestAnchor = anchor;
-        bestBox = box;
-        bestCost = 0;
-        bestDist = i * i + j * j;
-        break;
+      for (const [i, j] of candidates) {
+        const dp = i * step;
+        const dt = j * step;
+        const anchor: Point = {
+          x: label.anchor.x + perp.x * dp + tang.x * dt,
+          y: label.anchor.y + perp.y * dp + tang.y * dt,
+        };
+        const box = labelBox(anchor, label.width, label.fontSize);
+        const cost = candidateCost(
+          box,
+          anchor,
+          label,
+          obstacles,
+          index,
+          reachable,
+          ownLine,
+          held,
+          best.cost,
+        );
+        // Best-effort tiebreak: strictly fewer collisions wins. Equal cost never
+        // wins because candidates come in order of displacement, so a later one
+        // is never nearer — which is also what lets `candidateCost` stop
+        // counting at the best cost so far without changing the result.
+        if (cost < best.cost) best = { anchor, box, cost, moved: i !== 0 || j !== 0 };
+        // The first clear candidate is the smallest move (and (0,0) is first →
+        // a clear default stays put).
+        if (cost === 0) break;
       }
-      // Best-effort tiebreak: strictly fewer collisions wins. Equal cost never
-      // wins because `dist` is exactly the key `candidateOffsets` sorts by, so a
-      // later candidate is never nearer — which is also what lets
-      // `candidateCost` stop counting at `bestCost` without changing the result.
-      const dist = i * i + j * j;
-      if (cost < bestCost) {
-        bestCost = cost;
-        bestAnchor = anchor;
-        bestBox = box;
-        bestDist = dist;
+      return best;
+    };
+
+    let seat = seek(nearFrames);
+    // A ghost label may cross a border its own line crosses, but only to stay
+    // beside that line (#4135): the line leaves one system's frame for
+    // another's, and a label pushed clear of both frames reads as no line's.
+    // While a clear seat beside the line exists, the border rule holds (#3155).
+    if (label.late === true && ownLine !== undefined) {
+      const beside = (box: Rect) =>
+        boxCrossedByLine(growBox(box, label.fontSize * BESIDE_LINE_RATIO), ownLine);
+      const held = nearFrames.filter(
+        (frame) => countPolylineCrossings(ownLine.points, [frame.border.line.points]) === 0,
+      );
+      if (held.length < nearFrames.length && !(seat.cost === 0 && beside(seat.box))) {
+        const across = seek(held);
+        if (across.cost < COLLISION_COST && across.cost <= seat.cost && beside(across.box)) {
+          seat = across;
+        }
       }
     }
 
@@ -988,35 +914,15 @@ export function resolveLabelPlacements(
     // clear but nearer another edge's line than its own is still readable, and
     // it was drawn before this property existed; ambiguity steers where a
     // label goes (#2360), it does not decide whether it is drawn.
-    if (bestCost >= COLLISION_COST && label.deferrable) {
+    if (seat.cost >= COLLISION_COST && label.deferrable) {
       label.deferred = true;
       continue;
     }
-    obstacles.add(bestBox);
-    if (bestDist !== 0) overrides.set(label.index, bestAnchor);
+    obstacles.add(seat.box);
+    if (seat.moved) overrides.set(label.index, seat.anchor);
   }
 
   return overrides;
-}
-
-/** Whether any segment of `a` crosses any segment of `b`. */
-function linesCross(a: EdgeLine, b: EdgeLine): boolean {
-  if (!boundsIntersect(a.bounds, b.bounds)) return false;
-  for (let i = 0; i < a.points.length - 1; i++) {
-    for (let j = 0; j < b.points.length - 1; j++) {
-      if (segmentsCross(a.points[i], a.points[i + 1], b.points[j], b.points[j + 1])) return true;
-    }
-  }
-  return false;
-}
-
-function segmentsCross(p1: Point, p2: Point, q1: Point, q2: Point): boolean {
-  const d = (a: Point, b: Point, c: Point) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-  const d1 = d(q1, q2, p1);
-  const d2 = d(q1, q2, p2);
-  const d3 = d(p1, p2, q1);
-  const d4 = d(p1, p2, q2);
-  return d1 * d2 < 0 && d3 * d4 < 0;
 }
 
 /**
@@ -1044,11 +950,4 @@ function candidateOffsets(maxSteps: number): [number, number][] {
   });
   candidateCache.set(maxSteps, offsets);
   return offsets;
-}
-
-/** Unit vector along `dir`. Falls back to horizontal for a zero-length chord. */
-function normalize(dir: Point): Point {
-  const len = Math.hypot(dir.x, dir.y);
-  if (len < 1e-6) return { x: 1, y: 0 };
-  return { x: dir.x / len, y: dir.y / len };
 }

@@ -898,6 +898,12 @@ its reach is clear, the label is left off the canvas instead of being
 drawn there, and the labels placed after it may use the room. A canvas whose labels all find a clear
 position is identical under `auto` and `always`.
 
+The label of a ghost edge (an edge to or from a card outside the current
+view's scope) also keeps off the lines of the other ghost edges, while a
+ghost line never moves the label of any other edge. When no clear
+position is left beside its own line, it may cross a frame border that
+its own line crosses, so that it stays with the line it names.
+
 A label left off the canvas stays reachable on the same surface. The
 edge carries the authored text as `data-edge-label` and in a `<title>`,
 and is marked `data-edge-label-withheld="deferred"`.

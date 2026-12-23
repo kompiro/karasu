@@ -831,6 +831,11 @@ canvas から外す。外した label の場所は、
 後から置く label が使える。全部の label が重ならずに置ける canvas は、
 `auto` でも `always` でも同じ出力になる。
 
+ghost edge（いまの view の範囲の外にある card と結ぶ edge）の label は、
+ほかの ghost edge の線も避ける。ghost edge の線が、ghost でない edge の
+label を動かすことはない。自分の線の近くに空いた位置が無いときに限り、
+自分の線が横切る枠の線を越えてよい。どの線の label かが分かる位置に留めるためである。
+
 canvas から外した label には、同じ surface 上で必ず届く。edge は書いた
 文字列を `data-edge-label` と `<title>` に持ち、
 `data-edge-label-withheld="deferred"` が付く。
