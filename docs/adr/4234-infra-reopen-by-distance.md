@@ -36,7 +36,7 @@ assumptions:
 
 ## 背景
 
-spec の S4.5 は、複数のファイルに書いた infra block（`database` / `queue` / `storage`）に S3 と同じ規則を当てると書いていた。実装は、マージ先になった宣言の値だけを残していた。entry からの距離を比べず、空の値も埋めなかった。
+spec の S4.5 は、複数のファイルに書いた infra block（`database` / `queue` / `storage`）に S3 と同じ規則を当てると書いていた。実装は、`facets` を除き、マージ先になった宣言の値だけを残していた。entry からの距離を比べず、空の値も埋めなかった。
 
 ```krs fragment
 // index.krs
@@ -53,12 +53,12 @@ ADR-3809 は `system` のリストを和集合にしたとき、infra block の�
 
 ## 決定
 
-**再オープンした infra block の値は、再オープンした `system` と同じ規則で決める。違いは、`label` と `description` が衝突しても診断を出さないことだけである。**
+**再オープンした infra block の値は、再オープンした `system` と同じ規則で決める。違いは 2 つで、`label` と `description` が衝突しても診断を出さないことと、path import でも値を持ち込むこと（決定 3）である。**
 
 1. **`label` と `description` は、entry にいちばん近いファイルのものを使う。** 近いファイルに無い値は、深いファイルの値で埋める。同じ距離なら、先の `import` のものを使う
 2. **タグ・アノテーション・`link` は、すべての宣言のものの和集合にする。** 並び、重複、アノテーションのパラメータの扱いは ADR-3809 の決定 1〜3 と同じである。前から和集合だった `facets` も、マージした順ではなく距離で並べる
-3. **ブロックの中への path import（`import { UserDB.users }`）でも同じ値を持ち込む**
-4. **置き場所の無い bare id の import は、名指した infra block の値がモデルに欠けているときも `import-target-not-placed` で知らせる。** これまでは leaf と facet だけを比べていた
+3. **ブロックの中への path import（`import { UserDB.users }`）でも同じ値を持ち込む。** すでにある `system` への path import は、まだ値を持ち込まない（[#3720](https://github.com/kompiro/karasu/issues/3720)）
+4. **置き場所の無い bare id の import は、名指した infra block の値がモデルに欠けているときも `import-target-not-placed` で知らせる。** これまでは中身（leaf・エッジ・境界）と `facets` だけを比べ、ラベルやタグなどの不足は知らせなかった
 
 リストは、マージのたびに作り直さず、entry のモデルに対して最後に 1 回だけまとめる。マージでは、どの宣言が合わさったかだけを記録する。`system` のリストと `organization` の `link` も同じ仕組みに載せる。
 
@@ -80,4 +80,4 @@ ADR-3809 は `system` のリストを和集合にしたとき、infra block の�
 - **近いファイルから、深いファイルのタグやアノテーションを外す手段は無い。** ADR-3809 と同じである
 - **遅くなった形が 1 つある。** 多くのファイルが、同じ長い宣言の列の上に同じブロックをそれぞれ再オープンし、どれも置き場所の無い bare id で import される形である。1,000 ファイル、1,000 宣言、タグ 200 個で 0.5 秒が 1.7 秒になる。避けるには全マージのリストをメモリに持つことになるので、kompiro がこのまま受け入れた（[決定](https://github.com/kompiro/karasu/pull/4243#issuecomment-8000116337)）
 - **再オープンされたブロックの 1 つの宣言に同じ `link` やアノテーションを 2 回書くと、1 つにまとまる。** S3 の「同じものは 1 つにまとめる」に合う
-- infra block に欄を足すと、`INFRA_MERGE_POLICY` に規則を書くまで型検査が通らない。再オープンした `system` には同じ仕組みが無く、ADR-3809 のとおりレビューで見る
+- infra block に欄を足すと、`INFRA_MERGE_POLICY`（`properties` の中のキーは `INFRA_PROPERTY_POLICY`）に規則を書くまで型検査が通らない。再オープンした `system` には同じ仕組みが無く、ADR-3809 のとおりレビューで見る
