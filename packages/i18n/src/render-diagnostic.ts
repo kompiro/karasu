@@ -155,6 +155,10 @@ export function renderDiagnostic(d: Diagnostic, t: TranslateFn): string {
       return t("diagnostic.duplicateEdgeLabel.message", d.params);
     case "two-way-edge":
       return t("diagnostic.twoWayEdge.message", d.params);
+    case "label-on-later-line":
+      return d.params.construct === "edge"
+        ? t("diagnostic.labelOnLaterLine.edge")
+        : t("diagnostic.labelOnLaterLine.link");
     case "ambiguous-edge-base":
       return t("diagnostic.ambiguousEdgeBase.message", d.params);
     case "style-token-type-mismatch":

@@ -10,8 +10,8 @@ import type { WarningKind } from "@karasu-tools/core";
  * It is a `Record` over `WarningKind` whose entries require both axes and a
  * reason, so a new kind fails typecheck until its side on each axis is written
  * down. Which side is right stays a judgment; the table forces the judgment to
- * be recorded. `single-document-context.test.ts` holds the `suppressed` and
- * `fires-on-imported-target` entries to fixtures.
+ * be recorded. `single-document-context.test.ts` holds the `suppressed`,
+ * `fires-on-imported-target` and `declines-with-imports` entries to fixtures.
  *
  * `sheets` — what the missing stylesheets do to the kind:
  * - `independent`: the kind reads no stylesheet.
@@ -30,13 +30,17 @@ import type { WarningKind } from "@karasu-tools/core";
  *   declared in an imported file, so here it fires on a target that exists.
  *   Unless `singleDocument` is `suppressed`, that false positive reaches the
  *   editor today.
+ * - `declines-with-imports`: it reports a reference whose target may be
+ *   declared in an imported file, so it does not decide while the document has
+ *   imports (`analyze()` declines it, #3726, ADR-2410). A document with no
+ *   imports reports a target that names nothing, as the app and the CLI do.
  *
  * `singleDocument: "suppressed"` drops the kind in the LSP. `computeDiagnostics`
  * filters on it.
  */
 export interface SingleDocumentSide {
   sheets: "independent" | "dependent" | "suppressed" | "not-analyzed";
-  imports: "local" | "under-reports" | "fires-on-imported-target";
+  imports: "local" | "under-reports" | "fires-on-imported-target" | "declines-with-imports";
   singleDocument?: "suppressed";
   why: string;
 }
@@ -53,15 +57,29 @@ const UNDER = (why: string): SingleDocumentSide => ({
   why,
 });
 
-/** Fires in the LSP today when the target sits in an imported file. */
-const FIRES = (why: string): SingleDocumentSide => ({
+/** Silent while the document has imports, since the target may be declared there. */
+const DECLINES = (why: string): SingleDocumentSide => ({
   sheets: "independent",
-  imports: "fires-on-imported-target",
-  why: `${why} Fires in the LSP today when the target is declared in an imported file.`,
+  imports: "declines-with-imports",
+  why: `${why} The target may be declared in an imported file, so a document with imports does not decide it.`,
 });
 
-const UNASSIGNED = FIRES(
-  "Reports a top-level node no team owns; the owns line may be in an imported organization.",
+/**
+ * Fires in the LSP even when the target sits in an imported file. ADR-2173 keeps
+ * facet-not-declared firing there on purpose and names unresolved-handles as
+ * making the same trade; #3726 kept both.
+ */
+const KEPT_BY_ADR_2173 = (why: string): SingleDocumentSide => ({
+  sheets: "independent",
+  imports: "fires-on-imported-target",
+  why:
+    `${why} It fires even when the target is declared in an imported file, accepting that ` +
+    "false positive to keep a typo flagged in the editor, where it is made (ADR-2173, kept by #3726).",
+});
+
+const UNASSIGNED = LOCAL(
+  "Reports a node that sits at the top level, in no system. It reads no owns line, so the " +
+    "merged model reports the same node.",
 );
 
 const STYLE_VALUE: SingleDocumentSide = {
@@ -95,7 +113,7 @@ export const SINGLE_DOCUMENT_CONTEXT: Record<WarningKind, SingleDocumentSide> = 
   },
   "missing-runtime": LOCAL("Looks at a deploy node's own properties."),
   "missing-realizes": LOCAL("Looks at a deploy node's own properties."),
-  "unresolved-realizes": FIRES("Reports a realizes target that resolves to no node."),
+  "unresolved-realizes": DECLINES("Reports a realizes target that resolves to no node."),
   "invalid-owns": UNDER(
     "Since #2410 it names a kind only for an id that resolves in the model it was handed, so a " +
       "target in another file resolves to nothing here. The existence check " +
@@ -105,13 +123,11 @@ export const SINGLE_DOCUMENT_CONTEXT: Record<WarningKind, SingleDocumentSide> = 
   "unassigned-domain": UNASSIGNED,
   "unassigned-service": UNASSIGNED,
   "unassigned-client": UNASSIGNED,
-  "unresolved-handles": FIRES("Reports a handles target that resolves to no node."),
+  "unresolved-handles": KEPT_BY_ADR_2173("Reports a handles domain no edge target exposes."),
   "unassigned-database": UNASSIGNED,
   "unassigned-queue": UNASSIGNED,
   "unassigned-storage": UNASSIGNED,
-  "unassigned-resource": FIRES(
-    "Reports a bare resource id that resolves to no store or entity; the store may be imported.",
-  ),
+  "unassigned-resource": DECLINES("Reports a bare resource id that resolves to no entity."),
   "cross-system-ref-implicit-external": UNDER(
     "Fires only when the target system resolves within this document.",
   ),
@@ -139,7 +155,7 @@ export const SINGLE_DOCUMENT_CONTEXT: Record<WarningKind, SingleDocumentSide> = 
   ),
   "edge-target-ambiguous": UNDER("Needs every candidate for the endpoint in this document."),
   "cyclic-dependency": UNDER("Needs every edge of the cycle in this document."),
-  "delivers-target-not-client": FIRES(
+  "delivers-target-not-client": DECLINES(
     "Reports a delivers target that is not a client in the model it was handed.",
   ),
   "client-capability-duplicate": LOCAL("Compares a client's own capability lines."),
@@ -149,15 +165,18 @@ export const SINGLE_DOCUMENT_CONTEXT: Record<WarningKind, SingleDocumentSide> = 
   "annotation-not-builtin": LOCAL("Checks an annotation against the builtin list."),
   "style-tag-selector-not-builtin": SHEET_CONTENT,
   "style-annotation-selector-not-builtin": SHEET_CONTENT,
-  "facet-not-declared": FIRES("Reports a facets reference that names no declared facet block."),
+  "facet-not-declared": KEPT_BY_ADR_2173(
+    "Reports a facets reference that names no declared facet block.",
+  ),
   "entity-anchor-collision": UNDER("Needs both colliding entities in this document."),
   "legend-ref-unresolved": {
     sheets: "suppressed",
-    imports: "fires-on-imported-target",
+    imports: "declines-with-imports",
     why:
       "A ref resolves when a node uses its target or a style rule selects it. With no sheet, a " +
-      "ref only a stylesheet selects (ref @planned) fires here though the app is silent, and a " +
-      "target used only in an imported file fires too. Both reach the editor today.",
+      "ref only a stylesheet selects (ref @planned) fires here though the app is silent, and " +
+      "that reaches the editor today. A target may be used only in an imported file, so a " +
+      "document with imports does not decide it.",
   },
   "style-column-ignored-non-system-view": {
     sheets: "not-analyzed",

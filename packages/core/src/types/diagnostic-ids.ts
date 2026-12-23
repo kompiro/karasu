@@ -149,6 +149,7 @@ export const DIAGNOSTIC_IDS: Readonly<Record<DiagnosticCode | WarningKind, Diagn
   "two-way-edge": "KRS117",
   "import-target-not-placed": "KRS118",
   "drill-anchor-shared": "KRS119",
+  "label-on-later-line": "KRS120",
 };
 
 /**

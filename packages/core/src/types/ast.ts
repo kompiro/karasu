@@ -4,6 +4,7 @@ import type { KrsEdge } from "./edge.js";
 import type { ClientResource, ClientCapability } from "./client.js";
 import type { ResourceOperation } from "../spec/operations.js";
 import type { DIAGNOSTIC_SEVERITY } from "./diagnostic-severity.js";
+import type { EdgeDiagnosticParams } from "./edge-diagnostic-params.js";
 import type { ImportDiagnosticParams } from "./import-diagnostic-params.js";
 import type { RenderDiagnosticParams } from "./render-diagnostic-params.js";
 
@@ -832,7 +833,8 @@ export type { DiagnosticSeverity } from "./diagnostic-severity.js";
  *
  * See ADR-34.
  */
-export interface DiagnosticParamsByCode extends ImportDiagnosticParams, RenderDiagnosticParams {
+export interface DiagnosticParamsByCode
+  extends EdgeDiagnosticParams, ImportDiagnosticParams, RenderDiagnosticParams {
   // ── Token / parse structure ─────────────────────────────────────────────
   "token-type-mismatch": { expected: string; got: string; value: string };
   "unexpected-token-root": { tokenType: string; value: string };
@@ -874,7 +876,6 @@ export interface DiagnosticParamsByCode extends ImportDiagnosticParams, RenderDi
   // (`@depracated`). Rejected: an error, kept out of the model (#2677).
   "annotation-possible-typo": { annotation: string; suggestion: string };
   "link-url-scheme-not-allowed": { url: string; scheme: string };
-  "edge-source-mismatch": { from: string; parentId: string };
   "client-resource-invalid-kind": { kind: string; name: string };
   "unknown-resource-operation": { operation: string; resourceId: string };
   "duplicate-resource-operation": { operation: string; resourceId: string };
@@ -942,10 +943,6 @@ export interface DiagnosticParamsByCode extends ImportDiagnosticParams, RenderDi
   // `domain` at the same depth and a multi-match is uniform by construction
   // (multi-tenant broadcast). A code that can never fire is a code that lies
   // about what the checker looks at, so there is none (#2549).
-  "duplicate-edge-id": { authorId: string };
-  "duplicate-edge-label": { label: string };
-  "two-way-edge": { written: string; arrow: string };
-  "ambiguous-edge-base": { fromId: string; toId: string; arrow: "->" | "-->"; base: string };
 
   // ── Style parser ────────────────────────────────────────────────────────
   "style-token-type-mismatch": { expected: string; got: string; value: string };

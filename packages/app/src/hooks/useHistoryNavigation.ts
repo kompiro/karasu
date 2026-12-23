@@ -45,7 +45,7 @@ export function useHistoryNavigation({
   activeView: ActiveView;
   viewPath: string[];
   currentFilePath: string | null;
-  /** Maps system service/domain IDs to their viewPath in the system/deploy view. */
+  /** Maps a system-view hash's leaf id to its viewPath: the node-path index plus usecase levels (#4189). */
   nodePathIndex: Map<string, string[]>;
   /** Maps org team IDs to the viewPath needed to show that team's children. Optional. */
   orgPathIndex?: Map<string, string[]>;

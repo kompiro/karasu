@@ -1,3 +1,4 @@
+// oxlint-disable-next-line no-restricted-imports -- the page titles its unfurl from the one share payload in the query, with no files beside it to import from (TPL-239)
 import { compile } from "@karasu-tools/core";
 import { decodeShare } from "../utils/inline-share.js";
 

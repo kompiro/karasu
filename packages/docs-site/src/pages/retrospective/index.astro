@@ -7,112 +7,114 @@ import RetroLayout from "../../components/RetroLayout.astro";
   description="An index of karasu development retrospectives — periodic looks back at how the project grew, tracking commits, ADRs, and TPLs."
 >
   <style is:global slot="style">
-      header.hero {
-        padding: 72px 24px 44px;
-      }
-      .crow-mark {
-        font-size: 52px;
-      }
-      header.hero h1 {
-        font-size: 34px;
-      }
-      header.hero .sub {
-        color: var(--ink-dim);
-        font-size: 16px;
-        margin: 0 auto;
-        max-width: 640px;
-      }
-      .wrap {
-        max-width: 860px;
-        margin: 0 auto;
-        padding: 40px 24px 96px;
-      }
-      .edition {
-        display: block;
-        background: var(--bg-card);
-        border: 1px solid var(--line);
-        border-radius: 16px;
-        padding: 26px 28px;
-        margin: 18px 0;
-        position: relative;
-        overflow: hidden;
-        transition:
-          border-color 0.15s,
-          transform 0.15s;
-      }
-      .edition::before {
-        content: "";
-        position: absolute;
-        left: 0;
-        top: 0;
-        bottom: 0;
-        width: 5px;
-        background: var(--accent, var(--crow));
-      }
-      .edition:hover {
-        border-color: var(--crow);
-        transform: translateY(-2px);
-      }
-      .edition .etag {
-        display: inline-block;
-        font-size: 11.5px;
-        font-weight: 700;
-        color: #1a1a1a;
-        background: var(--crow);
-        border-radius: 20px;
-        padding: 2px 12px;
-        margin-bottom: 10px;
-      }
-      .edition h2 {
-        margin: 0 0 4px;
-        font-size: 22px;
-        color: var(--ink);
-      }
-      .edition .period {
-        color: var(--ink-dim);
-        font-size: 13px;
-        font-variant-numeric: tabular-nums;
-        margin: 0 0 12px;
-      }
-      .edition .blurb {
-        color: var(--ink);
-        font-size: 14px;
-        margin: 0 0 16px;
-      }
-      .edition .stats {
-        display: flex;
-        gap: 22px;
-        flex-wrap: wrap;
-        font-variant-numeric: tabular-nums;
-        font-size: 13px;
-        color: var(--ink-dim);
-      }
-      .edition .stats b {
-        font-size: 17px;
-      }
-      .edition .more {
-        margin-top: 16px;
-        color: var(--crow);
-        font-weight: 600;
-        font-size: 13.5px;
-      }
-      .upcoming {
-        text-align: center;
-        color: var(--ink-dim);
-        font-size: 13px;
-        border: 1px dashed var(--line);
-        border-radius: 14px;
-        padding: 20px;
-        margin-top: 26px;
-      }
-      .foot {
-        margin-top: 56px;
-      }
+    header.hero {
+      padding: 72px 24px 44px;
+    }
+    .crow-mark {
+      font-size: 52px;
+    }
+    header.hero h1 {
+      font-size: 34px;
+    }
+    header.hero .sub {
+      color: var(--ink-dim);
+      font-size: 16px;
+      margin: 0 auto;
+      max-width: 640px;
+    }
+    .wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 40px 24px 96px;
+    }
+    .edition {
+      display: block;
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 26px 28px;
+      margin: 18px 0;
+      position: relative;
+      overflow: hidden;
+      transition:
+        border-color 0.15s,
+        transform 0.15s;
+    }
+    .edition::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 5px;
+      background: var(--accent, var(--crow));
+    }
+    .edition:hover {
+      border-color: var(--crow);
+      transform: translateY(-2px);
+    }
+    .edition .etag {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #1a1a1a;
+      background: var(--crow);
+      border-radius: 20px;
+      padding: 2px 12px;
+      margin-bottom: 10px;
+    }
+    .edition h2 {
+      margin: 0 0 4px;
+      font-size: 22px;
+      color: var(--ink);
+    }
+    .edition .period {
+      color: var(--ink-dim);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      margin: 0 0 12px;
+    }
+    .edition .blurb {
+      color: var(--ink);
+      font-size: 14px;
+      margin: 0 0 16px;
+    }
+    .edition .stats {
+      display: flex;
+      gap: 22px;
+      flex-wrap: wrap;
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      color: var(--ink-dim);
+    }
+    .edition .stats b {
+      font-size: 17px;
+    }
+    .edition .more {
+      margin-top: 16px;
+      color: var(--crow);
+      font-weight: 600;
+      font-size: 13.5px;
+    }
+    .upcoming {
+      text-align: center;
+      color: var(--ink-dim);
+      font-size: 13px;
+      border: 1px dashed var(--line);
+      border-radius: 14px;
+      padding: 20px;
+      margin-top: 26px;
+    }
+    .foot {
+      margin-top: 56px;
+    }
   </style>
 
   <header class="hero">
     <div class="crow-mark">🐦‍⬛</div>
-    <h1><span class="jp">karasu</span> <span data-i="title"></span></h1>
+    <h1>
+      <span class="jp">karasu</span> <span data-i="title"></span>
+    </h1>
     <p class="sub" data-i="sub"></p>
   </header>
 
@@ -176,10 +178,7 @@ import RetroLayout from "../../components/RetroLayout.astro";
       document.getElementById("editions").innerHTML = EDITIONS.map((e) => {
         const c = e[lang];
         const stats = e.stats
-          .map(
-            (s) =>
-              `<div><b style="color:${s.color}">${s.num}</b> ${s[lang]}</div>`,
-          )
+          .map((s) => `<div><b style="color:${s.color}">${s.num}</b> ${s[lang]}</div>`)
           .join("");
         return `<a class="edition" style="--accent:${e.accent}" href="${e.href}?lang=${lang}">
           <span class="etag">${e.tag}</span>

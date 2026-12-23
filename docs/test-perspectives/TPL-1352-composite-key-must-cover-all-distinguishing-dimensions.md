@@ -25,6 +25,7 @@ discovered_from:
   - issue: "#4175"
   - issue: "#4179"
   - issue: "#4138"
+  - issue: "#4149"
   - root_cause_file: "packages/core/src/resolver/style-resolver.ts"
 related_to:
   - TPL-2167
@@ -55,6 +56,7 @@ scope:
 - 比較表示が edge を `(from, to)` だけで対にし、同じ 2 つの間の 2 本目の edge の追加・削除、ラベルや kind の変更がすべて「変更なし」になる（#4102）。状態は edge ごとのキー（`edgeDiffKey`: 端点・kind・書いたラベル）に書き、ペアのキーには畳んだ状態を置く。
 - 同じ取り違えが deploy ビューの比較に残る。コンテナの組ごとに 1 本だけ描く線をコンテナの組で対にし、ラベルの変更や、組の最初の edge の削除が「変更なし」になる（#4175）。描く線が kind を持たないとき、キーで引き直すと古い線と新しい線を区別できないので、状態は線そのものに載せる。
 - キーからラベルを外した派生 edge（domain edge から作るサービスの edge）は、外したラベルの代わりに、その裏の domain edge で変化を判定する。裏の一覧を 2 本以上のときだけ持つと、1 本の改名・差し替え・2 本目の追加が「変更なし」になる（#4179）。
+- org view が team を organization の無いパス（`["T"]`）で引き、2 つ目の organization の同じ id の team がどこからも開けない（#4149）。id が一意な範囲（1 つの organization の中）の外で引くなら、その範囲を名指す次元をパスに入れる。
 
 ## チェックリスト
 

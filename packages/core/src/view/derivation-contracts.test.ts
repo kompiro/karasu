@@ -658,6 +658,8 @@ const NOT_A_DERIVATION: Record<string, string> = {
   emptyGhostSynthesis: "the empty result",
   // org-view-extract.ts
   extractOrgView: "slices teams and members as authored",
+  resolveTeamChain: "walks a path to the teams it names, as authored",
+  buildOrgPathIndex: "indexes the authored teams by id, no relation",
   // resource-promotion.ts
   buildResourceInferredTagsMap: "the index applyInferredTags reads (applyInferredTags is a row)",
   buildResourceLabelMap: "an index from resource id to its label",

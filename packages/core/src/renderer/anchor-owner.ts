@@ -96,8 +96,10 @@ export interface SystemAnchorOwners {
  * `#krs-system-<id>` / `#krs-entity-<id>` through (`nodePathIndex`, TPL-1583),
  * so the static bundle and the app land on the same one (TPL-1827, #2933).
  *
- * An id the index does not cover (not one of its kinds) stands for the first
- * path the walk reaches it at, which is the level the bundle used to show.
+ * An id the index does not cover (not one of its kinds) stands for its path
+ * in `anchorPaths` (`buildSystemAnchorPaths`), the map the SPA restores such a
+ * hash through (#4189). An id neither covers stands for the first path the
+ * walk reaches it at, which is the level the bundle used to show.
  *
  * @param diagnostics The bundle's list, where a node left without a level is
  *   reported (`drill-anchor-shared`).
@@ -105,12 +107,13 @@ export interface SystemAnchorOwners {
 export function systemAnchorOwners(
   nodePathIndex: ReadonlyMap<string, readonly string[]>,
   diagnostics: Diagnostic[],
+  anchorPaths: ReadonlyMap<string, readonly string[]> = new Map(),
 ): SystemAnchorOwners {
   const firstSeen = new Map<string, string>();
   const namesNode = (path: readonly string[]): boolean => {
     const id = path[path.length - 1];
     const key = nodePathRefId(withoutUnassignedSegment(path));
-    const winner = nodePathIndex.get(id);
+    const winner = nodePathIndex.get(id) ?? anchorPaths.get(id);
     if (winner !== undefined) return nodePathRefId(winner) === key;
     const seen = firstSeen.get(id);
     if (seen === undefined) firstSeen.set(id, key);
@@ -123,9 +126,9 @@ export function systemAnchorOwners(
 }
 
 /**
- * The org view's counterpart. It tells ids apart, not teams: two teams of one
- * id in two organizations both name it, and the first one keeps it, as the org
- * drill-down does not tell them apart (#4149).
+ * The org view's counterpart. Two teams of one id in two organizations both
+ * name it, and the first one the walk writes a level for keeps it (#4149). The
+ * SPA restores the hash to the same one through `buildOrgPathIndex`.
  */
 export function orgAnchorOwner(diagnostics: Diagnostic[]): AnchorOwner {
   return anchorOwner("org", () => true, diagnostics);
