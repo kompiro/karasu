@@ -101,7 +101,7 @@ per-file で消してよいのは **他ファイルの宣言で解決が変わ�
 - [ ] 「cross-file で在る → 出ない」「どこにも無い → 出る」の両方を、code + severity を
       明示した absence/presence assertion で固定したか（[[TPL-1608]]）
 - [ ] **import 形ごとにケースがあるか** — wildcard / named（bare id・path 形）/ ディレクトリ。
-      wildcard だけ緑で named が赤という経路依存を、テストの形で禁止する [guard: `packages/core/src/fs/merged-space-codes.test.ts`]
+      wildcard だけ緑で named が赤という経路依存を、テストの形で禁止する
 
 ## 既知の対処パターン
 
@@ -125,8 +125,13 @@ per-file で消してよいのは **他ファイルの宣言で解決が変わ�
   `MERGED_SPACE_REFERENCE_CODES`）ごとに、参照する側を entry に、参照先を import する側に置いたモデルを、
   whole-file / directory / named（bare・path）/ 兄弟ファイル 2 本の各形で `compileProject` に通し、参照先があれば 0 件、
   無ければ 1 件であることを assert する。表は `satisfies Record<MergedSpaceReferenceCode, …>` なので、存在検証の
-  コードを集合に足すと表に行を足すまで型検査が落ち、足した行はすべての形を通る（チェックリスト「import 形ごとに
-  ケースがあるか」のガード）。形の一覧はテスト側の表なので、新しい import の形は自動では加わらない
+  コードを集合に足すと表に行を足すまで型検査が落ち、足した行は、named の形を外した行を除いて
+  すべての形を通る（named import で運べない参照先は、行に理由を書いて外せる）。形の一覧はテスト側の表なので、
+  新しい import の形は自動では加わらない。
+  集合は `ImportResolver` が各ファイルの結果から外すコードの一覧で、マージ後の判定は `resolve()` の中の個々の検証の
+  呼び出しが行う。存在検証の新しいコードを集合に足すことを強制する突き合わせは無いので、集合に載らないコードには
+  この表が届かない。そのため「cross-file で在る → 出ない・どこにも無い → 出る」と「import 形ごとにケースがあるか」の
+  2 項目は、どちらも印なしにしている。検証が出すコードと集合を突き合わせる検査ができたら、両方に印を付ける（#4014）
 
 ## 派生元 spec
 

@@ -14,10 +14,10 @@ Two surfaces resolve the same anchor:
 | **Static rendered SVG** (`buildDrillDownSvg` / all-views export) | Pure CSS `:target` + `:has()`. Opening `<svg-url>#krs-system-Payment` shows that level — no JavaScript. When two nodes share an id, the bundle emits one level for the anchor. For an id the node-path index covers (`service` / `domain` / `client`, top-level infra) that level is the node the SPA resolves the anchor to (the `nodePathIndex` winner); any other id keeps the first level in walk order, the level the SPA resolves it to (#4189). The other node's card is drawn without a link, and its uniquely named descendants keep their own levels, opened by their anchor (no card links to them) (#2933). |
 | **nest/app SPA** (`useHistoryNavigation`)                        | Parses the `#krs-…` hash on mount / `popstate` and drills + focuses through the node-path index. An id the index does not cover (a usecase, an infra block inside a system) drills to the level the static bundle shows for it, the first in walk order, so a usecase level survives a reload and opens from a copied URL (#4189). The index writes a top-level (Unassigned) node's path without a system segment (`["Api", "Parked"]`); a path without one resolves under the Unassigned frame first, and only falls back to a system's child when no top-level node walks it, so a top-level node sharing an id with a system's child is still reachable (#3113).                                                                                                                                             |
 
-Because both surfaces use the **same grammar**, one anchor is portable as long
-as no two ids of its view share it: the fragment you copy from a rendered SVG
-resolves in the app, and vice versa, for an id that `sanitizeId` rewrites
-(`a/b` to `a_b`) too. When two ids share it (`a_b` and `a/b`), the static SVG
+Because both surfaces use the **same grammar**, one anchor is portable (except
+the deploy view's, see below) as long as no two ids of its view share it: the
+fragment you copy from a rendered SVG resolves in the app, and vice versa, for
+an id that `sanitizeId` rewrites (`a/b` to `a_b`) too. When two ids share it (`a_b` and `a/b`), the static SVG
 opens the first level written and the app opens the view's top level (see
 `<id>` below).
 
@@ -81,6 +81,10 @@ whole-view tabs (`#krs-deploy`, `#krs-matrix`) and an org Tree View mode
 (`#krs-org-tree`); these carry no `<id>` segment and are intentionally outside
 the `anchorId` grammar. A share `target` for one of those views opens the view
 itself (no leaf), so `target.node` is only meaningful for `system` / `org`.
+
+**The deploy view's anchor is not portable between the two surfaces.** The
+static SVG draws it as one level named `#krs-deploy-root`, and the SPA's tab is
+`#krs-deploy`; neither surface opens the deploy view from the other's fragment.
 
 ## Carrying an anchor in a share URL
 
