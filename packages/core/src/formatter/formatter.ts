@@ -3,6 +3,7 @@ import { annotationParamKind } from "../parser/parser-keywords.js";
 import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type SourceRange, type Token } from "../types/tokens.js";
 import { quoteId } from "./quote-id.js";
+import { operationsLine } from "./operations-line.js";
 import { clientResourceLine } from "./client-resource-line.js";
 import { quoteString, emitDescription } from "./quote-string.js";
 import type {
@@ -482,7 +483,7 @@ class Printer {
     const indent = "  ".repeat(depth);
     const keyword = kindToKeyword(node.kind);
 
-    // Declaration parts: keyword id [tags] @annotations
+    // Declaration parts: keyword id [tags] @annotations #edgeId
     // Resource dot-notation refs serialise each segment separately so the
     // joined id (which contains a `.`) does not get wrapped in quotes.
     const idText =
@@ -492,6 +493,9 @@ class Printer {
     const decl: string[] = [keyword, idText];
     if (node.tags.length > 0) decl.push(`[${node.tags.join(", ")}]`);
     decl.push(...renderAnnotations(node.annotations, node.annotationParams));
+    // The id of the usecase -> resource edge. As on an edge, dropping it
+    // deletes an `edge#<id>` style selector's target (#4248).
+    if (node.kind === "resource" && node.authorId !== undefined) decl.push(`#${node.authorId}`);
 
     const trail = this.extractTrailing(node.loc.start.line);
     const rawPropLines = this.renderProperties(node, indent + "  ");
@@ -632,7 +636,7 @@ class Printer {
       Array.isArray(node.properties.operations) &&
       node.properties.operations.length > 0
     ) {
-      lines.push(`${indent}operations ${this.renderOperations(node.properties.operations)}`);
+      lines.push(operationsLine(node.properties.operations, indent));
     }
     // Client-only. Neither was printed until #3101, so `karasu fmt` and
     // format-on-save deleted every `resource` / `capability` line of a client.
@@ -654,19 +658,6 @@ class Printer {
       lines.push(this.renderLink(link, indent));
     }
     return lines;
-  }
-
-  private renderOperations(
-    ops: readonly { verb: string; decoratedAs?: readonly string[] }[],
-  ): string {
-    return ops
-      .map((op) => {
-        if (op.decoratedAs && op.decoratedAs.length > 0) {
-          return `${quoteId(op.verb)}:${op.decoratedAs.join(",")}`;
-        }
-        return quoteId(op.verb);
-      })
-      .join(", ");
   }
 
   /** `capability <name>`, or the block form when it carries a label or description. */
@@ -907,6 +898,9 @@ class Printer {
     if (member.label !== undefined) props.push(`${indent}  label ${quoteString(member.label)}`);
     if (member.properties.description !== undefined) {
       props.push(this.renderDescription(member.properties.description, `${indent}  `));
+    }
+    for (const link of member.properties.links) {
+      props.push(this.renderLink(link, `${indent}  `));
     }
     if (member.properties.slack !== undefined)
       props.push(`${indent}  slack ${quoteString(member.properties.slack)}`);
