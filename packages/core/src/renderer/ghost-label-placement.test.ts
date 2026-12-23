@@ -1,7 +1,7 @@
 /**
  * Ghost edge labels (#4135): each stays with the line it names. They avoid the
- * other ghost lines, and may cross a frame border their own line crosses when
- * no clear seat beside that line is left.
+ * other ghost lines, and when no clear seat beside their own line is left may
+ * cross a frame border that line crosses, then another ghost line.
  */
 import { describe, it, expect } from "vitest";
 import { getBuiltinStyleSheet } from "../builtins/default-style.js";
@@ -82,12 +82,37 @@ describe("ghost labels and the other ghost lines (#4135)", () => {
     expect(inputs[0].deferred).toBeUndefined();
   });
 
-  it("leaves a ghost label off the canvas when every seat lies on another ghost line", () => {
+  it("keeps a ghost label beside its line, across the others, when no seat clears them", () => {
     const inputs = [ghostLabel(0, { x: 200, y: 100 })];
     // One line every 10px over the whole reach of the search: no gap fits the text.
     const crowd = Array.from({ length: 40 }, (_, i) => horizontal(i + 1, i * 10 - 95));
-    resolveLabelPlacements(inputs, [], [], [], { ghostLines: [horizontal(0, 100), ...crowd] });
-    expect(inputs[0].deferred).toBe(true);
+    const lines = [horizontal(0, 100), ...crowd];
+    const placed = resolveLabelPlacements(inputs, [], [], [], { ghostLines: lines });
+    expect(inputs[0].deferred).toBeUndefined();
+    expect(placed.size).toBe(0);
+  });
+
+  it("crosses another ghost line rather than stand away from its own", () => {
+    // Upright ghost lines, closer together than the label is wide, cut every seat
+    // beside the line. The first seat above their ends is clear, and nearest the
+    // label's own line, but stands two steps off it.
+    const upright = Array.from({ length: 9 }, (_, i) => {
+      const x = 155 + (i - 4) * 90;
+      return edgeLine(
+        i + 1,
+        [
+          { x, y: 80 },
+          { x, y: 120 },
+        ],
+        0,
+      );
+    });
+    const inputs = [ghostLabel(0, { x: 200, y: 100 })];
+    const placed = resolveLabelPlacements(inputs, [], [], [], {
+      ghostLines: [horizontal(0, 100), ...upright],
+    });
+    expect(inputs[0].deferred).toBeUndefined();
+    expect(placed.size).toBe(0);
   });
 
   it("leaves a ghost label clear of every line where it is (byte-stable)", () => {

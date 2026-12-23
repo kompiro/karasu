@@ -256,7 +256,7 @@ interface LabelPlacementOptions {
   maxSteps?: number;
   /**
    * The lines of the ghost edges (#4135), which only a ghost label (`late`)
-   * avoids and measures itself against. A ghost label names a ghost line, so
+   * measures itself against, and avoids where a seat allows it. A ghost label names a ghost line, so
    * the other ghost lines are what it can be mistaken for; a real label never
    * yields to a dimmed line (#2360), so they stay out of its search.
    */
@@ -831,18 +831,21 @@ export function resolveLabelPlacements(
     // The label's own line, which must not push it away (a label is meant to sit
     // on the line it names) and which it must stay nearest to (#2360).
     const pool = label.late === true ? withGhostLines : edgeLines;
-    const index = label.late === true ? ghostLineIndex : lines;
     const ownLine = pool.find((line) => line.index === label.index);
     // Only lines the bounded search can actually reach. Without this every one
     // of the ~169 candidates rescans every line in the diagram, which is
     // quadratic in edge count on a dense graph. See `searchReach`.
     const reachable = reachableLines(pool, label, maxSteps * step);
-    index.restrictTo(reachable);
+    lines.restrictTo(reachable);
+    if (label.late === true) ghostLineIndex.restrictTo(reachable);
     const defaultBox = labelBox(label.anchor, label.width, label.fontSize);
     const nearFrames = reachableFrames(frames, defaultBox, maxSteps * step);
 
-    /** The best seat in the bounded search that keeps to `held`'s sides, among those `allows` takes. */
-    const seek = (held: NearFrame[], allows?: (box: Rect) => boolean): Seat => {
+    /**
+     * The best seat in the bounded search that keeps off `index`'s lines and to
+     * `held`'s sides, among those `allows` takes.
+     */
+    const seek = (index: LineIndex, held: NearFrame[], allows?: (box: Rect) => boolean): Seat => {
       let best: Seat = {
         anchor: label.anchor,
         box: defaultBox,
@@ -881,23 +884,40 @@ export function resolveLabelPlacements(
       return best;
     };
 
-    let seat = seek(nearFrames);
     // A ghost label may cross a border its own line crosses, but only to stay
     // beside that line (#4135): the line leaves one system's frame for
     // another's, and a label pushed clear of both frames reads as no line's.
     // Unless crossing gives a better seat beside the line, the border rule holds (#3155).
-    if (label.late === true && ownLine !== undefined) {
-      // Within one search step of it, about the height of the text itself.
-      const beside = (box: Rect) => boxCrossedByLine(growBox(box, step), ownLine);
+    // Beside is within one search step, about the height of the text itself.
+    const isBeside = (box: Rect, own: EdgeLine) => boxCrossedByLine(growBox(box, step), own);
+    const seekGhost = (index: LineIndex, own: EdgeLine): Seat => {
+      const seat = seek(index, nearFrames);
+      const beside = (box: Rect) => isBeside(box, own);
       const held = nearFrames.filter(
-        (frame) => countPolylineCrossings(ownLine.points, [frame.border.line.points]) === 0,
+        (frame) => countPolylineCrossings(own.points, [frame.border.line.points]) === 0,
       );
-      if (held.length < nearFrames.length && !(seat.cost === 0 && beside(seat.box))) {
-        const kept = seek(nearFrames, beside);
-        const across = seek(held, beside);
-        const near = across.cost < kept.cost ? across : kept;
-        if (near.cost < COLLISION_COST && near.cost <= seat.cost) seat = near;
+      if (held.length === nearFrames.length || (seat.cost === 0 && beside(seat.box))) return seat;
+      const kept = seek(index, nearFrames, beside);
+      const across = seek(index, held, beside);
+      const near = across.cost < kept.cost ? across : kept;
+      return near.cost < COLLISION_COST && near.cost <= seat.cost ? near : seat;
+    };
+
+    let seat: Seat;
+    if (label.late === true && ownLine !== undefined) {
+      seat = seekGhost(ghostLineIndex, ownLine);
+      // On a crowded page no seat may be clear of the other ghost lines and
+      // beside its own. A label across a dimmed line can still be read, so it
+      // goes there rather than away from its line, beside another's, or off
+      // the canvas.
+      if (seat.cost > 0 || !isBeside(seat.box, ownLine)) {
+        const over = seekGhost(lines, ownLine);
+        if (over.cost < seat.cost || (over.cost === seat.cost && isBeside(over.box, ownLine))) {
+          seat = over;
+        }
       }
+    } else {
+      seat = seek(lines, nearFrames);
     }
 
     // `label-display: auto` (#3022): a label is drawn only where it can be

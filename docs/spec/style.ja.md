@@ -835,6 +835,8 @@ ghost edge（いまの view の範囲の外にある card と結ぶ edge）の l
 ほかの ghost edge の線も避ける。ghost edge の線が、ghost でない edge の
 label を動かすことはない。自分の線の近くに空いた位置が無いときに限り、
 自分の線が横切る枠の線を越えてよい。どの線の label かが分かる位置に留めるためである。
+それでも自分の線の近くに位置が無ければ、ほかの ghost edge の線に重ねてよい。
+ghost edge の線だけを理由に、label を canvas から外すことはない。
 
 canvas から外した label には、同じ surface 上で必ず届く。edge は書いた
 文字列を `data-edge-label` と `<title>` に持ち、

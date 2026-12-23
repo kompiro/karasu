@@ -30,9 +30,11 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/ghost-label-placement.test.ts` › `ghost labels and the borders their own line crosses (#4135)` › `crosses such a border to stay beside its line`
 
-- [x] AT-G: 混んだページで、ほかの ghost edge の線に掛からない空きが無い ghost のラベルは、線の上に描かずに canvas から外す（`label-display: auto`。文は hover で読める）
+- [x] AT-G: 混んだページで、ほかの ghost edge の線を避けると自分の線から離れるか canvas から外れる ghost のラベルは、ほかの ghost edge の線に重ねて自分の線のそばに描く
 
-  > ✅ Automated — `packages/core/src/renderer/ghost-label-placement.test.ts` › `ghost labels and the other ghost lines (#4135)` › `leaves a ghost label off the canvas when every seat lies on another ghost line`
+  > ✅ Automated — `packages/core/src/renderer/ghost-label-placement.test.ts` › `ghost labels and the other ghost lines (#4135)` › `keeps a ghost label beside its line, across the others, when no seat clears them`
+  >
+  > ✅ Automated — `packages/core/src/renderer/ghost-label-placement.test.ts` › `ghost labels and the other ghost lines (#4135)` › `crosses another ghost line rather than stand away from its own`
 
 ### AC-2: ほかの規則を変えない
 
