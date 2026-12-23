@@ -29,7 +29,8 @@ karasu は逆コンウェイ戦略の過渡期（移行元 → 移行先の引�
 索引は 1:1 のものが複数ある:
 
 - `nodePathIndex`（`Map<nodeId, path[]>`）— 同名 domain がどの service に属するか
-- `ownerIndex`（`Map<nodeId, teamId>`）— あるノードの主オーナー team
+- `ownerIndex`（`Map<nodeId, teamId>`）— あるノードの主オーナー team。主を選ぶのは organization を含むキーの
+  `ownerTeamKeys` で、`ownerIndex` はそこから導く（#4237）
 
 これらが migration 共存の重複に出会ったとき、**主**を 1 つ選ぶ規則は全 index で
 同一でなければならない:

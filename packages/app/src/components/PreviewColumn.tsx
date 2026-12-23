@@ -413,8 +413,8 @@ export function PreviewColumn() {
 
            `nodeMetadata` is empty for the reason the entity pane's is: the map
            is keyed by another view's ids. A team card never reaches it — its
-           click is taken by `onTeamToggle` first — but a member card carries
-           only `data-node-id`, so it falls through to the node lookup, and a
+           click is taken by `onTeamToggle` first — but a member card has
+           no toggle, so it falls through to the node lookup, and a
            member id that collides with a system node id would open that
            node's detail panel. With the map empty, a member click opens
            nothing, as it did before.

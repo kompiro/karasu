@@ -261,8 +261,8 @@ export function AppShell({
 
   const nodeMetadata =
     activeView === "deploy" ? views.deploy.nodeMetadata : views.system.nodeMetadata;
-  // The logical canvases and the org view's team cards carry `data-node-path`
-  // (#2917, #4149); the deploy view's cards are addressed by their container key.
+  // The logical canvases and the org view's cards carry `data-node-path`
+  // (#2917, #4149, #4237); the deploy view's cards are addressed by their container key.
   const nodeMetadataByPath =
     activeView === "deploy" ? NO_NODE_METADATA_BY_PATH : views.system.nodeMetadataByPath;
 
