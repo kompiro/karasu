@@ -128,10 +128,11 @@ function retrySettings(file: string, source: string): string[] {
   const yaml = /\.ya?ml$/.test(file);
   const json = file.endsWith(".json");
   // The literal 0 and nothing after it but the end of the value: `0 || 2` or
-  // `0 + n` is not a 0. A YAML value ends at its line; a JS one may continue
-  // on the next, so only a closing token ends it there.
+  // `0 + n` is not a 0. A YAML value ends at its line, or in a flow mapping
+  // (`{retries: 0}`) at its delimiter; a JS one may continue on the next line,
+  // so only a closing token ends it there.
   const zero = yaml
-    ? /^["']?[ \t]*:[ \t]*0[ \t]*(?:\n|$)/
+    ? /^["']?[ \t]*:[ \t]*0[ \t]*(?:[,}\]\n]|$)/
     : /^["'`]?\s*(?::|=(?!=))\s*0\s*(?:[,}\]);]|$)/;
   const zeroCall = /^\s*(?:\?\.)?\(\s*0\s*\)/;
   const bad = (code: string, index: number, length: number) =>
@@ -179,12 +180,14 @@ function retrySettings(file: string, source: string): string[] {
 /**
  * Every `--retries` flag whose value is not the complete literal 0, and every
  * `--last-failed`. `--retries=0` and `--retries 0` (optionally quoted) pass
- * only when the 0 ends the argument: `--retries=0${N}` expands to more.
+ * only when the 0 ends the argument: `--retries=0${N}` expands to more, and
+ * `--retries=0"2"` is `02`. A quote ends it only where it closes the text the
+ * command sits in (`"mocha --retries=0"`), so nothing may follow it directly.
  */
 function retryFlags(file: string, source: string): string[] {
   const flags = [...source.matchAll(/--retries\b/g)].filter(
     (match) =>
-      !/^(?:=|[ \t]+)(["']?)0\1(?=[\s"'`;&|)]|$)/.test(
+      !/^(?:=|[ \t]+)(["']?)0\1(?=["'`]?(?:[\s,;&|)\]}]|$))/.test(
         source.slice(match.index + "--retries".length),
       ),
   );
@@ -291,6 +294,9 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["a value that names a file", 'spec: "tests/retries.spec.js"\nui: bdd', 0],
       ["a quoted YAML key", '"retries": 2', 1],
       ["an indented YAML key", "mocha:\n  retries: 2", 1],
+      ["a flow-mapping value", "{retries: 2}", 1],
+      ["a flow-mapping zero", "{retries: 0}", 0],
+      ["a flow-mapping zero before another key", "{retries: 0, ui: bdd}", 0],
     ])("reads %s in .mocharc.yml", (_name, source, count) => {
       expect(retrySettings(".mocharc.yml", source)).toHaveLength(count);
     });
@@ -342,6 +348,10 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["mocha --retries=0${COUNT}", 1],
       ["mocha --retries 0$N", 1],
       ["mocha --retries=$RETRIES", 1],
+      ['mocha --retries=0"2"', 1],
+      ["mocha --retries 0'2'", 1],
+      ['mocha --retries="0"', 0],
+      ['"test": "mocha --retries=0",', 0],
       ["playwright test --retries=0", 0],
       ["playwright test --retries 0", 0],
       ['"test": "mocha --retries=0"', 0],

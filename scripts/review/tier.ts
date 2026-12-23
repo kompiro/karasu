@@ -20,7 +20,7 @@
 
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
-import { matchesGlob, posix } from "node:path";
+import { join, matchesGlob, posix } from "node:path";
 import {
   CONFIG_FILES,
   type ConfigTexts,
@@ -2497,6 +2497,46 @@ function designAgreement(input: {
   }
 }
 
+const CLASSIFIER = "scripts/review/tier.ts";
+
+/**
+ * This file and every repo file it loads. `tier-self-check.test.ts` runs this
+ * file and fails when the list is not what Node loaded.
+ */
+export const CLASSIFIER_FILES: readonly string[] = [
+  CLASSIFIER,
+  "scripts/adr/generated.ts",
+  "scripts/review/local-review-record.ts",
+  "scripts/review/principles.ts",
+  "scripts/review/test-changes.ts",
+];
+
+/**
+ * Refuses to judge a PR in CI from a classifier that is not the base's: a PR that
+ * edits it must not decide its own tier (TPL-3286). It holds however a workflow
+ * step reaches {@link checkPr}, so the workflows need no scan for the ways to
+ * start it. While the base has no classifier (the PR that adds it), any copy may
+ * judge. A local run judges with the working copy, and gates nothing.
+ *
+ * It throws rather than adding to `errors`: the workflow is at fault, not the PR,
+ * and the Low PR merger comments on a PR whose `errors` are not empty. The merger
+ * also lands here when `main` moved after its checkout, and its next run judges.
+ */
+function assertBaseClassifier(baseRef: string): void {
+  if (process.env.GITHUB_ACTIONS !== "true") return;
+  if (gitShow(baseRef, CLASSIFIER) === null) return;
+  const root = join(import.meta.dirname, "../..");
+  const differing = CLASSIFIER_FILES.filter(
+    (file) => readFileSync(join(root, file), "utf-8") !== gitShow(baseRef, file),
+  );
+  if (differing.length > 0) {
+    throw new Error(
+      `this classifier is not the copy on ${baseRef} (${differing.join(", ")}). ` +
+        `Run ${CLASSIFIER} from a checkout of the base, not of the PR.`,
+    );
+  }
+}
+
 /** What the `Review tier` check found on one head of a PR. */
 export type PrCheck =
   /** The PR's head is not the one asked for: a push arrived. */
@@ -2527,7 +2567,8 @@ export type PrCheck =
  * Low PR merger, Issue #3673, judges the head it read the checks of). A tier
  * below High also needs a valid local review record, and any tier's record and its
  * `## Decided by Claude` section must agree. Git and GitHub failures
- * other than an Issue read throw.
+ * other than an Issue read throw, and so does a classifier in CI that is not the
+ * base's ({@link assertBaseClassifier}).
  */
 export function checkPr(pr: string, head?: string): PrCheck {
   const fields = JSON.parse(
@@ -2555,6 +2596,7 @@ export function checkPr(pr: string, head?: string): PrCheck {
   ]);
   const view: PrView = { ...fields, bodyHtml };
   const baseRef = `origin/${view.baseRefName}`;
+  assertBaseClassifier(baseRef);
   const files = changedFiles(baseRef, view.headRefOid);
   const labeled = labelTier(view.labels.map((l) => l.name));
   const plain = classifyChange({ files, author: view.author.login });
