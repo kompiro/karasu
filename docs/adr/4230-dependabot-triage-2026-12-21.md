@@ -110,7 +110,7 @@ bump 種別を問わず、21 件すべてを見た。手順は ADR-4129 と同�
 - install 系の lifecycle script の追加・変更は無い。`whatwg-url` 17.3.2 の `prepare` が `transform.js` から `transform.mjs` に変わったが、
   `prepare` は registry からの install では走らない
 - publisher と maintainers が前の版から変わったものは無い。`repository` が変わったのは `unifont` だけ（下記）。`tapable` 2.3.6 は URL の
-  書き方が `git+ssh://` から `git+https://` に変わっただけで、指すリポジトリは同じ
+  スキームが ssh から https に変わっただけで、指すリポジトリは同じ
 - provenance の無い 13 版（`@types/react`・`@types/node`・`@types/vscode`・`knip`・`strip-json-comments`・`js-yaml`・`got`・`ws`・
   `bcp-47`・`bcp-47-match`・`mdast-util-to-markdown`・`i18next`・`@vscode/test-cli`）は、前の版も provenance が無く、publisher も同じ
 - lock に無かったパッケージ名は `esrap` の 1 つだけ（下記）
@@ -280,7 +280,7 @@ Dependabot が rebase を済ませた PR から取った。
 
 | PR | 版 | 経路 | 公開（UTC） | 分析の結論 |
 | --- | --- | --- | --- | --- |
-| #4216 | `vite` 8.4.4、`rolldown` 1.5.0 と 16 個の binding | app（docs-site の `vite` は 8.4.2 のまま） | 12-15、12-10 | trusted publishing のまま |
+| #4216 | `vite` 8.4.4、`rolldown` 1.5.0 と 16 個の binding | app（docs-site は #4211 のマージで同じ版に揃った） | 12-15、12-10 | trusted publishing のまま |
 | #4211 | `astro` 7.5.2、`magic-string` 1.5.0 | docs-site | 12-15 | どちらも trusted publishing のまま。docs-site をビルドし、81 ページの HTML は main と同じ |
 | #4223 | `i18next` 27.2.13 | docs-site の推移依存 | 12-15 | 前の版と同じく provenance は無く、publisher も同じ。81 ページの HTML は main と同じ |
 | #4219 | `@babel/parser`・`@babel/types`・`@babel/helper-string-parser`・`@babel/helper-validator-identifier` 8.1.8 | root | 12-15 | trusted publishing（`release.yml`、tag `v8.1.8`）のまま。差分は構文解析の修正と、クラス定義の並べ替え |
