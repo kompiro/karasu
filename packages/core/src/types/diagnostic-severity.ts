@@ -79,6 +79,7 @@ export const DIAGNOSTIC_SEVERITY = {
   "duplicate-edge-id": "error",
   "duplicate-edge-label": "error",
   "two-way-edge": "error",
+  "label-on-later-line": "error",
   "ambiguous-edge-base": "warning",
   "style-token-type-mismatch": "error",
   "expected-style-property-name": "error",

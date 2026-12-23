@@ -50,14 +50,15 @@ const quote = (value: string): string => value.replace(/["\\]/g, "\\$&");
  * The edges whose hover dims their peers (#1186): every drawn edge, with or
  * without a canonical id (#2632). `preview.css` dims the peer edges on the
  * same selector and this module dims their marks, so changing it means
- * changing both.
+ * changing both (`edge-hover-trigger.test.ts` reads the stylesheets to hold
+ * them together).
  */
-const EDGE_HOVER_TRIGGER = ".krs-edge";
+export const EDGE_HOVER_TRIGGER = ".krs-edge";
 
 /** What node focus dims the other edges to. */
 const NODE_FOCUS_DIM = 0.12;
 /** What edge hover dims the other edges to; `preview.css` uses the same value. */
-const EDGE_HOVER_DIM = 0.25;
+export const EDGE_HOVER_DIM = 0.25;
 
 /**
  * A rule dimming, inside `scope`, every crossing mark that belongs to none of
@@ -157,7 +158,7 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
   };
 
   const focusAt = (target: Element) => {
-    const edge = target.closest(".krs-edge");
+    const edge = target.closest(EDGE_HOVER_TRIGGER);
     if (edge) {
       focusEdge(edge);
       return;

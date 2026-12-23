@@ -321,6 +321,11 @@ const SAMPLES: SamplesByCode = {
     code: "two-way-edge",
     params: { written: "<-->", arrow: "-->" },
   },
+  "label-on-later-line": {
+    severity: "error",
+    code: "label-on-later-line",
+    params: { construct: "edge" },
+  },
   "ambiguous-edge-base": {
     severity: "warning",
     code: "ambiguous-edge-base",
@@ -563,6 +568,7 @@ const IDENTIFIERS: Record<DiagnosticCode, string[]> = {
   "duplicate-edge-id": ["#checkout"],
   "duplicate-edge-label": ["places an order"],
   "two-way-edge": ['"<-->"', '"-->"'],
+  "label-on-later-line": [],
   "ambiguous-edge-base": ["edge#OrderService->PaymentService"],
   "style-token-type-mismatch": ["Identifier", "Semicolon"],
   "expected-style-property-name": ["Colon"],
@@ -814,5 +820,21 @@ describe("two-way-edge (#3655)", () => {
     );
     expect(message).toContain(between);
     expect(message).toContain(from);
+  });
+});
+
+describe("label-on-later-line (#3766)", () => {
+  // The two constructs keep the label beside different values.
+  it.each([
+    ["en", "edge", "target"],
+    ["en", "link", "URL"],
+    ["ja", "edge", "接続先"],
+    ["ja", "link", "URL"],
+  ] as const)("says in %s where the label of the %s goes", (locale, construct, place) => {
+    const message = renderDiagnostic(
+      { severity: "error", code: "label-on-later-line", params: { construct } },
+      bindTranslate(locale),
+    );
+    expect(message).toContain(place);
   });
 });

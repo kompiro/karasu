@@ -55,6 +55,80 @@ system Shop {
 
 > Related TPLs: [TPL-2707](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-2707-lexer-must-not-drop-what-the-parser-must-refuse.md) — the lexer must not drop what the parser must refuse; `lexer-discard.test.ts` checks every non-ASCII code point against this table and pins the dropped ASCII set exactly.
 
+## Statements and line breaks
+
+One statement may be written over several lines. An edge may break before its
+arrow, its target, its tags, its `#<id>` or its property block, a declaration
+before its id, a property with a quoted value before that value, and a
+[path](#node-reference-path-notation) before a dot or a segment.
+
+```krs
+system Shop {
+  service
+    Web {
+      label
+        "Web front"
+    }
+  service Api {
+    domain Order {
+      usecase PlaceOrder {
+        resource OrderDB.Orders {
+          operations replace:delete,
+            create
+        }
+      }
+    }
+  }
+  database OrderDB { table Orders {} }
+
+  Web
+    ->
+    Api "calls"
+    [async]
+    #checkout
+    { description "Sends the cart" }
+  Web --> Shop
+    .Api
+  Web -> Shop.
+    Api "polls"
+}
+```
+
+These do not continue on a later line:
+
+- **A comma-separated list.** The first element sits on the keyword's line. Each
+  separator, and each element after one, sits on the line where the previous
+  element ended. The CRUD words after an `operations` verb (`list:read, update`)
+  belong to one element and may continue on a later line
+  (see [§ Comma-separated value lists](#comma-separated-value-lists)).
+- **The label of an edge or of a `link`.** It sits on the line where the edge's
+  target, or the link's URL, ends. A string that comes right after the target or
+  the URL, on a later line, is the source of the next edge when `->` or `-->`
+  follows it on its own line, and otherwise a `label-on-later-line` error.
+- **The target of an `entity`'s `table`.** The first id of the path sits on the
+  keyword's line.
+- **The name after a quoted storage id of a `client`.** On a later line, it leaves
+  the quoted string to be read as the name
+  (see [§ Referencing a client storage from a usecase](#referencing-a-client-storage-from-a-usecase-experimental)).
+
+```krs invalid
+system Shop {
+  service Web {
+    link "https://example.com/web"
+      "Runbook"   // label-on-later-line
+  }
+  service Api {}
+
+  Web -> Api
+    "calls"       // label-on-later-line
+}
+```
+
+An id or a string that opens an edge on its own line (`Web -> Api`) begins the
+next statement, also where the statement before it still lacks a value.
+
+> Related TPLs: [TPL-3752](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-3752-optional-trailing-token-stops-at-next-statement.md) — a reader does not take the token that begins the next statement; `label-on-later-line.test.ts` pins the label's line and the breaks an edge allows.
+
 ---
 
 ## Overview of concepts
@@ -353,7 +427,7 @@ Properties are written inside the body block `{ }`. Properties come before child
 | `description` | `description "<text>"` | All | Description text (use `"""..."""` for multi-line) |
 | `role` | `role "<role-name>"` | user | Actor archetype, or a short one-line description of what this user does. **Not** an authz primitive (no `requires role = ...` predicate, no RBAC permission bundle) — see [ADR-832](https://github.com/kompiro/karasu/blob/main/docs/adr/832-no-runtime-authz-modeling.md) and [ADR-1281](https://github.com/kompiro/karasu/blob/main/docs/adr/1281-user-role-keyword-clarification.md) |
 | `delivers` | `delivers <ClientId>[, <ClientId>...]` | service | Client(s) this service ships (BFF / SSR pattern). The renderer draws each entry as a distinct dashed edge from the service to the referenced `client` |
-| `link` | `link "<URL>" "<label>"` | All | Link to related documentation (multiple allowed). Label is optional |
+| `link` | `link "<URL>" "<label>"` | All | Link to related documentation (multiple allowed). Label is optional, and sits on the line where the URL ends. A string right after the URL on a later line is the source of the next edge when an arrow follows it on that line, and otherwise a `label-on-later-line` error ([§ Statements and line breaks](#statements-and-line-breaks)) |
 | `resource` | `resource <storageKind> [<Id>] "<name>"` | client | Operation-tied local storage on the client. Multiple allowed. The optional id is what a usecase's `resource <ClientId>.<Id>` resolves to (experimental). See client resource kinds below |
 | `capability` | `capability <name>` or `capability <name> { label "..." description "..." }` | client | Device / browser capability the client requests (camera, geolocation, notification, etc.). Multiple allowed. See client capabilities below |
 
@@ -979,6 +1053,11 @@ no `entity` mapping a leaf leaves the leaf unowned, so no diagnostic fires
 ```
 
 Edges can be written inside `system`, `service`, and `domain` blocks.
+
+The label is optional, and sits on the line where the target ends. A string that
+comes right after the target, on a later line, is the source of the next edge when
+an arrow follows it on that line, and otherwise a `label-on-later-line` error
+(see [§ Statements and line breaks](#statements-and-line-breaks)).
 
 An edge points one way. A two-way arrow (`<->`, `<-->`) is a `two-way-edge`
 error: write one edge from each end instead. An `entity` relation is still written
@@ -2290,9 +2369,10 @@ The importer absorbs:
 
 When the same `system` id appears in more than one file (the importer's own file and an imported file, or two imported files), the blocks are **merged into one** rather than treated as duplicates:
 
-- **System body properties** (`label` / `description` / tags): the declaration in the file **closer to the import-graph root** wins. The root is `ImportResolver.resolve(entryPath)`'s `entryPath` — in practice the file currently open in the App / VS Code extension, or the file passed to `karasu render`. The resolver walks the graph bottom-up; values from deeper imports fill in only where the closer file left them unset.
+- **System body properties** (`label` / `description`): the declaration in the file **closer to the import-graph root** wins. The root is `ImportResolver.resolve(entryPath)`'s `entryPath` — in practice the file currently open in the App / VS Code extension, or the file passed to `karasu render`. The resolver walks the graph bottom-up; values from deeper imports fill in only where the closer file left them unset.
   - "Closer" is the shortest import path from the root, whatever order the `import` lines come in. A value filled in from a deeper file keeps that file's distance, so a file one level down beats a value carried up from two levels down. At equal distance, the file merged first (the earlier `import`) wins. This holds for whole-file and directory imports, and for a named import of a whole `system` (`import { S }`); a path import into a block already there (`import { S.A }`) and a named import of a deploy unit do not reconcile the block's properties yet (#3720).
   - When two files declare conflicting non-empty values, the resolver picks the closer-to-root one and emits a `system-property-conflict` warning with the chosen and ignored values, located at the declaration that lost.
+- **Tags, annotations, `facets` and `link` lines**: the union of every declaration's, with no diagnostic. The entries of the file closer to the root come first, by the same distance and tie-break as above, and one declared twice is kept once (a `link` with the same URL and label). An annotation's parameters (`@deprecated(until: "…")`) come from the closest declaration that gives them. This holds for the same import forms as the properties above (#3809).
 - **Children**: merged by id with find-or-create. Two different ids merge cleanly. When a child arrives at an id the merged system already holds, what counts is which declaration each of the two is, not how it was imported:
   - **The same declaration**, reached twice or in parts (`import { S.A.B }`, then `import { S }`): one node with everything that arrived. No diagnostic.
   - **A place** a path import made, and a declaration: the declaration fills the place. The children already there stay, and `label`, properties, edges and boundaries are the declaration's.
@@ -2338,7 +2418,7 @@ system Legacy {
 
 ### S4. Same-id `deploy` / `organization` blocks merge
 
-Same rules as S3, applied to `deploy.nodes` (oci / k8s / vm / …) and `organization.teams` (and members). `realizes` / `owns` relations are unioned. `import "p.krs"` therefore brings `deploy` and `organization` content alongside `system` content — there is no separate import form for the physical / org views.
+Same rules as S3, applied to `deploy.nodes` (oci / k8s / vm / …) and `organization.teams` (and members). `realizes` / `owns` relations are unioned. Of the lists S3 unions, an `organization` has only `link` lines and a `deploy` has none: neither takes tags, annotations or `facets`. `import "p.krs"` therefore brings `deploy` and `organization` content alongside `system` content — there is no separate import form for the physical / org views.
 
 ### S5. DAG re-arrival vs. true cycles
 

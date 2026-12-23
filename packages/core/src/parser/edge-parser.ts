@@ -6,6 +6,7 @@ import {
   parseDescriptionValue,
   parseLink,
   parseIdOrString,
+  readOptionalLabel,
   readValueAfter,
   reportMissingValue,
 } from "./property-readers.js";
@@ -92,16 +93,9 @@ export function parseEdge(ctx: ParseContext, implicitFrom?: string): KrsEdge | u
     toEnd = (tail.dangling ?? tail.end).loc;
   }
 
-  // A quoted id that opens the next line's edge is not this edge's label
-  // (#3752). Compare against the token read last, not `toEnd`: after a
-  // dangling dot, `toEnd` is the unconsumed token on the next line.
-  let label: string | undefined;
-  if (
-    ctx.peek().type === TokenType.StringLiteral &&
-    !opensEdgeOnLaterLine(ctx, ctx.previous() ?? toToken)
-  ) {
-    label = ctx.advance().value;
-  }
+  // Compare against the token read last, not `toEnd`: after a dangling dot,
+  // `toEnd` is the unconsumed token on the next line.
+  let label = readOptionalLabel(ctx, ctx.previous() ?? toToken, "edge")?.value;
 
   const tags = parseTags(ctx);
   const authorId = parseAuthorIdSuffix(ctx);

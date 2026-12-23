@@ -814,7 +814,7 @@ canvas に label を描くかどうか。デフォルトは `auto`。
 
 | 値 | canvas が label を描く条件 |
 | --- | --- |
-| `auto` | node card・他の label・他の edge の線に重ならず、太さを含む枠の線が label の箱の内部を横切らず、どの枠についても既定位置と同じ側（内か外か）に置けるときだけ |
+| `auto` | node card・他の label・他の edge の線に重ならず、太さを含む枠の線が label の箱の内部を横切らず、どの枠についても既定位置と同じ側（内か外か）に置けるときだけ（ghost edge の label の例外は下） |
 | `always` | 常に。重なる位置でも描く |
 | `hover` | 描かない。viewer が hover で出す |
 
@@ -830,6 +830,14 @@ edge[async] { label-display: hover; }      /* hover するまで出さない */
 canvas から外す。外した label の場所は、
 後から置く label が使える。全部の label が重ならずに置ける canvas は、
 `auto` でも `always` でも同じ出力になる。
+
+ghost edge（いまの view の範囲の外にある card と結ぶ edge）の label は、
+ほかの ghost edge の線も避ける。ghost edge の線が、ghost でない edge の
+label を動かすことはない。自分の線の近くに空いた位置が無いか、あっても
+別の edge の線のほうが近いときに限り、自分の線が横切る枠の線を越えてよい。
+どの線の label かが分かる位置に留めるためである。それでもよい位置が無ければ、
+ほかの ghost edge の線に重ねてよい。
+ghost edge の線だけを理由に、label を canvas から外すことはない。
 
 canvas から外した label には、同じ surface 上で必ず届く。edge は書いた
 文字列を `data-edge-label` と `<title>` に持ち、

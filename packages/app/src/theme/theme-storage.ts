@@ -51,7 +51,7 @@ export function setStoredTheme(preference: ThemePreference): void {
 
 /**
  * The `prefers-color-scheme` media query, or `null` when `matchMedia` is
- * unavailable (jsdom, very old browsers).
+ * unavailable (very old browsers).
  */
 export function colorSchemeQuery(): MediaQueryList | null {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {

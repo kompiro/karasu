@@ -63,6 +63,11 @@ Adds to the root `REVIEW.md`. Only rules a program cannot decide. Rules end with
 - When a diff runs calls concurrently on one instance (`Promise.all` over a shared resolver or
   other stateful object), read the method and check that it does not reset or accumulate instance
   fields or return an instance field the next call mutates. _(Important)_ (TPL-2879)
+- When a diff adds a list-valued field to `SystemNode` or `OrganizationBlock` that is not one value
+  to choose (as tags, annotations, facets and links are not), check that a reopen across files
+  unions it in `PropertyReconciler` (`unionLists` / `unionLinks`) instead of keeping only the merge
+  target's, and that the order follows the distance from the entry, with the earlier import
+  breaking ties only at equal distance. _(Important)_ (TPL-2168)
 
 ## Renderer and layout
 
