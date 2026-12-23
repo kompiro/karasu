@@ -44,8 +44,8 @@ import { ROOT, trackedFiles } from "./workflow-yaml";
 // for Playwright with a check of what the run did (`playwright-flaky-summary.ts`),
 // which also sees a retry count set in a way this scan cannot read.
 //
-// Out of reach for Mocha, which has no such check: a retry count set under a key not
-// spelled `retries` (a computed key), or in a module outside these roots.
+// Out of reach for Mocha, which has no such check: a retry count set under a key that
+// only running the code can tell, or in a module outside these roots.
 
 const SOURCE = /\.(?:[cm]?[jt]sx?|jsonc?|ya?ml)$/;
 const SELF = relative(ROOT, import.meta.filename);
@@ -79,18 +79,42 @@ const lineNumber = (node: Node) => (node.loc as { start: { line: number } }).sta
 const isZero = (node: unknown) =>
   isNode(node) && node.type === "NumericLiteral" && node.value === 0;
 
+/** The string `node` always is: a literal, a template or a `+` of such parts. */
+function constant(node: unknown): string | undefined {
+  if (!isNode(node)) return undefined;
+  if (node.type === "StringLiteral") return node.value as string;
+  if (node.type === "BinaryExpression" && node.operator === "+") {
+    const [left, right] = [constant(node.left), constant(node.right)];
+    return left === undefined || right === undefined ? undefined : left + right;
+  }
+  if (node.type !== "TemplateLiteral") return undefined;
+  const parts = (node.expressions as unknown[]).map(constant);
+  if (parts.includes(undefined)) return undefined;
+  const quasis = node.quasis as { value: { cooked: string } }[];
+  return quasis.map(({ value }, i) => value.cooked + (parts[i] ?? "")).join("");
+}
+
 /** Whether `node` is the name `word` where `owner` takes a name: `x.word`, `x["word"]`, `{ word: }`. */
 function namesMember(node: Node, owner: Node | undefined, word: string): boolean {
   if (owner === undefined) return false;
   const slot = /MemberExpression$/.test(owner.type) ? owner.property : owner.key;
   if (slot !== node) return false;
   if (node.type === "Identifier") return node.name === word && !owner.computed;
-  if (node.type === "StringLiteral") return node.value === word;
-  const quasis = node.quasis as { value: { cooked: string } }[] | undefined;
-  return node.type === "TemplateLiteral" && quasis?.length === 1 && quasis[0].value.cooked === word;
+  return constant(node) === word;
 }
 
 const lineOf = (text: string, index: number) => text.slice(0, index).split("\n").length;
+
+/**
+ * YAML with its comments and the contents of its quoted values blanked. A quoted scalar
+ * opens only where a value or a key may start, so an apostrophe in a word opens none,
+ * and one that a `:` follows is a key and stays.
+ */
+const yamlKeys = (source: string): string =>
+  source.replace(
+    /(?<=(?:^|[:,[{]|^[ \t]*-|:[ \t]+-)[ \t]*)(?:"(?:\\[^]|[^"\\])*"|'(?:''|[^'])*')(?![ \t]*:)|(?<=^|\s)#.*$/gm,
+    (text) => text.replace(/[^\n]/g, " "),
+  );
 
 /** Every `retries` in code that does not set the literal 0. */
 function retrySettings(file: string, source: string): string[] {
@@ -98,7 +122,7 @@ function retrySettings(file: string, source: string): string[] {
     // Only a `retries` key counts, not the word inside a value. The literal 0 ends at
     // its line, or in a flow mapping (`{retries: 0}`) at its delimiter; a comma before
     // a digit is part of the value (`0,2`).
-    const code = source.replace(/(^|\s)#.*$/gm, (_, lead: string) => lead);
+    const code = yamlKeys(source);
     const zero = /^["']?[ \t]*:[ \t]*0[ \t]*(?:[}\]\n]|,(?!\s*\d)|$)/;
     return [...code.matchAll(/(?:^|[{,])[ \t]*(?:-[ \t]+)?(["']?)retries(?=\1[ \t]*:)/gm)]
       .filter((match) => !zero.test(code.slice(match.index + match[0].length)))
@@ -118,6 +142,9 @@ function retrySettings(file: string, source: string): string[] {
       // The value of a shorthand property was judged with its key.
       if (owner?.type === "ObjectProperty" && owner.shorthand) return;
       if (!setsTo0(node, owner, false)) bad.push(node);
+    } else if (constant(node) === "retries") {
+      // The bare word as a string, which a variable could carry into a key.
+      bad.push(node);
     }
   });
   return bad.map((node) => `${file}:${lineNumber(node)}`);
@@ -257,6 +284,9 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["an increment", "config.retries++;"],
       ["a prefix increment", "++config.retries;"],
       ["a quoted key", '({ "retries": 1 });'],
+      ["a key joined from parts", 'this["retr" + "ies"](2);'],
+      ["a key joined in a template", 'this[`${"retr"}ies`](2);'],
+      ["a key held in a constant", 'const k = "retries";\nthis[k](2);'],
       ["a computed string key", 'config["retries"] = 1;'],
       ["code after a template holding a regex", 'f(`${s.replace(/`/g, "")}`);\ng({ retries: 2 });'],
       ["code after a template holding a comment", "f(`${s /* don't */}`);\nthis.retries(2);"],
@@ -284,6 +314,11 @@ describe("E2E asks for no retries (TPL-1171 #5, TPL-976 #4)", () => {
       ["a flow-mapping value", "{retries: 2}", 1],
       ["a zero that goes on after a comma", "retries: 0,2", 1],
       ["a flow-mapping zero", "{retries: 0}", 0],
+      ["a value after a quoted `#`", '{grep: " # smoke", retries: 2}', 1],
+      ["a value after an apostrophe", "title: don't\nretries: 2\nother: 'x'", 1],
+      ["the word inside a quoted value", 'title: "{retries: 2}"', 0],
+      ["the word inside a quoted list item", "- '{retries: 2}'", 0],
+      ["a trailing comment", "ui: bdd # {retries: 2}", 0],
       ["a flow-mapping zero before another key", "{retries: 0, ui: bdd}", 0],
     ])("reads %s in .mocharc.yml", (_name, source, count) => {
       expect(retrySettings(".mocharc.yml", source)).toHaveLength(count);

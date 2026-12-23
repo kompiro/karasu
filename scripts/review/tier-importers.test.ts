@@ -57,9 +57,16 @@ const NAMED: Record<string, string[]> = {
   "scripts/review/test-changes.ts": ['import type { ChangedFile, Hunk } from "./tier.ts";'],
 };
 
+/** `source` with its escapes read, so `./\\u0074ier.ts` is seen as the name it is. */
+const decoded = (source: string): string =>
+  source.replace(/\\(?:u\{0*([\da-f]{1,6})\}|u([\da-f]{4})|x([\da-f]{2}))/gi, (text, a, b, c) => {
+    const code = Number.parseInt(a ?? b ?? c, 16);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : text;
+  });
+
 /** The lines of `source` that name the classifier outside a comment line. */
 const naming = (source: string): string[] =>
-  source
+  decoded(source)
     .split("\n")
     .map((line) => line.trim())
     .filter(
@@ -142,7 +149,7 @@ describe("only reviewed scripts import the classifier (TPL-3286 #7)", () => {
       )
       // A literal specifier of `tier.ts` holds its name, whatever surrounds it.
       .map((file) => [file, readFileSync(resolve(ROOT, file), "utf-8")] as const)
-      .filter(([, source]) => /tier/.test(source))
+      .filter(([, source]) => /tier/.test(decoded(source)))
       .map(([file, source]) => [file, taken(file, source)] as const)
       .filter(([, names]) => names.length > 0);
     expect(Object.fromEntries(found)).toEqual(ALLOWED);
@@ -169,6 +176,8 @@ describe("only reviewed scripts import the classifier (TPL-3286 #7)", () => {
     ["run: node -e \"import('./scripts/review/tier.ts')\"", 1],
     ["const t = await import(`${dir}/tier.mts`);", 1],
     ["cd scripts/review && node ./tier check", 1],
+    ['import { classifyChange } from "./\\u0074ier.ts";', 1],
+    ["import('./\\x74\\u{69}er.ts')", 1],
     ["# tier.ts is the classifier", 0],
     ["the review tier", 0],
   ])("reads `%s` as %i naming line(s)", (line, count) => {

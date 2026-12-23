@@ -18,10 +18,10 @@ export interface E2ePackage {
   readonly scripts: Readonly<Record<string, string>>;
 }
 
-/** The workspace packages that depend on one of the runners. */
+/** Every package but the root that depends on one of the runners (the root has them for its scripts). */
 export function e2ePackages(): E2ePackage[] {
   return trackedFiles()
-    .filter((file) => /^packages\/[^/]+\/package\.json$/.test(file))
+    .filter((file) => /\/package\.json$/.test(file))
     .flatMap((file) => {
       const pkg = JSON.parse(readFileSync(resolve(ROOT, file), "utf-8")) as {
         name: string;

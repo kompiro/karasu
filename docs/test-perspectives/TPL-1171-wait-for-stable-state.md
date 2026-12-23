@@ -77,7 +77,7 @@ E2E で UI 状態の assertion / 連鎖操作を書くとき、以下を確認�
 - `packages/e2e/tests/at-0014-memory-project-mode-unification.spec.ts`（`Clicking a deploy container switches to System` のテスト）
 - `packages/e2e/playwright.config.ts` — retries 設定
 - `scripts/ci/playwright-flaky-summary.ts` — `e2e.yml` と `e2e-nightly.yml` で E2E の後に走り、Playwright の JSON report に再試行が 1 回でもあった、再試行を設定した project がある、report が読めない、のどれかなら失敗する。再試行が無い実行では、再試行でしか通らないテストは E2E 自体を赤くする（項目 5 のガード）
-- `scripts/ci/e2e-retries-policy.test.ts` — E2E の root（test runner に依存する package と、runner の設定ファイルの置き場。repo の root に設定ファイルがあれば
+- `scripts/ci/e2e-retries-policy.test.ts` — E2E の root（test runner に依存する、root 以外の package と、runner の設定ファイルの置き場。repo の root に設定ファイルがあれば
   repo 全体）にある追跡ファイルと root の package.json を構文木で読む（YAML は key で読む）。
   `retries` の key（引用符付きも含む）・呼び出し・代入が literal の 0 で終わらなければ落とす。変数・式・shorthand・
   `0 || 2` も落とし、runner 以外の helper の option でも落とす（定数で `test.describe.configure` へ運べるため）。
@@ -86,7 +86,7 @@ E2E で UI 状態の assertion / 連鎖操作を書くとき、以下を確認�
   `testInfo.retries` のような設定の読み出しだけは通す。repo のすべての追跡ファイル（散文を除く）で `--retries` の 0 以外の値と
   `--last-failed` を、workflow で retry の action（`uses:` の名前に `retry`、`max_attempts` / `retry_on`）と run の
   再実行（`gh run rerun`、`rerun-failed-jobs` / `/rerun` の API）を落とす。`??=`・`+=`・`++` のような書き込みも落とす。
-  `retries` と綴らない key（computed key）と、走査の外のモジュールから import した設定は読めない。Playwright では
+  実行しないと分からない key と、走査の外のモジュールから import した設定は読めない。Playwright では
   `playwright-flaky-summary.ts` が実行結果から捕まえ、Mocha（vscode-e2e）には届かない（項目 5 のガード）
 - `scripts/ci/e2e-commands-policy.test.ts` — CI が E2E を 1 回だけ走らせることを固定する。workflow と composite action の step のうち、
   E2E の package・そのディレクトリ・runner の名前を書いたものと、全 package のテストを走らせるものは、この test に並べた

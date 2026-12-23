@@ -75,7 +75,7 @@ E2E テスト / 共通 fixture を追加・修正するとき、以下を確認�
 - `packages/e2e/fixtures/network.ts` / `tests/fixtures/network.smoke.spec.ts` — Google Fonts へのリクエストがスタブで答えられることを確認する
 - `packages/e2e/fixtures/README.md` — fixture 利用方針
 - `scripts/ci/playwright-flaky-summary.ts` — Playwright JSON report を解析して retry-pass（flaky）テストの数を `$GITHUB_STEP_SUMMARY` の表と `::error::` annotation に出す。再試行が 1 回でもあった、再試行を設定した project がある、report が読めない、のどれかなら失敗する（チェックリスト項目 4）。`e2e.yml` / `e2e-nightly.yml` の "Surface flaky retry-passes" ステップから、キャンセルされていない run で実行。nightly の tracker は、これが失敗した run では閉じない（gap GT13-2 / #1271）
-- `scripts/ci/e2e-retries-policy.test.ts` — E2E の root（test runner に依存する package と、runner の設定ファイルの置き場。repo の root に設定ファイルがあれば
+- `scripts/ci/e2e-retries-policy.test.ts` — E2E の root（test runner に依存する、root 以外の package と、runner の設定ファイルの置き場。repo の root に設定ファイルがあれば
   repo 全体）にある追跡ファイルと root の package.json を構文木で読む（YAML は key で読む）。
   `retries` の key（引用符付きも含む）・呼び出し・代入が literal の 0 で終わらなければ落とす。変数・式・shorthand・
   `0 || 2` も落とし、runner 以外の helper の option でも落とす（定数で `test.describe.configure` へ運べるため）。
@@ -84,7 +84,7 @@ E2E テスト / 共通 fixture を追加・修正するとき、以下を確認�
   `testInfo.retries` のような設定の読み出しだけは通す。repo のすべての追跡ファイル（散文を除く）で `--retries` の 0 以外の値と
   `--last-failed` を、workflow で retry の action（`uses:` の名前に `retry`、`max_attempts` / `retry_on`）と run の
   再実行（`gh run rerun`、`rerun-failed-jobs` / `/rerun` の API）を落とす。`??=`・`+=`・`++` のような書き込みも落とす。
-  `retries` と綴らない key（computed key）と、走査の外のモジュールから import した設定は読めない。Playwright では
+  実行しないと分からない key と、走査の外のモジュールから import した設定は読めない。Playwright では
   `playwright-flaky-summary.ts` が実行結果から捕まえ、Mocha（vscode-e2e）には届かない（チェックリスト項目 4）
   retry が常に 0 なら retry-pass は起きず、数える retry も無い。`toPass` や vscode-e2e の「File: Open File...」の 3 回の再試行のような、テストの中の操作の
   再試行は見ない
