@@ -112,6 +112,15 @@ describe("resolveTranslateCliOptions", () => {
       expect(result).toMatchObject({ ok: true, options: { system: "Orders" }, warnings: [] });
     });
 
+    // Any id the lexer reads, as for --service / --database (#3790).
+    it.each(["openapi", "db", "wrangler"])(
+      "accepts a non-ASCII --system id with --from %s",
+      (from) => {
+        const result = resolveTranslateCliOptions(raw({ from, system: "注文" }));
+        expect(result).toMatchObject({ ok: true, options: { system: "注文" }, warnings: [] });
+      },
+    );
+
     it("passes through --map / --output / --service / --database verbatim", () => {
       const result = resolveTranslateCliOptions(
         raw({
@@ -235,12 +244,64 @@ describe("resolveTranslateCliOptions", () => {
     });
   });
 
+  // #3790: `--service` / `--database` are emitted as ids as given, so one
+  // that is not an id is refused like `--system`, not rewritten.
+  describe("--service / --database", () => {
+    const reason = "(letters, digits and _, not starting with a digit, and not a keyword)";
+
+    it.each([
+      ["openapi", { service: "Orders }" }, `--service value "Orders }"`],
+      ["openapi", { service: "1Orders" }, `--service value "1Orders"`],
+      ["openapi", { service: "service" }, `--service value "service"`],
+      ["db", { database: "app db" }, `--database value "app db"`],
+    ] as const)("rejects with --from %s: %j", (from, flags, what) => {
+      const result = resolveTranslateCliOptions(raw({ from, ...flags }));
+      expect(result).toEqual({
+        ok: false,
+        message: `Error: ${what} is not a valid identifier ${reason}\n`,
+        warnings: [],
+      });
+    });
+
+    it("accepts an id the lexer reads, ASCII or not", () => {
+      for (const service of ["Orders", "order_service", "注文"]) {
+        expect(resolveTranslateCliOptions(raw({ from: "openapi", service }))).toMatchObject({
+          ok: true,
+          options: { service },
+        });
+      }
+    });
+
+    it("does not check a name the format does not use", () => {
+      expect(
+        resolveTranslateCliOptions(raw({ from: "compose", service: "a b", database: "c d" })),
+      ).toMatchObject({ ok: true });
+    });
+  });
+
   describe("invalid --system", () => {
+    it("rejects a keyword, which the identifier pattern admits (#3790)", () => {
+      expect(resolveTranslateCliOptions(raw({ from: "openapi", system: "service" }))).toEqual({
+        ok: false,
+        message: `Error: --system value "service" is a keyword; choose another name\n`,
+        warnings: [],
+      });
+    });
+
+    it("leaves a keyword --system to wrangler, which canonicalizes it as the App does", () => {
+      expect(
+        resolveTranslateCliOptions(raw({ from: "wrangler", system: "service" })),
+      ).toMatchObject({
+        ok: true,
+        options: { system: "service" },
+      });
+    });
+
     it("rejects a --system value that is not a valid identifier", () => {
       const result = resolveTranslateCliOptions(raw({ from: "openapi", system: "not valid" }));
       expect(result).toEqual({
         ok: false,
-        message: `Error: --system value "not valid" is not a valid identifier (expected [A-Za-z_][A-Za-z0-9_]*)\n`,
+        message: `Error: --system value "not valid" is not a valid identifier (letters, digits and _, not starting with a digit)\n`,
         warnings: [],
       });
     });
@@ -249,7 +310,7 @@ describe("resolveTranslateCliOptions", () => {
       const result = resolveTranslateCliOptions(raw({ from: "openapi", system: "1System" }));
       expect(result).toEqual({
         ok: false,
-        message: `Error: --system value "1System" is not a valid identifier (expected [A-Za-z_][A-Za-z0-9_]*)\n`,
+        message: `Error: --system value "1System" is not a valid identifier (letters, digits and _, not starting with a digit)\n`,
         warnings: [],
       });
     });
@@ -262,7 +323,7 @@ describe("resolveTranslateCliOptions", () => {
       );
       expect(result).toEqual({
         ok: false,
-        message: `Error: --system value "bad name" is not a valid identifier (expected [A-Za-z_][A-Za-z0-9_]*)\n`,
+        message: `Error: --system value "bad name" is not a valid identifier (letters, digits and _, not starting with a digit)\n`,
         warnings: [
           `Warning: --emit-bindings / --emit-crud-decoration are only supported with --from openapi or --from db; ignoring.\n`,
         ],

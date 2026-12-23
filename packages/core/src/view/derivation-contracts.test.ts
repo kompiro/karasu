@@ -651,12 +651,15 @@ const NOT_A_DERIVATION: Record<string, string> = {
     "composes deriveInfraEdges, deriveImplicitServiceEdges and deriveDeliversEdges (each a row) with authored edges; sets no attribute itself",
   // edge-key.ts
   edgeKey: "a map key",
+  edgeDiffKey: "a map key",
   edgeKindKey: "a map key",
   edgeStyleKey: "a map key",
   // ghost-synthesis.ts
   emptyGhostSynthesis: "the empty result",
   // org-view-extract.ts
   extractOrgView: "slices teams and members as authored",
+  resolveTeamChain: "walks a path to the teams it names, as authored",
+  buildOrgPathIndex: "indexes the authored teams by id, no relation",
   // resource-promotion.ts
   buildResourceInferredTagsMap: "the index applyInferredTags reads (applyInferredTags is a row)",
   buildResourceLabelMap: "an index from resource id to its label",

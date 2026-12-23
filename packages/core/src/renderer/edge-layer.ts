@@ -2,7 +2,7 @@ import type { ResolvedStyles } from "../types/style.js";
 import type { HopMark, LayoutResult, Rect, WithheldLabel } from "./layout-types.js";
 import { renderEdge } from "./edge-routing.js";
 import { resolvedEdgeStyle } from "./edge-line-key.js";
-import { writtenEdgeKey } from "./card-edge.js";
+import { edgeDiffStateOf } from "./card-edge.js";
 import { resolveLabelPlacements, buildLabelInputs, labelBox } from "./label-placement.js";
 import {
   edgesWithMarks,
@@ -26,18 +26,22 @@ import { FACET_DIM_OPACITY, type FacetOverlay } from "./facet-overlay.js";
  * label-position/label-offset) are excluded from moving but still act as
  * obstacles, so author intent wins (ADR-1184 precedence). A nudge never carries
  * a label onto or across the border of a frame drawn above (#3155), measured
- * on the stroke drawn there.
+ * on the stroke drawn there, except a ghost label's across a border its own
+ * line crosses (#4135).
  */
 function placeLabels(layoutResult: LayoutResult, styles: ResolvedStyles, palette: DiagramPalette) {
   const {
     inputs: labelInputs,
     nodeRects,
     edgeLines,
+    ghostLines,
   } = buildLabelInputs(layoutResult.edges, layoutResult.nodes, (edge) =>
     resolvedEdgeStyle(styles, edge),
   );
   const frameBorders = frameBordersOf(layoutResult, styles, palette);
-  const labelPlacements = resolveLabelPlacements(labelInputs, nodeRects, edgeLines, frameBorders);
+  const labelPlacements = resolveLabelPlacements(labelInputs, nodeRects, edgeLines, frameBorders, {
+    ghostLines,
+  });
   return { labelInputs, labelPlacements };
 }
 
@@ -160,8 +164,7 @@ export function renderEdgeLayer(
     // keyed map (#2756): on the multi-system root the `edgeKey` is shared by every
     // frame that draws the same pair, so the map cannot tell them apart. Layout
     // leaves it unset everywhere else, where the keyed lookup is the answer.
-    const diffState =
-      edgeLayout.diffState ?? effectiveEdgeDiffState?.get(writtenEdgeKey(edgeLayout));
+    const diffState = edgeLayout.diffState ?? edgeDiffStateOf(effectiveEdgeDiffState, edgeLayout);
     // An edge belongs to the selection two ways, and either one is enough to
     // keep it at full strength: it carries the facet itself (#2544), or it
     // touches a member node. The second is why the rule is "dim when *both*

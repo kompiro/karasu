@@ -1,26 +1,8 @@
 import { quoteString, emitDescription } from "../formatter/quote-string.js";
 import type { Translator, TranslatorContext } from "./translator.js";
-import { toPascalCase } from "./identifier.js";
+import { TableIds, deriveDbName } from "./db-ids.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function toTableId(tableName: string): string {
-  return `${toPascalCase(tableName)}Table`;
-}
-
-/**
- * Conceptual entity id for a table. Kept as the PascalCase table name (no
- * pluralization/singularization) so the SQL-table origin stays traceable
- * (ADR-644 case D). Distinct from `toTableId` (`Orders` vs
- * `OrdersTable`), so an entity and its physical table never collide.
- */
-function toEntityId(tableName: string): string {
-  return toPascalCase(tableName);
-}
-
-function deriveDbName(inputName: string | undefined): string {
-  return toPascalCase(inputName ?? "Database");
-}
 
 function stripIdentQuotes(s: string): string {
   return s.replace(/^["'`]|["'`]$/g, "");
@@ -464,8 +446,8 @@ function emitTableEdges(fromId: string, edges: readonly TableEdge[] | undefined)
   return edges.map((e) => `    ${fromId} -> ${e.to}${e.hasExplicit ? "" : " [inferred]"}`);
 }
 
-function emitFlatTable(t: Table, edges?: readonly TableEdge[]): string[] {
-  const id = toTableId(t.name);
+function emitFlatTable(t: Table, ids: TableIds, edges?: readonly TableEdge[]): string[] {
+  const id = ids.table(t.name);
   const edgeLines = emitTableEdges(id, edges);
   if (edgeLines.length === 0) return [`  table ${id} { label ${quoteString(t.name)} }`];
   return [`  table ${id} {`, `    label ${quoteString(t.name)}`, ...edgeLines, `  }`];
@@ -474,11 +456,12 @@ function emitFlatTable(t: Table, edges?: readonly TableEdge[]): string[] {
 function emitAggregateTable(
   root: Table,
   children: { table: Table; reason: string }[],
+  ids: TableIds,
   edges?: readonly TableEdge[],
 ): string[] {
-  if (children.length === 0) return emitFlatTable(root, edges);
+  if (children.length === 0) return emitFlatTable(root, ids, edges);
   const lines: string[] = [];
-  lines.push(`  table ${toTableId(root.name)} {`);
+  lines.push(`  table ${ids.table(root.name)} {`);
   lines.push(`    label ${quoteString(root.name)}`);
   // Table names come from the schema and are not guaranteed to be safe inside a
   // raw `"""` block; let emitDescription pick a representable form (#2087).
@@ -488,7 +471,7 @@ function emitAggregateTable(
     ...children.map((c) => `- ${c.table.name} — ${c.reason}`),
   ].join("\n");
   lines.push(...emitDescription(descriptionBody, "    ").split("\n"));
-  lines.push(...emitTableEdges(toTableId(root.name), edges));
+  lines.push(...emitTableEdges(ids.table(root.name), edges));
   lines.push(`  }`);
   return lines;
 }
@@ -541,9 +524,10 @@ function collectRootRelations(
 function tableEdgesOf(
   relationsByRoot: Map<string, Map<string, TableEdge>>,
   rootName: string,
+  ids: TableIds,
 ): TableEdge[] {
   return Array.from(relationsByRoot.get(rootName)?.values() ?? [])
-    .map((rel) => ({ to: toTableId(rel.to), hasExplicit: rel.hasExplicit }))
+    .map((rel) => ({ to: ids.table(rel.to), hasExplicit: rel.hasExplicit }))
     .sort((a, b) => a.to.localeCompare(b.to));
 }
 
@@ -565,6 +549,7 @@ function emitEntityDomain(
   dbName: string,
   tables: Table[],
   parentOf: Map<string, string>,
+  ids: TableIds,
 ): string[] {
   const rootTables = tables.filter((t) => !parentOf.has(t.name));
   if (rootTables.length === 0) return [];
@@ -580,11 +565,11 @@ function emitEntityDomain(
   lines.push("  // Rename/split this domain, move entities to their real domains, and give");
   lines.push("  // relations semantic labels. Delete `[inferred]` once a relation is confirmed.");
   for (const t of rootTables) {
-    const entityId = toEntityId(t.name);
+    const entityId = ids.entity(t.name);
     lines.push(`  entity ${entityId} {`);
-    lines.push(`    table ${dbName}.${toTableId(t.name)}`);
+    lines.push(`    table ${dbName}.${ids.table(t.name)}`);
     const relations = Array.from(relationsByRoot.get(t.name)?.values() ?? [])
-      .map((rel) => ({ to: toEntityId(rel.to), hasExplicit: rel.hasExplicit }))
+      .map((rel) => ({ to: ids.entity(rel.to), hasExplicit: rel.hasExplicit }))
       .sort((a, b) => a.to.localeCompare(b.to));
     for (const rel of relations) {
       const tag = rel.hasExplicit ? "" : " [inferred]";
@@ -619,7 +604,12 @@ function buildSqlOperationsLine(decorated: boolean): string {
   return SQL_VERBS.map((v) => (decorated ? decorateSqlVerb(v) : v)).join(", ");
 }
 
-function emitServiceBindings(dbName: string, rootTables: Table[], decorated: boolean): string[] {
+function emitServiceBindings(
+  dbName: string,
+  rootTables: Table[],
+  decorated: boolean,
+  ids: TableIds,
+): string[] {
   if (rootTables.length === 0) return [];
   const lines: string[] = [];
   lines.push("");
@@ -632,8 +622,8 @@ function emitServiceBindings(dbName: string, rootTables: Table[], decorated: boo
   lines.push("    // Rename it, or split the usecases into the domains they belong to.");
   const opsLine = buildSqlOperationsLine(decorated);
   for (const t of rootTables) {
-    const usecaseId = `Manage${toPascalCase(t.name)}`;
-    const tableId = toTableId(t.name);
+    const usecaseId = ids.usecase(t.name);
+    const tableId = ids.table(t.name);
     lines.push(`    usecase ${usecaseId} {`);
     lines.push(`      resource ${dbName}.${tableId} {`);
     lines.push(`        operations ${opsLine}`);
@@ -649,8 +639,10 @@ function emitServiceBindings(dbName: string, rootTables: Table[], decorated: boo
 
 export class DbTranslator implements Translator {
   async translate(input: string, context: TranslatorContext): Promise<string> {
+    // An explicit `database` is checked by translateInfraConfig, not rewritten.
     const dbName = context.database ?? deriveDbName(context.inputName);
     const tables = parseTables(input);
+    const ids = new TableIds(tables, context.onWarning);
     const granularity = context.granularity ?? "aggregate";
     const emitCrudDecoration = context.emitCrudDecoration ?? false;
     const emitBindings = emitCrudDecoration || (context.emitBindings ?? false);
@@ -667,7 +659,7 @@ export class DbTranslator implements Translator {
       augmentWithSoftForeignKeys(tables);
       const relationsByRoot = collectRootRelations(tables, new Map());
       for (const t of tables) {
-        bodyLines.push(...emitFlatTable(t, tableEdgesOf(relationsByRoot, t.name)));
+        bodyLines.push(...emitFlatTable(t, ids, tableEdgesOf(relationsByRoot, t.name, ids)));
         rootTables.push(t);
       }
     } else {
@@ -687,7 +679,9 @@ export class DbTranslator implements Translator {
       for (const t of tables) {
         if (parentOf.has(t.name)) continue;
         const children = childrenOf.get(t.name) ?? [];
-        bodyLines.push(...emitAggregateTable(t, children, tableEdgesOf(relationsByRoot, t.name)));
+        bodyLines.push(
+          ...emitAggregateTable(t, children, ids, tableEdgesOf(relationsByRoot, t.name, ids)),
+        );
         rootTables.push(t);
       }
     }
@@ -697,13 +691,15 @@ export class DbTranslator implements Translator {
     // verbose noise. Skip silently here; the CLI layer warns up-front.
     const bindingsLines =
       emitBindings && granularity !== "table"
-        ? emitServiceBindings(dbName, rootTables, emitCrudDecoration)
+        ? emitServiceBindings(dbName, rootTables, emitCrudDecoration, ids)
         : [];
 
     // In aggregate granularity, scaffold conceptual entities + relations into a
     // provisional per-database domain, giving a bottom-up starting point.
     const entityLines =
-      aggregateParentOf !== undefined ? emitEntityDomain(dbName, tables, aggregateParentOf) : [];
+      aggregateParentOf !== undefined
+        ? emitEntityDomain(dbName, tables, aggregateParentOf, ids)
+        : [];
 
     const lines: string[] = [
       `database ${dbName} {`,

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { renderHook, cleanup, waitFor, act } from "@testing-library/react";
 import { InMemoryFileSystemProvider } from "@karasu-tools/core";
 import { useAppViews } from "./useAppViews.js";
 import { SnapshotManager } from "../fs/snapshot-manager.js";
 import type { CompareSource } from "../fs/compare-source.js";
+import type { AppAction } from "../state/app-reducer.js";
 
 afterEach(cleanup);
 
@@ -319,5 +320,86 @@ organization Org {
     expect(
       result.current.system.diagnostics.some((d) => d.code === "app-project-compile-error"),
     ).toBe(false);
+  });
+});
+
+// #4138: a hash names a node by its anchor form, which `useAppViews` hands the
+// history hook along with every id of the model (usecases included).
+describe("useAppViews — a hash with a replaced symbol", () => {
+  afterEach(() => {
+    cleanup();
+    history.replaceState(null, "", "#");
+  });
+
+  const SOURCE = `system Shop {
+  database DB { table T {} }
+  service Web {
+    domain "受注・発注" { usecase U {} }
+    domain "出荷/返品" { usecase U2 {} }
+    domain D {
+      usecase "出荷_返品" {}
+      usecase "注文・確定" { resource DB.T }
+    }
+    domain a_b { usecase U3 {} }
+  }
+}
+organization Org {
+  team "営業・企画" { team Sales {} }
+  team "a/b" { team Ops {} }
+  team Dup { member First {} }
+}
+organization Org2 { team Dup { member Second {} } }`;
+
+  it.each([
+    ["#krs-system-受注_発注", ["Shop", "Web", "受注・発注"]],
+    // A usecase in no index shares this anchor, so neither node opens.
+    ["#krs-system-出荷_返品", []],
+    ["#krs-org-営業_企画", ["Org", "営業・企画"]],
+    // The team `a/b` has another anchor (`#krs-org-a_b`): neither blocks the other.
+    ["#krs-system-a_b", ["Shop", "Web", "a_b"]],
+    ["#krs-org-a_b", ["Org", "a/b"]],
+    // Two organizations have a team `Dup`: the hash opens the one the static
+    // bundle writes a level for, the first in the drill walk (#4149).
+    ["#krs-org-Dup", ["Org", "Dup"]],
+    // A usecase level is in no index; it restores through the path the static
+    // bundle opens it at (#4189), in the anchor form and percent-encoded.
+    ["#krs-system-注文_確定", ["Shop", "Web", "D", "注文・確定"]],
+    [
+      `#krs-system-${encodeURIComponent("注文")}_${encodeURIComponent("確定")}`,
+      ["Shop", "Web", "D", "注文・確定"],
+    ],
+  ])("restores %s to %j", async (hash, path) => {
+    history.replaceState(null, "", hash);
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(ENTRY, SOURCE);
+    const dispatch = vi.fn<(action: AppAction) => void>();
+    renderHook(() =>
+      useAppViews({
+        entryPath: ENTRY,
+        fs,
+        viewPath: [],
+        activeView: "system",
+        selectedDeployBlockId: null,
+        highlightedNodeId: null,
+        displayMode: "shape",
+        theme: "dark",
+        currentFilePath: ENTRY,
+        dispatch,
+        isOrgTreeViewOpen: false,
+        isTeamDependenciesOpen: false,
+        setIsOrgTreeViewOpen: () => {},
+        isEntityViewOpen: false,
+        setIsEntityViewOpen: () => {},
+        swapped: false,
+      }),
+    );
+    await waitFor(
+      () => expect(dispatch.mock.calls.some(([a]) => a.type === "SET_VIEW_PATH")).toBe(true),
+      { timeout: 2000 },
+    );
+    const drills = dispatch.mock.calls.flatMap(([a]) =>
+      a.type === "SET_VIEW_PATH" ? [a.path] : [],
+    );
+    expect(drills.at(-1)).toEqual(path);
   });
 });

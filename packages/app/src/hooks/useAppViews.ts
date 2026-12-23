@@ -1,9 +1,9 @@
 import { useCallback, useMemo, type Dispatch, type SetStateAction } from "react";
+import { buildOrgPathIndex } from "@karasu-tools/core";
 import type {
   DiagramTheme,
   DisplayMode,
   FileSystemProvider,
-  TeamNode,
   OrganizationBlock,
   SystemNode,
   PhysicalTargetIndex,
@@ -22,6 +22,7 @@ import { useSystemView } from "./useSystemView.js";
 import { useDeployView } from "./useDeployView.js";
 import { useOrgView } from "./useOrgView.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
+import { anchorPathIndex } from "./history-hash.js";
 import {
   useAutoSwitchView,
   shouldAutoSwitchToDeploy,
@@ -164,12 +165,6 @@ interface UseAppViewsResult {
    * Top-level teams map to [] (visible at root); sub-teams map to their parent's path.
    */
   teamPathIndex: Map<string, string[]>;
-  /**
-   * Maps each team ID to the full org viewPath needed to show that team's children.
-   * e.g., top-level "ec-team" → ["ec-team"], sub-team "oncall" under "platform-team" →
-   * ["platform-team", "oncall"].
-   */
-  orgPathIndex: Map<string, string[]>;
   navigateActiveView: (view: ActiveView) => void;
   navigateViewPath: (path: string[]) => void;
   recompile: () => void;
@@ -291,6 +286,8 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     orgDiagnostics,
     orgWarnings,
     nodePathIndex,
+    systemAnchorPaths,
+    anchorIds,
     organizations,
     compiledEntryPath,
     settledEntryPath,
@@ -310,35 +307,36 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     isTeamDependenciesOpen,
   );
 
-  // One traversal builds both team-path maps: `teamPathIndex` maps a team to
-  // its ancestor path (excluding itself), `orgPathIndex` maps it to its full
-  // path (including itself). They differ only by that trailing id.
+  // `orgPathIndex` maps a bare team id to its full path, organization first;
+  // `teamPathIndex` to the level that shows the team's card: its parent team,
+  // or the root for a top-level team, whose parent is its organization.
   const { teamPathIndex, orgPathIndex } = useMemo(() => {
-    const teamPaths = new Map<string, string[]>();
-    const orgPaths = new Map<string, string[]>();
-    function traverse(team: TeamNode, ancestorPath: string[]) {
-      const myPath = [...ancestorPath, team.id];
-      teamPaths.set(team.id, ancestorPath);
-      orgPaths.set(team.id, myPath);
-      const subTeams = team.children.filter((c): c is TeamNode => c.kind === "team");
-      for (const sub of subTeams) {
-        traverse(sub, myPath);
-      }
-    }
-    for (const org of organizations) {
-      for (const team of org.teams) {
-        traverse(team, []);
-      }
-    }
+    const orgPaths = buildOrgPathIndex(organizations);
+    const teamPaths = new Map(
+      [...orgPaths].map(([id, path]) => [id, path.length > 2 ? path.slice(0, -1) : []]),
+    );
     return { teamPathIndex: teamPaths, orgPathIndex: orgPaths };
   }, [organizations]);
+
+  // A hash names a node by its anchor form (#4138), which these also answer to.
+  // `nodePathIndex` leaves out usecases, so a usecase level restores through
+  // the path the static bundle opens its anchor at (#4189); an id the index
+  // covers keeps its winner.
+  const historyIndexes = useMemo(() => {
+    const systemPaths = new Map(systemAnchorPaths);
+    for (const [id, path] of nodePathIndex) systemPaths.set(id, path);
+    return {
+      system: anchorPathIndex(systemPaths, anchorIds.system),
+      org: anchorPathIndex(orgPathIndex, anchorIds.org),
+    };
+  }, [nodePathIndex, systemAnchorPaths, orgPathIndex, anchorIds]);
 
   const { navigateActiveView, navigateViewPath } = useHistoryNavigation({
     activeView,
     viewPath,
     currentFilePath,
-    nodePathIndex,
-    orgPathIndex,
+    nodePathIndex: historyIndexes.system,
+    orgPathIndex: historyIndexes.org,
     dispatch,
     isOrgTreeView: isOrgTreeViewOpen,
     setIsOrgTreeView: setIsOrgTreeViewOpen,
@@ -444,7 +442,6 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       hasTeamDependencyView: organizations.length > 0,
     },
     teamPathIndex,
-    orgPathIndex,
     navigateActiveView,
     navigateViewPath,
     recompile,
