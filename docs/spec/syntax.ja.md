@@ -1563,6 +1563,7 @@ organization TechCorp {
     member alice {
       label "Alice Yamamoto"
       description "ECチームのテックリード"
+      link "https://example.com/alice"
       slack "@alice"
       github "alice-yamamoto"
     }

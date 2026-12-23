@@ -1689,6 +1689,7 @@ organization TechCorp {
     member alice {
       label "Alice Yamamoto"
       description "Tech lead of the EC team"
+      link "https://example.com/alice"
       slack "@alice"
       github "alice-yamamoto"
     }
