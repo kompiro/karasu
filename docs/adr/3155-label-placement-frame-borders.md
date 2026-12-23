@@ -5,7 +5,7 @@ status: accepted
 date: 2026-10-29
 topic: renderer
 refines: [ADR-2360]
-related_to: [ADR-2048, ADR-3022, ADR-1184, ADR-3132, ADR-3154]
+related_to: [ADR-2048, ADR-3022, ADR-1184, ADR-3132, ADR-3154, ADR-4135]
 scope:
   packages:
     - core
