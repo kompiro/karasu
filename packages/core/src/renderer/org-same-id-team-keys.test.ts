@@ -186,8 +186,9 @@ describe("a compared model with two same-id teams", () => {
 
 describe("a member removed from a team whose organization was renamed", () => {
   it("keeps its own style, not that of a card at the same path of another organization", async () => {
-    const other = `organization A { team T { team X @deprecated {} } }`;
+    const other = `@import "team.krs.style"\norganization A { team T { team X {} } }`;
     const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile("/team.krs.style", "team { background-color: #abcdef; }");
     await fs.writeFile("/before.krs", `${other}\norganization B { team T { member X {} } }`);
     await fs.writeFile("/after.krs", `${other}\norganization Z { team T {} }`);
     const { svg } = await compileOrgDiff({
@@ -197,7 +198,7 @@ describe("a member removed from a team whose organization was renamed", () => {
       viewPath: ["Z", "T"],
     });
     expect(card(svg, "Z.T.X")).toContain('data-diff-state="removed"');
-    expect(card(svg, "Z.T.X")).not.toContain("data-node-badge");
+    expect(card(svg, "Z.T.X")).not.toContain("#abcdef");
   });
 });
 
