@@ -1,0 +1,103 @@
+---
+type: product
+---
+
+# AT: 別の organization にある同じ id の team が、スタイル・バッジ・所有を共有しない（#4237）
+
+- **日付**: 2026-12-23
+- **関連 Issue**: [#4237](https://github.com/kompiro/karasu/issues/4237)
+- **設計 (ADR)**: [ADR-2934](../adr/2934-same-id-per-node-maps.md)（論理構造のノードで決めた形を、team と member に当てる）
+- **Related TPLs**: [TPL-1352](../test-perspectives/TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md)（organization の次元をキーに含める）、[TPL-1583](../test-perspectives/TPL-1583-migration-priority-index-winner.md)（主オーナーの選び方は変えない）、[TPL-2161](../test-perspectives/TPL-2161-declared-membership-not-discarded-in-derived-index.md)（解決できない `owns` も索引に残す）、[TPL-2920](../test-perspectives/TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md)（同じ id のカードが 2 枚あるときの着地点）
+- **対象ファイル**: `packages/core/src/types/group-key.ts`（team のキー）、`packages/core/src/parser/owner-index.ts`（所有）、`packages/core/src/resolver/`（パスごとのスタイル）、`packages/core/src/renderer/`（カード・枠・バッジ）、`packages/core/src/compile/diff-team-sides.ts`（比較）、`packages/app/src/`（Outline・定義へのジャンプ・組織の木・チップ）、`packages/vscode/src/` と `packages/lsp/src/`（定義へのジャンプ）
+
+> [#4149](https://github.com/kompiro/karasu/issues/4149) で、team のカードは自分の中身を開くようになった。スタイル・所有・ラベル・折りたたみは team の id だけで引いていたので、片方に付けたバッジが両方に出て、*Group by: Team* では 2 つの team のサービスが 1 つの枠に入っていた。
+>
+> selector（`#T`）と `#krs-org-T` が 2 つの team をどう呼び分けるかは、この AT の対象ではない。`#T` は両方に効き、`#krs-org-T` は最初の team を開く。
+
+## 入力
+
+```krs
+system S {
+  service P {}
+  service Q {}
+  P -> Q "calls"
+}
+organization A { team T { label "TA" owns P member x {} } }
+organization B { team T @deprecated { label "TB" owns Q member y {} } }
+```
+
+## 受け入れ条件
+
+### AC-1: スタイルとバッジは、付けた team にだけ出る
+
+- [x] AT-A: org view で、`@deprecated` のバッジが `B` の `T` にだけ出る（shape と icon の両方）
+
+  > ✅ Automated — `packages/core/src/renderer/org-same-id-team-keys.test.ts` › `badges only the annotated team (%s)`
+
+- [x] AT-B: 組織の木でも、バッジは `B` の `T` にだけ出る
+
+  > ✅ Automated — `packages/core/src/renderer/org-same-id-team-keys.test.ts` › `badges only the annotated team in the org tree`
+
+- [x] AT-C: `#T` の規則は、これまでどおり両方の team に効く
+
+  > ✅ Automated — `packages/core/src/renderer/org-same-id-team-keys.test.ts` › `keeps a selector by id on every team of the id`
+
+### AC-2: サービスは、自分を所有する team の枠に入る
+
+- [x] AT-D: *Group by: Team* で枠が 2 つ描かれ、それぞれ自分のラベルを持つ
+
+  > ✅ Automated — `packages/core/src/renderer/org-same-id-team-keys.test.ts` › `draws one frame per team, each with its own label`
+
+- [x] AT-E: app で片方の枠を畳むと、もう片方は開いたまま残る
+
+  > ✅ Automated — `packages/e2e/tests/at-4237-same-id-team-keys.spec.ts` › `grouped by team, each team has its frame and folds alone`
+
+- [x] AT-F: 両方の team が 1 つのノードを `owns` すると、共同所有として報告され、`@migration_target` の team が主オーナーになる
+
+  > ✅ Automated — `packages/core/src/renderer/org-same-id-team-keys.test.ts` › `is reported as co-owned, and the @migration_target team wins`
+
+### AC-3: 比較でも、2 つの team を分けて描く
+
+- [x] AT-G: 削除されたサービスは、前の版で所有していた team の枠に入る
+
+  > ✅ Automated — `packages/core/src/renderer/org-same-id-team-keys.test.ts` › `frames each team's nodes apart, a removed node under its former owner`
+
+- [x] AT-H: organization の名前だけが変わった team は、1 つの枠のまま比べられる
+
+  > ✅ Automated — `packages/core/src/renderer/org-same-id-team-keys.test.ts` › `keeps a removed node in the frame of a team whose organization was renamed`
+
+- [x] AT-I: 削除された team のカードは、残った同じ id の team ではなく、自分の前の版のスタイルで描かれる
+
+  > ✅ Automated — `packages/core/src/renderer/org-same-id-team-keys.test.ts` › `draws a removed team's card in its own before-side style`
+
+### AC-4: app の操作は、押した team に届く
+
+- [x] AT-J: Outline で `B` の `T` の行を押すと、`B` の `T` のカードが強調される
+
+  > ✅ Automated — `packages/e2e/tests/at-4237-same-id-team-keys.spec.ts` › `an Outline row highlights its own organization's team`
+
+- [x] AT-K: `B` の `T` のカードを Ctrl/Cmd を押しながらクリックすると、エディタのカーソルが `B` の `T` の宣言に移る
+
+  > ✅ Automated — `packages/e2e/tests/at-4237-same-id-team-keys.spec.ts` › `Ctrl/Cmd+click on a card jumps to that team's definition`
+
+- [x] AT-L: 組織の木で `B` の `T` を押すと、`B` の `T` だけが開く
+
+  > ✅ Automated — `packages/e2e/tests/at-4237-same-id-team-keys.spec.ts` › `a click in the org tree expands that team alone`
+
+- [x] AT-M: `Q` のチップを押すと、`B` の `T` のカードが強調される
+
+  > ✅ Automated — `packages/e2e/tests/at-4237-same-id-team-keys.spec.ts` › `a service's team chip opens the org view on its own team`
+
+### AC-5: VS Code のプレビューからのジャンプも、押した team に届く
+
+- [x] AT-N: ジャンプの要求は、カードのパスを拡張に渡す
+
+  > ✅ Automated — `packages/vscode/src/message-validation.test.ts` › `accepts %o`
+
+- [x] AT-O: 言語サーバーは、パスの指す team や member の宣言の位置を返す
+
+  > ✅ Automated — `packages/lsp/src/org-node-position.test.ts` › `finds %j on line %i`
+
+## 手動確認
+
+N/A — 自動テストですべて覆っている

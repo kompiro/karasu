@@ -29,7 +29,7 @@ fence する。team が複数 system をまたいで `owns` する場合、各 s
 > ✅ Automated by `packages/core/src/renderer/group-by-render.test.ts` (suite-wide) — "draws the team frames at the root (was 0 frames before the fix)"
 
 - [x] Issue の repro（Shop + PaymentGateway、cross-system charge エッジ）で `groupBy: "team"` を渡すと
-      `__group_payments__` / `__group_catalog__` のフレームが描かれ、`data-group="true"` が 2 個
+      `__group_["Org","payments"]__` / `__group_["Org","catalog"]__` のフレームが描かれ、`data-group="true"` が 2 個
 - [x] どの team も所有しないノード（`PaymentService`）にはフレームが描かれない
 
 ### AC-2: 全ノードちょうど一度配置（TPL-1738: totality）
@@ -48,7 +48,7 @@ fence する。team が複数 system をまたいで `owns` する場合、各 s
 
 > ✅ Automated by `packages/core/src/renderer/group-by-render.test.ts` (suite-wide) — "collapses a team to a stub at the root, folding its members"
 
-- [x] `collapsedGroups: {payments}` で payments の members（Billing/Wallet）が `__group_collapsed_payments__`
+- [x] `collapsedGroups: {payments}` で payments の members（Billing/Wallet）が `__group_collapsed_["Org","payments"]__`
       stub 1 個に畳まれ `payments (2)` を表示、catalog は展開・フレーム維持
 
 ### AC-5: system をまたぐ team は system ごとに 1 フレーム
