@@ -1,4 +1,4 @@
-import type { Diagnostic, ImportEntry, KrsFile, SystemNode } from "../types/ast.js";
+import type { Diagnostic, ImportEntry, KrsFile, KrsNode, SystemNode } from "../types/ast.js";
 import { needsQuotes } from "../formatter/quote-id.js";
 import { nodePathKey } from "../parser/node-path.js";
 import type { DeployOrgMerge } from "./deploy-org-merge.js";
@@ -13,6 +13,12 @@ interface Pending {
   landed: boolean;
 }
 
+/** The children of `system` that have an id: one block can declare it twice. */
+interface Holder {
+  system: SystemNode;
+  nodes: KrsNode[];
+}
+
 /**
  * The bare-id entries (`import { Foo }`) of one file's imports.
  *
@@ -25,6 +31,8 @@ interface Pending {
  */
 export class BareIdImports {
   private pending: Pending[] = [];
+  /** {@link holdersOf}, by the imported file and the id: an id can be named very many times. */
+  private holders = new WeakMap<KrsFile, Map<string, Holder[]>>();
 
   constructor(
     private readonly mergedFile: KrsFile,
@@ -49,7 +57,8 @@ export class BareIdImports {
       landed = true;
     }
     const waits =
-      systemsWith(importedFile, id).length > 0 || importedFile.services.some((s) => s.id === id);
+      this.holdersOf(importedFile, id).length > 0 ||
+      this.arrival.servicesNamed(importedFile, id).length > 0;
     if (waits) this.pending.push({ importedFile, entry, path, landed });
     if (landed || waits) return;
     this.report({
@@ -78,15 +87,13 @@ export class BareIdImports {
 
   /** `false` where the file has no system of the id the node's own system has. */
   private placeInSystems({ importedFile, entry }: Pending): boolean {
-    const id = entry.path[0];
     let placed = false;
-    for (const system of systemsWith(importedFile, id)) {
-      for (const child of system.children) {
-        if (child.id !== id) continue;
+    for (const { system, nodes } of this.holdersOf(importedFile, entry.path[0])) {
+      for (const node of nodes) {
         // Looked up for each: landing can put a copy in the place of the block.
         const held = this.mergedFile.systems.find((s) => s.id === system.id);
         if (!held) break;
-        this.arrival.landInSystem(this.mergedFile, held, system, child);
+        this.arrival.landInSystem(this.mergedFile, held, system, node);
         placed = true;
       }
     }
@@ -107,7 +114,7 @@ export class BareIdImports {
 
   private reportNotPlaced(importedFile: KrsFile, entry: ImportEntry, path: string): void {
     const id = entry.path[0];
-    const systems = systemsWith(importedFile, id);
+    const systems = this.holdersOf(importedFile, id).map((h) => h.system);
     // An entry is made of bare ids, so none is given for an id that needs quotes.
     const { id: systemId } = systems.find((s) => !needsQuotes(s.id)) ?? systems[0];
     const target = needsQuotes(systemId) ? undefined : nodePathKey([systemId, id]);
@@ -118,8 +125,18 @@ export class BareIdImports {
       loc: entry.loc,
     });
   }
-}
 
-function systemsWith(file: KrsFile, id: string): SystemNode[] {
-  return file.systems.filter((s) => s.children.some((c) => c.id === id));
+  /** The systems of `importedFile` with a child of that id. */
+  private holdersOf(importedFile: KrsFile, id: string): Holder[] {
+    const known = this.holders.get(importedFile) ?? new Map<string, Holder[]>();
+    this.holders.set(importedFile, known);
+    let holders = known.get(id);
+    if (!holders) {
+      holders = importedFile.systems
+        .map((system) => ({ system, nodes: system.children.filter((c) => c.id === id) }))
+        .filter(({ nodes }) => nodes.length > 0);
+      known.set(id, holders);
+    }
+    return holders;
+  }
 }
