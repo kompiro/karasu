@@ -79,6 +79,11 @@ whole-view タブ（`#krs-deploy`・`#krs-matrix`）と org Tree View モード
 `anchorId` 文法の外にある。これらのビューの share `target` はビュー自体を開く
 （leaf なし）ため、`target.node` は `system` / `org` でのみ意味を持つ。
 
+**deploy ビューのアンカーは、2 つのサーフェスの間で使い回せない。** 静的 SVG は
+deploy ビューを `#krs-deploy-root` という 1 つの階層として描き、SPA のタブは
+`#krs-deploy` である。どちらのサーフェスも、相手の fragment では deploy ビューを
+開かない。
+
 ## share URL でアンカーを運ぶ
 
 nest インライン share URL（`#s=<payload>` / `/s?s=<payload>`）は deep target を

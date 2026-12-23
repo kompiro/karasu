@@ -82,6 +82,10 @@ whole-view tabs (`#krs-deploy`, `#krs-matrix`) and an org Tree View mode
 the `anchorId` grammar. A share `target` for one of those views opens the view
 itself (no leaf), so `target.node` is only meaningful for `system` / `org`.
 
+**The deploy view's anchor is not portable between the two surfaces.** The
+static SVG draws it as one level named `#krs-deploy-root`, and the SPA's tab is
+`#krs-deploy`; neither surface opens the deploy view from the other's fragment.
+
 ## Carrying an anchor in a share URL
 
 The nest inline-share URL (`#s=<payload>` / `/s?s=<payload>`) carries the deep
