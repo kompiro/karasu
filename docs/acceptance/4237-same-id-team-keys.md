@@ -94,6 +94,7 @@ organization B { team T @deprecated { label "TB" owns Q member y {} } }
 
   > ✅ Automated — `packages/app/src/viewer/mount-viewer.test.tsx` › `hands the host the path of the team that was clicked, among teams of one id (#4237)`
   > ✅ Automated — `packages/vscode/src/message-validation.test.ts` › `accepts %o`
+  > ✅ Automated — `packages/vscode-e2e/tests/webview/at-2917-same-id-drill.test.ts` › `AT-4237 AT-N: Cmd/Ctrl+clicking B's team T moves the cursor to B's T, not A's`
 
 - [x] AT-O: 言語サーバーは、パスの指す team や member の宣言の位置を返す
 
