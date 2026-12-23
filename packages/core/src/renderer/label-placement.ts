@@ -164,6 +164,18 @@ function insideFrame(p: Point, pieces: readonly Rect[]): boolean {
   );
 }
 
+/**
+ * Whether an edge's line runs from one side of a frame to the other. A bend
+ * exactly on the border is no proper crossing of it, so the two sides are asked
+ * for as well. A line that only ends on the border does not cross it.
+ */
+function crossesFrame(line: EdgeLine, { line: outline, pieces }: FrameBorder): boolean {
+  if (countPolylineCrossings(line.points, [outline.points]) > 0) return true;
+  const within = (p: Point) =>
+    pieces.some((r) => p.x > r.x && p.x < r.x + r.width && p.y > r.y && p.y < r.y + r.height);
+  return line.points.some(within) && line.points.some((p) => !insideFrame(p, pieces));
+}
+
 function boxCentre(box: Rect): Point {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
@@ -894,9 +906,7 @@ export function resolveLabelPlacements(
     const seekGhost = (index: LineIndex, own: EdgeLine): Seat => {
       const seat = seek(index, nearFrames);
       const beside = (box: Rect) => isBeside(box, own);
-      const held = nearFrames.filter(
-        (frame) => countPolylineCrossings(own.points, [frame.border.line.points]) === 0,
-      );
+      const held = nearFrames.filter((frame) => !crossesFrame(own, frame.border));
       if (seat.cost === 0 && beside(seat.box)) return seat;
       const kept = seek(index, nearFrames, beside);
       const across = held.length < nearFrames.length ? seek(index, held, beside) : kept;

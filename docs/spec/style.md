@@ -900,7 +900,7 @@ position is identical under `auto` and `always`.
 
 The label of a ghost edge (an edge to or from a card outside the current
 view's scope) also keeps off the lines of the other ghost edges, while a
-ghost line never moves the label of any other edge. When no clear
+ghost line never moves the label of a non-ghost edge. When no clear
 position is left beside its own line, or only one nearer another edge's
 line, it may cross a frame border that its own line crosses, so that it
 stays with the line it names. If that gives no better position, it may lie

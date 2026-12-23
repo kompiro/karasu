@@ -187,6 +187,29 @@ describe("ghost labels and the borders their own line crosses (#4135)", () => {
     expect(placed.size).toBe(0);
   });
 
+  const through = (xs: number[]) =>
+    edgeLine(
+      0,
+      xs.map((x) => ({ x, y: 100 })),
+      0,
+    );
+
+  it("counts a line that bends exactly on a border as crossing it", () => {
+    const inputs = [ghostLabel(0, { x: 200, y: 100 })];
+    const placed = resolveLabelPlacements(inputs, [], [], [from, to], {
+      ghostLines: [through([120, 160, 240, 280])],
+    });
+    expect(placed.size).toBe(0);
+  });
+
+  it("does not count a line that ends on a border as crossing it", () => {
+    const inputs = [ghostLabel(0, { x: 200, y: 100 })];
+    const placed = resolveLabelPlacements(inputs, [], [], [from, to], {
+      ghostLines: [through([160, 240])],
+    });
+    expect(placed.get(0)).toEqual({ x: 200, y: 40 });
+  });
+
   it("keeps a real label off the same borders (#3155)", () => {
     const inputs = [realLabel(0, { x: 200, y: 100 })];
     const placed = resolveLabelPlacements(inputs, [], [line], [from, to]);
