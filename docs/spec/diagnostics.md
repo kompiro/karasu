@@ -107,7 +107,7 @@ Each surface prints a location as follows.
 
 ## How a diagnostic is shown
 
-Every surface shows the same ID for the same diagnostic, in every locale. People
+The surfaces below show the same ID for the same diagnostic, in every locale. People
 read the CLI's lines, the editor and the app; scripts and agents read JSON.
 
 **CLI lines.** A line for a catalog diagnostic puts the code's ID in brackets right
