@@ -1,7 +1,7 @@
 import { KRS_KEYWORD_NAMES, Lexer, isBareWord } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import { DEPLOY_KEYWORDS, LOGICAL_KEYWORDS } from "../parser/parser-keywords.js";
-import { TokenType } from "../types/tokens.js";
+import { TokenType, type Token } from "../types/tokens.js";
 import { quotedIdLiteral } from "../formatter/quote-id.js";
 
 /**
@@ -96,53 +96,89 @@ export const HOSTILE_RESPELLINGS: Record<HostileRespelling, Respelling> = {
 };
 
 /**
- * Rewrite a `.krs` fixture so every id it declares is spelled in a way that
- * needs quotes, once per round of the respelling (see `Respelling.rounds`).
+ * A spelling no fixture uses and no vocabulary holds, which needs quotes. A
+ * word is an id when the parser takes this in its place (`idTokens`).
+ */
+const PROBE = "zq probe";
+
+/**
+ * The bare words of a fixture, split by whether an id can be written there.
  *
- * The ids are found generically, as every `id` field the parsed file holds,
- * and every bare token spelling one of them (its declaration and every
- * reference) is replaced by the respelling, always quoted: the input does not
- * depend on `quoteId`, the rule under test. No list of which
- * properties carry an id is kept here: a new property's fixture is rewritten
- * the same way, so an emit path that decides on its own to print an id bare
- * prints a spelling the parser cannot read back.
+ * Measured with the parser, one word at a time: the word is replaced by the
+ * quoted `PROBE`, and it is an id if that parses without an error and the AST
+ * holds the probe as written. So it covers every open position (a declaration,
+ * a path segment, an `operations` verb, a facet, an annotation's reference
+ * parameter) without a list of AST fields, and leaves out the closed ones (a
+ * CRUD decoration, a capability name, an import name), which take no quoted
+ * spelling. Tags are the one exception by name: `parseTags` keeps any token,
+ * but a tag is a kebab-case name, not an id (docs/spec/tags-annotations.md).
+ */
+function idTokens(source: string): { ids: Token[]; bareOnly: Token[] } {
+  const cached = idTokensBySource.get(source);
+  if (cached) return cached;
+  const ids: Token[] = [];
+  const bareOnly: Token[] = [];
+  for (const token of new Lexer(source).tokenize()) {
+    if (token.type !== TokenType.Identifier) continue;
+    const { value, diagnostics } = Parser.parse(respellToken(source, token, PROBE));
+    const accepted = !diagnostics.some((d) => d.severity === "error") && holds(value, PROBE);
+    (accepted ? ids : bareOnly).push(token);
+  }
+  const result = { ids, bareOnly };
+  idTokensBySource.set(source, result);
+  return result;
+}
+
+const idTokensBySource = new Map<string, { ids: Token[]; bareOnly: Token[] }>();
+
+/**
+ * The bare words of a fixture `withHostileIds` leaves alone, because they are
+ * not ids, one entry per occurrence. The coverage tests pin these, so a word
+ * that stops being respelled shows up instead of quietly leaving the check.
+ */
+export function bareOnlyWords(source: string): string[] {
+  return idTokens(source).bareOnly.map((token) => token.value);
+}
+
+/**
+ * Rewrite a `.krs` fixture so every id in it is spelled in a way that needs
+ * quotes, once per round of the respelling (see `Respelling.rounds`).
+ *
+ * The ids are found with the parser (`idTokens`), and every one is replaced,
+ * declaration and reference alike, by the respelling of its value, always
+ * quoted: the input does not depend on `quoteId`, the rule under test. An emit
+ * path that prints one of them bare prints a spelling the parser cannot read
+ * back.
  *
  * Test support for the formatter's coverage tests; not part of the package API.
  */
 export function withHostileIds(source: string, respelling: HostileRespelling): string[] {
-  const ids: string[] = [];
-  collectIds(Parser.parse(source).value, ids);
+  const tokens = idTokens(source).ids;
+  const ids = [...new Set(tokens.map((token) => token.value))];
   if (ids.length === 0) throw new Error("fixture declares no ids");
   if (ids.length > RESERVED_WORDS.length) {
     throw new Error("fixture declares more ids than there are reserved words");
   }
   const { spell, rounds = 1 }: Respelling = HOSTILE_RESPELLINGS[respelling];
-  // Every bare token spelling an id is rewritten, so a fixture must not reuse
-  // an id's spelling as a vocabulary word (`[web]` beside a node `web`). That
-  // would only turn the check red, never hide a bare id.
-  const tokens = [...new Lexer(source).tokenize()].reverse();
-  return Array.from({ length: rounds }, (_, round) => {
-    const respelled = new Map(ids.map((id, i) => [id, spell(id, round + i)]));
-    let out = source;
-    for (const token of tokens) {
-      const to = respelled.get(token.value);
-      if (token.type !== TokenType.Identifier || to === undefined || !token.end) continue;
-      out = out.slice(0, token.loc.offset) + quotedIdLiteral(to) + out.slice(token.end.offset);
-    }
-    return out;
-  });
+  return Array.from({ length: rounds }, (_, round) =>
+    // From the last token to the first, so the offsets before it stay valid.
+    tokens.reduceRight(
+      (out, token) =>
+        respellToken(out, token, spell(token.value, round + ids.indexOf(token.value))),
+      source,
+    ),
+  );
 }
 
-function collectIds(value: unknown, ids: string[]): void {
-  if (Array.isArray(value)) {
-    for (const item of value) collectIds(item, ids);
-    return;
-  }
-  if (value === null || typeof value !== "object" || value.constructor !== Object) return;
-  for (const [key, child] of Object.entries(value)) {
-    if (key === "loc") continue;
-    if (key === "id" && typeof child === "string") {
-      if (!ids.includes(child)) ids.push(child);
-    } else collectIds(child, ids);
-  }
+function respellToken(source: string, token: Token, to: string): string {
+  if (!token.end) throw new Error(`token ${token.value} has no end`);
+  return source.slice(0, token.loc.offset) + quotedIdLiteral(to) + source.slice(token.end.offset);
+}
+
+/** Whether `text` is a string value anywhere in the parsed file, tags aside. */
+function holds(value: unknown, text: string): boolean {
+  if (value === text) return true;
+  if (Array.isArray(value)) return value.some((item) => holds(item, text));
+  if (value === null || typeof value !== "object" || value.constructor !== Object) return false;
+  return Object.entries(value).some(([key, child]) => key !== "tags" && holds(child, text));
 }
