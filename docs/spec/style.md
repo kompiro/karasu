@@ -880,7 +880,7 @@ Whether the canvas draws the label at all. Default `auto`.
 
 | Value | The canvas draws the label |
 | --- | --- |
-| `auto` | only where it can be seated clear of node cards, other labels and other edges' lines, with no stroked frame border crossing the label box and on the same side of each frame as its default position |
+| `auto` | only where it can be seated clear of node cards, other labels and other edges' lines, with no stroked frame border crossing the label box and on the same side of each frame as its default position (a ghost edge's label has exceptions, below) |
 | `always` | wherever it lands, even into a collision |
 | `hover` | never; the viewer shows it on hover |
 
@@ -897,6 +897,15 @@ position. A frame stroke merely touching the box edge is allowed. If no position
 its reach is clear, the label is left off the canvas instead of being
 drawn there, and the labels placed after it may use the room. A canvas whose labels all find a clear
 position is identical under `auto` and `always`.
+
+The label of a ghost edge (an edge to or from a card outside the current
+view's scope) also keeps off the lines of the other ghost edges, while a
+ghost line never moves the label of a non-ghost edge. When no clear
+position is left beside its own line, or only one nearer another edge's
+line, it may cross a frame border that its own line crosses, so that it
+stays with the line it names. If that gives no better position, it may lie
+across another ghost edge's line; a ghost line alone never leaves a label
+off the canvas.
 
 A label left off the canvas stays reachable on the same surface. The
 edge carries the authored text as `data-edge-label` and in a `<title>`,
