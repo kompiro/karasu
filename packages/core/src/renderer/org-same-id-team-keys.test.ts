@@ -113,6 +113,14 @@ describe("the system view of two same-id teams", () => {
     expect(nodeIds(tree)).not.toContain("y");
   });
 
+  it("expands every team of an export, one whose id is spelled like a key too", () => {
+    const id = JSON.stringify(teamKey(["A", "T"]));
+    const src = `${A}\norganization B { team ${id} { member y {} } }`;
+    const { organizations } = Parser.parse(src).value;
+    const svg = renderOrgTreeView(organizations, new Set(), { forExport: true });
+    expect(nodeIds(svg)).toEqual(expect.arrayContaining(["x", "y"]));
+  });
+
   it("names each service's own team in its chip and its metadata", () => {
     const { nodeMetadata } = viewOf(compile(MODEL), "system");
     expect(nodeMetadata.get("P")).toMatchObject({ teamLabel: "TA", teamPath: ["A", "T"] });
@@ -173,6 +181,23 @@ describe("a compared model with two same-id teams", () => {
     const { svg } = await compileOrgDiff(await sides(MODEL, `${SYSTEM}\n${A}`));
     expect(card(svg, "A.T")).not.toContain("data-node-badge");
     expect(card(svg, "B.T")).toContain('data-node-badge="T"');
+  });
+});
+
+describe("a member removed from a team whose organization was renamed", () => {
+  it("keeps its own style, not that of a card at the same path of another organization", async () => {
+    const other = `organization A { team T { team X @deprecated {} } }`;
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile("/before.krs", `${other}\norganization B { team T { member X {} } }`);
+    await fs.writeFile("/after.krs", `${other}\norganization Z { team T {} }`);
+    const { svg } = await compileOrgDiff({
+      beforeEntryPath: "/before.krs",
+      afterEntryPath: "/after.krs",
+      fs,
+      viewPath: ["Z", "T"],
+    });
+    expect(card(svg, "Z.T.X")).toContain('data-diff-state="removed"');
+    expect(card(svg, "Z.T.X")).not.toContain("data-node-badge");
   });
 });
 

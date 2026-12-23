@@ -1,9 +1,9 @@
 import { displayGroupId, teamKey, teamPathOf } from "../types/group-key.js";
 import type { KrsFile } from "../types/ast.js";
-import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
+import { nodePathRefId } from "../parser/node-path.js";
 import { orgCardPath } from "../renderer/org-card.js";
 import type { ResolvedStyles } from "../types/style.js";
-import type { OrgViewSlice } from "../view/org-view-extract.js";
+import type { DiffedOrgView } from "../diff/org-view-diff.js";
 import { buildTeamLabelIndex, declaredGroupOrderOf } from "../renderer/group-labels.js";
 
 /** The team axis of a compared system view: both sides, read with the after side's keys. */
@@ -78,24 +78,21 @@ export function mergeTeamSides(
  * it the card falls back to its bare id, which is another team's style when an
  * organization that stays has a team of that id (#4237).
  *
- * A card removed from a team whose organization was renamed is drawn under the
- * after organization, so its before entry is the one that differs there only.
+ * A member card removed from a team whose organization was renamed is drawn
+ * under the after organization, so its before style is read at the before path
+ * of the focused team. A team card carries the path of the side it is from.
  */
 export function fillRemovedOrgStyles(
   styles: ResolvedStyles,
   before: ResolvedStyles,
-  slice: OrgViewSlice,
+  { slice, beforeFocusedPath }: DiffedOrgView,
 ): void {
-  const belowOrg = (path: readonly string[]): string => nodePathRefId(path.slice(1));
   for (const node of slice.focusedTeam?.children ?? slice.teams) {
     const path = orgCardPath(node, slice);
     if (path === undefined || styles.orgNodesByPath.has(nodePathRefId(path))) continue;
-    const own = before.orgNodesByPath.get(nodePathRefId(path));
-    const style =
-      own ??
-      [...before.orgNodesByPath].find(
-        ([key]) => belowOrg(parseNodePathRefId(key)) === belowOrg(path),
-      )?.[1];
+    const beforePath =
+      node.kind === "member" && beforeFocusedPath ? [...beforeFocusedPath, node.id] : path;
+    const style = before.orgNodesByPath.get(nodePathRefId(beforePath));
     if (style !== undefined) styles.orgNodesByPath.set(nodePathRefId(path), style);
   }
 }

@@ -32,7 +32,7 @@ import {
   type MemberGridNode,
   type TreeNode,
 } from "./org-tree-layout.js";
-import { forEachTeam } from "../types/group-key.js";
+import { forEachTeam, teamKey } from "../types/group-key.js";
 import { DEFAULT_EMPTY_STATE_LABELS, type EmptyStateLabels } from "./empty-state-labels.js";
 
 // ---------------------------------------------------------------------------
@@ -361,12 +361,18 @@ function renderTreeNode(
 
 /**
  * Every team id, nested ones included. In an expanded set, one bare id opens each
- * team that has it, so this set expands the whole tree.
+ * team that has it, except an id spelled like a `teamKey` (see `namesTeam`).
  */
 export function collectAllTeamIds(organizations: OrganizationBlock[]): string[] {
   const ids: string[] = [];
   forEachTeam(organizations, (team) => ids.push(team.id));
   return ids;
+}
+
+function everyTeamKey(organizations: OrganizationBlock[]): Set<string> {
+  const keys = new Set<string>();
+  forEachTeam(organizations, (_team, path) => keys.add(teamKey(path)));
+  return keys;
 }
 
 export interface RenderOrgTreeOptions {
@@ -431,9 +437,7 @@ export function renderOrgTreeView(
   }
 
   // For export, treat every team as expanded.
-  const expandedIds = options.forExport
-    ? new Set(collectAllTeamIds(organizations))
-    : expandedTeamIds;
+  const expandedIds = options.forExport ? everyTeamKey(organizations) : expandedTeamIds;
 
   // Layout each top-level team as an independent tree root, stacked vertically
   const roots: TreeNode[] = [];

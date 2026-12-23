@@ -742,7 +742,7 @@ export async function compileOrgDiff(
     undefined,
     NO_CYCLIC_TAG,
   );
-  fillRemovedOrgStyles(styles, beforeStyles, diffed.slice);
+  fillRemovedOrgStyles(styles, beforeStyles, diffed);
 
   const { nodeDiffState, edgeDiffState } = toDiffStateMaps(diffed);
 
