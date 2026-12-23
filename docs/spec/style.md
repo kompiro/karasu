@@ -880,7 +880,7 @@ Whether the canvas draws the label at all. Default `auto`.
 
 | Value | The canvas draws the label |
 | --- | --- |
-| `auto` | only where it can be seated clear of node cards, other labels and other edges' lines, with no stroked frame border crossing the label box and on the same side of each frame as its default position |
+| `auto` | only where it can be seated clear of node cards, other labels and other edges' lines, with no stroked frame border crossing the label box and on the same side of each frame as its default position (a ghost edge's label has exceptions, below) |
 | `always` | wherever it lands, even into a collision |
 | `hover` | never; the viewer shows it on hover |
 

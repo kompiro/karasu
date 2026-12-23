@@ -206,7 +206,8 @@ function leavesFrameSide(box: Rect, frame: NearFrame): boolean {
  * side of one than its default box (#3155). Counted per label, like the other
  * guards. A default box that already straddles a border counts until the label
  * is moved off it. Pass only labels the pass may move: an author-positioned
- * label (ADR-1184) stays where the author put it, border or not.
+ * label (ADR-1184) stays where the author put it, border or not. For a ghost
+ * label, leave out the frames its own line crosses (#4135).
  */
 export function countLabelFrameCrossings(
   labels: { defaultBox: Rect; box: Rect }[],
