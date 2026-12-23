@@ -17,7 +17,6 @@ scope:
 assumptions:
   - "symbol: packages/core/src/fs/infra-merge.ts :: INFRA_MERGE_POLICY"
   - "symbol: packages/core/src/fs/reopened-lists.ts :: ReopenedLists"
-  - "symbol: packages/core/src/fs/property-reconcile.ts :: gatherLists"
   - "file: packages/core/src/fs/infra-reopen-properties.test.ts"
 ---
 
