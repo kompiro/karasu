@@ -6,7 +6,7 @@ type: product
 
 - **日付**: 2026-12-23
 - **関連 Issue**: [#4135](https://github.com/kompiro/karasu/issues/4135)
-- **関連 ADR**: [ADR-2360](../adr/2360-label-placement-line-obstacles.md)、[ADR-3155](../adr/3155-label-placement-frame-borders.md)、[ADR-3022](../adr/3022-edge-label-disclosure.md)
+- **関連 ADR**: [ADR-2360](../adr/2360-label-placement-line-obstacles.md)、[ADR-3155](../adr/3155-label-placement-frame-borders.md)、[ADR-3022](../adr/3022-edge-label-disclosure.md)、[ADR-4135](../adr/4135-ghost-label-beside-its-line.md)
 - **Related TPLs**: [TPL-2048](../test-perspectives/TPL-2048-label-placement-measured-and-byte-stable.md)
 - **対象ファイル**: `packages/core/src/renderer/label-placement.ts`（`buildLabelInputs` / `resolveLabelPlacements`）、`packages/core/src/renderer/edge-layer.ts`
 
