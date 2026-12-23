@@ -183,7 +183,8 @@ function boxCentre(box: Rect): Point {
 /**
  * A frame border as one label sees it: the border, and which side of it the
  * label's default box is on (by its centre). Every candidate has to stay on
- * that side without touching the stroke.
+ * that side without touching the stroke, unless a ghost label's own line
+ * crosses the frame (#4135).
  */
 interface NearFrame {
   border: FrameBorder;

@@ -814,7 +814,7 @@ canvas に label を描くかどうか。デフォルトは `auto`。
 
 | 値 | canvas が label を描く条件 |
 | --- | --- |
-| `auto` | node card・他の label・他の edge の線に重ならず、太さを含む枠の線が label の箱の内部を横切らず、どの枠についても既定位置と同じ側（内か外か。ghost edge の label の例外は下）に置けるときだけ |
+| `auto` | node card・他の label・他の edge の線に重ならず、太さを含む枠の線が label の箱の内部を横切らず、どの枠についても既定位置と同じ側（内か外か）に置けるときだけ（ghost edge の label の例外は下） |
 | `always` | 常に。重なる位置でも描く |
 | `hover` | 描かない。viewer が hover で出す |
 
