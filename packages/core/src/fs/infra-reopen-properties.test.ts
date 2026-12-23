@@ -216,3 +216,39 @@ it("a bare-id import whose own deeper parameters differ from the model's", async
   });
   expect(codes).not.toContain("import-target-not-placed");
 });
+
+// The lists are put together for the entry's model, in blocks of its own: `x.krs`
+// had reopened them too, and the entry took them over as they are (TPL-3847).
+it("putting the lists together leaves an imported file's own reopened blocks alone", async () => {
+  const file = (v: string) =>
+    `system S [${v}] {\n  database D [${v}] {}\n}\nqueue Q [${v}] {}\n` +
+    `organization O {\n  link "https://${v}"\n  team ${v} {}\n}\n`;
+  const { d, cache } = await resolve({
+    "index.krs": imports("x"),
+    "x.krs": imports("y") + file("x"),
+    "y.krs": file("y"),
+  });
+  const lists = (path: string) => {
+    const { systems, queues, organizations } = cache.get(path)!;
+    const links = organizations[0].properties.links.map((l) => l.url);
+    return [systems[0].tags, systems[0].children[0].tags, queues[0].tags, links];
+  };
+  expect(d.tags).toEqual(["x", "y"]);
+  const [both, links] = [
+    ["x", "y"],
+    ["https://x", "https://y"],
+  ];
+  expect(lists("/p/index.krs")).toEqual([both, both, both, links]);
+  expect(lists("/p/x.krs")).toEqual([["x"], ["x"], ["x"], ["https://x"]]);
+});
+
+// Here the system itself has nothing to put together, so only its child calls for a copy of it.
+it("a reopened child in a system without lists of its own leaves the imported file's child alone", async () => {
+  const { d, cache } = await resolve({
+    "index.krs": imports("x"),
+    "x.krs": imports("y") + "system S {\n  database D [x] {}\n}\n",
+    "y.krs": "system S {\n  database D [y] {}\n}\n",
+  });
+  expect(d.tags).toEqual(["x", "y"]);
+  expect(cache.get("/p/x.krs")!.systems[0].children[0].tags).toEqual(["x"]);
+});

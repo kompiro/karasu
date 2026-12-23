@@ -66,15 +66,59 @@ const LISTS = {
 >;
 const ALL_LISTS: readonly List<unknown>[] = Object.values(LISTS);
 
-/** Which declarations a block's lists come from: one, or those of two blocks, in merge order. */
-type Origin = { of: ListedBlock } | { parts: readonly [Origin, Origin] };
+/**
+ * Which declarations a block's lists come from: one, or those of two blocks, in
+ * merge order. Asked for in every merge, whether one of them is tagged `external`
+ * is kept here, so that no list is read for it.
+ */
+type Origin = { external: boolean } & ({ of: ListedBlock } | { parts: readonly [Origin, Origin] });
 
-/** What the declarations behind an origin say together. */
-interface Statement {
+interface Found {
+  entry: unknown;
+  /** The distance of the closest declaration that has the entry. */
+  depth: number;
+}
+
+/**
+ * What the declarations behind an origin say together. A list is read as far as
+ * it is asked for: there can be very many declarations, and long lists in them.
+ */
+class Statement {
   /** Closest to the entry first, then as merged. */
-  declarations: ReadonlySet<ListedBlock>;
-  /** By key, each entry of a list with the distance of the closest declaration that has it. */
-  entries: (of: List<unknown>) => ReadonlyMap<string, { entry: unknown; depth: number }>;
+  readonly declarations: ReadonlySet<ListedBlock>;
+  private readonly read = new Map<List<unknown>, { found: Map<string, Found>; next: number }>();
+  private readonly ordered: { declaration: ListedBlock; depth: number }[];
+
+  constructor(origin: Origin, depthOf: (declaration: object) => number) {
+    this.ordered = [...declarationsBehind(origin)]
+      .map((declaration) => ({ declaration, depth: depthOf(declaration) }))
+      // Not a difference: an unknown file's distance is infinite.
+      .sort((a, b) => (a.depth === b.depth ? 0 : a.depth < b.depth ? -1 : 1));
+    this.declarations = new Set(this.ordered.map(({ declaration }) => declaration));
+  }
+
+  find(of: List<unknown>, key: string): Found | undefined {
+    return this.readUntil(of, key).get(key);
+  }
+
+  all(of: List<unknown>): unknown[] {
+    return [...this.readUntil(of).values()].map(({ entry }) => entry);
+  }
+
+  /** The entries by key, from the closest declarations, up to the one that has `key`. */
+  private readUntil(of: List<unknown>, key?: string): ReadonlyMap<string, Found> {
+    const state = this.read.get(of) ?? { found: new Map<string, Found>(), next: 0 };
+    this.read.set(of, state);
+    const { found } = state;
+    while (state.next < this.ordered.length && !(key !== undefined && found.has(key))) {
+      const { declaration, depth } = this.ordered[state.next++];
+      for (const entry of of.read(declaration)) {
+        const k = of.key(entry);
+        if (!found.has(k)) found.set(k, { entry, depth });
+      }
+    }
+    return found;
+  }
 }
 
 /**
@@ -88,11 +132,12 @@ interface Statement {
  * by {@link gather}, once nothing more arrives, and only for the model that is
  * shown: put together in every merge, a long list behind many files would be read
  * and copied for each of them. Until then a merged block has the lists it was
- * made with, so {@link has} and {@link covers} answer for what it will have.
+ * made with, so {@link isExternal} and {@link covers} answer for what it will have.
  */
 export class ReopenedLists {
   private origins = new WeakMap<ListedBlock, Origin>();
-  private statements = new WeakMap<Origin, Statement>();
+  /** Of the block asked about last. One for each merge would hold every list again. */
+  private last?: { origin: Origin; statement: Statement };
 
   /** `depthOf` is the distance from the entry of the file a declaration is in. */
   constructor(private readonly depthOf: (declaration: object) => number) {}
@@ -104,11 +149,9 @@ export class ReopenedLists {
 
   union(target: ListedBlock, source: ListedBlock): void {
     const [mine, theirs] = [this.originOf(target), this.originOf(source)];
-    if (mine !== theirs) this.origins.set(target, { parts: [mine, theirs] });
-  }
-
-  private isReopened(block: ListedBlock): boolean {
-    return "parts" in this.originOf(block);
+    if (mine === theirs) return;
+    const external = mine.external || theirs.external;
+    this.origins.set(target, { parts: [mine, theirs], external });
   }
 
   /**
@@ -116,31 +159,26 @@ export class ReopenedLists {
    * parameters always count as new.
    */
   lacksEntries(block: ListedBlock): boolean {
-    if (!this.isReopened(block)) return false;
-    const { entries } = this.statementOf(block);
+    if ("of" in this.originOf(block)) return false;
+    const statement = this.statementOf(block);
     return ALL_LISTS.some((of) => {
-      const [has, all] = [of.read(block), [...entries(of).values()]];
-      return has.length !== all.length || has.some((entry, i) => entry !== all[i].entry);
+      const [has, all] = [of.read(block), statement.all(of)];
+      return has.length !== all.length || has.some((entry, i) => entry !== all[i]);
     });
   }
 
   /** Gives `block`, whose fields and `properties` may be set, the lists of all its declarations. */
   gather(block: ListedBlock): void {
-    const { entries } = this.statementOf(block);
+    const statement = this.statementOf(block);
     for (const of of ALL_LISTS) {
-      const all = entries(of);
-      if (all.size > 0) {
-        of.write(
-          block,
-          [...all.values()].map(({ entry }) => entry),
-        );
-      }
+      const all = statement.all(of);
+      if (all.length > 0) of.write(block, all);
     }
   }
 
-  hasTag(block: ListedBlock, tag: string): boolean {
-    if (!this.isReopened(block)) return LISTS.tags.read(block).includes(tag);
-    return this.statementOf(block).entries(LISTS.tags).has(tag);
+  /** Whether a declaration of `block` has the tag `external`. */
+  isExternal(block: ListedBlock): boolean {
+    return this.originOf(block).external;
   }
 
   /**
@@ -151,15 +189,12 @@ export class ReopenedLists {
     const held = this.statementOf(target);
     const names = new Set<string>();
     // The closest first, so the first parameters of an annotation are `source`'s.
-    for (const declaration of this.statementOf(source).declarations) {
+    for (const declaration of new Statement(this.originOf(source), this.depthOf).declarations) {
       if (held.declarations.has(declaration)) continue;
       for (const of of ALL_LISTS) {
-        const entries = of.read(declaration);
-        if (entries.length === 0) continue;
-        const mine = held.entries(of);
-        for (const entry of entries) {
+        for (const entry of of.read(declaration)) {
           const key = of.key(entry);
-          const known = mine.get(key);
+          const known = held.find(of, key);
           if (!known) return false;
           if (of !== LISTS.annotationParams || names.has(key)) continue;
           names.add(key);
@@ -174,40 +209,17 @@ export class ReopenedLists {
   private originOf(block: ListedBlock): Origin {
     const known = this.origins.get(block);
     if (known) return known;
-    const origin = { of: block };
+    const origin = { of: block, external: block.tags?.includes("external") ?? false };
     this.origins.set(block, origin);
     return origin;
   }
 
   private statementOf(block: ListedBlock): Statement {
     const origin = this.originOf(block);
-    const known = this.statements.get(origin);
-    if (known) return known;
-    const declarations = new Set(
-      [...declarationsBehind(origin)]
-        .map((declaration) => ({ declaration, depth: this.depthOf(declaration) }))
-        // Not a difference: an unknown file's distance is infinite.
-        .sort((a, b) => (a.depth === b.depth ? 0 : a.depth < b.depth ? -1 : 1))
-        .map(({ declaration }) => declaration),
-    );
-    const read = new Map<List<unknown>, Map<string, { entry: unknown; depth: number }>>();
-    const entries = (of: List<unknown>) => {
-      let all = read.get(of);
-      if (!all) {
-        read.set(of, (all = new Map()));
-        for (const declaration of declarations) {
-          const depth = this.depthOf(declaration);
-          for (const entry of of.read(declaration)) {
-            const key = of.key(entry);
-            if (!all.has(key)) all.set(key, { entry, depth });
-          }
-        }
-      }
-      return all;
-    };
-    const statement = { declarations, entries };
-    this.statements.set(origin, statement);
-    return statement;
+    if (this.last?.origin !== origin) {
+      this.last = { origin, statement: new Statement(origin, this.depthOf) };
+    }
+    return this.last.statement;
   }
 }
 

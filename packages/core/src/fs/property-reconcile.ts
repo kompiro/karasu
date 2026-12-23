@@ -178,7 +178,7 @@ export class PropertyReconciler {
   }
 
   /** Whether `block` has, or will have once its lists are gathered, the tag `external`. */
-  readonly isExternal = (block: ListedBlock): boolean => this.lists.hasTag(block, "external");
+  readonly isExternal = (block: ListedBlock): boolean => this.lists.isExternal(block);
 
   /**
    * Whether reopening `target` with `source` would leave its `label`,
