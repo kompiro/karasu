@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { compile, compileProject } from "../compile/compile.js";
+import type { CompileResult } from "../compile/compile-types.js";
 import { compileOrgDiff, compileSystemDiff } from "../compile/compile-diff.js";
 import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
 import { Parser } from "../parser/parser.js";
@@ -27,6 +28,15 @@ const frames = (svg: string) =>
   [...svg.matchAll(/data-container-id="(__group_[^"]+)"/g)].map((m) => m[1]);
 const nodeIds = (svg: string) => [...svg.matchAll(/data-node-id="([^"]+)"/g)].map((m) => m[1]);
 
+/** A compile result, once it is of the view that `diagramType` asked for. */
+function viewOf<K extends CompileResult["diagramType"]>(
+  result: CompileResult,
+  diagramType: K,
+): Extract<CompileResult, { diagramType: K }> {
+  if (result.diagramType !== diagramType) throw new Error(`expected the ${diagramType} view`);
+  return result as Extract<CompileResult, { diagramType: K }>;
+}
+
 /** The card of `path`, up to the next one. */
 function card(svg: string, path: string): string {
   const start = svg.indexOf(`data-node-path="${path}"`);
@@ -43,7 +53,7 @@ describe("org cards of two same-id teams", () => {
   });
 
   it("badges only the annotated team in the org tree", () => {
-    const { organizations, styles } = compile(MODEL, { diagramType: "org" });
+    const { organizations, styles } = viewOf(compile(MODEL, { diagramType: "org" }), "org");
     const svg = renderOrgTreeView(organizations, new Set(), { styles });
     expect(card(svg, "A.T")).not.toContain("data-node-badge");
     expect(card(svg, "B.T")).toContain('data-node-badge="T"');
@@ -60,10 +70,8 @@ describe("org cards of two same-id teams", () => {
   });
 
   it("keeps a selector by id on every team of the id", () => {
-    const { styles } = compile(MODEL, {
-      diagramType: "org",
-      styleSource: "#T { background-color: #123456; }",
-    });
+    const styleSource = "#T { background-color: #123456; }";
+    const { styles } = viewOf(compile(MODEL, { diagramType: "org", styleSource }), "org");
     for (const path of ["A.T", "B.T"])
       expect(styles.orgNodesByPath.get(path)?.backgroundColor).toBe("#123456");
   });
@@ -96,7 +104,7 @@ describe("the system view of two same-id teams", () => {
   });
 
   it("names each service's own team in its chip and its metadata", () => {
-    const { nodeMetadata } = compile(MODEL);
+    const { nodeMetadata } = viewOf(compile(MODEL), "system");
     expect(nodeMetadata.get("P")).toMatchObject({ teamLabel: "TA", teamPath: ["A", "T"] });
     expect(nodeMetadata.get("Q")).toMatchObject({ teamLabel: "TB", teamPath: ["B", "T"] });
   });
@@ -155,7 +163,8 @@ describe("where each team is defined", () => {
     await fs.writeFile("/a.krs", A.replace(" owns P", ""));
     await fs.writeFile("/b.krs", B.replace(" owns Q", ""));
     await fs.writeFile("/index.krs", `import "./a.krs"\nimport "./b.krs"\n${SYSTEM}`);
-    const { orgFileIndexByPath } = await compileProject("/index.krs", fs, { diagramType: "org" });
+    const result = await compileProject("/index.krs", fs, { diagramType: "org" });
+    const { orgFileIndexByPath } = viewOf(result, "org");
     expect(Object.fromEntries(orgFileIndexByPath)).toEqual({
       "A.T": "/a.krs",
       "A.T.x": "/a.krs",
