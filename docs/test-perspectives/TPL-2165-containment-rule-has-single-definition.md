@@ -76,8 +76,10 @@ pnpm gen:reference --check
 - [ ] 規則を書いた場所は `canContain` 1 箇所か。parser に kind 名を直書きして
       いないか（上記の例外 4 つ以外）。例外を足したなら spec の一覧表も同じ PR で
       更新したか。
-- [ ] 新 kind を足したなら、その kind の `canContain` と、その kind を子に取れる
-      親の `canContain` の**両方**を更新したか。
+- [ ] トップレベルに置けない新 kind を足したなら、その kind がどれかの親の
+      `canContain` に載っているか。 [guard: `packages/core/src/builtins/reference-parser-sync.test.ts`]
+- [ ] 新 kind を足したなら、その kind 自身の `canContain` は正しいか。子を持たない
+      kind の `[]` と、子を書き忘れた `[]` は機械では見分けられない。 [judgment]
 - [ ] 変更後に `reference-parser-sync.test.ts` が通るか（表 ↔ parser の双方向）。 [guard: `packages/core/src/builtins/reference-parser-sync.test.ts`]
 - [ ] `pnpm gen:reference --check` が通るか（表 ↔ データ）。 [guard: `scripts/reference/gen-docs.ts`]
 - [ ] `examples/**/*.krs` が `node-not-in-context` ゼロのままか（出荷サンプルが自分の
@@ -106,15 +108,15 @@ pnpm gen:reference --check
 - `packages/core/src/builtins/reference-parser-sync.test.ts` — `REFERENCE_DATA.nodeKinds ↔ parser` の
   「canContain matches exactly the children the parser accepts without `node-not-in-context`」。全
   (parent, child) 組み合わせで表と parser を双方向に突き合わせる。同じファイルの
-  「lists every kind that cannot stand at the top level in some parent's canContain」は 2 つ目の項目の関連テスト
-  （印は付けない）。`REFERENCE_DATA.nodeKinds` の全 kind を `<kind> X {}` だけのファイルで parse し、エラーなしで
+  「lists every kind that cannot stand at the top level in some parent's canContain」は 2 つ目の項目の
+  ガード。`REFERENCE_DATA.nodeKinds` の全 kind を `<kind> X {}` だけのファイルで parse し、エラーなしで
   その kind のノードになるものをトップレベルに置ける kind とする。トップレベルに置けない kind が、どの kind の
   `canContain` にも載っていなければ赤くなる。トップレベルに置ける kind と置けない kind の両方があることも確かめる。
   上の突き合わせは、どの親にも載らない kind を見落とす。parser も同じ `canContain` から規則を作るので、表と parser が
   そろって「どこにも置けない」と言うからである（`usecase` の `canContain` から `resource` を外すと、このファイルで
   赤くなるのはこのテストだけだった）。守らないもの: トップレベルにも置けて入れ子にもしたい新しい kind の親の
   `canContain`（トップレベルに置けるので、どの親に載っていなくても通る）と、新しい kind 自身の `canContain`
-  （子を持たない kind の `[]` と、子を書き忘れた `[]` を機械は見分けられない）
+  （3 つ目の項目。子を持たない kind の `[]` と、子を書き忘れた `[]` を機械は見分けられない）
 - `packages/core/src/examples.test.ts` — `examples: every shipped .krs is free of node-not-in-context warnings`。
   `examples/**/*.krs` 全件を parse して `node-not-in-context` がゼロであること（出荷資産の regression fence）
 

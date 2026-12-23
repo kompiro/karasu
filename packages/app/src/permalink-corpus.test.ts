@@ -52,9 +52,9 @@ const ANCHOR_VIEWS = ["system", "deploy", "org", "entity"] as const;
  * `deploy` is `null`, not compared. The SPA's deploy view is the single-level
  * tab `#krs-deploy`, which docs/spec/permalink.md documents as outside the
  * `anchorId` grammar. The static bundle's deploy level is `#krs-deploy-root`,
- * which the spec does not mention and the SPA's `parseHash` does not read, so
- * a static deploy anchor does not open the deploy view in the app. That gap is
- * an open question for the maintainer, not a decision recorded anywhere.
+ * which the SPA's `parseHash` does not read, so a static deploy anchor does not
+ * open the deploy view in the app. The maintainer decided to document this in
+ * docs/spec/permalink.md, in a PR of its own (#4190).
  */
 const SPA_HASH = {
   system: (path) => buildHash("system", path),
