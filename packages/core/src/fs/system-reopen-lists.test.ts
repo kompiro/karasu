@@ -203,6 +203,45 @@ describe("a reopened system unions its annotations, facets and links (#3809)", (
   });
 });
 
+describe("a path import into a system already held unions its lists too (#3720)", () => {
+  const files = (imports: string[]) => ({
+    "index.krs": imports.join(""),
+    "y.krs": `facet F1 {}\n${block(`[fromY] @experimental`, `  facets F1\n  link "https://y.example" "Y"\n`, "YSvc")}`,
+    "x.krs": `facet F2 {}\n${block(`[fromX] @deprecated(until: "X")`, `  facets F2\n  link "https://x.example" "X"\n`, "XSvc")}`,
+  });
+  const lists = ({ tags, annotations, annotationParams, facets, properties }: SystemNode) => ({
+    tags,
+    annotations,
+    annotationParams,
+    facets,
+    links: properties.links.map((l) => l.url),
+  });
+  const y = `import "./y.krs"\n`;
+
+  it.each([
+    {
+      name: "after a whole-file import",
+      imports: [y, `import { B.XSvc } from "./x.krs"\n`],
+      whole: [y, `import "./x.krs"\n`],
+    },
+    {
+      name: "before a whole-file import",
+      imports: [`import { B.XSvc } from "./x.krs"\n`, y],
+      whole: [`import "./x.krs"\n`, y],
+    },
+  ])("$name: the same union as two whole-file imports", async ({ imports, whole }) => {
+    const expected = await resolveB(files(whole));
+    const actual = await resolveB(files(imports));
+    expect(lists(actual.b)).toEqual(lists(expected.b));
+    expect(new Set(actual.b.tags)).toEqual(new Set(["fromY", "fromX"]));
+    expect(new Set(actual.b.annotations)).toEqual(new Set(["experimental", "deprecated"]));
+    expect(actual.b.annotationParams).toEqual({ deprecated: { until: "X" } });
+    expect(new Set(actual.b.facets)).toEqual(new Set(["F1", "F2"]));
+    expect(actual.b.children.map((c) => c.id).sort()).toEqual(["XSvc", "YSvc"]);
+    expect(actual.diagnostics).toEqual([]);
+  });
+});
+
 describe("a reopened organization unions its links (#3809, S4)", () => {
   it("both, the entry's first", async () => {
     const fs = new InMemoryFileSystemProvider();

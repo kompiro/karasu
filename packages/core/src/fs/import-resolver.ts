@@ -107,7 +107,7 @@ export class ImportResolver {
 
     // Pass 2: エントリから再帰的にマージ
     const krsFile = this.resolveKrsFromMap(fileMap, entryPath);
-    this.arrival.gatherFacets(krsFile);
+    this.arrival.gatherDeclared(krsFile);
     this.arrival.reportCollisions(krsFile);
     this.deployOrg.reportCollisions(krsFile);
 

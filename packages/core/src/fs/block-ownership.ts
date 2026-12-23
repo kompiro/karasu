@@ -25,6 +25,17 @@ export interface Naming {
 }
 
 /**
+ * The `label` and `description` the declarations without content that arrived
+ * at a block write, each the first that has one (#3720). Kept apart from
+ * {@link Naming}, which says whether a block is declared at all: a place can
+ * carry these and stay a place. Never written into, so one serves many blocks.
+ */
+export interface StubTexts {
+  readonly label?: string;
+  readonly description?: string;
+}
+
+/**
  * Which merged file each block belongs to, and whose body each block holds.
  *
  * Every file's merge result is cached and shared by all its importers, and an
@@ -61,6 +72,7 @@ export class BlockOwnership {
   private standings = new WeakMap<KrsNode, ReadonlySet<KrsNode>>();
   private ownStandings = new WeakMap<KrsNode, Set<KrsNode>>();
   private namings = new WeakMap<KrsNode, Naming>();
+  private stubTexts = new WeakMap<KrsNode, StubTexts>();
   /** What each place for a service was made from, whose facets it shows. */
   private placeFor = new WeakMap<KrsNode, KrsNode>();
   /** The blocks already merged into each block, so one arriving again costs nothing. */
@@ -144,6 +156,75 @@ export class BlockOwnership {
     return naming;
   }
 
+  /** `undefined` where no declaration without content that writes either arrived at `node`. */
+  stubTextsOf(node: KrsNode): StubTexts | undefined {
+    const known = this.stubTexts.get(node);
+    if (known || this.bodies.has(node) || !isBodiless(node)) return known;
+    const { label, properties } = node;
+    if (label === undefined && properties.description === undefined) return undefined;
+    const texts: StubTexts = { label, description: properties.description };
+    this.stubTexts.set(node, texts);
+    return texts;
+  }
+
+  /** What the declarations without content behind `other` write has arrived at `block` too. */
+  addStubTexts(block: KrsNode, other: KrsNode): void {
+    const theirs = this.stubTextsOf(other);
+    const mine = this.stubTextsOf(block);
+    if (!theirs || theirs === mine) return;
+    if (!mine) this.stubTexts.set(block, theirs);
+    else if (givesText(mine, theirs)) {
+      this.stubTexts.set(block, {
+        label: mine.label ?? theirs.label,
+        description: mine.description ?? theirs.description,
+      });
+    }
+  }
+
+  /**
+   * The `label` and `description` the service `node` shows: what its definition
+   * writes, else what the declarations without content behind it write (#3720).
+   * The definition is its body, or for a place the first declaration with
+   * content a path import went through, as written: never what a merge filled in.
+   * `undefined` where `node` shows what it has: no declaration without content
+   * writes either, and its body, if any, is where its values came from. Asked
+   * once nothing more arrives.
+   */
+  textsShown(node: KrsNode): StubTexts | undefined {
+    const stub = this.stubTextsOf(node);
+    // A declaration without content that fills a place takes its position with
+    // its own values, over those of the definition the place stands for.
+    if (!stub && (this.bodyOf(node) || !this.standings.has(node))) return undefined;
+    const definition = this.definitionOf(node);
+    return {
+      label: definition?.label ?? stub?.label,
+      description: definition?.properties.description ?? stub?.description,
+    };
+  }
+
+  private definitionOf(node: KrsNode): KrsNode | undefined {
+    const body = this.bodyOf(node);
+    if (body) return body;
+    for (const declaration of this.standings.get(node) ?? []) return declaration;
+    return undefined;
+  }
+
+  /** Whether `node` arriving at `held` would change the `label` or `description` it shows. */
+  private changesTextShown(held: KrsNode, node: KrsNode): boolean {
+    const theirs = this.stubTextsOf(node);
+    const mine = this.stubTextsOf(held);
+    if (!theirs || theirs === mine || (mine && !givesText(mine, theirs))) return false;
+    const definition = this.definitionOf(held);
+    return (
+      (theirs.label !== undefined &&
+        mine?.label === undefined &&
+        definition?.label === undefined) ||
+      (theirs.description !== undefined &&
+        mine?.description === undefined &&
+        definition?.properties.description === undefined)
+    );
+  }
+
   /** Whether a declaration of `node` arrived, and not only parts of one. */
   private isDeclared(node: KrsNode): boolean {
     return this.bodyOf(node) !== undefined || this.namingOf(node) !== undefined;
@@ -162,6 +243,8 @@ export class BlockOwnership {
     this.ownerOf.set(place, owner);
     this.bodies.set(place, null);
     if (declaration.kind === "service") this.placeFor.set(place, declaration);
+    const texts = this.stubTextsOf(declaration);
+    if (texts) this.stubTexts.set(place, texts);
     this.inheritTwin(place, declaration);
     this.inheritStanding(place, declaration);
     this.onCopy(place, declaration);
@@ -229,6 +312,8 @@ export class BlockOwnership {
     if (placeFor) this.placeFor.set(by, placeFor);
     const naming = this.namingOf(block);
     if (naming) this.namings.set(by, naming);
+    const texts = this.stubTextsOf(block);
+    if (texts) this.stubTexts.set(by, texts);
     // A record this merge made moves along. Wrapped in another for every block
     // that comes and goes at one position, none of them would ever be let go.
     if (naming?.from && naming.of === block && this.ownerOf.get(block) === owner) naming.of = by;
@@ -267,12 +352,15 @@ export class BlockOwnership {
 
   /**
    * Whether `incoming` is a declaration without content, and one that arrived at
-   * `held` before has every tag, annotation and facet it could give. There can be
-   * very many of those, and they can arrive again in every file, so `held` is not
-   * even copied for one.
+   * `held` before has every tag, annotation, facet, `label` and `description` it
+   * could give. There can be very many of those, and they can arrive again in
+   * every file, so `held` is not even copied for one.
    */
   saysNothingNew(held: KrsNode, incoming: KrsNode): boolean {
     if (incoming.children.length > 0 || this.bodyOf(incoming)) return false;
+    const texts = this.stubTextsOf(incoming);
+    const known = this.stubTextsOf(held);
+    if (texts && (!known || givesText(known, texts))) return false;
     const [mine, theirs] = [this.namingOf(held), this.namingOf(incoming)];
     return mine !== undefined && theirs !== undefined && !addsTo(mine, theirs);
   }
@@ -283,6 +371,7 @@ export class BlockOwnership {
    * content behind it.
    */
   isRestatedBy(held: KrsNode, node: KrsNode): boolean {
+    if (this.changesTextShown(held, node)) return true;
     const body = this.bodyOf(held) ? undefined : this.bodyOf(node);
     const [mine, arriving] = [this.namingOf(held), this.namingOf(node)];
     const theirs = arriving === mine ? undefined : arriving;
@@ -539,6 +628,14 @@ function hasTextOfItsOwn(held: KrsNode, node: KrsNode): boolean {
     properties.links.some(
       (link) => !held.properties.links.some((l) => l.url === link.url && l.label === link.label),
     )
+  );
+}
+
+/** Whether `other` writes a `label` or a `description` that `known` does not. */
+function givesText(known: StubTexts, other: StubTexts): boolean {
+  return (
+    (other.label !== undefined && known.label === undefined) ||
+    (other.description !== undefined && known.description === undefined)
   );
 }
 

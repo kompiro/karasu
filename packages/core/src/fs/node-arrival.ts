@@ -167,24 +167,38 @@ export class NodeArrival {
   }
 
   /**
-   * Puts together the facets of the services of `entry`, the file that was asked
-   * for. The results of the files it imports keep what each block arrived with.
+   * Puts together what the declarations behind each service of `entry`, the file
+   * that was asked for, say of it: its facets, and its `label` and `description`
+   * (#3720). The results of the files it imports keep what each block arrived with.
    */
-  gatherFacets(entry: KrsFile): void {
-    for (const system of entry.systems) this.gatherFacetsIn(entry, system);
-    this.gatherFacetsIn(entry);
+  gatherDeclared(entry: KrsFile): void {
+    for (const system of entry.systems) this.gatherDeclaredIn(entry, system);
+    this.gatherDeclaredIn(entry);
   }
 
-  private gatherFacetsIn(entry: KrsFile, system?: SystemNode): void {
+  private gatherDeclaredIn(entry: KrsFile, system?: SystemNode): void {
     const services: KrsNode[] = system?.children ?? entry.services;
-    const gathered = services.map((s) => s.kind === "service" && this.blocks.facetsOf(s));
     let list = services;
-    gathered.forEach((facets, i) => {
-      if (!facets || facets === services[i].facets) return;
+    services.forEach((service, i) => {
+      if (service.kind !== "service") return;
+      const facets = this.blocks.facetsOf(service);
+      const texts = this.blocks.textsShown(service);
+      const newFacets = facets !== undefined && facets !== service.facets;
+      const newLabel = texts !== undefined && texts.label !== service.label;
+      const newDescription =
+        texts !== undefined && texts.description !== service.properties.description;
+      if (!newFacets && !newLabel && !newDescription) return;
       if (system && list === services) {
         list = this.blocks.writable(entry, entry.systems, system).children;
       }
-      this.blocks.restatable(entry, list, list[i], i).facets = facets;
+      const own = this.blocks.restatable(entry, list, list[i], i);
+      if (newFacets) own.facets = facets;
+      if (newLabel) own.label = texts.label;
+      if (newDescription) {
+        // Its own `properties`: the one it shares is another block's.
+        own.properties = { ...own.properties, description: texts.description };
+        if (texts.description === undefined) delete own.properties.description;
+      }
     });
   }
 
@@ -391,9 +405,12 @@ export class NodeArrival {
   /**
    * Gives `target`, what `held` and `incoming` became, the tags and annotations a
    * declaration without content has, whichever side it came on; `held`'s where
-   * both have some. Where neither does, `target` keeps those of its body.
+   * both have some. Where neither does, `target` keeps those of its body. The
+   * `label` and `description` such a declaration writes are kept for
+   * {@link gatherDeclared}, which puts them where the definition has none.
    */
   private mergeNaming(target: KrsNode, held: KrsNode, incoming: KrsNode): void {
+    this.blocks.addStubTexts(target, incoming);
     const mine = this.blocks.namingOf(held);
     const theirs = this.blocks.namingOf(incoming);
     if (!mine && !theirs) return;
@@ -483,6 +500,8 @@ export class NodeArrival {
       unionFacets(target, source);
     }
     this.blocks.standFor(target, source);
+    // What a declaration without content behind `source` writes arrives too (#3720).
+    this.blocks.addStubTexts(target, source);
     return target;
   }
 
