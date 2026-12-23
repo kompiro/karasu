@@ -80,7 +80,12 @@ async function resolveEntry(files: Files, entry: string) {
   const fs = new InMemoryFileSystemProvider();
   for (const [name, source] of Object.entries(files)) await fs.writeFile(`/p/${name}`, source);
   const merging = new ImportResolver(fs);
-  return { ...(await merging.resolve(`/p/${entry}`)), cache: merging["resolvedCache"] };
+  const resolved = await merging.resolve(`/p/${entry}`);
+  // The lists of a reopened block are put together for the entry only. Those of
+  // the others are put together here, to compare them with the file on its own.
+  const cache = merging["resolvedCache"];
+  for (const file of cache.values()) merging["arrival"].gatherLists(file);
+  return { ...resolved, cache };
 }
 
 /** What each file resolves to as the entry, kept per set of sources: few are distinct. */

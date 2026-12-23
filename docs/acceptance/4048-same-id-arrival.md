@@ -35,9 +35,9 @@ type: feature
 
   > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a part and the whole of one infra block is no redeclaration, %s`
 
-- [ ] AT-12: infra block の `label` とアノテーションは、先に届いた宣言のものが残る。あとから届いたファイルが、先の宣言を自分でも import して再オープンしていても変わらない
+- [ ] AT-12: entry からの距離が同じ 2 つの宣言では、infra block の `label` は先に届いた宣言のものが残り、アノテーションは両方のものが残る（#4234）。あとから届いたファイルが、先の宣言を自分でも import して再オープンしていても変わらない
 
-  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `an infra block keeps its label and annotations when a reopen of it arrives, %s`
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `an infra block keeps its label and gains annotations when a reopen of it arrives, %s`
 
 - [ ] AT-13: `system` が名指す `service` が中身を持ったあとに、中身の無い定義が届いても、その中身は消えない
 
