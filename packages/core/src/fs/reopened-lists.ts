@@ -89,7 +89,10 @@ class Statement {
   private readonly read = new Map<List<unknown>, { found: Map<string, Found>; next: number }>();
   private readonly ordered: { declaration: ListedBlock; depth: number }[];
 
-  constructor(origin: Origin, depthOf: (declaration: object) => number) {
+  constructor(
+    readonly origin: Origin,
+    depthOf: (declaration: object) => number,
+  ) {
     this.ordered = [...declarationsBehind(origin)]
       .map((declaration) => ({ declaration, depth: depthOf(declaration) }))
       // Not a difference: an unknown file's distance is infinite.
@@ -103,6 +106,11 @@ class Statement {
 
   all(of: List<unknown>): unknown[] {
     return [...this.readUntil(of).values()].map(({ entry }) => entry);
+  }
+
+  /** Every entry of the list, by key. */
+  entries(of: List<unknown>): ReadonlyMap<string, Found> {
+    return this.readUntil(of);
   }
 
   /** The entries by key, from the closest declarations, up to the one that has `key`. */
@@ -137,8 +145,11 @@ class Statement {
  */
 export class ReopenedLists {
   private origins = new WeakMap<ListedBlock, Origin>();
-  /** Of the block asked about last. One for each merge would hold every list again. */
-  private last?: { origin: Origin; statement: Statement };
+  /**
+   * Of the block asked about last, and of the one last compared with it. One for
+   * each merge would hold every list again.
+   */
+  private last: { held?: Statement; brought?: Statement } = {};
 
   /** `depthOf` is the distance from the entry of the file a declaration is in. */
   constructor(private readonly depthOf: (declaration: object) => number) {}
@@ -188,23 +199,16 @@ export class ReopenedLists {
    */
   covers(target: ListedBlock, source: ListedBlock): boolean {
     const held = this.statementOf(target);
-    const names = new Set<string>();
-    // The closest first, so the first parameters of an annotation are `source`'s.
-    for (const declaration of new Statement(this.originOf(source), this.depthOf).declarations) {
-      if (held.declarations.has(declaration)) continue;
-      for (const of of ALL_LISTS) {
-        for (const entry of of.read(declaration)) {
-          const key = of.key(entry);
-          const known = held.find(of, key);
-          if (!known) return false;
-          if (of !== LISTS.annotationParams || names.has(key)) continue;
-          names.add(key);
-          const closer = this.depthOf(declaration) < known.depth;
-          if (closer && JSON.stringify(known.entry) !== JSON.stringify(entry)) return false;
-        }
-      }
-    }
-    return true;
+    const brought = this.statementOf(source, "brought");
+    if ([...brought.declarations].every((d) => held.declarations.has(d))) return true;
+    return ALL_LISTS.every((of) =>
+      [...brought.entries(of)].every(([key, { entry, depth }]) => {
+        const known = held.find(of, key);
+        if (!known) return false;
+        if (of !== LISTS.annotationParams || depth >= known.depth) return true;
+        return JSON.stringify(known.entry) === JSON.stringify(entry);
+      }),
+    );
   }
 
   private originOf(block: ListedBlock): Origin {
@@ -215,12 +219,11 @@ export class ReopenedLists {
     return origin;
   }
 
-  private statementOf(block: ListedBlock): Statement {
+  private statementOf(block: ListedBlock, side: "held" | "brought" = "held"): Statement {
     const origin = this.originOf(block);
-    if (this.last?.origin !== origin) {
-      this.last = { origin, statement: new Statement(origin, this.depthOf) };
-    }
-    return this.last.statement;
+    const last = this.last[side];
+    if (last?.origin === origin) return last;
+    return (this.last[side] = new Statement(origin, this.depthOf));
   }
 }
 

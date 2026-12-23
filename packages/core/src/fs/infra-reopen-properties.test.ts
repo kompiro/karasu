@@ -252,3 +252,14 @@ it("a reopened child in a system without lists of its own leaves the imported fi
   expect(d.tags).toEqual(["x", "y"]);
   expect(cache.get("/p/x.krs")!.systems[0].children[0].tags).toEqual(["x"]);
 });
+
+// S3: "one declared twice is kept once", also when both are in one declaration.
+it("an entry repeated within one declaration of a reopened block is kept once", async () => {
+  const { d } = await resolve({
+    "index.krs":
+      imports("x") +
+      'system S {\n  database D {\n    link "https://a"\n    link "https://a"\n  }\n}\n',
+    "x.krs": "system S {\n  database D {}\n}\n",
+  });
+  expect(d.properties.links.map((l) => l.url)).toEqual(["https://a"]);
+});
