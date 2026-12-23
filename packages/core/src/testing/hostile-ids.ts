@@ -110,8 +110,8 @@ const PROBE = "zq probe";
  * a path segment, an `operations` verb, a facet, an annotation's reference
  * parameter) without a list of AST fields, and leaves out the closed ones (a
  * CRUD decoration, a capability name, an import name), which take no quoted
- * spelling. Tags are the one exception by name: `parseTags` keeps any token,
- * but a tag is a kebab-case name, not an id (docs/spec/tags-annotations.md).
+ * spelling. A tag is a name rather than an id, but it takes a quoted spelling
+ * too (`["my tag"]`), so it is respelled with the rest.
  */
 function idTokens(source: string): { ids: Token[]; bareOnly: Token[] } {
   const cached = idTokensBySource.get(source);
@@ -175,10 +175,10 @@ function respellToken(source: string, token: Token, to: string): string {
   return source.slice(0, token.loc.offset) + quotedIdLiteral(to) + source.slice(token.end.offset);
 }
 
-/** Whether `text` is a string value anywhere in the parsed file, tags aside. */
+/** Whether `text` is a string value anywhere in the parsed file. */
 function holds(value: unknown, text: string): boolean {
   if (value === text) return true;
   if (Array.isArray(value)) return value.some((item) => holds(item, text));
   if (value === null || typeof value !== "object" || value.constructor !== Object) return false;
-  return Object.entries(value).some(([key, child]) => key !== "tags" && holds(child, text));
+  return Object.values(value).some((child) => holds(child, text));
 }

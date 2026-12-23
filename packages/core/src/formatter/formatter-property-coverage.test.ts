@@ -468,19 +468,17 @@ describe("formatter node-property comment placement", () => {
 // writes a spelling the parser reads back differently. The tables above make a
 // new field bring a fixture, so it joins this check too.
 describe("formatter node-property coverage with ids that need quotes", () => {
-  // The words that are not ids, so the respelling leaves them alone: tags,
+  // The words that take no quoted spelling, so the respelling leaves them alone:
   // annotation names, CRUD decorations, storage kinds, capability names,
   // `#<id>` suffixes, and what a legend entry shows.
   it("respells every bare word but the closed vocabulary", () => {
     const left = SOURCES.map(([key, src]) => [key, bareOnlyWords(src)] as const);
     expect(Object.fromEntries(left.filter(([, words]) => words.length > 0))).toEqual({
-      role: ["human"],
-      delivers: ["web"],
       operations: ["read"], // the decoration of `list:read`, not the verb `read`
-      resources: ["web", "localStorage", "indexedDB"],
-      capabilities: ["web", "camera", "p2p", "-", "geolocation", "bluetooth"],
-      "node fields": ["external", "core", "deprecated", "until", "migration_target"],
-      "edge fields": ["critical", "#plain", "#qualified"],
+      resources: ["localStorage", "indexedDB"],
+      capabilities: ["camera", "p2p", "-", "geolocation", "bluetooth"],
+      "node fields": ["deprecated", "until", "migration_target"],
+      "edge fields": ["#plain", "#qualified"],
       "team fields": ["migration_target"],
       "legend fields": ["#ff0000", "deprecated"],
     });

@@ -3,6 +3,7 @@ import { annotationParamKind } from "../parser/parser-keywords.js";
 import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type SourceRange, type Token } from "../types/tokens.js";
 import { quoteId } from "./quote-id.js";
+import { tagLiteral } from "./tag-literal.js";
 import { clientResourceLine } from "./client-resource-line.js";
 import { quoteString, emitDescription } from "./quote-string.js";
 import type {
@@ -454,7 +455,9 @@ class Printer {
     if (imp.ids.length === 0) return `import ${quoteString(imp.path)}`;
     // Bare ids are stored as `["Foo"]`; multi-segment paths as `["A", "B", "C"]`.
     // Re-join each path with "." to round-trip through the formatter.
-    const formatted = imp.ids.map((entry) => entry.path.map(quoteId).join(".")).join(", ");
+    // The parser takes only bare names here, so they are printed as read:
+    // `quoteId` would quote `store`, and `import { "store" }` does not parse.
+    const formatted = imp.ids.map((entry) => entry.path.join(".")).join(", ");
     return `import { ${formatted} } from ${quoteString(imp.path)}`;
   }
 
@@ -490,7 +493,7 @@ class Printer {
         ? `${quoteId(node.ref.parent)}.${quoteId(node.ref.child)}`
         : quoteId(node.id);
     const decl: string[] = [keyword, idText];
-    if (node.tags.length > 0) decl.push(`[${node.tags.join(", ")}]`);
+    if (node.tags.length > 0) decl.push(`[${node.tags.map(tagLiteral).join(", ")}]`);
     decl.push(...renderAnnotations(node.annotations, node.annotationParams));
 
     const trail = this.extractTrailing(node.loc.start.line);
@@ -711,7 +714,7 @@ class Printer {
     // block form is the line that opens the block.
     const trail = this.extractTrailing(edge.loc.start.line);
     const arrow = edgeArrow(edge.kind);
-    const tags = edge.tags.length > 0 ? ` [${edge.tags.join(", ")}]` : "";
+    const tags = edge.tags.length > 0 ? ` [${edge.tags.map(tagLiteral).join(", ")}]` : "";
     // The author's `#<id>` is data, not decoration. Dropping it here silently
     // deleted an `edge#<id>` style selector's target (#2543).
     const id = edge.authorId !== undefined ? ` #${edge.authorId}` : "";

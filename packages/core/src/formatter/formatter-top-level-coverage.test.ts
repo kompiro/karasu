@@ -123,12 +123,11 @@ describe("formatter top-level coverage", () => {
 describe("formatter top-level coverage with ids that need quotes", () => {
   // The words the parser takes no quoted spelling for, so the respelling leaves
   // them alone. An import name is one (`import { "A" }` is a parse error), so
-  // no fixture can make `renderImport` need the quotes `quoteId` would add.
+  // the formatter prints it bare (`tag-import-round-trip.test.ts`).
   it("respells every bare word but the closed vocabulary and the import names", () => {
     const left = Object.entries(FIXTURES).map(([key, src]) => [key, bareOnlyWords(src)] as const);
     expect(Object.fromEntries(left.filter(([, words]) => words.length > 0))).toEqual({
       nodeImports: ["A"],
-      clients: ["web"],
       legends: ["#ff0000", "deprecated", "external"],
     });
   });
