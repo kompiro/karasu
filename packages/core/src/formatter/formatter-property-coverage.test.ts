@@ -140,7 +140,7 @@ const OWNER_FIXTURES = {
       facets: "printed",
       tableRef: "printed",
       ref: "printed",
-      // `resource DB.T #<id>` (ADR-1096) comes back without its `#<id>`.
+      // `resource DB.T #<id>` (ADR-1096) comes back without its `#<id>` (#4248).
       authorId: {
         lost: `system S {\n  service A {\n    domain D {\n      usecase U {\n        resource DB.T #write {}\n      }\n    }\n  }\n  database DB {\n    table T {}\n  }\n}\n`,
       },
@@ -285,7 +285,7 @@ organization O {
       id: "printed",
       label: "printed",
       description: "printed",
-      // The parser accepts a member's `link`; `renderMember` does not print it.
+      // The parser accepts a member's `link`; `renderMember` does not print it (#4248).
       links: {
         lost: `organization O {\n  team T {\n    member M {\n      link "https://example.com/m"\n    }\n  }\n}\n`,
       },
@@ -392,7 +392,10 @@ describe("formatter field coverage outside node properties", () => {
         const before = Parser.parse(state.lost);
         expect(before.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
         expect(isSet(pick(before.value), key)).toBe(true);
-        expect(isSet(pick(Parser.parse(format(state.lost)).value), key)).toBe(false);
+        // An output that does not parse would drop the field too, for another reason.
+        const after = Parser.parse(format(state.lost));
+        expect(after.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+        expect(isSet(pick(after.value), key)).toBe(false);
       });
     }
   }
@@ -465,8 +468,9 @@ describe("formatter node-property comment placement", () => {
 // writes a spelling the parser reads back differently. The tables above make a
 // new field bring a fixture, so it joins this check too.
 describe("formatter node-property coverage with ids that need quotes", () => {
-  // The words that are not ids, so the respelling leaves them alone: tags, annotation names, CRUD decorations, storage kinds,
-  // capability names, `#<id>` suffixes, and what a legend entry shows.
+  // The words that are not ids, so the respelling leaves them alone: tags,
+  // annotation names, CRUD decorations, storage kinds, capability names,
+  // `#<id>` suffixes, and what a legend entry shows.
   it("respells every bare word but the closed vocabulary", () => {
     const left = SOURCES.map(([key, src]) => [key, bareOnlyWords(src)] as const);
     expect(Object.fromEntries(left.filter(([, words]) => words.length > 0))).toEqual({
