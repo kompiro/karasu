@@ -88,12 +88,12 @@ const NAMED_RESPELLINGS = {
   },
 } satisfies Record<string, Respelling>;
 
-export const HOSTILE_RESPELLINGS: Record<
-  keyof typeof NAMED_RESPELLINGS | `char ${string}`,
-  Respelling
-> = { ...NAMED_RESPELLINGS, ...CHAR_RESPELLINGS };
+export type HostileRespelling = keyof typeof NAMED_RESPELLINGS | `char ${string}`;
 
-export type HostileRespelling = keyof typeof HOSTILE_RESPELLINGS;
+export const HOSTILE_RESPELLINGS: Record<HostileRespelling, Respelling> = {
+  ...NAMED_RESPELLINGS,
+  ...CHAR_RESPELLINGS,
+};
 
 /**
  * Rewrite a `.krs` fixture so every id it declares is spelled in a way that
