@@ -82,18 +82,13 @@ const ASSIGNMENT_KEY = String.raw`${ASSIGNMENT_NAME}[:=]\s*`;
 /**
  * Whether a separator inside another name's value starts an assignment there.
  *
- * `=` does (`note:TokenService/token=…`), and so does a colon with a space
- * after it (`note: api_token: …`). A colon with none is how ports, ARNs, URNs
- * and image tags are written (`https://token-service:8080/health`), so it does
- * not. Neither reads its value from the next line.
+ * Only `=` does (`note:TokenService/token=…`), and only up to the end of its
+ * line. A colon there is how ports, ARNs, URNs and image tags are written
+ * (`https://token-service:8080/health`), and with a space after it, how a
+ * sentence goes on (`Note: ApiKeySetup: OAuth2.0 flow`).
  */
 export function separatesEmbedded(separator: string): boolean {
-  return /^(?:=[^\S\n]*|:[^\S\n]+)$/.test(separator);
-}
-
-/** A word after an embedded colon and space is a sentence going on (`…/token: exchanges a code`). */
-export function isEmbeddedProse(separator: string, value: string): boolean {
-  return separator.startsWith(":") && !/\d/.test(value);
+  return /^=[^\S\n]*$/.test(separator);
 }
 
 /**
@@ -327,6 +322,31 @@ const REFERENCE_FORMS = [/^\$\{[^}]*\}$/, /^\{\{.*\}\}$/, /^<[^>]*>$/, /^\$[A-Z]
 
 /** `getSecret(name)` — a call, not a value. */
 const CALL_FORM = /^[A-Za-z_][A-Za-z0-9_]*\s*\(/;
+
+/** What a call or a `<…>` form starts with, read in place at the start of a value. */
+const OPENS_A_FORM = /[A-Za-z_][A-Za-z0-9_]*\s*\(|</y;
+
+/** One parameter's value in a URL query, which `&` ends as well. */
+const QUERY_VALUE = new RegExp(`[^&${BARE_VALUE_STOPS}]*`, "y");
+
+/** `{access_token}`, `${TOKEN}` in a URL template; the closing brace is a stop. */
+const OPEN_TEMPLATE = /^\$?\{[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * Whether an assignment inside another name's value plainly holds no secret of
+ * its own, told from the start of its value without measuring all of it. A
+ * later name can then be read inside the same value, and the scan stays linear.
+ *
+ * `<` counts even when nothing closes it: finding out means measuring.
+ */
+export function isEmbeddedReference(text: string, nameAt: number, valueAt: number): boolean {
+  OPENS_A_FORM.lastIndex = valueAt;
+  if (OPENS_A_FORM.test(text)) return true;
+  if (!/[?&]/.test(text.charAt(nameAt - 1))) return false;
+  QUERY_VALUE.lastIndex = valueAt;
+  const value = QUERY_VALUE.exec(text)?.[0] ?? "";
+  return value.length < 8 || isPlaceholder(value) || OPEN_TEMPLATE.test(value);
+}
 
 /** `config.token`, `process.env.API_KEY` — a path to a value, not the value. */
 const DOTTED_PATH_FORM = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+$/;

@@ -404,7 +404,18 @@ describe("a secret inside the value of a name that is not one (#3879)", () => {
     ["after a second name that is not one", "note:a/kind=b/password=", ""],
     ["after a port on a secret-sounding host", "url:http://token-service:8080/?token=", ""],
     ["with spaces around `=`", "note: api_token = ", " を使う"],
-    ["after a colon and a space", "note: api_token: ", " here"],
+    [
+      "in a query parameter after a reference",
+      "url:https://host.example/?token=<token>&api_key=",
+      "",
+    ],
+    ["inside a call", "note:x/token=f(password=", ")"],
+    // These four were caught before the scan looked inside a value.
+    ["inside a call, after a colon", "note: db_password: connect(password=", ")"],
+    ["inside a call, after ` = `", "note: db_password = connect(password=", ")"],
+    ["in a URL inside a call", "note: api_token: fetch(host/?token=", ")"],
+    ["after a reference and a second ` = `", "note: api_token = settings.api_token = ", ""],
+    ["after Japanese and a second ` = `", "note: api_token = localStorageのpassword = ", ""],
   ])("catches one %s", (_name, before, after) => {
     expect(redact(`${before}${value}${after}`)).toEqual({
       text: `${before}${bare}${after}`,
@@ -437,10 +448,16 @@ describe("a secret inside the value of a name that is not one (#3879)", () => {
     ["an image tag", "image: ghcr.io/example/auth-token:release-2024.1"],
     ["a sentence after a URL", "see https://host.example/oauth/token: exchanges the code"],
     ["a sentence after two names", "Note: ApiKeySetup: displays the notice"],
+    ["a sentence with a digit after two names", "Note: ApiKeySetup: OAuth2.0 flow"],
     ["a Japanese sentence after a path", "note:AuthService/token: 認証に使う文字列を保存する"],
     ["Japanese after an identifier", "note:AuthService/apiKey=localStorageに保存する"],
     ["a query with no secret name", "url:https://host.example/?page=2&sort=descending"],
     ["a short query value", "url:https://host.example/?token=abc"],
+    ["a short query value before another", "url:https://host.example/?token=abc&sort=descending"],
+    ["a placeholder in a query", "url:https://host.example/?token=<your-token>&page=2"],
+    ["a variable in a query", "url:https://host.example/?page=2&token=$API_TOKEN&sort=name"],
+    ["a URL template", "url:https://host.example/?access_token={access_token}&page=2"],
+    ["a URL template with `$`", "url:https://host.example/?token=${ACCESS_TOKEN}"],
     ["a reference", "note:AuthService/token=config.token"],
     ["a placeholder word", "note:AuthService/password=changeme"],
     [
@@ -452,10 +469,31 @@ describe("a secret inside the value of a name that is not one (#3879)", () => {
     expect(redact(source)).toEqual({ text: source, findings: [] });
   });
 
-  it("does not catch one after a colon with no space, or a word after a colon", () => {
+  it("ends a value at `&` in a URL query only", () => {
+    const eight = value.slice(0, 8);
+    const caught = [{ ruleId: "assigned-secret-bare", where: "input", length: 12 }];
+    expect(redact(`note:x/?token=${eight}&p=1`).findings).toEqual(caught);
+    expect(redact(`note:x/?token=${eight.slice(1)}&p=1`).findings).toEqual([]);
+    expect(redact(`note:x/token=${eight.slice(1)}&p=12`).findings).toEqual(caught);
+  });
+
+  it("does not look inside the value of a secret name that comes first", () => {
+    expect(redact(`db_password: connect(password=${value})`).findings).toEqual([]);
+    expect(redact(`api_token = settings.api_token = ${value}`).findings).toEqual([]);
+  });
+
+  it("does not catch one after a colon", () => {
     // The cost of leaving ports, ARNs, URNs and sentences alone, written down.
     expect(redact(`note:AuthService/token:${value}`).findings).toEqual([]);
-    expect(redact("note: api_password: correcthorsebattery").findings).toEqual([]);
+    expect(redact(`note: api_token: ${value}`).findings).toEqual([]);
+  });
+
+  it.each([
+    ["a query value that names a field", "url:https://host.example/?page_token=nextPageToken"],
+    ["a condition", "note:hasToken=isAuthenticated"],
+  ])("refuses %s, which reads the same as a secret", (_name, source) => {
+    // The cost of looking inside a value, written down.
+    expect(redact(source).findings.map((f) => f.ruleId)).toEqual(["assigned-secret-bare"]);
   });
 
   const LETTERS = 80_000;
@@ -469,7 +507,8 @@ describe("a secret inside the value of a name that is not one (#3879)", () => {
     ["many secret names in one run", `note:${"token:".repeat(REPEATS)}`],
     ["many secret calls in one run", `note:${"token=f(".repeat(REPEATS)}`],
     ["many short runs", "note:abcdefgh ".repeat(REPEATS)],
-    ["many embedded colons", `note:abcdefgh/${"token: x?".repeat(REPEATS)}`],
+    ["many `<` in one run", `note:${"token=<".repeat(REPEATS)}>`],
+    ["many query parameters", `note:?${"token=abc&".repeat(REPEATS)}`],
   ])("scans %s in bounded time", (_name, hostile) => {
     const started = performance.now();
     redact(hostile);

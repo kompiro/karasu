@@ -16,7 +16,7 @@
  * and quietly cleaning it would ship the artifact while hiding the fault.
  */
 import {
-  isEmbeddedProse,
+  isEmbeddedReference,
   isOwnPlaceholder,
   isPlaceholder,
   isSecretKey,
@@ -64,6 +64,8 @@ const scanPattern = (rule: RedactionRule, sticky = ""): RegExp =>
  * value of a name that is not a secret, and so miss a secret assigned inside it
  * (`note:TokenService/token=…`). Such a value is measured once and then walked
  * into, and a secret name's value is stepped over, so the walk stays linear.
+ * A secret name in there whose value is a reference is walked into as well: a
+ * secret may follow in the same run (`note:x/token=f(password=…)`).
  */
 function* matchesOf(rule: RedactionRule, text: string): Generator<RegExpExecArray> {
   if (rule.names === undefined) {
@@ -79,6 +81,7 @@ function* matchesOf(rule: RedactionRule, text: string): Generator<RegExpExecArra
     const embedded = name.index < insideUntil;
     const secret = isSecretKey(key);
     if (embedded && !(secret && separatesEmbedded(separator))) continue;
+    if (embedded && isEmbeddedReference(text, name.index, names.lastIndex)) continue;
     assignment.lastIndex = name.index;
     const match = assignment.exec(text);
     if (match === null) continue;
@@ -87,8 +90,8 @@ function* matchesOf(rule: RedactionRule, text: string): Generator<RegExpExecArra
       insideUntil = end;
       continue;
     }
-    // Not stepped over: an `=` may still follow in the same run.
-    if (embedded && isEmbeddedProse(separator, match[rule.secretGroup] ?? "")) continue;
+    const value = match[rule.secretGroup] ?? "";
+    if (embedded && (isPlaceholder(value) || rule.isProse?.(value))) continue;
     names.lastIndex = end;
     yield match;
   }
