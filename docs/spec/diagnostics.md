@@ -133,8 +133,9 @@ theme.krs.style:1:18 error[KRS086]: Invalid hex color ...
 language server sends it as the LSP `code`, with the page as
 `codeDescription.href`.
 
-**The app.** The diagnostic banner and the warnings panel show the ID right after
-the severity icon, as a link that opens this catalog in a new tab.
+**The app**, and the preview in VS Code. The diagnostic banner and the warnings
+panel show the ID right after the severity icon, as a link that opens this
+catalog (in a new tab, from the app).
 
 Both links follow the reader's locale and go to the top of the page; search the
 page for the ID.

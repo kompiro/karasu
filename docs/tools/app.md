@@ -201,9 +201,9 @@ sheet can change them.
 
 ### Diagnostics
 
-Parse errors, warnings, and informational messages appear in a banner above the
-diagram. While errors exist, the diagram keeps showing the last successfully
-parsed version with an **"⚠ Diagram is outdated — fix errors to update"** notice,
+Parse errors, warnings, and informational messages appear in a banner over the
+bottom of the diagram. While errors exist, the diagram keeps showing the last
+successfully parsed version with an **"⚠ Diagram is outdated — fix errors to update"** notice,
 so a typo never blanks your screen.
 
 Each row, in the banner and in the warnings panel below the diagram, shows the

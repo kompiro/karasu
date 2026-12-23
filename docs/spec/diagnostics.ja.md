@@ -120,8 +120,8 @@ theme.krs.style:1:18 error[KRS086]: Invalid hex color ...
 ドキュメントサイトの本カタログへのリンクになる。言語サーバーは ID を LSP の `code` に、
 ページの URL を `codeDescription.href` に入れて送る。
 
-**app。** 診断のバナーと警告のパネルは、severity のアイコンの直後に ID を出す。ID は
-本カタログを新しいタブで開くリンクである。
+**app** と、VS Code のプレビュー。診断のバナーと警告のパネルは、severity のアイコンの
+直後に ID を出す。ID は本カタログを開くリンクである（app では新しいタブで開く）。
 
 どちらのリンクも読み手の locale に従い、ページの先頭を開く。ページ内を ID で検索する。
 
