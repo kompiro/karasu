@@ -1,7 +1,7 @@
 /* eslint-disable no-console -- CLI entry point; stdout/stderr reporting is the whole job */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { DOCS_SITE_ROUTES, localeRoute } from "../../packages/app/src/utils/docs-site-links.ts";
+import { DOCS_SITE_ROUTES, localeRoute } from "../../packages/i18n/src/docs-site-links.ts";
 import { GALLERY_PAGES } from "../../packages/docs-site/scripts/lib/examples-manifest.ts";
 import {
   galleryRouteOf,
@@ -10,15 +10,16 @@ import {
 } from "../../packages/docs-site/scripts/lib/site-map.ts";
 import { listSources } from "../../packages/docs-site/scripts/sources.ts";
 
-// Guards the Reference signpost's outbound links (Issue #2350) against the pages
-// the docs site actually publishes.
+// Guards the product's outbound links to the docs site against the pages it
+// actually publishes: the Reference signpost (Issue #2350) and the diagnostics
+// catalog that the app and the language server link a diagnostic's ID to (#3712).
 //
 // The signpost is the reference's only way out to the material that says *when*
-// you would write a form and *what it renders as*. Its targets are absolute URLs
-// baked into the app, which no existing check covers: docs-site's `check-links`
+// you would write a form and *what it renders as*. These targets are absolute URLs
+// baked into the app and the extension, which no existing check covers: docs-site's `check-links`
 // validates links *inside* docs/, and stops at the site boundary on purpose
 // (TPL-1621). So a page dropped from `PUBLISHED_EN_FILES`, or renamed, would
-// take the signpost to a 404 with every test still green — the same silent class
+// take the link to a 404 with every test still green — the same silent class
 // of drift as an app shortcut missing from docs/tools (TPL-1716).
 //
 // Three things are asserted:
@@ -39,8 +40,9 @@ import { listSources } from "../../packages/docs-site/scripts/sources.ts";
 
 const LOCALES: Locale[] = ["en", "ja"];
 
-export const URL_OWNER = "packages/app/src/utils/docs-site-links.ts";
-export const APP_SRC_DIR = "packages/app/src";
+export const URL_OWNER = "packages/i18n/src/docs-site-links.ts";
+/** Every package that shows a user a link or could (#3712). */
+const SCANNED_SRC_DIRS = ["app", "cli", "i18n", "lsp", "vscode"].map((p) => `packages/${p}/src`);
 const DOCS_SITE_HOST = "kompiro.github.io/karasu";
 const SOURCE_EXT_RE = /\.(tsx?|jsx?)$/;
 const TEST_FILE_RE = /\.(test|spec)\.[jt]sx?$/;
@@ -83,13 +85,13 @@ function sourceFiles(dir: string): string[] {
 }
 
 /**
- * App modules other than the owner that spell the docs-site host themselves.
+ * Product modules other than the owner that spell the docs-site host themselves.
  * `ownerRel` is a parameter so a test can withdraw the exemption and see the
  * scan actually report something.
  */
 export function unownedUrlLiterals(repoRoot: string, ownerRel: string = URL_OWNER): string[] {
   const owner = resolve(repoRoot, ownerRel);
-  return sourceFiles(resolve(repoRoot, APP_SRC_DIR))
+  return SCANNED_SRC_DIRS.flatMap((dir) => sourceFiles(resolve(repoRoot, dir)))
     .filter((file) => file !== owner && readFileSync(file, "utf8").includes(DOCS_SITE_HOST))
     .map((file) => relative(repoRoot, file));
 }
@@ -149,7 +151,7 @@ function main(): void {
     for (const p of problems) console.error(`✗ ${p.where} ${p.message}`);
     process.exit(1);
   }
-  console.log("reference-docs-links: ok (every Reference signpost link is a published page)");
+  console.log("reference-docs-links: ok (every docs-site link is a published page)");
 }
 
 const invokedDirectly =

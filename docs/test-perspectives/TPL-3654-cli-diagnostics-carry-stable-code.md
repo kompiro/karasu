@@ -82,6 +82,9 @@ scope:
 
 - `packages/cli/src/diagnostic-output.test.ts`: 行の ID（`check`、`lint-style`、`tidy-style`、面によって重大度が変わるコード）と、`check --format json` の約束（`ja` でも同じ `id`・`code`・`params`、error での終了コード、ファイルが無いときの空の stdout、行と同じ順）を確かめる。CLI の診断の出口が `diagnosticParts` / `warningParts` を通ることも、`packages/cli/src` を走査して確かめる。
 - `packages/cli/src/check.test.ts` ほか: コマンドごとの行の形を、具体的な ID 付きで確かめる。否定の照合は `^Error(\[KRS[0-9]{3}\])?:` の形で、新旧どちらの行にも当たる。
+- `packages/lsp/src/diagnostics.test.ts`: parser の診断・resolver の警告・style の診断が、CLI と同じ ID を `code` に持つこと、`ja` では ID が同じで `codeDescription.href` だけが `ja/` のカタログになることを確かめる。
+- `packages/app/src/components/PreviewPane.test.tsx`・`WarningPanel.test.tsx`: バナーと警告のパネルの行が ID のリンクを持ち、リンク先が locale に従うことを確かめる。
+- `scripts/lint/reference-docs-links.ts`: カタログのページが両方の locale で公開されていること、リンクがアンカーを持たないこと、docs サイトの URL を所有モジュールの外で組んでいないことを確かめる。
 - `packages/core/src/types/diagnostic-ids.test.ts`: 登録簿の 1 対 1、番号の連続、廃止した ID と現役の重なりを確かめる。
 - `packages/core/src/types/diagnostics-catalog.test.ts`: カタログの `ID` 列と「廃止した ID」の表が登録簿と一致することを確かめる。
 - `scripts/lint/diagnostic-ids-history.ts`: 最新の `karasu@*` タグの登録簿と比べる。pre-push と `ci.yml` の Check で動く。
@@ -89,4 +92,4 @@ scope:
 
 ## 派生元 spec
 
-- [`docs/spec/diagnostics.md`](../spec/diagnostics.md#how-the-cli-shows-a-diagnostic)（How the CLI shows a diagnostic）
+- [`docs/spec/diagnostics.md`](../spec/diagnostics.md#how-a-diagnostic-is-shown)（How a diagnostic is shown）

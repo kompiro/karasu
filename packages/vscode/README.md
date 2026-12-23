@@ -13,7 +13,8 @@ live SVG preview you can drill into.
 
 - **Syntax highlighting** for `.krs` and `.krs.style` files.
 - **Inline diagnostics** — errors and warnings from the karasu language server,
-  shown as you type.
+  shown as you type. Each carries an ID (`KRS012`) that links to the
+  [diagnostics catalog](https://kompiro.github.io/karasu/spec/diagnostics/).
 - **Live preview** — the same preview as the
   [web app](https://karasu.kompiro.dev/), beside your source: drill into
   containers, pan and zoom, switch between the System, Deploy, Org and CRUD

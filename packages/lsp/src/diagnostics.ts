@@ -5,9 +5,16 @@ import {
   warningSeverity,
   analyze,
   validateStyleValues,
+  diagnosticIdOf,
   type DiagnosticSeverity as CoreSeverity,
 } from "@karasu-tools/core";
-import { renderDiagnostic, renderWarning, bindTranslate, type Locale } from "@karasu-tools/i18n";
+import {
+  renderDiagnostic,
+  renderWarning,
+  bindTranslate,
+  diagnosticsCatalogUrl,
+  type Locale,
+} from "@karasu-tools/i18n";
 import { toLspRange, type LspRange, type SourceRangeLike } from "./lsp-position.js";
 import { SINGLE_DOCUMENT_CONTEXT } from "./single-document-context.js";
 
@@ -29,13 +36,36 @@ function locToRange(loc: SourceRangeLike | undefined): LspRange {
 }
 
 /**
+ * The one place a core finding becomes an LSP `Diagnostic`, so none reaches the
+ * editor without its ID (`KRS041`) and the link to the catalog (ADR-3654). The
+ * ID is the CLI's and does not follow the locale; the message and the link do.
+ */
+function toLspDiagnostic(
+  code: Parameters<typeof diagnosticIdOf>[0],
+  severity: CoreSeverity,
+  loc: SourceRangeLike | undefined,
+  message: string,
+  locale: Locale,
+): Diagnostic {
+  return {
+    severity: toSeverity(severity),
+    range: locToRange(loc),
+    message,
+    source: "karasu",
+    code: diagnosticIdOf(code),
+    codeDescription: { href: diagnosticsCatalogUrl(locale) },
+  };
+}
+
+/**
  * Parse + (for style docs) value validation + (for `.krs` docs) resolver
  * warnings, mapped to LSP `Diagnostic[]`.
  *
  * Kept as a pure function — no `connection` dependency — so `validateDocument`
  * stays a thin wrapper and tests can assert the mapping directly.
  *
- * `locale` controls the language of diagnostic / warning messages; the
+ * `locale` controls the language of diagnostic / warning messages and of the
+ * catalog page their IDs link to; the
  * server resolves it once from the `initialize` request. It defaults to
  * English so non-LSP callers and tests need not pass it.
  */
@@ -58,12 +88,9 @@ export function computeDiagnostics(
       ? [...parseResult.diagnostics, ...validateStyleValues(parseResult.value)]
       : parseResult.diagnostics;
 
-  const diagnostics: Diagnostic[] = parserDiagnostics.map((d) => ({
-    severity: toSeverity(d.severity),
-    range: locToRange(d.loc),
-    message: renderDiagnostic(d, t),
-    source: "karasu",
-  }));
+  const diagnostics: Diagnostic[] = parserDiagnostics.map((d) =>
+    toLspDiagnostic(d.code, d.severity, d.loc, renderDiagnostic(d, t), locale),
+  );
 
   // Resolver-level warnings (domain-dispersal, unassigned-*, cyclic-dependency,
   // …) are produced by `analyze()`, not by the parser. Surface them too so the
@@ -75,12 +102,8 @@ export function computeDiagnostics(
   if (!isStyleDocument && !("rules" in parseResult.value)) {
     for (const w of analyze(parseResult.value, [])) {
       if (SINGLE_DOCUMENT_CONTEXT[w.kind].singleDocument === "suppressed") continue;
-      diagnostics.push({
-        severity: toSeverity(warningSeverity(w.kind)),
-        range: locToRange(w.loc),
-        message: renderWarning(w, t).message,
-        source: "karasu",
-      });
+      const { message } = renderWarning(w, t);
+      diagnostics.push(toLspDiagnostic(w.kind, warningSeverity(w.kind), w.loc, message, locale));
     }
   }
 

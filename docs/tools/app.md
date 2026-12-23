@@ -206,6 +206,11 @@ diagram. While errors exist, the diagram keeps showing the last successfully
 parsed version with an **"⚠ Diagram is outdated — fix errors to update"** notice,
 so a typo never blanks your screen.
 
+Each row, in the banner and in the warnings panel below the diagram, starts with
+the diagnostic's ID (`KRS041`). The ID links to the
+[diagnostics catalog](../spec/diagnostics.md), which says when it fires, and is
+the one the CLI and VS Code show for the same diagnostic.
+
 ### The preview's two control surfaces
 
 The preview's controls sit on two surfaces, split by what they do: a control

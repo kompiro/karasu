@@ -24,7 +24,7 @@ karasu は問題を 2 つのレイヤーの語彙で報告する。
   完全性は meta-test で強制される（*カタログの完全性* を参照）ため、新規コードは
   カタログ項目なしには出荷できない。
 - **すべてのコードは短い ID**（`KRS001` など）を `ID` 列に持つ。表示する面が診断の
-  そばに ID を出す（*CLI での表示* を参照）ので、locale によらず行から表の行を
+  そばに ID を出す（*診断の表示* を参照）ので、locale によらず行から表の行を
   引ける。ID は人のための別名で、ツールは `code` で判定する。1 つの ID は 1 つの
   コードを指し続ける。廃止したコードの ID は *廃止した ID* に残し、別のコードに
   振り直さない。
@@ -94,11 +94,12 @@ karasu は未解決参照に対し **warn-don't-error**（spec §S6）に従う�
 
 > Related TPLs: [TPL-2715](../test-perspectives/TPL-2715-source-position-carries-its-document.md)（位置はそれが指す文書と対で初めてアドレスになる。parse が range を作る場所でファイルを載せ、各表示面はそこから読む）。
 
-## CLI での表示
+## 診断の表示
 
-人は行を読み、スクリプトとエージェントは JSON を読む。
+どの面も、同じ診断には locale によらず同じ ID を出す。人は CLI の行・エディタ・app を
+読み、スクリプトとエージェントは JSON を読む。
 
-**行。** カタログの診断を出す行は、severity の語の直後にコードの ID を角括弧で
+**CLI の行。** カタログの診断を出す行は、severity の語の直後にコードの ID を角括弧で
 置く:
 
 ```text
@@ -107,13 +108,22 @@ Warning[KRS041]: index.krs:3:3: Edge "A → Ghost" references unknown node "Ghos
 theme.krs.style:1:18 error[KRS086]: Invalid hex color ...
 ```
 
-- ID は locale によらず同じである。下の表の `ID` 列で引く。
+- ID は下の表の `ID` 列で引く。
 - 行のそれ以外はコマンドごとの形のまま変えない。位置（*ソース位置* を参照）、
   severity の語の位置と綴り、locale に従うメッセージである。
 - ID の無い行はカタログの診断ではない。引数についての通知、`translate` の警告、
   `karasu fmt` の `Cannot format: ...` がこれに当たる。
 - 行は人向けである。形はマイナーリリースで変わりうる（CHANGELOG で知らせる）ので、
   スクリプトは行を解析しない。
+
+**VS Code。** 問題パネルは、source の後ろに ID を `karasu(KRS012)` の形で出し、ID は
+ドキュメントサイトの本カタログへのリンクになる。言語サーバーは ID を LSP の `code` に、
+ページの URL を `codeDescription.href` に入れて送る。
+
+**app。** 診断のバナーと警告のパネルは、severity のアイコンの直後に ID を出す。ID は
+本カタログを新しいタブで開くリンクである。
+
+どちらのリンクも読み手の locale に従い、ページの先頭を開く。ページ内を ID で検索する。
 
 **JSON。** `karasu check <file> --format json` は、同じ診断を 1 つの JSON として
 stdout に出し、カタログの行を stderr に出さない:

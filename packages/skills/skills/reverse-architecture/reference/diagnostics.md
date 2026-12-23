@@ -26,7 +26,7 @@ belongs to exactly one rule. This document is the catalog that maps the two.
   This completeness is enforced by a meta-test (see _Catalog completeness_), so
   a new code cannot ship without a catalog entry.
 - **Every code has a short ID** (`KRS001`, ...) in the `ID` column. A surface
-  shows it next to the diagnostic (see _How the CLI shows a diagnostic_), so a
+  shows it next to the diagnostic (see _How a diagnostic is shown_), so a
   line leads to its row whatever the locale. The ID is an alias for people; tools
   judge by the `code`. An ID names one code for good: a retired code's ID is
   listed under _Retired IDs_ and never handed to another code.
@@ -105,11 +105,12 @@ Each surface prints a location as follows.
 
 > Related TPLs: [TPL-2715](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-2715-source-position-carries-its-document.md) (a position is an address only together with the document it indexes, so the parse attaches the file where ranges are built and every surface reads it from there).
 
-## How the CLI shows a diagnostic
+## How a diagnostic is shown
 
-People read the lines; scripts and agents read JSON.
+Every surface shows the same ID for the same diagnostic, in every locale. People
+read the CLI's lines, the editor and the app; scripts and agents read JSON.
 
-**Lines.** A line for a catalog diagnostic puts the code's ID in brackets right
+**CLI lines.** A line for a catalog diagnostic puts the code's ID in brackets right
 after the severity word:
 
 ```text
@@ -118,8 +119,7 @@ Warning[KRS041]: index.krs:3:3: Edge "A → Ghost" references unknown node "Ghos
 theme.krs.style:1:18 error[KRS086]: Invalid hex color ...
 ```
 
-- The ID is the same in every locale. Look it up in the `ID` column of the
-  tables below.
+- Look the ID up in the `ID` column of the tables below.
 - The rest of the line keeps each command's form: the location (see _Source
   locations_), the position and spelling of the severity word, and the message,
   which follows the locale.
@@ -127,6 +127,17 @@ theme.krs.style:1:18 error[KRS086]: Invalid hex color ...
   a `translate` warning, or `karasu fmt`'s `Cannot format: ...`.
 - The lines are for people. Their shape may change in a minor release, announced
   in the CHANGELOG, so a script does not parse them.
+
+**VS Code.** The Problems panel shows the ID after the source, as
+`karasu(KRS012)`, and the ID links to this catalog on the documentation site. The
+language server sends it as the LSP `code`, with the page as
+`codeDescription.href`.
+
+**The app.** The diagnostic banner and the warnings panel show the ID right after
+the severity icon, as a link that opens this catalog in a new tab.
+
+Both links follow the reader's locale and go to the top of the page; search the
+page for the ID.
 
 **JSON.** `karasu check <file> --format json` prints the same findings as one
 JSON document on stdout, and no catalog line on stderr:

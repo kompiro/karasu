@@ -28,9 +28,8 @@ import {
   type NodeFocus,
   type NodeFocusOptions,
 } from "./focus-canvas/node-focus.js";
-import { useFormattedDiagnostic } from "../i18n/format-diagnostic.js";
+import { DiagnosticBanner } from "./DiagnosticBanner.js";
 import { useTranslation } from "../i18n/index.js";
-import { diagnosticLocationLabel, findingKeys } from "../utils/diagnostic-location.js";
 import type { HighlightAttribute } from "../state/app-reducer.js";
 import { useShowingSignal } from "../state/app-signals.js";
 import { usePaneTransform } from "../hooks/usePaneTransform.js";
@@ -206,7 +205,6 @@ export function PreviewPane({
   diagramKey,
   fitRequest,
 }: PreviewPaneProps) {
-  const formatDiagnostic = useFormattedDiagnostic();
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<HTMLDivElement>(null);
@@ -339,20 +337,7 @@ export function PreviewPane({
   // its DismissableLayer (see EdgeContextMenu — Popover migration, #1368).
   // The bespoke document listeners are no longer needed.
 
-  const visibleDiagnostics = diagnostics.filter(
-    (d) => d.severity === "error" || d.severity === "warning" || d.severity === "info",
-  );
   const hasErrors = diagnostics.some((d) => d.severity === "error");
-  const diagnosticMessages = visibleDiagnostics.map((d) => formatDiagnostic(d));
-  const diagnosticKeys = findingKeys(visibleDiagnostics, diagnosticMessages);
-  const diagnosticBannerItems = visibleDiagnostics.map((d, i) => ({
-    d,
-    message: diagnosticMessages[i],
-    location: diagnosticLocationLabel(d.loc, { currentFilePath, displayRoot }, (line) =>
-      t("preview.location.line", { line }),
-    ),
-    key: diagnosticKeys[i],
-  }));
 
   const calcAnchor = useCallback((target: Element) => {
     const rect = target.getBoundingClientRect();
@@ -799,18 +784,11 @@ export function PreviewPane({
           <span className="error-state-badge">⚠ Diagram is outdated — fix errors to update</span>
         </div>
       )}
-      {visibleDiagnostics.length > 0 && (
-        <div className="diagnostic-banner">
-          {diagnosticBannerItems.map(({ d, message, location, key }) => (
-            <div
-              key={key}
-              className={`diagnostic-banner__item diagnostic-banner__item--${d.severity}`}
-            >
-              {location ? `${location}: ${message}` : message}
-            </div>
-          ))}
-        </div>
-      )}
+      <DiagnosticBanner
+        diagnostics={diagnostics}
+        currentFilePath={currentFilePath}
+        displayRoot={displayRoot}
+      />
     </div>
   );
 }

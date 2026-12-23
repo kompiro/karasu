@@ -433,3 +433,32 @@ describe("WarningPanel location", () => {
     expect(items[1]).toContain("b.krs:3: ");
   });
 });
+
+// #3712: the rows carry the ID the CLI prints for the same finding, so a reader
+// can look it up and see that two surfaces report one diagnostic.
+describe("WarningPanel diagnostic ID", () => {
+  const panel = (kind: Warning["kind"]) => (
+    <WarningPanel currentFilePath={null} displayRoot={null} warnings={[makeWarning(kind)]} />
+  );
+
+  it("puts the ID right after the severity icon, as a link to the catalog in a new tab", () => {
+    const { container } = render(panel("domain-dispersal"));
+
+    const link = container.querySelector(".warning-icon")?.nextElementSibling;
+    expect(link?.textContent).toBe("KRS064");
+    expect(link?.getAttribute("href")).toBe("https://kompiro.github.io/karasu/spec/diagnostics/");
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
+  it("keeps the ID and moves the link to the ja catalog under the ja locale", () => {
+    const { container } = render(panel("domain-dispersal"), "ja");
+
+    const link = container.querySelector(".warning-item a");
+    expect(link?.textContent).toBe("KRS064");
+    expect(link?.getAttribute("href")).toBe(
+      "https://kompiro.github.io/karasu/ja/spec/diagnostics/",
+    );
+    expect(link?.getAttribute("aria-label")).toContain("KRS064");
+  });
+});

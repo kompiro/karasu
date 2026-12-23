@@ -1,19 +1,21 @@
-import type { Locale } from "../i18n/locale.js";
+import type { Locale } from "./locale.js";
 
 /**
- * Where the app links out to the published documentation site (GitHub Pages).
- * The single place that knows the site's base URL and the locale prefix, so the
- * Preview toolbar's Docs menu and the Reference signpost cannot drift apart.
+ * Where the app and the language server link out to the published documentation
+ * site (GitHub Pages). The single place that knows the site's base URL and the
+ * locale prefix, so the Preview toolbar's Docs menu, the Reference signpost and
+ * the diagnostic IDs of both surfaces cannot drift apart.
  *
  * Starlight serves the Japanese docs under the `/ja/` locale prefix, so every
- * link follows the active app locale.
+ * link follows the active locale.
  */
 const DOCS_SITE_BASE_URL = "https://kompiro.github.io/karasu/";
 
 /**
- * The signpost targets: the two halves the Reference itself does not answer.
- * `guide` / `cookbook` say *when* you would reach for a form, `examples` shows
- * *what it looks like* rendered (#2350).
+ * Every page linked to. The Reference signpost points at the two halves the
+ * Reference itself does not answer: `guide` / `cookbook` say *when* you would
+ * reach for a form, `examples` shows *what it looks like* rendered (#2350).
+ * `diagnostics` is the catalog a diagnostic's ID is looked up in (#3712).
  *
  * Base-relative routes, trailing slash, no leading slash — the same shape
  * `routeOf()` produces in the docs site's `site-map.ts`, which is what
@@ -29,6 +31,7 @@ export const DOCS_SITE_ROUTES = {
   guide: "guide/",
   cookbook: "guide/notation-cookbook/",
   examples: "examples/",
+  diagnostics: "spec/diagnostics/",
 } as const;
 
 /**
@@ -50,4 +53,12 @@ export function localeRoute(locale: Locale, route: string): string {
  */
 export function docsSiteUrl(locale: Locale, route = ""): string {
   return `${DOCS_SITE_BASE_URL}${localeRoute(locale, route)}`;
+}
+
+/**
+ * The diagnostics catalog in the given locale, where a `KRSnnn` ID is looked up.
+ * The top of the page for every ID: the reader searches it for the ID (ADR-3654).
+ */
+export function diagnosticsCatalogUrl(locale: Locale): string {
+  return docsSiteUrl(locale, DOCS_SITE_ROUTES.diagnostics);
 }
