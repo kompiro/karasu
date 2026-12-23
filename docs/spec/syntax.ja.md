@@ -1657,6 +1657,7 @@ team の直下に `member` を宣言して個人を記述する。
 |-----------|------|------|
 | `label` | `label "<表示名>"` | 図上の表示名 |
 | `description` | `description "<説明>"` | メンバーの説明文 |
+| `link` | `link "<URL>" "<ラベル>"` | 関連ドキュメントへのリンク（複数可、ラベルは省略可） |
 | `slack` | `slack "<ハンドル>"` | Slack ハンドル |
 | `github` | `github "<ユーザー名>"` | GitHub ユーザー名 |
 

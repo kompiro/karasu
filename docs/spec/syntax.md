@@ -1783,6 +1783,7 @@ Inheritance governs **derived** readings of ownership, not the declared index. `
 |----------|--------|-------------|
 | `label` | `label "<display-name>"` | Display name on the diagram |
 | `description` | `description "<text>"` | Description of the member |
+| `link` | `link "<URL>" "<label>"` | Link to related documentation (multiple allowed, label optional) |
 | `slack` | `slack "<handle>"` | Slack handle |
 | `github` | `github "<username>"` | GitHub username |
 
