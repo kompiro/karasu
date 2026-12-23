@@ -46,7 +46,7 @@ type: feature
   >
   > ✅ Automated — `packages/core/src/fs/import-not-placed.test.ts` › `a service without content gives its %s to a later line's`
 
-- [ ] AT-10: `system S` の中の `database` を素の id で名指したとき、entry からの距離が同じ別のファイルが同じ `database` を宣言していれば、行がどちらの順でも、そのファイルの `label` と `description` が残り、タグは両方が残る。もっと深いファイルの宣言には勝つ
+- [ ] AT-10: `system S` の中の `database` を素の id で名指したとき、entry からの距離が同じ別のファイルの同じ `database` をほかの形の import が持ち込めば、行がどちらの順でも、後者の `label` と `description` が残り、タグは両方が残る。もっと深いファイルの宣言には勝つ
 
   > ✅ Automated — `packages/core/src/fs/infra-reopen-properties.test.ts` › `gives way to %s at equal distance`
   >
@@ -58,7 +58,7 @@ type: feature
 
 ### AC-3: どの組み合わせでも、行の順番で結果が変わらない
 
-- [ ] AT-7: どのファイルも単独では error が無いとき、`system S` の無いファイルで、import の形を 2 つずつ両方の順で組み合わせても、固定の seed で作った 3 つの import を全部の順で並べても、衝突の有無が変わらず、衝突が無ければノードの集合と診断も変わらず、何も診断なしに消えない。衝突するときは、先に入った宣言が残る
+- [ ] AT-7: どのファイルも単独では error が無いとき、`system S` の無いファイルで、import の形を 2 つずつ両方の順で組み合わせても、固定の seed で作った 3 つの import を全部の順で並べても、spec の S7 が「変わらない」と書いているもの（衝突の有無と、衝突が無いときのノードの集合・診断のコードと対象の id）は、S7 の例外を除いて変わらず、何も診断なしに消えない。衝突するときは、先に入った宣言が残る
 
   > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `every pair of import forms, into a file without their system (#4047)`
   >
