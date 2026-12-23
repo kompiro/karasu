@@ -15,7 +15,7 @@
 | **nest/app SPA**（`useHistoryNavigation`）                               | mount 時 / `popstate` で `#krs-…` ハッシュを解析し、node-path index 経由でドリル + フォーカスする。index が扱わない id（usecase、system の中の infra ブロック）は、静的バンドルがその id に出すレベル（walk 順で最初のレベル）へドリルする。このため usecase の階層も、再読み込みやコピーした URL で開き直せる（#4189）。index はトップレベル（Unassigned）のノードの path を system の段なしで書く（`["Api", "Parked"]`）。system の段のない path はまず Unassigned の枠の下で解決し、トップレベルのノードで歩けないときだけ system の子に戻る。このため system の子と id を共有するトップレベルのノードにも着く（#3113）。                                                                                                                                                                   |
 
 両サーフェスが**同一の文法**を使うため、その view の 2 つの id が共有しない限り、
-1つのアンカーは可搬である。レンダリング SVG からコピーした fragment はアプリでも
+1つのアンカーは可搬である（deploy ビューは例外、後述）。レンダリング SVG からコピーした fragment はアプリでも
 解決し、その逆も成り立つ。`sanitizeId` が書き換える id（`a/b` が `a_b` になる）でも
 同じである。2 つの id が共有するとき（`a_b` と `a/b`）は、静的 SVG は最初に書いた
 階層を開き、アプリは view の最上位を開く（下の `<id>` を参照）。
