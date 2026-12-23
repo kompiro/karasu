@@ -142,6 +142,7 @@ fork の子は同じ背景を受け取るので、層が 1 つ増えるだけに
 | 重なり | `engineering (same HEAD)` と `code-review` の行のうち、同じ問題（同じ場所の同じ原因）を指す組。報告を書くときに行を読んで決める |
 | `/code-review` だけの本物 | `/code-review` の本物の行のうち、`engineering (same HEAD)` の行に重ならないもの |
 | `/engineering:code-review` だけの本物 | `engineering (same HEAD)` の本物の行のうち、`code-review` の行に重ならないもの |
+| `/branch-review` との重なり | `/branch-review` も当てた PR で、`code-review` の行と `/branch-review` の行（レビュアーの名前は #3684 の Design Doc が決める）が同じ問題を指す組。採否の基準には使わず、報告に添える |
 
 比べるのは、同じ HEAD を見た `/engineering:code-review` の 1 回目と `/code-review` だけである。記録でその行を見分けられるように、
 試行の PR では 1 回目の行のレビュアーを `engineering (same HEAD)` と書く（仕様の変更のブロック）。回の番号で見分けると、PR を
@@ -177,14 +178,19 @@ CLI、CodeRabbit の PR のレビュー、`/pr-verify` は、1 回目の指摘�
 2026-12-23）。どちらも、`/engineering:code-review` の 1 回目と同じ HEAD に、指摘を直す前に当てるので、3 つのレビュアーの重なりを
 同じ PR で数えられる。
 
-- **本試行は #3684 を待たずに始める。** #3684 の Design Doc が入る前に作った試行の PR は `/code-review` だけを当て、そのまま本試行に
-  数える
+両方を当て始める時点は、`/branch-review` の当て方が `review.md` の本試行の節に書き足された時点とする。当て方が書かれる前には、
+セッションは `/branch-review` を手順のとおりに当てられないからである。決定の「Design Doc が入ったあと」とのあいだを短くするため、
+#3684 は試行を始める PR を Design Doc のすぐあとに置く。判定は、PR を作った時点ではなく、手順 8 に入った時点（`/code-review` を
+当てる時点）で行う。
+
+- **本試行は #3684 を待たずに始める。** `/branch-review` の項が書き足される前に手順 8 に入った試行の PR は `/code-review` だけを
+  当て、そのまま本試行に数える
 - **`/branch-review` の当て方は #3684 が書き足す。** 当て方（引数、fork で動いたかの確かめ方）と記録のレビュアーの名前は #3684 の
   Design Doc が決め、その試行を始める PR が `review.md` の本試行の節に書き足す。本試行の節は、その項が書き足されたあとに手順 8 に
   入る PR から両方を当てると書いておく（仕様の変更のブロック）。#3684 の Design Doc はこの要求を前提に、試行を始める PR を
   Design Doc のすぐあとに置く
 - **本試行の基準は変えない。** 「`/code-review` だけの本物」は今の定義のまま、`engineering (same HEAD)` の行との比較で数える。
-  `/branch-review` の行との重なりは、両方を当てた PR について別の欄で報告する。2 つの試行の採否を併せてどうするか（たとえば
+  `/branch-review` の行との重なりは、両方を当てた PR について「測ること」の表の「`/branch-review` との重なり」で報告する。2 つの試行の採否を併せてどうするか（たとえば
   `/code-review` と `/branch-review` の片方だけを残す）は、両方の報告が揃ったときに kompiro が決める
 - 両方を当てた PR は、2 つの試行のどちらにも数える
 
@@ -222,9 +228,10 @@ CLI、CodeRabbit の PR のレビュー、`/pr-verify` は、1 回目の指摘�
 +  当て直さない（直した箇所は手順 8 の 2 回目以降が見る）
 +- **fork で動いたか**：Skill の結果が `forked execution` でなければ、呼んだセッションの中で実装の文脈ごと動いている。
 +  その PR は試行に数えず、`Reviewers:` に `/code-review high (inline, not counted)` と書く
-+- **`/branch-review` も当てる（#3684）**：#3684 の Design Doc が入ると、#3684 の試行を始める PR がこの節に `/branch-review` の
-+  当て方と記録のレビュアーの名前を書き足す。書き足されたあとに手順 8 に入る試行の PR では、`/code-review` と `/branch-review` の
-+  両方を同じ HEAD に、指摘を直す前に当てる。それより前の試行の PR は `/code-review` だけを当て、そのまま試行に数える
++- **`/branch-review` も当てる（#3684）**：#3684 の Design Doc が入ると、#3684 の試行を始める PR が、この節に `/branch-review` の
++  当て方を、上の「ローカルレビューの記録」のレビュアーの一覧にその行の名前を書き足す。書き足されたあとに手順 8 に入る試行の PR
++  では、`/code-review` と `/branch-review` の両方を同じ HEAD に、指摘を直す前に当てる。それより前に手順 8 に入った試行の PR は
++  `/code-review` だけを当て、そのまま試行に数える
 +- **指摘の扱い**：ほかのレビュアーの指摘と同じに確かめて扱う（上の「指摘の重大度と対応」）
 +- **記録**：レビュアーは `code-review`。`/code-review` と同じ HEAD を見た `/engineering:code-review` の行（手順 8 の 1 回目）は、
 +  レビュアーを `engineering (same HEAD)` と書く。`review-<N>` から `engineering` で返った行も、記録に書くときにそう書き換える。
