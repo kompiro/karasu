@@ -2,7 +2,7 @@ import type { KrsNode, LinkEntry } from "../types/ast.js";
 import type { InfraContentField, InfraMergedField } from "./infra-merge.js";
 
 /** A block with lists that S3 / S4 / S4.5 union. An `organization` has only `links`. */
-export type ListedBlock = { properties: { links: LinkEntry[] } } & Partial<
+export type ListedBlock = { id: string; properties: { links: LinkEntry[] } } & Partial<
   Pick<KrsNode, "tags" | "annotations" | "annotationParams" | "facets">
 >;
 
@@ -108,25 +108,40 @@ class Statement {
     return [...this.readUntil(of).values()].map(({ entry }) => entry);
   }
 
-  /** Every entry of the list, by key. */
-  entries(of: List<unknown>): ReadonlyMap<string, Found> {
-    return this.readUntil(of);
+  /** Every entry of the list, by key. Reads on only while the caller does. */
+  *entries(of: List<unknown>): Iterable<[string, Found]> {
+    yield* this.stateOf(of).found;
+    for (let more = this.readNext(of); more; more = this.readNext(of)) yield* more;
   }
 
   /** The entries by key, from the closest declarations, up to the one that has `key`. */
   private readUntil(of: List<unknown>, key?: string): ReadonlyMap<string, Found> {
+    const { found } = this.stateOf(of);
+    const done = () => key !== undefined && found.has(key);
+    while (!done() && this.readNext(of));
+    return found;
+  }
+
+  /** What the next declaration adds, or `undefined` after the last one. */
+  private readNext(of: List<unknown>): [string, Found][] | undefined {
+    const state = this.stateOf(of);
+    if (state.next >= this.ordered.length) return undefined;
+    const { declaration, depth } = this.ordered[state.next++];
+    const added: [string, Found][] = [];
+    for (const entry of of.read(declaration)) {
+      const key = of.key(entry);
+      if (state.found.has(key)) continue;
+      const found = { entry, depth };
+      state.found.set(key, found);
+      added.push([key, found]);
+    }
+    return added;
+  }
+
+  private stateOf(of: List<unknown>): { found: Map<string, Found>; next: number } {
     const state = this.read.get(of) ?? { found: new Map<string, Found>(), next: 0 };
     this.read.set(of, state);
-    const { found } = state;
-    while (state.next < this.ordered.length) {
-      if (key !== undefined && found.has(key)) break;
-      const { declaration, depth } = this.ordered[state.next++];
-      for (const entry of of.read(declaration)) {
-        const k = of.key(entry);
-        if (!found.has(k)) found.set(k, { entry, depth });
-      }
-    }
-    return found;
+    return state;
   }
 }
 
@@ -146,10 +161,10 @@ class Statement {
 export class ReopenedLists {
   private origins = new WeakMap<ListedBlock, Origin>();
   /**
-   * Of the block asked about last, and of the one last compared with it. One for
-   * each merge would hold every list again.
+   * For each block id, of the block asked about last, and of the one last compared
+   * with it. One for each merge would hold every list again.
    */
-  private last: { held?: Statement; brought?: Statement } = {};
+  private last = { held: new Map<string, Statement>(), brought: new Map<string, Statement>() };
 
   /** `depthOf` is the distance from the entry of the file a declaration is in. */
   constructor(private readonly depthOf: (declaration: object) => number) {}
@@ -201,14 +216,15 @@ export class ReopenedLists {
     const held = this.statementOf(target);
     const brought = this.statementOf(source, "brought");
     if ([...brought.declarations].every((d) => held.declarations.has(d))) return true;
-    return ALL_LISTS.every((of) =>
-      [...brought.entries(of)].every(([key, { entry, depth }]) => {
+    for (const of of ALL_LISTS) {
+      for (const [key, { entry, depth }] of brought.entries(of)) {
         const known = held.find(of, key);
         if (!known) return false;
-        if (of !== LISTS.annotationParams || depth >= known.depth) return true;
-        return JSON.stringify(known.entry) === JSON.stringify(entry);
-      }),
-    );
+        if (of !== LISTS.annotationParams || depth >= known.depth) continue;
+        if (JSON.stringify(known.entry) !== JSON.stringify(entry)) return false;
+      }
+    }
+    return true;
   }
 
   private originOf(block: ListedBlock): Origin {
@@ -221,9 +237,11 @@ export class ReopenedLists {
 
   private statementOf(block: ListedBlock, side: "held" | "brought" = "held"): Statement {
     const origin = this.originOf(block);
-    const last = this.last[side];
+    const last = this.last[side].get(block.id);
     if (last?.origin === origin) return last;
-    return (this.last[side] = new Statement(origin, this.depthOf));
+    const statement = new Statement(origin, this.depthOf);
+    this.last[side].set(block.id, statement);
+    return statement;
   }
 }
 
