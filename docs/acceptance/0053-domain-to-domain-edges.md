@@ -142,7 +142,7 @@ system DriftSample {
 
 - [ ] **No error** diagnostic is shown (per ADR-1386 — a dispersed domain is representable)
 - [ ] The system diagram **is** rendered
-- [ ] An **info** note appears in the diagnostics panel (ℹ icon): `Domain "SharedDomain" appears under multiple services`
+- [ ] An **info** note appears in the diagnostics panel, opened from its header (ℹ icon): `Domain "SharedDomain" appears under multiple services`
 
 ---
 

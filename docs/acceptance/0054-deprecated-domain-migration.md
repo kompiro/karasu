@@ -99,7 +99,7 @@ system OrderSystem {
 **Expected:**
 - No error diagnostic appears (per ADR-1386 — a dispersed domain is representable, with or without migration annotations).
 - The system diagram renders.
-- An info note appears in the diagnostics panel (ℹ icon): `Domain "Contract" appears under multiple services`.
+- An info note appears in the diagnostics panel, opened from its header (ℹ icon): `Domain "Contract" appears under multiple services`.
 
 ---
 

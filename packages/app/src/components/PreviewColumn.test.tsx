@@ -488,11 +488,17 @@ describe("PreviewColumn", () => {
       params: { filePath: "./missing.krs" },
     };
     const base = makeProps();
-    const props = (activeView: PreviewContextValue["activeView"]) =>
-      makeProps({ activeView, systemView: { ...base.systemView, diagnostics: [error] } });
-    const tree = (activeView: PreviewContextValue["activeView"]) => (
+    const tree = (
+      activeView: PreviewContextValue["activeView"],
+      settledEntryPath: string | null = "/index.krs",
+    ) => (
       <LocaleProvider initialLocale="en">
-        <PreviewProvider value={props(activeView)}>
+        <PreviewProvider
+          value={makeProps({
+            activeView,
+            systemView: { ...base.systemView, diagnostics: [error], settledEntryPath },
+          })}
+        >
           <PreviewColumn />
         </PreviewProvider>
       </LocaleProvider>
@@ -500,6 +506,11 @@ describe("PreviewColumn", () => {
     const { container, rerender } = rtlRender(tree("system"));
     const header = () => container.querySelector(".diagnostics-panel__header");
     expect(header()?.getAttribute("aria-expanded")).toBe("true");
+
+    // A pending compile keeps the very list, and with it its height and scroll.
+    const list = container.querySelector(".diagnostics-panel__list");
+    rerender(tree("system", null));
+    expect(container.querySelector(".diagnostics-panel__list")).toBe(list);
     await userEvent.setup().click(header()!);
 
     rerender(tree("matrix"));

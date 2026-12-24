@@ -219,6 +219,20 @@ describe("useOrgView entry tracking (#3598)", () => {
     await waitFor(() => expect(result.current.settledEntryPath).toBe(OTHER), { timeout: 1000 });
     expect(result.current.compiledEntryPath).toBe(ENTRY_PATH);
   });
+
+  it("does not list the previous entry's warnings for an entry with errors", async () => {
+    const fs = await makeFs("service Standalone {}\n");
+    await fs.writeFile(OTHER, TEAM_ERROR_SOURCE);
+    const { result, rerender } = renderHook(({ entry }) => useOrgView(entry, fs, []), {
+      initialProps: { entry: ENTRY_PATH },
+    });
+    const kinds = () => result.current.orgWarnings.map((w) => w.kind);
+    await waitFor(() => expect(kinds()).toContain("unassigned-service"), { timeout: 1000 });
+
+    rerender({ entry: OTHER });
+    await waitFor(() => expect(result.current.settledEntryPath).toBe(OTHER), { timeout: 1000 });
+    expect(kinds()).not.toContain("unassigned-service");
+  });
 });
 
 describe("useOrgView team dependencies stay lazy", () => {
