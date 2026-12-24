@@ -42,8 +42,13 @@ function orgSvg(styleSource?: string): string {
   return result.svg;
 }
 
-/** The `<g data-container-id="__group_<id>__">` element, up to its closing tag. */
-function frameOf(svg: string, groupId: string): string {
+/** The frame of `team` of organization `Org`, up to its closing tag. */
+function frameOf(svg: string, team: string): string {
+  return groupOf(svg, `[&quot;Org&quot;,&quot;${team}&quot;]`);
+}
+
+/** The `<g data-container-id="__group_<group id>__">` element, up to its closing tag. */
+function groupOf(svg: string, groupId: string): string {
   const marker = `data-container-id="__group_${groupId}__"`;
   // Assert on the marker rather than its index, so a failure prints what was missing.
   expect(svg).toContain(marker);
@@ -269,7 +274,7 @@ organization Org {
   it("leaves a boundary frame alone when only `team` rules are present", () => {
     // Both are called `payments` here, which is exactly the collision the axis
     // discriminator exists for.
-    const frame = frameOf(
+    const frame = groupOf(
       svgOf("boundary", "team#payments { border-color: #C0392B; }"),
       "payments",
     );

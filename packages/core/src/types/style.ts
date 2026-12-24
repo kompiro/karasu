@@ -388,6 +388,15 @@ export interface ResolvedStyles {
    */
   layoutHintsByPath: Map<string, ResolvedLayoutHints>;
   /**
+   * Team and member styles by full path, organization first (`nodePathRefId`).
+   * Two organizations can each have a team of one id, and {@link nodes} holds
+   * one of them (#4237). Not part of {@link nodesByPath}: the org path `Shop.Api`
+   * and the logical path `Shop.Api` spell the same text.
+   */
+  orgNodesByPath: Map<string, ResolvedNodeStyle>;
+  /** {@link layoutHints} for teams, keyed like {@link orgNodesByPath}; `{}` when none resolved. */
+  orgLayoutHintsByPath: Map<string, ResolvedLayoutHints>;
+  /**
    * Warnings produced during style resolution itself — e.g. an invalid
    * `column` value. These are surfaced separately from the schema-level
    * warnings produced by `analyze()` so the compile pipeline can merge

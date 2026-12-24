@@ -28,7 +28,8 @@
 // the same "observe, do not decide" position `docs/concepts.md` takes on cycles.
 // ---------------------------------------------------------------------------
 
-import type { EdgeKind, KrsEdge, KrsFile, KrsNode, NodeIdPath, TeamNode } from "../types/ast.js";
+import type { EdgeKind, KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
+import { displayGroupId, forEachTeam, teamPathOf } from "../types/group-key.js";
 import { buildTeamOwnership, type DeclaredNodePath } from "../parser/reference-validation.js";
 import { nodePathRefId } from "../parser/node-path.js";
 import { OWNS_TARGET_KIND_SET } from "../types/ast.js";
@@ -71,6 +72,12 @@ export interface TeamDependency {
   fromTeam: string;
   toTeam: string;
   /**
+   * Each team's full path (`nodePathRefId`), organization first. The ids alone do
+   * not tell two teams apart: two organizations can each have a team `T` (#4250).
+   */
+  fromTeamPath: string;
+  toTeamPath: string;
+  /**
    * `sync` and `async` are never folded together: an async edge is deliberate
    * loose coupling and therefore a weaker coordination requirement, the same
    * reason cycle detection excludes it (`docs/concepts.md`). One team pair
@@ -107,11 +114,15 @@ export interface StructuralOverlap {
    * as part of a breach it is not part of.
    */
   teams: string[];
+  /** The full path of each of `teams`, in the same order. */
+  teamPaths: string[];
   /** Full path of the nearest ancestor that is itself declared-owned. */
   insidePath: string;
   insideKind: string;
   /** Teams that declared `owns` on that ancestor. */
   insideTeams: string[];
+  /** The full path of each of `insideTeams`, in the same order. */
+  insideTeamPaths: string[];
   /**
    * Whether the two sides sit in one team's subtree in the org tree, exactly as
    * on {@link TeamDependency}.
@@ -136,9 +147,16 @@ export interface UnownedEndpoint {
   via: { from: string; to: string; kind: EdgeKind }[];
 }
 
+/** A declared team. `path` is its full path (`nodePathRefId`), and what identifies it. */
+export interface TeamDependencyTeam {
+  id: string;
+  label?: string;
+  path: string;
+}
+
 export interface TeamDependencyReport {
   /** Every declared team, in declaration order — the axis order of any projection. */
-  teams: { id: string; label?: string }[];
+  teams: TeamDependencyTeam[];
   dependencies: TeamDependency[];
   /**
    * Endpoints that resolved to a node with no owning team.
@@ -189,39 +207,35 @@ function couldBeOwned(path: NodeIdPath, index: EdgeEndpointIndex): boolean {
   return false;
 }
 
-interface TeamTree {
-  order: { id: string; label?: string }[];
-  rank: Map<string, number>;
-  /** Ancestor team ids of each team, nearest first. */
-  ancestors: Map<string, string[]>;
+/**
+ * Every declared team, in declaration order. A team declared twice at one path is
+ * one team, so the first declaration fixes its place.
+ */
+function listTeams(file: KrsFile): TeamDependencyTeam[] {
+  const teams = new Map<string, TeamDependencyTeam>();
+  forEachTeam(file.organizations, ({ id, label }, fullPath) => {
+    const path = nodePathRefId(fullPath);
+    if (!teams.has(path)) teams.set(path, { id, ...(label === undefined ? {} : { label }), path });
+  });
+  return [...teams.values()];
 }
 
-function buildTeamTree(file: KrsFile): TeamTree {
-  const order: { id: string; label?: string }[] = [];
-  const rank = new Map<string, number>();
-  const ancestors = new Map<string, string[]>();
+/** The path of a `teamKey`, in the form the report gives it. */
+function teamRef(key: string): string {
+  return nodePathRefId(teamPathOf(key) ?? [key]);
+}
 
-  const walk = (teams: readonly TeamNode[], chain: string[]): void => {
-    for (const team of teams) {
-      // A team id declared in two files is one team after the S4 union, so the
-      // first declaration fixes its rank and the later one must not re-add it.
-      if (!rank.has(team.id)) {
-        rank.set(team.id, order.length);
-        order.push(team.label === undefined ? { id: team.id } : { id: team.id, label: team.label });
-        ancestors.set(team.id, chain);
-      }
-      walk(
-        team.children.filter((c): c is TeamNode => c.kind === "team"),
-        [team.id, ...chain],
-      );
-    }
-  };
-  for (const org of file.organizations) walk(org.teams, []);
-  return { order, rank, ancestors };
+/** Whether one of two teams (`teamKey`) contains the other. */
+function isAncestorPair(a: string, b: string): boolean {
+  const [outer, inner] = [teamPathOf(a) ?? [a], teamPathOf(b) ?? [b]].sort(
+    (x, y) => x.length - y.length,
+  );
+  return outer.length < inner.length && outer.every((id, i) => id === inner[i]);
 }
 
 /** What a node's path resolved to on the ownership relation. */
 interface OwnerResolution {
+  /** Each as its `teamKey`. */
   teams: string[];
   /** True when the owners came from an ancestor's `owns`, not the node's own. */
   inherited: boolean;
@@ -349,14 +363,11 @@ function dependencyKey(fromTeam: string, toTeam: string, kind: EdgeKind): string
  */
 export function extractTeamDependencies(file: KrsFile): TeamDependencyReport {
   const ownership = buildTeamOwnership(file);
-  const tree = buildTeamTree(file);
+  const teams = listTeams(file);
   const endpointIndex = buildEdgeEndpointIndex(file);
 
   const dependencies = new Map<string, TeamDependency>();
   const unowned = new Map<string, UnownedEndpoint>();
-
-  const isAncestorPair = (a: string, b: string): boolean =>
-    (tree.ancestors.get(a)?.includes(b) ?? false) || (tree.ancestors.get(b)?.includes(a) ?? false);
 
   const noteUnowned = (match: DeclaredNodePath, edge: KrsEdge): void => {
     if (!couldBeOwned(match.path, endpointIndex)) return;
@@ -440,8 +451,10 @@ export function extractTeamDependencies(file: KrsFile): TeamDependencyReport {
               const existing = dependencies.get(key);
               if (existing === undefined) {
                 dependencies.set(key, {
-                  fromTeam,
-                  toTeam,
+                  fromTeam: displayGroupId(fromTeam),
+                  toTeam: displayGroupId(toTeam),
+                  fromTeamPath: teamRef(fromTeam),
+                  toTeamPath: teamRef(toTeam),
                   kind: edge.kind,
                   relation: isAncestorPair(fromTeam, toTeam) ? "nested" : "cross-team",
                   via: [via],
@@ -456,19 +469,20 @@ export function extractTeamDependencies(file: KrsFile): TeamDependencyReport {
     }
   }
 
-  const rankOf = (id: string): number => tree.rank.get(id) ?? tree.order.length;
+  const rankByPath = new Map(teams.map((team, i) => [team.path, i]));
+  const rankOf = (path: string): number => rankByPath.get(path) ?? teams.length;
   const ordered = [...dependencies.values()].sort(
     (a, b) =>
-      rankOf(a.fromTeam) - rankOf(b.fromTeam) ||
-      rankOf(a.toTeam) - rankOf(b.toTeam) ||
+      rankOf(a.fromTeamPath) - rankOf(b.fromTeamPath) ||
+      rankOf(a.toTeamPath) - rankOf(b.toTeamPath) ||
       a.kind.localeCompare(b.kind),
   );
 
   return {
-    teams: tree.order,
+    teams,
     dependencies: ordered,
     unowned: [...unowned.values()].sort((a, b) => a.path.localeCompare(b.path)),
-    overlaps: findStructuralOverlaps(file, ownership, isAncestorPair),
+    overlaps: findStructuralOverlaps(file, ownership),
   };
 }
 
@@ -497,7 +511,6 @@ export function extractTeamDependencies(file: KrsFile): TeamDependencyReport {
 function findStructuralOverlaps(
   file: KrsFile,
   ownership: ReadonlyMap<string, string[]>,
-  isAncestorPair: (a: string, b: string) => boolean,
 ): StructuralOverlap[] {
   const overlaps: StructuralOverlap[] = [];
 
@@ -512,10 +525,12 @@ function findStructuralOverlaps(
         overlaps.push({
           path: nodePathRefId(path),
           kind: node.kind,
-          teams: crossing,
+          teams: crossing.map(displayGroupId),
+          teamPaths: crossing.map(teamRef),
           insidePath: nodePathRefId(enclosing!.path),
           insideKind: enclosing!.kind,
-          insideTeams: [...outer],
+          insideTeams: outer.map(displayGroupId),
+          insideTeamPaths: outer.map(teamRef),
           // `nested` when every crossing/enclosing pairing sits in one team's
           // subtree. Filtering above is what makes this read cleanly: a team
           // owning on both sides is gone by now, so the only question left is

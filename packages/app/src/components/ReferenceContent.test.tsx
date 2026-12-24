@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render as rtlRender, screen, cleanup, act, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
-import { getBuiltinStyleSheet, getReference } from "@karasu-tools/core";
+import { getBuiltinStyleSheet, getReference, renderPictogram } from "@karasu-tools/core";
 import { ReferenceContent } from "./ReferenceContent.js";
 import { ReferenceWindow } from "./ReferenceWindow.js";
 import { LocaleProvider } from "../i18n/index.js";
@@ -163,6 +163,40 @@ describe("ReferenceContent", () => {
     render(<ReferenceContent activeView="deploy" />);
     await clickTab("Tags & Annotations");
     expect(document.querySelector(".reference-unsupported")).toBeTruthy();
+  });
+
+  it.each([
+    ["en", "Built-in icons"],
+    ["ja", "組み込みアイコン"],
+  ] as const)("Styles tab lists every built-in icon name (%s, #2858)", async (locale, heading) => {
+    render(<ReferenceContent />, locale);
+    await clickTab("Styles");
+    const table = screen.getByRole("heading", { name: heading }).nextElementSibling!;
+    const rows = [...table.querySelectorAll("tbody tr")].map((tr) =>
+      [...tr.querySelectorAll("td code")].map((code) => code.textContent),
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows).toEqual(getReference(locale).builtinIcons.map((i) => [i.name, i.example]));
+  });
+
+  it("Styles tab draws each built-in icon beside its name, with every placeholder filled", async () => {
+    render(<ReferenceContent />);
+    await clickTab("Styles");
+    const table = screen.getByRole("heading", { name: "Built-in icons" }).nextElementSibling!;
+    const drawings = [...table.querySelectorAll("tbody tr")].map((tr) => ({
+      name: tr.querySelector("code")!.textContent!,
+      svg: tr.querySelector("td:first-child svg")?.outerHTML ?? "",
+    }));
+    expect(drawings.length).toBeGreaterThan(0);
+    expect(drawings.filter((d) => !d.svg.includes("currentColor") || d.svg.includes("{{"))).toEqual(
+      [],
+    );
+    // The drawing is the one core has under the row's own name.
+    const parsed = (html: string) =>
+      new DOMParser().parseFromString(html, "text/html").body.innerHTML.trim();
+    expect(drawings.map((d) => d.svg)).toEqual(
+      drawings.map((d) => parsed(renderPictogram(d.name, "currentColor", 20, "var(--bg-raised)")!)),
+    );
   });
 
   it("Styles tab lists the edge / layout style properties from the spec", async () => {

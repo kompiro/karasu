@@ -5,7 +5,8 @@ import type { AppAction } from "../state/app-reducer.js";
 import { findNodeLine } from "../utils/find-node-line.js";
 
 interface UseJumpToEditorArgs {
-  nodeFileIndex: Map<string, string>;
+  /** The file that defines the node; `undefined` falls back to the open file. */
+  fileOfNode: (nodeId: string, orgPath?: readonly string[]) => string | undefined;
   currentFilePath: string | null;
   fileContent: string;
   fs: FileSystemProvider;
@@ -14,7 +15,8 @@ interface UseJumpToEditorArgs {
 
 interface UseJumpToEditorResult {
   handleEditorReady: (instance: editor.IStandaloneCodeEditor) => void;
-  handleJumpToEditor: (nodeId: string) => Promise<void>;
+  /** `orgPath`: a team's or member's full path, organization first (#4237). */
+  handleJumpToEditor: (nodeId: string, orgPath?: readonly string[]) => Promise<void>;
 }
 
 /**
@@ -28,7 +30,7 @@ interface UseJumpToEditorResult {
  * propagated `fileContent` through context.
  */
 export function useJumpToEditor({
-  nodeFileIndex,
+  fileOfNode,
   currentFilePath,
   fileContent,
   fs,
@@ -36,6 +38,8 @@ export function useJumpToEditor({
 }: UseJumpToEditorArgs): UseJumpToEditorResult {
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const pendingJumpLineRef = useRef<number | null>(null);
+  // Counts jumps, so a slow file read does not replace a jump made after it.
+  const latestJumpRef = useRef(0);
 
   const handleEditorReady = useCallback((instance: editor.IStandaloneCodeEditor) => {
     editorRef.current = instance;
@@ -58,11 +62,12 @@ export function useJumpToEditor({
   }, [fileContent]);
 
   const handleJumpToEditor = useCallback(
-    async (nodeId: string) => {
+    async (nodeId: string, orgPath?: readonly string[]) => {
       const ed = editorRef.current;
       if (!ed) return;
+      const jump = ++latestJumpRef.current;
 
-      const definitionFilePath = nodeFileIndex.get(nodeId);
+      const definitionFilePath = fileOfNode(nodeId, orgPath);
       const targetFilePath = definitionFilePath ?? currentFilePath;
       if (!targetFilePath) return;
 
@@ -74,13 +79,14 @@ export function useJumpToEditor({
         } catch {
           return;
         }
+        if (jump !== latestJumpRef.current) return;
         let parseResult;
         try {
           parseResult = Parser.parse(definitionContent);
         } catch {
           return;
         }
-        const line = findNodeLine(parseResult.value, nodeId);
+        const line = findNodeLine(parseResult.value, nodeId, orgPath);
         if (line === null) return;
         const monacoLine = line + 1;
         pendingJumpLineRef.current = monacoLine;
@@ -97,14 +103,14 @@ export function useJumpToEditor({
       } catch {
         return;
       }
-      const line = findNodeLine(parseResult.value, nodeId);
+      const line = findNodeLine(parseResult.value, nodeId, orgPath);
       if (line === null) return;
       const monacoLine = line + 1;
       ed.setPosition({ lineNumber: monacoLine, column: 1 });
       ed.revealLineInCenter(monacoLine);
       ed.focus();
     },
-    [nodeFileIndex, currentFilePath, fileContent, fs, dispatch],
+    [fileOfNode, currentFilePath, fileContent, fs, dispatch],
   );
 
   return { handleEditorReady, handleJumpToEditor };

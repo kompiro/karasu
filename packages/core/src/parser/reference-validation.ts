@@ -38,6 +38,7 @@ import {
   parseNodePathRefId,
   resolveNodePathBySuffix,
 } from "./node-path.js";
+import { forEachTeam, teamKey } from "../types/group-key.js";
 
 export { validatePhysicalRefs } from "./physical-ref-validation.js";
 
@@ -46,10 +47,9 @@ export { validatePhysicalRefs } from "./physical-ref-validation.js";
 // handoff. The destination (@migration_target) wins, the source (@deprecated)
 // loses, and an unmarked entry sits in between. Shared by buildNodePathIndex
 // (any indexed candidate → nodePathIndex, since #2550) and buildOwnerIndex
-// (team → ownerIndex) so both 1:1 indices resolve duplicates the same way;
-// module-local since #2596 brought the last of those callers into this file.
-// Ties keep the first occurrence.
-function migrationPriority(annotations: readonly string[]): number {
+// (team → ownerIndex, in owner-index.ts) so both 1:1 indices resolve duplicates
+// the same way. Ties keep the first occurrence.
+export function migrationPriority(annotations: readonly string[]): number {
   return annotations.includes("migration_target") ? 2 : annotations.includes("deprecated") ? 0 : 1;
 }
 
@@ -492,7 +492,7 @@ export function buildFacetIndexByPath(roots: readonly KrsNode[]): Map<string, Se
 // ---------------------------------------------------------------------------
 
 /** A membership index plus the diagnostics building it produced. */
-interface MembershipResult<T> {
+export interface MembershipResult<T> {
   membership: T;
   diagnostics: Diagnostic[];
 }
@@ -696,88 +696,9 @@ export function buildNodePathIndex(
 }
 
 /**
- * Build the 1:1 ownerIndex, keyed by each owned node's **full path**
- * (`nodePathRefId`) since #2548 — a path-accepting reference needs a
- * path-keyed index (TPL-1352). The encoding must be injective too (#2819): a
- * dotted join gave `Shop.Api` (a service in `Shop`) and `"Shop.Api"` (a
- * top-level service) one key, so one team's claim overwrote the other's and
- * `duplicate-owner-assignment` reported a co-ownership nobody declared.
- *
- * Every `owns` ref is expanded through the suffix rule at build time: a bare
- * id claims every node with that id
- * (broadcast, structurally identical to the old bare-id keying), a longer
- * path narrows to exactly the nodes it suffixes. Refs that resolve to
- * nothing add no entry — `owns-target-not-found` is the surface for those.
- *
- * Co-ownership is a structural fact, not an integrity error: an
- * inverse-Conway handoff legitimately has two teams own a node
- * mid-migration. Surface it in the fact-vs-style register (info), like
- * domain-dispersal (ADR-1566). ownerIndex is 1:1, so a single primary owner
- * must be chosen per node: the @migration_target team wins, mirroring
- * buildNodePathIndex's candidate rule; ties keep the first declaration
- * (#1583). The info fires once per conflicting *ref* (not per expanded
- * node) and names the resolved primary after any swap; a team re-claiming a
- * node it already owns (bare + qualified forms of the same node) is
- * idempotent and silent.
- */
-export function buildOwnerIndex(file: KrsFile): MembershipResult<Map<string, string>> {
-  const diagnostics: Diagnostic[] = [];
-  const index = new Map<string, string>();
-  // Priority of the team currently stored as the primary owner of each node,
-  // so a later @migration_target team can take over the 1:1 ownerIndex slot.
-  const priority = new Map<string, number>();
-  const declared = collectDeclaredNodePaths(file);
-
-  const indexTeams = (teams: TeamNode[]): void => {
-    for (const team of teams) {
-      const teamPriority = migrationPriority(team.annotations);
-      for (const ref of team.properties.owns) {
-        const matches = resolveDeclaredRef(declared, ref);
-        // An unresolved ref still records its claim, keyed by the ref as
-        // written: an org-only file (or a pre-merge parse) has no tree to
-        // resolve against, and a declared fact must not vanish from the
-        // derived index (TPL-2161) — co-ownership and migration-priority
-        // resolution stay observable there. `owns-target-not-found` is the
-        // surface that reports it in files that can decide existence.
-        const keys =
-          matches.length > 0 ? matches.map((m) => nodePathRefId(m.path)) : [nodePathRefId(ref)];
-        let existingTeam: string | undefined;
-        for (const key of keys) {
-          const current = index.get(key);
-          if (current === undefined) {
-            index.set(key, team.id);
-            priority.set(key, teamPriority);
-            continue;
-          }
-          if (current === team.id) continue;
-          if (teamPriority > priority.get(key)!) {
-            index.set(key, team.id);
-            priority.set(key, teamPriority);
-          }
-          existingTeam ??= index.get(key)!;
-        }
-        if (existingTeam !== undefined) {
-          diagnostics.push({
-            severity: "info",
-            code: "duplicate-owner-assignment",
-            params: { nodeId: nodePathKey(ref), existingTeam },
-            loc: team.loc,
-          });
-        }
-      }
-      indexTeams(team.children.filter((c): c is TeamNode => c.kind === "team"));
-    }
-  };
-  for (const org of file.organizations) {
-    indexTeams(org.teams);
-  }
-  return { membership: index, diagnostics };
-}
-
-/**
- * Build the **1:N** ownership relation — every team that declared `owns` over
- * a node, keyed by the node's full path (`nodePathRefId`) exactly like
- * {@link buildOwnerIndex}.
+ * Build the **1:N** ownership relation — every team (its `teamKey`, #4250) that
+ * declared `owns` over a node, keyed by the node's full path (`nodePathRefId`) exactly like
+ * `buildOwnerIndex`.
  *
  * Deliberately a second index rather than a widening of `ownerIndex`, because
  * the two answer different questions. `ownerIndex` answers "whose badge does
@@ -794,55 +715,52 @@ export function buildOwnerIndex(file: KrsFile): MembershipResult<Map<string, str
  * same idempotence {@link buildBoundaryMembership} has.
  *
  * No diagnostics: `duplicate-owner-assignment` is already emitted once per
- * conflicting ref by {@link buildOwnerIndex}, which runs on the same file.
+ * conflicting ref by `buildOwnerIndex`, which runs on the same file.
  * A second emission here would double-report one fact.
  */
 export function buildTeamOwnership(file: KrsFile): Map<string, string[]> {
   const ownership = new Map<string, string[]>();
   const declared = collectDeclaredNodePaths(file);
 
-  const indexTeams = (teams: readonly TeamNode[]): void => {
-    for (const team of teams) {
-      for (const ref of team.properties.owns) {
-        // Ownership units only. `resolveDeclaredRef` keeps systems in the pool
-        // so `owns <systemId>` can be reported as the kind refusal it is
-        // (ADR-2442 / `invalid-owns`), and the same refusal covers infra leaves
-        // and `capability`. A refused claim must not become an entry here: this
-        // relation is walked upward by consumers, so one stray key at a system
-        // path would hand that team every node in the system.
-        const matches = resolveDeclaredRef(declared, ref).filter((m) =>
-          OWNS_TARGET_KIND_SET.has(m.kind),
-        );
-        // An unresolved ref keeps its claim under the ref as written, for the
-        // reason buildOwnerIndex spells out: an org-only file has no tree to
-        // resolve against, and a declared fact must survive until the merged
-        // rebuild can decide (TPL-2161). A ref that resolved only to
-        // non-ownable nodes is a different case — it was decided, and refused.
-        const keys =
-          matches.length > 0
-            ? matches.map((m) => nodePathRefId(m.path))
-            : resolveDeclaredRef(declared, ref).length === 0
-              ? [nodePathRefId(ref)]
-              : [];
-        for (const key of keys) {
-          const owners = ownership.get(key);
-          if (owners === undefined) {
-            ownership.set(key, [team.id]);
-          } else if (!owners.includes(team.id)) {
-            owners.push(team.id);
-          }
+  forEachTeam(file.organizations, (team, path) => {
+    const owner = teamKey(path);
+    for (const ref of team.properties.owns) {
+      // Ownership units only. `resolveDeclaredRef` keeps systems in the pool
+      // so `owns <systemId>` can be reported as the kind refusal it is
+      // (ADR-2442 / `invalid-owns`), and the same refusal covers infra leaves
+      // and `capability`. A refused claim must not become an entry here: this
+      // relation is walked upward by consumers, so one stray key at a system
+      // path would hand that team every node in the system.
+      const matches = resolveDeclaredRef(declared, ref).filter((m) =>
+        OWNS_TARGET_KIND_SET.has(m.kind),
+      );
+      // An unresolved ref keeps its claim under the ref as written, for the
+      // reason buildOwnerIndex spells out: an org-only file has no tree to
+      // resolve against, and a declared fact must survive until the merged
+      // rebuild can decide (TPL-2161). A ref that resolved only to
+      // non-ownable nodes is a different case — it was decided, and refused.
+      const keys =
+        matches.length > 0
+          ? matches.map((m) => nodePathRefId(m.path))
+          : resolveDeclaredRef(declared, ref).length === 0
+            ? [nodePathRefId(ref)]
+            : [];
+      for (const key of keys) {
+        const owners = ownership.get(key);
+        if (owners === undefined) {
+          ownership.set(key, [owner]);
+        } else if (!owners.includes(owner)) {
+          owners.push(owner);
         }
       }
-      indexTeams(team.children.filter((c): c is TeamNode => c.kind === "team"));
     }
-  };
-  for (const org of file.organizations) indexTeams(org.teams);
+  });
   return ownership;
 }
 
 // Build the 1:N boundaryMembership — since #2548 keyed by each member
 // node's **full path** (`nodePathRefId`), with every `contains` ref expanded
-// through the suffix rule exactly like buildOwnerIndex above (bare id =
+// through the suffix rule exactly like buildOwnerIndex (bare id =
 // broadcast; unresolved refs add no entry and are `contains-target-not-found`'s
 // surface).
 //
@@ -864,7 +782,7 @@ export function buildBoundaryMembership(file: KrsFile): MembershipResult<Map<str
     for (const ref of boundary.contains) {
       const matches = resolveDeclaredRef(declared, ref, { excludeSystems: true });
       // Unresolved refs keep their claim under the ref as written, exactly
-      // like buildOwnerIndex above (TPL-2161): a member declared in a file
+      // like buildOwnerIndex (TPL-2161): a member declared in a file
       // this one cannot see must survive until the merged rebuild decides.
       const keys =
         matches.length > 0 ? matches.map((m) => nodePathRefId(m.path)) : [nodePathRefId(ref)];

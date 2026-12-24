@@ -46,6 +46,12 @@ export interface AppState {
    * Every producer that omits it gets `data-node-id`.
    */
   highlightAttribute: HighlightAttribute;
+  /**
+   * The highlighted card's `data-node-path`, when the producer knows it. Org
+   * cards can share their id across organizations (#4237), so the pane then
+   * marks only the card at this path. Null: the first card of the id.
+   */
+  highlightedNodePath: string | null;
   // UI
   displayMode: DisplayMode;
   loading: boolean;
@@ -83,6 +89,7 @@ export const initialState: AppState = {
   selectedDeployBlockId: null,
   highlightedNodeId: null,
   highlightAttribute: "data-node-id",
+  highlightedNodePath: null,
   displayMode: "shape",
   loading: true,
   initError: null,
@@ -106,13 +113,19 @@ function isKrsFile(path: string): boolean {
  */
 const VIEW_RESET: Pick<
   AppState,
-  "viewPath" | "activeView" | "selectedDeployBlockId" | "highlightedNodeId" | "highlightAttribute"
+  | "viewPath"
+  | "activeView"
+  | "selectedDeployBlockId"
+  | "highlightedNodeId"
+  | "highlightAttribute"
+  | "highlightedNodePath"
 > = {
   viewPath: [],
   activeView: "system",
   selectedDeployBlockId: null,
   highlightedNodeId: null,
   highlightAttribute: "data-node-id",
+  highlightedNodePath: null,
 };
 
 /**
@@ -141,8 +154,14 @@ export type AppAction =
       activeView: ActiveView;
       highlightNodeId?: string | null;
       highlightAttribute?: HighlightAttribute;
+      highlightNodePath?: string | null;
     }
-  | { type: "SET_HIGHLIGHTED_NODE"; nodeId: string | null; highlightAttribute?: HighlightAttribute }
+  | {
+      type: "SET_HIGHLIGHTED_NODE";
+      nodeId: string | null;
+      highlightAttribute?: HighlightAttribute;
+      nodePath?: string | null;
+    }
   | { type: "SET_LOADING"; loading: boolean }
   | { type: "SET_INIT_ERROR"; error: string | null }
   | { type: "SET_SELECTED_DEPLOY_BLOCK"; id: string | null }
@@ -249,6 +268,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         activeView: action.activeView,
         viewPath: [],
         highlightedNodeId: action.highlightNodeId ?? null,
+        highlightedNodePath: action.highlightNodePath ?? null,
         highlightAttribute: action.highlightAttribute ?? "data-node-id",
       };
 
@@ -256,6 +276,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return {
         ...state,
         highlightedNodeId: action.nodeId,
+        highlightedNodePath: action.nodePath ?? null,
         highlightAttribute: action.highlightAttribute ?? "data-node-id",
       };
 

@@ -15,6 +15,7 @@ interface UsePreviewContextValueArgs {
   highlightedNodeId: string | null;
   /** The attribute `highlightedNodeId` is matched against, set by its producer (#2818). */
   highlightAttribute: HighlightAttribute;
+  highlightedNodePath: string | null;
   nodeMetadata: Map<string, NodeMetadata>;
   /** Metadata keyed by a card's `data-node-path` (#2917); empty on the deploy view. */
   nodeMetadataByPath: Map<string, NodeMetadata>;
@@ -79,7 +80,7 @@ interface UsePreviewContextValueArgs {
   previewFocused: boolean;
   togglePreviewFocus: () => void;
   /** Already gated by the host (undefined in editor-less modes). */
-  onJumpToEditor?: (nodeId: string) => void;
+  onJumpToEditor?: (nodeId: string, nodePath?: string | null) => void;
 
   isOrgTreeViewOpen: boolean;
   toggleOrgTreeView: () => void;
@@ -121,6 +122,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
     selectedDeployBlockId,
     highlightedNodeId,
     highlightAttribute,
+    highlightedNodePath,
     nodeMetadata,
     nodeMetadataByPath,
     system,
@@ -217,6 +219,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
         onBreadcrumbNavigate: navigateViewPath,
         highlightedNodeId,
         highlightAttribute,
+        highlightedNodePath,
         onClearHighlight: nav.clearHighlight,
         onOwnedServiceClick: nav.handleOwnedServiceClick,
       },
@@ -306,6 +309,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       orgBreadcrumbItems,
       highlightedNodeId,
       highlightAttribute,
+      highlightedNodePath,
       nodeMetadata,
       nodeMetadataByPath,
       selectedDeployBlockId,

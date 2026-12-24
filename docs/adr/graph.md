@@ -247,6 +247,7 @@ flowchart TD
     ADR_4129["ADR-4129<br/>Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint ..."]
     ADR_4164["ADR-4164<br/>Dependabot security alert 2026-12-20（semver は @..."]
     ADR_4230["ADR-4230<br/>Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 ..."]
+    ADR_4258["ADR-4258<br/>Dependabot security alert 2026-12-24（domutils の..."]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -494,6 +495,7 @@ flowchart TD
     ADR_3155["ADR-3155<br/>ずらしたエッジラベルは既定位置と同じ側に留め、枠の線に掛けない"]
     ADR_3309["ADR-3309<br/>同じ行の経路が stub の席の取り合いで拒否されたとき、最後の候補で席をカードの幅いっぱいま..."]
     ADR_4135["ADR-4135<br/>ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost..."]
+    ADR_4237["ADR-4237<br/>team は organization から始まるパスで引き、チーム間の依存の表示名だけは重な..."]
     ADR_9005["ADR-9005<br/>SVGアイコンファイルの外部インポート方式"]
     ADR_9007["ADR-9007<br/>インタラクティブ SVG レンダリングと NodeDetailPanel"]
     ADR_9015["ADR-9015<br/>全ビュー統合バンドル SVG（buildAllViewsSvg）"]
@@ -513,9 +515,11 @@ flowchart TD
     ADR_2442["ADR-2442<br/>owns の存在検査は kind を問わない（system は kind 拒否として報告し、i..."]
     ADR_2596["ADR-2596<br/>nodePathIndex はマージ後のモデルで再構築し、多重判定は宣言単位で行う"]
     ADR_2791["ADR-2791<br/>`KrsEdge.cyclic` をモデル構築時に導出し、`analyze()` を読むだけの..."]
+    ADR_3720["ADR-3720<br/>既にあるブロックに届くどの import も S3 で値を決め、中身の無い service の..."]
     ADR_3726["ADR-3726<br/>import 先で解決しうる参照の警告 4 種は import が残る file で判定せず、..."]
     ADR_3809["ADR-3809<br/>再オープンした system のタグ・アノテーション・facets・link は、どれかを選ば..."]
     ADR_3847["ADR-3847<br/>import のマージは自分が作ったブロックにだけ書き込み、ほかのブロックはコピーしてから書き換える"]
+    ADR_4047["ADR-4047<br/>素の id の import は、ファイルのほかの import をすべて merge したあ..."]
     ADR_4048["ADR-4048<br/>import で届いたノードが既にある id と出会ったときの扱いを、import の形によら..."]
     ADR_4234["ADR-4234<br/>再オープンした database / queue / storage の値は、system と..."]
   end
@@ -558,6 +562,7 @@ flowchart TD
     ADR_3429["ADR-3429<br/>合成エッジのスタイル解決テストは、本物の受け渡しと同じ `extraEdges` で渡し、`...."]
     ADR_3486["ADR-3486<br/>PR の変更ファイルから関係する TPL を引き、PR を作った直後に出す"]
     ADR_3706["ADR-3706<br/>変更ファイルから TPL を引く鍵に、ガードの印と後から足した接頭辞を含める"]
+    ADR_3918["ADR-3918<br/>当てるコードが無くなった TPL-2374 と TPL-2379 を deprecated にする"]
     ADR_4160["ADR-4160<br/>TPL のチェックリストのうちレビューでしか判定できない項目を REVIEW.md の規則にし..."]
     ADR_9012["ADR-9012<br/>`packages/app` のテスト戦略 — `@testing-library/react..."]
   end
@@ -741,6 +746,7 @@ flowchart TD
   ADR_4094 --> ADR_3896
   ADR_4160 --> ADR_1192
   ADR_4160 --> ADR_3038
+  ADR_4237 --> ADR_2934
   ADR_9007 --> ADR_9008
   ADR_9007 --> ADR_21
   ADR_9011 --> ADR_9007
@@ -1271,6 +1277,7 @@ flowchart TD
   class ADR_3689 accepted
   class ADR_3702 accepted
   class ADR_3706 accepted
+  class ADR_3720 accepted
   class ADR_3726 accepted
   class ADR_3751 accepted
   class ADR_3752 accepted
@@ -1288,6 +1295,7 @@ flowchart TD
   class ADR_3883 accepted
   class ADR_3896 accepted
   class ADR_3915 accepted
+  class ADR_3918 accepted
   class ADR_3920 superseded
   class ADR_3923 accepted
   class ADR_3944 accepted
@@ -1297,6 +1305,7 @@ flowchart TD
   class ADR_3978 accepted
   class ADR_4005 accepted
   class ADR_4028 accepted
+  class ADR_4047 accepted
   class ADR_4048 accepted
   class ADR_4050 accepted
   class ADR_4060 accepted
@@ -1309,6 +1318,8 @@ flowchart TD
   class ADR_4164 accepted
   class ADR_4230 accepted
   class ADR_4234 accepted
+  class ADR_4237 accepted
+  class ADR_4258 accepted
   class ADR_9001 accepted
   class ADR_9002 accepted
   class ADR_9003 accepted

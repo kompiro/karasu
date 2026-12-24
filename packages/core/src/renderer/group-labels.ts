@@ -1,5 +1,6 @@
-import { boundaryScopeKey, scopedBoundaryGroupId } from "../types/ast.js";
-import type { KrsFile, KrsNode, TeamNode } from "../types/ast.js";
+import { boundaryScopeKey } from "../types/ast.js";
+import type { KrsFile, KrsNode } from "../types/ast.js";
+import { scopedBoundaryGroupId, forEachTeam, teamKey } from "../types/group-key.js";
 
 /**
  * Group id → declared `label` for the active "Group by" axis (#2133).
@@ -8,7 +9,7 @@ import type { KrsFile, KrsNode, TeamNode } from "../types/ast.js";
  * bare group id when no label is given.
  *
  * Shaped like the membership indexes it labels: `model` holds model-wide
- * declarations (teams; top-level boundaries) keyed by bare id, `scoped` holds
+ * declarations (teams by `teamKey`; top-level boundaries by bare id), `scoped` holds
  * per-scope `boundary` blocks keyed by {@link boundaryScopeKey} whose inner
  * maps are keyed by the scope-qualified group id (`scopedBoundaryGroupId`),
  * matching the axis `boundaryAxisFor` builds — the two key spaces are disjoint
@@ -17,7 +18,7 @@ import type { KrsFile, KrsNode, TeamNode } from "../types/ast.js";
  * distinguishing dimension — TPL-1352).
  */
 export interface GroupLabelIndex {
-  /** Model-wide labels: team ids, or top-level boundary ids (bare id keys). */
+  /** Model-wide labels, by `teamKey` or by top-level boundary id. */
   model: Map<string, string>;
   /**
    * Labels from scoped `boundary` blocks, keyed by `boundaryScopeKey`; inner
@@ -56,7 +57,7 @@ export function groupLabelsFor(
 
 /**
  * Every group id the model *declares* on the axis, labelled or not (all team
- * ids; all boundary ids, top-level and scoped), **in declaration order**.
+ * keys; all boundary ids, top-level and scoped), **in declaration order**.
  *
  * Existence of a group is a property of the declaration, not of the membership
  * index: a boundary whose members are all claimed by an earlier one, or one
@@ -74,13 +75,7 @@ export function declaredGroupOrderOf(
     if (!ids.includes(id)) ids.push(id);
   };
   if (groupBy === "team") {
-    const walk = (teams: readonly TeamNode[]): void => {
-      for (const team of teams) {
-        push(team.id);
-        walk(team.children.filter((c): c is TeamNode => c.kind === "team"));
-      }
-    };
-    for (const org of krsFile.organizations) walk(org.teams);
+    forEachTeam(krsFile.organizations, (_team, path) => push(teamKey(path)));
   } else if (groupBy === "boundary") {
     for (const boundary of krsFile.boundaries) push(boundary.id);
     // Scoped declarations register under their scope-qualified group id — the
@@ -96,21 +91,7 @@ export function declaredGroupOrderOf(
 }
 
 /**
- * {@link declaredGroupOrderOf} as a set. Diff mode uses this to keep before-side
- * label backfill to groups the after model no longer declares — a group kept
- * but un-labelled must fall back to its id, not resurrect the before label (the
- * #1886 stale-state guard, applied to the label space). One derivation feeds
- * both so the two answers cannot disagree (TPL-1032).
- */
-export function declaredGroupIds(
-  krsFile: KrsFile,
-  groupBy: "team" | "boundary" | undefined,
-): Set<string> {
-  return new Set(declaredGroupOrderOf(krsFile, groupBy));
-}
-
-/**
- * Team id → declared `label`, for every team in the model. Titles group frames
+ * `teamKey` → declared `label`, for every team in the model. Titles group frames
  * under `Group by: team` (via {@link buildGroupLabelIndex}) and, since #2157,
  * also names the owner on each card's `👥` chip — which is drawn on every axis,
  * hence a builder that does not take a `groupBy`.
@@ -121,13 +102,10 @@ export function buildTeamLabelIndex(krsFile: KrsFile): Map<string, string> {
 
 function buildTeamLabelMap(krsFile: KrsFile): Map<string, string> {
   const labels = new Map<string, string>();
-  const walk = (teams: readonly TeamNode[]): void => {
-    for (const team of teams) {
-      if (team.label !== undefined && !labels.has(team.id)) labels.set(team.id, team.label);
-      walk(team.children.filter((c): c is TeamNode => c.kind === "team"));
-    }
-  };
-  for (const org of krsFile.organizations) walk(org.teams);
+  forEachTeam(krsFile.organizations, (team, path) => {
+    const key = teamKey(path);
+    if (team.label !== undefined && !labels.has(key)) labels.set(key, team.label);
+  });
   return labels;
 }
 

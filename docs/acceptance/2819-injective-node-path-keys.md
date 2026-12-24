@@ -8,7 +8,8 @@ type: product
 - **関連 Issue**: [#2819](https://github.com/kompiro/karasu/issues/2819)
 - **Related TPLs**: [TPL-1352](../test-perspectives/TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md)（キーのエンコードは injective に、キーを分解する読み手はエンコーダの逆関数で）
 - **対象ファイル**:
-  - `packages/core/src/parser/reference-validation.ts`（`buildOwnerIndex` / `buildTeamOwnership` / `buildBoundaryMembership` のキー）
+  - `packages/core/src/parser/owner-index.ts`（`buildOwnerIndex` のキー）
+  - `packages/core/src/parser/reference-validation.ts`（`buildTeamOwnership` / `buildBoundaryMembership` のキー）
   - `packages/core/src/renderer/layout-grouping.ts`（`projectPathIndexOntoCanvas`）
   - `packages/core/src/renderer/org-renderer.ts` / `packages/core/src/renderer/org-tree-renderer.ts`（owns ボタンの属性値と表示）
   - `packages/core/src/diff/org-view-diff.ts`（`ownsEdgeKey`）

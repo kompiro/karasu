@@ -1,8 +1,16 @@
 import { useCallback, useMemo, type Dispatch } from "react";
 import type { DisplayMode } from "@karasu-tools/core";
-import { nodePathMatchesSuffix, parseNodePathRefId } from "@karasu-tools/core";
+import { nodePathMatchesSuffix, nodePathRefId, parseNodePathRefId } from "@karasu-tools/core";
 import type { AppAction } from "../state/app-reducer.js";
 import { endDeepLinkRestore } from "../state/deep-link-restore.js";
+
+/**
+ * The org level that shows the team's card, from the team's full path: its
+ * parent team, or the root for a top-level team, whose parent is its organization.
+ */
+export function teamLevelPath(path: readonly string[]): string[] {
+  return path.length > 2 ? path.slice(0, -1) : [];
+}
 
 interface UseCrossNavigationArgs {
   dispatch: Dispatch<AppAction>;
@@ -20,8 +28,11 @@ export interface UseCrossNavigationResult {
   handleContainerClick: (realizedNodeId: string | null) => void;
   /** Click the deploy-badge button on a service → switch to deploy view with it highlighted. */
   handleDeployButtonClick: (serviceId: string) => void;
-  /** Click the team-badge button on a service → switch to org view, navigate to the parent. */
-  handleTeamButtonClick: (teamId: string) => void;
+  /**
+   * Click the team-badge button on a service → switch to org view, navigate to the parent.
+   * `teamPath` (organization first) names the one team; the id alone is the first of it.
+   */
+  handleTeamButtonClick: (teamId: string, teamPath?: readonly string[]) => void;
   /**
    * Click an "owned by" service in the org view → switch to system view, navigate to it.
    * Takes the button's `nodePathRefId` text, the reference as the author wrote it.
@@ -69,10 +80,15 @@ export function useCrossNavigation({
   );
 
   const handleTeamButtonClick = useCallback(
-    (teamId: string) => {
-      const parentPath = teamPathIndex.get(teamId) ?? [];
+    (teamId: string, teamPath?: readonly string[]) => {
+      const parentPath = teamPath ? teamLevelPath(teamPath) : (teamPathIndex.get(teamId) ?? []);
       endDeepLinkRestore();
-      dispatch({ type: "SET_ACTIVE_VIEW", activeView: "org", highlightNodeId: teamId });
+      dispatch({
+        type: "SET_ACTIVE_VIEW",
+        activeView: "org",
+        highlightNodeId: teamId,
+        highlightNodePath: teamPath ? nodePathRefId(teamPath) : undefined,
+      });
       if (parentPath.length > 0) navigateViewPath(parentPath);
     },
     [dispatch, teamPathIndex, navigateViewPath],

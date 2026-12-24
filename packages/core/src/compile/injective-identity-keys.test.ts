@@ -48,8 +48,8 @@ organization O {
     });
     // Before the fix the canvas projection cut the key `Shop.a.b` at its last
     // dot, read `a.b` as an entry one level down, and dropped team T's frame.
-    expect(result.svg).toContain('data-container-id="__group_T__"');
-    expect(result.svg).toContain('data-container-id="__group_U__"');
+    expect(result.svg).toContain('data-container-id="__group_[&quot;O&quot;,&quot;T&quot;]__"');
+    expect(result.svg).toContain('data-container-id="__group_[&quot;O&quot;,&quot;U&quot;]__"');
   });
 
   it("is framed on the root canvas when it is declared outside any system", async () => {
@@ -65,8 +65,8 @@ organization O {
 `,
     });
     const result = await compileProject("/p/index.krs", fs, { groupBy: "team" });
-    expect(result.svg).toContain('data-container-id="__group_T__"');
-    expect(result.svg).toContain('data-container-id="__group_U__"');
+    expect(result.svg).toContain('data-container-id="__group_[&quot;O&quot;,&quot;T&quot;]__"');
+    expect(result.svg).toContain('data-container-id="__group_[&quot;O&quot;,&quot;U&quot;]__"');
   });
 });
 

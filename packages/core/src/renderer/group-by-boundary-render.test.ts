@@ -70,8 +70,8 @@ organization Org {
     expect(svg).toContain('data-container-id="__group_payments__"');
     expect(svg).toContain('data-container-id="__group_catalog__"');
     // …and the team frames (alpha/beta) are NOT the grouping axis.
-    expect(svg).not.toContain('data-container-id="__group_alpha__"');
-    expect(svg).not.toContain('data-container-id="__group_beta__"');
+    expect(svg).not.toContain('data-container-id="__group_[&quot;Org&quot;,&quot;alpha&quot;]__"');
+    expect(svg).not.toContain('data-container-id="__group_[&quot;Org&quot;,&quot;beta&quot;]__"');
   });
 
   it("team axis still uses ownership even when boundaries are declared", () => {
@@ -81,8 +81,8 @@ organization Org {
   team "beta" { owns Wallet owns Catalog }
 }`;
     const svg = svgOf("team", withOrg);
-    expect(svg).toContain('data-container-id="__group_alpha__"');
-    expect(svg).toContain('data-container-id="__group_beta__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;alpha&quot;]__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;beta&quot;]__"');
     expect(svg).not.toContain('data-container-id="__group_payments__"');
   });
 

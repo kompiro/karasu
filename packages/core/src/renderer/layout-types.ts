@@ -18,12 +18,12 @@ export type { WithheldLabel } from "./withheld-label.js";
 
 export type LayoutNodeProperties = CommonProperties & {
   role?: string;
-  /** Owning team **id** — the identity the `data-team-button` navigates by. */
+  /** Owning team id (the `data-team-button`) and its full path, organization first (#4237). */
   team?: string;
+  teamPath?: readonly string[];
   /**
-   * Owning team's declared `label`, when it has one. The chip renders this and
-   * falls back to {@link team}, so a card and a `Group by: team` frame title
-   * name the same team the same way (Issue #2157).
+   * Owning team's declared `label`; the chip falls back to {@link team}, so a card
+   * and a `Group by: team` frame title name a team the same way (Issue #2157).
    */
   teamLabel?: string;
   /** Client-only: operation-tied storage resources rendered inline on the card. */
@@ -453,6 +453,7 @@ export type DisplayMode = "shape" | "icon";
  * (`collapsedCategories` / `collapsedGroups`) can't be slot-swapped. See #1875.
  */
 export interface LayoutOptions {
+  /** `KrsFile.ownerTeamKeys`; a bare team id as the value is read too. */
   ownerIndex?: Map<string, string>;
   /**
    * Resolved shape name for a node (from the style cascade). measureNode
@@ -499,7 +500,7 @@ export interface LayoutOptions {
    */
   canvasLabelBoxes?: (result: LayoutResult) => readonly Rect[];
   /**
-   * Team id → declared `label`, from `buildTeamLabelIndex`. Supplies the chip's
+   * `teamKey` → declared `label`, from `buildTeamLabelIndex`. Supplies the chip's
    * display string on every axis (the group-frame titles get theirs from
    * `groupLabels`, which only exists when grouping by team). Omitted → the chip
    * falls back to the team id (Issue #2157).

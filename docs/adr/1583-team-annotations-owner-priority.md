@@ -9,12 +9,13 @@ depends_on:
 related_to:
   - ADR-477
   - ADR-1568
+  - ADR-4237
 scope:
   packages: [core]
 assumptions:
   - "symbol: packages/core/src/parser/reference-validation.ts :: migrationPriority"
   - "grep: packages/core/src/types/ast.ts :: annotations: string\\[\\]"
-  - "grep: packages/core/src/resolver/style-resolver.ts :: sel.annotations.every"
+  - "grep: packages/core/src/resolver/org-nodes.ts :: sel.annotations.every"
   - "file: docs/test-perspectives/TPL-1583-migration-priority-index-winner.md"
 ---
 

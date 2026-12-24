@@ -135,8 +135,10 @@ organization Org {
     // Root band: payments + catalog. Billing's drill band: a second payments
     // frame around the owned BillingDomain — the per-level behavior #1983
     // ships, proven here through the real toggle + selector + download.
-    expect(content.match(/data-container-id="__group_payments__"/g)?.length).toBe(2);
-    expect(content).toContain('data-container-id="__group_catalog__"');
+    expect(
+      content.match(/data-container-id="__group_\[[^"]*&quot;payments&quot;\]__"/g)?.length,
+    ).toBe(2);
+    expect(content).toMatch(/data-container-id="__group_\[[^"]*&quot;catalog&quot;\]__"/);
     expect(content).toContain('data-node-id="BillingDomain"');
   });
 });

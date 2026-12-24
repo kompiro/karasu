@@ -4,8 +4,9 @@
  * axis / group index derivation, and the shared collapse + banded-layer
  * machinery both pipelines call (TPL-219).
  */
+import { scopedBoundaryGroupId } from "../types/group-key.js";
 import type { KrsNode, KrsEdge } from "../types/ast.js";
-import { boundaryScopeKey, scopedBoundaryGroupId } from "../types/ast.js";
+import { boundaryScopeKey } from "../types/ast.js";
 import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
 import { collapseGroups } from "./group-collapse.js";
 import {

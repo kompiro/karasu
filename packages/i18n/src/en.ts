@@ -179,6 +179,10 @@ export const en: Translations = {
   "referencePanel.grouping.description": "Description",
   "referencePanel.grouping.membership": "Membership",
   "referencePanel.grouping.properties": "Properties",
+  "referencePanel.icons.heading": "Built-in icons",
+  "referencePanel.icons.drawing": "Icon",
+  "referencePanel.icons.name": "Icon name",
+  "referencePanel.icons.example": "Written as",
   "referencePanel.signpost.description":
     "These tables say what you can write. The guides say when to reach for each form, and the gallery shows how it renders.",
   "referencePanel.signpost.guide.label": "Guides ↗",

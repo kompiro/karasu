@@ -1,7 +1,7 @@
 ---
 id: TPL-2379
 title: "再現に実費がかかる処理の失敗記録は、再実行なしで原因が分かるだけの情報を持つ"
-status: active
+status: deprecated
 date: 2026-08-06
 applicable_to:
   - "1 回の実行に分単位の時間か実費（推論・外部 API 従量課金・重いビルド）がかかる処理"
@@ -68,3 +68,10 @@ scope:
   <!-- absent-path-next-line: the Chat panel was removed in #3978, named as history -->
   当時の失敗経路は `packages/app/src/hooks/useChatSession/errors.ts`。実費のかかる外部呼び出しを新しく足すときに、
   この観点を使う。
+
+## deprecated にした理由
+
+2026-11 の定期見直し（[#3918](https://github.com/kompiro/karasu/issues/3918)）で deprecated にした。
+app の Chat パネルを撤去した [#3978](https://github.com/kompiro/karasu/issues/3978) 以降、この観点を当てるコードが
+repo に無い。失敗そのものが起こらなくなったわけではなく、再現に実費がかかる処理を足せば、
+同じ失敗が起こりうる。そのときは `active` に戻す（[ADR-3918](../adr/3918-deprecate-tpl-without-consumer.md)）。

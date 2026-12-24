@@ -33,7 +33,7 @@ export interface PreviewPanelHost {
   /** Where the preview bundle is (TPL-1024). */
   assets: ExtensionAssets;
   /** Jump the editor to `nodeId`, defined in `filePath` (already checked to be readable). */
-  onRevealNode(nodeId: string, filePath: string): void;
+  onRevealNode(nodeId: string, filePath: string, orgPath?: readonly string[]): void;
   onDispose(): void;
 }
 
@@ -209,7 +209,8 @@ export class PreviewPanel {
         break;
       case "revealNode":
         void this.readableSourcePath(message.filePath).then((path) => {
-          if (path && !this._disposed) this._host.onRevealNode(message.nodeId, path);
+          if (path && !this._disposed)
+            this._host.onRevealNode(message.nodeId, path, message.orgPath);
         });
         break;
       case "openExternal":

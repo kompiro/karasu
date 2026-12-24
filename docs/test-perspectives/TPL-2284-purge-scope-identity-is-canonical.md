@@ -8,7 +8,7 @@ applicable_to:
   - "「この主体のデータを全部消す」を約束する経路（アンインストール・退会・purge API・GDPR 削除請求）"
   - "外部から来た識別子（webhook payload / route param / header）をそのまま鍵の一部にする箇所"
 known_consumers:
-  - karasu-nest-krs-cache
+  - karasu-nest-gallery
 discovered_from:
   - issue: "#2284"
 related_to:
@@ -52,7 +52,7 @@ prefix / 名前空間で一括削除する store を足す・変えるときに�
 
 ## 既知の対処パターン
 
-- **canonical 化を鍵生成モジュールに閉じ込める** — `cacheKey` / `installationPrefix` / `repoPrefix` が同じ正規化関数を共有していれば、書き込みと削除がずれない。呼び出し側に「小文字で渡してください」と要求する設計は必ず破られる
+- **canonical 化を鍵生成モジュールに閉じ込める** — `packages/nest/src/store/gallery-keys.ts` のように、鍵を作る関数と prefix を作る関数が同じ正規化関数（`normaliseAccountId`）を共有していれば、書き込みと削除がずれない。呼び出し側に「小文字で渡してください」と要求する設計は必ず破られる
 - **綴りの等価性をテストで固定する** — `expect(key({id: "042"})).toBe(key({id: 42}))` の形。実装を読まずに意図が読める
 - **prefix には必ず末尾セパレータ** — 巻き込み事故はこれ 1 つで消える
 - **削除数を返す** — 完全性は証明できなくても、走ったことは記録できる
