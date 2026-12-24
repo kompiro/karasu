@@ -103,3 +103,17 @@ export function runRoutingChain(
   outer?: object;
   beside: object[];
 };
+
+/**
+ * The `LayoutResult` that `render()` draws, for the arguments of `render()`. An edge
+ * the slice holds in several places has to be one object, as in the slices of core.
+ */
+export function layoutView(
+  viewSlice: object,
+  styles: object,
+  serviceIdsWithDeploy?: ReadonlySet<string>,
+  ownerIndex?: ReadonlyMap<string, string>,
+  displayMode?: string,
+  childLevelLinks?: ReadonlyMap<string, string>,
+  options?: object,
+): unknown;

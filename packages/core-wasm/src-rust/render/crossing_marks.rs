@@ -8,6 +8,7 @@ use std::f64::consts::PI;
 use serde::{Deserialize, Serialize};
 
 use super::geometry::{Bounds, EPS, Point, Segment, by_value, point_pairs, value_key};
+use super::layout_types::LayoutEdge;
 use super::spatial_grid::{BoxGrid, choose_cell_size};
 use crate::ordered_map::OrderedMap;
 
@@ -18,7 +19,7 @@ const TRUNK_BAND_MAX_STEPS: usize = 8;
 const BAND_CLEARANCE: f64 = 3.0;
 /// How far beside a band a hop still counts as on it.
 const BAND_MARGIN: f64 = 2.0;
-const HOP_RADIUS: f64 = 6.0;
+pub const HOP_RADIUS: f64 = 6.0;
 /// Crossings closer than this along one segment share a hop.
 const HOP_CLUSTER_GAP: f64 = HOP_RADIUS * 2.0;
 const JUNCTION_CHIP_RADIUS: f64 = 9.0;
@@ -47,40 +48,55 @@ pub struct Edge {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct HopMark {
-    x: f64,
-    y: f64,
-    half_width: f64,
+pub struct HopMark {
+    pub x: f64,
+    pub y: f64,
+    pub half_width: f64,
     /// Degrees, 0 for a horizontal edge.
-    angle: f64,
-    edge: usize,
+    pub angle: f64,
+    pub edge: usize,
     /// The arc's height where [`HOP_RADIUS`] is too low.
     #[serde(skip_serializing_if = "Option::is_none")]
-    ry: Option<f64>,
+    pub ry: Option<f64>,
 }
 
 #[derive(Debug, Serialize)]
-struct JunctionMark {
-    x: f64,
-    y: f64,
-    edge: usize,
-    count: usize,
-    edges: Vec<usize>,
+pub struct JunctionMark {
+    pub x: f64,
+    pub y: f64,
+    pub edge: usize,
+    pub count: usize,
+    pub edges: Vec<usize>,
 }
 
 #[derive(Debug, Serialize)]
-struct TrunkBand {
-    points: Vec<Point>,
-    count: usize,
-    edge: usize,
-    edges: Vec<usize>,
+pub struct TrunkBand {
+    pub points: Vec<Point>,
+    pub count: usize,
+    pub edge: usize,
+    pub edges: Vec<usize>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct CrossingMarks {
-    hops: Vec<HopMark>,
-    junctions: Vec<JunctionMark>,
-    bands: Vec<TrunkBand>,
+    pub hops: Vec<HopMark>,
+    pub junctions: Vec<JunctionMark>,
+    pub bands: Vec<TrunkBand>,
+}
+
+impl CrossingMarks {
+    /// Names the edges by their place in a longer list, which `kept` was taken from.
+    pub fn renumber(&mut self, kept: &[usize]) {
+        let hops = self.hops.iter_mut().map(|hop| &mut hop.edge);
+        let junctions = self.junctions.iter_mut();
+        let junctions =
+            junctions.flat_map(|mark| [&mut mark.edge].into_iter().chain(&mut mark.edges));
+        let bands = self.bands.iter_mut();
+        let bands = bands.flat_map(|band| [&mut band.edge].into_iter().chain(&mut band.edges));
+        for edge in hops.chain(junctions).chain(bands) {
+            *edge = kept[*edge];
+        }
+    }
 }
 
 pub fn compute_crossing_marks(edges: &[Edge]) -> CrossingMarks {
@@ -106,6 +122,22 @@ pub fn compute_crossing_marks(edges: &[Edge]) -> CrossingMarks {
         hops,
         junctions,
         bands,
+    }
+}
+
+impl From<&LayoutEdge> for Edge {
+    fn from(edge: &LayoutEdge) -> Self {
+        Self {
+            from_point: edge.from_point,
+            to_point: edge.to_point,
+            waypoints: edge.bends().to_vec(),
+            cyclic: edge.cyclic,
+            ghost: edge.ghost,
+            band: edge.band,
+            trunk_id: edge.trunk_id.clone(),
+            out_trunk_id: edge.out_trunk_id.clone(),
+            trunk_join: edge.trunk_join,
+        }
     }
 }
 

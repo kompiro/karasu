@@ -54,7 +54,7 @@ pub fn distribute_ports(canvas: &RoutingCanvas, edges: &mut [LayoutEdge], which:
 }
 
 /// The side a point is on; the top or the bottom for a corner.
-fn detect_side(point: Point, rect: &Rect) -> Option<Side> {
+pub fn detect_side(point: Point, rect: &Rect) -> Option<Side> {
     [Side::Top, Side::Bottom, Side::Left, Side::Right]
         .into_iter()
         .find(|side| {

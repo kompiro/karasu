@@ -1,9 +1,12 @@
-//! The cards, frames and edges of a layout (`layout-types.ts`), with the fields
-//! the ported units read.
+//! The cards, frames and edges of a layout (`layout-types.ts`). The routing works
+//! on the places; what else is drawn is beside them, in [`CardDetail`],
+//! [`FrameDetail`] and [`EdgeDetail`].
 
 use std::cmp::Ordering;
+use std::rc::Rc;
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use super::geometry::{Point, Rect};
 use crate::ordered_map::OrderedMap;
@@ -17,15 +20,91 @@ pub struct LayoutNode {
     #[serde(default)]
     pub ghost: bool,
     /// Set on a ghost card in the ghost band: the side of the focus frame it is on.
-    pub ghost_band: Option<String>,
+    pub ghost_band: Option<BandSide>,
     /// Set on a ghost card that shows a node: that node's path.
     pub source_path: Option<Vec<String>>,
+    /// Shared by the copies of the card: only its place changes.
+    #[serde(skip)]
+    pub card: Rc<CardDetail>,
+    /// The boundaries the card is in whose frame does not reach it.
+    #[serde(skip)]
+    pub degraded_boundaries: Vec<DegradedBoundary>,
+}
+
+/// The side of the focus frame a part of the ghost band is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BandSide {
+    Above,
+    Below,
+}
+
+/// What is drawn on a card.
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CardDetail {
+    pub kind: String,
+    /// The full path of the node; ghosts and stubs have none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<Vec<String>>,
+    pub label: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tags: Option<Vec<String>>,
+    pub annotations: Vec<String>,
+    pub properties: CardProperties,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description_summary: Option<String>,
+    pub link_count: usize,
+    pub has_children: bool,
+    pub has_description: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sub_label: Option<String>,
+}
+
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CardProperties {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub links: Vec<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    /// The id of the owning team.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub team: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub team_label: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub resources: Vec<Value>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub capabilities: Vec<Value>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DegradedBoundary {
+    pub id: String,
+    pub label: String,
+    pub hue_index: usize,
+}
+
+impl CardDetail {
+    pub fn has_tag(&self, tag: &str) -> bool {
+        self.tags.iter().flatten().any(|own| own == tag)
+    }
+}
+
+impl LayoutNode {
+    /// The path of the node the card shows, for its style.
+    pub fn style_path(&self) -> Option<&[String]> {
+        self.card.path.as_deref().or(self.source_path.as_deref())
+    }
 }
 
 /// The cards by the id an edge names them with.
 pub type Nodes = OrderedMap<String, LayoutNode>;
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct ContainerRect {
     pub id: String,
     #[serde(flatten)]
@@ -35,6 +114,66 @@ pub struct ContainerRect {
     /// Whether this is the frame of a group.
     #[serde(default)]
     pub group: bool,
+    #[serde(skip)]
+    pub detail: FrameDetail,
+}
+
+/// What is drawn of a frame, and what it stands for.
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FrameDetail {
+    pub label: String,
+    /// Whether this is the frame of an ancestor or of another system.
+    pub ghost: bool,
+    /// The place of the boundary in the declared order.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hue_index: Option<usize>,
+    /// Set on a frame around ghosts of one owner: the side of the focus frame it
+    /// is on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ghost_band: Option<BandSide>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group_axis: Option<GroupAxis>,
+    /// Set on the frame of a container expanded in place, to the container's id.
+    #[serde(rename = "nodeId", skip_serializing_if = "Option::is_none")]
+    pub expanded_node: Option<String>,
+    /// The full path of the node the frame is of.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<Vec<String>>,
+}
+
+/// What a canvas is grouped by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum GroupAxis {
+    Team,
+    Boundary,
+}
+
+impl ContainerRect {
+    /// Whether this is the frame of the focus or of one of its ancestors, or of a
+    /// ghost system: no group's and no ghost band's.
+    pub fn is_nest(&self) -> bool {
+        !self.group && self.detail.ghost_band.is_none()
+    }
+
+    /// Whether this is the frame of what the canvas shows.
+    pub fn is_main(&self) -> bool {
+        !self.detail.ghost && self.detail.ghost_band.is_none()
+    }
+
+    pub fn translate(&mut self, dx: f64, dy: f64) {
+        self.rect.translate(dx, dy);
+        for piece in self.coverage.iter_mut().flatten() {
+            piece.translate(dx, dy);
+        }
+    }
+
+    pub fn is_expanded(&self) -> bool {
+        self.detail.expanded_node.is_some()
+    }
 }
 
 /// The frames of the containers expanded in place, by the container's id.
@@ -47,7 +186,7 @@ pub enum End {
     To,
 }
 
-/// Only what the routing decides is written.
+/// Only what the routing decides is written; [`EdgeDetail`] is written beside it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LayoutEdge {
@@ -84,9 +223,93 @@ pub struct LayoutEdge {
     pub bundle_index: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bundle_size: Option<usize>,
+    #[serde(skip)]
+    pub detail: EdgeDetail,
+}
+
+/// What of an edge the routing does not read.
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EdgeDetail {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// Whether the label is no text of the author's.
+    #[serde(skip_serializing_if = "is_false")]
+    pub synthetic_label: bool,
+    /// The end the model names, where `to` is the card that holds it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub written_to: Option<String>,
+    /// Whether the edge comes from edges between the domains of two services.
+    #[serde(skip_serializing_if = "is_false")]
+    pub implicit: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cyclic: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub canonical_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub links: Option<Vec<Value>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub facets: Option<Vec<String>>,
+    /// The domain edges behind an aggregated edge.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub domain_edges: Option<Vec<Value>>,
+    /// Set where edges of several systems may have one key.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diff_state: Option<String>,
+    /// The key of the source's card, where that is not `from`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from_key: Option<String>,
+    /// The key of the target's card, where that is not `to`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub to_key: Option<String>,
+    /// Whether this is one half of a line two edges share.
+    #[serde(skip_serializing_if = "is_false")]
+    pub pair_half: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
 }
 
 impl LayoutEdge {
+    /// An edge without a route.
+    pub fn straight(from: String, to: String, from_point: Point, to_point: Point) -> Self {
+        Self {
+            from,
+            to,
+            kind: None,
+            ghost: false,
+            band: false,
+            cyclic: false,
+            from_point,
+            to_point,
+            waypoints: None,
+            trunk_id: None,
+            out_trunk_id: None,
+            trunk_join: None,
+            group_backward: None,
+            bundle_index: None,
+            bundle_size: None,
+            detail: EdgeDetail::default(),
+        }
+    }
+
+    /// The end the model names.
+    pub fn written_to(&self) -> &str {
+        self.detail.written_to.as_ref().unwrap_or(&self.to)
+    }
+
+    /// The key of the card at one end.
+    pub fn key(&self, end: End) -> &str {
+        let key = match end {
+            End::From => &self.detail.from_key,
+            End::To => &self.detail.to_key,
+        };
+        key.as_deref().unwrap_or(self.id(end))
+    }
+
     pub fn id(&self, end: End) -> &str {
         match end {
             End::From => &self.from,
@@ -105,6 +328,17 @@ impl LayoutEdge {
         match end {
             End::From => self.from_point = point,
             End::To => self.to_point = point,
+        }
+    }
+
+    pub fn translate(&mut self, dx: f64, dy: f64) {
+        let bends = self.waypoints.iter_mut().flatten();
+        for point in [&mut self.from_point, &mut self.to_point]
+            .into_iter()
+            .chain(bends)
+        {
+            point.x += dx;
+            point.y += dy;
         }
     }
 
@@ -188,6 +422,8 @@ pub mod samples {
                 ghost: false,
                 ghost_band: None,
                 source_path: None,
+                card: Rc::default(),
+                degraded_boundaries: Vec::new(),
             };
             (id.to_string(), node)
         };
@@ -198,8 +434,8 @@ pub mod samples {
         ContainerRect {
             id: id.into(),
             rect,
-            coverage: None,
             group: true,
+            ..ContainerRect::default()
         }
     }
 
@@ -220,6 +456,7 @@ pub mod samples {
             group_backward: None,
             bundle_index: None,
             bundle_size: None,
+            detail: EdgeDetail::default(),
         };
         if path.len() > 2 {
             edge.set_path(path);

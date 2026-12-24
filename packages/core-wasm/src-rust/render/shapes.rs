@@ -1,9 +1,11 @@
-//! Where an edge may meet the built-in shapes: the port frames of `shapes.ts`.
+//! The room for text in the built-in shapes, and where an edge may meet them: the
+//! content insets and the port frames of `shapes.ts`.
 
 use serde::Deserialize;
 
 use super::geometry::{Axis, Point, by_value, point_pairs};
 use super::port_frame::{Side, Span};
+use super::text_measure::NODE_PADDING_Y;
 
 /// How far inside its box an outline is, at a position along a side from 0 to 1.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
@@ -81,6 +83,40 @@ pub fn shape_port_frame(shape: &str, width: f64, height: f64) -> Option<ShapePor
     }
 }
 
+/// How far from each side of its box a shape has room for text.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ShapeInsets {
+    pub top: f64,
+    pub right: f64,
+    pub bottom: f64,
+    pub left: f64,
+}
+
+/// The insets of a built-in shape at a size; `None` for a shape that is its box,
+/// and for an icon.
+pub fn shape_content_inset(shape: &str, width: f64, height: f64) -> Option<ShapeInsets> {
+    let insets = |top, right, bottom, left| ShapeInsets {
+        top,
+        right,
+        bottom,
+        left,
+    };
+    Some(match shape {
+        "user" => insets(user_medallion(height) + NODE_PADDING_Y, 0.0, 0.0, 0.0),
+        "cylinder" => {
+            let radius = (height * 0.12).min(15.0);
+            insets(radius * 2.0 + 8.0, 0.0, radius + 4.0, 0.0)
+        }
+        "queue" => {
+            let caps = (width * 0.1).min(15.0) * 2.0;
+            insets(0.0, caps, 0.0, caps)
+        }
+        "hexagon" => insets(0.0, width * 0.2, 0.0, width * 0.2),
+        "cloud" => insets(height * 0.26, width * 0.16, height * 0.2, width * 0.2),
+        _ => return None,
+    })
+}
+
 fn side(from: f64, to: f64, depth: Depth) -> ShapePortSide {
     ShapePortSide {
         spans: vec![Span { from, to }],
@@ -104,9 +140,14 @@ fn ellipse_depth(radius: f64, along: f64) -> f64 {
 const USER_MEDALLION_RADIUS: f64 = 13.0;
 const USER_CARD_RADIUS: f64 = 8.0;
 
+/// The radius of the medallion, which is smaller on a low card.
+fn user_medallion(height: f64) -> f64 {
+    USER_MEDALLION_RADIUS.min(height * 0.18)
+}
+
 /// The medallion sits across the card's top border, a radius below the box.
 fn user_port_frame(width: f64, height: f64) -> ShapePortFrame {
-    let medallion = USER_MEDALLION_RADIUS.min(height * 0.18);
+    let medallion = user_medallion(height);
     let half = fraction(medallion, width);
     let corner_x = fraction(USER_CARD_RADIUS, width);
     let corner_y = fraction(USER_CARD_RADIUS, height);

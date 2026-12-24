@@ -11,6 +11,8 @@ use crate::render::crossing_marks::{CrossingMarks, Edge, compute_crossing_marks}
 use crate::render::label_placement::{
     LabelPlacementInput, LabelPlacements, resolve_label_placements,
 };
+use crate::render::layout_result::LayoutAnswer;
+use crate::render::render_call::RenderCall;
 use crate::render::routing_call::{RoutingAnswer, RoutingCall};
 use crate::tokens::{Token, TokenType};
 
@@ -94,6 +96,10 @@ pub fn label_placements(input: &str) -> Result<LabelPlacements, String> {
 
 pub fn routing(input: &str) -> Result<RoutingAnswer, String> {
     of_json(input, RoutingCall::run)
+}
+
+pub fn layout(input: &str) -> Result<LayoutAnswer, String> {
+    of_json(input, RenderCall::run)
 }
 
 #[cfg(test)]

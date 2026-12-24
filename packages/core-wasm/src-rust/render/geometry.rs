@@ -62,7 +62,7 @@ impl Point {
 }
 
 /// A box by its corner and size, the TypeScript form, which is what the host sends.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Rect {
     pub x: f64,
     pub y: f64,
@@ -110,6 +110,11 @@ impl Rect {
             && inner.y >= self.y
             && inner.right() <= self.right()
             && inner.bottom() <= self.bottom()
+    }
+
+    pub fn translate(&mut self, dx: f64, dy: f64) {
+        self.x += dx;
+        self.y += dy;
     }
 
     pub fn bounds(&self) -> Bounds {
@@ -180,6 +185,17 @@ impl From<Rect> for Bounds {
     }
 }
 
+impl From<Bounds> for Rect {
+    fn from(bounds: Bounds) -> Self {
+        Self {
+            x: bounds.min_x,
+            y: bounds.min_y,
+            width: bounds.width(),
+            height: bounds.height(),
+        }
+    }
+}
+
 impl Bounds {
     /// Around nothing: any point widens it.
     pub const EMPTY: Self = Self {
@@ -196,6 +212,11 @@ impl Bounds {
             max_x: bounds.max_x.max(p.x),
             max_y: bounds.max_y.max(p.y),
         })
+    }
+
+    /// Around all the boxes; [`Self::EMPTY`] for none.
+    pub fn around_rects(rects: impl IntoIterator<Item = Rect>) -> Self {
+        Self::around(rects.into_iter().flat_map(|rect| rect.bounds().corners()))
     }
 
     pub fn corners(&self) -> [Point; 2] {

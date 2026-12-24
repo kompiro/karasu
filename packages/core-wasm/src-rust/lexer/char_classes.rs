@@ -58,6 +58,11 @@ fn is_letter_or_mark(ch: char) -> bool {
     within(LETTER, ch) || within(MARK, ch)
 }
 
+/// A combining mark (`\p{M}`), which is drawn on the character before it.
+pub fn is_mark(ch: char) -> bool {
+    !ch.is_ascii() && within(MARK, ch)
+}
+
 /// The character at the start of `rest` if it continues a word whose last
 /// character is `prev`.
 ///

@@ -8,46 +8,48 @@ use std::f64::consts::SQRT_2;
 
 use serde::{Deserialize, Serialize};
 
-use super::geometry::{Bounds, Point, count_polyline_crossings, point_pairs};
+use super::frame_geometry::drawn_frame;
+use super::geometry::{Bounds, Point, Rect, count_polyline_crossings, point_pairs};
 use super::label_geometry::{
     boxes_overlap, normalize, perpendicular, point_to_box_distance, point_to_segment_distance,
     segment_crosses_grown_box,
 };
 use super::label_obstacles::{LineIndex, ObstacleIndex};
+use super::layout_types::ContainerRect;
 use crate::ordered_map::OrderedMap;
 
 /// The arguments of `resolveLabelPlacements`.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LabelPlacementInput {
-    labels: Vec<LabelInput>,
-    node_rects: Vec<Bounds>,
+    pub labels: Vec<LabelInput>,
+    pub node_rects: Vec<Bounds>,
     #[serde(default)]
-    edge_lines: Vec<EdgeLine>,
+    pub edge_lines: Vec<EdgeLine>,
     #[serde(default)]
-    frames: Vec<FrameBorder>,
+    pub frames: Vec<FrameBorder>,
     #[serde(default)]
-    options: LabelPlacementOptions,
+    pub options: LabelPlacementOptions,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct LabelInput {
-    index: i64,
+pub struct LabelInput {
+    pub index: i64,
     /// Where the label is drawn unless it is moved.
-    anchor: Point,
+    pub anchor: Point,
     /// The direction of the segment the anchor sits on.
-    dir: Point,
-    width: f64,
-    font_size: f64,
+    pub dir: Point,
+    pub width: f64,
+    pub font_size: f64,
     /// Whether the label may move. One the author placed is only an obstacle.
-    eligible: bool,
+    pub eligible: bool,
     /// Whether the label may be left off the canvas when no seat is clear.
     #[serde(default)]
-    deferrable: bool,
+    pub deferrable: bool,
     /// A ghost edge's label, placed after every other one.
     #[serde(default)]
-    late: bool,
+    pub late: bool,
 }
 
 /// The line of an edge, or the outline of a frame.
@@ -64,28 +66,28 @@ pub struct EdgeLine {
 }
 
 #[derive(Debug, Deserialize)]
-struct FrameBorder {
-    line: EdgeLine,
+pub struct FrameBorder {
+    pub line: EdgeLine,
     /// The boxes the frame covers.
-    pieces: Vec<Bounds>,
+    pub pieces: Vec<Bounds>,
 }
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct LabelPlacementOptions {
+pub struct LabelPlacementOptions {
     /// The most steps to try on each side.
-    max_steps: Option<i16>,
+    pub max_steps: Option<i16>,
     /// The lines of ghost edges, which only a ghost label avoids.
     #[serde(default)]
-    ghost_lines: Vec<EdgeLine>,
+    pub ghost_lines: Vec<EdgeLine>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct LabelPlacements {
     /// The anchors of the labels that moved, by edge index.
-    moved: OrderedMap<i64, Point>,
+    pub moved: OrderedMap<i64, Point>,
     /// The edge indexes of the labels to leave off the canvas, in the order given.
-    deferred: Vec<i64>,
+    pub deferred: Vec<i64>,
 }
 
 const DEFAULT_MAX_STEPS: i16 = 6;
@@ -96,6 +98,37 @@ const COLLISION_COST: u32 = 2;
 const AMBIGUITY_COST: u32 = 1;
 /// The cost of no seat at all.
 const NO_SEAT: u32 = u32::MAX;
+
+impl EdgeLine {
+    pub fn new(index: usize, points: Vec<Point>, stroke_width: f64) -> Self {
+        Self {
+            // No canvas has more edges than fit.
+            index: index as i64,
+            ..Self::outline(points, stroke_width)
+        }
+    }
+
+    fn outline(points: Vec<Point>, stroke_width: f64) -> Self {
+        let half_stroke = stroke_width / 2.0;
+        let bounds = Bounds::around(points.iter().copied()).grown(half_stroke, half_stroke);
+        Self {
+            index: -1,
+            points,
+            half_stroke,
+            bounds,
+        }
+    }
+}
+
+impl FrameBorder {
+    pub fn of(frame: &ContainerRect, stroke_width: f64) -> Self {
+        let (outline, pieces) = drawn_frame(frame);
+        Self {
+            line: EdgeLine::outline(outline, stroke_width),
+            pieces: pieces.iter().map(Rect::bounds).collect(),
+        }
+    }
+}
 
 /// Whether `p` lies in one of the frame's boxes, their border included.
 fn inside_frame(p: Point, pieces: &[Bounds]) -> bool {
@@ -154,7 +187,7 @@ fn reachable_frames(
 impl LabelInput {
     /// The box of the label drawn at `anchor`: the text is centred on it, with
     /// the baseline 6 above.
-    fn box_at(&self, anchor: Point) -> Bounds {
+    pub fn box_at(&self, anchor: Point) -> Bounds {
         let reach = self.width / 2.0 + 2.0;
         let top = anchor.y - 6.0 - self.font_size;
         Bounds {

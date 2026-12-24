@@ -118,6 +118,11 @@ entry_point!(
     run_routing_chain,
     answers::routing
 );
+entry_point!(
+    /// The layout of a view, for the arguments of `render()` given as JSON.
+    layout_view,
+    answers::layout
+);
 
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "host")]
