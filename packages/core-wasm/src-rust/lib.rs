@@ -18,6 +18,7 @@ pub mod formatter;
 pub mod lexer;
 pub mod ordered_map;
 pub mod parser;
+pub mod render;
 pub mod resolver;
 pub mod spec;
 pub mod style;
@@ -101,6 +102,11 @@ entry_point!(
     /// The `.krs.style` tokens.
     style_tokens,
     lexer::style::tokenize
+);
+entry_point!(
+    /// Where the edge labels go (`resolveLabelPlacements`).
+    resolve_label_placements,
+    render::label_placement::label_placements
 );
 
 #[cfg(target_arch = "wasm32")]

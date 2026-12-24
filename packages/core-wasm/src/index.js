@@ -99,3 +99,19 @@ export function parseKrs(source, filePath, linkUrls) {
 export function parseStyle(source, sheetId, filePath) {
   return restoreStyleSheet(callParser("parse_style", source, filePath), sheetId);
 }
+
+/** What the pass reads of its arguments, at any depth. */
+const LABEL_PLACEMENT_FIELDS = [
+  ...["labels", "nodeRects", "edgeLines", "frames", "options", "maxSteps", "ghostLines"],
+  ...["index", "anchor", "dir", "fontSize", "eligible", "deferrable", "late"],
+  ...["points", "halfStroke", "bounds", "line", "pieces", "x", "y", "width", "height"],
+];
+
+export function resolveLabelPlacements(labels, nodeRects, edgeLines, frames, options) {
+  const input = { labels, nodeRects, edgeLines, frames, options };
+  const { Ok: placements, Err: error } = call("resolve_label_placements", [
+    JSON.stringify(input, LABEL_PLACEMENT_FIELDS),
+  ]);
+  if (error !== undefined) throw new TypeError(error);
+  return { moved: new Map(placements.moved), deferred: placements.deferred };
+}
