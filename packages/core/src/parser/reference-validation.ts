@@ -38,6 +38,7 @@ import {
   parseNodePathRefId,
   resolveNodePathBySuffix,
 } from "./node-path.js";
+import { forEachTeam, teamKey } from "../types/group-key.js";
 
 export { validatePhysicalRefs } from "./physical-ref-validation.js";
 
@@ -695,8 +696,8 @@ export function buildNodePathIndex(
 }
 
 /**
- * Build the **1:N** ownership relation — every team that declared `owns` over
- * a node, keyed by the node's full path (`nodePathRefId`) exactly like
+ * Build the **1:N** ownership relation — every team (its `teamKey`, #4250) that
+ * declared `owns` over a node, keyed by the node's full path (`nodePathRefId`) exactly like
  * `buildOwnerIndex`.
  *
  * Deliberately a second index rather than a widening of `ownerIndex`, because
@@ -721,42 +722,39 @@ export function buildTeamOwnership(file: KrsFile): Map<string, string[]> {
   const ownership = new Map<string, string[]>();
   const declared = collectDeclaredNodePaths(file);
 
-  const indexTeams = (teams: readonly TeamNode[]): void => {
-    for (const team of teams) {
-      for (const ref of team.properties.owns) {
-        // Ownership units only. `resolveDeclaredRef` keeps systems in the pool
-        // so `owns <systemId>` can be reported as the kind refusal it is
-        // (ADR-2442 / `invalid-owns`), and the same refusal covers infra leaves
-        // and `capability`. A refused claim must not become an entry here: this
-        // relation is walked upward by consumers, so one stray key at a system
-        // path would hand that team every node in the system.
-        const matches = resolveDeclaredRef(declared, ref).filter((m) =>
-          OWNS_TARGET_KIND_SET.has(m.kind),
-        );
-        // An unresolved ref keeps its claim under the ref as written, for the
-        // reason buildOwnerIndex spells out: an org-only file has no tree to
-        // resolve against, and a declared fact must survive until the merged
-        // rebuild can decide (TPL-2161). A ref that resolved only to
-        // non-ownable nodes is a different case — it was decided, and refused.
-        const keys =
-          matches.length > 0
-            ? matches.map((m) => nodePathRefId(m.path))
-            : resolveDeclaredRef(declared, ref).length === 0
-              ? [nodePathRefId(ref)]
-              : [];
-        for (const key of keys) {
-          const owners = ownership.get(key);
-          if (owners === undefined) {
-            ownership.set(key, [team.id]);
-          } else if (!owners.includes(team.id)) {
-            owners.push(team.id);
-          }
+  forEachTeam(file.organizations, (team, path) => {
+    const owner = teamKey(path);
+    for (const ref of team.properties.owns) {
+      // Ownership units only. `resolveDeclaredRef` keeps systems in the pool
+      // so `owns <systemId>` can be reported as the kind refusal it is
+      // (ADR-2442 / `invalid-owns`), and the same refusal covers infra leaves
+      // and `capability`. A refused claim must not become an entry here: this
+      // relation is walked upward by consumers, so one stray key at a system
+      // path would hand that team every node in the system.
+      const matches = resolveDeclaredRef(declared, ref).filter((m) =>
+        OWNS_TARGET_KIND_SET.has(m.kind),
+      );
+      // An unresolved ref keeps its claim under the ref as written, for the
+      // reason buildOwnerIndex spells out: an org-only file has no tree to
+      // resolve against, and a declared fact must survive until the merged
+      // rebuild can decide (TPL-2161). A ref that resolved only to
+      // non-ownable nodes is a different case — it was decided, and refused.
+      const keys =
+        matches.length > 0
+          ? matches.map((m) => nodePathRefId(m.path))
+          : resolveDeclaredRef(declared, ref).length === 0
+            ? [nodePathRefId(ref)]
+            : [];
+      for (const key of keys) {
+        const owners = ownership.get(key);
+        if (owners === undefined) {
+          ownership.set(key, [owner]);
+        } else if (!owners.includes(owner)) {
+          owners.push(owner);
         }
       }
-      indexTeams(team.children.filter((c): c is TeamNode => c.kind === "team"));
     }
-  };
-  for (const org of file.organizations) indexTeams(org.teams);
+  });
   return ownership;
 }
 

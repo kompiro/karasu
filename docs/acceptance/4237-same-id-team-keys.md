@@ -5,10 +5,10 @@ type: product
 # AT: 別の organization にある同じ id の team が、スタイル・バッジ・所有を共有しない（#4237）
 
 - **日付**: 2026-12-23
-- **関連 Issue**: [#4237](https://github.com/kompiro/karasu/issues/4237)
+- **関連 Issue**: [#4237](https://github.com/kompiro/karasu/issues/4237)、[#4250](https://github.com/kompiro/karasu/issues/4250)
 - **設計 (ADR)**: [ADR-2934](../adr/2934-same-id-per-node-maps.md)（論理構造のノードで決めた形を、team と member に当てる）
 - **Related TPLs**: [TPL-1352](../test-perspectives/TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md)（organization の次元をキーに含める）、[TPL-1583](../test-perspectives/TPL-1583-migration-priority-index-winner.md)（主オーナーの選び方は変えない）、[TPL-2161](../test-perspectives/TPL-2161-declared-membership-not-discarded-in-derived-index.md)（解決できない `owns` も索引に残す）、[TPL-2920](../test-perspectives/TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md)（同じ id のカードが 2 枚あるときの着地点）
-- **対象ファイル**: `packages/core/src/types/group-key.ts`（team のキー）、`packages/core/src/parser/owner-index.ts`（所有）、`packages/core/src/resolver/`（パスごとのスタイル）、`packages/core/src/renderer/`（カード・枠・バッジ）、`packages/core/src/compile/diff-team-sides.ts`（比較）、`packages/app/src/`（Outline・定義へのジャンプ・組織の木・チップ）、`packages/vscode/src/` と `packages/lsp/src/`（定義へのジャンプ）
+- **対象ファイル**: `packages/core/src/types/group-key.ts`（team のキー）、`packages/core/src/parser/owner-index.ts`（所有）、`packages/core/src/resolver/`（パスごとのスタイル）、`packages/core/src/renderer/`（カード・枠・バッジ）、`packages/core/src/compile/diff-team-sides.ts`（比較）、`packages/app/src/`（Outline・定義へのジャンプ・組織の木・チップ）、`packages/vscode/src/` と `packages/lsp/src/`（定義へのジャンプ）、`packages/core/src/view/team-dependency-*.ts`（チーム間の依存）
 
 > [#4149](https://github.com/kompiro/karasu/issues/4149) で、team のカードは自分の中身を開くようになった。スタイル・所有・ラベル・折りたたみは team の id だけで引いていたので、片方に付けたバッジが両方に出て、*Group by: Team* では 2 つの team のサービスが 1 つの枠に入っていた。
 >
@@ -99,6 +99,29 @@ organization B { team T @deprecated { label "TB" owns Q member y {} } }
 - [x] AT-O: 言語サーバーは、パスの指す team や member の宣言の位置を返す
 
   > ✅ Automated — `packages/lsp/src/org-node-position.test.ts` › `finds %j on line %i`
+
+### AC-6: チーム間の依存でも、2 つの team を分けて数える（[#4250](https://github.com/kompiro/karasu/issues/4250)）
+
+入力は、上のモデルに `service R {}` と `Q -> R "calls"`、`B` の `team U { owns R }` を足し、2 つの `T` の `label` を外したもの。
+
+- [x] AT-P: `A` の `T` から `B` の `T` へ、`B` の `T` から `U` への 2 本の依存が出る。入れ子かどうかは同じ organization の中でだけ判定する
+
+  > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `derives the dependency between them, and each one's own`
+  > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `reads a pair as nested only inside one organization`
+
+- [x] AT-Q: 片方の team が、もう片方の持つノードの内側を所有すると、囲みを跨ぐ所有として出る
+
+  > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `reports the overlap when one owns a node inside the other's`
+
+- [x] AT-R: Markdown と図は、id も表示名も同じ team だけを `A.T`（ラベルがあれば `ラベル (A.T)`）と書く。ほかの team の書き方は変わらない
+
+  > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `writes the path only for the teams that share an id and a name`
+  > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `puts the mark in the cell of the pair, and dashes only the diagonal`
+  > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `draws a card for each team, and the line between them`
+
+- [x] AT-S: CSV の既存の列は変わらず、末尾の `from_team_path` と `to_team_path` に、organization から始まるパスが入る
+
+  > ✅ Automated — `packages/cli/src/team-dependencies.test.ts` › `keeps two teams of one id apart, in markdown and in csv (#4250)`
 
 ## 手動確認
 

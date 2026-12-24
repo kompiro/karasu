@@ -106,6 +106,7 @@ export {
   type TeamDependencyEdge,
   type TeamDependencyRelation,
   type TeamDependencyReport,
+  type TeamDependencyTeam,
   type StructuralOverlap,
   type UnownedEndpoint,
 } from "./view/team-dependency-extract.js";
