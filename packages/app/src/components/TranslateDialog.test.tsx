@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render as rtlRender, fireEvent, cleanup, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { LocaleProvider } from "../i18n/index.js";
 import { TranslateDialog } from "./TranslateDialog.js";
@@ -57,7 +58,7 @@ describe("TranslateDialog", () => {
     fireEvent.change(screen.getByLabelText("変換元の内容"), {
       target: { value: "services:\n  app:\n    image: app:1.0.0\n" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /変換/ }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /変換/ }));
 
     expect(await screen.findByText(/"app" の realizes を解決できませんでした/)).not.toBeNull();
     expect(screen.queryByText(/Could not resolve realizes/)).toBeNull();
