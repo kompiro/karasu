@@ -18,6 +18,9 @@ execFileSync(
     "--locked",
     "--target",
     "wasm32-unknown-unknown",
+    // Read back below, whatever CARGO_TARGET_DIR says.
+    "--target-dir",
+    join(root, "target"),
     ...(padded ? ["--features", "padding"] : []),
   ],
   {

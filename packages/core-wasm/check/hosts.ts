@@ -42,17 +42,26 @@ function probeOf(command: string, args: string[], env: NodeJS.ProcessEnv = {}): 
     });
     children.push(child);
     let out = "";
+    const late = setTimeout(() => {
+      child.kill();
+      fail(new Error(`no probe line in 30 s: ${out.slice(-300)}`));
+    }, 30_000);
     const read = (chunk: Buffer) => {
       out += chunk.toString();
       const line = PROBE.exec(out);
       if (line) {
+        clearTimeout(late);
         child.kill();
         done(JSON.parse(line[1]) as Outcome);
       }
     };
     child.stdout?.on("data", read);
     child.stderr?.on("data", read);
-    child.on("exit", () => fail(new Error(`no probe line: ${out.slice(-300)}`)));
+    child.on("error", fail);
+    child.on("exit", () => {
+      clearTimeout(late);
+      fail(new Error(`no probe line: ${out.slice(-300)}`));
+    });
   });
 }
 
@@ -135,7 +144,7 @@ writeFileSync(
   "const f = function () {}; const p = new Proxy(f, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : p), apply: () => p, construct: () => p }); module.exports = p;",
 );
 
-const webview = (extra: string) => async () => {
+const webview = async () => {
   const origin = await serve(join(extension, "out/webview"), (at) =>
     buildWebviewHtml({
       cspSource: at,
@@ -143,7 +152,7 @@ const webview = (extra: string) => async () => {
       scriptUri: `${at}/viewer.js`,
       styleUri: `${at}/viewer.css`,
       init: { locale: "en", theme: "dark" } as never,
-    }).replace("script-src ", `script-src ${extra}`),
+    }),
   );
   return inBrowser(origin);
 };
@@ -163,6 +172,8 @@ async function wrangler(args: string[], port: number, path: string, cwd: string)
   let log = "";
   child.stdout?.on("data", (c) => (log += c));
   child.stderr?.on("data", (c) => (log += c));
+  // `until` then times out and reports the log.
+  child.on("error", (e) => (log += String(e)));
   return until(async () => {
     const res = await fetch(`http://127.0.0.1:${port}${path}`);
     return res.ok ? ((await res.json()) as Outcome) : undefined;
@@ -190,9 +201,11 @@ const hosts: [string, () => Promise<Outcome>][] = [
     "Browser: `karasu serve` from the tarball",
     async () => {
       const port = 41873;
-      children.push(
-        spawn("node", [cli, "serve", work, "--port", String(port)], { stdio: "ignore" }),
-      );
+      const server = spawn("node", [cli, "serve", work, "--port", String(port)], {
+        stdio: "ignore",
+      });
+      server.on("error", (e) => console.error(e));
+      children.push(server);
       await until(
         async () => (await fetch(`http://127.0.0.1:${port}/`)).ok || undefined,
         "karasu serve",
@@ -218,8 +231,7 @@ const hosts: [string, () => Promise<Outcome>][] = [
         }),
       ),
   ],
-  ["Browser: VS Code webview CSP as shipped", webview("")],
-  ["Browser: VS Code webview CSP + 'wasm-unsafe-eval'", webview("'wasm-unsafe-eval' ")],
+  ["Browser: VS Code webview under its CSP", webview],
 ];
 if (process.env.WRANGLER) {
   hosts.push(
@@ -240,6 +252,7 @@ if (process.env.WRANGLER) {
   );
 }
 
+let failed = true;
 try {
   const results = await Promise.all(
     hosts.map(async ([name, run]) => {
@@ -254,6 +267,7 @@ try {
     console.log(
       `${r.ok ? "ok  " : "FAIL"} ${r.name.padEnd(54)} ${r.ms.toFixed(0).padStart(4)} ms  ${r.detail}`,
     );
+  failed = results.some((r) => !r.ok);
 } finally {
   for (const child of children) {
     if (child.pid === undefined || child.exitCode !== null) continue;
@@ -266,4 +280,4 @@ try {
   for (const server of servers) server.close();
   rmSync(work, { recursive: true, force: true });
 }
-process.exit(0);
+process.exit(failed ? 1 : 0);

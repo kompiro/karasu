@@ -57,6 +57,10 @@ jobs:
       - name: Build the wasm
         run: pnpm --filter @karasu-tools/core-wasm run build:wasm
 
+      # The previews and the Core job use the committed copy.
+      - name: The committed wasm is what the sources build
+        run: git diff --exit-code --stat -- packages/core-wasm
+
       - name: The check sees planted faults
         run: pnpm run wasm-parity --self-test
 
