@@ -1,7 +1,7 @@
 # core の parser を Rust / wasm に移し、描画へ進むかを決める
 
 - **日付**: 2026-12-24
-- **ステータス**: 検討中（確認 1 は 2026-12-24 に合意。段階 1 を実施中）
+- **ステータス**: 検討中（確認 1 と 2 は 2026-12-24 に合意。段階 3 へ進む）
 - **関連**:
   - 引き金 Issue: [#4257](https://github.com/kompiro/karasu/issues/4257)
   - 関連 ADR: [ADR-1314](../adr/1314-krs-spec-v1-freeze.md)（言語の版と TS API の約束）、[ADR-1805](../adr/1805-resvg-wasm-png-rasterization.md)（Workers での wasm の先例）、[ADR-3818](../adr/3818-trial-pr-keeps-issue-open.md)（試験の記録の残し方）
@@ -239,7 +239,7 @@ TS 版のバグを見つけたときは止まらない。Rust 版は TS 版に�
 **段階 3: 描画（確認 2 で進むと決めたときだけ）**
 
 9. 先に TS 版の `buildAllViewsSvg` の内訳を測る。TS のままで大きく縮むなら、そのことを報告してから進むかを決める
-10. 新しい Design Doc を書く。`toFixed` の丸め、三角関数、`localeCompare` は、Rust と JS で結果が変わりうる
+10. [描画の Design Doc](./rust-core-rendering.md) に従って移す。JS の丸めには合わせず、数値は許容誤差つきで比べる（kompiro、2026-12-24）
 11. 確認 3 の結論を #4257 に書いて閉じ、`spike/wasm-rust` を消す（`docs/process/spike.md`）。残したい証拠は先に Issue へ写す
 
 ### 影響範囲・マイグレーション
@@ -253,4 +253,4 @@ TS 版のバグを見つけたときは止まらない。Rust 版は TS 版に�
 ## 未解決の問い / 決めないこと
 
 - wasm の読み込み方（JS に埋め込むか、別ファイルにするか、環境ごとに入口を分けるか）。段階 1 の骨組みで測って決める
-- 描画の移植の順序と境界。段階 3 の Design Doc で決める
+- 描画の移植の順序と境界。[段階 3 の Design Doc](./rust-core-rendering.md) で決める
