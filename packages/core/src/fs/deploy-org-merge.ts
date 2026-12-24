@@ -63,6 +63,8 @@ export class DeployOrgMerge {
     let target: DeployBlock;
     if (held) {
       target = this.writable(owner, owner.deploys, held, copyDeploy);
+      // The units bring their deploy's `label`, as a whole-file import does (S4, #3720).
+      this.reconciler.reconcileLabel(target, source);
     } else {
       target = { ...source, nodes: [] };
       this.reconciler.inherit(target, source);

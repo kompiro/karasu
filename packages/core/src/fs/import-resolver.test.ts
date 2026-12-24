@@ -4880,7 +4880,7 @@ facet pii {
     });
 
     it.each(orders(`import { S.Api.Stock } from "./parts.krs"\n`, `import "./names.krs"\n`))(
-      "what it says of the service is shown, not what the file of a part says, %s",
+      "its tags are shown, not those of the file of a part, whose label is the definition's (#3720), %s",
       async (_name, index) => {
         const { apis, api } = await project({
           "index.krs": index,
@@ -4888,7 +4888,7 @@ facet pii {
           "parts.krs": `system S {\n  service Api [theirs] {\n    label "Theirs"\n    domain Stock {}\n  }\n}\n`,
         });
         expect(apis).toEqual([["Stock"]]);
-        expect(api).toMatchObject({ label: "Mine", tags: ["mine"] });
+        expect(api).toMatchObject({ label: "Theirs", tags: ["mine"] });
       },
     );
 
