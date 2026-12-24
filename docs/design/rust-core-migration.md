@@ -70,7 +70,7 @@ AST をそのまま JSON にすると、次の 4 つが失われる。
 - Workers では、実行時に受け取ったバイト列から wasm をコンパイルできない。`functions/_lib/share-raster.ts` と同じく、`.wasm` を
   モジュールとして import する。ブラウザの main thread は、大きいモジュールの同期コンパイルを制限することがある
 - VS Code の webview の CSP（`packages/vscode/src/webview-html.ts`）には `'wasm-unsafe-eval'` が無く、このままでは wasm の
-  コンパイルが拒否される見込みである。足すことはセキュリティの境界を変えるので、kompiro に聞く。gallery の viewer は
+  コンパイルが拒否された。`spike/wasm-rust` に限って足す（kompiro、2026-12-24）。`eval` は拒否のままになる。gallery の viewer は
   `connect-src 'none'` なので、別ファイルの wasm を取得できない
 - lexer は Unicode の文字の分類（`\p{L}`、`\p{M}`、`\p{N}`、`\p{scx=…}`）を、`parser/link-url.ts` は `new URL()` を使う。Rust の標準
   ライブラリにはどちらも無い
