@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readAdrPaths, rootGlobs } from "../adr/generated.ts";
-import { checkImports, listFiles } from "./function-imports.ts";
+import { checkImports, checkReach, listFiles, type Stop } from "./function-imports.ts";
 import { type GitFacts, parseRecord } from "./local-review-record.ts";
 import { isTestFile } from "./test-changes.ts";
 import {
@@ -86,6 +86,7 @@ describe("pathTier", () => {
     ["packages/app/src/render/share-page.ts", "high"],
     ["packages/app/src/render/repo-permalink.ts", "high"],
     ["packages/core/src/renderer/ogp-frame.ts", "high"],
+    ["packages/core/src/share/synthesize.ts", "high"],
     // Language behavior (#3505).
     ["packages/core/src/lexer/lexer.ts", "high"],
     ["packages/core/src/parser/parser.ts", "high"],
@@ -373,23 +374,23 @@ describe("classifyChange", () => {
   // Every Pages Function answers a public request, so the modules it hands that
   // request to are a security boundary too (#3799). Derived from the import
   // graph, one level deep: a new function, or a function importing a module
-  // off the boundary, fails here. What those modules import in turn is not
-  // checked (`bare-route.ts` reads the `routes.ts` constant table).
+  // off the boundary, fails here. The next test follows what they import in turn.
   //
   // esbuild, with wrangler's options, resolves what each function imports
   // (`function-imports.ts`), so the guard checks the file the bundle loads;
   // the syntax tree adds a specifier computed at run time. Both, and a Node
   // built-in, fail unless allowed below.
-  it("keeps every module a Pages Function imports directly on the security boundary", async () => {
-    const sec = (path: string) =>
-      classifyChange({ files: [modified(path)], author: "kompiro" }).securityReview;
-    const files = listFiles(REPO_ROOT, "functions").filter(
+  const functionFiles = () =>
+    listFiles(REPO_ROOT, "functions").filter(
       (path) => /\.[cm]?[jt]sx?$/.test(path) && !/\.d\.[cm]?ts$/.test(path) && !isTestFile(path),
     );
+  const sec = (path: string) =>
+    classifyChange({ files: [modified(path)], author: "kompiro" }).securityReview;
 
+  it("keeps every module a Pages Function imports directly on the security boundary", async () => {
     const { problems, imported } = await checkImports({
       root: REPO_ROOT,
-      files,
+      files: functionFiles(),
       policy: {
         // Any other package, a workspace package included (its modules are
         // not checked here), fails until it is added.
@@ -408,6 +409,74 @@ describe("classifyChange", () => {
       ]),
     );
     expect(problems).toEqual([]);
+  });
+
+  // What the request reaches further down (#3827): most of core's compile and
+  // render pipeline. Each module is on the boundary or accepted here with a
+  // reason. The walk goes on past an accepted module, so a new directory, package
+  // or built-in anywhere below a function fails until someone decides about it. A
+  // new module in an accepted directory passes: if it takes the request itself, as
+  // `ogp-frame.ts` does, put it on the boundary.
+  const LANGUAGE = "Reads only the text or tree it is given. High already, as language behavior.";
+  const PIPELINE = "Works on the compiled model in memory: no request, URL, disk or network.";
+  const STOPS: readonly Stop[] = [
+    {
+      glob: "packages/app/src/routes.ts",
+      reason: "A constant table of reserved path segments. A missing one costs one GitHub lookup.",
+    },
+    {
+      glob: "packages/core/src/{lexer,parser,resolver,spec,style,formatter,annotations}/**",
+      reason: LANGUAGE,
+    },
+    { glob: "packages/core/src/{compile,view,diff,legend,types}/**", reason: PIPELINE },
+    { glob: "packages/core/src/builtins/**", reason: "karasu's own style sheets and tables." },
+    { glob: "packages/core/src/shapes/**", reason: "karasu's own icons and their registry." },
+    {
+      glob: "packages/core/src/renderer/**",
+      reason:
+        "Draws the compiled model. The escape for the text it writes is in `svg-builder.ts`, on the boundary.",
+    },
+    {
+      glob: "packages/core/src/translate/**",
+      reason:
+        "The CLI's importers. In the bundle only for the parsers they import; no function calls them.",
+    },
+    { glob: "packages/i18n/src/**", reason: "Message catalogs and their lookup." },
+  ];
+
+  it("accounts for every module a Pages Function reaches", async () => {
+    const { problems, reached } = await checkReach({
+      root: REPO_ROOT,
+      files: functionFiles(),
+      policy: {
+        packages: new Set([
+          "@resvg/resvg-wasm",
+          // Inflates a shared URL's payload, for `inline-share.ts`.
+          "fflate",
+          // Kept by core's `translate/`, which no function calls.
+          "smol-toml",
+          "yaml",
+        ]),
+        builtins: new Set(),
+      },
+      workspace: {
+        "@karasu-tools/core": "packages/core/src/index.ts",
+        "@karasu-tools/i18n": "packages/i18n/src/index.ts",
+      },
+      onBoundary: sec,
+      stops: STOPS,
+    });
+    expect(problems).toEqual([]);
+    // Deep enough to hold the two modules this exists for, and the import resolver.
+    expect(reached).toEqual(
+      expect.arrayContaining([
+        "packages/app/src/routes.ts",
+        "packages/core/src/share/synthesize.ts",
+        "packages/core/src/fs/import-resolver.ts",
+      ]),
+    );
+    // The barrel stands for what the functions use, not for all it exports.
+    expect(reached.filter((path) => path.startsWith("packages/core/src/exporter/"))).toEqual([]);
   });
 
   // esbuild tells the guard which specifiers it bundled, not which call sites:

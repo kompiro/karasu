@@ -14,12 +14,15 @@
 //   (`import(name)`, `require("" + x)`) is reported with its line: esbuild
 //   leaves such a call alone, so it never reaches the resolver.
 //
+// `checkImports` reads the modules a function imports directly; `checkReach`
+// follows them through the whole bundle, workspace packages included (#3827).
+//
 // `require` itself is banned in `functions/**` by lint, so `import()` is the
 // only run-time load a function can write.
 
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isBuiltin } from "node:module";
-import { join, relative, resolve, sep } from "node:path";
+import { join, matchesGlob, relative, resolve, sep } from "node:path";
 import { type ParserPlugin, parse } from "@babel/parser";
 import { build, type Plugin } from "esbuild";
 
@@ -205,6 +208,143 @@ export async function checkImports(options: {
   return { problems, imported: [...imported] };
 }
 
+/** Modules the walk accepts off the boundary, and why a change to them needs no security review. */
+export interface Stop {
+  /** A repo path or glob, POSIX. */
+  glob: string;
+  reason: string;
+}
+
+/**
+ * Checks every repo module the functions' bundle keeps, however deep: each is on
+ * the boundary or matched by a stop, the packages and built-ins it loads are in
+ * the policy, and no specifier is computed or left to run time. A stop accepts a
+ * module and does not end the walk, so what that module imports is checked too. A
+ * stop that accepts nothing is a problem: it would pass a later module unseen.
+ *
+ * Only what esbuild keeps after tree shaking counts, so a workspace package's
+ * barrel stands for the modules the functions use, not for all it exports.
+ * `workspace` maps such a package to its source entry: its `dist/` is that source
+ * compiled, and is not built when the guard runs.
+ */
+export async function checkReach(options: {
+  root: string;
+  files: readonly string[];
+  policy: ImportPolicy;
+  workspace: Readonly<Record<string, string>>;
+  onBoundary: (path: string) => boolean;
+  stops: readonly Stop[];
+}): Promise<{ problems: string[]; reached: string[] }> {
+  const { files, policy, workspace, onBoundary, stops } = options;
+  const root = realpathSync(options.root);
+  /** Who first imported each module, to name in a problem. */
+  const importedFrom = new Map<string, string>();
+  /** Imports that load no repo file and are not allowed. */
+  const unloadable: { importer: string; specifier: string; problem: string }[] = [];
+  /** The specifiers esbuild asked to resolve in each module. */
+  const bundled = new Map<string, Set<string>>();
+  const RESOLVING = Symbol("resolving");
+  const plugin: Plugin = {
+    name: "reach",
+    setup(b) {
+      b.onResolve({ filter: /.*/ }, async (args) => {
+        if (args.kind === "entry-point" || args.pluginData === RESOLVING) return undefined;
+        const { importer, path: specifier } = args;
+        const seen = bundled.get(importer) ?? new Set();
+        bundled.set(importer, seen.add(specifier));
+        const leave = (problem?: string) => {
+          if (problem) unloadable.push({ importer, specifier, problem });
+          return { path: specifier, external: true };
+        };
+        if (isBuiltin(specifier)) {
+          const name = specifier.startsWith("node:") ? specifier : `node:${specifier}`;
+          return leave(
+            policy.builtins.has(name) ? undefined : `Node built-in "${name}" is not allowed`,
+          );
+        }
+        const relativeSpecifier = /^[./]/.test(specifier);
+        const name = packageName(specifier);
+        const source =
+          !relativeSpecifier && Object.hasOwn(workspace, name) ? workspace[name] : null;
+        if (source !== null && specifier !== name) {
+          return leave(`"${specifier}" is not the entry of the workspace package "${name}"`);
+        }
+        const found =
+          source !== null
+            ? { path: resolve(root, source), errors: [] }
+            : await b.resolve(specifier, {
+                kind: args.kind,
+                importer,
+                resolveDir: args.resolveDir,
+                pluginData: RESOLVING,
+              });
+        if (found.errors.length > 0) return leave(`"${specifier}" does not resolve`);
+        const path = realpathSync(found.path);
+        const repoPath = toRepoPath(root, path);
+        if (repoPath.startsWith("../") || repoPath.includes("node_modules/")) {
+          if (relativeSpecifier) return leave(`"${specifier}" leaves the repository's sources`);
+          return leave(policy.packages.has(name) ? undefined : `package "${name}" is not allowed`);
+        }
+        if (!importedFrom.has(path)) importedFrom.set(path, importer);
+        return { path };
+      });
+    },
+  };
+  let kept: string[];
+  try {
+    const { metafile } = await build({
+      ...wranglerOptions(root),
+      entryPoints: files.map((file) => resolve(root, file)),
+      // Never written; esbuild wants a directory for more than one entry.
+      outdir: resolve(root, "unwritten"),
+      metafile: true,
+      plugins: [plugin],
+    });
+    const inputs = Object.values(metafile.outputs).flatMap((o) => Object.entries(o.inputs));
+    kept = [
+      ...new Set(
+        inputs.filter(([, i]) => i.bytesInOutput > 0).map(([path]) => resolve(root, path)),
+      ),
+    ];
+  } catch (error) {
+    return { problems: [`does not build: ${(error as Error).message}`], reached: [] };
+  }
+
+  const problems: string[] = [];
+  const entries = new Set(files.map((file) => realpathSync(resolve(root, file))));
+  const accepted = new Set<Stop>();
+  for (const path of kept) {
+    const file = toRepoPath(root, path);
+    const result = readImports(file, readFileSync(path, "utf-8"));
+    if ("error" in result) {
+      problems.push(`${file}: does not parse: ${result.error}`);
+      continue;
+    }
+    for (const { line, specifier, call } of result.imports) {
+      if (specifier === null) problems.push(`${file}:${line}: computed import specifier`);
+      else if (call && !bundled.get(path)?.has(specifier))
+        problems.push(`${file}:${line}: "${specifier}" is loaded at run time, not bundled`);
+    }
+    for (const u of unloadable.filter((x) => x.importer === path)) {
+      const line = result.imports.find((i) => i.specifier === u.specifier)?.line;
+      problems.push(`${file}${line === undefined ? "" : `:${line}`}: ${u.problem}`);
+    }
+    if (entries.has(path) || onBoundary(file)) continue;
+    const by = stops.filter((stop) => matchesGlob(file, stop.glob));
+    for (const stop of by) accepted.add(stop);
+    if (by.length === 0) {
+      const from = importedFrom.get(path);
+      problems.push(
+        `${file}: off the boundary, imported by ${from ? toRepoPath(root, from) : "a function"}`,
+      );
+    }
+  }
+  for (const stop of stops) {
+    if (!accepted.has(stop)) problems.push(`stop "${stop.glob}" accepts no module`);
+  }
+  return { problems, reached: kept.map((path) => toRepoPath(root, path)) };
+}
+
 /**
  * One import the bundle keeps, resolved by esbuild: the file it loads,
  * `builtin`, or null when it does not resolve.
@@ -229,6 +369,17 @@ interface Bundle {
 // `.js` read as JSX; no `preserveSymlinks`, so a link resolves from its target.
 const WRANGLER_CONDITIONS = ["workerd", "worker", "browser"];
 const WRANGLER_LOADER = { ".js": "jsx", ".mjs": "jsx", ".cjs": "jsx" } as const;
+
+const wranglerOptions = (root: string) =>
+  ({
+    absWorkingDir: root,
+    bundle: true,
+    write: false,
+    format: "esm",
+    conditions: WRANGLER_CONDITIONS,
+    loader: WRANGLER_LOADER,
+    logLevel: "silent",
+  }) as const;
 
 /**
  * The imports esbuild keeps in `entry`, each resolved by esbuild itself. Only
@@ -271,14 +422,8 @@ async function bundledImports(root: string, entry: string): Promise<Bundle> {
     },
   };
   await build({
+    ...wranglerOptions(root),
     entryPoints: [entry],
-    absWorkingDir: root,
-    bundle: true,
-    write: false,
-    format: "esm",
-    conditions: WRANGLER_CONDITIONS,
-    loader: WRANGLER_LOADER,
-    logLevel: "silent",
     plugins: [direct],
   });
   return { imports, otherImporters };

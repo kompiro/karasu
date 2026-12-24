@@ -117,6 +117,9 @@ const SECURITY_TIER_GLOBS: readonly string[] = [
   // page, permalink resolution, the SVG `/render?format=png` rasterizes.
   // `tier.test.ts` keeps every module a function imports on this list.
   "packages/app/src/render/**",
+  // Fetches a stranger's repository through the import resolver and bundles its
+  // files into the payload a permalink answers with (#3827).
+  "packages/core/src/share/synthesize.ts",
   // Writes the `/render` query's `bg` into the OGP frame's SVG (#3773).
   "packages/core/src/renderer/ogp-frame.ts",
   // DOMPurify and `dangerouslySetInnerHTML`.
