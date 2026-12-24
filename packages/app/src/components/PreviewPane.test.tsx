@@ -739,7 +739,9 @@ describe("PreviewPane", () => {
         />,
       );
 
-      expect(container.querySelector(".diagnostic-banner__item")?.textContent).toMatch(/^Line 4: /);
+      expect(container.querySelector(".diagnostic-banner__item")?.textContent).toMatch(
+        /^KRS012 Line 4: /,
+      );
     });
 
     it("spells the line label in the UI locale", () => {
@@ -753,7 +755,9 @@ describe("PreviewPane", () => {
         "ja",
       );
 
-      expect(container.querySelector(".diagnostic-banner__item")?.textContent).toMatch(/^4 行目: /);
+      expect(container.querySelector(".diagnostic-banner__item")?.textContent).toMatch(
+        /^KRS012 4 行目: /,
+      );
     });
 
     it("names the file when the position is in another one", () => {
@@ -767,7 +771,7 @@ describe("PreviewPane", () => {
       );
 
       const text = container.querySelector(".diagnostic-banner__item")?.textContent ?? "";
-      expect(text).toMatch(/^slices\/legacy\.krs:12: /);
+      expect(text).toMatch(/^KRS012 slices\/legacy\.krs:12: /);
       expect(text).not.toContain("Line 12");
     });
 
@@ -787,7 +791,38 @@ describe("PreviewPane", () => {
       const items = [...container.querySelectorAll(".diagnostic-banner__item")].map(
         (el) => el.textContent?.split(": ")[0],
       );
-      expect(items).toEqual(["a.krs:3", "b.krs:3"]);
+      expect(items).toEqual(["KRS012 a.krs:3", "KRS012 b.krs:3"]);
+    });
+  });
+
+  // #3712: the banner's rows carry the ID the CLI prints for the same finding.
+  describe("diagnostic banner ID", () => {
+    const missing = {
+      severity: "error" as const,
+      code: "file-not-found" as const,
+      params: { filePath: "./missing.krs" },
+    };
+
+    it("puts the ID first in the row, as a link to the catalog in a new tab", () => {
+      const { container } = render(<PreviewPane {...baseProps()} diagnostics={[missing]} />);
+
+      const item = container.querySelector(".diagnostic-banner__item");
+      const link = item?.querySelector("a");
+      expect(item?.firstElementChild).toBe(link);
+      expect(link?.textContent).toBe("KRS080");
+      expect(link?.getAttribute("href")).toBe("https://kompiro.github.io/karasu/spec/diagnostics/");
+      expect(link?.getAttribute("target")).toBe("_blank");
+      expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
+    });
+
+    it("keeps the ID and moves the link to the ja catalog under the ja locale", () => {
+      const { container } = render(<PreviewPane {...baseProps()} diagnostics={[missing]} />, "ja");
+
+      const link = container.querySelector(".diagnostic-banner__item a");
+      expect(link?.textContent).toBe("KRS080");
+      expect(link?.getAttribute("href")).toBe(
+        "https://kompiro.github.io/karasu/ja/spec/diagnostics/",
+      );
     });
   });
 
