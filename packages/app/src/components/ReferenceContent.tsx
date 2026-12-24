@@ -4,7 +4,7 @@ import type { GroupingConstructInfo, RefView } from "@karasu-tools/core";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useClipboardCopy } from "../hooks/useClipboardCopy.js";
-import { DOCS_SITE_ROUTES, docsSiteUrl } from "../utils/docs-site-links.js";
+import { DOCS_SITE_ROUTES, docsSiteUrl } from "@karasu-tools/i18n";
 import type { ActiveView } from "../state/app-reducer.js";
 import { useTranslation } from "../i18n/index.js";
 import { useTheme } from "../theme/index.js";

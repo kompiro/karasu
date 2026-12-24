@@ -132,6 +132,20 @@
   content: "ℹ";
 }
 
+/* ── Diagnostic ID ──────────────────────────────────────────────── */
+/* The link to the catalog, in the banner and the warnings panel. It takes the
+   row's colour, so the severity stays readable; the underline marks the link. */
+.diagnostic-id {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+}
+.diagnostic-id:hover,
+.diagnostic-id:focus-visible {
+  text-decoration-style: solid;
+}
+
 /* ── Error State Overlay ────────────────────────────────────────── */
 .preview-pane--has-errors .preview-container svg {
   opacity: 0.45;

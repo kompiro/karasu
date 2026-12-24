@@ -4,6 +4,7 @@ import { warningSeverity } from "@karasu-tools/core";
 import { useFormattedWarning } from "../i18n/format-warning.js";
 import { useTranslation } from "../i18n/index.js";
 import { diagnosticLocationLabel, findingKeys } from "../utils/diagnostic-location.js";
+import { DiagnosticIdLink } from "./DiagnosticIdLink.js";
 
 interface WarningPanelProps {
   warnings: Warning[];
@@ -57,7 +58,7 @@ export function WarningPanel({ warnings, currentFilePath, displayRoot }: Warning
             return (
               <li key={keys[i]} className={`warning-item warning-item--${severity}`}>
                 <span className={`warning-icon ${severity}`}>{SEVERITY_ICON[severity]}</span>
-                {location ? `${location}: ${message}` : message}
+                <DiagnosticIdLink code={w.kind} /> {location ? `${location}: ${message}` : message}
                 {details.length > 0 && (
                   <div className="warning-details">
                     {details.map((d) => (
