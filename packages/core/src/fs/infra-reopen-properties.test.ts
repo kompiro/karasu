@@ -129,7 +129,8 @@ describe.each(PLACES)("a reopened database, %s (#4234)", (_n, wrap) => {
     expect(says).toMatchObject({ label: "Y", tags: ["x", "y"], links: ["https://x", "https://y"] });
     const x = cache.get("/p/x.krs");
     const own = x?.databases[0] ?? x?.systems[0].children[0];
-    expect(own).toMatchObject({ label: undefined, tags: ["x"], annotations: [] });
+    expect(own).toMatchObject({ tags: ["x"], annotations: [] });
+    expect(own?.label).toBeUndefined();
     expect(own?.properties.links.map((l) => l.url)).toEqual(["https://x"]);
   });
 });
