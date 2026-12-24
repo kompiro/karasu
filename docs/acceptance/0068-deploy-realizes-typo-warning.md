@@ -14,7 +14,7 @@ type: product
 ## 前提条件
 
 - 任意の `.krs` を編集できる状態
-- 診断パネル が表示されている
+- 診断パネルが表示されている
 
 ## 受け入れ条件
 
@@ -47,11 +47,11 @@ deploy Production {
 }
 ```
 
-→ 診断パネル に「Deploy node "ecommerceApp" realizes "ECommrce" but no service or domain with that id exists」と表示される（日本語ロケールでは「デプロイノード "ecommerceApp" の realizes "ECommrce" を解決できる service / domain が見つかりません」）。
+→ 診断パネルに「Deploy node "ecommerceApp" realizes "ECommrce" but no service or domain with that id exists」と表示される（日本語ロケールでは「デプロイノード "ecommerceApp" の realizes "ECommrce" を解決できる service / domain が見つかりません」）。
 
 ### 3. タイポを直すと警告が消える
 
-`Ordr` → `Order` のような修正を行うと、PR #893 で入った fingerprint 改善により 診断パネル から該当警告が消える。
+`Ordr` → `Order` のような修正を行うと、PR #893 で入った fingerprint 改善により診断パネルから該当警告が消える。
 
 ### 4. 1 ノードに複数 typo があれば各々で警告
 

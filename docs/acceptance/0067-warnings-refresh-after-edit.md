@@ -6,20 +6,20 @@ type: product
 
 ## 概要
 
-`.krs` を編集した結果として警告 (`warning.*`) や診断 (`diagnostic.*`) の集合が変化した場合、診断パネル の表示が**両方向に**正しく更新されることを確認する
+`.krs` を編集した結果として警告 (`warning.*`) や診断 (`diagnostic.*`) の集合が変化した場合、診断パネルの表示が**両方向に**正しく更新されることを確認する
 （Issue [#891](https://github.com/kompiro/karasu/issues/891)）。
 
 これまで view hooks (`useSystemView` / `useDeployView` / `useOrgView`) の compile 結果は SVG 文字列のみで早期リターンを判定していたため、
-グラフ構造が変わらないが警告だけが変わる編集（例: `client.handles` のドメイン参照を typo → 修正）で 診断パネル が古い状態に固着していた。
+グラフ構造が変わらないが警告だけが変わる編集（例: `client.handles` のドメイン参照を typo → 修正）で診断パネルが古い状態に固着していた。
 
 ## 前提条件
 
 - 任意の `.krs` を編集できる状態
-- 診断パネル が表示されている
+- 診断パネルの見出しが表示されている
 
 ## 受け入れ条件
 
-### 1. 警告を発生させる修正で 診断パネル に出る
+### 1. 警告を発生させる修正で診断パネルに出る
 
 新規プロジェクトを作って以下を保存する:
 
@@ -31,7 +31,7 @@ system S {
 }
 ```
 
-→ 診断パネル に警告は表示されない。
+→ 診断パネルに警告は表示されない。見出しを押して一覧を開いておく（開いて始まるかは、モデルを開いたときだけ決まる。#3179）。
 
 続いて `handles Order` を `handles Ordr` (typo) に変える:
 
@@ -43,15 +43,15 @@ system S {
 }
 ```
 
-→ 数百ミリ秒後に 診断パネル に「Client "WebApp" declares handles "Ordr"...」が表示される。
+→ 数百ミリ秒後に診断パネルに「Client "WebApp" declares handles "Ordr"...」が表示される。
 
 > ✅ Automated — `packages/e2e/tests/at-0067-warnings-refresh-after-edit.spec.ts` › `an unresolved handles warning appears on the typo and clears on the fix`
 
-### 2. 警告を解消する修正で 診断パネル から消える
+### 2. 警告を解消する修正で診断パネルから消える
 
 上記の typo 状態から `Ordr` を `Order` に直す。
 
-→ 数百ミリ秒後に 診断パネル が空になる（警告が残らない）。
+→ 数百ミリ秒後に診断パネルが空になる（警告が残らない）。
 
 > ✅ Automated — `packages/e2e/tests/at-0067-warnings-refresh-after-edit.spec.ts` › `an unresolved handles warning appears on the typo and clears on the fix`
 

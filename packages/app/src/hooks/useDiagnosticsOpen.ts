@@ -10,14 +10,15 @@ import { warningSeverity } from "@karasu-tools/core";
  * It lives apart from the panel because the matrix view draws no panel, and the
  * reader's choice has to survive a visit there.
  *
- * @param modelPath The entry the findings were compiled from, `null` before the
- * first compile. A new one is a model being opened.
+ * @param modelPath The open entry the findings belong to, `null` while its
+ * compile is pending. A new one is a model being opened.
+ * @returns `modelPath` is the model `open` was decided for.
  */
 export function useDiagnosticsOpen(
   modelPath: string | null,
   diagnostics: readonly Diagnostic[],
   warnings: readonly Warning[],
-): { open: boolean; toggle: () => void } {
+): { open: boolean; modelPath: string | null; toggle: () => void } {
   const [state, setState] = useState<{ modelPath: string | null; open: boolean }>({
     modelPath: null,
     open: false,
@@ -31,7 +32,7 @@ export function useDiagnosticsOpen(
     setState({ modelPath, open });
   }
   return {
-    open: state.open,
+    ...state,
     toggle: () => setState((current) => ({ ...current, open: !current.open })),
   };
 }

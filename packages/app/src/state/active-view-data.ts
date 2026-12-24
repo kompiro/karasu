@@ -23,7 +23,7 @@ export interface ActiveViewData {
   svg: string;
   diagnostics: Diagnostic[];
   warnings: Warning[];
-  /** The entry these findings were compiled from; `null` before the first compile (#3179). */
+  /** The open entry these findings belong to; `null` while its compile is pending (#3179). */
   settledEntryPath: string | null;
   viewPath: string[];
   breadcrumbItems: BreadcrumbItem[];

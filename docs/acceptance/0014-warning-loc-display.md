@@ -1,8 +1,8 @@
-# AT-0014: 診断パネル に loc 情報を表示
+# AT-0014: 診断パネルに loc 情報を表示
 
 ## 概要
 
-`Warning.loc` が存在する場合、診断パネル に `Line N:` 形式で行番号を表示する。
+`Warning.loc` が存在する場合、診断パネルに `Line N:` 形式で行番号を表示する。開いている文書以外のファイルにある位置は、`<パス>:N:` 形式で示す。
 
 ## 前提条件
 
@@ -22,7 +22,7 @@ system "Example" {
 }
 ```
 
-2. 診断パネル に `domain "billing" appears under multiple services` のような info 通知が表示される（ℹ アイコン）
+2. 診断パネルに `domain "billing" appears under multiple services` のような info 通知が表示される（ℹ アイコン）
 3. **確認**: 行番号プレフィックス（`Line N:`）が**表示されない**こと
 
 ### ケース2: loc あり Warning の表示
@@ -35,7 +35,7 @@ deploy "prod" {
 }
 ```
 
-2. 診断パネル に `missing-runtime` / `missing-realizes` の警告が表示される
+2. 診断パネルに `missing-runtime` / `missing-realizes` の警告が表示される
 3. **確認**: `Line N: デプロイノード "api" に runtime が指定されていません` のように行番号プレフィックスが表示されること
 
 ## 自動テスト

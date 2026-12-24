@@ -173,7 +173,7 @@ describe("PreviewColumn", () => {
       expect(getByText("Root")).toBeTruthy();
     });
 
-    it("shows system warnings", () => {
+    it("shows system warnings", async () => {
       const props = makeProps({
         activeView: "system",
         systemView: {
@@ -186,7 +186,7 @@ describe("PreviewColumn", () => {
         },
       });
       const { container } = renderPreview(props);
-      fireEvent.click(container.querySelector(".diagnostics-panel__header")!);
+      await userEvent.setup().click(container.querySelector(".diagnostics-panel__header")!);
       // sysWarning is a domain-dispersal warning with domainId "sys-domain";
       // formatWarning renders that id into the message.
       expect(container.textContent).toContain("sys-domain");
@@ -202,7 +202,7 @@ describe("PreviewColumn", () => {
       expect(queryByText("Root")).toBeNull();
     });
 
-    it("shows deploy warnings when deploy is active", () => {
+    it("shows deploy warnings when deploy is active", async () => {
       const depWarning: Warning = { kind: "missing-runtime", params: { nodeId: "dep-node" } };
       const props = makeProps({
         activeView: "deploy",
@@ -216,7 +216,7 @@ describe("PreviewColumn", () => {
         },
       });
       const { container } = renderPreview(props);
-      fireEvent.click(container.querySelector(".diagnostics-panel__header")!);
+      await userEvent.setup().click(container.querySelector(".diagnostics-panel__header")!);
       // depWarning is a missing-runtime warning with nodeId "dep-node".
       expect(container.textContent).toContain("dep-node");
       expect(container.textContent).not.toContain("sys-domain");
@@ -237,7 +237,7 @@ describe("PreviewColumn", () => {
       expect(getByText("OrgRoot")).toBeTruthy();
     });
 
-    it("shows org warnings when activeView=org", () => {
+    it("shows org warnings when activeView=org", async () => {
       const props = makeProps({
         activeView: "org",
         systemView: {
@@ -250,7 +250,7 @@ describe("PreviewColumn", () => {
         },
       });
       const { container } = renderPreview(props);
-      fireEvent.click(container.querySelector(".diagnostics-panel__header")!);
+      await userEvent.setup().click(container.querySelector(".diagnostics-panel__header")!);
       // orgWarning is a domain-dispersal warning with domainId "org-domain".
       expect(container.textContent).toContain("org-domain");
       expect(container.textContent).not.toContain("sys-domain");
@@ -457,7 +457,7 @@ describe("PreviewColumn", () => {
       expect(zoomLayer(container)?.style.transform).toContain("scale(1)");
     });
 
-    it("lists the entity view's own diagnostics under the diagram", () => {
+    it("lists the entity view's own diagnostics under the diagram", async () => {
       const props = makeProps({
         activeView: "system",
         isEntityViewOpen: true,
@@ -473,7 +473,7 @@ describe("PreviewColumn", () => {
         ],
       });
       const { container } = renderPreview(props);
-      fireEvent.click(container.querySelector(".diagnostics-panel__header")!);
+      await userEvent.setup().click(container.querySelector(".diagnostics-panel__header")!);
       const list = container.querySelector(".diagnostics-panel__list");
       expect(list?.textContent).toContain("core_data");
       expect(list?.textContent).toContain("Order");
@@ -481,7 +481,7 @@ describe("PreviewColumn", () => {
   });
 
   // #3179: the matrix view draws no list, so its open state must not live there.
-  it("keeps the diagnostics list as the reader left it across the matrix view", () => {
+  it("keeps the diagnostics list as the reader left it across the matrix view", async () => {
     const error: Diagnostic = {
       severity: "error",
       code: "file-not-found",
@@ -500,7 +500,7 @@ describe("PreviewColumn", () => {
     const { container, rerender } = rtlRender(tree("system"));
     const header = () => container.querySelector(".diagnostics-panel__header");
     expect(header()?.getAttribute("aria-expanded")).toBe("true");
-    fireEvent.click(header()!);
+    await userEvent.setup().click(header()!);
 
     rerender(tree("matrix"));
     expect(header()).toBeNull();

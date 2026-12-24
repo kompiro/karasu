@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from "vitest";
-import { render as rtlRender, fireEvent, cleanup } from "@testing-library/react";
+import { render as rtlRender, cleanup } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ComponentProps, ReactElement } from "react";
 
 afterEach(cleanup);
@@ -188,8 +189,12 @@ type PanelProps = Omit<ComponentProps<typeof DiagnosticsPanel>, "open" | "onTogg
 
 /** The panel with its open state, wired as `PreviewColumn` wires them. */
 function Wired(props: PanelProps) {
-  const { open, toggle } = useDiagnosticsOpen(props.modelPath, props.diagnostics, props.warnings);
-  return <DiagnosticsPanel {...props} open={open} onToggle={toggle} />;
+  const { toggle, ...state } = useDiagnosticsOpen(
+    props.modelPath,
+    props.diagnostics,
+    props.warnings,
+  );
+  return <DiagnosticsPanel {...props} {...state} onToggle={toggle} />;
 }
 
 /** The panel for an open model; a test passes only what it is about. */
@@ -225,9 +230,9 @@ const header = (c: HTMLElement) => c.querySelector<HTMLElement>(".diagnostics-pa
 const isOpen = (c: HTMLElement) => c.querySelector(".diagnostics-panel__list") !== null;
 const items = (c: HTMLElement) => [...c.querySelectorAll(".diagnostics-panel__item")];
 /** Renders with the list open, whatever severity the findings are. */
-function renderOpen(ui: ReactElement, locale?: "en" | "ja") {
+async function renderOpen(ui: ReactElement, locale?: "en" | "ja") {
   const result = render(ui, locale);
-  if (!isOpen(result.container)) fireEvent.click(header(result.container));
+  if (!isOpen(result.container)) await userEvent.setup().click(header(result.container));
   return result;
 }
 
@@ -287,9 +292,9 @@ describe("DiagnosticsPanel starting state", () => {
   });
 
   // Moving to a view that has not compiled yet is not opening a model.
-  it("keeps the reader's choice through a view that is still compiling", () => {
+  it("keeps the reader's choice through a view that is still compiling", async () => {
     const { container, rerender } = render(panel({ warnings: [conflict] }));
-    fireEvent.click(header(container));
+    await userEvent.setup().click(header(container));
     rerender(panel({ modelPath: null }));
     rerender(panel({ warnings: [conflict] }));
     expect(isOpen(container)).toBe(false);
@@ -297,11 +302,11 @@ describe("DiagnosticsPanel starting state", () => {
 });
 
 describe("DiagnosticsPanel header", () => {
-  it("closes and opens the list", () => {
+  it("closes and opens the list", async () => {
     const { container } = render(panel({ warnings: [conflict] }));
-    fireEvent.click(header(container));
+    await userEvent.setup().click(header(container));
     expect(isOpen(container)).toBe(false);
-    fireEvent.click(header(container));
+    await userEvent.setup().click(header(container));
     expect(isOpen(container)).toBe(true);
   });
 
@@ -335,13 +340,13 @@ describe("DiagnosticsPanel rows", () => {
     ["\u26A0", { warnings: [makeWarning("invalid-owns")] }],
     ["\u2139", { warnings: [makeWarning("missing-runtime")] }],
     ["\u2139", { warnings: [makeWarning("missing-realizes")] }],
-  ])("shows the %s icon for the severity", (icon, props) => {
-    const { container } = renderOpen(panel(props));
+  ])("shows the %s icon for the severity", async (icon, props) => {
+    const { container } = await renderOpen(panel(props));
     expect(container.querySelector(".diagnostics-panel__icon")?.textContent).toBe(icon);
   });
 
-  it("shows a warning's detail lines", () => {
-    const { container } = renderOpen(panel({ warnings: [dispersal] }));
+  it("shows a warning's detail lines", async () => {
+    const { container } = await renderOpen(panel({ warnings: [dispersal] }));
     expect(container.querySelectorAll(".diagnostics-panel__details > div").length).toBeGreaterThan(
       0,
     );
@@ -379,30 +384,30 @@ describe("DiagnosticsPanel location", () => {
     ["a warning", (l: number, f: string) => ({ warnings: [{ ...dispersal, loc: at(l, f) }] })],
   ] as const;
 
-  it("names no place for a finding without a position", () => {
-    const { container } = renderOpen(panel({ warnings: [dispersal] }));
+  it("names no place for a finding without a position", async () => {
+    const { container } = await renderOpen(panel({ warnings: [dispersal] }));
     expect(items(container)[0]?.textContent).not.toContain("Line");
   });
 
   describe.each(sources)("of %s", (_name, props) => {
-    it("is a line of the open document, in the UI locale", () => {
-      const en = renderOpen(panel(props(12, MODEL)));
+    it("is a line of the open document, in the UI locale", async () => {
+      const en = await renderOpen(panel(props(12, MODEL)));
       expect(items(en.container)[0]?.textContent).toMatch(/KRS\d+ Line 12: /);
       cleanup();
-      const ja = renderOpen(panel(props(12, MODEL)), "ja");
+      const ja = await renderOpen(panel(props(12, MODEL)), "ja");
       expect(items(ja.container)[0]?.textContent).toMatch(/KRS\d+ 12 行目: /);
     });
 
-    it("names the file when it is another one", () => {
-      const { container } = renderOpen(panel(props(12, "/projects/shop/slices/legacy.krs")));
+    it("names the file when it is another one", async () => {
+      const { container } = await renderOpen(panel(props(12, "/projects/shop/slices/legacy.krs")));
       expect(items(container)[0]?.textContent).toMatch(/KRS\d+ slices\/legacy\.krs:12: /);
     });
   });
 
   // Same code, same message, same offset, two files: an offset key would
   // collide, and the location is what tells a reader which is which.
-  it("lists same-offset findings from two files as two items", () => {
-    const { container } = renderOpen(
+  it("lists same-offset findings from two files as two items", async () => {
+    const { container } = await renderOpen(
       panel({
         warnings: ["a", "b"].map((f) => ({ ...dispersal, loc: at(3, `/projects/shop/${f}.krs`) })),
       }),
@@ -421,8 +426,8 @@ describe("DiagnosticsPanel diagnostic ID", () => {
     ["a diagnostic", { diagnostics: [missing] }, "KRS080"],
     ["a warning", { warnings: [dispersal] }, "KRS064"],
   ])("of %s", (_name, props, id) => {
-    it("follows the severity icon, as a link to the catalog in a new tab", () => {
-      const { container } = renderOpen(panel(props));
+    it("follows the severity icon, as a link to the catalog in a new tab", async () => {
+      const { container } = await renderOpen(panel(props));
 
       const link = container.querySelector(".diagnostics-panel__icon")?.nextElementSibling;
       expect(link?.textContent).toBe(id);
@@ -431,8 +436,8 @@ describe("DiagnosticsPanel diagnostic ID", () => {
       expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
     });
 
-    it("stays the same under the ja locale, and the link moves to the ja catalog", () => {
-      const { container } = renderOpen(panel(props), "ja");
+    it("stays the same under the ja locale, and the link moves to the ja catalog", async () => {
+      const { container } = await renderOpen(panel(props), "ja");
 
       const link = container.querySelector(".diagnostics-panel__item a");
       expect(link?.textContent).toBe(id);

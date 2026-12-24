@@ -60,5 +60,5 @@
 
 ## 受け入れ条件（手動）
 
-- [ ] app のプレビューで、1 つの `database` を 2 つの service が参照する `index.krs` を開くと、診断パネル に ℹ（info）アイコンで `database "..." is shared by 2 services`（ja locale では `database "..." は 2 個の service から参照されています`）が表示され、details に参照元 service 名が並ぶ
+- [ ] app のプレビューで、1 つの `database` を 2 つの service が参照する `index.krs` を開くと、診断パネルに ℹ（info）アイコンで `database "..." is shared by 2 services`（ja locale では `database "..." は 2 個の service から参照されています`）が表示され、details に参照元 service 名が並ぶ
 - [ ] 同じ内容で VS Code 拡張（LSP）の Problems パネルに Information 重要度の診断が出て、ジャンプ先が `database` 宣言行になる

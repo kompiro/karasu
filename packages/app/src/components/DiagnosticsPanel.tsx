@@ -14,7 +14,7 @@ interface DiagnosticsPanelProps {
   /** From `useDiagnosticsOpen`. */
   open: boolean;
   onToggle: () => void;
-  /** Remeasures an open list's height when another model opens. */
+  /** The model shown. An open list takes a new height when another one opens. */
   modelPath: string | null;
   /**
    * The open document and the directory other files are shown relative to. A

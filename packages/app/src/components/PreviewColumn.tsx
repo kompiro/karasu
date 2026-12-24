@@ -488,7 +488,7 @@ export function PreviewColumn() {
         warnings={view.warnings}
         open={diagnosticsList.open}
         onToggle={diagnosticsList.toggle}
-        modelPath={view.settledEntryPath}
+        modelPath={diagnosticsList.modelPath}
         currentFilePath={currentFilePath}
         displayRoot={displayRoot}
       />
