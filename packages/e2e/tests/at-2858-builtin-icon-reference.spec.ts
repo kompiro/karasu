@@ -30,12 +30,13 @@ for (const colorScheme of ["dark", "light"] as const) {
       // twice on one theme if the window ignored the scheme.
       await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
 
-      const { surface, icons, overflow } = await table.evaluate((el) => {
+      const { surface, ink, icons, overflow } = await table.evaluate((el) => {
         // The panel scrolls, so it is what a too-wide table overflows: the
         // document itself never grows.
         const panel = el.closest(".reference-panel-content")!;
         return {
           surface: getComputedStyle(document.querySelector(".reference-window")!).backgroundColor,
+          ink: getComputedStyle(el.querySelector(".reference-icon")!).color,
           overflow: panel.scrollWidth - panel.clientWidth,
           icons: [...el.querySelectorAll("tbody tr")].map((tr) => {
             const svg = tr.querySelector("svg");
@@ -45,7 +46,10 @@ for (const colorScheme of ["dark", "light"] as const) {
               size: [box?.width, box?.height],
               paints: [...(svg?.children ?? [])].flatMap((shape) => {
                 const { fill, stroke } = getComputedStyle(shape);
-                return [fill, stroke].filter((c) => c !== "none");
+                // Shapes with no `fill` are straight strokes: they have no inside
+                // to paint, but still compute to the default black.
+                const used = shape.hasAttribute("fill") ? [fill, stroke] : [stroke];
+                return used.filter((c) => c !== "none");
               }),
             };
           }),
@@ -53,11 +57,12 @@ for (const colorScheme of ["dark", "light"] as const) {
       });
 
       expect(overflow).toBe(0);
+      expect(contrastRatio(ink, surface)).toBeGreaterThanOrEqual(3);
       expect(icons.length).toBeGreaterThanOrEqual(30);
       for (const icon of icons) {
         expect(icon.size, icon.name!).toEqual([20, 20]);
-        const ratios = icon.paints.map((c) => contrastRatio(c, surface));
-        expect(Math.max(...ratios), icon.name!).toBeGreaterThanOrEqual(3);
+        expect(icon.paints, icon.name!).toContain(ink);
+        expect([ink, surface], icon.name!).toEqual(expect.arrayContaining(icon.paints));
       }
 
       // `usecase` is a disc with a U cut out of it: the second color has to be

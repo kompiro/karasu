@@ -199,6 +199,7 @@ export function pictogramGroup(
 /**
  * Render the pictogram for a registered icon as an inline SVG string.
  * The returned SVG has a fixed viewBox of "0 0 20 20" and the given pixel size.
+ * A built-in drawing is not clipped to it: the `client` frame reaches past the box.
  * Returns undefined if the icon or its pictogramBody is not found.
  *
  * @param iconName - The registered icon name (e.g. "service", "user-card")
@@ -218,12 +219,14 @@ export function renderPictogram(
   if (!def?.pictogramBody) return undefined;
 
   let body = def.pictogramBody;
+  let overflow = "";
   if (def.builtIn) {
+    overflow = ' overflow="visible"';
     body = body.replace(/\{\{color\}\}/g, color);
     if (fill !== undefined) body = body.replace(/\{\{fill\}\}/g, fill);
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PICTOGRAM_SIZE} ${PICTOGRAM_SIZE}" width="${size}" height="${size}">${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PICTOGRAM_SIZE} ${PICTOGRAM_SIZE}" width="${size}" height="${size}"${overflow}>${body}</svg>`;
 }
 
 /**

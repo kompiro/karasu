@@ -227,6 +227,10 @@ describe("renderPictogram", () => {
     expect(result).toContain("{{color}}");
   });
 
+  it("lets a built-in drawing reach past the 20x20 box, so the client frame keeps its bottom edge (#2858)", () => {
+    expect(renderPictogram("client", "#FF0000")).toMatch(/^<svg [^>]*overflow="visible"/);
+  });
+
   it("returns undefined for unknown icon name", () => {
     const result = renderPictogram("no-such-icon", "#FFFFFF");
     expect(result).toBeUndefined();
