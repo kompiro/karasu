@@ -49,6 +49,8 @@ function makeStyles(nodeMap: Map<string, ResolvedNodeStyle> = new Map()): Resolv
     defaultEdgeStyle: DEFAULT_EDGE_STYLE,
     layoutHints: new Map(),
     layoutHintsByPath: new Map(),
+    orgNodesByPath: new Map(),
+    orgLayoutHintsByPath: new Map(),
     warnings: [],
   };
 }

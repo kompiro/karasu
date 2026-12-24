@@ -122,7 +122,7 @@ export function buildDrillDownSvg(
 
   const { sheets, diagnostics } = buildStyles(displayMode, styleSource, theme, badgeLabels);
   const { stylesOf } = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
-  const ownerIndex = krsFile.ownerIndex ?? new Map();
+  const ownerIndex = krsFile.ownerTeamKeys ?? new Map();
   const teamLabels = buildTeamLabelIndex(krsFile);
   const groupLabels = buildGroupLabelIndex(krsFile, groupBy);
   const facetOverlay = resolveFacetOverlay(krsFile, selectedFacets);
@@ -243,7 +243,7 @@ export function renderEntityView(
       hasContent: false,
     };
   }
-  const ownerIndex = krsFile.ownerIndex ?? new Map();
+  const ownerIndex = krsFile.ownerTeamKeys ?? new Map();
   const legendOptions = buildLegendRenderOptions(krsFile, sheets);
   // Grouping resolves per view: entity members frame here, like any other
   // level (#1983). No `interactive` / `collapsedGroups` — frames only, the
@@ -600,7 +600,7 @@ export function buildAllViewsSvg(
   if (systemRootSlice.childNodes.length > 0) {
     const pages = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
     styleWarningPasses.push(pages.warnings);
-    const ownerIndex = krsFile.ownerIndex ?? new Map();
+    const ownerIndex = krsFile.ownerTeamKeys ?? new Map();
     systemLevels = collectDrillDownLevels(
       {
         getSlice: extract,
@@ -638,7 +638,7 @@ export function buildAllViewsSvg(
   const entityLevels = collectEntityLevels(
     effectiveSystems,
     sheets,
-    krsFile.ownerIndex ?? new Map(),
+    krsFile.ownerTeamKeys ?? new Map(),
     teamLabels,
     displayMode,
     theme,

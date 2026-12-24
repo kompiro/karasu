@@ -40,9 +40,10 @@ interface ViewerCommonOptions {
   /**
    * The host owns the editor (#3311): it is handed the node and the file that
    * defines it, and the detail panel's "Jump to editor" and Cmd/Ctrl+click are
-   * offered (ADR-177). Omitted, the viewer offers no jump.
+   * offered (ADR-177). Omitted, the viewer offers no jump. For a team or member,
+   * `orgPath` is its full path, organization first: the id may name several (#4237).
    */
-  onRevealNode?: (nodeId: string, filePath: string) => void;
+  onRevealNode?: (nodeId: string, filePath: string, orgPath?: readonly string[]) => void;
   /**
    * Opens an external link (a node's, an edge's or a facet's) instead of the
    * page navigating to it. Omitted, the link opens as a normal `target=_blank`.
@@ -107,7 +108,7 @@ interface ViewerProjectProps {
   controller: ViewerController;
   /** Resolves once the gallery's `source` is in `fs` (immediately for a host fs). */
   seeded: Promise<void>;
-  onRevealNode?: (nodeId: string, filePath: string) => void;
+  onRevealNode?: (nodeId: string, filePath: string, orgPath?: readonly string[]) => void;
   readOnly?: boolean;
 }
 

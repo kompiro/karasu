@@ -123,7 +123,7 @@ export interface RenderOptions {
    */
   groupLabels?: GroupLabelIndex;
   /**
-   * Team id → declared `label`, from `buildTeamLabelIndex(krsFile)`. Supplies
+   * `teamKey` → declared `label`, from `buildTeamLabelIndex(krsFile)`. Supplies
    * the owner chip's display string on every axis; omitted → the chip falls
    * back to the team id (Issue #2157).
    */
