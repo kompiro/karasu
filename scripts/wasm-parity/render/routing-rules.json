@@ -1,0 +1,104 @@
+[
+  {
+    "line": 1570,
+    "file": "renderer/edge-routing-groups.ts",
+    "from": "    if (edge.ghost || edge.cyclic) continue;\n    if (!isVertical",
+    "to": "    if (edge.cyclic) continue;\n    if (!isVertical"
+  },
+  {
+    "line": 1570,
+    "file": "renderer/edge-routing-groups.ts",
+    "from": "    if (edge.ghost || edge.cyclic) continue;\n    if (!isVertical",
+    "to": "    if (edge.ghost) continue;\n    if (!isVertical"
+  },
+  {
+    "line": 1668,
+    "file": "renderer/edge-routing-groups.ts",
+    "from": "if (edge.ghost || edge.cyclic || edge.trunkId !== undefined) continue;",
+    "to": "if (edge.cyclic || edge.trunkId !== undefined) continue;"
+  },
+  {
+    "line": 1668,
+    "file": "renderer/edge-routing-groups.ts",
+    "from": "if (edge.ghost || edge.cyclic || edge.trunkId !== undefined) continue;",
+    "to": "if (edge.ghost || edge.trunkId !== undefined) continue;"
+  },
+  {
+    "line": 1601,
+    "file": "renderer/edge-routing-groups.ts",
+    "from": "a.target.y - b.target.y || ",
+    "to": ""
+  },
+  {
+    "line": 1601,
+    "file": "renderer/edge-routing-groups.ts",
+    "from": "a.target.y - b.target.y || (a.target.id < b.target.id ? -1 : 1)",
+    "to": "a.target.y - b.target.y"
+  },
+  {
+    "line": 1738,
+    "file": "renderer/edge-routing-groups.ts",
+    "from": "      e.waypoints.length === 2\n    ) {",
+    "to": "      true\n    ) {"
+  },
+  {
+    "line": 195,
+    "file": "renderer/edge-routing-gutter-lanes.ts",
+    "from": "|${wps[corridor.i + 1].y}|",
+    "to": "|"
+  },
+  {
+    "line": 194,
+    "file": "renderer/edge-routing-gutter-lanes.ts",
+    "from": "[...wps.slice(corridor.i + 2), e.toPoint]",
+    "to": "[e.toPoint]"
+  },
+  {
+    "line": 215,
+    "file": "renderer/edge-routing-gutter-lanes.ts",
+    "from": "[e.fromPoint, ...wps.slice(0, corridor.i)]",
+    "to": "[e.fromPoint]"
+  },
+  {
+    "line": 200,
+    "file": "renderer/edge-routing-lanes.ts",
+    "from": "`${bundle}|${run.y}|${run.leftX}|${run.rightX}`",
+    "to": "`${bundle}|${run.leftX}|${run.rightX}`"
+  },
+  {
+    "line": 300,
+    "file": "renderer/edge-routing-lanes.ts",
+    "from": "`${bundle}@${run.lane}`) : undefined",
+    "to": "bundle) : undefined"
+  },
+  {
+    "line": 135,
+    "file": "renderer/edge-routing-lanes.ts",
+    "from": "Math.abs(pts[k - 1].x - a.x) > EPS || ",
+    "to": ""
+  },
+  {
+    "line": 135,
+    "file": "renderer/edge-routing-lanes.ts",
+    "from": " || Math.abs(pts[k + 2].x - b.x) > EPS",
+    "to": ""
+  },
+  {
+    "line": 144,
+    "file": "renderer/band-routing.ts",
+    "from": "          if (across) {",
+    "to": "          if (true) {"
+  },
+  {
+    "line": 508,
+    "file": "renderer/band-routing.ts",
+    "from": "return Math.hypot(q.x - (v ? c : p.x), q.y - (v ? p.y : c)) >= pitch / 2;",
+    "to": "return true;"
+  },
+  {
+    "line": 100,
+    "file": "renderer/band-phase.ts",
+    "from": "    ...opts.band.titles,\n  ];",
+    "to": "  ];"
+  }
+]

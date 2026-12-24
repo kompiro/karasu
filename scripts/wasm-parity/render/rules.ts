@@ -4,6 +4,7 @@
 // independent review found unseen, or seen by a single input.
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import reviewed from "./routing-rules.json" with { type: "json" };
 import type { RenderUnit } from "./units.ts";
 
 interface Rule {
@@ -32,7 +33,19 @@ const routing = (file: string, from: string, to: string): Rule => ({
   to,
 });
 
+/**
+ * Rules of the routing that an independent review found noticed too little (`line`
+ * in the reference then), as far as the made-up canvases reach them now.
+ */
+const ofReview = Object.fromEntries(
+  reviewed.map(({ line, file, from, to }, i) => [
+    `${file}:${line} (${i})`,
+    { unit: "routing" as const, file, from, to },
+  ]),
+);
+
 export const RULES: Record<string, Rule> = {
+  ...ofReview,
   "fan-in and fan-out trunks share a key": crossing("`out:${", "`in:${"),
   "an empty trunk id is none": crossing("edge.trunkId !== undefined && wps", "edge.trunkId && wps"),
   "the source trunk wins over the target trunk": crossing(
