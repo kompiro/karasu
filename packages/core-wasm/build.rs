@@ -19,9 +19,17 @@ fn main() {
         writeln!(code, "fn p{i}(mut x: u64) -> u64 {{").unwrap();
         for _ in 0..6 {
             let (a, b, r) = (next(), next(), next() % 63 + 1);
-            writeln!(code, "    x = (x ^ {a}).wrapping_mul({b}).rotate_left({r});").unwrap();
+            writeln!(
+                code,
+                "    x = (x ^ {a}).wrapping_mul({b}).rotate_left({r});"
+            )
+            .unwrap();
         }
-        writeln!(code, "    if x & 1 == 0 {{ x ^ (x >> 7) }} else {{ x }}\n}}").unwrap();
+        writeln!(
+            code,
+            "    if x & 1 == 0 {{ x ^ (x >> 7) }} else {{ x }}\n}}"
+        )
+        .unwrap();
     }
     writeln!(code, "static PADDING: [fn(u64) -> u64; {FUNCTIONS}] = [").unwrap();
     for i in 0..FUNCTIONS {
