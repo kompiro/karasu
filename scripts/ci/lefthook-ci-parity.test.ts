@@ -258,6 +258,8 @@ const HOOKS: Hook[] = Object.entries(
 
 /** Each PR workflow with the commands its jobs' steps come down to. */
 const PR_WORKFLOWS = workflowFiles()
+  // Runs only on PRs into the spike's own branch (#4257), so it protects nothing here.
+  .filter((name) => name !== "spike-wasm-rust.yml")
   .map((name) => ({ name, workflow: readWorkflow(name) }))
   .filter(({ workflow }) => pullRequestFilter(workflow) !== undefined)
   .map(({ name, workflow }) => ({

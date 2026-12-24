@@ -215,7 +215,6 @@ TS 版のバグを見つけたときは止まらない。Rust 版は TS 版に�
    viewer は `wrangler dev` で確かめる。CLI、`karasu serve` の app（`.wasm` の
    MIME type が今は無い）、拡張、webview、LSP サーバーは、開発時の配置だけでなく、tarball と `.vsix` でも
    確かめる（TPL-1024）
-   <!-- absent-path-next-line: created by phase 1 of this design (#4257) -->
 3. `scripts/wasm-parity/` に一致検査を作り、検査そのものを確かめる
 4. `spike/wasm-rust` への push と、それを base にする PR で走る workflow を足す。`main` 向けの CI はどちらでも走らないので、一致検査、`cargo test`、clippy に加えて、
    core のテスト、typecheck、lint、knip を走らせる。結果は Rust、TS のどちらの変更でも変わるので、パスで絞らない（TPL-1480）

@@ -22,6 +22,8 @@ const UBICLOUD_JOBS = [
   "e2e-nightly.yml#e2e",
   "e2e.yml#e2e",
   "render-equivalence.yml#render-equivalence",
+  "spike-wasm-rust.yml#check",
+  "spike-wasm-rust.yml#parity",
   "vscode-e2e.yml#vscode-e2e",
   "vscode-e2e.yml#vscode-webview-e2e",
   "vscode-screenshots.yml#capture",
