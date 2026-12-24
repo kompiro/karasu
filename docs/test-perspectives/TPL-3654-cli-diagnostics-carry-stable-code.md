@@ -62,7 +62,7 @@ scope:
 診断を人に見せる箇所（CLI・LSP・app）、診断のコード、またはそれを読む手順書を変えるときに確認する:
 
 - [ ] CLI でカタログの診断を流す箇所が、ID を付ける共通の関数（`diagnosticParts` / `warningParts`）を通っているか。 [guard: `packages/cli/src/diagnostic-output.test.ts`]
-- [ ] VS Code の `Diagnostic` の `code` と app のパネルの ID が、同じ診断について CLI の行と同じで、リンクがアンカーの無いカタログのページを指しているか。診断を見せる面を新しく足したときの ID の付け忘れは、このガードでは見つからない。 [guard: `packages/lsp/src/diagnostics.test.ts`, `packages/app/src/components/PreviewPane.test.tsx`, `packages/app/src/components/WarningPanel.test.tsx`, `scripts/lint/reference-docs-links.ts`]
+- [ ] VS Code の `Diagnostic` の `code` と app のパネルの ID が、同じ診断について CLI の行と同じで、リンクがアンカーの無いカタログのページを指しているか。診断を見せる面を新しく足したときも同じ。 [guard: `scripts/lint/diagnostic-id-surfaces.test.ts`, `scripts/lint/reference-docs-links.ts`]
 - [ ] コードごとの ID が登録簿にあり、`Diagnostic` と `Warning` の同じ名前が同じ ID を持ち、番号に空きが無いか。 [guard: `packages/core/src/types/diagnostic-ids.test.ts`, `packages/core/src/types/diagnostics-catalog.test.ts`]
 - [ ] 公開済みの最新版の登録簿にある ID が、HEAD でも同じコードを（現役か廃止として）指しているか。 [guard: `scripts/lint/diagnostic-ids-history.ts`]
 - [ ] `karasu check --format json` が、locale を `ja` にしても同じ `id`・`code`・`params` を返すか。モデルの error では読める JSON と 1 を返し、カタログの外の失敗（ファイルが無いなど）でだけ stdout を空にして 0 以外で終わるか。
@@ -84,6 +84,7 @@ scope:
 - `packages/cli/src/check.test.ts` ほか: コマンドごとの行の形を、具体的な ID 付きで確かめる。否定の照合は `^Error(\[KRS[0-9]{3}\])?:` の形で、新旧どちらの行にも当たる。
 - `packages/lsp/src/diagnostics.test.ts`: parser の診断・resolver の警告・style の診断が、CLI と同じ ID を `code` に持つこと、`ja` では ID が同じで `codeDescription.href` だけが `ja/` のカタログになることを確かめる。
 - `packages/app/src/components/PreviewPane.test.tsx`・`WarningPanel.test.tsx`: バナーと警告のパネルの行が ID のリンクを持ち、リンク先が locale に従うことを確かめる。
+- `scripts/lint/diagnostic-id-surfaces.test.ts`: CLI を除く全パッケージのソースを走査し、診断を文章にする箇所ごとに、同じファイルで ID を付けていること（app は `DiagnosticIdLink`、LSP は `toLspDiagnostic`）を確かめる。名前の数を比べるだけなので、1 つのファイルの中で同じ文章を 2 か所に出し、片方だけ ID を忘れた場合は見つからない。
 - `scripts/lint/reference-docs-links.ts`: カタログのページが両方の locale で公開されていること、リンクがアンカーを持たないこと、docs サイトの URL を所有モジュールの外で組んでいないことを確かめる。
 - `packages/core/src/types/diagnostic-ids.test.ts`: 登録簿の 1 対 1、番号の連続、廃止した ID と現役の重なりを確かめる。
 - `packages/core/src/types/diagnostics-catalog.test.ts`: カタログの `ID` 列と「廃止した ID」の表が登録簿と一致することを確かめる。
