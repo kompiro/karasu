@@ -7,7 +7,7 @@ use super::category_collapse::CATEGORY_STUB_TAG;
 use super::contrast::contrast_ratio;
 use super::geometry::{Point, Rect};
 use super::layout_types::{CardDetail, LayoutNode};
-use super::node_style::resolve_node_style;
+use super::node_style::resolve_card_style;
 use super::resolved_styles::{NodeStyle, ResolvedStyles};
 use super::shapes::{ShapeInsets, shape_content_inset};
 use super::svg_builder::{DY_CENTER, Element, px};
@@ -74,7 +74,7 @@ pub fn chip_zone_of(
     if node.card.has_tag(CATEGORY_STUB_TAG) {
         return None;
     }
-    let style = resolve_node_style(styles, &node.id, &node.card.annotations, node.style_path());
+    let style = resolve_card_style(styles, node);
     let insets = lane_insets_of(style, &node.rect, apply_shape_insets);
     let buttons = CardButtons::of(node, deployed);
     Some(CornerLane::pack(&node.rect, style, buttons, insets).zone())

@@ -8,6 +8,7 @@ use crate::lexer::keywords::KEYWORDS;
 use crate::lexer::krs;
 use crate::parser::{ParseResult, TooDeep};
 use crate::render::crossing_marks::{CrossingMarks, Edge, compute_crossing_marks};
+use crate::render::deploy_renderer::DeployCall;
 use crate::render::label_placement::{
     LabelPlacementInput, LabelPlacements, resolve_label_placements,
 };
@@ -100,6 +101,10 @@ pub fn routing(input: &str) -> Result<RoutingAnswer, String> {
 
 pub fn render(input: &str) -> Result<RenderAnswer, String> {
     of_json(input, RenderCall::run)
+}
+
+pub fn deploy(input: &str) -> Result<String, String> {
+    of_json(input, DeployCall::run)
 }
 
 #[cfg(test)]

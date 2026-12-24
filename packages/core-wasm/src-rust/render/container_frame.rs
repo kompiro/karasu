@@ -231,6 +231,11 @@ pub fn render_container(
     let title = title.attr("opacity", paint.title_opacity);
     Element::new("g")
         .attr("data-container-id", &frame.id)
+        .attr(
+            "data-realized-node-id",
+            frame.detail.realized_node_id.as_ref(),
+        )
+        .attr("data-kind-band", frame.detail.kind_band.as_ref())
         .attr("data-group", frame.group.then_some("true"))
         .attr("data-expanded", frame.is_expanded().then_some("true"))
         .attr("data-diff-state", diff_state)

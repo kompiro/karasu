@@ -285,6 +285,11 @@ function callRender(withPlacement, args) {
   return callWithJson("render_view", input, asList);
 }
 
+export function renderDeploy(slice, styles, displayMode, options) {
+  const input = { slice, styles, displayMode, options: drawingOptionsOf(options) };
+  return callWithJson("render_deploy", input, asList);
+}
+
 export function renderView(...args) {
   const { placement, svg, diagnostics } = callRender(true, args);
   const { foldedEdgeDiffState, foldedFacetMembership } = placement;

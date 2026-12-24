@@ -1,6 +1,6 @@
 //! The style a card is drawn with (`node-style.ts`).
 
-use super::layout_types::by_id;
+use super::layout_types::{LayoutNode, by_id};
 use super::resolved_styles::{NodeStyle, ResolvedStyles};
 use crate::parser::node_path::node_path_ref_id;
 
@@ -19,14 +19,29 @@ pub fn resolve_node_style<'a>(
     annotations: &[String],
     path: Option<&[String]>,
 ) -> &'a NodeStyle {
+    let own = named_style(styles, id, annotations, path);
+    own.unwrap_or(&styles.default_node_style)
+}
+
+/// The style of a card, which the sheets name by the id it has in the model.
+pub fn resolve_card_style<'a>(styles: &'a ResolvedStyles, node: &LayoutNode) -> &'a NodeStyle {
+    let own = named_style(styles, &node.id, &node.card.annotations, node.style_path());
+    own.or_else(|| styles.nodes.get(node.model_id()))
+        .unwrap_or(&styles.default_node_style)
+}
+
+fn named_style<'a>(
+    styles: &'a ResolvedStyles,
+    id: &str,
+    annotations: &[String],
+    path: Option<&[String]>,
+) -> Option<&'a NodeStyle> {
     let own = path.and_then(|path| styles.nodes_by_path.get(&node_path_ref_id(path)));
     let annotated = || match annotations {
         [] => None,
         _ => styles.nodes.get(&node_style_key(id, annotations)),
     };
-    own.or_else(annotated)
-        .or_else(|| styles.nodes.get(id))
-        .unwrap_or(&styles.default_node_style)
+    own.or_else(annotated).or_else(|| styles.nodes.get(id))
 }
 
 #[cfg(test)]
