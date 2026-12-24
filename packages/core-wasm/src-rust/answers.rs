@@ -12,6 +12,7 @@ use crate::render::label_placement::{
     LabelPlacementInput, LabelPlacements, resolve_label_placements,
 };
 
+use crate::render::matrix_svg::{MatrixAnswer, MatrixCall};
 use crate::render::render_call::{RenderAnswer, RenderCall};
 use crate::render::routing_call::{RoutingAnswer, RoutingCall};
 use crate::tokens::{Token, TokenType};
@@ -100,6 +101,10 @@ pub fn routing(input: &str) -> Result<RoutingAnswer, String> {
 
 pub fn render(input: &str) -> Result<RenderAnswer, String> {
     of_json(input, RenderCall::run)
+}
+
+pub fn matrix(input: &str) -> Result<MatrixAnswer, String> {
+    of_json(input, MatrixCall::run)
 }
 
 #[cfg(test)]

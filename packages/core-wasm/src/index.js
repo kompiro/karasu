@@ -312,3 +312,11 @@ export function render(...args) {
   if (sink) sink.push(...diagnostics.filter((diagnostic) => !isKnown(diagnostic)));
   return svg;
 }
+
+export function renderMatrixAsSvg(matrix, options) {
+  // Spread as in the core: `showTotals: undefined` replaces the default and hides the totals.
+  const { showTotals } = { showTotals: true, ...options };
+  const cellHeight = options?.cellHeight ?? 28;
+  const input = { matrix, showTotals: Boolean(showTotals), cellHeight };
+  return callWithJson("render_matrix_as_svg", input, asList).svg;
+}

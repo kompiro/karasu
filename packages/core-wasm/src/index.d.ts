@@ -133,3 +133,9 @@ export function renderView(...args: RenderArguments): {
   svg: string;
   diagnostics: unknown[];
 };
+
+/** `renderMatrixAsSvg()`: the SVG of a matrix that `extractCrudMatrix()` of core gives. */
+export function renderMatrixAsSvg(
+  matrix: object,
+  options?: { showTotals?: boolean; cellHeight?: number },
+): string;

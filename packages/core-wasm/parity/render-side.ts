@@ -4,6 +4,7 @@ import type { RenderSide } from "../../../scripts/wasm-parity/render/units.ts";
 import {
   type CrossingEdge,
   computeCrossingMarks,
+  renderMatrixAsSvg,
   renderView,
   resolveLabelPlacements,
   runRoutingChain,
@@ -16,5 +17,8 @@ export function renderSide(): RenderSide {
       resolveLabelPlacements(labels, nodeRects, edgeLines, frames, options),
     routing: (args) => runRoutingChain(...(args as Parameters<typeof runRoutingChain>)),
     render: (args) => renderView(...(restoreRender(args) as Parameters<typeof renderView>)),
+    matrix: (args) => ({
+      svg: renderMatrixAsSvg(...(args as Parameters<typeof renderMatrixAsSvg>)),
+    }),
   };
 }
