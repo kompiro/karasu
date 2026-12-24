@@ -12,9 +12,14 @@ import { buildAllViewsSvg } from "../../../packages/core/src/renderer/drill-down
 import { generateLargeModel } from "../../../packages/core/src/renderer/fixtures/large-model.ts";
 import type { KrsFile } from "../../../packages/core/src/types/ast.ts";
 import type { StyleSheet } from "../../../packages/core/src/types/style.ts";
+import { StyleParser } from "../../../packages/core/src/parser/style-parser.ts";
+import { randomModel } from "./random-model.ts";
 import { buildManifest, mergeInputs, type Entry } from "../../render-equivalence/inputs.ts";
 
 const ROOT = join(import.meta.dirname, "../../..");
+
+/** How many models `randomModel` adds. */
+const RANDOM_MODELS = 60;
 
 interface Loaded {
   krsFile: KrsFile;
@@ -59,6 +64,14 @@ export function recordModels(part: number, parts: number): void {
       const own = [...entries, large].filter((_, i) => i % parts === part);
       expect(own.length).toBeGreaterThan(0);
       for (const entry of own) drawEverySetting(await load(entry));
+      for (let i = part; i < RANDOM_MODELS; i += parts) {
+        const { krs, style } = randomModel(`model ${i}`);
+        const { value: krsFile, diagnostics } = Parser.parse(krs);
+        const sheet = StyleParser.parse(style, "random.krs.style");
+        const errors = [...diagnostics, ...sheet.diagnostics].filter((d) => d.severity === "error");
+        expect({ krs, errors }).toEqual({ krs, errors: [] });
+        drawEverySetting({ krsFile, styleSheets: [sheet.value] });
+      }
     } finally {
       rmSync(work, { recursive: true, force: true });
     }

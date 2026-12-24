@@ -1,24 +1,32 @@
 // Runs one side over the recorded calls in a process of its own. Started by run.ts:
 //   child.ts <side> <corpus.jsonl> <out.jsonl> <shard>/<shards> <units>
 // Writes one line per input, `[index, answer]`; no arguments are left out.
-import { readFileSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { corePartsOf } from "./core-parts.ts";
+import { corePartsOf, keepLayouts } from "./core-parts.ts";
 import { decode, encode } from "./encode.ts";
 import { withRenderFault } from "./faults.ts";
+import { readLines, writeLines } from "./lines.ts";
 import { RENDER_UNITS, type Answer, type RenderInput, type RenderSide } from "./units.ts";
 
 async function loadSide(spec: string): Promise<RenderSide> {
   const [kind = "", where = "", fault] = spec.split("|");
   if (kind === "typescript") {
     const side: RenderSide = {};
+    registerHooks({
+      load(url, context, next) {
+        const loaded = next(url, context);
+        if (!url.split("?")[0]?.endsWith("/renderer/layout.ts")) return loaded;
+        return { ...loaded, source: keepLayouts(String(loaded.source)) };
+      },
+    });
     const load = (path: string) => import(pathToFileURL(join(where, path)).href);
     await load("renderer/shapes.ts");
     const core = corePartsOf(
       await load("renderer/port-frame.ts"),
       await load("shapes/shape-registry.ts"),
+      (await load("resolver/style-resolver.ts")).resolveStyles,
     );
     for (const [unit, { module, name, run }] of Object.entries(RENDER_UNITS)) {
       const loaded = await load(module);
@@ -55,15 +63,17 @@ async function main(): Promise<void> {
     process.argv.slice(2);
   const side = await loadSide(spec);
   const [shard = 0, shards = 1] = selection.split("/").map(Number);
-  const out: string[] = [];
-  readFileSync(corpusFile, "utf8")
-    .split("\n")
-    .forEach((line, i) => {
-      if (line === "" || i % shards !== shard) return;
+  const wanted = new Set(units.split(","));
+  const out: [number, Answer][] = [];
+  let i = 0;
+  for (const line of readLines(corpusFile)) {
+    if (i % shards === shard) {
       const input = JSON.parse(line) as RenderInput;
-      if (units.split(",").includes(input.unit)) out.push(JSON.stringify([i, answer(side, input)]));
-    });
-  writeFileSync(outFile, out.join("\n"));
+      if (wanted.has(input.unit)) out.push([i, answer(side, input)]);
+    }
+    i++;
+  }
+  writeLines(outFile, out);
 }
 
 void main();

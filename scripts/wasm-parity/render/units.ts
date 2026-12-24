@@ -2,9 +2,10 @@
 // Each names the function whose arguments are recorded while the TypeScript
 // version runs, and turns a call into the value that is compared.
 
+import { captureLayout, captureRender, restoreRender } from "./render-call.ts";
 import { routing } from "./routing.ts";
 
-export type RenderUnit = "crossing-marks" | "label-placement" | "routing";
+export type RenderUnit = "crossing-marks" | "label-placement" | "routing" | "layout";
 
 /**
  * `recorded`: a call the core tests or the drawn models made. `mutated`: one of
@@ -39,23 +40,41 @@ export interface CoreParts {
   bbox: PortFrame;
   /** The port frames of the shapes that declare one, by name. */
   shapes: ReadonlyMap<string, (width: number, height: number) => PortFrame>;
+  /** The resolved styles of a model with no nodes and no sheet. */
+  blankStyles: Record<string, unknown>;
+  /** What the last `layout()` that `draw` runs answered, as it was then. */
+  layoutOf: (draw: () => unknown) => unknown;
+}
+
+type Capture = (
+  args: unknown[],
+  core: CoreParts,
+) => { args: unknown[]; finish?: () => unknown[] } | undefined;
+
+/** A function whose calls are recorded. */
+interface Source {
+  module: string;
+  name: string;
+  capture?: Capture;
 }
 
 export const RENDER_UNITS: Record<
   RenderUnit,
-  {
-    module: string;
-    name: string;
+  Source & {
     /**
      * Turns the arguments of a call into plain values, before it runs. What it
      * returns is encoded at once, and again by `finish` when the call is over,
      * for what only the call itself can tell. `undefined`: the call cannot be written
      * down and is left out. No `capture`: the arguments as they are.
      */
-    capture?: (
-      args: unknown[],
-      core: CoreParts,
-    ) => { args: unknown[]; finish?: () => unknown[] } | undefined;
+    capture?: Capture;
+    /**
+     * Beyond this many calls in a test file, ever fewer are written down: its
+     * n-th only when n is a multiple of n / `often`. For a call that is slow to write.
+     */
+    often?: number;
+    /** Another function whose calls give inputs too, written down as this unit's. */
+    also?: Source;
     run: (entry: Function_, args: unknown[], core: CoreParts) => unknown;
   }
 > = {
@@ -76,4 +95,13 @@ export const RENDER_UNITS: Record<
     },
   },
   routing: { module: "renderer/layout-edges.ts", name: "runRoutingChain", ...routing },
+  // Takes what `render()` takes, and gives the placement it draws.
+  layout: {
+    module: "renderer/svg-renderer.ts",
+    name: "render",
+    capture: captureRender,
+    also: { module: "renderer/layout.ts", name: "layout", capture: captureLayout },
+    often: 40,
+    run: (entry, args, core) => core.layoutOf(() => entry(...restoreRender(args))),
+  },
 };

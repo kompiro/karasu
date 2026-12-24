@@ -7,6 +7,7 @@ import { afterAll } from "vitest";
 import * as ports from "../../../packages/core/src/renderer/port-frame.ts";
 import "../../../packages/core/src/renderer/shapes.ts";
 import * as registry from "../../../packages/core/src/shapes/shape-registry.ts";
+import { resolveStyles } from "../../../packages/core/src/resolver/style-resolver.ts";
 import { corePartsOf } from "./core-parts.ts";
 import { encode } from "./encode.ts";
 import { RENDER_UNITS, type RenderUnit } from "./units.ts";
@@ -15,6 +16,7 @@ const dir = process.env.KARASU_RECORD_DIR;
 if (dir === undefined) throw new Error("KARASU_RECORD_DIR is not set");
 const file = join(dir, `${process.pid}-${process.hrtime.bigint()}.jsonl`);
 const seen = new Set<string>();
+const calls = new Map<RenderUnit, number>();
 let pending: string[] = [];
 
 function flush(): void {
@@ -22,11 +24,17 @@ function flush(): void {
   pending = [];
 }
 
-const core = corePartsOf(ports, registry);
+const core = corePartsOf(ports, registry, resolveStyles);
 
 /** Called before the function runs; what it returns is called once that is over. */
-function record(unit: RenderUnit, args: unknown[]): (() => void) | undefined {
-  const { capture } = RENDER_UNITS[unit];
+function record(unit: RenderUnit, args: unknown[], name: string): (() => void) | undefined {
+  const { also, often, ...own } = RENDER_UNITS[unit];
+  if (often !== undefined && also?.name !== name) {
+    const nth = (calls.get(unit) ?? 0) + 1;
+    calls.set(unit, nth);
+    if (nth % Math.ceil(nth / often) !== 0) return undefined;
+  }
+  const { capture } = also?.name === name ? also : own;
   const captured = capture ? capture(args, core) : { args, finish: undefined };
   if (captured === undefined) return undefined;
   // Encoded before the call: the functions write onto what they are given.

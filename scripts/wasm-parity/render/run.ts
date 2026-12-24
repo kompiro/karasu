@@ -10,7 +10,7 @@
 // but for a few near ties (`nearTies`).
 // The expected values come from the commit in ../reference.txt.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -28,6 +28,7 @@ import {
 import { differences } from "./compare.ts";
 import { buildRenderCorpus, nudged } from "./corpus.ts";
 import { RENDER_FAULTS } from "./faults.ts";
+import { readLines, writeLines } from "./lines.ts";
 import { plantRule, RULES } from "./rules.ts";
 import { RENDER_UNITS, type Answer, type RenderInput, type RenderUnit } from "./units.ts";
 
@@ -55,6 +56,8 @@ function recording(): string {
       "encode.ts",
       "units.ts",
       "routing.ts",
+      "render-call.ts",
+      "core-parts.ts",
     ].map(ownFile),
   );
   return cached(join(CACHE, `recorded-render-${key}`), (into) => {
@@ -90,8 +93,7 @@ function child(side: string, corpusFile: string, selection: string, units = UNIT
       if (code !== 0)
         reject(new Error(`the ${side.split("|")[0]} side ended with ${signal ?? code}`));
       else {
-        const lines = readFileSync(out, "utf8").split("\n").filter(Boolean);
-        resolve(lines.map((line) => JSON.parse(line) as [number, Answer]));
+        resolve([...readLines(out)].map((line) => JSON.parse(line) as [number, Answer]));
       }
       rmSync(dir, { recursive: true, force: true });
     });
@@ -114,17 +116,30 @@ interface Corpus {
 }
 
 async function corpusOf(reference: string): Promise<Corpus> {
-  const inputs = buildRenderCorpus(recording(), hiddenKey());
-  const text = inputs.map((input) => JSON.stringify(input)).join("\n");
-  const file = join(CACHE, `corpus-render-${hashOf(text)}.jsonl`);
-  if (!existsSync(file)) writeFileSync(file, text, { mode: 0o600 });
-  const own = ["child.ts", "units.ts", "routing.ts", "core-parts.ts", "encode.ts"].map(ownFile);
+  const recorded = recording();
+  const inputs = buildRenderCorpus(recorded, hiddenKey());
+  const makers = [
+    "corpus.ts",
+    "render-mutations.ts",
+    "generated.ts",
+    "generated-routing.ts",
+    "encode.ts",
+    "../corpus.ts",
+  ].map(ownFile);
+  const file = join(CACHE, `corpus-render-${hashOf(recorded, hiddenKey(), ...makers)}.jsonl`);
+  if (!existsSync(file)) writeLines(file, inputs);
+  const own = [
+    "child.ts",
+    "units.ts",
+    "routing.ts",
+    "render-call.ts",
+    "core-parts.ts",
+    "encode.ts",
+  ].map(ownFile);
   const key = hashOf(file, REFERENCE, process.version, ...own);
-  const expectedFile = join(CACHE, `expected-render-${key}.json`);
-  if (!existsSync(expectedFile)) {
-    writeFileSync(expectedFile, JSON.stringify(await answers(reference, file)), { mode: 0o600 });
-  }
-  const expected = JSON.parse(readFileSync(expectedFile, "utf8")) as Answers;
+  const expectedFile = join(CACHE, `expected-render-${key}.jsonl`);
+  if (!existsSync(expectedFile)) writeLines(expectedFile, await answers(reference, file));
+  const expected = [...readLines(expectedFile)].map((line) => JSON.parse(line) as Answer);
   // A changed call may be one the TypeScript version cannot take; a recorded one must not be.
   const broken = inputs.findIndex(
     ({ kind }, i) => kind === "recorded" && !("value" in (expected[i] ?? {})),
@@ -172,11 +187,12 @@ async function nearTies(corpus: Corpus, reference: string, actual: Answers): Pro
   try {
     const file = join(dir, "nudged.jsonl");
     const copies = asked.flatMap((i) =>
-      Array.from({ length: NUDGES }, (_, n) =>
-        JSON.stringify({ ...inputs[i], args: nudged(inputs[i]?.args, `${i} ${n}`) }),
-      ),
+      Array.from({ length: NUDGES }, (_, n) => ({
+        ...inputs[i],
+        args: nudged(inputs[i]?.args, `${i} ${n}`),
+      })),
     );
-    writeFileSync(file, copies.join("\n"), { mode: 0o600 });
+    writeLines(file, copies);
     (await answers(reference, file)).forEach((answer, n) => {
       const i = asked[Math.floor(n / NUDGES)]!;
       if (answer !== undefined && "value" in answer && mismatch(answer, actual[i]).length === 0) {

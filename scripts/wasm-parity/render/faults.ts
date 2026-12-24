@@ -23,12 +23,16 @@ function shift(value: unknown, by: number): boolean {
   return Object.values(node).some((v) => shift(v, by));
 }
 
+type Placement = { nodes: Map<string, Json>; edges: Json[]; containers: Json[]; width: number };
+const placement = (change: (value: Placement) => void) => (value: unknown) =>
+  change(value as Placement);
+
 export const RENDER_FAULTS: Record<
   string,
   { units: RenderUnit[]; plant: (value: unknown) => void }
 > = {
   "a coordinate off by 0.05": {
-    units: ["crossing-marks", "label-placement", "routing"],
+    units: ["crossing-marks", "label-placement", "routing", "layout"],
     plant: (value) => void shift(value, 0.05),
   },
   "hops in another order": {
@@ -71,6 +75,22 @@ export const RENDER_FAULTS: Record<
     plant: routes(({ edges }) => {
       const merged = edges.find((e) => e.trunkId !== undefined);
       if (merged) delete merged.trunkId;
+    }),
+  },
+  "cards in another order": {
+    units: ["layout"],
+    plant: placement((p) => {
+      p.nodes = new Map([...p.nodes].reverse());
+    }),
+  },
+  "a missing edge": { units: ["layout"], plant: placement((p) => void p.edges.pop()) },
+  "a missing frame": { units: ["layout"], plant: placement((p) => void p.containers.pop()) },
+  "a canvas one pixel wider": { units: ["layout"], plant: placement((p) => void p.width++) },
+  "a card's label lost": {
+    units: ["layout"],
+    plant: placement((p) => {
+      const [card] = p.nodes.values();
+      if (card) delete card.label;
     }),
   },
   "a frame that does not grow around the ghost band": {
