@@ -113,4 +113,5 @@ karasu の `karasu serve` のような HTTP API、VS Code 拡張の message hand
 - `packages/core/src/fs/path-utils.test.ts`（`isSafeRelativePath` の negative test：絶対パス・`..` セグメント・backslash 区切りを拒否し、セグメント名中の `..` は誤拒否しない）
 - `packages/core/src/renderer/ogp-frame.test.ts`（`parseOgpBackground` が hex 色以外を拒否し、hex 以外のすべての ASCII 文字を色の前後と途中で拒否する。`wrapSvgForOgpFrame` は拒否した背景を既定値に落とし、要素を足さない。この 1 か所だけを守るので、チェックリスト 4 の新しい箇所では赤くならない。ガードではなく関連テスト — #3773）
 - `packages/app/src/render/share-render.test.ts`（`/render?format=png` の `bg` に `"` や `<` を含む値を渡しても、SVG に要素が足されず、resvg にも渡らない — #3773）
+- `packages/app/src/utils/inline-share.test.ts`（共有 payload の `target` の各フィールドを検証し、`organization` は空でない文字列だけを受け入れる — #4241）
 - `packages/cli/src/cli-arg-validation.test.ts`（CLI の入口で未知の `--format` / `--theme` / `--view` を exit 1 で拒否し、コマンド本体を呼ばない：拒否時に副作用を起こさないことの固定。AT-0057 §7）

@@ -101,6 +101,8 @@ path を書く処理か読む処理を作る / 触るとき:
   擬似 system を持たない呼び出し）
 - `packages/app/src/hooks/useBreadcrumbs.test.ts` › a top-level node sharing its id with a
   system's child (#3113)（パンくずが入口によらず同じラベル列になる）
+- `packages/app/src/hooks/useHistoryNavigation.test.ts` › an org hash of either form（team の
+  リンクを、organization の id が記号だけ違ってアンカーを共有するときも、同じ team が開く形で書く — #4241）
 
 ## 派生元 spec
 
