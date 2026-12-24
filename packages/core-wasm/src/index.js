@@ -99,3 +99,20 @@ export function parseKrs(source, filePath, linkUrls) {
 export function parseStyle(source, sheetId, filePath) {
   return restoreStyleSheet(callParser("parse_style", source, filePath), sheetId);
 }
+
+export function computeCrossingMarks(edges) {
+  const read = edges.map((edge) => ({
+    fromPoint: edge.fromPoint,
+    toPoint: edge.toPoint,
+    waypoints: edge.waypoints,
+    cyclic: edge.cyclic,
+    ghost: edge.ghost,
+    band: edge.band,
+    trunkId: edge.trunkId,
+    outTrunkId: edge.outTrunkId,
+    trunkJoin: edge.trunkJoin,
+  }));
+  const answer = call("crossing_marks", [JSON.stringify(read)]);
+  if (answer === null) throw new TypeError("The edges are not a list of laid out edges");
+  return answer;
+}

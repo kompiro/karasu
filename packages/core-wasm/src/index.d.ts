@@ -37,3 +37,19 @@ export function parseStyle(
   sheetId: string | undefined,
   filePath: string | undefined,
 ): unknown;
+
+/** What `computeCrossingMarks` reads of a `LayoutEdge`. */
+export interface CrossingEdge {
+  fromPoint: { x: number; y: number };
+  toPoint: { x: number; y: number };
+  waypoints?: { x: number; y: number }[];
+  cyclic?: boolean;
+  ghost?: boolean;
+  band?: boolean;
+  trunkId?: string;
+  outTrunkId?: string;
+  trunkJoin?: number;
+}
+
+/** `computeCrossingMarks`: the `CrossingMarks` of the edges. */
+export function computeCrossingMarks(edges: readonly CrossingEdge[]): unknown;
