@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { diagnosticsHeader, expectNoWarningMatching, openDiagnostics } from "../fixtures/editor.js";
 import { expect, test } from "../fixtures/serve.js";
 
 /**
@@ -12,7 +13,6 @@ import { expect, test } from "../fixtures/serve.js";
  */
 
 const diagram = (page: Page) => page.locator(".app.serve-mode .preview-container svg");
-const fileNotFound = (page: Page) => page.getByText(/File not found/);
 
 /** Card fill of the service labelled `label`. */
 function cardFill(page: Page, label: string) {
@@ -55,7 +55,7 @@ test.describe("AT-3258: karasu serve resolves imports", () => {
       await expect(diagram(page)).toContainText(label);
     }
     await expect(cardFill(page, "Reader Web")).toHaveAttribute("fill", "#123456");
-    await expect(fileNotFound(page)).toHaveCount(0);
+    await expectNoWarningMatching(page, /File not found/);
   });
 
   test("TC-02: a file in a subdirectory resolves its relative imports from its own folder", async ({
@@ -66,7 +66,7 @@ test.describe("AT-3258: karasu serve resolves imports", () => {
 
     await expect(diagram(page)).toContainText("Moderation Web");
     await expect(diagram(page)).toContainText("Shared Web");
-    await expect(fileNotFound(page)).toHaveCount(0);
+    await expectNoWarningMatching(page, /File not found/);
   });
 
   test("TC-03: saving an imported .krs redraws the open diagram without a reload", async ({
@@ -117,7 +117,11 @@ test.describe("AT-3258: karasu serve resolves imports", () => {
 
     // The import that lost its file is the one reported. The diagram itself
     // keeps its last good drawing under the outdated banner, as it does for
-    // any error, so it is not what this checks.
-    await expect(page.getByText(/File not found: \S*imports\/editor\.krs/)).toBeVisible();
+    // any error, so it is not what this checks. The list was closed for the
+    // clean model and stays so (ADR-3179): the header counts the error.
+    await expect(diagnosticsHeader(page)).toHaveAccessibleName(/errors 1\b/);
+    await expect(await openDiagnostics(page)).toContainText(
+      /File not found: \S*imports\/editor\.krs/,
+    );
   });
 });
