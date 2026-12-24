@@ -12,12 +12,11 @@ use super::edge_routing_lanes::{ChannelLimits, distribute_channel_lanes};
 use super::edge_routing_ports::distribute_ports;
 use super::frame_geometry::frame_pieces;
 use super::geometry::{Point, Rect};
+use super::layout_constants::GHOST_MARGIN;
 use super::layout_edges::RoutingOptions;
 use super::layout_types::{ContainerRect, LayoutEdge, Nodes};
 use super::obstacle_index::ObstacleIndex;
 use super::port_frame::seat_ports_on_outline;
-
-const GHOST_MARGIN: f64 = 30.0;
 
 /// Routes the band's edges around what the canvas's edges hold, then grows the
 /// frame around the band to hold the routes.
@@ -41,8 +40,7 @@ pub fn route_band_edges(
     let title = |(i, &rect): (usize, &Rect)| ContainerRect {
         id: format!("title#{i}"),
         rect,
-        coverage: None,
-        group: false,
+        ..ContainerRect::default()
     };
     let titles: Vec<ContainerRect> = band.titles.iter().enumerate().map(title).collect();
     let framed: Vec<&ContainerRect> = group_frames.iter().copied().chain(&band.frames).collect();
@@ -103,7 +101,7 @@ pub fn route_band_edges(
     };
     pass.lift_off_borders(edges);
     let drawn: Vec<&LayoutEdge> = edges.iter().filter(|edge| !edge.band).collect();
-    let labels = (options.labels)(&drawn);
+    let labels = (options.labels)(nodes, &drawn);
     // A port may slide only where the outline is the box, off the card's chrome.
     let on_outline = |key: &str, at: Point| {
         let ports = options.ports.and_then(|ports| ports.get(key));

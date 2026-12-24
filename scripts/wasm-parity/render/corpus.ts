@@ -1,18 +1,24 @@
 // The recorded calls, some of them changed, and which of them stay hidden (#4257).
 import { createHash, createHmac } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { randomFrom } from "../corpus.ts";
+import { randomFrom, type Random } from "../corpus.ts";
 import { generatedCalls } from "./generated.ts";
+import { readLines } from "./lines.ts";
+import { mutateRender } from "./render-mutations.ts";
 import type { RenderInput, RenderUnit } from "./units.ts";
 
 /** Changed copies made of each recorded call. */
-const COPIES = 3;
+const COPIES: Record<RenderUnit, number> = {
+  "crossing-marks": 3,
+  "label-placement": 3,
+  routing: 1,
+  layout: 1,
+};
 const COORDINATES = new Set(["x", "y", "width", "height"]);
 /** Whole, half and grid steps: what puts two things on the same line, or just off it. */
 const STEPS = [1, -1, 0.5, 4, -4, 6, -8, 12, 16, -16, 24, 40, -40, 1 / 3];
 
-type Random = (below: number) => number;
 type Item = Record<string, unknown>;
 
 /**
@@ -82,9 +88,7 @@ function mutate(args: unknown, random: (below: number) => number): unknown {
 export function buildRenderCorpus(recorded: string, key: string): RenderInput[] {
   const lines = new Set<string>();
   for (const file of readdirSync(recorded)) {
-    for (const line of readFileSync(join(recorded, file), "utf8").split("\n")) {
-      if (line !== "") lines.add(line);
-    }
+    for (const line of readLines(join(recorded, file))) lines.add(line);
   }
   // Workers finish in any order; the inputs are numbered by content instead.
   const byDigest = [...lines]
@@ -104,10 +108,11 @@ export function buildRenderCorpus(recorded: string, key: string): RenderInput[] 
     const random = randomFrom(digest);
     const out: RenderInput[] = [{ ...call, kind: "recorded", hidden }];
     const seen = new Set([JSON.stringify(call.args)]);
-    for (let copy = 0; copy < COPIES; copy++) {
+    for (let copy = 0; copy < COPIES[call.unit]; copy++) {
       const changed = { unit: call.unit, args: mutate(call.args, random) as unknown[] };
+      if (call.unit === "layout") mutateRender(changed.args, random);
       // One copy keeps everything but the coordinates.
-      if (copy > 0) mutateFields(changed, random);
+      else if (copy > 0) mutateFields(changed, random);
       const text = JSON.stringify(changed.args);
       if (seen.has(text)) continue;
       seen.add(text);

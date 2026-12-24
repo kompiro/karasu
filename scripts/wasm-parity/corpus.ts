@@ -9,7 +9,9 @@ import type { Input, Kind, Requirement, Unit } from "./units.ts";
 type Draft = Omit<Input, "hidden">;
 
 /** Deterministic, so a mismatch can be run again. */
-export function randomFrom(seed: string): (below: number) => number {
+export type Random = (below: number) => number;
+
+export function randomFrom(seed: string): Random {
   let state = createHash("sha256").update(seed).digest().readUInt32LE(0);
   return (below) => {
     state = (state + 0x6d2b79f5) >>> 0;

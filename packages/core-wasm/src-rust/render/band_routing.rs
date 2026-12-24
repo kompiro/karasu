@@ -12,6 +12,7 @@ use super::geometry::{
 use super::layout_types::{ContainerRect, End, ExpandedFrames, LayoutEdge, LayoutNode, Nodes};
 use super::obstacle_index::ObstacleIndex;
 use super::port_frame::{Ports, Side, side_of};
+use super::text_measure::{CHAR_WIDTH, estimate_text_width};
 
 /// Whether the routing leaves this edge as drawn: a ghost outside the band, or
 /// an edge of a cycle.
@@ -165,6 +166,68 @@ pub struct BandRouting {
     pub inner: Vec<ContainerRect>,
     /// The ghost system frames beside `outer`, which move as it grows.
     pub beside: Vec<ContainerRect>,
+}
+
+/// The box of the title a frame draws, 12 px bold.
+fn frame_title_box(frame: &ContainerRect) -> Rect {
+    Rect {
+        x: frame.rect.x + 12.0,
+        y: frame.rect.y + 4.0,
+        width: estimate_text_width(&frame.detail.label, CHAR_WIDTH * 12.0 / 13.0) + 4.0,
+        height: 18.0,
+    }
+}
+
+impl BandRouting {
+    /// What the band phase needs of a canvas's frames, which are given from the
+    /// outermost to the focus and then the others. With it the places in
+    /// `containers` of the frames beside the outermost one.
+    pub fn of(containers: &[ContainerRect]) -> (Self, Vec<usize>) {
+        let all = 0..containers.len();
+        let nest: Vec<usize> = all.filter(|&at| containers[at].is_nest()).collect();
+        let focus = nest
+            .iter()
+            .copied()
+            .find(|&at| !containers[at].detail.ghost);
+        let Some(focus) = focus.or(nest.first().copied()) else {
+            return (Self::default(), Vec::new());
+        };
+        let is_around =
+            |at: usize| at == focus || containers[at].rect.holds(&containers[focus].rect);
+        let is_inner = |&at: &usize| is_around(at) && (at != 0 || at == focus);
+        let is_beside = |&at: &usize| containers[at].detail.ghost && !is_around(at);
+        let frames_at =
+            |places: &[usize]| places.iter().map(|&at| containers[at].clone()).collect();
+        let inner: Vec<usize> = nest.iter().copied().filter(is_inner).collect();
+        let beside: Vec<usize> = nest.iter().copied().filter(is_beside).collect();
+        let of_band = |frame: &&ContainerRect| frame.detail.ghost_band.is_some();
+        let band = Self {
+            frames: containers.iter().filter(of_band).cloned().collect(),
+            // Where the one frame is the focus, the band is outside it already.
+            outer: containers
+                .first()
+                .filter(|frame| frame.detail.ghost)
+                .cloned(),
+            titles: nest
+                .iter()
+                .map(|&at| frame_title_box(&containers[at]))
+                .collect(),
+            inner: frames_at(&inner),
+            beside: frames_at(&beside),
+        };
+        (band, beside)
+    }
+
+    /// Puts the frames the band phase moved back into `containers`, where
+    /// [`Self::of`] took them from.
+    pub fn write_back(&self, beside_at: &[usize], containers: &mut [ContainerRect]) {
+        if let Some(outer) = &self.outer {
+            containers[0].rect = outer.rect;
+        }
+        for (&at, frame) in beside_at.iter().zip(&self.beside) {
+            containers[at].rect = frame.rect;
+        }
+    }
 }
 
 /// Grows `outer` until every route of the band is `margin` inside it.

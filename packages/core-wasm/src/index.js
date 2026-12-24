@@ -100,7 +100,10 @@ export function parseStyle(source, sheetId, filePath) {
   return restoreStyleSheet(callParser("parse_style", source, filePath), sheetId);
 }
 
-/** {@link call} for a rendering unit, which reads only `fields` of its input, at any depth. */
+/**
+ * {@link call} for a rendering unit. `fields` is what `JSON.stringify` takes as its
+ * replacer: the only fields the unit reads, at any depth, or a function.
+ */
 function callWithJson(entry, input, fields) {
   const { Ok: answer, Err: error } = call(entry, [JSON.stringify(input, fields)]);
   if (error !== undefined) throw new TypeError(`${entry} cannot read its input: ${error}`);
@@ -160,5 +163,111 @@ export function runRoutingChain(nodes, edges, groupFrames, options, labels) {
     nodes: new Map(answer.nodes),
     outer: band.outer && { ...band.outer, ...answer.outer },
     beside: band.beside.map((frame, at) => ({ ...frame, ...answer.beside[at] })),
+  };
+}
+
+/** The objects of one kind in the order they are met, each named by its place. */
+function tableOf() {
+  const rows = [];
+  const places = new Map();
+  const placeOf = (row) => {
+    if (!places.has(row)) places.set(row, rows.push(row) - 1);
+    return places.get(row);
+  };
+  return { rows, placeOf };
+}
+
+/**
+ * A view slice with its nodes and edges as places in two tables. A deep model is then
+ * no deep JSON, and an edge the slice holds twice is still one edge.
+ */
+function flatten(viewSlice) {
+  const nodes = tableOf();
+  const edges = tableOf();
+  const nodesAt = (list) => list.map(nodes.placeOf);
+  const edgesAt = (list) => list.map(edges.placeOf);
+  const { containerNode, systemEdges } = viewSlice;
+  const withNode = (ghost) => ({ ...ghost, node: nodes.placeOf(ghost.node) });
+  const systemAt = ({ systemNode, visibleServices }) => ({
+    systemNode: nodes.placeOf(systemNode),
+    visibleServices: visibleServices.map(withNode),
+  });
+  const frameAt = ([key, frame]) => [key, { ...frame, edges: edgesAt(frame.edges) }];
+  const slice = {
+    containerNode: containerNode && nodes.placeOf(containerNode),
+    childNodes: nodesAt(viewSlice.childNodes),
+    childEdges: edgesAt(viewSlice.childEdges),
+    ancestorChain: nodesAt(viewSlice.ancestorChain),
+    ghostUsers: nodesAt(viewSlice.ghostUsers),
+    ghostUserEdges: edgesAt(viewSlice.ghostUserEdges),
+    systems: nodesAt(viewSlice.systems),
+    crossSystemEdges: edgesAt(viewSlice.crossSystemEdges),
+    ghostSystems: viewSlice.ghostSystems.map(systemAt),
+    ghostSystemEdges: edgesAt(viewSlice.ghostSystemEdges),
+    callerGhostSystems: viewSlice.callerGhostSystems.map(systemAt),
+    callerGhostSystemEdges: edgesAt(viewSlice.callerGhostSystemEdges),
+    ghostDomains: viewSlice.ghostDomains.map(withNode),
+    ghostDomainEdges: edgesAt(viewSlice.ghostDomainEdges),
+    ghostEntities: viewSlice.ghostEntities.map(withNode),
+    ghostEntityEdges: edgesAt(viewSlice.ghostEntityEdges),
+    resourceLabelMap: viewSlice.resourceLabelMap,
+    implicitEdgeDetails: viewSlice.implicitEdgeDetails ?? [],
+    systemEdges: systemEdges && [...systemEdges].map(frameAt),
+    expandedFrames: viewSlice.expandedFrames,
+  };
+  const children = [];
+  // The table grows by the children of the nodes the loop comes by.
+  for (const node of nodes.rows) {
+    children.push({
+      ...node,
+      children: nodesAt(node.children),
+      edges: edgesAt(node.edges),
+    });
+  }
+  return { slice, model: { nodes: children, edges: edges.rows } };
+}
+
+/** What the layout reads of the options of `render()`. */
+function layoutOptionsOf(options = {}) {
+  const { teamLabels, boundaryMembership, scopedBoundaryMembership } = options;
+  const { declaredGroupOrder, groupLabels, groupBy, facetOverlay } = options;
+  const { collapsedCategories, collapsedGroups } = options;
+  const { edgeDiffState, nodeDiffState, nodeDiffMetaByPath } = options;
+  return {
+    ...{ teamLabels, boundaryMembership, scopedBoundaryMembership },
+    ...{ declaredGroupOrder, groupLabels, groupBy, facetOverlay },
+    ...{ collapsedCategories, collapsedGroups },
+    ...{ edgeDiffState, nodeDiffState, nodeDiffMetaByPath },
+  };
+}
+
+const asList = (_key, value) => (value instanceof Map || value instanceof Set ? [...value] : value);
+
+export function layoutView(
+  viewSlice,
+  styles,
+  serviceIdsWithDeploy,
+  ownerIndex,
+  displayMode,
+  _childLevelLinks,
+  options,
+) {
+  const { slice, model } = flatten(viewSlice);
+  const input = {
+    model,
+    viewSlice: slice,
+    styles,
+    serviceIdsWithDeploy,
+    ownerIndex,
+    displayMode,
+    options: layoutOptionsOf(options),
+  };
+  const answer = callWithJson("layout_view", input, asList);
+  const { foldedEdgeDiffState, foldedFacetMembership } = answer;
+  return {
+    ...answer,
+    nodes: new Map(answer.nodes),
+    foldedEdgeDiffState: foldedEdgeDiffState && new Map(foldedEdgeDiffState),
+    foldedFacetMembership: foldedFacetMembership && new Map(foldedFacetMembership),
   };
 }

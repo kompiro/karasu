@@ -65,7 +65,7 @@ pub struct Channel {
 }
 
 impl Channel {
-    fn is_bounded(&self) -> bool {
+    pub fn is_bounded(&self) -> bool {
         self.upper.is_finite() && self.lower.is_finite()
     }
 }

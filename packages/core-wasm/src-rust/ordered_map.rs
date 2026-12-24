@@ -7,7 +7,7 @@ use std::hash::Hash;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// Keeps the order its keys were first set in.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct OrderedMap<K, V> {
     entries: Vec<(K, V)>,
     at: HashMap<K, usize>,
@@ -23,7 +23,10 @@ impl<K, V> Default for OrderedMap<K, V> {
 }
 
 impl<K: Clone + Eq + Hash, V> OrderedMap<K, V> {
-    pub fn get_mut(&mut self, key: &K) -> Option<&mut V> {
+    pub fn get_mut<Q: Eq + Hash + ?Sized>(&mut self, key: &Q) -> Option<&mut V>
+    where
+        K: Borrow<Q>,
+    {
         self.at.get(key).map(|&at| &mut self.entries[at].1)
     }
 
@@ -32,6 +35,14 @@ impl<K: Clone + Eq + Hash, V> OrderedMap<K, V> {
         K: Borrow<Q>,
     {
         self.at.get(key).map(|&at| &self.entries[at].1)
+    }
+
+    pub fn get_key_value<Q: Eq + Hash + ?Sized>(&self, key: &Q) -> Option<(&K, &V)>
+    where
+        K: Borrow<Q>,
+    {
+        let (key, value) = &self.entries[*self.at.get(key)?];
+        Some((key, value))
     }
 
     pub fn entries(&self) -> &[(K, V)] {
@@ -67,6 +78,13 @@ impl<K: Clone + Eq + Hash, V> OrderedMap<K, V> {
             self.entries.len() - 1
         });
         &mut self.entries[at].1
+    }
+
+    pub fn contains_key<Q: Eq + Hash + ?Sized>(&self, key: &Q) -> bool
+    where
+        K: Borrow<Q>,
+    {
+        self.at.contains_key(key)
     }
 
     pub fn is_empty(&self) -> bool {

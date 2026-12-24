@@ -1,0 +1,131 @@
+//! The resolved styles (`types/style.ts`), with the fields the layout reads.
+
+use serde::Deserialize;
+
+use crate::ordered_map::OrderedMap;
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResolvedStyles {
+    pub nodes: OrderedMap<String, NodeStyle>,
+    pub nodes_by_path: OrderedMap<String, NodeStyle>,
+    pub default_node_style: NodeStyle,
+    pub edges: OrderedMap<String, EdgeStyle>,
+    pub default_edge_style: EdgeStyle,
+    pub layout_hints: Option<OrderedMap<String, LayoutHints>>,
+    pub layout_hints_by_path: Option<OrderedMap<String, LayoutHints>>,
+    pub boundary_frames: Option<FrameStyles>,
+    pub team_frames: Option<FrameStyles>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NodeStyle {
+    pub border_width: f64,
+    pub shape: Shape,
+    pub badge_icon: Option<String>,
+    pub badge_label: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub enum Shape {
+    BuiltIn(String),
+    Icon { url: String },
+}
+
+impl Default for Shape {
+    fn default() -> Self {
+        Self::BuiltIn("box".into())
+    }
+}
+
+impl Shape {
+    pub fn name(&self) -> &str {
+        match self {
+            Self::BuiltIn(name) | Self::Icon { url: name } => name,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EdgeDirection {
+    #[default]
+    Auto,
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LabelDisplay {
+    #[default]
+    Always,
+    /// Only where the label finds a clear seat.
+    Auto,
+    Hover,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EdgeStyle {
+    pub color: String,
+    pub stroke_width: f64,
+    pub stroke_style: String,
+    pub font_size: f64,
+    pub direction: EdgeDirection,
+    /// From 0 at the source to 1 at the target.
+    pub label_position: f64,
+    pub label_offset_x: f64,
+    pub label_offset_y: f64,
+    /// `None` is no limit: JSON has no infinity.
+    pub label_max_chars: Option<f64>,
+    #[serde(default)]
+    pub label_display: LabelDisplay,
+}
+
+impl EdgeStyle {
+    /// Whether the author left the place of the label to the renderer.
+    pub fn has_default_label_place(&self) -> bool {
+        self.label_position == 0.5 && self.label_offset_x == 0.0 && self.label_offset_y == 0.0
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Column {
+    Left,
+    Center,
+    Right,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LayoutHints {
+    pub column: Option<Column>,
+    pub grid_columns: Option<f64>,
+}
+
+/// What the sheets say about the frames of one grouping axis.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FrameStyles {
+    pub base: FrameStyle,
+    /// Already merged over `base`.
+    pub by_id: OrderedMap<String, FrameStyle>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FrameStyle {
+    pub border_width: Option<f64>,
+}
+
+impl FrameStyles {
+    pub fn of(&self, id: &str) -> &FrameStyle {
+        self.by_id.get(id).unwrap_or(&self.base)
+    }
+}
