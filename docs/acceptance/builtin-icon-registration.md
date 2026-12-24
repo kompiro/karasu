@@ -94,6 +94,14 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/ReferenceContent.test.tsx` › ReferenceContent › Styles tab lists every built-in icon name (en, #2858) ／ Styles tab lists every built-in icon name (ja, #2858)
 
+- [x] TC-17: 一覧の各行が、名前の横にそのアイコンの絵を出す。絵にプレースホルダー（`{{…}}`）が残らない
+
+  > ✅ Automated — `packages/app/src/components/ReferenceContent.test.tsx` › ReferenceContent › Styles tab draws each built-in icon beside its name, with every placeholder filled ／ `packages/core/src/renderer/svg-icon-loader.test.ts` › fills every placeholder of every built-in icon when given both colors (#2858)
+
+- [x] TC-18: dark / light のどちらでも全アイコンが背景から見分けられる色で描かれ、アプリが開く幅 560px の reference ウィンドウに表が収まる
+
+  > ✅ Automated — `packages/e2e/tests/at-2858-builtin-icon-reference.spec.ts` › every icon is painted, readable on the window, and fits its width（dark / light）
+
 ### 手動確認
 
 - [ ] M-1: VS Code 拡張（`.vsix` でインストールしたもの）で `service { shape: url("database"); }` を持つ `.krs.style` を import したモデルを開き、プレビューにアイコンが描かれる。Icon mode トグルでアイコンカードになる（拡張ホストのバンドル経由でしか確かめられない。TPL-1024）

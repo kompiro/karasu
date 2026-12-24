@@ -173,10 +173,26 @@ describe("ReferenceContent", () => {
     await clickTab("Styles");
     const table = screen.getByRole("heading", { name: heading }).nextElementSibling!;
     const rows = [...table.querySelectorAll("tbody tr")].map((tr) =>
-      [...tr.querySelectorAll("td")].map((td) => td.textContent),
+      [...tr.querySelectorAll("td code")].map((code) => code.textContent),
     );
     expect(rows.length).toBeGreaterThan(0);
     expect(rows).toEqual(getReference(locale).builtinIcons.map((i) => [i.name, i.example]));
+  });
+
+  it("Styles tab draws each built-in icon beside its name, with every placeholder filled", async () => {
+    render(<ReferenceContent />);
+    await clickTab("Styles");
+    const table = screen.getByRole("heading", { name: "Built-in icons" }).nextElementSibling!;
+    const drawings = [...table.querySelectorAll("tbody tr")].map((tr) => ({
+      name: tr.querySelector("code")!.textContent!,
+      svg: tr.querySelector("td:first-child svg")?.outerHTML ?? "",
+    }));
+    expect(drawings.length).toBeGreaterThan(0);
+    expect(drawings.filter((d) => !d.svg.includes("currentColor") || d.svg.includes("{{"))).toEqual(
+      [],
+    );
+    // Each row has its own drawing, so a lookup that ignores the name fails.
+    expect(new Set(drawings.map((d) => d.svg)).size).toBe(drawings.length);
   });
 
   it("Styles tab lists the edge / layout style properties from the spec", async () => {

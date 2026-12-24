@@ -1,0 +1,61 @@
+import { contrastRatio } from "../fixtures/color.js";
+import { expect, test } from "../fixtures/opfs.js";
+
+/**
+ * AT-2802 AC-5: the reference window's Styles tab draws every built-in icon
+ * beside its name.
+ *
+ * The component test fences which icon is on which row. What only a browser
+ * shows is that the drawing is painted: both of its colors resolve in each
+ * theme, and the table fits the pop-out at the width the app opens it with.
+ */
+
+// `openReferenceWindow` opens a 560×800 popup.
+test.use({ viewport: { width: 560, height: 800 } });
+
+for (const colorScheme of ["dark", "light"] as const) {
+  test.describe(`built-in icons in the reference (${colorScheme})`, () => {
+    test.use({ colorScheme });
+
+    test("every icon is painted, readable on the window, and fits its width", async ({
+      page,
+      opfs,
+    }) => {
+      await opfs.seed({ mode: "memory" });
+      await opfs.gotoApp("/?reference&view=system");
+      await page.getByRole("tab", { name: "Styles" }).click();
+      const table = page.getByRole("heading", { name: "Built-in icons" }).locator("+ table");
+      await expect(table.getByRole("row", { name: /url\("database"\)/ })).toBeVisible();
+
+      const { surface, icons, overflow } = await table.evaluate((el) => ({
+        surface: getComputedStyle(document.querySelector(".reference-window")!).backgroundColor,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        icons: [...el.querySelectorAll("tbody tr")].map((tr) => {
+          const svg = tr.querySelector("svg");
+          const box = svg?.getBoundingClientRect();
+          return {
+            name: tr.querySelector("code")?.textContent,
+            size: [box?.width, box?.height],
+            paints: [...(svg?.children ?? [])].flatMap((shape) => {
+              const { fill, stroke } = getComputedStyle(shape);
+              return [fill, stroke].filter((c) => c !== "none");
+            }),
+          };
+        }),
+      }));
+
+      expect(overflow).toBe(0);
+      expect(icons.length).toBeGreaterThanOrEqual(30);
+      for (const icon of icons) {
+        expect(icon.size, icon.name!).toEqual([20, 20]);
+        const ratios = icon.paints.map((c) => contrastRatio(c, surface));
+        expect(Math.max(...ratios), icon.name!).toBeGreaterThanOrEqual(3);
+      }
+
+      // `usecase` is a disc with a U cut out of it: the second color has to be
+      // the surface itself, or the drawing is a plain disc.
+      const usecase = icons.find((i) => i.name === "usecase")!;
+      expect(usecase.paints).toContain(surface);
+    });
+  });
+}

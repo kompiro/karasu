@@ -514,6 +514,13 @@
   margin-right: 4px;
 }
 
+/* A block-level box: inline, the drawing sat on a text baseline and the row
+   grew by the line's descent. */
+.reference-icon {
+  display: flex;
+  color: var(--text-primary);
+}
+
 .reference-code-block {
   background: var(--bg-void);
   border: 1px solid var(--border-default);

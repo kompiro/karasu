@@ -180,6 +180,7 @@ export const en: Translations = {
   "referencePanel.grouping.membership": "Membership",
   "referencePanel.grouping.properties": "Properties",
   "referencePanel.icons.heading": "Built-in icons",
+  "referencePanel.icons.drawing": "Icon",
   "referencePanel.icons.name": "Icon name",
   "referencePanel.icons.example": "Written as",
   "referencePanel.signpost.description":

@@ -176,6 +176,7 @@ export const ja: Partial<Translations> = {
   "referencePanel.grouping.membership": "所属の書き方",
   "referencePanel.grouping.properties": "プロパティ",
   "referencePanel.icons.heading": "組み込みアイコン",
+  "referencePanel.icons.drawing": "アイコン",
   "referencePanel.icons.name": "アイコン名",
   "referencePanel.icons.example": "書き方",
   "referencePanel.signpost.description":
