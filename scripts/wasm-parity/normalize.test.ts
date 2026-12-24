@@ -27,6 +27,7 @@ describe("normalize", () => {
     expect(same([undefined], [null])).toBe(false);
     expect(same({ a: null }, {})).toBe(false);
     expect(same(JSON.parse('{"__proto__":1}'), {})).toBe(false);
+    expect(same({ declarationLocs: new Map([["a", 1]]) }, { declarationLocs: {} })).toBe(false);
     const rule = (properties: object) => ({ properties, declarationLocs: {} });
     expect(same(rule({ a: "1", b: "2" }), rule({ b: "2", a: "1" }))).toBe(false);
     const params = (p: object) => ({ annotationParams: { deprecated: p } });

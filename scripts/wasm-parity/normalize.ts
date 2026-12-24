@@ -16,6 +16,12 @@ const TAG = "$";
  */
 const RECORDS = new Set(["declarationLocs", "declarationTrivia", "valueNodes", "annotationParams"]);
 
+/** A container of another type is left to `normalize`, which keeps its type. */
+const isPlain = (value: unknown): value is object =>
+  typeof value === "object" &&
+  value !== null &&
+  !(Array.isArray(value) || value instanceof Map || value instanceof Set);
+
 const isRecord = (owner: object, key: string) =>
   RECORDS.has(key) || (key === "properties" && "declarationLocs" in owner);
 
@@ -42,10 +48,12 @@ export function normalize(value: unknown): Normal {
     for (const key of Object.keys(value).sort()) {
       const v = (value as Record<string, unknown>)[key];
       if (v === undefined) continue;
-      if (typeof v === "object" && v !== null && isRecord(value, key)) {
+      if (isPlain(v) && isRecord(value, key)) {
         // `annotationParams` holds one record of parameters per annotation.
         const inner =
-          key === "annotationParams" ? (p: unknown) => record(p as object, normalize) : normalize;
+          key === "annotationParams"
+            ? (p: unknown) => (isPlain(p) ? record(p, normalize) : normalize(p))
+            : normalize;
         out[key] = record(v, inner);
       } else out[key] = normalize(v);
     }

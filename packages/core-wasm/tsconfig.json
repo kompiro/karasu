@@ -1,7 +1,6 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "paths": { "#wasm-module": ["./src/module.inline.js"] },
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "types": ["node"]

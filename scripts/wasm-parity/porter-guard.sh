@@ -23,8 +23,9 @@ case "$path $command" in
 esac
 case "$tool" in
   Edit | Write | NotebookEdit)
+    port="$(realpath "$(dirname "$0")/../..")/packages/core-wasm"
     case "$(realpath -m "$path")" in
-      */packages/core-wasm/*) ;;
+      "$port"/*) ;;
       *) refuse "Only files under packages/core-wasm/ may be written. Ask the coordinator for anything else." ;;
     esac
     ;;

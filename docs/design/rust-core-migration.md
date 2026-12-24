@@ -70,7 +70,7 @@ AST をそのまま JSON にすると、次の 4 つが失われる。
 - Workers では、実行時に受け取ったバイト列から wasm をコンパイルできない。`functions/_lib/share-raster.ts` と同じく、`.wasm` を
   モジュールとして import する。ブラウザの main thread は、大きいモジュールの同期コンパイルを制限することがある
 - VS Code の webview の CSP（`packages/vscode/src/webview-html.ts`）には `'wasm-unsafe-eval'` が無く、このままでは wasm の
-  コンパイルが拒否される見込みである。足すことはセキュリティの境界を変えるので、kompiro に聞く。gallery の viewer は
+  コンパイルが拒否された。`spike/wasm-rust` に限って足す（kompiro、2026-12-24）。`eval` は拒否のままになる。gallery の viewer は
   `connect-src 'none'` なので、別ファイルの wasm を取得できない
 - lexer は Unicode の文字の分類（`\p{L}`、`\p{M}`、`\p{N}`、`\p{scx=…}`）を、`parser/link-url.ts` は `new URL()` を使う。Rust の標準
   ライブラリにはどちらも無い
@@ -123,7 +123,7 @@ AST をそのまま JSON にすると、次の 4 つが失われる。
   - `undefined` のプロパティは、無いプロパティと同じとみなす
   - 共有参照は比べない。配列の共有に頼る処理が見つかったら、アダプターで復元する
 - 入力の名前をキーに持つ記録（スタイルの `properties`、`declarationLocs`、`valueNodes`、`annotationParams` など）はキーの順も比べる。
-  出力と診断の順がこれで決まるため。項目が決まっているオブジェクトのキーの順は比べない（kompiro の確認待ち。#4266 の For Reviewers）
+  出力と診断の順がこれで決まるため。項目が決まっているオブジェクトのキーの順は比べない（kompiro、2026-12-24）
 
 TS に残るモジュール（上の表）は、同じ処理を TS と Rust で二重に持つ。索引と参照の検査は、一致検査が同じソースについて両方の
 結果を比べることで縛る（TPL-1415）。

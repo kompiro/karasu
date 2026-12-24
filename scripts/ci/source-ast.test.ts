@@ -184,6 +184,10 @@ describe("moduleTarget", () => {
     // The catch-all names no file for `zod`, so the installed package is it.
     expect(moduleTarget(main, "zod")).toEqual({ kind: "package", name: "zod" });
     expect(moduleTarget(main, "node:fs")).toEqual({ kind: "package", name: "node:fs" });
+    expect(moduleTarget("packages/core-wasm/src/index.js", "#wasm-module")).toEqual({
+      kind: "path",
+      bases: ["workerd", "inline"].map((form) => `packages/core-wasm/src/module.${form}.js`),
+    });
     expect(() => moduleTarget(main, "nowhere")).toThrow(/none of its files exists/);
   });
 });

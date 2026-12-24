@@ -16,17 +16,19 @@ const seen = new Set<string>();
 let pending: string[] = [];
 
 /**
- * The exhaustive tests lex every code point on its own or in a tiny context.
- * run.ts checks every code point itself, so recording them (about 2.8 million)
- * would only bury the real inputs.
+ * A test file that lexes every code point does so in hundreds of thousands of
+ * tiny sources. The first ones of a file are kept, so real short cases are
+ * recorded; run.ts checks every code point itself.
  */
-const isSweep = (source: string) => source.length <= 6 && /[^\x20-\x7e\n\t]/.test(source);
+const TINY_PER_FILE = 1000;
+let tiny = 0;
+const isSweep = (source: string) =>
+  source.length <= 6 && /[^\x20-\x7e\n\t]/.test(source) && ++tiny > TINY_PER_FILE;
 
 function write(unit: Unit, args: unknown[]): void {
   if (typeof args[0] !== "string") return;
-  if (unit.endsWith("lexer") && isSweep(args[0])) return;
   const line = JSON.stringify({ unit, args: args.map((a) => a ?? null) });
-  if (seen.has(line)) return;
+  if (seen.has(line) || isSweep(args[0])) return;
   seen.add(line);
   pending.push(line);
   if (pending.length >= 500) flush();
