@@ -122,13 +122,18 @@ describe("Reference data ↔ docs/spec agreement (TPL-1296)", () => {
     },
   );
 
-  it("style.md: every documented shape keyword and icon name is in getReference()", () => {
+  it("style.md: every documented shape keyword is in getReference().shapes", () => {
     const styleMd = readSpec("style.md");
-    const documented = tableFirstColumn(sectionLines(styleMd, /^## shape property/));
+    // Only the keyword table: the section's `### Built-in icons` table lists
+    // names `url()` takes, and pooling them would let a keyword row such as
+    // `database` pass without a shape behind it.
+    const section = sectionLines(styleMd, /^## shape property/);
+    const firstSubsection = section.findIndex((l) => l.startsWith("### "));
+    const documented = tableFirstColumn(section.slice(0, firstSubsection));
     expect(documented).toContain("box");
     expect(documented.length).toBeGreaterThanOrEqual(5);
 
-    const known = new Set([...ref.shapes, ...ref.builtinIcons].map((s) => s.name));
+    const known = new Set(ref.shapes.map((s) => s.name));
     const missing = documented.filter((s) => !known.has(s)).sort();
     expect(missing).toEqual([]);
   });

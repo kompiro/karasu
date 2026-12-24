@@ -1,5 +1,8 @@
 // Generate the machine-derived tables in `docs/spec/*.md` (and the `.ja.md`
-// counterparts) from `packages/core/src/builtins/reference-data.ts`.
+// counterparts) from `packages/core/src/builtins/reference-data.ts` — or from
+// the module a table's `source` names. A new input goes into the triggers too:
+// lefthook's `reference-docs-check` glob and the path lists of
+// `reference-docs-check.yml` and its skip twin (TPL-1480).
 //
 // Each generated table lives between a pair of HTML-comment markers:
 //
