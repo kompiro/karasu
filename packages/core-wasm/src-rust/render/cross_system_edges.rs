@@ -150,7 +150,9 @@ impl<'a> CrossSystemRemap<'a> {
                 .map(|&system| self.model[system].id.as_str());
             let written = std::slice::from_ref(&edge.to);
             let target = edge.target.as_deref().unwrap_or(written);
-            let system = &target[0];
+            let Some(system) = target.first() else {
+                continue;
+            };
             // The root view draws the children of a system: the service, for a
             // target inside it.
             let service = target.get(1).unwrap_or(system);

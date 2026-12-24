@@ -40,13 +40,12 @@ pub fn withheld_labels_of(canvas: LabelledCanvas, styles: &ResolvedStyles) -> Ve
         let edge = &canvas.edges[label.index as usize];
         placements.deferred.contains(&label.index) && !edge.ghost && !edge.cyclic
     });
-    let as_drawn = |label: &LabelInput| {
-        let label_box = label.box_at(label.anchor);
-        WithheldLabel {
-            anchor: label.anchor,
-            width: label_box.width(),
-            height: label_box.height(),
-        }
+    // Not from the corners of the box: their difference may be off in the last bit,
+    // and the room for a label is rounded up.
+    let as_drawn = |label: &LabelInput| WithheldLabel {
+        anchor: label.anchor,
+        width: label.width + 4.0,
+        height: label.font_size + 4.0,
     };
     withheld.map(as_drawn).collect()
 }

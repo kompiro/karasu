@@ -64,34 +64,48 @@ fn count(chars: &[char], at: usize, test: impl Fn(char) -> bool) -> usize {
     rest.iter().take_while(|&&ch| test(ch)).count()
 }
 
-/// Markup at the start of a line, from `at` through the space after `marker_end`.
-fn at_line_start(chars: &[char], at: usize, marker_end: usize) -> Option<Markup> {
+/// The rules for markup at the start of a line ask this first: inside a line they
+/// would count a run of spaces again from each of its positions.
+fn starts_line(chars: &[char], at: usize) -> bool {
+    at == 0 || is_line_end(chars[at - 1])
+}
+
+/// Markup that is dropped together with the space after `marker_end`, which it needs.
+fn marker_with_space(chars: &[char], marker_end: usize) -> Option<Markup> {
     let spaces = count(chars, marker_end, is_js_space);
-    let starts_line = at == 0 || is_line_end(chars[at - 1]);
     let end = marker_end + spaces;
-    (starts_line && spaces > 0).then_some(Markup {
+    (spaces > 0).then_some(Markup {
         kept: end..end,
         end,
     })
 }
 
 fn heading(chars: &[char], at: usize) -> Option<Markup> {
+    if !starts_line(chars, at) {
+        return None;
+    }
     let level = count(chars, at, |ch| ch == '#');
     (1..=6)
         .contains(&level)
-        .then(|| at_line_start(chars, at, at + level))?
+        .then(|| marker_with_space(chars, at + level))?
 }
 
 fn bullet(chars: &[char], at: usize) -> Option<Markup> {
+    if !starts_line(chars, at) {
+        return None;
+    }
     let marker = at + count(chars, at, is_js_space);
-    matches!(chars.get(marker), Some('-' | '*')).then(|| at_line_start(chars, at, marker + 1))?
+    matches!(chars.get(marker), Some('-' | '*')).then(|| marker_with_space(chars, marker + 1))?
 }
 
 fn numbered(chars: &[char], at: usize) -> Option<Markup> {
+    if !starts_line(chars, at) {
+        return None;
+    }
     let number = at + count(chars, at, is_js_space);
     let digits = count(chars, number, |ch| ch.is_ascii_digit());
     let dot = number + digits;
-    (digits > 0 && chars.get(dot) == Some(&'.')).then(|| at_line_start(chars, at, dot + 1))?
+    (digits > 0 && chars.get(dot) == Some(&'.')).then(|| marker_with_space(chars, dot + 1))?
 }
 
 /// `[text](url)` from its bracket on.
@@ -164,10 +178,23 @@ mod tests {
             ("12. item", "item"),
             ("a - b", "a - b"),
             ("[open](never", "[open](never"),
+            // Lines end at more than `\n`, and the space before a marker may hold ends.
+            ("a\r  - b", "a\rb"),
+            ("a \r\r\u{2028} 1. b", "a \rb"),
+            ("- \r- b", "b"),
+            ("a\r## b", "a\rb"),
             ("", ""),
         ] {
             assert_eq!(summarize_description(markdown), summary, "{markdown}");
         }
+    }
+
+    /// Counted again from each position, this run would take minutes.
+    #[test]
+    fn reads_a_long_run_of_spaces_once() {
+        let markdown = format!("a{}- b", " ".repeat(500_000));
+        let summary = format!("a{}…", " ".repeat(49));
+        assert_eq!(summarize_description(&markdown), summary);
     }
 
     #[test]

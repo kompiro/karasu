@@ -1,5 +1,7 @@
 //! The SVG of a view (`renderFromLayout` of `svg-renderer.ts`).
 
+use std::collections::HashSet;
+
 use super::canvas_controls::{
     render_category_controls, render_category_stub, render_expand_controls, render_group_controls,
 };
@@ -128,9 +130,10 @@ impl<'a> Drawing<'a> {
     fn render_defs(&self) -> String {
         let styles = self.options.styles;
         let mut markers: Vec<String> = Vec::new();
+        let mut seen = HashSet::new();
         for style in std::iter::once(&styles.default_edge_style).chain(styles.edges.values()) {
             let marker = render_arrow_marker(style);
-            if !markers.contains(&marker) {
+            if seen.insert(marker.clone()) {
                 markers.push(marker);
             }
         }

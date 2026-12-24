@@ -101,6 +101,10 @@ export const RENDER_FAULTS: Record<
       if (card) delete card.label;
     }),
   },
+  "two attributes in the other order": {
+    units: DRAWN,
+    plant: svg((s) => s.replace(/( x="[^"]*")( y="[^"]*")/, "$2$1")),
+  },
   "an attribute lost from the SVG": {
     units: DRAWN,
     plant: svg((s) => s.replace(/ fill="[^"]*"/, "")),

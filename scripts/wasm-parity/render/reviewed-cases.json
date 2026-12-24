@@ -1,0 +1,1319 @@
+[
+  {
+    "file": "renderer/layout.ts",
+    "from": "if (band) layers.set(frame.containerId, band.min);",
+    "to": "if (band) layers.set(frame.containerId, band.max);",
+    "krs": "",
+    "before": "system Shop {\n  service K5 [external] @new {\n    domain Quote {\n      Quote -> \"カート\" \"calls (sync), retries\"\n    }\n    domain Api @experimental {\n    }\n    domain \"カート\" {\n    }\n  }\n  user Api [ai] {\n  }\n  Api -> K5\n}",
+    "rev": true,
+    "options": {
+      "viewPath": [],
+      "expandedContainers": ["K5"]
+    }
+  },
+  {
+    "file": "renderer/layout.ts",
+    "from": "if (band) layers.set(frame.containerId, band.min);",
+    "to": "",
+    "krs": "system Shop {\n  user Zeta [ai] @migration_target {\n  }\n  service Job1 {\n    domain Api {\n    }\n  }\n  service __proto__ {\n    domain \"カート\" @migration_target {\n    }\n  }\n  service Beta {\n  }\n  client \"Order Hub\" {\n  }\n  client \"core-db\" @experimental {\n  }\n  \"core-db\" --> Beta \"注文を確定してから在庫を引き当てる 非常に長い説明\"\n  __proto__ -> \"Order Hub\" \"Order placement and fulfilment orchestration\" { facets pii, gdpr }\n  Job1 --> Shop.__proto__.\"カート\" \"é 👩‍👩‍👧 family\"\n}",
+    "style": "edge { direction: left; }",
+    "options": {
+      "viewPath": [],
+      "expandedContainers": ["Job1"]
+    }
+  },
+  {
+    "file": "renderer/layout.ts",
+    "from": "groupBands: groupBy ? groupBands : null",
+    "to": "groupBands: groupBands",
+    "krs": "",
+    "before": "system Shop {\n  service \"決済\" {\n    domain Sub2 @new {\n      Sub2 -> Ledger \"注文を確定してから在庫を引き当てる 非常に長い説明\" { facets gdpr, pci }\n    }\n  }\n  service constructor {\n    domain Ledger @new {\n    }\n  }\n}",
+    "rev": true,
+    "options": {
+      "viewPath": [],
+      "expandedContainers": ["K4", "Beta", "Auth", "Order Hub", "在庫 管理", "Web", "constructor"]
+    }
+  },
+  {
+    "file": "renderer/layout.ts",
+    "from": "rows: placed.rows.map((row) => row.filter((id) => !sideExternals.has(id)))",
+    "to": "rows: placed.rows",
+    "krs": "system Shop {\n  service Api {\n  }\n  service K4 [external] {\n    domain Rate @experimental {\n    }\n  }\n  client K6 {\n  }\n  queue Job2 @deprecated {\n  }\n  Api -> Shop.K4.Rate \"支払い\"\n  K6 -> Shop.K4.Rate \"a\"\n  Api --> Shop.K4.Rate \"Order placement and fulfilment orchestration\"\n}",
+    "style": "edge[async] { direction: right; stroke-width: 3px; }",
+    "options": {
+      "viewPath": ["Shop"]
+    }
+  },
+  {
+    "file": "renderer/layout.ts",
+    "from": "!!sides || !!gaps",
+    "to": "!!sides",
+    "krs": "system S {\nservice Focus {\ndomain F1 {\nF1 -> S1D4 \"m\"\nF1 -> S2D2 \"m\"\n}\ndomain F2 {\nF2 -> S1D1 \"m\"\nF2 -> S1D1 \"m\"\n}\n}\nservice S1 {\ndomain S1D1 {\nS1D1 --> F2\nS1D1 --> F2 \"m\"\n}\ndomain S1D4 {\n}\n}\nservice S2 {\ndomain S2D2 {\n}\n}\n}\norganization O {\nteam t1 {\nowns S.Focus.F2\n}\n}",
+    "options": {
+      "viewPath": ["S", "Focus"],
+      "groupBy": "team"
+    }
+  },
+  {
+    "file": "renderer/layout.ts",
+    "from": "canvasFacetMembership(options, canvasPathOf)",
+    "to": "canvasFacetMembership({ facetMembership: options.facetMembership }, canvasPathOf)",
+    "krs": "system Shop {\n  client Api {\n    facets pii, gdpr\n  }\n  service Beta {\n    domain Api @deprecated {\n    }\n  }\n}\norganization Org {\n  team team1 {\n    owns Api\n  }\n}",
+    "rev": false,
+    "options": {
+      "viewPath": [],
+      "groupBy": "team",
+      "collapsedGroups": ["team0", "team1"],
+      "selectedFacets": ["pci", "gdpr"],
+      "expandedContainers": ["Web", "K3", "constructor", "Job2", "Beta"]
+    }
+  },
+  {
+    "file": "renderer/layout-grouping.ts",
+    "from": "groupIds.length < 2 || stateOf(nodeId) !== \"removed\"",
+    "to": "stateOf(nodeId) !== \"removed\" || true",
+    "krs": "system Shop {\n  service K4 {\n    domain D7 {\n      usecase Cancel {\n      }\n      boundary g0 {\n        contains Cancel\n      }\n      boundary g1 {\n        contains Cancel\n      }\n    }\n  }\n}",
+    "before": "system Shop {\n  service K4 {\n    domain D7 {\n      usecase U6 {\n      }\n      boundary g1 {\n        contains U6\n      }\n    }\n  }\n}",
+    "rev": true,
+    "options": {
+      "viewPath": ["Shop", "K4", "D7"],
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "file": "renderer/layout-grouping.ts",
+    "from": "reduced.set(nodeId, [groupIds[0]])",
+    "to": "reduced.set(nodeId, [groupIds[groupIds.length - 1]])",
+    "krs": "system Shop {\n  service K4 {\n    domain D7 {\n      usecase Cancel {\n      }\n      boundary g0 {\n        contains Cancel\n      }\n      boundary g1 {\n        contains Cancel\n      }\n    }\n  }\n}",
+    "before": "system Shop {\n  service K4 {\n    domain D7 {\n    }\n  }\n}",
+    "rev": true,
+    "options": {
+      "viewPath": ["Shop", "K4", "D7"],
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "file": "renderer/layout-grouping.ts",
+    "from": "return new Map([...canvasLevel, ...qualified]);",
+    "to": "return new Map([...qualified, ...canvasLevel]);",
+    "krs": "system Legacy {\n  service Zeta {\n    domain D7 {\n    }\n  }\n  queue \"Order Hub\" {\n  }\n  boundary g3 {\n    contains Zeta\n  }\n  constructor --> Legacy.Zeta.D7 \"a\"\n}\nboundary \"境界 1\" {\n  contains \"Order Hub\"\n}",
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "file": "renderer/layout-grouping.ts",
+    "from": "placed === undefined || !collapsedGroups.has(placed)",
+    "to": "placed === undefined",
+    "krs": "system Shop {\n  domain Job1 {\n  }\n  service Api {\n  }\n  boundary \"grp one0\" {\n    contains Job1\n    contains Api\n  }\n  boundary \"grp one1\" {\n    contains Api\n  }\n}\nsystem \"外部 系\" {\n  \"core-db\" -> Shop.Api { facets gdpr }\n}",
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary",
+      "collapsedGroups": ["境界 0", "g3", "grp one2", "領域0", "領域1"]
+    }
+  },
+  {
+    "file": "renderer/layout-grouping.ts",
+    "from": "if (expanded !== undefined) survivorGroup.set(node.id, expanded);",
+    "to": "",
+    "krs": "system \"外部 系\" {\n  service Web {\n  }\n  domain Zeta {\n  }\n  domain \"core-db\" {\n  }\n}\nboundary \"境界 2\" {\n  contains \"core-db\"\n  contains Zeta\n}\nboundary \"境界 3\" {\n  contains Zeta\n}",
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary",
+      "collapsedGroups": ["境界 3", "g0", "grp one0", "領域1"]
+    }
+  },
+  {
+    "file": "renderer/layout-grouping.ts",
+    "from": "membership !== undefined && bandOrder !== undefined",
+    "to": "false",
+    "krs": "",
+    "before": "system Shop {\n  service \"在庫 管理\" {\n    domain Sub1 @experimental {\n      usecase Place {\n      }\n      usecase U5 {\n      }\n      boundary \"領域0\" {\n        contains U5\n        contains Place\n      }\n      boundary \"領域1\" {\n        contains U5\n      }\n    }\n  }\n}",
+    "rev": true,
+    "options": {
+      "viewPath": ["Shop", "在庫 管理", "Sub1"],
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "file": "renderer/layout-grouping.ts",
+    "from": "facetMembershipByPath.get(nodePathRefId(pathOf(id)))",
+    "to": "facetMembership.get(id)",
+    "krs": "system Shop {\n  client Api {\n    facets pii, gdpr\n  }\n  service Beta {\n    domain Api @deprecated {\n    }\n  }\n}\norganization Org {\n  team team1 {\n    owns Api\n  }\n}",
+    "rev": false,
+    "options": {
+      "viewPath": [],
+      "groupBy": "team",
+      "collapsedGroups": ["team0", "team1"],
+      "selectedFacets": ["pci", "gdpr"],
+      "expandedContainers": ["Web", "K3", "constructor", "Job2", "Beta"]
+    }
+  },
+  {
+    "file": "renderer/layout-grouping.ts",
+    "from": "options.layoutHintsByPath?.get(nodePathRefId(path)) ?? options.layoutHints?.get(id)",
+    "to": "options.layoutHints?.get(id)",
+    "krs": "system Shop {\n  service __proto__ {\n    domain Api {\n      usecase Cancel {\n      }\n      usecase U6 {\n      }\n      usecase Place {\n      }\n      usecase U5 @migration_target {\n      }\n    }\n  }\n}\nsystem Legacy {\n  service Api @migration_target {\n  }\n}",
+    "style": "service { grid-columns: 3; }",
+    "options": {
+      "viewPath": ["Shop", "__proto__", "Api"]
+    }
+  },
+  {
+    "file": "renderer/canvas-grouping.ts",
+    "from": "edgeDiffState: withFolded(edgeDiffState, collapsedCat.foldedEdgeDiffState)",
+    "to": "edgeDiffState",
+    "krs": "boundary b1 {\n  contains Auth\n}",
+    "before": "system Shop {\n  domain Auth {\n  }\n  service Api [external] {\n    Api -> Auth \"reads\"\n  }\n  service Job2 {\n  }\n}",
+    "rev": false,
+    "options": {
+      "viewPath": ["Shop"],
+      "groupBy": "boundary",
+      "collapsedCategories": ["infra", "external"],
+      "collapsedGroups": ["b0", "b1", "g1"]
+    }
+  },
+  {
+    "file": "renderer/canvas-grouping.ts",
+    "from": "(id) => groupRemap(collapsedCat.remapEndpoint(id))",
+    "to": "(id) => groupRemap(id)",
+    "krs": "system Shop {\n  storage \"決済\" @new {\n    facets pii, gdpr\n  }\n}\norganization Org {\n  team \"班 2\" {\n    owns \"決済\"\n  }\n}",
+    "options": {
+      "viewPath": ["Shop"],
+      "groupBy": "team",
+      "collapsedCategories": ["infra", "external"],
+      "selectedFacets": ["gdpr", "pii", "pci"]
+    }
+  },
+  {
+    "file": "renderer/canvas-grouping.ts",
+    "from": "if (!groupBy) {",
+    "to": "if (true) {",
+    "krs": "system Shop {\n  service \"Order Hub\" {\n    domain \"Dom A\" {\n      \"Dom A\" --> Rate { facets pii, gdpr }\n    }\n  }\n  queue \"在庫 管理\" {\n  }\n  service \"決済\" {\n  }\n  service constructor {\n    domain Rate {\n    }\n  }\n  \"在庫 管理\" -> \"決済\"\n}",
+    "options": {
+      "viewPath": [],
+      "groupBy": "team",
+      "expandedContainers": ["Order Hub"]
+    }
+  },
+  {
+    "file": "renderer/group-collapse.ts",
+    "from": "declared.some((groupId) => !collapsed.has(groupId))",
+    "to": "declared.every((groupId) => !collapsed.has(groupId))",
+    "krs": "system \"外部 系\" {\n  service Web {\n  }\n  domain Zeta {\n  }\n  domain \"core-db\" {\n  }\n}\nboundary \"境界 2\" {\n  contains \"core-db\"\n  contains Zeta\n}\nboundary \"境界 3\" {\n  contains Zeta\n}",
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary",
+      "collapsedGroups": ["境界 3", "g0", "grp one0", "領域1"]
+    }
+  },
+  {
+    "file": "renderer/category-collapse.ts",
+    "from": "if (merged !== undefined && merged.length > 0) foldedInto.facets = merged;",
+    "to": "",
+    "krs": "system Shop {\n  service K4 {\n    domain D8 {\n    }\n    domain \"Dom A\" @experimental {\n    }\n  }\n  service \"Order Hub\" [external] @new {\n  }\n  service \"在庫 管理\" {\n    \"在庫 管理\" -> Web\n  }\n  service Web {\n  }\n  service constructor [external] {\n    constructor --> \"在庫 管理\" \"reads\" { facets gdpr }\n  }\n  \"Order Hub\" -> Shop.K4.\"Dom A\"\n  \"Order Hub\" -> Shop.K4.D8 \"Fulfilment\" { facets gdpr }\n}",
+    "options": {
+      "viewPath": ["Shop"],
+      "collapsedCategories": ["infra", "external"]
+    }
+  },
+  {
+    "file": "renderer/collapse-stub.ts",
+    "from": "distinct.size === 1 ? [...distinct][0] : \"changed\"",
+    "to": "[...distinct][0]",
+    "krs": "system Shop {\n  service K4 {\n    domain Quote {\n      Quote --> Shop.\"在庫 管理\".Ledger \"Order placement and fulfilment orchestration\" { facets pii }\n    }\n  }\n  service Auth {\n  }\n  service \"在庫 管理\" {\n    domain Ledger @deprecated {\n    }\n  }\n}\nboundary b0 {\n  contains Auth\n  contains K4\n}",
+    "before": "system Shop {\n  service Auth {\n    Auth --> \"在庫 管理\"\n  }\n  service \"在庫 管理\" {\n  }\n}",
+    "rev": false,
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary",
+      "collapsedGroups": ["b0", "境界 1", "領域1", "grp one0"]
+    }
+  },
+  {
+    "file": "renderer/card-edge.ts",
+    "from": "card === undefined || card === edge.from",
+    "to": "card === undefined",
+    "krs": "system Shop {\n  service \"core-db\" {\n  }\n  service Auth {\n    domain \"Dom A\" {\n    }\n    Auth --> \"core-db\"\n    Auth --> Shop.\"core-db\" \"W W W W W W W W W\"\n  }\n  Auth --> Shop.Auth.\"Dom A\" \"支払い\" { facets pii, gdpr }\n}",
+    "options": {
+      "viewPath": ["Shop"]
+    }
+  },
+  {
+    "file": "renderer/card-edge.ts",
+    "from": "delete stub.links;",
+    "to": "",
+    "krs": "system S {\nservice N0 {\n}\nservice N1 {\n}\nN0 -> N1 \"p\" {\nlink \"https://e.x\" \"l\"\n}\n}\norganization O {\nteam t0 {\nowns N0\n}\n}",
+    "options": {
+      "groupBy": "team",
+      "collapsedGroups": ["b2", "b5", "b8", "t0", "t2", "t3", "t4", "t5", "t6", "t7"]
+    }
+  },
+  {
+    "file": "renderer/ghost-layout.ts",
+    "from": "lastEdgeY > mainContainer.y + mainContainer.height - FRAME_CORNER",
+    "to": "lastEdgeY > mainContainer.y + mainContainer.height",
+    "krs": "system S {\nuser U0 {\n}\nU0 -> Focus \"calls it (sync, retried) twice\"\nuser U1 {\n}\nU1 -> Focus \"Order placement and fulfilment\"\nuser U2 {\n description \"x xaé́ é b👩‍👩‍👧 cd efg h\"\n}\nU2 -> Focus\nuser U3 {\n description \"two words here now 支払いを確定するaé́ é b👩‍👩‍👧 cd efg h\"\n}\nU3 -> Focus\nservice Focus {\ndomain F0 {\n description \"x calls it (sync, retried) twicex\"\nF0 -> F1 \"calls it (sync, retried) twice\"\n}\ndomain F1 {\n}\n}\n}\norganization O {\nteam t0 {\nowns S.Focus.F0\n}\nteam t1 {\nowns S.Focus.F1\n}\n}",
+    "options": {
+      "viewPath": ["S", "Focus"]
+    }
+  },
+  {
+    "file": "renderer/ghost-layout.ts",
+    "from": "return inner !== undefined ? inner.y - GHOST_MARGIN : containers[0].y;",
+    "to": "return containers[0].y;",
+    "krs": "system Legacy {\n  service Zeta {\n    domain Sub2 {\n    }\n  }\n  service __proto__ {\n    domain Sub2 {\n      Sub2 --> Legacy.Zeta.Sub2 \"a\"\n    }\n    domain Ledger {\n    }\n  }\n  Zeta -> Legacy.__proto__.Ledger \"W W W W W W W W W\" { facets pii }\n}",
+    "options": {
+      "viewPath": ["Legacy", "Zeta"]
+    }
+  },
+  {
+    "file": "renderer/ghost-layout.ts",
+    "from": "return domains || entities;",
+    "to": "return domains;",
+    "krs": "system S {\nservice V {\ndomain Dm0 {\nentity E0x0 {\n}\nentity E0x2 {\n}\n}\ndomain Dm1 {\nentity E1x0 {\nE1x0 -> Dm0.E0x2\n}\nentity E1x1 {\nE1x1 --> Dm0.E0x0 \"x\"\nE1x1 -> Dm2.E2x1 \"aé́ é b👩‍👩‍👧 cd efg h\"\nE1x1 -> Dm3.E3x1 \"x\"\n}\nentity E1x3 {\nE1x3 -> Dm3.E3x2 \"支払いを確定する\"\nE1x3 -> Dm3.E3x3 \"支払いを確定する\"\n}\n}\ndomain Dm2 {\nentity E2x1 {\n}\n}\ndomain Dm3 {\nentity E3x1 {\n}\nentity E3x2 {\n}\nentity E3x3 {\n}\n}\n}\n}",
+    "entity": ["S", "V", "Dm1"],
+    "options": {}
+  },
+  {
+    "file": "renderer/ghost-band.ts",
+    "from": "incoming > outgoing ? \"above\" : \"below\"",
+    "to": "incoming >= outgoing ? \"above\" : \"below\"",
+    "krs": "system Shop {\n  service \"core-db\" {\n    domain Sub2 @migration_target {\n      Sub2 --> Shop.Web.Sub1 \"a\"\n    }\n  }\n  service Web {\n    domain Sub1 {\n    }\n    domain Ledger {\n      Ledger --> Sub2 \"W W W W W W W W W\"\n    }\n    domain \"Dom A\" {\n    }\n    domain D9 {\n      D9 -> \"Dom A\"\n      D9 --> Ledger \"a\" { facets pci }\n    }\n  }\n}",
+    "options": {
+      "viewPath": ["Shop", "Web"]
+    }
+  },
+  {
+    "file": "renderer/ghost-band.ts",
+    "from": "Math.max(input.widthBudget, focus.width)",
+    "to": "input.widthBudget",
+    "krs": "system S {\nservice Focus {\ndomain F0 {\n}\ndomain F1 {\n}\ndomain F2 {\n}\ndomain F3 {\n}\ndomain F4 {\n}\n}\nservice S1 {\ndomain S1D2 {\nS1D2 --> F3 \"Order placement and fulfilment\"\n}\ndomain S1D3 {\n description \"calls it (sync, retried) twice reads支払いを確定する\"\nS1D3 -> F2\n}\ndomain S1D4 {\nS1D4 -> F1 \"m\"\n}\n}\n}",
+    "options": {
+      "viewPath": ["S", "Focus"]
+    }
+  },
+  {
+    "file": "renderer/ghost-band.ts",
+    "from": ".sort((a, b) => a.x - b.x || a.i - b.i)",
+    "to": "",
+    "krs": "system Shop {\n  service Auth {\n    domain Api {\n      Api --> \"Dom A\"\n    }\n    domain \"カート\" {\n      \"カート\" -> D8 \"calls (sync), retries\" { facets pci }\n    }\n  }\n  service Api {\n    domain D8 {\n    }\n    domain \"Dom A\" {\n    }\n  }\n}",
+    "options": {
+      "viewPath": ["Shop", "Api"]
+    }
+  },
+  {
+    "file": "renderer/ghost-band.ts",
+    "from": "a.partnerX - b.partnerX || a.order - b.order",
+    "to": "a.order - b.order",
+    "krs": "system Legacy {\n  service K4 {\n    domain Api {\n    }\n  }\n  service K2 {\n    domain D7 {\n    }\n  }\n  service \"core-db\" {\n    domain Rate {\n      Rate --> Legacy.K4.Api \"注文を確定してから在庫を引き当てる 非常に長い説明\" { facets pci }\n    }\n    domain \"カート\" {\n      \"カート\" -> Legacy.K2.D7 \"支払い\" { facets pii }\n    }\n    domain Sub1 {\n      Sub1 --> Rate \"注文を確定してから在庫を引き当てる 非常に長い説明\"\n    }\n    domain D9 {\n    }\n    domain Quote {\n      Quote -> D9\n    }\n  }\n}",
+    "options": {
+      "viewPath": ["Legacy", "core-db"]
+    }
+  },
+  {
+    "file": "renderer/ghost-band.ts",
+    "from": "if (r > 0) edgeY += step * extra(r);",
+    "to": "",
+    "krs": "system S {\nservice Focus {\ndomain F1 {\nF1 -> S2D3 \"m\"\nF1 --> S1D0 \"calls it (sync, retried) twice\"\nF1 -> S1D4 \"m\"\n}\ndomain F2 {\nF2 --> S1D1 \"reads\"\nF2 -> S1D1 \"m\"\nF2 -> S1D1 \"m\"\nF2 -> S1D3 \"支払いを確定する\"\n}\n}\nservice S1 {\ndomain S1D0 {\n}\ndomain S1D1 {\nS1D1 --> F2 \"m\"\n}\ndomain S1D3 {\n description \"two words here now readsx\"\n}\ndomain S1D4 {\n}\n}\nservice S2 {\ndomain S2D3 {\n}\n}\n}\norganization O {\nteam t1 {\nowns S.Focus.F2\n}\n}",
+    "options": {
+      "viewPath": ["S", "Focus"],
+      "groupBy": "team"
+    }
+  },
+  {
+    "file": "renderer/ghost-band.ts",
+    "from": "(GHOST_ROW_GAP + extra(0))",
+    "to": "GHOST_ROW_GAP",
+    "krs": "system S {\nservice Focus {\ndomain F0 {\nF0 --> S0D1 \"Order placement and fulfilment\"\nF0 -> S0D0\nF0 -> S0D0 \"m\"\nF0 -> S0D0 \"aé́ é b👩‍👩‍👧 cd efg h\"\n}\ndomain F1 {\nF1 --> F3 \"reads\"\n}\ndomain F2 {\n label \"Order placement and fulfilment\"\nF2 -> S0D3 \"m\"\n}\ndomain F3 {\n}\n}\nservice S0 {\ndomain S0D0 {\nS0D0 -> F0 \"m\"\n}\ndomain S0D1 {\n}\ndomain S0D3 {\nS0D3 -> F1\n}\n}\n}",
+    "style": "#F1 { column: left; }",
+    "options": {
+      "viewPath": ["S", "Focus"]
+    }
+  },
+  {
+    "file": "renderer/ghost-band.ts",
+    "from": "const from = remap(edge.from);",
+    "to": "const from = edge.from;",
+    "krs": "system S {\nservice Focus {\ndomain F0 {\n label \"two words here now\"\n}\ndomain F2 {\nF2 -> S3D0\n}\n}\nservice S3 {\ndomain S3D0 {\nS3D0 --> F0 \"m\"\nS3D0 --> F2 \"two words here now\"\n}\n}\nservice S5 {\ndomain S5D1 {\nS5D1 --> F2 \"m\"\n}\n}\n}\norganization O {\nteam t1 {\nowns S.Focus.F2\n}\n}",
+    "options": {
+      "viewPath": ["S", "Focus"],
+      "groupBy": "team",
+      "collapsedGroups": ["t1"]
+    }
+  },
+  {
+    "file": "renderer/ghost-band.ts",
+    "from": ".map((n) => n.y + n.height),\n  );\n  const innerBottom",
+    "to": ".map((n) => n.y),\n  );\n  const innerBottom",
+    "krs": "system S {\nuser U0 {\n}\nU0 -> Focus\nuser U1 {\n}\nU1 -> Focus\nuser U2 {\n}\nU2 -> Focus \"aé́ é b👩‍👩‍👧 cd efg h\"\nuser U3 {\n}\nU3 -> Focus \"two words here now\"\nservice Focus {\ndomain F1 {\n}\ndomain F2 {\nF2 --> S0D4 \"m\"\n}\ndomain F4 {\nF4 -> F1 \"x\"\n}\n}\nservice S0 {\ndomain S0D4 {\n}\n}\n}\norganization O {\nteam t1 {\nowns S.Focus.F1\nowns S.Focus.F2\n}\n}",
+    "options": {
+      "viewPath": ["S", "Focus"]
+    }
+  },
+  {
+    "file": "renderer/ghost-band.ts",
+    "from": "width + gap + box.width <= limit",
+    "to": "width + box.width <= limit",
+    "krs": "system S {\nservice Focus {\ndomain F0 {\n}\n}\nservice S2 {\ndomain S2D3 {\nS2D3 -> F0 \"m\"\n}\n}\nservice S3 {\ndomain S3D0 {\nS3D0 --> F0\n}\n}\nservice S6 {\ndomain S6D2 {\nS6D2 -> F0 \"calls it (sync, retried) twice\"\n}\ndomain S6D4 {\n description \"Order placement and fulfilment Order placement and fulfilmentreads\"\nS6D4 -> F0 \"m\"\n}\n}\n}",
+    "options": {
+      "viewPath": ["S", "Focus"]
+    }
+  },
+  {
+    "file": "renderer/group-frames.ts",
+    "from": "if (joint < GROUP_FRAME_PAD_X) return null;",
+    "to": "if (joint <= 0) return null;",
+    "krs": "system Legacy {\n  service Job2 {\n  }\n  database alpha {\n  }\n  service \"在庫 管理\" [external] {\n  }\n  service Api [external] {\n  }\n  service Zeta {\n    domain D7 {\n    }\n  }\n  boundary g2 {\n    contains Api\n    contains Job2\n    contains alpha\n  }\n  boundary g3 {\n    contains \"在庫 管理\"\n    contains Job2\n  }\n  constructor --> Legacy.Zeta.D7 \"a\"\n}\norganization Org {\n  team \"班 2\" {\n    label \"注文を確定してから在庫を引き当てる 非常に長い説明\"\n    owns Job2\n  }\n}",
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "file": "renderer/group-frames.ts",
+    "from": "other.id === card.id || isMember(other.id)",
+    "to": "other.id === card.id",
+    "krs": "system Legacy {\n  service \"在庫 管理\" [external] {\n  }\n  user \"x.y\" [ai] @experimental {\n  }\n  service Zeta {\n    domain D7 {\n    }\n  }\n  boundary g2 {\n    contains \"x.y\"\n    contains Zeta\n  }\n  boundary g3 {\n    contains \"x.y\"\n    contains \"在庫 管理\"\n    contains Zeta\n  }\n  \"x.y\" --> Zeta\n  constructor --> Legacy.Zeta.D7 \"a\"\n}",
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "file": "renderer/group-frames.ts",
+    "from": "if (above === below) return null;",
+    "to": "if (!above) return null;",
+    "krs": "system Legacy {\n  service Zeta {\n    domain D7 {\n    }\n  }\n  queue \"Order Hub\" {\n  }\n  boundary \"grp one1\" {\n    contains \"Order Hub\"\n    contains Zeta\n  }\n  boundary g3 {\n    contains Zeta\n  }\n  constructor --> Legacy.Zeta.D7 \"a\"\n}",
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "file": "renderer/group-frames.ts",
+    "from": "...(node.degradedBoundaries ?? []),",
+    "to": "",
+    "krs": "system Legacy {\n  service Api [external] {\n  }\n  user \"x.y\" [ai] @experimental {\n  }\n  service constructor [external] {\n  }\n  service Zeta {\n    domain D7 {\n    }\n  }\n  boundary \"grp one0\" {\n    contains Zeta\n    contains constructor\n  }\n  boundary \"grp one1\" {\n    contains \"x.y\"\n    contains Zeta\n  }\n  boundary g2 {\n    contains Api\n    contains Zeta\n    contains constructor\n  }\n  boundary g3 {\n    contains Zeta\n  }\n  \"x.y\" --> Zeta\n  constructor --> Legacy.Zeta.D7 \"a\"\n}",
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "file": "renderer/layout-reservations.ts",
+    "from": "if (rowBelow === -1 && channel.lower === limits.floor) rowBelow = rows.length;",
+    "to": "",
+    "krs": "system Shop {\n  service K5 [external] {\n    domain Api {\n    }\n    domain Sub1 {\n      Sub1 --> Ledger\n    }\n    domain \"カート\" {\n    }\n    domain Sub2 {\n      description \"Fulfilment é 👩‍👩‍👧 family é 👩‍👩‍👧 family\"\n      Sub2 --> Api \"calls (sync), retries\"\n    }\n    domain Ledger {\n      Ledger --> Sub2 \"Fulfilment\"\n      Ledger --> \"カート\"\n      Ledger -> Sub1 \"reads\"\n    }\n    K5 --> Legacy.\"在庫 管理\"\n  }\n  K5 -> Legacy.\"在庫 管理\".D8 \"reads\"\n}\nsystem Legacy {\n  service \"在庫 管理\" {\n    description \"reads Fulfilment reads\"\n    domain D8 {\n    }\n  }\n}",
+    "rev": false,
+    "options": {
+      "viewPath": ["Shop", "K5"],
+      "displayMode": "icon"
+    }
+  },
+  {
+    "file": "renderer/layout-reservations.ts",
+    "from": "!prev || need - gap > prev.need - prev.gap",
+    "to": "!prev || need > prev.need",
+    "krs": "system S {\nservice N2 {\n}\nservice N3 {\n description \"two words here now two words here nowaé́ é b👩‍👩‍👧 cd efg h\"\n}\nservice N4 {\n}\nservice N5 {\n}\nservice N6 {\n}\nservice X0 [external] {\n}\nservice X1 [external] {\n}\nservice X2 [external] {\n}\nservice X3 [external] {\n}\nservice X5 [external] {\n}\nX1 -> N4 \"x\"\nN3 -> N6 \"reads\"\nN2 -> X3 \"支払いを確定する\"\nN5 --> X3 \"支払いを確定する\"\nX5 -> X1 \"two words here now\"\nN6 -> X2 \"calls it (sync, retried) twice\"\n}",
+    "style": "#X1 { column: left; }",
+    "options": {
+      "viewPath": ["S"]
+    }
+  },
+  {
+    "file": "renderer/band-reservations.ts",
+    "from": "for (const side of [\"above\", \"below\"] as const) {",
+    "to": "for (const side of [\"below\"] as const) {",
+    "krs": "system S {\nservice Focus {\ndomain F0 {\n}\ndomain F1 {\n}\n}\nservice S1 {\ndomain S1D0 {\nS1D0 -> F1 \"two words here now\"\n}\n}\nservice S2 {\ndomain S2D2 {\n label \"aé́ é b👩‍👩‍👧 cd efg h\"\nS2D2 -> F1 \"m\"\n}\ndomain S2D3 {\nS2D3 -> F0 \"m\"\n}\n}\nservice S3 {\ndomain S3D0 {\nS3D0 --> F0\n}\n}\nservice S4 {\ndomain S4D0 {\nS4D0 -> F1 \"reads\"\n}\n}\nservice S5 {\ndomain S5D3 {\nS5D3 --> F0 \"m\"\n}\ndomain S5D4 {\nS5D4 -> F1 \"reads\"\n}\n}\nservice S6 {\ndomain S6D2 {\nS6D2 -> F1 \"reads\"\nS6D2 -> F1 \"m\"\n}\ndomain S6D3 {\n description \"two words here now two words here nowx\"\nS6D3 -> F1 \"支払いを確定する\"\n}\ndomain S6D4 {\n description \"Order placement and fulfilment Order placement and fulfilmentreads\"\nS6D4 -> F0 \"m\"\n}\n}\n}",
+    "options": {
+      "viewPath": ["S", "Focus"]
+    }
+  },
+  {
+    "file": "renderer/band-reservations.ts",
+    "from": "r === 0 ? focusTop : rows[r - 1].top",
+    "to": "focusTop",
+    "krs": "system S {\nservice Focus {\ndomain F0 {\n}\ndomain F1 {\n}\n}\nservice S1 {\ndomain S1D0 {\nS1D0 -> F1 \"two words here now\"\n}\n}\nservice S2 {\ndomain S2D2 {\n label \"aé́ é b👩‍👩‍👧 cd efg h\"\nS2D2 -> F1 \"m\"\n}\ndomain S2D3 {\nS2D3 -> F0 \"m\"\n}\n}\nservice S3 {\ndomain S3D0 {\nS3D0 --> F0\n}\n}\nservice S4 {\ndomain S4D0 {\nS4D0 -> F1 \"reads\"\n}\n}\nservice S5 {\ndomain S5D3 {\nS5D3 --> F0 \"m\"\n}\ndomain S5D4 {\nS5D4 -> F1 \"reads\"\n}\n}\nservice S6 {\ndomain S6D2 {\nS6D2 -> F1 \"reads\"\nS6D2 -> F1 \"m\"\n}\ndomain S6D3 {\n description \"two words here now two words here nowx\"\nS6D3 -> F1 \"支払いを確定する\"\n}\ndomain S6D4 {\n description \"Order placement and fulfilment Order placement and fulfilmentreads\"\nS6D4 -> F0 \"m\"\n}\n}\n}",
+    "options": {
+      "viewPath": ["S", "Focus"]
+    }
+  },
+  {
+    "file": "renderer/band-reservations.ts",
+    "from": "...users.map((n) => n.y + n.height),",
+    "to": "",
+    "krs": "system S {\nuser U0 {\n description \"two words here now xaé́ é b👩‍👩‍👧 cd efg h\"\n}\nU0 -> Focus \"支払いを確定する\"\nuser U1 {\n}\nU1 -> Focus \"x\"\nuser U2 {\n}\nU2 -> Focus\nuser U3 {\n}\nU3 -> Focus \"Order placement and fulfilment\"\nservice Focus {\ndomain F0 {\nF0 -> F1\n}\ndomain F1 {\n description \"Order placement and fulfilment aé́ é b👩‍👩‍👧 cd efg hcalls it (sync, retried) twice\"\nF1 -> S3D1\nF1 -> S3D1 \"m\"\nF1 --> S3D1 \"two words here now\"\nF1 -> S0D0 \"支払いを確定する\"\nF1 --> F0 \"aé́ é b👩‍👩‍👧 cd efg h\"\n}\nboundary gg {\ncontains F0\ncontains F1\n}\n}\nservice S0 {\ndomain S0D0 {\n}\n}\nservice S3 {\ndomain S3D1 {\nS3D1 -> F1 \"m\"\nS3D1 --> F1 \"m\"\n}\n}\n}",
+    "style": "edge { label-display: always; label-max-chars: 13; }",
+    "options": {
+      "viewPath": ["S", "Focus"],
+      "groupBy": "boundary",
+      "displayMode": "icon"
+    }
+  },
+  {
+    "file": "renderer/band-reservations.ts",
+    "from": "end + LANE_PITCH <= run.lo",
+    "to": "end <= run.lo",
+    "krs": "system S {\nservice Focus {\ndomain F0 {\nF0 -> S1D1 \"Order placement and fulfilment\"\nF0 --> S2D0 \"m\"\nF0 -> S3D0\nF0 --> S5D1 \"Order placement and fulfilment\"\nF0 -> S5D3 \"m\"\nF0 -> S5D2 \"m\"\n}\ndomain F1 {\nF1 -> S2D1 \"支払いを確定する\"\nF1 --> S2D3 \"calls it (sync, retried) twice\"\nF1 --> S1D2 \"calls it (sync, retried) twice\"\nF1 -> S5D1 \"two words here now\"\nF1 --> S5D2\nF1 --> S5D2 \"m\"\n}\n}\nservice S0 {\ndomain S0D0 {\nS0D0 --> F0\nS0D0 --> F0 \"m\"\nS0D0 --> F0 \"m\"\n}\ndomain S0D1 {\nS0D1 --> F1 \"m\"\n}\ndomain S0D2 {\n description \"reads aé́ é b👩‍👩‍👧 cd efg hcalls it (sync, retried) twice\"\nS0D2 --> F0 \"Order placement and fulfilment\"\n}\n}\nservice S1 {\ndomain S1D0 {\nS1D0 -> F1 \"aé́ é b👩‍👩‍👧 cd efg h\"\nS1D0 -> F1 \"two words here now\"\n}\ndomain S1D1 {\n}\ndomain S1D2 {\nS1D2 --> F1 \"aé́ é b👩‍👩‍👧 cd efg h\"\n}\n}\nservice S2 {\ndomain S2D0 {\n}\ndomain S2D1 {\n}\ndomain S2D3 {\nS2D3 -> F0 \"支払いを確定する\"\nS2D3 -> F0\nS2D3 -> F0 \"m\"\n}\n}\nservice S3 {\ndomain S3D0 {\nS3D0 -> F1\nS3D0 --> F0\n}\n}\nservice S4 {\ndomain S4D0 {\nS4D0 -> F1 \"reads\"\n}\n}\nservice S5 {\ndomain S5D0 {\n description \"aé́ é b👩‍👩‍👧 cd efg h xx\"\nS5D0 --> F0 \"calls it (sync, retried) twice\"\n}\ndomain S5D1 {\n}\ndomain S5D2 {\n label \"calls it (sync, retried) twice\"\n}\ndomain S5D3 {\n}\ndomain S5D4 {\nS5D4 -> F1 \"reads\"\n}\n}\nservice S6 {\ndomain S6D2 {\nS6D2 -> F0 \"calls it (sync, retried) twice\"\n}\ndomain S6D3 {\n description \"two words here now two words here nowx\"\nS6D3 -> F1 \"支払いを確定する\"\n}\n}\n}",
+    "style": "#F1 { shape: user; font-size: 16px; }",
+    "options": {
+      "viewPath": ["S", "Focus"]
+    }
+  },
+  {
+    "file": "renderer/band-reservations.ts",
+    "from": "(lanes + 1) * LANE_PITCH",
+    "to": "lanes * LANE_PITCH",
+    "krs": "system S {\nservice Focus {\ndomain F1 {\nF1 -> S1D4 \"m\"\nF1 -> S2D2 \"m\"\n}\ndomain F2 {\nF2 -> S1D1 \"m\"\nF2 -> S1D1 \"m\"\n}\n}\nservice S1 {\ndomain S1D1 {\nS1D1 --> F2\nS1D1 --> F2 \"m\"\n}\ndomain S1D4 {\n}\n}\nservice S2 {\ndomain S2D2 {\n}\n}\n}\norganization O {\nteam t1 {\nowns S.Focus.F2\n}\n}",
+    "options": {
+      "viewPath": ["S", "Focus"],
+      "groupBy": "team"
+    }
+  },
+  {
+    "file": "renderer/band-reservations.ts",
+    "from": "c !== result.containers[0] && contains(c, focus)",
+    "to": "contains(c, focus)",
+    "krs": "system S {\nservice Focus {\ndomain F0 {\nF0 --> S0D1 \"Order placement and fulfilment\"\nF0 -> S0D0\nF0 -> S0D0 \"m\"\nF0 -> S0D0 \"aé́ é b👩‍👩‍👧 cd efg h\"\n}\ndomain F1 {\nF1 --> F3 \"reads\"\n}\ndomain F2 {\n label \"Order placement and fulfilment\"\nF2 -> S0D3 \"m\"\n}\ndomain F3 {\n}\n}\nservice S0 {\ndomain S0D0 {\nS0D0 -> F0 \"m\"\n}\ndomain S0D1 {\n}\ndomain S0D3 {\nS0D3 -> F1\n}\n}\n}",
+    "style": "#F1 { column: left; }",
+    "options": {
+      "viewPath": ["S", "Focus"]
+    }
+  },
+  {
+    "file": "renderer/layout-geometry.ts",
+    "from": "childMaxWidth += extraFrameSides.left + extraFrameSides.right;",
+    "to": "childMaxWidth += extraFrameSides.left;",
+    "krs": "system Shop {\n  service K4 {\n    domain Ledger {\n      Ledger -> Sub2\n    }\n    domain Sub2 {\n    }\n  }\n}",
+    "style": "#Ledger { column: left; }\nservice { grid-columns: 1; }",
+    "before": "system Shop {\n  service K4 {\n    domain Sub2 {\n      Sub2 -> Rate\n    }\n    domain Rate {\n      Rate -> Sub2\n    }\n    domain Api {\n    }\n    domain \"カート\" @experimental {\n      \"カート\" -> Api \"支払い\" { facets pci }\n    }\n    K4 -> Legacy.K5 { facets pii }\n  }\n}\nsystem Legacy {\n  service K5 {\n  }\n}",
+    "rev": true,
+    "options": {
+      "viewPath": ["Shop", "K4"],
+      "displayMode": "icon"
+    }
+  },
+  {
+    "file": "renderer/group-layout.ts",
+    "from": "if (out - inc > pickScore) {",
+    "to": "if (out - inc >= pickScore) {",
+    "krs": "system S {\nservice N0 {\n}\nservice N4 {\n}\nservice N5 {\n}\nservice N6 {\n}\nservice N7 {\n}\nservice N8 {\n}\nservice N9 {\n}\nservice N10 {\n}\nservice N12 {\n}\nN0 -> N5 \"reads\"\nN5 -> N0 \"aé́ é b👩‍👩‍👧 cd efg h\"\n}\norganization O {\nteam t0 {\nowns N0\n}\nteam t1 {\nowns N12\n}\nteam t4 {\nowns N4\n}\nteam t5 {\nowns N5\n}\nteam t6 {\nowns N6\n}\nteam t7 {\nowns N7\n}\nteam t8 {\nowns N8\n}\nteam t9 {\nowns N9\n}\nteam t10 {\nowns N10\n}\n}",
+    "options": {
+      "groupBy": "team"
+    }
+  },
+  {
+    "file": "renderer/group-layout.ts",
+    "from": "(co === best.co && span < best.span)",
+    "to": "false",
+    "krs": "system Legacy {\n  service Zeta {\n  }\n  user Auth [ai] {\n  }\n  user Api {\n  }\n  boundary \"領域0\" {\n    contains Api\n  }\n  boundary \"grp one1\" {\n    contains Auth\n  }\n  boundary g3 {\n    contains Zeta\n  }\n  Api --> Zeta \"reads\"\n}",
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "file": "renderer/group-layout.ts",
+    "from": "if ((held.get(from) ?? 0) < 2) continue;",
+    "to": "",
+    "krs": "system Legacy {\n  service Zeta {\n  }\n  boundary \"grp one1\" {\n    contains Zeta\n  }\n  boundary g3 {\n    contains Zeta\n  }\n}",
+    "rev": false,
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "file": "renderer/group-layout.ts",
+    "from": "if (!presentNodeIds.has(nodeId) || !groupIds.includes(groupId)) continue;",
+    "to": "if (!groupIds.includes(groupId)) continue;",
+    "krs": "system Shop {\n  storage K6 {\n  }\n  service \"x.y\" {\n    domain Quote {\n    }\n  }\n  service K1 {\n  }\n  boundary \"grp one0\" {\n    contains K1\n    contains \"x.y\"\n    contains K6\n  }\n  boundary g1 {\n    contains K6\n  }\n  boundary g2 {\n    contains K1\n  }\n  K6 -> Shop.\"x.y\".Quote \"支払い\"\n}",
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary",
+      "collapsedCategories": ["infra"]
+    }
+  },
+  {
+    "file": "renderer/group-layout.ts",
+    "from": "EXHAUSTIVE_GROUP_LIMIT = 8",
+    "to": "EXHAUSTIVE_GROUP_LIMIT = 7",
+    "krs": "system S {\nservice N3 {\n}\nservice N4 {\n}\nservice N5 {\n}\nservice N6 {\n}\nservice N7 {\n}\nservice N8 {\n}\nservice N9 {\n}\nservice N10 {\n}\n}\norganization O {\nteam t0 {\nowns N8\n}\nteam t1 {\nowns N9\n}\nteam t2 {\nowns N10\n}\nteam t3 {\nowns N3\n}\nteam t4 {\nowns N4\n}\nteam t5 {\nowns N5\n}\nteam t6 {\nowns N6\n}\nteam t7 {\nowns N7\n}\n}",
+    "options": {
+      "groupBy": "team"
+    }
+  },
+  {
+    "file": "renderer/group-layout.ts",
+    "from": "(w === best.w &&",
+    "to": "(true &&",
+    "krs": "system Legacy {\n  database alpha {\n  }\n  user \"x.y\" [ai] @experimental {\n  }\n  service Zeta {\n    domain D7 {\n    }\n  }\n  storage Web {\n  }\n  queue \"Order Hub\" {\n  }\n  boundary \"grp one1\" {\n    contains \"x.y\"\n    contains \"Order Hub\"\n  }\n  boundary g2 {\n    contains \"x.y\"\n    contains alpha\n  }\n  boundary g3 {\n    contains Web\n  }\n  Web -> alpha \"注文を確定してから在庫を引き当てる 非常に長い説明\"\n  constructor --> Legacy.Zeta.D7 \"a\"\n  \"Order Hub\" --> Web\n  alpha --> Web \"a\" { facets pii }\n  Web --> alpha\n}",
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "file": "renderer/group-layout.ts",
+    "from": "tail.unshift(g);",
+    "to": "tail.push(g);",
+    "krs": "system S {\nservice N6 {\n}\nservice N7 {\n}\nservice N8 {\n}\nservice N9 {\n}\nservice N10 {\n}\nservice N11 {\n}\nservice N12 {\n}\nservice N13 {\n}\nservice N14 {\n}\n}\nboundary b0 {\ncontains N14\n}\nboundary b4 {\ncontains N7\n}\nboundary b5 {\ncontains N11\n}\nboundary b6 {\ncontains N6\n}\nboundary b7 {\ncontains N13\n}\nboundary b8 {\ncontains N8\n}\nboundary b9 {\ncontains N9\n}\nboundary b10 {\ncontains N12\n}\nboundary b11 {\ncontains N10\n}",
+    "options": {
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "file": "renderer/layer-assignment.ts",
+    "from": "if (edgeDirections && hasCycle(nodeIds, dependencyPairs)) {",
+    "to": "if (false) {",
+    "krs": "system Legacy {\n  service K1 {\n    domain Api {\n      Api -> Ledger \"reads\" { facets gdpr }\n    }\n    domain Ledger @new {\n    }\n    domain D8 {\n      D8 --> \"Dom A\" \"é 👩‍👩‍👧 family\"\n    }\n    domain \"Dom A\" {\n      \"Dom A\" -> D8 { facets gdpr }\n    }\n  }\n}",
+    "style": "edge[from=Api] { direction: up; }",
+    "rev": true,
+    "options": {
+      "viewPath": ["Legacy", "K1"]
+    }
+  },
+  {
+    "file": "renderer/layer-assignment.ts",
+    "from": "fromLayer >= targetLayer && targetLayer > 0",
+    "to": "fromLayer >= targetLayer",
+    "krs": "system Shop {\n  service Web {\n  }\n  client __proto__ {\n  }\n  Web -> __proto__ \"Order placement and fulfilment orchestration\"\n}\nsystem \"外部 系\" {\n}",
+    "style": "edge[from=Web] { direction: down; }",
+    "options": {
+      "viewPath": []
+    }
+  },
+  {
+    "file": "renderer/layer-assignment.ts",
+    "from": "pass < byTier[3].length",
+    "to": "pass < 1",
+    "krs": "system Shop {\n  user \"core-db\" @deprecated {\n  }\n  database Zeta {\n  }\n  queue K6 @experimental {\n  }\n  K6 -> Zeta \"reads\" { facets gdpr, pci }\n  \"core-db\" -> K6\n}",
+    "before": "system Shop {\n  service K3 {\n  }\n  queue __proto__ {\n  }\n}",
+    "rev": true,
+    "options": {
+      "viewPath": ["Shop"]
+    }
+  },
+  {
+    "file": "renderer/layer-assignment.ts",
+    "from": "layers = applyDirectionHintsToForcedLayers(layers, edges, edgeDirections);",
+    "to": "if (!groupedLayers) layers = applyDirectionHintsToForcedLayers(layers, edges, edgeDirections);",
+    "krs": "system Shop {\n  service \"在庫 管理\" {\n    \"在庫 管理\" -> Web\n  }\n  service Web {\n  }\n}",
+    "style": "edge[from=\"在庫 管理\"] { direction: left; }",
+    "before": "system Shop {\n  queue alpha {\n  }\n}\nboundary b0 {\n  contains alpha\n}",
+    "rev": false,
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "file": "renderer/layer-layout-logics.ts",
+    "from": "fromIdx < toIdx ? toIdx - 1 : toIdx",
+    "to": "toIdx",
+    "krs": "system \"外部 系\" {\n  service K1 {\n  }\n  service Mail {\n    Mail --> K4 \"é 👩‍👩‍👧 family\"\n  }\n  storage K4 {\n  }\n  service alpha {\n    alpha --> K1\n  }\n}\nsystem \"Shop Two\" {\n  service K6 {\n    K6 -> \"外部 系\".K1\n  }\n}",
+    "style": "#alpha { column: left; }\nedge[from=alpha] { direction: left; }",
+    "options": {
+      "viewPath": []
+    }
+  },
+  {
+    "file": "renderer/cross-system-edges.ts",
+    "from": "foldedInto.facets = unionEdgeFacets(foldedInto.facets, edge.facets);",
+    "to": "",
+    "krs": "system \"外部 系\" {\n  database Job2 {\n    table t4 {\n    }\n    table lines {\n    }\n  }\n}\nsystem \"Shop Two\" {\n  user Auth {\n  }\n  client Api {\n  }\n  Auth -> \"外部 系\".Job2.t4 \"a\"\n  Api -> \"外部 系\".Job2.lines { facets gdpr, pci }\n}\norganization Org {\n  team \"班 1\" {\n    owns Auth\n    owns Api\n  }\n}",
+    "before": "system Shop {\n  database alpha {\n  }\n  domain Web {\n  }\n  alpha -> Web \"W W W W W W W W W\"\n  Web --> alpha \"注文を確定してから在庫を引き当てる 非常に長い説明\"\n}",
+    "rev": false,
+    "options": {
+      "viewPath": [],
+      "groupBy": "team",
+      "collapsedCategories": ["infra", "external"],
+      "collapsedGroups": ["班 1", "team2", "班 3"]
+    }
+  },
+  {
+    "file": "renderer/cross-system-edges.ts",
+    "from": "[sourceSystem ?? null, fromId, toField, edge.kind]",
+    "to": "[sourceSystem ?? null, fromId, toField]",
+    "krs": "system Shop {\n  service K4 {\n  }\n  service K3 {\n    K3 -> Legacy.Auth \"a\"\n    K3 --> Legacy.Auth { facets gdpr }\n  }\n}\nsystem Legacy {\n  service Auth [external] @experimental {\n  }\n}",
+    "options": {
+      "viewPath": [],
+      "collapsedCategories": ["external"]
+    }
+  },
+  {
+    "file": "renderer/cross-system-edges.ts",
+    "from": "[sourceSystem ?? null, fromId, toField, edge.kind]",
+    "to": "[fromId, toField, edge.kind]",
+    "krs": "system Shop {\n  service \"在庫 管理\" @experimental {\n    domain D9 {\n    }\n  }\n}\nsystem Legacy {\n  alpha --> Shop.\"在庫 管理\".D9 \"注文を確定してから在庫を引き当てる 非常に長い説明\"\n}",
+    "before": "system Shop {\n  service \"在庫 管理\" @experimental {\n    domain D9 {\n    }\n  }\n}\nsystem Legacy {\n  database alpha {\n  }\n  alpha --> Shop.\"在庫 管理\".D9 \"a\"\n}\nsystem \"外部 系\" {\n}",
+    "rev": false,
+    "options": {
+      "viewPath": [],
+      "collapsedCategories": ["infra", "external"]
+    }
+  },
+  {
+    "file": "renderer/cross-system-edges.ts",
+    "from": "markParallelBundles(edges, (nodeId) => nodeIn(sourceSystem, nodeId));",
+    "to": "markParallelBundles(edges, (nodeId) => nodeIn(undefined, nodeId));",
+    "krs": "system Shop {\n}\nsystem Legacy {\n}\nsystem \"外部 系\" {\n  service K1 {\n  }\n  user K6 @new {\n  }\n}\nsystem \"Shop Two\" {\n  service K6 {\n    K6 -> \"外部 系\".K1 \"calls (sync), retries\"\n    K6 -> \"外部 系\".K1\n  }\n}",
+    "options": {
+      "viewPath": []
+    }
+  },
+  {
+    "file": "renderer/layout-multi-system.ts",
+    "from": "const expandedParent = si === 0 ? expandedParentOf.get(nid) : undefined;",
+    "to": "const expandedParent = expandedParentOf.get(nid);",
+    "krs": "system Shop {\n  service Zeta {\n    domain Api {\n    }\n  }\n}\nsystem Legacy {\n  service Api [external] {\n  }\n  service Zeta {\n  }\n  storage Web {\n  }\n  queue \"Order Hub\" {\n  }\n  Zeta -> Web \"Fulfilment\"\n  \"Order Hub\" --> Web\n}",
+    "options": {
+      "viewPath": [],
+      "expandedContainers": ["Zeta"]
+    }
+  },
+  {
+    "file": "renderer/layout-multi-system.ts",
+    "from": "for (const [k, v] of sysCollapsedCat.foldedEdgeDiffState) foldedEdgeDiffState.set(k, v);",
+    "to": "",
+    "krs": "",
+    "before": "system Legacy {\n  service Zeta {\n  }\n  storage Web {\n  }\n  Zeta -> Web \"reads\"\n}\nsystem \"外部 系\" {\n}",
+    "rev": false,
+    "options": {
+      "viewPath": [],
+      "collapsedCategories": ["infra", "external"]
+    }
+  },
+  {
+    "file": "renderer/layout-multi-system.ts",
+    "from": "for (const piece of c.coverage ?? []) piece.x += dx;",
+    "to": "",
+    "krs": "system Shop {\n}\nsystem Legacy {\n  service \"決済\" {\n  }\n  domain \"core-db\" {\n  }\n  service Job1 {\n  }\n  service Mail {\n    domain Rate {\n    }\n  }\n  service Api @migration_target {\n    Api --> Legacy.\"決済\" \"W W W W W W W W W\"\n  }\n  service constructor @new {\n    description \"calls (sync), retries Fulfilment a\"\n  }\n  boundary \"grp one0\" {\n    contains \"決済\"\n    contains Job1\n    contains \"core-db\"\n  }\n  boundary g1 {\n    contains constructor\n    contains Job1\n  }\n  \"core-db\" -> Mail\n  \"core-db\" --> Legacy.Mail.Rate\n}",
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "file": "renderer/layout-multi-system.ts",
+    "from": "edgeDiffState: withFolded(frameEdgeDiffState, sysCollapsedCat.foldedEdgeDiffState)",
+    "to": "edgeDiffState: frameEdgeDiffState",
+    "krs": "system \"Shop Two\" {\n  queue K5 {\n  }\n  user Auth {\n  }\n  K5 -> Auth\n}\norganization Org {\n  team team2 {\n    owns Auth\n  }\n}",
+    "before": "system Legacy {\n  service Job1 {\n    domain D9 {\n    }\n  }\n}\nsystem \"外部 系\" {\n  Job2 --> Legacy.Job1.D9\n}",
+    "rev": false,
+    "options": {
+      "viewPath": [],
+      "groupBy": "team",
+      "collapsedCategories": ["infra", "external"],
+      "collapsedGroups": ["班 1", "team2", "班 3"]
+    }
+  },
+  {
+    "file": "renderer/label-room.ts",
+    "from": "if (withheldHere < fewest) {",
+    "to": "if (withheldHere <= fewest) {",
+    "krs": "system Shop {\n  service Beta {\n    domain Sub2 {\n    }\n    Beta --> Shop.Job2 \"Fulfilment\"\n  }\n  domain K5 {\n  }\n  domain Auth {\n    description \"注文を確定してから在庫を引き当てる 非常に長い説明 Fulfilment Fulfilment\"\n  }\n  service K4 {\n    K4 --> Beta \"calls (sync), retries\"\n  }\n  service Job2 {\n    Job2 --> K4 \"Fulfilment\"\n    Job2 --> Shop.Beta\n  }\n  database Mail {\n  }\n  user \"core-db\" @deprecated {\n  }\n  queue __proto__ {\n  }\n  Mail --> Shop.Beta.Sub2 \"é 👩‍👩‍👧 family\"\n}\nboundary b0 {\n  contains K5\n  contains Mail\n  contains Shop.__proto__\n  contains Shop.Auth\n}\nboundary \"境界 2\" {\n  contains K4\n}\nboundary b3 {\n  contains __proto__\n  contains Job2\n}",
+    "style": "edge { direction: down; }",
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "file": "renderer/label-room.ts",
+    "from": "(lane?.gap ?? room.gap)",
+    "to": "room.gap",
+    "krs": "system Shop {\n  queue \"決済\" {\n  }\n  user K1 [ai] {\n  }\n  service K2 [external] {\n    domain Sub2 {\n    }\n    domain Ledger {\n      Ledger -> Api \"reads\"\n    }\n  }\n  service Job1 [external] {\n    domain Api @migration_target {\n    }\n    Job1 --> K2\n    Job1 --> K2 \"W W W W W W W W W\"\n  }\n  domain Auth {\n  }\n  queue Job2 {\n  }\n  client constructor {\n  }\n  \"決済\" -> constructor \"a\"\n  Job2 --> constructor \"Order placement and fulfilment orchestration\" { facets pii, gdpr }\n  K1 --> Shop.K2.Sub2 \"Order placement and fulfilment orchestration\" { facets pii }\n  Auth -> K2\n  constructor -> Job2\n}\norganization Org {\n  team team3 {\n    owns constructor\n    owns Auth\n  }\n}",
+    "style": "#K1 { shape: hexagon; }",
+    "options": {
+      "viewPath": ["Shop"]
+    }
+  },
+  {
+    "file": "renderer/label-room.ts",
+    "from": "(lane?.need ?? 0) + room.height",
+    "to": "room.height",
+    "krs": "",
+    "before": "system Legacy {\n  service \"決済\" {\n    domain D9 {\n      D9 --> \"Dom A\" \"reads\" { facets pii }\n      D9 -> \"Dom A\" \"a\" { facets pii, gdpr }\n    }\n    domain Api @new {\n      Api -> Sub2 \"支払い\"\n    }\n    domain \"Dom A\" {\n      \"Dom A\" -> D9 \"Order placement and fulfilment orchestration\"\n      \"Dom A\" -> D9\n    }\n    domain Sub2 {\n      Sub2 -> Api \"W W W W W W W W W\"\n    }\n    domain \"カート\" {\n    }\n    domain Ledger {\n    }\n    domain Sub1 {\n    }\n  }\n}",
+    "rev": true,
+    "options": {
+      "viewPath": ["Legacy", "決済"]
+    }
+  },
+  {
+    "file": "renderer/label-room.ts",
+    "from": "anchor.y < top || anchor.y > bottom",
+    "to": "anchor.y < top",
+    "krs": "system Shop {\n  service constructor [external] {\n    domain D7 {\n      D7 --> D9\n    }\n    domain D9 {\n    }\n  }\n}",
+    "before": "system Shop {\n  service constructor [external] {\n    domain D7 {\n      description \"calls (sync), retries reads Fulfilment\"\n    }\n    domain Api @experimental {\n    }\n    domain D9 {\n      D9 --> Api \"Order placement and fulfilment orchestration\"\n      D9 --> D7 \"Fulfilment\"\n      D9 --> Api \"calls (sync), retries\"\n    }\n  }\n}",
+    "rev": true,
+    "options": {
+      "viewPath": [],
+      "expandedContainers": ["K4", "Beta", "Auth", "Order Hub", "在庫 管理", "Web", "constructor"]
+    }
+  },
+  {
+    "file": "renderer/mutual-pair.ts",
+    "from": "soft.length > 0",
+    "to": "false",
+    "krs": "system Umami {\n  service UmamiApp {\n    domain Tracking {\n    }\n    domain Analytics {\n      -> Identity \"authorizes every request via @/permissions (canViewWebsiteSection, canViewReport, canUpdateWebsite, ...) and parseRequest/checkAuth\"\n    }\n    domain SessionReplay {\n      -> Identity \"auth (parseRequest) and website permissions (canViewAuthenticatedWebsite, canUpdateWebsite)\"\n      -> Teams \"CLOUD_MODE plan gate reads team:* cache (fetchTeam)\"\n    }\n    domain TrackedEntities {\n      description \"The things Umami tracks: websites, short links and pixels. Seam resolved in Phase 2: one context - src/lib/entity.ts treats them as one 'entity', events attribute link/pixel hits through website_id + event_type, and they share ownership, permissions and share/chart APIs.\"\n      -> SessionReplay \"normalizes website replayConfig (getRecorderConfig / getRecorderEnabled)\"\n    }\n    domain Boards {\n      description \"Custom dashboards composed of charts\"\n    }\n    domain Sharing {\n      -> Teams \"finds the team owner for white-label and team members for board id filtering\"\n      -> Analytics \"share page embeds the website overview and report pages\"\n    }\n    domain Teams {\n      description \"Teams, membership, roles and invitations\"\n      -> Boards \"team deletion deletes the team's boards (direct table access in deleteTeam)\"\n      -> Sharing \"team deletion deletes share rows of the team's links, pixels and boards\"\n    }\n    domain Identity {\n      description \"Users, login/logout, SSO, auth tokens, two-factor authentication, API keys, the /me account area, permissions\"\n      -> TrackedEntities \"permissions look up website/link/pixel ownership; user deletion removes owned websites, links and pixels\"\n      -> Administration \"checks cloud plan limits (lib/subscription.ts)\"\n    }\n    domain Administration {\n      -> Identity \"authorizes admin routes via @/permissions (isAdmin checks); lists and updates users via queries/prisma/user (getUsers, updateUser)\"\n    }\n  }\n  service McpServer {\n    domain McpTools {\n      -> Identity \"the embedded /mcp endpoint verifies the bearer API key with checkApiKeyAuth / isApiKey (src/lib/auth, src/lib/api-key)\"\n    }\n  }\n}",
+    "options": {
+      "viewPath": ["Umami", "UmamiApp"],
+      "displayMode": "icon"
+    }
+  },
+  {
+    "file": "renderer/mutual-pair.ts",
+    "from": "own || soft.length === 0",
+    "to": "true",
+    "krs": "system Umami {\n  service UmamiApp {\n    domain Tracking {\n    }\n    domain Analytics {\n      -> Identity \"authorizes every request via @/permissions (canViewWebsiteSection, canViewReport, canUpdateWebsite, ...) and parseRequest/checkAuth\"\n    }\n    domain SessionReplay {\n      --> Teams \"CLOUD_MODE plan gate reads team:* cache (fetchTeam)\"\n    }\n    domain TrackedEntities {\n      -> SessionReplay \"normalizes website replayConfig (getRecorderConfig / getRecorderEnabled)\"\n    }\n    domain Boards {\n    }\n    domain Sharing {\n    }\n    domain Teams {\n    }\n    domain Identity {\n      -> Boards \"permissions look up board ownership; user deletion removes owned boards\"\n      --> Analytics \"permissions look up reports; user deletion removes the user's reports\"\n      -> Administration \"checks cloud plan limits (lib/subscription.ts)\"\n    }\n    domain Administration {\n      -> Identity \"authorizes admin routes via @/permissions (isAdmin checks); lists and updates users via queries/prisma/user (getUsers, updateUser)\"\n      -> TrackedEntities \"lists all websites via queries/prisma/website getWebsites\"\n    }\n  }\n  service McpServer {\n    domain McpTools {\n      -> TrackedEntities \"list_websites calls GET /api/websites (includeTeams) to resolve websiteIds\"\n      -> Identity \"the embedded /mcp endpoint verifies the bearer API key with checkApiKeyAuth / isApiKey (src/lib/auth, src/lib/api-key)\"\n    }\n  }\n}",
+    "options": {
+      "viewPath": ["Umami", "UmamiApp"],
+      "displayMode": "icon"
+    }
+  },
+  {
+    "file": "renderer/mutual-pair.ts",
+    "from": "|| (Math.abs(d - bd) <= EPS && best !== undefined && s < best)",
+    "to": "",
+    "krs": "system Legacy {\n  storage alpha {\n  }\n  service Zeta {\n    Zeta --> Api\n  }\n  user Auth [ai] {\n  }\n  service \"決済\" [external] {\n  }\n  user Api {\n  }\n  Api --> Zeta \"reads\"\n  \"決済\" -> Auth \"W W W W W W W W W\"\n  Auth --> \"決済\"\n}\nsystem \"Shop Two\" {\n}",
+    "style": "#\"決済\" { column: right; }",
+    "options": {
+      "viewPath": [],
+      "displayMode": "icon"
+    }
+  },
+  {
+    "file": "renderer/aspect-search.ts",
+    "from": "area < bestArea - 1e-9",
+    "to": "area <= bestArea",
+    "krs": "system S {\nservice Focus {\ndomain F1 {\nF1 --> S1D0 \"calls it (sync, retried) twice\"\nF1 -> S1D4 \"m\"\nF1 -> S2D2 \"m\"\n}\ndomain F2 {\nF2 -> S1D1 \"m\"\nF2 -> S1D3 \"支払いを確定する\"\n}\n}\nservice S1 {\ndomain S1D0 {\n}\ndomain S1D1 {\n}\ndomain S1D3 {\n description \"two words here now readsx\"\n}\ndomain S1D4 {\n}\n}\nservice S2 {\ndomain S2D2 {\n description \"aé́ é b👩‍👩‍👧 cd efg h 支払いを確定するtwo words here now\"\n}\n}\n}",
+    "options": {
+      "viewPath": ["S", "Focus"]
+    }
+  },
+  {
+    "file": "renderer/ghost-band.ts",
+    "from": "x: meanX(tallies.get(m.key)?.partnerXs ?? []),",
+    "to": "x: 0,",
+    "krs": "system Shop {\n  service Auth {\n    domain Api {\n      Api --> \"Dom A\"\n    }\n    domain \"カート\" {\n      \"カート\" -> D8 \"calls (sync), retries\" { facets pci }\n    }\n  }\n  service Api {\n    domain D8 {\n    }\n    domain \"Dom A\" {\n    }\n  }\n}",
+    "options": {
+      "viewPath": ["Shop", "Api"]
+    }
+  },
+  {
+    "file": "renderer/group-frames.ts",
+    "from": "if (strip) coverage.push(strip);",
+    "to": "if (strip && coverage.length < 2) coverage.push(strip);",
+    "krs": "system Legacy {\n  service Zeta {\n    domain D7 {\n    }\n  }\n  storage Web {\n  }\n  queue \"Order Hub\" {\n  }\n  boundary \"grp one1\" {\n    contains \"Order Hub\"\n    contains Web\n    contains Zeta\n  }\n  boundary g2 {\n    contains Zeta\n  }\n  boundary g3 {\n    contains Web\n  }\n  constructor --> Legacy.Zeta.D7 \"a\"\n}",
+    "options": {
+      "viewPath": [],
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "file": "renderer/edge-layer.ts",
+    "from": "label.deferred === true && edge.ghost !== true && edge.cyclic !== true",
+    "to": "label.deferred === true",
+    "krs": "system S {\nservice N1 {\n}\nservice N2 {\n}\nservice N3 {\n}\nservice N5 {\n}\nservice N10 {\n}\nservice N13 {\n label \"calls it (sync, retried) twice\"\n}\nservice N14 {\n}\nservice N15 {\n}\nservice N16 {\n}\nservice N17 {\n}\nN1 -> N5 \"Order placement and fulfilment\"\nN1 -> N10\nN15 -> N14 \"aé́ é b👩‍👩‍👧 cd efg h\"\nN14 -> N15\nN3 -> N17 \"two words here now\"\nN1 -> N16\n}\norganization O {\nteam t1 {\nowns N1\nowns N13\n}\nteam t3 {\nowns N3\nowns N15\n}\nteam t5 {\nowns N5\nowns N17\n}\n}",
+    "style": "#N15 { column: left; }",
+    "options": {
+      "groupBy": "team"
+    }
+  },
+  {
+    "file": "renderer/edge-label-disclosure.ts",
+    "from": "space >= Math.floor(budget * 0.6)",
+    "to": "space > 0",
+    "krs": "system S {\nservice Focus {\ndomain F1 {\n}\ndomain F2 {\n}\ndomain F3 {\nF3 -> S0D1\nF3 -> F1 \"two words here now\"\n}\n}\nservice S0 {\ndomain S0D1 {\n}\n}\n}",
+    "style": "edge { label-display: auto; label-max-chars: 8; }",
+    "options": {
+      "viewPath": ["S", "Focus"]
+    }
+  },
+  {
+    "file": "renderer/aspect-search.ts",
+    "from": "fallback === null || shape < fallbackSquareness",
+    "to": "fallback === null",
+    "krs": "system S {\nservice N2 {\n}\nservice N6 {\n}\nservice X0 [external] {\n}\nservice X1 [external] {\n description \"x calls it (sync, retried) twiceaé́ é b👩‍👩‍👧 cd efg h\"\n}\nservice X2 [external] {\n}\nservice X3 [external] {\n}\nservice X4 [external] {\n description \"reads Order placement and fulfilment支払いを確定する\"\n}\nN6 -> X1 \"two words here now\"\nX4 --> X2 \"Order placement and fulfilment\"\n}",
+    "style": "#X1 { shape: cloud; font-size: 17px; }",
+    "options": {
+      "viewPath": ["S"]
+    }
+  },
+  {
+    "name": "legend rules on foreign tags kept",
+    "file": "style/cascade.ts",
+    "from": "if (!selectorUsesToolVocabularyOnly(rule.selector)) continue;",
+    "to": "",
+    "krs": "legend {\nref [nosuch] \"n\"\n}\nsystem S {\nservice A [nosuch] {}\n}",
+    "style": "[nosuch] { background-color: #123456; }",
+    "options": {}
+  },
+  {
+    "name": "invalid legend colours kept",
+    "file": "style/cascade.ts",
+    "from": "if (!nodes || NON_AUTHOR_SHEET_IDS.has(rule.sheetId)) return rule;",
+    "to": "return rule;",
+    "krs": "legend {\nref service \"n\"\n}\nsystem S {\nservice A {}\n}",
+    "style": "service { background-color: nocolor; }",
+    "options": {}
+  },
+  {
+    "name": "specificity ignored",
+    "file": "style/cascade.ts",
+    "from": "a.specificity - b.specificity || a.sourceIndex - b.sourceIndex",
+    "to": "a.sourceIndex - b.sourceIndex",
+    "krs": "legend {\nref service \"n\"\n}\nsystem S {\nservice A [external] {}\n}",
+    "style": "service[external] { background-color: #111111; }\nservice { background-color: #222222; }",
+    "options": {}
+  },
+  {
+    "name": "facetLegendTitle ignored",
+    "file": "renderer/svg-renderer.ts",
+    "from": "options?.facetLegendTitle ?? \"Facets\"",
+    "to": "\"Facets\"",
+    "krs": "facet pii { label \"PII\" }\nsystem S { service A { facets pii }\nservice B [external] { facets pii }\nservice C [external] {}\nA -> B\nA -> C }",
+    "options": {
+      "selectedFacets": ["pii"]
+    }
+  },
+  {
+    "name": "empty facetLegendTitle replaced",
+    "file": "renderer/svg-renderer.ts",
+    "from": "options?.facetLegendTitle ?? \"Facets\"",
+    "to": "options?.facetLegendTitle || \"Facets\"",
+    "krs": "facet pii { label \"PII\" }\nsystem S { service A { facets pii }\nservice B [external] { facets pii }\nservice C [external] {}\nA -> B\nA -> C }",
+    "options": {
+      "selectedFacets": ["pii"]
+    }
+  },
+  {
+    "name": "no viewScope with facets",
+    "file": "renderer/svg-renderer.ts",
+    "from": "options?.viewScope ?? \"system\"",
+    "to": "options?.viewScope ?? \"service\"",
+    "krs": "legend {\nswatch #112233 \"s\"\n}\nfacet pii { label \"PII\" }\nsystem S { service A { facets pii }\nservice B [external] { facets pii }\nservice C [external] {}\nA -> B\nA -> C }",
+    "options": {
+      "selectedFacets": ["pii"]
+    }
+  },
+  {
+    "name": "badge before border",
+    "file": "renderer/svg-builder.ts",
+    "from": "merged[\"border-color\"] ?? merged[\"badge-color\"]",
+    "to": "merged[\"badge-color\"] ?? merged[\"border-color\"]",
+    "krs": "legend {\nref service \"n\"\n}\nsystem S {\nservice A {}\n}",
+    "style": "service { background-color: transparent; border-color: #112233; badge-color: #445566; }",
+    "options": {}
+  },
+  {
+    "name": "border colour as swatch",
+    "file": "renderer/svg-builder.ts",
+    "from": "(fill ?? merged[\"badge-color\"])",
+    "to": "(fill ?? merged[\"border-color\"] ?? merged[\"badge-color\"])",
+    "krs": "legend {\nref @deprecated \"n\"\n}\nsystem S {\nservice A @deprecated {}\n}",
+    "style": "@deprecated { border-color: #112233; }",
+    "options": {}
+  },
+  {
+    "name": "unused ref drawn",
+    "file": "renderer/svg-builder.ts",
+    "from": "if (usage && legendRefHasUsage(target, usage)) return palette.legendMuted;",
+    "to": "if (usage) return palette.legendMuted;",
+    "krs": "legend {\nref @draftx \"n\"\nswatch #123123 \"s\"\n}\nsystem S {\nservice A {}\n}",
+    "options": {}
+  },
+  {
+    "name": "id with type matches",
+    "file": "renderer/svg-builder.ts",
+    "from": "selector.id === sel.slice(1) && selector.nodeType === undefined",
+    "to": "selector.id === sel.slice(1)",
+    "krs": "legend {\nref #A \"n\"\n}\nsystem S {\nservice A {}\n}",
+    "options": {}
+  },
+  {
+    "name": "kind ref: bare rules only",
+    "file": "renderer/svg-builder.ts",
+    "from": "return selector.nodeType === sel;",
+    "to": "return selector.nodeType === sel && !selector.tags.length && !selector.id;",
+    "krs": "legend {\nref service \"n\"\n}\nsystem S {\nservice A [external] {}\n}",
+    "style": "service[external] { background-color: #112233; }",
+    "options": {}
+  },
+  {
+    "name": "tag ref: first tag only",
+    "file": "renderer/svg-builder.ts",
+    "from": "return selector.tags.includes(target.name);",
+    "to": "return selector.tags[0] === target.name;",
+    "krs": "legend {\nref [web] \"n\"\n}\nsystem S {\nclient A [mobile, web] {}\n}",
+    "style": "client[mobile][web] { background-color: #112233; }",
+    "options": {}
+  },
+  {
+    "name": "empty title counted",
+    "file": "renderer/svg-builder.ts",
+    "from": "if (legend.title) totalTitles++;",
+    "to": "if (legend.title !== undefined) totalTitles++;",
+    "krs": "legend \"\" { swatch #112233 \"s\" }\nsystem S {\nservice A {}\n}",
+    "options": {}
+  },
+  {
+    "name": "legend without rows kept",
+    "file": "renderer/svg-builder.ts",
+    "from": "if (rows.length === 0) continue;",
+    "to": "",
+    "krs": "legend \"T\" { ref @nope \"s\" }\nlegend \"U\" { swatch #112233 \"s\" }\nsystem S {\nservice A {}\n}",
+    "options": {}
+  },
+  {
+    "name": "kind usage",
+    "file": "legend/usage.ts",
+    "from": "return usage.nodeKinds.has(sel);",
+    "to": "return false;",
+    "krs": "legend {\nref system \"n\"\n}\nsystem S {\nservice A {}\n}",
+    "options": {}
+  },
+  {
+    "name": "hollow pill without outline",
+    "file": "renderer/corner-lane.ts",
+    "from": "stroke: chip.solid ? undefined : chip.color",
+    "to": "stroke: undefined",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "style": "@deprecated { badge-color: red; }",
+    "options": {}
+  },
+  {
+    "name": "non-hex badge colour filled",
+    "file": "renderer/corner-lane.ts",
+    "from": "return contrastRatio(CHIP_INK_LIGHT, color) !== undefined;",
+    "to": "return true;",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "style": "@deprecated { badge-color: #abc; }",
+    "options": {}
+  },
+  {
+    "name": "empty badge colour",
+    "file": "renderer/corner-lane.ts",
+    "from": "style.badgeColor ?? fallbackColor",
+    "to": "style.badgeColor || fallbackColor",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "options": {}
+  },
+  {
+    "name": "chip room beside buttons ignored",
+    "file": "renderer/corner-lane.ts",
+    "from": "right - card.x - Math.max(LANE_MARGIN, inset.right) - buttonsWidth - pillWidth(glyph, \"\"),",
+    "to": "Infinity,",
+    "krs": "system S {\nservice A @deprecated { label \"x\" description \"y\" }\n}",
+    "style": "service { shape: queue; }\n@deprecated { badge-label: \"Long long long badge label\"; badge-icon: \"!\"; }",
+    "options": {
+      "nodeControls": true
+    }
+  },
+  {
+    "name": "untrimmed colour",
+    "file": "renderer/contrast.ts",
+    "from": "color.trim()",
+    "to": "color",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "options": {}
+  },
+  {
+    "name": "sRGB knee",
+    "file": "renderer/contrast.ts",
+    "from": "c <= 0.04045",
+    "to": "c <= 0.5",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "style": "@deprecated { badge-color: #7f7f7f; }",
+    "options": {}
+  },
+  {
+    "name": "badge changed state",
+    "file": "renderer/node-card.ts",
+    "from": "else if (annotationsRemoved.length > 0) badgeDiffState = \"changed\";",
+    "to": "",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "options": {}
+  },
+  {
+    "name": "badge added state",
+    "file": "renderer/node-card.ts",
+    "from": "if (annotationsAdded.length > 0) badgeDiffState = \"added\";\n    else if",
+    "to": "if",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "options": {}
+  },
+  {
+    "name": "ghost chip",
+    "file": "renderer/node-card.ts",
+    "from": "} else if (annotationsRemoved.length > 0) {",
+    "to": "} else if (false) {",
+    "krs": "system S {\nservice A {}\nservice B {}\n}",
+    "options": {
+      "nodeControls": true
+    }
+  },
+  {
+    "name": "added annotations joined",
+    "file": "renderer/node-card.ts",
+    "from": "annotationsAdded.join(\",\")",
+    "to": "annotationsAdded.join(\" \")",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "options": {}
+  },
+  {
+    "name": "removed annotations joined",
+    "file": "renderer/node-card.ts",
+    "from": "annotationsRemoved.join(\",\")",
+    "to": "annotationsRemoved.join(\" \")",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "options": {}
+  },
+  {
+    "name": "containerDiffState",
+    "file": "renderer/svg-renderer.ts",
+    "from": "options?.containerDiffState?.get(container.id)",
+    "to": "undefined",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}\nsystem T { service C {} }",
+    "options": {}
+  },
+  {
+    "name": "nodeDiffMeta",
+    "file": "renderer/svg-renderer.ts",
+    "from": "options?.nodeDiffMeta?.get(layoutNode.id) ?? options?.nodeDiffMeta?.get(nodeId)",
+    "to": "undefined",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "options": {}
+  },
+  {
+    "name": "empty label",
+    "file": "renderer/svg-renderer.ts",
+    "from": "options?.emptyLabels?.systemNoNodes ?? DEFAULT_EMPTY_STATE_LABELS.systemNoNodes",
+    "to": "DEFAULT_EMPTY_STATE_LABELS.systemNoNodes",
+    "krs": "",
+    "options": {}
+  },
+  {
+    "name": "changed ghosts dimmed",
+    "file": "renderer/svg-renderer.ts",
+    "from": "layoutNode.ghost && (diffState === undefined || diffState === \"unchanged\")",
+    "to": "layoutNode.ghost",
+    "krs": "system S { service A { domain D {\n D -> E \"x\"\n} }\nservice B { domain E {} }\nuser U {}\nU -> A }",
+    "options": {
+      "viewPath": ["S", "A"]
+    }
+  },
+  {
+    "name": "opacity near one",
+    "file": "renderer/node-card.ts",
+    "from": "style.opacity < 1",
+    "to": "style.opacity <= 0.9",
+    "krs": "system S {\nservice A {}\n}",
+    "style": "service { opacity: 0.95; }",
+    "options": {}
+  },
+  {
+    "name": "empty link target",
+    "file": "renderer/node-card.ts",
+    "from": "if (childLevelId) {",
+    "to": "if (childLevelId !== undefined) {",
+    "krs": "system S {\nservice A {}\n}",
+    "options": {}
+  },
+  {
+    "name": "links and team apart",
+    "file": "renderer/node-text.ts",
+    "from": "if (node.linkCount > 0 && team) {",
+    "to": "if (false) {",
+    "krs": "system S {\nservice A { link \"https://a.b\" }\n}\norganization O { team t { owns A } }",
+    "options": {}
+  },
+  {
+    "name": "boundary fill",
+    "file": "renderer/container-frame.ts",
+    "from": "sheet?.backgroundColor ?? stroke",
+    "to": "stroke",
+    "krs": "system S {\nservice A {}\nservice B {}\n}\nboundary b0 { label \"x0\"\n contains A\n contains B\n}\nboundary b1 { label \"x1\"\n contains A\n}",
+    "style": "boundary { background-color: #112233; }",
+    "options": {
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "name": "boundary title",
+    "file": "renderer/container-frame.ts",
+    "from": "title: sheet?.color ?? stroke",
+    "to": "title: stroke",
+    "krs": "system S {\nservice A {}\nservice B {}\n}\nboundary b0 { label \"x0\"\n contains A\n contains B\n}\nboundary b1 { label \"x1\"\n contains A\n}",
+    "style": "boundary { color: #112233; }",
+    "options": {
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "name": "boundary width",
+    "file": "renderer/container-frame.ts",
+    "from": "strokeWidth: sheet?.borderWidth ?? 2",
+    "to": "strokeWidth: 2",
+    "krs": "system S {\nservice A {}\nservice B {}\n}\nboundary b0 { label \"x0\"\n contains A\n contains B\n}\nboundary b1 { label \"x1\"\n contains A\n}",
+    "style": "boundary { border-width: 5px; }",
+    "options": {
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "name": "team base sheet",
+    "file": "renderer/container-frame.ts",
+    "from": "const sheet = named ?? frames?.base;",
+    "to": "const sheet = named;",
+    "krs": "system S {\nservice A {}\nservice B {}\n}\norganization O { team t { owns A } }",
+    "style": "team { background-color: #112233; }",
+    "options": {
+      "groupBy": "team"
+    }
+  },
+  {
+    "name": "expanded width",
+    "file": "renderer/container-frame.ts",
+    "from": "container.expanded === true ? 2 : (paint?.strokeWidth ?? style.borderWidth)",
+    "to": "paint?.strokeWidth ?? style.borderWidth",
+    "krs": "system S { service A { domain D {} }\nservice B {} }",
+    "options": {
+      "expandedContainers": ["A"]
+    }
+  },
+  {
+    "name": "dotted frame",
+    "file": "renderer/container-frame.ts",
+    "from": "dotted: \"2 4\"",
+    "to": "dotted: \"2 2\"",
+    "krs": "system S {\nservice A {}\nservice B {}\n}\nboundary b0 { label \"x0\"\n contains A\n contains B\n}\nboundary b1 { label \"x1\"\n contains A\n}",
+    "style": "boundary { border-style: dotted; }",
+    "options": {
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "name": "cyclic class",
+    "file": "renderer/edge-routing.ts",
+    "from": "class: edge.cyclic ? \"krs-edge--cyclic\" : undefined",
+    "to": "class: undefined",
+    "krs": "system S {\nservice A {}\nservice B {}\nA -> B\nB -> A\n}",
+    "options": {}
+  },
+  {
+    "name": "edge facet order",
+    "file": "renderer/edge-layer.ts",
+    "from": "facetOrder.filter((id) => own.includes(id))",
+    "to": "own.filter((id) => facetOrder.includes(id))",
+    "krs": "facet a {}\nfacet b {}\nsystem S {\nservice A {}\nservice B {}\nA -> B { facets b, a }\n}",
+    "options": {
+      "selectedFacets": ["b", "a"]
+    }
+  },
+  {
+    "name": "clusters split",
+    "file": "renderer/edge-label-disclosure.ts",
+    "from": "while (budget > 0 && (isClusterGlue(chars[budget]) || chars[budget - 1] === ZWJ)) budget--;",
+    "to": "",
+    "krs": "system S {\nservice A {}\nservice B {}\nA -> B \"a👨‍👩‍👧bcd é́f\"\n}",
+    "style": "edge { label-max-chars: 3; }",
+    "options": {}
+  },
+  {
+    "name": "glue: only ZWJ",
+    "file": "renderer/edge-label-disclosure.ts",
+    "from": "ch === \"\\uFE0E\" || ch === \"\\uFE0F\" || COMBINING_MARK.test(ch)",
+    "to": "false",
+    "krs": "system S {\nservice A {}\nservice B {}\nA -> B \"aé́bcd\"\n}",
+    "style": "edge { label-max-chars: 3; }",
+    "options": {}
+  },
+  {
+    "name": "edge style without kind",
+    "file": "renderer/edge-line-key.ts",
+    "from": "styles.edges.get(edgeStyleKey(edge.from, to, undefined)) ??",
+    "to": "",
+    "krs": "system S {\nservice A {}\nservice B {}\nA -> B\n}",
+    "options": {}
+  },
+  {
+    "name": "name put in twice",
+    "file": "renderer/canvas-controls.ts",
+    "from": "template.replace(\"{name}\", () => name)",
+    "to": "template.replaceAll(\"{name}\", () => name)",
+    "krs": "system S {\nservice A { domain D {} }\n}",
+    "options": {
+      "interactive": true
+    }
+  },
+  {
+    "name": "control on an expanded frame",
+    "file": "renderer/canvas-controls.ts",
+    "from": "if (container.expanded) continue;",
+    "to": "",
+    "krs": "system S { service A { domain D {} }\nservice B { domain E {} }\nservice C {}\nA -> B \"x\"\nC -> A }",
+    "options": {
+      "interactive": true,
+      "expandedContainers": ["A", "S.A"]
+    }
+  },
+  {
+    "name": "stub id escaped twice",
+    "file": "renderer/canvas-controls.ts",
+    "from": "\"data-node-id\": escapeXml(node.id),",
+    "to": "\"data-node-id\": node.id,",
+    "krs": "system \"S<&\" {\nservice A [external] {}\nservice B {}\n}\nsystem T { service C [external] {} }",
+    "options": {
+      "collapsedCategories": ["external"]
+    }
+  },
+  {
+    "name": "stub dimmed",
+    "file": "renderer/canvas-controls.ts",
+    "from": "overlayOn && facets.length === 0 ? FACET_DIM_OPACITY : undefined",
+    "to": "undefined",
+    "krs": "facet pii { label \"PII\" }\nsystem S { service A { facets pii }\nservice B [external] {}\nservice C [external] {}\nA -> B\nA -> C }",
+    "options": {
+      "selectedFacets": ["pii"],
+      "collapsedCategories": ["external"]
+    }
+  },
+  {
+    "name": "control labels",
+    "file": "renderer/canvas-controls.ts",
+    "from": "const template = labels?.[key] ??",
+    "to": "const template =",
+    "krs": "system S {\nservice A { domain D {} }\n}",
+    "options": {
+      "interactive": true,
+      "emptyStateLabels": {
+        "controlExpand": "{name} を開く"
+      }
+    }
+  },
+  {
+    "name": "category names in control labels",
+    "file": "renderer/canvas-controls.ts",
+    "from": "const name = labels?.[key] ??",
+    "to": "const name =",
+    "krs": "facet pii { label \"PII\" }\nsystem S { service A { facets pii }\nservice B [external] { facets pii }\nservice C [external] {}\nA -> B\nA -> C }",
+    "options": {
+      "interactive": true,
+      "emptyStateLabels": {
+        "controlExternal": "外部"
+      }
+    }
+  },
+  {
+    "name": "style with annotations",
+    "file": "renderer/node-style.ts",
+    "from": "styles.nodes.get(nodeStyleKey(id, annotations)) ??",
+    "to": "",
+    "krs": "system S {\nservice A {}\n}",
+    "options": {}
+  }
+]

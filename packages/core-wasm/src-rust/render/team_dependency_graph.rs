@@ -292,11 +292,13 @@ fn text_width(text: &str, font_size: f64) -> f64 {
     estimate_text_width(text, char_width).ceil()
 }
 
-fn text(x: f64, y: f64, color: &str, font_size: f64) -> Element {
-    Element::new("text")
-        .at("x", x)
-        .at("y", y)
-        .attr("fill", color)
+fn text_at(x: f64, y: f64) -> Element {
+    Element::new("text").at("x", x).at("y", y)
+}
+
+/// The last attributes of a text: how it is aligned is written before them.
+fn in_font(text: Element, color: &str, font_size: f64) -> Element {
+    text.attr("fill", color)
         .attr("font-family", FONT)
         .attr("font-size", font_size)
 }
@@ -373,10 +375,8 @@ fn render_edge(dependency: &Dependency, curve: &Curve, palette: &Palette) -> Str
     let mut count = String::new();
     if dependency.via > 1 {
         let middle = curve.middle();
-        let label = text(middle.x, middle.y - 6.0, palette.text_subtle, 10.0);
-        count = label
-            .attr("text-anchor", "middle")
-            .text(&dependency.via.to_string());
+        let label = text_at(middle.x, middle.y - 6.0).attr("text-anchor", "middle");
+        count = in_font(label, palette.text_subtle, 10.0).text(&dependency.via.to_string());
     }
     Element::new("g")
         .attr("data-team-from", &dependency.from_team)
@@ -398,10 +398,10 @@ fn render_team(id: &str, name: &str, corner: Point, palette: &Palette) -> String
         .attr("stroke-width", 1.0);
     let name = truncate_to_width(name, NODE_W - 20.0, ICON_LABEL_CHAR_WIDTH);
     let (x, y) = (corner.x + NODE_W / 2.0, corner.y + NODE_H / 2.0);
-    let label = text(x, y, palette.text_primary, LABEL_FONT_SIZE)
+    let label = text_at(x, y)
         .attr("dy", DY_CENTER)
-        .attr("text-anchor", "middle")
-        .text(&name);
+        .attr("text-anchor", "middle");
+    let label = in_font(label, palette.text_primary, LABEL_FONT_SIZE).text(&name);
     Element::new("g")
         .attr("data-team-node", id)
         .around(&[card.empty(), label])
@@ -451,9 +451,8 @@ impl TeamGraphCall {
         parts.extend(footer.iter().enumerate().map(|(at, line)| {
             let y = footer_top + at as f64 * FOOTER_LINE_H;
             let x = extent.left + PADDING;
-            text(x, y, palette.text_subtle, FOOTER_FONT_SIZE)
-                .attr("dy", DY_CENTER)
-                .text(line)
+            let text = text_at(x, y).attr("dy", DY_CENTER);
+            in_font(text, palette.text_subtle, FOOTER_FONT_SIZE).text(line)
         }));
         extent.svg().around(&parts)
     }
@@ -469,13 +468,8 @@ impl TeamGraphCall {
         };
         // Unlike that of a graph, this background is written without its corner.
         let background = extent.fill(Element::new("rect"), palette);
-        let label = text(
-            extent.right / 2.0,
-            50.0,
-            palette.empty_state_text,
-            LABEL_FONT_SIZE,
-        );
-        let label = label.attr("text-anchor", "middle").text(message);
+        let label = text_at(extent.right / 2.0, 50.0).attr("text-anchor", "middle");
+        let label = in_font(label, palette.empty_state_text, LABEL_FONT_SIZE).text(message);
         extent.svg().around(&[background, label])
     }
 

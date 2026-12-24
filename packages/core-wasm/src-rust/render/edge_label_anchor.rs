@@ -87,15 +87,21 @@ fn fractional_anchor(points: &[Point], position: f64, offset: Point) -> LabelAnc
         .map(|(a, b)| (a, b, (b.x - a.x).hypot(b.y - a.y)))
         .collect();
     let total: f64 = segments.iter().map(|&(_, _, length)| length).sum();
-    let mut left = position.clamp(0.0, 1.0) * total;
+    let target = position.clamp(0.0, 1.0) * total;
     let last = segments.len() - 1;
+    // Added up as `total` is, so that a target at a bend is on the segment before it.
+    let mut before = 0.0;
     let mut at = 0;
-    while total > 0.0 && at < last && segments[at].2 < left {
-        left -= segments[at].2;
+    while at < last && before + segments[at].2 < target {
+        before += segments[at].2;
         at += 1;
     }
     let (a, b, length) = segments[at];
-    let t = if length == 0.0 { 0.0 } else { left / length };
+    let t = if length == 0.0 {
+        0.0
+    } else {
+        (target - before) / length
+    };
     let dir = direction(a, b);
     LabelAnchor {
         anchor: Point {
@@ -136,5 +142,16 @@ mod tests {
         let edge = edge("a", "b", &[p(0.0, 0.0), p(0.0, 10.0), p(30.0, 10.0)]);
         assert_eq!(anchor(&edge, 0.75), p(20.0, 10.0));
         assert_eq!(anchor(&edge, 7.0), p(30.0, 10.0));
+    }
+
+    #[test]
+    fn a_position_at_a_bend_is_on_the_segment_before_it() {
+        let points = [p(0.0, 0.0), p(102.4, 0.0), p(102.4, 204.8), p(204.8, 204.8)];
+        let style = EdgeStyle {
+            label_position: 0.75,
+            ..EdgeStyle::default()
+        };
+        let place = label_anchor_with_segment(&edge("a", "b", &points), &points, &style);
+        assert_eq!(place.dir, p(0.0, 204.8));
     }
 }
