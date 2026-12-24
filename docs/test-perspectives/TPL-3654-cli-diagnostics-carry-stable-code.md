@@ -86,7 +86,7 @@ scope:
 - `packages/cli/src/check.test.ts` ほか: コマンドごとの行の形を、具体的な ID 付きで確かめる。否定の照合は `^Error(\[KRS[0-9]{3}\])?:` の形で、新旧どちらの行にも当たる。
 - `packages/lsp/src/diagnostics.test.ts`: parser の診断・resolver の警告・style の診断が、CLI と同じ ID を `code` に持つこと、`ja` では ID が同じで `codeDescription.href` だけが `ja/` のカタログになることを確かめる。
 - `packages/app/src/components/PreviewPane.test.tsx`・`WarningPanel.test.tsx`: バナーと警告のパネルの行が ID のリンクを持ち、リンク先が locale に従うことを確かめる。
-- `scripts/lint/diagnostic-id-surfaces.test.ts`: CLI を除く全パッケージと `functions/` のソースを走査し、診断を文章にする箇所（共通の関数か、`diagnostic.*`・`warning.*` の文言の直接の参照）の数以上に、同じファイルで ID を付けていることを確かめる。コードの中でカタログへのリンクを作るのが、`DiagnosticIdLink` と `toLspDiagnostic` のあるファイルの 1 か所ずつだけであることも確かめる。名前の数を比べるだけで、値は追わないので、文章を別の部品に渡した先の付け忘れは見つからない。
+- `scripts/lint/diagnostic-id-surfaces.test.ts`: CLI を除く全パッケージと `functions/` のソースを走査し、診断を文章にする箇所（共通の関数か、`diagnostic.*`・`warning.*` の文言の直接の参照）の数以上に、同じファイルで ID を付けていることを確かめる。コードの中でカタログへのリンクを作るのが、`DiagnosticIdLink` と `toLspDiagnostic` のあるファイルの 1 か所ずつだけであることも確かめる。文章にする関数を定義する 4 つのファイルと i18n の `index.ts` は数えず、代わりに、決まった関数だけを export していることを確かめる。名前の数を比べるだけで、値は追わないので、文章を別の部品に渡した先の付け忘れは見つからない。
 - `scripts/lint/reference-docs-links.ts`: カタログのページが両方の locale で公開されていること、リンクがアンカーを持たないこと、docs サイトの URL を所有モジュールの外で組んでいないことを確かめる。
 - `packages/core/src/types/diagnostic-ids.test.ts`: 登録簿の 1 対 1、番号の連続、廃止した ID と現役の重なりを確かめる。
 - `packages/core/src/types/diagnostics-catalog.test.ts`: カタログの `ID` 列と「廃止した ID」の表が登録簿と一致することを確かめる。

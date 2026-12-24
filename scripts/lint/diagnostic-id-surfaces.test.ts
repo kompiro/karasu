@@ -12,7 +12,9 @@
  *
  * It counts names and does not follow values. It cannot see messages shown a
  * second time without the ID, in the same file or in a component they are
- * handed to, or a row that shows another diagnostic's ID.
+ * handed to, or a row that shows another diagnostic's ID. And it wants one ID
+ * per use: a list that merges diagnostics and warnings needs an ID element for
+ * each formatter, not one shared by both.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -25,6 +27,8 @@ const FORMATTERS =
 /** A message key in use. One followed by a colon is where the message is defined. */
 const MESSAGE_KEYS = /(["'`])(?:diagnostic|warning)\.(?![\w.]*\1\??:)/g;
 const IDS = /<DiagnosticIdLink\b|(?<!function )\btoLspDiagnostic\(/g;
+
+const RENAMED = /\b(?:(?:render|useFormatted)(?:Diagnostic|Warning)|diagnosticsCatalogUrl)\s+as\s/;
 
 /** Files that define or wrap a formatter, with the one name each may export. */
 const FORMATTER_FILES: Record<string, string> = {
@@ -49,7 +53,7 @@ const CLI = "packages/cli/";
 function code(source: string): string {
   return source
     .replace(/\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*$/gm, "")
-    .replace(/^import\s[^;]*;/gm, (line) => (/\sas\s/.test(line) ? line : ""));
+    .replace(/^import\s[^;]*;/gm, (line) => (RENAMED.test(line) ? line : ""));
 }
 
 function count(source: string): { messages: number; ids: number } {
@@ -103,9 +107,12 @@ describe("every surface shows a diagnostic with its ID", () => {
     expect(exported).toEqual([expect.stringContaining(`export function ${name}(`)]);
   });
 
-  it("re-exports the formatters from i18n under their own names", () => {
-    const lines = read(I18N_INDEX).match(/^.*\brender(?:Diagnostic|Warning)\b.*$/gm);
+  it("re-exports the formatters and the catalog's URL from i18n and nothing made of them", () => {
+    const lines = read(I18N_INDEX).match(
+      /^.*(?:\brender(?:Diagnostic|Warning)\b|docs-site-links).*$/gm,
+    );
     expect(lines?.sort()).toEqual([
+      'export { DOCS_SITE_ROUTES, docsSiteUrl, diagnosticsCatalogUrl } from "./docs-site-links.js";',
       'export { renderDiagnostic } from "./render-diagnostic.js";',
       'export { renderWarning } from "./render-warning.js";',
     ]);
@@ -126,6 +133,12 @@ describe("count", () => {
     ["a formatter without an ID", "const f = useFormattedWarning();", 1, 0],
     ["a formatter passed by name", "items.map(renderDiagnostic)", 1, 0],
     ["a renamed import", 'import { renderWarning as r } from "@karasu-tools/i18n";', 1, 0],
+    [
+      "an import that renames something else",
+      'import { renderWarning, type T as U } from "@karasu-tools/i18n";',
+      0,
+      0,
+    ],
     ["a plain import", 'import {\n  renderWarning,\n} from "@karasu-tools/i18n";', 0, 0],
     ["a message key", 't("warning.cyclicDependency.message", params)', 1, 0],
     ["a message definition", '"warning.cyclicDependency.message": "Cycle",', 0, 0],
