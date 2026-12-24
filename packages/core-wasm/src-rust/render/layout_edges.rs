@@ -25,7 +25,7 @@ pub struct RoutingOptions<'a> {
     /// The frame around every card, if there is one.
     pub enclosure: Option<Rect>,
     /// The boxes of the labels the canvas draws, given its routed edges.
-    pub labels: &'a dyn Fn(&[&LayoutEdge]) -> Vec<Rect>,
+    pub labels: &'a dyn Fn(&Nodes, &[&LayoutEdge]) -> Vec<Rect>,
 }
 
 /// Routes the edges in place, those of the ghost band after the others. A band
@@ -76,7 +76,7 @@ mod tests {
     use super::super::layout_types::samples::{edge, frame, nodes, p, rect};
     use super::*;
 
-    fn options(labels: &dyn Fn(&[&LayoutEdge]) -> Vec<Rect>) -> RoutingOptions<'_> {
+    fn options(labels: &dyn Fn(&Nodes, &[&LayoutEdge]) -> Vec<Rect>) -> RoutingOptions<'_> {
         RoutingOptions {
             expanded_frames: None,
             grouped: false,
@@ -99,7 +99,7 @@ mod tests {
             &mut nodes,
             &mut edges,
             &[],
-            &options(&|_| Vec::new()),
+            &options(&|_, _| Vec::new()),
             &mut band,
         );
         assert_eq!(edges[0].path(), before);
@@ -121,7 +121,7 @@ mod tests {
             &mut nodes,
             &mut edges,
             &[],
-            &options(&|_| Vec::new()),
+            &options(&|_, _| Vec::new()),
             &mut band,
         );
         let outer = band.outer.unwrap().rect;

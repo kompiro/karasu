@@ -121,3 +121,43 @@ pub fn node_path_ref_id<S: AsRef<str>>(segments: &[S]) -> String {
     }
     key
 }
+
+/// The path [`node_path_ref_id`] made the text of.
+pub fn parse_node_path_ref_id(text: &str) -> Vec<String> {
+    let mut segments = Vec::new();
+    let mut chars = text.chars().peekable();
+    while chars.peek().is_some() {
+        let mut segment = String::new();
+        if chars.next_if_eq(&'"').is_some() {
+            while let Some(ch) = chars.next().filter(|&ch| ch != '"') {
+                segment.push(match ch {
+                    '\\' => chars.next().unwrap_or(ch),
+                    _ => ch,
+                });
+            }
+        }
+        // A quoted segment ends at the dot already.
+        while let Some(ch) = chars.next().filter(|&ch| ch != '.') {
+            segment.push(ch);
+        }
+        segments.push(segment);
+    }
+    segments
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{node_path_ref_id, parse_node_path_ref_id};
+
+    #[test]
+    fn a_path_is_read_back_from_its_text() {
+        for path in [
+            &["Shop", "Api"][..],
+            &["a.b", "c"],
+            &["", "say \"hi\"", "back\\slash."],
+            &[],
+        ] {
+            assert_eq!(parse_node_path_ref_id(&node_path_ref_id(path)), path);
+        }
+    }
+}

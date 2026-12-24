@@ -75,7 +75,7 @@ impl RoutingCall {
             grouped: self.grouped,
             ports: ports.as_ref(),
             enclosure: self.enclosure,
-            labels: &|_| labels.clone(),
+            labels: &|_, _| labels.clone(),
         };
         let frames = &self.group_frames;
         run_routing_chain(&mut nodes, &mut edges, frames, &options, &mut band);
