@@ -46,7 +46,7 @@ const RULES = [
     pattern: /["'`][^"'`\n]*\.diagnostics-panel__item(?![\w-]|\.diagnostics-panel__item--)/g,
     code: "with-strings",
     message:
-      "Scope to `.diagnostics-panel__item--warning`: `info` items share the class and are an open set (TPL-1608).",
+      "Use `expectNoWarningMatching`, or scope to `--error` and `--warning` with the list open: `info` items share the class and are an open set (TPL-1608).",
   },
 ] as const;
 
