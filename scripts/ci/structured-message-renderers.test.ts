@@ -136,6 +136,7 @@ const DATA_EXTENSIONS = new Set([
   "lock",
   "toml",
   "wasm",
+  "sh",
   "md",
   "svg",
   "png",
