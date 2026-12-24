@@ -90,6 +90,15 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
 - `skip-coderabbit` ラベルと本文の ignore コマンドは使わない。Medium 以下には CodeRabbit が走らないので、外す必要がない
 - 仕組みと却下した案は [ADR-3286](../adr/3286-risk-based-review-tiers.md)
 
+#### 段階の理由
+
+**到達状態**: Low より上の PR では、`## Risk` に、段階を決めた理由が分類器の出したとおりの文で並んでいる。
+
+- 写すのは `node scripts/review/tier.ts classify` の JSON の `tierReasons`（`reasons` のうち、その段階を決めた行）。1 行ずつ
+  コードの箇条書きにし、言い換えない。補足は一覧の後に書く。コミットを足して `tierReasons` が変わったら写し直す
+- 同じ行を、check「Review tier」が PR の Checks タブに注釈（`Review tier is <段階>`）で出す。ラベルだけで段階が上がった
+  PR では、注釈がそのことも書く
+
 #### High の PR で人間が読むもの
 
 **到達状態**: High の PR では、Review tier の job summary に変更したファイルを段階ごとに並べた表があり、PR 本文の

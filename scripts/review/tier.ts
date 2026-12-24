@@ -456,6 +456,12 @@ export interface Classification {
   /** Why the tier is what it is, one line per cause, for the check's log. */
   reasons: string[];
   /**
+   * The `reasons` that put the change at its tier, for the PR page and the body's
+   * `## Risk`, which copies them as they are (Issue #3984). Empty on a Low change.
+   * At most {@link TIER_REASONS} files, then a line that counts the rest.
+   */
+  tierReasons: string[];
+  /**
    * Every changed file with its own tier, strictest first (Issue #3543). For the
    * reading an agreed Design Doc narrows (Issue #3542): `boundary` when it is on
    * a security boundary, which is always read, and `narrowable` when it is a
@@ -1548,6 +1554,9 @@ const isSecurityChange = (f: ChangedFile): boolean =>
     ? !isNewFile(f) && isSecurityTest(f.path) && weakensTests(f)
     : matchesAny(f.path, SECURITY_GLOBS));
 
+/** Files {@link Classification.tierReasons} names before it counts the rest. */
+const TIER_REASONS = 10;
+
 export function classifyChange(input: {
   files: readonly ChangedFile[];
   author: string;
@@ -1558,6 +1567,7 @@ export function classifyChange(input: {
   agreed?: readonly string[];
 }): Classification {
   const reasons: string[] = [];
+  const fileReasons: { tier: Tier; reason: string }[] = [];
   // No change at all is not a reason to skip the human: treat it as Medium.
   let tier: Tier = input.files.length === 0 ? "medium" : "low";
   if (input.files.length === 0) reasons.push("no changed files");
@@ -1585,12 +1595,13 @@ export function classifyChange(input: {
       t === "high" && !boundary && decisionOnly(f.path) && (input.agreed ?? []).includes(f.path);
     if (agreed) t = "medium";
     if (rank(t) > rank("low")) {
-      reasons.push(
+      const reason =
         `${name}: ${t}${agreed ? " (the text the backing Design Doc agreed)" : ""}` +
-          (outside.length > 0
-            ? ` (adds a link outside karasu's domains: ${outside.join(", ")})`
-            : ""),
-      );
+        (outside.length > 0
+          ? ` (adds a link outside karasu's domains: ${outside.join(", ")})`
+          : "");
+      reasons.push(reason);
+      fileReasons.push({ tier: t, reason });
     }
     files.push({
       path: name,
@@ -1605,15 +1616,24 @@ export function classifyChange(input: {
   // A stable sort keeps the diff's order within a tier.
   files.sort((a, b) => rank(b.tier) - rank(a.tier));
 
+  // What no file explains goes first: an empty change, an author off the list.
+  const tierReasons = input.files.length === 0 ? [...reasons] : [];
   if (!TRUSTED_AUTHORS.has(input.author)) {
     tier = "high";
-    reasons.push(`author ${input.author} is not on the trusted list`);
+    const reason = `author ${input.author} is not on the trusted list`;
+    reasons.push(reason);
+    tierReasons.unshift(reason);
   }
+  const deciding = fileReasons.filter((f) => f.tier === tier).map((f) => f.reason);
+  tierReasons.push(...deciding.slice(0, TIER_REASONS));
+  const rest = deciding.length - TIER_REASONS;
+  if (rest > 0) tierReasons.push(`${rest} more ${rest === 1 ? "file is" : "files are"} ${tier}`);
 
   return {
     tier,
     securityReview: input.files.some(isSecurityChange),
     reasons,
+    tierReasons,
     files,
   };
 }
@@ -2033,6 +2053,37 @@ export function tierSummary(input: {
   const rest = input.files.length - listed.length;
   if (rest > 0) lines.push("", `${rest} more ${rest === 1 ? "file is" : "files are"} not listed.`);
   return [...lines, ""].join("\n");
+}
+
+/** Workflow-command data: a newline or a `%` would end the message or be read as an escape. */
+const commandData = (text: string): string =>
+  text.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+
+/**
+ * The annotation that says on the PR's Checks tab why the PR is above Low (Issue
+ * #3984): the job summary shows only on the run's page. `null` on a Low PR. One
+ * annotation for all the reasons, because GitHub shows ten notices a step and
+ * drops the rest without a word.
+ */
+export function tierNotice(input: {
+  /** The tier of the PR's label, or `null` without one. */
+  label: Tier | null;
+  effective: Tier;
+  /** The tier of the change alone. */
+  tier: Tier;
+  tierReasons: readonly string[];
+}): string | null {
+  if (input.effective === "low") return null;
+  const why =
+    input.effective === input.tier
+      ? []
+      : [
+          input.label === null
+            ? `The PR has no tier label, which counts as ${input.effective}. Its change is ${input.tier}.`
+            : `The label "risk: ${input.label}" raises the PR. Its change is ${input.tier}.`,
+        ];
+  const lines = [...why, ...input.tierReasons];
+  return `::notice title=Review tier is ${input.effective}::${commandData(lines.join("\n"))}`;
 }
 
 /**
@@ -2574,6 +2625,11 @@ export type PrCheck =
       head: string;
       /** The classification, as the check logs it. */
       summary: Record<string, unknown>;
+      /** The tier of the PR's label, or `null` without one. */
+      label: Tier | null;
+      /** The tier of the change alone, and the reasons that decided it. */
+      tier: Tier;
+      tierReasons: string[];
       /** The stricter of the label and the change. */
       effective: Tier;
       /** Every changed file with its own tier, for the job summary. */
@@ -2745,6 +2801,9 @@ export function checkPr(pr: string, head?: string): PrCheck {
     state: "checked",
     head: view.headRefOid,
     summary,
+    label: labeled,
+    tier: result.tier,
+    tierReasons: result.tierReasons,
     effective: tier,
     files: result.files,
     trustedAuthor: TRUSTED_AUTHORS.has(view.author.login),
@@ -2825,6 +2884,8 @@ function main(argv: string[]): number {
       }
     }
     if (summary) appendFileSync(summary, tierSummary(result));
+    const notice = tierNotice(result);
+    if (notice !== null) console.log(notice);
     for (const e of [...result.errors, ...result.unreadable]) console.error(`::error::${e}`);
     return checkExitCode(result);
   }

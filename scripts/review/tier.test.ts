@@ -32,6 +32,7 @@ import {
   readFailure,
   regenerationWaivesRecord,
   specBlocks,
+  tierNotice,
   tierSummary,
   triggerIssues,
   UNREADABLE_PATH,
@@ -2943,5 +2944,80 @@ describe("outsideLinks: links outside karasu's domains (#3786)", () => {
       );
       expect(out).toContain("a&#124;b&#93;&#40;x&#41;");
     });
+  });
+});
+
+describe("the reasons that decided the tier (#3984)", () => {
+  const reasonsFor = (files: ChangedFile[], author = "kompiro") =>
+    classifyChange({ files, author }).tierReasons;
+
+  it("are the reasons at the PR's tier, word for word, and none on a Low change", () => {
+    const r = classifyChange({
+      files: [modified("packages/app/src/x.ts"), modified("docs/spec/style.md")],
+      author: "kompiro",
+    });
+    expect(r.tierReasons).toEqual(["docs/spec/style.md: high"]);
+    expect(r.reasons).toEqual(expect.arrayContaining(r.tierReasons));
+    expect(reasonsFor([added("packages/core/src/x.test.ts")])).toEqual([]);
+  });
+
+  it("name the host of an outside link, and an empty change", () => {
+    const doc = "docs/adr/12-x.md";
+    const text = "`https://tailwindcss.com`";
+    const adr: ChangedFile = {
+      path: doc,
+      status: "added",
+      hunks: [{ oldStart: 0, removed: [], newStart: 1, added: [text] }],
+      before: null,
+      after: `${text}\n`,
+    };
+    expect(reasonsFor([adr])).toEqual([
+      `${doc}: medium (adds a link outside karasu's domains: tailwindcss.com)`,
+    ]);
+    expect(reasonsFor([])).toEqual(["no changed files"]);
+  });
+
+  it("count the files past ten, and keep an author off the list first", () => {
+    const files = (n: number) =>
+      Array.from({ length: n }, (_, i) => modified(`docs/spec/s${i}.md`));
+    expect(reasonsFor(files(10))).toHaveLength(10);
+    expect(reasonsFor(files(11)).at(-1)).toBe("1 more file is high");
+    const outside = reasonsFor(files(12), "someone");
+    expect(outside[0]).toBe("author someone is not on the trusted list");
+    expect(outside).toHaveLength(12);
+    expect(outside.at(-1)).toBe("2 more files are high");
+  });
+});
+
+describe("tierNotice (#3984)", () => {
+  const reasons = ["docs/spec/style.md: high", "docs/process.md: high"];
+
+  it("is one annotation that holds every reason, and nothing on a Low PR", () => {
+    expect(
+      tierNotice({ label: "high", effective: "high", tier: "high", tierReasons: reasons }),
+    ).toBe(`::notice title=Review tier is high::${reasons.join("%0A")}`);
+    expect(tierNotice({ label: "low", effective: "low", tier: "low", tierReasons: [] })).toBeNull();
+  });
+
+  it("says when the label, or a missing one, raised the PR", () => {
+    expect(
+      tierNotice({ label: "medium", effective: "medium", tier: "low", tierReasons: [] }),
+    ).toContain('::The label "risk: medium" raises the PR. Its change is low.');
+    expect(
+      tierNotice({ label: null, effective: "high", tier: "medium", tierReasons: ["a.ts: medium"] }),
+    ).toContain(
+      "::The PR has no tier label, which counts as high. Its change is medium.%0Aa.ts: medium",
+    );
+  });
+
+  it("does not let a file name end the annotation or start another command", () => {
+    const out = tierNotice({
+      label: "medium",
+      effective: "medium",
+      tier: "medium",
+      tierReasons: ["a\r\n::error::x%0A.md: medium"],
+    });
+    expect(out).not.toMatch(/[\r\n]/);
+    expect(out).toContain("a%0D%0A::error::x%250A.md: medium");
   });
 });

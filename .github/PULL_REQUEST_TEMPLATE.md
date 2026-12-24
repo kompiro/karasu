@@ -28,13 +28,17 @@ Write "N/A" for a PR that touches neither rendering code nor examples.
 
 <!--
 The review tier from `node scripts/review/tier.ts classify`, matching the PR's
-`risk: *` label (docs/process/review.md "リスク段階"), and what made it that tier.
+`risk: *` label (docs/process/review.md "リスク段階"), and what made it that tier:
+copy each line of the classifier's `tierReasons` as it is, one bullet a line,
+without rewording it (docs/process/review.md "段階の理由"). Your own words go
+after the list. Low has no such line: say what the PR changes.
 CodeRabbit reviews only `risk: high` and `risk: design` PRs; a PR without a
 tier label is High.
 Add "+ security review" when the classifier asks for one (`securityReview`:
 a security boundary or .github/workflows), with what /security-review found.
-e.g. "Medium: packages/core/src/renderer/layout.ts" / "High: packages/core/src/parser/parser.ts" /
-"High: packages/cli/src/serve.ts + security review (no findings)"
+e.g.
+  High + security review (no findings)
+  - `packages/cli/src/serve.ts: high`
 
 The Review tier check also asks, whatever the tier (docs/process/review.md):
 - a PR titled `fix` or closing a `bug` Issue adds a test case, or says why not
