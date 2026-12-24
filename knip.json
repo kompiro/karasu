@@ -17,8 +17,8 @@
       "project": ["src/**/*.ts", "!src/**/*.test.ts"]
     },
     "packages/core-wasm": {
-      "entry": ["check/*.ts", "scripts/*.mjs", "src/module.workerd.js"],
-      "project": ["{check,scripts,src}/**/*.{js,mjs,ts}"]
+      "entry": ["check/*.ts", "parity/side.ts", "scripts/*.mjs", "src/module.workerd.js"],
+      "project": ["{check,parity,scripts,src}/**/*.{js,mjs,ts}"]
     },
     "packages/i18n": {
       "project": ["src/**/*.ts", "!src/**/*.test.ts"]
