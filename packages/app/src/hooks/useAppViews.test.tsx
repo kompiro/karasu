@@ -316,7 +316,9 @@ organization Org {
     await waitFor(() => expect(result.current.system.svg).toContain('data-group="true"'), {
       timeout: 2000,
     });
-    expect(result.current.system.svg).toContain('data-container-id="__group_payments__"');
+    expect(result.current.system.svg).toContain(
+      'data-container-id="__group_[&quot;Org&quot;,&quot;payments&quot;]__"',
+    );
     expect(
       result.current.system.diagnostics.some((d) => d.code === "app-project-compile-error"),
     ).toBe(false);

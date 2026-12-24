@@ -29,7 +29,8 @@ karasu は逆コンウェイ戦略の過渡期（移行元 → 移行先の引�
 索引は 1:1 のものが複数ある:
 
 - `nodePathIndex`（`Map<nodeId, path[]>`）— 同名 domain がどの service に属するか
-- `ownerIndex`（`Map<nodeId, teamId>`）— あるノードの主オーナー team
+- `ownerIndex`（`Map<nodeId, teamId>`）— あるノードの主オーナー team。主を選ぶのは organization を含むキーの
+  `ownerTeamKeys` で、`ownerIndex` はそこから導く（#4237）
 
 これらが migration 共存の重複に出会ったとき、**主**を 1 つ選ぶ規則は全 index で
 同一でなければならない:
@@ -40,7 +41,7 @@ karasu は逆コンウェイ戦略の過渡期（移行元 → 移行先の引�
 4. 同 priority の tie は **first-wins**（最初の宣言を保持）
 
 この規則は parser の `migrationPriority()` helper に集約し、各 index 構築箇所
-（`buildNodePathIndex` / `indexTeams`）はこれを共有する。新しい 1:1 index を
+（`buildNodePathIndex` / `buildOwnerIndex`）はこれを共有する。新しい 1:1 index を
 足すときも同じ helper を使う。
 
 ## 想定される失敗モード
@@ -79,7 +80,7 @@ karasu は逆コンウェイ戦略の過渡期（移行元 → 移行先の引�
 - priority は `packages/core/src/parser/reference-validation.ts` の
   `migrationPriority(annotations)` に集約する。新 index は再実装せず同関数を呼ぶ
 - index 構築時に「現在の主の priority」を併走 `Map` で持ち、より高い priority が来たら
-  差し替える（`indexTeams` / `buildNodePathIndex` のインライン swap パターン）
+  差し替える（`buildOwnerIndex` / `buildNodePathIndex` のインライン swap パターン）
 - info 診断の文言は「採用した主」を事実先行で述べる（swap 後の値を読む）
 - 1 ノードの値を持つ per-node Map（`nodeMetadata` / `nodeFileIndex` / style / diff 状態）は
   path キーの Map を primary にし、bare id の Map は `bareIdView()`（`parser/node-path.ts`）で

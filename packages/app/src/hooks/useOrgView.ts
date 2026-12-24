@@ -36,6 +36,8 @@ interface OrgViewState {
   /** Every id of the model an anchor can name, from the same compile (#4138). */
   anchorIds: ModelAnchorIds;
   organizations: OrganizationBlock[];
+  /** The file of each team and member, by path: where a jump to its definition goes (#4237). */
+  orgFileIndexByPath: Map<string, string>;
   styles: ResolvedStyles | undefined;
   /**
    * Team dependencies derived from `owns` × the logical edges (#2636). Comes
@@ -77,7 +79,8 @@ export function useOrgView(
 ): OrgViewState & {
   recompile: () => void;
   expandedTeamIds: ReadonlySet<string>;
-  toggleTeamExpand: (teamId: string) => void;
+  /** Takes a team's `teamKey`, so one of two same-id teams expands alone (#4237). */
+  toggleTeamExpand: (teamKey: string) => void;
   orgTreeSvg: string;
   orgTreeExportSvg: string;
   teamDependencySvg: string;
@@ -139,6 +142,7 @@ export function useOrgView(
           [...orgBase.nodePathIndex],
           [...orgBase.systemAnchorPaths],
           orgBase.anchorIds,
+          [...orgBase.orgFileIndexByPath],
         ]),
         // The dependency graph reads edges the org view does not draw. Only
         // while it is drawn: reading the report runs the join.
@@ -154,6 +158,7 @@ export function useOrgView(
         systemAnchorPaths: prev.systemAnchorPaths,
         anchorIds: prev.anchorIds,
         organizations: prev.organizations,
+        orgFileIndexByPath: prev.orgFileIndexByPath,
         styles: prev.styles,
         teamDependencies: prev.teamDependencies,
         compiledEntryPath: prev.compiledEntryPath,
@@ -167,6 +172,7 @@ export function useOrgView(
         systemAnchorPaths: orgBase.systemAnchorPaths,
         anchorIds: orgBase.anchorIds,
         organizations: orgBase.organizations,
+        orgFileIndexByPath: orgBase.orgFileIndexByPath,
         styles: orgBase.styles,
         teamDependencies: () => orgBase.teamDependencies,
         compiledEntryPath: entryPath,
@@ -190,6 +196,7 @@ export function useOrgView(
       systemAnchorPaths: new Map(),
       anchorIds: { system: [], org: [] },
       organizations: [],
+      orgFileIndexByPath: new Map(),
       styles: undefined,
       teamDependencies: () => EMPTY_TEAM_DEPENDENCIES,
       compiledEntryPath: null,

@@ -1,3 +1,4 @@
+import { displayGroupId } from "../types/group-key.js";
 import type {
   ResolvedBoundaryFrames,
   ResolvedTeamFrames,
@@ -10,7 +11,6 @@ import { frameBorder, type FrameBorder } from "./label-placement.js";
 import { layoutDegradedTabs } from "./degraded-tabs.js";
 import { DY_CENTER, el, escapeXml } from "./svg-builder.js";
 import { GHOST_OPACITY } from "./rendering-constants.js";
-import { displayGroupId } from "../types/ast.js";
 import type { DiagramPalette } from "./palette.js";
 import { nodePathRefId } from "../parser/node-path.js";
 
@@ -168,7 +168,8 @@ function resolveTeamFramePaint(
   style: ResolvedNodeStyle,
   frames: ResolvedTeamFrames | undefined,
 ): FramePaint | undefined {
-  const named = teamId !== undefined ? frames?.byId.get(teamId) : undefined;
+  // A sheet writes the bare team id, as it does a boundary's: see resolveBoundaryPaint.
+  const named = teamId !== undefined ? frames?.byId.get(displayGroupId(teamId)) : undefined;
   const sheet = named ?? frames?.base;
   if (sheet === undefined || Object.keys(sheet).length === 0) return undefined;
   return {

@@ -4,8 +4,8 @@
  * (`cross-system-edges.ts`). Called from the single-system pipeline, which
  * hands it its measurement context.
  */
+import { displayGroupId } from "../types/group-key.js";
 import type { KrsNode } from "../types/ast.js";
-import { displayGroupId } from "../types/ast.js";
 import { collapseCategories } from "./category-collapse.js";
 import type { GroupBand } from "./group-layout.js";
 import { groupLabelsFor } from "./group-labels.js";

@@ -45,8 +45,11 @@ export type WebviewMessage =
    * overwrite the user's edit. Answered by one `fsResult` with `value: true`.
    */
   | { type: "fs"; id: number; op: "writeFile"; path: string; content: string; base?: string }
-  /** Jump the editor to `nodeId` in `filePath` (ADR-177). */
-  | { type: "revealNode"; nodeId: string; filePath: string }
+  /**
+   * Jump the editor to `nodeId` in `filePath` (ADR-177). `orgPath` is set for a
+   * team or member: its full path, organization first (#4237).
+   */
+  | { type: "revealNode"; nodeId: string; filePath: string; orgPath?: readonly string[] }
   /** Open a link the user clicked, outside VS Code. */
   | { type: "openExternal"; url: string };
 

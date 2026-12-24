@@ -66,6 +66,20 @@ describe("useCrossNavigation", () => {
       expect(navigateViewPath).toHaveBeenCalledWith(["platform"]);
     });
 
+    // #4237: two organizations each have a team `sub`; the button names which.
+    it("navigates by the team's own path when the button carries it", () => {
+      const teamPathIndex = new Map([["sub", ["A", "platform"]]]);
+      const { result, dispatch, navigateViewPath } = setup({ teamPathIndex });
+      act(() => result.current.handleTeamButtonClick("sub", ["B", "core", "sub"]));
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "SET_ACTIVE_VIEW",
+        activeView: "org",
+        highlightNodeId: "sub",
+        highlightNodePath: "B.core.sub",
+      });
+      expect(navigateViewPath).toHaveBeenCalledWith(["B", "core"]);
+    });
+
     it("dispatches only when team is at root (empty parent path)", () => {
       const teamPathIndex = new Map([["platform", []]]);
       const { result, dispatch, navigateViewPath } = setup({ teamPathIndex });

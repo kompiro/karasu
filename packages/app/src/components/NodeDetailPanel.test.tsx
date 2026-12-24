@@ -202,7 +202,7 @@ describe("NodeDetailPanel", () => {
     );
     const btn = getByText(/ec-team/);
     fireEvent.click(btn);
-    expect(onNavigateToOrg).toHaveBeenCalledWith("ec-team");
+    expect(onNavigateToOrg).toHaveBeenCalledWith("ec-team", undefined);
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -217,7 +217,7 @@ describe("NodeDetailPanel", () => {
     );
     expect(queryByText(/ec-team/)).toBeNull();
     fireEvent.click(getByText(/EC Team/));
-    expect(onNavigateToOrg).toHaveBeenCalledWith("ec-team");
+    expect(onNavigateToOrg).toHaveBeenCalledWith("ec-team", undefined);
   });
 
   it("link section title is '🔗 Links'", () => {

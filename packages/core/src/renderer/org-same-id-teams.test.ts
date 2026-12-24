@@ -170,27 +170,32 @@ describe("compileOrgDiff", () => {
 
   it("drills into the compared pair", async () => {
     const twoY = B.replace("member y {}", "member y {} member w {}");
-    expect(await diff(`${A} ${B}`, `${A} ${twoY}`, ["B", "T"])).toEqual(["y unchanged", "w added"]);
-    expect(await diff(`${A} ${B}`, A, ["B", "T"])).toEqual(["y removed"]);
-    expect(await diff(A, `${A} ${B}`, ["B", "T"])).toEqual(["y added"]);
+    expect(await diff(`${A} ${B}`, `${A} ${twoY}`, ["B", "T"])).toEqual([
+      "B.T.y unchanged",
+      "B.T.w added",
+    ]);
+    expect(await diff(`${A} ${B}`, A, ["B", "T"])).toEqual(["B.T.y removed"]);
+    expect(await diff(A, `${A} ${B}`, ["B", "T"])).toEqual(["B.T.y added"]);
   });
 
   it("still compares a team whose organization was renamed or that moved", async () => {
     const renamed = A.replace("organization A", "organization C");
     expect(await diff(A, renamed)).toEqual(["C.T unchanged"]);
-    expect(await diff(A, renamed, ["C", "T"])).toEqual(["x unchanged"]);
+    expect(await diff(A, renamed, ["C", "T"])).toEqual(["C.T.x unchanged"]);
     // A path of the before side reaches the same pair.
-    expect(await diff(A, renamed, ["A", "T"])).toEqual(["x unchanged"]);
+    expect(await diff(A, renamed, ["A", "T"])).toEqual(["C.T.x unchanged"]);
 
     const moved = "organization A { team V {} } organization B { team T { member x {} } }";
     const from = "organization A { team V {} team T { member x {} } } organization B { team W {} }";
     expect(await diff(from, moved)).toEqual(["A.V unchanged", "B.T unchanged", "B.W removed"]);
-    expect(await diff(from, moved, ["B", "T"])).toEqual(["x unchanged"]);
+    expect(await diff(from, moved, ["B", "T"])).toEqual(["B.T.x unchanged"]);
   });
 
   it("does not compare a removed team with one nested under the organization's id", async () => {
     const nested = "team P { team Web { member y {} } }";
     const before = `organization P { ${nested} team Web { member x {} } }`;
-    expect(await diff(before, `organization P { ${nested} }`, ["P", "Web"])).toEqual(["x removed"]);
+    expect(await diff(before, `organization P { ${nested} }`, ["P", "Web"])).toEqual([
+      "P.Web.x removed",
+    ]);
   });
 });

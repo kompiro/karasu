@@ -597,7 +597,14 @@ export interface KrsFile {
   /** Top-level `facet` declarations (#2065 Part B). The reference side is `BaseNodeFields.facets`. */
   facets: FacetBlock[];
   legends: LegendBlock[];
+  /** Each owned node's primary owner, as a bare team id: the public view of {@link ownerTeamKeys}. */
   ownerIndex: Map<string, string>;
+  /**
+   * Each owned node's primary owner as its `teamKey` (organization included),
+   * keyed like {@link ownerIndex}. What a view frames, labels and links by: two
+   * organizations' teams can share the bare id (#4237).
+   */
+  ownerTeamKeys: Map<string, string>;
   /**
    * Every `boundary` a node is declared in, in declaration order (P2b, #2178).
    *
@@ -680,6 +687,8 @@ export interface KrsFile {
   nodeFileIndex: Map<string, string>;
   /** The defining file of each node, keyed by its full path (`nodePathRefId`). */
   nodeFileIndexByPath: Map<string, string>;
+  /** The defining file of each team and member, keyed by path, organization first (#4237). */
+  orgFileIndexByPath: Map<string, string>;
 }
 
 /**
@@ -750,46 +759,6 @@ export function mergeMembership(
   }
 }
 
-/**
- * Group id of a *scoped* boundary on the grouping axis: the declaring scope
- * path plus the boundary id, in the same injective JSON encoding as
- * {@link boundaryScopeKey}. A scoped boundary's identity is (declaring scope,
- * id) — #2036 — so everything keyed by its group id (frame container id,
- * collapse state, stub id) must carry both dimensions (TPL-1352): a
- * bare id would fuse same-named boundaries across scopes into one collapse
- * key. Top-level boundaries keep their bare id — the flat form is one
- * model-wide declaration, so one shared collapse state is its identity.
- *
- * (A top-level boundary whose quoted id happens to spell a full JSON array
- * could collide with this space; treated as pathological and not defended.)
- */
-export function scopedBoundaryGroupId(scopePath: readonly string[], boundaryId: string): string {
-  return boundaryScopeKey([...scopePath, boundaryId]);
-}
-
-/**
- * The author-facing name inside a group id: the boundary id for a scoped
- * group id (the last element of its JSON encoding), the id itself otherwise.
- * Used wherever a group id is *displayed* — collapse-stub labels and the
- * frame-title fallback — so the scope qualifier never leaks into the diagram.
- */
-export function displayGroupId(groupId: string): string {
-  if (!groupId.startsWith("[")) return groupId;
-  try {
-    const parts: unknown = JSON.parse(groupId);
-    if (
-      Array.isArray(parts) &&
-      parts.length > 0 &&
-      parts.every((p): p is string => typeof p === "string")
-    ) {
-      return parts[parts.length - 1];
-    }
-  } catch {
-    // Not a scoped group id — fall through to the raw id.
-  }
-  return groupId;
-}
-
 export function createEmptyKrsFile(): KrsFile {
   return {
     styleImports: [],
@@ -807,6 +776,7 @@ export function createEmptyKrsFile(): KrsFile {
     facets: [],
     legends: [],
     ownerIndex: new Map(),
+    ownerTeamKeys: new Map(),
     boundaryMembership: new Map(),
     scopedBoundaryMembership: new Map(),
     facetIndex: new Map(),
@@ -815,6 +785,7 @@ export function createEmptyKrsFile(): KrsFile {
     nodePathRanking: new Map(),
     nodeFileIndex: new Map(),
     nodeFileIndexByPath: new Map(),
+    orgFileIndexByPath: new Map(),
   };
 }
 

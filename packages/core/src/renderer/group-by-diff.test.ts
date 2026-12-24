@@ -75,6 +75,11 @@ function groupFrameRect(svg: string, groupId: string): Rect | null {
   return rectAfter(svg, new RegExp(`<g data-container-id="__group_${groupId}__"[^>]*>`));
 }
 
+/** The frame rect of `team` of organization `Org`. */
+function teamFrameRect(svg: string, team: string): Rect | null {
+  return groupFrameRect(svg, `\\[&quot;Org&quot;,&quot;${team}&quot;\\]`);
+}
+
 /** A rendered node's rect. */
 function nodeRect(svg: string, nodeId: string): Rect | null {
   return rectAfter(svg, new RegExp(`<g[^>]*data-node-id="${nodeId}"[^>]*>`));
@@ -115,8 +120,8 @@ describe("compileSystemDiff() with groupBy: team (#1873 Gap 1)", () => {
 
   it("draws one boundary frame per team in diff mode", async () => {
     const svg = await diffSvg("team");
-    expect(svg).toContain('data-container-id="__group_payments__"');
-    expect(svg).toContain('data-container-id="__group_catalog__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;payments&quot;]__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;catalog&quot;]__"');
     expect(svg.match(/data-group="true"/g)?.length).toBe(2);
   });
 
@@ -136,16 +141,22 @@ describe("compileSystemDiff() with groupBy: team (#1873 Gap 1)", () => {
   it("collapses a team to a stub and re-targets its cross-group edges in diff mode", async () => {
     const svg = await diffSvg("team", new Set(["payments"]));
     expect(svg).not.toContain('data-node-id="Billing"');
-    expect(svg).toContain('data-node-id="__group_collapsed_payments__"');
+    expect(svg).toContain(
+      'data-node-id="__group_collapsed_[&quot;Org&quot;,&quot;payments&quot;]__"',
+    );
     expect(svg).toContain('data-node-id="Search"');
     // The cross-group edge Billing -> Catalog is RE-TARGETED to the stub, not
     // dropped (unlike category collapse). Its head stays on Catalog.
-    expect(svg).toMatch(/data-edge-from="__group_collapsed_payments__"[^>]*data-edge-to="Catalog"/);
+    expect(svg).toMatch(
+      /data-edge-from="__group_collapsed_\[&quot;Org&quot;,&quot;payments&quot;\]__"[^>]*data-edge-to="Catalog"/,
+    );
     // The added cross-group edge Catalog -> Wallet is likewise re-pointed at the
     // stub (Wallet folds in), not dropped. Whether an aggregated stub edge should
     // carry the original per-edge diff state is a diff+grouping design question
     // deferred to follow-up #1886; here we only fence that the edge survives.
-    expect(svg).toMatch(/data-edge-from="Catalog"[^>]*data-edge-to="__group_collapsed_payments__"/);
+    expect(svg).toMatch(
+      /data-edge-from="Catalog"[^>]*data-edge-to="__group_collapsed_\[&quot;Org&quot;,&quot;payments&quot;\]__"/,
+    );
   });
 
   // A node REMOVED in the after-slice but owned (in the before-slice) by a team.
@@ -198,11 +209,11 @@ organization Org {
     // The removed node survives the group layout exactly once and keeps its state.
     expect(svg.match(/data-node-id="Legacy"/g)?.length).toBe(1);
     expect(svg).toMatch(/data-node-id="Legacy"[^>]*data-diff-state="removed"/);
-    expect(svg).toContain('data-container-id="__group_payments__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;payments&quot;]__"');
 
     // #1886 placement: Legacy (owned by payments in the before-slice, removed in
     // after) is framed by its former team, not dropped to the trailing band.
-    const frame = groupFrameRect(svg, "payments");
+    const frame = teamFrameRect(svg, "payments");
     const legacy = nodeRect(svg, "Legacy");
     expect(frame).not.toBeNull();
     expect(legacy).not.toBeNull();
@@ -246,8 +257,8 @@ organization Org {
     const svg = result.svg;
 
     // The removed team is still framed, and both its removed members are inside it.
-    expect(svg).toContain('data-container-id="__group_payments__"');
-    const frame = groupFrameRect(svg, "payments");
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;payments&quot;]__"');
+    const frame = teamFrameRect(svg, "payments");
     for (const id of ["Billing", "Ledger"]) {
       expect(svg).toMatch(new RegExp(`data-node-id="${id}"[^>]*data-diff-state="removed"`));
       expect(centerInside(nodeRect(svg, id)!, frame!)).toBe(true);
@@ -263,7 +274,7 @@ organization Org {
     // payments collapses it re-targets to `Catalog -> <stub>` and must stay added.
     const svg = await diffSvg("team", new Set(["payments"]));
     expect(svg).toMatch(
-      /data-edge-from="Catalog"[^>]*data-edge-to="__group_collapsed_payments__"[^>]*data-diff-state="added"/,
+      /data-edge-from="Catalog"[^>]*data-edge-to="__group_collapsed_\[&quot;Org&quot;,&quot;payments&quot;\]__"[^>]*data-diff-state="added"/,
     );
   });
 
@@ -300,7 +311,7 @@ organization Org {
       interactive: true,
     });
     expect(result.svg).toMatch(
-      /data-edge-from="Gateway"[^>]*data-edge-to="__group_collapsed_payments__"[^>]*data-diff-state="removed"/,
+      /data-edge-from="Gateway"[^>]*data-edge-to="__group_collapsed_\[&quot;Org&quot;,&quot;payments&quot;\]__"[^>]*data-diff-state="removed"/,
     );
   });
 
@@ -338,9 +349,11 @@ organization Org {
     });
     const svg = result.svg;
     // payments no longer owns anything → no payments frame; Billing is not inside it.
-    expect(svg).not.toContain('data-container-id="__group_payments__"');
+    expect(svg).not.toContain(
+      'data-container-id="__group_[&quot;Org&quot;,&quot;payments&quot;]__"',
+    );
     // Catalog still owns Search → its frame exists and does not contain Billing.
-    const catalog = groupFrameRect(svg, "catalog");
+    const catalog = teamFrameRect(svg, "catalog");
     expect(catalog).not.toBeNull();
     expect(centerInside(nodeRect(svg, "Billing")!, catalog!)).toBe(false);
   });
@@ -382,7 +395,7 @@ organization Org {
       interactive: true,
     });
     expect(result.svg).toMatch(
-      /data-edge-from="Gateway"[^>]*data-edge-to="__group_collapsed_payments__"[^>]*data-diff-state="changed"/,
+      /data-edge-from="Gateway"[^>]*data-edge-to="__group_collapsed_\[&quot;Org&quot;,&quot;payments&quot;\]__"[^>]*data-diff-state="changed"/,
     );
   });
 
@@ -425,7 +438,7 @@ organization Org {
     for (const kind of ["sync", "async"]) {
       expect(svg).toMatch(
         new RegExp(
-          `data-edge-from="Gateway"[^>]*data-edge-to="__group_collapsed_payments__"[^>]*data-edge-kind="${kind}"[^>]*data-diff-state="added"`,
+          `data-edge-from="Gateway"[^>]*data-edge-to="__group_collapsed_\\[&quot;Org&quot;,&quot;payments&quot;\\]__"[^>]*data-edge-kind="${kind}"[^>]*data-diff-state="added"`,
         ),
       );
     }

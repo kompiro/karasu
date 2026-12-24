@@ -1,5 +1,5 @@
+import { displayGroupId } from "../types/group-key.js";
 import type { KrsNode } from "../types/ast.js";
-import { displayGroupId } from "../types/ast.js";
 import { foldFacetMembership } from "./facet-overlay.js";
 import { groupLabelsFor } from "./group-labels.js";
 import type { ViewSlice } from "../view/view-slice.js";

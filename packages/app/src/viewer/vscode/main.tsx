@@ -39,7 +39,8 @@ const viewer = mountViewer(document.getElementById("root")!, {
   // VS Code reads every keydown in a webview as its own keybinding too, so
   // the app's chords (mod+1..4, mod+shift+f, mod+shift+p) would fire twice.
   keyboardShortcuts: false,
-  onRevealNode: (nodeId, filePath) => post({ type: "revealNode", nodeId, filePath }),
+  onRevealNode: (nodeId, filePath, orgPath) =>
+    post({ type: "revealNode", nodeId, filePath, orgPath }),
   onOpenExternal: (url) => post({ type: "openExternal", url }),
 });
 
