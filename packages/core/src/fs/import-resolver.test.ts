@@ -1504,7 +1504,7 @@ system ECPlatform {
   // through ImportResolver — complementary to the synthetic-fixture unit
   // tests in `describe("node imports")` above. Closes TPL-1160
   // checklist item 5's coverage at the integration level so a refactor of
-  // `mergeNamedImport` / `resolveBareIdImport` that breaks the user-visible
+  // `mergeNamedImport` / `BareIdImports` that breaks the user-visible
   // example fails CI before #412 reappears.
   describe("ec-platform/05-multifile end-to-end (#412 / TPL-1160)", () => {
     it("merges both ECommerce and Payment into ECPlatform with full content preserved", async () => {
@@ -3146,8 +3146,8 @@ system Shop {
 
     it("reports the wildcard stub collision, and leaves the named form silent", async () => {
       // The one layout where the rebuild adds a warning to an existing model.
-      // A whole-file import does not fill a stub — only `resolveBareIdImport`
-      // does — so the merged tree really holds two logical `Payment` nodes: the
+      // A whole-file import does not put a top-level definition into a stub —
+      // only `landDefinition` does — so the merged tree really holds two logical `Payment` nodes: the
       // childless stub drawn inside `EC`, and the parked definition carrying
       // `domain Billing`. Bare-id navigation lands on the stub, which is the
       // question the warning answers, and ADR-2550 already decided a parked
@@ -3197,7 +3197,7 @@ system Shop {
     });
 
     it("stays silent when one service is mounted into two systems by edge reference", async () => {
-      // `resolveBareIdImport` puts the same node into every system whose edges
+      // `landDefinition` puts the same node into every system whose edges
       // name it — a supported way to share a service. The node is then at two
       // paths in the merged tree, but there is still one declaration and no
       // rename that would resolve anything, so a warning would have no remedy.
@@ -4217,7 +4217,7 @@ facet pii {
         "top.krs": `service Api {\n domain Pay {}\n}\n`,
         "extra.krs": extra,
       });
-      expect(child("Api")?.children.map((c) => c.id)).toEqual(["Bill", "Stock", "Pay"]);
+      expect(child("Api")?.children.map((c) => c.id)).toEqual(["Stock", "Bill", "Pay"]);
       expect(codes.filter((c) => c.startsWith("duplicate"))).toEqual([]);
     });
 
@@ -4543,7 +4543,7 @@ facet pii {
         "o.krs": `system S {\n  service Api {\n    domain Extra {}\n  }\n}\n`,
       });
       expect(krsFile.systems.map((s) => parts(s.children))).toEqual([
-        ["Api: Order Extra"],
+        ["Api: Extra Order"],
         ["Api: Order"],
       ]);
       // Both systems of the entry name it, whatever was imported.
@@ -4880,7 +4880,7 @@ facet pii {
     });
 
     it.each(orders(`import { S.Api.Stock } from "./parts.krs"\n`, `import "./names.krs"\n`))(
-      "what it says of the service is shown, not what the file of a part says, %s",
+      "its tags are shown, not those of the file of a part, whose label is the definition's (#3720), %s",
       async (_name, index) => {
         const { apis, api } = await project({
           "index.krs": index,
@@ -4888,7 +4888,7 @@ facet pii {
           "parts.krs": `system S {\n  service Api [theirs] {\n    label "Theirs"\n    domain Stock {}\n  }\n}\n`,
         });
         expect(apis).toEqual([["Stock"]]);
-        expect(api).toMatchObject({ label: "Mine", tags: ["mine"] });
+        expect(api).toMatchObject({ label: "Theirs", tags: ["mine"] });
       },
     );
 

@@ -9,6 +9,8 @@ depends_on:
   - ADR-281
 related_to:
   - ADR-4048
+  - ADR-4047
+  - ADR-3720
 scope:
   packages:
     - core

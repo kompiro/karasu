@@ -25,7 +25,8 @@ async function resolve(files: Files) {
     annotations: d.annotations,
     links: d.properties.links.map((l) => l.url),
   };
-  return { d, says, codes: diagnostics.map((x) => x.code), cache: resolver["resolvedCache"] };
+  const codes = diagnostics.map((x) => x.code);
+  return { d, says, codes, diagnostics, cache: resolver["resolvedCache"] };
 }
 
 const PLACES = [
@@ -128,15 +129,33 @@ describe.each(PLACES)("a reopened database, %s (#4234)", (_n, wrap) => {
     expect(says).toMatchObject({ label: "Y", tags: ["x", "y"], links: ["https://x", "https://y"] });
     const x = cache.get("/p/x.krs");
     const own = x?.databases[0] ?? x?.systems[0].children[0];
-    expect(own).toMatchObject({ label: undefined, tags: ["x"], annotations: [] });
+    expect(own).toMatchObject({ tags: ["x"], annotations: [] });
+    expect(own?.label).toBeUndefined();
     expect(own?.properties.links.map((l) => l.url)).toEqual(["https://x"]);
   });
 });
 
-// A bare-id import that found no `system` to go to is reported unless what it
-// names arrived otherwise, all of it (#4047). `x.krs` is one level down; what
-// the model has comes from `y.krs`, or from `z.krs` two levels down.
-describe("a bare-id import whose node did not arrive (#4047, #4234)", () => {
+/**
+ * `mid.krs` keeps a client over `x.krs`'s database, and the entry a database
+ * from elsewhere over that client. Whether `x.krs`'s is reported as left out:
+ * not where the model has all it says. `model.krs` is as deep as `mid.krs`.
+ */
+async function reportsLeftOut(files: Files): Promise<boolean> {
+  const { diagnostics } = await resolve({
+    "index.krs": imports("model", "mid"),
+    "mid.krs": imports("client", "x"),
+    "client.krs": "system S {\n  client D {}\n}\n",
+    ...files,
+  });
+  const errors = diagnostics.filter((d) => d.code === "duplicate-node-in-system");
+  const at = errors.map((d) => d.loc?.file);
+  expect(at).toContain("/p/client.krs");
+  return at.includes("/p/x.krs");
+}
+
+// `x.krs` is two levels down. What the model has comes from `y.krs`, as deep, or
+// from `z.krs` one level deeper.
+describe("a database left out for another kind (#4183, #4234)", () => {
   const block = (head: string, body = "") => `system S {\n  database D ${head} {\n${body}  }\n}\n`;
   const label = (v: string) => `    label "${v}"\n`;
   const description = (v: string) => `    description "${v}"\n`;
@@ -176,13 +195,62 @@ describe("a bare-id import whose node did not arrive (#4047, #4234)", () => {
       reported: true,
     },
   ])("$name: reported $reported", async ({ x, y = "", z, reported }) => {
-    const { codes } = await resolve({
-      "index.krs": `import { D } from "./x.krs"\n${imports("y")}`,
+    const leftOut = await reportsLeftOut({
+      "model.krs": imports("y"),
       "x.krs": x,
       "y.krs": (z ? imports("z") : "") + y,
       ...(z ? { "z.krs": z } : {}),
     });
-    expect(codes.includes("import-target-not-placed")).toBe(reported);
+    expect(leftOut).toBe(reported);
+  });
+
+  // Only the parameters the declaration ends up with count, not the ones it has
+  // from a deeper file: `x.krs` says X over `w.krs`'s W, and the model has X.
+  it("whose own deeper parameters differ from the model's is not reported", async () => {
+    const leftOut = await reportsLeftOut({
+      "x.krs": imports("w") + block(until("X")),
+      "w.krs": block(until("W")),
+      "model.krs": imports("y"),
+      "y.krs": imports("z"),
+      "z.krs": imports("far"),
+      "far.krs": block(until("X")),
+    });
+    expect(leftOut).toBe(false);
+  });
+});
+
+// It is merged after the file's other imports (S7), so at equal distance it gives
+// way to theirs, and what it says is there whichever line is first.
+describe.each([
+  ["first", (bare: string, other: string) => bare + other],
+  ["last", (bare: string, other: string) => other + bare],
+])("a bare-id import of a database, its line %s (#4047)", (_n, lines) => {
+  const says = (v: string) =>
+    `system S {\n  database D [${v}] {\n    label "${v}"\n    description "${v}"\n  }\n}\n`;
+  const bare = `import { D } from "./x.krs"\n`;
+
+  it.each([
+    ["the whole file", `import "./y.krs"\n`],
+    ["{ S }", `import { S } from "./y.krs"\n`],
+    ["{ S.D }", `import { S.D } from "./y.krs"\n`],
+  ])("gives way to %s at equal distance", async (_form, other) => {
+    const { says: has, codes } = await resolve({
+      "index.krs": lines(bare, other),
+      "x.krs": says("x"),
+      "y.krs": says("y"),
+    });
+    expect(has).toMatchObject({ label: "y", description: "y", tags: ["y", "x"] });
+    expect(codes).toEqual(["infra-redeclared-across-files"]);
+  });
+
+  it("wins over a deeper file", async () => {
+    const { says: has } = await resolve({
+      "index.krs": lines(bare, imports("y")),
+      "x.krs": says("x"),
+      "y.krs": imports("z"),
+      "z.krs": says("z"),
+    });
+    expect(has).toMatchObject({ label: "x", description: "x", tags: ["x", "z"] });
   });
 });
 
@@ -200,21 +268,6 @@ it.each([
   });
   expect(d.tags).toEqual(tag ? ["external"] : []);
   expect(cache.get("/p/index.krs")?.systems[0].edges).toHaveLength(edges);
-});
-
-// Only the parameters the named declaration ends up with count, not the ones it
-// has from a deeper file: `x.krs` says X over `w.krs`'s W, and the model has X.
-it("a bare-id import whose own deeper parameters differ from the model's", async () => {
-  const block = (v: string) => `system S {\n  database D @deprecated(until: "${v}") {}\n}\n`;
-  const { codes } = await resolve({
-    "index.krs": `import { D } from "./x.krs"\n${imports("y")}`,
-    "x.krs": imports("w") + block("X"),
-    "w.krs": block("W"),
-    "y.krs": imports("z"),
-    "z.krs": imports("far"),
-    "far.krs": block("X"),
-  });
-  expect(codes).not.toContain("import-target-not-placed");
 });
 
 // The lists are put together for the entry's model, in blocks of its own: `x.krs`

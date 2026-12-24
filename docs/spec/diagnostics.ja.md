@@ -24,7 +24,7 @@ karasu は問題を 2 つのレイヤーの語彙で報告する。
   完全性は meta-test で強制される（*カタログの完全性* を参照）ため、新規コードは
   カタログ項目なしには出荷できない。
 - **すべてのコードは短い ID**（`KRS001` など）を `ID` 列に持つ。表示する面が診断の
-  そばに ID を出す（*CLI での表示* を参照）ので、locale によらず行から表の行を
+  そばに ID を出す（*診断の表示* を参照）ので、locale によらず行から表の行を
   引ける。ID は人のための別名で、ツールは `code` で判定する。1 つの ID は 1 つの
   コードを指し続ける。廃止したコードの ID は *廃止した ID* に残し、別のコードに
   振り直さない。
@@ -94,11 +94,12 @@ karasu は未解決参照に対し **warn-don't-error**（spec §S6）に従う�
 
 > Related TPLs: [TPL-2715](../test-perspectives/TPL-2715-source-position-carries-its-document.md)（位置はそれが指す文書と対で初めてアドレスになる。parse が range を作る場所でファイルを載せ、各表示面はそこから読む）。
 
-## CLI での表示
+## 診断の表示
 
-人は行を読み、スクリプトとエージェントは JSON を読む。
+以下の面は、同じ診断に locale によらず同じ ID を出す。人は CLI の行・エディタ・app を
+読み、スクリプトとエージェントは JSON を読む。
 
-**行。** カタログの診断を出す行は、severity の語の直後にコードの ID を角括弧で
+**CLI の行。** カタログの診断を出す行は、severity の語の直後にコードの ID を角括弧で
 置く:
 
 ```text
@@ -107,13 +108,22 @@ Warning[KRS041]: index.krs:3:3: Edge "A → Ghost" references unknown node "Ghos
 theme.krs.style:1:18 error[KRS086]: Invalid hex color ...
 ```
 
-- ID は locale によらず同じである。下の表の `ID` 列で引く。
+- ID は下の表の `ID` 列で引く。
 - 行のそれ以外はコマンドごとの形のまま変えない。位置（*ソース位置* を参照）、
   severity の語の位置と綴り、locale に従うメッセージである。
 - ID の無い行はカタログの診断ではない。引数についての通知、`translate` の警告、
   `karasu fmt` の `Cannot format: ...` がこれに当たる。
 - 行は人向けである。形はマイナーリリースで変わりうる（CHANGELOG で知らせる）ので、
   スクリプトは行を解析しない。
+
+**VS Code。** 問題パネルは、source の後ろに ID を `karasu(KRS012)` の形で出し、ID は
+ドキュメントサイトの本カタログへのリンクになる。言語サーバーは ID を LSP の `code` に、
+ページの URL を `codeDescription.href` に入れて送る。
+
+**app** と、VS Code のプレビュー。診断のバナーと警告のパネルは、severity のアイコンの
+直後に ID を出す。ID は本カタログを開くリンクである（app では新しいタブで開く）。
+
+どちらのリンクも読み手の locale に従い、ページの先頭を開く。ページ内を ID で検索する。
 
 **JSON。** `karasu check <file> --format json` は、同じ診断を 1 つの JSON として
 stdout に出し、カタログの行を stderr に出さない:
@@ -228,7 +238,7 @@ id は宣言 scope 内で一意であること。ownership は primary owner を
 | `facet-not-declared` | KRS038 | warning | `facets` の参照先の `facet` ブロックが宣言されていない（存在検証はマージ後のモデルで行うので、import 先の宣言も有効）。near-miss の annotation ヒントと違い、宣言集合が「正」を与えるためこの検査は完全で、著者定義の名前どうしの取り違えも検出する。報告位置は参照を書いた要素（ノードまたはエッジ）の宣言位置で、`facets` の行そのものではない — 他の要素単位の診断と同じ範囲になる。名指しはノードなら node id、エッジなら（エッジ自身の id が無いので）canonical base 形（`A-->B`）で、これは `edge#<id>` が同じエッジを指すのと同じ綴り。import 結合の診断だが、未解決の import が残るドキュメントでも判定する（ADR-2173）。LSP の単一ドキュメント文脈では import 先が宣言する対象にも警告が出るが、打ち間違いを書いたその場で示すことを優先する。App / CLI はマージ後モデルで判定する（#3726）。 |
 | `import-id-not-found` | KRS039 | error | named import の id パスが解決できない。 |
 | `import-path-not-found` | KRS040 | error | import パスがいずれかのセグメントで解決できない。 |
-| `import-target-not-placed` | KRS118 | warning | 素の id の `import { … }` エントリが、import 先の `system` の中のノードを名指しているが、その行を読む時点で import 元に同じ id の `system` が無く、何も読み込まれない。ファイルの import をすべて読んでから決めるので、その path で持ち込まれるものをほかの行がすべて持ち込んでいれば出ない。メッセージが、`system` ごと import する path を示す。`system` の id に引用符が要り path で書けないときは、ほかの直し方を示す。 |
+| `import-target-not-placed` | KRS118 | warning | 素の id の `import { … }` エントリが、import 先の `system` の中のノードを名指しているが、import 元には同じ id の `system` が、自分の宣言としても、どの `import` の行からも無く、何も読み込まれない。メッセージが、`system` ごと import する path を示す。`system` の id に引用符が要り path で書けないときは、ほかの直し方を示す。 |
 | `unresolved-edge-endpoint` | KRS041 | warning | edge の端点 id が merge 後のモデルのどこにも見つからない。 |
 | `unresolved-handles` | KRS042 | warning | `handles` 対象の domain が one-hop expose 規則で到達できない。参照はノード参照 path で、system 直下の子のさらに直下にある `domain` を対象に解決し、警告は参照そのものに anchor する（`handles A, B` の片方だけが失敗しうる）。`owns` / `contains` / `realizes` と違い `handles` に `*-target-ambiguous` は無い: この対象集合では候補がすべて同じ深さの `domain` なので多重一致は構造上つねに揃っており（マルチテナントの broadcast）、より長い path で修飾するという対処が成立しないため。対象集合の外にある domain を名指した参照は ambiguity ではなく本コードで報告する。import 結合の診断だが、未解決の import が残るドキュメントでも判定する（ADR-2173）。LSP の単一ドキュメント文脈では import 先が宣言する対象にも警告が出るが、打ち間違いを書いたその場で示すことを優先する。App / CLI はマージ後モデルで判定する（#3726）。 |
 | `unresolved-realizes` | KRS043 | warning | deploy node が論理層に無い対象を `realizes` する。import 結合の診断であり、未解決の import が残るドキュメントでは判定しない（LSP の単一ドキュメント文脈では沈黙し、App / CLI がマージ後モデルで判定する。#3726）。 |

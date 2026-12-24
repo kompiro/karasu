@@ -12,7 +12,7 @@ import { openReferenceWindow } from "../utils/open-reference-window.js";
 // The published documentation site (GitHub Pages). Reached from this dropdown
 // and from the Reference signpost, so the base URL and the `/ja/` locale prefix
 // live in one module.
-import { docsSiteUrl } from "../utils/docs-site-links.js";
+import { docsSiteUrl } from "@karasu-tools/i18n";
 import { useContext } from "react";
 import { PreviewToolbarSlotContext, type PreviewToolbarAction } from "./preview-toolbar-slot.js";
 
