@@ -106,7 +106,8 @@ per-file で消してよいのは **他ファイルの宣言で解決が変わ�
 
 - `packages/core/src/parser/reference-validation.ts` に存在検証を純粋関数として置き、
   Parser と ImportResolver が同じ関数を各自の空間で呼ぶ。**引数は `KrsFile` そのもの**にし、
-  valid-target 集合の導出を関数の内側に置く。`owns` と `contains` で別だった集合は #2442 で 1 つの walk
+  valid-target 集合の導出を関数の内側に置く（複数の検証で 1 回の walk を使い回すときは、同じ `KrsFile` を
+  渡した `declaredNodePathsOnce` の結果を渡し、呼び出し側で集合を組み立てない）。`owns` と `contains` で別だった集合は #2442 で 1 つの walk
   （今の `collectDeclaredNodePaths`）に畳まれ、違いは system id を含めるかだけになった。存在検査が
   「どの kind か」を見なくなれば、集合は 1 つの問いに収束する。
 - ImportResolver は per-file の `parseResult.diagnostics` から存在検証系コードを

@@ -6,7 +6,7 @@ date: 2026-06-23
 applicable_to:
   - "`realizes` / `owns` / `handles` など他ノードの id を指す参照の解決可否を判定する valid-target set を構築するとき"
   - "新しい論理ノード kind（client / 将来の kind）を first-class node に追加するとき"
-  - "同じ参照関係について parser と resolver が別々に valid-id 集合を持つとき（INDEXED_KINDS と detector が二重管理）"
+  - "同じ参照関係について parser と resolver が別々に valid-id 集合を持つとき（#1720 の INDEXED_KINDS と detector が実例）"
 discovered_from:
   - issue: "#1720"
   - issue: "#2408"
@@ -70,8 +70,8 @@ valid-target set を構築・変更するとき、以下を確認する:
 
 ## 既知の対処パターン
 
-- 新しい論理ノード kind を first-class node にする PR では、`grep -n "service" packages/core/src/resolver/warnings.ts packages/core/src/parser/*.ts` 等で **既存 kind が列挙されている全箇所**を洗い出し、同じ場所すべてに新 kind を加える
-- valid-target kind の列挙は `types/ast.ts` の共通定数（`OWNS_TARGET_KINDS`、`REALIZES_TARGET_KIND_SET`）に置き、parser / resolver は同じ定数を参照する。片方の参照だけ許す kind を変えるときは、別名をやめて別の配列に分け、理由をその場に書く
+- 新しい論理ノード kind を first-class node にする PR では、まず `packages/core/src/types/ast.ts` の共通定数に新 kind を加えるかを決め、次に `grep -rn '"service"' packages/core/src/resolver packages/core/src/parser` 等で、`INDEXED_KINDS` のように**定数を通らず既存 kind を列挙している箇所**が残っていないかを洗い出す
+- valid-target kind の列挙は `types/ast.ts` の共通定数（`OWNS_TARGET_KINDS`、`REALIZES_TARGET_KIND_SET`）に置き、parser / resolver は同じ定数を参照する。`owns` と `realizes` の片方だけが許す kind ができたら、同じ配列を共有するのをやめて別の配列に分け、理由をその場に書く
 - 回帰テストは kind を網羅する（service だけでなく client / domain / infra それぞれの positive ケース）
 
 ## 派生元 spec

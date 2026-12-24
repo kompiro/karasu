@@ -8,7 +8,7 @@ applicable_to:
   - "「この主体のデータを全部消す」を約束する経路（アンインストール・退会・purge API・GDPR 削除請求）"
   - "外部から来た識別子（webhook payload / route param / header）をそのまま鍵の一部にする箇所"
 known_consumers:
-  - karasu-nest-krs-cache
+  - karasu-nest-gallery
 discovered_from:
   - issue: "#2284"
 related_to:
