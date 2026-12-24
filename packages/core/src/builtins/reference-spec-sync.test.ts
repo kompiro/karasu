@@ -122,13 +122,13 @@ describe("Reference data ↔ docs/spec agreement (TPL-1296)", () => {
     },
   );
 
-  it("style.md: every documented shape keyword is in getReference().shapes", () => {
+  it("style.md: every documented shape keyword and icon name is in getReference()", () => {
     const styleMd = readSpec("style.md");
     const documented = tableFirstColumn(sectionLines(styleMd, /^## shape property/));
     expect(documented).toContain("box");
     expect(documented.length).toBeGreaterThanOrEqual(5);
 
-    const known = new Set(ref.shapes.map((s) => s.name));
+    const known = new Set([...ref.shapes, ...ref.builtinIcons].map((s) => s.name));
     const missing = documented.filter((s) => !known.has(s)).sort();
     expect(missing).toEqual([]);
   });

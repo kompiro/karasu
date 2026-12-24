@@ -80,6 +80,20 @@ type: product
 
   > ✅ Automated — `packages/core/src/compile/all-views-project-styles.test.ts` › validates the imported sheet, placing each finding in the style file
 
+### AC-5: 組み込みアイコンの名前が、ソースを開かずに分かる（#2858）
+
+- [x] TC-14: `docs/spec/style.md` と `style.ja.md` の「組み込みアイコン」節の表が、生成モジュールの全アイコン名と書き方を載せ、`pnpm gen:reference --check` を通る
+
+  > ✅ Automated — `scripts/reference/gen-docs.test.ts` › reference docs codegen › the committed spec docs are up to date (run `pnpm gen:reference` if this fails)
+
+- [x] TC-15: `getReference().builtinIcons` が、core が登録するアイコンとちょうど同じ名前を持つ
+
+  > ✅ Automated — `packages/core/src/builtins/reference.test.ts` › getReference › lists exactly the icons core registers, each with the declaration that draws it
+
+- [x] TC-16: アプリの reference の Styles タブが、同じ一覧を en / ja の両方で表示する
+
+  > ✅ Automated — `packages/app/src/components/ReferenceContent.test.tsx` › ReferenceContent › Styles tab lists every built-in icon name (en, #2858) ／ Styles tab lists every built-in icon name (ja, #2858)
+
 ### 手動確認
 
 - [ ] M-1: VS Code 拡張（`.vsix` でインストールしたもの）で `service { shape: url("database"); }` を持つ `.krs.style` を import したモデルを開き、プレビューにアイコンが描かれる。Icon mode トグルでアイコンカードになる（拡張ホストのバンドル経由でしか確かめられない。TPL-1024）

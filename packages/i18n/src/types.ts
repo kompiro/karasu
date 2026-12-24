@@ -176,6 +176,9 @@ export type Translations = {
   "referencePanel.grouping.description": string;
   "referencePanel.grouping.membership": string;
   "referencePanel.grouping.properties": string;
+  "referencePanel.icons.heading": string;
+  "referencePanel.icons.name": string;
+  "referencePanel.icons.example": string;
   "referencePanel.signpost.description": string;
   "referencePanel.signpost.guide.label": string;
   "referencePanel.signpost.guide.ariaLabel": string;

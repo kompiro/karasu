@@ -246,7 +246,7 @@ function SyntaxTab({ activeView }: { activeView: ActiveView }) {
 }
 
 function StylesTab({ activeView }: { activeView: ActiveView }) {
-  const { locale } = useTranslation();
+  const { t, locale } = useTranslation();
   const ref = getReference(locale);
 
   return (
@@ -319,6 +319,28 @@ function StylesTab({ activeView }: { activeView: ActiveView }) {
               </td>
               <td>{s.description}</td>
               <td>{s.defaultFor ?? "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h3>{t("referencePanel.icons.heading")}</h3>
+      <table className="reference-table">
+        <thead>
+          <tr>
+            <th>{t("referencePanel.icons.name")}</th>
+            <th>{t("referencePanel.icons.example")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ref.builtinIcons.map((icon) => (
+            <tr key={icon.name}>
+              <td>
+                <code>{icon.name}</code>
+              </td>
+              <td>
+                <code>{icon.example}</code>
+              </td>
             </tr>
           ))}
         </tbody>

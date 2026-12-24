@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { getReference } from "./reference.js";
+import { clearRegistry, getRegisteredShapeNames } from "../shapes/shape-registry.js";
+import { registerBuiltinIcons } from "../shapes/builtin-icons.js";
+import { resetRegistryToBuiltins } from "../renderer/shapes.js";
 
 describe("getReference", () => {
   const ref = getReference();
@@ -128,6 +131,24 @@ describe("getReference", () => {
   it("includes all shapes", () => {
     const shapes = ref.shapes.map((s) => s.name);
     expect(shapes).toEqual(["box", "user", "cylinder", "queue", "hexagon", "cloud"]);
+  });
+
+  // #2858 / TPL-1415: compared with what registration puts in the registry, so a
+  // second hand-kept list on either side fails here in both directions.
+  it("lists exactly the icons core registers, each with the declaration that draws it", () => {
+    clearRegistry();
+    try {
+      registerBuiltinIcons();
+      const names = ref.builtinIcons.map((i) => i.name);
+      expect(names.length).toBeGreaterThan(0);
+      expect([...names].sort()).toEqual([...getRegisteredShapeNames()].sort());
+    } finally {
+      resetRegistryToBuiltins();
+    }
+    expect(ref.builtinIcons).toContainEqual({
+      name: "database",
+      example: 'shape: url("database")',
+    });
   });
 
   it("includes builtin style source", () => {
