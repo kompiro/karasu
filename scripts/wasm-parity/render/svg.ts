@@ -5,6 +5,8 @@
 const GEOMETRY = new Set(
   "d points transform viewBox x y x1 y1 x2 y2 cx cy r rx ry dx dy width height".split(" "),
 );
+/** A scale moves what it holds by a multiple, so its error counts that much more. */
+const SCALE_WEIGHT = 100;
 const NUMBER = /-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi;
 
 type Value = string | (string | number)[];
@@ -17,7 +19,8 @@ function valueOf(name: string, text: string): Value {
   let end = 0;
   for (const match of text.matchAll(NUMBER)) {
     if (match.index > end) out.push(text.slice(end, match.index));
-    out.push(Number(match[0]));
+    const factor = /scale\([^)]*$/.test(text.slice(0, match.index));
+    out.push(Number(match[0]) * (factor ? SCALE_WEIGHT : 1));
     end = match.index + match[0].length;
   }
   if (end < text.length) out.push(text.slice(end));
