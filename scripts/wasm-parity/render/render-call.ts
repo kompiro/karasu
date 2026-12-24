@@ -16,7 +16,7 @@ export const isObject = (value: unknown): value is Json =>
   typeof value === "object" && value !== null;
 
 /** Calls `visit` on every object below `value`, on a shared one each time it is met. */
-export function walk(value: unknown, visit: (node: Json) => void): void {
+function walk(value: unknown, visit: (node: Json) => void): void {
   if (!isObject(value)) return;
   if (value instanceof Map) {
     for (const v of value.values()) walk(v, visit);

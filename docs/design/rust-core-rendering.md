@@ -97,13 +97,13 @@ SVG を要素の木に読み、次のように比べる。
 5 つの単位が終わったら、同じ進め方で**デプロイ図、組織図、マトリクス**に進む（kompiro、2026-12-24）。確認 3 は、これらも
 終えてから行う。入口が別なので単位も別にする。どれも SVG を比べ、`deploy` は診断も比べる。
 
-| 単位         | 入口                          | 主な対象                                                                         |
-| ------------ | ----------------------------- | -------------------------------------------------------------------------------- |
-| `deploy`     | `renderDeploy()`              | `deploy-layout.ts`、`deploy-unit-grid.ts`。描画は単位 5 と共通                   |
-| `org`        | `renderOrgView()`             | `org-renderer.ts`、`org-card.ts`、`badge.ts`                                     |
-| `org-tree`   | `renderOrgTreeView()`         | `org-tree-renderer.ts`                                                           |
-| `team-graph` | `renderTeamDependencyGraph()` | `team-dependency-graph.ts`。組織図の画面にあるチームの依存の図                   |
-| `matrix`     | `renderMatrixAsSvg()`         | `matrix-svg.ts`、`crud-matrix-format.ts`。表の中身の抽出は TS に残し、入力にする |
+| 単位         | 入口                          | 主な対象                                                                                            |
+| ------------ | ----------------------------- | --------------------------------------------------------------------------------------------------- |
+| `deploy`     | `renderDeploy()`              | `deploy-layout.ts`、`deploy-unit-grid.ts`。描画は単位 5 と共通                                      |
+| `org`        | `renderOrgView()`             | `org-renderer.ts`、`org-card.ts`、`badge.ts`                                                        |
+| `org-tree`   | `renderOrgTreeView()`         | `org-tree-renderer.ts`                                                                              |
+| `team-graph` | `renderTeamDependencyGraph()` | `team-dependency-graph.ts`。組織図の画面にあるチームの依存の図                                      |
+| `matrix`     | `renderMatrixAsSvg()`         | `matrix-svg.ts`、`crud-matrix-extract.ts` の `formatCell()`。表の中身の抽出は TS に残し、入力にする |
 
 どれも単位 5 の部品（要素の組み立て、配色、文字幅、バッジ、凡例）を使うので、単位 5 の後に始める。互いには依存しないので、
 `deploy`、組織の 3 つ、`matrix` に分けて並列で渡す。
