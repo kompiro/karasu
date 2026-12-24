@@ -1,12 +1,13 @@
 // Calls made up for the rendering check (#4257): few things on a coarse grid, so
 // that edges share spines and boxes touch far more often than in a drawn model.
 import { randomFrom } from "../corpus.ts";
+import { routingCanvas } from "./generated-routing.ts";
 import type { RenderInput, RenderUnit } from "./units.ts";
 
 type Point = { x: number; y: number };
 type Call = Pick<RenderInput, "unit" | "args">;
 
-interface Draw {
+export interface Draw {
   below: (count: number) => number;
   /** True once in `n`. */
   once: (n: number) => boolean;
@@ -156,6 +157,7 @@ function cornerSeat({ below, once, of }: Draw): unknown[] {
 const MAKERS: Partial<Record<RenderUnit, (draw: Draw) => unknown[]>> = {
   "crossing-marks": crossingMarks,
   "label-placement": (draw) => (draw.once(10) ? cornerSeat(draw) : labelPlacement(draw)),
+  routing: routingCanvas,
 };
 const COUNT = 6000;
 
