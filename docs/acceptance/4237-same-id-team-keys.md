@@ -113,7 +113,7 @@ organization B { team T @deprecated { label "TB" owns Q member y {} } }
 
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `reports the overlap when one owns a node inside the other's`
 
-- [x] AT-R: Markdown と図は、id も表示名も同じ team だけを `A.T`（ラベルがあれば `ラベル (A.T)`）と書く。例外として、表示名がほかの team のパス付きの書き方（`A.T` や `ラベル (A.T)`）と同じに読める team にも、id が違ってもパスを付ける（自分のパスと同じだけのラベルには付けない）。パスの中で括弧を含む id は引用符で囲む（`A."X (B"."T)"`）ので、パスを付けた名前が 2 つの team で重なることはない。ほかの team の書き方は変わらない。図のカードに入りきらないときは、名前の下に organization から親までのパスを書く（長いパスは 2 行に折り返す）
+- [x] AT-R: Markdown と図は、id も表示名も同じ team だけを `A.T`（ラベルがあれば `ラベル (A.T)`）と書く。例外として、表示名がほかの team のパス付きの書き方（`A.T` や `ラベル (A.T)`）と同じに読める team にも、id が違ってもパスを付ける（自分のパスと同じだけのラベルには付けない）。パスの中で括弧を含む id は引用符で囲む（`A."X (B"."T)"`）ので、パスを付けた名前が 2 つの team で重なることはない。ほかの team の書き方は変わらない。図のカードに入りきらないときは、名前の下に organization からのパスを書く（ラベルがあれば team まで、なければ親まで）。長いパスは 2 行に折り返し、それでも入らない分は切って、ツールチップに全体を出す
 
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `writes the path only for the teams that share an id and a name`
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `writes the path too for a name that reads like another team's path`
@@ -125,6 +125,7 @@ organization B { team T @deprecated { label "TB" owns Q member y {} } }
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `draws a card for each team, and the line between them`
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `writes the organization below the name when the name does not fit`
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `tells two teams of one organization apart on a narrow card`
+  > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `tells two labels of one organization apart by the id on a narrow card`
 
 - [x] AT-S: CSV の既存の列は変わらず、末尾の `from_team_path` と `to_team_path` に、organization から始まるパスが入る
 

@@ -73,9 +73,9 @@ interface Placed {
   id: string;
   /** What identifies the team: two organizations can each have one of this id (#4250). */
   path: string;
-  /** What the card shows: the name where it fits, or it and its parent's path. */
+  /** What the card shows: the name where it fits, or it and its path. */
   lines: CardLine[];
-  /** The whole name, on a card that shows its parent's path on lines of its own. */
+  /** The whole name, on a card that shows its path on lines of its own. */
   title?: string;
   x: number;
   y: number;
@@ -94,20 +94,20 @@ const fit = (text: string): string =>
   truncateToWidth(text, TEXT_W, ICON_LABEL_CHAR_WIDTH, ICON_LABEL_CJK_WIDTH);
 
 /**
- * The lines of a card. Teams whose names carry a path share an id, so what tells
- * them apart is where they sit (#4250). Where the whole name does not fit, the path
- * down to the parent is wrapped below it in smaller type: cut anywhere, two of them
- * could lose just the part that differs.
+ * The lines of a card. A name that carries a path needs it to be told from another
+ * team's (#4250). Where the whole name does not fit, the path is wrapped below it in
+ * smaller type: cut anywhere, two of them could lose just the part that differs. A path
+ * longer than the two lines is still cut, and the `<title>` has the whole of it.
  */
-function cardLines({ full, name, parentPath }: TeamDisplayName): CardLine[] {
-  if (parentPath === undefined || fit(full) === full) {
+function cardLines({ full, name, detail }: TeamDisplayName): CardLine[] {
+  if (detail === undefined || fit(full) === full) {
     return [{ text: fit(full), fontSize: LABEL_FONT_SIZE }];
   }
   const scale = SUBLABEL_FONT_SIZE / LABEL_FONT_SIZE;
   return [
     { text: fit(name), fontSize: LABEL_FONT_SIZE },
     ...wrapToWidth(
-      parentPath,
+      detail,
       TEXT_W,
       ICON_LABEL_CHAR_WIDTH * scale,
       2,
@@ -230,8 +230,7 @@ function placeTeams(report: TeamDependencyReport, backEdges: ReadonlySet<TeamDep
         id,
         path,
         lines: cardLines(name),
-        title:
-          name.parentPath === undefined || fit(name.full) === name.full ? undefined : name.full,
+        title: name.detail === undefined || fit(name.full) === name.full ? undefined : name.full,
         x,
         y: PADDING + offset + i * (NODE_H + V_GAP),
       });

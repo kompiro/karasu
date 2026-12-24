@@ -7,8 +7,11 @@ export interface TeamDisplayName {
   full: string;
   /** The label or id alone. */
   name: string;
-  /** The path down to the team's parent, set when `full` carries the path. */
-  parentPath?: string;
+  /**
+   * Set when `full` carries the path: what a card too narrow for `full` writes below
+   * `name`. The team's path, or its parent's where `name` is already the id.
+   */
+  detail?: string;
 }
 
 /**
@@ -36,19 +39,19 @@ export function teamDisplayNames(report: TeamDependencyReport): Map<string, Team
       name,
       path,
       withPath: team.label === undefined ? path : `${name} (${path})`,
-      parentPath: pathText(segments.slice(0, -1)),
+      detail: team.label === undefined ? pathText(segments.slice(0, -1)) : path,
     };
   });
   return new Map(
     teams.map((team): [string, TeamDisplayName] => {
-      const { key, name, withPath, parentPath } = team;
+      const { key, name, withPath, detail } = team;
       // Only the other teams count: a label that is the team's own path is no one else's.
       const taken = teams.some(
         (other) =>
           other !== team &&
           (other.idAndName === team.idAndName || other.path === name || other.withPath === name),
       );
-      return [key, taken ? { full: withPath, name, parentPath } : { full: name, name }];
+      return [key, taken ? { full: withPath, name, detail } : { full: name, name }];
     }),
   );
 }

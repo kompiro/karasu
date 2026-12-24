@@ -136,8 +136,8 @@ organization C { team T { label "A.X" owns R } }`;
           [a, b, twin(a, "Y"), twin(b, "Z")],
         ]) {
           const names = [...teamDisplayNames({ ...base, teams }).values()];
-          for (const { full, parentPath } of names) {
-            if (parentPath === undefined) continue;
+          for (const { full, detail } of names) {
+            if (detail === undefined) continue;
             if (names.filter((n) => n.full === full).length > 1) clashes.push(full);
           }
         }
@@ -167,8 +167,8 @@ organization C { team T { label "A.X" owns R } }`;
       expect.stringMatching(/^Payments .*…$/),
     ]);
     expect(labelled.map((c) => c.lines.slice(1).join(""))).toEqual([
-      "GlobalCommerceEastDivision",
-      "GlobalCommerceWestDivision",
+      "GlobalCommerceEastDivision.T",
+      "GlobalCommerceWestDivision.T",
     ]);
 
     const longId = cards("Commerce", "Retail", (owns) => `team PaymentsPlatform { owns ${owns} }`);
@@ -199,8 +199,20 @@ organization C { team T { label "A.X" owns R } }`;
     const team = (parent: string, owns: string) =>
       `organization A { team ${parent} { team T { label "Payments Platform Team" owns ${owns} } } }`;
     const svg = renderTeamDependencyGraph(report(`${team("X", "P")} ${team("Y", "Q")}`));
-    expect(svg).toContain(">A.X</text>");
-    expect(svg).toContain(">A.Y</text>");
+    expect(svg).toContain(">A.X.T</text>");
+    expect(svg).toContain(">A.Y.T</text>");
+  });
+
+  it("tells two labels of one organization apart by the id on a narrow card", () => {
+    const team = (id: string, owns: string) =>
+      `team ${id} { label "Payments Platform Team" owns ${owns} }`;
+    const svg = renderTeamDependencyGraph(
+      report(
+        `organization A { ${team("T1", "P")} ${team("T2", "Q")} } organization B { ${team("T1", "R")} }`,
+      ),
+    );
+    expect(svg).toContain(">A.T1</text>");
+    expect(svg).toContain(">B.T1</text>");
   });
 
   it("draws a card for each team, and the line between them", () => {
