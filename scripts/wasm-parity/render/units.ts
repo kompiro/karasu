@@ -1,4 +1,4 @@
-// The units the rendering port is split into (docs/design/rust-core-rendering.md).
+// The units the rendering port is split into (#4257).
 // Each names the function whose arguments are recorded while the TypeScript
 // version runs, and turns a call into the value that is compared.
 

@@ -1,4 +1,4 @@
-// How two results of a rendering unit are compared (docs/design/rust-core-rendering.md):
+// How two results of a rendering unit are compared (#4257):
 // numbers within a tolerance, everything else exactly, in the encoded form.
 
 /** Coordinates before the SVG: half of what two rounded decimals may be apart, plus float noise. */

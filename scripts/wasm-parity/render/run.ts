@@ -107,7 +107,8 @@ async function corpusOf(reference: string): Promise<Corpus> {
   const text = inputs.map((input) => JSON.stringify(input)).join("\n");
   const file = join(CACHE, `corpus-render-${hashOf(text)}.jsonl`);
   if (!existsSync(file)) writeFileSync(file, text, { mode: 0o600 });
-  const key = hashOf(file, REFERENCE, process.version, ownFile("child.ts"), ownFile("units.ts"));
+  const own = ["child.ts", "units.ts", "encode.ts"].map(ownFile);
+  const key = hashOf(file, REFERENCE, process.version, ...own);
   const expectedFile = join(CACHE, `expected-render-${key}.json`);
   if (!existsSync(expectedFile)) {
     writeFileSync(expectedFile, JSON.stringify(await answers(reference, file)), { mode: 0o600 });
