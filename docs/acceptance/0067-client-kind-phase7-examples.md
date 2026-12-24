@@ -28,7 +28,7 @@ Phase 7 では既存の `getting-started`（Phase 1 で更新済）に加えて�
    - `getting-started`（ロケールにより日/英いずれか）
    - `01-system` 〜 `07-cross-system`（`02.5-clients` を含む）
    - `client-mcp`
-3. それぞれを開いてエラーバナー / 診断パネルが空であることを確認する
+3. それぞれを開いて診断パネルが空であることを確認する
 
 ### 2. `02.5-clients` がチュートリアルの順序として違和感なく並ぶ
 

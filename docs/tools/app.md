@@ -208,8 +208,9 @@ it to open or close the list.
 When you open a model, the list starts open if there is an error or a warning,
 and closed if there are only informational messages. After that it opens and
 closes only when you press the header, and an open list keeps its height, so the
-diagram keeps its size while you type. Swapping the two sides of a comparison and
-renaming the open file count as opening a model. An error that appears meanwhile shows up as a count in the header.
+diagram keeps its size while you type. An error that appears meanwhile shows up
+as a count in the header. Opening another `.krs` file, renaming the open one, and
+swapping the two sides of a comparison each count as opening a model.
 
 While errors exist, the diagram keeps showing the last successfully parsed
 version with an **"⚠ Diagram is outdated — fix errors to update"** notice, so a

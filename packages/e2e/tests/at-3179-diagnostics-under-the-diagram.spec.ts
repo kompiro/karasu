@@ -22,6 +22,7 @@ const INFO_KRS = `system Shop {
 /** Raises `unassigned-service`, a warning. */
 const WARNING_KRS = `service Standalone {}
 `;
+const MANY_WARNINGS_KRS = "ABCDE".replace(/./g, "service $& {}\n");
 const ERROR_KRS = INFO_KRS.trimEnd().replace(/\}$/, "");
 
 test.describe("AT-3179 Diagnostics under the diagram", () => {
@@ -91,6 +92,7 @@ test.describe("AT-3179 Diagnostics under the diagram", () => {
       projects: [
         { id: "info", name: "Info", files: { "index.krs": INFO_KRS } },
         { id: "warn", name: "Warn", files: { "index.krs": WARNING_KRS } },
+        { id: "many", name: "Many", files: { "index.krs": MANY_WARNINGS_KRS } },
       ],
       lastProjectId: "info",
     });
@@ -101,6 +103,13 @@ test.describe("AT-3179 Diagnostics under the diagram", () => {
     const projects = page.locator(".project-selector select.project-selector-dropdown");
     await projects.selectOption("warn");
     await expect(header).toHaveAttribute("aria-expanded", "true");
+    // An open list takes the height of the new model's findings.
+    const list = page.locator(".diagnostics-panel__list");
+    const heightOf = async () => (await list.boundingBox())?.height ?? 0;
+    const before = await heightOf();
+    await projects.selectOption("many");
+    await expect(header).toHaveAccessibleName(/warnings 5,/);
+    expect(await heightOf()).toBeGreaterThan(before);
     await projects.selectOption("info");
     await expect(header).toHaveAccessibleName(/info 1$/);
     await expect(header).toHaveAttribute("aria-expanded", "false");
