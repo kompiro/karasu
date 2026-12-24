@@ -1,5 +1,4 @@
 import type { KrsFile, KrsNode, SystemNode } from "../types/ast.js";
-import type { BlockOwnership } from "./block-ownership.js";
 
 /**
  * The `label` and `description` the declarations without content that arrived
@@ -11,6 +10,17 @@ import type { BlockOwnership } from "./block-ownership.js";
 export interface StubTexts {
   readonly label?: string;
   readonly description?: string;
+}
+
+/**
+ * What {@link gatherDeclared} asks of the merge's `BlockOwnership`, kept here so
+ * this module does not import it back.
+ */
+export interface DeclaredBlocks {
+  facetsOf(node: KrsNode): string[] | undefined;
+  textsShown(node: KrsNode): StubTexts | undefined;
+  writable<T extends KrsNode>(owner: KrsFile, list: T[], block: T, at?: number): T;
+  restatable<T extends KrsNode>(owner: KrsFile, list: T[], block: T, at?: number): T;
 }
 
 /** The {@link StubTexts} of every block the merge made. */
@@ -97,7 +107,7 @@ export class StubTextRecord {
  * what the declarations behind it say of it: its facets, and its `label` and
  * `description` (#3720).
  */
-export function gatherDeclared(entry: KrsFile, blocks: BlockOwnership, system?: SystemNode): void {
+export function gatherDeclared(entry: KrsFile, blocks: DeclaredBlocks, system?: SystemNode): void {
   const services: KrsNode[] = system?.children ?? entry.services;
   let list = services;
   services.forEach((service, i) => {
