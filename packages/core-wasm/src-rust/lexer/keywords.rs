@@ -62,3 +62,8 @@ pub fn keyword(word: &str) -> Option<TokenType> {
         .find(|(name, _)| *name == word)
         .map(|&(_, kind)| kind)
 }
+
+/// Whether the token is a reserved word.
+pub fn is_keyword_type(token: TokenType) -> bool {
+    KEYWORDS.iter().any(|&(_, kind)| kind == token)
+}

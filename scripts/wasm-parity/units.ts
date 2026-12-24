@@ -11,9 +11,6 @@ export const UNITS: readonly Unit[] = [
   "style-parser",
 ];
 
-/** The units the port has. A run fails when one of them is gone (TPL-2786). */
-export const PORTED: readonly Unit[] = ["char-classes", "krs-lexer"];
-
 /** Where an input came from; the hidden tenth is drawn from each kind separately. */
 export type Kind = "model" | "recorded" | "mutated" | "nested" | "code-points" | "limits";
 

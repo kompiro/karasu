@@ -5,6 +5,7 @@ use serde::Serialize;
 use crate::lexer::char_classes::{is_bare_word, is_ident_part, is_ident_start, is_whitespace};
 use crate::lexer::keywords::KEYWORDS;
 use crate::lexer::krs;
+use crate::parser::{ParseResult, TooDeep};
 use crate::tokens::{Token, TokenType};
 
 #[derive(Serialize)]
@@ -59,6 +60,14 @@ pub fn krs_tokens(source: &str) -> KrsTokens<'_> {
         tokens: krs::tokenize(source),
         with_comments: krs::tokenize_with_comments(source),
     }
+}
+
+/// What `parse_krs` answers.
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum KrsParse<'a, 't> {
+    Parsed(&'a ParseResult<'a, 't>),
+    TooDeep(TooDeep),
 }
 
 #[cfg(test)]

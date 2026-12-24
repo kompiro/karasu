@@ -4,13 +4,29 @@
 //! Strings cross the boundary as UTF-8 in linear memory: the host calls
 //! `alloc`, writes the input, calls an entry point, and reads the result at
 //! `result_ptr` / `result_len`. The result stays valid until the next call.
+//! An entry point with two strings reads them from one input, back to back, and
+//! takes the length of the first.
+//!
+//! While `parse_krs` runs it calls the host's `is_safe_link_url`. No borrow of
+//! `INPUT` or `RESULT` is held then, so the host may call in again.
 
 pub mod answers;
+pub mod ast;
+pub mod builtins;
+pub mod diagnostic;
+pub mod formatter;
 pub mod lexer;
+pub mod ordered_map;
+pub mod parser;
+pub mod resolver;
+pub mod spec;
+pub mod style;
+pub mod style_ast;
 pub mod tokens;
 
 use std::cell::RefCell;
 
+use answers::KrsParse;
 use serde::Serialize;
 
 #[cfg(feature = "padding")]
@@ -53,7 +69,8 @@ macro_rules! entry_point {
         $(#[$doc])*
         #[unsafe(no_mangle)]
         pub extern "C" fn $name() {
-            INPUT.with_borrow(|input| respond(&$answer(&String::from_utf8_lossy(input))));
+            let input = INPUT.take();
+            respond(&$answer(&String::from_utf8_lossy(&input)));
         }
     };
 }
@@ -80,6 +97,62 @@ entry_point!(
     krs_tokens,
     answers::krs_tokens
 );
+entry_point!(
+    /// The `.krs.style` tokens.
+    style_tokens,
+    lexer::style::tokenize
+);
+
+#[cfg(target_arch = "wasm32")]
+#[link(wasm_import_module = "host")]
+unsafe extern "C" {
+    /// Whether the URL of `len` bytes at `url` may be opened (`link-url.ts`).
+    #[link_name = "is_safe_link_url"]
+    safe fn host_is_safe_link_url(url: *const u8, len: usize) -> bool;
+}
+
+/// Outside wasm there is no host to ask, and no link is safe.
+#[cfg(not(target_arch = "wasm32"))]
+fn host_is_safe_link_url(_url: *const u8, _len: usize) -> bool {
+    false
+}
+
+/// Hands `parse` the input of a parser: the source, `source_len` bytes long, and
+/// the file's path when `has_file_path`.
+fn with_source_and_path(
+    source_len: usize,
+    has_file_path: bool,
+    parse: impl FnOnce(&str, Option<&str>),
+) {
+    let input = INPUT.take();
+    let (source, file_path) = input.split_at(source_len.min(input.len()));
+    let file_path = has_file_path.then(|| String::from_utf8_lossy(file_path));
+    parse(&String::from_utf8_lossy(source), file_path.as_deref());
+}
+
+/// The `.krs` parse.
+#[unsafe(no_mangle)]
+pub extern "C" fn parse_krs(source_len: usize, has_file_path: bool) {
+    with_source_and_path(source_len, has_file_path, |source, file_path| {
+        let parsed = parser::parse(
+            source,
+            file_path,
+            |url| host_is_safe_link_url(url.as_ptr(), url.len()),
+            |result| respond(&KrsParse::Parsed(result)),
+        );
+        if let Err(too_deep) = parsed {
+            respond(&KrsParse::TooDeep(too_deep));
+        }
+    });
+}
+
+/// The `.krs.style` parse.
+#[unsafe(no_mangle)]
+pub extern "C" fn parse_style(source_len: usize, has_file_path: bool) {
+    with_source_and_path(source_len, has_file_path, |source, file_path| {
+        parser::style::parse(source, file_path, |parsed| respond(parsed));
+    });
+}
 
 /// Runs one padding function, so the padding cannot be optimized away.
 #[cfg(feature = "padding")]

@@ -178,4 +178,13 @@ impl<'a> Token<'a> {
             two_way: false,
         }
     }
+
+    pub fn text(&'a self) -> Cow<'a, str> {
+        Cow::Borrowed(&self.value)
+    }
+
+    /// Where the token ends, or where it starts when that was not recorded.
+    pub fn end_or_loc(&self) -> SourceLocation {
+        self.end.unwrap_or(self.loc)
+    }
 }
