@@ -302,7 +302,8 @@ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書�
   ほかの回（手順 8 の 2 回目以降、PR を作ったあとの確認）の行は `engineering` のままにする。重大度は、`/code-review` が付けた名前を記録の 4 つの名前に写して書く。`important` と
   `pre_existing` は `Major`、`nit` は `Minor` で、名前を写すだけで重さは付け替えない（上の「指摘の重大度と対応」）。指摘が
   0 件の PR も試行に数えるので、`render` に次の `--reviewers` を渡す（CLI を飛ばしたときは、最後を
-  `coderabbit CLI skipped: <理由>` にする）
+  `coderabbit CLI skipped: <理由>` にする。`/code-review` が inline で動いたときは、`/code-review high` を
+  `/code-review high (inline, not counted)` にする）
 
   ```
   --reviewers "/engineering:code-review (fresh subagent), /code-review high, coderabbit CLI --deep"
