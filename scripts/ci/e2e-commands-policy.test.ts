@@ -54,6 +54,7 @@ const NAMING = [
   ".oxlintrc.json",
   "knip.json",
   "lefthook.yml",
+  "packages/core-wasm/check/hosts.ts",
   "scripts/acceptance/coverage.ts",
   "scripts/census/vocabulary.ts",
   "scripts/ci/playwright-flaky-summary.ts",
