@@ -14,3 +14,16 @@ export function charClasses(source: string): unknown;
 
 /** The `.krs` tokens, without and with comments. */
 export function krsTokens(source: string): unknown;
+
+/** The functions of `packages/core/src/parser/link-url.ts`, which decide which links are safe. */
+export interface LinkUrls {
+  isSafeLinkUrl(url: string): boolean;
+  /** The scheme with its colon, or `null` for a text that is no absolute URL. */
+  parseUrlScheme(url: string): string | null;
+}
+
+/**
+ * `Parser.parse`: a `ParseResult<KrsFile>`. Throws a `RangeError` where
+ * declarations stand inside each other too deep.
+ */
+export function parseKrs(source: string, filePath: string | undefined, linkUrls: LinkUrls): unknown;

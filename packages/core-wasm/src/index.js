@@ -2,27 +2,56 @@
 // synchronous. Plain JS with a hand-written .d.ts, so that every bundler and
 // Node read it without a build step.
 import { wasmModule } from "#wasm-module";
+import { restoreKrsFile } from "./restore.js";
 
 let instance;
+/** What the running `parseKrs` was given to judge link URLs with. */
+let isSafeLinkUrl;
+
+/** Decodes unsigned `at` and `length`, which wasm hands over as signed numbers. */
+function textAt(memory, at, length) {
+  const bytes = new Uint8Array(memory.buffer, at >>> 0, length >>> 0);
+  // Without `ignoreBOM` a mark at the start would be dropped.
+  return new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+}
 
 function exportsOf() {
-  instance ??= new WebAssembly.Instance(wasmModule(), {});
+  if (!instance) {
+    const made = new WebAssembly.Instance(wasmModule(), {
+      host: {
+        is_safe_link_url: (at, length) =>
+          isSafeLinkUrl(textAt(made.exports.memory, at, length)) ? 1 : 0,
+      },
+    });
+    instance = made;
+  }
   return instance.exports;
 }
 
-function call(entry, input) {
+/** Hands `inputs` over back to back and returns the answer of `entry`. */
+function call(entry, inputs, ...args) {
   const wasm = exportsOf();
-  const bytes = new TextEncoder().encode(input);
-  // `alloc` can grow the memory, which detaches earlier views: make the view after it.
-  const at = wasm.alloc(bytes.length);
-  new Uint8Array(wasm.memory.buffer, at, bytes.length).set(bytes);
-  wasm[entry]();
-  const result = new Uint8Array(wasm.memory.buffer, wasm.result_ptr(), wasm.result_len());
-  return JSON.parse(new TextDecoder().decode(result));
+  const encoder = new TextEncoder();
+  const encoded = inputs.map((input) => encoder.encode(input));
+  try {
+    const total = encoded.reduce((sum, bytes) => sum + bytes.length, 0);
+    // `alloc` can grow the memory, which detaches earlier views: make the view after it.
+    let at = wasm.alloc(total) >>> 0;
+    for (const bytes of encoded) {
+      new Uint8Array(wasm.memory.buffer, at, bytes.length).set(bytes);
+      at += bytes.length;
+    }
+    wasm[entry](...args.map((arg) => arg(encoded)));
+    return JSON.parse(textAt(wasm.memory, wasm.result_ptr(), wasm.result_len()));
+  } catch (error) {
+    // A trap leaves the instance half-way through a call: the next call starts a new one.
+    instance = undefined;
+    throw error;
+  }
 }
 
 export function probe(input) {
-  const answer = call("probe", input);
+  const answer = call("probe", [input]);
   const { touch_padding: touch } = exportsOf();
   // Padding functions compile lazily in some engines; run a few of them.
   if (touch) for (let n = 0n; n < 64n; n++) touch(n * 41n);
@@ -30,9 +59,30 @@ export function probe(input) {
 }
 
 export function charClasses(source) {
-  return call("char_classes", source);
+  return call("char_classes", [source]);
 }
 
 export function krsTokens(source) {
-  return call("krs_tokens", source);
+  return call("krs_tokens", [source]);
+}
+
+export function parseKrs(source, filePath, linkUrls) {
+  const outer = isSafeLinkUrl;
+  isSafeLinkUrl = linkUrls.isSafeLinkUrl;
+  let answer;
+  try {
+    const hasFilePath = filePath !== undefined;
+    answer = call(
+      "parse_krs",
+      hasFilePath ? [source, filePath] : [source],
+      ([sourceBytes]) => sourceBytes.length,
+      () => (hasFilePath ? 1 : 0),
+    );
+  } finally {
+    isSafeLinkUrl = outer;
+  }
+  if (answer.tooDeepAfter !== undefined) {
+    throw new RangeError(`Declarations are nested more than ${answer.tooDeepAfter} levels deep`);
+  }
+  return restoreKrsFile(answer, linkUrls.parseUrlScheme);
 }
