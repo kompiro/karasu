@@ -7,7 +7,7 @@ hooks:
     - matcher: "Read|Edit|Write|NotebookEdit|Bash|Grep|Glob"
       hooks:
         - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/scripts/wasm-parity/porter-guard.sh"
+          command: "\"$(git rev-parse --show-toplevel)\"/scripts/wasm-parity/porter-guard.sh"
 ---
 
 You port one unit of the parser in `packages/core/src` to Rust in `packages/core-wasm/`.

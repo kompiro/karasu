@@ -21,14 +21,13 @@ case "$path$command" in
 esac
 case "$tool" in
   Edit | Write | NotebookEdit)
-    root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
     case "$(realpath -m "$path")" in
-      "$root"/packages/core-wasm/*) ;;
+      */packages/core-wasm/*) ;;
       *) refuse "Only files under packages/core-wasm/ may be written. Ask the coordinator for anything else." ;;
     esac
     ;;
   Bash)
-    if grep -qE '\bgit +(-[^ ]+ +)*(commit|push|checkout|restore|reset|stash|merge|rebase|clean|switch)\b' <<<"$command"; then
+    if grep -qE '\bgit\b[^;&|]*\b(commit|push|checkout|restore|reset|stash|merge|rebase|clean|switch)\b' <<<"$command"; then
       refuse "The coordinator commits. Leave your changes in the working tree."
     fi
     ;;
