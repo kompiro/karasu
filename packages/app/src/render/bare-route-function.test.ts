@@ -288,6 +288,10 @@ describe("the cache key", () => {
         "/o/r",
         ["/o/r?n=1", "/o/r?n=2", "/o/r?", "/o/r/", "/o/%72", "/%6F/r", "/o%2Fr", "/o/%72/?n=3"],
       ],
+      [
+        "/o/r@0123456789abcdef0123456789abcdef01234567",
+        ["/o/r@0123456789ABCDEF0123456789ABCDEF01234567"],
+      ],
       ["/o/r@main", ["/o/r%40main", "/o/r@main/", "/o/r@m%61in?n=1"]],
       [
         "/o/r/index.krs@main",
@@ -311,7 +315,7 @@ describe("the cache key", () => {
   });
 
   it.each([
-    // The first ones hold a character that a URL parser would act on once decoded.
+    // Decoded, the first four hold a `..`, `?` or `#` that a URL parser would act on.
     ["/o/r/a%2F..%2Fx.krs@main", "/o/r/x.krs@main"],
     ["/o/other%2F..%2Fr@main", "/o/r@main"],
     ["/o/r/x.krs%3Fy.krs@main", "/o/r/x.krs"],
