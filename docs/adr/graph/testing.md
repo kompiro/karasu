@@ -28,6 +28,7 @@ flowchart TD
     ADR_3429["ADR-3429<br/>合成エッジのスタイル解決テストは、本物の受け渡しと同じ `extraEdges` で渡し、`...."]
     ADR_3486["ADR-3486<br/>PR の変更ファイルから関係する TPL を引き、PR を作った直後に出す"]
     ADR_3706["ADR-3706<br/>変更ファイルから TPL を引く鍵に、ガードの印と後から足した接頭辞を含める"]
+    ADR_3918["ADR-3918<br/>当てるコードが無くなった TPL-2374 と TPL-2379 を deprecated にする"]
     ADR_4160["ADR-4160<br/>TPL のチェックリストのうちレビューでしか判定できない項目を REVIEW.md の規則にし..."]
     ADR_9012["ADR-9012<br/>`packages/app` のテスト戦略 — `@testing-library/react..."]
   end
@@ -69,6 +70,7 @@ flowchart TD
   class ADR_3429 accepted
   class ADR_3486 superseded
   class ADR_3706 accepted
+  class ADR_3918 accepted
   class ADR_4160 accepted
   class ADR_9012 accepted
   class ADR_529 ghost

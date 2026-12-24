@@ -235,6 +235,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-4129](4129-dependabot-triage-2026-12-14.md) — Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint だけ差し替え PR で入れ、要らなくなった override の tar@7 を消す
 - [ADR-4164](4164-dependabot-security-2026-12-20.md) — Dependabot security alert 2026-12-20（semver は @vscode/test-electron の宣言レンジの中なので、override を足さず lock の解決し直しだけで 7.8.6 に上げる）
 - [ADR-4230](4230-dependabot-triage-2026-12-21.md) — Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 本の差し替え PR で入れ、VS Code の floor を 1.150 に上げる
+- [ADR-4258](4258-dependabot-security-2026-12-24.md) — Dependabot security alert 2026-12-24（domutils の 6 件は、svgo が求める css-select 6 を override で 7 に上げ、domutils 4 系の修正版に乗せる）
 - [ADR-9001](9001-monorepo.md) — モノレポ構成の採用
 - [ADR-9020](9020-npm-trusted-publishing-oidc.md) — npm publish を Trusted Publishing（GitHub OIDC）に移行し `NPM_TOKEN` を廃止する
 
@@ -477,6 +478,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3155](3155-label-placement-frame-borders.md) — ずらしたエッジラベルは既定位置と同じ側に留め、枠の線に掛けない
 - [ADR-3309](3309-same-row-whole-side-stubs.md) — 同じ行の経路が stub の席の取り合いで拒否されたとき、最後の候補で席をカードの幅いっぱいまで広げて試す
 - [ADR-4135](4135-ghost-label-beside-its-line.md) — ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost の線の順に越える
+- [ADR-4237](4237-same-id-team-keys.md) — team は organization から始まるパスで引き、チーム間の依存の表示名だけは重なるときにパスを足す
 - [ADR-9005](9005-svg-icon-file-import.md) — SVGアイコンファイルの外部インポート方式
 - [ADR-9007](9007-interactive-svg-rendering.md) — インタラクティブ SVG レンダリングと NodeDetailPanel
 - [ADR-9015](9015-all-diagrams-bundled-svg.md) — 全ビュー統合バンドル SVG（buildAllViewsSvg）
@@ -495,9 +497,11 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2442](2442-owns-existence-any-declared-node.md) — owns の存在検査は kind を問わない（system は kind 拒否として報告し、invalid-owns は拒否した kind を名指す）
 - [ADR-2596](2596-node-path-index-merged-model.md) — nodePathIndex はマージ後のモデルで再構築し、多重判定は宣言単位で行う
 - [ADR-2791](2791-cyclic-flag-at-model-construction.md) — `KrsEdge.cyclic` をモデル構築時に導出し、`analyze()` を読むだけのパスにする
+- [ADR-3720](3720-named-import-label-reconcile.md) — 既にあるブロックに届くどの import も S3 で値を決め、中身の無い service の label と description は定義に無いときだけ埋める
 - [ADR-3726](3726-import-coupled-warnings-decline.md) — import 先で解決しうる参照の警告 4 種は import が残る file で判定せず、facet と handles の 2 種は出し続ける
 - [ADR-3809](3809-reopen-unions-list-fields.md) — 再オープンした system のタグ・アノテーション・facets・link は、どれかを選ばず和集合にする
 - [ADR-3847](3847-merge-writes-only-own-blocks.md) — import のマージは自分が作ったブロックにだけ書き込み、ほかのブロックはコピーしてから書き換える
+- [ADR-4047](4047-bare-id-import-placed-last.md) — 素の id の import は、ファイルのほかの import をすべて merge したあとで置く
 - [ADR-4048](4048-same-id-arrival.md) — import で届いたノードが既にある id と出会ったときの扱いを、import の形によらず 1 つの規則で決める
 - [ADR-4234](4234-infra-reopen-by-distance.md) — 再オープンした database / queue / storage の値は、system と同じく entry からの距離で決め、リストは和集合にする
 
@@ -538,6 +542,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3289](3289-tpl-index-daily-regeneration.md) — TPL の索引は PR に含めず、ADR の生成物と同じ毎日の再生成 PR で生成する
 - [ADR-3429](3429-synthetic-edge-style-fixtures.md) — 合成エッジのスタイル解決テストは、本物の受け渡しと同じ `extraEdges` で渡し、`.krs` から SVG までの柵と組にする
 - [ADR-3706](3706-tpl-recall-keys-remeasured.md) — 変更ファイルから TPL を引く鍵に、ガードの印と後から足した接頭辞を含める
+- [ADR-3918](3918-deprecate-tpl-without-consumer.md) — 当てるコードが無くなった TPL-2374 と TPL-2379 を deprecated にする
 - [ADR-4160](4160-review-md-rules-from-tpls.md) — TPL のチェックリストのうちレビューでしか判定できない項目を REVIEW.md の規則にし、引用を検査で保つ
 - [ADR-9012](9012-app-testing-strategy.md) — `packages/app` のテスト戦略 — `@testing-library/react` + renderHook + ARIA
 
