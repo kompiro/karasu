@@ -30,14 +30,15 @@ export function generateNonce(): string {
 
 /**
  * The page's CSP (#2996 decision 2). Scripts only with the nonce or from the
- * extension; styles from the extension plus inline, which the SVG's own
+ * extension, and compiling WebAssembly, which the ported parser needs (#4257;
+ * `eval` stays refused); styles from the extension plus inline, which the SVG's own
  * `<style>` and React's style attributes need; images from the extension and
  * `data:` (the stylesheet's select chevron). Nothing reaches the network.
  */
 export function webviewCsp(cspSource: string, nonce: string): string {
   return [
     "default-src 'none'",
-    `script-src 'nonce-${nonce}' ${cspSource}`,
+    `script-src 'nonce-${nonce}' ${cspSource} 'wasm-unsafe-eval'`,
     `style-src ${cspSource} 'unsafe-inline'`,
     `img-src ${cspSource} data:`,
     `font-src ${cspSource}`,
