@@ -79,6 +79,35 @@ describe("how the projections name two teams of one id", () => {
     ]);
   });
 
+  it("writes the path too for a name that reads like another team's path", () => {
+    expect(header(TWO.replace("team U {", 'team U { label "A.T"'))).toBe(
+      "| from \\ to | A.T | B.T | A.T (B.U) |",
+    );
+  });
+
+  it("keeps the part that tells two cards apart when the name does not fit", () => {
+    const cards = (label: string) => {
+      const org = (name: string, owns: string) =>
+        `organization ${name} { team T { ${label} owns ${owns} } }`;
+      const svg = renderTeamDependencyGraph(
+        report(`${org("CommerceDivisionEast", "P")} ${org("CommerceDivisionWest", "Q")}`),
+      );
+      return [...svg.matchAll(/<g data-team-node[\s\S]*?<\/g>/g)].map(([g]) => ({
+        title: g.match(/<title>(.*?)<\/title>/)?.[1],
+        lines: [...g.matchAll(/<text[^>]*>(.*?)<\/text>/g)].map((m) => m[1]),
+      }));
+    };
+    const [east, west] = cards('label "Payments Platform Team"');
+    expect(east.title).toBe("Payments Platform Team (CommerceDivisionEast.T)");
+    expect(east.lines[0]).toMatch(/^Payments .*…$/);
+    expect(east.lines[1]).toMatch(/^….*East\.T$/);
+    expect(west.lines[1]).toMatch(/^….*West\.T$/);
+    expect(cards("").map((c) => c.lines)).toEqual([
+      [expect.stringMatching(/^….*East\.T$/)],
+      [expect.stringMatching(/^….*West\.T$/)],
+    ]);
+  });
+
   it("draws a card for each team, and the line between them", () => {
     const svg = renderTeamDependencyGraph(report(TWO));
     expect(

@@ -58,11 +58,19 @@ const EDGE_FAN = 14;
 const ARROW_SYNC = "krs-teamdep-arrow";
 const ARROW_MUTED = "krs-teamdep-arrow-muted";
 
+/** Width of a card's text, inside its side padding. */
+const TEXT_W = NODE_W - 20;
+/** Distance between the two lines of a card that needs them. */
+const LINE_H = 18;
+
 interface Placed {
   id: string;
   /** What identifies the team: two organizations can each have one of this id (#4250). */
   path: string;
-  label: string;
+  /** What the card shows: the name where it fits, or its parts on a line each. */
+  lines: string[];
+  /** The whole name, on a card that had to cut the path in it. */
+  title?: string;
   x: number;
   y: number;
 }
@@ -74,6 +82,21 @@ function textWidth(text: string, fontSize: number): number {
   let width = 0;
   for (const ch of text) width += charDisplayWidth(ch, base, cjk);
   return Math.ceil(width);
+}
+
+const fit = (text: string): string =>
+  truncateToWidth(text, TEXT_W, ICON_LABEL_CHAR_WIDTH, ICON_LABEL_CJK_WIDTH);
+
+/** Text cut at its start, so that the end of a path, the team's id, stays. */
+const fitEnd = (text: string): string => [...fit([...text].reverse().join(""))].reverse().join("");
+
+/**
+ * The lines of a card. A name that carries a path to tell two teams apart (#4250)
+ * would lose exactly that part if it were cut at the end like a plain label.
+ */
+function cardLines({ full, label, path }: { full: string; label?: string; path?: string }) {
+  if (fit(full) === full) return [full];
+  return [label && fit(label), path && fitEnd(path)].filter((line) => line !== undefined);
 }
 
 /**
@@ -185,10 +208,12 @@ function placeTeams(report: TeamDependencyReport, backEdges: ReadonlySet<TeamDep
     // hug the top edge, which reads as an accidental alignment.
     const offset = ((tallest - column.length) * (NODE_H + V_GAP)) / 2;
     column.forEach(({ id, path }, i) => {
+      const name = names.get(path) ?? { full: id, label: id };
       placed.push({
         id,
         path,
-        label: names.get(path) ?? id,
+        lines: cardLines(name),
+        title: name.path === undefined || fit(name.full) === name.full ? undefined : name.full,
         x,
         y: PADDING + offset + i * (NODE_H + V_GAP),
       });
@@ -485,6 +510,7 @@ export function renderTeamDependencyGraph(
     el(
       "g",
       { "data-team-node": p.id, "data-team-path": p.path },
+      p.title === undefined ? "" : el("title", {}, escapeXml(p.title)),
       el("rect", {
         x: p.x,
         y: p.y,
@@ -495,19 +521,19 @@ export function renderTeamDependencyGraph(
         stroke: palette.mutedBorder,
         "stroke-width": 1,
       }),
-      el(
-        "text",
-        {
-          x: p.x + NODE_W / 2,
-          y: p.y + NODE_H / 2,
-          dy: DY_CENTER,
-          "text-anchor": "middle",
-          fill: palette.textPrimary,
-          "font-family": FONT,
-          "font-size": LABEL_FONT_SIZE,
-        },
-        escapeXml(
-          truncateToWidth(p.label, NODE_W - 20, ICON_LABEL_CHAR_WIDTH, ICON_LABEL_CJK_WIDTH),
+      ...p.lines.map((line, i) =>
+        el(
+          "text",
+          {
+            x: p.x + NODE_W / 2,
+            y: p.y + NODE_H / 2 + (i - (p.lines.length - 1) / 2) * LINE_H,
+            dy: DY_CENTER,
+            "text-anchor": "middle",
+            fill: palette.textPrimary,
+            "font-family": FONT,
+            "font-size": LABEL_FONT_SIZE,
+          },
+          escapeXml(line),
         ),
       ),
     ),

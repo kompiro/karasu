@@ -562,20 +562,36 @@ interface EnclosingOwner {
   teams: readonly string[];
 }
 
+/** What a projection calls one team. */
+interface TeamDisplayName {
+  full: string;
+  /** The parts of `full`, for a card too narrow for it: the label or id, and the path. */
+  label?: string;
+  path?: string;
+}
+
 /**
- * What a projection calls each team, by its path: the label, or the id. Two teams
- * that share both an id and that name are told apart by the path (#4250), and a
- * model without such teams reads as it did before.
+ * What a projection calls each team, by its path: the label, or the id. The path is
+ * written too when another team has the same id and name (#4250), or a path that
+ * reads like the name. A model without such teams reads as it did before.
  */
-export function teamDisplayNames(report: TeamDependencyReport): Map<string, string> {
+export function teamDisplayNames(report: TeamDependencyReport): Map<string, TeamDisplayName> {
   const nameOf = (team: TeamDependencyTeam): string => team.label ?? team.id;
-  const seen = new Map<string, number>();
   const shared = (team: TeamDependencyTeam): string => JSON.stringify([team.id, nameOf(team)]);
+  const seen = new Map<string, number>();
   for (const team of report.teams) seen.set(shared(team), (seen.get(shared(team)) ?? 0) + 1);
+  const paths = new Set(report.teams.map((team) => team.path));
   return new Map(
-    report.teams.map((team) => {
-      if (seen.get(shared(team)) === 1) return [team.path, nameOf(team)];
-      return [team.path, team.label === undefined ? team.path : `${team.label} (${team.path})`];
+    report.teams.map((team): [string, TeamDisplayName] => {
+      const { label, path } = team;
+      const name = nameOf(team);
+      if (seen.get(shared(team)) === 1 && !paths.has(name)) {
+        return [path, { full: name, label: name }];
+      }
+      return [
+        path,
+        label === undefined ? { full: path, path } : { full: `${label} (${path})`, label, path },
+      ];
     }),
   );
 }

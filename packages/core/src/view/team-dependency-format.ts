@@ -65,7 +65,7 @@ function overlapVia(overlap: StructuralOverlap): string {
 
 export function formatTeamDependenciesAsMarkdown(report: TeamDependencyReport): string {
   const lines: string[] = [];
-  const labels = teamDisplayNames(report);
+  const labels = new Map([...teamDisplayNames(report)].map(([path, { full }]) => [path, full]));
   const nameOf = (path: string): string => labels.get(path) ?? path;
 
   if (report.teams.length === 0) {
