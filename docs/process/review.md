@@ -90,6 +90,17 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
 - `skip-coderabbit` ラベルと本文の ignore コマンドは使わない。Medium 以下には CodeRabbit が走らないので、外す必要がない
 - 仕組みと却下した案は [ADR-3286](../adr/3286-risk-based-review-tiers.md)
 
+#### 段階の理由
+
+**到達状態**: Low より上の PR では、`## Risk` に、段階を決めた理由が分類器の出したとおりの文で並んでいる。ラベルだけで
+段階を上げた PR では、上げた理由が先に 1 行あり、その下に分類器の行が並ぶ（変更が Low なら分類器の行は無い）。
+
+- 写すのは `node scripts/review/tier.ts classify` の JSON の `tierReasons`。段階を決めたファイルを 10 件まで並べ、残りは件数の
+  1 行にまとめたものである（作成者が信頼リストにいないなど、ファイルによらない理由は先頭に来る）。合意済みの Design Doc が裏付ける PR では、check と同じ結果になるように `--closes <N>` を付ける
+- 1 行ずつコードの箇条書きにし、言い換えない。補足は一覧の後に書く。コミットを足して `tierReasons` が変わったら写し直す
+- 同じ行を、check「Review tier」が PR の Checks タブに注釈（`Review tier is <段階>`）で出す。ラベルだけで段階が上がった
+  PR では、注釈がそのことも書く
+
 #### High の PR で人間が読むもの
 
 **到達状態**: High の PR では、Review tier の job summary に変更したファイルを段階ごとに並べた表があり、PR 本文の
@@ -116,7 +127,8 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
   比べ直し、違えば「merge main」を理由に裏付けを外すので、そのときは main を取り込む。渡した後の変化は拾わない。その改訂は
   kompiro がマージした Design の PR である
 
-- 表は Review tier が HEAD から毎回作り直す。PR 本文にファイルの一覧を書かない（コミットを足すと古くなる。TPL-1032）
+- 表は Review tier が HEAD から毎回作り直す。PR 本文にファイルの一覧を書かない（コミットを足すと古くなる。TPL-1032）。
+  `## Risk` に写す段階の理由（上の「段階の理由」）だけは例外で、読むファイルは summary の表で決める
 - job summary に表が無い PR（この表を書く前の Review tier の結果が残っている PR など）は、差分の全部を読むか、
   Review tier を走り直させて表を出してから読む
 - 次の PR は差分の全部を読む（summary がそう出す）。作成者が信頼リストにいない PR、High のファイルが無く
