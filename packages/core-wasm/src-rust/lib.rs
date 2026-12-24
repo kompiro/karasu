@@ -113,6 +113,11 @@ entry_point!(
     resolve_label_placements,
     answers::label_placements
 );
+entry_point!(
+    /// The routes of the edges, for the arguments given as JSON.
+    run_routing_chain,
+    answers::routing
+);
 
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "host")]

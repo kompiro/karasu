@@ -1,9 +1,10 @@
 //! A map and a set in the order of insertion, as JavaScript has them.
 
+use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// Keeps the order its keys were first set in.
 #[derive(Debug)]
@@ -24,6 +25,25 @@ impl<K, V> Default for OrderedMap<K, V> {
 impl<K: Clone + Eq + Hash, V> OrderedMap<K, V> {
     pub fn get_mut(&mut self, key: &K) -> Option<&mut V> {
         self.at.get(key).map(|&at| &mut self.entries[at].1)
+    }
+
+    pub fn get<Q: Eq + Hash + ?Sized>(&self, key: &Q) -> Option<&V>
+    where
+        K: Borrow<Q>,
+    {
+        self.at.get(key).map(|&at| &self.entries[at].1)
+    }
+
+    pub fn entries(&self) -> &[(K, V)] {
+        &self.entries
+    }
+
+    pub fn values(&self) -> impl Iterator<Item = &V> {
+        self.entries.iter().map(|(_, value)| value)
+    }
+
+    pub fn values_mut(&mut self) -> impl Iterator<Item = &mut V> {
+        self.entries.iter_mut().map(|(_, value)| value)
     }
 
     /// Replacing a value keeps the key's place.
@@ -95,5 +115,41 @@ impl<T: Copy + Eq + Hash> Extend<T> for OrderedSet<T> {
 impl<K: Serialize, V: Serialize> Serialize for OrderedMap<K, V> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         self.entries.serialize(serializer)
+    }
+}
+
+impl<K: Clone + Eq + Hash, V> FromIterator<(K, V)> for OrderedMap<K, V> {
+    fn from_iter<I: IntoIterator<Item = (K, V)>>(entries: I) -> Self {
+        let mut map = Self::default();
+        for (key, value) in entries {
+            map.set(key, value);
+        }
+        map
+    }
+}
+
+/// Read from `[[key, value], ...]`, which `[...map]` gives.
+impl<'de, K, V> Deserialize<'de> for OrderedMap<K, V>
+where
+    K: Clone + Eq + Hash + Deserialize<'de>,
+    V: Deserialize<'de>,
+{
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Vec::<(K, V)>::deserialize(deserializer)?
+            .into_iter()
+            .collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::OrderedMap;
+
+    #[test]
+    fn reads_pairs_and_keeps_the_place_of_a_replaced_value() {
+        let read: OrderedMap<String, u8> =
+            serde_json::from_str(r#"[["b",1],["a",2],["b",3]]"#).unwrap();
+        assert_eq!(read.get("b"), Some(&3));
+        assert_eq!(read.entries(), [("b".into(), 3), ("a".into(), 2)]);
     }
 }

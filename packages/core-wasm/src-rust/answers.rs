@@ -11,6 +11,7 @@ use crate::render::crossing_marks::{CrossingMarks, Edge, compute_crossing_marks}
 use crate::render::label_placement::{
     LabelPlacementInput, LabelPlacements, resolve_label_placements,
 };
+use crate::render::routing_call::{RoutingAnswer, RoutingCall};
 use crate::tokens::{Token, TokenType};
 
 #[derive(Serialize)]
@@ -76,19 +77,23 @@ pub enum KrsParse<'a, 't> {
 }
 
 /// What `compute` makes of the arguments in `json`, or why they cannot be read.
-fn of_json<I: DeserializeOwned, T>(json: &str, compute: impl Fn(&I) -> T) -> Result<T, String> {
+fn of_json<I: DeserializeOwned, T>(json: &str, compute: impl FnOnce(I) -> T) -> Result<T, String> {
     let input = serde_json::from_str(json).map_err(|error| error.to_string())?;
-    Ok(compute(&input))
+    Ok(compute(input))
 }
 
 pub fn crossing_marks(edges: &str) -> Result<CrossingMarks, String> {
-    of_json(edges, |edges: &Vec<Edge>| compute_crossing_marks(edges))
+    of_json(edges, |edges: Vec<Edge>| compute_crossing_marks(&edges))
 }
 
 pub fn label_placements(input: &str) -> Result<LabelPlacements, String> {
-    of_json(input, |input: &LabelPlacementInput| {
-        resolve_label_placements(input)
+    of_json(input, |input: LabelPlacementInput| {
+        resolve_label_placements(&input)
     })
+}
+
+pub fn routing(input: &str) -> Result<RoutingAnswer, String> {
+    of_json(input, RoutingCall::run)
 }
 
 #[cfg(test)]
