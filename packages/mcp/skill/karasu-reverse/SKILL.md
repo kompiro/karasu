@@ -1,0 +1,129 @@
+---
+name: karasu-reverse
+description: Turn a GitHub repository into a karasu architecture diagram, down to domains, and show it in the conversation. Use when the user asks to draw, map or reverse-engineer a repository's architecture with karasu, for example "このリポジトリを karasu にして" or "show me the architecture of owner/repo".
+---
+
+# Turn a repository into a karasu diagram
+
+You read the repository with your own tools, write one karasu model (`.krs`),
+validate it with the `check` tool, and draw it with the `show` tool.
+
+- Read the source yourself. Never send source code to the karasu tools: they
+  take only the `.krs` you wrote.
+- Stop at domains. Do not model individual functions, tables or usecases.
+- If you cannot read the repository, say so and ask for access or an upload.
+  Do not draw a model from what you remember about the project.
+
+## 1. Scout
+
+Read in this order, and stop when you can answer the questions below:
+
+1. the README and the top-level directory listing
+2. manifests: `package.json`, `pyproject.toml`, `go.mod`, workspace files
+3. deploy files: `docker-compose.yml`, k8s manifests, `wrangler.toml`, `Procfile`
+4. entry points and route tables of each deployable unit
+
+Answer:
+
+- Who uses it (people), and through which client (web, mobile, CLI)?
+- Which units are deployed or run separately? Each is a `service`.
+- Which outside systems does it call? Each is a `service … [external]`.
+- Which stores does it own? `database`, `queue`, `storage`.
+- What are the bounded contexts inside each service? Each is a `domain`.
+
+A library or a CLI with no server is still one `service`: the thing that runs.
+
+**Split domains at bounded contexts, not at directories or classes.** `Loan`,
+`Hold` and `Checkout` are parts of one `Lending` domain. Two to seven domains
+per service is typical. When a boundary is a guess, mark it `@draft`.
+
+## 2. Write the `.krs`
+
+One file, one `system`. This example uses every construct you need:
+
+```krs
+system Library {
+  label "City Library"
+  description "Lends books and tracks who has them"
+
+  user Member [human] {
+    description "Borrows books"
+  }
+
+  client WebApp [web] {
+    label "Web app"
+  }
+
+  service Api {
+    label "API"
+    description "src/api: the HTTP server"
+
+    domain Lending {
+      label "Lending"
+      description "src/api/loans, src/api/holds"
+      Lending -> Catalog "looks up copies"
+    }
+    domain Catalog {
+      label "Catalog"
+      description "src/api/books"
+    }
+    domain Fines @draft {
+      label "Fines"
+      description "Only a few functions in src/api/loans/fines.ts"
+    }
+  }
+
+  service Mailer {
+    label "Mailer"
+    description "worker/: sends reminders"
+  }
+
+  service Payment [external] {
+    label "Payment provider"
+  }
+
+  database LibraryDb {
+    label "Library DB"
+  }
+
+  queue Reminders {
+    label "Reminders"
+  }
+
+  Member -> WebApp "browses and borrows"
+  WebApp -> Api "calls"
+  Api -> LibraryDb "reads and writes"
+  Api --> Reminders "enqueues"
+  Mailer --> Reminders "consumes"
+  Api -> Payment "charges fines"
+}
+```
+
+Rules:
+
+- Ids are English PascalCase and unique across the whole file. Write `label`
+  and `description` in the user's language.
+- `->` is a synchronous call, `-->` an asynchronous one. Arrows point one way;
+  there is no `<->`.
+- Edges between services, clients, users and stores go in the `system` block.
+  An edge between two domains goes inside the domain that makes the call.
+- An edge label is a verb phrase of a few words.
+- Put the evidence (the paths you read) in `description`.
+- Do not invent. Leave out what the source does not show.
+
+## 3. Check
+
+Call `check` with the whole file. Fix every error and call it again. Fix a
+warning when it points at a mistake; a warning that describes the real system
+can stay. After three failed rounds, tell the user what is still wrong.
+
+## 4. Show
+
+Call `show` with the same file. Then tell the user, briefly:
+
+- what the diagram covers, and that clicking a service opens its domains
+- which parts are `@draft` or a guess, as questions they can answer
+- that they can ask for changes: edit the `.krs`, `check`, and `show` again
+
+If the user wants to keep the model, give them the `.krs` to save as
+`index.krs` in the repository.

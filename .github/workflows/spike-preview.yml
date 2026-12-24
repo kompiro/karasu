@@ -58,6 +58,10 @@ jobs:
       - name: Build (app)
         run: pnpm --filter @karasu-tools/app run build
 
+      # Spike #4285: the MCP App's view, which the /mcp function serves.
+      - name: Build (MCP App view)
+        run: pnpm --filter @karasu-tools/app exec vite build --config vite.mcp.config.ts
+
       - name: Deploy Spike Preview to Cloudflare Pages
         id: deploy
         uses: cloudflare/wrangler-action@v4.1.3

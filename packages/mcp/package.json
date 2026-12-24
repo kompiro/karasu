@@ -1,0 +1,33 @@
+{
+  "name": "@karasu-tools/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Spike #4285: hosted MCP server (skill, check, show). Not for main.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "gen:skill": "tsx scripts/gen-skill.ts",
+    "dev": "tsx scripts/dev.ts"
+  },
+  "dependencies": {
+    "@karasu-tools/core": "workspace:*",
+    "@karasu-tools/i18n": "workspace:*",
+    "@modelcontextprotocol/server": "2.6.0",
+    "fflate": "^0.8.2",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/ext-apps": "2.2.0",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

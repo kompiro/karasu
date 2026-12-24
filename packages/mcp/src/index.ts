@@ -1,0 +1,121 @@
+import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import { memorySkillFiles, SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
+import { z } from "zod";
+import { checkModel, countErrors, formatFindings, MAX_KRS_BYTES, outlineModel } from "./model.js";
+import { shareLink } from "./share-link.js";
+import { SKILL_MD } from "./skill.gen.js";
+
+export const VIEW_URI = "ui://karasu/diagram.html";
+const APP_MIME = "text/html;profile=mcp-app";
+
+export interface KarasuMcpOptions {
+  /** The viewer as one HTML document. Read per request: it is a static asset. */
+  loadViewer: () => Promise<string>;
+}
+
+const krsInput = z.object({
+  krs: z
+    .string()
+    .max(MAX_KRS_BYTES)
+    .describe("The whole .krs model as text. Never source code from the repository."),
+});
+
+const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
+
+const text = (value: string, isError = false) => ({
+  content: [{ type: "text" as const, text: value }],
+  ...(isError && { isError: true }),
+});
+
+/**
+ * The hosted karasu MCP server (spike #4285). Stateless: it keeps no session,
+ * stores nothing and must not log a tool's arguments.
+ */
+export function createKarasuMcp({ loadViewer }: KarasuMcpOptions) {
+  const skills = SkillsExtension.load(memorySkillFiles({ "karasu-reverse/SKILL.md": SKILL_MD }));
+
+  return createMcpHandler(async () => {
+    const server = new McpServer(
+      { name: "karasu", version: "0.0.0-spike" },
+      {
+        extensions: [await skills],
+        instructions:
+          "Draws a software architecture as a karasu diagram. To turn a repository into one, " +
+          "load the karasu-reverse skill, or call the guide tool if you cannot load skills, " +
+          "before writing any .krs.",
+      },
+    );
+
+    // The same text as the skill, for hosts that do not load skills over MCP.
+    server.registerTool(
+      "guide",
+      {
+        title: "How to write a karasu model",
+        description:
+          "Returns how to read a repository and write its karasu model (.krs), with the syntax. " +
+          "Call this before writing .krs, unless the karasu-reverse skill is already loaded.",
+        annotations: READ_ONLY,
+      },
+      async () => text(SKILL_MD.replace(/^---\n[\s\S]*?\n---\n+/, "")),
+    );
+
+    server.registerTool(
+      "check",
+      {
+        title: "Check a karasu model",
+        description: "Validates a .krs model and returns its errors and warnings with positions.",
+        inputSchema: krsInput,
+        annotations: READ_ONLY,
+      },
+      async ({ krs }) => text(formatFindings(await checkModel(krs))),
+    );
+
+    server.registerTool(
+      "show",
+      {
+        title: "Show a karasu diagram",
+        description:
+          "Draws a .krs model as an interactive diagram in the conversation. " +
+          "Call check first: a model with errors is refused.",
+        inputSchema: krsInput,
+        annotations: READ_ONLY,
+        _meta: { ui: { resourceUri: VIEW_URI }, "ui/resourceUri": VIEW_URI },
+      },
+      async ({ krs }) => {
+        const findings = await checkModel(krs);
+        if (countErrors(findings) > 0) {
+          return text(`Not drawn. Fix the errors first.\n${formatFindings(findings)}`, true);
+        }
+        const link = shareLink(krs);
+        return text(
+          [
+            "Drawn for the user, if this host shows MCP Apps.",
+            await outlineModel(krs),
+            link === undefined
+              ? "If the user sees no diagram, give them the .krs to open at https://karasu.kompiro.dev/ ."
+              : `If the user sees no diagram, give them this link exactly as it is: ${link}`,
+          ].join("\n\n"),
+        );
+      },
+    );
+
+    server.registerResource(
+      "karasu diagram",
+      VIEW_URI,
+      { mimeType: APP_MIME, description: "The karasu viewer" },
+      async () => ({
+        contents: [
+          {
+            uri: VIEW_URI,
+            mimeType: APP_MIME,
+            text: await loadViewer(),
+            // No `csp`: the viewer asks the network for nothing.
+            _meta: { ui: { prefersBorder: true } },
+          },
+        ],
+      }),
+    );
+
+    return server;
+  });
+}

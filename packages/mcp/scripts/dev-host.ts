@@ -1,0 +1,46 @@
+// A minimal MCP host for the browser check: it reads the `ui://` resource from
+// the real server and shows it under the spec's default CSP.
+import { AppBridge, PostMessageTransport } from "@modelcontextprotocol/ext-apps/app-bridge";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+
+const params = new URLSearchParams(location.search);
+const krs = await (await fetch("/sample.krs")).text();
+const client = new Client({ name: "dev-host", version: "0" });
+await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", location.href)));
+const { contents } = await client.readResource({ uri: "ui://karasu/diagram.html" });
+await fetch("/view", { method: "PUT", body: (contents[0] as { text: string }).text });
+
+const frame = document.querySelector("iframe")!;
+const bridge = new AppBridge(
+  client,
+  { name: "dev-host", version: "0" },
+  { openLinks: {} },
+  {
+    hostContext: {
+      theme: params.get("theme") === "dark" ? "dark" : "light",
+      locale: "ja-JP",
+      displayMode: "inline",
+      availableDisplayModes: ["inline", "fullscreen"],
+    },
+  },
+);
+bridge.onsizechange = ({ height }) => {
+  if (height) frame.style.height = `${height}px`;
+};
+bridge.onrequestdisplaymode = async ({ mode }) => {
+  document.body.dataset.mode = mode;
+  bridge.setHostContext({
+    theme: "light",
+    displayMode: mode,
+    availableDisplayModes: ["inline", "fullscreen"],
+  });
+  return { mode };
+};
+bridge.oninitialized = async () => {
+  await bridge.sendToolInput({ arguments: { krs } });
+  const result = await client.callTool({ name: "show", arguments: { krs } });
+  await bridge.sendToolResult(result as Parameters<typeof bridge.sendToolResult>[0]);
+  document.body.dataset.done = "true";
+};
+await bridge.connect(new PostMessageTransport(frame.contentWindow!, frame.contentWindow!));
+frame.src = "/view";
