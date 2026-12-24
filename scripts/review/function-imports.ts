@@ -287,8 +287,10 @@ export interface Stop {
  * `workspace` maps a workspace package to its source entry: its `dist/` is that
  * source compiled, and is not built when the guard runs.
  *
- * The lint rule that bans `require` covers `functions/**` only, so here a module
- * that names it at all is a problem.
+ * A computed `import()` counts wherever a kept module writes it, in a function
+ * tree shaking dropped too: esbuild does not report where a call went. The lint
+ * rule that bans `require` covers `functions/**` only, so here a kept module that
+ * names it at all is a problem.
  */
 export async function checkReach(options: {
   root: string;
@@ -452,9 +454,16 @@ interface Bundle {
 // What wrangler passes esbuild that decides which file an import loads
 // (workers-sdk `packages/wrangler/src/deployment-bundle/bundle.ts`): no
 // `platform`, so esbuild's `browser` and its `mainFields`; these conditions;
-// `.js` read as JSX; no `preserveSymlinks`, so a link resolves from its target.
+// `.js` read as JSX; no `preserveSymlinks`, so a link resolves from its target;
+// `NODE_ENV` as a deploy sets it, which decides the branches esbuild drops.
 const WRANGLER_CONDITIONS = ["workerd", "worker", "browser"];
 const WRANGLER_LOADER = { ".js": "jsx", ".mjs": "jsx", ".cjs": "jsx" } as const;
+const WRANGLER_DEFINE = {
+  "process.env.NODE_ENV": '"production"',
+  "global.process.env.NODE_ENV": '"production"',
+  "globalThis.process.env.NODE_ENV": '"production"',
+  "navigator.userAgent": '"Cloudflare-Workers"',
+} as const;
 
 const wranglerOptions = (root: string) =>
   ({
@@ -464,6 +473,7 @@ const wranglerOptions = (root: string) =>
     format: "esm",
     conditions: WRANGLER_CONDITIONS,
     loader: WRANGLER_LOADER,
+    define: WRANGLER_DEFINE,
     logLevel: "silent",
   }) as const;
 

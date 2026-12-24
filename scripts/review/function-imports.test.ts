@@ -731,6 +731,25 @@ describe("checkReach (#3827)", () => {
     expect(reached).not.toContain("lib/d.ts");
   });
 
+  it("keeps the branch a deploy takes on NODE_ENV", async () => {
+    const { problems } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/a.ts":
+        'import { p } from "../other/p";\nimport { d } from "../other/d";\nexport const a = process.env.NODE_ENV === "production" ? p() : d();\n',
+      "other/p.ts": "export const p = () => 1;\n",
+      "other/d.ts": "export const d = () => 2;\n",
+    });
+    expect(problems).toEqual(["other/p.ts: off the boundary, imported by lib/a.ts"]);
+  });
+
+  it("fails on a computed import() in a function tree shaking dropped", async () => {
+    const { problems } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/a.ts": "export const a = 1;\nexport const load = (n: string) => import(n);\n",
+    });
+    expect(problems).toEqual(["lib/a.ts:2: computed import specifier"]);
+  });
+
   it("accepts a bundled .json on the boundary", async () => {
     const { problems, reached } = await reach({
       "functions/f.ts": ENTRY,
