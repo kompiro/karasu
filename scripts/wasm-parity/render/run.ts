@@ -6,7 +6,8 @@
 //   pnpm wasm-parity:render --show 123              arguments and both values of one public input
 //   pnpm wasm-parity:render --self-test             the check itself
 //
-// Numbers may differ by one rounding step (compare.ts); everything else is equal.
+// Numbers may differ by one rounding step (compare.ts); everything else is equal,
+// but for a few near ties (`nearTies`).
 // The expected values come from the commit in ../reference.txt.
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -25,11 +26,16 @@ import {
   ROOT,
 } from "../shared.ts";
 import { differences } from "./compare.ts";
-import { buildRenderCorpus } from "./corpus.ts";
+import { buildRenderCorpus, nudged } from "./corpus.ts";
 import { RENDER_FAULTS } from "./faults.ts";
+import { plantRule, RULES } from "./rules.ts";
 import { RENDER_UNITS, type Answer, type RenderInput, type RenderUnit } from "./units.ts";
 
 const UNITS = Object.keys(RENDER_UNITS) as RenderUnit[];
+/** How often a near tie may be the reason for a difference: once in this many inputs of a unit. */
+const TIES_ONE_IN = 2000;
+/** How many slightly moved copies of an input decide whether it is a near tie. */
+const NUDGES = 60;
 const SHARDS = Math.min(6, availableParallelism());
 const ownFile = (name: string) => readFileSync(join(import.meta.dirname, name), "utf8");
 
@@ -139,7 +145,56 @@ function mismatch(expected: Answer | undefined, actual: Answer | undefined): str
   return differences(expected.value, actual.value);
 }
 
-function report({ inputs, expected }: Corpus, units: RenderUnit[], actual: Answers): number {
+const tiesAllowed = (inputs: RenderInput[], unit: RenderUnit) =>
+  Math.floor(inputs.filter((input) => input.unit === unit).length / TIES_ONE_IN);
+
+/**
+ * The differing inputs where the two sides picked between candidates that are as
+ * good as equal: moving the coordinates by a billionth makes the TypeScript
+ * version give the port's answer itself. Matching its last bit is not a goal
+ * (#4257). Never so for a call the program made, and a unit with more of them
+ * than `tiesAllowed` keeps none: a wrong rule for ties shows that way.
+ */
+async function nearTies(corpus: Corpus, reference: string, actual: Answers): Promise<Set<number>> {
+  const { inputs, expected } = corpus;
+  const ties = new Set<number>();
+  const doubtful = inputs.flatMap(({ kind }, i) =>
+    kind !== "recorded" && actual[i] !== undefined && mismatch(expected[i], actual[i]).length > 0
+      ? [i]
+      : [],
+  );
+  const asked = UNITS.flatMap((unit) => {
+    const own = doubtful.filter((i) => inputs[i]?.unit === unit);
+    return own.length > tiesAllowed(inputs, unit) ? [] : own;
+  });
+  if (asked.length === 0) return ties;
+  const dir = mkdtempSync(join(tmpdir(), "wasm-parity-ties-"));
+  try {
+    const file = join(dir, "nudged.jsonl");
+    const copies = asked.flatMap((i) =>
+      Array.from({ length: NUDGES }, (_, n) =>
+        JSON.stringify({ ...inputs[i], args: nudged(inputs[i]?.args, `${i} ${n}`) }),
+      ),
+    );
+    writeFileSync(file, copies.join("\n"), { mode: 0o600 });
+    (await answers(reference, file)).forEach((answer, n) => {
+      const i = asked[Math.floor(n / NUDGES)]!;
+      if (answer !== undefined && "value" in answer && mismatch(answer, actual[i]).length === 0) {
+        ties.add(i);
+      }
+    });
+    return ties;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function report(
+  { inputs, expected }: Corpus,
+  units: RenderUnit[],
+  actual: Answers,
+  ties: Set<number>,
+): number {
   const rows: Record<string, Record<string, number>> = {};
   const groups = new Map<string, { count: number; first: number; example: string }>();
   const size = (i: number) => JSON.stringify(inputs[i]?.args).length;
@@ -151,10 +206,15 @@ function report({ inputs, expected }: Corpus, units: RenderUnit[], actual: Answe
       differ: 0,
       hidden: 0,
       "hidden differ": 0,
+      "near ties": 0,
     });
     row[hidden ? "hidden" : "inputs"]!++;
     const found = mismatch(expected[i], actual[i]);
     if (found.length === 0) return;
+    if (ties.has(i)) {
+      row["near ties"]!++;
+      return;
+    }
     bad++;
     row[hidden ? "hidden differ" : "differ"]!++;
     if (hidden) return;
@@ -202,7 +262,32 @@ async function selfTest(corpus: Corpus, reference: string): Promise<boolean> {
       return missed.length === 0;
     }),
   );
-  return same === 0 && seen.every(Boolean);
+  const work = mkdtempSync(join(tmpdir(), "wasm-parity-rules-"));
+  try {
+    const names = Object.keys(RULES);
+    const reached: boolean[] = [];
+    // Each runs in one process; as many at once as the shards of a comparison.
+    const next = async (): Promise<void> => {
+      for (let name = names.shift(); name !== undefined; name = names.shift()) {
+        const { unit } = RULES[name]!;
+        const into = join(work, String(names.length));
+        plantRule(referenceCore(), into, name);
+        const found: Answers = [];
+        for (const [i, a] of await child(`typescript|${into}`, corpus.file, "0/1", [unit])) {
+          found[i] = a;
+        }
+        const count = differs(found).length;
+        // More than near ties could explain away.
+        const enough = count > tiesAllowed(corpus.inputs, unit);
+        reached.push(enough);
+        console.log(`${enough ? "reached" : "NOT REACHED ENOUGH"}, ${count} differ: ${name}`);
+      }
+    };
+    await Promise.all(Array.from({ length: SHARDS }, next));
+    return same === 0 && seen.every(Boolean) && reached.every(Boolean);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
 }
 
 async function main(): Promise<number> {
@@ -245,8 +330,15 @@ async function main(): Promise<number> {
     return own.every((a) => a !== undefined && "missing" in a);
   });
   if (absent.length > 0) throw new Error(`the port does not have ${absent.join(", ")}`);
-  const bad = report(corpus, units, actual);
-  console.log(bad === 0 ? "All inputs match." : `${bad} inputs differ.`);
+  const ties = await nearTies(corpus, reference, actual);
+  const bad = report(corpus, units, actual, ties);
+  console.log(
+    bad === 0
+      ? ties.size === 0
+        ? "All inputs match."
+        : "All other inputs match."
+      : `${bad} inputs differ.`,
+  );
   return bad === 0 ? 0 : 1;
 }
 
