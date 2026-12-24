@@ -7,6 +7,7 @@ import { generatedCalls } from "./generated.ts";
 import { readLines } from "./lines.ts";
 import { mutateRender } from "./render-mutations.ts";
 import type { RenderInput, RenderUnit } from "./units.ts";
+import { VIEW_MUTATIONS } from "./view-mutations.ts";
 
 /** Changed copies made of each recorded call. */
 const COPIES: Record<RenderUnit, number> = {
@@ -14,6 +15,11 @@ const COPIES: Record<RenderUnit, number> = {
   "label-placement": 3,
   routing: 1,
   render: 1,
+  deploy: 3,
+  org: 3,
+  "org-tree": 3,
+  "team-graph": 4,
+  matrix: 2,
 };
 const COORDINATES = new Set(["x", "y", "width", "height"]);
 /** Whole, half and grid steps: what puts two things on the same line, or just off it. */
@@ -48,6 +54,12 @@ const FIELDS: Partial<Record<RenderUnit, (items: Item[], random: Random) => void
       if (random(8) === 0) label.fontSize = 8 + random(12);
     }
   },
+};
+
+/** The units whose input is a model's view: changed by what it says, not by coordinates. */
+const MUTATE_VIEW: Partial<Record<RenderUnit, (args: unknown[], random: Random) => void>> = {
+  render: mutateRender,
+  ...VIEW_MUTATIONS,
 };
 
 /** Changes what `FIELDS` names, and the order of the first list. */
@@ -110,7 +122,8 @@ export function buildRenderCorpus(recorded: string, key: string): RenderInput[] 
     const seen = new Set([JSON.stringify(call.args)]);
     for (let copy = 0; copy < COPIES[call.unit]; copy++) {
       const changed = { unit: call.unit, args: mutate(call.args, random) as unknown[] };
-      if (call.unit === "render") mutateRender(changed.args, random);
+      const mutateView = MUTATE_VIEW[call.unit];
+      if (mutateView) mutateView(changed.args, random);
       // One copy keeps everything but the coordinates.
       else if (copy > 0) mutateFields(changed, random);
       const text = JSON.stringify(changed.args);

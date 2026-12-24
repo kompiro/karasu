@@ -8,12 +8,17 @@ use crate::lexer::keywords::KEYWORDS;
 use crate::lexer::krs;
 use crate::parser::{ParseResult, TooDeep};
 use crate::render::crossing_marks::{CrossingMarks, Edge, compute_crossing_marks};
+use crate::render::deploy_renderer::DeployCall;
 use crate::render::label_placement::{
     LabelPlacementInput, LabelPlacements, resolve_label_placements,
 };
 
+use crate::render::matrix_svg::{MatrixAnswer, MatrixCall};
+use crate::render::org_renderer::OrgCall;
+use crate::render::org_tree_renderer::OrgTreeCall;
 use crate::render::render_call::{RenderAnswer, RenderCall};
 use crate::render::routing_call::{RoutingAnswer, RoutingCall};
+use crate::render::team_dependency_graph::TeamGraphCall;
 use crate::tokens::{Token, TokenType};
 
 #[derive(Serialize)]
@@ -100,6 +105,26 @@ pub fn routing(input: &str) -> Result<RoutingAnswer, String> {
 
 pub fn render(input: &str) -> Result<RenderAnswer, String> {
     of_json(input, RenderCall::run)
+}
+
+pub fn deploy(input: &str) -> Result<String, String> {
+    of_json(input, DeployCall::run)
+}
+
+pub fn matrix(input: &str) -> Result<MatrixAnswer, String> {
+    of_json(input, MatrixCall::run)
+}
+
+pub fn org(input: &str) -> Result<String, String> {
+    of_json(input, OrgCall::run)
+}
+
+pub fn org_tree(input: &str) -> Result<String, String> {
+    of_json(input, OrgTreeCall::run)
+}
+
+pub fn team_graph(input: &str) -> Result<String, String> {
+    of_json(input, TeamGraphCall::run)
 }
 
 #[cfg(test)]

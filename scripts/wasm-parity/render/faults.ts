@@ -32,6 +32,9 @@ const svg = (change: (svg: string) => string) => (value: unknown) => {
   drawing.svg = change(drawing.svg);
 };
 
+/** The units that answer an SVG. */
+const DRAWN: RenderUnit[] = ["render", "deploy", "org", "org-tree", "team-graph", "matrix"];
+
 export const RENDER_FAULTS: Record<
   string,
   { units: RenderUnit[]; plant: (value: unknown) => void }
@@ -99,17 +102,18 @@ export const RENDER_FAULTS: Record<
     }),
   },
   "an attribute lost from the SVG": {
-    units: ["render"],
+    units: DRAWN,
     plant: svg((s) => s.replace(/ fill="[^"]*"/, "")),
   },
-  "another colour": { units: ["render"], plant: svg((s) => s.replace(/fill="#./, 'fill="#5')) },
+  "another colour": { units: DRAWN, plant: svg((s) => s.replace(/fill="#./, 'fill="#5')) },
   "an element drawn later": {
-    units: ["render"],
+    units: DRAWN,
     plant: svg((s) => s.replace(/(<rect [^>]*\/>)([\s\S]*)(<\/svg>)$/, "$2$1$3")),
   },
-  "a wrong text": { units: ["render"], plant: svg((s) => s.replace(/<\/text>/, ".</text>")) },
+  "a wrong text": { units: DRAWN, plant: svg((s) => s.replace(/<\/text>/, ".</text>")) },
   "a line somewhere else": {
-    units: ["render"],
+    // A matrix has no path.
+    units: DRAWN.filter((unit) => unit !== "matrix"),
     plant: svg((s) => s.replace(/ d="M\s*(-?\d+)/, (_, x) => ` d="M${Number(x) + 1}`)),
   },
   "a lost diagnostic": {

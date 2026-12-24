@@ -1,6 +1,6 @@
 // JSON lines of any size (#4257): a string cannot hold more than 512 MB, and the
 // recorded pages of all models come near that.
-import { closeSync, openSync, readFileSync, renameSync, writeSync } from "node:fs";
+import { closeSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
 export function writeLines(file: string, values: Iterable<unknown>): void {
   // Another run may read the file as soon as it is there.
@@ -8,7 +8,7 @@ export function writeLines(file: string, values: Iterable<unknown>): void {
   const out = openSync(partial, "w", 0o600);
   let pending: string[] = [];
   const flush = () => {
-    if (pending.length > 0) writeSync(out, `${pending.join("\n")}\n`);
+    if (pending.length > 0) writeFileSync(out, `${pending.join("\n")}\n`);
     pending = [];
   };
   for (const value of values) {

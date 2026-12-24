@@ -29,7 +29,7 @@ import { differences } from "./compare.ts";
 import { buildRenderCorpus, nudged } from "./corpus.ts";
 import { RENDER_FAULTS } from "./faults.ts";
 import { readLines, writeLines } from "./lines.ts";
-import { plantRule, RULES } from "./rules.ts";
+import { plantRule, RULES, widerText } from "./rules.ts";
 import { RENDER_UNITS, type Answer, type RenderInput, type RenderUnit } from "./units.ts";
 
 const UNITS = Object.keys(RENDER_UNITS) as RenderUnit[];
@@ -37,6 +37,10 @@ const UNITS = Object.keys(RENDER_UNITS) as RenderUnit[];
 const TIES_ONE_IN = 2000;
 /** How many slightly moved copies of an input decide whether it is a near tie. */
 const NUDGES = 60;
+/** The units whose arguments hold coordinates; the others place the cards by their text. */
+const PLACED: readonly RenderUnit[] = ["crossing-marks", "label-placement", "routing"];
+/** By how much text is made wider for the others. */
+const WIDER = [1e-9, 1e-10, 1e-11, 1e-12, 3e-13].flatMap((share) => [share, -share]);
 const SHARDS = Math.min(6, availableParallelism());
 const ownFile = (name: string) => readFileSync(join(import.meta.dirname, name), "utf8");
 
@@ -54,6 +58,8 @@ function recording(): string {
       "record.vitest.config.ts",
       "models.ts",
       "random-model.ts",
+      "random-views.ts",
+      "view-calls.ts",
       "encode.ts",
       "units.ts",
       "routing.ts",
@@ -101,6 +107,20 @@ function child(side: string, corpusFile: string, selection: string, units: strin
   });
 }
 
+/** `work` on every item, as many at once as the shards of a comparison: each holds its answers. */
+async function inTurn<T, R>(
+  items: readonly T[],
+  work: (item: T, i: number) => Promise<R>,
+): Promise<R[]> {
+  const out: R[] = [];
+  const left = items.entries();
+  const next = async (): Promise<void> => {
+    for (const [i, item] of left) out[i] = await work(item, i);
+  };
+  await Promise.all(Array.from({ length: SHARDS }, next));
+  return out;
+}
+
 async function answers(side: string, corpusFile: string, units = UNITS): Promise<Answers> {
   const shards = Array.from({ length: SHARDS }, (_, i) =>
     child(side, corpusFile, `${i}/${SHARDS}`, units),
@@ -122,6 +142,9 @@ async function corpusOf(reference: string): Promise<Corpus> {
   const makers = [
     "corpus.ts",
     "render-mutations.ts",
+    "render-call.ts",
+    "lines.ts",
+    "view-mutations.ts",
     "generated.ts",
     "generated-routing.ts",
     "encode.ts",
@@ -171,8 +194,8 @@ const tiesAllowed = (inputs: RenderInput[], unit: RenderUnit) =>
 
 /**
  * The differing inputs where the two sides picked between candidates that are as
- * good as equal: moving the coordinates by a billionth makes the TypeScript
- * version give the port's answer itself. Matching its last bit is not a goal
+ * good as equal: moving the coordinates by a billionth, or making the text wider by
+ * as little, makes the TypeScript version give the port's answer itself. Matching its last bit is not a goal
  * (#4257). Never so for a call the program made, and a unit with more of them
  * than `tiesAllowed` keeps none: a wrong rule for ties shows that way.
  */
@@ -194,15 +217,7 @@ async function nearTies(corpus: Corpus, reference: string, actual: Answers): Pro
   const dir = mkdtempSync(join(tmpdir(), "wasm-parity-ties-"));
   try {
     const file = join(dir, "nudged.jsonl");
-    const copies = asked.flatMap((i) =>
-      Array.from({ length: NUDGES }, (_, n) => ({
-        ...inputs[i],
-        args: nudged(inputs[i]?.args, `${i} ${n}`),
-      })),
-    );
-    writeLines(file, copies);
-    (await answers(reference, file)).forEach((answer, n) => {
-      const i = asked[Math.floor(n / NUDGES)]!;
+    const judge = (i: number, answer: Answer | undefined) => {
       if (
         answer !== undefined &&
         "value" in answer &&
@@ -210,7 +225,31 @@ async function nearTies(corpus: Corpus, reference: string, actual: Answers): Pro
       ) {
         ties.add(i);
       }
-    });
+    };
+    const placed = asked.filter((i) => PLACED.includes(inputs[i]!.unit));
+    const copies = placed.flatMap((i) =>
+      Array.from({ length: NUDGES }, (_, n) => ({
+        ...inputs[i],
+        args: nudged(inputs[i]?.args, `${i} ${n}`),
+      })),
+    );
+    writeLines(file, copies);
+    if (placed.length > 0) {
+      (await answers(reference, file)).forEach((answer, n) =>
+        judge(placed[Math.floor(n / NUDGES)]!, answer),
+      );
+    }
+    const others = asked.filter((i) => !placed.includes(i));
+    writeLines(
+      file,
+      others.map((i) => inputs[i]),
+    );
+    for (const [n, share] of others.length > 0 ? WIDER.entries() : []) {
+      const into = join(dir, String(n));
+      widerText(referenceCore(), into, share);
+      const found = await child(`typescript|${into}`, file, "0/1");
+      for (const [at, answer] of found) judge(others[at]!, answer);
+    }
     return ties;
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -278,44 +317,38 @@ async function selfTest(corpus: Corpus, reference: string): Promise<boolean> {
     );
   const same = differs(await answers(reference, corpus.file)).length;
   console.log(`TypeScript against itself: ${same} of ${corpus.inputs.length} differ (expected 0)`);
-  const seen = await Promise.all(
-    Object.entries(RENDER_FAULTS).map(async ([name, { units }]) => {
-      const found: Answers = [];
-      for (const [i, a] of await child(`${reference}|${name}`, corpus.file, "0/4")) found[i] = a;
-      const bad = differs(found);
-      const missed = units.filter((unit) => !bad.includes(unit));
-      console.log(
-        missed.length === 0
-          ? `seen in ${bad.length}: ${name}`
-          : `NOT SEEN in ${missed.join(", ")}: ${name}`,
-      );
-      return missed.length === 0;
-    }),
-  );
+  const seen = await inTurn(Object.entries(RENDER_FAULTS), async ([name, { units }]) => {
+    const found: Answers = [];
+    const side = `${reference}|${name}`;
+    for (const [i, a] of await child(side, corpus.file, "0/4", units)) found[i] = a;
+    const bad = differs(found);
+    const missed = units.filter((unit) => !bad.includes(unit));
+    console.log(
+      missed.length === 0
+        ? `seen in ${bad.length}: ${name}`
+        : `NOT SEEN in ${missed.join(", ")}: ${name}`,
+    );
+    return missed.length === 0;
+  });
   const work = mkdtempSync(join(tmpdir(), "wasm-parity-rules-"));
   try {
-    const names = Object.keys(RULES);
-    const reached: boolean[] = [];
-    // Each runs in one process; as many at once as the shards of a comparison.
-    const next = async (): Promise<void> => {
-      for (let name = names.shift(); name !== undefined; name = names.shift()) {
-        const { unit } = RULES[name]!;
-        const into = join(work, String(names.length));
-        plantRule(referenceCore(), into, name);
-        const found: Answers = [];
-        // The routing has far more inputs, and the made-up ones reach all of its rules.
-        const inputs = unit === "routing" ? `${unit}/generated` : unit;
-        for (const [i, a] of await child(`typescript|${into}`, corpus.file, "0/1", [inputs])) {
-          found[i] = a;
-        }
-        const count = differs(found).length;
-        // More than near ties could explain away.
-        const enough = count > tiesAllowed(corpus.inputs, unit);
-        reached.push(enough);
-        console.log(`${enough ? "reached" : "NOT REACHED ENOUGH"}, ${count} differ: ${name}`);
+    const reached = await inTurn(Object.entries(RULES), async ([name, rule], n) => {
+      const { unit } = rule;
+      const into = join(work, String(n));
+      plantRule(referenceCore(), into, name);
+      const found: Answers = [];
+      // The routing has far more inputs, and the made-up ones reach all of its rules.
+      const inputs = unit === "routing" ? `${unit}/generated` : unit;
+      for (const [i, a] of await child(`typescript|${into}`, corpus.file, "0/1", [inputs])) {
+        // A copy that cannot run has noticed nothing.
+        if ("value" in a) found[i] = a;
       }
-    };
-    await Promise.all(Array.from({ length: SHARDS }, next));
+      const count = differs(found).length;
+      // More than near ties could explain away.
+      const enough = count > tiesAllowed(corpus.inputs, unit);
+      console.log(`${enough ? "reached" : "NOT REACHED ENOUGH"}, ${count} differ: ${name}`);
+      return enough;
+    });
     return same === 0 && seen.every(Boolean) && reached.every(Boolean);
   } finally {
     rmSync(work, { recursive: true, force: true });

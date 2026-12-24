@@ -8,11 +8,12 @@
 import { createHash } from "node:crypto";
 import type { CoreParts } from "./units.ts";
 
-type Json = Record<string, unknown>;
-/** Edges with the same number are one object. */
-const SAME = "sameEdge";
+export type Json = Record<string, unknown>;
+/** Objects with the same number are one object. */
+const SAME = "sameObject";
 
-const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null;
+export const isObject = (value: unknown): value is Json =>
+  typeof value === "object" && value !== null;
 
 /** Calls `visit` on every object below `value`, on a shared one each time it is met. */
 function walk(value: unknown, visit: (node: Json) => void): void {
@@ -27,10 +28,13 @@ function walk(value: unknown, visit: (node: Json) => void): void {
 
 const isEdge = (node: Json) => typeof node.from === "string" && typeof node.to === "string";
 
-function copy(value: unknown, same: Map<unknown, number>): unknown {
+/** `value` with the objects in `same` numbered, wherever they stand, a key of a Map too. */
+export function copy(value: unknown, same: Map<unknown, number>): unknown {
   if (!isObject(value) || value instanceof Set) return value;
   if (Array.isArray(value)) return value.map((v) => copy(v, same));
-  if (value instanceof Map) return new Map([...value].map(([k, v]) => [k, copy(v, same)]));
+  if (value instanceof Map) {
+    return new Map([...value].map(([k, v]) => [copy(k, same), copy(v, same)]));
+  }
   const out: Json = {};
   for (const [k, v] of Object.entries(value)) out[k] = copy(v, same);
   const number = same.get(value);
@@ -41,13 +45,18 @@ function copy(value: unknown, same: Map<unknown, number>): unknown {
 /** The last segment of a node path as its key spells it: `Shop."a.b"` gives `"a.b"`. */
 const lastSegment = (key: string) => /(?:"(?:[^"\\]|\\.)*"|[^."]*)$/.exec(key)?.[0] ?? key;
 
-function ownStyles(styles: Json, slice: unknown): Json {
+export function ownStyles(styles: Json, slice: unknown): Json {
   const ids = new Set<string>();
-  walk(slice, ({ id }) => {
-    if (typeof id === "string") ids.add(id).add(JSON.stringify(id));
+  // A deploy container is named by the node it holds the units of.
+  walk(slice, ({ id, serviceId }) => {
+    for (const name of [id, serviceId]) {
+      if (typeof name === "string") ids.add(name).add(JSON.stringify(name));
+    }
   });
   const own = (field: string, idOf: (key: string) => string) =>
-    new Map([...(styles[field] as Map<string, unknown>)].filter(([key]) => ids.has(idOf(key))));
+    new Map(
+      [...((styles[field] ?? []) as Map<string, unknown>)].filter(([key]) => ids.has(idOf(key))),
+    );
   // `id@annotation` is the id with a variant; an id may hold an `@` itself.
   const bare = (key: string) => (ids.has(key) ? key : key.slice(0, key.lastIndexOf("@")));
   return {
@@ -145,11 +154,38 @@ export function captureLayout(args: unknown[], core: CoreParts): { args: unknown
   return captureRender([slice, styles, undefined, ownerIndex, displayMode, undefined, plain]);
 }
 
-/** Undoes `SAME` in decoded arguments. */
-export function restoreRender(args: unknown[]): unknown[] {
+/**
+ * Makes the encoded copies of a shared object one object, so that a change to it
+ * is a change everywhere: `restoreShared` keeps the first copy only.
+ */
+export function joinShared<T>(whole: T): T {
+  const byNumber = new Map<unknown, unknown>();
+  const join = (value: unknown): unknown => {
+    if (!isObject(value)) return value;
+    const first = byNumber.get(value[SAME]);
+    if (first !== undefined) return first;
+    if (value[SAME] !== undefined) byNumber.set(value[SAME], value);
+    for (const [k, v] of Object.entries(value)) value[k] = join(v);
+    return value;
+  };
+  return join(whole) as T;
+}
+
+/** The options in encoded arguments, made where the call gave none. */
+export function optionsAt(args: unknown[], at: number): Json {
+  const given = args[at] as Json | undefined;
+  if (given === undefined || given.$ === "undefined") args[at] = {};
+  return args[at] as Json;
+}
+
+/** Undoes `SAME` in a decoded value. */
+export function restoreShared<T>(whole: T): T {
   const byNumber = new Map<unknown, unknown>();
   const restore = (value: unknown): unknown => {
-    if (!isObject(value) || value instanceof Map || value instanceof Set) return value;
+    if (!isObject(value) || value instanceof Set) return value;
+    if (value instanceof Map) {
+      return new Map([...value].map(([k, v]) => [restore(k), restore(v)]));
+    }
     if (Array.isArray(value)) return value.map(restore);
     const { [SAME]: number, ...own } = value;
     if (number !== undefined && byNumber.has(number)) return byNumber.get(number);
@@ -157,5 +193,10 @@ export function restoreRender(args: unknown[]): unknown[] {
     if (number !== undefined) byNumber.set(number, own);
     return own;
   };
-  return [restore(args[0]), ...args.slice(1)];
+  return restore(whole) as T;
 }
+
+export const restoreRender = ([slice, ...rest]: unknown[]): unknown[] => [
+  restoreShared(slice),
+  ...rest,
+];

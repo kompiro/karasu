@@ -48,6 +48,10 @@ pub struct CardDetail {
     /// The full path of the node; ghosts and stubs have none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<Vec<String>>,
+    /// The id of the node in the model, where that is not the card's: a deploy unit
+    /// may have several cards.
+    #[serde(skip)]
+    pub model_id: Option<String>,
     pub label: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tags: Option<Vec<String>>,
@@ -100,6 +104,11 @@ impl LayoutNode {
     pub fn style_path(&self) -> Option<&[String]> {
         self.card.path.as_deref().or(self.source_path.as_deref())
     }
+
+    /// The id the model has for the node the card shows.
+    pub fn model_id(&self) -> &str {
+        self.card.model_id.as_deref().unwrap_or(&self.id)
+    }
 }
 
 /// The cards by the id an edge names them with.
@@ -143,6 +152,14 @@ pub struct FrameDetail {
     /// The full path of the node the frame is of.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<Vec<String>>,
+    /// Of a deploy container: the id of the node it realizes, where that names
+    /// nothing else.
+    #[serde(skip)]
+    pub realized_node_id: Option<String>,
+    /// Of a deploy container: the kind all its units are of. Also set on the frame
+    /// around those of the jobs.
+    #[serde(skip)]
+    pub kind_band: Option<String>,
 }
 
 /// What a canvas is grouped by.

@@ -1,15 +1,15 @@
 // Changes to a recorded call of `render()` (#4257), on its encoded arguments:
 // another slice, or another setting, than any drawn model has.
 import type { Random } from "../corpus.ts";
+import { joinShared, optionsAt, type Json } from "./render-call.ts";
 
-type Json = Record<string, unknown>;
 type Encoded = { $: string; v: unknown[] };
 
 const TEXTS = [
   "x",
   "決済",
   "注文を受け付けて在庫を引き当てるサービス",
-  "🐦 bird",
+  "🐦 <bird> & co",
   "A label far too long for one line of any card on the canvas",
   "",
 ];
@@ -18,7 +18,7 @@ const TEAMS = ["alpha", "beta", "9", "あ"];
 /** Changes a call in place in one to four ways. Shared edges stay one object by number. */
 export function mutateRender(args: unknown[], random: Random): void {
   const of = <T>(items: readonly T[]): T => items[random(items.length)]!;
-  const slice = args[0] as Record<string, Json[]>;
+  const slice = joinShared(args[0]) as Record<string, Json[]>;
   const styles = args[1] as Record<string, Encoded>;
   const cards = slice.childNodes ?? [];
   const edges = slice.childEdges ?? [];
@@ -26,7 +26,7 @@ export function mutateRender(args: unknown[], random: Random): void {
     ...cards,
     ...(slice.systems ?? []).flatMap((s) => (s.children as Json[]) ?? []),
   ];
-  const options = () => (args[6] ??= {}) as Json;
+  const options = () => optionsAt(args, 6);
   const map = (entries: [unknown, unknown][]) => ({ $: "Map", v: entries });
   // The last one stays: a change picked later may want one.
   const drop = (items: unknown[]) => {
@@ -119,7 +119,7 @@ export function mutateRender(args: unknown[], random: Random): void {
       },
       () => {
         for (let i = 1 + random(6); i > 0; i--) {
-          const { sameEdge: _, ...edge } = of(edges);
+          const { sameObject: _, ...edge } = of(edges);
           edges.push({ ...edge, from: of(cards)?.id ?? edge.from, to: of(cards)?.id ?? edge.to });
         }
       },

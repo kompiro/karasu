@@ -105,5 +105,6 @@ fn own_facets(edge: &LayoutEdge, drawing: &Drawing) -> Vec<String> {
 fn end_facets<'a>(edge: &LayoutEdge, end: End, drawing: &Drawing<'a>) -> Facets<'a> {
     let card = drawing.canvas.nodes.get(edge.key(end));
     let path = card.and_then(|card| card.style_path());
-    drawing.facets_of(edge.id(end), path)
+    let id = edge.id(end);
+    drawing.facets_of([id, id], path)
 }
