@@ -1,0 +1,290 @@
+[
+  {
+    "unit": "deploy",
+    "file": "renderer/deploy-layout.ts",
+    "from": "if (processed.has(node)) continue;",
+    "to": "if (processed.has(node)) break;"
+  },
+  {
+    "unit": "deploy",
+    "file": "renderer/deploy-layout.ts",
+    "from": "currentX + containerW > startX + widthBudget",
+    "to": "currentX + containerW >= startX + widthBudget"
+  },
+  {
+    "unit": "deploy",
+    "file": "renderer/deploy-layout.ts",
+    "from": "if (grid.widthBound) widthBound = true;",
+    "to": ""
+  },
+  {
+    "unit": "deploy",
+    "file": "renderer/deploy-layout.ts",
+    "from": "hasDescription: !!deployUnitDescription(unit)",
+    "to": "hasDescription: deployUnitDescription(unit) !== undefined"
+  },
+  {
+    "unit": "deploy",
+    "file": "renderer/deploy-layout.ts",
+    "from": "labels?.jobBand ?? JOB_BAND_LABEL",
+    "to": "labels?.jobBand || JOB_BAND_LABEL"
+  },
+  {
+    "unit": "deploy",
+    "file": "renderer/deploy-layout.ts",
+    "from": "labels?.unclassified ?? UNCLASSIFIED_LABEL",
+    "to": "labels?.unclassified || UNCLASSIFIED_LABEL"
+  },
+  {
+    "unit": "deploy",
+    "file": "renderer/deploy-layout.ts",
+    "from": "predecessorsMap.get(edge.to)!.push(edge.from);",
+    "to": "if (!predecessorsMap.get(edge.to)!.includes(edge.from)) predecessorsMap.get(edge.to)!.push(edge.from);"
+  },
+  {
+    "unit": "deploy",
+    "file": "renderer/deploy-layout.ts",
+    "from": "    if (block.widthBound) widthBound = true;\n\n    const bandWidth",
+    "to": "    const bandWidth"
+  },
+  {
+    "unit": "deploy",
+    "file": "renderer/deploy-layout.ts",
+    "from": "true, // bareNodeKeys: unclassified units key by bare id\n    );\n    if (block.widthBound) widthBound = true;",
+    "to": "true, // bareNodeKeys: unclassified units key by bare id\n    );"
+  },
+  {
+    "unit": "deploy",
+    "file": "renderer/deploy-layout.ts",
+    "from": "new Map(containers.map((c) => [c.id, c]))",
+    "to": "new Map([...containers].reverse().map((c) => [c.id, c]))"
+  },
+  {
+    "unit": "deploy",
+    "file": "renderer/deploy-layout.ts",
+    "from": "new Map(containers.map((c) => [c.id, c]))",
+    "to": "new Map(containers.filter((c) => !c.ghost).map((c) => [c.id, c]))"
+  },
+  {
+    "unit": "deploy",
+    "file": "renderer/deploy-unit-grid.ts",
+    "from": "p.runtime ?? p.type ?? p.image ?? p.schedule",
+    "to": "p.runtime || p.type || p.image || p.schedule"
+  },
+  {
+    "unit": "deploy",
+    "file": "renderer/deploy-unit-grid.ts",
+    "from": "p.runtime ?? p.type ?? p.image ?? p.schedule",
+    "to": "p.runtime ?? p.image ?? p.type ?? p.schedule"
+  },
+  {
+    "unit": "deploy",
+    "file": "renderer/deploy-unit-grid.ts",
+    "from": "Math.min(Math.ceil(Math.sqrt(units.length)), GRID_COLUMN_CAP)",
+    "to": "Math.ceil(Math.sqrt(units.length))"
+  },
+  {
+    "unit": "deploy",
+    "file": "renderer/deploy-unit-grid.ts",
+    "from": "Math.max(80, widthBudget - CONTAINER_PADDING_X * 2)",
+    "to": "widthBudget"
+  },
+  {
+    "unit": "deploy",
+    "file": "renderer/deploy-renderer.ts",
+    "from": "options?.emptyLabels?.deployTitle ?? DEFAULT",
+    "to": "options?.emptyLabels?.deployTitle || DEFAULT"
+  },
+  {
+    "unit": "org",
+    "file": "renderer/badge.ts",
+    "from": "!style.badgeIcon && !style.badgeLabel",
+    "to": "!style.badgeIcon"
+  },
+  {
+    "unit": "org",
+    "file": "renderer/badge.ts",
+    "from": "style.badgeColor ?? fallbackColor",
+    "to": "style.badgeColor || fallbackColor"
+  },
+  {
+    "unit": "org",
+    "file": "renderer/badge.ts",
+    "from": "escapeXml(style.badgeIcon)",
+    "to": "style.badgeIcon"
+  },
+  {
+    "unit": "org",
+    "file": "renderer/org-renderer.ts",
+    "from": "const id = escapeXml(team.id);",
+    "to": "const id = team.id;"
+  },
+  {
+    "unit": "org",
+    "file": "renderer/org-renderer.ts",
+    "from": "const id = escapeXml(member.id);",
+    "to": "const id = member.id;"
+  },
+  {
+    "unit": "org",
+    "file": "renderer/org-renderer.ts",
+    "from": "member.properties.description.slice(0, 40)",
+    "to": "[...member.properties.description].slice(0, 40).join(\"\")"
+  },
+  {
+    "unit": "org",
+    "file": "renderer/org-renderer.ts",
+    "from": "const ownsDiff = diffState?.edgeDiffState?.get(ownsEdgeKey(team.id, serviceId));",
+    "to": "const ownsDiff = diffState?.edgeDiffState?.get(`${team.id}#owns#${serviceId}`);"
+  },
+  {
+    "unit": "org",
+    "file": "renderer/org-renderer.ts",
+    "from": "\"data-node-badge\": escapeXml(team.id)",
+    "to": "\"data-node-badge\": team.id"
+  },
+  {
+    "unit": "org",
+    "file": "renderer/org-renderer.ts",
+    "from": "el(\"g\", { \"data-node-badge\": id }, ...badgeParts)",
+    "to": "el(\"g\", { \"data-node-badge\": team.id }, ...badgeParts)"
+  },
+  {
+    "unit": "org",
+    "file": "renderer/org-renderer.ts",
+    "from": "options.legends.length > 0",
+    "to": "options.legends.length > 0 && options.styleSheets"
+  },
+  {
+    "unit": "org",
+    "file": "renderer/org-card.ts",
+    "from": "path ? nodePathRefId(path) : team.id",
+    "to": "path ? path.join(\".\") : team.id"
+  },
+  {
+    "unit": "org-tree",
+    "file": "renderer/org-tree-renderer.ts",
+    "from": "e?.strokeWidth ?? DEFAULT_EDGE_WIDTH",
+    "to": "DEFAULT_EDGE_WIDTH"
+  },
+  {
+    "unit": "org-tree",
+    "file": "renderer/org-tree-renderer.ts",
+    "from": "\"data-node-id\": escapeXml(member.id)",
+    "to": "\"data-node-id\": member.id"
+  },
+  {
+    "unit": "org-tree",
+    "file": "renderer/org-tree-renderer.ts",
+    "from": "\"data-node-badge\": escapeXml(team.id)",
+    "to": "\"data-node-badge\": team.id"
+  },
+  {
+    "unit": "org-tree",
+    "file": "renderer/org-tree-renderer.ts",
+    "from": "const ownsEdges = options.edgeDiffState;",
+    "to": "const ownsEdges = undefined as Map<string, string> | undefined;"
+  },
+  {
+    "unit": "org-tree",
+    "file": "renderer/org-tree-renderer.ts",
+    "from": "options.emptyStateLabels?.orgNoTeams ?? DEFAULT",
+    "to": "options.emptyStateLabels?.orgNoTeams || DEFAULT"
+  },
+  {
+    "unit": "org-tree",
+    "file": "renderer/org-tree-renderer.ts",
+    "from": "options.emptyStateLabels?.orgNoTeams ?? DEFAULT_EMPTY_STATE_LABELS.orgNoTeams",
+    "to": "DEFAULT_EMPTY_STATE_LABELS.orgNoTeams"
+  },
+  {
+    "unit": "team-graph",
+    "file": "renderer/team-dependency-graph.ts",
+    "from": "Math.max(320, PADDING * 2 + textWidth(message, LABEL_FONT_SIZE))",
+    "to": "320"
+  },
+  {
+    "unit": "team-graph",
+    "file": "renderer/team-dependency-graph.ts",
+    "from": "template.replace(\"{count}\", String(report.overlaps.length))",
+    "to": "template.replaceAll(\"{count}\", String(report.overlaps.length))"
+  },
+  {
+    "unit": "team-graph",
+    "file": "renderer/team-dependency-graph.ts",
+    "from": "      labels.teamDependencyOverlap ?? DEFAULT_EMPTY_STATE_LABELS.teamDependencyOverlap",
+    "to": "      DEFAULT_EMPTY_STATE_LABELS.teamDependencyOverlap"
+  },
+  {
+    "unit": "team-graph",
+    "file": "renderer/team-dependency-graph.ts",
+    "from": "return emptySvg(palette, labels.orgNoTeams);",
+    "to": "return emptySvg(palette, DEFAULT_EMPTY_STATE_LABELS.orgNoTeams);"
+  },
+  {
+    "unit": "matrix",
+    "file": "renderer/matrix-svg.ts",
+    "from": "(code >= 0x1100 && code <= 0x115f) ||",
+    "to": ""
+  },
+  {
+    "unit": "matrix",
+    "file": "renderer/matrix-svg.ts",
+    "from": "(code >= 0xa000 && code <= 0xa4cf) ||",
+    "to": ""
+  },
+  {
+    "unit": "matrix",
+    "file": "renderer/matrix-svg.ts",
+    "from": "(code >= 0xac00 && code <= 0xd7a3) ||",
+    "to": ""
+  },
+  {
+    "unit": "matrix",
+    "file": "renderer/matrix-svg.ts",
+    "from": "(code >= 0xf900 && code <= 0xfaff) ||",
+    "to": ""
+  },
+  {
+    "unit": "matrix",
+    "file": "renderer/matrix-svg.ts",
+    "from": "(code >= 0xfe30 && code <= 0xfe4f) ||",
+    "to": ""
+  },
+  {
+    "unit": "matrix",
+    "file": "renderer/matrix-svg.ts",
+    "from": "(code >= 0xff00 && code <= 0xff60) ||",
+    "to": ""
+  },
+  {
+    "unit": "matrix",
+    "file": "renderer/matrix-svg.ts",
+    "from": "(code >= 0xffe0 && code <= 0xffe6) ||",
+    "to": ""
+  },
+  {
+    "unit": "matrix",
+    "file": "renderer/matrix-svg.ts",
+    "from": "(code >= 0x20000 && code <= 0x3ffff)",
+    "to": "false"
+  },
+  {
+    "unit": "matrix",
+    "file": "renderer/matrix-svg.ts",
+    "from": "cellFill(cell);\n      if (fill)",
+    "to": "cell?.isWrite ? WRITE_FILL : cellFill(cell);\n      if (fill)"
+  },
+  {
+    "unit": "matrix",
+    "file": "renderer/matrix-svg.ts",
+    "from": "matrix.omitted.columns > 0",
+    "to": "matrix.omitted.columns > 1"
+  },
+  {
+    "unit": "matrix",
+    "file": "renderer/matrix-svg.ts",
+    "from": "String(t?.[v] ?? 0), cx + w / 2, cy + cellHeight / 2 + 4, { align: \"middle\" }),\n        );\n      });\n    }",
+    "to": "String(t?.[v] ?? \"\"), cx + w / 2, cy + cellHeight / 2 + 4, { align: \"middle\" }),\n        );\n      });\n    }"
+  }
+]

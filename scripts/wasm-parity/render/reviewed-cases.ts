@@ -5,6 +5,8 @@ import { compileSystemDiff } from "../../../packages/core/src/compile/compile-di
 import type { DisplayMode } from "../../../packages/core/src/renderer/layout-types.ts";
 
 export interface ReviewedCase {
+  /** Its name, by which `reviewed-changes.ts` changes the call of some. */
+  name?: string;
   /** The rule: `from` in `file` of the core, which `to` would break. */
   file: string;
   from: string;

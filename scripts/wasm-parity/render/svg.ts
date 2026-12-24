@@ -10,7 +10,10 @@ const SCALE_WEIGHT = 100;
 const NUMBER = /-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi;
 
 type Value = string | (string | number)[];
-/** `{ rect: { x: [12], fill: "#fff" } }`, `{ "/rect": {} }`, or `{ text: "…" }` between tags. */
+/**
+ * `{ rect: { x: [12], fill: "#fff" }, order: "x fill" }`, `{ "/rect": {}, order: "" }`,
+ * or `{ text: "…" }` between tags.
+ */
 export type SvgPart = Record<string, Record<string, Value> | string>;
 
 function valueOf(name: string, text: string): Value {
@@ -40,7 +43,7 @@ export function svgParts(svg: string): SvgPart[] {
       // A repeated attribute stays visible.
       own[name in own ? `${name} again` : name] = valueOf(name, value);
     }
-    parts.push({ [`${tag}${closed}`]: own });
+    parts.push({ [`${tag}${closed}`]: own, order: Object.keys(own).join(" ") });
   }
   if (end < svg.length) parts.push({ text: svg.slice(end) });
   return parts;

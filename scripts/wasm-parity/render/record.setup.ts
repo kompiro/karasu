@@ -10,6 +10,7 @@ import * as registry from "../../../packages/core/src/shapes/shape-registry.ts";
 import { resolveStyles } from "../../../packages/core/src/resolver/style-resolver.ts";
 import { corePartsOf } from "./core-parts.ts";
 import { encode } from "./encode.ts";
+import { CHANGES } from "./reviewed-changes.ts";
 import { RENDER_UNITS, REVIEWED, type RenderUnit } from "./units.ts";
 
 const dir = process.env.KARASU_RECORD_DIR;
@@ -36,6 +37,9 @@ function record(unit: RenderUnit, args: unknown[], name: string): (() => void) |
     if (nth % Math.ceil(nth / often) !== 0) return undefined;
   }
   const { capture } = also?.name === name ? also : own;
+  if (unit === "render" && name === "render") {
+    for (const drawn of REVIEWED) CHANGES[drawn]?.(args as never);
+  }
   const captured = capture ? capture(args, core) : { args, finish: undefined };
   if (captured === undefined) return undefined;
   // Encoded before the call: the functions write onto what they are given.

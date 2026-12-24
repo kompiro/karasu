@@ -5,7 +5,9 @@
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import cases from "./reviewed-cases.json" with { type: "json" };
+import viewRules from "./reviewed-view-rules.json" with { type: "json" };
 import reviewed from "./routing-rules.json" with { type: "json" };
+import type { ReviewedCase } from "./reviewed-cases.ts";
 import type { RenderInput, RenderUnit } from "./units.ts";
 
 interface Rule {
@@ -61,14 +63,23 @@ const ofReview = Object.fromEntries(
 
 /** The rule of each reviewed case. */
 const ofCases = Object.fromEntries(
-  cases.map(({ file, from, to }, i) => [
-    `case ${i}: ${file}`,
+  (cases as ReviewedCase[]).map(({ name, file, from, to }, i) => [
+    `case ${i}: ${name ?? file}`,
     { unit: "render" as const, kind: "reviewed" as const, file, from, to },
+  ]),
+);
+
+/** The rules `reviewed-views.ts` calls the views for. */
+const ofViews = Object.fromEntries(
+  viewRules.map(({ unit, ...rule }, i) => [
+    `${unit} ${i}: ${rule.file}`,
+    { ...rule, unit: unit as RenderUnit, kind: "reviewed" as const },
   ]),
 );
 
 export const RULES: Record<string, Rule> = {
   ...ofCases,
+  ...ofViews,
   ...ofReview,
   "fan-in and fan-out trunks share a key": crossing("`out:${", "`in:${"),
   "an empty trunk id is none": crossing("edge.trunkId !== undefined && wps", "edge.trunkId && wps"),

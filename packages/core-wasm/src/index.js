@@ -101,11 +101,23 @@ export function parseStyle(source, sheetId, filePath) {
 }
 
 /**
+ * `JSON.stringify` writes half of a surrogate pair as `\ud800`, which is no character
+ * and which serde_json refuses. It becomes U+FFFD, as `TextEncoder` makes of it in the
+ * text the parsers read. A backslash of the text itself is two in the JSON: the pattern
+ * takes them together, so what follows them stays.
+ */
+function withoutLoneSurrogates(json) {
+  if (!json.includes("\\ud")) return json;
+  return json.replace(/\\(?:\\|ud[0-9a-f]{3})/g, (found) => (found === "\\\\" ? found : "\ufffd"));
+}
+
+/**
  * {@link call} for a rendering unit. `fields` is what `JSON.stringify` takes as its
  * replacer: the only fields the unit reads, at any depth, or a function.
  */
 function callWithJson(entry, input, fields) {
-  const { Ok: answer, Err: error } = call(entry, [JSON.stringify(input, fields)]);
+  const json = withoutLoneSurrogates(JSON.stringify(input, fields));
+  const { Ok: answer, Err: error } = call(entry, [json]);
   if (error !== undefined) throw new TypeError(`${entry} cannot read its input: ${error}`);
   return answer;
 }

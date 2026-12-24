@@ -39,7 +39,7 @@ export type Answer = { value: unknown } | { error: string } | { missing: true };
 /** One unit's entry point: the recorded arguments in, the compared value out. */
 export type RenderSide = Partial<Record<RenderUnit, (args: unknown[]) => unknown>>;
 
-/** Holds something while a reviewed case is drawn: every call is written down then. */
+/** Holds the name of the reviewed case being drawn: every call is written down then. */
 export const REVIEWED = new Set<string>();
 
 type Function_ = (...args: unknown[]) => unknown;

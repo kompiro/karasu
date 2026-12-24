@@ -837,5 +837,478 @@
     "options": {
       "viewPath": ["S"]
     }
+  },
+  {
+    "name": "legend rules on foreign tags kept",
+    "file": "style/cascade.ts",
+    "from": "if (!selectorUsesToolVocabularyOnly(rule.selector)) continue;",
+    "to": "",
+    "krs": "legend {\nref [nosuch] \"n\"\n}\nsystem S {\nservice A [nosuch] {}\n}",
+    "style": "[nosuch] { background-color: #123456; }",
+    "options": {}
+  },
+  {
+    "name": "invalid legend colours kept",
+    "file": "style/cascade.ts",
+    "from": "if (!nodes || NON_AUTHOR_SHEET_IDS.has(rule.sheetId)) return rule;",
+    "to": "return rule;",
+    "krs": "legend {\nref service \"n\"\n}\nsystem S {\nservice A {}\n}",
+    "style": "service { background-color: nocolor; }",
+    "options": {}
+  },
+  {
+    "name": "specificity ignored",
+    "file": "style/cascade.ts",
+    "from": "a.specificity - b.specificity || a.sourceIndex - b.sourceIndex",
+    "to": "a.sourceIndex - b.sourceIndex",
+    "krs": "legend {\nref service \"n\"\n}\nsystem S {\nservice A [external] {}\n}",
+    "style": "service[external] { background-color: #111111; }\nservice { background-color: #222222; }",
+    "options": {}
+  },
+  {
+    "name": "facetLegendTitle ignored",
+    "file": "renderer/svg-renderer.ts",
+    "from": "options?.facetLegendTitle ?? \"Facets\"",
+    "to": "\"Facets\"",
+    "krs": "facet pii { label \"PII\" }\nsystem S { service A { facets pii }\nservice B [external] { facets pii }\nservice C [external] {}\nA -> B\nA -> C }",
+    "options": {
+      "selectedFacets": ["pii"]
+    }
+  },
+  {
+    "name": "empty facetLegendTitle replaced",
+    "file": "renderer/svg-renderer.ts",
+    "from": "options?.facetLegendTitle ?? \"Facets\"",
+    "to": "options?.facetLegendTitle || \"Facets\"",
+    "krs": "facet pii { label \"PII\" }\nsystem S { service A { facets pii }\nservice B [external] { facets pii }\nservice C [external] {}\nA -> B\nA -> C }",
+    "options": {
+      "selectedFacets": ["pii"]
+    }
+  },
+  {
+    "name": "no viewScope with facets",
+    "file": "renderer/svg-renderer.ts",
+    "from": "options?.viewScope ?? \"system\"",
+    "to": "options?.viewScope ?? \"service\"",
+    "krs": "legend {\nswatch #112233 \"s\"\n}\nfacet pii { label \"PII\" }\nsystem S { service A { facets pii }\nservice B [external] { facets pii }\nservice C [external] {}\nA -> B\nA -> C }",
+    "options": {
+      "selectedFacets": ["pii"]
+    }
+  },
+  {
+    "name": "badge before border",
+    "file": "renderer/svg-builder.ts",
+    "from": "merged[\"border-color\"] ?? merged[\"badge-color\"]",
+    "to": "merged[\"badge-color\"] ?? merged[\"border-color\"]",
+    "krs": "legend {\nref service \"n\"\n}\nsystem S {\nservice A {}\n}",
+    "style": "service { background-color: transparent; border-color: #112233; badge-color: #445566; }",
+    "options": {}
+  },
+  {
+    "name": "border colour as swatch",
+    "file": "renderer/svg-builder.ts",
+    "from": "(fill ?? merged[\"badge-color\"])",
+    "to": "(fill ?? merged[\"border-color\"] ?? merged[\"badge-color\"])",
+    "krs": "legend {\nref @deprecated \"n\"\n}\nsystem S {\nservice A @deprecated {}\n}",
+    "style": "@deprecated { border-color: #112233; }",
+    "options": {}
+  },
+  {
+    "name": "unused ref drawn",
+    "file": "renderer/svg-builder.ts",
+    "from": "if (usage && legendRefHasUsage(target, usage)) return palette.legendMuted;",
+    "to": "if (usage) return palette.legendMuted;",
+    "krs": "legend {\nref @draftx \"n\"\nswatch #123123 \"s\"\n}\nsystem S {\nservice A {}\n}",
+    "options": {}
+  },
+  {
+    "name": "id with type matches",
+    "file": "renderer/svg-builder.ts",
+    "from": "selector.id === sel.slice(1) && selector.nodeType === undefined",
+    "to": "selector.id === sel.slice(1)",
+    "krs": "legend {\nref #A \"n\"\n}\nsystem S {\nservice A {}\n}",
+    "options": {}
+  },
+  {
+    "name": "kind ref: bare rules only",
+    "file": "renderer/svg-builder.ts",
+    "from": "return selector.nodeType === sel;",
+    "to": "return selector.nodeType === sel && !selector.tags.length && !selector.id;",
+    "krs": "legend {\nref service \"n\"\n}\nsystem S {\nservice A [external] {}\n}",
+    "style": "service[external] { background-color: #112233; }",
+    "options": {}
+  },
+  {
+    "name": "tag ref: first tag only",
+    "file": "renderer/svg-builder.ts",
+    "from": "return selector.tags.includes(target.name);",
+    "to": "return selector.tags[0] === target.name;",
+    "krs": "legend {\nref [web] \"n\"\n}\nsystem S {\nclient A [mobile, web] {}\n}",
+    "style": "client[mobile][web] { background-color: #112233; }",
+    "options": {}
+  },
+  {
+    "name": "empty title counted",
+    "file": "renderer/svg-builder.ts",
+    "from": "if (legend.title) totalTitles++;",
+    "to": "if (legend.title !== undefined) totalTitles++;",
+    "krs": "legend \"\" { swatch #112233 \"s\" }\nsystem S {\nservice A {}\n}",
+    "options": {}
+  },
+  {
+    "name": "legend without rows kept",
+    "file": "renderer/svg-builder.ts",
+    "from": "if (rows.length === 0) continue;",
+    "to": "",
+    "krs": "legend \"T\" { ref @nope \"s\" }\nlegend \"U\" { swatch #112233 \"s\" }\nsystem S {\nservice A {}\n}",
+    "options": {}
+  },
+  {
+    "name": "kind usage",
+    "file": "legend/usage.ts",
+    "from": "return usage.nodeKinds.has(sel);",
+    "to": "return false;",
+    "krs": "legend {\nref system \"n\"\n}\nsystem S {\nservice A {}\n}",
+    "options": {}
+  },
+  {
+    "name": "hollow pill without outline",
+    "file": "renderer/corner-lane.ts",
+    "from": "stroke: chip.solid ? undefined : chip.color",
+    "to": "stroke: undefined",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "style": "@deprecated { badge-color: red; }",
+    "options": {}
+  },
+  {
+    "name": "non-hex badge colour filled",
+    "file": "renderer/corner-lane.ts",
+    "from": "return contrastRatio(CHIP_INK_LIGHT, color) !== undefined;",
+    "to": "return true;",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "style": "@deprecated { badge-color: #abc; }",
+    "options": {}
+  },
+  {
+    "name": "empty badge colour",
+    "file": "renderer/corner-lane.ts",
+    "from": "style.badgeColor ?? fallbackColor",
+    "to": "style.badgeColor || fallbackColor",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "options": {}
+  },
+  {
+    "name": "chip room beside buttons ignored",
+    "file": "renderer/corner-lane.ts",
+    "from": "right - card.x - Math.max(LANE_MARGIN, inset.right) - buttonsWidth - pillWidth(glyph, \"\"),",
+    "to": "Infinity,",
+    "krs": "system S {\nservice A @deprecated { label \"x\" description \"y\" }\n}",
+    "style": "service { shape: queue; }\n@deprecated { badge-label: \"Long long long badge label\"; badge-icon: \"!\"; }",
+    "options": {
+      "nodeControls": true
+    }
+  },
+  {
+    "name": "untrimmed colour",
+    "file": "renderer/contrast.ts",
+    "from": "color.trim()",
+    "to": "color",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "options": {}
+  },
+  {
+    "name": "sRGB knee",
+    "file": "renderer/contrast.ts",
+    "from": "c <= 0.04045",
+    "to": "c <= 0.5",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "style": "@deprecated { badge-color: #7f7f7f; }",
+    "options": {}
+  },
+  {
+    "name": "badge changed state",
+    "file": "renderer/node-card.ts",
+    "from": "else if (annotationsRemoved.length > 0) badgeDiffState = \"changed\";",
+    "to": "",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "options": {}
+  },
+  {
+    "name": "badge added state",
+    "file": "renderer/node-card.ts",
+    "from": "if (annotationsAdded.length > 0) badgeDiffState = \"added\";\n    else if",
+    "to": "if",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "options": {}
+  },
+  {
+    "name": "ghost chip",
+    "file": "renderer/node-card.ts",
+    "from": "} else if (annotationsRemoved.length > 0) {",
+    "to": "} else if (false) {",
+    "krs": "system S {\nservice A {}\nservice B {}\n}",
+    "options": {
+      "nodeControls": true
+    }
+  },
+  {
+    "name": "added annotations joined",
+    "file": "renderer/node-card.ts",
+    "from": "annotationsAdded.join(\",\")",
+    "to": "annotationsAdded.join(\" \")",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "options": {}
+  },
+  {
+    "name": "removed annotations joined",
+    "file": "renderer/node-card.ts",
+    "from": "annotationsRemoved.join(\",\")",
+    "to": "annotationsRemoved.join(\" \")",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "options": {}
+  },
+  {
+    "name": "containerDiffState",
+    "file": "renderer/svg-renderer.ts",
+    "from": "options?.containerDiffState?.get(container.id)",
+    "to": "undefined",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}\nsystem T { service C {} }",
+    "options": {}
+  },
+  {
+    "name": "nodeDiffMeta",
+    "file": "renderer/svg-renderer.ts",
+    "from": "options?.nodeDiffMeta?.get(layoutNode.id) ?? options?.nodeDiffMeta?.get(nodeId)",
+    "to": "undefined",
+    "krs": "system S {\nservice A @deprecated {}\nservice B {}\n}",
+    "options": {}
+  },
+  {
+    "name": "empty label",
+    "file": "renderer/svg-renderer.ts",
+    "from": "options?.emptyLabels?.systemNoNodes ?? DEFAULT_EMPTY_STATE_LABELS.systemNoNodes",
+    "to": "DEFAULT_EMPTY_STATE_LABELS.systemNoNodes",
+    "krs": "",
+    "options": {}
+  },
+  {
+    "name": "changed ghosts dimmed",
+    "file": "renderer/svg-renderer.ts",
+    "from": "layoutNode.ghost && (diffState === undefined || diffState === \"unchanged\")",
+    "to": "layoutNode.ghost",
+    "krs": "system S { service A { domain D {\n D -> E \"x\"\n} }\nservice B { domain E {} }\nuser U {}\nU -> A }",
+    "options": {
+      "viewPath": ["S", "A"]
+    }
+  },
+  {
+    "name": "opacity near one",
+    "file": "renderer/node-card.ts",
+    "from": "style.opacity < 1",
+    "to": "style.opacity <= 0.9",
+    "krs": "system S {\nservice A {}\n}",
+    "style": "service { opacity: 0.95; }",
+    "options": {}
+  },
+  {
+    "name": "empty link target",
+    "file": "renderer/node-card.ts",
+    "from": "if (childLevelId) {",
+    "to": "if (childLevelId !== undefined) {",
+    "krs": "system S {\nservice A {}\n}",
+    "options": {}
+  },
+  {
+    "name": "links and team apart",
+    "file": "renderer/node-text.ts",
+    "from": "if (node.linkCount > 0 && team) {",
+    "to": "if (false) {",
+    "krs": "system S {\nservice A { link \"https://a.b\" }\n}\norganization O { team t { owns A } }",
+    "options": {}
+  },
+  {
+    "name": "boundary fill",
+    "file": "renderer/container-frame.ts",
+    "from": "sheet?.backgroundColor ?? stroke",
+    "to": "stroke",
+    "krs": "system S {\nservice A {}\nservice B {}\n}\nboundary b0 { label \"x0\"\n contains A\n contains B\n}\nboundary b1 { label \"x1\"\n contains A\n}",
+    "style": "boundary { background-color: #112233; }",
+    "options": {
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "name": "boundary title",
+    "file": "renderer/container-frame.ts",
+    "from": "title: sheet?.color ?? stroke",
+    "to": "title: stroke",
+    "krs": "system S {\nservice A {}\nservice B {}\n}\nboundary b0 { label \"x0\"\n contains A\n contains B\n}\nboundary b1 { label \"x1\"\n contains A\n}",
+    "style": "boundary { color: #112233; }",
+    "options": {
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "name": "boundary width",
+    "file": "renderer/container-frame.ts",
+    "from": "strokeWidth: sheet?.borderWidth ?? 2",
+    "to": "strokeWidth: 2",
+    "krs": "system S {\nservice A {}\nservice B {}\n}\nboundary b0 { label \"x0\"\n contains A\n contains B\n}\nboundary b1 { label \"x1\"\n contains A\n}",
+    "style": "boundary { border-width: 5px; }",
+    "options": {
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "name": "team base sheet",
+    "file": "renderer/container-frame.ts",
+    "from": "const sheet = named ?? frames?.base;",
+    "to": "const sheet = named;",
+    "krs": "system S {\nservice A {}\nservice B {}\n}\norganization O { team t { owns A } }",
+    "style": "team { background-color: #112233; }",
+    "options": {
+      "groupBy": "team"
+    }
+  },
+  {
+    "name": "expanded width",
+    "file": "renderer/container-frame.ts",
+    "from": "container.expanded === true ? 2 : (paint?.strokeWidth ?? style.borderWidth)",
+    "to": "paint?.strokeWidth ?? style.borderWidth",
+    "krs": "system S { service A { domain D {} }\nservice B {} }",
+    "options": {
+      "expandedContainers": ["A"]
+    }
+  },
+  {
+    "name": "dotted frame",
+    "file": "renderer/container-frame.ts",
+    "from": "dotted: \"2 4\"",
+    "to": "dotted: \"2 2\"",
+    "krs": "system S {\nservice A {}\nservice B {}\n}\nboundary b0 { label \"x0\"\n contains A\n contains B\n}\nboundary b1 { label \"x1\"\n contains A\n}",
+    "style": "boundary { border-style: dotted; }",
+    "options": {
+      "groupBy": "boundary"
+    }
+  },
+  {
+    "name": "cyclic class",
+    "file": "renderer/edge-routing.ts",
+    "from": "class: edge.cyclic ? \"krs-edge--cyclic\" : undefined",
+    "to": "class: undefined",
+    "krs": "system S {\nservice A {}\nservice B {}\nA -> B\nB -> A\n}",
+    "options": {}
+  },
+  {
+    "name": "edge facet order",
+    "file": "renderer/edge-layer.ts",
+    "from": "facetOrder.filter((id) => own.includes(id))",
+    "to": "own.filter((id) => facetOrder.includes(id))",
+    "krs": "facet a {}\nfacet b {}\nsystem S {\nservice A {}\nservice B {}\nA -> B { facets b, a }\n}",
+    "options": {
+      "selectedFacets": ["b", "a"]
+    }
+  },
+  {
+    "name": "clusters split",
+    "file": "renderer/edge-label-disclosure.ts",
+    "from": "while (budget > 0 && (isClusterGlue(chars[budget]) || chars[budget - 1] === ZWJ)) budget--;",
+    "to": "",
+    "krs": "system S {\nservice A {}\nservice B {}\nA -> B \"a👨‍👩‍👧bcd é́f\"\n}",
+    "style": "edge { label-max-chars: 3; }",
+    "options": {}
+  },
+  {
+    "name": "glue: only ZWJ",
+    "file": "renderer/edge-label-disclosure.ts",
+    "from": "ch === \"\\uFE0E\" || ch === \"\\uFE0F\" || COMBINING_MARK.test(ch)",
+    "to": "false",
+    "krs": "system S {\nservice A {}\nservice B {}\nA -> B \"aé́bcd\"\n}",
+    "style": "edge { label-max-chars: 3; }",
+    "options": {}
+  },
+  {
+    "name": "edge style without kind",
+    "file": "renderer/edge-line-key.ts",
+    "from": "styles.edges.get(edgeStyleKey(edge.from, to, undefined)) ??",
+    "to": "",
+    "krs": "system S {\nservice A {}\nservice B {}\nA -> B\n}",
+    "options": {}
+  },
+  {
+    "name": "name put in twice",
+    "file": "renderer/canvas-controls.ts",
+    "from": "template.replace(\"{name}\", () => name)",
+    "to": "template.replaceAll(\"{name}\", () => name)",
+    "krs": "system S {\nservice A { domain D {} }\n}",
+    "options": {
+      "interactive": true
+    }
+  },
+  {
+    "name": "control on an expanded frame",
+    "file": "renderer/canvas-controls.ts",
+    "from": "if (container.expanded) continue;",
+    "to": "",
+    "krs": "system S { service A { domain D {} }\nservice B { domain E {} }\nservice C {}\nA -> B \"x\"\nC -> A }",
+    "options": {
+      "interactive": true,
+      "expandedContainers": ["A", "S.A"]
+    }
+  },
+  {
+    "name": "stub id escaped twice",
+    "file": "renderer/canvas-controls.ts",
+    "from": "\"data-node-id\": escapeXml(node.id),",
+    "to": "\"data-node-id\": node.id,",
+    "krs": "system \"S<&\" {\nservice A [external] {}\nservice B {}\n}\nsystem T { service C [external] {} }",
+    "options": {
+      "collapsedCategories": ["external"]
+    }
+  },
+  {
+    "name": "stub dimmed",
+    "file": "renderer/canvas-controls.ts",
+    "from": "overlayOn && facets.length === 0 ? FACET_DIM_OPACITY : undefined",
+    "to": "undefined",
+    "krs": "facet pii { label \"PII\" }\nsystem S { service A { facets pii }\nservice B [external] {}\nservice C [external] {}\nA -> B\nA -> C }",
+    "options": {
+      "selectedFacets": ["pii"],
+      "collapsedCategories": ["external"]
+    }
+  },
+  {
+    "name": "control labels",
+    "file": "renderer/canvas-controls.ts",
+    "from": "const template = labels?.[key] ??",
+    "to": "const template =",
+    "krs": "system S {\nservice A { domain D {} }\n}",
+    "options": {
+      "interactive": true,
+      "emptyStateLabels": {
+        "controlExpand": "{name} を開く"
+      }
+    }
+  },
+  {
+    "name": "category names in control labels",
+    "file": "renderer/canvas-controls.ts",
+    "from": "const name = labels?.[key] ??",
+    "to": "const name =",
+    "krs": "facet pii { label \"PII\" }\nsystem S { service A { facets pii }\nservice B [external] { facets pii }\nservice C [external] {}\nA -> B\nA -> C }",
+    "options": {
+      "interactive": true,
+      "emptyStateLabels": {
+        "controlExternal": "外部"
+      }
+    }
+  },
+  {
+    "name": "style with annotations",
+    "file": "renderer/node-style.ts",
+    "from": "styles.nodes.get(nodeStyleKey(id, annotations)) ??",
+    "to": "",
+    "krs": "system S {\nservice A {}\n}",
+    "options": {}
   }
 ]
