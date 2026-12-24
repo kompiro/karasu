@@ -53,3 +53,15 @@ export interface CrossingEdge {
 
 /** `computeCrossingMarks`: the `CrossingMarks` of the edges. */
 export function computeCrossingMarks(edges: readonly CrossingEdge[]): unknown;
+
+/**
+ * `resolveLabelPlacements`, called with the same arguments. `deferred` lists the
+ * indexes of the labels the TypeScript version marks as such on its input.
+ */
+export function resolveLabelPlacements(
+  labels: unknown,
+  nodeRects: unknown,
+  edgeLines?: unknown,
+  frames?: unknown,
+  options?: unknown,
+): { moved: Map<number, { x: number; y: number }>; deferred: number[] };

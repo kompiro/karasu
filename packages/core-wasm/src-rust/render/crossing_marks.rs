@@ -7,7 +7,7 @@ use std::f64::consts::PI;
 
 use serde::{Deserialize, Serialize};
 
-use super::geometry::{Bounds, EPS, Point, Segment, by_value, value_key};
+use super::geometry::{Bounds, EPS, Point, Segment, by_value, point_pairs, value_key};
 use super::spatial_grid::{BoxGrid, choose_cell_size};
 use crate::ordered_map::OrderedMap;
 
@@ -83,12 +83,6 @@ pub struct CrossingMarks {
     bands: Vec<TrunkBand>,
 }
 
-/// `compute_crossing_marks` for a JSON array of edges; `None` where it is none.
-pub fn from_json(edges: &str) -> Option<CrossingMarks> {
-    let edges: Vec<Edge> = serde_json::from_str(edges).ok()?;
-    Some(compute_crossing_marks(&edges))
-}
-
 pub fn compute_crossing_marks(edges: &[Edge]) -> CrossingMarks {
     // A cyclic edge and a ghost outside the ghost band carry no marks.
     let marked = || {
@@ -134,9 +128,8 @@ struct EdgeSegment {
 fn segments_of<'a>(edges: impl Iterator<Item = (usize, &'a Edge)>) -> Vec<EdgeSegment> {
     edges
         .flat_map(|(index, edge)| {
-            let lines: Vec<_> = route(edge)
-                .windows(2)
-                .filter_map(|ends| Segment::new(ends[0], ends[1]))
+            let lines: Vec<_> = point_pairs(&route(edge))
+                .filter_map(|(a, b)| Segment::new(a, b))
                 .map(|line| EdgeSegment { edge: index, line })
                 .collect();
             lines
@@ -449,8 +442,7 @@ fn band_half_width(count: usize) -> f64 {
 
 /// Whether the hop lies on the band, which is `half` px wide either side.
 fn on_band(hop: &HopMark, band: &TrunkBand, half: f64) -> bool {
-    band.points.windows(2).any(|ends| {
-        let (a, b) = (ends[0], ends[1]);
+    point_pairs(&band.points).any(|(a, b)| {
         let within = |at: f64, p: f64, q: f64| at > p.min(q) - EPS && at < p.max(q) + EPS;
         if (a.x - b.x).abs() < EPS {
             (hop.x - a.x).abs() <= half + BAND_MARGIN && within(hop.y, a.y, b.y)
@@ -590,10 +582,10 @@ fn place_off_crossings(
 mod tests {
     use serde_json::{Value, json};
 
-    use super::*;
+    use crate::answers::crossing_marks;
 
     fn marks(edges: Value) -> Value {
-        serde_json::to_value(from_json(&edges.to_string()).unwrap()).unwrap()
+        serde_json::to_value(crossing_marks(&edges.to_string()).unwrap()).unwrap()
     }
 
     fn line(x0: f64, y0: f64, x1: f64, y1: f64) -> Value {
@@ -671,7 +663,7 @@ mod tests {
 
     #[test]
     fn answers_nothing_for_what_is_no_list_of_edges() {
-        assert!(from_json("{}").is_none());
+        assert!(crossing_marks("{}").is_err());
         assert_eq!(marks(json!([]))["hops"], json!([]));
     }
 }

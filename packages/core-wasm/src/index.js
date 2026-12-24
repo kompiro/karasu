@@ -100,19 +100,34 @@ export function parseStyle(source, sheetId, filePath) {
   return restoreStyleSheet(callParser("parse_style", source, filePath), sheetId);
 }
 
-export function computeCrossingMarks(edges) {
-  const read = edges.map((edge) => ({
-    fromPoint: edge.fromPoint,
-    toPoint: edge.toPoint,
-    waypoints: edge.waypoints,
-    cyclic: edge.cyclic,
-    ghost: edge.ghost,
-    band: edge.band,
-    trunkId: edge.trunkId,
-    outTrunkId: edge.outTrunkId,
-    trunkJoin: edge.trunkJoin,
-  }));
-  const answer = call("crossing_marks", [JSON.stringify(read)]);
-  if (answer === null) throw new TypeError("The edges are not a list of laid out edges");
+/** {@link call} for a rendering unit, which reads only `fields` of its input, at any depth. */
+function callWithJson(entry, input, fields) {
+  const { Ok: answer, Err: error } = call(entry, [JSON.stringify(input, fields)]);
+  if (error !== undefined) throw new TypeError(`${entry} cannot read its input: ${error}`);
   return answer;
+}
+
+const CROSSING_EDGE_FIELDS = [
+  ...["fromPoint", "toPoint", "waypoints", "x", "y"],
+  ...["cyclic", "ghost", "band", "trunkId", "outTrunkId", "trunkJoin"],
+];
+
+export function computeCrossingMarks(edges) {
+  return callWithJson("crossing_marks", edges, CROSSING_EDGE_FIELDS);
+}
+
+const LABEL_PLACEMENT_FIELDS = [
+  ...["labels", "nodeRects", "edgeLines", "frames", "options", "maxSteps", "ghostLines"],
+  ...["index", "anchor", "dir", "fontSize", "eligible", "deferrable", "late"],
+  ...["points", "halfStroke", "bounds", "line", "pieces", "x", "y", "width", "height"],
+];
+
+export function resolveLabelPlacements(labels, nodeRects, edgeLines, frames, options) {
+  const input = { labels, nodeRects, edgeLines, frames, options };
+  const { moved, deferred } = callWithJson(
+    "resolve_label_placements",
+    input,
+    LABEL_PLACEMENT_FIELDS,
+  );
+  return { moved: new Map(moved), deferred };
 }

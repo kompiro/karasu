@@ -106,7 +106,12 @@ entry_point!(
 entry_point!(
     /// The hops, junctions and trunk bands of the edges, given as JSON.
     crossing_marks,
-    render::crossing_marks::from_json
+    answers::crossing_marks
+);
+entry_point!(
+    /// Where the edge labels go, for the arguments given as JSON.
+    resolve_label_placements,
+    answers::label_placements
 );
 
 #[cfg(target_arch = "wasm32")]
