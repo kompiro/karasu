@@ -1,6 +1,8 @@
 //! Logical node declarations: the id, tags and annotations, then the block body
 //! (`packages/core/src/parser/node-parser.ts`).
 
+use std::collections::HashSet;
+
 use super::annotation_parser::{parse_annotations, parse_tags};
 use super::block_contents::parse_block_contents;
 use super::edge_parser::parse_author_id_suffix;
@@ -153,7 +155,8 @@ fn check_operations<'t>(
     parsed: Vec<ParsedOperation<'t>>,
     resource: &mut KrsNode<'t>,
 ) {
-    let mut operations: Vec<ResourceOperation<'t>> = Vec::new();
+    let mut operations = Vec::new();
+    let mut seen = HashSet::new();
     for ParsedOperation { verb, decoration } in parsed {
         let loc = match &decoration {
             Some((_, at)) => ctx.range(*at, None),
@@ -167,7 +170,7 @@ fn check_operations<'t>(
                 "resourceId" => resource.id.clone(),
             ]
         };
-        if operations.iter().any(|known| known.verb == verb) {
+        if !seen.insert(verb) {
             let code = "duplicate-resource-operation";
             ctx.report(Severity::Warning, code, about_verb(), loc);
             continue;

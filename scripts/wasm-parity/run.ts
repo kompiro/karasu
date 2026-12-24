@@ -1,8 +1,8 @@
 /* eslint-disable no-console -- CLI entry point; the comparison's report is the job */
 // Compares the Rust port's parser with the TypeScript one (#4257).
 //
-//   pnpm wasm-parity                      every unit the port has
-//   pnpm wasm-parity --unit krs-lexer     one unit; it must exist
+//   pnpm wasm-parity                      every unit
+//   pnpm wasm-parity --unit krs-lexer     one unit
 //   pnpm wasm-parity --show 12345         expected and actual value of one public input
 //   pnpm wasm-parity --self-test          the check itself: TypeScript against TypeScript
 //                                         matches, and every planted fault is seen
@@ -26,7 +26,7 @@ import { parseArgs } from "node:util";
 import { buildCorpus, hide } from "./corpus.ts";
 import { FAULTS } from "./faults.ts";
 import { differences, fieldOf } from "./normalize.ts";
-import { PORTED, satisfied, UNITS, type Answer, type Input, type Unit } from "./units.ts";
+import { satisfied, UNITS, type Answer, type Input, type Unit } from "./units.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
 const CACHE = process.env.KARASU_PARITY_CACHE ?? join(homedir(), ".cache/karasu-wasm-parity");
@@ -355,22 +355,19 @@ async function main(): Promise<number> {
   const expected = await expectedOf(corpus, reference);
   if (values["self-test"]) return (await selfTest(corpus, expected, reference)) ? 0 : 1;
   if (!existsSync(join(values.port, "parity/side.ts"))) {
-    console.log("The port has no parity/side.ts yet: nothing to compare.");
-    return named.length + PORTED.length > 0 ? 1 : 0;
+    throw new Error(`${values.port} has no parity/side.ts`);
   }
-  const actual = await digests(port, corpus.file, named.length > 0 ? named : UNITS);
+  const chosen = named.length > 0 ? named : UNITS;
+  const actual = await digests(port, corpus.file, chosen);
   // A unit counts as absent only when the port leaves all of it out.
-  const absent = (named.length > 0 ? named : UNITS).filter((unit) =>
+  const absent = chosen.filter((unit) =>
     corpus.inputs.every(
       (input, i) =>
         input.unit !== unit || (typeof actual[i] === "object" && "missing" in actual[i]),
     ),
   );
-  console.log(`Not ported yet: ${absent.join(", ") || "none"}`);
-  const missing = [...named, ...PORTED].filter((unit) => absent.includes(unit));
-  if (missing.length > 0) throw new Error(`the port does not have ${missing.join(", ")}`);
-  const chosen = (named.length > 0 ? named : UNITS).filter((unit) => !absent.includes(unit));
-  if (chosen.length === 0) return 0;
+  // A unit that is gone fails the run instead of being left out of it (TPL-2786).
+  if (absent.length > 0) throw new Error(`the port does not have ${absent.join(", ")}`);
   const bad = await report(corpus, chosen, expected, actual, reference, port);
   console.log(bad === 0 ? "All inputs match." : `${bad} inputs differ.`);
   return bad === 0 ? 0 : 1;

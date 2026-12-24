@@ -8,10 +8,10 @@ use serde::Serialize;
 use super::cyclic_dependencies::mark_cyclic_edges;
 use super::physical_ref_validation::validate_physical_refs;
 use super::reference_validation::{
-    DeclaredNodes, build_boundary_membership, build_facet_indexes, build_node_path_ranking,
-    build_owner_index, build_scoped_boundary_membership, validate_contains_references,
-    validate_facet_declarations, validate_owns_references, validate_realizes_references,
-    validate_scoped_contains_references,
+    DeclaredNodes, FacetsById, FacetsByPath, build_boundary_membership, build_facet_indexes,
+    build_node_path_ranking, build_owner_index, build_scoped_boundary_membership,
+    validate_contains_references, validate_facet_declarations, validate_owns_references,
+    validate_realizes_references, validate_scoped_contains_references,
 };
 use crate::ast::{DeployBlock, KrsFile, KrsNode};
 use crate::diagnostic::{Diagnostic, Severity, params};
@@ -26,8 +26,8 @@ pub struct Indexes<'f> {
     pub owner_index: OrderedMap<String, &'f str>,
     pub boundary_membership: OrderedMap<String, Vec<&'f str>>,
     pub scoped_boundary_membership: OrderedMap<String, OrderedMap<&'f str, Vec<&'f str>>>,
-    pub facet_index: OrderedMap<&'f str, Vec<&'f str>>,
-    pub facet_index_by_path: Vec<(String, Vec<&'f str>)>,
+    pub facet_index: FacetsById<'f>,
+    pub facet_index_by_path: FacetsByPath<'f>,
     pub node_path_ranking: Vec<(&'f str, Vec<Vec<&'f str>>)>,
 }
 

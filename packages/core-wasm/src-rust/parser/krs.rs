@@ -169,3 +169,42 @@ fn parse_node_import<'t>(ctx: &mut ParseContext<'t>) -> ImportDeclaration<'t> {
         loc: ctx.range(start.loc, Some(path.loc)),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::parse;
+    use crate::parser::parse_context::MAX_DEPTH;
+
+    /// Blocks that can hold themselves, each after what it has to stand in.
+    const NESTING: [(&str, &str); 9] = [
+        ("", "A -> B { "),
+        ("", "A -> { "),
+        ("", "system S { "),
+        ("system S { ", "resource R { "),
+        ("", "entity E { "),
+        ("", "database D { "),
+        ("storage T { ", "bucket B { "),
+        ("", "boundary B { "),
+        ("organization O { ", "team T { "),
+    ];
+
+    fn is_too_deep((before, block): (&str, &str), depth: usize) -> bool {
+        let source = format!("{before}{}", block.repeat(depth));
+        parse(&source, None, |_| true, |_| ()).is_err()
+    }
+
+    #[test]
+    fn every_block_that_can_hold_itself_has_the_depth_limit() {
+        let check = || {
+            for block in NESTING {
+                assert!(!is_too_deep(block, MAX_DEPTH - 1), "{block:?}");
+                // A top-level infra block is not counted.
+                assert!(is_too_deep(block, MAX_DEPTH + 2), "{block:?}");
+                assert!(is_too_deep(block, 20_000), "{block:?}");
+            }
+        };
+        // A build without optimization needs more stack than a test thread has.
+        let thread = std::thread::Builder::new().stack_size(256 << 20);
+        thread.spawn(check).unwrap().join().unwrap();
+    }
+}

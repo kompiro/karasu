@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use super::node_path::{node_path_key, node_path_ref_id};
 use crate::ast::{FacetBlock, KrsFile, KrsNode, NodeKind, TeamNode, Text};
 use crate::diagnostic::{Candidate, Diagnostic, Params, Severity, params};
-use crate::ordered_map::OrderedMap;
+use crate::ordered_map::{OrderedMap, OrderedSet};
 
 /// A node's place in [`DeclaredNodes`].
 pub type NodeAt = usize;
@@ -305,37 +305,30 @@ pub fn validate_facet_declarations<'t>(
     }
 }
 
-type FacetsByPath<'f> = Vec<(String, Vec<&'f str>)>;
-type FacetsById<'f> = OrderedMap<&'f str, Vec<&'f str>>;
+pub type FacetsByPath<'f> = Vec<(String, OrderedSet<&'f str>)>;
+pub type FacetsById<'f> = OrderedMap<&'f str, OrderedSet<&'f str>>;
 
 /// The facets each node names, by its full path, and the union by bare id.
 /// Nodes at one path share an entry, whatever their kinds.
 pub fn build_facet_indexes<'f>(
     declared: &DeclaredNodes<'f, '_>,
 ) -> (FacetsByPath<'f>, FacetsById<'f>) {
-    let mut by_path: OrderedMap<usize, (NodeAt, Vec<&'f str>)> = OrderedMap::default();
+    let mut by_path: OrderedMap<usize, (NodeAt, OrderedSet<&'f str>)> = OrderedMap::default();
     for (at, DeclaredNode { node, path_id, .. }) in declared.nodes.iter().enumerate() {
         if !node.facets.is_empty() {
             let entry = by_path.or_default(*path_id);
             entry.0 = at;
-            add_missing(&mut entry.1, &node.facets);
+            entry.1.extend(node.facets.iter().copied());
         }
     }
     let mut by_id = FacetsById::default();
     let mut keyed = FacetsByPath::new();
     for (_, (at, facets)) in by_path.into_entries() {
-        add_missing(by_id.or_default(&declared.nodes[at].node.id), &facets);
+        let union = by_id.or_default(&declared.nodes[at].node.id);
+        union.extend(facets.items().iter().copied());
         keyed.push((node_path_ref_id(&declared.path(at)), facets));
     }
     (keyed, by_id)
-}
-
-fn add_missing<'f>(set: &mut Vec<&'f str>, more: &[&'f str]) {
-    for &name in more {
-        if !set.contains(&name) {
-            set.push(name);
-        }
-    }
 }
 
 struct PathCandidate {

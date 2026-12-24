@@ -136,7 +136,8 @@ fn parse_block_edge<'t>(
     parent_id: Option<&'t str>,
 ) -> bool {
     if is_arrow(ctx.peek()) && parent_id.is_some() {
-        node.edges.extend(parse_edge(ctx, parent_id));
+        node.edges
+            .extend(parse_edge(ctx, parent_id).map(|edge| *edge));
     } else if is_edge_start(ctx) {
         parse_explicit_edge(ctx, node, parent_id);
     } else {
@@ -190,7 +191,7 @@ fn parse_explicit_edge<'t>(
         let params = params!["from" => edge.from, "parentId" => parent_id];
         reject_construct(ctx, edge.loc, "edge-source-mismatch", params);
     }
-    node.edges.push(edge);
+    node.edges.push(*edge);
 }
 
 /// Attaches a child that was read whole, or reports it and drops it with its

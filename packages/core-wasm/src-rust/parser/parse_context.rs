@@ -6,10 +6,11 @@ use crate::ast::SourceRange;
 use crate::diagnostic::{Diagnostic, Params, Severity};
 use crate::tokens::{SourceLocation, Token, TokenType};
 
-/// How many declarations may stand inside each other. With Node's default stack
+/// How many blocks may stand inside each other. With Node's default stack
 /// the module gets to about 2,000 when it is called from the top; where the
 /// caller left less, the host throws before this and the loader starts over. The
-/// TypeScript parser gives up between 1,300 and 2,500 levels.
+/// TypeScript parser has no limit of its own: its stack ends somewhere between
+/// 900 and 5,000 levels, by construct and by how warm the engine is.
 pub const MAX_DEPTH: usize = 1500;
 
 /// What is read past the last token, which happens where a reader consumes the

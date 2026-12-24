@@ -13,9 +13,9 @@ use super::property_readers::{
     read_value_after, report_missing_value,
 };
 use super::rejected_construct::{reject_construct, reject_edge, unexpected};
-use crate::ast::{EdgeKind, KrsEdge, LinkEntry, Text};
+use crate::ast::{EdgeKind, KrsEdge, Text};
 use crate::diagnostic::params;
-use crate::tokens::{SourceLocation, TokenType};
+use crate::tokens::{Token, TokenType};
 
 /// Whether the next token is the written source of an edge.
 pub fn is_edge_start(ctx: &ParseContext<'_>) -> bool {
@@ -24,16 +24,31 @@ pub fn is_edge_start(ctx: &ParseContext<'_>) -> bool {
 
 /// Reads an edge if one starts here. The inner `None` is an edge without a
 /// target, which was read whole and reported.
-pub fn try_parse_edge<'t>(ctx: &mut ParseContext<'t>) -> Option<Option<KrsEdge<'t>>> {
+pub fn try_parse_edge<'t>(ctx: &mut ParseContext<'t>) -> Option<Option<Box<KrsEdge<'t>>>> {
     is_edge_start(ctx).then(|| parse_edge(ctx, None))
 }
 
 /// Reads an edge. With `implicit_from` the arrow comes first and the enclosing
-/// block is the source. An edge without a target is reported and dropped.
+/// block is the source. An edge without a target is reported and dropped. Boxed,
+/// so that a level of nesting takes little of the stack.
 pub fn parse_edge<'t>(
     ctx: &mut ParseContext<'t>,
     implicit_from: Option<&'t str>,
-) -> Option<KrsEdge<'t>> {
+) -> Option<Box<KrsEdge<'t>>> {
+    let (mut edge, has_target) = parse_edge_head(ctx, implicit_from);
+    // Without a target too, or the block would be read as the enclosing one's.
+    if ctx.eat(TokenType::LeftBrace) {
+        ctx.nested(|ctx| parse_edge_block(ctx, &mut edge));
+    }
+    has_target.then_some(edge)
+}
+
+/// Reads an edge up to its block, and whether it has a target.
+#[inline(never)] // Keeps its locals out of the frame of the recursion.
+fn parse_edge_head<'t>(
+    ctx: &mut ParseContext<'t>,
+    implicit_from: Option<&'t str>,
+) -> (Box<KrsEdge<'t>>, bool) {
     let start = ctx.peek().loc;
     let from = implicit_from.unwrap_or_else(|| &ctx.advance().value);
     let arrow = ctx.advance();
@@ -43,115 +58,109 @@ pub fn parse_edge<'t>(
         let params = params!["written" => written, "arrow" => &written[1..]];
         reject_construct(ctx, loc, "two-way-edge", params);
     }
-    let Some(target) = parse_id_or_string(ctx, "edge target", start) else {
-        // Read the rest, or its block would be read as the enclosing one's.
-        parse_tags(ctx);
-        parse_author_id_suffix(ctx);
-        parse_edge_block(ctx, false);
-        return None;
-    };
-
-    let mut to = target.text();
-    let mut to_path = None;
-    let mut to_end = target.loc;
-    if ctx.at(TokenType::Dot) {
-        let mut tail = read_node_id_path_tail(ctx, target, true);
-        to_end = tail.end.loc;
-        if let Some(dangling) = &tail.dangling {
-            let params = params!["context" => "qualified edge target"];
-            ctx.error("expected-id-or-string", params);
-            // The token after the dot is joined to the target and left unread.
-            tail.segments.push(&dangling.next.value);
-            to_end = dangling.next.loc;
-        }
-        to = Text::Owned(tail.segments.join("."));
-        to_path = Some(tail.segments);
-    }
-
-    let after = ctx.previous().unwrap_or(target);
-    let label = read_optional_label(ctx, after, "edge").map(|label| &*label.value);
-    let tags = parse_tags(ctx);
-    let author_id = parse_author_id_suffix(ctx);
-    let block = parse_edge_block(ctx, label.is_some());
-
-    Some(KrsEdge {
+    let mut edge = Box::new(KrsEdge {
         from,
-        to,
-        to_path,
+        to: "".into(),
+        to_path: None,
         target: OnceCell::new(),
-        label: block.label.or(label),
+        label: None,
         kind: if arrow.kind == TokenType::DashedArrow {
             EdgeKind::Async
         } else {
             EdgeKind::Sync
         },
-        tags,
+        tags: Vec::new(),
         cyclic: Cell::new(false),
-        loc: ctx.range(start, Some(block.close.unwrap_or(to_end))),
-        author_id,
-        description: block.description,
-        links: block.links,
-        facets: block.facets,
-    })
-}
-
-#[derive(Default)]
-struct EdgeBlock<'t> {
-    label: Option<&'t str>,
-    description: Option<&'t str>,
-    links: Vec<LinkEntry<'t>>,
-    facets: Vec<&'t str>,
-    /// Where the closing `}` is.
-    close: Option<SourceLocation>,
-}
-
-/// Reads the optional `{ ... }` of an edge. A `label` in it is an error when the
-/// edge has a label already, which is the one that stays.
-fn parse_edge_block<'t>(ctx: &mut ParseContext<'t>, has_label: bool) -> EdgeBlock<'t> {
-    let mut block = EdgeBlock::default();
-    if !ctx.eat(TokenType::LeftBrace) {
-        return block;
+        loc: ctx.range(start, None),
+        author_id: None,
+        description: None,
+        links: Vec::new(),
+        facets: Vec::new(),
+    });
+    let target = parse_id_or_string(ctx, "edge target", start);
+    if let Some(target) = target {
+        parse_edge_target(ctx, target, &mut edge);
+        let after = ctx.previous().unwrap_or(target);
+        edge.label = read_optional_label(ctx, after, "edge").map(|label| &*label.value);
     }
+    edge.tags = parse_tags(ctx);
+    edge.author_id = parse_author_id_suffix(ctx);
+    (edge, target.is_some())
+}
+
+/// Reads the rest of a target whose first segment has been consumed.
+fn parse_edge_target<'t>(ctx: &mut ParseContext<'t>, first: &'t Token<'t>, edge: &mut KrsEdge<'t>) {
+    edge.to = first.text();
+    edge.loc.end = first.loc;
+    if !ctx.at(TokenType::Dot) {
+        return;
+    }
+    let mut tail = read_node_id_path_tail(ctx, first, true);
+    edge.loc.end = tail.end.loc;
+    if let Some(dangling) = &tail.dangling {
+        let params = params!["context" => "qualified edge target"];
+        ctx.error("expected-id-or-string", params);
+        // The token after the dot is joined to the target and left unread.
+        tail.segments.push(&dangling.next.value);
+        edge.loc.end = dangling.next.loc;
+    }
+    edge.to = Text::Owned(tail.segments.join("."));
+    edge.to_path = Some(tail.segments);
+}
+
+/// Reads the block of an edge after its `{`. A `label` in it is an error when
+/// the edge has a label already, which is the one that stays.
+fn parse_edge_block<'t>(ctx: &mut ParseContext<'t>, edge: &mut KrsEdge<'t>) {
+    let has_label = edge.label.is_some();
     while !ctx.at_block_end() {
-        let token = ctx.peek();
-        match token.kind {
-            TokenType::Label => {
-                ctx.advance();
-                let Some(value) = read_value_after(ctx, token, STRING) else {
-                    let params = params!["property" => "label"];
-                    report_missing_value(ctx, token.loc, "expected-string-after", params);
-                    continue;
-                };
-                if has_label {
-                    let loc = ctx.range(value.loc, None);
-                    let params = params!["label" => value.text()];
-                    reject_construct(ctx, loc, "duplicate-edge-label", params);
-                } else {
-                    block.label = Some(&value.value);
-                }
-            }
-            TokenType::Description => {
-                ctx.advance();
-                block.description = Some(parse_description_value(ctx, token));
-            }
-            TokenType::Link => {
-                ctx.advance();
-                block.links.extend(parse_link(ctx, token));
-            }
-            TokenType::Facets => {
-                ctx.advance();
-                parse_facets_list(ctx, token, &mut block.facets);
-            }
-            _ => {
-                if !reject_edge(ctx, "edge") {
-                    ctx.error("unexpected-token-in-block", unexpected("edge", token));
-                    ctx.advance();
-                }
-            }
+        if !parse_edge_property(ctx, edge, has_label) && !reject_edge(ctx, "edge") {
+            let params = unexpected("edge", ctx.peek());
+            ctx.error("unexpected-token-in-block", params);
+            ctx.advance();
         }
     }
-    block.close = Some(ctx.expect(TokenType::RightBrace).loc);
-    block
+    edge.loc.end = ctx.expect(TokenType::RightBrace).loc;
+}
+
+/// Reads a property of an edge. Returns false when none is next.
+#[inline(never)] // Keeps its locals out of the frame of the recursion.
+fn parse_edge_property<'t>(
+    ctx: &mut ParseContext<'t>,
+    edge: &mut KrsEdge<'t>,
+    has_label: bool,
+) -> bool {
+    let token = ctx.peek();
+    match token.kind {
+        TokenType::Label => {
+            ctx.advance();
+            let Some(value) = read_value_after(ctx, token, STRING) else {
+                let params = params!["property" => "label"];
+                report_missing_value(ctx, token.loc, "expected-string-after", params);
+                return true;
+            };
+            if has_label {
+                let loc = ctx.range(value.loc, None);
+                let params = params!["label" => value.text()];
+                reject_construct(ctx, loc, "duplicate-edge-label", params);
+            } else {
+                edge.label = Some(&value.value);
+            }
+        }
+        TokenType::Description => {
+            ctx.advance();
+            edge.description = Some(parse_description_value(ctx, token));
+        }
+        TokenType::Link => {
+            ctx.advance();
+            edge.links.extend(parse_link(ctx, token));
+        }
+        TokenType::Facets => {
+            ctx.advance();
+            parse_facets_list(ctx, token, &mut edge.facets);
+        }
+        _ => return false,
+    }
+    true
 }
 
 /// Reads the optional `#id` of an edge or a resource, without its `#`.

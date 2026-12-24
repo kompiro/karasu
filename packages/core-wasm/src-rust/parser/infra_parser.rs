@@ -66,7 +66,9 @@ fn parse_shared_entry<'t>(ctx: &mut ParseContext<'t>, node: &mut KrsNode<'t>) ->
             parse_facets_list(ctx, token, &mut node.facets);
         }
         TokenType::Facet => reject_nested_facet_block(ctx, node.kind.name()),
-        _ if is_edge_start(ctx) => node.edges.extend(parse_edge(ctx, None)),
+        _ if is_edge_start(ctx) => {
+            node.edges.extend(parse_edge(ctx, None).map(|edge| *edge));
+        }
         _ => return false,
     }
     true

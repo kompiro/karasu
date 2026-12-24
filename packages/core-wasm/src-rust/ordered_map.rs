@@ -1,10 +1,11 @@
-//! A map that keeps the order its keys were first set in, as a JavaScript `Map` does.
+//! A map and a set in the order of insertion, as JavaScript has them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
 use serde::{Serialize, Serializer};
 
+/// Keeps the order its keys were first set in.
 #[derive(Debug)]
 pub struct OrderedMap<K, V> {
     entries: Vec<(K, V)>,
@@ -54,6 +55,39 @@ impl<K: Clone + Eq + Hash, V> OrderedMap<K, V> {
 
     pub fn into_entries(self) -> Vec<(K, V)> {
         self.entries
+    }
+}
+
+/// A set that keeps the order its items were first added in, as a JavaScript
+/// `Set` does. Written as an array.
+#[derive(Debug, Serialize)]
+#[serde(transparent)]
+pub struct OrderedSet<T> {
+    items: Vec<T>,
+    #[serde(skip)]
+    known: HashSet<T>,
+}
+
+impl<T> Default for OrderedSet<T> {
+    fn default() -> Self {
+        Self {
+            items: Vec::new(),
+            known: HashSet::new(),
+        }
+    }
+}
+
+impl<T: Copy + Eq + Hash> OrderedSet<T> {
+    pub fn items(&self) -> &[T] {
+        &self.items
+    }
+}
+
+impl<T: Copy + Eq + Hash> Extend<T> for OrderedSet<T> {
+    fn extend<I: IntoIterator<Item = T>>(&mut self, items: I) {
+        let known = &mut self.known;
+        self.items
+            .extend(items.into_iter().filter(|&item| known.insert(item)));
     }
 }
 
