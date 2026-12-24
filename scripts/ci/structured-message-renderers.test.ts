@@ -131,6 +131,11 @@ const THRESHOLD = 3;
 
 /** Files the scan reads as data, not code, by extension. */
 const DATA_EXTENSIONS = new Set([
+  // The Rust port returns codes and parameters; the renderers turn them into text (#4257).
+  "rs",
+  "lock",
+  "toml",
+  "wasm",
   "md",
   "svg",
   "png",
