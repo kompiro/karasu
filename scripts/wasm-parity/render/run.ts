@@ -59,6 +59,8 @@ function recording(): string {
       "models.ts",
       "random-model.ts",
       "random-views.ts",
+      "reviewed-cases.ts",
+      "reviewed-cases.json",
       "view-calls.ts",
       "encode.ts",
       "units.ts",
@@ -153,7 +155,8 @@ async function corpusOf(reference: string): Promise<Corpus> {
   const expected = [...readLines(expectedFile)].map((line) => JSON.parse(line) as Answer);
   // A changed call may be one the TypeScript version cannot take; a recorded one must not be.
   const broken = inputs.findIndex(
-    ({ kind }, i) => kind === "recorded" && !("value" in (expected[i] ?? {})),
+    ({ kind }, i) =>
+      (kind === "recorded" || kind === "reviewed") && !("value" in (expected[i] ?? {})),
   );
   if (broken !== -1) {
     throw new Error(`no expected value for ${broken}: ${JSON.stringify(expected[broken])}`);
@@ -190,6 +193,7 @@ async function nearTies(corpus: Corpus, reference: string, actual: Answers): Pro
   const ties = new Set<number>();
   const doubtful = inputs.flatMap(({ kind, unit }, i) =>
     kind !== "recorded" &&
+    kind !== "reviewed" &&
     actual[i] !== undefined &&
     mismatch(unit, expected[i], actual[i]).length > 0
       ? [i]
@@ -324,19 +328,18 @@ async function selfTest(corpus: Corpus, reference: string): Promise<boolean> {
     // Each runs in one process; as many at once as the shards of a comparison.
     const next = async (): Promise<void> => {
       for (let name = names.shift(); name !== undefined; name = names.shift()) {
-        const { unit } = RULES[name]!;
+        const { unit, kind } = RULES[name]!;
         const into = join(work, String(names.length));
         plantRule(referenceCore(), into, name);
         const found: Answers = [];
-        // The routing has far more inputs, and the made-up ones reach all of its rules.
-        const inputs = unit === "routing" ? `${unit}/generated` : unit;
+        const inputs = kind === undefined ? unit : `${unit}/${kind}`;
         for (const [i, a] of await child(`typescript|${into}`, corpus.file, "0/1", [inputs])) {
           // A copy that cannot run has noticed nothing.
           if ("value" in a) found[i] = a;
         }
         const count = differs(found).length;
         // More than near ties could explain away.
-        const enough = count > tiesAllowed(corpus.inputs, unit);
+        const enough = count > (kind === "reviewed" ? 0 : tiesAllowed(corpus.inputs, unit));
         reached.push(enough);
         console.log(`${enough ? "reached" : "NOT REACHED ENOUGH"}, ${count} differ: ${name}`);
       }

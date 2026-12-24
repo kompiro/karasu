@@ -6,7 +6,7 @@
 //   edge by the object, so a copy per place would be another edge.
 
 import { createHash } from "node:crypto";
-import type { CoreParts } from "./units.ts";
+import { REVIEWED, type CoreParts } from "./units.ts";
 
 export type Json = Record<string, unknown>;
 /** Objects with the same number are one object. */
@@ -98,7 +98,7 @@ export function captureRender(args: unknown[]): { args: unknown[] } | undefined 
     unknown,
     Json | undefined,
   ];
-  if (!kept(slice, styles, display, options)) return undefined;
+  if (REVIEWED.size === 0 && !kept(slice, styles, display, options)) return undefined;
   const seen = new Set<Json>();
   const same = new Map<unknown, number>();
   walk(slice, (node) => {

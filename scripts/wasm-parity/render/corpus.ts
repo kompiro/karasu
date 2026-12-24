@@ -114,7 +114,11 @@ export function buildRenderCorpus(recorded: string, key: string): RenderInput[] 
     hidden: isHidden(JSON.stringify(call)),
   }));
   const fromProgram = byDigest.flatMap(({ line, digest }) => {
-    const call = JSON.parse(line) as Pick<RenderInput, "unit" | "args">;
+    const { reviewed, ...call } = JSON.parse(line) as Pick<RenderInput, "unit" | "args"> & {
+      reviewed?: boolean;
+    };
+    // The rules are planted by what these show, so none is hidden or changed.
+    if (reviewed) return [{ ...call, kind: "reviewed" as const, hidden: false }];
     // A changed call is hidden with the one it was made from.
     const hidden = isHidden(line);
     const random = randomFrom(digest);

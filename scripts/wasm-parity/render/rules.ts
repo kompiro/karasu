@@ -4,11 +4,14 @@
 // independent review found unseen, or seen by a single input.
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import cases from "./reviewed-cases.json" with { type: "json" };
 import reviewed from "./routing-rules.json" with { type: "json" };
-import type { RenderUnit } from "./units.ts";
+import type { RenderInput, RenderUnit } from "./units.ts";
 
 interface Rule {
   unit: RenderUnit;
+  /** The inputs that have to notice it, where not all of the unit are asked. */
+  kind?: RenderInput["kind"];
   file: string;
   from: string;
   to: string;
@@ -26,8 +29,10 @@ const label = (from: string, to: string, file = "label-placement"): Rule => ({
   to,
 });
 
+// The routing has far more inputs, and the made-up ones reach all of its rules.
 const routing = (file: string, from: string, to: string): Rule => ({
   unit: "routing",
+  kind: "generated",
   file: `renderer/${file}.ts`,
   from,
   to,
@@ -50,11 +55,20 @@ const matrix = view("matrix", "matrix-svg");
 const ofReview = Object.fromEntries(
   reviewed.map(({ line, file, from, to }, i) => [
     `${file}:${line} (${i})`,
-    { unit: "routing" as const, file, from, to },
+    { unit: "routing" as const, kind: "generated" as const, file, from, to },
+  ]),
+);
+
+/** The rule of each reviewed case. */
+const ofCases = Object.fromEntries(
+  cases.map(({ file, from, to }, i) => [
+    `case ${i}: ${file}`,
+    { unit: "render" as const, kind: "reviewed" as const, file, from, to },
   ]),
 );
 
 export const RULES: Record<string, Rule> = {
+  ...ofCases,
   ...ofReview,
   "fan-in and fan-out trunks share a key": crossing("`out:${", "`in:${"),
   "an empty trunk id is none": crossing("edge.trunkId !== undefined && wps", "edge.trunkId && wps"),
