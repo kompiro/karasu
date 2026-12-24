@@ -80,7 +80,7 @@ resolver（書き込み）と renderer（参照）の両方から import する�
 
 スコープ内 `boundary` 宣言は identity = (宣言スコープ, id) を持ち、この観点の直接の consumer が 2 つある:
 
-- **`KrsFile.scopedBoundaryIndex`** — `Map<boundaryScopeKey(scopePath), Map<childId, boundaryId>>`。
+- **`KrsFile.scopedBoundaryMembership`** — `Map<boundaryScopeKey(scopePath), Map<childId, boundaryId[]>>`。
   node id は global 一意でないため、スコープをキーに含めないと別スコープの同名の子が衝突する。
   エンコードは `boundaryScopeKey`（JSON、injective — separator join は quoted id で衝突しうる）に一元化。
 - **scoped group id**（`scopedBoundaryGroupId`） — フレームの container id / collapse 状態 / stub id が

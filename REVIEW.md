@@ -129,7 +129,7 @@ a test, a lint or a CI check, not here.
   `packages/app`, `curl` or `gh api` in scripts and workflows), check that a non-success response
   is detected and its cause reaches the log, that errors keep only fixed-vocabulary fields
   (status, code), and that mocked-transport tests assert the request itself.
-  (TPL-2291, TPL-2379)
+  (TPL-2291)
 
 ## Order
 
