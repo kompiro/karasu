@@ -86,7 +86,7 @@ function check(from: string, env: Record<string, string> = CI) {
     encoding: "utf-8",
     env: { ...ENV, ...env, PATH: `${bin}${delimiter}${process.env.PATH}` },
   });
-  return { status: run.status, stderr: run.stderr };
+  return { status: run.status, stdout: run.stdout, stderr: run.stderr };
 }
 
 beforeEach(() => {
@@ -114,6 +114,15 @@ describe("the classifier judges only in the workflows that are held to run (TPL-
   it.each(JUDGING_WORKFLOWS)("judges in %s", (file) => {
     prEditing("README");
     expect(check(base, { ...CI, GITHUB_WORKFLOW_REF: workflowRef(file) }).status).toBe(0);
+  });
+
+  // The run's log is where the runner reads the annotation from (#3984).
+  it("annotates the PR with why it is above Low", () => {
+    prEditing("README");
+    expect(check(base).stdout.split("\n")).toContain(
+      '::notice title=Review tier is high::The label "risk: high" raises the PR. ' +
+        "Its change is medium.%0AREADME: medium",
+    );
   });
 
   it.each([

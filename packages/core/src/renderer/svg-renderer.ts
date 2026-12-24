@@ -3,7 +3,7 @@ import type { ViewSlice } from "../view/view-slice.js";
 import { layout } from "./layout.js";
 import { CATEGORY_STUB_TAG } from "./category-collapse.js";
 import type { DisplayMode, LayoutNode, LayoutResult, Rect } from "./layout-types.js";
-import { renderArrowMarker } from "./edge-routing.js";
+import { renderArrowMarkers } from "./arrow-markers.js";
 import { edgeLineKeyOf } from "./edge-line-key.js";
 import { containerStyleOf, renderBandFrame, renderContainer } from "./container-frame.js";
 import { buildLegendFooter, el, escapeXml } from "./svg-builder.js";
@@ -219,9 +219,7 @@ export function renderFromLayout(
   const parts: string[] = [];
 
   // Defs: arrow markers
-  const arrowMarkers = new Set(
-    [styles.defaultEdgeStyle, ...styles.edges.values()].map(renderArrowMarker),
-  );
+  const arrowMarkers = renderArrowMarkers([styles.defaultEdgeStyle, ...styles.edges.values()]);
   parts.push(el("defs", {}, ...arrowMarkers));
 
   // Background
