@@ -184,12 +184,13 @@ jobs:
       - name: docs-site CI path filters cover the published set
         run: pnpm run lint:docs-site-ci-paths-sync
 
-      # The Reference signpost links into this site by absolute URL (Issue
-      # #2350), and `check-links` below stops at the site boundary by design.
+      # The Reference signpost (Issue #2350) and the diagnostic IDs in the app
+      # and the editor (#3712) link into this site by absolute URL, and
+      # `check-links` below stops at the site boundary by design.
       # The vitest mirror runs under `ci.yml`, whose `paths-ignore: docs/**`
       # skips exactly the docs-only PR that can delete a linked page — so the
-      # guard runs here, where `docs/guide/**` is already a trigger.
-      - name: Reference signpost links resolve
+      # guard runs here, where `docs/guide/**` and `docs/spec/**` are triggers.
+      - name: Product links into the docs site resolve
         run: pnpm run lint:reference-docs-links
 
       # docs/process.md stays a core with an index of docs/process/<topic>.md
