@@ -664,7 +664,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   // resource-promotion.ts
   buildResourceInferredTagsMap: "the index applyInferredTags reads (applyInferredTags is a row)",
   buildResourceLabelMap: "an index from resource id to its label",
-  // team-dependency-extract.ts
+  // team-dependency-names.ts
   teamDisplayNames: "names each team of the report for a projection, no relation",
   // team-dependency-format.ts
   formatTeamDependenciesAsMarkdown: "serializes extractTeamDependencies (a row)",

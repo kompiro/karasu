@@ -31,7 +31,7 @@
 import type { EdgeKind, KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
 import { displayGroupId, forEachTeam, teamPathOf } from "../types/group-key.js";
 import { buildTeamOwnership, type DeclaredNodePath } from "../parser/reference-validation.js";
-import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
+import { nodePathRefId } from "../parser/node-path.js";
 import { OWNS_TARGET_KIND_SET } from "../types/ast.js";
 import {
   buildEdgeEndpointIndex,
@@ -560,40 +560,4 @@ interface EnclosingOwner {
   path: NodeIdPath;
   kind: string;
   teams: readonly string[];
-}
-
-/** What a projection calls one team. */
-export interface TeamDisplayName {
-  full: string;
-  /** The label or id alone. */
-  name: string;
-  /** Set when `full` carries the path to tell the team apart. */
-  organization?: string;
-}
-
-/**
- * What a projection calls each team, by its path: the label, or the id. The path is
- * written too when another team has the same id and name (#4250), or when the name
- * reads like a team written with its path. A model without such teams reads as it
- * did before.
- */
-export function teamDisplayNames(report: TeamDependencyReport): Map<string, TeamDisplayName> {
-  const nameOf = (team: TeamDependencyTeam): string => team.label ?? team.id;
-  const shared = (team: TeamDependencyTeam): string => JSON.stringify([team.id, nameOf(team)]);
-  const seen = new Map<string, number>();
-  for (const team of report.teams) seen.set(shared(team), (seen.get(shared(team)) ?? 0) + 1);
-  const withPath = ({ label, path }: TeamDependencyTeam): string =>
-    label === undefined ? path : `${label} (${path})`;
-  // Every form a path can appear in, so that no name written alone equals one of them.
-  const reserved = new Set(report.teams.flatMap((team) => [team.path, withPath(team)]));
-  return new Map(
-    report.teams.map((team): [string, TeamDisplayName] => {
-      const { path } = team;
-      const name = nameOf(team);
-      if (seen.get(shared(team)) === 1 && !reserved.has(name)) {
-        return [path, { full: name, name }];
-      }
-      return [path, { full: withPath(team), name, organization: parseNodePathRefId(path)[0] }];
-    }),
-  );
 }

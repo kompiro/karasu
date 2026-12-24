@@ -26,7 +26,7 @@ import type {
   TeamDependencyReport,
   UnownedEndpoint,
 } from "./team-dependency-extract.js";
-import { teamDisplayNames } from "./team-dependency-extract.js";
+import { teamDisplayNames } from "./team-dependency-names.js";
 import { edgeArrow } from "../types/ast.js";
 
 /**

@@ -26,7 +26,7 @@ import type {
   TeamDependencyReport,
   TeamDependencyTeam,
 } from "../view/team-dependency-extract.js";
-import { teamDisplayNames, type TeamDisplayName } from "../view/team-dependency-extract.js";
+import { teamDisplayNames, type TeamDisplayName } from "../view/team-dependency-names.js";
 import { el, escapeXml, truncateToWidth, wrapToWidth, DY_CENTER } from "./svg-builder.js";
 import { DEFAULT_EMPTY_STATE_LABELS, type EmptyStateLabels } from "./empty-state-labels.js";
 import { type DiagramPalette, type DiagramTheme, resolvePalette } from "./palette.js";
@@ -73,9 +73,9 @@ interface Placed {
   id: string;
   /** What identifies the team: two organizations can each have one of this id (#4250). */
   path: string;
-  /** What the card shows: the name where it fits, or it and its organization. */
+  /** What the card shows: the name where it fits, or it and its parent's path. */
   lines: CardLine[];
-  /** The whole name, on a card that shows its organization on lines of its own. */
+  /** The whole name, on a card that shows its parent's path on lines of its own. */
   title?: string;
   x: number;
   y: number;
@@ -95,19 +95,19 @@ const fit = (text: string): string =>
 
 /**
  * The lines of a card. Teams whose names carry a path share an id, so what tells
- * them apart is the organization (#4250). Where the whole name does not fit, the
- * organization is wrapped below it in smaller type: cut anywhere, two of them could
- * lose just the part that differs.
+ * them apart is where they sit (#4250). Where the whole name does not fit, the path
+ * down to the parent is wrapped below it in smaller type: cut anywhere, two of them
+ * could lose just the part that differs.
  */
-function cardLines({ full, name, organization }: TeamDisplayName): CardLine[] {
-  if (organization === undefined || fit(full) === full) {
+function cardLines({ full, name, parentPath }: TeamDisplayName): CardLine[] {
+  if (parentPath === undefined || fit(full) === full) {
     return [{ text: fit(full), fontSize: LABEL_FONT_SIZE }];
   }
   const scale = SUBLABEL_FONT_SIZE / LABEL_FONT_SIZE;
   return [
     { text: fit(name), fontSize: LABEL_FONT_SIZE },
     ...wrapToWidth(
-      organization,
+      parentPath,
       TEXT_W,
       ICON_LABEL_CHAR_WIDTH * scale,
       2,
@@ -231,7 +231,7 @@ function placeTeams(report: TeamDependencyReport, backEdges: ReadonlySet<TeamDep
         path,
         lines: cardLines(name),
         title:
-          name.organization === undefined || fit(name.full) === name.full ? undefined : name.full,
+          name.parentPath === undefined || fit(name.full) === name.full ? undefined : name.full,
         x,
         y: PADDING + offset + i * (NODE_H + V_GAP),
       });

@@ -92,6 +92,12 @@ describe("how the projections name two teams of one id", () => {
     );
   });
 
+  it("leaves a name that is the team's own path as it is", () => {
+    expect(header(`organization A { team T { label "A.T" owns P } team U { owns Q } }`)).toBe(
+      "| from \\ to | A.T | U |",
+    );
+  });
+
   it("writes the organization below the name when the name does not fit", () => {
     const cards = (first: string, second: string, team: (owns: string) => string) => {
       const svg = renderTeamDependencyGraph(
@@ -129,8 +135,8 @@ describe("how the projections name two teams of one id", () => {
       (owns) => `team Engineering { team Payments { owns ${owns} } }`,
     );
     expect(nested.map((c) => c.lines).filter(([name]) => name === "Payments")).toEqual([
-      ["Payments", "East"],
-      ["Payments", "West"],
+      ["Payments", "East.Engineering"],
+      ["Payments", "West.Engineering"],
     ]);
 
     const cjk = cards(
@@ -139,6 +145,14 @@ describe("how the projections name two teams of one id", () => {
       (owns) => `team 決済プラットフォームチーム { owns ${owns} }`,
     );
     expect(cjk.map((c) => c.lines[1])).toEqual(["東日本", "西日本"]);
+  });
+
+  it("tells two teams of one organization apart on a narrow card", () => {
+    const team = (parent: string, owns: string) =>
+      `organization A { team ${parent} { team T { label "Payments Platform Team" owns ${owns} } } }`;
+    const svg = renderTeamDependencyGraph(report(`${team("X", "P")} ${team("Y", "Q")}`));
+    expect(svg).toContain(">A.X</text>");
+    expect(svg).toContain(">A.Y</text>");
   });
 
   it("draws a card for each team, and the line between them", () => {
