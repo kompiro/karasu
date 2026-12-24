@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { Parser } from "../parser/parser.js";
 import { renderTeamDependencyGraph } from "../renderer/team-dependency-graph.js";
 import { extractTeamDependencies } from "./team-dependency-extract.js";
+import { teamDisplayNames } from "./team-dependency-names.js";
+import { nodePathRefId } from "../parser/node-path.js";
 import {
   formatTeamDependenciesAsCsv,
   formatTeamDependenciesAsMarkdown,
@@ -96,6 +98,52 @@ describe("how the projections name two teams of one id", () => {
     expect(header(`organization A { team T { label "A.T" owns P } team U { owns Q } }`)).toBe(
       "| from \\ to | A.T | U |",
     );
+  });
+
+  it("checks a label that is the team's own path against the other teams too", () => {
+    const model = `organization A { team "X (B" { team "T)" { label "A.X (B.T)" owns P } } }
+organization B { team T { label "A.X" owns Q } }
+organization C { team T { label "A.X" owns R } }`;
+    expect(header(model)).toBe(
+      '| from \\ to | X (B | A.X (B.T) (A."X (B"."T)") | A.X (B.T) | A.X (C.T) |',
+    );
+  });
+
+  it("never gives a name that carries a path to two teams", () => {
+    const paths = [
+      ["A", "T"],
+      ["B", "T"],
+      ["B", "T)"],
+      ["A", "X (B", "T"],
+      ["A", "X (B", "T)"],
+    ];
+    const labels = [undefined, "T", "A.X", "A.X (B.T)", "A.T", 'A."X (B"."T)"', "a", "a (A.X"];
+    const candidates = paths.flatMap((path) =>
+      labels.map((label) => ({ id: path.at(-1)!, label, path: nodePathRefId(path) })),
+    );
+    // A twin shares the id and the name, so the team it belongs to is written with its path.
+    const twin = (team: (typeof candidates)[number], organization: string) => ({
+      ...team,
+      path: nodePathRefId([organization, team.id]),
+    });
+    const base = report(TWO);
+    const clashes: string[] = [];
+    for (const a of candidates) {
+      for (const b of candidates) {
+        if (a.path === b.path) continue;
+        for (const teams of [
+          [a, b, twin(a, "Y")],
+          [a, b, twin(a, "Y"), twin(b, "Z")],
+        ]) {
+          const names = [...teamDisplayNames({ ...base, teams }).values()];
+          for (const { full, parentPath } of names) {
+            if (parentPath === undefined) continue;
+            if (names.filter((n) => n.full === full).length > 1) clashes.push(full);
+          }
+        }
+      }
+    }
+    expect(clashes).toEqual([]);
   });
 
   it("writes the organization below the name when the name does not fit", () => {

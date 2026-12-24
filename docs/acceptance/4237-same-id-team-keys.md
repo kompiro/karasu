@@ -113,12 +113,14 @@ organization B { team T @deprecated { label "TB" owns Q member y {} } }
 
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `reports the overlap when one owns a node inside the other's`
 
-- [x] AT-R: Markdown と図は、id も表示名も同じ team だけを `A.T`（ラベルがあれば `ラベル (A.T)`）と書く。例外として、表示名がほかの team のパス付きの書き方（`A.T` や `ラベル (A.T)`）と同じに読める team にも、id が違ってもパスを付ける。ほかの team の書き方は変わらない。図のカードに入りきらないときは、名前の下に organization から親までのパスを書く（長いパスは 2 行に折り返す）
+- [x] AT-R: Markdown と図は、id も表示名も同じ team だけを `A.T`（ラベルがあれば `ラベル (A.T)`）と書く。例外として、表示名がほかの team のパス付きの書き方（`A.T` や `ラベル (A.T)`）と同じに読める team にも、id が違ってもパスを付ける（自分のパスと同じだけのラベルには付けない）。パスの中で括弧を含む id は引用符で囲む（`A."X (B"."T)"`）ので、パスを付けた名前が 2 つの team で重なることはない。ほかの team の書き方は変わらない。図のカードに入りきらないときは、名前の下に organization から親までのパスを書く（長いパスは 2 行に折り返す）
 
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `writes the path only for the teams that share an id and a name`
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `writes the path too for a name that reads like another team's path`
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `writes the path too for a name that reads like another team's label and path`
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `leaves a name that is the team's own path as it is`
+  > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `checks a label that is the team's own path against the other teams too`
+  > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `never gives a name that carries a path to two teams`
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `puts the mark in the cell of the pair, and dashes only the diagonal`
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `draws a card for each team, and the line between them`
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `writes the organization below the name when the name does not fit`
