@@ -9,8 +9,8 @@ related_to:
   - ADR-1192
   - ADR-2578
 assumptions:
-  - "grep: docs/test-perspectives/TPL-2374-long-call-bounded-by-silence-not-duration.md :: status: deprecated"
-  - "grep: docs/test-perspectives/TPL-2379-expensive-failure-records-its-cause.md :: status: deprecated"
+  - "file: docs/test-perspectives/TPL-2374-long-call-bounded-by-silence-not-duration.md"
+  - "file: docs/test-perspectives/TPL-2379-expensive-failure-records-its-cause.md"
 ---
 
 # ADR-3918: 当てるコードが無くなった TPL-2374 と TPL-2379 を deprecated にする
