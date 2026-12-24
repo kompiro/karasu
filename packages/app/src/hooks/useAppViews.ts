@@ -231,6 +231,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     diagnostics: systemDiagnostics,
     nodeMetadata: systemNodeMetadata,
     nodeMetadataByPath: systemNodeMetadataByPath,
+    compiledEntryPath: systemEntryPath,
     hasDeployDiagram,
     hasOrgDiagram,
     hasBoundaries,
@@ -340,14 +341,18 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   // switch clears the drill, and one landing in the commit that restores a
   // deep link would undo it (a shared link to a team of an org-only model). The
   // tab a hash names therefore wins; one that names `system` asks for no tab.
+  //
+  // The flags describe the file compiled last. Until the open one's compile
+  // lands they are another file's, and choose no tab for it.
   const hasSystem = resolvedSystems.length > 0;
+  const flagsAreCurrent = systemEntryPath === effEntryPath;
 
   // Deploy-only file → switch to "deploy" (Issue #766).
   useAutoSwitchView({
     entryPath: effEntryPath,
     activeView,
     target: "deploy",
-    shouldSwitch: shouldAutoSwitchToDeploy({ hasDeployDiagram, hasSystem }),
+    shouldSwitch: flagsAreCurrent && shouldAutoSwitchToDeploy({ hasDeployDiagram, hasSystem }),
     dispatch,
   });
 
@@ -359,7 +364,9 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     entryPath: effEntryPath,
     activeView,
     target: "org",
-    shouldSwitch: shouldAutoSwitchToOrg({ hasOrg: hasOrgDiagram, hasSystem, hasDeployDiagram }),
+    shouldSwitch:
+      flagsAreCurrent &&
+      shouldAutoSwitchToOrg({ hasOrg: hasOrgDiagram, hasSystem, hasDeployDiagram }),
     dispatch,
   });
 

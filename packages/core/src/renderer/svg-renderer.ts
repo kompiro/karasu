@@ -68,7 +68,8 @@ export function orgAnchorSegment(organizationId: string, teamId: string): string
  * no `anchorId("org", …)` equals an anchor of this form.
  *
  * `krs-org-<team>` (`anchorId("org", teamId)`) is still read on both surfaces,
- * for links made before; no team's own link is written that way.
+ * for links made before. The app writes a team's own link that way only when
+ * this anchor is shared and opens the top level.
  */
 export function orgAnchorId(organizationId: string, teamId: string): string {
   return `krs-org-${orgAnchorSegment(organizationId, teamId)}`;

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from "vitest";
+import { useReducer } from "react";
 import { renderHook, cleanup, waitFor, act } from "@testing-library/react";
 import { InMemoryFileSystemProvider } from "@karasu-tools/core";
 import { useAppViews } from "./useAppViews.js";
 import { SnapshotManager } from "../fs/snapshot-manager.js";
 import type { CompareSource } from "../fs/compare-source.js";
-import type { AppAction } from "../state/app-reducer.js";
+import { appReducer, initialState, type AppAction } from "../state/app-reducer.js";
 
 afterEach(cleanup);
 
@@ -409,5 +410,108 @@ organization Org2 { team Dup { member Second {} } }`;
       a.type === "SET_VIEW_PATH" ? [a.path] : [],
     );
     expect(drills.at(-1)).toEqual(path);
+  });
+});
+
+// The flags the auto switch reads describe the file compiled last, and a file
+// switch lands before its compile does.
+describe("useAppViews — the tab a move to another file lands on", () => {
+  afterEach(() => {
+    cleanup();
+    history.replaceState(null, "", "#");
+  });
+
+  const LOGICAL = "/p/a.krs";
+  const OTHER = "/p/b.krs";
+  const SOURCE_A = "system S { service P { domain D { usecase U {} } } }";
+  const hashOf = (anchor: string, file: string) => `#${anchor}?file=${encodeURIComponent(file)}`;
+
+  async function renderOn(open: string, hash: string, other: string) {
+    history.replaceState(null, "", hash);
+    const files: Record<string, string> = { [LOGICAL]: SOURCE_A, [OTHER]: other };
+    const fs = new InMemoryFileSystemProvider();
+    for (const [path, source] of Object.entries(files)) await fs.writeFile(path, source);
+    const { result } = renderHook(() => {
+      const [state, dispatch] = useReducer(appReducer, {
+        ...initialState,
+        currentFilePath: open,
+        fileContent: files[open],
+      });
+      const select = (path: string) =>
+        dispatch({ type: "SELECT_FILE", path, content: files[path] });
+      useAppViews({
+        entryPath: state.currentFilePath,
+        fs,
+        viewPath: state.viewPath,
+        activeView: state.activeView,
+        selectedDeployBlockId: null,
+        highlightedNodeId: state.highlightedNodeId,
+        displayMode: "shape",
+        theme: "dark",
+        currentFilePath: state.currentFilePath,
+        dispatch,
+        isOrgTreeViewOpen: false,
+        isTeamDependenciesOpen: false,
+        setIsOrgTreeViewOpen: () => {},
+        isEntityViewOpen: false,
+        setIsEntityViewOpen: () => {},
+        swapped: false,
+        onFileChange: async (path) => {
+          select(path);
+          return "opened";
+        },
+      });
+      return { state, select };
+    });
+    /** Lands on an entry of the history, as Back and Forward do. */
+    const move = async (to: string) => {
+      history.replaceState(null, "", to);
+      await act(async () => {
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+    };
+    // Past every debounced compile.
+    const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 700)));
+    await settle();
+    return { result, move, settle };
+  }
+
+  it.each([
+    ["org", "organization A { team T { member x {} } }"],
+    ["deploy", "deploy Prod { oci api { realizes P } }"],
+  ])("opens the system entry again after a file with only the %s view", async (view, other) => {
+    const entry = hashOf("krs-system-P", LOGICAL);
+    const { result, move, settle } = await renderOn(LOGICAL, entry, other);
+    expect(result.current.state.viewPath).toEqual(["S", "P"]);
+    await act(async () => result.current.select(OTHER));
+    await settle();
+    expect(result.current.state.activeView).toBe(view);
+
+    await move(entry);
+    await settle();
+    expect(result.current.state).toMatchObject({ activeView: "system", viewPath: ["S", "P"] });
+    expect(location.hash).toBe(entry);
+  });
+
+  it("opens a file with a system on it, from an org-only file", async () => {
+    const other = "organization A { team T { member x {} } }";
+    const { result, settle } = await renderOn(OTHER, hashOf("krs-org-root", OTHER), other);
+    expect(result.current.state.activeView).toBe("org");
+    await act(async () => result.current.select(LOGICAL));
+    await settle();
+    expect(result.current.state.activeView).toBe("system");
+  });
+
+  it("opens the one tab an org-only file has for an entry naming system", async () => {
+    const entry = hashOf("krs-system-root", LOGICAL);
+    const { result, move, settle } = await renderOn(
+      LOGICAL,
+      entry,
+      "organization A { team T { member x {} } }",
+    );
+    await move(hashOf("krs-system-root", OTHER));
+    await settle();
+    expect(result.current.state.activeView).toBe("org");
+    expect(location.hash).toBe(hashOf("krs-org-root", OTHER));
   });
 });

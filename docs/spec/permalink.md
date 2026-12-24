@@ -76,7 +76,8 @@ opens the first level written and the app opens the view's top level (see
     - Two teams share an anchor when both ids agree once sanitized (`a/b` and
       `a_b` in one organization, or `T` in `x/y` and in `x_y`). They are treated
       like any two ids that share one, above. In the second case the older form
-      below still opens one of the two, so the SPA writes that one for it.
+      below still opens one of the two, so the SPA writes
+      that one for it, in the URL and in a shared link.
     - **`#krs-org-<team>`, the form written before, is still read.** Both
       surfaces open the team they always have: the first with members or teams of
       its own, when teams share the id. The static bundle keeps a group

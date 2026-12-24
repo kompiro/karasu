@@ -64,23 +64,22 @@ test("the second team reopens on a reload, and on Back and Forward (AT-A)", asyn
   await expectMember(page, "y", "x");
 });
 
-test("a team whose id is tree or root reopens on a reload (AT-B)", async ({ page, opfs }) => {
-  await openProject(
-    opfs,
-    `organization A { team tree { member x {} } team root { member y {} } }\n`,
-  );
-  for (const [id, own, other] of [
-    ["tree", "x", "y"],
-    ["root", "y", "x"],
-  ] as const) {
+for (const [id, own, other] of [
+  ["tree", "x", "y"],
+  ["root", "y", "x"],
+] as const) {
+  test(`a team whose id is ${id} reopens on a reload (AT-B)`, async ({ page, opfs }) => {
+    await openProject(
+      opfs,
+      `organization A { team tree { member x {} } team root { member y {} } }\n`,
+    );
     await drill(page, `A.${id}`);
     await expectMember(page, own, other);
     await expect.poll(() => anchor(page)).toBe(`#krs-org-A.${id}`);
     await page.reload();
     await expectMember(page, own, other);
-    await page.locator(".breadcrumb-link").first().click();
-  }
-});
+  });
+}
 
 test("the older link opens the first team, and adds no entry (AT-D)", async ({ page, opfs }) => {
   await openProject(opfs);
@@ -141,7 +140,7 @@ test("each card of the static SVG opens its own level, and so does an older link
   await expect(popup.locator('[data-node-path="B.T"]').first()).toBeVisible();
   await expect(member("y")).toBeHidden();
 
-  // The older spelling: its element is empty, and its level is the one shown.
+  // The older spelling: a group in the level has it, and that level is the one shown.
   await open("#krs-org-T");
   await expect(member("x")).toBeVisible();
   await expect(member("y")).toBeHidden();

@@ -30,7 +30,7 @@ organization B { team T { member y {} } }
 
 - [x] AT-B: id が `tree` と `root` の team を開いて再読み込みすると、その team が出る（Tree View や最上位にならない）
 
-  > ✅ Automated — `packages/e2e/tests/at-4241-org-anchor.spec.ts` › `a team whose id is tree or root reopens on a reload (AT-B)`
+  > ✅ Automated — `packages/e2e/tests/at-4241-org-anchor.spec.ts` › `a team whose id is ${id} reopens on a reload (AT-B)`
 
 - [x] AT-C: `B` の `T` を開いたまま共有したリンクは、`B` の `T` を開く。`/s` の共有ページも、organization を含むアンカーを app に渡す
 
