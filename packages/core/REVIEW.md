@@ -73,6 +73,11 @@ Adds to the root `REVIEW.md`. Only rules a program cannot decide. Rules end with
   unions it in `PropertyReconciler` (`unionLists` / `unionLinks`) instead of keeping only the merge
   target's, and that the order follows the distance from the entry, with the earlier import
   breaking ties only at equal distance. _(Important)_ (TPL-2168)
+- When a diff adds or changes a path by which an import brings a `system` or `deploy` block into a
+  merged model that already holds one with the same id, check that the held block's values still
+  go through `PropertyReconciler` as a whole-file import does, instead of staying as they were: a
+  `deploy`'s `label` through `reconcileLabel`, and a `system`'s `label` / `description` through
+  `reconcileLabel` / `reconcileDescription` and its lists through `unionLists`. _(Important)_ (TPL-2168)
 
 ## Renderer and layout
 

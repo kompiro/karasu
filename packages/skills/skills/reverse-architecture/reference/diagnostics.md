@@ -26,7 +26,7 @@ belongs to exactly one rule. This document is the catalog that maps the two.
   This completeness is enforced by a meta-test (see _Catalog completeness_), so
   a new code cannot ship without a catalog entry.
 - **Every code has a short ID** (`KRS001`, ...) in the `ID` column. A surface
-  shows it next to the diagnostic (see _How the CLI shows a diagnostic_), so a
+  shows it next to the diagnostic (see _How a diagnostic is shown_), so a
   line leads to its row whatever the locale. The ID is an alias for people; tools
   judge by the `code`. An ID names one code for good: a retired code's ID is
   listed under _Retired IDs_ and never handed to another code.
@@ -105,11 +105,12 @@ Each surface prints a location as follows.
 
 > Related TPLs: [TPL-2715](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-2715-source-position-carries-its-document.md) (a position is an address only together with the document it indexes, so the parse attaches the file where ranges are built and every surface reads it from there).
 
-## How the CLI shows a diagnostic
+## How a diagnostic is shown
 
-People read the lines; scripts and agents read JSON.
+The surfaces below show the same ID for the same diagnostic, in every locale. People
+read the CLI's lines, the editor and the app; scripts and agents read JSON.
 
-**Lines.** A line for a catalog diagnostic puts the code's ID in brackets right
+**CLI lines.** A line for a catalog diagnostic puts the code's ID in brackets right
 after the severity word:
 
 ```text
@@ -118,8 +119,7 @@ Warning[KRS041]: index.krs:3:3: Edge "A → Ghost" references unknown node "Ghos
 theme.krs.style:1:18 error[KRS086]: Invalid hex color ...
 ```
 
-- The ID is the same in every locale. Look it up in the `ID` column of the
-  tables below.
+- Look the ID up in the `ID` column of the tables below.
 - The rest of the line keeps each command's form: the location (see _Source
   locations_), the position and spelling of the severity word, and the message,
   which follows the locale.
@@ -127,6 +127,18 @@ theme.krs.style:1:18 error[KRS086]: Invalid hex color ...
   a `translate` warning, or `karasu fmt`'s `Cannot format: ...`.
 - The lines are for people. Their shape may change in a minor release, announced
   in the CHANGELOG, so a script does not parse them.
+
+**VS Code.** The Problems panel shows the ID after the source, as
+`karasu(KRS012)`, and the ID links to this catalog on the documentation site. The
+language server sends it as the LSP `code`, with the page as
+`codeDescription.href`.
+
+**The app**, and the preview in VS Code. The diagnostic banner and the warnings
+panel show the ID right after the severity icon, as a link that opens this
+catalog (in a new tab, from the app).
+
+Both links follow the reader's locale and go to the top of the page; search the
+page for the ID.
 
 **JSON.** `karasu check <file> --format json` prints the same findings as one
 JSON document on stdout, and no catalog line on stderr:
@@ -248,7 +260,7 @@ error) — see syntax spec §S6.
 | `facet-not-declared`                 | KRS038 | warning  | A `facets` reference names no declared `facet` block (existence is checked on the merged model, so a declaration in an imported file counts). Unlike the near-miss annotation hint, the declared set makes this check complete: a typo between two author-defined names is caught too. Reported on the element that carries the reference — the declaring node or edge, not the `facets` line itself — so the range is the same one every other element-level diagnostic uses. It names a node by its id and an edge by its canonical base form (`A-->B`), an edge having no id of its own; that is the string `edge#<id>` addresses the same edge with. Import-coupled, but decided even in a document that still has imports (ADR-2173): the LSP's single-document context reports a target an imported file declares, so a typo keeps its squiggle where it is made; the App / CLI decide it on the merged model (#3726). |
 | `import-id-not-found`                | KRS039 | error    | A named import id path fails to resolve.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `import-path-not-found`              | KRS040 | error    | An import path fails to resolve at some segment.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `import-target-not-placed` | KRS118 | warning | A bare-id `import { … }` entry names a node inside a `system` of the imported file, and the importing file has no `system` of that id when the line is read, so the entry brings nothing in. Decided once every import of the file is read: an entry whose path would bring nothing that other lines do not is not reported. The message gives the path that imports the node with its `system`, or, where the `system` id needs quotes and no path can be written, another way. |
+| `import-target-not-placed` | KRS118 | warning | A bare-id `import { … }` entry names a node inside a `system` of the imported file, and the importing file has no `system` of that id, neither its own nor from any of its `import` lines, so the entry brings nothing in. The message gives the path that imports the node with its `system`, or, where the `system` id needs quotes and no path can be written, another way. |
 | `unresolved-edge-endpoint`           | KRS041 | warning  | An edge endpoint id is not found anywhere in the merged model.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `unresolved-handles`                 | KRS042 | warning  | A `handles` domain is not reachable through the one-hop expose rule. The reference is a node reference path resolved against the domains that are direct children of a system-level child, and the warning anchors on the reference itself, so one entry of `handles A, B` can fail while the other resolves. `handles` has no `*-target-ambiguous` twin, unlike `owns` / `contains` / `realizes`: every candidate in that pool is a `domain` at the same depth, so a multi-match is uniform by construction (the multi-tenant broadcast pattern) and a longer path is not a remedy the author could apply. A reference naming a domain outside the pool is reported here rather than as an ambiguity. Import-coupled, but decided even in a document that still has imports (ADR-2173): the LSP's single-document context reports a target an imported file declares, so a typo keeps its squiggle where it is made; the App / CLI decide it on the merged model (#3726). |
 | `unresolved-realizes`                | KRS043 | warning  | A deploy node `realizes` a target absent from the logical layer. Import-coupled: a document that still has imports to resolve does not decide it (the LSP's single-document context stays silent; the App / CLI decide it on the merged model, #3726). |

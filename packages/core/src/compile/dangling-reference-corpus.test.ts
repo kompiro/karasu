@@ -107,7 +107,7 @@ function drawnNodes(svg: string): Set<string> {
 /**
  * Whether a node drawn at `path` before is still drawn after. The path must
  * match exactly, with one exception: a named-imported top-level service is
- * placed in the `system` whose edge names it (rule 2 of `resolveBareIdImport`),
+ * placed in the `system` whose edge names it (rule 1 of `landDefinition`),
  * so when that edge's endpoint is rewritten the service moves to the top level.
  * Only for a service `relocated` that way, a path that loses its root segment
  * still counts: the service itself at its own id, its subtree under

@@ -267,6 +267,11 @@ interface ReopenCase {
   properties: Record<ReopenProperty, true | { absent: string }>;
   /** The error two same-id children of this kind's block draw. */
   collision: string;
+  /**
+   * The named import that brings block `B` for one of its children, `child`
+   * (the entries between the braces), or the reason no named import does.
+   */
+  namedImport: ((child: string) => string) | { absent: string };
   /** Block `B` with the given properties and one child per id. */
   block(props: Partial<Record<ReopenProperty, string>>, children: readonly string[]): string;
   read(file: KrsFile, property: ReopenProperty): string | undefined;
@@ -294,6 +299,7 @@ const REOPEN = {
     key: "systems",
     properties: { label: true, description: true },
     collision: "duplicate-node-in-system",
+    namedImport: (child) => `B.${child}`,
     block: (props, children) =>
       `system B {\n${propLines(props)}${children.map((c) => `  client ${c}\n`).join("")}}\n`,
     read: (f, p) => {
@@ -306,6 +312,7 @@ const REOPEN = {
     key: "deploys",
     properties: { label: true, description: { absent: "`DeployBlock` has no description" } },
     collision: "duplicate-node-in-deploy",
+    namedImport: (child) => child,
     block: (props, children) =>
       `deploy B {\n${propLines(props)}${children
         .map((c) => `  oci ${c} {\n    runtime "Docker"\n  }\n`)
@@ -317,6 +324,7 @@ const REOPEN = {
     key: "organizations",
     properties: { label: true, description: true },
     collision: "duplicate-team-in-organization",
+    namedImport: { absent: "No named import names a team: an organization arrives whole only." },
     block: (props, children) =>
       `organization B {\n${propLines(props)}${children.map((c) => `  team ${c} { label "${c}" }\n`).join("")}}\n`,
     read: (f, p) => {
@@ -341,6 +349,11 @@ const MERGED_WITHOUT_S3: Partial<Record<TopLevelKey, string>> = {
 };
 
 const REOPEN_ROWS = Object.entries(REOPEN) as [ReopenKind, ReopenCase][];
+
+/** The named import of a kind that has one, as a list of zero or one. */
+function namedImportsOf(c: ReopenCase): ((child: string) => string)[] {
+  return typeof c.namedImport === "function" ? [c.namedImport] : [];
+}
 
 /** Which arrays merge two same-id blocks from two files into one. */
 async function arraysThatMergeById(): Promise<TopLevelKey[]> {
@@ -406,6 +419,46 @@ describe("every block kind reopened across files follows S3 / S4 (TPL-2168)", ()
           ]);
         },
       );
+
+      // Item 7: a named import that brings the block for one of its children
+      // decides the block's value by the same rule, into a block already
+      // there or before one arrives (#3720).
+      for (const named of namedImportsOf(c)) {
+        it.each(["y-first", "x-first"] as const)(
+          `${property}: a named import of a child decides it by the same rule (%s)`,
+          async (order) => {
+            const lines = [`import "y.krs"\n`, `import { ${named("FromXChild")} } from "x.krs"\n`];
+            const fs = await project({
+              "index.krs": (order === "y-first" ? lines : lines.reverse()).join(""),
+              "y.krs": `import "z.krs"\n${c.block({}, ["FromY"])}`,
+              "z.krs": c.block({ [property]: "FromZ" }, ["FromZChild"]),
+              "x.krs": c.block({ [property]: "FromX" }, ["FromXChild", "NotImported"]),
+            });
+            const result = await new ImportResolver(fs).resolve("/p/index.krs");
+            expect(c.read(result.krsFile, property)).toBe("FromX");
+            expect(c.children(result.krsFile).sort()).toEqual([
+              "FromXChild",
+              "FromY",
+              "FromZChild",
+            ]);
+            const conflicts = result.diagnostics.filter(
+              (d) => d.code === "system-property-conflict",
+            );
+            expect(conflicts.map((d) => [d.params, d.loc?.file])).toEqual([
+              [
+                {
+                  blockId: "B",
+                  blockKind: kind,
+                  property,
+                  chosen: "FromX",
+                  ignored: "FromZ",
+                },
+                "/p/z.krs",
+              ],
+            ]);
+          },
+        );
+      }
 
       // Item 4: which value is adopted follows the entry, so swapping the
       // entry and the file it imports swaps the value.

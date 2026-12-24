@@ -12,6 +12,7 @@ related_to:
   - ADR-1570
   - ADR-3847
   - ADR-4048
+  - ADR-3720
 scope:
   packages: [core]
 assumptions:
