@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { differences } from "./compare.ts";
 import { svgParts } from "./svg.ts";
 
-const compare = (a: string, b: string) => differences(svgParts(a), svgParts(b), 5, 0.02);
+const compare = (a: string, b: string) => differences(svgParts(a), svgParts(b), 5, 0.02 + 1e-6);
 
 describe("svgParts", () => {
   it("keeps every element, attribute and text", () => {

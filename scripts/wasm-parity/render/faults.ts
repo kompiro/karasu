@@ -25,14 +25,19 @@ function shift(value: unknown, by: number): boolean {
 
 type Placement = { nodes: Map<string, Json>; edges: Json[]; containers: Json[]; width: number };
 const placement = (change: (value: Placement) => void) => (value: unknown) =>
-  change(value as Placement);
+  change((value as { placement: Placement }).placement);
+
+const svg = (change: (svg: string) => string) => (value: unknown) => {
+  const drawing = value as { svg: string };
+  drawing.svg = change(drawing.svg);
+};
 
 export const RENDER_FAULTS: Record<
   string,
   { units: RenderUnit[]; plant: (value: unknown) => void }
 > = {
   "a coordinate off by 0.05": {
-    units: ["crossing-marks", "label-placement", "routing", "layout"],
+    units: ["crossing-marks", "label-placement", "routing", "render"],
     plant: (value) => void shift(value, 0.05),
   },
   "hops in another order": {
@@ -78,20 +83,38 @@ export const RENDER_FAULTS: Record<
     }),
   },
   "cards in another order": {
-    units: ["layout"],
+    units: ["render"],
     plant: placement((p) => {
       p.nodes = new Map([...p.nodes].reverse());
     }),
   },
-  "a missing edge": { units: ["layout"], plant: placement((p) => void p.edges.pop()) },
-  "a missing frame": { units: ["layout"], plant: placement((p) => void p.containers.pop()) },
-  "a canvas one pixel wider": { units: ["layout"], plant: placement((p) => void p.width++) },
+  "a missing edge": { units: ["render"], plant: placement((p) => void p.edges.pop()) },
+  "a missing frame": { units: ["render"], plant: placement((p) => void p.containers.pop()) },
+  "a canvas one pixel wider": { units: ["render"], plant: placement((p) => void p.width++) },
   "a card's label lost": {
-    units: ["layout"],
+    units: ["render"],
     plant: placement((p) => {
       const [card] = p.nodes.values();
       if (card) delete card.label;
     }),
+  },
+  "an attribute lost from the SVG": {
+    units: ["render"],
+    plant: svg((s) => s.replace(/ fill="[^"]*"/, "")),
+  },
+  "another colour": { units: ["render"], plant: svg((s) => s.replace(/fill="#./, 'fill="#5')) },
+  "an element drawn later": {
+    units: ["render"],
+    plant: svg((s) => s.replace(/(<rect [^>]*\/>)([\s\S]*)(<\/svg>)$/, "$2$1$3")),
+  },
+  "a wrong text": { units: ["render"], plant: svg((s) => s.replace(/<\/text>/, ".</text>")) },
+  "a line somewhere else": {
+    units: ["render"],
+    plant: svg((s) => s.replace(/ d="M\s*(-?\d+)/, (_, x) => ` d="M${Number(x) + 1}`)),
+  },
+  "a lost diagnostic": {
+    units: ["render"],
+    plant: (value) => void (value as { diagnostics: unknown[] }).diagnostics.pop(),
   },
   "a frame that does not grow around the ghost band": {
     units: ["routing"],

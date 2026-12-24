@@ -69,6 +69,26 @@ export function mutateRender(args: unknown[], random: Random): void {
       },
     );
   }
+  const state = () => of(["added", "removed", "changed", "unchanged"]);
+  changes.push(
+    () => (options().theme = of(["light", "dark"])),
+    () => (options().interactive = true),
+    () => (options().nodeControls = true),
+  );
+  if (anyCards.length > 0) {
+    const some = () => anyCards.filter(() => random(2) === 0);
+    changes.push(
+      () => (args[2] = { $: "Set", v: some().map((c) => c.id) }),
+      () => (args[5] = map(some().map((c) => [c.id, `level-${String(c.id)}`]))),
+      () => (options().nodeDiffState = map(some().map((c) => [c.id, state()]))),
+      () => {
+        for (const [, style] of styles.nodes!.v as [string, Json][]) {
+          if (random(3) === 0) style.borderStyle = of(["solid", "dashed", "dotted"]);
+          if (random(3) === 0) style.color = of(["#000000", "#ffffff", "#7a3"]);
+        }
+      },
+    );
+  }
   if (cards.length > 1) {
     changes.push(
       () => drop(cards),
@@ -87,6 +107,12 @@ export function mutateRender(args: unknown[], random: Random): void {
     changes.push(
       () => drop(edges),
       () => (of(edges).label = of(TEXTS)),
+      () => {
+        const states = edges.map(
+          (e) => [`${String(e.from)}->${String(e.to)}`, state()] as [unknown, unknown],
+        );
+        options().edgeDiffState = map(states);
+      },
       () => {
         const edge = of(edges);
         [edge.from, edge.to] = [edge.to, edge.from];
