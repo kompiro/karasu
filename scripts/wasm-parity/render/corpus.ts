@@ -3,11 +3,58 @@ import { createHash, createHmac } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomFrom } from "../corpus.ts";
-import type { RenderInput } from "./units.ts";
+import { generatedCalls } from "./generated.ts";
+import type { RenderInput, RenderUnit } from "./units.ts";
 
+/** Changed copies made of each recorded call. */
+const COPIES = 3;
 const COORDINATES = new Set(["x", "y", "width", "height"]);
 /** Whole, half and grid steps: what puts two things on the same line, or just off it. */
 const STEPS = [1, -1, 0.5, 4, -4, 6, -8, 12, 16, -16, 24, 40, -40, 1 / 3];
+
+type Random = (below: number) => number;
+type Item = Record<string, unknown>;
+
+/**
+ * What else a unit decides by. A call the program really makes has these in few
+ * combinations, so rules about the others went unseen until they were changed too.
+ */
+const FIELDS: Partial<Record<RenderUnit, (items: Item[], random: Random) => void>> = {
+  "crossing-marks": (edges, random) => {
+    const ids = edges.flatMap((e) => [e.trunkId, e.outTrunkId]).filter((id) => id !== undefined);
+    ids.push("", "t");
+    for (const edge of edges) {
+      const bends = (edge.waypoints as unknown[] | undefined)?.length ?? 0;
+      if (random(6) === 0) edge.ghost = random(2) === 0;
+      if (random(12) === 0) edge.band = random(2) === 0;
+      if (random(20) === 0) edge.cyclic = random(2) === 0;
+      if (bends === 0) continue;
+      if (random(4) === 0) edge.trunkId = ids[random(ids.length)];
+      if (random(4) === 0) edge.outTrunkId = ids[random(ids.length)];
+      if (random(6) === 0) edge.trunkJoin = random(bends);
+    }
+  },
+  "label-placement": (labels, random) => {
+    for (const label of labels) {
+      if (random(5) === 0) label.late = random(2) === 0;
+      if (random(5) === 0) label.deferrable = random(2) === 0;
+      if (random(8) === 0) label.eligible = random(2) === 0;
+      if (random(8) === 0) label.fontSize = 8 + random(12);
+    }
+  },
+};
+
+/** Changes what `FIELDS` names, and the order of the first list. */
+function mutateFields(call: Pick<RenderInput, "unit" | "args">, random: Random): void {
+  const [items] = call.args;
+  if (!Array.isArray(items)) return;
+  FIELDS[call.unit]?.(items as Item[], random);
+  if (FIELDS[call.unit] === undefined || random(2) === 0) return;
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = random(i + 1);
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+}
 
 /** The same call with about one coordinate in `rarity` moved and, now and then, an item left out. */
 function mutate(args: unknown, random: (below: number) => number): unknown {
@@ -43,16 +90,47 @@ export function buildRenderCorpus(recorded: string, key: string): RenderInput[] 
   const byDigest = [...lines]
     .map((line) => ({ line, digest: createHash("md5").update(line).digest("hex") }))
     .sort((a, b) => (a.digest < b.digest ? -1 : 1));
-  return byDigest.flatMap(({ line, digest }) => {
+  const isHidden = (text: string) =>
+    createHmac("sha256", key).update(text).digest().readUInt32LE(0) % 10 === 0;
+  const generated = generatedCalls().map((call): RenderInput => ({
+    ...call,
+    kind: "generated",
+    hidden: isHidden(JSON.stringify(call)),
+  }));
+  const fromProgram = byDigest.flatMap(({ line, digest }) => {
     const call = JSON.parse(line) as Pick<RenderInput, "unit" | "args">;
     // A changed call is hidden with the one it was made from.
-    const hidden = createHmac("sha256", key).update(line).digest().readUInt32LE(0) % 10 === 0;
-    const changed = mutate(call.args, randomFrom(digest)) as unknown[];
-    return [
-      { ...call, kind: "recorded" as const, hidden },
-      ...(JSON.stringify(changed) === JSON.stringify(call.args)
-        ? []
-        : [{ unit: call.unit, args: changed, kind: "mutated" as const, hidden }]),
-    ];
+    const hidden = isHidden(line);
+    const random = randomFrom(digest);
+    const out: RenderInput[] = [{ ...call, kind: "recorded", hidden }];
+    const seen = new Set([JSON.stringify(call.args)]);
+    for (let copy = 0; copy < COPIES; copy++) {
+      const changed = { unit: call.unit, args: mutate(call.args, random) as unknown[] };
+      // One copy keeps everything but the coordinates.
+      if (copy > 0) mutateFields(changed, random);
+      const text = JSON.stringify(changed.args);
+      if (seen.has(text)) continue;
+      seen.add(text);
+      out.push({ ...changed, kind: "mutated", hidden });
+    }
+    return out;
   });
+  return [...fromProgram, ...generated];
+}
+
+/** The same arguments with every coordinate moved by about a billionth. */
+export function nudged(args: unknown, seed: string): unknown {
+  const random = randomFrom(seed);
+  const walk = (value: unknown): unknown => {
+    if (value === null || typeof value !== "object") return value;
+    if (Array.isArray(value)) return value.map(walk);
+    return Object.fromEntries(
+      Object.entries(value).map(([key, v]) =>
+        typeof v === "number" && COORDINATES.has(key)
+          ? [key, v + (random(2001) - 1000) * 1e-12]
+          : [key, walk(v)],
+      ),
+    );
+  };
+  return walk(args);
 }

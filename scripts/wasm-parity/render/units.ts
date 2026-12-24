@@ -6,11 +6,12 @@ export type RenderUnit = "crossing-marks" | "label-placement";
 
 /**
  * `recorded`: a call the core tests or the drawn models made. `mutated`: one of
- * those with coordinates and sizes moved, or an item left out.
+ * those with coordinates, sizes or flags changed, or an item left out.
+ * `generated`: made up by `generated.ts`.
  */
 export interface RenderInput {
   unit: RenderUnit;
-  kind: "recorded" | "mutated";
+  kind: "recorded" | "mutated" | "generated";
   /** Encoded by `encode.ts`. */
   args: unknown[];
   hidden: boolean;

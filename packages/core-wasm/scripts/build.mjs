@@ -8,6 +8,7 @@ import { delimiter, join } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const root = join(import.meta.dirname, "..");
+const cargoHome = process.env.CARGO_HOME ?? join(homedir(), ".cargo");
 const padded = process.argv.includes("--padded");
 
 execFileSync(
@@ -28,6 +29,9 @@ execFileSync(
     stdio: "inherit",
     env: {
       ...process.env,
+      // A dependency's panics name its source file. Without this the module holds
+      // the builder's home directory, and every machine builds another one.
+      RUSTFLAGS: `--remap-path-prefix=${cargoHome}=/cargo`,
       PATH: `${join(homedir(), ".cargo/bin")}${delimiter}${process.env.PATH}`,
     },
   },
