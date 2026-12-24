@@ -38,7 +38,7 @@ Parser は 1 ファイル単位で走るため、per-file の存在検証は「�
 他ファイルから参照される id」を知らない。この per-file の判定を ImportResolver が
 そのまま横流しすると、single file では出ない偽の warning が project mode でだけ
 出る（#2032: `boundary contains` の member が import 先ファイルにあるケース）。
-グルーピング側（`boundaryIndex` / `nodePathIndex`）はマージ後に組まれるので frame
+グルーピング側（`boundaryMembership` / `nodePathIndex`）はマージ後に組まれるので frame
 は正しく、**診断だけが嘘をつく** — 見た目が合っているぶん気づきにくい。
 
 正しい構造は「存在検証を per-file から切り離し、マージ後の `KrsFile` に対して
@@ -56,7 +56,7 @@ Parser は 1 ファイル単位で走るため、per-file の存在検証は「�
 嘘になった。`contains` が無傷だったのは、最初からマージ済みツリーを歩いていたからである。
 #2596 以降、`nodePathIndex` は `resolve()` がマージ後のツリーから作り直す。
 
-存在検証（id が在るか）と種別検証（kind が妥当か / `invalid-contains` の類）は
+存在検証（id が在るか）と種別検証（kind が妥当か）は
 分けて考える。後者は宣言そのものの静的性質なので per-file で確定してよい。
 per-file で消してよいのは **他ファイルの宣言で解決が変わりうる診断だけ**。
 
