@@ -2,7 +2,7 @@
 //! (`obstacle-index.ts`).
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::frame_geometry::{build_frames_of_node, frame_pieces};
 use super::geometry::{Bounds, Point, point_pairs, segment_crosses_rect};
@@ -22,7 +22,7 @@ pub struct ObstacleIndex {
     /// The number of each id, of a card or a frame.
     numbers: HashMap<String, usize>,
     /// Per number, the frames around the card with that id.
-    frames_of: Vec<Vec<usize>>,
+    frames_of: Vec<HashSet<usize>>,
     /// Behind a `RefCell` because a query marks what it found.
     grid: RefCell<BoxGrid>,
 }
@@ -47,7 +47,7 @@ impl ObstacleIndex {
             obstacles.extend(frame_pieces(frame).iter().map(|r| (r.bounds(), owner)));
         }
         let around = build_frames_of_node(nodes, frames, expanded_frames);
-        let around: Vec<(usize, Vec<usize>)> = around
+        let around: Vec<(usize, HashSet<usize>)> = around
             .into_iter()
             .map(|(id, frames)| {
                 (
@@ -56,7 +56,7 @@ impl ObstacleIndex {
                 )
             })
             .collect();
-        let mut frames_of = vec![Vec::new(); numbers.len()];
+        let mut frames_of = vec![HashSet::new(); numbers.len()];
         for (number, frames) in around {
             frames_of[number] = frames;
         }
@@ -78,15 +78,9 @@ impl ObstacleIndex {
     /// What is in the way of an edge: everything but its own two cards and the
     /// frames around either of them.
     pub fn for_edge(&self, edge: &LayoutEdge) -> ObstacleQuery<'_> {
-        let ends = [&edge.from, &edge.to].map(|id| self.numbers.get(id).copied());
-        let frames = ends
-            .into_iter()
-            .flatten()
-            .flat_map(|at| &self.frames_of[at]);
-        let cards = ends.into_iter().flatten().map(Owner::Card);
         ObstacleQuery {
             index: self,
-            exempt: cards.chain(frames.copied().map(Owner::Frame)).collect(),
+            ends: [&edge.from, &edge.to].map(|id| self.numbers.get(id).copied()),
         }
     }
 }
@@ -94,15 +88,23 @@ impl ObstacleIndex {
 /// The obstacles as one edge sees them.
 pub struct ObstacleQuery<'i> {
     index: &'i ObstacleIndex,
-    exempt: Vec<Owner>,
+    /// The numbers of the edge's two cards.
+    ends: [Option<usize>; 2],
 }
 
 impl ObstacleQuery<'_> {
+    fn is_exempt(&self, owner: Owner) -> bool {
+        self.ends.iter().flatten().any(|&end| match owner {
+            Owner::Card(card) => card == end,
+            Owner::Frame(frame) => self.index.frames_of[end].contains(&frame),
+        })
+    }
+
     /// Whether the segment runs through the inside of an obstacle.
     pub fn segment_crosses(&self, a: Point, b: Point) -> bool {
         let blocks = |id: usize| {
             let (bounds, owner) = &self.index.obstacles[id];
-            !self.exempt.contains(owner) && segment_crosses_rect(a, b, bounds)
+            !self.is_exempt(*owner) && segment_crosses_rect(a, b, bounds)
         };
         // The grid has no cell for a point that is not finite.
         if [a.x, a.y, b.x, b.y].iter().all(|c| c.is_finite()) {
