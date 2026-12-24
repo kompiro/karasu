@@ -82,6 +82,6 @@ Mirrors AT-0040 (top-level domain).
      service ECommerce { label "ECサイト" }
    }
    ```
-2. Check the diagnostics panel (press its header if the list is closed)
+2. Check the diagnostics panel (no panel means no findings; press its header if the list is closed)
 
 **Expected**: No `not assigned to any system` warning is shown.

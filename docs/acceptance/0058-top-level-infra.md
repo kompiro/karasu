@@ -20,7 +20,7 @@ Mirrors AT-0057 (top-level service).
 
 ## Prerequisites
 
-- The app is open at <https://karasu.kompiro.dev/>
+- The app is open: the PR preview, or a local checkout
 - CLI is built (`pnpm build` in `packages/cli`)
 
 ---
@@ -80,7 +80,7 @@ Mirrors AT-0057 (top-level service).
      database OrderDB { label "注文DB" }
    }
    ```
-2. Check the diagnostics panel (press its header if the list is closed)
+2. Check the diagnostics panel (no panel means no findings; press its header if the list is closed)
 
 **Expected**: No `not assigned to any system` warning is shown.
 

@@ -94,7 +94,7 @@
 
   > ✅ Automated — `packages/i18n/src/render-warning.test.ts` の `SAMPLES` / `IDENTIFIERS` 網羅マップ（`Record<WarningKind, …>` なので、kind を足してエントリを忘れるとコンパイルエラー）
 
-- [ ] AT-S: 🧑 Manual — <https://karasu.kompiro.dev/> で `facet` を宣言したモデルと `[facets=<id>]` を書いた `.krs.style` を開き、**overlay を選ばない状態で**セレクタのスタイルが効いていること。overlay（読み手の一時選択）とセレクタ（作者が書いた見た目）が別物として同時に成立しているかを目で確認する
+- [ ] AT-S: 🧑 Manual — PR の preview かローカルの app で `facet` を宣言したモデルと `[facets=<id>]` を書いた `.krs.style` を開き、**overlay を選ばない状態で**セレクタのスタイルが効いていること。overlay（読み手の一時選択）とセレクタ（作者が書いた見た目）が別物として同時に成立しているかを目で確認する
 
 - [ ] AT-T: 🧑 Manual — 任意名タグセレクタを書いたシートを開き、診断パネル（閉じていれば見出しを押して開く）に**移行手順（declare → `facets` 付与 → セレクタ書き換え）が読める形で**出ること。「非推奨です」だけで終わっていたら、読んだ人が次に何をするか決められない
 

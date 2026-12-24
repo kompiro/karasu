@@ -78,6 +78,6 @@ domains, and that they appear in the system view SVG.
      }
    }
    ```
-2. Check the diagnostics panel (press its header if the list is closed)
+2. Check the diagnostics panel (no panel means no findings; press its header if the list is closed)
 
 **Expected**: No "unassigned domain" warning is shown.
