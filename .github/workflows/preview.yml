@@ -8,6 +8,7 @@ on:
       - "packages/app/**"
       - "packages/core/**"
       - "packages/i18n/**"
+      - "packages/core-wasm/**"
       - "pnpm-lock.yaml"
       - "package.json"
       - ".github/workflows/preview.yml"

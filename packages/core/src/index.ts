@@ -1,3 +1,6 @@
+// Host check of the Rust port (#4257, phase 1). Spike only.
+import "./wasm-probe.js";
+
 export type {
   KrsFile,
   KrsNode,

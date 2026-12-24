@@ -17,7 +17,7 @@ describe("webviewCsp (#3312)", () => {
   it("denies by default and reaches nothing outside the extension", () => {
     const csp = webviewCsp(CSP_SOURCE, "N0NCE");
     expect(csp.startsWith("default-src 'none'")).toBe(true);
-    expect(csp).toContain(`script-src 'nonce-N0NCE' ${CSP_SOURCE}`);
+    expect(csp).toContain(`script-src 'nonce-N0NCE' ${CSP_SOURCE} 'wasm-unsafe-eval'`);
     expect(csp).not.toMatch(/https:\/\/(?!file\+)/);
     expect(csp).not.toContain("'unsafe-eval'");
     expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);

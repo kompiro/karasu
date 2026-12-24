@@ -135,7 +135,7 @@ describe("E2E suite paths (TPL-1725, TPL-1480)", () => {
   it("walks the workspace graph through dependencies and devDependencies", () => {
     // The CLI bundles core and i18n as devDependencies, so a closure over
     // `dependencies` alone would silently miss both.
-    expect(workspaceClosure(["cli"])).toEqual(["cli", "core", "i18n", "skills"]);
+    expect(workspaceClosure(["cli"])).toEqual(["cli", "core", "core-wasm", "i18n", "skills"]);
   });
 });
 

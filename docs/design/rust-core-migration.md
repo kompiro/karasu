@@ -70,7 +70,7 @@ AST をそのまま JSON にすると、次の 4 つが失われる。
 - Workers では、実行時に受け取ったバイト列から wasm をコンパイルできない。`functions/_lib/share-raster.ts` と同じく、`.wasm` を
   モジュールとして import する。ブラウザの main thread は、大きいモジュールの同期コンパイルを制限することがある
 - VS Code の webview の CSP（`packages/vscode/src/webview-html.ts`）には `'wasm-unsafe-eval'` が無く、このままでは wasm の
-  コンパイルが拒否される見込みである。足すことはセキュリティの境界を変えるので、kompiro に聞く。gallery の viewer は
+  コンパイルが拒否された。`spike/wasm-rust` に限って足す（kompiro、2026-12-24）。`eval` は拒否のままになる。gallery の viewer は
   `connect-src 'none'` なので、別ファイルの wasm を取得できない
 - lexer は Unicode の文字の分類（`\p{L}`、`\p{M}`、`\p{N}`、`\p{scx=…}`）を、`parser/link-url.ts` は `new URL()` を使う。Rust の標準
   ライブラリにはどちらも無い
@@ -160,7 +160,6 @@ Rust の標準ライブラリに無いものは、次のように補う。
 | 実装役（subagent） | 1 単位を移植し、公開の入力の不一致を 0 件にする。アダプターも書く | 検査、期待値、TS 版を変えない |
 | 確認役（実装の文脈を持たない subagent） | 非公開の入力の不一致、特定の入力だけを通す分岐、`unsafe`、panic しうる箇所を探す。アダプターの復元の処理も見る | 読み取りだけ |
 
-<!-- absent-path-next-line: created by phase 1 of this design (#4257) -->
 実装役の書き込みは Claude Code のフックで `packages/core-wasm/` に絞る。期待値は、実装役の worktree の外で、基準コミットの
 TS 版から毎回作る。どちらも事故を防ぐためのもので、悪意に対する境界ではない。
 
@@ -228,7 +227,6 @@ TS 版のバグを見つけたときは止まらない。Rust 版は TS 版に�
    2. `.krs` の構文と、`parser/finalize-file.ts` 以下の索引と参照の検査。`Parser.parse` は両方を終えた値しか返さないので、
       1 つの単位にする。途中の進み具合は、不一致をフィールドごとに数えて見る
    3. `lexer/style-lexer.ts` と `parser/style-parser.ts`
-   <!-- absent-path-next-line: created by phase 1 of this design (#4257) -->
 6. JSON から `ParseResult` を復元するアダプターを `packages/core-wasm/` に作り、`Parser.parse` と `StyleParser.parse` の中身だけを
    アダプターの呼び出しに置き換えた checkout を作るスクリプトを足す。同じファイルのほかの export（`computeSpecificity` など）は残す。core のテストと `render-equivalence`（`--head-dir`）は、どちらも
    その checkout で走らせる。vitest の設定や環境変数での切り替えは `render-equivalence` の子プロセスに届かない。段階 1 の workflow にも足す。

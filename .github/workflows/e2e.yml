@@ -30,6 +30,7 @@ on:
       - "packages/core/**"
       - "packages/e2e/**"
       - "packages/i18n/**"
+      - "packages/core-wasm/**"
       - "packages/skills/**"
       - "examples/**"
       - "pnpm-lock.yaml"

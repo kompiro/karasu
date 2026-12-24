@@ -1,0 +1,29 @@
+{
+  "name": "@karasu-tools/core-wasm",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Rust side of the core port and its loader (spike, #4257)",
+  "license": "Apache-2.0",
+  "type": "module",
+  "imports": {
+    "#wasm-module": {
+      "workerd": "./src/module.workerd.js",
+      "default": "./src/module.inline.js"
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "scripts": {
+    "build:wasm": "node scripts/build.mjs",
+    "build:wasm:padded": "node scripts/build.mjs --padded",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  }
+}

@@ -431,6 +431,25 @@ export function aliasTargets(file: string, specifier: string): string[] | undefi
   return first === undefined ? targets : [first];
 }
 
+/**
+ * The files a `#name` specifier maps to in the `imports` of the package.json
+ * nearest above `from`, one per condition: which one is read depends on the host.
+ */
+function subpathImport(from: string, specifier: string): string[] | undefined {
+  for (let dir = dirname(from); dirname(dir) !== dir; dir = dirname(dir)) {
+    const manifest = join(dir, "package.json");
+    if (!existsSync(manifest)) continue;
+    const { imports } = JSON.parse(readFileSync(manifest, "utf8")) as {
+      imports?: Record<string, string | Record<string, string>>;
+    };
+    const target = imports?.[specifier];
+    if (target === undefined) return undefined;
+    const files = typeof target === "string" ? [target] : Object.values(target);
+    return files.map((file) => join(dir, file));
+  }
+  return undefined;
+}
+
 /** A specifier's target: paths to try, or a package outside the repo's source. */
 export type ModuleTarget = { kind: "path"; bases: string[] } | { kind: "package"; name: string };
 
@@ -440,7 +459,7 @@ export type ModuleTarget = { kind: "path"; bases: string[] } | { kind: "package"
  * - a path: a relative specifier, or one the `paths` of the file's nearest
  *   tsconfig maps (`@/lib/x`, the first substitution that names a file);
  *   `bases` holds that path, before any extension is added, relative to the repo root (absolute
- *   when `file` is);
+ *   when `file` is), or a `#name` of the package's own `imports`;
  * - a package: an installed one (a workspace package included), a Node
  *   builtin, or a module the host provides (`astro:content`).
  *
@@ -452,6 +471,10 @@ export function moduleTarget(file: string, specifier: string): ModuleTarget {
   const from = resolve(ROOT, file);
   const style = (path: string) => (isAbsolute(file) ? path : relative(ROOT, path));
   if (bare.startsWith(".")) return { kind: "path", bases: [style(join(dirname(from), bare))] };
+  if (bare.startsWith("#")) {
+    const targets = subpathImport(from, bare);
+    if (targets !== undefined) return { kind: "path", bases: targets.map(style) };
+  }
   // An alias wins when one of its substitutions names a file; otherwise
   // TypeScript goes on to packages, so a catch-all (`"*": ["./src/*"]`) does
   // not hide `zod`.
