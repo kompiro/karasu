@@ -38,9 +38,11 @@ UI 側では `DiagnosticsPanel` が `error`・`warning`・`info` の 3 つの se
 `.diagnostics-panel__item` class でレンダリングする（`.diagnostics-panel__item--warning` /
 `.diagnostics-panel__item--info` で区別）。したがって `.diagnostics-panel__item` 件数で
 「警告ゼロ」を表現すると info も巻き込む。"parse regression" を検出したいなら
-`.diagnostics-panel__item--warning` に絞る。core / unit 側で診断配列を数えるときも
-`warnings.filter(w => warningSeverity(w.kind) === "warning")` のように
-severity で絞ってから件数を見る。
+`--error` と `--warning` の 2 つに絞る（パースエラーは `--error` にしか出ない）。core / unit 側で
+診断配列を数えるときも、`diagnostics` は `d.severity !== "info"`、`warnings` は
+`warningSeverity(w.kind) !== "info"` のように severity で絞ってから件数を見る。
+
+一覧は開いているときだけ行を描く。閉じたまま行の不在を確かめると、診断が出ていても通る（ADR-3179）。
 
 fixture の .krs が**意図せず** info 診断を誘発する場合（例: 2 サービスが同一
 store を共有して `shared-infra-fan-in` を出す）も、fixture を書き換えて回避する
@@ -62,14 +64,14 @@ store を共有して `shared-infra-fan-in` を出す）も、fixture を書き�
 診断の不在 / 件数を検証するテストを書く・直すときに確認する:
 
 - [ ] 検証したいのは `warning`（退行）か、`info` も含む全件か、明示しているか [judgment]
-- [ ] UI なら `.diagnostics-panel__item--warning`、core なら `warningSeverity()` で severity を絞っているか
+- [ ] UI なら一覧を開いてから `.diagnostics-panel__item--error` と `--warning`、core なら `warningSeverity()` で severity を絞っているか
 - [ ] fixture の .krs が意図せず info 診断（`shared-infra-fan-in` / `domain-dispersal` 等）を誘発していないか確認し、誘発する場合でも assertion 側でスコープしているか
 - [ ] 新しい `info` 診断を core に追加する PR では、`.diagnostics-panel__item` を全件数える既存テストがないか grep して確認したか [judgment]
 
 ## 既知の対処パターン
 
-- E2E: `expect(panel.locator(".diagnostics-panel__item--warning")).toHaveCount(0)`
-  （`.diagnostics-panel__item` 全件ではなく severity 修飾子で絞る）。AT-0047 で採用。
+- E2E: `expectNoWarningMatching(page)`（`packages/e2e/fixtures/editor.ts`）。一覧を開いてから、
+  `.diagnostics-panel__item` 全件ではなく `--error` と `--warning` の行が 0 であることを見る。AT-0047 で採用。
 - core / unit: `result.warnings.filter(w => warningSeverity(w.kind) === "warning")`
   を数える。
 

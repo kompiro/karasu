@@ -62,7 +62,7 @@ system T {
 
 ### 3. system 外の `client` で警告
 
-以下の `.krs` を開くと診断パネルに「Client "..." is not assigned to any system」が表示される。
+以下の `.krs` を開くと診断パネル（閉じていれば見出しを押して開く）に「Client "..." is not assigned to any system」が表示される。
 
 ```krs
 client OrphanApp [web] { label "Orphan" }

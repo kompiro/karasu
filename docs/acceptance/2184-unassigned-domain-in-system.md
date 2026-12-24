@@ -42,7 +42,7 @@
 
 - [ ] AT-G: app の診断パネルに `unassigned-domain` が warning として表示され、その domain は `(Unassigned)` 枠ではなく**元の system の中**に描かれたままである
 
-  > 🖐 手動確認 — PR の preview かローカルの app を開き、`index.krs` に `system EC { domain Ordering { usecase PlaceOrder {} } }` を入力し、診断パネルの表示とキャンバス上の配置を確認する
+  > 🖐 手動確認 — PR の preview かローカルの app を開き、`index.krs` に `system EC { domain Ordering { usecase PlaceOrder {} } }` を入力し、診断パネル（閉じていれば見出しを押して開く）の表示とキャンバス上の配置を確認する
 
 - [ ] AT-H: VS Code 拡張の Problems パネルに同じ診断が Warning（Error ではない）として出る
 

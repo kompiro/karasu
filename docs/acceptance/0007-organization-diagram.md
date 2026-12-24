@@ -125,7 +125,7 @@ Verify that the organization diagram feature renders correctly, supports drill-d
 2. Click the **👥 Org** tab in the diagram tab bar
 
 **Expected:**
-- Diagnostics panel shows: `team "backend" owns "NonExistentService" but no service or domain with that id exists`
+- Diagnostics panel (press its header if the list is closed) shows: `team "backend" owns "NonExistentService" but no service or domain with that id exists`
 
 ---
 

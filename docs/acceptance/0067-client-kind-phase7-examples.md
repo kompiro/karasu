@@ -37,7 +37,7 @@ Phase 7 では既存の `getting-started`（Phase 1 で更新済）に加えて�
 3. それぞれのカード上に `📦 localStorage "preferences"` のような resource 行が並ぶ
 4. `ECommerce` から各 client へ `delivers` のエッジ（dashed）が描画されている
 5. `Customer` / `Admin` → `MobileApp`/`WebApp` → `ECommerce` の通信エッジが描画される
-6. 診断パネルに `unresolved-handles` が出ていない
+6. 診断パネル（閉じていれば見出しを押して開く）に `unresolved-handles` が出ていない
 
 ### 3. `client-mcp` が完全な MVP 機能セットを示す
 

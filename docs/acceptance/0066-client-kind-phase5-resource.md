@@ -53,7 +53,7 @@ system T {
 }
 ```
 
-- 診断パネルに「Invalid client resource kind "cookie" for resource "session". Allowed kinds: localStorage, sessionStorage, indexedDB, opfs, file, keychain」相当のエラーが赤で表示される
+- 診断パネル（閉じていれば見出しを押して開く）に「Invalid client resource kind "cookie" for resource "session". Allowed kinds: localStorage, sessionStorage, indexedDB, opfs, file, keychain」相当のエラーが赤で表示される
 - ロケールを日本語に切り替えると同じエラーが日本語で表示される（`client の resource "session" の種別 "cookie" は無効です` 相当）
 - preview には `WebApp` ノードは描画されるが、resource 行は出ない
 
@@ -80,7 +80,7 @@ system T {
 }
 ```
 
-- 診断パネルに何らかのメッセージが出る（client 専用構文として silently 受理されないこと）
+- 診断パネル（閉じていれば見出しを押して開く）に何らかのメッセージが出る（client 専用構文として silently 受理されないこと）
 
 ## 自動化された検証
 

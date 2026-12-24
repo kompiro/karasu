@@ -33,7 +33,7 @@ type: product
 1. `Customer`（user）/ `NextServer`（service）/ `WebApp`（client）/ `OrderService`（service）の 4 ノードが見える
 2. `Customer → WebApp` / `WebApp → NextServer` / `NextServer → OrderService` の通信エッジが描かれる
 3. **`NextServer → WebApp` の `delivers` 関係が、通信エッジとは別の線種（破線）と別の色で描かれている**
-4. 診断パネルに `delivers-target-not-client` などのエラーが出ていない
+4. 診断パネル（閉じていれば見出しを押して開く）に `delivers-target-not-client` などのエラーが出ていない
 
 ### 2. ターゲットの誤りで警告が出る
 
@@ -47,4 +47,4 @@ system S {
 }
 ```
 
-診断パネルに「service "NextServer" delivers target "Missing" is not a client node」相当のメッセージが出る（言語切替時に日本語化される）。
+診断パネル（閉じていれば見出しを押して開く）に「service "NextServer" delivers target "Missing" is not a client node」相当のメッセージが出る（言語切替時に日本語化される）。

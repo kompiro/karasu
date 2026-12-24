@@ -43,7 +43,7 @@ domains, and that they appear in the system view SVG.
 > ✅ Automated — `packages/e2e/tests/at-0040-top-level-domain.spec.ts` › `top-level domains render and emit unassigned warnings (TC-1, TC-2)`
 
 1. Use the same `.krs` input as TC-1
-2. Check the diagnostics panel
+2. Check the diagnostics panel (press its header if the list is closed)
 
 **Expected**: Two warnings are shown:
 - `domain "決済" is not assigned to any service`
@@ -78,6 +78,6 @@ domains, and that they appear in the system view SVG.
      }
    }
    ```
-2. Check the diagnostics panel
+2. Check the diagnostics panel (press its header if the list is closed)
 
 **Expected**: No "unassigned domain" warning is shown.

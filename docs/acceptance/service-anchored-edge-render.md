@@ -72,6 +72,6 @@ type: product
 
 ### 手動確認
 
-- [ ] M-1: <https://karasu.kompiro.dev/> で `service S1 { S1 -> S2 ... }` を書くと、システムビューに矢印が描画され、診断パネルに `edge-endpoint-not-at-scope` が出ない
+- [ ] M-1: <https://karasu.kompiro.dev/> で `service S1 { S1 -> S2 ... }` を書くと、システムビューに矢印が描画され、診断パネル（閉じていれば見出しを押して開く）に `edge-endpoint-not-at-scope` が出ない
 - [ ] M-2: 同じモデルで system をドリルダウンしても同じ矢印が描画され、二重に描かれていない
 - [ ] M-3: 限定子付き target（`S1 -> Other.Svc`）を service ブロック内に書くと、S1 のサービスビューに相手 system が ghost として描画される

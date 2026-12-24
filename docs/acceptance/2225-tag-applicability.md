@@ -66,7 +66,7 @@ spec 表にも印字されているが、**どの consumer も検証していな
 
   > ✅ Automated — 同 describe › `covers every builtin tag: each applies cleanly to at least one declared kind (TPL-2172)`
 
-- [ ] AT-L: 🧑 Manual — app のプレビューで `service Api [index]` を書き、診断パネルに `tag-not-applicable` が warning アイコンで出て、メッセージが適用先（`database`）を示すこと
+- [ ] AT-L: 🧑 Manual — app のプレビューで `service Api [index]` を書き、診断パネル（閉じていれば見出しを押して開く）に `tag-not-applicable` が warning アイコンで出て、メッセージが適用先（`database`）を示すこと
 
   > `index.krs` に `system S { service Api [index] {} }` を入力
 

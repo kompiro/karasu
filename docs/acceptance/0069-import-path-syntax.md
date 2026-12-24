@@ -99,7 +99,7 @@ import { ECommerce } from "./services.krs"   // 既存の bare id
 import { ECPlatform.NotThere.Order } from "./services.krs"
 ```
 
-診断パネルに「Import path "ECPlatform.NotThere.Order" failed at segment "NotThere" (#1): no child with that id under "ECPlatform"」と表示される（日本語ロケールでは「import path "..." のセグメント "NotThere" (#1) を解決できません: "ECPlatform" の下にその id の子は存在しません」）。
+診断パネル（閉じていれば見出しを押して開く）に「Import path "ECPlatform.NotThere.Order" failed at segment "NotThere" (#1): no child with that id under "ECPlatform"」と表示される（日本語ロケールでは「import path "..." のセグメント "NotThere" (#1) を解決できません: "ECPlatform" の下にその id の子は存在しません」）。
 
 ### 7. 最初のセグメントで失敗したときも適切なメッセージ
 
