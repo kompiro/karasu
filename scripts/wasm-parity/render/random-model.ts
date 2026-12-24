@@ -7,7 +7,7 @@ const LABELS = [
   "Order management service",
   "注文管理",
   "とても長い名前の決済ゲートウェイ連携サービス",
-  "🐦 bird",
+  "🐦 <bird> & co",
   "x",
   "A very long label that has to be wrapped or cut because no card is as wide as this text",
 ];

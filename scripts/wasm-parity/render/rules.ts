@@ -173,18 +173,34 @@ export const RULES: Record<string, Rule> = {
   "unknown verbs in their first order": matrix("Array.from(set).sort()", "Array.from(set)"),
 };
 
+/** Copies the core at `from` to `into` with one text of `file` changed. */
+function changedCore(from: string, into: string, change: Omit<Rule, "unit">): void {
+  cpSync(from, into, { recursive: true, filter: (path) => !path.endsWith(".test.ts") });
+  // As in the checkout: without it the modules load in another way, past the hook on `layout()`.
+  writeFileSync(join(into, "package.json"), '{ "type": "module" }');
+  const file = join(into, change.file);
+  const source = readFileSync(file, "utf8");
+  if (source.split(change.from).length !== 2) {
+    throw new Error(`${change.file} does not have "${change.from}" exactly once`);
+  }
+  writeFileSync(
+    file,
+    source.replace(change.from, () => change.to),
+  );
+}
+
 /** Copies the core at `from` to `into` with one rule changed. */
 export function plantRule(from: string, into: string, name: string): void {
   const rule = RULES[name];
   if (rule === undefined) throw new Error(`no rule named ${name}`);
-  cpSync(from, into, { recursive: true, filter: (path) => !path.endsWith(".test.ts") });
-  const file = join(into, rule.file);
-  const source = readFileSync(file, "utf8");
-  if (source.split(rule.from).length !== 2) {
-    throw new Error(`${rule.file} does not have "${rule.from}" exactly once`);
-  }
-  writeFileSync(
-    file,
-    source.replace(rule.from, () => rule.to),
-  );
+  changedCore(from, into, rule);
+}
+
+/** Copies the core at `from` to `into` with every text wider by the given share. */
+export function widerText(from: string, into: string, share: number): void {
+  changedCore(from, into, {
+    file: "renderer/rendering-constants.ts",
+    from: "export const CHAR_WIDTH = 9;",
+    to: `export const CHAR_WIDTH = ${9 * (1 + share)};`,
+  });
 }

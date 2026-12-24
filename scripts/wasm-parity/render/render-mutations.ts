@@ -9,7 +9,7 @@ const TEXTS = [
   "x",
   "決済",
   "注文を受け付けて在庫を引き当てるサービス",
-  "🐦 bird",
+  "🐦 <bird> & co",
   "A label far too long for one line of any card on the canvas",
   "",
 ];
