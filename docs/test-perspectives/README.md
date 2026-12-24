@@ -141,7 +141,7 @@ deprecation の **トリガー** は月次の定期レビューで起こす。`a
 
 > なぜ月次か: 当初は週次で回していた（一括 backfill 直後で obsolescence を早く捕捉したかったため）。運用開始から実際に deprecate された TPL は 0 件、2026-W30 / W31 のレビューも全件 `keep` で、週次の Issue はキューのノイズになっていた。当初の「全件 `keep` が安定したら伸ばす」条件を満たしたので、#2094 / #2136 のレビューをもって月次へ緩めた。月次でも全件 `keep` が続くなら半年次を検討し、逆に 1 回のレビューで複数 deprecate が出たら週次へ戻す（cadence 自体も TPL のレビュー対象）。
 >
-> 2026-11 のレビュー（[#3918](https://github.com/kompiro/karasu/issues/3918)）では 2 件（TPL-2374 / TPL-2379）を deprecate したが、kompiro の判断で月次のままにした（[#4262 の回答](https://github.com/kompiro/karasu/pull/4262#issuecomment-8037314170)）。2 件とも Chat パネルの撤去（#3978）という 1 つの原因によるもので、ライブラリ全体が古くなった兆しではないため。
+> 2026-11 のレビュー（[#3918](https://github.com/kompiro/karasu/issues/3918)）では 2 件（TPL-2374 / TPL-2379）を deprecate したが、月次のままにした。2 件とも Chat パネルの撤去（#3978）という 1 つの原因によるもので、ライブラリ全体が古くなった兆しではない。Claude がこの理由で勧め、kompiro が同意した（[#4262 の回答](https://github.com/kompiro/karasu/pull/4262#issuecomment-8037314170)）。
 
 **Issue の中身**: `tpl review-body --config tpl.config.json` が生成する。冒頭に全 TPL 共通の 3 つの観点が並び、続いて `active` TPL がチェックリストの状態（上の「チェックリスト項目の印」）ごとにまとめられ、状態ごとの問いが付く。`unguarded` / `partial` の TPL には「印の無い項目のうち、新しい箇所の違反で赤くなるガードにできるものはあるか」、`guarded` の TPL には「チェックリストを薄くできるか」、`judgment` の TPL には「プログラムで判定できるようになった項目はあるか」を問う。共通の 3 つの観点は次のとおり:
 
@@ -336,7 +336,7 @@ TPL のチェックリストは「これを確認するべき」という観点�
 
 - **ある topic の TPL が 3 件以上たまったタイミング** が最初の自然な timing。それ以下だと analysis のコストが overhead を上回る
 - 大きな refactor の **直後**（テスト構造が変わった可能性があるため）
-- 半期 deprecation review (#1217 で導入した workflow) の **次のステップ** として併走させてもよい
+- 月次の deprecation review (#1217 で導入した workflow) の **次のステップ** として併走させてもよい
 
 ### 手順
 
@@ -458,7 +458,7 @@ DesignDoc が proactive TPL を引用したら、実装 PR で次をやる:
 全 23 TPL（全 topic）の初回 Fit/Gap は 2026-05-10〜11 で完了済み（[#1276](https://github.com/kompiro/karasu/issues/1276)）。今後:
 
 - **新 topic に TPL が 3 件溜まった時点で その topic を 1 回 audit**（既存 topic は完了済み）
-- **既存 topic は半期に 1 回の TPL deprecation review に合わせて 1 つ rotate** して再 audit（テスト構造が大きく変わった可能性があるため。毎回は不要）
+- **既存 topic は半期に 1 回、TPL deprecation review に合わせて 1 つ rotate** して再 audit（テスト構造が大きく変わった可能性があるため。毎回は不要）
 - 大きな bug クラスタが解消されて既存 topic に新 TPL が複数発生したときは、そのクラスタの topic に絞って前倒し再 audit
 
 ## 一覧
