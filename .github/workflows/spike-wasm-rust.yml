@@ -21,7 +21,15 @@ permissions:
 
 jobs:
   parity:
-    name: Parity
+    name: Parity (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: parser
+            check: wasm-parity
+          - part: rendering
+            check: wasm-parity:render
     # Ubicloud runner (ADR-1890): compute-bound verification, no credentials.
     runs-on: ubicloud-standard-4-ubuntu-2404
     timeout-minutes: 20
@@ -62,16 +70,10 @@ jobs:
         run: git diff --exit-code --stat -- packages/core-wasm
 
       - name: The check sees planted faults
-        run: pnpm run wasm-parity --self-test
+        run: pnpm run ${{ matrix.check }} --self-test
 
-      - name: The rendering check sees planted faults
-        run: pnpm run wasm-parity:render --self-test
-
-      - name: Compare with the TypeScript rendering
-        run: pnpm run wasm-parity:render
-
-      - name: Compare with the TypeScript parser
-        run: pnpm run wasm-parity
+      - name: Compare with the TypeScript version
+        run: pnpm run ${{ matrix.check }}
 
   check:
     name: Core
