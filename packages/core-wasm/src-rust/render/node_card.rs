@@ -5,13 +5,11 @@ use super::container_frame::render_degraded_tabs;
 use super::corner_lane::{CardButtons, CornerLane, lane_insets_of};
 use super::facet_overlay::{FACET_DIM_OPACITY, Facets};
 use super::geometry::Point;
-use super::icons::icon_def;
 use super::layout_constants::DisplayMode;
 use super::layout_options::{ListChange, NodeDiffMeta};
 use super::layout_types::LayoutNode;
 use super::node_text::CardText;
 use super::resolved_styles::{NodeStyle, Shape};
-use super::shapes::render_shape;
 use super::svg_builder::{DY_CENTER, Element, px};
 use super::svg_renderer::Drawing;
 use crate::parser::node_path::node_path_ref_id;
@@ -48,7 +46,12 @@ impl LayoutNode {
 pub fn render_node(card: &Card, drawing: &Drawing) -> String {
     let &Card { node, style, .. } = card;
     let options = drawing.options;
-    let insets = lane_insets_of(style, &node.rect, drawing.applies_shape_insets);
+    let insets = lane_insets_of(
+        style,
+        options.icons,
+        &node.rect,
+        drawing.applies_shape_insets,
+    );
     let icon_mode = options.display_mode == DisplayMode::Icon;
     let text = CardText {
         node,
@@ -56,22 +59,30 @@ pub fn render_node(card: &Card, drawing: &Drawing) -> String {
         insets,
         icon_mode,
     };
-    let icon = match &style.shape {
-        Shape::Icon { url } => icon_def(url),
-        Shape::BuiltIn(_) => None,
-    };
-    let shape = icon.map_or(style.shape.name(), |_| "box");
-    let mut parts = render_shape(shape, node.rect, style);
-    match icon {
-        Some(icon) if icon_mode => {
-            parts.push(icon.draw_body(&node.rect, style));
-            parts.extend(text.render_slotted(icon, &node.rect));
-        }
-        _ => {
-            parts.extend(icon.map(|icon| icon.draw_pictogram(&node.rect, &style.color)));
-            parts.extend(text.render_default());
+    let icons = options.icons;
+    let icon = icons.get(style.shape.name());
+    let mut parts = Vec::new();
+    let mut body = node.rect;
+    let mut pictogram = None;
+    if let (Shape::Icon { .. }, Some(icon)) = (&style.shape, icon) {
+        // An icon paints no background of its own.
+        parts.extend(icons.render_shape("box", node.rect, style));
+        if !icon_mode {
+            body = icon.fitted(&node.rect);
+            // The design of a whole card has places for the text, which this card is
+            // not measured for: only its pictogram is drawn.
+            let is_card = icon.label.is_some();
+            pictogram = is_card.then(|| icon.draw_pictogram(&node.rect, &style.color));
         }
     }
+    match pictogram.flatten() {
+        Some(pictogram) => parts.push(pictogram),
+        None => parts.extend(icons.render_shape(style.shape.name(), body, style)),
+    }
+    let slotted = icon
+        .filter(|_| icon_mode)
+        .and_then(|icon| text.render_slotted(icon, &body));
+    parts.extend(slotted.unwrap_or_else(|| text.render_default()));
 
     let mut buttons = CardButtons::of(node, &options.deployed);
     if !options.render.node_controls {

@@ -6,7 +6,7 @@ use serde::Deserialize;
 use super::badge::render_badge;
 use super::empty_state_labels::EmptyStateLabels;
 use super::geometry::{Point, Rect};
-use super::icons::icon_def;
+use super::icons::Icons;
 use super::layout_constants::DisplayMode;
 use super::legend_footer::{LegendOptions, build_legend_footer};
 use super::node_text::{ICON_DESC_CHAR_WIDTH, ICON_DESC_MAX_WIDTH, ICON_LABEL_CHAR_WIDTH};
@@ -57,6 +57,9 @@ pub struct OrgCall {
     empty_labels: EmptyStateLabels,
     #[serde(default)]
     legend: LegendOptions,
+    /// Those a host registered, beside the built-in ones.
+    #[serde(default)]
+    icons: Icons,
     #[serde(default)]
     theme: Theme,
 }
@@ -369,7 +372,8 @@ impl OrgCall {
         };
         let corner = Rect::default();
         let mut parts = vec![card_background(style, ICON_CARD_WIDTH, height)];
-        parts.extend(icon_def(icon).map(|icon| icon.draw_pictogram(&corner, &style.color)));
+        let icon = self.icons.get(icon);
+        parts.extend(icon.and_then(|icon| icon.draw_pictogram(&corner, &style.color)));
 
         let text = |x: f64, y: f64, font_size: f64| {
             Element::new("text")

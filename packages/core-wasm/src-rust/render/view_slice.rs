@@ -53,6 +53,10 @@ pub struct KrsNode {
     pub tags: Option<Vec<String>>,
     #[serde(default)]
     pub annotations: Vec<String>,
+    /// Of a card: whether there is something in it.
+    #[serde(default, rename = "hasChildren")]
+    pub has_children: bool,
+    /// Those a system is drawn with, or whose annotations a card may take.
     #[serde(default)]
     pub children: Vec<NodeAt>,
     #[serde(default)]

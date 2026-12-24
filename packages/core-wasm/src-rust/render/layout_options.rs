@@ -10,6 +10,7 @@ use super::degraded_tabs::degraded_tabs_zone;
 use super::edge_line_key::edge_line_key;
 use super::empty_state_labels::EmptyStateLabels;
 use super::geometry::Rect;
+use super::icons::Icons;
 use super::layer_assignment::EdgeDirections;
 use super::layout_constants::DisplayMode;
 use super::layout_types::{GroupAxis, LayoutEdge, LayoutNode, Nodes};
@@ -18,13 +19,13 @@ use super::node_style::resolve_node_style;
 use super::palette::Theme;
 use super::port_frame::{NodePorts, Ports};
 use super::resolved_styles::{EdgeDirection, ResolvedStyles};
-use super::shapes::shape_port_frame;
 use super::view_slice::Model;
 use crate::ordered_map::OrderedMap;
 
 pub struct LayoutOptions<'a> {
     pub model: &'a Model,
     pub styles: &'a ResolvedStyles,
+    pub icons: &'a Icons,
     /// The directions the edge styles hint at.
     pub directions: EdgeDirections,
     pub display_mode: DisplayMode,
@@ -138,6 +139,7 @@ impl<'a> LayoutOptions<'a> {
     pub fn new(
         model: &'a Model,
         styles: &'a ResolvedStyles,
+        icons: &'a Icons,
         display_mode: DisplayMode,
         owner_index: Option<&'a OrderedMap<String, String>>,
         deployed: &'a [String],
@@ -148,6 +150,7 @@ impl<'a> LayoutOptions<'a> {
         Self {
             model,
             styles,
+            icons,
             directions: hinted
                 .map(|(key, style)| (key.clone(), style.direction))
                 .collect(),
@@ -187,8 +190,10 @@ impl<'a> LayoutOptions<'a> {
 
     fn node_ports(&self, node: &LayoutNode) -> Option<NodePorts> {
         let shape = self.shape_for_node(&node.id, &node.card.annotations, node.style_path());
-        let frame = shape_port_frame(shape, node.rect.width, node.rect.height);
-        let chips = chip_zone_of(node, self.styles, true, &self.deployed);
+        let frame = self
+            .icons
+            .port_frame(shape, node.rect.width, node.rect.height);
+        let chips = chip_zone_of(node, self.styles, self.icons, true, &self.deployed);
         // The lane of a card without a chip or a button has no width.
         let has_area = |zone: &Rect| zone.width > 0.0 && zone.height > 0.0;
         let zones = chips.into_iter().chain(degraded_tabs_zone(node));

@@ -2,6 +2,7 @@
 // synchronous. Plain JS with a hand-written .d.ts, so that every bundler and
 // Node read it without a build step.
 import { wasmModule } from "#wasm-module";
+import { deployStylesOf, orgNodeStylesOf, pageOf, pick, tableOf } from "./page.js";
 import { restoreKrsFile, restoreStyleSheet } from "./restore.js";
 
 let instance;
@@ -178,65 +179,37 @@ export function runRoutingChain(nodes, edges, groupFrames, options, labels) {
   };
 }
 
-/** The objects of one kind in the order they are met, each named by its place. */
-function tableOf() {
-  const rows = [];
-  const places = new Map();
-  const placeOf = (row) => {
-    if (!places.has(row)) places.set(row, rows.push(row) - 1);
-    return places.get(row);
-  };
-  return { rows, placeOf };
+/** The icons of the host, by name. */
+let hostIcons = new Map();
+
+export function setIcons(icons) {
+  hostIcons = new Map([...icons].map((icon) => [icon.name, icon]));
 }
 
-/**
- * A view slice with its nodes and edges as places in two tables. A deep model is then
- * no deep JSON, and an edge the slice holds twice is still one edge.
- */
-function flatten(viewSlice) {
-  const nodes = tableOf();
-  const edges = tableOf();
-  const nodesAt = (list) => list.map(nodes.placeOf);
-  const edgesAt = (list) => list.map(edges.placeOf);
-  const { containerNode, systemEdges } = viewSlice;
-  const withNode = (ghost) => ({ ...ghost, node: nodes.placeOf(ghost.node) });
-  const systemAt = ({ systemNode, visibleServices }) => ({
-    systemNode: nodes.placeOf(systemNode),
-    visibleServices: visibleServices.map(withNode),
-  });
-  const frameAt = ([key, frame]) => [key, { ...frame, edges: edgesAt(frame.edges) }];
-  const slice = {
-    containerNode: containerNode && nodes.placeOf(containerNode),
-    childNodes: nodesAt(viewSlice.childNodes),
-    childEdges: edgesAt(viewSlice.childEdges),
-    ancestorChain: nodesAt(viewSlice.ancestorChain),
-    ghostUsers: nodesAt(viewSlice.ghostUsers),
-    ghostUserEdges: edgesAt(viewSlice.ghostUserEdges),
-    systems: nodesAt(viewSlice.systems),
-    crossSystemEdges: edgesAt(viewSlice.crossSystemEdges),
-    ghostSystems: viewSlice.ghostSystems.map(systemAt),
-    ghostSystemEdges: edgesAt(viewSlice.ghostSystemEdges),
-    callerGhostSystems: viewSlice.callerGhostSystems.map(systemAt),
-    callerGhostSystemEdges: edgesAt(viewSlice.callerGhostSystemEdges),
-    ghostDomains: viewSlice.ghostDomains.map(withNode),
-    ghostDomainEdges: edgesAt(viewSlice.ghostDomainEdges),
-    ghostEntities: viewSlice.ghostEntities.map(withNode),
-    ghostEntityEdges: edgesAt(viewSlice.ghostEntityEdges),
-    resourceLabelMap: viewSlice.resourceLabelMap,
-    implicitEdgeDetails: viewSlice.implicitEdgeDetails ?? [],
-    systemEdges: systemEdges && [...systemEdges].map(frameAt),
-    expandedFrames: viewSlice.expandedFrames,
+/** What `HostIcon` of `icons.rs` has of an icon. */
+function iconOf({ name, viewBoxWidth = 24, viewBoxHeight = 24, body, builtIn, ...parts }) {
+  const { labelSlot, descriptionSlot, pictogramBody } = parts;
+  return {
+    ...{ name, viewBoxWidth, viewBoxHeight, body, labelSlot, descriptionSlot },
+    ...{ takesColors: Boolean(builtIn), pictogramBody },
   };
-  const children = [];
-  // The table grows by the children of the nodes the loop comes by.
-  for (const node of nodes.rows) {
-    children.push({
-      ...node,
-      children: nodesAt(node.children),
-      edges: edgesAt(node.edges),
-    });
+}
+
+/** The icons of the host with these names. */
+function iconsNamed(names) {
+  if (hostIcons.size === 0) return [];
+  return [...(pick(hostIcons, names)?.values() ?? [])].map(iconOf);
+}
+
+/** The icons of the host the cards of these styles may be drawn with. */
+function iconsOf({ nodes, nodesByPath, defaultNodeStyle }) {
+  if (hostIcons.size === 0) return [];
+  // A shape no icon and no built-in shape has the name of is drawn as a box.
+  const names = new Set(["box"]);
+  for (const { shape } of [defaultNodeStyle, ...nodes.values(), ...nodesByPath.values()]) {
+    names.add(typeof shape === "string" ? shape : shape.url);
   }
-  return { slice, model: { nodes: children, edges: edges.rows } };
+  return iconsNamed(names);
 }
 
 /** The properties the swatch of a legend may take its colour from. */
@@ -245,20 +218,44 @@ const SWATCH_COLORS = ["background-color", "border-color", "badge-color"];
 const swatchColorsOf = (properties) =>
   properties && Object.fromEntries(SWATCH_COLORS.map((name) => [name, properties[name]]));
 
-/** What the legend reads of the style sheets, which are large; it alone reads them. */
-function legendSheetOf({ rules }) {
+/** What the legend reads of the rules of a sheet that may be for one of `names`. */
+function legendSheetOf({ rules }, names) {
+  const isNamed = ({ selector: { nodeType, id, tags, annotations } }) =>
+    [nodeType, id, ...tags, ...annotations].some((name) => names.has(name));
   return {
-    rules: rules.map(({ selector, specificity, sheetId, properties, valueNodes }) => ({
-      ...{ selector, specificity, sheetId },
-      properties: swatchColorsOf(properties),
-      valueNodes: swatchColorsOf(valueNodes),
-    })),
+    rules: rules
+      .filter(isNamed)
+      .map(({ selector, specificity, sheetId, properties, valueNodes }) => ({
+        ...{ selector, specificity, sheetId },
+        properties: swatchColorsOf(properties),
+        valueNodes: swatchColorsOf(valueNodes),
+      })),
   };
 }
 
-function legendOf({ legends, viewScope, styleSheets = [], legendUsage }) {
-  if (!legends?.length) return undefined;
-  return { legends, viewScope, usage: legendUsage, styleSheets: styleSheets.map(legendSheetOf) };
+/** Whether a legend is on a view: `scope_matches` of `legend_footer.rs`. */
+const isLegendOf = (view) => (legend) =>
+  legend.scope ? legend.scope === view : ["system", "deploy", "org"].includes(view);
+
+/** The legends of a view, with what they name of the style sheets and of the model. */
+function legendOf({ legends = [], viewScope, styleSheets = [], legendUsage }) {
+  // Without a scope the drawing takes the legends of a system, or none.
+  const own = legends.filter(isLegendOf(viewScope ?? "system"));
+  if (own.length === 0) return undefined;
+  const targets = own.flatMap(({ entries }) => entries.flatMap(({ target }) => target ?? []));
+  const names = new Set(targets.map(({ name, selector }) => name ?? selector.replace(/^#/, "")));
+  const used = (known) => [...names].filter((name) => known.has(name));
+  return {
+    legends: own,
+    viewScope,
+    usage: legendUsage && {
+      annotations: used(legendUsage.annotations),
+      tags: used(legendUsage.tags),
+      nodeIds: used(legendUsage.nodeIds),
+      nodeKinds: used(legendUsage.nodeKinds),
+    },
+    styleSheets: styleSheets.map((sheet) => legendSheetOf(sheet, names)),
+  };
 }
 
 /** The options of `render()` the drawing reads: the others are the host's own objects. */
@@ -269,7 +266,9 @@ function drawingOptionsOf(options = {}, childLevelLinks) {
   const { edgeDiffState, nodeDiffState, nodeDiffMeta, nodeDiffMetaByPath } = options;
   const { containerDiffState, emptyLabels, theme } = options;
   return {
-    ...{ teamLabels, boundaryMembership, scopedBoundaryMembership },
+    teamLabels,
+    // Only a canvas grouped by them asks for the boundaries.
+    ...(groupBy === "boundary" && { boundaryMembership, scopedBoundaryMembership }),
     ...{ declaredGroupOrder, groupLabels, groupBy, facetOverlay, facetLegendTitle },
     ...{ collapsedCategories, collapsedGroups, interactive, nodeControls },
     ...{ edgeDiffState, nodeDiffState, nodeDiffMeta, nodeDiffMetaByPath },
@@ -280,33 +279,33 @@ function drawingOptionsOf(options = {}, childLevelLinks) {
 
 const asList = (_key, value) => (value instanceof Map || value instanceof Set ? [...value] : value);
 
-/** The styles without those the views of an organization alone read. */
-const viewStylesOf = ({ orgNodesByPath: _nodes, orgLayoutHintsByPath: _hints, ...styles }) =>
-  styles;
-
 function callRender(withPlacement, args) {
-  const [viewSlice, styles, serviceIdsWithDeploy, ownerIndex, ...rest] = args;
+  const [slice, modelStyles, serviceIdsWithDeploy, ownerIndex, ...rest] = args;
   const [displayMode, childLevelLinks, options] = rest;
-  const { slice, model } = flatten(viewSlice);
+  const { model, viewSlice, styles, cardPaths } = pageOf(slice, modelStyles, options);
   const input = {
     model,
-    viewSlice: slice,
-    styles: viewStylesOf(styles),
+    viewSlice,
+    styles,
     serviceIdsWithDeploy,
-    ownerIndex,
+    // A canvas grouped by team orders its bands by all owners.
+    ownerIndex: options?.groupBy === "team" ? ownerIndex : pick(ownerIndex, cardPaths),
     displayMode,
     options: drawingOptionsOf(options, childLevelLinks),
+    icons: iconsOf(styles),
     withPlacement,
   };
   return callWithJson("render_view", input, asList);
 }
 
-export function renderDeploy(slice, styles, displayMode, options) {
+export function renderDeploy(slice, modelStyles, displayMode, options) {
+  const styles = deployStylesOf(slice, modelStyles);
   const input = {
     slice,
-    styles: viewStylesOf(styles),
+    styles,
     displayMode,
     options: drawingOptionsOf(options),
+    icons: iconsOf(styles),
   };
   return callWithJson("render_deploy", input, asList);
 }
@@ -355,11 +354,6 @@ function orgNodeOf({ kind, id, label, properties }) {
   return { kind, id, label, owns, description, slack, github };
 }
 
-/** The styles of the cards of an organization. */
-const orgNodeStylesOf = ({ nodes, orgNodesByPath, defaultNodeStyle }) => ({
-  ...{ nodes, orgNodesByPath, defaultNodeStyle },
-});
-
 export function renderOrgView(slice, styles, displayMode, childLevelLinks, options = {}) {
   const { teams, focusedTeam, focusedPath, teamPaths } = slice;
   const pathOf = (node) =>
@@ -375,15 +369,22 @@ export function renderOrgView(slice, styles, displayMode, childLevelLinks, optio
       diff: own && diffStatesOf(own),
     };
   };
+  const cards = (focusedTeam?.children ?? teams).map(cardOf);
+  const paths = cards.flatMap(({ path }) => (path ? [path] : []));
   const input = {
-    cards: (focusedTeam?.children ?? teams).map(cardOf),
+    cards,
     isFocused: focusedTeam !== null,
-    styles: orgNodeStylesOf(styles),
+    styles: orgNodeStylesOf(
+      styles,
+      cards.map(({ id }) => id),
+      paths,
+    ),
     displayMode,
     childLevelLinks,
     diff: diffStatesOf(options),
     emptyLabels: options.emptyLabels,
     legend: legendOf({ ...options, viewScope: "org" }),
+    icons: displayMode === "icon" ? iconsNamed(["team", "member"]) : [],
     theme: options.theme,
   };
   return callWithJson("render_org_view", input, asList);
@@ -400,15 +401,16 @@ export function renderOrgTreeView(organizations, expandedTeamIds, options = {}) 
   for (const node of table.rows) {
     nodes.push({ ...orgNodeOf(node), children: node.children?.map(table.placeOf) });
   }
+  const ids = nodes.map(({ id }) => id);
   const input = {
     nodes,
     topTeams,
     expandedTeamIds,
     forExport: Boolean(forExport),
     styles: styles && {
-      cards: orgNodeStylesOf(styles),
+      cards: orgNodeStylesOf(styles, ids),
       defaultEdgeStyle: styles.defaultEdgeStyle,
-      layoutHints: styles.layoutHints,
+      layoutHints: pick(styles.layoutHints, ids),
       orgLayoutHintsByPath: styles.orgLayoutHintsByPath,
     },
     diff: diffStatesOf(options),

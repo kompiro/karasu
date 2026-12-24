@@ -104,6 +104,36 @@ export function runRoutingChain(
   beside: object[];
 };
 
+/** Where an icon has a place for a text, in the coordinates of its view box. */
+export interface IconTextSlot {
+  x: number;
+  y: number;
+  /** `middle` where there is none. */
+  textAnchor?: string;
+}
+
+/** An icon as `parseSvgIcon()` of core reads it from a file: its `SvgIconDef`. */
+export interface IconDef {
+  name: string;
+  /** 24 where there is none, and so for the height. */
+  viewBoxWidth?: number;
+  viewBoxHeight?: number;
+  /** The markup in the `<svg>`, without the texts that mark the slots. */
+  body: string;
+  labelSlot?: IconTextSlot;
+  descriptionSlot?: IconTextSlot;
+  /** Whether `{{color}}` and the like in the markup stand for the colours of the style. */
+  builtIn?: boolean;
+  pictogramBody?: string;
+}
+
+/**
+ * Makes the icons of the host known to `render`, `renderView`, `renderDeploy` and
+ * `renderOrgView`, in place of those given before. One with the name of a built-in icon
+ * or shape is drawn instead of it, as after `registerIcon()` of core.
+ */
+export function setIcons(icons: Iterable<IconDef>): void;
+
 /**
  * The arguments of `render()`. An edge the slice holds in several places has to be one
  * object, as in the slices of core.
@@ -120,7 +150,7 @@ export type RenderArguments = [
 
 /**
  * `render()`: the SVG of a view. What it cannot show goes to `options.diagnosticSink`.
- * It knows the built-in icons only, not one the host registered.
+ * An icon the host registered with core has to be given to {@link setIcons} too.
  */
 export function render(...args: RenderArguments): string;
 
