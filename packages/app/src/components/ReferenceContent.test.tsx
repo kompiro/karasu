@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render as rtlRender, screen, cleanup, act, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
-import { getBuiltinStyleSheet, getReference } from "@karasu-tools/core";
+import { getBuiltinStyleSheet, getReference, renderPictogram } from "@karasu-tools/core";
 import { ReferenceContent } from "./ReferenceContent.js";
 import { ReferenceWindow } from "./ReferenceWindow.js";
 import { LocaleProvider } from "../i18n/index.js";
@@ -191,8 +191,12 @@ describe("ReferenceContent", () => {
     expect(drawings.filter((d) => !d.svg.includes("currentColor") || d.svg.includes("{{"))).toEqual(
       [],
     );
-    // Each row has its own drawing, so a lookup that ignores the name fails.
-    expect(new Set(drawings.map((d) => d.svg)).size).toBe(drawings.length);
+    // The drawing is the one core has under the row's own name.
+    const parsed = (html: string) =>
+      new DOMParser().parseFromString(html, "text/html").body.innerHTML.trim();
+    expect(drawings.map((d) => d.svg)).toEqual(
+      drawings.map((d) => parsed(renderPictogram(d.name, "currentColor", 20, "var(--bg-raised)")!)),
+    );
   });
 
   it("Styles tab lists the edge / layout style properties from the spec", async () => {

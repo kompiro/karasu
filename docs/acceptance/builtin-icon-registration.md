@@ -98,7 +98,7 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/ReferenceContent.test.tsx` › ReferenceContent › Styles tab draws each built-in icon beside its name, with every placeholder filled ／ `packages/core/src/renderer/svg-icon-loader.test.ts` › fills every placeholder of every built-in icon when given both colors (#2858)
 
-- [x] TC-18: dark / light のどちらでも全アイコンが背景から見分けられる色で描かれ、アプリが開く幅 560px の reference ウィンドウに表が収まる
+- [x] TC-18: dark / light のどちらでも全アイコンが背景から見分けられる色で描かれ、アプリが開く幅 560px の reference ウィンドウに Styles タブが横スクロールなしで収まる
 
   > ✅ Automated — `packages/e2e/tests/at-2858-builtin-icon-reference.spec.ts` › every icon is painted, readable on the window, and fits its width（dark / light）
 

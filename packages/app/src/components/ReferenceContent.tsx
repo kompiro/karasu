@@ -250,9 +250,9 @@ function SyntaxTab({ activeView }: { activeView: ActiveView }) {
 const ICON_SIZE = 20;
 
 /**
- * A built-in icon's pictogram, drawn the way the outline and the node detail
- * panel draw it: core's markup in the primary text color. The second color
- * is the window's own background, which `usecase` cuts its U out with.
+ * A built-in icon's pictogram: core's own markup, drawn with `currentColor`
+ * as the outline and the node detail panel do. The second color is the
+ * window's own background, which `usecase` cuts its U out with.
  * Decorative: the icon's name is in the next cell.
  */
 function BuiltinIcon({ name }: { name: string }) {

@@ -7,7 +7,7 @@ import { expect, test } from "../fixtures/opfs.js";
  *
  * The component test fences which icon is on which row. What only a browser
  * shows is that the drawing is painted: both of its colors resolve in each
- * theme, and the table fits the pop-out at the width the app opens it with.
+ * theme, and the Styles tab fits the pop-out at the width the app opens it with.
  */
 
 // `openReferenceWindow` opens a 560×800 popup.
@@ -26,6 +26,9 @@ for (const colorScheme of ["dark", "light"] as const) {
       await page.getByRole("tab", { name: "Styles" }).click();
       const table = page.getByRole("heading", { name: "Built-in icons" }).locator("+ table");
       await expect(table.getByRole("row", { name: /url\("database"\)/ })).toBeVisible();
+      // The checks below compare colors within the page, so they would pass
+      // twice on one theme if the window ignored the scheme.
+      await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
 
       const { surface, icons, overflow } = await table.evaluate((el) => {
         // The panel scrolls, so it is what a too-wide table overflows: the
