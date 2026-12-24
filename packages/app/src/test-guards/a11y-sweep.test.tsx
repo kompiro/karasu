@@ -238,6 +238,25 @@ describe("a11y sweep: timing and inheritance", () => {
     ).toEqual([]);
   });
 
+  it("looks through the items of a list with another role, as browsers do", () => {
+    expect(
+      problemsOf(
+        <ul role="radiogroup" aria-label="Theme">
+          <li>
+            <input type="radio" aria-label="Dark" />
+          </li>
+        </ul>,
+      ),
+    ).toEqual([]);
+    expect(
+      problemsOf(
+        <ul role="menu">
+          <li>Open</li>
+        </ul>,
+      ),
+    ).toEqual(['role: role "menu" owns no group / menuitem / menuitemcheckbox / menuitemradio']);
+  });
+
   it("reports a listbox or list whose only content is an empty-state message", () => {
     expect(
       problemsOf(
