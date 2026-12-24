@@ -72,7 +72,7 @@ function lineOf(index: number, points: Point[], halfStroke: number) {
   return { index, points, halfStroke, bounds: { x, y, width, height } };
 }
 
-function labelPlacement({ below, once, of, at }: Draw): unknown[] {
+function labelPlacement({ once, of, at }: Draw): unknown[] {
   const labels: unknown[] = [];
   const lines: unknown[] = [];
   const ghostLines: unknown[] = [];
