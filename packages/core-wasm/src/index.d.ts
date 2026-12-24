@@ -133,3 +133,14 @@ export function renderView(...args: RenderArguments): {
   svg: string;
   diagnostics: unknown[];
 };
+
+/**
+ * `renderDeploy()`: the SVG of a deploy view. It has nothing to give to
+ * `options.diagnosticSink`.
+ */
+export function renderDeploy(
+  slice: object,
+  styles: object,
+  displayMode?: string,
+  options?: object,
+): string;

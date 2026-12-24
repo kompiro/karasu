@@ -4,6 +4,7 @@ import type { RenderSide } from "../../../scripts/wasm-parity/render/units.ts";
 import {
   type CrossingEdge,
   computeCrossingMarks,
+  renderDeploy,
   renderView,
   resolveLabelPlacements,
   runRoutingChain,
@@ -15,6 +16,15 @@ export function renderSide(): RenderSide {
     "label-placement": ([labels, nodeRects, edgeLines, frames, options]) =>
       resolveLabelPlacements(labels, nodeRects, edgeLines, frames, options),
     routing: (args) => runRoutingChain(...(args as Parameters<typeof runRoutingChain>)),
+    deploy: ([slice, styles, display, options]) => {
+      const [own, sheet, mode] = [slice, styles, display] as Parameters<typeof renderDeploy>;
+      const diagnostics: unknown[] = [];
+      const svg = renderDeploy(own, sheet, mode, {
+        ...(options as object),
+        diagnosticSink: diagnostics,
+      });
+      return { svg, diagnostics };
+    },
     render: (args) => renderView(...(restoreRender(args) as Parameters<typeof renderView>)),
   };
 }

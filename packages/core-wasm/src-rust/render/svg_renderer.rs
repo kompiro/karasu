@@ -12,7 +12,7 @@ use super::layout_result::LayoutResult;
 use super::layout_types::LayoutNode;
 use super::legend_footer::{LegendRows, build_legend_footer};
 use super::node_card::{Card, render_node};
-use super::node_style::resolve_node_style;
+use super::node_style::resolve_card_style;
 use super::palette::Palette;
 use super::svg_builder::{Element, px};
 use super::svg_number::coordinate;
@@ -31,6 +31,8 @@ pub struct Drawing<'a> {
     pub title: Option<&'a str>,
     /// Whether a service can be opened in place.
     pub is_expandable: bool,
+    /// Whether the cards were measured with room for what their shape cuts off.
+    pub applies_shape_insets: bool,
 }
 
 /// Whether a ghost is among the dimmed ones. One that differs between two revisions
@@ -44,9 +46,9 @@ impl<'a> Drawing<'a> {
         self.options.render.facet_overlay.as_ref()
     }
 
-    /// The selected facets of a card: those of the node at `path`, else of the id. A
-    /// stub has those of the cards folded into it.
-    pub fn facets_of(&self, id: &str, path: Option<&[String]>) -> Facets<'a> {
+    /// The selected facets of a card: those of the node at `path`, else of the first
+    /// of the ids with an entry. A stub has those of the cards folded into it.
+    pub fn facets_of(&self, ids: [&str; 2], path: Option<&[String]>) -> Facets<'a> {
         let overlay = self.overlay();
         let ids = overlay.and_then(|overlay| match path {
             Some(path) => {
@@ -55,8 +57,11 @@ impl<'a> Drawing<'a> {
             }
             None => {
                 let folded = self.canvas.folded_facet_membership.as_ref();
-                let folded = folded.and_then(|folded| folded.get(id));
-                folded.or_else(|| overlay.membership.get(id))
+                let own = |id: &str| {
+                    let folded = folded.and_then(|folded| folded.get(id));
+                    folded.or_else(|| overlay.membership.get(id))
+                };
+                ids.into_iter().find_map(own)
             }
         });
         Facets {
@@ -166,15 +171,13 @@ impl<'a> Drawing<'a> {
         let mut nodes = Vec::new();
         for node in self.canvas.nodes.values() {
             let (diff_state, diff_meta) = self.diff_of(node);
-            let facets = self.facets_of(&node.id, node.style_path());
+            let facets = self.facets_of([&node.id, node.model_id()], node.style_path());
             let rendered = if node.is_category_stub() {
                 render_category_stub(node, &facets, self.palette)
             } else {
-                let annotations = &node.card.annotations;
-                let styles = self.options.styles;
                 let card = Card {
                     node,
-                    style: resolve_node_style(styles, &node.id, annotations, node.style_path()),
+                    style: resolve_card_style(self.options.styles, node),
                     facets,
                     diff_state,
                     diff_meta,
@@ -205,9 +208,13 @@ impl<'a> Drawing<'a> {
             return (meta.and_then(state_of), meta);
         }
         let metas = options.node_diff_meta.as_ref();
-        let meta = metas.and_then(|metas| metas.get(&node.id));
+        let ids = [node.model_id(), &node.id];
+        let meta = metas.and_then(|metas| ids.into_iter().find_map(|id| metas.get(id)));
         let states = options.node_diff_state.as_ref();
-        let own = || states?.get(&node.id).map(String::as_str);
+        let own = || {
+            ids.into_iter()
+                .find_map(|id| Some(states?.get(id)?.as_str()))
+        };
         (meta.and_then(state_of).or_else(own), meta)
     }
 

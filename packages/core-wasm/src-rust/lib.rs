@@ -123,6 +123,11 @@ entry_point!(
     render_view,
     answers::render
 );
+entry_point!(
+    /// The drawing of a deploy view, for the arguments of `renderDeploy()` given as JSON.
+    render_deploy,
+    answers::deploy
+);
 
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "host")]

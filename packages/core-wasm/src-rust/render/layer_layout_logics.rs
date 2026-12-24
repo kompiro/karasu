@@ -11,7 +11,7 @@ use super::view_slice::CardEdge;
 use crate::ordered_map::OrderedMap;
 
 /// The most columns a layer takes without a hint.
-const GRID_COLUMN_CAP: usize = 5;
+pub const GRID_COLUMN_CAP: usize = 5;
 
 /// How many cards of `count` stand side by side: what the hint says, all of a few,
 /// or about as many as there are rows.
@@ -81,7 +81,7 @@ pub fn place_nodes_in_layers(input: &PlaceNodesInput) -> PlacedLayers {
         }
         let is_sorted = !input.forced && order > 0;
         let ids = match is_sorted {
-            true => sort_by_barycenter(&ids, &predecessors, &centres),
+            true => sort_by_barycenter(&ids, |id| id, &predecessors, &centres),
             false => ids,
         };
         let ids = apply_edge_direction_within_layer(bucket_by_column(ids, input.hints), input);
@@ -89,8 +89,7 @@ pub fn place_nodes_in_layers(input: &PlaceNodesInput) -> PlacedLayers {
         let sizes: Vec<(&str, Size)> = ids.iter().map(|&id| (id, (input.measure)(id))).collect();
         let columns = grid_column_count(ids.len(), input.grid_hint);
         let rows = wrap_layer_into_rows(&sizes, columns, input.width_budget, gap);
-        let full_rows = rows.split_last().map_or(&[][..], |(_, rows)| rows);
-        out.width_bound |= full_rows.iter().any(|row| row.len() < columns);
+        out.width_bound |= rows_cut_by_width(&rows, columns);
 
         let mut y = baseline;
         let mut bottom = baseline;
@@ -147,20 +146,21 @@ fn predecessors_of<'a>(input: &PlaceNodesInput<'a>) -> HashMap<&'a str, Vec<&'a 
 
 /// Puts each card near the middle of those that point at it, which saves crossings.
 /// A card nothing placed points at goes last.
-fn sort_by_barycenter<'a>(
-    ids: &[&'a str],
+pub fn sort_by_barycenter<T: Copy>(
+    cards: &[T],
+    id_of: impl Fn(&T) -> &str,
     predecessors: &HashMap<&str, Vec<&str>>,
     centres: &HashMap<&str, f64>,
-) -> Vec<&'a str> {
-    let barycenter = |&id: &&'a str| {
-        let before = predecessors.get(id).into_iter().flatten();
+) -> Vec<T> {
+    let barycenter = |card: &T| {
+        let before = predecessors.get(id_of(card)).into_iter().flatten();
         let xs: Vec<f64> = before.filter_map(|id| centres.get(id)).copied().collect();
         let mean = xs.iter().sum::<f64>() / xs.len() as f64;
-        (id, if xs.is_empty() { f64::INFINITY } else { mean })
+        (*card, if xs.is_empty() { f64::INFINITY } else { mean })
     };
-    let mut keyed: Vec<(&str, f64)> = ids.iter().map(barycenter).collect();
+    let mut keyed: Vec<(T, f64)> = cards.iter().map(barycenter).collect();
     keyed.sort_by(|a, b| by_value(a.1, b.1));
-    keyed.into_iter().map(|(id, _)| id).collect()
+    keyed.into_iter().map(|(card, _)| card).collect()
 }
 
 fn bucket_by_column<'a>(mut ids: Vec<&'a str>, hints: &HashMap<&str, LayoutHints>) -> Vec<&'a str> {
@@ -171,12 +171,12 @@ fn bucket_by_column<'a>(mut ids: Vec<&'a str>, hints: &HashMap<&str, LayoutHints
 
 /// The rows of a layer: a new one starts at the column count, and where the next
 /// card does not fit in the width.
-fn wrap_layer_into_rows<'s, 'a>(
-    cards: &'s [(&'a str, Size)],
+pub fn wrap_layer_into_rows<T>(
+    cards: &[(T, Size)],
     columns: usize,
     max_width: f64,
     gap: f64,
-) -> Vec<&'s [(&'a str, Size)]> {
+) -> Vec<&[(T, Size)]> {
     let mut rows = Vec::new();
     let mut start = 0;
     let mut width = 0.0;
@@ -192,6 +192,13 @@ fn wrap_layer_into_rows<'s, 'a>(
         rows.push(&cards[start..]);
     }
     rows
+}
+
+/// Whether the width cut any of the rows, so that a wider one gives others. The last
+/// row may be short by itself.
+pub fn rows_cut_by_width<T>(rows: &[&[T]], columns: usize) -> bool {
+    let full_rows = rows.split_last().map_or(&[][..], |(_, rows)| rows);
+    full_rows.iter().any(|row| row.len() < columns)
 }
 
 /// Moves the source of an edge with a `left` or `right` hint next to its target,

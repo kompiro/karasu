@@ -48,7 +48,7 @@ impl LayoutNode {
 pub fn render_node(card: &Card, drawing: &Drawing) -> String {
     let &Card { node, style, .. } = card;
     let options = drawing.options;
-    let insets = lane_insets_of(style, &node.rect, options.applies_shape_insets());
+    let insets = lane_insets_of(style, &node.rect, drawing.applies_shape_insets);
     let icon_mode = options.display_mode == DisplayMode::Icon;
     let text = CardText {
         node,

@@ -211,6 +211,7 @@ pub fn make_layout_node(node: &KrsNode, id: &str, input: CardInput) -> LayoutNod
     let card = CardDetail {
         kind: node.kind.clone(),
         path: input.path,
+        model_id: None,
         label: input.label.into(),
         tags: node.tags.clone(),
         annotations: input.annotations.to_vec(),

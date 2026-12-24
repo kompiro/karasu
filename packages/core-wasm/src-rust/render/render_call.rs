@@ -81,6 +81,7 @@ impl RenderCall {
             palette: self.options.theme.palette(),
             title: shown.map(|node| node.label.as_ref().unwrap_or(&node.id).as_str()),
             is_expandable: self.view_slice.systems.len() <= 1,
+            applies_shape_insets: layout.shape_insets_applied,
         };
         RenderAnswer {
             svg: drawing.render(),
