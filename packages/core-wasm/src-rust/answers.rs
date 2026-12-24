@@ -1,11 +1,16 @@
 //! What the entry points in `lib.rs` answer, before it becomes JSON.
 
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 use crate::lexer::char_classes::{is_bare_word, is_ident_part, is_ident_start, is_whitespace};
 use crate::lexer::keywords::KEYWORDS;
 use crate::lexer::krs;
 use crate::parser::{ParseResult, TooDeep};
+use crate::render::crossing_marks::{CrossingMarks, Edge, compute_crossing_marks};
+use crate::render::label_placement::{
+    LabelPlacementInput, LabelPlacements, resolve_label_placements,
+};
 use crate::tokens::{Token, TokenType};
 
 #[derive(Serialize)]
@@ -68,6 +73,22 @@ pub fn krs_tokens(source: &str) -> KrsTokens<'_> {
 pub enum KrsParse<'a, 't> {
     Parsed(&'a ParseResult<'a, 't>),
     TooDeep(TooDeep),
+}
+
+/// What `compute` makes of the arguments in `json`, or why they cannot be read.
+fn of_json<I: DeserializeOwned, T>(json: &str, compute: impl Fn(&I) -> T) -> Result<T, String> {
+    let input = serde_json::from_str(json).map_err(|error| error.to_string())?;
+    Ok(compute(&input))
+}
+
+pub fn crossing_marks(edges: &str) -> Result<CrossingMarks, String> {
+    of_json(edges, |edges: &Vec<Edge>| compute_crossing_marks(edges))
+}
+
+pub fn label_placements(input: &str) -> Result<LabelPlacements, String> {
+    of_json(input, |input: &LabelPlacementInput| {
+        resolve_label_placements(input)
+    })
 }
 
 #[cfg(test)]

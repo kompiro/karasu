@@ -99,3 +99,35 @@ export function parseKrs(source, filePath, linkUrls) {
 export function parseStyle(source, sheetId, filePath) {
   return restoreStyleSheet(callParser("parse_style", source, filePath), sheetId);
 }
+
+/** {@link call} for a rendering unit, which reads only `fields` of its input, at any depth. */
+function callWithJson(entry, input, fields) {
+  const { Ok: answer, Err: error } = call(entry, [JSON.stringify(input, fields)]);
+  if (error !== undefined) throw new TypeError(`${entry} cannot read its input: ${error}`);
+  return answer;
+}
+
+const CROSSING_EDGE_FIELDS = [
+  ...["fromPoint", "toPoint", "waypoints", "x", "y"],
+  ...["cyclic", "ghost", "band", "trunkId", "outTrunkId", "trunkJoin"],
+];
+
+export function computeCrossingMarks(edges) {
+  return callWithJson("crossing_marks", edges, CROSSING_EDGE_FIELDS);
+}
+
+const LABEL_PLACEMENT_FIELDS = [
+  ...["labels", "nodeRects", "edgeLines", "frames", "options", "maxSteps", "ghostLines"],
+  ...["index", "anchor", "dir", "fontSize", "eligible", "deferrable", "late"],
+  ...["points", "halfStroke", "bounds", "line", "pieces", "x", "y", "width", "height"],
+];
+
+export function resolveLabelPlacements(labels, nodeRects, edgeLines, frames, options) {
+  const input = { labels, nodeRects, edgeLines, frames, options };
+  const { moved, deferred } = callWithJson(
+    "resolve_label_placements",
+    input,
+    LABEL_PLACEMENT_FIELDS,
+  );
+  return { moved: new Map(moved), deferred };
+}

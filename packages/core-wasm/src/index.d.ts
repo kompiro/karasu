@@ -37,3 +37,31 @@ export function parseStyle(
   sheetId: string | undefined,
   filePath: string | undefined,
 ): unknown;
+
+/** What `computeCrossingMarks` reads of a `LayoutEdge`. */
+export interface CrossingEdge {
+  fromPoint: { x: number; y: number };
+  toPoint: { x: number; y: number };
+  waypoints?: { x: number; y: number }[];
+  cyclic?: boolean;
+  ghost?: boolean;
+  band?: boolean;
+  trunkId?: string;
+  outTrunkId?: string;
+  trunkJoin?: number;
+}
+
+/** `computeCrossingMarks`: the `CrossingMarks` of the edges. */
+export function computeCrossingMarks(edges: readonly CrossingEdge[]): unknown;
+
+/**
+ * `resolveLabelPlacements`, called with the same arguments. `deferred` lists the
+ * indexes of the labels the TypeScript version marks as such on its input.
+ */
+export function resolveLabelPlacements(
+  labels: unknown,
+  nodeRects: unknown,
+  edgeLines?: unknown,
+  frames?: unknown,
+  options?: unknown,
+): { moved: Map<number, { x: number; y: number }>; deferred: number[] };
