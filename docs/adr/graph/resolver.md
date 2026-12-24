@@ -24,6 +24,7 @@ flowchart TD
     ADR_3809["ADR-3809<br/>再オープンした system のタグ・アノテーション・facets・link は、どれかを選ば..."]
     ADR_3847["ADR-3847<br/>import のマージは自分が作ったブロックにだけ書き込み、ほかのブロックはコピーしてから書き換える"]
     ADR_4048["ADR-4048<br/>import で届いたノードが既にある id と出会ったときの扱いを、import の形によら..."]
+    ADR_4234["ADR-4234<br/>再オープンした database / queue / storage の値は、system と..."]
   end
   ADR_351["ADR-351<br/>[renderer] resource shape 自動推論とインフラノード Icon Mode 対応"]
   ADR_496["ADR-496<br/>[parser] ブロック内エッジの暗黙 source 簡略記法"]
@@ -77,6 +78,7 @@ flowchart TD
   class ADR_3809 accepted
   class ADR_3847 accepted
   class ADR_4048 accepted
+  class ADR_4234 accepted
   class ADR_351 ghost
   class ADR_496 ghost
   class ADR_517 ghost

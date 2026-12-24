@@ -22,16 +22,14 @@ import { topLevelHomes } from "./merge-identity";
 // there has to still break it.
 //
 // Not compared: which declaration's `label`, tags, facets and boundaries win
-// (#3720, #3809, #4070), and the order of the lines where a bare-id import's
-// system is missing or arrives later (#4047). The entry declares `system S`
-// itself for that reason; the rows without one compare what is reported.
+// (#3720, #3809, #4070).
 
 type Files = Record<string, string>;
 
 interface Outcome {
   /** `path kind`, one entry per node, so two nodes at one path count twice. */
   nodes: string[];
-  /** Edges, and nodes without children, as `path @file:line`: told apart by declaration. */
+  /** Edges, and nodes without children, as `path @file:line` (`path system @file:line`): told apart by declaration. */
   leaves: Set<string>;
   /** Declarations that are at one path more than once. */
   doubled: string[];
@@ -44,7 +42,11 @@ interface Outcome {
 
 const COLLISIONS = new Set(["duplicate-node-in-system", "duplicate-node-id-parent"]);
 /** The codes that say a node was left out. An infra reopen's info does not: it merges. */
-const REPORTS_LOSS = new Set([...COLLISIONS, "infra-leaf-redeclared-silently"]);
+const REPORTS_LOSS = new Set([
+  ...COLLISIONS,
+  "infra-leaf-redeclared-silently",
+  "import-target-not-placed",
+]);
 
 /** The id a diagnostic is about. */
 function subject({ params }: Diagnostic): string {
@@ -78,7 +80,12 @@ async function resolveEntry(files: Files, entry: string) {
   const fs = new InMemoryFileSystemProvider();
   for (const [name, source] of Object.entries(files)) await fs.writeFile(`/p/${name}`, source);
   const merging = new ImportResolver(fs);
-  return { ...(await merging.resolve(`/p/${entry}`)), cache: merging["resolvedCache"] };
+  const resolved = await merging.resolve(`/p/${entry}`);
+  // The lists of a reopened block are put together for the entry only. Those of
+  // the others are put together here, to compare them with the file on its own.
+  const cache = merging["resolvedCache"];
+  for (const file of cache.values()) merging["arrival"].gatherLists(file);
+  return { ...resolved, cache };
 }
 
 /** What each file resolves to as the entry, kept per set of sources: few are distinct. */
@@ -108,7 +115,9 @@ async function resolve(files: Files): Promise<Outcome> {
     const at = `${path.join(".")} @${node.loc.file}:${node.loc.start.line}`;
     nodes.push(`${path.join(".")} ${node.kind}`);
     declarations.push(at);
-    if (node.children.length === 0) leaves.add(at);
+    if (node.children.length === 0) {
+      leaves.add(node.kind === "system" ? at.replace(" @", " system @") : at);
+    }
     for (const { from, to, loc } of node.edges) {
       const edge = `${path.join(".")} @${loc.file}:${loc.start.line} ${from}->${to}`;
       nodes.push(`${path.join(".")} ${from}->${to}`);
@@ -128,7 +137,8 @@ async function resolve(files: Files): Promise<Outcome> {
 
 /**
  * The leaves of `arrived` that `merged` neither holds nor reports on the way to
- * them. A service without content is there when any service is.
+ * them. A service without content is there when any service is, and a system
+ * without children when that system is: it gets those of the other files.
  */
 function lost(arrived: Iterable<string>, merged: Outcome): string[] {
   const reported = new Set(
@@ -139,6 +149,7 @@ function lost(arrived: Iterable<string>, merged: Outcome): string[] {
   return [...arrived].filter(
     (leaf) =>
       !merged.leaves.has(leaf) &&
+      !(leaf.includes(" system @") && merged.nodes.includes(`${leaf.split(" ")[0]} system`)) &&
       !(
         /@\/p\/(empty|index)[^>]*$/.test(leaf) &&
         merged.nodes.includes(`${leaf.split(" ")[0]} service`)
@@ -148,6 +159,12 @@ function lost(arrived: Iterable<string>, merged: Outcome): string[] {
         .split(".")
         .some((id) => reported.has(id)),
   );
+}
+
+/** When a statement's nodes are placed: bare ids after the rest (#4047), in the order of the lines. */
+function turn(line: string): number {
+  const id = /{ (\w+) }/.exec(line)?.[1];
+  return id === undefined || id === "S" ? 0 : 1;
 }
 
 type Broken = "lost" | "order" | "doubled" | "leaked";
@@ -169,8 +186,9 @@ async function check(
   const each = await Promise.all(statements.map((s) => resolve(index([s], alone))));
   const imported = each.flatMap((o) => [...o.leaves].filter((l) => !l.includes("@/p/index.krs")));
   const arrived = new Set([...imported, ...(await resolve(index([""], own))).leaves]);
-  // What is there first stays, whatever collides with it later. A report names
-  // an id both sides have, so it cannot excuse the loss of the first one.
+  // What is placed first stays, whatever collides with it later: the first line,
+  // or the first that is not a bare id (#4047). A report names an id both sides
+  // have, so it cannot excuse the loss of the first one.
   const first = await Promise.all(statements.map((s) => resolve(index([s], own))));
   const outcomes = await Promise.all(
     orders.map((order) =>
@@ -185,7 +203,8 @@ async function check(
   const broken = new Set<Broken>();
   for (const [i, outcome] of outcomes.entries()) {
     if (lost(arrived, outcome).length > 0) broken.add("lost");
-    if (lost(first[orders[i][0]].leaves, { ...outcome, diagnostics: [] }).length > 0) {
+    const [placedFirst] = [...orders[i]].sort((x, y) => turn(statements[x]) - turn(statements[y]));
+    if (lost(first[placedFirst].leaves, { ...outcome, diagnostics: [] }).length > 0) {
       broken.add("lost");
     }
     if (outcome.doubled.length > 0) broken.add("doubled");
@@ -517,6 +536,15 @@ describe("every pair of import forms, in both orders (TPL-4048)", () => {
   });
 });
 
+describe("every pair of import forms, into a file without their system (#4047)", () => {
+  const own = `\nsystem Elsewhere {\n  service Own {}\n}\n`;
+  const pairs = rows().filter((row) => row.own === undefined);
+
+  it.each(pairs)("$name", async (row) => {
+    expect(await checkRow({ ...row, own, alone: own })).toEqual(BY_DESIGN.get(row.name) ?? []);
+  });
+});
+
 // ─── Three imports, in every order ───────────────────────────────────────────
 
 /** Mulberry32: the same models on every run. */
@@ -617,6 +645,11 @@ describe("three imports in every order, generated (TPL-4048)", { timeout: 30_000
     ["an entry of its own", OWN, {}],
     ["an entry that names the services", NAMES, {}],
     ["an entry of its own, ids both files use", OWN, { shared: true }],
+    [
+      "an entry without their system, ids both files use",
+      `\nsystem Elsewhere {\n  service Own {}\n}\n`,
+      { shared: true, withoutSystem: true },
+    ],
     ["an entry that names the services, ids both files use", NAMES, { shared: true }],
     [
       "two systems that name a service, ids both files use",
@@ -627,7 +660,8 @@ describe("three imports in every order, generated (TPL-4048)", { timeout: 30_000
     const next = random("shared" in options ? 4044 : 4048);
     const models = Array.from({ length: 500 }, () => generate(next, options));
     // The two systems decide where `Top` goes, so there it is tried with them.
-    const alone = "topInSystem" in options ? own : OWN;
+    // Without the system, what a line alone brings is told by the same entry.
+    const alone = "topInSystem" in options || "withoutSystem" in options ? own : OWN;
     const failures: unknown[] = [];
     let colliding = 0;
     for (const { files, statements } of models) {
@@ -654,6 +688,33 @@ describe("three imports in every order, generated (TPL-4048)", { timeout: 30_000
       if (leaked.length > 0) leaks.push({ leaked, files, statements });
     }
     expect(leaks).toEqual([]);
+  });
+});
+
+describe("a definition and what asks for it, all named by their ids (#4047)", () => {
+  // `S` asks for `Api` only once a bare id has brought a child or an edge into it.
+  const files: Files = {
+    "web.krs": `system S {\n  service Web {}\n}\n`,
+    "asks.krs": `system S {\n  service Api {}\n  client App {}\n  App -> Api\n}\n`,
+    "calls.krs": `system S {\n  service Web {}\n  Web -> Api\n}\n`,
+    "def.krs": `service Api {\n  domain Pay {}\n}\n`,
+  };
+  it.each([
+    ["the service without content", statement("Api", "asks")],
+    ["an edge to it, with the service it is from", statement("Web", "calls")],
+  ])("the definition goes into the system in every order: %s", async (_name, asks) => {
+    const statements = [`import { S.Web } from "./web.krs"`, asks, statement("Api", "def")];
+    const outcomes = await Promise.all(
+      ALL_ORDERS.map((order) =>
+        resolve({ ...files, "index.krs": order.map((i) => statements[i]).join("\n") }),
+      ),
+    );
+    for (const { nodes, diagnostics } of outcomes) {
+      expect(nodes).toContain("S.Api.Pay domain");
+      expect(nodes).not.toContain("Api service");
+      expect(diagnostics).toEqual([]);
+    }
+    expect(new Set(outcomes.map((o) => o.nodes.join("\n"))).size).toBe(1);
   });
 });
 

@@ -246,6 +246,7 @@ flowchart TD
     ADR_4094["ADR-4094<br/>PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは P..."]
     ADR_4129["ADR-4129<br/>Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint ..."]
     ADR_4164["ADR-4164<br/>Dependabot security alert 2026-12-20（semver は @..."]
+    ADR_4230["ADR-4230<br/>Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 ..."]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -391,6 +392,7 @@ flowchart TD
     ADR_2571["ADR-2571<br/>アノテーションのパラメータを emit 1 箇所に畳み、値の種類ごとに正準形を 1 つ決める"]
     ADR_2707["ADR-2707<br/>引用符なしのアノテーションパラメータ値を壊さずに拒否する"]
     ADR_3752["ADR-3752<br/>任意で続く要素を読む reader は、後の行で始まる次の edge を読まない"]
+    ADR_3766["ADR-3766<br/>edge と link の label は、target や URL が終わる行にだけ書ける"]
     ADR_3767["ADR-3767<br/>必須の値を読む reader も、後の行で始まる次の edge を読まない"]
     ADR_9008["ADR-9008<br/>AST 再構成 — Discriminated Union とプロパティブロック"]
   end
@@ -491,6 +493,7 @@ flowchart TD
     ADR_3154["ADR-3154<br/>ドリルダウンのガターは枠の内側のカードで測り、足りない幅を枠の側面に予約する"]
     ADR_3155["ADR-3155<br/>ずらしたエッジラベルは既定位置と同じ側に留め、枠の線に掛けない"]
     ADR_3309["ADR-3309<br/>同じ行の経路が stub の席の取り合いで拒否されたとき、最後の候補で席をカードの幅いっぱいま..."]
+    ADR_4135["ADR-4135<br/>ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost..."]
     ADR_9005["ADR-9005<br/>SVGアイコンファイルの外部インポート方式"]
     ADR_9007["ADR-9007<br/>インタラクティブ SVG レンダリングと NodeDetailPanel"]
     ADR_9015["ADR-9015<br/>全ビュー統合バンドル SVG（buildAllViewsSvg）"]
@@ -514,6 +517,7 @@ flowchart TD
     ADR_3809["ADR-3809<br/>再オープンした system のタグ・アノテーション・facets・link は、どれかを選ば..."]
     ADR_3847["ADR-3847<br/>import のマージは自分が作ったブロックにだけ書き込み、ほかのブロックはコピーしてから書き換える"]
     ADR_4048["ADR-4048<br/>import で届いたノードが既にある id と出会ったときの扱いを、import の形によら..."]
+    ADR_4234["ADR-4234<br/>再オープンした database / queue / storage の値は、system と..."]
   end
   subgraph styling["styling"]
     ADR_8["ADR-8<br/>ビルトインスタイルの一元化と構造化リファレンス"]
@@ -1270,6 +1274,7 @@ flowchart TD
   class ADR_3726 accepted
   class ADR_3751 accepted
   class ADR_3752 accepted
+  class ADR_3766 accepted
   class ADR_3767 accepted
   class ADR_3775 accepted
   class ADR_3786 accepted
@@ -1298,9 +1303,12 @@ flowchart TD
   class ADR_4094 accepted
   class ADR_4102 accepted
   class ADR_4129 accepted
+  class ADR_4135 accepted
   class ADR_4138 accepted
   class ADR_4160 accepted
   class ADR_4164 accepted
+  class ADR_4230 accepted
+  class ADR_4234 accepted
   class ADR_9001 accepted
   class ADR_9002 accepted
   class ADR_9003 accepted

@@ -40,7 +40,7 @@ import { NodeArrival } from "./node-arrival.js";
 import { DeployOrgMerge } from "./deploy-org-merge.js";
 import { addStyleImport, settleMergedEdges, topLevelHomes } from "./merge-identity.js";
 import { importChainsOnce, type ImportChain } from "./import-chains.js";
-import { UnplacedImports } from "./unplaced-imports.js";
+import { BareIdImports } from "./bare-id-imports.js";
 import type { StyleSheet } from "../types/style.js";
 
 export interface ResolvedProject {
@@ -114,9 +114,9 @@ export class ImportResolver {
 
     // Pass 2: エントリから再帰的にマージ
     const krsFile = this.resolveKrsFromMap(fileMap, entryPath);
-    this.arrival.gatherFacets(krsFile);
+    this.arrival.gatherLists(krsFile);
     this.arrival.reportCollisions(krsFile);
-    this.deployOrg.reportCollisions(krsFile);
+    this.deployOrg.complete(krsFile);
 
     // The bare-id navigation index is rebuilt from the merged tree rather than
     // unioned per file (#2596). The union could only ever answer within one
@@ -405,7 +405,9 @@ export class ImportResolver {
     // import を処理
     // service-outside-system 警告は同じファイルに対して 1 回だけ出す（DAG 経由でも重複させない）
     const warnedServiceOutsideSystem = new Set<string>();
-    const unplaced = new UnplacedImports();
+    const bareIds = new BareIdImports(mergedFile, this.arrival, this.deployOrg, (d) =>
+      this.diagnostics.push(d),
+    );
 
     for (const nodeImport of file.nodeImports) {
       if (nodeImport.path === "") continue;
@@ -447,11 +449,11 @@ export class ImportResolver {
         this.mergeWildcardResolved(mergedFile, resolvedImported);
       } else {
         // Named: 指定 ID のノードのみをマージ
-        this.mergeNamedImport(mergedFile, resolvedImported, nodeImport, unplaced);
+        this.mergeNamedImport(mergedFile, resolvedImported, nodeImport, bareIds);
       }
     }
 
-    unplaced.report(mergedFile, this.arrival, this.diagnostics);
+    bareIds.place();
     this.arrival.finish(mergedFile);
     this.resolvingKrs.delete(filePath);
     this.resolvedCache.set(filePath, mergedFile);
@@ -539,7 +541,7 @@ export class ImportResolver {
     mergedFile: KrsFile,
     importedFile: KrsFile,
     nodeImport: ImportDeclaration,
-    unplaced: UnplacedImports,
+    bareIds: BareIdImports,
   ): void {
     // The candidate chains are a property of the imported file, not of the
     // entry, so one walk serves the whole statement: rebuilding it per entry
@@ -549,81 +551,13 @@ export class ImportResolver {
     const chains = importChainsOnce(importedFile);
     for (const entry of nodeImport.ids) {
       if (entry.path.length === 1) {
-        const placed = this.resolveBareIdImport(mergedFile, importedFile, entry, nodeImport);
-        if (!placed) unplaced.add(importedFile, entry, nodeImport.path);
+        bareIds.read(importedFile, entry, nodeImport.path);
       } else {
         this.resolveMultiSegmentImport(mergedFile, chains, entry, nodeImport);
       }
     }
 
     for (const styleImport of importedFile.styleImports) addStyleImport(mergedFile, styleImport);
-  }
-
-  /**
-   * Resolve a bare id (`import { Foo }`) — preserves the historical
-   * single-id lookup against system ids, direct system children,
-   * top-level services, and deploy nodes. Behavior is unchanged from
-   * before path syntax existed.
-   *
-   * `false` when the id is there and nothing of it had a place to go.
-   */
-  private resolveBareIdImport(
-    mergedFile: KrsFile,
-    importedFile: KrsFile,
-    entry: ImportEntry,
-    nodeImport: ImportDeclaration,
-  ): boolean {
-    const id = entry.path[0];
-    let found = false;
-    let placed = false;
-
-    for (const system of importedFile.systems) {
-      const matchingChildren = system.children.filter((child) => child.id === id);
-      if (matchingChildren.length > 0) {
-        for (const matchedChild of matchingChildren) {
-          // Where the importer has no system of that id, the node has no place
-          // to go (#4047).
-          const held = mergedFile.systems.find((s) => s.id === system.id);
-          if (!held) continue;
-          this.arrival.landInSystem(mergedFile, held, system, matchedChild);
-          placed = true;
-        }
-        found = true;
-      }
-
-      if (system.id === id) {
-        this.arrival.landSystem(mergedFile, system);
-        found = placed = true;
-      }
-    }
-
-    for (const service of this.arrival.servicesNamed(importedFile, id)) {
-      // A top-level service where no system has a place for it.
-      if (!this.arrival.landDefinition(mergedFile, service)) {
-        this.arrival.landTopLevel(mergedFile, mergedFile.services, service);
-      }
-      found = placed = true;
-    }
-
-    for (const deploy of importedFile.deploys) {
-      const matchingNodes = deploy.nodes.filter((n) => n.id === id);
-      if (matchingNodes.length > 0) {
-        found = placed = true;
-        this.deployOrg.landDeployUnits(mergedFile, deploy, matchingNodes);
-      }
-    }
-
-    if (!found) {
-      this.diagnostics.push({
-        severity: "error",
-        code: "import-id-not-found",
-        params: { id, path: nodeImport.path },
-        // The entry's range, not the statement's: `import { A, B }` where only
-        // `B` is missing must underline `B` (#2582 review).
-        loc: entry.loc,
-      });
-    }
-    return placed || !found;
   }
 
   /**

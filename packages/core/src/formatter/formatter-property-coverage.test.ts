@@ -1,12 +1,26 @@
 import { describe, it, expect } from "vitest";
 import { format } from "./formatter.js";
 import {
+  bareOnlyWords,
   HOSTILE_RESPELLINGS,
   withHostileIds,
   type HostileRespelling,
 } from "../testing/hostile-ids.js";
 import { Parser } from "../parser/parser.js";
-import type { KrsNode } from "../types/ast.js";
+import type {
+  BoundaryBlock,
+  DeployBlock,
+  DeployNode,
+  FacetBlock,
+  KrsEdge,
+  KrsFile,
+  KrsNode,
+  LegendBlock,
+  MemberNode,
+  OrganizationBlock,
+  OrgNode,
+  TeamNode,
+} from "../types/ast.js";
 
 // Exhaustiveness guard for the properties the formatter prints on a node (#3101).
 //
@@ -45,6 +59,328 @@ const FIXTURES = {
   capabilities: `system S {\n  client C [web] {\n    capability camera\n    capability p2p-2\n    capability geolocation {\n      label "Delivery tracking"\n      description "Continuous tracking during delivery"\n    }\n    capability bluetooth {\n      description "Pairs with the scanner"\n    }\n  }\n}\n`,
 } satisfies Record<PropertyKeys<KrsNode>, string>;
 
+// The fields outside a node's `properties` (#4014): the ones every node shares
+// (`facets`, `annotationParams`, `boundaries`), an entity's `tableRef`, and the
+// fields of an edge and of each block. Their ids are printed by other emit
+// paths than the properties above, so they get the same treatment: the key set
+// comes from the AST type, and a field without an entry fails to compile.
+
+/** Every field of `T`, over a union. `loc` is where it was read, never printed. */
+type FieldKeys<T> = T extends unknown ? Exclude<keyof T, "loc" | "properties"> : never;
+
+/** `FieldKeys` and the keys of the owner's `properties`. */
+type AllKeys<T> = FieldKeys<T> | PropertyKeys<T>;
+
+/**
+ * What a field asks of the formatter:
+ *
+ * - `"printed"`: the owner's `source` sets it, and it has to survive.
+ * - `notWritten`: no `.krs` source sets it, with the reason.
+ */
+type FieldState = "printed" | { notWritten: string };
+
+interface OwnerFixture<T, Keys extends PropertyKey> {
+  source: string;
+  /** Every `T` in a parsed file. */
+  pick: (file: KrsFile) => T[];
+  fields: Record<Keys, FieldState>;
+}
+
+const nodesOf = (file: KrsFile): KrsNode[] => {
+  const withChildren = (node: KrsNode): KrsNode[] => [node, ...node.children.flatMap(withChildren)];
+  return file.systems.flatMap(withChildren);
+};
+const orgNodesOf = (file: KrsFile): OrgNode[] => {
+  const withChildren = (node: OrgNode): OrgNode[] => [
+    node,
+    ...(node.children as OrgNode[]).flatMap(withChildren),
+  ];
+  return file.organizations.flatMap((org) => org.teams).flatMap(withChildren);
+};
+
+const OWNER_FIXTURES = {
+  node: {
+    source: `system S {
+  service A [external, core] @deprecated(until: "2027-01") @migration_target(from: Legacy) {
+    label "Service A"
+    facets pii, pci
+    domain D {
+      entity E {
+        table DB.T
+      }
+      usecase U {
+        resource DB.T #write {
+          operations read
+        }
+      }
+      boundary Inner {
+        contains U
+      }
+    }
+  }
+  database DB {
+    table T {}
+  }
+  A -> DB "reads"
+}
+`,
+    pick: nodesOf,
+    fields: {
+      kind: "printed",
+      id: "printed",
+      label: "printed",
+      tags: "printed",
+      annotations: "printed",
+      annotationParams: "printed",
+      children: "printed",
+      edges: "printed",
+      boundaries: "printed",
+      facets: "printed",
+      tableRef: "printed",
+      ref: "printed",
+      authorId: "printed",
+    },
+  } satisfies OwnerFixture<KrsNode, FieldKeys<KrsNode>>,
+  edge: {
+    source: `system S {
+  service A {}
+  service B {
+    domain D {}
+  }
+  A -> B "calls" [critical] #plain
+  A --> S.B.D #qualified {
+    label "Sends"
+    description "What it sends"
+    facets pii, pci
+    link "https://example.com/edge" "Runbook"
+  }
+}
+`,
+    pick: (file) => nodesOf(file).flatMap((node) => node.edges),
+    fields: {
+      from: "printed",
+      to: "printed",
+      toPath: "printed",
+      label: "printed",
+      kind: "printed",
+      tags: "printed",
+      description: "printed",
+      links: "printed",
+      facets: "printed",
+      authorId: "printed",
+      target: { notWritten: "resolved from `to` when the model is settled" },
+      cyclic: { notWritten: "computed from the other edges" },
+      canonicalId: { notWritten: "derived after view extraction (ADR-1096)" },
+      syntheticLabel: { notWritten: "marks a label the view generated" },
+    },
+  } satisfies OwnerFixture<KrsEdge, AllKeys<KrsEdge>>,
+  deploy: {
+    source: `deploy P {
+  label "Production"
+  oci api {
+    runtime "Node.js 20"
+  }
+}
+`,
+    pick: (file) => file.deploys,
+    fields: { id: "printed", label: "printed", nodes: "printed" },
+  } satisfies OwnerFixture<DeployBlock, AllKeys<DeployBlock>>,
+  deployUnit: {
+    source: `system S {
+  service A {}
+  service B {}
+}
+deploy P {
+  job nightly {
+    label "Nightly"
+    runtime "Node.js 20"
+    image "example/nightly"
+    type "batch"
+    schedule "0 3 * * *"
+    realizes S.A
+    realizes B
+  }
+}
+`,
+    pick: (file) => file.deploys.flatMap((block) => block.nodes),
+    fields: {
+      kind: "printed",
+      id: "printed",
+      label: "printed",
+      runtime: "printed",
+      image: "printed",
+      type: "printed",
+      schedule: "printed",
+      realizes: "printed",
+    },
+  } satisfies OwnerFixture<DeployNode, AllKeys<DeployNode>>,
+  organization: {
+    source: `organization O {
+  label "Org"
+  description "Who"
+  link "https://example.com/org"
+  team T {
+  }
+}
+`,
+    pick: (file) => file.organizations,
+    fields: {
+      id: "printed",
+      label: "printed",
+      description: "printed",
+      links: "printed",
+      teams: "printed",
+    },
+  } satisfies OwnerFixture<OrganizationBlock, AllKeys<OrganizationBlock>>,
+  team: {
+    source: `system S {
+  service A {}
+  service B {}
+}
+organization O {
+  team T @migration_target(from: Legacy) {
+    label "Team"
+    description "What it does"
+    link "https://example.com/team"
+    owns S.A
+    owns B
+    team Nested {
+    }
+  }
+}
+`,
+    pick: (file) => orgNodesOf(file).filter((node) => node.kind === "team"),
+    fields: {
+      kind: "printed",
+      id: "printed",
+      label: "printed",
+      annotations: "printed",
+      annotationParams: "printed",
+      description: "printed",
+      links: "printed",
+      owns: "printed",
+      children: "printed",
+    },
+  } satisfies OwnerFixture<TeamNode, AllKeys<TeamNode>>,
+  member: {
+    source: `organization O {
+  team T {
+    member M {
+      label "Member"
+      description "Who"
+      slack "@m"
+      github "m"
+      link "https://example.com/m" "Profile"
+    }
+  }
+}
+`,
+    pick: (file) => orgNodesOf(file).filter((node) => node.kind === "member"),
+    fields: {
+      kind: "printed",
+      id: "printed",
+      label: "printed",
+      description: "printed",
+      links: "printed",
+      slack: "printed",
+      github: "printed",
+      children: { notWritten: "a member holds no children; the type is `[]`" },
+    },
+  } satisfies OwnerFixture<MemberNode, AllKeys<MemberNode>>,
+  boundary: {
+    source: `system S {
+  service A {}
+  service B {}
+}
+boundary G {
+  label "Group"
+  description "Why"
+  link "https://example.com/g"
+  contains S.A
+  contains B
+}
+`,
+    pick: (file) => file.boundaries,
+    fields: {
+      kind: "printed",
+      id: "printed",
+      label: "printed",
+      description: "printed",
+      links: "printed",
+      contains: "printed",
+    },
+  } satisfies OwnerFixture<BoundaryBlock, AllKeys<BoundaryBlock>>,
+  facet: {
+    source: `facet pii {
+  label "PII"
+  description "Handled with care"
+  link "https://example.com/pii"
+}
+`,
+    pick: (file) => file.facets,
+    fields: {
+      kind: "printed",
+      id: "printed",
+      label: "printed",
+      description: "printed",
+      links: "printed",
+    },
+  } satisfies OwnerFixture<FacetBlock, AllKeys<FacetBlock>>,
+  legend: {
+    source: `system S {}
+legend system "Colors" {
+  swatch #ff0000 "hot"
+  ref @deprecated "going away"
+}
+`,
+    pick: (file) => file.legends,
+    fields: { scope: "printed", title: "printed", entries: "printed" },
+  } satisfies OwnerFixture<LegendBlock, AllKeys<LegendBlock>>,
+};
+
+/** Every sample above by name, for the checks that need no key. */
+const SOURCES: [string, string][] = [
+  ...Object.entries(FIXTURES),
+  ...Object.entries(OWNER_FIXTURES).map(([owner, { source }]): [string, string] => [
+    `${owner} fields`,
+    source,
+  ]),
+];
+
+function expectRoundTrip(src: string): void {
+  const before = Parser.parse(src);
+  expect(before.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+  const formatted = format(src);
+  const after = Parser.parse(formatted);
+  expect(after.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+  expect(stripLocations(after.value)).toEqual(stripLocations(before.value));
+  expect(format(formatted)).toBe(formatted);
+}
+
+/** Whether some owner sets the field: present, and not an empty list. */
+function isSet(owners: readonly object[], key: string): boolean {
+  return owners.some((owner) => {
+    const properties = "properties" in owner ? (owner.properties as object) : {};
+    const value = ({ ...owner, ...properties } as Record<string, unknown>)[key];
+    return value !== undefined && !(Array.isArray(value) && value.length === 0);
+  });
+}
+
+describe("formatter field coverage outside node properties", () => {
+  for (const [owner, fixture] of Object.entries(OWNER_FIXTURES)) {
+    const { source, pick }: { source: string; pick: (file: KrsFile) => object[] } = fixture;
+    const fields = Object.entries<FieldState>(fixture.fields);
+
+    it(`round-trips every ${owner} field through format()`, () => {
+      // The sample must actually set each field it claims to.
+      const owners = pick(Parser.parse(source).value);
+      const unset = fields.filter(([key, state]) => state === "printed" && !isSet(owners, key));
+      expect(unset).toEqual([]);
+      expectRoundTrip(source);
+    });
+  }
+});
+
 describe("formatter node-property coverage", () => {
   for (const [key, src] of Object.entries(FIXTURES)) {
     it(`round-trips the ${key} property through format()`, () => {
@@ -76,7 +412,7 @@ describe("formatter node-property coverage", () => {
 // fixture is run again with a comment above and beside every line, and every
 // comment has to come back next to the same statement.
 describe("formatter node-property comment placement", () => {
-  for (const [key, src] of Object.entries(FIXTURES)) {
+  for (const [key, src] of SOURCES) {
     it(`keeps comments next to the ${key} property lines`, () => {
       const lines = src.trimEnd().split("\n");
       const annotated = lines
@@ -106,27 +442,37 @@ describe("formatter node-property comment placement", () => {
   }
 });
 
-// TPL-2707: the same fixtures again, with every id they declare respelled so it
+// TPL-2707: the same fixtures again, with every id in them respelled so it
 // needs quotes (`withHostileIds`). The formatter has to quote an id wherever it
 // prints one; an emit path that prints an id bare without asking `quoteId`
-// writes a spelling the parser reads back differently. The table above makes a
-// new construct bring a fixture, so it joins this check too.
+// writes a spelling the parser reads back differently. The tables above make a
+// new field bring a fixture, so it joins this check too.
 describe("formatter node-property coverage with ids that need quotes", () => {
+  // The words that take no quoted spelling, so the respelling leaves them alone:
+  // annotation names, CRUD decorations, storage kinds, capability names,
+  // `#<id>` suffixes, and what a legend entry shows.
+  it("respells every bare word but the closed vocabulary", () => {
+    const left = SOURCES.map(([key, src]) => [key, bareOnlyWords(src)] as const);
+    expect(Object.fromEntries(left.filter(([, words]) => words.length > 0))).toEqual({
+      operations: ["read"], // the decoration of `list:read`, not the verb `read`
+      resources: ["localStorage", "indexedDB"],
+      capabilities: ["camera", "p2p", "-", "geolocation", "bluetooth"],
+      "node fields": ["deprecated", "until", "migration_target", "#write"],
+      "edge fields": ["#plain", "#qualified"],
+      "team fields": ["migration_target"],
+      "legend fields": ["#ff0000", "deprecated"],
+    });
+  });
+
   const respellings = Object.keys(HOSTILE_RESPELLINGS) as HostileRespelling[];
-  for (const [key, src] of Object.entries(FIXTURES)) {
+  for (const [key, src] of SOURCES) {
     it.each(respellings)(
       `round-trips the ${key} fixture with every id respelled: %s`,
       (respelling) => {
-        const hostile = withHostileIds(src, respelling);
-        expect(hostile).not.toBe(src);
-        const before = Parser.parse(hostile);
-        expect(before.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-
-        const formatted = format(hostile);
-        const after = Parser.parse(formatted);
-        expect(after.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-        expect(stripLocations(after.value)).toEqual(stripLocations(before.value));
-        expect(format(formatted)).toBe(formatted);
+        for (const hostile of withHostileIds(src, respelling)) {
+          expect(hostile).not.toBe(src);
+          expectRoundTrip(hostile);
+        }
       },
     );
   }

@@ -80,7 +80,7 @@ container 系ブロックの再オープン / merge を実装 / 変更すると�
   入れ替えると採用値が入れ替わること、子の union と衝突の error が import の 6 通りの順で変わらないことを assert する。
   union に種類を足すと表に行を足すまで型検査が落ちる。union を経ずに開き直される種類は、同じファイルの `TOP_LEVEL`
   （`KrsFile` の全配列）を兄弟 2 ファイルの whole-file import で取り込み、「同じ id の block が 1 つにまとまる配列」を実測して、
-  `REOPEN` と例外表 `MERGED_WITHOUT_S3`（S4.5 の infra。label は root-entry-wins で警告を出さない、TPL-1385）の和と
+  `REOPEN` と例外表 `MERGED_WITHOUT_S3`（S4.5 の infra。label は近い宣言が勝つが警告を出さない、TPL-1385）の和と
   一致することを assert して捕まえる。named import でだけ開き直す種類は、この実測に入らない。
   チェックリスト 3・5 項目目はこのテストがガードする。守るのは種類の側で、`deploy` / `organization` が S3 / S4 の種類から外れないことと、種類ごとの子の union（子は `SystemNode.children` / `DeployBlock.nodes` / `OrganizationBlock.teams` を読む。いまはどの block も子の配列を 1 つだけ持つ）である。プロパティの側は 1・2・4 項目目と同じ理由で守られない。
   1・2・4 項目目には印を付けない。値の規則を見るプロパティは `system-property-conflict` が名指せる `label` /

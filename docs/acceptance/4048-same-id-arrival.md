@@ -35,9 +35,9 @@ type: feature
 
   > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `a part and the whole of one infra block is no redeclaration, %s`
 
-- [ ] AT-12: infra block の `label` とアノテーションは、先に届いた宣言のものが残る。あとから届いたファイルが、先の宣言を自分でも import して再オープンしていても変わらない
+- [ ] AT-12: entry からの距離が同じ 2 つの宣言では、infra block の `label` は先に届いた宣言のものが残り、アノテーションは両方のものが残る（#4234）。あとから届いたファイルが、先の宣言を自分でも import して再オープンしていても変わらない
 
-  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `an infra block keeps its label and annotations when a reopen of it arrives, %s`
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `an infra block keeps its label and gains annotations when a reopen of it arrives, %s`
 
 - [ ] AT-13: `system` が名指す `service` が中身を持ったあとに、中身の無い定義が届いても、その中身は消えない
 
@@ -71,7 +71,7 @@ type: feature
 
 ### AC-4: import の形と順序の組み合わせで、ノードが失われない
 
-- [ ] AT-9: 形を 2 つずつ両方の順序で組み合わせたとき、届いたノードが診断なしに消えず、衝突の有無とノードの集合が順序で変わらず、1 つの宣言が 2 つに増えない。破れる組は、中身の無い宣言だけを共有する 2 つのトップレベルの `service` が並ぶ形（#4048 で決めた）だけである。素の id の import の置き場所と、そこで衝突するかどうか（#4047）、どの宣言の `label`・境界が残るか（#3720、#4070）は比べない
+- [ ] AT-9: 形を 2 つずつ両方の順序で組み合わせたとき、届いたノードが診断なしに消えず、衝突の有無が順序で変わらず、衝突が無ければノードの集合も変わらず、衝突するときは先に入った宣言が残り、1 つの宣言が 2 つに増えない。破れる組は、中身の無い宣言だけを共有する 2 つのトップレベルの `service` が並ぶ形（#4048 で決めた）だけである。どの宣言の `label`・境界が残るか（#3720、#4070）は比べない
 
   > ✅ Automated — `packages/core/src/fs/import-arrival.test.ts` › `every pair of import forms, in both orders (TPL-4048)`
 

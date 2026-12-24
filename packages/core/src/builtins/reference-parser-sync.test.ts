@@ -231,7 +231,41 @@ describe("REFERENCE_DATA.nodeKinds ↔ parser", () => {
       expect(allowed.filter((c) => !listed.has(c))).toEqual([]);
     },
   );
+
+  // TPL-2165: a new kind needs a place to be written. The matrix above cannot
+  // see a kind that no parent lists: the parser takes the rule from
+  // `canContain`, so it warns wherever the kind is nested and both sides
+  // agree. Whether a kind may stand at the top level is measured, not listed:
+  // `<kind> X {}` alone in a file must parse cleanly into a node of that kind.
+  // A future top-level kind whose bare `X {}` form errors (one that needs a
+  // property to parse) is counted as nested, so it fails here until it is
+  // listed under a parent or this probe learns its form: loud, not silent.
+  // Not covered: a kind that may stand at the top level and is also meant to
+  // nest, and a kind's own `canContain`.
+  it("lists every kind that cannot stand at the top level in some parent's canContain", () => {
+    const kinds = REFERENCE_DATA.nodeKinds.map((k) => k.kind);
+    const topLevel = kinds.filter(parsesAtTopLevel);
+    const nested = kinds.filter((k) => !topLevel.includes(k));
+    // Both shapes are present, so neither half of the check passes vacuously.
+    expect(topLevel.length).toBeGreaterThan(0);
+    expect(nested.length).toBeGreaterThan(0);
+
+    const children = new Set<string>(
+      REFERENCE_DATA.nodeKinds.flatMap((k) => k.canContain as readonly string[]),
+    );
+    expect(nested.filter((k) => !children.has(k))).toEqual([]);
+  });
 });
+
+/** Does `<kind> X {}`, alone in a file, parse without errors into a top-level `kind` node? */
+function parsesAtTopLevel(kind: string): boolean {
+  const { value, diagnostics } = Parser.parse(`${kind} X {}\n`);
+  if (diagnostics.some((d) => d.severity === "error")) return false;
+  return Object.values(value as unknown as Record<string, unknown>).some(
+    (entries) =>
+      Array.isArray(entries) && entries.some((node: { kind?: unknown }) => node.kind === kind),
+  );
+}
 
 // The same both-directions check for `groupingConstructs` (#2316). Advertising
 // a property the parser rejects is as wrong as omitting one it accepts — the

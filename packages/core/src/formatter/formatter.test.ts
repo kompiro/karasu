@@ -959,4 +959,69 @@ organization Acme {
       expectAstRoundTrip(src);
     });
   });
+
+  describe("resource edge id (#4248)", () => {
+    const inUsecase = (row: string) => `system S {
+  service A {
+    domain D {
+      usecase U {
+        ${row}
+      }
+    }
+  }
+  database DB {
+    table T {}
+  }
+}`;
+
+    it.each([
+      ["on an empty row", "resource DB.T #res1", "resource DB.T #res1 {}"],
+      ["on a bare resource", "resource R #res1", "resource R #res1 {}"],
+      [
+        "after tags and annotations",
+        "resource DB.T [external] @deprecated #res1",
+        "resource DB.T [external] @deprecated #res1 {}",
+      ],
+      [
+        "before a block",
+        "resource DB.T #res1 { operations create, read }",
+        "resource DB.T #res1 {\n          operations create, read\n        }",
+      ],
+      ["beside a trailing comment", "resource DB.T #res1 // why", "resource DB.T #res1 {} // why"],
+    ])("keeps the id %s", (_where, row, printed) => {
+      const src = inUsecase(row);
+      expect(fmt(src)).toContain(printed);
+      expectIdempotent(src);
+      expectAstRoundTrip(src);
+    });
+  });
+
+  describe("member links (#4248)", () => {
+    it("keeps every link, with its label and comments", () => {
+      const src = `organization O {
+  team T {
+    member m1 {
+      github "octocat"
+      // profile page
+      link "https://example.com" "Profile" // public
+      link "https://example.com/b"
+      label "M"
+    }
+  }
+}`;
+      expect(fmt(src)).toBe(`organization O {
+  team T {
+    member m1 {
+      label "M"
+      // profile page
+      link "https://example.com" "Profile" // public
+      link "https://example.com/b"
+      github "octocat"
+    }
+  }
+}`);
+      expectIdempotent(src);
+      expectAstRoundTrip(src);
+    });
+  });
 });

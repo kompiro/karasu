@@ -58,7 +58,7 @@ E2E で UI 状態の assertion / 連鎖操作を書くとき、以下を確認�
 - [ ] auto-retry が効く assertion（`toHaveCount` / `toHaveClass` / `toHaveText`）で **timeout を伸ばさず** に通るか。伸ばさないと通らないなら待機点が間違っている可能性が高い [guard: `packages/e2e/fixtures/expect.ts`]
 - [ ] Monaco Editor 等の async mount コンポーネントに対しては、**fixture が「ready」を保証する helper** を提供しているか（直接 keystroke を送らない）
 - [ ] 「class が付いた瞬間」のような **transient な state** を assertion せず、「**stable な後続状態**」（次の操作が enabled になっている等）で代替できないか検討したか [judgment]
-- [ ] retry を 2 → 1 → 0 と段階的に絞ったときに通り続けるか。`retries=0` で通らないテストは **隠れ flake** を抱えている
+- [ ] retry を 2 → 1 → 0 と段階的に絞ったときに通り続けるか。`retries=0` で通らないテストは **隠れ flake** を抱えている [guard: `scripts/ci/e2e-retries-policy.test.ts`, `scripts/ci/e2e-commands-policy.test.ts`, `scripts/ci/playwright-flaky-summary.ts`]
 
 ## 既知の対処パターン
 
@@ -76,3 +76,22 @@ E2E で UI 状態の assertion / 連鎖操作を書くとき、以下を確認�
 - `packages/e2e/fixtures/editor.ts` — `replaceEditorContent` 等の wait-for-ready helper
 - `packages/e2e/tests/at-0014-memory-project-mode-unification.spec.ts`（`Clicking a deploy container switches to System` のテスト）
 - `packages/e2e/playwright.config.ts` — retries 設定
+- `scripts/ci/playwright-flaky-summary.ts` — `e2e.yml` と `e2e-nightly.yml` で E2E の後に走り、Playwright の JSON report に再試行が 1 回でもあった、再試行を設定した project がある、report が読めない、のどれかなら失敗する。再試行が無い実行では、再試行でしか通らないテストは E2E 自体を赤くする（項目 5 のガード）
+- `scripts/ci/e2e-retries-policy.test.ts` — E2E の root（test runner に依存する、root 以外の package と、runner の設定ファイルの置き場。repo の root に設定ファイルがあれば
+  repo 全体）にある追跡ファイルと root の package.json を構文木で読む（YAML は key で読む）。
+  `retries` の key（引用符付きも含む）・呼び出し・代入が literal の 0 で終わらなければ落とす。変数・式・shorthand・
+  `0 || 2` も落とし、runner 以外の helper の option でも落とす（定数で `test.describe.configure` へ運べるため）。
+  ちょうど `retries` だけの文字列も、変数で key へ運べるので落とす。
+  `testInfo.retry` や `currentRetry()` のように、何回目の実行かを property から読むコードも root の中では落とす（再試行のときだけ通る
+  テストを書けないように）。
+  `testInfo.retries` のような設定の読み出しだけは通す。repo のすべての追跡ファイル（散文を除く）で `--retries` の 0 以外の値と
+  `--last-failed` を、workflow で retry の action（`uses:` の名前に `retry`、`max_attempts` / `retry_on`）と run の
+  再実行（`gh run rerun`、`rerun-failed-jobs` / `/rerun` の API）を落とす。`??=`・`+=`・`++` のような書き込みも落とす。
+  実行しないと分からない key と、走査の外のモジュールから import した設定は読めない。Playwright では
+  `playwright-flaky-summary.ts` が実行結果から捕まえ、Mocha（vscode-e2e）には届かない（項目 5 のガード）
+- `scripts/ci/e2e-commands-policy.test.ts` — CI が E2E を 1 回だけ走らせることを固定する。workflow と composite action の step のうち、
+  E2E の package・そのディレクトリ・runner の名前を書いたものと、全 package のテストを走らせるものは、この test に並べた
+  コマンドと完全に一致しなければ落とす（`cmd || cmd`、ループ、`working-directory` からの実行、scope を省いた `--filter e2e` も落ちる）。action の入力、`env:`、matrix の値に起動のコマンドを書くことも許さない。suite は 1 job に 1 つまでで、
+  job と step に `continue-on-error` を許さない。Playwright の後には `playwright-flaky-summary.ts` が
+  `if: ${{ !cancelled() }}` で走ること、package の script が決めたとおりで、runner のファイルの起動がループや条件の中に無いこと、ほかの追跡ファイル（散文と test を除く）が
+  E2E の package 名やディレクトリを書くときは一覧に足させ、その中に起動のコマンドが無いことも見る。どの名前も書かず、実行時に組み立てたコマンドには届かない（項目 5 のガード）
