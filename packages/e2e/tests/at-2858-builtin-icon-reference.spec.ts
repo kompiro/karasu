@@ -27,22 +27,27 @@ for (const colorScheme of ["dark", "light"] as const) {
       const table = page.getByRole("heading", { name: "Built-in icons" }).locator("+ table");
       await expect(table.getByRole("row", { name: /url\("database"\)/ })).toBeVisible();
 
-      const { surface, icons, overflow } = await table.evaluate((el) => ({
-        surface: getComputedStyle(document.querySelector(".reference-window")!).backgroundColor,
-        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        icons: [...el.querySelectorAll("tbody tr")].map((tr) => {
-          const svg = tr.querySelector("svg");
-          const box = svg?.getBoundingClientRect();
-          return {
-            name: tr.querySelector("code")?.textContent,
-            size: [box?.width, box?.height],
-            paints: [...(svg?.children ?? [])].flatMap((shape) => {
-              const { fill, stroke } = getComputedStyle(shape);
-              return [fill, stroke].filter((c) => c !== "none");
-            }),
-          };
-        }),
-      }));
+      const { surface, icons, overflow } = await table.evaluate((el) => {
+        // The panel scrolls, so it is what a too-wide table overflows: the
+        // document itself never grows.
+        const panel = el.closest(".reference-panel-content")!;
+        return {
+          surface: getComputedStyle(document.querySelector(".reference-window")!).backgroundColor,
+          overflow: panel.scrollWidth - panel.clientWidth,
+          icons: [...el.querySelectorAll("tbody tr")].map((tr) => {
+            const svg = tr.querySelector("svg");
+            const box = svg?.getBoundingClientRect();
+            return {
+              name: tr.querySelector("code")?.textContent,
+              size: [box?.width, box?.height],
+              paints: [...(svg?.children ?? [])].flatMap((shape) => {
+                const { fill, stroke } = getComputedStyle(shape);
+                return [fill, stroke].filter((c) => c !== "none");
+              }),
+            };
+          }),
+        };
+      });
 
       expect(overflow).toBe(0);
       expect(icons.length).toBeGreaterThanOrEqual(30);

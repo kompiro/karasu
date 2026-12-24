@@ -251,7 +251,7 @@ const ICON_SIZE = 20;
 
 /**
  * A built-in icon's pictogram, drawn the way the outline and the node detail
- * panel draw it: core's markup in the surrounding text color. The second color
+ * panel draw it: core's markup in the primary text color. The second color
  * is the window's own background, which `usecase` cuts its U out with.
  * Decorative: the icon's name is in the next cell.
  */
