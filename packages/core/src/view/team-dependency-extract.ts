@@ -31,7 +31,7 @@
 import type { EdgeKind, KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
 import { displayGroupId, forEachTeam, teamPathOf } from "../types/group-key.js";
 import { buildTeamOwnership, type DeclaredNodePath } from "../parser/reference-validation.js";
-import { nodePathRefId } from "../parser/node-path.js";
+import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
 import { OWNS_TARGET_KIND_SET } from "../types/ast.js";
 import {
   buildEdgeEndpointIndex,
@@ -563,11 +563,12 @@ interface EnclosingOwner {
 }
 
 /** What a projection calls one team. */
-interface TeamDisplayName {
+export interface TeamDisplayName {
   full: string;
-  /** The parts of `full`, for a card too narrow for it: the label or id, and the path. */
-  label?: string;
-  path?: string;
+  /** The label or id alone. */
+  name: string;
+  /** Set when `full` carries the path to tell the team apart. */
+  organization?: string;
 }
 
 /**
@@ -586,12 +587,10 @@ export function teamDisplayNames(report: TeamDependencyReport): Map<string, Team
       const { label, path } = team;
       const name = nameOf(team);
       if (seen.get(shared(team)) === 1 && !paths.has(name)) {
-        return [path, { full: name, label: name }];
+        return [path, { full: name, name }];
       }
-      return [
-        path,
-        label === undefined ? { full: path, path } : { full: `${label} (${path})`, label, path },
-      ];
+      const full = label === undefined ? path : `${label} (${path})`;
+      return [path, { full, name, organization: parseNodePathRefId(path)[0] }];
     }),
   );
 }

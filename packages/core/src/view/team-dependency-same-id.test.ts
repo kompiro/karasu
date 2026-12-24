@@ -85,27 +85,50 @@ describe("how the projections name two teams of one id", () => {
     );
   });
 
-  it("keeps the part that tells two cards apart when the name does not fit", () => {
-    const cards = (label: string) => {
-      const org = (name: string, owns: string) =>
-        `organization ${name} { team T { ${label} owns ${owns} } }`;
+  it("writes the organization on its own line when the name does not fit", () => {
+    const cards = (first: string, second: string, team: (owns: string) => string) => {
       const svg = renderTeamDependencyGraph(
-        report(`${org("CommerceDivisionEast", "P")} ${org("CommerceDivisionWest", "Q")}`),
+        report(`organization ${first} { ${team("P")} } organization ${second} { ${team("Q")} }`),
       );
       return [...svg.matchAll(/<g data-team-node[\s\S]*?<\/g>/g)].map(([g]) => ({
         title: g.match(/<title>(.*?)<\/title>/)?.[1],
         lines: [...g.matchAll(/<text[^>]*>(.*?)<\/text>/g)].map((m) => m[1]),
       }));
     };
-    const [east, west] = cards('label "Payments Platform Team"');
-    expect(east.title).toBe("Payments Platform Team (CommerceDivisionEast.T)");
-    expect(east.lines[0]).toMatch(/^Payments .*…$/);
-    expect(east.lines[1]).toMatch(/^….*East\.T$/);
-    expect(west.lines[1]).toMatch(/^….*West\.T$/);
-    expect(cards("").map((c) => c.lines)).toEqual([
-      [expect.stringMatching(/^….*East\.T$/)],
-      [expect.stringMatching(/^….*West\.T$/)],
+    const labelled = cards(
+      "CommerceDivisionEast",
+      "CommerceDivisionWest",
+      (owns) => `team T { label "Payments Platform Team" owns ${owns} }`,
+    );
+    expect(labelled[0].title).toBe("Payments Platform Team (CommerceDivisionEast.T)");
+    expect(labelled[0].lines).toEqual([
+      expect.stringMatching(/^Payments .*…$/),
+      expect.stringMatching(/^Commerce.*….*East$/),
     ]);
+    expect(labelled[1].lines[1]).toMatch(/^Commerce.*….*West$/);
+
+    const longId = cards("Commerce", "Retail", (owns) => `team PaymentsPlatform { owns ${owns} }`);
+    expect(longId.map((c) => c.lines)).toEqual([
+      ["PaymentsPlatform", "Commerce"],
+      ["PaymentsPlatform", "Retail"],
+    ]);
+
+    const nested = cards(
+      "East",
+      "West",
+      (owns) => `team Engineering { team Payments { owns ${owns} } }`,
+    );
+    expect(nested.map((c) => c.lines).filter(([name]) => name === "Payments")).toEqual([
+      ["Payments", "East"],
+      ["Payments", "West"],
+    ]);
+
+    const cjk = cards(
+      "東日本",
+      "西日本",
+      (owns) => `team 決済プラットフォームチーム { owns ${owns} }`,
+    );
+    expect(cjk.map((c) => c.lines[1])).toEqual(["東日本", "西日本"]);
   });
 
   it("draws a card for each team, and the line between them", () => {

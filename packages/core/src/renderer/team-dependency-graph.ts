@@ -26,7 +26,7 @@ import type {
   TeamDependencyReport,
   TeamDependencyTeam,
 } from "../view/team-dependency-extract.js";
-import { teamDisplayNames } from "../view/team-dependency-extract.js";
+import { teamDisplayNames, type TeamDisplayName } from "../view/team-dependency-extract.js";
 import { el, escapeXml, truncateToWidth, DY_CENTER } from "./svg-builder.js";
 import { DEFAULT_EMPTY_STATE_LABELS, type EmptyStateLabels } from "./empty-state-labels.js";
 import { type DiagramPalette, type DiagramTheme, resolvePalette } from "./palette.js";
@@ -69,7 +69,7 @@ interface Placed {
   path: string;
   /** What the card shows: the name where it fits, or its parts on a line each. */
   lines: string[];
-  /** The whole name, on a card that had to cut the path in it. */
+  /** The whole name, on a card that shows its organization on a second line. */
   title?: string;
   x: number;
   y: number;
@@ -87,16 +87,28 @@ function textWidth(text: string, fontSize: number): number {
 const fit = (text: string): string =>
   truncateToWidth(text, TEXT_W, ICON_LABEL_CHAR_WIDTH, ICON_LABEL_CJK_WIDTH);
 
-/** Text cut at its start, so that the end of a path, the team's id, stays. */
-const fitEnd = (text: string): string => [...fit([...text].reverse().join(""))].reverse().join("");
+/** Text cut in its middle: two organizations' names can differ at either end. */
+function fitMiddle(text: string): string {
+  if (fit(text) === text) return text;
+  const chars = [...text];
+  let cut = "…";
+  for (let kept = 1; kept < chars.length; kept++) {
+    const tail = Math.floor(kept / 2);
+    const longer = `${chars.slice(0, kept - tail).join("")}…${chars.slice(chars.length - tail).join("")}`;
+    if (fit(longer) !== longer) break;
+    cut = longer;
+  }
+  return cut;
+}
 
 /**
- * The lines of a card. A name that carries a path to tell two teams apart (#4250)
- * would lose exactly that part if it were cut at the end like a plain label.
+ * The lines of a card. Teams whose names carry a path share an id, so what tells
+ * them apart is the organization (#4250). It gets a line of its own where the whole
+ * name does not fit: cut from either end, the path can lose just that part.
  */
-function cardLines({ full, label, path }: { full: string; label?: string; path?: string }) {
-  if (fit(full) === full) return [full];
-  return [label && fit(label), path && fitEnd(path)].filter((line) => line !== undefined);
+function cardLines({ full, name, organization }: TeamDisplayName): string[] {
+  if (organization === undefined || fit(full) === full) return [fit(full)];
+  return [fit(name), fitMiddle(organization)];
 }
 
 /**
@@ -208,12 +220,13 @@ function placeTeams(report: TeamDependencyReport, backEdges: ReadonlySet<TeamDep
     // hug the top edge, which reads as an accidental alignment.
     const offset = ((tallest - column.length) * (NODE_H + V_GAP)) / 2;
     column.forEach(({ id, path }, i) => {
-      const name = names.get(path) ?? { full: id, label: id };
+      const name = names.get(path) ?? { full: id, name: id };
       placed.push({
         id,
         path,
         lines: cardLines(name),
-        title: name.path === undefined || fit(name.full) === name.full ? undefined : name.full,
+        title:
+          name.organization === undefined || fit(name.full) === name.full ? undefined : name.full,
         x,
         y: PADDING + offset + i * (NODE_H + V_GAP),
       });
