@@ -9,28 +9,26 @@
 //
 // The TypeScript side is the commit in reference.txt, not the working tree, so
 // neither a change to the parser nor to its tests moves the expected values.
-import { spawn, spawnSync } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { availableParallelism, homedir, tmpdir } from "node:os";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { buildCorpus, hide } from "./corpus.ts";
 import { FAULTS } from "./faults.ts";
 import { differences, fieldOf } from "./normalize.ts";
+import {
+  CACHE,
+  cached,
+  hashOf,
+  hiddenKey,
+  must,
+  REFERENCE,
+  referenceCore,
+  ROOT,
+} from "./shared.ts";
 import { satisfied, UNITS, type Answer, type Input, type Unit } from "./units.ts";
 
-const ROOT = join(import.meta.dirname, "../..");
-const CACHE = process.env.KARASU_PARITY_CACHE ?? join(homedir(), ".cache/karasu-wasm-parity");
-const REFERENCE = readFileSync(join(import.meta.dirname, "reference.txt"), "utf8").trim();
 /** Node's default stack ends some 1,000-level inputs early; the expected values must not. */
 const REFERENCE_STACK = "--stack-size=6000";
 const SHARDS = Math.min(6, availableParallelism());
@@ -41,54 +39,7 @@ const SAMPLED = 300;
 
 type Digests = Record<number, string | Answer>;
 
-function must(
-  command: string,
-  args: string[],
-  options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
-): string {
-  const result = spawnSync(command, args, {
-    cwd: ROOT,
-    encoding: "utf8",
-    maxBuffer: 1 << 28,
-    ...options,
-  });
-  if (result.status !== 0) {
-    throw new Error(`${command} ${args.join(" ")} failed:\n${result.stdout}\n${result.stderr}`);
-  }
-  return result.stdout.trim();
-}
-
-/** Builds `path` in a temporary directory first, so an interrupted run leaves no half of it. */
-function cached(path: string, build: (into: string) => void): string {
-  if (!existsSync(path)) {
-    mkdirSync(CACHE, { recursive: true });
-    const partial = mkdtempSync(join(CACHE, "partial-"));
-    build(partial);
-    renameSync(partial, path);
-  }
-  return path;
-}
-
-const hashOf = (...parts: string[]) =>
-  createHash("sha256").update(parts.join("\n")).digest("hex").slice(0, 16);
 const ownFile = (name: string) => readFileSync(join(import.meta.dirname, name), "utf8");
-
-function referenceCore(): string {
-  const dir = cached(join(CACHE, `reference-${REFERENCE}`), (into) => {
-    const tar = join(into, "core.tar");
-    must("git", [
-      "archive",
-      "-o",
-      tar,
-      REFERENCE,
-      "packages/core/src",
-      "packages/core/package.json",
-    ]);
-    must("tar", ["-xf", tar, "-C", into]);
-    rmSync(tar);
-  });
-  return join(dir, "packages/core/src");
-}
 
 /** The arguments the core tests of this checkout pass to the parsers, recorded once per version of them. */
 function recording(): string {
@@ -107,13 +58,6 @@ function recording(): string {
       },
     );
   });
-}
-
-function hiddenKey(): string {
-  const file = join(CACHE, "hidden-key");
-  mkdirSync(CACHE, { recursive: true });
-  if (!existsSync(file)) writeFileSync(file, randomBytes(32).toString("hex"), { mode: 0o600 });
-  return readFileSync(file, "utf8");
 }
 
 function child(

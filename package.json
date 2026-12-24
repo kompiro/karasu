@@ -3,7 +3,6 @@
   "version": "0.0.0",
   "private": true,
   "license": "Apache-2.0",
-  "packageManager": "pnpm@11.20.0",
   "scripts": {
     "dev": "pnpm --filter @karasu-tools/app run dev",
     "build": "pnpm --filter @karasu-tools/core run build && pnpm --filter @karasu-tools/i18n run build && pnpm --filter @karasu-tools/lsp run build && pnpm --filter @karasu-tools/app run build && pnpm --filter ./packages/cli run build",
@@ -21,6 +20,7 @@
     "release:approve": "node scripts/release/approve.mts",
     "check:cycles": "madge --circular --extensions ts,tsx packages/core/src packages/i18n/src packages/app/src packages/cli/src packages/lsp/src packages/nest/src packages/vscode/src || { echo 'check:cycles failed. If madge listed a circular dependency: it also counts `import type`, so move the shared types to a leaf module that imports neither side (e.g. packages/core/src/renderer/layout-types.ts).' >&2; exit 1; }",
     "wasm-parity": "tsx scripts/wasm-parity/run.ts",
+    "wasm-parity:render": "tsx scripts/wasm-parity/render/run.ts",
     "check:licenses": "tsx scripts/ci/check-license-allowlist.ts",
     "gen:notices": "tsx scripts/ci/generate-third-party-notices.ts packages/cli packages/vscode",
     "adr:init": "adr init",
@@ -77,6 +77,9 @@
     "readme-demo:gif": "tsx scripts/readme-demo/make-gif.mts",
     "demo-video:record": "tsx scripts/demo-video/record.mts"
   },
+  "dependencies": {
+    "@resvg/resvg-wasm": "^2.6.2"
+  },
   "devDependencies": {
     "@babel/parser": "^8.1.8",
     "@changesets/cli": "^3.2.0",
@@ -95,7 +98,5 @@
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
-  "dependencies": {
-    "@resvg/resvg-wasm": "^2.6.2"
-  }
+  "packageManager": "pnpm@11.20.0"
 }

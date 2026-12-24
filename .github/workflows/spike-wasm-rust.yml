@@ -64,6 +64,10 @@ jobs:
       - name: The check sees planted faults
         run: pnpm run wasm-parity --self-test
 
+      # Its comparison with the port joins when the first rendering units do.
+      - name: The rendering check sees planted faults
+        run: pnpm run wasm-parity:render --self-test
+
       - name: Compare with the TypeScript parser
         run: pnpm run wasm-parity
 
