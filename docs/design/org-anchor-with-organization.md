@@ -42,7 +42,7 @@ organization B { team T { member y {} } }
 
 **`#krs-org-<organization>.<team>`。** `<organization>` と `<team>` は、それぞれ `sanitizeId` を通した id である。上の例なら `#krs-org-A.T` と `#krs-org-B.T` になる。
 
-- `.` は `sanitizeId` の後の id に残らないので、id に何が入っていても区切りは 1 通りに読める。今の `#krs-org-<id>` が `.` を含むことも無く、2 つの形は重ならない
+- `.` は `sanitizeId` の後の id に残らないので、id に何が入っていても区切りは 1 通りに読める。karasu が書く `#krs-org-<id>` が `.` を含むことも無いので、書かれた 2 つの形は重ならない（手で書いた綴りの例外は「影響範囲」）
 - `.` は `.krs` のノード参照（`Shop.Api`）とカードの `data-node-path`（`B.T`）が使う区切りで、読み手が知っている書き方になる。URL の fragment の中でパーセントエンコードもされない
 - 途中の team は書かない（`organization B { team P { team T {} } }` でも `#krs-org-B.T`）。organization と id で team が 1 つに決まり、別の親の下へ移してもリンクが切れない。`teamKey` とは、アンカーが team を 1 つ選び、その full path から `teamKey` を作る関係になる
 
@@ -71,7 +71,7 @@ organization B { team T { member y {} } }
 
 - 同じ id の team が無いモデルでも、org ビューの URL が長くなる（`#krs-org-Platform` が `#krs-org-Acme.Platform` になる）
 - organization の id を変えると、新しい形のリンクは切れる。短い形なら切れない
-- 新しい app がコピーしたリンクを、前の版で書き出した SVG や前の版の `karasu serve` に付けると、最上位が開く
+- 新しい app がコピーしたリンクを、前の版で書き出した SVG や前の版の `karasu serve` に付けると、その team は開かない（下の「どれにも当たらない」と同じ）
 
 ### 案2: 短い形が別のものを開くときだけ、新しい形を書く
 
@@ -100,13 +100,16 @@ organization B { team T { member y {} } }
 
 ### 読む規則
 
-| アンカー           | app が開くもの                                | 静的 SVG が開くもの                                               |
-| ------------------ | --------------------------------------------- | ----------------------------------------------------------------- |
-| `#krs-org-B.T`     | `B` の `T`                                    | 同じ                                                              |
-| `#krs-org-T`       | 今と同じ（`T` のうち、中身のある最初の team） | 同じ                                                              |
-| `#krs-org-root`    | 最上位                                        | 同じ                                                              |
-| `#krs-org-tree`    | Tree View（今と同じ）                         | id が `tree` の team があればその階層（今と同じ）。無ければ最上位 |
-| どれにも当たらない | 最上位                                        | 同じ                                                              |
+| アンカー                                          | app が開くもの                                | 静的 SVG が開くもの                                                                   |
+| ------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `#krs-org-B.T`                                    | `B` の `T`                                    | 同じ                                                                                  |
+| `#krs-org-T`                                      | 今と同じ（`T` のうち、中身のある最初の team） | 同じ                                                                                  |
+| `#krs-org-a_b`（`a/b` と `a_b` が共有する短い形） | 今と同じ（org の最上位）                      | 今と同じ（最初の階層）                                                                |
+| `#krs-org-root`                                   | org の最上位                                  | 同じ                                                                                  |
+| `#krs-org-tree`                                   | Tree View（今と同じ）                         | id が `tree` の team があればその階層（今と同じ）                                     |
+| どれにも当たらない                                | org の最上位（今と同じ）                      | 今と同じ。org だけのバンドルは org の最上位、全ビューのバンドルは既定の system ビュー |
+
+面ごとに違う 3 行（共有する短い形、`tree`、当たらないとき）は、どれも今からある違いで、短い形か、解決しないアンカーでだけ起きる。karasu が新しく書くアンカーでは起きない。
 
 記号だけが違う id が新しい形でも同じになるとき（1 つの organization の `a/b` と `a_b`、organization `x/y` と `x_y` の `T`）は、ADR-4138 の決定のとおりに扱う。静的 SVG では最初の階層がアンカーを持ち、もう一方を `drill-anchor-shared` で報告する。app は最上位を開く。別々の organization にある `a/b` と `a_b` は、新しい形で分かれるので、どちらも階層を持ち、報告しない。id が `root` の team も同じである。これは org ビューについて、ADR-4138 の決定 3 と 4 が当たる範囲を狭める。
 
@@ -129,7 +132,7 @@ svg:not(:has(.krs-view:target, .krs-anchor:target)) .krs-root-level {
 }
 ```
 
-`:has()` は今のバンドルが既に使っている。この CSS を Chromium で試し、短い形・新しい形・日本語の id・存在しない id の fragment が、上の表のとおりの階層を開くことを確かめた。短い形の階層を複製して 2 つ書く案は、ファイルの大きさが org の図の分だけ増え、中の要素も重複するので採らない。
+`:has()` は今のバンドルが既に使っている。この CSS を Chromium で試し、短い形・新しい形・日本語の id・存在しない id の fragment が、上の表のとおりの階層を開くことを、org だけのバンドルと同じ形の SVG で確かめた。短い形の階層を複製して 2 つ書く案は、ファイルの大きさが org の図の分だけ増え、中の要素も重複するので採らない。
 
 `pnpm adr:check-permalinks` は、バンドルに出た `id="krs-…"` の一覧とアンカーを比べる。両方の `id` が出るので、`@kompiro/adr-tools` を変えずにどちらの形も通る。
 
@@ -166,26 +169,32 @@ system ビューのノードの id は、兄弟の中でしか一意でない（
 1. **core の文法**: `orgAnchorId(organizationId, teamId)` を `anchorId` の隣に置き、アンカーを書く側はすべてこれを通す
 2. **core の索引**: organization のブロックから「アンカーの `<id>` → full path」を引く索引を 1 つ作り、新しい形と短い形の両方を入れる。team の walk は #4254 の `forEachTeam` を使う。短い形の行き先は今の `buildOrgPathIndex` と `anchorIdIndex` のまま変えない。引用符付きの id `"A.T"` の生の綴りと新しい形が重なるときは、新しい形を優先する
 3. **静的バンドル**: org の階層・カードのリンク・戻るボタンを新しい形にし、短い形を空の要素で受ける。`buildAllViewsSvg` と `buildDrillDownSvgOrg` の両方の CSS を変える（TPL-219）
-4. **app**: `buildHash` は path の先頭と末尾から新しい形を書く。`isSameHash` は文字の並びを比べるので、短い形で来た hash と、app が書く新しい形を別の場所と見なし、履歴に項目を足しうる。索引で引いた path が同じなら同じ場所とし、`pushState` ではなく `replaceState` で新しい形に直す
-5. **共有**: `ShareTarget.organization`、`sanitizeTarget`（文字列だけを通す）、`useShareDialog`、`share-page.ts` の正規表現
-6. **テスト**
-   - `permalink-corpus.test.ts`: 階層のアンカーは `buildHash` と一致し、短い形の要素はすべて app の索引で同じ team に戻る
+4. **app の `buildHash`**: org の path が 2 要素以上なら、先頭（organization）と末尾（team）から新しい形を書く。1 要素なら短い形を書く。共有済みの payload（`{ view: "org", node: "T" }`）は organization を持たず、`shareTargetToHash` が 1 要素の path で呼ぶので、これで今と同じ team を開く
+5. **app の履歴**: `isSameHash` は `parseHash` が読んだ綴りを比べるので、短い形で来た hash と、app が書く新しい形を別の場所と見なし、履歴に項目を足しうる。両方の綴りが索引で引けて path が同じなら同じ場所とし、`pushState` ではなく `replaceState` で新しい形に直す。どちらかが引けないとき（索引がまだ空のとき、解決しない hash）は、今までどおり綴りで比べる。戻る・進むで短い形の項目に着いたときは、短い形が URL に残ってよい
+6. **共有**: `ShareTarget.organization`、`sanitizeTarget`（文字列だけを通す）、`useShareDialog`、`share-page.ts` の正規表現
+7. **テスト**
+   - `permalink-corpus.test.ts`: 階層のアンカーは `buildHash` と一致し、短い形の要素は、app の索引が path を返すものなら、その階層の team に戻る（共有する短い形と `tree` は、上の表の違いのとおりになる）
    - 同じ id の team を持つモデルで、静的バンドルのアンカーを app の索引で引いた path の中身が、その階層の中身と同じになる（TPL-3113）
    - `/s` の受け渡しが新しい形のアンカーを保つ
-   - 短い形の hash で開いたとき、戻る・進むをしたときに、履歴の項目が増えない
-7. **AT**: `docs/acceptance/4241-org-anchor-with-organization.md`。すべて自動テストで判定する
+   - 短い形の hash で開いたときも、戻る・進むで短い形に着いたときも、履歴の項目が増えない
+   - `organization` を持たない共有済みの payload が、今と同じ team を開く
+8. **AT**: `docs/acceptance/4241-org-anchor-with-organization.md`。すべて自動テストで判定する
    - app で `B` の `T` を開いて再読み込みすると、`y` が出る。戻る・進むでも同じ
    - `B` の `T` を開いて共有したリンクは、`B` の `T` を開く
    - 静的 SVG で `B` の `T` のカードを押すと `y` の階層が開き、戻るボタンで最上位に戻る
-   - `#krs-org-T` は、app でも静的 SVG でも今と同じ `x` を開く
+   - `#krs-org-T` は、app でも静的 SVG でも今と同じ `x` を開く。`organization` を持たない共有済みのリンクも同じ
    - id が `tree` と `root` の team を開いて再読み込みすると、その team が出る
-8. **既存の AT**: `4149-same-id-teams.md` の AT-C（`B` の `T` のカードはリンクを持たない）と AT-F（`#krs-org-T` から開き直す）、`0041-all-views-bundled-svg.md` の `#krs-org-Engineering` を、新しい形に合わせて直す
-9. **TPL**: TPL-1827 と TPL-2920 に、org のアンカーの着地点と関連テストを足す
-10. **ADR 昇格**: 実装のマージ後に ADR-4241 とし（`refines: [ADR-1827, ADR-4138]`）、同じ PR でこの Design Doc を消す
+9. **既存の AT とテスト**: 新しい形に合わせて直す
+   - `4149-same-id-teams.md` の AT-C（`B` の `T` のカードはリンクを持たない）と AT-F（`#krs-org-T` から開き直す）
+   - `0041-all-views-bundled-svg.md` の `#krs-org-Engineering` と、`at-0041-all-views-bundled-svg.spec.ts` の `#krs-org-Core`
+   - `4138-non-ascii-anchors.md` の AT-L のうち org ビューの分（`root` の team も階層とリンクを持つ）と、AT-K・AT-L を裏付ける `anchor-non-ascii.test.ts`（階層の `id` を直接見ている）。AT-K の `#krs-org-a_b` が開く階層は変わらない
+10. **TPL**: TPL-1827 と TPL-2920 に、org のアンカーの着地点と関連テストを足す
+11. **ADR 昇格**: 実装のマージ後に ADR-4241 とし（`refines: [ADR-1827, ADR-4138]`）、同じ PR でこの Design Doc を消す
 
 ### 影響範囲・マイグレーション
 
 - 今あるリンク: `#krs-org-<id>` も、共有済みの payload も、今と同じ team を開く
+- 例外: app は id の生の綴りでも引くので、引用符付きの id の team `"A.T"` は、今は手で書いた `#krs-org-A.T` でも開く。organization `A` に team `T` もあるモデルでは、これが `A` の `T` を開くように変わる。karasu はこの綴りを書かず（`#krs-org-A_T` を書く）、静的 SVG では今も開かない
 - org ビューの URL、静的 SVG の org の階層の `id` と `href` が、すべてのモデルで変わる。図の見た目は変わらない。書き出した SVG の `id="krs-org-…"` を自分のスクリプトや CSS で引いている利用者も、短い形の要素が残るので要素は見つかるが、それは階層ではなく空の要素になる
 - 1 月のリリースに向けて実装する。実装は #4254 のマージ後に始め、PR のマージは 12/27 のリリース準備の後にする
 
