@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   barePermalinkCacheKey,
   bareTargetForLegacyPrefix,
+  canonicalPermalink,
   classifyResolveOutcome,
   decodePathname,
   errorCacheControl,
@@ -104,18 +105,20 @@ describe("guardBarePath", () => {
 describe("barePermalinkCacheKey", () => {
   /** The key as the Cache API sees it: parsed, so dot segments would be folded. */
   const key = (decoded: string) =>
-    new URL(barePermalinkCacheKey("https://a.example", decoded)).href;
+    new URL(barePermalinkCacheKey("https://a.example", canonicalPermalink(decoded))).href;
 
   it("ignores the slashes around the path", () => {
     expect(key("/o/r/")).toBe(key("/o/r"));
     expect(key("//o/r//")).toBe(key("/o/r"));
   });
 
-  it("folds what the resolver and GitHub fold: `//` and `./` in the file path, owner and repo case", () => {
+  it("folds what the resolver and GitHub fold: `//` and `./` in the file path, the case of owner, repo and a full SHA", () => {
     const plain = key("/o/r/a/x.krs@main");
     expect(key("/o/r/a//x.krs@main")).toBe(plain);
     expect(key("/o/r/./a/./x.krs@main")).toBe(plain);
     expect(key("/O/R/a/x.krs@main")).toBe(plain);
+    const sha = "0123456789abcdef0123456789abcdef01234567";
+    expect(key(`/o/r@${sha.toUpperCase()}`)).toBe(key(`/o/r@${sha}`));
   });
 
   it("gives every permalink that can have its own answer its own key", () => {
@@ -125,6 +128,8 @@ describe("barePermalinkCacheKey", () => {
       "/o/r/X.krs@main",
       "/o/r@main",
       "/o/r@Main",
+      "/o/r@abc1234",
+      "/o/r@ABC1234",
       "/o/r/x.krs@main",
       "/o/r//x.krs@main",
       "/o/r/.@main",
@@ -147,8 +152,8 @@ describe("barePermalinkCacheKey", () => {
   });
 
   it("keeps origins apart, because the redirect target names the origin", () => {
-    expect(barePermalinkCacheKey("https://a.example", "/o/r")).not.toBe(
-      barePermalinkCacheKey("https://b.example", "/o/r"),
+    expect(barePermalinkCacheKey("https://a.example", "o/r")).not.toBe(
+      barePermalinkCacheKey("https://b.example", "o/r"),
     );
   });
 });

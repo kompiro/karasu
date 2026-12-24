@@ -311,7 +311,7 @@ describe("the cache key", () => {
   });
 
   it.each([
-    // Decoded, these hold a `..` or a `?` that a URL parser would act on.
+    // The first ones hold a character that a URL parser would act on once decoded.
     ["/o/r/a%2F..%2Fx.krs@main", "/o/r/x.krs@main"],
     ["/o/other%2F..%2Fr@main", "/o/r@main"],
     ["/o/r/x.krs%3Fy.krs@main", "/o/r/x.krs"],
@@ -333,11 +333,55 @@ describe("the cache key", () => {
     expect(await answerOf(after.response)).toEqual(expected);
   });
 
+  it("gives a respelled file path the plain link's own answer, not one it shares by accident", async () => {
+    // `x.krs` imports back to itself, and the import resolver tells files apart
+    // by the spelling of their path: resolved as `a//x.krs`, it is merged twice.
+    fetchFake = async (url) =>
+      new Response(
+        url.endsWith("/x.krs")
+          ? 'import "./y.krs"\nfacet pii { label "PII" }\nsystem S { service W { } }'
+          : 'import "./x.krs"\nsystem T { service V { } }',
+      );
+    const plain = await answerOf((await run("/o/r/a/x.krs@main")).response);
+    store.clear();
+    expect(await answerOf((await run("/o/r/a//x.krs@main")).response)).toEqual(plain);
+  });
+
   /** A redirect's body is empty, so its target is what tells two answers apart. */
   async function answerOf(response: Response | "next") {
     if (response === "next") return "next";
     return { status: response.status, location: response.headers.get("Location") };
   }
+});
+
+describe("a model whose import GitHub fails to serve", () => {
+  // The import resolver turns a failed read into a diagnostic and carries on, so
+  // a passing outage must not become a redirect to half a model, which a pinned
+  // SHA would keep for a year (TPL-1961).
+  const SHA = "0123456789abcdef0123456789abcdef01234567";
+  const model =
+    (part: FetchFake): FetchFake =>
+    async (url) =>
+      url.endsWith("/index.krs") ? new Response(`import "./part.krs"\n${SMALL_KRS}`) : part(url);
+
+  it.each([
+    ["an upstream 503", 502, async () => new Response("unavailable", { status: 503 })],
+    ["a network failure", 500, async () => Promise.reject(new TypeError("network down"))],
+  ] as [string, number, FetchFake][])(
+    "answers %s with %i and does not cache it",
+    async (_label, status, part) => {
+      fetchFake = model(part);
+      const failed = await run(`/o/r@${SHA}`);
+      expect(statusOf(failed.response)).toBe(status);
+      expect(cacheControlOf(failed.response)).toBe("no-store");
+      expect(failed.cached).toEqual([]);
+    },
+  );
+
+  it("still opens a model whose import does not exist, as before", async () => {
+    fetchFake = model(notFound);
+    expect(statusOf((await run(`/o/r@${SHA}`)).response)).toBe(302);
+  });
 });
 
 describe("a reserved top-level segment", () => {

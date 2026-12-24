@@ -1,5 +1,6 @@
 import {
   barePermalinkCacheKey,
+  canonicalPermalink,
   classifyResolveOutcome,
   errorCacheControl,
   guardBarePath,
@@ -53,9 +54,10 @@ export async function onRequest(context: {
   }
 
   const { decoded, match } = hit;
+  const permalink = canonicalPermalink(decoded);
 
   const cache = caches.default;
-  const cacheKey = new Request(barePermalinkCacheKey(url.origin, decoded));
+  const cacheKey = new Request(barePermalinkCacheKey(url.origin, permalink));
   const cached = await cache.match(cacheKey);
   if (cached) return cached;
 
@@ -65,10 +67,9 @@ export async function onRequest(context: {
   // does (`this.fetchImpl(url)`). Node's fetch tolerates this, so the unit tests
   // don't catch it — the wrapper is the boundary guard.
   const boundFetch: typeof fetch = (input, init) => fetch(input, init);
-  const permalink = decoded.replace(/^\/+/, "");
   const result = await resolveRepoPermalink(permalink, boundFetch);
 
-  const outcome = classifyResolveOutcome(result, hasExplicitRef(decoded));
+  const outcome = classifyResolveOutcome(result, hasExplicitRef(permalink));
   // The path parsed as `<owner>/<repo>` but was never a permalink (a path not
   // ending in `.krs`, say) — give it back to the SPA, which is where it went
   // before this route existed.

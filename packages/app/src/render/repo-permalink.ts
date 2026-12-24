@@ -160,6 +160,7 @@ class FileNotFoundError extends Error {}
  */
 export class GitHubRawFileSystemProvider implements FileSystemProvider {
   private readonly cache = new Map<string, Promise<string>>();
+  private failure: unknown = null;
 
   constructor(
     private readonly owner: string,
@@ -201,6 +202,25 @@ export class GitHubRawFileSystemProvider implements FileSystemProvider {
   }
 
   private async fetchRaw(normalized: string): Promise<string> {
+    try {
+      return await this.requestRaw(normalized);
+    } catch (err) {
+      if (!(err instanceof FileNotFoundError)) this.failure ??= err;
+      throw err;
+    }
+  }
+
+  /**
+   * Rethrow the first read that failed for a reason other than a missing file.
+   * `ImportResolver` catches a failed import and carries on without the file, so
+   * without this an outage would pass for a complete model (and, for a pinned
+   * SHA, be cached for a year).
+   */
+  assertNoFailedRead(): void {
+    if (this.failure !== null) throw this.failure;
+  }
+
+  private async requestRaw(normalized: string): Promise<string> {
     const res = await this.fetchImpl(this.rawUrl(normalized));
     if (res.status === 404) {
       throw new FileNotFoundError(`Not found: ${normalized}`);
@@ -286,7 +306,7 @@ const STATUS_PAYLOAD_TOO_LARGE = 413;
  * name without resolving against GitHub, so they are conservatively treated as
  * mutable — safe (merely under-cached), never stale.
  */
-function isImmutableRef(ref: string): boolean {
+export function isImmutableRef(ref: string): boolean {
   return /^[0-9a-f]{40}$/i.test(ref);
 }
 
@@ -323,6 +343,7 @@ export async function resolveRepoPermalink(
       };
     }
     const payload = await synthesizeSharePayload(entry, fs);
+    fs.assertNoFailedRead();
     const encodedPayload = encodeShare(payload);
     if (!fitsUnfurlPayload(encodedPayload)) {
       // The caller would put this straight into `Location: /s?s=…`, and `/s`

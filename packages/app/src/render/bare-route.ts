@@ -1,6 +1,12 @@
 import { normalizePath } from "@karasu-tools/core";
 import { RESERVED_TOP_SEGMENTS } from "../routes.js";
-import { OWNER_RE, REPO_RE, parseRepoPermalink, type ResolveStatus } from "./repo-permalink.js";
+import {
+  isImmutableRef,
+  OWNER_RE,
+  REPO_RE,
+  parseRepoPermalink,
+  type ResolveStatus,
+} from "./repo-permalink.js";
 
 /**
  * Route guard and response shaping for the bare `/<owner>/<repo>[/<path>][@<ref>]`
@@ -103,31 +109,42 @@ export function guardBarePath(pathname: string): BarePathGuardHit | null {
 }
 
 /**
- * The URL the Function caches its answer under: one per set of files the
- * resolver would ask GitHub for, however the request spelled it. Keyed by the
- * raw request instead, every query string, percent-encoding, doubled slash or
- * `./` would cost its own round of GitHub raw fetches (TPL-1961).
+ * The one spelling the Function resolves a guarded path under. The cache key is
+ * built from it too, so two requests that share an entry also ask the resolver
+ * the same question.
  *
- * - The file path is folded as the resolver folds it, and owner and repo are
- *   lower-cased because GitHub ignores their case. Path and ref keep theirs.
- * - "No ref" and `@HEAD` stay apart: they read the same files, but a miss is a
- *   signpost for one and an error for the other.
- * - A path that does not parse (a 400, never fetched) is keyed as it stands. A
- *   parsed key always parses again, so the two cannot meet.
- * - The whole key is ONE percent-encoded segment. Left as separate segments, a
- *   decoded `..` (from `/o/r/a%2F..%2Fx.krs@main`) would be folded away when
- *   the runtime parses the URL, and that request's error would be stored as the
- *   answer for `/o/r/x.krs@main`.
+ * It folds `//` and `./` in the file path and the case of a full commit SHA:
+ * neither changes which files GitHub answers with. A path that does not parse
+ * (a 400, never fetched) is left as it stands apart from the slashes around it.
  */
-export function barePermalinkCacheKey(origin: string, decodedPathname: string): string {
+export function canonicalPermalink(decodedPathname: string): string {
   const parsed = parseRepoPermalink(decodedPathname);
-  let key = trimSlashes(decodedPathname);
-  if (parsed.ok) {
-    const { owner, repo, filePath, ref } = parsed.value;
-    key = `${owner}/${repo}`.toLowerCase();
-    if (filePath !== null) key += `/${normalizePath(filePath)}`;
-    if (hasExplicitRef(decodedPathname)) key += `@${ref}`;
-  }
+  if (!parsed.ok) return trimSlashes(decodedPathname);
+  const { owner, repo, filePath, ref } = parsed.value;
+  const path = filePath === null ? "" : `/${normalizePath(filePath)}`;
+  // "No ref" stays apart from `@HEAD`: a miss is a signpost for one and an error
+  // for the other.
+  const pin = hasExplicitRef(decodedPathname)
+    ? `@${isImmutableRef(ref) ? ref.toLowerCase() : ref}`
+    : "";
+  return `${owner}/${repo}${path}${pin}`;
+}
+
+/**
+ * The URL the Function caches its answer under. Keyed by the raw request
+ * instead, every query string and spelling of a permalink would cost its own
+ * round of GitHub raw fetches (TPL-1961).
+ *
+ * Owner and repo are lower-cased because GitHub ignores their case. An answer
+ * that names them shows the case of whoever asked first.
+ *
+ * The whole permalink becomes ONE percent-encoded segment. Left as separate
+ * segments, a decoded `..` (from `/o/r/a%2F..%2Fx.krs@main`) would be folded
+ * away when the runtime parses the URL, and that request's error would be
+ * stored as the answer for `/o/r/x.krs@main`.
+ */
+export function barePermalinkCacheKey(origin: string, permalink: string): string {
+  const key = permalink.replace(/^[^/]+\/[^/@]+/, (ownerRepo) => ownerRepo.toLowerCase());
   return `${origin}/${encodeURIComponent(key)}`;
 }
 
