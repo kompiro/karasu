@@ -53,6 +53,7 @@ function recording(): string {
       "record.setup.ts",
       "record.vitest.config.ts",
       "models.ts",
+      "random-model.ts",
       "encode.ts",
       "units.ts",
       "routing.ts",

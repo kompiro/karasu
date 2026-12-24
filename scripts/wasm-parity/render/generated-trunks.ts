@@ -86,8 +86,8 @@ export function tiedTrunks(draw: Draw): unknown[] {
   }
   const nodes = new Map(cards.map((card) => [once(8) ? `${card.id}key` : card.id, card]));
   const ports = new Map(
-    cards.map((card) => [
-      card.id,
+    [...nodes.keys()].map((key) => [
+      key,
       { frame: once(2) ? "bbox" : { shape: "cylinder" }, keepOuts: [] },
     ]),
   );
