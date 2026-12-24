@@ -79,11 +79,14 @@ opens the first level written and the app opens the view's top level (see
       like any two ids that share one, above. In the second case the older form
       below still opens one of the two, so the SPA writes
       that one for it, in the URL and in a shared link.
-    - **`#krs-org-<team>`, the form written before, is still read.** Both
-      surfaces open the team they always have: the first with members or teams of
-      its own, when teams share the id. The static bundle keeps a group
-      with that `id` around the level's contents. The SPA rewrites the URL to the
-      form above when that opens the same team.
+    - **`#krs-org-<team>`, the form written before, is still read**, and opens
+      what it always has: the team, or the first with members or teams of its
+      own when teams share the id. When two different ids of the view
+      (organizations, teams and members) share this form, as an organization
+      `a/b` and a team `a_b` do, the SPA opens the top level and the static
+      bundle the first team of that form with contents. The static bundle keeps
+      a group with that `id` around the level's contents. The SPA rewrites the
+      URL to the form above when that opens the same team.
       `#krs-org-root` is the view's top level and, in the SPA, `#krs-org-tree` is
       the Tree View, so a team whose id is `root` or `tree` is opened by
       `#krs-org-A.root` or `#krs-org-A.tree`.

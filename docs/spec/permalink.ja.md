@@ -74,8 +74,10 @@
       `a/b` と `a_b`、organization `x/y` と `x_y` の `T`）は、アンカーを共有する。扱いは、
       上に書いた、アンカーを共有する 2 つの id と同じである。後の例では、下の以前の形が
       片方の team をまだ開くので、SPA はその team のリンクを、URL でも共有リンクでも以前の形で書く。
-    - **以前に書いていた `#krs-org-<team>` も読む。** どちらのサーフェスも、今までと同じ
-      team を開く。team が id を共有するときは、member か team を持つ最初の team である。
+    - **以前に書いていた `#krs-org-<team>` も読む。** 開くものは今までと同じで、その team、
+      team が id を共有するときは member か team を持つ最初の team である。ビューにある別々の 2 つの id
+      （organization・team・member）がこの形を共有するとき（organization `a/b` と team `a_b` など）は、
+      SPA は最上位を、静的バンドルはこの形になる team のうち中身のある最初のものを開く。
       静的バンドルは、その `id` を持つグループで階層の中身を包む。SPA は、上の形で同じ team が
       開くなら、URL をその形に書き直す。`#krs-org-root` はビューの最上位、SPA の `#krs-org-tree` は Tree View なので、
       id が `root` や `tree` の team は `#krs-org-A.root` や `#krs-org-A.tree` で開く。
