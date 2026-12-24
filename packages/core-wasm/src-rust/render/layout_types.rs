@@ -77,6 +77,9 @@ pub struct CardProperties {
     /// The id of the owning team.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub team: Option<String>,
+    /// Its path, organization first.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub team_path: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub team_label: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]

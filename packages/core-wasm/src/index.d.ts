@@ -163,7 +163,10 @@ export function renderOrgView(
   options?: object,
 ): string;
 
-/** `renderOrgTreeView()`: the SVG of the teams as trees. */
+/**
+ * `renderOrgTreeView()`: the SVG of the teams as trees. `expandedTeamIds` has the
+ * `teamKey` of a team, or an id for every team of that id.
+ */
 export function renderOrgTreeView(
   organizations: readonly object[],
   expandedTeamIds: ReadonlySet<string>,

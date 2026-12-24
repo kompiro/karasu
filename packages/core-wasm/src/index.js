@@ -280,6 +280,10 @@ function drawingOptionsOf(options = {}, childLevelLinks) {
 
 const asList = (_key, value) => (value instanceof Map || value instanceof Set ? [...value] : value);
 
+/** The styles without those the views of an organization alone read. */
+const viewStylesOf = ({ orgNodesByPath: _nodes, orgLayoutHintsByPath: _hints, ...styles }) =>
+  styles;
+
 function callRender(withPlacement, args) {
   const [viewSlice, styles, serviceIdsWithDeploy, ownerIndex, ...rest] = args;
   const [displayMode, childLevelLinks, options] = rest;
@@ -287,7 +291,7 @@ function callRender(withPlacement, args) {
   const input = {
     model,
     viewSlice: slice,
-    styles,
+    styles: viewStylesOf(styles),
     serviceIdsWithDeploy,
     ownerIndex,
     displayMode,
@@ -298,7 +302,12 @@ function callRender(withPlacement, args) {
 }
 
 export function renderDeploy(slice, styles, displayMode, options) {
-  const input = { slice, styles, displayMode, options: drawingOptionsOf(options) };
+  const input = {
+    slice,
+    styles: viewStylesOf(styles),
+    displayMode,
+    options: drawingOptionsOf(options),
+  };
   return callWithJson("render_deploy", input, asList);
 }
 
@@ -346,8 +355,15 @@ function orgNodeOf({ kind, id, label, properties }) {
   return { kind, id, label, owns, description, slack, github };
 }
 
+/** The styles of the cards of an organization. */
+const orgNodeStylesOf = ({ nodes, orgNodesByPath, defaultNodeStyle }) => ({
+  ...{ nodes, orgNodesByPath, defaultNodeStyle },
+});
+
 export function renderOrgView(slice, styles, displayMode, childLevelLinks, options = {}) {
-  const { teams, focusedTeam, teamPaths } = slice;
+  const { teams, focusedTeam, focusedPath, teamPaths } = slice;
+  const pathOf = (node) =>
+    node.kind === "team" ? teamPaths?.get(node) : focusedPath && [...focusedPath, node.id];
   // Two teams may have one id. What belongs to a team itself is looked up here, by
   // the object, and goes with its card.
   const cardOf = (node) => {
@@ -355,14 +371,14 @@ export function renderOrgView(slice, styles, displayMode, childLevelLinks, optio
     return {
       ...orgNodeOf(node),
       children: node.children?.map(({ kind }) => kind),
-      path: teamPaths?.get(node),
+      path: pathOf(node),
       diff: own && diffStatesOf(own),
     };
   };
   const input = {
     cards: (focusedTeam?.children ?? teams).map(cardOf),
     isFocused: focusedTeam !== null,
-    styles: { nodes: styles.nodes, defaultNodeStyle: styles.defaultNodeStyle },
+    styles: orgNodeStylesOf(styles),
     displayMode,
     childLevelLinks,
     diff: diffStatesOf(options),
@@ -376,7 +392,9 @@ export function renderOrgView(slice, styles, displayMode, childLevelLinks, optio
 export function renderOrgTreeView(organizations, expandedTeamIds, options = {}) {
   const { styles, forExport, emptyStateLabels, theme } = options;
   const table = tableOf();
-  const topTeams = organizations.flatMap(({ teams }) => teams).map(table.placeOf);
+  const topTeams = organizations.flatMap(({ id, teams }) =>
+    teams.map((team) => [id, table.placeOf(team)]),
+  );
   const nodes = [];
   // The table grows by the children of the nodes the loop comes by.
   for (const node of table.rows) {
@@ -388,10 +406,10 @@ export function renderOrgTreeView(organizations, expandedTeamIds, options = {}) 
     expandedTeamIds,
     forExport: Boolean(forExport),
     styles: styles && {
-      nodes: styles.nodes,
-      defaultNodeStyle: styles.defaultNodeStyle,
+      cards: orgNodeStylesOf(styles),
       defaultEdgeStyle: styles.defaultEdgeStyle,
       layoutHints: styles.layoutHints,
+      orgLayoutHintsByPath: styles.orgLayoutHintsByPath,
     },
     diff: diffStatesOf(options),
     emptyLabels: emptyStateLabels,
@@ -402,9 +420,9 @@ export function renderOrgTreeView(organizations, expandedTeamIds, options = {}) 
 
 export function renderTeamDependencyGraph(report, options = {}) {
   const input = {
-    teams: report.teams.map(({ id, label }) => ({ id, label })),
-    dependencies: report.dependencies.map(({ fromTeam, toTeam, kind, relation, via }) => ({
-      ...{ fromTeam, toTeam, kind, relation },
+    teams: report.teams.map(({ id, label, path }) => ({ id, label, path })),
+    dependencies: report.dependencies.map(({ via, ...dependency }) => ({
+      ...dependency,
       via: via.length,
     })),
     unowned: report.unowned.length,

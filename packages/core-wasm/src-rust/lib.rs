@@ -15,6 +15,7 @@ pub mod ast;
 pub mod builtins;
 pub mod diagnostic;
 pub mod formatter;
+pub mod group_key;
 pub mod lexer;
 pub mod ordered_map;
 pub mod parser;

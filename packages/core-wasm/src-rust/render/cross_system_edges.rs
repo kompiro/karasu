@@ -6,10 +6,10 @@ use super::collapse_stub::{Remap, add_facets};
 use super::edge_points::facing_anchors;
 use super::edge_routing_bundles::mark_parallel_bundles;
 use super::geometry::Rect;
-use super::group_labels::boundary_scope_key;
 use super::layout_types::{LayoutEdge, LayoutNode, Nodes};
 use super::port_frame::{Ports, seat_straight_ends};
 use super::view_slice::{EdgeAt, KrsNode, Model, NodeAt, ViewSlice};
+use crate::group_key::boundary_scope_key;
 use crate::ordered_map::OrderedMap;
 
 /// The key of a card of the root view: two systems may have one of the same id.

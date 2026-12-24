@@ -1,5 +1,6 @@
 //! The rendering units (`packages/core/src/renderer`).
 
+pub mod arrow_markers;
 pub mod aspect_search;
 pub mod badge;
 pub mod band_phase;
@@ -91,5 +92,6 @@ pub mod svg_builder;
 pub mod svg_number;
 pub mod svg_renderer;
 pub mod team_dependency_graph;
+pub mod team_dependency_names;
 pub mod text_measure;
 pub mod view_slice;

@@ -191,7 +191,7 @@ fn layout_ghost_system(
         let node = &model[service.node];
         let key = node_path_key(&service.path);
         let owner = maker.owner_of(&node.kind, &node_path_ref_id(&service.path));
-        let size = maker.measure(node, owner, Some(&service.path));
+        let size = maker.measure(node, owner.as_ref(), Some(&service.path));
         let input = CardInput {
             label: node.name(),
             annotations: &node.annotations,

@@ -7,7 +7,7 @@ import { renderTeamDependencyGraph } from "../src/index.js";
 const draw = (label: string) =>
   String(
     renderTeamDependencyGraph({
-      teams: [{ id: "a", label }],
+      teams: [{ id: "a", label, path: "org.a" }],
       dependencies: [],
       unowned: [],
       overlaps: [],

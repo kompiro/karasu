@@ -3,6 +3,7 @@
 use serde::Serialize;
 use serde_json::Value;
 
+use super::arrow_markers::arrow_marker_id;
 use super::crossing_marks::HopMark;
 use super::crossing_marks_svg::points_text;
 use super::edge_label_anchor::label_anchor_with_segment;
@@ -246,39 +247,6 @@ fn place_along(from: Point, to: Point, point: Point) -> Option<f64> {
     (square >= 1e-9).then(|| along / square)
 }
 
-/// The id of the arrowhead of a line. It says what the arrowhead looks like: where
-/// several canvases are in one document, equal ids then have equal arrowheads.
-fn arrow_marker_id(style: &EdgeStyle) -> String {
-    let word = |text: &str| -> String {
-        let units = text.encode_utf16();
-        let words = units.map(|unit| match u8::try_from(unit) {
-            Ok(byte) if byte.is_ascii_alphanumeric() => char::from(byte).to_string(),
-            _ => format!("_{unit:x}"),
-        });
-        words.collect()
-    };
-    let width = number(style.stroke_width);
-    format!("arrow-{}-{}", word(&style.color), word(&width))
-}
-
-/// The arrowhead of a line, as large at any zoom of the line's width.
-pub fn render_arrow_marker(style: &EdgeStyle) -> String {
-    let size = 8.0 * style.stroke_width;
-    let arrow = Element::new("path")
-        .attr("d", "M 0 0 L 10 5 L 0 10 z")
-        .attr("fill", &style.color);
-    Element::new("marker")
-        .attr("id", arrow_marker_id(style))
-        .attr("viewBox", "0 0 10 10")
-        .attr("refX", 10.0)
-        .attr("refY", 5.0)
-        .attr("markerUnits", "userSpaceOnUse")
-        .attr("markerWidth", size)
-        .attr("markerHeight", size)
-        .attr("orient", "auto-start-reverse")
-        .holding(&arrow.empty())
-}
-
 fn json(value: &impl Serialize) -> String {
     // Writing values that were read from JSON cannot fail.
     serde_json::to_string(value).unwrap_or_default()
@@ -325,15 +293,5 @@ mod tests {
             gapped_stroke_path(&points, &[&far, &near, &elsewhere]),
             "M 0 0 L 0 0 M 9 0 L 54 0 M 66 0 L 100 0 L 100 50"
         );
-    }
-
-    #[test]
-    fn the_id_of_an_arrowhead_is_a_word() {
-        let style = EdgeStyle {
-            color: "#7a3".into(),
-            stroke_width: 1.5,
-            ..EdgeStyle::default()
-        };
-        assert_eq!(arrow_marker_id(&style), "arrow-_237a3-1_2e5");
     }
 }

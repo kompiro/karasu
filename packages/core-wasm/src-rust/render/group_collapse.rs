@@ -1,9 +1,9 @@
 //! Folds the cards of a team or a boundary into one (`group-collapse.ts`).
 
 use super::collapse_stub::{Folded, Stubs, fold_edges, make_stub_node};
-use super::group_labels::display_group_id;
 use super::layout_options::{DiffStates, Membership};
 use super::view_slice::{Card, CardEdge};
+use crate::group_key::display_group_id;
 use crate::ordered_map::OrderedMap;
 
 const GROUP_STUB_TAG: &str = "__group_stub__";

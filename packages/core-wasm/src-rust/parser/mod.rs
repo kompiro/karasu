@@ -13,6 +13,7 @@ pub mod legend_parser;
 pub mod node_parser;
 pub mod node_path;
 pub mod org_parser;
+pub mod owner_index;
 pub mod parse_context;
 pub mod parser_keywords;
 pub mod physical_ref_validation;

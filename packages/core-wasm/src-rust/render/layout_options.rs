@@ -28,7 +28,7 @@ pub struct LayoutOptions<'a> {
     /// The directions the edge styles hint at.
     pub directions: EdgeDirections,
     pub display_mode: DisplayMode,
-    /// The owning team by the path of the node.
+    /// The owning team, by its key or its bare id, by the path of the node.
     pub owner_index: Option<&'a OrderedMap<String, String>>,
     /// The ids whose card links to the deploy view.
     pub deployed: HashSet<&'a str>,
@@ -45,6 +45,7 @@ pub type DiffStates = OrderedMap<String, String>;
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct RenderOptions {
+    /// By the key of the team.
     pub team_labels: Option<OrderedMap<String, String>>,
     /// By the path of the node.
     pub boundary_membership: Option<Membership>,
