@@ -6,7 +6,7 @@ type: product
 
 ## 概要
 
-`client` MVP の機能（kind / `delivers` / `handles` / `resource`）を盛り込んだ examples が ProjectMode のシード内容として正しく登録され、アプリで開いたときに警告なく描画されることを確認する
+`client` MVP の機能（kind / `delivers` / `handles` / `resource`）を盛り込んだ examples が ProjectMode のシード内容として正しく登録され、アプリで開いたときにエラーなく描画されることを確認する
 （Issue [#857](https://github.com/kompiro/karasu/issues/857)、設計は [#823](https://github.com/kompiro/karasu/issues/823) / `docs/adr/823-client-mcp-modeling.md`）。
 
 Phase 7 では既存の `getting-started`（Phase 1 で更新済）に加えて、以下の 2 つを追加する:
@@ -28,7 +28,7 @@ Phase 7 では既存の `getting-started`（Phase 1 で更新済）に加えて�
    - `getting-started`（ロケールにより日/英いずれか）
    - `01-system` 〜 `07-cross-system`（`02.5-clients` を含む）
    - `client-mcp`
-3. それぞれを開いて診断パネルが空であることを確認する
+3. それぞれを開いて、診断パネルの見出しにエラー（✕）の件数が出ないことを確認する（パネルが出ない例もある。`03-domains` などの警告は出てよい）
 
 ### 2. `02.5-clients` がチュートリアルの順序として違和感なく並ぶ
 

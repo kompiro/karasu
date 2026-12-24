@@ -46,7 +46,7 @@ legend domain "凡例" {
 }
 ```
 
-`.krs.style` に下記を書いて、`Checkout` カードと凡例の swatch が同じ色に変わることを確認する。診断パネルは空のままであること（`usecase` を `service` 直下に置くと `node-not-in-context` が出るので、この階層で確認する）。
+`.krs.style` に下記を書いて、`Checkout` カードと凡例の swatch が同じ色に変わることを確認する。診断パネルは出ないままであること（`usecase` を `service` 直下に置くと `node-not-in-context` が出るので、この階層で確認する）。
 
 ```
 usecase { background-color: #123456; }
