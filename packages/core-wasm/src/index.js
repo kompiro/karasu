@@ -312,3 +312,81 @@ export function render(...args) {
   if (sink) sink.push(...diagnostics.filter((diagnostic) => !isKnown(diagnostic)));
   return svg;
 }
+
+const diffStatesOf = ({ nodeDiffState, edgeDiffState } = {}) => ({ nodeDiffState, edgeDiffState });
+
+/** What the views of an organization read of a team or a member. */
+function orgNodeOf({ kind, id, label, properties }) {
+  const { owns, description, slack, github } = properties;
+  return { kind, id, label, owns, description, slack, github };
+}
+
+export function renderOrgView(slice, styles, displayMode, childLevelLinks, options = {}) {
+  const { teams, focusedTeam, teamPaths } = slice;
+  // Two teams may have one id. What belongs to a team itself is looked up here, by
+  // the object, and goes with its card.
+  const cardOf = (node) => {
+    const own = options.teamDiffState?.get(node);
+    return {
+      ...orgNodeOf(node),
+      children: node.children?.map(({ kind }) => kind),
+      path: teamPaths?.get(node),
+      diff: own && diffStatesOf(own),
+    };
+  };
+  const input = {
+    cards: (focusedTeam?.children ?? teams).map(cardOf),
+    isFocused: focusedTeam !== null,
+    styles: { nodes: styles.nodes, defaultNodeStyle: styles.defaultNodeStyle },
+    displayMode,
+    childLevelLinks,
+    diff: diffStatesOf(options),
+    emptyLabels: options.emptyLabels,
+    legend: legendOf({ ...options, viewScope: "org" }),
+    theme: options.theme,
+  };
+  return callWithJson("render_org_view", input, asList);
+}
+
+export function renderOrgTreeView(organizations, expandedTeamIds, options = {}) {
+  const { styles, forExport, emptyStateLabels, theme } = options;
+  const table = tableOf();
+  const topTeams = organizations.flatMap(({ teams }) => teams).map(table.placeOf);
+  const nodes = [];
+  // The table grows by the children of the nodes the loop comes by.
+  for (const node of table.rows) {
+    nodes.push({ ...orgNodeOf(node), children: node.children?.map(table.placeOf) });
+  }
+  const input = {
+    nodes,
+    topTeams,
+    expandedTeamIds,
+    forExport: Boolean(forExport),
+    styles: styles && {
+      nodes: styles.nodes,
+      defaultNodeStyle: styles.defaultNodeStyle,
+      defaultEdgeStyle: styles.defaultEdgeStyle,
+      layoutHints: styles.layoutHints,
+    },
+    diff: diffStatesOf(options),
+    emptyLabels: emptyStateLabels,
+    theme,
+  };
+  return callWithJson("render_org_tree_view", input, asList);
+}
+
+export function renderTeamDependencyGraph(report, options = {}) {
+  const input = {
+    teams: report.teams.map(({ id, label }) => ({ id, label })),
+    dependencies: report.dependencies.map(({ fromTeam, toTeam, kind, relation, via }) => ({
+      ...{ fromTeam, toTeam, kind, relation },
+      via: via.length,
+    })),
+    unowned: report.unowned.length,
+    // A report made for an older version has none.
+    overlaps: report.overlaps?.length ?? 0,
+    theme: options.theme,
+    emptyLabels: options.emptyStateLabels,
+  };
+  return callWithJson("render_team_graph", input);
+}

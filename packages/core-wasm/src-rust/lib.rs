@@ -123,6 +123,21 @@ entry_point!(
     render_view,
     answers::render
 );
+entry_point!(
+    /// The cards of an organization, for the arguments given as JSON.
+    render_org_view,
+    answers::org
+);
+entry_point!(
+    /// The teams as trees, for the arguments given as JSON.
+    render_org_tree_view,
+    answers::org_tree
+);
+entry_point!(
+    /// The dependencies between the teams, for the arguments given as JSON.
+    render_team_graph,
+    answers::team_graph
+);
 
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "host")]

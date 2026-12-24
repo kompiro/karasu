@@ -133,3 +133,25 @@ export function renderView(...args: RenderArguments): {
   svg: string;
   diagnostics: unknown[];
 };
+
+/**
+ * `renderOrgView()`: the SVG of an organization, or of one team of it. The keys of
+ * `slice.teamPaths` and `options.teamDiffState` are the team objects of the slice.
+ */
+export function renderOrgView(
+  slice: object,
+  styles: object,
+  displayMode?: string,
+  childLevelLinks?: ReadonlyMap<string, string>,
+  options?: object,
+): string;
+
+/** `renderOrgTreeView()`: the SVG of the teams as trees. */
+export function renderOrgTreeView(
+  organizations: readonly object[],
+  expandedTeamIds: ReadonlySet<string>,
+  options?: object,
+): string;
+
+/** `renderTeamDependencyGraph()`: the SVG of the dependencies between the teams. */
+export function renderTeamDependencyGraph(report: object, options?: object): string;
