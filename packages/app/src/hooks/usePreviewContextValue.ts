@@ -27,6 +27,7 @@ interface UsePreviewContextValueArgs {
     | "svg"
     | "diagnostics"
     | "warnings"
+    | "settledEntryPath"
     | "hasDeployDiagram"
     | "nodeDiff"
     | "nodeDiffByPath"
@@ -48,12 +49,16 @@ interface UsePreviewContextValueArgs {
     | "expansionOverload"
     | "onCollapseAllToggle"
   >;
-  deploy: Pick<DeployViewBundle, "svg" | "diagnostics" | "warnings" | "deployBlocks">;
+  deploy: Pick<
+    DeployViewBundle,
+    "svg" | "diagnostics" | "warnings" | "settledEntryPath" | "deployBlocks"
+  >;
   org: Pick<
     OrgViewBundle,
     | "svg"
     | "diagnostics"
     | "warnings"
+    | "settledEntryPath"
     | "orgTreeSvg"
     | "orgTreeExportSvg"
     | "toggleTeamExpand"
@@ -104,7 +109,7 @@ interface UsePreviewContextValueArgs {
   hasKrsSource?: boolean;
   /** Flattens the project into a share payload (PreviewColumn's Share button). */
   getShareBundle?: () => Promise<SharePayload>;
-  /** Names the document a finding's position is in (banner and warning panel, #2715). */
+  /** Names the document a finding's position is in (the diagnostics panel, #2715). */
   currentFilePath: string | null;
   displayRoot: string | null;
 }
@@ -173,6 +178,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
         viewPath,
         breadcrumbItems,
         warnings: system.warnings,
+        settledEntryPath: system.settledEntryPath,
         onBreadcrumbNavigate: navigateViewPath,
         onDeployButtonClick: nav.handleDeployButtonClick,
         onTeamButtonClick: nav.handleTeamButtonClick,
@@ -203,6 +209,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
         svg: deploy.svg,
         diagnostics: deploy.diagnostics,
         warnings: deploy.warnings,
+        settledEntryPath: deploy.settledEntryPath,
         highlightedNodeId,
         highlightAttribute,
         onClearHighlight: nav.clearHighlight,
@@ -214,6 +221,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
         viewPath,
         breadcrumbItems: orgBreadcrumbItems,
         warnings: org.warnings,
+        settledEntryPath: org.settledEntryPath,
         onBreadcrumbNavigate: navigateViewPath,
         highlightedNodeId,
         highlightAttribute,
@@ -268,6 +276,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       system.svg,
       system.diagnostics,
       system.warnings,
+      system.settledEntryPath,
       system.nodeDiff,
       system.nodeDiffByPath,
       system.resolvedSystems,
@@ -275,10 +284,12 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       deploy.svg,
       deploy.diagnostics,
       deploy.warnings,
+      deploy.settledEntryPath,
       deploy.deployBlocks,
       org.svg,
       org.diagnostics,
       org.warnings,
+      org.settledEntryPath,
       org.orgTreeSvg,
       org.toggleTeamExpand,
       system.toggleCategory,

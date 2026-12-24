@@ -326,7 +326,7 @@ function _compileCore(krsSource: string, opts: CompileOptions): CompileResult {
   }
   // Value-level validation runs inside `_compileFromPreparedInput` so
   // its output joins the existing `warnings` channel (not `diagnostics`)
-  // and shows up in the App's WarningPanel.
+  // and shows up in the App's DiagnosticsPanel.
 
   return _compileFromPreparedInput(
     { krsFile: parseResult.value, diagnostics, sheets, nodeFileIndex: new Map<string, string>() },
@@ -351,7 +351,7 @@ async function _compileProjectCore(
   ];
   // Value-level validation runs inside `_compileFromPreparedInput` so
   // its output joins the existing `warnings` channel (not `diagnostics`)
-  // and shows up in the App's WarningPanel.
+  // and shows up in the App's DiagnosticsPanel.
 
   return _compileFromPreparedInput(
     {

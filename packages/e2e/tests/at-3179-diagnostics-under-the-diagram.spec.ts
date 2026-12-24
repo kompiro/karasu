@@ -1,0 +1,91 @@
+import { expect, test } from "../fixtures/opfs.js";
+import { bootProjectApp } from "../fixtures/boot.js";
+import { diagnosticsHeader, openDiagnostics, replaceEditorContent } from "../fixtures/editor.js";
+
+/**
+ * AT-3179: every finding is in one list under the diagram, and nothing covers
+ * the diagram. Whether the list is open is decided when a model opens, so an
+ * error typed later does not resize the diagram.
+ *
+ * `DiagnosticsPanel.test.tsx` fences the starting state for each severity; this
+ * spec reads it from a real compile of a real project, and measures the layout,
+ * which jsdom does not have. `useSystemView` and the panel meet only here: the
+ * first render has no compile result, and the starting state must wait for it.
+ */
+
+/** Raises `domain-dispersal`, an info note, and nothing else. */
+const INFO_KRS = `system Shop {
+  service Web { domain Order {} }
+  service Batch { domain Order {} }
+}
+`;
+/** Raises `unassigned-service`, a warning. */
+const WARNING_KRS = `service Standalone {}
+`;
+const ERROR_KRS = INFO_KRS.trimEnd().replace(/\}$/, "");
+
+test.describe("AT-3179 Diagnostics under the diagram", () => {
+  test("a model with only info notes starts closed, and opening the list leaves the diagram uncovered", async ({
+    page,
+    opfs,
+  }) => {
+    await bootProjectApp(page, opfs, INFO_KRS);
+    const header = diagnosticsHeader(page);
+    await expect(header).toHaveAccessibleName("Diagnostics: errors 0, warnings 0, info 1");
+    await expect(header).toHaveAttribute("aria-expanded", "false");
+
+    const panel = await openDiagnostics(page);
+    await expect(panel).toContainText(/Domain "Order" appears under multiple services/);
+    const canvas = (await page.locator(".preview-container").boundingBox())!;
+    const list = (await panel.boundingBox())!;
+    expect(list.y).toBeGreaterThanOrEqual(canvas.y + canvas.height);
+  });
+
+  test("a model with a warning starts open", async ({ page, opfs }) => {
+    await bootProjectApp(page, opfs, WARNING_KRS);
+    await expect(diagnosticsHeader(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator(".diagnostics-panel__item--warning")).toHaveCount(1);
+  });
+
+  test("an error typed later is counted without resizing the diagram", async ({ page, opfs }) => {
+    await bootProjectApp(page, opfs, INFO_KRS);
+    const header = diagnosticsHeader(page);
+    await expect(header).toHaveAttribute("aria-expanded", "false");
+    const canvas = page.locator(".preview-container");
+    const before = await canvas.boundingBox();
+
+    await replaceEditorContent(page, ERROR_KRS);
+    await expect(header).toHaveAccessibleName(/errors 1,/);
+    await expect(header).toHaveAttribute("aria-expanded", "false");
+    expect(await canvas.boundingBox()).toEqual(before);
+
+    // Nor does fixing it.
+    await replaceEditorContent(page, INFO_KRS);
+    await expect(header).toHaveAccessibleName(/errors 0,/);
+    expect(await canvas.boundingBox()).toEqual(before);
+  });
+
+  test("opening another project decides again", async ({ page, opfs }) => {
+    await opfs.seed({
+      projects: [
+        { id: "info", name: "Info", files: { "index.krs": INFO_KRS } },
+        { id: "warn", name: "Warn", files: { "index.krs": WARNING_KRS } },
+        { id: "clean", name: "Clean", files: { "index.krs": "system Clean { service A {} }\n" } },
+      ],
+      lastProjectId: "info",
+    });
+    await opfs.gotoApp();
+    const header = diagnosticsHeader(page);
+    await expect(header).toHaveAttribute("aria-expanded", "false");
+
+    const projects = page.locator(".project-selector select.project-selector-dropdown");
+    await projects.selectOption("warn");
+    await expect(header).toHaveAttribute("aria-expanded", "true");
+    await projects.selectOption("info");
+    await expect(header).toHaveAccessibleName(/info 1$/);
+    await expect(header).toHaveAttribute("aria-expanded", "false");
+    await projects.selectOption("clean");
+    await expect(page.locator('.preview-container svg [data-node-id="A"]')).toBeVisible();
+    await expect(header).toHaveCount(0);
+  });
+});

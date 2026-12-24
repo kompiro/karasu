@@ -1,6 +1,6 @@
 import { expect, test } from "../fixtures/opfs.js";
 import { bootMemoryApp } from "../fixtures/boot.js";
-import { expectNoWarningMatching } from "../fixtures/editor.js";
+import { expectNoWarningMatching, openDiagnostics } from "../fixtures/editor.js";
 
 /**
  * AT-0045: Cyclic dependency detection and rendering.
@@ -40,9 +40,8 @@ test.describe("AT-0045 Cyclic dependency detection", () => {
   test("sync cycle emits warning and marks edges with krs-edge--cyclic", async ({ page, opfs }) => {
     await bootMemoryApp(page, opfs, SYNC_CYCLE_KRS);
 
-    // Warning panel surfaces the circular dependency message.
-    const warningPanel = page.locator(".warning-panel");
-    await expect(warningPanel).toBeVisible();
+    // The diagnostics panel lists the circular dependency message.
+    const warningPanel = await openDiagnostics(page);
     await expect(warningPanel).toContainText(/Circular dependency/);
     await expect(warningPanel).toContainText("OrderService");
     await expect(warningPanel).toContainText("PaymentService");

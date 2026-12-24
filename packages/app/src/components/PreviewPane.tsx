@@ -28,7 +28,6 @@ import {
   type NodeFocus,
   type NodeFocusOptions,
 } from "./focus-canvas/node-focus.js";
-import { DiagnosticBanner } from "./DiagnosticBanner.js";
 import { useTranslation } from "../i18n/index.js";
 import type { HighlightAttribute } from "../state/app-reducer.js";
 import { useShowingSignal } from "../state/app-signals.js";
@@ -122,14 +121,6 @@ interface PreviewPaneProps {
    */
   readOnly?: boolean;
   /**
-   * The open document and the directory other files are shown relative to, so
-   * the diagnostic banner can tell a position in the open document from one in
-   * an imported file (#2715). Required: a second pane added without them (the
-   * entity view's, #2800) would otherwise compile and quietly show full paths.
-   */
-  currentFilePath: string | null;
-  displayRoot: string | null;
-  /**
    * Called when the user clicks a team card in the org Tree View, to expand or
    * collapse its members (#2799). Its own prop rather than a reuse of
    * `onGroupToggle`: the org tree's expansion is a different state (which
@@ -198,8 +189,6 @@ export function PreviewPane({
   styleTargetPath,
   onPickEdgeDirection,
   readOnly,
-  currentFilePath,
-  displayRoot,
   onTeamToggle,
   className,
   diagramKey,
@@ -784,11 +773,6 @@ export function PreviewPane({
           <span className="error-state-badge">⚠ Diagram is outdated — fix errors to update</span>
         </div>
       )}
-      <DiagnosticBanner
-        diagnostics={diagnostics}
-        currentFilePath={currentFilePath}
-        displayRoot={displayRoot}
-      />
     </div>
   );
 }

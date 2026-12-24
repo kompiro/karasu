@@ -194,7 +194,7 @@ export type Translations = {
   "facetOverview.undeclared": string;
   "facetOverview.highlightHint": string;
 
-  // Warning messages (Phase D.1) — rendered in the WarningPanel.
+  // Warning messages (Phase D.1) — rendered in the DiagnosticsPanel.
   // One `message` key per WarningKind, plus optional `details` keys for
   // kinds that carry multi-line or repeated detail rows.
   "warning.domainDispersal.message": (params: { domainId: string }) => string;

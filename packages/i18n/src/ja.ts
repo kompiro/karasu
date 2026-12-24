@@ -195,7 +195,7 @@ export const ja: Partial<Translations> = {
   "facetOverview.undeclared": "参照されているが宣言されていない。",
   "facetOverview.highlightHint": "このファセットを図で強調する",
 
-  // Warnings (rendered in the WarningPanel)
+  // Warnings (rendered in the DiagnosticsPanel)
   "warning.domainDispersal.message": ({ domainId }) =>
     `domain "${domainId}" は複数の service の配下に登場します`,
   "warning.domainDispersal.checkCohesion":
@@ -301,7 +301,7 @@ export const ja: Partial<Translations> = {
   "warning.styleUnknownIcon.message": ({ property, name }) =>
     `${property}: url("${name}") はどの登録済みアイコンにも一致しません — box で描画されます`,
 
-  // Diagnostics (rendered in PreviewPane's diagnostic banner)
+  // Diagnostics (rendered in the DiagnosticsPanel)
   "diagnostic.tokenTypeMismatch.message": ({ expected, got, value }) =>
     `${expected} を期待しましたが ${got} ("${value}") が見つかりました`,
   "diagnostic.unexpectedTokenRoot.message": ({ tokenType, value }) =>

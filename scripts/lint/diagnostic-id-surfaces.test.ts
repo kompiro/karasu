@@ -90,8 +90,7 @@ describe("every surface shows a diagnostic with its ID", () => {
   it("finds the surfaces there are", () => {
     expect(surfaces.map((s) => s.file)).toEqual(
       expect.arrayContaining([
-        "packages/app/src/components/DiagnosticBanner.tsx",
-        "packages/app/src/components/WarningPanel.tsx",
+        "packages/app/src/components/DiagnosticsPanel.tsx",
         "packages/lsp/src/diagnostics.ts",
       ]),
     );

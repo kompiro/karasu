@@ -3531,7 +3531,7 @@ facet pii {
       expect(duplicate.map((d) => d.loc?.file).sort()).toEqual([ENTRY, LEGACY].sort());
     });
 
-    // Warnings carry the same `SourceRange`, and the app's warning panel reads
+    // Warnings carry the same `SourceRange`, and the app's diagnostics panel reads
     // it the way the banner reads a diagnostic's. Same whole-set contract.
     it("gives every located warning of a project compile a file whose text resolves its position", async () => {
       await fs.writeFile(ENTRY, `import "./legacy.krs"\nsystem Next {\n  service Api\n}\n`);

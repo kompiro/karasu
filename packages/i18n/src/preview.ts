@@ -81,6 +81,13 @@ export type PreviewTranslations = {
   "preview.location.line": (params: { line: number }) => string;
   // The link on a diagnostic's ID, to the catalog on the docs site (#3712).
   "preview.diagnosticId.ariaLabel": (params: { id: string }) => string;
+  // The diagnostics panel's header, which opens and closes the list (#3179).
+  "preview.diagnostics.title": string;
+  "preview.diagnostics.ariaLabel": (params: {
+    errors: number;
+    warnings: number;
+    infos: number;
+  }) => string;
 };
 
 export const previewEn: PreviewTranslations = {
@@ -164,6 +171,9 @@ export const previewEn: PreviewTranslations = {
   "preview.docs.site.ariaLabel": "Open the documentation site in a new tab",
   "preview.location.line": ({ line }) => `Line ${line}`,
   "preview.diagnosticId.ariaLabel": ({ id }) => `${id}: open the diagnostics catalog in a new tab`,
+  "preview.diagnostics.title": "Diagnostics",
+  "preview.diagnostics.ariaLabel": ({ errors, warnings, infos }) =>
+    `Diagnostics: errors ${errors}, warnings ${warnings}, info ${infos}`,
 };
 
 export const previewJa: PreviewTranslations = {
@@ -246,4 +256,7 @@ export const previewJa: PreviewTranslations = {
   "preview.docs.site.ariaLabel": "ドキュメントサイトを新しいタブで開く",
   "preview.location.line": ({ line }) => `${line} 行目`,
   "preview.diagnosticId.ariaLabel": ({ id }) => `${id}: 診断のカタログを新しいタブで開く`,
+  "preview.diagnostics.title": "診断",
+  "preview.diagnostics.ariaLabel": ({ errors, warnings, infos }) =>
+    `診断: エラー ${errors}、警告 ${warnings}、情報 ${infos}`,
 };

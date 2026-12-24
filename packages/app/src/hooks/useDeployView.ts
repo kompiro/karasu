@@ -27,6 +27,11 @@ interface DeployViewState {
   deployBlocks: DeployBlockInfo[];
   /** All deploy blocks with their nodes — source for the App Outline. */
   deployTree: DeployBlock[];
+  /**
+   * The entry whose compile last settled, whether it succeeded or failed: which
+   * model the findings here belong to (#3179).
+   */
+  settledEntryPath: string | null;
 }
 
 export function useDeployView(
@@ -83,14 +88,16 @@ export function useDeployView(
       nodeMetadata: deployBase.nodeMetadata,
       deployBlocks: deployBase.deployBlocks,
       deployTree: deployBase.deployTree,
+      settledEntryPath: entryPath,
     });
     return {
-      fingerprint: computeViewResultFingerprint({
+      // With the entry, as in `useSystemView` (#3179).
+      fingerprint: `${entryPath}\n${computeViewResultFingerprint({
         svg,
         warnings: deployBase.warnings,
         diagnostics,
         nodeMetadata: deployBase.nodeMetadata,
-      }),
+      })}`,
       errorState: (svgToShow) => toState(svgToShow),
       okState: () => toState(svg),
       getSvg: (s) => s.svg,
@@ -108,11 +115,13 @@ export function useDeployView(
       nodeMetadata: new Map(),
       deployBlocks: [],
       deployTree: [],
+      settledEntryPath: null,
     },
     compile,
     onError: (prev) => ({
       ...prev,
       diagnostics: [{ severity: "error", code: "app-project-compile-error", params: {} }],
+      settledEntryPath: entryPath,
     }),
     deps: [
       entryPath,

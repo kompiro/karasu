@@ -4,7 +4,7 @@ import { DiagramTabBar } from "./DiagramTabBar.js";
 import { BreadcrumbBar } from "./BreadcrumbBar.js";
 import { PreviewPane } from "./PreviewPane.js";
 import { AllLayersFrame } from "./AllLayersFrame.js";
-import { WarningPanel } from "./WarningPanel.js";
+import { DiagnosticsPanel } from "./DiagnosticsPanel.js";
 import { openReferenceWindow } from "../utils/open-reference-window.js";
 import { CrudMatrixPanel } from "./CrudMatrixPanel.js";
 import { buildSvgExportFilename } from "../utils/build-svg-export-filename.js";
@@ -396,8 +396,6 @@ export function PreviewColumn() {
           svg={entityViewSvg ?? ""}
           diagnostics={entityViewDiagnostics}
           nodeMetadata={NO_NODE_METADATA}
-          currentFilePath={currentFilePath}
-          displayRoot={displayRoot}
         />
       ) : showOrgTreeView ? (
         /* The org tab's two sub-modes follow the entity view onto `PreviewPane`
@@ -435,8 +433,6 @@ export function PreviewColumn() {
           svg={orgTreeSvg ?? ""}
           diagnostics={diagnostics}
           nodeMetadata={NO_NODE_METADATA}
-          currentFilePath={currentFilePath}
-          displayRoot={displayRoot}
           onTeamToggle={onTeamToggle}
         />
       ) : showTeamDependencies ? (
@@ -448,8 +444,6 @@ export function PreviewColumn() {
           svg={teamDependencySvg ?? ""}
           diagnostics={diagnostics}
           nodeMetadata={NO_NODE_METADATA}
-          currentFilePath={currentFilePath}
-          displayRoot={displayRoot}
         />
       ) : showAllLayersIframe ? (
         <AllLayersFrame svg={activeAllLayersSvg} />
@@ -480,12 +474,12 @@ export function PreviewColumn() {
           styleTargetPath={view.styleTargetPath}
           onPickEdgeDirection={view.onPickEdgeDirection}
           readOnly={readOnly}
-          currentFilePath={currentFilePath}
-          displayRoot={displayRoot}
         />
       )}
-      <WarningPanel
+      <DiagnosticsPanel
+        diagnostics={showEntityView ? entityViewDiagnostics : diagnostics}
         warnings={view.warnings}
+        modelPath={view.settledEntryPath}
         currentFilePath={currentFilePath}
         displayRoot={displayRoot}
       />

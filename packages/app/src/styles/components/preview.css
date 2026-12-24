@@ -1,108 +1,51 @@
-/* preview — warning panel, nav highlight, diagnostic banner, error state, edge hover, preview toolbar
+/* preview — diagnostics panel, nav highlight, error state, edge hover, preview toolbar
    Part of karasu app styles — see index.css for load order. */
 
-/* ── Warning Panel ──────────────────────────────────────────────── */
-.warning-panel {
-  grid-row: 2;
-  grid-column: 1 / -1;
+/* ── Diagnostics Panel ──────────────────────────────────────────────── */
+.diagnostics-panel {
+  flex: none;
   background: var(--bg-void);
   border-top: 1px solid var(--border-default);
-  max-height: 200px;
+}
+
+.diagnostics-panel__title {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* The list scrolls, not the panel, so the header stays in reach. */
+.diagnostics-panel__list {
+  list-style: none;
+  padding: 2px 8px 8px;
+  max-height: 172px;
   overflow-y: auto;
 }
 
-.warning-panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 5px 14px;
-  cursor: pointer;
-  user-select: none;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  transition:
-    background 0.15s,
-    color 0.15s;
-}
-
-.warning-panel-header:hover {
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-}
-
-.warning-list {
-  list-style: none;
-  padding: 2px 8px 8px;
-}
-
-.warning-item {
+.diagnostics-panel__item {
   padding: 3px 8px 3px 10px;
   font-size: 12px;
   font-family: var(--font-mono);
   color: var(--text-secondary);
-  border-radius: 0;
-  cursor: pointer;
-  transition: background 0.1s;
   border-left: 2px solid transparent;
   margin: 1px 0;
 }
 
-.warning-item:hover {
+.diagnostics-panel__item:hover {
   background: var(--bg-surface);
   border-left-color: var(--border-strong);
 }
 
-.warning-icon {
+.diagnostics-panel__icon {
   margin-right: 6px;
 }
-.warning-icon.error {
+
+.diagnostics-panel__severity--error {
   color: var(--error);
 }
-.warning-icon.warning {
+.diagnostics-panel__severity--warning {
   color: var(--warning);
 }
-
-.warning-details {
-  margin-left: 20px;
-  font-size: 11px;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-}
-/* ── Cross-navigation highlight ─────────────────────────────────── */
-.karasu-highlighted {
-  filter: drop-shadow(0 0 4px var(--accent)) drop-shadow(0 0 12px var(--accent-glow));
-}
-/* ── Diagnostic Banner ──────────────────────────────────────────── */
-.diagnostic-banner {
-  position: absolute;
-  bottom: 14px;
-  left: 14px;
-  right: 14px;
-  background: var(--bg-raised);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  padding: 8px 12px;
-  font-size: 12px;
-  font-family: var(--font-mono);
-  max-height: 120px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  box-shadow: var(--shadow-banner);
-  backdrop-filter: blur(6px);
-}
-
-.diagnostic-banner__item--error {
-  color: var(--error);
-}
-.diagnostic-banner__item--warning {
-  color: var(--warning);
-}
-.diagnostic-banner__item--info {
+.diagnostics-panel__severity--info {
   /* `info` is for structural facts karasu visualizes but does not
      prescribe (e.g. shared databases across services). Use a calm blue
      (the IDE convention for "informational") that is clearly
@@ -112,29 +55,18 @@
   color: var(--info);
 }
 
-/* Severity glyph prefixes — applied uniformly to all three registers so the
-   row's level is identifiable at a glance even before color is perceived,
-   and so info doesn't stand out as the only one with an icon. */
-.diagnostic-banner__item--error::before,
-.diagnostic-banner__item--warning::before,
-.diagnostic-banner__item--info::before {
-  display: inline-block;
-  margin-right: 6px;
-  font-weight: 600;
+.diagnostics-panel__details {
+  margin-left: 20px;
+  font-size: 11px;
+  color: var(--text-muted);
 }
-.diagnostic-banner__item--error::before {
-  content: "✕";
+/* ── Cross-navigation highlight ─────────────────────────────────── */
+.karasu-highlighted {
+  filter: drop-shadow(0 0 4px var(--accent)) drop-shadow(0 0 12px var(--accent-glow));
 }
-.diagnostic-banner__item--warning::before {
-  content: "⚠";
-}
-.diagnostic-banner__item--info::before {
-  content: "ℹ";
-}
-
 /* ── Diagnostic ID ──────────────────────────────────────────────── */
-/* The link to the catalog, in the banner and the warnings panel. It takes the
-   row's colour, so the severity stays readable; the underline marks the link. */
+/* The link to the catalog, in the diagnostics panel. It takes the row's
+   colour; the underline marks the link. */
 .diagnostic-id {
   color: inherit;
   text-decoration: underline;

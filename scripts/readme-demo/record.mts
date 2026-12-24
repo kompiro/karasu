@@ -418,7 +418,9 @@ await page.waitForTimeout(250);
 await page.goto(url);
 await veil(true);
 await page.waitForSelector(`[data-node-id="${SCENE.rootService}"]`, { timeout: 60000 });
-await page.click(".warning-panel-header"); // the diagnostics panel collapses to one header row
+// The diagnostics panel is one header row, unless the model has a warning and it starts open.
+const openList = page.locator('.diagnostics-panel__header[aria-expanded="true"]');
+if ((await openList.count()) > 0) await openList.click();
 await settle(SCENE.rootService);
 await fit();
 await page.mouse.move(...ASIDE); // fitting leaves the pointer on the diagram

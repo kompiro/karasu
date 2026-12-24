@@ -199,7 +199,7 @@ export const en: Translations = {
   "facetOverview.undeclared": "Referenced but never declared.",
   "facetOverview.highlightHint": "Highlight this facet in the diagram",
 
-  // Warnings (rendered in the WarningPanel)
+  // Warnings (rendered in the DiagnosticsPanel)
   "warning.domainDispersal.message": ({ domainId }) =>
     `Domain "${domainId}" appears under multiple services`,
   "warning.domainDispersal.checkCohesion":
@@ -305,7 +305,7 @@ export const en: Translations = {
   "warning.styleUnknownIcon.message": ({ property, name }) =>
     `${property}: url("${name}") names no registered icon — drawn as box`,
 
-  // Diagnostics (rendered in PreviewPane's diagnostic banner)
+  // Diagnostics (rendered in the DiagnosticsPanel)
   "diagnostic.tokenTypeMismatch.message": ({ expected, got, value }) =>
     `Expected ${expected} but got ${got} ("${value}")`,
   "diagnostic.unexpectedTokenRoot.message": ({ tokenType, value }) =>

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // Scans every E2E spec and fixture for the spec-writing rules of TPL-1171 and
 // TPL-1608. Each of them fails silently: an extended timeout and a raw keystroke
-// pass today and flake later, and a count of every `.warning-item` passes until a
+// pass today and flake later, and a count of every `.diagnostics-panel__item` passes until a
 // new `info` diagnostic lands. A static scan catches the common spellings and not
 // all of them (an options object in a constant, `keyboard.press` in a loop), so
 // this is a related test of those TPLs, not a guard marker (ADR-3038 D4).
@@ -42,11 +42,11 @@ const RULES = [
       "Fill through a locator or a fixture helper that knows the target is ready; a raw keystroke goes wherever focus is (TPL-1171).",
   },
   {
-    id: "unscoped-warning-item",
-    pattern: /["'`][^"'`\n]*\.warning-item(?![\w-]|\.warning-item--)/g,
+    id: "unscoped-diagnostics-item",
+    pattern: /["'`][^"'`\n]*\.diagnostics-panel__item(?![\w-]|\.diagnostics-panel__item--)/g,
     code: "with-strings",
     message:
-      "Scope to `.warning-item--warning`: `info` items share the class and are an open set (TPL-1608).",
+      "Scope to `.diagnostics-panel__item--warning`: `info` items share the class and are an open set (TPL-1608).",
   },
 ] as const;
 
@@ -192,29 +192,35 @@ describe("E2E spec conventions (TPL-1171, TPL-1608)", () => {
     });
 
     it.each([
-      ["a bare class", 'panel.locator(".warning-item")'],
-      ["a class in a longer selector", 'page.locator(".warning-panel .warning-item")'],
-      ["a template literal", "page.locator(`.warning-item`)"],
+      ["a bare class", 'panel.locator(".diagnostics-panel__item")'],
+      [
+        "a class in a longer selector",
+        'page.locator(".diagnostics-panel .diagnostics-panel__item")',
+      ],
+      ["a template literal", "page.locator(`.diagnostics-panel__item`)"],
     ])("flags %s", (_name, source) => {
-      expect(rulesIn(source)).toEqual(["unscoped-warning-item"]);
+      expect(rulesIn(source)).toEqual(["unscoped-diagnostics-item"]);
     });
 
     it.each([
       ["a poll at the default", "await expect.poll(() => a(), { timeout: 5000 }).toBe(1);"],
       ["an equality matcher's data", "expect(cfg).toEqual({ timeout: 15000 });"],
       ["a timeout in a string", 'await expect(a).toContainText("timeout: 30000");'],
-      ["an already scoped compound", 'page.locator(".warning-item.warning-item--warning")'],
+      [
+        "an already scoped compound",
+        'page.locator(".diagnostics-panel__item.diagnostics-panel__item--warning")',
+      ],
       ["toPass", "await expect(async () => {}).toPass({ timeout: 10_000 });"],
       ["a shorter timeout", "await expect(a).toContainText(b, { timeout: 1000 });"],
       ["a plain assertion", "await expect(a).toBeVisible();"],
       ["keyboard.press", 'await page.keyboard.press("Enter");'],
-      ["a scoped warning", 'panel.locator(".warning-item--warning")'],
-      ["an info warning", 'page.locator(".warning-item--info")'],
+      ["a scoped warning", 'panel.locator(".diagnostics-panel__item--warning")'],
+      ["an info warning", 'page.locator(".diagnostics-panel__item--info")'],
       [
         "a line comment",
-        '// Counting all `.warning-item` would couple this\nawait page.keyboard.press("A");',
+        '// Counting all `.diagnostics-panel__item` would couple this\nawait page.keyboard.press("A");',
       ],
-      ["a block comment", "/* `.warning-item` and keyboard.type( */\nconst a = 1;"],
+      ["a block comment", "/* `.diagnostics-panel__item` and keyboard.type( */\nconst a = 1;"],
     ])("leaves %s alone", (_name, source) => {
       expect(rulesIn(source)).toEqual([]);
     });

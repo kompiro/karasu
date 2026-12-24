@@ -81,6 +81,8 @@ interface UseAppViewsArgs {
  * `useSystemView`'s return and `PreviewContextValue`.
  */
 export interface SystemViewBundle {
+  /** The entry path the state below was built from (Issue #3179). */
+  settledEntryPath: string | null;
   svg: string;
   warnings: Warning[];
   diagnostics: Diagnostic[];
@@ -132,6 +134,8 @@ export interface SystemViewBundle {
 
 /** Exported for `usePreviewContextValue`'s `deploy` arg (#2015 point 8). */
 export interface DeployViewBundle {
+  /** The entry path the state below was built from (Issue #3179). */
+  settledEntryPath: string | null;
   svg: string;
   warnings: Warning[];
   diagnostics: Diagnostic[];
@@ -143,6 +147,8 @@ export interface DeployViewBundle {
 
 /** Exported for `usePreviewContextValue`'s `org` arg (#2015 point 8). */
 export interface OrgViewBundle {
+  /** The entry path the state below was built from (Issue #3179). */
+  settledEntryPath: string | null;
   svg: string;
   warnings: Warning[];
   diagnostics: Diagnostic[];
@@ -224,6 +230,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   const effCompareFs = compareFs;
 
   const {
+    settledEntryPath: systemSettledEntryPath,
     svg: systemSvg,
     warnings: systemWarnings,
     diagnostics: systemDiagnostics,
@@ -264,6 +271,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   );
 
   const {
+    settledEntryPath: deploySettledEntryPath,
     svg: deploySvg,
     warnings: deployWarnings,
     diagnostics: deployDiagnostics,
@@ -282,6 +290,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   );
 
   const {
+    settledEntryPath: orgSettledEntryPath,
     orgSvg,
     orgDiagnostics,
     orgWarnings,
@@ -389,6 +398,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
 
   return {
     system: {
+      settledEntryPath: systemSettledEntryPath,
       svg: systemSvg,
       warnings: systemWarnings,
       diagnostics: systemDiagnostics,
@@ -419,6 +429,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       onCollapseAllToggle,
     },
     deploy: {
+      settledEntryPath: deploySettledEntryPath,
       svg: deploySvg,
       warnings: deployWarnings,
       diagnostics: deployDiagnostics,
@@ -427,6 +438,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       deployTree,
     },
     org: {
+      settledEntryPath: orgSettledEntryPath,
       svg: orgSvg,
       warnings: orgWarnings,
       diagnostics: orgDiagnostics,
