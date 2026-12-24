@@ -55,6 +55,7 @@ function recording(): string {
       "encode.ts",
       "units.ts",
       "routing.ts",
+      "core-parts.ts",
     ].map(ownFile),
   );
   return cached(join(CACHE, `recorded-render-${key}`), (into) => {
