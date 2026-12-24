@@ -56,6 +56,7 @@ function recording(): string {
     ...[
       "record.setup.ts",
       "record.vitest.config.ts",
+      ...[1, 2, 3, 4, "reviewed"].map((name) => `models-${name}.record.ts`),
       "models.ts",
       "random-model.ts",
       "random-views.ts",

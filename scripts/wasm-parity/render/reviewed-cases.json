@@ -3,6 +3,7 @@
     "file": "renderer/layout.ts",
     "from": "if (band) layers.set(frame.containerId, band.min);",
     "to": "if (band) layers.set(frame.containerId, band.max);",
+    "krs": "",
     "before": "system Shop {\n  service K5 [external] @new {\n    domain Quote {\n      Quote -> \"カート\" \"calls (sync), retries\"\n    }\n    domain Api @experimental {\n    }\n    domain \"カート\" {\n    }\n  }\n  user Api [ai] {\n  }\n  Api -> K5\n}",
     "rev": true,
     "options": {
@@ -25,6 +26,7 @@
     "file": "renderer/layout.ts",
     "from": "groupBands: groupBy ? groupBands : null",
     "to": "groupBands: groupBands",
+    "krs": "",
     "before": "system Shop {\n  service \"決済\" {\n    domain Sub2 @new {\n      Sub2 -> Ledger \"注文を確定してから在庫を引き当てる 非常に長い説明\" { facets gdpr, pci }\n    }\n  }\n  service constructor {\n    domain Ledger @new {\n    }\n  }\n}",
     "rev": true,
     "options": {
@@ -126,6 +128,7 @@
     "file": "renderer/layout-grouping.ts",
     "from": "membership !== undefined && bandOrder !== undefined",
     "to": "false",
+    "krs": "",
     "before": "system Shop {\n  service \"在庫 管理\" {\n    domain Sub1 @experimental {\n      usecase Place {\n      }\n      usecase U5 {\n      }\n      boundary \"領域0\" {\n        contains U5\n        contains Place\n      }\n      boundary \"領域1\" {\n        contains U5\n      }\n    }\n  }\n}",
     "rev": true,
     "options": {
@@ -675,6 +678,7 @@
     "file": "renderer/layout-multi-system.ts",
     "from": "for (const [k, v] of sysCollapsedCat.foldedEdgeDiffState) foldedEdgeDiffState.set(k, v);",
     "to": "",
+    "krs": "",
     "before": "system Legacy {\n  service Zeta {\n  }\n  storage Web {\n  }\n  Zeta -> Web \"reads\"\n}\nsystem \"外部 系\" {\n}",
     "rev": false,
     "options": {
@@ -731,6 +735,7 @@
     "file": "renderer/label-room.ts",
     "from": "(lane?.need ?? 0) + room.height",
     "to": "room.height",
+    "krs": "",
     "before": "system Legacy {\n  service \"決済\" {\n    domain D9 {\n      D9 --> \"Dom A\" \"reads\" { facets pii }\n      D9 -> \"Dom A\" \"a\" { facets pii, gdpr }\n    }\n    domain Api @new {\n      Api -> Sub2 \"支払い\"\n    }\n    domain \"Dom A\" {\n      \"Dom A\" -> D9 \"Order placement and fulfilment orchestration\"\n      \"Dom A\" -> D9\n    }\n    domain Sub2 {\n      Sub2 -> Api \"W W W W W W W W W\"\n    }\n    domain \"カート\" {\n    }\n    domain Ledger {\n    }\n    domain Sub1 {\n    }\n  }\n}",
     "rev": true,
     "options": {
