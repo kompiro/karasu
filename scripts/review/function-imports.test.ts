@@ -753,6 +753,43 @@ describe("checkReach (#3827)", () => {
     },
   );
 
+  it("fails on it beside a static import of the same file, or a bundled one elsewhere", async () => {
+    const files = {
+      "functions/f.ts": ENTRY,
+      "lib/a.ts": 'import { x } from "./x";\nexport const a = [x, () => import("./x", {})];\n',
+      "lib/x.ts": 'export const x = () => import("./y");\n',
+      "lib/y.ts": "export const y = 1;\n",
+    };
+    const problem = 'lib/a.ts:2: "./x" is loaded at run time, not bundled';
+    expect((await reach(files)).problems).toEqual([problem]);
+    const elsewhere = { ...files, "lib/y.ts": 'export const y = () => import("./x");\n' };
+    expect((await reach(elsewhere)).problems).toContain(problem);
+  });
+
+  const DEAD = 'if (navigator.userAgent !== "Cloudflare-Workers") void import("node:path");\n';
+
+  it("passes an import() in a branch esbuild drops", async () => {
+    const { problems } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/a.ts": `export const a = 1;\n${DEAD}`,
+    });
+    expect(problems).toEqual([]);
+  });
+
+  it("passes one in a function too, at the first level", async () => {
+    const root = mkdtempSync(join(tmpdir(), "function-dead-"));
+    roots.push(root);
+    mkdirSync(join(root, "functions"));
+    writeFileSync(join(root, "functions/f.ts"), DEAD);
+    const { problems } = await checkImports({
+      root,
+      files: ["functions/f.ts"],
+      policy: { packages: new Set(), builtins: new Set(["node:path"]) },
+      onBoundary: () => true,
+    });
+    expect(problems).toEqual([]);
+  });
+
   it("fails on a computed import() in a function tree shaking dropped", async () => {
     const { problems } = await reach({
       "functions/f.ts": ENTRY,

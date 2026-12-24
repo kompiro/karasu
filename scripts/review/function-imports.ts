@@ -25,7 +25,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { isBuiltin } from "node:module";
 import { join, matchesGlob, relative, resolve, sep } from "node:path";
 import { type ParserPlugin, parse } from "@babel/parser";
-import { build, type Metafile, type Plugin } from "esbuild";
+import { build, type Metafile, type OutputFile, type Plugin } from "esbuild";
 
 /**
  * One import a file writes. `specifier` is null when it is computed at run
@@ -60,7 +60,25 @@ export function readImports(
   return "error" in module ? module : { imports: importSites(module.program) };
 }
 
-function importSites(program: unknown): ImportSite[] {
+/**
+ * The literal specifiers of the `import()` calls, and of the calls to a name
+ * `requireName` matches, that esbuild's output still makes.
+ */
+function callsLeft(outputs: readonly OutputFile[], requireName: RegExp): Set<string> {
+  const left = new Set<string>();
+  for (const { path, text } of outputs) {
+    // A bundled `.css` has an output of its own.
+    if (!path.endsWith(".js") && path !== "<stdout>") continue;
+    const module = parseModule("output.js", text);
+    if ("error" in module) throw new Error(`its bundle does not parse: ${module.error}`);
+    for (const { call, specifier } of importSites(module.program, requireName)) {
+      if (call && specifier !== null) left.add(specifier);
+    }
+  }
+  return left;
+}
+
+function importSites(program: unknown, requireName = /^require$/): ImportSite[] {
   const imports: ImportSite[] = [];
   const add = (node: Node, arg: Node | undefined, call = false) =>
     imports.push({ line: node.loc?.start.line ?? 0, specifier: literal(arg), call });
@@ -80,7 +98,7 @@ function importSites(program: unknown): ImportSite[] {
       case "OptionalCallExpression": {
         // Babel 8 parses `import()` as an ImportExpression (above), so only `require` is a call here.
         const callee = unwrap(node.callee as Node);
-        if (callee.type === "Identifier" && callee.name === "require") {
+        if (callee.type === "Identifier" && requireName.test(callee.name as string)) {
           add(node, (node.arguments as Node[])[0], true);
         }
         break;
@@ -215,10 +233,11 @@ export async function checkImports(options: {
     // beside a bundled one of the same specifier: the lint rule that bans
     // `require` in `functions/**` closes that (`.oxlintrc.json`), and `import`
     // has no optional or indirect form.
+    // One in a branch esbuild drops loads nothing.
     const keptCalls = new Set(bundle.imports.filter((b) => b.call).map((b) => b.specifier));
     for (const { line, specifier, call } of result.imports) {
       if (specifier === null) problems.push(`${file}:${line}: computed import specifier`);
-      else if (call && !keptCalls.has(specifier))
+      else if (call && !keptCalls.has(specifier) && bundle.callsLeft.has(specifier))
         problems.push(`${file}:${line}: "${specifier}" is loaded at run time, not bundled`);
     }
     // The walk is one level: esbuild reads another module's imports only when
@@ -306,8 +325,6 @@ export async function checkReach(options: {
   const importedFrom = new Map<string, string>();
   /** Imports that load no repo file and are not allowed. */
   const refused: { importer: string; specifier: string; problem: string }[] = [];
-  /** The specifiers esbuild asked to resolve in each module; it leaves others to run time. */
-  const asked = new Map<string, Set<string>>();
   const RESOLVING = Symbol("resolving");
   const plugin: Plugin = {
     name: "reach",
@@ -315,10 +332,8 @@ export async function checkReach(options: {
       b.onResolve({ filter: /.*/ }, async (args) => {
         if (args.kind === "entry-point" || args.pluginData === RESOLVING) return undefined;
         const { importer, path: specifier } = args;
-        const from = withoutSuffix(importer);
-        asked.set(from, (asked.get(from) ?? new Set()).add(specifier));
         const leave = (problem?: string, sideEffects = true) => {
-          if (problem) refused.push({ importer: from, specifier, problem });
+          if (problem) refused.push({ importer: withoutSuffix(importer), specifier, problem });
           return { path: specifier, external: true, sideEffects };
         };
         if (isBuiltin(specifier)) {
@@ -361,8 +376,9 @@ export async function checkReach(options: {
     },
   };
   let metafile: Metafile;
+  let atRunTime: Set<string>;
   try {
-    ({ metafile } = await build({
+    const result = await build({
       ...wranglerOptions(root),
       alias: Object.fromEntries(
         Object.entries(workspace).map(([name, source]) => [name, resolve(root, source)]),
@@ -372,7 +388,14 @@ export async function checkReach(options: {
       outdir: resolve(root, "unwritten"),
       metafile: true,
       plugins: [plugin],
-    }));
+    });
+    metafile = result.metafile;
+    // What esbuild resolved and left outside has a record; `import("x", {})` has none.
+    // `require` has its own rule below, so no name counts as one here.
+    atRunTime = callsLeft(result.outputFiles, /^$/);
+    for (const { kind, path } of Object.values(metafile.outputs).flatMap((o) => o.imports)) {
+      if (kind === "dynamic-import") atRunTime.delete(path);
+    }
   } catch (error) {
     return { problems: [`does not build: ${(error as Error).message}`], reached: [] };
   }
@@ -413,8 +436,7 @@ export async function checkReach(options: {
     const requires = program === null ? [] : requireLines(program);
     for (const { line, specifier, call } of imports) {
       if (specifier === null) problems.push(`${file}:${line}: computed import specifier`);
-      // Such as `import("x", {})`, whose options esbuild does not read.
-      else if (call && !asked.get(path)?.has(specifier) && !requires.includes(line))
+      else if (call && atRunTime.has(specifier) && !requires.includes(line))
         problems.push(`${file}:${line}: "${specifier}" is loaded at run time, not bundled`);
     }
     for (const line of requires) {
@@ -457,6 +479,8 @@ interface Bundle {
   imports: BundledImport[];
   /** Modules other than the entry whose imports esbuild asked to resolve. */
   otherImporters: Set<string>;
+  /** The specifiers of the `import()` and `require()` calls in the output. */
+  callsLeft: Set<string>;
 }
 
 // What wrangler passes esbuild that decides which file an import loads
@@ -525,12 +549,13 @@ async function bundledImports(root: string, entry: string): Promise<Bundle> {
       });
     },
   };
-  await build({
+  const { outputFiles } = await build({
     ...wranglerOptions(root),
     entryPoints: [entry],
     plugins: [direct],
   });
-  return { imports, otherImporters };
+  // esbuild writes a `require` it leaves in an ES module as its helper `__require`.
+  return { imports, otherImporters, callsLeft: callsLeft(outputFiles, /^(?:__)?require\d*$/) };
 }
 
 /** esbuild names a module imported as `x.ts?raw` or `x.ts#a` with the suffix; the file has none. */
