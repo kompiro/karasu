@@ -9,6 +9,10 @@ publish = false
 path = "src-rust/lib.rs"
 crate-type = ["cdylib", "rlib"]
 
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
 [features]
 # Pads the module with generated code up to the size limit of checkpoint 2, so
 # the host check (#4257, phase 1) loads something as large as we would allow.
