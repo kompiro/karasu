@@ -89,19 +89,19 @@ scope:
 
 ## チェックリスト
 
-- [ ] 判定はマージ直前の差分に対して、push のたびに走るか（PR 作成時の 1 回だけになっていないか）
+- [ ] レビュー段階の判定は、マージ直前の差分に対して push のたびに走るか（PR 作成時の 1 回だけになっていないか） [guard: `scripts/ci/review-tier-policy.test.ts`, `scripts/review/tier-importers.test.ts`]
 - [ ] 判定結果とラベルが食い違ったとき、マージを止める required check として失敗するか
 - [ ] どの規則にも当たらないパスを入力したテストがあり、自動マージを許さない段階になると assert しているか [guard: `scripts/review/tier.test.ts`]
 - [ ] 1 つのファイルの中で重さが変わるもの（`package.json` の依存と scripts など）を、ファイル名ではなく
       差分の中身で分けているか
-- [ ] 判定する検査に、軽い段階の PR を飛ばすパスフィルタが付いていないか
+- [ ] レビュー段階を判定する検査に、軽い段階の PR を飛ばすパスフィルタが付いていないか [guard: `scripts/ci/review-tier-policy.test.ts`, `scripts/review/tier-importers.test.ts`]
 - [ ] レビューの記録を条件にする検査は、記録がレビューしたコミットと PR の HEAD を比べ、その間に main の取り込み以外の
       コミットがあれば失敗するか。main の取り込みだけでも、取り込みの前後で PR の差分の追加行と削除行の集合が
       変わっていれば（コンフリクトの解消で PR の行を書き換えた）失敗するか。比較はファイルごとの追加行と削除行の
       順序付きの並びと、行に現れない変化（変更の種類・リネーム元・ファイルモード・バイナリと空ファイルの blob）で行い、
       別ファイルへの移動、同じ内容の行の増減、同じファイルの中での行の入れ替え、モードやバイナリだけの変更を
       「同じ」とみなさないか [guard: `scripts/review/local-review-record.test.ts`, `scripts/review/tier.test.ts`]
-- [ ] 判定に使う分類器は base 側のものか（PR が書き換えた分類器で、その PR 自身を判定していないか）
+- [ ] 判定に使う分類器は base 側のものか（PR が書き換えた分類器で、その PR 自身を判定していないか） [guard: `scripts/review/tier-self-check.test.ts`, `scripts/review/tier-importers.test.ts`]
 - [ ] 記録が「直した」と書くコミットが、記録の `head` の祖先であることを確かめているか [guard: `scripts/review/local-review-record.test.ts`]
 - [ ] 記録を読む場所は、作成者と maintainer しか書けない場所（PR 本文など）か
 - [ ] ラベルが無いときは最も重い段階として扱ったうえで、その実効のラベルが差分から出した段階より低いときに失敗するか
@@ -156,6 +156,28 @@ scope:
   重大度の無い指摘を Major として扱うこと
 - `scripts/review/test-changes.test.ts`：描画後の本文から閉じる Issue を読むとき、インラインコードとコードブロックの中の
   closing keyword を数えないこと、コードや表の区切りを挟んだ keyword と番号をつなげないこと（#4042）
+- `scripts/review/tier-self-check.test.ts`：CI の中の `tier.ts check` と `tier.ts classify` が、次のどちらかのときに判定せずに失敗すること。
+  どちらも分類器の側で確かめるので、どの workflow・スクリプト・composite action から走らせても効き、workflow の側を走査しない
+  - 走っている workflow が `JUDGING_WORKFLOWS`（`review-tier.yml` と `low-pr-merger.yml`）に無い（項目 1・5 の裏打ち）。
+    workflow が走ったときの確認なので、足した PR では走らない workflow や、失敗を握りつぶす呼び出しには届かない。それは
+    `tier-importers.test.ts` が PR の時点で落とす
+  - 自分か自分の読み込むファイルが base のものと違う（項目 7）。base に `tier.ts` が無いとき（それを足す PR）だけ head のもので
+    判定する。比べるファイルの一覧が、Node が起動時に読み込んだものと一致することも見る
+  - CI の外では確かめない（手元の判定はマージを止めない）。届かないもの：関数の中で後から読み込むファイル、この確認を消す変更
+    （この test が落ちるので、test も一緒に消す変更だけが通る）
+- `scripts/ci/review-tier-policy.test.ts`：`JUDGING_WORKFLOWS` のそれぞれに、いつ走るかを固定する test があり、job が増えていないこと
+  （項目 1・5）。`review-tier.yml` は
+  この test が固定する。PR の event だけで始まり、`types` に push・ラベル・本文の変更が揃い、`types` 以外の絞り込み（パス、
+  ブランチ）が無いこと、job と step に `if`・`needs`・`continue-on-error` が無いこと、checkout が 1 つで `fetch-depth: 0` で
+  あること、判定する step の script と `env:` がこの test に書いたものと一致すること（script の中に足した skip も落ちる）、
+  同じ check 名を名乗る別の job（skip 用の stub）がどの workflow にも無いこと。届かないもの：job ではなく step が同じ
+  check 名で出す status、`name:` が式の job。title や本文を step に渡す PR の workflow が `edited` で走り直すことも見るが、
+  title や本文をスクリプトの中で取りにいく検査には届かないので、項目 17 の印にはしない
+- `scripts/review/tier-importers.test.ts`：test 以外の追跡ファイルが `tier.ts` から取り込む値を構文木で読み、許した一覧と
+  一致すること（項目 7）。分類器の関数を直接呼んで段階を決めるスクリプトは、上の確認を通らないので、新しい import が
+  増えたら落とす。さらに、散文と test 以外の追跡ファイルで `tier.ts` か、それで判定する `low-pr-merger.ts` の名前を書いた行（コメント行を除く）が、許した一覧と
+  一致すること（項目 1・5・7）。判定する workflow・composite action・スクリプトを足すと、その PR で落ちる。届かないもの：
+  実行時に組み立てた名前と、分類器のコードの写し
 - `scripts/review/low-pr-merger-flow.test.ts`：Low の PR の merger（#3673）が、判定した head の SHA で結論を出すこと、
   push で head が動いたら待つこと、実際の workflow が `skipped` で skip 用の stub が `success` の PR を通さないこと、
   結論を出せない PR をマージ可にしないこと

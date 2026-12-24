@@ -222,18 +222,6 @@ export class NodeArrival {
     }
   }
 
-  /**
-   * Whether `owner`'s model has `node`, a child of `system` in a file it imports:
-   * a path import of it would add nothing. What collided there counts, the node or
-   * a part of it, since an error says that it is left out.
-   */
-  holds(owner: KrsFile, system: KrsNode, node: KrsNode): boolean {
-    const parent = owner.systems.find((s) => s.id === system.id);
-    if (!parent) return false;
-    const held = this.heldAt(parent, node);
-    return held !== undefined && this.settled(parent, held, node);
-  }
-
   /** Whether `node` would change nothing at `held`, the child of `parent` it meets. */
   private settled(parent: KrsNode, held: KrsNode, node: KrsNode): boolean {
     return this.covers(held, node) || this.blocks.hasCollided(parent, node);

@@ -11,6 +11,7 @@ refines:
   - ADR-2596
 related_to:
   - ADR-927
+  - ADR-4047
 scope:
   packages: [core]
 assumptions:

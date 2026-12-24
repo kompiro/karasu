@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { format } from "./formatter.js";
 import {
+  bareOnlyWords,
   HOSTILE_RESPELLINGS,
   withHostileIds,
   type HostileRespelling,
@@ -45,7 +46,7 @@ const FIXTURES = {
   databases: `database DB {\n  label "DB"\n}\n`,
   queues: `queue Q {\n  label "Q"\n}\n`,
   storages: `storage St {\n  label "St"\n}\n`,
-  deploys: `deploy P {\n  oci "api" {\n    runtime "Node.js 20"\n  }\n}\n`,
+  deploys: `deploy P {\n  oci api {\n    runtime "Node.js 20"\n  }\n}\n`,
   organizations: `organization O {\n  team T { label "T" }\n}\n`,
   boundaries: `system S {\n  service A { label "A" }\n}\nboundary g {\n  label "G"\n  contains A\n}\n`,
   facets: `facet pii {\n  label "PII"\n  description "Handled per ADR-1421"\n  link "https://example.com/adr/1421" "ADR-1421"\n}\n`,
@@ -112,27 +113,41 @@ describe("formatter top-level coverage", () => {
   });
 });
 
-// TPL-2707: the same fixtures again, with every id they declare respelled so it
+// TPL-2707: the same fixtures again, with every id in them respelled so it
 // needs quotes (`withHostileIds`). The formatter has to quote an id wherever it
 // prints one; an emit path that prints an id bare without asking `quoteId`
 // writes a spelling the parser reads back differently. The table above makes a
-// new construct bring a fixture, so it joins this check too.
+// new top-level construct bring a fixture, so it joins this check too. It does
+// not make the construct's own fields appear in the fixture: those are forced
+// by `formatter-property-coverage.test.ts`.
 describe("formatter top-level coverage with ids that need quotes", () => {
+  // The words the parser takes no quoted spelling for, so the respelling leaves
+  // them alone. An import name is one (`import { "A" }` is a parse error), so
+  // the formatter prints it bare (`tag-import-round-trip.test.ts`).
+  it("respells every bare word but the closed vocabulary and the import names", () => {
+    const left = Object.entries(FIXTURES).map(([key, src]) => [key, bareOnlyWords(src)] as const);
+    expect(Object.fromEntries(left.filter(([, words]) => words.length > 0))).toEqual({
+      nodeImports: ["A"],
+      legends: ["#ff0000", "deprecated", "external"],
+    });
+  });
+
   const respellings = Object.keys(HOSTILE_RESPELLINGS) as HostileRespelling[];
   for (const [key, src] of Object.entries(FIXTURES)) {
     it.each(respellings)(
       `round-trips the ${key} fixture with every id respelled: %s`,
       (respelling) => {
-        const hostile = withHostileIds(src, respelling);
-        expect(hostile).not.toBe(src);
-        const before = Parser.parse(hostile);
-        expect(before.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+        for (const hostile of withHostileIds(src, respelling)) {
+          expect(hostile).not.toBe(src);
+          const before = Parser.parse(hostile);
+          expect(before.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
 
-        const formatted = format(hostile);
-        const after = Parser.parse(formatted);
-        expect(after.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-        expect(stripLocations(after.value)).toEqual(stripLocations(before.value));
-        expect(format(formatted)).toBe(formatted);
+          const formatted = format(hostile);
+          const after = Parser.parse(formatted);
+          expect(after.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+          expect(stripLocations(after.value)).toEqual(stripLocations(before.value));
+          expect(format(formatted)).toBe(formatted);
+        }
       },
     );
   }

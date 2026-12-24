@@ -37,6 +37,7 @@ flowchart TD
     ADR_2571["ADR-2571<br/>アノテーションのパラメータを emit 1 箇所に畳み、値の種類ごとに正準形を 1 つ決める"]
     ADR_2707["ADR-2707<br/>引用符なしのアノテーションパラメータ値を壊さずに拒否する"]
     ADR_3752["ADR-3752<br/>任意で続く要素を読む reader は、後の行で始まる次の edge を読まない"]
+    ADR_3766["ADR-3766<br/>edge と link の label は、target や URL が終わる行にだけ書ける"]
     ADR_3767["ADR-3767<br/>必須の値を読む reader も、後の行で始まる次の edge を読まない"]
     ADR_9008["ADR-9008<br/>AST 再構成 — Discriminated Union とプロパティブロック"]
   end
@@ -136,6 +137,7 @@ flowchart TD
   class ADR_2571 accepted
   class ADR_2707 accepted
   class ADR_3752 accepted
+  class ADR_3766 accepted
   class ADR_3767 accepted
   class ADR_9008 accepted
   class ADR_285 ghost
