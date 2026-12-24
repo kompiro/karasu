@@ -5,7 +5,7 @@
 - **関連**:
   - 引き金 Issue: [#4257](https://github.com/kompiro/karasu/issues/4257)
   - 関連 ADR: [ADR-1314](../adr/1314-krs-spec-v1-freeze.md)（言語の版と TS API の約束）、[ADR-1805](../adr/1805-resvg-wasm-png-rasterization.md)（Workers での wasm の先例）、[ADR-3818](../adr/3818-trial-pr-keeps-issue-open.md)（試験の記録の残し方）
-  - 関連 TPL: [TPL-1024](../test-perspectives/TPL-1024-dev-vs-packaged-mode-parity.md)、[TPL-1415](../test-perspectives/TPL-1415-shared-vocabulary-dual-representation.md)、[TPL-1480](../test-perspectives/TPL-1480-consistency-check-triggers-on-both-sides.md)、[TPL-2598](../test-perspectives/TPL-2598-fence-corpus-must-reach-the-limit.md)、[TPL-2707](../test-perspectives/TPL-2707-lexer-must-not-drop-what-the-parser-must-refuse.md)、[TPL-3286](../test-perspectives/TPL-3286-merge-eligibility-judged-on-final-diff.md)
+  - 関連 TPL: [TPL-1024](../test-perspectives/TPL-1024-dev-vs-packaged-mode-parity.md)、[TPL-1415](../test-perspectives/TPL-1415-shared-vocabulary-dual-representation.md)、[TPL-1480](../test-perspectives/TPL-1480-consistency-check-triggers-on-both-sides.md)、[TPL-2598](../test-perspectives/TPL-2598-fence-corpus-must-reach-the-limit.md)、[TPL-2707](../test-perspectives/TPL-2707-lexer-must-not-drop-what-the-parser-must-refuse.md)
   - コード: `packages/core/src/lexer/`、`packages/core/src/parser/`、`scripts/render-equivalence/`
 
 ## 背景・課題
@@ -27,26 +27,29 @@ parser を TypeScript（以下 TS）から Rust に移して wasm で動かす�
 | --- | --- |
 | 移植の対象 | `lexer/` と `parser/` のテスト以外で約 7,400 行。`resolver/edge-target.ts`、`spec/`、`style/`、`builtins/`、`formatter/quote-id.ts` の一部にも依存する |
 | 入口 | `Parser.parse` と `StyleParser.parse`。どちらも同期で、`ParseResult`（値と診断）を返す |
-| lexer の利用者 | parser のほかに、`formatter/formatter.ts`、`formatter/quote-string.ts`、`style/edge-endpoint-literal.ts` |
-| 動く環境 | Node（CLI、LSP）、ブラウザ（app、VS Code の webview）、VS Code 拡張、Cloudflare Workers（`functions/`、`packages/nest`） |
-| 既存のテスト | core の 253 ファイルのほとんどが内部のモジュールを直接 import する。そのままでは Rust を検査しない |
+| lexer の利用者 | parser のほかに、`formatter/`（`formatter.ts`、`tag-literal.ts`、`quote-id.ts`）、`style/edge-endpoint-literal.ts`、`translate/identifier.ts`。`KRS_KEYWORD_NAMES` は公開 API でもある |
+| 動く環境 | Node（CLI、VS Code 拡張、LSP サーバー）、ブラウザ（app）、制限付きのブラウザ（VS Code の webview、nest の gallery の viewer）、Cloudflare Workers（`functions/`、`packages/nest`） |
+| 既存のテスト | core の 271 ファイルのほとんどが内部のモジュールを直接 import する。そのままでは Rust を検査しない |
 | 使える検査 | `scripts/render-equivalence/` が全 examples と受け入れテストの fence の SVG、診断、整形結果を 2 つの checkout で比べる |
 | 開発環境 | devcontainer に Rust は入っていない |
 
-715 ノード、186 KB のモデルでの所要時間（3〜8 回の最良値）:
+所要時間。A は 715 ノードの実モデル（186 KB、`reports/` にあり repo には無い）、B は `generateLargeModel()` の既定の出力
+（265 KB、`packages/core/src/renderer/fixtures/large-model.ts`）。測った時々で 1〜2 割ほど動く。
 
-| 処理 | 時間 |
-| --- | --- |
-| `Parser.parse` | 8.1 ms |
-| AST（411 KB）の JSON の往復 | 2.2 ms |
-| `compile`（system ビュー） | 34〜37 ms |
-| `buildAllViewsSvg` | 886 ms |
+| 処理 | A | B |
+| --- | --- | --- |
+| `Parser.parse`（中央値） | 8.0 ms | 17.8 ms |
+| `ParseResult` を JSON から復元（中央値、決まったフィールドの `Map` / `Set` だけを作り直す） | 1.2 ms | 3.7 ms |
+| 同じ復元を `JSON.parse` の reviver で全体に行う（中央値） | 6.7 ms | 20.8 ms |
+| `compile`（system ビュー、最良値） | 36 ms | 69 ms |
+| `buildAllViewsSvg`（最良値） | 886 ms | 測っていない |
 
 **parser だけを移しても、利用者が感じるほど速くはならない。** 時間の大半は描画にある。parser を先にするのは、入力と
 出力が単純で、進め方を試しやすいからである。
 
-同じモデルの AST を JSON にすると、次の 2 つが失われる。
+AST をそのまま JSON にすると、次の 3 つが失われる。
 
+- `Map` と `Set`。索引（`nodePathIndex` など 9 つのフィールド）が空のオブジェクトになる
 - 値が `undefined` のプロパティ（`properties.description`、`label` など）
 - 共有参照。複数の edge が同じ `target` 配列を指し、`nodePathRanking` の path が `nodePathIndex` と同じ配列を指す
 
@@ -56,6 +59,9 @@ parser を TypeScript（以下 TS）から Rust に移して wasm で動かす�
 - `compile()` は同期 API のまま保つことを目指す。wasm の初期化に非同期の手順が要るなら、公開 API の変更になるので kompiro に聞く
 - Workers では、実行時に受け取ったバイト列から wasm をコンパイルできない。`functions/_lib/share-raster.ts` と同じく、`.wasm` を
   モジュールとして import する。ブラウザの main thread は、大きいモジュールの同期コンパイルを制限することがある
+- VS Code の webview の CSP（`packages/vscode/src/webview-html.ts`）には `'wasm-unsafe-eval'` が無く、このままでは wasm の
+  コンパイルが拒否される見込みである。足すことはセキュリティの境界を変えるので、kompiro に聞く。gallery の viewer は
+  `connect-src 'none'` なので、別ファイルの wasm を取得できない
 - 確認 2 までは統合ブランチに置き、`main` と配布物を変えない
 - 対象外: `translate`、LSP サーバー、app の UI、CLI のコマンド
 
@@ -73,7 +79,7 @@ parser を TypeScript（以下 TS）から Rust に移して wasm で動かす�
 
 | 案 | 内容 | 判断 |
 | --- | --- | --- |
-| **A. `ParseResult` を JSON で返す** | 値、索引、診断をまとめて 1 回で渡す | **採用**。往復は 2.2 ms で、比べやすい |
+| **A. `ParseResult` を JSON で返す** | 値、索引、診断をまとめて 1 回で渡す | **採用**。`Map` / `Set` は組の配列にし、決まったフィールドだけを復元する。復元は TS 版の parse の 2 割ほどで、比べやすい |
 | B. token 列を返す | lexer だけを wasm にする | 境界を越えるデータが増え、構文の処理は TS に残る |
 | C. AST を wasm の中に置き、必要な値だけ取り出す | 変換の費用を避ける | 下流の全モジュールが AST を直接読むので、TS 側の書き換えが描画まで広がる |
 
@@ -90,8 +96,11 @@ parser を TypeScript（以下 TS）から Rust に移して wasm で動かす�
 
 - 比べるもの: AST のすべての値、`Map` / `Set` の中身と**挿入順**、配列の順、診断の code、重大度、params、順序、位置
 - 位置（`offset`、`column`）は、TS 版と同じく UTF-16 の単位で比べる。Rust の文字列は UTF-8 なので、絵文字と日本語を含む入力で必ず確かめる
-- 例外を投げる入力は、投げることと、エラーの種類とメッセージが同じなら一致とする
-- lexer の単位では、token 列（trivia を含む）を同じ規則で比べる
+- lexer と parser は自分では例外を投げない。深い入れ子（TS 版は 3,000 段で `RangeError`）だけは、限界が環境で変わるので、
+  両方が失敗すれば一致とする。Rust 版は、失敗した次の parse が正しく動くことも確かめる
+- 不正な UTF-16（片方だけのサロゲート）を含むソースは対象から外す。UTF-8 のファイルからは生じず、Rust の文字列では表せない。
+  Rust 版が panic しないことだけを確かめる
+- lexer の単位では、token 列（trivia を含む）と、TS 側が直接使う関数（`isBareWord`、`isIdentStart` など）と予約語の表を比べる
 - 次の 2 つは、JSON で表せないので正規化で落とす。落とした影響は、parser を差し替えて既存のテストを走らせて確かめる
   - `undefined` のプロパティは、無いプロパティと同じとみなす
   - 共有参照は比べない。配列の共有に頼る処理が見つかったら、アダプターで復元する
@@ -104,7 +113,7 @@ parser を TypeScript（以下 TS）から Rust に移して wasm で動かす�
 | --- | --- |
 | 実際のモデル | `scripts/render-equivalence/inputs.ts` の `buildManifest`（examples と AT の fence）と、大きな合成モデル |
 | 既存テストの入力 | 既存のテストを走らせ、`Parser.parse` / `StyleParser.parse` / 各 lexer に渡った文字列を記録する。構文エラーの入力も手に入る |
-| 壊した入力 | 上の 2 つに、固定した乱数の種で、削除、入れ替え、途中での切断、絵文字、日本語、CRLF の挿入を加える |
+| 壊した入力 | 上の 2 つに、固定した乱数の種で、削除、入れ替え、途中での切断、絵文字、日本語、CRLF の挿入と、深い入れ子を加える。切る位置はコードポイントの境目にそろえる。lexer が不正な文字を黙って捨てないこと（TPL-2707）は、この入力が確かめる |
 
 重複を除き、入力のハッシュで全体の 1 割を**非公開**に分ける。実装役には、非公開の入力について不一致の件数だけを知らせる。
 
@@ -129,7 +138,7 @@ TS 版から毎回作る。どちらも事故を防ぐためのもので、悪�
 
 - 同じ不一致が 3 回直しても残る
 - 許す差を増やしたい、または境界、入口の API、比べる規則を変えたい
-- 移植する環境のどれかで wasm を読み込めない
+- 対象の環境のどれかで wasm を読み込めない、または読み込むために CSP の変更か API の非同期化が要る
 - 新しい外部 crate を、`wasm-bindgen`、`serde`、`serde_json` のほかに足したい
 
 TS 版のバグを見つけたときは止まらない。Rust 版は TS 版に合わせ、修正は [decisions.md](../process/decisions.md) に従って別に扱う。
@@ -139,13 +148,14 @@ TS 版のバグを見つけたときは止まらない。Rust 版は TS 版に�
 | 項目 | 続ける条件 |
 | --- | --- |
 | 一致 | 公開、非公開とも不一致 0 件、許す差 0 件 |
+| 差し替えの証明 | Rust 側にわざと誤りを入れると、下の 2 行の検査がどちらも落ちる |
 | 既存のテスト | parser を差し替えて、core の全テストが通る |
 | 下流の出力 | parser を差し替えても、SVG、診断、整形結果に差が無い |
-| 速度 | JSON の変換を含む parse が、上の 715 ノードのモデルで TS 版の 1.5 倍以内 |
+| 速度 | `ParseResult` の復元を含む parse の中央値（25 回）が、同じ機械の Node で、上の B のモデルで TS 版の 1.5 倍以内 |
 | 大きさ | 追加される wasm と glue が gzip 後 300 KB 以内 |
 | 追従 | 1 週間分以上の `main` の変更を、人の手を借りずに取り込める |
 
-速度と大きさの値は実測に基づかない案で、この文書の合意をもって基準とする。
+速度の倍率と大きさの上限は、Rust 版の実測に基づかない案で、この文書の合意をもって基準とする。
 
 報告には、上の表に加えて、kompiro に聞いた回数、やり直した回数、使った token、検査が見逃して後で見つかった誤りを書く。
 
@@ -159,24 +169,27 @@ TS 版のバグを見つけたときは止まらない。Rust 版は TS 版に�
 
 **段階 1: 検査と骨組み（移植はしない）**
 
-1. 固定値を返すだけの wasm を、4 つの環境で読み込む。Workers の `functions/` と app は、`spike/4257-wasm-host-loading` を push して
-   preview で確かめる。`packages/nest` の Worker はこの preview に含まれないので、`wrangler dev` で別に確かめる。CLI と VS Code
-   拡張は、開発時の配置だけでなく、tarball と `.vsix` でも確かめる（TPL-1024）
-2. 統合ブランチ `feat/4257-rust-core` を切り、`.devcontainer/Dockerfile` に版を固定した Rust を足す
+1. 統合ブランチ `feat/4257-rust-core` を切り、`.devcontainer/Dockerfile` に版を固定した Rust を足す。devcontainer の作り直しは kompiro に頼む
+2. 固定値を返すだけの wasm を、上の「動く環境」のすべてで読み込む。app と `functions/` は、統合ブランチから切った `spike/4257-wasm-host-loading` を push して
+   preview で確かめる。preview の workflow は Rust をビルドしないので、spike には `.wasm` をコミットする。`packages/nest` の Worker と
+   viewer は `wrangler dev` で確かめる。CLI、拡張、webview、LSP サーバーは、開発時の配置だけでなく、tarball と `.vsix` でも
+   確かめる（TPL-1024）
    <!-- absent-path-next-line: created by phase 1 of this design (#4257) -->
 3. `scripts/wasm-parity/` に一致検査を作り、検査そのものを確かめる
-4. 統合ブランチへの push で一致検査、`cargo test`、clippy を走らせる workflow を足す。入力は Rust、TS のどちらを変えても
-   変わるので、パスで絞らない（TPL-1480）
+4. 統合ブランチへの push で走る workflow を足す。`main` 向けの CI はこのブランチで走らないので、一致検査、`cargo test`、clippy に加えて、
+   core のテスト、typecheck、lint、knip を走らせる。結果は Rust、TS のどちらの変更でも変わるので、パスで絞らない（TPL-1480）
 
 **段階 2: parser を移す**
 
 5. 次の順に移す。各単位は、公開、非公開とも不一致 0 件で完了とする
    1. `lexer/lexer.ts`
-   2. `.krs` の構文
-   3. `parser/finalize-file.ts` 以下の索引と参照の検査
-   4. `lexer/style-lexer.ts` と `parser/style-parser.ts`
-6. JSON から `ParseResult` を復元するアダプターを作り、テストの設定で parser を差し替えられるようにする。lexer を直接使う 3 か所は
-   TS 版のまま残し、二重に持つ語彙は一致検査で縛る（TPL-1415）
+   2. `.krs` の構文と、`parser/finalize-file.ts` 以下の索引と参照の検査。`Parser.parse` は両方を終えた値しか返さないので、
+      1 つの単位にする。途中の進み具合は、不一致をフィールドごとに数えて見る
+   3. `lexer/style-lexer.ts` と `parser/style-parser.ts`
+6. JSON から `ParseResult` を復元するアダプターを作り、`Parser.parse` と `StyleParser.parse` の入口の
+   ファイルをアダプターに置き換えた checkout を作るスクリプトを足す。core のテストと `render-equivalence`（`--head-dir`）は、どちらも
+   その checkout で走らせる。vitest の設定や環境変数での切り替えは `render-equivalence` の子プロセスに届かない。段階 1 の workflow にも足す。
+   lexer を直接使う箇所は TS 版のまま残し、二重に持つ語彙は一致検査で縛る（TPL-1415）
 7. 週に 1 回と確認 2 の直前に `main` を merge し、期待値を作り直す。新しい不一致を、追従の作業一覧として扱う
 8. 確認 2 の報告を #4257 に書き、この文書に結果を足す。決定を ADR に昇格させる
 
