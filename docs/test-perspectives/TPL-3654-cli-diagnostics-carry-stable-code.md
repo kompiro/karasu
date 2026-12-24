@@ -63,7 +63,7 @@ scope:
 
 - [ ] CLI でカタログの診断を流す箇所が、ID を付ける共通の関数（`diagnosticParts` / `warningParts`）を通っているか。 [guard: `packages/cli/src/diagnostic-output.test.ts`]
 - [ ] CLI の外で診断を文章にするファイル（新しい画面やパッケージも含む）が、同じファイルで `DiagnosticIdLink`（app）か `toLspDiagnostic`（LSP）を使って ID を付けているか。 [guard: `scripts/lint/diagnostic-id-surfaces.test.ts`]
-- [ ] `DiagnosticIdLink` と `toLspDiagnostic` が CLI の行と同じ ID を出し、アンカーの無いカタログのページへリンクしているか。カタログへのリンクを、この 2 つの外で作っていないか。 [guard: `packages/app/src/components/WarningPanel.test.tsx`, `packages/lsp/src/diagnostics.test.ts`, `scripts/lint/diagnostic-id-surfaces.test.ts`, `scripts/lint/reference-docs-links.ts`]
+- [ ] `DiagnosticIdLink` と `toLspDiagnostic` が CLI の行と同じ ID を出し、アンカーの無いカタログのページへリンクしているか。コードの中で、カタログへのリンクをこの 2 つの外で作っていないか。 [guard: `packages/app/src/components/WarningPanel.test.tsx`, `packages/lsp/src/diagnostics.test.ts`, `scripts/lint/diagnostic-id-surfaces.test.ts`, `scripts/lint/reference-docs-links.ts`]
 - [ ] 行に出した ID が、その行の文章と同じ診断のものか。1 つのファイルで診断を 2 か所に出すとき、どちらにも ID があるか。
 - [ ] コードごとの ID が登録簿にあり、`Diagnostic` と `Warning` の同じ名前が同じ ID を持ち、番号に空きが無いか。 [guard: `packages/core/src/types/diagnostic-ids.test.ts`, `packages/core/src/types/diagnostics-catalog.test.ts`]
 - [ ] 公開済みの最新版の登録簿にある ID が、HEAD でも同じコードを（現役か廃止として）指しているか。 [guard: `scripts/lint/diagnostic-ids-history.ts`]
@@ -86,7 +86,7 @@ scope:
 - `packages/cli/src/check.test.ts` ほか: コマンドごとの行の形を、具体的な ID 付きで確かめる。否定の照合は `^Error(\[KRS[0-9]{3}\])?:` の形で、新旧どちらの行にも当たる。
 - `packages/lsp/src/diagnostics.test.ts`: parser の診断・resolver の警告・style の診断が、CLI と同じ ID を `code` に持つこと、`ja` では ID が同じで `codeDescription.href` だけが `ja/` のカタログになることを確かめる。
 - `packages/app/src/components/PreviewPane.test.tsx`・`WarningPanel.test.tsx`: バナーと警告のパネルの行が ID のリンクを持ち、リンク先が locale に従うことを確かめる。
-- `scripts/lint/diagnostic-id-surfaces.test.ts`: CLI を除く全パッケージと `functions/` のソースを走査し、診断を文章にする箇所（共通の関数か、`diagnostic.*`・`warning.*` の文言の直接の参照）と同じ数だけ、同じファイルで ID を付けていることを確かめる。カタログへのリンクを作るのが `DiagnosticIdLink` と `toLspDiagnostic` のあるファイルだけであることも確かめる。名前の数を比べるだけで、値は追わない。
+- `scripts/lint/diagnostic-id-surfaces.test.ts`: CLI を除く全パッケージと `functions/` のソースを走査し、診断を文章にする箇所（共通の関数か、`diagnostic.*`・`warning.*` の文言の直接の参照）と同じ数だけ、同じファイルで ID を付けていることを確かめる。コードの中でカタログへのリンクを作るのが、`DiagnosticIdLink` と `toLspDiagnostic` のあるファイルの 1 か所ずつだけであることも確かめる。名前の数を比べるだけで、値は追わない。
 - `scripts/lint/reference-docs-links.ts`: カタログのページが両方の locale で公開されていること、リンクがアンカーを持たないこと、docs サイトの URL を所有モジュールの外で組んでいないことを確かめる。
 - `packages/core/src/types/diagnostic-ids.test.ts`: 登録簿の 1 対 1、番号の連続、廃止した ID と現役の重なりを確かめる。
 - `packages/core/src/types/diagnostics-catalog.test.ts`: カタログの `ID` 列と「廃止した ID」の表が登録簿と一致することを確かめる。

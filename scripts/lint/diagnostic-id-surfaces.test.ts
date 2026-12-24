@@ -22,7 +22,8 @@ const ROOT = join(import.meta.dirname, "../..");
 
 const FORMATTERS =
   /\b(?:renderDiagnostic|renderWarning|useFormattedDiagnostic|useFormattedWarning)\b/g;
-const MESSAGE_KEYS = /["'`](?:diagnostic|warning)\./g;
+/** A message key in use. One followed by a colon is where the message is defined. */
+const MESSAGE_KEYS = /(["'`])(?:diagnostic|warning)\.(?![\w.]*\1\??:)/g;
 const IDS = /<DiagnosticIdLink\b|(?<!function )\btoLspDiagnostic\(/g;
 
 /** Files that define or wrap a formatter, with the one name each may export. */
@@ -32,14 +33,15 @@ const FORMATTER_FILES: Record<string, string> = {
   "packages/app/src/i18n/format-diagnostic.ts": "useFormattedDiagnostic",
   "packages/app/src/i18n/format-warning.ts": "useFormattedWarning",
 };
-/** Defines the messages, so their keys are no use of them here. Its index re-exports the formatters. */
-const I18N = "packages/i18n/src/";
+/** Re-exports the formatters, and is held to that below. */
+const I18N_INDEX = "packages/i18n/src/index.ts";
 /** The two that attach an ID, and so the only users of the catalog's URL. */
 const ID_OWNERS = [
   "packages/app/src/components/DiagnosticIdLink.tsx",
   "packages/lsp/src/diagnostics.ts",
 ];
-const CATALOG_LINK = /\bdiagnosticsCatalogUrl\b|\bDOCS_SITE_ROUTES\.diagnostics\b/;
+const CATALOG_LINK =
+  /\bdiagnosticsCatalogUrl\b|\bDOCS_SITE_ROUTES\.diagnostics\b|spec\/diagnostics\//g;
 /** Scanned by `packages/cli/src/diagnostic-output.test.ts`. */
 const CLI = "packages/cli/";
 
@@ -65,13 +67,8 @@ const files = ["packages", "functions"]
   .map((path) => relative(ROOT, path));
 
 const surfaces = files
-  .filter(
-    (file) => !file.startsWith(CLI) && !(file in FORMATTER_FILES) && file !== `${I18N}index.ts`,
-  )
-  .map((file) => {
-    const source = read(file);
-    return { file, ...count(file.startsWith(I18N) ? source.replace(MESSAGE_KEYS, "") : source) };
-  })
+  .filter((file) => !file.startsWith(CLI) && !(file in FORMATTER_FILES) && file !== I18N_INDEX)
+  .map((file) => ({ file, ...count(read(file)) }))
   .filter(({ messages }) => messages > 0);
 
 function sourceFiles(dir: string): string[] {
@@ -106,9 +103,19 @@ describe("every surface shows a diagnostic with its ID", () => {
     expect(exported).toEqual([expect.stringContaining(`export function ${name}(`)]);
   });
 
-  it("links to the catalog only from the two that attach an ID", () => {
-    const users = files.filter((file) => CATALOG_LINK.test(code(read(file))));
-    expect(users.filter((file) => !file.startsWith(I18N)).sort()).toEqual(ID_OWNERS);
+  it("re-exports the formatters from i18n under their own names", () => {
+    const lines = read(I18N_INDEX).match(/^.*\brender(?:Diagnostic|Warning)\b.*$/gm);
+    expect(lines?.sort()).toEqual([
+      'export { renderDiagnostic } from "./render-diagnostic.js";',
+      'export { renderWarning } from "./render-warning.js";',
+    ]);
+  });
+
+  it("links to the catalog only once in each of the two that attach an ID", () => {
+    const links = files
+      .filter((file) => !file.startsWith("packages/i18n/src/"))
+      .flatMap((file) => (code(read(file)).match(CATALOG_LINK) ?? []).map(() => file));
+    expect(links.sort()).toEqual(ID_OWNERS);
   });
 });
 
@@ -119,6 +126,7 @@ describe("count", () => {
     ["a renamed import", 'import { renderWarning as r } from "@karasu-tools/i18n";', 1, 0],
     ["a plain import", 'import {\n  renderWarning,\n} from "@karasu-tools/i18n";', 0, 0],
     ["a message key", 't("warning.cyclicDependency.message", params)', 1, 0],
+    ["a message definition", '"warning.cyclicDependency.message": "Cycle",', 0, 0],
     ["a comment", "// renderWarning(w, t)\nf(); // renderWarning\n/* renderDiagnostic */", 0, 0],
     ["the builder's own declaration", "function toLspDiagnostic(code) {}", 0, 0],
     ["a row with its ID", "useFormattedDiagnostic(); <DiagnosticIdLink code={c} />", 1, 1],
