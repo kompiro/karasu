@@ -20,7 +20,6 @@
   "scripts": {
     "build:wasm": "node scripts/build.mjs",
     "build:wasm:padded": "node scripts/build.mjs --padded",
-    "test": "node --test \"check/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

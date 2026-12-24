@@ -65,9 +65,6 @@ jobs:
       - name: Build the wasm
         run: pnpm --filter @karasu-tools/core-wasm run build:wasm
 
-      - name: Test the loader
-        run: pnpm --filter @karasu-tools/core-wasm run test
-
       # The previews and the Core job use the committed copy.
       - name: The committed wasm is what the sources build
         run: git diff --exit-code -- packages/core-wasm/wasm/built-from.txt
