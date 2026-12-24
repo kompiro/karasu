@@ -281,7 +281,7 @@ describe("another spelling of a permalink", () => {
 
 describe("the cache key", () => {
   // Keyed by the raw URL, a crawler could skip the cache by varying the query
-  // string or the encoding (#3830, TPL-1961).
+  // string or the spelling (#3830, TPL-1961).
   describe.each([200, 404, 413] as const)("for a permalink answered %i", (status) => {
     it.each([
       [
@@ -289,6 +289,10 @@ describe("the cache key", () => {
         ["/o/r?n=1", "/o/r?n=2", "/o/r?", "/o/r/", "/o/%72", "/%6F/r", "/o%2Fr", "/o/%72/?n=3"],
       ],
       ["/o/r@main", ["/o/r%40main", "/o/r@main/", "/o/r@m%61in?n=1"]],
+      [
+        "/o/r/index.krs@main",
+        ["/o/r/.%2F%2Findex.krs@main", "/o/r/.%2Findex.krs@main", "/O/R/index.krs@main"],
+      ],
     ])("asks GitHub once for every spelling of %s", async (plain, spellings) => {
       fetchFake = SCENARIOS[status].github;
       const first = await run(plain);

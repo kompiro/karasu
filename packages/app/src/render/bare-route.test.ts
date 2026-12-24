@@ -111,15 +111,24 @@ describe("barePermalinkCacheKey", () => {
     expect(key("//o/r//")).toBe(key("/o/r"));
   });
 
-  it("gives every distinct decoded path its own key", () => {
+  it("folds what the resolver and GitHub fold: `//` and `./` in the file path, owner and repo case", () => {
+    const plain = key("/o/r/a/x.krs@main");
+    expect(key("/o/r/a//x.krs@main")).toBe(plain);
+    expect(key("/o/r/./a/./x.krs@main")).toBe(plain);
+    expect(key("/O/R/a/x.krs@main")).toBe(plain);
+  });
+
+  it("gives every permalink that can have its own answer its own key", () => {
     const paths = [
       "/o/r",
-      "/O/r",
+      "/o/r@HEAD",
+      "/o/r/X.krs@main",
       "/o/r@main",
       "/o/r@Main",
       "/o/r/x.krs@main",
       "/o/r//x.krs@main",
-      "/o/r/./x.krs@main",
+      "/o/r/.@main",
+      "/o/r/x.krs/.@main",
       "/o/r/a/../x.krs@main",
       "/o/r/a\\..\\x.krs@main",
       "/o/r/%2e%2e/x.krs@main",

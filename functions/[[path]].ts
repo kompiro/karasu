@@ -34,7 +34,7 @@ import { resolveRepoPermalink } from "../packages/app/src/render/repo-permalink.
  * repeated GitHub raw fetches; a 5xx is never cached. This is an ephemeral CDN cache, not a new
  * store — the Pages surface stays stateless (ADR-2249). The cache key is
  * the normalised permalink (`barePermalinkCacheKey`), so one cached answer serves
- * every query string and percent-encoding of it, and every `#krs-…` anchor.
+ * every query string and spelling of it, and every `#krs-…` anchor.
  */
 export async function onRequest(context: {
   request: Request;
