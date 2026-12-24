@@ -26,6 +26,11 @@ describe("normalize", () => {
     expect(same(["a", "b"], ["b", "a"])).toBe(false);
     expect(same([undefined], [null])).toBe(false);
     expect(same({ a: null }, {})).toBe(false);
+    expect(same(JSON.parse('{"__proto__":1}'), {})).toBe(false);
+    const rule = (properties: object) => ({ properties, declarationLocs: {} });
+    expect(same(rule({ a: "1", b: "2" }), rule({ b: "2", a: "1" }))).toBe(false);
+    const params = (p: object) => ({ annotationParams: { deprecated: p } });
+    expect(same(params({ a: "1", b: "2" }), params({ b: "2", a: "1" }))).toBe(false);
   });
 
   it("ignores what the port may change", () => {

@@ -14,6 +14,8 @@ describe("porter-guard", () => {
     ["Write", { file_path: join(ROOT, "packages/core-wasm/src-rust/lexer.rs") }],
     ["Bash", { command: "pnpm wasm-parity --unit krs-lexer" }],
     ["Bash", { command: "git diff --stat" }],
+    ["Bash", { command: "git log --grep=merge" }],
+    ["Grep", { pattern: "isBareWord", path: join(ROOT, "packages/core/src") }],
     ["Read", { file_path: join(ROOT, "packages/core/src/lexer/lexer.ts") }],
   ])("allows %s %j", (tool, input) => {
     expect(run(tool, input)).toBe(0);
@@ -24,6 +26,9 @@ describe("porter-guard", () => {
     ["Write", { file_path: join(ROOT, "packages/core-wasm/../core/src/lexer/lexer.ts") }],
     ["Read", { file_path: "/home/node/.cache/karasu-wasm-parity/hidden-key" }],
     ["Bash", { command: "ls ~/.cache/karasu-wasm-parity" }],
+    ["Bash", { command: "grep -r x ~/.cache/" }],
+    ["Grep", { pattern: "x", path: "/home/node/.cache" }],
+    ["Glob", { pattern: "/home/node/.cache/**" }],
     ["Bash", { command: "cd packages && git -C .. commit -am x" }],
   ])("refuses %s %j", (tool, input) => {
     expect(run(tool, input)).toBe(2);

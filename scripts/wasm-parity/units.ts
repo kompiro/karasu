@@ -21,7 +21,10 @@ export type Kind = "model" | "recorded" | "mutated" | "nested" | "code-points" |
  * What the port must do with an input:
  * - `equal`: return what the TypeScript side returns.
  * - `no-error`: return anything. An unpaired surrogate cannot cross into UTF-8.
- * - `survive`: return or throw, as long as the inputs after it still match.
+ * - `survive`: return or throw.
+ *
+ * After an input of the last two kinds, the next call must match: what is
+ * compared for them is the answer to a small model parsed right after.
  */
 export type Requirement = "equal" | "no-error" | "survive";
 
@@ -50,14 +53,7 @@ export type Implementation = Partial<
 /** What a side answered: `{ value }`, `{ error }`, or `{ missing }` for a unit it does not have. */
 export type Answer = { value: Normal } | { error: string } | { missing: true };
 
-/** Whether an input is satisfied, given the reference's answer and the other side's. */
-export function satisfied(
-  input: Input,
-  expected: unknown,
-  actual: string | Answer | undefined,
-): boolean {
-  if (actual === undefined || (typeof actual === "object" && "missing" in actual)) return false;
-  if (input.requirement === "survive") return true;
-  if (input.requirement === "no-error") return typeof actual === "string";
+/** Whether the other side gives an input the answer the reference gave. */
+export function satisfied(expected: unknown, actual: string | Answer | undefined): boolean {
   return typeof actual === "string" && actual === expected;
 }

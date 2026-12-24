@@ -168,10 +168,9 @@ export interface CorpusSources {
   work: string;
   /** Directory of the `*.jsonl` files record.setup.ts wrote. */
   recorded: string;
-  mutations: number;
 }
 
-export function buildCorpus({ root, work, recorded, mutations }: CorpusSources): Draft[] {
+export function buildCorpus({ root, work, recorded }: CorpusSources): Draft[] {
   const inputs = new Map<string, Draft>();
   const add = (unit: Unit, kind: Kind, args: Input["args"], requirement: Requirement = "equal") => {
     const key = JSON.stringify([unit, args]);
@@ -249,9 +248,12 @@ export function buildCorpus({ root, work, recorded, mutations }: CorpusSources):
   }
 
   const words = new Set<string>();
-  for (const file of readdirSync(recorded).sort()) {
-    for (const line of readFileSync(join(recorded, file), "utf8").split("\n")) {
-      if (line === "") continue;
+  // Sorted as a whole: which file a line is in differs from one recording to the next.
+  const lines = readdirSync(recorded).flatMap((file) =>
+    readFileSync(join(recorded, file), "utf8").split("\n"),
+  );
+  for (const line of [...new Set(lines)].sort()) {
+    if (line !== "") {
       const { unit, args } = JSON.parse(line) as Pick<Input, "unit" | "args">;
       add(unit, "recorded", args);
       (unit.startsWith("krs") ? models : sheets).push(args[0]);
@@ -262,8 +264,8 @@ export function buildCorpus({ root, work, recorded, mutations }: CorpusSources):
   for (const word of words) add("char-classes", "recorded", [word]);
 
   for (const [name, pool, emit, count] of [
-    ["krs", models, krs, mutations],
-    ["style", sheets, style, Math.ceil(mutations / 2)],
+    ["krs", models, krs, 20_000],
+    ["style", sheets, style, 10_000],
   ] as const) {
     // Sorted and deduplicated: the files the recording is split into differ per run.
     const bases = [...new Set(pool)].filter((s) => s.length <= 4000).sort();
@@ -293,23 +295,38 @@ export function buildCorpus({ root, work, recorded, mutations }: CorpusSources):
     if (block >= 0xd800 && block < 0xe000) continue;
     const chars = Array.from({ length: 256 }, (_, i) => String.fromCodePoint(block + i));
     add("char-classes", "code-points", [chars.join("")]);
-    const source = chars.map((ch) => `a${ch}b ${ch} "${ch}"\n`).join("");
-    add("krs-lexer", "code-points", [source]);
-    add("style-lexer", "code-points", [source]);
+    // In a word, alone, in a string, and before and after each joiner. Block 0
+    // holds quotes and comment signs, which would swallow the characters after them.
+    // Past U+1FFFF there are only ideographs, tags and unassigned characters:
+    // `char-classes` reads them all, and here they appear in a word only.
+    const contexts = chars.map((ch) =>
+      block < 0x20000
+        ? `a${ch}b ${ch} "${ch}" ${ch}\u200d${ch} ${ch}\u200c\u0627 \u0915\u200d${ch} ${ch}\u200d1\n`
+        : `a${ch}b `,
+    );
+    for (const source of block === 0 ? contexts : [contexts.join("")]) {
+      add("krs-lexer", "code-points", [source]);
+      add("style-lexer", "code-points", [source]);
+    }
+    if (block === 0) {
+      for (const ch of chars) {
+        krs("code-points", `system A${ch}B { service ${ch} { label "${ch}" } }`);
+        style("code-points", `.a${ch}b { color: ${ch}; } ${ch} { label: "${ch}"; }`);
+      }
+    }
   }
   return [...inputs.values()];
 }
 
 /**
- * Hides a tenth of each unit's inputs of each kind. The key lives outside the
+ * Hides a tenth of the inputs. The source alone decides, so one hidden for the
+ * parser is hidden for the lexer and under every file name. The key lives outside the
  * worktree, so whoever ports a unit sees how many hidden inputs differ and not
  * which. Code points and limits are not hidden: they are enumerable.
  */
 export function hide(inputs: readonly Draft[], key: string): Input[] {
   return inputs.map((input) => {
-    const digest = createHmac("sha256", key)
-      .update(JSON.stringify([input.unit, input.args]))
-      .digest();
+    const digest = createHmac("sha256", key).update(input.args[0]).digest();
     const hideable = input.kind !== "code-points" && input.kind !== "limits";
     return { ...input, hidden: hideable && digest.readUInt32LE(0) % 10 === 0 };
   });

@@ -92,6 +92,9 @@ function referenceCore(): string {
 
 /** The arguments the core tests of this checkout pass to the parsers, recorded once per version of them. */
 function recording(): string {
+  if (must("git", ["status", "--porcelain", "packages/core/src"]) !== "") {
+    throw new Error("packages/core/src has uncommitted changes: the recording is kept per commit.");
+  }
   const tests = must("git", ["rev-parse", "HEAD:packages/core/src"]);
   const key = hashOf(tests, ownFile("record.setup.ts"), ownFile("record.vitest.config.ts"));
   return cached(join(CACHE, `recorded-${key}`), (into) => {
@@ -161,10 +164,10 @@ interface Corpus {
   inputs: Input[];
 }
 
-function corpusOf(mutations: number): Corpus {
+function corpusOf(): Corpus {
   const work = mkdtempSync(join(tmpdir(), "wasm-parity-inputs-"));
   try {
-    const drafts = buildCorpus({ root: ROOT, work, recorded: recording(), mutations });
+    const drafts = buildCorpus({ root: ROOT, work, recorded: recording() });
     const inputs = hide(drafts, hiddenKey());
     const text = inputs.map((input) => JSON.stringify(input)).join("\n");
     const file = join(CACHE, `corpus-${hashOf(text)}.jsonl`);
@@ -182,13 +185,12 @@ async function expectedOf(corpus: Corpus, reference: string): Promise<Digests> {
     process.version,
     ownFile("normalize.ts"),
     ownFile("typescript-side.ts"),
+    ownFile("child.ts"),
   );
   const file = join(CACHE, `expected-${key}.json`);
   if (!existsSync(file)) writeFileSync(file, JSON.stringify(await digests(reference, corpus.file)));
   const expected = JSON.parse(readFileSync(file, "utf8")) as Digests;
-  const broken = corpus.inputs.findIndex(
-    (x, i) => x.requirement === "equal" && typeof expected[i] !== "string",
-  );
+  const broken = corpus.inputs.findIndex((_, i) => typeof expected[i] !== "string");
   if (broken !== -1) {
     throw new Error(
       `the TypeScript side has no value for input ${broken}: ${JSON.stringify(expected[broken])}`,
@@ -207,7 +209,7 @@ async function report(
   side: string,
 ): Promise<number> {
   const bad = corpus.inputs.flatMap((input, i) =>
-    !units.includes(input.unit) || satisfied(input, expected[i], actual[i]) ? [] : [i],
+    !units.includes(input.unit) || satisfied(expected[i], actual[i]) ? [] : [i],
   );
   const rows = new Map<
     string,
@@ -242,7 +244,8 @@ async function report(
     .filter((i) => !corpus.inputs[i]?.hidden)
     .sort((a, b) => length(a) - length(b))
     .slice(0, SAMPLED);
-  if (sample.length > 0) {
+  // The key that hides inputs differs per machine: a CI log could show what is hidden elsewhere.
+  if (sample.length > 0 && process.env.CI === undefined) {
     const [want, got] = await Promise.all(
       [reference, side].map((s) => child(s, corpus.file, `${sample.join(",")},`)),
     );
@@ -281,15 +284,13 @@ async function report(
 
 async function selfTest(corpus: Corpus, expected: Digests, reference: string): Promise<boolean> {
   const same = await digests(reference, corpus.file);
-  const differing = corpus.inputs.filter(
-    (input, i) => !satisfied(input, expected[i], same[i]),
-  ).length;
+  const differing = corpus.inputs.filter((input, i) => !satisfied(expected[i], same[i])).length;
   console.log(
     `TypeScript against itself: ${differing} of ${corpus.inputs.length} inputs differ (expected 0)`,
   );
   // A fault shows in thousands of inputs, so a part of them is enough to see it.
   const picked = corpus.inputs.flatMap(({ kind }, i) =>
-    kind !== "limits" && (kind === "model" || kind === "code-points" || i % 10 === 0) ? [i] : [],
+    ["model", "code-points", "limits"].includes(kind) || i % 10 === 0 ? [i] : [],
   );
   const lines = readFileSync(corpus.file, "utf8").split("\n");
   const dir = mkdtempSync(join(tmpdir(), "wasm-parity-"));
@@ -302,7 +303,7 @@ async function selfTest(corpus: Corpus, expected: Digests, reference: string): P
         const seen = new Set<Unit>();
         picked.forEach((i, at) => {
           const input = corpus.inputs[i];
-          if (input && !satisfied(input, expected[i], faulty[at])) seen.add(input.unit);
+          if (input && !satisfied(expected[i], faulty[at])) seen.add(input.unit);
         });
         const missed = units.filter((unit) => !seen.has(unit));
         console.log(
@@ -324,7 +325,6 @@ async function main(): Promise<number> {
       show: { type: "string" },
       "self-test": { type: "boolean", default: false },
       port: { type: "string", default: join(ROOT, "packages/core-wasm") },
-      mutations: { type: "string", default: "20000" },
     },
   });
   if (process.versions.unicode !== UNICODE) {
@@ -338,7 +338,7 @@ async function main(): Promise<number> {
     throw new Error(`no such unit: ${unknown.join(", ")}. Units: ${UNITS.join(", ")}`);
   const reference = `typescript|${referenceCore()}`;
   const port = `rust|${values.port}`;
-  const corpus = corpusOf(Number(values.mutations));
+  const corpus = corpusOf();
 
   if (values.show !== undefined) {
     const i = Number(values.show);
