@@ -2308,7 +2308,7 @@ import { OrderSystemV2.OrderService } from "./services.krs"
 
 Bare ids (`import { ECommerce }`) keep working — they remain the simplest form when the id is unambiguous.
 
-A bare id that names a node **inside** a `system` goes into the `system` of that id in the importing file. Where the file has none, the import brings nothing in, and `import-target-not-placed` (warning) says so. A path brings the node together with its `system`:
+A bare id that names a node **inside** a `system` goes into the `system` of that id in the importing file, whether the file declares it or any of its `import` lines brings it. Where the file has none, the import brings nothing in, and `import-target-not-placed` (warning) says so. A path brings the node together with its `system`:
 
 ```krs
 // index.krs (services.krs has: system ECPlatform { service ECommerce { … } })
@@ -2328,7 +2328,7 @@ system Backoffice {
 }
 ```
 
-The warning is decided once every `import` line of the file is read: it is not there when other lines bring all that the path would bring. An id can name several things in the file it is imported from: a node in each of two `system`s, a `system`, a top-level `service`, a deploy unit. The warning is there only when none of them has come in.
+The order of the `import` lines does not matter (S7): there is no warning when a later line brings the `system`. An id can name several things in the file it is imported from: a node in each of two `system`s, a `system`, a top-level `service`, a deploy unit. The warning is there only when none of them has come in.
 
 #### Failure mode
 
@@ -2381,7 +2381,7 @@ When the same `system` id appears in more than one file (the importer's own file
   - **Two declarations**: a `duplicate-node-in-system` error, and the first one stays. It does not matter which import form brings the second: the whole file, `import { S }`, `import { A }` or `import { S.A }`. A `database` / `queue` / `storage` merges instead (S4.5).
   - **Two kinds**: the same error. Siblings have unique ids whatever their kind, so a `client A` and a `service A` collide even where one has no content. A path import that goes through `A` (`import { S.A.B }`) and meets another kind there reports `A`, and `B` stays out.
   - **A `service` without content** (no children, edges or boundaries) says that the service is defined elsewhere, so it is no second declaration. Whichever side it is on, the two are one node with the children, edges, boundaries, `label` and properties of the one that has content, and the parts path imports added stay. Its own tags and annotations win where it has any, and its facets are added to the definition's. Two of them are one node, with the tags and annotations of the first that has some, and the `label` and properties of the first (#3720). This holds at the top level too, except that two `service` blocks that each have content, or parts, from different declarations stay side by side, even where one declaration without content is behind both.
-  - **A top-level `service` named by its id** (`import { A }`) goes to the first of these that there are:
+  - **A top-level `service` named by its id** (`import { A }`) goes to the first of these that there are, once the file's other imports are merged (S7):
     1. every `system` that asks for it: one that declares `A` without content, or one that has an edge from or to `A` written directly in it, and has neither an `A` whose content was written inside a `system` nor an `A` of another kind. In the edge, a whole path from that `system` through `A`, such as `S.A.B` in `S`, counts too. A `system` goes on asking after it got a definition, so a second, different one collides there
     2. every `system` that has `A` because a path import put it there, whole or in parts, where its content was not written inside a `system`
     3. a `system` that has an `A` whose content was written inside a `system`: the two collide. An `A` without content collides with none, and goes into each
@@ -2458,7 +2458,7 @@ An entity that carries **no** `table` mapping is a different thing entirely and 
 The same rules as S3 apply when the same `database`, `queue`, or `storage` id is declared in more than one file (or in more than one `system` block within one file's import graph):
 
 - **Tags, annotations, `facets` and `link` lines**: the union of every declaration's, as in S3: the closer file's first, one declared twice kept once, and an annotation's parameters from the closest declaration that gives them (#4234). A facet a second file puts the block in is not dropped.
-- **Body properties** (`label`, `description`): the declaration in the file closer to the root wins, by S3's distance and tie-break, and a value it leaves unset is filled in from a deeper file. This also holds for a path import through the block (`import { UserDB.users }`), which brings what its declaration says of the block itself. Unlike S3 (which warns on conflicting non-empty `label`/`description`), infra body conflicts emit no diagnostic — the intentional asymmetry: shared infra is more often refactored across files than `system`, and a property warning would be noise during a migration.
+- **Body properties** (`label`, `description`): the declaration in the file closer to the root wins, by S3's distance and tie-break, and a value it leaves unset is filled in from a deeper file. At equal distance, a block inside a `system` that is named by its id (`import { UserDB }`) gives way to one that another import form brings, whichever line is first, since it is merged after them (S7). This also holds for a path import through the block (`import { UserDB.users }`), which brings what its declaration says of the block itself. Unlike S3 (which warns on conflicting non-empty `label`/`description`), infra body conflicts emit no diagnostic — the intentional asymmetry: shared infra is more often refactored across files than `system`, and a property warning would be noise during a migration.
 - **Children** (`table` declarations and other leaves): merged by id with find-or-create. DAG re-arrival (same node instance reached via two import paths) dedups silently. Two **different** declarations with the same `(id, kind)` — e.g. `table users { ... cols A ... }` in one file and `table users { ... cols B ... }` in another — keep the first one and drop the second; an `infra-leaf-redeclared-silently` **info** diagnostic surfaces the dropped declaration so the loss is visible without blocking the build.
 - **Diagnostic**: an `infra-redeclared-across-files` **info** diagnostic surfaces the fact that the infra was declared in multiple places — listing the id and kind — without prescribing how to fix it. One declaration that arrives in parts (`import { UserDB.users }`, then the whole file) is not a redeclaration. It does not matter whether the second declaration comes with its whole file or is named, also inside a `system` (`import { Shop.UserDB }`).
 
@@ -2501,16 +2501,15 @@ No `infra-redeclared-across-files` diagnostic fires for this pattern — each in
 
 `mergedFile` order is determined by:
 
-1. import declarations are processed in source order within each file;
+1. import declarations are processed in source order within each file, except that a bare-id entry (`import { A }`) that names a node inside a `system`, or a top-level `service`, waits until the file's other imports are merged. Then the nodes inside a `system` are placed, in source order, and after them the top-level `service`s, in source order;
 2. directory imports expand to file names in alphabetical order;
 3. nodes are inserted into merged collections on first encounter (later merges only mutate existing entries via find-or-create).
 
 The same project always produces the same merged AST.
 
-Swapping `import` lines can change the order of the merged nodes and, where two declarations collide, which of them stays. It does not change whether something collides. Where nothing does, the nodes are the same in every order, and so are the codes and ids of the diagnostics; how many times one is reported can differ. The exceptions are:
+So where a bare-id import puts its node does not depend on where its line is: a `system`, or an edge that asks for the node, can come from a later line. Where the node collides with one that another import form brings, the other one stays.
 
-- a bare-id import, whose node goes where a `system` already has a place for it when its line is read, so the line also decides whether it collides there, and whether `import-target-not-placed` is reported (#4047);
-- which `label`, other properties, tags, facets and boundaries a block shows when several declarations are behind it and the rules above do not say whose, and with it the diagnostics about those, such as `system-property-conflict` and `contains-target-not-found` (#3720, #3809, #4070).
+Swapping `import` lines can change the order of the merged nodes and, where two declarations collide, which of them stays. It does not change whether something collides. Where nothing does, the nodes are the same in every order, and so are the codes and ids of the diagnostics; how many times one is reported can differ. The exception is which `label`, other properties, tags, facets and boundaries a block shows when several declarations are behind it and the rules above do not say whose, and with it the diagnostics about those, such as `system-property-conflict` and `contains-target-not-found` (#3720, #3809, #4070).
 
 > **Related TPLs**:
 > - [TPL-1381](../test-perspectives/TPL-1381-import-dag-not-cycle.md) — DAG re-arrival is not a cycle (S5)
