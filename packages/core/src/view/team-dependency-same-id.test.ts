@@ -85,6 +85,13 @@ describe("how the projections name two teams of one id", () => {
     );
   });
 
+  it("writes the path too for a name that reads like another team's label and path", () => {
+    const labelled = TWO.replaceAll("team T {", 'team T { label "Shared"');
+    expect(header(labelled.replace("team U {", 'team U { label "Shared (A.T)"'))).toBe(
+      "| from \\ to | Shared (A.T) | Shared (B.T) | Shared (A.T) (B.U) |",
+    );
+  });
+
   it("writes the organization below the name when the name does not fit", () => {
     const cards = (first: string, second: string, team: (owns: string) => string) => {
       const svg = renderTeamDependencyGraph(

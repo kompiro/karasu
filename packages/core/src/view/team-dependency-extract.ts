@@ -573,24 +573,27 @@ export interface TeamDisplayName {
 
 /**
  * What a projection calls each team, by its path: the label, or the id. The path is
- * written too when another team has the same id and name (#4250), or a path that
- * reads like the name. A model without such teams reads as it did before.
+ * written too when another team has the same id and name (#4250), or when the name
+ * reads like a team written with its path. A model without such teams reads as it
+ * did before.
  */
 export function teamDisplayNames(report: TeamDependencyReport): Map<string, TeamDisplayName> {
   const nameOf = (team: TeamDependencyTeam): string => team.label ?? team.id;
   const shared = (team: TeamDependencyTeam): string => JSON.stringify([team.id, nameOf(team)]);
   const seen = new Map<string, number>();
   for (const team of report.teams) seen.set(shared(team), (seen.get(shared(team)) ?? 0) + 1);
-  const paths = new Set(report.teams.map((team) => team.path));
+  const withPath = ({ label, path }: TeamDependencyTeam): string =>
+    label === undefined ? path : `${label} (${path})`;
+  // Every form a path can appear in, so that no name written alone equals one of them.
+  const reserved = new Set(report.teams.flatMap((team) => [team.path, withPath(team)]));
   return new Map(
     report.teams.map((team): [string, TeamDisplayName] => {
-      const { label, path } = team;
+      const { path } = team;
       const name = nameOf(team);
-      if (seen.get(shared(team)) === 1 && !paths.has(name)) {
+      if (seen.get(shared(team)) === 1 && !reserved.has(name)) {
         return [path, { full: name, name }];
       }
-      const full = label === undefined ? path : `${label} (${path})`;
-      return [path, { full, name, organization: parseNodePathRefId(path)[0] }];
+      return [path, { full: withPath(team), name, organization: parseNodePathRefId(path)[0] }];
     }),
   );
 }
