@@ -21,11 +21,13 @@ parser を TypeScript（以下 TS）から Rust に移して wasm で動かす�
 
 言語は Rust に決まっている（kompiro、2026-12-24）。parser の完了でいったん止まり、結果を見て続きを決めることも決まっている。
 
+**これは spike で、`main` には入れない**（kompiro、2026-12-24）。この文書を含むすべての変更を `spike/wasm-rust` に集める。
+
 kompiro が見る節目は 3 つで、この文書では次のように呼ぶ。
 
 - **確認 1**: この文書に合意する
 - **確認 2**: parser の移植が終わり、続けるかを決める
-- **確認 3**: 描画の移植が終わり、`main` に入れるかを決める
+- **確認 3**: 描画の移植が終わり、spike の結論を出す
 
 ## 現状（インベントリ）
 
@@ -72,7 +74,7 @@ AST をそのまま JSON にすると、次の 4 つが失われる。
   `connect-src 'none'` なので、別ファイルの wasm を取得できない
 - lexer は Unicode の文字の分類（`\p{L}`、`\p{M}`、`\p{N}`、`\p{scx=…}`）を、`parser/link-url.ts` は `new URL()` を使う。Rust の標準
   ライブラリにはどちらも無い
-- 確認 2 までは統合ブランチに置き、`main` と配布物を変えない
+- 変更は `spike/wasm-rust` に置き、`main` と配布物を変えない。配布したくなったら、別の Issue と設計から始める
 - 対象外: `translate`、LSP サーバー、app の UI、CLI のコマンド
 
 ## 検討した選択肢
@@ -114,8 +116,8 @@ AST をそのまま JSON にすると、次の 4 つが失われる。
   結果も環境で変わりうるので、比べる相手をこの Node に固定する
 - **例外の案（確認 1 で了解を求める）**: 対にならないサロゲートを含むソースは比べず、Rust 版が panic しないことだけを確かめる。
   仕様（`docs/spec/syntax.md` の「Other non-ASCII」）は、タグの中などでこれを書かれたまま保つと定めるが、Rust の文字列では
-  表せない。UTF-8 のファイルからは生じず、JS の文字列を直接渡したときだけ起きる。Rust 版を配布するなら、その前に、
-  仕様に合わせるか仕様を変えるかを決める
+  表せない。UTF-8 のファイルからは生じず、JS の文字列を直接渡したときだけ起きる。配布しない spike なので、
+  結論に制限として書くだけにする
 - lexer の単位では、token 列（trivia を含む）と、TS 側が直接使う関数（`isBareWord`、`isIdentStart` など）と予約語の表を比べる
 - 次の 2 つは、JSON で表せないので正規化で落とす。落とした影響は、parser を差し替えて既存のテストを走らせて確かめる
   - `undefined` のプロパティは、無いプロパティと同じとみなす
@@ -190,26 +192,33 @@ TS 版のバグを見つけたときは止まらない。Rust 版は TS 版に�
 
 報告には、上の表に加えて、kompiro に聞いた回数、やり直した回数、使った token、検査が見逃して後で見つかった誤りを書く。
 
-選ぶのは次の 3 つである。
+選ぶのは次の 2 つである。どちらでも `main` には入れない。
 
-- **描画へ進む。** parser だけでは配布しない。利用者の利点が無く、TS と Rust の二重の保守だけが増えるため
-- **parser だけを配布する。** TS に残る索引と検査（2,294 行）と lexer の保守が二重になる。それを引き受けてもよい理由が見つかったとき
-- **やめる。** 結果を ADR に残し、統合ブランチを消す
+- **描画へ進む。** 段階 3 の設計から始める
+- **ここで終える。** 結論を #4257 に書く
+
+結論には、もし本番に使うなら何が要るかも書く。わかっている費用は、TS に残る索引と検査（2,294 行）と lexer の保守が二重になることである。
+
+### ブランチの使い方
+
+- 作業は `spike/wasm-rust` から切ったブランチで行い、`spike/wasm-rust` を base にした PR でマージする
+- 確認 1〜3 に当たる PR は kompiro が判断する。間の PR は、一致検査と workflow が通れば進行役がマージする
+- base が `main` でない PR には CodeRabbit と `main` 向けの CI が走らない。代わりに段階 1 の workflow と確認役が見る
 
 ### 実装の指針
 
 **段階 1: 検査と骨組み（移植はしない）**
 
-1. 統合ブランチ `feat/4257-rust-core` を切り、`rust-toolchain.toml` で版を固定した Rust を rustup で入れるスクリプトを足す。devcontainer は `main` の checkout
-   から作られるので、イメージ（`.devcontainer/Dockerfile`）は `main` に入れると決めるまで変えない
-2. 固定値を返すだけの wasm を、確認 2 の上限（gzip 後 300 KB）に届く大きさまで、圧縮の効きにくい中身で膨らませて、上の「動く環境」のすべてで読み込む。app と `functions/` は、統合ブランチから切った `spike/4257-wasm-host-loading` を push して
-   preview で確かめる。preview の workflow は Rust をビルドしないので、spike には `.wasm` をコミットする。`packages/nest` の Worker と
+1. `rust-toolchain.toml` で版を固定した Rust を rustup で入れるスクリプトを足す。devcontainer は `main` の checkout
+   から作られるので、イメージ（`.devcontainer/Dockerfile`）は変えない
+2. 固定値を返すだけの wasm を、確認 2 の上限（gzip 後 300 KB）に届く大きさまで、圧縮の効きにくい中身で膨らませて、上の「動く環境」のすべてで読み込む。app と `functions/` は、
+   `spike/wasm-rust` への push がデプロイする preview で確かめる。preview の workflow は Rust をビルドしないので、`.wasm` もコミットする。`packages/nest` の Worker と
    viewer は `wrangler dev` で確かめる。CLI、`karasu serve` の app（`.wasm` の
    MIME type が今は無い）、拡張、webview、LSP サーバーは、開発時の配置だけでなく、tarball と `.vsix` でも
    確かめる（TPL-1024）
    <!-- absent-path-next-line: created by phase 1 of this design (#4257) -->
 3. `scripts/wasm-parity/` に一致検査を作り、検査そのものを確かめる
-4. 統合ブランチへの push で走る workflow を足す。`main` 向けの CI はこのブランチで走らないので、一致検査、`cargo test`、clippy に加えて、
+4. `spike/wasm-rust` への push と、それを base にする PR で走る workflow を足す。`main` 向けの CI はどちらでも走らないので、一致検査、`cargo test`、clippy に加えて、
    core のテスト、typecheck、lint、knip を走らせる。結果は Rust、TS のどちらの変更でも変わるので、パスで絞らない（TPL-1480）
 
 **段階 2: parser を移す**
@@ -225,25 +234,23 @@ TS 版のバグを見つけたときは止まらない。Rust 版は TS 版に�
    その checkout で走らせる。vitest の設定や環境変数での切り替えは `render-equivalence` の子プロセスに届かない。段階 1 の workflow にも足す。
    lexer を直接使う箇所は TS 版のまま残し、二重に持つ語彙は一致検査で縛る（TPL-1415）
 7. 週に 1 回と確認 2 の直前に `main` を merge し、期待値を作り直す。新しい不一致を、追従の作業一覧として扱う
-8. 確認 2 の報告を #4257 に書き、この文書に結果を足す。決定を ADR に昇格させる
+8. 確認 2 の報告を #4257 に書き、この文書に結果を足す。`main` に決定を残さないので、ADR には昇格させない
 
 **段階 3: 描画（確認 2 で進むと決めたときだけ）**
 
 9. 先に TS 版の `buildAllViewsSvg` の内訳を測る。TS のままで大きく縮むなら、そのことを報告してから進むかを決める
 10. 新しい Design Doc を書く。`toFixed` の丸め、三角関数、`localeCompare` は、Rust と JS で結果が変わりうる
-11. `main` へは stack に分けた PR で入れる。TS 版の削除は、既定を切り替えた後の別の決定にする
+11. 確認 3 の結論を #4257 に書いて閉じ、`spike/wasm-rust` を消す（`docs/process/spike.md`）。残したい証拠は先に Issue へ写す
 
 ### 影響範囲・マイグレーション
 
 - 既存ユーザーへの影響: 確認 2 まで無い
 - ドキュメント更新: 確認 2 まで無い
 - AT: 段階 1 と 2 は利用者の操作を変えないので足さない。上の自動の検査を受け入れの基準とする
-- 着手の時期: 段階 1 は、2026-12-27 のリリースの準備と、[#4251](https://github.com/kompiro/karasu/pull/4251)、
-  [#4254](https://github.com/kompiro/karasu/pull/4254)、[#3720](https://github.com/kompiro/karasu/issues/3720) の実装のマージの後に始める。
-  その時点の `main` を最初の基準コミットにする
+- 着手の時期: 確認 1 の後すぐに始める。`main` に入れないので、リリースや `main` で進む PR を待たない。`spike/wasm-rust` を切った
+  コミット（991bc0f0f）を最初の基準にし、core を変える PR（[#4251](https://github.com/kompiro/karasu/pull/4251) など）は手順 7 で追う
 
 ## 未解決の問い / 決めないこと
 
-- wasm の配り方（JS に埋め込むか、別ファイルにするか、環境ごとに入口を分けるか）。段階 1 の骨組みで測って決める
+- wasm の読み込み方（JS に埋め込むか、別ファイルにするか、環境ごとに入口を分けるか）。段階 1 の骨組みで測って決める
 - 描画の移植の順序と境界。段階 3 の Design Doc で決める
-- Rust の依存の更新とライセンスの検査を、今の Dependabot と `check:licenses` にどう載せるか。`main` に入れると決めたときに決める
