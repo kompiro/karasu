@@ -44,6 +44,7 @@ for (const colorScheme of ["dark", "light"] as const) {
             return {
               name: tr.querySelector("code")?.textContent,
               size: [box?.width, box?.height],
+              visible: svg?.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
               paints: [...(svg?.children ?? [])].flatMap((shape) => {
                 const { fill, stroke } = getComputedStyle(shape);
                 // Shapes with no `fill` are straight strokes: they have no inside
@@ -61,6 +62,7 @@ for (const colorScheme of ["dark", "light"] as const) {
       expect(icons.length).toBeGreaterThanOrEqual(30);
       for (const icon of icons) {
         expect(icon.size, icon.name!).toEqual([20, 20]);
+        expect(icon.visible, icon.name!).toBe(true);
         expect(icon.paints, icon.name!).toContain(ink);
         expect([ink, surface], icon.name!).toEqual(expect.arrayContaining(icon.paints));
       }
