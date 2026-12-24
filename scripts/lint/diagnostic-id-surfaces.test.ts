@@ -41,7 +41,7 @@ const ID_OWNERS = [
   "packages/lsp/src/diagnostics.ts",
 ];
 const CATALOG_LINK =
-  /\bdiagnosticsCatalogUrl\b|\bDOCS_SITE_ROUTES\.diagnostics\b|spec\/diagnostics\b/g;
+  /\bdiagnosticsCatalogUrl\b|\bDOCS_SITE_ROUTES\.diagnostics\b|spec\/diagnostics\b(?!\.)/g;
 /** Scanned by `packages/cli/src/diagnostic-output.test.ts`. */
 const CLI = "packages/cli/";
 
