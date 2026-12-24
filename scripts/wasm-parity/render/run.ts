@@ -54,6 +54,8 @@ function recording(): string {
       "record.vitest.config.ts",
       "models.ts",
       "random-model.ts",
+      "random-views.ts",
+      "view-calls.ts",
       "encode.ts",
       "units.ts",
       "routing.ts",
@@ -122,6 +124,7 @@ async function corpusOf(reference: string): Promise<Corpus> {
   const makers = [
     "corpus.ts",
     "render-mutations.ts",
+    "view-mutations.ts",
     "generated.ts",
     "generated-routing.ts",
     "encode.ts",

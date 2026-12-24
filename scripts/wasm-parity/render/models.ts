@@ -14,12 +14,15 @@ import type { KrsFile } from "../../../packages/core/src/types/ast.ts";
 import type { StyleSheet } from "../../../packages/core/src/types/style.ts";
 import { StyleParser } from "../../../packages/core/src/parser/style-parser.ts";
 import { randomModel } from "./random-model.ts";
+import { drawOtherViews, randomViews } from "./random-views.ts";
 import { buildManifest, mergeInputs, type Entry } from "../../render-equivalence/inputs.ts";
 
 const ROOT = join(import.meta.dirname, "../../..");
 
 /** How many models `randomModel` adds. */
 const RANDOM_MODELS = 60;
+/** How many `randomViews` adds, for the views beside the system view. */
+const RANDOM_VIEWS = 160;
 
 interface Loaded {
   krsFile: KrsFile;
@@ -55,6 +58,15 @@ function drawEverySetting({ krsFile, styleSheets }: Loaded): void {
   }
 }
 
+/** A made-up model, which must be one without errors. */
+function parsed({ krs, style }: { krs: string; style: string }) {
+  const { value: krsFile, diagnostics } = Parser.parse(krs);
+  const sheet = StyleParser.parse(style, "random.krs.style");
+  const errors = [...diagnostics, ...sheet.diagnostics].filter((d) => d.severity === "error");
+  expect({ krs, errors }).toEqual({ krs, errors: [] });
+  return { krsFile, sheet: sheet.value };
+}
+
 export function recordModels(part: number, parts: number): void {
   it(`draws part ${part + 1} of ${parts}`, async () => {
     const work = mkdtempSync(join(tmpdir(), "wasm-parity-models-"));
@@ -63,14 +75,18 @@ export function recordModels(part: number, parts: number): void {
       const large: Entry = { kind: "fence", name: "large", source: generateLargeModel() };
       const own = [...entries, large].filter((_, i) => i % parts === part);
       expect(own.length).toBeGreaterThan(0);
-      for (const entry of own) drawEverySetting(await load(entry));
+      for (const entry of own) {
+        const loaded = await load(entry);
+        drawEverySetting(loaded);
+        drawOtherViews(loaded.krsFile, loaded.styleSheets);
+      }
+      for (let i = part; i < RANDOM_VIEWS; i += parts) {
+        const { krsFile, sheet } = parsed(randomViews(`views ${i}`));
+        drawOtherViews(krsFile, [sheet]);
+      }
       for (let i = part; i < RANDOM_MODELS; i += parts) {
-        const { krs, style } = randomModel(`model ${i}`);
-        const { value: krsFile, diagnostics } = Parser.parse(krs);
-        const sheet = StyleParser.parse(style, "random.krs.style");
-        const errors = [...diagnostics, ...sheet.diagnostics].filter((d) => d.severity === "error");
-        expect({ krs, errors }).toEqual({ krs, errors: [] });
-        drawEverySetting({ krsFile, styleSheets: [sheet.value] });
+        const { krsFile, sheet } = parsed(randomModel(`model ${i}`));
+        drawEverySetting({ krsFile, styleSheets: [sheet] });
       }
     } finally {
       rmSync(work, { recursive: true, force: true });

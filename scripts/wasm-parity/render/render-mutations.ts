@@ -119,7 +119,7 @@ export function mutateRender(args: unknown[], random: Random): void {
       },
       () => {
         for (let i = 1 + random(6); i > 0; i--) {
-          const { sameEdge: _, ...edge } = of(edges);
+          const { sameObject: _, ...edge } = of(edges);
           edges.push({ ...edge, from: of(cards)?.id ?? edge.from, to: of(cards)?.id ?? edge.to });
         }
       },

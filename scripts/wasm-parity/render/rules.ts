@@ -33,6 +33,16 @@ const routing = (file: string, from: string, to: string): Rule => ({
   to,
 });
 
+/** A rule of a view beside the system view. */
+const view =
+  (unit: RenderUnit, file: string) =>
+  (from: string, to: string): Rule => ({ unit, file: `renderer/${file}.ts`, from, to });
+const deploy = view("deploy", "deploy-layout");
+const org = view("org", "org-renderer");
+const orgTree = view("org-tree", "org-tree-renderer");
+const teamGraph = view("team-graph", "team-dependency-graph");
+const matrix = view("matrix", "matrix-svg");
+
 /**
  * Rules of the routing that an independent review found noticed too little (`line`
  * in the reference then), as far as the made-up canvases reach them now.
@@ -104,6 +114,65 @@ export const RULES: Record<string, Rule> = {
     "return a.from < b.from ?",
     "const by = (p: string, q: string) => Buffer.compare(Buffer.from(p), Buffer.from(q));\n  if (a.from !== b.from || a.to !== b.to) return by(a.from, b.from) || by(a.to, b.to);\n  return a.from < b.from ?",
   ),
+  "a container keeps its last layer": deploy("if (newLayer > (layer.get(successor) ?? 0)) {", "{"),
+  "one container more in a row": deploy("colInRow >= columnCount", "colInRow > columnCount"),
+  "a unit twice in a container": deploy("if (griddedKeys.has(key)) return false;", ""),
+  "job containers stay on the graph": deploy(
+    'classifiedGroups.filter((g) => g.kindBand !== "job")',
+    "classifiedGroups",
+  ),
+  "no line upwards": deploy("} else if (from.y > to.y) {", "} else if (false) {"),
+  "a wrap by width not reported": deploy("if (!reachedColumnCap) widthBound = true;", ""),
+  "no room below the last row": deploy("currentY = currentY - ROW_GAP + OUTER_PADDING;", ""),
+  "a schedule is no description": view("deploy", "deploy-unit-grid")(
+    "p.runtime ?? p.type ?? p.image ?? p.schedule",
+    "p.runtime ?? p.type ?? p.image",
+  ),
+  "three units are gridded": view("deploy", "deploy-unit-grid")(
+    "units.length <= MAX_SINGLE_COLUMN_UNITS",
+    "units.length < MAX_SINGLE_COLUMN_UNITS",
+  ),
+  "three owned nodes above the counts": org(
+    "team.properties.owns.length > 3 && hasCountText ? 2 : 3",
+    "3",
+  ),
+  "one diff state for teams of one id": org(
+    "options?.teamDiffState?.get(team) ?? options",
+    "options",
+  ),
+  "two members in the singular": org('memberCount > 1 ? "s"', 'memberCount > 2 ? "s"'),
+  "a team linked by its bare id": view("org", "org-card")(
+    "path ? nodePathRefId(path) : team.id",
+    "team.id",
+  ),
+  "no grid-columns for members": orgTree(
+    "hint !== undefined && hint > 0 ? hint : MEMBERS_PER_ROW",
+    "MEMBERS_PER_ROW",
+  ),
+  "members right below the sub-teams": orgTree(
+    "childrenBlockHeight += V_GAP + mh;",
+    "childrenBlockHeight += mh;",
+  ),
+  "a row of members lower than its team": orgTree(
+    "return Math.max(TEAM_H, childrenBlockHeight);",
+    "return childrenBlockHeight || TEAM_H;",
+  ),
+  "empty columns kept": teamGraph("layer.set(id, compact.get(value) ?? 0)", "layer.set(id, value)"),
+  "two dependencies of a pair on one curve": teamGraph("rankOfPair.get(pair) ?? 0", "0"),
+  "a skipped column passed above": teamGraph(
+    "const forward = gap > H_GAP;",
+    "const forward = false;",
+  ),
+  "overlaps not counted": teamGraph("(report.overlaps?.length ?? 0) > 0", "false"),
+  "a nested pair drawn in full": teamGraph('dep.relation === "nested"', "false"),
+  "a write cell unmarked": matrix("if (cell.isWrite) return WRITE_FILL;", ""),
+  "an undeclared cell unmarked": matrix(
+    "!cell.declared && cell.recognized.size === 0 && !cell.hasUnknown",
+    "false",
+  ),
+  "an emoji as wide as a kanji": matrix("code >= 0x20000", "code >= 0x10000"),
+  "no note on rows left out": matrix("if (matrix.omitted.rows > 0)", "if (false)"),
+  "unknown verbs in their first order": matrix("Array.from(set).sort()", "Array.from(set)"),
 };
 
 /** Copies the core at `from` to `into` with one rule changed. */

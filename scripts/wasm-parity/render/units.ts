@@ -3,11 +3,21 @@
 // version runs, and turns a call into the value that is compared.
 
 import { differences } from "./compare.ts";
-import { captureLayout, captureRender, restoreRender } from "./render-call.ts";
+import { captureLayout, captureRender, restoreRender, restoreShared } from "./render-call.ts";
 import { routing } from "./routing.ts";
 import { svgParts } from "./svg.ts";
+import { captureDeploy, captureDeployLayout, captureOrg, captureOrgTree } from "./view-calls.ts";
 
-export type RenderUnit = "crossing-marks" | "label-placement" | "routing" | "render";
+export type RenderUnit =
+  | "crossing-marks"
+  | "label-placement"
+  | "routing"
+  | "render"
+  | "deploy"
+  | "org"
+  | "org-tree"
+  | "team-graph"
+  | "matrix";
 
 /**
  * `recorded`: a call the core tests or the drawn models made. `mutated`: one of
@@ -60,21 +70,20 @@ interface Source {
   capture?: Capture;
 }
 
-/** What `render()` gives, encoded. */
+/** What a unit that draws gives, encoded: the SVG, and what else it answers. */
 interface Drawing {
-  placement: unknown;
   svg: string;
-  diagnostics: unknown;
+  [field: string]: unknown;
 }
 /** The SVG has two decimals: half a step from the coordinates, and half from the rounding. */
 const SVG_TOLERANCE = 0.02 + 1e-6;
 
 function compareDrawings(expected: unknown, actual: unknown): string[] {
-  const [a, b] = [expected as Drawing, actual as Partial<Drawing>];
-  const { svg, ...rest } = b;
-  const placed = differences({ placement: a.placement, diagnostics: a.diagnostics }, rest);
-  if (a.svg === svg) return placed;
-  const drawn = differences(svgParts(a.svg), svgParts(String(svg)), 5, SVG_TOLERANCE);
+  const { svg: a, ...expectedRest } = expected as Drawing;
+  const { svg: b, ...actualRest } = actual as Partial<Drawing>;
+  const placed = differences(expectedRest, actualRest);
+  if (a === b) return placed;
+  const drawn = differences(svgParts(a), svgParts(String(b)), 5, SVG_TOLERANCE);
   return [...placed, ...drawn.map((difference) => `.svg${difference}`)];
 }
 
@@ -132,6 +141,54 @@ export const RENDER_UNITS: Record<
       const placement = core.layoutOf(() => (svg = entry(...call)));
       return { placement, svg, diagnostics };
     },
+    compare: compareDrawings,
+  },
+  deploy: {
+    module: "renderer/deploy-renderer.ts",
+    name: "renderDeploy",
+    capture: captureDeploy,
+    also: {
+      module: "renderer/deploy-layout.ts",
+      name: "layoutDeploy",
+      capture: captureDeployLayout,
+    },
+    often: 40,
+    run: (entry, args) => {
+      const [slice, styles, display, options] = args as [unknown, unknown, unknown, object?];
+      const diagnostics: unknown[] = [];
+      const svg = entry(slice, styles, display, { ...options, diagnosticSink: diagnostics });
+      return { svg, diagnostics };
+    },
+    compare: compareDrawings,
+  },
+  org: {
+    module: "renderer/org-renderer.ts",
+    name: "renderOrgView",
+    capture: captureOrg,
+    often: 40,
+    run: (entry, args) => ({ svg: entry(...restoreShared(args)) }),
+    compare: compareDrawings,
+  },
+  "org-tree": {
+    module: "renderer/org-tree-renderer.ts",
+    name: "renderOrgTreeView",
+    capture: captureOrgTree,
+    often: 40,
+    run: (entry, args) => ({ svg: entry(...args) }),
+    compare: compareDrawings,
+  },
+  "team-graph": {
+    module: "renderer/team-dependency-graph.ts",
+    name: "renderTeamDependencyGraph",
+    often: 40,
+    run: (entry, args) => ({ svg: entry(...args) }),
+    compare: compareDrawings,
+  },
+  matrix: {
+    module: "renderer/matrix-svg.ts",
+    name: "renderMatrixAsSvg",
+    often: 40,
+    run: (entry, args) => ({ svg: entry(...args) }),
     compare: compareDrawings,
   },
 };
