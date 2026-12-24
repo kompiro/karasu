@@ -146,7 +146,8 @@ round-trip テストは、コメントがどこに出ても、あるいは消え
 - [ ] **同じ AST になる綴りが複数あるとき、出力テキストの綴りを pin したか**（#2650。AST 等価のテストはこの領域を見ない。前提として、その綴りを復元できる情報が AST に残っている必要がある — 上記「AST 等価は綴りの保存を意味しない」節）
 - [ ] `--check` / dry-run モードで idempotent か（同じ入力に 2 回かけて差分が出ないか）
 - [ ] **新しく出力する行のコメントが、その行の上か行末に残るか**（#3263）。AST に位置が無い行は、トークン列から位置を引かないとコメントを付けられない
-- [ ] 元のコードで使われていた構文の variations すべてに対して動作するか（quoted ID / bare ID / dot-notation / 特殊文字を含む ID / 予約語と衝突する ID）
+- [ ] formatter の出力が、元のコードで使われていた構文の variations すべてに対して読み戻せるか（quoted ID / bare ID / dot-notation / 特殊文字を含む ID / 予約語と衝突する ID） [guard: `packages/core/src/formatter/formatter-top-level-coverage.test.ts`, `packages/core/src/formatter/formatter-property-coverage.test.ts`]
+- [ ] formatter の外で `.krs` の id を書く箇所（translate、診断のヒントに path を書く `edge-scope-hint.ts` など）も、同じ variations の id を読み戻せる形で書くか。`quoteId` / `quotedIdLiteral` を通すか、lexer が 1 語の裸の id として読み、予約語にならない形だけを作る。上の項目のテストは `format()` の出力しか見ないので、ここは通らない
 - [ ] **parser が受理する構文を漏れなく出力するか**。変換層が AST のプロパティを手で列挙している箇所（`printFile` の top-level リストなど）は、期待集合を型・スキーマから導出したテストで網羅性を固定したか（#2076） [guard: `packages/core/src/formatter/formatter-top-level-coverage.test.ts`, `packages/core/src/formatter/formatter-property-coverage.test.ts`]
 - [ ] **ネストされた構文も、それを描く emit 経路すべてで round-trip するか**。`KrsFile` の top-level 配列から導出したガードは**ノード内の構文を守らない**。スコープ内 `boundary`（#2036 slice A で `fmt` が黙って削除した実例）や `annotationParams`（#2571）のように per-node に持つ構文は、ネスト位置ごとに round-trip テストを用意し、1 プロパティに複数の emit 経路があるとき（`renderNode` / `renderTeam` など）は fixture を経路ごとに回す。#2571 は片方がパラメータのみ、もう片方がアノテーション丸ごとを落としていた
 - [ ] 新しい top-level 構文 / AST プロパティを足したとき、変換層に配線し忘れると **テストか typecheck が落ちる**か [guard: `packages/core/src/formatter/formatter-top-level-coverage.test.ts`, `packages/core/src/formatter/formatter-property-coverage.test.ts`]
@@ -175,7 +176,16 @@ round-trip テストは、コメントがどこに出ても、あるいは消え
 
 - `packages/core/src/formatter/formatter.test.ts`
 - `packages/core/src/formatter/formatter-top-level-coverage.test.ts`（top-level 構文の網羅性ガード）
-- `packages/core/src/formatter/formatter-property-coverage.test.ts`（ノードのプロパティの網羅性ガード。#3101。同じ fixture でコメントの置き場所も検査する。#3263）
+- `packages/core/src/formatter/formatter-property-coverage.test.ts`（ノードのプロパティと、ノード・エッジ・各ブロックのフィールドの網羅性ガード。#3101、#4014。同じ fixture でコメントの置き場所も検査する。#3263）。
+- `packages/core/src/formatter/formatter-top-level-coverage.test.ts` と `packages/core/src/formatter/formatter-property-coverage.test.ts` の「ids that need quotes」（id の綴りの項目）。型から登録を強制した全 fixture の id を、`packages/core/src/testing/hostile-ids.ts` の `HOSTILE_RESPELLINGS` の種類ごとに書き換え（宣言と参照の両方。入力は `quoteId` を通さず常に引用符で書く）、format して読み戻した AST が書き換えた入力の AST と同じで、2 回目の format で変わらないことを確かめる
+  - **綴りの種類**: `-` と空白、`"` と `\` に `//`・`#`・波括弧を添えたもの、CJK と BMP 外の文字に全角空白（U+3000）を添えたもの、lexer で測った「語を続けられるが始められない ASCII の文字」（今は数字）を先頭に置いたもの、予約語、そして lexer で測った「裸の語を続けられない ASCII の記号」1 文字ずつ（空白を含まないので、空白や一部の記号だけを見て引用符を付ける判定が裸で出す形を捕まえる。`.` もここに入り、裸で出すと path に読まれる。`DB.T` のような path では segment ごとに引用符が付く）。予約語は lexer のキーワードに parser が値で見るブロックのキーワード（`store` など）を足した集合で、fixture をその数だけ回し、すべての id がすべての予約語になる。裸の id は書き換える前の fixture が確かめる
+  - **どの語を id とみなすか**: parser で測る。fixture の裸の語を 1 つずつ引用符つきの目印に置き換え、エラーなしで読めて AST に目印がそのまま残る語を id とする（タグは id ではなく名前だが、引用符つきで書けるので同じように書き換わる）。`operations` の動詞、path の segment、`facets`、アノテーションの参照パラメータもこれで書き換わる。id にならなかった語は fixture ごとの一覧に固定してあり、書き換えから外れた語が出ると赤くなる
+  - **型が登録を強制する範囲**: 次のとおりで、ここに足したものは全種類に加わる: `KrsFile` の配列、ノードの `properties` のキー、全ノード kind の `properties` 以外のフィールド（`facets`、`tableRef` など）、エッジ・deploy のブロックと unit・organization・team・member・`boundary`・`facet`・`legend` のフィールド。登録するときに「印字する」か「`.krs` に書けない」（理由つき）を書く
+  - **強制しないもの**: これらの中に入れ子になった値の型のフィールド（`LinkEntry`・`ClientResource`・`ClientCapability`・`ResourceOperation`・`LegendEntry`・`ImportDeclaration` など）、新しいブロックの型の中のフィールド（ブロックを持つ `KrsFile` の配列や既存の型のフィールドには fixture が要るが、ブロック自身のフィールドの表は手で足す）、同じフィールドを別の kind に置いた形（フィールドごとに、どれか 1 つのノードにあれば足りる）、同じフィールドを別の経路で印字する場所（例: `operations` の CRUD 指定がある形とない形）、「`.krs` に書けない」と書いた理由の正しさ
+  - **import の名前**: 書き換えの対象に入らない。parser は import の名前に裸の id だけを受け取り（`import { "A" }` も `import { A."b" }` もエラー）、引用符の要る名前は AST に入らないので、formatter は読んだ名前を裸のまま書く。裸で書ける `store` を引用符で囲まないことは `tag-import-round-trip.test.ts` が見る。`formatter.ts` の残りの `quoteId` は、1 か所ずつ恒等関数に変えると、どの箇所でもこの 2 つのテストのどちらかが赤くなるのを確かめた（#4014）
+  - **赤くなるのを確かめた変更**: `quoteId` の判定を 1 種類ずつ壊す（`.` を裸で許す、`"` をエスケープしない、ASCII 以外を含む id を裸で出す）とその種類の行だけが赤くなる。`boundary` と `contains` の出力だけを `/[\s."\\]/u` とキーワードで判定する形に変えると、記号 1 文字と先頭の数字の行が赤くなる。`RESERVED_KEYWORDS` から `boundary` / `contains` / `facet` / `facets` / `operations` のどれか 1 つを外すと赤くなる。`store` を外しても赤くならない。今の文法では、fixture のどの位置でも裸の `store` は同じ AST に読み戻るためである
+  - **見ないもの**: `format()` の出力だけを見るので、formatter の外で `.krs` の綴りを書く箇所（translate、診断のヒントに path を書く `edge-scope-hint.ts` など）は通らない。fixture に引用符つきの文字列で書いた id は書き換えない（deploy の unit は裸の id で書いてある）。裸で書ける非 ASCII の id の種類は持たない
+- `packages/core/src/formatter/tag-import-round-trip.test.ts`（`import { store }` のように裸でしか書けない名前と、`["my tag"]` のように引用符の要るタグの往復。裸で書けるタグに引用符を付けないことも見る。#4014）
 - `packages/core/src/formatter/quote-id.test.ts`
 - `packages/core/src/formatter/quote-string.test.ts`（値のエスケープ規則 + 生補間の構造ガード）
 - `packages/core/src/formatter/escape-round-trip.test.ts`（各構文の hostile value round-trip）
