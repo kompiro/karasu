@@ -1,0 +1,254 @@
+/* eslint-disable no-console -- CLI entry point; the comparison's report is the job */
+// Compares the Rust port of the rendering with the TypeScript one, unit by unit (#4257).
+//
+//   pnpm wasm-parity:render                         every unit the port has to have
+//   pnpm wasm-parity:render --unit crossing-marks   one unit
+//   pnpm wasm-parity:render --show 123              arguments and both values of one public input
+//   pnpm wasm-parity:render --self-test             the check itself
+//
+// Numbers may differ by one rounding step (compare.ts); everything else is equal.
+// The expected values come from the commit in ../reference.txt.
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { availableParallelism, tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { fieldOf } from "../normalize.ts";
+import {
+  CACHE,
+  cached,
+  hashOf,
+  hiddenKey,
+  must,
+  REFERENCE,
+  referenceCore,
+  ROOT,
+} from "../shared.ts";
+import { differences } from "./compare.ts";
+import { buildRenderCorpus } from "./corpus.ts";
+import { RENDER_FAULTS } from "./faults.ts";
+import { RENDER_UNITS, type Answer, type RenderInput, type RenderUnit } from "./units.ts";
+
+const UNITS = Object.keys(RENDER_UNITS) as RenderUnit[];
+const SHARDS = Math.min(6, availableParallelism());
+const ownFile = (name: string) => readFileSync(join(import.meta.dirname, name), "utf8");
+
+type Answers = (Answer | undefined)[];
+
+function recording(): string {
+  const read = ["packages/core/src", "examples", "docs/acceptance"];
+  if (must("git", ["status", "--porcelain", ...read]) !== "") {
+    throw new Error(`${read.join(", ")}: uncommitted changes. The recording is kept per commit.`);
+  }
+  const key = hashOf(
+    ...read.map((path) => must("git", ["rev-parse", `HEAD:${path}`])),
+    ...["record.setup.ts", "record.vitest.config.ts", "models.ts", "encode.ts", "units.ts"].map(
+      ownFile,
+    ),
+  );
+  return cached(join(CACHE, `recorded-render-${key}`), (into) => {
+    console.log("Recording what the core tests and all models draw (about 30 s, once)...");
+    must(
+      "pnpm",
+      ["exec", "vitest", "run", "--config", join(import.meta.dirname, "record.vitest.config.ts")],
+      { env: { ...process.env, KARASU_RECORD_DIR: into } },
+    );
+  });
+}
+
+function child(side: string, corpusFile: string, selection: string, units = UNITS) {
+  const dir = mkdtempSync(join(tmpdir(), "wasm-parity-render-"));
+  const out = join(dir, "out.jsonl");
+  return new Promise<[number, Answer][]>((resolve, reject) => {
+    const process_ = spawn(
+      process.execPath,
+      [
+        "--import",
+        "tsx",
+        join(import.meta.dirname, "child.ts"),
+        side,
+        corpusFile,
+        out,
+        selection,
+        units.join(","),
+      ],
+      { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"] },
+    );
+    process_.on("error", reject);
+    process_.on("exit", (code, signal) => {
+      if (code !== 0)
+        reject(new Error(`the ${side.split("|")[0]} side ended with ${signal ?? code}`));
+      else {
+        const lines = readFileSync(out, "utf8").split("\n").filter(Boolean);
+        resolve(lines.map((line) => JSON.parse(line) as [number, Answer]));
+      }
+      rmSync(dir, { recursive: true, force: true });
+    });
+  });
+}
+
+async function answers(side: string, corpusFile: string, units = UNITS): Promise<Answers> {
+  const shards = Array.from({ length: SHARDS }, (_, i) =>
+    child(side, corpusFile, `${i}/${SHARDS}`, units),
+  );
+  const out: Answers = [];
+  for (const shard of await Promise.all(shards)) for (const [i, a] of shard) out[i] = a;
+  return out;
+}
+
+interface Corpus {
+  file: string;
+  inputs: RenderInput[];
+  expected: Answers;
+}
+
+async function corpusOf(reference: string): Promise<Corpus> {
+  const inputs = buildRenderCorpus(recording(), hiddenKey());
+  const text = inputs.map((input) => JSON.stringify(input)).join("\n");
+  const file = join(CACHE, `corpus-render-${hashOf(text)}.jsonl`);
+  if (!existsSync(file)) writeFileSync(file, text, { mode: 0o600 });
+  const own = ["child.ts", "units.ts", "encode.ts"].map(ownFile);
+  const key = hashOf(file, REFERENCE, process.version, ...own);
+  const expectedFile = join(CACHE, `expected-render-${key}.json`);
+  if (!existsSync(expectedFile)) {
+    writeFileSync(expectedFile, JSON.stringify(await answers(reference, file)), { mode: 0o600 });
+  }
+  const expected = JSON.parse(readFileSync(expectedFile, "utf8")) as Answers;
+  // A changed call may be one the TypeScript version cannot take; a recorded one must not be.
+  const broken = inputs.findIndex(
+    ({ kind }, i) => kind === "recorded" && !("value" in (expected[i] ?? {})),
+  );
+  if (broken !== -1) {
+    throw new Error(`no expected value for ${broken}: ${JSON.stringify(expected[broken])}`);
+  }
+  return { file, inputs, expected };
+}
+
+/** Where one answer differs from the expected one; nothing when they agree. */
+function mismatch(expected: Answer | undefined, actual: Answer | undefined): string[] {
+  // Nothing to compare with: the port only has to come back, with a value or an error.
+  if (expected === undefined || !("value" in expected)) return actual === undefined ? ["."] : [];
+  if (actual === undefined || !("value" in actual)) {
+    return [`(no value): ${JSON.stringify(actual).slice(0, 300)}`];
+  }
+  return differences(expected.value, actual.value);
+}
+
+function report({ inputs, expected }: Corpus, units: RenderUnit[], actual: Answers): number {
+  const rows: Record<string, Record<string, number>> = {};
+  const groups = new Map<string, { count: number; first: number; example: string }>();
+  const size = (i: number) => JSON.stringify(inputs[i]?.args).length;
+  let bad = 0;
+  inputs.forEach(({ unit, kind, hidden }, i) => {
+    if (!units.includes(unit)) return;
+    const row = (rows[`${unit} ${kind}`] ??= {
+      inputs: 0,
+      differ: 0,
+      hidden: 0,
+      "hidden differ": 0,
+    });
+    row[hidden ? "hidden" : "inputs"]!++;
+    const found = mismatch(expected[i], actual[i]);
+    if (found.length === 0) return;
+    bad++;
+    row[hidden ? "hidden differ" : "differ"]!++;
+    if (hidden) return;
+    for (const field of new Set(found.map(fieldOf))) {
+      const example = found.find((d) => fieldOf(d) === field) ?? "";
+      const group = groups.get(`${unit} ${field}`);
+      if (group === undefined) groups.set(`${unit} ${field}`, { count: 1, first: i, example });
+      else {
+        group.count++;
+        if (size(i) < size(group.first)) Object.assign(group, { first: i, example });
+      }
+    }
+  });
+  console.table(rows);
+  // The key that hides inputs differs per machine: a CI log could show what is hidden elsewhere.
+  if (groups.size > 0 && process.env.CI === undefined) {
+    console.log("Where the public inputs differ (expected -> actual), smallest input of each:");
+    const sorted = [...groups].sort((a, b) => b[1].count - a[1].count).slice(0, 25);
+    for (const [key, { count, first, example }] of sorted) {
+      console.log(`  ${count} x ${key}\n      input ${first}: ${example}`);
+    }
+    console.log("Run with --show <input> for the arguments and both values.");
+  }
+  return bad;
+}
+
+async function selfTest(corpus: Corpus, reference: string): Promise<boolean> {
+  const differs = (actual: Answers) =>
+    corpus.inputs.flatMap(({ unit }, i) =>
+      actual[i] !== undefined && mismatch(corpus.expected[i], actual[i]).length > 0 ? [unit] : [],
+    );
+  const same = differs(await answers(reference, corpus.file)).length;
+  console.log(`TypeScript against itself: ${same} of ${corpus.inputs.length} differ (expected 0)`);
+  const seen = await Promise.all(
+    Object.entries(RENDER_FAULTS).map(async ([name, { units }]) => {
+      const found: Answers = [];
+      for (const [i, a] of await child(`${reference}|${name}`, corpus.file, "0/4")) found[i] = a;
+      const bad = differs(found);
+      const missed = units.filter((unit) => !bad.includes(unit));
+      console.log(
+        missed.length === 0
+          ? `seen in ${bad.length}: ${name}`
+          : `NOT SEEN in ${missed.join(", ")}: ${name}`,
+      );
+      return missed.length === 0;
+    }),
+  );
+  return same === 0 && seen.every(Boolean);
+}
+
+async function main(): Promise<number> {
+  const { values } = parseArgs({
+    options: {
+      unit: { type: "string", multiple: true },
+      show: { type: "string" },
+      "self-test": { type: "boolean", default: false },
+      port: { type: "string", default: join(ROOT, "packages/core-wasm") },
+    },
+  });
+  const units = (values.unit ?? UNITS) as RenderUnit[];
+  const unknown = units.filter((unit) => !UNITS.includes(unit));
+  if (unknown.length > 0)
+    throw new Error(`no such unit: ${unknown.join(", ")}. Units: ${UNITS.join(", ")}`);
+  const reference = `typescript|${referenceCore()}`;
+  const corpus = await corpusOf(reference);
+  if (values["self-test"]) return (await selfTest(corpus, reference)) ? 0 : 1;
+  const port = `rust|${values.port}`;
+
+  if (values.show !== undefined) {
+    const i = Number(values.show);
+    const input = corpus.inputs[i];
+    if (input === undefined || input.hidden)
+      throw new Error(`input ${values.show} does not exist or is hidden`);
+    const total = corpus.inputs.length;
+    const [found] = await child(port, corpus.file, `${i}/${total}`);
+    const actual = found?.[1];
+    const expected = corpus.expected[i];
+    console.log(
+      JSON.stringify({ input, expected, actual, differ: mismatch(expected, actual) }, null, 1),
+    );
+    return 0;
+  }
+
+  const actual = await answers(port, corpus.file, units);
+  // A unit that is gone fails the run instead of being left out of it (TPL-2786).
+  const absent = units.filter((unit) => {
+    const own = corpus.inputs.flatMap((input, i) => (input.unit === unit ? [actual[i]] : []));
+    return own.every((a) => a !== undefined && "missing" in a);
+  });
+  if (absent.length > 0) throw new Error(`the port does not have ${absent.join(", ")}`);
+  const bad = report(corpus, units, actual);
+  console.log(bad === 0 ? "All inputs match." : `${bad} inputs differ.`);
+  return bad === 0 ? 0 : 1;
+}
+
+void main().then(
+  (code) => (process.exitCode = code),
+  (error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  },
+);
