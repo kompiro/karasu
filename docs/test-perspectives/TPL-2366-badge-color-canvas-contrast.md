@@ -50,7 +50,8 @@ builtin テーマや palette の文字系色を追加・変更するとき:
 ## 既知の対処パターン
 
 - light テーマの badge-color を同色相の暗色へ倒す（#2366: `#22C55E` → `#15803D`、
-  `#EAB308` → `#A16207` 等。annotation は ADR-1479 の `LIGHT_BADGE_COLORS` を拡張）。
+  `#EAB308` → `#A16207` 等。annotation の色は
+  `packages/core/src/builtins/reference-data.ts` が dark / light の対で持つ）。
 - 比較は `packages/core/src/renderer/contrast.ts` の `contrastRatio()` を使う
   （手計算・目視をやめ、テストと同じ実装で判定する）。
 
