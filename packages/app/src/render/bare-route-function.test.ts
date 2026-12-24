@@ -279,6 +279,63 @@ describe("another spelling of a permalink", () => {
   });
 });
 
+describe("the cache key", () => {
+  // Keyed by the raw URL, a crawler could skip the cache by varying the query
+  // string or the encoding (#3830, TPL-1961).
+  describe.each([200, 404, 413] as const)("for a permalink answered %i", (status) => {
+    it.each([
+      [
+        "/o/r",
+        ["/o/r?n=1", "/o/r?n=2", "/o/r?", "/o/r/", "/o/%72", "/%6F/r", "/o%2Fr", "/o/%72/?n=3"],
+      ],
+      ["/o/r@main", ["/o/r%40main", "/o/r@main/", "/o/r@m%61in?n=1"]],
+    ])("asks GitHub once for every spelling of %s", async (plain, spellings) => {
+      fetchFake = SCENARIOS[status].github;
+      const first = await run(plain);
+      expect(first.fetched).toBeGreaterThan(0);
+      const expected = await summary(first.response);
+      for (const spelling of spellings) {
+        const again = await run(spelling);
+        // The spelling is part of the comparison so a failure names it.
+        expect([spelling, again.fetched, await summary(again.response)]).toEqual([
+          spelling,
+          first.fetched,
+          expected,
+        ]);
+      }
+    });
+  });
+
+  it.each([
+    // Decoded, these hold a `..` or a `?` that a URL parser would act on.
+    ["/o/r/a%2F..%2Fx.krs@main", "/o/r/x.krs@main"],
+    ["/o/other%2F..%2Fr@main", "/o/r@main"],
+    ["/o/r/x.krs%3Fy.krs@main", "/o/r/x.krs"],
+    ["/o/r/x.krs%23y.krs@main", "/o/r/x.krs"],
+    ["/o/r/a%252Fx.krs@main", "/o/r/a/x.krs@main"],
+    ["/o/r@main", "/o/r"],
+    ["/o/r@main", "/o/r@dev"],
+  ])("does not answer for another permalink: %s, then %s", async (other, link) => {
+    fetchFake = async (url) =>
+      new Response(`system Shop { service Web { label "${encodeURIComponent(url)}" } }`);
+    const alone = await run(link);
+    const expected = await answerOf(alone.response);
+    store.clear();
+
+    const before = await run(other);
+    expect(before.cached.length).toBeGreaterThan(1);
+    const after = await run(link);
+    expect(after.fetched).toBeGreaterThan(before.fetched);
+    expect(await answerOf(after.response)).toEqual(expected);
+  });
+
+  /** A redirect's body is empty, so its target is what tells two answers apart. */
+  async function answerOf(response: Response | "next") {
+    if (response === "next") return "next";
+    return { status: response.status, location: response.headers.get("Location") };
+  }
+});
+
 describe("a reserved top-level segment", () => {
   /** Spellings of `/<segment>/<rest>` the platform and the SPA treat as that path. */
   function spellings(segment: string): string[] {

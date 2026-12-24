@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  barePermalinkCacheKey,
   bareTargetForLegacyPrefix,
   classifyResolveOutcome,
   decodePathname,
@@ -97,6 +98,49 @@ describe("guardBarePath", () => {
   it("declines malformed encoding and reserved segments", () => {
     expect(guardBarePath("/%ZZ/bad")).toBeNull();
     expect(guardBarePath("/%70rojects/x")).toBeNull();
+  });
+});
+
+describe("barePermalinkCacheKey", () => {
+  /** The key as the Cache API sees it: parsed, so dot segments would be folded. */
+  const key = (decoded: string) =>
+    new URL(barePermalinkCacheKey("https://a.example", decoded)).href;
+
+  it("ignores the slashes around the path", () => {
+    expect(key("/o/r/")).toBe(key("/o/r"));
+    expect(key("//o/r//")).toBe(key("/o/r"));
+  });
+
+  it("gives every distinct decoded path its own key", () => {
+    const paths = [
+      "/o/r",
+      "/O/r",
+      "/o/r@main",
+      "/o/r@Main",
+      "/o/r/x.krs@main",
+      "/o/r//x.krs@main",
+      "/o/r/./x.krs@main",
+      "/o/r/a/../x.krs@main",
+      "/o/r/a\\..\\x.krs@main",
+      "/o/r/%2e%2e/x.krs@main",
+      "/o/r/x%2Ekrs@main",
+      "/o/r/x.krs?y@main",
+      "/o/r/x.krs#y@main",
+      "/o/r/a b.krs@main",
+      "/o/r/a+b.krs@main",
+      "/o/r/a%20b.krs@main",
+      "/o/r/a\tb.krs@main",
+      "/o/r/ab.krs@main",
+      "/o/r/é.krs@main",
+      "/o/r/e\u0301.krs@main",
+    ];
+    expect(new Set(paths.map(key)).size).toBe(paths.length);
+  });
+
+  it("keeps origins apart, because the redirect target names the origin", () => {
+    expect(barePermalinkCacheKey("https://a.example", "/o/r")).not.toBe(
+      barePermalinkCacheKey("https://b.example", "/o/r"),
+    );
   });
 });
 

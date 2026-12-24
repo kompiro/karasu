@@ -101,6 +101,21 @@ export function guardBarePath(pathname: string): BarePathGuardHit | null {
   return match === null ? null : { decoded, match };
 }
 
+/**
+ * The URL the Function caches its answer under: one per permalink, however the
+ * request spelled it (percent-encoding, surrounding slashes, query string).
+ * Keyed by the raw request instead, every spelling would cost its own round of
+ * GitHub raw fetches (TPL-1961).
+ *
+ * The whole path becomes ONE percent-encoded segment. Left as separate segments,
+ * a decoded `..` (from `/o/r/a%2F..%2Fx.krs`) would be folded away when the
+ * runtime parses the key, and that request's error would be stored as the answer
+ * for `/o/r/x.krs`.
+ */
+export function barePermalinkCacheKey(origin: string, decodedPathname: string): string {
+  return `${origin}/${encodeURIComponent(trimSlashes(decodedPathname))}`;
+}
+
 /** Does the path pin a ref explicitly? Used as a signal of intent, not a requirement. */
 export function hasExplicitRef(decodedPathname: string): boolean {
   return decodedPathname.includes("@");

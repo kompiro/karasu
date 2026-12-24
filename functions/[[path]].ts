@@ -1,4 +1,5 @@
 import {
+  barePermalinkCacheKey,
   classifyResolveOutcome,
   errorCacheControl,
   guardBarePath,
@@ -31,8 +32,9 @@ import { resolveRepoPermalink } from "../packages/app/src/render/repo-permalink.
  * deterministic error (a pinned ref with no `.krs`, a model too large to link)
  * are cached briefly too, so a crawler walking unknown paths cannot amplify into
  * repeated GitHub raw fetches; a 5xx is never cached. This is an ephemeral CDN cache, not a new
- * store — the Pages surface stays stateless (ADR-2249). The cache key excludes
- * the URL fragment, so one cached 302 serves every `#krs-…` anchor variant.
+ * store — the Pages surface stays stateless (ADR-2249). The cache key is
+ * the normalised permalink (`barePermalinkCacheKey`), so one cached answer serves
+ * every query string and percent-encoding of it, and every `#krs-…` anchor.
  */
 export async function onRequest(context: {
   request: Request;
@@ -53,7 +55,8 @@ export async function onRequest(context: {
   const { decoded, match } = hit;
 
   const cache = caches.default;
-  const cached = await cache.match(request);
+  const cacheKey = new Request(barePermalinkCacheKey(url.origin, decoded));
+  const cached = await cache.match(cacheKey);
   if (cached) return cached;
 
   // Bind `fetch` to the global scope before handing it off: the Workers runtime
@@ -75,7 +78,7 @@ export async function onRequest(context: {
   // Populate the cache off the response path; a put failure must not break the
   // response (e.g. an environment where the Cache API is a no-op).
   if (response.headers.get("Cache-Control")?.startsWith("public")) {
-    context.waitUntil(cache.put(request, response.clone()).catch(() => {}));
+    context.waitUntil(cache.put(cacheKey, response.clone()).catch(() => {}));
   }
   return response;
 }
