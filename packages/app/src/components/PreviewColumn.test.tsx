@@ -1657,14 +1657,14 @@ describe("PreviewColumn — org tab panes go through the shared preview pane (#2
     const tree = renderPreview(withLocated({ isOrgTreeViewOpen: true }));
     expect(
       tree.container.querySelector(".preview-pane--org-tree .diagnostic-banner__item")?.textContent,
-    ).toMatch(/^org\/teams\.krs:12: /);
+    ).toMatch(/^KRS113 org\/teams\.krs:12: /);
     cleanup();
 
     const deps = renderPreview(withLocated({ isTeamDependenciesOpen: true }));
     expect(
       deps.container.querySelector(".preview-pane--team-dependencies .diagnostic-banner__item")
         ?.textContent,
-    ).toMatch(/^org\/teams\.krs:12: /);
+    ).toMatch(/^KRS113 org\/teams\.krs:12: /);
   });
 });
 

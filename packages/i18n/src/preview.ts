@@ -79,6 +79,8 @@ export type PreviewTranslations = {
   // The location prefix on a diagnostic / warning in the open document (#2715).
   // A finding in another file is shown as `<path>:N` and needs no label.
   "preview.location.line": (params: { line: number }) => string;
+  // The link on a diagnostic's ID, to the catalog on the docs site (#3712).
+  "preview.diagnosticId.ariaLabel": (params: { id: string }) => string;
 };
 
 export const previewEn: PreviewTranslations = {
@@ -161,6 +163,7 @@ export const previewEn: PreviewTranslations = {
   "preview.docs.site.label": "↗ Documentation site",
   "preview.docs.site.ariaLabel": "Open the documentation site in a new tab",
   "preview.location.line": ({ line }) => `Line ${line}`,
+  "preview.diagnosticId.ariaLabel": ({ id }) => `${id}: open the diagnostics catalog in a new tab`,
 };
 
 export const previewJa: PreviewTranslations = {
@@ -242,4 +245,5 @@ export const previewJa: PreviewTranslations = {
   "preview.docs.site.label": "↗ ドキュメントサイト",
   "preview.docs.site.ariaLabel": "ドキュメントサイトを新しいタブで開く",
   "preview.location.line": ({ line }) => `${line} 行目`,
+  "preview.diagnosticId.ariaLabel": ({ id }) => `${id}: 診断のカタログを新しいタブで開く`,
 };
