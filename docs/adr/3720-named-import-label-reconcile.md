@@ -30,7 +30,7 @@ assumptions:
   - Design PR: [#4187](https://github.com/kompiro/karasu/pull/4187)（path import の定義の値を定義の値と数える [kompiro の回答](https://github.com/kompiro/karasu/pull/4187#issuecomment-7997513665)）
   - 実装 PR: [#4265](https://github.com/kompiro/karasu/pull/4265)（作り方の違いをこの ADR に記録する [kompiro の回答](https://github.com/kompiro/karasu/pull/4265#issuecomment-8032179846)）
   - [ADR-412](412-named-import-toplevel-service.md)（中身の無い `service` と定義。定義が勝つ決定は変えない）、[ADR-4048](4048-same-id-arrival.md)（既にある id に届いたとき。#3720 に預けた形を本 ADR が決める）
-  - [ADR-1381](1381-multi-file-import-semantics.md)（S3 / S4）、[ADR-3809](3809-reopen-unions-list-fields.md)（S3 のリストの和集合）、[ADR-4234](4234-infra-reopen-by-distance.md)（infra block の再オープン。決定 3 の「既にある `system` への path import は、まだ値を持ち込まない」を本 ADR が改める）
+  - [ADR-1381](1381-multi-file-import-semantics.md)（S3 / S4）、[ADR-3809](3809-reopen-unions-list-fields.md)（S3 のリストの和集合。#3720 に回した path import の形を、本 ADR の決定 1 が和集合に入れる）、[ADR-4234](4234-infra-reopen-by-distance.md)（infra block の再オープン。決定 3 の「既にある `system` への path import は、まだ値を持ち込まない」を本 ADR が改める）
   - [ADR-3847](3847-merge-writes-only-own-blocks.md)（マージは自分が作ったブロックにだけ書き込む）
   - 関連 TPL: [TPL-2168](../test-perspectives/TPL-2168-system-reopen-merge.md)（チェックリスト 7 項目目を #3720 で足した）、[TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md)、[TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md)
   - spec: [`docs/spec/syntax.md` § Multi-file import semantics](../spec/syntax.md#multi-file-import-semantics) の S3 と S7
@@ -78,8 +78,8 @@ assumptions:
 
 kompiro はどれも、このまま記録すると決めた。挙動は Design Doc の決定のとおりである。
 
-- **中身の無い宣言の値を `Naming` に足さず、別の記録（`StubTexts`）にした。** `Naming` は「ブロックが宣言されたか」を表す（`isDeclared`）。テキストを持つ場所が宣言に変わらないように、記録を分けた。Design Doc は、場所に `Naming` を付けないことを制約に挙げていたので、それを守る形である
-- **`mergeNaming` と `enter` では値を記録するだけにして、決めるのは最後の 1 回にした。** すべての宣言が届いてから決めるので、行の順で結果が変わらない
+- **中身の無い宣言の値を `Naming` に足さず、別の記録（`StubTextRecord`）にした。** `Naming` は「ブロックが宣言されたか」を表す（`isDeclared`）。テキストを持つ場所が宣言に変わらないように、記録を分けた。Design Doc は、場所に `Naming` を付けないことを制約に挙げていたので、それを守る形である
+- **`mergeNaming` と `enter` では値を記録するだけにして、決めるのは最後の 1 回にした。** すべての宣言が届いてから決めるので、定義と中身の無い宣言のどちらが先に届いても同じ値になる（中身の無い宣言どうしは、決定 4 のとおり先に届いたものが残る）
 - **新しい場所は、取り込み元のノードの記録を `placeFor` のつながりからたどって読まず、場所に写す。** 記録は `Naming` ではないので、場所は宣言にならない
 - **S7 は、Design Doc の差分ではなく #4251 の 1 段落に合わせた。** #4251 が Design Doc のマージの後に S7 を 1 段落に書き直したので、Design Doc の変更（「先のもの（…）と決めているとき」を足し、#3720 を外す）をその段落に当てた。S3 の差分は Design Doc の差分のとおりである
 - **AT はすべて自動テストで判定する。** Design Doc は `karasu render` か App での確認を挙げていたが、`.claude/rules/acceptance.md` のとおり、自動テストで判定できる項目は手動にしない
