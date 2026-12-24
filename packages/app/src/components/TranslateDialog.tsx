@@ -4,6 +4,7 @@ import {
   type TranslateFormat,
   type TranslateResult,
 } from "@karasu-tools/core";
+import { renderTranslateWarning } from "@karasu-tools/i18n";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -375,9 +376,10 @@ export function TranslateDialog({ open, onClose }: { open: boolean; onClose: () 
               />
               {result.warnings.length > 0 && (
                 <ul className="mt-1 list-disc pl-5 text-xs text-[color:var(--warning,#b45309)]">
-                  {result.warnings.map((w) => (
-                    <li key={w}>⚠ {w}</li>
-                  ))}
+                  {result.warnings.map((w) => {
+                    const message = renderTranslateWarning(w, t);
+                    return <li key={message}>⚠ {message}</li>;
+                  })}
                 </ul>
               )}
             </div>

@@ -52,6 +52,17 @@ describe("TranslateDialog", () => {
     expect(screen.getByText(/Could not resolve realizes for "app"/)).not.toBeNull();
   });
 
+  it("shows the warnings in Japanese in the ja locale", async () => {
+    render(<TranslateDialog open onClose={() => {}} />, "ja");
+    fireEvent.change(screen.getByLabelText("変換元の内容"), {
+      target: { value: "services:\n  app:\n    image: app:1.0.0\n" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /変換/ }));
+
+    expect(await screen.findByText(/"app" の realizes を解決できませんでした/)).not.toBeNull();
+    expect(screen.queryByText(/Could not resolve realizes/)).toBeNull();
+  });
+
   it("shows an error and does not crash on invalid input", async () => {
     render(<TranslateDialog open onClose={() => {}} />);
     typeSource("{ invalid yaml: [");

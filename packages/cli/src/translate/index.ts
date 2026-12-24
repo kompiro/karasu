@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, resolve } from "node:path";
 import { translateInfraConfig, type TranslateFormat } from "@karasu-tools/core";
+import { translateWarningLine } from "../i18n.js";
 import { writeOutput } from "../output.js";
 import { fileArgumentOrExit } from "../path-arg.js";
 
@@ -70,7 +71,7 @@ export async function translate(inputFile: string, options: TranslateOptions): P
   }
 
   for (const warning of result.warnings) {
-    process.stderr.write(`Warning: ${warning}\n`);
+    process.stderr.write(translateWarningLine(warning));
   }
 
   await writeOutput(result.krs, options.output);

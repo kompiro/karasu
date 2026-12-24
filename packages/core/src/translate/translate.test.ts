@@ -211,10 +211,7 @@ spec:
       system: "Orders",
     });
     expect(result.krs).not.toContain("system Orders {");
-    expect(result.warnings).toHaveLength(1);
-    expect(result.warnings[0]).toContain(
-      "--system is only supported with --from openapi, db, or wrangler",
-    );
+    expect(result.warnings).toEqual([{ code: "system-ignored", params: {} }]);
   });
 
   it("ignores system for k8s and emits a warning", async () => {
@@ -223,10 +220,7 @@ spec:
       system: "Orders",
     });
     expect(result.krs).not.toContain("system Orders {");
-    expect(result.warnings).toHaveLength(1);
-    expect(result.warnings[0]).toContain(
-      "--system is only supported with --from openapi, db, or wrangler",
-    );
+    expect(result.warnings).toEqual([{ code: "system-ignored", params: {} }]);
   });
 
   it("does not wrap when system is undefined", async () => {
@@ -258,8 +252,7 @@ services:
     image: app:1.0.0
 `;
     const result = await translateInfraConfig(input, { from: "compose" });
-    expect(result.warnings).toHaveLength(1);
-    expect(result.warnings[0]).toContain('Could not resolve realizes for "app"');
+    expect(result.warnings).toEqual([{ code: "realizes-unresolved", params: { unitName: "app" } }]);
   });
 
   it("propagates warning from realizes when mapFile is provided but unit is absent", async () => {
@@ -272,8 +265,9 @@ services:
 `;
     const mapFile = "other-service: OtherService\n";
     const result = await translateInfraConfig(noHyphenInput, { from: "compose", mapFile });
-    expect(result.warnings).toHaveLength(1);
-    expect(result.warnings[0]).toContain('Could not resolve realizes for "monolith"');
+    expect(result.warnings).toEqual([
+      { code: "realizes-unresolved", params: { unitName: "monolith" } },
+    ]);
   });
 
   it("returns empty warnings array when all realizes are resolved", async () => {

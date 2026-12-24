@@ -422,3 +422,9 @@ export type {
   TranslateResult,
 } from "./translate/translate.js";
 export type { Translator, TranslatorContext } from "./translate/translator.js";
+export type {
+  OnTranslateWarning,
+  TranslateWarning,
+  TranslateWarningCode,
+  TranslateWarningParamsByCode,
+} from "./translate/warnings.js";

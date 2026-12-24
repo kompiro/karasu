@@ -6,6 +6,7 @@ import {
   realizesLines,
   parseMapFile,
 } from "./realizes.js";
+import type { OnTranslateWarning } from "./warnings.js";
 
 describe("kebabToPascal", () => {
   it("converts single segment", () => {
@@ -102,14 +103,17 @@ describe("realizesLines", () => {
   });
 
   it("calls onWarning with the unit name when unresolved", () => {
-    const onWarning = vi.fn<(message: string) => void>();
+    const onWarning = vi.fn<OnTranslateWarning>();
     realizesLines("monolith", { resolved: false }, onWarning);
     expect(onWarning).toHaveBeenCalledOnce();
-    expect(onWarning).toHaveBeenCalledWith('Could not resolve realizes for "monolith"');
+    expect(onWarning).toHaveBeenCalledWith({
+      code: "realizes-unresolved",
+      params: { unitName: "monolith" },
+    });
   });
 
   it("does not call onWarning when resolved", () => {
-    const onWarning = vi.fn<(message: string) => void>();
+    const onWarning = vi.fn<OnTranslateWarning>();
     realizesLines("order-service", { resolved: true, services: ["OrderService"] }, onWarning);
     expect(onWarning).not.toHaveBeenCalled();
   });

@@ -181,8 +181,11 @@ describe("translate emitters survive hostile names in id positions (#3790)", () 
     expect(krs).toContain("resource X2Resource {");
     expect(krs).toContain("resource OrderItems2Resource {");
     expect(warnings).toEqual([
-      'Two usecases map to the id "ManageX"; renamed one to "ManageX2".',
-      'Two usecases map to the id "ManageOrderItems"; renamed one to "ManageOrderItems2".',
+      { code: "usecase-id-renamed", params: { id: "ManageX", renamedTo: "ManageX2" } },
+      {
+        code: "usecase-id-renamed",
+        params: { id: "ManageOrderItems", renamedTo: "ManageOrderItems2" },
+      },
     ]);
   });
 
@@ -202,7 +205,9 @@ describe("translate emitters survive hostile names in id positions (#3790)", () 
     });
     expect(parseErrors(krs)).toEqual([]);
     expect(krs.match(/usecase \w+ \{/g)).toEqual(ids.map((id) => `usecase ${id} {`));
-    expect(warnings).toEqual(['Two usecases map to the id "ManageX"; renamed one to "ManageX3".']);
+    expect(warnings).toEqual([
+      { code: "usecase-id-renamed", params: { id: "ManageX", renamedTo: "ManageX3" } },
+    ]);
   });
 
   it.each([
@@ -240,7 +245,9 @@ describe("translate emitters survive hostile names in id positions (#3790)", () 
     expect(parseErrors(krs)).toEqual([]);
     expect(krs).toContain('usecase GetX { label "GET /a" }');
     expect(krs).toContain('usecase GetX2 { label "GET /b" }');
-    expect(warnings).toEqual(['Two usecases map to the id "GetX"; renamed one to "GetX2".']);
+    expect(warnings).toEqual([
+      { code: "usecase-id-renamed", params: { id: "GetX", renamedTo: "GetX2" } },
+    ]);
   });
 
   it("openapi: a resource usecase and an operation usecase that collide; the resource keeps its pair", async () => {
@@ -304,7 +311,7 @@ describe("translate emitters survive hostile names in id positions (#3790)", () 
       expect(krs).toContain(`resource App.${id}Table {`);
     }
     expect(warnings).toEqual([
-      'Two tables map to the id "OrderItems"; renamed one to "OrderItems2".',
+      { code: "table-id-renamed", params: { id: "OrderItems", renamedTo: "OrderItems2" } },
     ]);
   });
 
@@ -323,7 +330,7 @@ describe("translate emitters survive hostile names in id positions (#3790)", () 
     expect(parseErrors(krs)).toEqual([]);
     expect(krs.match(/table \w+Table/g)).toEqual(ids.map((id) => `table ${id}Table`));
     expect(warnings).toEqual([
-      'Two tables map to the id "OrderItems"; renamed one to "OrderItems3".',
+      { code: "table-id-renamed", params: { id: "OrderItems", renamedTo: "OrderItems3" } },
     ]);
   });
 
@@ -352,8 +359,11 @@ describe("translate emitters survive hostile names in id positions (#3790)", () 
     // warning about a name the user never wrote.
     expect(krs).toContain("realizes Web");
     expect(warnings).toEqual([
-      'realizes target "Foo }" for "api" is not a node id; emitted "Foo"',
-      'Ignored realizes target "}" for "api": it is not a node id',
+      {
+        code: "realizes-target-rewritten",
+        params: { unitName: "api", target: "Foo }", emitted: "Foo" },
+      },
+      { code: "realizes-target-ignored", params: { unitName: "api", target: "}" } },
     ]);
   });
 
@@ -381,8 +391,8 @@ describe("translate emitters survive hostile names in id positions (#3790)", () 
     expect(parseErrors(krs)).toEqual([]);
     expect(krs).toContain("// TODO: realizes ?");
     expect(warnings).toEqual([
-      'Ignored realizes target "}" for "api": it is not a node id',
-      'Could not resolve realizes for "api"',
+      { code: "realizes-target-ignored", params: { unitName: "api", target: "}" } },
+      { code: "realizes-unresolved", params: { unitName: "api" } },
     ]);
   });
 

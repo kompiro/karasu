@@ -1,3 +1,4 @@
+import type { TranslateWarning } from "@karasu-tools/core";
 import { isKrsId, isKrsKeyword } from "./index.js";
 
 /**
@@ -31,8 +32,8 @@ interface ResolvedTranslateOptions {
 }
 
 type ResolveTranslateCliOptionsResult =
-  | { ok: true; options: ResolvedTranslateOptions; warnings: string[] }
-  | { ok: false; message: string; warnings: string[] };
+  | { ok: true; options: ResolvedTranslateOptions; warnings: TranslateWarning[] }
+  | { ok: false; message: string; warnings: TranslateWarning[] };
 
 /**
  * Pure `--from` / `--granularity` / `--emit-bindings` / `--emit-crud-decoration`
@@ -44,15 +45,15 @@ type ResolveTranslateCliOptionsResult =
  * branch stops the ladder immediately (returning `ok: false` with that
  * branch's message — combined-error inputs surface the *first* applicable
  * error, matching the original code's behavior once `process.exit` halts
- * execution), while `Warning:` branches are non-fatal and accumulate into
- * `warnings` as the ladder continues. Callers are responsible for writing
- * `warnings` (in order) and, on `ok: false`, `message` to stderr and calling
+ * execution), while warning branches are non-fatal and accumulate into
+ * `warnings` as the ladder continues. Callers are responsible for rendering
+ * `warnings` to stderr (in order) and, on `ok: false`, `message` to stderr and calling
  * `process.exit(1)` — this function performs no I/O itself.
  */
 export function resolveTranslateCliOptions(
   raw: RawTranslateCliOptions,
 ): ResolveTranslateCliOptionsResult {
-  const warnings: string[] = [];
+  const warnings: TranslateWarning[] = [];
 
   if (
     raw.from !== "compose" &&
@@ -104,15 +105,11 @@ export function resolveTranslateCliOptions(
   if (emitCrudDecoration) emitBindings = true;
   if (emitBindings || emitCrudDecoration) {
     if (raw.from !== "openapi" && raw.from !== "db") {
-      warnings.push(
-        `Warning: --emit-bindings / --emit-crud-decoration are only supported with --from openapi or --from db; ignoring.\n`,
-      );
+      warnings.push({ code: "binding-flags-ignored-for-format", params: {} });
       emitBindings = false;
       emitCrudDecoration = false;
     } else if (granularity === "operation" || granularity === "table") {
-      warnings.push(
-        `Warning: --emit-bindings / --emit-crud-decoration are ignored with --granularity ${granularity}.\n`,
-      );
+      warnings.push({ code: "binding-flags-ignored-for-granularity", params: { granularity } });
       emitBindings = false;
       emitCrudDecoration = false;
     }

@@ -4,6 +4,7 @@ import { K8sTranslator } from "./k8s.js";
 import { OpenApiTranslator } from "./openapi.js";
 import { WranglerTranslator } from "./wrangler.js";
 import type { Translator, TranslatorContext } from "./translator.js";
+import type { TranslateWarning } from "./warnings.js";
 import { isKrsId, isKrsKeyword } from "./identifier.js";
 
 /** Input formats accepted by {@link translateInfraConfig}. */
@@ -74,7 +75,7 @@ export interface TranslateResult {
   /** The generated `.krs` scaffold. */
   krs: string;
   /** Non-fatal warnings collected during translation (e.g. unresolved realizes). */
-  warnings: string[];
+  warnings: TranslateWarning[];
 }
 
 function translatorFor(format: TranslateFormat): Translator {
@@ -104,7 +105,7 @@ export async function translateInfraConfig(
   input: string,
   options: TranslateInfraOptions,
 ): Promise<TranslateResult> {
-  const warnings: string[] = [];
+  const warnings: TranslateWarning[] = [];
   const context: TranslatorContext = {
     inputName: options.inputName,
     mapFile: options.mapFile,
@@ -116,7 +117,7 @@ export async function translateInfraConfig(
     granularity: options.granularity,
     emitBindings: options.emitBindings,
     emitCrudDecoration: options.emitCrudDecoration,
-    onWarning: (message) => warnings.push(message),
+    onWarning: (warning) => warnings.push(warning),
   };
 
   // A name given explicitly is the user's choice, so it is checked rather than
@@ -138,7 +139,7 @@ export async function translateInfraConfig(
       krs = wrapInSystem(krs, options.system);
     } else if (options.from !== "wrangler") {
       // wrangler already applied the name to its self-emitted system block.
-      warnings.push("--system is only supported with --from openapi, db, or wrangler; ignoring.");
+      warnings.push({ code: "system-ignored", params: {} });
     }
   }
 

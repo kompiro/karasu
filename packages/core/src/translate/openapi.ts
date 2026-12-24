@@ -1,6 +1,7 @@
 import { quoteString, emitDescription } from "../formatter/quote-string.js";
 import { parse as parseYaml } from "yaml";
 import type { Translator, TranslatorContext } from "./translator.js";
+import type { OnTranslateWarning } from "./warnings.js";
 import { canonicalId, finishId, pascalWords, reserveIds } from "./identifier.js";
 
 // ─── OpenAPI types (minimal subset) ──────────────────────────────────────────
@@ -106,10 +107,10 @@ function collectOperations(paths: Record<string, OpenApiPathItem>): CollectedOpe
  */
 function reserveUsecaseIds(
   candidates: readonly string[],
-  onWarning: ((message: string) => void) | undefined,
+  onWarning: OnTranslateWarning | undefined,
 ): string[] {
-  return reserveIds(candidates, new Set(), (from, to) =>
-    onWarning?.(`Two usecases map to the id "${from}"; renamed one to "${to}".`),
+  return reserveIds(candidates, new Set(), (id, renamedTo) =>
+    onWarning?.({ code: "usecase-id-renamed", params: { id, renamedTo } }),
   );
 }
 
@@ -181,7 +182,7 @@ function buildOperationsLine(ops: CollectedOperation[], decorated: boolean): str
 function emitResourceUsecases(
   operations: CollectedOperation[],
   options: { emitBindings: boolean; emitCrudDecoration: boolean },
-  onWarning: ((message: string) => void) | undefined,
+  onWarning: OnTranslateWarning | undefined,
 ): string[] {
   // Paths differing only in case (`/Orders` vs `/orders`) are one resource and
   // share one group, keyed lowercased (ADR-643). Different names whose ids
