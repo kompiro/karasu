@@ -58,4 +58,4 @@ type: product
 
 - [ ] 深い組織を全体として読めること、拡大すれば文字が読めること
 
-  > 🧑 Manual — PR の preview かローカルの appで 4 階層以上の organization を持つモデルを開き、Org タブ → Tree View で組織全体の形が一度に読めること、ホイールで拡大したときにチーム名とメンバー名が読めることを目視
+  > 🧑 Manual — PR の preview かローカルの app で 4 階層以上の organization を持つモデルを開き、Org タブ → Tree View で組織全体の形が一度に読めること、ホイールで拡大したときにチーム名とメンバー名が読めることを目視

@@ -31,7 +31,7 @@
 
 ## 手動検証の入力
 
-PR の preview かローカルの appで下記を `index.krs` として開き、domain（`Ordering`）までドリルダウンする。
+PR の preview かローカルの app で下記を `index.krs` として開き、domain（`Ordering`）までドリルダウンする。
 
 ```krs
 system Demo {
