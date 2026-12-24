@@ -23,13 +23,13 @@ type: feature
 
 - [ ] AT-1: `import "y.krs"` と `import { S.XSvc } from "x.krs"` を、どちらの順序で書いても、`system S` の `label` / `description` は entry に近い `x.krs` のものになる。`y.krs` が `z.krs` から持ち込んだ値とは `system-property-conflict` になり、警告は `z.krs` の宣言を指す
 
-  > ✅ Automated — `packages/core/src/fs/import-merge-tables.test.ts` › `label: a named import of a child decides it by the same rule (%s)`
+  > ✅ Automated — `packages/core/src/fs/import-merge-tables.test.ts` › `every block kind reopened across files follows S3 / S4 (TPL-2168) › system › label: a named import of a child decides it by the same rule (%s)`
   >
-  > ✅ Automated — `packages/core/src/fs/import-merge-tables.test.ts` › `description: a named import of a child decides it by the same rule (%s)`
+  > ✅ Automated — `packages/core/src/fs/import-merge-tables.test.ts` › `every block kind reopened across files follows S3 / S4 (TPL-2168) › system › description: a named import of a child decides it by the same rule (%s)`
 
 - [ ] AT-2: deploy unit の名前付き import が既にある `deploy` に届いても、`deploy` の `label` は同じ規則で決まる
 
-  > ✅ Automated — `packages/core/src/fs/import-merge-tables.test.ts` › `label: a named import of a child decides it by the same rule (%s)`
+  > ✅ Automated — `packages/core/src/fs/import-merge-tables.test.ts` › `every block kind reopened across files follows S3 / S4 (TPL-2168) › deploy › label: a named import of a child decides it by the same rule (%s)`
 
 - [ ] AT-3: `y.krs` と `x.krs` の `system S` に別々のタグ・アノテーション・`facets`・`link` 行を書くと、`import { S.XSvc } from "x.krs"` がどちらの順序でも、2 つの whole-file import と同じ和集合と並びになる
 
@@ -39,19 +39,19 @@ type: feature
 
 - [ ] AT-4: `system S` に `service A { label "Stub" }` と書き、定義 `service A { domain D {} }` に `label` が無いと、`import { A }`・whole-file import・定義を通る path import のどれでも、import 行が前でも後でも、`A` の `label` は `Stub` になり、診断は出ない。`description` も同じ
 
-  > ✅ Automated — `packages/core/src/fs/service-stub-texts.test.ts` › `the definition writes neither: the stub's, <import form>, import first | import last`
+  > ✅ Automated — `packages/core/src/fs/service-stub-texts.test.ts` › `a service without content fills what its definition does not write (#3720) › the definition writes neither: the stub's, path import through the definition, import last`（bare-id import・whole-file import と import first も同じ describe にある）
 
 - [ ] AT-5: 定義に `label` / `description` が書かれていれば、どの形でも定義のものが出る。`label` と `description` はそれぞれに決まる
 
-  > ✅ Automated — `packages/core/src/fs/service-stub-texts.test.ts` › `the definition writes both: the definition's, <import form>, import first | import last`
+  > ✅ Automated — `packages/core/src/fs/service-stub-texts.test.ts` › `a service without content fills what its definition does not write (#3720) › the definition writes both: the definition's, path import through the definition, import last`（bare-id import・whole-file import と import first も同じ describe にある）
   >
-  > ✅ Automated — `packages/core/src/fs/service-stub-texts.test.ts` › `each is decided on its own: the stub's label, the definition's description, <import form>, import first | import last`
+  > ✅ Automated — `packages/core/src/fs/service-stub-texts.test.ts` › `a service without content fills what its definition does not write (#3720) › each is decided on its own: the stub's label, the definition's description, path import through the definition, import last`（bare-id import・whole-file import と import first も同じ describe にある）
+  >
+  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `its tags are shown, not those of the file of a part, whose label is the definition's (#3720), %s`
 
 - [ ] AT-6: 定義が path import（`import { S.A.D }`）でしか届かず、中身の無い `service A` に `label` が無いと、定義の `label` が出る（今までは空だった）
 
-  > ✅ Automated — `packages/core/src/fs/service-stub-texts.test.ts` › `the stub writes neither: the definition's, <import form>, import first | import last`
-  >
-  > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `its tags are shown, not those of the file of a part, whose label is the definition's (#3720), %s`
+  > ✅ Automated — `packages/core/src/fs/service-stub-texts.test.ts` › `a service without content fills what its definition does not write (#3720) › the stub writes neither: the definition's, path import through the definition, import last`（bare-id import・whole-file import と import first も同じ describe にある）
 
 - [ ] AT-7: 取り込み元のファイルの中で中身の無い宣言から埋まった値は、定義の値と数えない。entry の中身の無い宣言に `label` があればそれが、無ければ取り込み元の中身の無い宣言のものが出る
 

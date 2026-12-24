@@ -150,9 +150,9 @@ export class BlockOwnership {
   /**
    * The `label` and `description` the service `node` shows (#3720). Its
    * definition is its body, or for a place the first declaration with content a
-   * path import went through, as written: never what a merge filled in. A
-   * declaration without content that fills a place brings its own values, over
-   * the definition's. Asked once nothing more arrives.
+   * path import went through, as written: never what a merge filled in. What the
+   * definition writes wins; a declaration without content fills only what it
+   * lacks. Asked once nothing more arrives.
    */
   textsShown(node: KrsNode): StubTexts | undefined {
     const standsFor = !this.bodyOf(node) && this.standings.has(node);
