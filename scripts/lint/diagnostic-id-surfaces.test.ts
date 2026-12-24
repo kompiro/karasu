@@ -11,11 +11,11 @@
  * that may link to the catalog, so their own tests cover every link and ID.
  *
  * It counts names and does not follow values. It cannot see messages shown a
- * second time in the same file without the ID, or a row that shows another
- * diagnostic's ID.
+ * second time without the ID, in the same file or in a component they are
+ * handed to, or a row that shows another diagnostic's ID.
  */
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "../..");
@@ -41,7 +41,7 @@ const ID_OWNERS = [
   "packages/lsp/src/diagnostics.ts",
 ];
 const CATALOG_LINK =
-  /\bdiagnosticsCatalogUrl\b|\bDOCS_SITE_ROUTES\.diagnostics\b|spec\/diagnostics\//g;
+  /\bdiagnosticsCatalogUrl\b|\bDOCS_SITE_ROUTES\.diagnostics\b|spec\/diagnostics\b/g;
 /** Scanned by `packages/cli/src/diagnostic-output.test.ts`. */
 const CLI = "packages/cli/";
 
@@ -64,7 +64,7 @@ const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
 
 const files = ["packages", "functions"]
   .flatMap((dir) => sourceFiles(join(ROOT, dir)))
-  .map((path) => relative(ROOT, path));
+  .map((path) => relative(ROOT, path).split(sep).join("/"));
 
 const surfaces = files
   .filter((file) => !file.startsWith(CLI) && !(file in FORMATTER_FILES) && file !== I18N_INDEX)
@@ -109,6 +109,8 @@ describe("every surface shows a diagnostic with its ID", () => {
       'export { renderDiagnostic } from "./render-diagnostic.js";',
       'export { renderWarning } from "./render-warning.js";',
     ]);
+    // Nothing else in the index uses a formatter or a message.
+    expect(count(read(I18N_INDEX)).messages).toBe(2);
   });
 
   it("links to the catalog only once in each of the two that attach an ID", () => {
