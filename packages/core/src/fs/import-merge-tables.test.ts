@@ -420,7 +420,7 @@ describe("every block kind reopened across files follows S3 / S4 (TPL-2168)", ()
         },
       );
 
-      // Item 5: a named import that brings the block for one of its children
+      // Item 7: a named import that brings the block for one of its children
       // decides the block's value by the same rule, into a block already
       // there or before one arrives (#3720).
       for (const named of namedImportsOf(c)) {

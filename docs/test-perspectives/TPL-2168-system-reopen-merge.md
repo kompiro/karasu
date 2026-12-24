@@ -91,11 +91,12 @@ container 系ブロックの再オープン / merge を実装 / 変更すると�
   2 段下と 1 段下・両方にある）でタグがそろうこと、import の順を入れ替えても並びが変わらないこと、entry を入れ替えると
   並びが入れ替わること、named import（`import { S }`）でも同じこと、アノテーションとそのパラメータ・`facets`・`link`、
   organization の `link` を固定し、どれも診断を出さないことを assert する（6 項目目）。欄は手で並べた一覧なので、
-  新しい欄が和集合から漏れても落ちない。印は付けない。既にある `system` に path import（`import { S.A }`）が届くときも
-  whole-file import と同じ和集合と並びになることを、両方の import 順で固定する（7 項目目）
+  新しい欄が和集合から漏れても落ちない。印は付けない。path import（`import { S.A }`）が既にある `system` に届くときも、
+  先に届いて後の whole-file import が開き直すときも、whole-file import と同じ和集合と並びになることを固定する（7 項目目）
 - `packages/core/src/fs/import-merge-tables.test.ts` の同じ表の「a named import of a child decides it by the same rule」：
   ブロックを子 1 つのために持ち込む名前付き import（`system` は path import、`deploy` は deploy unit の名前付き import）でも、
-  既にあるブロックの値が距離で決まり、警告が負けた側を指すことを両方の import 順で assert する（7 項目目）。import の形は
+  既にあるブロックに届くときも、whole-file import より先に届くときも、値が距離で決まり、警告が負けた側を指すことを
+  assert する（7 項目目）。import の形は
   手で並べた一覧なので、新しい形が照合を飛ばしても落ちない。印は付けない
 
 ## 派生元 spec

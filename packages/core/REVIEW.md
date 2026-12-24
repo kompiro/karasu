@@ -74,10 +74,10 @@ Adds to the root `REVIEW.md`. Only rules a program cannot decide. Rules end with
   target's, and that the order follows the distance from the entry, with the earlier import
   breaking ties only at equal distance. _(Important)_ (TPL-2168)
 - When a diff adds or changes a path by which an import brings a `system` or `deploy` block into a
-  merged model that already holds one with the same id, check that the held block's `label` /
-  `description` still go through `PropertyReconciler` (`reconcileLabel` / `reconcileDescription`)
-  and a `system`'s lists through `unionLists`, as a whole-file import does, instead of keeping the
-  held block's values. _(Important)_ (TPL-2168)
+  merged model that already holds one with the same id, check that the held block's values still
+  go through `PropertyReconciler` as a whole-file import does, instead of staying as they were: a
+  `deploy`'s `label` through `reconcileLabel`, and a `system`'s `label` / `description` through
+  `reconcileLabel` / `reconcileDescription` and its lists through `unionLists`. _(Important)_ (TPL-2168)
 
 ## Renderer and layout
 
