@@ -10,6 +10,44 @@ const TOOL_ANNOTATIONS: [&str; 6] = [
     "draft",
 ];
 
+/// The tags of the table, then those karasu itself gives.
+const TOOL_TAGS: [&str; 26] = [
+    "external",
+    "index",
+    "cache",
+    "analytics",
+    "async",
+    "sync",
+    "human",
+    "ai",
+    "mobile",
+    "web",
+    "desktop",
+    "cli",
+    "device",
+    "extension",
+    "embed",
+    "table",
+    "queue",
+    "api",
+    "storage",
+    "implicit",
+    "cyclic",
+    "read",
+    "write",
+    "inferred",
+    "projected",
+    "delivers",
+];
+
+pub fn is_tool_tag(name: &str) -> bool {
+    TOOL_TAGS.contains(&name)
+}
+
+pub fn is_tool_annotation(name: &str) -> bool {
+    TOOL_ANNOTATIONS.contains(&name)
+}
+
 /// The builtin annotation a name that is no builtin is a near-miss of.
 pub fn nearest_tool_annotation(name: &str) -> Option<&'static str> {
     if TOOL_ANNOTATIONS.contains(&name) {
@@ -50,7 +88,32 @@ fn osa_distance(a: &[u16], b: &[u8]) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::nearest_tool_annotation as nearest;
+    use super::{TOOL_ANNOTATIONS, TOOL_TAGS, nearest_tool_annotation as nearest};
+
+    #[test]
+    fn the_names_are_those_of_the_core() {
+        let core = include_str!("../../../core/src/builtins/reference-data.ts");
+        let names_in = |table: &str| -> Vec<&str> {
+            let table = core
+                .split_once(table)
+                .unwrap()
+                .1
+                .split_once("\n  ],")
+                .unwrap()
+                .0;
+            let lines = table.lines().map(str::trim);
+            lines
+                .filter_map(|line| line.strip_prefix("name: \"")?.strip_suffix("\","))
+                .collect()
+        };
+        assert_eq!(names_in("\n  annotations: ["), TOOL_ANNOTATIONS);
+        let core = include_str!("../../../core/src/builtins/tool-vocabulary.ts");
+        let list = core.split_once("SYSTEM_ASSIGNED_TAGS: readonly string[] = [");
+        let assigned = list.unwrap().1.split_once(']').unwrap().0.split('"');
+        let mut tags = names_in("\n  tags: [");
+        tags.extend(assigned.skip(1).step_by(2));
+        assert_eq!(tags, TOOL_TAGS);
+    }
 
     #[test]
     fn a_short_name_allows_one_edit_and_a_swap_is_one() {

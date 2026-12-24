@@ -4,13 +4,13 @@
 use super::collapse_stub::{Folded, Stubs, fold_edges, make_stub_node};
 use super::layer_assignment::is_infra_kind;
 use super::layout_options::DiffStates;
-use super::view_slice::{Card, CardEdge, KrsNode};
+use super::view_slice::{Card, CardEdge};
 
 pub const CATEGORY_STUB_TAG: &str = "__category_stub__";
 
 /// The kinds of cards a viewer can fold into one.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Category {
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Category {
     External,
     Infra,
 }
@@ -23,7 +23,7 @@ impl Category {
             .find(|own| own.name() == name)
     }
 
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Self::External => "external",
             Self::Infra => "infra",
@@ -31,11 +31,11 @@ impl Category {
     }
 }
 
-fn category_of(node: &KrsNode) -> Option<Category> {
-    if is_infra_kind(&node.kind) {
+pub fn category_of(kind: &str, is_external: bool) -> Option<Category> {
+    if is_infra_kind(kind) {
         return Some(Category::Infra);
     }
-    node.has_tag("external").then_some(Category::External)
+    is_external.then_some(Category::External)
 }
 
 /// The id of a stub. `scope` tells the stubs of several systems apart.
@@ -84,7 +84,7 @@ pub fn collapse_categories<'a>(
     let mut counts = vec![0; collapsed.len()];
     let mut kept = Vec::with_capacity(nodes.len());
     for node in nodes {
-        let category = category_of(&node);
+        let category = category_of(&node.kind, node.has_tag("external"));
         let at = collapsed.iter().position(|&own| Some(own) == category);
         match at {
             Some(at) => {

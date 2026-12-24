@@ -8,11 +8,14 @@ use serde::Deserialize;
 use super::corner_lane::chip_zone_of;
 use super::degraded_tabs::degraded_tabs_zone;
 use super::edge_line_key::edge_line_key;
+use super::empty_state_labels::EmptyStateLabels;
 use super::geometry::Rect;
 use super::layer_assignment::EdgeDirections;
 use super::layout_constants::DisplayMode;
 use super::layout_types::{GroupAxis, LayoutEdge, LayoutNode, Nodes};
+use super::legend_footer::LegendOptions;
 use super::node_style::resolve_node_style;
+use super::palette::Theme;
 use super::port_frame::{NodePorts, Ports};
 use super::resolved_styles::{EdgeDirection, ResolvedStyles};
 use super::shapes::shape_port_frame;
@@ -37,7 +40,8 @@ pub type Membership = OrderedMap<String, Vec<String>>;
 /// The state of each edge between two revisions, by the keys of `edge_key.rs`.
 pub type DiffStates = OrderedMap<String, String>;
 
-/// The fields of `RenderOptions` the layout reads.
+/// `RenderOptions` (`render-options.ts`), and what `render()` is given beside them
+/// that only the drawing reads.
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct RenderOptions {
@@ -56,6 +60,19 @@ pub struct RenderOptions {
     pub node_diff_state: Option<OrderedMap<String, String>>,
     pub node_diff_meta_by_path: Option<OrderedMap<String, NodeDiffMeta>>,
     pub facet_overlay: Option<FacetOverlay>,
+
+    /// Where a card that opens a level links to, by the path of its node.
+    pub child_level_links: Option<OrderedMap<String, String>>,
+    pub node_diff_meta: Option<OrderedMap<String, NodeDiffMeta>>,
+    pub container_diff_state: Option<OrderedMap<String, String>>,
+    pub empty_labels: EmptyStateLabels,
+    pub theme: Theme,
+    /// Whether the canvas has the controls that fold and open its parts.
+    pub interactive: bool,
+    /// Whether the cards have buttons.
+    pub node_controls: bool,
+    pub facet_legend_title: Option<String>,
+    pub legend: LegendOptions,
 }
 
 #[derive(Default, Deserialize)]
@@ -68,6 +85,25 @@ pub struct GroupLabels {
 #[derive(Deserialize)]
 pub struct NodeDiffMeta {
     pub state: Option<String>,
+    changes: Option<NodeChanges>,
+}
+
+#[derive(Deserialize)]
+struct NodeChanges {
+    annotations: Option<ListChange>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub struct ListChange {
+    pub added: Vec<String>,
+    pub removed: Vec<String>,
+}
+
+impl NodeDiffMeta {
+    pub fn annotations(&self) -> Option<&ListChange> {
+        self.changes.as_ref()?.annotations.as_ref()
+    }
 }
 
 #[derive(Deserialize)]
@@ -76,11 +112,14 @@ pub struct FacetOverlay {
     pub entries: Vec<FacetEntry>,
     pub membership: Membership,
     pub membership_by_path: Option<Membership>,
+    pub color_of: OrderedMap<String, String>,
 }
 
 #[derive(Deserialize)]
 pub struct FacetEntry {
     pub id: String,
+    pub label: String,
+    pub color: String,
 }
 
 impl RenderOptions {

@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use serde_json::value::RawValue;
 
 use super::geometry::{Point, Rect};
 use crate::ordered_map::OrderedMap;
@@ -252,9 +253,9 @@ pub struct EdgeDetail {
     pub links: Option<Vec<Value>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub facets: Option<Vec<String>>,
-    /// The domain edges behind an aggregated edge.
+    /// The domain edges behind an aggregated edge, as the host wrote them.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub domain_edges: Option<Vec<Value>>,
+    pub domain_edges: Option<Vec<Box<RawValue>>>,
     /// Set where edges of several systems may have one key.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub diff_state: Option<String>,

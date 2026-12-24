@@ -6,6 +6,7 @@ use std::ops::Index;
 
 use serde::Deserialize;
 use serde_json::Value;
+use serde_json::value::RawValue;
 
 use crate::ordered_map::OrderedMap;
 
@@ -134,8 +135,9 @@ fn has_tag(tags: Option<&[String]>, tag: &str) -> bool {
     tags.is_some_and(|tags| tags.iter().any(|own| own == tag))
 }
 
-/// The domain edges behind an aggregated edge, by the edge's key.
-pub type EdgeDetails = OrderedMap<String, Vec<Value>>;
+/// The domain edges behind an aggregated edge, by the edge's key. They go
+/// back to the host as they are, the order of their fields included.
+pub type EdgeDetails = OrderedMap<String, Vec<Box<RawValue>>>;
 
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]

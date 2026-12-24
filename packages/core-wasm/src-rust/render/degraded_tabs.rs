@@ -2,7 +2,7 @@
 //! does not reach it (`degraded-tabs.ts`).
 
 use super::geometry::Rect;
-use super::layout_types::LayoutNode;
+use super::layout_types::{DegradedBoundary, LayoutNode};
 use super::text_measure::{estimate_text_width, truncate_to_width};
 
 const TAB_CHAR_WIDTH: f64 = 6.0;
@@ -14,26 +14,46 @@ const GAP: f64 = 4.0;
 /// Below this there is room for a glyph and an ellipsis only.
 const MIN_ROOM: f64 = TAB_PAD * 2.0 + TAB_CHAR_WIDTH * 3.0;
 
-/// The box around the tabs, or `None` where there are none.
-pub fn degraded_tabs_zone(node: &LayoutNode) -> Option<Rect> {
-    let start = node.rect.right() - RIGHT_MARGIN;
-    let mut left = None;
-    let mut next_right = start;
-    for tab in &node.degraded_boundaries {
-        let room = next_right - (node.rect.x + LEFT_MARGIN);
+pub struct DegradedTab<'a> {
+    pub boundary: &'a DegradedBoundary,
+    pub area: Rect,
+    /// As much of the text as there is room for.
+    pub text: String,
+}
+
+/// The tabs from right to left, as many as there is room for.
+pub fn layout_degraded_tabs(node: &LayoutNode) -> Vec<DegradedTab<'_>> {
+    let mut tabs = Vec::new();
+    let mut right = node.rect.right() - RIGHT_MARGIN;
+    for boundary in &node.degraded_boundaries {
+        let room = right - (node.rect.x + LEFT_MARGIN);
         if room < MIN_ROOM {
             break;
         }
-        let text = format!("◇ {}", tab.label);
+        let text = format!("◇ {}", boundary.label);
         let text = truncate_to_width(&text, room - TAB_PAD * 2.0, TAB_CHAR_WIDTH);
-        let x = next_right - estimate_text_width(&text, TAB_CHAR_WIDTH) - TAB_PAD * 2.0;
-        left = Some(x);
-        next_right = x - GAP;
+        let width = estimate_text_width(&text, TAB_CHAR_WIDTH) + TAB_PAD * 2.0;
+        tabs.push(DegradedTab {
+            boundary,
+            area: Rect {
+                x: right - width,
+                y: node.rect.bottom() - DEGRADED_TAB_HEIGHT / 2.0,
+                width,
+                height: DEGRADED_TAB_HEIGHT,
+            },
+            text,
+        });
+        right -= width + GAP;
     }
-    left.map(|x| Rect {
-        x,
-        y: node.rect.bottom() - DEGRADED_TAB_HEIGHT / 2.0,
-        width: start - x,
-        height: DEGRADED_TAB_HEIGHT,
+    tabs
+}
+
+/// The box around the tabs, or `None` where there are none.
+pub fn degraded_tabs_zone(node: &LayoutNode) -> Option<Rect> {
+    let tabs = layout_degraded_tabs(node);
+    let (first, last) = (tabs.first()?, tabs.last()?);
+    Some(Rect {
+        width: first.area.right() - last.area.x,
+        ..last.area
     })
 }

@@ -1,7 +1,7 @@
 //! The edges of a canvas before the routing: where each starts and ends, and what
 //! is drawn of it (the first half of `layout-edges.ts`).
 
-use serde_json::Value;
+use serde_json::value::RawValue;
 
 use super::collapse_stub::Remap;
 use super::edge_key::edge_style_key;
@@ -231,7 +231,7 @@ pub fn facing_anchors(from: &Rect, to: &Rect) -> (Point, Point) {
 
 /// The domain edges behind an edge between services. One alone is the edge itself
 /// and is not listed.
-pub fn listed_domain_edges(details: &EdgeDetails, edge: &KrsEdge) -> Option<Vec<Value>> {
+pub fn listed_domain_edges(details: &EdgeDetails, edge: &KrsEdge) -> Option<Vec<Box<RawValue>>> {
     let is_derived = edge.synthetic_label || edge.is_implicit();
     if edge.written_to.is_some() || !is_derived {
         return None;
