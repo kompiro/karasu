@@ -32,7 +32,7 @@ kompiro が見る節目は 3 つで、この文書では次のように呼ぶ。
 | 観点 | 現状 |
 | --- | --- |
 | 移植の対象 | `lexer/` と `parser/` のテスト以外で約 7,400 行。`resolver/edge-target.ts` と `resolver/edge-endpoint.ts`（465 行）、`spec/`、`style/`、`builtins/`、`formatter/quote-id.ts`、`formatter/quote-string.ts` の一部にも依存する |
-| 移しても TS に残るもの | `parser/reference-validation.ts`、`node-path.ts`、`cyclic-dependencies.ts`、`physical-ref-validation.ts`（計 1,728 行）と `resolver/edge-target.ts`。`fs/import-resolver.ts` が、import を合わせた後のモデルで索引と参照の検査をやり直し、`view/`、`renderer/`、`compile/` も使う |
+| 移しても TS に残るもの | `parser/reference-validation.ts`、`node-path.ts`、`cyclic-dependencies.ts`、`physical-ref-validation.ts`（計 1,728 行）と、`resolver/edge-target.ts`、`resolver/edge-endpoint.ts`（計 566 行）。合わせて 2,294 行。`fs/import-resolver.ts` が、import を合わせた後のモデルで索引と参照の検査をやり直し、`view/`、`renderer/`、`compile/` も使う |
 | 入口 | `Parser.parse` と `StyleParser.parse`。どちらも同期で、`ParseResult`（値と診断）を返す |
 | lexer の利用者 | parser のほかに、`formatter/`（`formatter.ts`、`tag-literal.ts`、`quote-id.ts`）、`style/edge-endpoint-literal.ts`、`translate/identifier.ts`。`KRS_KEYWORD_NAMES` は公開 API でもある |
 | 動く環境 | Node（CLI、VS Code 拡張、LSP サーバー）、ブラウザ（app、`karasu serve` が配る app）、制限付きのブラウザ（VS Code の webview、nest の gallery の viewer）、Cloudflare Workers（`functions/`、`packages/nest`） |
@@ -54,9 +54,10 @@ kompiro が見る節目は 3 つで、この文書では次のように呼ぶ。
 **parser だけを移しても、利用者が感じるほど速くはならない。** 時間の大半は描画にある。parser を先にするのは、入力と
 出力が単純で、進め方を試しやすいからである。
 
-AST をそのまま JSON にすると、次の 3 つが失われる。
+AST をそのまま JSON にすると、次の 4 つが失われる。
 
 - `Map` と `Set`。索引（`nodePathIndex` など 9 つのフィールド）が空のオブジェクトになる
+- `-0` と `Infinity`。`.krs.style` の `-0px` と桁の多い数値が作る値で、`0` と `null` になる
 - 値が `undefined` のプロパティ（`properties.description`、`label` など）
 - 共有参照。複数の edge が同じ `target` 配列を指し、`nodePathRanking` の path が `nodePathIndex` と同じ配列を指す
 
@@ -104,10 +105,11 @@ AST をそのまま JSON にすると、次の 3 つが失われる。
 同じ引数を渡したとき、正規化した `ParseResult` が等しいこと。引数はソースだけでなく、`Parser.parse` の `filePath`、
 `StyleParser.parse` の `sheetId` と `filePath` を含む。
 
-- 比べるもの: AST のすべての値、`Map` / `Set` の中身と**挿入順**、配列の順、診断の code、重大度、params、順序、位置
+- 比べるもの: AST のすべての値（`-0` と `Infinity` は印を付けた形で渡し、復元した値を比べる）、`Map` / `Set` の中身と**挿入順**、配列の順、診断の code、重大度、params、順序、位置
 - 位置（`offset`、`column`）は、TS 版と同じく UTF-16 の単位で比べる。Rust の文字列は UTF-8 なので、絵文字と日本語を含む入力で必ず確かめる
-- 入れ子は 1,000 段まで一致を求める。TS 版は 2,000 段を処理し、3,000 段で `RangeError` になり、限界は環境で変わる。1,000 段を
-  超える入力は比べず、Rust 版が値かエラーを返し、次の parse が正しく動くことだけを確かめる
+- 入れ子は 1,000 段まで一致を求める。TS 版の限界は構文と環境で変わる（Node 24.18 で、`domain` は 1,300 段を処理して 1,600 段で
+  `RangeError`、`team` は 2,500 段を処理する）。期待値は `--stack-size` を広げたプロセスで作り、TS 版のスタック切れを正解に
+  しない。1,000 段を超える入力は比べず、Rust 版が値かエラーを返し、次の parse が正しく動くことだけを確かめる
 - Unicode の版は、期待値を作る Node の版にそろえる（Node 24.18 は Unicode 17.0）。JS のエンジンごとに版が違い、TS 版の
   結果も環境で変わりうるので、比べる相手をこの Node に固定する
 - 不正な UTF-16（片方だけのサロゲート）を含むソースは対象から外す。UTF-8 のファイルからは生じず、Rust の文字列では表せない。
@@ -133,11 +135,11 @@ Rust の標準ライブラリに無いものは、次のように補う。
 | --- | --- |
 | 実際のモデル | `scripts/render-equivalence/inputs.ts` の `buildManifest`（examples と AT の fence）と、大きな合成モデル |
 | 既存テストの入力 | 既存のテストを走らせ、`Parser.parse` / `StyleParser.parse` / 各 lexer に渡った引数をすべて記録する。全コードポイントを 1 つずつ渡すテスト（`lexer-discard.test.ts` など。約 280 万件）は記録せず、全コードポイントの検査として別に走らせる。構文エラーの入力も手に入る |
-| 壊した入力 | 上の 2 つに、固定した乱数の種で、削除、入れ替え、途中での切断、絵文字、日本語、CRLF の挿入と、深い入れ子を加える。切る位置はコードポイントの境目にそろえる。lexer が不正な文字を黙って捨てないこと（TPL-2707）は、この入力が確かめる |
+| 壊した入力 | 上の 2 つに、固定した乱数の種で、削除、入れ替え、途中での切断、絵文字、日本語、CRLF、`-0px`、桁の多い数値の挿入と、深い入れ子を加える。切る位置はコードポイントの境目にそろえる。lexer が不正な文字を黙って捨てないこと（TPL-2707）は、この入力が確かめる |
 
 重複を除き、入力の種類ごとに、ハッシュで 1 割を**非公開**に分ける。実装役には、非公開の入力について不一致の件数だけを知らせる。
 
-非公開の入力に不一致があれば、確認役が原因を言葉で説明し、同じ原因の最小の入力を新しく作って公開の側に足す。元の入力は
+非公開の入力に不一致があれば、確認役が原因を言葉で説明し、同じ原因の最小の入力を新しく作って報告する。進行役がそれを公開の側に足す。元の入力は
 見せない。見せるしかないときは、その入力を公開の側に移し、移した件数を確認 2 で報告する。
 
 検査そのものも、移植の前に確かめる。TS 版どうしの比較が全件一致すること。さらに、診断の順序、UTF-16 の位置、`Map` の
@@ -171,6 +173,7 @@ TS 版のバグを見つけたときは止まらない。Rust 版は TS 版に�
 | 項目 | 続ける条件 |
 | --- | --- |
 | 一致 | 公開、非公開とも不一致 0 件、許す差 0 件 |
+| 読み込み | 移植した本物の wasm が、「動く環境」のすべて（tarball と `.vsix` を含む）で読み込め、同じモデルを parse できる |
 | 差し替えの証明 | Rust 側にわざと誤りを入れると、下の 2 行の検査がどちらも落ちる |
 | 既存のテスト | parser を差し替えて、core の全テストが通る |
 | 下流の出力 | parser を差し替えても、SVG、診断、整形結果に差が無い。examples は import を合わせる経路を通り、索引と参照の診断を TS が作り直すので、Rust の索引の誤りは現れない。その部分は一致検査、core のテスト、AT の fence が受け持つ |
@@ -185,7 +188,7 @@ TS 版のバグを見つけたときは止まらない。Rust 版は TS 版に�
 選ぶのは次の 3 つである。
 
 - **描画へ進む。** parser だけでは配布しない。利用者の利点が無く、TS と Rust の二重の保守だけが増えるため
-- **parser だけを配布する。** TS に残る索引と検査（1,728 行）と lexer の保守が二重になる。それを引き受けてもよい理由が見つかったとき
+- **parser だけを配布する。** TS に残る索引と検査（2,294 行）と lexer の保守が二重になる。それを引き受けてもよい理由が見つかったとき
 - **やめる。** 結果を ADR に残し、統合ブランチを消す
 
 ### 実装の指針
@@ -194,7 +197,7 @@ TS 版のバグを見つけたときは止まらない。Rust 版は TS 版に�
 
 1. 統合ブランチ `feat/4257-rust-core` を切り、`rust-toolchain.toml` で版を固定した Rust を rustup で入れるスクリプトを足す。devcontainer は `main` の checkout
    から作られるので、イメージ（`.devcontainer/Dockerfile`）は `main` に入れると決めるまで変えない
-2. 固定値を返すだけの wasm を、上の「動く環境」のすべてで読み込む。app と `functions/` は、統合ブランチから切った `spike/4257-wasm-host-loading` を push して
+2. 固定値を返すだけの wasm を、確認 2 の上限（gzip 後 300 KB）に届く大きさまで、圧縮の効きにくい中身で膨らませて、上の「動く環境」のすべてで読み込む。app と `functions/` は、統合ブランチから切った `spike/4257-wasm-host-loading` を push して
    preview で確かめる。preview の workflow は Rust をビルドしないので、spike には `.wasm` をコミットする。`packages/nest` の Worker と
    viewer は `wrangler dev` で確かめる。CLI、`karasu serve` の app（`.wasm` の
    MIME type が今は無い）、拡張、webview、LSP サーバーは、開発時の配置だけでなく、tarball と `.vsix` でも
