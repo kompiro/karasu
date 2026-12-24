@@ -8,7 +8,8 @@
         "scripts/report/index.ts",
         "scripts/coderabbit/await-review.ts",
         "scripts/review/await-low-merge.ts",
-        "scripts/render-equivalence/render-child.ts"
+        "scripts/render-equivalence/render-child.ts",
+        "scripts/wasm-parity/{child,record.setup,record.vitest.config,replay-guard,swap}.ts"
       ],
       "project": ["scripts/**/*.ts"]
     },
