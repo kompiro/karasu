@@ -1,4 +1,5 @@
-import type { OrganizationBlock, TeamNode } from "../types/ast.js";
+import type { MemberNode, OrganizationBlock, TeamNode } from "../types/ast.js";
+import { nodePathRefId } from "../parser/node-path.js";
 import type { ViewPath } from "./view-slice.js";
 
 /** @deprecated Use `ViewPath` instead. */
@@ -8,6 +9,8 @@ export interface OrgViewSlice {
   teams: TeamNode[];
   focusedTeam: TeamNode | null;
   ancestorChain: TeamNode[];
+  /** The focused team's full path, organization first. Absent like {@link teamPaths}. */
+  focusedPath?: readonly string[];
   /**
    * The full path of each of `teams`, organization first (`["Acme", "Web"]`):
    * two organizations can each have a team of one id (#4149). Absent on a slice
@@ -112,6 +115,22 @@ export function resolveTeamChain(
   return located ? { organization: located.organization, teams, path: located.path } : null;
 }
 
+/** The team or member at exactly `path`, organization first, or `undefined`. */
+export function findOrgNode(
+  organizations: readonly OrganizationBlock[],
+  path: readonly string[],
+): TeamNode | MemberNode | undefined {
+  const key = nodePathRefId(path);
+  return locateTeams(organizations)
+    .flatMap(({ team, path: at }) => [
+      { node: team, path: at },
+      ...team.children.flatMap((c) =>
+        c.kind === "member" ? [{ node: c, path: [...at, c.id] }] : [],
+      ),
+    ])
+    .find((l) => nodePathRefId(l.path) === key)?.node;
+}
+
 /**
  * The full path a bare team id stands for, for a caller that has no more than
  * the id: a `#krs-org-<id>` hash, a team chip. Where teams share an id, it is
@@ -150,6 +169,7 @@ export function extractOrgView(organizations: OrganizationBlock[], path: ViewPat
   return {
     teams,
     focusedTeam,
+    focusedPath: resolved.path,
     ancestorChain: resolved.teams.slice(0, -1),
     teamPaths: new Map(teams.map((team) => [team, [...resolved.path, team.id]])),
   };

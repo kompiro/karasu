@@ -1,3 +1,4 @@
+import { nodePathRefId } from "../parser/node-path.js";
 import type { ResolvedNodeStyle } from "../types/style.js";
 import type { DisplayMode, LayoutNode, Rect } from "./layout-types.js";
 import { iconViewBox, type SvgIconDef } from "../shapes/shape-registry.js";
@@ -472,10 +473,12 @@ function renderMetaRow(
         style.fontFamily,
       ),
     );
+  const { teamPath } = node.properties;
+  const teamPathAttr = teamPath ? { "data-team-path": nodePathRefId(teamPath) } : {};
   const teamChip = (teamId: string, x: number, anchor: "end" | "middle"): string =>
     el(
       "g",
-      { "data-team-button": teamId, ...buttonAttrs, opacity: META_TEXT_OPACITY },
+      { "data-team-button": teamId, ...teamPathAttr, ...buttonAttrs, opacity: META_TEXT_OPACITY },
       ...metaChip(
         "team",
         teamChipText(node.properties.teamLabel ?? teamId),

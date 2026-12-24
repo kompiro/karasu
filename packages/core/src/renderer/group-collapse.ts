@@ -1,5 +1,6 @@
+import { displayGroupId } from "../types/group-key.js";
 import type { KrsNode, KrsEdge } from "../types/ast.js";
-import { displayGroupId, unionEdgeFacets } from "../types/ast.js";
+import { unionEdgeFacets } from "../types/ast.js";
 import { foldedEdge } from "./card-edge.js";
 import { diffStateFolder, makeStubNode } from "./collapse-stub.js";
 

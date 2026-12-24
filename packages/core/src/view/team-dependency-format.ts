@@ -26,6 +26,7 @@ import type {
   TeamDependencyReport,
   UnownedEndpoint,
 } from "./team-dependency-extract.js";
+import { teamDisplayNames } from "./team-dependency-names.js";
 import { edgeArrow } from "../types/ast.js";
 
 /**
@@ -54,17 +55,8 @@ function unownedViaLabel(via: UnownedEndpoint["via"][number]): string {
   return `${via.from} ${edgeArrow(via.kind)} ${via.to}`;
 }
 
-/**
- * Team id -> display name, built once. The Dependencies table asks twice per
- * row, so a linear `find` over the axis made rendering O(rows x teams) for a
- * list the header already walks.
- */
-function teamLabels(report: TeamDependencyReport): Map<string, string> {
-  return new Map(report.teams.map((t) => [t.id, t.label ?? t.id]));
-}
-
-function teamNames(labels: ReadonlyMap<string, string>, ids: readonly string[]): string {
-  return ids.map((id) => labels.get(id) ?? id).join(", ");
+function teamNames(labels: ReadonlyMap<string, string>, paths: readonly string[]): string {
+  return paths.map((path) => labels.get(path) ?? path).join(", ");
 }
 
 function overlapVia(overlap: StructuralOverlap): string {
@@ -73,8 +65,8 @@ function overlapVia(overlap: StructuralOverlap): string {
 
 export function formatTeamDependenciesAsMarkdown(report: TeamDependencyReport): string {
   const lines: string[] = [];
-  const labels = teamLabels(report);
-  const nameOf = (id: string): string => labels.get(id) ?? id;
+  const labels = new Map([...teamDisplayNames(report)].map(([path, { full }]) => [path, full]));
+  const nameOf = (path: string): string => labels.get(path) ?? path;
 
   if (report.teams.length === 0) {
     // No matrix to draw, but the sections below still run. Returning here would
@@ -85,21 +77,21 @@ export function formatTeamDependenciesAsMarkdown(report: TeamDependencyReport): 
   } else {
     const cells = new Map<string, string[]>();
     for (const dep of report.dependencies) {
-      const key = pairKey(dep.fromTeam, dep.toTeam);
+      const key = pairKey(dep.fromTeamPath, dep.toTeamPath);
       const list = cells.get(key);
       if (list === undefined) cells.set(key, [mark(dep)]);
       else list.push(mark(dep));
     }
 
-    const header = ["from \\ to", ...report.teams.map((t) => nameOf(t.id))];
+    const header = ["from \\ to", ...report.teams.map((t) => nameOf(t.path))];
     lines.push(`| ${header.map(mdCell).join(" | ")} |`);
     lines.push(`| ${header.map(() => "---").join(" | ")} |`);
     for (const from of report.teams) {
-      const row = [nameOf(from.id)];
+      const row = [nameOf(from.path)];
       for (const to of report.teams) {
         // The diagonal is not "no dependency", it is a question the derivation
         // does not ask — an edge inside one team's holdings is internal work.
-        row.push(from.id === to.id ? "—" : (cells.get(pairKey(from.id, to.id))?.join(" ") ?? ""));
+        row.push(from === to ? "—" : (cells.get(pairKey(from.path, to.path))?.join(" ") ?? ""));
       }
       lines.push(`| ${row.map(mdCell).join(" | ")} |`);
     }
@@ -115,8 +107,8 @@ export function formatTeamDependenciesAsMarkdown(report: TeamDependencyReport): 
     lines.push("| --- | --- | --- | --- | --- | --- |");
     for (const dep of report.dependencies) {
       const cells = [
-        nameOf(dep.fromTeam),
-        nameOf(dep.toTeam),
+        nameOf(dep.fromTeamPath),
+        nameOf(dep.toTeamPath),
         dep.kind,
         dep.relation,
         String(dep.via.length),
@@ -159,9 +151,9 @@ export function formatTeamDependenciesAsMarkdown(report: TeamDependencyReport): 
     for (const overlap of report.overlaps) {
       const cells = [
         overlap.path,
-        teamNames(labels, overlap.teams),
+        teamNames(labels, overlap.teamPaths),
         overlap.insidePath,
-        teamNames(labels, overlap.insideTeams),
+        teamNames(labels, overlap.insideTeamPaths),
         overlap.relation,
       ];
       lines.push(`| ${cells.map(mdCell).join(" | ")} |`);
@@ -181,6 +173,10 @@ export function formatTeamDependenciesAsMarkdown(report: TeamDependencyReport): 
 // `relation` to type a field. `inside_kind` is therefore its own column rather
 // than sharing `edges`, and every row fills what applies and leaves the rest
 // empty.
+//
+// `from_team` / `to_team` are always the bare id. The two path columns tell apart
+// two teams of one id (#4250). They come last, so a reader that goes by position
+// still finds the older columns where they were.
 const CSV_HEADER = [
   "relation",
   "from_team",
@@ -191,6 +187,8 @@ const CSV_HEADER = [
   "inside_kind",
   "edges",
   "via",
+  "from_team_path",
+  "to_team_path",
 ];
 
 export function formatTeamDependenciesAsCsv(report: TeamDependencyReport): string {
@@ -207,6 +205,8 @@ export function formatTeamDependenciesAsCsv(report: TeamDependencyReport): strin
         "",
         String(dep.via.length),
         dep.via.map(viaLabel).join("|"),
+        dep.fromTeamPath,
+        dep.toTeamPath,
       ]
         .map(csvEscape)
         .join(","),
@@ -227,6 +227,8 @@ export function formatTeamDependenciesAsCsv(report: TeamDependencyReport): strin
         "",
         String(entry.via.length),
         entry.via.map(unownedViaLabel).join("|"),
+        "",
+        "",
       ]
         .map(csvEscape)
         .join(","),
@@ -241,8 +243,8 @@ export function formatTeamDependenciesAsCsv(report: TeamDependencyReport): strin
   // printable separator. One row per pair also puts a single team id in each
   // team column, matching every other row in this table.
   for (const overlap of report.overlaps) {
-    for (const team of overlap.teams) {
-      for (const insideTeam of overlap.insideTeams) {
+    for (const [i, team] of overlap.teams.entries()) {
+      for (const [j, insideTeam] of overlap.insideTeams.entries()) {
         lines.push(
           [
             "structural-overlap",
@@ -254,6 +256,8 @@ export function formatTeamDependenciesAsCsv(report: TeamDependencyReport): strin
             overlap.insideKind,
             "",
             overlapVia(overlap),
+            overlap.teamPaths[i],
+            overlap.insideTeamPaths[j],
           ]
             .map(csvEscape)
             .join(","),
@@ -271,13 +275,13 @@ export function formatTeamDependenciesAsCsv(report: TeamDependencyReport): strin
  * is no value a projection may pass through unescaped.
  */
 /**
- * Matrix cell key. Joined the way `dependencyKey` joins its triple, and for the
- * same reason: a team id may contain spaces, so no printable separator tells
- * `("Team", "A B")` from `("Team A", "B")`, and a collision here puts a mark in
- * the wrong cell.
+ * Matrix cell key, of two team paths. Joined the way `dependencyKey` joins its
+ * triple, and for the same reason: a team id may contain spaces, so no printable
+ * separator tells `("Team", "A B")` from `("Team A", "B")`, and a collision here
+ * puts a mark in the wrong cell.
  */
-function pairKey(fromTeam: string, toTeam: string): string {
-  return JSON.stringify([fromTeam, toTeam]);
+function pairKey(fromPath: string, toPath: string): string {
+  return JSON.stringify([fromPath, toPath]);
 }
 
 function mdCell(value: string): string {

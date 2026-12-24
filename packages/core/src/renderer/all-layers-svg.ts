@@ -300,7 +300,7 @@ export function buildAllLayersSvg(
   const { stylesOf } = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
   const rootNode = effectiveSystems[0];
   const rootLabel = rootNode.label ?? rootNode.id;
-  const ownerIndex = krsFile.ownerIndex ?? new Map();
+  const ownerIndex = krsFile.ownerTeamKeys ?? new Map();
   const teamLabels = buildTeamLabelIndex(krsFile);
   const groupLabels = buildGroupLabelIndex(krsFile, groupBy);
   const facetOverlay = resolveFacetOverlay(krsFile, selectedFacets);

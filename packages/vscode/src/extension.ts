@@ -90,7 +90,11 @@ export function activate(context: vscode.ExtensionContext): void {
   // Jump from the preview to a node's definition (ADR-177), in the file that
   // defines it, which may be another file than the preview's entry (#3312).
   // The panel has checked that `filePath` is a readable .krs.
-  async function revealNode(nodeId: string, filePath: string): Promise<void> {
+  async function revealNode(
+    nodeId: string,
+    filePath: string,
+    orgPath?: readonly string[],
+  ): Promise<void> {
     if (!client) return;
     const uri = vscode.Uri.file(filePath);
     const visible = vscode.window.visibleTextEditors.find(
@@ -111,6 +115,7 @@ export function activate(context: vscode.ExtensionContext): void {
     const result = await client.sendRequest(PositionOfNodeRequest, {
       uri: editor.document.uri.toString(),
       nodeId,
+      orgPath,
     });
     if (!result.range) return;
     const range = new vscode.Range(
@@ -138,10 +143,10 @@ export function activate(context: vscode.ExtensionContext): void {
       previewPanel = PreviewPanel.create(
         {
           assets,
-          onRevealNode: (nodeId, filePath) => {
+          onRevealNode: (nodeId, filePath, orgPath) => {
             // A file deleted since it was drawn, or an LSP that is not up:
             // the jump does nothing rather than leave a rejection unhandled.
-            revealNode(nodeId, filePath).catch(() => undefined);
+            revealNode(nodeId, filePath, orgPath).catch(() => undefined);
           },
           onDispose: () => {
             previewPanel = undefined;
