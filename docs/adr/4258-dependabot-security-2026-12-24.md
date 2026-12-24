@@ -40,7 +40,8 @@ main の解決版は 3.2.2 だった。
 | #138 | medium | GHSA-5pwf-qwq7-cwxj / CVE-2026-145166 | `findOne()`・`existsOne()`・`getElementById()` | `>= 1.0.0, <= 4.0.2` |
 | #137 | medium | GHSA-pvqx-4ghw-x6gp / CVE-2026-145158 | ノードの位置の比較 | `>= 1.5.0, <= 4.0.2` |
 
-どれも、深く入れ子になった文書や非常に大きい文書を渡すと、処理が極端に遅くなるかスタックがあふれる問題（DoS）である。
+どれも、深く入れ子になった文書や非常に大きい文書を渡すと、処理が極端に遅くなる、スタックがあふれる、メモリを
+使い切る、のどれかが起きる問題（DoS）である。
 
 経路は `svgo@4.1.0` → `css-select@6.0.0` → `domutils@3.2.2` の 1 本だった。`svgo` に届くのは devDependencies だけで、
 `packages/cli` のテストと、`packages/docs-site` の `astro` が使う。
@@ -58,10 +59,13 @@ main の解決版は 3.2.2 だった。
 - **普通の更新では届かない。** `svgo` は最新の 4.1.0 でも `css-select: ^6.0.0` を宣言し、`css-select` 6 系の最後は 6.0.0、
   `domutils` 3 系には修正版が無い
 - **利用元ごと上げれば、`css-select` と `domutils` の組み合わせは上流が宣言したものになる。** `css-select` 7 は
-  `domutils: ^4.0.2` を宣言している。宣言の外に出るのは `svgo` → `css-select` の 1 か所だけになる
+  `domutils: ^4.0.2` を宣言している。この override で新しく宣言の外に出るのは `svgo` → `css-select` だけである。`css-what` は
+  既存の override（`css-what@7: ^8.1.0`）で 8.1.0 に上げてあり、`css-select` 7 は `css-what: ^8.0.0` を宣言するので、
+  `css-select` → `css-what` は宣言の中に戻った
 - **キーは `@6` にスコープする。** `svgo` が `css-select` 7 を宣言したら効かなくなり、そのとき外せる
 - **`css-select` 7 の破壊的変更は当方の使い方に当たらない。** ESM だけになったこと、Node 20.19 以上を求めること、非推奨の
-  export の削除、`:enabled` がフォーム部品だけに一致するようになったことの 4 点である。当方は Node 22.12 以上を宣言しており、
+  export と `./package.json` の export の削除、`:enabled` がフォーム部品だけに一致するようになったことである。`svgo` は
+  削除された export を使っていない。当方は Node 22.12 以上を宣言しており、
   `svgo` の CJS 版が行う `require("css-select")` も、手元の Node 24 で動いた
 - **供給元に不審な点は無い。** 新しく入る 7 つの版はすべて GitHub Actions から provenance 付きで公開され、install script は無い。
   いちばん新しい `domutils` 4.1.2 は 2026-12-04 の公開である
