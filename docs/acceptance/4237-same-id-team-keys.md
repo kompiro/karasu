@@ -113,12 +113,12 @@ organization B { team T @deprecated { label "TB" owns Q member y {} } }
 
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `reports the overlap when one owns a node inside the other's`
 
-- [x] AT-R: Markdown と図は、id も表示名も同じ team だけを `A.T`（ラベルがあれば `ラベル (A.T)`）と書く。ほかの team の書き方は変わらない。図のカードに入りきらないときは、名前と organization を 2 行に分けて書く（長い organization は中ほどを省く）
+- [x] AT-R: Markdown と図は、id も表示名も同じ team だけを `A.T`（ラベルがあれば `ラベル (A.T)`）と書く。ほかの team の書き方は変わらない。図のカードに入りきらないときは、名前の下に organization を書く（長い organization は 2 行に折り返す）
 
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `writes the path only for the teams that share an id and a name`
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `puts the mark in the cell of the pair, and dashes only the diagonal`
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `draws a card for each team, and the line between them`
-  > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `writes the organization on its own line when the name does not fit`
+  > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `writes the organization below the name when the name does not fit`
 
 - [x] AT-S: CSV の既存の列は変わらず、末尾の `from_team_path` と `to_team_path` に、organization から始まるパスが入る
 

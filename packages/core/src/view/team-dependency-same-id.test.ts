@@ -85,7 +85,7 @@ describe("how the projections name two teams of one id", () => {
     );
   });
 
-  it("writes the organization on its own line when the name does not fit", () => {
+  it("writes the organization below the name when the name does not fit", () => {
     const cards = (first: string, second: string, team: (owns: string) => string) => {
       const svg = renderTeamDependencyGraph(
         report(`organization ${first} { ${team("P")} } organization ${second} { ${team("Q")} }`),
@@ -96,16 +96,19 @@ describe("how the projections name two teams of one id", () => {
       }));
     };
     const labelled = cards(
-      "CommerceDivisionEast",
-      "CommerceDivisionWest",
+      "GlobalCommerceEastDivision",
+      "GlobalCommerceWestDivision",
       (owns) => `team T { label "Payments Platform Team" owns ${owns} }`,
     );
-    expect(labelled[0].title).toBe("Payments Platform Team (CommerceDivisionEast.T)");
-    expect(labelled[0].lines).toEqual([
+    expect(labelled[0].title).toBe("Payments Platform Team (GlobalCommerceEastDivision.T)");
+    expect(labelled.map((c) => c.lines[0])).toEqual([
       expect.stringMatching(/^Payments .*…$/),
-      expect.stringMatching(/^Commerce.*….*East$/),
+      expect.stringMatching(/^Payments .*…$/),
     ]);
-    expect(labelled[1].lines[1]).toMatch(/^Commerce.*….*West$/);
+    expect(labelled.map((c) => c.lines.slice(1).join(""))).toEqual([
+      "GlobalCommerceEastDivision",
+      "GlobalCommerceWestDivision",
+    ]);
 
     const longId = cards("Commerce", "Retail", (owns) => `team PaymentsPlatform { owns ${owns} }`);
     expect(longId.map((c) => c.lines)).toEqual([

@@ -27,7 +27,7 @@ import type {
   TeamDependencyTeam,
 } from "../view/team-dependency-extract.js";
 import { teamDisplayNames, type TeamDisplayName } from "../view/team-dependency-extract.js";
-import { el, escapeXml, truncateToWidth, DY_CENTER } from "./svg-builder.js";
+import { el, escapeXml, truncateToWidth, wrapToWidth, DY_CENTER } from "./svg-builder.js";
 import { DEFAULT_EMPTY_STATE_LABELS, type EmptyStateLabels } from "./empty-state-labels.js";
 import { type DiagramPalette, type DiagramTheme, resolvePalette } from "./palette.js";
 import {
@@ -60,16 +60,22 @@ const ARROW_MUTED = "krs-teamdep-arrow-muted";
 
 /** Width of a card's text, inside its side padding. */
 const TEXT_W = NODE_W - 20;
-/** Distance between the two lines of a card that needs them. */
-const LINE_H = 18;
+/** Distance between the lines of a card that needs more than one. */
+const LINE_H = 15;
+const SUBLABEL_FONT_SIZE = 11;
+
+interface CardLine {
+  text: string;
+  fontSize: number;
+}
 
 interface Placed {
   id: string;
   /** What identifies the team: two organizations can each have one of this id (#4250). */
   path: string;
-  /** What the card shows: the name where it fits, or its parts on a line each. */
-  lines: string[];
-  /** The whole name, on a card that shows its organization on a second line. */
+  /** What the card shows: the name where it fits, or it and its organization. */
+  lines: CardLine[];
+  /** The whole name, on a card that shows its organization on lines of its own. */
   title?: string;
   x: number;
   y: number;
@@ -87,28 +93,27 @@ function textWidth(text: string, fontSize: number): number {
 const fit = (text: string): string =>
   truncateToWidth(text, TEXT_W, ICON_LABEL_CHAR_WIDTH, ICON_LABEL_CJK_WIDTH);
 
-/** Text cut in its middle: two organizations' names can differ at either end. */
-function fitMiddle(text: string): string {
-  if (fit(text) === text) return text;
-  const chars = [...text];
-  let cut = "…";
-  for (let kept = 1; kept < chars.length; kept++) {
-    const tail = Math.floor(kept / 2);
-    const longer = `${chars.slice(0, kept - tail).join("")}…${chars.slice(chars.length - tail).join("")}`;
-    if (fit(longer) !== longer) break;
-    cut = longer;
-  }
-  return cut;
-}
-
 /**
  * The lines of a card. Teams whose names carry a path share an id, so what tells
- * them apart is the organization (#4250). It gets a line of its own where the whole
- * name does not fit: cut from either end, the path can lose just that part.
+ * them apart is the organization (#4250). Where the whole name does not fit, the
+ * organization is wrapped below it in smaller type: cut anywhere, two of them could
+ * lose just the part that differs.
  */
-function cardLines({ full, name, organization }: TeamDisplayName): string[] {
-  if (organization === undefined || fit(full) === full) return [fit(full)];
-  return [fit(name), fitMiddle(organization)];
+function cardLines({ full, name, organization }: TeamDisplayName): CardLine[] {
+  if (organization === undefined || fit(full) === full) {
+    return [{ text: fit(full), fontSize: LABEL_FONT_SIZE }];
+  }
+  const scale = SUBLABEL_FONT_SIZE / LABEL_FONT_SIZE;
+  return [
+    { text: fit(name), fontSize: LABEL_FONT_SIZE },
+    ...wrapToWidth(
+      organization,
+      TEXT_W,
+      ICON_LABEL_CHAR_WIDTH * scale,
+      2,
+      ICON_LABEL_CJK_WIDTH * scale,
+    ).map((text) => ({ text, fontSize: SUBLABEL_FONT_SIZE })),
+  ];
 }
 
 /**
@@ -534,7 +539,7 @@ export function renderTeamDependencyGraph(
         stroke: palette.mutedBorder,
         "stroke-width": 1,
       }),
-      ...p.lines.map((line, i) =>
+      ...p.lines.map(({ text, fontSize }, i) =>
         el(
           "text",
           {
@@ -544,9 +549,9 @@ export function renderTeamDependencyGraph(
             "text-anchor": "middle",
             fill: palette.textPrimary,
             "font-family": FONT,
-            "font-size": LABEL_FONT_SIZE,
+            "font-size": fontSize,
           },
-          escapeXml(line),
+          escapeXml(text),
         ),
       ),
     ),
