@@ -22,11 +22,11 @@ const LINE_GAP: f64 = 4.0;
 
 const ICON_LABEL_FONT_SIZE: f64 = 13.0;
 const ICON_DESC_FONT_SIZE: f64 = 11.0;
-const ICON_LABEL_CHAR_WIDTH: CharWidth = CharWidth::new(9.4, 11.25);
-const ICON_DESC_CHAR_WIDTH: CharWidth = CharWidth::new(8.1, 9.75);
+pub const ICON_LABEL_CHAR_WIDTH: CharWidth = CharWidth::new(9.4, 11.25);
+pub const ICON_DESC_CHAR_WIDTH: CharWidth = CharWidth::new(8.1, 9.75);
 /// The room for a text beside and below the pictogram of an icon.
 const ICON_LABEL_MAX_WIDTH: f64 = 122.0;
-const ICON_DESC_MAX_WIDTH: f64 = 144.0;
+pub const ICON_DESC_MAX_WIDTH: f64 = 144.0;
 const ICON_DESC_MAX_LINES: usize = 3;
 const ICON_DESC_LINE_HEIGHT: &str = "14";
 /// What a text keeps clear on each side of an icon card without a pictogram.

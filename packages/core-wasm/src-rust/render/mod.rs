@@ -1,6 +1,7 @@
 //! The rendering units (`packages/core/src/renderer`).
 
 pub mod aspect_search;
+pub mod badge;
 pub mod band_phase;
 pub mod band_reservations;
 pub mod band_routing;
@@ -76,6 +77,9 @@ pub mod node_card;
 pub mod node_style;
 pub mod node_text;
 pub mod obstacle_index;
+pub mod org_card;
+pub mod org_renderer;
+pub mod org_tree_renderer;
 pub mod palette;
 pub mod port_frame;
 pub mod render_call;
@@ -86,5 +90,6 @@ pub mod spatial_grid;
 pub mod svg_builder;
 pub mod svg_number;
 pub mod svg_renderer;
+pub mod team_dependency_graph;
 pub mod text_measure;
 pub mod view_slice;

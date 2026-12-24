@@ -153,6 +153,7 @@ export function randomViews(seed: string): { krs: string; style: string } {
   ];
   for (const scope of some(["deploy", "org", ""], 3)) {
     add(0, `legend ${scope} "${of(LABELS)}" {`);
+    if (once(2)) add(1, `swatch ${of(["#FF8800", "#08F"])} "${of(LABELS)}"`);
     for (const ref of some(refs, 2)) add(1, `ref ${ref} "${of(LABELS)}"`);
     add(0, "}");
   }

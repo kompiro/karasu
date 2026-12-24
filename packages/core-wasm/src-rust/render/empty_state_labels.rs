@@ -12,6 +12,10 @@ pub struct EmptyStateLabels {
     deploy_hint: Option<String>,
     deploy_job_band: Option<String>,
     deploy_unclassified: Option<String>,
+    org_no_teams: Option<String>,
+    team_dependency_none: Option<String>,
+    team_dependency_unowned: Option<String>,
+    team_dependency_overlap: Option<String>,
     control_expand: Option<String>,
     control_collapse: Option<String>,
     control_infra: Option<String>,
@@ -20,6 +24,10 @@ pub struct EmptyStateLabels {
 
 fn text<'a>(own: &'a Option<String>, default: &'a str) -> &'a str {
     own.as_deref().unwrap_or(default)
+}
+
+fn with_count(template: &str, count: usize) -> String {
+    template.replacen("{count}", &count.to_string(), 1)
 }
 
 impl EmptyStateLabels {
@@ -41,6 +49,24 @@ impl EmptyStateLabels {
 
     pub fn deploy_unclassified(&self) -> &str {
         text(&self.deploy_unclassified, "Unclassified")
+    }
+
+    pub fn org_no_teams(&self) -> &str {
+        text(&self.org_no_teams, "No teams defined")
+    }
+
+    pub fn team_dependency_none(&self) -> &str {
+        text(&self.team_dependency_none, "No team dependencies derived")
+    }
+
+    pub fn team_dependency_unowned(&self, count: usize) -> String {
+        let default = "{count} endpoint(s) owned by no team";
+        with_count(text(&self.team_dependency_unowned, default), count)
+    }
+
+    pub fn team_dependency_overlap(&self, count: usize) -> String {
+        let default = "{count} node(s) owned across a containment boundary";
+        with_count(text(&self.team_dependency_overlap, default), count)
     }
 
     pub fn infra(&self) -> &str {

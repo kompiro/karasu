@@ -14,8 +14,11 @@ use crate::render::label_placement::{
 };
 
 use crate::render::matrix_svg::{MatrixAnswer, MatrixCall};
+use crate::render::org_renderer::OrgCall;
+use crate::render::org_tree_renderer::OrgTreeCall;
 use crate::render::render_call::{RenderAnswer, RenderCall};
 use crate::render::routing_call::{RoutingAnswer, RoutingCall};
+use crate::render::team_dependency_graph::TeamGraphCall;
 use crate::tokens::{Token, TokenType};
 
 #[derive(Serialize)]
@@ -110,6 +113,18 @@ pub fn deploy(input: &str) -> Result<String, String> {
 
 pub fn matrix(input: &str) -> Result<MatrixAnswer, String> {
     of_json(input, MatrixCall::run)
+}
+
+pub fn org(input: &str) -> Result<String, String> {
+    of_json(input, OrgCall::run)
+}
+
+pub fn org_tree(input: &str) -> Result<String, String> {
+    of_json(input, OrgTreeCall::run)
+}
+
+pub fn team_graph(input: &str) -> Result<String, String> {
+    of_json(input, TeamGraphCall::run)
 }
 
 #[cfg(test)]

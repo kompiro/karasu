@@ -16,6 +16,7 @@ pub enum Theme {
 pub struct Palette {
     pub canvas_bg: &'static str,
     pub surface_bg: &'static str,
+    pub border: &'static str,
     pub legend_bg: &'static str,
     pub legend_border: &'static str,
     pub legend_text: &'static str,
@@ -38,6 +39,7 @@ pub struct Palette {
 static DARK: Palette = Palette {
     canvas_bg: "#0F172A",
     surface_bg: "#1E293B",
+    border: "#334155",
     legend_bg: "#1F2937",
     legend_border: "#334155",
     legend_text: "#E5E7EB",
@@ -57,6 +59,7 @@ static DARK: Palette = Palette {
 static LIGHT: Palette = Palette {
     canvas_bg: "#FFFFFF",
     surface_bg: "#F1F5F9",
+    border: "#CBD5E1",
     legend_bg: "#F8FAFC",
     legend_border: "#CBD5E1",
     legend_text: "#1E293B",

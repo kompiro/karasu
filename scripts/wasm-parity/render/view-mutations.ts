@@ -120,25 +120,28 @@ export const VIEW_MUTATIONS: Partial<Record<RenderUnit, Change>> = {
     const options = () => optionsAt(args, 4);
     const slice = args[0] as Json;
     const paths = ((slice.teamPaths as { v?: Entries } | undefined)?.v ?? []) as [Json, string[]][];
-    const owned = below(slice, (n) => n.kind === "team").flatMap((team) =>
-      ((((team.properties ?? {}) as Json).owns ?? []) as unknown[]).map((o) => [team.id, o]),
-    );
+    /** A state for each node a team below `root` owns, by the key the renderer looks it up with. */
+    const ownsStates = (root: unknown) =>
+      map(
+        below(root, (n) => n.kind === "team").flatMap((team) =>
+          ((((team.properties ?? {}) as Json).owns ?? []) as string[][]).map(
+            (path): [unknown, unknown] => [`${String(team.id)}#owns#${path.join(".")}`, of(STATES)],
+          ),
+        ),
+      );
     return [
       ...nodeChanges(slice, of, random),
       () => (args[2] = args[2] === "icon" ? "shape" : "icon"),
       () => (options().theme = of(["light", "dark"])),
       () => (options().nodeDiffState = diffStates(slice, of, random)),
-      () =>
-        (options().edgeDiffState = map(
-          owned.map(([team, node]) => [`${String(team)}#owns#${String(node)}`, of(STATES)]),
-        )),
+      () => (options().edgeDiffState = ownsStates(slice)),
       () =>
         (options().teamDiffState = map(
           paths
             .filter(() => random(2) === 0)
             .map(([team]) => [
               team,
-              { nodeDiffState: diffStates(team, of, random), edgeDiffState: map([]) },
+              { nodeDiffState: diffStates(team, of, random), edgeDiffState: ownsStates(team) },
             ]),
         )),
       () => (args[3] = map(paths.map(([, path]) => [path.join("."), `krs-org-${path.join("-")}`]))),
@@ -154,6 +157,14 @@ export const VIEW_MUTATIONS: Partial<Record<RenderUnit, Change>> = {
       () => (options().theme = of(["light", "dark"])),
       () => (options().forExport = random(2) === 0),
       () => delete options().styles,
+      () => {
+        const styles = options().styles as Record<string, unknown> | undefined;
+        const hints = teams.map((id): [unknown, unknown] => [
+          id,
+          { gridColumns: of([0, -1, 1, 2.5, 5]) },
+        ]);
+        if (styles) styles.layoutHints = map(hints);
+      },
       () => (options().nodeDiffState = diffStates(args[0], of, random)),
       () => (args[1] = { $: "Set", v: teams.filter(() => random(2) === 0) }),
     ];
@@ -171,13 +182,14 @@ export const VIEW_MUTATIONS: Partial<Record<RenderUnit, Change>> = {
     if (teams.length > 0) {
       changes.push(
         () => (of(teams).label = of(TEXTS)),
+        () => (of(teams).id = of(teams).id),
         () => {
           const model = of(teams);
           for (let i = 1 + random(6); i > 0; i--) teams.push({ ...model, id: `Extra${i}` });
         },
         () => {
           for (let i = 1 + random(teams.length * 2); i > 0; i--) {
-            const [from, to] = [of(teams).id, of(teams).id];
+            const [from, to] = [of(teams).id, of([...teams.map((t) => t.id), "Nowhere"])];
             const kind = of(["sync", "async"]);
             const relation = of(["cross-team", "cross-team", "nested"]);
             dependencies.push({ fromTeam: from, toTeam: to, kind, relation, via: [] });
@@ -199,12 +211,23 @@ export const VIEW_MUTATIONS: Partial<Record<RenderUnit, Change>> = {
   matrix: some((args, of, random) => {
     const matrix = args[0] as Record<string, Json[]>;
     const { rows = [], columns = [] } = matrix;
+    const cells = (args[0] as { cells: { v: Entries } }).cells.v as [string, Json][];
     const changes: (() => void)[] = [
       () => (optionsAt(args, 1).cellHeight = of([16, 20.5, 40])),
       () => (optionsAt(args, 1).showTotals = random(2) === 0),
       () => void rows.splice(0, random(3)),
       () => void columns.splice(0, random(3)),
     ];
+    if (cells.length > 0) {
+      // The notes go into the finished SVG as the text of a replacement.
+      changes.push(() => {
+        const cell = of(cells)[1];
+        Object.assign(cell, {
+          hasUnknown: true,
+          unknownVerbs: of([["$&"], ["a$$b", "$`"], ["ｆ", "🐦"]]),
+        });
+      });
+    }
     if (rows.length > 0) changes.push(() => (of(rows).label = of(TEXTS)));
     if (columns.length > 0) {
       changes.push(
