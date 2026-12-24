@@ -763,7 +763,7 @@ describe("checkReach (#3827)", () => {
     const problem = 'lib/a.ts:2: "./x" is loaded at run time, not bundled';
     expect((await reach(files)).problems).toEqual([problem]);
     const elsewhere = { ...files, "lib/y.ts": 'export const y = () => import("./x");\n' };
-    expect((await reach(elsewhere)).problems).toContain(problem);
+    expect((await reach(elsewhere)).problems).toEqual([problem]);
   });
 
   it("fails on it beside an ordinary import() of the same allowed package", async () => {
@@ -778,7 +778,7 @@ describe("checkReach (#3827)", () => {
       ...files,
       "lib/b.ts": 'export const b = () => import("ok", {});\n',
     });
-    expect(problems).toContain('lib/b.ts:1: "ok" is loaded at run time, not bundled');
+    expect(problems).toEqual(['lib/b.ts:1: "ok" is loaded at run time, not bundled']);
   });
 
   const DEAD = 'if (navigator.userAgent !== "Cloudflare-Workers") void import("node:path");\n';

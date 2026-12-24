@@ -496,7 +496,8 @@ describe("classifyChange", () => {
     );
     // The barrel stands for what the functions use, not for all it exports.
     expect(reached.filter((path) => path.startsWith("packages/core/src/exporter/"))).toEqual([]);
-  });
+    // It bundles and parses all the functions reach: about a second on an idle machine.
+  }, 30_000);
 
   // esbuild tells the guard which specifiers it bundled, not which call sites:
   // `require?.(x)` beside a bundled `require(x)` would pass. Banning every

@@ -35,6 +35,8 @@ export interface ImportSite {
   line: number;
   specifier: string | null;
   call: boolean;
+  /** Set on an `import()` with a second argument. */
+  options?: true;
 }
 
 /** The syntax tree of `text`, or the parse error when it does not parse. */
@@ -62,13 +64,15 @@ export function readImports(
 
 /**
  * The literal specifiers of the `import()` calls, and of the calls to a name
- * `requireName` matches, that esbuild's output still makes.
+ * `requireName` matches if given, that esbuild's output still makes.
  */
-function callsLeft(outputs: readonly OutputFile[], requireName: RegExp): Set<string> {
+function callsLeft(outputs: readonly OutputFile[], requireName?: RegExp): Set<string> {
   const left = new Set<string>();
   for (const { path, text } of outputs) {
     // A bundled `.css` has an output of its own.
     if (!path.endsWith(".js") && path !== "<stdout>") continue;
+    // Reading a whole bundle is slow, and most hold no such call.
+    if (!text.includes("import(") && !(requireName && text.includes("require"))) continue;
     const module = parseModule("output.js", text);
     if ("error" in module) throw new Error(`its bundle does not parse: ${module.error}`);
     for (const { call, specifier } of importSites(module.program, requireName)) {
@@ -93,6 +97,7 @@ function importSites(program: unknown, requireName = /^require$/): ImportSite[] 
         break;
       case "ImportExpression":
         add(node, node.source, true);
+        if (node.options) (imports.at(-1) as ImportSite).options = true;
         break;
       case "CallExpression":
       case "OptionalCallExpression": {
@@ -393,8 +398,8 @@ export async function checkReach(options: {
     });
     metafile = result.metafile;
     // A call esbuild resolved is bundled or has the mark; `import("x", {})` has neither.
-    // `require` has its own rule below, so no name counts as one here.
-    atRunTime = callsLeft(result.outputFiles, /^$/);
+    const left = callsLeft(result.outputFiles);
+    atRunTime = new Set([...left].filter((specifier) => !specifier.startsWith(RESOLVED)));
   } catch (error) {
     return { problems: [`does not build: ${(error as Error).message}`], reached: [] };
   }
@@ -413,6 +418,8 @@ export async function checkReach(options: {
   const reached: string[] = [];
   const entries = new Set(files.map((file) => realpathSync(resolve(root, file))));
   const accepted = new Set<Stop>();
+  /** The calls that may be the one left to run time, by specifier. */
+  const suspects = new Map<string, { problem: string; hasOptions: boolean }[]>();
   for (const input of Object.keys(metafile.inputs)) {
     if (input.startsWith("(disabled):")) continue;
     const path = withoutSuffix(resolve(root, input));
@@ -433,10 +440,12 @@ export async function checkReach(options: {
     }
     const imports = program === null ? [] : importSites(program);
     const requires = program === null ? [] : requireLines(program);
-    for (const { line, specifier, call } of imports) {
+    for (const { line, specifier, call, options: hasOptions = false } of imports) {
       if (specifier === null) problems.push(`${file}:${line}: computed import specifier`);
-      else if (call && atRunTime.has(specifier) && !requires.includes(line))
-        problems.push(`${file}:${line}: "${specifier}" is loaded at run time, not bundled`);
+      else if (call && atRunTime.has(specifier) && !requires.includes(line)) {
+        const problem = `${file}:${line}: "${specifier}" is loaded at run time, not bundled`;
+        suspects.set(specifier, [...(suspects.get(specifier) ?? []), { problem, hasOptions }]);
+      }
     }
     for (const line of requires) {
       problems.push(`${file}:${line}: names \`require\`, which can load a module at run time`);
@@ -455,6 +464,14 @@ export async function checkReach(options: {
         `${file}: off the boundary, imported by ${from ? toRepoPath(root, from) : "a function"}`,
       );
     }
+  }
+  // The output does not say which module wrote a call. Its options are what keep
+  // esbuild from bundling one, so a plain call of the same specifier is not named.
+  for (const specifier of atRunTime) {
+    const sites = suspects.get(specifier) ?? [];
+    const withOptions = sites.filter((site) => site.hasOptions);
+    problems.push(...(withOptions.length > 0 ? withOptions : sites).map((site) => site.problem));
+    if (sites.length === 0) problems.push(`"${specifier}" is loaded at run time, not bundled`);
   }
   for (const stop of stops) {
     if (!accepted.has(stop)) problems.push(`stop "${stop.glob}" accepts no module`);
