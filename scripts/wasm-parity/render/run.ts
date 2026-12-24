@@ -24,6 +24,7 @@ import {
   REFERENCE,
   referenceCore,
   ROOT,
+  inTurn,
 } from "../shared.ts";
 import { differences } from "./compare.ts";
 import { buildRenderCorpus, nudged } from "./corpus.ts";
@@ -110,20 +111,6 @@ function child(side: string, corpusFile: string, selection: string, units: strin
       rmSync(dir, { recursive: true, force: true });
     });
   });
-}
-
-/** `work` on every item, as many at once as the shards of a comparison: each holds its answers. */
-async function inTurn<T, R>(
-  items: readonly T[],
-  work: (item: T, i: number) => Promise<R>,
-): Promise<R[]> {
-  const out: R[] = [];
-  const left = items.entries();
-  const next = async (): Promise<void> => {
-    for (const [i, item] of left) out[i] = await work(item, i);
-  };
-  await Promise.all(Array.from({ length: SHARDS }, next));
-  return out;
 }
 
 async function answers(side: string, corpusFile: string, units = UNITS): Promise<Answers> {
@@ -324,7 +311,7 @@ async function selfTest(corpus: Corpus, reference: string): Promise<boolean> {
     );
   const same = differs(await answers(reference, corpus.file)).length;
   console.log(`TypeScript against itself: ${same} of ${corpus.inputs.length} differ (expected 0)`);
-  const seen = await inTurn(Object.entries(RENDER_FAULTS), async ([name, { units }]) => {
+  const seen = await inTurn(SHARDS, Object.entries(RENDER_FAULTS), async ([name, { units }]) => {
     const found: Answers = [];
     const side = `${reference}|${name}`;
     for (const [i, a] of await child(side, corpus.file, "0/4", units)) found[i] = a;
@@ -339,7 +326,7 @@ async function selfTest(corpus: Corpus, reference: string): Promise<boolean> {
   });
   const work = mkdtempSync(join(tmpdir(), "wasm-parity-rules-"));
   try {
-    const reached = await inTurn(Object.entries(RULES), async ([name, rule], n) => {
+    const reached = await inTurn(SHARDS, Object.entries(RULES), async ([name, rule], n) => {
       const { unit, kind } = rule;
       const into = join(work, String(n));
       plantRule(referenceCore(), into, name);

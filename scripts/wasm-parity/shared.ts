@@ -73,3 +73,18 @@ export function hiddenKey(): string {
   if (!existsSync(file)) writeFileSync(file, randomBytes(32).toString("hex"), { mode: 0o600 });
   return readFileSync(file, "utf8");
 }
+
+/** `work` on every item, no more than `atOnce` at a time: each may hold all its answers. */
+export async function inTurn<T, R>(
+  atOnce: number,
+  items: readonly T[],
+  work: (item: T, i: number) => Promise<R>,
+): Promise<R[]> {
+  const out: R[] = [];
+  const left = items.entries();
+  const next = async (): Promise<void> => {
+    for (const [i, item] of left) out[i] = await work(item, i);
+  };
+  await Promise.all(Array.from({ length: atOnce }, next));
+  return out;
+}

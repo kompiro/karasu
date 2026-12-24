@@ -26,6 +26,7 @@ import {
   REFERENCE,
   referenceCore,
   ROOT,
+  inTurn,
 } from "./shared.ts";
 import { satisfied, UNITS, type Answer, type Input, type Unit } from "./units.ts";
 
@@ -241,21 +242,19 @@ async function selfTest(corpus: Corpus, expected: Digests, reference: string): P
   const file = join(dir, "corpus.jsonl");
   writeFileSync(file, picked.map((i) => lines[i]).join("\n"));
   try {
-    const results = await Promise.all(
-      Object.entries(FAULTS).map(async ([name, { units }]) => {
-        const faulty = await child(`${reference}|${name}`, file, "0/1");
-        const seen = new Set<Unit>();
-        picked.forEach((i, at) => {
-          const input = corpus.inputs[i];
-          if (input && !satisfied(expected[i], faulty[at])) seen.add(input.unit);
-        });
-        const missed = units.filter((unit) => !seen.has(unit));
-        console.log(
-          `${missed.length === 0 ? "seen" : `NOT SEEN in ${missed.join(", ")}`}: ${name} (${units.join(", ")})`,
-        );
-        return missed.length === 0;
-      }),
-    );
+    const results = await inTurn(SHARDS, Object.entries(FAULTS), async ([name, { units }]) => {
+      const faulty = await child(`${reference}|${name}`, file, "0/1");
+      const seen = new Set<Unit>();
+      picked.forEach((i, at) => {
+        const input = corpus.inputs[i];
+        if (input && !satisfied(expected[i], faulty[at])) seen.add(input.unit);
+      });
+      const missed = units.filter((unit) => !seen.has(unit));
+      console.log(
+        `${missed.length === 0 ? "seen" : `NOT SEEN in ${missed.join(", ")}`}: ${name} (${units.join(", ")})`,
+      );
+      return missed.length === 0;
+    });
     return differing === 0 && results.every(Boolean);
   } finally {
     rmSync(dir, { recursive: true, force: true });
