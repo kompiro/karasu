@@ -53,8 +53,7 @@ Parser は 1 ファイル単位で走るため、per-file の存在検証は「�
 `owns` を再評価していたが、参照した `nodePathIndex` は per-file build の union で、
 `mergeNamedImport` が運ばない（`mergeWildcardResolved` だけが運ぶ）。結果、
 **同じ宣言が `import "…"` なら解決し、`import { X }` なら偽陽性**という経路依存の
-嘘になった。`contains` が無傷だったのは、最初からマージ済みツリーを歩いていたから
-（`collectContainableIds`）。
+嘘になった。`contains` が無傷だったのは、最初からマージ済みツリーを歩いていたからである。
 
 存在検証（id が在るか）と種別検証（kind が妥当か / `invalid-contains` の類）は
 分けて考える。後者は宣言そのものの静的性質なので per-file で確定してよい。
@@ -107,9 +106,9 @@ per-file で消してよいのは **他ファイルの宣言で解決が変わ�
 
 - `packages/core/src/parser/reference-validation.ts` に存在検証を純粋関数として置き、
   Parser と ImportResolver が同じ関数を各自の空間で呼ぶ。**引数は `KrsFile` そのもの**にし、
-  valid-target 集合の導出（`collectContainableIds` / `collectOwnsResolvableIds`）を関数の内側に置く。
-  両者は #2442 で 1 つの walk（`collectDeclaredIds`）に畳まれ、違いは system id を含めるか
-  だけになった — 存在検査が「どの kind か」を見なくなれば、集合は 1 つの問いに収束する。
+  valid-target 集合の導出を関数の内側に置く。`owns` と `contains` で別だった集合は #2442 で 1 つの walk
+  （今の `collectDeclaredNodePaths`）に畳まれ、違いは system id を含めるかだけになった。存在検査が
+  「どの kind か」を見なくなれば、集合は 1 つの問いに収束する。
 - ImportResolver は per-file の `parseResult.diagnostics` から存在検証系コードを
   `filter` で落とし（`MERGED_SPACE_REFERENCE_CODES`）、Pass 2 のマージ後に
   マージ済み `KrsFile` へ再適用する。

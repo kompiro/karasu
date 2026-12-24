@@ -90,7 +90,7 @@ TPL-219 は「並列に存在する関数ファミリの parameter parity」を�
   diff state はさらに `LayoutEdge` 自身に刻んだ
 - **fallback を残して既存の呼び出しを壊さない。** `viewSlice.systemEdges?.get(sys.id)?.edges ?? withChildAnchoredEdges(sys)`
   の形なら、slice を手組みする直接呼び出しは無変更で動く
-- 作り直しを**意図的に**残す場合（#2756 の `crossSystemSource` は宣言済み集合から取る）、
+- 作り直しを**意図的に**残す場合（system をまたぐエッジの元の system は宣言済み集合から取る。今の `CrossSystemRemap` の `source`）、
   上の 2 番目のチェック項目どおり理由をコメントに書く
 
 ## 関連テスト
