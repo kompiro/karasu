@@ -1,10 +1,10 @@
 ---
 id: "0012"
-title: Component tests for Breadcrumb, DiagramTabBar, and WarningPanel
+title: Component tests for Breadcrumb, DiagramTabBar, and DiagnosticsPanel
 type: tool
 ---
 
-# Component tests for Breadcrumb, DiagramTabBar, and WarningPanel
+# Component tests for Breadcrumb, DiagramTabBar, and DiagnosticsPanel
 
 ## Background
 
@@ -32,13 +32,13 @@ the high-priority components identified in [ADR-9012](../adr/9012-app-testing-st
 | 8 | The Deploy tab has `aria-disabled=true` when `hasDeployDiagram` is false | `DiagramTabBar.test.tsx` | |
 | 9 | The active tab has `aria-selected=true`; inactive tabs have `aria-selected=false` | `DiagramTabBar.test.tsx` | |
 
-### WarningPanel
+### DiagnosticsPanel
 
 | # | Criterion | How to verify | Manual? |
 |---|-----------|---------------|:-------:|
-| 10 | Renders nothing when the warnings list is empty | `WarningPanel.test.tsx` | |
-| 11 | Clicking the header collapses the warning list | `WarningPanel.test.tsx` | |
-| 12 | Clicking the header again expands the warning list | `WarningPanel.test.tsx` | |
-| 13 | A warning-severity kind (e.g. `style-conflict`, `invalid-owns`) shows the ⚠ icon (U+26A0) | `WarningPanel.test.tsx` | |
-| 14 | An info-severity kind (`domain-dispersal`, `missing-runtime`, `missing-realizes`) shows the ℹ icon (U+2139) and the row carries `warning-item--info` | `WarningPanel.test.tsx` | |
-| 15 | A warning with an unknown kind falls back to the ⚠ icon (default warning severity) | `WarningPanel.test.tsx` | |
+| 10 | Renders nothing for a model without findings | `DiagnosticsPanel.test.tsx` | |
+| 11 | Clicking the header closes the list | `DiagnosticsPanel.test.tsx` | |
+| 12 | Clicking the header again opens the list | `DiagnosticsPanel.test.tsx` | |
+| 13 | A warning-severity kind (e.g. `style-conflict`, `invalid-owns`) shows the ⚠ icon (U+26A0) | `DiagnosticsPanel.test.tsx` | |
+| 14 | An info-severity kind (`domain-dispersal`, `missing-runtime`, `missing-realizes`) shows the ℹ icon (U+2139) and the row carries `diagnostics-panel__item--info` | `DiagnosticsPanel.test.tsx` | |
+| 15 | A warning with an unknown kind falls back to the ⚠ icon (default warning severity) | `DiagnosticsPanel.test.tsx` | |

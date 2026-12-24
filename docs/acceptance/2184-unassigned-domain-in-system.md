@@ -40,9 +40,9 @@
 
   > ✅ Automated — `packages/core/src/examples.test.ts` › `%s declares no domain directly inside a system`（全 shipped `.krs`）
 
-- [ ] AT-G: app の警告パネルに `unassigned-domain` が warning として表示され、その domain は `(Unassigned)` 枠ではなく**元の system の中**に描かれたままである
+- [ ] AT-G: app の診断パネルに `unassigned-domain` が warning として表示され、その domain は `(Unassigned)` 枠ではなく**元の system の中**に描かれたままである
 
-  > 🖐 手動確認 — 本番 app（https://karasu.kompiro.dev/）を開き、`index.krs` に `system EC { domain Ordering { usecase PlaceOrder {} } }` を入力し、警告パネルの表示とキャンバス上の配置を確認する
+  > 🖐 手動確認 — 本番 app（https://karasu.kompiro.dev/）を開き、`index.krs` に `system EC { domain Ordering { usecase PlaceOrder {} } }` を入力し、診断パネルの表示とキャンバス上の配置を確認する
 
 - [ ] AT-H: VS Code 拡張の Problems パネルに同じ診断が Warning（Error ではない）として出る
 

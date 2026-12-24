@@ -10,7 +10,7 @@ applicable_to:
 known_consumers:
   - import-resolver
   - cli-render
-  - preview-diagnostic-banner
+  - diagnostics-panel
 discovered_from:
   - issue: "#2715"
   - root_cause_adr: "ADR-2596"
@@ -95,9 +95,9 @@ scope:
   ほかのファイルの相対表示
 - `packages/cli/src/diff.e2e.test.ts` › `karasu diff: printed positions are not shifted (#2715)`: `karasu diff` の
   1 ずれの回帰ガード
-- `packages/app/src/utils/diagnostic-location.test.ts`: プレビューバナーと warning パネルの位置表記
+- `packages/app/src/utils/diagnostic-location.test.ts`: app の診断パネルの位置表記
   （スナップショットの mount やプロジェクトの無いモードのパスを含む）
-- `packages/app/src/components/WarningPanel.test.tsx` › `WarningPanel location`: warning も診断と同じ規則で
+- `packages/app/src/components/DiagnosticsPanel.test.tsx` › `DiagnosticsPanel location`: warning も診断と同じ規則で
   ファイルを名指す（片方の消費者だけ直す形の回帰ガード）
 - `packages/lsp/src/server.test.ts` › `range start is 0-based`: 1 始まりの core range を 0 始まりの
   LSP range に畳む変換

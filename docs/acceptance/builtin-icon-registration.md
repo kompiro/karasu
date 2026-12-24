@@ -76,7 +76,7 @@ type: product
 
   > ✅ Automated — `packages/cli/src/render.e2e.test.ts` › karasu render: diagnostic locations name their file (#2715) › built-in icons resolve in karasu render (#2802) › warns when a url() names no icon, and still renders the node as a box
 
-- [x] TC-13: `compile()` の warning が値の位置（`loc`）を保ち、app の警告パネルが行を示せる
+- [x] TC-13: `compile()` の warning が値の位置（`loc`）を保ち、app の診断パネルが行を示せる
 
   > ✅ Automated — `packages/core/src/compile/all-views-project-styles.test.ts` › validates the imported sheet, placing each finding in the style file
 

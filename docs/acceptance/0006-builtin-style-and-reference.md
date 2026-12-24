@@ -129,12 +129,12 @@ system Demo {
 ### AC-1.4: 存在しないスタイルファイルのインポート
 
 - [ ] `.krs` ファイルに `@import "nonexistent.krs.style"` を記述
-- [x] 警告パネルに warning（error ではない）が表示される
+- [x] 診断パネルに warning（error ではない）が表示される
 > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `returns warning diagnostic for missing style file`（severity `warning` / code `style-file-not-found` の診断発行を検証）
 
 - [ ] 描画はビルトインスタイルで正常に行われる
 
-> manual / visual review — 警告パネルへの表示と描画継続の同時確認はライブセッションで行う。
+> manual / visual review — 診断パネルへの表示と描画継続の同時確認はライブセッションで行う。
 
 ## AC-2: 冗長なデフォルトの削除（Phase 2）
 

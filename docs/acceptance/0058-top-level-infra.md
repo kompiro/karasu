@@ -50,7 +50,7 @@ Mirrors AT-0057 (top-level service).
 > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › `unassigned-database warning`
 
 1. Use the same `.krs` input as TC-1
-2. Check the warnings panel
+2. Check the diagnostics panel
 
 **Expected**: Warning is shown:
 - `database "注文DB" is not assigned to any system`
@@ -80,7 +80,7 @@ Mirrors AT-0057 (top-level service).
      database OrderDB { label "注文DB" }
    }
    ```
-2. Check the warnings panel
+2. Check the diagnostics panel
 
 **Expected**: No `not assigned to any system` warning is shown.
 

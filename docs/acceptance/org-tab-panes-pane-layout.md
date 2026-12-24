@@ -40,9 +40,9 @@ type: product
 
 ### AC-2: org ビューの診断が両サブモードに届く
 
-- [x] TC-6: org ビューの診断が、tree モード・dependencies モードそれぞれのバナーに出る（3 モードとも同じコンパイル結果から描かれるため）
+- [x] TC-6: org ビューの診断が、tree モード・dependencies モードそれぞれで、図の下の診断パネルに出る（3 モードとも同じコンパイル結果から描かれるため）
 
-  > ✅ Automated — `packages/app/src/components/PreviewColumn.test.tsx` › `org tab panes go through the shared preview pane (#2799)` › `shows the org view's diagnostics in each sub-mode's banner`
+  > ✅ Automated — `packages/app/src/components/PreviewColumn.test.tsx` › `org tab panes go through the shared preview pane (#2799)` › `lists the org view's diagnostics under each sub-mode`
 
 ### AC-3: 既存のチーム展開・エクスポートを壊さない
 

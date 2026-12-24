@@ -201,15 +201,22 @@ sheet can change them.
 
 ### Diagnostics
 
-Parse errors, warnings, and informational messages appear in a banner over the
-bottom of the diagram. While errors exist, the diagram keeps showing the last
-successfully parsed version with an **"⚠ Diagram is outdated — fix errors to update"** notice,
-so a typo never blanks your screen.
+Parse errors, warnings, and informational messages share one list under the
+diagram, so none of them covers it. The list's header counts each severity; press
+it to open or close the list.
 
-Each row, in the banner and in the warnings panel below the diagram, shows the
-diagnostic's ID (`KRS041`) right after the severity icon. The ID links to the
-[diagnostics catalog](../spec/diagnostics.md), which says when it fires, and is
-the one the CLI and VS Code show for the same diagnostic.
+When you open a model, the list starts open if there is an error or a warning,
+and closed if there are only informational messages. After that it opens and
+closes only when you press the header, so the diagram keeps its size while you
+type. An error that appears meanwhile shows up as a count in the header.
+
+While errors exist, the diagram keeps showing the last successfully parsed
+version with an **"⚠ Diagram is outdated — fix errors to update"** notice, so a
+typo never blanks your screen.
+
+Each row shows the diagnostic's ID (`KRS041`) right after the severity icon. The
+ID links to the [diagnostics catalog](../spec/diagnostics.md), which says when it
+fires, and is the one the CLI and VS Code show for the same diagnostic.
 
 ### The preview's two control surfaces
 

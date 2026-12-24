@@ -46,7 +46,7 @@ Mirrors AT-0040 (top-level domain).
 > ✅ Automated — `packages/e2e/tests/at-0057-top-level-service.spec.ts` › `top-level services render and emit unassigned warnings (TC-1, TC-2)`
 
 1. Use the same `.krs` input as TC-1
-2. Check the warnings panel
+2. Check the diagnostics panel
 
 **Expected**: Warning is shown:
 - `service "認証" is not assigned to any system`
@@ -82,6 +82,6 @@ Mirrors AT-0040 (top-level domain).
      service ECommerce { label "ECサイト" }
    }
    ```
-2. Check the warnings panel
+2. Check the diagnostics panel
 
 **Expected**: No `not assigned to any system` warning is shown.

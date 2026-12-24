@@ -28,7 +28,7 @@ Phase 7 では既存の `getting-started`（Phase 1 で更新済）に加えて�
    - `getting-started`（ロケールにより日/英いずれか）
    - `01-system` 〜 `07-cross-system`（`02.5-clients` を含む）
    - `client-mcp`
-3. それぞれを開いてエラーバナー / 警告パネルが空であることを確認する
+3. それぞれを開いてエラーバナー / 診断パネルが空であることを確認する
 
 ### 2. `02.5-clients` がチュートリアルの順序として違和感なく並ぶ
 
@@ -37,7 +37,7 @@ Phase 7 では既存の `getting-started`（Phase 1 で更新済）に加えて�
 3. それぞれのカード上に `📦 localStorage "preferences"` のような resource 行が並ぶ
 4. `ECommerce` から各 client へ `delivers` のエッジ（dashed）が描画されている
 5. `Customer` / `Admin` → `MobileApp`/`WebApp` → `ECommerce` の通信エッジが描画される
-6. WarningPanel に `unresolved-handles` が出ていない
+6. 診断パネル に `unresolved-handles` が出ていない
 
 ### 3. `client-mcp` が完全な MVP 機能セットを示す
 
