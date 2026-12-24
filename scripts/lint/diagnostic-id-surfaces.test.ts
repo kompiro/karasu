@@ -1,15 +1,18 @@
 /**
- * Every place that shows a catalog diagnostic has to show its ID (#3712,
- * TPL-3654).
+ * Every file that puts a catalog diagnostic into words has to attach its ID
+ * (#3712, TPL-3654).
  *
- * A `Diagnostic` or `Warning` carries no text, so a surface that shows one has
- * to turn it into a message with one of the FORMATTERS below. This scan pairs
- * each use of a formatter with an ID in the same file: `<DiagnosticIdLink>` in
- * the app, `toLspDiagnostic()` in the language server. The files are found, not
- * listed, so a new component or a new package is held to it from the start.
+ * A `Diagnostic` or `Warning` carries no text. Its words come from one of the
+ * formatters below or, if someone goes around them, straight from the
+ * `diagnostic.*` / `warning.*` messages. This scan pairs each such use with an
+ * ID in the same file: `<DiagnosticIdLink>` in the app, `toLspDiagnostic()` in
+ * the language server. The files are found, not listed, so a new component or a
+ * new package is held to it from the start. Those two are also the only places
+ * that may link to the catalog, so their own tests cover every link and ID.
  *
- * It counts names and does not follow values: one formatter whose messages are
- * shown twice in the same file, once without the ID, still passes.
+ * It counts names and does not follow values. It cannot see messages shown a
+ * second time in the same file without the ID, or a row that shows another
+ * diagnostic's ID.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -18,40 +21,57 @@ import { describe, expect, it } from "vitest";
 const ROOT = join(import.meta.dirname, "../..");
 
 const FORMATTERS =
-  /\b(renderDiagnostic|renderWarning|useFormattedDiagnostic|useFormattedWarning)\b/g;
+  /\b(?:renderDiagnostic|renderWarning|useFormattedDiagnostic|useFormattedWarning)\b/g;
+const MESSAGE_KEYS = /["'`](?:diagnostic|warning)\./g;
 const IDS = /<DiagnosticIdLink\b|(?<!function )\btoLspDiagnostic\(/g;
 
-/** Files that define or wrap a formatter and show nothing themselves. */
-const EXEMPT = [
-  "packages/i18n/src/index.ts",
-  "packages/i18n/src/render-diagnostic.ts",
-  "packages/i18n/src/render-warning.ts",
-  "packages/app/src/i18n/format-diagnostic.ts",
-  "packages/app/src/i18n/format-warning.ts",
+/** Files that define or wrap a formatter, with the one name each may export. */
+const FORMATTER_FILES: Record<string, string> = {
+  "packages/i18n/src/render-diagnostic.ts": "renderDiagnostic",
+  "packages/i18n/src/render-warning.ts": "renderWarning",
+  "packages/app/src/i18n/format-diagnostic.ts": "useFormattedDiagnostic",
+  "packages/app/src/i18n/format-warning.ts": "useFormattedWarning",
+};
+/** Defines the messages, so their keys are no use of them here. Its index re-exports the formatters. */
+const I18N = "packages/i18n/src/";
+/** The two that attach an ID, and so the only users of the catalog's URL. */
+const ID_OWNERS = [
+  "packages/app/src/components/DiagnosticIdLink.tsx",
+  "packages/lsp/src/diagnostics.ts",
 ];
+const CATALOG_LINK = /\bdiagnosticsCatalogUrl\b|\bDOCS_SITE_ROUTES\.diagnostics\b/;
 /** Scanned by `packages/cli/src/diagnostic-output.test.ts`. */
 const CLI = "packages/cli/";
 
 /** Comments name the formatters, and so does an import, but a renaming one hides the uses. */
 function code(source: string): string {
   return source
-    .replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "")
+    .replace(/\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*$/gm, "")
     .replace(/^import\s[^;]*;/gm, (line) => (/\sas\s/.test(line) ? line : ""));
 }
 
 function count(source: string): { messages: number; ids: number } {
   const text = code(source);
   return {
-    messages: text.match(FORMATTERS)?.length ?? 0,
+    messages: (text.match(FORMATTERS)?.length ?? 0) + (text.match(MESSAGE_KEYS)?.length ?? 0),
     ids: text.match(IDS)?.length ?? 0,
   };
 }
 
-const surfaces = readdirSync(join(ROOT, "packages"))
-  .flatMap((name) => sourceFiles(join(ROOT, "packages", name)))
-  .map((path) => relative(ROOT, path))
-  .filter((file) => !file.startsWith(CLI) && !EXEMPT.includes(file))
-  .map((file) => ({ file, ...count(readFileSync(join(ROOT, file), "utf8")) }))
+const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
+
+const files = ["packages", "functions"]
+  .flatMap((dir) => sourceFiles(join(ROOT, dir)))
+  .map((path) => relative(ROOT, path));
+
+const surfaces = files
+  .filter(
+    (file) => !file.startsWith(CLI) && !(file in FORMATTER_FILES) && file !== `${I18N}index.ts`,
+  )
+  .map((file) => {
+    const source = read(file);
+    return { file, ...count(file.startsWith(I18N) ? source.replace(MESSAGE_KEYS, "") : source) };
+  })
   .filter(({ messages }) => messages > 0);
 
 function sourceFiles(dir: string): string[] {
@@ -59,7 +79,9 @@ function sourceFiles(dir: string): string[] {
     if (/^(node_modules|dist|out|build|coverage|\..*)$/.test(entry.name)) return [];
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return sourceFiles(path);
-    return /\.[cm]?[jt]sx?$/.test(entry.name) && !/\.(test|spec)\./.test(entry.name) ? [path] : [];
+    return /\.([cm]?[jt]sx?|astro)$/.test(entry.name) && !/\.(test|spec)\./.test(entry.name)
+      ? [path]
+      : [];
   });
 }
 
@@ -77,6 +99,17 @@ describe("every surface shows a diagnostic with its ID", () => {
   it("pairs every formatted message with an ID", () => {
     expect(surfaces.filter(({ messages, ids }) => ids < messages)).toEqual([]);
   });
+
+  it.each(Object.entries(FORMATTER_FILES))("lets %s export only %s", (file, name) => {
+    // The file is not counted above, so another export could carry messages out unseen.
+    const exported = code(read(file)).match(/^export\s.*/gm) ?? [];
+    expect(exported).toEqual([expect.stringContaining(`export function ${name}(`)]);
+  });
+
+  it("links to the catalog only from the two that attach an ID", () => {
+    const users = files.filter((file) => CATALOG_LINK.test(code(read(file))));
+    expect(users.filter((file) => !file.startsWith(I18N)).sort()).toEqual(ID_OWNERS);
+  });
 });
 
 describe("count", () => {
@@ -85,7 +118,8 @@ describe("count", () => {
     ["a formatter passed by name", "items.map(renderDiagnostic)", 1, 0],
     ["a renamed import", 'import { renderWarning as r } from "@karasu-tools/i18n";', 1, 0],
     ["a plain import", 'import {\n  renderWarning,\n} from "@karasu-tools/i18n";', 0, 0],
-    ["a comment", "// renderWarning(w, t)\n/* renderDiagnostic */", 0, 0],
+    ["a message key", 't("warning.cyclicDependency.message", params)', 1, 0],
+    ["a comment", "// renderWarning(w, t)\nf(); // renderWarning\n/* renderDiagnostic */", 0, 0],
     ["the builder's own declaration", "function toLspDiagnostic(code) {}", 0, 0],
     ["a row with its ID", "useFormattedDiagnostic(); <DiagnosticIdLink code={c} />", 1, 1],
     ["a message handed to the builder", "toLspDiagnostic(c, renderWarning(w, t))", 1, 1],
