@@ -53,6 +53,7 @@ function recording(): string {
       "record.setup.ts",
       "record.vitest.config.ts",
       "models.ts",
+      "random-model.ts",
       "encode.ts",
       "units.ts",
       "routing.ts",
@@ -70,7 +71,7 @@ function recording(): string {
   });
 }
 
-function child(side: string, corpusFile: string, selection: string, units = UNITS) {
+function child(side: string, corpusFile: string, selection: string, units: string[] = UNITS) {
   const dir = mkdtempSync(join(tmpdir(), "wasm-parity-render-"));
   const out = join(dir, "out.jsonl");
   return new Promise<[number, Answer][]>((resolve, reject) => {
@@ -289,7 +290,9 @@ async function selfTest(corpus: Corpus, reference: string): Promise<boolean> {
         const into = join(work, String(names.length));
         plantRule(referenceCore(), into, name);
         const found: Answers = [];
-        for (const [i, a] of await child(`typescript|${into}`, corpus.file, "0/1", [unit])) {
+        // The routing has far more inputs, and the made-up ones reach all of its rules.
+        const inputs = unit === "routing" ? `${unit}/generated` : unit;
+        for (const [i, a] of await child(`typescript|${into}`, corpus.file, "0/1", [inputs])) {
           found[i] = a;
         }
         const count = differs(found).length;

@@ -6,7 +6,7 @@
 //! clear one stays as it is.
 
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::band_routing::{RoutingCanvas, RoutingPhase, is_peripheral_edge};
 use super::edge_routing_lanes::ChannelLimits;
@@ -1054,6 +1054,9 @@ impl<'a> ClaimRegister<'a> {
 /// Gives each card that several gutter routes lead to one lane of its own, on
 /// which they arrive together.
 pub fn aggregate_group_trunks(canvas: &RoutingCanvas, edges: &mut [LayoutEdge], which: &[usize]) {
+    if canvas.nodes.is_empty() {
+        return;
+    }
     let base = content_bounds(canvas).max_right + GUTTER_GAP;
     let mut eligible = shared_ends(canvas, edges, which, End::To, base);
     eligible.sort_by(|(a, _), (b, _)| by_value(a.rect.y, b.rect.y).then_with(|| by_id(a.id, b.id)));
@@ -1075,6 +1078,9 @@ pub fn aggregate_group_source_trunks(
     edges: &mut [LayoutEdge],
     which: &[usize],
 ) {
+    if canvas.nodes.is_empty() {
+        return;
+    }
     let base = content_bounds(canvas).max_right + GUTTER_GAP;
     let extent = |(source, members): &(EdgeBox, Vec<usize>)| {
         let targets = members
@@ -1205,6 +1211,7 @@ pub fn fan_out_gutter_ports(canvas: &RoutingCanvas, edges: &mut [LayoutEdge], wh
             let spans = attachable_spans(&own.rect, side, frame, keep_outs);
             let slot = 1.0 / (attaches.len() + 1) as f64;
             for (i, attach) in attaches.iter().enumerate() {
+                let own_edges: HashSet<usize> = attach.edges.iter().copied().collect();
                 let place = |shift: f64| {
                     let along = map_to_spans(&spans, ((i + 1) as f64 + shift) * slot);
                     restub(attach, edges, &own.rect, side, along)
@@ -1219,7 +1226,9 @@ pub fn fan_out_gutter_ports(canvas: &RoutingCanvas, edges: &mut [LayoutEdge], wh
                 let moved = [0.0, 0.2, -0.2, 0.4, -0.4]
                     .into_iter()
                     .map(place)
-                    .find(|moved| is_clear(moved) && occupancy.is_free(attach, edges, moved))
+                    .find(|moved| {
+                        is_clear(moved) && occupancy.is_free(attach, &own_edges, edges, moved)
+                    })
                     .or_else(|| Some(place(0.0)).filter(is_clear));
                 for (&at, path) in attach.edges.iter().zip(moved.iter().flatten()) {
                     occupancy.replace(at, &edges[at].path(), path);
@@ -1379,15 +1388,21 @@ impl SegmentIndex {
     }
 
     /// Whether no vertical that `moved` changes lies on one of another edge. The
-    /// horizontal runs get their lanes later.
-    fn is_free(&self, attach: &GutterAttach, edges: &[LayoutEdge], moved: &[Vec<Point>]) -> bool {
+    /// horizontal runs get their lanes later. `own_edges` are the edges of `attach`.
+    fn is_free(
+        &self,
+        attach: &GutterAttach,
+        own_edges: &HashSet<usize>,
+        edges: &[LayoutEdge],
+        moved: &[Vec<Point>],
+    ) -> bool {
         let same = |a: Point, b: Point| (a.x - b.x).abs() < EPS && (a.y - b.y).abs() < EPS;
         let is_taken = |run: Stretch| {
             [-1, 0, 1]
                 .into_iter()
                 .filter_map(|offset| self.buckets.get(&Self::bucket(&run, offset)))
                 .flatten()
-                .any(|(edge, held)| !attach.edges.contains(edge) && held.runs_along(&run))
+                .any(|(edge, held)| !own_edges.contains(edge) && held.runs_along(&run))
         };
         attach.edges.iter().zip(moved).all(|(&at, after)| {
             let before = edges[at].path();
@@ -1422,8 +1437,8 @@ fn bend_key(path: &[Point], axis: Axis) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::super::edge_routing_lanes::NO_CHANNEL_LIMITS;
-    use super::super::layout_types::ContainerRect;
     use super::super::layout_types::samples::{edge, frame, nodes, p, rect};
+    use super::super::layout_types::{ContainerRect, ExpandedFrames};
     use super::super::obstacle_index::ObstacleIndex;
     use super::*;
 
@@ -1465,6 +1480,35 @@ mod tests {
             assert_eq!(edges[0].bends(), [p(-38.0, 20.0), p(-38.0, 220.0)]);
             assert_eq!(edges[0].group_backward, None);
         });
+    }
+
+    #[test]
+    fn a_canvas_of_expanded_containers_only_gets_no_trunks() {
+        let names = ["a", "b", "c"];
+        let container = |i: usize| frame(names[i], rect(0.0, i as f64 * 100.0, 100.0, 40.0));
+        let expanded = (0..3).map(|i| (names[i].to_string(), container(i)));
+        let expanded: ExpandedFrames = expanded.collect();
+        let nodes = nodes(&[]);
+        let canvas = RoutingCanvas {
+            nodes: &nodes,
+            expanded_frames: Some(&expanded),
+            frames: &[],
+            obstacles: &ObstacleIndex::build(&nodes, &[], Some(&expanded)),
+            ports: None,
+            limits: NO_CHANNEL_LIMITS,
+            phase: RoutingPhase::Canvas,
+        };
+        let gutter = |from: usize, to: usize| {
+            let [y1, y2] = [from, to].map(|i| i as f64 * 100.0 + 20.0);
+            let path = [p(100.0, y1), p(128.0, y1), p(128.0, y2), p(100.0, y2)];
+            edge(names[from], names[to], &path)
+        };
+        let mut edges = [gutter(1, 0), gutter(2, 0), gutter(0, 1), gutter(0, 2)];
+        let before = edges.clone().map(|edge| edge.path());
+        aggregate_group_trunks(&canvas, &mut edges, &[0, 1, 2, 3]);
+        aggregate_group_source_trunks(&canvas, &mut edges, &[0, 1, 2, 3]);
+        assert_eq!(edges.clone().map(|edge| edge.path()), before);
+        assert!(edges.iter().all(|edge| edge.bundle().is_none()));
     }
 
     #[test]
