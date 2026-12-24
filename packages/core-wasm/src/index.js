@@ -28,3 +28,11 @@ export function probe(input) {
   if (touch) for (let n = 0n; n < 64n; n++) touch(n * 41n);
   return { ...answer, padded: touch !== undefined };
 }
+
+export function charClasses(source) {
+  return call("char_classes", source);
+}
+
+export function krsTokens(source) {
+  return call("krs_tokens", source);
+}

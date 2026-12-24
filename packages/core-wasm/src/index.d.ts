@@ -8,3 +8,9 @@ export interface ProbeAnswer {
 
 /** Sends `input` through the wasm module and back. Throws where wasm cannot load. */
 export function probe(input: string): ProbeAnswer;
+
+/** The character tests per code point and the keyword table: what the comparison reads. */
+export function charClasses(source: string): unknown;
+
+/** The `.krs` tokens, without and with comments. */
+export function krsTokens(source: string): unknown;
