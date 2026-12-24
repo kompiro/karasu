@@ -38,10 +38,11 @@ test("each team's card opens its own contents", async ({ page }) => {
   await expect(node(page, "y")).toHaveCount(0);
 });
 
-test("the shared anchor reopens the first team after a reload", async ({ page }) => {
+test("the first team reopens after a reload", async ({ page }) => {
   await card(page, "A.T").click({ position: { x: 4, y: 4 } });
   await expect(node(page, "x")).toHaveCount(1);
-  await expect.poll(() => page.evaluate(() => location.hash.split("?")[0])).toBe("#krs-org-T");
+  // The hash names the organization (#4241; `at-4241-org-anchor.spec.ts` has the second team).
+  await expect.poll(() => page.evaluate(() => location.hash.split("?")[0])).toBe("#krs-org-A.T");
 
   await page.reload();
   await expect(node(page, "x")).toHaveCount(1);

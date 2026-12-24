@@ -14,7 +14,7 @@ assumptions:
   - "symbol: packages/core/src/renderer/anchor-owner.ts :: orgAnchorOwner"
   - "symbol: packages/core/src/renderer/anchor-ids.ts :: modelAnchorIds"
   - "symbol: packages/core/src/renderer/anchor-ids.ts :: anchorIdIndex"
-  - "symbol: packages/app/src/hooks/history-hash.ts :: anchorPathIndex"
+  - "symbol: packages/core/src/renderer/anchor-ids.ts :: anchorPathIndex"
   - "grep: docs/spec/diagnostics.md :: drill-anchor-shared"
   - "file: docs/spec/permalink.md"
   - "file: docs/acceptance/4138-non-ascii-anchors.md"

@@ -133,7 +133,7 @@ export function findOrgNode(
 
 /**
  * The full path a bare team id stands for, for a caller that has no more than
- * the id: a `#krs-org-<id>` hash, a team chip. Where teams share an id, it is
+ * the id: a `#krs-org-<id>` hash made before #4241, a team chip. Where teams share an id, it is
  * the first one the drill walk writes a level for, which is the level the
  * static bundle opens for that anchor (TPL-1827, #4149). A team with nothing in
  * it has no level, so it stands for its id only when no other team does.

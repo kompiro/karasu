@@ -40,7 +40,7 @@ describe("buildSharePage", () => {
     // location.hash into a ?krs= query (#1958); the payload always stays in the
     // #s= fragment. The <noscript> fallback link is the plain #s= (whole-model).
     expect(res.body).toContain(`var s = ${JSON.stringify(s)};`);
-    expect(res.body).toContain("/^#(krs-[\\w:%-]+)$/.exec(location.hash");
+    expect(res.body).toContain("/^#(krs-[\\w:%.-]+)$/.exec(location.hash");
     expect(res.body).toContain('location.replace(location.origin + "/" + q + "#s=" + s)');
     expect(res.body).toContain(`href="${ORIGIN}/#s=${s}"`);
   });
@@ -50,6 +50,9 @@ describe("buildSharePage", () => {
     ["krs-system-Payment", "#krs-system-Payment"],
     ["krs-system-編集", encodeURI("#krs-system-編集")],
     ["krs-system-root:受付", encodeURI("#krs-system-root:受付")],
+    // A team's anchor names its organization (#4241).
+    ["krs-org-B.T", "#krs-org-B.T"],
+    ["krs-org-営業.企画:x.y", encodeURI("#krs-org-営業.企画:x.y")],
   ])("bounces #%s to the SPA with its anchor", (anchor, hash) => {
     const s = encodeShare({ krs: KRS });
     const script = /<script>([\s\S]*?)<\/script>/.exec(page(s).body)![1];

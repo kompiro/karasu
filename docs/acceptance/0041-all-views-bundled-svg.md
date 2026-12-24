@@ -141,7 +141,7 @@ organization Acme {
 
 - [x] Teams with sub-teams show a drill-down link
 > ✅ Automated — `packages/e2e/tests/at-0041-all-views-bundled-svg.spec.ts` › `drill-down — node links descend levels; browser-back ascends`
-- [x] Clicking a team navigates to its detail level (e.g., `#krs-org-Engineering`)
+- [x] Clicking a team navigates to its detail level (e.g., `#krs-org-Acme.Engineering`)
 > ✅ Automated — `packages/e2e/tests/at-0041-all-views-bundled-svg.spec.ts` › `drill-down — node links descend levels; browser-back ascends`
 - [ ] Back button returns to org root
 

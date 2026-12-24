@@ -1,5 +1,5 @@
 import { useCallback, useMemo, type Dispatch, type SetStateAction } from "react";
-import { buildOrgPathIndex } from "@karasu-tools/core";
+import { anchorPathIndex, buildOrgAnchorIndex, buildOrgPathIndex } from "@karasu-tools/core";
 import type {
   DiagramTheme,
   DisplayMode,
@@ -23,7 +23,6 @@ import { useDeployView } from "./useDeployView.js";
 import { teamLevelPath } from "./useCrossNavigation.js";
 import { useOrgView } from "./useOrgView.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
-import { anchorPathIndex } from "./history-hash.js";
 import {
   useAutoSwitchView,
   shouldAutoSwitchToDeploy,
@@ -311,13 +310,12 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     isTeamDependenciesOpen,
   );
 
-  // `orgPathIndex` maps a bare team id to its full path, organization first;
-  // `teamPathIndex` to the level that shows the team's card.
-  const { teamPathIndex, orgPathIndex } = useMemo(() => {
-    const orgPaths = buildOrgPathIndex(organizations);
-    const teamPaths = new Map([...orgPaths].map(([id, path]) => [id, teamLevelPath(path)]));
-    return { teamPathIndex: teamPaths, orgPathIndex: orgPaths };
-  }, [organizations]);
+  // A bare team id to the level that shows the team's card.
+  const teamPathIndex = useMemo(
+    () =>
+      new Map([...buildOrgPathIndex(organizations)].map(([id, path]) => [id, teamLevelPath(path)])),
+    [organizations],
+  );
 
   // A hash names a node by its anchor form (#4138), which these also answer to.
   // `nodePathIndex` leaves out usecases, so a usecase level restores through
@@ -328,9 +326,41 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     for (const [id, path] of nodePathIndex) systemPaths.set(id, path);
     return {
       system: anchorPathIndex(systemPaths, anchorIds.system),
-      org: anchorPathIndex(orgPathIndex, anchorIds.org),
+      org: buildOrgAnchorIndex(organizations, anchorIds.org),
     };
-  }, [nodePathIndex, systemAnchorPaths, orgPathIndex, anchorIds]);
+  }, [nodePathIndex, systemAnchorPaths, organizations, anchorIds]);
+
+  // Priority `system > deploy > org` is encoded via the `shouldSwitch`
+  // predicates (org yields when hasDeployDiagram), not via call order.
+  // Reordering these two would not change behavior. The predicate expressions
+  // live next to the hook (exported, unit-tested) so they cannot silently
+  // drift here.
+  //
+  // Both come before `useHistoryNavigation`, so their effects run first: a
+  // switch clears the drill, and one landing in the commit that restores a
+  // deep link would undo it (a shared link to a team of an org-only model).
+  const hasSystem = resolvedSystems.length > 0;
+
+  // Deploy-only file → switch to "deploy" (Issue #766).
+  useAutoSwitchView({
+    entryPath: effEntryPath,
+    activeView,
+    target: "deploy",
+    shouldSwitch: shouldAutoSwitchToDeploy({ hasDeployDiagram, hasSystem }),
+    dispatch,
+  });
+
+  // Org-only file → switch to "org" (Issue #817). `hasOrgDiagram` is read
+  // from systemCompile (same source of truth as `hasSystem` and
+  // `hasDeployDiagram`) to avoid the race where orgCompile lags behind
+  // an editor edit and reports a stale `hasOrg=true` (Issue #923).
+  useAutoSwitchView({
+    entryPath: effEntryPath,
+    activeView,
+    target: "org",
+    shouldSwitch: shouldAutoSwitchToOrg({ hasOrg: hasOrgDiagram, hasSystem, hasDeployDiagram }),
+    dispatch,
+  });
 
   const { navigateActiveView, navigateViewPath } = useHistoryNavigation({
     activeView,
@@ -359,34 +389,6 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     recompileDeploy();
     recompileOrg();
   }, [recompileSystem, recompileDeploy, recompileOrg]);
-
-  // Priority `system > deploy > org` is encoded via the `shouldSwitch`
-  // predicates (org yields when hasDeployDiagram), not via call order.
-  // Reordering these two would not change behavior. The predicate expressions
-  // live next to the hook (exported, unit-tested) so they cannot silently
-  // drift here.
-  const hasSystem = resolvedSystems.length > 0;
-
-  // Deploy-only file → switch to "deploy" (Issue #766).
-  useAutoSwitchView({
-    entryPath: effEntryPath,
-    activeView,
-    target: "deploy",
-    shouldSwitch: shouldAutoSwitchToDeploy({ hasDeployDiagram, hasSystem }),
-    dispatch,
-  });
-
-  // Org-only file → switch to "org" (Issue #817). `hasOrgDiagram` is read
-  // from systemCompile (same source of truth as `hasSystem` and
-  // `hasDeployDiagram`) to avoid the race where orgCompile lags behind
-  // an editor edit and reports a stale `hasOrg=true` (Issue #923).
-  useAutoSwitchView({
-    entryPath: effEntryPath,
-    activeView,
-    target: "org",
-    shouldSwitch: shouldAutoSwitchToOrg({ hasOrg: hasOrgDiagram, hasSystem, hasDeployDiagram }),
-    dispatch,
-  });
 
   return {
     system: {

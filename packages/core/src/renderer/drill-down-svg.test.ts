@@ -156,7 +156,9 @@ system ECPlatform {
     const { svg } = buildDrillDownSvg(krsFile);
 
     expect(svg).toContain(".krs-view { display: none; }");
-    expect(svg).toContain(".krs-view:target { display: block; }");
+    expect(svg).toContain(
+      ".krs-view:target, .krs-view:has(> .krs-anchor:target) { display: block; }",
+    );
     expect(svg).toContain(".krs-root-level { display: block; }");
   });
 
@@ -340,8 +342,8 @@ describe("buildDrillDownSvgOrg", () => {
 
     expect(svg).toContain('id="krs-org-root"');
     // No child levels — teams have no sub-teams
-    expect(svg).not.toContain('id="krs-org-Frontend"');
-    expect(svg).not.toContain('id="krs-org-Backend"');
+    expect(svg).not.toContain('id="krs-org-Acme.Frontend"');
+    expect(svg).not.toContain('id="krs-org-Acme.Backend"');
     // No back button
     expect(svg).not.toContain('<g class="krs-back-button"');
   });
@@ -351,13 +353,13 @@ describe("buildDrillDownSvgOrg", () => {
     const { svg } = buildDrillDownSvgOrg(krsFile);
 
     expect(svg).toContain('id="krs-org-root"');
-    expect(svg).toContain('id="krs-org-Engineering"');
+    expect(svg).toContain('id="krs-org-Acme.Engineering"');
     // Root links to Engineering (has sub-teams)
-    expect(svg).toContain('href="#krs-org-Engineering"');
+    expect(svg).toContain('href="#krs-org-Acme.Engineering"');
     // Design has no sub-teams and no members — no level for it
-    expect(svg).not.toContain('id="krs-org-Design"');
+    expect(svg).not.toContain('id="krs-org-Acme.Design"');
     // Engineering level has back button
-    const engIdx = svg.indexOf('id="krs-org-Engineering"');
+    const engIdx = svg.indexOf('id="krs-org-Acme.Engineering"');
     const backIdx = svg.indexOf('<g class="krs-back-button"', engIdx);
     expect(backIdx).toBeGreaterThan(engIdx);
   });
@@ -367,13 +369,13 @@ describe("buildDrillDownSvgOrg", () => {
     const { svg } = buildDrillDownSvgOrg(krsFile);
 
     expect(svg).toContain('id="krs-org-root"');
-    expect(svg).toContain('id="krs-org-Engineering"');
-    expect(svg).toContain('id="krs-org-Platform"');
+    expect(svg).toContain('id="krs-org-Acme.Engineering"');
+    expect(svg).toContain('id="krs-org-Acme.Platform"');
     // Infra has no sub-teams and no members — no level
-    expect(svg).not.toContain('id="krs-org-Infra"');
+    expect(svg).not.toContain('id="krs-org-Acme.Infra"');
     // Platform level back button links to Engineering
-    const platformIdx = svg.indexOf('id="krs-org-Platform"');
-    const backHref = svg.indexOf('href="#krs-org-Engineering"', platformIdx);
+    const platformIdx = svg.indexOf('id="krs-org-Acme.Platform"');
+    const backHref = svg.indexOf('href="#krs-org-Acme.Engineering"', platformIdx);
     expect(backHref).toBeGreaterThan(platformIdx);
   });
 
@@ -391,12 +393,12 @@ organization Acme {
 
     expect(svg).toContain('id="krs-org-root"');
     // Engineering has a member → drillable
-    expect(svg).toContain('id="krs-org-Engineering"');
-    expect(svg).toContain('href="#krs-org-Engineering"');
+    expect(svg).toContain('id="krs-org-Acme.Engineering"');
+    expect(svg).toContain('href="#krs-org-Acme.Engineering"');
     // Design has no members and no sub-teams → not drillable
-    expect(svg).not.toContain('id="krs-org-Design"');
+    expect(svg).not.toContain('id="krs-org-Acme.Design"');
     // Engineering level has back button
-    const engIdx = svg.indexOf('id="krs-org-Engineering"');
+    const engIdx = svg.indexOf('id="krs-org-Acme.Engineering"');
     const backIdx = svg.indexOf('<g class="krs-back-button"', engIdx);
     expect(backIdx).toBeGreaterThan(engIdx);
   });
@@ -406,7 +408,9 @@ organization Acme {
     const { svg } = buildDrillDownSvgOrg(krsFile);
 
     expect(svg).toContain(".krs-view { display: none; }");
-    expect(svg).toContain(".krs-view:target { display: block; }");
+    expect(svg).toContain(
+      ".krs-view:target, .krs-view:has(> .krs-anchor:target) { display: block; }",
+    );
     expect(svg).toContain(".krs-root-level { display: block; }");
   });
 });
@@ -930,7 +934,9 @@ system ECommerce {
     const { svg } = buildAllViewsSvg(krsFile);
 
     expect(svg).toContain(".krs-view { display: none; }");
-    expect(svg).toContain(".krs-view:target { display: block; }");
+    expect(svg).toContain(
+      ".krs-view:target, .krs-view:has(> .krs-anchor:target) { display: block; }",
+    );
     expect(svg).toContain(".krs-root-level { display: block; }");
   });
 

@@ -63,14 +63,29 @@
     ときは、リンクがどちらのために作られたかを決められないので、view の最上位を
     開く。ASCII の id でも同じで、モデルに `order_svc` と `order/svc` の両方が
     あれば、`#krs-system-order_svc` はどちらも開かない。
+  - **`org` ビューの `<id>` は `<organization>.<team>` である**（#4241）。2 つの
+    organization がそれぞれ同じ id の team を持てるので、アンカーは両方を名乗る。`A` と `B` が
+    どちらも team `T` を持てば、`#krs-org-A.T` と `#krs-org-B.T` になる。2 つの id は
+    それぞれ `sanitizeId` を通す。通した id に `.` は残らないので、区切りは 1 通りに読める。
+    同じ id の team がほかにあるかどうかによらず、どちらのサーフェスもすべての team の
+    リンクをこの形で書く。入れ子の team が入っている途中の team は書かない。team の id は
+    organization の中で一意なので、team を別の team の下へ移してもリンクは切れない。
+    - `sanitizeId` を通した 2 つの id がどちらも同じになる team（1 つの organization の
+      `a/b` と `a_b`、organization `x/y` と `x_y` の `T`）は、アンカーを共有する。扱いは、
+      上に書いた、アンカーを共有する 2 つの id と同じである。
+    - **以前に書いていた `#krs-org-<team>` も読む。** どちらのサーフェスも、今までと同じ
+      team を開く。team が id を共有するときは、member か team を持つ最初の team である。
+      静的バンドルは、その `id` を持つ空の要素を階層の中に残す。SPA は URL を上の形に
+      書き直す。`#krs-org-root` はビューの最上位、SPA の `#krs-org-tree` は Tree View なので、
+      id が `root` や `tree` の team は `#krs-org-A.root` や `#krs-org-A.tree` で開く。
 - **`:<highlight>`** _(SPA のみ)_ — 着地時にフォーカス強調する `id`（任意）。
   静的 SVG は highlight チャネルを持たない（CSS `:target` は1要素のみ選択）ため、
   この接尾は静的 SVG では落とす。
 
-文法の単一の出所は `@karasu-tools/core` の `anchorId(viewPrefix, id)`
-（`packages/core/src/renderer/svg-renderer.ts`）。element アンカーの生成側 —
+文法の単一の出所は `@karasu-tools/core` の `anchorId(viewPrefix, id)` と、team の
+アンカーを書く `orgAnchorId(organizationId, teamId)`（`packages/core/src/renderer/svg-renderer.ts`）。element アンカーの生成側 —
 静的 SVG（`drill-down-svg.ts`）と、ドリル可能な system/org ビューの SPA ハッシュ
-生成（`packages/app` の `buildHash`） — は `anchorId` を経由し、2サーフェスが
+生成（`packages/app` の `buildHash`） — はこの 2 つを経由し、2サーフェスが
 同じ id に同じアンカーを書くことを保証する（parity test 済み）。
 
 **すべての fragment が element アンカーではない。** SPA には単一階層の
@@ -90,13 +105,15 @@ nest インライン share URL（`#s=<payload>` / `/s?s=<payload>`）は deep ta
 エンコード済み `SharePayload` の**内側**に optional な `target` として運ぶ:
 
 ```ts
-target?: { view: ShareTargetView; node?: string; highlight?: string; orgTree?: boolean; entityView?: boolean }
+target?: { view: ShareTargetView; node?: string; organization?: string; highlight?: string; orgTree?: boolean; entityView?: boolean }
 ```
 
 1つの opaque トークンで、private fragment URL・server 可視の `/s?s=` unfurl
 URL・短縮形のすべてにおいて同一に deep-link できる。`node` はドリル先要素の
 **leaf** id（完全なドリル path は leaf から app の node-path index で再構成され、
-`#krs-<view>-<node>` ハッシュの解決と同じ）。`target` が無ければモデル全体を
+`#krs-<view>-<node>` ハッシュの解決と同じ）。`org` ビューの `organization` は、`node` の
+team が属する organization の id である。#4241 より前の payload はこれを持たず、
+`#krs-org-<node>` と同じ team を開く。`target` が無ければモデル全体を
 root で開く。開く際、app は history hook の mount より前に URL を上記の正典
 `#krs-…` アンカーへ正規化する。未知 / rename 済みの target はモデル全体 /
 最近接の解決可能階層へ degrade し、決して throw しない。
@@ -132,7 +149,8 @@ repo-backed 形が **generation ではなく resolution** であることから 
 （stale な `#krs-…` は view root にフォールバックする）。これは安定 identity で
 アドレスすることに内在する制約で、ADR → karasu permalink の rename に対する検証は
 `pnpm adr:check-permalinks`（`@kompiro/adr-tools` の `krs` kind）が担い、`permalink:`
-の anchor が解決しなくなると CI を落とす（#1830）。`label` に
+の anchor が解決しなくなると CI を落とす（#1830）。team のアンカーは organization も
+名乗るので、organization の `id` を rename しても壊れる。`label` に
 アンカーして回避してはならない — label は表示 / i18n 文字列であり identity では
 ない。
 

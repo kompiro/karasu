@@ -1,7 +1,7 @@
 import { nodePathRefId } from "../parser/node-path.js";
 import type { Diagnostic } from "../types/ast.js";
 import { withoutUnassignedSegment } from "../view/unassigned-system.js";
-import { anchorId, sanitizeId } from "./svg-renderer.js";
+import { anchorId, orgAnchorId } from "./svg-renderer.js";
 
 /**
  * Which node the anchors of one view of a static bundle open. Two kinds of
@@ -26,60 +26,113 @@ export interface AnchorOwner {
   claim(path: readonly string[]): boolean;
   /** Whether the anchor opens this node's level. Ask once every level is claimed. */
   opens(path: readonly string[]): boolean;
+  /** The anchor of the node at `path`; `[]` is the view's top level. */
+  anchorOf(path: readonly string[]): string;
+  /**
+   * An older anchor that also opens this node's level: `krs-org-<team>`, on the
+   * level it has always opened (#4241). Ask once every level is claimed.
+   */
+  aliasOf(path: readonly string[]): string | undefined;
 }
 
-/** The anchor of a view's top level, which no node can take. */
-const ROOT_SEGMENT = "root";
+/** Who holds an anchor: the path of a node, or `[]` for the view's top level. */
+type Holder = readonly string[];
 
-/** The view an anchor opens: the `<view>` of `krs-<view>-<id>`. */
-type AnchorView = "system" | "entity" | "org";
+/** How a view spells the anchor of a node, and tells two holders of one anchor apart. */
+interface AnchorForm {
+  anchorOf: AnchorOwner["anchorOf"];
+  /**
+   * The names the report gives a node and the holder of its anchor, or `null`
+   * when their ids are the same and `permalink.md` documents which one opens.
+   */
+  namesOf(path: Holder, holder: Holder): { nodeId: string; ownerId: string } | null;
+  /** The older spelling the first level to claim it also answers to. */
+  aliasFor?(path: Holder): string;
+}
 
-/** Who holds an anchor: the path key and id of a node, or the view's top level. */
-type Holder = { key: string; id?: string };
+const leafOf = (path: Holder): string => path[path.length - 1];
+
+/** `krs-<view>-<id>`: the anchor of a system or entity level is its bare id's. */
+function bareIdForm(view: "system" | "entity"): AnchorForm {
+  return {
+    anchorOf: (path) => anchorId(view, path.length === 0 ? "root" : leafOf(path)),
+    namesOf: (path, holder) =>
+      leafOf(path) === leafOf(holder) ? null : { nodeId: leafOf(path), ownerId: leafOf(holder) },
+  };
+}
+
+/** `krs-org-<organization>.<team>`, with `krs-org-<team>` as the older spelling (#4241). */
+const ORG_FORM: AnchorForm = {
+  anchorOf: (path) =>
+    path.length === 0 ? anchorId("org", "root") : orgAnchorId(path[0], leafOf(path)),
+  namesOf: (path, holder) => {
+    if (leafOf(path) !== leafOf(holder)) return { nodeId: leafOf(path), ownerId: leafOf(holder) };
+    if (path[0] === holder[0]) return null;
+    // Two teams of one id: only their organizations tell them apart.
+    const named = (at: Holder) => nodePathRefId([at[0], leafOf(at)]);
+    return { nodeId: named(path), ownerId: named(holder) };
+  },
+  aliasFor: (path) => anchorId("org", leafOf(path)),
+};
 
 /**
  * @param diagnostics Where a node left without a level is reported; once, as
  *   two top-level nodes of one id have one path and both would report it.
  */
 function anchorOwner(
-  view: AnchorView,
+  form: AnchorForm,
   namesNode: AnchorOwner["namesNode"],
   diagnostics: Diagnostic[],
 ): AnchorOwner {
-  // Keyed by the full path: a top-level node and a system's node can have one
-  // index path (`d.c`), and two teams of one id can sit at two depths.
-  const owners = new Map<string, Holder>([[ROOT_SEGMENT, { key: "" }]]);
+  const { anchorOf } = form;
+  // Holders are compared by full path: a top-level node and a system's node can
+  // have one index path (`d.c`), and two teams of one id can sit at two depths.
+  const owners = new Map<string, Holder>([[anchorOf([]), []]]);
+  // No node takes the older spelling of the top level's anchor either.
+  const aliases = new Map<string, string>([[anchorOf([]), ""]]);
   const written = new Set<string>();
-  const opens: AnchorOwner["opens"] = (path) =>
-    namesNode(path) && owners.get(sanitizeId(path[path.length - 1]))?.key === nodePathRefId(path);
-  const report = (nodeId: string, ownerId: string | undefined): void => {
-    const anchor = anchorId(view, nodeId);
+  const opens: AnchorOwner["opens"] = (path) => {
+    const holder = owners.get(anchorOf(path));
+    return namesNode(path) && !!holder && nodePathRefId(holder) === nodePathRefId(path);
+  };
+  const report = (path: Holder, holder: Holder): void => {
+    const names = holder.length === 0 ? { nodeId: leafOf(path) } : form.namesOf(path, holder);
+    // Nodes of one id (#2933) are not reported: `permalink.md` documents which one opens.
+    if (names === null) return;
+    const anchor = anchorOf(path);
     const reported = diagnostics.some(
       (d) =>
         d.code === "drill-anchor-shared" &&
         d.params.anchor === anchor &&
-        d.params.nodeId === nodeId,
+        d.params.nodeId === names.nodeId,
     );
     if (reported) return;
-    const params = ownerId === undefined ? { nodeId, anchor } : { nodeId, anchor, ownerId };
+    const params = { ...names, anchor };
     diagnostics.push({ severity: "warning", code: "drill-anchor-shared", params });
   };
   return {
     namesNode,
     claim(path) {
-      const id = path[path.length - 1];
-      const segment = sanitizeId(id);
+      const anchor = anchorOf(path);
       const key = nodePathRefId(path);
-      const holder = owners.get(segment);
-      if (namesNode(path) && holder === undefined) owners.set(segment, { key, id });
-      // Nodes of one id (#2933) are not reported: `permalink.md` documents which one opens.
-      else if (namesNode(path) && holder !== undefined && holder.id !== id) report(id, holder.id);
+      const holder = owners.get(anchor);
+      if (namesNode(path)) {
+        if (holder === undefined) owners.set(anchor, path);
+        else report(path, holder);
+      }
       // Two top-level nodes of one id have one path: the second writes no level.
       if (!opens(path) || written.has(key)) return false;
       written.add(key);
+      const alias = form.aliasFor?.(path);
+      if (alias !== undefined && !aliases.has(alias)) aliases.set(alias, key);
       return true;
     },
     opens,
+    anchorOf,
+    aliasOf(path) {
+      const alias = form.aliasFor?.(path);
+      return alias !== undefined && aliases.get(alias) === nodePathRefId(path) ? alias : undefined;
+    },
   };
 }
 
@@ -120,16 +173,18 @@ export function systemAnchorOwners(
     return (seen ?? key) === key;
   };
   return {
-    system: anchorOwner("system", namesNode, diagnostics),
-    entity: anchorOwner("entity", namesNode, diagnostics),
+    system: anchorOwner(bareIdForm("system"), namesNode, diagnostics),
+    entity: anchorOwner(bareIdForm("entity"), namesNode, diagnostics),
   };
 }
 
 /**
- * The org view's counterpart. Two teams of one id in two organizations both
- * name it, and the first one the walk writes a level for keeps it (#4149). The
- * SPA restores the hash to the same one through `buildOrgPathIndex`.
+ * The org view's counterpart. An anchor names the organization and the team
+ * (#4241), so two teams of one id in two organizations each keep their own
+ * level. `krs-org-<team>`, the form written before, stays on the first of them
+ * the walk writes a level for (#4149), the one the SPA restores it to
+ * (`buildOrgAnchorIndex`).
  */
 export function orgAnchorOwner(diagnostics: Diagnostic[]): AnchorOwner {
-  return anchorOwner("org", () => true, diagnostics);
+  return anchorOwner(ORG_FORM, () => true, diagnostics);
 }

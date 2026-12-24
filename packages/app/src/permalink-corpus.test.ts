@@ -1,5 +1,12 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { anchorId, Parser, sanitizeId } from "@karasu-tools/core";
+import {
+  anchorId,
+  buildOrgAnchorIndex,
+  modelAnchorIds,
+  orgAnchorId,
+  Parser,
+  sanitizeId,
+} from "@karasu-tools/core";
 import type { KrsFile } from "@karasu-tools/core";
 // The static bundle as `karasu render` draws a resolved model, and every shipped
 // example as one (the corpus core's guards walk).
@@ -11,6 +18,7 @@ import {
   loadExampleCorpus,
   type ExampleEntry,
 } from "../../core/src/renderer/fixtures/example-corpus.js";
+import { forEachTeam } from "../../core/src/types/group-key.js";
 import type { HighlightAttribute } from "./state/app-reducer.js";
 import { buildHash } from "./hooks/history-hash.js";
 
@@ -22,7 +30,8 @@ import { buildHash } from "./hooks/history-hash.js";
  * checked on what comes out, however the producer spelled it:
  *
  * - **one grammar.** Every `id="krs-…"` the bundle emits is `anchorId(view, id)`
- *   for an `id` the model declares (or the view's `root`), and every
+ *   for an `id` the model declares (or the view's `root`), or, for a team,
+ *   `orgAnchorId(organization, team)` (#4241); and every
  *   `href="#krs-…"` lands on one of them. A producer that writes `krs-<view>-<id>`
  *   without sanitizing, or keys a level by its label, goes red.
  * - **identity is the id.** Relabelling every element leaves every anchor, every
@@ -127,7 +136,10 @@ deploy Prod {
 interface Drawn {
   name: string;
   krsFile: KrsFile;
-  /** The ids each anchor view may address, per `docs/spec/permalink.md`. */
+  /**
+   * The ids each anchor view may address, per `docs/spec/permalink.md`. A
+   * team's own anchor also names its organization: see `teamPaths`.
+   */
   ids: Record<(typeof ANCHOR_VIEWS)[number], Set<string>>;
   svg: string;
   /** Draw a (relabelled) copy of the model the same way. */
@@ -207,27 +219,31 @@ function relabel(value: unknown): void {
   }
 }
 
+/** Every team's path, organization first. */
+function teamPaths(krsFile: KrsFile): string[][] {
+  const paths: string[][] = [];
+  forEachTeam(krsFile.organizations, (_team, path) => paths.push(path));
+  return paths;
+}
+
+const teamAnchor = (path: string[]) => orgAnchorId(path[0], path[path.length - 1]);
+
 /**
  * A drill path to `id` in `view`, to build the hash with. For system and entity
  * levels it is the path in `nodePathIndex` when the id is there (that index
  * walks services, domains and clients, plus top-level infra: `INDEXED_KINDS` in
  * `parser/reference-validation.ts`), and otherwise the path down the model to
- * the node, which is how a usecase level gets one. For org it is the team's
- * path from its organization down (#4149). Only
- * the last segment reaches the hash, so the path is for checking that
+ * the node, which is how a usecase level gets one. Only the last segment reaches the hash, so the path is for checking that
  * `buildHash` takes that segment. Fails loud when the model has no path for an
  * id the bundle drew a level for.
  */
-function spaPath(krsFile: KrsFile, view: (typeof ANCHOR_VIEWS)[number], id: string): string[] {
-  const path =
-    view === "org"
-      ? teamPath(krsFile, id)
-      : (krsFile.nodePathIndex.get(id) ?? logicalPath(krsFile, id));
-  if (path === undefined) throw new Error(`no ${view} path for ${id}`);
+function spaPath(krsFile: KrsFile, id: string): string[] {
+  const path = krsFile.nodePathIndex.get(id) ?? logicalPath(krsFile, id);
+  if (path === undefined) throw new Error(`no path for ${id}`);
   return path;
 }
 
-type Tree = { id: string; kind?: string; children?: Tree[] };
+type Tree = { id: string; children?: Tree[] };
 
 /** The first path from a top-level logical node down to `id`. */
 function logicalPath(krsFile: KrsFile, id: string): string[] | undefined {
@@ -244,23 +260,12 @@ function logicalPath(krsFile: KrsFile, id: string): string[] | undefined {
   return undefined;
 }
 
-function pathTo(node: Tree, id: string, above: string[], only?: string): string[] | undefined {
+function pathTo(node: Tree, id: string, above: string[]): string[] | undefined {
   const path = [...above, node.id];
   if (node.id === id) return path;
   for (const child of node.children ?? []) {
-    if (only !== undefined && child.kind !== only) continue;
-    const found = pathTo(child, id, path, only);
+    const found = pathTo(child, id, path);
     if (found) return found;
-  }
-  return undefined;
-}
-
-function teamPath(krsFile: KrsFile, id: string): string[] | undefined {
-  for (const org of krsFile.organizations) {
-    for (const team of org.teams as Tree[]) {
-      const found = pathTo(team, id, [org.id], "team");
-      if (found) return found;
-    }
   }
   return undefined;
 }
@@ -287,10 +292,11 @@ beforeAll(async () => {
 
 describe("every static bundle", () => {
   it("emits only anchors in the anchorId grammar, for a declared id", () => {
-    const strays = drawn.flatMap(({ name, ids, svg }) => {
-      const allowed = new Set(
-        ANCHOR_VIEWS.flatMap((view) => [...ids[view], "root"].map((id) => anchorId(view, id))),
-      );
+    const strays = drawn.flatMap(({ name, krsFile, ids, svg }) => {
+      const allowed = new Set([
+        ...ANCHOR_VIEWS.flatMap((view) => [...ids[view], "root"].map((id) => anchorId(view, id))),
+        ...teamPaths(krsFile).map(teamAnchor),
+      ]);
       return anchorsOf(svg)
         .filter((anchor) => !allowed.has(anchor))
         .map((anchor) => `${name}: ${anchor}`);
@@ -331,13 +337,16 @@ describe("every static bundle", () => {
       return ANCHOR_VIEWS.flatMap((view) => {
         const spa = SPA_HASH[view];
         if (spa === null) return [];
-        return [...ids[view], "root"].flatMap((id) => {
-          const anchor = anchorId(view, id);
+        const targets: [string, () => string[]][] =
+          view === "org"
+            ? teamPaths(krsFile).map((path) => [teamAnchor(path), () => path])
+            : [...ids[view]].map((id) => [anchorId(view, id), () => spaPath(krsFile, id)]);
+        targets.push([anchorId(view, "root"), () => []]);
+        return targets.flatMap(([anchor, pathOf]) => {
           if (!anchors.has(anchor)) return [];
           compared.add(view);
-          const path = id === "root" ? [] : spaPath(krsFile, view, id);
-          const hash = spa(path);
-          return hash === `#${anchor}` ? [] : [`${name}: ${view} ${id}: #${anchor} vs ${hash}`];
+          const hash = spa(pathOf());
+          return hash === `#${anchor}` ? [] : [`${name}: ${view}: #${anchor} vs ${hash}`];
         });
       });
     });
@@ -348,6 +357,24 @@ describe("every static bundle", () => {
       (view) => SPA_HASH[view] !== null && !compared.has(view),
     );
     expect(uncompared).toEqual([]);
+  });
+
+  // #4241: the older `#krs-org-<team>` is an element inside the level it opens.
+  // The app opens the same team for it: the one whose own hash is that level's.
+  it("holds each older org anchor in the level of the team the SPA opens for it", () => {
+    let checked = 0;
+    const differ = drawn.flatMap(({ name, krsFile, svg }) => {
+      const index = buildOrgAnchorIndex(krsFile.organizations, modelAnchorIds(krsFile).org);
+      const older =
+        /<g id="(krs-org-[^"]+)" class="krs-view"><g id="krs-org-([^"]+)" class="krs-anchor"\/>/g;
+      return [...svg.matchAll(older)].flatMap(([, level, segment]) => {
+        checked++;
+        const hash = buildHash("org", index.get(segment) ?? []);
+        return hash === `#${level}` ? [] : [`${name}: ${segment}: #${level} vs ${hash}`];
+      });
+    });
+    expect(differ).toEqual([]);
+    expect(checked).toBeGreaterThan(0);
   });
 
   it("keeps every anchor, link and identity attribute when every label changes", () => {

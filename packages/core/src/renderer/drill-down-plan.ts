@@ -10,10 +10,12 @@ export interface AnchoredDrillCallbacks<S> extends DrillDownCallbacks<S> {
 /** One level of a static drill-down bundle, decided before anything is drawn. */
 export interface PlannedLevel<S> {
   slice: S;
-  /** Id of the node the level shows, or `"root"`. */
-  viewId: string;
-  /** Id the back button opens, or null on the root level. */
-  parentViewId: string | null;
+  /** The anchor that opens the level. */
+  anchor: string;
+  /** An older anchor that opens it too (`AnchorOwner.aliasOf`). */
+  alias?: string;
+  /** The anchor the back button opens, or null on the root level. */
+  parentAnchor: string | null;
   /** The children whose card opens a level. */
   linked: DrillChild[];
 }
@@ -24,7 +26,7 @@ export interface PlannedLevel<S> {
  *
  * A node whose anchor opens another node gets no level and no card link, but
  * the walk still descends into it: a uniquely named descendant has its own
- * anchor and gets its level. `parentViewId` is the nearest ancestor that has
+ * anchor and gets its level. `parentAnchor` is the nearest ancestor's that has
  * one, so a back button never points at a level that shows another node.
  *
  * The plan comes before the drawing because a level links its children's cards,
@@ -33,9 +35,9 @@ export interface PlannedLevel<S> {
  */
 export function planDrillDown<S>(callbacks: AnchoredDrillCallbacks<S>): PlannedLevel<S>[] {
   const { anchors } = callbacks;
-  const planned: { level: PlannedLevel<S>; drillable: DrillChild[] }[] = [];
+  const planned: { path: string[]; level: PlannedLevel<S>; drillable: DrillChild[] }[] = [];
 
-  const visit = (path: string[], viewId: string, parentViewId: string | null): void => {
+  const visit = (path: string[], parentAnchor: string | null): void => {
     const slice = callbacks.getSlice(path);
     if (!callbacks.hasContent(slice)) return;
 
@@ -52,17 +54,19 @@ export function planDrillDown<S>(callbacks: AnchoredDrillCallbacks<S>): PlannedL
       .filter(
         (c) => c.node.children.length > 0 && callbacks.hasContent(callbacks.getSlice(c.path)),
       );
-    if (hasLevel) planned.push({ level: { slice, viewId, parentViewId, linked: [] }, drillable });
+    const anchor = anchors.anchorOf(path);
+    if (hasLevel) {
+      planned.push({ path, level: { slice, anchor, parentAnchor, linked: [] }, drillable });
+    }
     // Siblings come before their descendants when nodes share one id (#2933).
     if (names) for (const child of drillable) anchors.namesNode(child.path);
-    for (const child of drillable) {
-      visit(child.path, child.node.id, hasLevel ? viewId : parentViewId);
-    }
+    for (const child of drillable) visit(child.path, hasLevel ? anchor : parentAnchor);
   };
-  visit([], "root", null);
+  visit([], null);
 
-  return planned.map(({ level, drillable }) => ({
+  return planned.map(({ path, level, drillable }) => ({
     ...level,
+    alias: path.length === 0 ? undefined : anchors.aliasOf(path),
     linked: drillable.filter((c) => anchors.opens(c.path)),
   }));
 }

@@ -103,6 +103,8 @@ export function useShareDialog({
     if (!hasPosition) return null;
     const target: ShareTarget = { view: activeView };
     if (node) target.node = node;
+    // An org path starts with its organization (#4149), which tells two teams of one id apart.
+    if (node && activeView === "org" && path.length > 1) target.organization = path[0];
     if (highlight) target.highlight = highlight;
     if (orgTree) target.orgTree = true;
     if (entityView) target.entityView = true;

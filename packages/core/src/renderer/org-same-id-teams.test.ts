@@ -3,7 +3,8 @@ import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
 import { Parser } from "../parser/parser.js";
 import { compile } from "../compile/compile.js";
 import { compileOrgDiff } from "../compile/compile-diff.js";
-import { buildOrgPathIndex, resolveTeamChain } from "../view/org-view-extract.js";
+import { resolveTeamChain } from "../view/org-view-extract.js";
+import { buildOrgAnchorIndex, modelAnchorIds } from "./anchor-ids.js";
 import { buildAllLayersSvgOrg, type SvgResult } from "./all-layers-svg.js";
 import { buildAllViewsSvg, buildDrillDownSvgOrg } from "./drill-down-svg.js";
 import { resetRegistryToBuiltins } from "./shapes.js";
@@ -12,6 +13,7 @@ import { resetRegistryToBuiltins } from "./shapes.js";
 // each have a team `T`. A team's path starts with its organization: the second
 // `T` is drawn from its own contents, and a static bundle links a card only to
 // its own level (the org counterpart of static-bundle-same-id.test.ts). AT-4149.
+// The level's anchor names the organization too, so both have one (#4241). AT-4241.
 
 beforeEach(() => {
   resetRegistryToBuiltins();
@@ -29,6 +31,15 @@ const levelsOf = (svg: string): [string, string][] => {
   const starts = [...svg.matchAll(/<g id="(krs-org-[^"]+)" class="krs-view[^"]*">/g)];
   return starts.map((m, i) => [m[1], svg.slice(m.index, starts[i + 1]?.index ?? svg.length)]);
 };
+
+/** Every older anchor, with the anchor of the level it opens. */
+const aliasesOf = (svg: string): [string, string][] =>
+  levelsOf(svg).flatMap(([anchor, body]) =>
+    [...body.matchAll(/<g id="([^"]+)" class="krs-anchor"\/>/g)].map((m): [string, string] => [
+      m[1],
+      anchor,
+    ]),
+  );
 
 const drawnIds = (svg: string): string[] =>
   [...svg.matchAll(/data-node-id="([^"]+)"/g)].map((m) => m[1]);
@@ -52,16 +63,58 @@ describe.each(BUNDLES)("%s: two organizations with a team of one id", (_name, bu
     const { svg, diagnostics } = build(mode);
     const levels = new Map(levelsOf(svg));
 
-    expect(levelsOf(svg).map(([id]) => id)).toEqual(["krs-org-root", "krs-org-T", "krs-org-U"]);
-    expect(cardLinks(levels.get("krs-org-root")!)).toEqual({ "A.T": "krs-org-T" });
-    expect(levels.get("krs-org-root")).toContain('data-node-path="B.T"');
-    expect(drawnIds(levels.get("krs-org-T")!)).toEqual(["x"]);
-    // A uniquely named team below the second `T` keeps its level, and its back
-    // button does not open the first `T`.
-    expect(drawnIds(levels.get("krs-org-U")!)).toEqual(["z"]);
-    expect(levels.get("krs-org-U")).toContain('<a href="#krs-org-root" tabindex="0">');
+    expect([...levels.keys()]).toEqual([
+      "krs-org-root",
+      "krs-org-A.T",
+      "krs-org-B.T",
+      "krs-org-B.U",
+    ]);
+    expect(cardLinks(levels.get("krs-org-root")!)).toEqual({
+      "A.T": "krs-org-A.T",
+      "B.T": "krs-org-B.T",
+    });
+    expect(drawnIds(levels.get("krs-org-A.T")!)).toEqual(["x"]);
+    expect(drawnIds(levels.get("krs-org-B.T")!)).toEqual(["y", "U"]);
+    expect(drawnIds(levels.get("krs-org-B.U")!)).toEqual(["z"]);
+    // Each back button opens the level its card was on.
+    expect(levels.get("krs-org-B.U")).toContain('<a href="#krs-org-B.T" tabindex="0">');
+    expect(levels.get("krs-org-B.T")).toContain('<a href="#krs-org-root" tabindex="0">');
     expect(diagnostics).toEqual([]);
   });
+
+  it("keeps an older link on the level it opened", () => {
+    expect(aliasesOf(build("shape").svg)).toEqual([
+      ["krs-org-T", "krs-org-A.T"],
+      ["krs-org-U", "krs-org-B.U"],
+    ]);
+  });
+});
+
+it("gives a team whose id is root or tree a level and a link", () => {
+  const { svg, diagnostics } = buildDrillDownSvgOrg(
+    Parser.parse(`organization A { team tree { member x {} } team root { member y {} } }`).value,
+  );
+  const levels = new Map(levelsOf(svg));
+  expect(cardLinks(levels.get("krs-org-root")!)).toEqual({
+    "A.tree": "krs-org-A.tree",
+    "A.root": "krs-org-A.root",
+  });
+  expect(drawnIds(levels.get("krs-org-A.root")!)).toEqual(["y"]);
+  // `#krs-org-root` stays the top level's.
+  expect(aliasesOf(svg)).toEqual([["krs-org-tree", "krs-org-A.tree"]]);
+  expect(diagnostics).toEqual([]);
+});
+
+it("reports the team whose organization shares an anchor with another, and names it", () => {
+  const { svg, diagnostics } = buildDrillDownSvgOrg(
+    Parser.parse(`
+organization "x/y" { team T { member a {} } }
+organization x_y { team T { member b {} } }`).value,
+  );
+  expect(levelsOf(svg).map(([id]) => id)).toEqual(["krs-org-root", "krs-org-x_y.T"]);
+  expect(diagnostics.map((d) => [d.code, "params" in d && d.params])).toEqual([
+    ["drill-anchor-shared", { nodeId: "x_y.T", anchor: "krs-org-x_y.T", ownerId: "x/y.T" }],
+  ]);
 });
 
 it("stacks each team's own contents, in a band that names its organization", () => {
@@ -116,7 +169,7 @@ organization X { team X { team T { member inner {} } } team T { member outer {} 
   });
 });
 
-describe("buildOrgPathIndex", () => {
+describe("buildOrgAnchorIndex", () => {
   it.each([
     ["two top-level teams", TWO_ORGS],
     [
@@ -127,13 +180,17 @@ describe("buildOrgPathIndex", () => {
       "a team with nothing in it first",
       `organization A { team T {} } organization B { team T { member y {} } }`,
     ],
-  ])("names the level the static bundle opens: %s", (_case, src) => {
+  ])("names the level the static bundle opens, by either form: %s", (_case, src) => {
     const file = Parser.parse(src).value;
-    const index = buildOrgPathIndex(file.organizations);
-    const levels = levelsOf(buildDrillDownSvgOrg(file).svg).slice(1);
-    expect(levels.length).toBeGreaterThan(0);
-    for (const [anchor, body] of levels) {
+    const index = buildOrgAnchorIndex(file.organizations, modelAnchorIds(file).org);
+    const { svg } = buildDrillDownSvgOrg(file);
+    const levels = new Map(levelsOf(svg).slice(1));
+    const opens = [...[...levels.keys()].map((anchor) => [anchor, anchor]), ...aliasesOf(svg)];
+    expect(opens.length).toBeGreaterThan(levels.size);
+    for (const [anchor, level] of opens) {
+      const body = levels.get(level)!;
       const viewPath = index.get(anchor.slice("krs-org-".length));
+      expect(viewPath).toBeDefined();
       expect(drawnIds(body)).toEqual(drawnIds(compile(src, { diagramType: "org", viewPath }).svg));
     }
   });

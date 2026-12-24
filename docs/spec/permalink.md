@@ -65,15 +65,34 @@ opens the first level written and the app opens the view's top level (see
     top level instead, as the link cannot say which of them it was made for.
     This holds for an ASCII id too: with both `order_svc` and `order/svc` in the
     model, `#krs-system-order_svc` opens neither.
+  - **In the `org` view `<id>` is `<organization>.<team>`** (#4241). Two
+    organizations can each have a team of one id, so the anchor names both: with
+    a team `T` in `A` and in `B`, they are `#krs-org-A.T` and `#krs-org-B.T`.
+    Each id goes through `sanitizeId` on its own, and a sanitized id never holds
+    a `.`, so the separator is unambiguous. Every team's link is written this way
+    on both surfaces, whether or not another team shares its id. The teams a
+    nested team is in are not written: a team id is unique within its
+    organization, and moving the team keeps its links.
+    - Two teams share an anchor when both ids agree once sanitized (`a/b` and
+      `a_b` in one organization, or `T` in `x/y` and in `x_y`). They are treated
+      like any two ids that share one, above.
+    - **`#krs-org-<team>`, the form written before, is still read.** Both
+      surfaces open the team they always have: the first with members or teams of
+      its own, when teams share the id. The static bundle keeps an empty element
+      with that `id` inside the level. The SPA rewrites the URL to the form above.
+      `#krs-org-root` is the view's top level and, in the SPA, `#krs-org-tree` is
+      the Tree View, so a team whose id is `root` or `tree` is opened by
+      `#krs-org-A.root` or `#krs-org-A.tree`.
 - **`:<highlight>`** _(SPA only)_ — an optional `id` to focus-highlight on
   arrival. The static SVG has no highlight channel (CSS `:target` selects one
   element only), so this suffix is dropped there.
 
-The single source of the grammar is `anchorId(viewPrefix, id)` in
+The single source of the grammar is `anchorId(viewPrefix, id)`, and
+`orgAnchorId(organizationId, teamId)` for a team, in
 `@karasu-tools/core` (`packages/core/src/renderer/svg-renderer.ts`). The
 element-anchor producers — the static SVG (`drill-down-svg.ts`) and the SPA
 hash builder for the drillable system/org views (`buildHash` in `packages/app`)
-— route through `anchorId`, so the two surfaces write the same anchor for an
+— route through them, so the two surfaces write the same anchor for an
 id (parity-tested).
 
 **Not every fragment is an element anchor.** The SPA also has single-level
@@ -92,14 +111,16 @@ The nest inline-share URL (`#s=<payload>` / `/s?s=<payload>`) carries the deep
 target **inside** the encoded `SharePayload` as an optional `target`:
 
 ```ts
-target?: { view: ShareTargetView; node?: string; highlight?: string; orgTree?: boolean; entityView?: boolean }
+target?: { view: ShareTargetView; node?: string; organization?: string; highlight?: string; orgTree?: boolean; entityView?: boolean }
 ```
 
 A single opaque token therefore deep-links identically across the private
 fragment URL, the server-visible `/s?s=` unfurl URL, and any shortened form.
 `node` is the **leaf** id of the drilled-to element (the full drill path is
 reconstructed from the leaf via the app's node-path index, exactly as the
-`#krs-<view>-<node>` hash already resolves); absent `target` opens the whole
+`#krs-<view>-<node>` hash already resolves). In the `org` view `organization` is
+the id of the organization the team `node` is in; a payload made before #4241 has
+none, and opens the team `#krs-org-<node>` does. An absent `target` opens the whole
 model at its root. On open, the app normalizes the URL to the canonical
 `#krs-…` anchor above before the history hook mounts. An unrecognized or
 renamed target degrades to a whole-model / nearest-resolvable open — it never
@@ -139,6 +160,8 @@ anchor** (a stale `#krs-…` falls back to the view root). This is inherent to
 addressing by stable identity; ADR → karasu permalinks are validated against
 renames by `pnpm adr:check-permalinks` (the `@kompiro/adr-tools` `krs` kind),
 which fails CI when a `permalink:` anchor no longer resolves (#1830).
+A team's anchor also names its organization, so renaming the organization's `id`
+breaks it too.
 Do not work around it by anchoring on `label` — labels are display/i18n strings
 and are explicitly not identity.
 

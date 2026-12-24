@@ -363,6 +363,10 @@ organization Org2 { team Dup { member Second {} } }`;
     // Two organizations have a team `Dup`: the hash opens the one the static
     // bundle writes a level for, the first in the drill walk (#4149).
     ["#krs-org-Dup", ["Org", "Dup"]],
+    // The form written now names the organization, so each has its own (#4241).
+    ["#krs-org-Org.Dup", ["Org", "Dup"]],
+    ["#krs-org-Org2.Dup", ["Org2", "Dup"]],
+    ["#krs-org-Org.a_b", ["Org", "a/b"]],
     // A usecase level is in no index; it restores through the path the static
     // bundle opens it at (#4189), in the anchor form and percent-encoded.
     ["#krs-system-注文_確定", ["Shop", "Web", "D", "注文・確定"]],
