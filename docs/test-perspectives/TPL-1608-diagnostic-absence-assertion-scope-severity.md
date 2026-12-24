@@ -42,7 +42,8 @@ UI 側では `DiagnosticsPanel` が `error`・`warning`・`info` の 3 つの se
 診断配列を数えるときも、`diagnostics` は `d.severity !== "info"`、`warnings` は
 `warningSeverity(w.kind) !== "info"` のように severity で絞ってから件数を見る。
 
-一覧は開いているときだけ行を描く。閉じたまま行の不在を確かめると、診断が出ていても通る（ADR-3179）。
+一覧は開いているときだけ行を描く。閉じたまま行の不在を確かめると、診断が出ていても通る（ADR-3179）。診断が 0 件なら
+一覧も見出しも無いので、見出しの不在は「0 件」と読んでよい。ただし図の領域が出ていることを先に確かめる。
 
 fixture の .krs が**意図せず** info 診断を誘発する場合（例: 2 サービスが同一
 store を共有して `shared-infra-fan-in` を出す）も、fixture を書き換えて回避する

@@ -46,9 +46,15 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-3179-diagnostics-under-the-diagram.spec.ts` › `an error typed later is counted without resizing the diagram`
 
-- [x] AT-G: 指摘の無いモデルでも、一覧が開いているモデルでも、入力中に図の大きさは変わらない
+- [x] AT-G: 一覧が開いているモデルでも、指摘が残っている間は、入力中に図の大きさは変わらない
 
-  > ✅ Automated — `packages/e2e/tests/at-3179-diagnostics-under-the-diagram.spec.ts` › `the diagram keeps its size when the list is open` / `the diagram keeps its size when the list had nothing to show`
+  > ✅ Automated — `packages/e2e/tests/at-3179-diagnostics-under-the-diagram.spec.ts` › `the diagram keeps its size when the list is open`
+
+- [x] AT-H: 指摘の無いモデルでは見出しも一覧も出ず、図が高さをすべて使う。最初の指摘で閉じた見出しが現れ、直すと消えて図の大きさが戻る
+
+  > ✅ Automated — `packages/e2e/tests/at-3179-diagnostics-under-the-diagram.spec.ts` › `a model without findings gives the diagram the whole height`
+  >
+  > ✅ Automated — `packages/app/src/components/DiagnosticsPanel.test.tsx` › `DiagnosticsPanel starting state`
 
 ## 手動確認
 

@@ -237,9 +237,12 @@ async function renderOpen(ui: ReactElement, locale?: "en" | "ja") {
 }
 
 describe("DiagnosticsPanel starting state", () => {
-  it("shows a closed header at 0 for a model without findings", () => {
-    const { container } = render(panel());
-    expect(header(container).textContent).toMatch(/0$/);
+  it("draws nothing for a model without findings, and a closed header for its first", () => {
+    const { container, rerender } = render(panel());
+    expect(container.querySelector(".diagnostics-panel")).toBeNull();
+
+    rerender(panel({ diagnostics: [missing] }));
+    expect(header(container).textContent).toContain("\u2715 1");
     expect(isOpen(container)).toBe(false);
   });
 
@@ -273,12 +276,16 @@ describe("DiagnosticsPanel starting state", () => {
     expect(isOpen(container)).toBe(true);
   });
 
-  it("stays open, at 0, once every finding is fixed", () => {
-    const { container, rerender } = render(panel({ diagnostics: [missing] }));
+  it.each([
+    ["open", { diagnostics: [missing] }, true],
+    ["closed", { warnings: [dispersal] }, false],
+  ])("goes once every finding is fixed, and comes back %s as it was", (_name, props, open) => {
+    const { container, rerender } = render(panel(props));
     rerender(panel());
-    expect(header(container).textContent).toMatch(/0$/);
-    expect(isOpen(container)).toBe(true);
-    expect(items(container)).toHaveLength(0);
+    expect(container.querySelector(".diagnostics-panel")).toBeNull();
+
+    rerender(panel({ diagnostics: [missing] }));
+    expect(isOpen(container)).toBe(open);
   });
 
   it("decides again when another model opens", () => {

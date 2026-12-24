@@ -22,6 +22,10 @@ const INFO_KRS = `system Shop {
 /** Raises `unassigned-service`, a warning. */
 const WARNING_KRS = `service Standalone {}
 `;
+const CLEAN_KRS = `system Clean {
+  service Api {}
+}
+`;
 const MANY_WARNINGS_KRS = "ABCDE".replace(/./g, "service $& {}\n");
 const ERROR_KRS = INFO_KRS.trimEnd().replace(/\}$/, "");
 
@@ -66,26 +70,41 @@ test.describe("AT-3179 Diagnostics under the diagram", () => {
     expect(await canvas.boundingBox()).toEqual(before);
   });
 
-  for (const [name, source, starts] of [
-    ["is open", WARNING_KRS, "true"],
-    ["had nothing to show", "system Clean {\n  service A {}\n}\n", "false"],
-  ] as const) {
-    test(`the diagram keeps its size when the list ${name}`, async ({ page, opfs }) => {
-      await bootProjectApp(page, opfs, source);
-      const header = diagnosticsHeader(page);
-      await expect(header).toHaveAttribute("aria-expanded", starts);
-      const canvas = page.locator(".preview-container");
-      const before = await canvas.boundingBox();
+  test("the diagram keeps its size when the list is open", async ({ page, opfs }) => {
+    await bootProjectApp(page, opfs, WARNING_KRS);
+    const header = diagnosticsHeader(page);
+    await expect(header).toHaveAttribute("aria-expanded", "true");
+    const canvas = page.locator(".preview-container");
+    const before = await canvas.boundingBox();
 
-      await replaceEditorContent(page, `${source}user Customer {}\n`);
-      await expect(header).toHaveAccessibleName(/errors 1,/);
-      expect(await canvas.boundingBox()).toEqual(before);
+    await replaceEditorContent(page, `${WARNING_KRS}user Customer {}\n`);
+    await expect(header).toHaveAccessibleName(/errors 1,/);
+    expect(await canvas.boundingBox()).toEqual(before);
 
-      await replaceEditorContent(page, INFO_KRS);
-      await expect(header).toHaveAccessibleName(/errors 0, warnings 0, info 1$/);
-      expect(await canvas.boundingBox()).toEqual(before);
-    });
-  }
+    await replaceEditorContent(page, INFO_KRS);
+    await expect(header).toHaveAccessibleName(/errors 0, warnings 0, info 1$/);
+    expect(await canvas.boundingBox()).toEqual(before);
+  });
+
+  test("a model without findings gives the diagram the whole height", async ({ page, opfs }) => {
+    await bootProjectApp(page, opfs, CLEAN_KRS);
+    const canvas = page.locator(".preview-container");
+    await expect(canvas.locator("svg").first()).toContainText("Api");
+    const header = diagnosticsHeader(page);
+    await expect(header).toHaveCount(0);
+    const before = (await canvas.boundingBox())!;
+
+    // The first finding adds the header, closed, and takes only its height.
+    await replaceEditorContent(page, CLEAN_KRS.trimEnd().replace(/\}$/, ""));
+    await expect(header).toHaveAccessibleName(/errors 1,/);
+    await expect(header).toHaveAttribute("aria-expanded", "false");
+    const panel = (await page.locator(".diagnostics-panel").boundingBox())!;
+    expect((await canvas.boundingBox())!.height).toBeCloseTo(before.height - panel.height, 0);
+
+    await replaceEditorContent(page, CLEAN_KRS);
+    await expect(header).toHaveCount(0);
+    expect(await canvas.boundingBox()).toEqual(before);
+  });
 
   test("opening another project decides again", async ({ page, opfs }) => {
     await opfs.seed({

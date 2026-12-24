@@ -203,13 +203,15 @@ sheet can change them.
 
 Parse errors, warnings, and informational messages share one list under the
 diagram, so none of them covers it. The list's header counts each severity; press
-it to open or close the list.
+it to open or close the list. When there is nothing to report, neither the header
+nor the list is shown.
 
 When you open a model, the list starts open if there is an error or a warning,
 and closed if there are only informational messages. After that it opens and
 closes only when you press the header, and an open list keeps its height, so the
-diagram keeps its size while you type. An error that appears meanwhile shows up
-as a count in the header. Opening another `.krs` file, renaming the open one, and
+diagram keeps its size as findings come and go. It changes only when the first
+one appears or the last one is fixed. An error that appears meanwhile shows up as
+a count in the header. Opening another `.krs` file, renaming the open one, and
 swapping the two sides of a comparison each count as opening a model.
 
 While errors exist, the diagram keeps showing the last successfully parsed

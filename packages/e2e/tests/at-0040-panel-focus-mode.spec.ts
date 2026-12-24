@@ -1,4 +1,5 @@
 import { expect, test } from "../fixtures/opfs.js";
+import { bootProjectApp } from "../fixtures/boot.js";
 import { diagnosticsHeader } from "../fixtures/editor.js";
 
 /**
@@ -32,8 +33,8 @@ test.describe("AT-0040 Panel focus mode", () => {
   });
 
   test("enters and exits preview focus mode (TC-2)", async ({ page, opfs }) => {
-    await opfs.reset();
-    await opfs.gotoApp();
+    // A model with a warning: one without findings has no diagnostics list.
+    await bootProjectApp(page, opfs, "service Standalone {}\n");
 
     const enterFocus = page.getByRole("button", { name: "Enter focus mode" });
     await expect(enterFocus).toBeVisible();
