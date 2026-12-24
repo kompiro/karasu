@@ -1,4 +1,5 @@
-//! The `.krs` parser (`packages/core/src/parser/`), one module per TypeScript file.
+//! The `.krs` and `.krs.style` parsers (`packages/core/src/parser/`), one module per
+//! TypeScript file.
 
 pub mod annotation_parser;
 pub mod block_contents;
@@ -18,6 +19,10 @@ pub mod physical_ref_validation;
 pub mod property_readers;
 pub mod reference_validation;
 pub mod rejected_construct;
+pub mod style;
+pub mod style_source_range;
+pub mod style_trivia;
+pub mod style_value_node;
 
 mod krs;
 

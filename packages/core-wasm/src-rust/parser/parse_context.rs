@@ -14,7 +14,7 @@ pub const MAX_DEPTH: usize = 1500;
 
 /// What is read past the last token, which happens where a reader consumes the
 /// end-of-file token itself.
-static PAST_THE_END: Token<'static> = Token {
+pub(super) static PAST_THE_END: Token<'static> = Token {
     kind: TokenType::Eof,
     value: Cow::Borrowed(""),
     loc: SourceLocation {

@@ -27,3 +27,13 @@ export interface LinkUrls {
  * declarations stand inside each other too deep.
  */
 export function parseKrs(source: string, filePath: string | undefined, linkUrls: LinkUrls): unknown;
+
+/** The `.krs.style` tokens, with the comments and blank lines before each. */
+export function styleTokens(source: string): unknown;
+
+/** `StyleParser.parse`: a `ParseResult<StyleSheet>`. */
+export function parseStyle(
+  source: string,
+  sheetId: string | undefined,
+  filePath: string | undefined,
+): unknown;

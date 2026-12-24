@@ -1,5 +1,5 @@
-// Turns the JSON of a `.krs` parse back into a `ParseResult`. The Maps and Sets
-// are at known fields: a generic reviver costs more than the parse.
+// Turns the JSON of a parse back into a `ParseResult`. What JSON cannot hold is
+// at known fields: a generic reviver costs more than the parse.
 
 const setsOf = (entries) => new Map(entries.map(([key, values]) => [key, new Set(values)]));
 
@@ -22,4 +22,40 @@ export function restoreKrsFile({ value, indexes, diagnostics }, parseUrlScheme) 
     if (code === "link-url-scheme-not-allowed") params.scheme = parseUrlScheme(params.url) ?? "";
   }
   return { value, diagnostics };
+}
+
+/** What `StyleParser` calls a sheet that was given no id. */
+const ANONYMOUS_SHEET_ID = "<anonymous>";
+
+export function restoreStyleSheet(
+  { ruleSets, trailingTrivia, diagnostics },
+  sheetId = ANONYMOUS_SHEET_ID,
+) {
+  const rules = [];
+  for (const set of ruleSets) {
+    for (const node of Object.values(set.valueNodes)) restoreInfinity(node);
+    const last = set.selectors.length - 1;
+    set.selectors.forEach((selector, at) => {
+      rules.push({
+        selector,
+        properties: { ...set.properties },
+        specificity: set.specificities[at],
+        sourceIndex: rules.length,
+        loc: set.loc,
+        declarationLocs: { ...set.declarationLocs },
+        sheetId,
+        leadingTrivia: at === 0 ? set.leadingTrivia : [],
+        trailingTrivia: at === last ? set.trailingTrivia : [],
+        declarationTrivia: at === 0 ? set.declarationTrivia : {},
+        valueNodes: { ...set.valueNodes },
+      });
+    });
+  }
+  return { value: { rules, sheetId, trailingTrivia }, diagnostics };
+}
+
+/** A number past the range of a double arrives as `null`. */
+function restoreInfinity(node) {
+  if (node.value === null) node.value = node.raw.startsWith("-") ? -Infinity : Infinity;
+  else node.items?.forEach(restoreInfinity);
 }

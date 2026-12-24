@@ -104,7 +104,7 @@ fn read_word<'a>(cursor: &mut Cursor<'a>, ch: char, loc: SourceLocation) -> Opti
 
 /// Reads `"..."`, which may span lines and may lack its closing quote. `\n` is
 /// a line feed; a backslash before any other character is dropped.
-fn read_string<'a>(cursor: &mut Cursor<'a>, loc: SourceLocation) -> Token<'a> {
+pub(super) fn read_string<'a>(cursor: &mut Cursor<'a>, loc: SourceLocation) -> Token<'a> {
     cursor.eat("\"");
     let mut value = String::new();
     while let Some(ch) = cursor.advance() {

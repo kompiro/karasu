@@ -20,6 +20,8 @@ pub mod ordered_map;
 pub mod parser;
 pub mod resolver;
 pub mod spec;
+pub mod style;
+pub mod style_ast;
 pub mod tokens;
 
 use std::cell::RefCell;
@@ -95,6 +97,11 @@ entry_point!(
     krs_tokens,
     answers::krs_tokens
 );
+entry_point!(
+    /// The `.krs.style` tokens.
+    style_tokens,
+    lexer::style::tokenize
+);
 
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "host")]
@@ -110,23 +117,41 @@ fn host_is_safe_link_url(_url: *const u8, _len: usize) -> bool {
     false
 }
 
-/// The `.krs` parse. The input is the source, `source_len` bytes long, and the
-/// file's path when `has_file_path`.
-#[unsafe(no_mangle)]
-pub extern "C" fn parse_krs(source_len: usize, has_file_path: bool) {
+/// Hands `parse` the input of a parser: the source, `source_len` bytes long, and
+/// the file's path when `has_file_path`.
+fn with_source_and_path(
+    source_len: usize,
+    has_file_path: bool,
+    parse: impl FnOnce(&str, Option<&str>),
+) {
     let input = INPUT.take();
     let (source, file_path) = input.split_at(source_len.min(input.len()));
-    let source = String::from_utf8_lossy(source);
     let file_path = has_file_path.then(|| String::from_utf8_lossy(file_path));
-    let parsed = parser::parse(
-        &source,
-        file_path.as_deref(),
-        |url| host_is_safe_link_url(url.as_ptr(), url.len()),
-        |result| respond(&KrsParse::Parsed(result)),
-    );
-    if let Err(too_deep) = parsed {
-        respond(&KrsParse::TooDeep(too_deep));
-    }
+    parse(&String::from_utf8_lossy(source), file_path.as_deref());
+}
+
+/// The `.krs` parse.
+#[unsafe(no_mangle)]
+pub extern "C" fn parse_krs(source_len: usize, has_file_path: bool) {
+    with_source_and_path(source_len, has_file_path, |source, file_path| {
+        let parsed = parser::parse(
+            source,
+            file_path,
+            |url| host_is_safe_link_url(url.as_ptr(), url.len()),
+            |result| respond(&KrsParse::Parsed(result)),
+        );
+        if let Err(too_deep) = parsed {
+            respond(&KrsParse::TooDeep(too_deep));
+        }
+    });
+}
+
+/// The `.krs.style` parse.
+#[unsafe(no_mangle)]
+pub extern "C" fn parse_style(source_len: usize, has_file_path: bool) {
+    with_source_and_path(source_len, has_file_path, |source, file_path| {
+        parser::style::parse(source, file_path, |parsed| respond(parsed));
+    });
 }
 
 /// Runs one padding function, so the padding cannot be optimized away.

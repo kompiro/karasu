@@ -2,7 +2,7 @@
 // synchronous. Plain JS with a hand-written .d.ts, so that every bundler and
 // Node read it without a build step.
 import { wasmModule } from "#wasm-module";
-import { restoreKrsFile } from "./restore.js";
+import { restoreKrsFile, restoreStyleSheet } from "./restore.js";
 
 let instance;
 /** What the running `parseKrs` was given to judge link URLs with. */
@@ -50,6 +50,17 @@ function call(entry, inputs, ...args) {
   }
 }
 
+/** {@link call} for the parsers, which read the source and the file's path if there is one. */
+function callParser(entry, source, filePath) {
+  const hasFilePath = filePath !== undefined;
+  return call(
+    entry,
+    hasFilePath ? [source, filePath] : [source],
+    ([sourceBytes]) => sourceBytes.length,
+    () => (hasFilePath ? 1 : 0),
+  );
+}
+
 export function probe(input) {
   const answer = call("probe", [input]);
   const { touch_padding: touch } = exportsOf();
@@ -66,18 +77,16 @@ export function krsTokens(source) {
   return call("krs_tokens", [source]);
 }
 
+export function styleTokens(source) {
+  return call("style_tokens", [source]);
+}
+
 export function parseKrs(source, filePath, linkUrls) {
   const outer = isSafeLinkUrl;
   isSafeLinkUrl = linkUrls.isSafeLinkUrl;
   let answer;
   try {
-    const hasFilePath = filePath !== undefined;
-    answer = call(
-      "parse_krs",
-      hasFilePath ? [source, filePath] : [source],
-      ([sourceBytes]) => sourceBytes.length,
-      () => (hasFilePath ? 1 : 0),
-    );
+    answer = callParser("parse_krs", source, filePath);
   } finally {
     isSafeLinkUrl = outer;
   }
@@ -85,4 +94,8 @@ export function parseKrs(source, filePath, linkUrls) {
     throw new RangeError(`Declarations are nested more than ${answer.tooDeepAfter} levels deep`);
   }
   return restoreKrsFile(answer, linkUrls.parseUrlScheme);
+}
+
+export function parseStyle(source, sheetId, filePath) {
+  return restoreStyleSheet(callParser("parse_style", source, filePath), sheetId);
 }
