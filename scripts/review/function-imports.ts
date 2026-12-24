@@ -306,6 +306,8 @@ export async function checkReach(options: {
   const importedFrom = new Map<string, string>();
   /** Imports that load no repo file and are not allowed. */
   const refused: { importer: string; specifier: string; problem: string }[] = [];
+  /** The specifiers esbuild asked to resolve in each module; it leaves others to run time. */
+  const asked = new Map<string, Set<string>>();
   const RESOLVING = Symbol("resolving");
   const plugin: Plugin = {
     name: "reach",
@@ -313,8 +315,10 @@ export async function checkReach(options: {
       b.onResolve({ filter: /.*/ }, async (args) => {
         if (args.kind === "entry-point" || args.pluginData === RESOLVING) return undefined;
         const { importer, path: specifier } = args;
+        const from = withoutSuffix(importer);
+        asked.set(from, (asked.get(from) ?? new Set()).add(specifier));
         const leave = (problem?: string, sideEffects = true) => {
-          if (problem) refused.push({ importer: withoutSuffix(importer), specifier, problem });
+          if (problem) refused.push({ importer: from, specifier, problem });
           return { path: specifier, external: true, sideEffects };
         };
         if (isBuiltin(specifier)) {
@@ -406,10 +410,14 @@ export async function checkReach(options: {
       problems.push(`${file}: does not parse: ${module.error}`);
     }
     const imports = program === null ? [] : importSites(program);
-    for (const { line, specifier } of imports) {
+    const requires = program === null ? [] : requireLines(program);
+    for (const { line, specifier, call } of imports) {
       if (specifier === null) problems.push(`${file}:${line}: computed import specifier`);
+      // Such as `import("x", {})`, whose options esbuild does not read.
+      else if (call && !asked.get(path)?.has(specifier) && !requires.includes(line))
+        problems.push(`${file}:${line}: "${specifier}" is loaded at run time, not bundled`);
     }
-    for (const line of program === null ? [] : requireLines(program)) {
+    for (const line of requires) {
       problems.push(`${file}:${line}: names \`require\`, which can load a module at run time`);
     }
     for (const { importer, specifier, problem } of refused) {

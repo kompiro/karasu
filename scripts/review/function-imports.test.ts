@@ -742,6 +742,17 @@ describe("checkReach (#3827)", () => {
     expect(problems).toEqual(["other/p.ts: off the boundary, imported by lib/a.ts"]);
   });
 
+  it.each([["{}"], ["{ with: o }"]])(
+    "fails on an import() that its options, %s, keep out of the bundle",
+    async (options) => {
+      const { problems } = await reach({
+        "functions/f.ts": ENTRY,
+        "lib/a.ts": `const o = {};\nexport const a = [o, () => import("node:fs", ${options})];\n`,
+      });
+      expect(problems).toEqual(['lib/a.ts:2: "node:fs" is loaded at run time, not bundled']);
+    },
+  );
+
   it("fails on a computed import() in a function tree shaking dropped", async () => {
     const { problems } = await reach({
       "functions/f.ts": ENTRY,
