@@ -173,6 +173,7 @@ flowchart TD
     ADR_4129["ADR-4129<br/>Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint ..."]
     ADR_4164["ADR-4164<br/>Dependabot security alert 2026-12-20（semver は @..."]
     ADR_4230["ADR-4230<br/>Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 ..."]
+    ADR_4258["ADR-4258<br/>Dependabot security alert 2026-12-24（domutils の..."]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -414,6 +415,7 @@ flowchart TD
   class ADR_4129 accepted
   class ADR_4164 accepted
   class ADR_4230 accepted
+  class ADR_4258 accepted
   class ADR_9001 accepted
   class ADR_9020 accepted
   class ADR_8 ghost
