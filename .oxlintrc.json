@@ -94,7 +94,8 @@
         "packages/app/src/components/focus-canvas/FocusCanvas.tsx",
         "packages/app/src/components/NodeDetailPanel.tsx",
         "packages/app/src/components/EdgeDetailPanel.tsx",
-        "packages/app/src/components/OutlineView.tsx"
+        "packages/app/src/components/OutlineView.tsx",
+        "packages/app/src/components/ReferenceContent.tsx"
       ],
       "rules": {
         "no-restricted-imports": [
