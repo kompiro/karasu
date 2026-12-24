@@ -46,7 +46,7 @@ const view =
   (from: string, to: string): Rule => ({ unit, file: `renderer/${file}.ts`, from, to });
 const deploy = view("deploy", "deploy-layout");
 const org = view("org", "org-renderer");
-const orgTree = view("org-tree", "org-tree-renderer");
+const orgTree = view("org-tree", "org-tree-layout");
 const teamGraph = view("team-graph", "team-dependency-graph");
 const matrix = view("matrix", "matrix-svg");
 

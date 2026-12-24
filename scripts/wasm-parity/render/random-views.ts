@@ -121,8 +121,10 @@ export function randomViews(seed: string): { krs: string; style: string } {
 
   const teams: string[] = [];
   const free = [...services, ...domains];
+  let elsewhere: string[] = [];
   const team = (depth: number) => {
-    const id = `team${serial++}`;
+    // Two organizations may each have a team of one id.
+    const id = (once(2) && elsewhere.pop()) || `team${serial++}`;
     teams.push(id);
     add(depth, `team ${id}${of(ANNOTATIONS)} {`);
     label(depth + 1);
@@ -139,6 +141,7 @@ export function randomViews(seed: string): { krs: string; style: string } {
     add(depth, "}");
   };
   for (let o = of([0, 1, 1, 1, 2]); o > 0; o--) {
+    elsewhere = [...teams];
     add(0, `organization Org${o} {`);
     for (let t = below(8); t > 0; t--) team(1);
     add(0, "}");

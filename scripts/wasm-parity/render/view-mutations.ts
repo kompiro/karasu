@@ -185,14 +185,26 @@ export const VIEW_MUTATIONS: Partial<Record<RenderUnit, Change>> = {
         () => (of(teams).id = of(teams).id),
         () => {
           const model = of(teams);
-          for (let i = 1 + random(6); i > 0; i--) teams.push({ ...model, id: `Extra${i}` });
+          for (let i = 1 + random(6); i > 0; i--) {
+            const id = `Extra${i}`;
+            teams.push({ ...model, id, path: `Org.${id}` });
+          }
         },
         () => {
           for (let i = 1 + random(teams.length * 2); i > 0; i--) {
-            const [from, to] = [of(teams).id, of([...teams.map((t) => t.id), "Nowhere"])];
+            const from = of(teams);
+            const to = of([...teams, { id: "Nowhere", path: "Org.Nowhere" }]);
             const kind = of(["sync", "async"]);
             const relation = of(["cross-team", "cross-team", "nested"]);
-            dependencies.push({ fromTeam: from, toTeam: to, kind, relation, via: [] });
+            dependencies.push({
+              fromTeam: from.id,
+              toTeam: to.id,
+              fromTeamPath: from.path,
+              toTeamPath: to.path,
+              kind,
+              relation,
+              via: [],
+            });
           }
         },
       );
@@ -203,6 +215,7 @@ export const VIEW_MUTATIONS: Partial<Record<RenderUnit, Change>> = {
         () => {
           const dep = of(dependencies);
           [dep.fromTeam, dep.toTeam] = [dep.toTeam, dep.fromTeam];
+          [dep.fromTeamPath, dep.toTeamPath] = [dep.toTeamPath, dep.fromTeamPath];
         },
       );
     }
