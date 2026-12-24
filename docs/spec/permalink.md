@@ -76,9 +76,9 @@ opens the first level written and the app opens the view's top level (see
     organization, and moving the team keeps its links.
     - Two teams share an anchor when both ids agree once sanitized (`a/b` and
       `a_b` in one organization, or `T` in `x/y` and in `x_y`). They are treated
-      like any two ids that share one, above. In the second case the older form
-      below still opens one of the two, so the SPA writes
-      that one for it, in the URL and in a shared link.
+      like any two ids that share one, above. In the second case, when the
+      older form below still opens one of the two, the SPA writes that form for
+      it, in the URL and in a shared link.
     - **`#krs-org-<team>`, the form written before, is still read**, and opens
       what it always has: the team, or the first with members or teams of its
       own when teams share the id. When two different ids of the view
@@ -127,7 +127,8 @@ fragment URL, the server-visible `/s?s=` unfurl URL, and any shortened form.
 reconstructed from the leaf via the app's node-path index, exactly as the
 `#krs-<view>-<node>` hash already resolves). In the `org` view `organization` is
 the id of the organization the team `node` is in; a payload made before #4241 has
-none, and opens the team `#krs-org-<node>` does. An absent `target` opens the whole
+none, nor has one made while the SPA writes the older form for the team, and it
+opens what `#krs-org-<node>` does. An absent `target` opens the whole
 model at its root. On open, the app normalizes the URL to the canonical
 `#krs-…` anchor above before the history hook mounts. An unrecognized or
 renamed target degrades to a whole-model / nearest-resolvable open — it never

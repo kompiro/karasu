@@ -72,8 +72,8 @@
     organization の中で一意なので、team を別の team の下へ移してもリンクは切れない。
     - `sanitizeId` を通した 2 つの id がどちらも同じになる team（1 つの organization の
       `a/b` と `a_b`、organization `x/y` と `x_y` の `T`）は、アンカーを共有する。扱いは、
-      上に書いた、アンカーを共有する 2 つの id と同じである。後の例では、下の以前の形が
-      片方の team をまだ開くので、SPA はその team のリンクを、URL でも共有リンクでも以前の形で書く。
+      上に書いた、アンカーを共有する 2 つの id と同じである。後の例で、下の以前の形が
+      片方の team をまだ開くときは、SPA はその team のリンクを、URL でも共有リンクでも以前の形で書く。
     - **以前に書いていた `#krs-org-<team>` も読む。** 開くものは今までと同じで、その team、
       team が id を共有するときは member か team を持つ最初の team である。ビューにある別々の 2 つの id
       （organization・team・member）がこの形を共有するとき（organization `a/b` と team `a_b` など）は、
@@ -115,8 +115,9 @@ target?: { view: ShareTargetView; node?: string; organization?: string; highligh
 URL・短縮形のすべてにおいて同一に deep-link できる。`node` はドリル先要素の
 **leaf** id（完全なドリル path は leaf から app の node-path index で再構成され、
 `#krs-<view>-<node>` ハッシュの解決と同じ）。`org` ビューの `organization` は、`node` の
-team が属する organization の id である。#4241 より前の payload はこれを持たず、
-`#krs-org-<node>` と同じ team を開く。`target` が無ければモデル全体を
+team が属する organization の id である。#4241 より前の payload と、
+SPA がその team を以前の形で書いているあいだに作った payload はこれを持たず、
+`#krs-org-<node>` と同じものを開く。`target` が無ければモデル全体を
 root で開く。開く際、app は history hook の mount より前に URL を上記の正典
 `#krs-…` アンカーへ正規化する。未知 / rename 済みの target はモデル全体 /
 最近接の解決可能階層へ degrade し、決して throw しない。
