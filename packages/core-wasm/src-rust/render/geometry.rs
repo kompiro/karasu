@@ -45,6 +45,14 @@ impl Axis {
 }
 
 impl Point {
+    /// The point at `part` of the way to `end`.
+    pub fn towards(self, end: Self, part: f64) -> Self {
+        Self {
+            x: self.x + (end.x - self.x) * part,
+            y: self.y + (end.y - self.y) * part,
+        }
+    }
+
     pub fn on(self, axis: Axis) -> f64 {
         match axis {
             Axis::X => self.x,

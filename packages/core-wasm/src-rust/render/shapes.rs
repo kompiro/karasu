@@ -1,10 +1,13 @@
-//! The room for text in the built-in shapes, and where an edge may meet them: the
-//! content insets and the port frames of `shapes.ts`.
+//! The built-in shapes (`shapes.ts`): how each is drawn, the room it has for text,
+//! and where an edge may meet it.
 
 use serde::Deserialize;
 
-use super::geometry::{Axis, Point, by_value, point_pairs};
+use super::geometry::{Axis, Point, Rect, by_value, point_pairs};
 use super::port_frame::{Side, Span};
+use super::resolved_styles::NodeStyle;
+use super::svg_builder::Element;
+use super::svg_number::coordinate;
 use super::text_measure::NODE_PADDING_Y;
 
 /// How far inside its box an outline is, at a position along a side from 0 to 1.
@@ -287,6 +290,144 @@ fn cloud_depth(side: Side, along: f64, width: f64, height: f64) -> f64 {
             .map(|hit| across - hit),
     };
     depth.unwrap_or(0.0).max(0.0)
+}
+
+/// `shape`, filled and with the border of a card's style.
+fn outlined(shape: Element, style: &NodeStyle) -> String {
+    let dashes = match style.border_style.as_str() {
+        "dashed" => Some("8 4"),
+        "dotted" => Some("2 2"),
+        _ => None,
+    };
+    shape
+        .attr("fill", &style.background_color)
+        .attr("stroke", &style.border_color)
+        .attr("stroke-width", style.border_width)
+        .attr("stroke-dasharray", dashes)
+        .empty()
+}
+
+fn rounded_rect(area: Rect, radius: f64) -> Element {
+    Element::new("rect")
+        .at("x", area.x)
+        .at("y", area.y)
+        .at("width", area.width)
+        .at("height", area.height)
+        .at("rx", radius)
+        .at("ry", radius)
+}
+
+/// The shape of a card in `area`: a box for a name that is no built-in shape.
+pub fn render_shape(shape: &str, area: Rect, style: &NodeStyle) -> Vec<String> {
+    let Rect { x, y, width, .. } = area;
+    match shape {
+        "user" => render_user(area, style),
+        "cylinder" => render_cylinder(area, style),
+        "queue" => render_queue(area, style),
+        "hexagon" => {
+            let middle = area.centre().y;
+            let (left, right) = (x + width * 0.2, area.right() - width * 0.2);
+            let corners = [
+                (left, y),
+                (right, y),
+                (area.right(), middle),
+                (right, area.bottom()),
+                (left, area.bottom()),
+                (x, middle),
+            ];
+            let corners = corners.map(|(x, y)| format!("{},{}", coordinate(x), coordinate(y)));
+            let polygon = Element::new("polygon").attr("points", corners.join(" "));
+            vec![outlined(polygon, style)]
+        }
+        "cloud" => {
+            let point = |p: Point| {
+                let (x, y) = (x + p.x * width, y + p.y * area.height);
+                format!("{} {}", coordinate(x), coordinate(y))
+            };
+            let curves = CLOUD_CURVES.map(|curve| format!("C{}", curve.map(point).join(", ")));
+            let path = format!("M{} {} Z", point(CLOUD_START), curves.join(" "));
+            vec![outlined(Element::new("path").attr("d", path), style)]
+        }
+        _ => vec![outlined(rounded_rect(area, style.border_radius), style)],
+    }
+}
+
+/// A card with a medallion across its top border. The person on it has the colour
+/// of the text.
+fn render_user(area: Rect, style: &NodeStyle) -> Vec<String> {
+    let radius = user_medallion(area.height);
+    let scale = radius / USER_MEDALLION_RADIUS;
+    let (cx, cy) = (area.centre().x, area.y + radius);
+    let card = Rect {
+        y: cy,
+        height: area.height - radius,
+        ..area
+    };
+    let circle = |cy: f64, radius: f64| {
+        Element::new("circle")
+            .at("cx", cx)
+            .at("cy", cy)
+            .at("r", radius)
+    };
+    let shoulders = format!(
+        "M{} {} a{} {} 0 0 1 {} 0 Z",
+        coordinate(cx - 6.0 * scale),
+        coordinate(cy + 8.5 * scale),
+        coordinate(6.0 * scale),
+        coordinate(6.5 * scale),
+        coordinate(12.0 * scale),
+    );
+    vec![
+        outlined(rounded_rect(card, USER_CARD_RADIUS), style),
+        outlined(circle(cy, radius), style),
+        circle(cy - 3.5 * scale, 3.4 * scale)
+            .attr("fill", &style.color)
+            .empty(),
+        Element::new("path")
+            .attr("d", shoulders)
+            .attr("fill", &style.color)
+            .empty(),
+    ]
+}
+
+fn ellipse(centre: Point, rx: f64, ry: f64) -> Element {
+    Element::new("ellipse")
+        .at("cx", centre.x)
+        .at("cy", centre.y)
+        .at("rx", rx)
+        .at("ry", ry)
+}
+
+fn render_cylinder(area: Rect, style: &NodeStyle) -> Vec<String> {
+    let radius = (area.height * 0.12).min(15.0);
+    let [left, right] = [area.x, area.right()].map(coordinate);
+    let [top, bottom] = [area.y + radius, area.bottom() - radius].map(coordinate);
+    let arc = [area.width / 2.0, radius].map(coordinate).join(" ");
+    let body = format!(
+        "M{left} {top} L{left} {bottom} A{arc} 0 0 0 {right} {bottom} \
+         L{right} {top} A{arc} 0 0 1 {left} {top}"
+    );
+    let rim = at(area.centre().x, area.y + radius);
+    vec![
+        outlined(Element::new("path").attr("d", body), style),
+        outlined(ellipse(rim, area.width / 2.0, radius), style),
+    ]
+}
+
+fn render_queue(area: Rect, style: &NodeStyle) -> Vec<String> {
+    let radius = (area.width * 0.1).min(15.0);
+    let [left, right] = [area.x + radius, area.right() - radius].map(coordinate);
+    let [top, bottom] = [area.y, area.bottom()].map(coordinate);
+    let arc = [radius, area.height / 2.0].map(coordinate).join(" ");
+    let body = format!(
+        "M{left} {top} L{right} {top} A{arc} 0 0 1 {right} {bottom} \
+         L{left} {bottom} A{arc} 0 0 0 {left} {top}"
+    );
+    let end = at(area.right() - radius, area.centre().y);
+    vec![
+        outlined(Element::new("path").attr("d", body), style),
+        outlined(ellipse(end, radius, area.height / 2.0), style),
+    ]
 }
 
 #[cfg(test)]

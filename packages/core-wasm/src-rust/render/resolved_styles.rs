@@ -1,4 +1,4 @@
-//! The resolved styles (`types/style.ts`), with the fields the layout reads.
+//! The resolved styles (`types/style.ts`), with the fields the renderer reads.
 
 use serde::Deserialize;
 
@@ -9,6 +9,9 @@ use crate::ordered_map::OrderedMap;
 pub struct ResolvedStyles {
     pub nodes: OrderedMap<String, NodeStyle>,
     pub nodes_by_path: OrderedMap<String, NodeStyle>,
+    /// The colours of a node some rule names, where one does.
+    pub painted_colors: OrderedMap<String, PaintedColors>,
+    pub painted_colors_by_path: OrderedMap<String, PaintedColors>,
     pub default_node_style: NodeStyle,
     pub edges: OrderedMap<String, EdgeStyle>,
     pub default_edge_style: EdgeStyle,
@@ -21,10 +24,27 @@ pub struct ResolvedStyles {
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NodeStyle {
+    pub background_color: String,
+    pub color: String,
+    pub border_color: String,
     pub border_width: f64,
+    pub border_style: String,
+    pub border_radius: f64,
+    pub font_size: f64,
+    pub font_weight: String,
+    pub font_family: String,
+    pub opacity: f64,
     pub shape: Shape,
+    pub badge_color: Option<String>,
     pub badge_icon: Option<String>,
     pub badge_label: Option<String>,
+}
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PaintedColors {
+    pub color: bool,
+    pub border_color: bool,
 }
 
 #[derive(Deserialize)]
@@ -118,10 +138,14 @@ pub struct FrameStyles {
     pub by_id: OrderedMap<String, FrameStyle>,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FrameStyle {
+    pub border_color: Option<String>,
+    pub background_color: Option<String>,
+    pub color: Option<String>,
     pub border_width: Option<f64>,
+    pub border_style: Option<String>,
 }
 
 impl FrameStyles {

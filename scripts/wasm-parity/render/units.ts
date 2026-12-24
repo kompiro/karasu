@@ -2,10 +2,12 @@
 // Each names the function whose arguments are recorded while the TypeScript
 // version runs, and turns a call into the value that is compared.
 
+import { differences } from "./compare.ts";
 import { captureLayout, captureRender, restoreRender } from "./render-call.ts";
 import { routing } from "./routing.ts";
+import { svgParts } from "./svg.ts";
 
-export type RenderUnit = "crossing-marks" | "label-placement" | "routing" | "layout";
+export type RenderUnit = "crossing-marks" | "label-placement" | "routing" | "render";
 
 /**
  * `recorded`: a call the core tests or the drawn models made. `mutated`: one of
@@ -58,6 +60,24 @@ interface Source {
   capture?: Capture;
 }
 
+/** What `render()` gives, encoded. */
+interface Drawing {
+  placement: unknown;
+  svg: string;
+  diagnostics: unknown;
+}
+/** The SVG has two decimals: half a step from the coordinates, and half from the rounding. */
+const SVG_TOLERANCE = 0.02 + 1e-6;
+
+function compareDrawings(expected: unknown, actual: unknown): string[] {
+  const [a, b] = [expected as Drawing, actual as Partial<Drawing>];
+  const { svg, ...rest } = b;
+  const placed = differences({ placement: a.placement, diagnostics: a.diagnostics }, rest);
+  if (a.svg === svg) return placed;
+  const drawn = differences(svgParts(a.svg), svgParts(String(svg)), 5, SVG_TOLERANCE);
+  return [...placed, ...drawn.map((difference) => `.svg${difference}`)];
+}
+
 export const RENDER_UNITS: Record<
   RenderUnit,
   Source & {
@@ -76,6 +96,8 @@ export const RENDER_UNITS: Record<
     /** Another function whose calls give inputs too, written down as this unit's. */
     also?: Source;
     run: (entry: Function_, args: unknown[], core: CoreParts) => unknown;
+    /** The differences of two encoded values, where `differences` alone will not do. */
+    compare?: (expected: unknown, actual: unknown) => string[];
   }
 > = {
   "crossing-marks": {
@@ -95,13 +117,21 @@ export const RENDER_UNITS: Record<
     },
   },
   routing: { module: "renderer/layout-edges.ts", name: "runRoutingChain", ...routing },
-  // Takes what `render()` takes, and gives the placement it draws.
-  layout: {
+  // The placement too, so that a wrong SVG is told from a wrong layout.
+  render: {
     module: "renderer/svg-renderer.ts",
     name: "render",
     capture: captureRender,
     also: { module: "renderer/layout.ts", name: "layout", capture: captureLayout },
     often: 40,
-    run: (entry, args, core) => core.layoutOf(() => entry(...restoreRender(args))),
+    run: (entry, args, core) => {
+      const call = restoreRender(args);
+      const diagnostics: unknown[] = [];
+      call[6] = { ...(call[6] as object | undefined), diagnosticSink: diagnostics };
+      let svg: unknown;
+      const placement = core.layoutOf(() => (svg = entry(...call)));
+      return { placement, svg, diagnostics };
+    },
+    compare: compareDrawings,
   },
 };

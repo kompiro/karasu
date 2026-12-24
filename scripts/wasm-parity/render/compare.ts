@@ -16,7 +16,12 @@ function finite(value: unknown): number | undefined {
 }
 
 /** The first places two encoded values differ, as `path: expected -> actual`. */
-export function differences(expected: unknown, actual: unknown, limit = 5): string[] {
+export function differences(
+  expected: unknown,
+  actual: unknown,
+  limit = 5,
+  tolerance = TOLERANCE,
+): string[] {
   const out: string[] = [];
   const show = (v: unknown) =>
     v === undefined ? "(absent)" : (JSON.stringify(v) ?? "").slice(0, 120);
@@ -24,7 +29,7 @@ export function differences(expected: unknown, actual: unknown, limit = 5): stri
     if (out.length >= limit) return;
     const [x, y] = [finite(a), finite(b)];
     if (x !== undefined && y !== undefined) {
-      if (Math.abs(x - y) > TOLERANCE) out.push(`${path || "."}: ${x} -> ${y}`);
+      if (Math.abs(x - y) > tolerance) out.push(`${path || "."}: ${x} -> ${y}`);
       return;
     }
     const both = typeof a === "object" && typeof b === "object" && a !== null && b !== null;

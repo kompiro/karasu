@@ -11,8 +11,9 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-# Without `float_roundtrip` a number read may be off in its last bit.
-serde_json = { version = "1", features = ["float_roundtrip"] }
+# Without `float_roundtrip` a number read may be off in its last bit. `raw_value`
+# hands JSON through as it came.
+serde_json = { version = "1", features = ["float_roundtrip", "raw_value"] }
 
 [features]
 # Pads the module with generated code up to the size limit of checkpoint 2, so

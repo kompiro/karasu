@@ -22,7 +22,7 @@ const BAND_MARGIN: f64 = 2.0;
 pub const HOP_RADIUS: f64 = 6.0;
 /// Crossings closer than this along one segment share a hop.
 const HOP_CLUSTER_GAP: f64 = HOP_RADIUS * 2.0;
-const JUNCTION_CHIP_RADIUS: f64 = 9.0;
+pub const JUNCTION_CHIP_RADIUS: f64 = 9.0;
 /// How far a count moves along the spine at a time to get off a crossing.
 const JUNCTION_SLIDE: f64 = JUNCTION_CHIP_RADIUS + 10.0;
 const JUNCTION_SLIDE_STEPS: usize = 8;
@@ -58,6 +58,17 @@ pub struct HopMark {
     /// The arc's height where [`HOP_RADIUS`] is too low.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ry: Option<f64>,
+}
+
+impl HopMark {
+    /// The points where the arc meets the line of its edge.
+    pub fn ends(&self) -> [Point; 2] {
+        let (sin, cos) = self.angle.to_radians().sin_cos();
+        [-self.half_width, self.half_width].map(|along| Point {
+            x: self.x + along * cos,
+            y: self.y + along * sin,
+        })
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -467,7 +478,7 @@ fn bands_of(trunk: &Trunk) -> Vec<TrunkBand> {
 }
 
 /// Half the width of the band that carries `count` edges.
-fn band_half_width(count: usize) -> f64 {
+pub fn band_half_width(count: usize) -> f64 {
     let steps = count.saturating_sub(1).min(TRUNK_BAND_MAX_STEPS);
     (TRUNK_BAND_BASE + steps as f64 * TRUNK_BAND_PITCH) / 2.0
 }

@@ -125,6 +125,7 @@ async function corpusOf(reference: string): Promise<Corpus> {
     "generated.ts",
     "generated-routing.ts",
     "encode.ts",
+    "generated-trunks.ts",
     "../corpus.ts",
   ].map(ownFile);
   const file = join(CACHE, `corpus-render-${hashOf(recorded, hiddenKey(), ...makers)}.jsonl`);
@@ -152,13 +153,17 @@ async function corpusOf(reference: string): Promise<Corpus> {
 }
 
 /** Where one answer differs from the expected one; nothing when they agree. */
-function mismatch(expected: Answer | undefined, actual: Answer | undefined): string[] {
+function mismatch(
+  unit: RenderUnit,
+  expected: Answer | undefined,
+  actual: Answer | undefined,
+): string[] {
   // Nothing to compare with: the port only has to come back, with a value or an error.
   if (expected === undefined || !("value" in expected)) return actual === undefined ? ["."] : [];
   if (actual === undefined || !("value" in actual)) {
     return [`(no value): ${JSON.stringify(actual).slice(0, 300)}`];
   }
-  return differences(expected.value, actual.value);
+  return (RENDER_UNITS[unit].compare ?? differences)(expected.value, actual.value);
 }
 
 const tiesAllowed = (inputs: RenderInput[], unit: RenderUnit) =>
@@ -174,8 +179,10 @@ const tiesAllowed = (inputs: RenderInput[], unit: RenderUnit) =>
 async function nearTies(corpus: Corpus, reference: string, actual: Answers): Promise<Set<number>> {
   const { inputs, expected } = corpus;
   const ties = new Set<number>();
-  const doubtful = inputs.flatMap(({ kind }, i) =>
-    kind !== "recorded" && actual[i] !== undefined && mismatch(expected[i], actual[i]).length > 0
+  const doubtful = inputs.flatMap(({ kind, unit }, i) =>
+    kind !== "recorded" &&
+    actual[i] !== undefined &&
+    mismatch(unit, expected[i], actual[i]).length > 0
       ? [i]
       : [],
   );
@@ -196,7 +203,11 @@ async function nearTies(corpus: Corpus, reference: string, actual: Answers): Pro
     writeLines(file, copies);
     (await answers(reference, file)).forEach((answer, n) => {
       const i = asked[Math.floor(n / NUDGES)]!;
-      if (answer !== undefined && "value" in answer && mismatch(answer, actual[i]).length === 0) {
+      if (
+        answer !== undefined &&
+        "value" in answer &&
+        mismatch(inputs[i]!.unit, answer, actual[i]).length === 0
+      ) {
         ties.add(i);
       }
     });
@@ -226,7 +237,7 @@ function report(
       "near ties": 0,
     });
     row[hidden ? "hidden" : "inputs"]!++;
-    const found = mismatch(expected[i], actual[i]);
+    const found = mismatch(unit, expected[i], actual[i]);
     if (found.length === 0) return;
     if (ties.has(i)) {
       row["near ties"]!++;
@@ -261,7 +272,9 @@ function report(
 async function selfTest(corpus: Corpus, reference: string): Promise<boolean> {
   const differs = (actual: Answers) =>
     corpus.inputs.flatMap(({ unit }, i) =>
-      actual[i] !== undefined && mismatch(corpus.expected[i], actual[i]).length > 0 ? [unit] : [],
+      actual[i] !== undefined && mismatch(unit, corpus.expected[i], actual[i]).length > 0
+        ? [unit]
+        : [],
     );
   const same = differs(await answers(reference, corpus.file)).length;
   console.log(`TypeScript against itself: ${same} of ${corpus.inputs.length} differ (expected 0)`);
@@ -337,7 +350,11 @@ async function main(): Promise<number> {
     const actual = found?.[1];
     const expected = corpus.expected[i];
     console.log(
-      JSON.stringify({ input, expected, actual, differ: mismatch(expected, actual) }, null, 1),
+      JSON.stringify(
+        { input, expected, actual, differ: mismatch(input.unit, expected, actual) },
+        null,
+        1,
+      ),
     );
     return 0;
   }

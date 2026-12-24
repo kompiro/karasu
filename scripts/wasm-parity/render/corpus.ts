@@ -13,7 +13,7 @@ const COPIES: Record<RenderUnit, number> = {
   "crossing-marks": 3,
   "label-placement": 3,
   routing: 1,
-  layout: 1,
+  render: 1,
 };
 const COORDINATES = new Set(["x", "y", "width", "height"]);
 /** Whole, half and grid steps: what puts two things on the same line, or just off it. */
@@ -110,7 +110,7 @@ export function buildRenderCorpus(recorded: string, key: string): RenderInput[] 
     const seen = new Set([JSON.stringify(call.args)]);
     for (let copy = 0; copy < COPIES[call.unit]; copy++) {
       const changed = { unit: call.unit, args: mutate(call.args, random) as unknown[] };
-      if (call.unit === "layout") mutateRender(changed.args, random);
+      if (call.unit === "render") mutateRender(changed.args, random);
       // One copy keeps everything but the coordinates.
       else if (copy > 0) mutateFields(changed, random);
       const text = JSON.stringify(changed.args);
