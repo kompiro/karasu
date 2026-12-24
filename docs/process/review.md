@@ -92,10 +92,12 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
 
 #### 段階の理由
 
-**到達状態**: Low より上の PR では、`## Risk` に、段階を決めた理由が分類器の出したとおりの文で並んでいる。
+**到達状態**: Low より上の PR では、`## Risk` に、段階を決めた理由が分類器の出したとおりの文で並んでいる。ラベルだけで
+段階を上げた PR では、上げた理由が先に 1 行あり、その下に分類器の行が並ぶ（変更が Low なら分類器の行は無い）。
 
-- 写すのは `node scripts/review/tier.ts classify` の JSON の `tierReasons`（`reasons` のうち、その段階を決めた行）。1 行ずつ
-  コードの箇条書きにし、言い換えない。補足は一覧の後に書く。コミットを足して `tierReasons` が変わったら写し直す
+- 写すのは `node scripts/review/tier.ts classify` の JSON の `tierReasons`。段階を決めたファイルを 10 件まで並べ、残りは件数の
+  1 行にまとめたものである。合意済みの Design Doc が裏付ける PR では、check と同じ結果になるように `--closes <N>` を付ける
+- 1 行ずつコードの箇条書きにし、言い換えない。補足は一覧の後に書く。コミットを足して `tierReasons` が変わったら写し直す
 - 同じ行を、check「Review tier」が PR の Checks タブに注釈（`Review tier is <段階>`）で出す。ラベルだけで段階が上がった
   PR では、注釈がそのことも書く
 

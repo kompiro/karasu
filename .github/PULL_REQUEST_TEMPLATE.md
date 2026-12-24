@@ -31,7 +31,9 @@ The review tier from `node scripts/review/tier.ts classify`, matching the PR's
 `risk: *` label (docs/process/review.md "リスク段階"), and what made it that tier:
 copy each line of the classifier's `tierReasons` as it is, one bullet a line,
 without rewording it (docs/process/review.md "段階の理由"). Your own words go
-after the list. Low has no such line: say what the PR changes.
+after the list. Low has no such line: say what the PR changes. When a Design Doc
+backs the PR, classify with `--closes <n>`. When only the label raised the tier,
+say why you raised it first.
 CodeRabbit reviews only `risk: high` and `risk: design` PRs; a PR without a
 tier label is High.
 Add "+ security review" when the classifier asks for one (`securityReview`:
