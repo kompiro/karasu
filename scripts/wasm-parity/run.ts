@@ -328,7 +328,9 @@ async function main(): Promise<number> {
     },
   });
   if (process.versions.unicode !== UNICODE) {
-    throw new Error(`Node ${process.version} has Unicode ${process.versions.unicode}, not ${UNICODE}`);
+    throw new Error(
+      `Node ${process.version} has Unicode ${process.versions.unicode}, not ${UNICODE}`,
+    );
   }
   const named = (values.unit ?? []) as Unit[];
   const unknown = named.filter((unit) => !UNITS.includes(unit));

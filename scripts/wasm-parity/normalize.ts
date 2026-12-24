@@ -1,5 +1,4 @@
-// The form both sides are compared in (#4257, docs/design/rust-core-migration.md
-// 「一致」の定義). What is kept: every value, Map / Set contents in insertion
+// The form both sides are compared in (#4257). What is kept: every value, Map / Set contents in insertion
 // order, array order, -0 and non-finite numbers. What is dropped: properties
 // whose value is `undefined`, object key order, and shared references.
 
