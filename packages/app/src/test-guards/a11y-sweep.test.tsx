@@ -175,6 +175,23 @@ describe("a11y sweep: native elements and allowed roles", () => {
     ).toEqual([]);
   });
 
+  it("counts native articles and options as owned by an explicit feed or listbox", () => {
+    expect(
+      problemsOf(
+        <div role="feed" aria-label="News">
+          <article>First</article>
+        </div>,
+      ),
+    ).toEqual([]);
+    expect(
+      problemsOf(
+        <select role="listbox" multiple aria-label="Views">
+          <option>System</option>
+        </select>,
+      ),
+    ).toEqual([]);
+  });
+
   it("leaves a native select and its options alone", () => {
     expect(
       problemsOf(

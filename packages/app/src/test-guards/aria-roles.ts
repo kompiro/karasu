@@ -11,10 +11,11 @@
 //   and list tags (`button` may be a `menuitem`, never a `listitem`).
 //
 // Native elements count by their implicit role (ARIA in HTML): lists, table
-// parts, buttons, links, nav, inputs by type, select, textarea, img, headings
-// and hr. So an explicit `menu` whose only child is a native checkbox is
-// reported. Native `<option>` / `<optgroup>` belong to their `<select>` and
-// are left out, as are tags whose implicit role no container rule names.
+// parts, buttons, links, nav, inputs by type, select, textarea, img, headings,
+// hr, article and option. So an explicit `menu` whose only child is a native
+// checkbox is reported. A native `<option>` counts as a child its container
+// owns, but its own parent is not checked: it belongs to its `<select>`. Tags
+// whose implicit role no container rule names are left out.
 //
 // The tables are the spec, not a list of the app's components, so a new
 // component is checked as soon as a test renders it. `a11y-sweep-setup.ts`
@@ -180,8 +181,10 @@ function implicitRole(el: Element): string | null {
       return "heading";
     case "hr":
       return "separator";
-    // A native <option> / <optgroup> belongs to its <select>; it is not
-    // checked against the ARIA listbox rules.
+    case "article":
+      return "article";
+    case "option":
+      return "option";
     default:
       return null;
   }
