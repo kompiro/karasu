@@ -35,6 +35,7 @@ on:
       - "packages/core/**"
       - "packages/app/**"
       - "packages/i18n/**"
+      - "packages/core-wasm/**"
       - "pnpm-workspace.yaml"
       - ".github/workflows/nest-deploy.yml"
   workflow_dispatch:

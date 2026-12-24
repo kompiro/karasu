@@ -21,6 +21,7 @@ on:
     paths:
       - "packages/core/**"
       - "packages/i18n/**"
+      - "packages/core-wasm/**"
       - "packages/lsp/**"
       - "packages/vscode/**"
       - "packages/vscode-e2e/**"

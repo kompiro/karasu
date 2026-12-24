@@ -1,0 +1,22 @@
+[package]
+name = "karasu-core-wasm"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+path = "src-rust/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# Pads the module with generated code up to the size limit of checkpoint 2, so
+# the host check (#4257, phase 1) loads something as large as we would allow.
+padding = []
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

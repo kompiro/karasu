@@ -160,7 +160,6 @@ Rust の標準ライブラリに無いものは、次のように補う。
 | 実装役（subagent） | 1 単位を移植し、公開の入力の不一致を 0 件にする。アダプターも書く | 検査、期待値、TS 版を変えない |
 | 確認役（実装の文脈を持たない subagent） | 非公開の入力の不一致、特定の入力だけを通す分岐、`unsafe`、panic しうる箇所を探す。アダプターの復元の処理も見る | 読み取りだけ |
 
-<!-- absent-path-next-line: created by phase 1 of this design (#4257) -->
 実装役の書き込みは Claude Code のフックで `packages/core-wasm/` に絞る。期待値は、実装役の worktree の外で、基準コミットの
 TS 版から毎回作る。どちらも事故を防ぐためのもので、悪意に対する境界ではない。
 
@@ -228,7 +227,6 @@ TS 版のバグを見つけたときは止まらない。Rust 版は TS 版に�
    2. `.krs` の構文と、`parser/finalize-file.ts` 以下の索引と参照の検査。`Parser.parse` は両方を終えた値しか返さないので、
       1 つの単位にする。途中の進み具合は、不一致をフィールドごとに数えて見る
    3. `lexer/style-lexer.ts` と `parser/style-parser.ts`
-   <!-- absent-path-next-line: created by phase 1 of this design (#4257) -->
 6. JSON から `ParseResult` を復元するアダプターを `packages/core-wasm/` に作り、`Parser.parse` と `StyleParser.parse` の中身だけを
    アダプターの呼び出しに置き換えた checkout を作るスクリプトを足す。同じファイルのほかの export（`computeSpecificity` など）は残す。core のテストと `render-equivalence`（`--head-dir`）は、どちらも
    その checkout で走らせる。vitest の設定や環境変数での切り替えは `render-equivalence` の子プロセスに届かない。段階 1 の workflow にも足す。
