@@ -65,3 +65,41 @@ export function resolveLabelPlacements(
   frames?: unknown,
   options?: unknown,
 ): { moved: Map<number, { x: number; y: number }>; deferred: number[] };
+
+/** The options of `runRoutingChain`, with data where the TypeScript version takes functions. */
+export interface RoutingOptions {
+  expandedFrames?: ReadonlyMap<string, object>;
+  /** Whether the canvas has a stack of group bands. */
+  grouped: boolean;
+  /**
+   * The ports of the cards that have any, by their key in `nodes`. A `frame` is
+   * "bbox", `{ shape }` for a built-in shape's, or the frame itself.
+   */
+  ports?: ReadonlyMap<string, { frame: unknown; keepOuts: readonly object[] }>;
+  enclosure?: object;
+  band: {
+    frames: readonly object[];
+    outer?: object;
+    titles: readonly object[];
+    inner: readonly object[];
+    beside: readonly object[];
+  };
+}
+
+/**
+ * `runRoutingChain`. It answers what the TypeScript version changes in place:
+ * the routes of the edges, the places of the cards, and the frames around and
+ * beside the ghost band. `labels` are the boxes `opts.band.labels` answers.
+ */
+export function runRoutingChain(
+  nodes: ReadonlyMap<string, object>,
+  edges: readonly object[],
+  groupFrames: readonly object[],
+  options: RoutingOptions,
+  labels?: readonly object[],
+): {
+  edges: unknown[];
+  nodes: Map<string, { x: number; y: number }>;
+  outer?: object;
+  beside: object[];
+};

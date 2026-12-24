@@ -2,7 +2,9 @@
 // Each names the function whose arguments are recorded while the TypeScript
 // version runs, and turns a call into the value that is compared.
 
-export type RenderUnit = "crossing-marks" | "label-placement";
+import { routing } from "./routing.ts";
+
+export type RenderUnit = "crossing-marks" | "label-placement" | "routing";
 
 /**
  * `recorded`: a call the core tests or the drawn models made. `mutated`: one of
@@ -25,9 +27,37 @@ export type RenderSide = Partial<Record<RenderUnit, (args: unknown[]) => unknown
 
 type Function_ = (...args: unknown[]) => unknown;
 
+interface PortSide {
+  spans: readonly { from: number; to: number }[];
+  depth: number | ((along: number) => number);
+}
+export type PortFrame = Record<"top" | "right" | "bottom" | "left", PortSide>;
+
+/** What a unit needs of the core beside its entry point, from the same checkout. */
+export interface CoreParts {
+  /** The port frame of a rectangle; the routing asks whether a card has this very object. */
+  bbox: PortFrame;
+  /** The port frames of the shapes that declare one, by name. */
+  shapes: ReadonlyMap<string, (width: number, height: number) => PortFrame>;
+}
+
 export const RENDER_UNITS: Record<
   RenderUnit,
-  { module: string; name: string; run: (entry: Function_, args: unknown[]) => unknown }
+  {
+    module: string;
+    name: string;
+    /**
+     * Turns the arguments of a call into plain values, before it runs. What it
+     * returns is encoded at once, and again by `finish` when the call is over,
+     * for what only the call itself can tell. `undefined`: the call cannot be written
+     * down and is left out. No `capture`: the arguments as they are.
+     */
+    capture?: (
+      args: unknown[],
+      core: CoreParts,
+    ) => { args: unknown[]; finish?: () => unknown[] } | undefined;
+    run: (entry: Function_, args: unknown[], core: CoreParts) => unknown;
+  }
 > = {
   "crossing-marks": {
     module: "renderer/crossing-marks.ts",
@@ -45,4 +75,5 @@ export const RENDER_UNITS: Record<
       return { moved, deferred: labels.filter((l) => l.deferred).map((l) => l.index) };
     },
   },
+  routing: { module: "renderer/layout-edges.ts", name: "runRoutingChain", ...routing },
 };

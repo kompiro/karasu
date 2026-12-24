@@ -48,9 +48,15 @@ function recording(): string {
   }
   const key = hashOf(
     ...read.map((path) => must("git", ["rev-parse", `HEAD:${path}`])),
-    ...["record.setup.ts", "record.vitest.config.ts", "models.ts", "encode.ts", "units.ts"].map(
-      ownFile,
-    ),
+    ...[
+      "record.setup.ts",
+      "record.vitest.config.ts",
+      "models.ts",
+      "encode.ts",
+      "units.ts",
+      "routing.ts",
+      "core-parts.ts",
+    ].map(ownFile),
   );
   return cached(join(CACHE, `recorded-render-${key}`), (into) => {
     console.log("Recording what the core tests and all models draw (about 30 s, once)...");
@@ -62,7 +68,7 @@ function recording(): string {
   });
 }
 
-function child(side: string, corpusFile: string, selection: string, units = UNITS) {
+function child(side: string, corpusFile: string, selection: string, units: string[] = UNITS) {
   const dir = mkdtempSync(join(tmpdir(), "wasm-parity-render-"));
   const out = join(dir, "out.jsonl");
   return new Promise<[number, Answer][]>((resolve, reject) => {
@@ -113,7 +119,7 @@ async function corpusOf(reference: string): Promise<Corpus> {
   const text = inputs.map((input) => JSON.stringify(input)).join("\n");
   const file = join(CACHE, `corpus-render-${hashOf(text)}.jsonl`);
   if (!existsSync(file)) writeFileSync(file, text, { mode: 0o600 });
-  const own = ["child.ts", "units.ts", "encode.ts"].map(ownFile);
+  const own = ["child.ts", "units.ts", "routing.ts", "core-parts.ts", "encode.ts"].map(ownFile);
   const key = hashOf(file, REFERENCE, process.version, ...own);
   const expectedFile = join(CACHE, `expected-render-${key}.json`);
   if (!existsSync(expectedFile)) {
@@ -268,7 +274,9 @@ async function selfTest(corpus: Corpus, reference: string): Promise<boolean> {
         const into = join(work, String(names.length));
         plantRule(referenceCore(), into, name);
         const found: Answers = [];
-        for (const [i, a] of await child(`typescript|${into}`, corpus.file, "0/1", [unit])) {
+        // The routing has far more inputs, and the made-up ones reach all of its rules.
+        const inputs = unit === "routing" ? `${unit}/generated` : unit;
+        for (const [i, a] of await child(`typescript|${into}`, corpus.file, "0/1", [inputs])) {
           found[i] = a;
         }
         const count = differs(found).length;

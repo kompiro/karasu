@@ -29,13 +29,134 @@ pub fn value_key(value: f64) -> u64 {
     (value + 0.0).to_bits()
 }
 
-/// The TypeScript form of a box, which is what the host sends.
-#[derive(Deserialize)]
-struct Rect {
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Axis {
+    X,
+    Y,
+}
+
+impl Axis {
+    pub fn other(self) -> Self {
+        match self {
+            Self::X => Self::Y,
+            Self::Y => Self::X,
+        }
+    }
+}
+
+impl Point {
+    pub fn on(self, axis: Axis) -> f64 {
+        match axis {
+            Axis::X => self.x,
+            Axis::Y => self.y,
+        }
+    }
+
+    /// The point with its coordinate on `axis` replaced.
+    pub fn with(self, axis: Axis, value: f64) -> Self {
+        match axis {
+            Axis::X => Self { x: value, ..self },
+            Axis::Y => Self { y: value, ..self },
+        }
+    }
+}
+
+/// A box by its corner and size, the TypeScript form, which is what the host sends.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl Rect {
+    pub fn right(&self) -> f64 {
+        self.x + self.width
+    }
+
+    pub fn bottom(&self) -> f64 {
+        self.y + self.height
+    }
+
+    pub fn centre(&self) -> Point {
+        Point {
+            x: self.x + self.width / 2.0,
+            y: self.y + self.height / 2.0,
+        }
+    }
+
+    pub fn start(&self, axis: Axis) -> f64 {
+        match axis {
+            Axis::X => self.x,
+            Axis::Y => self.y,
+        }
+    }
+
+    pub fn length(&self, axis: Axis) -> f64 {
+        match axis {
+            Axis::X => self.width,
+            Axis::Y => self.height,
+        }
+    }
+
+    pub fn end(&self, axis: Axis) -> f64 {
+        self.start(axis) + self.length(axis)
+    }
+
+    /// Whether `inner` lies in this box, its border included.
+    pub fn holds(&self, inner: &Self) -> bool {
+        inner.x >= self.x
+            && inner.y >= self.y
+            && inner.right() <= self.right()
+            && inner.bottom() <= self.bottom()
+    }
+
+    pub fn bounds(&self) -> Bounds {
+        (*self).into()
+    }
+}
+
+/// A horizontal or vertical stretch of a route: `at` on the axis it keeps, from
+/// `lo` to `hi` on the other one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stretch {
+    pub fixed: Axis,
+    pub at: f64,
+    pub lo: f64,
+    pub hi: f64,
+}
+
+impl Stretch {
+    /// `None` for a slanted segment. A segment without length counts as vertical.
+    pub fn between(a: Point, b: Point) -> Option<Self> {
+        let fixed = if (a.x - b.x).abs() < EPS {
+            Axis::X
+        } else if (a.y - b.y).abs() <= EPS {
+            Axis::Y
+        } else {
+            return None;
+        };
+        let along = fixed.other();
+        Some(Self {
+            fixed,
+            at: a.on(fixed),
+            lo: a.on(along).min(b.on(along)),
+            hi: a.on(along).max(b.on(along)),
+        })
+    }
+
+    /// [`Self::between`] for a segment that has a length.
+    pub fn with_length(a: Point, b: Point) -> Option<Self> {
+        Self::between(a, b).filter(|stretch| stretch.hi - stretch.lo > EPS)
+    }
+
+    /// Whether the two run along one line for a while.
+    pub fn runs_along(&self, other: &Self) -> bool {
+        self.fixed == other.fixed
+            && (self.at - other.at).abs() < EPS
+            && self.hi.min(other.hi) - self.lo.max(other.lo) > EPS
+    }
 }
 
 /// A closed axis-aligned box. Read from a [`Rect`].
@@ -292,6 +413,19 @@ mod tests {
         let read: Bounds = serde_json::from_str(rect).unwrap();
         assert_eq!(read.corners(), [p(1.0, 2.0), p(11.0, 22.0)]);
         assert_eq!(read.centre(), p(6.0, 12.0));
+    }
+
+    #[test]
+    fn stretches_are_square_and_overlap_along_one_line() {
+        let run = |ax, ay, bx, by| Stretch::with_length(p(ax, ay), p(bx, by));
+        let down = run(5.0, 20.0, 5.0, 0.0).unwrap();
+        assert_eq!((down.fixed, down.lo, down.hi), (Axis::X, 0.0, 20.0));
+        assert!(run(0.0, 0.0, 5.0, 5.0).is_none());
+        assert!(run(5.0, 5.0, 5.0, 5.0).is_none());
+        assert!(Stretch::between(p(5.0, 5.0), p(5.0, 5.0)).is_some());
+        assert!(down.runs_along(&run(5.0, 10.0, 5.0, 40.0).unwrap()));
+        assert!(!down.runs_along(&run(5.0, 20.0, 5.0, 40.0).unwrap()));
+        assert!(!down.runs_along(&run(0.0, 5.0, 20.0, 5.0).unwrap()));
     }
 
     #[test]

@@ -6,6 +6,8 @@ type Json = Record<string, unknown>;
 type Marks = { hops: Json[]; junctions: Json[]; trunks?: unknown[]; bands?: Json[] };
 type Placed = { moved: Map<number, unknown>; deferred: number[] };
 
+type Routed = { edges: { waypoints?: Json[]; trunkId?: string }[]; nodes: Map<string, Json> };
+const routes = (change: (value: Routed) => void) => (value: unknown) => change(value as Routed);
 const marks = (change: (value: Marks) => void) => (value: unknown) => change(value as Marks);
 const labels = (change: (value: Placed) => void) => (value: unknown) => change(value as Placed);
 
@@ -26,7 +28,7 @@ export const RENDER_FAULTS: Record<
   { units: RenderUnit[]; plant: (value: unknown) => void }
 > = {
   "a coordinate off by 0.05": {
-    units: ["crossing-marks", "label-placement"],
+    units: ["crossing-marks", "label-placement", "routing"],
     plant: (value) => void shift(value, 0.05),
   },
   "hops in another order": {
@@ -53,6 +55,31 @@ export const RENDER_FAULTS: Record<
       placed.moved = new Map([...placed.moved].reverse());
     }),
   },
+  "an edge routed straight": {
+    units: ["routing"],
+    plant: routes(({ edges }) => {
+      const bent = edges.find((e) => e.waypoints !== undefined);
+      if (bent) delete bent.waypoints;
+    }),
+  },
+  "a bend left out": {
+    units: ["routing"],
+    plant: routes(({ edges }) => void edges.find((e) => e.waypoints?.length)?.waypoints?.pop()),
+  },
+  "an edge off its trunk": {
+    units: ["routing"],
+    plant: routes(({ edges }) => {
+      const merged = edges.find((e) => e.trunkId !== undefined);
+      if (merged) delete merged.trunkId;
+    }),
+  },
+  "a frame that does not grow around the ghost band": {
+    units: ["routing"],
+    plant: (value) => {
+      const { outer } = value as { outer?: Json };
+      if (outer) outer.width = (outer.width as number) - 1;
+    },
+  },
 };
 
 export function withRenderFault(side: RenderSide, name: string): RenderSide {
@@ -63,7 +90,7 @@ export function withRenderFault(side: RenderSide, name: string): RenderSide {
       unit,
       (args: unknown[]) => {
         const value = run(args);
-        fault.plant(value);
+        if (fault.units.includes(unit as RenderUnit)) fault.plant(value);
         return value;
       },
     ]),

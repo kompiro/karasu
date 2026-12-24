@@ -131,3 +131,34 @@ export function resolveLabelPlacements(labels, nodeRects, edgeLines, frames, opt
   );
   return { moved: new Map(moved), deferred };
 }
+
+const ROUTING_FIELDS = [
+  ...["nodes", "edges", "groupFrames", "expandedFrames", "grouped", "ports", "enclosure"],
+  ...["band", "labels", "frames", "outer", "titles", "inner", "beside"],
+  ...["id", "x", "y", "width", "height", "ghost", "ghostBand", "sourcePath", "coverage", "group"],
+  ...["from", "to", "kind", "cyclic", "fromPoint", "toPoint", "waypoints", "trunkId"],
+  ...["outTrunkId", "trunkJoin", "groupBackward", "bundleIndex", "bundleSize"],
+  ...["frame", "keepOuts", "shape", "top", "right", "bottom", "left", "spans", "depth"],
+];
+
+export function runRoutingChain(nodes, edges, groupFrames, options, labels) {
+  const { expandedFrames, grouped, ports, enclosure, band } = options;
+  const input = {
+    nodes: [...nodes],
+    edges,
+    groupFrames,
+    expandedFrames: expandedFrames && [...expandedFrames],
+    grouped,
+    ports: ports && [...ports],
+    enclosure,
+    band,
+    labels,
+  };
+  const answer = callWithJson("run_routing_chain", input, ROUTING_FIELDS);
+  return {
+    edges: answer.edges,
+    nodes: new Map(answer.nodes),
+    outer: band.outer && { ...band.outer, ...answer.outer },
+    beside: band.beside.map((frame, at) => ({ ...frame, ...answer.beside[at] })),
+  };
+}

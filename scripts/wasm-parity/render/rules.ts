@@ -4,6 +4,7 @@
 // independent review found unseen, or seen by a single input.
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import reviewed from "./routing-rules.json" with { type: "json" };
 import type { RenderUnit } from "./units.ts";
 
 interface Rule {
@@ -25,7 +26,26 @@ const label = (from: string, to: string, file = "label-placement"): Rule => ({
   to,
 });
 
+const routing = (file: string, from: string, to: string): Rule => ({
+  unit: "routing",
+  file: `renderer/${file}.ts`,
+  from,
+  to,
+});
+
+/**
+ * Rules of the routing that an independent review found noticed too little (`line`
+ * in the reference then), as far as the made-up canvases reach them now.
+ */
+const ofReview = Object.fromEntries(
+  reviewed.map(({ line, file, from, to }, i) => [
+    `${file}:${line} (${i})`,
+    { unit: "routing" as const, file, from, to },
+  ]),
+);
+
 export const RULES: Record<string, Rule> = {
+  ...ofReview,
   "fan-in and fan-out trunks share a key": crossing("`out:${", "`in:${"),
   "an empty trunk id is none": crossing("edge.trunkId !== undefined && wps", "edge.trunkId && wps"),
   "the source trunk wins over the target trunk": crossing(
@@ -52,6 +72,37 @@ export const RULES: Record<string, Rule> = {
     "a.x < b.x + b.width - 1e-6",
     "a.x < b.x + b.width + 1e-6",
     "label-geometry",
+  ),
+  "stub seats near the middle only": routing(
+    "edge-routing-groups",
+    'seats === "whole-side" ? Math.ceil(box.width / 2 / TRUNK_LANE_GAP) : 3',
+    "3",
+  ),
+  "a box kept under another key has ports": routing(
+    "edge-routing-groups",
+    "asNode === node ? ports?.(asNode) : undefined",
+    "ports?.(node)",
+  ),
+  "band lanes on a held corridor, right": routing(
+    "edge-routing-gutter-lanes",
+    "Number.isFinite(heldRight)",
+    "false",
+  ),
+  "band lanes on a held corridor, left": routing(
+    "edge-routing-gutter-lanes",
+    "Number.isFinite(heldLeft)",
+    "false",
+  ),
+  "a port slides on any outline": routing(
+    "band-routing",
+    "if (!onOutline(",
+    "if (false && !onOutline(",
+  ),
+  "no step just past a box": routing("band-routing", "...past.sort(", "...[].sort("),
+  "ids ordered by code point": routing(
+    "edge-routing-groups",
+    "return a.from < b.from ?",
+    "const by = (p: string, q: string) => Buffer.compare(Buffer.from(p), Buffer.from(q));\n  if (a.from !== b.from || a.to !== b.to) return by(a.from, b.from) || by(a.to, b.to);\n  return a.from < b.from ?",
   ),
 };
 
