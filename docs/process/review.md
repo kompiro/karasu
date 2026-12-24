@@ -127,7 +127,8 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
   比べ直し、違えば「merge main」を理由に裏付けを外すので、そのときは main を取り込む。渡した後の変化は拾わない。その改訂は
   kompiro がマージした Design の PR である
 
-- 表は Review tier が HEAD から毎回作り直す。PR 本文にファイルの一覧を書かない（コミットを足すと古くなる。TPL-1032）
+- 表は Review tier が HEAD から毎回作り直す。PR 本文にファイルの一覧を書かない（コミットを足すと古くなる。TPL-1032）。
+  `## Risk` に写す段階の理由（上の「段階の理由」）だけは例外で、読むファイルは summary の表で決める
 - job summary に表が無い PR（この表を書く前の Review tier の結果が残っている PR など）は、差分の全部を読むか、
   Review tier を走り直させて表を出してから読む
 - 次の PR は差分の全部を読む（summary がそう出す）。作成者が信頼リストにいない PR、High のファイルが無く
