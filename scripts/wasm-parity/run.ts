@@ -26,7 +26,7 @@ import { parseArgs } from "node:util";
 import { buildCorpus, hide } from "./corpus.ts";
 import { FAULTS } from "./faults.ts";
 import { differences, fieldOf } from "./normalize.ts";
-import { satisfied, UNITS, type Answer, type Input, type Unit } from "./units.ts";
+import { PORTED, satisfied, UNITS, type Answer, type Input, type Unit } from "./units.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
 const CACHE = process.env.KARASU_PARITY_CACHE ?? join(homedir(), ".cache/karasu-wasm-parity");
@@ -356,7 +356,7 @@ async function main(): Promise<number> {
   if (values["self-test"]) return (await selfTest(corpus, expected, reference)) ? 0 : 1;
   if (!existsSync(join(values.port, "parity/side.ts"))) {
     console.log("The port has no parity/side.ts yet: nothing to compare.");
-    return named.length > 0 ? 1 : 0;
+    return named.length + PORTED.length > 0 ? 1 : 0;
   }
   const actual = await digests(port, corpus.file, named.length > 0 ? named : UNITS);
   // A unit counts as absent only when the port leaves all of it out.
@@ -367,7 +367,7 @@ async function main(): Promise<number> {
     ),
   );
   console.log(`Not ported yet: ${absent.join(", ") || "none"}`);
-  const missing = named.filter((unit) => absent.includes(unit));
+  const missing = [...named, ...PORTED].filter((unit) => absent.includes(unit));
   if (missing.length > 0) throw new Error(`the port does not have ${missing.join(", ")}`);
   const chosen = (named.length > 0 ? named : UNITS).filter((unit) => !absent.includes(unit));
   if (chosen.length === 0) return 0;
