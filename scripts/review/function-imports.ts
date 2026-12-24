@@ -18,13 +18,13 @@
 // follows them through the whole bundle, workspace packages included (#3827).
 //
 // `require` itself is banned in `functions/**` by lint, so `import()` is the
-// only run-time load a function can write.
+// only run-time load a function can write. `checkReach` bans it below them.
 
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { join, matchesGlob, relative, resolve, sep } from "node:path";
 import { type ParserPlugin, parse } from "@babel/parser";
-import { build, type Plugin } from "esbuild";
+import { build, type Metafile, type Plugin } from "esbuild";
 
 /**
  * One import a file writes. `specifier` is null when it is computed at run
@@ -36,23 +36,30 @@ export interface ImportSite {
   call: boolean;
 }
 
-/** The imports in `text`, or the parse error when it does not parse. */
-export function readImports(
-  fileName: string,
-  text: string,
-): { imports: ImportSite[] } | { error: string } {
+/** The syntax tree of `text`, or the parse error when it does not parse. */
+function parseModule(fileName: string, text: string): { program: unknown } | { error: string } {
   // What esbuild also builds: decorators and `accessor` fields. Babel 8 no longer
   // reads `assert` on an import; such a file reports "does not parse".
   const plugins: ParserPlugin[] = ["decorators", "decoratorAutoAccessors"];
   if (/\.[cm]?tsx?$/.test(fileName)) plugins.push("typescript");
   if (!/\.[cm]?ts$/.test(fileName)) plugins.push("jsx");
-  let program: unknown;
   try {
-    program = parse(text, { sourceType: "module", plugins }).program;
+    return { program: parse(text, { sourceType: "module", plugins }).program };
   } catch (error) {
     return { error: (error as Error).message };
   }
+}
 
+/** The imports in `text`, or the parse error when it does not parse. */
+export function readImports(
+  fileName: string,
+  text: string,
+): { imports: ImportSite[] } | { error: string } {
+  const module = parseModule(fileName, text);
+  return "error" in module ? module : { imports: importSites(module.program) };
+}
+
+function importSites(program: unknown): ImportSite[] {
   const imports: ImportSite[] = [];
   const add = (node: Node, arg: Node | undefined, call = false) =>
     imports.push({ line: node.loc?.start.line ?? 0, specifier: literal(arg), call });
@@ -85,7 +92,32 @@ export function readImports(
         break;
     }
   });
-  return { imports };
+  return imports;
+}
+
+/** Whether the module declares an enum, whose values esbuild inlines elsewhere. */
+function declaresEnum(program: unknown): boolean {
+  let found = false;
+  walk(program, (node) => {
+    if (node.type === "TSEnumDeclaration") found = true;
+  });
+  return found;
+}
+
+/** The lines that name `require` as a variable, not as a property or a key. */
+function requireLines(program: unknown): number[] {
+  const names = new Set<Node>();
+  const properties = new Set<Node>();
+  walk(program, (node) => {
+    if (node.type === "Identifier" && node.name === "require") names.add(node);
+    if (node.computed === false) {
+      // A parent is visited before its children, and `{ require }` holds it twice.
+      if (node.property) properties.add(node.property as Node);
+      if (node.key && node.shorthand !== true) properties.add(node.key as Node);
+    }
+  });
+  const lines = [...names].filter((n) => !properties.has(n)).map((n) => n.loc?.start.line ?? 0);
+  return [...new Set(lines)];
 }
 
 /** What may be imported besides repo files on the boundary. */
@@ -216,16 +248,23 @@ export interface Stop {
 }
 
 /**
- * Checks every repo module the functions' bundle keeps, however deep: each is on
- * the boundary or matched by a stop, the packages and built-ins it loads are in
- * the policy, and no specifier is computed or left to run time. A stop accepts a
- * module and does not end the walk, so what that module imports is checked too. A
- * stop that accepts nothing is a problem: it would pass a later module unseen.
+ * Checks every repo module whose code the functions' bundle holds, however deep:
+ * each is on the boundary or matched by a stop, the packages and built-ins it
+ * loads are in the policy, and no specifier is computed. A stop accepts a module
+ * and does not end the walk, so what that module imports is checked too. A stop
+ * that accepts nothing is a problem: it would pass a later module unseen.
  *
  * Only what esbuild keeps after tree shaking counts, so a workspace package's
  * barrel stands for the modules the functions use, not for all it exports.
- * `workspace` maps such a package to its source entry: its `dist/` is that source
- * compiled, and is not built when the guard runs.
+ * esbuild copies an enum's values into the module that reads them and counts no
+ * byte for the enum's own module, so any module of the graph that declares one
+ * counts as kept.
+ *
+ * `workspace` maps a workspace package to its source entry: its `dist/` is that
+ * source compiled, and is not built when the guard runs.
+ *
+ * The lint rule that bans `require` covers `functions/**` only, so here a module
+ * that names it at all is a problem.
  */
 export async function checkReach(options: {
   root: string;
@@ -240,9 +279,7 @@ export async function checkReach(options: {
   /** Who first imported each module, to name in a problem. */
   const importedFrom = new Map<string, string>();
   /** Imports that load no repo file and are not allowed. */
-  const unloadable: { importer: string; specifier: string; problem: string }[] = [];
-  /** The specifiers esbuild asked to resolve in each module. */
-  const bundled = new Map<string, Set<string>>();
+  const refused: { importer: string; specifier: string; problem: string }[] = [];
   const RESOLVING = Symbol("resolving");
   const plugin: Plugin = {
     name: "reach",
@@ -250,10 +287,8 @@ export async function checkReach(options: {
       b.onResolve({ filter: /.*/ }, async (args) => {
         if (args.kind === "entry-point" || args.pluginData === RESOLVING) return undefined;
         const { importer, path: specifier } = args;
-        const seen = bundled.get(importer) ?? new Set();
-        bundled.set(importer, seen.add(specifier));
         const leave = (problem?: string) => {
-          if (problem) unloadable.push({ importer, specifier, problem });
+          if (problem) refused.push({ importer, specifier, problem });
           return { path: specifier, external: true };
         };
         if (isBuiltin(specifier)) {
@@ -262,72 +297,83 @@ export async function checkReach(options: {
             policy.builtins.has(name) ? undefined : `Node built-in "${name}" is not allowed`,
           );
         }
-        const relativeSpecifier = /^[./]/.test(specifier);
-        const name = packageName(specifier);
-        const source =
-          !relativeSpecifier && Object.hasOwn(workspace, name) ? workspace[name] : null;
-        if (source !== null && specifier !== name) {
-          return leave(`"${specifier}" is not the entry of the workspace package "${name}"`);
-        }
-        const found =
-          source !== null
-            ? { path: resolve(root, source), errors: [] }
-            : await b.resolve(specifier, {
-                kind: args.kind,
-                importer,
-                resolveDir: args.resolveDir,
-                pluginData: RESOLVING,
-              });
+        const found = await b.resolve(specifier, {
+          kind: args.kind,
+          importer,
+          resolveDir: args.resolveDir,
+          pluginData: RESOLVING,
+        });
         if (found.errors.length > 0) return leave(`"${specifier}" does not resolve`);
         const path = realpathSync(found.path);
         const repoPath = toRepoPath(root, path);
-        if (repoPath.startsWith("../") || repoPath.includes("node_modules/")) {
-          if (relativeSpecifier) return leave(`"${specifier}" leaves the repository's sources`);
+        // A package is the one whose files load, whatever the specifier calls it:
+        // `ok/../no` and a tsconfig `paths` alias name another.
+        const inPackage = repoPath.split("node_modules/").at(-1) as string;
+        if (inPackage !== repoPath) {
+          const name = packageName(inPackage);
           return leave(policy.packages.has(name) ? undefined : `package "${name}" is not allowed`);
         }
+        if (repoPath.startsWith("../")) return leave(`"${specifier}" leaves the repository`);
         if (!importedFrom.has(path)) importedFrom.set(path, importer);
-        return { path };
+        // esbuild resolves it again: a path returned here would lose the module's
+        // tsconfig (`jsx`, `verbatimModuleSyntax`) and its package's `sideEffects`.
+        return undefined;
       });
     },
   };
-  let kept: string[];
+  let metafile: Metafile;
   try {
-    const { metafile } = await build({
+    ({ metafile } = await build({
       ...wranglerOptions(root),
+      alias: Object.fromEntries(
+        Object.entries(workspace).map(([name, source]) => [name, resolve(root, source)]),
+      ),
       entryPoints: files.map((file) => resolve(root, file)),
       // Never written; esbuild wants a directory for more than one entry.
       outdir: resolve(root, "unwritten"),
       metafile: true,
       plugins: [plugin],
-    });
-    const inputs = Object.values(metafile.outputs).flatMap((o) => Object.entries(o.inputs));
-    kept = [
-      ...new Set(
-        inputs.filter(([, i]) => i.bytesInOutput > 0).map(([path]) => resolve(root, path)),
-      ),
-    ];
+    }));
   } catch (error) {
     return { problems: [`does not build: ${(error as Error).message}`], reached: [] };
   }
+  const withBytes = new Set(
+    Object.values(metafile.outputs).flatMap((o) =>
+      Object.entries(o.inputs)
+        .filter(([, input]) => input.bytesInOutput > 0)
+        .map(([path]) => path),
+    ),
+  );
 
   const problems: string[] = [];
+  const reached: string[] = [];
   const entries = new Set(files.map((file) => realpathSync(resolve(root, file))));
   const accepted = new Set<Stop>();
-  for (const path of kept) {
+  for (const input of Object.keys(metafile.inputs)) {
+    const path = resolve(root, input);
     const file = toRepoPath(root, path);
-    const result = readImports(file, readFileSync(path, "utf-8"));
-    if ("error" in result) {
-      problems.push(`${file}: does not parse: ${result.error}`);
+    // A `.json` file has no imports to read.
+    const module = /\.[cm]?[jt]sx?$/.test(file)
+      ? parseModule(file, readFileSync(path, "utf-8"))
+      : null;
+    if (module !== null && "error" in module) {
+      problems.push(`${file}: does not parse: ${module.error}`);
       continue;
     }
-    for (const { line, specifier, call } of result.imports) {
-      if (specifier === null) problems.push(`${file}:${line}: computed import specifier`);
-      else if (call && !bundled.get(path)?.has(specifier))
-        problems.push(`${file}:${line}: "${specifier}" is loaded at run time, not bundled`);
-    }
-    for (const u of unloadable.filter((x) => x.importer === path)) {
-      const line = result.imports.find((i) => i.specifier === u.specifier)?.line;
-      problems.push(`${file}${line === undefined ? "" : `:${line}`}: ${u.problem}`);
+    if (!withBytes.has(input) && !(module && declaresEnum(module.program))) continue;
+    reached.push(file);
+    if (module) {
+      const imports = importSites(module.program);
+      for (const { line, specifier } of imports) {
+        if (specifier === null) problems.push(`${file}:${line}: computed import specifier`);
+      }
+      for (const line of requireLines(module.program)) {
+        problems.push(`${file}:${line}: names \`require\`, which can load a module at run time`);
+      }
+      for (const { specifier, problem } of refused.filter((x) => x.importer === path)) {
+        const line = imports.find((i) => i.specifier === specifier)?.line;
+        problems.push(`${file}${line === undefined ? "" : `:${line}`}: ${problem}`);
+      }
     }
     if (entries.has(path) || onBoundary(file)) continue;
     const by = stops.filter((stop) => matchesGlob(file, stop.glob));
@@ -342,7 +388,7 @@ export async function checkReach(options: {
   for (const stop of stops) {
     if (!accepted.has(stop)) problems.push(`stop "${stop.glob}" accepts no module`);
   }
-  return { problems, reached: kept.map((path) => toRepoPath(root, path)) };
+  return { problems, reached };
 }
 
 /**

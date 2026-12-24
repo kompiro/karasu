@@ -428,13 +428,18 @@ describe("classifyChange", () => {
       glob: "packages/core/src/{lexer,parser,resolver,spec,style,formatter,annotations}/**",
       reason: LANGUAGE,
     },
-    { glob: "packages/core/src/{compile,view,diff,legend,types}/**", reason: PIPELINE },
+    { glob: "packages/core/src/{view,diff,legend,types}/**", reason: PIPELINE },
+    {
+      glob: "packages/core/src/compile/**",
+      reason:
+        "Passes the shared `.krs` text to the parser and the model to the renderer. A project's files come through `fs/`, on the boundary.",
+    },
     { glob: "packages/core/src/builtins/**", reason: "karasu's own style sheets and tables." },
     { glob: "packages/core/src/shapes/**", reason: "karasu's own icons and their registry." },
     {
       glob: "packages/core/src/renderer/**",
       reason:
-        "Draws the compiled model. The escape for the text it writes is in `svg-builder.ts`, on the boundary.",
+        "Draws the compiled model. Text is escaped in `svg-builder.ts`, on the boundary; ids by `sanitizeId` in `svg-renderer.ts`, which keeps only letters, digits, `_` and `-`.",
     },
     {
       glob: "packages/core/src/translate/**",

@@ -447,7 +447,11 @@ describe("checkReach (#3827)", () => {
   });
 
   /** Walks `functions/f.ts` in a repo of `files`, whose boundary is `functions/` and `lib/`. */
-  const reach = (files: Record<string, string>, stops: Stop[] = []) => {
+  const reach = (
+    files: Record<string, string>,
+    stops: Stop[] = [],
+    entries = ["functions/f.ts"],
+  ) => {
     const root = mkdtempSync(join(tmpdir(), "function-reach-"));
     roots.push(root);
     for (const [file, text] of Object.entries(files)) {
@@ -456,7 +460,7 @@ describe("checkReach (#3827)", () => {
     }
     return checkReach({
       root,
-      files: ["functions/f.ts"],
+      files: entries,
       policy: { packages: new Set(["ok"]), builtins: new Set(["node:path"]) },
       workspace: { "@w/core": "core/index.ts" },
       onBoundary: (path) => /^(?:functions|lib)\//.test(path),
@@ -516,22 +520,13 @@ describe("checkReach (#3827)", () => {
   it.each([
     ["a computed specifier", "import(process.env.X!)", "lib/a.ts:1: computed import specifier"],
     [
-      "a run-time require",
-      '(0, require)("./x")',
-      'lib/a.ts:1: "./x" is loaded at run time, not bundled',
-    ],
-    [
       "an unlisted built-in",
       'import("node:fs")',
       'lib/a.ts:1: Node built-in "node:fs" is not allowed',
     ],
     ["an unlisted package", 'import("nope")', 'lib/a.ts:1: "nope" does not resolve'],
     ["a missing file", 'import("./gone")', 'lib/a.ts:1: "./gone" does not resolve'],
-    [
-      "a workspace subpath",
-      'import("@w/core/x")',
-      'lib/a.ts:1: "@w/core/x" is not the entry of the workspace package "@w/core"',
-    ],
+    ["a workspace subpath", 'import("@w/core/x")', 'lib/a.ts:1: "@w/core/x" does not resolve'],
   ])("fails on %s below the first level", async (_name, expression, problem) => {
     const { problems } = await reach({
       "functions/f.ts": ENTRY,
@@ -540,11 +535,122 @@ describe("checkReach (#3827)", () => {
     expect(problems).toEqual([problem]);
   });
 
-  it("holds an installed package to the allowed names", async () => {
-    const pkg = (name: string) => ({
-      [`node_modules/${name}/package.json`]: `{"name":"${name}","main":"i.js"}`,
-      [`node_modules/${name}/i.js`]: "export default 1;\n",
+  it.each([
+    ["called", 'require("./x")'],
+    ["called optionally beside a bundled call", '[require("./x"), require?.("./x")]'],
+    ["wrapped", '(0, require)("./x")'],
+    ["aliased", "[require].length"],
+    ["in a shorthand property", "({ require })"],
+  ])("fails on `require` %s below the first level", async (_name, expression) => {
+    const { problems } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/a.ts": `export const a = ${expression};\n`,
+      "lib/x.ts": "export const x = 1;\n",
     });
+    expect(problems).toEqual(["lib/a.ts:1: names `require`, which can load a module at run time"]);
+  });
+
+  it("does not take a property named require for the global", async () => {
+    const { problems } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/a.ts": "const o = { require: 1 };\nexport const a = o.require;\n",
+    });
+    expect(problems).toEqual([]);
+  });
+
+  it("checks what every function reaches, not only the first", async () => {
+    const { problems } = await reach(
+      {
+        "functions/f.ts": "console.log(1);\n",
+        "functions/g.ts": 'import { a } from "../other/a";\nconsole.log(a);\n',
+        "other/a.ts": "export const a = 1;\n",
+      },
+      [],
+      ["functions/f.ts", "functions/g.ts"],
+    );
+    expect(problems).toEqual(["other/a.ts: off the boundary, imported by functions/g.ts"]);
+  });
+
+  it.each([["enum"], ["const enum"]])("counts a module whose %s is inlined", async (kind) => {
+    const { problems } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/a.ts": 'import { E } from "../other/e";\nexport const a = E.A;\n',
+      "other/e.ts": `export ${kind} E { A = "x" }\n`,
+    });
+    expect(problems).toEqual(["other/e.ts: off the boundary, imported by lib/a.ts"]);
+  });
+
+  it("builds each module with its own tsconfig, as wrangler does", async () => {
+    const { problems } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/tsconfig.json": '{"compilerOptions":{"jsx":"react-jsx","verbatimModuleSyntax":true}}',
+      "lib/a.tsx": 'import { b } from "../other/b";\nexport const a = <i />;\n',
+      "other/b.ts": "console.log(1);\nexport const b = 1;\n",
+      ...pkg("react", "jsx-runtime.js"),
+    });
+    expect(problems).toEqual([
+      "other/b.ts: off the boundary, imported by lib/a.tsx",
+      'lib/a.tsx: package "react" is not allowed',
+    ]);
+  });
+
+  it("resolves with wrangler's conditions", async () => {
+    const { reached } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/a.ts": 'import { b } from "#b";\nexport const a = b;\n',
+      "package.json": '{"imports":{"#b":{"workerd":"./lib/w.ts","default":"./lib/d.ts"}}}',
+      "lib/w.ts": "export const b = 1;\n",
+      "lib/d.ts": "export const b = 2;\n",
+    });
+    expect(reached).toContain("lib/w.ts");
+    expect(reached).not.toContain("lib/d.ts");
+  });
+
+  it("accepts a bundled .json on the boundary", async () => {
+    const { problems, reached } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/a.ts": 'import d from "./d.json";\nexport const a = d;\n',
+      "lib/d.json": '{"x":1}',
+    });
+    expect(problems).toEqual([]);
+    expect(reached).toContain("lib/d.json");
+  });
+
+  it("fails on a file outside the repository", async () => {
+    const outside = mkdtempSync(join(tmpdir(), "function-outside-"));
+    roots.push(outside);
+    writeFileSync(join(outside, "x.ts"), "export const x = 1;\n");
+    const { problems } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/a.ts": `import { x } from "${outside}/x";\nexport const a = x;\n`,
+    });
+    expect(problems).toEqual([`lib/a.ts:1: "${outside}/x" leaves the repository`]);
+  });
+
+  const pkg = (name: string, file = "i.js") => ({
+    [`node_modules/${name}/package.json`]: `{"name":"${name}","main":"${file}"}`,
+    [`node_modules/${name}/${file}`]: "export default 1;\nexport const jsx = 1;\n",
+  });
+
+  it.each([
+    ["a specifier that climbs out of an allowed package", "ok/../no/i.js", {}],
+    [
+      "a tsconfig alias of an allowed name",
+      "ok",
+      { "tsconfig.json": '{"compilerOptions":{"paths":{"ok":["./node_modules/no/i.js"]}}}' },
+    ],
+  ])("judges %s by the package it loads", async (_name, specifier, extra) => {
+    const { problems } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/a.ts": `import p from "${specifier}";\nexport const a = p;\n`,
+      ...pkg("ok"),
+      ...pkg("no"),
+      ...extra,
+    });
+    expect(problems).toEqual(['lib/a.ts:1: package "no" is not allowed']);
+  });
+
+  it("holds an installed package to the allowed names", async () => {
     const { problems } = await reach({
       "functions/f.ts": ENTRY,
       "lib/a.ts":
