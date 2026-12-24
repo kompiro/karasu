@@ -9,6 +9,7 @@ depends_on:
 related_to:
   - ADR-477
   - ADR-1568
+  - ADR-4237
 scope:
   packages: [core]
 assumptions:
