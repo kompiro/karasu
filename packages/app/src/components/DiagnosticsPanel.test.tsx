@@ -227,6 +227,7 @@ const dispersal = makeWarning("domain-dispersal");
 const conflict = makeWarning("style-conflict");
 
 const header = (c: HTMLElement) => c.querySelector<HTMLElement>(".diagnostics-panel__header")!;
+const isHidden = (c: HTMLElement) => c.querySelector<HTMLElement>(".diagnostics-panel")!.hidden;
 const isOpen = (c: HTMLElement) => c.querySelector(".diagnostics-panel__list") !== null;
 const items = (c: HTMLElement) => [...c.querySelectorAll(".diagnostics-panel__item")];
 /** Renders with the list open, whatever severity the findings are. */
@@ -237,11 +238,12 @@ async function renderOpen(ui: ReactElement, locale?: "en" | "ja") {
 }
 
 describe("DiagnosticsPanel starting state", () => {
-  it("draws nothing for a model without findings, and a closed header for its first", () => {
+  it("is hidden for a model without findings, and shows a closed header for its first", () => {
     const { container, rerender } = render(panel());
-    expect(container.querySelector(".diagnostics-panel")).toBeNull();
+    expect(isHidden(container)).toBe(true);
 
     rerender(panel({ diagnostics: [missing] }));
+    expect(isHidden(container)).toBe(false);
     expect(header(container).textContent).toContain("\u2715 1");
     expect(isOpen(container)).toBe(false);
   });
@@ -279,13 +281,17 @@ describe("DiagnosticsPanel starting state", () => {
   it.each([
     ["open", { diagnostics: [missing] }, true],
     ["closed", { warnings: [dispersal] }, false],
-  ])("goes once every finding is fixed, and comes back %s as it was", (_name, props, open) => {
+  ])("is hidden once every finding is fixed, and comes back %s as it was", (_name, props, open) => {
     const { container, rerender } = render(panel(props));
+    // The same element, so the height it was given at opening is still on it.
+    const list = container.querySelector(".diagnostics-panel__list");
     rerender(panel());
-    expect(container.querySelector(".diagnostics-panel")).toBeNull();
+    expect(isHidden(container)).toBe(true);
 
     rerender(panel({ diagnostics: [missing] }));
+    expect(isHidden(container)).toBe(false);
     expect(isOpen(container)).toBe(open);
+    expect(container.querySelector(".diagnostics-panel__list")).toBe(list);
   });
 
   it("decides again when another model opens", () => {

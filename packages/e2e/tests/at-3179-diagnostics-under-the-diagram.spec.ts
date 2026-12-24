@@ -84,6 +84,13 @@ test.describe("AT-3179 Diagnostics under the diagram", () => {
     await replaceEditorContent(page, INFO_KRS);
     await expect(header).toHaveAccessibleName(/errors 0, warnings 0, info 1$/);
     expect(await canvas.boundingBox()).toEqual(before);
+
+    // Hidden while there is nothing to list, and back at the same height.
+    await replaceEditorContent(page, CLEAN_KRS);
+    await expect(header).toHaveCount(0);
+    await replaceEditorContent(page, MANY_WARNINGS_KRS);
+    await expect(header).toHaveAccessibleName(/warnings 5,/);
+    expect(await canvas.boundingBox()).toEqual(before);
   });
 
   test("a model without findings gives the diagram the whole height", async ({ page, opfs }) => {

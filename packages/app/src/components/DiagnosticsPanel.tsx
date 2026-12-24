@@ -56,9 +56,10 @@ function holdHeight(list: HTMLUListElement | null) {
  * Every finding on the model, in one list under the diagram (ADR-3179): the
  * parser's diagnostics and the resolver's warnings.
  *
- * The panel takes its height from the diagram. A model without findings gets no
- * panel, so the diagram resizes when the first one appears and when the last one
- * goes. In between, only the reader changes the height: an open list keeps it.
+ * The panel takes its height from the diagram. Without
+ * findings the panel is hidden, so the diagram resizes when the first one appears
+ * and when the last one goes. In between, only the reader changes the height. It
+ * is hidden rather than removed, so an open list comes back at the same height.
  */
 export function DiagnosticsPanel({
   diagnostics,
@@ -92,7 +93,6 @@ export function DiagnosticsPanel({
   ];
   const count = (severity: DiagnosticSeverity) =>
     rows.filter((row) => row.severity === severity).length;
-  if (rows.length === 0) return null;
   const counts = { error: count("error"), warning: count("warning"), info: count("info") };
 
   const sorted = SEVERITIES.flatMap((severity) => rows.filter((row) => row.severity === severity));
@@ -102,7 +102,7 @@ export function DiagnosticsPanel({
   );
 
   return (
-    <div className="diagnostics-panel">
+    <div className="diagnostics-panel" hidden={rows.length === 0}>
       <Button
         className="diagnostics-panel__header w-full justify-start gap-3 rounded-none px-[14px] py-[5px]"
         aria-expanded={open}

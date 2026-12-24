@@ -15,7 +15,7 @@ type: product
 ## 前提条件
 
 - 任意の `.krs` を編集できる状態
-- 診断パネルの見出しが表示されている
+- 診断パネルは、診断が 1 件以上あるときだけ出る（#3179）
 
 ## 受け入れ条件
 
@@ -31,7 +31,7 @@ system S {
 }
 ```
 
-→ 診断パネルに警告は表示されない。見出しを押して一覧を開いておく（開いて始まるかは、モデルを開いたときだけ決まる。#3179）。
+→ 診断パネルは出ない。
 
 続いて `handles Order` を `handles Ordr` (typo) に変える:
 
@@ -43,7 +43,7 @@ system S {
 }
 ```
 
-→ 数百ミリ秒後に診断パネルに「Client "WebApp" declares handles "Ordr"...」が表示される。
+→ 数百ミリ秒後に診断パネルが現れ、見出しを押して一覧を開くと「Client "WebApp" declares handles "Ordr"...」が表示される。
 
 > ✅ Automated — `packages/e2e/tests/at-0067-warnings-refresh-after-edit.spec.ts` › `an unresolved handles warning appears on the typo and clears on the fix`
 
@@ -51,7 +51,7 @@ system S {
 
 上記の typo 状態から `Ordr` を `Order` に直す。
 
-→ 数百ミリ秒後に診断パネルが空になる（警告が残らない）。
+→ 数百ミリ秒後に診断パネルが消える（警告が残らない）。
 
 > ✅ Automated — `packages/e2e/tests/at-0067-warnings-refresh-after-edit.spec.ts` › `an unresolved handles warning appears on the typo and clears on the fix`
 

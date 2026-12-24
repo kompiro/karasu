@@ -36,7 +36,7 @@ the high-priority components identified in [ADR-9012](../adr/9012-app-testing-st
 
 | # | Criterion | How to verify | Manual? |
 |---|-----------|---------------|:-------:|
-| 10 | Shows a header at 0 for a model without findings | `DiagnosticsPanel.test.tsx` | |
+| 10 | Is hidden for a model without findings, and shows a closed header when the first one appears | `DiagnosticsPanel.test.tsx` | |
 | 11 | Clicking the header closes the list | `DiagnosticsPanel.test.tsx` | |
 | 12 | Clicking the header again opens the list | `DiagnosticsPanel.test.tsx` | |
 | 13 | A warning-severity kind (e.g. `style-conflict`, `invalid-owns`) shows the ⚠ icon (U+26A0) | `DiagnosticsPanel.test.tsx` | |

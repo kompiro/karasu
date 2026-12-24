@@ -14,7 +14,7 @@ type: product
 ## 前提条件
 
 - 任意の `.krs` を編集できる状態
-- 診断パネルの見出しが表示されている
+- 診断パネルは、診断が 1 件以上あるときだけ出る（#3179）
 
 ## 受け入れ条件
 
@@ -32,7 +32,7 @@ deploy Production {
 }
 ```
 
-→ `unresolved-realizes` 警告は出ない。診断パネルが閉じていれば、見出しを押して一覧を開いておく。
+→ `unresolved-realizes` 警告は出ない。診断パネルは出ない。
 
 ### 2. タイポで警告が出る
 
@@ -47,7 +47,7 @@ deploy Production {
 }
 ```
 
-→ 診断パネルに「Deploy node "ecommerceApp" realizes "ECommrce" but no service or domain with that id exists」と表示される（日本語ロケールでは「デプロイノード "ecommerceApp" の realizes "ECommrce" を解決できる service / domain が見つかりません」）。
+→ 診断パネル（閉じていれば見出しを押して開く）に「Deploy node "ecommerceApp" realizes "ECommrce" but no service or domain with that id exists」と表示される（日本語ロケールでは「デプロイノード "ecommerceApp" の realizes "ECommrce" を解決できる service / domain が見つかりません」）。
 
 ### 3. タイポを直すと警告が消える
 

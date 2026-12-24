@@ -64,14 +64,14 @@ export async function openDiagnostics(page: Page): Promise<Locator> {
  * - `pattern` given: the diagnostics panel must not contain text matching it
  *   (used when other, unrelated findings are expected).
  *
- * A model without findings has no panel. Otherwise the list may be closed, and a
+ * The panel is hidden for a model without findings. Otherwise the list may be closed, and a
  * closed list has no rows to find, so this opens it first.
  */
 export async function expectNoWarningMatching(page: Page, pattern?: RegExp): Promise<void> {
   await page.waitForTimeout(WARNING_SETTLE_MS);
-  // The panel's absence means "no findings" only once the preview is there.
-  await expect(page.locator(".preview-container")).toBeVisible();
-  if ((await diagnosticsHeader(page).count()) === 0) return;
+  // A hidden panel means "no findings" only once a compile has drawn the diagram.
+  await expect(page.locator(".preview-container svg [data-node-id]").first()).toBeVisible();
+  if (await page.locator(".diagnostics-panel").isHidden()) return;
   const panel = await openDiagnostics(page);
   if (pattern) {
     await expect(panel).not.toContainText(pattern);
