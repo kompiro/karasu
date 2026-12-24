@@ -7,11 +7,8 @@ export interface TeamDisplayName {
   full: string;
   /** The label or id alone. */
   name: string;
-  /**
-   * Set when `full` carries the path: what a card too narrow for `full` writes below
-   * `name`. The team's path, or its parent's where `name` is already the id.
-   */
-  detail?: string;
+  /** The team's path, set when `full` carries it. */
+  path?: string;
 }
 
 /**
@@ -30,28 +27,26 @@ const pathText = (segments: readonly string[]): string =>
  */
 export function teamDisplayNames(report: TeamDependencyReport): Map<string, TeamDisplayName> {
   const teams = report.teams.map((team: TeamDependencyTeam) => {
-    const segments = parseNodePathRefId(team.path);
     const name = team.label ?? team.id;
-    const path = pathText(segments);
+    const path = pathText(parseNodePathRefId(team.path));
     return {
       key: team.path,
       idAndName: JSON.stringify([team.id, name]),
       name,
       path,
       withPath: team.label === undefined ? path : `${name} (${path})`,
-      detail: team.label === undefined ? pathText(segments.slice(0, -1)) : path,
     };
   });
   return new Map(
     teams.map((team): [string, TeamDisplayName] => {
-      const { key, name, withPath, detail } = team;
+      const { key, name, withPath, path } = team;
       // Only the other teams count: a label that is the team's own path is no one else's.
       const taken = teams.some(
         (other) =>
           other !== team &&
           (other.idAndName === team.idAndName || other.path === name || other.withPath === name),
       );
-      return [key, taken ? { full: withPath, name, detail } : { full: name, name }];
+      return [key, taken ? { full: withPath, name, path } : { full: name, name }];
     }),
   );
 }

@@ -99,15 +99,15 @@ const fit = (text: string): string =>
  * smaller type: cut anywhere, two of them could lose just the part that differs. A path
  * longer than the two lines is still cut, and the `<title>` has the whole of it.
  */
-function cardLines({ full, name, detail }: TeamDisplayName): CardLine[] {
-  if (detail === undefined || fit(full) === full) {
+function cardLines({ full, name, path }: TeamDisplayName): CardLine[] {
+  if (path === undefined || fit(full) === full) {
     return [{ text: fit(full), fontSize: LABEL_FONT_SIZE }];
   }
   const scale = SUBLABEL_FONT_SIZE / LABEL_FONT_SIZE;
   return [
     { text: fit(name), fontSize: LABEL_FONT_SIZE },
     ...wrapToWidth(
-      detail,
+      path,
       TEXT_W,
       ICON_LABEL_CHAR_WIDTH * scale,
       2,
@@ -230,7 +230,7 @@ function placeTeams(report: TeamDependencyReport, backEdges: ReadonlySet<TeamDep
         id,
         path,
         lines: cardLines(name),
-        title: name.detail === undefined || fit(name.full) === name.full ? undefined : name.full,
+        title: name.path === undefined || fit(name.full) === name.full ? undefined : name.full,
         x,
         y: PADDING + offset + i * (NODE_H + V_GAP),
       });
