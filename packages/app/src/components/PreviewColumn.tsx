@@ -5,6 +5,7 @@ import { BreadcrumbBar } from "./BreadcrumbBar.js";
 import { PreviewPane } from "./PreviewPane.js";
 import { AllLayersFrame } from "./AllLayersFrame.js";
 import { DiagnosticsPanel } from "./DiagnosticsPanel.js";
+import { useDiagnosticsOpen } from "../hooks/useDiagnosticsOpen.js";
 import { openReferenceWindow } from "../utils/open-reference-window.js";
 import { CrudMatrixPanel } from "./CrudMatrixPanel.js";
 import { buildSvgExportFilename } from "../utils/build-svg-export-filename.js";
@@ -179,6 +180,12 @@ export function PreviewColumn() {
   // Entity sub-mode: only while drilled into a domain that actually has an
   // entity view (mirrors org Tree View, but scoped to the system view).
   const showEntityView = activeView === "system" && isEntityViewOpen && hasEntityView;
+  const listedDiagnostics = showEntityView ? entityViewDiagnostics : view.diagnostics;
+  const diagnosticsList = useDiagnosticsOpen(
+    view.settledEntryPath,
+    listedDiagnostics,
+    view.warnings,
+  );
   // "Fit to screen" (#3883). The toolbar's button and the command both ask here,
   // and whichever pane is on screen answers. The matrix and the all-layers
   // iframe are not panes that zoom, so there it does nothing; nor while the
@@ -477,8 +484,10 @@ export function PreviewColumn() {
         />
       )}
       <DiagnosticsPanel
-        diagnostics={showEntityView ? entityViewDiagnostics : diagnostics}
+        diagnostics={listedDiagnostics}
         warnings={view.warnings}
+        open={diagnosticsList.open}
+        onToggle={diagnosticsList.toggle}
         modelPath={view.settledEntryPath}
         currentFilePath={currentFilePath}
         displayRoot={displayRoot}

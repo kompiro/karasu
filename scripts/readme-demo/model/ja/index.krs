@@ -2634,7 +2634,7 @@ system Karasu {
 
       usecase ShowWarnings {
         label "警告と診断を表示する"
-        description "WarningPanel / PreviewPane のエラーストリップ: 重大度と file:line の位置を付けたロケール対応済みの警告。一時的なアクション失敗には ErrorBanner を使う"
+        description "DiagnosticsPanel: 重大度と file:line の位置を付けたロケール対応済みの診断と警告を、図の下の 1 つの一覧に出す。一時的なアクション失敗には ErrorBanner を使う"
       }
 
       // ─── Navigation (Breadcrumb, useBreadcrumbs, useCrossNavigation, useHistoryNavigation, history-hash) ───

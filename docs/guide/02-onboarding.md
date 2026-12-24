@@ -358,7 +358,7 @@ system Shop {
 
 > Older models marked reading confidence with custom annotations (`@unverified`). Annotation names outside the builtin set have **no effect** in `.krs language v2.0` ([#2159](https://github.com/kompiro/karasu/issues/2159)): they still parse, but each use draws `annotation-not-builtin`, and a stylesheet rule on them matches nothing (`style-annotation-selector-not-builtin`). The facet form above is the migration target.
 
-This "tolerate incompleteness" stance is the heart of karasu's fit with onboarding. You commit without waiting for perfect understanding, and knock out warnings and `facets unverified` marks one at a time as understanding grows. The warning panel and your confidence facets become your **remaining-homework list.**
+This "tolerate incompleteness" stance is the heart of karasu's fit with onboarding. You commit without waiting for perfect understanding, and knock out warnings and `facets unverified` marks one at a time as understanding grows. The diagnostics list and your confidence facets become your **remaining-homework list.**
 
 ---
 

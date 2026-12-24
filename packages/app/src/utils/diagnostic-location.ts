@@ -68,7 +68,7 @@ export function findingKeys(
 /**
  * The directory other files are shown relative to: the project root, or, in a
  * mode without a project (memory / serve), the entry's directory, so the
- * banner never shows a mount point the user did not choose.
+ * list never shows a mount point the user did not choose.
  */
 export function displayRootFor(
   projectRoot: string | null,

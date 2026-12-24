@@ -5,6 +5,7 @@ import type { ComponentProps, ReactElement } from "react";
 
 afterEach(cleanup);
 import { DiagnosticsPanel } from "./DiagnosticsPanel.js";
+import { useDiagnosticsOpen } from "../hooks/useDiagnosticsOpen.js";
 import { LocaleProvider } from "../i18n/index.js";
 import type { Diagnostic, Warning } from "@karasu-tools/core";
 
@@ -183,10 +184,18 @@ function makeWarning(kind: Warning["kind"]): Warning {
 
 const MODEL = "/projects/shop/index.krs";
 
+type PanelProps = Omit<ComponentProps<typeof DiagnosticsPanel>, "open" | "onToggle">;
+
+/** The panel with its open state, wired as `PreviewColumn` wires them. */
+function Wired(props: PanelProps) {
+  const { open, toggle } = useDiagnosticsOpen(props.modelPath, props.diagnostics, props.warnings);
+  return <DiagnosticsPanel {...props} open={open} onToggle={toggle} />;
+}
+
 /** The panel for an open model; a test passes only what it is about. */
-function panel(props: Partial<ComponentProps<typeof DiagnosticsPanel>> = {}) {
+function panel(props: Partial<PanelProps> = {}) {
   return (
-    <DiagnosticsPanel
+    <Wired
       diagnostics={[]}
       warnings={[]}
       modelPath={MODEL}
@@ -223,9 +232,10 @@ function renderOpen(ui: ReactElement, locale?: "en" | "ja") {
 }
 
 describe("DiagnosticsPanel starting state", () => {
-  it("renders nothing for a model without findings", () => {
+  it("shows a closed header at 0 for a model without findings", () => {
     const { container } = render(panel());
-    expect(container.firstChild).toBeNull();
+    expect(header(container).textContent).toMatch(/0$/);
+    expect(isOpen(container)).toBe(false);
   });
 
   it.each([
@@ -258,10 +268,11 @@ describe("DiagnosticsPanel starting state", () => {
     expect(isOpen(container)).toBe(true);
   });
 
-  it("keeps the header, at 0, once every finding is fixed", () => {
+  it("stays open, at 0, once every finding is fixed", () => {
     const { container, rerender } = render(panel({ diagnostics: [missing] }));
     rerender(panel());
     expect(header(container).textContent).toMatch(/0$/);
+    expect(isOpen(container)).toBe(true);
     expect(items(container)).toHaveLength(0);
   });
 
@@ -273,9 +284,6 @@ describe("DiagnosticsPanel starting state", () => {
 
     rerender(panel({ modelPath: MODEL, warnings: [conflict] }));
     expect(isOpen(container)).toBe(true);
-
-    rerender(panel({ modelPath: other }));
-    expect(container.firstChild).toBeNull();
   });
 
   // Moving to a view that has not compiled yet is not opening a model.

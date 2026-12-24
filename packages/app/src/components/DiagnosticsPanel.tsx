@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Diagnostic, DiagnosticSeverity, Warning } from "@karasu-tools/core";
 import { warningSeverity } from "@karasu-tools/core";
 import { useFormattedDiagnostic } from "../i18n/format-diagnostic.js";
@@ -11,11 +11,10 @@ import { Button } from "@/components/ui/button";
 interface DiagnosticsPanelProps {
   diagnostics: Diagnostic[];
   warnings: Warning[];
-  /**
-   * The entry the findings were compiled from, `null` before the first compile.
-   * A new one is a model being opened, which is when the panel decides whether
-   * to start open.
-   */
+  /** From `useDiagnosticsOpen`. */
+  open: boolean;
+  onToggle: () => void;
+  /** Remeasures an open list's height when another model opens. */
   modelPath: string | null;
   /**
    * The open document and the directory other files are shown relative to. A
@@ -46,18 +45,26 @@ const SEVERITY_ICON: Record<DiagnosticSeverity, string> = {
 };
 
 /**
+ * Holds the list at the height it opened with, so a finding that comes or goes
+ * while typing scrolls inside it instead of resizing the diagram.
+ */
+function holdHeight(list: HTMLUListElement | null) {
+  if (list) list.style.height = `${list.offsetHeight}px`;
+}
+
+/**
  * Every finding on the model, in one list under the diagram (ADR-3179): the
  * parser's diagnostics and the resolver's warnings.
  *
- * Whether the list is open is decided once per model, when it is opened: open
- * for an error or a warning, closed for info alone. After that only the reader
- * opens and closes it. Following the findings instead would resize the diagram
- * at every half-typed line, since the list takes its height from the diagram.
- * For the same reason the header stays, once shown, until another model opens.
+ * The list takes its height from the diagram, so nothing but the reader changes
+ * it while a model is open: the header is there even without findings, and an
+ * open list keeps its height.
  */
 export function DiagnosticsPanel({
   diagnostics,
   warnings,
+  open,
+  onToggle,
   modelPath,
   currentFilePath,
   displayRoot,
@@ -87,19 +94,6 @@ export function DiagnosticsPanel({
     rows.filter((row) => row.severity === severity).length;
   const counts = { error: count("error"), warning: count("warning"), info: count("info") };
 
-  const startsOpen = counts.error + counts.warning > 0;
-  const hasRows = rows.length > 0;
-  const [panel, setPanel] = useState({ modelPath, open: startsOpen, shown: hasRows });
-  // Adjusted during render, so a new model never paints once in the old state.
-  // `null` is a view still compiling, not another model.
-  if (modelPath !== null && panel.modelPath !== modelPath) {
-    setPanel({ modelPath, open: startsOpen, shown: hasRows });
-  } else if (hasRows && !panel.shown) {
-    setPanel({ ...panel, shown: true });
-  }
-
-  if (!hasRows && !panel.shown) return null;
-
   const sorted = SEVERITIES.flatMap((severity) => rows.filter((row) => row.severity === severity));
   const keys = findingKeys(
     sorted,
@@ -110,18 +104,18 @@ export function DiagnosticsPanel({
     <div className="diagnostics-panel">
       <Button
         className="diagnostics-panel__header w-full justify-start gap-3 rounded-none px-[14px] py-[5px]"
-        aria-expanded={panel.open}
+        aria-expanded={open}
         aria-label={t("preview.diagnostics.ariaLabel", {
           errors: counts.error,
           warnings: counts.warning,
           infos: counts.info,
         })}
-        onClick={() => setPanel({ ...panel, open: !panel.open })}
+        onClick={onToggle}
       >
         <span className="diagnostics-panel__title">
-          {panel.open ? "\u25BC" : "\u25B6"} {t("preview.diagnostics.title")}
+          {open ? "\u25BC" : "\u25B6"} {t("preview.diagnostics.title")}
         </span>
-        {hasRows
+        {rows.length > 0
           ? SEVERITIES.filter((severity) => counts[severity] > 0).map((severity) => (
               <span key={severity} className={`diagnostics-panel__severity--${severity}`}>
                 {SEVERITY_ICON[severity]} {counts[severity]}
@@ -129,8 +123,8 @@ export function DiagnosticsPanel({
             ))
           : 0}
       </Button>
-      {panel.open && hasRows && (
-        <ul className="diagnostics-panel__list">
+      {open && (
+        <ul key={modelPath} ref={holdHeight} className="diagnostics-panel__list">
           {sorted.map(({ severity, loc, id, message, details }, i) => {
             const location = diagnosticLocationLabel(
               loc,

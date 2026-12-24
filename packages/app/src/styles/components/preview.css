@@ -17,6 +17,9 @@
 .diagnostics-panel__list {
   list-style: none;
   padding: 2px 8px 8px;
+  box-sizing: border-box;
+  /* Room for a first finding in a list opened while empty. */
+  min-height: 48px;
   max-height: 172px;
   overflow-y: auto;
 }

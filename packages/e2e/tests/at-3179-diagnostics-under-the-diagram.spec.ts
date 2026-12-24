@@ -65,12 +65,32 @@ test.describe("AT-3179 Diagnostics under the diagram", () => {
     expect(await canvas.boundingBox()).toEqual(before);
   });
 
+  for (const [name, source, starts] of [
+    ["is open", WARNING_KRS, "true"],
+    ["had nothing to show", "system Clean {\n  service A {}\n}\n", "false"],
+  ] as const) {
+    test(`the diagram keeps its size when the list ${name}`, async ({ page, opfs }) => {
+      await bootProjectApp(page, opfs, source);
+      const header = diagnosticsHeader(page);
+      await expect(header).toHaveAttribute("aria-expanded", starts);
+      const canvas = page.locator(".preview-container");
+      const before = await canvas.boundingBox();
+
+      await replaceEditorContent(page, `${source}user Customer {}\n`);
+      await expect(header).toHaveAccessibleName(/errors 1,/);
+      expect(await canvas.boundingBox()).toEqual(before);
+
+      await replaceEditorContent(page, INFO_KRS);
+      await expect(header).toHaveAccessibleName(/errors 0, warnings 0, info 1$/);
+      expect(await canvas.boundingBox()).toEqual(before);
+    });
+  }
+
   test("opening another project decides again", async ({ page, opfs }) => {
     await opfs.seed({
       projects: [
         { id: "info", name: "Info", files: { "index.krs": INFO_KRS } },
         { id: "warn", name: "Warn", files: { "index.krs": WARNING_KRS } },
-        { id: "clean", name: "Clean", files: { "index.krs": "system Clean { service A {} }\n" } },
       ],
       lastProjectId: "info",
     });
@@ -84,8 +104,5 @@ test.describe("AT-3179 Diagnostics under the diagram", () => {
     await projects.selectOption("info");
     await expect(header).toHaveAccessibleName(/info 1$/);
     await expect(header).toHaveAttribute("aria-expanded", "false");
-    await projects.selectOption("clean");
-    await expect(page.locator('.preview-container svg [data-node-id="A"]')).toBeVisible();
-    await expect(header).toHaveCount(0);
   });
 });

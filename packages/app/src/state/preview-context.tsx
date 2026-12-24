@@ -207,8 +207,8 @@ export interface PreviewContextValue {
   /** Rendered entity view SVG for the currently drilled domain. */
   entityViewSvg?: string;
   /**
-   * Diagnostics from rendering that entity view — the entity pane shows its
-   * own banner now that it goes through `PreviewPane` (#2800).
+   * Diagnostics from rendering that entity view. The list under the diagram
+   * shows them in place of the system view's (#2800).
    */
   entityViewDiagnostics: Diagnostic[];
   /** Whether the drilled domain has an entity view (gates the toggle). */

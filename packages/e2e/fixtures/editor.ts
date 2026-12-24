@@ -65,11 +65,10 @@ export async function openDiagnostics(page: Page): Promise<Locator> {
  *   (used when other, unrelated findings are expected).
  *
  * The list may be closed, and a closed list has no rows to find, so this opens
- * it first. Without findings there is no panel, and nothing to check.
+ * it first.
  */
 export async function expectNoWarningMatching(page: Page, pattern?: RegExp): Promise<void> {
   await page.waitForTimeout(WARNING_SETTLE_MS);
-  if ((await diagnosticsHeader(page).count()) === 0) return;
   const panel = await openDiagnostics(page);
   if (pattern) {
     await expect(panel).not.toContainText(pattern);

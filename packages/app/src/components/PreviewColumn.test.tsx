@@ -480,6 +480,34 @@ describe("PreviewColumn", () => {
     });
   });
 
+  // #3179: the matrix view draws no list, so its open state must not live there.
+  it("keeps the diagnostics list as the reader left it across the matrix view", () => {
+    const error: Diagnostic = {
+      severity: "error",
+      code: "file-not-found",
+      params: { filePath: "./missing.krs" },
+    };
+    const base = makeProps();
+    const props = (activeView: PreviewContextValue["activeView"]) =>
+      makeProps({ activeView, systemView: { ...base.systemView, diagnostics: [error] } });
+    const tree = (activeView: PreviewContextValue["activeView"]) => (
+      <LocaleProvider initialLocale="en">
+        <PreviewProvider value={props(activeView)}>
+          <PreviewColumn />
+        </PreviewProvider>
+      </LocaleProvider>
+    );
+    const { container, rerender } = rtlRender(tree("system"));
+    const header = () => container.querySelector(".diagnostics-panel__header");
+    expect(header()?.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(header()!);
+
+    rerender(tree("matrix"));
+    expect(header()).toBeNull();
+    rerender(tree("system"));
+    expect(header()?.getAttribute("aria-expanded")).toBe("false");
+  });
+
   describe("Docs dropdown", () => {
     it("groups the Reference and documentation-site links under a Docs menu", async () => {
       const user = userEvent.setup();

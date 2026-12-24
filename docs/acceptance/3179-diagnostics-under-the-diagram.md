@@ -8,7 +8,7 @@ type: product
 - **関連 Issue**: [#3179](https://github.com/kompiro/karasu/issues/3179)
 - **設計 (ADR)**: [ADR-3179](../adr/3179-diagnostics-list-under-diagram.md)
 - **Related TPLs**: [TPL-3654](../test-perspectives/TPL-3654-cli-diagnostics-carry-stable-code.md)、[TPL-2715](../test-perspectives/TPL-2715-source-position-carries-its-document.md)、[TPL-1608](../test-perspectives/TPL-1608-diagnostic-absence-assertion-scope-severity.md)、[TPL-1032](../test-perspectives/TPL-1032-derived-state-staleness.md)
-- **対象ファイル**: `packages/app/src/components/DiagnosticsPanel.tsx`、`packages/app/src/components/PreviewColumn.tsx`、`packages/app/src/hooks/useSystemView.ts`、`packages/app/src/hooks/useDeployView.ts`
+- **対象ファイル**: `packages/app/src/components/DiagnosticsPanel.tsx`、`packages/app/src/components/PreviewColumn.tsx`、`packages/app/src/hooks/useDiagnosticsOpen.ts`、`packages/app/src/hooks/useSystemView.ts`、`packages/app/src/hooks/useDeployView.ts`
 
 > 診断のバナーは図の下端を隠し、警告のパネルは info だけのモデルでも開いて図を小さくしていた。
 
@@ -32,7 +32,11 @@ type: product
   >
   > ✅ Automated — `packages/app/src/components/DiagnosticsPanel.test.tsx` › `DiagnosticsPanel starting state`
 
-- [x] AT-D: 別のプロジェクトを開くと、決め直す。指摘の無いモデルでは見出しも出ない
+- [x] AT-F: 読み手が閉じた一覧は、CRUD タブへ行って戻っても閉じたまま
+
+  > ✅ Automated — `packages/app/src/components/PreviewColumn.test.tsx` › `keeps the diagnostics list as the reader left it across the matrix view`
+
+- [x] AT-D: 別のプロジェクトを開くと、決め直す
 
   > ✅ Automated — `packages/e2e/tests/at-3179-diagnostics-under-the-diagram.spec.ts` › `opening another project decides again`
 
@@ -41,6 +45,10 @@ type: product
 - [x] AT-E: あとから出たエラーは見出しの件数に現れ、一覧は閉じたままで、図の大きさは変わらない。直しても変わらない
 
   > ✅ Automated — `packages/e2e/tests/at-3179-diagnostics-under-the-diagram.spec.ts` › `an error typed later is counted without resizing the diagram`
+
+- [x] AT-G: 指摘の無いモデルでも、一覧が開いているモデルでも、入力中に図の大きさは変わらない
+
+  > ✅ Automated — `packages/e2e/tests/at-3179-diagnostics-under-the-diagram.spec.ts` › `the diagram keeps its size when the list is open` / `the diagram keeps its size when the list had nothing to show`
 
 ## 手動確認
 
