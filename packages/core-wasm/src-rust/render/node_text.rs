@@ -72,22 +72,24 @@ impl<'a> CardText<'a> {
             .attr("font-size", px(font_size))
     }
 
-    /// The text in the places an icon has for it. `body` is where the icon is drawn.
-    pub fn render_slotted(&self, icon: &IconDef, body: &Rect) -> Vec<String> {
+    /// The text in the places an icon has for it; `None` for an icon without. `body`
+    /// is where the icon is drawn.
+    pub fn render_slotted(&self, icon: &IconDef, body: &Rect) -> Option<Vec<String>> {
+        let slot = icon.label.as_ref()?;
         let label = truncate_to_width(
             &self.node.card.label,
             ICON_LABEL_MAX_WIDTH,
             ICON_LABEL_CHAR_WIDTH,
         );
-        let at = icon.place(&icon.label, body);
+        let at = icon.place(slot, body);
         let mut parts = vec![
-            self.text(at, icon.label.anchor, ICON_LABEL_FONT_SIZE)
+            self.text(at, slot.anchor(), ICON_LABEL_FONT_SIZE)
                 .attr("font-weight", &self.style.font_weight)
                 .attr("font-family", &self.style.font_family)
                 .text(&label),
         ];
-        if let Some(description) = self.description() {
-            let at = icon.place(&icon.description, body);
+        if let (Some(description), Some(slot)) = (self.description(), &icon.description) {
+            let at = icon.place(slot, body);
             let lines = wrap_to_width(
                 description,
                 ICON_DESC_MAX_WIDTH,
@@ -108,7 +110,7 @@ impl<'a> CardText<'a> {
             let text = Element::new("text")
                 .at("x", at.x)
                 .at("y", at.y)
-                .attr("text-anchor", icon.description.anchor)
+                .attr("text-anchor", slot.anchor())
                 .attr("dy", DY_HANGING)
                 .attr("fill", &self.style.color)
                 .attr("font-size", px(ICON_DESC_FONT_SIZE))
@@ -116,7 +118,7 @@ impl<'a> CardText<'a> {
                 .attr("opacity", 0.7);
             parts.push(text.around(&lines.collect::<Vec<_>>()));
         }
-        parts
+        Some(parts)
     }
 
     /// The label and what else the card says, centred line below line.

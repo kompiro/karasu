@@ -6,10 +6,11 @@ use std::collections::HashSet;
 use super::category_collapse::CATEGORY_STUB_TAG;
 use super::contrast::contrast_ratio;
 use super::geometry::{Point, Rect};
+use super::icons::Icons;
 use super::layout_types::{CardDetail, LayoutNode};
 use super::node_style::resolve_card_style;
 use super::resolved_styles::{NodeStyle, ResolvedStyles};
-use super::shapes::{ShapeInsets, shape_content_inset};
+use super::shapes::ShapeInsets;
 use super::svg_builder::{DY_CENTER, Element, px};
 use super::text_measure::{CHAR_WIDTH, estimate_text_width, truncate_to_width};
 
@@ -68,6 +69,7 @@ impl CardButtons {
 pub fn chip_zone_of(
     node: &LayoutNode,
     styles: &ResolvedStyles,
+    icons: &Icons,
     apply_shape_insets: bool,
     deployed: &HashSet<&str>,
 ) -> Option<Rect> {
@@ -75,16 +77,21 @@ pub fn chip_zone_of(
         return None;
     }
     let style = resolve_card_style(styles, node);
-    let insets = lane_insets_of(style, &node.rect, apply_shape_insets);
+    let insets = lane_insets_of(style, icons, &node.rect, apply_shape_insets);
     let buttons = CardButtons::of(node, deployed);
     Some(CornerLane::pack(&node.rect, style, buttons, insets).zone())
 }
 
 /// Where the cards leave no room for what their shape cuts off, neither does the
 /// lane, or it would cover the first line of text.
-pub fn lane_insets_of(style: &NodeStyle, card: &Rect, apply_shape_insets: bool) -> ShapeInsets {
+pub fn lane_insets_of(
+    style: &NodeStyle,
+    icons: &Icons,
+    card: &Rect,
+    apply_shape_insets: bool,
+) -> ShapeInsets {
     let insets = apply_shape_insets
-        .then(|| shape_content_inset(style.shape.name(), card.width, card.height));
+        .then(|| icons.content_inset(style.shape.name(), card.width, card.height));
     insets.flatten().unwrap_or_default()
 }
 

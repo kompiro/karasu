@@ -9,7 +9,7 @@ use super::layer_layout_logics::Size;
 use super::layout_constants::DisplayMode;
 use super::layout_options::LayoutOptions;
 use super::layout_types::{BandSide, CardDetail, CardProperties, LayoutNode};
-use super::shapes::shape_content_inset;
+use super::shapes::ShapeInsets;
 use super::text_measure::{
     CHAR_WIDTH, DESC_MAX_CONTENT_WIDTH, DESC_MAX_LINES, DESCRIPTION_FONT_RATIO, LINE_HEIGHT,
     NODE_PADDING_X, NODE_PADDING_Y, estimate_text_width, meta_chip_width, team_chip_text,
@@ -114,7 +114,10 @@ impl<'a> CardMaker<'a> {
         let content = padded_content_size(node, self.drawn_label(node), owner);
         let annotations = self.effective_annotations(node);
         let shape = self.options.shape_for_node(&node.id, annotations, path);
-        grown_for_shape(content, shape)
+        let icons = self.options.icons;
+        grown_for_shape(content, |size| {
+            icons.content_inset(shape, size.width, size.height)
+        })
     }
 }
 
@@ -153,7 +156,7 @@ fn padded_content_size(node: &KrsNode, label: &str, owner: Option<&CardOwner>) -
         0 => 0.0,
         _ => meta_chip_width(&format!("×{count}")),
     };
-    let has_info_button = !node.children.is_empty() && description.is_some();
+    let has_info_button = node.has_children && description.is_some();
     let info_button = if has_info_button {
         INFO_BUTTON_WIDTH
     } else {
@@ -187,14 +190,14 @@ fn padded_content_size(node: &KrsNode, label: &str, owner: Option<&CardOwner>) -
 }
 
 /// The size of the card where its shape asks for more than the padding.
-fn grown_for_shape(padded: Size, shape: &str) -> Size {
+fn grown_for_shape(padded: Size, inset: impl Fn(Size) -> Option<ShapeInsets>) -> Size {
     let content = Size {
         width: padded.width - NODE_PADDING_X * 2.0,
         height: padded.height - NODE_PADDING_Y * 2.0,
     };
     let mut size = padded;
     for _ in 0..INSET_STEPS {
-        let Some(insets) = shape_content_inset(shape, size.width, size.height) else {
+        let Some(insets) = inset(size) else {
             break;
         };
         let sides = insets.left.max(NODE_PADDING_X) + insets.right.max(NODE_PADDING_X);
@@ -240,7 +243,7 @@ pub fn make_layout_node(node: &KrsNode, id: &str, input: CardInput) -> LayoutNod
         },
         description_summary: node.description().map(summarize_description),
         link_count: properties.links.len(),
-        has_children: !node.children.is_empty(),
+        has_children: node.has_children,
         has_description: node.description().is_some(),
         sub_label: input.sub_label.map(String::from),
     };
@@ -257,6 +260,7 @@ pub fn make_layout_node(node: &KrsNode, id: &str, input: CardInput) -> LayoutNod
 
 #[cfg(test)]
 mod tests {
+    use super::super::shapes::shape_content_inset;
     use super::super::view_slice::samples::node;
     use super::*;
 
@@ -282,9 +286,10 @@ mod tests {
             width: 280.0,
             height: 66.0,
         };
-        let card = grown_for_shape(padded, "hexagon");
+        let of = |shape| move |size: Size| shape_content_inset(shape, size.width, size.height);
+        let card = grown_for_shape(padded, of("hexagon"));
         // The insets take a fifth of the width on either side.
         assert!((card.width * 0.6 - 200.0).abs() < 0.5, "{card:?}");
-        assert_eq!(grown_for_shape(padded, "box").width, 280.0);
+        assert_eq!(grown_for_shape(padded, of("box")).width, 280.0);
     }
 }

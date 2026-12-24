@@ -4,6 +4,7 @@ use serde::Deserialize;
 
 use super::deploy_layout::layout_deploy;
 use super::deploy_view::DeployViewSlice;
+use super::icons::Icons;
 use super::layout_constants::DisplayMode;
 use super::layout_options::{LayoutOptions, RenderOptions};
 use super::resolved_styles::ResolvedStyles;
@@ -16,6 +17,9 @@ use super::view_slice::Model;
 pub struct DeployCall {
     slice: DeployViewSlice,
     styles: ResolvedStyles,
+    /// Those a host registered, beside the built-in ones.
+    #[serde(default)]
+    icons: Icons,
     #[serde(default)]
     display_mode: DisplayMode,
     #[serde(default)]
@@ -34,6 +38,7 @@ impl DeployCall {
         let options = LayoutOptions::new(
             &model,
             &self.styles,
+            &self.icons,
             self.display_mode,
             None,
             &[],

@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::group_frames::DegradedMembership;
+use super::icons::Icons;
 use super::layout::layout;
 use super::layout_constants::DisplayMode;
 use super::layout_options::{LayoutOptions, RenderOptions};
@@ -18,6 +19,9 @@ pub struct RenderCall {
     model: Model,
     view_slice: ViewSlice,
     styles: ResolvedStyles,
+    /// Those a host registered, beside the built-in ones.
+    #[serde(default)]
+    icons: Icons,
     #[serde(default)]
     service_ids_with_deploy: Vec<String>,
     owner_index: Option<OrderedMap<String, String>>,
@@ -66,6 +70,7 @@ impl RenderCall {
         let options = LayoutOptions::new(
             &self.model,
             &self.styles,
+            &self.icons,
             self.display_mode,
             self.owner_index.as_ref(),
             &self.service_ids_with_deploy,
