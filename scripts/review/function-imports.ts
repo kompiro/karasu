@@ -15,7 +15,8 @@
 //   leaves such a call alone, so it never reaches the resolver.
 //
 // `checkImports` reads the modules a function imports directly; `checkReach`
-// follows them through the whole bundle, workspace packages included (#3827).
+// follows them through the whole bundle, workspace packages included (#3827). It
+// checks which installed packages load, not what those packages load in turn.
 //
 // `require` itself is banned in `functions/**` by lint, so `import()` is the
 // only run-time load a function can write. `checkReach` bans it below them.
@@ -104,19 +105,42 @@ function declaresEnum(program: unknown): boolean {
   return found;
 }
 
-/** The lines that name `require` as a variable, not as a property or a key. */
+/**
+ * The lines that name `require` where it can be the global: not a property, a
+ * key, a label, another module's export or a name inside a type. A variable of
+ * that name counts too.
+ */
 function requireLines(program: unknown): number[] {
   const names = new Set<Node>();
-  const properties = new Set<Node>();
+  const others = new Set<unknown>();
   walk(program, (node) => {
     if (node.type === "Identifier" && node.name === "require") names.add(node);
-    if (node.computed === false) {
-      // A parent is visited before its children, and `{ require }` holds it twice.
-      if (node.property) properties.add(node.property as Node);
-      if (node.key && node.shorthand !== true) properties.add(node.key as Node);
+    if (node.computed === false) others.add(node.property).add(node.key);
+    switch (node.type) {
+      case "PrivateName":
+      case "TSEnumMember":
+        others.add(node.id);
+        break;
+      case "ImportSpecifier":
+        others.add(node.imported);
+        break;
+      case "ExportSpecifier":
+        others.add(node.exported);
+        break;
+      case "LabeledStatement":
+      case "BreakStatement":
+      case "ContinueStatement":
+        others.add(node.label);
+        break;
+      case "TSTypeAnnotation":
+      case "TSTypeAliasDeclaration":
+      case "TSInterfaceDeclaration":
+      case "TSTypeParameterInstantiation":
+        walk(node, (inner) => others.add(inner));
+        break;
     }
   });
-  const lines = [...names].filter((n) => !properties.has(n)).map((n) => n.loc?.start.line ?? 0);
+  const lines = [...names].filter((n) => !others.has(n)).map((n) => n.loc?.start.line ?? 0);
   return [...new Set(lines)];
 }
 
@@ -242,7 +266,7 @@ export async function checkImports(options: {
 
 /** Modules the walk accepts off the boundary, and why a change to them needs no security review. */
 export interface Stop {
-  /** A repo path or glob, POSIX. */
+  /** A repo path or glob, POSIX. One a directory: a dead `{a,b}` alternative would go unseen. */
   glob: string;
   reason: string;
 }
@@ -287,9 +311,9 @@ export async function checkReach(options: {
       b.onResolve({ filter: /.*/ }, async (args) => {
         if (args.kind === "entry-point" || args.pluginData === RESOLVING) return undefined;
         const { importer, path: specifier } = args;
-        const leave = (problem?: string) => {
-          if (problem) refused.push({ importer, specifier, problem });
-          return { path: specifier, external: true };
+        const leave = (problem?: string, sideEffects = true) => {
+          if (problem) refused.push({ importer: withoutSuffix(importer), specifier, problem });
+          return { path: specifier, external: true, sideEffects };
         };
         if (isBuiltin(specifier)) {
           const name = specifier.startsWith("node:") ? specifier : `node:${specifier}`;
@@ -304,14 +328,23 @@ export async function checkReach(options: {
           pluginData: RESOLVING,
         });
         if (found.errors.length > 0) return leave(`"${specifier}" does not resolve`);
+        if (found.external || found.namespace !== "file") {
+          return leave(`"${specifier}" is not a file the bundle loads`);
+        }
+        // A `browser` map to `false`: esbuild puts an empty module in its place. Any
+        // other missing file fails the build when esbuild loads it.
+        if (!existsSync(found.path)) return undefined;
         const path = realpathSync(found.path);
         const repoPath = toRepoPath(root, path);
         // A package is the one whose files load, whatever the specifier calls it:
         // `ok/../no` and a tsconfig `paths` alias name another.
-        const inPackage = repoPath.split("node_modules/").at(-1) as string;
-        if (inPackage !== repoPath) {
+        const inPackage = /^(?:.*\/)?node_modules\/(.+)$/.exec(repoPath)?.[1];
+        if (inPackage !== undefined) {
           const name = packageName(inPackage);
-          return leave(policy.packages.has(name) ? undefined : `package "${name}" is not allowed`);
+          return leave(
+            policy.packages.has(name) ? undefined : `package "${name}" is not allowed`,
+            found.sideEffects,
+          );
         }
         if (repoPath.startsWith("../")) return leave(`"${specifier}" leaves the repository`);
         if (!importedFrom.has(path)) importedFrom.set(path, importer);
@@ -337,43 +370,50 @@ export async function checkReach(options: {
   } catch (error) {
     return { problems: [`does not build: ${(error as Error).message}`], reached: [] };
   }
+  const outputs = Object.values(metafile.outputs);
   const withBytes = new Set(
-    Object.values(metafile.outputs).flatMap((o) =>
+    outputs.flatMap((o) =>
       Object.entries(o.inputs)
         .filter(([, input]) => input.bytesInOutput > 0)
         .map(([path]) => path),
     ),
   );
+  /** What the bundle still loads from outside: tree shaking drops an unused package. */
+  const loaded = new Set(outputs.flatMap((o) => o.imports.map((i) => i.path)));
 
   const problems: string[] = [];
   const reached: string[] = [];
   const entries = new Set(files.map((file) => realpathSync(resolve(root, file))));
   const accepted = new Set<Stop>();
   for (const input of Object.keys(metafile.inputs)) {
-    const path = resolve(root, input);
+    if (input.startsWith("(disabled):")) continue;
+    const path = withoutSuffix(resolve(root, input));
     const file = toRepoPath(root, path);
-    // A `.json` file has no imports to read.
-    const module = /\.[cm]?[jt]sx?$/.test(file)
-      ? parseModule(file, readFileSync(path, "utf-8"))
-      : null;
+    const isCode = /\.[cm]?[jt]sx?$/.test(file);
+    const text = readFileSync(path, "utf-8");
+    const module = isCode ? parseModule(file, text) : null;
+    const program = module !== null && "program" in module ? module.program : null;
+    // A module that does not parse may still be an enum's.
+    const hasEnum = program === null ? isCode && /\benum\b/.test(text) : declaresEnum(program);
+    // Such as a `.css`, whose imports only esbuild reads. It can add no byte to the script.
+    const unreadable = !isCode && !file.endsWith(".json");
+    if (!withBytes.has(input) && !hasEnum && !unreadable) continue;
+    reached.push(file);
+    if (unreadable) problems.push(`${file}: neither a script nor JSON, so its imports are unread`);
     if (module !== null && "error" in module) {
       problems.push(`${file}: does not parse: ${module.error}`);
-      continue;
     }
-    if (!withBytes.has(input) && !(module && declaresEnum(module.program))) continue;
-    reached.push(file);
-    if (module) {
-      const imports = importSites(module.program);
-      for (const { line, specifier } of imports) {
-        if (specifier === null) problems.push(`${file}:${line}: computed import specifier`);
-      }
-      for (const line of requireLines(module.program)) {
-        problems.push(`${file}:${line}: names \`require\`, which can load a module at run time`);
-      }
-      for (const { specifier, problem } of refused.filter((x) => x.importer === path)) {
-        const line = imports.find((i) => i.specifier === specifier)?.line;
-        problems.push(`${file}${line === undefined ? "" : `:${line}`}: ${problem}`);
-      }
+    const imports = program === null ? [] : importSites(program);
+    for (const { line, specifier } of imports) {
+      if (specifier === null) problems.push(`${file}:${line}: computed import specifier`);
+    }
+    for (const line of program === null ? [] : requireLines(program)) {
+      problems.push(`${file}:${line}: names \`require\`, which can load a module at run time`);
+    }
+    for (const { importer, specifier, problem } of refused) {
+      if (importer !== path || !loaded.has(specifier)) continue;
+      const line = imports.find((i) => i.specifier === specifier)?.line;
+      problems.push(`${file}${line === undefined ? "" : `:${line}`}: ${problem}`);
     }
     if (entries.has(path) || onBoundary(file)) continue;
     const by = stops.filter((stop) => matchesGlob(file, stop.glob));
@@ -474,6 +514,9 @@ async function bundledImports(root: string, entry: string): Promise<Bundle> {
   });
   return { imports, otherImporters };
 }
+
+/** esbuild names a module imported as `x.ts?raw` or `x.ts#a` with the suffix; the file has none. */
+const withoutSuffix = (path: string) => (existsSync(path) ? path : path.replace(/[?#].*$/, ""));
 
 // The classifier's globs are POSIX; `relative` uses a backslash on Windows.
 const toRepoPath = (root: string, path: string) => relative(root, path).split(sep).join("/");

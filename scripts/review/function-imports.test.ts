@@ -550,12 +550,137 @@ describe("checkReach (#3827)", () => {
     expect(problems).toEqual(["lib/a.ts:1: names `require`, which can load a module at run time"]);
   });
 
-  it("does not take a property named require for the global", async () => {
+  it.each([
+    ["a property", "const o = { require: 1 };\nexport const a = o.require;"],
+    ["an enum member", "enum E { require }\nexport const a = E;"],
+    [
+      "a private field",
+      "class C { #require = 1; get() { return this.#require; } }\nexport const a = C;",
+    ],
+    [
+      "a type's parameter",
+      "type F = (require: boolean) => void;\nexport const a = 1 as unknown as F;",
+    ],
+    ["a qualified type", "export const a: NodeJS.require | number = 1;"],
+    ["another module's export", 'import { require as r } from "./x";\nexport const a = r;'],
+    ["a label", "require: for (;;) break require;\nexport const a = 1;"],
+  ])("does not take %s named require for the global", async (_name, text) => {
     const { problems } = await reach({
       "functions/f.ts": ENTRY,
-      "lib/a.ts": "const o = { require: 1 };\nexport const a = o.require;\n",
+      "lib/a.ts": text,
+      "lib/x.ts": "const z = 1;\nexport { z as require };\n",
     });
     expect(problems).toEqual([]);
+  });
+
+  it.each([["./x.ts?q"], ["./x?q"], ["./x.ts#q"]])(
+    "reads a module imported as %s",
+    async (from) => {
+      const { problems, reached } = await reach({
+        "functions/f.ts": ENTRY,
+        "lib/a.ts": `import { x } from "${from}";\nexport const a = x;\n`,
+        "lib/x.ts": 'import n from "no";\nexport const x = [n, import(process.env.X!)];\n',
+        ...pkg("no"),
+      });
+      expect(reached).toContain("lib/x.ts");
+      expect(problems).toEqual([
+        "lib/x.ts:2: computed import specifier",
+        'lib/x.ts:1: package "no" is not allowed',
+      ]);
+    },
+  );
+
+  it("fails on a bundled .css", async () => {
+    const { problems } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/a.ts": 'import "./x.css";\nexport const a = 1;\n',
+      "lib/x.css": '@import "no/x.css";\n',
+      ...pkg("no", "x.css"),
+    });
+    expect(problems).toContain("lib/x.css: neither a script nor JSON, so its imports are unread");
+  });
+
+  it.each([["mjs"], ["cjs"], ["mts"], ["cts"], ["jsx"]])(
+    "reads a reached .%s",
+    async (extension) => {
+      const { problems } = await reach({
+        "functions/f.ts": `import { a } from "../lib/a.${extension}";\nconsole.log(a);\n`,
+        [`lib/a.${extension}`]: 'import n from "no";\nexport const a = n;\n',
+        ...pkg("no"),
+      });
+      expect(problems).toEqual([`lib/a.${extension}:1: package "no" is not allowed`]);
+    },
+  );
+
+  it("reads JSX in a .js, as wrangler's loader does", async () => {
+    const { problems } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/a.js": "const h = () => 1;\n/** @jsx h */\nexport const a = <i />;\n",
+    });
+    expect(problems).toEqual([]);
+  });
+
+  it("resolves for the browser platform, by the kind of the import", async () => {
+    const { reached } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/a.ts": 'import b from "./b";\nimport("#c");\nexport const a = b;\n',
+      "lib/b/package.json": '{"main":"./node.ts","browser":"./browser.ts"}',
+      "lib/b/node.ts": "export default 1;\n",
+      "lib/b/browser.ts": "export default 2;\n",
+      "package.json": '{"imports":{"#c":{"require":"./lib/r.ts","import":"./lib/i.ts"}}}',
+      "lib/r.ts": "export default 1;\n",
+      "lib/i.ts": "export default 2;\n",
+    });
+    expect([...reached].sort()).toEqual([
+      "functions/f.ts",
+      "lib/a.ts",
+      "lib/b/browser.ts",
+      "lib/i.ts",
+    ]);
+  });
+
+  it.each([["https://e.com/x.js"], ["data:text/javascript,1"]])(
+    "names the module that imports %s",
+    async (specifier) => {
+      const { problems } = await reach({
+        "functions/f.ts": ENTRY,
+        "lib/a.ts": `import x from "${specifier}";\nexport const a = x;\n`,
+      });
+      expect(problems).toEqual([`lib/a.ts:1: "${specifier}" is not a file the bundle loads`]);
+    },
+  );
+
+  it("passes a file a `browser` map leaves out", async () => {
+    const { problems, reached } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/a.ts": 'import * as x from "./x.ts";\nexport const a = x;\n',
+      "lib/package.json": '{"browser":{"./x.ts":false}}',
+      "lib/x.ts": 'import "no";\n',
+    });
+    expect(problems).toEqual([]);
+    expect(reached).not.toContain("lib/x.ts");
+  });
+
+  it("passes what tree shaking drops: a package, and a module Babel cannot read", async () => {
+    const { problems } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/a.ts":
+        'import n from "no";\nexport { u } from "./u";\nexport const unused = () => n;\nexport const a = 1;\n',
+      "lib/u.ts": 'import d from "./d.json" assert { type: "json" };\nexport const u = () => d;\n',
+      "lib/d.json": "{}",
+      ...pkg("no"),
+      "node_modules/no/package.json": '{"name":"no","main":"i.js","sideEffects":false}',
+    });
+    expect(problems).toEqual([]);
+  });
+
+  it("does not take a directory that ends in node_modules for a package", async () => {
+    const { problems } = await reach({
+      "functions/f.ts": ENTRY,
+      "lib/a.ts": 'import { x } from "../old_node_modules/ok/x";\nexport const a = x;\n',
+      "old_node_modules/ok/x.ts": "export const x = 1;\n",
+    });
+    expect(problems).toEqual(["old_node_modules/ok/x.ts: off the boundary, imported by lib/a.ts"]);
   });
 
   it("checks what every function reaches, not only the first", async () => {

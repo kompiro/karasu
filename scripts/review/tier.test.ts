@@ -413,40 +413,53 @@ describe("classifyChange", () => {
 
   // What the request reaches further down (#3827): most of core's compile and
   // render pipeline. Each module is on the boundary or accepted here with a
-  // reason. The walk goes on past an accepted module, so a new directory, package
-  // or built-in anywhere below a function fails until someone decides about it. A
+  // reason. The walk goes on past an accepted module, so a new directory, or a
+  // package or built-in a module imports, fails until someone decides about it. A
   // new module in an accepted directory passes: if it takes the request itself, as
   // `ogp-frame.ts` does, put it on the boundary.
-  const LANGUAGE = "Reads only the text or tree it is given. High already, as language behavior.";
-  const PIPELINE = "Works on the compiled model in memory: no request, URL, disk or network.";
+  const under = (reason: string, ...dirs: string[]): Stop[] =>
+    dirs.map((dir) => ({ glob: `${dir}/**`, reason }));
   const STOPS: readonly Stop[] = [
     {
       glob: "packages/app/src/routes.ts",
-      reason: "A constant table of reserved path segments. A missing one costs one GitHub lookup.",
-    },
-    {
-      glob: "packages/core/src/{lexer,parser,resolver,spec,style,formatter,annotations}/**",
-      reason: LANGUAGE,
-    },
-    { glob: "packages/core/src/{view,diff,legend,types}/**", reason: PIPELINE },
-    {
-      glob: "packages/core/src/compile/**",
       reason:
-        "Passes the shared `.krs` text to the parser and the model to the renderer. A project's files come through `fs/`, on the boundary.",
+        "A constant table of the path segments that are karasu's own. A segment it misses is looked up as a GitHub owner, and `bare-route.test.ts` holds it to the routes.",
     },
-    { glob: "packages/core/src/builtins/**", reason: "karasu's own style sheets and tables." },
-    { glob: "packages/core/src/shapes/**", reason: "karasu's own icons and their registry." },
-    {
-      glob: "packages/core/src/renderer/**",
-      reason:
-        "Draws the compiled model. Text is escaped in `svg-builder.ts`, on the boundary; ids by `sanitizeId` in `svg-renderer.ts`, which keeps only letters, digits, `_` and `-`.",
-    },
-    {
-      glob: "packages/core/src/translate/**",
-      reason:
-        "The CLI's importers. In the bundle only for the parsers they import; no function calls them.",
-    },
-    { glob: "packages/i18n/src/**", reason: "Message catalogs and their lookup." },
+    ...under(
+      "Reads only the text or tree it is given. High already, as language behavior.",
+      "packages/core/src/lexer",
+      "packages/core/src/parser",
+      "packages/core/src/resolver",
+      "packages/core/src/spec",
+      "packages/core/src/style",
+      "packages/core/src/formatter",
+      "packages/core/src/annotations",
+    ),
+    ...under(
+      "Works on the compiled model in memory: no request, URL, disk or network.",
+      "packages/core/src/view",
+      "packages/core/src/diff",
+      "packages/core/src/legend",
+      "packages/core/src/types",
+    ),
+    ...under(
+      "Passes the shared `.krs` text to the parser and the model to the renderer. A project's files come through `fs/`, on the boundary.",
+      "packages/core/src/compile",
+    ),
+    ...under("karasu's own style sheets and tables.", "packages/core/src/builtins"),
+    ...under(
+      "karasu's own icons. Their colors come from the shared style and go into the SVG as they are: `style/` has dropped the invalid ones.",
+      "packages/core/src/shapes",
+    ),
+    ...under(
+      "Draws the compiled model. Text is escaped in `svg-builder.ts`, on the boundary; ids by `sanitizeId` in `svg-renderer.ts`, which keeps only letters, combining marks, digits, `_` and `-`.",
+      "packages/core/src/renderer",
+    ),
+    ...under(
+      "The importers of the CLI and the app's dialog. In the bundle for the packages they import and for top-level constants; no function calls them.",
+      "packages/core/src/translate",
+    ),
+    ...under("Message catalogs and their lookup.", "packages/i18n/src"),
   ];
 
   it("accounts for every module a Pages Function reaches", async () => {
