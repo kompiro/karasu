@@ -145,6 +145,24 @@ describe("buildHash", () => {
     expect(buildHash("org", ["Acme", "tree"])).toBe("#krs-org-Acme.tree");
   });
 
+  // `T` in `x/y` and in `x_y` share `x_y.T`, which opens the top level.
+  it("writes the older form when only that one opens the team", () => {
+    const orgPaths = new Map([
+      ["T", ["x/y", "T"]],
+      ["x_y.T", []],
+      ["U", ["x/y", "U"]],
+      ["x_y.U", ["x/y", "U"]],
+      ["x_y.tree", []],
+      ["tree", ["x/y", "tree"]],
+    ]);
+    const written = (path: string[]) => buildHash("org", path, { orgPaths });
+    expect(written(["x/y", "T"])).toBe("#krs-org-T");
+    expect(written(["x_y", "T"])).toBe("#krs-org-x_y.T");
+    expect(written(["x/y", "U"])).toBe("#krs-org-x_y.U");
+    // `#krs-org-tree` is Tree View.
+    expect(written(["x/y", "tree"])).toBe("#krs-org-x_y.tree");
+  });
+
   it("writes the older form for a team without its organization", () => {
     expect(buildHash("org", ["teamA"])).toBe("#krs-org-teamA");
   });
@@ -479,6 +497,16 @@ describe("a hash with a non-ASCII id (#4138)", () => {
       isSameTeamHash(a, b, index);
     expect(same("#krs-org-T", "#krs-org-A.T")).toBe(true);
     expect(same("#krs-org-T:x?file=/i.krs", "#krs-org-A.T:x?file=/i.krs")).toBe(true);
+    // Either form as a browser returns it: a non-ASCII id percent-encoded.
+    const ja = new Map([
+      ["企画", ["営業", "企画"]],
+      ["営業.企画", ["営業", "企画"]],
+    ]);
+    for (const older of ["#krs-org-企画", encodeURI("#krs-org-企画")]) {
+      for (const written of ["#krs-org-営業.企画", encodeURI("#krs-org-営業.企画")]) {
+        expect(same(older, written, ja)).toBe(true);
+      }
+    }
     expect(same("#krs-org-T", "#krs-org-B.T")).toBe(false);
     expect(same("#krs-org-T", "#krs-org-A.T:x")).toBe(false);
     expect(same("#krs-org-T?file=/i.krs", "#krs-org-A.T?file=/j.krs")).toBe(false);
@@ -1073,6 +1101,8 @@ describe("useHistoryNavigation", () => {
         ["T", ["A", "T"]],
         ["A.T", ["A", "T"]],
         ["B.T", ["B", "T"]],
+        ["S", ["x/y", "S"]],
+        ["x_y.S", []],
       ]);
       const renderOrg = () =>
         renderHook(() => {
@@ -1093,6 +1123,8 @@ describe("useHistoryNavigation", () => {
       it.each([
         ["#krs-org-T", ["A", "T"], "#krs-org-A.T"],
         ["#krs-org-B.T", ["B", "T"], "#krs-org-B.T"],
+        // The form written now opens the top level for this one.
+        ["#krs-org-S", ["x/y", "S"], "#krs-org-S"],
       ])("opens %s without a history entry", async (hash, path, written) => {
         history.replaceState(null, "", hash);
         const before = history.length;
@@ -1169,11 +1201,12 @@ describe("useHistoryNavigation", () => {
         openAtMount = "/index.krs" as string | null,
         mountContent = KRS,
         fileRoot = null as string | null,
-        // An effect declared after the hook, as `useAutoSwitchView` is in the app.
+        // Effects declared after the hook, and before it as `useAutoSwitchView` is in the app.
         afterNav = (() => {}) as (
           state: typeof initialState,
           dispatch: (a: AppAction) => void,
         ) => void,
+        beforeNav = undefined as typeof afterNav | undefined,
       } = {},
     ) {
       let compiled = { path: openAtMount, content: openAtMount ? mountContent : "" };
@@ -1203,6 +1236,7 @@ describe("useHistoryNavigation", () => {
           settled = state.currentFilePath;
         }
         const nodePathIndex = indexOf(compiled.content);
+        useEffect(() => beforeNav?.(state, dispatch));
         const nav = useHistoryNavigation(
           makeOptions({
             dispatch,
@@ -1685,9 +1719,10 @@ describe("useHistoryNavigation", () => {
         hash: string,
         withSeed: boolean,
         afterNav?: (state: typeof initialState, dispatch: (a: AppAction) => void) => void,
+        beforeNav?: typeof afterNav,
       ) {
         history.replaceState(null, "", "#krs-system-root?file=%2Findex.krs");
-        const hook = renderOnIndexKrs(withSeed, { afterNav });
+        const hook = renderOnIndexKrs(withSeed, { afterNav, beforeNav });
         await hook.compileNow();
         await act(async () => {
           hook.result.current.dispatch({ type: "SELECT_FILE", path: "/other.krs", content: OTHER });
@@ -1785,6 +1820,29 @@ describe("useHistoryNavigation", () => {
         });
         expect(pushState).toHaveBeenCalledTimes(1);
         pushState.mockRestore();
+      });
+
+      // An org-only file's auto switch, whose effect runs before this hook's
+      // (`useAppViews`), stays: an entry naming `system` asks for no tab.
+      it("keeps the tab a switch in the commit chose over an entry naming system", async () => {
+        let armed = false;
+        const { result, open, compileNow, pushState } = await backToIndexKrs(
+          "#krs-system-root?file=%2Findex.krs",
+          false,
+          undefined,
+          (_state, dispatch) => {
+            if (armed) {
+              armed = false;
+              dispatch({ type: "SET_ACTIVE_VIEW", activeView: "org" });
+            }
+          },
+        );
+        await open("/index.krs");
+        armed = true;
+        await compileNow();
+        expect(result.current.state.activeView).toBe("org");
+        expect(location.hash).toBe("#krs-org-root?file=%2Findex.krs");
+        expect(pushState).not.toHaveBeenCalled();
       });
 
       // `SELECT_FILE` leaves the same `[]` each time, so the drill's commit

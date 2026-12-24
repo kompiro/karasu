@@ -228,7 +228,7 @@ organization Acme {
   expect(levelBody(svg, "krs-org-Acme.運用")).toContain("bob");
   expect(levelBody(svg, "krs-org-Acme.a_b")).toContain("carol");
   // The older link opens the level it always has (#4241).
-  expect(levelBody(svg, "krs-org-Acme.a_b")).toContain('<g id="krs-org-a_b" class="krs-anchor"/>');
+  expect(levelBody(svg, "krs-org-Acme.a_b")).toContain('<g id="krs-org-a_b" class="krs-anchor">');
   expect(repeated(anchorsOf(svg))).toEqual([]);
 });
 
@@ -243,7 +243,7 @@ organization Acme {
   );
   expect(levelBody(svg, "krs-org-Acme.a_b")).toContain("carol");
   // The older link opens the level it always has (#4241).
-  expect(levelBody(svg, "krs-org-Acme.a_b")).toContain('<g id="krs-org-a_b" class="krs-anchor"/>');
+  expect(levelBody(svg, "krs-org-Acme.a_b")).toContain('<g id="krs-org-a_b" class="krs-anchor">');
 });
 
 // An anchor that two nodes would emit is written once, and a card links only to

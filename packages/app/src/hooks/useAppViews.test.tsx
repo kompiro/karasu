@@ -367,6 +367,8 @@ organization Org2 { team Dup { member Second {} } }`;
     ["#krs-org-Org.Dup", ["Org", "Dup"]],
     ["#krs-org-Org2.Dup", ["Org2", "Dup"]],
     ["#krs-org-Org.a_b", ["Org", "a/b"]],
+    ["#krs-org-Org.営業_企画", ["Org", "営業・企画"]],
+    [encodeURI("#krs-org-Org.営業_企画"), ["Org", "営業・企画"]],
     // A usecase level is in no index; it restores through the path the static
     // bundle opens it at (#4189), in the anchor form and percent-encoded.
     ["#krs-system-注文_確定", ["Shop", "Web", "D", "注文・確定"]],

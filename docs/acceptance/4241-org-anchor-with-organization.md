@@ -44,7 +44,7 @@ organization B { team T { member y {} } }
 
 - [x] AT-E: 静的 SVG を `#krs-org-T` で開くと、`A` の `T` の階層だけが出る
 
-  > ✅ Automated — `packages/e2e/tests/at-4241-org-anchor.spec.ts` › `each card of the static SVG opens its own level, and so does an older link (AT-E, AT-F)` ／ `packages/core/src/renderer/org-same-id-teams.test.ts` › `keeps an older link on the level it opened`
+  > ✅ Automated — `packages/e2e/tests/at-4241-org-anchor.spec.ts` › `each card of the static SVG opens its own level, and so does an older link (AT-E, AT-F)` ／ `packages/core/src/renderer/org-same-id-teams.test.ts` › `keeps an older link on the level it opened` ／ `packages/cli/src/svgo-pipe.e2e.test.ts` › `keeps the bundled all-views output navigable (ids and <style> intact): %s`（`svgo` を通した後も残る）
 
 ### AC-3: 静的 SVG のどのカードも、自分の階層を開く
 
@@ -58,9 +58,9 @@ organization B { team T { member y {} } }
 
 ### AC-4: 記号だけが違う id は、どちらか分からないときに別の team を開かない
 
-- [x] AT-H: `sanitizeId` を通すと organization と team の両方が同じになる 2 つの team では、app は最上位を開き、静的 SVG は最初の階層だけを書いて、もう一方を `drill-anchor-shared` で報告する。別々の organization にある `a/b` と `a_b` は、それぞれ自分の team を開く
+- [x] AT-H: `sanitizeId` を通すと organization と team の両方が同じになる 2 つの team では、app は最上位を開き、静的 SVG は最初の階層だけを書いて、もう一方を `drill-anchor-shared` で報告する。別々の organization にある `a/b` と `a_b` は、それぞれ自分の team を開く。以前の `#krs-org-<team>` が開く team では、app は URL をその形のまま書き、再読み込みで同じ team に戻る
 
-  > ✅ Automated — `packages/core/src/renderer/anchor-ids.test.ts` › `opens the top level for an anchor %s share` ／ … › `tells apart ids that share the older form, in two organizations` ／ `packages/core/src/renderer/org-same-id-teams.test.ts` › `reports the team whose organization shares an anchor with another, and names it`
+  > ✅ Automated — `packages/core/src/renderer/anchor-ids.test.ts` › `opens the top level for an anchor %s share` ／ … › `tells apart ids that share the older form, in two organizations` ／ `packages/core/src/renderer/org-same-id-teams.test.ts` › `reports the team whose organization shares an anchor with another, and names it` ／ `packages/app/src/hooks/useHistoryNavigation.test.ts` › `writes the older form when only that one opens the team`
 
 ## 手動確認
 

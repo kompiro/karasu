@@ -88,9 +88,9 @@ function collectDrillDownLevels<S>(callbacks: AnchoredDrillCallbacks<S>): Bundle
     // (#2044). It must come last to stay hit-testable.
     const innerSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="100%" height="100%">${innerContent}${backButton}</svg>`;
     const cssClass = parentAnchor === null ? "krs-view krs-root-level" : "krs-view";
-    // An empty element of its own `id` lets an older link open the level (`VIEW_TARGET_CSS`).
-    const older = alias === undefined ? "" : `<g id="${alias}" class="krs-anchor"/>`;
-    const element = `<g id="${anchor}" class="${cssClass}">${older}${innerSvg}</g>`;
+    // An older link opens the group in the level (`VIEW_TARGET_CSS`); svgo deletes an empty one.
+    const older = alias && `<g id="${alias}" class="krs-anchor">${innerSvg}</g>`;
+    const element = `<g id="${anchor}" class="${cssClass}">${older ?? innerSvg}</g>`;
     return { element, width, height };
   });
 }

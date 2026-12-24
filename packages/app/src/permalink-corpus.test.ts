@@ -366,10 +366,13 @@ describe("every static bundle", () => {
     const differ = drawn.flatMap(({ name, krsFile, svg }) => {
       const index = buildOrgAnchorIndex(krsFile.organizations, modelAnchorIds(krsFile).org);
       const older =
-        /<g id="(krs-org-[^"]+)" class="krs-view"><g id="krs-org-([^"]+)" class="krs-anchor"\/>/g;
+        /<g id="(krs-org-[^"]+)" class="krs-view"><g id="krs-org-([^"]+)" class="krs-anchor">/g;
       return [...svg.matchAll(older)].flatMap(([, level, segment]) => {
+        // Two ids that share the older form open the top level in the app.
+        const path = index.get(segment) ?? [];
+        if (path.length === 0) return [];
         checked++;
-        const hash = buildHash("org", index.get(segment) ?? []);
+        const hash = buildHash("org", path);
         return hash === `#${level}` ? [] : [`${name}: ${segment}: #${level} vs ${hash}`];
       });
     });

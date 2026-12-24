@@ -338,7 +338,8 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   //
   // Both come before `useHistoryNavigation`, so their effects run first: a
   // switch clears the drill, and one landing in the commit that restores a
-  // deep link would undo it (a shared link to a team of an org-only model).
+  // deep link would undo it (a shared link to a team of an org-only model). The
+  // tab a hash names therefore wins; one that names `system` asks for no tab.
   const hasSystem = resolvedSystems.length > 0;
 
   // Deploy-only file → switch to "deploy" (Issue #766).

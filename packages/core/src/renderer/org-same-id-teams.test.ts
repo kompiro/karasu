@@ -35,7 +35,7 @@ const levelsOf = (svg: string): [string, string][] => {
 /** Every older anchor, with the anchor of the level it opens. */
 const aliasesOf = (svg: string): [string, string][] =>
   levelsOf(svg).flatMap(([anchor, body]) =>
-    [...body.matchAll(/<g id="([^"]+)" class="krs-anchor"\/>/g)].map((m): [string, string] => [
+    [...body.matchAll(/<g id="([^"]+)" class="krs-anchor">/g)].map((m): [string, string] => [
       m[1],
       anchor,
     ]),

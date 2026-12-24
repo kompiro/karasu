@@ -10,9 +10,10 @@ import { anchorId, orgAnchorId } from "./svg-renderer.js";
  * - nodes of one id (#2933): {@link namesNode} picks one of them;
  * - nodes whose ids differ only in characters `sanitizeId` replaces (`a/b`,
  *   `a.b`, #4138), and two nodes that {@link namesNode} both picks: the first
- *   to {@link claim} the anchor keeps it. A node whose id differs from the
- *   one that keeps it, or whose id is `root`, is reported as
- *   `drill-anchor-shared`: its level is not written, and nothing else says so.
+ *   to {@link claim} the anchor keeps it. The other is reported as
+ *   `drill-anchor-shared`, as its level is not written and nothing else says
+ *   so: a node the names of the view's {@link AnchorForm} tell apart from the
+ *   one that keeps it, or one whose anchor is the top level's.
  */
 export interface AnchorOwner {
   /** Whether the node at `path` is the one its bare id stands for. */

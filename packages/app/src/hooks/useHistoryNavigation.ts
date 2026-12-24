@@ -1,21 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Dispatch } from "react";
 import type { AppAction, ActiveView, HighlightAttribute } from "../state/app-reducer.js";
-import { buildHash, isSameHash, isSameTeamHash, parseHash, samePath } from "./history-hash.js";
+import {
+  buildHash,
+  hashHighlightAttribute,
+  isSameHash,
+  isSameTeamHash,
+  parseHash,
+  samePath,
+} from "./history-hash.js";
 import { useLatestRef } from "./useLatestRef.js";
 import type { FileSelectionStatus } from "./useFileSelection.js";
 import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
-
-/**
- * The attribute a `:<highlight>` restored from the hash is matched against
- * (#2818). The hash carries no id space of its own; on the deploy view the
- * suffix is what the deploy-jump button and a share link write, a node id,
- * which the deploy view marks on the container realizing it. Every other view
- * marks nodes directly.
- */
-function hashHighlightAttribute(view: ActiveView): HighlightAttribute {
-  return view === "deploy" ? "data-realized-node-id" : "data-node-id";
-}
 
 /** Where the path indexes stand relative to the open entry (#3598). */
 export type PathIndexState = "current" | "compiling" | "failed";
@@ -153,14 +149,14 @@ export function useHistoryNavigation({
   const movedFromRef = useRef<{ path: string[]; file: string | null } | null>(null);
   const viewPathRef = useLatestRef(viewPath);
   const orgPathIndexRef = useLatestRef(orgPathIndex);
-  // What effect ③ would write for the state now, for a move whose file did
-  // not open to put back in place of the entry it named (#4155).
+  // What effect ③ would write now: a move whose file did not open puts it back (#4155).
   const stateHashRef = useLatestRef(
     buildHash(activeView, viewPath, {
       orgTree: isOrgTreeView,
       entityView: isEntityView,
       highlight: highlightedNodeId,
       file: currentFilePath,
+      orgPaths: orgPathIndex,
     }),
   );
   // Set when the hash's file did not open, so effect ③ re-checks the
@@ -368,11 +364,14 @@ export function useHistoryNavigation({
       move.nodeId === null || pathIndexState === "failed" ? undefined : index?.get(move.nodeId);
     if (!found?.length && !across) return;
     if (across) {
+      const { activeView: view } = move;
+      // `SELECT_FILE` left `system`; naming it here would undo the auto switch
+      // an org-only or deploy-only file makes in this commit.
+      if (view !== "system") dispatch({ type: "SET_ACTIVE_VIEW", activeView: view });
       dispatch({
-        type: "SET_ACTIVE_VIEW",
-        activeView: move.activeView,
-        highlightNodeId: across.highlightNodeId,
-        highlightAttribute: hashHighlightAttribute(move.activeView),
+        type: "SET_HIGHLIGHTED_NODE",
+        nodeId: across.highlightNodeId,
+        highlightAttribute: hashHighlightAttribute(view),
       });
     }
     // A new array even for the root, so effect ③ sees the commit it lands in.
@@ -434,6 +433,7 @@ export function useHistoryNavigation({
       entityView: isEntityView,
       highlight: highlightedNodeId,
       file: currentFilePath,
+      orgPaths: orgPathIndexRef.current,
     });
     if (!isSameHash(location.hash, newHash) && !moving) {
       const isInitialLoad = prev === null && currentFilePath !== null;
@@ -575,9 +575,7 @@ export function useHistoryNavigation({
     stateHashRef,
   ]);
 
-  // ─── Public API ─────────────────────────────────────────────────────────────
-  // Hash updates are handled by effect ③ watching state changes.
-
+  // ─── Public API: effect ③ watches the state and updates the hash ────────────
   // The visitor's tab clicks and drills; the restoration's own dispatches
   // and a guide's scene go to `dispatch` directly.
   const navigateActiveView = useCallback(

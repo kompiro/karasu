@@ -11,7 +11,7 @@ Two surfaces resolve the same anchor:
 
 | Surface                                                          | How it consumes the anchor                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Static rendered SVG** (`buildDrillDownSvg` / all-views export) | Pure CSS `:target` + `:has()`. Opening `<svg-url>#krs-system-Payment` shows that level — no JavaScript. When two nodes share an id, the bundle emits one level for the anchor. For an id the node-path index covers (`service` / `domain` / `client`, top-level infra) that level is the node the SPA resolves the anchor to (the `nodePathIndex` winner); any other id keeps the first level in walk order, the level the SPA resolves it to (#4189). The other node's card is drawn without a link, and its uniquely named descendants keep their own levels, opened by their anchor (no card links to them) (#2933). |
+| **Static rendered SVG** (`buildDrillDownSvg` / all-views export) | Pure CSS `:target` + `:has()`. Opening `<svg-url>#krs-system-Payment` shows that level — no JavaScript. When two nodes share an id, the bundle emits one level for the anchor (the `org` view's anchor also names the organization, so two organizations' teams each have a level, #4241). For an id the node-path index covers (`service` / `domain` / `client`, top-level infra) that level is the node the SPA resolves the anchor to (the `nodePathIndex` winner); any other id keeps the first level in walk order, the level the SPA resolves it to (#4189). The other node's card is drawn without a link, and its uniquely named descendants keep their own levels, opened by their anchor (no card links to them) (#2933). |
 | **nest/app SPA** (`useHistoryNavigation`)                        | Parses the `#krs-…` hash on mount / `popstate` and drills + focuses through the node-path index. An id the index does not cover (a usecase, an infra block inside a system) drills to the level the static bundle shows for it, the first in walk order, so a usecase level survives a reload and opens from a copied URL (#4189). The index writes a top-level (Unassigned) node's path without a system segment (`["Api", "Parked"]`); a path without one resolves under the Unassigned frame first, and only falls back to a system's child when no top-level node walks it, so a top-level node sharing an id with a system's child is still reachable (#3113).                                                                                                                                             |
 
 Because both surfaces use the **same grammar**, one anchor is portable (except
@@ -59,8 +59,8 @@ opens the first level written and the app opens the view's top level (see
   - The SPA finds the id an anchor names among every id the model declares for
     its view (`anchorIdIndex` over `modelAnchorIds` in core): every node of the
     logical and physical tree, usecases included, for `system` and `entity`, and
-    every organization, team and member for `org`. It is the one id
-    `sanitizeId` turns into the anchor's `<id>`. `#krs-system-order_svc`
+    every organization, team and member for `org`'s older form (below). It is the
+    one id `sanitizeId` turns into the anchor's `<id>`. `#krs-system-order_svc`
     opens `order/svc`. When two ids share the anchor, the SPA opens the view's
     top level instead, as the link cannot say which of them it was made for.
     This holds for an ASCII id too: with both `order_svc` and `order/svc` in the
@@ -75,11 +75,13 @@ opens the first level written and the app opens the view's top level (see
     organization, and moving the team keeps its links.
     - Two teams share an anchor when both ids agree once sanitized (`a/b` and
       `a_b` in one organization, or `T` in `x/y` and in `x_y`). They are treated
-      like any two ids that share one, above.
+      like any two ids that share one, above. In the second case the older form
+      below still opens one of the two, so the SPA writes that one for it.
     - **`#krs-org-<team>`, the form written before, is still read.** Both
       surfaces open the team they always have: the first with members or teams of
-      its own, when teams share the id. The static bundle keeps an empty element
-      with that `id` inside the level. The SPA rewrites the URL to the form above.
+      its own, when teams share the id. The static bundle keeps a group
+      with that `id` around the level's contents. The SPA rewrites the URL to the
+      form above.
       `#krs-org-root` is the view's top level and, in the SPA, `#krs-org-tree` is
       the Tree View, so a team whose id is `root` or `tree` is opened by
       `#krs-org-A.root` or `#krs-org-A.tree`.

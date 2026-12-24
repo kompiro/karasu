@@ -1,12 +1,15 @@
 import { anchorId, orgAnchorId } from "@karasu-tools/core";
 import type { ShareTarget } from "@karasu-tools/core";
-import type { ActiveView } from "../state/app-reducer.js";
+import type { ActiveView, HighlightAttribute } from "../state/app-reducer.js";
 
 /**
  * The URL hash the app's history navigation reads and writes: the view, the
  * drill, the highlight, and the open file (#811). Kept apart from
  * `useHistoryNavigation` so the boot can build a hash without the hook (#3598).
  */
+
+/** The path each `<id>` of an org anchor opens (`buildOrgAnchorIndex` in core). */
+type OrgPaths = ReadonlyMap<string, readonly string[]>;
 
 /**
  * Optional hash modifiers. An object (not positional args) so callers can't
@@ -23,6 +26,8 @@ interface BuildHashOptions {
   highlight?: string | null;
   /** Open file to carry as `?file=` (Issue #811). */
   file?: string | null;
+  /** What the open model's org anchors open, to write one that opens the team drilled to. */
+  orgPaths?: OrgPaths;
 }
 
 /**
@@ -49,6 +54,7 @@ export function buildHash(
     entityView: isEntityView = false,
     highlight: highlightNodeId = null,
     file: filePath = null,
+    orgPaths,
   } = options;
   // Exhaustive dispatch on activeView — adding a new ActiveView member without
   // updating this switch fails the `never` assignment at compile time. Locks in
@@ -70,7 +76,7 @@ export function buildHash(
     // anchors and intentionally do not share the leaf grammar; see
     // docs/spec/permalink.md.)
     case "org":
-      base = isOrgTreeView ? "#krs-org-tree" : `#${orgAnchor(viewPath)}`;
+      base = isOrgTreeView ? "#krs-org-tree" : `#${orgAnchor(viewPath, orgPaths)}`;
       break;
     case "system":
       // Entity sub-mode: while drilled into a domain, the same drill path is
@@ -97,12 +103,19 @@ export function buildHash(
 /**
  * An org path starts with its organization, and the anchor names that and the
  * team (#4241). A path of one segment is a team without its organization, from
- * a share made before the payload carried one: the older anchor names it.
+ * a share made before the payload carried one: the older anchor names it. So
+ * does it when `orgPaths` opens the team by that one only: `T` in `x/y` and in
+ * `x_y` share the anchor `x_y.T`, which opens the top level.
  */
-function orgAnchor(viewPath: readonly string[]): string {
+function orgAnchor(viewPath: readonly string[], orgPaths?: OrgPaths): string {
   if (viewPath.length === 0) return anchorId("org", "root");
   const team = viewPath[viewPath.length - 1];
-  return viewPath.length === 1 ? anchorId("org", team) : orgAnchorId(viewPath[0], team);
+  const older = anchorId("org", team);
+  if (viewPath.length === 1) return older;
+  const anchor = orgAnchorId(viewPath[0], team);
+  const opens = (written: string) =>
+    samePath(orgPaths?.get(parseHash(`#${written}`)?.nodeId ?? "") ?? [], viewPath);
+  return !opens(anchor) && opens(older) ? older : anchor;
 }
 
 /**
@@ -122,6 +135,17 @@ export function shareTargetToHash(target: ShareTarget): string {
     entityView: target.entityView ?? false,
     highlight: target.highlight ?? null,
   });
+}
+
+/**
+ * The attribute a `:<highlight>` restored from the hash is matched against
+ * (#2818). The hash carries no id space of its own; on the deploy view the
+ * suffix is what the deploy-jump button and a share link write, a node id,
+ * which the deploy view marks on the container realizing it. Every other view
+ * marks nodes directly.
+ */
+export function hashHighlightAttribute(view: ActiveView): HighlightAttribute {
+  return view === "deploy" ? "data-realized-node-id" : "data-node-id";
 }
 
 /**
@@ -164,11 +188,7 @@ export function samePath(a: readonly string[], b: readonly string[]): boolean {
  * team by `orgPaths` (not compiled yet, stale, or a shared anchor) is not
  * known to be the same place.
  */
-export function isSameTeamHash(
-  a: string,
-  b: string,
-  orgPaths: ReadonlyMap<string, readonly string[]> | undefined,
-): boolean {
+export function isSameTeamHash(a: string, b: string, orgPaths: OrgPaths | undefined): boolean {
   const left = parseHash(a);
   const right = parseHash(b);
   if (left?.activeView !== "org" || right?.activeView !== "org") return false;
