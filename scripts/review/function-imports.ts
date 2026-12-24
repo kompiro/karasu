@@ -325,6 +325,8 @@ export async function checkReach(options: {
   const importedFrom = new Map<string, string>();
   /** Imports that load no repo file and are not allowed. */
   const refused: { importer: string; specifier: string; problem: string }[] = [];
+  /** Marks in the output what the plugin resolved and left outside the bundle. */
+  const RESOLVED = "resolved:";
   const RESOLVING = Symbol("resolving");
   const plugin: Plugin = {
     name: "reach",
@@ -334,7 +336,7 @@ export async function checkReach(options: {
         const { importer, path: specifier } = args;
         const leave = (problem?: string, sideEffects = true) => {
           if (problem) refused.push({ importer: withoutSuffix(importer), specifier, problem });
-          return { path: specifier, external: true, sideEffects };
+          return { path: RESOLVED + specifier, external: true, sideEffects };
         };
         if (isBuiltin(specifier)) {
           const name = specifier.startsWith("node:") ? specifier : `node:${specifier}`;
@@ -390,12 +392,9 @@ export async function checkReach(options: {
       plugins: [plugin],
     });
     metafile = result.metafile;
-    // What esbuild resolved and left outside has a record; `import("x", {})` has none.
+    // A call esbuild resolved is bundled or has the mark; `import("x", {})` has neither.
     // `require` has its own rule below, so no name counts as one here.
     atRunTime = callsLeft(result.outputFiles, /^$/);
-    for (const { kind, path } of Object.values(metafile.outputs).flatMap((o) => o.imports)) {
-      if (kind === "dynamic-import") atRunTime.delete(path);
-    }
   } catch (error) {
     return { problems: [`does not build: ${(error as Error).message}`], reached: [] };
   }
@@ -443,7 +442,7 @@ export async function checkReach(options: {
       problems.push(`${file}:${line}: names \`require\`, which can load a module at run time`);
     }
     for (const { importer, specifier, problem } of refused) {
-      if (importer !== path || !loaded.has(specifier)) continue;
+      if (importer !== path || !loaded.has(RESOLVED + specifier)) continue;
       const line = imports.find((i) => i.specifier === specifier)?.line;
       problems.push(`${file}${line === undefined ? "" : `:${line}`}: ${problem}`);
     }

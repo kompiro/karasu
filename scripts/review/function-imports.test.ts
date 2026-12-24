@@ -766,6 +766,21 @@ describe("checkReach (#3827)", () => {
     expect((await reach(elsewhere)).problems).toContain(problem);
   });
 
+  it("fails on it beside an ordinary import() of the same allowed package", async () => {
+    const files = {
+      "functions/f.ts": ENTRY,
+      "lib/a.ts": 'import { b } from "./b";\nexport const a = [b, () => import("ok")];\n',
+      "lib/b.ts": "export const b = 1;\n",
+      ...pkg("ok"),
+    };
+    expect((await reach(files)).problems).toEqual([]);
+    const { problems } = await reach({
+      ...files,
+      "lib/b.ts": 'export const b = () => import("ok", {});\n',
+    });
+    expect(problems).toContain('lib/b.ts:1: "ok" is loaded at run time, not bundled');
+  });
+
   const DEAD = 'if (navigator.userAgent !== "Cloudflare-Workers") void import("node:path");\n';
 
   it("passes an import() in a branch esbuild drops", async () => {
