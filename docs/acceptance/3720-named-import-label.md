@@ -6,7 +6,7 @@ type: feature
 
 - **日付**: 2026-12-23
 - **関連 Issue**: [#3720](https://github.com/kompiro/karasu/issues/3720)
-- **関連 ADR**: [ADR-1381](../adr/1381-multi-file-import-semantics.md)、[ADR-412](../adr/412-named-import-toplevel-service.md)、[ADR-4048](../adr/4048-same-id-arrival.md)、[ADR-3809](../adr/3809-reopen-unions-list-fields.md)
+- **関連 ADR**: [ADR-1381](../adr/1381-multi-file-import-semantics.md)、[ADR-412](../adr/412-named-import-toplevel-service.md)、[ADR-4048](../adr/4048-same-id-arrival.md)、[ADR-3809](../adr/3809-reopen-unions-list-fields.md)、[ADR-3720](../adr/3720-named-import-label-reconcile.md)
 - **Related TPLs**: [TPL-2168](../test-perspectives/TPL-2168-system-reopen-merge.md)、[TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md)、[TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md)
 - **対象ファイル**: `packages/core/src/fs/node-arrival.ts`、`packages/core/src/fs/block-ownership.ts`、`packages/core/src/fs/deploy-org-merge.ts`
 
