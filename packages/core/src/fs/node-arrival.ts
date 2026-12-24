@@ -18,6 +18,7 @@ import {
   touchesChild,
 } from "./merge-identity.js";
 import { gatherReopened, type PropertyReconciler } from "./property-reconcile.js";
+import { gatherDeclared } from "./stub-texts.js";
 import { TopLevelIndex } from "./top-level-index.js";
 
 /**
@@ -174,34 +175,8 @@ export class NodeArrival {
    */
   gatherLists(entry: KrsFile): void {
     gatherReopened(entry, this.reconciler, this.blocks);
-    for (const system of entry.systems) this.gatherDeclaredIn(entry, system);
-    this.gatherDeclaredIn(entry);
-  }
-
-  private gatherDeclaredIn(entry: KrsFile, system?: SystemNode): void {
-    const services: KrsNode[] = system?.children ?? entry.services;
-    let list = services;
-    services.forEach((service, i) => {
-      if (service.kind !== "service") return;
-      const facets = this.blocks.facetsOf(service);
-      const texts = this.blocks.textsShown(service);
-      const newFacets = facets !== undefined && facets !== service.facets;
-      const newLabel = texts !== undefined && texts.label !== service.label;
-      const newDescription =
-        texts !== undefined && texts.description !== service.properties.description;
-      if (!newFacets && !newLabel && !newDescription) return;
-      if (system && list === services) {
-        list = this.blocks.writable(entry, entry.systems, system).children;
-      }
-      const own = this.blocks.restatable(entry, list, list[i], i);
-      if (newFacets) own.facets = facets;
-      if (newLabel) own.label = texts.label;
-      if (newDescription) {
-        // Its own `properties`: the one it shares is another block's.
-        own.properties = { ...own.properties, description: texts.description };
-        if (texts.description === undefined) delete own.properties.description;
-      }
-    });
+    for (const system of entry.systems) gatherDeclared(entry, this.blocks, system);
+    gatherDeclared(entry, this.blocks);
   }
 
   private indexOf(list: readonly KrsNode[]): TopLevelIndex {
@@ -396,10 +371,10 @@ export class NodeArrival {
    * declaration without content has, whichever side it came on; `held`'s where
    * both have some. Where neither does, `target` keeps those of its body. The
    * `label` and `description` such a declaration writes are kept for
-   * {@link gatherDeclared}, which puts them where the definition has none.
+   * {@link gatherLists}, which puts them where the definition has none.
    */
   private mergeNaming(target: KrsNode, held: KrsNode, incoming: KrsNode): void {
-    this.blocks.addStubTexts(target, incoming);
+    this.blocks.stubs.add(target, incoming);
     const mine = this.blocks.namingOf(held);
     const theirs = this.blocks.namingOf(incoming);
     if (!mine && !theirs) return;
@@ -490,7 +465,7 @@ export class NodeArrival {
     }
     this.blocks.standFor(target, source);
     // What a declaration without content behind `source` writes arrives too (#3720).
-    this.blocks.addStubTexts(target, source);
+    this.blocks.stubs.add(target, source);
     return target;
   }
 

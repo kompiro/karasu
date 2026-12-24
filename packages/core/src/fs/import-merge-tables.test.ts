@@ -350,6 +350,11 @@ const MERGED_WITHOUT_S3: Partial<Record<TopLevelKey, string>> = {
 
 const REOPEN_ROWS = Object.entries(REOPEN) as [ReopenKind, ReopenCase][];
 
+/** The named import of a kind that has one, as a list of zero or one. */
+function namedImportsOf(c: ReopenCase): ((child: string) => string)[] {
+  return typeof c.namedImport === "function" ? [c.namedImport] : [];
+}
+
 /** Which arrays merge two same-id blocks from two files into one. */
 async function arraysThatMergeById(): Promise<TopLevelKey[]> {
   const merging: TopLevelKey[] = [];
@@ -418,8 +423,7 @@ describe("every block kind reopened across files follows S3 / S4 (TPL-2168)", ()
       // Item 5: a named import that brings the block for one of its children
       // decides the block's value by the same rule, into a block already
       // there or before one arrives (#3720).
-      const named = c.namedImport;
-      if (typeof named === "function") {
+      for (const named of namedImportsOf(c)) {
         it.each(["y-first", "x-first"] as const)(
           `${property}: a named import of a child decides it by the same rule (%s)`,
           async (order) => {
@@ -432,7 +436,11 @@ describe("every block kind reopened across files follows S3 / S4 (TPL-2168)", ()
             });
             const result = await new ImportResolver(fs).resolve("/p/index.krs");
             expect(c.read(result.krsFile, property)).toBe("FromX");
-            expect(c.children(result.krsFile).sort()).toEqual(["FromXChild", "FromY", "FromZChild"]);
+            expect(c.children(result.krsFile).sort()).toEqual([
+              "FromXChild",
+              "FromY",
+              "FromZChild",
+            ]);
             const conflicts = result.diagnostics.filter(
               (d) => d.code === "system-property-conflict",
             );
