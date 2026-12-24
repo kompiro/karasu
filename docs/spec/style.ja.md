@@ -421,10 +421,9 @@ service[external] {
 }
 ```
 
-引数はファイルへのパスではなく、**登録済みアイコンの名前**です。組み込みのセット
-（マニフェスト `packages/core/icons/icons.json` にある `service`、`database`、
-`cloud-node`、`client-web`、`table`、`oci` など。アイコンモードが描くものと同じ
-アイコンです）は core 自身が登録するので、ブラウザ app、`karasu render`、VS Code
+引数はファイルへのパスではなく、**登録済みアイコンの名前**です。
+[組み込みアイコン](#組み込みアイコン)（アイコンモードが描くものと同じアイコンです）は
+core 自身が登録するので、ブラウザ app、`karasu render`、VS Code
 プレビュー、LSP のどの描画面でも同じ名前が同じアイコンに解決されます。ホストは
 独自のアイコンを追加できます（`resolveIconManifest` / `loadAndRegisterIcon`）。
 どの登録済みアイコンにも一致しない `url()` は宣言位置に `style-unknown-icon`
@@ -435,6 +434,50 @@ warning を出し、ノードは `box` にフォールバックします。
 そのホストのプロセスにしかありません。言語サーバと `karasu lint-style` は別プロセス
 で動くため、ホストが登録済みの名前を未登録として報告します（ホスト側の描画は正しい
 ままです）。アイコンを足す埋め込み利用者は、compile / validate より前に登録します。
+
+### 組み込みアイコン
+
+karasu が同梱するアイコンの名前の一覧です：
+
+<!-- gen:reference:builtin-icons — DO NOT EDIT. Generated from packages/core/src/shapes/builtin-icons.generated.ts; run `pnpm gen:reference`. -->
+| アイコン名 | 書き方 |
+|------------|--------|
+| `service` | `shape: url("service")` |
+| `client` | `shape: url("client")` |
+| `client-mobile` | `shape: url("client-mobile")` |
+| `client-web` | `shape: url("client-web")` |
+| `client-desktop` | `shape: url("client-desktop")` |
+| `client-cli` | `shape: url("client-cli")` |
+| `client-device` | `shape: url("client-device")` |
+| `client-extension` | `shape: url("client-extension")` |
+| `client-embed` | `shape: url("client-embed")` |
+| `user-card` | `shape: url("user-card")` |
+| `domain` | `shape: url("domain")` |
+| `resource` | `shape: url("resource")` |
+| `team` | `shape: url("team")` |
+| `member` | `shape: url("member")` |
+| `database` | `shape: url("database")` |
+| `queue-node` | `shape: url("queue-node")` |
+| `queue-card` | `shape: url("queue-card")` |
+| `cloud-node` | `shape: url("cloud-node")` |
+| `cloud-card` | `shape: url("cloud-card")` |
+| `usecase` | `shape: url("usecase")` |
+| `table` | `shape: url("table")` |
+| `api` | `shape: url("api")` |
+| `oci` | `shape: url("oci")` |
+| `lambda` | `shape: url("lambda")` |
+| `jar` | `shape: url("jar")` |
+| `war` | `shape: url("war")` |
+| `function` | `shape: url("function")` |
+| `assets` | `shape: url("assets")` |
+| `job` | `shape: url("job")` |
+| `artifact` | `shape: url("artifact")` |
+<!-- /gen:reference:builtin-icons -->
+
+> Related TPLs:
+> [TPL-1415](../test-perspectives/TPL-1415-shared-vocabulary-dual-representation.md)
+> — この表、アプリの reference、レジストリは同じ生成モジュールを読むので、ここに
+> 載る名前は必ず `url()` で解決できる。
 
 ### `url()` アイコンの描かれ方
 

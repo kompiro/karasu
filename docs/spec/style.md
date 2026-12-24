@@ -446,10 +446,9 @@ service[external] {
 ```
 
 The argument is the **name of a registered icon**, not a path to a file. The
-built-in set — the manifest at `packages/core/icons/icons.json` (`service`,
-`database`, `cloud-node`, `client-web`, `table`, `oci`, … — the same icons
-icon mode draws) — is registered by core itself, so it resolves the same on
-every surface: the browser app, `karasu render`, the VS Code preview, the LSP.
+[built-in icons](#built-in-icons) — the same ones icon mode draws — are
+registered by core itself, so they resolve the same on every surface: the
+browser app, `karasu render`, the VS Code preview, the LSP.
 A host may add its own icons on top (`resolveIconManifest` /
 `loadAndRegisterIcon`). A `url()` that names no registered icon is reported as
 a `style-unknown-icon` warning at the declaration and the node falls back to
@@ -461,6 +460,50 @@ live in that host's process only: the language server and `karasu lint-style`
 run elsewhere and report a name they registered as unknown, while the host
 draws it correctly. An embedder that adds icons registers them before it
 compiles or validates.
+
+### Built-in icons
+
+Every icon name karasu ships:
+
+<!-- gen:reference:builtin-icons — DO NOT EDIT. Generated from packages/core/src/shapes/builtin-icons.generated.ts; run `pnpm gen:reference`. -->
+| Icon name | Written as |
+|-----------|------------|
+| `service` | `shape: url("service")` |
+| `client` | `shape: url("client")` |
+| `client-mobile` | `shape: url("client-mobile")` |
+| `client-web` | `shape: url("client-web")` |
+| `client-desktop` | `shape: url("client-desktop")` |
+| `client-cli` | `shape: url("client-cli")` |
+| `client-device` | `shape: url("client-device")` |
+| `client-extension` | `shape: url("client-extension")` |
+| `client-embed` | `shape: url("client-embed")` |
+| `user-card` | `shape: url("user-card")` |
+| `domain` | `shape: url("domain")` |
+| `resource` | `shape: url("resource")` |
+| `team` | `shape: url("team")` |
+| `member` | `shape: url("member")` |
+| `database` | `shape: url("database")` |
+| `queue-node` | `shape: url("queue-node")` |
+| `queue-card` | `shape: url("queue-card")` |
+| `cloud-node` | `shape: url("cloud-node")` |
+| `cloud-card` | `shape: url("cloud-card")` |
+| `usecase` | `shape: url("usecase")` |
+| `table` | `shape: url("table")` |
+| `api` | `shape: url("api")` |
+| `oci` | `shape: url("oci")` |
+| `lambda` | `shape: url("lambda")` |
+| `jar` | `shape: url("jar")` |
+| `war` | `shape: url("war")` |
+| `function` | `shape: url("function")` |
+| `assets` | `shape: url("assets")` |
+| `job` | `shape: url("job")` |
+| `artifact` | `shape: url("artifact")` |
+<!-- /gen:reference:builtin-icons -->
+
+> Related TPLs:
+> [TPL-1415](../test-perspectives/TPL-1415-shared-vocabulary-dual-representation.md)
+> — this table, the in-app reference and the registry read one generated
+> module, so a name listed here is a name `url()` resolves.
 
 ### How a `url()` icon is drawn
 

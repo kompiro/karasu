@@ -109,9 +109,13 @@ CSS だけに新 variant を足すと Outline view が古いアイコンを出�
   色分けが lexer のキーワードとずれないこと（#3795）。キーワードは lexer の
   `KRS_KEYWORD_NAMES` から取り、テストは全キーワードを実際にトークン化する。
   lexer に無いのに色付く語は `store` だけに固定する。
+- `packages/core/src/builtins/reference.test.ts` — `lists exactly the icons core registers, each with the declaration that draws it`
+  が、reference の一覧（`docs/spec/style.md` の表とアプリの reference の元）と、レジストリに入る組み込みアイコンの
+  名前集合を両方向で突き合わせる（#2858）。
 
 ## 派生元 spec
 
 - [`docs/spec/i18n.md`](../spec/i18n.md) — core 節「組み込みアノテーションバッジのラベル」（ラベルの単一情報源は reference-data で、注入はそこからの生成で行う）
 - [`docs/spec/tags-annotations.md`](../spec/tags-annotations.md) — shape タグ節（infra sub-resource kind `table` / `queue-item` / `bucket` と shape タグ `[table]` / `[queue]` / `[storage]` は同じ語彙の 2 表現。`INFRA_SUB_KIND_TO_TAG`（`packages/core/src/resolver/style-resolver.ts`）が dot 記法 resource の shape を infra kind から推論するため、両表現は整合し続ける必要がある）
 - [`docs/spec/syntax.md`](../spec/syntax.md) — Infra layer 節（同上。infra leaf kind を追加・変更するときは shape タグ集合・shape registry・推論マップを同時に更新する）
+- [`docs/spec/style.md`](../spec/style.md) — 「Built-in icons」節（組み込みアイコンの名前の表。spec・アプリの reference・レジストリは `builtin-icons.generated.ts` の 1 つから出す）

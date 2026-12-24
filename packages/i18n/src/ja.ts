@@ -175,6 +175,10 @@ export const ja: Partial<Translations> = {
   "referencePanel.grouping.description": "説明",
   "referencePanel.grouping.membership": "所属の書き方",
   "referencePanel.grouping.properties": "プロパティ",
+  "referencePanel.icons.heading": "組み込みアイコン",
+  "referencePanel.icons.drawing": "アイコン",
+  "referencePanel.icons.name": "アイコン名",
+  "referencePanel.icons.example": "書き方",
   "referencePanel.signpost.description":
     "ここにあるのは「何が書けるか」。「いつ使うか」はガイド、「どう描かれるか」は Examples ギャラリーにある。",
   "referencePanel.signpost.guide.label": "ガイド ↗",

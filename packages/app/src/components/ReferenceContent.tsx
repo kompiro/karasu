@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react";
-import { getReference } from "@karasu-tools/core";
+import { getReference, renderPictogram } from "@karasu-tools/core";
 import type { GroupingConstructInfo, RefView } from "@karasu-tools/core";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -8,6 +8,7 @@ import { DOCS_SITE_ROUTES, docsSiteUrl } from "@karasu-tools/i18n";
 import type { ActiveView } from "../state/app-reducer.js";
 import { useTranslation } from "../i18n/index.js";
 import { useTheme } from "../theme/index.js";
+import { InjectedHtml } from "./InjectedHtml.js";
 
 type Tab = "syntax" | "styles" | "tags" | "builtin" | "samples";
 
@@ -245,8 +246,24 @@ function SyntaxTab({ activeView }: { activeView: ActiveView }) {
   );
 }
 
+/** The size the built-in pictograms are designed at. */
+const ICON_SIZE = 20;
+
+/**
+ * A built-in icon's pictogram: core's own markup, drawn with `currentColor`
+ * as the outline and the node detail panel do. The second color is the
+ * window's own background, which `usecase` cuts its U out with.
+ * Decorative: the icon's name is in the next cell.
+ */
+function BuiltinIcon({ name }: { name: string }) {
+  // Trusted markup: core's own icon set, not user input.
+  const html = renderPictogram(name, "currentColor", ICON_SIZE, "var(--bg-raised)");
+  if (html === undefined) return null;
+  return <InjectedHtml as="span" className="reference-icon" aria-hidden="true" html={html} />;
+}
+
 function StylesTab({ activeView }: { activeView: ActiveView }) {
-  const { locale } = useTranslation();
+  const { t, locale } = useTranslation();
   const ref = getReference(locale);
 
   return (
@@ -319,6 +336,32 @@ function StylesTab({ activeView }: { activeView: ActiveView }) {
               </td>
               <td>{s.description}</td>
               <td>{s.defaultFor ?? "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h3>{t("referencePanel.icons.heading")}</h3>
+      <table className="reference-table">
+        <thead>
+          <tr>
+            <th>{t("referencePanel.icons.drawing")}</th>
+            <th>{t("referencePanel.icons.name")}</th>
+            <th>{t("referencePanel.icons.example")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ref.builtinIcons.map((icon) => (
+            <tr key={icon.name}>
+              <td>
+                <BuiltinIcon name={icon.name} />
+              </td>
+              <td>
+                <code>{icon.name}</code>
+              </td>
+              <td>
+                <code>{icon.example}</code>
+              </td>
             </tr>
           ))}
         </tbody>

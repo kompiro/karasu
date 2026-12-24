@@ -265,6 +265,7 @@ export {
   type ThemedBadgeColor,
   type StylePropertyInfo,
   type ShapeInfo,
+  type BuiltinIconInfo,
   type DeployUnitKindInfo,
   type OrgKindInfo,
   type GroupingConstructInfo,
