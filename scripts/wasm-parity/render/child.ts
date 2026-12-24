@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { corePartsOf } from "./core-parts.ts";
 import { decode, encode } from "./encode.ts";
 import { withRenderFault } from "./faults.ts";
 import { RENDER_UNITS, type Answer, type RenderInput, type RenderSide } from "./units.ts";
@@ -13,9 +14,15 @@ async function loadSide(spec: string): Promise<RenderSide> {
   const [kind = "", where = "", fault] = spec.split("|");
   if (kind === "typescript") {
     const side: RenderSide = {};
+    const load = (path: string) => import(pathToFileURL(join(where, path)).href);
+    await load("renderer/shapes.ts");
+    const core = corePartsOf(
+      await load("renderer/port-frame.ts"),
+      await load("shapes/shape-registry.ts"),
+    );
     for (const [unit, { module, name, run }] of Object.entries(RENDER_UNITS)) {
-      const loaded = await import(pathToFileURL(join(where, module)).href);
-      side[unit as keyof RenderSide] = (args) => run(loaded[name], args);
+      const loaded = await load(module);
+      side[unit as keyof RenderSide] = (args) => run(loaded[name], args, core);
     }
     return fault === undefined ? side : withRenderFault(side, fault);
   }

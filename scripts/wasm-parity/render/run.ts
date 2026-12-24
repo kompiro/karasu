@@ -42,9 +42,14 @@ function recording(): string {
   }
   const key = hashOf(
     ...read.map((path) => must("git", ["rev-parse", `HEAD:${path}`])),
-    ...["record.setup.ts", "record.vitest.config.ts", "models.ts", "encode.ts", "units.ts"].map(
-      ownFile,
-    ),
+    ...[
+      "record.setup.ts",
+      "record.vitest.config.ts",
+      "models.ts",
+      "encode.ts",
+      "units.ts",
+      "routing.ts",
+    ].map(ownFile),
   );
   return cached(join(CACHE, `recorded-render-${key}`), (into) => {
     console.log("Recording what the core tests and all models draw (about 30 s, once)...");
@@ -107,7 +112,7 @@ async function corpusOf(reference: string): Promise<Corpus> {
   const text = inputs.map((input) => JSON.stringify(input)).join("\n");
   const file = join(CACHE, `corpus-render-${hashOf(text)}.jsonl`);
   if (!existsSync(file)) writeFileSync(file, text, { mode: 0o600 });
-  const own = ["child.ts", "units.ts", "encode.ts"].map(ownFile);
+  const own = ["child.ts", "units.ts", "routing.ts", "core-parts.ts", "encode.ts"].map(ownFile);
   const key = hashOf(file, REFERENCE, process.version, ...own);
   const expectedFile = join(CACHE, `expected-render-${key}.json`);
   if (!existsSync(expectedFile)) {

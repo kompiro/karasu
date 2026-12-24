@@ -26,8 +26,8 @@ export default defineConfig({
           out =
             out.replace(head, `function ${name}__original(`) +
             `\nexport function ${name}(...args: Parameters<typeof ${name}__original>): ReturnType<typeof ${name}__original> {` +
-            `\n  (globalThis as any).__karasuRecord?.(${JSON.stringify(unit)}, args);` +
-            `\n  return ${name}__original(...args);\n}\n`;
+            `\n  const done = (globalThis as any).__karasuRecord?.(${JSON.stringify(unit)}, args);` +
+            `\n  const value = ${name}__original(...args);\n  done?.();\n  return value;\n}\n`;
         }
         return out === code ? undefined : { code: out, map: null };
       },
