@@ -2,10 +2,10 @@
 // organizations and the use cases a matrix is built from, and how those views are drawn.
 import { physicalTargetsOf } from "../../../packages/core/src/spec/infra-index.ts";
 import { collectLegendUsage } from "../../../packages/core/src/legend/usage.ts";
-import { buildAllViewsSvg } from "../../../packages/core/src/renderer/drill-down-svg.ts";
 import { buildStyles } from "../../../packages/core/src/renderer/all-layers-svg.ts";
 import { renderDeploy } from "../../../packages/core/src/renderer/deploy-renderer.ts";
 import { renderMatrixAsSvg } from "../../../packages/core/src/renderer/matrix-svg.ts";
+import { renderOrgView } from "../../../packages/core/src/renderer/org-renderer.ts";
 import { renderOrgTreeView } from "../../../packages/core/src/renderer/org-tree-renderer.ts";
 import { renderTeamDependencyGraph } from "../../../packages/core/src/renderer/team-dependency-graph.ts";
 import { resolveStyles } from "../../../packages/core/src/resolver/style-resolver.ts";
@@ -16,6 +16,7 @@ import {
   type CrudMatrixOptions,
 } from "../../../packages/core/src/view/crud-matrix-extract.ts";
 import { extractModelDeployView } from "../../../packages/core/src/view/deploy-view-extract.ts";
+import { extractOrgView } from "../../../packages/core/src/view/org-view-extract.ts";
 import { extractTeamDependencies } from "../../../packages/core/src/view/team-dependency-extract.ts";
 import { withUnassignedSystem } from "../../../packages/core/src/view/unassigned-system.ts";
 import { randomFrom } from "../corpus.ts";
@@ -179,12 +180,14 @@ export function randomViews(seed: string): { krs: string; style: string } {
 
 /** Draws every view beside the system view, each with the viewer settings it has. */
 export function drawOtherViews(krsFile: KrsFile, imported: readonly StyleSheet[]): void {
-  const teams: string[] = [];
-  const walk = (team: TeamNode): void => {
-    teams.push(team.id);
-    for (const child of team.children) if (child.kind === "team") walk(child);
+  const paths: string[][] = [];
+  const walk = (team: TeamNode, parent: string[]): void => {
+    const path = [...parent, team.id];
+    paths.push(path);
+    for (const child of team.children) if (child.kind === "team") walk(child, path);
   };
-  for (const { teams: own } of krsFile.organizations) own.forEach(walk);
+  for (const { id, teams } of krsFile.organizations) for (const team of teams) walk(team, [id]);
+  const teams = paths.map((path) => path.at(-1)!);
   const systems = withUnassignedSystem(krsFile);
   const matrixOf = (options: CrudMatrixOptions) =>
     extractCrudMatrix(systems, options, physicalTargetsOf(krsFile));
@@ -194,18 +197,6 @@ export function drawOtherViews(krsFile: KrsFile, imported: readonly StyleSheet[]
     ["shape", "light"],
     ["icon", "dark"],
   ] as const) {
-    // The organization view, level by level.
-    buildAllViewsSvg(
-      krsFile,
-      undefined,
-      display,
-      undefined,
-      theme,
-      undefined,
-      undefined,
-      [],
-      imported,
-    );
     const { sheets } = buildStyles(display, undefined, theme, undefined, imported);
     const legends = {
       legends: krsFile.legends,
@@ -225,6 +216,10 @@ export function drawOtherViews(krsFile: KrsFile, imported: readonly StyleSheet[]
       });
     }
     const styles = resolveStyles(krsFile.systems, sheets, undefined, krsFile.organizations);
+    for (const path of [[], ...paths]) {
+      const slice = extractOrgView(krsFile.organizations, path);
+      renderOrgView(slice, styles, display, undefined, { ...legends, theme });
+    }
     const odd = teams.filter((_, i) => i % 2 === 1);
     for (const expanded of [[], odd, teams]) {
       renderOrgTreeView(krsFile.organizations, new Set(expanded), { styles, theme });

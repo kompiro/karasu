@@ -124,6 +124,8 @@ async function corpusOf(reference: string): Promise<Corpus> {
   const makers = [
     "corpus.ts",
     "render-mutations.ts",
+    "render-call.ts",
+    "lines.ts",
     "view-mutations.ts",
     "generated.ts",
     "generated-routing.ts",

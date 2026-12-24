@@ -1,9 +1,9 @@
 // Changes to a recorded call of a renderer beside the system view (#4257), on its
 // encoded arguments: diff states, texts and settings no drawn model has.
 import type { Random } from "../corpus.ts";
+import { joinShared, optionsAt, type Json } from "./render-call.ts";
 import type { RenderUnit } from "./units.ts";
 
-type Json = Record<string, unknown>;
 type Entries = [unknown, unknown][];
 
 const TEXTS = [
@@ -31,17 +31,17 @@ const some =
   (changesOf: (args: unknown[], of: Of, random: Random) => (() => void)[]): Change =>
   (args, random) => {
     const of: Of = (items) => items[random(items.length)]!;
-    const changes = changesOf(args, of, random);
-    for (let i = 1 + random(3); i > 0; i--) of(changes)();
+    joinShared(args);
+    // Asked again each time: a change may leave nothing for another to change.
+    for (let i = 1 + random(3); i > 0; i--) of(changesOf(args, of, random))();
   };
 
 const map = (entries: Entries) => ({ $: "Map", v: entries });
-const optionsAt = (args: unknown[], at: number) => (args[at] ??= {}) as Json;
 const isNode = (node: Json) => typeof node.id === "string" && typeof node.kind === "string";
 
-/** Texts and annotations of the nodes below `root`. A shared node may be changed in one place only. */
+/** Texts and annotations of the nodes below `root`. */
 function nodeChanges(root: unknown, of: Of, random: Random): (() => void)[] {
-  const nodes = below(root, (n) => isNode(n) && n.sameObject === undefined);
+  const nodes = below(root, isNode);
   if (nodes.length === 0) return [];
   return [
     () => (of(nodes).label = of(TEXTS)),

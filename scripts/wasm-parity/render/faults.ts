@@ -112,7 +112,8 @@ export const RENDER_FAULTS: Record<
   },
   "a wrong text": { units: DRAWN, plant: svg((s) => s.replace(/<\/text>/, ".</text>")) },
   "a line somewhere else": {
-    units: DRAWN,
+    // A matrix has no path.
+    units: DRAWN.filter((unit) => unit !== "matrix"),
     plant: svg((s) => s.replace(/ d="M\s*(-?\d+)/, (_, x) => ` d="M${Number(x) + 1}`)),
   },
   "a lost diagnostic": {

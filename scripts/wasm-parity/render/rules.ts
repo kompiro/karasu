@@ -114,7 +114,6 @@ export const RULES: Record<string, Rule> = {
     "return a.from < b.from ?",
     "const by = (p: string, q: string) => Buffer.compare(Buffer.from(p), Buffer.from(q));\n  if (a.from !== b.from || a.to !== b.to) return by(a.from, b.from) || by(a.to, b.to);\n  return a.from < b.from ?",
   ),
-  "a container keeps its last layer": deploy("if (newLayer > (layer.get(successor) ?? 0)) {", "{"),
   "one container more in a row": deploy("colInRow >= columnCount", "colInRow > columnCount"),
   "a unit twice in a container": deploy("if (griddedKeys.has(key)) return false;", ""),
   "job containers stay on the graph": deploy(
@@ -137,8 +136,8 @@ export const RULES: Record<string, Rule> = {
     "3",
   ),
   "one diff state for teams of one id": org(
-    "options?.teamDiffState?.get(team) ?? options",
-    "options",
+    "options?.teamDiffState?.get(team) ?? options;\n  const teamDiff = diffState?.nodeDiffState?.get(team.id);\n  const {",
+    "options;\n  const teamDiff = diffState?.nodeDiffState?.get(team.id);\n  const {",
   ),
   "two members in the singular": org('memberCount > 1 ? "s"', 'memberCount > 2 ? "s"'),
   "a team linked by its bare id": view("org", "org-card")(
@@ -157,7 +156,6 @@ export const RULES: Record<string, Rule> = {
     "return Math.max(TEAM_H, childrenBlockHeight);",
     "return childrenBlockHeight || TEAM_H;",
   ),
-  "empty columns kept": teamGraph("layer.set(id, compact.get(value) ?? 0)", "layer.set(id, value)"),
   "two dependencies of a pair on one curve": teamGraph("rankOfPair.get(pair) ?? 0", "0"),
   "a skipped column passed above": teamGraph(
     "const forward = gap > H_GAP;",

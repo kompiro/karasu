@@ -154,6 +154,30 @@ export function captureLayout(args: unknown[], core: CoreParts): { args: unknown
   return captureRender([slice, styles, undefined, ownerIndex, displayMode, undefined, plain]);
 }
 
+/**
+ * Makes the encoded copies of a shared object one object, so that a change to it
+ * is a change everywhere: `restoreShared` keeps the first copy only.
+ */
+export function joinShared<T>(whole: T): T {
+  const byNumber = new Map<unknown, unknown>();
+  const join = (value: unknown): unknown => {
+    if (!isObject(value)) return value;
+    const first = byNumber.get(value[SAME]);
+    if (first !== undefined) return first;
+    if (value[SAME] !== undefined) byNumber.set(value[SAME], value);
+    for (const [k, v] of Object.entries(value)) value[k] = join(v);
+    return value;
+  };
+  return join(whole) as T;
+}
+
+/** The options in encoded arguments, made where the call gave none. */
+export function optionsAt(args: unknown[], at: number): Json {
+  const given = args[at] as Json | undefined;
+  if (given === undefined || given.$ === "undefined") args[at] = {};
+  return args[at] as Json;
+}
+
 /** Undoes `SAME` in a decoded value. */
 export function restoreShared<T>(whole: T): T {
   const byNumber = new Map<unknown, unknown>();
