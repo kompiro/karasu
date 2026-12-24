@@ -211,6 +211,25 @@ describe("AT-0037 — Phase 5 LSP features", () => {
       );
     });
   });
+
+  // #3712: what the Problems panel renders as `karasu(KRS...)` with a link.
+  describe("AT-3712: diagnostic IDs", () => {
+    it("carries the ID and the catalog link through to the editor", async () => {
+      const doc = await openFixture("at-0037/syntax-error.krs");
+      await waitForLspReady(doc.uri);
+
+      const diags = await waitForDiagnostics(doc.uri, (d) => d.length > 0);
+      for (const { source, code } of diags) {
+        assert.strictEqual(source, "karasu");
+        assert.ok(typeof code === "object", "expected a code with a link target");
+        assert.match(String(code.value), /^KRS\d{3}$/);
+        assert.match(
+          code.target.toString(),
+          /^https:\/\/kompiro\.github\.io\/karasu\/(ja\/)?spec\/diagnostics\/$/,
+        );
+      }
+    });
+  });
 });
 
 describe("AT-1177 — Tidy Style formatting", () => {
