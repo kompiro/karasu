@@ -1,11 +1,28 @@
-// The form both sides are compared in (#4257). What is kept: every value, Map / Set contents in insertion
-// order, array order, -0 and non-finite numbers. What is dropped: properties
-// whose value is `undefined`, object key order, and shared references.
+// The form both sides are compared in (#4257). What is kept: every value, the
+// order of arrays, Map / Set entries and records keyed by the input's own names,
+// -0 and non-finite numbers. What is dropped: properties whose value is
+// `undefined`, the key order of objects with a fixed set of fields, and shared
+// references.
 
 export type Normal = null | boolean | number | string | Normal[] | { [key: string]: Normal };
 
 /** A key no AST field uses, so a Map never looks like a plain object. */
 const TAG = "$";
+
+/**
+ * Fields holding a record keyed by names from the input. Core reads their order
+ * (`style/serialize.ts`, `style/value-validator.ts`, the formatter), so it is
+ * compared. `properties` is one only in a style rule; a node's is a fixed shape.
+ */
+const RECORDS = new Set(["declarationLocs", "declarationTrivia", "valueNodes", "annotationParams"]);
+
+const isRecord = (owner: object, key: string) =>
+  RECORDS.has(key) || (key === "properties" && "declarationLocs" in owner);
+
+function record(value: object, inner: (v: unknown) => Normal): Normal {
+  const entries = Object.entries(value).filter(([, v]) => v !== undefined);
+  return { [TAG]: "Record", v: entries.map(([k, v]) => [k, inner(v)]) };
+}
 
 export function normalize(value: unknown): Normal {
   if (value === null || typeof value === "boolean" || typeof value === "string") return value;
@@ -20,10 +37,17 @@ export function normalize(value: unknown): Normal {
   }
   if (value instanceof Set) return { [TAG]: "Set", v: [...value].map(normalize) };
   if (typeof value === "object") {
-    const out: { [key: string]: Normal } = {};
+    // No prototype, so that a `__proto__` property is kept like any other.
+    const out = Object.create(null) as { [key: string]: Normal };
     for (const key of Object.keys(value).sort()) {
       const v = (value as Record<string, unknown>)[key];
-      if (v !== undefined) out[key] = normalize(v);
+      if (v === undefined) continue;
+      if (typeof v === "object" && v !== null && isRecord(value, key)) {
+        // `annotationParams` holds one record of parameters per annotation.
+        const inner =
+          key === "annotationParams" ? (p: unknown) => record(p as object, normalize) : normalize;
+        out[key] = record(v, inner);
+      } else out[key] = normalize(v);
     }
     return out;
   }

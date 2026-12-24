@@ -23,7 +23,8 @@ let pending: string[] = [];
 const isSweep = (source: string) => source.length <= 6 && /[^\x20-\x7e\n\t]/.test(source);
 
 function write(unit: Unit, args: unknown[]): void {
-  if (typeof args[0] !== "string" || isSweep(args[0])) return;
+  if (typeof args[0] !== "string") return;
+  if (unit.endsWith("lexer") && isSweep(args[0])) return;
   const line = JSON.stringify({ unit, args: args.map((a) => a ?? null) });
   if (seen.has(line)) return;
   seen.add(line);

@@ -33,7 +33,8 @@ function utf8Offsets(source: string): number[] {
 interface Fault {
   /** The units whose comparison must see it. */
   units: Unit[];
-  plant: (value: unknown, source: string) => void;
+  /** `previous` is the source of the call before. */
+  plant: (value: unknown, source: string, previous: string) => void;
 }
 
 export const FAULTS: Record<string, Fault> = {
@@ -90,6 +91,38 @@ export const FAULTS: Record<string, Fault> = {
         }
       }),
   },
+  "a dropped Latin-1 sign": {
+    units: ["krs-lexer"],
+    plant: (value) =>
+      each(value, (node) => {
+        if (Array.isArray(node.tokens)) {
+          node.tokens = (node.tokens as Json[]).filter((token) => token.value !== "\u00a7");
+        }
+      }),
+  },
+  "a joiner cut from a Bengali word": {
+    units: ["krs-lexer", "style-lexer"],
+    plant: (value) =>
+      each(value, (node) => {
+        if (typeof node.value === "string") {
+          node.value = node.value.replace(/(\p{scx=Bengali})\u200d/gu, "$1");
+        }
+      }),
+  },
+  "declarations in another order": {
+    units: ["style-parser"],
+    plant: (value) =>
+      each(value, (node) => {
+        if (node.declarationLocs === undefined) return;
+        node.properties = Object.fromEntries(Object.entries(node.properties as Json).reverse());
+      }),
+  },
+  "a wrong answer after a very deep input": {
+    units: ["krs-lexer", "style-lexer", "krs-parser", "style-parser"],
+    plant: (value, _source, previous) => {
+      if (/^\{{20000}/.test(previous)) each(value, (node) => delete node.loc);
+    },
+  },
   "one character in the wrong class": {
     units: ["char-classes"],
     plant: (value, source) => {
@@ -103,12 +136,15 @@ export const FAULTS: Record<string, Fault> = {
 export function withFault(side: Implementation, name: string): Implementation {
   const fault = FAULTS[name];
   if (fault === undefined) throw new Error(`no fault named ${name}`);
+  let last = "";
   return Object.fromEntries(
     Object.entries(side).map(([unit, entry]) => [
       unit,
       (source: string, ...rest: (string | undefined)[]) => {
+        const previous = last;
+        last = source;
         const value = entry(source, ...rest);
-        fault.plant(value, source);
+        fault.plant(value, source, previous);
         return value;
       },
     ]),
