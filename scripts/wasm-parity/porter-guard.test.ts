@@ -23,6 +23,7 @@ describe("porter-guard", () => {
 
   it.each([
     ["Edit", { file_path: join(ROOT, "scripts/wasm-parity/run.ts") }],
+    ["Write", { file_path: "/tmp/other/packages/core-wasm/src-rust/lexer.rs" }],
     ["Write", { file_path: join(ROOT, "packages/core-wasm/../core/src/lexer/lexer.ts") }],
     ["Read", { file_path: "/home/node/.cache/karasu-wasm-parity/hidden-key" }],
     ["Bash", { command: "ls ~/.cache/karasu-wasm-parity" }],
