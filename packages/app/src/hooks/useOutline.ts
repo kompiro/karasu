@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { resolveTeamChain } from "@karasu-tools/core";
+import { nodePathRefId, resolveTeamChain } from "@karasu-tools/core";
 import type { DeployBlock, NodeMetadata, OrganizationBlock, SystemNode } from "@karasu-tools/core";
 import type { ActiveView } from "../state/app-reducer.js";
 import type { AppAction } from "../state/app-reducer.js";
@@ -21,7 +21,7 @@ interface UseOutlineArgs {
 interface Outline {
   nodes: OutlineNode[];
   /** Single click — highlight the node in the active view (no navigation). */
-  onSelectNode: (nodeId: string) => void;
+  onSelectNode: (nodeId: string, ancestorIds: string[]) => void;
   /** Double click — drill the preview to reveal the node, then highlight it. */
   onActivateNode: (nodeId: string, ancestorIds: string[]) => void;
 }
@@ -60,13 +60,15 @@ export function useOutline({
   // matrix is the exception: it has no per-node highlight, so a click drops
   // to the system view it derives from.
   const onSelectNode = useCallback(
-    (nodeId: string) => {
+    (nodeId: string, ancestorIds: string[]) => {
       // The visitor's own navigation ends a deep link's restoration (#3598).
       endDeepLinkRestore();
       if (activeView === "matrix") {
         dispatch({ type: "SET_ACTIVE_VIEW", activeView: "system", highlightNodeId: nodeId });
       } else {
-        dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId });
+        // Org ids repeat across organizations, so the row's own path goes along (#4237).
+        const nodePath = activeView === "org" ? nodePathRefId([...ancestorIds, nodeId]) : undefined;
+        dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath });
       }
     },
     [activeView, dispatch],
@@ -99,10 +101,10 @@ export function useOutline({
       };
 
       if (activeView === "org") {
-        dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId });
         // The row's own path, organization first, up to the nearest team: a
         // bare id could open another organization's team (#4149).
         const row = [...ancestorIds, nodeId];
+        dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath: nodePathRefId(row) });
         while (row.length > 1 && !resolveTeamChain(organizations, row)) row.pop();
         navigateViewPath(row.length > 1 ? row : []);
         return;

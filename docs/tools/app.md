@@ -267,7 +267,8 @@ the toolbar made it wrap to a second row at ordinary window widths.
 - **Dependencies** (Org view, when the model declares an `organization`) — swap
   the org grid for the **derived** team-dependency graph: which teams depend on
   which, joined from `owns` and the logical edges. Nothing in `.krs` declares
-  these; `karasu team-dependencies` prints the same derivation as a table. A
+  these; `karasu team-dependencies` prints the same derivation as a table. Two
+  teams that share an id and a name are written with their organization (`A.T`). A
   solid arrow is a `sync` dependency and a dashed one `async`; a muted arrow is
   a pair where one team sits inside the other in the org tree. The footer says
   how many endpoints resolved to no team, so a sparse graph reads as an

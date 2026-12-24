@@ -1,5 +1,6 @@
 import type { KrsFile, KrsNode } from "../types/ast.js";
 import { topLevelHomes } from "./merge-identity.js";
+import { StubTextRecord, type StubTexts } from "./stub-texts.js";
 import { Twins, type Twin } from "./twins.js";
 
 /**
@@ -61,6 +62,8 @@ export class BlockOwnership {
   private standings = new WeakMap<KrsNode, ReadonlySet<KrsNode>>();
   private ownStandings = new WeakMap<KrsNode, Set<KrsNode>>();
   private namings = new WeakMap<KrsNode, Naming>();
+  /** The `label` and `description` of the declarations without content behind each block. */
+  readonly stubs = new StubTextRecord((node) => this.isBareDeclaration(node));
   /** What each place for a service was made from, whose facets it shows. */
   private placeFor = new WeakMap<KrsNode, KrsNode>();
   /** The blocks already merged into each block, so one arriving again costs nothing. */
@@ -144,6 +147,22 @@ export class BlockOwnership {
     return naming;
   }
 
+  /**
+   * The `label` and `description` the service `node` shows (#3720). Its
+   * definition is its body, or for a place the first declaration with content a
+   * path import went through, as written: never what a merge filled in. What the
+   * definition writes wins; a declaration without content fills only what it
+   * lacks. Asked once nothing more arrives.
+   */
+  textsShown(node: KrsNode): StubTexts | undefined {
+    const standsFor = !this.bodyOf(node) && this.standings.has(node);
+    return this.stubs.shown(node, this.definitionOf(node), standsFor);
+  }
+
+  private definitionOf(node: KrsNode): KrsNode | undefined {
+    return this.bodyOf(node) ?? this.standings.get(node)?.values().next().value;
+  }
+
   /** Whether a declaration of `node` arrived, and not only parts of one. */
   private isDeclared(node: KrsNode): boolean {
     return this.bodyOf(node) !== undefined || this.namingOf(node) !== undefined;
@@ -162,6 +181,7 @@ export class BlockOwnership {
     this.ownerOf.set(place, owner);
     this.bodies.set(place, null);
     if (declaration.kind === "service") this.placeFor.set(place, declaration);
+    this.stubs.copy(declaration, place);
     this.inheritTwin(place, declaration);
     this.inheritStanding(place, declaration);
     this.onCopy(place, declaration);
@@ -229,6 +249,7 @@ export class BlockOwnership {
     if (placeFor) this.placeFor.set(by, placeFor);
     const naming = this.namingOf(block);
     if (naming) this.namings.set(by, naming);
+    this.stubs.copy(block, by);
     // A record this merge made moves along. Wrapped in another for every block
     // that comes and goes at one position, none of them would ever be let go.
     if (naming?.from && naming.of === block && this.ownerOf.get(block) === owner) naming.of = by;
@@ -267,12 +288,13 @@ export class BlockOwnership {
 
   /**
    * Whether `incoming` is a declaration without content, and one that arrived at
-   * `held` before has every tag, annotation and facet it could give. There can be
-   * very many of those, and they can arrive again in every file, so `held` is not
-   * even copied for one.
+   * `held` before has every tag, annotation, facet, `label` and `description` it
+   * could give. There can be very many of those, and they can arrive again in
+   * every file, so `held` is not even copied for one.
    */
   saysNothingNew(held: KrsNode, incoming: KrsNode): boolean {
     if (incoming.children.length > 0 || this.bodyOf(incoming)) return false;
+    if (this.stubs.givesNew(held, incoming)) return false;
     const [mine, theirs] = [this.namingOf(held), this.namingOf(incoming)];
     return mine !== undefined && theirs !== undefined && !addsTo(mine, theirs);
   }
@@ -283,6 +305,7 @@ export class BlockOwnership {
    * content behind it.
    */
   isRestatedBy(held: KrsNode, node: KrsNode): boolean {
+    if (this.stubs.changesShown(held, node, this.definitionOf(held))) return true;
     const body = this.bodyOf(held) ? undefined : this.bodyOf(node);
     const [mine, arriving] = [this.namingOf(held), this.namingOf(node)];
     const theirs = arriving === mine ? undefined : arriving;

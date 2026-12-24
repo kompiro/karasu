@@ -32,6 +32,8 @@ export interface ActiveViewData {
   highlightedNodeId?: string | null;
   /** The attribute `highlightedNodeId` is matched against, set by its producer (#2818). */
   highlightAttribute?: HighlightAttribute;
+  /** The card's `data-node-path`; tells two org cards of one id apart (#4237). */
+  highlightedNodePath?: string | null;
   onClearHighlight?: () => void;
   /** "Show All Layers" SVG for the active view — system / org only. */
   allLayersSvg?: string;
@@ -41,7 +43,7 @@ export interface ActiveViewData {
   /** system: click a service's deploy badge → switch to deploy. */
   onDeployButtonClick?: (serviceId: string) => void;
   /** system: click a node's team badge → switch to org. */
-  onTeamButtonClick?: (teamId: string) => void;
+  onTeamButtonClick?: (teamId: string, teamPath?: readonly string[]) => void;
   /** system: click a category control → collapse/expand it (#1821). */
   onCategoryToggle?: (category: CategoryId) => void;
   /** system: click a group ⊖/⊕ control (#1858). */
@@ -117,6 +119,7 @@ export function selectActiveViewData(ctx: PreviewContextValue): ActiveViewData {
         onBreadcrumbNavigate: orgView.onBreadcrumbNavigate,
         highlightedNodeId: orgView.highlightedNodeId,
         highlightAttribute: orgView.highlightAttribute,
+        highlightedNodePath: orgView.highlightedNodePath,
         onClearHighlight: orgView.onClearHighlight,
         allLayersSvg: ctx.orgAllLayersSvg,
         getDrillDownSvg: ctx.getOrgDrillDownSvg,

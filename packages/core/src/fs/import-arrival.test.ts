@@ -21,8 +21,9 @@ import { topLevelHomes } from "./merge-identity";
 // `BY_DESIGN` lists the pairs that break one of them on purpose. A pair listed
 // there has to still break it.
 //
-// Not compared: which declaration's `label`, tags, facets and boundaries win
-// (#3720, #3809, #4070).
+// Not compared: which declaration's `label`, tags, facets and boundaries win.
+// The files the entry imports are at the same distance from it, so even the
+// `label` of a `system` goes by the order of the lines there (#3809, #4070).
 
 type Files = Record<string, string>;
 

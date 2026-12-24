@@ -107,7 +107,7 @@ scope:
 - **宣言側で畳む**: `parseFacetsList` の `if (!existing.includes(id)) existing.push(id)`、
   `parseRealizesList` の `nodePathIdentityKey` による同一 path の除去。formatter は畳んだ後の
   AST を出力するので、canonical 形も自動的に 1 件になる
-- **派生 index で畳む**: `buildOwnerIndex` の `if (current === team.id) continue`、
+- **派生 index で畳む**: `buildOwnerIndex` の `if (current === owner) continue`、
   `buildBoundaryMembership` の「同じ boundary の再掲は追加のエントリにしない」。
   ここで畳むのは、**別の**主体が同じ相手を指した場合に診断を出す判定と同じ場所だから
 - **解決層で畳む**: `deriveDeliversEdges` の `seen` セット、`extractDeployView` の

@@ -29,7 +29,7 @@ fence する。team が複数 system をまたいで `owns` する場合、各 s
 > ✅ Automated by `packages/core/src/renderer/group-by-render.test.ts` (suite-wide) — "draws the team frames at the root (was 0 frames before the fix)"
 
 - [x] Issue の repro（Shop + PaymentGateway、cross-system charge エッジ）で `groupBy: "team"` を渡すと
-      `__group_payments__` / `__group_catalog__` のフレームが描かれ、`data-group="true"` が 2 個
+      `__group_["Org","payments"]__` / `__group_["Org","catalog"]__` のフレームが描かれ、`data-group="true"` が 2 個
 - [x] どの team も所有しないノード（`PaymentService`）にはフレームが描かれない
 
 ### AC-2: 全ノードちょうど一度配置（TPL-1738: totality）
@@ -48,7 +48,7 @@ fence する。team が複数 system をまたいで `owns` する場合、各 s
 
 > ✅ Automated by `packages/core/src/renderer/group-by-render.test.ts` (suite-wide) — "collapses a team to a stub at the root, folding its members"
 
-- [x] `collapsedGroups: {payments}` で payments の members（Billing/Wallet）が `__group_collapsed_payments__`
+- [x] `collapsedGroups: {payments}` で payments の members（Billing/Wallet）が `__group_collapsed_["Org","payments"]__`
       stub 1 個に畳まれ `payments (2)` を表示、catalog は展開・フレーム維持
 
 ### AC-5: system をまたぐ team は system ごとに 1 フレーム
@@ -63,7 +63,7 @@ fence する。team が複数 system をまたいで `owns` する場合、各 s
 > ✅ Automated by `packages/core/src/renderer/group-by-render.test.ts` (suite-wide) — "re-anchors a cross-system edge from a collapsed team onto its stub"
 
 - [x] cross-system edge の端点が collapse で stub に畳まれても、edge は drop されず stub に再アンカー
-      されて描かれる（`data-edge-from="__group_collapsed_<team>__"` → cross-system target）— TPL-1738
+      されて描かれる（`data-edge-from="__group_collapsed_<sys>_["<org>","<team>"]__"` → cross-system target）— TPL-1738
 - [x] 非 collapse では従来どおり（`crossSystemRemap` 空 → byte-identical、authored parallel edge も温存）
 
 ### AC-7: system をまたぐ team を collapse すると system ごとに独立した stub を保つ
@@ -71,7 +71,7 @@ fence する。team が複数 system をまたいで `owns` する場合、各 s
 > ✅ Automated by `packages/core/src/renderer/group-by-render.test.ts` (suite-wide) — "keeps a distinct stub per system when a spanning team is collapsed"
 
 - [x] 複数 system に owns が跨る team を collapse すると、各 system に 1 つずつ stub が描かれ
-      （stub id は生成時点で `__group_collapsed_<sys>_<team>__` と system scope 化）、上書きで消えない（全域性）
+      （stub id は生成時点で `__group_collapsed_<sys>_["<org>","<team>"]__` と system scope 化）、上書きで消えない（全域性）
 
 ### AC-8: 手動（描画の目視確認）
 

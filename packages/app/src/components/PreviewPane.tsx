@@ -15,7 +15,8 @@ import type {
   NodeDiffMeta,
   CategoryId,
 } from "@karasu-tools/core";
-import { parseNodePathRefId } from "@karasu-tools/core";
+import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
+import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 import { EdgeDetailPanel, type SingleEdgeDetail } from "./EdgeDetailPanel.js";
@@ -58,7 +59,7 @@ interface PreviewPaneProps {
   /** Called when user clicks the deploy button on a system node to cross-navigate to deploy view */
   onDeployButtonClick?: (serviceId: string) => void;
   /** Called when user clicks the team label on a system node to cross-navigate to org view */
-  onTeamButtonClick?: (teamId: string) => void;
+  onTeamButtonClick?: (teamId: string, teamPath?: readonly string[]) => void;
   /** Called when user clicks a category ⊖/⊕ control to collapse/expand it (#1821). */
   onCategoryToggle?: (category: CategoryId) => void;
   onGroupToggle?: (groupId: string) => void;
@@ -83,13 +84,15 @@ interface PreviewPaneProps {
    * highlight meant for the container (TPL-2818).
    */
   highlightAttribute?: HighlightAttribute;
+  /** The card's `data-node-path`; tells two org cards of one id apart (#4237). */
+  highlightedNodePath?: string | null;
   /** Called when a node interaction or a click on the diagram background clears the cross-navigation highlight */
   onClearHighlight?: () => void;
   /**
    * Jumps to the node's definition: the detail panel's "Jump to editor", and a
    * Cmd/Ctrl+click on the node (ADR-177, #3311). Unset, neither is offered.
    */
-  onJumpToEditor?: (nodeId: string) => void;
+  onJumpToEditor?: (nodeId: string, nodePath?: string | null) => void;
   /**
    * Per-node diff metadata from `compileSystemDiff`. When provided, the
    * detail panel surfaces the before/after annotation list as +/- lines
@@ -182,6 +185,7 @@ export function PreviewPane({
   onOwnedServiceClick,
   highlightedNodeId,
   highlightAttribute = "data-node-id",
+  highlightedNodePath = null,
   onClearHighlight,
   onJumpToEditor,
   nodeDiff,
@@ -468,7 +472,8 @@ export function PreviewPane({
       if (teamButton && onTeamButtonClick) {
         const teamId = teamButton.getAttribute("data-team-button");
         if (teamId) {
-          onTeamButtonClick(teamId);
+          const teamPath = teamButton.getAttribute("data-team-path");
+          onTeamButtonClick(teamId, teamPath ? parseNodePathRefId(teamPath) : undefined);
           return;
         }
       }
@@ -485,7 +490,7 @@ export function PreviewPane({
       }
 
       // Group collapse/expand control (Issue #1858): ⊖/⊕ on a team boundary
-      // frame. The attribute carries the team id to toggle.
+      // frame. The attribute carries the key of the group to toggle.
       const groupControl = target.closest("[data-collapse-group]");
       if (groupControl && onGroupToggle) {
         const groupId = groupControl.getAttribute("data-collapse-group");
@@ -515,7 +520,8 @@ export function PreviewPane({
       if (teamCard && onTeamToggle) {
         const teamId = teamCard.getAttribute("data-team-id");
         if (teamId) {
-          onTeamToggle(teamId);
+          const teamPath = teamCard.getAttribute("data-node-path");
+          onTeamToggle(teamPath ? teamKey(parseNodePathRefId(teamPath)) : teamId);
           return;
         }
       }
@@ -543,10 +549,11 @@ export function PreviewPane({
         const realizedId = target
           .closest("[data-realized-node-id]")
           ?.getAttribute("data-realized-node-id");
-        const cardId = target.closest("[data-node-id]")?.getAttribute("data-node-id");
+        const card = target.closest("[data-node-id]");
+        const cardId = card?.getAttribute("data-node-id");
         const jumpNodeId = realizedId || (cardId && !cardId.includes("::") ? cardId : null);
         if (jumpNodeId) {
-          onJumpToEditor(jumpNodeId);
+          onJumpToEditor(jumpNodeId, realizedId ? null : card?.getAttribute("data-node-path"));
           return;
         }
       }
@@ -622,29 +629,9 @@ export function PreviewPane({
 
   // `InjectedHtml` keeps one `{ __html }` object per distinct `svg`, so the
   // diagram is re-injected exactly when `svg` changes (#2789). The highlight
-  // effect below lists `svg` for the same reason, so the two move together.
+  // hook below lists `svg` for the same reason, so the two move together.
 
-  // Apply highlight to the element that stands for the node after SVG injection
-  useEffect(() => {
-    if (!svgRef.current) return;
-
-    // Clear previous highlights
-    const prev = svgRef.current.querySelectorAll(".karasu-highlighted");
-    prev.forEach((el) => el.classList.remove("karasu-highlighted"));
-
-    if (!highlightedNodeId) return;
-
-    // One attribute, chosen by the pane's view (#2818). No fallback to another
-    // attribute: the id spaces differ, and a miss must stay a miss.
-    const target = svgRef.current.querySelector(
-      `[${highlightAttribute}="${CSS.escape(highlightedNodeId)}"]`,
-    );
-    if (target) target.classList.add("karasu-highlighted");
-    // `svg` is a trigger, not a value this body reads: re-rendering the
-    // diagram replaces the DOM nodes, so the highlight has to be re-applied
-    // to the new ones. Dropping it would leave the class on a detached node.
-    // eslint-disable-next-line react/exhaustive-effect-dependencies
-  }, [highlightedNodeId, highlightAttribute, svg]);
+  useNodeHighlight(svgRef, svg, highlightedNodeId, highlightAttribute, highlightedNodePath);
 
   const closeFocus = useCallback(() => {
     setFocusTrail([]);
@@ -726,7 +713,11 @@ export function PreviewPane({
             onClose={() => setDetailPanel(null)}
             onNavigateToDeploy={onDeployButtonClick}
             onNavigateToOrg={onTeamButtonClick}
-            onJumpToEditor={onJumpToEditor ? () => onJumpToEditor(detailPanel.nodeId) : undefined}
+            onJumpToEditor={
+              onJumpToEditor
+                ? () => onJumpToEditor(detailPanel.nodeId, detailPanel.nodePath)
+                : undefined
+            }
             annotationDiff={
               (
                 (detailPanel.nodePath !== null

@@ -1204,8 +1204,8 @@ describe("buildDrillDownSvg with groupBy: team (#1879)", () => {
       undefined,
       "team",
     );
-    expect(svg).toContain('data-container-id="__group_payments__"');
-    expect(svg).toContain('data-container-id="__group_catalog__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;payments&quot;]__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;catalog&quot;]__"');
     // Root level: payments + catalog. Billing's drill level: a third frame
     // around the owned BillingDomain (#1983 — grouping resolves per level).
     expect(svg.match(/data-group="true"/g)?.length).toBe(3);
@@ -1247,8 +1247,8 @@ describe("buildAllViewsSvg with groupBy: team (#1879)", () => {
     // System pane levels get grouped — root (payments + catalog) plus
     // Billing's drill level (payments around BillingDomain, #1983). No
     // collapse.
-    expect(svg).toContain('data-container-id="__group_payments__"');
-    expect(svg).toContain('data-container-id="__group_catalog__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;payments&quot;]__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;catalog&quot;]__"');
     expect(svg.match(/data-group="true"/g)?.length).toBe(3);
     expect(svg).not.toContain("__group_collapsed_");
   });

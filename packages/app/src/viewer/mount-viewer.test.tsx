@@ -236,16 +236,29 @@ describe("mountViewer — host callbacks", () => {
 
     // Cmd+click on a drillable node jumps instead of drilling (ADR-177).
     click(el, node(el, "Api")!, { metaKey: true });
-    expect(onRevealNode).toHaveBeenLastCalledWith("Api", ENTRY);
+    expect(onRevealNode).toHaveBeenLastCalledWith("Api", ENTRY, undefined);
     expect(node(el, "Web")).not.toBeNull();
 
     // A node from an imported file names that file, not the entry.
     click(el, node(el, "Billing")!, { ctrlKey: true });
-    expect(onRevealNode).toHaveBeenLastCalledWith("Billing", "/p/billing.krs");
+    expect(onRevealNode).toHaveBeenLastCalledWith("Billing", "/p/billing.krs", undefined);
 
     click(el, node(el, "Web")!);
     fireEvent.click(await screen.findByText(/Jump to editor/));
-    expect(onRevealNode).toHaveBeenLastCalledWith("Web", ENTRY);
+    expect(onRevealNode).toHaveBeenLastCalledWith("Web", ENTRY, undefined);
+  });
+
+  it("hands the host the path of the team that was clicked, among teams of one id (#4237)", async () => {
+    const onRevealNode = vi.fn<(id: string, file: string, orgPath?: readonly string[]) => void>();
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      ENTRY,
+      "organization A { team T { member x {} } } organization B { team T { member y {} } }",
+    );
+    const el = mount({ fs, entryPath: ENTRY, onRevealNode });
+    await waitFor(() => expect(el.querySelector("[data-node-path='B.T']")).not.toBeNull());
+    click(el, el.querySelector("[data-node-path='B.T']")!, { metaKey: true });
+    expect(onRevealNode).toHaveBeenLastCalledWith("T", ENTRY, ["B", "T"]);
   });
 
   it("hands external links to onOpenExternal instead of following them", async () => {

@@ -45,7 +45,7 @@ interface SystemViewData {
   /** Called when user clicks the deploy button on a service node */
   onDeployButtonClick?: (serviceId: string) => void;
   /** Called when user clicks the team label on a service/domain node */
-  onTeamButtonClick?: (teamId: string) => void;
+  onTeamButtonClick?: (teamId: string, teamPath?: readonly string[]) => void;
   /** Called when user clicks a category control to collapse/expand it (#1821). */
   onCategoryToggle?: (category: CategoryId) => void;
   /** Called when the user clicks a group ⊖/⊕ control to collapse/expand a team (#1858). */
@@ -120,6 +120,8 @@ interface OrgViewData {
   onBreadcrumbNavigate: (path: string[]) => void;
   highlightedNodeId?: string | null;
   highlightAttribute?: HighlightAttribute;
+  /** The card's `data-node-path`; tells two org cards of one id apart (#4237). */
+  highlightedNodePath?: string | null;
   onClearHighlight?: () => void;
   /** Called when user clicks an owned service link on a team node to cross-navigate to system view */
   onOwnedServiceClick?: (serviceId: string) => void;
@@ -182,7 +184,7 @@ export interface PreviewContextValue {
   previewFocused: boolean;
   onPreviewFocusToggle: () => void;
   /** "Jump to editor" in the detail panel and Cmd/Ctrl+click on a node (ADR-177). */
-  onJumpToEditor?: (nodeId: string) => void;
+  onJumpToEditor?: (nodeId: string, nodePath?: string | null) => void;
 
   isOrgTreeViewOpen: boolean;
   onOrgTreeViewToggle: () => void;

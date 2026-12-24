@@ -5,8 +5,9 @@
 // only import paths were adjusted from "./x" to "../x" for the new location.
 // ---------------------------------------------------------------------------
 
-import type { ParseResult, KrsFile, Diagnostic, KrsNode, DeployNode } from "../types/ast.js";
+import type { ParseResult, KrsFile, Diagnostic, KrsNode } from "../types/ast.js";
 import { DEPLOY_AFFORDANCE_KIND_SET, OWNABLE_KIND_SET } from "../types/ast.js";
+import { displayGroupId, collapsedTeamKeys, teamPathOf } from "../types/group-key.js";
 import type { StyleSheet, ResolvedStyles } from "../types/style.js";
 import type { FileSystemProvider } from "../fs/types.js";
 import { Parser } from "../parser/parser.js";
@@ -56,9 +57,9 @@ import { withLazyTeamDependencies } from "./lazy-team-dependencies.js";
 import { ImportResolver } from "../fs/import-resolver.js";
 import { getBuiltinStyleSheet, type AnnotationBadgeLabels } from "../builtins/default-style.js";
 import { withDisplayModeSheet } from "../builtins/display-mode-sheets.js";
-import { bareIdView, nodePathKey, nodePathRefId } from "../parser/node-path.js";
+import { bareIdView, nodePathRefId } from "../parser/node-path.js";
 import "../renderer/shapes.js"; // ensure built-in shapes are registered
-import type { DeployViewSlice } from "../view/deploy-view-extract.js";
+import { buildDeployNodeMetadata } from "./deploy-node-metadata.js";
 import { summarizeDescription } from "../renderer/description-summary.js";
 import type { EmptyStateLabels } from "../renderer/empty-state-labels.js";
 import { physicalTargetsOf } from "../spec/infra-index.js";
@@ -153,6 +154,7 @@ function _compileFromPreparedInput(
         ...modelAnchors(krsFile),
         organizations: krsFile.organizations,
         ownerIndex: krsFile.ownerIndex,
+        orgFileIndexByPath: krsFile.orgFileIndexByPath,
         styles,
       },
       krsFile,
@@ -188,7 +190,7 @@ function _compileFromPreparedInput(
   const serviceIdsWithDeploy = new Set(
     deploySliceForStyle.containers.flatMap((c) => (c.nodeId === undefined ? [] : [c.nodeId])),
   );
-  const ownerIndex = krsFile.ownerIndex;
+  const ownerIndex = krsFile.ownerTeamKeys;
   const teamLabels = buildTeamLabelIndex(krsFile);
 
   if (diagramType === "deploy") {
@@ -255,6 +257,7 @@ function _compileFromPreparedInput(
     krsFile.nodePathRanking,
   );
   mergeResolvedStyleWarnings(styles);
+  const declaredGroupOrder = declaredGroupOrderOf(krsFile, groupBy);
   const svg = render(viewSlice, styles, serviceIdsWithDeploy, ownerIndex, displayMode, undefined, {
     emptyLabels: emptyStateLabels,
     legends: krsFile.legends,
@@ -270,10 +273,13 @@ function _compileFromPreparedInput(
     groupBy,
     boundaryMembership: krsFile.boundaryMembership,
     scopedBoundaryMembership: krsFile.scopedBoundaryMembership,
-    declaredGroupOrder: declaredGroupOrderOf(krsFile, groupBy),
+    declaredGroupOrder,
     groupLabels: buildGroupLabelIndex(krsFile, groupBy),
     teamLabels,
-    collapsedGroups,
+    collapsedGroups:
+      groupBy === "team" && collapsedGroups
+        ? collapsedTeamKeys(collapsedGroups, declaredGroupOrder)
+        : collapsedGroups,
     // A membership the banded view could not frame is only knowable after
     // layout, so `render` reports it here rather than the parser (#2179).
     diagnosticSink: diagnostics,
@@ -422,7 +428,7 @@ function buildNodeMetadata(
     // Resolve owner team from the organization graph (org.team.owns). Every
     // kind a team can `owns` reports it — the panel row went missing on
     // `client` while the org view drew the same ownership (Issue #2157).
-    const team = OWNABLE_KIND_SET.has(node.kind)
+    const teamKey = OWNABLE_KIND_SET.has(node.kind)
       ? ownerIndex?.get(nodePathRefId([...pathPrefix, id]))
       : undefined;
     const fullPath = [...pathPrefix, id];
@@ -432,8 +438,13 @@ function buildNodeMetadata(
       description,
       descriptionSummary: description ? summarizeDescription(description) : undefined,
       links: node.properties.links,
-      team,
-      teamLabel: team !== undefined ? teamLabels?.get(team) : undefined,
+      ...(teamKey !== undefined
+        ? {
+            team: displayGroupId(teamKey),
+            teamPath: teamPathOf(teamKey),
+            teamLabel: teamLabels?.get(teamKey),
+          }
+        : {}),
       role: node.kind === "user" ? node.properties.role : undefined,
       tags: [...node.tags],
       annotations: [...node.annotations],
@@ -518,41 +529,6 @@ function buildNodeMetadata(
     byId.set(id, { ...meta, viewPath: nodePathIndex?.get(id) });
   }
   return { byId, byPath };
-}
-
-function buildDeployNodeMetadata(deploySlice: DeployViewSlice): Map<string, NodeMetadata> {
-  const map = new Map<string, NodeMetadata>();
-
-  function makeEntry(unit: DeployNode): NodeMetadata {
-    return {
-      kind: unit.kind,
-      label: unit.id,
-      links: [],
-      tags: [],
-      annotations: [],
-      hasChildren: false,
-      runtime: unit.properties.runtime,
-      type: unit.properties.type,
-      image: unit.properties.image,
-      schedule: unit.properties.schedule,
-      // Author notation, joined (#2088): a path ref reads back as written.
-      realizes: unit.properties.realizes?.map((target) => nodePathKey(target.path)),
-    };
-  }
-
-  // Classified units: key is "${serviceId}::${unit.id}" to match the layout node key,
-  // allowing the same unit to appear in multiple containers with distinct keys.
-  for (const container of deploySlice.containers) {
-    for (const unit of container.units) {
-      map.set(`${container.serviceId}::${unit.id}`, makeEntry(unit));
-    }
-  }
-  // Unclassified units appear exactly once: key is unit.id.
-  for (const unit of deploySlice.unclassifiedUnits) {
-    map.set(unit.id, makeEntry(unit));
-  }
-
-  return map;
 }
 
 // ---------------------------------------------------------------------------

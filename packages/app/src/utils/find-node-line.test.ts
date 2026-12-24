@@ -63,4 +63,19 @@ system Web {
     const krsFile = Parser.parse(src).value;
     expect(findNodeLine(krsFile, "missing")).toBeNull();
   });
+
+  // #4237: the id names the first team only; the path says which one.
+  it("finds the team or member at an org path", () => {
+    const krsFile = Parser.parse(`organization A { team T { member x {} } }
+organization B {
+  team T {
+    member y {}
+  }
+}
+`).value;
+    expect(findNodeLine(krsFile, "T")).toBe(0);
+    expect(findNodeLine(krsFile, "T", ["B", "T"])).toBe(2);
+    expect(findNodeLine(krsFile, "y", ["B", "T", "y"])).toBe(3);
+    expect(findNodeLine(krsFile, "T", ["C", "T"])).toBeNull();
+  });
 });

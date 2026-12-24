@@ -24,7 +24,7 @@ interface NodeDetailPanelProps {
   /** Called when user navigates to deploy view from this panel */
   onNavigateToDeploy?: (serviceId: string) => void;
   /** Called when user navigates to org view from this panel */
-  onNavigateToOrg?: (teamId: string) => void;
+  onNavigateToOrg?: (teamId: string, teamPath?: readonly string[]) => void;
   /** Called when user clicks "Jump to editor" to navigate Monaco Editor to this node's source line */
   onJumpToEditor?: () => void;
   /**
@@ -280,7 +280,7 @@ export function NodeDetailPanel({
               <button
                 className="node-detail-nav-btn"
                 onClick={() => {
-                  onNavigateToOrg(metadata.team!);
+                  onNavigateToOrg(metadata.team!, metadata.teamPath);
                   onClose();
                 }}
               >

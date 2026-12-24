@@ -7,6 +7,12 @@ import { useSystemView } from "./useSystemView.js";
 
 afterEach(cleanup);
 
+/** A team frame's id as the SVG's attribute text (#4237): the team's key names its organization. */
+function frameId(team: string, collapsed = false): string {
+  const id = `__group_${collapsed ? "collapsed_" : ""}${core.teamKey(["Org", team])}__`;
+  return id.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
+}
+
 const ENTRY = "/project/index.krs";
 
 // Sources must have child nodes so the SVG renderer produces visible output
@@ -110,7 +116,7 @@ describe("useSystemView", () => {
 
     expect(result.current.groupBy).toBe("team");
     expect(result.current.svg).toContain('data-group="true"');
-    expect(result.current.svg).toContain("__group_payments__");
+    expect(result.current.svg).toContain(frameId("payments"));
     vi.useRealTimers();
   });
 
@@ -157,10 +163,10 @@ system Shop {
     expect(result.current.svg).toContain('data-node-id="Billing"');
 
     // Collapse the payments team → recompile folds it to a stub.
-    act(() => result.current.toggleGroup("payments"));
+    act(() => result.current.toggleGroup(core.teamKey(["Org", "payments"])));
     await act(() => vi.advanceTimersByTimeAsync(300));
     expect(result.current.svg).not.toContain('data-node-id="Billing"');
-    expect(result.current.svg).toContain('data-node-id="__group_collapsed_payments__"');
+    expect(result.current.svg).toContain(`data-node-id="${frameId("payments", true)}"`);
     vi.useRealTimers();
   });
 
@@ -214,7 +220,9 @@ boundary cluster {
     act(() => result.current.setGroupBy("team"));
     await act(() => vi.advanceTimersByTimeAsync(300));
 
-    expect([...result.current.groupIds].sort()).toEqual(["catalog", "payments"]);
+    expect([...result.current.groupIds].sort()).toEqual(
+      ["catalog", "payments"].map((t) => core.teamKey(["Org", t])),
+    );
     expect(result.current.anyCollapsible).toBe(true);
     // Nothing collapsed yet.
     expect(result.current.allCollapsed).toBe(false);
@@ -236,8 +244,8 @@ boundary cluster {
     act(() => result.current.onCollapseAllToggle());
     await act(() => vi.advanceTimersByTimeAsync(300));
     expect(result.current.allCollapsed).toBe(true);
-    expect(result.current.svg).toContain('data-node-id="__group_collapsed_payments__"');
-    expect(result.current.svg).toContain('data-node-id="__group_collapsed_catalog__"');
+    expect(result.current.svg).toContain(`data-node-id="${frameId("payments", true)}"`);
+    expect(result.current.svg).toContain(`data-node-id="${frameId("catalog", true)}"`);
     expect(result.current.svg).not.toContain('data-node-id="Billing"');
 
     // Toggle again → expand all, service cards return.
@@ -245,7 +253,7 @@ boundary cluster {
     await act(() => vi.advanceTimersByTimeAsync(300));
     expect(result.current.allCollapsed).toBe(false);
     expect(result.current.svg).toContain('data-node-id="Billing"');
-    expect(result.current.svg).not.toContain('data-node-id="__group_collapsed_payments__"');
+    expect(result.current.svg).not.toContain(`data-node-id="${frameId("payments", true)}"`);
     vi.useRealTimers();
   });
 
@@ -424,7 +432,7 @@ organization Org {
     act(() => result.current.setGroupBy("team"));
     await act(() => vi.advanceTimersByTimeAsync(300));
     // A team frame plus both category bands are present and expanded.
-    expect(result.current.groupIds).toEqual(["payments"]);
+    expect(result.current.groupIds).toEqual([core.teamKey(["Org", "payments"])]);
     expect(result.current.svg).toContain('data-collapse-category="external"');
     expect(result.current.svg).toContain('data-collapse-category="infra"');
     expect(result.current.collapsedCategories.size).toBe(0);
@@ -435,7 +443,7 @@ organization Org {
     await act(() => vi.advanceTimersByTimeAsync(300));
     expect(result.current.allCollapsed).toBe(true);
     expect([...result.current.collapsedCategories].sort()).toEqual(["external", "infra"]);
-    expect(result.current.svg).toContain('data-node-id="__group_collapsed_payments__"');
+    expect(result.current.svg).toContain(`data-node-id="${frameId("payments", true)}"`);
     // Category members are dropped when their band is collapsed (#1821).
     expect(result.current.svg).not.toContain('data-node-id="ExtApi"');
 
@@ -507,13 +515,13 @@ organization Org {
     await act(() => vi.advanceTimersByTimeAsync(300));
 
     // The raw id (not the escaped `R&amp;D`) is exposed.
-    expect(result.current.groupIds).toContain("R&D");
+    expect(result.current.groupIds).toContain(core.teamKey(["Org", "R&D"]));
 
     act(() => result.current.onCollapseAllToggle());
     await act(() => vi.advanceTimersByTimeAsync(300));
     // Every team — including "R&D" — is folded, so the toggle flips.
     expect(result.current.allCollapsed).toBe(true);
-    expect(result.current.svg).toContain('data-node-id="__group_collapsed_R&amp;D__"');
+    expect(result.current.svg).toContain(`data-node-id="${frameId("R&D", true)}"`);
     expect(result.current.svg).not.toContain('data-node-id="Billing"');
     vi.useRealTimers();
   });

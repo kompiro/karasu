@@ -18,6 +18,7 @@ import {
   touchesChild,
 } from "./merge-identity.js";
 import { gatherReopened, type PropertyReconciler } from "./property-reconcile.js";
+import { gatherDeclared } from "./stub-texts.js";
 import { TopLevelIndex } from "./top-level-index.js";
 
 /**
@@ -85,12 +86,17 @@ export class NodeArrival {
     if (this.blocks.isCopyOf(held, source)) return;
     const target = this.blocks.writable(owner, owner.systems, held);
     this.mergeScopedBoundaries(target, source);
-    this.reconciler.reconcileLabel(target, source);
-    this.reconciler.reconcileDescription(target, source);
-    this.reconciler.unionLists(target, source);
+    this.reconcileSystem(target, source);
     this.blocks.markMerged(target, source);
     this.landChildren(owner, target, source, systemPath(target));
     this.mergeEdges(target, source);
+  }
+
+  /** S3: the `label` / `description` of `target`, a `system` that `source` reopens. */
+  private reconcileSystem(target: SystemNode, source: SystemNode): void {
+    this.reconciler.reconcileLabel(target, source);
+    this.reconciler.reconcileDescription(target, source);
+    this.reconciler.unionLists(target, source);
   }
 
   /** Adds a top-level service / client / domain, or merges it into the node it belongs to. */
@@ -126,12 +132,15 @@ export class NodeArrival {
 
     let parent: KrsNode;
     if (root.kind === "system" || isInfra(root)) {
-      parent = this.enter(
-        owner,
-        home,
-        home.find((n) => n.id === root.id),
-        root,
-      );
+      const held = home.find((n) => n.id === root.id);
+      parent = this.enter(owner, home, held, root);
+      // The path brings the system's own `label`, `description`, tags,
+      // annotations, facets and links too: a new place copies them, and a
+      // system already there decides them by S3, as every other form that
+      // brings it (#3720).
+      if (held && root.kind === "system") {
+        this.reconcileSystem(parent as SystemNode, root as SystemNode);
+      }
     } else {
       const index = this.indexOf(home);
       const position = index.find(root);
@@ -159,26 +168,15 @@ export class NodeArrival {
   }
 
   /**
-   * Puts together the facets of the services and the lists of the reopened blocks
-   * of `entry`, the file asked for. Those of its imports stay as they arrived.
+   * Puts together the lists of the reopened blocks of `entry`, the file asked
+   * for, and what the declarations behind each of its services say of it: its
+   * facets, and its `label` and `description` (#3720). Those of its imports stay
+   * as they arrived.
    */
   gatherLists(entry: KrsFile): void {
     gatherReopened(entry, this.reconciler, this.blocks);
-    for (const system of entry.systems) this.gatherFacetsIn(entry, system);
-    this.gatherFacetsIn(entry);
-  }
-
-  private gatherFacetsIn(entry: KrsFile, system?: SystemNode): void {
-    const services: KrsNode[] = system?.children ?? entry.services;
-    const gathered = services.map((s) => s.kind === "service" && this.blocks.facetsOf(s));
-    let list = services;
-    gathered.forEach((facets, i) => {
-      if (!facets || facets === services[i].facets) return;
-      if (system && list === services) {
-        list = this.blocks.writable(entry, entry.systems, system).children;
-      }
-      this.blocks.restatable(entry, list, list[i], i).facets = facets;
-    });
+    for (const system of entry.systems) gatherDeclared(entry, this.blocks, system);
+    gatherDeclared(entry, this.blocks);
   }
 
   private indexOf(list: readonly KrsNode[]): TopLevelIndex {
@@ -371,9 +369,12 @@ export class NodeArrival {
   /**
    * Gives `target`, what `held` and `incoming` became, the tags and annotations a
    * declaration without content has, whichever side it came on; `held`'s where
-   * both have some. Where neither does, `target` keeps those of its body.
+   * both have some. Where neither does, `target` keeps those of its body. The
+   * `label` and `description` such a declaration writes are kept for
+   * {@link gatherLists}, which puts them where the definition has none.
    */
   private mergeNaming(target: KrsNode, held: KrsNode, incoming: KrsNode): void {
+    this.blocks.stubs.add(target, incoming);
     const mine = this.blocks.namingOf(held);
     const theirs = this.blocks.namingOf(incoming);
     if (!mine && !theirs) return;
@@ -463,6 +464,8 @@ export class NodeArrival {
       this.reconciler.reconcileInfra(target, source);
     }
     this.blocks.standFor(target, source);
+    // What a declaration without content behind `source` writes arrives too (#3720).
+    this.blocks.stubs.add(target, source);
     return target;
   }
 

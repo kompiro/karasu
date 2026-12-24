@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
-import { Parser, type NodeMetadata, type OrganizationBlock } from "@karasu-tools/core";
+import {
+  Parser,
+  nodePathRefId,
+  type NodeMetadata,
+  type OrganizationBlock,
+} from "@karasu-tools/core";
 import { useOutline } from "./useOutline.js";
 import type { ActiveView } from "../state/app-reducer.js";
 
@@ -33,13 +38,23 @@ function setup(
 describe("useOutline — onSelectNode (single click)", () => {
   it("highlights the node in the active view", () => {
     const { result, dispatch } = setup("system");
-    act(() => result.current.onSelectNode("App"));
+    act(() => result.current.onSelectNode("App", []));
     expect(dispatch).toHaveBeenCalledWith({ type: "SET_HIGHLIGHTED_NODE", nodeId: "App" });
+  });
+
+  it("org: highlights the row's own team, not the first of its id (#4237)", () => {
+    const { result, dispatch } = setup("org");
+    act(() => result.current.onSelectNode("T", ["B"]));
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "SET_HIGHLIGHTED_NODE",
+      nodeId: "T",
+      nodePath: "B.T",
+    });
   });
 
   it("drops matrix clicks to the system view (matrix has no per-node highlight)", () => {
     const { result, dispatch } = setup("matrix");
-    act(() => result.current.onSelectNode("App"));
+    act(() => result.current.onSelectNode("App", []));
     expect(dispatch).toHaveBeenCalledWith({
       type: "SET_ACTIVE_VIEW",
       activeView: "system",
@@ -75,7 +90,11 @@ describe("useOutline — onActivateNode (double click drill)", () => {
     ).value;
     const { result, dispatch, navigateViewPath } = setup("org", { organizations });
     act(() => result.current.onActivateNode(nodeId, ancestors));
-    expect(dispatch).toHaveBeenCalledWith({ type: "SET_HIGHLIGHTED_NODE", nodeId });
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "SET_HIGHLIGHTED_NODE",
+      nodeId,
+      nodePath: nodePathRefId([...ancestors, nodeId]),
+    });
     expect(navigateViewPath).toHaveBeenCalledWith(path);
   });
 

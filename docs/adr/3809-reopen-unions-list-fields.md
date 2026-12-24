@@ -11,6 +11,7 @@ refines:
 related_to:
   - ADR-2065
   - ADR-3847
+  - ADR-3720
 scope:
   packages: [core]
 assumptions:

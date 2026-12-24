@@ -1,5 +1,12 @@
 import type { FileSystemProvider, DirEntry } from "./types.js";
-import type { Diagnostic, KrsFile, KrsNode, ImportDeclaration, ImportEntry } from "../types/ast.js";
+import type {
+  Diagnostic,
+  KrsFile,
+  KrsNode,
+  OrgNode,
+  ImportDeclaration,
+  ImportEntry,
+} from "../types/ast.js";
 import { createEmptyKrsFile } from "../types/ast.js";
 import { Parser } from "../parser/parser.js";
 import { StyleParser } from "../parser/style-parser.js";
@@ -13,18 +20,18 @@ import {
   validateFacetDeclarations,
   buildFacetIndexByPath,
   facetUnionByBareId,
-  buildOwnerIndex,
   buildBoundaryMembership,
   buildScopedBoundaryMembership,
   buildNodePathIndex,
 } from "../parser/reference-validation.js";
+import { buildNodeFileIndexByPath, buildOrgFileIndexByPath } from "./node-file-index.js";
+import { indexOwners } from "../parser/owner-index.js";
 import { resolvePath } from "./path-utils.js";
 import { PropertyReconciler } from "./property-reconcile.js";
 import {
   ambiguousNodePathCandidates,
   bareIdView,
   nodePathKey,
-  nodePathRefId,
   resolveNodePathBySuffix,
 } from "../parser/node-path.js";
 
@@ -67,7 +74,7 @@ export class ImportResolver {
    * node a named import mounts under a system (`Shop.Payments`) is filed at the
    * path it ends up at, not at a path its own file never spelled.
    */
-  private declaringFile = new WeakMap<KrsNode, string>();
+  private declaringFile = new WeakMap<KrsNode | OrgNode, string>();
   /** S3 reconciliation of reopened blocks' `label` / `description` (closer to the entry wins). */
   private reconciler = new PropertyReconciler(() => {});
   /** Puts each imported node where it belongs, and decides what meeting a same-id node does. */
@@ -133,7 +140,9 @@ export class ImportResolver {
     // node to a path no single file declares. The bare file index answers a
     // shared id with the ranking's winner, the node a bare-id drill lands on,
     // instead of the first file merged.
-    krsFile.nodeFileIndexByPath = this.buildNodeFileIndexByPath(krsFile);
+    const fileOf = (node: KrsNode | OrgNode) => this.declaringFile.get(node);
+    krsFile.nodeFileIndexByPath = buildNodeFileIndexByPath(krsFile, fileOf);
+    krsFile.orgFileIndexByPath = buildOrgFileIndexByPath(krsFile, fileOf);
     krsFile.nodeFileIndex = bareIdView(krsFile.nodeFileIndexByPath, krsFile.nodePathRanking);
     this.diagnostics.push(...mergedNodePaths.diagnostics);
 
@@ -187,9 +196,7 @@ export class ImportResolver {
     // per-file union cannot see either. The rebuild also makes cross-file
     // co-ownership visible (`duplicate-owner-assignment`), which the old
     // silent last-wins union never reported (TPL-2221).
-    const mergedOwnership = buildOwnerIndex(krsFile);
-    krsFile.ownerIndex = mergedOwnership.membership;
-    this.diagnostics.push(...mergedOwnership.diagnostics);
+    this.diagnostics.push(...indexOwners(krsFile));
     // Boundary membership is rebuilt from the merged declarations rather than
     // unioned per file, so the index and the diagnostic come from one derivation
     // (#2221). Both diagnostics the rebuild produces are merged-model verdicts:
@@ -664,35 +671,14 @@ export class ImportResolver {
 
   /** Record `filePath` as the declaring file of every node `file` parsed into. */
   private recordDeclaringFile(file: KrsFile, filePath: string): void {
-    const walk = (node: KrsNode): void => {
+    const walk = (node: KrsNode | OrgNode): void => {
       this.declaringFile.set(node, filePath);
       for (const child of node.children) walk(child);
     };
     for (const roots of topLevelHomes(file).values()) {
       for (const root of roots) walk(root);
     }
-  }
-
-  /**
-   * Each node's declaring file, keyed by the full path it sits at in the merged
-   * tree (`nodePathRefId`). Covers what the index always has: every node under
-   * a system, and the top-level services and clients themselves. First wins per
-   * path; a node mounted into two systems is filed under both paths.
-   */
-  private buildNodeFileIndexByPath(merged: KrsFile): Map<string, string> {
-    const index = new Map<string, string>();
-    const file = (path: readonly string[], node: KrsNode): void => {
-      const declared = this.declaringFile.get(node);
-      const key = nodePathRefId(path);
-      if (declared !== undefined && !index.has(key)) index.set(key, declared);
-    };
-    const walk = (node: KrsNode, path: readonly string[]): void => {
-      file(path, node);
-      for (const child of node.children) walk(child, [...path, child.id]);
-    };
-    for (const system of merged.systems) walk(system, [system.id]);
-    for (const node of [...merged.services, ...merged.clients]) file([node.id], node);
-    return index;
+    for (const team of file.organizations.flatMap((org) => org.teams)) walk(team);
   }
 
   // ─── Style resolution ─────────────────────────────────────────────────────

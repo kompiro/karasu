@@ -20,6 +20,7 @@ import type { AppAction, ActiveView } from "../state/app-reducer.js";
 import type { GroupByMode } from "../state/preview-context.js";
 import { useSystemView } from "./useSystemView.js";
 import { useDeployView } from "./useDeployView.js";
+import { teamLevelPath } from "./useCrossNavigation.js";
 import { useOrgView } from "./useOrgView.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
 import { anchorPathIndex } from "./history-hash.js";
@@ -154,7 +155,9 @@ export interface OrgViewBundle {
   diagnostics: Diagnostic[];
   nodePathIndex: Map<string, string[]>;
   organizations: OrganizationBlock[];
-  toggleTeamExpand: (teamId: string) => void;
+  /** The file of each team and member, keyed by a card's `data-node-path` (#4237). */
+  orgFileIndexByPath: Map<string, string>;
+  toggleTeamExpand: (teamKey: string) => void;
   orgTreeSvg: string;
   orgTreeExportSvg: string;
   teamDependencySvg: string;
@@ -298,6 +301,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     systemAnchorPaths,
     anchorIds,
     organizations,
+    orgFileIndexByPath,
     compiledEntryPath,
     settledEntryPath,
     recompile: recompileOrg,
@@ -317,13 +321,10 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   );
 
   // `orgPathIndex` maps a bare team id to its full path, organization first;
-  // `teamPathIndex` to the level that shows the team's card: its parent team,
-  // or the root for a top-level team, whose parent is its organization.
+  // `teamPathIndex` to the level that shows the team's card.
   const { teamPathIndex, orgPathIndex } = useMemo(() => {
     const orgPaths = buildOrgPathIndex(organizations);
-    const teamPaths = new Map(
-      [...orgPaths].map(([id, path]) => [id, path.length > 2 ? path.slice(0, -1) : []]),
-    );
+    const teamPaths = new Map([...orgPaths].map(([id, path]) => [id, teamLevelPath(path)]));
     return { teamPathIndex: teamPaths, orgPathIndex: orgPaths };
   }, [organizations]);
 
@@ -448,6 +449,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       diagnostics: orgDiagnostics,
       nodePathIndex,
       organizations,
+      orgFileIndexByPath,
       toggleTeamExpand,
       orgTreeSvg,
       orgTreeExportSvg,

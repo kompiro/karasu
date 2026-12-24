@@ -53,7 +53,10 @@ function containerOf(svg: string, containerId: string): string {
 function unpaintedFrames(theme: DiagramTheme): Record<string, string> {
   return {
     // Synthesized id: `styles.nodes` cannot hold a key for it.
-    "team frame": containerOf(systemSvg(theme, "team"), "__group_payments__"),
+    "team frame": containerOf(
+      systemSvg(theme, "team"),
+      "__group_[&quot;Org&quot;,&quot;payments&quot;]__",
+    ),
     // Real id, unpainted kind: the entry exists and equals the base.
     "ghost ancestor": containerOf(systemSvg(theme, undefined, ["Shop", "Orders"]), "Shop"),
   };
@@ -139,7 +142,7 @@ team#payments {
         styleSource: STYLE,
       });
       if (result.diagramType !== "system") throw new Error("expected system view");
-      const frame = containerOf(result.svg, "__group_payments__");
+      const frame = containerOf(result.svg, "__group_[&quot;Org&quot;,&quot;payments&quot;]__");
       const palette = resolvePalette(theme);
       expect(frame).toContain('stroke="#c0392b"');
       expect(frame).toContain('fill="#7f1d1d"');
