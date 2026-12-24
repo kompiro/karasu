@@ -2,6 +2,7 @@
 // the sandboxed iframe an MCP host puts in the conversation. The host sends the
 // `show` tool's arguments, so the `.krs` reaches the view without a request.
 import { App } from "@modelcontextprotocol/ext-apps";
+import { resolveLocaleTag } from "@karasu-tools/i18n";
 import { Button } from "@/components/ui/button";
 import type { PreviewToolbarSlot } from "../../components/preview-toolbar-slot.js";
 import { mountViewer, type ViewerHandle } from "../mount-viewer.js";
@@ -47,7 +48,7 @@ async function draw(krs: string) {
     fs,
     entryPath: ENTRY,
     initialTheme: context?.theme,
-    initialLocale: context?.locale?.startsWith("ja") ? "ja" : "en",
+    initialLocale: resolveLocaleTag(context?.locale),
     toolbar: toolbar(),
     readOnly: true,
     keyboardShortcuts: false,

@@ -18,7 +18,6 @@
     "@karasu-tools/core": "workspace:*",
     "@karasu-tools/i18n": "workspace:*",
     "@modelcontextprotocol/server": "2.6.0",
-    "fflate": "^0.8.2",
     "zod": "^4.2.0"
   },
   "devDependencies": {

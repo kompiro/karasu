@@ -19,7 +19,7 @@
       "project": ["src/**/*.ts", "!src/**/*.test.ts"]
     },
     "packages/app": {
-      "entry": ["src/serve-main.tsx"],
+      "entry": ["src/serve-main.tsx", "src/viewer/mcp/main.tsx"],
       "project": ["src/**/*.{ts,tsx,css}", "!src/**/*.test.{ts,tsx}"]
     },
     "packages/cli": {
@@ -32,6 +32,10 @@
     "packages/nest": {
       "project": ["src/**/*.ts", "!src/**/*.test.ts", "!src/testing/**"],
       "ignoreDependencies": ["@karasu-tools/app"]
+    },
+    "packages/mcp": {
+      "entry": ["scripts/dev-host.ts"],
+      "project": ["src/**/*.ts", "scripts/**/*.ts"]
     },
     "packages/docs-site": {
       "entry": ["scripts/{sync,check-links}.ts"],
