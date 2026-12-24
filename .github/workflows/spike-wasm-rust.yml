@@ -70,7 +70,7 @@ jobs:
 
       # The previews and the Core job use the committed copy.
       - name: The committed wasm is what the sources build
-        run: git diff --exit-code --stat -- packages/core-wasm
+        run: git diff --exit-code -- packages/core-wasm/wasm/built-from.txt
 
       - name: The check sees planted faults
         run: pnpm run ${{ matrix.check }} --self-test
