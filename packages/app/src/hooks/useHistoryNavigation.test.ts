@@ -1153,25 +1153,25 @@ describe("useHistoryNavigation", () => {
         const entries = history.length;
         rerender(after);
         expect(location.hash).toBe("#krs-org-T");
+        // Removing that team gives the anchor back.
+        rerender(before);
+        expect(location.hash).toBe("#krs-org-x_y.T");
         expect(history.length).toBe(entries);
       });
 
-      it("adds no entry when Back lands on the older form and its place is written again", async () => {
+      it("respells the older form Back lands on, and adds no entry", async () => {
         history.replaceState(null, "", "#krs-org-B.T");
         const { result } = renderOrg();
         await act(async () => {
           result.current.dispatch(seed);
         });
         const file = result.current.state.currentFilePath!;
+        const before = history.length;
         history.replaceState(null, "", `#krs-org-T?file=${encodeURIComponent(file)}`);
         await act(async () => {
           window.dispatchEvent(new PopStateEvent("popstate"));
         });
         expect(result.current.state.viewPath).toEqual(["A", "T"]);
-        const before = history.length;
-        await act(async () => {
-          result.current.dispatch({ type: "SET_VIEW_PATH", path: ["A", "T"] });
-        });
         expect(location.hash.split("?")[0]).toBe("#krs-org-A.T");
         expect(history.length).toBe(before);
         // Going on to the other team is a move of its own.

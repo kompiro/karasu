@@ -11,6 +11,6 @@ A link to a team names its organization, so two teams of one id each have their 
 - **Links made before keep working.** `#krs-org-<team>` opens the team it always has, in the app and in the SVG.
 - In an exported SVG the `id` of a team's level is the new form. A script or stylesheet that looks up `krs-org-<team>` now finds the group inside that level that holds its drawing.
 - A team whose id is `tree` or `root` reopens on a reload. The app opened Tree View or the top level instead.
-- A link shared on a team of a model that has only organizations opens that team. It opened the top level.
+- A link into a file that has no system opens the team, tab and highlight it names. The app could replace them with the top level of the tab it chooses for such a file, as it did for a link shared on a team of a model that has only organizations.
 - `drill-anchor-shared` (KRS119) is reported in the org view only when both the organization and the team id agree once symbols are replaced.
 - `@karasu-tools/core` exports `orgAnchorId`, `anchorPathIndex` and `buildOrgAnchorIndex`, and `ShareTarget` has an optional `organization`.

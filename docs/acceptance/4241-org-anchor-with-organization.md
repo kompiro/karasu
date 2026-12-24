@@ -40,7 +40,7 @@ organization B { team T { member y {} } }
 
 - [x] AT-D: app で `#krs-org-T` を開くと `x` が出て、URL は `#krs-org-A.T` に直り、履歴の項目は増えない。`organization` を持たない共有済みのリンクも `A` の `T` を開く
 
-  > ✅ Automated — `packages/e2e/tests/at-4241-org-anchor.spec.ts` › `the older link opens the first team, and adds no entry (AT-D)` ／ … › `a shared link opens the team it was made on (AT-C, AT-D)` ／ `packages/app/src/hooks/useHistoryNavigation.test.ts` › `adds no entry when Back lands on the older form and its place is written again`
+  > ✅ Automated — `packages/e2e/tests/at-4241-org-anchor.spec.ts` › `the older link opens the first team, and adds no entry (AT-D)` ／ … › `a shared link opens the team it was made on (AT-C, AT-D)` ／ `packages/app/src/hooks/useHistoryNavigation.test.ts` › `respells the older form Back lands on, and adds no entry`
 
 - [x] AT-E: 静的 SVG を `#krs-org-T` で開くと、`A` の `T` の階層だけが出る
 
