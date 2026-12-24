@@ -1,5 +1,6 @@
 // Runs one side over the recorded calls in a process of its own. Started by run.ts:
 //   child.ts <side> <corpus.jsonl> <out.jsonl> <shard>/<shards> <units>
+// where a unit may be `<unit>/<kind>`, for one kind of its inputs.
 // Writes one line per input, `[index, answer]`; no arguments are left out.
 import { registerHooks } from "node:module";
 import { join } from "node:path";
@@ -69,7 +70,8 @@ async function main(): Promise<void> {
   for (const line of readLines(corpusFile)) {
     if (i % shards === shard) {
       const input = JSON.parse(line) as RenderInput;
-      if (wanted.has(input.unit)) out.push([i, answer(side, input)]);
+      const { unit, kind } = input;
+      if (wanted.has(unit) || wanted.has(`${unit}/${kind}`)) out.push([i, answer(side, input)]);
     }
     i++;
   }
