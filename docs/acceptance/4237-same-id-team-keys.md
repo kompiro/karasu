@@ -6,7 +6,7 @@ type: product
 
 - **日付**: 2026-12-23
 - **関連 Issue**: [#4237](https://github.com/kompiro/karasu/issues/4237)、[#4250](https://github.com/kompiro/karasu/issues/4250)
-- **設計 (ADR)**: [ADR-2934](../adr/2934-same-id-per-node-maps.md)（論理構造のノードで決めた形を、team と member に当てる）
+- **設計 (ADR)**: [ADR-4237](../adr/4237-same-id-team-keys.md)、[ADR-2934](../adr/2934-same-id-per-node-maps.md)（論理構造のノードで決めた形を、team と member に当てる）
 - **Related TPLs**: [TPL-1352](../test-perspectives/TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md)（organization の次元をキーに含める）、[TPL-1583](../test-perspectives/TPL-1583-migration-priority-index-winner.md)（主オーナーの選び方は変えない）、[TPL-2161](../test-perspectives/TPL-2161-declared-membership-not-discarded-in-derived-index.md)（解決できない `owns` も索引に残す）、[TPL-2920](../test-perspectives/TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md)（同じ id のカードが 2 枚あるときの着地点）
 - **対象ファイル**: `packages/core/src/types/group-key.ts`（team のキー）、`packages/core/src/parser/owner-index.ts`（所有）、`packages/core/src/resolver/`（パスごとのスタイル）、`packages/core/src/renderer/`（カード・枠・バッジ）、`packages/core/src/compile/diff-team-sides.ts`（比較）、`packages/app/src/`（Outline・定義へのジャンプ・組織の木・チップ）、`packages/vscode/src/` と `packages/lsp/src/`（定義へのジャンプ）、`packages/core/src/view/team-dependency-*.ts`（チーム間の依存）
 
