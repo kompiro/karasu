@@ -236,9 +236,10 @@ export async function checkImports(options: {
     // cannot tell what it loads, so it fails, as a computed specifier does.
     // esbuild reports specifiers, not call sites, so this misses such a call
     // beside a bundled one of the same specifier: the lint rule that bans
-    // `require` in `functions/**` closes that (`.oxlintrc.json`), and `import`
-    // has no optional or indirect form.
-    // One in a branch esbuild drops loads nothing.
+    // `require` in `functions/**` closes that (`.oxlintrc.json`), and for an
+    // `import()` with options `checkReach`, which reads the functions too, does.
+    // A plain `import()` in a branch esbuild drops is gone from the output, and passes.
+    // One with options stays there even so, and fails.
     const keptCalls = new Set(bundle.imports.filter((b) => b.call).map((b) => b.specifier));
     for (const { line, specifier, call } of result.imports) {
       if (specifier === null) problems.push(`${file}:${line}: computed import specifier`);
@@ -466,7 +467,8 @@ export async function checkReach(options: {
     }
   }
   // The output does not say which module wrote a call. Its options are what keep
-  // esbuild from bundling one, so a plain call of the same specifier is not named.
+  // esbuild from bundling one, so a plain call of the same specifier is not named; a
+  // bundled one with import attributes can be.
   for (const specifier of atRunTime) {
     const sites = suspects.get(specifier) ?? [];
     const withOptions = sites.filter((site) => site.hasOptions);
