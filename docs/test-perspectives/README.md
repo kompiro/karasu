@@ -140,6 +140,8 @@ deprecation の **トリガー** は月次の定期レビューで起こす。`a
 **カデンス**: 毎月 25 日 09:00 UTC に `.github/workflows/tpl-review.yml` が走り、その月のレビュー用 Issue（`TPL deprecation review — YYYY-MM`）を自動作成する。`workflow_dispatch` で手動実行も可能（bootstrap や大きなアーキテクチャ変更直後の ad-hoc 用）。
 
 > なぜ月次か: 当初は週次で回していた（一括 backfill 直後で obsolescence を早く捕捉したかったため）。運用開始から実際に deprecate された TPL は 0 件、2026-W30 / W31 のレビューも全件 `keep` で、週次の Issue はキューのノイズになっていた。当初の「全件 `keep` が安定したら伸ばす」条件を満たしたので、#2094 / #2136 のレビューをもって月次へ緩めた。月次でも全件 `keep` が続くなら半年次を検討し、逆に 1 回のレビューで複数 deprecate が出たら週次へ戻す（cadence 自体も TPL のレビュー対象）。
+>
+> 2026-11 のレビュー（[#3918](https://github.com/kompiro/karasu/issues/3918)）では 2 件（TPL-2374 / TPL-2379）を deprecate したが、kompiro の判断で月次のままにした（[#4262 の回答](https://github.com/kompiro/karasu/pull/4262#issuecomment-8037314170)）。2 件とも Chat パネルの撤去（#3978）という 1 つの原因によるもので、ライブラリ全体が古くなった兆しではないため。
 
 **Issue の中身**: `tpl review-body --config tpl.config.json` が生成する。冒頭に全 TPL 共通の 3 つの観点が並び、続いて `active` TPL がチェックリストの状態（上の「チェックリスト項目の印」）ごとにまとめられ、状態ごとの問いが付く。`unguarded` / `partial` の TPL には「印の無い項目のうち、新しい箇所の違反で赤くなるガードにできるものはあるか」、`guarded` の TPL には「チェックリストを薄くできるか」、`judgment` の TPL には「プログラムで判定できるようになった項目はあるか」を問う。共通の 3 つの観点は次のとおり:
 
