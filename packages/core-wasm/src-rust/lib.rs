@@ -128,6 +128,11 @@ entry_point!(
     render_deploy,
     answers::deploy
 );
+entry_point!(
+    /// The drawing of a CRUD matrix, given with its options as JSON.
+    render_matrix_as_svg,
+    answers::matrix
+);
 
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "host")]

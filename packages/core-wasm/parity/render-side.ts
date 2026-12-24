@@ -5,6 +5,7 @@ import {
   type CrossingEdge,
   computeCrossingMarks,
   renderDeploy,
+  renderMatrixAsSvg,
   renderView,
   resolveLabelPlacements,
   runRoutingChain,
@@ -26,5 +27,8 @@ export function renderSide(): RenderSide {
       return { svg, diagnostics };
     },
     render: (args) => renderView(...(restoreRender(args) as Parameters<typeof renderView>)),
+    matrix: (args) => ({
+      svg: renderMatrixAsSvg(...(args as Parameters<typeof renderMatrixAsSvg>)),
+    }),
   };
 }

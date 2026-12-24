@@ -144,3 +144,9 @@ export function renderDeploy(
   displayMode?: string,
   options?: object,
 ): string;
+
+/** `renderMatrixAsSvg()`: the SVG of a matrix that `extractCrudMatrix()` of core gives. */
+export function renderMatrixAsSvg(
+  matrix: object,
+  options?: { showTotals?: boolean; cellHeight?: number },
+): string;
