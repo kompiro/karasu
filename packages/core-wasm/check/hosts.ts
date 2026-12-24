@@ -240,6 +240,7 @@ if (process.env.WRANGLER) {
   );
 }
 
+let failed = true;
 try {
   const results = await Promise.all(
     hosts.map(async ([name, run]) => {
@@ -254,6 +255,8 @@ try {
     console.log(
       `${r.ok ? "ok  " : "FAIL"} ${r.name.padEnd(54)} ${r.ms.toFixed(0).padStart(4)} ms  ${r.detail}`,
     );
+  // The webview refuses wasm with the CSP as shipped; every other host must load it.
+  failed = results.some((r) => !r.ok && !r.name.includes("as shipped"));
 } finally {
   for (const child of children) {
     if (child.pid === undefined || child.exitCode !== null) continue;
@@ -266,4 +269,4 @@ try {
   for (const server of servers) server.close();
   rmSync(work, { recursive: true, force: true });
 }
-process.exit(0);
+process.exit(failed ? 1 : 0);
