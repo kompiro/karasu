@@ -227,31 +227,50 @@ function flatten(viewSlice) {
   return { slice, model: { nodes: children, edges: edges.rows } };
 }
 
-/** What the layout reads of the options of `render()`. */
-function layoutOptionsOf(options = {}) {
+/** The properties the swatch of a legend may take its colour from. */
+const SWATCH_COLORS = ["background-color", "border-color", "badge-color"];
+
+const swatchColorsOf = (properties) =>
+  properties && Object.fromEntries(SWATCH_COLORS.map((name) => [name, properties[name]]));
+
+/** What the legend reads of the style sheets, which are large; it alone reads them. */
+function legendSheetOf({ rules }) {
+  return {
+    rules: rules.map(({ selector, specificity, sheetId, properties, valueNodes }) => ({
+      ...{ selector, specificity, sheetId },
+      properties: swatchColorsOf(properties),
+      valueNodes: swatchColorsOf(valueNodes),
+    })),
+  };
+}
+
+function legendOf({ legends, viewScope, styleSheets = [], legendUsage }) {
+  if (!legends?.length) return undefined;
+  return { legends, viewScope, usage: legendUsage, styleSheets: styleSheets.map(legendSheetOf) };
+}
+
+/** The options of `render()` the drawing reads: the others are the host's own objects. */
+function drawingOptionsOf(options = {}, childLevelLinks) {
   const { teamLabels, boundaryMembership, scopedBoundaryMembership } = options;
-  const { declaredGroupOrder, groupLabels, groupBy, facetOverlay } = options;
-  const { collapsedCategories, collapsedGroups } = options;
-  const { edgeDiffState, nodeDiffState, nodeDiffMetaByPath } = options;
+  const { declaredGroupOrder, groupLabels, groupBy, facetOverlay, facetLegendTitle } = options;
+  const { collapsedCategories, collapsedGroups, interactive, nodeControls } = options;
+  const { edgeDiffState, nodeDiffState, nodeDiffMeta, nodeDiffMetaByPath } = options;
+  const { containerDiffState, emptyLabels, theme } = options;
   return {
     ...{ teamLabels, boundaryMembership, scopedBoundaryMembership },
-    ...{ declaredGroupOrder, groupLabels, groupBy, facetOverlay },
-    ...{ collapsedCategories, collapsedGroups },
-    ...{ edgeDiffState, nodeDiffState, nodeDiffMetaByPath },
+    ...{ declaredGroupOrder, groupLabels, groupBy, facetOverlay, facetLegendTitle },
+    ...{ collapsedCategories, collapsedGroups, interactive, nodeControls },
+    ...{ edgeDiffState, nodeDiffState, nodeDiffMeta, nodeDiffMetaByPath },
+    ...{ containerDiffState, emptyLabels, theme, childLevelLinks },
+    legend: legendOf(options),
   };
 }
 
 const asList = (_key, value) => (value instanceof Map || value instanceof Set ? [...value] : value);
 
-export function layoutView(
-  viewSlice,
-  styles,
-  serviceIdsWithDeploy,
-  ownerIndex,
-  displayMode,
-  _childLevelLinks,
-  options,
-) {
+function callRender(withPlacement, args) {
+  const [viewSlice, styles, serviceIdsWithDeploy, ownerIndex, ...rest] = args;
+  const [displayMode, childLevelLinks, options] = rest;
   const { slice, model } = flatten(viewSlice);
   const input = {
     model,
@@ -260,14 +279,36 @@ export function layoutView(
     serviceIdsWithDeploy,
     ownerIndex,
     displayMode,
-    options: layoutOptionsOf(options),
+    options: drawingOptionsOf(options, childLevelLinks),
+    withPlacement,
   };
-  const answer = callWithJson("layout_view", input, asList);
-  const { foldedEdgeDiffState, foldedFacetMembership } = answer;
+  return callWithJson("render_view", input, asList);
+}
+
+export function renderView(...args) {
+  const { placement, svg, diagnostics } = callRender(true, args);
+  const { foldedEdgeDiffState, foldedFacetMembership } = placement;
   return {
-    ...answer,
-    nodes: new Map(answer.nodes),
-    foldedEdgeDiffState: foldedEdgeDiffState && new Map(foldedEdgeDiffState),
-    foldedFacetMembership: foldedFacetMembership && new Map(foldedFacetMembership),
+    placement: {
+      ...placement,
+      nodes: new Map(placement.nodes),
+      foldedEdgeDiffState: foldedEdgeDiffState && new Map(foldedEdgeDiffState),
+      foldedFacetMembership: foldedFacetMembership && new Map(foldedFacetMembership),
+    },
+    svg,
+    diagnostics,
   };
+}
+
+export function render(...args) {
+  const { svg, diagnostics } = callRender(false, args);
+  const sink = args[6]?.diagnosticSink;
+  // One sink may be handed to the calls that draw the levels of one model.
+  const isKnown = ({ code, params: { nodeId, boundaryId } }) =>
+    sink.some(
+      (own) =>
+        own.code === code && own.params.nodeId === nodeId && own.params.boundaryId === boundaryId,
+    );
+  if (sink) sink.push(...diagnostics.filter((diagnostic) => !isKnown(diagnostic)));
+  return svg;
 }

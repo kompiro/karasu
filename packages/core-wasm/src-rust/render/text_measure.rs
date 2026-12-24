@@ -8,8 +8,8 @@ pub const NODE_PADDING_Y: f64 = 24.0;
 pub const LINE_HEIGHT: f64 = 18.0;
 /// The description's character width by the label's.
 pub const DESCRIPTION_FONT_RATIO: f64 = 0.85;
-const META_FONT_RATIO: f64 = 0.7;
-const META_GLYPH_GAP: f64 = 3.0;
+pub const META_FONT_RATIO: f64 = 0.7;
+pub const META_GLYPH_GAP: f64 = 3.0;
 /// The glyph box of a chip is this much larger than its font, which is 9 px.
 const META_GLYPH_SIZE: f64 = 13.0;
 /// How far a description may widen its card.
@@ -17,20 +17,42 @@ pub const DESC_MAX_CONTENT_WIDTH: f64 = 260.0;
 pub const DESC_MAX_LINES: usize = 2;
 const TEAM_CHIP_MAX_CHARS: usize = 15;
 
-/// A CJK character counts 1.5 times `char_width`, every other one 0.8 times. A
-/// character beyond the BMP counts as CJK: TypeScript reads its first surrogate.
-fn char_display_width(ch: char, char_width: f64) -> f64 {
-    if u32::from(ch) > 0x2e80 {
-        char_width * 1.5
-    } else {
-        char_width * 0.8
+/// The width of the characters of a font.
+#[derive(Clone, Copy, Debug)]
+pub struct CharWidth {
+    /// Also the room an ellipsis is given.
+    base: f64,
+    cjk: f64,
+}
+
+impl From<f64> for CharWidth {
+    fn from(base: f64) -> Self {
+        Self::new(base, base * 1.5)
     }
 }
 
-pub fn estimate_text_width(text: &str, char_width: f64) -> f64 {
-    text.chars()
-        .map(|ch| char_display_width(ch, char_width))
-        .sum()
+impl CharWidth {
+    pub const fn new(base: f64, cjk: f64) -> Self {
+        Self { base, cjk }
+    }
+
+    pub fn scaled(self, by: f64) -> Self {
+        Self::new(self.base * by, self.cjk * by)
+    }
+
+    /// A character beyond the BMP counts as CJK: TypeScript reads its first surrogate.
+    fn of(self, ch: char) -> f64 {
+        if u32::from(ch) > 0x2e80 {
+            self.cjk
+        } else {
+            self.base * 0.8
+        }
+    }
+}
+
+pub fn estimate_text_width(text: &str, width: impl Into<CharWidth>) -> f64 {
+    let width = width.into();
+    text.chars().map(|ch| width.of(ch)).sum()
 }
 
 /// The width of a glyph with a text beside it, in the small font of a card's
@@ -54,11 +76,12 @@ pub fn team_chip_text(team_label: &str) -> String {
 
 /// `text`, cut to fit within `max_width` together with its ellipsis. The room of
 /// the ellipsis is taken off even where the text would fit without one.
-pub fn truncate_to_width(text: &str, max_width: f64, char_width: f64) -> String {
-    let budget = max_width - char_width;
+pub fn truncate_to_width(text: &str, max_width: f64, char_width: impl Into<CharWidth>) -> String {
+    let char_width = char_width.into();
+    let budget = max_width - char_width.base;
     let mut width = 0.0;
     for (at, ch) in text.char_indices() {
-        width += char_display_width(ch, char_width);
+        width += char_width.of(ch);
         if width > budget {
             return format!("{}…", &text[..at]);
         }
@@ -69,9 +92,15 @@ pub fn truncate_to_width(text: &str, max_width: f64, char_width: f64) -> String 
 /// The lines `text` takes within `max_width`, at most `max_lines`. A line breaks
 /// at its last space, and anywhere where it has none. The last line ends with an
 /// ellipsis when text is left.
-pub fn wrap_to_width(text: &str, max_width: f64, char_width: f64, max_lines: usize) -> Vec<String> {
+pub fn wrap_to_width(
+    text: &str,
+    max_width: f64,
+    char_width: impl Into<CharWidth>,
+    max_lines: usize,
+) -> Vec<String> {
+    let char_width = char_width.into();
     let chars: Vec<char> = text.chars().collect();
-    let width_of = |ch: char| char_display_width(ch, char_width);
+    let width_of = |ch: char| char_width.of(ch);
     let mut lines: Vec<String> = Vec::new();
     let mut start = 0;
     let mut width = 0.0;
@@ -86,7 +115,7 @@ pub fn wrap_to_width(text: &str, max_width: f64, char_width: f64, max_lines: usi
         }
         if lines.len() + 1 == max_lines {
             let mut end = i;
-            while end > start && width > max_width - char_width {
+            while end > start && width > max_width - char_width.base {
                 end -= 1;
                 width -= width_of(chars[end]);
             }
@@ -137,6 +166,14 @@ mod tests {
     fn the_last_line_keeps_room_for_the_ellipsis() {
         assert_eq!(wrap_to_width("aaa bbbbbbb", 40.0, 10.0, 2), ["aaa", "bbb…"]);
         assert_eq!(wrap_to_width("", 40.0, 10.0, 2), [""]);
+    }
+
+    #[test]
+    fn a_font_may_have_its_own_width_for_cjk() {
+        let width = CharWidth::new(10.0, 12.0);
+        assert_eq!(estimate_text_width("a鴉", width.scaled(2.0)), 40.0);
+        assert_eq!(wrap_to_width("鴉鴉鴉", 24.0, width, 2), ["鴉鴉", "鴉"]);
+        assert_eq!(wrap_to_width("鴉鴉鴉", 24.0, 10.0, 2), ["鴉", "…"]);
     }
 
     #[test]

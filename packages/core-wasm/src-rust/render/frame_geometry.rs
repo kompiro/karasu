@@ -38,7 +38,7 @@ struct Slab {
 
 /// The corners of the union of the boxes, or `None` where it is not one polygon
 /// without a hole.
-fn rect_union_outline(rects: &[Rect]) -> Option<Vec<Point>> {
+pub fn rect_union_outline(rects: &[Rect]) -> Option<Vec<Point>> {
     if rects.len() < 2 {
         return None;
     }

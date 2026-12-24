@@ -105,10 +105,10 @@ export function runRoutingChain(
 };
 
 /**
- * The `LayoutResult` that `render()` draws, for the arguments of `render()`. An edge
- * the slice holds in several places has to be one object, as in the slices of core.
+ * The arguments of `render()`. An edge the slice holds in several places has to be one
+ * object, as in the slices of core.
  */
-export function layoutView(
+export type RenderArguments = [
   viewSlice: object,
   styles: object,
   serviceIdsWithDeploy?: ReadonlySet<string>,
@@ -116,4 +116,20 @@ export function layoutView(
   displayMode?: string,
   childLevelLinks?: ReadonlyMap<string, string>,
   options?: object,
-): unknown;
+];
+
+/**
+ * `render()`: the SVG of a view. What it cannot show goes to `options.diagnosticSink`.
+ * It knows the built-in icons only, not one the host registered.
+ */
+export function render(...args: RenderArguments): string;
+
+/**
+ * {@link render} with all it finds out: the `LayoutResult` it draws, and the
+ * diagnostics, which it does not give to the sink.
+ */
+export function renderView(...args: RenderArguments): {
+  placement: unknown;
+  svg: string;
+  diagnostics: unknown[];
+};

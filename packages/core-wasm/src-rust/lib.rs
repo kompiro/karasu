@@ -119,9 +119,9 @@ entry_point!(
     answers::routing
 );
 entry_point!(
-    /// The layout of a view, for the arguments of `render()` given as JSON.
-    layout_view,
-    answers::layout
+    /// The drawing of a view, for the arguments of `render()` given as JSON.
+    render_view,
+    answers::render
 );
 
 #[cfg(target_arch = "wasm32")]

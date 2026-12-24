@@ -1,0 +1,248 @@
+//! The legend below the diagram (`buildLegendFooter` of `svg-builder.ts`).
+
+use std::collections::HashSet;
+
+use serde::Deserialize;
+
+use super::palette::Palette;
+use super::svg_builder::{Element, px};
+use crate::style::cascade::{ColorSheet, FlatRule, flatten_sheets_in_cascade_order, merge_colors};
+
+const LEFT_PAD: f64 = 24.0;
+const TOP_PAD: f64 = 16.0;
+const BOTTOM_PAD: f64 = 16.0;
+const BLOCK_GAP: f64 = 12.0;
+const TITLE_HEIGHT: f64 = 22.0;
+const ENTRY_HEIGHT: f64 = 22.0;
+const SWATCH_SIZE: f64 = 16.0;
+const LABEL_GAP: f64 = 12.0;
+const FONT_SIZE: f64 = 12.0;
+
+/// What the author's legends are drawn from.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LegendOptions {
+    legends: Vec<LegendBlock>,
+    /// What the canvas shows. Without it the author's legends are drawn only above
+    /// that of the selected facets, as those of a system.
+    view_scope: Option<String>,
+    style_sheets: Vec<ColorSheet>,
+    usage: Option<LegendUsage>,
+}
+
+#[derive(Deserialize)]
+struct LegendBlock {
+    /// `None` is the top level of every view.
+    scope: Option<String>,
+    title: Option<String>,
+    entries: Vec<LegendEntry>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+enum LegendEntry {
+    Swatch { color: String, label: String },
+    Ref { target: LegendTarget, label: String },
+}
+
+/// What a legend names the colour of.
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+enum LegendTarget {
+    Annotation { name: String },
+    Tag { name: String },
+    Selector { selector: String },
+}
+
+/// What the nodes of the model have.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LegendUsage {
+    annotations: HashSet<String>,
+    tags: HashSet<String>,
+    node_ids: HashSet<String>,
+    node_kinds: HashSet<String>,
+}
+
+impl LegendUsage {
+    fn has(&self, target: &LegendTarget) -> bool {
+        match target {
+            LegendTarget::Annotation { name } => self.annotations.contains(name),
+            LegendTarget::Tag { name } => self.tags.contains(name),
+            LegendTarget::Selector { selector } => match selector.strip_prefix('#') {
+                Some(id) => self.node_ids.contains(id),
+                // No kind starts with the dot of a class.
+                None => !selector.starts_with('.') && self.node_kinds.contains(selector),
+            },
+        }
+    }
+}
+
+impl LegendTarget {
+    fn is_matched_by(&self, rule: &FlatRule) -> bool {
+        let selector = &rule.selector;
+        match self {
+            Self::Annotation { name } => selector.annotations.contains(name),
+            Self::Tag { name } => selector.tags.contains(name),
+            Self::Selector { selector: name } => match name.strip_prefix('#') {
+                // A rule that names the kind too may not be for this node, whose kind
+                // is not known here.
+                Some(id) => selector.id.as_deref() == Some(id) && selector.node_type.is_none(),
+                None => !name.starts_with('.') && selector.node_type.as_ref() == Some(name),
+            },
+        }
+    }
+}
+
+/// One group of the legend: colours with what they mean.
+pub struct LegendRows<'a> {
+    pub title: Option<&'a str>,
+    pub rows: Vec<(&'a str, &'a str)>,
+}
+
+impl LegendRows<'_> {
+    fn title(&self) -> Option<&str> {
+        self.title.filter(|title| !title.is_empty())
+    }
+}
+
+pub struct LegendFooter {
+    pub svg: String,
+    pub height: f64,
+}
+
+/// An unscoped legend is on the top level of a view and not on the levels below.
+fn scope_matches(scope: Option<&str>, view: &str) -> bool {
+    match scope {
+        Some(scope) => scope == view,
+        None => matches!(view, "system" | "deploy" | "org"),
+    }
+}
+
+impl LegendOptions {
+    /// The legends for what the canvas shows, or for `default_view` where the host does
+    /// not say what that is.
+    fn blocks(&self, default_view: Option<&str>, palette: &'static Palette) -> Vec<LegendRows<'_>> {
+        let Some(view) = self.view_scope.as_deref().or(default_view) else {
+            return Vec::new();
+        };
+        let legends = self.legends.iter();
+        let mut legends = legends
+            .filter(|legend| scope_matches(legend.scope.as_deref(), view))
+            .peekable();
+        if legends.peek().is_none() {
+            return Vec::new();
+        }
+        let rules = flatten_sheets_in_cascade_order(&self.style_sheets);
+        let blocks = legends.map(|legend| LegendRows {
+            title: legend.title.as_deref(),
+            rows: legend
+                .entries
+                .iter()
+                .filter_map(|entry| match entry {
+                    LegendEntry::Swatch { color, label } => Some((color.as_str(), label.as_str())),
+                    LegendEntry::Ref { target, label } => {
+                        Some((self.color_of(target, &rules, palette)?, label.as_str()))
+                    }
+                })
+                .collect(),
+        });
+        blocks.filter(|block| !block.rows.is_empty()).collect()
+    }
+
+    /// The colour the sheets give a target. One that is in use and that no rule
+    /// paints is grey, one that is not in use is left out.
+    fn color_of<'a>(
+        &'a self,
+        target: &LegendTarget,
+        rules: &[FlatRule<'a>],
+        palette: &'static Palette,
+    ) -> Option<&'a str> {
+        let matching = rules.iter().filter(|rule| target.is_matched_by(rule));
+        let colors = merge_colors(matching);
+        // What has no fill is known by its border.
+        let fill = match colors.background {
+            Some("transparent") => colors.border,
+            fill => fill,
+        };
+        let painted = fill.or(colors.badge).filter(|color| !color.is_empty());
+        let is_used = || self.usage.as_ref().is_some_and(|usage| usage.has(target));
+        painted.or_else(|| is_used().then_some(palette.legend_muted))
+    }
+}
+
+/// The band with the author's legends and then `extra`, `width` wide and with its
+/// top at 0. `None` where there is nothing to explain.
+pub fn build_legend_footer(
+    options: &LegendOptions,
+    extra: Option<LegendRows>,
+    width: f64,
+    palette: &'static Palette,
+) -> Option<LegendFooter> {
+    let extra = extra.filter(|extra| !extra.rows.is_empty());
+    let mut blocks = options.blocks(extra.as_ref().map(|_| "system"), palette);
+    blocks.extend(extra);
+    if blocks.is_empty() {
+        return None;
+    }
+    let mut entries = Vec::new();
+    let mut y = TOP_PAD;
+    for (at, block) in blocks.iter().enumerate() {
+        if at > 0 {
+            y += BLOCK_GAP;
+        }
+        if let Some(title) = block.title() {
+            let text = legend_text(LEFT_PAD, y + TITLE_HEIGHT - 6.0, palette.legend_muted);
+            entries.push(text.attr("font-weight", "bold").text(title));
+            y += TITLE_HEIGHT;
+        }
+        for &(color, label) in &block.rows {
+            let swatch = Element::new("rect")
+                .attr("class", "legend-swatch")
+                .at("x", LEFT_PAD)
+                .at("y", y + (ENTRY_HEIGHT - SWATCH_SIZE) / 2.0)
+                .at("width", SWATCH_SIZE)
+                .at("height", SWATCH_SIZE)
+                .attr("fill", color)
+                .attr("stroke", palette.legend_border)
+                .attr("stroke-width", 1.0)
+                .at("rx", 3.0);
+            entries.push(swatch.empty());
+            let x = LEFT_PAD + SWATCH_SIZE + LABEL_GAP;
+            let text = legend_text(x, y + ENTRY_HEIGHT - 7.0, palette.legend_text);
+            entries.push(text.text(label));
+            y += ENTRY_HEIGHT;
+        }
+    }
+    let height = y + BOTTOM_PAD;
+    let background = Element::new("rect")
+        .at("x", 0.0)
+        .at("y", 0.0)
+        .at("width", width)
+        .at("height", height)
+        .attr("fill", palette.legend_bg);
+    let border = Element::new("line")
+        .at("x1", 0.0)
+        .at("y1", 0.0)
+        .at("x2", width)
+        .at("y2", 0.0)
+        .attr("stroke", palette.legend_border)
+        .attr("stroke-width", 1.0);
+    let mut parts = vec![background.empty(), border.empty()];
+    parts.append(&mut entries);
+    Some(LegendFooter {
+        svg: Element::new("g")
+            .attr("class", "legend-footer")
+            .around(&parts),
+        height,
+    })
+}
+
+fn legend_text(x: f64, y: f64, color: &str) -> Element {
+    Element::new("text")
+        .at("x", x)
+        .at("y", y)
+        .attr("fill", color)
+        .attr("font-size", px(FONT_SIZE))
+        .attr("font-family", "sans-serif")
+}

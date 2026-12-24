@@ -64,7 +64,7 @@ pub fn drawn_label_boxes_of(canvas: LabelledCanvas, styles: &ResolvedStyles) -> 
     drawn.map(box_of).collect()
 }
 
-fn place_labels(
+pub fn place_labels(
     canvas: LabelledCanvas,
     styles: &ResolvedStyles,
 ) -> (Vec<LabelInput>, LabelPlacements) {
@@ -101,11 +101,13 @@ fn build_label_inputs(canvas: LabelledCanvas, styles: &ResolvedStyles) -> LabelP
             continue;
         }
         let char_width = style.font_size * EDGE_LABEL_CHAR_WIDTH_RATIO;
+        let cue = drawn.cue.as_deref().unwrap_or_default();
         labels.push(LabelInput {
             index: own_index,
             anchor: place.anchor,
             dir: place.dir,
-            width: estimate_text_width(&drawn.text, char_width),
+            width: estimate_text_width(cue, char_width)
+                + estimate_text_width(&drawn.text, char_width),
             font_size: style.font_size,
             eligible: style.has_default_label_place(),
             deferrable: is_deferrable,

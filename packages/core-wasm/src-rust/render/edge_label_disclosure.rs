@@ -44,7 +44,11 @@ fn display_edge_label(label: &str, max_chars: Option<f64>) -> String {
 /// The text a canvas draws for a label, and when.
 #[derive(Debug, PartialEq)]
 pub struct CanvasLabel {
+    /// The arrow and the space before the text, on a line two edges share.
+    pub cue: Option<String>,
     pub text: String,
+    /// Whether the author wrote more than this.
+    pub is_truncated: bool,
     pub display: LabelDisplay,
 }
 
@@ -64,10 +68,9 @@ pub fn canvas_label(edge: &LayoutEdge, style: &EdgeStyle, dir: Point) -> Option<
     let opens_panel = edge.detail.domain_edges.as_ref();
     let is_control = opens_panel.is_some_and(|edges| !edges.is_empty());
     Some(CanvasLabel {
-        text: match edge.detail.pair_half {
-            true => format!("{} {shown}", direction_arrow(dir)),
-            false => shown,
-        },
+        cue: (edge.detail.pair_half).then(|| format!("{} ", direction_arrow(dir))),
+        is_truncated: shown != *label,
+        text: shown,
         display: match is_synthetic || is_control {
             true => LabelDisplay::Always,
             false => style.label_display,
