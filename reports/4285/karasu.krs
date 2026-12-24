@@ -1,0 +1,195 @@
+system Karasu {
+  label "karasu"
+  description "アーキテクチャを .krs テキストで記述し、図として閲覧・共有するツール群"
+
+  user Modeler [human] {
+    label "モデル作成者"
+    description ".krs を書き、図を確認する開発者 (README.md)"
+  }
+  user CodingAgent {
+    label "AIエージェント"
+    description "同梱スキルに従い CLI でモデルを作る (packages/skills/README.md)"
+  }
+  user Viewer [human] {
+    label "閲覧者"
+    description "共有リンクやギャラリーで図を見る人 (functions/s.ts, packages/nest/src/routes/gallery.ts)"
+  }
+
+  service WebApp {
+    label "Webアプリ"
+    description "packages/app/src: ブラウザで動く編集・プレビュー画面。karasu serve もこの画面を配信する"
+
+    domain ModelWorkspace {
+      label "編集とプレビュー"
+      description "packages/app/src/components, hooks: エディタ、ビュー切替、変換ダイアログ"
+      ModelWorkspace -> ProjectStore "ファイルを読み書きする"
+      ModelWorkspace -> VersionCompare "差分表示を開く"
+    }
+    domain ProjectStore {
+      label "プロジェクト管理"
+      description "packages/app/src/fs/project-manager.ts, opfs-provider.ts"
+    }
+    domain VersionCompare @draft {
+      label "版の比較"
+      description "packages/app/src/fs/snapshot-manager.ts, compare-source.ts: スナップショットと比較元の選択"
+      VersionCompare -> ProjectStore "比較元を読む"
+    }
+  }
+
+  client VsCodeExtension {
+    label "VS Code拡張"
+    description "packages/vscode/src/extension.ts, preview-panel.ts: エディタ連携。プレビューには packages/app/src/viewer/vscode を同梱"
+  }
+
+  service Cli {
+    label "karasu CLI"
+    description "packages/cli/src/index.ts: npm で配布するコマンド"
+
+    domain ModelEditing {
+      label "モデル編集"
+      description "packages/cli/src/append.ts, apply.ts, insert.ts, remove.ts, fmt.ts, tidy-style.ts"
+    }
+    domain ModelInspection {
+      label "検査と分析"
+      description "packages/cli/src/check.ts, lint-style.ts, matrix.ts, coverage.ts, team-dependencies.ts, subtree.ts"
+    }
+    domain ModelConversion @draft {
+      label "変換と出力"
+      description "packages/cli/src/render.ts, diff.ts, translate/: 図の出力と設定ファイルからの変換"
+    }
+    domain LocalPreview {
+      label "ローカルプレビュー"
+      description "packages/cli/src/serve.ts, watcher.ts, render-endpoint.ts: HTTP 配信と変更監視"
+    }
+    domain SkillDistribution {
+      label "スキル配布"
+      description "packages/cli/src/skill.ts, packages/skills: AIエージェント用スキルの設置"
+    }
+  }
+
+  service LanguageServer {
+    label "言語サーバー"
+    description "packages/lsp/src/server.ts: 拡張が起動する別プロセス。診断、補完、定義ジャンプ、整形"
+  }
+
+  service ShareSite {
+    label "共有サイト"
+    description "functions/, wrangler.toml: Webアプリと同じ Cloudflare Pages で動く関数"
+
+    domain InlineShare {
+      label "共有リンクと画像"
+      description "functions/s.ts, functions/render.ts, packages/app/src/render/share-render.ts, share-page.ts"
+    }
+    domain RepoPermalink {
+      label "リポジトリのパーマリンク"
+      description "functions/[[path]].ts, packages/app/src/render/repo-permalink.ts"
+      RepoPermalink -> InlineShare "共有ページへ転送する"
+    }
+  }
+
+  service Gallery {
+    label "ギャラリー (karasu-nest)"
+    description "packages/nest/src/app.ts, packages/nest/wrangler.toml: 独立した Cloudflare Worker"
+
+    domain Submissions {
+      label "投稿と公開"
+      description "packages/nest/src/routes/submit.ts, console.ts, gallery.ts, src/store/submissions.ts, src/gallery"
+      Submissions -> SubmitterAccounts "投稿者を確認する"
+      Submissions -> SecretScreening "投稿を検査する"
+    }
+    domain SubmitterAccounts {
+      label "投稿者アカウント"
+      description "packages/nest/src/auth, src/store/accounts.ts, sessions.ts"
+    }
+    domain SecretScreening @draft {
+      label "機密情報の検査"
+      description "packages/nest/src/redact: 認証情報らしい文字列を受付時に検出"
+    }
+  }
+
+  service Core {
+    label "コアエンジン"
+    description "packages/core/src: 各サービスに組み込まれる共有ライブラリ。単独では起動しない"
+
+    domain ModelLanguage {
+      label "モデル言語"
+      description "packages/core/src/lexer, parser, formatter, patch: .krs の解析、整形、書き換え"
+    }
+    domain ProjectComposition {
+      label "複数ファイルの統合"
+      description "packages/core/src/fs: import の解決と定義のマージ"
+      ProjectComposition -> ModelLanguage "各ファイルを解析する"
+    }
+    domain ModelValidation {
+      label "モデル検証"
+      description "packages/core/src/resolver/warnings.ts, model-warnings.ts, edge-endpoint.ts, src/spec"
+      ModelValidation -> ModelLanguage "解析結果を調べる"
+    }
+    domain Styling {
+      label "スタイル"
+      description "packages/core/src/style, resolver/style-resolver.ts, builtins/default-style.ts, icon-theme.ts"
+      Styling -> ModelLanguage "スタイルを解析する"
+    }
+    domain ViewProjection @draft {
+      label "ビュー抽出と差分"
+      description "packages/core/src/view, src/diff: システム、デプロイ、組織の各ビュー、分析表、比較"
+      ViewProjection -> ModelValidation "参照先を解決する"
+    }
+    domain DiagramRendering {
+      label "図の描画"
+      description "packages/core/src/compile, renderer, exporter/drawio: 配置計算、SVG と draw.io の出力"
+      DiagramRendering -> ProjectComposition "モデルを読み込む"
+      DiagramRendering -> ViewProjection "描く範囲を取り出す"
+      DiagramRendering -> Styling "見た目を決める"
+      DiagramRendering -> ModelValidation "警告を集める"
+    }
+    domain InfraTranslation {
+      label "既存定義からの変換"
+      description "packages/core/src/translate: compose, k8s, openapi, db, wrangler"
+      InfraTranslation -> ModelLanguage "識別子と文字列を整える"
+    }
+  }
+
+  service DocsSite {
+    label "ドキュメントサイト"
+    description "packages/docs-site, .github/workflows/pages.yml: docs/ から生成し GitHub Pages で配信"
+  }
+
+  service GitHub [external] {
+    label "GitHub"
+    description "raw.githubusercontent.com と OAuth API (repo-permalink.ts, packages/nest/src/auth/oauth.ts)"
+  }
+
+  storage BrowserStorage {
+    label "ブラウザ内ストレージ (OPFS)"
+    description "packages/app/src/fs/opfs-provider.ts"
+  }
+  database GalleryStore {
+    label "ギャラリーのKV"
+    description "Cloudflare KV の NEST_STORE。アカウント、セッション、投稿 (packages/nest/wrangler.toml)"
+  }
+
+  Modeler -> WebApp "モデルを編集する"
+  Modeler -> VsCodeExtension "モデルを編集する"
+  Modeler -> Cli "コマンドを実行する"
+  Modeler -> Gallery "モデルを投稿し管理する"
+  Modeler -> DocsSite "使い方を読む"
+  CodingAgent -> Cli "モデルを検証する"
+  Viewer -> ShareSite "共有リンクを開く"
+  Viewer -> Gallery "投稿された図を見る"
+
+  WebApp -> BrowserStorage "プロジェクトを保存する"
+  WebApp -> Cli "serve 時にファイルを取得する"
+  WebApp -> Core "図と警告を生成する"
+  VsCodeExtension -> LanguageServer "診断と補完を求める"
+  VsCodeExtension -> Core "プレビューを描画する"
+  Cli -> Core "解析と描画に使う"
+  LanguageServer -> Core "解析と検証に使う"
+  ShareSite -> Core "共有図を描画する"
+  ShareSite -> WebApp "共有モデルを開かせる"
+  ShareSite -> GitHub "公開 .krs を取得する"
+  Gallery -> Core "投稿を解析し描画する"
+  Gallery -> GalleryStore "読み書きする"
+  Gallery -> GitHub "投稿者を認証する"
+  DocsSite -> Core "ビルド時に作例を描画する"
+}

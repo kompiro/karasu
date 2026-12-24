@@ -25,17 +25,27 @@ Read in this order, and stop when you can answer the questions below:
 
 Answer:
 
-- Who uses it (people), and through which client (web, mobile, CLI)?
+- Who uses it? People are `user … [human]`, AI agents `user … [ai]`.
 - Which units are deployed or run separately? Each is a `service`.
 - Which outside systems does it call? Each is a `service … [external]`.
 - Which stores does it own? `database`, `queue`, `storage`.
 - What are the bounded contexts inside each service? Each is a `domain`.
 
-A library or a CLI with no server is still one `service`: the thing that runs.
+Decide between `service` and `client` like this:
+
+- Only a `service` can hold domains; a `client` cannot. An app with logic of its
+  own (a rich web app, a CLI) is a `service`.
+- A thin front end is a `client` with one tag: `[web]`, `[mobile]`, `[desktop]`,
+  `[cli]` or `[extension]`.
+- A library that several units bundle is also a `service` when it holds much of
+  the logic. Say in its `description` that it does not run on its own, and draw
+  an edge from each unit that uses it. Leave small helper libraries out.
 
 **Split domains at bounded contexts, not at directories or classes.** `Loan`,
 `Hold` and `Checkout` are parts of one `Lending` domain. Two to seven domains
-per service is typical. When a boundary is a guess, mark it `@draft`.
+per service is typical; a small service may have none. In a library, look at
+which directories import each other to find the boundaries. When a boundary is
+a guess, mark it `@draft`.
 
 ## 2. Write the `.krs`
 
@@ -106,7 +116,8 @@ Rules:
 - `->` is a synchronous call, `-->` an asynchronous one. Arrows point one way;
   there is no `<->`.
 - Edges between services, clients, users and stores go in the `system` block.
-  An edge between two domains goes inside the domain that makes the call.
+  An edge between two domains goes inside the domain that makes the call. The
+  other domain may be in another service: `Lending -> Catalog` finds it by its id alone.
 - An edge label is a verb phrase of a few words.
 - Put the evidence (the paths you read) in `description`.
 - Do not invent. Leave out what the source does not show.

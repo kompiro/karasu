@@ -6,7 +6,7 @@ const APP = { origin: "https://karasu.kompiro.dev", pathname: "/" };
 
 // The agent has to repeat the link character by character, so a long one costs
 // more than it is worth and is easy to get wrong.
-const MAX_LINK_LENGTH = 4000;
+const MAX_LINK_LENGTH = 8000;
 
 export function shareLink(krs: string): string | undefined {
   const url = buildShareUrl({ krs }, APP);
