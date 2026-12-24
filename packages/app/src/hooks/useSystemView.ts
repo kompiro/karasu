@@ -33,8 +33,6 @@ interface SystemViewState {
   nodeMetadata: Map<string, NodeMetadata>;
   /** The same metadata keyed by `data-node-path` (#2917). */
   nodeMetadataByPath: Map<string, NodeMetadata>;
-  /** The entry this state comes from: it lags a file switch until the debounced compile lands. */
-  compiledEntryPath: string | null;
   hasDeployDiagram: boolean;
   hasOrgDiagram: boolean;
   hasBoundaries: boolean;
@@ -289,7 +287,6 @@ export function useSystemView(
       diagnostics,
       nodeMetadata: sysBase.nodeMetadata,
       nodeMetadataByPath: sysBase.nodeMetadataByPath,
-      compiledEntryPath: entryPath,
       hasDeployDiagram: sysBase.hasDeployDiagram,
       hasOrgDiagram: sysBase.hasOrgDiagram,
       hasBoundaries: sysBase.hasBoundaries,
@@ -302,16 +299,14 @@ export function useSystemView(
       nodeDiffByPath,
     });
     return {
-      // The entry is part of it: two files can draw one diagram, and the flags
-      // of the one now open must still replace the other's.
-      fingerprint: `${entryPath}\n${computeViewResultFingerprint({
+      fingerprint: computeViewResultFingerprint({
         svg,
         warnings: sysBase.warnings,
         diagnostics,
         nodeMetadata: sysBase.nodeMetadata,
         nodeMetadataByPath: sysBase.nodeMetadataByPath,
         physicalTargets: sysBase.physicalTargets,
-      })}`,
+      }),
       errorState: (svgToShow) => toState(svgToShow),
       okState: () => toState(svg),
       getSvg: (s) => s.svg,
@@ -328,7 +323,6 @@ export function useSystemView(
       diagnostics: [],
       nodeMetadata: new Map(),
       nodeMetadataByPath: new Map(),
-      compiledEntryPath: null,
       hasDeployDiagram: false,
       hasOrgDiagram: false,
       hasBoundaries: false,

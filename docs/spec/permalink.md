@@ -70,7 +70,8 @@ opens the first level written and the app opens the view's top level (see
     a team `T` in `A` and in `B`, they are `#krs-org-A.T` and `#krs-org-B.T`.
     Each id goes through `sanitizeId` on its own, and a sanitized id never holds
     a `.`, so the separator is unambiguous. Every team's link is written this way
-    on both surfaces, whether or not another team shares its id. The teams a
+    on both surfaces, whether or not another team shares its id (the one
+    exception is an anchor two teams share, below). The teams a
     nested team is in are not written: a team id is unique within its
     organization, and moving the team keeps its links.
     - Two teams share an anchor when both ids agree once sanitized (`a/b` and
@@ -82,7 +83,7 @@ opens the first level written and the app opens the view's top level (see
       surfaces open the team they always have: the first with members or teams of
       its own, when teams share the id. The static bundle keeps a group
       with that `id` around the level's contents. The SPA rewrites the URL to the
-      form above.
+      form above when that opens the same team.
       `#krs-org-root` is the view's top level and, in the SPA, `#krs-org-tree` is
       the Tree View, so a team whose id is `root` or `tree` is opened by
       `#krs-org-A.root` or `#krs-org-A.tree`.

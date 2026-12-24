@@ -63,6 +63,6 @@ export function useAutoSwitchView({
     if (activeView !== "system") return;
     if (!shouldSwitch) return;
     switchedEntryRef.current = entryPath;
-    dispatch({ type: "SET_ACTIVE_VIEW", activeView: target });
+    dispatch({ type: "AUTO_SWITCH_VIEW", activeView: target });
   }, [entryPath, activeView, target, shouldSwitch, dispatch]);
 }

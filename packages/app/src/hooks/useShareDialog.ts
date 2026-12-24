@@ -138,8 +138,9 @@ export function useShareDialog({
     setCopiedShareUrl(null);
     setShareOpen(true);
     const started = beginEvent();
-    const payload = await getShareBundle();
+    // Read before the wait: it reads the URL, which can move on meanwhile.
     const target = currentShareTarget();
+    const payload = await getShareBundle();
     // Default the checkbox ON whenever there is a position worth linking to.
     const include = target !== null;
     setSharePayload(payload);

@@ -10,6 +10,7 @@ import {
   samePath,
 } from "./history-hash.js";
 import { useLatestRef } from "./useLatestRef.js";
+import { useOrgHashRespelling } from "./useOrgHashRespelling.js";
 import type { FileSelectionStatus } from "./useFileSelection.js";
 import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
 
@@ -364,14 +365,11 @@ export function useHistoryNavigation({
       move.nodeId === null || pathIndexState === "failed" ? undefined : index?.get(move.nodeId);
     if (!found?.length && !across) return;
     if (across) {
-      const { activeView: view } = move;
-      // `SELECT_FILE` left `system`; naming it here would undo the auto switch
-      // an org-only or deploy-only file makes in this commit.
-      if (view !== "system") dispatch({ type: "SET_ACTIVE_VIEW", activeView: view });
       dispatch({
-        type: "SET_HIGHLIGHTED_NODE",
-        nodeId: across.highlightNodeId,
-        highlightAttribute: hashHighlightAttribute(view),
+        type: "SET_ACTIVE_VIEW",
+        activeView: move.activeView,
+        highlightNodeId: across.highlightNodeId,
+        highlightAttribute: hashHighlightAttribute(move.activeView),
       });
     }
     // A new array even for the root, so effect ③ sees the commit it lands in.
@@ -481,6 +479,9 @@ export function useHistoryNavigation({
     // eslint-disable-next-line react/exhaustive-effect-dependencies
     fileWaitEnded,
   ]);
+
+  const isOrgLevel = activeView === "org" && !isOrgTreeView;
+  useOrgHashRespelling(isOrgLevel, viewPath, highlightedNodeId, currentFilePath, orgPathIndex);
 
   // ④ popstate handler — browser back/forward
   useEffect(() => {

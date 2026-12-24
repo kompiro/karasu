@@ -231,7 +231,6 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     diagnostics: systemDiagnostics,
     nodeMetadata: systemNodeMetadata,
     nodeMetadataByPath: systemNodeMetadataByPath,
-    compiledEntryPath: systemEntryPath,
     hasDeployDiagram,
     hasOrgDiagram,
     hasBoundaries,
@@ -331,45 +330,6 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     };
   }, [nodePathIndex, systemAnchorPaths, organizations, anchorIds]);
 
-  // Priority `system > deploy > org` is encoded via the `shouldSwitch`
-  // predicates (org yields when hasDeployDiagram), not via call order.
-  // Reordering these two would not change behavior. The predicate expressions
-  // live next to the hook (exported, unit-tested) so they cannot silently
-  // drift here.
-  //
-  // Both come before `useHistoryNavigation`, so their effects run first: a
-  // switch clears the drill, and one landing in the commit that restores a
-  // deep link would undo it (a shared link to a team of an org-only model). The
-  // tab a hash names therefore wins; one that names `system` asks for no tab.
-  //
-  // The flags describe the file compiled last. Until the open one's compile
-  // lands they are another file's, and choose no tab for it.
-  const hasSystem = resolvedSystems.length > 0;
-  const flagsAreCurrent = systemEntryPath === effEntryPath;
-
-  // Deploy-only file → switch to "deploy" (Issue #766).
-  useAutoSwitchView({
-    entryPath: effEntryPath,
-    activeView,
-    target: "deploy",
-    shouldSwitch: flagsAreCurrent && shouldAutoSwitchToDeploy({ hasDeployDiagram, hasSystem }),
-    dispatch,
-  });
-
-  // Org-only file → switch to "org" (Issue #817). `hasOrgDiagram` is read
-  // from systemCompile (same source of truth as `hasSystem` and
-  // `hasDeployDiagram`) to avoid the race where orgCompile lags behind
-  // an editor edit and reports a stale `hasOrg=true` (Issue #923).
-  useAutoSwitchView({
-    entryPath: effEntryPath,
-    activeView,
-    target: "org",
-    shouldSwitch:
-      flagsAreCurrent &&
-      shouldAutoSwitchToOrg({ hasOrg: hasOrgDiagram, hasSystem, hasDeployDiagram }),
-    dispatch,
-  });
-
   const { navigateActiveView, navigateViewPath } = useHistoryNavigation({
     activeView,
     viewPath,
@@ -397,6 +357,34 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     recompileDeploy();
     recompileOrg();
   }, [recompileSystem, recompileDeploy, recompileOrg]);
+
+  // Priority `system > deploy > org` is encoded via the `shouldSwitch`
+  // predicates (org yields when hasDeployDiagram), not via call order.
+  // Reordering these two would not change behavior. The predicate expressions
+  // live next to the hook (exported, unit-tested) so they cannot silently
+  // drift here.
+  const hasSystem = resolvedSystems.length > 0;
+
+  // Deploy-only file → switch to "deploy" (Issue #766).
+  useAutoSwitchView({
+    entryPath: effEntryPath,
+    activeView,
+    target: "deploy",
+    shouldSwitch: shouldAutoSwitchToDeploy({ hasDeployDiagram, hasSystem }),
+    dispatch,
+  });
+
+  // Org-only file → switch to "org" (Issue #817). `hasOrgDiagram` is read
+  // from systemCompile (same source of truth as `hasSystem` and
+  // `hasDeployDiagram`) to avoid the race where orgCompile lags behind
+  // an editor edit and reports a stale `hasOrg=true` (Issue #923).
+  useAutoSwitchView({
+    entryPath: effEntryPath,
+    activeView,
+    target: "org",
+    shouldSwitch: shouldAutoSwitchToOrg({ hasOrg: hasOrgDiagram, hasSystem, hasDeployDiagram }),
+    dispatch,
+  });
 
   return {
     system: {

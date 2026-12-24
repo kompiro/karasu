@@ -413,8 +413,7 @@ organization Org2 { team Dup { member Second {} } }`;
   });
 });
 
-// The flags the auto switch reads describe the file compiled last, and a file
-// switch lands before its compile does.
+// The auto switch to a file's one tab, and a hash that names a tab.
 describe("useAppViews — the tab a move to another file lands on", () => {
   afterEach(() => {
     cleanup();
@@ -426,7 +425,7 @@ describe("useAppViews — the tab a move to another file lands on", () => {
   const SOURCE_A = "system S { service P { domain D { usecase U {} } } }";
   const hashOf = (anchor: string, file: string) => `#${anchor}?file=${encodeURIComponent(file)}`;
 
-  async function renderOn(open: string, hash: string, other: string) {
+  async function renderOn(open: string | null, hash: string, other: string) {
     history.replaceState(null, "", hash);
     const files: Record<string, string> = { [LOGICAL]: SOURCE_A, [OTHER]: other };
     const fs = new InMemoryFileSystemProvider();
@@ -435,7 +434,7 @@ describe("useAppViews — the tab a move to another file lands on", () => {
       const [state, dispatch] = useReducer(appReducer, {
         ...initialState,
         currentFilePath: open,
-        fileContent: files[open],
+        fileContent: open ? files[open] : "",
       });
       const select = (path: string) =>
         dispatch({ type: "SELECT_FILE", path, content: files[path] });
@@ -491,15 +490,10 @@ describe("useAppViews — the tab a move to another file lands on", () => {
     await settle();
     expect(result.current.state).toMatchObject({ activeView: "system", viewPath: ["S", "P"] });
     expect(location.hash).toBe(entry);
-  });
 
-  it("opens a file with a system on it, from an org-only file", async () => {
-    const other = "organization A { team T { member x {} } }";
-    const { result, settle } = await renderOn(OTHER, hashOf("krs-org-root", OTHER), other);
-    expect(result.current.state.activeView).toBe("org");
-    await act(async () => result.current.select(LOGICAL));
+    await move(hashOf("krs-system-root", OTHER));
     await settle();
-    expect(result.current.state.activeView).toBe("system");
+    expect(result.current.state.activeView).toBe(view);
   });
 
   it("opens the one tab an org-only file has for an entry naming system", async () => {
@@ -513,5 +507,16 @@ describe("useAppViews — the tab a move to another file lands on", () => {
     await settle();
     expect(result.current.state.activeView).toBe("org");
     expect(location.hash).toBe(hashOf("krs-org-root", OTHER));
+  });
+
+  // A shared link opens its file after the mount, so the switch and the
+  // restored drill land in one commit (#4241).
+  it("keeps the drill a deep link restores in an org-only file", async () => {
+    const other = "organization A { team T { member x {} } }";
+    const { result, settle } = await renderOn(null, "#krs-org-A.T", other);
+    await act(async () => result.current.select(OTHER));
+    await settle();
+    expect(result.current.state).toMatchObject({ activeView: "org", viewPath: ["A", "T"] });
+    expect(location.hash).toBe(hashOf("krs-org-A.T", OTHER));
   });
 });

@@ -156,6 +156,12 @@ export type AppAction =
       highlightAttribute?: HighlightAttribute;
       highlightNodePath?: string | null;
     }
+  /**
+   * The tab chosen for a file that has no system view (`useAutoSwitchView`).
+   * Ignored once another tab is open: a deep link restored in the same commit
+   * has chosen one, with a drill that a switch would clear (#4241).
+   */
+  | { type: "AUTO_SWITCH_VIEW"; activeView: ActiveView }
   | {
       type: "SET_HIGHLIGHTED_NODE";
       nodeId: string | null;
@@ -261,6 +267,10 @@ export function appReducer(state: AppState, action: AppAction): AppState {
 
     case "SET_VIEW_PATH":
       return { ...state, viewPath: action.path };
+
+    case "AUTO_SWITCH_VIEW":
+      if (state.activeView !== "system") return state;
+      return appReducer(state, { type: "SET_ACTIVE_VIEW", activeView: action.activeView });
 
     case "SET_ACTIVE_VIEW":
       return {

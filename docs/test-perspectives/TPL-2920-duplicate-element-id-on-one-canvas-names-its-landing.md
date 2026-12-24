@@ -53,7 +53,8 @@ bare id の key で片方が上書きされ、1 つしか描かれない）、�
   同名のカードがすべて同じ anchor にリンクし、同じ id のレベルが複数出て、CSS `:target` が
   DOM 順で最初のもの（中身は最初の所有 system）を表示していた。後の system が
   `@migration_target` を持つと SPA とは別のノードに着いた。org ビューだけは、アンカーが
-  organization を名乗るので（#4241）、同じ id の team がそれぞれ自分のレベルを持つ。以前の形の
+  organization を名乗るので（#4241）、同じ id の team がそれぞれ自分のレベルを持つ
+  （organization の id が記号だけ違ってアンカーを共有するときは、最初の team だけ）。以前の形の
   `#krs-org-<team>` は、中身のある最初の team に着く
 - **path を持つ消費側**（`data-node-path` を読む click delegation。#2917 の設計）: 曖昧さなく
   自分のノードに着く

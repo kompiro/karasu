@@ -43,3 +43,23 @@ it.each([
   await act(() => result.current.handleShare());
   expect(vi.mocked(buildShareUrls).mock.calls[0][0].target).toEqual({ view: "org", ...named });
 });
+
+it("reads the team and its link together, before the project is bundled", async () => {
+  history.replaceState(null, "", "#krs-org-x_y.T");
+  const { result } = renderHook(() =>
+    useShareDialog({
+      activeView: "org",
+      viewPath: ["x_y", "T"],
+      isOrgTreeViewOpen: false,
+      isEntityViewOpen: false,
+      hasEntityView: false,
+      getShareBundle: async () => {
+        // The visitor goes on to the team the older form opens.
+        history.replaceState(null, "", "#krs-org-T");
+        return {} as SharePayload;
+      },
+    }),
+  );
+  await act(() => result.current.handleShare());
+  expect(vi.mocked(buildShareUrls).mock.calls[0][0].target).toMatchObject({ organization: "x_y" });
+});

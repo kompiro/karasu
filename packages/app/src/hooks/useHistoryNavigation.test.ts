@@ -1137,6 +1137,25 @@ describe("useHistoryNavigation", () => {
         expect(history.length).toBe(before);
       });
 
+      // An edit gives another organization's team the anchor in the URL.
+      it("respells the URL when the anchor in it stops opening the team", async () => {
+        history.replaceState(null, "", "#krs-org-x_y.T");
+        const own: [string, string[]][] = [["T", ["x/y", "T"]]];
+        const before = new Map([...own, ["x_y.T", ["x/y", "T"]]] as [string, string[]][]);
+        const after = new Map([...own, ["x_y.T", []]] as [string, string[]][]);
+        const options = makeOptions({ activeView: "org", viewPath: ["x/y", "T"] });
+        const { rerender } = renderHook(
+          (orgPathIndex: Map<string, string[]>) =>
+            useHistoryNavigation({ ...options, orgPathIndex }),
+          { initialProps: before },
+        );
+        expect(location.hash).toBe("#krs-org-x_y.T");
+        const entries = history.length;
+        rerender(after);
+        expect(location.hash).toBe("#krs-org-T");
+        expect(history.length).toBe(entries);
+      });
+
       it("adds no entry when Back lands on the older form and its place is written again", async () => {
         history.replaceState(null, "", "#krs-org-B.T");
         const { result } = renderOrg();
@@ -1201,12 +1220,11 @@ describe("useHistoryNavigation", () => {
         openAtMount = "/index.krs" as string | null,
         mountContent = KRS,
         fileRoot = null as string | null,
-        // Effects declared after the hook, and before it as `useAutoSwitchView` is in the app.
+        // An effect declared after the hook, as `useAutoSwitchView` is in the app.
         afterNav = (() => {}) as (
           state: typeof initialState,
           dispatch: (a: AppAction) => void,
         ) => void,
-        beforeNav = undefined as typeof afterNav | undefined,
       } = {},
     ) {
       let compiled = { path: openAtMount, content: openAtMount ? mountContent : "" };
@@ -1236,7 +1254,6 @@ describe("useHistoryNavigation", () => {
           settled = state.currentFilePath;
         }
         const nodePathIndex = indexOf(compiled.content);
-        useEffect(() => beforeNav?.(state, dispatch));
         const nav = useHistoryNavigation(
           makeOptions({
             dispatch,
@@ -1719,10 +1736,9 @@ describe("useHistoryNavigation", () => {
         hash: string,
         withSeed: boolean,
         afterNav?: (state: typeof initialState, dispatch: (a: AppAction) => void) => void,
-        beforeNav?: typeof afterNav,
       ) {
         history.replaceState(null, "", "#krs-system-root?file=%2Findex.krs");
-        const hook = renderOnIndexKrs(withSeed, { afterNav, beforeNav });
+        const hook = renderOnIndexKrs(withSeed, { afterNav });
         await hook.compileNow();
         await act(async () => {
           hook.result.current.dispatch({ type: "SELECT_FILE", path: "/other.krs", content: OTHER });
@@ -1820,29 +1836,6 @@ describe("useHistoryNavigation", () => {
         });
         expect(pushState).toHaveBeenCalledTimes(1);
         pushState.mockRestore();
-      });
-
-      // An org-only file's auto switch, whose effect runs before this hook's
-      // (`useAppViews`), stays: an entry naming `system` asks for no tab.
-      it("keeps the tab a switch in the commit chose over an entry naming system", async () => {
-        let armed = false;
-        const { result, open, compileNow, pushState } = await backToIndexKrs(
-          "#krs-system-root?file=%2Findex.krs",
-          false,
-          undefined,
-          (_state, dispatch) => {
-            if (armed) {
-              armed = false;
-              dispatch({ type: "SET_ACTIVE_VIEW", activeView: "org" });
-            }
-          },
-        );
-        await open("/index.krs");
-        armed = true;
-        await compileNow();
-        expect(result.current.state.activeView).toBe("org");
-        expect(location.hash).toBe("#krs-org-root?file=%2Findex.krs");
-        expect(pushState).not.toHaveBeenCalled();
       });
 
       // `SELECT_FILE` leaves the same `[]` each time, so the drill's commit

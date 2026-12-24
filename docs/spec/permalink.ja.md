@@ -68,7 +68,7 @@
     どちらも team `T` を持てば、`#krs-org-A.T` と `#krs-org-B.T` になる。2 つの id は
     それぞれ `sanitizeId` を通す。通した id に `.` は残らないので、区切りは 1 通りに読める。
     同じ id の team がほかにあるかどうかによらず、どちらのサーフェスもすべての team の
-    リンクをこの形で書く。入れ子の team が入っている途中の team は書かない。team の id は
+    リンクをこの形で書く（例外は、下の、2 つの team が共有するアンカーだけ）。入れ子の team が入っている途中の team は書かない。team の id は
     organization の中で一意なので、team を別の team の下へ移してもリンクは切れない。
     - `sanitizeId` を通した 2 つの id がどちらも同じになる team（1 つの organization の
       `a/b` と `a_b`、organization `x/y` と `x_y` の `T`）は、アンカーを共有する。扱いは、
@@ -76,8 +76,8 @@
       片方の team をまだ開くので、SPA はその team のリンクを、URL でも共有リンクでも以前の形で書く。
     - **以前に書いていた `#krs-org-<team>` も読む。** どちらのサーフェスも、今までと同じ
       team を開く。team が id を共有するときは、member か team を持つ最初の team である。
-      静的バンドルは、その `id` を持つグループで階層の中身を包む。SPA は URL を上の形に
-      書き直す。`#krs-org-root` はビューの最上位、SPA の `#krs-org-tree` は Tree View なので、
+      静的バンドルは、その `id` を持つグループで階層の中身を包む。SPA は、上の形で同じ team が
+      開くなら、URL をその形に書き直す。`#krs-org-root` はビューの最上位、SPA の `#krs-org-tree` は Tree View なので、
       id が `root` や `tree` の team は `#krs-org-A.root` や `#krs-org-A.tree` で開く。
 - **`:<highlight>`** _(SPA のみ)_ — 着地時にフォーカス強調する `id`（任意）。
   静的 SVG は highlight チャネルを持たない（CSS `:target` は1要素のみ選択）ため、
