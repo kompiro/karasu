@@ -15,6 +15,11 @@ Adds to the root `REVIEW.md`. Only rules a program cannot decide. Rules end with
 - When a diff adds an AST field that keeps a value in a second, structured form, check that the
   formatter emits from the structured field so `karasu fmt` keeps what the author wrote.
   _(Important)_ (TPL-1101)
+- When a diff adds code outside the formatter that writes a node id into `.krs` text (translate, a
+  diagnostic hint that spells a path), check that each id goes through `quoteId` or
+  `quotedIdLiteral`, or is built only from forms the lexer reads as one bare word that is not a
+  reserved word, so an id with spaces, punctuation, a leading digit or a keyword's name reads back
+  as the same id. _(Important)_ (TPL-1101)
 - When a diff makes the parser accept a new form, adds a diagnostic, or changes when one fires,
   check that `docs/spec` (en and ja) documents it in the same PR: the form in a `krs` fence, the
   canonical spelling the formatter emits, the "Fires when" row in `diagnostics.md`, a before/after

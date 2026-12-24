@@ -44,6 +44,14 @@ describe("Lexer", () => {
     ]);
   });
 
+  it("reads the names of Object.prototype members as identifiers", () => {
+    const words = ["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"];
+    for (const word of words) {
+      const [token] = new Lexer(word).tokenize();
+      expect([token.type, token.value]).toEqual([TokenType.Identifier, word]);
+    }
+  });
+
   it("tokenizes deploy keywords", () => {
     const types = tokenTypes("deploy war jar oci lambda function assets job artifact");
     expect(types).toEqual([

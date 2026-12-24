@@ -234,6 +234,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-4094](4094-file-issues-by-effect.md) — PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは PR の記録に残す
 - [ADR-4129](4129-dependabot-triage-2026-12-14.md) — Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint だけ差し替え PR で入れ、要らなくなった override の tar@7 を消す
 - [ADR-4164](4164-dependabot-security-2026-12-20.md) — Dependabot security alert 2026-12-20（semver は @vscode/test-electron の宣言レンジの中なので、override を足さず lock の解決し直しだけで 7.8.6 に上げる）
+- [ADR-4230](4230-dependabot-triage-2026-12-21.md) — Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 本の差し替え PR で入れ、VS Code の floor を 1.150 に上げる
 - [ADR-9001](9001-monorepo.md) — モノレポ構成の採用
 - [ADR-9020](9020-npm-trusted-publishing-oidc.md) — npm publish を Trusted Publishing（GitHub OIDC）に移行し `NPM_TOKEN` を廃止する
 
@@ -378,6 +379,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2571](2571-fmt-annotation-parameters.md) — アノテーションのパラメータを emit 1 箇所に畳み、値の種類ごとに正準形を 1 つ決める
 - [ADR-2707](2707-annotation-param-value-lexing.md) — 引用符なしのアノテーションパラメータ値を壊さずに拒否する
 - [ADR-3752](3752-optional-string-stops-at-next-edge.md) — 任意で続く要素を読む reader は、後の行で始まる次の edge を読まない
+- [ADR-3766](3766-label-on-later-line.md) — edge と link の label は、target や URL が終わる行にだけ書ける
 - [ADR-3767](3767-required-value-stops-at-next-edge.md) — 必須の値を読む reader も、後の行で始まる次の edge を読まない
 - [ADR-9008](9008-ast-restructure-discriminated-union.md) — AST 再構成 — Discriminated Union とプロパティブロック
 
@@ -474,6 +476,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3154](3154-frame-bounded-gutters.md) — ドリルダウンのガターは枠の内側のカードで測り、足りない幅を枠の側面に予約する
 - [ADR-3155](3155-label-placement-frame-borders.md) — ずらしたエッジラベルは既定位置と同じ側に留め、枠の線に掛けない
 - [ADR-3309](3309-same-row-whole-side-stubs.md) — 同じ行の経路が stub の席の取り合いで拒否されたとき、最後の候補で席をカードの幅いっぱいまで広げて試す
+- [ADR-4135](4135-ghost-label-beside-its-line.md) — ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost の線の順に越える
 - [ADR-9005](9005-svg-icon-file-import.md) — SVGアイコンファイルの外部インポート方式
 - [ADR-9007](9007-interactive-svg-rendering.md) — インタラクティブ SVG レンダリングと NodeDetailPanel
 - [ADR-9015](9015-all-diagrams-bundled-svg.md) — 全ビュー統合バンドル SVG（buildAllViewsSvg）
@@ -496,6 +499,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3809](3809-reopen-unions-list-fields.md) — 再オープンした system のタグ・アノテーション・facets・link は、どれかを選ばず和集合にする
 - [ADR-3847](3847-merge-writes-only-own-blocks.md) — import のマージは自分が作ったブロックにだけ書き込み、ほかのブロックはコピーしてから書き換える
 - [ADR-4048](4048-same-id-arrival.md) — import で届いたノードが既にある id と出会ったときの扱いを、import の形によらず 1 つの規則で決める
+- [ADR-4234](4234-infra-reopen-by-distance.md) — 再オープンした database / queue / storage の値は、system と同じく entry からの距離で決め、リストは和集合にする
 
 ## styling
 
