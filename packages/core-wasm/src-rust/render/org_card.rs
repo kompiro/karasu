@@ -4,6 +4,7 @@
 use serde::Deserialize;
 
 use super::palette::Palette;
+use super::resolved_styles::NodeStyle;
 use super::svg_builder::Element;
 use super::svg_number::coordinate;
 use crate::formatter::quote_id::push_quoted_id;
@@ -17,6 +18,25 @@ pub struct DiffStates {
     node_diff_state: Option<OrderedMap<String, String>>,
     /// By [`owns_edge_key`].
     edge_diff_state: Option<OrderedMap<String, String>>,
+}
+
+/// The styles of the teams and members.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgNodeStyles {
+    nodes: OrderedMap<String, NodeStyle>,
+    org_nodes_by_path: OrderedMap<String, NodeStyle>,
+    default_node_style: NodeStyle,
+}
+
+impl OrgNodeStyles {
+    /// The style of a team or member. The id, which others may have too, counts only
+    /// where the path (`node_path_ref_id`) is not known.
+    pub fn of(&self, id: &str, path_id: Option<&str>) -> &NodeStyle {
+        let own = path_id.and_then(|path_id| self.org_nodes_by_path.get(path_id));
+        own.or_else(|| self.nodes.get(id))
+            .unwrap_or(&self.default_node_style)
+    }
 }
 
 /// An empty text is as good as none.

@@ -1,12 +1,10 @@
 //! The SVG of a view (`renderFromLayout` of `svg-renderer.ts`).
 
-use std::collections::HashSet;
-
+use super::arrow_markers::render_arrow_markers;
 use super::canvas_controls::{
     render_category_controls, render_category_stub, render_expand_controls, render_group_controls,
 };
 use super::container_frame::{render_band_frame, render_container};
-use super::edge_drawing::render_arrow_marker;
 use super::edge_layer::render_edge_layer;
 use super::facet_overlay::Facets;
 use super::layout_options::{FacetOverlay, LayoutOptions, NodeDiffMeta};
@@ -129,14 +127,8 @@ impl<'a> Drawing<'a> {
     /// One arrowhead for each that some edge of the model has.
     fn render_defs(&self) -> String {
         let styles = self.options.styles;
-        let mut markers: Vec<String> = Vec::new();
-        let mut seen = HashSet::new();
-        for style in std::iter::once(&styles.default_edge_style).chain(styles.edges.values()) {
-            let marker = render_arrow_marker(style);
-            if seen.insert(marker.clone()) {
-                markers.push(marker);
-            }
-        }
+        let lines = std::iter::once(&styles.default_edge_style).chain(styles.edges.values());
+        let markers = render_arrow_markers(lines);
         Element::new("defs").around(&markers)
     }
 

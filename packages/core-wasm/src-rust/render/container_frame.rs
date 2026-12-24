@@ -2,7 +2,6 @@
 
 use super::degraded_tabs::layout_degraded_tabs;
 use super::frame_geometry::rect_union_outline;
-use super::group_labels::display_group_id;
 use super::label_placement::FrameBorder;
 use super::layout_types::{BandSide, ContainerRect, GroupAxis, LayoutNode};
 use super::palette::Palette;
@@ -10,6 +9,7 @@ use super::resolved_styles::{FrameStyle, FrameStyles, NodeStyle, PaintedColors, 
 use super::svg_builder::{DY_CENTER, Element, px};
 use super::svg_number::coordinate;
 use super::svg_renderer::{Drawing, GHOST_OPACITY};
+use crate::group_key::display_group_id;
 use crate::parser::node_path::node_path_ref_id;
 
 /// The width of a frame around ghosts, of an expanded container's, and of a
@@ -57,10 +57,11 @@ fn boundary_sheet<'a>(
     Some(id.map_or(&frames.base, |id| frames.of(&id)))
 }
 
-/// What the author's sheets say about a team; `None` where they say nothing.
+/// What the author's sheets say about a team; `None` where they say nothing. They name
+/// a team without its organization.
 fn team_sheet<'a>(frames: Option<&'a FrameStyles>, team: Option<&str>) -> Option<&'a FrameStyle> {
     let frames = frames?;
-    let sheet = team.map_or(&frames.base, |team| frames.of(team));
+    let sheet = team.map_or(&frames.base, |team| frames.of(&display_group_id(team)));
     (*sheet != FrameStyle::default()).then_some(sheet)
 }
 

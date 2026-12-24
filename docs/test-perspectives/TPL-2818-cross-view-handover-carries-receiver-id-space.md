@@ -69,8 +69,8 @@ TPL-1666 は同じ「同じ実体を複数の id 形で持つ」構造の **look
   ハイライトを横取りし、コンテナが光らない
 - hash の `:<highlight>` に author-given でない綴り（引用符付き、percent-encode 済み）が
   載り、共有 URL や履歴復元で別の id 空間として解釈される
-- 同じ導線を持つ別の表示面（VS Code webview の `switchViewAndHighlight`）が、app 側の
-  修正から漏れて同じ穴を残す
+- 同じ導線を持つ別の表示面（#3312 で app の viewer に一本化する前の VS Code webview）が、
+  app 側の修正から漏れて同じ穴を残す
 
 ## チェックリスト
 

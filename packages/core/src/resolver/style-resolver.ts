@@ -6,7 +6,6 @@ import type {
   Diagnostic,
   NodeIdPath,
   OrganizationBlock,
-  TeamNode,
 } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
@@ -17,6 +16,7 @@ import { hasShape } from "../shapes/shape-registry.js";
 // `hasShape` answers for the built-in icons only once they are registered (#2802).
 import "../shapes/builtin-icons.js";
 import { assignEdgeCanonicalIds } from "./canonical-id.js";
+import { collectOrgNodes, orgNodeSelectorMatches, type OrgNodeDescriptor } from "./org-nodes.js";
 import { withoutLosingBuiltinVariants } from "./variant-rules.js";
 import { NON_AUTHOR_SHEET_IDS } from "../builtins/non-author-sheets.js";
 import { flattenSheetsInCascadeOrder, mergeInCascadeOrder } from "../style/cascade.js";
@@ -281,6 +281,8 @@ export function resolveStyles(
     }
   }
 
+  const orgNodesByPath: ResolvedStyles["orgNodesByPath"] = new Map();
+  const orgLayoutHintsByPath: ResolvedStyles["orgLayoutHintsByPath"] = new Map();
   if (organizations) {
     for (const node of collectOrgNodes(organizations)) {
       const merged = mergeMatchingPropertiesForOrg(node, allRules);
@@ -292,10 +294,14 @@ export function resolveStyles(
           viewType: "org",
         });
       }
-      if (hint?.gridColumns !== undefined) {
-        layoutHints.set(node.id, { gridColumns: hint.gridColumns });
-      }
-      nodeStyles.set(node.id, toResolvedNodeStyle(merged));
+      // The bare entries hold one team per id; a card reads its own by path.
+      const pathKey = nodePathRefId(node.path);
+      const style = toResolvedNodeStyle(merged);
+      const gridHint = hint?.gridColumns !== undefined ? { gridColumns: hint.gridColumns } : {};
+      orgNodesByPath.set(pathKey, style);
+      orgLayoutHintsByPath.set(pathKey, gridHint);
+      if (gridHint.gridColumns !== undefined) layoutHints.set(node.id, gridHint);
+      nodeStyles.set(node.id, style);
       recordPaintedColors(node.id, paintedOf(merged));
     }
   }
@@ -316,6 +322,8 @@ export function resolveStyles(
     defaultEdgeStyle: resolveDefaultEdgeStyle(allRules),
     layoutHints,
     layoutHintsByPath,
+    orgNodesByPath,
+    orgLayoutHintsByPath,
     warnings: resolvedStyleWarnings,
   };
 }
@@ -374,28 +382,6 @@ function mergeMatchingPropertiesForOrg(
   rules: StyleRule[],
 ): Record<string, string> {
   return mergeInCascadeOrder(rules.filter((rule) => orgNodeSelectorMatches(node, rule.selector)));
-}
-
-function orgNodeSelectorMatches(node: OrgNodeDescriptor, sel: StyleSelector): boolean {
-  // An id narrows the match, it does not short-circuit it. `#<id>` on its own
-  // still reaches whatever answers to that id, because nothing else in the
-  // selector constrains it; `team#<id>` (#2269) additionally has to agree on the
-  // kind. Returning early here would make the compound as wide as the bare form.
-  if (sel.id && sel.id !== node.id) return false;
-  if (sel.nodeType === "edge") return false;
-  if (sel.nodeType && sel.nodeType !== node.kind) return false;
-  // Org nodes carry no tags, so tag selectors never match. Same for `facets`:
-  // the property is on logical nodes, not on `team` / `member`.
-  if (sel.tags.length > 0) return false;
-  if (sel.facets.length > 0) return false;
-  // Annotation selectors (e.g. the default-style `@migration_target` / `@deprecated`
-  // badge rules) match a team carrying every required annotation — same semantics
-  // as nodeSelectorMatches, so org teams get migration/deprecation badges too (#1583).
-  if (sel.annotations.length > 0) {
-    if (!sel.annotations.every((a) => node.annotations.includes(a))) return false;
-  }
-  if (!sel.nodeType && !sel.id && sel.annotations.length === 0) return false;
-  return true;
 }
 
 /** Only a bare `edge` rule: one that names some edges says nothing about the others (#4095). */
@@ -546,7 +532,7 @@ function resolveEdgeStyle(edge: RespelledEdge, rules: StyleRule[], cyclicTag = t
 }
 
 function deployNodeSelectorMatches(unit: DeployNode, sel: StyleSelector): boolean {
-  // Narrowing, not short-circuiting — see `orgNodeSelectorMatches`.
+  // Narrowing, not short-circuiting — see `orgNodeSelectorMatches` (org-nodes.ts).
   if (sel.id && sel.id !== unit.id) return false;
   if (sel.nodeType === "edge") return false;
   if (sel.nodeType && sel.nodeType !== unit.kind) return false;
@@ -558,37 +544,8 @@ function deployNodeSelectorMatches(unit: DeployNode, sel: StyleSelector): boolea
   return true;
 }
 
-interface OrgNodeDescriptor {
-  id: string;
-  kind: "team" | "member";
-  annotations: string[];
-}
-
-function collectOrgNodes(organizations: OrganizationBlock[]): OrgNodeDescriptor[] {
-  const nodes: OrgNodeDescriptor[] = [];
-
-  function walk(team: TeamNode): void {
-    nodes.push({ id: team.id, kind: "team", annotations: team.annotations });
-    for (const child of team.children) {
-      if (child.kind === "member") {
-        nodes.push({ id: child.id, kind: "member", annotations: [] });
-      } else {
-        walk(child);
-      }
-    }
-  }
-
-  for (const org of organizations) {
-    for (const team of org.teams) {
-      walk(team);
-    }
-  }
-
-  return nodes;
-}
-
 function nodeSelectorMatches(node: KrsNode, selector: StyleSelector): boolean {
-  // Narrowing, not short-circuiting — see `orgNodeSelectorMatches`. A bare
+  // Narrowing, not short-circuiting — see `orgNodeSelectorMatches` (org-nodes.ts). A bare
   // `#<id>` carries nothing else (the parser returns as soon as it reads one),
   // so it falls through every remaining test unchanged.
   if (selector.id && node.id !== selector.id) return false;

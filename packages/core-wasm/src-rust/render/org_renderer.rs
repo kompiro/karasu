@@ -11,7 +11,8 @@ use super::layout_constants::DisplayMode;
 use super::legend_footer::{LegendOptions, build_legend_footer};
 use super::node_text::{ICON_DESC_CHAR_WIDTH, ICON_DESC_MAX_WIDTH, ICON_LABEL_CHAR_WIDTH};
 use super::org_card::{
-    DiffStates, EMPTY_HEIGHT, contact_text, count_text, empty_text, is_set, render_canvas,
+    DiffStates, EMPTY_HEIGHT, OrgNodeStyles, contact_text, count_text, empty_text, is_set,
+    render_canvas,
 };
 use super::palette::{Palette, Theme};
 use super::resolved_styles::NodeStyle;
@@ -45,7 +46,7 @@ pub struct OrgCall {
     cards: Vec<OrgCard>,
     /// Whether the cards are those of a team, and not the teams of the top.
     is_focused: bool,
-    styles: CardStyles,
+    styles: OrgNodeStyles,
     #[serde(default)]
     display_mode: DisplayMode,
     /// The anchors of the levels below, by the path of the team.
@@ -58,13 +59,6 @@ pub struct OrgCall {
     legend: LegendOptions,
     #[serde(default)]
     theme: Theme,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct CardStyles {
-    nodes: OrderedMap<String, NodeStyle>,
-    default_node_style: NodeStyle,
 }
 
 #[derive(Deserialize)]
@@ -100,6 +94,7 @@ struct Member {
     description: Option<String>,
     slack: Option<String>,
     github: Option<String>,
+    path: Option<Vec<String>>,
 }
 
 impl Team {
@@ -118,6 +113,11 @@ impl OrgCard {
         match self {
             Self::Team(Team { id, .. }) | Self::Member(Member { id, .. }) => id,
         }
+    }
+
+    fn path(&self) -> Option<&[String]> {
+        let (Self::Team(Team { path, .. }) | Self::Member(Member { path, .. })) = self;
+        path.as_deref()
     }
 
     fn name(&self) -> &str {
@@ -226,14 +226,14 @@ impl OrgCall {
         let cards = self.cards.iter().zip(places);
         let mut parts: Vec<String> = cards
             .map(|(card, (&at, &height))| {
-                let style = self.styles.nodes.get(card.id());
-                let style = style.unwrap_or(&self.styles.default_node_style);
+                let path_id = card.path().map(node_path_ref_id);
+                let style = self.styles.of(card.id(), path_id.as_deref());
                 let content = match card {
                     _ if is_icon => self.icon_content(card, style, height, palette),
                     OrgCard::Team(team) => self.team_content(card, team, style, palette),
                     OrgCard::Member(member) => member_content(card, member, style),
                 };
-                self.render_card(card, at, &content)
+                self.render_card(card, path_id.as_deref(), at, &content)
             })
             .collect();
 
@@ -260,27 +260,32 @@ impl OrgCall {
     }
 
     /// Puts a card in its place, and in a link where there is a level below it.
-    fn render_card(&self, card: &OrgCard, at: Point, content: &[String]) -> String {
+    fn render_card(
+        &self,
+        card: &OrgCard,
+        path_id: Option<&str>,
+        at: Point,
+        content: &[String],
+    ) -> String {
         let place = format!("translate({},{})", coordinate(at.x), coordinate(at.y));
         // This id is escaped twice, as in TypeScript.
         let group = Element::new("g")
             .attr("transform", place)
-            .attr("data-node-id", escape_xml(card.id()));
+            .attr("data-node-id", escape_xml(card.id()))
+            .attr("data-node-path", path_id);
         let OrgCard::Team(team) = card else {
             let state = self.diff.of_node(card.id());
             return group.attr("data-diff-state", state).around(content);
         };
-        let path = team.path.as_deref().map(node_path_ref_id);
         let has_children = (!team.children.is_empty()).then_some("true");
         let state = self.diff_of(team).of_node(&team.id);
         let group = group
-            .attr("data-node-path", &path)
             .attr("data-has-children", has_children)
             .attr("data-diff-state", state)
             .attr("style", "cursor: pointer")
             .around(content);
         let links = self.child_level_links.as_ref();
-        let link = links.and_then(|links| links.get(path.as_ref().unwrap_or(&team.id)));
+        let link = links.and_then(|links| links.get(path_id.unwrap_or(&team.id)));
         match link.filter(|link| !link.is_empty()) {
             Some(link) => {
                 let anchor = Element::new("a").attr("href", format!("#{link}"));
@@ -432,9 +437,13 @@ mod tests {
     /// Two teams have one id, and what the host found for each stays with its card.
     #[test]
     fn teams_of_one_id_keep_their_own_path_state_and_link() {
-        let style = r#"{"backgroundColor":"","color":"","borderColor":"","borderWidth":1,
+        let style = |fill: &str| {
+            format!(
+                r#"{{"backgroundColor":"{fill}","color":"","borderColor":"","borderWidth":1,
             "borderStyle":"","borderRadius":0,"fontSize":13,"fontWeight":"","fontFamily":"",
-            "opacity":1,"shape":"box"}"#;
+            "opacity":1,"shape":"box"}}"#
+            )
+        };
         let team = |org: &str, state: &str| {
             format!(
                 r#"{{"kind":"team","id":"web","owns":[["a.b"]],"children":[],"path":["{org}","web"],
@@ -443,15 +452,21 @@ mod tests {
         };
         let call = format!(
             r#"{{"cards":[{},{}],"isFocused":false,
-            "styles":{{"nodes":[],"defaultNodeStyle":{style}}},
+            "styles":{{"nodes":[["web",{}]],"orgNodesByPath":[["A.web",{}]],
+                "defaultNodeStyle":{}}},
             "diff":{{"edgeDiffState":[["web#owns#\"a.b\"","unchanged"]]}},
             "childLevelLinks":[["B.web","b"],["web","none"]]}}"#,
             team("A", "added"),
             team("B", "removed"),
+            style("by-id"),
+            style("by-path"),
+            style("default"),
         );
         let svg = serde_json::from_str::<OrgCall>(&call).unwrap().run();
         assert!(svg.contains(r#"data-node-path="A.web" data-diff-state="added""#));
         assert!(svg.contains(r#"data-node-path="B.web" data-diff-state="removed""#));
+        assert_eq!(svg.matches(r#"fill="by-path""#).count(), 1);
+        assert_eq!(svg.matches(r#"fill="by-id""#).count(), 1);
         assert_eq!(svg.matches("<a ").count(), 1);
         assert!(svg.contains(r##"<a href="#b">"##));
         // A team with states of its own does not fall back to those of the view.

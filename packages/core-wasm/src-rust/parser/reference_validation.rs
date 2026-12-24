@@ -149,7 +149,7 @@ impl<'f, 't> DeclaredNodes<'f, 't> {
 
     /// The keys a claim over a reference is stored under: the node paths it
     /// names, or the reference as written when it names nothing here.
-    fn claim_keys(&self, reference: &[&str], matches: &[NodeAt]) -> Vec<String> {
+    pub fn claim_keys(&self, reference: &[&str], matches: &[NodeAt]) -> Vec<String> {
         if matches.is_empty() {
             return vec![node_path_ref_id(reference)];
         }
@@ -160,7 +160,7 @@ impl<'f, 't> DeclaredNodes<'f, 't> {
 
 /// Which of two places of one id comes first: a migration's target before an
 /// unmarked place, and that before a deprecated one.
-fn migration_priority(annotations: &[Text<'_>]) -> u8 {
+pub fn migration_priority(annotations: &[Text<'_>]) -> u8 {
     if annotations.iter().any(|name| name == "migration_target") {
         2
     } else if annotations.iter().any(|name| name == "deprecated") {
@@ -420,49 +420,6 @@ pub fn build_node_path_ranking<'f, 't>(
         }
     }
     rankings
-}
-
-/// The one team that owns each node, by the node's full path. Of several the
-/// migration's target wins, then the first. Each reference that meets another
-/// owner is reported once.
-pub fn build_owner_index<'f, 't>(
-    file: &'f KrsFile<'t>,
-    declared: &DeclaredNodes<'f, 't>,
-    diagnostics: &mut Vec<Diagnostic<'t>>,
-) -> OrderedMap<String, &'f str> {
-    let mut owners: OrderedMap<String, (&'t str, u8)> = OrderedMap::default();
-    for team in all_teams(file) {
-        let priority = migration_priority(&team.annotations);
-        for owned in &team.properties.owns {
-            let mut existing_team = None;
-            for key in declared.claim_keys(owned, &declared.resolve(owned)) {
-                let Some(owner) = owners.get_mut(&key) else {
-                    owners.set(key, (team.id, priority));
-                    continue;
-                };
-                if owner.0 == team.id {
-                    continue;
-                }
-                if priority > owner.1 {
-                    *owner = (team.id, priority);
-                }
-                existing_team.get_or_insert(owner.0);
-            }
-            if let Some(existing_team) = existing_team {
-                diagnostics.push(Diagnostic::new(
-                    Severity::Info,
-                    "duplicate-owner-assignment",
-                    params!["nodeId" => node_path_key(owned), "existingTeam" => existing_team],
-                    team.loc,
-                ));
-            }
-        }
-    }
-    let mut index = OrderedMap::default();
-    for (key, (team, _)) in owners.into_entries() {
-        index.set(key, team);
-    }
-    index
 }
 
 /// Every top-level boundary each node is in, by the node's full path.

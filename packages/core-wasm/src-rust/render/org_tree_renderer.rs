@@ -1,4 +1,5 @@
-//! The teams as trees from the left to the right (`org-tree-renderer.ts`).
+//! The teams as trees from the left to the right (`org-tree-renderer.ts` and
+//! `org-tree-layout.ts`).
 //!
 //! TypeScript goes through a tree by recursion. Here a tree is a list with each team
 //! before those in it, so that no input decides how deep the calls go.
@@ -11,12 +12,13 @@ use super::badge::render_badge;
 use super::empty_state_labels::EmptyStateLabels;
 use super::geometry::Point;
 use super::org_card::{
-    DiffStates, EMPTY_HEIGHT, contact_text, count_text, empty_text, render_canvas,
+    DiffStates, EMPTY_HEIGHT, OrgNodeStyles, contact_text, count_text, empty_text, render_canvas,
 };
 use super::palette::{Palette, Theme};
 use super::resolved_styles::{EdgeStyle, LayoutHints, NodeStyle};
 use super::svg_builder::{Element, escape_xml};
 use super::svg_number::coordinate;
+use crate::group_key::{names_team, team_key};
 use crate::ordered_map::OrderedMap;
 use crate::parser::node_path::node_path_ref_id;
 
@@ -40,8 +42,9 @@ const FONT: &str = "system-ui, sans-serif";
 pub struct OrgTreeCall {
     /// Every team and member. A table, so that a deep organization is no deep JSON.
     nodes: Vec<OrgNode>,
-    /// The places of the teams of the top in `nodes`.
-    top_teams: Vec<usize>,
+    /// The teams of the top: the id of the organization, and the place in `nodes`.
+    top_teams: Vec<(String, usize)>,
+    /// By the key of a team, or by an id for every team that has it.
     expanded_team_ids: HashSet<String>,
     /// Whether every team is drawn as an expanded one.
     #[serde(default)]
@@ -58,10 +61,11 @@ pub struct OrgTreeCall {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct TreeStyles {
-    nodes: OrderedMap<String, NodeStyle>,
-    default_node_style: NodeStyle,
+    cards: OrgNodeStyles,
     default_edge_style: EdgeStyle,
-    layout_hints: Option<OrderedMap<String, LayoutHints>>,
+    layout_hints: OrderedMap<String, LayoutHints>,
+    /// By the path of the team, with an entry for each team the styles know.
+    org_layout_hints_by_path: OrderedMap<String, LayoutHints>,
 }
 
 /// A team or a member, with the fields of both.
@@ -95,6 +99,7 @@ impl OrgNode {
 /// A team on the canvas.
 struct TreeNode<'a> {
     team: &'a OrgNode,
+    above: Above<'a>,
     at: Point,
     /// What the team and all that is right of it take.
     subtree_height: f64,
@@ -103,6 +108,29 @@ struct TreeNode<'a> {
     members: Vec<&'a OrgNode>,
     /// The members of an expanded team that has some.
     grid: Option<MemberGrid>,
+}
+
+/// What a team is in. A path is made from it where one is needed: with a path in each
+/// team, a deep tree would take the square of its depth.
+#[derive(Clone, Copy)]
+enum Above<'a> {
+    Organization(&'a str),
+    /// The place in the list of teams.
+    Team(usize),
+}
+
+/// The path of what has this id, organization first.
+fn path_of<'a>(trees: &[TreeNode<'a>], mut above: Above<'a>, id: &'a str) -> Vec<&'a str> {
+    let mut path = vec![id];
+    while let Above::Team(at) = above {
+        path.push(&trees[at].team.id);
+        above = trees[at].above;
+    }
+    if let Above::Organization(id) = above {
+        path.push(id);
+    }
+    path.reverse();
+    path
 }
 
 struct MemberGrid {
@@ -202,7 +230,7 @@ impl Look<'_> {
     }
 }
 
-fn card_group(id: &str, at: Point, is_team: bool) -> Element {
+fn card_group(id: &str, path_id: &str, at: Point, is_team: bool) -> Element {
     // The ids are escaped twice, as in TypeScript.
     let id = escape_xml(id);
     Element::new("g")
@@ -212,6 +240,7 @@ fn card_group(id: &str, at: Point, is_team: bool) -> Element {
         )
         .attr("data-team-id", is_team.then_some(&id))
         .attr("data-node-id", &id)
+        .attr("data-node-path", path_id)
 }
 
 impl OrgTreeCall {
@@ -244,39 +273,49 @@ impl OrgTreeCall {
         )
     }
 
-    fn is_expanded(&self, team: &OrgNode) -> bool {
-        self.for_export || self.expanded_team_ids.contains(&team.id)
+    fn is_expanded(&self, path: &[&str]) -> bool {
+        self.for_export || names_team(&self.expanded_team_ids, &team_key(path))
     }
 
-    fn columns_of(&self, team: &OrgNode) -> f64 {
-        let hints = self.styles.as_ref().and_then(|s| s.layout_hints.as_ref());
-        let columns = hints.and_then(|hints| hints.get(&team.id)?.grid_columns);
+    fn columns_of(&self, team: &OrgNode, path: &[&str]) -> f64 {
+        let hints = self.styles.as_ref().and_then(|styles| {
+            let own = styles.org_layout_hints_by_path.get(&node_path_ref_id(path));
+            own.or_else(|| styles.layout_hints.get(&team.id))
+        });
+        let columns = hints.and_then(|hints| hints.grid_columns);
         columns.filter(|&own| own > 0.0).unwrap_or(MEMBERS_PER_ROW)
     }
 
     /// The teams, each before those in it, in the order they are drawn in.
     fn list_teams(&self) -> Vec<TreeNode<'_>> {
         let mut trees: Vec<TreeNode> = Vec::new();
-        let mut next: Vec<(usize, Option<usize>)> =
-            self.top_teams.iter().rev().map(|&at| (at, None)).collect();
-        while let Some((at, parent)) = next.pop() {
+        let top_teams = self.top_teams.iter().rev();
+        let mut next: Vec<(usize, Above)> = top_teams
+            .map(|(organization, at)| (*at, Above::Organization(organization)))
+            .collect();
+        while let Some((at, above)) = next.pop() {
             let place = trees.len();
-            if let Some(parent) = parent {
+            if let Above::Team(parent) = above {
                 trees[parent].children.push(place);
             }
             let team = &self.nodes[at];
             let children = || team.children.iter().copied();
             let teams = children().filter(|&at| self.nodes[at].kind == Kind::Team);
-            next.extend(teams.rev().map(|at| (at, Some(place))));
+            next.extend(teams.rev().map(|at| (at, Above::Team(place))));
             let members = children().map(|at| &self.nodes[at]);
             let members: Vec<_> = members.filter(|node| node.kind == Kind::Member).collect();
-            let has_grid = self.is_expanded(team) && !members.is_empty();
+            // Only a team with members can be seen to be expanded.
+            let grid = (!members.is_empty()).then(|| path_of(&trees, above, &team.id));
+            let grid = grid.filter(|path| self.is_expanded(path));
+            let grid =
+                grid.map(|path| MemberGrid::new(members.len(), self.columns_of(team, &path)));
             trees.push(TreeNode {
                 team,
+                above,
                 at: Point { x: 0.0, y: 0.0 },
                 subtree_height: 0.0,
                 children: Vec::new(),
-                grid: has_grid.then(|| MemberGrid::new(members.len(), self.columns_of(team))),
+                grid,
                 members,
             });
         }
@@ -356,9 +395,10 @@ impl OrgTreeCall {
                 .chain(grid)
                 .map(|end| self.connector(start, end, palette)),
         );
-        parts.push(self.team_card(node, palette));
-
         let team = node.team;
+        let mut path = path_of(trees, node.above, &team.id);
+        parts.push(self.team_card(node, &node_path_ref_id(&path), palette));
+
         for path in &team.owns {
             // Nothing to see: it tells a reader of the SVG how the ownership differs.
             let reference = node_path_ref_id(path);
@@ -372,8 +412,12 @@ impl OrgTreeCall {
         }
         if let Some(grid) = &node.grid {
             let members = node.members.iter().enumerate();
-            let cards =
-                members.map(|(at, member)| self.member_card(member, grid.place(at), palette));
+            let cards = members.map(|(at, member)| {
+                path.push(&member.id);
+                let path_id = node_path_ref_id(&path);
+                path.pop();
+                self.member_card(member, &path_id, grid.place(at), palette)
+            });
             parts.push(cards.collect());
         }
     }
@@ -402,14 +446,14 @@ impl OrgTreeCall {
             .empty()
     }
 
-    fn style_of(&self, id: &str) -> Option<&NodeStyle> {
+    fn style_of(&self, id: &str, path_id: &str) -> Option<&NodeStyle> {
         let styles = self.styles.as_ref()?;
-        Some(styles.nodes.get(id).unwrap_or(&styles.default_node_style))
+        Some(styles.cards.of(id, Some(path_id)))
     }
 
-    fn team_card(&self, node: &TreeNode, palette: &Palette) -> String {
+    fn team_card(&self, node: &TreeNode, path_id: &str, palette: &Palette) -> String {
         let team = node.team;
-        let style = self.style_of(&team.id);
+        let style = self.style_of(&team.id, path_id);
         let look = style.map_or(
             Look {
                 fill: palette.surface_bg,
@@ -431,18 +475,18 @@ impl OrgTreeCall {
         ];
         parts.extend(style.and_then(|style| render_badge(style, &team.id, TEAM_W, palette)));
         if let Some(count) = &count {
-            let indicator = if self.is_expanded(team) { "▴" } else { "▾" };
+            let indicator = if node.grid.is_some() { "▴" } else { "▾" };
             let text = look.text(TEAM_W, 44.0, palette.text_subtle, 11.0);
             parts.push(text.text(&format!("{count} {indicator}")));
         }
-        card_group(&team.id, node.at, true)
+        card_group(&team.id, path_id, node.at, true)
             .attr("data-diff-state", self.diff.of_node(&team.id))
             .attr("style", count.map(|_| "cursor: pointer"))
             .around(&parts)
     }
 
-    fn member_card(&self, member: &OrgNode, at: Point, palette: &Palette) -> String {
-        let look = self.style_of(&member.id).map_or(
+    fn member_card(&self, member: &OrgNode, path_id: &str, at: Point, palette: &Palette) -> String {
+        let look = self.style_of(&member.id, path_id).map_or(
             Look {
                 fill: palette.canvas_bg,
                 stroke: palette.border,
@@ -465,7 +509,7 @@ impl OrgTreeCall {
             let text = look.text(MEMBER_W, 38.0, palette.text_subtle, 10.0);
             parts.push(text.text(&contact));
         }
-        card_group(&member.id, at, false)
+        card_group(&member.id, path_id, at, false)
             .attr("data-diff-state", self.diff.of_node(&member.id))
             .around(&parts)
     }
@@ -492,7 +536,7 @@ mod tests {
         });
         OrgTreeCall {
             nodes: nodes.collect(),
-            top_teams: vec![0],
+            top_teams: vec![("acme".into(), 0)],
             expanded_team_ids: HashSet::from(["n0".to_string()]),
             for_export: false,
             styles: None,
@@ -526,7 +570,22 @@ mod tests {
 
     #[test]
     fn a_very_deep_tree_is_drawn() {
-        let svg = chain(20_000).run();
-        assert_eq!(svg.matches("data-team-id").count(), 20_000);
+        // The paths in the drawing grow with the square of the depth.
+        let svg = chain(3_000).run();
+        assert_eq!(svg.matches("data-team-id").count(), 3_000);
+    }
+
+    /// Two organizations have a team of one id, each with a member.
+    #[test]
+    fn a_key_expands_one_team_and_an_id_every_team_that_has_it() {
+        let paths_of = |expanded: &str| {
+            let mut call = chain(1);
+            call.top_teams = vec![("a".into(), 0), ("b".into(), 0)];
+            call.expanded_team_ids = HashSet::from([expanded.to_string()]);
+            let svg = call.run();
+            ["a.n0.n1", "b.n0.n1"].map(|path| svg.contains(&format!(r#"data-node-path="{path}""#)))
+        };
+        assert_eq!(paths_of(r#"["b","n0"]"#), [false, true]);
+        assert_eq!(paths_of("n0"), [true, true]);
     }
 }

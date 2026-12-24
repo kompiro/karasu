@@ -5,6 +5,7 @@ const setsOf = (entries) => new Map(entries.map(([key, values]) => [key, new Set
 
 export function restoreKrsFile({ value, indexes, diagnostics }, parseUrlScheme) {
   value.ownerIndex = new Map(indexes.ownerIndex);
+  value.ownerTeamKeys = new Map(indexes.ownerTeamKeys);
   value.boundaryMembership = new Map(indexes.boundaryMembership);
   value.scopedBoundaryMembership = new Map(
     indexes.scopedBoundaryMembership.map(([scope, members]) => [scope, new Map(members)]),
@@ -17,6 +18,7 @@ export function restoreKrsFile({ value, indexes, diagnostics }, parseUrlScheme) 
   // Filled by the import resolver.
   value.nodeFileIndex = new Map();
   value.nodeFileIndexByPath = new Map();
+  value.orgFileIndexByPath = new Map();
   for (const { code, params } of diagnostics) {
     // The scheme is read where the URL was judged, on the host.
     if (code === "link-url-scheme-not-allowed") params.scheme = parseUrlScheme(params.url) ?? "";

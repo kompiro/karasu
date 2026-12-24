@@ -94,7 +94,8 @@
         "packages/app/src/components/focus-canvas/FocusCanvas.tsx",
         "packages/app/src/components/NodeDetailPanel.tsx",
         "packages/app/src/components/EdgeDetailPanel.tsx",
-        "packages/app/src/components/OutlineView.tsx"
+        "packages/app/src/components/OutlineView.tsx",
+        "packages/app/src/components/ReferenceContent.tsx"
       ],
       "rules": {
         "no-restricted-imports": [
@@ -203,28 +204,27 @@
         "max-lines": ["error", { "max": 600 }]
       }
     },
-    { "files": ["packages/app/src/components/PreviewPane.tsx"], "rules": { "max-lines": ["error", { "max": 794 }] } },
+    { "files": ["packages/app/src/components/PreviewPane.tsx"], "rules": { "max-lines": ["error", { "max": 785 }] } },
     { "files": ["packages/app/src/components/focus-canvas/build.ts"], "rules": { "max-lines": ["error", { "max": 824 }] } },
     { "files": ["packages/cli/src/index.ts"], "rules": { "max-lines": ["error", { "max": 656 }] } },
     { "files": ["packages/core/src/builtins/default-style.ts"], "rules": { "max-lines": ["error", { "max": 687 }] } },
     { "files": ["packages/core/src/builtins/reference-data.ts"], "rules": { "max-lines": ["error", { "max": 1167 }] } },
-    { "files": ["packages/core/src/compile/compile-diff.ts"], "rules": { "max-lines": ["error", { "max": 894 }] } },
-    { "files": ["packages/core/src/compile/compile.ts"], "rules": { "max-lines": ["error", { "max": 814 }] } },
+    { "files": ["packages/core/src/compile/compile-diff.ts"], "rules": { "max-lines": ["error", { "max": 889 }] } },
+    { "files": ["packages/core/src/compile/compile.ts"], "rules": { "max-lines": ["error", { "max": 790 }] } },
     { "files": ["packages/core/src/formatter/formatter.ts"], "rules": { "max-lines": ["error", { "max": 1029 }] } },
-    { "files": ["packages/core/src/fs/import-resolver.ts"], "rules": { "max-lines": ["error", { "max": 738 }] } },
-    { "files": ["packages/core/src/parser/reference-validation.ts"], "rules": { "max-lines": ["error", { "max": 985 }] } },
+    { "files": ["packages/core/src/fs/import-resolver.ts"], "rules": { "max-lines": ["error", { "max": 724 }] } },
+    { "files": ["packages/core/src/parser/reference-validation.ts"], "rules": { "max-lines": ["error", { "max": 903 }] } },
     { "files": ["packages/core/src/parser/style-parser.ts"], "rules": { "max-lines": ["error", { "max": 640 }] } },
     { "files": ["packages/core/src/renderer/crossing-marks.ts"], "rules": { "max-lines": ["error", { "max": 717 }] } },
     { "files": ["packages/core/src/renderer/drill-down-svg.ts"], "rules": { "max-lines": ["error", { "max": 778 }] } },
     { "files": ["packages/core/src/renderer/edge-routing-groups.ts"], "rules": { "max-lines": ["error", { "max": 2203 }] } },
     { "files": ["packages/core/src/renderer/group-layout.ts"], "rules": { "max-lines": ["error", { "max": 611 }] } },
     { "files": ["packages/core/src/renderer/label-placement.ts"], "rules": { "max-lines": ["error", { "max": 984 }] } },
-    { "files": ["packages/core/src/renderer/org-renderer.ts"], "rules": { "max-lines": ["error", { "max": 764 }] } },
-    { "files": ["packages/core/src/renderer/org-tree-renderer.ts"], "rules": { "max-lines": ["error", { "max": 676 }] } },
-    { "files": ["packages/core/src/resolver/style-resolver.ts"], "rules": { "max-lines": ["error", { "max": 855 }] } },
+    { "files": ["packages/core/src/renderer/org-renderer.ts"], "rules": { "max-lines": ["error", { "max": 735 }] } },
+    { "files": ["packages/core/src/resolver/style-resolver.ts"], "rules": { "max-lines": ["error", { "max": 812 }] } },
     { "files": ["packages/core/src/resolver/warnings.ts"], "rules": { "max-lines": ["error", { "max": 1490 }] } },
     { "files": ["packages/core/src/translate/db.ts"], "rules": { "max-lines": ["error", { "max": 714 }] } },
-    { "files": ["packages/core/src/types/ast.ts"], "rules": { "max-lines": ["error", { "max": 1004 }] } }
+    { "files": ["packages/core/src/types/ast.ts"], "rules": { "max-lines": ["error", { "max": 975 }] } }
   ],
   "settings": {
     "react": {

@@ -79,7 +79,8 @@ function groupStubs(page: Page) {
 }
 
 function teamToggle(page: Page, team: string) {
-  return page.locator(`.preview-container svg [data-collapse-group="${team}"]`);
+  const key = JSON.stringify(["MarketplaceOrg", team]);
+  return page.locator(`.preview-container svg [data-collapse-group='${key}']`);
 }
 
 function categoryToggle(page: Page, category: string) {

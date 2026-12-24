@@ -16,6 +16,7 @@ use super::text_measure::{
     wrap_to_width,
 };
 use super::view_slice::KrsNode;
+use crate::group_key::team_path_of;
 use crate::ordered_map::OrderedMap;
 
 const ICON_CARD_WIDTH: f64 = 160.0;
@@ -29,10 +30,12 @@ const INSET_TOLERANCE: f64 = 0.25;
 const INSET_STEPS: usize = 25;
 
 /// The team a card names as its owner.
-#[derive(Clone, Copy, Debug)]
-pub struct CardOwner<'a> {
-    pub id: &'a str,
-    pub label: &'a str,
+#[derive(Debug)]
+pub struct CardOwner {
+    pub id: String,
+    /// Organization first; `None` where the owners are given by bare ids.
+    pub path: Option<Vec<String>>,
+    pub label: String,
 }
 
 /// Measures and makes the cards of one view.
@@ -48,7 +51,7 @@ pub struct CardMaker<'a> {
 pub struct CardInput<'s> {
     pub label: &'s str,
     pub annotations: &'s [String],
-    pub owner: Option<CardOwner<'s>>,
+    pub owner: Option<CardOwner>,
     pub rect: Rect,
     pub sub_label: Option<&'s str>,
     pub ghost: bool,
@@ -76,20 +79,26 @@ impl<'a> CardMaker<'a> {
     }
 
     /// The owner of the node with this path (`node_path_ref_id`).
-    pub fn owner_of(&self, kind: &str, path_id: &str) -> Option<CardOwner<'a>> {
+    pub fn owner_of(&self, kind: &str, path_id: &str) -> Option<CardOwner> {
         if !matches!(kind, "service" | "domain" | "client") {
             return None;
         }
-        let id = self.options.owner_index?.get(path_id)?;
+        let key = self.options.owner_index?.get(path_id)?;
+        let path = team_path_of(key);
+        let id = path.as_ref().and_then(|path| path.last()).unwrap_or(key);
         let labels = self.options.render.team_labels.as_ref();
-        let label = labels.and_then(|labels| labels.get(id)).unwrap_or(id);
-        Some(CardOwner { id, label })
+        let label = labels.and_then(|labels| labels.get(key)).unwrap_or(id);
+        Some(CardOwner {
+            id: id.clone(),
+            label: label.clone(),
+            path,
+        })
     }
 
     pub fn measure(
         &self,
         node: &KrsNode,
-        owner: Option<CardOwner>,
+        owner: Option<&CardOwner>,
         path: Option<&[String]>,
     ) -> Size {
         if self.options.display_mode == DisplayMode::Icon {
@@ -111,7 +120,7 @@ impl<'a> CardMaker<'a> {
 
 /// The size of what is on the card, with the padding of a plain box. Beside the
 /// description there is the room of the info button.
-fn padded_content_size(node: &KrsNode, label: &str, owner: Option<CardOwner>) -> Size {
+fn padded_content_size(node: &KrsNode, label: &str, owner: Option<&CardOwner>) -> Size {
     const DESCRIPTION_CHAR_WIDTH: f64 = CHAR_WIDTH * DESCRIPTION_FONT_RATIO;
     let properties = &node.properties;
     let description = node.description().map(summarize_description);
@@ -138,7 +147,7 @@ fn padded_content_size(node: &KrsNode, label: &str, owner: Option<CardOwner>) ->
         if meta_width > 0.0 {
             meta_width += CHAR_WIDTH;
         }
-        meta_width += meta_chip_width(&team_chip_text(owner.label));
+        meta_width += meta_chip_width(&team_chip_text(&owner.label));
     }
     let badge_width = |count: usize| match count {
         0 => 0.0,
@@ -202,6 +211,10 @@ fn grown_for_shape(padded: Size, shape: &str) -> Size {
 
 /// The card of a node, which edges name by `id`.
 pub fn make_layout_node(node: &KrsNode, id: &str, input: CardInput) -> LayoutNode {
+    let (team, team_path, team_label) = match input.owner {
+        Some(CardOwner { id, path, label }) => (Some(id), path, Some(label)),
+        None => (None, None, None),
+    };
     let properties = &node.properties;
     let is_client = node.kind == "client";
     let of_client = |entries: &Vec<_>| match is_client {
@@ -219,8 +232,9 @@ pub fn make_layout_node(node: &KrsNode, id: &str, input: CardInput) -> LayoutNod
             description: properties.description.clone(),
             links: properties.links.clone(),
             role: properties.role.clone().filter(|_| node.kind == "user"),
-            team: input.owner.map(|owner| owner.id.into()),
-            team_label: input.owner.map(|owner| owner.label.into()),
+            team,
+            team_path,
+            team_label,
             resources: of_client(&properties.resources),
             capabilities: of_client(&properties.capabilities),
         },
@@ -254,10 +268,11 @@ mod tests {
         node.properties.capabilities = vec!["camera".into()];
         node.properties.links = vec!["https://example.com".into()];
         let owner = CardOwner {
-            id: "web-team",
-            label: "Web",
+            id: "web-team".into(),
+            path: None,
+            label: "Web".into(),
         };
-        let full = padded_content_size(&node, "web", Some(owner));
+        let full = padded_content_size(&node, "web", Some(&owner));
         assert_eq!(full.height - plain.height, LINE_HEIGHT * 2.0);
     }
 

@@ -199,7 +199,7 @@ export function drawTeamGraphs(): void {
   const none = { teams: [], dependencies: [], unowned: [], overlaps: [] } as unknown as Report;
   const some = {
     ...none,
-    teams: [{ id: "a" }],
+    teams: [{ id: "a", path: "O.a" }],
     unowned: [1],
     overlaps: [1, 2],
   } as unknown as Report;

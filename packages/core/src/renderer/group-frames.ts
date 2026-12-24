@@ -3,7 +3,7 @@
  * the frame-geometry constants, the multi-containment reach machinery, and the
  * shared frame builder both layout pipelines mint their frames with (TPL-219).
  */
-import { displayGroupId } from "../types/ast.js";
+import { displayGroupId } from "../types/group-key.js";
 import { CONTAINER_LABEL_HEIGHT } from "./layout-constants.js";
 import type { LayoutNode, ContainerRect, Rect } from "./layout-types.js";
 

@@ -6,6 +6,7 @@
  */
 import type { KrsNode } from "../types/ast.js";
 import { OWNABLE_KIND_SET } from "../types/ast.js";
+import { displayGroupId, teamPathOf } from "../types/group-key.js";
 import { wrapToWidth } from "./svg-builder.js";
 import { getShapeContentInset } from "../shapes/shape-registry.js";
 import { summarizeDescription } from "./description-summary.js";
@@ -38,6 +39,8 @@ const ICON_CARD_HEIGHT_NO_DESC = 56;
  */
 interface CardOwner {
   id: string;
+  /** The team's full path, organization first; absent when the index holds bare ids. */
+  path?: readonly string[];
   label: string;
 }
 
@@ -63,9 +66,10 @@ export function makeOwnerResolver(
 ): OwnerResolver {
   return (kind, id) => {
     if (!OWNABLE_KIND_SET.has(kind)) return undefined;
-    const teamId = ownerIndex?.get(id);
-    if (teamId === undefined) return undefined;
-    return { id: teamId, label: teamLabels?.get(teamId) ?? teamId };
+    const key = ownerIndex?.get(id);
+    if (key === undefined) return undefined;
+    const teamId = displayGroupId(key);
+    return { id: teamId, path: teamPathOf(key), label: teamLabels?.get(key) ?? teamId };
   };
 }
 
@@ -170,6 +174,7 @@ function extractLayoutProperties(node: KrsNode, owner?: CardOwner): LayoutNodePr
   if (node.kind === "user") props.role = node.properties.role;
   if (owner) {
     props.team = owner.id;
+    props.teamPath = owner.path;
     props.teamLabel = owner.label;
   }
   if (node.kind === "client" && node.properties.resources.length > 0) {

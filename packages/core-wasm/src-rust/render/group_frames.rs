@@ -3,12 +3,12 @@
 use serde::Serialize;
 
 use super::geometry::{Bounds, Rect};
-use super::group_labels::display_group_id;
 use super::layout_constants::CONTAINER_LABEL_HEIGHT;
 use super::layout_options::Membership;
 use super::layout_types::{
     ContainerRect, DegradedBoundary, FrameDetail, GroupAxis, LayoutNode, Nodes,
 };
+use crate::group_key::display_group_id;
 
 const PAD_X: f64 = 16.0;
 const PAD_TOP: f64 = CONTAINER_LABEL_HEIGHT;

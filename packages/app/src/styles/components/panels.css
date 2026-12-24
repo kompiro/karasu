@@ -504,7 +504,10 @@
   vertical-align: top;
 }
 
+/* Cells list codes with no space between them. As inline boxes they form one
+   unbreakable line, which pushed the table past the 560px window. */
 .reference-table code {
+  display: inline-block;
   background: var(--bg-void);
   padding: 1px 4px;
   border-radius: var(--radius-xs);
@@ -512,6 +515,13 @@
   font-family: var(--font-mono);
   color: var(--accent-hover);
   margin-right: 4px;
+}
+
+/* A block-level box: inline, the drawing sat on a text baseline and the row
+   grew by the line's descent. */
+.reference-icon {
+  display: flex;
+  color: var(--text-primary);
 }
 
 .reference-code-block {

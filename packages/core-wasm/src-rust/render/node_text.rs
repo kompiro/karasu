@@ -14,6 +14,7 @@ use super::text_measure::{
     NODE_PADDING_X, NODE_PADDING_Y, estimate_text_width, team_chip_text, truncate_to_width,
     wrap_to_width,
 };
+use crate::parser::node_path::node_path_ref_id;
 
 const SECONDARY_TEXT_OPACITY: f64 = 0.9;
 const META_TEXT_OPACITY: f64 = 0.85;
@@ -227,9 +228,8 @@ impl<'a> CardText<'a> {
     /// The number of links and the owning team: in the middle, or at the two `ends`
     /// where the card has both.
     fn meta_row(&self, at: Point, ends: [f64; 2]) -> Vec<String> {
-        let button = |name, value: &str, chip: [String; 2]| {
-            Element::new("g")
-                .attr(name, value)
+        let button = |group: Element, chip: [String; 2]| {
+            group
                 .attr("style", "cursor: pointer")
                 .attr("pointer-events", "all")
                 .attr("opacity", META_TEXT_OPACITY)
@@ -246,14 +246,20 @@ impl<'a> CardText<'a> {
         let links = links.map(|links| {
             let (at, anchor) = place(ChipAnchor::Start, ends[0]);
             let chip = self.meta_chip(MetaGlyph::Link, &links, at, anchor);
-            button("data-link-button", &self.node.id, chip)
+            let group = Element::new("g").attr("data-link-button", &self.node.id);
+            button(group, chip)
         });
         let team = team.map(|team| {
             let (at, anchor) = place(ChipAnchor::End, ends[1]);
-            let label = self.node.card.properties.team_label.as_deref();
+            let properties = &self.node.card.properties;
+            let label = properties.team_label.as_deref();
             let text = team_chip_text(label.unwrap_or(team));
             let chip = self.meta_chip(MetaGlyph::Team, &text, at, anchor);
-            button("data-team-button", team, chip)
+            let path = properties.team_path.as_deref().map(node_path_ref_id);
+            let group = Element::new("g")
+                .attr("data-team-button", team)
+                .attr("data-team-path", path);
+            button(group, chip)
         });
         links.into_iter().chain(team).collect()
     }

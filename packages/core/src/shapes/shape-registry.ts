@@ -199,26 +199,34 @@ export function pictogramGroup(
 /**
  * Render the pictogram for a registered icon as an inline SVG string.
  * The returned SVG has a fixed viewBox of "0 0 20 20" and the given pixel size.
+ * A built-in drawing is not clipped to it: the `client` frame reaches past the box.
  * Returns undefined if the icon or its pictogramBody is not found.
  *
  * @param iconName - The registered icon name (e.g. "service", "user-card")
  * @param color    - Fill color for {{color}} placeholder (built-in icons only)
  * @param size     - Width and height in pixels (default: 20)
+ * @param fill     - Color of the surface the pictogram sits on, for the {{fill}}
+ *   placeholder (built-in icons only): `usecase` cuts its U out of a disc with it.
+ *   Without it the placeholder stays and that stroke is not painted.
  */
 export function renderPictogram(
   iconName: string,
   color: string,
   size = PICTOGRAM_SIZE,
+  fill?: string,
 ): string | undefined {
   const def = iconDefRegistry.get(iconName);
   if (!def?.pictogramBody) return undefined;
 
   let body = def.pictogramBody;
+  let overflow = "";
   if (def.builtIn) {
+    overflow = ' overflow="visible"';
     body = body.replace(/\{\{color\}\}/g, color);
+    if (fill !== undefined) body = body.replace(/\{\{fill\}\}/g, fill);
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PICTOGRAM_SIZE} ${PICTOGRAM_SIZE}" width="${size}" height="${size}">${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PICTOGRAM_SIZE} ${PICTOGRAM_SIZE}" width="${size}" height="${size}"${overflow}>${body}</svg>`;
 }
 
 /**

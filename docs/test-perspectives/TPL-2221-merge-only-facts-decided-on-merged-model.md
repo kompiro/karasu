@@ -63,7 +63,7 @@ scope:
 
 - **判定を宣言リストに対する純粋関数として `packages/core/src/parser/reference-validation.ts` に置く。** Parser（single file = 自ファイルが最終空間）と ImportResolver（project = マージ後が最終空間）が同じ関数をそれぞれ正しい空間で呼ぶ。
 - **`MERGED_SPACE_REFERENCE_CODES` に診断コードを登録する。** ImportResolver が Pass 1 で per-file の判定を落とし、Pass 2 のマージ後に再適用する。抑止しないと per-file 分と再導出分で二重に出る。
-- **index も同じ空間で再構築する。** per-file に構築して merge するのではなく、マージ後のモデルから作り直す（`buildFacetIndex` が先例）。診断と index の導出経路が 1 本になり、片方だけ直る drift（[[TPL-1032]]）が構造的に起きない。
+- **index も同じ空間で再構築する。** per-file に構築して merge するのではなく、マージ後のモデルから作り直す（`buildFacetIndexByPath` が先例）。診断と index の導出経路が 1 本になり、片方だけ直る drift（[[TPL-1032]]）が構造的に起きない。
 
 ## 関連テスト
 

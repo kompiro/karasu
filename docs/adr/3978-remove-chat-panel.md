@@ -20,6 +20,7 @@ related_to:
   - ADR-1990
   - ADR-3113
   - ADR-2671
+  - ADR-3918
 scope:
   packages: [app, e2e, i18n]
   concerns: [security, dependencies]

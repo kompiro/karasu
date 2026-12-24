@@ -135,7 +135,7 @@ function buildSystemPages(krsFile: KrsFile): DrawioPage[] {
       undefined,
       physicalTargetsOf(krsFile),
     );
-    const layoutResult = layout(slice, { ownerIndex: krsFile.ownerIndex });
+    const layoutResult = layout(slice, { ownerIndex: krsFile.ownerTeamKeys });
     if (layoutResult.nodes.size === 0 && layoutResult.containers.length === 0) return;
     const id = viewPath.length === 0 ? "system" : `system:${viewPath.join(".")}`;
     const name =

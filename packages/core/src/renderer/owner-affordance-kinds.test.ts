@@ -1,3 +1,4 @@
+import { teamKey } from "../types/group-key.js";
 import { describe, it, expect } from "vitest";
 import { compile, compileSystemDiff, InMemoryFileSystemProvider } from "../index.js";
 import type { SystemCompileResult } from "../index.js";
@@ -201,12 +202,14 @@ organization O { team T { owns Db owns Api } }`,
 organization O { team T { label "Team T" owns Db owns Api } }`;
     const parsed = Parser.parse(src).value;
     const laid = layout(extractView(parsed.systems, ["S"]), {
-      ownerIndex: parsed.ownerIndex,
+      ownerIndex: parsed.ownerTeamKeys,
       teamLabels: buildTeamLabelIndex(parsed),
       groupBy: "team",
     });
 
-    const frame = [...laid.containers.values()].find((c) => c.groupId === "T" && c.group);
+    const frame = [...laid.containers.values()].find(
+      (c) => c.groupId === teamKey(["O", "T"]) && c.group,
+    );
     expect(frame).toBeDefined();
     for (const id of ["Api", "Db"]) {
       const node = laid.nodes.get(id);
@@ -339,7 +342,7 @@ describe("owner chip label in the diff view (#2157)", () => {
 function layoutRoot(krs: string): ReturnType<typeof layout> {
   const parsed = Parser.parse(krs);
   return layout(extractView(parsed.value.systems, []), {
-    ownerIndex: parsed.value.ownerIndex,
+    ownerIndex: parsed.value.ownerTeamKeys,
     teamLabels: buildTeamLabelIndex(parsed.value),
   });
 }

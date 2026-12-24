@@ -64,7 +64,7 @@ impl CardPlacement<'_> {
             column_gaps: self.column_gaps,
             measure: &|id| {
                 let node = by_id[id];
-                maker.measure(node, owner_of(node), Some(&self.scope.path_of(id)))
+                maker.measure(node, owner_of(node).as_ref(), Some(&self.scope.path_of(id)))
             },
         });
         let card = |(id, rect): &(String, Rect)| {

@@ -142,6 +142,7 @@ organization Demo {
     // AT-2917 fixture: two systems that both declare `Api` (a parent, so the
     // drill half has somewhere to go) and a same-named leaf `Ops` whose
     // descriptions differ, so the detail panel proves which node it read.
+    // Two organizations each declare a team `T` too, for the jump of AT-4237.
     const at2917FixtureDir = path.join(storage, "at-2917-fixture");
     const at2917FixtureKrs = path.join(at2917FixtureDir, "at-2917.krs");
     fs.mkdirSync(at2917FixtureDir, { recursive: true });
@@ -165,6 +166,14 @@ system Admin {
   service Ops {
     description "Admin operations"
   }
+}
+
+organization A {
+  team T {}
+}
+
+organization B {
+  team T {}
 }
 `,
     );

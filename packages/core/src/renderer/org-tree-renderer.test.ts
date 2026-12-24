@@ -262,6 +262,8 @@ function makeStyles(
     defaultEdgeStyle: baseEdge,
     layoutHints: new Map(),
     layoutHintsByPath: new Map(),
+    orgNodesByPath: new Map(),
+    orgLayoutHintsByPath: new Map(),
     warnings: [],
   };
 }

@@ -1,5 +1,5 @@
 import * as assert from "node:assert";
-import { EditorView, type WebDriver } from "vscode-extension-tester";
+import { By, EditorView, type TextEditor, type WebDriver, until } from "vscode-extension-tester";
 import {
   ELEMENT_TIMEOUT_MS,
   type FrameContext,
@@ -11,6 +11,8 @@ import {
   openFixtureAndPreview,
   reacquireFrame,
   readBreadcrumb,
+  readEditorCursorLine,
+  switchToView,
 } from "./harness";
 
 /**
@@ -26,6 +28,9 @@ import {
  *           "Admin › Api", Admin's domain drawn, Shop's not).
  *   AT-N-3: clicking Admin's leaf `Ops` opens the panel with Admin's
  *           description, not Shop's same-named leaf's.
+ *   AT-4237 AT-N: Cmd/Ctrl+clicking the team `T` of organization B moves the
+ *           editor cursor to B's `T`, not to A's. It shares this suite's
+ *           fixture, so no second file has to be opened.
  *
  * Selectors address a card by `data-node-path` (TPL-2920): `[data-node-id="Api"]`
  * matches two elements on purpose. The drill happens in place; a settle
@@ -39,6 +44,9 @@ const FIXTURE_NAME = "at-2917.krs";
 // Settle after the drill click for the viewer's debounced compile (300ms),
 // with room to spare on a slow CI runner.
 const DRILL_REACQUIRE_SLEEP_MS = 1500;
+
+// Where organization B declares its `T` in the fixture (run-webview-tests.mjs), 1-indexed.
+const TEAM_T_OF_B_LINE = 26;
 
 describe("AT-2917 (WebView) — same-id cards drill and describe their own node", function () {
   this.timeout(SUITE_TIMEOUT_MS);
@@ -144,5 +152,37 @@ describe("AT-2917 (WebView) — same-id cards drill and describe their own node"
       !drawn.includes("Orders"),
       `Shop's domain should not be drawn after drilling into Admin; saw ${JSON.stringify(drawn)}`,
     );
+  });
+
+  it("AT-4237 AT-N: Cmd/Ctrl+clicking B's team T moves the cursor to B's T, not A's", async () => {
+    // Park the cursor on line 1, so that reaching the line proves the jump.
+    await leaveWebViewFrame(ctx, { swallowErrors: false });
+    const editor = (await new EditorView().openEditor(FIXTURE_NAME, 0)) as TextEditor;
+    await editor.moveCursor(1, 1);
+    const [parked] = await editor.getCoordinates();
+    assert.strictEqual(parked, 1, "failed to park the cursor before the click");
+
+    await switchToView(ctx, "org");
+    const selector = '.preview-container [data-node-path="B.T"]';
+    await driver.wait(until.elementLocated(By.css(selector)), ELEMENT_TIMEOUT_MS);
+
+    let lastLine = 1;
+    try {
+      await driver.wait(
+        async () => {
+          await ensureWebViewFrame(ctx);
+          await dispatchClick(driver, selector, { ctrlKey: true });
+          await driver.sleep(200);
+          lastLine = await readEditorCursorLine(ctx, FIXTURE_NAME);
+          // Any jump ends the wait: a jump to A's T is a failure, not a retry.
+          return lastLine !== 1;
+        },
+        ELEMENT_TIMEOUT_MS,
+        "the editor cursor did not move after Cmd/Ctrl+Click on B.T",
+      );
+    } finally {
+      await ensureWebViewFrame(ctx);
+    }
+    assert.strictEqual(lastLine, TEAM_T_OF_B_LINE);
   });
 });

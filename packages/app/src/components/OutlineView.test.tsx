@@ -46,7 +46,7 @@ describe("OutlineView", () => {
   it("calls onSelectNode with the node id on a single click", () => {
     const { props } = renderView();
     fireEvent.click(screen.getByText("Orders"));
-    expect(props.onSelectNode).toHaveBeenCalledWith("Orders");
+    expect(props.onSelectNode).toHaveBeenCalledWith("Orders", ["Shop", "API"]);
   });
 
   it("calls onActivateNode with the node id and ancestor chain on a double click", () => {

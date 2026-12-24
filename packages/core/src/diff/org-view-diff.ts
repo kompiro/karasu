@@ -23,6 +23,11 @@ export interface DiffedOrgView {
    * Absent below the top level, where every card is of one organization.
    */
   byTeam?: ReadonlyMap<TeamNode, Pick<DiffedOrgView, "nodes" | "edges">>;
+  /**
+   * The focused team's before-side path, when both sides have one. It differs
+   * from `slice.focusedPath` when the team's organization does (#4237).
+   */
+  beforeFocusedPath?: readonly string[];
 }
 
 /**
@@ -255,7 +260,10 @@ function orgDiffPaths(
   return { before: path, after: base ? [...base, ...rest] : [] };
 }
 
-function mergeTopLevelTeams(before: OrgViewSlice, after: OrgViewSlice): Required<DiffedOrgView> {
+function mergeTopLevelTeams(
+  before: OrgViewSlice,
+  after: OrgViewSlice,
+): Required<Omit<DiffedOrgView, "beforeFocusedPath">> {
   const pairs = pairTopLevelTeams(before, after);
   const nodes: DiffedOrgView["nodes"] = new Map();
   const edges: DiffedOrgView["edges"] = new Map();
@@ -344,11 +352,13 @@ export function diffOrgViewSlices(before: OrgViewSlice, after: OrgViewSlice): Di
       slice: {
         teams,
         focusedTeam: mergedFocused,
+        focusedPath: after.focusedPath,
         ancestorChain: after.ancestorChain,
         teamPaths: childTeamPaths(teams, after, before),
       },
       nodes,
       edges,
+      beforeFocusedPath: before.focusedPath,
     };
   }
 
@@ -368,6 +378,7 @@ export function diffOrgViewSlices(before: OrgViewSlice, after: OrgViewSlice): Di
     slice: {
       teams: focused.children.filter((c): c is TeamNode => c.kind === "team"),
       focusedTeam: focused,
+      focusedPath: (after.focusedTeam ? after : before).focusedPath,
       ancestorChain: (after.focusedTeam ? after : before).ancestorChain,
       teamPaths: (after.focusedTeam ? after : before).teamPaths,
     },
