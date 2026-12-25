@@ -40,7 +40,11 @@ export function mutateRender(args: unknown[], random: Random): void {
       if (groupBy === undefined) delete options().groupBy;
       else options().groupBy = groupBy;
     },
-    () => (options().collapsedCategories = { $: "Set", v: of([["external"], ["infra"], []]) }),
+    () =>
+      (options().collapsedCategories = {
+        $: "Set",
+        v: of([["external"], ["infra"], []]),
+      }),
   ];
   if (anyCards.length > 0) {
     changes.push(
@@ -48,14 +52,19 @@ export function mutateRender(args: unknown[], random: Random): void {
       () => (of(anyCards).description = of(TEXTS)),
       // Who owns each card, and which team is folded.
       () => {
-        args[3] = map(anyCards.filter(() => random(3) > 0).map((c) => [c.id, of(TEAMS)]));
+        args[3] = map(
+          anyCards.filter(() => random(3) > 0).map((c) => [c.id, of(TEAMS)]),
+        );
         options().groupBy = "team";
-        if (random(3) === 0) options().collapsedGroups = { $: "Set", v: [of(TEAMS)] };
+        if (random(3) === 0)
+          options().collapsedGroups = { $: "Set", v: [of(TEAMS)] };
       },
       () => {
         const members = anyCards.filter(() => random(3) > 0);
         const groups = () => TEAMS.filter(() => random(3) === 0);
-        options().boundaryMembership = map(members.map((c) => [c.id, groups()]));
+        options().boundaryMembership = map(
+          members.map((c) => [c.id, groups()]),
+        );
         options().declaredGroupOrder = TEAMS;
         options().groupBy = "boundary";
       },
@@ -83,7 +92,8 @@ export function mutateRender(args: unknown[], random: Random): void {
       () => (options().nodeDiffState = map(some().map((c) => [c.id, state()]))),
       () => {
         for (const [, style] of styles.nodes!.v as [string, Json][]) {
-          if (random(3) === 0) style.borderStyle = of(["solid", "dashed", "dotted"]);
+          if (random(3) === 0)
+            style.borderStyle = of(["solid", "dashed", "dotted"]);
           if (random(3) === 0) style.color = of(["#000000", "#ffffff", "#7a3"]);
         }
       },
@@ -100,7 +110,8 @@ export function mutateRender(args: unknown[], random: Random): void {
       // More cards than a row holds.
       const model = of(cards);
       const more = 1 + random(12);
-      for (let i = 0; i < more; i++) cards.push({ ...model, id: `Extra${i}`, label: of(TEXTS) });
+      for (let i = 0; i < more; i++)
+        cards.push({ ...model, id: `Extra${i}`, label: of(TEXTS) });
     });
   }
   if (edges.length > 0) {
@@ -109,7 +120,11 @@ export function mutateRender(args: unknown[], random: Random): void {
       () => (of(edges).label = of(TEXTS)),
       () => {
         const states = edges.map(
-          (e) => [`${String(e.from)}->${String(e.to)}`, state()] as [unknown, unknown],
+          (e) =>
+            [`${String(e.from)}->${String(e.to)}`, state()] as [
+              unknown,
+              unknown,
+            ],
         );
         options().edgeDiffState = map(states);
       },
@@ -120,14 +135,19 @@ export function mutateRender(args: unknown[], random: Random): void {
       () => {
         for (let i = 1 + random(6); i > 0; i--) {
           const { sameObject: _, ...edge } = of(edges);
-          edges.push({ ...edge, from: of(cards)?.id ?? edge.from, to: of(cards)?.id ?? edge.to });
+          edges.push({
+            ...edge,
+            from: of(cards)?.id ?? edge.from,
+            to: of(cards)?.id ?? edge.to,
+          });
         }
       },
       () => {
         const labelDisplay = of(["always", "auto", "hover"]);
         for (const [, style] of styles.edges!.v as [string, Json][])
           style.labelDisplay = labelDisplay;
-        (args[1] as { defaultEdgeStyle: Json }).defaultEdgeStyle.labelDisplay = labelDisplay;
+        (args[1] as { defaultEdgeStyle: Json }).defaultEdgeStyle.labelDisplay =
+          labelDisplay;
       },
     );
   }

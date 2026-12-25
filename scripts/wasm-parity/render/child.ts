@@ -9,7 +9,13 @@ import { corePartsOf, keepLayouts } from "./core-parts.ts";
 import { decode, encode } from "./encode.ts";
 import { withRenderFault } from "./faults.ts";
 import { readLines, writeLines } from "./lines.ts";
-import { RENDER_UNITS, type Answer, type RenderInput, type RenderSide } from "./units.ts";
+import { MODEL_MODULES, type ModelModules } from "./model-calls.ts";
+import {
+  RENDER_UNITS,
+  type Answer,
+  type RenderInput,
+  type RenderSide,
+} from "./units.ts";
 
 async function loadSide(spec: string): Promise<RenderSide> {
   const [kind = "", where = "", fault] = spec.split("|");
@@ -18,20 +24,39 @@ async function loadSide(spec: string): Promise<RenderSide> {
     registerHooks({
       load(url, context, next) {
         const loaded = next(url, context);
-        if (!url.split("?")[0]?.endsWith("/renderer/layout.ts")) return loaded;
-        return { ...loaded, source: keepLayouts(String(loaded.source)) };
+        const file = url.split("?")[0] ?? "";
+        if (file.endsWith("/renderer/layout.ts")) {
+          return { ...loaded, source: keepLayouts(String(loaded.source)) };
+        }
+        const own = Object.values(RENDER_UNITS).find(
+          ({ module, isPrivate }) => isPrivate && file.endsWith(`/${module}`),
+        );
+        if (own === undefined) return loaded;
+        return {
+          ...loaded,
+          source: `${String(loaded.source)}\nexport { ${own.name} };\n`,
+        };
       },
     });
-    const load = (path: string) => import(pathToFileURL(join(where, path)).href);
+    const load = (path: string) =>
+      import(pathToFileURL(join(where, path)).href);
     await load("renderer/shapes.ts");
     const core = corePartsOf(
       await load("renderer/port-frame.ts"),
       await load("shapes/shape-registry.ts"),
       (await load("resolver/style-resolver.ts")).resolveStyles,
     );
+    core.model = Object.fromEntries(
+      await Promise.all(
+        Object.entries(MODEL_MODULES).map(async ([name, path]) => [
+          name,
+          await load(path),
+        ]),
+      ),
+    ) as ModelModules;
     for (const [unit, { module, name, run }] of Object.entries(RENDER_UNITS)) {
-      const loaded = await load(module);
-      side[unit as keyof RenderSide] = (args) => run(loaded[name], args, core);
+      const entry = module && name ? (await load(module))[name] : undefined;
+      side[unit as keyof RenderSide] = (args) => run(entry, args, core);
     }
     return fault === undefined ? side : withRenderFault(side, fault);
   }
@@ -45,7 +70,9 @@ async function loadSide(spec: string): Promise<RenderSide> {
       return resolved;
     },
   });
-  const { renderSide } = await import(pathToFileURL(join(where, "parity/render-side.ts")).href);
+  const { renderSide } = await import(
+    pathToFileURL(join(where, "parity/render-side.ts")).href
+  );
   return renderSide() as RenderSide;
 }
 
@@ -71,7 +98,8 @@ async function main(): Promise<void> {
     if (i % shards === shard) {
       const input = JSON.parse(line) as RenderInput;
       const { unit, kind } = input;
-      if (wanted.has(unit) || wanted.has(`${unit}/${kind}`)) out.push([i, answer(side, input)]);
+      if (wanted.has(unit) || wanted.has(`${unit}/${kind}`))
+        out.push([i, answer(side, input)]);
     }
     i++;
   }

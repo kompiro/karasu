@@ -19,16 +19,19 @@ export default defineConfig({
       transform(code, id) {
         const file = id.split("?")[0] ?? "";
         let out = code;
-        const sources = Object.entries(RENDER_UNITS).flatMap(([unit, { also, ...own }]) =>
-          [own, ...(also ? [also] : [])].map((source) => ({ unit, ...source })),
+        const sources = Object.entries(RENDER_UNITS).flatMap(
+          ([unit, { also, ...own }]) =>
+            [own, ...(also ?? [])].map((source) => ({ unit, ...source })),
         );
-        for (const { unit, module, name } of sources) {
+        for (const { unit, module, name, isPrivate } of sources) {
+          if (module === undefined || name === undefined) continue;
           if (!file.endsWith(`/packages/core/src/${module}`)) continue;
-          const head = `export function ${name}(`;
-          if (out.split(head).length !== 2) throw new Error(`${module} has no single "${head}"`);
+          const head = `${isPrivate ? "" : "export "}function ${name}(`;
+          if (out.split(head).length !== 2)
+            throw new Error(`${module} has no single "${head}"`);
           out =
             out.replace(head, `function ${name}__original(`) +
-            `\nexport function ${name}(...args: Parameters<typeof ${name}__original>): ReturnType<typeof ${name}__original> {` +
+            `\n${isPrivate ? "" : "export "}function ${name}(...args: Parameters<typeof ${name}__original>): ReturnType<typeof ${name}__original> {` +
             `\n  const done = (globalThis as any).__karasuRecord?.(${JSON.stringify(unit)}, args, ${JSON.stringify(name)});` +
             `\n  const value = ${name}__original(...args);\n  done?.();\n  return value;\n}\n`;
         }
@@ -37,7 +40,10 @@ export default defineConfig({
     },
   ],
   test: {
-    include: ["packages/core/src/**/*.test.ts", "scripts/wasm-parity/render/models-*.record.ts"],
+    include: [
+      "packages/core/src/**/*.test.ts",
+      "scripts/wasm-parity/render/models-*.record.ts",
+    ],
     // Draws the same small views thousands of times over, each edge spelled another
     // way: most of the recording's time, and past its own time limits on a busy machine.
     exclude: ["**/node_modules/**", "**/edge-target-render-or-warn.test.ts"],

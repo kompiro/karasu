@@ -3,7 +3,9 @@ import type { CoreParts, PortFrame } from "./units.ts";
 
 interface Registry {
   getRegisteredShapeNames(): string[];
-  getShapePortFrame(name: string): ((width: number, height: number) => PortFrame) | undefined;
+  getShapePortFrame(
+    name: string,
+  ): ((width: number, height: number) => PortFrame) | undefined;
 }
 
 /** `registry` must have its built-in shapes: they register when `renderer/shapes.ts` loads. */
@@ -23,7 +25,8 @@ export function corePartsOf(
     layoutOf: (draw) => {
       placed.last = undefined;
       draw();
-      if (placed.last === undefined) throw new Error("render() did not call layout()");
+      if (placed.last === undefined)
+        throw new Error("render() did not call layout()");
       return placed.last;
     },
   };
@@ -40,7 +43,8 @@ const placed: { last: unknown } = ((
  */
 export function keepLayouts(source: string): string {
   const head = /function layout\(/g;
-  if (source.match(head)?.length !== 1) throw new Error("layout.ts has no single layout()");
+  if (source.match(head)?.length !== 1)
+    throw new Error("layout.ts has no single layout()");
   return `${source.replace(head, "function layout__original(")}
 function layout(...args) {
   const answer = layout__original(...args);

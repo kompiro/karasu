@@ -6,7 +6,14 @@ const ROOT = join(import.meta.dirname, "../../..");
 const PORT = join(ROOT, "packages/core-wasm/src/index.js");
 const ICONS = join(ROOT, "packages/core/src/shapes/shape-registry.ts");
 /** The units a host calls; the others are inside `render()`. */
-const ENTRIES: RenderUnit[] = ["render", "deploy", "org", "org-tree", "team-graph", "matrix"];
+const ENTRIES: RenderUnit[] = [
+  "render",
+  "deploy",
+  "org",
+  "org-tree",
+  "team-graph",
+  "matrix",
+];
 
 /**
  * Runs the core tests with the renderers replaced by the port (#4257):
@@ -30,7 +37,8 @@ export default defineConfig({
         if (unit === undefined) return undefined;
         const { name } = RENDER_UNITS[unit];
         const head = `export function ${name}(`;
-        if (code.split(head).length !== 2) throw new Error(`${file} has no single "${head}"`);
+        if (code.split(head).length !== 2)
+          throw new Error(`${file} has no single "${head}"`);
         return {
           code:
             `import { ${name} as ported, setIcons } from ${JSON.stringify(PORT)};\n` +

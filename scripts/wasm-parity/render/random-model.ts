@@ -20,7 +20,8 @@ export function randomModel(seed: string): { krs: string; style: string } {
   const once = (n: number) => below(n) === 0;
   const of = <T>(items: readonly T[]): T => items[below(items.length)]!;
   const out: string[] = [];
-  const add = (depth: number, text: string) => out.push(`${"  ".repeat(depth)}${text}`);
+  const add = (depth: number, text: string) =>
+    out.push(`${"  ".repeat(depth)}${text}`);
   const props = (depth: number) => {
     if (!once(3)) add(depth, `label "${of(LABELS)}"`);
     if (once(3)) add(depth, `description "${of(LABELS)} ${of(LABELS)}"`);
@@ -36,7 +37,8 @@ export function randomModel(seed: string): { krs: string; style: string } {
   const edge = (depth: number, froms: string[], tos: string[]) => {
     const [from, to] = [of(froms), of(tos)];
     const label = once(2) ? ` "${of(LABELS)}"` : "";
-    if (from !== to) add(depth, `${from} ${of(["->", "->", "-->"])} ${to}${label}`);
+    if (from !== to)
+      add(depth, `${from} ${of(["->", "->", "-->"])} ${to}${label}`);
   };
   const systems = of([1, 1, 2, 3]);
   for (let s = 0; s < systems; s++) {
@@ -61,7 +63,8 @@ export function randomModel(seed: string): { krs: string; style: string } {
       for (const domain of domains) {
         add(2, `domain ${domain} {`);
         props(3);
-        for (let i = below(3); i > 0; i--) add(3, `usecase U${serial++} { label "${of(LABELS)}" }`);
+        for (let i = below(3); i > 0; i--)
+          add(3, `usecase U${serial++} { label "${of(LABELS)}" }`);
         const entities = Array.from({ length: below(3) }, () => `E${serial++}`);
         for (const entity of entities) {
           add(3, `entity ${entity} {`);
@@ -75,10 +78,13 @@ export function randomModel(seed: string): { krs: string; style: string } {
       }
       cards.push(...domains);
     });
-    for (const kind of ["database", "queue", "storage"]) card(kind, once(2) ? 1 + below(2) : 0);
-    for (let i = below(own.length * (once(4) ? 4 : 2)); i > 0; i--) edge(1, own, own);
+    for (const kind of ["database", "queue", "storage"])
+      card(kind, once(2) ? 1 + below(2) : 0);
+    for (let i = below(own.length * (once(4) ? 4 : 2)); i > 0; i--)
+      edge(1, own, own);
     const elsewhere = services.filter((id) => !own.includes(id));
-    if (elsewhere.length > 0) for (let i = below(4); i > 0; i--) edge(1, own, elsewhere);
+    if (elsewhere.length > 0)
+      for (let i = below(4); i > 0; i--) edge(1, own, elsewhere);
     add(0, "}");
   }
 
@@ -97,12 +103,15 @@ export function randomModel(seed: string): { krs: string; style: string } {
     add(0, "}");
   }
 
-  const style: string[] = [`edge { label-display: ${of(["always", "auto", "hover"])}; }`];
+  const style: string[] = [
+    `edge { label-display: ${of(["always", "auto", "hover"])}; }`,
+  ];
   for (const id of services) {
     if (once(4)) style.push(`#${id} { shape: ${of(SHAPES)}; }`);
     if (once(6)) style.push(`#${id} { column: ${of(COLUMNS)}; }`);
     if (once(8)) style.push(`#${id} { font-size: ${10 + below(12)}px; }`);
   }
-  if (once(4)) style.push(`edge { direction: ${of(["down", "up", "left", "right"])}; }`);
+  if (once(4))
+    style.push(`edge { direction: ${of(["down", "up", "left", "right"])}; }`);
   return { krs: out.join("\n"), style: style.join("\n") };
 }

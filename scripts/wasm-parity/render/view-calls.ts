@@ -13,8 +13,15 @@ function ownOptions(options: Json | undefined): Json | undefined {
 }
 
 export function captureDeploy(args: unknown[]): { args: unknown[] } {
-  const [slice, styles, display, options] = args as [unknown, Json, unknown, Json | undefined];
-  return { args: [slice, ownStyles(styles, slice), display, ownOptions(options)] };
+  const [slice, styles, display, options] = args as [
+    unknown,
+    Json,
+    unknown,
+    Json | undefined,
+  ];
+  return {
+    args: [slice, ownStyles(styles, slice), display, ownOptions(options)],
+  };
 }
 
 /** A test's own call of `layoutDeploy()`, as the call of `renderDeploy()` that lays out the same. */
@@ -24,12 +31,18 @@ export function captureDeployLayout(
 ): { args: unknown[] } | undefined {
   const [slice, labels] = args as [unknown, Json | undefined];
   // `renderDeploy()` itself is calling, and is written down already: it names both captions always.
-  if (labels && "jobBand" in labels && labels.jobBand === undefined) return undefined;
+  if (labels && "jobBand" in labels && labels.jobBand === undefined)
+    return undefined;
   const emptyLabels = labels && {
     deployJobBand: labels.jobBand,
     deployUnclassified: labels.unclassified,
   };
-  return captureDeploy([slice, core.blankStyles, undefined, emptyLabels && { emptyLabels }]);
+  return captureDeploy([
+    slice,
+    core.blankStyles,
+    undefined,
+    emptyLabels && { emptyLabels },
+  ]);
 }
 
 /** The organization view looks up a team's path and diff state by the team object itself. */
@@ -59,13 +72,20 @@ export function captureOrg(args: unknown[]): { args: unknown[] } {
 }
 
 export function captureOrgTree(args: unknown[]): { args: unknown[] } {
-  const [organizations, expanded, options] = args as [unknown, unknown, Json | undefined];
+  const [organizations, expanded, options] = args as [
+    unknown,
+    unknown,
+    Json | undefined,
+  ];
   const styles = options?.styles as Json | undefined;
   return {
     args: [
       organizations,
       expanded,
-      options && { ...options, ...(styles && { styles: ownStyles(styles, organizations) }) },
+      options && {
+        ...options,
+        ...(styles && { styles: ownStyles(styles, organizations) }),
+      },
     ],
   };
 }

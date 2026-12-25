@@ -34,7 +34,10 @@ function deploy(
 ) {
   const file = parsed(krs);
   const slice = extractModelDeployView(file);
-  const units = [...slice.containers.flatMap((c) => c.units), ...slice.unclassifiedUnits];
+  const units = [
+    ...slice.containers.flatMap((c) => c.units),
+    ...slice.unclassifiedUnits,
+  ];
   const { sheets } = buildStyles("shape", "", undefined, undefined, []);
   const top = [...file.services, ...file.domains];
   const styles = resolveStyles(file.systems, sheets, units, undefined, top);
@@ -43,7 +46,12 @@ function deploy(
 }
 
 /** `count` services, each realized by one unit, or all units by the first of `services`. */
-const units = (count: number, label: (i: number) => string, services = count, kind = "oci") =>
+const units = (
+  count: number,
+  label: (i: number) => string,
+  services = count,
+  kind = "oci",
+) =>
   `system S {\n${listed(Math.max(services, 1), (i) => `service s${i} {}`).join("\n")}\n}\n` +
   `deploy D {\n${listed(count, (i) => {
     const realizes = services === 0 ? "" : `realizes s${i % services}`;
@@ -51,7 +59,8 @@ const units = (count: number, label: (i: number) => string, services = count, ki
   }).join("\n")}\n}`;
 
 export function drawDeploys(): void {
-  const wide = (letters: number) => (i: number) => `${"x".repeat(letters - 2)}${10 + i}`;
+  const wide = (letters: number) => (i: number) =>
+    `${"x".repeat(letters - 2)}${10 + i}`;
   for (const count of [2, 3, 4, 5]) {
     for (let letters = 12; letters < 60; letters++) {
       deploy(units(count, () => "x".repeat(letters)));
@@ -66,10 +75,18 @@ export function drawDeploys(): void {
     }
   }
   const one = units(1, () => "u");
-  deploy('system S { service s {} }\ndeploy D { store a { type "T" image "I" realizes s } }');
-  deploy('system S { service s {} }\ndeploy D { store a { type "T" runtime "" realizes s } }');
-  deploy('system S { service s {} }\ndeploy D { store a { runtime "" realizes s } }');
-  const unnamed = { emptyLabels: { deployJobBand: "", deployUnclassified: "", deployTitle: "" } };
+  deploy(
+    'system S { service s {} }\ndeploy D { store a { type "T" image "I" realizes s } }',
+  );
+  deploy(
+    'system S { service s {} }\ndeploy D { store a { type "T" runtime "" realizes s } }',
+  );
+  deploy(
+    'system S { service s {} }\ndeploy D { store a { runtime "" realizes s } }',
+  );
+  const unnamed = {
+    emptyLabels: { deployJobBand: "", deployUnclassified: "", deployTitle: "" },
+  };
   deploy(
     units(2, () => "u", 2, "job"),
     unnamed,
@@ -91,7 +108,9 @@ export function drawDeploys(): void {
       );
     },
   );
-  deploy(one, undefined, ({ containers }) => containers.push({ ...containers[0]! }));
+  deploy(one, undefined, ({ containers }) =>
+    containers.push({ ...containers[0]! }),
+  );
   // Two containers without an edge to them, before others that have one.
   deploy(
     units(3, () => "u"),
@@ -105,7 +124,8 @@ export function drawDeploys(): void {
   deploy(
     `system S { service s {}\nservice t {} }\ndeploy D { oci u { realizes s }\njob j { realizes t } }`,
     undefined,
-    ({ ghostEdges }) => ghostEdges.push({ from: "s", to: "__job_band__", kind: "sync" }),
+    ({ ghostEdges }) =>
+      ghostEdges.push({ from: "s", to: "__job_band__", kind: "sync" }),
   );
   // Two edges of one pair pull their target further than one does.
   deploy(
@@ -119,7 +139,8 @@ export function drawDeploys(): void {
         ["s0", "s3"],
         ["s1", "s3"],
       ] as const;
-      for (const [from, to] of pairs) ghostEdges.push({ from, to, kind: "sync" });
+      for (const [from, to] of pairs)
+        ghostEdges.push({ from, to, kind: "sync" });
     },
   );
   for (const from of ["s0", "s1"]) {
@@ -134,7 +155,8 @@ export function drawDeploys(): void {
           [from, "s3"],
           ["s1", "s4"],
         ] as const;
-        for (const [a, b] of pairs) ghostEdges.push({ from: a, to: b, kind: "sync" });
+        for (const [a, b] of pairs)
+          ghostEdges.push({ from: a, to: b, kind: "sync" });
       },
     );
   }
@@ -152,42 +174,76 @@ function organizations(
   const links = new Map(paths.map((path) => [nodePathRefId(path), "#below"]));
   const drawn = (["shape", "icon"] as const).map((display) => {
     const { sheets } = buildStyles(display, style, undefined, undefined, []);
-    const styles = resolveStyles(file.systems, sheets, undefined, file.organizations);
+    const styles = resolveStyles(
+      file.systems,
+      sheets,
+      undefined,
+      file.organizations,
+    );
     change?.(styles);
     for (const path of [[], ...paths]) {
       const slice = extractOrgView(file.organizations, path);
-      renderOrgView(slice, styles, display, links, { legends: file.legends, ...options });
+      renderOrgView(slice, styles, display, links, {
+        legends: file.legends,
+        ...options,
+      });
     }
     return styles;
   });
   const expanded = new Set(teams.map((team) => team.id));
-  renderOrgTreeView(file.organizations, expanded, { styles: drawn[0], ...options });
+  renderOrgTreeView(file.organizations, expanded, {
+    styles: drawn[0],
+    ...options,
+  });
 }
 
 export function drawOrganizations(): void {
-  const plain = "organization O { team t { owns s\nmember m {} } }\nsystem S { service s {} }";
+  const plain =
+    "organization O { team t { owns s\nmember m {} } }\nsystem S { service s {} }";
   const odd = ['a"b', "<&>", "a.b", "a#b", "a\\b"];
   for (const id of odd) {
     const quoted = JSON.stringify(id);
     const krs = `organization O { team ${quoted} { owns s\nmember ${quoted} {} } }\nsystem S { service s {} }`;
-    organizations(krs, 'team { badge-icon: "!"; }\nmember { badge-icon: "!"; }', {
-      edgeDiffState: new Map([
-        [ownsEdgeKey(id, "s"), "added"],
-        [ownsEdgeKey(id, "S.s"), "added"],
-      ]),
-    });
+    organizations(
+      krs,
+      'team { badge-icon: "!"; }\nmember { badge-icon: "!"; }',
+      {
+        edgeDiffState: new Map([
+          [ownsEdgeKey(id, "s"), "added"],
+          [ownsEdgeKey(id, "S.s"), "added"],
+        ]),
+      },
+    );
   }
-  organizations(plain, 'team { badge-label: "Old"; }\nmember { badge-label: "Old"; }');
-  organizations(plain, 'team { badge-icon: "<&"; }\nmember { badge-icon: "<&"; }');
-  organizations(plain, "edge { stroke-width: 4px; }\nedge { border-width: 4px; }");
-  organizations(plain, 'team { badge-icon: "!"; }\nmember { badge-icon: "!"; }', {}, (styles) => {
-    for (const byNode of [styles.nodes, styles.nodesByPath]) {
-      for (const style of byNode.values()) style.badgeColor = "";
-    }
-  });
+  organizations(
+    plain,
+    'team { badge-label: "Old"; }\nmember { badge-label: "Old"; }',
+  );
+  organizations(
+    plain,
+    'team { badge-icon: "<&"; }\nmember { badge-icon: "<&"; }',
+  );
+  organizations(
+    plain,
+    "edge { stroke-width: 4px; }\nedge { border-width: 4px; }",
+  );
+  organizations(
+    plain,
+    'team { badge-icon: "!"; }\nmember { badge-icon: "!"; }',
+    {},
+    (styles) => {
+      for (const byNode of [styles.nodes, styles.nodesByPath]) {
+        for (const style of byNode.values()) style.badgeColor = "";
+      }
+    },
+  );
   const birds = "🐦".repeat(30);
-  organizations(`organization O { team t { member m { description "${birds}" } } }`);
-  organizations(`${plain}\nlegend org "L" { swatch #FF8800 "s"\nref team "t" }`);
+  organizations(
+    `organization O { team t { member m { description "${birds}" } } }`,
+  );
+  organizations(
+    `${plain}\nlegend org "L" { swatch #FF8800 "s"\nref team "t" }`,
+  );
   for (const orgNoTeams of ["", "none <&>"]) {
     renderOrgTreeView([], new Set(), { emptyStateLabels: { orgNoTeams } });
   }
@@ -196,7 +252,12 @@ export function drawOrganizations(): void {
 type Report = Parameters<typeof renderTeamDependencyGraph>[0];
 
 export function drawTeamGraphs(): void {
-  const none = { teams: [], dependencies: [], unowned: [], overlaps: [] } as unknown as Report;
+  const none = {
+    teams: [],
+    dependencies: [],
+    unowned: [],
+    overlaps: [],
+  } as unknown as Report;
   const some = {
     ...none,
     teams: [{ id: "a", path: "O.a" }],
@@ -204,8 +265,12 @@ export function drawTeamGraphs(): void {
     overlaps: [1, 2],
   } as unknown as Report;
   for (const label of ["", "none <&>", "x".repeat(90)]) {
-    renderTeamDependencyGraph(none, { emptyStateLabels: { orgNoTeams: label } });
-    renderTeamDependencyGraph(some, { emptyStateLabels: { teamDependencyOverlap: label } });
+    renderTeamDependencyGraph(none, {
+      emptyStateLabels: { orgNoTeams: label },
+    });
+    renderTeamDependencyGraph(some, {
+      emptyStateLabels: { teamDependencyOverlap: label },
+    });
   }
   renderTeamDependencyGraph(some, {
     emptyStateLabels: { teamDependencyOverlap: "{count} {count} $&" },
@@ -217,14 +282,25 @@ type Matrix = Parameters<typeof renderMatrixAsSvg>[0];
 export function drawMatrices(): void {
   // The ends of each range of wide characters, and what lies beside them.
   const codes = [
-    ...[0x1100, 0x115f, 0x1160, 0x2e7f, 0x2e80, 0xa000, 0xa4cf, 0xa4d0, 0xac00, 0xd7a3, 0xd7a4],
-    ...[0xf8ff, 0xf900, 0xfaff, 0xfb00, 0xfe30, 0xfe4f, 0xfe50, 0xff00, 0xff60, 0xff61, 0xffe0],
+    ...[
+      0x1100, 0x115f, 0x1160, 0x2e7f, 0x2e80, 0xa000, 0xa4cf, 0xa4d0, 0xac00,
+      0xd7a3, 0xd7a4,
+    ],
+    ...[
+      0xf8ff, 0xf900, 0xfaff, 0xfb00, 0xfe30, 0xfe4f, 0xfe50, 0xff00, 0xff60,
+      0xff61, 0xffe0,
+    ],
     ...[0xffe6, 0xffe7, 0x1ffff, 0x20000, 0x3ffff, 0x40000],
   ];
   for (const code of codes) {
     const label = String.fromCodePoint(code).repeat(40);
     // A cell that is written to and says nothing else, in a row and a column without totals.
-    const cell = { recognized: new Set(), hasUnknown: false, unknownVerbs: [], declared: false };
+    const cell = {
+      recognized: new Set(),
+      hasUnknown: false,
+      unknownVerbs: [],
+      declared: false,
+    };
     const matrix = {
       rows: [{ usecaseId: "u", label }],
       columns: [{ resourceId: "r", label, external: false }],

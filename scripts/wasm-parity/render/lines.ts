@@ -1,6 +1,12 @@
 // JSON lines of any size (#4257): a string cannot hold more than 512 MB, and the
 // recorded pages of all models come near that.
-import { closeSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 
 export function writeLines(file: string, values: Iterable<unknown>): void {
   // Another run may read the file as soon as it is there.

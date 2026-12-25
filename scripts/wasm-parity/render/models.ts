@@ -15,7 +15,11 @@ import type { StyleSheet } from "../../../packages/core/src/types/style.ts";
 import { StyleParser } from "../../../packages/core/src/parser/style-parser.ts";
 import { randomModel } from "./random-model.ts";
 import { drawOtherViews, randomViews } from "./random-views.ts";
-import { buildManifest, mergeInputs, type Entry } from "../../render-equivalence/inputs.ts";
+import {
+  buildManifest,
+  mergeInputs,
+  type Entry,
+} from "../../render-equivalence/inputs.ts";
 
 const ROOT = join(import.meta.dirname, "../../..");
 
@@ -62,7 +66,9 @@ function drawEverySetting({ krsFile, styleSheets }: Loaded): void {
 function parsed({ krs, style }: { krs: string; style: string }) {
   const { value: krsFile, diagnostics } = Parser.parse(krs);
   const sheet = StyleParser.parse(style, "random.krs.style");
-  const errors = [...diagnostics, ...sheet.diagnostics].filter((d) => d.severity === "error");
+  const errors = [...diagnostics, ...sheet.diagnostics].filter(
+    (d) => d.severity === "error",
+  );
   expect({ krs, errors }).toEqual({ krs, errors: [] });
   return { krsFile, sheet: sheet.value };
 }
@@ -72,7 +78,11 @@ export function recordModels(part: number, parts: number): void {
     const work = mkdtempSync(join(tmpdir(), "wasm-parity-models-"));
     try {
       const { entries } = buildManifest(work, mergeInputs(ROOT, ROOT, work));
-      const large: Entry = { kind: "fence", name: "large", source: generateLargeModel() };
+      const large: Entry = {
+        kind: "fence",
+        name: "large",
+        source: generateLargeModel(),
+      };
       const own = [...entries, large].filter((_, i) => i % parts === part);
       expect(own.length).toBeGreaterThan(0);
       for (const entry of own) {
