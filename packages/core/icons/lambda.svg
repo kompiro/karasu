@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100">
   <g class="krs-pictogram" transform="translate(6, 4)">
-    <path d="M4 2h3l3.5 8L14 2h3l-5.5 16h-3z" fill="{{color}}"/>
+    <path d="M3 2h5.4L17 18h-3.4L10.1 11.4 6.4 18H3L8.5 8.4 6.6 4.8H3z" fill="{{color}}"/>
   </g>
   <text class="krs-label" x="30" y="19" text-anchor="start"/>
   <text class="krs-description" x="8" y="44" text-anchor="start"/>
