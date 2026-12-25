@@ -45,16 +45,16 @@ ADR-3799 は esbuild の metafile を読む案を却下している。グラフ�
 `functions/**` を wrangler と同じオプションでバンドルし、tree shaking の後に残った repo のモジュールをすべて照合する（`scripts/review/function-imports.ts` の `checkReach`）。各モジュールは、`SECURITY_TIER_GLOBS` に入っているか、`tier.test.ts` の停止リスト（`STOPS`）に理由付きで載っているかのどちらかでなければ落ちる。
 
 - `packages/core/src/share/synthesize.ts` を境界に加える
-- 停止リストはディレクトリ単位で認める。`packages/core/src/renderer` と `packages/core/src/shapes` も含む（kompiro の判断、2026-12-24）
+- 停止リストはディレクトリ単位で認める。`packages/core/src/renderer` と `packages/core/src/shapes` も含む（kompiro の判断、2026-12-24）。`packages/app/src/routes.ts`（karasu 自身のパスの先頭部分を並べた定数の表）だけはファイル単位で載せる
 - 停止リストに載ったモジュールの先もたどる。リストに無いディレクトリのモジュールや、許可していないパッケージと Node 組み込みに届いたら落ちる
 - 何にも当たらない停止リストの行も落とす。残しておくと、後から入ったモジュールを黙って通すため
 - 計算される specifier、バンドルされず実行時に残る `import()`、function より下のモジュールでの `require` への参照も落とす
-- ADR-3799 の 1 段のガードはそのまま残す。function が直接 import するモジュールは停止リストでは認めず、境界に入れる
+- ADR-3799 の 1 段のガードは置き換えずに残す。`define` と、実行時に残る呼び出しの判定は `checkReach` とそろえた。function が直接 import するモジュールは停止リストでは認めず、境界に入れる
 
 ## 理由
 
 - **照合の対象は、実際に配られるコードにする。** `@karasu-tools/core` の入口は core のほぼ全体を再エクスポートしている。import の辺だけをたどると、function が使わない exporter なども対象になる。tree shaking の後に残ったものだけを見れば、function が使うモジュールに絞れる
-- **全部を境界に入れると、High が増えすぎる。** function が届く repo のモジュールは 220 個で、うち 190 個が境界の外にあった（`synthesize.ts` を含む）。`main` の直近 3 か月の 832 commit で数えると、増え方は次のとおり
+- **全部を境界に入れると、High が増えすぎる。** PR #4280 で数えた時点で、function が届く repo のモジュールは 220 個あり、うち 190 個が境界の外にあった（`synthesize.ts` を含む）。`main` の直近 3 か月の 832 commit で数えると、増え方は次のとおり
 
   | 境界に加えるもの | パス | 触る commit | 新しく High になる commit |
   | --- | --- | --- | --- |
@@ -62,7 +62,7 @@ ADR-3799 は esbuild の metafile を読む案を却下している。グラフ�
   | `renderer/` 以外のすべて | 108 | 97 | 25 |
   | すべて | 190 | 137 | 60 |
 
-- **停止リストに載せたモジュールの多くは、コンパイル済みのモデルをメモリの中で扱うだけ。** リクエストも URL もネットワークも扱わない。SVG に入る文字列のエスケープは、境界にある `svg-builder.ts` が受け持つ
+- **停止リストに載せたモジュールの多くは、コンパイル済みのモデルをメモリの中で扱うだけ。** リクエストも URL もネットワークも扱わない。SVG に入るテキストのエスケープは、境界にある `svg-builder.ts` が受け持つ。id は `svg-renderer.ts` の `sanitizeId` が使える文字を絞り、アイコンの色は `style/` が不正な値を落とす。この 2 つは停止リストの側にある
 - **wrangler の `define` も合わせる。** `NODE_ENV` を渡さないと、本番でだけ残る分岐を esbuild が捨て、その先のモジュールを見逃す
 
 ## 却下した案
@@ -74,6 +74,7 @@ ADR-3799 は esbuild の metafile を読む案を却下している。グラフ�
 
 ## 残る制限
 
+- `sanitizeId` と `style/` の色の検査を変える PR は、境界の変更に数えられず、`/security-review` を求められない
 - 認めたディレクトリに入った新しいモジュールは、ガードを通る。`ogp-frame.ts` のようにリクエストの値を自分で受け取るモジュールを足すときは、人が境界に加える
 - インストールしたパッケージは名前だけを照合する。そのパッケージが先で何を読み込むかは見ない
 - バンドルの出力からは、実行時に残った `import()` をどのモジュールが書いたか分からない。同じ specifier を書いた別のモジュールの名前が報告に混ざることがあるが、見逃しにはならない
