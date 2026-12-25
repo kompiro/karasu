@@ -26,7 +26,7 @@ CLI が自分の版の資料を出せれば、エージェントが読む文法�
 | CLI の tarball | `dist/index.js`、`dist/app/`、`THIRD_PARTY_NOTICES.md`。圧縮後 921 KB、展開後 3.7 MB（0.11.0） |
 | CLI と skill の関係 | `karasu` は `karasu-skills` を実行時の依存に持ち、公開時に完全一致の版へ書き換わる。`karasu skill install` はそこから複写する |
 | 資料の大きさ | `syntax` 161 KB、`diagnostics` 137 KB、`style` 58 KB、`tags-annotations` 40 KB、`notation-cookbook` 17 KB。5 本で 413 KB、gzip で 114 KB |
-| `karasu-skills` の大きさ | 展開後 789 KB。うち約 710 KB が資料の写し 2 部 |
+| `karasu-skills` の大きさ | 展開後 789 KB。うち約 730 KB が資料の写し 2 部 |
 | skill の Step 0 | `karasu --version` が、skill を pack した時点の CLI の版より古ければ、更新を案内して止まる |
 | リンク | 写しを作るとき、相対リンクを隣の写しか GitHub の URL に書き換える（ADR-3103） |
 
@@ -71,7 +71,7 @@ build のときに `docs/` の原本からリンクを書き換えて `dist/refe
 
 #### 案 2-B: 写しを外し、skill が `karasu reference` を呼ぶ（推奨）
 
-- 利点: 文法は、いつも入っている CLI のものになる。plugin の更新が遅れても資料は古くならない。`karasu-skills` は展開後 789 KB から約 80 KB になり、`docs/spec/` を直す PR から写し 2 部が消える。
+- 利点: 文法は、いつも入っている CLI のものになる。plugin の更新が遅れても資料は古くならない。`karasu-skills` は展開後 789 KB から約 100 KB になり、`docs/spec/` を直す PR から写し 2 部が消える。
 - 欠点: skill が資料を読む前に、コマンドを実行する手順が 1 つ増える。
 
 #### 案 2-C: 写しを、古い CLI のための控えとして残す
@@ -155,7 +155,7 @@ skill は `.krs.style` を作らないので、写しには `style.md` を入れ
 ### 影響範囲・マイグレーション
 
 - 既存ユーザーへの影響: 入れてある skill はそのまま動く。新しい skill は、写しの代わりに新しい CLI を要求するが、版の下限を見る仕組みは今と同じである。
-- 大きさ: `karasu` は展開後に約 413 KB 増え、依存の `karasu-skills` は約 710 KB 減る。合わせると小さくなる。
+- 大きさ: `karasu` は展開後に約 413 KB 増え、依存の `karasu-skills` は約 730 KB 減る。合わせると小さくなる。
 
 ## 未解決の問い / 決めないこと
 
