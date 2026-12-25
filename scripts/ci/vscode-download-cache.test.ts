@@ -23,6 +23,13 @@ describe("the VS Code download cache of vscode-e2e.yml", () => {
     expect(asMap(steps[cache]?.with)).not.toHaveProperty("restore-keys");
   });
 
+  it("is skipped only when the version step wrote no version", () => {
+    expect(steps[cache]?.if).toBe("steps.vscode-stable.outputs.version != ''");
+    expect(steps.find((step) => step.id === "vscode-stable")?.run).toContain(
+      'echo "version=$version" >> "$GITHUB_OUTPUT"',
+    );
+  });
+
   it("runs after the version is known and before the tests", () => {
     const at = (id: string) => steps.findIndex((step) => step.id === id);
     expect(at("vscode-stable")).toBeGreaterThanOrEqual(0);

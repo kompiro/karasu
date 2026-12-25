@@ -11,7 +11,7 @@ export default defineConfig({
   extensionDevelopmentPath: path.join(here, "..", "vscode"),
   // Track upstream stable so each weekly VS Code release is exercised by
   // this suite. The CI cache key holds the newest stable version, so a
-  // release misses the cache and is downloaded once.
+  // release misses the cache and is downloaded.
   version: "stable",
   mocha: {
     ui: "bdd",
