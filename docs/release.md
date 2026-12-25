@@ -140,7 +140,7 @@ reject した版のタグは現れないので、トレインの Issue は閉じ
 
 終わったとき、次が成り立っている。
 
-- 侵害された版と、それを完全一致で指す版を、どの dist-tag も指していない
+- 侵害された版と、それを完全一致で指す版を、どの dist-tag も指していない（戻せる安全な版があるとき）
 - その版は npm から消えているか、deprecate の警告が付き、npm に削除を依頼してある
 - 3 パッケージの Trusted Publisher の接続が無く、stage のキューに版が残っていない
 - 置き換える版の changeset が `main` に入り、トレインの Issue に経緯が残っている
@@ -150,10 +150,10 @@ reject した版のタグは現れないので、トレインの Issue は閉じ
 **始める前に**: npm 11.15.0 以上で `npm login` する。書き込みのたびに 2FA を求められる。セッションは 2 時間で切れるので、認証のエラーが出たら `npm whoami` で確かめ、切れていれば `npm login` し直す。package access の「disallow tokens」が拒むのは granular access token での公開で（[npm docs](https://docs.npmjs.com/requiring-2fa-for-package-publishing-and-settings-modification/)）、`npm login` のセッションはそれとは別のものである。ただし npm の文書は `dist-tag`・`unpublish`・`deprecate` への効き方までは書いていない。ログインしているのに拒否されても package access は緩めず、手順 6 の窓口に伝える。
 
 1. **新しい版が出る道を塞ぐ。**
-   - **自分が承認していない版が公開されていたら、npm のアカウントも乗っ取られたとみなし、これを最初に行う。** パスワードを変え、2FA の設定と、`npm owner ls <name>` が自分だけかを確かめ、`npm token list` のトークンを `npm token revoke <ID>` で消す（反映に 1 時間ほどかかることがある）。`npm login` のセッションはこの一覧に出ず、2 時間で切れる（[changelog](https://github.blog/changelog/2025-12-09-npm-classic-tokens-revoked-session-based-auth-and-cli-token-management-now-available/)）。パスワードを変えればセッションが切れるとは文書に無いので、手順 6 の窓口に無効化を頼む。**返事も 2 時間の経過も待たずに次へ進み**、2 時間たったら、公開済みの版、dist-tag、owner、接続、stage のキューをもう一度見直す。
+   - **自分が承認していない版が公開されていたら、npm のアカウントも乗っ取られたとみなし、これを最初に行う。** パスワードを変え、2FA の設定と、`npm owner ls <name>` が自分だけかを 3 パッケージで確かめる（知らない owner は `npm owner rm <user> <name>` で外し、外せなければ手順 6 の窓口にすぐ伝える）。`npm token list` のトークンを `npm token revoke <ID>` で消す（反映に 1 時間ほどかかることがある）。`npm login` のセッションはこの一覧に出ず、2 時間で切れる（[changelog](https://github.blog/changelog/2025-12-09-npm-classic-tokens-revoked-session-based-auth-and-cli-token-management-now-available/)）。パスワードを変えればセッションが切れるとは文書に無いので、手順 6 の窓口に無効化を頼む。**返事も 2 時間の経過も待たずに次へ進み**、2 時間たったら、公開済みの版、dist-tag、owner、接続、stage のキューをもう一度見直す。
    - 3 パッケージとも、npmjs.com の Settings → Trusted publishing で接続を**すべて**消す（1 パッケージに 10 個まで持てる。見覚えの無い接続があれば控えてから消す）。CLI なら `npm trust list <name>` で ID を調べ、`npm trust revoke <name> --id=<ID>` で消す。
    - `npm stage list` に残る版をすべて `npm stage reject <id>` で消す。
-   - VS Code 拡張の公開も止める: `gh workflow disable vscode-release.yml`。止めないと、毎週水曜に `main` の先頭が承認なしで pre-release に出る。
+   - VS Code 拡張の公開も止める: `gh workflow disable vscode-release.yml`。止めないと、毎週水曜に `main` の先頭が承認なしで pre-release に出る。無効にしても走っている run は止まらないので、`gh run list --workflow vscode-release.yml` と `gh run list --workflow release.yml`（ここから呼ばれる拡張のジョブは `release.yml` の run に入る）で終わっていない run を探し、`gh run cancel <ID>` で止める。
    - 手順が終わるまで `release.yml` の再実行と `pnpm release:approve` をしない。トレインの Issue に「次のグループを stage する」と促すコメントが付いても従わない。
 2. **取り下げる版を決めて、証拠を残す。** 消した後では取れない。
    - 侵害された版に加えて、それを完全一致で指す公開済みの版も取り下げる。npm の上で karasu のパッケージを指すのは `karasu` → `karasu-skills` だけである（`@karasu-tools/core` は CLI に内包されるので、依存としては現れない）。`karasu-skills` が侵害されたら、それを指す `karasu` を次で探す。
@@ -166,7 +166,7 @@ reject した版のタグは現れないので、トレインの Issue は閉じ
    - 同じリリースコミットから出たほかの版と VS Code 拡張も、同じ原因で汚れていないかを調べる。拡張は承認を経ずに公開される。拡張の取り下げはこの手順の外である。
 3. **dist-tag を戻す。** これで `npm i <name>` は侵害された版を取らなくなる。`karasu` を先に、`karasu-skills` を後にする。
    - `npm dist-tag ls <name>` で、取り下げる版を指すタグをすべて控える。
-   - `latest` は `npm dist-tag add <name>@<前の版> latest` で戻す。前の版は、照合を通った版（git のタグ `<name>@<版>` がある版）のうち、取り下げないものの一番新しい版にする。`latest` は外さずに、必ず付け替える。
+   - `latest` は `npm dist-tag add <name>@<前の版> latest` で戻す。前の版は、照合を通った版（git のタグ `<name>@<版>` がある版）のうち、取り下げないものの一番新しい版にする。`latest` は外さずに、必ず付け替える。**安全な版が 1 つも無ければ**付け替えられないので、`npm deprecate <name> "<文面>"` で全部の版に警告を付け、手順 4 を飛ばして、手順 6 の報告と削除の依頼をすぐに行う。
    - ほかのタグも同じく戻し、戻す先が無ければ `npm dist-tag rm <name> <tag>` で外す。
    - もう一度 `npm dist-tag ls <name>` を実行して確かめる。
    - unpublish より先に行うのは、`npm unpublish` がその版を指すタグを消し、`latest` を**残りの版で semver が一番高いもの**（prerelease も含む）に付け替えるため。正しい版とは限らず、元のタグも後からは分からない。
