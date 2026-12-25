@@ -69,6 +69,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2317](2317-preview-toolbar-density.md) — プレビューの操作を 2 面に分ける — 図を変える操作はドリルパスの行、持ち出す操作はツールバー
 - [ADR-2461](2461-accent-ink-and-composited-contrast.md) — 色の上の文字は per-theme のインクで、半透明クロームの上の文字は合成後の色で判定する
 - [ADR-2535](2535-locale-ja-exact-subtag.md) — 日本語判定は主要サブタグの完全一致で行い、Windows の言語名だけを明示的に許す
+- [ADR-3179](3179-diagnostics-list-under-diagram.md) — app の診断は図に重ねず、図の下の 1 つの一覧に出す
 - [ADR-3598](3598-first-run-tour-resume.md) — 初回体験のツアーを localStorage の記録と入口の URL で再開し、deep link の復元は指すファイルを待つ
 - [ADR-3599](3599-first-run-step-completion.md) — 初回体験のツアーは、ステップが頼んだ操作をしたことを示すだけで、進むのは訪問者に任せる
 - [ADR-3600](3600-first-run-understand-evolve-tours.md) — 初回体験の Understand と Evolve を同じ機構のガイドにし、シーンは開いているバッファを読み直さない
@@ -219,8 +220,10 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3673](3673-low-pr-merger-workflow.md) — Low の PR は、main に固定した workflow が GitHub App の名義でマージする
 - [ADR-3751](3751-dependabot-triage-2026-11-09.md) — Dependabot トリアージ 2026-11-09：npm 14 件を採用し、@types/vscode 1.144 は ExTester の上限で floor を動かせないので close する
 - [ADR-3786](3786-review-tier-outside-domain-links.md) — Low のファイルが karasu のドメインの外へのリンクを足したら Medium にする
+- [ADR-3797](3797-empty-core-dist-before-pack.md) — @karasu-tools/core は pack の前に dist/ を空にする
 - [ADR-3799](3799-pages-functions-security-boundary.md) — app の Pages Functions を security 境界に数え、function が直接 import するモジュールを esbuild の解決で境界に保つ
 - [ADR-3818](3818-trial-pr-keeps-issue-open.md) — 試験導入の PR は Issue を閉じず、Design Doc は試験より前に置く
+- [ADR-3827](3827-functions-import-graph-guard.md) — Pages Functions のバンドルに残るモジュールを最後までたどり、境界の外のものはディレクトリ単位で理由を付けて認める
 - [ADR-3870](3870-dependabot-triage-2026-11-16.md) — Dependabot トリアージ 2026-11-16：16 件を採用し jsdom 31 は差し替え PR で入れ、同じ base の lock を続けてマージして壊した main を直す
 - [ADR-3896](3896-review-decision-principles.md) — レビューの指摘への対応は原則に従って Claude が決め、kompiro は一覧を見て違うものにだけ答える
 - [ADR-3915](3915-dependabot-triage-2026-11-23.md) — Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と dompurify は差し替え PR で入れ、rebase で版が繰り上がった 3 本は分析し直してマージする
@@ -230,6 +233,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3969](3969-session-handoff-issue-or-pr.md) — セッション同士の受け渡しは Issue か PR の番号で宛先を決め、受け手は head を確かめてから動く
 - [ADR-3977](3977-dependabot-security-2026-12-03.md) — Dependabot security alert 2026-12-03（minimatch は lsp group を vscode-languageclient 12 へ対で上げて直し、cross-spawn は同じ major の中で、開発時だけの tar・glob・minimatch は major をまたいで override する）
 - [ADR-4005](4005-dependabot-triage-2026-12-07.md) — Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま採用し、rebase で動いた 8 版は分析し直してマージする
+- [ADR-4020](4020-record-untagged-vscode-release.md) — 公開済みなのにタグが無い拡張の版は、再実行の record がタグを打つ
 - [ADR-4028](4028-merger-closes-linked-issues.md) — Low PR merger の App に Issues の書き込み権限を足し、マージした PR の Closes で Issue が閉じるようにする
 - [ADR-4094](4094-file-issues-by-effect.md) — PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは PR の記録に残す
 - [ADR-4129](4129-dependabot-triage-2026-12-14.md) — Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint だけ差し替え PR で入れ、要らなくなった override の tar@7 を消す
@@ -347,6 +351,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2818](2818-cross-navigation-highlight-id-space.md) — クロスナビゲーションのハイライトは、手渡す側が名指した 1 つの属性でノード id を突き合わせる
 - [ADR-3113](3113-top-level-same-id-drill.md) — system の段のない path は、トップレベルのノードとして先に解決する
 - [ADR-4138](4138-non-ascii-anchors.md) — ドリルダウンのアンカーは全言語の文字と数字を残し、2 つの id が共有するアンカーは最初のレベルだけが持つ
+- [ADR-4241](4241-org-anchor-with-organization.md) — team のアンカーは organization と team の id で書き、team の id だけの形は読むために残す
 
 ## parser
 
@@ -499,6 +504,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2791](2791-cyclic-flag-at-model-construction.md) — `KrsEdge.cyclic` をモデル構築時に導出し、`analyze()` を読むだけのパスにする
 - [ADR-3720](3720-named-import-label-reconcile.md) — 既にあるブロックに届くどの import も S3 で値を決め、中身の無い service の label と description は定義に無いときだけ埋める
 - [ADR-3726](3726-import-coupled-warnings-decline.md) — import 先で解決しうる参照の警告 4 種は import が残る file で判定せず、facet と handles の 2 種は出し続ける
+- [ADR-3762](3762-diagnostic-related-locations.md) — 診断が指すほかの宣言は、役割の付いた場所の配列 related で持つ
 - [ADR-3809](3809-reopen-unions-list-fields.md) — 再オープンした system のタグ・アノテーション・facets・link は、どれかを選ばず和集合にする
 - [ADR-3847](3847-merge-writes-only-own-blocks.md) — import のマージは自分が作ったブロックにだけ書き込み、ほかのブロックはコピーしてから書き換える
 - [ADR-4047](4047-bare-id-import-placed-last.md) — 素の id の import は、ファイルのほかの import をすべて merge したあとで置く
@@ -554,4 +560,5 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2456](2456-lsp-custom-request-duplicate-jsonrpc.md) — LSP の position drift は position encoding ではなく vscode-jsonrpc の二重コピーだった
 - [ADR-2782](2782-vscode-floor-capped-by-extester.md) — VS Code の floor を 1.137 に上げ、ExTester の vscode-max を上限として機械チェックする
 - [ADR-2996](2996-vscode-shared-viewer.md) — VS Code 拡張の preview は app の viewer を webview で動かし、ファイルはホストへの要求で読み書きする
+- [ADR-3070](3070-vscode-floor-follows-extester.md) — VS Code の floor は最新の @types/vscode ではなく ExTester の bump に合わせて動かす
 - [ADR-9014](9014-vscode-extension-lsp-first.md) — VSCode 拡張 — LSP-first アーキテクチャと段階的フェーズ計画

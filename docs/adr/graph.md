@@ -66,6 +66,7 @@ flowchart TD
     ADR_2317["ADR-2317<br/>プレビューの操作を 2 面に分ける — 図を変える操作はドリルパスの行、持ち出す操作はツールバー"]
     ADR_2461["ADR-2461<br/>色の上の文字は per-theme のインクで、半透明クロームの上の文字は合成後の色で判定する"]
     ADR_2535["ADR-2535<br/>日本語判定は主要サブタグの完全一致で行い、Windows の言語名だけを明示的に許す"]
+    ADR_3179["ADR-3179<br/>app の診断は図に重ねず、図の下の 1 つの一覧に出す"]
     ADR_3598["ADR-3598<br/>初回体験のツアーを localStorage の記録と入口の URL で再開し、deep li..."]
     ADR_3599["ADR-3599<br/>初回体験のツアーは、ステップが頼んだ操作をしたことを示すだけで、進むのは訪問者に任せる"]
     ADR_3600["ADR-3600<br/>初回体験の Understand と Evolve を同じ機構のガイドにし、シーンは開いている..."]
@@ -230,8 +231,10 @@ flowchart TD
     ADR_3673["ADR-3673<br/>Low の PR は、main に固定した workflow が GitHub App の名義..."]
     ADR_3751["ADR-3751<br/>Dependabot トリアージ 2026-11-09：npm 14 件を採用し、@types..."]
     ADR_3786["ADR-3786<br/>Low のファイルが karasu のドメインの外へのリンクを足したら Medium にする"]
+    ADR_3797["ADR-3797<br/>@karasu-tools/core は pack の前に dist/ を空にする"]
     ADR_3799["ADR-3799<br/>app の Pages Functions を security 境界に数え、function..."]
     ADR_3818["ADR-3818<br/>試験導入の PR は Issue を閉じず、Design Doc は試験より前に置く"]
+    ADR_3827["ADR-3827<br/>Pages Functions のバンドルに残るモジュールを最後までたどり、境界の外のものはデ..."]
     ADR_3870["ADR-3870<br/>Dependabot トリアージ 2026-11-16：16 件を採用し jsdom 31 は..."]
     ADR_3896["ADR-3896<br/>レビューの指摘への対応は原則に従って Claude が決め、kompiro は一覧を見て違うも..."]
     ADR_3915["ADR-3915<br/>Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と ..."]
@@ -242,6 +245,7 @@ flowchart TD
     ADR_3969["ADR-3969<br/>セッション同士の受け渡しは Issue か PR の番号で宛先を決め、受け手は head を確..."]
     ADR_3977["ADR-3977<br/>Dependabot security alert 2026-12-03（minimatch ..."]
     ADR_4005["ADR-4005<br/>Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま..."]
+    ADR_4020["ADR-4020<br/>公開済みなのにタグが無い拡張の版は、再実行の record がタグを打つ"]
     ADR_4028["ADR-4028<br/>Low PR merger の App に Issues の書き込み権限を足し、マージした P..."]
     ADR_4094["ADR-4094<br/>PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは P..."]
     ADR_4129["ADR-4129<br/>Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint ..."]
@@ -360,6 +364,7 @@ flowchart TD
     ADR_2818["ADR-2818<br/>クロスナビゲーションのハイライトは、手渡す側が名指した 1 つの属性でノード id を突き合わせる"]
     ADR_3113["ADR-3113<br/>system の段のない path は、トップレベルのノードとして先に解決する"]
     ADR_4138["ADR-4138<br/>ドリルダウンのアンカーは全言語の文字と数字を残し、2 つの id が共有するアンカーは最初のレ..."]
+    ADR_4241["ADR-4241<br/>team のアンカーは organization と team の id で書き、team の..."]
   end
   subgraph parser["parser"]
     ADR_7["ADR-7<br/>YAML スタイル構文移行の見送り"]
@@ -517,6 +522,7 @@ flowchart TD
     ADR_2791["ADR-2791<br/>`KrsEdge.cyclic` をモデル構築時に導出し、`analyze()` を読むだけの..."]
     ADR_3720["ADR-3720<br/>既にあるブロックに届くどの import も S3 で値を決め、中身の無い service の..."]
     ADR_3726["ADR-3726<br/>import 先で解決しうる参照の警告 4 種は import が残る file で判定せず、..."]
+    ADR_3762["ADR-3762<br/>診断が指すほかの宣言は、役割の付いた場所の配列 related で持つ"]
     ADR_3809["ADR-3809<br/>再オープンした system のタグ・アノテーション・facets・link は、どれかを選ば..."]
     ADR_3847["ADR-3847<br/>import のマージは自分が作ったブロックにだけ書き込み、ほかのブロックはコピーしてから書き換える"]
     ADR_4047["ADR-4047<br/>素の id の import は、ファイルのほかの import をすべて merge したあ..."]
@@ -576,6 +582,7 @@ flowchart TD
     ADR_2456["ADR-2456<br/>LSP の position drift は position encoding ではなく v..."]
     ADR_2782["ADR-2782<br/>VS Code の floor を 1.137 に上げ、ExTester の vscode-m..."]
     ADR_2996["ADR-2996<br/>VS Code 拡張の preview は app の viewer を webview で動..."]
+    ADR_3070["ADR-3070<br/>VS Code の floor は最新の @types/vscode ではなく ExTeste..."]
     ADR_9014["ADR-9014<br/>VSCode 拡張 — LSP-first アーキテクチャと段階的フェーズ計画"]
   end
   ADR_14 --> ADR_9003
@@ -1207,6 +1214,7 @@ flowchart TD
   class ADR_3039 accepted
   class ADR_3052 accepted
   class ADR_3069 accepted
+  class ADR_3070 accepted
   class ADR_3077 accepted
   class ADR_3088 accepted
   class ADR_3090 accepted
@@ -1222,6 +1230,7 @@ flowchart TD
   class ADR_3155 accepted
   class ADR_3162 accepted
   class ADR_3169 accepted
+  class ADR_3179 accepted
   class ADR_3196 accepted
   class ADR_3203 accepted
   class ADR_3237 accepted
@@ -1281,15 +1290,18 @@ flowchart TD
   class ADR_3726 accepted
   class ADR_3751 accepted
   class ADR_3752 accepted
+  class ADR_3762 accepted
   class ADR_3766 accepted
   class ADR_3767 accepted
   class ADR_3775 accepted
   class ADR_3786 accepted
   class ADR_3790 accepted
   class ADR_3794 accepted
+  class ADR_3797 accepted
   class ADR_3799 accepted
   class ADR_3809 accepted
   class ADR_3818 accepted
+  class ADR_3827 accepted
   class ADR_3847 accepted
   class ADR_3870 accepted
   class ADR_3883 accepted
@@ -1304,6 +1316,7 @@ flowchart TD
   class ADR_3977 accepted
   class ADR_3978 accepted
   class ADR_4005 accepted
+  class ADR_4020 accepted
   class ADR_4028 accepted
   class ADR_4047 accepted
   class ADR_4048 accepted
@@ -1319,6 +1332,7 @@ flowchart TD
   class ADR_4230 accepted
   class ADR_4234 accepted
   class ADR_4237 accepted
+  class ADR_4241 accepted
   class ADR_4258 accepted
   class ADR_9001 accepted
   class ADR_9002 accepted
