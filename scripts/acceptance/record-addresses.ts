@@ -48,11 +48,11 @@ const WORKTREE = String.raw`(?<![\w-])(?:\.claude\/worktrees|\.worktrees)\/[\w.-
 const PATH_REST = "[^\\s`\"')]*";
 /**
  * A root that differs per machine, then a name. The lookbehind keeps
- * `docs-site/home/en.md` and a URL's path out. A path into a worktree is a
+ * `docs-site/home/en.md` and a path under a host or a `<host>` placeholder out. A path into a worktree is a
  * `session-path`, so it is left to that row.
  */
 const MACHINE_PATH = new RegExp(
-  String.raw`(?<![\w.-])(?:\/(?:workspaces|home|Users|root|mnt\/[a-z])\/|(?:~|\$HOME|\$\{HOME\})\/|[A-Za-z]:\\Users\\)` +
+  String.raw`(?<![\w.>}\]-])(?:\/(?:workspaces|home|Users|root|mnt\/[a-z])\/|(?:(?<!\/)~|\$HOME|\$\{HOME\})\/|[A-Za-z]:\\Users\\)` +
     `(?!${PATH_REST}${WORKTREE})(?!\\.\\.\\.|[…<*])[^\\s\`"')]${PATH_REST}`,
   "g",
 );

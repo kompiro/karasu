@@ -78,6 +78,8 @@ describe("findRecordAddresses (TPL-2254)", () => {
     ["the worktree directory", "`.claude/worktrees/` 配下に置く"],
     ["a source path through a home directory", "`packages/docs-site/home/en.md`"],
     ["a URL whose path has home in it", "https://example.com/home/en"],
+    ["a path under a placeholder host", "`<origin>/home/en` と `{base}/home/en`"],
+    ["a URL with a user directory", "https://example.com/~/x"],
     ["a placeholder home", "`/home/<user>/`"],
     ["an elided path", "`/workspaces/...` のような絶対パス"],
     ["the workspace root by itself", "`/workspaces/` の下"],
