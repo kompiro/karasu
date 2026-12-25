@@ -238,3 +238,13 @@ export function systemPages(
     object[]
   >;
 };
+
+/**
+ * What `extractCrudMatrix()` answers for each of `matrixOptions`, and
+ * `extractTeamDependencies()`: for the comparison alone. A map is a list of its entries,
+ * and a set one of its items.
+ */
+export function modelTables(
+  file: object,
+  matrixOptions: readonly object[],
+): { matrices: Record<string, unknown>[]; teams: Record<string, unknown> };

@@ -3,14 +3,12 @@
 
 use std::collections::{HashMap, HashSet};
 
-use serde_json::Value;
-
 use super::edge_key::edge_key;
 use super::model::{EdgeAt, KrsEdge, KrsNode, Model, NodeAt, ResourceOperation};
 use crate::ordered_map::OrderedMap;
 use crate::parser::node_path::node_path_key;
 use crate::resolver::resource_entity::EntityResolver;
-use crate::spec::physical_targets::PhysicalTargets;
+use crate::spec::physical_targets::{PhysicalTargets, client_storage_label};
 
 /// The tags of resources by their id.
 pub type InferredTags = OrderedMap<String, &'static str>;
@@ -53,13 +51,11 @@ pub fn build_resource_labels(
             labels.set(node_path_key(&[block, id]), model[*leaf].name().into());
         }
     }
-    let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
     for (client, storages) in targets.clients.entries() {
         for (id, storages) in storages.entries() {
             if let [only] = storages[..] {
-                let storage = &model[only];
-                let (name, kind) = (text(&storage["name"]), text(&storage["storageKind"]));
-                labels.set(node_path_key(&[client, id]), format!("{name} ({kind})"));
+                let label = client_storage_label(&model[only]);
+                labels.set(node_path_key(&[client, id]), label);
             }
         }
     }

@@ -14,7 +14,7 @@ const FRAME = {
 const OF_FRAME = ["services", "databases", "queues", "storages", "domains"];
 
 /** The systems whose paths are asked for, as far as `systemPagesOf` reads them. */
-function rootsOf(file: Json): Json[] {
+export function rootsOf(file: Json): Json[] {
   const children = OF_FRAME.flatMap((list) => file[list] as Json[]);
   const frame = { id: "__unassigned__", children };
   return [...(file.systems as Json[]), ...(children.length > 0 ? [frame] : [])];

@@ -19,6 +19,7 @@ import {
   runRoutingChain,
 } from "../src/index.js";
 import { systemPages } from "./system-pages.ts";
+import { tables } from "./tables.ts";
 
 export function renderSide(): RenderSide {
   return {
@@ -50,5 +51,6 @@ export function renderSide(): RenderSide {
       svg: renderTeamDependencyGraph(...(args as Parameters<typeof renderTeamDependencyGraph>)),
     }),
     "system-pages": (args) => systemPages(restoreModel(args)[0] as Json),
+    tables: (args) => tables(restoreModel(args)[0] as Json),
   };
 }
