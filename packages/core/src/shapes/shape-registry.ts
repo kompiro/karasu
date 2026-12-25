@@ -184,6 +184,11 @@ const PICTOGRAM_SIZE = 20;
  * This is the whole of a card-design icon that a shape-mode card draws: the
  * rest of the icon's 160×100 body is its own label / description layout, which
  * a card measured from text does not use (#2803).
+ *
+ * `{{color}}` is the only placeholder a built-in pictogram may hold, here and in
+ * {@link renderPictogram}. A part that shows the surface behind it is a hole in
+ * the drawing, not a stroke in the background color: a usecase card is fill-less,
+ * so there is no color to pass (#4278).
  */
 export function pictogramGroup(
   def: SvgIconDef,
@@ -205,15 +210,11 @@ export function pictogramGroup(
  * @param iconName - The registered icon name (e.g. "service", "user-card")
  * @param color    - Fill color for {{color}} placeholder (built-in icons only)
  * @param size     - Width and height in pixels (default: 20)
- * @param fill     - Color of the surface the pictogram sits on, for the {{fill}}
- *   placeholder (built-in icons only): `usecase` cuts its U out of a disc with it.
- *   Without it the placeholder stays and that stroke is not painted.
  */
 export function renderPictogram(
   iconName: string,
   color: string,
   size = PICTOGRAM_SIZE,
-  fill?: string,
 ): string | undefined {
   const def = iconDefRegistry.get(iconName);
   if (!def?.pictogramBody) return undefined;
@@ -223,7 +224,6 @@ export function renderPictogram(
   if (def.builtIn) {
     overflow = ' overflow="visible"';
     body = body.replace(/\{\{color\}\}/g, color);
-    if (fill !== undefined) body = body.replace(/\{\{fill\}\}/g, fill);
   }
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PICTOGRAM_SIZE} ${PICTOGRAM_SIZE}" width="${size}" height="${size}"${overflow}>${body}</svg>`;
