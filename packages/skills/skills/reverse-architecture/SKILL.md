@@ -135,7 +135,9 @@ renders clean and is quietly missing relations.
    - `docker-compose*.yml` → `karasu translate --from compose <file>`
    - a k8s manifest → `karasu translate --from k8s <file>`
    - OpenAPI → `karasu translate --from openapi <file>` (usecases under a service)
-   - DB schema → `karasu translate --from db <file>` (database / table blocks)
+   - DB schema → `karasu translate --from db <file>` (`database` / `table` blocks,
+     and a provisional `domain` with the database's id: split its entities among the
+     real domains, or pass `--granularity table` to leave it out)
    - `wrangler.toml` (Cloudflare Workers) → `karasu translate --from wrangler <file>`.
      This adapter is richer than it looks: it derives the `system` / `service`
      from the worker name, maps every known binding (D1 → `database`, R2 →

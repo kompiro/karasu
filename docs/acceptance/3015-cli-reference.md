@@ -60,5 +60,5 @@ type: product
 
 判定にエージェント本体が要る項目。このブランチで build した CLI を PATH に置き、karasu 以外の repo に `karasu skill install` した skill で見る。
 
-- [x] AT-I: `karasu-author` を起動すると、資料を repo の外に保存して読み、書いた `.krs` が `karasu check` を通る
-- [x] AT-J: `reverse-architecture` を起動すると、subagent が保存した `syntax.md` と `notation-cookbook.md` を読める
+- [ ] AT-I: `karasu-author` を起動すると、資料を repo の外に保存して読み、書いた `.krs` が `karasu check` を通る
+- [ ] AT-J: `reverse-architecture` を起動すると、subagent が保存した `syntax.md` と `notation-cookbook.md` を読める
