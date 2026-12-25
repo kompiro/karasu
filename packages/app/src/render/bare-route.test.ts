@@ -55,6 +55,8 @@ describe("matchBarePermalink", () => {
   it("declines a repo name outside GitHub's charset", () => {
     expect(matchBarePermalink("/kompiro/re po")).toBeNull();
     expect(matchBarePermalink("/kompiro/re:po")).toBeNull();
+    expect(matchBarePermalink("/kompiro/./x.krs")).toBeNull();
+    expect(matchBarePermalink("/kompiro/../x.krs")).toBeNull();
   });
 
   // The guard's whole job is to keep the catch-all from swallowing paths that

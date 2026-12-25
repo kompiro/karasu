@@ -358,6 +358,20 @@ describe("the cache key", () => {
   }
 });
 
+describe("a dot segment where a name belongs", () => {
+  // Percent-encoded slashes reach the Function with their `..` intact.
+  it.each([
+    ["/o%2F..%2Fr%2Fmain%2Fx.krs@main", "next"],
+    ["/o%2F.%2Fr%2Fmain%2Fx.krs@main", "next"],
+    ["/o/r/x.krs@..", 400],
+    ["/o/r/x.krs@.", 400],
+  ])("answers %s with %s and never asks GitHub", async (path, status) => {
+    const answer = await run(path);
+    expect(statusOf(answer.response)).toBe(status);
+    expect(answer.fetched).toBe(0);
+  });
+});
+
 describe("a model whose import GitHub fails to serve", () => {
   // The import resolver turns a failed read into a diagnostic and carries on, so
   // a passing outage must not become a redirect to half a model, which a pinned

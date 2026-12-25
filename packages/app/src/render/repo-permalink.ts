@@ -67,14 +67,19 @@ const DEFAULT_ENTRIES = ["index.krs", "karasu.krs"] as const;
 
 /** GitHub owner (user / org): alphanumeric + hyphen, no slash. Shared with the bare-route guard. */
 export const OWNER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/;
-/** GitHub repo name: alphanumeric, dot, underscore, hyphen. Shared with the bare-route guard. */
-export const REPO_RE = /^[A-Za-z0-9._-]+$/;
+/**
+ * GitHub repo name: alphanumeric, dot, underscore, hyphen. Shared with the bare-route guard.
+ * `.` and `..` are refused: GitHub issues neither, and in the raw URL they are dot
+ * segments, not names.
+ */
+export const REPO_RE = /^(?!\.{1,2}$)[A-Za-z0-9._-]+$/;
 /**
  * ref: a full/short commit SHA, or a slash-free branch/tag name. Slash-bearing
  * refs are not supported in v1 (they collide with the path grammar and SHA is
- * the required permalink form anyway).
+ * the required permalink form anyway). `.` and `..` are refused as in
+ * {@link REPO_RE}.
  */
-const REF_RE = /^[A-Za-z0-9._-]+$/;
+const REF_RE = /^(?!\.{1,2}$)[A-Za-z0-9._-]+$/;
 
 interface ParsedRepoPermalink {
   owner: string;
