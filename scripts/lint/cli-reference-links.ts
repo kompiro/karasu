@@ -29,7 +29,8 @@ export interface Problem {
   target?: string;
 }
 
-const LINK = /\]\(([^)\s]+)/g;
+/** An inline link, or the definition a reference-style link points at. */
+const LINK = /(?:\]\(|^ {0,3}\[[^\]]+\]:\s*)([^)\s]+)/g;
 
 /** Every topic whose source is gone, and every rewritten link that leads nowhere. */
 export function check(repoRoot: string): Problem[] {

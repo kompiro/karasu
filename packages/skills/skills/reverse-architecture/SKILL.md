@@ -90,9 +90,10 @@ Do this before anything else, and before touching any `.krs`.
   | `tags-annotations.md` | the boundary / annotation / tag / facet register split, and `@draft` |
   | `diagnostics.md` | what the codes in the Phase 4 table mean |
 
-  Read those four, and hand their absolute paths to fan-out subagents: a subagent
-  inherits none of this file's context, so a deep-dive told to write `facets`
-  without the register split reaches for a tag instead. `style.md` is there for
+  Read those four. Phase 2 hands the paths of the first two to each fan-out
+  subagent. It inherits none of this file's context, so put what it needs from
+  the other two in its prompt: a deep-dive told to write `facets` without the
+  register split reaches for a tag instead. `style.md` is there for
   the links that point at it. **Any other `docs/…` path named below is a
   citation, not an input**: it resolves in the karasu repository and records why
   a rule exists, and nothing here needs it to run.
@@ -136,8 +137,10 @@ renders clean and is quietly missing relations.
    - a k8s manifest → `karasu translate --from k8s <file>`
    - OpenAPI → `karasu translate --from openapi <file>` (usecases under a service)
    - DB schema → `karasu translate --from db <file>` (`database` / `table` blocks,
-     and a provisional `domain` with the database's id: split its entities among the
-     real domains, or pass `--granularity table` to leave it out)
+     and a provisional `domain` with the database's id, whose entities you split
+     among the real domains). By default a child table is folded into its root and
+     only named in the root's `description`; `--granularity table` declares every
+     table and emits no `domain`
    - `wrangler.toml` (Cloudflare Workers) → `karasu translate --from wrangler <file>`.
      This adapter is richer than it looks: it derives the `system` / `service`
      from the worker name, maps every known binding (D1 → `database`, R2 →
@@ -303,9 +306,9 @@ subagent:
 
 - reads **only the source slice for its domain** (not other domains — isolation
   is what buys uniform depth), plus `<reference>/syntax.md` and
-  `<reference>/notation-cookbook.md`, with `<reference>/tags-annotations.md` and
-  `<reference>/diagnostics.md` to look things up in — pass those four absolute
-  paths in the subagent's prompt — and the Phase 1 **work-list** (every canonical domain id with its
+  `<reference>/notation-cookbook.md` — pass those two absolute paths in the
+  subagent's prompt, and tell it to read both to the end, continuing where its
+  file reader stops — and the Phase 1 **work-list** (every canonical domain id with its
   one-line scope), because two bullets below need it: a domain edge and a
   `DomainId.EntityId` target both name a foreign domain by its canonical id,
   and an agent without the list either invents one or writes a comment

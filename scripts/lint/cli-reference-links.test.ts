@@ -52,6 +52,15 @@ describe("the docs karasu reference prints (#3015)", () => {
     ]);
   });
 
+  it("report a reference-style link that is gone, or that the build does not rewrite", () => {
+    const gone = "https://github.com/kompiro/karasu/blob/main/docs/adr/1.md";
+    const root = fixture({
+      "docs/spec/syntax.md": `[a][a] [b][b] [c][c]\n\n[a]: ${gone}\n[b]: ../adr/2.md\n[c]: style.md\n`,
+      "docs/adr/2.md": "",
+    });
+    expect(check(root).map((p) => p.target)).toEqual([gone, "../adr/2.md"]);
+  });
+
   it("read no link inside a fenced block", () => {
     const root = fixture({ "docs/spec/syntax.md": "```md\n[a](../adr/1.md)\n```\n" });
     expect(check(root)).toEqual([]);

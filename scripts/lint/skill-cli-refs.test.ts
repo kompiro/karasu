@@ -107,6 +107,12 @@ describe("badReferences (#3015)", () => {
     expect(badReferences(md)).toEqual(["cookbook", "<reference>/tags.md", "reference/syntax.md"]);
   });
 
+  it("reads the whole topic argument, not the known name it starts with", () => {
+    const md =
+      "`karasu reference syntax2`, `karasu reference syntax_typo`, `karasu reference syntax`";
+    expect(badReferences(md)).toEqual(["syntax2", "syntax_typo"]);
+  });
+
   it.each([
     ["a link", "See [the syntax](reference/syntax.md).", "reference/syntax.md"],
     ["a ./ link", "See [the syntax](./reference/syntax.md).", "./reference/syntax.md"],

@@ -153,8 +153,8 @@ export function referencedCommands(markdown: string): Set<string> {
   return refs;
 }
 
-/** The topic of a `karasu reference <topic>` invocation. */
-const REFERENCE_TOPIC_RE = /\bkarasu[ \t]+reference[ \t]+([a-z][a-z-]*)/g;
+/** The topic of a `karasu reference <topic>` invocation: the whole argument, so `syntax2` is not `syntax`. */
+const REFERENCE_TOPIC_RE = /\bkarasu[ \t]+reference[ \t]+(\w[^\s|;&<>()"]*)/g;
 
 /** A saved doc: `<reference>/syntax.md`, or a path of the retired copies, from the skill or the root. */
 const REFERENCE_FILE_RE =
