@@ -18,7 +18,7 @@ has been rewritten to match.
 
 The harness job runs on pull requests that touch the extension or core / i18n /
 lsp, not on a change to the app alone (path filter, [ADR-1742](../adr/1742-vscode-e2e-path-filter-trigger.md))
-and is **not** a required check. Since #3312 the preview is the app's viewer,
+and on `main` once a week. It is **not** a required check. Since #3312 the preview is the app's viewer,
 and the hint is part of the VS Code toolbar the extension adds to it.
 
 ## Summary

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { asMap, readWorkflow } from "./workflow-yaml";
-import { readWorkflowText, runNotifyScript } from "./notify-script";
+import { readWorkflowText, RUN_NUMBER, runNotifyScript } from "./notify-script";
+import { asMap, asStrings, readWorkflow } from "./workflow-yaml";
 
 // Fences what the weekly VS Code run (#3724) does to its tracking Issue. Two
 // suites share one Issue, so it may close only when both passed, and it follows
@@ -15,12 +15,17 @@ const FAILED: Suite = ["failure", "failure"];
 const NOT_RUN: Suite = ["failure", ""];
 const CANCELLED: Suite = ["cancelled", ""];
 
-function runNotify(host: Suite, webview: Suite, openIssues?: readonly { number: number }[]) {
+function runNotify(
+  host: Suite,
+  webview: Suite,
+  openIssues?: readonly { number: number }[],
+  recentRuns?: readonly { event: string; run_number: number }[],
+) {
   vi.stubEnv("HOST_JOB", host[0]);
   vi.stubEnv("HOST_TESTS", host[1]);
   vi.stubEnv("WEBVIEW_JOB", webview[0]);
   vi.stubEnv("WEBVIEW_TESTS", webview[1]);
-  return runNotifyScript(WORKFLOW, openIssues);
+  return runNotifyScript(WORKFLOW, openIssues, recentRuns);
 }
 
 afterEach(() => {
@@ -48,7 +53,6 @@ describe("weekly VS Code tracking issue follows both suites", () => {
   });
 
   it("comments on the oldest open tracker instead of opening another", async () => {
-    // The API lists the newest first.
     const { calls } = await runNotify(FAILED, PASSED, [{ number: 9 }, { number: 7 }]);
     expect(calls.map(({ method, number }) => [method, number])).toEqual([["createComment", 7]]);
   });
@@ -95,10 +99,45 @@ describe("weekly VS Code tracking issue follows both suites", () => {
     ).toHaveLength(2);
   });
 
-  it("never touches the tracker from a PR, and only the notify job may write", () => {
-    expect(readWorkflowText(WORKFLOW)).toContain(
-      "if: ${{ always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}",
+  it.each([
+    ["passed", PASSED],
+    ["failed", FAILED],
+  ])("leaves the tracker to a newer run when a re-run old one %s", async (_name, suite) => {
+    const newer = [{ event: "schedule", run_number: RUN_NUMBER + 1 }];
+    const { calls, notices } = await runNotify(suite, suite, [{ number: 7 }], newer);
+    expect(calls).toEqual([]);
+    expect(notices[0]).toContain("is newer");
+  });
+
+  it("is not held back by itself, older runs or a PR run", async () => {
+    const { calls } = await runNotify(
+      PASSED,
+      PASSED,
+      [{ number: 7 }],
+      [
+        { event: "pull_request", run_number: RUN_NUMBER + 1 },
+        { event: "schedule", run_number: RUN_NUMBER },
+        { event: "schedule", run_number: RUN_NUMBER - 1 },
+      ],
     );
-    expect(asMap(readWorkflow(WORKFLOW).permissions)).toEqual({ contents: "read" });
+    expect(calls.map((call) => call.method)).toEqual(["createComment", "update"]);
+  });
+
+  it("runs both suites without a PR, and lets only the notify job write", () => {
+    const workflow = readWorkflow(WORKFLOW);
+    const { notify, ...suites } = Object.fromEntries(
+      Object.entries(asMap(workflow.jobs)).map(([id, job]) => [id, asMap(job)]),
+    );
+    expect(Object.keys(suites).sort()).toEqual(asStrings(notify.needs).sort());
+    for (const job of Object.values(suites)) {
+      // True on a schedule, where there is no `pull_request` to read.
+      expect(job.if).toBe("github.event.pull_request.draft != true");
+      expect(job).not.toHaveProperty("permissions");
+    }
+    expect(asMap(workflow.permissions)).toEqual({ contents: "read" });
+    expect(asMap(notify.permissions)).toEqual({ actions: "read", issues: "write" });
+    expect(notify.if).toBe(
+      "${{ always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}",
+    );
   });
 });

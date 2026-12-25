@@ -36,8 +36,7 @@ The first run downloads VS Code (~200 MB) into
 packages it covers (its `paths`), and on `main` every Tuesday at 21:17 UTC. The
 weekly run opens, updates or closes an Issue labelled `ci: weekly-vscode-e2e`;
 after a fix, `gh workflow run vscode-e2e.yml` on `main` does the same without
-waiting a week. The VS Code download is cached at `~/.vscode-test/` keyed on the
-workflow file hash.
+waiting a week.
 
 ## Marketplace screenshots
 

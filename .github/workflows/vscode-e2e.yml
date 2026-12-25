@@ -1,7 +1,7 @@
 name: VS Code E2E
 
 # Triggered by path filter, not by `vscode-e2e` / `vscode-webview-e2e` labels
-# (ADR-1724, extending ADR-1729 to the VS Code suites). The labels
+# (ADR-1742, extending ADR-1729 to the VS Code suites). The labels
 # were an opt-in that created a detection blind spot (TPL-1725): a PR
 # changing a surface these suites assert on but missing the label could merge
 # with stale assertions undetected. Both jobs share the same build chain
@@ -18,10 +18,11 @@ name: VS Code E2E
 # The weekly run on main (#3724, TPL-976) finds a break that no run here has
 # seen: that app change, or a new VS Code release, since the extension host
 # suite downloads the current stable (the WebView one takes the newest version
-# ExTester supports, ADR-2782). Tuesday 21:17 UTC (Wednesday 06:17 JST) is about three hours
-# before the extension's weekly pre-release (`vscode-release.yml`). The `notify`
-# job opens, updates or closes an Issue labelled `ci: weekly-vscode-e2e`. A
-# dispatch on main does the same, to close the Issue after a fix.
+# ExTester supports, ADR-2782). Tuesday 21:17 UTC (Wednesday 06:17 JST) is about
+# three hours before the extension's weekly pre-release (`vscode-release.yml`).
+# The `notify` job opens, updates or closes an Issue labelled
+# `ci: weekly-vscode-e2e`. A dispatch on main does the same, to close the Issue
+# after a fix.
 on:
   schedule:
     - cron: "17 21 * * 2"
@@ -175,10 +176,11 @@ jobs:
     # The tracker is about main, so a PR run and a dispatch on another branch
     # leave it alone.
     if: ${{ always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-    # GitHub-hosted on purpose (ADR-1890): a single Issues API call, no build.
+    # GitHub-hosted on purpose (ADR-1890): a few API calls, no build.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
       issues: write
     steps:
       - name: Open / update / close tracking issue
@@ -218,6 +220,24 @@ jobs:
             }
 
             const repo = { owner: context.repo.owner, repo: context.repo.repo };
+
+            // Re-running an old run keeps its commit, and its verdict must not
+            // overwrite a newer one. The event is checked too, because a fork's
+            // PR can come from a branch named `main`.
+            const { data: recent } = await github.rest.actions.listWorkflowRuns({
+              ...repo,
+              workflow_id: "vscode-e2e.yml",
+              branch: "main",
+              per_page: 30,
+            });
+            const newer = recent.workflow_runs.find(
+              (run) => run.event !== "pull_request" && run.run_number > context.runNumber,
+            );
+            if (newer) {
+              core.notice(`Run ${newer.run_number} is newer. Tracking issue left untouched.`);
+              return;
+            }
+
             const repoUrl = `${context.serverUrl}/${repo.owner}/${repo.repo}`;
             const runUrl = `${repoUrl}/actions/runs/${context.runId}`;
             const shortSha = context.sha.slice(0, 7);
@@ -225,7 +245,8 @@ jobs:
               ...repo,
               state: "open",
               labels: label,
-              per_page: 10,
+              direction: "asc",
+              per_page: 100,
             });
 
             if (green) {
@@ -270,7 +291,7 @@ jobs:
               // Comment on the oldest open tracker; ignore any duplicates.
               await github.rest.issues.createComment({
                 ...repo,
-                issue_number: openIssues[openIssues.length - 1].number,
+                issue_number: openIssues[0].number,
                 body,
               });
             }

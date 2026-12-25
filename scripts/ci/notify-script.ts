@@ -36,17 +36,29 @@ export type IssueCall = {
   readonly labels?: readonly string[];
 };
 
+/** The number of the run the script believes it is in. */
+export const RUN_NUMBER = 100;
+
 /** Runs `workflow`'s notify script; the caller stubs the env it reads. */
 export async function runNotifyScript(
   workflow: string,
   openIssues: readonly { number: number }[] = [],
+  recentRuns: readonly { event: string; run_number: number }[] = [],
 ): Promise<{ calls: IssueCall[]; notices: string[] }> {
   const calls: IssueCall[] = [];
   const notices: string[] = [];
   const github = {
     rest: {
+      actions: {
+        listWorkflowRuns: async () => ({ data: { workflow_runs: recentRuns } }),
+      },
       issues: {
-        listForRepo: async () => ({ data: openIssues }),
+        listForRepo: async (args: { direction?: string }) => ({
+          // GitHub lists the newest first unless it is told otherwise.
+          data: [...openIssues].sort((a, b) =>
+            args.direction === "asc" ? a.number - b.number : b.number - a.number,
+          ),
+        }),
         create: async (args: { body: string; labels: string[] }) => {
           calls.push({ method: "create", body: args.body, labels: args.labels });
         },
@@ -63,6 +75,7 @@ export async function runNotifyScript(
     serverUrl: "https://github.com",
     repo: { owner: "kompiro", repo: "karasu" },
     runId: 42,
+    runNumber: RUN_NUMBER,
     sha: "abc1234def5678",
   };
   const core = {
