@@ -134,8 +134,8 @@ function buildGhostDomains(
   const keyOf = (node: KrsNode, service: KrsNode): string => {
     const known = ghosts.get(node);
     if (known) return known.key;
-    // A child of this service, a domain of a service drawn before, or the card of
-    // another system may hold the same id. Keyed by the bare id, the edge would end on that one (#4038).
+    // This service, a child of it, a user, a domain of a service drawn before, or
+    // the card of another system may hold the same id. Keyed by the bare id, the edge would end on that one (#4038).
     let key = node.id;
     // Again while the qualified key is taken too: a quoted id may spell it.
     while (takenKeys.has(key)) key = nodePathKey([service.id, key]);
@@ -251,8 +251,9 @@ export function synthesizeGhosts(
       !ownEnd(e) &&
       !(containerNode.edges.includes(e) && peerEdge(e, containerPath, childIds)),
   );
-  // Every ghost of this canvas but a user takes a key that no other card has. A
-  // user keeps its bare id, and so does the service, whose edges end on its frame.
+  // One key for each node drawn as a ghost, which no other node on this canvas has
+  // (a service that calls this one and is called by it has one key). A user keeps
+  // its bare id, and so does this service, whose edges end on its frame.
   const takenKeys = new Set([...childIds, containerId, ...ghostUsers.map(nodeId)]);
   const systemKeyOf = ghostSystemKeys(takenKeys);
   const ghostSystems = buildGhostSystems(candidateEdges, resolveGhost, systemKeyOf);
