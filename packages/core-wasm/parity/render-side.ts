@@ -18,7 +18,8 @@ import {
   resolveLabelPlacements,
   runRoutingChain,
 } from "../src/index.js";
-import { systemPages } from "./system-pages.ts";
+import { deployPages, orgPages } from "./other-pages.ts";
+import { entityPages, systemPages } from "./system-pages.ts";
 
 export function renderSide(): RenderSide {
   return {
@@ -50,5 +51,8 @@ export function renderSide(): RenderSide {
       svg: renderTeamDependencyGraph(...(args as Parameters<typeof renderTeamDependencyGraph>)),
     }),
     "system-pages": (args) => systemPages(restoreModel(args)[0] as Json),
+    "entity-pages": (args) => entityPages(restoreModel(args)[0] as Json),
+    "org-pages": (args) => orgPages(restoreModel(args)[0] as Json),
+    "deploy-pages": (args) => deployPages(restoreModel(args)[0] as Json),
   };
 }

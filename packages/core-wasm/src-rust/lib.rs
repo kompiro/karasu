@@ -155,6 +155,21 @@ entry_point!(
     system_pages,
     answers::system_pages
 );
+entry_point!(
+    /// The entities of each domain of a model, for the comparison.
+    entity_pages,
+    answers::entity_pages
+);
+entry_point!(
+    /// The organizations and teams of a model, for the comparison.
+    org_pages,
+    answers::org_pages
+);
+entry_point!(
+    /// The deploy blocks of a model, for the comparison.
+    deploy_pages,
+    answers::deploy_pages
+);
 
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "host")]

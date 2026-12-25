@@ -2,8 +2,9 @@
 // synchronous. Plain JS with a hand-written .d.ts, so that every bundler and
 // Node read it without a build step.
 import { wasmModule } from "#wasm-module";
+import { deployPageOf } from "./deploy-model.js";
 import { krsFileOf } from "./krs-file.js";
-import { orgModelOf, orgNodeOf } from "./org-model.js";
+import { orgModelOf, orgPageOf } from "./org-model.js";
 import { deployStylesOf, orgNodeStylesOf, pageOf, pick } from "./page.js";
 import { restoreKrsFile, restoreStyleSheet } from "./restore.js";
 
@@ -303,7 +304,7 @@ function callRender(withPlacement, args) {
 export function renderDeploy(slice, modelStyles, displayMode, options) {
   const styles = deployStylesOf(slice, modelStyles);
   const input = {
-    slice,
+    ...deployPageOf(slice),
     styles,
     displayMode,
     options: drawingOptionsOf(options),
@@ -351,29 +352,17 @@ export function renderMatrixAsSvg(matrix, options) {
 const diffStatesOf = ({ nodeDiffState, edgeDiffState } = {}) => ({ nodeDiffState, edgeDiffState });
 
 export function renderOrgView(slice, styles, displayMode, childLevelLinks, options = {}) {
-  const { teams, focusedTeam, focusedPath, teamPaths } = slice;
-  const pathOf = (node) =>
-    node.kind === "team" ? teamPaths?.get(node) : focusedPath && [...focusedPath, node.id];
-  // Two teams may have one id. What belongs to a team itself is looked up here, by
-  // the object, and goes with its card.
-  const cardOf = (node) => {
-    const own = options.teamDiffState?.get(node);
-    return {
-      ...orgNodeOf(node),
-      children: node.children?.map(({ kind }) => kind),
-      path: pathOf(node),
-      diff: own && diffStatesOf(own),
-    };
-  };
-  const cards = (focusedTeam?.children ?? teams).map(cardOf);
-  const paths = cards.flatMap(({ path }) => (path ? [path] : []));
+  const { page, cards } = orgPageOf(slice);
   const input = {
-    cards,
-    isFocused: focusedTeam !== null,
+    ...page,
+    teamDiffs: cards.flatMap(({ node, place }) => {
+      const own = options.teamDiffState?.get(node);
+      return own ? [[place, diffStatesOf(own)]] : [];
+    }),
     styles: orgNodeStylesOf(
       styles,
-      cards.map(({ id }) => id),
-      paths,
+      cards.map(({ node }) => node.id),
+      cards.flatMap(({ path }) => (path ? [path] : [])),
     ),
     displayMode,
     childLevelLinks,
@@ -427,4 +416,22 @@ export function renderTeamDependencyGraph(report, options = {}) {
 export function systemPages(file, pages) {
   const { file: own, tables } = krsFileOf(file);
   return { ...callWithJson("system_pages", { file: own, pages }), tables };
+}
+
+/** {@link systemPages} for the entity view. */
+export function entityPages(file, pages) {
+  const { file: own, tables } = krsFileOf(file);
+  return { ...callWithJson("entity_pages", { file: own, pages }), tables };
+}
+
+/** {@link systemPages} for the organization view. */
+export function orgPages(file, pages) {
+  const { file: own, tables } = krsFileOf(file);
+  return { pages: callWithJson("org_pages", { file: own, pages }), tables };
+}
+
+/** {@link systemPages} for the deploy view. A page is the id of a block, or `null`. */
+export function deployPages(file, pages) {
+  const { file: own, tables } = krsFileOf(file);
+  return { pages: callWithJson("deploy_pages", { file: own, pages }), tables };
 }

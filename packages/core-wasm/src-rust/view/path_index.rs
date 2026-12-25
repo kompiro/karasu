@@ -79,6 +79,16 @@ impl PathIndex {
         })
     }
 
+    /// The nodes with this id right in the node at `around`, in the order of declaration.
+    pub fn nodes_in(&self, around: Placed, id: &str) -> impl DoubleEndedIterator<Item = NodeAt> {
+        let places = self.by_id.get(id).into_iter().flatten();
+        let places = places.map(|&at| &self.placed[at]).filter(move |place| {
+            let parent = place.parent.map(|at| &self.placed[at]);
+            parent.is_some_and(|at| at.node == around.node && at.system == around.system)
+        });
+        places.map(|place| place.node)
+    }
+
     /// All places of a node of the host, in the order of declaration. For a copy a view
     /// made ask for its `original`; a system has none.
     pub fn places_of(&self, node: NodeAt) -> &[Placed] {

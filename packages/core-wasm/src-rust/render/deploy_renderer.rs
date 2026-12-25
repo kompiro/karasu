@@ -10,11 +10,14 @@ use super::layout_options::{LayoutOptions, RenderOptions};
 use super::resolved_styles::ResolvedStyles;
 use super::svg_builder::Element;
 use super::svg_renderer::Drawing;
+use crate::view::deploy_model::DeployModel;
 use crate::view::model::Model;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeployCall {
+    /// With the units of the slice.
+    deploy: DeployModel,
     slice: DeployViewSlice,
     styles: ResolvedStyles,
     /// Those a host registered, beside the built-in ones.
@@ -33,7 +36,7 @@ impl DeployCall {
         if slice.containers.is_empty() && slice.unclassified_units.is_empty() {
             return render_empty(&self.options);
         }
-        let canvas = layout_deploy(slice, &self.options.empty_labels);
+        let canvas = layout_deploy(&self.deploy, slice, &self.options.empty_labels);
         let model = Model::default();
         let options = LayoutOptions::new(
             &model,

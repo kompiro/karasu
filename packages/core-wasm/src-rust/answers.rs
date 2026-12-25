@@ -9,6 +9,7 @@ use crate::lexer::krs;
 use crate::parser::{ParseResult, TooDeep};
 use crate::render::crossing_marks::{CrossingMarks, Edge, compute_crossing_marks};
 use crate::render::deploy_renderer::DeployCall;
+use crate::render::deploy_view::DeployViewSlice;
 use crate::render::label_placement::{
     LabelPlacementInput, LabelPlacements, resolve_label_placements,
 };
@@ -20,6 +21,8 @@ use crate::render::render_call::{RenderAnswer, RenderCall};
 use crate::render::routing_call::{RoutingAnswer, RoutingCall};
 use crate::render::team_dependency_graph::TeamGraphCall;
 use crate::tokens::{Token, TokenType};
+use crate::view::org_view_extract::OrgViewSlice;
+use crate::view::other_pages::{self, EntityPagesAnswer};
 use crate::view::system_pages::{SystemPagesAnswer, SystemPagesCall};
 
 #[derive(Serialize)]
@@ -130,6 +133,18 @@ pub fn team_graph(input: &str) -> Result<String, String> {
 
 pub fn system_pages(input: &str) -> Result<SystemPagesAnswer, String> {
     of_json(input, SystemPagesCall::run)
+}
+
+pub fn entity_pages(input: &str) -> Result<EntityPagesAnswer, String> {
+    of_json(input, other_pages::entity_pages)
+}
+
+pub fn org_pages(input: &str) -> Result<Vec<OrgViewSlice>, String> {
+    of_json(input, other_pages::org_pages)
+}
+
+pub fn deploy_pages(input: &str) -> Result<Vec<DeployViewSlice>, String> {
+    of_json(input, other_pages::deploy_pages)
 }
 
 #[cfg(test)]

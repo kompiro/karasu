@@ -21,7 +21,7 @@ use super::layout_result::LayoutResult;
 use super::layout_types::{
     CardDetail, CardProperties, ContainerRect, FrameDetail, LayoutEdge, LayoutNode, Nodes,
 };
-use crate::view::deploy_model::DeployUnit;
+use crate::view::deploy_model::{DeployModel, DeployUnit, UnitAt};
 
 const CONTAINER_GAP: f64 = 48.0;
 const OUTER_PADDING: f64 = 40.0;
@@ -44,28 +44,27 @@ struct Group<'a> {
     is_unclassified: bool,
 }
 
-fn measured(units: &[DeployUnit]) -> Vec<MeasuredUnit<'_>> {
+fn measured<'a>(deploy: &'a DeployModel, units: &[UnitAt]) -> Vec<MeasuredUnit<'a>> {
     let mut known = HashSet::new();
-    let units = units.iter().filter(|unit| known.insert(&unit.id));
+    let units = units.iter().map(|&at| &deploy[at]);
+    let units = units.filter(|unit| known.insert(&unit.id));
     units
         .map(|unit| (unit, measure_deploy_unit(unit)))
         .collect()
 }
 
-impl<'a> From<&'a DeployContainer> for Group<'a> {
-    fn from(container: &'a DeployContainer) -> Self {
+impl<'a> Group<'a> {
+    fn new(deploy: &'a DeployModel, container: &'a DeployContainer) -> Self {
         Self {
             id: &container.service_id,
             label: &container.service_label,
-            units: measured(&container.units),
+            units: measured(deploy, &container.units),
             kind_band: container.kind_band.as_deref(),
             realized_node_id: container.node_id.as_deref(),
             is_unclassified: false,
         }
     }
-}
 
-impl Group<'_> {
     /// A unit that realizes several services has a card in the container of each.
     fn node_key(&self, unit: &DeployUnit) -> String {
         match self.is_unclassified {
@@ -253,6 +252,7 @@ struct DeployCanvas<'a> {
 
 impl<'a> DeployCanvas<'a> {
     fn new(
+        deploy: &'a DeployModel,
         slice: &'a DeployViewSlice,
         groups: &'a [Group<'a>],
         labels: &'a EmptyStateLabels,
@@ -285,7 +285,7 @@ impl<'a> DeployCanvas<'a> {
             unclassified: (!units.is_empty()).then(|| Group {
                 id: UNCLASSIFIED_ID,
                 label: labels.deploy_unclassified(),
-                units: measured(units),
+                units: measured(deploy, units),
                 kind_band: None,
                 realized_node_id: None,
                 is_unclassified: true,
@@ -427,9 +427,14 @@ fn route_deploy_edges(containers: &[ContainerRect], edges: &mut [LayoutEdge]) {
 }
 
 /// The placement at the width that gives the best canvas.
-pub fn layout_deploy(slice: &DeployViewSlice, labels: &EmptyStateLabels) -> LayoutResult {
-    let groups: Vec<Group> = slice.containers.iter().map(Group::from).collect();
-    let canvas = DeployCanvas::new(slice, &groups, labels);
+pub fn layout_deploy(
+    deploy: &DeployModel,
+    slice: &DeployViewSlice,
+    labels: &EmptyStateLabels,
+) -> LayoutResult {
+    let containers = slice.containers.iter();
+    let groups: Vec<Group> = containers.map(|own| Group::new(deploy, own)).collect();
+    let canvas = DeployCanvas::new(deploy, slice, &groups, labels);
     let size = |result: &LayoutResult| CanvasSize {
         width: result.width,
         height: result.height,
@@ -457,7 +462,22 @@ mod tests {
         json!({ "serviceId": id, "serviceLabel": id, "units": units.collect::<Value>() })
     }
 
-    fn lay_out(containers: Vec<Value>, unclassified: Value, ghost_edges: Value) -> LayoutResult {
+    fn lay_out(
+        mut containers: Vec<Value>,
+        mut unclassified: Value,
+        ghost_edges: Value,
+    ) -> LayoutResult {
+        let mut units = Vec::new();
+        let lists = containers.iter_mut().map(|own| &mut own["units"]);
+        for unit in lists
+            .chain([&mut unclassified])
+            .flat_map(|list| list.as_array_mut().unwrap())
+        {
+            units.push(unit.take());
+            *unit = json!(units.len() - 1);
+        }
+        let deploy: DeployModel =
+            serde_json::from_value(json!({ "blocks": [], "units": units })).unwrap();
         let slice = json!({
             "deployLabel": "",
             "containers": containers,
@@ -465,7 +485,7 @@ mod tests {
             "ghostEdges": ghost_edges,
         });
         let slice: DeployViewSlice = serde_json::from_value(slice).unwrap();
-        layout_deploy(&slice, &EmptyStateLabels::default())
+        layout_deploy(&deploy, &slice, &EmptyStateLabels::default())
     }
 
     #[test]

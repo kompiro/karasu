@@ -238,3 +238,26 @@ export function systemPages(
     object[]
   >;
 };
+
+/** What {@link systemPages} says of its tables goes for these, too: for the comparison alone. */
+type PagesOf<Page> = { pages: Page[]; tables: ReturnType<typeof systemPages>["tables"] };
+
+/** What `extractEntityView()` answers for each path. */
+export function entityPages(
+  file: object,
+  pages: readonly string[][],
+): PagesOf<{ slice: Record<string, unknown>; madeEdges: Record<string, unknown>[] }> & {
+  madeNodes: Record<string, unknown>[];
+};
+
+/** What `extractOrgView()` answers for each path. */
+export function orgPages(
+  file: object,
+  pages: readonly string[][],
+): PagesOf<Record<string, unknown>>;
+
+/** What `extractModelDeployView()` answers for each id, and without one for `null`. */
+export function deployPages(
+  file: object,
+  pages: readonly (string | null)[],
+): PagesOf<Record<string, unknown>>;

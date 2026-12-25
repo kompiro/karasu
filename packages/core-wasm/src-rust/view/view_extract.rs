@@ -1,13 +1,18 @@
 //! The pages of the system view (`view/view-extract.ts`).
 
+use std::cell::OnceCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
 use super::anchored_edges::{
     ChildEnds, container_canvas_edges, peer_end, with_child_anchored_edges,
 };
+use super::deploy_model::DeployModel;
+use super::deploy_view_extract::extract_deploy_view;
 use super::derived_edges::derive_canvas_edges;
-use super::entity_relations::{project_store_relations, union_projected_relations};
+use super::entity_relations::{
+    IncomingRelations, extract_entity_view, project_store_relations, union_projected_relations,
+};
 use super::ghost_synthesis::synthesize_ghosts;
 use super::model::{EdgeAt, FileLists, KrsEdge, Model, NodeAt};
 use super::path_index::PathIndex;
@@ -18,6 +23,7 @@ use super::unassigned_system::{system_path, with_unassigned_system, without_unas
 use super::view_path::resolve_container_chain;
 use super::view_slice::{EdgeDetails, ExpandedFrame, SystemFrameEdges, ViewSlice};
 use crate::ordered_map::OrderedMap;
+use crate::render::deploy_view::DeployViewSlice;
 use crate::resolver::resource_entity::EntityResolver;
 use crate::spec::physical_targets::PhysicalTargets;
 
@@ -30,6 +36,8 @@ pub struct ViewExtractor {
     pub shown: TaggedNodes,
     entities: EntityResolver,
     pub places: PathIndex,
+    /// Made when the first page of entities is asked for.
+    incoming: OnceCell<IncomingRelations>,
     /// How many of the model's edges are the host's.
     own_edges: usize,
 }
@@ -44,6 +52,7 @@ impl ViewExtractor {
             shown: TaggedNodes::new(tags),
             entities: EntityResolver::new(&model, &systems),
             places: PathIndex::new(&model, &systems),
+            incoming: OnceCell::new(),
             own_edges: model.edges.len(),
             model,
             systems,
@@ -60,6 +69,22 @@ impl ViewExtractor {
             _ => self.drill_down_page(path),
         };
         slice.unwrap_or_else(|| ViewSlice::empty(Rc::clone(&self.resource_labels)))
+    }
+
+    /// The page of the entities of the domain at `path`. Its edges go as those of `page()`.
+    pub fn entity_page(&mut self, path: &[String]) -> ViewSlice {
+        self.model.edges.truncate(self.own_edges);
+        let model = &mut self.model;
+        let places = &self.places;
+        let incoming = self
+            .incoming
+            .get_or_init(|| IncomingRelations::new(model, places));
+        extract_entity_view(model, &self.systems, places, incoming, path)
+    }
+
+    /// `extractModelDeployView()`: the block with the id `selected`, or else the first one.
+    pub fn deploy_page(&self, deploy: &DeployModel, selected: Option<&str>) -> DeployViewSlice {
+        extract_deploy_view(&self.model, &self.systems, &self.entities, deploy, selected)
     }
 
     /// The edges the last page made. Their places follow those of the host's.
