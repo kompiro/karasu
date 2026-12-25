@@ -29,8 +29,7 @@ function drawFrom(seed: string): Draw {
   };
 }
 
-const times = <T>(count: number, make: () => T): T[] =>
-  Array.from({ length: count }, make);
+const times = <T>(count: number, make: () => T): T[] => Array.from({ length: count }, make);
 
 function crossingMarks({ below, once, of, at }: Draw): unknown[] {
   const spines = times(1 + below(3), () => ({
@@ -110,9 +109,7 @@ function labelPlacement({ once, of, at }: Draw): unknown[] {
         : { x: from.x, y: at() };
     const late = once(3);
     const index = lines.length + ghostLines.length;
-    (late ? ghostLines : lines).push(
-      lineOf(index, [from, to], of([0.5, 1, 2])),
-    );
+    (late ? ghostLines : lines).push(lineOf(index, [from, to], of([0.5, 1, 2])));
     labels.push({
       index,
       anchor: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 },
@@ -149,13 +146,7 @@ function labelPlacement({ once, of, at }: Draw): unknown[] {
     ghostLines,
     ...(once(2) && { maxSteps: of([1, 2, 4, 8]) }),
   };
-  return [
-    labels,
-    times(of([0, 1, 3, 8]), rect),
-    lines,
-    times(of([0, 1, 2, 4]), frame),
-    options,
-  ];
+  return [labels, times(of([0, 1, 3, 8]), rect), lines, times(of([0, 1, 2, 4]), frame), options];
 }
 
 /**
@@ -166,9 +157,7 @@ function cornerSeat({ below, once, of }: Draw): unknown[] {
   const [width, fontSize] = [of([4, 8, 12]), of([10, 12, 14])];
   const step = fontSize + 4;
   const centreY = -4 - fontSize / 2;
-  const seats = [-1, 0, 1].flatMap((i) =>
-    [-1, 0, 1].map((j) => [i, j] as const),
-  );
+  const seats = [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => [i, j] as const));
   const nodes = seats.flatMap(([i, j]) =>
     (i === 1 && j === 1) || once(30)
       ? []
@@ -203,28 +192,18 @@ function cornerSeat({ below, once, of }: Draw): unknown[] {
 
 const MAKERS: Partial<Record<RenderUnit, (draw: Draw) => unknown[]>> = {
   "crossing-marks": crossingMarks,
-  "label-placement": (draw) =>
-    draw.once(10) ? cornerSeat(draw) : labelPlacement(draw),
+  "label-placement": (draw) => (draw.once(10) ? cornerSeat(draw) : labelPlacement(draw)),
   routing: (draw) =>
-    draw.of([
-      routingCanvas,
-      routingCanvas,
-      tiedTrunks,
-      standingRoutes,
-      bandEdges,
-    ])(draw),
+    draw.of([routingCanvas, routingCanvas, tiedTrunks, standingRoutes, bandEdges])(draw),
 };
 const COUNT: Partial<Record<RenderUnit, number>> = { routing: 15_000 };
 const USUAL_COUNT = 6000;
 
 export function generatedCalls(): Call[] {
   return Object.entries(MAKERS).flatMap(([unit, make]) =>
-    Array.from(
-      { length: COUNT[unit as RenderUnit] ?? USUAL_COUNT },
-      (_, i) => ({
-        unit: unit as RenderUnit,
-        args: make(drawFrom(`${unit} ${i}`)),
-      }),
-    ),
+    Array.from({ length: COUNT[unit as RenderUnit] ?? USUAL_COUNT }, (_, i) => ({
+      unit: unit as RenderUnit,
+      args: make(drawFrom(`${unit} ${i}`)),
+    })),
   );
 }

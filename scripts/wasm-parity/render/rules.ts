@@ -87,23 +87,14 @@ export const RULES: Record<string, Rule> = {
   ...ofViews,
   ...ofReview,
   "fan-in and fan-out trunks share a key": crossing("`out:${", "`in:${"),
-  "an empty trunk id is none": crossing(
-    "edge.trunkId !== undefined && wps",
-    "edge.trunkId && wps",
-  ),
+  "an empty trunk id is none": crossing("edge.trunkId !== undefined && wps", "edge.trunkId && wps"),
   "the source trunk wins over the target trunk": crossing(
     "if (edge.trunkId !== undefined && wps",
     "if (edge.outTrunkId === undefined && edge.trunkId !== undefined && wps",
   ),
   "bands sorted without their count": crossing(" || a.count - b.count", ""),
-  "no count where two edges meet at the spine head": crossing(
-    "|| headCount >= 2",
-    "",
-  ),
-  "several counts on one point": crossing(
-    "if (junctionSeen.has(key)) continue;",
-    "",
-  ),
+  "no count where two edges meet at the spine head": crossing("|| headCount >= 2", ""),
+  "several counts on one point": crossing("if (junctionSeen.has(key)) continue;", ""),
   "labels placed in list order": label("|| a.index - b.index,", ","),
   "ghost labels not placed last": label(
     "Number(a.late === true) - Number(b.late === true) || ",
@@ -147,40 +138,21 @@ export const RULES: Record<string, Rule> = {
     "if (!onOutline(",
     "if (false && !onOutline(",
   ),
-  "no step just past a box": routing(
-    "band-routing",
-    "...past.sort(",
-    "...[].sort(",
-  ),
+  "no step just past a box": routing("band-routing", "...past.sort(", "...[].sort("),
   "ids ordered by code point": routing(
     "edge-routing-groups",
     "return a.from < b.from ?",
     "const by = (p: string, q: string) => Buffer.compare(Buffer.from(p), Buffer.from(q));\n  if (a.from !== b.from || a.to !== b.to) return by(a.from, b.from) || by(a.to, b.to);\n  return a.from < b.from ?",
   ),
-  "one container more in a row": deploy(
-    "colInRow >= columnCount",
-    "colInRow > columnCount",
-  ),
-  "a unit twice in a container": deploy(
-    "if (griddedKeys.has(key)) return false;",
-    "",
-  ),
+  "one container more in a row": deploy("colInRow >= columnCount", "colInRow > columnCount"),
+  "a unit twice in a container": deploy("if (griddedKeys.has(key)) return false;", ""),
   "job containers stay on the graph": deploy(
     'classifiedGroups.filter((g) => g.kindBand !== "job")',
     "classifiedGroups",
   ),
-  "no line upwards": deploy(
-    "} else if (from.y > to.y) {",
-    "} else if (false) {",
-  ),
-  "a wrap by width not reported": deploy(
-    "if (!reachedColumnCap) widthBound = true;",
-    "",
-  ),
-  "no room below the last row": deploy(
-    "currentY = currentY - ROW_GAP + OUTER_PADDING;",
-    "",
-  ),
+  "no line upwards": deploy("} else if (from.y > to.y) {", "} else if (false) {"),
+  "a wrap by width not reported": deploy("if (!reachedColumnCap) widthBound = true;", ""),
+  "no room below the last row": deploy("currentY = currentY - ROW_GAP + OUTER_PADDING;", ""),
   "a schedule is no description": view("deploy", "deploy-unit-grid")(
     "p.runtime ?? p.type ?? p.image ?? p.schedule",
     "p.runtime ?? p.type ?? p.image",
@@ -197,10 +169,7 @@ export const RULES: Record<string, Rule> = {
     "options?.teamDiffState?.get(team) ?? options;\n  const teamDiff = diffState?.nodeDiffState?.get(team.id);\n  const {",
     "options;\n  const teamDiff = diffState?.nodeDiffState?.get(team.id);\n  const {",
   ),
-  "two members in the singular": org(
-    'memberCount > 1 ? "s"',
-    'memberCount > 2 ? "s"',
-  ),
+  "two members in the singular": org('memberCount > 1 ? "s"', 'memberCount > 2 ? "s"'),
   "a team linked by its bare id": view("org", "org-card")(
     "path ? nodePathRefId(path) : team.id",
     "team.id",
@@ -217,44 +186,25 @@ export const RULES: Record<string, Rule> = {
     "return Math.max(TEAM_H, childrenBlockHeight);",
     "return childrenBlockHeight || TEAM_H;",
   ),
-  "two dependencies of a pair on one curve": teamGraph(
-    "rankOfPair.get(pair) ?? 0",
-    "0",
-  ),
+  "two dependencies of a pair on one curve": teamGraph("rankOfPair.get(pair) ?? 0", "0"),
   "a skipped column passed above": teamGraph(
     "const forward = gap > H_GAP;",
     "const forward = false;",
   ),
-  "overlaps not counted": teamGraph(
-    "(report.overlaps?.length ?? 0) > 0",
-    "false",
-  ),
-  "a nested pair drawn in full": teamGraph(
-    'dep.relation === "nested"',
-    "false",
-  ),
+  "overlaps not counted": teamGraph("(report.overlaps?.length ?? 0) > 0", "false"),
+  "a nested pair drawn in full": teamGraph('dep.relation === "nested"', "false"),
   "a write cell unmarked": matrix("if (cell.isWrite) return WRITE_FILL;", ""),
   "an undeclared cell unmarked": matrix(
     "!cell.declared && cell.recognized.size === 0 && !cell.hasUnknown",
     "false",
   ),
   "an emoji as wide as a kanji": matrix("code >= 0x20000", "code >= 0x10000"),
-  "no note on rows left out": matrix(
-    "if (matrix.omitted.rows > 0)",
-    "if (false)",
-  ),
-  "unknown verbs in their first order": matrix(
-    "Array.from(set).sort()",
-    "Array.from(set)",
-  ),
+  "no note on rows left out": matrix("if (matrix.omitted.rows > 0)", "if (false)"),
+  "unknown verbs in their first order": matrix("Array.from(set).sort()", "Array.from(set)"),
 };
 
 /** Copies the core at `from` to `into` with one text of `file` changed. */
-function changedCore(
-  from: string,
-  into: string,
-  change: Omit<Rule, "unit">,
-): void {
+function changedCore(from: string, into: string, change: Omit<Rule, "unit">): void {
   cpSync(from, into, {
     recursive: true,
     filter: (path) => !path.endsWith(".test.ts"),
@@ -264,9 +214,7 @@ function changedCore(
   const file = join(into, change.file);
   const source = readFileSync(file, "utf8");
   if (source.split(change.from).length !== 2) {
-    throw new Error(
-      `${change.file} does not have "${change.from}" exactly once`,
-    );
+    throw new Error(`${change.file} does not have "${change.from}" exactly once`);
   }
   writeFileSync(
     file,

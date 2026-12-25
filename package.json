@@ -22,6 +22,7 @@
     "wasm-parity": "tsx scripts/wasm-parity/run.ts",
     "wasm-parity:render": "tsx scripts/wasm-parity/render/run.ts",
     "wasm-parity:model": "tsx scripts/wasm-parity/render/run.ts --model",
+    "wasm-parity:mutants": "tsx scripts/wasm-parity/render/mutants.ts",
     "wasm-parity:render-swap": "vitest run --config scripts/wasm-parity/render/swap.vitest.config.ts",
     "check:licenses": "tsx scripts/ci/check-license-allowlist.ts",
     "gen:notices": "tsx scripts/ci/generate-third-party-notices.ts packages/cli packages/vscode",

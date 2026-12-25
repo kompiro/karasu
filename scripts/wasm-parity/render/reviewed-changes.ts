@@ -19,15 +19,7 @@ interface Slice {
   childNodes: Style[];
   systems: { children: Style[] }[];
 }
-type Args = [
-  Slice,
-  Styles,
-  Set<string>,
-  unknown,
-  unknown,
-  Map<string, string>,
-  Options,
-];
+type Args = [Slice, Styles, Set<string>, unknown, unknown, Map<string, string>, Options];
 type Change = (args: Args) => void;
 
 const option =
@@ -41,17 +33,14 @@ const badgeColor =
   (color: string): Change =>
   ([, styles]) => {
     for (const map of [styles.nodes, styles.nodesByPath]) {
-      for (const style of map.values())
-        if (style.badgeLabel) style.badgeColor = color;
+      for (const style of map.values()) if (style.badgeLabel) style.badgeColor = color;
     }
   };
 
 const annotationsOfA = (added: string[], removed: string[]): Change =>
   option(
     "nodeDiffMeta",
-    new Map([
-      ["A", { state: "changed", changes: { annotations: { added, removed } } }],
-    ]),
+    new Map([["A", { state: "changed", changes: { annotations: { added, removed } } }]]),
   );
 
 /** By the name of the case. */
@@ -64,8 +53,7 @@ export const CHANGES: Record<string, Change> = {
   "id with type matches": ([, , , , , , { styleSheets }]) => {
     const { rules } = styleSheets.at(-1)!;
     const ofServices = rules.find(
-      ({ selector }) =>
-        selector.nodeType === "service" && selector.tags.length === 0,
+      ({ selector }) => selector.nodeType === "service" && selector.tags.length === 0,
     )!;
     rules.push({
       ...ofServices,
@@ -99,9 +87,7 @@ export const CHANGES: Record<string, Change> = {
     styles.defaultNodeStyle = { ...styles.defaultNodeStyle, borderWidth: 5 };
   },
   "edge style without kind": ([, styles]) => {
-    styles.edges = new Map([
-      ["A->B", { ...styles.defaultEdgeStyle, color: "#112233" }],
-    ]);
+    styles.edges = new Map([["A->B", { ...styles.defaultEdgeStyle, color: "#112233" }]]);
   },
   "name put in twice": option("emptyLabels", {
     controlExpand: "{name} {name}",

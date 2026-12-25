@@ -98,12 +98,9 @@ export function tiedTrunks(draw: Draw): unknown[] {
     const others = once(2)
       ? [cards[i + by], cards[i + 2 * by], cards[i - by]]
       : [of(cards), of(cards), of(cards)];
-    for (const other of others)
-      connect(...(outward ? [hub, other] : [other, hub]));
+    for (const other of others) connect(...(outward ? [hub, other] : [other, hub]));
   }
-  const nodes = new Map(
-    cards.map((card) => [once(8) ? `${card.id}key` : card.id, card]),
-  );
+  const nodes = new Map(cards.map((card) => [once(8) ? `${card.id}key` : card.id, card]));
   const ports = new Map(
     [...nodes.keys()].map((key) => [
       key,
@@ -131,8 +128,7 @@ export function standingRoutes({ below, once, of }: Draw): unknown[] {
     { id: "m", x: 0, y: 0, width: 200, height: 60 },
     { id: "n", x: of([0, 20]), y: 200, width: 200, height: 60 },
   ];
-  if (once(3))
-    cards.push({ id: "o", x: 260, y: of([0, 200]), width: 60, height: 60 });
+  if (once(3)) cards.push({ id: "o", x: 260, y: of([0, 200]), width: 60, height: 60 });
   const right = cards.length > 2 ? 320 : 200;
   const rows = [80, 100, 120, 140, 160];
   const lanes = [right + 28, right + 52, -28, -52];
@@ -197,30 +193,14 @@ export function standingRoutes({ below, once, of }: Draw): unknown[] {
   }));
   const box = { x: -5, y: -5, width: right, height: 80 };
   const nodes = new Map(cards.map((card) => [card.id, card]));
-  return encode([
-    nodes,
-    edges,
-    once(3) ? [group(box)] : [],
-    options,
-    labels,
-  ]) as unknown[];
+  return encode([nodes, edges, once(3) ? [group(box)] : [], options, labels]) as unknown[];
 }
 
 /** Edges of a ghost band that have their routes, with labels, borders and titles on them. */
 export function bandEdges({ below, once, of }: Draw): unknown[] {
   const cards: [string, Card][] = [];
-  const add = (
-    id: string,
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    more = {},
-  ) =>
-    cards.push([
-      once(4) ? `${id}key` : id,
-      { id, x, y, width, height, ...more },
-    ]);
+  const add = (id: string, x: number, y: number, width: number, height: number, more = {}) =>
+    cards.push([once(4) ? `${id}key` : id, { id, x, y, width, height, ...more }]);
   const gap = of([60, 90, 130, 200]);
   const bandY = 60 + gap;
   const inBand = { ghost: true, ghostBand: "below" };
@@ -234,8 +214,7 @@ export function bandEdges({ below, once, of }: Draw): unknown[] {
   for (let i = 1 + below(7); i > 0; i--) {
     const [from, a] = of(cards);
     const [to, b] = once(8) ? ([from, a] as const) : of(cards);
-    const banded =
-      a.ghostBand !== undefined || b.ghostBand !== undefined || once(10);
+    const banded = a.ghostBand !== undefined || b.ghostBand !== undefined || once(10);
     const [t, u] = [of([0.25, 0.5, 0.5, 0.7]), of([0.3, 0.5, 0.5, 0.8])];
     const edge: Edge = {
       from,
@@ -264,10 +243,7 @@ export function bandEdges({ below, once, of }: Draw): unknown[] {
       const head = a === b || !down ? b.y + b.height : b.y;
       edge.fromPoint = { x: a.x + a.width * t, y: down ? a.y + a.height : a.y };
       edge.toPoint = { x: b.x + b.width * u, y: head };
-      const y = of([
-        edge.fromPoint.y + 14 * (1 + below(5)),
-        head - 14 * (1 + below(4)),
-      ]);
+      const y = of([edge.fromPoint.y + 14 * (1 + below(5)), head - 14 * (1 + below(4))]);
       const last = head - 14 * (1 + below(3));
       const x = of([-28, 200, 150, 400]);
       const slant = once(16) ? of([5, -9]) : 0;
@@ -336,9 +312,7 @@ export function bandEdges({ below, once, of }: Draw): unknown[] {
     band: {
       frames: once(2) ? [frame("bf", bandBox, { ghostBand: "below" })] : [],
       ...(once(2) && { outer: frame("outer", outer, { ghost: true }) }),
-      titles: once(2)
-        ? [{ x: below(200), y: of([-26, 60, 70]), width: 60, height: 18 }]
-        : [],
+      titles: once(2) ? [{ x: below(200), y: of([-26, 60, 70]), width: 60, height: 18 }] : [],
       inner: once(3) ? [] : [focus],
       beside: [],
     },

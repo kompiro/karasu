@@ -3,9 +3,7 @@
 
 /** Attributes that hold coordinates and lengths. The numbers in others (`data-*`, colours) are text. */
 const GEOMETRY = new Set(
-  "d points transform viewBox x y x1 y1 x2 y2 cx cy r rx ry dx dy width height".split(
-    " ",
-  ),
+  "d points transform viewBox x y x1 y1 x2 y2 cx cy r rx ry dx dy width height".split(" "),
 );
 /** A scale moves what it holds by a multiple, so its error counts that much more. */
 const SCALE_WEIGHT = 100;
@@ -36,16 +34,12 @@ export function svgParts(svg: string): SvgPart[] {
   const parts: SvgPart[] = [];
   let end = 0;
   // An attribute value holds no `<`, but an icon's own markup may leave a `>` in one.
-  for (const match of svg.matchAll(
-    /<(\/?[^\s/>]+)((?:\s+[^\s=/>]+(?:="[^"]*")?)*)\s*(\/?)>/g,
-  )) {
+  for (const match of svg.matchAll(/<(\/?[^\s/>]+)((?:\s+[^\s=/>]+(?:="[^"]*")?)*)\s*(\/?)>/g)) {
     if (match.index > end) parts.push({ text: svg.slice(end, match.index) });
     end = match.index + match[0].length;
     const [, tag = "", attributes = "", closed = ""] = match;
     const own: Record<string, Value> = {};
-    for (const [, name = "", value = ""] of attributes.matchAll(
-      /([^\s=]+)(?:="([^"]*)")?/g,
-    )) {
+    for (const [, name = "", value = ""] of attributes.matchAll(/([^\s=]+)(?:="([^"]*)")?/g)) {
       // A repeated attribute stays visible.
       own[name in own ? `${name} again` : name] = valueOf(name, value);
     }

@@ -26,12 +26,7 @@ import {
 } from "./model-calls.ts";
 import { routing } from "./routing.ts";
 import { svgParts } from "./svg.ts";
-import {
-  captureDeploy,
-  captureDeployLayout,
-  captureOrg,
-  captureOrgTree,
-} from "./view-calls.ts";
+import { captureDeploy, captureDeployLayout, captureOrg, captureOrgTree } from "./view-calls.ts";
 
 export type RenderUnit =
   | "crossing-marks"
@@ -70,9 +65,7 @@ export interface RenderInput {
 export type Answer = { value: unknown } | { error: string } | { missing: true };
 
 /** One unit's entry point: the recorded arguments in, the compared value out. */
-export type RenderSide = Partial<
-  Record<RenderUnit, (args: unknown[]) => unknown>
->;
+export type RenderSide = Partial<Record<RenderUnit, (args: unknown[]) => unknown>>;
 
 type Function_ = (...args: unknown[]) => unknown;
 
@@ -123,8 +116,8 @@ function compareDrawings(expected: unknown, actual: unknown): string[] {
   const { svg: b, ...actualRest } = actual as Partial<Drawing>;
   const placed = differences(expectedRest, actualRest);
   if (a === b) return placed;
-  const drawn = differences(svgParts(a), svgParts(String(b)), 5, SVG_TOLERANCE);
-  return [...placed, ...drawn.map((difference) => `.svg${difference}`)];
+  const inSvg = differences(svgParts(a), svgParts(String(b)), 5, SVG_TOLERANCE);
+  return [...placed, ...inSvg.map((difference) => `.svg${difference}`)];
 }
 
 const DRILL_DOWN = "renderer/drill-down-svg.ts";
@@ -141,8 +134,7 @@ const ofModel = (answer: (file: any, core: ModelModules) => unknown) => ({
     answer(restoreModel(args)[0], modelOf(core)),
 });
 function modelOf({ model }: CoreParts): ModelModules {
-  if (model === undefined)
-    throw new Error("the modules of the model are not loaded");
+  if (model === undefined) throw new Error("the modules of the model are not loaded");
   return model;
 }
 
@@ -199,9 +191,7 @@ export const RENDER_UNITS: Record<
     module: "renderer/svg-renderer.ts",
     name: "render",
     capture: captureRender,
-    also: [
-      { module: "renderer/layout.ts", name: "layout", capture: captureLayout },
-    ],
+    also: [{ module: "renderer/layout.ts", name: "layout", capture: captureLayout }],
     often: 40,
     run: (entry, args, core) => {
       const call = restoreRender(args);
@@ -229,14 +219,9 @@ export const RENDER_UNITS: Record<
     ],
     often: 40,
     run: (entry, args) => {
-      const [slice, styles, display, options] = args as [
-        unknown,
-        unknown,
-        unknown,
-        object?,
-      ];
+      const [slice, looks, display, options] = args as [unknown, unknown, unknown, object?];
       const diagnostics: unknown[] = [];
-      const svg = entry(slice, styles, display, {
+      const svg = entry(slice, looks, display, {
         ...options,
         diagnosticSink: diagnostics,
       });
@@ -281,11 +266,7 @@ export const RENDER_UNITS: Record<
   tables: ofModel(tables),
   styles: {
     run: (_, args, core) => {
-      const [file, sheets, options] = restoreModel(args) as [
-        Json,
-        unknown[],
-        Json,
-      ];
+      const [file, sheets, options] = restoreModel(args) as [Json, unknown[], Json];
       return styles(file, sheets, options, modelOf(core));
     },
   },
@@ -296,11 +277,7 @@ export const RENDER_UNITS: Record<
     capture: captureCompile,
     often: 40,
     run: (entry, args, core) =>
-      compiled(
-        entry,
-        restoreModel(args) as [Json, unknown[], Json],
-        modelOf(core),
-      ),
+      compiled(entry, restoreModel(args) as [Json, unknown[], Json], modelOf(core)),
     compare: compareDrawings,
   },
   bundle: {
@@ -314,8 +291,7 @@ export const RENDER_UNITS: Record<
     ],
     often: 20,
     alsoOften: true,
-    run: (_, args, core) =>
-      drawn(restoreModel(args) as [Json, unknown[], Json], modelOf(core)),
+    run: (_, args, core) => drawn(restoreModel(args) as [Json, unknown[], Json], modelOf(core)),
     compare: compareDrawings,
   },
 };
@@ -327,14 +303,7 @@ export const FAMILIES = {
     ...["org", "org-tree", "team-graph", "matrix"],
   ],
   model: [
-    ...[
-      "system-pages",
-      "entity-pages",
-      "deploy-pages",
-      "org-pages",
-      "tables",
-      "styles",
-    ],
+    ...["system-pages", "entity-pages", "deploy-pages", "org-pages", "tables", "styles"],
     ...["compile", "bundle"],
   ],
 } as Record<string, RenderUnit[]>;

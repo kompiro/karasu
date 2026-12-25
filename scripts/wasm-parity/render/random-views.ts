@@ -9,10 +9,7 @@ import { renderOrgView } from "../../../packages/core/src/renderer/org-renderer.
 import { renderOrgTreeView } from "../../../packages/core/src/renderer/org-tree-renderer.ts";
 import { renderTeamDependencyGraph } from "../../../packages/core/src/renderer/team-dependency-graph.ts";
 import { resolveStyles } from "../../../packages/core/src/resolver/style-resolver.ts";
-import type {
-  KrsFile,
-  TeamNode,
-} from "../../../packages/core/src/types/ast.ts";
+import type { KrsFile, TeamNode } from "../../../packages/core/src/types/ast.ts";
 import type { StyleSheet } from "../../../packages/core/src/types/style.ts";
 import {
   extractCrudMatrix,
@@ -33,17 +30,7 @@ const LABELS = [
   "x",
   "A very long label that has to be wrapped or cut because no card is as wide as this text",
 ];
-const UNITS = [
-  "oci",
-  "oci",
-  "jar",
-  "war",
-  "lambda",
-  "function",
-  "assets",
-  "artifact",
-  "job",
-];
+const UNITS = ["oci", "oci", "jar", "war", "lambda", "function", "assets", "artifact", "job"];
 const OPERATIONS = [
   "create",
   "read",
@@ -60,11 +47,9 @@ export function randomViews(seed: string): { krs: string; style: string } {
   const below = randomFrom(seed);
   const once = (n: number) => below(n) === 0;
   const of = <T>(items: readonly T[]): T => items[below(items.length)]!;
-  const some = <T>(items: readonly T[], n: number) =>
-    items.filter(() => once(n));
+  const some = <T>(items: readonly T[], n: number) => items.filter(() => once(n));
   const out: string[] = [];
-  const add = (depth: number, text: string) =>
-    out.push(`${"  ".repeat(depth)}${text}`);
+  const add = (depth: number, text: string) => out.push(`${"  ".repeat(depth)}${text}`);
   const label = (depth: number) => {
     if (!once(3)) add(depth, `label "${of(LABELS)}"`);
   };
@@ -92,10 +77,7 @@ export function randomViews(seed: string): { krs: string; style: string } {
           add(3, `usecase U${serial++} {`);
           label(4);
           for (const table of some(tables, 3)) {
-            add(
-              4,
-              `resource ${table} {${once(5) ? "" : ` operations ${of(OPERATIONS)} `}}`,
-            );
+            add(4, `resource ${table} {${once(5) ? "" : ` operations ${of(OPERATIONS)} `}}`);
           }
           add(3, "}");
         }
@@ -105,19 +87,14 @@ export function randomViews(seed: string): { krs: string; style: string } {
     }
     if (s === 0) {
       add(1, `database Store${once(4) ? " [external]" : ""} {`);
-      tables.forEach((table) =>
-        add(2, `table ${table.slice(6)} { label "${of(LABELS)}" }`),
-      );
+      tables.forEach((table) => add(2, `table ${table.slice(6)} { label "${of(LABELS)}" }`));
       add(1, "}");
     }
     const targets = [...services, ...own];
     for (let i = below(own.length * 3); i > 0; i--) {
       const [from, to] = [of(own), of(targets)];
       if (from !== to)
-        add(
-          1,
-          `${from} ${of(["->", "->", "-->"])} ${to}${once(2) ? ` "${of(LABELS)}"` : ""}`,
-        );
+        add(1, `${from} ${of(["->", "->", "-->"])} ${to}${once(2) ? ` "${of(LABELS)}"` : ""}`);
     }
     services.push(...own);
     add(0, "}");
@@ -134,11 +111,8 @@ export function randomViews(seed: string): { krs: string; style: string } {
       if (!once(3)) add(2, `runtime "${of(LABELS)}"`);
       if (kind === "job" && once(2)) add(2, 'schedule "0 0 1 * *"');
       if (kind === "artifact" && once(2)) add(2, `type "${of(LABELS)}"`);
-      if (kind === "oci" && once(2))
-        add(2, `image "registry/${of(["api", "とり", "worker"])}:1"`);
-      const targets = new Set(
-        Array.from({ length: of([0, 1, 1, 1, 2, 3]) }, () => of(realizable)),
-      );
+      if (kind === "oci" && once(2)) add(2, `image "registry/${of(["api", "とり", "worker"])}:1"`);
+      const targets = new Set(Array.from({ length: of([0, 1, 1, 1, 2, 3]) }, () => of(realizable)));
       for (const target of targets) add(2, `realizes ${target}`);
       add(1, "}");
     }
@@ -155,8 +129,7 @@ export function randomViews(seed: string): { krs: string; style: string } {
     add(depth, `team ${id}${of(ANNOTATIONS)} {`);
     label(depth + 1);
     if (once(3)) add(depth + 1, `description "${of(LABELS)} ${of(LABELS)}"`);
-    for (const node of some(free, teams.length === 1 ? 2 : 5))
-      add(depth + 1, `owns ${node}`);
+    for (const node of some(free, teams.length === 1 ? 2 : 5)) add(depth + 1, `owns ${node}`);
     for (let m = below(once(4) ? 12 : 4); m > 0; m--) {
       add(depth + 1, `member m${serial++} {`);
       label(depth + 2);
@@ -164,8 +137,7 @@ export function randomViews(seed: string): { krs: string; style: string } {
       add(depth + 1, "}");
     }
     if (depth < 4)
-      for (let c = below(once(4) ? 6 : 3 - Math.min(depth, 2)); c > 0; c--)
-        team(depth + 1);
+      for (let c = below(once(4) ? 6 : 3 - Math.min(depth, 2)); c > 0; c--) team(depth + 1);
     add(depth, "}");
   };
   for (let o = of([0, 1, 1, 1, 2]); o > 0; o--) {
@@ -190,11 +162,7 @@ export function randomViews(seed: string): { krs: string; style: string } {
   }
 
   const style: string[] = [];
-  const painted = [
-    ...some(teams, 3),
-    ...some(services, 4),
-    ...some(UNITS.slice(1), 4),
-  ];
+  const painted = [...some(teams, 3), ...some(services, 4), ...some(UNITS.slice(1), 4)];
   for (const [i, id] of painted.entries()) {
     const selector = UNITS.includes(id) ? id : `#${id}`;
     style.push(
@@ -207,33 +175,22 @@ export function randomViews(seed: string): { krs: string; style: string } {
       ])} }`,
     );
   }
-  for (const id of some(teams, 4))
-    style.push(`#${id} { grid-columns: ${1 + below(6)}; }`);
-  if (once(3))
-    style.push(
-      "team { background-color: #113355; }",
-      "member { color: #00AA55; }",
-    );
-  if (once(3))
-    style.push('@deprecated { badge-label: "Old"; badge-color: #EF4444; }');
+  for (const id of some(teams, 4)) style.push(`#${id} { grid-columns: ${1 + below(6)}; }`);
+  if (once(3)) style.push("team { background-color: #113355; }", "member { color: #00AA55; }");
+  if (once(3)) style.push('@deprecated { badge-label: "Old"; badge-color: #EF4444; }');
   if (once(4)) style.push("edge { color: #336699; border-width: 3px; }");
   return { krs: out.join("\n"), style: style.join("\n") };
 }
 
 /** Draws every view beside the system view, each with the viewer settings it has. */
-export function drawOtherViews(
-  krsFile: KrsFile,
-  imported: readonly StyleSheet[],
-): void {
+export function drawOtherViews(krsFile: KrsFile, imported: readonly StyleSheet[]): void {
   const paths: string[][] = [];
   const walk = (team: TeamNode, parent: string[]): void => {
     const path = [...parent, team.id];
     paths.push(path);
-    for (const child of team.children)
-      if (child.kind === "team") walk(child, path);
+    for (const child of team.children) if (child.kind === "team") walk(child, path);
   };
-  for (const { id, teams } of krsFile.organizations)
-    for (const team of teams) walk(team, [id]);
+  for (const { id, teams } of krsFile.organizations) for (const team of teams) walk(team, [id]);
   const teams = paths.map((path) => path.at(-1)!);
   const systems = withUnassignedSystem(krsFile);
   const matrixOf = (options: CrudMatrixOptions) =>
@@ -244,13 +201,7 @@ export function drawOtherViews(
     ["shape", "light"],
     ["icon", "dark"],
   ] as const) {
-    const { sheets } = buildStyles(
-      display,
-      undefined,
-      theme,
-      undefined,
-      imported,
-    );
+    const { sheets } = buildStyles(display, undefined, theme, undefined, imported);
     const legends = {
       legends: krsFile.legends,
       styleSheets: sheets,
@@ -258,18 +209,9 @@ export function drawOtherViews(
     };
     for (const deploy of krsFile.deploys) {
       const slice = extractModelDeployView(krsFile, deploy.id);
-      const units = [
-        ...slice.containers.flatMap((c) => c.units),
-        ...slice.unclassifiedUnits,
-      ];
+      const units = [...slice.containers.flatMap((c) => c.units), ...slice.unclassifiedUnits];
       const top = [...krsFile.services, ...krsFile.domains];
-      const styles = resolveStyles(
-        krsFile.systems,
-        sheets,
-        units,
-        undefined,
-        top,
-      );
+      const styles = resolveStyles(krsFile.systems, sheets, units, undefined, top);
       renderDeploy(slice, styles, display, {
         ...legends,
         viewScope: "deploy",
@@ -277,12 +219,7 @@ export function drawOtherViews(
         nodeControls: display === "shape",
       });
     }
-    const styles = resolveStyles(
-      krsFile.systems,
-      sheets,
-      undefined,
-      krsFile.organizations,
-    );
+    const styles = resolveStyles(krsFile.systems, sheets, undefined, krsFile.organizations);
     for (const path of [[], ...paths]) {
       const slice = extractOrgView(krsFile.organizations, path);
       renderOrgView(slice, styles, display, undefined, { ...legends, theme });

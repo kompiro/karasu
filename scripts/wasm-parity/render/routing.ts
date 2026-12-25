@@ -36,11 +36,7 @@ const SIDES = ["top", "right", "bottom", "left"] as const;
 
 /** Two frames that answer alike: a depth can be a function, so it is asked along the side. */
 function sameFrame(a: PortFrame, b: PortFrame): boolean {
-  const depth = (
-    frame: PortFrame,
-    side: (typeof SIDES)[number],
-    along: number,
-  ) => {
+  const depth = (frame: PortFrame, side: (typeof SIDES)[number], along: number) => {
     const own = frame[side].depth;
     return typeof own === "function" ? own(along) : own;
   };
@@ -59,11 +55,9 @@ function sameFrame(a: PortFrame, b: PortFrame): boolean {
 /** How a frame is written down; `undefined` for a curved one that is no built-in shape's. */
 function frameOf(frame: PortFrame, node: Json, core: CoreParts): unknown {
   if (frame === core.bbox) return "bbox";
-  if (SIDES.every((side) => typeof frame[side].depth === "number"))
-    return frame;
+  if (SIDES.every((side) => typeof frame[side].depth === "number")) return frame;
   for (const [shape, at] of core.shapes) {
-    if (sameFrame(frame, at(node.width as number, node.height as number)))
-      return { shape };
+    if (sameFrame(frame, at(node.width as number, node.height as number))) return { shape };
   }
   return undefined;
 }
@@ -72,12 +66,7 @@ const lean = (value: Json): Json =>
   Object.fromEntries(Object.entries(value).filter(([key]) => !UNREAD.has(key)));
 
 function capture(args: unknown[], core: CoreParts) {
-  const [nodes, edges, groupFrames, opts] = args as [
-    Map<string, Json>,
-    Json[],
-    Json[],
-    Options,
-  ];
+  const [nodes, edges, groupFrames, opts] = args as [Map<string, Json>, Json[], Json[], Options];
   const { expandedFrames, groupBands, ports: portsOf, enclosure, band } = opts;
   let ports: Ports | undefined;
   if (portsOf) {
@@ -115,11 +104,7 @@ function capture(args: unknown[], core: CoreParts) {
 }
 
 /** Every value the chain writes: the routes, and what the ghost band moves aside. */
-function run(
-  entry: (...args: unknown[]) => unknown,
-  args: unknown[],
-  core: CoreParts,
-) {
+function run(entry: (...args: unknown[]) => unknown, args: unknown[], core: CoreParts) {
   const [nodes, edges, groupFrames, captured, labels] = args as [
     Map<string, Json>,
     Json[],
@@ -136,17 +121,13 @@ function run(
     if (frame === "bbox") frame = core.bbox;
     const { shape } = frame as { shape?: string };
     if (shape !== undefined)
-      frame = core.shapes.get(shape)?.(
-        node.width as number,
-        node.height as number,
-      );
+      frame = core.shapes.get(shape)?.(node.width as number, node.height as number);
     portsOf.set(node, { ...own, frame });
   }
   const frames: Json = {
     ...band,
     labels: () => {
-      if (labels === undefined)
-        throw new Error("the recorded chain did not ask for the labels");
+      if (labels === undefined) throw new Error("the recorded chain did not ask for the labels");
       return labels;
     },
   };

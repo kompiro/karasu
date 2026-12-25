@@ -3,64 +3,25 @@
 import type { Random } from "../corpus.ts";
 import { joinShared, SAME, type Json } from "./render-call.ts";
 
-const TEXTS = [
-  "x",
-  "決済",
-  '🐦 <bird> & "co"',
-  "",
-  "a.b",
-  "A label far too long for one line",
-];
-const TAGS = [
-  "external",
-  "implicit",
-  "async",
-  "critical",
-  "table",
-  "queue",
-  "storage",
-  "index",
-];
-const ANNOTATIONS = [
-  "deprecated",
-  "experimental",
-  "migration_target",
-  "draft",
-  "external",
-  "new",
-];
-const KINDS = [
-  "service",
-  "domain",
-  "usecase",
-  "resource",
-  "entity",
-  "user",
-  "client",
-  "database",
-];
-const KIND_CHANGES = [
-  ...KINDS,
-  "queue",
-  "storage",
-  "table",
-  "bucket",
-  "queue-item",
-];
+const TEXTS = ["x", "決済", '🐦 <bird> & "co"', "", "a.b", "A label far too long for one line"];
+const TAGS = ["external", "implicit", "async", "critical", "table", "queue", "storage", "index"];
+const ANNOTATIONS = ["deprecated", "experimental", "migration_target", "draft", "external", "new"];
+const KINDS = ["service", "domain", "usecase", "resource", "entity", "user", "client", "database"];
+const KIND_CHANGES = [...KINDS, "queue", "storage", "table", "bucket", "queue-item"];
 
-const isNode = (node: Json) =>
-  typeof node.kind === "string" && Array.isArray(node.children);
+const isNode = (node: Json) => typeof node.kind === "string" && Array.isArray(node.children);
 
 interface Found {
   nodes: Json[];
   edges: Json[];
   units: Json[];
   teams: Json[];
+  boundaries: Json[];
 }
 
 /** What the model holds, each object once, with the lists it stands in left to `splice`. */
 function contentsOf(file: Json): Found {
-  const found: Found = { nodes: [], edges: [], units: [], teams: [] };
+  const found: Found = { nodes: [], edges: [], units: [], teams: [], boundaries: [] };
   const seen = new Set<unknown>();
   const walk = (value: unknown): void => {
     if (value === null || typeof value !== "object" || seen.has(value)) return;
@@ -68,11 +29,10 @@ function contentsOf(file: Json): Found {
     const node = value as Json;
     if ("$" in node) return;
     if (node.kind === "team" || node.kind === "member") found.teams.push(node);
+    else if (Array.isArray(node.contains)) found.boundaries.push(node);
     else if (isNode(node)) found.nodes.push(node);
-    else if (typeof node.from === "string" && typeof node.to === "string")
-      found.edges.push(node);
-    else if (typeof node.kind === "string" && node.properties)
-      found.units.push(node);
+    else if (typeof node.from === "string" && typeof node.to === "string") found.edges.push(node);
+    else if (typeof node.kind === "string" && node.properties) found.units.push(node);
     for (const inner of Object.values(node)) walk(inner);
   };
   walk(file);
@@ -130,16 +90,12 @@ function modelChanges(file: Json, random: Random): (() => void)[] {
         tags: [],
         loc,
       };
-      ((from.edges ??= []) as Json[]).push(
-        random(2) ? edge : { ...edge, label: of(TEXTS) },
-      );
+      ((from.edges ??= []) as Json[]).push(random(2) ? edge : { ...edge, label: of(TEXTS) });
     });
   }
   if (edges.length > 0) {
     const ends = nodes.map((n) => n.id);
-    const targets = edges
-      .map((e) => e.target)
-      .filter(Array.isArray) as string[][];
+    const targets = edges.map((e) => e.target).filter(Array.isArray) as string[][];
     changes.push(
       () => (of(edges).to = of(ends)),
       () => (of(edges).from = of(ends)),
@@ -161,74 +117,62 @@ function modelChanges(file: Json, random: Random): (() => void)[] {
   }
   if (units.length > 0) {
     changes.push(
-      () =>
-        (of(units).kind = of(["oci", "job", "artifact", "lambda", "assets"])),
+      () => (of(units).kind = of(["oci", "job", "artifact", "lambda", "assets"])),
       () => (of(units).id = of(units).id),
-      () =>
-        void ((propertiesOf(units).realizes ?? []) as unknown[]).splice(0, 1),
-      () =>
-        (propertiesOf(units).realizes = structuredClone(
-          propertiesOf(units).realizes,
-        )),
+      () => void ((propertiesOf(units).realizes ?? []) as unknown[]).splice(0, 1),
+      () => (propertiesOf(units).realizes = structuredClone(propertiesOf(units).realizes)),
       () => (propertiesOf(units).runtime = of(TEXTS)),
     );
   }
   if (teams.length > 0) {
     changes.push(() => {
       const { properties } = of(teams) as { properties?: Json };
-      const owned = teams
-        .map((t) => ((t.properties ?? {}) as Json).owns)
-        .filter(Array.isArray);
-      if (properties && owned.length > 0)
-        properties.owns = structuredClone(of(owned));
+      const owned = teams.map((t) => ((t.properties ?? {}) as Json).owns).filter(Array.isArray);
+      if (properties && owned.length > 0) properties.owns = structuredClone(of(owned));
     });
   }
   return changes;
 }
 
-function settingChanges(
-  file: Json,
-  options: Json,
-  random: Random,
-): (() => void)[] {
+function settingChanges(file: Json, options: Json, random: Random): (() => void)[] {
   const of = <T>(items: readonly T[]): T => items[random(items.length)]!;
   const set = (values: unknown[]) => ({ $: "Set", v: values });
+  const facets = ((file.facets ?? []) as Json[]).map(({ id }) => id).reverse();
   const changes = [
     () => (options.displayMode = of(["shape", "icon"])),
     () => (options.theme = of(["light", "dark"])),
     () => (options.groupBy = of(["team", "boundary"])),
-    () => (options.selectedFacets = ["pii", "gdpr"]),
+    () => (options.selectedFacets = facets.length > 0 ? facets : ["pii", "gdpr"]),
   ];
   // The bundles draw every page, and have no more settings.
   if (options.bundle !== undefined) return changes;
   const path: unknown[] = [];
-  let at = of(
-    (file.systems as Json[]).length > 0 ? (file.systems as Json[]) : [{}],
-  );
+  let at = of((file.systems as Json[]).length > 0 ? (file.systems as Json[]) : [{}]);
   for (let depth = random(4); depth > 0 && at.id !== undefined; depth--) {
     path.push(at.id);
     const children = (at.children ?? []) as Json[];
     at = children.length > 0 ? of(children) : {};
   }
-  const services = (file.systems as Json[]).flatMap((s) =>
-    (s.children as Json[]).map((c) => c.id),
-  );
+  const services = (file.systems as Json[]).flatMap((s) => (s.children as Json[]).map((c) => c.id));
+  const { teams, boundaries } = contentsOf(file);
+  const fold = (): void => {
+    options.groupBy = of(["team", "boundary"]);
+    const groups = (options.groupBy === "team" ? teams : boundaries).map(({ id }) => id);
+    options.collapsedGroups = set([...new Set(groups)].filter(() => random(3) > 0));
+    options.selectedFacets = facets;
+  };
   return [
     ...changes,
+    fold,
+    fold,
     () => (options.viewPath = path),
     () => (options.viewPath = path),
     () => (options.diagramType = of(["system", "deploy", "org"])),
     () => (options.interactive = true),
     () => (options.nodeControls = true),
-    () =>
-      (options.expandedContainers = set(
-        services.filter(() => random(2) === 0),
-      )),
+    () => (options.expandedContainers = set(services.filter(() => random(2) === 0))),
     () => (options.collapsedGroups = set([of([...services, "x"])])),
-    () =>
-      (options.collapsedCategories = set(
-        ["infra", "external"].filter(() => random(2) === 0),
-      )),
+    () => (options.collapsedCategories = set(["infra", "external"].filter(() => random(2) === 0))),
   ];
 }
 
@@ -244,11 +188,7 @@ export function rulesOf(calls: readonly { args: unknown[] }[]): Json[] {
 }
 
 /** Gives the author's last sheet a few rules of other models, some for a node of this one. */
-function addRules(
-  args: unknown[],
-  pool: readonly Json[],
-  random: Random,
-): void {
+function addRules(args: unknown[], pool: readonly Json[], random: Random): void {
   if (pool.length === 0) return;
   const of = <T>(items: readonly T[]): T => items[random(items.length)]!;
   const sheets = args[1] as { rules: Json[] }[];
@@ -268,8 +208,7 @@ function addRules(
       const { from, to } = of(edges);
       if (selector.edgeFrom !== undefined) selector.edgeFrom = from;
       if (selector.edgeTo !== undefined) selector.edgeTo = to;
-      if (selector.edgeId !== undefined)
-        selector.edgeId = `${String(from)}->${String(to)}`;
+      if (selector.edgeId !== undefined) selector.edgeId = `${String(from)}->${String(to)}`;
     }
     sheets.at(-1)!.rules.push(rule);
   }
@@ -295,9 +234,7 @@ export const mutateModel =
     if (random(2) === 0) addRules(args, pool, random);
     for (let i = 1 + random(4); i > 0; i--) {
       const changes =
-        random(4) === 0
-          ? settingChanges(file, options, random)
-          : modelChanges(file, random);
+        random(4) === 0 ? settingChanges(file, options, random) : modelChanges(file, random);
       if (changes.length > 0) changes[random(changes.length)]!();
     }
   };

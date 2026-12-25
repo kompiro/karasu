@@ -8,18 +8,27 @@ import { expect, it } from "vitest";
 import { NodeFileSystemProvider } from "../../../packages/cli/src/node-fs.ts";
 import { ImportResolver } from "../../../packages/core/src/fs/import-resolver.ts";
 import { Parser } from "../../../packages/core/src/parser/parser.ts";
-import { buildAllViewsSvg } from "../../../packages/core/src/renderer/drill-down-svg.ts";
+import {
+  buildAllViewsSvg,
+  buildDrillDownSvg,
+  buildDrillDownSvgOrg,
+  renderEntityView,
+} from "../../../packages/core/src/renderer/drill-down-svg.ts";
 import { generateLargeModel } from "../../../packages/core/src/renderer/fixtures/large-model.ts";
 import type { KrsFile } from "../../../packages/core/src/types/ast.ts";
 import type { StyleSheet } from "../../../packages/core/src/types/style.ts";
 import { StyleParser } from "../../../packages/core/src/parser/style-parser.ts";
+import { compile } from "../../../packages/core/src/compile/compile.ts";
+import {
+  buildAllLayersSvg,
+  buildAllLayersSvgOrg,
+} from "../../../packages/core/src/renderer/all-layers-svg.ts";
+import { randomFrom } from "../corpus.ts";
 import { randomModel } from "./random-model.ts";
 import { drawOtherViews, randomViews } from "./random-views.ts";
-import {
-  buildManifest,
-  mergeInputs,
-  type Entry,
-} from "../../render-equivalence/inputs.ts";
+import { randomWhole } from "./random-whole.ts";
+import { WHOLE } from "./reviewed-now.ts";
+import { buildManifest, mergeInputs, type Entry } from "../../render-equivalence/inputs.ts";
 
 const ROOT = join(import.meta.dirname, "../../..");
 
@@ -27,6 +36,8 @@ const ROOT = join(import.meta.dirname, "../../..");
 const RANDOM_MODELS = 60;
 /** How many `randomViews` adds, for the views beside the system view. */
 const RANDOM_VIEWS = 160;
+/** How many `randomWhole` adds, for the units of the whole model. */
+const RANDOM_WHOLE = 240;
 
 interface Loaded {
   krsFile: KrsFile;
@@ -66,11 +77,76 @@ function drawEverySetting({ krsFile, styleSheets }: Loaded): void {
 function parsed({ krs, style }: { krs: string; style: string }) {
   const { value: krsFile, diagnostics } = Parser.parse(krs);
   const sheet = StyleParser.parse(style, "random.krs.style");
-  const errors = [...diagnostics, ...sheet.diagnostics].filter(
-    (d) => d.severity === "error",
-  );
+  const errors = [...diagnostics, ...sheet.diagnostics].filter((d) => d.severity === "error");
   expect({ krs, errors }).toEqual({ krs, errors: [] });
   return { krsFile, sheet: sheet.value };
+}
+
+const EMPTY_LABELS = {
+  systemNoDiagram: "Nothing & nobody",
+  orgPlaceholder: "No <organization>",
+  orgNoTeams: "No teams",
+};
+
+/** Asks for a page of every kind and for every bundle of a made-up model, all by chance. */
+function drawWhole(seed: string): void {
+  const { krs, style } = randomWhole(seed);
+  const below = randomFrom(`settings ${seed}`);
+  const of = <T>(items: readonly T[]): T => items[below(items.length)]!;
+  const display = of(["shape", "icon", undefined] as const);
+  const theme = of(["light", "dark", undefined] as const);
+  const groupBy = of(["team", "boundary", undefined] as const);
+  const facets = of([undefined, ["pii"], ["pii", "pci"]]);
+  const labels = of([undefined, EMPTY_LABELS]);
+  const badges = of([undefined, { deprecated: "Alt" }]);
+  const krsFile = Parser.parse(krs).value;
+  const sheet = StyleParser.parse(style, "random.krs.style").value;
+
+  const { systems, services, organizations } = krsFile;
+  const paths: string[][] = [[]];
+  const walk = (node: { id: string; children?: readonly unknown[] }, parent: string[]): void => {
+    const path = [...parent, node.id];
+    paths.push(path);
+    for (const child of node.children ?? []) walk(child as typeof node, path);
+  };
+  for (const root of [...systems, ...services]) walk(root, []);
+  const teams: string[][] = [[]];
+  for (const { id, teams: own } of organizations) {
+    for (const team of own) teams.push([id, team.id], [team.id]);
+  }
+  const common = {
+    styleSource: style,
+    displayMode: display,
+    theme,
+    groupBy,
+    selectedFacets: facets,
+    emptyStateLabels: labels,
+    annotationBadgeLabels: badges,
+  };
+  const domains = paths.filter((path) => path.length > 2);
+  const cards = new Set(paths.flatMap((path) => path.slice(1, 2)).filter(() => below(2) === 0));
+  compile(krs, { ...common, viewPath: of(paths), nodeControls: true });
+  compile(krs, { ...common, expandedContainers: cards, interactive: true });
+  compile(krs, {
+    ...common,
+    groupBy: groupBy ?? "team",
+    collapsedGroups: new Set([of(["Org.Core", "Core", "B1", "S0"]), of(["Web", "B2"])]),
+    collapsedCategories: new Set(of([["infra"], ["external"], ["infra", "external"]] as const)),
+  });
+  compile(krs, {
+    ...common,
+    diagramType: "deploy",
+    selectedDeployId: of([undefined, "Dep1"]),
+  });
+  compile(krs, { ...common, diagramType: "org", viewPath: of(teams) });
+
+  const own = [style, display, labels, theme, badges] as const;
+  buildAllViewsSvg(krsFile, undefined, display, labels, theme, badges, groupBy, facets, [sheet]);
+  if (below(3) === 0) buildDrillDownSvg(krsFile, ...own, groupBy, facets);
+  if (below(3) === 0) buildAllLayersSvg(krsFile, ...own, groupBy, facets);
+  if (below(3) === 0) buildDrillDownSvgOrg(krsFile, ...own);
+  if (below(3) === 0) buildAllLayersSvgOrg(krsFile, ...own);
+  if (domains.length > 0) renderEntityView(krsFile, of(domains), ...own, groupBy, facets);
 }
 
 export function recordModels(part: number, parts: number): void {
@@ -98,7 +174,10 @@ export function recordModels(part: number, parts: number): void {
         const { krsFile, sheet } = parsed(randomModel(`model ${i}`));
         drawEverySetting({ krsFile, styleSheets: [sheet] });
       }
+      WHOLE.only = true;
+      for (let i = part; i < RANDOM_WHOLE; i += parts) drawWhole(`whole ${i}`);
     } finally {
+      WHOLE.only = false;
       rmSync(work, { recursive: true, force: true });
     }
   });

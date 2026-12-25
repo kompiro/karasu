@@ -20,9 +20,7 @@ const STATES = ["added", "removed", "changed", "unchanged", "moved"];
 function below(value: unknown, wanted: (node: Json) => boolean): Json[] {
   if (value === null || typeof value !== "object") return [];
   const inner = Object.values(value).flatMap((v) => below(v, wanted));
-  return !Array.isArray(value) && wanted(value as Json)
-    ? [value as Json, ...inner]
-    : inner;
+  return !Array.isArray(value) && wanted(value as Json) ? [value as Json, ...inner] : inner;
 }
 
 type Change = (args: unknown[], random: Random) => void;
@@ -30,9 +28,7 @@ type Of = <T>(items: readonly T[]) => T;
 
 /** One to three of the changes that fit the call. */
 const some =
-  (
-    changesOf: (args: unknown[], of: Of, random: Random) => (() => void)[],
-  ): Change =>
+  (changesOf: (args: unknown[], of: Of, random: Random) => (() => void)[]): Change =>
   (args, random) => {
     const of: Of = (items) => items[random(items.length)]!;
     joinShared(args);
@@ -41,8 +37,7 @@ const some =
   };
 
 const map = (entries: Entries) => ({ $: "Map", v: entries });
-const isNode = (node: Json) =>
-  typeof node.id === "string" && typeof node.kind === "string";
+const isNode = (node: Json) => typeof node.id === "string" && typeof node.kind === "string";
 
 /** Texts and annotations of the nodes below `root`. */
 function nodeChanges(root: unknown, of: Of, random: Random): (() => void)[] {
@@ -51,17 +46,9 @@ function nodeChanges(root: unknown, of: Of, random: Random): (() => void)[] {
   return [
     () => (of(nodes).label = of(TEXTS)),
     () => (((of(nodes).properties ??= {}) as Json).description = of(TEXTS)),
-    () =>
-      (of(nodes).annotations = of([
-        ["deprecated"],
-        ["experimental", "wip"],
-        [],
-        ["あ"],
-      ])),
+    () => (of(nodes).annotations = of([["deprecated"], ["experimental", "wip"], [], ["あ"]])),
     () => {
-      const children = nodes
-        .map((n) => n.children)
-        .filter((c) => Array.isArray(c) && c.length > 1);
+      const children = nodes.map((n) => n.children).filter((c) => Array.isArray(c) && c.length > 1);
       if (children.length > 0) (of(children) as unknown[]).splice(random(2), 1);
     },
   ];
@@ -87,20 +74,15 @@ export const VIEW_MUTATIONS: Partial<Record<RenderUnit, Change>> = {
       () => (options().theme = of(["light", "dark"])),
       () => (options().nodeControls = true),
       () => (options().nodeDiffState = diffStates(slice, of, random)),
-      () =>
-        (options().containerDiffState = map(ids.map((id) => [id, of(STATES)]))),
+      () => (options().containerDiffState = map(ids.map((id) => [id, of(STATES)]))),
       () => (slice.deployLabel = of(TEXTS)),
     ];
     if (containers.length > 0) {
       const units = containers.flatMap((c) => c.units as Json[]);
       changes.push(
-        () =>
-          (of(containers).kindBand = of(["job", "job", "compute", "mixed"])),
+        () => (of(containers).kindBand = of(["job", "job", "compute", "mixed"])),
         () => (of(containers).serviceLabel = of(TEXTS)),
-        () =>
-          void containers.push(
-            ...containers.splice(0, random(containers.length)),
-          ),
+        () => void containers.push(...containers.splice(0, random(containers.length))),
         () => {
           // More units than a row holds, and one id twice.
           const model = units.length > 0 ? of(units) : undefined;
@@ -111,9 +93,7 @@ export const VIEW_MUTATIONS: Partial<Record<RenderUnit, Change>> = {
               id: `extra${random(12)}`,
               label: of(TEXTS),
             };
-            (of([unclassifiedUnits, of(containers).units]) as Json[]).push(
-              unit,
-            );
+            (of([unclassifiedUnits, of(containers).units]) as Json[]).push(unit);
           }
         },
         // Cycles, lines to itself and lines to a container that is not there.
@@ -147,17 +127,13 @@ export const VIEW_MUTATIONS: Partial<Record<RenderUnit, Change>> = {
   org: some((args, of, random) => {
     const options = () => optionsAt(args, 4);
     const slice = args[0] as Json;
-    const paths = ((slice.teamPaths as { v?: Entries } | undefined)?.v ??
-      []) as [Json, string[]][];
+    const paths = ((slice.teamPaths as { v?: Entries } | undefined)?.v ?? []) as [Json, string[]][];
     /** A state for each node a team below `root` owns, by the key the renderer looks it up with. */
     const ownsStates = (root: unknown) =>
       map(
         below(root, (n) => n.kind === "team").flatMap((team) =>
           ((((team.properties ?? {}) as Json).owns ?? []) as string[][]).map(
-            (path): [unknown, unknown] => [
-              `${String(team.id)}#owns#${path.join(".")}`,
-              of(STATES),
-            ],
+            (path): [unknown, unknown] => [`${String(team.id)}#owns#${path.join(".")}`, of(STATES)],
           ),
         ),
       );
@@ -179,13 +155,7 @@ export const VIEW_MUTATIONS: Partial<Record<RenderUnit, Change>> = {
               },
             ]),
         )),
-      () =>
-        (args[3] = map(
-          paths.map(([, path]) => [
-            path.join("."),
-            `krs-org-${path.join("-")}`,
-          ]),
-        )),
+      () => (args[3] = map(paths.map(([, path]) => [path.join("."), `krs-org-${path.join("-")}`]))),
       () => (options().emptyLabels = { orgNoTeams: of(TEXTS) }),
       () => delete slice.teamPaths,
     ];
@@ -254,17 +224,11 @@ export const VIEW_MUTATIONS: Partial<Record<RenderUnit, Change>> = {
     }
     if (dependencies.length > 0) {
       changes.push(
-        () =>
-          void dependencies.push(
-            ...dependencies.splice(0, random(dependencies.length)),
-          ),
+        () => void dependencies.push(...dependencies.splice(0, random(dependencies.length))),
         () => {
           const dep = of(dependencies);
           [dep.fromTeam, dep.toTeam] = [dep.toTeam, dep.fromTeam];
-          [dep.fromTeamPath, dep.toTeamPath] = [
-            dep.toTeamPath,
-            dep.fromTeamPath,
-          ];
+          [dep.fromTeamPath, dep.toTeamPath] = [dep.toTeamPath, dep.fromTeamPath];
         },
       );
     }
@@ -273,10 +237,7 @@ export const VIEW_MUTATIONS: Partial<Record<RenderUnit, Change>> = {
   matrix: some((args, of, random) => {
     const matrix = args[0] as Record<string, Json[]>;
     const { rows = [], columns = [] } = matrix;
-    const cells = (args[0] as { cells: { v: Entries } }).cells.v as [
-      string,
-      Json,
-    ][];
+    const cells = (args[0] as { cells: { v: Entries } }).cells.v as [string, Json][];
     const changes: (() => void)[] = [
       () => (optionsAt(args, 1).cellHeight = of([16, 20.5, 40])),
       () => (optionsAt(args, 1).showTotals = random(2) === 0),

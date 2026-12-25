@@ -1,9 +1,6 @@
 // Models an independent review wrote, each with a rule no other input reached (#4257).
 import { InMemoryFileSystemProvider } from "../../../packages/core/src/fs/in-memory-provider.ts";
-import {
-  compile,
-  renderEntityView,
-} from "../../../packages/core/src/compile/compile.ts";
+import { compile, renderEntityView } from "../../../packages/core/src/compile/compile.ts";
 import { compileSystemDiff } from "../../../packages/core/src/compile/compile-diff.ts";
 import type { DisplayMode } from "../../../packages/core/src/renderer/layout-types.ts";
 
@@ -36,12 +33,7 @@ export async function drawReviewed(reviewed: ReviewedCase): Promise<void> {
     ]),
   );
   if (entity !== undefined) {
-    renderEntityView(
-      krs,
-      entity,
-      style,
-      reviewed.options.displayMode as DisplayMode | undefined,
-    );
+    renderEntityView(krs, entity, style, reviewed.options.displayMode as DisplayMode | undefined);
     return;
   }
   if (before === undefined) {

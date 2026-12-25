@@ -28,11 +28,7 @@ function around(rects: Rect[], margin: number): Rect {
 }
 
 /** Rows of cards, top to bottom; with `band` the last row is the ghost band. */
-function cardRows(
-  { below, once, of }: Draw,
-  band: boolean,
-  wide: boolean,
-): Keyed[][] {
+function cardRows({ below, once, of }: Draw, band: boolean, wide: boolean): Keyed[][] {
   const count = band ? 2 + below(4) : 1 + below(5);
   let y = 60;
   let serial = 0;
@@ -52,10 +48,8 @@ function cardRows(
         kind: "service",
         label: id,
       };
-      if (band && row === count - 1)
-        Object.assign(card, { ghost: true, ghostBand: "below" });
-      else if (once(20))
-        Object.assign(card, { ghost: true }, once(2) && { sourcePath: [id] });
+      if (band && row === count - 1) Object.assign(card, { ghost: true, ghostBand: "below" });
+      else if (once(20)) Object.assign(card, { ghost: true }, once(2) && { sourcePath: [id] });
       x += width + of([20, 28, 40, 40, 60, 110]);
       bottom = Math.max(bottom, y + height);
       // An expanded frame is kept under a key that is not its id.
@@ -87,8 +81,7 @@ function edgeBetween([from, a]: Keyed, [to, b]: Keyed, { once, of }: Draw) {
     toPoint,
     kind: of(["sync", "async"]),
   };
-  if (a.ghostBand || b.ghostBand)
-    Object.assign(edge, { ghost: true, band: true });
+  if (a.ghostBand || b.ghostBand) Object.assign(edge, { ghost: true, band: true });
   else if (a.ghost || b.ghost) edge.ghost = true;
   else if (once(30)) edge.cyclic = true;
   return edge;
@@ -108,13 +101,7 @@ function standingRoute(card: Rect, up: boolean) {
 }
 
 /** A route down the gutter beside the canvas, which the band's lanes have to stay beyond. */
-function gutterRoute(
-  canvas: Rect,
-  right: boolean,
-  out: number,
-  from: number,
-  to: number,
-) {
+function gutterRoute(canvas: Rect, right: boolean, out: number, from: number, to: number) {
   const x = right ? canvas.x + canvas.width + out : canvas.x - out;
   return [
     { x, y: from },
@@ -128,9 +115,7 @@ export function routingCanvas(draw: Draw): unknown[] {
   const wide = once(3);
   const rows = cardRows(draw, band, wide);
   const nodes = rows.flat();
-  const own = (band ? rows.slice(0, -1) : rows).map((row) =>
-    row.map(([, card]) => card),
-  );
+  const own = (band ? rows.slice(0, -1) : rows).map((row) => row.map(([, card]) => card));
   const cards = own.flat();
   const canvas = around(cards, 0);
   const all = nodes.map(([, card]) => card);
@@ -160,9 +145,7 @@ export function routingCanvas(draw: Draw): unknown[] {
           key,
           {
             frame: once(2) ? { shape: of(SHAPES) } : "bbox",
-            keepOuts: once(2)
-              ? [{ x: r.x + r.width - 40, y: r.y, width: 40, height: 20 }]
-              : [],
+            keepOuts: once(2) ? [{ x: r.x + r.width - 40, y: r.y, width: 40, height: 20 }] : [],
           },
         ] as const,
     );
@@ -254,11 +237,5 @@ export function routingCanvas(draw: Draw): unknown[] {
         ...around(row, 10),
       }))
     : [];
-  return encode([
-    new Map(nodes),
-    edges,
-    groupFrames,
-    options,
-    labels,
-  ]) as unknown[];
+  return encode([new Map(nodes), edges, groupFrames, options, labels]) as unknown[];
 }

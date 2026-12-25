@@ -27,8 +27,7 @@ function walk(value: unknown, visit: (node: Json) => void): void {
   for (const v of Object.values(value)) walk(v, visit);
 }
 
-const isEdge = (node: Json) =>
-  typeof node.from === "string" && typeof node.to === "string";
+const isEdge = (node: Json) => typeof node.from === "string" && typeof node.to === "string";
 
 /** `value` with the objects in `same` numbered, wherever they stand, a key of a Map too. */
 export function copy(value: unknown, same: Map<unknown, number>): unknown {
@@ -45,8 +44,7 @@ export function copy(value: unknown, same: Map<unknown, number>): unknown {
 }
 
 /** The last segment of a node path as its key spells it: `Shop."a.b"` gives `"a.b"`. */
-const lastSegment = (key: string) =>
-  /(?:"(?:[^"\\]|\\.)*"|[^."]*)$/.exec(key)?.[0] ?? key;
+const lastSegment = (key: string) => /(?:"(?:[^"\\]|\\.)*"|[^."]*)$/.exec(key)?.[0] ?? key;
 
 export function ownStyles(styles: Json, slice: unknown): Json {
   const ids = new Set<string>();
@@ -58,13 +56,10 @@ export function ownStyles(styles: Json, slice: unknown): Json {
   });
   const own = (field: string, idOf: (key: string) => string) =>
     new Map(
-      [...((styles[field] ?? []) as Map<string, unknown>)].filter(([key]) =>
-        ids.has(idOf(key)),
-      ),
+      [...((styles[field] ?? []) as Map<string, unknown>)].filter(([key]) => ids.has(idOf(key))),
     );
   // `id@annotation` is the id with a variant; an id may hold an `@` itself.
-  const bare = (key: string) =>
-    ids.has(key) ? key : key.slice(0, key.lastIndexOf("@"));
+  const bare = (key: string) => (ids.has(key) ? key : key.slice(0, key.lastIndexOf("@")));
   return {
     ...styles,
     nodes: own("nodes", bare),
@@ -84,25 +79,17 @@ const SMALL_MODEL = 12;
  * Whether to write a call down. A large model is drawn a page at a time, each with
  * the whole model behind it, so its calls are kept in proportion to its size.
  */
-function kept(
-  slice: Json,
-  styles: Json,
-  display: unknown,
-  options: Json | undefined,
-): boolean {
+function kept(slice: Json, styles: Json, display: unknown, options: Json | undefined): boolean {
   const size = (styles.nodesByPath as Map<string, unknown>).size;
   if (size <= SMALL_MODEL) return true;
   const { id } = (slice.containerNode ?? {}) as Json;
   const ids = (slice.childNodes as Json[]).map((node) => node.id);
   const page = JSON.stringify([id, ids, size, display, options?.groupBy]);
-  const draw =
-    createHash("md5").update(page).digest().readUInt32LE(0) / 2 ** 32;
+  const draw = createHash("md5").update(page).digest().readUInt32LE(0) / 2 ** 32;
   return draw < SMALL_MODEL / size;
 }
 
-export function captureRender(
-  args: unknown[],
-): { args: unknown[] } | undefined {
+export function captureRender(args: unknown[]): { args: unknown[] } | undefined {
   const [slice, styles, deployed, owners, display, links, options] = args as [
     Json,
     Json,
@@ -112,8 +99,7 @@ export function captureRender(
     unknown,
     Json | undefined,
   ];
-  if (REVIEWED.size === 0 && !kept(slice, styles, display, options))
-    return undefined;
+  if (REVIEWED.size === 0 && !kept(slice, styles, display, options)) return undefined;
   const seen = new Set<Json>();
   const same = new Map<unknown, number>();
   walk(slice, (node) => {
@@ -121,12 +107,7 @@ export function captureRender(
     if (seen.has(node) && !same.has(node)) same.set(node, same.size);
     seen.add(node);
   });
-  const {
-    diagnosticSink: _,
-    styleSheets,
-    legendUsage,
-    ...rest
-  } = options ?? {};
+  const { diagnosticSink: _, styleSheets, legendUsage, ...rest } = options ?? {};
   // Only a legend reads the sheets and what the file uses.
   const legends = (rest.legends as unknown[] | undefined)?.length
     ? { styleSheets, legendUsage }
@@ -149,34 +130,18 @@ export function captureRender(
  * slice with the same settings. The functions it was given are left out: `render()`
  * brings its own.
  */
-export function captureLayout(
-  args: unknown[],
-  core: CoreParts,
-): { args: unknown[] } | undefined {
+export function captureLayout(args: unknown[], core: CoreParts): { args: unknown[] } | undefined {
   const [slice, options = {}] = args as [unknown, Json | undefined];
   // `render()` itself is calling, and is written down already.
   if (options.withheldLabels !== undefined) return undefined;
-  const {
-    ownerIndex,
-    displayMode,
-    layoutHints,
-    layoutHintsByPath,
-    edgeDirections,
-    ...rest
-  } = options;
-  const {
-    facetMembership: _,
-    facetMembershipByPath: __,
-    facetOrder: ___,
-    ...own
-  } = rest;
+  const { ownerIndex, displayMode, layoutHints, layoutHintsByPath, edgeDirections, ...rest } =
+    options;
+  const { facetMembership: _, facetMembershipByPath: __, facetOrder: ___, ...own } = rest;
   const edges = new Map(
-    [...((edgeDirections as Map<string, string> | undefined) ?? [])].map(
-      ([key, direction]) => [
-        key,
-        { ...(core.blankStyles.defaultEdgeStyle as Json), direction },
-      ],
-    ),
+    [...((edgeDirections as Map<string, string> | undefined) ?? [])].map(([key, direction]) => [
+      key,
+      { ...(core.blankStyles.defaultEdgeStyle as Json), direction },
+    ]),
   );
   const styles = {
     ...core.blankStyles,
@@ -187,15 +152,7 @@ export function captureLayout(
   const plain = Object.fromEntries(
     Object.entries(own).filter(([, value]) => typeof value !== "function"),
   );
-  return captureRender([
-    slice,
-    styles,
-    undefined,
-    ownerIndex,
-    displayMode,
-    undefined,
-    plain,
-  ]);
+  return captureRender([slice, styles, undefined, ownerIndex, displayMode, undefined, plain]);
 }
 
 /**
@@ -232,8 +189,7 @@ export function restoreShared<T>(whole: T): T {
     }
     if (Array.isArray(value)) return value.map(restore);
     const { [SAME]: number, ...own } = value;
-    if (number !== undefined && byNumber.has(number))
-      return byNumber.get(number);
+    if (number !== undefined && byNumber.has(number)) return byNumber.get(number);
     for (const [k, v] of Object.entries(own)) own[k] = restore(v);
     if (number !== undefined) byNumber.set(number, own);
     return own;

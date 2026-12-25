@@ -32,22 +32,14 @@ export function differences(
       if (Math.abs(x - y) > tolerance) out.push(`${path || "."}: ${x} -> ${y}`);
       return;
     }
-    const both =
-      typeof a === "object" &&
-      typeof b === "object" &&
-      a !== null &&
-      b !== null;
+    const both = typeof a === "object" && typeof b === "object" && a !== null && b !== null;
     if (!both || Array.isArray(a) !== Array.isArray(b)) {
       if (a !== b) out.push(`${path || "."}: ${show(a)} -> ${show(b)}`);
       return;
     }
     const [m, n] = [a as Record<string, unknown>, b as Record<string, unknown>];
     for (const key of new Set([...Object.keys(m), ...Object.keys(n)])) {
-      walk(
-        m[key],
-        n[key],
-        Array.isArray(a) ? `${path}[${key}]` : `${path}.${key}`,
-      );
+      walk(m[key], n[key], Array.isArray(a) ? `${path}[${key}]` : `${path}.${key}`);
     }
   };
   walk(expected, actual, "");

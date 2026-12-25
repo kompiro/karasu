@@ -36,13 +36,9 @@ type Item = Record<string, unknown>;
  * What else a unit decides by. A call the program really makes has these in few
  * combinations, so rules about the others went unseen until they were changed too.
  */
-const FIELDS: Partial<
-  Record<RenderUnit, (items: Item[], random: Random) => void>
-> = {
+const FIELDS: Partial<Record<RenderUnit, (items: Item[], random: Random) => void>> = {
   "crossing-marks": (edges, random) => {
-    const ids = edges
-      .flatMap((e) => [e.trunkId, e.outTrunkId])
-      .filter((id) => id !== undefined);
+    const ids = edges.flatMap((e) => [e.trunkId, e.outTrunkId]).filter((id) => id !== undefined);
     ids.push("", "t");
     for (const edge of edges) {
       const bends = (edge.waypoints as unknown[] | undefined)?.length ?? 0;
@@ -66,18 +62,13 @@ const FIELDS: Partial<
 };
 
 /** The units whose input is a model's view: changed by what it says, not by coordinates. */
-const MUTATE_VIEW: Partial<
-  Record<RenderUnit, (args: unknown[], random: Random) => void>
-> = {
+const MUTATE_VIEW: Partial<Record<RenderUnit, (args: unknown[], random: Random) => void>> = {
   render: mutateRender,
   ...VIEW_MUTATIONS,
 };
 
 /** Changes what `FIELDS` names, and the order of the first list. */
-function mutateFields(
-  call: Pick<RenderInput, "unit" | "args">,
-  random: Random,
-): void {
+function mutateFields(call: Pick<RenderInput, "unit" | "args">, random: Random): void {
   const [items] = call.args;
   if (!Array.isArray(items)) return;
   FIELDS[call.unit]?.(items as Item[], random);
@@ -96,23 +87,15 @@ function mutate(args: unknown, random: (below: number) => number): unknown {
     if (Array.isArray(value)) {
       const items = value.map((v) => walk(v, depth + 1));
       // Only a list of edges, labels or cards: a line with one point left is no line.
-      if (depth === 1 && items.length > 2 && random(4) === 0)
-        items.splice(random(items.length), 1);
+      if (depth === 1 && items.length > 2 && random(4) === 0) items.splice(random(items.length), 1);
       return items;
     }
     return Object.fromEntries(
       Object.entries(value).map(([key, v]) => {
-        if (
-          typeof v !== "number" ||
-          !COORDINATES.has(key) ||
-          random(rarity) !== 0
-        )
+        if (typeof v !== "number" || !COORDINATES.has(key) || random(rarity) !== 0)
           return [key, walk(v, depth + 1)];
         const moved = v + (STEPS[random(STEPS.length)] ?? 0);
-        return [
-          key,
-          key === "width" || key === "height" ? Math.max(1, moved) : moved,
-        ];
+        return [key, key === "width" || key === "height" ? Math.max(1, moved) : moved];
       }),
     );
   };
@@ -128,14 +111,12 @@ function* derivedCalls(calls: readonly RenderInput[]): Generator<RenderInput> {
   const digest = (...parts: unknown[]) =>
     createHash("md5").update(JSON.stringify(parts)).digest("base64");
   for (const { unit, args, kind, hidden } of calls) {
-    const [file, sheets, options] = args as [
-      unknown,
-      unknown,
-      Record<string, unknown>,
-    ];
+    const [file, sheets, options] = args as [unknown, unknown, Record<string, unknown>];
     const { theme, annotationBadgeLabels, displayMode } = options;
     const look = { theme, annotationBadgeLabels, displayMode };
     const own = { kind, hidden };
+    // A changed model is drawn whole; its parts are asked about for every other one.
+    const isAsked = kind !== "mutated" || digest(args) < "V";
     if (unit === "bundle") {
       const random = randomFrom(digest(args));
       const settings = { ...look, ...settingsFor(file, random) };
@@ -146,11 +127,11 @@ function* derivedCalls(calls: readonly RenderInput[]): Generator<RenderInput> {
         kind: "mutated",
       };
     }
-    if (!seen.has(digest(file, sheets, look))) {
+    if (isAsked && !seen.has(digest(file, sheets, look))) {
       seen.add(digest(file, sheets, look));
       yield { ...own, unit: "styles", args: [file, sheets, look] };
     }
-    if (seen.has(digest(file))) continue;
+    if (!isAsked || seen.has(digest(file))) continue;
     seen.add(digest(file));
     for (const derived of DERIVED) {
       if (derived !== "styles") yield { ...own, unit: derived, args: [file] };
@@ -192,15 +173,11 @@ export function buildRenderCorpus(
   });
   const mutateCall = mutateModel(rulesOf(ofModels));
   const fromProgram = byDigest.flatMap(({ line, digest }) => {
-    const { reviewed, ...call } = JSON.parse(line) as Pick<
-      RenderInput,
-      "unit" | "args"
-    > & {
+    const { reviewed, ...call } = JSON.parse(line) as Pick<RenderInput, "unit" | "args"> & {
       reviewed?: boolean;
     };
     // The rules are planted by what these show, so none is hidden or changed.
-    if (reviewed)
-      return [{ ...call, kind: "reviewed" as const, hidden: false }];
+    if (reviewed) return [{ ...call, kind: "reviewed" as const, hidden: false }];
     // A changed call is hidden with the one it was made from.
     const hidden = isHidden(line);
     const random = randomFrom(digest);
@@ -211,9 +188,7 @@ export function buildRenderCorpus(
         ? structuredClone(call.args)
         : (mutate(call.args, random) as unknown[]);
       const changed = { unit: call.unit, args };
-      const mutateView = OF_MODEL.includes(call.unit)
-        ? mutateCall
-        : MUTATE_VIEW[call.unit];
+      const mutateView = OF_MODEL.includes(call.unit) ? mutateCall : MUTATE_VIEW[call.unit];
       if (mutateView) mutateView(changed.args, random);
       // One copy keeps everything but the coordinates.
       else if (copy > 0) mutateFields(changed, random);

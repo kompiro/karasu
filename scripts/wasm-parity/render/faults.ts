@@ -15,18 +15,14 @@ type Routed = {
   edges: { waypoints?: Json[]; trunkId?: string }[];
   nodes: Map<string, Json>;
 };
-const routes = (change: (value: Routed) => void) => (value: unknown) =>
-  change(value as Routed);
-const marks = (change: (value: Marks) => void) => (value: unknown) =>
-  change(value as Marks);
-const labels = (change: (value: Placed) => void) => (value: unknown) =>
-  change(value as Placed);
+const routes = (change: (value: Routed) => void) => (value: unknown) => change(value as Routed);
+const marks = (change: (value: Marks) => void) => (value: unknown) => change(value as Marks);
+const labels = (change: (value: Placed) => void) => (value: unknown) => change(value as Placed);
 
 /** Moves the first coordinate found below `value`. */
 function shift(value: unknown, by: number): boolean {
   if (value === null || typeof value !== "object") return false;
-  if (value instanceof Map)
-    return [...value.values()].some((v) => shift(v, by));
+  if (value instanceof Map) return [...value.values()].some((v) => shift(v, by));
   const node = value as Json;
   if (typeof node.x === "number") {
     node.x += by;
@@ -50,16 +46,11 @@ const svg = (change: (svg: string) => string) => (value: unknown) => {
 };
 
 /** Changes the first field below `value` with one of these names that `change` can change. */
-function inFirst(
-  value: unknown,
-  fields: string[],
-  change: (found: unknown) => boolean,
-): boolean {
+function inFirst(value: unknown, fields: string[], change: (found: unknown) => boolean): boolean {
   if (value === null || typeof value !== "object") return false;
   const entries = value instanceof Map ? [...value] : Object.entries(value);
   return entries.some(
-    ([key, v]) =>
-      (fields.includes(String(key)) && change(v)) || inFirst(v, fields, change),
+    ([key, v]) => (fields.includes(String(key)) && change(v)) || inFirst(v, fields, change),
   );
 }
 const lose = (list: unknown) => Array.isArray(list) && list.pop() !== undefined;
@@ -84,23 +75,11 @@ const mistake = (found: unknown) => {
   first.of++;
   return true;
 };
-const PAGES: RenderUnit[] = [
-  "system-pages",
-  "entity-pages",
-  "deploy-pages",
-  "org-pages",
-];
+const PAGES: RenderUnit[] = ["system-pages", "entity-pages", "deploy-pages", "org-pages"];
 const CARDS = ["childNodes", "containers", "teams"];
 
 /** The units that answer an SVG. */
-const DRAWN: RenderUnit[] = [
-  "render",
-  "deploy",
-  "org",
-  "org-tree",
-  "team-graph",
-  "matrix",
-];
+const DRAWN: RenderUnit[] = ["render", "deploy", "org", "org-tree", "team-graph", "matrix"];
 
 export const RENDER_FAULTS: Record<
   string,
@@ -152,10 +131,7 @@ export const RENDER_FAULTS: Record<
   },
   "a bend left out": {
     units: ["routing"],
-    plant: routes(
-      ({ edges }) =>
-        void edges.find((e) => e.waypoints?.length)?.waypoints?.pop(),
-    ),
+    plant: routes(({ edges }) => void edges.find((e) => e.waypoints?.length)?.waypoints?.pop()),
   },
   "an edge off its trunk": {
     units: ["routing"],
@@ -203,9 +179,7 @@ export const RENDER_FAULTS: Record<
   },
   "an element drawn later": {
     units: DRAWN,
-    plant: svg((s) =>
-      s.replace(/(<rect [^>]*\/>)([\s\S]*)(<\/svg>)$/, "$2$1$3"),
-    ),
+    plant: svg((s) => s.replace(/(<rect [^>]*\/>)([\s\S]*)(<\/svg>)$/, "$2$1$3")),
   },
   "a wrong text": {
     units: DRAWN,
@@ -214,14 +188,11 @@ export const RENDER_FAULTS: Record<
   "a line somewhere else": {
     // A matrix has no path.
     units: DRAWN.filter((unit) => unit !== "matrix"),
-    plant: svg((s) =>
-      s.replace(/ d="M\s*(-?\d+)/, (_, x) => ` d="M${Number(x) + 1}`),
-    ),
+    plant: svg((s) => s.replace(/ d="M\s*(-?\d+)/, (_, x) => ` d="M${Number(x) + 1}`)),
   },
   "a lost diagnostic": {
     units: ["render"],
-    plant: (value) =>
-      void (value as { diagnostics: unknown[] }).diagnostics.pop(),
+    plant: (value) => void (value as { diagnostics: unknown[] }).diagnostics.pop(),
   },
   "a card of a page lost": {
     units: PAGES,
@@ -249,16 +220,13 @@ export const RENDER_FAULTS: Record<
   },
   "a row or a dependency lost": {
     units: ["tables"],
-    plant: (v) =>
-      void (inFirst(v, ["rows"], lose) || inFirst(v, ["dependencies"], lose)),
+    plant: (v) => void (inFirst(v, ["rows"], lose) || inFirst(v, ["dependencies"], lose)),
   },
   "a style of a node lost": {
     units: ["styles"],
     plant: (v) =>
       void inFirst(v, ["nodesByPath"], (map) =>
-        (map as Map<string, unknown>).delete(
-          [...(map as Map<string, unknown>).keys()][0]!,
-        ),
+        (map as Map<string, unknown>).delete([...(map as Map<string, unknown>).keys()][0]!),
       ),
   },
   "styles in another order": {

@@ -11,8 +11,8 @@ import { resolveStyles } from "../../../packages/core/src/resolver/style-resolve
 import { corePartsOf } from "./core-parts.ts";
 import { encode } from "./encode.ts";
 import { CHANGES } from "./reviewed-changes.ts";
-import { REVIEWED } from "./reviewed-now.ts";
-import { RENDER_UNITS, type RenderUnit } from "./units.ts";
+import { REVIEWED, WHOLE } from "./reviewed-now.ts";
+import { FAMILIES, RENDER_UNITS, type RenderUnit } from "./units.ts";
 
 const dir = process.env.KARASU_RECORD_DIR;
 if (dir === undefined) throw new Error("KARASU_RECORD_DIR is not set");
@@ -31,15 +31,12 @@ function flush(): void {
 const core = corePartsOf(ports, registry, resolveStyles);
 
 /** Called before the function runs; what it returns is called once that is over. */
-function record(
-  unit: RenderUnit,
-  args: unknown[],
-  name: string,
-): (() => void) | undefined {
+function record(unit: RenderUnit, args: unknown[], name: string): (() => void) | undefined {
+  if (WHOLE.only && !FAMILIES.model!.includes(unit)) return undefined;
   const { also, alsoOften, often, ...own } = RENDER_UNITS[unit];
   const other = also?.find((source) => source.name === name);
   const reviewed = REVIEWED.size > 0;
-  const isModel = alsoOften === true && MODELS;
+  const isModel = MODELS && (alsoOften === true || WHOLE.only);
   if (often !== undefined && (alsoOften || !other) && !reviewed && !isModel) {
     const nth = (calls.get(unit) ?? 0) + 1;
     calls.set(unit, nth);
