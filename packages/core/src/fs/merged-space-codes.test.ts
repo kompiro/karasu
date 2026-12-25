@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { InMemoryFileSystemProvider } from "./in-memory-provider";
+import type { ImportForm, NamedEntryForm } from "./import-form";
 import { MERGED_SPACE_REFERENCE_CODES, type MergedSpaceReferenceCode } from "./merged-space-codes";
 import { compileProject } from "../compile/compile";
 
@@ -15,8 +16,9 @@ import { compileProject } from "../compile/compile";
 // all, so a merged-model check that never runs, runs twice, or reads a space a
 // merge path did not fill goes red.
 //
-// The import shapes are a list kept here; the resolver has no closed set of
-// them (see TPL-1381).
+// The import shapes are keyed by the forms the resolver switches on
+// (`ImportForm` and `NamedEntryForm`), so a form added there does not typecheck
+// until it has a shape here, and that shape runs through every row.
 
 interface Fixture {
   /** The importing file's own declarations. */
@@ -159,34 +161,51 @@ const FIXTURES = {
 
 type Shape = (fixture: Fixture) => { files: Record<string, string>; imported: string } | null;
 
-/**
- * The ways the imported half reaches the entry. `imported` is the path the
- * variant is written to. A named shape returns null for a fixture whose half
- * a named import cannot carry.
- */
-const SHAPES: Record<string, Shape> = {
-  "whole-file import": (f) => ({
-    files: { "index.krs": `import "b.krs"\n${f.entry}` },
-    imported: "b.krs",
-  }),
-  "directory import": (f) => ({
-    files: { "index.krs": `import "lib/"\n${f.entry}` },
-    imported: "lib/b.krs",
-  }),
-  "named import, bare id": (f) =>
+/** A named import, for each way an entry can name its node. */
+const NAMED_SHAPES = {
+  "bare-id": (f) =>
     "bare" in f.named
       ? {
           files: { "index.krs": `import { ${f.named.bare} } from "b.krs"\n${f.entry}` },
           imported: "b.krs",
         }
       : null,
-  "named import, path": (f) =>
+  path: (f) =>
     "bare" in f.named && f.named.path
       ? {
           files: { "index.krs": `import { ${f.named.path} } from "b.krs"\n${f.entry}` },
           imported: "b.krs",
         }
       : null,
+} satisfies Record<NamedEntryForm, Shape>;
+
+/** The shapes of each import form, by the name its rows carry. */
+const FORM_SHAPES = {
+  wildcard: {
+    "whole-file import": (f) => ({
+      files: { "index.krs": `import "b.krs"\n${f.entry}` },
+      imported: "b.krs",
+    }),
+  },
+  directory: {
+    "directory import": (f) => ({
+      files: { "index.krs": `import "lib/"\n${f.entry}` },
+      imported: "lib/b.krs",
+    }),
+  },
+  named: {
+    "named import, bare id": NAMED_SHAPES["bare-id"],
+    "named import, path": NAMED_SHAPES.path,
+  },
+} satisfies Record<ImportForm, Record<string, Shape>>;
+
+/**
+ * The ways the imported half reaches the entry. `imported` is the path the
+ * variant is written to. A named shape returns null for a fixture whose half
+ * a named import cannot carry.
+ */
+const SHAPES: Record<string, Shape> = {
+  ...Object.assign({}, ...Object.values(FORM_SHAPES)),
   // The relation itself sits in an imported file and its target in another
   // (TPL-2169 item 3): the entry holds nothing but the two imports.
   "both halves imported from sibling files": (f) => ({

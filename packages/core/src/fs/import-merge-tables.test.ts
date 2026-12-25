@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { InMemoryFileSystemProvider } from "./in-memory-provider";
+import type { ImportForm } from "./import-form";
 import { ImportResolver, type ResolvedProject } from "./import-resolver";
 import { Parser } from "../parser/parser";
 import { createEmptyKrsFile } from "../types/ast";
@@ -21,8 +22,10 @@ import type { DiagnosticParamsByCode, KrsFile } from "../types/ast";
 //    id, so a block kind that starts reopening without joining `REOPEN` goes
 //    red too.
 //
-// The import shapes are a list kept here: the resolver has no closed set of
-// them to enumerate. What is closed is the set of `KrsFile` arrays.
+// The import shapes are built from `FORMS`, which is keyed by the forms the
+// resolver switches on (`ImportForm`): a form added there does not typecheck
+// until it has a row, and that row is reached alone, twice, and through a cycle
+// (TPL-1381).
 
 type ArrayKeys<T> = {
   // An optional array counts too; the key check below then needs createEmptyKrsFile to set it.
@@ -102,50 +105,80 @@ function errors(result: ResolvedProject): string[] {
   return result.diagnostics.filter((d) => d.severity === "error").map((d) => d.code);
 }
 
+/** A project whose entry is `index.krs`. `lib` is where the case's source sits. */
+interface Shape {
+  lib: string;
+  files: Record<string, string>;
+}
+
+interface FormCase {
+  /** What the rows call the form. */
+  name: string;
+  /** Where the imported file sits. */
+  lib: string;
+  /** The line that imports it, from a file beside `index.krs`. */
+  line: string;
+  /** Whether the line brings the whole file, or only the nodes it names. */
+  whole: boolean;
+}
+
+/** One case per import form the resolver has. */
+const FORMS = {
+  wildcard: { name: "whole-file", lib: "lib.krs", line: `import "lib.krs"\n`, whole: true },
+  directory: { name: "directory", lib: "lib/one.krs", line: `import "lib/"\n`, whole: true },
+  named: {
+    name: "named",
+    lib: "lib.krs",
+    line: `import { Anchor } from "lib.krs"\n`,
+    whole: false,
+  },
+} satisfies Record<ImportForm, FormCase>;
+
+const FORM_CASES: FormCase[] = Object.values(FORMS);
+
+/** Each form as the only import of the file. */
+const ONCE: Record<string, Shape> = Object.fromEntries(
+  FORM_CASES.map(({ name, lib, line }) => [
+    `${name} import`,
+    { lib, files: { "index.krs": line } },
+  ]),
+);
+
 /**
- * The ways a file's content can reach the entry. `lib` is where the case's
- * source sits; `files` are the other files, with the entry at `index.krs`.
- * The shapes that reach `lib.krs` twice answer the second reach from the
- * resolver's per-file cache (`resolvedCache`), which exercises TPL-1383 items
- * 2 and 3 for that cache.
+ * Each form beside a whole-file import of the same file, so that the file is
+ * reached twice. The second reach is answered from the resolver's per-file
+ * cache (`resolvedCache`), which exercises TPL-1383 items 2 and 3 for that
+ * cache.
  */
-const SHAPES: Record<string, { lib: string; files: Record<string, string> }> = {
-  "whole-file import": {
-    lib: "lib.krs",
-    files: { "index.krs": `import "lib.krs"\n` },
-  },
-  "directory import": {
-    lib: "lib/one.krs",
-    files: { "index.krs": `import "lib/"\n` },
-  },
-  "named, then whole-file import of the same file": {
-    lib: "lib.krs",
-    files: {
-      "index.krs": `import { Anchor } from "lib.krs"\nimport "lib.krs"\n`,
-    },
-  },
-  "whole-file, then named import of the same file": {
-    lib: "lib.krs",
-    files: {
-      "index.krs": `import "lib.krs"\nimport { Anchor } from "lib.krs"\n`,
-    },
-  },
-  "diamond: a named branch, then a whole-file branch (cached re-reach)": {
-    lib: "lib.krs",
-    files: {
-      "index.krs": `import "a.krs"\nimport "b.krs"\n`,
-      "a.krs": `import { Anchor } from "lib.krs"\n`,
-      "b.krs": `import "lib.krs"\n`,
-    },
-  },
-  "diamond: two whole-file branches (cached re-reach)": {
-    lib: "lib.krs",
-    files: {
-      "index.krs": `import "a.krs"\nimport "b.krs"\n`,
-      "a.krs": `import "lib.krs"\n`,
-      "b.krs": `import "lib.krs"\n`,
-    },
-  },
+const TWICE: Record<string, Shape> = Object.fromEntries(
+  FORM_CASES.flatMap(({ name, lib, line }) => {
+    const whole = `import "${lib}"\n`;
+    return [
+      [
+        `${name}, then whole-file import of the same file`,
+        { lib, files: { "index.krs": line + whole } },
+      ],
+      [
+        `whole-file, then ${name} import of the same file`,
+        { lib, files: { "index.krs": whole + line } },
+      ],
+      [
+        `diamond: a ${name} branch, then a whole-file branch (cached re-reach)`,
+        {
+          lib,
+          files: { "index.krs": `import "a.krs"\nimport "b.krs"\n`, "a.krs": line, "b.krs": whole },
+        },
+      ],
+    ];
+  }),
+);
+
+/** The shapes that bring the whole file across, whatever else they do. */
+const SHAPES: Record<string, Shape> = {
+  ...Object.fromEntries(
+    FORM_CASES.filter((f) => f.whole).map(({ name }) => [`${name} import`, ONCE[`${name} import`]]),
+  ),
+  ...TWICE,
 };
 
 /**
@@ -167,7 +200,7 @@ async function project(files: Record<string, string>): Promise<InMemoryFileSyste
 
 async function resolveShape(
   c: SourceCase,
-  shape: { lib: string; files: Record<string, string> },
+  shape: Shape,
 ): Promise<{ alone: ResolvedProject; merged: ResolvedProject }> {
   const beside = Object.fromEntries(
     Object.entries(c.files ?? {}).map(([name, content]) => [`${dirOf(shape.lib)}${name}`, content]),
@@ -233,14 +266,7 @@ describe("every top-level KrsFile array reaches the importer (TPL-1383, TPL-2169
   // `styleImports` reaching the merged model is half of item 4: the sheet must
   // also be loaded into the cascade. Named imports carry the file's sheets too,
   // though they carry only the named nodes.
-  const styleShapes = {
-    ...SHAPES,
-    "named import only": {
-      lib: "lib.krs",
-      files: { "index.krs": `import { Anchor } from "lib.krs"\n` },
-    },
-  };
-  it.each(Object.entries(styleShapes))(
+  it.each(Object.entries({ ...ONCE, ...TWICE }))(
     "%s: a sheet the imported file @imports is in the cascade, once",
     async (_name, shape) => {
       const { merged } = await resolveShape(TOP_LEVEL.styleImports, shape);
@@ -248,6 +274,35 @@ describe("every top-level KrsFile array reaches the importer (TPL-1383, TPL-2169
       expect(merged.styleSheets.map((s) => s.sheetId)).toEqual([
         `/p/${dirOf(shape.lib)}lib.krs.style`,
       ]);
+    },
+  );
+});
+
+// ─── S5: re-reach and cycles, by import form (TPL-1381) ──────────────────────
+
+describe("only a true cycle draws circular-import, whatever the import form (TPL-1381)", () => {
+  const circular = (result: ResolvedProject) =>
+    result.diagnostics.filter((d) => d.code === "circular-import");
+
+  it.each(Object.entries(TWICE))(
+    "%s: reaching a file twice is not a cycle",
+    async (_name, shape) => {
+      const { merged } = await resolveShape(TOP_LEVEL.services, shape);
+      expect(circular(merged)).toEqual([]);
+    },
+  );
+
+  it.each(FORM_CASES)(
+    "a $name import of a file that imports back is one",
+    async ({ lib, line }) => {
+      const fs = await project({
+        // `a.krs` starts the cycle, so no file of it is the entry a directory import leaves out.
+        "index.krs": `import "a.krs"\n`,
+        "a.krs": line,
+        [lib]: `import "${"../".repeat(lib.split("/").length - 1)}a.krs"\n${ANCHOR}`,
+      });
+      const result = await new ImportResolver(fs).resolve("/p/index.krs");
+      expect(circular(result).map((d) => d.params)).toEqual([{ filePath: "/p/a.krs" }]);
     },
   );
 });
