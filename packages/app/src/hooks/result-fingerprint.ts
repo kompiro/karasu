@@ -55,6 +55,14 @@ export function computeViewResultFingerprint(args: {
    * in for the matrix to see it.
    */
   physicalTargets?: PhysicalTargetIndex;
+  /**
+   * Optional. The other state the view publishes beside its drawing. An edit
+   * can change it alone: an empty model and an org-only one both draw "No
+   * nodes to render" in the system view, and a usecase added below the open
+   * level draws nothing. Without it the tab switch, the Group-by menu, the
+   * outline and the CRUD matrix keep the previous model's values (#4314).
+   */
+  model?: object;
 }): string {
   // U+001F (Unit Separator) cannot appear in JSON-encoded strings —
   // JSON.stringify escapes control characters — and karasu's SVG output
@@ -67,7 +75,19 @@ export function computeViewResultFingerprint(args: {
     ? JSON.stringify(Array.from(args.nodeMetadataByPath.entries()))
     : "";
   const targetsSegment = args.physicalTargets ? physicalTargetsSignature(args.physicalTargets) : "";
-  return `${args.svg}${SEP}${JSON.stringify(args.warnings)}${SEP}${JSON.stringify(args.diagnostics)}${SEP}${metadataSegment}${SEP}${byPathSegment}${SEP}${targetsSegment}`;
+  const modelSegment = args.model ? modelSignature(args.model) : "";
+  return `${args.svg}${SEP}${JSON.stringify(args.warnings)}${SEP}${JSON.stringify(args.diagnostics)}${SEP}${metadataSegment}${SEP}${byPathSegment}${SEP}${targetsSegment}${SEP}${modelSegment}`;
+}
+
+/**
+ * JSON with maps spelled out, and without source positions: moving a block down
+ * a line changes nothing the views show, and must not cost a re-render.
+ */
+function modelSignature(model: object): string {
+  return JSON.stringify(model, (key, value: unknown) => {
+    if (key === "loc") return undefined;
+    return value instanceof Map ? Array.from(value.entries()) : value;
+  });
 }
 
 /** What the matrix shows of the target index: keys, kinds and labels, without source positions. */

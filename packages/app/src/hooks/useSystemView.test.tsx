@@ -862,6 +862,67 @@ organization Acme {
     vi.useRealTimers();
   });
 
+  // Each edit leaves the drawing, the warnings and the metadata as they were, so
+  // only the published model can tell the two apart (#4314).
+  const SHOP = "system Shop { service A { domain D { usecase U {} } } service B {} }\n";
+  it.each([
+    ["organizations", "", "organization A { team T { member x {} } }"],
+    ["an empty deploy block", "", "deploy Prod {}"],
+    ["a boundary", SHOP, `${SHOP}boundary c { contains A }`],
+    ["a facet", SHOP, `${SHOP}facet pii { label "Personal data" }`],
+    ["a usecase below the open level", SHOP, SHOP.replace("U {}", "U {} usecase V {}")],
+  ])("publishes %s when it is added and when it is removed", async (_name, without, withIt) => {
+    vi.useFakeTimers();
+    const modelOf = (view: ReturnType<typeof useSystemView>) => ({
+      hasDeployDiagram: view.hasDeployDiagram,
+      hasOrgDiagram: view.hasOrgDiagram,
+      hasBoundaries: view.hasBoundaries,
+      facets: view.facets,
+      facetOverview: view.facetOverview,
+      systems: view.systems,
+      nodeFileIndex: [...view.nodeFileIndex],
+    });
+    const freshModel = async (source: string) => {
+      const freshFs = makeFs(source);
+      const { result, unmount } = renderHook(() => useSystemView(ENTRY, freshFs, []));
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      const model = modelOf(result.current);
+      unmount();
+      return model;
+    };
+    const fs = makeFs(without);
+    const { result } = renderHook(() => useSystemView(ENTRY, fs, []));
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    const drawn = result.current.svg;
+    for (const source of [withIt, without]) {
+      const expected = await freshModel(source);
+      expect(modelOf(result.current)).not.toEqual(expected);
+      await act(async () => {
+        await fs.writeFile(ENTRY, source);
+        result.current.recompile();
+      });
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(result.current.svg).toBe(drawn);
+      expect(modelOf(result.current)).toEqual(expected);
+    }
+    vi.useRealTimers();
+  });
+
+  it("keeps the published model when an edit only moves it down a line", async () => {
+    vi.useFakeTimers();
+    const fs = makeFs(SHOP);
+    const { result } = renderHook(() => useSystemView(ENTRY, fs, []));
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    const { systems } = result.current;
+    await act(async () => {
+      await fs.writeFile(ENTRY, `\n${SHOP}`);
+      result.current.recompile();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(result.current.systems).toBe(systems);
+    vi.useRealTimers();
+  });
+
   // #3179: the diagnostics panel reads a new entry as a model being opened.
   it("settles on the new entry even when it compiles to the same view, or fails to", async () => {
     vi.useFakeTimers();
