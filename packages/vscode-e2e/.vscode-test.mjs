@@ -10,8 +10,8 @@ export default defineConfig({
   workspaceFolder: path.join(here, "fixtures/workspace"),
   extensionDevelopmentPath: path.join(here, "..", "vscode"),
   // Track upstream stable so each weekly VS Code release is exercised by
-  // this suite. The CI cache key intentionally does not pin a version, so
-  // a fresh download happens whenever the stable channel ships.
+  // this suite. The CI cache key holds the newest stable version, so a
+  // release misses the cache and is downloaded once.
   version: "stable",
   mocha: {
     ui: "bdd",

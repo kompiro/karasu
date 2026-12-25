@@ -83,13 +83,27 @@ jobs:
             libnss3 libgbm1 libxshmfence1 libgtk-3-0 libasound2t64 \
             libxss1 libxkbfile1 libsecret-1-0 xvfb
 
+      # The suite runs the newest stable VS Code. `vscode-test` asks this same
+      # API which one that is, and skips the download when the folder of that
+      # version is there. With the version in the key, a new stable misses the
+      # cache and is downloaded, so there are no `restore-keys`: another version
+      # is of no use. Without an answer the cache is skipped, not the tests.
+      - name: Find the newest stable VS Code
+        id: vscode-stable
+        run: |
+          version="$(curl -fsS --retry 3 --max-time 30 'https://update.code.visualstudio.com/api/releases/stable?released=true' | jq -Rsr '(fromjson? // []) | .[0]? // ""')"
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Could not read the newest stable VS Code version; its download is not cached in this run."
+          fi
+
       - name: Cache VS Code download
+        if: steps.vscode-stable.outputs.version != ''
         uses: actions/cache@v6.1.0
         with:
-          path: ~/.vscode-test
-          key: ${{ runner.os }}-vscode-test-${{ hashFiles('.github/workflows/vscode-e2e.yml', 'packages/vscode-e2e/.vscode-test.mjs') }}
-          restore-keys: |
-            ${{ runner.os }}-vscode-test-
+          path: packages/vscode-e2e/.vscode-test/vscode-linux-x64-${{ steps.vscode-stable.outputs.version }}
+          key: ${{ runner.os }}-vscode-stable-${{ steps.vscode-stable.outputs.version }}
 
       - name: Run extension host smoke tests
         id: run-tests

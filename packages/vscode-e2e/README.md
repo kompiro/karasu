@@ -38,6 +38,10 @@ weekly run opens, updates or closes an Issue labelled `ci: weekly-vscode-e2e`;
 after a fix, `gh workflow run vscode-e2e.yml` on `main` does the same without
 waiting a week.
 
+The extension host job caches the VS Code download under the newest stable
+version, so a run downloads it only when no earlier run it can see has saved that
+version: one on `main`, or one of the same PR.
+
 ## Marketplace screenshots
 
 `capture-screenshots.mjs` is an on-demand generator (Issue #1671) — **not** a
