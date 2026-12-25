@@ -18,7 +18,7 @@ use super::legend_footer::LegendOptions;
 use super::node_style::resolve_node_style;
 use super::palette::Theme;
 use super::port_frame::{NodePorts, Ports};
-use super::resolved_styles::{EdgeDirection, ResolvedStyles};
+use super::resolved_styles::ResolvedStyles;
 use crate::ordered_map::OrderedMap;
 pub use crate::view::krs_file::Membership;
 use crate::view::model::Model;
@@ -28,7 +28,7 @@ pub struct LayoutOptions<'a> {
     pub styles: &'a ResolvedStyles,
     pub icons: &'a Icons,
     /// The directions the edge styles hint at.
-    pub directions: EdgeDirections,
+    pub directions: EdgeDirections<'a>,
     pub display_mode: DisplayMode,
     /// The owning team, by its key or its bare id, by the path of the node.
     pub owner_index: Option<&'a OrderedMap<String, String>>,
@@ -144,15 +144,11 @@ impl<'a> LayoutOptions<'a> {
         deployed: &'a [String],
         render: &'a RenderOptions,
     ) -> Self {
-        let hinted = styles.edges.entries().iter();
-        let hinted = hinted.filter(|(_, style)| style.direction != EdgeDirection::Auto);
         Self {
             model,
             styles,
             icons,
-            directions: hinted
-                .map(|(key, style)| (key.clone(), style.direction))
-                .collect(),
+            directions: EdgeDirections::of(&styles.edges),
             display_mode,
             owner_index,
             deployed: deployed.iter().map(String::as_str).collect(),

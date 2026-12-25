@@ -330,3 +330,44 @@ export function compile(
   sheets: readonly object[],
   options?: object,
 ): CompiledModel;
+
+/** What a function that draws all levels of a model into one SVG takes, by its name. */
+export interface BundleOptions {
+  bundle:
+    | "buildDrillDownSvg"
+    | "buildDrillDownSvgOrg"
+    | "buildAllViewsSvg"
+    | "buildAllLayersSvg"
+    | "buildAllLayersSvgOrg"
+    | "renderEntityView";
+  displayMode?: string;
+  emptyStateLabels?: object;
+  theme?: string;
+  annotationBadgeLabels?: object;
+  groupBy?: string;
+  selectedFacets?: readonly string[];
+  /** The text of one more sheet, which comes after the parsed ones. */
+  styleSource?: string;
+  /** Of `renderEntityView` alone. */
+  viewPath?: readonly string[];
+}
+
+/**
+ * What the function named by `options.bundle` returns. `sheets` are the parsed ones of the
+ * author, which `buildAllViewsSvg` alone takes.
+ */
+export function bundle(
+  krsFile: object,
+  sheets: readonly object[],
+  options: BundleOptions,
+): {
+  svg: string;
+  diagnostics: object[];
+  /** Of `renderEntityView` alone. */
+  hasContent?: boolean;
+  /**
+   * Of `buildAllViewsSvg` alone: the `Warning`s about the styles. They follow those about
+   * the model in the `warnings` of the function.
+   */
+  styleWarnings?: object[];
+};

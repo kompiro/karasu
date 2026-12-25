@@ -26,7 +26,7 @@ pub struct Settings {
     pub theme: Theme,
     pub display_mode: DisplayMode,
     annotation_badge_labels: BadgeLabels,
-    empty_state_labels: EmptyStateLabels,
+    pub empty_state_labels: EmptyStateLabels,
     pub group_by: Option<GroupAxis>,
     selected_facets: Vec<String>,
 }
@@ -56,6 +56,7 @@ impl Settings {
                 view_scope: None,
                 style_sheets: sheets.to_vec(),
                 usage: has_legend.then(|| LegendUsage::of(&file.model, &file.lists)),
+                ..LegendOptions::default()
             },
             ..RenderOptions::default()
         }

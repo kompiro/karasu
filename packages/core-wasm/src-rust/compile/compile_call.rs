@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::client_storage_metadata::StorageUsecases;
 use super::deploy_node_metadata::{UnitMetadata, deploy_node_metadata};
+use super::findings::Finding;
 use super::node_metadata::{MetadataSources, PageMetadata};
 use super::settings::{Settings, legend_scope};
 use crate::group_key::collapsed_team_keys;
@@ -20,16 +21,15 @@ use crate::render::layout_options::LayoutOptions;
 use crate::render::layout_types::GroupAxis;
 use crate::render::org_card::DiffStates;
 use crate::render::org_renderer::OrgPage;
-use crate::render::render_call::{Diagnostic, draw_view};
+use crate::render::render_call::draw_view;
 use crate::render::resolved_styles::{ResolvedStyles, StyleWarning};
 use crate::render::system_anchor_paths::{ModelAnchorIds, model_anchor_ids, system_anchor_paths};
-use crate::resolver::canonical_id::{
-    AmbiguousEdgeBase, DuplicateEdgeId, assign_edge_canonical_ids, duplicate_edge_ids,
-};
+use crate::resolver::canonical_id::{assign_edge_canonical_ids, duplicate_edge_ids};
 use crate::resolver::style_resolver::{Cascade, Styled, resolve_styles, view_spelled_edges};
 use crate::spec::physical_targets::PhysicalTargets;
 use crate::style::cascade::StyleSheet;
 use crate::view::deploy_model::{DeployModel, DeployUnit};
+use crate::view::drill_levels::SystemLevels;
 use crate::view::krs_file::KrsFile;
 use crate::view::model::{EdgeAt, NodeAt};
 use crate::view::org_view_extract::extract_org_view;
@@ -80,14 +80,6 @@ pub struct CompileAnswer {
     style_warnings: Vec<StyleWarning>,
     #[serde(flatten)]
     view: ViewAnswer,
-}
-
-#[derive(Serialize)]
-#[serde(untagged)]
-enum Finding {
-    Duplicate(DuplicateEdgeId),
-    Ambiguous(AmbiguousEdgeBase),
-    Drawing(Diagnostic),
 }
 
 #[derive(Serialize)]
@@ -183,7 +175,7 @@ impl SystemFacts {
 }
 
 /// The units of a page in the order their styles are resolved in.
-fn units_of<'d>(deploy: &'d DeployModel, slice: &DeployViewSlice) -> Vec<&'d DeployUnit> {
+pub fn units_of<'d>(deploy: &'d DeployModel, slice: &DeployViewSlice) -> Vec<&'d DeployUnit> {
     let contained = slice.containers.iter().flat_map(|own| &own.units);
     let units = contained.chain(&slice.unclassified_units);
     units.map(|&at| &deploy[at]).collect()
@@ -375,7 +367,7 @@ impl Context<'_> {
             team_diffs: &OrderedMap::default(),
         };
         let svg = page.render();
-        let mut extractor = ViewExtractor::new(model, &lists);
+        let mut levels = SystemLevels::new(ViewExtractor::new(model, &lists));
         CompileAnswer {
             svg,
             diagnostics: Vec::new(),
@@ -383,7 +375,7 @@ impl Context<'_> {
             view: ViewAnswer::Org(Box::new(OrgAnswer {
                 styles,
                 anchor_ids,
-                system_anchor_paths: system_anchor_paths(&mut extractor, &indexes.node_path_index),
+                system_anchor_paths: system_anchor_paths(&mut levels, &indexes.node_path_index),
             })),
         }
     }

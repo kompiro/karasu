@@ -163,7 +163,7 @@ impl<'a> SingleCanvas<'a> {
         let grouping = prepare_canvas_grouping(view, cards, options, membership.as_ref(), &scope);
         let grouped = grouping.layers.as_ref();
         let grouped = grouped.map(|grouped| grouped.layers.clone());
-        let directions = &options.directions;
+        let directions = options.directions;
         let (layers, forced) =
             compute_layers(&grouping.nodes, &grouping.edges, grouped, directions);
         Self {

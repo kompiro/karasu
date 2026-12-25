@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::value::to_raw_value;
 
-use super::anchored_edges::{anchored_edges_of, container_canvas_edges, derived_edge, with_target};
+use super::anchored_edges::{anchored_edges_of, canvas_edges_beside, derived_edge, with_target};
 use super::edge_key::{edge_key, edge_style_key};
 use super::model::{EdgeAt, KrsEdge, Model, NodeAt};
 use super::unassigned_system::system_path;
@@ -258,7 +258,7 @@ pub fn derive_canvas_edges(
     expanded: &HashSet<&str>,
 ) -> SystemFrameEdges {
     let path = system_path(&model[system]).to_vec();
-    let mut edges = container_canvas_edges(model, system, &path);
+    let mut edges = canvas_edges_beside(model, system, &path, true);
     let explicit = edges.iter().map(|&at| &model[at]);
     let explicit_keys: HashSet<String> = explicit
         .map(|edge| edge_key(&edge.from, &edge.to))

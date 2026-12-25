@@ -47,7 +47,7 @@ pub struct RenderAnswer {
 pub struct Diagnostic {
     severity: &'static str,
     code: &'static str,
-    params: DegradedMembership,
+    pub params: DegradedMembership,
 }
 
 /// What the drawing cannot show, each once: the memberships no frame reaches.

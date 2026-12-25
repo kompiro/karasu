@@ -3,22 +3,33 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use super::resolved_styles::EdgeDirection;
+use super::resolved_styles::{EdgeDirection, EdgeStyle};
 use crate::ordered_map::OrderedMap;
 use crate::view::edge_key::edge_key;
 use crate::view::model::{Card, CardEdge, KrsEdge, KrsNode};
 
 pub type Layers = OrderedMap<String, usize>;
 
-/// The direction hints that are not `auto`, by the key of the edge as written.
-pub type EdgeDirections = HashMap<String, EdgeDirection>;
+/// The direction hints that are not `auto`, by the key of the edge as written. They stay
+/// with the styles: those are the whole model's, and each page asks for a few.
+#[derive(Clone, Copy)]
+pub struct EdgeDirections<'a>(Option<&'a OrderedMap<String, EdgeStyle>>);
+
+impl<'a> EdgeDirections<'a> {
+    pub fn of(styles: &'a OrderedMap<String, EdgeStyle>) -> Self {
+        let is_hinted = |style: &EdgeStyle| style.direction != EdgeDirection::Auto;
+        Self(styles.values().any(is_hinted).then_some(styles))
+    }
+
+    pub fn is_empty(self) -> bool {
+        self.0.is_none()
+    }
+}
 
 /// The direction of the edge as the model wrote it.
-pub fn direction_of(directions: &EdgeDirections, edge: &KrsEdge) -> Option<EdgeDirection> {
-    if directions.is_empty() {
-        return None;
-    }
-    directions.get(&written_edge_key(edge)).copied()
+pub fn direction_of(directions: EdgeDirections, edge: &KrsEdge) -> Option<EdgeDirection> {
+    let direction = directions.0?.get(&written_edge_key(edge))?.direction;
+    (direction != EdgeDirection::Auto).then_some(direction)
 }
 
 /// The key of the edge the model wrote, which may end inside the card.
@@ -54,7 +65,7 @@ pub fn compute_layers(
     nodes: &[Card],
     edges: &[CardEdge],
     grouped_layers: Option<Layers>,
-    directions: &EdgeDirections,
+    directions: EdgeDirections,
 ) -> (Layers, bool) {
     let forced = grouped_layers.or_else(|| forced_system_layers(nodes, edges));
     let is_forced = forced.is_some();
@@ -73,7 +84,7 @@ type Pair<'a> = (&'a str, &'a str);
 fn dependency_pairs<'a>(
     ids: &[&str],
     edges: &'a [CardEdge],
-    directions: &EdgeDirections,
+    directions: EdgeDirections,
 ) -> Vec<Pair<'a>> {
     let known: HashSet<&str> = ids.iter().copied().collect();
     let inside = |edge: &&CardEdge| known.contains(&*edge.from) && known.contains(&*edge.to);
@@ -163,7 +174,7 @@ fn assign_layers(ids: &[&str], pairs: &[Pair]) -> Layers {
     layers
 }
 
-fn apply_direction_hints(layers: &mut Layers, edges: &[CardEdge], directions: &EdgeDirections) {
+fn apply_direction_hints(layers: &mut Layers, edges: &[CardEdge], directions: EdgeDirections) {
     for edge in edges {
         let Some(direction) = direction_of(directions, edge) else {
             continue;
@@ -198,7 +209,7 @@ fn forced_system_layers(nodes: &[Card], edges: &[CardEdge]) -> Option<Layers> {
 
     // Each tier takes the rows its own edges need.
     let own_layers = |ids: &Vec<&str>| {
-        let pairs = dependency_pairs(ids, edges, &EdgeDirections::new());
+        let pairs = dependency_pairs(ids, edges, EdgeDirections(None));
         assign_layers(ids, &pairs)
     };
     let sub_layers = by_tier.each_ref().map(own_layers);
@@ -297,7 +308,7 @@ mod tests {
     use super::*;
     use crate::view::model::samples::{edges, node};
 
-    fn layers(nodes: &[Card], pairs: &[(&str, &str)], directions: &EdgeDirections) -> Vec<usize> {
+    fn layers(nodes: &[Card], pairs: &[(&str, &str)], directions: EdgeDirections) -> Vec<usize> {
         let (layers, _) = compute_layers(nodes, &edges(pairs), None, directions);
         nodes
             .iter()
@@ -312,16 +323,21 @@ mod tests {
             node("service", "b"),
             node("service", "c"),
         ];
-        let none = EdgeDirections::new();
-        assert_eq!(layers(&nodes, &[("a", "b"), ("b", "c")], &none), [0, 1, 2]);
-        assert_eq!(layers(&nodes, &[("a", "b"), ("b", "a")], &none), [0, 0, 0]);
+        let none = EdgeDirections(None);
+        assert_eq!(layers(&nodes, &[("a", "b"), ("b", "c")], none), [0, 1, 2]);
+        assert_eq!(layers(&nodes, &[("a", "b"), ("b", "a")], none), [0, 0, 0]);
     }
 
     #[test]
     fn up_turns_an_edge_unless_that_makes_a_cycle() {
         let nodes = [node("service", "a"), node("service", "b")];
-        let up = EdgeDirections::from([("a->b".into(), EdgeDirection::Up)]);
-        assert_eq!(layers(&nodes, &[("a", "b")], &up), [1, 0]);
+        let style = EdgeStyle {
+            direction: EdgeDirection::Up,
+            ..EdgeStyle::default()
+        };
+        let styles = [("a->b".into(), style)].into_iter().collect();
+        let up = EdgeDirections::of(&styles);
+        assert_eq!(layers(&nodes, &[("a", "b")], up), [1, 0]);
         // Turned, `a -> b` closes a cycle: then the hint only moves `a` below `b`.
         let nodes = [
             node("service", "a"),
@@ -329,7 +345,7 @@ mod tests {
             node("service", "c"),
         ];
         let pairs = [("a", "b"), ("a", "c"), ("c", "b")];
-        assert_eq!(layers(&nodes, &pairs, &up), [3, 2, 1]);
+        assert_eq!(layers(&nodes, &pairs, up), [3, 2, 1]);
     }
 
     #[test]
@@ -347,9 +363,6 @@ mod tests {
             ("admin", "worker"),
             ("api", "db"),
         ];
-        assert_eq!(
-            layers(&nodes, &used, &EdgeDirections::new()),
-            [2, 1, 2, 3, 3]
-        );
+        assert_eq!(layers(&nodes, &used, EdgeDirections(None)), [2, 1, 2, 3, 3]);
     }
 }

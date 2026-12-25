@@ -208,12 +208,8 @@ impl<'a> SystemFrame<'a> {
         let canvas = &self.grouped.canvas;
         let layers = self.grouped.layers.as_ref();
         let own_layers = layers.map(|grouped| grouped.layers.clone());
-        let (rows, forced) = compute_layers(
-            &canvas.nodes,
-            &canvas.edges,
-            own_layers,
-            &options.directions,
-        );
+        let (rows, forced) =
+            compute_layers(&canvas.nodes, &canvas.edges, own_layers, options.directions);
         let hints = canvas_layout_hints(options.styles, self.nodes.iter().copied(), &self.scope);
         let placement = CardPlacement {
             maker,

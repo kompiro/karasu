@@ -7,6 +7,7 @@ import {
 } from "../../../scripts/wasm-parity/render/render-call.ts";
 import type { RenderSide } from "../../../scripts/wasm-parity/render/units.ts";
 import {
+  bundle,
   type CrossingEdge,
   computeCrossingMarks,
   renderDeploy,
@@ -55,6 +56,7 @@ export function renderSide(): RenderSide {
     }),
     styles: (args) => stylesOf(...(restoreModel(args) as Parameters<typeof stylesOf>)),
     compile: (args) => compiled(...(restoreModel(args) as Parameters<typeof compiled>)),
+    bundle: (args) => bundle(...(restoreModel(args) as Parameters<typeof bundle>)),
     "system-pages": (args) => systemPages(restoreModel(args)[0] as Json),
     "entity-pages": (args) => entityPages(restoreModel(args)[0] as Json),
     "org-pages": (args) => orgPages(restoreModel(args)[0] as Json),

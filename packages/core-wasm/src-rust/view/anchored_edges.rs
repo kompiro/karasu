@@ -123,8 +123,18 @@ pub fn container_canvas_edges(
     container: NodeAt,
     path: &[String],
 ) -> Vec<EdgeAt> {
+    let is_system = model[container].kind == "system";
+    canvas_edges_beside(model, container, path, is_system)
+}
+
+/// The same on a canvas that may hold top-level blocks too (`beside_orphans`).
+pub fn canvas_edges_beside(
+    model: &mut Model,
+    container: NodeAt,
+    path: &[String],
+    beside_orphans: bool,
+) -> Vec<EdgeAt> {
     let block = &model[container];
-    let is_system = block.kind == "system";
     let mut drawn_keys = HashSet::new();
     let key_of = |edge: &KrsEdge, to: &str| {
         let key = edge_style_key(&edge.from, to, edge.kind.as_deref());
@@ -134,7 +144,7 @@ pub fn container_canvas_edges(
     let children = model.ids_of(&block.children);
     let mut drawn: Vec<(EdgeAt, String)> = Vec::new();
     for &at in &block.edges {
-        if let Some(to) = peer_end(&model[at], path, &children, is_system) {
+        if let Some(to) = peer_end(&model[at], path, &children, beside_orphans) {
             drawn_keys.insert(key_of(&model[at], to));
             drawn.push((at, to.into()));
         }
@@ -147,7 +157,7 @@ pub fn container_canvas_edges(
             if is_source_rejected(&model[card], edge) {
                 continue;
             }
-            if let Some(to) = peer_end(edge, path, &peers, is_system)
+            if let Some(to) = peer_end(edge, path, &peers, beside_orphans)
                 && drawn_keys.insert(key_of(edge, to))
             {
                 drawn.push((at, to.into()));

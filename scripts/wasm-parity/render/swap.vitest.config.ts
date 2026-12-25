@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { defineConfig } from "vitest/config";
-import { iconsForPort, PORT } from "./swap-icons.ts";
+import { iconsForPort, LOOK_INSIDE, PORT } from "./swap-parts.ts";
 import { RENDER_UNITS, type RenderUnit } from "./units.ts";
 
 const ROOT = join(import.meta.dirname, "../../..");
@@ -11,9 +11,6 @@ const ENTRIES: RenderUnit[] = ["render", "deploy", "org", "org-tree", "team-grap
  * Runs the core tests with the renderers replaced by the port (#4257):
  *
  *   pnpm wasm-parity:render-swap
- *
- * Only the tests that look inside the TypeScript placement are left out: they
- * count or intercept calls the port does not make.
  */
 export default defineConfig({
   root: ROOT,
@@ -46,12 +43,7 @@ export function ${name}(...args: any[]): string {
   ],
   test: {
     include: ["packages/core/src/**/*.test.ts"],
-    exclude: [
-      "**/node_modules/**",
-      "**/aspect-search-corpus.test.ts",
-      "**/collapse-corpus.test.ts",
-      "**/routing-corpus.test.ts",
-    ],
+    exclude: ["**/node_modules/**", ...LOOK_INSIDE],
     reporters: ["dot"],
     testTimeout: 120_000,
   },

@@ -8,6 +8,8 @@ use serde::Deserialize;
 #[serde(rename_all = "camelCase", default)]
 pub struct EmptyStateLabels {
     system_no_nodes: Option<String>,
+    system_no_diagram: Option<String>,
+    org_placeholder: Option<String>,
     deploy_title: Option<String>,
     deploy_hint: Option<String>,
     deploy_job_band: Option<String>,
@@ -33,6 +35,14 @@ fn with_count(template: &str, count: usize) -> String {
 impl EmptyStateLabels {
     pub fn system_no_nodes(&self) -> &str {
         text(&self.system_no_nodes, "No nodes to render")
+    }
+
+    pub fn system_no_diagram(&self) -> &str {
+        text(&self.system_no_diagram, "No diagram")
+    }
+
+    pub fn org_placeholder(&self) -> &str {
+        text(&self.org_placeholder, "No org diagram")
     }
 
     pub fn deploy_title(&self) -> &str {

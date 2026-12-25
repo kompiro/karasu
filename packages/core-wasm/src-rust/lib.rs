@@ -15,6 +15,7 @@ pub mod annotations;
 pub mod answers;
 pub mod ast;
 pub mod builtins;
+pub mod bundle;
 pub mod compile;
 pub mod diagnostic;
 pub mod formatter;
@@ -189,6 +190,12 @@ entry_point!(
     /// options as JSON.
     compile_model,
     answers::compile
+);
+entry_point!(
+    /// The pages of a model in one SVG, given with the author's sheets and the options as
+    /// JSON.
+    bundle_model,
+    answers::bundle
 );
 
 #[cfg(target_arch = "wasm32")]

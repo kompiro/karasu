@@ -5,6 +5,7 @@ pub mod crud_matrix_extract;
 pub mod deploy_model;
 pub mod deploy_view_extract;
 pub mod derived_edges;
+pub mod drill_levels;
 pub mod edge_key;
 pub mod entity_relations;
 pub mod ghost_synthesis;

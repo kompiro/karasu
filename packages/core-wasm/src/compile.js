@@ -4,17 +4,22 @@
 import { krsFileOf } from "./krs-file.js";
 import { styleSheetOf } from "./style-sheet.js";
 
-/** What the caller chose, as far as the Rust has to know. */
-function choicesOf(options) {
+/** `Settings` of `settings.rs`. */
+export function settingsOf(options) {
   const { theme, displayMode, annotationBadgeLabels, emptyStateLabels } = options;
   const { groupBy, selectedFacets } = options;
+  return {
+    ...{ theme, displayMode, annotationBadgeLabels, emptyStateLabels },
+    ...{ groupBy, selectedFacets },
+  };
+}
+
+/** What the caller chose, as far as the Rust has to know. */
+function choicesOf(options) {
   const { diagramType, viewPath, selectedDeployId, expandedContainers } = options;
   const { collapsedCategories, collapsedGroups, interactive, nodeControls } = options;
   return {
-    settings: {
-      ...{ theme, displayMode, annotationBadgeLabels, emptyStateLabels },
-      ...{ groupBy, selectedFacets },
-    },
+    settings: settingsOf(options),
     page: {
       ...{ diagramType, viewPath, selectedDeployId },
       expandedContainers: expandedContainers && [...expandedContainers],
@@ -38,16 +43,19 @@ const STYLE_MAPS = [
   ...["layoutHints", "layoutHintsByPath", "orgNodesByPath", "orgLayoutHintsByPath"],
 ];
 
+// JSON has no infinity.
+const edgeStyleOf = (style) => ({ ...style, labelMaxChars: style.labelMaxChars ?? Infinity });
+export const edgeStylesOf = (entries) =>
+  new Map(entries.map(([key, style]) => [key, edgeStyleOf(style)]));
+
 /** `ResolvedStyles` of the answer: a map comes as a list of its entries. */
-function resolvedStylesOf(answer) {
+export function resolvedStylesOf(answer) {
   const styles = { ...answer };
   for (const name of STYLE_MAPS) styles[name] = new Map(answer[name]);
   for (const name of ["boundaryFrames", "teamFrames"]) {
     styles[name] = { ...answer[name], byId: new Map(answer[name].byId) };
   }
-  // JSON has no infinity.
-  const edgeStyleOf = (style) => ({ ...style, labelMaxChars: style.labelMaxChars ?? Infinity });
-  styles.edges = new Map(answer.edges.map(([key, style]) => [key, edgeStyleOf(style)]));
+  styles.edges = edgeStylesOf(answer.edges);
   styles.defaultEdgeStyle = edgeStyleOf(answer.defaultEdgeStyle);
   return styles;
 }
@@ -159,6 +167,15 @@ function systemResultOf(answer, krsFile, tables) {
   };
 }
 
+export const diagnosticsOf = (diagnostics, { locs }) =>
+  diagnostics.map(({ loc: at, ...diagnostic }) => {
+    const loc = locs[at];
+    return loc === undefined ? diagnostic : { ...diagnostic, loc };
+  });
+
+export const styleWarningsOf = (warnings) =>
+  warnings.map(({ kind, ...params }) => ({ kind, params }));
+
 /**
  * The part of `CompileResult` the answer is for. The caller adds what it has already:
  * the check of the model, the indexes of the file (`ownerIndex`, `orgFileIndexByPath`,
@@ -169,11 +186,8 @@ export function compileResultOf(answer, krsFile, tables) {
   const { svg, styleWarnings, ...own } = answer;
   const result = {
     svg,
-    diagnostics: own.diagnostics.map(({ loc: at, ...diagnostic }) => {
-      const loc = tables.locs[at];
-      return loc === undefined ? diagnostic : { ...diagnostic, loc };
-    }),
-    styleWarnings: styleWarnings.map(({ kind, ...params }) => ({ kind, params })),
+    diagnostics: diagnosticsOf(own.diagnostics, tables),
+    styleWarnings: styleWarningsOf(styleWarnings),
   };
   delete own.diagnostics;
   if (own.metadata) return { ...result, ...systemResultOf(own, krsFile, tables) };

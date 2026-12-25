@@ -3,6 +3,7 @@
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+use crate::bundle::bundle_call::{BundleAnswer, BundleCall};
 use crate::compile::compile_call::{CompileAnswer, CompileCall};
 use crate::lexer::char_classes::{is_bare_word, is_ident_part, is_ident_start, is_whitespace};
 use crate::lexer::keywords::KEYWORDS;
@@ -160,6 +161,10 @@ pub fn styles(input: &str) -> Result<StylesAnswer, String> {
 
 pub fn compile(input: &str) -> Result<CompileAnswer, String> {
     of_json(input, CompileCall::run)
+}
+
+pub fn bundle(input: &str) -> Result<BundleAnswer, String> {
+    of_json(input, BundleCall::run)
 }
 
 #[cfg(test)]
