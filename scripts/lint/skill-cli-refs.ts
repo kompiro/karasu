@@ -2,6 +2,7 @@
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { DEPRECATIONS, type Deprecation } from "../../packages/cli/src/deprecations.ts";
+import { findReferenceTopic } from "../../packages/cli/src/reference-topics.ts";
 
 // Guards the `karasu <cmd>` command names hardcoded in skills (.claude/skills/**
 // and the published packages/skills/skills/**) against
@@ -44,6 +45,11 @@ import { DEPRECATIONS, type Deprecation } from "../../packages/cli/src/deprecati
 // fails here with its replacement. The table is imported rather than read by
 // regex: `deprecations.ts` has no imports, so loading it needs no built
 // workspace graph.
+//
+// REFERENCE TOPICS (Issue #3015): the skills carry no copy of the docs; they
+// save what `karasu reference <topic>` prints and read `<reference>/<topic>.md`.
+// Both name a topic, so both are checked against the CLI's topic table. A bare
+// `reference/<name>.md` is a file the skill no longer has, and fails too.
 
 export const SKILLS_DIR = ".claude/skills";
 /** Skills published in the `karasu-skills` package (Issue #2932). */
@@ -147,6 +153,25 @@ export function referencedCommands(markdown: string): Set<string> {
   return refs;
 }
 
+/** The topic of a `karasu reference <topic>` invocation. */
+const REFERENCE_TOPIC_RE = /\bkarasu[ \t]+reference[ \t]+([a-z][a-z-]*)/g;
+
+/** A saved doc: `<reference>/syntax.md`, or the bare path of the retired copies. */
+const REFERENCE_FILE_RE = /(<reference>|(?<![\w./-])reference)\/([\w-]+)\.md/g;
+
+/** Every reference topic or file in a document's code that the CLI does not print. */
+export function badReferences(markdown: string): string[] {
+  const code = codeText(markdown);
+  const bad = new Set<string>();
+  for (const [, topic] of code.matchAll(REFERENCE_TOPIC_RE)) {
+    if (!findReferenceTopic(topic)) bad.add(topic);
+  }
+  for (const [path, base, topic] of code.matchAll(REFERENCE_FILE_RE)) {
+    if (base !== "<reference>" || !findReferenceTopic(topic)) bad.add(path);
+  }
+  return [...bad];
+}
+
 /** Recursively collect every Markdown file under `dir`, not following symlinks. */
 function markdownFiles(dir: string): string[] {
   if (!existsSync(dir)) return [];
@@ -169,6 +194,8 @@ export interface Problem {
   command: string;
   /** Set when the problem is a deprecated or removed flag of `command`. */
   flag?: string;
+  /** Set when the problem is a `karasu reference` topic or doc path that does not exist. */
+  reference?: string;
   /** Set when the name is in the deprecation table: what to use instead. */
   replacement?: string;
   /** Set when that table entry is a tombstone rather than a live alias. */
@@ -205,6 +232,9 @@ export function check(
       } else if (!registered.has(command)) {
         problems.push({ file: rel, command });
       }
+    }
+    for (const reference of badReferences(markdown)) {
+      problems.push({ file: rel, command: "reference", reference });
     }
     for (const { command, flag } of referencedFlags(markdown)) {
       const entry = deprecations.find(
@@ -248,6 +278,13 @@ function main(): void {
   if (problems.length > 0) {
     console.error(`\nskill-cli-refs: ${problems.length} stale command reference(s):`);
     for (const p of problems) {
+      if (p.reference) {
+        console.error(
+          `✗ ${p.file}: \`${p.reference}\` is not a doc \`karasu reference\` prints; ` +
+            "see packages/cli/src/reference-topics.ts, and write a saved doc as `<reference>/<topic>.md`",
+        );
+        continue;
+      }
       const used = p.flag ? `karasu ${p.command} ${p.flag}` : `karasu ${p.command}`;
       console.error(
         p.replacement

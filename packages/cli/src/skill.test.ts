@@ -47,13 +47,12 @@ describe("karasu skill install", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("copies one skill with its bundled reference into <dir>/<name>/", () => {
+  it("copies one skill into <dir>/<name>/", () => {
     const written = skillInstall("karasu-author", { dir });
     expect(written).toEqual([join(dir, "karasu-author")]);
     expect(readFileSync(join(dir, "karasu-author", "SKILL.md"), "utf8")).toBe(
       readFileSync(join(SKILLS_DIR, "karasu-author", "SKILL.md"), "utf8"),
     );
-    expect(existsSync(join(dir, "karasu-author", "reference", "syntax.md"))).toBe(true);
     expect(existsSync(join(dir, "reverse-architecture"))).toBe(false);
   });
 
