@@ -24,6 +24,7 @@ import type { BandRouting } from "./band-routing.js";
 import { distributePorts } from "./edge-routing-ports.js";
 import { channelLimitsOf, distributeChannelLanes } from "./edge-routing-lanes.js";
 import { BBOX_PORT_FRAME, seatPortsOnOutline, type PortResolver } from "./port-frame.js";
+import { routeSelfLoops } from "./self-loop.js";
 import { degradedTabsZone } from "./degraded-tabs.js";
 import { getShapePortFrame } from "../shapes/shape-registry.js";
 import type { CardEdge } from "./card-edge.js";
@@ -507,6 +508,27 @@ export function runRoutingChain(
     seatPortsOnOutline(nodes, canvas, ports, obstaclesFor);
   }
   routeBandEdges(nodes, edges, groupFrames, opts, limits, grouped);
+}
+
+/**
+ * Draws the loops of a canvas (#4098), after everything else on it is placed and
+ * routed. Shared by both pipelines (TPL-219). An edge of the multi-system root
+ * names its card by `fromKey`; `expandedFrames` answers a service expanded in place.
+ */
+export function drawLoops(
+  nodes: ReadonlyMap<string, LayoutNode>,
+  edges: readonly LayoutEdge[],
+  containers: readonly ContainerRect[],
+  options: LayoutOptions,
+  expandedFrames?: ReadonlyMap<string, ContainerRect>,
+): void {
+  const ports = portResolver(options);
+  routeSelfLoops(edges, nodes.values(), containers, (edge) => {
+    const node = nodes.get(edge.fromKey ?? edge.from);
+    if (node) return { rect: node, frame: ports?.(node)?.frame };
+    const rect = expandedFrames?.get(edge.from);
+    return rect && { rect };
+  });
 }
 
 /**

@@ -4,6 +4,7 @@ import type { HopMark, LayoutEdge } from "./layout-types.js";
 import { el, escapeXml } from "./svg-builder.js";
 import { canvasLabel, type LabelWithheld } from "./edge-label-disclosure.js";
 import { pairLabelSegment } from "./mutual-pair.js";
+import { isSelfLoop } from "./card-edge.js";
 import { round2 } from "./svg-number.js";
 
 interface Point {
@@ -468,6 +469,8 @@ export function labelAnchorWithSegment(
 export function ownLabelSegment(edge: LayoutEdge): number | undefined {
   // A paired half (#3027) starts at the split, beside its partner's half.
   if (edge.pairHalf) return pairLabelSegment(edge);
+  // A loop on one card (#4098) is named above its horizontal run.
+  if (isSelfLoop(edge)) return 1;
   // The route is `fromPoint, ...waypoints, toPoint`: waypoint `j` is point
   // `j + 1`, so segment `j` arrives at it and segment `j + 1` leaves it.
   if (edge.trunkId !== undefined) return edge.trunkJoin ?? 0;

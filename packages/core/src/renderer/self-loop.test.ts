@@ -1,0 +1,299 @@
+import { describe, expect, it } from "vitest";
+import { compile, renderEntityView, type CompileOptions } from "../index.js";
+import {
+  countPolylineCrossings,
+  segmentCrossesRect,
+  type Point,
+  type Rect,
+} from "./edge-geometry.js";
+import { rectsOverlap } from "./label-geometry.js";
+import type { ContainerRect, LayoutEdge } from "./layout-types.js";
+import { estimateTextWidth } from "./rendering-constants.js";
+import { LOOP_REACH, LOOP_STEP, routeSelfLoops } from "./self-loop.js";
+
+/** The largest arrowhead the built-in styles draw (a cyclic edge's, 8 × 2.5px). */
+const ARROW = 20;
+
+const attr = (tag: string, name: string): string | undefined =>
+  tag.match(new RegExp(` ${name}="([^"]*)"`))?.[1];
+
+interface Drawn {
+  from: string;
+  to: string;
+  label: string | undefined;
+  points: Point[];
+  text: Point | undefined;
+}
+
+/** Every edge of an SVG with the points of its visible stroke. */
+function edgesOf(svg: string): Drawn[] {
+  return [...svg.matchAll(/<g [^>]*data-edge-from="[^"]*"[^>]*>/g)].map((m) => {
+    const body = svg.slice(m.index, svg.indexOf("</g>", m.index));
+    const stroke = body.match(/<(?:line|polyline|path) [^>]*marker-end[^>]*>/)![0];
+    const pairs = attr(stroke, "points") ?? attr(stroke, "d")?.replace(/[ML]/g, "").trim();
+    const numbers = (pairs ?? ["x1", "y1", "x2", "y2"].map((n) => attr(stroke, n)).join(" "))
+      .split(/[\s,]+/)
+      .map(Number);
+    const points: Point[] = [];
+    for (let i = 0; i < numbers.length; i += 2) points.push({ x: numbers[i], y: numbers[i + 1] });
+    const text = body.match(/<text [^>]*>/)?.[0];
+    return {
+      from: attr(m[0], "data-edge-from")!,
+      to: attr(m[0], "data-edge-to")!,
+      label: attr(m[0], "data-edge-label"),
+      points,
+      text:
+        text === undefined ? undefined : { x: Number(attr(text, "x")), y: Number(attr(text, "y")) },
+    };
+  });
+}
+
+/** The box of a drawn card, or of an expanded service's frame. */
+function boxOf(svg: string, marker: string): Rect {
+  const at = svg.indexOf(marker);
+  expect(at).toBeGreaterThan(-1);
+  const rect = svg.slice(at).match(/<rect [^>]*>/)![0];
+  const [x, y, width, height] = ["x", "y", "width", "height"].map((n) => Number(attr(rect, n)));
+  return { x, y, width, height };
+}
+
+const runs = (points: Point[]): [Point, Point][] => points.slice(1).map((p, i) => [points[i], p]);
+const enters = (points: Point[], rect: Rect): boolean =>
+  runs(points).some(([a, b]) => segmentCrossesRect(a, b, rect));
+
+/** The line and its whole arrowhead lie outside the card. */
+function expectLoopBeside(edge: Drawn, card: Rect): void {
+  expect(edge.points).toHaveLength(5);
+  expect(enters(edge.points, card)).toBe(false);
+  const [corner, end] = edge.points.slice(-2);
+  expect(corner.y).toBe(end.y);
+  expect(Math.abs(corner.x - end.x)).toBeGreaterThanOrEqual(ARROW);
+}
+
+function systemSvg(krs: string, options: CompileOptions = {}): string {
+  const result = compile(krs, { diagramType: "system", interactive: false, ...options });
+  if (result.diagramType !== "system") throw new Error("expected a system diagram");
+  return result.svg;
+}
+
+const SHOP = `
+system Shop {
+  service Catalog {
+    domain Products {
+      entity Category {
+        table ShopDB.categories
+        Category -> Category "parent"
+      }
+    }
+  }
+  database ShopDB {
+    table categories {}
+    categories -> categories "parent"
+  }
+}
+`;
+
+describe("an edge from a card to itself is drawn beside it (#4098, TPL-3494)", () => {
+  const ROW = `
+system S {
+  service A {}
+  service B {}
+  A -> A "retries"
+  A -> B "calls"
+}
+`;
+
+  it("goes around the corner on the system view, clear of the line to the neighbour", () => {
+    const svg = systemSvg(ROW);
+    const [loop, calls] = edgesOf(svg);
+    const a = boxOf(svg, 'data-node-id="A"');
+    expectLoopBeside(loop, a);
+    expect(enters(loop.points, boxOf(svg, 'data-node-id="B"'))).toBe(false);
+    // Up from the top side, and back on the right side above the line to B.
+    expect(loop.points[0].y).toBe(a.y);
+    expect(loop.points[4].x).toBe(a.x + a.width);
+    expect(loop.points[4].y).toBeLessThan(calls.points[0].y);
+    // The label stands on the loop's top run.
+    expect(loop.text!.x).toBe((loop.points[1].x + loop.points[2].x) / 2);
+    expect(loop.text!.y).toBeLessThan(loop.points[1].y);
+  });
+
+  it("keeps the loops and their labels off cards, lines and labels of a busy view", () => {
+    const svg = systemSvg(`
+system Shop {
+  user Buyer {}
+  service Web {}
+  service Order {}
+  service Stock {}
+  service Billing {}
+  Buyer -> Web "browses"
+  Buyer -> Order "orders"
+  Buyer -> Stock "checks"
+  Web -> Order "places orders"
+  Order -> Stock "reserves"
+  Order -> Order "retries failed orders"
+  Order --> Order "polls"
+  Stock -> Stock "recounts"
+  Stock -> Billing "bills"
+}
+`);
+    const edges = edgesOf(svg);
+    const loops = edges.filter((e) => e.from === e.to);
+    expect(loops).toHaveLength(3);
+    const cards = ["Buyer", "Web", "Order", "Stock", "Billing"].map((id) =>
+      boxOf(svg, `data-node-id="${id}"`),
+    );
+    const labelBoxOf = (e: Drawn): Rect => {
+      const width = estimateTextWidth(e.label!, 11 * 0.6);
+      return { x: e.text!.x - width / 2, y: e.text!.y - 9, width, height: 11 };
+    };
+    for (const loop of loops) {
+      for (const card of cards) {
+        expect(enters(loop.points, card)).toBe(false);
+        expect(rectsOverlap(labelBoxOf(loop), card)).toBe(false);
+      }
+      for (const other of edges.filter((e) => e !== loop)) {
+        expect(countPolylineCrossings(loop.points, [other.points])).toBe(0);
+        expect(enters(other.points, labelBoxOf(loop))).toBe(false);
+        expect(rectsOverlap(labelBoxOf(loop), labelBoxOf(other))).toBe(false);
+      }
+    }
+  });
+
+  it("draws an async one the same way", () => {
+    const svg = systemSvg(ROW.replace("A -> A", "A --> A"));
+    expectLoopBeside(edgesOf(svg)[0], boxOf(svg, 'data-node-id="A"'));
+  });
+
+  it("draws a table's on the page of its database", () => {
+    const svg = systemSvg(SHOP, { viewPath: ["Shop", "ShopDB"] });
+    expectLoopBeside(edgesOf(svg)[0], boxOf(svg, 'data-node-id="categories"'));
+  });
+
+  it("draws an entity's in the entity view", () => {
+    const { svg } = renderEntityView(SHOP, ["Shop", "Catalog", "Products"]);
+    expectLoopBeside(edgesOf(svg)[0], boxOf(svg, 'data-node-id="Category"'));
+  });
+
+  it("draws a path into the source's own content on the root of several systems", () => {
+    const svg = systemSvg(`
+system S {
+  service A { domain D {} }
+  A -> S.A.D "own content"
+  A -> A "retries"
+}
+system T { service X {} }
+`);
+    const a = boxOf(svg, 'data-node-id="A"');
+    const loops = edgesOf(svg);
+    expect(loops.map((e) => e.label).sort()).toEqual(["own content", "retries"]);
+    for (const loop of loops) expectLoopBeside(loop, a);
+    expect(loops[0].points).not.toEqual(loops[1].points);
+  });
+
+  it.each(["->", "-->"])("draws the same loop on a service expanded in place (%s)", (arrow) => {
+    const svg = systemSvg(
+      `system S { service A { domain D {} domain E {} } service B {}
+A ${arrow} A "retries"
+A -> B "calls" }`,
+      { expandedContainers: new Set(["A"]) },
+    );
+    const frame = boxOf(svg, 'data-container-id="__group_A__"');
+    expectLoopBeside(
+      edgesOf(svg).find((e) => e.to === "A")!,
+      frame,
+    );
+  });
+
+  it("starts and ends on the outline of a card that is not a box", () => {
+    const svg = systemSvg(`system S { queue Jobs {} database DB { table t {} }
+Jobs -> Jobs "requeue"
+DB -> DB "vacuum" }`);
+    for (const edge of edgesOf(svg)) {
+      expect(edge.points).toHaveLength(5);
+      const [exit, up] = edge.points;
+      expect(exit.y - up.y).toBeGreaterThanOrEqual(LOOP_REACH);
+    }
+  });
+});
+
+describe("routeSelfLoops picks a free corner", () => {
+  const card: Rect = { x: 200, y: 200, width: 160, height: 66 };
+  const loop = (): LayoutEdge => ({
+    from: "A",
+    to: "A",
+    label: undefined,
+    fromPoint: { x: 0, y: 0 },
+    toPoint: { x: 0, y: 0 },
+  });
+  const line = (...points: Point[]): LayoutEdge => ({
+    from: "X",
+    to: "Y",
+    label: undefined,
+    fromPoint: points[0],
+    toPoint: points[1],
+  });
+  const frame = (rect: Rect, label: string): ContainerRect => ({
+    id: label,
+    label,
+    ghost: false,
+    ...rect,
+  });
+  /** Which corner the loop goes around, from its farthest point. */
+  const cornerOf = (edge: LayoutEdge): string => {
+    const [, out] = edge.waypoints!;
+    return `${out.y < card.y ? "top" : "bottom"}-${out.x > card.x ? "right" : "left"}`;
+  };
+  const route = (
+    count: number,
+    others: { lines?: LayoutEdge[]; cards?: Rect[]; frames?: ContainerRect[] } = {},
+  ): LayoutEdge[] => {
+    const loops = Array.from({ length: count }, loop);
+    routeSelfLoops(
+      [...loops, ...(others.lines ?? [])],
+      [card, ...(others.cards ?? [])],
+      others.frames ?? [],
+      () => ({ rect: card }),
+    );
+    return loops;
+  };
+
+  it("takes the top right one when nothing is in the way", () => {
+    expect(route(1).map(cornerOf)).toEqual(["top-right"]);
+  });
+
+  it("goes to another one when a line leaves the card there", () => {
+    const up = line({ x: 345, y: 200 }, { x: 345, y: 0 });
+    expect(route(1, { lines: [up] }).map(cornerOf)).toEqual(["bottom-right"]);
+    const beside = line({ x: 360, y: 215 }, { x: 600, y: 215 });
+    expect(route(1, { lines: [beside] }).map(cornerOf)).toEqual(["bottom-right"]);
+  });
+
+  it("goes to the other side when a card stands too close", () => {
+    const near = { x: 380, y: 180, width: 160, height: 100 };
+    expect(route(1, { cards: [near] }).map(cornerOf)).toEqual(["top-left"]);
+  });
+
+  it("keeps off a frame's title and, where another corner allows it, its border", () => {
+    const titled = frame({ x: 184, y: 170, width: 260, height: 200 }, "x".repeat(40));
+    expect(route(1, { frames: [titled] }).map(cornerOf)).toEqual(["bottom-right"]);
+    const tight = frame({ x: 100, y: 100, width: 276, height: 300 }, "T");
+    expect(route(1, { frames: [tight] }).map(cornerOf)).toEqual(["top-left"]);
+    const both = frame({ x: 184, y: 100, width: 192, height: 300 }, "T");
+    expect(route(1, { frames: [both] }).map(cornerOf)).toEqual(["top-right"]);
+  });
+
+  it("nests a second loop around the first and takes a third to another corner", () => {
+    const loops = route(3);
+    expect(loops.map(cornerOf)).toEqual(["top-right", "top-right", "bottom-right"]);
+    const [inner, outer] = loops.map((e) => e.waypoints![1]);
+    expect(outer).toEqual({ x: inner.x + LOOP_STEP, y: inner.y - LOOP_STEP });
+  });
+
+  it("leaves the other edges as they are", () => {
+    const other = line({ x: 360, y: 233 }, { x: 420, y: 233 });
+    const before = structuredClone(other);
+    route(1, { lines: [other] });
+    expect(other).toEqual(before);
+  });
+});

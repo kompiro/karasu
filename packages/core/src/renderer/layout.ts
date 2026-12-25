@@ -23,7 +23,7 @@ import {
   nestContainers,
   normalizeCoordinates,
 } from "./layout-geometry.js";
-import { computeLayoutEdges, portResolver, runRoutingChain } from "./layout-edges.js";
+import { computeLayoutEdges, drawLoops, portResolver, runRoutingChain } from "./layout-edges.js";
 import {
   bandGapReservations,
   placeGhostUsers,
@@ -552,13 +552,13 @@ function layoutInner(
   // Annotate parallel-edge bundles (edges sharing `(from, to)`) so the
   // renderer can slide labels along the edge instead of stacking them at
   // the midpoint. Also nudges perpendicular whatever the passes above left
-  // co-located — ghost/cyclic, which `distributePorts` skips by kind, and
-  // frame-anchored edges, whose endpoints it cannot look up (#2477).
-  // See ADR-1185 and ADR-2477.
+  // co-located: ghost/cyclic, and frame-anchored edges (ADR-1185, ADR-2477).
   markParallelBundles(
     layoutEdges,
     (nodeId) => layoutNodes.get(nodeId) ?? expandedFrameRects?.get(nodeId),
   );
+
+  drawLoops(layoutNodes, layoutEdges, containers, options, expandedFrameRects);
 
   // Normalize coordinates and compute dimensions
   normalizeCoordinates(containers, layoutNodes, layoutEdges);

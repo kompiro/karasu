@@ -192,7 +192,16 @@ export function portPoint(
   keepOuts: readonly Rect[] = [],
 ): { x: number; y: number } {
   const along = mapToSpans(attachableSpans(box, side, frame, keepOuts), t);
-  const depth = depthAt(frame[side], along);
+  return pointOnSide(box, side, along, depthAt(frame[side], along));
+}
+
+/** The point at fraction `along` of a side, `depth` px inside the box. */
+function pointOnSide(
+  box: PortBox,
+  side: Side,
+  along: number,
+  depth: number,
+): { x: number; y: number } {
   switch (side) {
     case "top":
       return { x: box.x + box.width * along, y: box.y + depth };
@@ -203,6 +212,20 @@ export function portPoint(
     case "right":
       return { x: box.x + box.width - depth, y: box.y + box.height * along };
   }
+}
+
+/**
+ * The point of the drawn outline at fraction `along` of a side, or at the
+ * nearest position the outline covers there.
+ */
+export function outlinePoint(
+  box: PortBox,
+  side: Side,
+  along: number,
+  frame: ShapePortFrame = BBOX_PORT_FRAME,
+): { x: number; y: number } {
+  const at = nearestInSpans(frame[side].spans, along);
+  return pointOnSide(box, side, at, depthAt(frame[side], at));
 }
 
 /**

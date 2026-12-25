@@ -29,6 +29,7 @@ import {
 } from "./layout-geometry.js";
 import {
   computeEdgePoints,
+  drawLoops,
   listedDomainEdges,
   NO_BAND,
   portResolver,
@@ -555,6 +556,9 @@ export function layoutMultipleSystems(
   allEdges.push(
     ...layoutCrossSystemEdges(viewSlice, crossSystemRemap, allLayoutNodes, portResolver(options)),
   );
+
+  // After the cross-system edges: a path into the source's own content is one of them (#4098).
+  drawLoops(allLayoutNodes, allEdges, allContainers, options);
 
   // The first system's left side column (#1728) can extend to negative x;
   // shift everything back into the positive quadrant so it isn't clipped.

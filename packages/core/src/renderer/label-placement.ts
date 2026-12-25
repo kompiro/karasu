@@ -62,6 +62,7 @@ import {
   segmentCrossesGrownBox,
   unionBounds,
 } from "./label-geometry.js";
+import { isSelfLoop } from "./card-edge.js";
 import { BoxGrid, chooseCellSize } from "./spatial-grid.js";
 import { canvasLabel } from "./edge-label-disclosure.js";
 import { drawnFrame } from "./frame-geometry.js";
@@ -361,21 +362,20 @@ export function buildLabelInputs(
       ownLabelSegment(edge),
     );
     const drawn = canvasLabel(edge, style, segDir);
-    if (edge.cyclic === true && edge.ghost !== true) {
+    // A self-loop's label is placed like any other, though a sync one is a cycle (#4098).
+    const cyclic = edge.cyclic === true && !isSelfLoop(edge);
+    if (cyclic && edge.ghost !== true) {
       cyclicLines.push(edgeLine(index, points, style.strokeWidth));
     }
     if (edge.ghost === true) ghostLines.push(edgeLine(index, points, style.strokeWidth));
-    // Ghost/cyclic edges are peripheral (dimmed / back-arc styled). Most passes
-    // skip them (ADR-968); a ghost band edge is routed (#3881) but stays dimmed,
-    // so its label is treated as any ghost's here. They stay out of this pass,
-    // with one exception: a label the canvas may leave off (`label-display:
-    // auto`, #3022) has to be seen by the pass, because a label the pass never
-    // looks at is drawn into whatever it lands on.
-    const peripheral = edge.ghost === true || edge.cyclic === true;
+    // Ghost/cyclic edges are peripheral (dimmed / back-arc styled) and stay out
+    // of this pass, a routed ghost band edge (#3881) included, unless the canvas
+    // may leave the label off (`label-display: auto`, #3022).
+    const peripheral = edge.ghost === true || cyclic;
     if (peripheral && drawn?.display !== "auto") return;
     // A dimmed ghost line never displaces a real label, in any mode (#2360).
     // A cyclic line is added below, once for the whole canvas.
-    if (!edge.ghost && !edge.cyclic) edgeLines.push(edgeLine(index, points, style.strokeWidth));
+    if (!peripheral) edgeLines.push(edgeLine(index, points, style.strokeWidth));
     // Nothing to place: no label, or one the canvas never draws.
     if (drawn === undefined || drawn.display === "hover") return;
     inputs.push({
