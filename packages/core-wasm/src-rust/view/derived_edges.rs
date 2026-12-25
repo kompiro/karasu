@@ -20,24 +20,22 @@ pub struct DomainEdgeTarget {
 
 /// The domains of some services of one system, for the edges that end on them.
 pub struct DomainsByPath<'m> {
-    model: &'m Model,
     system_path: &'m [String],
-    by_id: HashMap<&'m str, Vec<DomainEdgeTarget>>,
+    by_ids: HashMap<(&'m str, &'m str), DomainEdgeTarget>,
 }
 
 impl<'m> DomainsByPath<'m> {
     pub fn new(model: &'m Model, services: &[NodeAt], system_path: &'m [String]) -> Self {
-        let mut by_id: HashMap<&str, Vec<_>> = HashMap::new();
+        let mut by_ids = HashMap::new();
         for &service in services {
             for domain in model.children_of_kind(service, "domain") {
-                let target = DomainEdgeTarget { service, domain };
-                by_id.entry(&model[domain].id).or_default().push(target);
+                let ids = (&*model[service].id, &*model[domain].id);
+                by_ids.insert(ids, DomainEdgeTarget { service, domain });
             }
         }
         Self {
-            model,
             system_path,
-            by_id,
+            by_ids,
         }
     }
 
@@ -47,9 +45,7 @@ impl<'m> DomainsByPath<'m> {
         let [service, domain] = below else {
             return None;
         };
-        let targets = self.by_id.get(domain.as_str())?.iter().rev();
-        let mut named = targets.filter(|target| self.model[target.service].id == *service);
-        named.next().copied()
+        self.by_ids.get(&(&**service, &**domain)).copied()
     }
 }
 

@@ -60,6 +60,9 @@ export function modelOf(file) {
       storages: storages.rows,
     },
     lists: Object.fromEntries(LISTS.map((list) => [list, (file[list] ?? []).map(nodes.placeOf)])),
-    tables: { nodes: nodes.rows, edges: edges.rows, locs: locs.rows },
+    tables: {
+      ...{ nodes: nodes.rows, edges: edges.rows },
+      ...{ storages: storages.rows, locs: locs.rows },
+    },
   };
 }

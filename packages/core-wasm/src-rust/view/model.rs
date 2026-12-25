@@ -19,7 +19,7 @@ pub struct NodeAt(usize);
 pub struct EdgeAt(usize);
 
 /// A place in [`Model::storages`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct StorageAt(usize);
 
@@ -125,7 +125,7 @@ impl Index<EdgeAt> for Model {
     }
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct KrsNode {
     pub kind: String,
     pub id: String,
@@ -134,7 +134,7 @@ pub struct KrsNode {
     #[serde(default)]
     pub annotations: Vec<String>,
     /// Of a card: whether there is something in it.
-    #[serde(default, rename = "hasChildren")]
+    #[serde(default, rename = "hasChildren", skip_serializing)]
     pub has_children: bool,
     /// Those a system is drawn with, or whose annotations a card may take.
     #[serde(default)]
@@ -153,16 +153,19 @@ pub struct KrsNode {
     #[serde(rename = "authorId")]
     pub author_id: Option<String>,
     pub loc: Option<LocAt>,
+    /// Of a copy a view made: the node of the host it is one of.
+    #[serde(skip_deserializing)]
+    pub original: Option<NodeAt>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ChildRef {
     pub parent: String,
     pub child: String,
 }
 
 /// What only a card shows is kept as the JSON it came in.
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct NodeProperties {
     pub description: Option<String>,
     #[serde(default)]
@@ -183,12 +186,12 @@ pub struct NodeProperties {
     pub operations: Vec<ResourceOperation>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResourceOperation {
     pub verb: String,
-    #[serde(default)]
-    pub decorated_as: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decorated_as: Option<Vec<String>>,
 }
 
 impl KrsNode {

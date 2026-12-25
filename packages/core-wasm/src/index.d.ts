@@ -208,8 +208,8 @@ export function renderTeamDependencyGraph(report: object, options?: object): str
 
 /**
  * What `createViewExtractor()` answers for each page of a `KrsFile`, and the ids of its
- * edges: for the comparison alone. Nodes, edges and source ranges are places in `tables`;
- * the places after those of the file are in `madeNodes` and in `madeEdges` of the page.
+ * edges: for the comparison alone. Nodes, edges, storages and source ranges are places in
+ * `tables`; the places after those of the file are in `madeNodes` and in `madeEdges` of the page.
  */
 export function systemPages(
   file: object,
@@ -223,6 +223,7 @@ export function systemPages(
   }[];
   resourceLabels: [string, string][];
   resourceTags: [string, string][];
-  madeNodes: { at: number; copyOf: number | null; children: number[] }[];
-  tables: { nodes: object[]; edges: object[]; locs: object[] };
+  /** With all fields the Rust knows. `original` is the node a copy was made of. */
+  madeNodes: Record<string, unknown>[];
+  tables: { nodes: object[]; edges: object[]; storages: object[]; locs: object[] };
 };

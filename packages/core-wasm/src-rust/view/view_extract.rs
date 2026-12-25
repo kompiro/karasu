@@ -9,20 +9,19 @@ use super::anchored_edges::{
 use super::derived_edges::derive_canvas_edges;
 use super::entity_relations::{project_store_relations, union_projected_relations};
 use super::ghost_synthesis::synthesize_ghosts;
-use super::model::{EdgeAt, FileLists, Model, NodeAt};
+use super::model::{EdgeAt, FileLists, KrsEdge, Model, NodeAt};
 use super::path_index::PathIndex;
 use super::resource_promotion::{
     TaggedNodes, build_resource_inferred_tags, build_resource_labels, collect_promoted_children,
 };
 use super::unassigned_system::{system_path, with_unassigned_system, without_unassigned_segment};
 use super::view_path::resolve_container_chain;
-use super::view_slice::{ExpandedFrame, SystemFrameEdges, ViewSlice};
+use super::view_slice::{EdgeDetails, ExpandedFrame, SystemFrameEdges, ViewSlice};
 use crate::ordered_map::OrderedMap;
 use crate::resolver::resource_entity::EntityResolver;
 use crate::spec::physical_targets::PhysicalTargets;
 
-/// `createViewExtractor()`: a model, with what all its pages ask of the whole of it. The
-/// nodes and edges a page makes are added to the model.
+/// `createViewExtractor()`: a model, with what all its pages ask of the whole of it.
 pub struct ViewExtractor {
     pub model: Model,
     /// With the frame of the blocks that have none.
@@ -30,7 +29,9 @@ pub struct ViewExtractor {
     pub resource_labels: Rc<OrderedMap<String, String>>,
     pub shown: TaggedNodes,
     entities: EntityResolver,
-    places: PathIndex,
+    pub places: PathIndex,
+    /// How many of the model's edges are the host's.
+    own_edges: usize,
 }
 
 impl ViewExtractor {
@@ -43,19 +44,27 @@ impl ViewExtractor {
             shown: TaggedNodes::new(tags),
             entities: EntityResolver::new(&model, &systems),
             places: PathIndex::new(&model, &systems),
+            own_edges: model.edges.len(),
             model,
             systems,
         }
     }
 
     /// The page of `path`. At the root the services of the first system named in
-    /// `expanded` have their domains drawn in place.
+    /// `expanded` have their domains drawn in place. The edges it makes are in the model
+    /// until the next page is asked for.
     pub fn page(&mut self, path: &[String], expanded: &[String]) -> ViewSlice {
+        self.model.edges.truncate(self.own_edges);
         let slice = match path {
             [] => self.root_page(expanded),
             _ => self.drill_down_page(path),
         };
         slice.unwrap_or_else(|| ViewSlice::empty(Rc::clone(&self.resource_labels)))
+    }
+
+    /// The edges the last page made. Their places follow those of the host's.
+    pub fn made_edges(&self) -> &[KrsEdge] {
+        &self.model.edges[self.own_edges..]
     }
 
     fn root_page(&mut self, expanded: &[String]) -> Option<ViewSlice> {
@@ -64,14 +73,16 @@ impl ViewExtractor {
         let expanded_ids = services.entries().iter().map(|(id, _)| &**id).collect();
 
         let mut system_edges: OrderedMap<String, SystemFrameEdges> = OrderedMap::default();
+        let mut implicit_edge_details = EdgeDetails::default();
         let none = HashSet::new();
         for (place, &system) in self.systems.iter().enumerate() {
             let expanded = if place == 0 { &expanded_ids } else { &none };
             let frame = derive_canvas_edges(&mut self.model, system, &self.entities, expanded);
+            if place == 0 {
+                implicit_edge_details = frame.implicit_edge_details.clone();
+            }
             system_edges.set(system_frame_key(&self.model, &self.systems, place), frame);
         }
-        let first_frame = system_edges.values().next();
-        let implicit_edge_details = first_frame.map(|frame| frame.implicit_edge_details.clone());
         let child_edges = system_edges.values().flat_map(|frame| &frame.edges);
         let child_edges = child_edges.copied().collect();
         let (child_nodes, expanded_frames) = self.with_domains_in_place(system, &services);
@@ -84,7 +95,7 @@ impl ViewExtractor {
             systems: self.systems.clone(),
             cross_system_edges: past_peers.collect(),
             resource_label_map: Rc::clone(&self.resource_labels),
-            implicit_edge_details: implicit_edge_details.unwrap_or_default(),
+            implicit_edge_details,
             system_edges: Some(system_edges),
             expanded_frames,
             ..ViewSlice::default()
@@ -339,6 +350,55 @@ mod tests {
     }
 
     #[test]
+    fn the_page_has_the_details_of_the_first_frame_though_another_took_its_key() {
+        let nodes = json!([
+            {"kind": "system", "id": r#"["S","1"]"#, "children": [1, 3]},
+            {"kind": "service", "id": "A", "children": [2]},
+            {"kind": "domain", "id": "a", "edges": [0]},
+            {"kind": "service", "id": "B", "children": [4]},
+            {"kind": "domain", "id": "b"},
+            {"kind": "system", "id": "S"},
+            {"kind": "system", "id": "S"}
+        ]);
+        let edges: [(&str, &str, &[&str]); 1] = [("a", "b", &[r#"["S","1"]"#, "B", "b"])];
+        let mut pages = extractor(nodes, &edges, &[0, 5, 6]);
+        let root = page(&mut pages, &[], &[]);
+        assert_eq!(root.implicit_edge_details.entries().len(), 1);
+        let frames = root.system_edges.unwrap();
+        let (_, frame) = &frames.entries()[0];
+        assert!(frame.implicit_edge_details.is_empty() && frame.edges.is_empty());
+    }
+
+    #[test]
+    fn the_edges_a_page_made_go_with_the_next_one() {
+        let mut pages = two_services();
+        page(&mut pages, &["S", "A"], &[]);
+        let made = pages.made_edges().len();
+        page(&mut pages, &["S", "A"], &[]);
+        assert_eq!(
+            (pages.made_edges().len(), pages.model.edges.len()),
+            (made, made + 3)
+        );
+    }
+
+    #[test]
+    fn a_node_knows_all_its_paths() {
+        let nodes = json!([
+            {"kind": "system", "id": "S", "children": [2]},
+            {"kind": "system", "id": "T", "children": [2]},
+            {"kind": "service", "id": "A", "children": [3]},
+            {"kind": "domain", "id": "d"}
+        ]);
+        let pages = extractor(nodes, &[], &[0, 1]);
+        let domain = pages.model.nodes[2].children[0];
+        let places = pages.places.places_of(domain).iter();
+        let paths: Vec<_> = places
+            .map(|place| pages.places.path_of(&pages.model, place))
+            .collect();
+        assert_eq!(paths, [["S", "A", "d"], ["T", "A", "d"]]);
+    }
+
+    #[test]
     fn a_ghost_of_another_system_says_what_it_stands_in() {
         let nodes = json!([
             {"kind": "system", "id": "S", "children": [1]},
@@ -400,6 +460,8 @@ mod tests {
         assert!(pages.model[resource].has_tag("table"));
         assert_eq!(pages.model[usecase].children[0], resource);
         assert!(!pages.model.nodes[3].has_tag("table"));
+        let original = pages.model[resource].original.unwrap();
+        assert_eq!(original, pages.model.nodes[2].children[0]);
     }
 
     #[test]

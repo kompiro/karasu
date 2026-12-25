@@ -5,9 +5,9 @@ import { isObject, type Json, SAME } from "../../../scripts/wasm-parity/render/r
 import { systemPages as extract } from "../src/index.js";
 
 const START = { line: 0, column: 0, offset: 0 };
-/** What the frame of the blocks without a system has beside what the Rust answers. */
+/** The frame of the blocks without a system, as far as the Rust cannot tell none from empty. */
 const FRAME = {
-  ...{ edges: [], annotations: [], properties: { links: [] } },
+  ...{ edges: [], tags: [], annotations: [], properties: { links: [] } },
   loc: { start: START, end: START },
 };
 const OF_FRAME = ["services", "databases", "queues", "storages", "domains"];
@@ -63,14 +63,24 @@ export function systemPages(file: Json): unknown {
 
   const asked = systemPagesOf(rootsOf(file));
   const { pages, madeNodes, tables, resourceLabels, resourceTags } = extract(file, asked);
-  const made = new Map(madeNodes.map((node) => [node.at, node]));
+  const at = (table: readonly object[]) => (place: number) => own(table[place]);
   const nodeAt = (place: number): unknown => {
-    const node = made.get(place);
-    if (node === undefined) return own(tables.nodes[place]);
-    const { at: _, copyOf, children, ...rest } = node;
-    // All the Rust does not know of a node is the original's.
-    const original = copyOf === null ? FRAME : (own({ ...tables.nodes[copyOf] }) as object);
-    return { ...original, ...withoutNull(rest), children: children.map(nodeAt) };
+    const row = madeNodes[place - tables.nodes.length];
+    if (row === undefined) return own(tables.nodes[place]);
+    const { original, loc, properties, ...rest } = row;
+    const base = (original === null ? FRAME : tables.nodes[original as number]) as Json;
+    const { resources, ...others } = properties as Json;
+    const node = known(base, {
+      ...rest,
+      children: mapped(rest.children, nodeAt),
+      edges: mapped(rest.edges, at(tables.edges)),
+      properties: known(base.properties as Json, {
+        ...others,
+        resources: mapped(resources, at(tables.storages)),
+      }),
+    });
+    // The host gives the frame its range: the Rust has no place to name.
+    return { ...node, loc: original === null ? FRAME.loc : tables.locs[loc as number] };
   };
   const locAt = ({ loc, ...rest }: Json) =>
     loc === undefined || loc === null ? rest : { ...rest, loc: tables.locs[loc as number] };
@@ -134,3 +144,17 @@ export function systemPages(file: Json): unknown {
 
 const withoutNull = (value: Json): Json =>
   Object.fromEntries(Object.entries(value).filter(([, v]) => v !== null));
+
+/**
+ * What the Rust answers of an object, and of `original` only the fields it does not know.
+ * An empty list stands for none, too: which it was, the original tells.
+ */
+function known(original: Json, answered: Json): Json {
+  const node: Json = { ...original };
+  for (const [name, value] of Object.entries(answered)) {
+    const isNone = Array.isArray(value) && value.length === 0 && original[name] === undefined;
+    if (value === null || isNone) delete node[name];
+    else node[name] = value;
+  }
+  return node;
+}

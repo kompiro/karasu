@@ -17,13 +17,12 @@ pub type InferredTags = OrderedMap<String, &'static str>;
 
 fn is_write_operation(operations: &[ResourceOperation]) -> bool {
     let writes = |verb: &String| matches!(verb.as_str(), "create" | "update" | "delete");
-    operations.iter().any(|operation| {
-        if operation.decorated_as.is_empty() {
-            writes(&operation.verb)
-        } else {
-            operation.decorated_as.iter().any(writes)
-        }
-    })
+    operations
+        .iter()
+        .any(|operation| match operation.decorated_as.as_deref() {
+            None | Some([]) => writes(&operation.verb),
+            Some(verbs) => verbs.iter().any(writes),
+        })
 }
 
 pub fn build_resource_inferred_tags(model: &Model, targets: &PhysicalTargets) -> InferredTags {
@@ -83,12 +82,6 @@ impl TaggedNodes {
         }
     }
 
-    /// Each node there is a copy of, and the copy.
-    pub fn copies(&self) -> impl Iterator<Item = (NodeAt, NodeAt)> {
-        let shown = self.shown_as.iter().map(|(&of, &at)| (of, at));
-        shown.filter(|(of, at)| of != at)
-    }
-
     pub fn show_all(&mut self, model: &mut Model, nodes: &[NodeAt]) -> Vec<NodeAt> {
         nodes.iter().map(|&at| self.show(model, at)).collect()
     }
@@ -128,6 +121,7 @@ impl TaggedNodes {
         let copy = KrsNode {
             tags,
             children,
+            original: Some(at),
             ..node.clone()
         };
         model.add_node(copy)
