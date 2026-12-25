@@ -251,8 +251,9 @@ export function synthesizeGhosts(
       !ownEnd(e) &&
       !(containerNode.edges.includes(e) && peerEdge(e, containerPath, childIds)),
   );
-  // One key space for every ghost of this canvas and the cards it is drawn beside.
-  const takenKeys = new Set(childIds);
+  // Every ghost of this canvas but a user takes a key that no other card has. A
+  // user keeps its bare id, and so does the service, whose edges end on its frame.
+  const takenKeys = new Set([...childIds, containerId, ...ghostUsers.map(nodeId)]);
   const systemKeyOf = ghostSystemKeys(takenKeys);
   const ghostSystems = buildGhostSystems(candidateEdges, resolveGhost, systemKeyOf);
   // Only include edges that resolved to a known ghost system. Asking the

@@ -368,4 +368,21 @@ system X { service y { label "Ghost" } }
     expect(svg).toContain(">Ghost<");
     expect(edgeEnds(svg)).toEqual(["Main | __unassigned__.X.y"]);
   });
+
+  it("keeps a ghost domain apart from a user, and from the service, that has its id", () => {
+    const { svg } = compile(
+      `
+system T {
+  user Billing { label "User" }
+  Billing -> Main
+  service Main { domain D { D -> T.S.Billing  D -> T.S.Main } }
+  service S { domain Billing { label "Domain" }  domain Main {} }
+}
+`,
+      { viewPath: ["T", "Main"] },
+    );
+    expect(svg).toContain(">User<");
+    expect(svg).toContain(">Domain<");
+    expect(edgeEnds(svg)).toEqual(["Billing | Main", "D | S.Billing", "D | S.Main"]);
+  });
 });
