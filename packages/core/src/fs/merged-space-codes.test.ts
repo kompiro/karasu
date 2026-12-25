@@ -18,7 +18,8 @@ import { compileProject } from "../compile/compile";
 //
 // The import shapes are keyed by the forms the resolver switches on
 // (`ImportForm` and `NamedEntryForm`), so a form added there does not typecheck
-// until it has a shape here, and that shape runs through every row.
+// until it has an entry here, its shapes run through every row, and a test below
+// fails while a form or an entry form has no row.
 
 interface Fixture {
   /** The importing file's own declarations. */
@@ -228,7 +229,15 @@ const ROWS = Object.entries(FIXTURES).flatMap(([code, fixture]) =>
   Object.entries(SHAPES).flatMap(([shapeName, shape]) => {
     const built = shape(fixture);
     return built
-      ? [{ name: `${code} / ${shapeName}`, code: code as MergedSpaceReferenceCode, fixture, built }]
+      ? [
+          {
+            name: `${code} / ${shapeName}`,
+            shape,
+            code: code as MergedSpaceReferenceCode,
+            fixture,
+            built,
+          },
+        ]
       : [];
   }),
 );
@@ -236,6 +245,15 @@ const ROWS = Object.entries(FIXTURES).flatMap(([code, fixture]) =>
 describe("every merged-model diagnostic is decided once across files (TPL-2032, TPL-2221)", () => {
   it("has a fixture for every code the resolver decides on the merged model", () => {
     expect(Object.keys(FIXTURES).sort()).toEqual([...MERGED_SPACE_REFERENCE_CODES].sort());
+  });
+
+  // An entry of the tables can be empty, or build nothing for any fixture.
+  const perForm: [form: string, shapes: Shape[]][] = [
+    ...Object.entries(FORM_SHAPES).map(([f, s]): [string, Shape[]] => [f, Object.values(s)]),
+    ...Object.entries(NAMED_SHAPES).map(([f, s]): [string, Shape[]] => [`named, ${f}`, [s]]),
+  ];
+  it.each(perForm)("the import form %s has a row", (_form, shapes) => {
+    expect(ROWS.filter((row) => shapes.includes(row.shape))).not.toEqual([]);
   });
 
   // A fixture whose imported file draws the code on its own proves nothing
