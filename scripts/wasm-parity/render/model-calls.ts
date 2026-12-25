@@ -75,9 +75,10 @@ function ownFile(file: Json): unknown {
   return copy(file, same);
 }
 
+const without = (value: Json, ...names: string[]): Json =>
+  Object.fromEntries(Object.entries(value).filter(([name]) => !names.includes(name)));
 /** The settings a page can be asked for, without what the port is not handed. */
-const ownSettings = (options: Json): Json =>
-  Object.fromEntries(Object.entries(options).filter(([name]) => name !== "styleSource"));
+const ownSettings = (options: Json): Json => without(options, "styleSource");
 
 /** `_compileFromPreparedInput()`: the first sheet is the built-in one, which the port has. */
 export function captureCompile(args: unknown[]): { args: unknown[] } {
@@ -124,7 +125,7 @@ export const DIFFS = {
 /** A function of `DIFFS`: the sheets of both sides in one list, as the drawing takes them. */
 export function captureDiff(args: unknown[]): { args: unknown[] } {
   const [diagramType, before, after, options] = args as [string, Resolved, Resolved, Json];
-  const { fs: _, beforeEntryPath: __, afterEntryPath: ___, ...settings } = options;
+  const settings = without(options, "fs", "beforeEntryPath", "afterEntryPath");
   const sheets = [...before.styleSheets, ...after.styleSheets];
   return {
     args: [ownFile(after.krsFile), sheets, { ...settings, diagramType }, ownFile(before.krsFile)],
@@ -144,7 +145,7 @@ export function diffed(
   const entry = core.diffs[DIFFS[diagramType as keyof typeof DIFFS]]!;
   type Answer = Json & { views?: Record<string, Json> };
   const answer = entry({ ...options, fs, beforeEntryPath: "before", afterEntryPath: "after" });
-  const own = ({ diagramType: _, warnings: __, ...rest }: Json) => rest;
+  const own = (view: Json) => without(view, "diagramType", "warnings");
   const { views, ...result } = own(answer) as Answer;
   if (views === undefined) return result;
   // The bundle hands on the diagnostics of the files only.
