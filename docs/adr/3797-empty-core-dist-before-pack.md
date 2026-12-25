@@ -52,7 +52,7 @@ assumptions:
 
 - **スクリプトを走らせない pack（`--ignore-scripts`）には効かない。** `dist/` をまるごと載せるかぎり残る弱さで、CLI のファイル単位の `files`（ADR-1681）より弱い。リリースの pack はスクリプトを走らせる。
 - **pack のあいだ、core の `dist/` が空の時間がある。** `changeset pack` は複数のパッケージを同時に pack するが、CLI と app の build は core をソースから読むので影響しない。検証では、core の `dist/` が無い状態で pack した `karasu` の tarball が同じになった。core の `dist/` を読む build を公開パッケージに足すと、この前提は崩れる。
-- **pack の途中で build が失敗すると、`dist/` は空のまま残る。** 次の build で戻る。
+- **pack の途中で build が失敗すると、前の `dist/` は残らない。** 出力の前に止まれば空のままになり、型エラーなら失敗した build の出力が残る。どちらも pack は失敗し、次の build で戻る。
 - **git が追跡するディレクトリの下にある、無視されたディレクトリは見分けない。** build の出力は `files` に直接書く。
 
 ## 却下した案
