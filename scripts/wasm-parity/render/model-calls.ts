@@ -62,8 +62,14 @@ export function eachOfModel(file: Json, visit: (item: object, again: boolean) =>
 /** `file` as the recording keeps it, with what stands in it more than once numbered. */
 function ownFile(file: Json): unknown {
   const same = new Map<unknown, number>();
+  // Copies of one declaration are known by the source range they share.
+  const ranges = new Set<unknown>();
+  const number = (item: unknown) => void (same.has(item) || same.set(item, same.size));
   eachOfModel(file, (item, again) => {
-    if (again && !same.has(item)) same.set(item, same.size);
+    if (again) return number(item);
+    const { loc } = item as Json;
+    if (loc !== undefined && ranges.has(loc)) number(loc);
+    ranges.add(loc);
   });
   return copy(file, same);
 }
