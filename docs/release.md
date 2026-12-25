@@ -134,7 +134,74 @@ reject した版のタグは現れないので、トレインの Issue は閉じ
 照合に落ちた版はすでにインストールできる。`pnpm release:approve` が承認の直後にインストールに効く項目の違いで止まったときも、ここに従う。`release-confirm.yml` は落ちた版にタグを打たず、落ちた版とファイルの一覧をトレインの Issue にコメントする。同じリリースで照合を通った版にはタグが打たれ、Release も作られる（あれば更新される）ので、次の手を決める前に、どの版にタグがあるかと Release の中身を確かめる。tarball は npm が展開に使う node-tar と、別に書いた厳格な読み取りの両方で読み、両方が同じファイルを読んだときだけ比べる。どちらかが読めない tarball も、照合に落ちたものとして扱う。差分を調べて次の手を決める。
 
 - **環境で変わるファイルだった**（誤検出）: 照合の規則（`scripts/release/tarball.mts`）を直す PR をマージし、`release-confirm.yml` を起動し直す。`pnpm release:approve` は実行した checkout の規則で比べるので、実行し直すときは更新した `main` を checkout してから実行する。`pnpm release:approve` が承認の途中で止まっていて計画に次のグループが残るなら、先にリリースコミットの `release.yml` の run を再実行して stage させてから、`pnpm release:approve` を実行し直す（止まったときは次のグループがまだ stage されていない）。分かっている差は 2 つあり、照合はこの 2 つだけを許す。1 つは `THIRD_PARTY_NOTICES.md` のプラットフォーム固有のパッケージの節の見出しで、両方の見出しが `pnpm-lock.yaml` に `os` か `cpu` を持つパッケージの名前なら（`@esbuild/linux-arm64` と `@esbuild/linux-x64` など）違ってよい。節は除かずに順に比べ、節の数と各節の本文は同じでなければならないので、片方にだけある節や本文の違いは誤検出ではなく本物の不一致である。もう 1 つはルートの `package.json` の依存の表（`dependencies` など）のキーの順で、`pnpm pack` は `workspace:` から解決した項目を実行のたびに違う順で末尾に書く（[#3945](https://github.com/kompiro/karasu/issues/3945)）。ほかのフィールドのキーの順は比べる（`exports` はキーの順で解決が決まる）。
-- **tarball が正しくなかった**: 侵害として扱う。3 パッケージの Trusted Publisher の接続を削除して CI からの stage を止める。取り下げる版には、その版を完全一致で指す公開済みの版も含める（`karasu-skills` が落ちたなら、それを指す `karasu`。画面で承認すると、照合の前に両方が公開されうる）。取り下げる前に、版ごとに `npm dist-tag ls <name>` でその版を指すタグを探し、`npm dist-tag add <name>@<照合を通った前の版> <tag>` で戻すか、戻す版が無ければ `npm dist-tag rm <name> <tag>` で外す（2FA。Trusted Publisher の dist-tag の許可は要らない）。unpublish はその版を指すタグを一緒に消し、`latest` を別の版に付け替えることもあるので、後からでは元のタグが分からない。そのあとで版を取り下げる（npm の unpublish の条件を満たせば unpublish、満たさなければ deprecate）。deprecate は警告を出すだけで、版はインストールできるまま残るので、npm のサポートに削除を依頼する。完全一致で指している利用者は、削除されるまでその版を入れられる。取り下げた版番号は飛ばす。取り下げた版のパッケージ（unpublish でも deprecate でも、正しい版で置き換えるため。unpublish した版番号は npm が二度と受け付けない）と、計画に残っていた版（後のグループでまだ stage されていない版）のパッケージごとに patch の changeset を足す PR をマージしてから、Issue に経緯を書いて手で閉じる。原因を取り除いてから、その changeset で次の版を出す。
+- **tarball が正しくなかった**: 侵害として扱い、下の「侵害された版を npm から取り下げる」に従う。
+
+#### 侵害された版を npm から取り下げる
+
+終わったとき、次が成り立っている。
+
+- 侵害された版と、それを完全一致で指す版を、どの dist-tag も指していない
+- その版は npm から消えているか、deprecate の警告が付き、npm に削除を依頼してある
+- 3 パッケージの Trusted Publisher の接続が無く、stage のキューに版が残っていない
+- 置き換える版の changeset が `main` に入り、トレインの Issue に経緯が残っている
+
+手順は上から順に行う。**利用者への被害を最初に止めるのは手順 3（dist-tag を戻す）** なので、1 と 2 で手間取ったら 3 を先に行ってよい。`npm dist-tag` には `--dry-run` が効かず、unpublish は取り消せないので、コマンドは打つ前に版番号を読み直す。
+
+**始める前に**: npm 11.15.0 以上で `npm login` する。書き込みのたびに 2FA を求められる。package access の「disallow tokens」が拒むのは granular access token での公開で（[npm docs](https://docs.npmjs.com/requiring-2fa-for-package-publishing-and-settings-modification/)）、`npm login` のセッションはそれとは別のものである。ただし npm の文書は `dist-tag`・`unpublish`・`deprecate` への効き方までは書いていない。拒否されても package access は緩めず、手順 6 の窓口に伝える。
+
+1. **新しい版が出る道を塞ぐ。**
+   - 3 パッケージとも、npmjs.com の Settings → Trusted publishing で接続を**すべて**消す（1 パッケージに 10 個まで持てる。見覚えの無い接続があれば控えてから消す）。CLI なら `npm trust list <name>` で ID を調べ、`npm trust revoke <name> --id=<ID>` で消す。
+   - `npm stage list` に残る版をすべて `npm stage reject <id>` で消す。
+   - 手順が終わるまで `release.yml` の再実行と `pnpm release:approve` をしない。トレインの Issue に「次のグループを stage する」と促すコメントが付いても従わない。
+   - **自分が承認していない版が公開されていたら、npm のアカウントも乗っ取られたとみなす。** パスワードを変え、`npm token list` のトークンを `npm token revoke <ID>` で消し（反映に 1 時間ほどかかることがある）、2FA の設定と、`npm owner ls <name>` が自分だけかを確かめる。
+2. **取り下げる版を決めて、証拠を残す。** 消した後では取れない。
+   - 侵害された版に加えて、それを完全一致で指す公開済みの版も取り下げる。npm の上で karasu のパッケージを指すのは `karasu` → `karasu-skills` だけである（`@karasu-tools/core` は CLI に内包されるので、依存としては現れない）。`karasu-skills` が侵害されたら、それを指す `karasu` を次で探す。
+
+     ```
+     for v in $(npm view karasu versions --json | jq -r '.[]'); do echo "$v $(npm view karasu@$v dependencies.karasu-skills)"; done
+     ```
+
+   - 版ごとに、空のディレクトリで `npm view <name>@<版> --json > <name>-<版>.json` と `npm pack <name>@<版> --ignore-scripts` を実行して、メタデータと tarball を保存する。tarball の URL（`dist.tarball`）は手順 4 で使う。中身を実行しない。
+   - 同じリリースコミットから出たほかの版と VS Code 拡張も、同じ原因で汚れていないかを調べる。拡張は承認を経ずに公開される。拡張の取り下げはこの手順の外である。
+3. **dist-tag を戻す。** これで `npm i <name>` は侵害された版を取らなくなる。`karasu` を先に、`karasu-skills` を後にする。
+   - `npm dist-tag ls <name>` で、取り下げる版を指すタグをすべて控える。
+   - `latest` は `npm dist-tag add <name>@<前の版> latest` で戻す。前の版は、照合を通った版（git のタグ `<name>@<版>` がある版）のうち、取り下げないものの一番新しい版にする。`latest` は外さずに、必ず付け替える。
+   - ほかのタグも同じく戻し、戻す先が無ければ `npm dist-tag rm <name> <tag>` で外す。
+   - もう一度 `npm dist-tag ls <name>` を実行して確かめる。
+   - unpublish より先に行うのは、`npm unpublish` がその版を指すタグを消し、`latest` を**残りの版で semver が一番高いもの**（prerelease も含む）に付け替えるため。正しい版とは限らず、元のタグも後からは分からない。
+4. **unpublish を試す。** `karasu` を先に、`karasu-skills` を後にする（逆にすると、`karasu` が無い版を指したまま残る）。
+
+   ```
+   npm unpublish <name>@<版>
+   ```
+
+   - **版を必ず書き、`--force` を付けない。** 版を書かずに `--force` を付けるとパッケージごと消え、24 時間は同じ名前で公開できない。最後の 1 版のときも npm が `--force` を求めて止まるので、そのときは unpublish せずに手順 5 へ進む。
+   - npm が受け付ける条件は [npm Unpublish Policy](https://docs.npmjs.com/policies/unpublish/) にある。npm のほかのパッケージがそれに依存していない、直近 1 週間のダウンロードが 300 未満、owner が 1 人、の 3 つである。公開から 72 時間以内なら依存の条件だけでよいとあるが、文書はそれを「新しく作ったパッケージ」について書いているので、当てにしない。
+   - **`karasu-skills` は拒否されると見込む。** `karasu` 0.9.0 以降がそれに依存しているからである。拒否されたら手順 5 へ進む。
+   - 成功の表示だけで終わりにしない。`npm view <name>@<版> version` が `E404` になることと、`curl -sI <控えた tarball の URL>` が 404 になることの両方を確かめる。npm は版の一覧から消した後で tarball を消すので、途中で落ちると tarball だけが残る。やり直しても版が一覧に無いので、何もせずに成功と表示する。404 にならないときは、配信のキャッシュが残っていることもあるので時間を置いて見直し、それでも残っていたら手順 6 で伝える。
+5. **unpublish できなかった版を deprecate する。**
+
+   ```
+   npm deprecate <name>@<版> "Compromised release. Do not install. Use <name>@<正しい版>."
+   ```
+
+   - 版は 1 つずつ書く。範囲を書くと prerelease も含めて当たり、版を書かないと全部の版に付く。
+   - deprecate は警告を出すだけで、版はインストールできるまま残る。`karasu` の侵害されていない版を完全一致の都合だけで取り下げるときは、文面をその事情に合わせる。
+   - `npm view <name>@<版> deprecated` に文面が出ることを確かめる。
+6. **npm に知らせる。** 版か tarball が残っていれば、削除の依頼になる。消えていても報告する。
+   - パッケージのページの「Report malware」から送る（[npm docs](https://docs.npmjs.com/reporting-malware-in-an-npm-package/)）。自分のパッケージでも使える。npm は確認できたらパッケージをレジストリから外し、置き換えの版と advisory を出し、公開したアカウントを止めるかも判断する。**そのため、自分がメンテナであること、対象の版だけを消してほしいこと、残してほしい正しい版を必ず書く。**
+   - 書くこと: パッケージ名、影響のある版をすべて、何が起きるか、侵害の経路、手順 2 で控えた integrity、公開された時刻、リリースコミットと照合の結果のリンク、unpublish が拒否されたときの文面。
+   - unpublish や deprecate のコマンドが失敗する、条件を満たすのに拒否される、tarball だけが残るときは、npm のサポート（<https://www.npmjs.com/support>）に同じ内容を送る。
+   - 返事までの時間を npm は約束していない。**版が残るあいだは、完全一致や lockfile で指す利用者がその版を入れられる。** 返事を待たずに 7 へ進む。
+7. **利用者に知らせ、記録を直す。**
+   - GitHub の Security Advisory（<https://github.com/kompiro/karasu/security/advisories>）を、影響のある版と正しい版を書いて公開する。
+   - 照合に落ちた版に git のタグは無い。照合を通ったのに道連れで取り下げた版（`karasu` など）には、タグと Release の節がある。**タグは消さず、動かさない**（ビルド元のコミットの記録である）。Release の節には、取り下げたことと advisory へのリンクを書き足す。Release はタグから作り直されることがあり、そのとき書き足した文は消えるので、次の changeset にも同じことを書く。
+8. **置き換える版を用意して、Issue を閉じる。**
+   - 取り下げた版番号は、unpublish しても二度と使えない。取り下げた版（unpublish でも deprecate でも）のパッケージと、計画に残っていてまだ stage されていない版のパッケージごとに、patch の changeset を足す PR をマージする。
+   - トレインの Issue に、取り下げた版、各手順の結果、npm への連絡の状況を書いて、手で閉じる。
+   - 原因を取り除いてから次を出す。接続を消したので、次のリリース PR をマージする直前に Trusted Publisher を登録し直す（下の「前提」。2 日以内に公開まで終えないと失効する）。
+
+> この手順は npm の公式の文書と npm CLI 11.16.0 のコードで確かめた。公開中のパッケージでは試していない。`latest` の付け替え先と、tarball を後から消す順序は、文書ではなく CLI のコード（`libnpmpublish` の `unpublish`）による。`npm dist-tag rm <name> latest` をレジストリが受け付けるかは、文書に無く確かめていないので、手順に使っていない。
 
 #### CI の経路が使えないとき
 
