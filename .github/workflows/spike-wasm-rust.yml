@@ -33,7 +33,7 @@ jobs:
           # Whole models: their pages, tables and styles. The units that are ported so far.
           - part: models
             check: wasm-parity:model
-            units: --unit system-pages --unit entity-pages --unit deploy-pages --unit org-pages --unit tables --unit styles --unit compile
+            units: --unit system-pages --unit entity-pages --unit deploy-pages --unit org-pages --unit tables --unit styles --unit compile --unit bundle
     # Ubicloud runner (ADR-1890): compute-bound verification, no credentials.
     runs-on: ubicloud-standard-4-ubuntu-2404
     timeout-minutes: 20
@@ -115,5 +115,5 @@ jobs:
       - name: Core tests with the renderers replaced by the port
         run: pnpm run wasm-parity:render-swap
 
-      - name: Core tests with compile replaced by the port
+      - name: Core tests with compile and the bundles replaced by the port
         run: pnpm run wasm-parity:compile-swap

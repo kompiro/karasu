@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { defineConfig } from "vitest/config";
-import { iconsForPort, PORT } from "./swap-icons.ts";
+import { iconsForPort, LOOK_INSIDE, PORT } from "./swap-parts.ts";
 
 const HEAD = "function _compileFromPreparedInput(";
 
@@ -91,6 +91,7 @@ export default defineConfig({
   ],
   test: {
     include: ["packages/core/src/**/*.test.ts"],
+    exclude: ["**/node_modules/**", ...LOOK_INSIDE],
     reporters: ["dot"],
     testTimeout: 120_000,
   },

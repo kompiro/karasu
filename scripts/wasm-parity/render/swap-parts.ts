@@ -12,3 +12,10 @@ const iconsNow = () =>
 const iconsOfCore = new Set(iconsNow());
 const giveIcons = () => setIcons(iconsNow().filter((icon) => !iconsOfCore.has(icon)));
 `;
+
+/** These look inside the TypeScript placement: they count or intercept calls the port does not make. */
+export const LOOK_INSIDE = [
+  "**/aspect-search-corpus.test.ts",
+  "**/collapse-corpus.test.ts",
+  "**/routing-corpus.test.ts",
+];
