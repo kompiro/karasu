@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { Dispatch } from "react";
 import type { AppAction, ActiveView, HighlightAttribute } from "../state/app-reducer.js";
-import { buildHash, isSameHash, parseHash } from "./history-hash.js";
+import { buildHash, isSameHash, parseHash, samePath } from "./history-hash.js";
 import { NavigationHistoryContext } from "./navigation-history.js";
 import { useLatestRef } from "./useLatestRef.js";
 import type { FileSelectionStatus } from "./useFileSelection.js";
@@ -20,10 +20,6 @@ function hashHighlightAttribute(view: ActiveView): HighlightAttribute {
 
 /** Where the path indexes stand relative to the open entry (#3598). */
 export type PathIndexState = "current" | "compiling" | "failed";
-
-function samePath(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((segment, i) => segment === b[i]);
-}
 
 // ─── Hook ────────────────────────────────────────────────────────────────────
 
@@ -472,6 +468,7 @@ export function useHistoryNavigation({
     }
     prevFilePathRef.current = currentFilePath;
   }, [
+    nav,
     activeView,
     viewPath,
     isOrgTreeView,
@@ -564,6 +561,7 @@ export function useHistoryNavigation({
     // the listener, not captured), so listing them satisfies exhaustive-deps
     // without changing when this effect re-registers.
   }, [
+    nav,
     dispatch,
     nodePathIndex,
     orgPathIndex,

@@ -263,3 +263,8 @@ const PARSE_DISPATCHERS = {
     };
   },
 } satisfies Record<ActiveView, (base: string) => ParseResult | null>;
+
+/** Whether two drill paths name the same place. */
+export function samePath(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((segment, i) => segment === b[i]);
+}
