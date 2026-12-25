@@ -60,11 +60,11 @@ export function formatMatrixAsMarkdown(
   for (const row of matrix.rows) {
     const cells: string[] = [row.label];
     for (const col of matrix.columns) {
-      const cell = matrix.cells.get(cellKey(row.usecaseId, col.resourceId));
+      const cell = matrix.cells.get(cellKey(row.rowKey, col.resourceId));
       cells.push(formatCell(cell));
     }
     if (opts.showTotals) {
-      const t = matrix.rowTotals.get(row.usecaseId);
+      const t = matrix.rowTotals.get(row.rowKey);
       cells.push(...(t ? tallyRow(t) : emptyTallyRow()));
     }
     lines.push(`| ${cells.join(" | ")} |`);
@@ -106,12 +106,12 @@ export function formatMatrixAsCsv(
     const cells: string[] = [row.label, row.serviceLabel ?? ""];
     const unknownInRow = new Set<string>();
     for (const col of matrix.columns) {
-      const cell = matrix.cells.get(cellKey(row.usecaseId, col.resourceId));
+      const cell = matrix.cells.get(cellKey(row.rowKey, col.resourceId));
       cells.push(formatCell(cell));
       if (cell) for (const v of cell.unknownVerbs) unknownInRow.add(v);
     }
     if (opts.showTotals) {
-      const t = matrix.rowTotals.get(row.usecaseId);
+      const t = matrix.rowTotals.get(row.rowKey);
       cells.push(...(t ? tallyRow(t) : emptyTallyRow()));
     }
     if (matrix.cells.size > 0) cells.push(Array.from(unknownInRow).sort().join("|"));

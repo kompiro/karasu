@@ -65,4 +65,21 @@ describe("CrudMatrixPanel", () => {
     expect(screen.queryByText("Order table")).toBeNull();
     expect(screen.getByText("Order created")).toBeTruthy();
   });
+
+  it("gives usecases that share an id in two domains a row each (#4300)", () => {
+    const krs = `
+system Shop {
+  service Shop1 {
+    domain Orders { usecase Create { label "Create order" resource DB.OrdersT { operations create } } }
+    domain Users { usecase Create { label "Create user" resource DB.UsersT { operations create } } }
+  }
+  database DB { table OrdersT table UsersT }
+}
+`;
+    render(<CrudMatrixPanel systems={Parser.parse(krs).value.systems} />);
+    const cells = (label: string) =>
+      [...screen.getByText(label).closest("tr")!.children].map((td) => td.textContent);
+    expect(cells("Create order")).toEqual(["Create order", "C", "", "1", "0", "0", "0"]);
+    expect(cells("Create user")).toEqual(["Create user", "", "C", "1", "0", "0", "0"]);
+  });
 });

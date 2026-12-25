@@ -83,12 +83,12 @@ export function CrudMatrixPanel({ systems, physicalTargets }: CrudMatrixPanelPro
         </thead>
         <tbody>
           {matrix.rows.map((row) => {
-            const tally = matrix.rowTotals.get(row.usecaseId);
+            const tally = matrix.rowTotals.get(row.rowKey);
             return (
-              <tr key={row.usecaseId}>
+              <tr key={row.rowKey}>
                 <td>{row.label}</td>
                 {matrix.columns.map((col) => {
-                  const cell = matrix.cells.get(cellKey(row.usecaseId, col.resourceId));
+                  const cell = matrix.cells.get(cellKey(row.rowKey, col.resourceId));
                   const text = formatCell(cell);
                   const className = cell?.isWrite
                     ? "crud-matrix-cell crud-matrix-cell--write"

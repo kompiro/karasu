@@ -185,7 +185,7 @@ export function renderMatrixAsSvg(matrix: CrudMatrix, options: MatrixSvgOptions 
     matrix.columns.forEach((col, i) => {
       const cx = x0 + dataColXs[i];
       const w = dataColWidths[i];
-      const cell = matrix.cells.get(cellKey(row.usecaseId, col.resourceId));
+      const cell = matrix.cells.get(cellKey(row.rowKey, col.resourceId));
       const fill = cellFill(cell);
       if (fill) parts.push(rect(cx, cy, w, cellHeight, fill));
       const label = formatCell(cell);
@@ -199,7 +199,7 @@ export function renderMatrixAsSvg(matrix: CrudMatrix, options: MatrixSvgOptions 
       }
     });
     if (showTotals) {
-      const t = matrix.rowTotals.get(row.usecaseId);
+      const t = matrix.rowTotals.get(row.rowKey);
       CRUD_VERB_ORDER.forEach((v, i) => {
         const cx = x0 + totalColXs[i];
         const w = totalColWidths[i];

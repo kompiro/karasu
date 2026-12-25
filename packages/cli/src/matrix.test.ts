@@ -23,6 +23,16 @@ system EC {
 }
 `;
 
+const SAME_ID_KRS = `
+system Shop {
+  service Shop1 {
+    domain Orders { usecase Create { label "Create order" resource DB.OrdersT { operations create } } }
+    domain Users { usecase Create { label "Create user" resource DB.UsersT { operations create } } }
+  }
+  database DB { table OrdersT table UsersT }
+}
+`;
+
 beforeEach(async () => {
   tmpDir = await mkdtemp(join(tmpdir(), "karasu-matrix-test-"));
   krsPath = join(tmpDir, "index.krs");
@@ -44,6 +54,28 @@ describe("matrix CLI", () => {
     expect(out).toContain("| usecase \\ resource | Order table | ΣC | ΣR | ΣU | ΣD |");
     expect(out).toContain("| PlaceOrder | CR | 1 | 1 | 0 | 0 |");
     expect(exitSpy).not.toHaveBeenCalled();
+  });
+
+  // Every format looks its cells and totals up on its own, so each is checked.
+  it.each([
+    ["md", ["| Create order | C |  | 1 | 0 | 0 | 0 |", "| Create user |  | C | 1 | 0 | 0 | 0 |"]],
+    ["csv", ["Create order,Shop1,C,,1,0,0,0,", "Create user,Shop1,,C,1,0,0,0,"]],
+    ["svg", [">Create order<", ">Create user<"]],
+  ] as const)(
+    "gives usecases that share an id in two domains a row each in %s (#4300)",
+    async (format, rows) => {
+      await writeFile(krsPath, SAME_ID_KRS, "utf-8");
+      await matrix(krsPath, { format });
+      const out = stdoutSpy.mock.calls.map((c: unknown[]) => String(c[0])).join("");
+      for (const row of rows) expect(out).toContain(row);
+    },
+  );
+
+  it("draws one write cell per usecase of a shared id in svg (#4300)", async () => {
+    await writeFile(krsPath, SAME_ID_KRS, "utf-8");
+    await matrix(krsPath, { format: "svg" });
+    const out = stdoutSpy.mock.calls.map((c: unknown[]) => String(c[0])).join("");
+    expect(out.match(/font-weight="bold" fill="#111827">C</g)).toHaveLength(2);
   });
 
   it("writes csv to file when --format csv -o is given", async () => {

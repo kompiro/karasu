@@ -74,22 +74,31 @@ describe("extractCrudMatrix", () => {
       "OrderDB.OrderTable",
       "EventBus.OrderCreated",
     ]);
-    const place = m.cells.get(cellKey("PlaceOrder", "OrderDB.OrderTable"))!;
+    const place = m.cells.get(cellKey("EC.OrderService.Order.PlaceOrder", "OrderDB.OrderTable"))!;
     expect(formatCell(place)).toBe("CR");
     expect(place.isWrite).toBe(true);
-    const cancel = m.cells.get(cellKey("CancelOrder", "OrderDB.OrderTable"))!;
+    const cancel = m.cells.get(cellKey("EC.OrderService.Order.CancelOrder", "OrderDB.OrderTable"))!;
     expect(formatCell(cancel)).toBe("UD");
-    const search = m.cells.get(cellKey("SearchOrders", "OrderDB.OrderTable"))!;
+    const search = m.cells.get(
+      cellKey("EC.OrderService.Order.SearchOrders", "OrderDB.OrderTable"),
+    )!;
     expect(formatCell(search)).toBe("R?");
     expect(search.unknownVerbs).toEqual(["list"]);
-    const opaque = m.cells.get(cellKey("OpaqueOrders", "OrderDB.InventoryTable"))!;
+    const opaque = m.cells.get(
+      cellKey("EC.OrderService.Order.OpaqueOrders", "OrderDB.InventoryTable"),
+    )!;
     expect(formatCell(opaque)).toBe("?");
     expect(opaque.declared).toBe(false);
   });
 
   it("computes row and column totals", () => {
     const m = extractCrudMatrix(parseSystems(KRS));
-    expect(m.rowTotals.get("PlaceOrder")).toEqual({ create: 2, read: 1, update: 0, delete: 0 });
+    expect(m.rowTotals.get("EC.OrderService.Order.PlaceOrder")).toEqual({
+      create: 2,
+      read: 1,
+      update: 0,
+      delete: 0,
+    });
     expect(m.columnTotals.get("OrderDB.OrderTable")).toEqual({
       create: 1,
       read: 3,
@@ -144,7 +153,7 @@ system S {
   }
 }`;
     const m = extractCrudMatrix(parseSystems(krs));
-    const cell = m.cells.get(cellKey("U", "DB.T"))!;
+    const cell = m.cells.get(cellKey("S.Svc.D.U", "DB.T"))!;
     expect(formatCell(cell)).toBe("R");
     expect(cell.hasUnknown).toBe(false);
     expect(cell.isWrite).toBe(false);
@@ -163,7 +172,7 @@ system S {
   }
 }`;
     const m = extractCrudMatrix(parseSystems(krs));
-    const cell = m.cells.get(cellKey("U", "DB.T"))!;
+    const cell = m.cells.get(cellKey("S.Svc.D.U", "DB.T"))!;
     expect(formatCell(cell)).toBe("CD");
     expect(cell.isWrite).toBe(true);
     expect(m.columnTotals.get("DB.T")).toEqual({ create: 1, read: 0, update: 0, delete: 1 });
@@ -182,6 +191,80 @@ system S {
 }`;
     const m = extractCrudMatrix(parseSystems(ext));
     expect(m.columns[0].external).toBe(true);
+  });
+});
+
+describe("extractCrudMatrix — usecases that share an id (#4300)", () => {
+  // KRS016 is per immediate parent, so a usecase id repeats freely across
+  // domains, services and systems. Each one is a row of its own.
+  function letters(m: ReturnType<typeof extractCrudMatrix>): Record<string, string[]> {
+    return Object.fromEntries(
+      m.rows.map((r) => [
+        r.label,
+        m.columns.map((c) => formatCell(m.cells.get(cellKey(r.rowKey, c.resourceId)))),
+      ]),
+    );
+  }
+
+  const usecase = (label: string, table: string) =>
+    `usecase Create { label "${label}" resource DB.${table} { operations create } }`;
+
+  it.each([
+    [
+      "domains",
+      `system S {
+        database DB { table A table B }
+        service X { domain D1 { ${usecase("one", "A")} } domain D2 { ${usecase("two", "B")} } }
+      }`,
+    ],
+    [
+      "services, in domains of one id",
+      `system S {
+        database DB { table A table B }
+        service X { domain D { ${usecase("one", "A")} } }
+        service Y { domain D { ${usecase("two", "B")} } }
+      }`,
+    ],
+    [
+      "systems, in services and domains of one id",
+      `system S {
+        database DB { table A table B }
+        service X { domain D { ${usecase("one", "A")} } }
+      }
+      system T { service X { domain D { ${usecase("two", "B")} } } }`,
+    ],
+    [
+      "paths that join to one string",
+      `system S {
+        database DB { table A table B }
+        service "X.D" { domain E { ${usecase("one", "A")} } }
+        service X { domain "D.E" { ${usecase("two", "B")} } }
+      }`,
+    ],
+  ])("keeps a row per usecase across %s", (_name, krs) => {
+    const m = extractCrudMatrix(parseSystems(krs));
+    expect(letters(m)).toEqual({ one: ["C", ""], two: ["", "C"] });
+    expect(m.rows.map((r) => m.rowTotals.get(r.rowKey)?.create)).toEqual([1, 1]);
+    expect([...m.columnTotals.values()].map((t) => t.create)).toEqual([1, 1]);
+  });
+
+  it("filters and omits by row, not by the shared id", () => {
+    const systems = parseSystems(`system S {
+      database DB { table A }
+      service X {
+        domain D1 { usecase Create { label "writes" resource DB.A { operations create } } }
+        domain D2 { usecase Create { label "reads" resource DB.A { operations read } } }
+        domain D3 { usecase Create { label "empty" } }
+      }
+    }`);
+    const labels = (options: Parameters<typeof extractCrudMatrix>[1]) =>
+      extractCrudMatrix(systems, options).rows.map((r) => r.label);
+    expect(labels({ writesOnly: true })).toEqual(["writes"]);
+    expect(labels({ omitEmpty: true })).toEqual(["reads", "writes"]);
+  });
+
+  it("builds one cell key per row and column, whatever the ids hold", () => {
+    expect(cellKey("a::b", "c")).not.toBe(cellKey("a", "b::c"));
   });
 });
 
@@ -225,7 +308,9 @@ service OrderDBService {
 
   it("resolves CRUD decoration on orphan-block usecases without `?` suffix", () => {
     const m = extractCrudMatrix(parseSystemsWithUnassigned(ORPHAN_KRS));
-    const cell = m.cells.get(cellKey("ManageOrders", "OrderDB.OrdersTable"))!;
+    const cell = m.cells.get(
+      cellKey("__unassigned__.OrderDBService.OrderDBData.ManageOrders", "OrderDB.OrdersTable"),
+    )!;
     expect(formatCell(cell)).toBe("CRUD");
     expect(cell.isWrite).toBe(true);
   });
