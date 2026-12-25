@@ -128,7 +128,7 @@ describe("every surface shows a diagnostic with its ID", () => {
     const importers = files.filter((file) =>
       (file.startsWith("packages/i18n/")
         ? /["'](?:[^"']*\/)?diagnostics\/[\w-]+(?:\.js)?["']/
-        : /["'][^"']*\bi18n\/(?:src|dist)\/diagnostics\//
+        : /["'][^"'\n]*\bi18n\/(?:src|dist)\/diagnostics\//
       ).test(read(file)),
     );
     expect(importers.sort()).toEqual(FAMILY_IMPORTERS);
