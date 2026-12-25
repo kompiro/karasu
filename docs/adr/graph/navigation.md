@@ -23,6 +23,7 @@ flowchart TD
     ADR_2818["ADR-2818<br/>クロスナビゲーションのハイライトは、手渡す側が名指した 1 つの属性でノード id を突き合わせる"]
     ADR_3113["ADR-3113<br/>system の段のない path は、トップレベルのノードとして先に解決する"]
     ADR_4138["ADR-4138<br/>ドリルダウンのアンカーは全言語の文字と数字を残し、2 つの id が共有するアンカーは最初のレ..."]
+    ADR_4241["ADR-4241<br/>team のアンカーは organization と team の id で書き、team の..."]
   end
   ADR_211["ADR-211<br/>[parser] `compile()` API 統一 — Discriminated Union による戻り値型"]
   ADR_412["ADR-412<br/>[parser] トップレベル service の Named Import — スタブ補完 + エッジ参照によ..."]
@@ -65,6 +66,7 @@ flowchart TD
   class ADR_2818 accepted
   class ADR_3113 accepted
   class ADR_4138 accepted
+  class ADR_4241 accepted
   class ADR_211 ghost
   class ADR_412 ghost
   class ADR_2714 ghost
