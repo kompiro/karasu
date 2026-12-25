@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render as rtlRender, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps, ReactElement } from "react";
@@ -185,7 +185,10 @@ function makeWarning(kind: Warning["kind"]): Warning {
 
 const MODEL = "/projects/shop/index.krs";
 
-type PanelProps = Omit<ComponentProps<typeof DiagnosticsPanel>, "open" | "onToggle">;
+type PanelProps = Omit<
+  ComponentProps<typeof DiagnosticsPanel>,
+  "open" | "onToggle" | "height" | "onMeasure"
+>;
 
 /** The panel with its open state, wired as `PreviewColumn` wires them. */
 function Wired(props: PanelProps) {
@@ -283,15 +286,12 @@ describe("DiagnosticsPanel starting state", () => {
     ["closed", { warnings: [dispersal] }, false],
   ])("is hidden once every finding is fixed, and comes back %s as it was", (_name, props, open) => {
     const { container, rerender } = render(panel(props));
-    // The same element, so the height it was given at opening is still on it.
-    const list = container.querySelector(".diagnostics-panel__list");
     rerender(panel());
     expect(isHidden(container)).toBe(true);
 
     rerender(panel({ diagnostics: [missing] }));
     expect(isHidden(container)).toBe(false);
     expect(isOpen(container)).toBe(open);
-    expect(container.querySelector(".diagnostics-panel__list")).toBe(list);
   });
 
   it("decides again when another model opens", () => {
@@ -311,6 +311,51 @@ describe("DiagnosticsPanel starting state", () => {
     rerender(panel({ modelPath: null }));
     rerender(panel({ warnings: [conflict] }));
     expect(isOpen(container)).toBe(false);
+  });
+});
+
+// jsdom has no layout, so the list's height is set here. AT-3179 measures the
+// real one.
+describe("DiagnosticsPanel list height", () => {
+  let laidOut = 0;
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => laidOut);
+  });
+  afterEach(() => vi.restoreAllMocks());
+  const heldAt = (c: HTMLElement) =>
+    c.querySelector<HTMLElement>(".diagnostics-panel__list")!.style.height;
+
+  it("is held as it opened, until the reader opens the list again", async () => {
+    laidOut = 36;
+    const { container, rerender } = render(panel({ warnings: [conflict] }));
+    expect(heldAt(container)).toBe("36px");
+
+    laidOut = 60;
+    rerender(panel({ warnings: [conflict, dispersal] }));
+    expect(heldAt(container)).toBe("36px");
+
+    const user = userEvent.setup();
+    await user.click(header(container));
+    await user.click(header(container));
+    expect(heldAt(container)).toBe("60px");
+  });
+
+  it("is taken from the first layout, not from a list mounted without one", () => {
+    laidOut = 0;
+    const { container, rerender } = render(panel({ warnings: [conflict] }));
+    expect(heldAt(container)).toBe("");
+
+    laidOut = 36;
+    rerender(panel({ warnings: [conflict] }));
+    expect(heldAt(container)).toBe("36px");
+  });
+
+  it("is taken again for another model", () => {
+    laidOut = 36;
+    const { container, rerender } = render(panel({ warnings: [conflict] }));
+    laidOut = 60;
+    rerender(panel({ modelPath: "/projects/blog/index.krs", warnings: [conflict] }));
+    expect(heldAt(container)).toBe("60px");
   });
 });
 

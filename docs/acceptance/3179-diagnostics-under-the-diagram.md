@@ -50,6 +50,10 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-3179-diagnostics-under-the-diagram.spec.ts` › `the diagram keeps its size when the list is open`
 
+- [x] AT-I: 開いた一覧は、CRUD タブへ行って戻っても同じ高さで、行が読める。0 件になって隠れている間に行って戻り、そのあと指摘が出たときも同じ
+
+  > ✅ Automated — `packages/e2e/tests/at-3179-diagnostics-under-the-diagram.spec.ts` › `an open list keeps its height across the CRUD tab`
+
 - [x] AT-H: 指摘の無いモデルでは見出しも一覧も出ず、図が高さをすべて使う。最初の指摘で閉じた見出しが現れ、直すと消えて図の大きさが戻る
 
   > ✅ Automated — `packages/e2e/tests/at-3179-diagnostics-under-the-diagram.spec.ts` › `a model without findings gives the diagram the whole height`

@@ -1,6 +1,7 @@
 import { expect, test } from "../fixtures/opfs.js";
 import { bootProjectApp } from "../fixtures/boot.js";
 import { diagnosticsHeader, openDiagnostics, replaceEditorContent } from "../fixtures/editor.js";
+import { openViewTab } from "../fixtures/tabs.js";
 
 /**
  * AT-3179: every finding is in one list under the diagram, and nothing covers
@@ -91,6 +92,40 @@ test.describe("AT-3179 Diagnostics under the diagram", () => {
     await replaceEditorContent(page, MANY_WARNINGS_KRS);
     await expect(header).toHaveAccessibleName(/warnings 5,/);
     expect(await canvas.boundingBox()).toEqual(before);
+  });
+
+  test("an open list keeps its height across the CRUD tab", async ({ page, opfs }) => {
+    await bootProjectApp(page, opfs, WARNING_KRS);
+    const header = diagnosticsHeader(page);
+    await expect(header).toHaveAttribute("aria-expanded", "true");
+    const list = page.locator(".diagnostics-panel__list");
+    const row = page.locator(".diagnostics-panel__item--warning").first();
+    const before = (await list.boundingBox())!;
+    const rowHeight = (await row.boundingBox())!.height;
+    expect(before.height).toBeGreaterThan(rowHeight);
+    const visitCrud = async () => {
+      await openViewTab(page, "CRUD");
+      await expect(page.locator(".preview-container")).toHaveCount(0);
+      await openViewTab(page, "System");
+      await expect(page.locator(".preview-container svg").first()).toBeVisible();
+    };
+
+    // Coming back while the panel is hidden mounts the list without a layout.
+    await replaceEditorContent(page, CLEAN_KRS);
+    await expect(header).toHaveCount(0);
+    await visitCrud();
+    await expect(header).toHaveCount(0);
+    await replaceEditorContent(page, WARNING_KRS);
+    await expect(header).toHaveAttribute("aria-expanded", "true");
+    expect(await list.boundingBox()).toEqual(before);
+    await expect(row).toBeInViewport({ ratio: 1 });
+
+    // Findings that came meanwhile scroll inside the list, as they do while typing.
+    await replaceEditorContent(page, MANY_WARNINGS_KRS);
+    await expect(header).toHaveAccessibleName(/warnings 5,/);
+    await visitCrud();
+    await expect(header).toHaveAccessibleName(/warnings 5,/);
+    expect(await list.boundingBox()).toEqual(before);
   });
 
   test("a model without findings gives the diagram the whole height", async ({ page, opfs }) => {

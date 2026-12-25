@@ -14,6 +14,9 @@ interface DiagnosticsPanelProps {
   /** From `useDiagnosticsOpen`. */
   open: boolean;
   onToggle: () => void;
+  /** The height the open list is held at, `null` until `onMeasure` reports one. */
+  height: number | null;
+  onMeasure: (height: number) => void;
   /** The model shown. An open list takes a new height when another one opens. */
   modelPath: string | null;
   /**
@@ -45,27 +48,22 @@ const SEVERITY_ICON: Record<DiagnosticSeverity, string> = {
 };
 
 /**
- * Holds the list at the height it opened with, so a finding that comes or goes
- * while typing scrolls inside it instead of resizing the diagram.
- */
-function holdHeight(list: HTMLUListElement | null) {
-  if (list) list.style.height = `${list.offsetHeight}px`;
-}
-
-/**
  * Every finding on the model, in one list under the diagram (ADR-3179): the
  * parser's diagnostics and the resolver's warnings.
  *
  * The panel takes its height from the diagram. Without
  * findings the panel is hidden, so the diagram resizes when the first one appears
- * and when the last one goes. In between, only the reader changes the height. It
- * is hidden rather than removed, so an open list comes back at the same height.
+ * and when the last one goes. In between, only the reader changes the height: the
+ * list is held at the height it opened with, so a finding that comes or goes while
+ * typing scrolls inside it.
  */
 export function DiagnosticsPanel({
   diagnostics,
   warnings,
   open,
   onToggle,
+  height,
+  onMeasure,
   modelPath,
   currentFilePath,
   displayRoot,
@@ -101,6 +99,12 @@ export function DiagnosticsPanel({
     sorted.map(({ code, message }) => `${code}:${message}`),
   );
 
+  // Runs on every render until it finds a height: a list mounted while the panel
+  // is hidden has no layout, and measures 0.
+  const measure = (list: HTMLUListElement | null) => {
+    if (list && height === null && list.offsetHeight > 0) onMeasure(list.offsetHeight);
+  };
+
   return (
     <div className="diagnostics-panel" hidden={rows.length === 0}>
       <Button
@@ -123,7 +127,12 @@ export function DiagnosticsPanel({
         ))}
       </Button>
       {open && (
-        <ul key={modelPath} ref={holdHeight} className="diagnostics-panel__list">
+        <ul
+          key={modelPath}
+          ref={measure}
+          className="diagnostics-panel__list"
+          style={{ height: height ?? undefined }}
+        >
           {sorted.map(({ severity, loc, id, message, details }, i) => {
             const location = diagnosticLocationLabel(
               loc,
