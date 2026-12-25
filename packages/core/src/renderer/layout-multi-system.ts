@@ -558,12 +558,12 @@ export function layoutMultipleSystems(
   );
 
   // After the cross-system edges: a path into the source's own content is one of them (#4098).
-  drawLoops(allLayoutNodes, allEdges, allContainers, options);
+  const labels = drawLoops(allLayoutNodes, allEdges, allContainers, options);
 
   // The first system's left side column (#1728) can extend to negative x;
   // shift everything back into the positive quadrant so it isn't clipped.
   // No-op when nothing went negative (the common case without side columns).
-  normalizeCoordinates(allContainers, allLayoutNodes, allEdges);
+  normalizeCoordinates(allContainers, allLayoutNodes, allEdges, labels);
 
   // Canvas dimensions from the same helper the single-system path uses, so the
   // root view also folds node and edge-waypoint extents into the maximum
@@ -575,6 +575,7 @@ export function layoutMultipleSystems(
     allLayoutNodes,
     allEdges,
     displayMode,
+    labels,
   );
 
   // Hop marks for the root view too (#2363). Derived from final coordinates like

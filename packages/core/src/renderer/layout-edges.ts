@@ -27,7 +27,7 @@ import { BBOX_PORT_FRAME, seatPortsOnOutline, type PortResolver } from "./port-f
 import { routeSelfLoops } from "./self-loop.js";
 import { degradedTabsZone } from "./degraded-tabs.js";
 import { getShapePortFrame } from "../shapes/shape-registry.js";
-import type { CardEdge } from "./card-edge.js";
+import { isSelfLoop, type CardEdge } from "./card-edge.js";
 import type { GroupBand } from "./group-layout.js";
 import type { LayoutNode, LayoutEdge, ContainerRect, LayoutOptions, Rect } from "./layout-types.js";
 
@@ -514,14 +514,19 @@ export function runRoutingChain(
  * Draws the loops of a canvas (#4098), after everything else on it is placed and
  * routed. Shared by both pipelines (TPL-219). An edge of the multi-system root
  * names its card by `fromKey`; `expandedFrames` answers a service expanded in place.
+ *
+ * Returns the boxes of the labels on a canvas with a loop, for the canvas to be
+ * sized by: a loop's label is centred on a corner of its card, so beside the
+ * outermost card a long one would be cut off.
  */
 export function drawLoops(
-  nodes: ReadonlyMap<string, LayoutNode>,
-  edges: readonly LayoutEdge[],
-  containers: readonly ContainerRect[],
+  nodes: Map<string, LayoutNode>,
+  edges: LayoutEdge[],
+  containers: ContainerRect[],
   options: LayoutOptions,
   expandedFrames?: ReadonlyMap<string, ContainerRect>,
-): void {
+): Rect[] {
+  if (!edges.some(isSelfLoop)) return [];
   const ports = portResolver(options);
   routeSelfLoops(edges, nodes.values(), containers, (edge) => {
     const node = nodes.get(edge.fromKey ?? edge.from);
@@ -529,6 +534,8 @@ export function drawLoops(
     const rect = expandedFrames?.get(edge.from);
     return rect && { rect };
   });
+  const drawn = { nodes, edges, containers, width: 0, height: 0 };
+  return (options.canvasLabelBoxes?.(drawn) ?? []).map((box) => ({ ...box }));
 }
 
 /**

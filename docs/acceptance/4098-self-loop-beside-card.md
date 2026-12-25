@@ -15,7 +15,7 @@ type: product
 
 ### AC-1: 線と矢印がカードの外に見える
 
-- [x] AT-A: system の図で、輪がカードの右上の角を回り、隣のカードへの線にも隣のカードにも触れない。ラベルは輪の上に出る
+- [x] AT-A: system の図で、輪がカードの右上の角を回り、隣のカードへの線にも隣のカードにも触れない。ラベルは輪の上に出る（下の角を回る輪では下）
 
   > ✅ Automated — `packages/core/src/renderer/self-loop.test.ts` › `goes around the corner on the system view, clear of the line to the neighbour`
 
@@ -39,7 +39,7 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/self-loop.test.ts` › `keeps the loops and their labels off cards, lines and labels of a busy view`
 
-- [x] AT-E: 右上の角に線・カード・枠の題名があれば別の角を使い、3 本目の輪は別の角に移る
+- [x] AT-E: 右上の角に線・カード・枠の題名があれば別の角を使い、2 本目からの輪も別の角に移る
 
   > ✅ Automated — `packages/core/src/renderer/self-loop.test.ts` › `goes to another one when a line leaves the card there`
   >
@@ -47,7 +47,13 @@ type: product
   >
   > ✅ Automated — `packages/core/src/renderer/self-loop.test.ts` › `keeps off a frame's title and, where another corner allows it, its border`
   >
-  > ✅ Automated — `packages/core/src/renderer/self-loop.test.ts` › `nests a second loop around the first and takes a third to another corner`
+  > ✅ Automated — `packages/core/src/renderer/self-loop.test.ts` › `gives each loop a corner of its own, and nests only when all four are taken`
+
+- [x] AT-F: 長いラベル、2 本の輪のラベル、下の角を回る輪のラベルが、図の端で切れず、自分の輪の線も通らない
+
+  > ✅ Automated — `packages/core/src/renderer/self-loop.test.ts` › `keeps a label whole and clear of its own loop: one %s`
+  >
+  > ✅ Automated — `packages/core/src/renderer/self-loop.test.ts` › `writes the label of a loop around a bottom corner right below it`
 
 ## 手動確認
 

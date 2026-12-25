@@ -4,6 +4,7 @@ import type { HopMark, LayoutEdge } from "./layout-types.js";
 import { el, escapeXml } from "./svg-builder.js";
 import { canvasLabel, type LabelWithheld } from "./edge-label-disclosure.js";
 import { pairLabelSegment } from "./mutual-pair.js";
+import { LABEL_BASELINE_LIFT } from "./rendering-constants.js";
 import { isSelfLoop } from "./card-edge.js";
 import { round2 } from "./svg-number.js";
 
@@ -271,13 +272,7 @@ export function renderEdge(
   // The default anchor and the segment it lies on: the segment's direction is
   // the arrow a paired half's label carries (#3027), so the anchor is found
   // before the text, the same order the placement pass measures in.
-  const defaultAnchor = labelAnchorWithSegment(
-    points,
-    resolveLabelPosition(edge, style),
-    style.labelOffsetX,
-    style.labelOffsetY,
-    ownLabelSegment(edge),
-  );
+  const defaultAnchor = edgeLabelAnchor(edge, points, style);
   const drawn = canvasLabel(edge, style, defaultAnchor.segDir);
   const labelHidden = drawn !== undefined && (drawn.display === "hover" || labelDeferred);
   const labelWithheld: LabelWithheld | undefined =
@@ -304,7 +299,7 @@ export function renderEdge(
       "text",
       {
         x: midX,
-        y: midY - 6,
+        y: midY - LABEL_BASELINE_LIFT,
         "text-anchor": "middle",
         fill: style.color,
         "font-size": `${style.fontSize}px`,
@@ -378,7 +373,7 @@ export function renderEdge(
  * (ADR-1185). Extracted so the auto label-placement pass (#2048) computes the
  * same default anchor `renderEdge` would draw.
  */
-export function resolveLabelPosition(edge: LayoutEdge, style: ResolvedEdgeStyle): number {
+function resolveLabelPosition(edge: LayoutEdge, style: ResolvedEdgeStyle): number {
   let position = style.labelPosition;
   if (
     position === 0.5 &&
@@ -441,6 +436,29 @@ export function labelAnchorWithSegment(
   return fractionalLabelAnchor(points, position, offsetX, offsetY);
 }
 
+/** Room between a loop's horizontal run and a label below it. */
+const LABEL_BELOW_GAP = 3;
+
+/**
+ * Where an edge's label goes before the placement pass, for the pass and for
+ * the drawing alike. A label is written above its anchor, which for a loop
+ * around a bottom corner (#4098) is inside the loop, so that one goes below.
+ */
+export function edgeLabelAnchor(
+  edge: LayoutEdge,
+  points: Point[],
+  style: ResolvedEdgeStyle,
+): { anchor: Point; segDir: Point } {
+  const { labelOffsetX, labelOffsetY, fontSize } = style;
+  const position = resolveLabelPosition(edge, style);
+  const own = ownLabelSegment(edge);
+  const at = labelAnchorWithSegment(points, position, labelOffsetX, labelOffsetY, own);
+  const authored = position !== 0.5 || labelOffsetX !== 0 || labelOffsetY !== 0;
+  if (authored || !isSelfLoop(edge) || points[1].y <= points[0].y) return at;
+  const y = at.anchor.y + LABEL_BASELINE_LIFT + fontSize + LABEL_BELOW_GAP;
+  return { anchor: { x: at.anchor.x, y }, segDir: at.segDir };
+}
+
 /**
  * The segment of an edge's route that belongs to that edge alone, when the rest
  * of the route is shared with its siblings.
@@ -469,7 +487,7 @@ export function labelAnchorWithSegment(
 export function ownLabelSegment(edge: LayoutEdge): number | undefined {
   // A paired half (#3027) starts at the split, beside its partner's half.
   if (edge.pairHalf) return pairLabelSegment(edge);
-  // A loop on one card (#4098) is named above its horizontal run.
+  // A loop on one card (#4098) is named beside its horizontal run.
   if (isSelfLoop(edge)) return 1;
   // The route is `fromPoint, ...waypoints, toPoint`: waypoint `j` is point
   // `j + 1`, so segment `j` arrives at it and segment `j + 1` leaves it.

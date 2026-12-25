@@ -8,8 +8,10 @@
  * neighbours of a row leave, so a loop beside it would cross them.
  *
  * Runs after every other line has its route, so that a loop can pick a corner
- * nothing uses: the top right one, unless a card, a line or a frame's border is
- * in the way there. No other edge moves for a loop. An expanded service's frame
+ * nothing uses: the top right one, unless a card, a line, another loop or a
+ * frame's border is in the way there. Two loops nested around one corner would
+ * run through each other's arrowheads, and the inner one's label would read as
+ * the outer one's. No other edge moves for a loop. An expanded service's frame
  * gets the same loop as a card.
  */
 import { segmentCrossesRect, type Point } from "./edge-geometry.js";
@@ -24,7 +26,7 @@ import { CHAR_WIDTH, estimateTextWidth } from "./rendering-constants.js";
 
 /** How far a loop reaches out of the card: room for the largest built-in arrowhead (20px). */
 export const LOOP_REACH = 24;
-/** What each further loop around the same corner adds to the reach. */
+/** What a further loop around a corner that already has one adds to the reach. */
 export const LOOP_STEP = 12;
 /** Where the loop leaves the top or bottom side, measured from the corner. */
 const EXIT_INSET = 24;
@@ -35,21 +37,23 @@ const ENTRY_STEP = 8;
 /** Room kept between a loop and what it avoids. */
 const CLEARANCE = 4;
 
+interface Corner {
+  v: "top" | "bottom";
+  h: "left" | "right";
+}
+
 /** The corners in the order they are preferred. */
-const CORNERS: readonly { v: "top" | "bottom"; h: "left" | "right" }[] = [
+const CORNERS: readonly Corner[] = [
   { v: "top", h: "right" },
   { v: "bottom", h: "right" },
   { v: "top", h: "left" },
   { v: "bottom", h: "left" },
 ];
 
-/** Loops around one corner before the next goes to another: beyond it their arrowheads pile up. */
-const LOOPS_PER_CORNER = 2;
-
-/** What a corner costs per card or frame title, per line, when it is full, and per frame border. */
+/** What a corner costs per card or frame title, per line, per loop around it, and per frame border. */
 const CARD_COST = 10_000;
 const LINE_COST = 100;
-const FULL_COST = 10;
+const LOOP_COST = 10;
 const BORDER_COST = 1;
 
 /** The card, or the frame of an expanded service, that a loop is drawn on. */
@@ -66,7 +70,7 @@ interface Loop {
 }
 
 /** The `n`th loop (from 0) around one corner of `box`. */
-function loopAt(box: LoopBox, corner: (typeof CORNERS)[number], n: number): Loop {
+function loopAt(box: LoopBox, corner: Corner, n: number): Loop {
   const { rect, frame } = box;
   const right = corner.h === "right";
   const top = corner.v === "top";
@@ -151,7 +155,7 @@ export function routeSelfLoops(
         CARD_COST * (cardRects.filter(blocked).length + titles.filter(blocked).length) +
         // The loops already around this corner are the ones this one goes around.
         LINE_COST * lines.filter((l) => l.corner !== key && crosses(l.points, loop.strips)).length +
-        FULL_COST * Math.max(0, around - LOOPS_PER_CORNER + 1) +
+        LOOP_COST * around +
         BORDER_COST *
           borders.filter((b) => b.frame !== box.rect && crosses(b.outline, loop.strips)).length;
       if (!best || cost < best.cost) best = { loop, key, cost };

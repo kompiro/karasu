@@ -558,15 +558,14 @@ function layoutInner(
     (nodeId) => layoutNodes.get(nodeId) ?? expandedFrameRects?.get(nodeId),
   );
 
-  drawLoops(layoutNodes, layoutEdges, containers, options, expandedFrameRects);
-
-  // Normalize coordinates and compute dimensions
-  normalizeCoordinates(containers, layoutNodes, layoutEdges);
+  const labels = drawLoops(layoutNodes, layoutEdges, containers, options, expandedFrameRects);
+  normalizeCoordinates(containers, layoutNodes, layoutEdges, labels);
   const { width: totalWidth, height: totalHeight } = computeTotalDimensions(
     containers,
     layoutNodes,
     layoutEdges,
     displayMode,
+    labels,
   );
 
   // Crossing marks (#1859 P2c-C, extended to the ungrouped view in #1956). Derived

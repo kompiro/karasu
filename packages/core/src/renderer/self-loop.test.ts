@@ -21,6 +21,8 @@ interface Drawn {
   from: string;
   to: string;
   label: string | undefined;
+  /** What the canvas shows of the label: a long one is cut short. */
+  shown: string;
   points: Point[];
   text: Point | undefined;
 }
@@ -36,11 +38,12 @@ function edgesOf(svg: string): Drawn[] {
       .map(Number);
     const points: Point[] = [];
     for (let i = 0; i < numbers.length; i += 2) points.push({ x: numbers[i], y: numbers[i + 1] });
-    const text = body.match(/<text [^>]*>/)?.[0];
+    const [, text, shown] = body.match(/(<text [^>]*>)([^<]*)/) ?? [];
     return {
       from: attr(m[0], "data-edge-from")!,
       to: attr(m[0], "data-edge-to")!,
       label: attr(m[0], "data-edge-label"),
+      shown: shown ?? "",
       points,
       text:
         text === undefined ? undefined : { x: Number(attr(text, "x")), y: Number(attr(text, "y")) },
@@ -68,6 +71,26 @@ function expectLoopBeside(edge: Drawn, card: Rect): void {
   const [corner, end] = edge.points.slice(-2);
   expect(corner.y).toBe(end.y);
   expect(Math.abs(corner.x - end.x)).toBeGreaterThanOrEqual(ARROW);
+}
+
+/** The text of an edge's label, from its cap height to its descenders. */
+function labelBoxOf(e: Drawn): Rect {
+  const width = estimateTextWidth(e.shown, 11 * 0.6);
+  return { x: e.text!.x - width / 2, y: e.text!.y - 9, width, height: 11 };
+}
+
+/** The label lies on the canvas, and the loop it names does not run through it. */
+function expectLabelReadable(edge: Drawn, svg: string): void {
+  const box = labelBoxOf(edge);
+  const [x, y, width, height] = svg
+    .match(/viewBox="([^"]*)"/)![1]
+    .split(" ")
+    .map(Number);
+  expect(box.x).toBeGreaterThanOrEqual(x);
+  expect(box.y).toBeGreaterThanOrEqual(y);
+  expect(box.x + box.width).toBeLessThanOrEqual(x + width);
+  expect(box.y + box.height).toBeLessThanOrEqual(y + height);
+  expect(enters(edge.points, box)).toBe(false);
 }
 
 function systemSvg(krs: string, options: CompileOptions = {}): string {
@@ -143,21 +166,68 @@ system Shop {
     const cards = ["Buyer", "Web", "Order", "Stock", "Billing"].map((id) =>
       boxOf(svg, `data-node-id="${id}"`),
     );
-    const labelBoxOf = (e: Drawn): Rect => {
-      const width = estimateTextWidth(e.label!, 11 * 0.6);
-      return { x: e.text!.x - width / 2, y: e.text!.y - 9, width, height: 11 };
-    };
     for (const loop of loops) {
       for (const card of cards) {
         expect(enters(loop.points, card)).toBe(false);
         expect(rectsOverlap(labelBoxOf(loop), card)).toBe(false);
       }
+      expectLabelReadable(loop, svg);
       for (const other of edges.filter((e) => e !== loop)) {
         expect(countPolylineCrossings(loop.points, [other.points])).toBe(0);
         expect(enters(other.points, labelBoxOf(loop))).toBe(false);
         expect(rectsOverlap(labelBoxOf(loop), labelBoxOf(other))).toBe(false);
       }
     }
+  });
+
+  it.each([
+    [
+      "wider than the room beside the last card",
+      `service Web {} service Order {}
+Web -> Order "places"
+Order -> Order "retries the whole failed batch of orders"`,
+    ],
+    [
+      "of a sync and an async loop on one card",
+      `service Order {}
+Order -> Order "retries failed orders"
+Order --> Order "polls for order status"`,
+    ],
+    [
+      "around a bottom corner, and beside an edge into the card",
+      `user U {} service A {} service B {}
+U -> A "x"
+U -> B "y"
+A -> B "calls"
+B -> A "answers"
+A -> A "retries failed orders"
+A --> A "polls for order status"
+B -> B "retries failed orders"`,
+    ],
+  ])("keeps a label whole and clear of its own loop: one %s", (_, body) => {
+    const svg = systemSvg(`system S { ${body} }`);
+    const loops = edgesOf(svg).filter((e) => e.from === e.to);
+    expect(loops.length).toBeGreaterThan(0);
+    for (const loop of loops) expectLabelReadable(loop, svg);
+  });
+
+  it("writes the label of a loop around a bottom corner right below it", () => {
+    const [, polls] = edgesOf(systemSvg('system S { service A {} A -> A "one" A --> A "two" }'));
+    const run = polls.points[1].y;
+    expect(run).toBeGreaterThan(polls.points[0].y);
+    expect(labelBoxOf(polls).y).toBeGreaterThan(run);
+    expect(labelBoxOf(polls).y - run).toBeLessThan(8);
+  });
+
+  it("ends the loops of a hexagon, whose side is one point, on different sides", () => {
+    const long = "polls the status of every open order";
+    const svg = systemSvg(`system S { service A {} A -> A "one" A --> A "${long}" }`, {
+      styleSource: "service { shape: hexagon; }",
+    });
+    const [one, two] = edgesOf(svg);
+    expect(two.points[4].x).toBeLessThan(one.points[4].x);
+    // The canvas makes room on the left for the second one's label.
+    expectLabelReadable(two, svg);
   });
 
   it("draws an async one the same way", () => {
@@ -283,10 +353,16 @@ describe("routeSelfLoops picks a free corner", () => {
     expect(route(1, { frames: [both] }).map(cornerOf)).toEqual(["top-right"]);
   });
 
-  it("nests a second loop around the first and takes a third to another corner", () => {
-    const loops = route(3);
-    expect(loops.map(cornerOf)).toEqual(["top-right", "top-right", "bottom-right"]);
-    const [inner, outer] = loops.map((e) => e.waypoints![1]);
+  it("gives each loop a corner of its own, and nests only when all four are taken", () => {
+    const loops = route(5);
+    expect(loops.map(cornerOf)).toEqual([
+      "top-right",
+      "bottom-right",
+      "top-left",
+      "bottom-left",
+      "top-right",
+    ]);
+    const [inner, outer] = [loops[0], loops[4]].map((e) => e.waypoints![1]);
     expect(outer).toEqual({ x: inner.x + LOOP_STEP, y: inner.y - LOOP_STEP });
   });
 
