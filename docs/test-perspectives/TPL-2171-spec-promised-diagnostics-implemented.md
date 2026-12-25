@@ -52,8 +52,8 @@ spec の散文約束は `krs` fence の実行チェック（`scripts/lint/krs-fe
 警告として end-to-end 実装済みで、構文処理本体（`style-resolver.ts` /
 `style-parser.ts`）だけに grep を絞ったため「未実装」と誤判定した（#1493 は
 invalid クローズ）。karasu では spec が約束する診断が **横断レイヤー**
-（`resolver/warnings.ts` の `analyze()`、warning kind は
-`types/warnings.ts`、メッセージは `packages/i18n/src/render-warning.ts`）に
+（`resolver/*-warnings.ts` を束ねる `analyze()`、warning kind は
+`types/warnings.ts`、メッセージは `packages/i18n/src/diagnostics/`）に
 集約されている。本 TPL のチェックリストを適用するときは
 `.claude/rules/spec-audit.md` の経路追跡（warning kind → 発行箇所 →
 i18n メッセージ → UI 表示）を踏んでから「存在しない」と結論すること。

@@ -43,7 +43,7 @@ import {
 // The unit is the declaration: each variable of a `const a = …, b = …` is one,
 // each function, class and enum is one, and the remaining top-level statements
 // of a file are one together. The same unit is let through and checked for
-// staleness: the two renderer functions, and four declarations that map the
+// staleness: each rule family's share of the two renderers, and four declarations that map the
 // values to something other than text, each with a reason (an entry with an
 // empty reason fails; a listed declaration naming fewer than three values fails
 // as stale). A map beside a listed one, in the same file or the same
@@ -82,19 +82,33 @@ interface Holder {
   reason: string;
 }
 
-/** The two renderers: the one place the values become text. */
-const RENDERERS: Holder[] = [
-  {
-    file: "packages/i18n/src/render-warning.ts",
-    holder: "renderWarning",
-    reason: "the Warning renderer",
-  },
-  {
-    file: "packages/i18n/src/render-diagnostic.ts",
-    holder: "renderDiagnostic",
-    reason: "the Diagnostic renderer",
-  },
+/**
+ * The rule families `renderWarning` and `renderDiagnostic` join, by file in
+ * `packages/i18n/src/diagnostics/`: the one place the values become text (#3929).
+ * A new value in a family needs no edit here; a new family does.
+ */
+const RENDERER_FAMILIES: [file: string, holders: string[]][] = [
+  ["syntax", ["syntaxDiagnostics"]],
+  ["vocabulary", ["vocabularyWarnings", "vocabularyDiagnostics"]],
+  ["edges", ["edgesWarnings", "edgesDiagnostics"]],
+  ["identity", ["identityWarnings", "identityDiagnostics"]],
+  ["placement", ["placementWarnings"]],
+  ["sharing", ["sharingWarnings"]],
+  ["resources", ["resourcesDiagnostics"]],
+  ["clients", ["clientsWarnings", "clientsDiagnostics"]],
+  ["realizes-owns", ["realizesOwnsWarnings", "realizesOwnsDiagnostics"]],
+  ["boundaries", ["boundariesDiagnostics"]],
+  ["style", ["styleWarnings", "styleDiagnostics"]],
+  ["imports", ["importsDiagnostics"]],
+  ["app-errors", ["appErrorsDiagnostics"]],
 ];
+const RENDERERS: Holder[] = RENDERER_FAMILIES.flatMap(([file, holders]) =>
+  holders.map((holder) => ({
+    file: `packages/i18n/src/diagnostics/${file}.ts`,
+    holder,
+    reason: "a family's share of renderWarning or renderDiagnostic",
+  })),
+);
 
 /** Declarations that map the values to something other than user-facing text. */
 const NOT_TEXT: Holder[] = [

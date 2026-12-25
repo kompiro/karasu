@@ -12,7 +12,8 @@
  */
 
 import type { Locale } from "./locale.js";
-import type { TranslationParams, Translations } from "./types.js";
+import type { MessageArgs } from "./translator.js";
+import type { Translations } from "./types.js";
 import { en } from "./en.js";
 import { ja } from "./ja.js";
 
@@ -24,9 +25,7 @@ const MAPS: Record<Locale, Partial<Translations>> = { en, ja };
  * the params object their entry declares. Shared by `TranslateFn`,
  * `translate`, and `bindTranslate` so the contract lives in one place.
  */
-export type TranslateArgs<K extends keyof Translations> = Translations[K] extends string
-  ? [key: K]
-  : [key: K, params: TranslationParams<K>];
+export type TranslateArgs<K extends keyof Translations> = MessageArgs<Translations, K>;
 
 /**
  * Locale-bound translator signature used by `renderWarning` /

@@ -113,7 +113,7 @@ check の名前と結果だけでは決めない。変更したパスによっ�
 | 変更したもの | 一緒に確かめるもの | CI が見ている部分（ここでは見ない） |
 | --- | --- | --- |
 | 構文・解決・スタイル・整形（`packages/core/src/` の lexer / parser / resolver / style / formatter） | `docs/spec/*.md` と `*.ja.md` の該当箇所の記述、LSP の補完・hover・診断（`packages/lsp`）、`packages/vscode/syntaxes/*.tmLanguage.json`、`examples/` と AT の `krs` | 日英の見出しの構造（`spec-structure-sync`）、fence が parse できるか（`krs-fences`） |
-| 診断コード・warning | `docs/spec/diagnostics.md` / `.ja.md` の説明文、`packages/i18n/src/en.ts` / `ja.ts` のメッセージ | catalog にコードがあるか（`diagnostics-catalog.test.ts`） |
+| 診断コード・warning | `docs/spec/diagnostics.md` / `.ja.md` の説明文、`packages/i18n/src/diagnostics/*.ts` の英語と日本語のメッセージ | catalog にコードがあるか（`diagnostics-catalog.test.ts`） |
 | `docs/spec/**` | skill の本文（`packages/skills/skills/*/SKILL.md`）が spec の内容を述べている箇所の記述 | 同梱コピー（`packages/skills/skills/*/reference/`）がソースと一致するか（`skill-reference-bundle-sync`） |
 | CLI のコマンド・オプション・出力 | `docs/tools/**`・`docs/guide/**`・skill（`packages/skills/skills/**`・`.claude/skills/**`）の手順と、そこに書かれた期待する出力 | コマンド名が存在するか（`skill-cli-refs`） |
 | app の UI・ショートカット | `docs/tools/**` の説明、AT、`packages/e2e` | ショートカットの一覧（`app-shortcut-docs-sync`） |

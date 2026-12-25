@@ -11,7 +11,7 @@ scope:
 assumptions:
   - "file: docs/spec/syntax.md"
   - "symbol: packages/core/src/types/ast.ts :: DeployNodeKind"
-  - "grep: packages/core/src/resolver/warnings.ts :: detectUnresolvedRealizes"
+  - "grep: packages/core/src/resolver/realizes-owns-warnings.ts :: detectUnresolvedRealizes"
 ---
 
 # ADR-1632: deploy unit は共有 infra ノードを realize できる（store kind を新設）

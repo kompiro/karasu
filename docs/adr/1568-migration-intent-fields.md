@@ -11,7 +11,7 @@ scope:
 assumptions:
   - "grep: packages/core/src/parser/parser-keywords.ts :: ANNOTATION_PARAM_KEYS"
   - "symbol: packages/core/src/types/ast.ts :: BaseNodeFields"
-  - "grep: packages/i18n/src/en.ts :: annotationParamUnsupported"
+  - "grep: packages/i18n/src/diagnostics/vocabulary.ts :: annotationParamUnsupported"
 ---
 
 # ADR-1568: ライフサイクルアノテーションに移行 intent パラメータを持たせる

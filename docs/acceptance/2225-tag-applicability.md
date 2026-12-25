@@ -6,7 +6,7 @@
 - **関連 TPL**: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md)（受理・無効果の第 4 状態）/ [TPL-2172](../test-perspectives/TPL-2172-builtin-vocabulary-addition-gate.md)（`appliesTo` の部分的な inert）
 - **対象ファイル**:
   - `packages/core/src/types/warnings.ts`（`tag-not-applicable` の kind と params）
-  - `packages/core/src/resolver/warnings.ts`（`detectTagsNotApplicable`）
+  - `packages/core/src/resolver/vocabulary-warnings.ts`（`detectTagsNotApplicable`）
   - `packages/i18n/src/{types,en,ja,render-warning}.ts`
 
 > スコープは **builtin タグの kind 次元の強制**のみ。`appliesTo` の内容そのもの（どの

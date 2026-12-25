@@ -12,7 +12,7 @@ scope:
   packages: [core, i18n, app, vscode]
 assumptions:
   - "grep: packages/core/src/parser/block-contents.ts :: team-property-removed"
-  - "grep: packages/i18n/src/en.ts :: teamPropertyRemoved"
+  - "grep: packages/i18n/src/diagnostics/realizes-owns.ts :: teamPropertyRemoved"
 ---
 
 # ADR-1564: service / domain の `team` プロパティを削除する

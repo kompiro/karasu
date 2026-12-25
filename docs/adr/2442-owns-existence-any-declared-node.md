@@ -15,9 +15,9 @@ scope:
 assumptions:
   - "symbol: packages/core/src/parser/reference-validation.ts :: collectDeclaredNodePaths"
   - "symbol: packages/core/src/parser/reference-validation.ts :: resolveDeclaredRef"
-  - "symbol: packages/core/src/resolver/warnings.ts :: detectInvalidOwns"
+  - "symbol: packages/core/src/resolver/realizes-owns-warnings.ts :: detectInvalidOwns"
   - "grep: packages/core/src/types/warnings.ts :: ownedKind"
-  - "grep: packages/i18n/src/en.ts :: cannot be owned"
+  - "grep: packages/i18n/src/diagnostics/realizes-owns.ts :: cannot be owned"
   - "file: docs/spec/diagnostics.md"
 ---
 

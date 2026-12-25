@@ -384,7 +384,7 @@ export function extractTeamDependencies(file: KrsFile): TeamDependencyReport {
   for (const container of collectEdgeContainers(file)) {
     // Relations inside an `entity` block are associations between conceptual
     // entities, not calls — the same reason cycle detection skips them
-    // (`resolver/warnings.ts`). They are also the one endpoint kind
+    // (`resolver/edge-warnings.ts`). They are also the one endpoint kind
     // `resolveEdgeEndpoint` deliberately declines to scope (ADR-1911 hands
     // that to the entity view), so deriving from them would resolve some
     // relations and silently drop others.

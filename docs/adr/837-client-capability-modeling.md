@@ -14,7 +14,7 @@ assumptions:
   - "grep: packages/core/src/types/ast.ts :: ClientCapability"
   - "grep: packages/core/src/lexer/lexer.ts :: capability"
   - "grep: packages/core/src/parser/block-contents.ts :: parseClientCapability"
-  - "grep: packages/core/src/resolver/warnings.ts :: detectDuplicateClientCapabilities"
+  - "grep: packages/core/src/resolver/client-warnings.ts :: detectDuplicateClientCapabilities"
   - "file: docs/spec/syntax.md"
   - "file: docs/spec/tags-annotations.md"
   - "file: docs/acceptance/1002-client-capability.md"

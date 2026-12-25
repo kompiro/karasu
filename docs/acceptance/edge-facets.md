@@ -13,7 +13,7 @@ type: product
 - **対象ファイル**:
   - `packages/core/src/types/edge.ts`（`KrsEdge.facets` / `unionEdgeFacets`）
   - `packages/core/src/parser/edge-parser.ts`（`parseEdgeBlock`）・`formatter/formatter.ts`（`renderEdge`）
-  - `packages/core/src/resolver/warnings.ts`（`detectFacetsNotDeclared`）・`resolver/style-resolver.ts`（`edgeSelectorMatches`）
+  - `packages/core/src/resolver/vocabulary-warnings.ts`（`detectFacetsNotDeclared`）・`resolver/style-resolver.ts`（`edgeSelectorMatches`）
   - `packages/core/src/renderer/facet-overlay.ts`（`knownFacetIds` / `edgeFacetIds`）・`facet-overview.ts`・`edge-routing.ts`・`edge-layer.ts`・`layout-edges.ts`
   - `packages/core/src/view/derived-edges.ts`・`renderer/category-collapse.ts`・`renderer/group-collapse.ts`（和集合の導出）
 

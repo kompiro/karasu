@@ -10,8 +10,8 @@ scope:
   packages: [core]
 assumptions:
   - "file: docs/spec/syntax.md"
-  - "grep: packages/core/src/resolver/warnings.ts :: detectUnresolvedRealizes"
-  - "grep: packages/core/src/resolver/warnings.ts :: detectInvalidOwns"
+  - "grep: packages/core/src/resolver/realizes-owns-warnings.ts :: detectUnresolvedRealizes"
+  - "grep: packages/core/src/resolver/realizes-owns-warnings.ts :: detectInvalidOwns"
   - "grep: packages/core/src/parser/finalize-file.ts :: buildNodePathIndex"
 ---
 

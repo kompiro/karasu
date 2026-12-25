@@ -48,10 +48,10 @@ grep は false positive を生む。
    kind 名を推測して grep する（例: "defined in multiple files" →
    `style-conflict`）
 2. **発行箇所** — kind 名で repo-wide grep。警告系は
-   `packages/core/src/resolver/warnings.ts`（`analyze()`）に集約されて
-   いることが多い
-3. **i18n メッセージ** — `packages/i18n/src/render-warning.ts` と
-   `en.ts` / `ja.ts`。仕様の例示メッセージに対応する i18n キーを grep
+   規則の種類ごとの `packages/core/src/resolver/*-warnings.ts`（束ねるのは
+   `warnings.ts` の `analyze()`）にあることが多い
+3. **i18n メッセージ** — 規則の種類ごとの `packages/i18n/src/diagnostics/*.ts`
+   （key・英語・日本語・renderer が 1 ファイルにある）。仕様の例示メッセージに対応する i18n キーを grep
    するのが最短の検出経路
 4. **UI 表示 / 抑制** — `DiagnosticsPanel`（app）と
    `packages/lsp/src/diagnostics.ts`（LSP は単一ドキュメント文脈で

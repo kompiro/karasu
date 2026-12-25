@@ -16,7 +16,7 @@ scope:
 assumptions:
   - "grep: packages/core/src/view/resource-promotion.ts :: if \\(!resNode.ref && resolver.resolve\\(resNode\\).entityId === undefined\\) continue;"
   - "symbol: packages/core/src/view/resource-promotion.ts :: deriveUsecaseResourceNodes"
-  - "symbol: packages/core/src/resolver/warnings.ts :: detectUnassignedResources"
+  - "symbol: packages/core/src/resolver/placement-warnings.ts :: detectUnassignedResources"
 ---
 
 # ADR-2200: 未割当 `resource` の描画先は usecase ドリルダウンビューであり、domain ビューへの昇格は解決の対価とする

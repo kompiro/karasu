@@ -279,7 +279,7 @@ export function validateContainsReferences(
  * two or more realizable nodes (service / domain / client / infra blocks —
  * ADR-1720 / ADR-1632) NOT uniform in (kind, depth) is reported with the
  * candidate full paths. Existence stays with `unresolved-realizes` in
- * resolver/warnings.ts; this check shares its resolution pool so the two
+ * resolver/realizes-owns-warnings.ts; this check shares its resolution pool so the two
  * cannot drift on what a ref names (TPL-1720).
  *
  * Import-coupled like the `owns` / `contains` checks above (#2410): the
@@ -298,7 +298,7 @@ export function validateRealizesReferences(
       for (const target of node.properties.realizes ?? []) {
         // The valid-target set is the shared enumeration rather than a second
         // copy of that list (TPL-1720): `detectUnresolvedRealizes` in
-        // resolver/warnings.ts is the other reader, and a locally spelled-out
+        // resolver/realizes-owns-warnings.ts is the other reader, and a locally spelled-out
         // list is how the two ends of one check drift.
         const matches = resolveDeclaredRef(declared, target.path).filter((m) =>
           REALIZES_TARGET_KIND_SET.has(m.kind),
@@ -320,7 +320,7 @@ export function validateRealizesReferences(
 
 // `handles` has no ambiguity check, and that is a verdict rather than an
 // omission (#2549). The expose rule it feeds (`detectUnresolvedHandles`,
-// resolver/warnings.ts) resolves a ref against the domains that are direct
+// resolver/placement-warnings.ts) resolves a ref against the domains that are direct
 // children of a system-level child, so every candidate is a `domain` at the
 // same depth: `ambiguousNodePathCandidates` is uniform by construction there
 // and a multi-match is the multi-tenant broadcast pattern, deliberately

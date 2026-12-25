@@ -14,7 +14,7 @@ known_consumers:
   - app
 discovered_from:
   - issue: "#2184"
-  - root_cause_file: "packages/core/src/resolver/warnings.ts"
+  - root_cause_file: "packages/core/src/resolver/placement-warnings.ts"
   - root_cause_adr: "ADR-2165"
 related_to:
   - TPL-2165

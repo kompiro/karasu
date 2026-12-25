@@ -324,7 +324,7 @@ export function legendScopeMatches(
  * should skip the footer entirely in that case.
  *
  * Selector resolution mirrors the resolver's `legend-ref-unresolved`
- * detection (`resolver/warnings.ts`): the matching style rules are merged
+ * detection (`resolver/vocabulary-warnings.ts`): the matching style rules are merged
  * through the shared cascade (`style/cascade.ts`) and supply the swatch
  * color. Refs with no node usage *and* no matching rule are skipped so a
  * stale reference does not silently emit a colorless square. Refs that *are*

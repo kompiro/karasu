@@ -10,7 +10,7 @@ related_to:
 scope:
   packages: [core, i18n, lsp, app]
 assumptions:
-  - "symbol: packages/core/src/resolver/warnings.ts :: detectSharedInfraFanIn"
+  - "symbol: packages/core/src/resolver/sharing-warnings.ts :: detectSharedInfraFanIn"
   - "grep: packages/core/src/types/warnings.ts :: shared-infra-fan-in"
   - "grep: docs/concepts.md :: shared-infra-fan-in"
   - "file: docs/test-perspectives/TPL-1386-diagnostic-register-fact-vs-style.md"
