@@ -12,7 +12,7 @@
   - `packages/core/src/fs/import-resolver.ts`（宣言のマージと index の再構築）
   - `packages/core/src/resolver/vocabulary-warnings.ts` / `packages/core/src/types/warnings.ts`（`facet-not-declared`）
   - `packages/core/src/formatter/formatter.ts`（宣言ブロックと `facets` プロパティの出力）
-  - `packages/i18n/src/{types,en,ja,render-diagnostic,render-warning}.ts`
+  - `packages/i18n/src/diagnostics/vocabulary.ts`
 
 > スコープは **描画より下の一式**（parse / AST / index / merge / fmt / 診断 / spec）。
 > overlay 描画（slice 2）、`.krs.style` の facet セレクタ（slice 3）、概観パネル・examples

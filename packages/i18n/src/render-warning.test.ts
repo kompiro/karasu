@@ -6,7 +6,7 @@ import { bindTranslate } from "./translate.js";
 // One sample `Warning` per `WarningKind`. The `Record<WarningKind, Warning>`
 // type forces this map to stay exhaustive: adding a new kind to the union
 // without a sample here is a compile error, and dropping any branch from
-// the formatter switch (or forgetting to add one) is caught by the
+// its family's renderers (or forgetting to add one) is caught by the
 // per-kind tests below.
 const SAMPLES: Record<WarningKind, Warning> = {
   "domain-dispersal": {

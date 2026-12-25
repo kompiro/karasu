@@ -7,7 +7,7 @@
 - **対象ファイル**:
   - `packages/core/src/types/warnings.ts`（`tag-not-applicable` の kind と params）
   - `packages/core/src/resolver/vocabulary-warnings.ts`（`detectTagsNotApplicable`）
-  - `packages/i18n/src/{types,en,ja,render-warning}.ts`
+  - `packages/i18n/src/diagnostics/vocabulary.ts`
 
 > スコープは **builtin タグの kind 次元の強制**のみ。`appliesTo` の内容そのもの（どの
 > タグがどの kind に適用されるか）は変更しない。builtin 語彙の追加（[#2172](https://github.com/kompiro/karasu/issues/2172)）は別 Issue。

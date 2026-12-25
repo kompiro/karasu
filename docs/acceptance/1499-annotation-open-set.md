@@ -5,7 +5,7 @@
 - **関連 TPL**: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md)
 - **対象ファイル**: `packages/core/src/resolver/vocabulary-warnings.ts`,
   `packages/core/src/types/warnings.ts`,
-  `packages/i18n/src/{en,ja,types,render-warning}.ts`,
+  `packages/i18n/src/diagnostics/vocabulary.ts`,
   `docs/spec/tags-annotations.md` / `.ja.md`
 
 ## 受け入れ条件（自動）

@@ -6,7 +6,7 @@
 - **関連 TPL**: [TPL-1386](../test-perspectives/TPL-1386-diagnostic-register-fact-vs-style.md), [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md)
 - **対象ファイル**: `packages/core/src/resolver/sharing-warnings.ts`,
   `packages/core/src/types/warnings.ts`,
-  `packages/i18n/src/{en,ja,types,render-warning}.ts`,
+  `packages/i18n/src/diagnostics/sharing.ts`,
   `packages/lsp/src/diagnostics.ts`,
   `docs/concepts.md` / `.ja.md`, `docs/guide/02-onboarding.md` / `.ja.md`
 

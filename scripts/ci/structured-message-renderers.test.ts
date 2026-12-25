@@ -43,10 +43,10 @@ import {
 // The unit is the declaration: each variable of a `const a = …, b = …` is one,
 // each function, class and enum is one, and the remaining top-level statements
 // of a file are one together. The same unit is let through and checked for
-// staleness: each rule family's share of the two renderers, and four declarations that map the
-// values to something other than text, each with a reason (an entry with an
-// empty reason fails; a listed declaration naming fewer than three values fails
-// as stale). A map beside a listed one, in the same file or the same
+// staleness: each rule family's share of the two renderers, and four
+// declarations that map the values to something other than text, each with a
+// reason (an entry with an empty reason fails). A listed share that names no
+// value fails as stale, and so does one of the four that names fewer than three. A map beside a listed one, in the same file or the same
 // statement, still counts.
 //
 // Not read: test files, and test support. Test support is derived, not listed:
@@ -707,10 +707,13 @@ describe("Warning and Diagnostic values become text only in the i18n renderers (
     );
     expect([...rendered].sort()).toEqual([...CODES].sort());
     // Each listed holder still maps the values by the same count: a stale
-    // entry would let a future declaration of that name through unexamined.
-    const stale = NOT_TEXT.filter(
-      (e) => (byFile.get(e.file)?.get(e.holder)?.size ?? 0) < THRESHOLD,
-    ).map((e) => `${e.file}#${e.holder}`);
+    // entry would let a future declaration of that name through unexamined. A
+    // family may hold a single value.
+    const named = (e: Holder) => byFile.get(e.file)?.get(e.holder)?.size ?? 0;
+    const stale = [
+      ...RENDERERS.filter((e) => named(e) === 0),
+      ...NOT_TEXT.filter((e) => named(e) < THRESHOLD),
+    ].map((e) => `${e.file}#${e.holder}`);
     expect(stale).toEqual([]);
     expect(unexpected).toEqual([]);
     // A whole-repo scan: room for a slow CI runner.
