@@ -214,6 +214,16 @@ describe("a stale emit in a build output directory does not ship (TPL-1681, #379
     );
   });
 
+  it("reads a build output directory from every `files` entry", () => {
+    // A glob from the package root (`**/*.js`) ships dist/ without naming it, and
+    // git does not ignore the root, so the package would drop out of the cases.
+    expect(
+      PUBLISHABLE.filter(({ dir, manifest }) => shippedDirs(dir, manifest.files).includes("")).map(
+        ({ manifest }) => manifest.name,
+      ),
+    ).toEqual([]);
+  });
+
   it.each(cases)(
     "$name ships no stale file outside a directory its pack empties",
     ({ name, dir, manifest, outputs }) => {
