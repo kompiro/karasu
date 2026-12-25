@@ -71,11 +71,13 @@ describe("matrix CLI", () => {
     },
   );
 
-  it("draws one write cell per usecase of a shared id in svg (#4300)", async () => {
+  it("draws one write cell and one total per usecase of a shared id in svg (#4300)", async () => {
     await writeFile(krsPath, SAME_ID_KRS, "utf-8");
     await matrix(krsPath, { format: "svg" });
     const out = stdoutSpy.mock.calls.map((c: unknown[]) => String(c[0])).join("");
     expect(out.match(/font-weight="bold" fill="#111827">C</g)).toHaveLength(2);
+    // A row and a column total of 1 for each; a total that is not found prints 0.
+    expect(out.match(/>1</g)).toHaveLength(4);
   });
 
   it("writes csv to file when --format csv -o is given", async () => {
