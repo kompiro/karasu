@@ -65,7 +65,7 @@ Do this before anything else, and before touching any `.krs`.
   its own version, so the grammar you read is the grammar it accepts.
   Save the docs once, right after Step 0. In one command, make a directory outside
   the repository and write every topic into it, with `karasu` replaced by the
-  command you picked in Step 0:
+  command Step 0 settled on:
 
   ```bash
   ref="$(mktemp -d)" \
