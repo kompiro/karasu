@@ -81,6 +81,8 @@ describe("findRecordAddresses (TPL-2254)", () => {
     ["a source path through a home directory", "`packages/docs-site/home/en.md`"],
     ["a URL whose path has home in it", "https://example.com/home/en"],
     ["a path under a placeholder host", "`<origin>/home/en` と `{base}/home/en`"],
+    ["a source path through a folder in Japanese", "packages/日本/home/en.md"],
+    ["a URL through a segment in Japanese", "https://example.com/日本/home/en"],
     ["a URL with a user directory", "https://example.com/~/x"],
     ["a placeholder home", "`/home/<user>/`"],
     ["an elided path", "`/workspaces/...` のような絶対パス"],
@@ -113,6 +115,12 @@ describe("findRecordAddresses (TPL-2254)", () => {
     ]);
     expect(findRecordAddresses("x.md", "`C:\\Users\\alice\\index.krs`")).toEqual([
       { file: "x.md", line: 1, kind: "machine-path", text: "C:\\Users\\alice\\index.krs" },
+    ]);
+    // Two code tags are two references, and neither takes the closing markup.
+    const tags = "<code>/home/alice/a</code>,<code>/Users/bob/b</code>";
+    expect(findRecordAddresses("x.md", tags).map((f) => f.text)).toEqual([
+      "/home/alice/a",
+      "/Users/bob/b",
     ]);
     expect(findRecordAddresses("x.md", "cd .worktrees/cli-render")[0]?.text).toBe(
       ".worktrees/cli-render",

@@ -44,16 +44,24 @@ const SERVER_TOOL = new RegExp(
 /** `.claude/worktrees/<name>` or `.worktrees/<name>`. A bare `.claude/worktrees/` or a
  * `<branch>` placeholder only says where worktrees go. */
 const WORKTREE = String.raw`(?<![\w-])(?:\.claude\/worktrees|\.worktrees)\/[\w.-]`;
-/** The rest of a path, up to what ends it in prose, code spans and links. */
-const PATH_REST = "[^\\s`\"')]*";
+/** The rest of a path, up to what ends it in prose, code spans, links and markup. */
+const PATH_REST = /[^\s`"')<]*/.source;
 /**
- * A root that differs per machine, then a name. The lookbehind keeps
- * `docs-site/home/en.md` and a path under a host or a `<host>` placeholder out. A path into a worktree is a
- * `session-path`, so it is left to that row.
+ * What before a root makes it the middle of something longer: a path or URL
+ * (`docs-site/home/en.md`), a placeholder host (`<origin>`, `{base}`; an HTML tag
+ * is not one), or a folder with a non-ASCII name.
  */
+const INSIDE_A_PATH =
+  /(?<![\w.}\]-]|<(?!(?:code|kbd|li|p|td|br)>)[\w-]+>|\/[^\s`"'()「」、。]*[^\x20-\x7e])/.source;
+/** A folder that differs per machine. */
+const MACHINE_ROOT =
+  /(?:\/(?:workspaces|home|Users|root|mnt\/[a-z])\/|(?:(?<!\/)~|\$HOME|\$\{HOME\})\/|[A-Za-z]:\\Users\\)/
+    .source;
+/** The name under the root: not an elision, a placeholder or the punctuation after a bare root. */
+const REAL_NAME = /(?!\.\.\.|[…<*{$、。，」』）])[^\s`"')]/.source;
+/** A path into a worktree is a `session-path`, so it is left to that row. */
 const MACHINE_PATH = new RegExp(
-  String.raw`(?<![\w.}\]-]|<(?!(?:code|kbd|li|p|td|br)>)[\w-]+>)(?:\/(?:workspaces|home|Users|root|mnt\/[a-z])\/|(?:(?<!\/)~|\$HOME|\$\{HOME\})\/|[A-Za-z]:\\Users\\)` +
-    `(?!${PATH_REST}${WORKTREE})(?!\\.\\.\\.|[…<*{$、。，」』）])[^\\s\`"')]${PATH_REST}`,
+  `${INSIDE_A_PATH}${MACHINE_ROOT}(?!${PATH_REST}${WORKTREE})${REAL_NAME}${PATH_REST}`,
   "g",
 );
 
