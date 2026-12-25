@@ -121,6 +121,11 @@ describe("vscode-release.yml stable re-run", () => {
     const stable = step.slice(step.indexOf("stable)"), step.indexOf("*)"));
     expect(stable).toContain("publish=false");
     expect(stable).toMatch(/if \[ "\$TAG_DECISION" = "untagged" \]; then\n[^]*unrecorded=true/);
+    // A tag made from another ref would sit on a commit main does not have.
+    expect(step).toContain("REF: ${{ github.ref }}");
+    expect(stable).toMatch(
+      /if \[ "\$REF" != "refs\/heads\/main" \]; then\n[^]*exit 1\n[^]*unrecorded=true/,
+    );
     // Only that branch says so: an `absent` version is recorded by its publish.
     expect(workflow.match(/unrecorded=true/g)).toHaveLength(1);
   });
