@@ -141,8 +141,8 @@ theme.krs.style:1:18 error[KRS086]: Invalid hex color ...
 - The rest of the line keeps each command's form: the location (see _Source
   locations_), the position and spelling of the severity word, and the message,
   which follows the locale.
-- An indented line belongs to the diagnostic above it: a `related` place (see
-  _Source locations_).
+- An indented line under a catalog diagnostic belongs to it: a `related` place
+  (see _Source locations_).
 - Any other line without an ID is not a catalog diagnostic: a notice about an
   argument, a `translate` warning, or `karasu fmt`'s `Cannot format: ...`.
 - The lines are for people. Their shape may change in a minor release, announced

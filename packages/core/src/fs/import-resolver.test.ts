@@ -3471,7 +3471,8 @@ facet pii {
       // the id to the entry's, so `node-id-multiple-locations` anchors here.
       await fs.writeFile(LEGACY, `${padding}\nsystem Legacy {\n  service Search\n}\nuser Stray\n`);
       // The entry declares `pii` first, so the duplicate is this one. Its label
-      // for `Next` loses to the entry's, which the conflict's `related` points at.
+      // for `Next` loses to the entry's, which the conflict's `related` points at: the one
+      // position here in the entry, above any padding.
       await fs.writeFile(
         FACETS,
         `${padding}\nfacet pii {\n  label "Personal data"\n}\nsystem Next {\n  label "Old"\n}\n`,
