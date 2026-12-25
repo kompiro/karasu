@@ -57,6 +57,9 @@ jobs:
 
       - name: Build (app)
         run: pnpm --filter @karasu-tools/app run build
+        env:
+          # A button in the page chooses between the TypeScript and the Rust drawing (#4257).
+          KARASU_ENGINE_SWITCH: "1"
 
       - name: Deploy Spike Preview to Cloudflare Pages
         id: deploy
