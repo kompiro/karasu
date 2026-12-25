@@ -103,13 +103,16 @@ function drawWhole(seed: string): void {
   const sheet = StyleParser.parse(style, "random.krs.style").value;
 
   const { systems, services, organizations } = krsFile;
+  // What stands outside every system is asked for by its own path.
+  const { clients, domains: loose, databases, queues, storages } = krsFile;
+  const roots = [systems, services, clients, loose, databases, queues, storages].flat();
   const paths: string[][] = [[]];
   const walk = (node: { id: string; children?: readonly unknown[] }, parent: string[]): void => {
     const path = [...parent, node.id];
     paths.push(path);
     for (const child of node.children ?? []) walk(child as typeof node, path);
   };
-  for (const root of [...systems, ...services]) walk(root, []);
+  for (const root of roots) walk(root, []);
   const teams: string[][] = [[]];
   for (const { id, teams: own } of organizations) {
     for (const team of own) teams.push([id, team.id], [team.id]);
@@ -123,7 +126,7 @@ function drawWhole(seed: string): void {
     emptyStateLabels: labels,
     annotationBadgeLabels: badges,
   };
-  const domains = paths.filter((path) => path.length > 2);
+  const domains = [...paths.filter((path) => path.length > 2), ...loose.map(({ id }) => [id])];
   const cards = new Set(paths.flatMap((path) => path.slice(1, 2)).filter(() => below(2) === 0));
   compile(krs, { ...common, viewPath: of(paths), nodeControls: true });
   compile(krs, { ...common, expandedContainers: cards, interactive: true });
