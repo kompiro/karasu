@@ -706,9 +706,9 @@ describe("Warning and Diagnostic values become text only in the i18n renderers (
       RENDERERS.flatMap((e) => [...(byFile.get(e.file)?.get(e.holder)?.keys() ?? [])]),
     );
     expect([...rendered].sort()).toEqual([...CODES].sort());
-    // Each listed holder still maps the values by the same count: a stale
-    // entry would let a future declaration of that name through unexamined. A
-    // family may hold a single value.
+    // Each listed holder still maps values, a family at least one and the rest
+    // as many as make a map: a stale entry would let a future declaration of
+    // that name through unexamined.
     const named = (e: Holder) => byFile.get(e.file)?.get(e.holder)?.size ?? 0;
     const stale = [
       ...RENDERERS.filter((e) => named(e) === 0),
