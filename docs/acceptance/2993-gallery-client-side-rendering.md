@@ -62,7 +62,7 @@
 
 ## 手動確認
 
-ローカルで動かした Worker（`packages/nest/README.md`「Development」）で確かめる。ローカルにはサインインが無いので、投稿はローカルの KV（`NEST_STORE`）に直接入れる。キーは `sub/v1/42/<slug>`（`<slug>` は小文字 12 字。例: `aaaaaaaaaaaa`）、値は次の JSON で、`krs` に開きたいモデルの本文を入れる。ページは `/g/42-<slug>` で開く。
+ローカルで動かした Worker（`packages/nest/README.md`「Development」）で確かめる。ローカルにはサインインが無いので、投稿はローカルの KV（`NEST_STORE`）に直接入れる。キーは `sub/v1/42/<slug>`（`<slug>` は `aaaaaaaaaaaa` でよい。変えるなら、`i` `l` `o` `u` を除く英小文字と数字の 12 字）、値は次の JSON で、`krs` に開きたいモデルの本文を入れる。ページは `/g/42-<slug>` で開く。
 
 ```json
 {"slug":"<slug>","title":"Large","krs":"<本文>","submittedAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:00Z","visibility":"public"}

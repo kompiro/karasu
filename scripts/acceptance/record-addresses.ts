@@ -49,10 +49,11 @@ const PATH_REST = /[^\s`"')<]*/.source;
 /**
  * What before a root makes it the middle of something longer: a path or URL
  * (`docs-site/home/en.md`), a placeholder host (`<origin>`, `{base}`; an HTML tag
- * is not one), or a folder with a non-ASCII name.
+ * is not one), or a folder with a non-ASCII name. When that folder comes first, only
+ * a code span tells it from prose with no space before the path (`手元で/home/…`).
  */
 const INSIDE_A_PATH =
-  /(?<![\w.}\]-]|<(?!(?:code|kbd|li|p|td|br)>)[\w-]+>|\/[^\s`"'()「」、。]*[^\x20-\x7e])/.source;
+  /(?<![\w.}\]-]|<(?!(?:code|kbd|li|p|td|br)>)[\w-]+>|[/`][^\s`"'()「」、。]*[^\x20-\x7e])/.source;
 /** A folder that differs per machine. */
 const MACHINE_ROOT =
   /(?:\/(?:workspaces|home|Users|root|mnt\/[a-z])\/|(?:(?<!\/)~|\$HOME|\$\{HOME\})\/|[A-Za-z]:\\Users\\)/
