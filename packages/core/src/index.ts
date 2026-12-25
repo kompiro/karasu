@@ -284,8 +284,20 @@ export { analyze } from "./resolver/warnings.js";
 export type { DisplayMode } from "./renderer/layout.js";
 export type { SvgResult, AllViewsSvgResult } from "./renderer/all-layers-svg.js";
 export type { EntityViewResult } from "./renderer/drill-down-svg.js";
-export { render, renderFromLayout, sanitizeId, anchorId } from "./renderer/svg-renderer.js";
-export { modelAnchorIds, anchorIdIndex, type ModelAnchorIds } from "./renderer/anchor-ids.js";
+export {
+  render,
+  renderFromLayout,
+  sanitizeId,
+  anchorId,
+  orgAnchorId,
+} from "./renderer/svg-renderer.js";
+export {
+  modelAnchorIds,
+  anchorIdIndex,
+  anchorPathIndex,
+  buildOrgAnchorIndex,
+  type ModelAnchorIds,
+} from "./renderer/anchor-ids.js";
 export type { CategoryId } from "./renderer/category-collapse.js";
 
 /* Contrast is judged with one implementation everywhere text is themed —

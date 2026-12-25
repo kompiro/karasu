@@ -40,19 +40,25 @@ import { type DiagramPalette, type DiagramTheme, resolvePalette } from "./palett
 import { resolveFacetOverlay, type FacetOverlay } from "./facet-overlay.js";
 import "../renderer/shapes.js"; // ensure built-in shapes are registered
 
+/**
+ * Which level a fragment opens, for both bundles. A level opens by its own `id`
+ * or by the `krs-anchor` in it, which carries an older spelling (#4241).
+ */
+const VIEW_TARGET_CSS = `.krs-view { display: none; }
+  svg:not(:has(.krs-view:target, .krs-anchor:target)) .krs-root-level { display: block; }
+  .krs-view:target, .krs-view:has(> .krs-anchor:target) { display: block; }`;
+
 function buildDrillDownCss(palette: DiagramPalette): string {
   return `
-  .krs-view { display: none; }
-  svg:not(:has(.krs-view:target)) .krs-root-level { display: block; }
-  .krs-view:target { display: block; }
+  ${VIEW_TARGET_CSS}
   .krs-back-button rect { fill: ${palette.border}; stroke: ${palette.textMuted}; stroke-width: 1; }
   .krs-back-button text { fill: ${palette.textPrimary}; font-family: sans-serif; font-size: 13px; }
   .krs-back-button { cursor: pointer; }
 `.trim();
 }
 
-function renderBackButton(parentViewId: string, viewPrefix: string): string {
-  return `<a href="#${anchorId(viewPrefix, parentViewId)}" tabindex="0"><g class="krs-back-button" transform="translate(20, 10)"><rect x="0" y="0" width="80" height="26" rx="4"/><text x="40" y="17" text-anchor="middle">&#x2190; Back</text></g></a>`;
+function renderBackButton(parentAnchor: string): string {
+  return `<a href="#${parentAnchor}" tabindex="0"><g class="krs-back-button" transform="translate(20, 10)"><rect x="0" y="0" width="80" height="26" rx="4"/><text x="40" y="17" text-anchor="middle">&#x2190; Back</text></g></a>`;
 }
 
 // ─── Drill-down SVG (CSS :target navigation) ───────────────────────────────
@@ -63,29 +69,28 @@ interface BundledLevel {
   height: number;
 }
 
-/** Draws the levels {@link planDrillDown} lists, one `<g id="krs-<view>-<id>">` each. */
-function collectDrillDownLevels<S>(
-  callbacks: AnchoredDrillCallbacks<S>,
-  viewPrefix: string,
-): BundledLevel[] {
-  return planDrillDown(callbacks).map(({ slice, viewId, parentViewId, linked }) => {
+/** Draws the levels {@link planDrillDown} lists, one `<g id="krs-<view>-…">` each. */
+function collectDrillDownLevels<S>(callbacks: AnchoredDrillCallbacks<S>): BundledLevel[] {
+  return planDrillDown(callbacks).map(({ slice, anchor, alias, parentAnchor, linked }) => {
     // A card links only to its own level: one whose anchor opens another
     // node's level stays unlinked rather than landing there (#2933).
     const childLevelLinks = new Map(
-      linked.map((c) => [callbacks.linkKey?.(c) ?? c.node.id, anchorId(viewPrefix, c.node.id)]),
+      linked.map((c) => [callbacks.linkKey?.(c) ?? c.node.id, callbacks.anchors.anchorOf(c.path)]),
     );
 
     const svg = callbacks.render(slice, childLevelLinks);
     const { viewBox, innerContent, width, height } = extractSvgParts(svg);
 
-    const backButton = parentViewId !== null ? renderBackButton(parentViewId, viewPrefix) : "";
+    const backButton = parentAnchor !== null ? renderBackButton(parentAnchor) : "";
     // Paint the back button after (on top of) innerContent: innerContent carries
     // the opaque level canvas <rect>, and SVG paints in document order, so a
     // back button emitted first is buried and becomes invisible/unclickable
     // (#2044). It must come last to stay hit-testable.
     const innerSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="100%" height="100%">${innerContent}${backButton}</svg>`;
-    const cssClass = parentViewId === null ? "krs-view krs-root-level" : "krs-view";
-    const element = `<g id="${anchorId(viewPrefix, viewId)}" class="${cssClass}">${innerSvg}</g>`;
+    const cssClass = parentAnchor === null ? "krs-view krs-root-level" : "krs-view";
+    // An older link opens the group in the level (`VIEW_TARGET_CSS`); svgo deletes an empty one.
+    const older = alias && `<g id="${alias}" class="krs-anchor">${innerSvg}</g>`;
+    const element = `<g id="${anchor}" class="${cssClass}">${older ?? innerSvg}</g>`;
     return { element, width, height };
   });
 }
@@ -129,40 +134,37 @@ export function buildDrillDownSvg(
   const legendOptions = buildLegendRenderOptions(krsFile, sheets);
 
   const anchorOwners = bundleAnchorOwners(krsFile, extract, diagnostics);
-  const levels = collectDrillDownLevels(
-    {
-      getSlice: extract,
-      hasContent: (slice) => slice.childNodes.length > 0 || slice.systems.length > 0,
-      // At the multi-system root view we need every owning system's children
-      // (real + synthesized "Unassigned" pseudo-system) so drill-down pages
-      // are produced for each. For deeper levels slice.systems is empty and
-      // we fall back to the container's direct children.
-      getChildren: systemDrillChildren,
-      anchors: anchorOwners.system,
-      linkKey: (child) => cardLinkKey(child.path),
-      render: (slice, links) =>
-        render(slice, stylesOf(slice), undefined, ownerIndex, displayMode, links, {
-          theme,
-          ...legendOptions,
-          viewScope: legendScopeForLogicalSlice(slice),
-          // Grouping resolves per level, against the nodes drawn there (#1983);
-          // collapse off by design.
-          groupBy,
-          // The overlay is model-wide, so every level of the bundle paints from
-          // the same selection (TPL-219).
-          facetOverlay,
-          boundaryMembership: krsFile.boundaryMembership,
-          scopedBoundaryMembership: krsFile.scopedBoundaryMembership,
-          declaredGroupOrder: declaredGroupOrderOf(krsFile, groupBy),
-          groupLabels,
-          teamLabels,
-          // Every level of the bundle reports into one list; `render` dedupes,
-          // so a membership degraded on several levels is stated once (#2179).
-          diagnosticSink: diagnostics,
-        }),
-    },
-    "system",
-  );
+  const levels = collectDrillDownLevels({
+    getSlice: extract,
+    hasContent: (slice) => slice.childNodes.length > 0 || slice.systems.length > 0,
+    // At the multi-system root view we need every owning system's children
+    // (real + synthesized "Unassigned" pseudo-system) so drill-down pages
+    // are produced for each. For deeper levels slice.systems is empty and
+    // we fall back to the container's direct children.
+    getChildren: systemDrillChildren,
+    anchors: anchorOwners.system,
+    linkKey: (child) => cardLinkKey(child.path),
+    render: (slice, links) =>
+      render(slice, stylesOf(slice), undefined, ownerIndex, displayMode, links, {
+        theme,
+        ...legendOptions,
+        viewScope: legendScopeForLogicalSlice(slice),
+        // Grouping resolves per level, against the nodes drawn there (#1983);
+        // collapse off by design.
+        groupBy,
+        // The overlay is model-wide, so every level of the bundle paints from
+        // the same selection (TPL-219).
+        facetOverlay,
+        boundaryMembership: krsFile.boundaryMembership,
+        scopedBoundaryMembership: krsFile.scopedBoundaryMembership,
+        declaredGroupOrder: declaredGroupOrderOf(krsFile, groupBy),
+        groupLabels,
+        teamLabels,
+        // Every level of the bundle reports into one list; `render` dedupes,
+        // so a membership degraded on several levels is stated once (#2179).
+        diagnosticSink: diagnostics,
+      }),
+  });
 
   // Per-domain entity views (#krs-entity-<domainId>): the same levels the
   // all-views bundle emits, reachable in the standalone system drill-down
@@ -298,7 +300,6 @@ export function buildDrillDownSvgOrg(
 
   const levels = collectDrillDownLevels(
     orgDrillCallbacks(krsFile, styles, displayMode, diagnostics, { theme, ...legendOptions }),
-    "org",
   );
 
   return {
@@ -400,7 +401,7 @@ function collectEntityLevels(
     const hasUsecaseView = domain.children.some((c) => c.kind !== "entity");
     const backPath = hasUsecaseView ? path : path.slice(0, -1);
     const backTarget = nearestOwnLevel(backPath, anchorOwners.system);
-    const backButton = renderBackButton(backTarget, "system");
+    const backButton = renderBackButton(backTarget);
     // Back button last so it paints on top of the opaque level canvas rect (#2044).
     const innerSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="100%" height="100%">${innerContent}${backButton}</svg>`;
     levels.push({
@@ -415,14 +416,14 @@ function collectEntityLevels(
 }
 
 /**
- * The id of the nearest node on `path`, itself included, whose level shows its
- * own node, or `"root"`. `path[0]` is the system, whose level is the root (#2933).
+ * The anchor of the nearest node on `path`, itself included, whose level shows
+ * its own node, or the top level's. `path[0]` is the system, whose level is the root (#2933).
  */
 function nearestOwnLevel(path: readonly string[], anchors: AnchorOwner): string {
   for (let depth = path.length; depth >= 2; depth--) {
-    if (anchors.opens(path.slice(0, depth))) return path[depth - 1];
+    if (anchors.opens(path.slice(0, depth))) return anchors.anchorOf(path.slice(0, depth));
   }
-  return "root";
+  return anchors.anchorOf([]);
 }
 
 function renderTabBar(enabledViews: Set<ViewType>): string {
@@ -444,9 +445,7 @@ function renderTabBar(enabledViews: Set<ViewType>): string {
 function buildAllViewsCss(palette: DiagramPalette): string {
   return `
   .krs-pane { display: none; }
-  .krs-view { display: none; }
-  svg:not(:has(.krs-view:target)) .krs-root-level { display: block; }
-  .krs-view:target { display: block; }
+  ${VIEW_TARGET_CSS}
   .krs-pane--system { display: block; }
   :has([id^="krs-deploy-"]:target) .krs-pane--system { display: none; }
   :has([id^="krs-deploy-"]:target) .krs-pane--deploy { display: block; }
@@ -601,36 +600,33 @@ export function buildAllViewsSvg(
     const pages = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
     styleWarningPasses.push(pages.warnings);
     const ownerIndex = krsFile.ownerTeamKeys ?? new Map();
-    systemLevels = collectDrillDownLevels(
-      {
-        getSlice: extract,
-        hasContent: (slice) => slice.childNodes.length > 0 || slice.systems.length > 0,
-        getChildren: systemDrillChildren,
-        anchors: anchorOwners.system,
-        linkKey: (child) => cardLinkKey(child.path),
-        render: (slice, links) =>
-          render(slice, pages.stylesOf(slice), undefined, ownerIndex, displayMode, links, {
-            theme,
-            ...legendOptions,
-            viewScope: legendScopeForLogicalSlice(slice),
-            // Grouping resolves per level, against the nodes drawn there (#1983);
-            // collapse off by design.
-            groupBy,
-            // The overlay is model-wide, so every level of the bundle paints from
-            // the same selection (TPL-219).
-            facetOverlay,
-            boundaryMembership: krsFile.boundaryMembership,
-            scopedBoundaryMembership: krsFile.scopedBoundaryMembership,
-            declaredGroupOrder: declaredGroupOrderOf(krsFile, groupBy),
-            groupLabels,
-            teamLabels,
-            // Every level of the bundle reports into one list; `render` dedupes,
-            // so a membership degraded on several levels is stated once (#2179).
-            diagnosticSink: diagnostics,
-          }),
-      },
-      "system",
-    );
+    systemLevels = collectDrillDownLevels({
+      getSlice: extract,
+      hasContent: (slice) => slice.childNodes.length > 0 || slice.systems.length > 0,
+      getChildren: systemDrillChildren,
+      anchors: anchorOwners.system,
+      linkKey: (child) => cardLinkKey(child.path),
+      render: (slice, links) =>
+        render(slice, pages.stylesOf(slice), undefined, ownerIndex, displayMode, links, {
+          theme,
+          ...legendOptions,
+          viewScope: legendScopeForLogicalSlice(slice),
+          // Grouping resolves per level, against the nodes drawn there (#1983);
+          // collapse off by design.
+          groupBy,
+          // The overlay is model-wide, so every level of the bundle paints from
+          // the same selection (TPL-219).
+          facetOverlay,
+          boundaryMembership: krsFile.boundaryMembership,
+          scopedBoundaryMembership: krsFile.scopedBoundaryMembership,
+          declaredGroupOrder: declaredGroupOrderOf(krsFile, groupBy),
+          groupLabels,
+          teamLabels,
+          // Every level of the bundle reports into one list; `render` dedupes,
+          // so a membership degraded on several levels is stated once (#2179).
+          diagnosticSink: diagnostics,
+        }),
+    });
   }
 
   // Collect per-domain entity views (hidden levels reachable via
@@ -672,7 +668,6 @@ export function buildAllViewsSvg(
     styleWarningPasses.push(styles.warnings);
     orgLevels = collectDrillDownLevels(
       orgDrillCallbacks(krsFile, styles, displayMode, diagnostics, { theme, ...legendOptions }),
-      "org",
     );
   }
 

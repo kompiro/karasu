@@ -20,7 +20,9 @@ export interface RenderDiagnosticParams {
   // first element of an `id`. A node whose id `sanitizeId` turns into another
   // node's anchor, or whose id is `root` (the view's top level), gets no level
   // and its card no link (#4138). Nodes of one id (#2933) are not reported
-  // here: which of them the anchor opens is documented in `permalink.md`.
+  // here: which of them the anchor opens is documented in `permalink.md`. An org
+  // anchor names the organization too (#4241): two teams of one id share it only
+  // when their organizations do, and are then reported as `<organization>.<team>`.
   "drill-anchor-shared": {
     /** Id of the node left without a level. */
     nodeId: string;

@@ -117,30 +117,49 @@ describe("karasu render output through the svgo pipeline", () => {
     }
   });
 
-  it("keeps the bundled all-views output navigable (ids and <style> intact)", async () => {
-    // The bundled output is the fragile case: its tab switching is pure CSS
-    // `:target` against element ids, so an id-mangling or style-dropping pass
-    // would leave a file that renders but no longer navigates (AT-0041).
-    const svg = await renderToString(EC_SYSTEM_KRS);
-    const optimized = optimize(svg, { multipass: true }).data;
+  it.each([
+    ["system", EC_SYSTEM_KRS],
+    // Its team levels also answer to the anchor written before (#4241).
+    ["org", ORG_KRS],
+  ])(
+    "keeps the bundled all-views output navigable (ids and <style> intact): %s",
+    async (_name, krsPath) => {
+      // The bundled output is the fragile case: its tab switching is pure CSS
+      // `:target` against element ids, so an id-mangling or style-dropping pass
+      // would leave a file that renders but no longer navigates (AT-0041).
+      const svg = await renderToString(krsPath);
+      const optimized = optimize(svg, { multipass: true }).data;
 
-    const ids = (input: string) =>
-      new Set(Array.from(input.matchAll(/\sid="([^"]+)"/g), (m) => m[1]));
-    const before = ids(svg);
-    expect(before.size).toBeGreaterThan(0);
+      const ids = (input: string) =>
+        new Set(Array.from(input.matchAll(/\sid="([^"]+)"/g), (m) => m[1]));
+      const before = ids(svg);
+      expect(before.size).toBeGreaterThan(0);
 
-    const after = ids(optimized);
-    // Compare as sets so a dropped id shows up in the diff by name.
-    expect(
-      Array.from(after)
-        .filter((id) => before.has(id))
-        .sort(),
-    ).toEqual(Array.from(before).sort());
+      const after = ids(optimized);
+      // Compare as sets so a dropped id shows up in the diff by name.
+      expect(
+        Array.from(after)
+          .filter((id) => before.has(id))
+          .sort(),
+      ).toEqual(Array.from(before).sort());
 
-    // `:target` rules live in an embedded stylesheet — losing it silently
-    // disables tab navigation.
-    expect(svg).toContain("<style");
-    expect(optimized).toContain("<style");
-    expect(optimized).toContain(":target");
-  });
+      // An older anchor opens its level only as a direct child of it. svgo may
+      // move the group's `id` and `class` to the `<svg>` in it, which still is one.
+      const older = (input: string) =>
+        Array.from(
+          input.matchAll(
+            /<g id="([^"]+)" class="krs-view"><(?:g|svg)(?: xmlns="[^"]*")? id="([^"]+)" class="krs-anchor"/g,
+          ),
+          ([, level, anchor]) => `${anchor} in ${level}`,
+        );
+      expect(older(svg).length > 0).toBe(krsPath === ORG_KRS);
+      expect(older(optimized)).toEqual(older(svg));
+
+      // `:target` rules live in an embedded stylesheet — losing it silently
+      // disables tab navigation.
+      expect(svg).toContain("<style");
+      expect(optimized).toContain("<style");
+      expect(optimized).toContain(":target");
+    },
+  );
 });

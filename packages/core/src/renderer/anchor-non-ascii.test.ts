@@ -222,11 +222,13 @@ organization Acme {
 }
 `).value,
   );
-  expect(shared(result)).toEqual([{ nodeId: "a.b", anchor: "krs-org-a_b", ownerId: "a/b" }]);
+  expect(shared(result)).toEqual([{ nodeId: "a.b", anchor: "krs-org-Acme.a_b", ownerId: "a/b" }]);
   const { svg } = result;
-  expect(levelBody(svg, "krs-org-開発")).toContain("alice");
-  expect(levelBody(svg, "krs-org-運用")).toContain("bob");
-  expect(levelBody(svg, "krs-org-a_b")).toContain("carol");
+  expect(levelBody(svg, "krs-org-Acme.開発")).toContain("alice");
+  expect(levelBody(svg, "krs-org-Acme.運用")).toContain("bob");
+  expect(levelBody(svg, "krs-org-Acme.a_b")).toContain("carol");
+  // The older link opens the level it always has (#4241).
+  expect(levelBody(svg, "krs-org-Acme.a_b")).toContain('<g id="krs-org-a_b" class="krs-anchor">');
   expect(repeated(anchorsOf(svg))).toEqual([]);
 });
 
@@ -239,7 +241,9 @@ organization Acme {
 }
 `).value,
   );
-  expect(levelBody(svg, "krs-org-a_b")).toContain("carol");
+  expect(levelBody(svg, "krs-org-Acme.a_b")).toContain("carol");
+  // The older link opens the level it always has (#4241).
+  expect(levelBody(svg, "krs-org-Acme.a_b")).toContain('<g id="krs-org-a_b" class="krs-anchor">');
 });
 
 // An anchor that two nodes would emit is written once, and a card links only to
@@ -304,7 +308,7 @@ it("writes the anchor of two teams of one id at two depths once", () => {
   expect(shared(result)).toEqual([]);
   const { svg } = result;
   expect(repeated(anchorsOf(svg))).toEqual([]);
-  const t = levelBody(svg, "krs-org-T");
+  const t = levelBody(svg, "krs-org-A.T");
   expect(t).toContain(">x<");
   expect(t).not.toContain(">y<");
 });

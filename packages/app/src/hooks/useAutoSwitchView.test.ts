@@ -43,10 +43,10 @@ describe.each<{ target: ActiveView }>([{ target: "deploy" }, { target: "org" }])
   ({ target }) => {
     const base: Args = { entryPath: "a.krs", activeView: "system", target, shouldSwitch: true };
 
-    it(`dispatches SET_ACTIVE_VIEW ${target} when shouldSwitch holds on the system tab`, () => {
+    it(`dispatches AUTO_SWITCH_VIEW ${target} when shouldSwitch holds on the system tab`, () => {
       const { dispatch } = render(base);
       expect(dispatch).toHaveBeenCalledTimes(1);
-      expect(dispatch).toHaveBeenCalledWith({ type: "SET_ACTIVE_VIEW", activeView: target });
+      expect(dispatch).toHaveBeenCalledWith({ type: "AUTO_SWITCH_VIEW", activeView: target });
     });
 
     it("does not switch when shouldSwitch is false", () => {

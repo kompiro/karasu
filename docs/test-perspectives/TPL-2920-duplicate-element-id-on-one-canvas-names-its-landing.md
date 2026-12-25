@@ -18,6 +18,7 @@ discovered_from:
   - issue: "#2917"
   - issue: "#2933"
   - issue: "#4149"
+  - issue: "#4241"
 related_to:
   - TPL-1352
   - TPL-1583
@@ -51,7 +52,10 @@ bare id の key で片方が上書きされ、1 つしか描かれない）、�
   `nodePathIndex` の**勝者**（#2933）。勝者でない同名のカードはリンクを持たない。#2933 までは
   同名のカードがすべて同じ anchor にリンクし、同じ id のレベルが複数出て、CSS `:target` が
   DOM 順で最初のもの（中身は最初の所有 system）を表示していた。後の system が
-  `@migration_target` を持つと SPA とは別のノードに着いた
+  `@migration_target` を持つと SPA とは別のノードに着いた。org ビューだけは、アンカーが
+  organization を名乗るので（#4241）、同じ id の team がそれぞれ自分のレベルを持つ
+  （organization の id が記号だけ違ってアンカーを共有するときは、最初の team だけ）。以前の形の
+  `#krs-org-<team>` は、中身のある最初の team に着く
 - **path を持つ消費側**（`data-node-path` を読む click delegation。#2917 の設計）: 曖昧さなく
   自分のノードに着く
 
@@ -129,8 +133,11 @@ bare id の key で片方が上書きされ、1 つしか描かれない）、�
   2 つ描かれ、2 枚目のクリックが自分の system に潜る。strict locator は `data-node-path` で着地点を
   明示する）
 - `packages/core/src/renderer/org-same-id-teams.test.ts` › links each card to its own level only ／
-  buildOrgPathIndex › names the level the static bundle opens（org view の同じ id の team。
-  organization を含む path でカードを分ける、#4149）
+  buildOrgAnchorIndex › names the level the static bundle opens, by either form（org view の同じ
+  id の team。organization を含む path でカードを分ける、#4149。アンカーも分け、以前の形の着地点は
+  変えない、#4241）
+- `packages/e2e/tests/at-4241-org-anchor.spec.ts`（app の再読み込み・共有と静的 SVG で、同じ id の
+  2 つの team が別々に開く）
 
 - `packages/core/src/parser/node-path-index.test.ts`: `node-id-multiple-locations` と
   `nodePathIndex` の勝者規則（TPL-1583）

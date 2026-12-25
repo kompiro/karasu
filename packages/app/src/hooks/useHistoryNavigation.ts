@@ -1,28 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Dispatch } from "react";
 import type { AppAction, ActiveView, HighlightAttribute } from "../state/app-reducer.js";
-import { buildHash, isSameHash, parseHash } from "./history-hash.js";
+import {
+  buildHash,
+  hashHighlightAttribute,
+  isSameHash,
+  isSameTeamHash,
+  parseHash,
+  samePath,
+} from "./history-hash.js";
 import { useLatestRef } from "./useLatestRef.js";
+import { useOrgHashRespelling } from "./useOrgHashRespelling.js";
 import type { FileSelectionStatus } from "./useFileSelection.js";
 import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
 
-/**
- * The attribute a `:<highlight>` restored from the hash is matched against
- * (#2818). The hash carries no id space of its own; on the deploy view the
- * suffix is what the deploy-jump button and a share link write, a node id,
- * which the deploy view marks on the container realizing it. Every other view
- * marks nodes directly.
- */
-function hashHighlightAttribute(view: ActiveView): HighlightAttribute {
-  return view === "deploy" ? "data-realized-node-id" : "data-node-id";
-}
-
 /** Where the path indexes stand relative to the open entry (#3598). */
 export type PathIndexState = "current" | "compiling" | "failed";
-
-function samePath(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((segment, i) => segment === b[i]);
-}
 
 // ─── Hook ────────────────────────────────────────────────────────────────────
 
@@ -47,7 +40,7 @@ export function useHistoryNavigation({
   currentFilePath: string | null;
   /** Maps a system-view hash's leaf id to its viewPath: the node-path index plus usecase levels (#4189). */
   nodePathIndex: Map<string, string[]>;
-  /** Maps org team IDs to the viewPath needed to show that team's children. Optional. */
+  /** Maps an org hash's `<id>`, in either form, to its team's viewPath (`buildOrgAnchorIndex`). */
   orgPathIndex?: Map<string, string[]>;
   dispatch: Dispatch<AppAction>;
   isOrgTreeView: boolean;
@@ -156,14 +149,15 @@ export function useHistoryNavigation({
   // commit it was dispatched in: the next one, or a file switch, ends it.
   const movedFromRef = useRef<{ path: string[]; file: string | null } | null>(null);
   const viewPathRef = useLatestRef(viewPath);
-  // What effect ③ would write for the state now, for a move whose file did
-  // not open to put back in place of the entry it named (#4155).
+  const orgPathIndexRef = useLatestRef(orgPathIndex);
+  // What effect ③ would write now: a move whose file did not open puts it back (#4155).
   const stateHashRef = useLatestRef(
     buildHash(activeView, viewPath, {
       orgTree: isOrgTreeView,
       entityView: isEntityView,
       highlight: highlightedNodeId,
       file: currentFilePath,
+      orgPaths: orgPathIndex,
     }),
   );
   // Set when the hash's file did not open, so effect ③ re-checks the
@@ -437,11 +431,14 @@ export function useHistoryNavigation({
       entityView: isEntityView,
       highlight: highlightedNodeId,
       file: currentFilePath,
+      orgPaths: orgPathIndexRef.current,
     });
     if (!isSameHash(location.hash, newHash) && !moving) {
       const isInitialLoad = prev === null && currentFilePath !== null;
       const landedInFile = moveLanded && currentFilePath === moved?.file;
-      if (isInitialLoad || restoringDeepLinkRef.current || landedInFile) {
+      // An older link to the team on screen (#4241) is respelled, not left behind.
+      const respelled = isSameTeamHash(location.hash, newHash, orgPathIndexRef.current);
+      if (isInitialLoad || restoringDeepLinkRef.current || landedInFile || respelled) {
         history.replaceState(null, "", newHash);
       } else {
         history.pushState(null, "", newHash);
@@ -476,11 +473,15 @@ export function useHistoryNavigation({
     isEntityView,
     highlightedNodeId,
     currentFilePath,
+    orgPathIndexRef,
     // A trigger, not a value this body reads: once the wait for the hash's
     // file ends, the restoration is checked again without that file.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
     fileWaitEnded,
   ]);
+
+  const isOrgLevel = activeView === "org" && !isOrgTreeView;
+  useOrgHashRespelling(isOrgLevel, viewPath, highlightedNodeId, currentFilePath, orgPathIndex);
 
   // ④ popstate handler — browser back/forward
   useEffect(() => {
@@ -575,9 +576,7 @@ export function useHistoryNavigation({
     stateHashRef,
   ]);
 
-  // ─── Public API ─────────────────────────────────────────────────────────────
-  // Hash updates are handled by effect ③ watching state changes.
-
+  // ─── Public API: effect ③ watches the state and updates the hash ────────────
   // The visitor's tab clicks and drills; the restoration's own dispatches
   // and a guide's scene go to `dispatch` directly.
   const navigateActiveView = useCallback(

@@ -11,7 +11,7 @@
 
 | サーフェス                                                               | アンカーの消費方法                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **静的レンダリング SVG**（`buildDrillDownSvg` / all-views エクスポート） | 純 CSS `:target` + `:has()`。`<svg-url>#krs-system-Payment` を開くとその階層が表示される（JS 不要）。同じ id のノードが 2 つあるとき、バンドルはその anchor のレベルを 1 つだけ出す。node path index が扱う id（`service` / `domain` / `client`、トップレベルの infra）では、中身は SPA が同じ anchor を解決するノード（`nodePathIndex` の勝者）である。それ以外の id は walk 順で最初のレベルを残す。SPA もその id をこのレベルへ解決する（#4189）。もう一方のノードのカードはリンクを持たずに描かれ、その下の一意な id のノードは自分のレベルを持つ。そのレベルへリンクするカードは無いので、anchor で開く（#2933）。 |
+| **静的レンダリング SVG**（`buildDrillDownSvg` / all-views エクスポート） | 純 CSS `:target` + `:has()`。`<svg-url>#krs-system-Payment` を開くとその階層が表示される（JS 不要）。同じ id のノードが 2 つあるとき、バンドルはその anchor のレベルを 1 つだけ出す（`org` ビューの anchor は organization も名乗るので、2 つの organization の team はそれぞれレベルを持つ。#4241）。node path index が扱う id（`service` / `domain` / `client`、トップレベルの infra）では、中身は SPA が同じ anchor を解決するノード（`nodePathIndex` の勝者）である。それ以外の id は walk 順で最初のレベルを残す。SPA もその id をこのレベルへ解決する（#4189）。もう一方のノードのカードはリンクを持たずに描かれ、その下の一意な id のノードは自分のレベルを持つ。そのレベルへリンクするカードは無いので、anchor で開く（#2933）。 |
 | **nest/app SPA**（`useHistoryNavigation`）                               | mount 時 / `popstate` で `#krs-…` ハッシュを解析し、node-path index 経由でドリル + フォーカスする。index が扱わない id（usecase、system の中の infra ブロック）は、静的バンドルがその id に出すレベル（walk 順で最初のレベル）へドリルする。このため usecase の階層も、再読み込みやコピーした URL で開き直せる（#4189）。index はトップレベル（Unassigned）のノードの path を system の段なしで書く（`["Api", "Parked"]`）。system の段のない path はまず Unassigned の枠の下で解決し、トップレベルのノードで歩けないときだけ system の子に戻る。このため system の子と id を共有するトップレベルのノードにも着く（#3113）。                                                                                                                                                                   |
 
 両サーフェスが**同一の文法**を使うため、その view の 2 つの id が共有しない限り、
@@ -56,21 +56,39 @@
     （[診断](diagnostics.ja.md)）。
   - SPA は、アンカーが指す id を、モデルがその view について宣言するすべての id
     から探す（core の `modelAnchorIds` に対する `anchorIdIndex`）。`system` と
-    `entity` では論理・物理のツリーのすべてのノード（usecase を含む）、`org` では
+    `entity` では論理・物理のツリーのすべてのノード（usecase を含む）、`org` の以前の形（下）では
     すべての organization・team・member である。`sanitizeId` がアンカーの `<id>` に
     変える id が 1 つだけあれば、それを開く。
     `#krs-system-order_svc` は `order/svc` を開く。2 つの id がアンカーを共有する
     ときは、リンクがどちらのために作られたかを決められないので、view の最上位を
     開く。ASCII の id でも同じで、モデルに `order_svc` と `order/svc` の両方が
     あれば、`#krs-system-order_svc` はどちらも開かない。
+  - **`org` ビューの `<id>` は `<organization>.<team>` である**（#4241）。2 つの
+    organization がそれぞれ同じ id の team を持てるので、アンカーは両方を名乗る。`A` と `B` が
+    どちらも team `T` を持てば、`#krs-org-A.T` と `#krs-org-B.T` になる。2 つの id は
+    それぞれ `sanitizeId` を通す。通した id に `.` は残らないので、区切りは 1 通りに読める。
+    同じ id の team がほかにあるかどうかによらず、どちらのサーフェスもすべての team の
+    リンクをこの形で書く（例外は、下の、2 つの team が共有するアンカーだけ）。入れ子の team が入っている途中の team は書かない。team の id は
+    organization の中で一意なので、team を別の team の下へ移してもリンクは切れない。
+    - `sanitizeId` を通した 2 つの id がどちらも同じになる team（1 つの organization の
+      `a/b` と `a_b`、organization `x/y` と `x_y` の `T`）は、アンカーを共有する。扱いは、
+      上に書いた、アンカーを共有する 2 つの id と同じである。後の例で、下の以前の形が
+      片方の team をまだ開くときは、SPA はその team のリンクを、URL でも共有リンクでも以前の形で書く。
+    - **以前に書いていた `#krs-org-<team>` も読む。** 開くものは今までと同じで、その team、
+      team が id を共有するときは member か team を持つ最初の team である。ビューにある別々の 2 つの id
+      （organization・team・member）がこの形を共有するとき（organization `a/b` と team `a_b` など）は、
+      SPA は最上位を、静的バンドルはこの形になる team のうち中身のある最初のものを開く。
+      静的バンドルは、その `id` を持つグループで階層の中身を包む。SPA は、上の形で同じ team が
+      開くなら、URL をその形に書き直す。`#krs-org-root` はビューの最上位、SPA の `#krs-org-tree` は Tree View なので、
+      id が `root` や `tree` の team は `#krs-org-A.root` や `#krs-org-A.tree` で開く。
 - **`:<highlight>`** _(SPA のみ)_ — 着地時にフォーカス強調する `id`（任意）。
   静的 SVG は highlight チャネルを持たない（CSS `:target` は1要素のみ選択）ため、
   この接尾は静的 SVG では落とす。
 
-文法の単一の出所は `@karasu-tools/core` の `anchorId(viewPrefix, id)`
-（`packages/core/src/renderer/svg-renderer.ts`）。element アンカーの生成側 —
+文法の単一の出所は `@karasu-tools/core` の `anchorId(viewPrefix, id)` と、team の
+アンカーを書く `orgAnchorId(organizationId, teamId)`（`packages/core/src/renderer/svg-renderer.ts`）。element アンカーの生成側 —
 静的 SVG（`drill-down-svg.ts`）と、ドリル可能な system/org ビューの SPA ハッシュ
-生成（`packages/app` の `buildHash`） — は `anchorId` を経由し、2サーフェスが
+生成（`packages/app` の `buildHash`） — はこの 2 つを経由し、2サーフェスが
 同じ id に同じアンカーを書くことを保証する（parity test 済み）。
 
 **すべての fragment が element アンカーではない。** SPA には単一階層の
@@ -90,13 +108,16 @@ nest インライン share URL（`#s=<payload>` / `/s?s=<payload>`）は deep ta
 エンコード済み `SharePayload` の**内側**に optional な `target` として運ぶ:
 
 ```ts
-target?: { view: ShareTargetView; node?: string; highlight?: string; orgTree?: boolean; entityView?: boolean }
+target?: { view: ShareTargetView; node?: string; organization?: string; highlight?: string; orgTree?: boolean; entityView?: boolean }
 ```
 
 1つの opaque トークンで、private fragment URL・server 可視の `/s?s=` unfurl
 URL・短縮形のすべてにおいて同一に deep-link できる。`node` はドリル先要素の
 **leaf** id（完全なドリル path は leaf から app の node-path index で再構成され、
-`#krs-<view>-<node>` ハッシュの解決と同じ）。`target` が無ければモデル全体を
+`#krs-<view>-<node>` ハッシュの解決と同じ）。`org` ビューの `organization` は、`node` の
+team が属する organization の id である。#4241 より前の payload と、
+SPA がその team を以前の形で書いているあいだに作った payload はこれを持たず、
+`#krs-org-<node>` と同じものを開く。`target` が無ければモデル全体を
 root で開く。開く際、app は history hook の mount より前に URL を上記の正典
 `#krs-…` アンカーへ正規化する。未知 / rename 済みの target はモデル全体 /
 最近接の解決可能階層へ degrade し、決して throw しない。
@@ -132,7 +153,8 @@ repo-backed 形が **generation ではなく resolution** であることから 
 （stale な `#krs-…` は view root にフォールバックする）。これは安定 identity で
 アドレスすることに内在する制約で、ADR → karasu permalink の rename に対する検証は
 `pnpm adr:check-permalinks`（`@kompiro/adr-tools` の `krs` kind）が担い、`permalink:`
-の anchor が解決しなくなると CI を落とす（#1830）。`label` に
+の anchor が解決しなくなると CI を落とす（#1830）。team のアンカーは organization も
+名乗るので、organization の `id` を rename しても壊れる。`label` に
 アンカーして回避してはならない — label は表示 / i18n 文字列であり identity では
 ない。
 

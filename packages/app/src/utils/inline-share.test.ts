@@ -99,6 +99,19 @@ describe("inline-share deep permalink target (#1827)", () => {
     });
   });
 
+  it("keeps the organization of a team, and drops one that is not a non-empty string (#4241)", () => {
+    const target = { view: "org" as const, node: "T", organization: "B" };
+    expect(decodeShare(encodeShare({ krs: SAMPLE, target }))).toEqual({ krs: SAMPLE, target });
+    for (const organization of ["", 1, { id: "B" }, null]) {
+      const encoded = encodeShare({
+        krs: SAMPLE,
+        // @ts-expect-error — deliberately invalid values to exercise validation
+        target: { view: "org", node: "T", organization },
+      });
+      expect(decodeShare(encoded)).toEqual({ krs: SAMPLE, target: { view: "org", node: "T" } });
+    }
+  });
+
   it("keeps the whole-model payload when there is no target", () => {
     expect(decodeShare(encodeShare({ krs: SAMPLE }))).toEqual({ krs: SAMPLE });
   });

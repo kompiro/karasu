@@ -136,10 +136,10 @@ function renderHtml(s: string, origin: string): string {
 // fragment (never sent to the server), so the anchor — a non-sensitive element
 // id — rides in a ?krs= query that the SPA reads and normalizes to #krs-…
 // (App.resolveDeepLinkHash). The browser percent-encodes a non-ASCII id, hence
-// the "%" the pattern accepts. No anchor → the plain #s= bounce, unchanged.
+// the "%" the pattern accepts, and a team's anchor holds a "." (#4241). No anchor → the plain #s= bounce, unchanged.
 (function () {
   var s = ${JSON.stringify(s)};
-  var m = /^#(krs-[\\w:%-]+)$/.exec(location.hash || "");
+  var m = /^#(krs-[\\w:%.-]+)$/.exec(location.hash || "");
   var q = m ? "?krs=" + encodeURIComponent(m[1]) : "";
   location.replace(location.origin + "/" + q + "#s=" + s);
 })();

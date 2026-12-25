@@ -32,7 +32,7 @@ organization B { team T { member y {} } }
 
 ### AC-2: 静的バンドルのカードは、自分の階層にだけリンクする
 
-- [x] AT-C: `#krs-org-T` の階層は 1 つだけ出て `x` を描き、`B` の `T` のカードはリンクを持たない。`B` の `T` の下にある一意な id の team は、自分の階層を保つ
+- [x] AT-C: `A` の `T` の階層は `x` を、`B` の `T` の階層は `y` を描き、カードはそれぞれ自分の階層にリンクする（[#4241](https://github.com/kompiro/karasu/issues/4241) でアンカーが organization を名乗るまでは、階層は 1 つで `B` の `T` のカードはリンクを持たなかった）。`B` の `T` の下にある team の戻るボタンは `B` の `T` に戻る
 
   > ✅ Automated — `packages/core/src/renderer/org-same-id-teams.test.ts` › `links each card to its own level only (%s)`
 
@@ -44,11 +44,11 @@ organization B { team T { member y {} } }
 
 - [x] AT-E: 2 つの team が共有するアンカーは、静的バンドルが階層を出した team（walk 順で最初の、中身のある team）を指す
 
-  > ✅ Automated — `packages/core/src/renderer/org-same-id-teams.test.ts` › `names the level the static bundle opens: %s`
+  > ✅ Automated — `packages/core/src/renderer/org-same-id-teams.test.ts` › `names the level the static bundle opens, by either form: %s`
 
-- [x] AT-F: `A` の `T` を開いて再読み込みすると、`#krs-org-T` から同じ `x` の階層が開く
+- [x] AT-F: `A` の `T` を開いて再読み込みすると、`#krs-org-A.T` から同じ `x` の階層が開く
 
-  > ✅ Automated — `packages/e2e/tests/at-4149-same-id-teams.spec.ts` › `the shared anchor reopens the first team after a reload`
+  > ✅ Automated — `packages/e2e/tests/at-4149-same-id-teams.spec.ts` › `the first team reopens after a reload`
 
 ### AC-4: 比較でも、team を自分自身と比べる
 

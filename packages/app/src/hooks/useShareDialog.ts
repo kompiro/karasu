@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { anchorId } from "@karasu-tools/core";
+import { parseHash } from "./history-hash.js";
 import { useClipboardCopy } from "./useClipboardCopy.js";
 import { buildShareUrls } from "../utils/inline-share.js";
 import type { SharePayload, ShareTarget } from "../utils/inline-share.js";
@@ -103,6 +105,12 @@ export function useShareDialog({
     if (!hasPosition) return null;
     const target: ShareTarget = { view: activeView };
     if (node) target.node = node;
+    // An org path starts with its organization (#4149), which tells two teams of one id apart.
+    // Where the URL names the team without it, only that form opens the team (`buildHash`).
+    if (node && activeView === "org" && path.length > 1) {
+      const older = `krs-org-${parseHash(location.hash)?.nodeId}` === anchorId("org", node);
+      if (!older) target.organization = path[0];
+    }
     if (highlight) target.highlight = highlight;
     if (orgTree) target.orgTree = true;
     if (entityView) target.entityView = true;
@@ -130,8 +138,9 @@ export function useShareDialog({
     setCopiedShareUrl(null);
     setShareOpen(true);
     const started = beginEvent();
-    const payload = await getShareBundle();
+    // Read before the wait: it reads the URL, which can move on meanwhile.
     const target = currentShareTarget();
+    const payload = await getShareBundle();
     // Default the checkbox ON whenever there is a position worth linking to.
     const include = target !== null;
     setSharePayload(payload);

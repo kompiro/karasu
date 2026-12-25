@@ -15,6 +15,18 @@ function stateWith(overrides: Partial<AppState>): AppState {
 }
 
 describe("appReducer — activeView / highlightedNodeId", () => {
+  describe("AUTO_SWITCH_VIEW", () => {
+    it("opens the tab from the system tab", () => {
+      const next = appReducer(initialState, { type: "AUTO_SWITCH_VIEW", activeView: "org" });
+      expect(next).toMatchObject({ activeView: "org", viewPath: [] });
+    });
+
+    it("leaves another tab, and its drill, as they are", () => {
+      const state = stateWith({ activeView: "org", viewPath: ["A", "T"] });
+      expect(appReducer(state, { type: "AUTO_SWITCH_VIEW", activeView: "org" })).toBe(state);
+    });
+  });
+
   describe("SET_ACTIVE_VIEW", () => {
     it("updates activeView to deploy", () => {
       const next = appReducer(initialState, { type: "SET_ACTIVE_VIEW", activeView: "deploy" });

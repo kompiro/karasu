@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from "vitest";
+import { useReducer } from "react";
 import { renderHook, cleanup, waitFor, act } from "@testing-library/react";
 import { InMemoryFileSystemProvider } from "@karasu-tools/core";
 import { useAppViews } from "./useAppViews.js";
 import { SnapshotManager } from "../fs/snapshot-manager.js";
 import type { CompareSource } from "../fs/compare-source.js";
-import type { AppAction } from "../state/app-reducer.js";
+import { appReducer, initialState, type AppAction } from "../state/app-reducer.js";
 
 afterEach(cleanup);
 
@@ -363,6 +364,12 @@ organization Org2 { team Dup { member Second {} } }`;
     // Two organizations have a team `Dup`: the hash opens the one the static
     // bundle writes a level for, the first in the drill walk (#4149).
     ["#krs-org-Dup", ["Org", "Dup"]],
+    // The form written now names the organization, so each has its own (#4241).
+    ["#krs-org-Org.Dup", ["Org", "Dup"]],
+    ["#krs-org-Org2.Dup", ["Org2", "Dup"]],
+    ["#krs-org-Org.a_b", ["Org", "a/b"]],
+    ["#krs-org-Org.営業_企画", ["Org", "営業・企画"]],
+    [encodeURI("#krs-org-Org.営業_企画"), ["Org", "営業・企画"]],
     // A usecase level is in no index; it restores through the path the static
     // bundle opens it at (#4189), in the anchor form and percent-encoded.
     ["#krs-system-注文_確定", ["Shop", "Web", "D", "注文・確定"]],
@@ -403,6 +410,114 @@ organization Org2 { team Dup { member Second {} } }`;
       a.type === "SET_VIEW_PATH" ? [a.path] : [],
     );
     expect(drills.at(-1)).toEqual(path);
+  });
+});
+
+// The auto switch to a file's one tab, and a hash that names a tab.
+describe("useAppViews — the tab a move to another file lands on", () => {
+  afterEach(() => {
+    cleanup();
+    history.replaceState(null, "", "#");
+  });
+
+  const LOGICAL = "/p/a.krs";
+  const OTHER = "/p/b.krs";
+  const SOURCE_A = "system S { service P { domain D { usecase U {} } } }";
+  const hashOf = (anchor: string, file: string) => `#${anchor}?file=${encodeURIComponent(file)}`;
+
+  async function renderOn(open: string | null, hash: string, other: string) {
+    history.replaceState(null, "", hash);
+    const files: Record<string, string> = { [LOGICAL]: SOURCE_A, [OTHER]: other };
+    const fs = new InMemoryFileSystemProvider();
+    for (const [path, source] of Object.entries(files)) await fs.writeFile(path, source);
+    const { result } = renderHook(() => {
+      const [state, dispatch] = useReducer(appReducer, {
+        ...initialState,
+        currentFilePath: open,
+        fileContent: open ? files[open] : "",
+      });
+      const select = (path: string) =>
+        dispatch({ type: "SELECT_FILE", path, content: files[path] });
+      useAppViews({
+        entryPath: state.currentFilePath,
+        fs,
+        viewPath: state.viewPath,
+        activeView: state.activeView,
+        selectedDeployBlockId: null,
+        highlightedNodeId: state.highlightedNodeId,
+        displayMode: "shape",
+        theme: "dark",
+        currentFilePath: state.currentFilePath,
+        dispatch,
+        isOrgTreeViewOpen: false,
+        isTeamDependenciesOpen: false,
+        setIsOrgTreeViewOpen: () => {},
+        isEntityViewOpen: false,
+        setIsEntityViewOpen: () => {},
+        swapped: false,
+        onFileChange: async (path) => {
+          select(path);
+          return "opened";
+        },
+      });
+      return { state, select };
+    });
+    /** Lands on an entry of the history, as Back and Forward do. */
+    const move = async (to: string) => {
+      history.replaceState(null, "", to);
+      await act(async () => {
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+    };
+    // Past every debounced compile.
+    const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 700)));
+    await settle();
+    return { result, move, settle };
+  }
+
+  it.each([
+    ["org", "organization A { team T { member x {} } }"],
+    ["deploy", "deploy Prod { oci api { realizes P } }"],
+  ])("opens the system entry again after a file with only the %s view", async (view, other) => {
+    const entry = hashOf("krs-system-P", LOGICAL);
+    const { result, move, settle } = await renderOn(LOGICAL, entry, other);
+    expect(result.current.state.viewPath).toEqual(["S", "P"]);
+    await act(async () => result.current.select(OTHER));
+    await settle();
+    expect(result.current.state.activeView).toBe(view);
+
+    await move(entry);
+    await settle();
+    expect(result.current.state).toMatchObject({ activeView: "system", viewPath: ["S", "P"] });
+    expect(location.hash).toBe(entry);
+
+    await move(hashOf("krs-system-root", OTHER));
+    await settle();
+    expect(result.current.state.activeView).toBe(view);
+  });
+
+  it("opens the one tab an org-only file has for an entry naming system", async () => {
+    const entry = hashOf("krs-system-root", LOGICAL);
+    const { result, move, settle } = await renderOn(
+      LOGICAL,
+      entry,
+      "organization A { team T { member x {} } }",
+    );
+    await move(hashOf("krs-system-root", OTHER));
+    await settle();
+    expect(result.current.state.activeView).toBe("org");
+    expect(location.hash).toBe(hashOf("krs-org-root", OTHER));
+  });
+
+  // A shared link opens its file after the mount, so the switch and the
+  // restored drill land in one commit (#4241).
+  it("keeps the drill a deep link restores in an org-only file", async () => {
+    const other = "organization A { team T { member x {} } }";
+    const { result, settle } = await renderOn(null, "#krs-org-A.T", other);
+    await act(async () => result.current.select(OTHER));
+    await settle();
+    expect(result.current.state).toMatchObject({ activeView: "org", viewPath: ["A", "T"] });
+    expect(location.hash).toBe(hashOf("krs-org-A.T", OTHER));
   });
 });
 

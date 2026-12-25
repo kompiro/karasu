@@ -56,6 +56,25 @@ export function anchorId(viewPrefix: string, nodeId: string): string {
   return `krs-${viewPrefix}-${sanitizeId(nodeId)}`;
 }
 
+/** The `<id>` of a team's anchor: `<organization>.<team>`, each id sanitized. */
+export function orgAnchorSegment(organizationId: string, teamId: string): string {
+  return `${sanitizeId(organizationId)}.${sanitizeId(teamId)}`;
+}
+
+/**
+ * The anchor of a team: `krs-org-<organization>.<team>` (#4241). A team id is
+ * unique within one organization only, so the anchor names both. The `.` is
+ * never part of a sanitized id, so it separates the two whatever they hold, and
+ * no `anchorId("org", …)` equals an anchor of this form.
+ *
+ * `krs-org-<team>` (`anchorId("org", teamId)`) is still read on both surfaces,
+ * for links made before. The app writes a team's own link that way only when
+ * this anchor is shared and opens the top level.
+ */
+export function orgAnchorId(organizationId: string, teamId: string): string {
+  return `krs-org-${orgAnchorSegment(organizationId, teamId)}`;
+}
+
 /**
  * Derives the legend render scope for a logical-view slice (Issue #1513).
  *

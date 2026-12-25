@@ -2,14 +2,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
 import {
-  anchorPathIndex,
   buildHash,
   isSameHash,
+  isSameTeamHash,
   parseHash,
   shareTargetToHash,
 } from "./history-hash.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
-import { anchorId } from "@karasu-tools/core";
+import { anchorId, anchorPathIndex } from "@karasu-tools/core";
 import { createElement, useEffect, useLayoutEffect, useReducer, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { appReducer, initialState, type AppAction } from "../state/app-reducer.js";
@@ -91,6 +91,18 @@ describe("shareTargetToHash", () => {
     );
   });
 
+  it("names the organization of a team, and opens a share made without one (#4241)", () => {
+    expect(shareTargetToHash({ view: "org", node: "T", organization: "B", highlight: "y" })).toBe(
+      "#krs-org-B.T:y",
+    );
+    expect(shareTargetToHash({ view: "org", node: "T" })).toBe("#krs-org-T");
+    // An organization is part of an org target only, and only of a team's.
+    expect(shareTargetToHash({ view: "system", node: "T", organization: "B" })).toBe(
+      "#krs-system-T",
+    );
+    expect(shareTargetToHash({ view: "org", organization: "B" })).toBe("#krs-org-root");
+  });
+
   it("round-trips back through parseHash (view + node + highlight)", () => {
     const hash = shareTargetToHash({ view: "system", node: "Payment", highlight: "Api" });
     const parsed = parseHash(hash);
@@ -125,8 +137,34 @@ describe("buildHash", () => {
     expect(buildHash("system", ["Payment", "EC"])).toBe("#krs-system-EC");
   });
 
-  it("uses last segment for org", () => {
-    expect(buildHash("org", ["backend", "teamA"])).toBe("#krs-org-teamA");
+  // #4241: a team id is unique within one organization, so the hash names both.
+  it("names the organization and the team for org, whatever is between them", () => {
+    expect(buildHash("org", ["Acme", "teamA"])).toBe("#krs-org-Acme.teamA");
+    expect(buildHash("org", ["Acme", "backend", "teamA"])).toBe("#krs-org-Acme.teamA");
+    expect(buildHash("org", ["x.y", "a/b"])).toBe("#krs-org-x_y.a_b");
+    expect(buildHash("org", ["Acme", "tree"])).toBe("#krs-org-Acme.tree");
+  });
+
+  // `T` in `x/y` and in `x_y` share `x_y.T`, which opens the top level.
+  it("writes the older form when only that one opens the team", () => {
+    const orgPaths = new Map([
+      ["T", ["x/y", "T"]],
+      ["x_y.T", []],
+      ["U", ["x/y", "U"]],
+      ["x_y.U", ["x/y", "U"]],
+      ["x_y.tree", []],
+      ["tree", ["x/y", "tree"]],
+    ]);
+    const written = (path: string[]) => buildHash("org", path, { orgPaths });
+    expect(written(["x/y", "T"])).toBe("#krs-org-T");
+    expect(written(["x_y", "T"])).toBe("#krs-org-x_y.T");
+    expect(written(["x/y", "U"])).toBe("#krs-org-x_y.U");
+    // `#krs-org-tree` is Tree View.
+    expect(written(["x/y", "tree"])).toBe("#krs-org-x_y.tree");
+  });
+
+  it("writes the older form for a team without its organization", () => {
+    expect(buildHash("org", ["teamA"])).toBe("#krs-org-teamA");
   });
 
   it("sanitizes special characters in nodeId", () => {
@@ -445,6 +483,39 @@ describe("a hash with a non-ASCII id (#4138)", () => {
       "受注・発注": ["Web", "受注・発注"],
       order_svc: [],
     });
+  });
+
+  it("isSameTeamHash reads the two forms of a team's hash as one place (#4241)", () => {
+    const paths = new Map([
+      ["T", ["A", "T"]],
+      ["A.T", ["A", "T"]],
+      ["B.T", ["B", "T"]],
+      ["shared", []],
+      ["also-shared", []],
+    ]);
+    const same = (a: string, b: string, index: typeof paths | undefined = paths) =>
+      isSameTeamHash(a, b, index);
+    expect(same("#krs-org-T", "#krs-org-A.T")).toBe(true);
+    expect(same("#krs-org-T:x?file=/i.krs", "#krs-org-A.T:x?file=/i.krs")).toBe(true);
+    // Either form as a browser returns it: a non-ASCII id percent-encoded.
+    const ja = new Map([
+      ["企画", ["営業", "企画"]],
+      ["営業.企画", ["営業", "企画"]],
+    ]);
+    for (const older of ["#krs-org-企画", encodeURI("#krs-org-企画")]) {
+      for (const written of ["#krs-org-営業.企画", encodeURI("#krs-org-営業.企画")]) {
+        expect(same(older, written, ja)).toBe(true);
+      }
+    }
+    expect(same("#krs-org-T", "#krs-org-B.T")).toBe(false);
+    expect(same("#krs-org-T", "#krs-org-A.T:x")).toBe(false);
+    expect(same("#krs-org-T?file=/i.krs", "#krs-org-A.T?file=/j.krs")).toBe(false);
+    // Neither a hash that names no team nor another view is the same place.
+    expect(same("#krs-org-shared", "#krs-org-also-shared")).toBe(false);
+    expect(same("#krs-org-root", "#krs-org-tree")).toBe(false);
+    expect(same("#krs-org-T", "#krs-org-A.T", new Map())).toBe(false);
+    expect(same("#krs-system-T", "#krs-org-A.T")).toBe(false);
+    expect(same("#s=abc", "#krs-org-A.T")).toBe(false);
   });
 
   it("isSameHash compares what the two hashes name", () => {
@@ -1022,6 +1093,94 @@ describe("useHistoryNavigation", () => {
         window.dispatchEvent(new PopStateEvent("popstate"));
       });
       expect(dispatch).toHaveBeenCalledWith({ type: "SET_VIEW_PATH", path: ["営業・企画"] });
+    });
+
+    // #4241: the older form of a team's link, and the form written now.
+    describe("an org hash of either form", () => {
+      const PATHS = new Map([
+        ["T", ["A", "T"]],
+        ["A.T", ["A", "T"]],
+        ["B.T", ["B", "T"]],
+        ["S", ["x/y", "S"]],
+        ["x_y.S", []],
+      ]);
+      const renderOrg = () =>
+        renderHook(() => {
+          const [state, dispatch] = useReducer(appReducer, initialState);
+          useHistoryNavigation(
+            makeOptions({
+              dispatch,
+              orgPathIndex: state.fileContent ? PATHS : new Map<string, string[]>(),
+              activeView: state.activeView,
+              viewPath: state.viewPath,
+              currentFilePath: state.currentFilePath,
+              highlightedNodeId: state.highlightedNodeId,
+            }),
+          );
+          return { state, dispatch };
+        });
+
+      it.each([
+        ["#krs-org-T", ["A", "T"], "#krs-org-A.T"],
+        ["#krs-org-B.T", ["B", "T"], "#krs-org-B.T"],
+        // The form written now opens the top level for this one.
+        ["#krs-org-S", ["x/y", "S"], "#krs-org-S"],
+      ])("opens %s without a history entry", async (hash, path, written) => {
+        history.replaceState(null, "", hash);
+        const before = history.length;
+        const { result } = renderOrg();
+        await act(async () => {
+          result.current.dispatch(seed);
+        });
+        expect(result.current.state).toMatchObject({ activeView: "org", viewPath: path });
+        expect(location.hash.split("?")[0]).toBe(written);
+        expect(history.length).toBe(before);
+      });
+
+      // An edit gives another organization's team the anchor in the URL.
+      it("respells the URL when the anchor in it stops opening the team", async () => {
+        history.replaceState(null, "", "#krs-org-x_y.T");
+        const own: [string, string[]][] = [["T", ["x/y", "T"]]];
+        const before = new Map([...own, ["x_y.T", ["x/y", "T"]]] as [string, string[]][]);
+        const after = new Map([...own, ["x_y.T", []]] as [string, string[]][]);
+        const options = makeOptions({ activeView: "org", viewPath: ["x/y", "T"] });
+        const { rerender } = renderHook(
+          (orgPathIndex: Map<string, string[]>) =>
+            useHistoryNavigation({ ...options, orgPathIndex }),
+          { initialProps: before },
+        );
+        expect(location.hash).toBe("#krs-org-x_y.T");
+        const entries = history.length;
+        rerender(after);
+        expect(location.hash).toBe("#krs-org-T");
+        // Removing that team gives the anchor back.
+        rerender(before);
+        expect(location.hash).toBe("#krs-org-x_y.T");
+        expect(history.length).toBe(entries);
+      });
+
+      it("respells the older form Back lands on, and adds no entry", async () => {
+        history.replaceState(null, "", "#krs-org-B.T");
+        const { result } = renderOrg();
+        await act(async () => {
+          result.current.dispatch(seed);
+        });
+        const file = result.current.state.currentFilePath!;
+        const before = history.length;
+        history.replaceState(null, "", `#krs-org-T?file=${encodeURIComponent(file)}`);
+        await act(async () => {
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        });
+        expect(result.current.state.viewPath).toEqual(["A", "T"]);
+        expect(location.hash.split("?")[0]).toBe("#krs-org-A.T");
+        expect(history.length).toBe(before);
+        // Going on to the other team is a move of its own.
+        await act(async () => {
+          result.current.dispatch({ type: "SET_VIEW_PATH", path: ["B", "T"] });
+        });
+        expect(location.hash.split("?")[0]).toBe("#krs-org-B.T");
+        expect(history.length).toBe(before + 1);
+      });
     });
 
     it("is restored on Back and Forward", async () => {

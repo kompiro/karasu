@@ -1,5 +1,5 @@
 import { useCallback, useMemo, type Dispatch, type SetStateAction } from "react";
-import { buildOrgPathIndex } from "@karasu-tools/core";
+import { anchorPathIndex, buildOrgAnchorIndex, buildOrgPathIndex } from "@karasu-tools/core";
 import type {
   DiagramTheme,
   DisplayMode,
@@ -23,7 +23,6 @@ import { useDeployView } from "./useDeployView.js";
 import { teamLevelPath } from "./useCrossNavigation.js";
 import { useOrgView } from "./useOrgView.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
-import { anchorPathIndex } from "./history-hash.js";
 import {
   useAutoSwitchView,
   shouldAutoSwitchToDeploy,
@@ -320,13 +319,12 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     isTeamDependenciesOpen,
   );
 
-  // `orgPathIndex` maps a bare team id to its full path, organization first;
-  // `teamPathIndex` to the level that shows the team's card.
-  const { teamPathIndex, orgPathIndex } = useMemo(() => {
-    const orgPaths = buildOrgPathIndex(organizations);
-    const teamPaths = new Map([...orgPaths].map(([id, path]) => [id, teamLevelPath(path)]));
-    return { teamPathIndex: teamPaths, orgPathIndex: orgPaths };
-  }, [organizations]);
+  // A bare team id to the level that shows the team's card.
+  const teamPathIndex = useMemo(
+    () =>
+      new Map([...buildOrgPathIndex(organizations)].map(([id, path]) => [id, teamLevelPath(path)])),
+    [organizations],
+  );
 
   // A hash names a node by its anchor form (#4138), which these also answer to.
   // `nodePathIndex` leaves out usecases, so a usecase level restores through
@@ -337,9 +335,9 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     for (const [id, path] of nodePathIndex) systemPaths.set(id, path);
     return {
       system: anchorPathIndex(systemPaths, anchorIds.system),
-      org: anchorPathIndex(orgPathIndex, anchorIds.org),
+      org: buildOrgAnchorIndex(organizations, anchorIds.org),
     };
-  }, [nodePathIndex, systemAnchorPaths, orgPathIndex, anchorIds]);
+  }, [nodePathIndex, systemAnchorPaths, organizations, anchorIds]);
 
   const { navigateActiveView, navigateViewPath } = useHistoryNavigation({
     activeView,

@@ -41,7 +41,7 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/anchor-non-ascii.test.ts` › buildDrillDownSvg: non-ASCII ids of one length (#4138) › keeps the entity view of a domain whose anchor %s would share ／ … › points the back button of an entity view at a level of its own path ／ buildAllViewsSvg: 同じ 2 件
 
-- [x] AT-M: 階層を持つはずのノード（子や entity を持ち、ドリルダウンで開けるノード）が自分のレベルを持たないとき、`drill-anchor-shared` の警告で報告する（system・entity・org のどのビューでも）。記号だけが違う id の組では、最初に書いた階層を持つ方は報告せず、レベルを書かれなかった方を報告する。id が `root` のノードは常に報告する。もともと階層を持たないノードは、アンカーを共有していても報告しない。同じ id のノード（#2933）は報告しない
+- [x] AT-M: 階層を持つはずのノード（子や entity を持ち、ドリルダウンで開けるノード）が自分のレベルを持たないとき、`drill-anchor-shared` の警告で報告する（system・entity・org のどのビューでも）。記号だけが違う id の組では、最初に書いた階層を持つ方は報告せず、レベルを書かれなかった方を報告する。id が `root` の system・entity のノードは常に報告する。もともと階層を持たないノードは、アンカーを共有していても報告しない。同じ id のノード（#2933）は報告しない
 
   > ✅ Automated — `packages/core/src/renderer/anchor-non-ascii.test.ts` › buildDrillDownSvg: non-ASCII ids of one length (#4138) › never links a card to the level of an id that differs only in symbols ／ … › keeps #krs-system-q on the node it named when an id repeats at two depths ／ opens each team's own level in the org view (#4138) ／ leaves a node whose id is root without a level of its own ／ writes each anchor once for %s ／ `packages/i18n/src/render-diagnostic.test.ts` › drill-anchor-shared with the top level › names the top level in %s
 
@@ -55,7 +55,7 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/anchor-non-ascii.test.ts` › buildDrillDownSvg: non-ASCII ids of one length (#4138) › leaves a shared ASCII anchor on the level it opened, whatever the depth ／ buildAllViewsSvg: … 同じ ／ leaves a shared ASCII anchor of two teams on the level it opened (#4138)
 
-- [x] AT-L: 1 つの SVG に同じアンカーを 2 回書かない。トップレベルのノードとシステムの中のノードが同じ経路になるとき、トップレベルに同じ id のノードが 2 つあるとき、深さの違う同じ id の team でも、最初に書いていたレベルだけを残す。id が `root` のノードはレベルもカードのリンクも持たない（`#krs-system-root`・`#krs-entity-root` はアプリでも最上位を開く）
+- [x] AT-L: 1 つの SVG に同じアンカーを 2 回書かない。トップレベルのノードとシステムの中のノードが同じ経路になるとき、トップレベルに同じ id のノードが 2 つあるとき、深さの違う同じ id の team でも、最初に書いていたレベルだけを残す。id が `root` のノードはレベルもカードのリンクも持たない（`#krs-system-root`・`#krs-entity-root` はアプリでも最上位を開く）。org の team は、アンカーが organization を名乗るので、id が `root` でも自分のレベルを持つ（[#4241](https://github.com/kompiro/karasu/issues/4241)）
 
   > ✅ Automated — `packages/core/src/renderer/anchor-non-ascii.test.ts` › writes each anchor once for %s ／ leaves a node whose id is root without a level of its own ／ writes the anchor of two teams of one id at two depths once
 

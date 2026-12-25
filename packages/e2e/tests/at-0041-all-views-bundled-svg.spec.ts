@@ -83,7 +83,7 @@ const tabFill = (popup: Page, type: string) =>
   popup.locator(`.krs-tab--${type} rect`).evaluate((el) => getComputedStyle(el).fill);
 
 // Tab anchors must be scoped to the tab bar: a drill level's "← Back" anchor
-// shares its href with a tab (e.g. both the Org tab and #krs-org-Core's Back
+// shares its href with a tab (e.g. both the Org tab and #krs-org-Acme.Core's Back
 // button point at "#krs-org-root"), so a bare a[href=…] locator is ambiguous
 // under strict mode. Same for node drill anchors vs. deeper levels' Back
 // targets — scope those to their containing level group.
@@ -164,11 +164,13 @@ test.describe("AT-0041 all-views bundled SVG (via AT-0043 popup)", () => {
 
     // Org drill-down: a team with sub-teams links to its level.
     await tabLink(popup, "org").click();
-    const coreLink = popup.locator('#krs-org-root a[href="#krs-org-Core"]');
+    const coreLink = popup.locator('#krs-org-root a[href="#krs-org-Acme.Core"]');
     await expect(coreLink).toBeVisible();
     await coreLink.click();
-    await expect.poll(() => new URL(popup.url()).hash).toBe("#krs-org-Core");
-    await expect(popup.locator("#krs-org-Core").getByText("Platform").first()).toBeVisible();
+    await expect.poll(() => new URL(popup.url()).hash).toBe("#krs-org-Acme.Core");
+    await expect(
+      popup.locator('[id="krs-org-Acme.Core"]').getByText("Platform").first(),
+    ).toBeVisible();
 
     await popup.close();
   });
