@@ -5,7 +5,7 @@ use super::resolved_styles::{NodeStyle, ResolvedStyles};
 use crate::parser::node_path::node_path_ref_id;
 
 /// The key of a node's style: a node with annotations may have one of its own.
-fn node_style_key(id: &str, annotations: &[String]) -> String {
+pub fn node_style_key(id: &str, annotations: &[String]) -> String {
     let mut sorted: Vec<&str> = annotations.iter().map(String::as_str).collect();
     sorted.sort_by(|a, b| by_id(a, b));
     format!("{id}@{}", sorted.join(","))

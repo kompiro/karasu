@@ -271,3 +271,23 @@ export function modelTables(
   file: object,
   matrixOptions: readonly object[],
 ): { matrices: Record<string, unknown>[]; teams: Record<string, unknown> };
+
+/**
+ * The styles of the system, the deploy and the org view of a model, and those of the edges
+ * of each page: for the comparison alone. A map is a list of its entries.
+ */
+export function resolvedStyles(
+  file: object,
+  sheets: readonly object[],
+  options: object,
+  unitsOf: (file: object) => object[],
+  pages: readonly string[][],
+): {
+  system: Record<string, unknown>;
+  deploy: Record<string, unknown>;
+  org: Record<string, unknown>;
+  edges: [string, Record<string, unknown>][];
+  pages: [string, Record<string, unknown>][][];
+  diagnostics: { loc?: number }[];
+  tables: Record<string, object[]>;
+};

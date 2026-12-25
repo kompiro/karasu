@@ -21,6 +21,7 @@ import {
 import { deployPages, orgPages } from "./other-pages.ts";
 import { entityPages, systemPages } from "./system-pages.ts";
 import { tables } from "./tables.ts";
+import { styles as stylesOf } from "./styles.ts";
 
 export function renderSide(): RenderSide {
   return {
@@ -51,6 +52,7 @@ export function renderSide(): RenderSide {
     "team-graph": (args) => ({
       svg: renderTeamDependencyGraph(...(args as Parameters<typeof renderTeamDependencyGraph>)),
     }),
+    styles: (args) => stylesOf(...(restoreModel(args) as Parameters<typeof stylesOf>)),
     "system-pages": (args) => systemPages(restoreModel(args)[0] as Json),
     "entity-pages": (args) => entityPages(restoreModel(args)[0] as Json),
     "org-pages": (args) => orgPages(restoreModel(args)[0] as Json),

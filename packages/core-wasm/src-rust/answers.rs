@@ -20,6 +20,7 @@ use crate::render::org_tree_renderer::OrgTreeCall;
 use crate::render::render_call::{RenderAnswer, RenderCall};
 use crate::render::routing_call::{RoutingAnswer, RoutingCall};
 use crate::render::team_dependency_graph::TeamGraphCall;
+use crate::resolver::styles_call::{StylesAnswer, StylesCall};
 use crate::tokens::{Token, TokenType};
 use crate::view::org_view_extract::OrgViewSlice;
 use crate::view::other_pages::{self, EntityPagesAnswer};
@@ -150,6 +151,10 @@ pub fn deploy_pages(input: &str) -> Result<Vec<DeployViewSlice>, String> {
 
 pub fn tables(input: &str) -> Result<TablesAnswer, String> {
     of_json(input, TablesCall::run)
+}
+
+pub fn styles(input: &str) -> Result<StylesAnswer, String> {
+    of_json(input, StylesCall::run)
 }
 
 #[cfg(test)]

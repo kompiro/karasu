@@ -18,7 +18,7 @@ pub type Text<'t> = Cow<'t, str>;
 /// A reference as path segments, as the author wrote it.
 pub type NodeIdPath<'t> = Vec<&'t str>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct SourceRange<'t> {
     pub start: SourceLocation,
     pub end: SourceLocation,

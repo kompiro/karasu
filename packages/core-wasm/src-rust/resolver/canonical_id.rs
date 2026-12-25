@@ -13,7 +13,7 @@ pub struct AmbiguousEdgeBase {
     code: &'static str,
     params: AmbiguousEdgeBaseParams,
     #[serde(skip_serializing_if = "Option::is_none")]
-    loc: Option<LocAt>,
+    pub loc: Option<LocAt>,
 }
 
 #[derive(Debug, Serialize)]
