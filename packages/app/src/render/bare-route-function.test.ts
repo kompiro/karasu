@@ -106,8 +106,15 @@ let fetchFake: FetchFake;
 let fetched: number;
 let cached: Response[];
 let cacheReads: number;
-/** The zone cache's contents, keyed by request URL as the Cache API keys them. */
+/** The zone cache's contents, by {@link cacheUrl}. */
 let store: Map<string, Response>;
+
+/** What the Cache API tells requests apart by: the URL without its fragment. */
+function cacheUrl(request: Request): string {
+  const url = new URL(request.url);
+  url.hash = "";
+  return url.href;
+}
 
 beforeEach(() => {
   fetched = 0;
@@ -123,11 +130,11 @@ beforeEach(() => {
     default: {
       match: async (request: Request) => {
         cacheReads++;
-        return store.get(request.url)?.clone();
+        return store.get(cacheUrl(request))?.clone();
       },
       put: async (request: Request, response: Response) => {
         cached.push(response);
-        store.set(request.url, response);
+        store.set(cacheUrl(request), response);
       },
     },
   });
@@ -265,6 +272,21 @@ describe("a model too large to link", () => {
   });
 });
 
+describe("a resolved permalink", () => {
+  it("redirects to the share page of the same origin, with the model as its payload", async () => {
+    fetchFake = SCENARIOS[200].github;
+    const { encodedPayload } = await resolveRepoPermalink("o/r@main", async (input) =>
+      fetchFake(String(input)),
+    );
+    expect(encodedPayload).toBeTruthy();
+    expect(await summary((await run("/o/r@main")).response)).toEqual({
+      status: 302,
+      location: `${ORIGIN}/s?s=${encodedPayload}`,
+      body: "",
+    });
+  });
+});
+
 describe("another spelling of a permalink", () => {
   // The guard and the resolver see the normalised path, so a spelling the
   // browser or a link shortener produces is answered like the plain one
@@ -276,9 +298,10 @@ describe("another spelling of a permalink", () => {
     ["/o/%72", "/o/r"],
   ])("answers %s like %s", async (spelling, plain) => {
     fetchFake = notFound;
-    expect(await summary((await run(spelling)).response)).toEqual(
-      await summary((await run(plain)).response),
-    );
+    const respelled = await summary((await run(spelling)).response);
+    // The two share a cache entry; without this the second would only read the first.
+    store.clear();
+    expect(respelled).toEqual(await summary((await run(plain)).response));
   });
 });
 
