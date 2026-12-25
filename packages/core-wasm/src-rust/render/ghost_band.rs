@@ -119,7 +119,8 @@ pub fn place_ghost_band(
             let before = if row == 0 { GHOST_ROW_GAP } else { gap };
             let extra = run.gaps.and_then(|gaps| gaps.get(&(side, row)));
             edge_y += step * (before + extra.unwrap_or(&0.0));
-            let width: f64 = boxes.iter().map(|own| own.size.width + gap).sum::<f64>() - gap;
+            let widths: f64 = boxes.iter().map(|own| own.size.width).sum();
+            let width = widths + (boxes.len() - 1) as f64 * gap;
             let height = boxes.iter().map(|own| own.size.height).fold(0.0, f64::max);
             let mut x = centre - width / 2.0;
             for own in boxes {
@@ -185,14 +186,13 @@ fn band_boxes<'a>(
             // The cast turns what is below 0 into 0.
             columns = preferred.min(fitting.floor() as usize).max(1);
             width_bound |= columns < preferred;
-            let heights: f64 = cards
-                .chunks(columns)
-                .map(|row| row_height(row) + gap / 2.0)
-                .sum();
+            let rows = cards.chunks(columns);
+            let gaps = (rows.len() - 1) as f64 * (gap / 2.0);
+            let heights = rows.map(row_height).sum::<f64>() + gaps;
             let columns = columns as f64;
             size = Size {
-                width: columns * (column_width + gap) - gap + CONTAINER_PADDING * 2.0,
-                height: CONTAINER_LABEL_HEIGHT + CONTAINER_PADDING + heights - gap / 2.0,
+                width: columns * column_width + (columns - 1.0) * gap + CONTAINER_PADDING * 2.0,
+                height: CONTAINER_LABEL_HEIGHT + CONTAINER_PADDING + heights,
             };
         }
         let mut rows = Vec::new();
