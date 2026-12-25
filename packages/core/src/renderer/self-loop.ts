@@ -20,7 +20,7 @@ import { rectsOverlap } from "./label-geometry.js";
 import { CONTAINER_LABEL_HEIGHT } from "./layout-constants.js";
 import type { ContainerRect, LayoutEdge, LayoutNode, Rect } from "./layout-types.js";
 import { isSelfLoop } from "./card-edge.js";
-import { outlinePoint, type PortResolver, type Side } from "./port-frame.js";
+import { outlinePoint, type Side } from "./port-frame.js";
 import type { ShapePortFrame } from "../shapes/shape-registry.js";
 import { CHAR_WIDTH, estimateTextWidth } from "./rendering-constants.js";
 
@@ -73,7 +73,7 @@ export function routeCanvasLoops(
   nodes: ReadonlyMap<string, LayoutNode>,
   edges: readonly LayoutEdge[],
   containers: readonly ContainerRect[],
-  ports: PortResolver | undefined,
+  ports: ((node: LayoutNode) => { frame: ShapePortFrame } | undefined) | undefined,
   expandedFrames: ReadonlyMap<string, ContainerRect> | undefined,
 ): void {
   routeSelfLoops(edges, nodes.values(), containers, (edge) => {

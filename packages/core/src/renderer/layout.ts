@@ -528,7 +528,6 @@ function layoutInner(
   // expanded frame rects let a service-level edge anchor on the frame border
   // and detour around the *other* frames, while an edge to an interior domain
   // still enters its own frame. The style-fed port resolver (#2422) seats ports.
-  const ports = portResolver(options);
   runRoutingChain(
     layoutNodes,
     layoutEdges,
@@ -544,9 +543,9 @@ function layoutInner(
       // The frames still shape the routes: they are obstacles and endpoints
       // through the two arguments above.
       groupBands: groupBy ? groupBands : null,
-      ports,
+      ports: portResolver(options),
       enclosure: focusFrame,
-      band: bandRoutingFor(containers, layoutNodes, options, expandedFrameRects, ports),
+      band: bandRoutingFor(containers, layoutNodes, options, expandedFrameRects),
     },
   );
 

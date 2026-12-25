@@ -120,7 +120,10 @@ export function routeBandEdges(
   // steps a lane or more aside.
   stepOffBoxes(
     band,
-    opts.band.labels(edges.filter((e) => e.band !== true)),
+    opts.band.labels(
+      edges.filter((e) => e.band !== true),
+      ports,
+    ),
     [...opts.band.inner, ...opts.band.frames],
     LANE_PITCH,
     (e) => obstaclesFor(e).polylineClear(pts(e)) && !sharesStretch(e, occupants),
@@ -177,11 +180,10 @@ function canvasLabelsOf(
   containers: ContainerRect[],
   options: LayoutOptions,
   expandedFrames: Map<string, ContainerRect> | undefined,
-  ports: PortResolver | undefined,
-): (canvas: readonly LayoutEdge[]) => readonly Rect[] {
+): BandRouting["labels"] {
   const boxesOf = options.canvasLabelBoxes;
   if (!boxesOf) return () => [];
-  return (canvas) => {
+  return (canvas, ports) => {
     const edges = copyEdges(canvas);
     markParallelBundles(edges, (id) => nodes.get(id) ?? expandedFrames?.get(id));
     routeCanvasLoops(nodes, edges, containers, ports, expandedFrames);
@@ -196,10 +198,6 @@ export function bandRoutingFor(
   nodes: Map<string, LayoutNode>,
   options: LayoutOptions,
   expandedFrames: Map<string, ContainerRect> | undefined,
-  ports: PortResolver | undefined,
 ): BandRouting {
-  return bandRoutingOf(
-    containers,
-    canvasLabelsOf(nodes, containers, options, expandedFrames, ports),
-  );
+  return bandRoutingOf(containers, canvasLabelsOf(nodes, containers, options, expandedFrames));
 }

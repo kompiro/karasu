@@ -16,6 +16,7 @@
 import { isSelfLoop } from "./card-edge.js";
 import type { ContainerRect, LayoutEdge, LayoutNode, Rect } from "./layout-types.js";
 import { CHAR_WIDTH, estimateTextWidth } from "./rendering-constants.js";
+import type { ShapePortFrame } from "../shapes/shape-registry.js";
 import { segmentCrossesRect, type Point } from "./edge-geometry.js";
 
 /** Whether the passes leave this edge as drawn: a ghost outside the band, a cycle, or a self-loop. */
@@ -184,11 +185,11 @@ export interface BandRouting {
   inner: readonly ContainerRect[];
   /** Ghost system frames beside `outer`, kept clear of it as `outer` grows. */
   beside: readonly ContainerRect[];
-  /**
-   * The boxes of the labels the canvas draws, given the canvas's routed edges
-   * (#3889): the band's lines step off them once routed.
-   */
-  labels: (canvas: readonly LayoutEdge[]) => readonly Rect[];
+  /** The labels' boxes on the canvas's routed edges: the band's lines step off them (#3889). */
+  labels: (
+    canvas: readonly LayoutEdge[],
+    ports: ((node: LayoutNode) => { frame: ShapePortFrame } | undefined) | undefined,
+  ) => readonly Rect[];
 }
 
 export const NO_BAND: BandRouting = {
