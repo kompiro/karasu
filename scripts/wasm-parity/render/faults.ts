@@ -246,6 +246,21 @@ export const RENDER_FAULTS: Record<
     units: ["compile"],
     plant: (v) => void inFirst(v, ["nodeMetadataByPath"], requeue),
   },
+  "a card without its state": {
+    units: ["diff"],
+    plant: (v) => void inFirst(v, ["nodeDiffByPath", "nodeDiff"], requeue),
+  },
+  "a line without its state": {
+    units: ["diff"],
+    plant: (v) =>
+      void inFirst(v, ["edgeDiff"], (map) =>
+        (map as Map<string, unknown>).delete([...(map as Map<string, unknown>).keys()][0]!),
+      ),
+  },
+  "a state drawn as another": {
+    units: ["diff"],
+    plant: svg((s) => s.replace('data-diff-state="added"', 'data-diff-state="changed"')),
+  },
   "a frame that does not grow around the ghost band": {
     units: ["routing"],
     plant: (value) => {

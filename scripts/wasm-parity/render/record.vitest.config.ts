@@ -1,8 +1,37 @@
 import { join } from "node:path";
 import { defineConfig } from "vitest/config";
+import { DIFFS } from "./model-calls.ts";
 import { RENDER_UNITS } from "./units.ts";
 
 const ROOT = join(import.meta.dirname, "../../..");
+
+/**
+ * `compile/compile-diff.ts` with its functions recorded: the files are read once more for
+ * it. A model that is there already comes as `fs.resolved`.
+ */
+function recordDiffs(code: string): string {
+  const files = "new ImportResolver(fs)";
+  if (code.split(files).length !== 3) throw new Error("compile-diff.ts reads its files otherwise");
+  let out = code.replaceAll(files, `((fs as any).resolved ?? ${files})`);
+  for (const [diagramType, name] of Object.entries(DIFFS)) {
+    const head = `export async function ${name}(`;
+    if (out.split(head).length !== 2) throw new Error(`compile-diff.ts has no single "${head}"`);
+    out =
+      out.replace(head, `async function ${name}__original(`) +
+      `
+export async function ${name}(options: any): ReturnType<typeof ${name}__original> {
+  const { fs, beforeEntryPath, afterEntryPath } = options;
+  const { beforeResolved, afterResolved } = await resolveBeforeAfter(fs, beforeEntryPath, afterEntryPath);
+  const args = [${JSON.stringify(diagramType)}, beforeResolved, afterResolved, options];
+  const done = (globalThis as any).__karasuRecord?.("diff", args, ${JSON.stringify(name)});
+  const value = await ${name}__original(options);
+  done?.();
+  return value;
+}
+`;
+  }
+  return out;
+}
 
 /**
  * Runs the core tests, and every model of `models.ts`, only to record
@@ -18,6 +47,9 @@ export default defineConfig({
       enforce: "pre",
       transform(code, id) {
         const file = id.split("?")[0] ?? "";
+        if (file.endsWith("/packages/core/src/compile/compile-diff.ts")) {
+          return { code: recordDiffs(code), map: null };
+        }
         let out = code;
         const sources = Object.entries(RENDER_UNITS).flatMap(([unit, { also, ...own }]) =>
           [own, ...(also ?? [])].map((source) => ({ unit, ...source })),

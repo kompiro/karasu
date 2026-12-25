@@ -24,6 +24,8 @@ import {
   buildAllLayersSvgOrg,
 } from "../../../packages/core/src/renderer/all-layers-svg.ts";
 import { randomFrom } from "../corpus.ts";
+import { drawDiffCases } from "./diff-cases.ts";
+import { drawDiffs, edited } from "./random-diffs.ts";
 import { randomModel } from "./random-model.ts";
 import { drawOtherViews, randomViews } from "./random-views.ts";
 import { randomWhole } from "./random-whole.ts";
@@ -39,6 +41,8 @@ const RANDOM_MODELS = 60;
 const RANDOM_VIEWS = 160;
 /** How many `randomWhole` adds, for the units of the whole model. */
 const RANDOM_WHOLE = 240;
+/** How many pairs of `randomWhole` and an edit of it. */
+const RANDOM_DIFFS = 400;
 
 interface Loaded {
   krsFile: KrsFile;
@@ -153,6 +157,25 @@ function drawWhole(seed: string): void {
   if (domains.length > 0) renderEntityView(krsFile, of(domains), ...own, groupBy, facets);
 }
 
+/** A made-up model against an edit of it, and another edit of it now and then. */
+async function drawPair(seed: string): Promise<void> {
+  const { krs, style } = randomWhole(seed);
+  const below = randomFrom(`pair ${seed}`);
+  const sheetOf = (text: string) => [StyleParser.parse(text, "random.krs.style").value];
+  const sideOf = (text: string, styleSheets: StyleSheet[]) => ({
+    krsFile: Parser.parse(text).value,
+    styleSheets,
+  });
+  const first = sideOf(below(3) === 0 ? edited(krs, `${seed} first`) : krs, sheetOf(style));
+  const own = below(3) === 0 ? sheetOf(randomWhole(`${seed} style`).style) : first.styleSheets;
+  const second = sideOf(edited(krs, seed), own);
+  await drawDiffs(first, second, seed, ["system", "system", "deploy", "org"]);
+  // Nothing on one side: a new model, or one that is given up.
+  if (below(10) === 0) await drawDiffs(sideOf("", []), second, seed, ["all", "system"]);
+  if (below(10) === 0) await drawDiffs(first, sideOf("", []), seed, ["all", "system"]);
+  if (below(3) === 0) await drawDiffs(first, second, seed, ["all"]);
+}
+
 export function recordModels(part: number, parts: number): void {
   it(`draws part ${part + 1} of ${parts}`, async () => {
     const work = mkdtempSync(join(tmpdir(), "wasm-parity-models-"));
@@ -169,6 +192,13 @@ export function recordModels(part: number, parts: number): void {
         const loaded = await load(entry);
         drawEverySetting(loaded);
         drawOtherViews(loaded.krsFile, loaded.styleSheets);
+        if (entry.kind === "fence" && entry.name !== "large") {
+          const after = {
+            ...loaded,
+            krsFile: Parser.parse(edited(entry.source, entry.name)).value,
+          };
+          await drawDiffs(loaded, after, entry.name, ["system", "all"]);
+        }
       }
       for (let i = part; i < RANDOM_VIEWS; i += parts) {
         const { krsFile, sheet } = parsed(randomViews(`views ${i}`));
@@ -180,7 +210,9 @@ export function recordModels(part: number, parts: number): void {
       }
       WHOLE.only = true;
       if (part === 0) drawWholeCases();
+      if (part === 1) await drawDiffCases();
       for (let i = part; i < RANDOM_WHOLE; i += parts) drawWhole(`whole ${i}`);
+      for (let i = part; i < RANDOM_DIFFS; i += parts) await drawPair(`diff ${i}`);
     } finally {
       WHOLE.only = false;
       rmSync(work, { recursive: true, force: true });

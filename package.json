@@ -22,6 +22,7 @@
     "wasm-parity": "tsx scripts/wasm-parity/run.ts",
     "wasm-parity:render": "tsx scripts/wasm-parity/render/run.ts",
     "wasm-parity:model": "tsx scripts/wasm-parity/render/run.ts --model",
+    "wasm-parity:diff": "tsx scripts/wasm-parity/render/run.ts --diff",
     "wasm-parity:mutants": "tsx scripts/wasm-parity/render/mutants.ts",
     "wasm-parity:render-swap": "vitest run --config scripts/wasm-parity/render/swap.vitest.config.ts",
     "wasm-parity:compile-swap": "vitest run --config scripts/wasm-parity/render/swap-compile.vitest.config.ts",

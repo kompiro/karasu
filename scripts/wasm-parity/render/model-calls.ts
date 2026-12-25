@@ -20,6 +20,7 @@ export const MODEL_MODULES = {
   modes: "builtins/display-mode-sheets.ts",
   bundles: "renderer/drill-down-svg.ts",
   layers: "renderer/all-layers-svg.ts",
+  diffs: "compile/compile-diff.ts",
 } as const;
 export type ModelModules = Record<
   keyof typeof MODEL_MODULES,
@@ -108,10 +109,60 @@ export const captureBundle =
     return { args: [ownFile(krsFile), sheets, { bundle, ...options }] };
   };
 
+interface Resolved {
+  krsFile: Json;
+  styleSheets: unknown[];
+}
+/** The function that compares two models, by the `diagramType` the unit is given. */
+export const DIFFS = {
+  system: "compileSystemDiff",
+  deploy: "compileDeployDiff",
+  org: "compileOrgDiff",
+  all: "buildAllViewsSvgDiffProject",
+} as const;
+
+/** A function of `DIFFS`: the sheets of both sides in one list, as the drawing takes them. */
+export function captureDiff(args: unknown[]): { args: unknown[] } {
+  const [diagramType, before, after, options] = args as [string, Resolved, Resolved, Json];
+  const { fs: _, beforeEntryPath: __, afterEntryPath: ___, ...settings } = options;
+  const sheets = [...before.styleSheets, ...after.styleSheets];
+  return {
+    args: [ownFile(after.krsFile), sheets, { ...settings, diagramType }, ownFile(before.krsFile)],
+  };
+}
+
+/** What a function of `DIFFS` answers, without the warnings about the model itself. */
+export function diffed(
+  [after, sheets, { diagramType, ...options }, before]: [Json, unknown[], Json, Json],
+  core: ModelModules,
+): unknown {
+  const sides = {
+    before: { krsFile: before, styleSheets: sheets, diagnostics: [] },
+    after: { krsFile: after, styleSheets: [], diagnostics: [] },
+  };
+  const fs = { resolve: (side: keyof typeof sides) => ({ ...sides[side], diagnostics: [] }) };
+  const entry = core.diffs[DIFFS[diagramType as keyof typeof DIFFS]]!;
+  type Answer = Json & { views?: Record<string, Json> };
+  const answer = entry({ ...options, fs, beforeEntryPath: "before", afterEntryPath: "after" });
+  const own = ({ diagramType: _, warnings: __, ...rest }: Json) => rest;
+  const { views, ...result } = own(answer) as Answer;
+  if (views === undefined) return result;
+  // The bundle hands on the diagnostics of the files only.
+  return {
+    ...result,
+    views: Object.fromEntries(Object.entries(views).map(([name, view]) => [name, own(view)])),
+  };
+}
+
 /** The arguments with what was one object being one again. */
 export const restoreModel = ([file, ...rest]: unknown[]): unknown[] => [
   restoreShared(file),
   ...rest,
+];
+/** {@link restoreModel} for two models. @public The port's side needs the same. */
+export const restoreModels = ([after, sheets, options, before]: unknown[]): unknown[] => [
+  ...[restoreShared(after), sheets, options],
+  restoreShared(before),
 ];
 
 /**

@@ -29,6 +29,20 @@ export function corePartsOf(
   };
 }
 
+/**
+ * The source of `compile/compile-diff.ts` with its functions answering at once: they wait
+ * for nothing but the two files, which `fs.resolve()` of the unit has already.
+ */
+export function diffAtOnce(source: string): string {
+  const files = "new ImportResolver(fs)";
+  if (source.split(files).length !== 3)
+    throw new Error("compile-diff.ts reads its files otherwise");
+  return source
+    .replaceAll(files, "fs")
+    .replace(/\b(?:async|await) /g, "")
+    .replace(/\bPromise\.(?:all|resolve)\(/g, "((value) => value)(");
+}
+
 /** Where a `layout()` changed by `keepLayouts` leaves its answer. */
 const placed: { last: unknown } = ((
   globalThis as { __karasuPlaced?: { last: unknown } }

@@ -1,7 +1,7 @@
 # ビューの抽出とスタイルの解決を Rust / wasm に移す（spike の段階 4）
 
 - **日付**: 2026-12-25
-- **ステータス**: 8 単位の移植は完了、差分の図を移すかの判断待ち（移植を続けることは kompiro が 2026-12-25 に決定。この文書の中身は進行役の案）
+- **ステータス**: 8 単位の移植は完了、差分の図を移植中（どちらも kompiro が 2026-12-25 に決定。この文書の中身は進行役の案）
 - **関連**:
   - 引き金 Issue: [#4257](https://github.com/kompiro/karasu/issues/4257)
   - 前の段階の設計: [rust-core-rendering.md](./rust-core-rendering.md)、[rust-core-migration.md](./rust-core-migration.md)。役割、非公開の入力、止まって聞く条件は、この文書で変えない限りそちらに従う
@@ -43,8 +43,7 @@ JSON で渡している。渡す項目を選ぶコード（`packages/core-wasm/s
 - 移す: `extractView`、`extractEntityView`、`extractModelDeployView`、`extractOrgView`、`extractCrudMatrix`、
   `extractTeamDependencies`、`resolveStyles` と `pageStyles`、`compile()` と書き出しの組み立て
 - TS に残す: `@import` の解決、モデルの検査（`collectModelWarnings`）、表の Markdown と CSV、`extractCoverage`。どれも図を描かない
-- 差分の図（`compile-diff.ts` と `diff/`、約 2,200 行）も残す。2 つのビューを重ねる処理で、抽出とは別の移植になる。残るあいだは
-  `page.js` も差分のために残るので、移すかどうかは、この段階が終わってから決める
+- 差分の図（`compile-diff.ts` と `diff/`、約 2,200 行）も移す。8 単位の後に kompiro が決めた
 
 ### 単位
 
@@ -61,10 +60,16 @@ SVG だけではどこで間違えたかが分からないからである。
 | 2   | `styles`       | システム、デプロイ、組織の `ResolvedStyles` と、ページごとの線の分 |
 | 3   | `compile`      | `compile` の返り値                                                 |
 | 4   | `bundle`       | `bundle` の返り値                                                  |
+| 5   | `diff`         | 2 つのモデルを比べた図と、カードと線の状態                         |
 
 順 2 は互いに依存しないので、別々の worktree で並列に渡す。
 
 ビューの中のモデルのノードと線は、中身ではなく番号で比べる。同じものを指しているかまで確かめられ、値も小さくなる。
+
+`diff` は前後 2 つのモデルを 1 度に渡し、抽出、比較、スタイルの解決、描画を Rust の中で続ける。入口は
+`diff(before, after, sheets, options)` の 1 つで、`options.diagramType`（`system`、`deploy`、`org`、`all`）が図を選ぶ。
+ファイルの読み込みとモデルの検査は TS に残す。入力は core のテストの呼び出し、モデルとその文面を数か所編集したものの組、手で書いた組
+（`diff-cases.ts`）から作り、`pnpm wasm-parity:diff` で比べる。
 
 ### 検査
 
@@ -99,4 +104,4 @@ SVG だけではどこで間違えたかが分からないからである。
 
 ## 未解決の問い / 決めないこと
 
-- 差分の図を移すか。この段階の結果と合わせて kompiro に聞く
+- 移植が終わった後、この spike の結果をどう `main` に残すか（ADR だけの見込み）
