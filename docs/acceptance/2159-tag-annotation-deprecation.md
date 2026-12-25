@@ -7,7 +7,7 @@
 - **関連 TPL**: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md)（第 4 状態を状態 (2) に解消）
 - **対象ファイル**:
   - `packages/core/src/types/warnings.ts`（`tag-not-builtin` / `annotation-not-builtin`）
-  - `packages/core/src/resolver/vocabulary-warnings.ts`（detector）、`packages/core/src/resolver/warnings.ts`（`SYSTEM_ASSIGNED_TAGS`）
+  - `packages/core/src/resolver/vocabulary-warnings.ts`（detector）、`packages/core/src/builtins/tool-vocabulary.ts`（`SYSTEM_ASSIGNED_TAGS`）
   - `packages/i18n/src/diagnostics/vocabulary.ts`
 
 > スコープは **v1.x の additive な deprecation 診断**のみ。facet construct（Part B）、
