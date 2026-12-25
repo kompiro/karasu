@@ -6,6 +6,9 @@ import { replaceEditorContent } from "../fixtures/editor.js";
  * AT-0063 item 6 and AT-0064 item 7: a model with one kind of view opens on that view
  * even when the editor stood empty before it (#4314). An empty model and an
  * org-only one draw the same System view, so nothing drawn tells them apart.
+ *
+ * Only the Org row failed before #4314. The deploy model comes with warnings the
+ * empty one lacks, which published it already; its row keeps that case working.
  */
 for (const [view, krs, drawn] of [
   ["Org", "organization A { team Platform { member x {} } }\n", "Platform"],

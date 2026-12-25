@@ -2,7 +2,8 @@ import type { Diagnostic, NodeMetadata, PhysicalTargetIndex, Warning } from "@ka
 
 /**
  * Compute a compact fingerprint over the user-visible parts of a compile
- * result (rendered SVG + warnings + diagnostics). Used by view hooks to
+ * result (rendered SVG + warnings + diagnostics, and what the view publishes
+ * beside them). Used by view hooks to
  * decide whether to publish a fresh state into React.
  *
  * The earlier optimization compared only `result.svg`, which incorrectly
@@ -15,8 +16,9 @@ import type { Diagnostic, NodeMetadata, PhysicalTargetIndex, Warning } from "@ka
  *
  * Implementation note: this is a **plain string concatenation**, not a
  * hash. It allocates roughly the size of the SVG plus the JSON encoding
- * of warnings/diagnostics on every successful compile, which suits
- * karasu's typical graph size (single-digit MB SVGs at most). A
+ * of the other parts on every successful compile. In the system view the
+ * `model` part is the largest: about 1 MB for 2,400 usecases, built in a small
+ * fraction of the compile's own time. A
  * cryptographic hash is unnecessary — the only consumer is `===`
  * inside the same JS realm.
  *
