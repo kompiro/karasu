@@ -22,10 +22,11 @@ import type { DiagnosticParamsByCode, KrsFile } from "../types/ast";
 //    id, so a block kind that starts reopening without joining `REOPEN` goes
 //    red too.
 //
-// The import shapes are built from `FORMS`, which is keyed by the forms the
+// The import shapes of 1 are built from `FORMS`, which is keyed by the forms the
 // resolver switches on (`ImportForm`): a form added there does not typecheck
 // until it has a row, and that row is reached alone, twice, and through a cycle
-// (TPL-1381).
+// (TPL-1381). The rows of 2 write their imports out, so a new form does not join
+// them by itself.
 
 type ArrayKeys<T> = {
   // An optional array counts too; the key check below then needs createEmptyKrsFile to set it.
@@ -296,7 +297,6 @@ describe("only a true cycle draws circular-import, whatever the import form (TPL
     "a $name import of a file that imports back is one",
     async ({ lib, line }) => {
       const fs = await project({
-        // `a.krs` starts the cycle, so no file of it is the entry a directory import leaves out.
         "index.krs": `import "a.krs"\n`,
         "a.krs": line,
         [lib]: `import "${"../".repeat(lib.split("/").length - 1)}a.krs"\n${ANCHOR}`,
