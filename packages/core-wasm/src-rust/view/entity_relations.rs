@@ -31,13 +31,7 @@ fn entity_at(
 ) -> Option<(Placed, NodeAt)> {
     let (id, domain) = edge.target.as_deref()?.split_last()?;
     let domain = domain.strip_prefix(system_path(&model[system]))?;
-    let mut domains = index.at(model, domain);
-    // Only the first one counts, also where a later one of the path has the entity.
-    let domain =
-        *domains.find(|place| place.system == system && model[place.node].kind == "domain")?;
-    let mut named = index.nodes_in(domain, id).rev();
-    let entity = named.find(|&at| model[at].kind == "entity")?;
-    Some((domain, entity))
+    index.entity_at(system, domain, id)
 }
 
 /// A relation of an entity to one of another domain.
@@ -391,5 +385,40 @@ mod tests {
         file.domains = serde_json::from_value(json!([0, 2])).unwrap();
         let slice = ViewExtractor::new(model, &file).entity_page(&["A".into()]);
         assert_eq!(slice.ghost_entities[0].path, ["B", "F"]);
+    }
+
+    #[test]
+    fn a_system_listed_twice_counts_once() {
+        let edges: Edges = &[
+            ("Order", "Line", &["S", "Order", "Line"]),
+            ("Order", "Pay.Bill", &["S", "Pay", "Bill"]),
+            ("Line", "Pay.Bill", &["S", "Pay", "Bill"]),
+        ];
+        let (model, file) = model_of(two_domains(), edges, &[0, 0]);
+        let mut pages = ViewExtractor::new(model, &file);
+        let slice = pages.entity_page(&["S".into(), "Pay".into()]);
+        assert_eq!(slice.ghost_entity_edges.len(), 1);
+    }
+
+    #[test]
+    fn only_a_domain_and_an_entity_are_meant_by_their_ids() {
+        let nodes = json!([
+            {"kind": "system", "id": "S", "children": [1, 3]},
+            {"kind": "service", "id": "D", "children": [2]},
+            {"kind": "entity", "id": "E"},
+            {"kind": "domain", "id": "D", "children": [4, 5]},
+            {"kind": "entity", "id": "E", "edges": [0]},
+            {"kind": "usecase", "id": "E"}
+        ]);
+        let (slice, inner, _) = page_of(&nodes, &[("E", "E", &["S", "D", "E"])], &["S", "D"]);
+        // The path of the page takes the service, which stands first.
+        assert!(slice.container_node.is_none() && inner.is_empty());
+        let (model, file) = model_of(nodes, &[("E", "E", &["S", "D", "E"])], &[0]);
+        let places = PathIndex::new(&model, &file.systems);
+        let path = ["D".to_string()];
+        let (domain, entity) = places.entity_at(file.systems[0], &path, "E").unwrap();
+        let system = &model[file.systems[0]];
+        assert_eq!(domain.node, system.children[1]);
+        assert_eq!(entity, model[domain.node].children[0]);
     }
 }
