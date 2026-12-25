@@ -121,6 +121,11 @@ function nodeMetadataOf(own, { nodes, storages }) {
   return metadata;
 }
 
+/** `NodeMetadata` for a deploy unit. */
+function unitMetadataOf({ runtime, type, image, schedule, realizes, ...unit }) {
+  return { ...unit, runtime, type, image, schedule, realizes };
+}
+
 const START = { line: 0, column: 0, offset: 0 };
 
 /** The systems of the file, and the frame of the blocks without one if there is any. */
@@ -164,9 +169,10 @@ export function compileResultOf(answer, krsFile, tables) {
   const { svg, styleWarnings, ...own } = answer;
   const result = {
     svg,
-    diagnostics: own.diagnostics.map(({ loc, ...diagnostic }) =>
-      loc === undefined ? diagnostic : { ...diagnostic, loc: tables.locs[loc] },
-    ),
+    diagnostics: own.diagnostics.map(({ loc: at, ...diagnostic }) => {
+      const loc = tables.locs[at];
+      return loc === undefined ? diagnostic : { ...diagnostic, loc };
+    }),
     styleWarnings: styleWarnings.map(({ kind, ...params }) => ({ kind, params })),
   };
   delete own.diagnostics;
@@ -179,5 +185,6 @@ export function compileResultOf(answer, krsFile, tables) {
       systemAnchorPaths: new Map(systemAnchorPaths),
     };
   }
-  return { ...result, ...own, nodeMetadata: new Map(own.nodeMetadata) };
+  const cards = own.nodeMetadata.map(([key, unit]) => [key, unitMetadataOf(unit)]);
+  return { ...result, ...own, nodeMetadata: new Map(cards) };
 }

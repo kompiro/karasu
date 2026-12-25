@@ -70,6 +70,8 @@ impl Weights {
 /// stands for the groups that are not to be ordered.
 struct Groups {
     count: usize,
+    /// Each id once, where it comes first, by the place the weights have for it.
+    distinct: Vec<usize>,
     edges: Weights,
     /// Each pair once.
     shared: Weights,
@@ -84,8 +86,11 @@ impl Groups {
             .map(|node| (node.id, node.group_id.unwrap_or_default()))
             .collect();
         let group = |id: &str| group_of.get(id).copied().filter(|group| !group.is_empty());
+        let mut seen = HashSet::new();
+        let distinct = declared.iter().filter(|&&group| seen.insert(group));
         let mut out = Self {
             count: declared.len(),
+            distinct: distinct.map(|group| place[group]).collect(),
             edges: Weights::default(),
             shared: Weights::default(),
         };
@@ -159,7 +164,7 @@ impl Groups {
     /// end and those nothing enters to the start, and breaks a cycle at the group
     /// that most leaves.
     fn peel(&self) -> Vec<usize> {
-        let mut left: Vec<usize> = (0..self.count).collect();
+        let mut left = self.distinct.clone();
         let mut head = Vec::new();
         let mut tail = Vec::new();
         let leaving = |group: usize, left: &[usize]| -> usize {
@@ -507,6 +512,9 @@ mod tests {
         // A cycle breaks at the first of equals.
         let cycle: Vec<(&str, &str)> = (0..10).map(|i| (ids[i], ids[(i + 1) % 10])).collect();
         assert_eq!(order(&nodes, &cycle, &ids), ids);
+        // An id that is declared twice is one group.
+        let twice = [&ids[..], &["a", "d"]].concat();
+        assert_eq!(order(&nodes, &pairs, &twice), from_the_end);
     }
 
     #[test]
