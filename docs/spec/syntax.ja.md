@@ -2230,7 +2230,7 @@ importer が吸収するもの:
 
 - **system 本体プロパティ**（`label` / `description`）: **import グラフの root に近いファイル**で書かれた宣言が勝つ。root とは `ImportResolver.resolve(entryPath)` に渡された `entryPath` — 実用上は App / VS Code 拡張で開いているファイル、または `karasu render` に渡したファイル。resolver は import グラフを bottom-up に traverse し、root 側で未設定のフィールドだけを imported 側の値で埋める。
   - 「近い」は root からの最短の import 経路で測り、`import` 行の順には依らない。深いファイルから埋めた値はそのファイルの距離を持ち続けるので、1 段下のファイルは 2 段下から運ばれた値に勝つ。距離が同じなら、先にマージしたファイル（先の `import`）が勝つ。これはブロックを持ち込むどの import でも同じで、whole-file import・directory import、`system` 全体の named import（`import { S }`）、ブロックを通る path import（`import { S.A }`）、deploy unit の named import が当たる。`system` の子の素の id の import（`import { A }`）は子だけを持ち込み、ブロックのプロパティは持ち込まない。
-  - 2 つのファイルが異なる non-empty 値で衝突した場合、root に近い側が採用され、`system-property-conflict` 警告が出る。警告は採用値と無視値を持ち、負けた側の宣言の位置を指す。
+  - 2 つのファイルが異なる non-empty 値で衝突した場合、root に近い側が採用され、`system-property-conflict` 警告が出る。警告は採用値と無視値を持ち、負けた側の宣言の位置を指し、採用された側の宣言の場所も示す。
 - **タグ・アノテーション・`facets`・`link` 行**: すべての宣言のものの和集合で、診断は出ない。root に近いファイルのものが先に並び（距離と同じ距離での決め方は上と同じ）、2 回宣言されたものは 1 つにまとまる（`link` は URL とラベルが同じもの）。アノテーションのパラメータ（`@deprecated(until: "…")`）は、それを書いたいちばん近い宣言のものになる。これは上の、`system` のブロックを持ち込むどの import でも同じで、ブロックを通る path import も当たる（#3809）。
 - **children**: id ごとに find-or-create で union。異なる id なら問題なく union される。merge 後の system に既にある id へ child が届いたときは、どう import したかではなく、両者がどの宣言かで決まる:
   - **同じ宣言**が 2 回、または分かれて届いた（`import { S.A.B }` のあとに `import { S }`）: 届いたものがすべてそろった 1 つのノードになる。診断は出ない

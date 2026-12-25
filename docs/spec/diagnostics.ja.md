@@ -82,6 +82,11 @@ karasu は未解決参照に対し **warn-don't-error**（spec §S6）に従う�
   `duplicate-node-id-parent`・`duplicate-node-in-deploy`・`duplicate-team-in-organization`
   も `loc` を持ち、エントリのモデルに残らなかった側の宣言を指す。両方を import する
   ファイルがいくつあっても、同じ error は 1 回だけ出す。
+- **`related` は、診断に関わるほかの宣言を名指す。** 各要素は、`loc` と同じ規則に従う
+  自分の位置と、その宣言が診断にとって何かを示す `role` を持つ。今ある role は `kept`
+  だけで、マージ後のモデルが使う値の宣言を指す。`system-property-conflict` が、負けた側の
+  宣言を指す `loc` と並べて持つ。`related` を持つ診断は、今はほかに無い。`loc` と同じく、
+  値を宣言しているブロックを指す。
 
 各表示面は位置を次のように印字する。
 
@@ -93,6 +98,16 @@ karasu は未解決参照に対し **warn-don't-error**（spec §S6）に従う�
 | LSP | 文書自身の range（0 始まり）。LSP は単一文書なので `file` は生じない。 |
 
 > Related TPLs: [TPL-2715](../test-perspectives/TPL-2715-source-position-carries-its-document.md)（位置はそれが指す文書と対で初めてアドレスになる。parse が range を作る場所でファイルを載せ、各表示面はそこから読む）。
+
+`related` の場所は、診断の下に 1 行ずつ出す。CLI では字下げした行、app では補足の行に
+並ぶ。位置の表記は上の表に従う。ただし `karasu diff` は、ここではファイルも示す（どちらの
+側のエントリもユーザーが打った綴り、stdin から読んだときは `-`）。LSP は出さない。LSP は
+文書を 1 つだけ読み、`related` を持つ診断はファイルをまたいで判定されるためである。
+
+```text
+Warning[KRS013]: lib.krs:1:1: system "Shop" label conflict — using "Shop", ignoring "Store"
+  index.krs:3:1: the value in use is declared here
+```
 
 ## 診断の表示
 
@@ -111,7 +126,8 @@ theme.krs.style:1:18 error[KRS086]: Invalid hex color ...
 - ID は下の表の `ID` 列で引く。
 - 行のそれ以外はコマンドごとの形のまま変えない。位置（*ソース位置* を参照）、
   severity の語の位置と綴り、locale に従うメッセージである。
-- ID の無い行はカタログの診断ではない。引数についての通知、`translate` の警告、
+- カタログの診断の下に字下げした行は、その診断に属する。`related` の場所（*ソース位置* を参照）である。
+- それ以外の ID の無い行はカタログの診断ではない。引数についての通知、`translate` の警告、
   `karasu fmt` の `Cannot format: ...` がこれに当たる。
 - 行は人向けである。形はマイナーリリースで変わりうる（CHANGELOG で知らせる）ので、
   スクリプトは行を解析しない。
@@ -142,20 +158,25 @@ stdout に出し、カタログの行を stderr に出さない:
       "column": 3,
       "params": { "from": "A", "to": "Ghost", "unresolvedId": "Ghost" },
       "message": "Edge \"A → Ghost\" references unknown node \"Ghost\"; the edge is dropped (the resolved endpoint is kept)",
-      "details": []
+      "details": [],
+      "related": []
     }
   ]
 }
 ```
 
 - `diagnostics` は行と同じ順に並ぶ。`id`、`code`、`severity`、`params`、
-  `message`、`details` は必ずある。`code` は `DiagnosticParamsByCode` のキーか
+  `message`、`details`、`related` は必ずある。`code` は `DiagnosticParamsByCode` のキーか
   `WarningKind` のメンバーで、`params` はそのコードの型に従う。どちらも locale に
   よらない。`message` と `details` は locale に従う。`details` はテキストの行に出ない補足
   （ストアを共有するサービスなど）で、無ければ `[]` である。判定は `code` で行い、`id` や `message` では行わない。
 - `file` は、行がファイルを示すときにある。位置を持つ診断と、位置を持たない
   `Diagnostic`（入口のファイルを示す）である。`line` と `column` は位置を持つときに
   ある。位置を持たない `Warning` には 3 つとも無い。`file` の綴りは行と同じ。
+- `related` は、診断が指すほかの場所を並べる（*ソース位置* を参照）。無ければ `[]` である。
+  各要素は `role`、`file`、`line`、`column`、`message` を持つ。`role` は locale によらず、
+  `message` は locale に従う。`file` の綴りは上と同じ。消費者は、知らない `role` の要素を
+  読み飛ばす。
 - `errorCount` は error の件数である。終了コードはテキストのときと同じで、読める
   JSON と `1` はモデルに error があること、読める JSON と `0` は無いことを表す。
 - カタログの外の失敗（ファイルが無い、未知のフラグ、想定外の例外）では JSON を
@@ -189,7 +210,7 @@ stdout に出し、カタログの行を stderr に出さない:
 | `node-not-in-context` | KRS010 | error | 論理ノードが、その親の **含められるもの** 列に載っていない入れ子で宣言されている（例: `service` 直下の `usecase`）。ノードは subtree ごとモデルから除かれる。後続は通常どおりパースされ、そのノードへの参照は §S6 で報告される。言語 v1.x ではノードを保持する warning だったが、`.krs language v2.0` から error（[#2924](https://github.com/kompiro/karasu/issues/2924)）。 |
 | `legend-not-top-level` | KRS011 | error | `legend` ブロックがトップレベル以外で宣言されている。 |
 | `top-level-declaration` | KRS012 | error | `user` またはエッジが `system` ブロック内ではなくトップレベルで宣言されている。 |
-| `system-property-conflict` | KRS013 | warning | merge された import 間で `system` の `label` / `description` が衝突する。 |
+| `system-property-conflict` | KRS013 | warning | merge された import 間で `system`・`deploy`・`organization` の `label` / `description` が衝突する。 |
 | `cyclic-dependency` | KRS014 | warning | sync edge（`->`）が依存の循環を形成する。 |
 
 > Related TPLs: [TPL-2542](../test-perspectives/TPL-2542-sugar-form-shares-one-ast-and-element-ranges.md)（同じ意味を 2 通りで書けるようにしたら、両形が同一 AST に落ちること・二重記述に専用の診断があることを同じ PR で固定する。`duplicate-edge-label` はその診断側）。

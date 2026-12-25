@@ -721,7 +721,7 @@ footprint and makes the `coverage` numbers incomparable across domains.
        { "id": "...", "code": "unresolved-edge-endpoint", "severity": "warning",
          "file": "index.krs", "line": 7, "column": 3,
          "params": { "from": "A", "to": "Ghost", "unresolvedId": "Ghost" },
-         "message": "...", "details": [] }
+         "message": "...", "details": [], "related": [] }
      ]
    }
    ```

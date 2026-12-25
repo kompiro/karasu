@@ -160,7 +160,8 @@ Run, in this order:
 1. `karasu check <entry file>` (the file that imports the others, usually
    `index.krs`). It prints every diagnostic with its location and exits `1` on
    any error. Each line starts with its severity and ID (`Warning[KRS…]: ...`);
-   look the ID up in the `ID` column of `reference/diagnostics.md`. Fix every
+   look the ID up in the `ID` column of `reference/diagnostics.md`. An indented
+   line is another place the diagnostic above it points at. Fix every
    error before the next question. Warnings are worth reading out to the user:
    many are design signals (for example the same domain spanning two services).
    The lines are for reading, and their text follows the user's locale. When you
