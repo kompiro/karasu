@@ -5,7 +5,7 @@ use serde::Serialize;
 
 use crate::ordered_map::OrderedMap;
 use crate::style::edge_endpoint_literal::edge_base_form;
-use crate::view::model::{EdgeAt, KrsEdge, LocAt, Model};
+use crate::view::model::{EdgeAt, KrsEdge, LocAt, Model, NodeAt};
 
 #[derive(Debug, Serialize)]
 pub struct AmbiguousEdgeBase {
@@ -32,8 +32,59 @@ fn edge_arrow(edge: &KrsEdge) -> &'static str {
     }
 }
 
-fn edge_base_id(edge: &KrsEdge) -> String {
-    edge_base_form(&edge.from, edge_arrow(edge), &edge.to)
+/// The id of an edge without one of its author's, ending on `to`.
+pub fn edge_base_id(edge: &KrsEdge, to: &str) -> String {
+    edge_base_form(&edge.from, edge_arrow(edge), to)
+}
+
+/// An id an author gave more than one edge of the file.
+#[derive(Debug, Serialize)]
+pub struct DuplicateEdgeId {
+    severity: &'static str,
+    code: &'static str,
+    params: DuplicateEdgeIdParams,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    loc: Option<LocAt>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DuplicateEdgeIdParams {
+    author_id: String,
+}
+
+/// `validateProjectEdgeIdUniqueness()`. A resource has an id too: that of the edge to it.
+pub fn duplicate_edge_ids(model: &Model, systems: &[NodeAt]) -> Vec<DuplicateEdgeId> {
+    let mut sites: OrderedMap<&str, Vec<Option<LocAt>>> = OrderedMap::default();
+    for at in model.walk(systems, |_| true) {
+        let node = &model[at];
+        let own = node
+            .author_id
+            .as_deref()
+            .filter(|_| node.kind == "resource");
+        if let Some(id) = own {
+            sites.or_default(id).push(node.loc);
+        }
+        for edge in node.edges.iter().map(|&at| &model[at]) {
+            if let Some(id) = &edge.author_id {
+                sites.or_default(id).push(edge.loc);
+            }
+        }
+    }
+    let shared = sites.entries().iter().filter(|(_, locs)| locs.len() > 1);
+    let of_id = |(id, locs): &(&str, Vec<Option<LocAt>>)| {
+        let author_id = String::from(*id);
+        let of_loc = locs.clone().into_iter().map(move |loc| DuplicateEdgeId {
+            severity: "error",
+            code: "duplicate-edge-id",
+            params: DuplicateEdgeIdParams {
+                author_id: author_id.clone(),
+            },
+            loc,
+        });
+        of_loc.collect::<Vec<_>>()
+    };
+    shared.flat_map(of_id).collect()
 }
 
 /// Writes its id on each edge. Edges that would have the same one get none, which is
@@ -43,7 +94,7 @@ pub fn assign_edge_canonical_ids(model: &mut Model, edges: &[EdgeAt]) -> Vec<Amb
     for &at in edges {
         let edge = &mut model[at];
         let id = edge.author_id.clone();
-        let id = id.unwrap_or_else(|| edge_base_id(edge));
+        let id = id.unwrap_or_else(|| edge_base_id(edge, &edge.to));
         edge.canonical_id = Some(id.clone());
         groups.or_default(id).push(at);
     }
@@ -60,7 +111,7 @@ pub fn assign_edge_canonical_ids(model: &mut Model, edges: &[EdgeAt]) -> Vec<Amb
                         from_id: edge.from.clone(),
                         to_id: edge.to.clone(),
                         arrow: edge_arrow(edge),
-                        base: edge_base_id(edge),
+                        base: edge_base_id(edge, &edge.to),
                     },
                     loc: edge.loc,
                 }

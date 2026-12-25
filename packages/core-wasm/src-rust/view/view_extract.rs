@@ -34,6 +34,7 @@ pub struct ViewExtractor {
     pub systems: Vec<NodeAt>,
     pub resource_labels: Rc<OrderedMap<String, String>>,
     pub shown: TaggedNodes,
+    pub targets: PhysicalTargets,
     entities: EntityResolver,
     pub places: PathIndex,
     /// Made when the first page of entities is asked for.
@@ -56,7 +57,13 @@ impl ViewExtractor {
             own_edges: model.edges.len(),
             model,
             systems,
+            targets,
         }
+    }
+
+    /// Whether the edge is the host's, and none that a view made.
+    pub fn is_own_edge(&self, at: EdgeAt) -> bool {
+        at.is_among(self.own_edges)
     }
 
     /// The page of `path`. At the root the services of the first system named in

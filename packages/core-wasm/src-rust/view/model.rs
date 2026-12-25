@@ -59,6 +59,36 @@ pub struct FileLists {
     pub storages: Vec<NodeAt>,
 }
 
+impl FileLists {
+    /// All top-level nodes, as `physicalTargetRoots()` orders them.
+    pub fn roots(&self) -> Vec<NodeAt> {
+        [
+            &self.systems[..],
+            &self.services,
+            &self.clients,
+            &self.domains,
+            &self.databases,
+            &self.queues,
+            &self.storages,
+        ]
+        .concat()
+    }
+
+    /// The same as `facetWalkRoots()` orders them: the clients come before the services.
+    pub fn facet_roots(&self) -> Vec<NodeAt> {
+        [
+            &self.systems[..],
+            &self.clients,
+            &self.services,
+            &self.domains,
+            &self.databases,
+            &self.queues,
+            &self.storages,
+        ]
+        .concat()
+    }
+}
+
 impl Model {
     pub fn add_node(&mut self, node: KrsNode) -> NodeAt {
         self.nodes.push(node);
@@ -82,6 +112,21 @@ impl Model {
             }
         }
         found
+    }
+
+    /// Visits `roots` and all in them as [`Self::walk`] does, each with its path from the
+    /// root on, which it is the end of.
+    pub fn walk_paths<'m>(&'m self, roots: &[NodeAt], mut visit: impl FnMut(NodeAt, &[&'m str])) {
+        let mut path = Vec::new();
+        // Each with the length of the path around it.
+        let mut open: Vec<_> = roots.iter().rev().map(|&at| (at, 0)).collect();
+        while let Some((at, depth)) = open.pop() {
+            path.truncate(depth);
+            path.push(&*self[at].id);
+            visit(at, &path);
+            let children = self[at].children.iter().rev();
+            open.extend(children.map(|&child| (child, depth + 1)));
+        }
     }
 
     /// The children of a node that are of this kind.
@@ -224,6 +269,13 @@ pub struct ResourceOperation {
     pub verb: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub decorated_as: Option<Vec<String>>,
+}
+
+impl EdgeAt {
+    /// Whether it is one of the first `count` in the table, which are the host's.
+    pub fn is_among(self, count: usize) -> bool {
+        self.0 < count
+    }
 }
 
 impl KrsNode {

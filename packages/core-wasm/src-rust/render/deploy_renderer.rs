@@ -32,11 +32,6 @@ pub struct DeployCall {
 impl DeployCall {
     /// The SVG.
     pub fn run(self) -> String {
-        let slice = &self.slice;
-        if slice.containers.is_empty() && slice.unclassified_units.is_empty() {
-            return render_empty(&self.options);
-        }
-        let canvas = layout_deploy(&self.deploy, slice, &self.options.empty_labels);
         let model = Model::default();
         let options = LayoutOptions::new(
             &model,
@@ -47,17 +42,30 @@ impl DeployCall {
             &[],
             &self.options,
         );
-        let drawing = Drawing {
-            canvas: &canvas,
-            options: &options,
-            palette: self.options.theme.palette(),
-            title: Some(&slice.deploy_label),
-            is_expandable: false,
-            // The units are measured as plain boxes, whatever their shape.
-            applies_shape_insets: false,
-        };
-        drawing.render()
+        draw_deploy(&self.deploy, &self.slice, &options)
     }
+}
+
+/// Draws a page of the deploy view.
+pub fn draw_deploy(
+    deploy: &DeployModel,
+    slice: &DeployViewSlice,
+    options: &LayoutOptions,
+) -> String {
+    let render = options.render;
+    if slice.containers.is_empty() && slice.unclassified_units.is_empty() {
+        return render_empty(render);
+    }
+    let drawing = Drawing {
+        canvas: &layout_deploy(deploy, slice, &render.empty_labels),
+        options,
+        palette: render.theme.palette(),
+        title: Some(&slice.deploy_label),
+        is_expandable: false,
+        // The units are measured as plain boxes, whatever their shape.
+        applies_shape_insets: false,
+    };
+    drawing.render()
 }
 
 fn render_empty(options: &RenderOptions) -> String {

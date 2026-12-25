@@ -44,7 +44,7 @@ pub struct RenderAnswer {
 }
 
 #[derive(Debug, PartialEq, Serialize)]
-struct Diagnostic {
+pub struct Diagnostic {
     severity: &'static str,
     code: &'static str,
     params: DegradedMembership,
@@ -77,22 +77,38 @@ impl RenderCall {
             &self.service_ids_with_deploy,
             &self.options,
         );
-        let layout = layout(&self.view_slice, &options);
-        let canvas = &layout.result;
-        let shown = self.view_slice.container_node.map(|at| &self.model[at]);
-        let shown = shown.filter(|_| canvas.containers.is_empty());
-        let drawing = Drawing {
-            canvas,
-            options: &options,
-            palette: self.options.theme.palette(),
-            title: shown.map(|node| node.label.as_ref().unwrap_or(&node.id).as_str()),
-            is_expandable: self.view_slice.systems.len() <= 1,
-            applies_shape_insets: layout.shape_insets_applied,
-        };
+        let drawn = draw_view(&self.view_slice, &options);
         RenderAnswer {
-            svg: drawing.render(),
-            diagnostics: diagnostics_of(&layout),
-            placement: self.with_placement.then(|| layout.into()),
+            svg: drawn.svg,
+            diagnostics: drawn.diagnostics,
+            placement: self.with_placement.then(|| drawn.layout.into()),
         }
+    }
+}
+
+pub struct DrawnView {
+    layout: Layout,
+    pub svg: String,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// Draws a page of the system view, or the entities of a domain.
+pub fn draw_view(slice: &ViewSlice, options: &LayoutOptions) -> DrawnView {
+    let layout = layout(slice, options);
+    let canvas = &layout.result;
+    let shown = slice.container_node.map(|at| &options.model[at]);
+    let shown = shown.filter(|_| canvas.containers.is_empty());
+    let drawing = Drawing {
+        canvas,
+        options,
+        palette: options.render.theme.palette(),
+        title: shown.map(|node| node.label.as_ref().unwrap_or(&node.id).as_str()),
+        is_expandable: slice.systems.len() <= 1,
+        applies_shape_insets: layout.shape_insets_applied,
+    };
+    DrawnView {
+        svg: drawing.render(),
+        diagnostics: diagnostics_of(&layout),
+        layout,
     }
 }

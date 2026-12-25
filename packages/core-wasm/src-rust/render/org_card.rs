@@ -4,7 +4,7 @@
 use serde::Deserialize;
 
 use super::palette::Palette;
-use super::resolved_styles::NodeStyle;
+use super::resolved_styles::{NodeStyle, ResolvedStyles};
 use super::svg_builder::Element;
 use super::svg_number::coordinate;
 use crate::formatter::quote_id::push_quoted_id;
@@ -30,12 +30,40 @@ pub struct OrgNodeStyles {
 }
 
 impl OrgNodeStyles {
+    pub fn view(&self) -> OrgStyles<'_> {
+        OrgStyles {
+            nodes: &self.nodes,
+            org_nodes_by_path: &self.org_nodes_by_path,
+            default_node_style: &self.default_node_style,
+        }
+    }
+}
+
+/// [`OrgNodeStyles`] as they stand in those of a whole model.
+#[derive(Clone, Copy)]
+pub struct OrgStyles<'a> {
+    nodes: &'a OrderedMap<String, NodeStyle>,
+    org_nodes_by_path: &'a OrderedMap<String, NodeStyle>,
+    default_node_style: &'a NodeStyle,
+}
+
+impl<'a> From<&'a ResolvedStyles> for OrgStyles<'a> {
+    fn from(styles: &'a ResolvedStyles) -> Self {
+        Self {
+            nodes: &styles.nodes,
+            org_nodes_by_path: &styles.org_nodes_by_path,
+            default_node_style: &styles.default_node_style,
+        }
+    }
+}
+
+impl<'a> OrgStyles<'a> {
     /// The style of a team or member. The id, which others may have too, counts only
     /// where the path (`node_path_ref_id`) is not known.
-    pub fn of(&self, id: &str, path_id: Option<&str>) -> &NodeStyle {
+    pub fn of(&self, id: &str, path_id: Option<&str>) -> &'a NodeStyle {
         let own = path_id.and_then(|path_id| self.org_nodes_by_path.get(path_id));
         own.or_else(|| self.nodes.get(id))
-            .unwrap_or(&self.default_node_style)
+            .unwrap_or(self.default_node_style)
     }
 }
 

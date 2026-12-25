@@ -291,3 +291,42 @@ export function resolvedStyles(
   diagnostics: { loc?: number }[];
   tables: Record<string, object[]>;
 };
+
+/**
+ * What of a `CompileResult` is worked out of the model, for the view that was asked for.
+ * A node, a range or a storage in it is the object of the file.
+ */
+export interface CompiledModel {
+  svg: string;
+  /** Those of this step alone. */
+  diagnostics: object[];
+  /** The `Warning`s about the styles, which follow those about the model. */
+  styleWarnings: object[];
+  /** `ResolvedStyles`: of the organization view alone, as the two below. */
+  styles?: object;
+  anchorIds?: { system: string[]; org: string[] };
+  systemAnchorPaths?: Map<string, string[]>;
+  /** Of the system and the deploy view. */
+  nodeMetadata?: Map<string, object>;
+  deployBlocks?: { id: string; label: string }[];
+  /** What follows is of the system view alone. */
+  nodeMetadataByPath?: Map<string, object>;
+  hasDeployDiagram?: boolean;
+  hasOrgDiagram?: boolean;
+  hasBoundaries?: boolean;
+  facets?: { id: string; label?: string }[];
+  facetOverview?: object[];
+  /** `PhysicalTargetIndex`. */
+  physicalTargets?: object;
+  systems?: object[];
+}
+
+/**
+ * `compile()` from the `KrsFile` on, with the options it takes. `sheets` are those of the
+ * author, parsed. As in the core, the edges of the page get their `canonicalId`.
+ */
+export function compile(
+  krsFile: object,
+  sheets: readonly object[],
+  options?: object,
+): CompiledModel;

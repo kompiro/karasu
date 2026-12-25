@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use super::bare_id_view::bare_id_view;
 use super::canonical_id::{AmbiguousEdgeBase, assign_edge_canonical_ids};
 use super::style_values::{
     default_node_style, edge_style_of, frame_style_of, layout_hints_of, node_style_of, painted_of,
@@ -10,7 +11,6 @@ use super::style_values::{
 use crate::builtins::icon_theme::is_variant;
 use crate::ordered_map::OrderedMap;
 use crate::parser::node_path::node_path_ref_id;
-use crate::render::layout_types::by_id;
 use crate::render::node_style::node_style_key;
 use crate::render::resolved_styles::{
     EdgeStyle, FrameStyles, LayoutHints, NodeStyle, PaintedColors, ResolvedStyles, StyleWarning,
@@ -19,7 +19,7 @@ use crate::style::cascade::{
     FlatRule, Merged, StyleSheet, flatten_sheets_in_cascade_order, merge_in_cascade_order,
 };
 use crate::style_ast::StyleSelector;
-use crate::view::anchored_edges::child_end;
+use crate::view::anchored_edges::canvas_end;
 use crate::view::deploy_model::DeployUnit;
 use crate::view::edge_key::edge_style_key;
 use crate::view::model::{EdgeAt, KrsEdge, KrsNode, LocAt, Model, NodeAt};
@@ -112,15 +112,10 @@ impl<'m> From<&'m KrsEdge> for Spelled<'m> {
 }
 
 impl<'m> Spelled<'m> {
-    /// `canvasSpelling()`: a peer of the block at `path`, which declares the edge, or of
-    /// one of its children goes by its own id.
     fn on_canvas(edge: &'m KrsEdge, path: &[String]) -> Self {
-        let around = path.split_last().map_or(path, |(_, around)| around);
-        let peer = child_end(edge, path).or_else(|| child_end(edge, around));
-        let own = Self::from(edge);
         Self {
-            to: peer.unwrap_or(own.to),
-            ..own
+            to: canvas_end(edge, path),
+            ..Self::from(edge)
         }
     }
 
@@ -283,7 +278,9 @@ pub fn resolve_styles(cascade: &Cascade, model: &Model, styled: &Styled) -> Reso
     // One node for each id, the same in all maps. The units and the teams come after
     // them, and take the place of a node of their id.
     let mut layout_hints = OrderedMap::default();
-    for (id, node) in bare_id_view(&logical, styled.ranking) {
+    for at in bare_id_view(&logical, |node| node.id, styled.ranking) {
+        let (_, node) = &logical.entries()[at];
+        let id = node.id;
         nodes.set(id.into(), node.style.clone(), node.painted);
         if node.hints != LayoutHints::default() {
             layout_hints.set(id.into(), node.hints);
@@ -535,38 +532,6 @@ fn inferred_tags(model: &Model, systems: &[NodeAt]) -> HashMap<String, &'static 
         }
     }
     tags
-}
-
-/// `bareIdView()`: for each id the node whose path the ranking has first. The paths it
-/// does not have come after those, by their text.
-fn bare_id_view<'n, 'm>(
-    nodes: &'n OrderedMap<String, LogicalNode<'m>>,
-    ranking: Option<&OrderedMap<String, Vec<Vec<String>>>>,
-) -> Vec<(&'m str, &'n LogicalNode<'m>)> {
-    let mut of_id: OrderedMap<&str, Vec<&(String, LogicalNode)>> = OrderedMap::default();
-    for entry in nodes.entries() {
-        of_id.or_default(entry.1.id).push(entry);
-    }
-    let of_id = of_id.into_entries().into_iter();
-    let first = of_id.filter_map(|(id, same)| {
-        let (_, node) = match same[..] {
-            [only] => only,
-            _ => {
-                let ranked = ranking.and_then(|ranking| ranking.get(id));
-                let mut ranks: HashMap<String, usize> = HashMap::new();
-                for (rank, path) in ranked.into_iter().flatten().enumerate() {
-                    ranks.entry(node_path_ref_id(path)).or_insert(rank);
-                }
-                let rank_of = |key: &str| ranks.get(key).copied().unwrap_or(usize::MAX);
-                same.into_iter().min_by(|(a, _), (b, _)| {
-                    let by_rank = rank_of(a).cmp(&rank_of(b));
-                    by_rank.then_with(|| by_id(a, b))
-                })?
-            }
-        };
-        Some((id, node))
-    });
-    first.collect()
 }
 
 /// The edges declared in the systems, as the canvas that draws them spells them.

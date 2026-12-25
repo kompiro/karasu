@@ -6,9 +6,23 @@ use super::edge_key::edge_style_key;
 use super::model::{EdgeAt, KrsEdge, KrsNode, Model, NodeAt};
 
 /// The child of the block at `container_path` that `edge` ends on (`edge-target.ts`).
-pub fn child_end<'e>(edge: &'e KrsEdge, container_path: &[String]) -> Option<&'e str> {
+pub fn child_end<'e, S>(edge: &'e KrsEdge, container_path: &[S]) -> Option<&'e str>
+where
+    String: PartialEq<S>,
+{
     let (last, around) = edge.target.as_deref()?.split_last()?;
     (around == container_path).then_some(last)
+}
+
+/// The end of `edge` as `canvasSpelling()` has it: a peer of the block at `path`, which
+/// declares the edge, or of one of its children goes by its own id.
+pub fn canvas_end<'e, S>(edge: &'e KrsEdge, path: &[S]) -> &'e str
+where
+    String: PartialEq<S>,
+{
+    let around = path.split_last().map_or(path, |(_, around)| around);
+    let peer = child_end(edge, path).or_else(|| child_end(edge, around));
+    peer.unwrap_or(&edge.to)
 }
 
 pub fn is_anchored_at(block: &KrsNode, edge: &KrsEdge) -> bool {
