@@ -147,13 +147,14 @@ reject した版のタグは現れないので、トレインの Issue は閉じ
 
 手順は上から順に行う。**利用者への被害を最初に止めるのは手順 3（dist-tag を戻す）** なので、1 と 2 で手間取ったら 3 を先に行ってよい。`npm dist-tag` には `--dry-run` が効かず、unpublish は取り消せないので、コマンドは打つ前に版番号を読み直す。
 
-**始める前に**: npm 11.15.0 以上で `npm login` する。書き込みのたびに 2FA を求められる。package access の「disallow tokens」が拒むのは granular access token での公開で（[npm docs](https://docs.npmjs.com/requiring-2fa-for-package-publishing-and-settings-modification/)）、`npm login` のセッションはそれとは別のものである。ただし npm の文書は `dist-tag`・`unpublish`・`deprecate` への効き方までは書いていない。拒否されても package access は緩めず、手順 6 の窓口に伝える。
+**始める前に**: npm 11.15.0 以上で `npm login` する。書き込みのたびに 2FA を求められる。セッションは 2 時間で切れるので、認証のエラーが出たら `npm whoami` で確かめ、切れていれば `npm login` し直す。package access の「disallow tokens」が拒むのは granular access token での公開で（[npm docs](https://docs.npmjs.com/requiring-2fa-for-package-publishing-and-settings-modification/)）、`npm login` のセッションはそれとは別のものである。ただし npm の文書は `dist-tag`・`unpublish`・`deprecate` への効き方までは書いていない。ログインしているのに拒否されても package access は緩めず、手順 6 の窓口に伝える。
 
 1. **新しい版が出る道を塞ぐ。**
+   - **自分が承認していない版が公開されていたら、npm のアカウントも乗っ取られたとみなし、これを最初に行う。** パスワードを変え、2FA の設定と、`npm owner ls <name>` が自分だけかを確かめ、`npm token list` のトークンを `npm token revoke <ID>` で消す（反映に 1 時間ほどかかることがある）。`npm login` のセッションはこの一覧に出ず、2 時間で切れる（[changelog](https://github.blog/changelog/2025-12-09-npm-classic-tokens-revoked-session-based-auth-and-cli-token-management-now-available/)）。パスワードを変えればセッションが切れるとは文書に無いので、手順 6 の窓口に無効化を頼み、2 時間たってから、公開済みの版、dist-tag、owner、接続、stage のキューをもう一度見直す。
    - 3 パッケージとも、npmjs.com の Settings → Trusted publishing で接続を**すべて**消す（1 パッケージに 10 個まで持てる。見覚えの無い接続があれば控えてから消す）。CLI なら `npm trust list <name>` で ID を調べ、`npm trust revoke <name> --id=<ID>` で消す。
    - `npm stage list` に残る版をすべて `npm stage reject <id>` で消す。
+   - VS Code 拡張の公開も止める: `gh workflow disable vscode-release.yml`。止めないと、毎週水曜に `main` の先頭が承認なしで pre-release に出る。
    - 手順が終わるまで `release.yml` の再実行と `pnpm release:approve` をしない。トレインの Issue に「次のグループを stage する」と促すコメントが付いても従わない。
-   - **自分が承認していない版が公開されていたら、npm のアカウントも乗っ取られたとみなす。** パスワードを変え、`npm token list` のトークンを `npm token revoke <ID>` で消し（反映に 1 時間ほどかかることがある）、2FA の設定と、`npm owner ls <name>` が自分だけかを確かめる。
 2. **取り下げる版を決めて、証拠を残す。** 消した後では取れない。
    - 侵害された版に加えて、それを完全一致で指す公開済みの版も取り下げる。npm の上で karasu のパッケージを指すのは `karasu` → `karasu-skills` だけである（`@karasu-tools/core` は CLI に内包されるので、依存としては現れない）。`karasu-skills` が侵害されたら、それを指す `karasu` を次で探す。
 
@@ -161,7 +162,7 @@ reject した版のタグは現れないので、トレインの Issue は閉じ
      for v in $(npm view karasu versions --json | jq -r '.[]'); do echo "$v $(npm view karasu@$v dependencies.karasu-skills)"; done
      ```
 
-   - 版ごとに、空のディレクトリで `npm view <name>@<版> --json > <name>-<版>.json` と `npm pack <name>@<版> --ignore-scripts` を実行して、メタデータと tarball を保存する。tarball の URL（`dist.tarball`）は手順 4 で使う。中身を実行しない。
+   - 版ごとに空のディレクトリを作り、その中で `npm view <name>@<版> --json > metadata.json` と `npm pack <name>@<版> --ignore-scripts` を実行して、メタデータと tarball を保存する。tarball の URL（`dist.tarball`）は手順 4 で使う。中身を実行しない。
    - 同じリリースコミットから出たほかの版と VS Code 拡張も、同じ原因で汚れていないかを調べる。拡張は承認を経ずに公開される。拡張の取り下げはこの手順の外である。
 3. **dist-tag を戻す。** これで `npm i <name>` は侵害された版を取らなくなる。`karasu` を先に、`karasu-skills` を後にする。
    - `npm dist-tag ls <name>` で、取り下げる版を指すタグをすべて控える。
@@ -195,11 +196,12 @@ reject した版のタグは現れないので、トレインの Issue は閉じ
    - 返事までの時間を npm は約束していない。**版が残るあいだは、完全一致や lockfile で指す利用者がその版を入れられる。** 返事を待たずに 7 へ進む。
 7. **利用者に知らせ、記録を直す。**
    - GitHub の Security Advisory（<https://github.com/kompiro/karasu/security/advisories>）を、影響のある版と正しい版を書いて公開する。
-   - 照合に落ちた版に git のタグは無い。照合を通ったのに道連れで取り下げた版（`karasu` など）には、タグと Release の節がある。**タグは消さず、動かさない**（ビルド元のコミットの記録である）。Release の節には、取り下げたことと advisory へのリンクを書き足す。Release はタグから作り直されることがあり、そのとき書き足した文は消えるので、次の changeset にも同じことを書く。
+   - 照合に落ちた版に git のタグは無い。照合を通ったのに道連れで取り下げた版（`karasu` など）には、タグと Release の節がある。**タグは消さず、動かさない**（ビルド元のコミットの記録である）。取り下げたことの追記は手順 8 で行う。
 8. **置き換える版を用意して、Issue を閉じる。**
    - 取り下げた版番号は、unpublish しても二度と使えない。取り下げた版（unpublish でも deprecate でも）のパッケージと、計画に残っていてまだ stage されていない版のパッケージごとに、patch の changeset を足す PR をマージする。
    - トレインの Issue に、取り下げた版、各手順の結果、npm への連絡の状況を書いて、手で閉じる。
-   - 原因を取り除いてから次を出す。接続を消したので、次のリリース PR をマージする直前に Trusted Publisher を登録し直す（下の「前提」。2 日以内に公開まで終えないと失効する）。
+   - 閉じた後で、道連れで取り下げた版の載る GitHub Release に、取り下げたことと advisory へのリンクを書き足す。Issue が開いているあいだは `release-confirm.yml` が毎日 Release をタグから作り直すので、先に書くと消える。閉じた後も `vscode-release.yml` が作り直すことがあるので、上の changeset にも同じことを書く。
+   - 原因を取り除いてから次を出す。接続を消したので、次のリリース PR をマージする直前に Trusted Publisher を登録し直す（下の「前提」。2 日以内に公開まで終えないと失効する）。`gh workflow enable vscode-release.yml` で拡張の公開も戻す。
 
 > この手順は npm の公式の文書と npm CLI 11.16.0 のコードで確かめた。公開中のパッケージでは試していない。`latest` の付け替え先と、tarball を後から消す順序は、文書ではなく CLI のコード（`libnpmpublish` の `unpublish`）による。`npm dist-tag rm <name> latest` をレジストリが受け付けるかは、文書に無く確かめていないので、手順に使っていない。
 
