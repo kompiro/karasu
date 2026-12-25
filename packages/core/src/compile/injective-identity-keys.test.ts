@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { compile, compileProject } from "./compile.js";
+import { compile, compileProject, renderEntityView } from "./compile.js";
 import { compileDeployDiff, compileOrgDiff, compileSystemDiff } from "./compile-diff.js";
 import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
 
@@ -384,5 +384,30 @@ system T {
     expect(svg).toContain(">User<");
     expect(svg).toContain(">Domain<");
     expect(edgeEnds(svg)).toEqual(["Billing | Main", "D | S.Billing", "D | S.Main"]);
+  });
+});
+
+describe("ghosts of another domain's entity (#3490)", () => {
+  const KRS = `
+system S {
+  service X {
+    domain Main { entity E { E -> S.X.D.c "One"  E -> S.Y.D.c "Two" } }
+    domain D { entity c {} }
+  }
+  service Y { domain D { entity c {} } }
+}
+`;
+
+  it("are styled by a rule that names the target as the author wrote it", () => {
+    const { svg } = renderEntityView(
+      KRS,
+      ["S", "X", "Main"],
+      "edge[to=S.Y.D.c] { color: #ff0000; }",
+    );
+    const labelColor = (label: string): string | undefined =>
+      svg.match(new RegExp(`fill="([^"]*)"[^>]*>${label}<`))?.[1];
+    expect(labelColor("Two")).toBe("#ff0000");
+    expect(labelColor("One")).toBeDefined();
+    expect(labelColor("One")).not.toBe("#ff0000");
   });
 });

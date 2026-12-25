@@ -289,7 +289,8 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
         continue;
       }
       const key = ghostKeyOf(foreign, foreign.entity);
-      ghostEntityEdges.push({ ...edge, from: entity.id, to: key });
+      // `written`: a rule may name the target as the author spells it.
+      ghostEntityEdges.push({ ...edge, from: entity.id, to: key, written: edge });
     }
   }
 

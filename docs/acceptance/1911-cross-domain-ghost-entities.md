@@ -25,6 +25,29 @@ qualified `DomainId.EntityId` target, or a longer path where two services
 declare the same domain id. See
 `docs/spec/syntax.md` § entity relations and TPL-1936.
 
+`Order` below relates to one entity by the qualified form and to two by a longer path:
+
+```krs
+system Shop {
+  service Sales {
+    domain Ordering {
+      entity Order {
+        Order -> Catalog.Product "contains"
+        Order -> Shop.Web.Account.User "placed by"
+        Order -> Shop.Back.Account.User "handled by"
+      }
+    }
+    domain Catalog { entity Product {} }
+  }
+  service Web {
+    domain Account { entity User { label "Customer" } }
+  }
+  service Back {
+    domain Account { entity User { label "Staff" } }
+  }
+}
+```
+
 ## Acceptance Criteria
 
 ### Outgoing cross-domain relation → ghost
@@ -66,13 +89,19 @@ declare the same domain id. See
 
 ### Two foreign entities whose short names are equal (#3490)
 
-> ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `cross-domain ghost entities (#1911)` › `two foreign entities whose short names are equal (#3490)`
-
 - [ ] Where `domain D { entity c }` is declared in two services, each `c` is its own
       ghost: the first keeps the key `D.c`, the second takes in its service (`Y.D.c`),
-      and the two are not grouped as one domain. A top-level `domain D`, which has no
-      service, is told apart too
+      and the two are not grouped as one domain
+
+  > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `two foreign entities whose short names are equal (#3490)` › `draws both, each in the frame of its own domain`
+
+- [ ] A top-level `domain D`, which has no service, is told apart from the `domain D` of a service
+
+  > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `two foreign entities whose short names are equal (#3490)` › `draws both when one of the domains is top-level`
+
 - [ ] Each relation, outgoing or incoming, ends at the ghost of the entity it names
+
+  > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `two foreign entities whose short names are equal (#3490)` › `joins each relation, in both directions, to the entity it names`
 
 ### Manual verification
 
