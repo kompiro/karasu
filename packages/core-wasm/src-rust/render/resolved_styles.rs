@@ -29,7 +29,7 @@ pub struct ResolvedStyles {
 }
 
 /// A `column` on a view that has none.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StyleWarning {
     pub kind: &'static str,

@@ -45,8 +45,10 @@ pub fn render_arrow_markers<'a>(lines: impl Iterator<Item = &'a EdgeStyle>) -> V
     let mut seen = HashSet::new();
     // Adding zero makes one of the two zeros a width can be.
     let look = |line: &'a EdgeStyle| ((line.stroke_width + 0.0).to_bits(), line.color.as_str());
+    // Most lines look like the one before, and each page goes over all of them.
+    let mut last = None;
     lines
-        .filter(|line| seen.insert(look(line)))
+        .filter(|line| last.replace(look(line)) != Some(look(line)) && seen.insert(look(line)))
         .map(render_arrow_marker)
         .collect()
 }

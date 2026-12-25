@@ -2,6 +2,7 @@
 // scripts/wasm-parity/render/model-calls.ts, with the answer of the Rust.
 import { systemPagesOf, withLooks } from "../../../scripts/wasm-parity/render/model-calls.ts";
 import type { Json } from "../../../scripts/wasm-parity/render/render-call.ts";
+import { edgeStylesOf, resolvedStylesOf } from "../src/compile.js";
 import { resolvedStyles } from "../src/index.js";
 import { rootsOf } from "./system-pages.ts";
 
@@ -32,32 +33,6 @@ function unitsOf(file: Json): object[] {
   return [...containers.values()].flatMap((units) => [...units]).concat(rest);
 }
 
-const MAPS = [
-  ...["nodes", "nodesByPath", "edges", "paintedColors", "paintedColorsByPath"],
-  ...["layoutHints", "layoutHintsByPath", "orgNodesByPath", "orgLayoutHintsByPath"],
-];
-const FRAMES = ["boundaryFrames", "teamFrames"];
-
-type Entries = [string, Json][];
-const edgeStyle = (style: Json): Json => ({
-  ...style,
-  // JSON has no infinity.
-  labelMaxChars: style.labelMaxChars ?? Infinity,
-});
-const edgeStyles = (entries: Entries) =>
-  new Map(entries.map(([key, style]) => [key, edgeStyle(style)]));
-
-function restored(resolved: Json): Json {
-  const own: Json = { ...resolved, defaultEdgeStyle: edgeStyle(resolved.defaultEdgeStyle as Json) };
-  for (const name of MAPS) own[name] = new Map(resolved[name] as Entries);
-  for (const name of FRAMES) {
-    const { base, byId } = resolved[name] as { base: Json; byId: Entries };
-    own[name] = { base, byId: new Map(byId) };
-  }
-  own.edges = edgeStyles(resolved.edges as Entries);
-  return own;
-}
-
 export function styles(file: Json, sheets: object[], options: Json): unknown {
   const paths = systemPagesOf(rootsOf(file)).filter(({ expanded }) => expanded === undefined);
   const { system, deploy, org, edges, pages, diagnostics, tables } = resolvedStyles(
@@ -68,11 +43,11 @@ export function styles(file: Json, sheets: object[], options: Json): unknown {
     paths.map(({ path }) => path),
   );
   return withLooks({
-    edges: edgeStyles(edges),
-    deploy: restored(deploy),
-    org: restored(org),
-    system: restored(system),
-    pages: pages.map(edgeStyles),
+    edges: edgeStylesOf(edges),
+    deploy: resolvedStylesOf(deploy),
+    org: resolvedStylesOf(org),
+    system: resolvedStylesOf(system),
+    pages: pages.map(edgeStylesOf),
     diagnostics: diagnostics.map(({ loc, ...rest }) => ({
       ...rest,
       loc: loc === undefined ? undefined : tables.locs![loc],

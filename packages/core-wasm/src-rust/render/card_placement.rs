@@ -53,7 +53,7 @@ impl CardPlacement<'_> {
             layers: self.layers,
             forced: self.forced,
             edges: self.edges,
-            directions: &options.directions,
+            directions: options.directions,
             hints: self.hints,
             grid_hint: self.grid_hint,
             group_starts: &bands.into_iter().flatten().map(|band| band.min).collect(),

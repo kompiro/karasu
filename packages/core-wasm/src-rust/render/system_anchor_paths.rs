@@ -1,16 +1,13 @@
 //! What an anchor in a link can name (`system-anchor-paths.ts`, `anchor-ids.ts`).
 
-use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
+use std::collections::HashSet;
 
 use serde::Serialize;
 
 use crate::ordered_map::{OrderedMap, OrderedSet};
+use crate::view::drill_levels::{Levels, SystemLevels};
 use crate::view::krs_file::KrsFile;
-use crate::view::model::NodeAt;
 use crate::view::unassigned_system::without_unassigned_segment;
-use crate::view::view_extract::ViewExtractor;
-use crate::view::view_slice::ViewSlice;
 
 /// The ids of a model, each once.
 #[derive(Debug, PartialEq, Serialize)]
@@ -40,80 +37,30 @@ pub fn model_anchor_ids(file: &KrsFile) -> ModelAnchorIds {
     ModelAnchorIds { system, org }
 }
 
-/// `systemDrillChildren()`: the cards of a page, each with the path of its own.
-pub fn system_drill_children(
-    extractor: &ViewExtractor,
-    slice: &ViewSlice,
-    path: &[String],
-) -> Vec<(NodeAt, Vec<String>)> {
-    let model = &extractor.model;
-    let below = |around: &[String], cards: &[NodeAt]| {
-        let cards = cards.iter().map(|&at| {
-            let id = std::slice::from_ref(&model[at].id);
-            (at, [around, id].concat())
-        });
-        cards.collect::<Vec<_>>()
-    };
-    if !path.is_empty() {
-        return below(path, &slice.child_nodes);
-    }
-    let systems = slice.systems.iter().map(|&at| &model[at]);
-    systems
-        .flat_map(|system| below(std::slice::from_ref(&system.id), &system.children))
-        .collect()
-}
-
-/// A page as far as the way down goes through it.
-struct Level {
-    has_content: bool,
-    /// The cards that have something in them.
-    below: Vec<(NodeAt, Vec<String>)>,
-}
-
-fn level_at(extractor: &mut ViewExtractor, path: &[String]) -> Rc<Level> {
-    let slice = extractor.page(path, &[]);
-    let mut below = system_drill_children(extractor, &slice, path);
-    below.retain(|&(at, _)| !extractor.model[at].children.is_empty());
-    Rc::new(Level {
-        has_content: !slice.child_nodes.is_empty() || !slice.systems.is_empty(),
-        below,
-    })
-}
-
 /// `buildSystemAnchorPaths()`: the first page of each id that `indexed`, the
 /// `node_path_index` of the file, does not have. All cards of a page come before those
 /// below any of them.
 pub fn system_anchor_paths(
-    extractor: &mut ViewExtractor,
+    levels: &mut SystemLevels,
     indexed: &OrderedMap<String, Vec<String>>,
 ) -> OrderedMap<String, Vec<String>> {
     let mut paths: OrderedMap<String, Vec<String>> = OrderedMap::default();
-    let mut levels: HashMap<Vec<String>, Rc<Level>> = HashMap::new();
-    let root = level_at(extractor, &[]);
-    let mut open = Vec::from_iter(root.has_content.then_some(root));
+    let mut open = vec![Vec::new()];
     // A page that two cards lead to has nothing new the second time.
     let mut opened = HashSet::new();
-    while let Some(level) = open.pop() {
-        let mut next = Vec::new();
-        for (at, path) in &level.below {
-            let known = levels.get(path).cloned();
-            let own = known.unwrap_or_else(|| {
-                let own = level_at(extractor, path);
-                levels.insert(path.clone(), Rc::clone(&own));
-                own
-            });
-            if !own.has_content {
-                continue;
-            }
-            let id = &extractor.model[*at].id;
-            if !indexed.contains_key(id) && !paths.contains_key(id) {
-                paths.set(id.clone(), without_unassigned_segment(path).to_vec());
-            }
-            if opened.insert(path.clone()) {
-                next.push(own);
+    while let Some(path) = open.pop() {
+        let level = levels.at(&path);
+        if !level.has_content || !opened.insert(path) {
+            continue;
+        }
+        let drillable = levels.drillable(&level);
+        for child in &drillable {
+            if !indexed.contains_key(&child.id) && !paths.contains_key(&child.id) {
+                let path = without_unassigned_segment(&child.path).to_vec();
+                paths.set(child.id.clone(), path);
             }
         }
-        open.extend(next.into_iter().rev());
+        open.extend(drillable.iter().rev().map(|child| child.path.clone()));
     }
     paths
 }
@@ -121,7 +68,8 @@ pub fn system_anchor_paths(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::view::model::{FileLists, KrsNode, Model};
+    use crate::view::model::{FileLists, KrsNode, Model, NodeAt};
+    use crate::view::view_extract::ViewExtractor;
 
     #[test]
     fn an_id_the_index_has_not_leads_to_its_first_page() {
@@ -147,9 +95,9 @@ mod tests {
             services: vec![services[0]],
             ..FileLists::default()
         };
-        let mut extractor = ViewExtractor::new(model, &lists);
+        let mut levels = SystemLevels::new(ViewExtractor::new(model, &lists));
         let indexed = [("Order".to_string(), Vec::new())].into_iter().collect();
-        let paths = system_anchor_paths(&mut extractor, &indexed).into_entries();
+        let paths = system_anchor_paths(&mut levels, &indexed).into_entries();
         let path = |own: &[&str]| own.iter().map(|&id| id.to_string()).collect::<Vec<_>>();
         let expected = [
             ("B".to_string(), path(&["S", "B"])),

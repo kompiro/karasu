@@ -73,12 +73,36 @@ impl StyleSheet {
     /// A sheet karasu ships. Its values are not checked, so what they were written as is
     /// left out.
     pub fn shipped(parsed: &StyleParse, sheet_id: &str) -> Self {
+        Self::of(parsed, Some(sheet_id), |_, _| true)
+    }
+
+    /// A sheet of the author's. Its values are checked here, so what they were written as
+    /// is left out, too.
+    pub fn authored(parsed: &StyleParse) -> Self {
+        Self::of(parsed, None, |set, property| {
+            let mut nodes = set.value_nodes.0.iter();
+            let node = nodes.find(|(name, _)| Property::named(name) == Some(property));
+            node.is_some_and(|(_, node)| property.accepts(node))
+        })
+    }
+
+    fn of(
+        parsed: &StyleParse,
+        sheet_id: Option<&str>,
+        is_valid: impl Fn(&RuleSet, Property) -> bool,
+    ) -> Self {
+        let properties_of = |set: &RuleSet| {
+            let own = set.properties.0.iter();
+            let known = own.filter_map(|(name, text)| Some((Property::named(name)?, text)));
+            let valid = known.filter(|(property, _)| is_valid(set, *property));
+            Declarations(valid.map(|(name, text)| (name, text.clone())).collect())
+        };
         let rules = parsed.rule_sets.iter().flat_map(|set| {
             let rules = set.selectors.iter().zip(&set.specificities);
             rules.map(|(selector, &specificity)| StyleRule {
                 selector: selector.to_static(),
                 specificity: specificity as f64,
-                sheet_id: Some(sheet_id.into()),
+                sheet_id: sheet_id.map(String::from),
                 properties: properties_of(set),
                 value_nodes: None,
             })
@@ -87,12 +111,6 @@ impl StyleSheet {
             rules: rules.collect(),
         }
     }
-}
-
-fn properties_of(set: &RuleSet) -> Declarations<String> {
-    let own = set.properties.0.iter();
-    let known = own.filter_map(|(name, text)| Some((Property::named(name)?, text.clone())));
-    Declarations(known.collect())
 }
 
 pub const BUILTIN_SHEET_ID: &str = "<builtin>";
@@ -229,5 +247,19 @@ mod tests {
             background(&[sheet("<builtin>", &own)]),
             Some("blurple".into())
         );
+    }
+
+    #[test]
+    fn a_sheet_of_the_author_has_only_values_a_property_takes() {
+        use crate::parser::style::parse;
+        let source = "a { background-color: #fff; border-width: red; none: 1px; }";
+        let own = |shipped: bool| {
+            let sheet = parse(source, None, |parsed| match shipped {
+                true => StyleSheet::shipped(parsed, "own"),
+                false => StyleSheet::authored(parsed),
+            });
+            sheet.rules[0].properties.0.len()
+        };
+        assert_eq!((own(true), own(false)), (2, 1));
     }
 }

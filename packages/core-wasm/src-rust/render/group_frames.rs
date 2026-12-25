@@ -17,7 +17,7 @@ const PAD_BOTTOM: f64 = 16.0;
 pub const GROUP_FRAME_TITLE_GAP: f64 = PAD_TOP + PAD_BOTTOM;
 
 /// A card in a boundary whose frame does not reach it.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DegradedMembership {
     pub node_id: String,

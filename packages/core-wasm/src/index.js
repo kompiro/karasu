@@ -2,6 +2,7 @@
 // synchronous. Plain JS with a hand-written .d.ts, so that every bundler and
 // Node read it without a build step.
 import { wasmModule } from "#wasm-module";
+import { bundleInputOf, bundleResultOf } from "./bundle.js";
 import { compileInputOf, compileResultOf } from "./compile.js";
 import { deployPageOf } from "./deploy-model.js";
 import { krsFileOf } from "./krs-file.js";
@@ -420,6 +421,16 @@ export function compile(krsFile, sheets, options = {}) {
   const icons = [...hostIcons.values()].map(iconOf);
   const { input, tables } = compileInputOf(krsFile, sheets, options, icons);
   return compileResultOf(callWithJson("compile_model", input), krsFile, tables);
+}
+
+/**
+ * All pages of a model in one SVG, by the name of the function of the core. The check of
+ * the model stays with the caller.
+ */
+export function bundle(krsFile, sheets, options) {
+  const icons = [...hostIcons.values()].map(iconOf);
+  const { input, tables } = bundleInputOf(krsFile, sheets, options, icons);
+  return bundleResultOf(callWithJson("bundle_model", input), tables);
 }
 
 /** The pages of a model: for the comparison, and gone when `compile` is ported. */

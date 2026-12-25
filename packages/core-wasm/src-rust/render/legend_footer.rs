@@ -1,5 +1,6 @@
 //! The legend below the diagram (`buildLegendFooter` of `svg-builder.ts`).
 
+use std::cell::OnceCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -35,6 +36,9 @@ pub struct LegendOptions {
     #[serde(deserialize_with = "shared")]
     pub style_sheets: Vec<Rc<StyleSheet>>,
     pub usage: Option<LegendUsage>,
+    /// The colours of the entries of each legend, made for the first page that has one.
+    #[serde(skip)]
+    pub colors: OnceCell<Vec<Vec<Option<String>>>>,
 }
 
 fn shared<'de, D: Deserializer<'de>>(input: D) -> Result<Vec<Rc<StyleSheet>>, D::Error> {
@@ -99,6 +103,14 @@ impl LegendTarget {
     }
 }
 
+impl LegendEntry {
+    fn label(&self) -> &str {
+        match self {
+            Self::Swatch { label, .. } | Self::Ref { label, .. } => label,
+        }
+    }
+}
+
 /// One group of the legend: colours with what they mean.
 pub struct LegendRows<'a> {
     pub title: Option<&'a str>,
@@ -131,28 +143,36 @@ impl LegendOptions {
         let Some(view) = self.view_scope.as_deref().or(default_view) else {
             return Vec::new();
         };
-        let legends = self.legends.iter();
-        let mut legends = legends
-            .filter(|legend| scope_matches(legend.scope.as_deref(), view))
-            .peekable();
-        if legends.peek().is_none() {
+        let is_shown = |legend: &LegendBlock| scope_matches(legend.scope.as_deref(), view);
+        if !self.legends.iter().any(is_shown) {
             return Vec::new();
         }
-        let rules = flatten_sheets_in_cascade_order(self.style_sheets.iter().map(|sheet| &**sheet));
-        let blocks = legends.map(|legend| LegendRows {
-            title: legend.title.as_deref(),
-            rows: legend
-                .entries
-                .iter()
-                .filter_map(|entry| match entry {
-                    LegendEntry::Swatch { color, label } => Some((color.as_str(), label.as_str())),
-                    LegendEntry::Ref { target, label } => {
-                        Some((self.color_of(target, &rules, palette)?, label.as_str()))
-                    }
-                })
-                .collect(),
-        });
+        let colors = self.colors.get_or_init(|| self.colors_with(palette));
+        let legends = self.legends.iter().zip(colors);
+        let blocks = legends
+            .filter(|(legend, _)| is_shown(legend))
+            .map(|(legend, colors)| LegendRows {
+                title: legend.title.as_deref(),
+                rows: std::iter::zip(&legend.entries, colors)
+                    .filter_map(|(entry, color)| Some((color.as_deref()?, entry.label())))
+                    .collect(),
+            });
         blocks.filter(|block| !block.rows.is_empty()).collect()
+    }
+
+    fn colors_with(&self, palette: &'static Palette) -> Vec<Vec<Option<String>>> {
+        let rules = flatten_sheets_in_cascade_order(self.style_sheets.iter().map(|sheet| &**sheet));
+        let color_of = |entry: &LegendEntry| match entry {
+            LegendEntry::Swatch { color, .. } => Some(color.clone()),
+            LegendEntry::Ref { target, .. } => {
+                let color = self.color_of(target, &rules, palette);
+                color.map(str::to_owned)
+            }
+        };
+        let legends = self.legends.iter();
+        legends
+            .map(|legend| legend.entries.iter().map(color_of).collect())
+            .collect()
     }
 
     /// The colour the sheets give a target. One that is in use and that no rule

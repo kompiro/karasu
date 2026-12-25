@@ -36,7 +36,7 @@ pub struct PlaceNodesInput<'a> {
     /// Whether the layers are by kind, which keeps the order of declaration.
     pub forced: bool,
     pub edges: &'a [CardEdge<'a>],
-    pub directions: &'a EdgeDirections,
+    pub directions: EdgeDirections<'a>,
     pub hints: &'a HashMap<&'a str, LayoutHints>,
     pub grid_hint: Option<f64>,
     /// The layers a titled frame starts at.
@@ -231,13 +231,14 @@ fn apply_edge_direction_within_layer<'a>(
 #[cfg(test)]
 mod tests {
     use super::super::layout_constants::DisplayMode;
+    use super::super::resolved_styles::EdgeStyle;
     use super::*;
     use crate::view::model::samples::edges;
 
     #[derive(Default)]
     struct Case {
         edges: Vec<CardEdge<'static>>,
-        directions: EdgeDirections,
+        directions: OrderedMap<String, EdgeStyle>,
         column_gaps: ColumnGaps,
     }
 
@@ -246,7 +247,7 @@ mod tests {
             layers: &ids.iter().map(|&id| (id.to_string(), 0)).collect(),
             forced: false,
             edges: &case.edges,
-            directions: &case.directions,
+            directions: EdgeDirections::of(&case.directions),
             hints: &HashMap::new(),
             grid_hint: None,
             group_starts: &HashSet::new(),
@@ -296,10 +297,14 @@ mod tests {
             (EdgeDirection::Left, ["c", "b", "a"]),
             (EdgeDirection::Right, ["b", "a", "c"]),
         ] {
-            let hints = ["a->c", "b->b"].map(|key| (key.to_string(), direction));
+            let style = EdgeStyle {
+                direction,
+                ..EdgeStyle::default()
+            };
+            let hints = ["a->c", "b->b"].map(|key| (key.to_string(), style.clone()));
             let case = Case {
                 edges: edges(&[("a", "c"), ("b", "b")]),
-                directions: EdgeDirections::from(hints),
+                directions: hints.into_iter().collect(),
                 ..Case::default()
             };
             let placed = place(&["a", "b", "c"], 600.0, &case);

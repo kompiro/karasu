@@ -64,6 +64,8 @@ struct GhostCard<'a> {
 /// The ghosts of one owner on one side: one card, or a frame with several.
 struct BandBox<'a> {
     side: BandSide,
+    /// That of the first ghost found, which need not be the first in the frame.
+    label: &'a str,
     size: Size,
     partner_x: f64,
     rows: Vec<Vec<GhostCard<'a>>>,
@@ -166,6 +168,7 @@ fn band_boxes<'a>(
     for ((side, _), members) in groups.into_entries() {
         let partners = members.iter().flat_map(|item| &tally_of(item).partner_xs);
         let partner_x = mean(&partners.copied().collect::<Vec<_>>());
+        let label = members[0].group_label;
         let card = |item: &'a BandItem<'a>| GhostCard {
             item,
             size: maker.measure(item.node, None, Some(item.source_path)),
@@ -199,6 +202,7 @@ fn band_boxes<'a>(
         }
         boxes.push(BandBox {
             side,
+            label,
             size,
             partner_x,
             rows,
@@ -258,7 +262,7 @@ impl BandBox<'_> {
         };
         let first = &self.rows[0][0];
         if self.rows.len() == 1 && self.rows[0].len() == 1 {
-            store(first, x, y, Some(first.item.group_label));
+            store(first, x, y, Some(self.label));
             return place;
         }
         let gap = maker.options.display_mode.gaps().node;
@@ -281,7 +285,7 @@ impl BandBox<'_> {
             id: format!("ghost-band:{side}:{}", first.item.group_id),
             rect: place,
             detail: FrameDetail {
-                label: first.item.group_label.into(),
+                label: self.label.into(),
                 ghost_band: Some(self.side),
                 ..FrameDetail::default()
             },
