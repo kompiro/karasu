@@ -89,10 +89,10 @@ describe("vscode-release.yml stable re-run", () => {
     expect(step).toContain('train.mts" release-tag --tag-target "$target" --commit "$COMMIT"');
   });
 
-  it("fails on a tag decision that is neither `published` nor `check-marketplace`", () => {
+  it("fails on a tag decision it does not know", () => {
     const step = stepOf("Check the release tag");
     expect(step).toMatch(/published\)\n[^]*published=true/);
-    expect(step).toMatch(/check-marketplace\)\n[^]*published=false/);
+    expect(step).toMatch(/untagged \| tagged-elsewhere\)\n[^]*published=false/);
     expect(step).toMatch(/\*\)\n[^]*exit 1/);
   });
 
@@ -107,7 +107,32 @@ describe("vscode-release.yml stable re-run", () => {
     expect(workflow).toContain("tagged: ${{ steps.tag.outputs.published == 'true' }}");
     const record = workflow.slice(workflow.indexOf("\n  record:\n"));
     expect(record).toContain(
-      "if: needs.release.outputs.published == 'true' || needs.release.outputs.tagged == 'true'",
+      "if: needs.release.outputs.published == 'true' || needs.release.outputs.tagged == 'true' || needs.release.outputs.unrecorded == 'true'",
     );
+  });
+
+  // An attempt that published but failed to push the tag left the re-run green
+  // with no tag and no Release section (#4020).
+  it("records a version the Marketplace has as stable when it has no tag at all", () => {
+    expect(workflow).toContain("unrecorded: ${{ steps.marketplace.outputs.unrecorded == 'true' }}");
+    expect(stepOf("Check the release tag")).toContain('echo "decision=${decision}"');
+    const step = stepOf("Check the Marketplace");
+    expect(step).toContain("TAG_DECISION: ${{ steps.tag.outputs.decision }}");
+    const stable = step.slice(step.indexOf("stable)"), step.indexOf("*)"));
+    expect(stable).toContain("publish=false");
+    expect(stable).toMatch(/if \[ "\$TAG_DECISION" = "untagged" \]; then\n[^]*unrecorded=true/);
+    // A tag made from another ref would sit on a commit main does not have.
+    expect(step).toContain("REF: ${{ github.ref }}");
+    expect(stable).toMatch(
+      /if \[ "\$REF" != "refs\/heads\/main" \]; then\n[^]*exit 1\n[^]*unrecorded=true/,
+    );
+    // Only that branch says so: an `absent` version is recorded by its publish.
+    expect(workflow.match(/unrecorded=true/g)).toHaveLength(1);
+  });
+
+  it("never moves a tag that is already on another commit", () => {
+    const step = stepOf("Push the extension tag");
+    expect(step).toMatch(/!= "\$COMMIT" \]; then\n[^]*exit 1/);
+    expect(step).not.toMatch(/git tag (-f|--force)|git push (-f|--force)/);
   });
 });

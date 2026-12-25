@@ -87,6 +87,10 @@ jobs:
       # the build commit). Kept apart from `published`: nothing was published
       # now, but `record` still runs (#3944).
       tagged: ${{ steps.tag.outputs.published == 'true' }}
+      # The stable version is on the Marketplace but has no tag: an earlier
+      # attempt published it and failed before it pushed the tag. `record` runs
+      # to make up for it (#4020).
+      unrecorded: ${{ steps.marketplace.outputs.unrecorded == 'true' }}
       pre_release_version: ${{ steps.pre_release_version.outputs.version }}
       pre_released: ${{ steps.publish.outcome == 'success' && steps.channel.outputs.pre_release == 'true' }}
     steps:
@@ -160,8 +164,8 @@ jobs:
       # the publish by minutes: a re-run of release.yml (`release:approve`
       # staging the next npm group, or "Re-run all jobs") would otherwise
       # publish the version again and fail on "already exists" (#3944). No tag,
-      # or a tag on another commit, decides nothing and leaves it to `vsce show`
-      # below. The tag is read from the full clone of the first checkout.
+      # or a tag on another commit, does not decide whether to publish and leaves
+      # that to `vsce show` below. The tag is read from the full clone of the first checkout.
       - name: Check the release tag
         id: tag
         if: steps.channel.outputs.pre_release != 'true'
@@ -171,12 +175,13 @@ jobs:
         run: |
           target=$(git rev-parse -q --verify "refs/tags/${TAG}^{commit}" || true)
           decision=$(node "$RUNNER_TEMP/release-scripts/train.mts" release-tag --tag-target "$target" --commit "$COMMIT")
+          echo "decision=${decision}" >> "$GITHUB_OUTPUT"
           case "$decision" in
             published)
               echo "::notice::${TAG} already points at ${COMMIT}: published by an earlier attempt, nothing to publish."
               echo "published=true" >> "$GITHUB_OUTPUT"
               ;;
-            check-marketplace)
+            untagged | tagged-elsewhere)
               echo "published=false" >> "$GITHUB_OUTPUT"
               ;;
             *)
@@ -192,6 +197,11 @@ jobs:
       # only as a pre-release cannot be published as stable (the Marketplace
       # takes a version number once across channels) and fails, as does a
       # `vsce show` that cannot answer (TPL-2786).
+      # A stable version with no tag at all was published by an attempt that
+      # failed before `record` pushed the tag, so `unrecorded` lets `record` run
+      # now (#4020). A tag on another commit is an old record and stays as it is.
+      # Recording needs main: no publish, and so no Entra login that trusts only
+      # main, stands between another ref and the tag here.
       # A pre-release only reads the highest version here (either channel):
       # whether to publish is decided after packaging, by comparing with it.
       - name: Check the Marketplace
@@ -201,6 +211,8 @@ jobs:
         env:
           VERSION: ${{ steps.source.outputs.version }}
           PRE_RELEASE: ${{ steps.channel.outputs.pre_release }}
+          TAG_DECISION: ${{ steps.tag.outputs.decision }}
+          REF: ${{ github.ref }}
         run: |
           pnpm exec vsce show karasu-tools.karasu-vscode --json > "$RUNNER_TEMP/vsce-show.json"
           if [ "$PRE_RELEASE" = "true" ]; then
@@ -216,6 +228,14 @@ jobs:
             stable)
               echo "::notice::karasu-vscode ${VERSION} is already on the Marketplace: nothing to publish."
               echo "publish=false" >> "$GITHUB_OUTPUT"
+              if [ "$TAG_DECISION" = "untagged" ]; then
+                if [ "$REF" != "refs/heads/main" ]; then
+                  echo "::error::karasu-vscode ${VERSION} has no release tag, and this run is on ${REF}. Run it from main, so the tag goes on main's release commit."
+                  exit 1
+                fi
+                echo "::notice::karasu-vscode ${VERSION} has no release tag: an earlier attempt published it without recording it. Recording it now."
+                echo "unrecorded=true" >> "$GITHUB_OUTPUT"
+              fi
               ;;
             *)
               echo "::error::karasu-vscode ${VERSION} exists on the Marketplace only as a pre-release, which blocks publishing it as stable (#2940)."
@@ -341,10 +361,13 @@ jobs:
   # Release then creates it (#3944). A train that did not move the extension
   # version also lands here: its build commit is the earlier release commit,
   # whose Release is regenerated with the same content.
+  # Last, it runs when the version is on the Marketplace with no tag at all
+  # (`unrecorded`): an attempt published it and failed before it pushed the tag,
+  # so the tag and the Release section are made now (#4020).
   record:
     name: Record release
     needs: release
-    if: needs.release.outputs.published == 'true' || needs.release.outputs.tagged == 'true'
+    if: needs.release.outputs.published == 'true' || needs.release.outputs.tagged == 'true' || needs.release.outputs.unrecorded == 'true'
     # Shared with the other workflow's `record` job so the two never pick the
     # same release-YYYY-MM-DD at once: the later one starts after the earlier
     # one pushed its tags, sees the Release, and regenerates it from every tag.
