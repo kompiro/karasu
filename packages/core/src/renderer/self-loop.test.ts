@@ -136,6 +136,9 @@ system S {
     expect(loop.points[0].y).toBe(a.y);
     expect(loop.points[4].x).toBe(a.x + a.width);
     expect(loop.points[4].y).toBeLessThan(calls.points[0].y);
+    // The label of the line to B keeps off the loop's arrowhead.
+    const head = { x: loop.points[4].x, y: loop.points[4].y - 10, width: ARROW, height: ARROW };
+    expect(rectsOverlap(labelBoxOf(calls), head)).toBe(false);
     // The label stands on the loop's top run.
     expect(loop.text!.x).toBe((loop.points[1].x + loop.points[2].x) / 2);
     expect(loop.text!.y).toBeLessThan(loop.points[1].y);
@@ -209,6 +212,27 @@ B -> B "retries failed orders"`,
     const loops = edgesOf(svg).filter((e) => e.from === e.to);
     expect(loops.length).toBeGreaterThan(0);
     for (const loop of loops) expectLabelReadable(loop, svg);
+  });
+
+  it("keeps its arrowhead off those of the edges to and from a neighbour", () => {
+    const pairs = ["A -> B", "A --> B"].flatMap((out) =>
+      ["B -> A", "B --> A"].flatMap((back) => [
+        [out, back],
+        [back, out],
+      ]),
+    );
+    for (const pair of pairs) {
+      for (const own of ["A -> A", "A --> A"]) {
+        const body = [...pair, own].map((edge) => `${edge} "x"`).join("\n");
+        const edges = edgesOf(systemSvg(`system S { service A {} service B {}\n${body} }`));
+        const end = edges.find((e) => e.from === e.to)!.points[4];
+        for (const other of edges.filter((e) => e.from !== e.to)) {
+          for (const p of other.points.filter((q) => q.x === end.x)) {
+            expect(Math.abs(p.y - end.y)).toBeGreaterThanOrEqual(ARROW);
+          }
+        }
+      }
+    }
   });
 
   it("writes the label of a loop around a bottom corner right below it", () => {
@@ -370,6 +394,16 @@ describe("routeSelfLoops picks a free corner", () => {
     expect(route(1, { lines: [up] }).map(cornerOf)).toEqual(["bottom-right"]);
     const beside = line({ x: 360, y: 215 }, { x: 600, y: 215 });
     expect(route(1, { lines: [beside] }).map(cornerOf)).toEqual(["bottom-right"]);
+  });
+
+  it("would rather end near another line than nest around a loop", () => {
+    // Lines that end within 20px of where a loop around another corner would.
+    const near = [
+      line({ x: 360, y: 236 }, { x: 600, y: 236 }),
+      line({ x: 200, y: 228 }, { x: 0, y: 228 }),
+      line({ x: 200, y: 238 }, { x: 0, y: 238 }),
+    ];
+    expect(route(2, { lines: near }).map(cornerOf)).toEqual(["top-right", "bottom-right"]);
   });
 
   it("goes to the other side when a card stands too close", () => {

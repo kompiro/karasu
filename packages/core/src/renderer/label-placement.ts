@@ -63,6 +63,7 @@ import {
   unionBounds,
 } from "./label-geometry.js";
 import { isSelfLoop } from "./card-edge.js";
+import { loopArrowBox } from "./self-loop.js";
 import { BoxGrid, chooseCellSize } from "./spatial-grid.js";
 import { canvasLabel } from "./edge-label-disclosure.js";
 import { drawnFrame } from "./frame-geometry.js";
@@ -97,10 +98,7 @@ export interface LabelInput {
    * to them instead of pushing them aside.
    */
   late?: boolean;
-  /**
-   * Its own line is an obstacle too: a loop on one card (#4098) bends back
-   * within a label's width, so its sides would run through the text.
-   */
+  /** Its own line is an obstacle too: the sides of a loop (#4098) would run through the text. */
   besideOwnLine?: boolean;
   /**
    * Set by `resolveLabelPlacements`: no candidate seated this `deferrable`
@@ -363,6 +361,8 @@ export function buildLabelInputs(
     const drawn = canvasLabel(edge, style, segDir);
     // A self-loop's label is placed like any other, though a sync one is a cycle (#4098).
     const cyclic = edge.cyclic === true && !isSelfLoop(edge);
+    // A loop's arrowhead hides text under it as a card does (#4098).
+    if (isSelfLoop(edge)) nodeRects.push(loopArrowBox(edge, style.strokeWidth));
     if (cyclic && edge.ghost !== true) {
       cyclicLines.push(edgeLine(index, points, style.strokeWidth));
     }

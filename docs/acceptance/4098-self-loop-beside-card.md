@@ -48,6 +48,8 @@ type: product
   > ✅ Automated — `packages/core/src/renderer/self-loop.test.ts` › `keeps off a frame's title and, where another corner allows it, its border`
   >
   > ✅ Automated — `packages/core/src/renderer/self-loop.test.ts` › `gives each loop a corner of its own, and nests only when all four are taken`
+  >
+  > ✅ Automated — `packages/core/src/renderer/self-loop.test.ts` › `keeps its arrowhead off those of the edges to and from a neighbour`
 
 - [x] AT-F: 長いラベル、2 本の輪のラベル、下の角を回る輪のラベルが、図の端で切れず、自分の輪の線も通らない
 

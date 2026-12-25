@@ -839,7 +839,9 @@ The renderer keeps the historical "longest-segment midpoint" heuristic
 when the value is the default (`0.5`) and `label-offset` is `0`, so
 existing diagrams stay byte-stable. As soon as the author sets either
 property, the anchor is computed by walking the edge polyline and
-landing at `position × totalLength`.
+landing at `position × totalLength`. An edge from a node to itself is the
+exception: it is named beside the horizontal run of its loop, outside it, and
+`label-offset` alone moves the label from there.
 
 An invalid value (an unknown keyword, a number outside `[0, 1]`) is reported
 and dropped, as every invalid value is: the label is drawn where it would be

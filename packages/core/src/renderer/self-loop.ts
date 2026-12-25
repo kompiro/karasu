@@ -31,11 +31,13 @@ export const LOOP_STEP = 12;
 /** Where the loop leaves the top or bottom side, measured from the corner. */
 const EXIT_INSET = 24;
 /** Where it comes back on the left or right side, measured from the corner. */
-const ENTRY_INSET = 18;
+const ENTRY_INSET = 12;
 /** What each further loop adds along the side it comes back on. */
 const ENTRY_STEP = 8;
 /** Room kept between a loop and what it avoids. */
 const CLEARANCE = 4;
+/** Half the width of the largest built-in arrowhead: what a line takes beside it at its end. */
+const ARROW_HALF = 10;
 
 interface Corner {
   v: "top" | "bottom";
@@ -50,10 +52,15 @@ const CORNERS: readonly Corner[] = [
   { v: "bottom", h: "left" },
 ];
 
-/** What a corner costs per card or frame title, per line, per loop around it, and per frame border. */
+/** What a corner costs per card or frame title in the way of the loop. */
 const CARD_COST = 10_000;
+/** Per line the loop would cross. */
 const LINE_COST = 100;
-const LOOP_COST = 10;
+/** Per loop already around the corner. */
+const LOOP_COST = 20;
+/** Per line that ends so near that an arrowhead would lie on it. */
+const NEAR_COST = 5;
+/** Per frame border the loop would cross. */
 const BORDER_COST = 1;
 
 /**
@@ -86,6 +93,8 @@ interface Loop {
   points: Point[];
   /** The two strips outside the card that the loop runs through. */
   strips: Rect[];
+  /** Beside its two ends, what its arrowhead and that of a line ending there take. */
+  ends: Rect[];
 }
 
 /** The `n`th loop (from 0) around one corner of `box`. */
@@ -112,14 +121,35 @@ function loopAt(box: LoopBox, corner: Corner, n: number): Loop {
     width: Math.abs(a.x - b.x),
     height: Math.abs(a.y - b.y),
   });
-  const grown = { x: right ? CLEARANCE : -CLEARANCE, y: top ? -CLEARANCE : CLEARANCE };
-  const far = { x: outX + grown.x, y: outY + grown.y };
+  const [dx, dy] = [right ? 1 : -1, top ? -1 : 1];
+  const far = { x: outX + dx * CLEARANCE, y: outY + dy * CLEARANCE };
   return {
     points: [from, { x: from.x, y: outY }, { x: outX, y: outY }, { x: outX, y: to.y }, to],
     strips: [
-      strip({ x: from.x - grown.x, y: cornerY }, far),
-      strip({ x: cornerX, y: to.y - grown.y }, far),
+      strip({ x: from.x - dx * CLEARANCE, y: cornerY }, far),
+      strip({ x: cornerX, y: to.y - dy * CLEARANCE }, far),
     ],
+    ends: [
+      strip({ x: from.x - dx * ARROW_HALF, y: cornerY }, far),
+      strip({ x: cornerX, y: to.y - dy * 2 * ARROW_HALF }, far),
+    ],
+  };
+}
+
+/**
+ * What the arrowhead of a routed loop covers. The other end of its card's side
+ * is where the edge to the neighbour leaves, with its label right beside.
+ */
+export function loopArrowBox(edge: LayoutEdge, strokeWidth: number): Rect {
+  const { toPoint: tip } = edge;
+  const bend = edge.waypoints?.at(-1) ?? tip;
+  // An arrowhead is 8 strokes long and wide.
+  const half = 4 * strokeWidth;
+  return {
+    x: Math.min(tip.x, bend.x),
+    y: tip.y - half,
+    width: Math.abs(tip.x - bend.x),
+    height: 2 * half,
   };
 }
 
@@ -170,10 +200,13 @@ export function routeSelfLoops(
       const loop = loopAt(box, corner, around);
       const blocked = (r: Rect) =>
         r !== box.rect && loop.strips.some((strip) => rectsOverlap(strip, r));
+      // The loops already around this corner are the ones this one goes around.
+      const others = lines.filter((l) => l.corner !== key && crosses(l.points, loop.ends));
+      const crossed = others.filter((l) => crosses(l.points, loop.strips)).length;
       const cost =
         CARD_COST * (cardRects.filter(blocked).length + titles.filter(blocked).length) +
-        // The loops already around this corner are the ones this one goes around.
-        LINE_COST * lines.filter((l) => l.corner !== key && crosses(l.points, loop.strips)).length +
+        LINE_COST * crossed +
+        NEAR_COST * (others.length - crossed) +
         LOOP_COST * around +
         BORDER_COST *
           borders.filter((b) => b.frame !== box.rect && crosses(b.outline, loop.strips)).length;
