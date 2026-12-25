@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures/opfs.js";
 import { bootMemoryApp } from "../fixtures/boot.js";
+import { replaceEditorContent } from "../fixtures/editor.js";
 import { openViewTab } from "../fixtures/tabs.js";
 import { orgTreeViewToggle, toggleOrgTreeView } from "../fixtures/org.js";
 import { clickAndDownload, readDownloadText } from "../fixtures/download.js";
@@ -205,5 +206,22 @@ test.describe("AT-0044 Org Tree View", () => {
     await expect(treePane.locator('[data-team-id="Operations"]')).toBeVisible();
     await expect(treePane.locator('[data-team-id="Acme"]')).toHaveCount(0);
     await expect(treePane.locator('[data-team-id="Globex"]')).toHaveCount(0);
+  });
+
+  // The org diagram draws only the open level, so this edit leaves it as it was (#4322).
+  test("Editing a nested team's label updates the open tree (Case 11)", async ({ page, opfs }) => {
+    const labeled = (label: string) =>
+      `organization A { team T { team U { label "${label}" member y {} } } }\n`;
+    await bootMemoryApp(page, opfs, labeled("Before"));
+    await openOrgTab(page);
+    await toggleOrgTreeView(page);
+
+    const nested = page.locator('.preview-pane--org-tree [data-team-id="U"]');
+    await expect(nested).toContainText("Before");
+
+    for (const label of ["After", "Before"]) {
+      await replaceEditorContent(page, labeled(label));
+      await expect(nested).toContainText(label);
+    }
   });
 });

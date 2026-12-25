@@ -15,6 +15,7 @@ discovered_from:
   - issue: "#1032"
   - issue: "#891"
   - issue: "#4314"
+  - issue: "#4322"
   - root_cause_file: "packages/core/src/compile/compile.ts:buildNodeMetadata"
   - root_cause_file: "packages/app/src/hooks/useSystemView.ts"
 related_to: []
