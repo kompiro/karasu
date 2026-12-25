@@ -19,8 +19,8 @@ use super::node_style::resolve_node_style;
 use super::palette::Theme;
 use super::port_frame::{NodePorts, Ports};
 use super::resolved_styles::{EdgeDirection, ResolvedStyles};
-use super::view_slice::Model;
 use crate::ordered_map::OrderedMap;
+use crate::view::model::Model;
 
 pub struct LayoutOptions<'a> {
     pub model: &'a Model,

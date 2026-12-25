@@ -25,6 +25,7 @@ pub mod spec;
 pub mod style;
 pub mod style_ast;
 pub mod tokens;
+pub mod view;
 
 use std::cell::RefCell;
 
@@ -148,6 +149,11 @@ entry_point!(
     /// The dependencies between the teams, for the arguments given as JSON.
     render_team_graph,
     answers::team_graph
+);
+entry_point!(
+    /// The pages of a model, given with their paths as JSON, for the comparison.
+    system_pages,
+    answers::system_pages
 );
 
 #[cfg(target_arch = "wasm32")]

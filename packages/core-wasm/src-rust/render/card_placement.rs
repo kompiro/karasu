@@ -15,7 +15,7 @@ use super::layout_grouping::CanvasScope;
 use super::layout_measure::{CardInput, CardMaker, make_layout_node};
 use super::layout_types::Nodes;
 use super::resolved_styles::LayoutHints;
-use super::view_slice::{Card, CardEdge, KrsNode};
+use crate::view::model::{Card, CardEdge, KrsNode};
 
 pub struct CardPlacement<'s> {
     pub maker: &'s CardMaker<'s>,
@@ -77,7 +77,10 @@ impl CardPlacement<'_> {
                 path: Some(self.scope.path_of(id)),
                 ..CardInput::default()
             };
-            (id.clone(), make_layout_node(node, id, input))
+            (
+                id.clone(),
+                make_layout_node(maker.options.model, node, id, input),
+            )
         };
         let mut nodes: Nodes = placed.placements.entries().iter().map(card).collect();
         // Packed anew, a row would lose the room a gap opened in it.

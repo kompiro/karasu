@@ -6,8 +6,8 @@ use super::ghost_band::{BandItem, GhostBandRun, place_ghost_band};
 use super::layout_constants::{CONTAINER_LABEL_HEIGHT, CONTAINER_PADDING, GHOST_MARGIN};
 use super::layout_measure::{CardInput, CardMaker, make_layout_node};
 use super::layout_types::{ContainerRect, FrameDetail, LayoutNode, Nodes};
-use super::view_slice::{GhostSystem, ViewSlice};
 use crate::parser::node_path::{node_path_key, node_path_ref_id};
+use crate::view::view_slice::{GhostSystem, ViewSlice};
 
 const GHOST_SYSTEM_GAP: f64 = 80.0;
 /// The end of a frame's side at which an edge would meet the round corner.
@@ -50,7 +50,10 @@ pub fn place_ghost_users(
             ghost: true,
             ..CardInput::default()
         };
-        nodes.set(user.id.clone(), make_layout_node(user, &user.id, input));
+        nodes.set(
+            user.id.clone(),
+            make_layout_node(maker.options.model, user, &user.id, input),
+        );
         users.push(rect);
         y += size.height + gap / 2.0;
     }
@@ -207,7 +210,7 @@ fn layout_ghost_system(
             source_path: Some(&service.path),
             ..CardInput::default()
         };
-        let card: LayoutNode = make_layout_node(node, &key, input);
+        let card: LayoutNode = make_layout_node(maker.options.model, node, &key, input);
         width = width.max(size.width);
         bottom = card.rect.bottom();
         nodes.set(key, card);

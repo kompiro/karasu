@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use super::view_slice::{Model, NodeAt};
+use crate::view::model::{Model, NodeAt};
 
 /// The inherited annotations by the id of the node.
 pub type InheritedAnnotations<'a> = HashMap<&'a str, &'a [String]>;

@@ -28,7 +28,8 @@ use super::layout_measure::CardMaker;
 use super::layout_options::{DiffStates, LayoutOptions, Membership};
 use super::layout_result::LayoutResult;
 use super::layout_types::{ContainerRect, LayoutEdge, Nodes};
-use super::view_slice::{Card, EdgeAt, EdgeDetails, KrsNode, Model, NodeAt, ViewSlice};
+use crate::view::model::{Card, EdgeAt, KrsNode, Model, NodeAt};
+use crate::view::view_slice::{EdgeDetails, ViewSlice};
 
 /// The id of the frame around what belongs to no system.
 pub const UNASSIGNED: &str = "__unassigned__";

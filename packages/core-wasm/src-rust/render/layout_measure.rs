@@ -15,9 +15,9 @@ use super::text_measure::{
     NODE_PADDING_X, NODE_PADDING_Y, estimate_text_width, meta_chip_width, team_chip_text,
     wrap_to_width,
 };
-use super::view_slice::KrsNode;
 use crate::group_key::team_path_of;
 use crate::ordered_map::OrderedMap;
+use crate::view::model::{KrsNode, Model};
 
 const ICON_CARD_WIDTH: f64 = 160.0;
 const ICON_CARD_HEIGHT_WITH_DESC: f64 = 100.0;
@@ -213,17 +213,15 @@ fn grown_for_shape(padded: Size, inset: impl Fn(Size) -> Option<ShapeInsets>) ->
 }
 
 /// The card of a node, which edges name by `id`.
-pub fn make_layout_node(node: &KrsNode, id: &str, input: CardInput) -> LayoutNode {
+pub fn make_layout_node(model: &Model, node: &KrsNode, id: &str, input: CardInput) -> LayoutNode {
     let (team, team_path, team_label) = match input.owner {
         Some(CardOwner { id, path, label }) => (Some(id), path, Some(label)),
         None => (None, None, None),
     };
     let properties = &node.properties;
     let is_client = node.kind == "client";
-    let of_client = |entries: &Vec<_>| match is_client {
-        true => entries.clone(),
-        false => Vec::new(),
-    };
+    let resources = properties.resources.iter().filter(|_| is_client);
+    let capabilities = properties.capabilities.iter().filter(|_| is_client);
     let card = CardDetail {
         kind: node.kind.clone(),
         path: input.path,
@@ -238,8 +236,8 @@ pub fn make_layout_node(node: &KrsNode, id: &str, input: CardInput) -> LayoutNod
             team,
             team_path,
             team_label,
-            resources: of_client(&properties.resources),
-            capabilities: of_client(&properties.capabilities),
+            resources: resources.map(|&at| model[at].clone()).collect(),
+            capabilities: capabilities.cloned().collect(),
         },
         description_summary: node.description().map(summarize_description),
         link_count: properties.links.len(),
@@ -261,8 +259,8 @@ pub fn make_layout_node(node: &KrsNode, id: &str, input: CardInput) -> LayoutNod
 #[cfg(test)]
 mod tests {
     use super::super::shapes::shape_content_inset;
-    use super::super::view_slice::samples::node;
     use super::*;
+    use crate::view::model::samples::node;
 
     #[test]
     fn a_card_holds_its_longest_line_and_each_line_once() {

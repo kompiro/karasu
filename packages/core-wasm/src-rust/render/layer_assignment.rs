@@ -3,10 +3,10 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use super::edge_key::edge_key;
 use super::resolved_styles::EdgeDirection;
-use super::view_slice::{Card, CardEdge, KrsEdge, KrsNode};
 use crate::ordered_map::OrderedMap;
+use crate::view::edge_key::edge_key;
+use crate::view::model::{Card, CardEdge, KrsEdge, KrsNode};
 
 pub type Layers = OrderedMap<String, usize>;
 
@@ -294,8 +294,8 @@ fn pull_users_down(layers: &mut Layers, nodes: &[Card], users: &[&str], edges: &
 
 #[cfg(test)]
 mod tests {
-    use super::super::view_slice::samples::{edges, node};
     use super::*;
+    use crate::view::model::samples::{edges, node};
 
     fn layers(nodes: &[Card], pairs: &[(&str, &str)], directions: &EdgeDirections) -> Vec<usize> {
         let (layers, _) = compute_layers(nodes, &edges(pairs), None, directions);

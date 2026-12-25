@@ -205,3 +205,24 @@ export function renderOrgTreeView(
 
 /** `renderTeamDependencyGraph()`: the SVG of the dependencies between the teams. */
 export function renderTeamDependencyGraph(report: object, options?: object): string;
+
+/**
+ * What `createViewExtractor()` answers for each page of a `KrsFile`, and the ids of its
+ * edges: for the comparison alone. Nodes, edges and source ranges are places in `tables`;
+ * the places after those of the file are in `madeNodes` and in `madeEdges` of the page.
+ */
+export function systemPages(
+  file: object,
+  pages: readonly { path: string[]; expanded?: string[] }[],
+): {
+  pages: {
+    slice: Record<string, unknown>;
+    madeEdges: Record<string, unknown>[];
+    diagnostics: { loc?: number }[];
+    ids: (string | null)[];
+  }[];
+  resourceLabels: [string, string][];
+  resourceTags: [string, string][];
+  madeNodes: { at: number; copyOf: number | null; children: number[] }[];
+  tables: { nodes: object[]; edges: object[]; locs: object[] };
+};

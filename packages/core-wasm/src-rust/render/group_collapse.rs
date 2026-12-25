@@ -2,9 +2,9 @@
 
 use super::collapse_stub::{Folded, Stubs, fold_edges, make_stub_node};
 use super::layout_options::{DiffStates, Membership};
-use super::view_slice::{Card, CardEdge};
 use crate::group_key::display_group_id;
 use crate::ordered_map::OrderedMap;
+use crate::view::model::{Card, CardEdge};
 
 const GROUP_STUB_TAG: &str = "__group_stub__";
 
@@ -76,8 +76,8 @@ pub fn collapse_groups<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::super::view_slice::samples::node;
     use super::*;
+    use crate::view::model::samples::node;
 
     #[test]
     fn a_card_of_an_expanded_group_too_is_kept() {

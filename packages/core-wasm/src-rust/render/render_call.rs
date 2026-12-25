@@ -10,8 +10,9 @@ use super::layout_options::{LayoutOptions, RenderOptions};
 use super::layout_result::{Layout, LayoutAnswer};
 use super::resolved_styles::ResolvedStyles;
 use super::svg_renderer::Drawing;
-use super::view_slice::{Model, ViewSlice};
 use crate::ordered_map::OrderedMap;
+use crate::view::model::Model;
+use crate::view::view_slice::ViewSlice;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

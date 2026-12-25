@@ -2,6 +2,7 @@
 // synchronous. Plain JS with a hand-written .d.ts, so that every bundler and
 // Node read it without a build step.
 import { wasmModule } from "#wasm-module";
+import { modelOf } from "./model.js";
 import { deployStylesOf, orgNodeStylesOf, pageOf, pick, tableOf } from "./page.js";
 import { restoreKrsFile, restoreStyleSheet } from "./restore.js";
 
@@ -434,4 +435,10 @@ export function renderTeamDependencyGraph(report, options = {}) {
     emptyLabels: options.emptyStateLabels,
   };
   return callWithJson("render_team_graph", input);
+}
+
+/** The pages of a model: for the comparison, and gone when `compile` is ported. */
+export function systemPages(file, pages) {
+  const { model, lists, tables } = modelOf(file);
+  return { ...callWithJson("system_pages", { model, file: lists, pages }), tables };
 }

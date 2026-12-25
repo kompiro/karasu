@@ -1,9 +1,9 @@
 //! How the line of an edge is drawn (`edge-line-key.ts`).
 
-use super::edge_key::edge_style_key;
 use super::layout_options::DiffStates;
 use super::layout_types::LayoutEdge;
 use super::resolved_styles::{EdgeStyle, ResolvedStyles};
+use crate::view::edge_key::edge_style_key;
 
 /// The style of the edge with its arrow, or that of any edge between its ends.
 pub fn resolved_edge_style<'a>(styles: &'a ResolvedStyles, edge: &LayoutEdge) -> &'a EdgeStyle {

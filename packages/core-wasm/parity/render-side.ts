@@ -1,5 +1,10 @@
 // The Rust side of `pnpm wasm-parity:render`. A unit that is not ported yet is left out.
-import { restoreRender, restoreShared } from "../../../scripts/wasm-parity/render/render-call.ts";
+import { restoreModel } from "../../../scripts/wasm-parity/render/model-calls.ts";
+import {
+  type Json,
+  restoreRender,
+  restoreShared,
+} from "../../../scripts/wasm-parity/render/render-call.ts";
 import type { RenderSide } from "../../../scripts/wasm-parity/render/units.ts";
 import {
   type CrossingEdge,
@@ -13,6 +18,7 @@ import {
   resolveLabelPlacements,
   runRoutingChain,
 } from "../src/index.js";
+import { systemPages } from "./system-pages.ts";
 
 export function renderSide(): RenderSide {
   return {
@@ -43,5 +49,6 @@ export function renderSide(): RenderSide {
     "team-graph": (args) => ({
       svg: renderTeamDependencyGraph(...(args as Parameters<typeof renderTeamDependencyGraph>)),
     }),
+    "system-pages": (args) => systemPages(restoreModel(args)[0] as Json),
   };
 }

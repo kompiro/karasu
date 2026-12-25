@@ -30,10 +30,10 @@ jobs:
             check: wasm-parity
           - part: rendering
             check: wasm-parity:render
-          # Whole models: their pages, tables and styles, until all units are ported.
+          # Whole models: their pages, tables and styles. The units that are ported so far.
           - part: models
             check: wasm-parity:model
-            units: none
+            units: --unit system-pages
     # Ubicloud runner (ADR-1890): compute-bound verification, no credentials.
     runs-on: ubicloud-standard-4-ubuntu-2404
     timeout-minutes: 20
@@ -77,7 +77,6 @@ jobs:
         run: pnpm run ${{ matrix.check }} --self-test
 
       - name: Compare with the TypeScript version
-        if: matrix.units != 'none'
         run: pnpm run ${{ matrix.check }} ${{ matrix.units }}
 
   check:

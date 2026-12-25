@@ -4,12 +4,13 @@
 use serde_json::value::RawValue;
 
 use super::collapse_stub::Remap;
-use super::edge_key::edge_style_key;
 use super::external_columns::{ColumnSide, SideColumns};
 use super::geometry::{Point, Rect};
 use super::layer_assignment::Layers;
 use super::layout_types::{ContainerRect, EdgeDetail, ExpandedFrames, LayoutEdge, Nodes};
-use super::view_slice::{CardEdge, EdgeAt, EdgeDetails, KrsEdge, Model, ViewSlice};
+use crate::view::edge_key::edge_style_key;
+use crate::view::model::{CardEdge, EdgeAt, KrsEdge, Model};
+use crate::view::view_slice::{EdgeDetails, ViewSlice};
 
 /// What the edges of a canvas are anchored on.
 pub struct EdgeAnchors<'a> {
