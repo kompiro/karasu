@@ -6,6 +6,7 @@ import { krsFileOf } from "./krs-file.js";
 import { orgModelOf, orgNodeOf } from "./org-model.js";
 import { deployStylesOf, orgNodeStylesOf, pageOf, pick } from "./page.js";
 import { restoreKrsFile, restoreStyleSheet } from "./restore.js";
+import { styleSheetOf } from "./style-sheet.js";
 
 let instance;
 /** What the running `parseKrs` was given to judge link URLs with. */
@@ -427,4 +428,21 @@ export function renderTeamDependencyGraph(report, options = {}) {
 export function systemPages(file, pages) {
   const { file: own, tables } = krsFileOf(file);
   return { ...callWithJson("system_pages", { file: own, pages }), tables };
+}
+
+/**
+ * The styles of a model: for the comparison, and gone when `compile` is ported. `unitsOf`
+ * answers the deploy units of the file in the order the deploy view has them.
+ */
+export function resolvedStyles(file, sheets, options, unitsOf, pages) {
+  const { theme, annotationBadgeLabels, displayMode } = options;
+  const { file: own, tables } = krsFileOf(file);
+  const places = new Map(tables.units.map((unit, at) => [unit, at]));
+  const input = {
+    file: own,
+    sheets: sheets.map(styleSheetOf),
+    ...{ theme, annotationBadgeLabels, displayMode, pages },
+    units: unitsOf(file).map((unit) => places.get(unit)),
+  };
+  return { ...callWithJson("resolved_styles", input), tables };
 }

@@ -155,6 +155,11 @@ entry_point!(
     system_pages,
     answers::system_pages
 );
+entry_point!(
+    /// The styles of a model, given with the sheets as JSON, for the comparison.
+    resolved_styles,
+    answers::styles
+);
 
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "host")]

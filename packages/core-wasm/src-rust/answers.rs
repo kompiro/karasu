@@ -19,6 +19,7 @@ use crate::render::org_tree_renderer::OrgTreeCall;
 use crate::render::render_call::{RenderAnswer, RenderCall};
 use crate::render::routing_call::{RoutingAnswer, RoutingCall};
 use crate::render::team_dependency_graph::TeamGraphCall;
+use crate::resolver::styles_call::{StylesAnswer, StylesCall};
 use crate::tokens::{Token, TokenType};
 use crate::view::system_pages::{SystemPagesAnswer, SystemPagesCall};
 
@@ -130,6 +131,10 @@ pub fn team_graph(input: &str) -> Result<String, String> {
 
 pub fn system_pages(input: &str) -> Result<SystemPagesAnswer, String> {
     of_json(input, SystemPagesCall::run)
+}
+
+pub fn styles(input: &str) -> Result<StylesAnswer, String> {
+    of_json(input, StylesCall::run)
 }
 
 #[cfg(test)]

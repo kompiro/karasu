@@ -6,7 +6,10 @@ use serde::Deserialize;
 
 use super::palette::Palette;
 use super::svg_builder::{Element, px};
-use crate::style::cascade::{ColorSheet, FlatRule, flatten_sheets_in_cascade_order, merge_colors};
+use crate::style::cascade::{
+    FlatRule, StyleSheet, flatten_sheets_in_cascade_order, merge_in_cascade_order,
+};
+use crate::style::property_schema::Property;
 use crate::view::krs_file::{LegendBlock, LegendEntry, LegendTarget};
 
 const LEFT_PAD: f64 = 24.0;
@@ -27,7 +30,7 @@ pub struct LegendOptions {
     /// What the canvas shows. Without it the author's legends are drawn only above
     /// that of the selected facets, as those of a system.
     view_scope: Option<String>,
-    style_sheets: Vec<ColorSheet>,
+    style_sheets: Vec<StyleSheet>,
     usage: Option<LegendUsage>,
 }
 
@@ -59,13 +62,13 @@ impl LegendTarget {
     fn is_matched_by(&self, rule: &FlatRule) -> bool {
         let selector = &rule.selector;
         match self {
-            Self::Annotation { name } => selector.annotations.contains(name),
-            Self::Tag { name } => selector.tags.contains(name),
+            Self::Annotation { name } => selector.annotations.iter().any(|own| own == name),
+            Self::Tag { name } => selector.tags.iter().any(|own| own == name),
             Self::Selector { selector: name } => match name.strip_prefix('#') {
                 // A rule that names the kind too may not be for this node, whose kind
                 // is not known here.
                 Some(id) => selector.id.as_deref() == Some(id) && selector.node_type.is_none(),
-                None => !name.starts_with('.') && selector.node_type.as_ref() == Some(name),
+                None => !name.starts_with('.') && selector.node_type.as_deref() == Some(name),
             },
         }
     }
@@ -136,13 +139,15 @@ impl LegendOptions {
         palette: &'static Palette,
     ) -> Option<&'a str> {
         let matching = rules.iter().filter(|rule| target.is_matched_by(rule));
-        let colors = merge_colors(matching);
+        let colors = merge_in_cascade_order(matching);
         // What has no fill is known by its border.
-        let fill = match colors.background {
-            Some("transparent") => colors.border,
+        let fill = match colors.get(Property::BackgroundColor) {
+            Some("transparent") => colors.get(Property::BorderColor),
             fill => fill,
         };
-        let painted = fill.or(colors.badge).filter(|color| !color.is_empty());
+        let painted = fill
+            .or(colors.get(Property::BadgeColor))
+            .filter(|color| !color.is_empty());
         let is_used = || self.usage.as_ref().is_some_and(|usage| usage.has(target));
         painted.or_else(|| is_used().then_some(palette.legend_muted))
     }

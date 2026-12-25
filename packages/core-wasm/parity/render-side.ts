@@ -18,6 +18,7 @@ import {
   resolveLabelPlacements,
   runRoutingChain,
 } from "../src/index.js";
+import { styles as stylesOf } from "./styles.ts";
 import { systemPages } from "./system-pages.ts";
 
 export function renderSide(): RenderSide {
@@ -49,6 +50,7 @@ export function renderSide(): RenderSide {
     "team-graph": (args) => ({
       svg: renderTeamDependencyGraph(...(args as Parameters<typeof renderTeamDependencyGraph>)),
     }),
+    styles: (args) => stylesOf(...(restoreModel(args) as Parameters<typeof stylesOf>)),
     "system-pages": (args) => systemPages(restoreModel(args)[0] as Json),
   };
 }
