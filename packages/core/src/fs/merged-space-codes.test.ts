@@ -1,8 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { InMemoryFileSystemProvider } from "./in-memory-provider";
-import type { ImportForm, NamedEntryForm } from "./import-form";
+import {
+  importFormOf,
+  namedEntryFormOf,
+  type ImportForm,
+  type NamedEntryForm,
+} from "./import-form";
 import { MERGED_SPACE_REFERENCE_CODES, type MergedSpaceReferenceCode } from "./merged-space-codes";
 import { compileProject } from "../compile/compile";
+import { Parser } from "../parser/parser";
 
 // Every diagnostic the resolver decides on the merged model only, run as a
 // two-file model through the surface users reach (`compileProject`), across
@@ -19,7 +25,7 @@ import { compileProject } from "../compile/compile";
 // The import shapes are keyed by the forms the resolver switches on
 // (`ImportForm` and `NamedEntryForm`), so a form added there does not typecheck
 // until it has an entry here, its shapes run through every row, and a test below
-// fails while a form or an entry form has no row.
+// fails while a form or an entry form has no row, or a row of another form.
 
 interface Fixture {
   /** The importing file's own declarations. */
@@ -247,14 +253,22 @@ describe("every merged-model diagnostic is decided once across files (TPL-2032, 
     expect(Object.keys(FIXTURES).sort()).toEqual([...MERGED_SPACE_REFERENCE_CODES].sort());
   });
 
-  // An entry of the tables can be empty, or build nothing for any fixture.
-  const perForm: [form: string, shapes: Shape[]][] = [
-    ...Object.entries(FORM_SHAPES).map(([f, s]): [string, Shape[]] => [f, Object.values(s)]),
-    ...Object.entries(NAMED_SHAPES).map(([f, s]): [string, Shape[]] => [`named, ${f}`, [s]]),
-  ];
-  it.each(perForm)("the import form %s has a row", (_form, shapes) => {
-    expect(ROWS.filter((row) => shapes.includes(row.shape))).not.toEqual([]);
+  // An entry of the tables can be empty, build nothing, or write another form.
+  const importsOf = (shapes: Shape[]) =>
+    ROWS.filter((row) => shapes.includes(row.shape)).flatMap(
+      (row) => Parser.parse(row.built.files["index.krs"]).value.nodeImports,
+    );
+  it.each(Object.entries(FORM_SHAPES))("the form %s has rows, all of that form", (form, shapes) => {
+    const forms = importsOf(Object.values(shapes)).map(importFormOf);
+    expect([...new Set<string>(forms)]).toEqual([form]);
   });
+  it.each(Object.entries(NAMED_SHAPES))(
+    "the entry form %s has rows, all of that form",
+    (form, shape) => {
+      const entries = importsOf([shape]).flatMap((i) => i.ids);
+      expect([...new Set<string>(entries.map(namedEntryFormOf))]).toEqual([form]);
+    },
+  );
 
   // A fixture whose imported file draws the code on its own proves nothing
   // about the merge.

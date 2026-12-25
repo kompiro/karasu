@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { InMemoryFileSystemProvider } from "./in-memory-provider";
-import type { ImportForm } from "./import-form";
+import { importFormOf, type ImportForm } from "./import-form";
 import { ImportResolver, type ResolvedProject } from "./import-resolver";
 import { Parser } from "../parser/parser";
 import { createEmptyKrsFile } from "../types/ast";
@@ -136,6 +136,10 @@ const FORMS = {
 } satisfies Record<ImportForm, FormCase>;
 
 const FORM_CASES: FormCase[] = Object.values(FORMS);
+
+it.each(Object.entries(FORMS))("the %s case is an import of that form", (form, { line }) => {
+  expect(Parser.parse(line).value.nodeImports.map(importFormOf)).toEqual([form]);
+});
 
 /** Each form as the only import of the file. */
 const ONCE: Record<string, Shape> = Object.fromEntries(
