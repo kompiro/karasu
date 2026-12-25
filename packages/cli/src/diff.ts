@@ -7,7 +7,7 @@ import {
   compileOrgDiff,
   compileSystemDiff,
 } from "@karasu-tools/core";
-import type { DiagramType } from "@karasu-tools/core";
+import type { DiagramType, Diagnostic } from "@karasu-tools/core";
 import { diagLocFormatter, relatedLines, resolveKrsFileOrExit } from "./compile-system-view.js";
 import { diagnosticParts } from "./i18n.js";
 import { NodeFileSystemProvider } from "./node-fs.js";
@@ -124,24 +124,21 @@ async function compileAndWrite(
   const errors = result.diagnostics.filter((d) => d.severity === "error");
   const diagWarnings = result.diagnostics.filter((d) => d.severity === "warning");
 
-  // Core positions are 1-based already; print them as they are (#2715).
-  for (const d of errors) {
-    const loc = d.loc ? `${d.loc.start.line}:${d.loc.start.column}` : "";
-    const { tag, message } = diagnosticParts("Error", d);
-    process.stderr.write(`${tag}: ${loc} ${message}\n`);
-  }
   // The other place a diagnostic points at is usually in another file, so its
   // line names one. Either entry can be that file.
   const beforeLocOf = diagLocFormatter(beforeAbs, beforeDisplayPath);
   const afterLocOf = diagLocFormatter(afterAbs, afterDisplayPath);
-  for (const d of diagWarnings) {
+  const print = (word: string, d: Diagnostic) => {
+    // Core positions are 1-based already; print them as they are (#2715).
     const loc = d.loc ? `${d.loc.start.line}:${d.loc.start.column}` : "";
-    const { tag, message, related } = diagnosticParts("Warning", d);
+    const { tag, message, related } = diagnosticParts(word, d);
     process.stderr.write(
       `${tag}: ${loc} ${message}\n` +
         relatedLines(related, (r) => (r.loc.file === beforeAbs ? beforeLocOf(r) : afterLocOf(r))),
     );
-  }
+  };
+  for (const d of errors) print("Error", d);
+  for (const d of diagWarnings) print("Warning", d);
   // Warnings are the after model's, once per diff (#2879), so they can name
   // their file the way `render` does: the after entry by its resolved path
   // (a directory's index.krs, `-` for stdin), any file it imports by its own
@@ -158,7 +155,7 @@ async function compileAndWrite(
 
 interface DiffCompileResult {
   svg: string;
-  diagnostics: import("@karasu-tools/core").Diagnostic[];
+  diagnostics: Diagnostic[];
   warnings: import("@karasu-tools/core").Warning[];
 }
 

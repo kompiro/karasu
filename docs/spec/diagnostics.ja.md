@@ -126,7 +126,8 @@ theme.krs.style:1:18 error[KRS086]: Invalid hex color ...
 - ID は下の表の `ID` 列で引く。
 - 行のそれ以外はコマンドごとの形のまま変えない。位置（*ソース位置* を参照）、
   severity の語の位置と綴り、locale に従うメッセージである。
-- ID の無い行はカタログの診断ではない。引数についての通知、`translate` の警告、
+- 字下げした行は、その上の診断に属する。`related` の場所（*ソース位置* を参照）である。
+- それ以外の ID の無い行はカタログの診断ではない。引数についての通知、`translate` の警告、
   `karasu fmt` の `Cannot format: ...` がこれに当たる。
 - 行は人向けである。形はマイナーリリースで変わりうる（CHANGELOG で知らせる）ので、
   スクリプトは行を解析しない。
@@ -209,7 +210,7 @@ stdout に出し、カタログの行を stderr に出さない:
 | `node-not-in-context` | KRS010 | error | 論理ノードが、その親の **含められるもの** 列に載っていない入れ子で宣言されている（例: `service` 直下の `usecase`）。ノードは subtree ごとモデルから除かれる。後続は通常どおりパースされ、そのノードへの参照は §S6 で報告される。言語 v1.x ではノードを保持する warning だったが、`.krs language v2.0` から error（[#2924](https://github.com/kompiro/karasu/issues/2924)）。 |
 | `legend-not-top-level` | KRS011 | error | `legend` ブロックがトップレベル以外で宣言されている。 |
 | `top-level-declaration` | KRS012 | error | `user` またはエッジが `system` ブロック内ではなくトップレベルで宣言されている。 |
-| `system-property-conflict` | KRS013 | warning | merge された import 間で `system` の `label` / `description` が衝突する。 |
+| `system-property-conflict` | KRS013 | warning | merge された import 間で `system`・`deploy`・`organization` の `label` / `description` が衝突する。 |
 | `cyclic-dependency` | KRS014 | warning | sync edge（`->`）が依存の循環を形成する。 |
 
 > Related TPLs: [TPL-2542](../test-perspectives/TPL-2542-sugar-form-shares-one-ast-and-element-ranges.md)（同じ意味を 2 通りで書けるようにしたら、両形が同一 AST に落ちること・二重記述に専用の診断があることを同じ PR で固定する。`duplicate-edge-label` はその診断側）。

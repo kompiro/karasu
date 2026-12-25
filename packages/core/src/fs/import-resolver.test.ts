@@ -3459,6 +3459,7 @@ system Shop {
 import "./facets.krs"
 
 system Next {
+  label "Next"
   service Search
 }
 facet pii {
@@ -3469,8 +3470,12 @@ facet pii {
       // `user Stray` is a per-file parse diagnostic; the second `Search` loses
       // the id to the entry's, so `node-id-multiple-locations` anchors here.
       await fs.writeFile(LEGACY, `${padding}\nsystem Legacy {\n  service Search\n}\nuser Stray\n`);
-      // The entry declares `pii` first, so the duplicate is this one.
-      await fs.writeFile(FACETS, `${padding}\nfacet pii {\n  label "Personal data"\n}\n`);
+      // The entry declares `pii` first, so the duplicate is this one. Its label
+      // for `Next` loses to the entry's, which the conflict's `related` points at.
+      await fs.writeFile(
+        FACETS,
+        `${padding}\nfacet pii {\n  label "Personal data"\n}\nsystem Next {\n  label "Old"\n}\n`,
+      );
     });
 
     it("names the imported file on a per-file parse diagnostic", async () => {
@@ -3496,24 +3501,33 @@ facet pii {
     // it lands, which a per-code assertion would not do.
     it("gives every located diagnostic a file whose text resolves its position", async () => {
       const result = await resolver.resolve(ENTRY);
-      const located = result.diagnostics.filter((d) => d.loc !== undefined);
+      const located = result.diagnostics.flatMap(({ code, loc, related = [] }) => [
+        ...(loc ? [{ code: code as string, loc }] : []),
+        ...related.map((r) => ({ code: `${code} (${r.role})`, loc: r.loc })),
+      ]);
 
-      // Not vacuous: all three kinds of producer are represented.
+      // Not vacuous: every kind of producer is represented, `related` too (#3762).
       expect(new Set(located.map((d) => d.code))).toEqual(
-        new Set(["top-level-declaration", "node-id-multiple-locations", "duplicate-facet-id"]),
+        new Set([
+          "top-level-declaration",
+          "node-id-multiple-locations",
+          "duplicate-facet-id",
+          "system-property-conflict",
+          "system-property-conflict (kept)",
+        ]),
       );
       // Each row keeps its code, so a failure names the diagnostic that broke.
       const claimed = located.map((d) => ({
         code: d.code,
-        line: d.loc!.start.line,
-        column: d.loc!.start.column,
+        line: d.loc.start.line,
+        column: d.loc.start.column,
       }));
       const resolved = await Promise.all(
         located.map(async (d) => ({
           code: d.code,
-          ...(d.loc!.file === undefined
+          ...(d.loc.file === undefined
             ? { line: undefined, column: undefined }
-            : positionAt(await fs.readFile(d.loc!.file), d.loc!.start.offset)),
+            : positionAt(await fs.readFile(d.loc.file), d.loc.start.offset)),
         })),
       );
       expect(resolved).toEqual(claimed);
