@@ -24,7 +24,8 @@ on:
       - "tpl.config.json"
       - ".github/workflows/at-check-coverage.yml"
   # Narrower than the list above on purpose: on a push to main `ci.yml` has no
-  # path filter and runs every check the docs-only paths need.
+  # path filter and runs the other checks. This list keeps what the AT marker
+  # check reads, which `ci.yml` does not run.
   push:
     branches: [main]
     paths:
@@ -35,9 +36,6 @@ on:
       # pre-push glob already draws this line (Issue #1680); CI draws the same
       # one (TPL-1480, #3040).
       - "packages/e2e/tests/**"
-      # The two record guards below reach the other record directories too, so a
-      # PR touching only those still runs them: `ci.yml`, which runs both, is
-      # filtered out on a docs-only PR.
       - "docs/design/**"
       - "scripts/lint/record-source-paths.ts"
       # `tpl:validate` owns docs/test-perspectives (Issue #2810).
