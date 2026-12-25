@@ -2,8 +2,9 @@ import type { Diagnostic, NodeMetadata, PhysicalTargetIndex, Warning } from "@ka
 
 /**
  * Compute a compact fingerprint over the user-visible parts of a compile
- * result (rendered SVG + warnings + diagnostics). Used by view hooks to
- * decide whether to publish a fresh state into React.
+ * result (rendered SVG + warnings + diagnostics, and what the view publishes
+ * beside them). Used by view hooks to decide whether to publish a fresh state
+ * into React.
  *
  * The earlier optimization compared only `result.svg`, which incorrectly
  * skipped state updates when warnings or diagnostics changed but the
@@ -15,9 +16,10 @@ import type { Diagnostic, NodeMetadata, PhysicalTargetIndex, Warning } from "@ka
  *
  * Implementation note: this is a **plain string concatenation**, not a
  * hash. It allocates roughly the size of the SVG plus the JSON encoding
- * of warnings/diagnostics on every successful compile, which suits
- * karasu's typical graph size (single-digit MB SVGs at most). A
- * cryptographic hash is unnecessary — the only consumer is `===`
+ * of the other parts on every successful compile, and takes a small fraction
+ * of the compile's own time. In a large model the `model` part outgrows the
+ * SVG, which draws only the open level. A cryptographic hash is unnecessary:
+ * the only consumer is `===`
  * inside the same JS realm.
  *
  * Failure-path semantics: the shared `useDebouncedCompile` does **not** reset
@@ -55,6 +57,14 @@ export function computeViewResultFingerprint(args: {
    * in for the matrix to see it.
    */
   physicalTargets?: PhysicalTargetIndex;
+  /**
+   * Optional. The other state the view publishes beside its drawing. An edit
+   * can change it alone: an empty model and an org-only one both draw "No
+   * nodes to render" in the system view, and a usecase added below the open
+   * level draws nothing. Without it the tab switch, the Group-by menu, the
+   * outline and the CRUD matrix keep the previous model's values (#4314).
+   */
+  model?: object;
 }): string {
   // U+001F (Unit Separator) cannot appear in JSON-encoded strings —
   // JSON.stringify escapes control characters — and karasu's SVG output
@@ -67,7 +77,19 @@ export function computeViewResultFingerprint(args: {
     ? JSON.stringify(Array.from(args.nodeMetadataByPath.entries()))
     : "";
   const targetsSegment = args.physicalTargets ? physicalTargetsSignature(args.physicalTargets) : "";
-  return `${args.svg}${SEP}${JSON.stringify(args.warnings)}${SEP}${JSON.stringify(args.diagnostics)}${SEP}${metadataSegment}${SEP}${byPathSegment}${SEP}${targetsSegment}`;
+  const modelSegment = args.model ? modelSignature(args.model) : "";
+  return `${args.svg}${SEP}${JSON.stringify(args.warnings)}${SEP}${JSON.stringify(args.diagnostics)}${SEP}${metadataSegment}${SEP}${byPathSegment}${SEP}${targetsSegment}${SEP}${modelSegment}`;
+}
+
+/**
+ * JSON with maps spelled out, and without source positions: moving a block down
+ * a line changes nothing the views show, and must not cost a re-render.
+ */
+function modelSignature(model: object): string {
+  return JSON.stringify(model, (key, value: unknown) => {
+    if (key === "loc") return undefined;
+    return value instanceof Map ? Array.from(value.entries()) : value;
+  });
 }
 
 /** What the matrix shows of the target index: keys, kinds and labels, without source positions. */
