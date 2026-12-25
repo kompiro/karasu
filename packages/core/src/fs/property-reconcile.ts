@@ -264,9 +264,10 @@ export class PropertyReconciler {
   /**
    * One `system-property-conflict` per value that lost, naming the value the
    * merged model ended with and anchored on the losing declaration (the one to
-   * edit). Reads the blocks `merged` holds, so only merges that reached the
-   * model count. Infra is left out: S4.5 keeps its conflicts silent. Call once,
-   * after the merge.
+   * edit). `related` points at the declaration the value in use came from. Reads
+   * the blocks `merged` holds, so only merges that reached the model count.
+   * Infra is left out: S4.5 keeps its conflicts silent. Call once, after the
+   * merge.
    */
   reportConflicts(merged: KrsFile): void {
     type Block = ReconciledBlock & { label?: string; properties?: { description?: string } };
@@ -286,6 +287,7 @@ export class PropertyReconciler {
             code: "system-property-conflict",
             params: { blockId: block.id, blockKind, property, chosen, ignored },
             loc: origin.loc,
+            related: [{ role: "kept", loc: this.originOf(block, property).loc }],
           });
         }
       }

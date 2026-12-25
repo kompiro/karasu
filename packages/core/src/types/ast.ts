@@ -6,6 +6,7 @@ import type { ResourceOperation } from "../spec/operations.js";
 import type { DIAGNOSTIC_SEVERITY } from "./diagnostic-severity.js";
 import type { EdgeDiagnosticParams } from "./edge-diagnostic-params.js";
 import type { ImportDiagnosticParams } from "./import-diagnostic-params.js";
+import type { RelatedLocation } from "./related-location.js";
 import type { RenderDiagnosticParams } from "./render-diagnostic-params.js";
 
 export type LogicalNodeKind =
@@ -956,9 +957,6 @@ export type DiagnosticCode = keyof DiagnosticParamsByCode;
 /**
  * Discriminated union over `code`. Destructuring by `code` narrows `params`
  * to the right shape automatically.
- *
- * Prior shape carried `message: string` — removed in Phase B.2 of the i18n
- * rollout (see ADR-34).
  */
 export type Diagnostic = {
   [K in DiagnosticCode]: {
@@ -966,6 +964,8 @@ export type Diagnostic = {
     code: K;
     params: DiagnosticParamsByCode[K];
     loc?: SourceRange;
+    /** Other declarations it is about, beside the one at `loc` (#3762). */
+    related?: RelatedLocation[];
   };
 }[DiagnosticCode];
 

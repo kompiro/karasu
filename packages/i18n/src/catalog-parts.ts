@@ -4,6 +4,11 @@ import { firstRunEn, firstRunJa, type FirstRunTranslations } from "./first-run.j
 import { permalinkEn, permalinkJa, type PermalinkTranslations } from "./permalink.js";
 import { previewEn, previewJa, type PreviewTranslations } from "./preview.js";
 import {
+  relatedLocationEn,
+  relatedLocationJa,
+  type RelatedLocationTranslations,
+} from "./related-location.js";
+import {
   translateWarningEn,
   translateWarningJa,
   type TranslateWarningTranslations,
@@ -23,6 +28,7 @@ export type PartTranslations = FirstRunTranslations &
   PhysicalRefTranslations &
   FileTreeTranslations &
   PreviewTranslations &
+  RelatedLocationTranslations &
   TranslateWarningTranslations;
 
 export const partsEn: PartTranslations = {
@@ -33,6 +39,7 @@ export const partsEn: PartTranslations = {
   ...physicalRefsEn,
   ...fileTreeEn,
   ...previewEn,
+  ...relatedLocationEn,
   ...translateWarningEn,
 };
 
@@ -44,5 +51,6 @@ export const partsJa: Partial<PartTranslations> = {
   ...physicalRefsJa,
   ...fileTreeJa,
   ...previewJa,
+  ...relatedLocationJa,
   ...translateWarningJa,
 };

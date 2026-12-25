@@ -54,10 +54,23 @@ export function diagLocFormatter(
   entryLabel: string = filePath,
 ): (d: { loc?: Diagnostic["loc"] }) => string {
   const locate = diagLocator(filePath, entryLabel);
-  return (d) => {
-    const { file, line, column } = locate(d);
-    return line === undefined ? file : `${file}:${line}:${column}`;
-  };
+  return (d) => joinLocation(locate(d));
+}
+
+/** `<file>:<line>:<column>`, or the file alone for a finding without a position. */
+export function joinLocation({ file, line, column }: DiagLocation): string {
+  return line === undefined ? file : `${file}:${line}:${column}`;
+}
+
+/**
+ * The lines under a diagnostic's own, one for each other place it points at
+ * (#3762). `locOf` spells a place the way the command spells the diagnostic's own.
+ */
+export function relatedLines<T extends { message: string }>(
+  related: readonly T[],
+  locOf: (r: T) => string,
+): string {
+  return related.map((r) => `  ${locOf(r)}: ${r.message}\n`).join("");
 }
 
 /** Where {@link diagLocFormatter} points, as fields (`karasu check --format json`). */
@@ -209,8 +222,8 @@ function reportErrorsOrExit(diagnostics: readonly Diagnostic[], filePath: string
   const errors = diagnostics.filter((d) => d.severity === "error");
   const locOf = diagLocFormatter(filePath);
   for (const d of errors) {
-    const { tag, message } = diagnosticParts("Error", d);
-    process.stderr.write(`${tag}: ${locOf(d)}: ${message}\n`);
+    const { tag, message, related } = diagnosticParts("Error", d);
+    process.stderr.write(`${tag}: ${locOf(d)}: ${message}\n${relatedLines(related, locOf)}`);
   }
   if (errors.length > 0) {
     process.exit(1);

@@ -7,8 +7,8 @@ import {
   compileOrgDiff,
   compileSystemDiff,
 } from "@karasu-tools/core";
-import type { DiagramType } from "@karasu-tools/core";
-import { resolveKrsFileOrExit } from "./compile-system-view.js";
+import type { DiagramType, Diagnostic } from "@karasu-tools/core";
+import { diagLocFormatter, relatedLines, resolveKrsFileOrExit } from "./compile-system-view.js";
 import { diagnosticParts } from "./i18n.js";
 import { NodeFileSystemProvider } from "./node-fs.js";
 import { writeOutput } from "./output.js";
@@ -47,8 +47,9 @@ export async function diff(
   try {
     let beforeAbs: string;
     let afterAbs: string;
-    // How warnings name the after entry: its resolved file (a directory's
+    // How the output names each entry: its resolved file (a directory's
     // index.krs), or `-` for stdin.
+    let beforeDisplayPath: string;
     let afterDisplayPath: string;
     // The stdin side is written next to the *other* side's file, so the most
     // common `git diff` use case (compare a working-tree file to a committed
@@ -67,10 +68,12 @@ export async function diff(
       afterDisplayPath = after.displayPath;
       stdinTempFile = await materializeStdin(dirname(afterAbs), "before");
       beforeAbs = stdinTempFile;
+      beforeDisplayPath = STDIN_TOKEN;
     } else if (afterArg === STDIN_TOKEN) {
       const before = await resolveKrsFileOrExit(beforeArg, "before file not found");
       if (before === undefined) return;
       beforeAbs = before.absolutePath;
+      beforeDisplayPath = before.displayPath;
       stdinTempFile = await materializeStdin(dirname(beforeAbs), "after");
       afterAbs = stdinTempFile;
       afterDisplayPath = STDIN_TOKEN;
@@ -80,10 +83,11 @@ export async function diff(
       const after = await resolveKrsFileOrExit(afterArg, "after file not found");
       if (after === undefined) return;
       beforeAbs = before.absolutePath;
+      beforeDisplayPath = before.displayPath;
       afterAbs = after.absolutePath;
       afterDisplayPath = after.displayPath;
     }
-    ok = await compileAndWrite(beforeAbs, afterAbs, afterDisplayPath, options);
+    ok = await compileAndWrite(beforeAbs, afterAbs, beforeDisplayPath, afterDisplayPath, options);
   } finally {
     if (stdinTempFile) {
       await rm(stdinTempFile, { force: true });
@@ -101,6 +105,7 @@ export async function diff(
 async function compileAndWrite(
   beforeAbs: string,
   afterAbs: string,
+  beforeDisplayPath: string,
   afterDisplayPath: string,
   options: DiffOptions,
 ): Promise<boolean> {
@@ -119,17 +124,21 @@ async function compileAndWrite(
   const errors = result.diagnostics.filter((d) => d.severity === "error");
   const diagWarnings = result.diagnostics.filter((d) => d.severity === "warning");
 
-  // Core positions are 1-based already; print them as they are (#2715).
-  for (const d of errors) {
+  // The other place a diagnostic points at is usually in another file, so its
+  // line names one. Either entry can be that file.
+  const beforeLocOf = diagLocFormatter(beforeAbs, beforeDisplayPath);
+  const afterLocOf = diagLocFormatter(afterAbs, afterDisplayPath);
+  const print = (word: string, d: Diagnostic) => {
+    // Core positions are 1-based already; print them as they are (#2715).
     const loc = d.loc ? `${d.loc.start.line}:${d.loc.start.column}` : "";
-    const { tag, message } = diagnosticParts("Error", d);
-    process.stderr.write(`${tag}: ${loc} ${message}\n`);
-  }
-  for (const d of diagWarnings) {
-    const loc = d.loc ? `${d.loc.start.line}:${d.loc.start.column}` : "";
-    const { tag, message } = diagnosticParts("Warning", d);
-    process.stderr.write(`${tag}: ${loc} ${message}\n`);
-  }
+    const { tag, message, related } = diagnosticParts(word, d);
+    process.stderr.write(
+      `${tag}: ${loc} ${message}\n` +
+        relatedLines(related, (r) => (r.loc.file === beforeAbs ? beforeLocOf(r) : afterLocOf(r))),
+    );
+  };
+  for (const d of errors) print("Error", d);
+  for (const d of diagWarnings) print("Warning", d);
   // Warnings are the after model's, once per diff (#2879), so they can name
   // their file the way `render` does: the after entry by its resolved path
   // (a directory's index.krs, `-` for stdin), any file it imports by its own
@@ -146,7 +155,7 @@ async function compileAndWrite(
 
 interface DiffCompileResult {
   svg: string;
-  diagnostics: import("@karasu-tools/core").Diagnostic[];
+  diagnostics: Diagnostic[];
   warnings: import("@karasu-tools/core").Warning[];
 }
 

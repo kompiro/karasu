@@ -462,6 +462,32 @@ describe("DiagnosticsPanel location", () => {
     });
   });
 
+  // #3762: each other place goes by the rule the row's own position follows.
+  it("shows the other place a diagnostic points at on a line of its own", async () => {
+    const overruled: Diagnostic = {
+      severity: "warning",
+      code: "system-property-conflict",
+      params: {
+        blockId: "Shop",
+        blockKind: "system",
+        property: "label",
+        chosen: "Shop",
+        ignored: "Store",
+      },
+      loc: at(1, "/projects/shop/lib.krs"),
+      related: [{ role: "kept", loc: at(3, MODEL) }],
+    };
+    const below = async (locale: "en" | "ja") => {
+      const { container } = await renderOpen(panel({ diagnostics: [overruled] }), locale);
+      expect(items(container)[0]?.textContent).toContain("lib.krs:1: ");
+      const lines = container.querySelectorAll(".diagnostics-panel__details > div");
+      cleanup();
+      return Array.from(lines, (el) => el.textContent);
+    };
+    expect(await below("en")).toEqual(["Line 3: the value in use is declared here"]);
+    expect(await below("ja")).toEqual(["3 行目: 採用された値の宣言"]);
+  });
+
   // Same code, same message, same offset, two files: an offset key would
   // collide, and the location is what tells a reader which is which.
   it("lists same-offset findings from two files as two items", async () => {

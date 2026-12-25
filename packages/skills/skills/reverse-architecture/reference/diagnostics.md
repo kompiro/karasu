@@ -93,6 +93,13 @@ and the document they index into.
   `duplicate-node-in-deploy` and `duplicate-team-in-organization` when an import
   brings the second declaration: the one the entry's model leaves out. The
   same error is given once, however many files import both.
+- **`related` names the other declarations a diagnostic is about.** Each entry
+  has a position of its own, by the same rules as `loc`, and a `role` that says
+  what the declaration is to the diagnostic. The one role so far is `kept`: the
+  declaration whose value the merged model uses. `system-property-conflict`
+  carries it, beside the `loc` of the declaration that lost; no other diagnostic
+  has a `related` yet. Like `loc`, it points at the block that declares the
+  value.
 
 Each surface prints a location as follows.
 
@@ -104,6 +111,17 @@ Each surface prints a location as follows.
 | LSP                                                                 | The document's own range, 0-based. The LSP is single-document, so no `file` arises.                                                                                                                                                                                                                                                                    |
 
 > Related TPLs: [TPL-2715](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-2715-source-position-carries-its-document.md) (a position is an address only together with the document it indexes, so the parse attaches the file where ranges are built and every surface reads it from there).
+
+A `related` place goes on a line of its own under the diagnostic: indented in
+the CLI, among the supporting lines in the app. The location is spelled as in the
+table, except that `karasu diff` names the file here too (the entry of either
+side as the user typed it, `-` when it was read from stdin). The LSP shows none:
+it reads one document, and what sets `related` is decided across files.
+
+```text
+Warning[KRS013]: lib.krs:1:1: system "Shop" label conflict — using "Shop", ignoring "Store"
+  index.krs:3:1: the value in use is declared here
+```
 
 ## How a diagnostic is shown
 
@@ -123,8 +141,10 @@ theme.krs.style:1:18 error[KRS086]: Invalid hex color ...
 - The rest of the line keeps each command's form: the location (see _Source
   locations_), the position and spelling of the severity word, and the message,
   which follows the locale.
-- A line without an ID is not a catalog diagnostic: a notice about an argument,
-  a `translate` warning, or `karasu fmt`'s `Cannot format: ...`.
+- An indented line under a catalog diagnostic belongs to it: a `related` place
+  (see _Source locations_).
+- Any other line without an ID is not a catalog diagnostic: a notice about an
+  argument, a `translate` warning, or `karasu fmt`'s `Cannot format: ...`.
 - The lines are for people. Their shape may change in a minor release, announced
   in the CHANGELOG, so a script does not parse them.
 
@@ -157,14 +177,16 @@ JSON document on stdout, and no catalog line on stderr:
       "column": 3,
       "params": { "from": "A", "to": "Ghost", "unresolvedId": "Ghost" },
       "message": "Edge \"A → Ghost\" references unknown node \"Ghost\"; the edge is dropped (the resolved endpoint is kept)",
-      "details": []
+      "details": [],
+      "related": []
     }
   ]
 }
 ```
 
 - `diagnostics` lists the findings in the order the lines print them. `id`,
-  `code`, `severity`, `params`, `message` and `details` are always present.
+  `code`, `severity`, `params`, `message`, `details` and `related` are always
+  present.
   `code` is a key of `DiagnosticParamsByCode` or a member of `WarningKind`, and
   `params` follows that code's type; neither depends on the locale. `message`
   and `details` follow the locale. `details` holds supporting lines the text
@@ -174,6 +196,11 @@ JSON document on stdout, and no catalog line on stderr:
   without one, which names the entry. `line` and `column` come with a position.
   A `Warning` without a position has none of the three. `file` is spelled as the
   line spells it.
+- `related` lists the other places the diagnostic points at (see _Source
+  locations_) and is `[]` when there are none. Each has `role`, `file`, `line`,
+  `column` and `message`. `role` does not depend on the locale and `message`
+  follows it; `file` is spelled as above. A consumer ignores a `role` it does not
+  know.
 - `errorCount` counts the errors. The exit status is the text form's: readable
   JSON with status `1` means the model has an error, with status `0` that it has
   none.
@@ -210,7 +237,7 @@ cycle.
 | `node-not-in-context`        | KRS010 | error    | A logical node is nested inside a kind whose **May contain** column does not list it (e.g. a `usecase` directly in a `service`). The node is dropped from the model with its subtree; what follows it still parses, and a reference to it is reported under §S6. A warning that kept the node through language v1.x; an error from `.krs language v2.0` ([#2924](https://github.com/kompiro/karasu/issues/2924)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `legend-not-top-level`       | KRS011 | error    | A `legend` block is declared somewhere other than the top level.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `top-level-declaration`      | KRS012 | error    | A `user` or an edge is declared at the top level instead of inside a `system` block.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `system-property-conflict`   | KRS013 | warning  | A `system` `label` / `description` conflicts between merged imports.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `system-property-conflict`   | KRS013 | warning  | The `label` / `description` of a `system`, `deploy` or `organization` conflicts between merged imports.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `cyclic-dependency`          | KRS014 | warning  | Sync edges (`->`) form a dependency cycle.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 > Related TPLs: [TPL-2542](https://github.com/kompiro/karasu/blob/main/docs/test-perspectives/TPL-2542-sugar-form-shares-one-ast-and-element-ranges.md) (once one meaning has two spellings, the same PR pins that both land on one AST and that writing it in both forms at once is diagnosed; `duplicate-edge-label` is that diagnostic).
