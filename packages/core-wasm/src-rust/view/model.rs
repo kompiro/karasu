@@ -1,7 +1,7 @@
 //! The model as tables (`types/ast.ts`), with the fields its readers in Rust need.
 
 use std::borrow::Cow;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::ops::{Index, IndexMut};
 
 use serde::{Deserialize, Serialize};
@@ -23,6 +23,11 @@ pub struct EdgeAt(usize);
 #[serde(transparent)]
 pub struct StorageAt(usize);
 
+/// A place in [`Model::boundaries`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct BoundaryAt(usize);
+
 /// Names a source range the host holds. Copies of one declaration have the same.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -37,6 +42,9 @@ pub struct Model {
     /// What clients store: `ClientResource` as the host wrote it.
     #[serde(default)]
     pub storages: Vec<Value>,
+    /// Those of the top level and of all nodes.
+    #[serde(default)]
+    pub boundaries: Vec<BoundaryBlock>,
 }
 
 /// The lists of a `KrsFile`.
@@ -117,6 +125,14 @@ impl Index<StorageAt> for Model {
     }
 }
 
+impl Index<BoundaryAt> for Model {
+    type Output = BoundaryBlock;
+
+    fn index(&self, at: BoundaryAt) -> &BoundaryBlock {
+        &self.boundaries[at.0]
+    }
+}
+
 impl Index<EdgeAt> for Model {
     type Output = KrsEdge;
 
@@ -133,6 +149,15 @@ pub struct KrsNode {
     pub tags: Option<Vec<String>>,
     #[serde(default)]
     pub annotations: Vec<String>,
+    /// By the annotation, then by the name of the parameter.
+    #[serde(rename = "annotationParams")]
+    pub annotation_params: Option<BTreeMap<String, BTreeMap<String, String>>>,
+    /// The ids of the facets the author put it in.
+    #[serde(default)]
+    pub facets: Vec<String>,
+    /// Those declared in it, for its own canvas.
+    #[serde(default)]
+    pub boundaries: Vec<BoundaryAt>,
     /// Of a card: whether there is something in it.
     #[serde(default, rename = "hasChildren", skip_serializing)]
     pub has_children: bool,
@@ -156,6 +181,13 @@ pub struct KrsNode {
     /// Of a copy a view made: the node of the host it is one of.
     #[serde(skip_deserializing)]
     pub original: Option<NodeAt>,
+}
+
+/// Its members are in the maps of the file.
+#[derive(Clone, Debug, Deserialize)]
+pub struct BoundaryBlock {
+    pub id: String,
+    pub label: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -197,6 +229,11 @@ pub struct ResourceOperation {
 impl KrsNode {
     pub fn has_tag(&self, tag: &str) -> bool {
         has_tag(self.tags.as_deref(), tag)
+    }
+
+    pub fn annotation_param(&self, annotation: &str, name: &str) -> Option<&str> {
+        let params = self.annotation_params.as_ref()?.get(annotation)?;
+        params.get(name).map(String::as_str)
     }
 
     /// The label, or the id where the author gave none.
@@ -298,6 +335,7 @@ pub mod samples {
             nodes: serde_json::from_value(nodes).unwrap(),
             edges: edges.iter().map(edge).collect(),
             storages: Vec::new(),
+            boundaries: Vec::new(),
         };
         let file = FileLists {
             systems: systems.iter().map(|&at| NodeAt(at)).collect(),

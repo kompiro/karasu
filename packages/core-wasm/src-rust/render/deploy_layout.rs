@@ -11,7 +11,7 @@ use super::deploy_unit_grid::{
     CONTAINER_PADDING_BOTTOM, CONTAINER_PADDING_TOP, CONTAINER_PADDING_X, MeasuredUnit, NODE_GAP,
     deploy_unit_description, layout_container_units, measure_deploy_unit, row_height,
 };
-use super::deploy_view::{DeployContainer, DeployGhostEdge, DeployUnit, DeployViewSlice, JOB_KIND};
+use super::deploy_view::{DeployContainer, DeployGhostEdge, DeployViewSlice, JOB_KIND};
 use super::empty_state_labels::EmptyStateLabels;
 use super::geometry::{Point, Rect};
 use super::layer_layout_logics::{Size, grid_column_count, sort_by_barycenter};
@@ -21,6 +21,7 @@ use super::layout_result::LayoutResult;
 use super::layout_types::{
     CardDetail, CardProperties, ContainerRect, FrameDetail, LayoutEdge, LayoutNode, Nodes,
 };
+use crate::view::deploy_model::DeployUnit;
 
 const CONTAINER_GAP: f64 = 48.0;
 const OUTER_PADDING: f64 = 40.0;

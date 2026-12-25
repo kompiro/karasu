@@ -225,5 +225,16 @@ export function systemPages(
   resourceTags: [string, string][];
   /** With all fields the Rust knows. `original` is the node a copy was made of. */
   madeNodes: Record<string, unknown>[];
-  tables: { nodes: object[]; edges: object[]; storages: object[]; locs: object[] };
+  tables: Record<
+    | "nodes"
+    | "edges"
+    | "storages"
+    | "boundaries"
+    | "locs"
+    | "deploys"
+    | "units"
+    | "organizations"
+    | "orgNodes",
+    object[]
+  >;
 };

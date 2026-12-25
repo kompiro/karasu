@@ -1,8 +1,9 @@
 // The pages of a model as the comparison writes them down: `systemPages` of
 // scripts/wasm-parity/render/model-calls.ts, with the answer of the Rust.
-import { eachOfModel, systemPagesOf } from "../../../scripts/wasm-parity/render/model-calls.ts";
-import { isObject, type Json, SAME } from "../../../scripts/wasm-parity/render/render-call.ts";
+import { systemPagesOf } from "../../../scripts/wasm-parity/render/model-calls.ts";
+import { type Json, SAME } from "../../../scripts/wasm-parity/render/render-call.ts";
 import { systemPages as extract } from "../src/index.js";
+import { namesOf } from "./model-names.ts";
 
 const START = { line: 0, column: 0, offset: 0 };
 /** The frame of the blocks without a system, as far as the Rust cannot tell none from empty. */
@@ -49,18 +50,7 @@ function sharedPlaces(slice: Json, isMade: (place: number) => boolean): Map<numb
 }
 
 export function systemPages(file: Json): unknown {
-  const numbers = new Map<object, number>();
-  eachOfModel(file, (item, again) => {
-    if (!again) numbers.set(item, numbers.size);
-  });
-  const own = (item: unknown): unknown => {
-    if (!isObject(item)) return item;
-    const number = numbers.get(item);
-    if (number !== undefined) return { of: number };
-    if (Array.isArray(item)) return item.map(own);
-    return Object.fromEntries(Object.entries(item).map(([k, v]) => [k, own(v)]));
-  };
-
+  const own = namesOf(file);
   const asked = systemPagesOf(rootsOf(file));
   const { pages, madeNodes, tables, resourceLabels, resourceTags } = extract(file, asked);
   const at = (table: readonly object[]) => (place: number) => own(table[place]);
@@ -74,6 +64,7 @@ export function systemPages(file: Json): unknown {
       ...rest,
       children: mapped(rest.children, nodeAt),
       edges: mapped(rest.edges, at(tables.edges)),
+      boundaries: mapped(rest.boundaries, at(tables.boundaries)),
       properties: known(base.properties as Json, {
         ...others,
         resources: mapped(resources, at(tables.storages)),

@@ -2,8 +2,9 @@
 // synchronous. Plain JS with a hand-written .d.ts, so that every bundler and
 // Node read it without a build step.
 import { wasmModule } from "#wasm-module";
-import { modelOf } from "./model.js";
-import { deployStylesOf, orgNodeStylesOf, pageOf, pick, tableOf } from "./page.js";
+import { krsFileOf } from "./krs-file.js";
+import { orgModelOf, orgNodeOf } from "./org-model.js";
+import { deployStylesOf, orgNodeStylesOf, pageOf, pick } from "./page.js";
 import { restoreKrsFile, restoreStyleSheet } from "./restore.js";
 
 let instance;
@@ -349,12 +350,6 @@ export function renderMatrixAsSvg(matrix, options) {
 
 const diffStatesOf = ({ nodeDiffState, edgeDiffState } = {}) => ({ nodeDiffState, edgeDiffState });
 
-/** What the views of an organization read of a team or a member. */
-function orgNodeOf({ kind, id, label, properties }) {
-  const { owns, description, slack, github } = properties;
-  return { kind, id, label, owns, description, slack, github };
-}
-
 export function renderOrgView(slice, styles, displayMode, childLevelLinks, options = {}) {
   const { teams, focusedTeam, focusedPath, teamPaths } = slice;
   const pathOf = (node) =>
@@ -393,19 +388,10 @@ export function renderOrgView(slice, styles, displayMode, childLevelLinks, optio
 
 export function renderOrgTreeView(organizations, expandedTeamIds, options = {}) {
   const { styles, forExport, emptyStateLabels, theme } = options;
-  const table = tableOf();
-  const topTeams = organizations.flatMap(({ id, teams }) =>
-    teams.map((team) => [id, table.placeOf(team)]),
-  );
-  const nodes = [];
-  // The table grows by the children of the nodes the loop comes by.
-  for (const node of table.rows) {
-    nodes.push({ ...orgNodeOf(node), children: node.children?.map(table.placeOf) });
-  }
-  const ids = nodes.map(({ id }) => id);
+  const { org } = orgModelOf(organizations);
+  const ids = org.nodes.map(({ id }) => id);
   const input = {
-    nodes,
-    topTeams,
+    org,
     expandedTeamIds,
     forExport: Boolean(forExport),
     styles: styles && {
@@ -439,6 +425,6 @@ export function renderTeamDependencyGraph(report, options = {}) {
 
 /** The pages of a model: for the comparison, and gone when `compile` is ported. */
 export function systemPages(file, pages) {
-  const { model, lists, tables } = modelOf(file);
-  return { ...callWithJson("system_pages", { model, file: lists, pages }), tables };
+  const { file: own, tables } = krsFileOf(file);
+  return { ...callWithJson("system_pages", { file: own, pages }), tables };
 }

@@ -1,12 +1,12 @@
 //! The inside of a deploy container: the size of a unit's card, and how the units
 //! wrap into rows (`deploy-unit-grid.ts`).
 
-use super::deploy_view::DeployUnit;
 use super::layer_layout_logics::{GRID_COLUMN_CAP, Size, rows_cut_by_width, wrap_layer_into_rows};
 use super::text_measure::{
     CHAR_WIDTH, DESC_MAX_CONTENT_WIDTH, DESC_MAX_LINES, DESCRIPTION_FONT_RATIO, LINE_HEIGHT,
     NODE_PADDING_X, NODE_PADDING_Y, estimate_text_width, wrap_to_width,
 };
+use crate::view::deploy_model::DeployUnit;
 
 pub const NODE_GAP: f64 = 16.0;
 pub const CONTAINER_PADDING_X: f64 = 20.0;

@@ -7,6 +7,7 @@ use serde::Deserialize;
 use super::palette::Palette;
 use super::svg_builder::{Element, px};
 use crate::style::cascade::{ColorSheet, FlatRule, flatten_sheets_in_cascade_order, merge_colors};
+use crate::view::krs_file::{LegendBlock, LegendEntry, LegendTarget};
 
 const LEFT_PAD: f64 = 24.0;
 const TOP_PAD: f64 = 16.0;
@@ -28,30 +29,6 @@ pub struct LegendOptions {
     view_scope: Option<String>,
     style_sheets: Vec<ColorSheet>,
     usage: Option<LegendUsage>,
-}
-
-#[derive(Deserialize)]
-struct LegendBlock {
-    /// `None` is the top level of every view.
-    scope: Option<String>,
-    title: Option<String>,
-    entries: Vec<LegendEntry>,
-}
-
-#[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
-enum LegendEntry {
-    Swatch { color: String, label: String },
-    Ref { target: LegendTarget, label: String },
-}
-
-/// What a legend names the colour of.
-#[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
-enum LegendTarget {
-    Annotation { name: String },
-    Tag { name: String },
-    Selector { selector: String },
 }
 
 /// What the nodes of the model have.

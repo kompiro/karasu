@@ -3,7 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::model::{FileLists, KrsEdge, KrsNode, Model};
+use super::krs_file::KrsFile;
+use super::model::{KrsEdge, KrsNode};
 use super::resource_promotion::InferredTags;
 use super::view_extract::ViewExtractor;
 use super::view_slice::ViewSlice;
@@ -12,8 +13,7 @@ use crate::resolver::canonical_id::{AmbiguousEdgeBase, assign_edge_canonical_ids
 
 #[derive(Deserialize)]
 pub struct SystemPagesCall {
-    model: Model,
-    file: FileLists,
+    file: KrsFile,
     pages: Vec<PageCall>,
 }
 
@@ -47,8 +47,9 @@ struct PageAnswer {
 
 impl SystemPagesCall {
     pub fn run(self) -> SystemPagesAnswer {
-        let own_nodes = self.model.nodes.len();
-        let mut extractor = ViewExtractor::new(self.model, &self.file);
+        let KrsFile { model, lists, .. } = self.file;
+        let own_nodes = model.nodes.len();
+        let mut extractor = ViewExtractor::new(model, &lists);
         let mut pages = Vec::new();
         for PageCall { path, expanded } in self.pages {
             let slice = extractor.page(&path, &expanded);
