@@ -5,7 +5,7 @@
  */
 import type { ViewSlice, GhostSystem } from "../view/view-slice.js";
 import type { LayoutNode, ContainerRect } from "./layout-types.js";
-import { nodePathKey, nodePathRefId } from "../parser/node-path.js";
+import { nodePathRefId } from "../parser/node-path.js";
 import { placeGhostBand } from "./ghost-band.js";
 
 export { bandGapReservations } from "./band-reservations.js";
@@ -230,7 +230,7 @@ export function placeCallerGhostSystems(
 
   for (const gs of viewSlice.callerGhostSystems) {
     for (const svc of gs.visibleServices) {
-      const node = layoutNodes.get(nodePathKey(svc.path));
+      const node = layoutNodes.get(nodePathRefId(svc.path));
       if (node) node.x += shiftX;
     }
   }
@@ -290,11 +290,11 @@ function layoutGhostSystem(
 
   for (const { node: svc, path, subLabel } of gs.visibleServices) {
     // The resolved full path is the layout key. A direct child's path joins to
-    // the same `Sys.Svc` the hand-built qualified id used to produce. The owner
-    // lookup encodes the same path the way the ownerIndex does (#2548, #2819):
-    // the two spellings agree unless a segment carries a `.`.
-    const qualifiedId = nodePathKey(path);
-    const owner = ownerOf(svc.kind, nodePathRefId(path));
+    // the same `Sys.Svc` the hand-built qualified id used to produce, and a
+    // segment that carries a `.` is quoted, so no two paths share a key (#3490).
+    // The ownerIndex encodes a path the same way (#2548, #2819).
+    const qualifiedId = nodePathRefId(path);
+    const owner = ownerOf(svc.kind, qualifiedId);
     const dims = measureNode(svc, owner, ctx, path);
     const x = originX + CONTAINER_PADDING;
     nodes.set(

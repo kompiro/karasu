@@ -1093,6 +1093,56 @@ system EC {
       // Normalized to the bare local id so it lays out against the local child.
       expect(slice.childEdges.map((e) => `${e.from}->${e.to}`)).toContain("Order->LineItem");
     });
+
+    describe("two foreign entities whose short names are equal (#3490)", () => {
+      const twoServices = `
+system S {
+  service X {
+    domain Main { entity E { E -> S.X.D.c  E -> S.Y.D.c } }
+    domain D { entity c { label "In X"  c -> S.X.Main.E } }
+  }
+  service Y { domain D { entity c { label "In Y"  c -> S.X.Main.E } } }
+}
+`;
+
+      // The id of a domain is unique within its service only, and `D.c` named
+      // the entity of X and that of Y.
+      it("draws both, each in the frame of its own domain", () => {
+        const slice = extractEntityView(parseSystem(twoServices), ["S", "X", "Main"]);
+        expect(
+          slice.ghostEntities.map((g) => [g.key, g.parentDomainId, g.node.label, g.path]),
+        ).toEqual([
+          ["D.c", "D", "In X", ["S", "X", "D", "c"]],
+          ["Y.D.c", "Y.D", "In Y", ["S", "Y", "D", "c"]],
+        ]);
+      });
+
+      it("joins each relation, in both directions, to the entity it names", () => {
+        const slice = extractEntityView(parseSystem(twoServices), ["S", "X", "Main"]);
+        expect(slice.ghostEntityEdges.map((e) => `${e.from}->${e.to}`)).toEqual([
+          "E->D.c",
+          "E->Y.D.c",
+          "D.c->E",
+          "Y.D.c->E",
+        ]);
+      });
+
+      it("keeps apart two paths that a plain join spells alike", () => {
+        const slice = extractEntityView(
+          parseSystem(`
+system S {
+  service X {
+    domain Main { entity E { E -> "a.b".c  E -> a."b.c" } }
+    domain "a.b" { entity c {} }
+    domain a { entity "b.c" {} }
+  }
+}
+`),
+          ["S", "X", "Main"],
+        );
+        expect(slice.ghostEntities.map((g) => g.key)).toEqual(['"a.b".c', 'a."b.c"']);
+      });
+    });
   });
 
   describe("domain view with infra resources (UseCase diagram)", () => {

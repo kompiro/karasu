@@ -1,5 +1,5 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
-import { nodePathIdentityKey, nodePathKey } from "../parser/node-path.js";
+import { nodePathIdentityKey, nodePathKey, nodePathRefId } from "../parser/node-path.js";
 import { type GhostEndpointMatch } from "../resolver/edge-endpoint.js";
 import {
   anchoredEdgesOf,
@@ -45,8 +45,9 @@ function buildCallerGhostSystems(
       if (!gs.visibleServices.some((s) => s.node.id === callerService.id)) {
         gs.visibleServices.push({ node: callerService, path: callerPath });
       }
-      // Qualify the from-ID so layout can find it in layoutNodes by qualified key
-      edges.push({ ...edge, from: nodePathKey(callerPath), to: containerId, written: edge });
+      // The key layout gives the caller's card (`layoutGhostSystem`): not a plain
+      // join, which `X."y.z"` and `"X.y".z` share (#3490).
+      edges.push({ ...edge, from: nodePathRefId(callerPath), to: containerId, written: edge });
     }
   }
   return {
@@ -161,7 +162,7 @@ export interface GhostSynthesis {
   ghostUsers: KrsNode[];
   ghostUserEdges: KrsEdge[];
   ghostSystems: GhostSystem[];
-  ghostSystemEdges: KrsEdge[];
+  ghostSystemEdges: RespelledEdge[];
   callerGhostSystems: GhostSystem[];
   callerGhostSystemEdges: RespelledEdge[];
   ghostDomains: GhostDomain[];
@@ -235,9 +236,13 @@ export function synthesizeGhosts(
   // Only include edges that resolved to a known ghost system. Asking the
   // resolver again (rather than re-splitting the string) keeps this filter and
   // the frame it filters against on one definition of where a path lands.
-  const ghostSystemEdges = candidateEdges.filter(
-    (e) => e.target && resolveGhost(e.target) !== undefined,
-  );
+  const ghostSystemEdges = candidateEdges.flatMap((e): RespelledEdge[] => {
+    const match = e.target && resolveGhost(e.target);
+    if (!match) return [];
+    // The key layout gives the ghost's card, as for the callers below (#3490).
+    const to = nodePathRefId(match.path);
+    return [e.to === to ? e : { ...withTarget(e, to), written: e }];
+  });
 
   // Caller ghost systems: other systems that have edges pointing into this service
   const { callerGhostSystems, callerGhostSystemEdges } = buildCallerGhostSystems(

@@ -292,3 +292,51 @@ service z {}
     expect(diagnostics.filter((d) => d.code === "node-id-multiple-locations")).toHaveLength(2);
   });
 });
+
+describe("ghosts of another system keep one card per service (#3490)", () => {
+  /** `from | to` of each drawn edge. */
+  const edgeEnds = (svg: string): string[] =>
+    [...svg.matchAll(/<g data-edge-from="([^"]*)" data-edge-to="([^"]*)"/g)]
+      .map(([, from, to]) => `${from} | ${to}`)
+      .sort();
+  const SERVICES = (first: string, second: string): string => `
+system X { service "y.z" { label "First" } ${first} }
+system "X.y" { service z { label "Second" } ${second} }
+`;
+
+  // Both paths join to `X.y.z`: one card used to replace the other, and both
+  // edges ended at the one that was left.
+  it("draws both callers of a service", () => {
+    const { svg } = compile(
+      `system T { service Main { domain D {} } }${SERVICES('"y.z" -> T.Main', "z -> T.Main")}`,
+      { viewPath: ["T", "Main"] },
+    );
+    expect(svg).toContain(">First<");
+    expect(svg).toContain(">Second<");
+    expect(edgeEnds(svg)).toEqual(["&quot;X.y&quot;.z | Main", "X.&quot;y.z&quot; | Main"]);
+  });
+
+  const outgoing = (edges: string): string =>
+    `system T { service Main { domain D {} ${edges} } }${SERVICES("", "")}`;
+
+  it("draws both services that a service calls", () => {
+    const { svg } = compile(outgoing('Main -> X."y.z"  Main -> "X.y".z'), {
+      viewPath: ["T", "Main"],
+    });
+    expect(svg).toContain(">First<");
+    expect(svg).toContain(">Second<");
+    expect(edgeEnds(svg)).toEqual(["Main | &quot;X.y&quot;.z", "Main | X.&quot;y.z&quot;"]);
+  });
+
+  it("styles only the call that a rule names", () => {
+    const { svg } = compile(outgoing('Main -> X."y.z" "One" [external]  Main -> "X.y".z "Two"'), {
+      viewPath: ["T", "Main"],
+      styleSource: "edge[external] { color: #ff0000; }",
+    });
+    const labelColor = (label: string): string | undefined =>
+      svg.match(new RegExp(`fill="([^"]*)"[^>]*>${label}<`))?.[1];
+    expect(labelColor("One")).toBe("#ff0000");
+    expect(labelColor("Two")).not.toBe("#ff0000");
+    expect(labelColor("Two")).toBeDefined();
+  });
+});

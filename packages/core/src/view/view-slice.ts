@@ -95,13 +95,16 @@ export interface GhostEntity {
   /**
    * Id of the domain that owns this entity. The ghost band (#2823) groups ghost
    * entities per owning domain by this, not by the label, which two domains may
-   * share.
+   * share. The domains of two services may share an id too: the later one goes by
+   * its path (`Billing.Order`), as far up as it takes to tell it apart (#3490).
    */
   parentDomainId: string;
   /**
    * Qualified `<domainId>.<entityId>` key. Ghost entities are keyed and laid out
    * by this (not the bare id) because entity ids are only warning-level unique
    * (`entity-anchor-collision`), so two foreign entities could share a bare id.
+   * Where two share this too (a domain id used in two services), the later one's
+   * key takes in more of its path (`Billing.Order.Item`, #3490).
    */
   key: string;
   /** Full path of the entity, so the card is styled as that node whatever its {@link key}. */
@@ -125,7 +128,7 @@ export interface ViewSlice {
   /** Service view only: external systems referenced via cross-system edges (outgoing). */
   ghostSystems: GhostSystem[];
   /** Service view only: the cross-system edges targeting ghost systems (outgoing). */
-  ghostSystemEdges: KrsEdge[];
+  ghostSystemEdges: RespelledEdge[];
   /** Service view only: external systems that call into this service (incoming). */
   callerGhostSystems: GhostSystem[];
   /**

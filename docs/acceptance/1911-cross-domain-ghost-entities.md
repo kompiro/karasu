@@ -63,6 +63,15 @@ qualified `DomainId.EntityId` target (`DomainId` is error-level unique). See
 - [ ] `renderEntityView` output draws the foreign entity (`data-node-id="Customers.Customer"`)
       inside `<g class="ghost-nodes" opacity="0.3">` (layout-node-flag muting, not tag/style)
 
+### Two foreign entities whose short names are equal (#3490)
+
+> ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `cross-domain ghost entities (#1911)` › `two foreign entities whose short names are equal (#3490)`
+
+- [ ] Where `domain D { entity c }` is declared in two services, each `c` is its own
+      ghost: the first keeps the key `D.c`, the second takes in its service (`Y.D.c`),
+      and each is framed with its own domain
+- [ ] Each relation, outgoing or incoming, ends at the ghost of the entity it names
+
 ### Manual verification
 
 > manual / visual review — open a `.krs` with `Order -> Customers.Customer`, drill
