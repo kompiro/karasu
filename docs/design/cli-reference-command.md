@@ -140,7 +140,7 @@ skill は `.krs.style` を作らないので、写しには `style.md` を入れ
 1〜8 を 1 つの PR（`Closes #3015`）で行う。CLI のコマンドだけを先に出すことはできるが、写しを外す変更を同じリリースに入れれば、案 2-C の控えが要らない理由がそのまま成り立つ。
 
 1. topic の表（名前、原本のパス、1 行の説明）を `packages/cli/src/` に 1 つ置き、コマンド、build、検査がそれを読む。`skill-cli-refs` が workspace の build なしで読めるよう、`deprecations.ts` と同じく import を持たないモジュールにする。
-2. `packages/cli/scripts/` に、`dist/reference/` を空にしてから作る script を足し、`build` から呼ぶ。`bundledContent` のリンクの書き換えはここへ移す。同梱する資料に `style` が増えるので、`style.md` へのリンクは GitHub ではなく隣のファイルを指す。
+2. `packages/cli/scripts/` に、`dist/reference/` を空にしてから作る script を足し、`build` から呼ぶ。`bundledContent` のリンクの書き換えはここへ移す。検査の入口は `scripts/lint/` に置き、書き換えをここから import する（`lefthook-ci-parity.test.ts` は、`scripts/` の下の script を呼ぶ hook だけを vitest と対応づける）。同梱する資料に `style` が増えるので、`style.md` へのリンクは GitHub ではなく隣のファイルを指す。
 3. `karasu reference` を登録し、`agent-surface.json` と `--help` の例を足す。資料が見つからないときは、理由を言うメッセージで止める。
 4. `files` に `dist/reference/` を足し、`packages/cli/src/packaging.test.ts` と TPL-1681 の記述を合わせる。`scripts/ci/publishable-tarball-policy.test.ts` は、出荷するディレクトリに余計なファイルを置いて tarball に入らないかを見るので、pack のたびに作り直すディレクトリとして `dist/app/` と同じ除外（`REFILLED_ON_PACK`）に足す。
 5. skill を変え、`reference/` と `skill-reference-bundle-sync` を削除し、上の検査に置き換える。消したものを指す次の箇所も同じ PR で直す。
