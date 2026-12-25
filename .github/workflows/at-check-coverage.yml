@@ -24,8 +24,8 @@ on:
       - "tpl.config.json"
       - ".github/workflows/at-check-coverage.yml"
   # Narrower than the list above on purpose: on a push to main `ci.yml` has no
-  # path filter and runs the other checks. This list keeps what the AT marker
-  # check reads, which `ci.yml` does not run.
+  # path filter and runs the other checks. The AT marker check runs on main only
+  # here; the record and TPL paths repeat what `ci.yml` covers.
   push:
     branches: [main]
     paths:
