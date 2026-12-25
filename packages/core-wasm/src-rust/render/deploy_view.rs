@@ -34,7 +34,7 @@ pub struct DeployContainer {
 /// The one kind whose containers stand together, below the others.
 pub const JOB_KIND: &str = "job";
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeployGhostEdge {
     pub from: String,

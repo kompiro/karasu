@@ -5,6 +5,7 @@ import { wasmModule } from "#wasm-module";
 import { bundleInputOf, bundleResultOf } from "./bundle.js";
 import { compileInputOf, compileResultOf } from "./compile.js";
 import { deployPageOf } from "./deploy-model.js";
+import { diffInputOf, diffResultOf } from "./diff.js";
 import { krsFileOf } from "./krs-file.js";
 import { orgModelOf, orgPageOf } from "./org-model.js";
 import { deployStylesOf, orgNodeStylesOf, pageOf, pick } from "./page.js";
@@ -431,6 +432,16 @@ export function bundle(krsFile, sheets, options) {
   const icons = [...hostIcons.values()].map(iconOf);
   const { input, tables } = bundleInputOf(krsFile, sheets, options, icons);
   return bundleResultOf(callWithJson("bundle_model", input), tables);
+}
+
+/**
+ * What differs between two models, drawn. `sheets` are those of the earlier side, then those
+ * of the later one. Reading the files and the check of the model stay with the caller.
+ */
+export function diff(before, after, sheets, options = {}) {
+  const icons = [...hostIcons.values()].map(iconOf);
+  const { input, tables } = diffInputOf(before, after, sheets, options, icons);
+  return diffResultOf(callWithJson("diff_models", input), tables);
 }
 
 /** The pages of a model: for the comparison, and gone when `compile` is ported. */

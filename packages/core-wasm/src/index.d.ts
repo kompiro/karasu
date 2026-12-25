@@ -371,3 +371,66 @@ export function bundle(
    */
   styleWarnings?: object[];
 };
+
+/** `NodeDiffMeta` and `EdgeDiffMeta` of the core. */
+export interface DiffMeta {
+  state: "unchanged" | "added" | "removed" | "changed";
+  changes?: object;
+}
+
+/** What a view of two compared models answers. */
+export interface ViewDiff {
+  svg: string;
+  /** Those of this step alone. */
+  diagnostics: object[];
+  nodeDiff: Map<string, DiffMeta>;
+  /** Of the system view alone. */
+  nodeDiffByPath?: Map<string, DiffMeta>;
+  edgeDiff: Map<string, DiffMeta>;
+}
+
+/** What the functions of `compile-diff.ts` take beside the files. */
+export interface DiffOptions {
+  /** `system` where there is none. */
+  diagramType?: "system" | "deploy" | "org";
+  displayMode?: string;
+  emptyStateLabels?: object;
+  theme?: string;
+  annotationBadgeLabels?: object;
+  /** Of the system and the organization view. */
+  viewPath?: readonly string[];
+  /** Of the deploy view. */
+  selectedDeployId?: string;
+  /** Of the system and the deploy view. */
+  nodeControls?: boolean;
+  /** What follows is of the system view alone. */
+  groupBy?: string;
+  selectedFacets?: readonly string[];
+  collapsedGroups?: ReadonlySet<string>;
+  collapsedCategories?: ReadonlySet<string>;
+  expandedContainers?: ReadonlySet<string>;
+  interactive?: boolean;
+}
+
+/**
+ * Two models compared, from their `KrsFile`s on. `sheets` are the parsed ones of the author:
+ * those of the earlier side, then those of the later one. The `warnings` of the core are
+ * those of the check of the model, which stays with the caller.
+ */
+export function diff(
+  before: object,
+  after: object,
+  sheets: readonly object[],
+  options?: DiffOptions,
+): ViewDiff;
+/** Each view that either side has something for, in one SVG. */
+export function diff(
+  before: object,
+  after: object,
+  sheets: readonly object[],
+  options: Omit<DiffOptions, "diagramType"> & { diagramType: "all" },
+): {
+  svg: string;
+  diagnostics: object[];
+  views: { system?: ViewDiff; deploy?: ViewDiff; org?: ViewDiff };
+};

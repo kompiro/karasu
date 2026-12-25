@@ -158,11 +158,12 @@ fn derive_implicit_service_edges(
                     bundle.add(edge);
                 }
                 let detail = DomainEdgeDetail {
-                    from_domain_id: &domain.id,
-                    from_domain_label: domain.name(),
-                    to_domain_id: &to_domain.id,
-                    to_domain_label: to_domain.name(),
-                    label: edge.label.as_deref(),
+                    from_domain_id: domain.id.as_str().into(),
+                    from_domain_label: domain.name().into(),
+                    to_domain_id: to_domain.id.as_str().into(),
+                    to_domain_label: to_domain.name().into(),
+                    label: edge.label.as_deref().map(Into::into),
+                    diff_state: None,
                 };
                 // Texts alone can always be written.
                 details.or_default(key).extend(to_raw_value(&detail));

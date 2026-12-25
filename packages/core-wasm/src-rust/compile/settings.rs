@@ -28,7 +28,7 @@ pub struct Settings {
     annotation_badge_labels: BadgeLabels,
     pub empty_state_labels: EmptyStateLabels,
     pub group_by: Option<GroupAxis>,
-    selected_facets: Vec<String>,
+    pub selected_facets: Vec<String>,
 }
 
 impl Settings {

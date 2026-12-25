@@ -23,6 +23,16 @@ pub struct OrgViewSlice {
 }
 
 impl OrgViewSlice {
+    /// The slice after its model was put behind one with `count` nodes.
+    pub fn behind(mut self, count: usize) -> Self {
+        let places = [&mut self.teams, &mut self.ancestor_chain];
+        let places = places.into_iter().flatten().chain(&mut self.focused_team);
+        places.for_each(|at| *at = at.behind(count));
+        let paths = self.team_paths.into_entries().into_iter();
+        self.team_paths = paths.map(|(at, path)| (at.behind(count), path)).collect();
+        self
+    }
+
     /// The teams and members that have a card.
     pub fn cards<'o>(&'o self, org: &'o OrgModel) -> &'o [OrgNodeAt] {
         match self.focused_team {
@@ -46,11 +56,11 @@ fn path_in(around: &[String], id: &str) -> Vec<String> {
     path
 }
 
-struct TeamChain {
+pub struct TeamChain {
     /// The teams the path names, the focused one last.
-    teams: Vec<OrgNodeAt>,
+    pub teams: Vec<OrgNodeAt>,
     /// The full path of the focused one.
-    path: Vec<String>,
+    pub path: Vec<String>,
 }
 
 fn team_named(org: &OrgModel, teams: &[OrgNodeAt], id: &str) -> Option<OrgNodeAt> {
@@ -87,7 +97,7 @@ fn walk_teams(org: &OrgModel, top: &Organization, ids: &[String]) -> Option<Vec<
 
 /// `resolveTeamChain()`. A path whose first id is that of an organization starts with it. In
 /// any other each id is that of a team right in the one before, or else of one deeper in it.
-fn resolve_team_chain(org: &OrgModel, path: &[String]) -> Option<TeamChain> {
+pub fn resolve_team_chain(org: &OrgModel, path: &[String]) -> Option<TeamChain> {
     if let [first, below @ ..] = path
         && !below.is_empty()
     {

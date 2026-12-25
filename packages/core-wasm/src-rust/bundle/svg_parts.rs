@@ -49,13 +49,18 @@ pub enum PlaceholderSize {
 }
 
 pub fn placeholder_svg(text: &str, size: PlaceholderSize, palette: &Palette) -> String {
+    placeholder_with(&escape_xml(text), size, palette)
+}
+
+/// [`placeholder_svg`] around markup.
+pub fn placeholder_with(markup: &str, size: PlaceholderSize, palette: &Palette) -> String {
     let size = match size {
         PlaceholderSize::Fluid => r#"width="100%" height="100%""#,
         PlaceholderSize::Fixed => r#"width="200" height="100""#,
     };
-    let (fill, text) = (palette.empty_state_text, escape_xml(text));
+    let fill = palette.empty_state_text;
     format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" {size} viewBox="{DEFAULT_VIEW_BOX}"><text x="100" y="50" text-anchor="middle" fill="{fill}" font-family="sans-serif">{text}</text></svg>"#
+        r#"<svg xmlns="http://www.w3.org/2000/svg" {size} viewBox="{DEFAULT_VIEW_BOX}"><text x="100" y="50" text-anchor="middle" fill="{fill}" font-family="sans-serif">{markup}</text></svg>"#
     )
 }
 

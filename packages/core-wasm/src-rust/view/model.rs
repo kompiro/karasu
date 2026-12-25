@@ -60,6 +60,18 @@ pub struct FileLists {
 }
 
 impl FileLists {
+    pub fn all_mut(&mut self) -> [&mut Vec<NodeAt>; 7] {
+        [
+            &mut self.systems,
+            &mut self.services,
+            &mut self.clients,
+            &mut self.domains,
+            &mut self.databases,
+            &mut self.queues,
+            &mut self.storages,
+        ]
+    }
+
     /// All top-level nodes, as `physicalTargetRoots()` orders them.
     pub fn roots(&self) -> Vec<NodeAt> {
         [
@@ -89,7 +101,56 @@ impl FileLists {
     }
 }
 
+/// How far the places of a model moved when it was put behind another.
+pub struct Moved {
+    nodes: usize,
+    edges: usize,
+    storages: usize,
+    boundaries: usize,
+}
+
+impl Moved {
+    pub fn nodes(&self, places: &mut [NodeAt]) {
+        places.iter_mut().for_each(|at| at.0 += self.nodes);
+    }
+
+    pub fn boundaries(&self, places: &mut [BoundaryAt]) {
+        places.iter_mut().for_each(|at| at.0 += self.boundaries);
+    }
+
+    fn node(&self, node: &mut KrsNode) {
+        self.nodes(&mut node.children);
+        self.nodes(node.original.as_mut_slice());
+        self.boundaries(&mut node.boundaries);
+        node.edges.iter_mut().for_each(|at| at.0 += self.edges);
+        let storages = node.properties.resources.iter_mut();
+        storages.for_each(|at| at.0 += self.storages);
+    }
+}
+
 impl Model {
+    /// Puts the tables of `other` behind these. The source ranges stay as they are: they
+    /// are places in a table of the host, which has one for each file.
+    pub fn append(&mut self, other: Model) -> Moved {
+        let moved = Moved {
+            nodes: self.nodes.len(),
+            edges: self.edges.len(),
+            storages: self.storages.len(),
+            boundaries: self.boundaries.len(),
+        };
+        self.nodes.extend(other.nodes.into_iter().map(|mut node| {
+            moved.node(&mut node);
+            node
+        }));
+        self.edges.extend(other.edges.into_iter().map(|mut edge| {
+            edge.written.iter_mut().for_each(|at| at.0 += moved.edges);
+            edge
+        }));
+        self.storages.extend(other.storages);
+        self.boundaries.extend(other.boundaries);
+        moved
+    }
+
     pub fn add_node(&mut self, node: KrsNode) -> NodeAt {
         self.nodes.push(node);
         NodeAt(self.nodes.len() - 1)

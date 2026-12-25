@@ -1,7 +1,7 @@
 //! The pages of the system view (`view/view-extract.ts`).
 
 use std::cell::OnceCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use super::anchored_edges::{
@@ -46,6 +46,12 @@ pub struct ViewExtractor {
 impl ViewExtractor {
     pub fn new(mut model: Model, file: &FileLists) -> Self {
         let systems = with_unassigned_system(&mut model, file);
+        Self::of_systems(model, file, systems)
+    }
+
+    /// With the systems in an order of the caller's, the frame of the blocks that have none
+    /// among them.
+    pub fn of_systems(model: Model, file: &FileLists, systems: Vec<NodeAt>) -> Self {
         let targets = PhysicalTargets::new(&model, file);
         let tags = build_resource_inferred_tags(&model, &targets);
         Self {
@@ -107,13 +113,14 @@ impl ViewExtractor {
         let mut system_edges: OrderedMap<String, SystemFrameEdges> = OrderedMap::default();
         let mut implicit_edge_details = EdgeDetails::default();
         let none = HashSet::new();
-        for (place, &system) in self.systems.iter().enumerate() {
+        let keys = system_frame_keys(&self.model, &self.systems);
+        for ((place, &system), key) in self.systems.iter().enumerate().zip(keys) {
             let expanded = if place == 0 { &expanded_ids } else { &none };
             let frame = derive_canvas_edges(&mut self.model, system, &self.entities, expanded);
             if place == 0 {
                 implicit_edge_details = frame.implicit_edge_details.clone();
             }
-            system_edges.set(system_frame_key(&self.model, &self.systems, place), frame);
+            system_edges.set(key, frame);
         }
         let child_edges = system_edges.values().flat_map(|frame| &frame.edges);
         let child_edges = child_edges.copied().collect();
@@ -215,14 +222,20 @@ impl ViewExtractor {
     }
 }
 
-/// The key of a system's frame. A later block with an id used before has one of its own.
-fn system_frame_key(model: &Model, systems: &[NodeAt], place: usize) -> String {
-    let id = &model[systems[place]].id;
-    let same = systems[..place].iter().filter(|&&at| model[at].id == *id);
-    match same.count() {
-        0 => id.clone(),
-        before => serde_json::to_string(&[id, &before.to_string()]).unwrap_or_default(),
-    }
+/// `systemFrameKey()` of each system. A later block with an id used before has one of its
+/// own.
+pub fn system_frame_keys(model: &Model, systems: &[NodeAt]) -> Vec<String> {
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    let keys = systems.iter().map(|&at| {
+        let id = &model[at].id;
+        let count = counts.entry(id).or_default();
+        *count += 1;
+        match *count {
+            1 => id.clone(),
+            own => serde_json::to_string(&[id, &(own - 1).to_string()]).unwrap_or_default(),
+        }
+    });
+    keys.collect()
 }
 
 /// The edges of a system that end in another one, or deeper than its own children.

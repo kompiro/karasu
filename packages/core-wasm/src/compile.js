@@ -15,7 +15,7 @@ export function settingsOf(options) {
 }
 
 /** What the caller chose, as far as the Rust has to know. */
-function choicesOf(options) {
+export function choicesOf(options) {
   const { diagramType, viewPath, selectedDeployId, expandedContainers } = options;
   const { collapsedCategories, collapsedGroups, interactive, nodeControls } = options;
   return {

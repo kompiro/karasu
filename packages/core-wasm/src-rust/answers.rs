@@ -5,6 +5,7 @@ use serde::de::DeserializeOwned;
 
 use crate::bundle::bundle_call::{BundleAnswer, BundleCall};
 use crate::compile::compile_call::{CompileAnswer, CompileCall};
+use crate::diff::diff_call::{DiffAnswer, DiffCall};
 use crate::lexer::char_classes::{is_bare_word, is_ident_part, is_ident_start, is_whitespace};
 use crate::lexer::keywords::KEYWORDS;
 use crate::lexer::krs;
@@ -165,6 +166,10 @@ pub fn compile(input: &str) -> Result<CompileAnswer, String> {
 
 pub fn bundle(input: &str) -> Result<BundleAnswer, String> {
     of_json(input, BundleCall::run)
+}
+
+pub fn diff(input: &str) -> Result<DiffAnswer, String> {
+    of_json(input, DiffCall::run)
 }
 
 #[cfg(test)]

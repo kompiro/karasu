@@ -17,7 +17,7 @@ use crate::render::deploy_view::DeployViewSlice;
 use crate::render::facet_overlay::known_facet_ids;
 use crate::render::facet_overview::{FacetOverviewEntry, facet_overview};
 use crate::render::icons::Icons;
-use crate::render::layout_options::LayoutOptions;
+use crate::render::layout_options::{LayoutOptions, RenderOptions};
 use crate::render::layout_types::GroupAxis;
 use crate::render::org_card::DiffStates;
 use crate::render::org_renderer::OrgPage;
@@ -52,15 +52,33 @@ pub struct CompileCall {
 /// Which page is asked for, and what a viewer folded and opened on it.
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-struct PageCall {
+pub struct PageCall {
     diagram_type: DiagramType,
-    view_path: Vec<String>,
-    selected_deploy_id: Option<String>,
-    expanded_containers: Vec<String>,
+    pub view_path: Vec<String>,
+    pub selected_deploy_id: Option<String>,
+    pub expanded_containers: Vec<String>,
     collapsed_categories: Option<Vec<String>>,
     collapsed_groups: Option<Vec<String>>,
     interactive: bool,
-    node_controls: bool,
+    pub node_controls: bool,
+}
+
+impl PageCall {
+    /// Folds what the viewer folded on a page of the system view, whose groups `options`
+    /// have already, and gives it its controls.
+    pub fn choose(&mut self, options: &mut RenderOptions) {
+        let declared = options.declared_group_order.as_deref().unwrap_or_default();
+        let collapsed = self.collapsed_groups.take();
+        options.collapsed_groups = match options.group_by {
+            Some(GroupAxis::Team) => {
+                collapsed.map(|collapsed| collapsed_team_keys(collapsed, declared))
+            }
+            _ => collapsed,
+        };
+        options.collapsed_categories = self.collapsed_categories.take();
+        options.interactive = self.interactive;
+        options.node_controls = self.node_controls;
+    }
 }
 
 #[derive(Clone, Copy, Default, Deserialize)]
@@ -210,20 +228,10 @@ struct Context<'s> {
 }
 
 impl Context<'_> {
-    fn system(&self, file: KrsFile, page: PageCall) -> CompileAnswer {
+    fn system(&self, file: KrsFile, mut page: PageCall) -> CompileAnswer {
         let facts = SystemFacts::new(&file);
         let mut options = self.settings.logical_options(&file, self.sheets);
-        let declared = options.declared_group_order.as_deref().unwrap_or_default();
-        options.collapsed_groups = match options.group_by {
-            Some(GroupAxis::Team) => {
-                let collapsed = page.collapsed_groups;
-                collapsed.map(|collapsed| collapsed_team_keys(collapsed, declared))
-            }
-            _ => page.collapsed_groups,
-        };
-        options.collapsed_categories = page.collapsed_categories;
-        options.interactive = page.interactive;
-        options.node_controls = page.node_controls;
+        page.choose(&mut options);
 
         let KrsFile {
             model,

@@ -141,7 +141,8 @@ export function diffed(
     before: { krsFile: before, styleSheets: sheets, diagnostics: [] },
     after: { krsFile: after, styleSheets: [], diagnostics: [] },
   };
-  const fs = { resolve: (side: keyof typeof sides) => ({ ...sides[side], diagnostics: [] }) };
+  // Each view reads the files again: the ids one writes onto the edges are not there for the next.
+  const fs = { resolve: (side: keyof typeof sides) => structuredClone(sides[side]) };
   const entry = core.diffs[DIFFS[diagramType as keyof typeof DIFFS]]!;
   type Answer = Json & { views?: Record<string, Json> };
   const answer = entry({ ...options, fs, beforeEntryPath: "before", afterEntryPath: "after" });

@@ -54,6 +54,13 @@ impl DeployUnit {
     }
 }
 
+impl UnitAt {
+    /// The place after the table was put behind one with `count` units.
+    pub fn behind(self, count: usize) -> Self {
+        Self(self.0 + count)
+    }
+}
+
 impl Index<UnitAt> for DeployModel {
     type Output = DeployUnit;
 
