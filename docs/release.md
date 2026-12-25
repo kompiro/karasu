@@ -166,7 +166,7 @@ node scripts/release/stage.mts publish --tarballs <dir>
 1. リリース PR のマージで走る `release.yml` が、npm の stage のあとに **"VS Code Extension Release"**（`vscode-release.yml`）を `workflow_call` で呼ぶ。手動で出すときは Actions タブから `workflow_dispatch` で起動する（`pre_release` input を付けると下の pre-release になる）。
 2. `package.json` の version が **既に公開されていれば公開しない**。拡張の版が上がらなかった月のトレインでは公開しない（下のとおり、前の版の GitHub Release を同じ中身で作り直すだけになる）。判定は 2 段で行う（[#3944](https://github.com/kompiro/karasu/issues/3944)）。
    - まずタグ `karasu-vscode@X.Y.Z` を見る。タグがビルド元のコミット（下の 4）を指していれば、前の attempt が公開した版なので、Marketplace に問い合わせずに公開を飛ばす。タグは公開の成功の後にしか打たない（下の 5）ので、`release:approve` が次のグループのために run を再実行したときも、人が **Re-run all jobs** をしたときも、Marketplace の一覧の反映の遅れ（2026-11-29 のトレインでは公開から 8 分たっても出なかった）に左右されない。このときも `record` ジョブは走り、タグはそのまま、GitHub Release をタグから作り直す（何度走っても同じ Release になる。版が上がらなかったトレインでは前の版のリリースコミットの Release を作り直すので、Release の本文を手で直しても戻る）。
-   - タグが無いか、別のコミットを指していれば、Marketplace に stable として既にあるかを `vsce show` で確かめ、あれば公開しない。同じ版が pre-release にしか無ければ stable として出せないので失敗する。`vsce show` 自体が失敗したときも失敗する。
+   - タグが無いか、別のコミットを指していれば、Marketplace に stable として既にあるかを `vsce show` で確かめ、あれば公開しない。タグが無いのに stable として既にあれば、前の attempt が公開のあとタグを打つ前に落ちたとみて、`record` ジョブがビルド元のコミットにタグを打ち、GitHub Release に拡張の節を加える（[#4020](https://github.com/kompiro/karasu/issues/4020)）。別のコミットを指す古いタグは動かさない。同じ版が pre-release にしか無ければ stable として出せないので失敗する。`vsce show` 自体が失敗したときも失敗する。
    - タグは手で打っても公開済みとして扱われる。Marketplace に無い版のタグを手で打たない。
 3. 認証は **Microsoft Entra ID via GitHub OIDC**（`AZURE_CLIENT_ID` / `AZURE_TENANT_ID` 変数。未設定時は build + package のみで publish はスキップ）。
 4. ビルドは main の先頭ではなく、**拡張の現在の版を設定したコミット（リリース PR のマージコミット）** から行う。リリース後に main へ入った次回分の変更を拡張に混ぜないため。
