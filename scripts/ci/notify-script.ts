@@ -50,7 +50,13 @@ export async function runNotifyScript(
   const github = {
     rest: {
       actions: {
-        listWorkflowRuns: async () => ({ data: { workflow_runs: recentRuns } }),
+        // Answers only for this workflow on main, the runs the caller means.
+        listWorkflowRuns: async (args: { workflow_id: string; branch?: string }) => ({
+          data: {
+            workflow_runs:
+              args.workflow_id === workflow && args.branch === "main" ? recentRuns : [],
+          },
+        }),
       },
       issues: {
         listForRepo: async (args: { direction?: string }) => ({
