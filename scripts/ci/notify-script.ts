@@ -50,11 +50,21 @@ export async function runNotifyScript(
   const github = {
     rest: {
       actions: {
-        // Answers only for this workflow on main, the runs the caller means.
-        listWorkflowRuns: async (args: { workflow_id: string; branch?: string }) => ({
+        // Like GitHub: the runs that match the query, newest first, one page.
+        listWorkflowRuns: async (args: {
+          workflow_id: string;
+          branch?: string;
+          event?: string;
+          per_page?: number;
+        }) => ({
           data: {
             workflow_runs:
-              args.workflow_id === workflow && args.branch === "main" ? recentRuns : [],
+              args.workflow_id === workflow && args.branch === "main"
+                ? recentRuns
+                    .filter((run) => args.event === undefined || run.event === args.event)
+                    .sort((a, b) => b.run_number - a.run_number)
+                    .slice(0, args.per_page ?? 30)
+                : [],
           },
         }),
       },

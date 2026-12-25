@@ -100,10 +100,18 @@ describe("weekly VS Code tracking issue follows both suites", () => {
   });
 
   it.each([
-    ["passed", PASSED],
-    ["failed", FAILED],
-  ])("leaves the tracker to a newer run when a re-run old one %s", async (_name, suite) => {
-    const newer = [{ event: "schedule", run_number: RUN_NUMBER + 1 }];
+    ["passed", "schedule", PASSED],
+    ["failed", "schedule", FAILED],
+    ["passed", "workflow_dispatch", PASSED],
+  ])("when an old run is re-run and %s, a newer %s run wins", async (_name, event, suite) => {
+    // More PR runs from a fork's `main` than a page holds must not hide it.
+    const newer = [
+      { event, run_number: RUN_NUMBER + 1 },
+      ...Array.from({ length: 120 }, (_, i) => ({
+        event: "pull_request",
+        run_number: RUN_NUMBER + 2 + i,
+      })),
+    ];
     const { calls, notices } = await runNotify(suite, suite, [{ number: 7 }], newer);
     expect(calls).toEqual([]);
     expect(notices[0]).toContain("is newer");

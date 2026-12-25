@@ -222,20 +222,21 @@ jobs:
             const repo = { owner: context.repo.owner, repo: context.repo.repo };
 
             // Re-running an old run keeps its commit, and its verdict must not
-            // overwrite a newer one. The event is checked too, because a fork's
-            // PR can come from a branch named `main`.
-            const { data: recent } = await github.rest.actions.listWorkflowRuns({
-              ...repo,
-              workflow_id: "vscode-e2e.yml",
-              branch: "main",
-              per_page: 30,
-            });
-            const newer = recent.workflow_runs.find(
-              (run) => run.event !== "pull_request" && run.run_number > context.runNumber,
-            );
-            if (newer) {
-              core.notice(`Run ${newer.run_number} is newer. Tracking issue left untouched.`);
-              return;
+            // overwrite a newer one. The newest run is asked for by event,
+            // because a fork's PR can come from a branch named `main` too.
+            for (const event of ["schedule", "workflow_dispatch"]) {
+              const { data } = await github.rest.actions.listWorkflowRuns({
+                ...repo,
+                workflow_id: "vscode-e2e.yml",
+                branch: "main",
+                event,
+                per_page: 1,
+              });
+              const newest = data.workflow_runs[0];
+              if (newest && newest.run_number > context.runNumber) {
+                core.notice(`Run ${newest.run_number} is newer. Tracking issue left untouched.`);
+                return;
+              }
             }
 
             const repoUrl = `${context.serverUrl}/${repo.owner}/${repo.repo}`;
