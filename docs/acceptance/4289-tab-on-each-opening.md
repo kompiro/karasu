@@ -40,7 +40,11 @@ deploy Production { oci "web" { realizes Storefront } }
 
   > ✅ Automated — `packages/e2e/tests/at-4289-tab-on-each-opening.spec.ts` › `each opening of a file lands on a tab with something to show (AT-A)` ／ `packages/app/src/hooks/useAppViews.test.tsx` › `switches on each opening of a file with only the %s view`
 
-### AC-2: 利用者が選んだタブは、次にファイルを開くまで変えない
+- [x] AT-E: organization だけの `index.krs` を開いて削除し、`index.krs` を作り直して `system` を書くと、System タブに図が出る
+
+  > ✅ Automated — `packages/e2e/tests/at-4289-tab-on-each-opening.spec.ts` › `a file made again under a deleted name opens on its own tab (AT-E)` ／ `packages/app/src/hooks/useAppViews.test.tsx` › `judges a file made again at the same path by its new content`
+
+### AC-2: 自動で切り替えた後に利用者が選んだタブは、次にファイルを開くまで変えない
 
 - [x] AT-B: organization だけのファイルで System タブを押すと、そのまま System タブに残る
 
@@ -48,9 +52,13 @@ deploy Production { oci "web" { realizes Storefront } }
 
 ### AC-3: 自動の切り替えは、空のタブを履歴に残さない
 
-- [x] AT-C: `index.krs` から `teams.krs` を開いて Back すると `index.krs` に戻り、Forward すると `teams.krs` の Org タブが出る。利用者が押した System タブは、今までどおり履歴に入る
+- [x] AT-C: `index.krs` から `teams.krs` を開いて Back すると `index.krs` に戻り、Forward すると `teams.krs` の Org タブが出る。`teams.krs` をもう一度クリックしても履歴の項目は増えない。利用者が押した System タブは、今までどおり履歴に入る
 
-  > ✅ Automated — `packages/e2e/tests/at-4289-tab-on-each-opening.spec.ts` › `Back from a file the app chose the tab for leaves the file (AT-C)` ／ `packages/app/src/hooks/useAppViews.test.tsx` › `leaves no entry for the empty System tab the switch left`
+  > ✅ Automated — `packages/e2e/tests/at-4289-tab-on-each-opening.spec.ts` › `Back from a file the app chose the tab for leaves the file (AT-C)` ／ `packages/app/src/hooks/useAppViews.test.tsx` › `leaves no entry for the empty System tab the switch left`、`adds no entry when the open file is opened again on the same tab`
+
+- [x] AT-D: `teams.krs` を開いてすぐ、Org タブに切り替わる前に Back し、Forward すると、Org タブが出る
+
+  > ✅ Automated — `packages/e2e/tests/at-4289-tab-on-each-opening.spec.ts` › `Forward to a file left before its tab was chosen lands on that tab (AT-D)` ／ `packages/app/src/hooks/useHistoryNavigation.test.ts` › `keeps the tab the app switched to before the index was in`
 
 ## 手動確認
 

@@ -8,6 +8,10 @@ type PathIndexState = "current" | "compiling" | "failed";
 /** What `useHistoryNavigation` takes. */
 export interface UseHistoryNavigationArgs {
   activeView: ActiveView;
+  /** `AppState.viewResets`: a new value on the same file means it was opened again. */
+  viewResets?: number;
+  /** Whether the app has settled which tab this opening shows (ADR-4289). */
+  tabSettled?: boolean;
   /** `AppState.autoSwitches`: a new value means the app chose this tab, not the visitor. */
   autoSwitches?: number;
   viewPath: string[];

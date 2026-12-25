@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures/opfs.js";
-import { treeItem } from "../fixtures/file-tree.js";
+import { replaceEditorContent } from "../fixtures/editor.js";
+import { treeContextMenuAction, treeItem } from "../fixtures/file-tree.js";
 
 /**
  * AT-4289 (`docs/acceptance/4289-tab-on-each-opening.md`): the tab is chosen
@@ -60,4 +61,56 @@ test("Back from a file the app chose the tab for leaves the file (AT-C)", async 
   await expectShown(page, "System", "Orders");
   await page.goForward();
   await expectShown(page, "Org", "Platform");
+
+  // Opened again, it adds no entry to go back through.
+  const entries = await page.evaluate(() => history.length);
+  await treeItem(page, "teams.krs").click();
+  // Past the debounced compile, which settles the tab.
+  await page.waitForTimeout(800);
+  await expectShown(page, "Org", "Platform");
+  expect(await page.evaluate(() => history.length)).toBe(entries);
+});
+
+test("Forward to a file left before its tab was chosen lands on that tab (AT-D)", async ({
+  page,
+  opfs,
+}) => {
+  await opfs.seed({ projects: [{ id: "p", name: "P", files: FILES }], lastProjectId: "p" });
+  await opfs.gotoApp("/");
+  await expectShown(page, "System", "Orders");
+  await treeItem(page, "teams.krs").click();
+  await expect(treeItem(page, "teams.krs")).toHaveClass(/file-tree-item-selected/);
+  await page.goBack();
+  await expect(treeItem(page, "index.krs")).toHaveClass(/file-tree-item-selected/);
+  await expectShown(page, "System", "Orders");
+
+  await page.goForward();
+  await expect(treeItem(page, "teams.krs")).toHaveClass(/file-tree-item-selected/);
+  await page.waitForTimeout(800);
+  await expectShown(page, "Org", "Platform");
+  await page.goBack();
+  await expectShown(page, "System", "Orders");
+});
+
+test("a file made again under a deleted name opens on its own tab (AT-E)", async ({
+  page,
+  opfs,
+}) => {
+  const project = (files: Record<string, string>) => ({
+    projects: [{ id: "p", name: "P", files }],
+    lastProjectId: "p",
+  });
+  await opfs.seed(project({ "index.krs": FILES["teams.krs"] }));
+  await opfs.gotoApp("/");
+  await expectShown(page, "Org", "Platform");
+  page.once("dialog", (dialog) => void dialog.accept());
+  await treeContextMenuAction(page, "index.krs", "Delete");
+  await expect(treeItem(page, "index.krs")).toHaveCount(0);
+  await page.getByRole("button", { name: "+File" }).click();
+  const input = page.getByRole("textbox", { name: "Name", exact: true });
+  await input.fill("index");
+  await input.press("Enter");
+  await expect(treeItem(page, "index.krs")).toHaveClass(/file-tree-item-selected/);
+  await replaceEditorContent(page, FILES["index.krs"]);
+  await expectShown(page, "System", "Orders");
 });

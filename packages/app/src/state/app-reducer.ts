@@ -41,8 +41,10 @@ export interface AppState {
    */
   viewResets: number;
   /**
-   * How many times the app chose the tab itself (`AUTO_SWITCH_VIEW`). The
-   * history replaces the entry of the tab such a switch left (ADR-4289).
+   * How many times the app chose the open file's tab itself
+   * (`AUTO_SWITCH_VIEW`). The history replaces the entry of the empty tab such a
+   * switch left (ADR-4289). A switch while the diff is swapped is not counted:
+   * the empty tab is the compared file's, and the open file's may not be.
    */
   autoSwitches: number;
   selectedDeployBlockId: string | null;
@@ -295,7 +297,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       if (state.activeView !== "system") return state;
       return {
         ...appReducer(state, { type: "SET_ACTIVE_VIEW", activeView: action.activeView }),
-        autoSwitches: state.autoSwitches + 1,
+        autoSwitches: state.autoSwitches + (state.diffSwapped ? 0 : 1),
       };
 
     case "SET_ACTIVE_VIEW":

@@ -429,6 +429,8 @@ organization Org2 { team Dup { member Second {} } }`;
 describe("useAppViews — the tab a move to another file lands on", () => {
   afterEach(() => {
     cleanup();
+    // A failed assertion must not leave a spy on `history` for the next test.
+    vi.restoreAllMocks();
     history.replaceState(null, "", "#");
   });
 
@@ -479,6 +481,12 @@ describe("useAppViews — the tab a move to another file lands on", () => {
       visited.push(`${state.currentFilePath === LOGICAL ? "a" : "b"}:${state.activeView}`);
       return { state, select, dispatch };
     });
+    /** Saves new content at a path and opens it. */
+    const replace = async (path: string, source: string) => {
+      files[path] = source;
+      await fs.writeFile(path, source);
+      await act(async () => result.current.select(path));
+    };
     /** Lands on an entry of the history, as Back and Forward do. */
     const move = async (to: string) => {
       history.replaceState(null, "", to);
@@ -489,7 +497,7 @@ describe("useAppViews — the tab a move to another file lands on", () => {
     // Past every debounced compile.
     const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 700)));
     await settle();
-    return { result, move, settle, visited };
+    return { result, move, settle, visited, replace };
   }
 
   it.each([
@@ -557,6 +565,59 @@ describe("useAppViews — the tab a move to another file lands on", () => {
     expect(pushed).toHaveBeenCalledTimes(2);
     await move(hashOf("krs-org-root", OTHER));
     expect(result.current.state.activeView).toBe("org");
+    pushed.mockRestore();
+  });
+
+  // The model still held then is the path's older content.
+  it("judges a file made again at the same path by its new content", async () => {
+    const { result, settle, visited, replace } = await renderOn(
+      LOGICAL,
+      "",
+      "organization A { team T {} }",
+    );
+    await act(async () => result.current.select(OTHER));
+    await settle();
+    expect(result.current.state.activeView).toBe("org");
+    visited.length = 0;
+    await replace(OTHER, SOURCE_A);
+    await settle();
+    expect(new Set(visited)).toEqual(new Set(["b:system"]));
+  });
+
+  it("adds no entry when the open file is opened again on the same tab", async () => {
+    const { result, settle } = await renderOn(LOGICAL, "", "organization A { team T {} }");
+    await act(async () => result.current.select(OTHER));
+    await settle();
+    const pushed = vi.spyOn(history, "pushState");
+    const replaced = vi.spyOn(history, "replaceState");
+    const openAgain = async () => {
+      await act(async () => result.current.select(OTHER));
+      await settle();
+      expect(location.hash).toBe(hashOf("krs-org-root", OTHER));
+    };
+    await openAgain();
+    expect(pushed).not.toHaveBeenCalled();
+
+    // From the System tab the visitor chose, whose entry stays.
+    await act(async () =>
+      result.current.dispatch({ type: "SET_ACTIVE_VIEW", activeView: "system" }),
+    );
+    await openAgain();
+    expect(pushed).toHaveBeenCalledTimes(2);
+    expect(replaced).not.toHaveBeenCalled();
+    pushed.mockRestore();
+    replaced.mockRestore();
+  });
+
+  it("adds the entry of the root when an open file with a system is opened again", async () => {
+    const { result, settle } = await renderOn(LOGICAL, "", "system Other {}");
+    await act(async () => result.current.dispatch({ type: "SET_VIEW_PATH", path: ["S", "P"] }));
+    expect(location.hash).toBe(hashOf("krs-system-P", LOGICAL));
+    const pushed = vi.spyOn(history, "pushState");
+    await act(async () => result.current.select(LOGICAL));
+    await settle();
+    expect(location.hash).toBe(hashOf("krs-system-root", LOGICAL));
+    expect(pushed).toHaveBeenCalledTimes(1);
     pushed.mockRestore();
   });
 

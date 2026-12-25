@@ -25,6 +25,13 @@ describe("appReducer — activeView / highlightedNodeId", () => {
       const state = stateWith({ activeView: "org", viewPath: ["A", "T"] });
       expect(appReducer(state, { type: "AUTO_SWITCH_VIEW", activeView: "org" })).toBe(state);
     });
+
+    it("counts a switch, except on the compared file of a swapped diff (ADR-4289)", () => {
+      const action = { type: "AUTO_SWITCH_VIEW", activeView: "org" } as const;
+      expect(appReducer(initialState, action).autoSwitches).toBe(1);
+      const swapped = appReducer(stateWith({ diffSwapped: true }), action);
+      expect(swapped).toMatchObject({ activeView: "org", autoSwitches: 0 });
+    });
   });
 
   describe("SET_ACTIVE_VIEW", () => {

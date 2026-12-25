@@ -1260,6 +1260,7 @@ describe("useHistoryNavigation", () => {
             nodePathIndex,
             orgPathIndex: nodePathIndex,
             activeView: state.activeView,
+            autoSwitches: state.autoSwitches,
             viewPath: state.viewPath,
             currentFilePath: state.currentFilePath,
             highlightedNodeId: state.highlightedNodeId,
@@ -1790,6 +1791,21 @@ describe("useHistoryNavigation", () => {
           }
         },
       );
+
+      // The system compile, which chooses the tab, can land before the org one
+      // the index comes from (#4289).
+      it("keeps the tab the app switched to before the index was in", async () => {
+        const hash = "#krs-system-root?file=%2Findex.krs";
+        const { result, open, compileNow, pushState } = await backToIndexKrs(hash, false);
+        await open("/index.krs");
+        await act(async () =>
+          result.current.dispatch({ type: "AUTO_SWITCH_VIEW", activeView: "org" }),
+        );
+        await compileNow();
+        expect(result.current.state).toMatchObject({ activeView: "org", viewPath: [] });
+        expect(location.hash).toBe("#krs-org-root?file=%2Findex.krs");
+        expect(pushState).not.toHaveBeenCalled();
+      });
 
       // The file is in and its index is not: the entry already names the
       // drill, so a Forward now leaves it to come back to.

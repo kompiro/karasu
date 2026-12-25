@@ -17,6 +17,8 @@ import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
 
 export function useHistoryNavigation({
   activeView,
+  viewResets = 0,
+  tabSettled = true,
   autoSwitches = 0,
   viewPath,
   currentFilePath,
@@ -150,6 +152,11 @@ export function useHistoryNavigation({
   // (replace) and transient null states (skip). Issue #811.
   const prevFilePathRef = useRef<string | null>(currentFilePath);
   const prevAutoSwitchesRef = useRef(autoSwitches);
+  const prevViewResetsRef = useRef(viewResets);
+  // The open file was opened again, and its tab is not settled yet.
+  const reopeningRef = useRef(false);
+  // The hash of the entry the file was opened on, until another is written.
+  const openedHashRef = useRef<string | null>(location.hash);
 
   // ① Parse initial hash on mount and set pending resolution if needed
   useEffect(() => {
@@ -326,7 +333,9 @@ export function useHistoryNavigation({
     const found =
       move.nodeId === null || pathIndexState === "failed" ? undefined : index?.get(move.nodeId);
     if (!found?.length && !across) return;
-    if (across) {
+    // It opened on System: another tab by now is the app's switch, or the visitor's (ADR-4289).
+    const leftSystem = across && move.activeView === "system" && activeViewRef.current !== "system";
+    if (across && !leftSystem) {
       dispatch({
         type: "SET_ACTIVE_VIEW",
         activeView: move.activeView,
@@ -336,8 +345,16 @@ export function useHistoryNavigation({
     }
     // A new array even for the root, so effect ③ sees the commit it lands in.
     movedFromRef.current = { path: viewPathRef.current, file: currentFilePath };
-    dispatch({ type: "SET_VIEW_PATH", path: found ? [...found] : [] });
-  }, [nodePathIndex, orgPathIndex, pathIndexState, currentFilePath, dispatch, viewPathRef]);
+    dispatch({ type: "SET_VIEW_PATH", path: found && !leftSystem ? [...found] : [] });
+  }, [
+    nodePathIndex,
+    orgPathIndex,
+    pathIndexState,
+    currentFilePath,
+    dispatch,
+    viewPathRef,
+    activeViewRef,
+  ]);
 
   // ③ Sync state changes → hash (Issue #811)
   // Includes `currentFilePath` so file switches participate in browser
@@ -397,16 +414,19 @@ export function useHistoryNavigation({
       file: currentFilePath,
       orgPaths: orgPathIndexRef.current,
     });
-    if (!isSameHash(location.hash, newHash) && !moving) {
+    const openedOther = currentFilePath !== prev;
+    if (openedOther) reopeningRef.current = false;
+    else if (viewResets !== prevViewResetsRef.current) reopeningRef.current = true;
+    prevViewResetsRef.current = viewResets;
+    // No entry for the System tab of a file opened again until the app keeps it (ADR-4289).
+    if (tabSettled || activeView !== "system" || viewPath.length > 0) reopeningRef.current = false;
+    if (!isSameHash(location.hash, newHash) && !moving && !reopeningRef.current) {
       const isInitialLoad = prev === null && currentFilePath !== null;
       const landedInFile = moveLanded && currentFilePath === moved?.file;
       // An older link to the team on screen (#4241) is respelled, not left behind.
       const respelled = isSameTeamHash(location.hash, newHash, orgPathIndexRef.current);
-      // The app left the System tab of a file that has none (ADR-4289): its
-      // entry is replaced, or Back would land on the empty tab.
-      const leftEmptyTab =
-        autoSwitched &&
-        isSameHash(location.hash, buildHash("system", [], { file: currentFilePath }));
+      // The app left the empty System tab the file opened on, which Back would show (ADR-4289).
+      const leftEmptyTab = autoSwitched && location.hash === openedHashRef.current;
       if (
         isInitialLoad ||
         restoringDeepLinkRef.current ||
@@ -418,7 +438,9 @@ export function useHistoryNavigation({
       } else {
         history.pushState(null, "", newHash);
       }
+      openedHashRef.current = null;
     }
+    if (openedOther) openedHashRef.current = location.hash;
     if (restoringDeepLinkRef.current) {
       // Effect ② runs before this one in the same commit, so a dispatch it
       // just made is not in this run's state yet: the targets are compared,
@@ -443,6 +465,8 @@ export function useHistoryNavigation({
     prevFilePathRef.current = currentFilePath;
   }, [
     activeView,
+    viewResets,
+    tabSettled,
     autoSwitches,
     viewPath,
     isOrgTreeView,

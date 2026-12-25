@@ -36,7 +36,8 @@ scope:
 新しい入力についての判断をすると、前の入力の値で判断する。#4289 では、開くファイルを切り替えた直後に、前のファイルの
 「organization だけ」というフラグを読んで Org タブへ移り、`system` のあるファイルが空のタブで開いた。前の値を表示に使うのは
 よいが、**一度だけ起きる操作（タブの切り替え、drill の解決、一覧を開くかの決定）は、結果がどの入力から来たかを
-結果と一緒に持ち、今の入力と同じになるまで待つ**。
+結果と一緒に持ち、今の入力と同じになるまで待つ**。名前（パス）だけでは足りない。同じパスで中身が変わる（消して作り直す、
+外で書き換える）ので、何回目に開いたものかも持つ。
 
 ## 想定される失敗モード
 
@@ -60,7 +61,7 @@ scope:
 
 - effect スコープに `let cancelled = false;` を置き、`return () => { cancelled = true; ... }`。await 後に `if (cancelled) return;`（`useDebouncedCompile` の実装）
 - AbortController が使える I/O（fetch 等）は signal も渡して**実処理自体も中断**する。CPU バウンドな compile は中断できないので、最低限「結果を捨てる」cancel チェックで stale publish を防ぐ
-- 結果と一緒に、それを作った入力の名前を publish する（`useSystemView` / `useOrgView` の `compiledEntryPath`）。compile が例外で終わると前の値が残るので、「落ち着いた入力」（`settledEntryPath`）とは別に持つ
+- 結果と一緒に、それを作った入力の名前を publish する（`useSystemView` / `useOrgView` の `compiledEntryPath`、開いた回を表す `useSystemView` の `compiledOpening`）。compile が例外で終わると前の値が残るので、「落ち着いた入力」（`settledEntryPath`）とは別に持つ
 - debounce + 非同期 + publish を**共有 hook に集約**し、cancel・fingerprint dedup・keep-stale をまとめて一箇所で正す（#1540）
 
 ## 派生元 spec
