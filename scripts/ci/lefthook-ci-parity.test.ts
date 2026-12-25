@@ -50,7 +50,7 @@ interface Parity {
   readonly localOnly?: string;
 }
 
-/** What `ci.yml` ignores and only `ci-skip.yml` (which runs two scans) starts on. */
+/** What `ci.yml` ignores: a docs-only PR starts `ci-skip.yml` and `at-check-coverage.yml` instead. */
 const DOCS_ONLY = ["docs/**", "**/*.md", ".claude/**"];
 
 /**
@@ -75,13 +75,7 @@ const PARITY: Record<string, Parity> = {
         "The same scan. The hook's other lines only fail loudly when gitleaks is not installed locally.",
     },
   },
-  "pre-push format": {
-    uncovered: {
-      globs: DOCS_ONLY,
-      reason:
-        "A gap for Markdown: oxfmt checks `packages/**/*.md` and `scripts/**/*.md` (outside `packages/skills/skills`), and a PR that touches only such files never runs it. It is reported on main by the push run. The rest of the docs-only paths are outside `packages/` and `scripts/`, which is all the command reads.",
-    },
-  },
+  "pre-push format": {},
   "pre-push lint": { uncovered: { globs: DOCS_ONLY, reason: NOT_AN_INPUT } },
   "pre-push typecheck": { uncovered: { globs: DOCS_ONLY, reason: NOT_AN_INPUT } },
   "pre-push knip": { uncovered: { globs: DOCS_ONLY, reason: NOT_AN_INPUT } },
@@ -100,29 +94,11 @@ const PARITY: Record<string, Parity> = {
       reason:
         "reference-docs-check.yml runs it without `--quiet`, which changes only how much it prints.",
     },
-    uncovered: {
-      globs: DOCS_ONLY,
-      reason:
-        "A gap for assumptions that name a docs or Markdown path outside the ADR, TPL and reference docs paths: a PR that edits only that file does not run the check. It is reported on main by ci.yml's push run.",
-    },
   },
-  "pre-push tpl-validate": {
-    uncovered: {
-      globs: DOCS_ONLY,
-      reason:
-        "The TPL records are covered (docs/test-perspectives/** starts at-check-coverage.yml). What is left is a gap for a TPL code span naming a Markdown file under `packages/` or `scripts/`, renamed by a Markdown-only PR. It is reported on main by ci.yml's push run.",
-    },
-  },
+  "pre-push tpl-validate": {},
   "pre-push config-topics-sync": { mirror: "scripts/lint/config-topics-sync.test.ts" },
   "pre-push vitest-projects-sync": { mirror: "scripts/lint/vitest-projects-sync.test.ts" },
-  "pre-push record-source-paths": {
-    mirror: "scripts/lint/record-source-paths.test.ts",
-    uncovered: {
-      globs: DOCS_ONLY,
-      reason:
-        "The records it reads (docs/acceptance, docs/test-perspectives, docs/design) start at-check-coverage.yml. What is left is a gap for a span naming a Markdown file under `packages/` or `scripts/`, renamed by a Markdown-only PR. It is reported on main by ci.yml's push run.",
-    },
-  },
+  "pre-push record-source-paths": { mirror: "scripts/lint/record-source-paths.test.ts" },
   "pre-push no-nul-bytes": {
     ci: {
       commands: [
@@ -155,23 +131,9 @@ const PARITY: Record<string, Parity> = {
   },
   "pre-push at-check-coverage": {},
   "pre-push krs-fences": { mirror: "scripts/lint/krs-fences.test.ts" },
-  "pre-push app-shortcut-docs-sync": {
-    mirror: "scripts/lint/app-shortcut-docs-sync.test.ts",
-    uncovered: {
-      globs: ["docs/tools/**"],
-      reason:
-        "A gap: docs/tools/** starts reference-docs-check.yml, which does not run this check, so a PR that drops a shortcut from docs/tools/app.md alone passes. It is reported on main by ci.yml's push run.",
-    },
-  },
+  "pre-push app-shortcut-docs-sync": { mirror: "scripts/lint/app-shortcut-docs-sync.test.ts" },
   "pre-push e2e-command-coverage": {},
-  "pre-push skill-cli-refs": {
-    mirror: "scripts/lint/skill-cli-refs.test.ts",
-    uncovered: {
-      globs: [".claude/skills/**"],
-      reason:
-        "A gap: no PR workflow starts on `.claude/skills/**` (ci.yml ignores `.claude/**` and reference-docs-check.yml lists only `.claude/rules/**`). The two tracked entries are symlinks into `packages/skills/skills`, which is covered, so today the gap holds only a skill added directly under `.claude/skills`.",
-    },
-  },
+  "pre-push skill-cli-refs": { mirror: "scripts/lint/skill-cli-refs.test.ts" },
   "pre-push skill-diagnostic-codes": { mirror: "scripts/lint/skill-diagnostic-codes.test.ts" },
   "pre-push diagnostic-ids-history": {},
   "pre-push cli-reference-links": { mirror: "scripts/lint/cli-reference-links.test.ts" },
@@ -200,14 +162,7 @@ const PARITY: Record<string, Parity> = {
   },
   "pre-push process-index": {},
   "pre-push roadmap-issue-state": {},
-  "pre-push concept-adr-refs": {
-    mirror: "scripts/lint/concept-adr-refs.test.ts",
-    uncovered: {
-      globs: ["docs/concepts*.md"],
-      reason:
-        "A gap: docs/concepts*.md starts reference-docs-check.yml, which does not run this check, so a PR that edits only a concept anchor passes. It is reported on main by ci.yml's push run.",
-    },
-  },
+  "pre-push concept-adr-refs": { mirror: "scripts/lint/concept-adr-refs.test.ts" },
   "pre-push locale-normalization": {
     mirror: "scripts/lint/locale-normalization-single-owner.test.ts",
   },
