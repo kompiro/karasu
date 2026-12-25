@@ -296,7 +296,7 @@ export function useViewSvg(
      * The entity view's own diagnostics — parse errors plus the boundary
      * memberships this view could not draw (#2179). They used to be dropped
      * here, which left the entity pane the one diagram surface that showed a
-     * stale SVG with no banner explaining why (#2800).
+     * stale SVG with nothing explaining why (#2800).
      */
     entityViewDiagnostics: entityViewResult?.diagnostics ?? EMPTY_DIAGNOSTICS,
     // Structured signal from core: the path resolved to a domain that owns

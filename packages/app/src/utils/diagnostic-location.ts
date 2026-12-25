@@ -13,7 +13,7 @@ export interface DiagnosticDocumentContext {
 }
 
 /**
- * The location prefix the diagnostic banner and the warning panel show before a
+ * The location prefix the diagnostics panel shows before a
  * message, or `null` for a finding with no position.
  *
  * A project compile spans files, and a finding decided on the merged model
@@ -50,7 +50,7 @@ export function diagnosticLocationLabel(
  * what it says, with an occurrence count appended only to exact repeats. A
  * repeat is real: diff mode concatenates both sides' diagnostics, so an error
  * in a file both sides import appears twice. The offset alone, which the
- * warning panel once keyed on, collides across files.
+ * panel once keyed on, collides across files.
  */
 export function findingKeys(
   findings: readonly { loc?: Diagnostic["loc"] }[],
@@ -68,7 +68,7 @@ export function findingKeys(
 /**
  * The directory other files are shown relative to: the project root, or, in a
  * mode without a project (memory / serve), the entry's directory, so the
- * banner never shows a mount point the user did not choose.
+ * list never shows a mount point the user did not choose.
  */
 export function displayRootFor(
   projectRoot: string | null,

@@ -103,6 +103,15 @@ describe("ProjectPicker", () => {
     render(<Harness />);
     fireEvent.change(screen.getByLabelText("Search projects"), { target: { value: "zzz" } });
     expect(screen.getByText("No matching projects")).not.toBeNull();
+    // The message is not inside a listbox, and the input does not name one that is gone (TPL-1399).
+    const input = screen.getByLabelText("Search projects");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(input.getAttribute("aria-expanded")).toBe("false");
+    expect(input.getAttribute("aria-controls")).toBeNull();
+
+    fireEvent.change(input, { target: { value: "" } });
+    expect(input.getAttribute("aria-expanded")).toBe("true");
+    expect(input.getAttribute("aria-controls")).toBe(screen.getByRole("listbox").id);
   });
 
   it("marks the current project and only that one", () => {

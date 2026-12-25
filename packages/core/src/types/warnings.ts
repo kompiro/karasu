@@ -428,7 +428,7 @@ export interface WarningParamsByKind {
   };
   /**
    * Value-level diagnostics produced by `validateStyleValues` (Phase 3).
-   * Surfaced in the App's WarningPanel via the compile pipeline; the
+   * Surfaced in the App's DiagnosticsPanel via the compile pipeline; the
    * LSP path emits the same checks as parser-level Diagnostics in
    * `validateDocument`.
    */

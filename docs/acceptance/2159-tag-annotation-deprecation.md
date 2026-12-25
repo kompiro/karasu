@@ -41,5 +41,5 @@
 
 ### 手動確認（CI で検証できない項目）
 
-- [ ] M-1: app の WarningPanel で `[cache]` タグ / `@canary` アノテーションを持つモデルを開くと、「効果がない」旨の warning が警告アイコン（info ではない）付きで表示され、詳細行の移行先ガイドが en / ja とも読めること（`.krs language v2.0` で変更 — #2677）
+- [ ] M-1: app で `[cache]` タグ / `@canary` アノテーションを持つモデルを開くと、診断パネル（閉じていれば見出しを押して開く）に、「効果がない」旨の warning が警告アイコン（info ではない）付きで表示され、詳細行の移行先ガイドが en / ja とも読めること（`.krs language v2.0` で変更 — #2677）
 - [ ] M-2: 既存の examples（getting-started / ec-platform / multi-file-system）を app で開いても deprecation warning が 1 件も出ないこと

@@ -1,5 +1,6 @@
 import { expect, test } from "../fixtures/opfs.js";
 import { bootMemoryApp } from "../fixtures/boot.js";
+import { expectNoWarningMatching } from "../fixtures/editor.js";
 
 /**
  * AT-0047: Infra nodes (database/queue/storage) in the System diagram.
@@ -58,16 +59,10 @@ test.describe("AT-0047 Infra nodes in System diagram", () => {
       await expect(page.locator(`svg [data-node-id="${id}"]`).first()).toBeAttached();
     }
 
-    // Any parse regression would surface as a warning-severity item. Scope the
-    // assertion to `--warning` only: the info register is an open set (this KRS
+    // Any parse regression would surface as an error or a warning. This KRS
     // shares OrderDB across two services, which legitimately raises the
-    // `shared-infra-fan-in` *info* note — a fact, not a defect, see
-    // TPL-1386). Counting all `.warning-item` would couple this fixture
-    // to every future info diagnostic.
-    const panel = page.locator(".warning-panel");
-    if ((await panel.count()) > 0) {
-      await expect(panel.locator(".warning-item--warning")).toHaveCount(0);
-    }
+    // `shared-infra-fan-in` *info* note (a fact, not a defect, see TPL-1386).
+    await expectNoWarningMatching(page);
   });
 
   test("drilling into OrderService hides System-level infra nodes", async ({ page, opfs }) => {

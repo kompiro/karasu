@@ -2634,7 +2634,7 @@ system Karasu {
 
       usecase ShowWarnings {
         label "Show warnings and diagnostics"
-        description "WarningPanel / PreviewPane error strip: localized warnings with severity and file:line location; ErrorBanner for transient action failures"
+        description "DiagnosticsPanel: localized diagnostics and warnings in one list under the diagram, with severity and file:line location; ErrorBanner for transient action failures"
       }
 
       // ─── Navigation (Breadcrumb, useBreadcrumbs, useCrossNavigation, useHistoryNavigation, history-hash) ───

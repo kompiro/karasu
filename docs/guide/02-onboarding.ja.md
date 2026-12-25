@@ -372,7 +372,7 @@ system Shop {
 
 > 以前のモデルは読解の確度を独自アノテーション（`@unverified`）で示していました。組み込み外のアノテーション名は `.krs language v2.0` では**効果を持ちません**（[#2159](https://github.com/kompiro/karasu/issues/2159)）。parse はされますが、使うたびに `annotation-not-builtin` が出て、スタイルで狙ったルールは何にも一致しません（`style-annotation-selector-not-builtin`）。上記の facet 形が移行先です。
 
-この「未完成を許容する」姿勢が、オンボーディングと karasu の相性の核心です。完璧な理解を待たずにコミットし、理解が進むたびに警告と `facets unverified` を 1 つずつ潰していけます。warning パネルと確度 facet が **残りの宿題リスト** になります。
+この「未完成を許容する」姿勢が、オンボーディングと karasu の相性の核心です。完璧な理解を待たずにコミットし、理解が進むたびに警告と `facets unverified` を 1 つずつ潰していけます。診断の一覧と確度 facet が **残りの宿題リスト** になります。
 
 ---
 

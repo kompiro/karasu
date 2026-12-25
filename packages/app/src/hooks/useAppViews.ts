@@ -82,6 +82,8 @@ interface UseAppViewsArgs {
  * `useSystemView`'s return and `PreviewContextValue`.
  */
 export interface SystemViewBundle {
+  /** The open entry once this view has compiled it, `null` while the state below is an older one's (#3179). */
+  settledEntryPath: string | null;
   svg: string;
   warnings: Warning[];
   diagnostics: Diagnostic[];
@@ -133,6 +135,8 @@ export interface SystemViewBundle {
 
 /** Exported for `usePreviewContextValue`'s `deploy` arg (#2015 point 8). */
 export interface DeployViewBundle {
+  /** The open entry once this view has compiled it, `null` while the state below is an older one's (#3179). */
+  settledEntryPath: string | null;
   svg: string;
   warnings: Warning[];
   diagnostics: Diagnostic[];
@@ -144,6 +148,8 @@ export interface DeployViewBundle {
 
 /** Exported for `usePreviewContextValue`'s `org` arg (#2015 point 8). */
 export interface OrgViewBundle {
+  /** The open entry once this view has compiled it, `null` while the state below is an older one's (#3179). */
+  settledEntryPath: string | null;
   svg: string;
   warnings: Warning[];
   diagnostics: Diagnostic[];
@@ -227,6 +233,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   const effCompareFs = compareFs;
 
   const {
+    settledEntryPath: systemSettledEntryPath,
     svg: systemSvg,
     warnings: systemWarnings,
     diagnostics: systemDiagnostics,
@@ -267,6 +274,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   );
 
   const {
+    settledEntryPath: deploySettledEntryPath,
     svg: deploySvg,
     warnings: deployWarnings,
     diagnostics: deployDiagnostics,
@@ -285,6 +293,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   );
 
   const {
+    settledEntryPath: orgSettledEntryPath,
     orgSvg,
     orgDiagnostics,
     orgWarnings,
@@ -388,8 +397,13 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     dispatch,
   });
 
+  // A view keeps its last result until the next one settles, so after a switch
+  // each view can still hold the previous entry's findings for a moment.
+  const openEntryOf = (settled: string | null) => (settled === effEntryPath ? settled : null);
+
   return {
     system: {
+      settledEntryPath: openEntryOf(systemSettledEntryPath),
       svg: systemSvg,
       warnings: systemWarnings,
       diagnostics: systemDiagnostics,
@@ -420,6 +434,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       onCollapseAllToggle,
     },
     deploy: {
+      settledEntryPath: openEntryOf(deploySettledEntryPath),
       svg: deploySvg,
       warnings: deployWarnings,
       diagnostics: deployDiagnostics,
@@ -428,6 +443,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       deployTree,
     },
     org: {
+      settledEntryPath: openEntryOf(orgSettledEntryPath),
       svg: orgSvg,
       warnings: orgWarnings,
       diagnostics: orgDiagnostics,
