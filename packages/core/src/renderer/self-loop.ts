@@ -139,7 +139,7 @@ function loopAt(box: LoopBox, corner: Corner, n: number): Loop {
 }
 
 /**
- * What the arrowhead of a routed loop covers. The other end of its card's side
+ * What the arrowhead of a routed loop covers. The middle of its card's side
  * is where the edge to the neighbour leaves, with its label right beside.
  */
 export function loopArrowBox(edge: LayoutEdge, strokeWidth: number): Rect {
