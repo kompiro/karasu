@@ -179,7 +179,9 @@ export function buildRenderCorpus(
     // The rules are planted by what these show, so none is hidden or changed.
     if (reviewed) return [{ ...call, kind: "reviewed" as const, hidden: false }];
     // A changed call is hidden with the one it was made from.
-    const hidden = isHidden(line);
+    // So is every call about one model.
+    const isOfModel = OF_MODEL.includes(call.unit);
+    const hidden = isHidden(isOfModel ? JSON.stringify(call.args[0]) : line);
     const random = randomFrom(digest);
     const out: RenderInput[] = [{ ...call, kind: "recorded", hidden }];
     const seen = new Set([JSON.stringify(call.args)]);

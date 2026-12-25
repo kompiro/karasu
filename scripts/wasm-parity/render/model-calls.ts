@@ -1,7 +1,7 @@
 // What the units of the model are asked (#4257):
 // the calls of `compile()` and of the bundles as plain values, and the pages, tables
 // and styles of their models as values that can be compared.
-import { copy, isObject, restoreShared, type Json } from "./render-call.ts";
+import { copy, isObject, restoreShared, SAME, type Json } from "./render-call.ts";
 
 /** The modules of core the units call, by the name they use. */
 export const MODEL_MODULES = {
@@ -113,15 +113,25 @@ export const restoreModel = ([file, ...rest]: unknown[]): unknown[] => [
  * `{ of: n }`. A node or an edge made by the extraction stays as it is, and what it
  * has of the model is a number again.
  */
-function named(value: unknown, numbers: ReadonlyMap<object, number>): unknown {
+function named(
+  value: unknown,
+  numbers: ReadonlyMap<object, number>,
+  shared: ReadonlyMap<object, number>,
+): unknown {
   if (!isObject(value) || value instanceof Set) return value;
   const number = numbers.get(value);
   if (number !== undefined) return { of: number };
-  if (Array.isArray(value)) return value.map((v) => named(v, numbers));
+  if (Array.isArray(value)) return value.map((v) => named(v, numbers, shared));
   if (value instanceof Map) {
-    return new Map([...value].map(([k, v]) => [named(k, numbers), named(v, numbers)]));
+    return new Map(
+      [...value].map(([k, v]) => [named(k, numbers, shared), named(v, numbers, shared)]),
+    );
   }
-  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, named(v, numbers)]));
+  const own = Object.fromEntries(
+    Object.entries(value).map(([k, v]) => [k, named(v, numbers, shared)]),
+  );
+  const place = shared.get(value);
+  return place === undefined ? own : { ...own, [SAME]: place };
 }
 
 function namesOf(file: Json): (value: unknown) => unknown {
@@ -129,7 +139,31 @@ function namesOf(file: Json): (value: unknown) => unknown {
   eachOfModel(file, (item, again) => {
     if (!again) numbers.set(item, numbers.size);
   });
-  return (value) => named(value, numbers);
+  return (value) => named(value, numbers, sharedEdges(value, numbers));
+}
+
+/** The fields of an object in the order of their names. */
+const byName = (value: Json) => Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1));
+
+/**
+ * A number for each edge the extraction made that stands in `value` more than once: ids
+ * are written onto the edges, so it matters that it is one edge and no copy.
+ */
+function sharedEdges(value: unknown, ofModel: ReadonlyMap<object, number>): Map<object, number> {
+  const seen = new Set<object>();
+  const shared = new Map<object, number>();
+  const walk = (v: unknown): void => {
+    if (!isObject(v) || v instanceof Set || ofModel.has(v)) return;
+    if (v instanceof Map || Array.isArray(v)) return v.forEach(walk);
+    if (typeof v.from === "string" && typeof v.to === "string") {
+      if (seen.has(v) && !shared.has(v)) shared.set(v, shared.size);
+      seen.add(v);
+      return;
+    }
+    for (const [, inner] of byName(v)) walk(inner);
+  };
+  walk(value);
+  return shared;
 }
 
 /** A path that names nothing, below one that does: the views have a rule for it. */
@@ -273,9 +307,9 @@ export function withLooks(value: Json): unknown {
     if (!isObject(v) || v instanceof Set) return v;
     if (Array.isArray(v)) return v.map(walk);
     if (v instanceof Map) return new Map([...v].map(([key, inner]) => [key, walk(inner)]));
-    if (!isLook(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
-    // The fields in one order, for the two sides may build them in another.
-    const text = JSON.stringify(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)));
+    // In the order of the names: the port may list the fields in another.
+    if (!isLook(v)) return Object.fromEntries(byName(v).map(([k, x]) => [k, walk(x)]));
+    const text = JSON.stringify(byName(v));
     let number = numbers.get(text);
     if (number === undefined) {
       number = looks.push(v) - 1;

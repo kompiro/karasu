@@ -54,9 +54,11 @@ pre-push:
       glob: "{docs/adr/**,docs/test-perspectives/**,adr.config.json,tpl.config.json,scripts/adr/**,package.json,pnpm-lock.yaml}"
       run: |
         if git rev-parse --quiet --verify origin/spike/wasm-rust >/dev/null; then
-          pnpm exec tsx scripts/adr/check-generated.ts --base origin/spike/wasm-rust
+          # A branch that brings `main` in has its indexes too, and passes against `main`.
+          pnpm exec tsx scripts/adr/check-generated.ts --base origin/spike/wasm-rust ||
+            pnpm exec tsx scripts/adr/check-generated.ts --base origin/main
         else
-          echo "lefthook(pre-push): origin/spike/wasm-rust not found; the generated index check is left to CI (Validate)."
+          echo "lefthook(pre-push): origin/spike/wasm-rust not found; the generated index check is skipped."
         fi
     adr-check-assumptions:
       # No `glob` on purpose: a code change can invalidate an ADR

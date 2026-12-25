@@ -1,5 +1,6 @@
 // Faults planted in the TypeScript side to show that the comparison sees each
 // kind of mistake a port of the rendering can make (TPL-2598).
+import { isObject, SAME } from "./render-call.ts";
 import type { RenderSide, RenderUnit } from "./units.ts";
 
 type Json = Record<string, unknown>;
@@ -206,6 +207,10 @@ export const RENDER_FAULTS: Record<
     units: ["system-pages", "entity-pages", "org-pages"],
     plant: (v) => void inFirst(v, CARDS, mistake),
   },
+  "a copy of an edge in place of the edge": {
+    units: ["system-pages"],
+    plant: (v) => void copyEdge(v),
+  },
   "an edge of a page lost": {
     units: ["system-pages", "entity-pages", "deploy-pages"],
     plant: (v) => void inFirst(v, ["childEdges", "ghostEdges"], lose),
@@ -263,4 +268,11 @@ export function withRenderFault(side: RenderSide, name: string): RenderSide {
       },
     ]),
   );
+}
+
+/** Makes an edge that stands on a page twice two edges. */
+function copyEdge(value: unknown): boolean {
+  if (!isObject(value)) return false;
+  if (SAME in value) return delete value[SAME];
+  return Object.values(value).some(copyEdge);
 }

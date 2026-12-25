@@ -231,7 +231,9 @@ export const mutateModel =
     const file = args[0] as Json;
     const options = args[2] as Json;
     joinShared(file);
-    if (random(2) === 0) addRules(args, pool, random);
+    // Of the bundles, only this one is given the sheets of the imported files.
+    const hasSheets = options.bundle === undefined || options.bundle === "buildAllViewsSvg";
+    if (hasSheets && random(2) === 0) addRules(args, pool, random);
     for (let i = 1 + random(4); i > 0; i--) {
       const changes =
         random(4) === 0 ? settingChanges(file, options, random) : modelChanges(file, random);

@@ -111,10 +111,15 @@ interface Drawing {
 /** The SVG has two decimals: half a step from the coordinates, and half from the rounding. */
 const SVG_TOLERANCE = 0.02 + 1e-6;
 
-function compareDrawings(expected: unknown, actual: unknown): string[] {
+/** Of a whole model: nothing but its SVG holds coordinates. */
+const compareExactly = (expected: unknown, actual: unknown) => differences(expected, actual, 5, 0);
+const compareDrawnModels = (expected: unknown, actual: unknown) =>
+  compareDrawings(expected, actual, 0);
+
+function compareDrawings(expected: unknown, actual: unknown, tolerance?: number): string[] {
   const { svg: a, ...expectedRest } = expected as Drawing;
   const { svg: b, ...actualRest } = actual as Partial<Drawing>;
-  const placed = differences(expectedRest, actualRest);
+  const placed = differences(expectedRest, actualRest, 5, tolerance);
   if (a === b) return placed;
   const inSvg = differences(svgParts(a), svgParts(String(b)), 5, SVG_TOLERANCE);
   return [...placed, ...inSvg.map((difference) => `.svg${difference}`)];
@@ -132,6 +137,7 @@ const bundle = (module: string, name: string, viewPath = false): Source => ({
 const ofModel = (answer: (file: any, core: ModelModules) => unknown) => ({
   run: (_: unknown, args: unknown[], core: CoreParts) =>
     answer(restoreModel(args)[0], modelOf(core)),
+  compare: compareExactly,
 });
 function modelOf({ model }: CoreParts): ModelModules {
   if (model === undefined) throw new Error("the modules of the model are not loaded");
@@ -265,6 +271,7 @@ export const RENDER_UNITS: Record<
   "org-pages": ofModel(orgPages),
   tables: ofModel(tables),
   styles: {
+    compare: compareExactly,
     run: (_, args, core) => {
       const [file, sheets, options] = restoreModel(args) as [Json, unknown[], Json];
       return styles(file, sheets, options, modelOf(core));
@@ -278,7 +285,7 @@ export const RENDER_UNITS: Record<
     often: 40,
     run: (entry, args, core) =>
       compiled(entry, restoreModel(args) as [Json, unknown[], Json], modelOf(core)),
-    compare: compareDrawings,
+    compare: compareDrawnModels,
   },
   bundle: {
     ...bundle(DRILL_DOWN, "buildAllViewsSvg"),
@@ -292,7 +299,7 @@ export const RENDER_UNITS: Record<
     often: 20,
     alsoOften: true,
     run: (_, args, core) => drawn(restoreModel(args) as [Json, unknown[], Json], modelOf(core)),
-    compare: compareDrawings,
+    compare: compareDrawnModels,
   },
 };
 
