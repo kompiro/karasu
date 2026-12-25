@@ -5,8 +5,9 @@ import { App } from "@modelcontextprotocol/ext-apps";
 import { resolveLocaleTag } from "@karasu-tools/i18n";
 import { Button } from "@/components/ui/button";
 import type { PreviewToolbarSlot } from "../../components/preview-toolbar-slot.js";
+import { VIEW_VERSION } from "../../../../mcp/src/view-version.js";
 import { assemble } from "../../../../mcp/src/parts.js";
-import { bindMouseButtons, createMemoryHistory } from "../../hooks/navigation-history.js";
+import { bindBackAndForward, createMemoryHistory } from "../../hooks/navigation-history.js";
 import { mountViewer, type ViewerHandle } from "../mount-viewer.js";
 import { SingleFileFileSystemProvider } from "../single-file-fs.js";
 import "../../styles/index.css";
@@ -43,6 +44,7 @@ function toolbar(): PreviewToolbarSlot {
   return {
     extras: (
       <>
+        <span className="text-xs opacity-60">v{VIEW_VERSION}</span>
         {canSave && (
           <Button variant="actionable" onClick={saveKrs}>
             Save .krs
@@ -61,7 +63,7 @@ function toolbar(): PreviewToolbarSlot {
   };
 }
 
-bindMouseButtons(window, history);
+bindBackAndForward(window, history);
 
 let connected: Promise<void>;
 
@@ -105,9 +107,8 @@ app.onhostcontextchanged = (context) => {
   if (context.theme) viewer?.setTheme(context.theme);
   applyDisplayMode();
 };
-app.onteardown = async () => {
-  viewer?.unmount();
-  return {};
-};
+// Nothing to save, and the diagram stays: a host that keeps the frame after
+// this would show an empty one.
+app.onteardown = async () => ({});
 
 connected = app.connect().then(applyDisplayMode);

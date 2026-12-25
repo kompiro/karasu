@@ -120,8 +120,10 @@ describe("karasu MCP server", () => {
   });
 
   it("serves the view with the MCP App type", async () => {
-    const { contents } = await client.readResource({ uri: VIEW_URI });
-    expect(contents[0].mimeType).toBe("text/html;profile=mcp-app");
+    for (const uri of [VIEW_URI, "ui://karasu/diagram.html"]) {
+      const { contents } = await client.readResource({ uri });
+      expect(contents[0]).toMatchObject({ uri, mimeType: "text/html;profile=mcp-app" });
+    }
   });
 
   it("answers a client that only knows the older protocol", async () => {

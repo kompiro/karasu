@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bindMouseButtons, createMemoryHistory } from "./navigation-history.js";
+import { bindBackAndForward, createMemoryHistory } from "./navigation-history.js";
 
 describe("createMemoryHistory (#4285)", () => {
   it("moves between entries, tells the listener, and stops at both ends", () => {
@@ -33,7 +33,7 @@ describe("createMemoryHistory (#4285)", () => {
   });
 });
 
-describe("bindMouseButtons", () => {
+describe("bindBackAndForward", () => {
   let unbind = () => {};
   afterEach(() => unbind());
 
@@ -48,12 +48,28 @@ describe("bindMouseButtons", () => {
     const history = createMemoryHistory();
     history.replace("#a");
     history.push("#b");
-    unbind = bindMouseButtons(window, history);
+    unbind = bindBackAndForward(window, history);
     expect(press(3)).toEqual([false, false, false]);
     expect(history.hash()).toBe("#a");
     expect(press(3)).toEqual([false, false, false]);
     press(4);
     expect(history.hash()).toBe("#b");
     expect(press(0)).toEqual([true, true, true]);
+  });
+
+  it("takes the key chords some mice send, and leaves other keys", () => {
+    const history = createMemoryHistory();
+    history.replace("#a");
+    history.push("#b");
+    unbind = bindBackAndForward(window, history);
+    const key = (init: KeyboardEventInit) =>
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true }),
+      );
+    expect(key({ key: "ArrowLeft" })).toBe(true);
+    expect(key({ key: "ArrowLeft", altKey: true })).toBe(false);
+    expect(history.hash()).toBe("#a");
+    expect(key({ key: "]", metaKey: true })).toBe(false);
+    expect(history.hash()).toBe("#b");
   });
 });

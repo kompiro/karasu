@@ -55,20 +55,36 @@ export function createMemoryHistory(): MemoryHistory {
   };
 }
 
+/** -1 for a Back key chord, 1 for a Forward one: Alt+Arrow, or Cmd+[ and Cmd+] on a Mac. */
+function keyMove(event: KeyboardEvent): number {
+  if (event.ctrlKey || event.shiftKey || event.altKey === event.metaKey) return 0;
+  const [back, forward] = event.altKey ? ["ArrowLeft", "ArrowRight"] : ["[", "]"];
+  return event.key === back ? -1 : event.key === forward ? 1 : 0;
+}
+
 /**
- * Takes the mouse's Back and Forward buttons for `history`. They are taken at
- * the first entry too: otherwise one press too many leaves the host's page.
+ * Takes the mouse's Back and Forward buttons for `history`, and the key chords
+ * some mice send for them. They are taken at the first entry too: otherwise one
+ * press too many leaves the host's page.
  */
-export function bindMouseButtons(target: Window, history: MemoryHistory): () => void {
+export function bindBackAndForward(target: Window, history: MemoryHistory): () => void {
   const onButton = (event: MouseEvent) => {
     if (event.button !== 3 && event.button !== 4) return;
     event.preventDefault();
     if (event.type === "mouseup") history.go(event.button === 3 ? -1 : 1);
   };
+  const onKey = (event: KeyboardEvent) => {
+    const move = keyMove(event);
+    if (move === 0) return;
+    event.preventDefault();
+    history.go(move);
+  };
   const types = ["mousedown", "mouseup", "auxclick"] as const;
   for (const type of types) target.addEventListener(type, onButton, true);
+  target.addEventListener("keydown", onKey, true);
   return () => {
     for (const type of types) target.removeEventListener(type, onButton, true);
+    target.removeEventListener("keydown", onKey, true);
   };
 }
 

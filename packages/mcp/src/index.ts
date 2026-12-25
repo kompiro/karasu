@@ -1,6 +1,7 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { memorySkillFiles, SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
 import { z } from "zod";
+import { VIEW_VERSION } from "./view-version.js";
 import { checkModel, countErrors, formatFindings, MAX_KRS_BYTES, outlineModel } from "./model.js";
 import {
   closedDomains,
@@ -15,7 +16,9 @@ import { assemble } from "./parts.js";
 import { shareLink } from "./share-link.js";
 import { SKILL_MD } from "./skill.gen.js";
 
-export const VIEW_URI = "ui://karasu/diagram.html";
+export const VIEW_URI = `ui://karasu/diagram-v${VIEW_VERSION}.html`;
+/** What a host that listed the tools before the versions still asks for. */
+const UNVERSIONED_VIEW_URI = "ui://karasu/diagram.html";
 const APP_MIME = "text/html;profile=mcp-app";
 
 export interface KarasuMcpOptions {
@@ -211,22 +214,27 @@ export function createKarasuMcp({ loadViewer }: KarasuMcpOptions) {
         reply(await translateConfig(content, { ...options, inputName: name })),
     );
 
-    server.registerResource(
-      "karasu diagram",
-      VIEW_URI,
-      { mimeType: APP_MIME, description: "The karasu viewer" },
-      async () => ({
-        contents: [
-          {
-            uri: VIEW_URI,
-            mimeType: APP_MIME,
-            text: await loadViewer(),
-            // No `csp`: the viewer asks the network for nothing.
-            _meta: { ui: { prefersBorder: true } },
-          },
-        ],
-      }),
-    );
+    for (const [name, uri] of [
+      ["karasu diagram", VIEW_URI],
+      ["karasu diagram (unversioned)", UNVERSIONED_VIEW_URI],
+    ]) {
+      server.registerResource(
+        name,
+        uri,
+        { mimeType: APP_MIME, description: "The karasu viewer" },
+        async () => ({
+          contents: [
+            {
+              uri,
+              mimeType: APP_MIME,
+              text: await loadViewer(),
+              // No `csp`: the viewer asks the network for nothing.
+              _meta: { ui: { prefersBorder: true } },
+            },
+          ],
+        }),
+      );
+    }
 
     return server;
   });

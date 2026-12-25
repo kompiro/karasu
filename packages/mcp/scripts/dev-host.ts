@@ -7,7 +7,10 @@ const params = new URLSearchParams(location.search);
 const args = (await (await fetch("/sample.json")).json()) as { krs: string; parts?: string[] };
 const client = new Client({ name: "dev-host", version: "0" });
 await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", location.href)));
-const { contents } = await client.readResource({ uri: "ui://karasu/diagram.html" });
+const { tools } = await client.listTools();
+const show = tools.find((tool) => tool.name === "show")!;
+const uri = String(show._meta!["ui/resourceUri"]);
+const { contents } = await client.readResource({ uri });
 const html = (contents[0] as { text: string }).text;
 await fetch("/view", { method: "PUT", body: html });
 
