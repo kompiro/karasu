@@ -52,9 +52,10 @@ interface UseAutoSwitchViewArgs {
  * no system view but does have the `target` view. Fires once per opening
  * (ADR-4289): opening a file puts the tab back to "system", so a file opened
  * again switches again, while a user who clicks the system tab on the open file
- * is not forced back onto the target view. An opening that is on another tab by
- * the time it compiles, by Back / Forward or by a click, has no switch left. A diagram that moves to another
- * entry without an opening, as the diff swap does, counts as one.
+ * is not forced back onto the target view. A file with only the target view that
+ * is on another tab by the time it compiles, by Back / Forward or by a click, has
+ * no switch left for this opening. A diagram that moves to another entry without
+ * an opening, as the diff swap does, counts as one.
  */
 export function useAutoSwitchView({
   entryPath,

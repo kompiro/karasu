@@ -50,7 +50,7 @@ deploy Production { oci "web" { realizes Storefront } }
 
   > ✅ Automated — `packages/e2e/tests/at-4289-tab-on-each-opening.spec.ts` › `the System tab chosen after Back stays (AT-B)` ／ `packages/app/src/hooks/useAppViews.test.tsx` › `switches on each opening of a file with only the %s view` ／ `packages/app/src/hooks/useAutoSwitchView.test.ts` › `switches again when the same file is opened again (ADR-4289)`、`has no switch left for an opening already on another tab`
 
-### AC-3: 自動の切り替えは、空のタブを履歴に残さない
+### AC-3: ファイルを開いたときの自動の切り替えは、空のタブを履歴に残さない
 
 - [x] AT-C: `index.krs` から `teams.krs` を開いて Back すると `index.krs` に戻り、Forward すると `teams.krs` の Org タブが出る。`teams.krs` をもう一度クリックしても履歴の項目は増えない。利用者が押した System タブは、今までどおり履歴に入る
 
