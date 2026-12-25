@@ -70,15 +70,20 @@ describe("bundledContent() (#3103)", () => {
     expect(bundledContent(SPEC, text)).toBe(text);
   });
 
-  it("leaves a code span alone, also one that wraps, but not code in a link's text", () => {
-    expect(bundledContent(SPEC, "`[a](../adr/1.md)`, ``x ` [b](../adr/1.md)``")).toBe(
-      "`[a](../adr/1.md)`, ``x ` [b](../adr/1.md)``",
-    );
-    expect(bundledContent(SPEC, "a `code\nspan` [b](../adr/1.md) `c`")).toBe(
-      `a \`code\nspan\` [b](${REPOSITORY_BLOB_URL}docs/adr/1.md) \`c\``,
-    );
-    expect(bundledContent(SPEC, "[`a`](../adr/1.md)")).toBe(
-      `[\`a\`](${REPOSITORY_BLOB_URL}docs/adr/1.md)`,
+  it("leaves a code span that holds only a link alone", () => {
+    const text = "Write `[a](../adr/1.md)` (or `![a](../adr/1.png)`).";
+    expect(bundledContent(SPEC, text)).toBe(text);
+  });
+
+  it.each([
+    ["code in the link text", "[`a`](../adr/1.md)"],
+    ["code on both sides", "`a`[b](../adr/1.md)`c`"],
+    ["a stray backtick before it", "- it`s\n- [b](../adr/1.md) `c`"],
+    ["escaped backticks around it", "\\` [b](../adr/1.md) \\`"],
+    ["a target on the next line", "[b](\n../adr/1.md\n)"],
+  ])("rewrites a real link with %s", (_, text) => {
+    expect(bundledContent(SPEC, text)).toBe(
+      text.replace("../adr/1.md", `${REPOSITORY_BLOB_URL}docs/adr/1.md`),
     );
   });
 

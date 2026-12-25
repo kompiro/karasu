@@ -154,7 +154,7 @@ export function referencedCommands(markdown: string): Set<string> {
 }
 
 /** The topic of a `karasu reference <topic>` invocation: the whole argument, so `syntax2` is not `syntax`. */
-const REFERENCE_TOPIC_RE = /\bkarasu[ \t]+reference[ \t]+["']?(\w[^\s|;&<>()"']*)/g;
+const REFERENCE_TOPIC_RE = /\bkarasu[ \t]+reference[ \t]+(?!-)([^\s|;&<>()]+)/g;
 
 /** A saved doc: `<reference>/syntax.md`, or a path of the retired copies, from the skill or the root. */
 const REFERENCE_FILE_RE =
@@ -167,7 +167,8 @@ const REFERENCE_FILE_RE =
 export function badReferences(markdown: string): string[] {
   const code = codeText(markdown);
   const bad = new Set<string>();
-  for (const [, topic] of code.matchAll(REFERENCE_TOPIC_RE)) {
+  for (const [, argument] of code.matchAll(REFERENCE_TOPIC_RE)) {
+    const topic = argument.replace(/^(["'])(.*)\1$/, "$2");
     if (!findReferenceTopic(topic)) bad.add(topic);
   }
   for (const [path, base, topic] of markdown.matchAll(REFERENCE_FILE_RE)) {

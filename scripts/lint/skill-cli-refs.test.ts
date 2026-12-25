@@ -111,9 +111,9 @@ describe("badReferences (#3015)", () => {
     const md =
       "`karasu reference syntax2`, `karasu reference syntax_typo`, `karasu reference syntax`";
     expect(badReferences(md)).toEqual(["syntax2", "syntax_typo"]);
-    expect(badReferences("`karasu reference \"cookbook\"`, `karasu reference 'tags'`")).toEqual([
+    expect(badReferences("`karasu reference \"cookbook\"`, `karasu reference syntax'2'`")).toEqual([
       "cookbook",
-      "tags",
+      "syntax'2'",
     ]);
     expect(badReferences("`karasu reference \"syntax\"`, `karasu reference 'style'`")).toEqual([]);
   });
