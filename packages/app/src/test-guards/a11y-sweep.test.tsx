@@ -175,6 +175,23 @@ describe("a11y sweep: native elements and allowed roles", () => {
     ).toEqual([]);
   });
 
+  it("counts native articles and options as owned by an explicit feed or listbox", () => {
+    expect(
+      problemsOf(
+        <div role="feed" aria-label="News">
+          <article>First</article>
+        </div>,
+      ),
+    ).toEqual([]);
+    expect(
+      problemsOf(
+        <select role="listbox" multiple aria-label="Views">
+          <option>System</option>
+        </select>,
+      ),
+    ).toEqual([]);
+  });
+
   it("leaves a native select and its options alone", () => {
     expect(
       problemsOf(
@@ -221,14 +238,81 @@ describe("a11y sweep: timing and inheritance", () => {
     ).toEqual([]);
   });
 
-  it("accepts an empty listbox, as an empty state renders it", () => {
+  it("looks through the items of a list with another role, as browsers do", () => {
+    expect(
+      problemsOf(
+        <ul role="radiogroup" aria-label="Theme">
+          <li>
+            <input type="radio" aria-label="Dark" />
+          </li>
+        </ul>,
+      ),
+    ).toEqual([]);
+    expect(
+      problemsOf(
+        <ul role="menu">
+          <li>Open</li>
+        </ul>,
+      ),
+    ).toEqual(['role: role "menu" owns no group / menuitem / menuitemcheckbox / menuitemradio']);
+  });
+
+  it("reports a listbox or list whose only content is an empty-state message", () => {
     expect(
       problemsOf(
         <div role="listbox" aria-label="Commands">
           <div>No matching commands</div>
         </div>,
       ),
+    ).toEqual(['role: role "listbox" owns no group / option']);
+    expect(
+      problemsOf(
+        <div role="list">
+          <p>No snapshots yet</p>
+        </div>,
+      ),
+    ).toEqual(['role: role "list" owns no listitem']);
+  });
+
+  it("reports a listbox or list with no content at all", () => {
+    expect(problemsOf(<div role="listbox" aria-label="Commands" />)).toEqual([
+      'role: role "listbox" owns no group / option',
+    ]);
+    expect(problemsOf(<div role="list" />)).toEqual(['role: role "list" owns no listitem']);
+  });
+
+  it("accepts an empty listbox or list while it is aria-busy, and only for the value true", () => {
+    expect(problemsOf(<div role="listbox" aria-label="Commands" aria-busy="true" />)).toEqual([]);
+    expect(
+      problemsOf(
+        <div role="list" aria-busy="true">
+          <p>Loading…</p>
+        </div>,
+      ),
     ).toEqual([]);
+    expect(problemsOf(<div role="list" aria-busy="false" />)).toEqual([
+      'role: role "list" owns no listitem',
+    ]);
+  });
+
+  it("reports a listbox once its last option is removed", () => {
+    const view = (option: boolean) => (
+      <ul role="listbox" aria-label="Commands">
+        {option && (
+          <li role="option" aria-selected="false">
+            Open
+          </li>
+        )}
+      </ul>
+    );
+    const { rerender } = render(view(true));
+    expect(flushA11ySweep().problems).toEqual([]);
+    rerender(view(false));
+    const { problems } = flushA11ySweep();
+    // Unmount first: removal checks the subtree again.
+    cleanup();
+    clearA11yProblems();
+    expect(problems.map((p) => p.message)).toEqual(['role "listbox" owns no group / option']);
   });
 
   it("accepts a listbox that owns no option yet while it is aria-busy, and reports it otherwise", () => {
@@ -336,7 +420,7 @@ describe("a11y sweep: timing and inheritance", () => {
           <button hidden>Clear</button>
         </div>,
       ),
-    ).toEqual([]);
+    ).toEqual(['role: role "listbox" owns no group / option']);
     expect(
       problemsOf(
         <div role="listbox" aria-label="Commands">
