@@ -1,10 +1,9 @@
 import { join } from "node:path";
 import { defineConfig } from "vitest/config";
+import { iconsForPort, PORT } from "./swap-icons.ts";
 import { RENDER_UNITS, type RenderUnit } from "./units.ts";
 
 const ROOT = join(import.meta.dirname, "../../..");
-const PORT = join(ROOT, "packages/core-wasm/src/index.js");
-const ICONS = join(ROOT, "packages/core/src/shapes/shape-registry.ts");
 /** The units a host calls; the others are inside `render()`. */
 const ENTRIES: RenderUnit[] = ["render", "deploy", "org", "org-tree", "team-graph", "matrix"];
 
@@ -34,14 +33,10 @@ export default defineConfig({
         return {
           code:
             `import { ${name} as ported, setIcons } from ${JSON.stringify(PORT)};\n` +
-            `import * as registry from ${JSON.stringify(ICONS)};\n` +
             code.replace(head, `function ${name}__original(`) +
-            // The port has the icons of core. It is given those a test registers.
-            `\nconst iconsNow = () =>
-  registry.getRegisteredShapeNames().flatMap((name) => registry.getIconDef(name) ?? []);
-const iconsOfCore = new Set(iconsNow());
+            `${iconsForPort}
 export function ${name}(...args: any[]): string {
-  setIcons(iconsNow().filter((icon) => !iconsOfCore.has(icon)));
+  giveIcons();
   return (ported as any)(...args);
 }\n`,
           map: null,
