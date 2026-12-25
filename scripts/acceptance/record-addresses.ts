@@ -52,8 +52,8 @@ const PATH_REST = "[^\\s`\"')]*";
  * `session-path`, so it is left to that row.
  */
 const MACHINE_PATH = new RegExp(
-  String.raw`(?<![\w.>}\]-])(?:\/(?:workspaces|home|Users|root|mnt\/[a-z])\/|(?:(?<!\/)~|\$HOME|\$\{HOME\})\/|[A-Za-z]:\\Users\\)` +
-    `(?!${PATH_REST}${WORKTREE})(?!\\.\\.\\.|[…<*])[^\\s\`"')]${PATH_REST}`,
+  String.raw`(?<![\w.}\]-]|<(?!(?:code|kbd|li|p|td|br)>)[\w-]+>)(?:\/(?:workspaces|home|Users|root|mnt\/[a-z])\/|(?:(?<!\/)~|\$HOME|\$\{HOME\})\/|[A-Za-z]:\\Users\\)` +
+    `(?!${PATH_REST}${WORKTREE})(?!\\.\\.\\.|[…<*{$、。，」』）])[^\\s\`"')]${PATH_REST}`,
   "g",
 );
 
