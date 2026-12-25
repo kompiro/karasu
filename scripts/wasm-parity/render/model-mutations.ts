@@ -103,7 +103,7 @@ function modelChanges(file: Json, random: Random): (() => void)[] {
       () => (of(edges).tags = [of(TAGS)]),
       () => (of(edges).label = of(TEXTS)),
       () => (of(edges).cyclic = random(2) === 0),
-      () => (of(edges).id = of(["one", "one", "two"])),
+      () => (of(edges).authorId = of(["one", "one", "two"])),
       () => (of(edges).facets = ["pii"]),
       () => delete of(edges).target,
     );
