@@ -197,6 +197,15 @@ Order -> Order "retries failed orders"
 Order --> Order "polls for order status"`,
     ],
     [
+      "beside a pair of edges drawn as one",
+      `service A {} service B {} service C {}
+A -> B "calls"
+B -> A "answers"
+C -> A "x"
+A -> A "retries failed orders"
+B -> B "retries failed orders"`,
+    ],
+    [
       "around a bottom corner, and beside an edge into the card",
       `user U {} service A {} service B {}
 U -> A "x"
@@ -228,7 +237,7 @@ B -> B "retries failed orders"`,
         const end = edges.find((e) => e.from === e.to)!.points[4];
         for (const other of edges.filter((e) => e.from !== e.to)) {
           for (const p of other.points.filter((q) => q.x === end.x)) {
-            expect(Math.abs(p.y - end.y)).toBeGreaterThanOrEqual(ARROW);
+            expect(Math.abs(p.y - end.y)).toBeGreaterThanOrEqual(ARROW - 2);
           }
         }
       }

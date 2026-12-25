@@ -17,7 +17,7 @@ import {
 import { distributeGutterLanes } from "./edge-routing-gutter-lanes.js";
 import { framePieces } from "./frame-geometry.js";
 import { ObstacleIndex, type ObstacleQuery } from "./obstacle-index.js";
-import { routeBandEdges } from "./band-phase.js";
+import { finalLabelBoxes, routeBandEdges } from "./band-phase.js";
 
 export { NO_BAND } from "./band-routing.js";
 import type { BandRouting } from "./band-routing.js";
@@ -527,8 +527,7 @@ export function drawLoops(
 ): Rect[] {
   if (!edges.some(isSelfLoop)) return [];
   routeCanvasLoops(nodes, edges, containers, portResolver(options), expandedFrames);
-  const drawn = { nodes, edges, containers, width: 0, height: 0 };
-  return (options.canvasLabelBoxes?.(drawn) ?? []).map((box) => ({ ...box }));
+  return finalLabelBoxes(nodes, edges, containers, options);
 }
 
 /**

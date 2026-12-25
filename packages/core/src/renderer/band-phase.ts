@@ -141,6 +141,26 @@ export function routeBandEdges(
   if (before) keepBesideClear(before, opts.band, nodes, edges);
 }
 
+const copyEdges = (edges: readonly LayoutEdge[]): LayoutEdge[] =>
+  edges.map((e) => ({ ...e, waypoints: e.waypoints && [...e.waypoints] }));
+
+/**
+ * The boxes of the labels on a canvas whose edges are all routed, measured on
+ * copies split into their mutual pairs, as the renderer will draw them.
+ */
+export function finalLabelBoxes(
+  nodes: Map<string, LayoutNode>,
+  edges: readonly LayoutEdge[],
+  containers: ContainerRect[],
+  options: LayoutOptions,
+): Rect[] {
+  if (!options.canvasLabelBoxes) return [];
+  const drawn = copyEdges(edges);
+  const crossingMarks = applyMutualPairs(drawn, options);
+  const result = { nodes, edges: drawn, containers, width: 0, height: 0, crossingMarks };
+  return options.canvasLabelBoxes(result).map((box) => ({ ...box }));
+}
+
 /**
  * The boxes of the labels the canvas draws (#3889), for the band phase: the
  * canvas's routed edges are copied, marked as parallel bundles, their loops
@@ -162,7 +182,7 @@ function canvasLabelsOf(
   const boxesOf = options.canvasLabelBoxes;
   if (!boxesOf) return () => [];
   return (canvas) => {
-    const edges = canvas.map((e) => ({ ...e, waypoints: e.waypoints && [...e.waypoints] }));
+    const edges = copyEdges(canvas);
     markParallelBundles(edges, (id) => nodes.get(id) ?? expandedFrames?.get(id));
     routeCanvasLoops(nodes, edges, containers, ports, expandedFrames);
     const crossingMarks = applyMutualPairs(edges, options);

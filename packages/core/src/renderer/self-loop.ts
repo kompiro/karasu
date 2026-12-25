@@ -9,10 +9,10 @@
  *
  * Runs after every other line has its route, so that a loop can pick a corner
  * nothing uses: the top right one, unless a card, a line, another loop or a
- * frame's border is in the way there. Two loops nested around one corner would
- * run through each other's arrowheads, and the inner one's label would read as
- * the outer one's. No other edge moves for a loop. An expanded service's frame
- * gets the same loop as a card.
+ * frame's border is in the way there. Loops are nested around one corner only
+ * when no other is left: the inner one's label then reads as the outer one's. No
+ * other edge moves for a loop. An expanded service's frame gets the same loop as
+ * a card.
  */
 import { segmentCrossesRect, type Point } from "./edge-geometry.js";
 import { drawnFrame } from "./frame-geometry.js";
@@ -31,13 +31,15 @@ export const LOOP_STEP = 12;
 /** Where the loop leaves the top or bottom side, measured from the corner. */
 const EXIT_INSET = 24;
 /** Where it comes back on the left or right side, measured from the corner. */
-const ENTRY_INSET = 12;
-/** What each further loop adds along the side it comes back on. */
-const ENTRY_STEP = 8;
+const ENTRY_INSET = 15;
+/** What each further loop adds along the side it comes back on: the width of an arrowhead. */
+const ENTRY_STEP = 20;
 /** Room kept between a loop and what it avoids. */
 const CLEARANCE = 4;
 /** Half the width of the largest built-in arrowhead: what a line takes beside it at its end. */
 const ARROW_HALF = 10;
+/** How far apart two arrowheads on one side end: only their back corners may touch. */
+const ARROW_GAP = 18;
 
 interface Corner {
   v: "top" | "bottom";
@@ -131,7 +133,7 @@ function loopAt(box: LoopBox, corner: Corner, n: number): Loop {
     ],
     ends: [
       strip({ x: from.x - dx * ARROW_HALF, y: cornerY }, far),
-      strip({ x: cornerX, y: to.y - dy * 2 * ARROW_HALF }, far),
+      strip({ x: cornerX, y: to.y - dy * ARROW_GAP }, far),
     ],
   };
 }
