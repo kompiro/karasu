@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
@@ -59,8 +59,31 @@ const REFILLED_ON_PACK: Record<string, Record<string, string>> = {
   },
 };
 
+/**
+ * A file an earlier build left behind: a module whose source was deleted or
+ * renamed since. No `files` pattern can tell it from a current one.
+ */
+const STALE_EMIT = "stale-emit-of-a-deleted-module.js";
+
+/** The same leftover in each kind a build emits, so that `dist/*.mjs` is probed too. */
+const STALE_EMITS = [".js", ".mjs", ".cjs", ".d.ts"].map((ext) => STALE_EMIT.replace(".js", ext));
+
+/**
+ * Build output directories whose stale files do not reach the tarball because
+ * the package's pack empties them first, and the reason. The packer runs no
+ * scripts here, so it cannot see that.
+ */
+const EMPTIED_ON_PACK: Record<string, Record<string, string>> = {
+  ...REFILLED_ON_PACK,
+  "@karasu-tools/core": {
+    "dist/":
+      "`prepack` empties dist/ before it builds (#3797); the test that runs core's own `prepack` below pins that.",
+  },
+};
+
 interface Manifest {
   name: string;
+  scripts?: Record<string, string>;
   private?: boolean;
   files?: string[];
 }
@@ -102,10 +125,26 @@ function shippedDirs(pkgDir: string, files: readonly string[] | undefined): stri
 const work = mkdtempSync(join(tmpdir(), "karasu-pack-probe-"));
 afterAll(() => rmSync(work, { recursive: true, force: true }));
 
-/** The paths `pnpm pack --dry-run` lists for the package with probes planted. */
-function packedProbes(pkgDir: string, manifest: Manifest): string[] {
-  const dir = join(work, manifest.name.replace(/[@/]/g, "_"));
-  mkdirSync(dir, { recursive: true });
+/**
+ * Whether git ignores what sits in the directory, so that a build writes it.
+ * A tracked directory (`icons`, `skills`) shows a leftover in `git status`.
+ */
+function isBuildOutput(pkgDir: string, shipped: string): boolean {
+  const { status } = spawnSync("git", ["check-ignore", "-q", join(pkgDir, shipped, STALE_EMIT)], {
+    cwd: ROOT,
+  });
+  if (status !== 0 && status !== 1) throw new Error(`git check-ignore exited with ${status}`);
+  return status === 0;
+}
+
+/** The planted paths `pnpm pack --dry-run` lists for the package. */
+function packedProbes(
+  pkgDir: string,
+  manifest: Manifest,
+  probes: readonly string[] = PROBES,
+  dirs: readonly string[] = shippedDirs(pkgDir, manifest.files),
+): string[] {
+  const dir = mkdtempSync(join(work, "probe-"));
   // Only what decides the listing: no scripts, so nothing builds or stamps.
   writeFileSync(
     join(dir, "package.json"),
@@ -113,8 +152,8 @@ function packedProbes(pkgDir: string, manifest: Manifest): string[] {
   );
   if (existsSync(join(pkgDir, ".npmignore")))
     copyFileSync(join(pkgDir, ".npmignore"), join(dir, ".npmignore"));
-  for (const shipped of shippedDirs(pkgDir, manifest.files)) {
-    for (const probe of PROBES) {
+  for (const shipped of dirs) {
+    for (const probe of probes) {
       const path = join(dir, shipped, "nested", probe);
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, "");
@@ -126,7 +165,19 @@ function packedProbes(pkgDir: string, manifest: Manifest): string[] {
   ) as { files: { path: string }[] };
   return listing.files
     .map((file) => file.path)
-    .filter((path) => PROBES.some((probe) => path.endsWith(probe)));
+    .filter((path) => probes.some((probe) => path.endsWith(probe)));
+}
+
+/**
+ * The `files` entries that ship build output but none of the stale probes, such
+ * as `dist/*.wasm`: a leftover they let through would go unnoticed.
+ */
+function unprobedEntries(pkgDir: string, manifest: Manifest): string[] {
+  return (manifest.files ?? []).filter((entry) => {
+    const outputs = shippedDirs(pkgDir, [entry]).filter((dir) => isBuildOutput(pkgDir, dir));
+    if (outputs.length === 0) return false;
+    return packedProbes(pkgDir, { ...manifest, files: [entry] }, STALE_EMITS, outputs).length === 0;
+  });
 }
 
 describe("publishable tarballs leave out test and source-map files (TPL-1681)", () => {
@@ -158,4 +209,86 @@ describe("publishable tarballs leave out test and source-map files (TPL-1681)", 
     ).toEqual(["dist/", "dist/app/", "lib/"]);
     expect(shippedDirs("/nonexistent", undefined)).toEqual([""]);
   });
+});
+
+describe("a stale emit in a build output directory does not ship (TPL-1681, #3797)", () => {
+  const cases = PUBLISHABLE.map(({ dir, manifest }) => ({
+    name: manifest.name,
+    dir,
+    manifest,
+    outputs: shippedDirs(dir, manifest.files).filter((shipped) => isBuildOutput(dir, shipped)),
+  })).filter(({ outputs }) => outputs.length > 0);
+
+  it("finds the packages that ship a build output directory", () => {
+    // Sanity: an empty enumeration would pass every test below.
+    expect(cases.map(({ name, outputs }) => [name, outputs])).toEqual(
+      expect.arrayContaining([
+        ["@karasu-tools/core", ["dist/"]],
+        ["karasu", ["dist/app/"]],
+      ]),
+    );
+  });
+
+  it("reads a build output directory from every `files` entry", () => {
+    // A glob from the package root (`**/*.js`) ships dist/ without naming it, and
+    // git does not ignore the root, so the package would drop out of the cases.
+    expect(
+      PUBLISHABLE.filter(({ dir, manifest }) => shippedDirs(dir, manifest.files).includes("")).map(
+        ({ manifest }) => manifest.name,
+      ),
+    ).toEqual([]);
+  });
+
+  it.each(cases)(
+    "$name ships no stale file outside a directory its pack empties",
+    ({ name, dir, manifest, outputs }) => {
+      const emptied = Object.keys(EMPTIED_ON_PACK[name] ?? {});
+      const packed = packedProbes(dir, manifest, STALE_EMITS, outputs);
+      expect(packed.filter((path) => !emptied.some((prefix) => path.startsWith(prefix)))).toEqual(
+        [],
+      );
+      // An exemption that no longer exempts anything has outlived its reason.
+      expect(emptied.filter((prefix) => !packed.some((path) => path.startsWith(prefix)))).toEqual(
+        [],
+      );
+    },
+  );
+
+  it.each(cases)("$name has a stale probe for every `files` entry that ships build output", (c) => {
+    expect(unprobedEntries(c.dir, c.manifest)).toEqual([]);
+  });
+
+  it("reports an entry whose files no stale probe looks like", () => {
+    const core = PUBLISHABLE.find(({ manifest }) => manifest.name === "@karasu-tools/core")!;
+    const files = ["dist/**/*.mjs", "dist/*.wasm"];
+    expect(unprobedEntries(core.dir, { ...core.manifest, files })).toEqual(["dist/*.wasm"]);
+  });
+
+  it("@karasu-tools/core's own prepack empties dist/ and packs only what the build wrote", () => {
+    const core = PUBLISHABLE.find(({ manifest }) => manifest.name === "@karasu-tools/core")!;
+    const dir = mkdtempSync(join(work, "core-prepack-"));
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({
+        name: core.manifest.name,
+        version: "0.0.0",
+        files: core.manifest.files,
+        // Core's scripts as they are, with a stand-in for the compiler.
+        scripts: { ...core.manifest.scripts, build: "node build.cjs" },
+      }),
+    );
+    writeFileSync(
+      join(dir, "build.cjs"),
+      'const fs = require("node:fs"); fs.mkdirSync("dist", { recursive: true }); fs.writeFileSync("dist/index.js", "");',
+    );
+    mkdirSync(join(dir, "dist"));
+    writeFileSync(join(dir, "dist", STALE_EMIT), "");
+    execFileSync("pnpm", ["pack", "--pack-destination", dir], { cwd: dir, encoding: "utf-8" });
+    expect(readdirSync(join(dir, "dist"))).toEqual(["index.js"]);
+    const tarball = readdirSync(dir).find((file) => file.endsWith(".tgz"))!;
+    const listing = execFileSync("tar", ["-tzf", join(dir, tarball)], { encoding: "utf-8" });
+    expect(listing).toContain("package/dist/index.js");
+    expect(listing).not.toContain(STALE_EMIT);
+    // Three pnpm start-ups in turn: the default 5 s is too tight on a busy runner.
+  }, 60_000);
 });

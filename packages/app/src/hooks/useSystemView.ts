@@ -302,20 +302,25 @@ export function useSystemView(
     const nodeDiff: Map<string, NodeDiffMeta> | undefined = diff?.nodeDiff;
     const nodeDiffByPath: Map<string, NodeDiffMeta> | undefined = diff?.nodeDiffByPath;
 
-    const toState = (s: string): SystemViewState => ({
-      svg: s,
-      warnings: sysBase.warnings,
-      diagnostics,
-      nodeMetadata: sysBase.nodeMetadata,
-      nodeMetadataByPath: sysBase.nodeMetadataByPath,
+    // One list for the state and its fingerprint, so a field added here cannot
+    // be published by one and missed by the other (#4314).
+    const model = {
       hasDeployDiagram: sysBase.hasDeployDiagram,
       hasOrgDiagram: sysBase.hasOrgDiagram,
       hasBoundaries: sysBase.hasBoundaries,
       facets: sysBase.facets,
       facetOverview: sysBase.facetOverview,
       systems: sysBase.systems,
-      physicalTargets: sysBase.physicalTargets,
       nodeFileIndex: sysBase.nodeFileIndex,
+    };
+    const toState = (s: string): SystemViewState => ({
+      svg: s,
+      warnings: sysBase.warnings,
+      diagnostics,
+      nodeMetadata: sysBase.nodeMetadata,
+      nodeMetadataByPath: sysBase.nodeMetadataByPath,
+      ...model,
+      physicalTargets: sysBase.physicalTargets,
       nodeDiff,
       nodeDiffByPath,
       compiledEntryPath: entryPath,
@@ -334,6 +339,7 @@ export function useSystemView(
         nodeMetadata: sysBase.nodeMetadata,
         nodeMetadataByPath: sysBase.nodeMetadataByPath,
         physicalTargets: sysBase.physicalTargets,
+        model,
       })}`,
       errorState: (svgToShow) => toState(svgToShow),
       okState: () => toState(svg),
