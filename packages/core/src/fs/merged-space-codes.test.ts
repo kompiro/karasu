@@ -193,10 +193,10 @@ const FORM_SHAPES = {
       imported: "lib/b.krs",
     }),
   },
-  named: {
-    "named import, bare id": NAMED_SHAPES["bare-id"],
-    "named import, path": NAMED_SHAPES.path,
-  },
+  // Built from the table, so a form added to it runs too.
+  named: Object.fromEntries(
+    Object.entries(NAMED_SHAPES).map(([form, shape]) => [`named import, ${form}`, shape]),
+  ),
 } satisfies Record<ImportForm, Record<string, Shape>>;
 
 /**

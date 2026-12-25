@@ -8,10 +8,12 @@ import { resolvePath } from "./path-utils.js";
  * - `directory`: `import "lib/"`, every `.krs` file of a directory, each whole;
  * - `named`: `import { S, S.A.B } from "lib.krs"`, the listed nodes.
  *
- * Every place that walks imports switches on this union with
- * {@link unhandledImportForm} as its `default`, and a test table that must cover
- * every form is keyed by it, so a form added here does not typecheck until each
- * of them has a case (TPL-1381, TPL-1383, TPL-2032).
+ * The resolver switches on this union with {@link unhandledImportForm} as the
+ * `default` wherever it walks imports, and a test table that must cover every
+ * form is keyed by it, so a form added here does not typecheck until each of
+ * them has a case (TPL-1381, TPL-1383, TPL-2032). Walks outside the resolver
+ * (go to definition in `packages/lsp`, the app's example loader) read the
+ * declaration themselves and are not reached by this.
  */
 export type ImportForm = "wildcard" | "directory" | "named";
 
