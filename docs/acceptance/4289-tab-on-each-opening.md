@@ -46,9 +46,9 @@ deploy Production { oci "web" { realizes Storefront } }
 
 ### AC-2: 自動で切り替えた後に利用者が選んだタブは、次にファイルを開くまで変えない
 
-- [x] AT-B: organization だけのファイルで System タブを押すと、そのまま System タブに残る
+- [x] AT-B: organization だけのファイルで System タブを押すと、そのまま System タブに残る。Back で戻ったファイルでも同じ
 
-  > ✅ Automated — `packages/app/src/hooks/useAppViews.test.tsx` › `switches on each opening of a file with only the %s view` ／ `packages/app/src/hooks/useAutoSwitchView.test.ts` › `switches again when the same file is opened again (ADR-4289)`
+  > ✅ Automated — `packages/e2e/tests/at-4289-tab-on-each-opening.spec.ts` › `the System tab chosen after Back stays (AT-B)` ／ `packages/app/src/hooks/useAppViews.test.tsx` › `switches on each opening of a file with only the %s view` ／ `packages/app/src/hooks/useAutoSwitchView.test.ts` › `switches again when the same file is opened again (ADR-4289)`、`has no switch left for an opening already on another tab`
 
 ### AC-3: 自動の切り替えは、空のタブを履歴に残さない
 

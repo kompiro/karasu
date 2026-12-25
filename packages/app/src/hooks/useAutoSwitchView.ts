@@ -52,7 +52,8 @@ interface UseAutoSwitchViewArgs {
  * no system view but does have the `target` view. Fires once per opening
  * (ADR-4289): opening a file puts the tab back to "system", so a file opened
  * again switches again, while a user who clicks the system tab on the open file
- * is not forced back onto the target view. A diagram that moves to another
+ * is not forced back onto the target view. An opening that is on another tab by
+ * the time it compiles, by Back / Forward or by a click, has no switch left. A diagram that moves to another
  * entry without an opening, as the diff swap does, counts as one.
  */
 export function useAutoSwitchView({
@@ -68,9 +69,9 @@ export function useAutoSwitchView({
     if (!entryPath) return;
     const switched = switchedRef.current;
     if (switched?.entryPath === entryPath && switched.viewResets === viewResets) return;
-    if (activeView !== "system") return;
     if (!shouldSwitch) return;
     switchedRef.current = { entryPath, viewResets };
+    if (activeView !== "system") return;
     dispatch({ type: "AUTO_SWITCH_VIEW", activeView: target });
   }, [entryPath, viewResets, activeView, target, shouldSwitch, dispatch]);
 }

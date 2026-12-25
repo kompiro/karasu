@@ -84,6 +84,14 @@ describe.each<{ target: ActiveView }>([{ target: "deploy" }, { target: "org" }])
       expect(dispatch).toHaveBeenCalledTimes(1);
     });
 
+    // Back / Forward, or a click before the compile, can put another tab on.
+    it("has no switch left for an opening already on another tab", () => {
+      const { dispatch, rerender } = render({ ...base, shouldSwitch: false });
+      rerender({ ...base, activeView: target });
+      rerender(base);
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
     it("switches again when the same file is opened again (ADR-4289)", () => {
       const { dispatch, rerender } = render(base);
       rerender({ ...base, activeView: target });

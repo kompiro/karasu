@@ -155,7 +155,7 @@ export function useHistoryNavigation({
   const prevViewResetsRef = useRef(viewResets);
   // The open file was opened again, and its tab is not settled yet.
   const reopeningRef = useRef(false);
-  // The hash of the entry the file was opened on, until another is written.
+  // The hash of the entry the file was opened on, while its tab is not settled.
   const openedHashRef = useRef<string | null>(location.hash);
 
   // ① Parse initial hash on mount and set pending resolution if needed
@@ -441,6 +441,7 @@ export function useHistoryNavigation({
       openedHashRef.current = null;
     }
     if (openedOther) openedHashRef.current = location.hash;
+    else if (tabSettled) openedHashRef.current = null;
     if (restoringDeepLinkRef.current) {
       // Effect ② runs before this one in the same commit, so a dispatch it
       // just made is not in this run's state yet: the targets are compared,

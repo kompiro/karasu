@@ -92,6 +92,28 @@ test("Forward to a file left before its tab was chosen lands on that tab (AT-D)"
   await expectShown(page, "System", "Orders");
 });
 
+test("the System tab chosen after Back stays (AT-B)", async ({ page, opfs }) => {
+  await opfs.seed({ projects: [{ id: "p", name: "P", files: FILES }], lastProjectId: "p" });
+  await opfs.gotoApp("/");
+  await expectShown(page, "System", "Orders");
+  // The diagram stays on teams.krs, so Back has its index at once.
+  for (const file of ["teams.krs", "look.krs.style", "teams.krs"]) {
+    await treeItem(page, file).click();
+    await expect(treeItem(page, file)).toHaveClass(/file-tree-item-selected/);
+    // Past the debounced compile, which settles the tab.
+    await page.waitForTimeout(800);
+    await expectShown(page, "Org", "Platform");
+  }
+  await page.goBack();
+  await expect(treeItem(page, "look.krs.style")).toHaveClass(/file-tree-item-selected/);
+  await page.waitForTimeout(800);
+  await expectShown(page, "Org", "Platform");
+
+  await page.getByRole("tab", { name: "System" }).click();
+  await page.waitForTimeout(800);
+  await expect(page.getByRole("tab", { name: "System" })).toHaveAttribute("aria-selected", "true");
+});
+
 test("a file made again under a deleted name opens on its own tab (AT-E)", async ({
   page,
   opfs,
