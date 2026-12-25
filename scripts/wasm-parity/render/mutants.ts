@@ -24,7 +24,7 @@ import { parse } from "@babel/parser";
 import { CACHE, referenceCore, ROOT } from "../shared.ts";
 import { loadSide } from "./child.ts";
 import { decode, encode } from "./encode.ts";
-import { headOf, readLines, writeLines } from "./lines.ts";
+import { headOf, readLines, writeLines, writeText } from "./lines.ts";
 import type { RenderInput, RenderUnit } from "./units.ts";
 
 /** The files whose rules a unit has to reach. */
@@ -252,13 +252,12 @@ async function main(): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "wasm-parity-mutants-"));
   try {
     const own = join(dir, "own.jsonl");
-    writeLines(
-      own,
-      [...readLines(values.corpus ?? corpusFile())]
-        .filter((line) => headOf(line).unit === unit)
-        .map((line) => JSON.parse(line) as unknown),
+    const lines = [...readLines(values.corpus ?? corpusFile())].filter(
+      (line) => headOf(line).unit === unit,
     );
-    const shares = Math.min(8, availableParallelism());
+    if (lines.length === 0) throw new Error(`no input of ${unit}`);
+    writeText(own, lines);
+    const shares = Math.min(8, availableParallelism(), lines.length);
     const parts = await Promise.all(
       Array.from({ length: shares }, (_, i) => {
         const out = join(dir, `${i}.jsonl`);

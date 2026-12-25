@@ -54,9 +54,12 @@ pre-push:
       glob: "{docs/adr/**,docs/test-perspectives/**,adr.config.json,tpl.config.json,scripts/adr/**,package.json,pnpm-lock.yaml}"
       run: |
         if git rev-parse --quiet --verify origin/spike/wasm-rust >/dev/null; then
-          # A branch that brings `main` in has its indexes too, and passes against `main`.
-          pnpm exec tsx scripts/adr/check-generated.ts --base origin/spike/wasm-rust ||
-            pnpm exec tsx scripts/adr/check-generated.ts --base origin/main
+          base=origin/spike/wasm-rust
+          # A branch that brings `main` in has its indexes too, so it is held against `main`.
+          if [ "$(git merge-base origin/main HEAD)" != "$(git merge-base origin/main "$base")" ]; then
+            base=origin/main
+          fi
+          pnpm exec tsx scripts/adr/check-generated.ts --base "$base"
         else
           echo "lefthook(pre-push): origin/spike/wasm-rust not found; the generated index check is skipped."
         fi
