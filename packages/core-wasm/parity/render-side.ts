@@ -20,6 +20,7 @@ import {
 } from "../src/index.js";
 import { deployPages, orgPages } from "./other-pages.ts";
 import { entityPages, systemPages } from "./system-pages.ts";
+import { tables } from "./tables.ts";
 
 export function renderSide(): RenderSide {
   return {
@@ -54,5 +55,6 @@ export function renderSide(): RenderSide {
     "entity-pages": (args) => entityPages(restoreModel(args)[0] as Json),
     "org-pages": (args) => orgPages(restoreModel(args)[0] as Json),
     "deploy-pages": (args) => deployPages(restoreModel(args)[0] as Json),
+    tables: (args) => tables(restoreModel(args)[0] as Json),
   };
 }

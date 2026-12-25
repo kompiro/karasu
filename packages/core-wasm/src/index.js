@@ -25,6 +25,10 @@ function exportsOf() {
       host: {
         is_safe_link_url: (at, length) =>
           isSafeLinkUrl(textAt(made.exports.memory, at, length)) ? 1 : 0,
+        locale_compare: (a, aLength, b, bLength) => {
+          const { memory } = made.exports;
+          return textAt(memory, a, aLength).localeCompare(textAt(memory, b, bLength));
+        },
       },
     });
     instance = made;
@@ -398,11 +402,8 @@ export function renderOrgTreeView(organizations, expandedTeamIds, options = {}) 
 
 export function renderTeamDependencyGraph(report, options = {}) {
   const input = {
-    teams: report.teams.map(({ id, label, path }) => ({ id, label, path })),
-    dependencies: report.dependencies.map(({ via, ...dependency }) => ({
-      ...dependency,
-      via: via.length,
-    })),
+    teams: report.teams,
+    dependencies: report.dependencies,
     unowned: report.unowned.length,
     // A report made for an older version has none.
     overlaps: report.overlaps?.length ?? 0,
@@ -434,4 +435,9 @@ export function orgPages(file, pages) {
 export function deployPages(file, pages) {
   const { file: own, tables } = krsFileOf(file);
   return { pages: callWithJson("deploy_pages", { file: own, pages }), tables };
+}
+
+/** The tables of a model: for the comparison, and gone when their callers are ported. */
+export function modelTables(file, matrixOptions) {
+  return callWithJson("tables", { file: krsFileOf(file).file, matrixOptions });
 }

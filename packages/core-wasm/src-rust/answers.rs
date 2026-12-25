@@ -24,6 +24,7 @@ use crate::tokens::{Token, TokenType};
 use crate::view::org_view_extract::OrgViewSlice;
 use crate::view::other_pages::{self, EntityPagesAnswer};
 use crate::view::system_pages::{SystemPagesAnswer, SystemPagesCall};
+use crate::view::tables::{TablesAnswer, TablesCall};
 
 #[derive(Serialize)]
 pub struct Probe {
@@ -145,6 +146,10 @@ pub fn org_pages(input: &str) -> Result<Vec<OrgViewSlice>, String> {
 
 pub fn deploy_pages(input: &str) -> Result<Vec<DeployViewSlice>, String> {
     of_json(input, other_pages::deploy_pages)
+}
+
+pub fn tables(input: &str) -> Result<TablesAnswer, String> {
+    of_json(input, TablesCall::run)
 }
 
 #[cfg(test)]

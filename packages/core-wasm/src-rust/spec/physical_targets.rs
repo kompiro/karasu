@@ -2,7 +2,10 @@
 //! `packages/core/src/spec/infra-index.ts` with the labels. `infra_index.rs` is the part
 //! of it the parser asks, over its own nodes.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::ordered_map::OrderedMap;
 use crate::view::model::{FileLists, Model, NodeAt, StorageAt};
@@ -13,9 +16,31 @@ pub type Leaves = OrderedMap<String, NodeAt>;
 /// reference can tell them apart.
 pub type Storages = OrderedMap<String, Vec<StorageAt>>;
 
+/// In the order of the columns of a matrix.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InfraKind {
+    Database,
+    Queue,
+    Storage,
+}
+
+impl InfraKind {
+    fn of(kind: &str) -> Option<Self> {
+        match kind {
+            "database" => Some(Self::Database),
+            "queue" => Some(Self::Queue),
+            "storage" => Some(Self::Storage),
+            _ => None,
+        }
+    }
+}
+
 pub struct PhysicalTargets {
     /// A block written twice has the leaves of both.
     pub infra: OrderedMap<String, Leaves>,
+    /// The kind of each block of `infra`: that of its first declaration.
+    pub infra_kinds: HashMap<String, InfraKind>,
     /// Without the clients an infra block shares its id with.
     pub clients: OrderedMap<String, Storages>,
 }
@@ -32,21 +57,35 @@ impl PhysicalTargets {
             &file.storages,
         ]
         .concat();
-        let infra = declared_infra(model, &roots);
+        let (infra, infra_kinds) = declared_infra(model, &roots);
         let clients = declared_clients(model, &roots).into_entries().into_iter();
         let clients = clients.filter(|(id, _)| !infra.contains_key(id)).collect();
-        Self { infra, clients }
+        Self {
+            infra,
+            infra_kinds,
+            clients,
+        }
     }
 }
 
-fn declared_infra(model: &Model, roots: &[NodeAt]) -> OrderedMap<String, Leaves> {
-    let is_infra = |kind: &str| matches!(kind, "database" | "queue" | "storage");
+/// What a canvas and a matrix call a client's storage.
+pub fn client_storage_label(storage: &Value) -> String {
+    let text = |name: &str| storage[name].as_str().unwrap_or_default();
+    format!("{} ({})", text("name"), text("storageKind"))
+}
+
+fn declared_infra(
+    model: &Model,
+    roots: &[NodeAt],
+) -> (OrderedMap<String, Leaves>, HashMap<String, InfraKind>) {
     let mut infra: OrderedMap<String, Leaves> = OrderedMap::default();
-    for at in model.walk(roots, |node| !is_infra(&node.kind)) {
+    let mut kinds = HashMap::new();
+    for at in model.walk(roots, |node| InfraKind::of(&node.kind).is_none()) {
         let block = &model[at];
-        if !is_infra(&block.kind) {
+        let Some(kind) = InfraKind::of(&block.kind) else {
             continue;
-        }
+        };
+        kinds.entry(block.id.clone()).or_insert(kind);
         let leaves = infra.or_default(block.id.clone());
         for &leaf in &block.children {
             if !leaves.contains_key(&model[leaf].id) {
@@ -54,7 +93,7 @@ fn declared_infra(model: &Model, roots: &[NodeAt]) -> OrderedMap<String, Leaves>
             }
         }
     }
-    infra
+    (infra, kinds)
 }
 
 fn declared_clients(model: &Model, roots: &[NodeAt]) -> OrderedMap<String, Storages> {
