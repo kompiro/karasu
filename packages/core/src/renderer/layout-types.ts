@@ -494,8 +494,8 @@ export interface LayoutOptions {
    * labels it draws, at the places it seats them (#3889). A canvas with a loop is
    * sized by them (#4098), and the ghost band's lines, routed after the canvas's,
    * keep off them. A band line is no obstacle to a canvas label (#2360), so the
-   * boxes are the drawn ones except where a band line moves a mutual pair's split
-   * or a band label an author positioned is in the way (`canvasLabelsOf`).
+   * boxes are the drawn ones except where a band line moves a mutual pair's split or
+   * a loop, or a band label an author positioned is in the way (`canvasLabelsOf`).
    * Omitted (draw.io, bare layout), nothing looks at labels.
    */
   canvasLabelBoxes?: (result: LayoutResult) => readonly Rect[];

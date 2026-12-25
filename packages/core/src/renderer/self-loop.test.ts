@@ -219,6 +219,39 @@ B -> B "retries failed orders"`,
     expect(labelBoxOf(polls).y - run).toBeLessThan(8);
   });
 
+  it.each(["label-offset: 0 -2px", "label-position: 0.4"])(
+    "keeps the label below a loop around a bottom corner under `%s`",
+    (rule) => {
+      const svg = systemSvg('system S { service A {} A -> A "one" A --> A "polls order status" }', {
+        styleSource: `edge { ${rule}; }`,
+      });
+      expectLabelReadable(edgesOf(svg)[1], svg);
+    },
+  );
+
+  it("keeps the ghost band's lines off the label of a loop", () => {
+    const svg = systemSvg(
+      `system S {
+  service Main {
+    domain A { A --> C "calls" A -> D "x" A -> S.Z.P "x" }
+    domain B { B -> B "places orders" B -> S.Z.P "x" }
+    domain C { C -> C "retries failed orders" }
+    domain D { D -> C "x" D -> S.Z.Q "x" }
+  }
+  service Z { domain P { P -> S.Main.C "in" } domain Q {} }
+}`,
+      { viewPath: ["S", "Main"] },
+    );
+    const edges = edgesOf(svg);
+    const loops = edges.filter((e) => e.from === e.to);
+    expect(loops).toHaveLength(2);
+    for (const loop of loops) {
+      for (const other of edges.filter((e) => e !== loop)) {
+        expect(enters(other.points, labelBoxOf(loop))).toBe(false);
+      }
+    }
+  });
+
   it("ends the loops of a hexagon, whose side is one point, on different sides", () => {
     const long = "polls the status of every open order";
     const svg = systemSvg(`system S { service A {} A -> A "one" A --> A "${long}" }`, {

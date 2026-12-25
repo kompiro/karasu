@@ -18,9 +18,9 @@ import { segmentCrossesRect, type Point } from "./edge-geometry.js";
 import { drawnFrame } from "./frame-geometry.js";
 import { rectsOverlap } from "./label-geometry.js";
 import { CONTAINER_LABEL_HEIGHT } from "./layout-constants.js";
-import type { ContainerRect, LayoutEdge, Rect } from "./layout-types.js";
+import type { ContainerRect, LayoutEdge, LayoutNode, Rect } from "./layout-types.js";
 import { isSelfLoop } from "./card-edge.js";
-import { outlinePoint, type Side } from "./port-frame.js";
+import { outlinePoint, type PortResolver, type Side } from "./port-frame.js";
 import type { ShapePortFrame } from "../shapes/shape-registry.js";
 import { CHAR_WIDTH, estimateTextWidth } from "./rendering-constants.js";
 
@@ -55,6 +55,25 @@ const CARD_COST = 10_000;
 const LINE_COST = 100;
 const LOOP_COST = 10;
 const BORDER_COST = 1;
+
+/**
+ * Routes the loops of a canvas. An edge of the multi-system root names its card
+ * by `fromKey`; `expandedFrames` answers a service expanded in place.
+ */
+export function routeCanvasLoops(
+  nodes: ReadonlyMap<string, LayoutNode>,
+  edges: readonly LayoutEdge[],
+  containers: readonly ContainerRect[],
+  ports: PortResolver | undefined,
+  expandedFrames: ReadonlyMap<string, ContainerRect> | undefined,
+): void {
+  routeSelfLoops(edges, nodes.values(), containers, (edge) => {
+    const node = nodes.get(edge.fromKey ?? edge.from);
+    if (node) return { rect: node, frame: ports?.(node)?.frame };
+    const rect = expandedFrames?.get(edge.from);
+    return rect && { rect };
+  });
+}
 
 /** The card, or the frame of an expanded service, that a loop is drawn on. */
 export interface LoopBox {

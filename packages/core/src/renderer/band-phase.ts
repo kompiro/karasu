@@ -14,6 +14,7 @@ import { GHOST_MARGIN } from "./layout-constants.js";
 import { distributePorts } from "./edge-routing-ports.js";
 import { distributeChannelLanes, LANE_PITCH, type ChannelLimits } from "./edge-routing-lanes.js";
 import { BBOX_PORT_FRAME, seatPortsOnOutline, type PortResolver } from "./port-frame.js";
+import { routeCanvasLoops } from "./self-loop.js";
 import { markParallelBundles } from "./edge-routing-bundles.js";
 import {
   BAND_PHASE,
@@ -142,25 +143,28 @@ export function routeBandEdges(
 
 /**
  * The boxes of the labels the canvas draws (#3889), for the band phase: the
- * canvas's routed edges are copied, marked as parallel bundles and their mutual
- * pairs split as the canvas will draw them (#1185, #3027), and the renderer's
- * label pass is run on them. The band's lines are not that pass's obstacles
- * (#2360), so a canvas label stays where these boxes put it, with two
- * exceptions: a mutual pair's split also keeps clear of the band's crossings,
- * so a pair the band crosses may split, and label, elsewhere; and a band label
- * an author positioned is an obstacle the canvas's labels go round.
+ * canvas's routed edges are copied, marked as parallel bundles, their loops
+ * routed (#4098) and their mutual pairs split as the canvas will draw them
+ * (#1185, #3027), and the renderer's label pass is run on them. The band's lines
+ * are not that pass's obstacles (#2360), so a canvas label stays where these
+ * boxes put it, with three exceptions: a mutual pair's split also keeps clear of
+ * the band's crossings, so a pair the band crosses may split, and label,
+ * elsewhere; a loop goes to another corner when a band line takes its own; and
+ * a band label an author positioned is an obstacle the canvas's labels go round.
  */
 function canvasLabelsOf(
   nodes: Map<string, LayoutNode>,
   containers: ContainerRect[],
   options: LayoutOptions,
   expandedFrames: Map<string, ContainerRect> | undefined,
+  ports: PortResolver | undefined,
 ): (canvas: readonly LayoutEdge[]) => readonly Rect[] {
   const boxesOf = options.canvasLabelBoxes;
   if (!boxesOf) return () => [];
   return (canvas) => {
     const edges = canvas.map((e) => ({ ...e, waypoints: e.waypoints && [...e.waypoints] }));
     markParallelBundles(edges, (id) => nodes.get(id) ?? expandedFrames?.get(id));
+    routeCanvasLoops(nodes, edges, containers, ports, expandedFrames);
     const crossingMarks = applyMutualPairs(edges, options);
     return boxesOf({ nodes, edges, containers, width: 0, height: 0, crossingMarks });
   };
@@ -172,6 +176,10 @@ export function bandRoutingFor(
   nodes: Map<string, LayoutNode>,
   options: LayoutOptions,
   expandedFrames: Map<string, ContainerRect> | undefined,
+  ports: PortResolver | undefined,
 ): BandRouting {
-  return bandRoutingOf(containers, canvasLabelsOf(nodes, containers, options, expandedFrames));
+  return bandRoutingOf(
+    containers,
+    canvasLabelsOf(nodes, containers, options, expandedFrames, ports),
+  );
 }

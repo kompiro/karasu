@@ -442,7 +442,8 @@ const LABEL_BELOW_GAP = 3;
 /**
  * Where an edge's label goes before the placement pass, for the pass and for
  * the drawing alike. A label is written above its anchor, which for a loop
- * around a bottom corner (#4098) is inside the loop, so that one goes below.
+ * around a bottom corner (#4098) is inside the loop, so that one goes below. An
+ * author's `label-offset` moves a loop's label from there.
  */
 export function edgeLabelAnchor(
   edge: LayoutEdge,
@@ -452,11 +453,15 @@ export function edgeLabelAnchor(
   const { labelOffsetX, labelOffsetY, fontSize } = style;
   const position = resolveLabelPosition(edge, style);
   const own = ownLabelSegment(edge);
-  const at = labelAnchorWithSegment(points, position, labelOffsetX, labelOffsetY, own);
-  const authored = position !== 0.5 || labelOffsetX !== 0 || labelOffsetY !== 0;
-  if (authored || !isSelfLoop(edge) || points[1].y <= points[0].y) return at;
-  const y = at.anchor.y + LABEL_BASELINE_LIFT + fontSize + LABEL_BELOW_GAP;
-  return { anchor: { x: at.anchor.x, y }, segDir: at.segDir };
+  if (!isSelfLoop(edge)) {
+    return labelAnchorWithSegment(points, position, labelOffsetX, labelOffsetY, own);
+  }
+  const { anchor, segDir } = labelAnchorWithSegment(points, position, 0, 0, own);
+  const below = points[1].y > points[0].y ? LABEL_BASELINE_LIFT + fontSize + LABEL_BELOW_GAP : 0;
+  return {
+    anchor: { x: anchor.x + labelOffsetX, y: anchor.y + below + labelOffsetY },
+    segDir,
+  };
 }
 
 /**
