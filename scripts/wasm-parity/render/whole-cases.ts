@@ -2,6 +2,9 @@
 // reaches (#4257), found with `pnpm wasm-parity:mutants`.
 import { compile } from "../../../packages/core/src/compile/compile.ts";
 import type { CompileOptions } from "../../../packages/core/src/compile/compile-types.ts";
+import { Parser } from "../../../packages/core/src/parser/parser.ts";
+import * as layers from "../../../packages/core/src/renderer/all-layers-svg.ts";
+import * as bundles from "../../../packages/core/src/renderer/drill-down-svg.ts";
 
 /** Outside every system, each with a facet and a boundary of its own. */
 const LOOSE = ["service S", "client C", "domain D", "database Db", "queue Q", "storage St"];
@@ -70,6 +73,36 @@ const CASES: { krs: string; options: CompileOptions }[] = [
   })),
 ];
 
+/** Nodes of several ids that ask for one anchor, at one level and below others. */
+const team = (id: string) =>
+  `team "${id}" { owns "a.b" team "x y" { team Deep {} } team "x.y" { team Deep2 {} } }`;
+const inner = (id: string) =>
+  `domain "${id}" { usecase Use {} entity One {} entity "One.1" {} entity "One 1" {} }`;
+const SHARED = `system Sys {
+  ${["a.b", "a b", "a-b", "a_b", "a.b"]
+    .map((id) => `service "${id}" [external] {\n${inner("d.e")}\n${inner("d e")}\n}`)
+    .join("\n  ")}
+}
+system "Sys.2" { service "a.b" { ${inner("d-e")} } }
+system "Sys 2" { service Only { ${inner("d.e")} } }
+service "a b" { ${inner("top.1")} }
+domain "top 1" { usecase Use {} entity Own {} }
+deploy "D.1" { oci "u 1" { realizes "a.b" } oci "u.1" {} }
+deploy "D 1" { oci "u 1" {} }
+organization "O.1" { ${team("x.y")} ${team("x y")} }
+organization "O 1" { ${team("x-y")} }`;
+/** Findings of the cascade, some of them for several nodes and in several diagrams. */
+const FAULTY = `service { column: top; } #Only { column: top; grid-columns: 0; }
+oci { column: top; } team { column: top; } domain { column: 7; }`;
+
 export function drawWholeCases(): void {
   for (const { krs, options } of CASES) compile(krs, options);
+  const file = Parser.parse(SHARED).value;
+  for (const style of [undefined, FAULTY]) {
+    bundles.buildAllViewsSvg(file, style);
+    bundles.buildDrillDownSvg(file, style);
+    bundles.buildDrillDownSvgOrg(file, style);
+    layers.buildAllLayersSvg(file, style);
+    layers.buildAllLayersSvgOrg(file, style);
+  }
 }
