@@ -121,9 +121,9 @@ skill は `.krs.style` を作らないので、写しには `style.md` を入れ
 
 - 2 つの skill の `reference/` を削除する。
 - Step 0 の後で、使う資料を一時ディレクトリに保存し、そこから読む。`karasu reference syntax > <一時ディレクトリ>/syntax.md` の形にする。資料は長く、エージェントの端末の出力は途中で切られることがあるので、標準出力を直接読ませない。
-- 保存するのは、いま写しがある 4 本（`syntax`、`notation-cookbook`、`tags-annotations`、`diagnostics`）である。資料どうしのリンクは、同じディレクトリに `<topic>.md` の名前で保存すれば、そのまま開ける。保存していない `style.md` へのリンクをたどるときは `karasu reference style` を実行する、と skill に書く。
+- 5 本すべてを、`<topic>.md` の名前で同じディレクトリに保存する。資料どうしの相対リンクがそのまま開ける。いまの写しに無い `style` も、`syntax` がリンクしているので保存する。読むのは、いまと同じ 4 本でよい。
 - `reverse-architecture` が subagent に渡す 2 つのパスは、保存した先のパスにする。
-- karasu の repo の中で未公開の skill を使うときは、版の照合を飛ばすので、`docs/` の原本を読む。
+- karasu の repo の中で未公開の skill を使うときは、Step 0 が版の照合を飛ばすので、入っている CLI が skill より古いことがある。このときは、その checkout から build した CLI（`packages/cli` の `build` が作る `dist/index.js`）を使う、と Step 0 に書く。資料の取り方は、外の repo と同じ `karasu reference` で済む。
 - Step 0 が確かめるコマンドの一覧に `reference` を足す。
 
 ### `skill-reference-bundle-sync` に代わる検査
