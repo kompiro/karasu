@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect } from "./expect.js";
 
 /**
@@ -32,6 +32,25 @@ const COMPILE_SETTLE_MS = 400;
  */
 const WARNING_SETTLE_MS = 500;
 
+/** The bar under the diagram. Its accessible name carries the counts. */
+export function diagnosticsHeader(page: Page): Locator {
+  return page.getByRole("button", { name: /^Diagnostics: / });
+}
+
+/**
+ * Open the diagnostics list, unless it is open, and return the panel.
+ *
+ * Whether it starts open is decided when the model opens, and `bootMemoryApp`
+ * pastes its source after that, so a spec that reads rows opens the list itself.
+ */
+export async function openDiagnostics(page: Page): Promise<Locator> {
+  const header = diagnosticsHeader(page);
+  await expect(header).toBeVisible();
+  if ((await header.getAttribute("aria-expanded")) === "false") await header.click();
+  await expect(header).toHaveAttribute("aria-expanded", "true");
+  return page.locator(".diagnostics-panel");
+}
+
 /**
  * Assert that no warning appears — the "negative assertion" idiom used by
  * specs proving a particular `.krs` source does *not* trigger a
@@ -40,27 +59,25 @@ const WARNING_SETTLE_MS = 500;
  * `WARNING_SETTLE_MS` before sampling the panel. See the KNOWN LIMITATION
  * note on `WARNING_SETTLE_MS` for why the settle is a blind sleep.
  *
- * - `pattern` omitted: the warning panel, if present, must have zero
- *   `.warning-item--warning` children (used when *any* warning would be wrong;
- *   `info` items are an open set, TPL-1608).
- * - `pattern` given: the warning panel, if present, must not contain text
- *   matching it (used when other, unrelated warnings are expected).
+ * - `pattern` omitted: no error and no warning-severity item (used when *any*
+ *   of them would be wrong; `info` items are an open set, TPL-1608).
+ * - `pattern` given: the diagnostics panel must not contain text matching it
+ *   (used when other, unrelated findings are expected).
+ *
+ * The panel is hidden for a model without findings. Otherwise the list may be closed, and a
+ * closed list has no rows to find, so this opens it first.
  */
 export async function expectNoWarningMatching(page: Page, pattern?: RegExp): Promise<void> {
   await page.waitForTimeout(WARNING_SETTLE_MS);
-  const panel = page.locator(".warning-panel");
-  if ((await panel.count()) > 0) {
-    if (pattern) {
-      await expect(panel).not.toContainText(pattern);
-    } else {
-      await expect(panel.locator(".warning-item--warning")).toHaveCount(0);
-    }
-  }
-  // A parse error reaches the banner, not the panel, so a source that fails to
-  // parse would otherwise satisfy "no warnings".
-  if (!pattern) {
+  // A hidden panel means "no findings" only once a compile has drawn the diagram.
+  await expect(page.locator(".preview-container svg [data-node-id]").first()).toBeVisible();
+  if (await page.locator(".diagnostics-panel").isHidden()) return;
+  const panel = await openDiagnostics(page);
+  if (pattern) {
+    await expect(panel).not.toContainText(pattern);
+  } else {
     await expect(
-      page.locator(".diagnostic-banner__item--error, .diagnostic-banner__item--warning"),
+      panel.locator(".diagnostics-panel__item--error, .diagnostics-panel__item--warning"),
     ).toHaveCount(0);
   }
 }

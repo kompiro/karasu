@@ -11,10 +11,13 @@
 //   and list tags (`button` may be a `menuitem`, never a `listitem`).
 //
 // Native elements count by their implicit role (ARIA in HTML): lists, table
-// parts, buttons, links, nav, inputs by type, select, textarea, img, headings
-// and hr. So an explicit `menu` whose only child is a native checkbox is
-// reported. Native `<option>` / `<optgroup>` belong to their `<select>` and
-// are left out, as are tags whose implicit role no container rule names.
+// parts, buttons, links, nav, inputs by type, select, textarea, img, headings,
+// hr, article and option. So an explicit `menu` whose only child is a native
+// checkbox is reported. A native `<option>` without a `role` counts as a child
+// its container owns, but its own parent is not checked: it belongs to its
+// `<select>`. Other tags have no role here. That includes native groups
+// (`<fieldset>`, `<details>`, `<optgroup>`): the check looks through them, so a
+// container that owns only an empty one is reported.
 //
 // The tables are the spec, not a list of the app's components, so a new
 // component is checked as soon as a test renders it. `a11y-sweep-setup.ts`
@@ -46,11 +49,11 @@ const REQUIRED_CONTEXT: Readonly<Record<string, readonly string[]>> = {
  * at least one element with a listed role (`group` stands for the spec's
  * "group → menuitem" and the like). It is a presence requirement, not a list
  * of the only children allowed. Checked on explicit roles only (HTML allows
- * an empty `<ul>` or `<table>`), and only on a container that owns some
- * roled child: an empty one is left for review (axe-core's
- * aria-required-children does the same for most of these roles), because the
- * app's empty states ("No matching commands") render an empty listbox. ARIA 1.2's loading exception,
- * `aria-busy="true"` on the container or around it, also passes.
+ * an empty `<ul>` or `<table>`). A container that owns no roled child at all is
+ * reported too, so an empty state ("No matching commands") goes beside or
+ * instead of the container, not inside it. Only ARIA 1.2's loading exception,
+ * `aria-busy="true"` on the container or around it, passes. `aria-owns` is not
+ * followed: the app does not use it.
  */
 const REQUIRED_OWNED: Readonly<Record<string, readonly string[]>> = {
   feed: ["article"],
@@ -140,8 +143,9 @@ function implicitRole(el: Element): string | null {
     case "li": {
       const list = el.parentElement;
       if (!list || !["ul", "ol", "menu"].includes(list.localName)) return null;
-      // A presentational list makes its items presentational too (ARIA 1.2).
-      return isPresentational(list) ? null : "listitem";
+      // Only an item of a list: under a `<ul>` with another role (presentational,
+      // or a `radiogroup` of `<li>` wrappers) browsers expose it as generic.
+      return ["directory", "list"].includes(roleOf(list) ?? "") ? "listitem" : null;
     }
     case "button":
       return "button";
@@ -180,8 +184,10 @@ function implicitRole(el: Element): string | null {
       return "heading";
     case "hr":
       return "separator";
-    // A native <option> / <optgroup> belongs to its <select>; it is not
-    // checked against the ARIA listbox rules.
+    case "article":
+      return "article";
+    case "option":
+      return "option";
     default:
       return null;
   }
@@ -299,8 +305,9 @@ export function roleProblems(el: Element): string[] {
   const required = explicit === role ? REQUIRED_OWNED[role] : undefined;
   if (required && !el.closest('[aria-busy="true"]')) {
     const owned = ownedRoles(el);
-    if (owned.length > 0 && !owned.some((child) => required.includes(child))) {
-      problems.push(`role "${role}" owns no ${required.join(" / ")}, only ${owned.join(", ")}`);
+    if (!owned.some((child) => required.includes(child))) {
+      const found = owned.length > 0 ? `, only ${owned.join(", ")}` : "";
+      problems.push(`role "${role}" owns no ${required.join(" / ")}${found}`);
     }
   }
   return problems;

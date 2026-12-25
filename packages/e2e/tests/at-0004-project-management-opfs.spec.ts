@@ -26,7 +26,7 @@ import { treeItem } from "../fixtures/file-tree.js";
  *
  * Out of scope here:
  *  - Drilldown / breadcrumb behavior (covered by AT-0029, AT-0030)
- *  - Warning panel (covered by AT-0045, AT-0057)
+ *  - Diagnostics panel (covered by AT-0045, AT-0057)
  *  - Live preview re-render (visual; stays in human / AI review)
  */
 

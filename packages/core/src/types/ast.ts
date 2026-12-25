@@ -942,7 +942,7 @@ export interface DiagnosticParamsByCode
 
   // ── App-level synthetic diagnostics ─────────────────────────────────────
   // Constructed by the app when compile() throws, to surface a generic
-  // error in the diagnostic banner without pulling in exception details.
+  // error in the diagnostics panel without pulling in exception details.
   "app-project-compile-error": Record<string, never>;
   "app-org-parse-error": Record<string, never>;
   // Generic fallback for tests and ad-hoc callers that need a Diagnostic

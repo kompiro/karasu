@@ -2060,7 +2060,7 @@ legend domain "データアクセス" {
   `ref` は、**中立的なフォールバック swatch** で描画される。これにより
   `[human]` / `[ai]` のような意味的アノテーション / タグも凡例に表示される。
 - 一致するルールも該当ノードも無い `ref` は**フッターから省略**され、
-  warning panel に `legend-ref-unresolved` が表示される。
+  診断パネルに `legend-ref-unresolved` が表示される。
 - `.class` セレクタはパーサーが受け付けるが、`.krs.style` にクラス概念が
   ないため現状は常に未解決扱い（[`style.ja.md`](style.ja.md) 参照）。
 

@@ -38,7 +38,7 @@
   > ✅ Automated — `pnpm gen:reference --check`（lefthook pre-push / `ci.yml` / `reference-docs-check.yml`）
 
 - [ ] AT-I: app で `node-not-in-context` が error として表示され、error を直すまで図は更新されない（直前の有効な図が出たまま）。直すと描画が再開する（`.krs language v2.0`）
-  > 🖐 手動確認 — app（https://karasu.kompiro.dev/）を開き、有効なモデルを描画させてから `system S { client C { usecase U {} } }` を入力し、診断の severity とキャンバスを確認する
+  > 🖐 手動確認 — PR の preview かローカルの app を開き、有効なモデルを描画させてから `system S { client C { usecase U {} } }` を入力し、診断パネル（閉じていれば見出しを押して開く）で診断の severity を、あわせてキャンバスを確認する
 
 - [ ] AT-J: VS Code 拡張で同じ診断が Problems パネルに Error として出て、プレビューは直前の有効な図のまま（または描画できない旨の表示）になる（`.krs language v2.0`）
   > 🖐 手動確認 — 拡張ホストで同じ `.krs` を開く

@@ -54,7 +54,13 @@ export function SnapshotPickerModal({
           <DialogTitle id="snapshot-picker-dialog-title">⇄ Compare with snapshot</DialogTitle>
           <DialogDescription>{fileBasename}</DialogDescription>
         </DialogHeader>
-        <div className="dialog__body" role="list">
+        {/* A list must own a listitem unless it is busy, so the empty state is not a list
+            (ARIA 1.2, #3867). */}
+        <div
+          className="dialog__body"
+          role={records?.length === 0 ? undefined : "list"}
+          aria-busy={records === null ? true : undefined}
+        >
           {records === null && <p className="snapshot-picker-empty">Loading…</p>}
           {records !== null && records.length === 0 && (
             <p className="snapshot-picker-empty">No snapshots yet for this file.</p>

@@ -39,6 +39,8 @@ interface SystemViewData {
   viewPath: string[];
   breadcrumbItems: { id: string; label: string }[];
   warnings: Warning[];
+  /** The entry these findings were compiled from; `null` before the first compile (#3179). */
+  settledEntryPath: string | null;
   onBreadcrumbNavigate: (path: string[]) => void;
   /** Called when user clicks the deploy button on a service node */
   onDeployButtonClick?: (serviceId: string) => void;
@@ -98,6 +100,8 @@ interface DeployViewData {
   svg: string;
   diagnostics: Diagnostic[];
   warnings: Warning[];
+  /** The entry these findings were compiled from; `null` before the first compile (#3179). */
+  settledEntryPath: string | null;
   highlightedNodeId?: string | null;
   highlightAttribute?: HighlightAttribute;
   onClearHighlight?: () => void;
@@ -111,6 +115,8 @@ interface OrgViewData {
   viewPath: string[];
   breadcrumbItems: { id: string; label: string }[];
   warnings: Warning[];
+  /** The entry these findings were compiled from; `null` before the first compile (#3179). */
+  settledEntryPath: string | null;
   onBreadcrumbNavigate: (path: string[]) => void;
   highlightedNodeId?: string | null;
   highlightAttribute?: HighlightAttribute;
@@ -203,8 +209,8 @@ export interface PreviewContextValue {
   /** Rendered entity view SVG for the currently drilled domain. */
   entityViewSvg?: string;
   /**
-   * Diagnostics from rendering that entity view — the entity pane shows its
-   * own banner now that it goes through `PreviewPane` (#2800).
+   * Diagnostics from rendering that entity view. The list under the diagram
+   * shows them in place of the system view's (#2800).
    */
   entityViewDiagnostics: Diagnostic[];
   /** Whether the drilled domain has an entity view (gates the toggle). */
@@ -230,9 +236,9 @@ export interface PreviewContextValue {
   /**
    * The document open in the editor, and the directory other files are shown
    * relative to (the project root, or the entry's directory without a
-   * project). The diagnostic banner and the warning panel compare a finding's
+   * project). The diagnostics panel compares a finding's
    * `loc.file` against the first to tell the open document's positions from an
-   * imported file's, and shorten the latter against the second (#2715). Required
+   * imported file's, and shortens the latter against the second (#2715). Required
    * so a provider that stops passing them fails to compile instead of silently
    * showing every position as a full path. `null` when there is none.
    */
