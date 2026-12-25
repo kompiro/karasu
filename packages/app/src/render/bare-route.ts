@@ -1,5 +1,12 @@
+import { normalizePath } from "@karasu-tools/core";
 import { RESERVED_TOP_SEGMENTS } from "../routes.js";
-import { OWNER_RE, REPO_RE, type ResolveStatus } from "./repo-permalink.js";
+import {
+  isImmutableRef,
+  OWNER_RE,
+  REPO_RE,
+  parseRepoPermalink,
+  type ResolveStatus,
+} from "./repo-permalink.js";
 
 /**
  * Route guard and response shaping for the bare `/<owner>/<repo>[/<path>][@<ref>]`
@@ -99,6 +106,46 @@ export function guardBarePath(pathname: string): BarePathGuardHit | null {
   if (decoded === null) return null;
   const match = matchBarePermalink(decoded);
   return match === null ? null : { decoded, match };
+}
+
+/**
+ * The one spelling the Function resolves a guarded path under. The cache key is
+ * built from it too, so two requests that share an entry also ask the resolver
+ * the same question.
+ *
+ * It folds `//` and `./` in the file path and the case of a full commit SHA:
+ * neither changes which files GitHub answers with. A path that does not parse
+ * (a 400, never fetched) is left as it stands apart from the slashes around it.
+ */
+export function canonicalPermalink(decodedPathname: string): string {
+  const parsed = parseRepoPermalink(decodedPathname);
+  if (!parsed.ok) return trimSlashes(decodedPathname);
+  const { owner, repo, filePath, ref } = parsed.value;
+  const path = filePath === null ? "" : `/${normalizePath(filePath)}`;
+  // "No ref" stays apart from `@HEAD`: a miss is a signpost for one and an error
+  // for the other.
+  const pin = hasExplicitRef(decodedPathname)
+    ? `@${isImmutableRef(ref) ? ref.toLowerCase() : ref}`
+    : "";
+  return `${owner}/${repo}${path}${pin}`;
+}
+
+/**
+ * The URL the Function caches its answer under. Keyed by the raw request
+ * instead, every query string and spelling of a permalink would cost its own
+ * round of GitHub raw fetches (TPL-1961).
+ *
+ * Owner and repo are lower-cased because GitHub ignores their case. An answer
+ * that names them shows the case of whoever asked first.
+ *
+ * The whole permalink becomes ONE percent-encoded segment. Left as separate
+ * segments, a decoded `..` (from `/o/r/a%2F..%2Fx.krs@main`) would be folded
+ * away when the runtime parses the URL, and that request's error would be
+ * stored as the answer for `/o/r/x.krs@main`.
+ */
+export function barePermalinkCacheKey(origin: string, permalink: string): string {
+  const key = permalink.replace(/^[^/]+\/[^/@]+/, (ownerRepo) => ownerRepo.toLowerCase());
+  return `${origin}/${encodeURIComponent(key)}`;
 }
 
 /** Does the path pin a ref explicitly? Used as a signal of intent, not a requirement. */
