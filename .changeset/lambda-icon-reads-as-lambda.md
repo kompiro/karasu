@@ -3,4 +3,4 @@
 "karasu": patch
 ---
 
-The built-in `lambda` icon is drawn as a "λ". It looked like the letter "V" on deploy cards in icon mode, in the node details and in the in-app reference (#4330).
+The built-in `lambda` icon is drawn as a "λ". It looked like the letter "V" on deploy cards in icon mode and in the node details (#4330).
