@@ -35,7 +35,7 @@ const STUBS = workflowFiles().filter((name) => name.endsWith("-skip.yml"));
  */
 const EXTRA_REPORTERS: Record<string, string> = {
   "at-check-coverage.yml":
-    "Reports an additional `Check` on the AT paths. `ci.yml` and `ci-skip.yml` already report `Check` on every PR, so its filter cannot leave a PR without one.",
+    "Reports an additional `Check` on the docs-only and AT paths. `ci.yml` and `ci-skip.yml` already report `Check` on every PR, so its filter cannot leave a PR without one.",
 };
 
 const sorted = (list: readonly string[] | undefined) => [...(list ?? [])].sort();
