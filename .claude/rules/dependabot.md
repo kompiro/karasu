@@ -53,10 +53,36 @@ upstream の既定変更に伴う棚卸しを bump と同梱する必要があ�
 - npm / github-actions ともに weekly / Monday、cooldown は全 semver レベル
   **7 日**で統一（supply-chain 対策）。設定変更は ADR を伴う。
 
+## VS Code の floor は `vscode-extension-tester` の bump で動かす
+
+**到達状態**: `vscode-extension-tester` を上げる PR をマージした後、floor
+（`engines.vscode` と、全 manifest の `@types/vscode`）が、cooldown 7 日を満たした
+`@types/vscode` のうち、その ExTester の `vscode-max` 以下で最も新しい版になっている。
+
+`vscode-extension-tester` の bump の PR をトリアージするたびに、次の 2 つを比べる:
+
+```
+npm view vscode-extension-tester@<bump 先> supportedVersions
+npm view @types/vscode time --json
+```
+
+- 今の floor より新しい版が条件に当てはまる: bot PR は close し、ExTester の bump と
+  floor の引き上げを 1 コミットにした差し替え PR で入れる。lock の `@types/vscode` も
+  floor と同じ版にする（caret のまま解決し直すと `vscode-max` より新しい版が入りうる）。
+  `karasu-vscode` の changeset（minor）を付ける
+- 当てはまる版が無い: bot PR をそのままマージする。`@types/vscode` には欠番があるので、
+  `vscode-max` と同じ版が無いことは珍しくない
+
+機械チェック（`scripts/ci/vscode-version-policy.test.ts`）が見るのは「floor が
+`vscode-max` 以下」までで、floor の上げ忘れは落とさない。`@types/vscode` の version
+update は `.github/dependabot.yml` の `ignore` で止めてあるので、bot PR も来ない。
+経緯は `ADR-3070` 参照。
+
 ## Security update の即時起票
 
 Dependabot security update は GHSA 検知時に即時起票され、
-**`schedule` も `cooldown` も `updates:` の設定も参照しない**。
+**`schedule` も `cooldown` も参照しない**（`ignore` や `groups` など、security
+update にも効くオプションはある）。
 
 月曜以外に Dependabot PR が出ていたら、まず security update か weekly
 バッチかを判別する。判別は以下で行う:
@@ -79,8 +105,8 @@ Dependabot security update は GHSA 検知時に即時起票され、
    ため `pnpm install --frozen-lockfile` が `ERR_PNPM_OUTDATED_LOCKFILE`
    で必ず落ちる。`@dependabot recreate` でも直らない）
 
-`.github/dependabot.yml` の編集で抑制してはいけない。security update は
-`updates:` を参照しないため設定で止められず、`directory: "/packages/..."`
+`.github/dependabot.yml` の編集で抑制してはいけない。`ignore` で
+止めると必要な修正まで届かなくなり、`directory: "/packages/..."`
 を追加すると version update も同様に壊れる。
 
 詳細経緯は `ADR-1038` 参照。再発時は ADR を増やさず本ルールで処理。

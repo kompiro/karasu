@@ -8,7 +8,7 @@ scope:
   packages: [vscode, vscode-e2e]
   concerns: [dependencies, ci]
 depends_on: [ADR-2562]
-related_to: [ADR-2773, ADR-2877, ADR-784, ADR-2628]
+related_to: [ADR-2773, ADR-2877, ADR-784, ADR-2628, ADR-3070]
 assumptions:
   - "file: scripts/ci/vscode-version-policy.test.ts"
   - "grep: scripts/ci/vscode-version-policy.test.ts :: vscode-max"
