@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::corner_lane::chip_zone_of;
 use super::degraded_tabs::degraded_tabs_zone;
@@ -83,18 +83,34 @@ pub struct GroupLabels {
     pub scoped: OrderedMap<String, OrderedMap<String, String>>,
 }
 
-#[derive(Deserialize)]
+/// How a node differs between two revisions.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct NodeDiffMeta {
     pub state: Option<String>,
-    changes: Option<NodeChanges>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changes: Option<NodeChanges>,
 }
 
-#[derive(Deserialize)]
-struct NodeChanges {
-    annotations: Option<ListChange>,
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NodeChanges {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<TextChange>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub annotations: Option<ListChange>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<TextChange>,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TextChange {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub before: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub after: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ListChange {
     pub added: Vec<String>,

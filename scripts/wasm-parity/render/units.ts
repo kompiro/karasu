@@ -13,12 +13,15 @@ import {
 import {
   captureBundle,
   captureCompile,
+  captureDiff,
   compiled,
   deployPages,
+  diffed,
   drawn,
   entityPages,
   orgPages,
   restoreModel,
+  restoreModels,
   styles,
   systemPages,
   tables,
@@ -45,7 +48,8 @@ export type RenderUnit =
   | "tables"
   | "styles"
   | "compile"
-  | "bundle";
+  | "bundle"
+  | "diff";
 
 /**
  * `recorded`: a call the core tests or the drawn models made. `reviewed`: one that
@@ -123,6 +127,21 @@ function compareDrawings(expected: unknown, actual: unknown, tolerance?: number)
   if (a === b) return placed;
   const inSvg = differences(svgParts(a), svgParts(String(b)), 5, SVG_TOLERANCE);
   return [...placed, ...inSvg.map((difference) => `.svg${difference}`)];
+}
+
+/** Of two models: the SVG of each view and the one of all, the rest exactly. */
+function compareDiffs(expected: unknown, actual: unknown): string[] {
+  type Views = Drawing & { views?: Record<string, Drawing> };
+  const [{ views: a, ...whole }, { views: b, ...own }] = [expected as Views, actual as Views];
+  const names = new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})]);
+  return [
+    ...compareDrawings(whole, own, 0),
+    ...[...names].flatMap((name) => {
+      const [x, y] = [a?.[name], b?.[name]];
+      if (x === undefined || y === undefined) return [`.views.${name}: only on one side`];
+      return compareDrawings(x, y, 0).map((difference) => `.views.${name}${difference}`);
+    }),
+  ].slice(0, 5);
 }
 
 const DRILL_DOWN = "renderer/drill-down-svg.ts";
@@ -301,9 +320,17 @@ export const RENDER_UNITS: Record<
     run: (_, args, core) => drawn(restoreModel(args) as [Json, unknown[], Json], modelOf(core)),
     compare: compareDrawnModels,
   },
+  // Its functions wait for files: `record.vitest.config.ts` records them its own way.
+  diff: {
+    capture: captureDiff,
+    often: 40,
+    run: (_, args, core) =>
+      diffed(restoreModels(args) as [Json, unknown[], Json, Json], modelOf(core)),
+    compare: compareDiffs,
+  },
 };
 
-/** The units each comparison runs: `drawing` hands over a page, `model` the whole model. */
+/** The units each comparison runs: `drawing` hands over a page, `model` a model, `diff` two. */
 export const FAMILIES = {
   drawing: [
     ...["crossing-marks", "label-placement", "routing", "render", "deploy"],
@@ -313,6 +340,7 @@ export const FAMILIES = {
     ...["system-pages", "entity-pages", "deploy-pages", "org-pages", "tables", "styles"],
     ...["compile", "bundle"],
   ],
+  diff: ["diff"],
 } as Record<string, RenderUnit[]>;
 /** The units whose input is taken from a recorded call of another. */
 export const DERIVED: readonly RenderUnit[] = FAMILIES.model!.slice(0, 6);

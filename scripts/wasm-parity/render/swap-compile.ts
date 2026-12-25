@@ -1,3 +1,4 @@
+import { DIFFS } from "./diff-functions.ts";
 import { iconsForPort, PORT } from "./swap-parts.ts";
 
 const HEAD = "function _compileFromPreparedInput(";
@@ -51,6 +52,34 @@ function ${name}__ported(krsFile: KrsFile, ...args: any[]): any {
 `;
 };
 
+/** The functions of `compile-diff.ts` that compare two models. They read the files and check the model themselves. */
+const portedDiff = (name: string, diagramType: string) => {
+  const isWhole = diagramType === "all";
+  return `
+async function ${name}__ported(options: any): Promise<any> {
+  const { fs, beforeEntryPath, afterEntryPath, theme, annotationBadgeLabels } = options;
+  const read = await resolveBeforeAfter(fs, beforeEntryPath, afterEntryPath);
+  const { beforeResolved: before, afterResolved: after, diagnostics } = read;
+  const warnings = collectAfterWarnings(after, theme, annotationBadgeLabels);
+  const { fs: _, beforeEntryPath: __, afterEntryPath: ___, ...settings } = options;
+  const sheets = [...before.styleSheets, ...after.styleSheets];
+  const settingsOf = { ...settings, diagramType: "${diagramType}" };
+  giveIcons();
+  const { diagnostics: own, ...answer } = (ported as any)(before.krsFile, after.krsFile, sheets, settingsOf);
+  ${
+    isWhole
+      ? `const views: any = {};
+  for (const [type, view] of Object.entries<any>(answer.views)) {
+    const found = [...diagnostics, ...view.diagnostics];
+    views[type] = { ...view, diagramType: type, diagnostics: found, warnings };
+  }
+  return { ...answer, views, diagnostics, warnings };`
+      : `return { ...answer, diagramType: "${diagramType}", diagnostics: [...diagnostics, ...own], warnings };`
+  }
+}
+`;
+};
+
 /** `code` with the function that starts with `head` out of the way. */
 function without(code: string, head: string, rest: string): string {
   if (code.split(head).length !== 2) throw new Error(`there is no single "${head}"`);
@@ -63,8 +92,9 @@ const imported = (name: string) =>
  * The function `name`, which takes the place of the original. With `isSwitch`, the page says
  * at each call which of the two draws, and is told what was drawn and how long it took.
  */
-function chooser(name: string, isExported: boolean, isSwitch: boolean): string {
-  const head = `${isExported ? "export " : ""}function ${name}(...args: any[]): any {`;
+function chooser(name: string, isExported: boolean, isSwitch: boolean, isAsync = false): string {
+  const [async, wait] = isAsync ? ["async ", "await "] : ["", ""];
+  const head = `${isExported ? "export " : ""}${async}function ${name}(...args: any[]): ${isAsync ? "Promise<any>" : "any"} {`;
   if (!isSwitch) return `\n${head}\n  return (${name}__ported as any)(...args);\n}\n`;
   return `
 ${head}
@@ -73,7 +103,7 @@ ${head}
   const start = performance.now();
   let failed = true;
   try {
-    const result = (engine === "rust" ? ${name}__ported : ${name}__original as any)(...args);
+    const result = ${wait}(engine === "rust" ? ${name}__ported : ${name}__original as any)(...args);
     failed = false;
     return result;
   } finally {
@@ -94,6 +124,18 @@ export function swapCompile({ isSwitch }: { isSwitch: boolean }) {
         const rest = without(code, HEAD, "function _compileFromPreparedInput__original(");
         const choice = chooser("_compileFromPreparedInput", false, isSwitch);
         return { code: imported("compile") + rest + ported + choice, map: null };
+      }
+      if (file === "compile/compile-diff.ts") {
+        const own = Object.entries(DIFFS);
+        const rest = own.reduce(
+          (left, [, name]) =>
+            without(left, `export async function ${name}(`, `async function ${name}__original(`),
+          code,
+        );
+        const diffs = own.map(
+          ([type, name]) => portedDiff(name, type) + chooser(name, true, isSwitch, true),
+        );
+        return { code: imported("diff") + rest + iconsForPort + diffs.join(""), map: null };
       }
       const names = BUNDLES[file];
       if (names === undefined) return;

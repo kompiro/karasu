@@ -15,9 +15,9 @@ use crate::ordered_map::OrderedMap;
 #[serde(rename_all = "camelCase")]
 pub struct DiffStates {
     /// By the id of the team or member.
-    node_diff_state: Option<OrderedMap<String, String>>,
+    pub node_diff_state: Option<OrderedMap<String, String>>,
     /// By [`owns_edge_key`].
-    edge_diff_state: Option<OrderedMap<String, String>>,
+    pub edge_diff_state: Option<OrderedMap<String, String>>,
 }
 
 /// The styles of the teams and members.
@@ -91,7 +91,7 @@ fn state_of<'a>(states: &'a Option<OrderedMap<String, String>>, key: &str) -> Op
 
 /// The key of a team owning what `reference` names. A team id that would blur the
 /// join is quoted.
-fn owns_edge_key(team_id: &str, reference: &str) -> String {
+pub fn owns_edge_key(team_id: &str, reference: &str) -> String {
     let mut key = String::with_capacity(team_id.len() + reference.len() + 6);
     if team_id.contains(['#', '"', '\\']) {
         push_quoted_id(&mut key, team_id);

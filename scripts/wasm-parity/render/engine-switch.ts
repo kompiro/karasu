@@ -19,7 +19,7 @@ const PAGE_SCRIPT = `
   button.dataset.testid = "spike-engine";
   button.title = "Click to draw with " + LABELS[other];
   button.style.cssText =
-    "position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:99999;" +
+    "position:fixed;right:12px;top:6px;z-index:var(--z-tooltip);" +
     "padding:4px 10px;border-radius:6px;border:1px solid #0006;cursor:pointer;" +
     "font:12px system-ui;color:#fff;background:" + (engine === "rust" ? "#b7410e" : "#2f6fb3");
   button.textContent = LABELS[engine];
@@ -45,8 +45,8 @@ const PAGE_SCRIPT = `
 
 /**
  * Vite plugins of the app on the spike preview: a button that chooses whether TypeScript or
- * Rust draws, and says which one drew last (#4257). Reading the files and the views that
- * compare two versions stay in TypeScript with either.
+ * Rust draws, and says which one drew last (#4257). The files are read
+ * in TypeScript with either.
  */
 export function engineSwitch() {
   return [

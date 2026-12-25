@@ -34,7 +34,7 @@ import { headOf, inputLine, readLines, writeLines, writeText, type Head } from "
 import { plantRule, RULES, widerText } from "./rules.ts";
 import { FAMILIES, RENDER_UNITS, type Answer, type RenderInput, type RenderUnit } from "./units.ts";
 
-const FAMILY = process.argv.includes("--model") ? "model" : "drawing";
+const FAMILY = ["model", "diff"].find((name) => process.argv.includes(`--${name}`)) ?? "drawing";
 const UNITS = FAMILIES[FAMILY]!;
 /** How often a near tie may be the reason for a difference: once in this many inputs of a unit. */
 const TIES_ONE_IN = 2000;
@@ -73,6 +73,8 @@ function recording(): string {
       "random-model.ts",
       "random-views.ts",
       "random-whole.ts",
+      "random-diffs.ts",
+      "diff-cases.ts",
       "whole-cases.ts",
       "reviewed-now.ts",
       "reviewed-cases.ts",
@@ -389,6 +391,7 @@ async function main(): Promise<number> {
       show: { type: "string" },
       "self-test": { type: "boolean", default: false },
       model: { type: "boolean", default: false },
+      diff: { type: "boolean", default: false },
       port: { type: "string", default: join(ROOT, "packages/core-wasm") },
     },
   });

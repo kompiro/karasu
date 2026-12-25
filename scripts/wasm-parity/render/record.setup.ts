@@ -19,6 +19,7 @@ if (dir === undefined) throw new Error("KARASU_RECORD_DIR is not set");
 const file = join(dir, `${process.pid}-${process.hrtime.bigint()}.jsonl`);
 /** The models are drawn by one file each part, and none of their bundles is like another. */
 const MODELS = /models-\d\.record\.ts$/.test(expect.getState().testPath ?? "");
+const WHOLE_UNITS = [...FAMILIES.model!, ...FAMILIES.diff!];
 const seen = new Set<string>();
 const calls = new Map<RenderUnit, number>();
 let pending: string[] = [];
@@ -32,7 +33,7 @@ const core = corePartsOf(ports, registry, resolveStyles);
 
 /** Called before the function runs; what it returns is called once that is over. */
 function record(unit: RenderUnit, args: unknown[], name: string): (() => void) | undefined {
-  if (WHOLE.only && !FAMILIES.model!.includes(unit)) return undefined;
+  if (WHOLE.only && !WHOLE_UNITS.includes(unit)) return undefined;
   const { also, alsoOften, often, ...own } = RENDER_UNITS[unit];
   const other = also?.find((source) => source.name === name);
   const reviewed = REVIEWED.size > 0;

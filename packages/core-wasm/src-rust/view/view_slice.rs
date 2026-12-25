@@ -1,5 +1,6 @@
 //! What a view shows (`view/view-slice.ts`).
 
+use std::borrow::Cow;
 use std::rc::Rc;
 
 use serde::{Deserialize, Deserializer, Serialize};
@@ -13,15 +14,22 @@ use crate::ordered_map::OrderedMap;
 pub type EdgeDetails = OrderedMap<String, Vec<Box<RawValue>>>;
 
 /// A domain edge as [`EdgeDetails`] holds it.
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DomainEdgeDetail<'a> {
-    pub from_domain_id: &'a str,
-    pub from_domain_label: &'a str,
-    pub to_domain_id: &'a str,
-    pub to_domain_label: &'a str,
+    #[serde(borrow)]
+    pub from_domain_id: Cow<'a, str>,
+    #[serde(borrow)]
+    pub from_domain_label: Cow<'a, str>,
+    #[serde(borrow)]
+    pub to_domain_id: Cow<'a, str>,
+    #[serde(borrow)]
+    pub to_domain_label: Cow<'a, str>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub label: Option<&'a str>,
+    pub label: Option<Cow<'a, str>>,
+    /// Set where two revisions are compared.
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub diff_state: Option<&'static str>,
 }
 
 #[derive(Default, Serialize, Deserialize)]

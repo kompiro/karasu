@@ -56,6 +56,9 @@ const FILES: Partial<Record<RenderUnit, string[]>> = {
   bundle: ["drill-down-svg", "all-layers-svg", "drill-down-plan", "anchor-owner"]
     .concat("org-drill", "system-anchor-paths")
     .map(renderer),
+  diff: ["diff/view-diff", "diff/deploy-view-diff", "diff/org-view-diff", "diff/diff-state-maps"]
+    .concat("compile/compile-diff", "compile/diff-team-sides")
+    .map((name) => `${name}.ts`),
 };
 function view(name: string): string {
   return `view/${name}.ts`;
@@ -252,7 +255,7 @@ async function main(): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "wasm-parity-mutants-"));
   try {
     const own = join(dir, "own.jsonl");
-    const lines = [...readLines(values.corpus ?? corpusFile())].filter(
+    const lines = [...readLines(values.corpus ?? corpusFile(unit))].filter(
       (line) => headOf(line).unit === unit,
     );
     if (lines.length === 0) throw new Error(`no input of ${unit}`);
@@ -298,12 +301,13 @@ async function main(): Promise<void> {
 }
 
 /** The inputs the last comparison of the models was run with. */
-function corpusFile(): string {
+function corpusFile(unit: RenderUnit): string {
+  const family = unit === "diff" ? "diff" : "model";
   const files = readdirSync(CACHE)
-    .filter((name) => name.startsWith("corpus-model-"))
+    .filter((name) => name.startsWith(`corpus-${family}-`))
     .map((name) => join(CACHE, name))
     .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-  if (files[0] === undefined) throw new Error("run `pnpm wasm-parity:model` first");
+  if (files[0] === undefined) throw new Error(`run "pnpm wasm-parity:${family}" first`);
   return files[0];
 }
 

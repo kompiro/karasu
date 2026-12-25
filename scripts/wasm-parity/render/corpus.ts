@@ -23,9 +23,12 @@ const COPIES: Partial<Record<RenderUnit, number>> = {
   matrix: 2,
   compile: 1,
   bundle: 1,
+  diff: 2,
 };
 /** The units that are asked about a whole model. */
 const OF_MODEL: readonly RenderUnit[] = ["compile", "bundle"];
+/** Those, and the unit asked about two of them. */
+const WITH_MODEL: readonly RenderUnit[] = [...OF_MODEL, "diff"];
 const COORDINATES = new Set(["x", "y", "width", "height"]);
 /** Whole, half and grid steps: what puts two things on the same line, or just off it. */
 const STEPS = [1, -1, 0.5, 4, -4, 6, -8, 12, 16, -16, 24, 40, -40, 1 / 3];
@@ -169,7 +172,7 @@ export function buildRenderCorpus(
     }));
   const ofModels = byDigest.flatMap(({ line }) => {
     const call = JSON.parse(line) as RenderInput;
-    return OF_MODEL.includes(call.unit) ? [call] : [];
+    return WITH_MODEL.includes(call.unit) ? [call] : [];
   });
   const mutateCall = mutateModel(rulesOf(ofModels));
   const fromProgram = byDigest.flatMap(({ line, digest }) => {
@@ -180,18 +183,21 @@ export function buildRenderCorpus(
     if (reviewed) return [{ ...call, kind: "reviewed" as const, hidden: false }];
     // A changed call is hidden with the one it was made from.
     // So is every call about one model.
-    const isOfModel = OF_MODEL.includes(call.unit);
+    const isOfModel = WITH_MODEL.includes(call.unit);
     const hidden = isHidden(isOfModel ? JSON.stringify(call.args[0]) : line);
     const random = randomFrom(`${process.env.KARASU_PARITY_SEED ?? ""}${digest}`);
     const out: RenderInput[] = [{ ...call, kind: "recorded", hidden }];
     const seen = new Set([JSON.stringify(call.args)]);
     for (let copy = 0; copy < (COPIES[call.unit] ?? 0); copy++) {
-      const args = OF_MODEL.includes(call.unit)
+      const args = WITH_MODEL.includes(call.unit)
         ? structuredClone(call.args)
         : (mutate(call.args, random) as unknown[]);
       const changed = { unit: call.unit, args };
-      const mutateView = OF_MODEL.includes(call.unit) ? mutateCall : MUTATE_VIEW[call.unit];
-      if (mutateView) mutateView(changed.args, random);
+      const mutateView = WITH_MODEL.includes(call.unit) ? mutateCall : MUTATE_VIEW[call.unit];
+      if (call.unit === "diff" && copy === 0) {
+        // The first copy changes the model before, whose settings are not asked for.
+        mutateCall([args[3], args[1], {}], random);
+      } else if (mutateView) mutateView(changed.args, random);
       // One copy keeps everything but the coordinates.
       else if (copy > 0) mutateFields(changed, random);
       const text = JSON.stringify(changed.args);

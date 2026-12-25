@@ -1,6 +1,7 @@
 // What the units of the model are asked (#4257):
 // the calls of `compile()` and of the bundles as plain values, and the pages, tables
 // and styles of their models as values that can be compared.
+import { DIFFS } from "./diff-functions.ts";
 import { copy, isObject, restoreShared, SAME, type Json } from "./render-call.ts";
 
 /** The modules of core the units call, by the name they use. */
@@ -20,6 +21,7 @@ export const MODEL_MODULES = {
   modes: "builtins/display-mode-sheets.ts",
   bundles: "renderer/drill-down-svg.ts",
   layers: "renderer/all-layers-svg.ts",
+  diffs: "compile/compile-diff.ts",
 } as const;
 export type ModelModules = Record<
   keyof typeof MODEL_MODULES,
@@ -74,9 +76,10 @@ function ownFile(file: Json): unknown {
   return copy(file, same);
 }
 
+const without = (value: Json, ...names: string[]): Json =>
+  Object.fromEntries(Object.entries(value).filter(([name]) => !names.includes(name)));
 /** The settings a page can be asked for, without what the port is not handed. */
-const ownSettings = (options: Json): Json =>
-  Object.fromEntries(Object.entries(options).filter(([name]) => name !== "styleSource"));
+const ownSettings = (options: Json): Json => without(options, "styleSource");
 
 /** `_compileFromPreparedInput()`: the first sheet is the built-in one, which the port has. */
 export function captureCompile(args: unknown[]): { args: unknown[] } {
@@ -108,10 +111,53 @@ export const captureBundle =
     return { args: [ownFile(krsFile), sheets, { bundle, ...options }] };
   };
 
+interface Resolved {
+  krsFile: Json;
+  styleSheets: unknown[];
+}
+/** A function of `DIFFS`: the sheets of both sides in one list, as the drawing takes them. */
+export function captureDiff(args: unknown[]): { args: unknown[] } {
+  const [diagramType, before, after, options] = args as [string, Resolved, Resolved, Json];
+  const settings = without(options, "fs", "beforeEntryPath", "afterEntryPath");
+  const sheets = [...before.styleSheets, ...after.styleSheets];
+  return {
+    args: [ownFile(after.krsFile), sheets, { ...settings, diagramType }, ownFile(before.krsFile)],
+  };
+}
+
+/** What a function of `DIFFS` answers, without the warnings about the model itself. */
+export function diffed(
+  [after, sheets, { diagramType, ...options }, before]: [Json, unknown[], Json, Json],
+  core: ModelModules,
+): unknown {
+  const sides = {
+    before: { krsFile: before, styleSheets: sheets, diagnostics: [] },
+    after: { krsFile: after, styleSheets: [], diagnostics: [] },
+  };
+  // Each view reads the files again: the ids one writes onto the edges are not there for the next.
+  const fs = { resolve: (side: keyof typeof sides) => structuredClone(sides[side]) };
+  const entry = core.diffs[DIFFS[diagramType as keyof typeof DIFFS]]!;
+  type Answer = Json & { views?: Record<string, Json> };
+  const answer = entry({ ...options, fs, beforeEntryPath: "before", afterEntryPath: "after" });
+  const own = (view: Json) => without(view, "diagramType", "warnings");
+  const { views, ...result } = own(answer) as Answer;
+  if (views === undefined) return result;
+  // The bundle hands on the diagnostics of the files only.
+  return {
+    ...result,
+    views: Object.fromEntries(Object.entries(views).map(([name, view]) => [name, own(view)])),
+  };
+}
+
 /** The arguments with what was one object being one again. */
 export const restoreModel = ([file, ...rest]: unknown[]): unknown[] => [
   restoreShared(file),
   ...rest,
+];
+/** {@link restoreModel} for two models. @public The port's side needs the same. */
+export const restoreModels = ([after, sheets, options, before]: unknown[]): unknown[] => [
+  ...[restoreShared(after), sheets, options],
+  restoreShared(before),
 ];
 
 /**

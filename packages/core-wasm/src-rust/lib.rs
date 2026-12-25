@@ -18,6 +18,7 @@ pub mod builtins;
 pub mod bundle;
 pub mod compile;
 pub mod diagnostic;
+pub mod diff;
 pub mod formatter;
 pub mod group_key;
 pub mod lexer;
@@ -196,6 +197,12 @@ entry_point!(
     /// JSON.
     bundle_model,
     answers::bundle
+);
+entry_point!(
+    /// The drawings of two models compared, given with the author's sheets and the options
+    /// as JSON.
+    diff_models,
+    answers::diff
 );
 
 #[cfg(target_arch = "wasm32")]

@@ -5,7 +5,7 @@
 import { registerHooks } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { corePartsOf, keepLayouts } from "./core-parts.ts";
+import { corePartsOf, diffAtOnce, keepLayouts } from "./core-parts.ts";
 import { decode, encode } from "./encode.ts";
 import { withRenderFault } from "./faults.ts";
 import { headOf, readLines, writeLines } from "./lines.ts";
@@ -22,6 +22,9 @@ export async function loadSide(spec: string): Promise<RenderSide> {
         const file = url.split("?")[0] ?? "";
         if (file.endsWith("/renderer/layout.ts")) {
           return { ...loaded, source: keepLayouts(String(loaded.source)) };
+        }
+        if (file.endsWith("/compile/compile-diff.ts")) {
+          return { ...loaded, source: diffAtOnce(String(loaded.source)) };
         }
         const own = Object.values(RENDER_UNITS).find(
           ({ module, isPrivate }) => isPrivate && file.endsWith(`/${module}`),

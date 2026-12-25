@@ -60,7 +60,31 @@ impl OrgNode {
     }
 }
 
+impl OrgNodeAt {
+    /// The place after the table was put behind one with `count` nodes.
+    pub fn behind(self, count: usize) -> Self {
+        Self(self.0 + count)
+    }
+}
+
 impl OrgModel {
+    pub fn add_node(&mut self, node: OrgNode) -> OrgNodeAt {
+        self.nodes.push(node);
+        OrgNodeAt(self.nodes.len() - 1)
+    }
+
+    /// Puts the nodes of another model behind these, and answers how many there were.
+    pub fn append(&mut self, other: OrgModel) -> usize {
+        let count = self.nodes.len();
+        self.nodes.extend(other.nodes.into_iter().map(|mut node| {
+            for child in &mut node.children {
+                *child = child.behind(count);
+            }
+            node
+        }));
+        count
+    }
+
     /// The children of this kind.
     pub fn children_of_kind(
         &self,

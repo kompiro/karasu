@@ -37,6 +37,8 @@ pub struct Cascade<'s> {
     of_id: HashMap<&'s str, Vec<usize>>,
     of_any_id: Vec<usize>,
     of_edges: Vec<usize>,
+    /// Whether an edge of a cycle has the tag `cyclic`.
+    knows_cycles: bool,
 }
 
 /// What a rule may ask of a node, a deploy unit, a team or a member.
@@ -119,7 +121,7 @@ impl<'m> Spelled<'m> {
         }
     }
 
-    fn is_matched_by(&self, selector: &StyleSelector) -> bool {
+    fn is_matched_by(&self, selector: &StyleSelector, knows_cycles: bool) -> bool {
         let edge = self.edge;
         let is = |asked: &Option<_>, own: Option<&str>| {
             let asked: Option<&str> = asked.as_ref().map(|text: &std::borrow::Cow<str>| &**text);
@@ -133,7 +135,7 @@ impl<'m> Spelled<'m> {
             && selector.tags.iter().all(|tag| {
                 let is_kind =
                     matches!(&**tag, "async" | "sync") && edge.kind.as_deref() == Some(tag);
-                let is_cyclic = tag == "cyclic" && edge.cyclic == Some(true);
+                let is_cyclic = knows_cycles && tag == "cyclic" && edge.cyclic == Some(true);
                 is_kind || is_cyclic || tags.iter().any(|own| own == tag)
             })
     }
@@ -162,6 +164,15 @@ impl<'s> Cascade<'s> {
             of_id,
             of_any_id,
             of_edges,
+            knows_cycles: true,
+        }
+    }
+
+    /// For a comparison of two models, which draws no cycles.
+    pub fn without_cycles(self) -> Self {
+        Self {
+            knows_cycles: false,
+            ..self
         }
     }
 
@@ -179,7 +190,8 @@ impl<'s> Cascade<'s> {
     /// The style of an edge. `written` is the edge as the page of its source spells it.
     fn edge_style(&self, edge: Spelled, written: Option<Spelled>) -> EdgeStyle {
         let rules = self.of_edges.iter().map(|&place| &self.declared[place]);
-        let is_matched = |edge: Spelled, rule: &FlatRule| edge.is_matched_by(rule.selector);
+        let is_matched =
+            |edge: Spelled, rule: &FlatRule| edge.is_matched_by(rule.selector, self.knows_cycles);
         edge_style_of(&merge_in_cascade_order(rules.filter(|rule| {
             is_matched(edge, rule) || written.is_some_and(|edge| is_matched(edge, rule))
         })))

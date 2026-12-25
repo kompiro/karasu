@@ -28,6 +28,18 @@ pub struct KrsFile {
     pub indexes: FileIndexes,
 }
 
+impl KrsFile {
+    /// Puts the model of `other` behind this one: the places of both name one model then,
+    /// which this file has.
+    pub fn take_model_of(&mut self, other: &mut KrsFile) {
+        let moved = self.model.append(std::mem::take(&mut other.model));
+        for list in other.lists.all_mut() {
+            moved.nodes(list);
+        }
+        moved.boundaries(&mut other.boundaries);
+    }
+}
+
 /// The groups of each node, by its id or its path.
 pub type Membership = OrderedMap<String, Vec<String>>;
 

@@ -1,5 +1,5 @@
 // The Rust side of `pnpm wasm-parity:render`. A unit that is not ported yet is left out.
-import { restoreModel } from "../../../scripts/wasm-parity/render/model-calls.ts";
+import { restoreModel, restoreModels } from "../../../scripts/wasm-parity/render/model-calls.ts";
 import {
   type Json,
   restoreRender,
@@ -10,6 +10,7 @@ import {
   bundle,
   type CrossingEdge,
   computeCrossingMarks,
+  diff,
   renderDeploy,
   renderMatrixAsSvg,
   renderOrgTreeView,
@@ -57,6 +58,10 @@ export function renderSide(): RenderSide {
     styles: (args) => stylesOf(...(restoreModel(args) as Parameters<typeof stylesOf>)),
     compile: (args) => compiled(...(restoreModel(args) as Parameters<typeof compiled>)),
     bundle: (args) => bundle(...(restoreModel(args) as Parameters<typeof bundle>)),
+    diff: (args) => {
+      const [after, sheets, options, before] = restoreModels(args) as [Json, object[], Json, Json];
+      return diff(before, after, sheets, options as Parameters<typeof diff>[3]);
+    },
     "system-pages": (args) => systemPages(restoreModel(args)[0] as Json),
     "entity-pages": (args) => entityPages(restoreModel(args)[0] as Json),
     "org-pages": (args) => orgPages(restoreModel(args)[0] as Json),
