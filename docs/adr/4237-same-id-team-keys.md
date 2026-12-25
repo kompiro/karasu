@@ -15,6 +15,7 @@ related_to:
   - ADR-2269
   - ADR-2597
   - ADR-2714
+  - ADR-4241
 scope:
   packages: [core, app, cli, lsp, vscode]
 assumptions:
