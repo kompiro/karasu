@@ -147,7 +147,9 @@ describe("the AT coverage guard's trigger (TPL-1680)", () => {
     const triggers = lists(yaml, "paths");
     expect(triggers.length).toBeGreaterThan(0);
     for (const paths of triggers) {
-      expect(paths).toEqual(expect.arrayContaining(["docs/acceptance/**", SPECS]));
+      expect(paths).toContain(SPECS);
+      // The PR trigger names all of `docs/**` (#3724), the push one the AT folder.
+      expect(paths.some((path) => ["docs/**", "docs/acceptance/**"].includes(path))).toBe(true);
     }
     expect(yaml).toMatch(/^\s+name: Check$/m);
     expect(yaml).toMatch(/^\s+run: pnpm at:check-coverage --strict$/m);
