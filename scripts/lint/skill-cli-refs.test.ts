@@ -118,6 +118,17 @@ describe("badReferences (#3015)", () => {
     expect(badReferences("`karasu reference \"syntax\"`, `karasu reference 'style'`")).toEqual([]);
   });
 
+  it("reads no topic from a placeholder, an option, a comment or a shell variable", () => {
+    const md = [
+      "`karasu reference [topic]`, `karasu reference <topic>`, `karasu reference --help`",
+      "```bash",
+      "karasu reference # list the topics",
+      'karasu reference "$t" > "$ref/$t.md"',
+      "```",
+    ].join("\n");
+    expect(badReferences(md)).toEqual([]);
+  });
+
   it.each([
     ["a link", "See [the syntax](reference/syntax.md).", "reference/syntax.md"],
     ["a ./ link", "See [the syntax](./reference/syntax.md).", "./reference/syntax.md"],
