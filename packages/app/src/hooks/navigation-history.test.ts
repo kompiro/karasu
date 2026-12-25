@@ -5,7 +5,7 @@ import { bindMouseButtons, createMemoryHistory } from "./navigation-history.js";
 describe("createMemoryHistory (#4285)", () => {
   it("moves between entries, tells the listener, and stops at both ends", () => {
     const history = createMemoryHistory();
-    const listener = vi.fn();
+    const listener = vi.fn<() => void>();
     history.subscribe(listener);
     history.replace("#a");
     history.push("#b");
