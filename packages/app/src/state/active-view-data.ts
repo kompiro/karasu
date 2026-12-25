@@ -23,6 +23,8 @@ export interface ActiveViewData {
   svg: string;
   diagnostics: Diagnostic[];
   warnings: Warning[];
+  /** The open entry these findings belong to; `null` while its compile is pending (#3179). */
+  settledEntryPath: string | null;
   viewPath: string[];
   breadcrumbItems: BreadcrumbItem[];
   /** Breadcrumb / drill navigation — undefined for deploy (no view path). */
@@ -98,6 +100,7 @@ export function selectActiveViewData(ctx: PreviewContextValue): ActiveViewData {
         svg: deployView.svg,
         diagnostics: deployView.diagnostics,
         warnings: deployView.warnings,
+        settledEntryPath: deployView.settledEntryPath,
         viewPath: [],
         breadcrumbItems: [],
         highlightedNodeId: deployView.highlightedNodeId,
@@ -110,6 +113,7 @@ export function selectActiveViewData(ctx: PreviewContextValue): ActiveViewData {
         svg: orgView.svg,
         diagnostics: orgView.diagnostics,
         warnings: orgView.warnings,
+        settledEntryPath: orgView.settledEntryPath,
         viewPath: orgView.viewPath,
         breadcrumbItems: orgView.breadcrumbItems,
         onBreadcrumbNavigate: orgView.onBreadcrumbNavigate,
@@ -129,6 +133,7 @@ export function selectActiveViewData(ctx: PreviewContextValue): ActiveViewData {
         svg: systemView.svg,
         diagnostics: systemView.diagnostics,
         warnings: systemView.warnings,
+        settledEntryPath: systemView.settledEntryPath,
         viewPath: systemView.viewPath,
         breadcrumbItems: systemView.breadcrumbItems,
         onBreadcrumbNavigate: systemView.onBreadcrumbNavigate,

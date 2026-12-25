@@ -100,7 +100,7 @@ Each surface prints a location as follows.
 | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | CLI (`karasu render`, and the commands that share its error report) | `<file>:<line>:<column>`. `<file>` is the entry, in the spelling the user typed, when the position has no `file` or its `file` is the entry (compared as canonical paths); otherwise the file, relative to the working directory.                                                                                                                      |
 | CLI (`karasu diff`)                                                 | Diagnostics: `<line>:<column>`, with no file, because they come from both inputs. Warnings are the after model's only, so they follow the `karasu render` rule with the after entry as the entry: the entry in the spelling the user typed (`-` when it was read from stdin), any other file relative to the working directory.                        |
-| App preview banner and warning panel                                | The UI locale's line label (`Line <line>` in English, `<line> 行目` in Japanese) for a position in the open document or with no `file`; `<path>:<line>` for any other file. The path is relative to the project root, or to the entry's directory in a mode without a project; a snapshot being compared is named by the project path it was taken of. |
+| App diagnostics panel                                               | The UI locale's line label (`Line <line>` in English, `<line> 行目` in Japanese) for a position in the open document or with no `file`; `<path>:<line>` for any other file. The path is relative to the project root, or to the entry's directory in a mode without a project; a snapshot being compared is named by the project path it was taken of. |
 | LSP                                                                 | The document's own range, 0-based. The LSP is single-document, so no `file` arises.                                                                                                                                                                                                                                                                    |
 
 > Related TPLs: [TPL-2715](../test-perspectives/TPL-2715-source-position-carries-its-document.md) (a position is an address only together with the document it indexes, so the parse attaches the file where ranges are built and every surface reads it from there).
@@ -133,9 +133,9 @@ theme.krs.style:1:18 error[KRS086]: Invalid hex color ...
 language server sends it as the LSP `code`, with the page as
 `codeDescription.href`.
 
-**The app**, and the preview in VS Code. The diagnostic banner and the warnings
-panel show the ID right after the severity icon, as a link that opens this
-catalog (in a new tab, from the app).
+**The app**, and the preview in VS Code. The list under the diagram shows the
+ID right after the severity icon, as a link that opens this catalog (in a new
+tab, from the app).
 
 Both links follow the reader's locale and go to the top of the page; search the
 page for the ID.

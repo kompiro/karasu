@@ -83,4 +83,4 @@ deploy "本番環境" {
 **Expected:**
 - The deploy container title shows `"本番環境"`.
 - The deploy node box shows `"order-service"`.
-- The diagnostic banner shows no error or warning, and the warning panel shows no warning-severity item (info notes may appear; TPL-1608).
+- The diagnostics panel shows no error or warning (info notes may appear; TPL-1608).

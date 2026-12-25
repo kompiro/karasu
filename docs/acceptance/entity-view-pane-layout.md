@@ -40,9 +40,9 @@ type: product
 
 ### AC-2: entity ビュー自身の診断が出る
 
-- [x] TC-5: `renderEntityView` が返した診断（#2179 の `boundary-membership-not-drawn`）が entity ペインのバナーに出る
+- [x] TC-5: `renderEntityView` が返した診断（#2179 の `boundary-membership-not-drawn`）が、図の下の診断パネルに出る
 
-  > ✅ Automated — `packages/app/src/components/PreviewColumn.test.tsx` › `Entity view sub-mode (#1907)` › `shows the entity view's own diagnostics in the pane's banner`
+  > ✅ Automated — `packages/app/src/components/PreviewColumn.test.tsx` › `Entity view sub-mode (#1907)` › `lists the entity view's own diagnostics under the diagram`
 
 ### AC-3: AT-1907 の既存の振る舞いを壊さない
 

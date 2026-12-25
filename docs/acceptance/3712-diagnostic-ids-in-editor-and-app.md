@@ -8,7 +8,7 @@ type: product
 - **関連 Issue**: [#3712](https://github.com/kompiro/karasu/issues/3712)（CLI は [#3654](https://github.com/kompiro/karasu/issues/3654)）
 - **設計 (ADR)**: [ADR-3654](../adr/3654-cli-diagnostic-codes.md) の契約 5
 - **Related TPLs**: [TPL-3654](../test-perspectives/TPL-3654-cli-diagnostics-carry-stable-code.md)、[TPL-1621](../test-perspectives/TPL-1621-docs-pipeline-link-anchor-resolution.md)、[TPL-1417](../test-perspectives/TPL-1417-single-renderer-for-structured-messages.md)
-- **対象ファイル**: `packages/i18n/src/docs-site-links.ts`、`packages/lsp/src/diagnostics.ts`、`packages/app/src/components/DiagnosticIdLink.tsx`、`packages/app/src/components/DiagnosticBanner.tsx`、`packages/app/src/components/WarningPanel.tsx`、`scripts/lint/reference-docs-links.ts`
+- **対象ファイル**: `packages/i18n/src/docs-site-links.ts`、`packages/lsp/src/diagnostics.ts`、`packages/app/src/components/DiagnosticIdLink.tsx`、`packages/app/src/components/DiagnosticsPanel.tsx`、`scripts/lint/reference-docs-links.ts`
 
 > CLI の行は診断の ID（`KRS041`）を出すが、VS Code の問題パネルと app は出していなかった。エディタや図のそばで見た診断を
 > カタログで引けず、面によって文言が違う診断を同じものだと見分けられなかった。
@@ -29,19 +29,19 @@ type: product
 
   > ✅ Automated — `packages/vscode-e2e/tests/suite/lsp-features.test.ts` › `AT-3712: diagnostic IDs` › `carries the ID and the catalog link through to the editor`
 
-### AC-2: app のバナーと警告のパネルが、同じ診断に CLI と同じ ID を出す
+### AC-2: app の診断パネルが、同じ診断に CLI と同じ ID を出す
 
-- [x] AT-D: 警告のパネルの行がアイコンの直後に ID を持ち、押すとカタログが新しいタブで開く
+- [x] AT-D: resolver の警告の行がアイコンの直後に ID を持ち、押すとカタログが新しいタブで開く
 
-  > ✅ Automated — `packages/e2e/tests/at-3712-diagnostic-ids.spec.ts` › `the warnings panel links a warning's ID to the catalog in a new tab`
+  > ✅ Automated — `packages/e2e/tests/at-3712-diagnostic-ids.spec.ts` › `a warning's row links its ID to the catalog in a new tab`
   >
-  > ✅ Automated — `packages/app/src/components/WarningPanel.test.tsx` › `WarningPanel diagnostic ID` › `puts the ID right after the severity icon, as a link to the catalog in a new tab`
+  > ✅ Automated — `packages/app/src/components/DiagnosticsPanel.test.tsx` › `DiagnosticsPanel diagnostic ID` › `of a warning` › `follows the severity icon, as a link to the catalog in a new tab`
 
-- [x] AT-E: バナーの行も ID で始まり、同じページへのリンクになる
+- [x] AT-E: parser のエラーの行も同じ位置に ID を持ち、同じページへのリンクになる
 
-  > ✅ Automated — `packages/e2e/tests/at-3712-diagnostic-ids.spec.ts` › `the diagnostic banner links an error's ID to the catalog`
+  > ✅ Automated — `packages/e2e/tests/at-3712-diagnostic-ids.spec.ts` › `an error's row links its ID to the catalog`
   >
-  > ✅ Automated — `packages/app/src/components/PreviewPane.test.tsx` › `diagnostic banner ID` › `puts the ID first in the row, as a link to the catalog in a new tab`
+  > ✅ Automated — `packages/app/src/components/DiagnosticsPanel.test.tsx` › `DiagnosticsPanel diagnostic ID` › `of a diagnostic` › `follows the severity icon, as a link to the catalog in a new tab`
 
 ### AC-3: locale で変わるのはリンク先だけ
 
@@ -51,9 +51,9 @@ type: product
 
 - [x] AT-G: app でも同じ
 
-  > ✅ Automated — `packages/app/src/components/PreviewPane.test.tsx` › `diagnostic banner ID` › `keeps the ID and moves the link to the ja catalog under the ja locale`
+  > ✅ Automated — `packages/app/src/components/DiagnosticsPanel.test.tsx` › `DiagnosticsPanel diagnostic ID` › `of a diagnostic` › `stays the same under the ja locale, and the link moves to the ja catalog`
   >
-  > ✅ Automated — `packages/app/src/components/WarningPanel.test.tsx` › `WarningPanel diagnostic ID` › `keeps the ID and moves the link to the ja catalog under the ja locale`
+  > ✅ Automated — `packages/app/src/components/DiagnosticsPanel.test.tsx` › `DiagnosticsPanel diagnostic ID` › `of a warning` › `stays the same under the ja locale, and the link moves to the ja catalog`
 
 ### AC-4: リンク先が公開ページでなくなったら落ちる
 

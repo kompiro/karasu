@@ -20,5 +20,6 @@ export { en } from "./en.js";
 export { ja } from "./ja.js";
 export { translate, bindTranslate, type TranslateFn } from "./translate.js";
 export { renderWarning } from "./render-warning.js";
+export { renderTranslateWarning } from "./render-translate-warning.js";
 export { renderDiagnostic } from "./render-diagnostic.js";
 export { DOCS_SITE_ROUTES, docsSiteUrl, diagnosticsCatalogUrl } from "./docs-site-links.js";

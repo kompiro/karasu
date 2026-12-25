@@ -12,7 +12,7 @@
 // Welcome keys on. The app seeds its own projects: the fixture model is not used.
 //
 // The tour panel sits at the bottom left, where captions normally go, so this scenario
-// moves its captions to the bottom right, over the warnings panel.
+// moves its captions to the bottom right, over the diagnostics panel.
 
 import { type ChildProcess, spawn } from "node:child_process";
 import { join } from "node:path";

@@ -6,7 +6,7 @@ date: 2026-09-11
 applicable_to:
   - "既存ビューの中に「描く図を差し替えるサブモード」を追加するとき（entity view / org tree view / team dependencies のような boolean で切り替わる表示）"
   - "レンダリング済み SVG / HTML をアプリ側の DOM に流し込む描画面を新設するとき"
-  - "ビューア操作（フィット・ズーム・パン・詳細パネル・診断バナー）を持つコンポーネントに、それを持たない兄弟描画面が並ぶとき"
+  - "ビューア操作（フィット・ズーム・パン・詳細パネル）を持つコンポーネントに、それを持たない兄弟描画面が並ぶとき"
 known_consumers:
   - preview-pane
   - entity-view
@@ -38,7 +38,7 @@ scope:
 描画面が複数あるとき、**操作系を持つ経路と持たない経路が並存する**と、ユーザーから見て
 同じ「図」なのに触れる操作が面ごとに違う、という形で壊れる。
 
-操作系（フィット・ズーム・パン・詳細パネル・診断バナー）は 1 つのコンポーネントに
+操作系（フィット・ズーム・パン・詳細パネル）は 1 つのコンポーネントに
 実装され、そのコンポーネントを**通った図だけ**がそれを得る。サブモードを
 `dangerouslySetInnerHTML` で素の `<div>` に流し込むのは書くのが一番速いので、
 サブモードが増えるたびにコピーされる。**追加したサブモードがどのコンポーネントを
@@ -138,14 +138,14 @@ grep -rn "dangerouslySetInnerHTML\|srcDoc" packages/app/src --include=*.tsx
 - `packages/e2e/tests/at-2800-entity-view-pane-layout.spec.ts` — entity ペインの
   共有コンテナ・フィット・ホイールズーム、usecase ↔ entity でズームを持ち越さないこと
 - `packages/app/src/components/PreviewColumn.test.tsx` › `Entity view sub-mode (#1907)`
-  — 共有コンテナ経由のレンダリングと、entity view 自身の診断バナー
+  — 共有コンテナ経由のレンダリングと、entity view 自身の診断が図の下の一覧に出ること
 - `packages/e2e/tests/at-2799-org-tab-pane-layout.spec.ts` — org Tree View と
   Team Dependencies の共有コンテナ・フィット・ホイールズーム・ドラッグパン、
   Tree View → Dependencies でズームを持ち越さないこと、移設後もチームカードの
   クリックで展開できること
 - `packages/app/src/components/PreviewColumn.test.tsx` ›
   `org tab panes go through the shared preview pane (#2799)` — 両ペインの構造、
-  `onTeamToggle` の発火、org ビューの診断が両モードのバナーに出ること、
+  `onTeamToggle` の発火、org ビューの診断が両モードで図の下の一覧に出ること、
   2 サブモード間でズームを持ち越さないこと
 - `packages/app/src/components/PreviewPane.test.tsx` ›
   `keeps the zoom when the same diagram re-renders, and resets it for another diagram`

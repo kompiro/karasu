@@ -3,6 +3,7 @@ import { program } from "commander";
 import { configureServeCommand } from "./serve-command.js";
 import { render } from "./render.js";
 import { configureCheckCommand } from "./check-command.js";
+import { translateWarningLine } from "./i18n.js";
 import { translate } from "./translate/index.js";
 import {
   resolveTranslateCliOptions,
@@ -181,9 +182,7 @@ Examples:
   )
   .action((file: string, options: RawTranslateCliOptions) => {
     const resolved = resolveTranslateCliOptions(options);
-    for (const warning of resolved.warnings) {
-      process.stderr.write(warning);
-    }
+    for (const w of resolved.warnings) process.stderr.write(translateWarningLine(w));
     if (!resolved.ok) {
       process.stderr.write(resolved.message);
       process.exit(1);

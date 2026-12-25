@@ -71,6 +71,7 @@ function makeProps(overrides: Partial<PreviewContextValue> = {}): PreviewContext
     hasDeployDiagram: true,
     onActiveViewChange: vi.fn<() => void>(),
     systemView: {
+      settledEntryPath: "/index.krs",
       svg: emptySvg,
       diagnostics: emptyDiagnostics,
       viewPath: [],
@@ -84,6 +85,7 @@ function makeProps(overrides: Partial<PreviewContextValue> = {}): PreviewContext
       hasBoundaryAxis: false,
     },
     deployView: {
+      settledEntryPath: "/index.krs",
       svg: emptySvg,
       diagnostics: emptyDiagnostics,
       warnings: emptyWarnings,
@@ -92,6 +94,7 @@ function makeProps(overrides: Partial<PreviewContextValue> = {}): PreviewContext
       onContainerClick: vi.fn<() => void>(),
     },
     orgView: {
+      settledEntryPath: "/index.krs",
       svg: emptySvg,
       diagnostics: emptyDiagnostics,
       viewPath: [] as string[],
@@ -170,7 +173,7 @@ describe("PreviewColumn", () => {
       expect(getByText("Root")).toBeTruthy();
     });
 
-    it("shows system warnings in WarningPanel", () => {
+    it("shows system warnings", async () => {
       const props = makeProps({
         activeView: "system",
         systemView: {
@@ -183,6 +186,7 @@ describe("PreviewColumn", () => {
         },
       });
       const { container } = renderPreview(props);
+      await userEvent.setup().click(container.querySelector(".diagnostics-panel__header")!);
       // sysWarning is a domain-dispersal warning with domainId "sys-domain";
       // formatWarning renders that id into the message.
       expect(container.textContent).toContain("sys-domain");
@@ -198,7 +202,7 @@ describe("PreviewColumn", () => {
       expect(queryByText("Root")).toBeNull();
     });
 
-    it("shows deploy warnings in WarningPanel when deploy is active", () => {
+    it("shows deploy warnings when deploy is active", async () => {
       const depWarning: Warning = { kind: "missing-runtime", params: { nodeId: "dep-node" } };
       const props = makeProps({
         activeView: "deploy",
@@ -212,6 +216,7 @@ describe("PreviewColumn", () => {
         },
       });
       const { container } = renderPreview(props);
+      await userEvent.setup().click(container.querySelector(".diagnostics-panel__header")!);
       // depWarning is a missing-runtime warning with nodeId "dep-node".
       expect(container.textContent).toContain("dep-node");
       expect(container.textContent).not.toContain("sys-domain");
@@ -232,7 +237,7 @@ describe("PreviewColumn", () => {
       expect(getByText("OrgRoot")).toBeTruthy();
     });
 
-    it("shows org warnings in WarningPanel when activeView=org", () => {
+    it("shows org warnings when activeView=org", async () => {
       const props = makeProps({
         activeView: "org",
         systemView: {
@@ -245,6 +250,7 @@ describe("PreviewColumn", () => {
         },
       });
       const { container } = renderPreview(props);
+      await userEvent.setup().click(container.querySelector(".diagnostics-panel__header")!);
       // orgWarning is a domain-dispersal warning with domainId "org-domain".
       expect(container.textContent).toContain("org-domain");
       expect(container.textContent).not.toContain("sys-domain");
@@ -451,7 +457,7 @@ describe("PreviewColumn", () => {
       expect(zoomLayer(container)?.style.transform).toContain("scale(1)");
     });
 
-    it("shows the entity view's own diagnostics in the pane's banner", () => {
+    it("lists the entity view's own diagnostics under the diagram", async () => {
       const props = makeProps({
         activeView: "system",
         isEntityViewOpen: true,
@@ -467,10 +473,50 @@ describe("PreviewColumn", () => {
         ],
       });
       const { container } = renderPreview(props);
-      const banner = container.querySelector(".preview-pane--entity .diagnostic-banner");
-      expect(banner?.textContent).toContain("core_data");
-      expect(banner?.textContent).toContain("Order");
+      await userEvent.setup().click(container.querySelector(".diagnostics-panel__header")!);
+      const list = container.querySelector(".diagnostics-panel__list");
+      expect(list?.textContent).toContain("core_data");
+      expect(list?.textContent).toContain("Order");
     });
+  });
+
+  // #3179: the matrix view draws no list, so its open state must not live there.
+  it("keeps the diagnostics list as the reader left it across the matrix view", async () => {
+    const error: Diagnostic = {
+      severity: "error",
+      code: "file-not-found",
+      params: { filePath: "./missing.krs" },
+    };
+    const base = makeProps();
+    const tree = (
+      activeView: PreviewContextValue["activeView"],
+      settledEntryPath: string | null = "/index.krs",
+    ) => (
+      <LocaleProvider initialLocale="en">
+        <PreviewProvider
+          value={makeProps({
+            activeView,
+            systemView: { ...base.systemView, diagnostics: [error], settledEntryPath },
+          })}
+        >
+          <PreviewColumn />
+        </PreviewProvider>
+      </LocaleProvider>
+    );
+    const { container, rerender } = rtlRender(tree("system"));
+    const header = () => container.querySelector(".diagnostics-panel__header");
+    expect(header()?.getAttribute("aria-expanded")).toBe("true");
+
+    // A pending compile keeps the very list, and with it its height and scroll.
+    const list = container.querySelector(".diagnostics-panel__list");
+    rerender(tree("system", null));
+    expect(container.querySelector(".diagnostics-panel__list")).toBe(list);
+    await userEvent.setup().click(header()!);
+
+    rerender(tree("matrix"));
+    expect(header()).toBeNull();
+    rerender(tree("system"));
+    expect(header()?.getAttribute("aria-expanded")).toBe("false");
   });
 
   describe("Docs dropdown", () => {
@@ -1607,7 +1653,7 @@ describe("PreviewColumn — org tab panes go through the shared preview pane (#2
     expect(zoomLayer(container)?.style.transform).toContain("scale(1)");
   });
 
-  it("shows the org view's diagnostics in each sub-mode's banner", () => {
+  it("lists the org view's diagnostics under each sub-mode", () => {
     const withOrgDiagnostics = (overrides: Partial<PreviewContextValue>) =>
       orgProps({
         orgView: { ...makeProps().orgView, diagnostics: ORG_DIAGNOSTICS },
@@ -1615,22 +1661,16 @@ describe("PreviewColumn — org tab panes go through the shared preview pane (#2
       });
 
     const tree = renderPreview(withOrgDiagnostics({ isOrgTreeViewOpen: true }));
-    expect(
-      tree.container.querySelector(".preview-pane--org-tree .diagnostic-banner")?.textContent,
-    ).toBeTruthy();
+    expect(tree.container.querySelector(".diagnostics-panel__item")?.textContent).toBeTruthy();
     cleanup();
 
     const deps = renderPreview(withOrgDiagnostics({ isTeamDependenciesOpen: true }));
-    expect(
-      deps.container.querySelector(".preview-pane--team-dependencies .diagnostic-banner")
-        ?.textContent,
-    ).toBeTruthy();
+    expect(deps.container.querySelector(".diagnostics-panel__item")?.textContent).toBeTruthy();
   });
 
-  // #2715: a pane that gets diagnostics but not the document context reads
-  // every position as a line of the open document. The props are required for
-  // that reason, so each sub-mode is pinned to naming the other file.
-  it("names the file on a sub-mode banner position from an imported document", () => {
+  // #2715: a list that gets diagnostics but not the document context reads
+  // every position as a line of the open document.
+  it("names the file on a sub-mode's position from an imported document", () => {
     const located: Diagnostic[] = [
       {
         severity: "error",
@@ -1652,19 +1692,18 @@ describe("PreviewColumn — org tab panes go through the shared preview pane (#2
       });
 
     // The path is the project-relative one, which is also what tells the
-    // context apart from a pane handed nulls: that one would print the full
+    // context apart from a list handed nulls: that one would print the full
     // `/projects/shop/...` path instead.
     const tree = renderPreview(withLocated({ isOrgTreeViewOpen: true }));
-    expect(
-      tree.container.querySelector(".preview-pane--org-tree .diagnostic-banner__item")?.textContent,
-    ).toMatch(/^KRS113 org\/teams\.krs:12: /);
+    expect(tree.container.querySelector(".diagnostics-panel__item")?.textContent).toMatch(
+      /^\u2715KRS113 org\/teams\.krs:12: /,
+    );
     cleanup();
 
     const deps = renderPreview(withLocated({ isTeamDependenciesOpen: true }));
-    expect(
-      deps.container.querySelector(".preview-pane--team-dependencies .diagnostic-banner__item")
-        ?.textContent,
-    ).toMatch(/^KRS113 org\/teams\.krs:12: /);
+    expect(deps.container.querySelector(".diagnostics-panel__item")?.textContent).toMatch(
+      /^\u2715KRS113 org\/teams\.krs:12: /,
+    );
   });
 });
 

@@ -29,13 +29,7 @@ function render(ui: ReactElement) {
 }
 
 const pane = (svg = denseSvg) => (
-  <PreviewPane
-    svg={svg}
-    diagnostics={[]}
-    nodeMetadata={new Map()}
-    currentFilePath={null}
-    displayRoot={null}
-  />
+  <PreviewPane svg={svg} diagnostics={[]} nodeMetadata={new Map()} />
 );
 
 const container = (root: HTMLElement) => root.querySelector<HTMLElement>(".preview-container")!;
@@ -490,8 +484,6 @@ describe("keyboard and touch routes into the focus canvas (#3057)", () => {
           svg={denseSvg}
           diagnostics={[]}
           nodeMetadata={new Map([["Identity", identityMetadata]])}
-          currentFilePath={null}
-          displayRoot={null}
           highlightedNodeId={highlightedNodeId}
         />
       </CommandProvider>,
@@ -528,8 +520,6 @@ describe("keyboard and touch routes into the focus canvas (#3057)", () => {
         svg={withControls}
         diagnostics={[]}
         nodeMetadata={new Map([["Identity", identityMetadata]])}
-        currentFilePath={null}
-        displayRoot={null}
       />,
     );
     // ⓘ opens the panel (a tap is a click without movement).
@@ -562,8 +552,6 @@ describe("keyboard and touch routes into the focus canvas (#3057)", () => {
         nodeMetadata={
           new Map([["Lone", { ...identityMetadata, label: "Lone", hasChildren: false }]])
         }
-        currentFilePath={null}
-        displayRoot={null}
       />,
     );
     // A leaf card opens the panel.
@@ -654,8 +642,6 @@ describe("keyboard and touch routes into the focus canvas (#3057)", () => {
           svg={svg}
           diagnostics={[]}
           nodeMetadata={new Map()}
-          currentFilePath={null}
-          displayRoot={null}
           highlightedNodeId="Identity"
         />
       </CommandProvider>

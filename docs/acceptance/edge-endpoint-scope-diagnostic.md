@@ -147,6 +147,6 @@ type: product
 
 - [ ] M-1: Issue の再現 `.krs`（`system T { service S { domain A … domain B … } A -> B }`）を `karasu render` にかけると warning が 2 件（endpoint ごと）出力され、exit code は 0 のまま（warn-don't-error）
 - [ ] M-2: 正準形（`domain A { -> B }`）では warning が出ず、service ドリルダウンに矢印が描画される
-- [ ] M-3: app の Warning パネルに当該 warning が表示され、詳細行に修正ヒント（source ブロックに書く／限定子を付ける）が出る
+- [ ] M-3: app の診断パネル（閉じていれば見出しを押して開く）に当該 warning が表示され、詳細行に修正ヒント（source ブロックに書く／限定子を付ける）が出る
 - [ ] M-4: locale を ja にしたとき、メッセージとヒントが日本語で表示され、識別子の前後の空白が崩れていない
 - [ ] M-5: VS Code 拡張（LSP 経由）で同じ warning が該当行に表示される

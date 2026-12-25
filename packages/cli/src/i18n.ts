@@ -14,9 +14,11 @@ import type {
   Warning,
   WarningKind,
   FormattedWarning,
+  TranslateWarning,
 } from "@karasu-tools/core";
 import {
   renderDiagnostic,
+  renderTranslateWarning,
   renderWarning,
   bindTranslate,
   resolveLocaleTag,
@@ -92,4 +94,12 @@ export function diagnosticParts(word: string, d: Diagnostic): DiagnosticParts {
 /** {@link diagnosticParts} for a resolver `Warning`. */
 export function warningParts(word: string, w: Warning): DiagnosticParts {
   return { tag: tagged(word, w.kind), ...formatWarning(w) };
+}
+
+/**
+ * The stderr line for a `karasu translate` warning. It has no ID: these are
+ * about the input or the flags, not the `.krs` model the catalog covers.
+ */
+export function translateWarningLine(w: TranslateWarning): string {
+  return `Warning: ${renderTranslateWarning(w, t)}\n`;
 }
