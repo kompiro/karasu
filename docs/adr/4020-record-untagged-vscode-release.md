@@ -24,14 +24,14 @@ assumptions:
 - **ステータス**: 決定済み
 - **関連**:
   - Issue #4020（起点）、実装 PR #4305
-  - [ADR-3944](3944-approve-rerun-independent-of-vscode.md)（タグを公開済みの記録として使う。**本 ADR は、その「受け入れた制約」にある「タグの push だけ失敗した attempt の直後の再実行は救えない」のうち、Marketplace への反映が済んでいる場合を埋める**。決定は変えない）
+  - [ADR-3944](3944-approve-rerun-independent-of-vscode.md)（タグを公開済みの記録として使う。**本 ADR は、その「受け入れた制約」にある「タグの push だけ失敗した attempt の直後の、全ジョブの再実行は救えない」のうち、Marketplace への反映が済んでいる場合を埋める**。決定は変えない）
   - [ADR-2939](2939-release-record-tags-and-github-release.md)（タグは公開の成功の記録）、[ADR-2922](2922-monthly-release-train.md)（月次トレイン）
   - TPL: [TPL-3944](../test-perspectives/TPL-3944-redo-side-effect-by-own-record.md)、[TPL-2786](../test-perspectives/TPL-2786-guard-failure-must-fail-the-run.md)
   - 手順: `docs/release.md`「VS Code 拡張のリリース」の 2
 
 ## 背景
 
-`vscode-release.yml` は、拡張を Marketplace に公開した後の `record` ジョブで、タグ `karasu-vscode@<版>` を打ち、GitHub Release に拡張の節を加える。公開に成功し、タグの push だけが失敗すると、全ジョブの再実行は `vsce show` で版を見つけて公開を飛ばし、`record` も走らせずに緑で終わっていた。タグと Release の節は無いまま残り、失敗の知らせも無かった。
+`vscode-release.yml` は、拡張を Marketplace に公開した後の `record` ジョブで、タグ `karasu-vscode@<版>` を打ち、GitHub Release に拡張の節を加える。公開に成功し、タグの push だけが失敗すると、全ジョブの再実行は `vsce show` で版を見つけて公開を飛ばし、`record` も走らせずに緑で終わっていた。タグと Release の節は無いまま残り、失敗の知らせも無かった。実際に起きたのではなく、コードを読んで見つけた穴である。
 
 ADR-3944 はこの穴を前からあるものとして記録し、#4020 に分けた。
 
