@@ -4,7 +4,7 @@
  * databases across services (`infra-redeclared-across-files`). The wording
  * is fact-first; any "this is a smell" framing belongs in linked
  * documentation, not in the message itself. `info` SHOULD render less
- * prominently than `warning` in downstream surfaces (App diagnostic banner,
+ * prominently than `warning` in downstream surfaces (App diagnostics panel,
  * LSP, CLI). See design doc `karasu-position-on-style-prescriptions.md`.
  */
 export type DiagnosticSeverity = "error" | "warning" | "info";

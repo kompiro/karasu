@@ -25,7 +25,7 @@ Phase 2 のスコープは「単一の汎用 client icon」。サブタイプタ
 3. preview の表示モードを「Icon Mode」（◇ Icon Mode ボタン）に切り替える
 4. `モバイルアプリ` ノードに **デバイス画面 + アプリグリッド** の絵柄（`packages/core/icons/client.svg`）が描画される
 5. `service` ノード（ECommerce / Notification 等）の歯車絵柄、`user` ノード（Customer 等）の人物絵柄と明確に異なる
-6. 警告パネルにエラーは出ていない
+6. 診断パネルにエラーは出ていない
 
 ### 2. shape mode から icon mode への切り替えで一貫している
 

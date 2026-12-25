@@ -14,7 +14,7 @@ type: product
 ## 前提条件
 
 - 任意の `.krs` を編集できる状態
-- WarningPanel が表示されている
+- 診断パネルは、診断が 1 件以上あるときだけ出る（#3179）
 
 ## 受け入れ条件
 
@@ -32,7 +32,7 @@ deploy Production {
 }
 ```
 
-→ `unresolved-realizes` 警告は出ない。
+→ `unresolved-realizes` 警告は出ない。診断パネルは出ない。
 
 ### 2. タイポで警告が出る
 
@@ -47,11 +47,11 @@ deploy Production {
 }
 ```
 
-→ WarningPanel に「Deploy node "ecommerceApp" realizes "ECommrce" but no service or domain with that id exists」と表示される（日本語ロケールでは「デプロイノード "ecommerceApp" の realizes "ECommrce" を解決できる service / domain が見つかりません」）。
+→ 診断パネル（閉じていれば見出しを押して開く）に「Deploy node "ecommerceApp" realizes "ECommrce" but no service or domain with that id exists」と表示される（日本語ロケールでは「デプロイノード "ecommerceApp" の realizes "ECommrce" を解決できる service / domain が見つかりません」）。
 
 ### 3. タイポを直すと警告が消える
 
-`Ordr` → `Order` のような修正を行うと、PR #893 で入った fingerprint 改善により WarningPanel から該当警告が消える。
+`Ordr` → `Order` のような修正を行うと、PR #893 で入った fingerprint 改善により診断パネルから該当警告が消える。
 
 ### 4. 1 ノードに複数 typo があれば各々で警告
 

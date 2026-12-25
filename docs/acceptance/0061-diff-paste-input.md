@@ -99,7 +99,7 @@ system Shop {
 - [ ] A parse-error diagnostic is displayed for the pasted side (the diff SVG
       may be empty until the error is fixed)
 
-> manual / visual review — diagnostic banner placement and the empty-SVG behaviour for an invalid paste need a live render to confirm.
+> manual / visual review — diagnostics panel placement and the empty-SVG behaviour for an invalid paste need a live render to confirm.
 
 ### TC-7: Switching to picker-based diff replaces the pasted source
 

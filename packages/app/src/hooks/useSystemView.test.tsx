@@ -861,4 +861,24 @@ organization Acme {
 
     vi.useRealTimers();
   });
+
+  // #3179: the diagnostics panel reads a new entry as a model being opened.
+  it("settles on the new entry even when it compiles to the same view, or fails to", async () => {
+    vi.useFakeTimers();
+    const OTHER = "/project/other.krs";
+    const BROKEN = "/project/broken.krs";
+    const fs = makeFs(SOURCE_A);
+    fs.writeFile(OTHER, SOURCE_A);
+    fs.writeFile(BROKEN, INVALID_SOURCE);
+    const { result, rerender } = renderHook(({ entry }) => useSystemView(entry, fs, []), {
+      initialProps: { entry: ENTRY },
+    });
+    expect(result.current.settledEntryPath).toBeNull();
+    for (const entry of [ENTRY, OTHER, BROKEN]) {
+      rerender({ entry });
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(result.current.settledEntryPath).toBe(entry);
+    }
+    vi.useRealTimers();
+  });
 });

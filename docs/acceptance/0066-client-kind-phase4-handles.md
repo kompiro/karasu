@@ -28,7 +28,7 @@ system S {
 }
 ```
 
-WarningPanel に `unresolved-handles` 警告が出ないことを確認する。
+診断パネル（出ていなければ診断は 0 件。閉じていれば見出しを押して開く）に `unresolved-handles` 警告が出ないことを確認する。
 
 ### 2. BFF チェーン: `client → BFF.handles → backend.owns` が解決する
 
@@ -42,7 +42,7 @@ system S {
 }
 ```
 
-WarningPanel に `unresolved-handles` 警告が出ないことを確認する。
+診断パネル（出ていなければ診断は 0 件。閉じていれば見出しを押して開く）に `unresolved-handles` 警告が出ないことを確認する。
 
 ### 3. タイポで警告が出る
 
@@ -54,7 +54,7 @@ system S {
 }
 ```
 
-WarningPanel に「client "WebApp" declares handles "Ordr" but no outgoing edge target exposes that domain」（日本語ロケールでは "WebApp の handles "Ordr" を expose する送信先エッジが見つかりません"）と表示される。
+診断パネル（閉じていれば見出しを押して開く）に「client "WebApp" declares handles "Ordr" but no outgoing edge target exposes that domain」（日本語ロケールでは "WebApp の handles "Ordr" を expose する送信先エッジが見つかりません"）と表示される。
 
 ### 4. エッジ抜けで警告が出る
 

@@ -62,6 +62,11 @@ interface SystemViewState {
    * shares its id with a card in another system frame reads its own entry.
    */
   nodeDiffByPath?: Map<string, NodeDiffMeta>;
+  /**
+   * The entry whose compile last settled, whether it succeeded or failed: which
+   * model the findings here belong to (#3179).
+   */
+  settledEntryPath: string | null;
 }
 
 /**
@@ -297,16 +302,19 @@ export function useSystemView(
       nodeFileIndex: sysBase.nodeFileIndex,
       nodeDiff,
       nodeDiffByPath,
+      settledEntryPath: entryPath,
     });
     return {
-      fingerprint: computeViewResultFingerprint({
+      // The entry is part of it: another file with the same content must still
+      // publish that it is the one now open (#3179).
+      fingerprint: `${entryPath}\n${computeViewResultFingerprint({
         svg,
         warnings: sysBase.warnings,
         diagnostics,
         nodeMetadata: sysBase.nodeMetadata,
         nodeMetadataByPath: sysBase.nodeMetadataByPath,
         physicalTargets: sysBase.physicalTargets,
-      }),
+      })}`,
       errorState: (svgToShow) => toState(svgToShow),
       okState: () => toState(svg),
       getSvg: (s) => s.svg,
@@ -330,11 +338,13 @@ export function useSystemView(
       facetOverview: [],
       systems: [],
       nodeFileIndex: new Map(),
+      settledEntryPath: null,
     },
     compile,
     onError: (prev) => ({
       ...prev,
       diagnostics: [{ severity: "error", code: "app-project-compile-error", params: {} }],
+      settledEntryPath: entryPath,
     }),
     deps: [
       entryPath,
