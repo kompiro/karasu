@@ -74,6 +74,11 @@ SVG だけではどこで間違えたかが分からないからである。
   （`pnpm wasm-parity:mutants --unit <unit>`）
 - `compile` と `bundle` は、それぞれの単位の時点で、core の既存のテストを差し替えて走らせ、呼び出し全体の時間も測る
 
+### `compile` を移すときの注意
+
+- `compile()` は、線の `canonicalId` をモデルの線そのものに書き込む。返り値の `systems` を読む側に見えるので、アダプターが TS の線へ書き戻す
+- `ownerIndex`、`orgFileIndexByPath`、`nodeFileIndex` は返り値に写すだけなので Rust に渡さず、アダプターが付ける
+
 ## 影響範囲・マイグレーション
 
 - 既存ユーザーへの影響: 無い（`main` に入れない）
