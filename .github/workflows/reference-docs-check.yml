@@ -201,9 +201,7 @@ jobs:
 
       # docs/process.md stays a core with an index of docs/process/<topic>.md
       # (Issue #3337). The index also names .claude/rules/** and docs/release.md,
-      # so deleting one of those triggers this job too. ADR assumptions grep headings in those topic files, and
-      # the only other CI home of `adr check-assumptions` is `ci.yml`, which
-      # `paths-ignore: docs/**` skips for exactly the PR that renames one.
+      # so deleting one of those triggers this job too.
       - name: docs/process.md index, links, and size budget
         run: pnpm run lint:process-index
 
@@ -214,6 +212,10 @@ jobs:
       - name: Review decision principles match the checker's table
         run: pnpm exec vitest run --config scripts/vitest.config.ts principles.test.ts
 
+      # ADR assumptions grep headings in the process topic files, and `ci.yml`'s
+      # `paths-ignore: docs/**` skips the PR that renames one. The step in
+      # `at-check-coverage.yml` covers the docs-only paths this job does not
+      # start on (Issue #3724).
       - name: ADR assumptions hold
         run: pnpm run adr:check-assumptions
 
