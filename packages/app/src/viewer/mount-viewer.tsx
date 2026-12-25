@@ -8,6 +8,11 @@ import { KeyboardShortcutDispatcher } from "../keyboard/KeyboardShortcutDispatch
 import { TranslateProvider } from "../components/TranslateProvider.js";
 import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
 import { useFileSelection } from "../hooks/useFileSelection.js";
+import {
+  browserHistory,
+  NavigationHistoryContext,
+  type NavigationHistory,
+} from "../hooks/navigation-history.js";
 import { useLatestRef } from "../hooks/useLatestRef.js";
 import { LocaleProvider, useTranslation } from "../i18n/index.js";
 import type { Locale } from "../i18n/locale.js";
@@ -57,6 +62,11 @@ interface ViewerCommonOptions {
    * so a chord would do two things at once (#3312).
    */
   keyboardShortcuts?: boolean;
+  /**
+   * Where drill moves are kept for Back and Forward. Omitted, the browser's
+   * history, which a view inside another site's frame must not use (#4285).
+   */
+  history?: NavigationHistory;
 }
 
 /**
@@ -274,15 +284,17 @@ export function mountViewer(container: HTMLElement, options: ViewerOptions): Vie
           <HostThemeAndLocale controller={controller} />
           <TooltipProvider delayDuration={300}>
             <ExternalLinkBoundary onOpenExternal={options.onOpenExternal}>
-              <Viewer
-                fs={fs}
-                seeded={seeded}
-                controller={controller}
-                toolbar={options.toolbar ?? DEFAULT_TOOLBAR}
-                onRevealNode={options.onRevealNode}
-                readOnly={options.readOnly}
-                keyboardShortcuts={options.keyboardShortcuts ?? true}
-              />
+              <NavigationHistoryContext.Provider value={options.history ?? browserHistory}>
+                <Viewer
+                  fs={fs}
+                  seeded={seeded}
+                  controller={controller}
+                  toolbar={options.toolbar ?? DEFAULT_TOOLBAR}
+                  onRevealNode={options.onRevealNode}
+                  readOnly={options.readOnly}
+                  keyboardShortcuts={options.keyboardShortcuts ?? true}
+                />
+              </NavigationHistoryContext.Provider>
             </ExternalLinkBoundary>
           </TooltipProvider>
         </ThemeProvider>

@@ -75,6 +75,9 @@ describe("karasu MCP server", () => {
     expect(slice.text).toContain("usecase BorrowCopy");
     const shown = await call("show", { krs, parts: [lending, catalog] });
     expect(shown.isError).toBe(false);
+    expect(shown.text).toContain(
+      "cannot open these domains, because they have no usecases yet: Fines",
+    );
   });
 
   it("accepts the service and client pair the guide asks for, without a warning", async () => {
@@ -112,6 +115,7 @@ describe("karasu MCP server", () => {
     expect(shown.isError).toBe(false);
     expect(shown.text).toContain("service API: Lending, Catalog, Fines");
     expect(shown.text).toContain("https://karasu.kompiro.dev/#s=");
+    expect(shown.text).toContain("This is only the outline");
     expect((await call("show", { krs: "system {" })).isError).toBe(true);
   });
 

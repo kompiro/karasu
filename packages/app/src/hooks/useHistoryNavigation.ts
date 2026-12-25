@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { Dispatch } from "react";
 import type { AppAction, ActiveView, HighlightAttribute } from "../state/app-reducer.js";
 import { buildHash, isSameHash, parseHash } from "./history-hash.js";
+import { NavigationHistoryContext } from "./navigation-history.js";
 import { useLatestRef } from "./useLatestRef.js";
 import type { FileSelectionStatus } from "./useFileSelection.js";
 import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
@@ -81,6 +82,9 @@ export function useHistoryNavigation({
   navigateActiveView: (view: ActiveView) => void;
   navigateViewPath: (path: string[]) => void;
 } {
+  // The browser's, unless the host keeps the view's moves out of it (#4285).
+  const nav = useContext(NavigationHistoryContext);
+
   // Tracks the current activeView without causing stale closures in effects
   const activeViewRef = useLatestRef(activeView);
 
@@ -197,12 +201,10 @@ export function useHistoryNavigation({
 
   // ① Parse initial hash on mount and set pending resolution if needed
   useEffect(() => {
-    const parsed = parseHash(location.hash);
+    const parsed = parseHash(nav.hash());
     restoringDeepLinkRef.current = parsed !== null;
     if (!parsed) {
-      history.replaceState(
-        null,
-        "",
+      nav.replace(
         buildHash(activeView, viewPath, {
           orgTree: isOrgTreeView,
           entityView: isEntityView,
@@ -438,13 +440,13 @@ export function useHistoryNavigation({
       highlight: highlightedNodeId,
       file: currentFilePath,
     });
-    if (!isSameHash(location.hash, newHash) && !moving) {
+    if (!isSameHash(nav.hash(), newHash) && !moving) {
       const isInitialLoad = prev === null && currentFilePath !== null;
       const landedInFile = moveLanded && currentFilePath === moved?.file;
       if (isInitialLoad || restoringDeepLinkRef.current || landedInFile) {
-        history.replaceState(null, "", newHash);
+        nav.replace(newHash);
       } else {
-        history.pushState(null, "", newHash);
+        nav.push(newHash);
       }
     }
     if (restoringDeepLinkRef.current) {
@@ -487,7 +489,7 @@ export function useHistoryNavigation({
     const handlePopState = () => {
       // Back / Forward is the visitor's: a restoration still running ends.
       endRestoreRef.current();
-      const parsed = parseHash(location.hash);
+      const parsed = parseHash(nav.hash());
       if (!parsed) return;
 
       isProgrammaticNavRef.current = true;
@@ -511,7 +513,7 @@ export function useHistoryNavigation({
         void onFileChangeRef.current(parsed.filePath).then((status) => {
           if (status === "opened" || pendingMoveRef.current !== move) return;
           pendingMoveRef.current = null;
-          if (status === "failed") history.replaceState(null, "", stateHashRef.current);
+          if (status === "failed") nav.replace(stateHashRef.current);
         });
         queueMicrotask(() => {
           isProgrammaticNavRef.current = false;
@@ -557,8 +559,7 @@ export function useHistoryNavigation({
       });
     };
 
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
+    return nav.subscribe(handlePopState);
     // The `*Ref` deps are stable ref objects (their `.current` is read inside
     // the listener, not captured), so listing them satisfies exhaustive-deps
     // without changing when this effect re-registers.

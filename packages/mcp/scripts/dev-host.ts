@@ -8,9 +8,11 @@ const args = (await (await fetch("/sample.json")).json()) as { krs: string; part
 const client = new Client({ name: "dev-host", version: "0" });
 await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", location.href)));
 const { contents } = await client.readResource({ uri: "ui://karasu/diagram.html" });
-await fetch("/view", { method: "PUT", body: (contents[0] as { text: string }).text });
+const html = (contents[0] as { text: string }).text;
+await fetch("/view", { method: "PUT", body: html });
 
 const frame = document.querySelector("iframe")!;
+const proxied = "proxy" in frame.dataset;
 const bridge = new AppBridge(
   client,
   { name: "dev-host", version: "0" },
@@ -48,5 +50,19 @@ bridge.oninitialized = async () => {
   await bridge.sendToolResult(result as Parameters<typeof bridge.sendToolResult>[0]);
   document.body.dataset.done = "true";
 };
+if (proxied) {
+  addEventListener("message", ({ source, data }) => {
+    if (source !== frame.contentWindow) return;
+    if (data?.method !== "ui/notifications/sandbox-proxy-ready") return;
+    frame.contentWindow!.postMessage(
+      {
+        jsonrpc: "2.0",
+        method: "ui/notifications/sandbox-resource-ready",
+        params: { html, hostKey: data.params.hostKey },
+      },
+      "*",
+    );
+  });
+}
 await bridge.connect(new PostMessageTransport(frame.contentWindow!, frame.contentWindow!));
-frame.src = "/view";
+frame.src = proxied ? "/proxy" : "/view";

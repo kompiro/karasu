@@ -6,6 +6,7 @@ import { resolveLocaleTag } from "@karasu-tools/i18n";
 import { Button } from "@/components/ui/button";
 import type { PreviewToolbarSlot } from "../../components/preview-toolbar-slot.js";
 import { assemble } from "../../../../mcp/src/parts.js";
+import { bindMouseButtons, createMemoryHistory } from "../../hooks/navigation-history.js";
 import { mountViewer, type ViewerHandle } from "../mount-viewer.js";
 import { SingleFileFileSystemProvider } from "../single-file-fs.js";
 import "../../styles/index.css";
@@ -14,6 +15,7 @@ const ENTRY = "/index.krs";
 
 const app = new App({ name: "karasu-diagram", version: "0.0.0-spike" });
 const fs = new SingleFileFileSystemProvider();
+const history = createMemoryHistory();
 let viewer: ViewerHandle | undefined;
 let model = "";
 
@@ -59,6 +61,8 @@ function toolbar(): PreviewToolbarSlot {
   };
 }
 
+bindMouseButtons(window, history);
+
 let connected: Promise<void>;
 
 async function draw(krs: string) {
@@ -78,6 +82,7 @@ async function draw(krs: string) {
     toolbar: toolbar(),
     readOnly: true,
     keyboardShortcuts: false,
+    history,
     onOpenExternal: (url) => void app.openLink({ url }),
   });
 }

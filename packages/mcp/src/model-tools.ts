@@ -60,6 +60,18 @@ export async function modelGaps(krs: string): Promise<string[]> {
   return result ? findGaps(result.systems, result.physicalTargets) : [];
 }
 
+/** For `show`: the domains a click cannot open, because nothing is inside them. */
+export async function closedDomains(krs: string): Promise<string | undefined> {
+  const result = await compile(krs);
+  if (!result) return undefined;
+  const { domains } = extractCoverage(result.systems, {}, result.physicalTargets);
+  const closed = domains.filter((d) => d.usecases + d.entities === 0).map((d) => d.domainId);
+  if (closed.length === 0) return undefined;
+  return closed.length === domains.length
+    ? "This is only the outline: no domain has usecases yet, so the user cannot open one. Say so."
+    : `The user cannot open these domains, because they have no usecases yet: ${closed.join(", ")}. Say so.`;
+}
+
 /**
  * `karasu subtree`, on one file. The lookup is a reduced copy of
  * `packages/cli/src/subtree.ts`; a real server would move that one to core.

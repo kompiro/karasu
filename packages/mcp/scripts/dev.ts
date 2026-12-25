@@ -31,11 +31,19 @@ const sample = sampleFile?.endsWith(".json")
         )?.[1],
     });
 let view = "";
+// `PROXY`: a saved copy of the sandbox page claude.ai nests the view in, to
+// check the view under its rules (`srcdoc`, dead after a second load).
+const proxy = process.env.PROXY
+  ? readFileSync(process.env.PROXY, "utf8").replace(
+      /const ALLOWED_ORIGIN_PATTERNS = .*;/,
+      'const ALLOWED_ORIGIN_PATTERNS = ["http://127.0.0.1:*"];',
+    )
+  : "";
 
 const PAGE = `<!doctype html><meta charset="utf-8"><title>dev host</title>
 <style>body{font:14px sans-serif;max-width:760px;margin:16px auto}iframe{width:100%;height:200px;border:1px solid #ccc}
 [data-mode=fullscreen] iframe{position:fixed;inset:0;width:100vw;height:100vh!important}</style>
-<p>assistant: here is the diagram</p><iframe sandbox="allow-scripts"></iframe><script type="module" src="/host.js"></script>`;
+<p>assistant: here is the diagram</p><iframe ${proxy ? "data-proxy" : 'sandbox="allow-scripts"'}></iframe><script type="module" src="/host.js"></script>`;
 
 createServer(async (req, res) => {
   const chunks: Buffer[] = [];
@@ -58,6 +66,13 @@ createServer(async (req, res) => {
   if (path === "/view" && req.method === "PUT")
     return ((view = body.toString()), send("text/plain", ""));
   if (path === "/view") return send("text/html", view, { "content-security-policy": SPEC_CSP });
+  if (path === "/proxy")
+    return send("text/html", proxy, {
+      "content-security-policy": SPEC_CSP.replaceAll("'self'", "").replace(
+        "connect-src",
+        "frame-src 'self'; connect-src",
+      ),
+    });
   if (path === "/host.js") return send("text/javascript", host.outputFiles[0].contents);
   if (path === "/sample.json") return send("application/json", sample);
   return send("text/html", PAGE);

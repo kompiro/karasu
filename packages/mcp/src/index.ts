@@ -3,6 +3,7 @@ import { memorySkillFiles, SkillsExtension } from "@modelcontextprotocol/server/
 import { z } from "zod";
 import { checkModel, countErrors, formatFindings, MAX_KRS_BYTES, outlineModel } from "./model.js";
 import {
+  closedDomains,
   coverModel,
   formatModel,
   modelGaps,
@@ -137,10 +138,12 @@ export function createKarasuMcp({ loadViewer }: KarasuMcpOptions) {
             return text(`Not drawn. Fix the errors first.\n${formatFindings(findings, krs)}`, true);
           }
           const link = shareLink(krs);
+          const closed = await closedDomains(krs);
           return text(
             [
               "Drawn for the user, if this host shows MCP Apps.",
               await outlineModel(krs),
+              ...(closed ? [closed] : []),
               link === undefined
                 ? "If the user sees no diagram, give them the .krs to open at https://karasu.kompiro.dev/ ."
                 : `If the user sees no diagram, give them this link exactly as it is: ${link}`,
