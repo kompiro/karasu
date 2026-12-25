@@ -33,7 +33,7 @@ system "e-commerce" {
 ```
 
 **Expected:**
-- No parse errors in the warning panel.
+- No parse errors in the diagnostics panel.
 - Diagram shows `"ECサイト"` as the system label.
 - Services show `"受注サービス"` and `"決済サービス"`.
 - An edge connects the two services.
@@ -61,7 +61,7 @@ organization "dev-team" {
 ```
 
 **Expected:**
-- No parse errors in the warning panel.
+- No parse errors in the diagnostics panel.
 
 ---
 

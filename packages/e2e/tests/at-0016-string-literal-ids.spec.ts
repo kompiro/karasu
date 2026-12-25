@@ -9,7 +9,7 @@ import { expectNoWarningMatching } from "../fixtures/editor.js";
  * that node labels are surfaced in the preview. Also exercises the
  * `realizes` string literal cross-reference in a deploy block.
  *
- * Every scenario asserts no warning-severity item and no diagnostic banner,
+ * Every scenario asserts no error and no warning,
  * since these sources are all supposed to be legal. `info` items are left out
  * (TPL-1608), so AT-0016-3 names the one info diagnostic it would raise.
  */

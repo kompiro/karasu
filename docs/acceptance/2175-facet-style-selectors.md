@@ -94,15 +94,15 @@
 
   > ✅ Automated — `packages/i18n/src/render-warning.test.ts` の `SAMPLES` / `IDENTIFIERS` 網羅マップ（`Record<WarningKind, …>` なので、kind を足してエントリを忘れるとコンパイルエラー）
 
-- [ ] AT-S: 🧑 Manual — <https://karasu.kompiro.dev/> で `facet` を宣言したモデルと `[facets=<id>]` を書いた `.krs.style` を開き、**overlay を選ばない状態で**セレクタのスタイルが効いていること。overlay（読み手の一時選択）とセレクタ（作者が書いた見た目）が別物として同時に成立しているかを目で確認する
+- [ ] AT-S: 🧑 Manual — PR の preview かローカルの app で `facet` を宣言したモデルと `[facets=<id>]` を書いた `.krs.style` を開き、**overlay を選ばない状態で**セレクタのスタイルが効いていること。overlay（読み手の一時選択）とセレクタ（作者が書いた見た目）が別物として同時に成立しているかを目で確認する
 
-- [ ] AT-T: 🧑 Manual — 任意名タグセレクタを書いたシートを開き、警告パネルに**移行手順（declare → `facets` 付与 → セレクタ書き換え）が読める形で**出ること。「非推奨です」だけで終わっていたら、読んだ人が次に何をするか決められない
+- [ ] AT-T: 🧑 Manual — 任意名タグセレクタを書いたシートを開き、診断パネル（閉じていれば見出しを押して開く）に**移行手順（declare → `facets` 付与 → セレクタ書き換え）が読める形で**出ること。「非推奨です」だけで終わっていたら、読んだ人が次に何をするか決められない
 
 - [ ] AT-U: 🧑 Manual — `docs/spec/style.md` の before/after を実際に写して動かし、書き換え前後で**見た目が変わらない**こと（specificity 同点の主張の実地確認）
 
 - [ ] AT-V: 🧑 Manual — `examples/en/facet-styling/`（および `ja/`）を app で開き、**3 つのセレクタ形が同時に読み取れる**こと: `Ledger` に琥珀の枠 + 塗り（bare + kind 複合）、`Checkout` に破線（AND）、`Catalogue` は既定のまま。`Checkout` の枠色が琥珀ではなく teal になる（単独 facet の 2 ルールが同点で後宣言が勝つ）ことも、カスケードの実演として意図どおりかを確認する
 
-  > 到達先は <https://karasu.kompiro.dev/> か、docs gallery の Examples ページ。サンプルは gallery にも登録済み（`packages/docs-site/scripts/lib/examples-manifest.ts` の `facet-styling`）
+  > 到達先は PR の preview かローカルの app、または docs の preview の Examples ページ。サンプルは gallery にも登録済み（`packages/docs-site/scripts/lib/examples-manifest.ts` の `facet-styling`）
 
 ## 補足 — 自動化しなかったもの
 

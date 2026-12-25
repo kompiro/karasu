@@ -11,7 +11,7 @@ type: feature
   - `packages/core/src/fs/node-arrival.ts`（`mergeInfraBody` / `landTopLevelInfra`、system-nested children の error → info 格下げ。#3846 で `import-resolver.ts` から移した）
   - `packages/app/src/i18n/{types,en,ja,format-diagnostic}.ts`（新診断の wiring）
   - `packages/lsp/src/server.ts`（LSP `Information` への severity マッピング）
-  - `packages/app/src/components/PreviewPane.tsx` / `packages/app/src/styles/components/preview.css`（info を表示、warning より控えめなスタイル）
+  - `packages/app/src/components/DiagnosticsPanel.tsx` / `packages/app/src/styles/components/preview.css`（info を表示、warning より控えめなスタイル）
   - `docs/spec/syntax.md` / `docs/spec/syntax.ja.md` §「Multi-file import semantics」に **S4.5** 追加
 - **Spec**: `docs/spec/syntax.md` §「Multi-file import semantics」 S4.5
 - **TPL**: [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md)
@@ -34,7 +34,7 @@ type: feature
 - [ ] AT-E: `queue` / `storage` についても同じルールが適用される（観点としては code path 共通 — `mergeInfraBody` が kind-agnostic）
   > 🧑 Manual — `database` を `queue` / `storage` に置換した同等 fixture でメッセージ内容と merge 結果を目視確認
 
-- [ ] AT-F: App / VS Code 拡張で同名 `database` を宣言した複数ファイルを開いて、`info` 診断が `warning` より控えめに描画される（color / opacity）
+- [ ] AT-F: App / VS Code 拡張で同名 `database` を宣言した複数ファイルを開いて（app の一覧は `info` だけだと閉じて始まるので、見出しを押して開く）、`info` 診断が `warning` より控えめに描画される（color / opacity）
   > 🧑 Manual — App / Editor で目視
 
 - [ ] AT-G: entry が `database D {}` と空でも、import した側の `label` / `description`・タグ・アノテーション・`link` が入る（#4234）

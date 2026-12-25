@@ -53,7 +53,7 @@ grep は false positive を生む。
 3. **i18n メッセージ** — `packages/i18n/src/render-warning.ts` と
    `en.ts` / `ja.ts`。仕様の例示メッセージに対応する i18n キーを grep
    するのが最短の検出経路
-4. **UI 表示 / 抑制** — `WarningPanel`（app）と
+4. **UI 表示 / 抑制** — `DiagnosticsPanel`（app）と
    `packages/lsp/src/diagnostics.ts`（LSP は単一ドキュメント文脈で
    一部 warning を意図的に抑制している。kind ごとの扱いは
    `packages/lsp/src/single-document-context.ts` の台帳にある）
