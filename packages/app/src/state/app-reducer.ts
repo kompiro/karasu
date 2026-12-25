@@ -34,6 +34,17 @@ export interface AppState {
   // ビュー
   viewPath: string[];
   activeView: ActiveView;
+  /**
+   * How many times the view was reset, which is how many times a file was
+   * opened: every reset puts the tab back to System. `useAutoSwitchView`
+   * switches once per opening (ADR-4289).
+   */
+  viewResets: number;
+  /**
+   * How many times the app chose the tab itself (`AUTO_SWITCH_VIEW`). The
+   * history replaces the entry of the tab such a switch left (ADR-4289).
+   */
+  autoSwitches: number;
   selectedDeployBlockId: string | null;
   // クロスナビゲーション
   highlightedNodeId: string | null;
@@ -86,6 +97,8 @@ export const initialState: AppState = {
   lastKrsFilePath: null,
   viewPath: [],
   activeView: "system",
+  viewResets: 0,
+  autoSwitches: 0,
   selectedDeployBlockId: null,
   highlightedNodeId: null,
   highlightAttribute: "data-node-id",
@@ -127,6 +140,11 @@ const VIEW_RESET: Pick<
   highlightAttribute: "data-node-id",
   highlightedNodePath: null,
 };
+
+/** The reset of the view, counted. Every reset goes through here (ADR-4289). */
+function resetView({ viewResets }: AppState) {
+  return { ...VIEW_RESET, viewResets: viewResets + 1 };
+}
 
 /**
  * The SVG attribute a highlight is matched against (#2818). `data-node-id`
@@ -193,7 +211,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case "SET_CURRENT_PROJECT":
       return {
         ...state,
-        ...VIEW_RESET,
+        ...resetView(state),
         currentProject: action.project,
         currentFilePath: null,
         documentKey: "",
@@ -207,7 +225,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case "SELECT_FILE":
       return {
         ...state,
-        ...VIEW_RESET,
+        ...resetView(state),
         currentFilePath: action.path,
         documentKey: documentKeyFor(state, action.path),
         fileContent: action.content,
@@ -216,7 +234,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       };
 
     case "RESET_FILE_VIEW":
-      return { ...state, ...VIEW_RESET };
+      return { ...state, ...resetView(state) };
 
     // The open file, the diagram's entry and the compared file can be three
     // files (#4082). The buffer stays: what was typed while the file was being
@@ -228,7 +246,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       const openIsMoved = openPath !== currentFilePath;
       return {
         ...state,
-        ...(openIsMoved && VIEW_RESET),
+        ...(openIsMoved && resetView(state)),
         currentFilePath: openPath,
         // A rename can take the extension away, or give it to the open file.
         lastKrsFilePath:
@@ -252,7 +270,12 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       const entryIsGone = !!lastKrsFilePath && isAtOrBelow(lastKrsFilePath, action.path);
       return {
         ...state,
-        ...(openIsGone && { ...VIEW_RESET, currentFilePath: "", documentKey: "", fileContent: "" }),
+        ...(openIsGone && {
+          ...resetView(state),
+          currentFilePath: "",
+          documentKey: "",
+          fileContent: "",
+        }),
         lastKrsFilePath: openIsGone || entryIsGone ? null : lastKrsFilePath,
         ...(comparedIsGone && { compareSource: null, diffSwapped: false }),
       };
@@ -270,7 +293,10 @@ export function appReducer(state: AppState, action: AppAction): AppState {
 
     case "AUTO_SWITCH_VIEW":
       if (state.activeView !== "system") return state;
-      return appReducer(state, { type: "SET_ACTIVE_VIEW", activeView: action.activeView });
+      return {
+        ...appReducer(state, { type: "SET_ACTIVE_VIEW", activeView: action.activeView }),
+        autoSwitches: state.autoSwitches + 1,
+      };
 
     case "SET_ACTIVE_VIEW":
       return {

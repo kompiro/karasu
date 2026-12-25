@@ -63,6 +63,12 @@ interface SystemViewState {
    */
   nodeDiffByPath?: Map<string, NodeDiffMeta>;
   /**
+   * The entry the model here was compiled from. Behind `settledEntryPath` when
+   * the open entry could not be compiled at all: the model of the one before
+   * stays then (#4289).
+   */
+  compiledEntryPath: string | null;
+  /**
    * The entry whose compile last settled, whether it succeeded or failed: which
    * model the findings here belong to (#3179).
    */
@@ -302,6 +308,7 @@ export function useSystemView(
       nodeFileIndex: sysBase.nodeFileIndex,
       nodeDiff,
       nodeDiffByPath,
+      compiledEntryPath: entryPath,
       settledEntryPath: entryPath,
     });
     return {
@@ -338,6 +345,7 @@ export function useSystemView(
       facetOverview: [],
       systems: [],
       nodeFileIndex: new Map(),
+      compiledEntryPath: null,
       settledEntryPath: null,
     },
     compile,

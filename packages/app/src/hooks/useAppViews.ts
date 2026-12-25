@@ -38,6 +38,10 @@ interface UseAppViewsArgs {
   fs: FileSystemProvider;
   viewPath: string[];
   activeView: ActiveView;
+  /** `AppState.viewResets`, for the automatic tab switch (ADR-4289). */
+  viewResets: number;
+  /** `AppState.autoSwitches`, for the history entry a switch replaces (ADR-4289). */
+  autoSwitches: number;
   selectedDeployBlockId: string | null;
   highlightedNodeId: string | null;
   displayMode: DisplayMode;
@@ -191,6 +195,8 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     fs,
     viewPath,
     activeView,
+    viewResets,
+    autoSwitches,
     selectedDeployBlockId,
     highlightedNodeId,
     displayMode,
@@ -232,6 +238,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   const effCompareFs = compareFs;
 
   const {
+    compiledEntryPath: systemCompiledEntryPath,
     settledEntryPath: systemSettledEntryPath,
     svg: systemSvg,
     warnings: systemWarnings,
@@ -341,6 +348,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
 
   const { navigateActiveView, navigateViewPath } = useHistoryNavigation({
     activeView,
+    autoSwitches,
     viewPath,
     currentFilePath,
     nodePathIndex: historyIndexes.system,
@@ -373,13 +381,16 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   // live next to the hook (exported, unit-tested) so they cannot silently
   // drift here.
   const hasSystem = resolvedSystems.length > 0;
+  // The flags describe the file open before until this one compiles (#4289).
+  const flagsAreCurrent = systemCompiledEntryPath === effEntryPath;
 
   // Deploy-only file → switch to "deploy" (Issue #766).
   useAutoSwitchView({
     entryPath: effEntryPath,
+    viewResets,
     activeView,
     target: "deploy",
-    shouldSwitch: shouldAutoSwitchToDeploy({ hasDeployDiagram, hasSystem }),
+    shouldSwitch: flagsAreCurrent && shouldAutoSwitchToDeploy({ hasDeployDiagram, hasSystem }),
     dispatch,
   });
 
@@ -389,9 +400,12 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   // an editor edit and reports a stale `hasOrg=true` (Issue #923).
   useAutoSwitchView({
     entryPath: effEntryPath,
+    viewResets,
     activeView,
     target: "org",
-    shouldSwitch: shouldAutoSwitchToOrg({ hasOrg: hasOrgDiagram, hasSystem, hasDeployDiagram }),
+    shouldSwitch:
+      flagsAreCurrent &&
+      shouldAutoSwitchToOrg({ hasOrg: hasOrgDiagram, hasSystem, hasDeployDiagram }),
     dispatch,
   });
 

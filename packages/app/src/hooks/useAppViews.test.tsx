@@ -48,6 +48,8 @@ describe("useAppViews — diff swap", () => {
           fs,
           viewPath: [],
           activeView: "system",
+          viewResets: 0,
+          autoSwitches: 0,
           selectedDeployBlockId: null,
           highlightedNodeId: null,
           displayMode: "shape",
@@ -114,6 +116,8 @@ describe("useAppViews — diff swap", () => {
           fs,
           viewPath: [],
           activeView: "system",
+          viewResets: 0,
+          autoSwitches: 0,
           selectedDeployBlockId: null,
           highlightedNodeId: null,
           displayMode: "shape",
@@ -182,6 +186,8 @@ describe("useAppViews — diff swap", () => {
           fs,
           viewPath: [],
           activeView: "system",
+          viewResets: 0,
+          autoSwitches: 0,
           selectedDeployBlockId: null,
           highlightedNodeId: null,
           displayMode: "shape",
@@ -234,6 +240,8 @@ describe("useAppViews — diff swap", () => {
         fs,
         viewPath: [],
         activeView: "system",
+        viewResets: 0,
+        autoSwitches: 0,
         selectedDeployBlockId: null,
         highlightedNodeId: null,
         displayMode: "shape",
@@ -291,6 +299,8 @@ organization Org {
         fs,
         viewPath: [],
         activeView: "system",
+        viewResets: 0,
+        autoSwitches: 0,
         selectedDeployBlockId: null,
         highlightedNodeId: null,
         displayMode: "shape",
@@ -388,6 +398,8 @@ organization Org2 { team Dup { member Second {} } }`;
         fs,
         viewPath: [],
         activeView: "system",
+        viewResets: 0,
+        autoSwitches: 0,
         selectedDeployBlockId: null,
         highlightedNodeId: null,
         displayMode: "shape",
@@ -430,6 +442,8 @@ describe("useAppViews — the tab a move to another file lands on", () => {
     const files: Record<string, string> = { [LOGICAL]: SOURCE_A, [OTHER]: other };
     const fs = new InMemoryFileSystemProvider();
     for (const [path, source] of Object.entries(files)) await fs.writeFile(path, source);
+    // Every tab shown, so a switch that is undone later still counts.
+    const visited: string[] = [];
     const { result } = renderHook(() => {
       const [state, dispatch] = useReducer(appReducer, {
         ...initialState,
@@ -443,6 +457,8 @@ describe("useAppViews — the tab a move to another file lands on", () => {
         fs,
         viewPath: state.viewPath,
         activeView: state.activeView,
+        viewResets: state.viewResets,
+        autoSwitches: state.autoSwitches,
         selectedDeployBlockId: null,
         highlightedNodeId: state.highlightedNodeId,
         displayMode: "shape",
@@ -460,7 +476,8 @@ describe("useAppViews — the tab a move to another file lands on", () => {
           return "opened";
         },
       });
-      return { state, select };
+      visited.push(`${state.currentFilePath === LOGICAL ? "a" : "b"}:${state.activeView}`);
+      return { state, select, dispatch };
     });
     /** Lands on an entry of the history, as Back and Forward do. */
     const move = async (to: string) => {
@@ -472,7 +489,7 @@ describe("useAppViews — the tab a move to another file lands on", () => {
     // Past every debounced compile.
     const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 700)));
     await settle();
-    return { result, move, settle };
+    return { result, move, settle, visited };
   }
 
   it.each([
@@ -494,6 +511,53 @@ describe("useAppViews — the tab a move to another file lands on", () => {
     await move(hashOf("krs-system-root", OTHER));
     await settle();
     expect(result.current.state.activeView).toBe(view);
+  });
+
+  // #4289, ADR-4289: once per opening, and on the opened file's own flags.
+  it.each([
+    ["org", "organization A { team T { member x {} } }"],
+    ["deploy", "deploy Prod { oci api { realizes P } }"],
+  ] as const)("switches on each opening of a file with only the %s view", async (view, other) => {
+    const { result, settle, visited } = await renderOn(LOGICAL, "", other);
+    const open = async (path: string) => {
+      await act(async () => result.current.select(path));
+      await settle();
+      return result.current.state.activeView;
+    };
+    expect(await open(OTHER)).toBe(view);
+    expect(await open(LOGICAL)).toBe("system");
+    expect(visited).not.toContain(`a:${view}`);
+    expect(await open(OTHER)).toBe(view);
+
+    // The open file clicked again, whose compile has nothing new to publish.
+    await act(async () => result.current.dispatch({ type: "RESET_FILE_VIEW" }));
+    await settle();
+    expect(result.current.state.activeView).toBe(view);
+
+    // The visitor's own choice of the System tab stays.
+    await act(async () =>
+      result.current.dispatch({ type: "SET_ACTIVE_VIEW", activeView: "system" }),
+    );
+    await settle();
+    expect(result.current.state.activeView).toBe("system");
+  });
+
+  it("leaves no entry for the empty System tab the switch left", async () => {
+    const { result, move, settle } = await renderOn(LOGICAL, "", "organization A { team T {} }");
+    const pushed = vi.spyOn(history, "pushState");
+    await act(async () => result.current.select(OTHER));
+    await settle();
+    expect(location.hash).toBe(hashOf("krs-org-root", OTHER));
+    expect(pushed).toHaveBeenCalledTimes(1);
+
+    // The visitor's own System tab is an entry like any other.
+    await act(async () =>
+      result.current.dispatch({ type: "SET_ACTIVE_VIEW", activeView: "system" }),
+    );
+    expect(pushed).toHaveBeenCalledTimes(2);
+    await move(hashOf("krs-org-root", OTHER));
+    expect(result.current.state.activeView).toBe("org");
+    pushed.mockRestore();
   });
 
   it("opens the one tab an org-only file has for an entry naming system", async () => {
@@ -535,6 +599,8 @@ describe("useAppViews: settledEntryPath", () => {
           fs,
           viewPath: [],
           activeView: "system",
+          viewResets: 0,
+          autoSwitches: 0,
           selectedDeployBlockId: null,
           highlightedNodeId: null,
           displayMode: "shape",
