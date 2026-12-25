@@ -46,8 +46,9 @@ import {
 // staleness: each rule family's share of the two renderers, and four
 // declarations that map the values to something other than text, each with a
 // reason (an entry with an empty reason fails). A listed share that names no
-// value fails as stale, and so does one of the four that names fewer than three. A map beside a listed one, in the same file or the same
-// statement, still counts.
+// value fails as stale, and so does one of the four that names fewer than three.
+// A map beside a listed one, in the same file or the same statement, still
+// counts.
 //
 // Not read: test files, and test support. Test support is derived, not listed:
 // a file in a `fixtures/` or `testing/` directory that only test files (and
