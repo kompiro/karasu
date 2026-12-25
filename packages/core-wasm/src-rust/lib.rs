@@ -11,9 +11,11 @@
 //! `INPUT` or `RESULT` is held then, so the host may call in again. The same goes for
 //! `locale_compare`, which `locale.rs` calls for the sorts of the views.
 
+pub mod annotations;
 pub mod answers;
 pub mod ast;
 pub mod builtins;
+pub mod compile;
 pub mod diagnostic;
 pub mod formatter;
 pub mod group_key;
@@ -181,6 +183,12 @@ entry_point!(
     /// The styles of a model, given with the sheets as JSON, for the comparison.
     resolved_styles,
     answers::styles
+);
+entry_point!(
+    /// What `compile()` works out of a model, given with the author's sheets and the
+    /// options as JSON.
+    compile_model,
+    answers::compile
 );
 
 #[cfg(target_arch = "wasm32")]

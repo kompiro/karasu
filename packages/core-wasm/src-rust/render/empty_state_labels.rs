@@ -4,7 +4,7 @@
 use serde::Deserialize;
 
 /// Without a text of the host's, the English one is used. An empty text is one.
-#[derive(Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct EmptyStateLabels {
     system_no_nodes: Option<String>,

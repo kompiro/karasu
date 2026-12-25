@@ -28,6 +28,7 @@ import { randomModel } from "./random-model.ts";
 import { drawOtherViews, randomViews } from "./random-views.ts";
 import { randomWhole } from "./random-whole.ts";
 import { WHOLE } from "./reviewed-now.ts";
+import { drawWholeCases } from "./whole-cases.ts";
 import { buildManifest, mergeInputs, type Entry } from "../../render-equivalence/inputs.ts";
 
 const ROOT = join(import.meta.dirname, "../../..");
@@ -178,6 +179,7 @@ export function recordModels(part: number, parts: number): void {
         drawEverySetting({ krsFile, styleSheets: [sheet] });
       }
       WHOLE.only = true;
+      if (part === 0) drawWholeCases();
       for (let i = part; i < RANDOM_WHOLE; i += parts) drawWhole(`whole ${i}`);
     } finally {
       WHOLE.only = false;

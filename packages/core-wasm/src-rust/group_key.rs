@@ -72,6 +72,17 @@ pub fn names_team(set: &HashSet<String>, key: &str) -> bool {
     set.contains(key) || (team_path_of(&id).is_none() && set.contains(&id))
 }
 
+/// `collapsedTeamKeys()`: what a viewer folded, and the keys of the `declared` teams it
+/// names by a bare id.
+pub fn collapsed_team_keys(collapsed: Vec<String>, declared: &[String]) -> Vec<String> {
+    let mut known: HashSet<String> = collapsed.iter().cloned().collect();
+    let named = declared.iter().filter(|key| names_team(&known, key));
+    let named: Vec<String> = named.cloned().collect();
+    let mut keys = collapsed;
+    keys.extend(named.into_iter().filter(|key| known.insert(key.clone())));
+    keys
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,6 +96,14 @@ mod tests {
             assert_eq!(display_group_id(plain), plain);
             assert_eq!(team_path_of(plain), None);
         }
+    }
+
+    #[test]
+    fn a_bare_id_folds_every_team_that_has_it() {
+        let [a, b, other] = [["A", "T"], ["B", "T"], ["B", "U"]].map(|path| team_key(&path));
+        let declared = [a.clone(), b.clone(), other];
+        let folded = collapsed_team_keys(vec![b.clone(), "T".into()], &declared);
+        assert_eq!(folded, [b, "T".into(), a]);
     }
 
     #[test]

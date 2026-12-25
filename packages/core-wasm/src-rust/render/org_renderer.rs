@@ -8,11 +8,12 @@ use super::empty_state_labels::EmptyStateLabels;
 use super::geometry::{Point, Rect};
 use super::icons::Icons;
 use super::layout_constants::DisplayMode;
+use super::layout_options::RenderOptions;
 use super::legend_footer::{LegendOptions, build_legend_footer};
 use super::node_text::{ICON_DESC_CHAR_WIDTH, ICON_DESC_MAX_WIDTH, ICON_LABEL_CHAR_WIDTH};
 use super::org_card::{
-    DiffStates, EMPTY_HEIGHT, OrgNodeStyles, contact_text, count_text, empty_text, is_set,
-    render_canvas,
+    DiffStates, EMPTY_HEIGHT, OrgNodeStyles, OrgStyles, contact_text, count_text, empty_text,
+    is_set, render_canvas,
 };
 use super::palette::{Palette, Theme};
 use super::resolved_styles::NodeStyle;
@@ -68,6 +69,19 @@ pub struct OrgCall {
     theme: Theme,
 }
 
+/// A page of the organization view, with what it is drawn from.
+pub struct OrgPage<'a> {
+    pub org: &'a OrgModel,
+    pub slice: &'a OrgViewSlice,
+    pub styles: OrgStyles<'a>,
+    pub icons: &'a Icons,
+    pub display_mode: DisplayMode,
+    /// Read for its links, labels, legend and theme.
+    pub options: &'a RenderOptions,
+    pub diff: &'a DiffStates,
+    pub team_diffs: &'a OrderedMap<OrgNodeAt, DiffStates>,
+}
+
 /// A team or a member as this page shows it.
 struct Card<'a> {
     node: &'a OrgNode,
@@ -78,16 +92,16 @@ struct Card<'a> {
 }
 
 impl<'a> Card<'a> {
-    fn new(call: &'a OrgCall, at: OrgNodeAt) -> Self {
-        let count = |kind| call.org.children_of_kind(at, kind).count();
+    fn new(page: &OrgPage<'a>, at: OrgNodeAt) -> Self {
+        let count = |kind| page.org.children_of_kind(at, kind).count();
         let members = count_text(count(OrgNodeKind::Member), "member");
         let teams = count_text(count(OrgNodeKind::Team), "sub-team");
         let parts: Vec<String> = members.into_iter().chain(teams).collect();
-        let path = call.slice.path_of(&call.org, at);
+        let path = page.slice.path_of(page.org, at);
         Self {
-            node: &call.org[at],
+            node: &page.org[at],
             path_id: path.map(|path| node_path_ref_id(&path)),
-            diff: call.team_diffs.get(&at).unwrap_or(&call.diff),
+            diff: page.team_diffs.get(&at).unwrap_or(page.diff),
             count_text: parts.join(" · "),
         }
     }
@@ -174,11 +188,34 @@ fn first_units(text: &str, count: usize) -> String {
 
 impl OrgCall {
     pub fn run(self) -> String {
-        let palette = self.theme.palette();
+        let options = RenderOptions {
+            child_level_links: self.child_level_links,
+            empty_labels: self.empty_labels,
+            legend: self.legend,
+            theme: self.theme,
+            ..RenderOptions::default()
+        };
+        let page = OrgPage {
+            org: &self.org,
+            slice: &self.slice,
+            styles: self.styles.view(),
+            icons: &self.icons,
+            display_mode: self.display_mode,
+            options: &options,
+            diff: &self.diff,
+            team_diffs: &self.team_diffs,
+        };
+        page.render()
+    }
+}
+
+impl OrgPage<'_> {
+    pub fn render(&self) -> String {
+        let palette = self.options.theme.palette();
         let is_icon = self.display_mode == DisplayMode::Icon;
         let card_width = if is_icon { ICON_CARD_WIDTH } else { CARD_WIDTH };
-        let cards = self.slice.cards(&self.org).iter();
-        let cards: Vec<Card> = cards.map(|&at| Card::new(&self, at)).collect();
+        let cards = self.slice.cards(self.org).iter();
+        let cards: Vec<Card> = cards.map(|&at| Card::new(self, at)).collect();
         if cards.is_empty() {
             return self.render_empty(card_width, palette);
         }
@@ -206,7 +243,7 @@ impl OrgCall {
 
         // TypeScript has a legend here only: not below the top, and not with icons.
         if self.slice.focused_team.is_none() && !is_icon {
-            let footer = build_legend_footer(&self.legend, None, grid.width, palette);
+            let footer = build_legend_footer(&self.options.legend, None, grid.width, palette);
             if let Some(footer) = footer {
                 let place = format!("translate(0,{})", coordinate(grid.height));
                 let group = Element::new("g").attr("transform", place);
@@ -220,7 +257,7 @@ impl OrgCall {
     fn render_empty(&self, card_width: f64, palette: &Palette) -> String {
         let (width, text) = match self.slice.focused_team {
             Some(_) => (card_width + PADDING * 2.0, "No members"),
-            None => (200.0, self.empty_labels.org_no_teams()),
+            None => (200.0, self.options.empty_labels.org_no_teams()),
         };
         let text = empty_text(width, "sans-serif", palette).text(text);
         render_canvas(width, EMPTY_HEIGHT, palette, vec![text])
@@ -245,7 +282,7 @@ impl OrgCall {
             .attr("data-diff-state", card.diff.of_node(&node.id))
             .attr("style", "cursor: pointer")
             .around(content);
-        let links = self.child_level_links.as_ref();
+        let links = self.options.child_level_links.as_ref();
         let link = links.and_then(|links| links.get(path_id.as_ref().unwrap_or(&node.id)));
         match link.filter(|link| !link.is_empty()) {
             Some(link) => {

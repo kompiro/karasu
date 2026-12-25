@@ -36,6 +36,8 @@ impl InfraKind {
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PhysicalTargets {
     /// A block written twice has the leaves of both.
     pub infra: OrderedMap<String, Leaves>,
@@ -43,29 +45,50 @@ pub struct PhysicalTargets {
     pub infra_kinds: HashMap<String, InfraKind>,
     /// Without the clients an infra block shares its id with.
     pub clients: OrderedMap<String, Storages>,
+    /// Of each of `clients` the storages without an id, which no reference can name.
+    unidentified: OrderedMap<String, Vec<StorageAt>>,
+    /// The clients left out of `clients` that have a storage with an id.
+    shadowed_clients: Vec<String>,
 }
 
 impl PhysicalTargets {
     pub fn new(model: &Model, file: &FileLists) -> Self {
-        let roots = [
-            &file.systems[..],
-            &file.services,
-            &file.clients,
-            &file.domains,
-            &file.databases,
-            &file.queues,
-            &file.storages,
-        ]
-        .concat();
+        let roots = file.roots();
         let (infra, infra_kinds) = declared_infra(model, &roots);
-        let clients = declared_clients(model, &roots).into_entries().into_iter();
-        let clients = clients.filter(|(id, _)| !infra.contains_key(id)).collect();
+        let mut clients = OrderedMap::default();
+        let mut unidentified = OrderedMap::default();
+        let mut shadowed_clients = Vec::new();
+        for (id, client) in declared_clients(model, &roots).into_entries() {
+            if !infra.contains_key(&id) {
+                clients.set(id.clone(), client.storages);
+                unidentified.set(id, client.unidentified);
+            } else if !client.storages.is_empty() {
+                shadowed_clients.push(id);
+            }
+        }
         Self {
             infra,
             infra_kinds,
             clients,
+            unidentified,
+            shadowed_clients,
         }
     }
+
+    /// The storage `<parent>.<child>` names, where it is that of one client.
+    pub fn client_storage(&self, parent: &str, child: &str) -> Option<StorageAt> {
+        match self.clients.get(parent)?.get(child)?[..] {
+            [only] => Some(only),
+            _ => None,
+        }
+    }
+}
+
+/// What the clients of one id store.
+#[derive(Default)]
+struct DeclaredClient {
+    storages: Storages,
+    unidentified: Vec<StorageAt>,
 }
 
 /// What a canvas and a matrix call a client's storage.
@@ -96,8 +119,8 @@ fn declared_infra(
     (infra, kinds)
 }
 
-fn declared_clients(model: &Model, roots: &[NodeAt]) -> OrderedMap<String, Storages> {
-    let mut clients: OrderedMap<String, Storages> = OrderedMap::default();
+fn declared_clients(model: &Model, roots: &[NodeAt]) -> OrderedMap<String, DeclaredClient> {
+    let mut clients: OrderedMap<String, DeclaredClient> = OrderedMap::default();
     // One client that several imports bring is there as copies with the same storages.
     let mut seen = HashSet::new();
     for at in model.walk(roots, |node| node.kind != "client") {
@@ -105,16 +128,18 @@ fn declared_clients(model: &Model, roots: &[NodeAt]) -> OrderedMap<String, Stora
         if client.kind != "client" {
             continue;
         }
-        let storages = clients.or_default(client.id.clone());
+        let declared = clients.or_default(client.id.clone());
         let mut ids_here = HashSet::new();
         for &storage in &client.properties.resources {
             if !seen.insert(storage) {
                 continue;
             }
-            if let Some(id) = model[storage]["id"].as_str()
-                && ids_here.insert(id)
-            {
-                storages.or_default(id.into()).push(storage);
+            match model[storage]["id"].as_str() {
+                None => declared.unidentified.push(storage),
+                Some(id) if ids_here.insert(id) => {
+                    declared.storages.or_default(id.into()).push(storage);
+                }
+                Some(_) => {}
             }
         }
     }
@@ -148,5 +173,8 @@ mod tests {
         assert_eq!(web.get("a").unwrap().len(), 2);
         assert_eq!(web.get("b").unwrap().len(), 1);
         assert!(targets.infra.get("Db").unwrap().contains_key("T"));
+        assert!(targets.client_storage("Web", "a").is_none());
+        assert!(targets.client_storage("Web", "b").is_some());
+        assert_eq!(targets.shadowed_clients, ["Db"]);
     }
 }

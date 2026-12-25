@@ -422,7 +422,7 @@ impl OrgTreeCall {
 
     fn style_of(&self, id: &str, path_id: &str) -> Option<&NodeStyle> {
         let styles = self.styles.as_ref()?;
-        Some(styles.cards.of(id, Some(path_id)))
+        Some(styles.cards.view().of(id, Some(path_id)))
     }
 
     fn team_card(&self, node: &TreeNode, path_id: &str, palette: &Palette) -> String {

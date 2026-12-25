@@ -73,6 +73,7 @@ function recording(): string {
       "random-model.ts",
       "random-views.ts",
       "random-whole.ts",
+      "whole-cases.ts",
       "reviewed-now.ts",
       "reviewed-cases.ts",
       "reviewed-changes.ts",

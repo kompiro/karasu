@@ -1,5 +1,6 @@
 //! The parts of `packages/core/src/resolver/` the parser, the views and the drawing read.
 
+pub mod bare_id_view;
 pub mod canonical_id;
 pub mod edge_endpoint;
 pub mod edge_target;

@@ -2,6 +2,7 @@
 // synchronous. Plain JS with a hand-written .d.ts, so that every bundler and
 // Node read it without a build step.
 import { wasmModule } from "#wasm-module";
+import { compileInputOf, compileResultOf } from "./compile.js";
 import { deployPageOf } from "./deploy-model.js";
 import { krsFileOf } from "./krs-file.js";
 import { orgModelOf, orgPageOf } from "./org-model.js";
@@ -412,6 +413,13 @@ export function renderTeamDependencyGraph(report, options = {}) {
     emptyLabels: options.emptyStateLabels,
   };
   return callWithJson("render_team_graph", input);
+}
+
+/** The part of `compile()` that is worked out of the model, with the author's sheets. */
+export function compile(krsFile, sheets, options = {}) {
+  const icons = [...hostIcons.values()].map(iconOf);
+  const { input, tables } = compileInputOf(krsFile, sheets, options, icons);
+  return compileResultOf(callWithJson("compile_model", input), krsFile, tables);
 }
 
 /** The pages of a model: for the comparison, and gone when `compile` is ported. */

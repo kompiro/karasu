@@ -1,8 +1,9 @@
 //! The legend below the diagram (`buildLegendFooter` of `svg-builder.ts`).
 
 use std::collections::HashSet;
+use std::rc::Rc;
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 use super::palette::Palette;
 use super::svg_builder::{Element, px};
@@ -11,6 +12,7 @@ use crate::style::cascade::{
 };
 use crate::style::property_schema::Property;
 use crate::view::krs_file::{LegendBlock, LegendEntry, LegendTarget};
+use crate::view::model::{FileLists, Model};
 
 const LEFT_PAD: f64 = 24.0;
 const TOP_PAD: f64 = 16.0;
@@ -26,18 +28,24 @@ const FONT_SIZE: f64 = 12.0;
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct LegendOptions {
-    legends: Vec<LegendBlock>,
+    pub legends: Vec<LegendBlock>,
     /// What the canvas shows. Without it the author's legends are drawn only above
     /// that of the selected facets, as those of a system.
-    view_scope: Option<String>,
-    style_sheets: Vec<StyleSheet>,
-    usage: Option<LegendUsage>,
+    pub view_scope: Option<String>,
+    #[serde(deserialize_with = "shared")]
+    pub style_sheets: Vec<Rc<StyleSheet>>,
+    pub usage: Option<LegendUsage>,
+}
+
+fn shared<'de, D: Deserializer<'de>>(input: D) -> Result<Vec<Rc<StyleSheet>>, D::Error> {
+    let sheets = Vec::<StyleSheet>::deserialize(input)?;
+    Ok(sheets.into_iter().map(Rc::new).collect())
 }
 
 /// What the nodes of the model have.
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct LegendUsage {
+pub struct LegendUsage {
     annotations: HashSet<String>,
     tags: HashSet<String>,
     node_ids: HashSet<String>,
@@ -45,6 +53,23 @@ struct LegendUsage {
 }
 
 impl LegendUsage {
+    /// `collectLegendUsage()`. What a system itself is annotated or tagged with does not
+    /// count.
+    pub fn of(model: &Model, file: &FileLists) -> Self {
+        let mut usage = Self::default();
+        let systems: HashSet<_> = file.systems.iter().collect();
+        for at in model.walk(&file.roots(), |_| true) {
+            let node = &model[at];
+            usage.node_ids.insert(node.id.clone());
+            usage.node_kinds.insert(node.kind.clone());
+            if !systems.contains(&at) {
+                usage.annotations.extend(node.annotations.iter().cloned());
+                usage.tags.extend(node.tags.iter().flatten().cloned());
+            }
+        }
+        usage
+    }
+
     fn has(&self, target: &LegendTarget) -> bool {
         match target {
             LegendTarget::Annotation { name } => self.annotations.contains(name),
@@ -113,7 +138,7 @@ impl LegendOptions {
         if legends.peek().is_none() {
             return Vec::new();
         }
-        let rules = flatten_sheets_in_cascade_order(&self.style_sheets);
+        let rules = flatten_sheets_in_cascade_order(self.style_sheets.iter().map(|sheet| &**sheet));
         let blocks = legends.map(|legend| LegendRows {
             title: legend.title.as_deref(),
             rows: legend

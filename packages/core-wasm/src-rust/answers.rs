@@ -3,6 +3,7 @@
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+use crate::compile::compile_call::{CompileAnswer, CompileCall};
 use crate::lexer::char_classes::{is_bare_word, is_ident_part, is_ident_start, is_whitespace};
 use crate::lexer::keywords::KEYWORDS;
 use crate::lexer::krs;
@@ -155,6 +156,10 @@ pub fn tables(input: &str) -> Result<TablesAnswer, String> {
 
 pub fn styles(input: &str) -> Result<StylesAnswer, String> {
     of_json(input, StylesCall::run)
+}
+
+pub fn compile(input: &str) -> Result<CompileAnswer, String> {
+    of_json(input, CompileCall::run)
 }
 
 #[cfg(test)]
