@@ -11,6 +11,8 @@ known_consumers:
   - node-detail-panel
   - diagnostics-panel
   - use-system-view
+  - use-org-view
+  - use-deploy-view
 discovered_from:
   - issue: "#1032"
   - issue: "#891"
