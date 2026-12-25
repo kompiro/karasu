@@ -6,7 +6,7 @@
   - 引き金 Issue: [#3015](https://github.com/kompiro/karasu/issues/3015)
   - 関連 ADR: [ADR-2901](../adr/2901-karasu-authoring-skill.md)（skill の配布と、CLI が後方互換を持つ約束）、[ADR-3103](../adr/3103-bundled-reference-link-rewrite.md)（同梱の資料のリンクの書き換え）、[ADR-1681](../adr/1681-cli-pack-only-bundle.md)（CLI の `files` を成果物に固定）、[ADR-3017](../adr/3017-serve-app-shipping.md)（`dist/app/` を足した前例）
   - 関連 TPL: 下の「Related TPLs」
-  - コード: `packages/cli/src/skill.ts`、`packages/cli/scripts/stage-app.ts`、`scripts/lint/skill-reference-bundle-sync.ts`、`packages/skills/skills/*/reference/`
+  - コード: `packages/cli/src/skill.ts`、`packages/cli/scripts/stage-app.ts`、写しの一致を見る検査 `skill-reference-bundle-sync`
 
 ## 背景・課題
 
@@ -26,7 +26,7 @@ CLI が自分の版の資料を出せれば、エージェントが読む文法�
 | CLI の tarball | `dist/index.js`、`dist/app/`、`THIRD_PARTY_NOTICES.md`。圧縮後 921 KB、展開後 3.7 MB（0.11.0） |
 | CLI と skill の関係 | `karasu` は `karasu-skills` を実行時の依存に持ち、公開時に完全一致の版へ書き換わる。`karasu skill install` はそこから複写する |
 | 資料の大きさ | `syntax` 161 KB、`diagnostics` 137 KB、`style` 58 KB、`tags-annotations` 40 KB、`notation-cookbook` 17 KB。5 本で 413 KB、gzip で 114 KB |
-| `karasu-skills` の大きさ | 展開後 789 KB。うち約 730 KB が資料の写し 2 部 |
+| `karasu-skills` の大きさ | 公開中の 0.3.0 は展開後 789 KB。うち約 700 KB が資料の写し 2 部 |
 | skill の Step 0 | `karasu --version` が、skill を pack した時点の CLI の版より古ければ、更新を案内して止まる |
 | リンク | 写しを作るとき、相対リンクを隣の写しか GitHub の URL に書き換える（ADR-3103） |
 
@@ -53,7 +53,7 @@ CLI が自分の版の資料を出せれば、エージェントが読む文法�
 esbuild の text loader で Markdown を取り込む。
 
 - 利点: `files` が変わらない。資料は build したコミットのものになる。
-- 欠点: vitest と `tsc` は `.md` の import をそのままでは扱えず、それぞれに設定が要る。リンクの書き換えに esbuild の plugin が要り、いまの 1 行の build コマンドがスクリプトになる。すべてのコマンドが、起動のたびに 413 KB 余分に読む。
+- 欠点: vitest と `tsc` は `.md` の import をそのままでは扱えず、それぞれに設定が要る。リンクの書き換えに esbuild の plugin が要り、いまの 1 行の build コマンドがスクリプトになる。すべてのコマンドが、起動のたびに 413 KB 余分に読む。Markdown を文字列に持つ TS を生成すれば設定と plugin は要らないが、起動の負担は残る。
 
 #### 案 1-C: `dist/reference/` にファイルとして置く（推奨）
 
@@ -115,7 +115,7 @@ skill は `.krs.style` を作らないので、写しには `style.md` を入れ
 
 - 資料は英語版だけを出す。locale では変えない。
 - `| head` のように読み手が先に閉じたときは、エラーを出さずに終わる。長い出力なので起きやすい。
-- topic 名は CLI の後方互換の約束に入れる。消したり変えたりするときは、古い名前を別名として残す。
+- topic 名は CLI の後方互換の約束に入れる。`agent-surface.json` に topic 名の一覧を足し、`compat.test.ts` が、記録した名前がすべて今も引けることを確かめる。名前を変えるときは、topic の表に古い名前を別名として残す（`DEPRECATIONS` はコマンドとフラグだけを扱うので使わない）。
 
 ### skill の変更
 
@@ -131,31 +131,36 @@ skill は `.krs.style` を作らないので、写しには `style.md` を入れ
 
 | 危険 | 検査 | 走る場所 |
 | --- | --- | --- |
-| 原本の名前が変わり、build が壊れる。リンクの行き先が無い | 原本を書き換えた結果を作り、全リンクの行き先が実在することを確かめる | `reference-docs-check.yml`（docs だけの PR でも走る）、lefthook |
+| 原本の名前が変わり、build が壊れる。リンクの行き先が無い | 原本を書き換えた結果を作り、全リンクの行き先が実在することを確かめる | `reference-docs-check.yml`（docs だけの PR でも走る）、`scripts/` の下の vitest（topic の表や書き換えを変える PR は `ci.yml` がこれで見る）、lefthook |
 | tarball に資料が入っていない。中身が違う | pack した tarball から `karasu reference <topic>` を実行し、書き換えた原本と比べる | `test:pack`（既存の CI の段） |
 | skill が、無い topic や消した `reference/` を指す | `skill-cli-refs` が、`karasu reference` の後の topic 名も照合し、`reference/<name>.md` への参照を落とす | 既存の `skill-cli-refs` の実行場所 |
 
 ### 実装の指針
 
-1 つの PR（`Closes #3015`）で行う。CLI のコマンドだけを先に出すことはできるが、写しを外す変更を同じリリースに入れれば、案 2-C の控えが要らない理由がそのまま成り立つ。
+1〜8 を 1 つの PR（`Closes #3015`）で行う。CLI のコマンドだけを先に出すことはできるが、写しを外す変更を同じリリースに入れれば、案 2-C の控えが要らない理由がそのまま成り立つ。
 
-1. topic の表（名前、原本のパス、1 行の説明）を `packages/cli/src/` に 1 つ置き、コマンド、build、検査がそれを読む。
+1. topic の表（名前、原本のパス、1 行の説明）を `packages/cli/src/` に 1 つ置き、コマンド、build、検査がそれを読む。`skill-cli-refs` が workspace の build なしで読めるよう、`deprecations.ts` と同じく import を持たないモジュールにする。
 2. `packages/cli/scripts/` に、`dist/reference/` を空にしてから作る script を足し、`build` から呼ぶ。`bundledContent` のリンクの書き換えはここへ移す。同梱する資料に `style` が増えるので、`style.md` へのリンクは GitHub ではなく隣のファイルを指す。
 3. `karasu reference` を登録し、`agent-surface.json` と `--help` の例を足す。資料が見つからないときは、理由を言うメッセージで止める。
-4. `files` に `dist/reference/` を足し、`packages/cli/src/packaging.test.ts` と TPL-1681 の記述を合わせる。
-5. skill を変え、`reference/` と `skill-reference-bundle-sync` を削除し、上の検査に置き換える。lefthook、`reference-docs-check.yml` と対の skip、`package.json`、`.claude/rules/spec-audit.md` も同じ PR で直す。
+4. `files` に `dist/reference/` を足し、`packages/cli/src/packaging.test.ts` と TPL-1681 の記述を合わせる。`scripts/ci/publishable-tarball-policy.test.ts` は、出荷するディレクトリに余計なファイルを置いて tarball に入らないかを見るので、pack のたびに作り直すディレクトリとして `dist/app/` と同じ除外（`REFILLED_ON_PACK`）に足す。
+5. skill を変え、`reference/` と `skill-reference-bundle-sync` を削除し、上の検査に置き換える。消したものを指す次の箇所も同じ PR で直す。
+   - 検査の登録: lefthook（`skill-cli-refs` の glob に topic の表も足す）、`scripts/ci/lefthook-ci-parity.test.ts` の表、`reference-docs-check.yml` と対の skip、`package.json`
+   - テスト: `packages/cli/src/skill.test.ts`（`reference/syntax.md` が入ることを見ている）
+   - 規則と手順: `.claude/rules/spec-audit.md`、`.claude/rules/changesets.md`、`.claude/skills/branch-review/SKILL.md`、`docs/release.md`
+   - 文書: `docs/guide/reverse-engineering-with-ai.md` と `.ja.md`、TPL-3103
+   - ADR-2901 と ADR-3103 の `assumptions`: 消したスクリプトを指すものを、移した先へ付け替える（残すと `adr:check-assumptions` が落ちる。本文は変えない）
 6. `docs/tools/cli.md` と `cli.ja.md`、`packages/cli/README.md`、`packages/skills/README.md` に書く。
-7. changeset は `karasu`（minor）と `karasu-skills`（minor）。`.claude/rules/changesets.md` に、`docs/spec/` だけの変更は次の `karasu` のリリースに自動で入ることを足す。
+7. changeset は `karasu`（minor）と `karasu-skills`（minor）。`.claude/rules/changesets.md` の `packages/skills` の行から reference を外し、`docs/spec/` だけの変更は次の `karasu` のリリースに自動で入ることを足す。
 8. AT: `docs/acceptance/` に新規ファイル。
    - 自動: 一覧、各 topic の内容、知らない topic、途中で閉じる読み手、tarball からの実行、リンクの解決
    - 手動: karasu の外の repo で 2 つの skill を動かし、保存した資料をエージェントと subagent が読めること
-   - AT-2912 と AT-3103 のうち `reference/` を前提にした項目を、新しい形に合わせる
-9. ADR 昇格: 新しい ADR が ADR-2901 の 4 節（同梱の reference）と ADR-3103 を改める。2 つの ADR の `assumptions` のうち、消したスクリプトを指すものを付け替える。本 Design Doc は同じ PR で削除する。
+   - AT-2912、AT-2932、AT-3103 のうち `reference/` を前提にした項目を、新しい形に合わせる
+9. ADR 昇格: 実装 PR のマージ後に、別の PR で行う。新しい ADR が ADR-2901 の 4 節（同梱の reference）と 5 節（検査の表）、ADR-3103 を改め、本 Design Doc を同じ PR で削除する。
 
 ### 影響範囲・マイグレーション
 
 - 既存ユーザーへの影響: 入れてある skill はそのまま動く。新しい skill は、写しの代わりに新しい CLI を要求するが、版の下限を見る仕組みは今と同じである。
-- 大きさ: `karasu` は展開後に約 413 KB 増え、依存の `karasu-skills` は約 730 KB 減る。合わせると小さくなる。
+- 大きさ: `karasu` は展開後に約 413 KB 増え、依存の `karasu-skills` は約 700 KB 減る。合わせると小さくなる。
 
 ## 未解決の問い / 決めないこと
 
