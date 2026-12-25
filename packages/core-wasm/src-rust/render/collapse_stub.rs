@@ -5,10 +5,10 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use super::edge_key::edge_key;
 use super::layout_options::DiffStates;
-use super::view_slice::{Card, CardEdge, KrsNode};
 use crate::ordered_map::OrderedMap;
+use crate::view::edge_key::edge_key;
+use crate::view::model::{Card, CardEdge, KrsNode};
 
 /// The stub each folded id is drawn as.
 pub type Stubs = HashMap<String, String>;
@@ -128,8 +128,8 @@ pub fn with_folded<'a>(states: &'a DiffStates, folded: &DiffStates) -> Cow<'a, D
 
 #[cfg(test)]
 mod tests {
-    use super::super::view_slice::samples::edges;
     use super::*;
+    use crate::view::model::samples::edges;
 
     #[test]
     fn the_edges_of_folded_cards_meet_on_the_stub() {

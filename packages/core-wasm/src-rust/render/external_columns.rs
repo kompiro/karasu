@@ -8,7 +8,7 @@ use super::layer_assignment::{EXTERNAL, system_tier};
 use super::layout_constants::CONTAINER_PADDING;
 use super::layout_types::{ContainerRect, Nodes};
 use super::resolved_styles::{Column, LayoutHints};
-use super::view_slice::{CardEdge, KrsNode};
+use crate::view::model::{CardEdge, KrsNode};
 
 const EXTERNAL_SIDE_GAP: f64 = 100.0;
 const EXTERNAL_STACK_GAP: f64 = 24.0;

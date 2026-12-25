@@ -19,8 +19,9 @@ use super::node_style::resolve_node_style;
 use super::palette::Theme;
 use super::port_frame::{NodePorts, Ports};
 use super::resolved_styles::{EdgeDirection, ResolvedStyles};
-use super::view_slice::Model;
 use crate::ordered_map::OrderedMap;
+pub use crate::view::krs_file::Membership;
+use crate::view::model::Model;
 
 pub struct LayoutOptions<'a> {
     pub model: &'a Model,
@@ -36,8 +37,6 @@ pub struct LayoutOptions<'a> {
     pub render: &'a RenderOptions,
 }
 
-/// The groups of each node, by its id or its path.
-pub type Membership = OrderedMap<String, Vec<String>>;
 /// The state of each edge between two revisions, by the keys of `edge_key.rs`.
 pub type DiffStates = OrderedMap<String, String>;
 

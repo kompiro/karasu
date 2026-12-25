@@ -9,8 +9,8 @@ use super::layer_layout_logics::{Size, grid_column_count};
 use super::layout_constants::{CONTAINER_LABEL_HEIGHT, CONTAINER_PADDING, GHOST_MARGIN};
 use super::layout_measure::{CardInput, CardMaker, make_layout_node};
 use super::layout_types::{BandSide, ContainerRect, FrameDetail, Nodes};
-use super::view_slice::{EdgeAt, KrsNode};
 use crate::ordered_map::OrderedMap;
+use crate::view::model::{EdgeAt, KrsNode};
 
 const GHOST_ROW_GAP: f64 = 60.0;
 
@@ -251,7 +251,10 @@ impl BandBox<'_> {
                 source_path: Some(source_path),
                 ..CardInput::default()
             };
-            nodes.set(key.into(), make_layout_node(node, key, input));
+            nodes.set(
+                key.into(),
+                make_layout_node(maker.options.model, node, key, input),
+            );
         };
         let first = &self.rows[0][0];
         if self.rows.len() == 1 && self.rows[0].len() == 1 {

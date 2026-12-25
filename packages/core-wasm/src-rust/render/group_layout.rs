@@ -5,8 +5,8 @@ use std::collections::{HashMap, HashSet};
 use super::group_collapse::GroupIndex;
 use super::layer_assignment::Layers;
 use super::layout_options::Membership;
-use super::view_slice::CardEdge;
 use crate::ordered_map::OrderedMap;
+use crate::view::model::CardEdge;
 
 pub struct GroupedNode<'a> {
     pub id: &'a str,
@@ -468,8 +468,8 @@ fn place_rank_bands(
 
 #[cfg(test)]
 mod tests {
-    use super::super::view_slice::samples::edges;
     use super::*;
+    use crate::view::model::samples::edges;
 
     fn nodes<'a>(ids: &[(&'a str, &'a str)]) -> Vec<GroupedNode<'a>> {
         let node = |&(id, group): &(&'a str, &'a str)| GroupedNode {

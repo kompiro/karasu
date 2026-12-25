@@ -3,6 +3,8 @@
 
 use serde::Deserialize;
 
+use crate::view::deploy_model::DeployUnit;
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeployViewSlice {
@@ -31,31 +33,6 @@ pub struct DeployContainer {
 
 /// The one kind whose containers stand together, below the others.
 pub const JOB_KIND: &str = "job";
-
-/// `DeployNode` of `types/ast.ts`.
-#[derive(Debug, Default, Deserialize)]
-pub struct DeployUnit {
-    pub kind: String,
-    pub id: String,
-    pub label: Option<String>,
-    pub properties: DeployUnitProperties,
-}
-
-#[derive(Debug, Default, Deserialize)]
-pub struct DeployUnitProperties {
-    pub runtime: Option<String>,
-    #[serde(rename = "type")]
-    pub store_type: Option<String>,
-    pub image: Option<String>,
-    pub schedule: Option<String>,
-}
-
-impl DeployUnit {
-    /// The label, or the id where the author gave none.
-    pub fn name(&self) -> &str {
-        self.label.as_ref().unwrap_or(&self.id)
-    }
-}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

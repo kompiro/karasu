@@ -133,24 +133,27 @@ export function tableOf() {
     if (!places.has(row)) places.set(row, rows.push(row) - 1);
     return places.get(row);
   };
-  return { rows, placeOf };
+  return { rows, placeOf, has: (row) => places.has(row) };
 }
 
-/** What `KrsNode` of `view_slice.rs` has of a node that is no card. */
+/** What `KrsNode` of `model.rs` has of a node that is no card. */
 const outlineOf = ({ kind, id, label, annotations }) => ({ kind, id, label, annotations });
 
 /** What `KrsNode` has of a card. */
-function cardOf(node) {
+function cardOf(node, storageAt) {
   const { description, links, role, resources, capabilities } = node.properties;
   return {
     ...outlineOf(node),
     tags: node.tags,
     hasChildren: node.children.length > 0,
-    properties: { description, links, role, resources, capabilities },
+    properties: {
+      ...{ description, links, role, capabilities },
+      resources: resources?.map(storageAt),
+    },
   };
 }
 
-/** What `KrsEdge` of `view_slice.rs` has of an edge. */
+/** What the drawing reads of an edge: `KrsEdge` of `model.rs`. */
 function edgeOf(edge) {
   const { from, to, target, label, kind, tags, cyclic } = edge;
   const { description, links, facets, canonicalId, syntheticLabel } = edge;
@@ -223,6 +226,7 @@ export function pageOf(viewSlice, styles, options = {}) {
 
   const nodes = tableOf();
   const edges = tableOf();
+  const storages = tableOf();
   const nodesAt = (list) => list.map(nodes.placeOf);
   const edgesAt = (list) => list.map(edges.placeOf);
   const withNode = (ghost) => ({ ...ghost, node: nodes.placeOf(ghost.node) });
@@ -269,7 +273,7 @@ export function pageOf(viewSlice, styles, options = {}) {
   // The table grows by the children of the nodes the loop comes by.
   for (const node of nodes.rows) {
     rows.push({
-      ...(cardNodes.has(node) ? cardOf(node) : outlineOf(node)),
+      ...(cardNodes.has(node) ? cardOf(node, storages.placeOf) : outlineOf(node)),
       children: nodesAt(childrenOf(node)),
       edges: edgesAt(edgesIn(node)),
     });
@@ -287,7 +291,7 @@ export function pageOf(viewSlice, styles, options = {}) {
   };
   return {
     viewSlice: slice,
-    model: { nodes: rows, edges: edges.rows.map(edgeOf) },
+    model: { nodes: rows, edges: edges.rows.map(edgeOf), storages: storages.rows },
     styles: stylesOf(styles, {
       cards: cards.map(withIds),
       frames: frames.map(({ node, path }) => ({ path, ids: [node.id] })),

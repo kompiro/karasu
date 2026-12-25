@@ -7,8 +7,8 @@ use super::geometry::{Rect, by_value};
 use super::layer_assignment::{EdgeDirections, Layers, direction_of};
 use super::layout_constants::Gaps;
 use super::resolved_styles::{Column, EdgeDirection, LayoutHints};
-use super::view_slice::CardEdge;
 use crate::ordered_map::OrderedMap;
+use crate::view::model::CardEdge;
 
 /// The most columns a layer takes without a hint.
 pub const GRID_COLUMN_CAP: usize = 5;
@@ -231,8 +231,8 @@ fn apply_edge_direction_within_layer<'a>(
 #[cfg(test)]
 mod tests {
     use super::super::layout_constants::DisplayMode;
-    use super::super::view_slice::samples::edges;
     use super::*;
+    use crate::view::model::samples::edges;
 
     #[derive(Default)]
     struct Case {

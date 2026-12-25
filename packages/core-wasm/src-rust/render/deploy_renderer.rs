@@ -10,7 +10,7 @@ use super::layout_options::{LayoutOptions, RenderOptions};
 use super::resolved_styles::ResolvedStyles;
 use super::svg_builder::Element;
 use super::svg_renderer::Drawing;
-use super::view_slice::Model;
+use crate::view::model::Model;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

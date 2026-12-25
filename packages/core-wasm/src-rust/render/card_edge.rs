@@ -2,10 +2,10 @@
 
 use std::borrow::Cow;
 
-use super::edge_key::{edge_diff_key, edge_key};
 use super::layout_options::DiffStates;
 use super::layout_types::LayoutEdge;
-use super::view_slice::{CardEdge, EdgeAt, KrsEdge, Model};
+use crate::view::edge_key::{edge_diff_key, edge_key};
+use crate::view::model::{CardEdge, EdgeAt, KrsEdge, Model};
 
 /// What names an edge across two revisions.
 pub struct DiffIdentity<'a> {

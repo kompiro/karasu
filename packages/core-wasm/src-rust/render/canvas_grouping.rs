@@ -10,7 +10,8 @@ use super::layout_grouping::{
     overlay_states,
 };
 use super::layout_options::{DiffStates, LayoutOptions, Membership};
-use super::view_slice::{Card, CardEdge, ViewSlice};
+use crate::view::model::{Card, CardEdge};
+use crate::view::view_slice::ViewSlice;
 
 pub struct CanvasGrouping<'a> {
     pub nodes: Vec<Card<'a>>,

@@ -8,9 +8,10 @@ use super::edge_routing_bundles::mark_parallel_bundles;
 use super::geometry::Rect;
 use super::layout_types::{LayoutEdge, LayoutNode, Nodes};
 use super::port_frame::{Ports, seat_straight_ends};
-use super::view_slice::{EdgeAt, KrsNode, Model, NodeAt, ViewSlice};
 use crate::group_key::boundary_scope_key;
 use crate::ordered_map::OrderedMap;
+use crate::view::model::{EdgeAt, KrsNode, Model, NodeAt};
+use crate::view::view_slice::ViewSlice;
 
 /// The key of a card of the root view: two systems may have one of the same id.
 pub fn card_key(system: &str, id: &str) -> String {

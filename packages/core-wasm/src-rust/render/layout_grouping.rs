@@ -12,10 +12,11 @@ use super::layer_assignment::system_tier;
 use super::layout_options::{DiffStates, LayoutOptions, Membership, RenderOptions};
 use super::layout_types::GroupAxis;
 use super::resolved_styles::{LayoutHints, ResolvedStyles};
-use super::view_slice::{Card, CardEdge, ExpandedFrame, KrsNode};
 use crate::group_key::{boundary_scope_key, scoped_boundary_group_id};
 use crate::ordered_map::OrderedMap;
 use crate::parser::node_path::{node_path_ref_id, parse_node_path_ref_id};
+use crate::view::model::{Card, CardEdge, KrsNode};
+use crate::view::view_slice::ExpandedFrame;
 
 /// Where a canvas is in the model.
 pub struct CanvasScope<'a> {

@@ -4,7 +4,7 @@
 use super::collapse_stub::{Folded, Stubs, fold_edges, make_stub_node};
 use super::layer_assignment::is_infra_kind;
 use super::layout_options::DiffStates;
-use super::view_slice::{Card, CardEdge};
+use crate::view::model::{Card, CardEdge};
 
 pub const CATEGORY_STUB_TAG: &str = "__category_stub__";
 

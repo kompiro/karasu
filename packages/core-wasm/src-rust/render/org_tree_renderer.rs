@@ -21,6 +21,7 @@ use super::svg_number::coordinate;
 use crate::group_key::{names_team, team_key};
 use crate::ordered_map::OrderedMap;
 use crate::parser::node_path::node_path_ref_id;
+use crate::view::org_model::{OrgModel, OrgNode, OrgNodeAt, OrgNodeKind, Organization};
 
 const TEAM_W: f64 = 180.0;
 const TEAM_H: f64 = 64.0;
@@ -40,10 +41,7 @@ const FONT: &str = "system-ui, sans-serif";
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OrgTreeCall {
-    /// Every team and member. A table, so that a deep organization is no deep JSON.
-    nodes: Vec<OrgNode>,
-    /// The teams of the top: the id of the organization, and the place in `nodes`.
-    top_teams: Vec<(String, usize)>,
+    org: OrgModel,
     /// By the key of a team, or by an id for every team that has it.
     expanded_team_ids: HashSet<String>,
     /// Whether every team is drawn as an expanded one.
@@ -66,34 +64,6 @@ struct TreeStyles {
     layout_hints: OrderedMap<String, LayoutHints>,
     /// By the path of the team, with an entry for each team the styles know.
     org_layout_hints_by_path: OrderedMap<String, LayoutHints>,
-}
-
-/// A team or a member, with the fields of both.
-#[derive(Deserialize)]
-struct OrgNode {
-    kind: Kind,
-    id: String,
-    label: Option<String>,
-    #[serde(default)]
-    owns: Vec<Vec<String>>,
-    slack: Option<String>,
-    github: Option<String>,
-    /// Places in the same table.
-    #[serde(default)]
-    children: Vec<usize>,
-}
-
-#[derive(Clone, Copy, PartialEq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Kind {
-    Team,
-    Member,
-}
-
-impl OrgNode {
-    fn name(&self) -> &str {
-        self.label.as_ref().unwrap_or(&self.id)
-    }
 }
 
 /// A team on the canvas.
@@ -246,7 +216,12 @@ fn card_group(id: &str, path_id: &str, at: Point, is_team: bool) -> Element {
 impl OrgTreeCall {
     pub fn run(self) -> String {
         let palette = self.theme.palette();
-        if self.top_teams.is_empty() {
+        if self
+            .org
+            .organizations
+            .iter()
+            .all(|own| own.teams.is_empty())
+        {
             let width = 200.0;
             let text = empty_text(width, FONT, palette).attr("font-size", 13.0);
             let text = text.text(self.empty_labels.org_no_teams());
@@ -289,21 +264,20 @@ impl OrgTreeCall {
     /// The teams, each before those in it, in the order they are drawn in.
     fn list_teams(&self) -> Vec<TreeNode<'_>> {
         let mut trees: Vec<TreeNode> = Vec::new();
-        let top_teams = self.top_teams.iter().rev();
-        let mut next: Vec<(usize, Above)> = top_teams
-            .map(|(organization, at)| (*at, Above::Organization(organization)))
-            .collect();
+        let mut next: Vec<(OrgNodeAt, Above)> = Vec::new();
+        for Organization { id, teams, .. } in self.org.organizations.iter().rev() {
+            next.extend(teams.iter().rev().map(|&at| (at, Above::Organization(id))));
+        }
         while let Some((at, above)) = next.pop() {
             let place = trees.len();
             if let Above::Team(parent) = above {
                 trees[parent].children.push(place);
             }
-            let team = &self.nodes[at];
-            let children = || team.children.iter().copied();
-            let teams = children().filter(|&at| self.nodes[at].kind == Kind::Team);
+            let team = &self.org[at];
+            let teams = self.org.children_of_kind(at, OrgNodeKind::Team);
             next.extend(teams.rev().map(|at| (at, Above::Team(place))));
-            let members = children().map(|at| &self.nodes[at]);
-            let members: Vec<_> = members.filter(|node| node.kind == Kind::Member).collect();
+            let members = self.org.children_of_kind(at, OrgNodeKind::Member);
+            let members: Vec<_> = members.map(|at| &self.org[at]).collect();
             // Only a team with members can be seen to be expanded.
             let grid = (!members.is_empty()).then(|| path_of(&trees, above, &team.id));
             let grid = grid.filter(|path| self.is_expanded(path));
@@ -517,26 +491,27 @@ impl OrgTreeCall {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
-    /// A chain of teams, each with one member.
+    /// An organization with one top team, the first of a chain of teams, each with one
+    /// member.
     fn chain(depth: usize) -> OrgTreeCall {
-        let nodes = (0..depth * 2).map(|at| OrgNode {
-            kind: if at < depth { Kind::Team } else { Kind::Member },
-            id: format!("n{at}"),
-            label: None,
-            owns: Vec::new(),
-            slack: None,
-            github: None,
-            children: match at {
+        let nodes = (0..depth * 2).map(|at| {
+            let children = match at {
                 _ if at + 1 < depth => vec![at + depth, at + 1],
                 _ if at < depth => vec![at + depth],
                 _ => Vec::new(),
-            },
+            };
+            let kind = if at < depth { "team" } else { "member" };
+            json!({"kind": kind, "id": format!("n{at}"), "children": children})
         });
+        let nodes: Vec<_> = nodes.collect();
+        let organizations = json!([{"id": "acme", "teams": [0]}]);
+        let org = json!({"organizations": organizations, "nodes": nodes});
         OrgTreeCall {
-            nodes: nodes.collect(),
-            top_teams: vec![("acme".into(), 0)],
+            org: serde_json::from_value(org).unwrap(),
             expanded_team_ids: HashSet::from(["n0".to_string()]),
             for_export: false,
             styles: None,
@@ -580,7 +555,8 @@ mod tests {
     fn a_key_expands_one_team_and_an_id_every_team_that_has_it() {
         let paths_of = |expanded: &str| {
             let mut call = chain(1);
-            call.top_teams = vec![("a".into(), 0), ("b".into(), 0)];
+            let organizations = json!([{"id": "a", "teams": [0]}, {"id": "b", "teams": [0]}]);
+            call.org.organizations = serde_json::from_value(organizations).unwrap();
             call.expanded_team_ids = HashSet::from([expanded.to_string()]);
             let svg = call.run();
             ["a.n0.n1", "b.n0.n1"].map(|path| svg.contains(&format!(r#"data-node-path="{path}""#)))

@@ -6,7 +6,7 @@ use super::geometry::Rect;
 use super::layout_grouping::CanvasScope;
 use super::layout_options::{FacetOverlay, Membership};
 use super::svg_builder::Element;
-use super::view_slice::KrsNode;
+use crate::view::model::KrsNode;
 
 /// The facets the cards folded into each stub were in, in the order of the
 /// overlay. A card is looked up by its path: one elsewhere may have its id.

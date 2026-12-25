@@ -20,6 +20,7 @@ use crate::render::render_call::{RenderAnswer, RenderCall};
 use crate::render::routing_call::{RoutingAnswer, RoutingCall};
 use crate::render::team_dependency_graph::TeamGraphCall;
 use crate::tokens::{Token, TokenType};
+use crate::view::system_pages::{SystemPagesAnswer, SystemPagesCall};
 
 #[derive(Serialize)]
 pub struct Probe {
@@ -125,6 +126,10 @@ pub fn org_tree(input: &str) -> Result<String, String> {
 
 pub fn team_graph(input: &str) -> Result<String, String> {
     of_json(input, TeamGraphCall::run)
+}
+
+pub fn system_pages(input: &str) -> Result<SystemPagesAnswer, String> {
+    of_json(input, SystemPagesCall::run)
 }
 
 #[cfg(test)]

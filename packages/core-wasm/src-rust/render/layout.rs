@@ -43,7 +43,8 @@ use super::layout_result::{Layout, LayoutResult, LayoutRun};
 use super::layout_types::{ContainerRect, ExpandedFrames, LayoutEdge, Nodes};
 use super::mutual_pair::apply_mutual_pairs;
 use super::resolved_styles::LayoutHints;
-use super::view_slice::{Card, KrsNode, ViewSlice};
+use crate::view::model::{Card, KrsNode};
+use crate::view::view_slice::ViewSlice;
 
 pub fn layout(view: &ViewSlice, options: &LayoutOptions) -> Layout {
     let model = options.model;

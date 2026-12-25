@@ -7,7 +7,8 @@ use super::geometry::{Bounds, Rect, by_value, value_key};
 use super::layout_constants::{CONTAINER_LABEL_HEIGHT, CONTAINER_PADDING, GHOST_MARGIN};
 use super::layout_reservations::FrameSides;
 use super::layout_types::{ContainerRect, FrameDetail, LayoutEdge, Nodes};
-use super::view_slice::{KrsNode, Model, ViewSlice};
+use crate::view::model::{KrsNode, Model};
+use crate::view::view_slice::ViewSlice;
 
 /// Moves everything right and down as far as it lacks room at the left and top.
 pub fn normalize_coordinates(
