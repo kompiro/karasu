@@ -12,7 +12,7 @@ scope:
 assumptions:
   - "symbol: packages/core/src/view/anchored-edges.ts :: collectAnchoredPeerEdges"
   - "symbol: packages/core/src/view/anchored-edges.ts :: withChildAnchoredEdges"
-  - "symbol: packages/core/src/resolver/edge-warnings.ts :: detectEdgeEndpointsNotAtScope"
+  - "symbol: packages/core/src/resolver/edge-scope-warnings.ts :: detectEdgeEndpointsNotAtScope"
   - "grep: packages/core/src/renderer/layout-multi-system.ts :: withChildAnchoredEdges"
   - "grep: docs/spec/syntax.md :: Edges inside a service block"
 ---

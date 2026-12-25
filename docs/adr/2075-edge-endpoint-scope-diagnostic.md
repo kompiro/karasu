@@ -21,7 +21,7 @@ scope:
     - i18n
     - lsp
 assumptions:
-  - "symbol: packages/core/src/resolver/edge-warnings.ts :: detectEdgeEndpointsNotAtScope"
+  - "symbol: packages/core/src/resolver/edge-scope-warnings.ts :: detectEdgeEndpointsNotAtScope"
   - "grep: packages/core/src/types/warnings.ts :: edge-endpoint-not-at-scope"
   - "symbol: packages/core/src/view/view-extract.ts :: extractRootSystemView"
   - "symbol: packages/core/src/view/unassigned-system.ts :: withUnassignedSystem"
