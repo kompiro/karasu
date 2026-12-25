@@ -58,8 +58,8 @@ ADR-2562 の同値の規則と、`.vscode-test.mjs` が stable を追うこと�
 
 - **上限が動くのは ExTester の bump のときだけである。** `@types/vscode` の公開を起点にすると、上限が追いつく前の提案を
   毎回 close することになる
-- **条件に合う `@types/vscode` が bump の後に出ても、次の bump まで待つ。** ExTester は 11 月下旬から 1〜2 週間おきに出て
-  いるので、受け入れられる遅れである。ExTester の公開が止まれば floor も止まる
+- **条件に合う `@types/vscode` が bump の後に出ても、次の bump まで待つ。** ExTester は 11 月下旬からほぼ毎週出ているので、
+  受け入れられる遅れである。ExTester の公開が止まれば floor も止まる
 - **floor は VS Code の stable より少し遅れるが、失うものは小さい。** 新しい VS Code での動作は `.vscode-test.mjs` の
   stable が確かめている。floor が決めるのは、型検査に使う API の版と、入れられる最も古い VS Code である
 - **`ignore` は `update-types` を付けて書く。** GitHub の文書は `ignore` を security update にも効くオプションとしている。
