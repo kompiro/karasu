@@ -49,19 +49,19 @@ publish 対象パッケージを追加・変更するとき、以下を確認す
 - [ ] `files` がディレクトリまるごとの glob（`["dist"]`）になっていないか。単一バンドルなら `dist/index.js` のように成果物そのものを列挙する
 - [ ] `bin` / `main` / `module` / `exports` / `types` が指す全ファイルが `files` に含まれているか
 - [ ] tarball にテスト JS（`*.test.js`）・テスト型定義・不要な sourcemap・dev 専用ファイルが含まれていないか [guard: `scripts/ci/publishable-tarball-policy.test.ts`]
-- [ ] `dist/` に stale な emit を混ぜた状態で `npm pack --dry-run` しても、配布物が変わらないか（決定論性）
+- [ ] `dist/` に stale な emit を混ぜた状態で `npm pack --dry-run` しても、配布物が変わらないか（決定論性） [guard: `scripts/ci/publishable-tarball-policy.test.ts`]
 
 ## 既知の対処パターン
 
 - **`files` を成果物ファイル単位で列挙する**（#1681 の修正パターン）。esbuild 単一バンドルなら `files: ["dist/index.js", "THIRD_PARTY_NOTICES.md"]`。`dist/` の中身に依存せず決定論的になる
 - `package.json` の `files` / `bin` を読み、退行を検出する**ユニットテスト**を置く（`packages/cli/src/packaging.test.ts`）。`files` が再びディレクトリ glob に戻る、bin の指す先が `files` から外れる、を assert で防ぐ
-- build を `dist/` の clean から始める（`rm -rf dist && …`）と dev の hygiene は上がるが、`files` 限定ほど決定論性は強くない。両者は併用可
+- build を `dist/` の clean から始める（`rm -rf dist && …`）と dev の hygiene は上がるが、`files` 限定ほど決定論性は強くない。両者は併用可。`files` をファイル単位で書けないパッケージ（core）は、`prepack` で空にしてから build する（#3797）
 - 複数成果物を tsc で出すパッケージ（core 等）は `tsconfig.build.json` で `*.test.ts` を `exclude` し、emit 対象を絞る
 - **配布用 build に専用 entry を持たせ、読まれない部品を build 時に締め出す**（#3138）。`karasu serve` はエディタを表示しないので、serve 用 build の entry（`packages/app/src/serve-main.tsx`）は Monaco を読まない。`vite.serve.config.ts` の plugin が module graph に `monaco-editor` が入ったら build を失敗させるので、import が 1 つ増えても黙って 16MB に戻らない
 
 ## 関連テスト
 
-- `scripts/ci/publishable-tarball-policy.test.ts` — チェックリスト 4 のガード。private でない workspace パッケージを列挙し、`files` が出荷するディレクトリにテスト JS / TS・spec・テスト型定義・sourcemap の probe を置いて `pnpm pack --dry-run` に入るかを見る。覆うのはこの名前の付くファイル種別だけで、任意の dev 専用ファイル（スクリプト・設定など）は名前を置けないためガードの外（判断で確認する）。`karasu-vscode` は private で npm に出さず、`.vsix` の中身は `.vscodeignore` が決めるので、このガードの対象集合に入らない。チェックリスト 5 項目目（stale な emit）はこのテストの外で、印なしのまま残る。`@karasu-tools/core` は `files` に `dist` をまるごと載せ、`prepack` は `dist/` を空にせず上から build するので、同じ列挙で `dist/` に sentinel を置くガードは初日から赤い。緑にするには core の `prepack` か `files` を変える（リリースの変更で High）ので、扱いを [#3797](https://github.com/kompiro/karasu/issues/3797) で決める。いまの `release.yml` は fresh checkout から publish するので、この穴は作業ツリーからの publish でだけ現れる
+- `scripts/ci/publishable-tarball-policy.test.ts` — チェックリスト 4 のガード。private でない workspace パッケージを列挙し、`files` が出荷するディレクトリにテスト JS / TS・spec・テスト型定義・sourcemap の probe を置いて `pnpm pack --dry-run` に入るかを見る。覆うのはこの名前の付くファイル種別だけで、任意の dev 専用ファイル（スクリプト・設定など）は名前を置けないためガードの外（判断で確認する）。`karasu-vscode` は private で npm に出さず、`.vsix` の中身は `.vscodeignore` が決めるので、このガードの対象集合に入らない。チェックリスト 5 項目目（stale な emit）は、同じ列挙のうち git が無視するディレクトリ（build の出力）に、消えた module の emit に見立てたファイルを置いて見る。pack がそのディレクトリを空にしてから詰め直すパッケージだけを、理由つきの表で除く。`@karasu-tools/core` は `files` に `dist` をまるごと載せるので、`prepack` が `dist/` を空にしてから build し、テストは core の `prepack` を実際に走らせて確かめる（[#3797](https://github.com/kompiro/karasu/issues/3797)）。git が追跡するディレクトリ（`icons` など）は、残ったファイルが `git status` に出るので対象にしない
 - `packages/cli/src/packaging.test.ts` — `files` がバンドルとプレビュー app（`dist/app/`）に固定され、`bin` がその成果物を指すことの回帰ガード
 - `packages/cli/pack/serve-from-tarball.test.ts`（`pnpm --filter ./packages/cli run test:pack`）— 実際の tarball の中身を検査する（app が入る、sourcemap と Pages 専用ファイルと Monaco の worker が入らない）。#3017 では `karasu serve` が要る app の build が tarball に入っていなかった
 - `scripts/skills/karasu-skills-package.test.ts` — `karasu-skills packed tarball` で実際に pack した tarball を検査し、plugin manifest と全 skill のソースが入ること、stamping script とそのバックアップが入らないことを assert する
