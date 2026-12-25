@@ -12,6 +12,7 @@
 
 - スケジュールは weekly / Monday、cooldown は全 semver レベル 7 日（`.github/dependabot.yml`）。
 - 月曜のバッチ起票後にレビュー → マージする。バッチ単位で取り込み判断を ADR に残すことがある。
+- VS Code の floor（`engines.vscode` と `@types/vscode`）は `vscode-extension-tester` の bump に合わせて動かす。`@types/vscode` 単独の version update は `ignore` で止めてある（[ADR-3070](adr/3070-vscode-floor-follows-extester.md)）。手順は `.claude/rules/dependabot.md`「VS Code の floor は `vscode-extension-tester` の bump で動かす」。
 
 ### GitHub Actions の依存（actions.lock）
 
@@ -24,7 +25,7 @@ workflow が使う action は、直接・推移的なものを含めて `.github
 
 ### Security update（GHSA 起因の即時 PR）
 
-Dependabot security update は alert 検知時に即時起票され、`schedule` も `cooldown` も `updates:` の設定も参照しない。月曜以外に Dependabot PR が出ていたら、まず security update かどうかを確認する。
+Dependabot security update は alert 検知時に即時起票され、`schedule` も `cooldown` も参照しない（`ignore` や `groups` など、security update にも効くオプションはある）。月曜以外に Dependabot PR が出ていたら、まず security update かどうかを確認する。
 
 **pnpm workspace で同一 advisory に対して PR が複数起票された場合の処理:**
 

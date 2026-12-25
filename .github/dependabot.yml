@@ -64,6 +64,17 @@ updates:
       radix:
         patterns:
           - "@radix-ui/*"
+    ignore:
+      # VS Code の floor（engines.vscode == @types/vscode）は、最新の
+      # @types/vscode ではなく vscode-extension-tester の bump に合わせて
+      # 差し替え PR で動かす。単独の bump は engines.vscode とずれて必ず落ちる
+      # ので提案させない（ADR-3070）。update-types で書くのは、version update
+      # だけを止めて security update を残すため。
+      - dependency-name: "@types/vscode"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+          - "version-update:semver-patch"
 
   - package-ecosystem: "github-actions"
     directory: "/"
