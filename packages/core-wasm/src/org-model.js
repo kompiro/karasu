@@ -2,7 +2,7 @@
 import { tableOf } from "./page.js";
 
 /** What `OrgNode` has of a team or a member, but for what is in it. */
-export function orgNodeOf({ kind, id, label, annotations, properties }) {
+function orgNodeOf({ kind, id, label, annotations, properties }) {
   const { owns, description, slack, github } = properties;
   return { kind, id, label, annotations, owns, description, slack, github };
 }
