@@ -194,9 +194,7 @@ describe("resolveTranslateCliOptions", () => {
         expect(result).toMatchObject({
           ok: true,
           options: { emitBindings: false, emitCrudDecoration: false },
-          warnings: [
-            `Warning: --emit-bindings / --emit-crud-decoration are only supported with --from openapi or --from db; ignoring.\n`,
-          ],
+          warnings: [{ code: "binding-flags-ignored-for-format", params: {} }],
         });
       },
     );
@@ -206,9 +204,7 @@ describe("resolveTranslateCliOptions", () => {
       expect(result).toMatchObject({
         ok: true,
         options: { emitBindings: false, emitCrudDecoration: false },
-        warnings: [
-          `Warning: --emit-bindings / --emit-crud-decoration are only supported with --from openapi or --from db; ignoring.\n`,
-        ],
+        warnings: [{ code: "binding-flags-ignored-for-format", params: {} }],
       });
     });
 
@@ -220,7 +216,7 @@ describe("resolveTranslateCliOptions", () => {
         ok: true,
         options: { emitBindings: false, emitCrudDecoration: false },
         warnings: [
-          `Warning: --emit-bindings / --emit-crud-decoration are ignored with --granularity operation.\n`,
+          { code: "binding-flags-ignored-for-granularity", params: { granularity: "operation" } },
         ],
       });
     });
@@ -233,7 +229,7 @@ describe("resolveTranslateCliOptions", () => {
         ok: true,
         options: { emitBindings: false, emitCrudDecoration: false },
         warnings: [
-          `Warning: --emit-bindings / --emit-crud-decoration are ignored with --granularity table.\n`,
+          { code: "binding-flags-ignored-for-granularity", params: { granularity: "table" } },
         ],
       });
     });
@@ -324,9 +320,7 @@ describe("resolveTranslateCliOptions", () => {
       expect(result).toEqual({
         ok: false,
         message: `Error: --system value "bad name" is not a valid identifier (letters, digits and _, not starting with a digit)\n`,
-        warnings: [
-          `Warning: --emit-bindings / --emit-crud-decoration are only supported with --from openapi or --from db; ignoring.\n`,
-        ],
+        warnings: [{ code: "binding-flags-ignored-for-format", params: {} }],
       });
     });
   });

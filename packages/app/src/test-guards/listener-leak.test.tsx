@@ -103,13 +103,7 @@ describe("listener-leak check (TPL-1537 item 3)", () => {
   it("sees the native wheel listener of a real app component", () => {
     const { unmount } = render(
       <LocaleProvider initialLocale="en">
-        <PreviewPane
-          svg="<div></div>"
-          diagnostics={[]}
-          nodeMetadata={new Map()}
-          currentFilePath={null}
-          displayRoot={null}
-        />
+        <PreviewPane svg="<div></div>" diagnostics={[]} nodeMetadata={new Map()} />
       </LocaleProvider>,
     );
     expect(trackedListenerCount()).toBeGreaterThan(0);

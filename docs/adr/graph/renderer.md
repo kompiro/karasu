@@ -81,6 +81,7 @@ flowchart TD
     ADR_3155["ADR-3155<br/>ずらしたエッジラベルは既定位置と同じ側に留め、枠の線に掛けない"]
     ADR_3309["ADR-3309<br/>同じ行の経路が stub の席の取り合いで拒否されたとき、最後の候補で席をカードの幅いっぱいま..."]
     ADR_4135["ADR-4135<br/>ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost..."]
+    ADR_4237["ADR-4237<br/>team は organization から始まるパスで引き、チーム間の依存の表示名だけは重な..."]
     ADR_9005["ADR-9005<br/>SVGアイコンファイルの外部インポート方式"]
     ADR_9007["ADR-9007<br/>インタラクティブ SVG レンダリングと NodeDetailPanel"]
     ADR_9015["ADR-9015<br/>全ビュー統合バンドル SVG（buildAllViewsSvg）"]
@@ -128,6 +129,7 @@ flowchart TD
   ADR_2934 --> ADR_2917
   ADR_2934 --> ADR_2550
   ADR_2958 --> ADR_2631
+  ADR_4237 --> ADR_2934
   ADR_9007 --> ADR_9008
   ADR_9007 --> ADR_21
   ADR_9015 --> ADR_22
@@ -230,6 +232,7 @@ flowchart TD
   class ADR_3155 accepted
   class ADR_3309 accepted
   class ADR_4135 accepted
+  class ADR_4237 accepted
   class ADR_9005 accepted
   class ADR_9007 accepted
   class ADR_9015 accepted

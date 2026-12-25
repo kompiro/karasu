@@ -520,3 +520,49 @@ describe("useAppViews — the tab a move to another file lands on", () => {
     expect(location.hash).toBe(hashOf("krs-org-A.T", OTHER));
   });
 });
+
+// #3179: the diagnostics list reads `settledEntryPath` as the model its
+// findings belong to, so a view must not name one it has not compiled yet.
+describe("useAppViews: settledEntryPath", () => {
+  it("is null in every view from the moment another entry opens until it compiles", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(ENTRY, AFTER_SOURCE);
+    await fs.writeFile(COMPARE_FILE, BEFORE_SOURCE);
+    const { result, rerender } = renderHook(
+      ({ entryPath }: { entryPath: string }) =>
+        useAppViews({
+          entryPath,
+          fs,
+          viewPath: [],
+          activeView: "system",
+          selectedDeployBlockId: null,
+          highlightedNodeId: null,
+          displayMode: "shape",
+          theme: "dark",
+          currentFilePath: entryPath,
+          dispatch: () => {},
+          isOrgTreeViewOpen: false,
+          isTeamDependenciesOpen: false,
+          setIsOrgTreeViewOpen: () => {},
+          isEntityViewOpen: false,
+          setIsEntityViewOpen: () => {},
+          compareSource: null,
+          snapshotManager: null,
+          projectRoot: PROJECT_ROOT,
+          swapped: false,
+        }),
+      { initialProps: { entryPath: ENTRY } },
+    );
+    const settled = () => {
+      const { system, deploy, org } = result.current;
+      return [system, deploy, org].map((view) => view.settledEntryPath);
+    };
+    await waitFor(() => expect(settled()).toEqual([ENTRY, ENTRY, ENTRY]), { timeout: 2000 });
+
+    rerender({ entryPath: COMPARE_FILE });
+    expect(settled()).toEqual([null, null, null]);
+    await waitFor(() => expect(settled()).toEqual([COMPARE_FILE, COMPARE_FILE, COMPARE_FILE]), {
+      timeout: 2000,
+    });
+  });
+});

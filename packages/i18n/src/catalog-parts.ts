@@ -3,6 +3,11 @@ import { fileTreeEn, fileTreeJa, type FileTreeTranslations } from "./file-tree.j
 import { firstRunEn, firstRunJa, type FirstRunTranslations } from "./first-run.js";
 import { permalinkEn, permalinkJa, type PermalinkTranslations } from "./permalink.js";
 import { previewEn, previewJa, type PreviewTranslations } from "./preview.js";
+import {
+  translateWarningEn,
+  translateWarningJa,
+  type TranslateWarningTranslations,
+} from "./translate-warning.js";
 import { vscodeEn, vscodeJa, type VscodeTranslations } from "./vscode.js";
 import { physicalRefsEn, physicalRefsJa, type PhysicalRefTranslations } from "./physical-refs.js";
 
@@ -17,7 +22,8 @@ export type PartTranslations = FirstRunTranslations &
   PermalinkTranslations &
   PhysicalRefTranslations &
   FileTreeTranslations &
-  PreviewTranslations;
+  PreviewTranslations &
+  TranslateWarningTranslations;
 
 export const partsEn: PartTranslations = {
   ...firstRunEn,
@@ -27,6 +33,7 @@ export const partsEn: PartTranslations = {
   ...physicalRefsEn,
   ...fileTreeEn,
   ...previewEn,
+  ...translateWarningEn,
 };
 
 export const partsJa: Partial<PartTranslations> = {
@@ -37,4 +44,5 @@ export const partsJa: Partial<PartTranslations> = {
   ...physicalRefsJa,
   ...fileTreeJa,
   ...previewJa,
+  ...translateWarningJa,
 };

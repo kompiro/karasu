@@ -29,7 +29,7 @@ system ECommerce {
 }
 ```
 
-- [x] 警告パネルに `cyclic-dependency` 警告 (`Circular dependency detected: OrderService → PaymentService → OrderService`) が表示される
+- [x] 診断パネルに `cyclic-dependency` 警告 (`Circular dependency detected: OrderService → PaymentService → OrderService`) が表示される
 > ✅ Automated — `packages/e2e/tests/at-0045-cyclic-dependency-detection.spec.ts` › `sync cycle emits warning and marks edges with krs-edge--cyclic`
 
 - [x] 循環エッジ (`OrderService → PaymentService`, `PaymentService → OrderService`) に `class="krs-edge--cyclic"` が付与され、SVG 出力にビルトインスタイルの赤色 (`#EF4444`) が含まれる

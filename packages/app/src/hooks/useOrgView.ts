@@ -149,11 +149,11 @@ export function useOrgView(
         teamDependenciesOpen ? JSON.stringify(orgBase.teamDependencies) : "",
       ].join("\n"),
       // On error keep the prior org metadata (only swap in the stale SVG +
-      // fresh diagnostics), matching the prior per-hook behavior.
+      // this entry's findings), matching the prior per-hook behavior.
       errorState: (svgToShow, prev) => ({
         orgSvg: svgToShow,
         orgDiagnostics: diagnostics,
-        orgWarnings: prev.orgWarnings,
+        orgWarnings: orgBase.warnings,
         nodePathIndex: prev.nodePathIndex,
         systemAnchorPaths: prev.systemAnchorPaths,
         anchorIds: prev.anchorIds,
