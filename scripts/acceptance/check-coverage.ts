@@ -25,8 +25,8 @@ const HELP_TEXT = `Usage: pnpm at:check-coverage [options]
 Surveys docs/acceptance/*.md for deviations from the canonical automation
 marker convention (see .claude/skills/acceptance-test/SKILL.md). Also rejects
 references to docs/design/, which ADR promotion deletes (see
-scripts/acceptance/design-refs.ts), and addresses only one session or PR had (see
-scripts/acceptance/record-addresses.ts).
+scripts/acceptance/design-refs.ts), and addresses only one session, PR or machine
+had (see scripts/acceptance/record-addresses.ts).
 
 The \`\`\`krs blocks embedded in these docs are parsed by \`pnpm lint:krs-fences\`,
 which covers the spec / guide / concepts docs too (see scripts/lint/krs-fences.ts).

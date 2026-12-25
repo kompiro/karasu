@@ -136,11 +136,11 @@ type: product
 
 - [x] AT-M5: 全ビュー bundle が約 600 ms を下回り、差がプロセス間のばらつきより大きい
 
-  > ✅ Automated — `npx tsx scripts/bench/render.ts <dify>/index.krs --runs 5` を 12 段 / 8 段で交互に 3 回。12 段 629.8 / 631.0 / 634.1 ms、8 段 557.4 / 563.4 / 565.0 ms（差 65〜77 ms、ばらつき 4〜8 ms）
+  > 🟡 Partially automated — #2761 での一度きりの計測の記録（reverse した dify のモデルは repo に無く、同じ値は測り直せない。段数を変えるときは `pnpm bench:large-model <dir>` が生成するモデルを `pnpm bench:render <dir>/index.krs --runs 5` で変更前後とも測って比べる）。dify のモデルを 12 段 / 8 段で交互に 3 回。12 段 629.8 / 631.0 / 634.1 ms、8 段 557.4 / 563.4 / 565.0 ms（差 65〜77 ms、ばらつき 4〜8 ms）
 
 - [x] AT-M6: 大きなモデルで、帯から外れるレベルが段数変更で増えていない
 
-  > 🟡 Partially automated — ヘッドレスに測れる数値なので実機確認ではないが、reverse した大きなモデルは repo に無いため CI では回せない。dify モデル（405 drill-down level）を両設定で歩いて `withinAspectBand` を数えた実測値: **8 段 224 / 12 段 224**（同一）、SVG キャンバス面積合計 413.2 / 412.9 Mpx（+0.07%）。帯は目的ではなく退化を止める制約なので（ADR-2593「理由」節）、段数を縮めて払うのは面積だけであることの確認にあたる
+  > 🟡 Partially automated — ヘッドレスに測れる数値なので実機確認ではないが、reverse した大きなモデルは repo に無いため CI では回せない。#2761 での一度きりの計測の記録で、dify モデル（405 drill-down level）を両設定で歩いて `withinAspectBand` を数えた実測値: **8 段 224 / 12 段 224**（同一）、SVG キャンバス面積合計 413.2 / 412.9 Mpx（+0.07%）。帯は目的ではなく退化を止める制約なので（ADR-2593「理由」節）、段数を縮めて払うのは面積だけであることの確認にあたる
 
 ## 手動確認
 

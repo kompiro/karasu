@@ -59,8 +59,11 @@
 
   > ✅ Automated — `packages/e2e/tests/at-1783-inline-share.spec.ts` › `a corrupt #s= link shows the restore-failed banner and opens Project mode`
 
+- [x] M-4: 約 10k 行の大きなモデル（system + deploy）を共有しても、生成 URL から全体が復元され、system の各階層への drill-down と Deploy タブが動くこと
+
+  > ✅ Automated — `packages/e2e/tests/at-1783-inline-share.spec.ts` › `a model of real-world size survives the round trip and still drills down`（`pnpm bench:large-model` と同じ生成モデルに deploy ブロックを足したもの。当初は reverse した Dify のモデルを共有する手動項目だったが、そのモデルは repo に無いので #3717 で置き換えた）
+
 ### 手動確認（CI で検証できない項目）
 
 - [ ] M-1: 実ブラウザで Share → 実際に別アプリへ貼り付け、URL が有効なこと（clipboard の実挙動）。ブラウザ内のクリップボードへの書き込みは AT-F の e2e が見ている。残るのは OS のクリップボードを経由して別アプリに貼る部分
-- [ ] M-4: 実リバース `.krs`（Dify, system + deploy）を共有 → 全ビューに drill-down できること。e2e は小さな合成モデルで同じ経路を通している。実リバースの大きなモデルでの確認は、そのモデルを手元に置いて行う
 - [ ] M-6: クロスブラウザ（特に Safari）でアドレスバーの URL 長が問題にならないこと。Playwright の project は chromium だけなので、Safari では手で確かめる

@@ -1,4 +1,7 @@
+import { generateLargeModel } from "../../core/src/renderer/fixtures/large-model.js";
+import { drillInto } from "../fixtures/drill.js";
 import { expect, test } from "../fixtures/opfs.js";
+import { openViewTab } from "../fixtures/tabs.js";
 import { replaceEditorContent } from "../fixtures/editor.js";
 import {
   bootSharer,
@@ -100,6 +103,32 @@ test.describe("AT-1783 inline share", () => {
     // …and nothing of it reached OPFS: same project list, same file content.
     expect(await opfs.read("/meta/projects.json")).toBe(metaBefore);
     expect(await opfs.read(`/projects/${VISITOR_PROJECT.id}/index.krs`)).toBe(VISITOR_KRS);
+  });
+
+  test("a model of real-world size survives the round trip and still drills down", async ({
+    page,
+    opfs,
+  }) => {
+    // Pasting, parsing and drawing about 10k lines twice takes longer than a small model.
+    test.slow();
+    const krs = `${generateLargeModel()}
+deploy Production {
+  oci "app-server" {
+    runtime "Node.js"
+    realizes Service15
+  }
+}
+`;
+    await bootSharer(page, opfs, krs);
+    const privateUrl = await readPrivateUrl(await openShareDialog(page));
+    await openSharedUrl(page, opfs, privateUrl);
+
+    await drillInto(page, ["Service15", "Service15Domain08"]);
+    // The last use case of the last domain: nothing was cut off on the way down.
+    await expect(page.locator('svg [data-node-id="UseCase04"]')).toBeVisible();
+
+    await openViewTab(page, "Deploy");
+    await expect(page.locator('svg [data-node-id="Service15::app-server"]')).toBeVisible();
   });
 
   test("a corrupt #s= link shows the restore-failed banner and opens Project mode", async ({

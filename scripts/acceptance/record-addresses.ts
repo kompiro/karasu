@@ -6,17 +6,18 @@ import { join } from "node:path";
  *
  * A record is re-read long after the PR that wrote it (TPL-2254). A preview
  * deployment's host dies with the PR, and a worktree path never existed for
- * anyone else. A dev-server command in a record ages too: a dozen records still
- * said `npm run dev` long after the repo moved to pnpm. A manual step says what
+ * anyone else. A machine's absolute path (`/workspaces/...`, a home directory) opens on
+ * that machine only. A dev-server command in a record ages too: a dozen records
+ * still said `npm run dev` long after the repo moved to pnpm. A manual step says what
  * to open and what to expect; where to run it is the PR's Preview URL or a local
  * checkout. `design-refs.ts` holds the same rule for `docs/design/`.
  *
- * Not read: a machine's absolute path (`/workspaces/...`), and `wrangler pages dev`
- * and a bare `vite preview`, which records discuss as a subject (what the e2e server
- * does not serve) rather than run as a step.
+ * Not read: `wrangler pages dev` and a bare `vite preview`, which records discuss as
+ * a subject (what the e2e server does not serve) rather than run as a step, and
+ * `/tmp/...`, where a step writes its own output.
  */
 
-type RecordAddressKind = "preview-host" | "session-path" | "dev-server-command";
+type RecordAddressKind = "preview-host" | "session-path" | "machine-path" | "dev-server-command";
 
 export interface RecordAddressFinding {
   file: string;
@@ -46,6 +47,12 @@ const PATTERNS: readonly (readonly [RecordAddressKind, RegExp])[] = [
   // A name after the `/` is what makes it a session's path: `.claude/worktrees/`
   // and `.claude/worktrees/<branch>` only say where worktrees go.
   ["session-path", /(?<![\w-])(?:\.claude\/worktrees|\.worktrees)\/[\w.-][^\s`"')]*/g],
+  // A root that differs per machine, then a name. The lookbehind keeps
+  // `docs-site/home/en.md` out; a worktree path below the root is the row above's.
+  [
+    "machine-path",
+    /(?<![\w.-])(?:\/(?:workspaces|home|Users)\/|[A-Za-z]:\\Users\\)(?![^\s`"')]*\.?worktrees\/[\w.-])[\w.-][^\s`"')]*/g,
+  ],
   ["dev-server-command", SERVER_SCRIPT],
   ["dev-server-command", SERVER_TOOL],
 ];
@@ -79,6 +86,8 @@ export function analyzeRecordAddresses(repoRoot: string): RecordAddressFinding[]
 const ADVICE: Record<RecordAddressKind, string> = {
   "preview-host": "put the preview URL in the PR body, not in the record",
   "session-path": "this path existed in one session; say what to open instead",
+  "machine-path":
+    "only one machine has this path; name a model in the repo or one a script generates (pnpm bench:large-model)",
   "dev-server-command": "write what to open and what to expect, not how to start the server",
 };
 

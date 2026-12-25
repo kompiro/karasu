@@ -46,10 +46,10 @@ system view の dep ティア（infra + `[external]` を 1 行に詰め込む）
 
 ### AC-5: 幅削減（実モデル）
 
-- [ ] `hato` の `index.krs`（system view）が分割前 3136×892（≈3.52:1）から、アスペクト比 ≈2:1 以下に改善する
-> 🟡 Partially automated — `karasu render hato/index.krs --view system` の viewBox を測定して確認（実測値 1793×1096 ≈ 1.64:1）。視覚的な可読性判定は人間レビューに残す。
+- [ ] `examples/en/hato/index.krs`（system view）が分割前 3136×892（≈3.52:1）から、アスペクト比 ≈2:1 以下に改善する
+> 🟡 Partially automated — `karasu render examples/en/hato/index.krs --view system` の viewBox を測定して確認（この Issue の時点の実測値 1793×1096 ≈ 1.64:1、2026-12-25 の実測値 1826×1318 ≈ 1.39:1）。視覚的な可読性判定は人間レビューに残す。
 
 ## 検証方法
 
 - 自動: `pnpm --filter @karasu-tools/core test -- layout`（AC-1〜AC-3, AC-4 の一部）。
-- 手動 / 測定: `node packages/cli/dist/index.js render <hato>/index.krs --view system -o /tmp/out.svg` で出力 viewBox を確認（AC-5）。icon モードのティア構造は `layout.test.ts` の icon displayMode テストで自動検証済み（AC-4 の displayMode 項）。
+- 手動 / 測定: `node packages/cli/dist/index.js render examples/en/hato/index.krs --view system -o /tmp/out.svg` で出力 viewBox を確認（AC-5）。icon モードのティア構造は `layout.test.ts` の icon displayMode テストで自動検証済み（AC-4 の displayMode 項）。

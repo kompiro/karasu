@@ -36,6 +36,16 @@ describe("findRecordAddresses (TPL-2254)", () => {
     ["a relative worktree path", "../.worktrees/x/a", "session-path"],
     ["a home worktree path", "~/.claude/worktrees/x/a", "session-path"],
     ["an absolute worktree path", "/workspaces/karasu/.claude/worktrees/feat/x/a", "session-path"],
+    ["a dev container path", "`/workspaces/dify/index.krs` を開く", "machine-path"],
+    ["a linux home", "karasu render /home/alice/model/index.krs", "machine-path"],
+    ["a mac home", "open /Users/alice/model/index.krs", "machine-path"],
+    ["a file URL to a home", "file:///Users/alice/all.svg", "machine-path"],
+    ["a windows home", "`C:\\Users\\alice\\index.krs`", "machine-path"],
+    [
+      "an absolute path with a placeholder worktree",
+      "/workspaces/karasu/.claude/worktrees/<branch>",
+      "machine-path",
+    ],
   ])("flags %s", (_name, source, kind) => {
     expect(kinds(source)).toEqual([kind]);
   });
@@ -59,6 +69,11 @@ describe("findRecordAddresses (TPL-2254)", () => {
     ["vite build", "pnpm exec vite build"],
     ["a placeholder worktree", "`.claude/worktrees/<branch-name>`"],
     ["the worktree directory", "`.claude/worktrees/` 配下に置く"],
+    ["a source path through a home directory", "`packages/docs-site/home/en.md`"],
+    ["a URL whose path has home in it", "https://example.com/home/en"],
+    ["a placeholder home", "`/home/<user>/`"],
+    ["the workspace root by itself", "`/workspaces/` の下"],
+    ["a step's own output", "karasu render index.krs -o /tmp/out.svg"],
     ["a kept AT's serve port", "http://localhost:3000"],
   ])("leaves %s alone", (_name, source) => {
     expect(kinds(source)).toEqual([]);
