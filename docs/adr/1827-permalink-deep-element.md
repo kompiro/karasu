@@ -4,7 +4,7 @@ title: Deep permalink — 構造要素 / view への深いパーマリンク
 status: accepted
 date: 2026-06-30
 topic: navigation
-related_to: [ADR-1783, ADR-1801]
+related_to: [ADR-1783, ADR-1801, ADR-4241]
 scope:
   packages: [core, app]
 assumptions:

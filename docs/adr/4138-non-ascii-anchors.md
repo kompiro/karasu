@@ -5,7 +5,7 @@ status: accepted
 date: 2026-12-22
 topic: navigation
 refines: [ADR-1827]
-related_to: [ADR-1094, ADR-2917, ADR-3113]
+related_to: [ADR-1094, ADR-2917, ADR-3113, ADR-4241]
 scope:
   packages: [core, app]
 assumptions:
