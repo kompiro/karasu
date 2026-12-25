@@ -3,8 +3,8 @@ import type { Diagnostic, NodeMetadata, PhysicalTargetIndex, Warning } from "@ka
 /**
  * Compute a compact fingerprint over the user-visible parts of a compile
  * result (rendered SVG + warnings + diagnostics, and what the view publishes
- * beside them). Used by view hooks to
- * decide whether to publish a fresh state into React.
+ * beside them). Used by view hooks to decide whether to publish a fresh state
+ * into React.
  *
  * The earlier optimization compared only `result.svg`, which incorrectly
  * skipped state updates when warnings or diagnostics changed but the
@@ -16,10 +16,10 @@ import type { Diagnostic, NodeMetadata, PhysicalTargetIndex, Warning } from "@ka
  *
  * Implementation note: this is a **plain string concatenation**, not a
  * hash. It allocates roughly the size of the SVG plus the JSON encoding
- * of the other parts on every successful compile. In the system view the
- * `model` part is the largest: about 1 MB for 2,400 usecases, built in a small
- * fraction of the compile's own time. A
- * cryptographic hash is unnecessary — the only consumer is `===`
+ * of the other parts on every successful compile, and takes a small fraction
+ * of the compile's own time. In a large model the `model` part outgrows the
+ * SVG, which draws only the open level. A cryptographic hash is unnecessary:
+ * the only consumer is `===`
  * inside the same JS realm.
  *
  * Failure-path semantics: the shared `useDebouncedCompile` does **not** reset
