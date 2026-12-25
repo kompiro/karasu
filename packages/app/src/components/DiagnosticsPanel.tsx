@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import type { Diagnostic, DiagnosticSeverity, Warning } from "@karasu-tools/core";
+import type { Diagnostic, DiagnosticSeverity, RelatedLocation, Warning } from "@karasu-tools/core";
 import { warningSeverity } from "@karasu-tools/core";
+import { renderRelatedLocation } from "@karasu-tools/i18n";
 import { useFormattedDiagnostic } from "../i18n/format-diagnostic.js";
 import { useFormattedWarning } from "../i18n/format-warning.js";
 import { useTranslation } from "../i18n/index.js";
@@ -36,6 +37,8 @@ interface Row {
   id: ReactNode;
   message: string;
   details: readonly string[];
+  /** The other places a diagnostic points at, one line each under its message (#3762). */
+  related: readonly RelatedLocation[];
 }
 
 /** In the order the header counts them and the list shows them. */
@@ -80,6 +83,7 @@ export function DiagnosticsPanel({
       id: <DiagnosticIdLink code={d.code} />,
       message: formatDiagnostic(d),
       details: [],
+      related: d.related ?? [],
     })),
     ...warnings.map((w) => ({
       severity: warningSeverity(w.kind),
@@ -87,6 +91,7 @@ export function DiagnosticsPanel({
       code: w.kind,
       id: <DiagnosticIdLink code={w.kind} />,
       ...formatWarning(w),
+      related: [],
     })),
   ];
   const count = (severity: DiagnosticSeverity) =>
@@ -98,6 +103,11 @@ export function DiagnosticsPanel({
     sorted,
     sorted.map(({ code, message }) => `${code}:${message}`),
   );
+
+  const locationLabel = (loc: Diagnostic["loc"]) =>
+    diagnosticLocationLabel(loc, { currentFilePath, displayRoot }, (line) =>
+      t("preview.location.line", { line }),
+    );
 
   // Runs on every render until it finds a height: a list mounted while the panel
   // is hidden has no layout, and measures 0.
@@ -133,12 +143,12 @@ export function DiagnosticsPanel({
           className="diagnostics-panel__list"
           style={{ height: height ?? undefined }}
         >
-          {sorted.map(({ severity, loc, id, message, details }, i) => {
-            const location = diagnosticLocationLabel(
-              loc,
-              { currentFilePath, displayRoot },
-              (line) => t("preview.location.line", { line }),
-            );
+          {sorted.map(({ severity, loc, id, message, details, related }, i) => {
+            const location = locationLabel(loc);
+            const below = [
+              ...related.map((r) => `${locationLabel(r.loc)}: ${renderRelatedLocation(r.role, t)}`),
+              ...details,
+            ];
             return (
               <li
                 key={keys[i]}
@@ -150,9 +160,9 @@ export function DiagnosticsPanel({
                   {SEVERITY_ICON[severity]}
                 </span>
                 {id} {location ? `${location}: ${message}` : message}
-                {details.length > 0 && (
+                {below.length > 0 && (
                   <div className="diagnostics-panel__details">
-                    {details.map((d) => (
+                    {below.map((d) => (
                       <div key={d}>{d}</div>
                     ))}
                   </div>

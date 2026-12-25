@@ -1737,6 +1737,12 @@ system ECPlatform {
             ignored: "FromZ",
           });
           expect(conflicts[0].loc?.file).toBe("/project/z.krs");
+          // The other place is the block the value in use came from (#3762), not
+          // y.krs, whose block the merge started from.
+          const [kept, ...rest] = conflicts[0].related ?? [];
+          expect(rest).toEqual([]);
+          expect(kept).toMatchObject({ role: "kept", loc: { file: "/project/x.krs" } });
+          expect(body("FromX").slice(kept.loc.start.offset)).toBe(body("FromX"));
         });
       }
 
@@ -1776,9 +1782,9 @@ system ECPlatform {
         const conflicts = result.diagnostics.filter((d) => d.code === "system-property-conflict");
         expect(conflicts).toHaveLength(1);
         expect(conflicts[0].params).toMatchObject({ chosen: final });
-        expect(conflicts[0].loc?.file).not.toBe(
-          final === "FromA" ? "/project/a.krs" : "/project/b.krs",
-        );
+        const winner = final === "FromA" ? "/project/a.krs" : "/project/b.krs";
+        expect(conflicts[0].loc?.file).not.toBe(winner);
+        expect(conflicts[0].related?.map((r) => r.loc.file)).toEqual([winner]);
       });
 
       // b.krs merges a.krs into its own block, but only `T` is named-imported

@@ -139,23 +139,24 @@ describe("diagnostic lines carry the code's ID (#3654)", () => {
   });
 });
 
-describe("karasu check --format json (#3654)", () => {
-  interface Report {
-    schemaVersion: number;
-    errorCount: number;
-    diagnostics: {
-      id: string;
-      code: string;
-      severity: string;
-      file?: string;
-      line?: number;
-      column?: number;
-      params: Record<string, unknown>;
-      message: string;
-      details: string[];
-    }[];
-  }
+interface Report {
+  schemaVersion: number;
+  errorCount: number;
+  diagnostics: {
+    id: string;
+    code: string;
+    severity: string;
+    file?: string;
+    line?: number;
+    column?: number;
+    params: Record<string, unknown>;
+    message: string;
+    details: string[];
+    related: { role: string; file: string; line: number; column: number; message: string }[];
+  }[];
+}
 
+describe("karasu check --format json (#3654)", () => {
   it("prints one document on stdout and keeps catalog lines off stderr", async () => {
     const { check } = await commands("en");
     const krs = await file("index.krs", UNRESOLVED);
@@ -176,6 +177,7 @@ describe("karasu check --format json (#3654)", () => {
         params: { from: "A", to: "Ghost", unresolvedId: "Ghost" },
         message: expect.stringContaining('references unknown node "Ghost"'),
         details: [],
+        related: [],
       },
     ]);
   });
@@ -258,6 +260,7 @@ describe("karasu check --format json (#3654)", () => {
       "params",
       "message",
       "details",
+      "related",
     ]);
   });
 
@@ -276,6 +279,52 @@ describe("karasu check --format json (#3654)", () => {
     expect(out.exitCode).toBe(1);
     expect(out.stdout).toBe("");
     expect(out.stderr).toContain('unknown --format "yaml"');
+  });
+});
+
+describe("a diagnostic's other place (#3762)", () => {
+  // The blocks open on different lines, so neither position can stand in for the other.
+  const ENTRY = `import "./lib.krs"
+
+system Shop {
+  label "Shop"
+  service A {}
+}
+`;
+  const LIB = `system Shop {
+  label "Store"
+  service B {}
+}
+`;
+  const id = ids["system-property-conflict"];
+
+  it.each([
+    ["en", "the value in use is declared here"],
+    ["ja", "採用された値の宣言"],
+  ] as const)("is an indented line under the diagnostic's own (%s)", async (locale, words) => {
+    const { check } = await commands(locale);
+    const krs = await file("index.krs", ENTRY);
+    const lib = relative(process.cwd(), await file("lib.krs", LIB));
+    const { stderr } = await run(() => check(krs));
+    const lines = stderr.split("\n");
+    const at = lines.findIndex((l) => l.startsWith(`Warning[${id}]: ${lib}:1:1: `));
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(lines[at + 1]).toBe(`  ${krs}:3:1: ${words}`);
+  });
+
+  it("is in related, in the JSON, with a role that does not follow the locale", async () => {
+    const krs = await file("index.krs", ENTRY);
+    await file("lib.krs", LIB);
+    for (const locale of ["en", "ja"] as const) {
+      const { check } = await commands(locale);
+      const out = await run(() => check(krs, { format: "json" }));
+      const report = JSON.parse(out.stdout) as Report;
+      expect(report.schemaVersion).toBe(1);
+      const conflict = report.diagnostics.find((d) => d.code === "system-property-conflict");
+      expect(conflict?.related).toEqual([
+        { role: "kept", file: krs, line: 3, column: 1, message: expect.any(String) },
+      ]);
+    }
   });
 });
 
