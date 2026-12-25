@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { defineConfig } from "vitest/config";
-import { DIFFS } from "./model-calls.ts";
+import { DIFFS } from "./diff-functions.ts";
 import { RENDER_UNITS } from "./units.ts";
 
 const ROOT = join(import.meta.dirname, "../../..");

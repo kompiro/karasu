@@ -1,6 +1,7 @@
 // What the units of the model are asked (#4257):
 // the calls of `compile()` and of the bundles as plain values, and the pages, tables
 // and styles of their models as values that can be compared.
+import { DIFFS } from "./diff-functions.ts";
 import { copy, isObject, restoreShared, SAME, type Json } from "./render-call.ts";
 
 /** The modules of core the units call, by the name they use. */
@@ -114,14 +115,6 @@ interface Resolved {
   krsFile: Json;
   styleSheets: unknown[];
 }
-/** The function that compares two models, by the `diagramType` the unit is given. */
-export const DIFFS = {
-  system: "compileSystemDiff",
-  deploy: "compileDeployDiff",
-  org: "compileOrgDiff",
-  all: "buildAllViewsSvgDiffProject",
-} as const;
-
 /** A function of `DIFFS`: the sheets of both sides in one list, as the drawing takes them. */
 export function captureDiff(args: unknown[]): { args: unknown[] } {
   const [diagramType, before, after, options] = args as [string, Resolved, Resolved, Json];

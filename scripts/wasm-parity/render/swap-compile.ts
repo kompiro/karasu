@@ -1,4 +1,4 @@
-import { DIFFS } from "./model-calls.ts";
+import { DIFFS } from "./diff-functions.ts";
 import { iconsForPort, PORT } from "./swap-parts.ts";
 
 const HEAD = "function _compileFromPreparedInput(";
