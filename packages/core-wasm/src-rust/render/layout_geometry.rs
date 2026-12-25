@@ -46,7 +46,11 @@ pub fn center_rows_horizontally(nodes: &mut Nodes, width: f64, gap: f64, keeps_g
     for mut row in rows.into_values() {
         row.sort_by(|(_, a), (_, b)| by_value(a.x, b.x));
         let around = Bounds::around_rects(row.iter().map(|(_, rect)| *rect));
-        let packed: f64 = row.iter().map(|(_, rect)| rect.width + gap).sum::<f64>() - gap;
+        // Added up in the order TypeScript does: the last digit of a place decides which of
+        // two edges to cards in one column comes first.
+        let packed = row
+            .iter()
+            .fold(-gap, |sum, (_, rect)| sum + rect.width + gap);
         let row_width = if keeps_gaps { around.width() } else { packed };
         let offset = ((width - row_width) / 2.0).max(0.0);
         let mut next = offset;
@@ -168,9 +172,11 @@ pub fn nest_containers(
     };
     let sides = extra_sides.filter(|_| is_framed).unwrap_or_default();
     for node in nodes.values_mut() {
-        node.rect.translate(offset + sides.left, offset);
+        node.rect.translate(offset, offset);
+        node.rect.x += sides.left;
     }
-    width += offset + sides.left + sides.right;
+    width += offset;
+    width += sides.left + sides.right;
     height += offset;
 
     let focus = Rect {
@@ -211,6 +217,15 @@ mod tests {
         let mut kept = nodes(&cards);
         center_rows_horizontally(&mut kept, 100.0, 10.0, true);
         assert_eq!(xs(&kept), [5.0, 75.0, 40.0]);
+    }
+
+    #[test]
+    fn the_width_of_a_row_is_added_up_as_in_typescript() {
+        // Another order of the same sum gives 92.10460648557762.
+        let card = rect(60.0, 0.0, 978.5365751990847, 66.0);
+        let mut cards = nodes(&[("a", card)]);
+        center_rows_horizontally(&mut cards, 1162.74578817024, 60.0, false);
+        assert_eq!(xs(&cards), [92.10460648557768]);
     }
 
     #[test]

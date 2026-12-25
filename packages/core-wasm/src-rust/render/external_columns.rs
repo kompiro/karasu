@@ -191,11 +191,9 @@ fn stack_column(column: &mut [External], top: f64, bottom: f64) {
         }
         return;
     }
-    let heights: f64 = column
-        .iter()
-        .map(|own| own.height + EXTERNAL_STACK_GAP)
-        .sum();
-    let mut y = top + (span - heights + EXTERNAL_STACK_GAP) / 2.0;
+    let heights: f64 = column.iter().map(|own| own.height).sum();
+    let stacked = heights + (column.len() - 1) as f64 * EXTERNAL_STACK_GAP;
+    let mut y = top + (span - stacked) / 2.0;
     for own in column {
         own.y = y;
         y += own.height + EXTERNAL_STACK_GAP;

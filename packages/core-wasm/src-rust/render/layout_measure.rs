@@ -200,9 +200,11 @@ fn grown_for_shape(padded: Size, inset: impl Fn(Size) -> Option<ShapeInsets>) ->
         let Some(insets) = inset(size) else {
             break;
         };
-        let sides = insets.left.max(NODE_PADDING_X) + insets.right.max(NODE_PADDING_X);
-        let ends = insets.top.max(NODE_PADDING_Y) + insets.bottom.max(NODE_PADDING_Y);
-        let (width, height) = (content.width + sides, content.height + ends);
+        // One side after the other, as in TypeScript: the last digit can order two edges.
+        let width =
+            content.width + insets.left.max(NODE_PADDING_X) + insets.right.max(NODE_PADDING_X);
+        let height =
+            content.height + insets.top.max(NODE_PADDING_Y) + insets.bottom.max(NODE_PADDING_Y);
         if width <= size.width + INSET_TOLERANCE && height <= size.height + INSET_TOLERANCE {
             break;
         }
@@ -289,5 +291,23 @@ mod tests {
         // The insets take a fifth of the width on either side.
         assert!((card.width * 0.6 - 200.0).abs() < 0.5, "{card:?}");
         assert_eq!(grown_for_shape(padded, of("box")).width, 280.0);
+    }
+
+    #[test]
+    fn the_sides_of_a_shape_are_added_one_after_the_other() {
+        let padded = Size {
+            width: 255.9,
+            height: 66.0,
+        };
+        let insets = |_| {
+            Some(ShapeInsets {
+                top: 0.0,
+                right: 40.2,
+                bottom: 0.0,
+                left: 40.1,
+            })
+        };
+        // Both sides at once give 256.20000000000005.
+        assert_eq!(grown_for_shape(padded, insets).width, 256.2);
     }
 }

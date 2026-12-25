@@ -164,7 +164,9 @@ async function corpusOf(reference: string): Promise<Corpus> {
     "generated-trunks.ts",
     "../corpus.ts",
   ].map(ownFile);
-  const file = join(CACHE, `corpus-${FAMILY}-${hashOf(recorded, hiddenKey(), ...makers)}.jsonl`);
+  const seed = process.env.KARASU_PARITY_SEED ?? "";
+  const corpusKey = hashOf(recorded, hiddenKey(), seed, ...makers);
+  const file = join(CACHE, `corpus-${FAMILY}-${corpusKey}.jsonl`);
   if (!existsSync(file)) {
     writeLines(file, buildRenderCorpus(recorded, hiddenKey(), UNITS).map(inputLine));
   }
