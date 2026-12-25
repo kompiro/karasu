@@ -4,22 +4,28 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "docs/acceptance/**"
+      # Every docs-only path, the inverse of `ci.yml`'s `paths-ignore`: this is
+      # the workflow with an install that runs, on a docs-only PR, the checks
+      # `ci.yml` skips there. A formatted README, a renamed file an ADR
+      # assumption or a TPL names, a shortcut dropped from docs/tools and a
+      # skill added under `.claude/skills` all sit under these paths (Issue
+      # #3724). `scripts/ci/lefthook-ci-parity.test.ts` fails when a check loses
+      # its run here.
+      - "docs/**"
+      - "**/*.md"
+      - ".claude/**"
       - "scripts/acceptance/**"
       # The orphan-spec / stale-spec-ref guards read the e2e tree too, so a
       # PR that only adds or renames a spec must run them here. The lefthook
       # pre-push glob already draws this line (Issue #1680); CI draws the same
       # one (TPL-1480, #3040).
       - "packages/e2e/tests/**"
-      # The two record guards below reach the other record directories too, so a
-      # PR touching only those still runs them: `ci.yml`, which runs both, is
-      # filtered out on a docs-only PR.
-      - "docs/design/**"
       - "scripts/lint/record-source-paths.ts"
-      # `tpl:validate` owns docs/test-perspectives (Issue #2810).
-      - "docs/test-perspectives/**"
       - "tpl.config.json"
       - ".github/workflows/at-check-coverage.yml"
+  # Narrower than the list above on purpose: on a push to main `ci.yml` has no
+  # path filter and runs the other checks. The AT marker check runs on main only
+  # here; the record and TPL paths repeat what `ci.yml` covers.
   push:
     branches: [main]
     paths:
@@ -30,9 +36,6 @@ on:
       # pre-push glob already draws this line (Issue #1680); CI draws the same
       # one (TPL-1480, #3040).
       - "packages/e2e/tests/**"
-      # The two record guards below reach the other record directories too, so a
-      # PR touching only those still runs them: `ci.yml`, which runs both, is
-      # filtered out on a docs-only PR.
       - "docs/design/**"
       - "scripts/lint/record-source-paths.ts"
       # `tpl:validate` owns docs/test-perspectives (Issue #2810).
@@ -91,6 +94,23 @@ jobs:
       # for the code-PR side, for the same reason as the step above.
       - name: TPL records are valid and name source paths that exist
         run: pnpm run tpl:validate
+
+      # The checks below run in `ci.yml` for code PRs. They run here too for the
+      # docs-only PR that changes a file they read (Issue #3724, TPL-1480).
+      - name: Format check
+        run: pnpm run format:check
+
+      - name: ADR assumptions hold
+        run: pnpm exec adr check-assumptions --quiet
+
+      - name: App shortcuts are documented
+        run: pnpm run lint:app-shortcut-docs-sync
+
+      - name: Concept anchors match the ADR topics
+        run: pnpm run lint:concept-adr-refs
+
+      - name: Skill CLI references registered
+        run: pnpm run lint:skill-cli-refs
 
       # `review-md-refs.ts` reads TPL checklists with its own copy of the
       # tpl-tools reader, because `ci-skip.yml` runs it without an install. Its
