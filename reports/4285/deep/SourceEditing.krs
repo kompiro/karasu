@@ -1,0 +1,98 @@
+domain SourceEditing {
+  label "ソース編集"
+  description "packages/app/src/hooks/useEditorDocument, useEditorExternalRefresh, useJumpToEditor, useEdgeDirectionWriter, lib/append-style-rule.ts, components/EditorPane, OutlineView"
+  SourceEditing -> Language {
+    label "整形・位置を調べる"
+    description "format() と utils/find-node-line.ts"
+  }
+  SourceEditing -> Styling {
+    label "スタイルを整える"
+    description "tidyStyleSheet()"
+  }
+  SourceEditing -> DiagramPreview {
+    label "描き直させる"
+    description "保存のたびに recompile を呼ぶ"
+  }
+  SourceEditing -> ProjectWorkspace {
+    label "ファイルを読み書きする"
+    description "ObservableFileSystemProvider を通す"
+  }
+  SourceEditing -> ProjectResolution {
+    label "宣言したファイルを引く"
+    description "useJumpToEditor が nodeFileIndex を使う"
+  }
+
+  usecase EditSource {
+    label "ソースを書き換える"
+    description "Monaco エディタ。打つたびに自動で保存し、図を描き直す"
+    resource Browser.ProjectFiles { operations update }
+  }
+  usecase FormatSource {
+    label "開いている .krs を整形する"
+    description "Shift+Alt+F。構文エラーがあれば何もしない"
+    resource Browser.ProjectFiles { operations update }
+  }
+  usecase TidyOpenStyle {
+    label "開いているスタイルを整える"
+    description ".krs.style を開いているときだけ"
+    resource Browser.ProjectFiles { operations update }
+  }
+  usecase RefreshFromDisk {
+    label "外からの変更を取り込む"
+    description "useEditorExternalRefresh。自分の保存の知らせとは見分け、編集中の内容を上書きしない"
+    resource Browser.ProjectFiles { operations read }
+  }
+  usecase JumpToDefinition {
+    label "ノードの定義へ飛ぶ"
+    description "useJumpToEditor。別ファイルなら開いてからカーソルを置く"
+    resource Browser.ProjectFiles { operations read }
+  }
+  usecase SetEdgeDirection {
+    label "エッジの向きを図から決める"
+    description "右クリックで選んだ向きを edge の規則としてスタイルに足す。スタイルが無ければ作り、@import を .krs に入れる"
+    resource Browser.ProjectFiles { operations read, create, update }
+  }
+  usecase BrowseOutline {
+    label "アウトラインでたどる"
+    description "useOutline, OutlineView。ビューごとの木から選ぶ"
+  }
+  usecase ResizePanes {
+    label "編集欄の幅を変える"
+    description "usePersistedPanelWidth。ダブルクリックで戻す"
+    resource Browser.EditorWidth { operations read, update, delete }
+    resource Browser.SidebarWidth { operations read, update, delete }
+  }
+
+  entity OpenBuffer {
+    label "開いている文書"
+    description "エディタの内容と、進行中の保存"
+    OpenBuffer -> ProjectWorkspace.ProjectFile "編集する"
+    OpenBuffer -> PendingSave "待つ"
+  }
+  entity PendingSave {
+    label "進行中の保存"
+    description "名前の変更や削除は、これが終わるのを待つ"
+    PendingSave -> ProjectWorkspace.ProjectFile "書く"
+  }
+  entity EdgeDirectionRule {
+    label "エッジの向きの規則"
+    description "図から足す edge[…] の規則"
+    EdgeDirectionRule -> Styling.StyleRuleSet "一種である"
+    EdgeDirectionRule -> StyleTarget "書き込まれる"
+  }
+  entity StyleTarget {
+    label "規則を足すスタイル文書"
+    description "いま @import しているもの。無ければ <名前>.krs.style"
+    StyleTarget -> ProjectWorkspace.ProjectFile "指す"
+  }
+  entity DefinitionPosition {
+    label "定義の位置"
+    DefinitionPosition -> Language.SourceRange "指す"
+    DefinitionPosition -> ProjectResolution.DeclarationIndex "ファイルを引く"
+  }
+  entity OutlineItem {
+    label "アウトラインの項目"
+    OutlineItem -> Language.LogicalNode "表す"
+    OutlineItem -> OutlineItem "子を持つ"
+  }
+}

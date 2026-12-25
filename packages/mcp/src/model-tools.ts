@@ -14,6 +14,8 @@ import {
   type TranslateInfraOptions,
 } from "@karasu-tools/core";
 
+import { findGaps } from "./gaps.js";
+
 /** Text for the agent; `isError` when it has to change its input and retry. */
 export interface ToolText {
   text: string;
@@ -50,6 +52,12 @@ export async function coverModel(krs: string): Promise<ToolText> {
   const result = await compile(krs);
   if (!result) return refuse(BROKEN);
   return { text: JSON.stringify(extractCoverage(result.systems, {}, result.physicalTargets)) };
+}
+
+/** What a valid model still lacks, for `check`; empty for one that stops at domains. */
+export async function modelGaps(krs: string): Promise<string[]> {
+  const result = await compile(krs);
+  return result ? findGaps(result.systems, result.physicalTargets) : [];
 }
 
 /**

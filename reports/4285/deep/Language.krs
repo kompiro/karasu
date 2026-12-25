@@ -1,0 +1,184 @@
+domain Language {
+  label ".krs 言語"
+  description "packages/core/src/lexer, parser, formatter, patch, types。.krs の文字列と AST の間を受け持つ"
+  Language -> Styling {
+    label "スタイル文書を読む"
+    description "parser/style-parser.ts は同じ字句解析の上で .krs.style を StyleSheet にする"
+  }
+
+  usecase ParseModel {
+    label ".krs を解析する"
+    description "Parser.parse() (parser/parser.ts)。失敗しても例外にせず、読めた範囲の AST と診断を返す"
+  }
+  usecase TokenizeSource {
+    label "字句に分ける"
+    description "lexer/lexer.ts。予約語・識別子・文字列・三重引用符の説明文を分け、位置を持たせる"
+  }
+  usecase ValidateReferences {
+    label "同じファイル内の参照を確かめる"
+    description "parser/reference-validation.ts, physical-ref-validation.ts。owns・contains・table・resource の先が無ければ診断にする"
+  }
+  usecase DetectDependencyCycles {
+    label "循環依存を見つける"
+    description "parser/cyclic-dependencies.ts。循環に入るエッジに印を付け、警告を 1 件出す"
+  }
+  usecase RejectUnsafeLink {
+    label "危険なリンク URL を断る"
+    description "isSafeLinkUrl() (parser/link-url.ts)。許した scheme 以外の link は診断にして描画に渡さない"
+  }
+  usecase FormatModel {
+    label ".krs を整形する"
+    description "format() (formatter/formatter.ts)。コメントは残す。構文エラーや、書き戻すと値が消える診断 (FORMAT_BLOCKING_CODES) があると FormatError"
+  }
+  usecase SerializeModel {
+    label "AST を .krs に書き出す"
+    description "serializeKrsFile()。複数ファイルを 1 つに平らにする共有用。コメントは残らない"
+  }
+  usecase AppendBlock {
+    label "末尾にブロックを足す"
+    description "applyKrsPatch(append) (patch/krs-patch.ts)"
+  }
+  usecase ReplaceBlock {
+    label "id のノードを置き換える"
+    description "applyKrsPatch(replace)。同じ id が論理・deploy・organization の 2 種類以上にあれば曖昧として断る"
+  }
+  usecase RemoveBlock {
+    label "id のノードを取り除く"
+    description "applyKrsPatch(remove)。AST の位置で切り取るので、ほかの行は変えない"
+  }
+  usecase InsertChildBlock {
+    label "親の中に子を差し込む"
+    description "applyKrsPatch(insert-child)。貼る文の余分な字下げを取り、親の深さに合わせる"
+  }
+  usecase ParseNodeReference {
+    label "A.B 形式の参照を読む"
+    description "parser/node-path.ts。引用符つきの id を含む経路を読み、末尾一致で宣言と突き合わせる"
+  }
+  usecase InterpretMigrationIntent {
+    label "移行予定の注釈を読む"
+    description "getMigrationIntent(), interpretUntil() (annotations/migration-intent.ts)。until は日・月・四半期なら比べられる値、ほかは原文のまま"
+  }
+  usecase InterpretDraftConfidence {
+    label "下書きの確度を読む"
+    description "getDraftState() (annotations/draft-confidence.ts)。low / medium / high 以外は表示用の文字として残す"
+  }
+  usecase ListKeywords {
+    label "予約語の一覧を返す"
+    description "KRS_KEYWORD_NAMES。補完と、変換器の id 判定が使う"
+  }
+
+  entity SourceToken {
+    label "字句"
+    description "種類・値・位置を持つ最小単位 (types/tokens.ts)"
+    SourceToken -> SourceRange "位置を持つ"
+  }
+  entity SourceRange {
+    label "ソース上の範囲"
+    description "行・列・オフセット。編集位置への移動と部分書き換えの元になる"
+  }
+  entity ModelFile {
+    label ".krs ファイルの AST"
+    description "KrsFile。トップレベルの宣言と、所有・境界・facet の索引を持つ"
+    ModelFile -> LogicalNode "宣言を持つ"
+    ModelFile -> DeploymentBlock "宣言を持つ"
+    ModelFile -> OrganizationChart "宣言を持つ"
+    ModelFile -> BoundaryGroup "宣言を持つ"
+    ModelFile -> FacetDeclaration "宣言を持つ"
+    ModelFile -> LegendDeclaration "宣言を持つ"
+    ModelFile -> ImportStatement "宣言を持つ"
+  }
+  entity LogicalNode {
+    label "論理ノード"
+    description "KrsNode。system / service / domain / usecase / entity / resource / user / client の入れ子"
+    LogicalNode -> LogicalNode "子を持つ"
+    LogicalNode -> RelationEdge "エッジを持つ"
+    LogicalNode -> NodeAnnotation "注釈を持つ"
+    LogicalNode -> SourceRange "位置を持つ"
+    LogicalNode -> FacetDeclaration "所属を書く"
+  }
+  entity InfraStore {
+    label "保存先の宣言"
+    description "database / queue / storage と、その中の table / queue / bucket"
+    InfraStore -> LogicalNode "一種である"
+  }
+  entity ResourceReference {
+    label "リソース参照"
+    description "usecase の resource。Store.Item とその操作 (create / read / update / delete と動詞) を持つ"
+    ResourceReference -> InfraStore "指す"
+    ResourceReference -> ClientStorage "指す"
+  }
+  entity ClientStorage {
+    label "クライアントの保存先"
+    description "client の中の resource 行。種類は localStorage, sessionStorage, indexedDB, opfs, file, keychain"
+  }
+  entity RelationEdge {
+    label "エッジ"
+    description "KrsEdge。同期 -> と非同期 -->。ラベル・説明・facet を持てる"
+    RelationEdge -> NodeReference "両端を指す"
+  }
+  entity NodeReference {
+    label "ノード参照"
+    description "NodeIdPath。A.B のような id の並び"
+    NodeReference -> LogicalNode "指す"
+  }
+  entity NodeAnnotation {
+    label "注釈"
+    description "@deprecated, @draft など。until / from / confidence の引数を持てる"
+  }
+  entity DeploymentBlock {
+    label "deploy ブロック"
+    description "配置先と、oci / lambda / assets などの配置単位"
+    DeploymentBlock -> DeploymentUnit "含む"
+  }
+  entity DeploymentUnit {
+    label "配置単位"
+    description "DeployNode。runtime, image, schedule と realizes を持つ"
+    DeploymentUnit -> NodeReference "realizes で指す"
+  }
+  entity OrganizationChart {
+    label "組織図"
+    description "OrganizationBlock"
+    OrganizationChart -> TeamBlock "含む"
+  }
+  entity TeamBlock {
+    label "チーム"
+    description "メンバーと子チームを持ち、owns でノードを受け持つ"
+    TeamBlock -> TeamBlock "子を持つ"
+    TeamBlock -> TeamMember "含む"
+    TeamBlock -> NodeReference "owns で指す"
+  }
+  entity TeamMember {
+    label "メンバー"
+    description "Slack と GitHub の名前を持てる"
+  }
+  entity BoundaryGroup {
+    label "境界"
+    description "boundary。contains で挙げる意味のまとまり。1 つのノードが複数に入れる"
+    BoundaryGroup -> NodeReference "contains で指す"
+  }
+  entity FacetDeclaration {
+    label "facet"
+    description "PCI や PII のように外から課される集合。所属は要素側に書く"
+  }
+  entity LegendDeclaration {
+    label "凡例"
+    description "legend。色見本か、注釈・タグ・セレクターへの参照を並べる"
+    LegendDeclaration -> NodeAnnotation "説明する"
+  }
+  entity ImportStatement {
+    label "import 文"
+    description "名前指定・ファイル全体・ディレクトリの 3 通り"
+    ImportStatement -> NodeReference "取り込む名前を挙げる"
+  }
+  entity ParseDiagnostic {
+    label "診断"
+    description "Diagnostic。コード・重さ・引数・位置を持つ。文にするのは i18n"
+    ParseDiagnostic -> SourceRange "場所を指す"
+  }
+  entity PatchRequest {
+    label "部分書き換え"
+    description "append / replace / remove / insert-child と対象 id"
+    PatchRequest -> LogicalNode "対象にする"
+    PatchRequest -> DeploymentBlock "対象にする"
+  }
+}

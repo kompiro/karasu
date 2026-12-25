@@ -1,0 +1,85 @@
+domain LanguageAssistance {
+  label "編集支援"
+  description "packages/lsp/src。開いている .krs と .krs.style を 1 つずつ見る。import をまとめた解析はしない"
+  LanguageAssistance -> Language {
+    label "解析・整形する"
+    description "Parser.parse(), format()"
+  }
+  LanguageAssistance -> Styling {
+    label "スタイルを検査・整える"
+    description "StyleParser.parse(), validateStyleValues(), tidyStyleSheet()"
+  }
+  LanguageAssistance -> ModelAnalysis {
+    label "警告を集める"
+    description "diagnostics.ts が analyze()"
+  }
+  LanguageAssistance -> MessageCatalog {
+    label "診断を文にする"
+    description "表示言語は initialize の locale から"
+  }
+
+  usecase PublishDiagnostics {
+    label "診断を出す"
+    description "文書が変わるたび。番号とカタログへのリンクを付ける。1 ファイルでは判断できない警告は出さない (single-document-context.ts)。閉じると消す"
+  }
+  usecase FormatDocument {
+    label "文書を整形する"
+    description "onDocumentFormatting。.krs は整形、.krs.style は整頓。エラーがあれば何もしない"
+  }
+  usecase CompleteWord {
+    label "語を補う"
+    description "onCompletion。予約語と文書内の id。場所による絞り込みはしない"
+  }
+  usecase GoToDefinition {
+    label "定義へ移る"
+    description "onDefinition。この文書のノード、import 先 (何段でも)、client の保存先の順に探す。A.B の形も読む"
+    resource LocalFiles.ModelSources { operations read }
+  }
+  usecase ShowHover {
+    label "説明を浮かべる"
+    description "onHover。ノードの description"
+  }
+  usecase ListSymbols {
+    label "文書の見出しを返す"
+    description "onDocumentSymbol。組織と配置も木にする"
+  }
+  usecase FindNodeAtPosition {
+    label "位置からノードを答える"
+    description "karasu/nodeAtPosition。いちばん内側のノード"
+  }
+  usecase FindPositionOfNode {
+    label "ノードから位置を答える"
+    description "karasu/positionOfNode"
+  }
+
+  entity EditorDocument {
+    label "開いている文書"
+    description "エディタが送ってくる内容。保存前も含む"
+    EditorDocument -> Language.ModelFile "解析する"
+    EditorDocument -> Styling.StyleDocument "解析する"
+    EditorDocument -> NamedEntry "持つ"
+  }
+  entity EditorDiagnostic {
+    label "エディタの診断"
+    description "範囲・重さ・番号・文・リンク"
+    EditorDiagnostic -> EditorDocument "付く"
+    EditorDiagnostic -> ModelAnalysis.DiagnosticNumber "番号を持つ"
+    EditorDiagnostic -> SingleFileRule "出すか決まる"
+  }
+  entity SingleFileRule {
+    label "1 ファイルでの扱い"
+    description "警告の種類ごとに、出す・import があれば黙る・出さない"
+    SingleFileRule -> ModelAnalysis.ModelWarning "種類ごとに決める"
+  }
+  entity NamedEntry {
+    label "名前の付いた要素"
+    description "ノード・配置・チームなど。id と範囲と説明"
+    NamedEntry -> Language.SourceRange "持つ"
+  }
+  entity DefinitionTarget {
+    label "定義の行き先"
+    description "ファイルと範囲。import 先のこともある"
+    DefinitionTarget -> NamedEntry "指す"
+    DefinitionTarget -> Language.ImportStatement "たどって見つける"
+  }
+}

@@ -1,0 +1,74 @@
+domain GalleryPublishing {
+  label "ギャラリー公開"
+  description "packages/nest/src/routes/gallery.ts, gallery/。投稿を読む人に見せる"
+  GalleryPublishing -> SubmissionManagement {
+    label "投稿を引く"
+    description "GalleryStore.submissions.get(), parseSubmissionId()"
+  }
+  GalleryPublishing -> SubmitterAuth {
+    label "本人かどうか確かめる"
+    description "currentViewer()"
+  }
+  GalleryPublishing -> DiagramRendering {
+    label "SVG を描く"
+    description "gallery/render.ts と gallery/og-image.ts が core の描画関数を呼ぶ"
+  }
+
+  usecase ViewSubmission {
+    label "投稿を図で見る"
+    description "GET /g/:id。viewer の雛形に .krs を埋めて返し、描くのは読者のブラウザ。サンドボックスで通信を止める。unlisted は本人以外 404"
+    resource NestStore.submissions { operations read }
+    resource NestStore.accounts { operations read }
+    resource NestAssets.ViewerFiles { operations read }
+  }
+  usecase DownloadSubmissionSource {
+    label "投稿の .krs を取る"
+    description "GET /g/:id?format=krs"
+    resource NestStore.submissions { operations read }
+  }
+  usecase RenderSubmissionSvg {
+    label "投稿を SVG で取る"
+    description "GET /g/:id?format=svg。view / theme / displayMode を選べる。エラーのあるモデルは 422"
+    resource NestStore.submissions { operations read }
+  }
+  usecase DrawPreviewImage {
+    label "投稿の og:image を返す"
+    description "GET /g/:id/og.png。公開の投稿だけ。1200×630 の PNG を求められたときに描き、更新日時ごとに 24 時間キャッシュする"
+    resource NestStore.submissions { operations read }
+    resource NestEdgeCache.OgImages { operations read, put:create }
+    resource NestAssets.OgFonts { operations read }
+  }
+  usecase DescribeForSocial {
+    label "SNS 用の情報を付ける"
+    description "ogpMeta() (gallery/ogp.ts)。公開の投稿のページだけに付ける"
+    resource NestStore.accounts { operations read }
+  }
+
+  entity GalleryPage {
+    label "投稿のページ"
+    description "題名・投稿者・日付の見出しと、埋め込んだ図"
+    GalleryPage -> SubmissionManagement.Submission "見せる"
+    GalleryPage -> ViewerTemplate "元にする"
+    GalleryPage -> SocialPreview "付ける"
+  }
+  entity ViewerTemplate {
+    label "viewer の雛形"
+    description "Web アプリのビルドから持ってきた viewer.html"
+  }
+  entity SocialPreview {
+    label "SNS 用の情報"
+    description "og:title, og:description, og:image"
+    SocialPreview -> PreviewImage "指す"
+  }
+  entity PreviewImage {
+    label "og:image の画像"
+    description "キャッシュのキーに更新日時と描画の版を含むので、差し替えると作り直される"
+    PreviewImage -> SubmissionManagement.Submission "描く"
+  }
+  entity SubmissionRendering {
+    label "投稿の描画結果"
+    description "SVG か、描けない理由と HTTP の状態"
+    SubmissionRendering -> SubmissionManagement.Submission "描く"
+    SubmissionRendering -> DiagramRendering.SvgDocument "得る"
+  }
+}

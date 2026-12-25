@@ -1,0 +1,113 @@
+domain ProjectResolution {
+  label "プロジェクトの解決"
+  description "packages/core/src/fs, share。import をたどって複数ファイルを 1 つのモデルにまとめる。読み書きは呼び出し側が渡す FileSystemProvider を通す"
+  ProjectResolution -> Language {
+    label "各ファイルを解析する"
+    description "fs/import-resolver.ts が Parser.parse()、share/synthesize.ts が serializeKrsFile() を呼ぶ"
+  }
+  ProjectResolution -> Styling {
+    label "スタイル文書をまとめる"
+    description "resolveStyleFile() と、共有用の serializeStyleSheet()"
+  }
+
+  usecase ResolveProject {
+    label "入口から import を全部解決する"
+    description "ImportResolver.resolve()。1 回目に全ファイルを解析し、2 回目に入口からまとめる。循環と見つからないファイルは診断にする"
+  }
+  usecase ImportByName {
+    label "名前を挙げて取り込む"
+    description "import { A.B } from。末尾一致で探し、無ければ import-path-not-found、複数なら import-target-ambiguous"
+  }
+  usecase ImportWholeFile {
+    label "ファイル全体を取り込む"
+    description "import \"x.krs\"。mergeWildcardResolved()"
+  }
+  usecase ImportDirectory {
+    label "ディレクトリを取り込む"
+    description "直下の .krs だけを名前順に取り込む。サブディレクトリは対象外"
+  }
+  usecase MergeReopenedBlocks {
+    label "開き直したブロックを合わせる"
+    description "deploy-org-merge.ts, infra-merge.ts, reopened-lists.ts。同じ id の system・deploy・organization・保存先を 1 つにし、一覧は和集合にする"
+  }
+  usecase ReconcileProperties {
+    label "食い違うラベルを決める"
+    description "property-reconcile.ts。label と description は入口に近いファイルの値を残し、食い違いを知らせる"
+  }
+  usecase ReportCollisions {
+    label "id の衝突を知らせる"
+    description "collision-reports.ts。別々の宣言が同じ場所で同じ id を持つと 1 件の診断にまとめる"
+  }
+  usecase LoadStyleImports {
+    label "@import のスタイルを読む"
+    description "重ね順に並べて返す。無いファイルは style-file-not-found"
+  }
+  usecase IndexNodeFiles {
+    label "ノードの宣言元を引けるようにする"
+    description "node-file-index.ts。取り込み後の経路から、そのノードを書いたファイルを返す"
+  }
+  usecase PackShareBundle {
+    label "プロジェクトを 1 つの共有データにする"
+    description "synthesizeSharePayload() (share/synthesize.ts)。import を展開した .krs 1 つと、まとめた .krs.style 1 つにする"
+  }
+  usecase KeepFilesInMemory {
+    label "メモリ上のファイルとして扱う"
+    description "InMemoryFileSystemProvider。共有リンク・1 ファイル表示・テストが使う"
+  }
+  usecase CheckRelativePath {
+    label "外へ出る相対パスを断る"
+    description "isSafeRelativePath(), resolvePath() (fs/path-utils.ts)。.. や絶対パスを通さない"
+  }
+
+  entity ResolvedModel {
+    label "解決済みプロジェクト"
+    description "ResolvedProject。まとめた AST・重ね順のスタイル・診断"
+    ResolvedModel -> Language.ModelFile "まとめて持つ"
+    ResolvedModel -> Styling.StyleDocument "重ね順に持つ"
+    ResolvedModel -> Language.ParseDiagnostic "集める"
+    ResolvedModel -> DeclarationIndex "持つ"
+  }
+  entity FileProvider {
+    label "ファイルの読み書き口"
+    description "FileSystemProvider。OPFS・ディスク・webview・メモリを同じ形で扱う"
+    FileProvider -> FileChangeEvent "知らせる"
+  }
+  entity FileChangeEvent {
+    label "ファイル変更の知らせ"
+    description "FsEvent。作成・変更・削除"
+  }
+  entity ImportGraph {
+    label "import のつながり"
+    description "import-chains.ts。読み込み中の列で循環を見つけ、読み終えたファイルは使い回す"
+    ImportGraph -> Language.ImportStatement "たどる"
+    ImportGraph -> FileProvider "読む"
+  }
+  entity BlockOwnership {
+    label "ブロックの持ち主"
+    description "block-ownership.ts。どのファイルの統合結果がそのブロックを書き換えてよいか、どの宣言の中身かを覚える"
+    BlockOwnership -> Language.LogicalNode "持ち主を決める"
+    BlockOwnership -> ImportGraph "合流を見分ける"
+  }
+  entity DeclarationIndex {
+    label "宣言元の索引"
+    description "nodeFileIndex, orgFileIndexByPath。ノードの経路 → ファイル"
+    DeclarationIndex -> Language.LogicalNode "引く"
+  }
+  entity NodeCollision {
+    label "id の衝突"
+    description "2 つの宣言が同じ場所で同じ id を持つこと"
+    NodeCollision -> Language.LogicalNode "2 つを指す"
+    NodeCollision -> Language.ParseDiagnostic "診断になる"
+  }
+  entity SharedBundle {
+    label "共有データ"
+    description "SharePayload。.krs 1 つ、任意の .krs.style 1 つ、開く位置"
+    SharedBundle -> ResolvedModel "平らにして作る"
+    SharedBundle -> ShareDestination "開く位置を持つ"
+  }
+  entity ShareDestination {
+    label "共有リンクが開く位置"
+    description "ShareTarget。ビュー・ノード・強調・組織ツリーか entity ビューか"
+    ShareDestination -> Language.LogicalNode "指す"
+  }
+}

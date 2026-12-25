@@ -1,0 +1,59 @@
+domain MessageCatalog {
+  label "文言カタログ"
+  description "packages/i18n/src。React に頼らず、画面・CLI・Language Server・permalink の文言を 1 か所に持つ"
+  MessageCatalog -> Language {
+    label "診断を文にする"
+    description "render-diagnostic.ts。診断コードをすべて網羅する switch"
+  }
+  MessageCatalog -> ModelAnalysis {
+    label "警告を文にする"
+    description "render-warning.ts。警告の種類をすべて網羅する switch"
+  }
+
+  usecase TranslatePhrase {
+    label "文言を引く"
+    description "translate(), bindTranslate() (translate.ts)。日本語に無い文言は英語で返す"
+  }
+  usecase RenderDiagnosticText {
+    label "診断を文にする"
+    description "renderDiagnostic()"
+  }
+  usecase RenderWarningText {
+    label "警告を文にする"
+    description "renderWarning()。直し方の手がかりも返す"
+  }
+  usecase ResolveLocale {
+    label "表示言語を決める"
+    description "resolveLocaleTag() (locale.ts)。ja-JP, ja_JP.UTF-8, Windows の Japanese_Japan.932 を ja にし、ほかは en"
+  }
+  usecase LinkDocsPage {
+    label "ドキュメントの URL を作る"
+    description "docsSiteUrl(), diagnosticsCatalogUrl() (docs-site-links.ts)。言語ごとの URL の決まりを 1 か所に持つ"
+  }
+
+  entity PhraseCatalog {
+    label "文言の一覧"
+    description "Translations。en と ja。引数を取る文言は関数"
+    PhraseCatalog -> DisplayLanguage "言語ごとにある"
+  }
+  entity DisplayLanguage {
+    label "表示言語"
+    description "Locale。en か ja"
+  }
+  entity RenderedWarning {
+    label "文にした警告"
+    description "FormattedWarning。本文と補足"
+    RenderedWarning -> ModelAnalysis.ModelWarning "文にする"
+    RenderedWarning -> PhraseCatalog "引く"
+  }
+  entity RenderedDiagnostic {
+    label "文にした診断"
+    RenderedDiagnostic -> Language.ParseDiagnostic "文にする"
+    RenderedDiagnostic -> PhraseCatalog "引く"
+  }
+  entity DocsRoute {
+    label "ドキュメントのページ"
+    description "DOCS_SITE_ROUTES。アプリと Language Server がリンクする先"
+    DocsRoute -> DisplayLanguage "言語で変わる"
+  }
+}

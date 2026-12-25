@@ -1,0 +1,80 @@
+domain DocsPublishing {
+  label "ドキュメント公開"
+  description "packages/docs-site/scripts。docs/ と examples/ を正本とし、サイトのページをビルドのたびに作り直す"
+  DocsPublishing -> DiagramRendering {
+    label "例の図を描く"
+    description "scripts/lib/render-examples.ts が compileProject()"
+  }
+  DocsPublishing -> ProjectWorkspace {
+    label "例をアプリで開くリンクを張る"
+    description "gallery-pages.ts の ?example=<slug>&lang="
+  }
+  DocsPublishing -> BuiltinCatalog {
+    label "アプリで開ける例か調べる"
+    description "findOpenableExample()"
+  }
+
+  usecase SyncDocs {
+    label "docs/ のページを取り込む"
+    description "scripts/sync.ts。載せると決めた英語のページと、その .ja.md。生成先は毎回消して作り直す"
+    resource RepoContent.DocsSources { operations read }
+    resource RepoContent.SiteContent { operations create, delete }
+  }
+  usecase CopyHomePages {
+    label "トップページを写す"
+    description "copyHomePages()。英語と日本語"
+    resource RepoContent.HomeTemplates { operations read }
+    resource RepoContent.SiteContent { operations create }
+  }
+  usecase GenerateGallery {
+    label "例のギャラリーを作る"
+    description "generateGallery()。図は生成のたびに描き、コミットしない。ソースと、アプリで開くリンクを並べる"
+    resource RepoContent.ExampleSources { operations read }
+    resource RepoContent.SiteContent { operations create }
+  }
+  usecase RewriteLinks {
+    label "リンクをサイト用に直す"
+    description "rewriteBody()。載せないファイルへのリンクは GitHub へ向ける。コードの中は触らない"
+  }
+  usecase CheckLinks {
+    label "リンク切れを調べる"
+    description "scripts/check-links.ts。ページ・見出し・リポジトリのファイルを確かめ、1 つでも切れていれば失敗する"
+    resource RepoContent.DocsSources { operations read }
+  }
+  usecase BuildSidebar {
+    label "目次を組み立てる"
+    description "scripts/lib/sidebar.ts"
+  }
+
+  entity PublishedPage {
+    label "公開ページ"
+    description "docs/ の 1 ファイルに対応する。URL は site-map.ts が決める"
+    PublishedPage -> SiteRoute "置かれる"
+    PublishedPage -> DocLink "持つ"
+  }
+  entity SiteRoute {
+    label "ページの URL"
+    description "日本語は ja/ の下"
+  }
+  entity DocLink {
+    label "文書の中のリンク"
+    description "サイト内・リポジトリ・ページ内・外部に分ける"
+    DocLink -> SiteRoute "指す"
+  }
+  entity ExamplePage {
+    label "例のページ"
+    description "GALLERY_PAGES の 1 件。入門・シナリオ・機能見本に分かれる"
+    ExamplePage -> ExampleDiagram "載せる"
+    ExamplePage -> BuiltinCatalog.OpenableExample "アプリで開く"
+    ExamplePage -> SiteRoute "置かれる"
+  }
+  entity ExampleDiagram {
+    label "例の図"
+    description "空でないビューごとの SVG とソース"
+    ExampleDiagram -> DiagramRendering.SvgDocument "描いたもの"
+  }
+  entity SidebarItem {
+    label "目次の項目"
+    SidebarItem -> SiteRoute "指す"
+  }
+}

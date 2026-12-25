@@ -1,0 +1,210 @@
+domain DiagramRendering {
+  label "図の描画"
+  description "packages/core/src/view, compile, renderer, exporter/drawio, legend。モデルから必要な部分を取り出し、配置し、SVG か draw.io にする。DOM を使わない"
+  DiagramRendering -> Language {
+    label "文字列を解析する"
+    description "compile() が Parser.parse()"
+  }
+  DiagramRendering -> ProjectResolution {
+    label "import を解決する"
+    description "compileProject(), buildAllViewsSvgProject(), buildDrawioProject() が ImportResolver.resolve()"
+  }
+  DiagramRendering -> Styling {
+    label "見た目を決める"
+    description "resolveStyles(), pageStyles()"
+  }
+  DiagramRendering -> ModelAnalysis {
+    label "警告と CRUD 表を得る"
+    description "collectModelWarnings(), extractCrudMatrix()"
+  }
+
+  usecase CompileSource {
+    label ".krs の文字列を図にする"
+    description "compile() (compile/compile.ts)。system / deploy / org のどれかの SVG と、警告・ノード情報を返す"
+  }
+  usecase CompileProject {
+    label "複数ファイルのプロジェクトを図にする"
+    description "compileProject()。入口のパスとファイルの読み書き口を受け取る"
+  }
+  usecase RenderSystemLevel {
+    label "構造図の 1 階層を描く"
+    description "extractView() (view/view-extract.ts)。開いた階層の子と、隣の階層のかすれたノードを並べる"
+  }
+  usecase RenderEntityMap {
+    label "ドメインの entity 図を描く"
+    description "renderEntityView(), extractEntityView()。他ドメインの entity はかすれたカードにする"
+  }
+  usecase RenderStoreRelations {
+    label "データベースの表の関係を描く"
+    description "view/entity-relations.ts。書かれた表の関係と、entity の関係から写したものを重ねる"
+  }
+  usecase RenderDeployView {
+    label "配置図を描く"
+    description "extractDeployView(), renderDeploy()。配置単位を realizes 先のサービスごとに束ねる"
+  }
+  usecase RenderOrgView {
+    label "組織図を描く"
+    description "extractOrgView(), renderOrgView()。チームのカードと、受け持つノードのボタン"
+  }
+  usecase RenderOrgTree {
+    label "組織をツリーで描く"
+    description "renderOrgTreeView()。開いたチームだけメンバーを見せる"
+  }
+  usecase RenderTeamGraph {
+    label "チーム依存の図を描く"
+    description "renderTeamDependencyGraph()。持ち主の分からない端も数に出す"
+  }
+  usecase RenderCrudMatrix {
+    label "CRUD 表を SVG にする"
+    description "renderMatrixAsSvg() (renderer/matrix-svg.ts)"
+  }
+  usecase BundleAllViews {
+    label "全ビューを 1 つの SVG に束ねる"
+    description "buildAllViewsSvg()。タブと階層の移動は CSS の :target だけで動き、JavaScript は要らない"
+  }
+  usecase BundleDrillDown {
+    label "全階層をたどれる SVG を作る"
+    description "buildDrillDownSvg(), buildDrillDownSvgOrg()"
+  }
+  usecase StackAllLayers {
+    label "全階層を縦に並べる"
+    description "buildAllLayersSvg(), buildAllLayersSvgOrg()"
+  }
+  usecase ExportDrawio {
+    label "draw.io に書き出す"
+    description "buildDrawio(), buildDrawioProject() (exporter/drawio)。ビューごとに 1 ページ"
+  }
+  usecase GroupNodes {
+    label "チームか境界でまとめて描く"
+    description "groupBy。複数の境界に入るノードは 1 つの枠に置き、残りはカードの札で示す"
+  }
+  usecase CollapseNodes {
+    label "まとまりを畳む"
+    description "category-collapse.ts, group-collapse.ts。保存先や外部、グループを件数つきの 1 枚にする"
+  }
+  usecase ExpandServiceInPlace {
+    label "サービスをその場で開く"
+    description "expandedContainers。サービスの代わりにドメインを枠で並べ、エッジをドメインにつなぎ直す"
+  }
+  usecase OverlayFacets {
+    label "facet を色で重ねる"
+    description "renderer/facet-overlay.ts。選んだ facet に入らないものを薄くする。モデルには書き戻さない"
+  }
+  usecase DeriveCanvasEdges {
+    label "書かれていないエッジを補う"
+    description "view/derived-edges.ts。ドメイン間の呼び出しと resource から、サービス間・保存先へのエッジを作る"
+  }
+  usecase LayOutCanvas {
+    label "カードを配置する"
+    description "layout()。利用者から保存先への段に分け、幅の候補のうち余白が最も少ないものを選ぶ"
+  }
+  usecase RouteEdges {
+    label "エッジの道筋を決める"
+    description "renderer/edge-routing*.ts。行の間の帯に車線を割り当て、交差に印を付け、ラベルが重ならない場所を探す"
+  }
+  usecase WrapOgpFrame {
+    label "og:image の枠に収める"
+    description "wrapSvgForOgpFrame()。背景色は 16 進の色だけ受け付ける"
+  }
+  usecase ComputeAnchors {
+    label "リンク用のアンカーを作る"
+    description "anchorId(), modelAnchorIds()。日本語の id も残し、記号だけ _ に変える"
+  }
+
+  entity ViewSlice {
+    label "図 1 枚分の切り出し"
+    description "開いた階層の子ノード・エッジ・隣の階層のノード"
+    ViewSlice -> Language.LogicalNode "選んで並べる"
+    ViewSlice -> DrillPath "位置を持つ"
+    ViewSlice -> GhostNode "含む"
+    ViewSlice -> DerivedEdge "含む"
+    ViewSlice -> ExpandedFrame "含む"
+  }
+  entity DrillPath {
+    label "階層の位置"
+    description "ViewPath。system から順に並べた id"
+  }
+  entity GhostNode {
+    label "かすれたノード"
+    description "別の system・サービス・ドメインにあり、エッジでつながる相手"
+    GhostNode -> Language.LogicalNode "表す"
+  }
+  entity DerivedEdge {
+    label "補ったエッジ"
+    description "ドメイン間の呼び出しを束ねたサービス間エッジと、resource から来る保存先へのエッジ"
+    DerivedEdge -> Language.RelationEdge "束ねる"
+    DerivedEdge -> Language.ResourceReference "元にする"
+  }
+  entity ExpandedFrame {
+    label "その場で開いた枠"
+    description "開いたサービスのドメインを囲む枠"
+    ExpandedFrame -> Language.LogicalNode "囲む"
+  }
+  entity DeploySlice {
+    label "配置図の切り出し"
+    description "DeployViewSlice。サービスごとの入れ物と配置単位"
+    DeploySlice -> Language.DeploymentBlock "選ぶ"
+    DeploySlice -> Language.DeploymentUnit "束ねる"
+  }
+  entity OrgSlice {
+    label "組織図の切り出し"
+    description "OrgViewSlice"
+    OrgSlice -> Language.TeamBlock "並べる"
+    OrgSlice -> DrillPath "位置を持つ"
+  }
+  entity CanvasLayout {
+    label "配置の結果"
+    description "LayoutResult。カード・枠・エッジの座標"
+    CanvasLayout -> ViewSlice "配置する"
+    CanvasLayout -> EdgeRoute "持つ"
+    CanvasLayout -> NodeGroup "枠にする"
+  }
+  entity EdgeRoute {
+    label "エッジの道筋"
+    description "折れ点の並び・ラベルの位置・交差の印"
+    EdgeRoute -> Language.RelationEdge "描く"
+    EdgeRoute -> DerivedEdge "描く"
+  }
+  entity NodeGroup {
+    label "図の上のまとまり"
+    description "チームか境界か、畳んだ種別。畳むと件数つきの 1 枚になる"
+    NodeGroup -> Language.TeamBlock "軸にする"
+    NodeGroup -> Language.BoundaryGroup "軸にする"
+  }
+  entity FacetOverlay {
+    label "facet の重ね表示"
+    description "選んだ facet と色の割り当て"
+    FacetOverlay -> Language.FacetDeclaration "選ぶ"
+  }
+  entity SvgDocument {
+    label "SVG の図"
+    description "1 枚、または全ビュー・全階層を束ねた文書"
+    SvgDocument -> CanvasLayout "描く"
+    SvgDocument -> Styling.ResolvedAppearance "着せる"
+    SvgDocument -> ViewAnchor "埋め込む"
+    SvgDocument -> LegendFooter "下に置く"
+  }
+  entity ViewAnchor {
+    label "図のアンカー"
+    description "#krs-<view>-<id>。permalink が指す先"
+    ViewAnchor -> Language.LogicalNode "指す"
+  }
+  entity LegendFooter {
+    label "凡例の帯"
+    description "使われている印だけを図の下に並べる"
+    LegendFooter -> Language.LegendDeclaration "描く"
+  }
+  entity DrawioDocument {
+    label "draw.io の文書"
+    description "mxGraph XML。ビューごとのページを持つ"
+    DrawioDocument -> CanvasLayout "写す"
+    DrawioDocument -> OrgSlice "写す"
+    DrawioDocument -> DeploySlice "写す"
+  }
+  entity NodeDetails {
+    label "ノードの情報"
+    description "NodeMetadata。画面の詳細パネルが使う説明・リンク・持ち主・宣言元"
+    NodeDetails -> Language.LogicalNode "説明する"
+    NodeDetails -> ProjectResolution.DeclarationIndex "宣言元を引く"
+  }
+}

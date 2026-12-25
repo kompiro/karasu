@@ -1,0 +1,50 @@
+domain SkillDistribution {
+  label "スキルと機能一覧の配布"
+  description "packages/cli/src/skill.ts, capabilities.ts, deprecations.ts, agent-surface.json。エージェントが CLI を使うための入口"
+
+  usecase InstallSkills {
+    label "スキルを入れる"
+    description "karasu skill install [name]。隣に写してから入れ替え、失敗したら戻す。既にあれば --force が要る"
+    resource LocalFiles.BundledSkills { operations read }
+    resource LocalFiles.InstalledSkills { operations create, replace:update }
+  }
+  usecase PrintSkillPath {
+    label "同梱スキルの場所を答える"
+    description "karasu skill path [name]"
+    resource LocalFiles.BundledSkills { operations locate:read }
+  }
+  usecase ListCapabilities {
+    label "コマンドとフラグの一覧を出す"
+    description "karasu capabilities --json。schemaVersion 1。スキルがこの CLI で使えるか判断する"
+  }
+  usecase RewriteDeprecatedNames {
+    label "古い名前を新しい名前に直す"
+    description "deprecations.ts。引数を書き換えて警告する。いまの表は空"
+  }
+
+  entity BundledSkill {
+    label "同梱スキル"
+    description "SKILL.md を持つディレクトリ"
+    table LocalFiles.BundledSkills
+    BundledSkill -> CommandCapability "前提にする"
+  }
+  entity InstalledSkill {
+    label "入れたスキル"
+    description "プロジェクトの .claude/skills に写したもの"
+    table LocalFiles.InstalledSkills
+    InstalledSkill -> BundledSkill "写し"
+  }
+  entity CapabilityList {
+    label "機能一覧"
+    CapabilityList -> CommandCapability "並べる"
+    CapabilityList -> DeprecatedName "並べる"
+  }
+  entity CommandCapability {
+    label "コマンドの機能"
+    description "コマンド名とフラグ"
+  }
+  entity DeprecatedName {
+    label "廃止予定の名前"
+    DeprecatedName -> CommandCapability "置き換わる"
+  }
+}

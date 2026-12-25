@@ -1,0 +1,105 @@
+domain EditorPreview {
+  label "エディタ内プレビュー"
+  description "packages/vscode/src/extension.ts, preview-panel.ts, host-files.ts, message-validation.ts, text-edit.ts, packages/app/src/viewer/vscode。webview は信用せず、頼まれたパスを拡張ホストが検査する"
+  EditorPreview -> LanguageAssistance {
+    label "カーソルとノードを結び付ける"
+    description "karasu/nodeAtPosition, karasu/positionOfNode"
+  }
+  EditorPreview -> DiagramPreview {
+    label "Web アプリの viewer を載せる"
+    description "packages/app/src/viewer/vscode"
+  }
+  EditorPreview -> Styling {
+    label "スタイルを整える"
+    description "karasu.tidyStyle → tidyStyleSheet()"
+  }
+  EditorPreview -> ProjectResolution {
+    label "ファイルの読み書き口になる"
+    description "viewer/vscode/host-fs.ts は FileSystemProvider"
+  }
+  EditorPreview -> Language {
+    label "モデルの文書を渡す"
+    description "読んだ文書を viewer が Parser.parse() に渡す"
+  }
+
+  usecase OpenPreviewPanel {
+    label "プレビューを開く"
+    description "karasu.openPreview。いまの .krs を横に描く"
+    resource LocalFiles.ModelSources { operations read }
+  }
+  usecase RefreshPreview {
+    label "編集に合わせて描き直す"
+    description "保存前の内容も使う。ディスクの変更も見張る"
+    resource LocalFiles.ModelSources { operations read }
+    resource LocalFiles.StyleSheets { operations read }
+  }
+  usecase FollowActiveEditor {
+    label "開いているファイルを追う"
+    description "別の .krs に移ると、描く対象も替わる"
+  }
+  usecase HighlightAtCursor {
+    label "カーソルのノードを強調する"
+    description "150 ms 待って Language Server に聞く"
+  }
+  usecase RevealNodeInEditor {
+    label "図のノードの定義を開く"
+    description "同じ id のチームは組織からの経路で見分ける"
+  }
+  usecase ReadWorkspaceFile {
+    label "webview にファイルを渡す"
+    description "readFile, exists, readDir。ワークスペースか入口の隣だけで、シンボリックリンクの先も確かめる。開いているファイルは編集中の内容を返す"
+    resource LocalFiles.ModelSources { operations read }
+    resource LocalFiles.StyleSheets { operations read }
+  }
+  usecase WriteWorkspaceFile {
+    label "webview の書き込みを反映する"
+    description ".krs と .krs.style だけ。元にした内容が今と違えば断る。WorkspaceEdit で入れ、保存は利用者がする"
+    resource LocalFiles.ModelSources { operations update }
+    resource LocalFiles.StyleSheets { operations create, update }
+  }
+  usecase TidyStyleInEditor {
+    label "開いているスタイルを整える"
+    description "karasu.tidyStyle"
+    resource LocalFiles.StyleSheets { operations update }
+  }
+  usecase OpenExternalLink {
+    label "図のリンクを開く"
+    description "許した scheme だけ"
+  }
+  usecase SyncEditorTheme {
+    label "VS Code のテーマに合わせる"
+  }
+
+  entity PreviewPanel {
+    label "プレビューのパネル"
+    description "1 つの webview。いまの入口ファイルを持つ"
+    PreviewPanel -> WorkspaceDocument "描く"
+    PreviewPanel -> HostMessage "やり取りする"
+  }
+  entity WorkspaceDocument {
+    label "ワークスペースの文書"
+    description "ディスクのファイルか、開いているエディタの内容"
+    WorkspaceDocument -> Language.ModelFile "表す"
+  }
+  entity HostMessage {
+    label "webview との伝言"
+    description "型を検査してから扱う (message-validation.ts)"
+    HostMessage -> FileRequest "運ぶ"
+  }
+  entity FileRequest {
+    label "ファイルの頼みごと"
+    description "読む・有無・一覧・書く"
+    FileRequest -> AllowedRoot "範囲を確かめる"
+    FileRequest -> WorkspaceDocument "対象にする"
+  }
+  entity AllowedRoot {
+    label "読んでよい場所"
+    description "ワークスペースのフォルダと、外から開いた入口の隣"
+  }
+  entity TextChange {
+    label "文書への変更"
+    description "text-edit.ts。違う部分だけを置き換える"
+    TextChange -> WorkspaceDocument "変える"
+    TextChange -> FileRequest "書き込みから作る"
+  }
+}

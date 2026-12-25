@@ -5,10 +5,12 @@ import { checkModel, countErrors, formatFindings, MAX_KRS_BYTES, outlineModel } 
 import {
   coverModel,
   formatModel,
+  modelGaps,
   sliceModel,
   type ToolText,
   translateConfig,
 } from "./model-tools.js";
+import { assemble } from "./parts.js";
 import { shareLink } from "./share-link.js";
 import { SKILL_MD } from "./skill.gen.js";
 
@@ -27,12 +29,38 @@ const krsInput = z.object({
     .describe("The whole .krs model as text. Never source code from the repository."),
 });
 
+const modelInput = krsInput.extend({
+  parts: z
+    .array(z.string().max(MAX_KRS_BYTES))
+    .max(100)
+    .optional()
+    .describe(
+      "Detailed `domain X { … }` blocks. Each one takes the place of the domain with the same id " +
+        "in krs, so krs can stay the short outline and no block is written twice in one call.",
+    ),
+});
+
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
 
 const text = (value: string, isError = false) => ({
   content: [{ type: "text" as const, text: value }],
   ...(isError && { isError: true }),
 });
+
+/** Runs `use` on the assembled model, or says which part does not fit. */
+async function withModel(
+  { krs, parts }: z.infer<typeof modelInput>,
+  use: (model: string) => Promise<ReturnType<typeof text>>,
+) {
+  let model: string;
+  try {
+    model = assemble(krs, parts);
+  } catch (error) {
+    return text(error instanceof Error ? error.message : String(error), true);
+  }
+  if (model.length > MAX_KRS_BYTES) return text("The model is larger than 1 MiB.", true);
+  return use(model);
+}
 
 const reply = (result: ToolText) => text(result.text, result.isError);
 
@@ -72,11 +100,23 @@ export function createKarasuMcp({ loadViewer }: KarasuMcpOptions) {
       "check",
       {
         title: "Check a karasu model",
-        description: "Validates a .krs model and returns its errors and warnings with positions.",
-        inputSchema: krsInput,
+        description:
+          "Validates a .krs model and returns its errors and warnings with positions, then what a " +
+          "detailed model still lacks. To check one detailed domain, pass the outline as krs and " +
+          "that domain in parts.",
+        inputSchema: modelInput,
         annotations: READ_ONLY,
       },
-      async ({ krs }) => text(formatFindings(await checkModel(krs))),
+      async (input) =>
+        withModel(input, async (model) => {
+          const gaps = await modelGaps(model);
+          return text(
+            [
+              formatFindings(await checkModel(model), model),
+              ...(gaps.length > 0 ? ["Gaps:", ...gaps.map((gap) => `- ${gap}`)] : []),
+            ].join("\n"),
+          );
+        }),
     );
 
     server.registerTool(
@@ -86,26 +126,27 @@ export function createKarasuMcp({ loadViewer }: KarasuMcpOptions) {
         description:
           "Draws a .krs model as an interactive diagram in the conversation. " +
           "Call check first: a model with errors is refused.",
-        inputSchema: krsInput,
+        inputSchema: modelInput,
         annotations: READ_ONLY,
         _meta: { ui: { resourceUri: VIEW_URI }, "ui/resourceUri": VIEW_URI },
       },
-      async ({ krs }) => {
-        const findings = await checkModel(krs);
-        if (countErrors(findings) > 0) {
-          return text(`Not drawn. Fix the errors first.\n${formatFindings(findings)}`, true);
-        }
-        const link = shareLink(krs);
-        return text(
-          [
-            "Drawn for the user, if this host shows MCP Apps.",
-            await outlineModel(krs),
-            link === undefined
-              ? "If the user sees no diagram, give them the .krs to open at https://karasu.kompiro.dev/ ."
-              : `If the user sees no diagram, give them this link exactly as it is: ${link}`,
-          ].join("\n\n"),
-        );
-      },
+      async (input) =>
+        withModel(input, async (krs) => {
+          const findings = await checkModel(krs);
+          if (countErrors(findings) > 0) {
+            return text(`Not drawn. Fix the errors first.\n${formatFindings(findings, krs)}`, true);
+          }
+          const link = shareLink(krs);
+          return text(
+            [
+              "Drawn for the user, if this host shows MCP Apps.",
+              await outlineModel(krs),
+              link === undefined
+                ? "If the user sees no diagram, give them the .krs to open at https://karasu.kompiro.dev/ ."
+                : `If the user sees no diagram, give them this link exactly as it is: ${link}`,
+            ].join("\n\n"),
+          );
+        }),
     );
 
     server.registerTool(
@@ -127,10 +168,10 @@ export function createKarasuMcp({ loadViewer }: KarasuMcpOptions) {
         description:
           "Returns, as JSON, how many usecases, entities and edges each domain has, and which are thin. " +
           "Only useful once the model goes below domains: before that, every domain is thin.",
-        inputSchema: krsInput,
+        inputSchema: modelInput,
         annotations: READ_ONLY,
       },
-      async ({ krs }) => reply(await coverModel(krs)),
+      async (input) => withModel(input, async (krs) => reply(await coverModel(krs))),
     );
 
     server.registerTool(
@@ -139,10 +180,10 @@ export function createKarasuMcp({ loadViewer }: KarasuMcpOptions) {
         title: "Extract one part of a karasu model",
         description:
           "Returns one node of a .krs model, with everything inside it, as a .krs of its own.",
-        inputSchema: krsInput.extend({ id: z.string().describe("The id of the node.") }),
+        inputSchema: modelInput.extend({ id: z.string().describe("The id of the node.") }),
         annotations: READ_ONLY,
       },
-      async ({ krs, id }) => reply(await sliceModel(krs, id)),
+      async ({ id, ...input }) => withModel(input, async (krs) => reply(await sliceModel(krs, id))),
     );
 
     server.registerTool(

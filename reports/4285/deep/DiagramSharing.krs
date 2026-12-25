@@ -1,0 +1,71 @@
+domain DiagramSharing {
+  label "図の共有"
+  description "packages/app/src/utils/inline-share.ts, hooks/useShareDialog.ts, components/ShareDialog.tsx, utils/hosted-app.ts。モデル全体を URL に入れるので、サーバーには何も残らない"
+  DiagramSharing -> ProjectResolution {
+    label "1 つにまとめる"
+    description "synthesizeSharePayload()"
+  }
+  DiagramSharing -> ProjectWorkspace {
+    label "メモリ上のプロジェクトで開く"
+    description "MemoryModeApp が共有データを読み込む"
+  }
+  DiagramSharing -> DiagramPreview {
+    label "いまの位置を引く・戻す"
+    description "ShareTarget と表示の状態の変換"
+  }
+  DiagramSharing -> MessageCatalog {
+    label "断りの文を引く"
+    description "describeUnfurlOverflow()"
+  }
+
+  usecase CreateShareLinks {
+    label "共有リンクを作る"
+    description "buildShareUrls()。サーバーに届かない /#s= と、SNS で図が出る /s?s= の 2 つ。後のものは 8000 字を超えると作らない"
+  }
+  usecase IncludeCurrentPosition {
+    label "いま見ている位置も入れる"
+    description "全体を見ているときは選べない"
+  }
+  usecase CopyShareLink {
+    label "リンクを写し取る"
+    description "useClipboardCopy"
+  }
+  usecase OpenSharedDiagram {
+    label "共有リンクを開く"
+    description "readSharedProjectFromHash()。保存はせずメモリで開く。壊れたリンクは知らせる。初期の、.krs だけの形式も読む"
+  }
+  usecase LinkFromServeMode {
+    label "karasu serve から公開アプリへのリンクを作る"
+    description "utils/hosted-app.ts。手元の URL は相手が開けないため"
+  }
+  usecase CodecShareData {
+    label "共有データを URL の文字にする・戻す"
+    description "encodeShare(), decodeShare()。JSON を gzip し base64url にする。Pages Functions も使う"
+  }
+
+  entity ShareLink {
+    label "共有リンク"
+    description "本文を持つ URL"
+    ShareLink -> EncodedShare "含む"
+    ShareLink -> LinkVariant "種類を持つ"
+  }
+  entity EncodedShare {
+    label "URL に入れた共有データ"
+    EncodedShare -> ProjectResolution.SharedBundle "縮めたもの"
+  }
+  entity LinkVariant {
+    label "リンクの種類"
+    description "非公開 (# の後) か、プレビューつき (クエリ)"
+  }
+  entity SharedProject {
+    label "開いた共有プロジェクト"
+    description "メモリだけにあるプロジェクト"
+    SharedProject -> EncodedShare "戻したもの"
+    SharedProject -> ProjectWorkspace.StorageMode "メモリで動く"
+  }
+  entity UnfurlBudget {
+    label "プレビューつきリンクの上限"
+    description "fitsUnfurlPayload()。リンクを作る側はすべてこれを通す"
+    UnfurlBudget -> EncodedShare "長さを測る"
+  }
+}

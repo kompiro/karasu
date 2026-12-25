@@ -1,0 +1,157 @@
+domain ModelAnalysis {
+  label "モデルの解析"
+  description "packages/core/src/resolver/warnings.ts, model-warnings.ts, view/crud-matrix-*, coverage-extract.ts, team-dependency-*, renderer/facet-overview.ts"
+  ModelAnalysis -> Language {
+    label "AST を調べる"
+    description "KrsFile と所有・facet の索引を読む"
+  }
+  ModelAnalysis -> Styling {
+    label "スタイルの値を検査する"
+    description "collectModelWarnings() が validateStyleValues() を呼ぶ"
+  }
+
+  usecase AnalyzeModel {
+    label "モデルの警告を集める"
+    description "analyze() と collectModelWarnings()。どの図を描くかによらず同じ結果になる"
+  }
+  usecase DetectDomainDispersal {
+    label "ドメインの散らばりを見つける"
+    description "detectDomainDispersal()。同じ id のドメインが 2 つ以上のサービスにある"
+  }
+  usecase DetectSharedStore {
+    label "共有された保存先を見つける"
+    description "detectSharedInfraFanIn()。1 つの system の中で 2 つ以上のサービスが同じ保存先を使う。external と cache / index / analytics は除く"
+  }
+  usecase DetectCrossDomainAccess {
+    label "他ドメインの表への読み書きを知らせる"
+    description "detectCrossDomainStoreAccess()。持ち主は entity の table から決める。info 扱い"
+  }
+  usecase DetectUnassignedNodes {
+    label "置き場所の無いノードを見つける"
+    description "detectUnassigned*()。system やサービスに入っていないサービス・ドメイン・クライアント・保存先・リソース"
+  }
+  usecase DetectUnresolvedReferences {
+    label "指す先の無い参照を見つける"
+    description "realizes, owns, handles, facets, 凡例, エッジの端。似た名前が 2 つあれば曖昧として知らせる"
+  }
+  usecase DetectVocabularyMisuse {
+    label "決まった語彙の外のタグを知らせる"
+    description "detectTagsNotBuiltin(), detectTagsNotApplicable(), detectAnnotationsNotBuiltin()。効かない名前を警告にする"
+  }
+  usecase DetectStyleConflicts {
+    label "スタイルの競合を見つける"
+    description "detectStyleConflicts()。利用者のシートどうしで同じ強さの規則がぶつかる場合"
+  }
+  usecase BuildCrudMatrix {
+    label "CRUD 表を作る"
+    description "extractCrudMatrix()。行は usecase、列は表・キュー・バケットとクライアントの保存先。CRUD が分からない動詞は ? にする"
+  }
+  usecase FormatCrudMatrix {
+    label "CRUD 表を Markdown / CSV にする"
+    description "formatMatrixAsMarkdown(), formatMatrixAsCsv()。省いた行や分からない動詞は脚注にする"
+  }
+  usecase MeasureCoverage {
+    label "ドメインの掘り下げを測る"
+    description "extractCoverage()。usecase・entity・resource・エッジの密度。既定の境目は中央値の半分"
+  }
+  usecase MeasurePhysicalCoverage {
+    label "保存先がモデルに現れる割合を測る"
+    description "collectPhysical(), diffStoreRelations()。どの entity も持たない表、外部キーと entity の関係の食い違い"
+  }
+  usecase DeriveTeamDependencies {
+    label "チーム間の依存を導く"
+    description "extractTeamDependencies()。エッジの両端の持ち主を親までさかのぼって決める。同期と非同期は分ける"
+  }
+  usecase FormatTeamDependencies {
+    label "チーム依存を Markdown / CSV にする"
+    description "view/team-dependency-format.ts"
+  }
+  usecase SummariseFacets {
+    label "facet ごとの所属を並べる"
+    description "buildFacetOverview() (renderer/facet-overview.ts)"
+  }
+  usecase LookUpDiagnosticId {
+    label "診断の番号を引く"
+    description "diagnosticIdOf() (types/diagnostic-ids.ts)。KRS096 のような変わらない番号。廃止した番号は使い回さない"
+  }
+
+  entity ModelWarning {
+    label "モデルの警告"
+    description "Warning。種類ごとの引数を持ち、文は持たない"
+    ModelWarning -> DiagnosticNumber "番号を持つ"
+    ModelWarning -> Language.LogicalNode "対象を指す"
+  }
+  entity DiagnosticNumber {
+    label "診断番号"
+    description "KRS に続く 3 桁。コードと 1 対 1"
+    DiagnosticNumber -> Language.ParseDiagnostic "見分ける"
+  }
+  entity StoreOwnership {
+    label "表の持ち主"
+    description "entity の table 行から導く、表 → ドメインの対応"
+    StoreOwnership -> Language.InfraStore "引く"
+    StoreOwnership -> Language.LogicalNode "ドメインを指す"
+  }
+  entity EndpointIndex {
+    label "エッジの端の索引"
+    description "resolver/edge-endpoint.ts。参照を宣言されたノードに結び付ける"
+    EndpointIndex -> Language.NodeReference "解決する"
+  }
+  entity CrudMatrix {
+    label "CRUD 表"
+    description "usecase とデータの対応表"
+    CrudMatrix -> CrudCell "並べる"
+    CrudMatrix -> Language.LogicalNode "行にする"
+    CrudMatrix -> Language.InfraStore "列にする"
+  }
+  entity CrudCell {
+    label "CRUD 表のます"
+    description "C / R / U / D の組と、分からない動詞"
+    CrudCell -> Language.ResourceReference "操作から作る"
+  }
+  entity CoverageReport {
+    label "掘り下げの報告"
+    description "ドメインごとの点数と、保存先の報告"
+    CoverageReport -> DomainDensity "並べる"
+    CoverageReport -> StoreReach "並べる"
+  }
+  entity DomainDensity {
+    label "ドメインの密度"
+    description "DomainCoverage。0 から 1 の点数と、薄いかどうか"
+    DomainDensity -> Language.LogicalNode "1 ドメインを測る"
+  }
+  entity StoreReach {
+    label "保存先の届き具合"
+    description "InfraCoverage, ClientStoreCoverage。entity が持つ表、usecase だけが触る表、誰も触らない表"
+    StoreReach -> Language.InfraStore "測る"
+    StoreReach -> Language.ClientStorage "測る"
+  }
+  entity TeamDependencyReport {
+    label "チーム依存の報告"
+    description "依存、所有の食い込み、持ち主の無い端"
+    TeamDependencyReport -> TeamDependency "並べる"
+    TeamDependencyReport -> OwnershipOverlap "並べる"
+    TeamDependencyReport -> UnownedEndpoint "並べる"
+  }
+  entity TeamDependency {
+    label "チーム間の依存"
+    description "2 チームの組と、同期か非同期か。親子のチームは nested として分ける"
+    TeamDependency -> Language.TeamBlock "2 つを結ぶ"
+    TeamDependency -> Language.RelationEdge "元になる"
+  }
+  entity OwnershipOverlap {
+    label "所有の食い込み"
+    description "StructuralOverlap。別チームのノードの中にあるノードを持つこと"
+    OwnershipOverlap -> Language.TeamBlock "挙げる"
+  }
+  entity UnownedEndpoint {
+    label "持ち主の無い端"
+    description "どのチームも受け持たないノード"
+    UnownedEndpoint -> Language.LogicalNode "指す"
+  }
+  entity FacetSummary {
+    label "facet の一覧"
+    description "FacetOverviewEntry。facet と所属するノード"
+    FacetSummary -> Language.FacetDeclaration "まとめる"
+  }
+}

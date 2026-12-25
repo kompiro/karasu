@@ -1,0 +1,107 @@
+domain ModelReporting {
+  label "図とレポートの出力コマンド"
+  description "packages/cli/src/render.ts, check.ts, diff.ts, matrix.ts, coverage.ts, team-dependencies.ts, subtree.ts。import 先もディスクから読む"
+  ModelReporting -> ProjectResolution {
+    label "プロジェクトを解決する"
+    description "ImportResolver と node-fs.ts の読み口"
+  }
+  ModelReporting -> DiagramRendering {
+    label "SVG と draw.io を作る"
+    description "buildAllViewsSvgProject(), buildDrawioProject()"
+  }
+  ModelReporting -> RevisionDiff {
+    label "差分の図を作る"
+    description "compileSystemDiff(), buildAllViewsSvgDiffProject()"
+  }
+  ModelReporting -> ModelAnalysis {
+    label "表と指標を作る"
+    description "extractCrudMatrix(), extractCoverage(), extractTeamDependencies()"
+  }
+  ModelReporting -> MessageCatalog {
+    label "診断を文にする"
+    description "renderDiagnostic(), renderWarning()"
+  }
+  ModelReporting -> Language {
+    label "部分木を書き出す"
+    description "subtree.ts が serializeKrsFile()"
+  }
+
+  usecase RenderToFile {
+    label "図をファイルに書く"
+    description "karasu render <file>。svg か drawio。--view, --theme。--include-matrix は CRUD 表も隣に書く"
+    resource LocalFiles.ModelSources { operations read }
+    resource LocalFiles.StyleSheets { operations read }
+    resource LocalFiles.ReportOutputs { operations create }
+  }
+  usecase CheckProject {
+    label "モデルを検証する"
+    description "karasu check <file>。文か JSON で出し、エラーがあれば終了コード 1。ファイルは書かない"
+    resource LocalFiles.ModelSources { operations read }
+    resource LocalFiles.StyleSheets { operations read }
+  }
+  usecase DiffFiles {
+    label "2 つの版を比べる"
+    description "karasu diff <before> <after>。- は標準入力。import を解決するため隣に隠しファイルを置き、終わると消す"
+    resource LocalFiles.ModelSources { operations read, create, delete }
+    resource LocalFiles.StyleSheets { operations read }
+    resource LocalFiles.ReportOutputs { operations create }
+  }
+  usecase ReportMatrix {
+    label "CRUD 表を出す"
+    description "karasu matrix <file>。md / csv / svg。ドメインなどで絞れる"
+    resource LocalFiles.ModelSources { operations read }
+    resource LocalFiles.ReportOutputs { operations create }
+  }
+  usecase ReportCoverage {
+    label "掘り下げの度合いを出す"
+    description "karasu coverage <file>。md / json。境目を指定できる"
+    resource LocalFiles.ModelSources { operations read }
+    resource LocalFiles.ReportOutputs { operations create }
+  }
+  usecase ReportTeamDependencies {
+    label "チーム依存を出す"
+    description "karasu team-dependencies <file>"
+    resource LocalFiles.ModelSources { operations read }
+    resource LocalFiles.ReportOutputs { operations create }
+  }
+  usecase ExtractSubtree {
+    label "ノード 1 つを切り出す"
+    description "karasu subtree <node-id> <file>。--with-ancestors で親ごと。id が曖昧なら候補を挙げて止まる"
+    resource LocalFiles.ModelSources { operations read }
+    resource LocalFiles.ReportOutputs { operations create }
+  }
+
+  entity ReportRun {
+    label "コマンドの実行"
+    description "入口ファイルと、出力の形式と先"
+    ReportRun -> ProjectResolution.ResolvedModel "読み込む"
+    ReportRun -> ReportFile "書く"
+    ReportRun -> ReportedFinding "知らせる"
+  }
+  entity ReportFile {
+    label "出力ファイル"
+    description "SVG, drawio, Markdown, CSV, JSON。-o が無ければ標準出力"
+    table LocalFiles.ReportOutputs
+    ReportFile -> DiagramRendering.SvgDocument "書く"
+    ReportFile -> DiagramRendering.DrawioDocument "書く"
+    ReportFile -> ModelAnalysis.CrudMatrix "書く"
+    ReportFile -> ModelAnalysis.CoverageReport "書く"
+    ReportFile -> ModelAnalysis.TeamDependencyReport "書く"
+  }
+  entity ReportedFinding {
+    label "知らせる診断"
+    description "ファイル:行:列・番号・重さ・文"
+    ReportedFinding -> ModelAnalysis.DiagnosticNumber "番号を付ける"
+    ReportedFinding -> MessageCatalog.RenderedDiagnostic "文にする"
+  }
+  entity StdinRevision {
+    label "標準入力の版"
+    description "差分の片側。同じ場所の一時ファイルに置く"
+    StdinRevision -> ReportRun "片側になる"
+  }
+  entity ExtractedSubtree {
+    label "切り出した部分木"
+    description "単独で読める .krs"
+    ExtractedSubtree -> Language.LogicalNode "切り出す"
+  }
+}

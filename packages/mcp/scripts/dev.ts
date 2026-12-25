@@ -18,11 +18,18 @@ const host = await build({
   format: "esm",
   write: false,
 });
-const sample = process.env.KRS
-  ? readFileSync(process.env.KRS, "utf8")
-  : (/```krs\n([\s\S]*?)```/.exec(
-      readFileSync(at("../skill/karasu-reverse/SKILL.md"), "utf8"),
-    )?.[1] ?? "");
+// `KRS`: a .krs file, or a .json with the arguments of `show`.
+const sampleFile = process.env.KRS;
+const read = () => (sampleFile ? readFileSync(sampleFile, "utf8") : "");
+const sample = sampleFile?.endsWith(".json")
+  ? read()
+  : JSON.stringify({
+      krs:
+        read() ||
+        /```krs\n([\s\S]*?)```/.exec(
+          readFileSync(at("../skill/karasu-reverse/SKILL.md"), "utf8"),
+        )?.[1],
+    });
 let view = "";
 
 const PAGE = `<!doctype html><meta charset="utf-8"><title>dev host</title>
@@ -52,6 +59,6 @@ createServer(async (req, res) => {
     return ((view = body.toString()), send("text/plain", ""));
   if (path === "/view") return send("text/html", view, { "content-security-policy": SPEC_CSP });
   if (path === "/host.js") return send("text/javascript", host.outputFiles[0].contents);
-  if (path === "/sample.krs") return send("text/plain", sample);
+  if (path === "/sample.json") return send("application/json", sample);
   return send("text/html", PAGE);
 }).listen(PORT, "127.0.0.1", () => process.stdout.write(`http://127.0.0.1:${PORT}/\n`));

@@ -1,0 +1,82 @@
+domain SubmitterAuth {
+  label "投稿者の認証"
+  description "packages/nest/src/routes/auth.ts, auth/, store/accounts.ts, store/sessions.ts。GitHub で本人だけを確かめる。リポジトリの権限は求めない"
+
+  usecase StartSignIn {
+    label "サインインを始める"
+    description "GET /auth/login。招待リストの設定を先に確かめ、10 分だけ有効な state を cookie に置いて GitHub へ送る。scope は空"
+  }
+  usecase FinishSignIn {
+    label "サインインを終える"
+    description "GET /auth/callback。state を照合し、code を交換して利用者を引く。招待されていなければ 403 not_invited。初回の日時は上書きしない"
+    resource NestStore.accounts { operations create, update, read }
+    resource NestStore.sessions { operations issue:create }
+  }
+  usecase SignOut {
+    label "サインアウトする"
+    description "POST /auth/logout。同じ Origin からだけ受ける。失効の印を書いてからセッションを消す"
+    resource NestStore.sessions { operations read, delete }
+    resource NestStore.sessionRevocations { operations revoke:create }
+  }
+  usecase IdentifyViewer {
+    label "リクエストした人を見分ける"
+    description "currentViewer() (auth/current.ts)。cookie のセッションを引く。30 日使わないか、発行から 90 日で無効"
+    resource NestStore.sessions { operations read }
+    resource NestStore.sessionRevocations { operations read }
+    resource NestStore.accounts { operations read }
+  }
+  usecase ExtendSession {
+    label "セッションを延ばす"
+    description "refreshIfStale() (store/sessions.ts)。前回の更新から 1 日以上たったときだけ書く。失敗してもリクエストは続ける"
+    resource NestStore.sessions { operations read, refresh:update, delete }
+    resource NestStore.sessionRevocations { operations read }
+  }
+  usecase ReportHealth {
+    label "稼働状況を返す"
+    description "GET /healthz。設定がそろっているかだけを答え、値は出さない"
+  }
+
+  entity GalleryAccount {
+    label "アカウント"
+    description "GitHub の数字の id で見分ける。名前は表示用で、変わってもよい"
+    table NestStore.accounts
+    GalleryAccount -> GitHubIdentity "表す"
+  }
+  entity SignInSession {
+    label "セッション"
+    description "発行日時と最後に延ばした日時を持つ"
+    table NestStore.sessions
+    SignInSession -> GalleryAccount "属する"
+  }
+  entity SessionRevocation {
+    label "失効の印"
+    description "延長の書き込みと競っても、消したセッションを生き返らせないための記録"
+    table NestStore.sessionRevocations
+    SessionRevocation -> SignInSession "無効にする"
+  }
+  entity GitHubIdentity {
+    label "GitHub の利用者"
+    description "id と login だけを受け取る"
+  }
+  entity InvitationList {
+    label "招待リスト"
+    description "環境変数 NEST_SIGN_IN_ALLOWLIST。空なら誰も入れない (auth/allowlist.ts)"
+    InvitationList -> GitHubIdentity "許す"
+  }
+  entity SignInAttempt {
+    label "サインインの途中"
+    description "cookie __Host-nest_oauth_state。戻ってきた state と照合する"
+    SignInAttempt -> GitHubIdentity "確かめる"
+  }
+  entity SessionCookie {
+    label "セッション cookie"
+    description "__Host-nest_session。アカウント id とセッション id を持つ"
+    SessionCookie -> SignInSession "指す"
+  }
+  entity SignedInViewer {
+    label "サインイン中の人"
+    description "Viewer。1 リクエストの間だけの値"
+    SignedInViewer -> GalleryAccount "である"
+    SignedInViewer -> SignInSession "使っている"
+  }
+}

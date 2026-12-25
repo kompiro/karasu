@@ -1,0 +1,91 @@
+domain ModelEditingCommands {
+  label "モデルとスタイルの編集コマンド"
+  description "packages/cli/src/append.ts, apply.ts, insert.ts, remove.ts, fmt.ts, tidy-style.ts, lint-style.ts, translate/"
+  ModelEditingCommands -> Language {
+    label "書き換える・整形する"
+    description "applyKrsPatch(), format()"
+  }
+  ModelEditingCommands -> Styling {
+    label "スタイルを整える・検査する"
+    description "tidyStyleSheet(), StyleParser.parse(), validateStyleValues()"
+  }
+  ModelEditingCommands -> InfraTranslation {
+    label "構成ファイルを変換する"
+    description "translateInfraConfig()"
+  }
+  ModelEditingCommands -> MessageCatalog {
+    label "診断を文にする"
+  }
+
+  usecase AppendFromStdin {
+    label "標準入力を末尾に足す"
+    description "karasu append <file>。標準入力が空なら断る。ファイルが無ければ作る"
+    resource LocalFiles.ModelSources { operations read, create, update }
+  }
+  usecase ApplyFromStdin {
+    label "標準入力を反映する"
+    description "karasu apply <file>。同じ id は置き換え、無いものは足す"
+    resource LocalFiles.ModelSources { operations read, update }
+  }
+  usecase InsertUnderParent {
+    label "親の下に差し込む"
+    description "karasu insert <parent-id> <file>"
+    resource LocalFiles.ModelSources { operations read, update }
+  }
+  usecase RemoveNode {
+    label "ノードを取り除く"
+    description "karasu remove <node-id> <file>"
+    resource LocalFiles.ModelSources { operations read, remove:update }
+  }
+  usecase FormatFiles {
+    label ".krs をまとめて整形する"
+    description "karasu fmt [files...]。--check は書かずに判定だけ、--stdin は標準出力へ。node_modules や .git は飛ばす"
+    resource LocalFiles.ModelSources { operations read, update }
+  }
+  usecase TidyStyleFiles {
+    label "スタイルをまとめて整える"
+    description "karasu tidy-style [files...]。--check と --stdin がある"
+    resource LocalFiles.StyleSheets { operations read, update }
+  }
+  usecase LintStyleFiles {
+    label "スタイルを検査する"
+    description "karasu lint-style [files...]。値の誤りを挙げ、書き換えはしない"
+    resource LocalFiles.StyleSheets { operations read }
+  }
+  usecase TranslateFile {
+    label "構成ファイルから下書きを作る"
+    description "karasu translate <file> --from …。karasu.map.yaml は --map か入力の隣から読む。-o が無ければ標準出力"
+    resource LocalFiles.InfraConfigs { operations read }
+    resource LocalFiles.RealizesMapFile { operations read }
+    resource LocalFiles.ModelSources { operations create }
+  }
+
+  entity EditCommand {
+    label "編集コマンド"
+    description "対象ファイルと、足す・置き換える・消すの指示"
+    EditCommand -> Language.PatchRequest "渡す"
+    EditCommand -> IncomingBlock "受け取る"
+  }
+  entity IncomingBlock {
+    label "標準入力のブロック"
+    description "足すか置き換える .krs の断片"
+    IncomingBlock -> Language.LogicalNode "含む"
+  }
+  entity FileSelection {
+    label "対象ファイルの集まり"
+    description "find-files.ts。指定が無ければ配下を探す"
+    FileSelection -> Language.ModelFile "挙げる"
+    FileSelection -> Styling.StyleDocument "挙げる"
+  }
+  entity StyleLintResult {
+    label "スタイル検査の結果"
+    StyleLintResult -> Language.ParseDiagnostic "挙げる"
+    StyleLintResult -> FileSelection "ファイルごとに出す"
+  }
+  entity TranslationJob {
+    label "変換の指定"
+    description "形式・粒度・binding を出すか・system の名前"
+    TranslationJob -> InfraTranslation.ConfigInput "渡す"
+    TranslationJob -> InfraTranslation.ModelScaffold "書き出す"
+  }
+}

@@ -1,0 +1,72 @@
+domain RepoPermalink {
+  label "リポジトリ permalink"
+  description "functions/[[path]].ts, functions/r/[[path]].ts, packages/app/src/render/bare-route.ts, repo-permalink.ts, no-krs-page.ts。GitHub の URL のホスト名を替えるだけで図が開く"
+  RepoPermalink -> ProjectResolution {
+    label "1 つの共有データにまとめる"
+    description "synthesizeSharePayload()。import 先も GitHub から読む"
+  }
+  RepoPermalink -> DiagramSharing {
+    label "共有 URL を作る"
+    description "encodeShare(), fitsUnfurlPayload(), describeUnfurlOverflow() (packages/app/src/utils/inline-share.ts)"
+  }
+  RepoPermalink -> ShareRendering {
+    label "共有ページへ送る"
+    description "/s?s=… への 302"
+  }
+  RepoPermalink -> MessageCatalog {
+    label "断りの文を引く"
+    description "permalink.* の文言"
+  }
+
+  usecase OpenRepoDiagram {
+    label "リポジトリの図を開く"
+    description "GET /<owner>/<repo>[/<path>][@<ref>]。index.krs、無ければ karasu.krs を探し、/s へ転送する。ref を省くと HEAD。40 桁の SHA は 1 年、ほかは 60 秒キャッシュする"
+    resource PagesEdgeCache.PermalinkRedirects { operations read, put:create }
+  }
+  usecase ShowSignpost {
+    label ".krs が無いと案内する"
+    description "no-krs-page.ts。ref の指定が無く見つからないときの案内ページ。5 分キャッシュする"
+    resource PagesEdgeCache.PermalinkRedirects { operations read, put:create }
+  }
+  usecase RefusePermalink {
+    label "開けない理由を返す"
+    description "ref を指定して見つからない、大きすぎて URL に載らない、GitHub が落ちている場合。5xx はキャッシュしない"
+    resource PagesEdgeCache.PermalinkRedirects { operations read, put:create }
+  }
+  usecase PassToApp {
+    label "permalink でなければアプリに渡す"
+    description "guardBarePath()。予約した先頭の語や、GitHub の名前として読めない経路は静的アプリに任せる"
+  }
+  usecase RedirectLegacyPrefix {
+    label "古い /r/ の URL を転送する"
+    description "GET /r/… → 301"
+  }
+
+  entity RepoAddress {
+    label "permalink の宛先"
+    description "owner・repo・経路・ref"
+    RepoAddress -> GitRevision "指定する"
+    RepoAddress -> EntryModelFile "指す"
+  }
+  entity GitRevision {
+    label "Git の ref"
+    description "ブランチ・タグ・コミット。40 桁の SHA だけが変わらないものとして扱われる"
+  }
+  entity EntryModelFile {
+    label "入口の .krs"
+    description "経路の指定が無ければ index.krs、次に karasu.krs"
+    EntryModelFile -> GitRevision "その時点の内容を読む"
+  }
+  entity PermalinkOutcome {
+    label "permalink の結果"
+    description "転送・案内・アプリへ渡す・エラーのどれか"
+    PermalinkOutcome -> RepoAddress "答える"
+    PermalinkOutcome -> ProjectResolution.SharedBundle "転送先に載せる"
+    PermalinkOutcome -> RedirectCacheEntry "覚える"
+  }
+  entity RedirectCacheEntry {
+    label "覚えた転送"
+    description "Cache API の応答。保つ長さは ref の種類で決まる"
+    RedirectCacheEntry -> GitRevision "長さが決まる"
+  }
+}

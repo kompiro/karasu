@@ -1,0 +1,123 @@
+domain Styling {
+  label "スタイル"
+  description "packages/core/src/style, parser/style-parser.ts, resolver/style-resolver.ts, shapes, builtins/default-style.ts, builtins/icon-theme.ts"
+  Styling -> Language {
+    label "ノードに規則を当てる"
+    description "nodeSelectorMatches(), edgeSelectorMatches() (resolver/style-resolver.ts)"
+  }
+
+  usecase ParseStyleSheet {
+    label ".krs.style を解析する"
+    description "StyleParser.parse()。コメントも覚えるので、整形しても消えない"
+  }
+  usecase ResolveCascade {
+    label "ノードとエッジの見た目を決める"
+    description "resolveStyles()。詳細度と重ね順で規則を選ぶ。スキーマに合わない値は採らない"
+  }
+  usecase ResolveFrameStyles {
+    label "枠の見た目を決める"
+    description "resolveBoundaryFrames(), resolveTeamFrames()。境界とチームの枠"
+  }
+  usecase ValidateStyleValues {
+    label "値を検査する"
+    description "validateStyleValues() (style/value-validator.ts)。列挙・色・長さの単位・範囲・未登録のアイコンを知らせる"
+  }
+  usecase TidyStyleSheet {
+    label "スタイル文書を整える"
+    description "tidyStyleSheet() (style/tidy.ts)。同じセレクターを 1 つに合わせ、宣言を軸ごとに並べる"
+  }
+  usecase SerializeStyleSheet {
+    label "スタイル文書を書き出す"
+    description "serializeStyleSheet() (style/serialize.ts)"
+  }
+  usecase ProvideBuiltinTheme {
+    label "既定のテーマを返す"
+    description "getBuiltinStyleSheet()。ダークとライト。いちばん弱い層なので利用者の規則が勝つ"
+  }
+  usecase ApplyIconMode {
+    label "アイコン表示に切り替える"
+    description "getIconThemeStyleSheet() (builtins/icon-theme.ts)。種別とタグからアイコンを選び、利用者の規則の後に重ねる"
+  }
+  usecase RegisterShape {
+    label "図形を登録する"
+    description "registerShape() (shapes/shape-registry.ts)。文字の余白とエッジの付け根も決められる"
+  }
+  usecase RegisterIcon {
+    label "SVG アイコンを登録する"
+    description "loadAndRegisterIcon() (renderer/svg-icon-loader.ts)。krs-label などの文字の位置を読み取る"
+  }
+  usecase LoadIconManifest {
+    label "アイコンの一覧から登録する"
+    description "resolveIconManifest() (renderer/icon-manifest.ts)。ファイルを読むのは呼び出し側"
+  }
+  usecase CheckContrast {
+    label "文字と背景の対比を測る"
+    description "contrastRatio() (renderer/contrast.ts)。WCAG AA の境目を持つ"
+  }
+  usecase ChoosePalette {
+    label "図の地の色を選ぶ"
+    description "resolvePalette() (renderer/palette.ts)。指定が無ければダーク"
+  }
+
+  entity StyleDocument {
+    label "スタイル文書"
+    description "StyleSheet。1 つの .krs.style か組み込みのシート"
+    StyleDocument -> StyleRuleSet "並べて持つ"
+  }
+  entity StyleRuleSet {
+    label "規則"
+    description "StyleRule。セレクターと宣言の組。sheetId で組み込みか利用者のものかを見分ける"
+    StyleRuleSet -> NodeSelector "対象を選ぶ"
+    StyleRuleSet -> StyleDeclaration "持つ"
+  }
+  entity NodeSelector {
+    label "セレクター"
+    description "種別・タグ・注釈・id・facet・エッジの端で選ぶ。詳細度を持つ"
+    NodeSelector -> Language.LogicalNode "選ぶ"
+    NodeSelector -> Language.RelationEdge "選ぶ"
+  }
+  entity StyleDeclaration {
+    label "宣言"
+    description "プロパティと値 (ValueNode)"
+    StyleDeclaration -> PropertySchema "従う"
+  }
+  entity PropertySchema {
+    label "プロパティの定義"
+    description "取れる値の形と、視覚・文字・配置などの軸"
+  }
+  entity ResolvedAppearance {
+    label "決まった見た目"
+    description "ResolvedStyles。ノード・エッジ・枠ごとの最終の値"
+    ResolvedAppearance -> StyleRuleSet "重ねて決める"
+    ResolvedAppearance -> ShapeDefinition "図形を選ぶ"
+  }
+  entity ThemeSheet {
+    label "組み込みテーマ"
+    description "ダークとライト。注釈バッジの文言を外から入れられる"
+    ThemeSheet -> StyleDocument "一種である"
+    ThemeSheet -> CanvasPalette "色をそろえる"
+  }
+  entity CanvasPalette {
+    label "図の地の色"
+    description "DiagramPalette。背景・枠・グループの色"
+  }
+  entity ShapeDefinition {
+    label "図形"
+    description "SVG を返す関数と、余白・付け根の情報"
+  }
+  entity IconDefinition {
+    label "アイコン"
+    description "SvgIconDef。viewBox・文字の位置・絵の本体"
+    IconDefinition -> ShapeDefinition "図形として登録される"
+  }
+  entity IconAssignmentRule {
+    label "アイコンの割り当て"
+    description "IconRule。種別とタグ → アイコン名。CSS と選択関数の両方の元"
+    IconAssignmentRule -> IconDefinition "名前で選ぶ"
+  }
+  entity DisplayMode {
+    label "表示の仕方"
+    description "図形かアイコンか"
+    DisplayMode -> IconAssignmentRule "アイコンなら使う"
+  }
+}

@@ -1,0 +1,91 @@
+domain RevisionDiff {
+  label "版の差分"
+  description "packages/core/src/diff, compile/compile-diff.ts。2 つのモデルを合わせた 1 枚に、要素ごとの状態を付ける"
+  RevisionDiff -> ProjectResolution {
+    label "前後の入口を解決する"
+    description "resolveBeforeAfter()。前と後で別の ImportResolver を使う"
+  }
+  RevisionDiff -> DiagramRendering {
+    label "合わせた図を描く"
+    description "extractView(), extractDeployView(), extractOrgView() と描画関数"
+  }
+  RevisionDiff -> Styling {
+    label "前後のシートを重ねる"
+    description "assembleDiffSheets()。後のシートが勝つ"
+  }
+  RevisionDiff -> ModelAnalysis {
+    label "後の版の警告を集める"
+    description "collectAfterWarnings()。前の版の警告は出さない"
+  }
+
+  RevisionDiff -> Language {
+    label "要素を項目ごとに比べる"
+    description "nodeChanges() (diff/view-diff.ts) が KrsNode のラベル・説明・タグを比べる"
+  }
+
+  usecase DiffSystemView {
+    label "構造図の差分を描く"
+    description "compileSystemDiff()。後の要素を先に並べ、変わらない要素の位置を保つ"
+  }
+  usecase DiffDeployView {
+    label "配置図の差分を描く"
+    description "compileDeployDiff()。両側で同じ deploy ブロックを選ぶ"
+  }
+  usecase DiffOrgView {
+    label "組織図の差分を描く"
+    description "compileOrgDiff()。組織を移ったチームも、id が同じなら同じチームとして比べる"
+  }
+  usecase BundleDiffViews {
+    label "全ビューの差分を束ねる"
+    description "buildAllViewsSvgDiffProject()。どちらの側にも無いビューは省く"
+  }
+  usecase PairEdges {
+    label "エッジを 1 本ずつ対にする"
+    description "pairEdgesOneByOne() (diff/view-diff.ts)。両端・種類・ラベルで見分けるので、同じ 2 点間の複数のエッジも区別する"
+  }
+  usecase DiffDomainEdgeDetails {
+    label "束ねたエッジの内訳を比べる"
+    description "diffImplicitEdgeDetails()。内訳が違えば束ねたエッジを変更ありにする"
+  }
+  usecase EmbedDiffStyle {
+    label "差分の配色を SVG に入れる"
+    description "injectDiffStyle() (diff/diff-style.ts)。単独で開いても色が付く"
+  }
+
+  entity DiffState {
+    label "差分の状態"
+    description "追加・削除・変更・変更なし"
+  }
+  entity DiffedCanvas {
+    label "合わせた構造図"
+    description "DiffedView。前後の要素をすべて含む切り出し"
+    DiffedCanvas -> DiagramRendering.ViewSlice "2 つを合わせる"
+    DiffedCanvas -> NodeChange "持つ"
+    DiffedCanvas -> EdgeChange "持つ"
+  }
+  entity DiffedDeployment {
+    label "合わせた配置図"
+    description "DiffedDeployView"
+    DiffedDeployment -> DiagramRendering.DeploySlice "2 つを合わせる"
+    DiffedDeployment -> NodeChange "持つ"
+    DiffedDeployment -> EdgeChange "持つ"
+  }
+  entity DiffedOrganization {
+    label "合わせた組織図"
+    description "DiffedOrgView。owns の増減も持つ"
+    DiffedOrganization -> DiagramRendering.OrgSlice "2 つを合わせる"
+    DiffedOrganization -> NodeChange "持つ"
+  }
+  entity NodeChange {
+    label "ノードの変更"
+    description "NodeDiffMeta。どの項目が変わったか"
+    NodeChange -> DiffState "持つ"
+    NodeChange -> Language.LogicalNode "比べる"
+  }
+  entity EdgeChange {
+    label "エッジの変更"
+    description "EdgeDiffMeta"
+    EdgeChange -> DiffState "持つ"
+    EdgeChange -> Language.RelationEdge "比べる"
+  }
+}

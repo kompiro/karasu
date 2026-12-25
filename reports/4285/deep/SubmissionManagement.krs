@@ -1,0 +1,107 @@
+domain SubmissionManagement {
+  label "投稿の管理"
+  description "packages/nest/src/routes/submit.ts, routes/console.ts, store/submissions.ts, store/gallery-store.ts, gallery/validate.ts"
+  SubmissionManagement -> SubmitterAuth {
+    label "投稿者を確かめる"
+    description "currentViewer() と sameOrigin()"
+  }
+  SubmissionManagement -> CredentialScreening {
+    label "秘密情報を探す"
+    description "gallery/validate.ts が locateFindings()"
+  }
+  SubmissionManagement -> Language {
+    label "構文を確かめる"
+    description "gallery/validate.ts が Parser.parse()"
+  }
+
+  usecase SubmitByApi {
+    label "API で投稿する"
+    description "POST /api/submissions (JSON)。1 MiB まで、題名 120 字まで、構文エラーか秘密情報があれば断る。201 と URL を返す"
+    resource NestStore.submissions { operations create }
+  }
+  usecase SubmitByForm {
+    label "画面から投稿する"
+    description "POST /console/submit。断られても入力した文を残して戻す"
+    resource NestStore.submissions { operations create, list:read }
+  }
+  usecase ListOwnSubmissions {
+    label "自分の投稿を並べる"
+    description "GET /console。新しい順"
+    resource NestStore.submissions { operations list:read }
+  }
+  usecase OpenOwnSubmission {
+    label "投稿の管理画面を開く"
+    description "GET /console/s/:id。他人の id は、無い id と同じ 404"
+    resource NestStore.submissions { operations read }
+  }
+  usecase ChangeVisibility {
+    label "公開と限定を切り替える"
+    description "POST /console/s/:id/visibility"
+    resource NestStore.submissions { operations read, update }
+  }
+  usecase ReplaceSubmission {
+    label "投稿の中身を差し替える"
+    description "POST /console/s/:id/replace。投稿時と同じ検査をする。id と投稿日は変わらない"
+    resource NestStore.submissions { operations read, update }
+  }
+  usecase ConfirmDeletion {
+    label "削除の前に確かめる"
+    description "GET /console/s/:id/delete"
+    resource NestStore.submissions { operations read }
+  }
+  usecase DeleteSubmission {
+    label "投稿を削除する"
+    description "POST /console/s/:id/delete。戻せない"
+    resource NestStore.submissions { operations read, delete }
+  }
+  usecase ConfirmAccountDeletion {
+    label "アカウント削除の前に件数を見せる"
+    description "GET /console/account/delete"
+    resource NestStore.submissions { operations list:read }
+  }
+  usecase DeleteAccount {
+    label "アカウントを消す"
+    description "POST /console/account/delete → GalleryStore.purgeAccount()。セッション、投稿、アカウントの順に消す"
+    resource NestStore.sessions { operations purge:delete }
+    resource NestStore.sessionRevocations { operations purge:delete }
+    resource NestStore.submissions { operations purge:delete }
+    resource NestStore.accounts { operations delete }
+  }
+
+  entity Submission {
+    label "投稿"
+    description "題名・.krs・説明・公開状態。投稿者が消すまで残る"
+    table NestStore.submissions
+    Submission -> SubmitterAuth.GalleryAccount "属する"
+    Submission -> PublicationState "持つ"
+    Submission -> SubmissionId "見分けられる"
+    Submission -> Language.ModelFile "本文にする"
+  }
+  entity SubmissionId {
+    label "投稿 id"
+    description "<アカウント>-<12 文字>。URL に出る。持ち主をここから導く"
+    SubmissionId -> SubmitterAuth.GalleryAccount "含む"
+  }
+  entity PublicationState {
+    label "公開状態"
+    description "public か unlisted。unlisted は本人だけが見られる"
+  }
+  entity SubmissionDraft {
+    label "入力中の投稿"
+    description "フォームの内容。断られたときに画面へ戻す"
+    SubmissionDraft -> Submission "なる"
+    SubmissionDraft -> SubmissionRefusal "断られる"
+  }
+  entity SubmissionRefusal {
+    label "投稿を断る理由"
+    description "大きすぎる・題名が無い・構文エラー・秘密情報。行番号を示すが値は示さない"
+    SubmissionRefusal -> CredentialScreening.LocatedFinding "挙げる"
+    SubmissionRefusal -> Language.ParseDiagnostic "挙げる"
+  }
+  entity StorageKeySpace {
+    label "KV のキーの区分"
+    description "GALLERY_KEY_SPACES。前置きに版を持ち、期限を付けるべき区分かどうかを型で決める"
+    StorageKeySpace -> Submission "置き場所を決める"
+    StorageKeySpace -> SubmitterAuth.SignInSession "置き場所を決める"
+  }
+}

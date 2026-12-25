@@ -1,0 +1,83 @@
+domain RevisionComparison {
+  label "版の比較"
+  description "packages/app/src/fs/snapshot-manager.ts, compare-source.ts, hooks/useSnapshotAutoCapture, useSnapshotCompare, usePasteCompare, useResolvedCompareSource, components/DiffModeBanner"
+  RevisionComparison -> RevisionDiff {
+    label "差分の図を求める"
+    description "比べる側のパスを compile*Diff に渡す"
+  }
+  RevisionComparison -> DiagramPreview {
+    label "比較モードに切り替える"
+    description "useResolvedCompareSource の結果を 3 つのビューが使う"
+  }
+  RevisionComparison -> ProjectWorkspace {
+    label "比べるファイルを読む"
+    description "ObservableFileSystemProvider"
+  }
+  RevisionComparison -> Language {
+    label "貼り付けた文をモデルとして扱う"
+    description "隠しファイルを .krs として解決に渡す"
+  }
+
+  usecase CompareWithFile {
+    label "別のファイルと比べる"
+    description "ファイルツリーのメニューから選ぶ"
+    resource Browser.ProjectFiles { operations read }
+  }
+  usecase CompareWithPaste {
+    label "貼り付けた文と比べる"
+    description "usePasteCompare。隠しファイルに置き、比較を終えると消す"
+    resource Browser.PasteCompareFile { operations create, read, delete }
+  }
+  usecase CompareWithSnapshot {
+    label "スナップショットと比べる"
+    description "SnapshotPickerModal。選んだ版をメモリ上で重ねて読む"
+    resource Browser.SnapshotFiles { operations read, list:read }
+  }
+  usecase TakeSnapshot {
+    label "スナップショットを取る"
+    description "名前を付けられる。手で取ったものは自動では消えない"
+    resource Browser.SnapshotFiles { operations read, create }
+    resource Browser.ProjectFiles { operations read }
+  }
+  usecase AutoCaptureSnapshot {
+    label "自動でスナップショットを取る"
+    description "5 分編集が止まるか、ページを離れるとき。前と同じ内容なら取らない。自動の分は 20 件までで古いものから消す"
+    resource Browser.SnapshotFiles { operations read, create, prune:delete }
+  }
+  usecase SwapDirection {
+    label "前後を入れ替える"
+    description "DiffModeBanner の Swap"
+  }
+  usecase ExitComparison {
+    label "比較を終える"
+    resource Browser.PasteCompareFile { operations delete }
+  }
+
+  entity ComparisonSource {
+    label "比べる相手"
+    description "CompareSource。ファイル・貼り付け・スナップショットのどれか"
+    ComparisonSource -> ProjectWorkspace.ProjectFile "指す"
+    ComparisonSource -> PastedRevision "指す"
+    ComparisonSource -> FileSnapshot "指す"
+  }
+  entity FileSnapshot {
+    label "スナップショット"
+    description "1 ファイルの過去の内容。自動か手動か、名前、内容の hash"
+    FileSnapshot -> ProjectWorkspace.ProjectFile "ある時点を写す"
+  }
+  entity SnapshotIndex {
+    label "スナップショットの目録"
+    description "ファイルごとの index.json"
+    SnapshotIndex -> FileSnapshot "古い順に並べる"
+  }
+  entity PastedRevision {
+    label "貼り付けた版"
+    PastedRevision -> Language.ModelFile "表す"
+  }
+  entity ComparisonSession {
+    label "比較中の状態"
+    description "相手と向き。前後どちらの側に置くか"
+    ComparisonSession -> ComparisonSource "使う"
+    ComparisonSession -> RevisionDiff.DiffedCanvas "見せる"
+  }
+}

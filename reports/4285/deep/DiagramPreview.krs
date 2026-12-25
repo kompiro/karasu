@@ -1,0 +1,160 @@
+domain DiagramPreview {
+  label "図のプレビュー"
+  description "packages/app/src/hooks/useAppViews, useSystemView, useDeployView, useOrgView, useCrossNavigation, usePaneTransform, components/PreviewPane, PreviewToolbar, focus-canvas, CrudMatrixPanel, WarningPanel"
+  DiagramPreview -> DiagramRendering {
+    label "図を描く"
+    description "compileProject(), renderEntityView(), buildAllViewsSvgProject(), buildDrawioProject()"
+  }
+  DiagramPreview -> RevisionDiff {
+    label "比較中は差分を描く"
+    description "useSystemView などが compileSystemDiff() に切り替える"
+  }
+  DiagramPreview -> ModelAnalysis {
+    label "表と facet を並べる"
+    description "CrudMatrixPanel, FacetOverviewPanel"
+  }
+  DiagramPreview -> MessageCatalog {
+    label "警告を文にする"
+    description "WarningPanel, DiagnosticIdLink"
+  }
+  DiagramPreview -> SourceEditing {
+    label "定義へ飛ばす"
+    description "ノードの詳細パネルから useJumpToEditor"
+  }
+  DiagramPreview -> ProjectWorkspace {
+    label "開いているプロジェクトを読む"
+    description "compileProject() に渡す読み書き口と、hash の file="
+  }
+  DiagramPreview -> Styling {
+    label "テーマと表示の仕方を選ぶ"
+    description "theme, displayMode"
+  }
+  DiagramPreview -> Language {
+    label "選んだノードをたどる"
+    description "アウトライン・詳細・関係の面が AST を読む"
+  }
+
+  usecase CompilePreview {
+    label "編集に合わせて描き直す"
+    description "useDebouncedCompile。300 ms 待つ。エラーの間は最後に描けた図を残す"
+  }
+  usecase SwitchDiagramType {
+    label "図の種類を切り替える"
+    description "構造・配置・組織・CRUD 表。配置だけ、組織だけのファイルは自動で切り替わる"
+  }
+  usecase DrillIntoNode {
+    label "ノードの中に入る"
+    description "useAppViews の viewPath とパンくず。行き先は URL の hash に残り、ブラウザの戻るで戻れる"
+  }
+  usecase NavigateAcrossViews {
+    label "別の図の同じノードへ移る"
+    description "useCrossNavigation。サービスから配置へ、担当チームへ、またその逆へ"
+  }
+  usecase InspectNode {
+    label "ノードの詳細を見る"
+    description "NodeDetailPanel。説明・リンク・持ち主・保存先"
+  }
+  usecase InspectEdge {
+    label "エッジの詳細を見る"
+    description "EdgeDetailPanel。束ねたエッジの内訳も並べる"
+  }
+  usecase FocusRelations {
+    label "選んだものの関係だけを見る"
+    description "focus-canvas。ノードかエッジの前後だけを別の面に並べる"
+  }
+  usecase PanAndZoom {
+    label "図を動かす・拡大する"
+    description "usePaneTransform。全体表示もある"
+  }
+  usecase GroupPreview {
+    label "チームか境界でまとめる"
+    description "PreviewViewControls の Group by"
+  }
+  usecase FoldPreview {
+    label "まとまりを畳む・開く"
+    description "種別とグループ。全部まとめて畳む・開くもある"
+  }
+  usecase ExpandService {
+    label "サービスをその場で開く"
+    description "図を移らずにドメインを見せる"
+  }
+  usecase HighlightFacets {
+    label "facet で色分けする"
+    description "FacetOverviewPanel。いくつか選んで重ねる"
+  }
+  usecase ShowEntityView {
+    label "ドメインの entity を見る"
+    description "ドメインの中で usecase の図と切り替える"
+  }
+  usecase SwitchOrgMode {
+    label "組織の見せ方を変える"
+    description "カード・ツリー・チーム依存 (useOrgDisplayMode)"
+  }
+  usecase BrowseCrudMatrix {
+    label "CRUD 表を見る"
+    description "CrudMatrixPanel。空の行や列は省ける"
+  }
+  usecase ShowAllLayers {
+    label "全階層を並べて見る"
+    description "AllLayersFrame"
+  }
+  usecase ToggleIconDisplay {
+    label "図形とアイコンを切り替える"
+  }
+  usecase ReviewWarnings {
+    label "警告と診断を確かめる"
+    description "WarningPanel, DiagnosticBanner。番号からドキュメントを開ける"
+  }
+  usecase ExportDiagram {
+    label "図を書き出す"
+    description "SVG (いまの図・全階層・全ビュー) と draw.io。ブラウザのダウンロードになる"
+  }
+  usecase RestoreFromPermalink {
+    label "URL の位置を開く"
+    description "history-hash.ts。#krs-<view>-<id> と強調と file を読む"
+  }
+
+  entity PreviewState {
+    label "表示の状態"
+    description "いまの図の種類・階層・強調・まとめ方"
+    PreviewState -> DiagramRendering.DrillPath "持つ"
+    PreviewState -> HighlightedElement "持つ"
+    PreviewState -> ViewOptions "持つ"
+    PreviewState -> PermalinkHash "書き出す"
+  }
+  entity HighlightedElement {
+    label "強調している要素"
+    HighlightedElement -> Language.LogicalNode "指す"
+  }
+  entity ViewOptions {
+    label "見せ方の選択"
+    description "まとめ方・畳んだもの・開いたサービス・選んだ facet・図形かアイコンか。モデルには書かない"
+    ViewOptions -> DiagramRendering.NodeGroup "選ぶ"
+    ViewOptions -> Language.FacetDeclaration "選ぶ"
+    ViewOptions -> Styling.DisplayMode "選ぶ"
+  }
+  entity PermalinkHash {
+    label "位置を表す hash"
+    description "#krs-<view>-<id>:強調?file="
+    PermalinkHash -> DiagramRendering.ViewAnchor "指す"
+    PermalinkHash -> ProjectWorkspace.ProjectFile "ファイルを指す"
+  }
+  entity CompiledPreview {
+    label "描いた図"
+    description "最後に描けた SVG と、診断・警告・ノード情報"
+    CompiledPreview -> DiagramRendering.SvgDocument "持つ"
+    CompiledPreview -> DiagramRendering.NodeDetails "持つ"
+    CompiledPreview -> ModelAnalysis.ModelWarning "並べる"
+    CompiledPreview -> PreviewState "合わせて描く"
+  }
+  entity FocusView {
+    label "関係だけの面"
+    description "FocusCanvas。1 つの要素と隣だけ"
+    FocusView -> Language.LogicalNode "中心にする"
+    FocusView -> Language.RelationEdge "並べる"
+  }
+  entity PaneTransform {
+    label "図の位置と倍率"
+    PaneTransform -> CompiledPreview "動かす"
+  }
+}

@@ -1,0 +1,323 @@
+system Karasu {
+  label "karasu"
+  description "テキスト(.krs)で書くアーキテクチャモデリングツール。pnpm モノレポ"
+
+  user Modeler [human] {
+    label "モデルを書く人"
+    description ".krs を書き、図を見て、共有する"
+  }
+  user DiagramReader [human] {
+    label "図を見る人"
+    description "共有リンク・permalink・ギャラリー・ドキュメントから図を開く"
+  }
+  user GallerySubmitter [human] {
+    label "ギャラリー投稿者"
+    description "GitHub でサインインし、karasu-nest に .krs を投稿する"
+  }
+  user CodingAgent [ai] {
+    label "コーディングエージェント"
+    description "スキルを読み、CLI でモデルを作り、検証する"
+  }
+
+  client Browser [web] {
+    label "ブラウザ"
+    description "利用者のブラウザ。packages/app の動く場所で、端末内の保存先を持つ"
+    resource opfs ProjectIndexFile "/meta/projects.json"
+    resource opfs ProjectFiles "/projects/<id>/"
+    resource opfs SnapshotFiles "/projects/<id>/.snapshots/"
+    resource opfs PasteCompareFile ".karasu-paste-compare.krs"
+    resource localStorage LocalePref "karasu-locale"
+    resource localStorage ThemePref "karasu-theme"
+    resource localStorage LastProject "karasu-last-project-id"
+    resource localStorage EditorWidth "karasu:editor:width"
+    resource localStorage SidebarWidth "karasu:sidebar:width"
+    resource localStorage WelcomeDismissed "karasu-welcome-dismissed"
+    resource localStorage TourProgressKey "karasu-first-run-tour"
+    resource localStorage TourProjectKey "karasu-first-run-tour-project"
+    resource localStorage LegacyChatKey "karasu.ai.anthropic.apiKey"
+    resource sessionStorage LegacyChatKeySession "karasu.ai.anthropic.apiKey"
+  }
+
+  service WebApp {
+    label "Web アプリ"
+    description "packages/app: React の編集・プレビュー画面。Cloudflare Pages が配る静的アプリで、karasu serve と VS Code の webview も同じ部品を使う"
+
+    domain ProjectWorkspace {
+      label "プロジェクト作業場所"
+      description "packages/app/src/fs, hooks/useProject*, components/*ModeApp"
+    }
+    domain SourceEditing {
+      label "ソース編集"
+      description "packages/app/src/hooks/useEditorDocument, components/EditorPane"
+    }
+    domain DiagramPreview {
+      label "図のプレビュー"
+      description "packages/app/src/hooks/useAppViews, components/PreviewPane"
+    }
+    domain RevisionComparison {
+      label "版の比較"
+      description "packages/app/src/fs/snapshot-manager, hooks/useSnapshotCompare, usePasteCompare"
+    }
+    domain DiagramSharing {
+      label "図の共有"
+      description "packages/app/src/utils/inline-share, hooks/useShareDialog"
+    }
+    domain FirstRunGuide {
+      label "初回ガイド"
+      description "packages/app/src/components/first-run"
+    }
+    domain AppCommands {
+      label "コマンドと表示設定"
+      description "packages/app/src/keyboard, theme, i18n, components/CommandPalette, ReferenceWindow, TranslateDialog"
+    }
+  }
+
+  service PagesFunctions {
+    label "Pages Functions"
+    description "functions/: Web アプリと同じ Cloudflare Pages プロジェクトで動くサーバー側の処理"
+
+    domain RepoPermalink {
+      label "リポジトリ permalink"
+      description "functions/[[path]].ts, functions/r, packages/app/src/render/repo-permalink.ts"
+    }
+    domain ShareRendering {
+      label "共有リンクの描画"
+      description "functions/render.ts, functions/s.ts, functions/_lib"
+    }
+  }
+
+  service Nest {
+    label "karasu-nest"
+    description "packages/nest: 投稿ギャラリー。Cloudflare Worker (karasu-nest.kompiro.dev)"
+
+    domain SubmitterAuth {
+      label "投稿者の認証"
+      description "packages/nest/src/routes/auth.ts, auth/, store/accounts.ts, store/sessions.ts"
+    }
+    domain SubmissionManagement {
+      label "投稿の管理"
+      description "packages/nest/src/routes/submit.ts, routes/console.ts, store/"
+    }
+    domain GalleryPublishing {
+      label "ギャラリー公開"
+      description "packages/nest/src/routes/gallery.ts, gallery/"
+    }
+    domain CredentialScreening {
+      label "秘密情報の検査"
+      description "packages/nest/src/redact"
+    }
+  }
+
+  service Cli {
+    label "karasu CLI"
+    description "packages/cli: npm で配る karasu コマンド"
+
+    domain PreviewServer {
+      label "ローカルプレビューサーバー"
+      description "packages/cli/src/serve.ts と周辺"
+    }
+    domain ModelEditingCommands {
+      label "モデルとスタイルの編集コマンド"
+      description "append, apply, insert, remove, fmt, tidy-style, lint-style, translate"
+    }
+    domain ModelReporting {
+      label "図とレポートの出力コマンド"
+      description "render, check, diff, matrix, coverage, team-dependencies, subtree"
+    }
+    domain SkillDistribution {
+      label "スキルと機能一覧の配布"
+      description "skill install, skill path, capabilities, deprecations"
+    }
+  }
+
+  service VsCodeExtension {
+    label "VS Code 拡張"
+    description "packages/vscode: 拡張ホストで動く。プレビューは webview に Web アプリの viewer を載せる"
+
+    domain EditorPreview {
+      label "エディタ内プレビュー"
+      description "packages/vscode/src, packages/app/src/viewer/vscode"
+    }
+  }
+
+  service LanguageServer {
+    label "Language Server"
+    description "packages/lsp: 拡張ホストが起動する別プロセス。stdio で LSP を話す"
+
+    domain LanguageAssistance {
+      label "編集支援"
+      description "packages/lsp/src"
+    }
+  }
+
+  service Core {
+    label "core ライブラリ"
+    description "packages/core: 単独では動かない共有ライブラリ。構文・解決・スタイル・解析・描画を持ち、各ユニットがバンドルする"
+
+    domain Language {
+      label ".krs 言語"
+      description "packages/core/src/parser, formatter, patch, types"
+    }
+    domain ProjectResolution {
+      label "プロジェクトの解決"
+      description "packages/core/src/fs, share"
+    }
+    domain Styling {
+      label "スタイル"
+      description "packages/core/src/style, resolver/style-resolver, shapes, builtins のシート"
+    }
+    domain ModelAnalysis {
+      label "モデルの解析"
+      description "packages/core/src/resolver/warnings, view/crud-matrix, coverage, team-dependency"
+    }
+    domain DiagramRendering {
+      label "図の描画"
+      description "packages/core/src/view, compile, renderer, exporter"
+    }
+    domain RevisionDiff {
+      label "版の差分"
+      description "packages/core/src/diff, compile/compile-diff.ts"
+    }
+    domain InfraTranslation {
+      label "構成ファイルの変換"
+      description "packages/core/src/translate"
+    }
+    domain BuiltinCatalog @draft {
+      label "組み込みカタログ"
+      description "packages/core/src/builtins のうちリファレンスと例。境界は推測"
+    }
+  }
+
+  service I18n {
+    label "i18n ライブラリ"
+    description "packages/i18n: 単独では動かない共有ライブラリ。画面・CLI・診断の英日の文言を持つ"
+
+    domain MessageCatalog {
+      label "文言カタログ"
+      description "packages/i18n/src"
+    }
+  }
+
+  service DocsSite {
+    label "ドキュメントサイト"
+    description "packages/docs-site: Astro Starlight。docs/ と examples/ から静的サイトを作り、GitHub Pages で公開する"
+
+    domain DocsPublishing {
+      label "ドキュメント公開"
+      description "packages/docs-site/scripts"
+    }
+  }
+
+  service AgentSkills {
+    label "エージェント用スキル"
+    description "packages/skills: karasu-author と reverse-architecture。CLI に同梱される Markdown で、自分では動かない"
+  }
+
+  service GitHub [external] {
+    label "GitHub OAuth / API"
+    description "github.com/login/oauth/*, api.github.com/user"
+  }
+  service GitHubRaw [external] {
+    label "GitHub raw"
+    description "raw.githubusercontent.com"
+  }
+  service SourceHost [external] {
+    label "任意の Web サーバー"
+    description "karasu serve の /render?src= が指す公開 URL"
+  }
+
+  database NestStore {
+    label "nest の KV"
+    description "Workers KV (binding NEST_STORE)。packages/nest/src/store/gallery-keys.ts"
+    table accounts { label "acct/v1/<account>" }
+    table sessions { label "sess/v1/<account>/<session>" }
+    table sessionRevocations { label "sess/v1/<account>/<session>/revoked" }
+    table submissions { label "sub/v1/<account>/<slug>" }
+  }
+
+  storage PagesEdgeCache {
+    label "Pages のエッジキャッシュ"
+    description "Cache API (caches.default)。無くなっても作り直せる"
+    bucket PermalinkRedirects { label "permalink の転送結果" }
+  }
+  storage NestEdgeCache {
+    label "nest のエッジキャッシュ"
+    description "Cache API (caches.default)。無くなっても作り直せる"
+    bucket OgImages { label "og:image の PNG" }
+  }
+  storage PagesAssets {
+    label "Pages の静的ファイル"
+    description "packages/app/dist"
+    bucket RasterFonts { label "/fonts/" }
+  }
+  storage NestAssets {
+    label "nest の静的ファイル"
+    description "Worker の ASSETS binding"
+    bucket ViewerFiles { label "/viewer.html, /assets/" }
+    bucket OgFonts { label "/og-fonts/" }
+  }
+  storage LocalFiles {
+    label "手元のファイル"
+    description "CLI・Language Server・VS Code 拡張が読み書きするディスク"
+    bucket ModelSources { label "*.krs" }
+    bucket StyleSheets { label "*.krs.style" }
+    bucket InfraConfigs { label "compose / k8s / OpenAPI / SQL / wrangler" }
+    bucket RealizesMapFile { label "karasu.map.yaml" }
+    bucket ReportOutputs { label "SVG / drawio / Markdown / CSV" }
+    bucket InstalledSkills { label ".claude/skills/" }
+    bucket BundledApp { label "CLI に同梱した Web アプリ" }
+    bucket BundledSkills { label "CLI に同梱したスキル" }
+  }
+  storage RepoContent {
+    label "リポジトリの docs と examples"
+    description "ドキュメントサイトのビルド入力と生成物"
+    bucket DocsSources { label "docs/" }
+    bucket ExampleSources { label "examples/" }
+    bucket HomeTemplates { label "packages/docs-site/home/" }
+    bucket SiteContent { label "src/content/docs/ (生成)" }
+  }
+
+  Modeler -> Browser "図を編集する"
+  Modeler -> Cli "コマンドを実行する"
+  Modeler -> VsCodeExtension "エディタで編集する"
+  DiagramReader -> Browser "リンクを開く"
+  DiagramReader -> DocsSite "説明を読む"
+  GallerySubmitter -> Nest "投稿・管理する"
+  CodingAgent -> Cli "検証・変換する"
+  CodingAgent -> AgentSkills "手順を読む"
+
+  Browser -> WebApp "読み込んで動かす"
+  Browser -> PagesFunctions "共有リンクを開く"
+  Browser -> Nest "ギャラリーを開く"
+  WebApp -> Core "解析・描画する"
+  WebApp -> I18n "文言を引く"
+  WebApp -> Cli "serve モードで取得する"
+  WebApp -> GitHubRaw "例を取得する"
+  PagesFunctions -> Core "描画する"
+  PagesFunctions -> I18n "文言を引く"
+  PagesFunctions -> GitHubRaw ".krs を取得する"
+  PagesFunctions -> PagesEdgeCache "転送を記憶する"
+  PagesFunctions -> PagesAssets "フォントを読む"
+  PagesFunctions -> WebApp "静的アプリへ渡す"
+  Nest -> Core "検証・描画する"
+  Nest -> GitHub "本人を確認する"
+  Nest -> NestStore "読み書きする"
+  Nest -> NestEdgeCache "画像を記憶する"
+  Nest -> NestAssets "viewer とフォントを読む"
+  Cli -> Core "解析・描画する"
+  Cli -> I18n "診断を文にする"
+  Cli -> LocalFiles "読み書きする"
+  Cli -> SourceHost "モデルを取得する"
+  Cli -> AgentSkills "同梱して配る"
+  VsCodeExtension -> LanguageServer "起動して問い合わせる"
+  VsCodeExtension -> WebApp "viewer を載せる"
+  VsCodeExtension -> Core "スタイルを整える"
+  VsCodeExtension -> I18n "文言を引く"
+  VsCodeExtension -> LocalFiles "読み書きする"
+  LanguageServer -> Core "構文を解析する"
+  LanguageServer -> I18n "診断を文にする"
+  LanguageServer -> LocalFiles "import 先を読む"
+  I18n -> Core "診断と警告の型を使う"
+  DocsSite -> Core "例を描画する"
+  DocsSite -> RepoContent "読んで生成する"
+}

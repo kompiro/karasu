@@ -5,6 +5,7 @@ import { App } from "@modelcontextprotocol/ext-apps";
 import { resolveLocaleTag } from "@karasu-tools/i18n";
 import { Button } from "@/components/ui/button";
 import type { PreviewToolbarSlot } from "../../components/preview-toolbar-slot.js";
+import { assemble } from "../../../../mcp/src/parts.js";
 import { mountViewer, type ViewerHandle } from "../mount-viewer.js";
 import { SingleFileFileSystemProvider } from "../single-file-fs.js";
 import "../../styles/index.css";
@@ -14,20 +15,44 @@ const ENTRY = "/index.krs";
 const app = new App({ name: "karasu-diagram", version: "0.0.0-spike" });
 const fs = new SingleFileFileSystemProvider();
 let viewer: ViewerHandle | undefined;
+let model = "";
 
 function toggleFullscreen() {
   const mode = app.getHostContext()?.displayMode === "fullscreen" ? "inline" : "fullscreen";
   void app.requestDisplayMode({ mode });
 }
 
+// A detailed model is too long for the agent to write out once more for the
+// user, so the view hands over the file.
+function saveKrs() {
+  void app.downloadFile({
+    contents: [
+      {
+        type: "resource",
+        resource: { uri: "file:///index.krs", mimeType: "text/plain", text: model },
+      },
+    ],
+  });
+}
+
 function toolbar(): PreviewToolbarSlot {
   const canExpand = app.getHostContext()?.availableDisplayModes?.includes("fullscreen") ?? false;
+  const canSave = app.getHostCapabilities()?.downloadFile !== undefined;
   return {
-    extras: canExpand ? (
-      <Button variant="actionable" onClick={toggleFullscreen}>
-        Full screen
-      </Button>
-    ) : null,
+    extras: (
+      <>
+        {canSave && (
+          <Button variant="actionable" onClick={saveKrs}>
+            Save .krs
+          </Button>
+        )}
+        {canExpand && (
+          <Button variant="actionable" onClick={toggleFullscreen}>
+            Full screen
+          </Button>
+        )}
+      </>
+    ),
     // They need a download, the clipboard or a second window, which the
     // sandbox does not promise (as in the VS Code webview).
     hide: ["share", "export", "allLayers", "docs"],
@@ -37,6 +62,7 @@ function toolbar(): PreviewToolbarSlot {
 let connected: Promise<void>;
 
 async function draw(krs: string) {
+  model = krs;
   await connected;
   await fs.writeFile(ENTRY, krs);
   if (viewer) {
@@ -62,7 +88,13 @@ function applyDisplayMode() {
 
 // Set before `connect`, or the first notification could be missed.
 app.ontoolinput = ({ arguments: args }) => {
-  if (typeof args?.krs === "string") void draw(args.krs);
+  if (typeof args?.krs !== "string") return;
+  const parts = Array.isArray(args.parts) ? args.parts.filter((p) => typeof p === "string") : [];
+  try {
+    void draw(assemble(args.krs, parts));
+  } catch {
+    // `show` refuses the same model and tells the agent why.
+  }
 };
 app.onhostcontextchanged = (context) => {
   if (context.theme) viewer?.setTheme(context.theme);

@@ -1,0 +1,95 @@
+domain FirstRunGuide {
+  label "初回ガイド"
+  description "packages/app/src/components/first-run。OPFS のプロジェクトがあるときだけ出る"
+  FirstRunGuide -> ProjectWorkspace {
+    label "サンプルの写しを作って開く"
+    description "useProjectActions の createProject。同じ中身の写しがあれば使い回す"
+  }
+  FirstRunGuide -> BuiltinCatalog {
+    label "同梱のサンプルを使う"
+  }
+  FirstRunGuide -> DiagramPreview {
+    label "場面の図を開く"
+    description "use-guided-scene.ts"
+  }
+  FirstRunGuide -> RevisionComparison {
+    label "比較の場面を開く"
+    description "evolve のガイド"
+  }
+
+  usecase ShowWelcome {
+    label "最初の案内を出す"
+    description "WelcomeDialog。初めて起動し、共有リンクなどで来ていないときだけ。設計する・理解する・変えていく・エディタを開くから選ぶ"
+    resource Browser.WelcomeDismissed { operations read, update }
+  }
+  usecase StartTour {
+    label "ガイドを始める"
+    description "選んだ目的のガイドを、サンプルの写しの上で始める"
+    resource Browser.TourProgressKey { operations create }
+    resource Browser.TourProjectKey { operations create, update }
+  }
+  usecase AdvanceTour {
+    label "次の段へ進む・戻る"
+    description "TourPanel。頼んだ操作を利用者がすると印が付く"
+    resource Browser.TourProgressKey { operations update }
+  }
+  usecase ResumeTour {
+    label "読み込み直しても続ける"
+    description "tour-resume.ts。同じプロジェクトを開いたときだけ"
+    resource Browser.TourProgressKey { operations read, delete }
+  }
+  usecase EndTour {
+    label "ガイドを終える"
+    description "どの段からでも抜けられる"
+    resource Browser.TourProgressKey { operations delete }
+  }
+  usecase RestartTour {
+    label "ガイドをやり直す"
+    description "コマンド view.restartTour。前に使ったプロジェクトで始め、中身が変わっていれば新しい写しを作る"
+    resource Browser.TourProjectKey { operations read, update }
+    resource Browser.TourProgressKey { operations create }
+    resource Browser.ProjectFiles { operations compare:read }
+  }
+  usecase SwitchTourSample {
+    label "別の題材に替える"
+    description "同じガイドを給与計算のサンプルでたどる"
+    resource Browser.TourProjectKey { operations update }
+    resource Browser.TourProgressKey { operations update }
+  }
+
+  entity GuidedTour {
+    label "ガイド"
+    description "design / understand / evolve"
+    GuidedTour -> TourStep "順に持つ"
+    GuidedTour -> BuiltinCatalog.SampleProject "題材にする"
+  }
+  entity TourStep {
+    label "ガイドの段"
+    TourStep -> TourScene "開く"
+    TourStep -> StepRequest "頼む"
+  }
+  entity TourScene {
+    label "場面"
+    description "段が見せる図の位置"
+    TourScene -> DiagramPreview.PreviewState "作る"
+  }
+  entity StepRequest {
+    label "利用者への頼みごと"
+    description "中に入るなど、してもらう操作"
+    StepRequest -> DiagramPreview.PreviewState "変化で済んだと分かる"
+  }
+  entity TourProgress {
+    label "ガイドの進み具合"
+    TourProgress -> TourStep "指す"
+    TourProgress -> ProjectWorkspace.WorkspaceProject "行う場所を持つ"
+  }
+  entity TourProject {
+    label "ガイドに使ったプロジェクト"
+    TourProject -> GuidedTour "どれかを持つ"
+    TourProject -> ProjectWorkspace.WorkspaceProject "指す"
+  }
+  entity WelcomeRecord {
+    label "案内を見た印"
+    WelcomeRecord -> GuidedTour "もう勧めない"
+  }
+}

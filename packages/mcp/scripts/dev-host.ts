@@ -4,7 +4,7 @@ import { AppBridge, PostMessageTransport } from "@modelcontextprotocol/ext-apps/
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
 const params = new URLSearchParams(location.search);
-const krs = await (await fetch("/sample.krs")).text();
+const args = (await (await fetch("/sample.json")).json()) as { krs: string; parts?: string[] };
 const client = new Client({ name: "dev-host", version: "0" });
 await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", location.href)));
 const { contents } = await client.readResource({ uri: "ui://karasu/diagram.html" });
@@ -14,7 +14,7 @@ const frame = document.querySelector("iframe")!;
 const bridge = new AppBridge(
   client,
   { name: "dev-host", version: "0" },
-  { openLinks: {} },
+  { openLinks: {}, downloadFile: {} },
   {
     hostContext: {
       theme: params.get("theme") === "dark" ? "dark" : "light",
@@ -36,9 +36,15 @@ bridge.onrequestdisplaymode = async ({ mode }) => {
   });
   return { mode };
 };
+bridge.ondownloadfile = async ({ contents: [file] }) => {
+  if (file.type === "resource" && "text" in file.resource) {
+    document.body.dataset.saved = String(file.resource.text.length);
+  }
+  return {};
+};
 bridge.oninitialized = async () => {
-  await bridge.sendToolInput({ arguments: { krs } });
-  const result = await client.callTool({ name: "show", arguments: { krs } });
+  await bridge.sendToolInput({ arguments: args });
+  const result = await client.callTool({ name: "show", arguments: args });
   await bridge.sendToolResult(result as Parameters<typeof bridge.sendToolResult>[0]);
   document.body.dataset.done = "true";
 };

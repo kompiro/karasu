@@ -1,0 +1,138 @@
+domain ProjectWorkspace {
+  label "プロジェクト作業場所"
+  description "packages/app/src/fs, hooks/useProject*, useFileTreeOps, useFileSelection, ProjectModeApp / MemoryModeApp / ServeModeApp, utils/*zip。どこにファイルがあるかを受け持つ"
+  ProjectWorkspace -> BuiltinCatalog {
+    label "サンプルを引く"
+    description "useProjectInitialization の種まき、findOpenableExample()"
+  }
+  ProjectWorkspace -> Language {
+    label "例の import をたどる"
+    description "utils/fetch-example.ts が Parser.parse()"
+  }
+  ProjectWorkspace -> PreviewServer {
+    label "手元のファイルを受け取る"
+    description "ServeModeApp が /api/project と /api/watch を使う"
+  }
+  ProjectWorkspace -> ProjectResolution {
+    label "同じ読み書き口を実装する"
+    description "opfs-provider.ts, observable-provider.ts は FileSystemProvider"
+  }
+
+  usecase ChooseStorageMode {
+    label "保存の仕方を選ぶ"
+    description "detect-storage-mode.ts。OPFS が使えなければメモリだけで動く"
+  }
+  usecase SeedFirstProjects {
+    label "初回にサンプルを用意する"
+    description "useProjectInitialization。一覧が空のときだけ。古い比較用ファイルもここで消す"
+    resource Browser.ProjectIndexFile { operations read, create }
+    resource Browser.ProjectFiles { operations create }
+    resource Browser.PasteCompareFile { operations sweep:delete }
+  }
+  usecase CreateProject {
+    label "プロジェクトを作る"
+    description "ProjectManager.createProject()"
+    resource Browser.ProjectIndexFile { operations read, update }
+    resource Browser.ProjectFiles { operations create }
+  }
+  usecase RenameProject {
+    label "プロジェクト名を変える"
+    description "ProjectManager.renameProject()。ファイルは動かさない"
+    resource Browser.ProjectIndexFile { operations read, update }
+  }
+  usecase DeleteProject {
+    label "プロジェクトを消す"
+    description "ProjectManager.deleteProject()。中のファイルとスナップショットも消える"
+    resource Browser.ProjectIndexFile { operations read, update }
+    resource Browser.ProjectFiles { operations delete }
+    resource Browser.SnapshotFiles { operations delete }
+  }
+  usecase SwitchProject {
+    label "プロジェクトを切り替える"
+    description "useProjectNavigation。/projects/<id> と最後に開いた id から戻す"
+    resource Browser.ProjectIndexFile { operations read }
+    resource Browser.LastProject { operations read, update }
+    resource Browser.ProjectFiles { operations read }
+  }
+  usecase ExportProjectZip {
+    label "ZIP に書き出す"
+    description "utils/export-project-zip.ts"
+    resource Browser.ProjectFiles { operations read }
+  }
+  usecase ImportProjectZip {
+    label "ZIP から取り込む"
+    description "parseZipForImport()。.krs と .krs.style だけ。1 万件、1 件 50 MB、合計 200 MB まで。外へ出る経路は飛ばし、同じ名前には番号を付ける"
+    resource Browser.ProjectIndexFile { operations read, update }
+    resource Browser.ProjectFiles { operations create }
+  }
+  usecase OpenGalleryExample {
+    label "ドキュメントの例を開く"
+    description "?example=<slug>&lang=。決まった GitHub の場所からだけ取る。50 ファイル、合計 5 MB まで"
+    resource Browser.ProjectIndexFile { operations read, update }
+    resource Browser.ProjectFiles { operations create }
+  }
+  usecase CreateFile {
+    label "ファイルかフォルダを作る"
+    description "useFileTreeOps。拡張子が無ければ .krs を付ける。既にある名前は断る"
+    resource Browser.ProjectFiles { operations read, create }
+  }
+  usecase RenameFile {
+    label "ファイルかフォルダの名前を変える"
+    description "写してから消す。写しの間の編集は写し直す"
+    resource Browser.ProjectFiles { operations read, create, delete }
+  }
+  usecase DeleteFile {
+    label "ファイルかフォルダを消す"
+    description "確認してから消す。保存中の書き込みが終わるのを待つ"
+    resource Browser.ProjectFiles { operations delete }
+  }
+  usecase SelectFile {
+    label "ファイルを開く"
+    description "useFileSelection。無いファイルは空で開く。読んでいる間に別のファイルを選べば後のほうを採る"
+    resource Browser.ProjectFiles { operations read }
+  }
+  usecase FollowServedDirectory {
+    label "karasu serve のファイルを映す"
+    description "ServeModeApp。変更の知らせを受けて読み直す。見るだけで書き戻さない"
+  }
+
+  entity WorkspaceProject {
+    label "プロジェクト"
+    description "名前と根のフォルダを持つ"
+    WorkspaceProject -> ProjectFile "持つ"
+  }
+  entity ProjectList {
+    label "プロジェクトの一覧"
+    description "/meta/projects.json。同時の書き込みは 1 つずつ行う"
+    ProjectList -> WorkspaceProject "並べる"
+  }
+  entity ProjectFile {
+    label "プロジェクトのファイル"
+    description ".krs か .krs.style"
+    ProjectFile -> Language.ModelFile "表す"
+  }
+  entity StorageMode {
+    label "動かし方"
+    description "OPFS のプロジェクト・メモリだけ・karasu serve"
+    StorageMode -> WorkspaceProject "置き場所を決める"
+  }
+  entity FileTreeEntry {
+    label "ファイルツリーの項目"
+    description "ファイルかフォルダ。隠しファイルは見せない"
+    FileTreeEntry -> ProjectFile "表す"
+  }
+  entity ProjectArchive {
+    label "プロジェクトの ZIP"
+    ProjectArchive -> ProjectFile "含む"
+  }
+  entity LastOpenedProject {
+    label "最後に開いたプロジェクト"
+    LastOpenedProject -> WorkspaceProject "指す"
+  }
+  entity ServedMirror {
+    label "配信ファイルの写し"
+    description "/serve に置くメモリ上の写し"
+    ServedMirror -> PreviewServer.ServedDirectory "写す"
+    ServedMirror -> PreviewServer.WatchMessage "受けて直す"
+  }
+}

@@ -1,0 +1,59 @@
+domain ShareRendering {
+  label "共有リンクの描画"
+  description "functions/render.ts, functions/s.ts, functions/_lib/share-raster.ts, packages/app/src/render/share-render.ts, share-page.ts。URL に入ったモデルだけを使い、何も保存しない"
+  ShareRendering -> DiagramSharing {
+    label "共有データを読む"
+    description "decodeShare() (packages/app/src/utils/inline-share.ts)"
+  }
+  ShareRendering -> DiagramRendering {
+    label "図を描く"
+    description "share-render.ts が core の compile と wrapSvgForOgpFrame()"
+  }
+
+  ShareRendering -> ProjectResolution {
+    label "共有データの形を使う"
+    description "SharePayload 型と InMemoryFileSystemProvider"
+  }
+  ShareRendering -> Styling {
+    label "表示の仕方を選ぶ"
+    description "theme と displayMode の指定"
+  }
+
+  usecase RenderShareSvg {
+    label "共有データを SVG で返す"
+    description "GET /render?s=。view, theme, displayMode を選べる。エラーのあるモデルは 422。10 分キャッシュさせる"
+  }
+  usecase RenderSharePng {
+    label "共有データを PNG で返す"
+    description "GET /render?s=&format=png。resvg-wasm で描く。幅は 4096 まで。fit=contain で og:image の枠に収める"
+    resource PagesAssets.RasterFonts { operations read }
+  }
+  usecase ShowSharePage {
+    label "共有ページを返す"
+    description "GET /s?s=。SNS に図を見せる OGP を付け、読者のブラウザを /#s= へ送る。?krs= で開く位置を指定できる"
+  }
+
+  entity RenderRequest {
+    label "描画の指定"
+    description "共有データ・ビュー・テーマ・表示の仕方・形式・幅"
+    RenderRequest -> ProjectResolution.SharedBundle "描く対象にする"
+    RenderRequest -> Styling.DisplayMode "選ぶ"
+  }
+  entity RasterImage {
+    label "PNG の図"
+    description "背景色と枠を付けて画像にしたもの"
+    RasterImage -> DiagramRendering.SvgDocument "画像にする"
+    RasterImage -> RasterFont "使う"
+    RasterImage -> RenderRequest "応える"
+  }
+  entity RasterFont {
+    label "画像用のフォント"
+    description "Pages の静的ファイルから読み、isolate の間だけ持つ"
+  }
+  entity SharePage {
+    label "共有ページ"
+    description "OGP の付いた転送ページ"
+    SharePage -> RasterImage "og:image にする"
+    SharePage -> ProjectResolution.SharedBundle "開かせる"
+  }
+}

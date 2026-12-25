@@ -1,0 +1,91 @@
+domain InfraTranslation {
+  label "構成ファイルの変換"
+  description "packages/core/src/translate。構成ファイルや API 定義の文字列を .krs の下書きにする。ファイルには触れないので、CLI でもブラウザでも動く"
+  InfraTranslation -> Language {
+    label "id と文字列の書き方を合わせる"
+    description "translate/identifier.ts の isKrsId() と formatter/quote-string.ts"
+  }
+
+  usecase TranslateConfig {
+    label "形式を選んで変換する"
+    description "translateInfraConfig() (translate/translate.ts)。compose / k8s / openapi / db / wrangler。警告は書き出さず値として返す"
+  }
+  usecase TranslateCompose {
+    label "docker-compose を変換する"
+    description "ComposeTranslator。ラベルか karasu.map.yaml から realizes を決め、deploy ブロックだけを出す"
+  }
+  usecase TranslateKubernetes {
+    label "k8s マニフェストを変換する"
+    description "K8sTranslator。Job と CronJob は job、ほかは oci"
+  }
+  usecase TranslateOpenApi {
+    label "OpenAPI を変換する"
+    description "OpenApiTranslator。パスからリソースを推し、GET の一覧は list:read にする。リソース単位か操作単位かを選べる"
+  }
+  usecase TranslateSqlSchema {
+    label "SQL スキーマを変換する"
+    description "DbTranslator (translate/db.ts)。マイグレーションを順に再生して最後に残る表だけを使い、外部キーから集約と entity を推す"
+  }
+  usecase TranslateWrangler {
+    label "wrangler.toml を変換する"
+    description "translate/wrangler.ts。binding を保存先と外部サービスにする。知らない binding は作らず警告する"
+  }
+  usecase ResolveRealizes {
+    label "配置単位の対応先を決める"
+    description "resolveRealizes() (translate/realizes.ts)。書かれていなければ名前を PascalCase にして当てる"
+  }
+  usecase WrapInSystem {
+    label "system で包む"
+    description "wrapInSystem()。id として読めない名前は例外にする"
+  }
+  usecase ValidateIdentifier {
+    label "id として書けるか確かめる"
+    description "isKrsId(), isKrsKeyword() (translate/identifier.ts)"
+  }
+
+  entity ConfigInput {
+    label "変換する入力"
+    description "構成ファイルの中身・形式・名前"
+    ConfigInput -> RealizesMapping "添える"
+    ConfigInput -> FormatTranslator "形式で選ぶ"
+  }
+  entity FormatTranslator {
+    label "形式ごとの変換器"
+    description "Translator。入力の文字列から .krs の文字列を返す"
+    FormatTranslator -> ModelScaffold "作る"
+    FormatTranslator -> SchemaTable "読み取る"
+    FormatTranslator -> ApiOperation "読み取る"
+    FormatTranslator -> WorkerBinding "読み取る"
+  }
+  entity RealizesMapping {
+    label "対応表"
+    description "karasu.map.yaml。配置単位の名前 → 論理ノードの id"
+    RealizesMapping -> Language.NodeReference "指す"
+  }
+  entity SchemaTable {
+    label "SQL の表"
+    description "列・主キー・外部キー。_id や _code の列名からも参照を推す"
+    SchemaTable -> SchemaTable "外部キーで指す"
+    SchemaTable -> TableAggregate "まとめられる"
+  }
+  entity TableAggregate {
+    label "表のまとまり"
+    description "明細のような子の表を親に畳んだもの"
+    TableAggregate -> Language.InfraStore "表の宣言になる"
+  }
+  entity ApiOperation {
+    label "API の操作"
+    description "メソッドとパス。usecase の候補になる"
+    ApiOperation -> Language.ResourceReference "操作になる"
+  }
+  entity WorkerBinding {
+    label "Workers の binding"
+    description "KV, D1, R2, Queues, Vectorize, Durable Object など"
+    WorkerBinding -> Language.InfraStore "保存先になる"
+  }
+  entity ModelScaffold {
+    label ".krs の下書き"
+    description "TranslateResult。生成した文字列と警告"
+    ModelScaffold -> Language.ModelFile "解析できる形で書く"
+  }
+}

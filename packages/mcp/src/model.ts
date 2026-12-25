@@ -57,14 +57,18 @@ export function countErrors(findings: readonly Finding[]): number {
 // start fixing, and the rest only cost the agent context.
 const MAX_LISTED = 40;
 
-export function formatFindings(findings: readonly Finding[]): string {
+/** With the source line: a position in an assembled model is not one in a part. */
+export function formatFindings(findings: readonly Finding[], krs: string): string {
   if (findings.length === 0) return "No findings. The model is valid.";
   const errors = countErrors(findings);
+  const source = krs.split("\n");
+  const excerpt = (line?: number) =>
+    line === undefined ? "" : `\n    > ${(source[line - 1] ?? "").trim().slice(0, 120)}`;
   const lines = findings
     .slice(0, MAX_LISTED)
     .map(
       (f) =>
-        `${f.severity}[${f.id}] ${f.code}${f.line === undefined ? "" : ` at ${f.line}:${f.column}`}: ${f.message}`,
+        `${f.severity}[${f.id}] ${f.code}${f.line === undefined ? "" : ` at ${f.line}:${f.column}`}: ${f.message}${excerpt(f.line)}`,
     );
   const more = findings.length - lines.length;
   return [

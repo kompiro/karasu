@@ -1,0 +1,66 @@
+domain BuiltinCatalog @draft {
+  label "組み込みカタログ"
+  description "packages/core/src/builtins/reference.ts, openable-examples.ts, examples.ts, node-detail-fields.ts, language-version.ts。画面とドキュメントに見せる一覧。境界は推測"
+  BuiltinCatalog -> Styling {
+    label "図形とアイコンの一覧を引く"
+    description "reference.ts が登録と同じ一覧と BUILTIN_STYLE_SOURCE を読む"
+  }
+  BuiltinCatalog -> Language {
+    label "語彙を説明する"
+    description "ノード種別・タグ・注釈の定義"
+  }
+
+  usecase ProvideReference {
+    label "構文リファレンスを返す"
+    description "getReference(locale)。種別・タグ・注釈・スタイル・図形・アイコンと、図の種類ごとの構文例"
+  }
+  usecase FindOpenableExample {
+    label "開いてよい例を引く"
+    description "findOpenableExample(slug, lang)。一覧に無い名前は undefined。任意の URL は受け付けない"
+  }
+  usecase ProvideBundledProjects {
+    label "同梱のサンプルを返す"
+    description "builtins/examples.ts。examples/ から生成した複数ファイルのプロジェクト"
+  }
+  usecase DescribeNodeFields {
+    label "詳細パネルの項目を返す"
+    description "NODE_DETAIL_PROPERTY_FIELDS。画面と SVG の説明が同じ並びを使う"
+  }
+  usecase CheckToolVocabulary {
+    label "決まったタグと注釈か確かめる"
+    description "tool-vocabulary.ts。近い綴りの注釈も返す"
+  }
+  usecase ReportLanguageVersion {
+    label "言語の版を返す"
+    description "KRS_LANGUAGE_VERSION (language-version.ts)"
+  }
+
+  entity LanguageReference {
+    label "構文リファレンス"
+    description "KarasuReference。英語と日本語"
+    LanguageReference -> VocabularyEntry "並べる"
+    LanguageReference -> Styling.PropertySchema "説明する"
+    LanguageReference -> Styling.IconDefinition "並べる"
+    LanguageReference -> SampleProject "例にする"
+  }
+  entity VocabularyEntry {
+    label "語彙の項目"
+    description "ノード種別・タグ・注釈・配置単位・組織の種別。使える場所を持つ"
+    VocabularyEntry -> Language.LogicalNode "使える種別を示す"
+    VocabularyEntry -> Language.NodeAnnotation "説明する"
+  }
+  entity SampleProject {
+    label "同梱サンプル"
+    description "ExampleProject。名前とファイルの組"
+    SampleProject -> Language.ModelFile "含む"
+  }
+  entity OpenableExample {
+    label "開ける例"
+    description "slug・言語・入口ファイル。ここに載せたものだけがアプリで開ける"
+    OpenableExample -> SampleLanguage "用意がある"
+  }
+  entity SampleLanguage {
+    label "例の言語"
+    description "en か ja"
+  }
+}

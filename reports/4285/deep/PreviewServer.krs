@@ -1,0 +1,97 @@
+domain PreviewServer {
+  label "ローカルプレビューサーバー"
+  description "packages/cli/src/serve.ts, serve-command.ts, serve-host.ts, watcher.ts, node-fs.ts, render-endpoint.ts, render-fetch.ts"
+  PreviewServer -> DiagramRendering {
+    label "/render の図を描く"
+    description "render-endpoint.ts"
+  }
+  PreviewServer -> MessageCatalog {
+    label "失敗を文にする"
+  }
+
+  usecase StartPreview {
+    label "プレビューを始める"
+    description "karasu serve [dir]。既定は 127.0.0.1:3000。--host, --port, --allowed-host。[::1] に別のプロセスがいると警告する"
+    resource LocalFiles.BundledApp { operations locate:read }
+  }
+  usecase ServeAppFiles {
+    label "同梱アプリを返す"
+    description "ほかに当たらない経路は index.html を返す。アプリが無ければ 503"
+    resource LocalFiles.BundledApp { operations read }
+  }
+  usecase ListModelFiles {
+    label ".krs の一覧を返す"
+    description "GET /api/files"
+    resource LocalFiles.ModelSources { operations list:read }
+  }
+  usecase ReadProjectFiles {
+    label "プロジェクトの全ファイルを返す"
+    description "GET /api/project。.krs と .krs.style。import の解決に使う。シンボリックリンクで外へ出るものは返さない"
+    resource LocalFiles.ModelSources { operations read }
+    resource LocalFiles.StyleSheets { operations read }
+  }
+  usecase ReadModelFile {
+    label ".krs を 1 つ返す"
+    description "GET /api/file/<name>。確かめた後に入れ替えられたファイルも断る"
+    resource LocalFiles.ModelSources { operations read }
+  }
+  usecase PickDefaultFile {
+    label "最初に開くファイルを答える"
+    description "GET /api/default。index.krs、無ければ 1 つだけある .krs"
+    resource LocalFiles.ModelSources { operations list:read }
+  }
+  usecase WatchChanges {
+    label "変更を知らせ続ける"
+    description "GET /api/watch。SSE。追加・変更・削除を送る"
+    resource LocalFiles.ModelSources { operations watch:read }
+    resource LocalFiles.StyleSheets { operations watch:read }
+  }
+  usecase RenderFromUrl {
+    label "URL のモデルを SVG にする"
+    description "GET /render?src=。内部アドレスへの接続を断り、転送は 5 回、256 KB、10 秒まで、同時に 2 件"
+  }
+  usecase RenderFromCode {
+    label "渡されたモデルを SVG にする"
+    description "GET /render?code=。src と同じく 1 ファイルだけで、import は解決しない。エラーは 422"
+  }
+  usecase GuardRequestHost {
+    label "知らない Host を断る"
+    description "/api/* だけ。DNS rebinding を防ぐ。localhost と IP と --allowed-host だけを通す (serve-host.ts)"
+  }
+
+  entity ServedDirectory {
+    label "配信するディレクトリ"
+    description "karasu serve に渡した場所。外のファイルは返さない"
+    ServedDirectory -> ServedFile "持つ"
+  }
+  entity ServedFile {
+    label "配信するファイル"
+    description ".krs か .krs.style"
+    table LocalFiles.ModelSources
+  }
+  entity DiskWatcher {
+    label "ファイルの監視"
+    description "FileWatcher。つながっているブラウザ全部に知らせる"
+    DiskWatcher -> ServedDirectory "見張る"
+    DiskWatcher -> WatchMessage "送る"
+  }
+  entity WatchMessage {
+    label "変更の知らせ"
+    description "add / change / unlink とファイル名"
+    WatchMessage -> ServedFile "指す"
+  }
+  entity HostAllowance {
+    label "通してよい Host"
+    HostAllowance -> ServedDirectory "守る"
+  }
+  entity RemoteModel {
+    label "URL から取るモデル"
+    description "/render?src= の先。自分自身への要求は目印のヘッダーで断る"
+    RemoteModel -> FetchLimit "従う"
+    RemoteModel -> DiagramRendering.SvgDocument "図になる"
+  }
+  entity FetchLimit {
+    label "取得の制限"
+    description "接続してよいアドレス・大きさ・時間・転送回数・同時数"
+  }
+}

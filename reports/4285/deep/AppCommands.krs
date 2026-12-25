@@ -1,0 +1,98 @@
+domain AppCommands {
+  label "コマンドと表示設定"
+  description "packages/app/src/keyboard, components/CommandPalette.tsx, ReferenceWindow.tsx, TranslateDialog.tsx, theme, i18n"
+  AppCommands -> InfraTranslation {
+    label "ブラウザの中で変換する"
+    description "TranslateDialog が translateInfraConfig()。入力は外へ送らない"
+  }
+  AppCommands -> BuiltinCatalog {
+    label "リファレンスを引く"
+    description "getReference()"
+  }
+  AppCommands -> MessageCatalog {
+    label "表示言語の文言を引く"
+    description "packages/app/src/i18n"
+  }
+  AppCommands -> DiagramPreview {
+    label "図の操作を呼ぶ"
+    description "view.* のコマンド"
+  }
+  AppCommands -> ProjectWorkspace {
+    label "プロジェクトを選ばせる"
+    description "project.switch → ProjectPicker"
+  }
+  AppCommands -> FirstRunGuide {
+    label "案内とガイドを開く"
+    description "view.showWelcome, view.restartTour"
+  }
+  AppCommands -> Styling {
+    label "テーマを図にも渡す"
+    description "画面の実際のテーマを描画の theme にする"
+  }
+
+  usecase OpenCommandPalette {
+    label "コマンドを探して動かす"
+    description "Mod+Shift+P。いま使えるコマンドだけを並べる"
+  }
+  usecase RunShortcut {
+    label "キーで動かす"
+    description "図の切り替え、全体表示、サイドバー (Mod+B) など。入力中の文字は奪わない"
+  }
+  usecase FocusPreview {
+    label "プレビューだけにする"
+    description "view.togglePreviewFocus"
+  }
+  usecase OpenReference {
+    label "構文リファレンスを別窓で開く"
+    description "?reference。編集しながら見られる"
+  }
+  usecase TranslateInBrowser {
+    label "構成ファイルを貼って変換する"
+    description "translate.openDialog。結果を写し取るか .krs で落とす"
+  }
+  usecase ChangeTheme {
+    label "テーマを変える"
+    description "ダーク・ライト・OS に合わせる。OS の変化にも追いつく"
+    resource Browser.ThemePref { operations read, update }
+  }
+  usecase ChangeLanguage {
+    label "表示言語を変える"
+    description "保存が無ければブラウザの言語から決める"
+    resource Browser.LocalePref { operations read, update }
+  }
+  usecase ForgetChatApiKey {
+    label "廃止した Chat の API キーを消す"
+    description "forgetChatApiKey() (utils/forget-chat-api-key.ts)。起動のたびに localStorage と sessionStorage から消す。期限つきの後始末"
+    resource Browser.LegacyChatKey { operations delete }
+    resource Browser.LegacyChatKeySession { operations delete }
+  }
+
+  entity AppCommand {
+    label "コマンド"
+    description "id・名前・使える条件・動き"
+    AppCommand -> KeyChord "割り当てる"
+  }
+  entity KeyChord {
+    label "キーの組み合わせ"
+  }
+  entity ThemePreference {
+    label "テーマの好み"
+    description "dark / light / system"
+    ThemePreference -> Styling.CanvasPalette "図の色も決める"
+  }
+  entity LanguagePreference {
+    label "表示言語の好み"
+    LanguagePreference -> MessageCatalog.DisplayLanguage "選ぶ"
+  }
+  entity TranslateSession {
+    label "変換ダイアログの中身"
+    TranslateSession -> InfraTranslation.ConfigInput "渡す"
+    TranslateSession -> InfraTranslation.ModelScaffold "見せる"
+    TranslateSession -> AppCommand "開かれる"
+  }
+  entity ReferenceWindow {
+    label "リファレンスの窓"
+    ReferenceWindow -> BuiltinCatalog.LanguageReference "見せる"
+    ReferenceWindow -> AppCommand "開かれる"
+  }
+}
