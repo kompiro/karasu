@@ -61,6 +61,11 @@ describe("the docs karasu reference prints (#3015)", () => {
     expect(check(root).map((p) => p.target)).toEqual([gone, "../adr/2.md"]);
   });
 
+  it("read no link in a footnote", () => {
+    const root = fixture({ "docs/spec/syntax.md": "a[^1]\n\n[^1]: See the note.\n" });
+    expect(check(root)).toEqual([]);
+  });
+
   it("read no link inside a fenced block", () => {
     const root = fixture({ "docs/spec/syntax.md": "```md\n[a](../adr/1.md)\n```\n" });
     expect(check(root)).toEqual([]);

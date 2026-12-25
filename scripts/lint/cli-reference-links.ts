@@ -29,8 +29,8 @@ export interface Problem {
   target?: string;
 }
 
-/** An inline link, or the definition a reference-style link points at. */
-const LINK = /(?:\]\(|^ {0,3}\[[^\]]+\]:\s*)([^)\s]+)/g;
+/** An inline link, or the definition a reference-style link points at (not a `[^1]:` footnote). */
+const LINK = /(?:\]\(|^ {0,3}\[(?!\^)[^\]]+\]:\s*)([^)\s]+)/g;
 
 /** Every topic whose source is gone, and every rewritten link that leads nowhere. */
 export function check(repoRoot: string): Problem[] {
@@ -70,7 +70,7 @@ function main(): void {
     console.error(
       p.kind === "missing-source"
         ? `✗ ${p.source}: gone. Update its topic in packages/cli/src/reference-topics.ts.`
-        : `✗ ${p.source}: \`karasu reference\` would print a link to ${p.target}, which does not exist.`,
+        : `✗ ${p.source}: \`karasu reference\` would print a link to ${p.target}, which leads nowhere there. Either the file is gone, or the link is reference-style and the build rewrites only inline ones.`,
     );
   }
   process.exit(1);
