@@ -6,7 +6,7 @@ type: product
 
 - **日付**: 2026-12-25
 - **関連 Issue**: [#3015](https://github.com/kompiro/karasu/issues/3015)
-- **Related TPLs**: [TPL-1681](../test-perspectives/TPL-1681-publishable-tarball-completeness.md)、[TPL-1024](../test-perspectives/TPL-1024-dev-vs-packaged-mode-parity.md)、[TPL-3103](../test-perspectives/TPL-3103-shipped-doc-links-resolve-where-installed.md)、[TPL-2084](../test-perspectives/TPL-2084-skill-cli-command-refs-drift.md)、[TPL-1716](../test-perspectives/TPL-1716-user-facing-surface-docs-sync.md)
+- **Related TPLs**: [TPL-1681](../test-perspectives/TPL-1681-publishable-tarball-completeness.md)、[TPL-1024](../test-perspectives/TPL-1024-dev-vs-packaged-mode-parity.md)、[TPL-3103](../test-perspectives/TPL-3103-shipped-doc-links-resolve-where-installed.md)、[TPL-2084](../test-perspectives/TPL-2084-skill-cli-command-refs-drift.md)、[TPL-1716](../test-perspectives/TPL-1716-user-facing-surface-docs-sync.md)、[TPL-2804](../test-perspectives/TPL-2804-guard-scan-set-fails-loud-on-the-unknown.md)
 - **対象ファイル**:
   - `packages/cli/src/reference.ts` / `packages/cli/src/reference-topics.ts` / `packages/cli/scripts/stage-reference.ts`
   - `packages/skills/skills/karasu-author/SKILL.md` / `packages/skills/skills/reverse-architecture/SKILL.md`
@@ -60,5 +60,5 @@ type: product
 
 判定にエージェント本体が要る項目。このブランチで build した CLI を PATH に置き、karasu 以外の repo に `karasu skill install` した skill で見る。
 
-- [ ] AT-I: `karasu-author` を起動すると、資料を repo の外に保存して読み、書いた `.krs` が `karasu check` を通る
-- [ ] AT-J: `reverse-architecture` を起動すると、subagent が保存した `syntax.md` と `notation-cookbook.md` を読める
+- [x] AT-I: `karasu-author` を起動すると、資料を repo の外に保存して読み、書いた `.krs` が `karasu check` を通る
+- [x] AT-J: `reverse-architecture` を起動すると、subagent が保存した `syntax.md` と `notation-cookbook.md` を読める

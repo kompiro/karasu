@@ -65,7 +65,8 @@ Do this before anything else, and before touching any `.krs`.
 The user's repository does not contain the karasu docs. The CLI prints the ones
 that match its own version, so the grammar you read is the grammar it accepts.
 Save the docs once, right after Step 0. In one command, make a directory outside
-the repository and write every topic into it:
+the repository and write every topic into it, with `karasu` replaced by the
+command you picked in Step 0:
 
 ```bash
 ref="$(mktemp -d)" \
@@ -80,7 +81,8 @@ ref="$(mktemp -d)" \
 `<reference>` below is the directory it prints. If you cannot read files there,
 use a directory you can read, and keep it out of the user's commits. Read the
 saved files, not the command's output: the docs are long, and a terminal may cut
-them off. They link to each other by file name, which is why all five are saved.
+them off. A file reader may also stop partway through `syntax.md`: continue from
+the line it stopped at until the end. The docs link to each other by file name, which is why all five are saved.
 
 | `<reference>/…` | Read it for |
 | --- | --- |
@@ -90,7 +92,7 @@ them off. They link to each other by file name, which is why all five are saved.
 | `diagnostics.md` | What each diagnostic `karasu check` prints means, and how to fix it. Find a line's ID (`Warning[KRS…]: ...`) in its `ID` column |
 
 Read `syntax.md` and `notation-cookbook.md` at the start of the session. Look
-things up in the other two when you need them. `style.md` is there for the links
+things up in `tags-annotations.md` and `diagnostics.md` when you need them. `style.md` is there for the links
 that point at it.
 
 ## Principles

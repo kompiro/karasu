@@ -107,11 +107,17 @@ describe("badReferences (#3015)", () => {
     expect(badReferences(md)).toEqual(["cookbook", "<reference>/tags.md", "reference/syntax.md"]);
   });
 
-  it("reports a retired path written as a link or as prose", () => {
-    expect(badReferences("See [the syntax](reference/syntax.md).")).toEqual([
-      "reference/syntax.md",
-    ]);
-    expect(badReferences("Read reference/style.md first.")).toEqual(["reference/style.md"]);
+  it.each([
+    ["a link", "See [the syntax](reference/syntax.md).", "reference/syntax.md"],
+    ["a ./ link", "See [the syntax](./reference/syntax.md).", "./reference/syntax.md"],
+    ["prose", "Read reference/style.md first.", "reference/style.md"],
+    [
+      "a path from the root",
+      "`packages/skills/skills/karasu-author/reference/syntax.md`",
+      "skills/karasu-author/reference/syntax.md",
+    ],
+  ])("reports a retired path written as %s", (_, md, path) => {
+    expect(badReferences(md)).toEqual([path]);
   });
 });
 

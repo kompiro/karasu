@@ -156,8 +156,9 @@ export function referencedCommands(markdown: string): Set<string> {
 /** The topic of a `karasu reference <topic>` invocation. */
 const REFERENCE_TOPIC_RE = /\bkarasu[ \t]+reference[ \t]+([a-z][a-z-]*)/g;
 
-/** A saved doc: `<reference>/syntax.md`, or the bare path of the retired copies. */
-const REFERENCE_FILE_RE = /(<reference>|(?<![\w./-])reference)\/([\w-]+)\.md/g;
+/** A saved doc: `<reference>/syntax.md`, or a path of the retired copies, from the skill or the root. */
+const REFERENCE_FILE_RE =
+  /(<reference>|(?:(?<![\w./-])(?:\.\/)?|skills\/[\w-]+\/)reference)\/([\w-]+)\.md/g;
 
 /**
  * Every reference topic or file the CLI does not print. Topics are read from code; files

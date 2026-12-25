@@ -64,7 +64,8 @@ Do this before anything else, and before touching any `.krs`.
   where karasu's `docs/` tree does not exist. The CLI prints the docs that match
   its own version, so the grammar you read is the grammar it accepts.
   Save the docs once, right after Step 0. In one command, make a directory outside
-  the repository and write every topic into it:
+  the repository and write every topic into it, with `karasu` replaced by the
+  command you picked in Step 0:
 
   ```bash
   ref="$(mktemp -d)" \
@@ -79,7 +80,8 @@ Do this before anything else, and before touching any `.krs`.
   `<reference>` below is the directory it prints. If you cannot read files there,
   use a directory you can read, and keep it out of the user's commits. Read the
   saved files, not the command's output: the docs are long, and a terminal may cut
-  them off. They link to each other by file name, which is why all five are saved.
+  them off. A file reader may also stop partway through `syntax.md`: continue from
+  the line it stopped at until the end. The docs link to each other by file name, which is why all five are saved.
 
   | `<reference>/…` | What it answers |
   | --- | --- |
@@ -299,8 +301,9 @@ subagent:
 
 - reads **only the source slice for its domain** (not other domains — isolation
   is what buys uniform depth), plus `<reference>/syntax.md` and
-  `<reference>/notation-cookbook.md` — pass those two absolute paths in the
-  subagent's prompt — and the Phase 1 **work-list** (every canonical domain id with its
+  `<reference>/notation-cookbook.md`, with `<reference>/tags-annotations.md` and
+  `<reference>/diagnostics.md` to look things up in — pass those four absolute
+  paths in the subagent's prompt — and the Phase 1 **work-list** (every canonical domain id with its
   one-line scope), because two bullets below need it: a domain edge and a
   `DomainId.EntityId` target both name a foreign domain by its canonical id,
   and an agent without the list either invents one or writes a comment
