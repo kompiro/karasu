@@ -184,9 +184,10 @@ pre-push:
     cli-reference-links:
       # `karasu reference` prints docs the CLI build writes from docs/ with the
       # links rewritten (#3015, #3103). Fails when a source is renamed or a
-      # rewritten link leads nowhere. Globbed on the docs, which a rename
-      # breaks, and on the topic table and the rewrite.
-      glob: "{docs/spec/**,docs/guide/notation-cookbook.md,packages/cli/src/reference-topics.ts,packages/cli/scripts/stage-reference.ts,scripts/lint/cli-reference-links.ts}"
+      # rewritten link leads nowhere. Globbed on the docs it prints and the
+      # directories they link to, which a rename breaks, and on the topic
+      # table and the rewrite.
+      glob: "{docs/spec/**,docs/guide/**,docs/adr/**,docs/test-perspectives/**,docs/acceptance/**,docs/concepts*.md,packages/cli/src/reference-topics.ts,packages/cli/scripts/stage-reference.ts,scripts/lint/cli-reference-links.ts}"
       run: pnpm run lint:cli-reference-links
     builtin-icons-check:
       # packages/core/src/shapes/builtin-icons.generated.ts is generated from

@@ -33,12 +33,19 @@ describe("karasu reference", () => {
   });
 
   it.each(REFERENCE_TOPICS.map((t) => t.topic))("prints %s with nothing added", (topic) => {
-    expect(referenceText(topic, dir)).toBe(`# ${topic}\n`);
+    expect(referenceText(topic, [dir])).toBe(`# ${topic}\n`);
   });
 
   it("rejects an unknown topic and lists the ones that exist", () => {
-    expect(() => referenceText("nope", dir)).toThrow(
+    expect(() => referenceText("nope", [dir])).toThrow(
       "unknown topic 'nope'. Available: syntax, notation-cookbook, tags-annotations, diagnostics, style",
+    );
+  });
+
+  it("says where it looked and what to do when the built file is missing", () => {
+    const empty = join(dir, "older-build");
+    expect(() => referenceText("syntax", [empty])).toThrow(
+      `the 'syntax' reference is missing from this karasu install (looked in ${join(empty, "syntax.md")}). Reinstall karasu`,
     );
   });
 

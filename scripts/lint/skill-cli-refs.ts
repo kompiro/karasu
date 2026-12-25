@@ -159,14 +159,17 @@ const REFERENCE_TOPIC_RE = /\bkarasu[ \t]+reference[ \t]+([a-z][a-z-]*)/g;
 /** A saved doc: `<reference>/syntax.md`, or the bare path of the retired copies. */
 const REFERENCE_FILE_RE = /(<reference>|(?<![\w./-])reference)\/([\w-]+)\.md/g;
 
-/** Every reference topic or file in a document's code that the CLI does not print. */
+/**
+ * Every reference topic or file the CLI does not print. Topics are read from code; files
+ * from the whole document, where a link or prose can name one too.
+ */
 export function badReferences(markdown: string): string[] {
   const code = codeText(markdown);
   const bad = new Set<string>();
   for (const [, topic] of code.matchAll(REFERENCE_TOPIC_RE)) {
     if (!findReferenceTopic(topic)) bad.add(topic);
   }
-  for (const [path, base, topic] of code.matchAll(REFERENCE_FILE_RE)) {
+  for (const [path, base, topic] of markdown.matchAll(REFERENCE_FILE_RE)) {
     if (base !== "<reference>" || !findReferenceTopic(topic)) bad.add(path);
   }
   return [...bad];

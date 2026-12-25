@@ -10,13 +10,18 @@ import { findReferenceTopic, REFERENCE_TOPICS } from "./reference-topics.js";
  */
 
 /** Beside the bundle (`dist/index.js`), or in `dist/` when run from `src/`. */
-function findReferenceDir(): string {
+function referenceDirs(): string[] {
   const here = dirname(fileURLToPath(import.meta.url));
-  const candidates = [join(here, "reference"), resolve(here, "../dist/reference")];
-  const found = candidates.find((dir) => existsSync(dir));
+  return [join(here, "reference"), resolve(here, "../dist/reference")];
+}
+
+/** The built file of a topic. A `dist/` older than the topic has the directory but not the file. */
+function findReferenceFile(topic: string, dirs: string[]): string {
+  const candidates = dirs.map((dir) => join(dir, `${topic}.md`));
+  const found = candidates.find((file) => existsSync(file));
   if (found === undefined) {
     throw new Error(
-      `the reference docs are missing from this karasu install (looked in ${candidates.join(", ")}). ` +
+      `the '${topic}' reference is missing from this karasu install (looked in ${candidates.join(", ")}). ` +
         "Reinstall karasu; in the karasu repository, run `pnpm --filter ./packages/cli run build`.",
     );
   }
@@ -30,14 +35,14 @@ export function referenceList(): string {
 }
 
 /** The Markdown of one topic, exactly as built. */
-export function referenceText(name: string, dir?: string): string {
+export function referenceText(name: string, dirs: string[] = referenceDirs()): string {
   const topic = findReferenceTopic(name);
   if (topic === undefined) {
     throw new Error(
       `unknown topic '${name}'. Available: ${REFERENCE_TOPICS.map((t) => t.topic).join(", ")}`,
     );
   }
-  return readFileSync(join(dir ?? findReferenceDir(), `${topic.topic}.md`), "utf8");
+  return readFileSync(findReferenceFile(topic.topic, dirs), "utf8");
 }
 
 /**

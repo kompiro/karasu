@@ -106,6 +106,13 @@ describe("badReferences (#3015)", () => {
       "`karasu reference cookbook`, `<reference>/tags.md`, `reference/syntax.md`, `docs/reference/x.md`";
     expect(badReferences(md)).toEqual(["cookbook", "<reference>/tags.md", "reference/syntax.md"]);
   });
+
+  it("reports a retired path written as a link or as prose", () => {
+    expect(badReferences("See [the syntax](reference/syntax.md).")).toEqual([
+      "reference/syntax.md",
+    ]);
+    expect(badReferences("Read reference/style.md first.")).toEqual(["reference/style.md"]);
+  });
 });
 
 describe("the real skills are in sync with the CLI registry", () => {
