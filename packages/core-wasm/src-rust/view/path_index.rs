@@ -4,7 +4,7 @@
 use std::cell::OnceCell;
 use std::collections::HashMap;
 
-use super::model::{Model, NodeAt};
+use super::model::{KrsNode, Model, NodeAt};
 use super::unassigned_system::system_path;
 
 #[derive(Clone, Copy)]
@@ -15,68 +15,123 @@ pub struct Placed {
     parent: Option<usize>,
 }
 
+/// Which of the places with one path a reference may mean.
+#[derive(Default)]
+struct AtPath {
+    first: Option<usize>,
+    first_domain: Option<usize>,
+}
+
 /// The places in the order of declaration. A place knows the one around it and not its
-/// path: the paths of a deep model would take room by the square of its depth.
+/// path: the paths of a deep model would take room by the square of its depth. A path is
+/// a number, found by that of the path around it and the number of its last id.
 pub struct PathIndex {
     pub placed: Vec<Placed>,
-    by_id: HashMap<String, Vec<usize>>,
+    id_numbers: HashMap<String, usize>,
+    systems_by_id: HashMap<String, Vec<NodeAt>>,
+    /// The path of each system, which is one for each and not for each id.
+    roots: HashMap<NodeAt, usize>,
+    path_numbers: HashMap<(usize, usize), usize>,
+    paths: Vec<AtPath>,
+    /// The last entity of an id in the node at a place.
+    entities: HashMap<(usize, usize), NodeAt>,
     /// Made when it is first asked for.
     by_node: OnceCell<HashMap<NodeAt, Vec<Placed>>>,
 }
 
 impl PathIndex {
+    /// A system that is listed twice counts once.
     pub fn new(model: &Model, systems: &[NodeAt]) -> Self {
-        let mut placed: Vec<Placed> = Vec::new();
-        let mut by_id: HashMap<String, Vec<usize>> = HashMap::new();
+        let mut index = Self {
+            placed: Vec::new(),
+            id_numbers: HashMap::new(),
+            systems_by_id: HashMap::new(),
+            roots: HashMap::new(),
+            path_numbers: HashMap::new(),
+            paths: Vec::new(),
+            entities: HashMap::new(),
+            by_node: OnceCell::new(),
+        };
         for &system in systems {
-            let below = |at: NodeAt, parent| {
-                let children = model[at].children.iter().rev();
-                children.map(move |&child| (child, parent))
-            };
-            let mut open: Vec<_> = below(system, None).collect();
-            while let Some((node, parent)) = open.pop() {
-                let place = placed.len();
-                match by_id.get_mut(&model[node].id) {
-                    Some(places) => places.push(place),
-                    None => {
-                        by_id.insert(model[node].id.clone(), vec![place]);
-                    }
-                }
-                placed.push(Placed {
-                    node,
-                    system,
-                    parent,
-                });
-                open.extend(below(node, Some(place)));
+            if !index.roots.contains_key(&system) {
+                index.add_system(model, system);
             }
         }
-        Self {
-            placed,
-            by_id,
-            by_node: OnceCell::new(),
+        index
+    }
+
+    fn add_system(&mut self, model: &Model, system: NodeAt) {
+        let root = self.paths.len();
+        self.paths.push(AtPath::default());
+        self.roots.insert(system, root);
+        let same_id = self.systems_by_id.entry(model[system].id.clone());
+        same_id.or_default().push(system);
+
+        let below = |at: NodeAt, parent, path: usize| {
+            let children = model[at].children.iter().rev();
+            children.map(move |&child| (child, parent, path))
+        };
+        let mut open: Vec<_> = below(system, None, root).collect();
+        while let Some((node, parent, around)) = open.pop() {
+            let place = self.placed.len();
+            let KrsNode { kind, id, .. } = &model[node];
+            let id = self.number_of(id);
+            let path = *self.path_numbers.entry((around, id)).or_insert_with(|| {
+                self.paths.push(AtPath::default());
+                self.paths.len() - 1
+            });
+            let ends = &mut self.paths[path];
+            ends.first.get_or_insert(place);
+            if kind == "domain" {
+                ends.first_domain.get_or_insert(place);
+            }
+            if let Some(parent) = parent.filter(|_| kind == "entity") {
+                self.entities.insert((parent, id), node);
+            }
+            self.placed.push(Placed {
+                node,
+                system,
+                parent,
+            });
+            open.extend(below(node, Some(place), path));
         }
     }
 
-    /// The places whose path below their system is `path`.
-    pub fn at<'i>(
-        &'i self,
-        model: &'i Model,
-        path: &'i [String],
-    ) -> impl Iterator<Item = &'i Placed> {
-        let places = path.last().and_then(|id| self.by_id.get(id));
-        let places = places.into_iter().flatten().map(|&at| &self.placed[at]);
-        places.filter(move |&place| {
-            let mut around = Some(place);
-            for id in path.iter().rev() {
-                match around {
-                    Some(place) if model[place.node].id == *id => {
-                        around = place.parent.map(|at| &self.placed[at]);
-                    }
-                    _ => return false,
-                }
-            }
-            around.is_none()
-        })
+    fn number_of(&mut self, id: &str) -> usize {
+        if let Some(&number) = self.id_numbers.get(id) {
+            return number;
+        }
+        let number = self.id_numbers.len();
+        self.id_numbers.insert(id.into(), number);
+        number
+    }
+
+    /// What is at `path` below a system.
+    fn at(&self, system: NodeAt, path: &[String]) -> Option<&AtPath> {
+        let root = *self.roots.get(&system)?;
+        let number = path.iter().try_fold(root, |around, id| {
+            let id = *self.id_numbers.get(id)?;
+            self.path_numbers.get(&(around, id)).copied()
+        })?;
+        Some(&self.paths[number])
+    }
+
+    /// The first node a whole path names, the id of its system first.
+    pub fn first_at(&self, path: &[String]) -> Option<&Placed> {
+        let (system, below) = path.split_first()?;
+        let mut systems = self.systems_by_id.get(system)?.iter();
+        let first = systems.find_map(|&system| self.at(system, below)?.first)?;
+        Some(&self.placed[first])
+    }
+
+    /// The entity `id` of the domain at `path` below a system, with the place of the
+    /// domain. Of two domains there the first one counts, also where only the other has
+    /// the entity, and of two entities in it the last one.
+    pub fn entity_at(&self, system: NodeAt, path: &[String], id: &str) -> Option<(Placed, NodeAt)> {
+        let domain = self.at(system, path)?.first_domain?;
+        let id = *self.id_numbers.get(id)?;
+        let entity = *self.entities.get(&(domain, id))?;
+        Some((self.placed[domain], entity))
     }
 
     /// All places of a node of the host, in the order of declaration. For a copy a view

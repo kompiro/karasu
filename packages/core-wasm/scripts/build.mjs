@@ -47,6 +47,8 @@ writeFileSync(join(root, "wasm/karasu_core.wasm"), wasm);
 const icons = "../core/icons";
 const sources = [
   ...["Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "build.rs", "scripts/build.mjs"],
+  // `build.rs` takes the built-in style sheets from it.
+  "../core/src/builtins/default-style.ts",
   ...["src-rust", icons].flatMap((dir) =>
     readdirSync(join(root, dir), { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())

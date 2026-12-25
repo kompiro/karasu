@@ -1,6 +1,6 @@
 //! The `.krs.style` sheet (`packages/core/src/types/style.ts` and `value-node.ts`).
 
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::ast::{SourceRange, Text};
 use crate::diagnostic::Diagnostic;
@@ -34,7 +34,8 @@ pub struct RuleSet<'t> {
     pub trailing_trivia: Vec<Trivia<'t>>,
 }
 
-#[derive(Debug, Serialize)]
+/// Read back from the host without the place in the source.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StyleSelector<'t> {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -51,8 +52,31 @@ pub struct StyleSelector<'t> {
     pub edge_from: Option<Text<'t>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub edge_to: Option<Text<'t>>,
+    #[serde(default)]
     pub facets: Vec<Text<'t>>,
+    #[serde(skip_deserializing)]
     pub loc: SourceRange<'t>,
+}
+
+impl StyleSelector<'_> {
+    /// The selector without the source it is a part of.
+    pub fn to_static(&self) -> StyleSelector<'static> {
+        let own = |text: &Text| Text::Owned(text.to_string());
+        let one = |text: &Option<Text>| text.as_ref().map(own);
+        let all = |texts: &[Text]| texts.iter().map(own).collect();
+        StyleSelector {
+            node_type: one(&self.node_type),
+            tags: all(&self.tags),
+            annotations: all(&self.annotations),
+            id: one(&self.id),
+            edge_id: one(&self.edge_id),
+            boundary_id: one(&self.boundary_id),
+            edge_from: one(&self.edge_from),
+            edge_to: one(&self.edge_to),
+            facets: all(&self.facets),
+            loc: SourceRange::default(),
+        }
+    }
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -77,50 +101,65 @@ impl<V: Serialize> Serialize for Record<'_, V> {
 }
 
 /// A property's value. A number past the range of `f64` is infinite, which JSON
-/// writes as `null`; the host puts the infinity back.
-#[derive(Debug, PartialEq, Serialize)]
+/// writes as `null`; the host puts the infinity back. Read from the host it is NaN, and
+/// `raw` tells its sign.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum ValueNode<'t> {
     Ident {
         value: Text<'t>,
+        #[serde(skip_deserializing)]
         loc: SourceRange<'t>,
     },
     Hex {
         value: Text<'t>,
+        #[serde(skip_deserializing)]
         loc: SourceRange<'t>,
     },
     Number {
+        #[serde(deserialize_with = "nan_for_null")]
         value: f64,
         raw: Text<'t>,
+        #[serde(skip_deserializing)]
         loc: SourceRange<'t>,
     },
     /// `raw` is the number without the unit.
     Length {
+        #[serde(deserialize_with = "nan_for_null")]
         value: f64,
         unit: Text<'t>,
         raw: Text<'t>,
+        #[serde(skip_deserializing)]
         loc: SourceRange<'t>,
     },
     String {
         value: Text<'t>,
+        #[serde(skip_deserializing)]
         loc: SourceRange<'t>,
     },
     Function {
         name: Text<'t>,
         #[serde(rename = "argRaw")]
         arg_raw: String,
+        #[serde(skip_deserializing)]
         loc: SourceRange<'t>,
     },
     /// Items separated by commas.
     List {
         items: Vec<ValueNode<'t>>,
+        #[serde(skip_deserializing)]
         loc: SourceRange<'t>,
     },
     /// Two atoms or more separated by spaces.
     Sequence {
         items: Vec<ValueNode<'t>>,
+        #[serde(skip_deserializing)]
         loc: SourceRange<'t>,
     },
+}
+
+fn nan_for_null<'de, D: Deserializer<'de>>(input: D) -> Result<f64, D::Error> {
+    Ok(Option::deserialize(input)?.unwrap_or(f64::NAN))
 }
 
 impl<'t> ValueNode<'t> {

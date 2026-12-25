@@ -22,7 +22,7 @@ pub fn anchored_edges_of(model: &Model, block: NodeAt) -> impl Iterator<Item = E
 }
 
 /// Whether the parser refused this edge of `block` for its source.
-fn is_source_rejected(block: &KrsNode, edge: &KrsEdge) -> bool {
+pub fn is_source_rejected(block: &KrsNode, edge: &KrsEdge) -> bool {
     matches!(&*block.kind, "service" | "domain" | "entity") && !is_anchored_at(block, edge)
 }
 

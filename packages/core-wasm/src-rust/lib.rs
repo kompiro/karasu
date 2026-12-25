@@ -8,7 +8,8 @@
 //! takes the length of the first.
 //!
 //! While `parse_krs` runs it calls the host's `is_safe_link_url`. No borrow of
-//! `INPUT` or `RESULT` is held then, so the host may call in again.
+//! `INPUT` or `RESULT` is held then, so the host may call in again. The same goes for
+//! `locale_compare`, which `locale.rs` calls for the sorts of the views.
 
 pub mod answers;
 pub mod ast;
@@ -17,6 +18,7 @@ pub mod diagnostic;
 pub mod formatter;
 pub mod group_key;
 pub mod lexer;
+pub mod locale;
 pub mod ordered_map;
 pub mod parser;
 pub mod render;
@@ -155,6 +157,31 @@ entry_point!(
     system_pages,
     answers::system_pages
 );
+entry_point!(
+    /// The entities of each domain of a model, for the comparison.
+    entity_pages,
+    answers::entity_pages
+);
+entry_point!(
+    /// The organizations and teams of a model, for the comparison.
+    org_pages,
+    answers::org_pages
+);
+entry_point!(
+    /// The deploy blocks of a model, for the comparison.
+    deploy_pages,
+    answers::deploy_pages
+);
+entry_point!(
+    /// The tables of a model, given with their options as JSON, for the comparison.
+    tables,
+    answers::tables
+);
+entry_point!(
+    /// The styles of a model, given with the sheets as JSON, for the comparison.
+    resolved_styles,
+    answers::styles
+);
 
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "host")]
@@ -162,6 +189,10 @@ unsafe extern "C" {
     /// Whether the URL of `len` bytes at `url` may be opened (`link-url.ts`).
     #[link_name = "is_safe_link_url"]
     safe fn host_is_safe_link_url(url: *const u8, len: usize) -> bool;
+
+    /// `a.localeCompare(b)`. Call it through `locale.rs`.
+    #[link_name = "locale_compare"]
+    safe fn host_locale_compare(a: *const u8, a_len: usize, b: *const u8, b_len: usize) -> i32;
 }
 
 /// Outside wasm there is no host to ask, and no link is safe.

@@ -33,7 +33,7 @@ jobs:
           # Whole models: their pages, tables and styles. The units that are ported so far.
           - part: models
             check: wasm-parity:model
-            units: --unit system-pages
+            units: --unit system-pages --unit entity-pages --unit deploy-pages --unit org-pages --unit tables --unit styles
     # Ubicloud runner (ADR-1890): compute-bound verification, no credentials.
     runs-on: ubicloud-standard-4-ubuntu-2404
     timeout-minutes: 20

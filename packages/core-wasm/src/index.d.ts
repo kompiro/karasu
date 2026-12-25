@@ -238,3 +238,56 @@ export function systemPages(
     object[]
   >;
 };
+
+/** What {@link systemPages} says of its tables goes for these, too: for the comparison alone. */
+type PagesOf<Page> = { pages: Page[]; tables: ReturnType<typeof systemPages>["tables"] };
+
+/** What `extractEntityView()` answers for each path. */
+export function entityPages(
+  file: object,
+  pages: readonly string[][],
+): PagesOf<{ slice: Record<string, unknown>; madeEdges: Record<string, unknown>[] }> & {
+  madeNodes: Record<string, unknown>[];
+};
+
+/** What `extractOrgView()` answers for each path. */
+export function orgPages(
+  file: object,
+  pages: readonly string[][],
+): PagesOf<Record<string, unknown>>;
+
+/** What `extractModelDeployView()` answers for each id, and without one for `null`. */
+export function deployPages(
+  file: object,
+  pages: readonly (string | null)[],
+): PagesOf<Record<string, unknown>>;
+
+/**
+ * What `extractCrudMatrix()` answers for each of `matrixOptions`, and
+ * `extractTeamDependencies()`: for the comparison alone. A map is a list of its entries,
+ * and a set one of its items.
+ */
+export function modelTables(
+  file: object,
+  matrixOptions: readonly object[],
+): { matrices: Record<string, unknown>[]; teams: Record<string, unknown> };
+
+/**
+ * The styles of the system, the deploy and the org view of a model, and those of the edges
+ * of each page: for the comparison alone. A map is a list of its entries.
+ */
+export function resolvedStyles(
+  file: object,
+  sheets: readonly object[],
+  options: object,
+  unitsOf: (file: object) => object[],
+  pages: readonly string[][],
+): {
+  system: Record<string, unknown>;
+  deploy: Record<string, unknown>;
+  org: Record<string, unknown>;
+  edges: [string, Record<string, unknown>][];
+  pages: [string, Record<string, unknown>][][];
+  diagnostics: { loc?: number }[];
+  tables: Record<string, object[]>;
+};

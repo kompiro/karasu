@@ -1,10 +1,15 @@
-//! Writes the padding functions for the `padding` feature (see Cargo.toml).
+//! Writes the padding functions for the `padding` feature (see Cargo.toml), and takes
+//! the built-in style sheets out of the TypeScript, so that there is one copy of them.
 use std::{env, fmt::Write, fs, path::Path};
 
 const FUNCTIONS: usize = 2600;
 
+/// Where the two themes are written, as template literals.
+const STYLE_SOURCE: &str = "../core/src/builtins/default-style.ts";
+
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    write_style_templates();
     let out = Path::new(&env::var("OUT_DIR").unwrap()).join("padding.rs");
     // xorshift64 with a fixed seed: the same bytes on every build.
     let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
@@ -37,4 +42,24 @@ fn main() {
     }
     code.push_str("];\n");
     fs::write(out, code).unwrap();
+}
+
+fn write_style_templates() {
+    println!("cargo:rerun-if-changed={STYLE_SOURCE}");
+    let source = fs::read_to_string(STYLE_SOURCE).unwrap();
+    for (file, name) in [
+        ("dark.krs.style", "BUILTIN_STYLE_TEMPLATE"),
+        ("light.krs.style", "BUILTIN_STYLE_TEMPLATE_LIGHT"),
+    ] {
+        let start = format!("const {name}: string = `");
+        let (_, rest) = source.split_once(&start).expect(name);
+        let (template, _) = rest.split_once('`').expect(name);
+        // Those would have to be evaluated.
+        assert!(
+            !template.contains('\\') && !template.contains("${"),
+            "{name}"
+        );
+        let out = Path::new(&env::var("OUT_DIR").unwrap()).join(file);
+        fs::write(out, template).unwrap();
+    }
 }

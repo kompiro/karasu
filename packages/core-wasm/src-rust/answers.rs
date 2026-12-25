@@ -9,6 +9,7 @@ use crate::lexer::krs;
 use crate::parser::{ParseResult, TooDeep};
 use crate::render::crossing_marks::{CrossingMarks, Edge, compute_crossing_marks};
 use crate::render::deploy_renderer::DeployCall;
+use crate::render::deploy_view::DeployViewSlice;
 use crate::render::label_placement::{
     LabelPlacementInput, LabelPlacements, resolve_label_placements,
 };
@@ -19,8 +20,12 @@ use crate::render::org_tree_renderer::OrgTreeCall;
 use crate::render::render_call::{RenderAnswer, RenderCall};
 use crate::render::routing_call::{RoutingAnswer, RoutingCall};
 use crate::render::team_dependency_graph::TeamGraphCall;
+use crate::resolver::styles_call::{StylesAnswer, StylesCall};
 use crate::tokens::{Token, TokenType};
+use crate::view::org_view_extract::OrgViewSlice;
+use crate::view::other_pages::{self, EntityPagesAnswer};
 use crate::view::system_pages::{SystemPagesAnswer, SystemPagesCall};
+use crate::view::tables::{TablesAnswer, TablesCall};
 
 #[derive(Serialize)]
 pub struct Probe {
@@ -130,6 +135,26 @@ pub fn team_graph(input: &str) -> Result<String, String> {
 
 pub fn system_pages(input: &str) -> Result<SystemPagesAnswer, String> {
     of_json(input, SystemPagesCall::run)
+}
+
+pub fn entity_pages(input: &str) -> Result<EntityPagesAnswer, String> {
+    of_json(input, other_pages::entity_pages)
+}
+
+pub fn org_pages(input: &str) -> Result<Vec<OrgViewSlice>, String> {
+    of_json(input, other_pages::org_pages)
+}
+
+pub fn deploy_pages(input: &str) -> Result<Vec<DeployViewSlice>, String> {
+    of_json(input, other_pages::deploy_pages)
+}
+
+pub fn tables(input: &str) -> Result<TablesAnswer, String> {
+    of_json(input, TablesCall::run)
+}
+
+pub fn styles(input: &str) -> Result<StylesAnswer, String> {
+    of_json(input, StylesCall::run)
 }
 
 #[cfg(test)]

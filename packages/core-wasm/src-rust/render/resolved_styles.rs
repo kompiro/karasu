@@ -1,10 +1,10 @@
 //! The resolved styles (`types/style.ts`), with the fields the renderer reads.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::ordered_map::OrderedMap;
 
-#[derive(Default, Deserialize)]
+#[derive(Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResolvedStyles {
     pub nodes: OrderedMap<String, NodeStyle>,
@@ -19,9 +19,25 @@ pub struct ResolvedStyles {
     pub layout_hints_by_path: Option<OrderedMap<String, LayoutHints>>,
     pub boundary_frames: Option<FrameStyles>,
     pub team_frames: Option<FrameStyles>,
+    /// Of the teams and members, whose paths start with the organization.
+    #[serde(default)]
+    pub org_nodes_by_path: OrderedMap<String, NodeStyle>,
+    #[serde(default)]
+    pub org_layout_hints_by_path: OrderedMap<String, LayoutHints>,
+    #[serde(skip_deserializing)]
+    pub warnings: Vec<StyleWarning>,
 }
 
-#[derive(Default, Deserialize)]
+/// A `column` on a view that has none.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StyleWarning {
+    pub kind: &'static str,
+    pub node_id: String,
+    pub view_type: &'static str,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NodeStyle {
     pub background_color: String,
@@ -35,19 +51,22 @@ pub struct NodeStyle {
     pub font_family: String,
     pub opacity: f64,
     pub shape: Shape,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub badge_color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub badge_icon: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub badge_label: Option<String>,
 }
 
-#[derive(Clone, Copy, Default, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PaintedColors {
     pub color: bool,
     pub border_color: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Shape {
     BuiltIn(String),
@@ -68,7 +87,7 @@ impl Shape {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum EdgeDirection {
     #[default]
@@ -79,7 +98,7 @@ pub enum EdgeDirection {
     Right,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum LabelDisplay {
     #[default]
@@ -89,7 +108,7 @@ pub enum LabelDisplay {
     Hover,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EdgeStyle {
     pub color: String,
@@ -114,7 +133,7 @@ impl EdgeStyle {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Column {
     Left,
@@ -122,15 +141,17 @@ pub enum Column {
     Right,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LayoutHints {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub column: Option<Column>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub grid_columns: Option<f64>,
 }
 
 /// What the sheets say about the frames of one grouping axis.
-#[derive(Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FrameStyles {
     pub base: FrameStyle,
@@ -138,13 +159,18 @@ pub struct FrameStyles {
     pub by_id: OrderedMap<String, FrameStyle>,
 }
 
-#[derive(Default, PartialEq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FrameStyle {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub border_color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub background_color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub border_width: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub border_style: Option<String>,
 }
 

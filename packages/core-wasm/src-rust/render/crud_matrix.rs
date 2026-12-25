@@ -1,11 +1,12 @@
-//! The CRUD matrix a drawing is given, and the text of its cells
-//! (`crud-matrix-extract.ts`). The extraction itself stays in TypeScript (#4257).
+//! The CRUD matrix, and the text of its cells (`crud-matrix-extract.ts`). The
+//! extraction is in `view/crud_matrix_extract.rs`.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::ordered_map::OrderedMap;
+use crate::spec::physical_targets::InfraKind;
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CrudVerb {
     Create,
@@ -23,6 +24,16 @@ pub const CRUD_VERB_ORDER: [CrudVerb; 4] = [
 ];
 
 impl CrudVerb {
+    pub fn of(verb: &str) -> Option<Self> {
+        match verb {
+            "create" => Some(Self::Create),
+            "read" => Some(Self::Read),
+            "update" => Some(Self::Update),
+            "delete" => Some(Self::Delete),
+            _ => None,
+        }
+    }
+
     pub fn initial(self) -> char {
         match self {
             Self::Create => 'C',
@@ -33,22 +44,33 @@ impl CrudVerb {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CrudMatrixRow {
     pub usecase_id: String,
     pub label: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub service_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub service_label: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CrudMatrixColumn {
     pub resource_id: String,
     pub label: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub infra_kind: Option<InfraKind>,
     pub external: bool,
+    /// Of a client's storage that one declaration alone answers to, as is the kind.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub client_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub storage_kind: Option<String>,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CrudMatrixCell {
     pub recognized: Vec<CrudVerb>,
@@ -66,7 +88,7 @@ impl CrudMatrixCell {
 }
 
 /// How often each verb occurs in a row or a column.
-#[derive(Clone, Copy, Default, Deserialize)]
+#[derive(Clone, Copy, Default, Deserialize, Serialize)]
 pub struct CrudTally {
     create: usize,
     read: usize,
@@ -75,6 +97,15 @@ pub struct CrudTally {
 }
 
 impl CrudTally {
+    pub fn add(&mut self, verb: CrudVerb) {
+        match verb {
+            CrudVerb::Create => self.create += 1,
+            CrudVerb::Read => self.read += 1,
+            CrudVerb::Update => self.update += 1,
+            CrudVerb::Delete => self.delete += 1,
+        }
+    }
+
     pub fn of(self, verb: CrudVerb) -> usize {
         match verb {
             CrudVerb::Create => self.create,
@@ -86,13 +117,13 @@ impl CrudTally {
 }
 
 /// How many empty rows and columns the extraction left out.
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, Serialize)]
 pub struct Omitted {
     pub rows: usize,
     pub columns: usize,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CrudMatrix {
     pub rows: Vec<CrudMatrixRow>,

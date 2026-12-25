@@ -21,6 +21,8 @@ use super::svg_number::coordinate;
 use super::text_measure::truncate_to_width;
 use crate::ordered_map::OrderedMap;
 use crate::parser::node_path::node_path_ref_id;
+use crate::view::org_model::{OrgModel, OrgNode, OrgNodeAt, OrgNodeKind};
+use crate::view::org_view_extract::OrgViewSlice;
 
 const CARD_WIDTH: f64 = 220.0;
 const CARD_HEIGHT: f64 = 120.0;
@@ -38,14 +40,13 @@ const ICON_CARD_HEIGHT_LONG: f64 = 100.0;
 /// Less than an icon card of the system view has.
 const ICON_LABEL_MAX_WIDTH: f64 = 116.0;
 
-/// The arguments of `renderOrgView()`. The host has looked up what belongs to one
-/// team and not to its id, which another team may have too.
+/// The arguments of `renderOrgView()`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OrgCall {
-    cards: Vec<OrgCard>,
-    /// Whether the cards are those of a team, and not the teams of the top.
-    is_focused: bool,
+    /// With the teams and members of the slice, and what is right in them.
+    org: OrgModel,
+    slice: OrgViewSlice,
     styles: OrgNodeStyles,
     #[serde(default)]
     display_mode: DisplayMode,
@@ -53,6 +54,9 @@ pub struct OrgCall {
     child_level_links: Option<OrderedMap<String, String>>,
     #[serde(default)]
     diff: DiffStates,
+    /// The states of single teams, read in place of those of the whole view.
+    #[serde(default)]
+    team_diffs: OrderedMap<OrgNodeAt, DiffStates>,
     #[serde(default)]
     empty_labels: EmptyStateLabels,
     #[serde(default)]
@@ -64,81 +68,39 @@ pub struct OrgCall {
     theme: Theme,
 }
 
-#[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
-enum OrgCard {
-    Team(Team),
-    Member(Member),
-}
-
-#[derive(Deserialize)]
-struct Team {
-    id: String,
-    label: Option<String>,
-    owns: Vec<Vec<String>>,
-    children: Vec<ChildKind>,
-    /// Organization first. A slice that was built by hand may have none.
-    path: Option<Vec<String>>,
-    /// Read in place of the states of the whole view.
-    diff: Option<DiffStates>,
-}
-
-#[derive(Clone, Copy, PartialEq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum ChildKind {
-    Team,
-    Member,
-}
-
-#[derive(Deserialize)]
-struct Member {
-    id: String,
-    label: Option<String>,
-    description: Option<String>,
-    slack: Option<String>,
-    github: Option<String>,
-    path: Option<Vec<String>>,
-}
-
-impl Team {
+/// A team or a member as this page shows it.
+struct Card<'a> {
+    node: &'a OrgNode,
+    path_id: Option<String>,
+    diff: &'a DiffStates,
     /// How many are in the team, or an empty text where nobody is.
-    fn count_text(&self) -> String {
-        let count = |kind| self.children.iter().filter(|&&own| own == kind).count();
-        let members = count_text(count(ChildKind::Member), "member");
-        let teams = count_text(count(ChildKind::Team), "sub-team");
-        let parts: Vec<String> = members.into_iter().chain(teams).collect();
-        parts.join(" · ")
-    }
+    count_text: String,
 }
 
-impl OrgCard {
-    fn id(&self) -> &str {
-        match self {
-            Self::Team(Team { id, .. }) | Self::Member(Member { id, .. }) => id,
+impl<'a> Card<'a> {
+    fn new(call: &'a OrgCall, at: OrgNodeAt) -> Self {
+        let count = |kind| call.org.children_of_kind(at, kind).count();
+        let members = count_text(count(OrgNodeKind::Member), "member");
+        let teams = count_text(count(OrgNodeKind::Team), "sub-team");
+        let parts: Vec<String> = members.into_iter().chain(teams).collect();
+        let path = call.slice.path_of(&call.org, at);
+        Self {
+            node: &call.org[at],
+            path_id: path.map(|path| node_path_ref_id(&path)),
+            diff: call.team_diffs.get(&at).unwrap_or(&call.diff),
+            count_text: parts.join(" · "),
         }
-    }
-
-    fn path(&self) -> Option<&[String]> {
-        let (Self::Team(Team { path, .. }) | Self::Member(Member { path, .. })) = self;
-        path.as_deref()
-    }
-
-    fn name(&self) -> &str {
-        let (Self::Team(Team { label, .. }) | Self::Member(Member { label, .. })) = self;
-        label.as_deref().unwrap_or(self.id())
     }
 
     /// The second text of an icon card.
     fn icon_description(&self) -> String {
-        match self {
-            Self::Team(team) => team.count_text(),
-            Self::Member(member) => {
-                let contact = contact_text(&member.slack, &member.github);
-                match is_set(&member.description) {
-                    Some(description) if contact.is_empty() => description.to_string(),
-                    _ => contact,
-                }
-            }
+        if self.node.kind == OrgNodeKind::Team {
+            return self.count_text.clone();
+        }
+        let contact = contact_text(&self.node.slack, &self.node.github);
+        match is_set(&self.node.description) {
+            Some(description) if contact.is_empty() => description.to_string(),
+            _ => contact,
         }
     }
 }
@@ -179,7 +141,7 @@ fn card_background(style: &NodeStyle, width: f64, height: f64) -> String {
         .empty()
 }
 
-fn name_text(card: &OrgCard, style: &NodeStyle) -> String {
+fn name_text(card: &Card, style: &NodeStyle) -> String {
     Element::new("text")
         .at("x", CARD_WIDTH / 2.0)
         .at("y", HEADER_HEIGHT)
@@ -188,7 +150,7 @@ fn name_text(card: &OrgCard, style: &NodeStyle) -> String {
         .attr("font-size", style.font_size)
         .attr("font-weight", &style.font_weight)
         .attr("text-anchor", "middle")
-        .text(card.name())
+        .text(card.node.name())
 }
 
 /// The start of a text below the name.
@@ -215,10 +177,12 @@ impl OrgCall {
         let palette = self.theme.palette();
         let is_icon = self.display_mode == DisplayMode::Icon;
         let card_width = if is_icon { ICON_CARD_WIDTH } else { CARD_WIDTH };
-        if self.cards.is_empty() {
+        let cards = self.slice.cards(&self.org).iter();
+        let cards: Vec<Card> = cards.map(|&at| Card::new(&self, at)).collect();
+        if cards.is_empty() {
             return self.render_empty(card_width, palette);
         }
-        let heights = self.cards.iter().map(|card| match is_icon {
+        let heights = cards.iter().map(|card| match is_icon {
             true if card.icon_description().is_empty() => ICON_CARD_HEIGHT_SHORT,
             true => ICON_CARD_HEIGHT_LONG,
             false => CARD_HEIGHT,
@@ -226,22 +190,22 @@ impl OrgCall {
         let heights: Vec<f64> = heights.collect();
         let mut grid = grid_layout(card_width, &heights);
         let places = grid.places.iter().zip(&heights);
-        let cards = self.cards.iter().zip(places);
         let mut parts: Vec<String> = cards
+            .iter()
+            .zip(places)
             .map(|(card, (&at, &height))| {
-                let path_id = card.path().map(node_path_ref_id);
-                let style = self.styles.of(card.id(), path_id.as_deref());
-                let content = match card {
+                let style = self.styles.of(&card.node.id, card.path_id.as_deref());
+                let content = match card.node.kind {
                     _ if is_icon => self.icon_content(card, style, height, palette),
-                    OrgCard::Team(team) => self.team_content(card, team, style, palette),
-                    OrgCard::Member(member) => member_content(card, member, style),
+                    OrgNodeKind::Team => team_content(card, style, palette),
+                    OrgNodeKind::Member => member_content(card, style),
                 };
-                self.render_card(card, path_id.as_deref(), at, &content)
+                self.render_card(card, at, &content)
             })
             .collect();
 
         // TypeScript has a legend here only: not below the top, and not with icons.
-        if !self.is_focused && !is_icon {
+        if self.slice.focused_team.is_none() && !is_icon {
             let footer = build_legend_footer(&self.legend, None, grid.width, palette);
             if let Some(footer) = footer {
                 let place = format!("translate(0,{})", coordinate(grid.height));
@@ -254,41 +218,35 @@ impl OrgCall {
     }
 
     fn render_empty(&self, card_width: f64, palette: &Palette) -> String {
-        let (width, text) = match self.is_focused {
-            true => (card_width + PADDING * 2.0, "No members"),
-            false => (200.0, self.empty_labels.org_no_teams()),
+        let (width, text) = match self.slice.focused_team {
+            Some(_) => (card_width + PADDING * 2.0, "No members"),
+            None => (200.0, self.empty_labels.org_no_teams()),
         };
         let text = empty_text(width, "sans-serif", palette).text(text);
         render_canvas(width, EMPTY_HEIGHT, palette, vec![text])
     }
 
     /// Puts a card in its place, and in a link where there is a level below it.
-    fn render_card(
-        &self,
-        card: &OrgCard,
-        path_id: Option<&str>,
-        at: Point,
-        content: &[String],
-    ) -> String {
+    fn render_card(&self, card: &Card, at: Point, content: &[String]) -> String {
         let place = format!("translate({},{})", coordinate(at.x), coordinate(at.y));
+        let Card { node, path_id, .. } = card;
         // This id is escaped twice, as in TypeScript.
         let group = Element::new("g")
             .attr("transform", place)
-            .attr("data-node-id", escape_xml(card.id()))
-            .attr("data-node-path", path_id);
-        let OrgCard::Team(team) = card else {
-            let state = self.diff.of_node(card.id());
+            .attr("data-node-id", escape_xml(&node.id))
+            .attr("data-node-path", path_id.as_deref());
+        if node.kind == OrgNodeKind::Member {
+            let state = self.diff.of_node(&node.id);
             return group.attr("data-diff-state", state).around(content);
-        };
-        let has_children = (!team.children.is_empty()).then_some("true");
-        let state = self.diff_of(team).of_node(&team.id);
+        }
+        let has_children = (!node.children.is_empty()).then_some("true");
         let group = group
             .attr("data-has-children", has_children)
-            .attr("data-diff-state", state)
+            .attr("data-diff-state", card.diff.of_node(&node.id))
             .attr("style", "cursor: pointer")
             .around(content);
         let links = self.child_level_links.as_ref();
-        let link = links.and_then(|links| links.get(path_id.unwrap_or(&team.id)));
+        let link = links.and_then(|links| links.get(path_id.as_ref().unwrap_or(&node.id)));
         match link.filter(|link| !link.is_empty()) {
             Some(link) => {
                 let anchor = Element::new("a").attr("href", format!("#{link}"));
@@ -298,77 +256,17 @@ impl OrgCall {
         }
     }
 
-    fn diff_of<'a>(&'a self, team: &'a Team) -> &'a DiffStates {
-        team.diff.as_ref().unwrap_or(&self.diff)
-    }
-
-    fn team_content(
-        &self,
-        card: &OrgCard,
-        team: &Team,
-        style: &NodeStyle,
-        palette: &Palette,
-    ) -> Vec<String> {
-        let mut parts = vec![
-            card_background(style, CARD_WIDTH, CARD_HEIGHT),
-            name_text(card, style),
-        ];
-        parts.extend(render_badge(style, &team.id, CARD_WIDTH, palette));
-
-        let count = team.count_text();
-        // The line of what is left out would be drawn over the count.
-        let max_shown = if team.owns.len() > 3 && !count.is_empty() {
-            2
-        } else {
-            3
-        };
-        let shown = team.owns.len().min(max_shown);
-        let line = |at: usize| HEADER_HEIGHT + 22.0 + at as f64 * LINE_HEIGHT;
-        for (at, path) in team.owns[..shown].iter().enumerate() {
-            let reference = node_path_ref_id(path);
-            let state = self.diff_of(team).of_owned(&team.id, &reference);
-            let text = detail_text(style, line(at)).text(&format!("→ {reference}"));
-            let button = Element::new("g")
-                .attr("data-owned-service-button", &reference)
-                .attr("style", "cursor: pointer")
-                .attr("pointer-events", "all")
-                .attr("data-diff-state", state);
-            parts.push(button.holding(&text));
-        }
-        if team.owns.len() > shown {
-            // Takes the clicks, so that a miss between two buttons opens nothing.
-            let area = Element::new("rect")
-                .at("x", 0.0)
-                .at("y", line(shown) - 12.0)
-                .at("width", CARD_WIDTH)
-                .at("height", LINE_HEIGHT)
-                .attr("fill", "transparent")
-                .attr("pointer-events", "all");
-            let text = detail_text(style, line(shown))
-                .attr("pointer-events", "none")
-                .text(&format!("+{} more", team.owns.len() - shown));
-            let group = Element::new("g").attr("data-noop", "true");
-            parts.push(group.around(&[area.empty(), text]));
-        }
-        if !count.is_empty() {
-            parts.push(detail_text(style, CARD_HEIGHT - 14.0).text(&count));
-        }
-        parts
-    }
-
     fn icon_content(
         &self,
-        card: &OrgCard,
+        card: &Card,
         style: &NodeStyle,
         height: f64,
         palette: &Palette,
     ) -> Vec<String> {
-        let (icon, badge) = match card {
-            OrgCard::Team(team) => (
-                "team",
-                render_badge(style, &team.id, ICON_CARD_WIDTH, palette),
-            ),
-            OrgCard::Member(_) => ("member", None),
+        let id = &card.node.id;
+        let (icon, badge) = match card.node.kind {
+            OrgNodeKind::Team => ("team", render_badge(style, id, ICON_CARD_WIDTH, palette)),
+            OrgNodeKind::Member => ("member", None),
         };
         let corner = Rect::default();
         let mut parts = vec![card_background(style, ICON_CARD_WIDTH, height)];
@@ -383,7 +281,11 @@ impl OrgCall {
                 .attr("font-family", &style.font_family)
                 .attr("font-size", font_size)
         };
-        let name = truncate_to_width(card.name(), ICON_LABEL_MAX_WIDTH, ICON_LABEL_CHAR_WIDTH);
+        let name = truncate_to_width(
+            card.node.name(),
+            ICON_LABEL_MAX_WIDTH,
+            ICON_LABEL_CHAR_WIDTH,
+        );
         let title = text(30.0, 19.0, 13.0)
             .attr("font-weight", &style.font_weight)
             .attr("text-anchor", "start");
@@ -402,7 +304,57 @@ impl OrgCall {
     }
 }
 
-fn member_content(card: &OrgCard, member: &Member, style: &NodeStyle) -> Vec<String> {
+fn team_content(card: &Card, style: &NodeStyle, palette: &Palette) -> Vec<String> {
+    let team = card.node;
+    let mut parts = vec![
+        card_background(style, CARD_WIDTH, CARD_HEIGHT),
+        name_text(card, style),
+    ];
+    parts.extend(render_badge(style, &team.id, CARD_WIDTH, palette));
+
+    let count = &card.count_text;
+    // The line of what is left out would be drawn over the count.
+    let max_shown = if team.owns.len() > 3 && !count.is_empty() {
+        2
+    } else {
+        3
+    };
+    let shown = team.owns.len().min(max_shown);
+    let line = |at: usize| HEADER_HEIGHT + 22.0 + at as f64 * LINE_HEIGHT;
+    for (at, path) in team.owns[..shown].iter().enumerate() {
+        let reference = node_path_ref_id(path);
+        let state = card.diff.of_owned(&team.id, &reference);
+        let text = detail_text(style, line(at)).text(&format!("→ {reference}"));
+        let button = Element::new("g")
+            .attr("data-owned-service-button", &reference)
+            .attr("style", "cursor: pointer")
+            .attr("pointer-events", "all")
+            .attr("data-diff-state", state);
+        parts.push(button.holding(&text));
+    }
+    if team.owns.len() > shown {
+        // Takes the clicks, so that a miss between two buttons opens nothing.
+        let area = Element::new("rect")
+            .at("x", 0.0)
+            .at("y", line(shown) - 12.0)
+            .at("width", CARD_WIDTH)
+            .at("height", LINE_HEIGHT)
+            .attr("fill", "transparent")
+            .attr("pointer-events", "all");
+        let text = detail_text(style, line(shown))
+            .attr("pointer-events", "none")
+            .text(&format!("+{} more", team.owns.len() - shown));
+        let group = Element::new("g").attr("data-noop", "true");
+        parts.push(group.around(&[area.empty(), text]));
+    }
+    if !count.is_empty() {
+        parts.push(detail_text(style, CARD_HEIGHT - 14.0).text(count));
+    }
+    parts
+}
+
+fn member_content(card: &Card, style: &NodeStyle) -> Vec<String> {
+    let member = card.node;
     let mut parts = vec![
         card_background(style, CARD_WIDTH, CARD_HEIGHT),
         name_text(card, style),
@@ -438,7 +390,7 @@ mod tests {
         assert_eq!(first_units("a🐦b", 2), "a\u{fffd}");
     }
 
-    /// Two teams have one id, and what the host found for each stays with its card.
+    /// Two teams have one id, and what each has stays with its card.
     #[test]
     fn teams_of_one_id_keep_their_own_path_state_and_link() {
         let style = |fill: &str| {
@@ -448,20 +400,16 @@ mod tests {
             "opacity":1,"shape":"box"}}"#
             )
         };
-        let team = |org: &str, state: &str| {
-            format!(
-                r#"{{"kind":"team","id":"web","owns":[["a.b"]],"children":[],"path":["{org}","web"],
-                "diff":{{"nodeDiffState":[["web","{state}"]]}}}}"#
-            )
-        };
+        let team = r#"{"kind":"team","id":"web","owns":[["a.b"]]}"#;
         let call = format!(
-            r#"{{"cards":[{},{}],"isFocused":false,
+            r#"{{"org":{{"organizations":[],"nodes":[{team},{team}]}},
+            "slice":{{"teams":[0,1],"teamPaths":[[0,["A","web"]],[1,["B","web"]]]}},
+            "teamDiffs":[[0,{{"nodeDiffState":[["web","added"]]}}],
+                [1,{{"nodeDiffState":[["web","removed"]]}}]],
             "styles":{{"nodes":[["web",{}]],"orgNodesByPath":[["A.web",{}]],
                 "defaultNodeStyle":{}}},
             "diff":{{"edgeDiffState":[["web#owns#\"a.b\"","unchanged"]]}},
             "childLevelLinks":[["B.web","b"],["web","none"]]}}"#,
-            team("A", "added"),
-            team("B", "removed"),
             style("by-id"),
             style("by-path"),
             style("default"),

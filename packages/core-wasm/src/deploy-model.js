@@ -25,3 +25,17 @@ export function deployModelOf(deploys = []) {
     tables: { deploys, units: units.rows },
   };
 }
+
+/** What `render_deploy` reads of a slice: its units are places in the table beside it. */
+export function deployPageOf(slice) {
+  const units = tableOf();
+  const containers = slice.containers.map((container) => ({
+    ...container,
+    units: container.units.map(units.placeOf),
+  }));
+  const unclassifiedUnits = slice.unclassifiedUnits.map(units.placeOf);
+  return {
+    slice: { ...slice, containers, unclassifiedUnits },
+    deploy: { blocks: [], units: units.rows.map(unitOf) },
+  };
+}

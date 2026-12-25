@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::empty_state_labels::EmptyStateLabels;
 use super::geometry::Point;
@@ -15,6 +15,7 @@ use super::svg_builder::{DY_CENTER, Element};
 use super::svg_number::coordinate;
 use super::team_dependency_names::{TeamDisplayName, team_display_names};
 use super::text_measure::{estimate_text_width, truncate_to_width, wrap_to_width};
+use crate::view::team_dependency_extract::TeamDependencyEdge;
 
 /// `CHROME_FONT_STACK`
 const FONT: &str = "system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -56,26 +57,27 @@ pub struct TeamGraphCall {
     empty_labels: EmptyStateLabels,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct Team {
     pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     /// Organization first (`node_path_ref_id`). It tells teams of one id apart.
     pub path: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Dependency {
-    from_team: String,
-    to_team: String,
-    from_team_path: String,
-    to_team_path: String,
-    kind: String,
-    /// `nested` where one of the teams is in the other.
-    relation: String,
-    /// How many edges of the model are behind this one.
-    via: usize,
+pub struct Dependency {
+    pub from_team: String,
+    pub to_team: String,
+    pub from_team_path: String,
+    pub to_team_path: String,
+    pub kind: String,
+    /// `nested` where one of the teams is in the other, else `cross-team`.
+    pub relation: String,
+    /// The edges of the model behind this one.
+    pub via: Vec<TeamDependencyEdge>,
 }
 
 /// The report with a number for each path. The teams have the first ones, in the order
@@ -390,10 +392,10 @@ fn render_edge(dependency: &Dependency, curve: &Curve, palette: &Palette) -> Str
         .attr("marker-end", format!("url(#{arrow})"));
     // Without a count there is an empty child, as in TypeScript.
     let mut count = String::new();
-    if dependency.via > 1 {
+    if dependency.via.len() > 1 {
         let middle = curve.middle();
         let label = text_at(middle.x, middle.y - 6.0).attr("text-anchor", "middle");
-        count = in_font(label, palette.text_subtle, 10.0).text(&dependency.via.to_string());
+        count = in_font(label, palette.text_subtle, 10.0).text(&dependency.via.len().to_string());
     }
     Element::new("g")
         .attr("data-team-from", &dependency.from_team)
@@ -571,7 +573,7 @@ mod tests {
                 to_team_path: to.into(),
                 kind: "sync".into(),
                 relation: "cross-team".into(),
-                via: 1,
+                via: Vec::new(),
             })
             .collect();
         Graph::new(&teams, &dependencies)

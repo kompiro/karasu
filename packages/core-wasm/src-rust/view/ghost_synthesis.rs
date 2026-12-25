@@ -7,22 +7,11 @@ use super::anchored_edges::{
 };
 use super::derived_edges::DomainsByPath;
 use super::model::{EdgeAt, KrsEdge, Model, NodeAt};
-use super::path_index::{PathIndex, Placed};
+use super::path_index::PathIndex;
 use super::unassigned_system::system_path;
 use super::view_slice::{GhostDomain, GhostService, GhostSystem, ViewSlice};
 use crate::ordered_map::OrderedMap;
 use crate::parser::node_path::node_path_key;
-
-/// The first node a whole path from a system names.
-fn ghost_endpoint<'i>(
-    model: &'i Model,
-    index: &'i PathIndex,
-    path: &'i [String],
-) -> Option<&'i Placed> {
-    let (system, below) = path.split_first()?;
-    let mut places = index.at(model, below);
-    places.find(|place| model[place.system].id == *system)
-}
 
 /// The frame of a system among `frames`, by the system's id.
 fn frame_of<'f>(
@@ -103,7 +92,7 @@ fn ghost_systems(
     let mut found = Vec::new();
     for &at in edges {
         let path = model[at].target.as_deref().unwrap_or_default();
-        let Some(place) = ghost_endpoint(model, index, path) else {
+        let Some(place) = index.first_at(path) else {
             continue;
         };
         found.push(at);

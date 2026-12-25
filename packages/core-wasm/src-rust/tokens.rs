@@ -117,7 +117,7 @@ pub enum TokenType {
 
 /// `line` and `column` start at 1. `column` and `offset` count UTF-16 units,
 /// as LSP positions and JavaScript strings do.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct SourceLocation {
     pub line: u32,
     pub column: u32,

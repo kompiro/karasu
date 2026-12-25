@@ -59,12 +59,29 @@ impl<K: Clone + Eq + Hash, V> OrderedMap<K, V> {
 
     /// Replacing a value keeps the key's place.
     pub fn set(&mut self, key: K, value: V) {
+        self.replace(key, value);
+    }
+
+    /// [`Self::set`], answering the value that was there.
+    pub fn replace(&mut self, key: K, value: V) -> Option<V> {
         match self.at.get(&key) {
-            Some(&at) => self.entries[at].1 = value,
+            Some(&at) => Some(std::mem::replace(&mut self.entries[at].1, value)),
             None => {
                 self.at.insert(key.clone(), self.entries.len());
                 self.entries.push((key, value));
+                None
             }
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// Drops the keys after the first `len`.
+    pub fn truncate(&mut self, len: usize) {
+        for (key, _) in self.entries.drain(len.min(self.entries.len())..) {
+            self.at.remove(&key);
         }
     }
 
@@ -169,5 +186,15 @@ mod tests {
             serde_json::from_str(r#"[["b",1],["a",2],["b",3]]"#).unwrap();
         assert_eq!(read.get("b"), Some(&3));
         assert_eq!(read.entries(), [("b".into(), 3), ("a".into(), 2)]);
+    }
+
+    #[test]
+    fn a_dropped_key_is_new_again() {
+        let mut map: OrderedMap<&str, u8> = [("a", 1), ("b", 2), ("c", 3)].into_iter().collect();
+        map.truncate(1);
+        map.truncate(9);
+        assert_eq!((map.len(), map.get("b")), (1, None));
+        assert_eq!((map.replace("c", 4), map.replace("a", 5)), (None, Some(1)));
+        assert_eq!(map.entries(), [("a", 5), ("c", 4)]);
     }
 }

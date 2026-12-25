@@ -2,7 +2,7 @@
 // scripts/wasm-parity/render/model-calls.ts, with the answer of the Rust.
 import { systemPagesOf } from "../../../scripts/wasm-parity/render/model-calls.ts";
 import { type Json, SAME } from "../../../scripts/wasm-parity/render/render-call.ts";
-import { systemPages as extract } from "../src/index.js";
+import { entityPages as extractEntities, systemPages as extract } from "../src/index.js";
 import { namesOf } from "./model-names.ts";
 
 const START = { line: 0, column: 0, offset: 0 };
@@ -13,8 +13,12 @@ const FRAME = {
 };
 const OF_FRAME = ["services", "databases", "queues", "storages", "domains"];
 
+/** The paths `systemPagesOf` asks for, without the services in place. */
+const pagePathsOf = (roots: Json[]) =>
+  systemPagesOf(roots).flatMap(({ path, expanded }) => (expanded ? [] : [path]));
+
 /** The systems whose paths are asked for, as far as `systemPagesOf` reads them. */
-function rootsOf(file: Json): Json[] {
+export function rootsOf(file: Json): Json[] {
   const children = OF_FRAME.flatMap((list) => file[list] as Json[]);
   const frame = { id: "__unassigned__", children };
   return [...(file.systems as Json[]), ...(children.length > 0 ? [frame] : [])];
@@ -49,10 +53,11 @@ function sharedPlaces(slice: Json, isMade: (place: number) => boolean): Map<numb
   return shared;
 }
 
-export function systemPages(file: Json): unknown {
+type Answer = Pick<ReturnType<typeof extract>, "madeNodes" | "tables">;
+
+/** The objects behind the places in an answer. */
+function objectsOf(file: Json, { madeNodes, tables }: Answer) {
   const own = namesOf(file);
-  const asked = systemPagesOf(rootsOf(file));
-  const { pages, madeNodes, tables, resourceLabels, resourceTags } = extract(file, asked);
   const at = (table: readonly object[]) => (place: number) => own(table[place]);
   const nodeAt = (place: number): unknown => {
     const row = madeNodes[place - tables.nodes.length];
@@ -75,8 +80,8 @@ export function systemPages(file: Json): unknown {
   };
   const locAt = ({ loc, ...rest }: Json) =>
     loc === undefined || loc === null ? rest : { ...rest, loc: tables.locs[loc as number] };
-
-  return pages.map(({ slice, madeEdges, diagnostics, ids }, n) => {
+  /** The slice of a page, but for what all pages have in common. */
+  const pageOf = (slice: Json, madeEdges: Json[]): Json => {
     const isMade = (place: number) => place >= tables.edges.length;
     const shared = sharedPlaces(slice, isMade);
     const written = (place: number): Json => {
@@ -120,6 +125,17 @@ export function systemPages(file: Json): unknown {
         ]),
       );
     }
+    return page;
+  };
+  return { pageOf, locAt };
+}
+
+export function systemPages(file: Json): unknown {
+  const asked = systemPagesOf(rootsOf(file));
+  const { pages, resourceLabels, resourceTags, ...answer } = extract(file, asked);
+  const { pageOf, locAt } = objectsOf(file, answer);
+  return pages.map(({ slice, madeEdges, diagnostics, ids }, n) => {
+    const page = pageOf(slice, madeEdges);
     if (n === 0) {
       page.resourceLabelMap = new Map(resourceLabels);
       page.resourceInferredTagsMap = new Map(resourceTags);
@@ -133,7 +149,22 @@ export function systemPages(file: Json): unknown {
   });
 }
 
-const withoutNull = (value: Json): Json =>
+/** The pages of the entity view: `entityPages` of `model-calls.ts`. */
+export function entityPages(file: Json): unknown {
+  const paths = pagePathsOf(rootsOf(file));
+  const { pages, ...answer } = extractEntities(file, paths);
+  const { pageOf } = objectsOf(file, answer);
+  return pages.map(({ slice, madeEdges }, n) => ({
+    path: paths[n],
+    page: {
+      ...pageOf(slice, madeEdges),
+      resourceLabelMap: new Map(),
+      resourceInferredTagsMap: new Map(),
+    },
+  }));
+}
+
+export const withoutNull = (value: Json): Json =>
   Object.fromEntries(Object.entries(value).filter(([, v]) => v !== null));
 
 /**
