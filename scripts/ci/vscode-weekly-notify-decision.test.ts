@@ -7,6 +7,7 @@ import { asMap, asStrings, readWorkflow } from "./workflow-yaml";
 // the suites' verdicts rather than the job results (ADR-3257).
 
 const WORKFLOW = "vscode-e2e.yml";
+const LABEL = "ci: weekly-vscode-e2e";
 
 /** [job result, test step outcome]; the outcome is empty when the step never ran. */
 type Suite = readonly [job: string, tests: string];
@@ -25,7 +26,7 @@ function runNotify(
   vi.stubEnv("HOST_TESTS", host[1]);
   vi.stubEnv("WEBVIEW_JOB", webview[0]);
   vi.stubEnv("WEBVIEW_TESTS", webview[1]);
-  return runNotifyScript(WORKFLOW, openIssues, recentRuns);
+  return runNotifyScript(WORKFLOW, LABEL, openIssues, recentRuns);
 }
 
 afterEach(() => {
@@ -40,7 +41,7 @@ describe("weekly VS Code tracking issue follows both suites", () => {
   ])("opens the tracker when %s", async (_name, host, webview) => {
     const { calls } = await runNotify(host, webview);
     expect(calls.map((call) => call.method)).toEqual(["create"]);
-    expect(calls[0].labels).toEqual(["ci: weekly-vscode-e2e", "topic: testing"]);
+    expect(calls[0].labels).toEqual([LABEL, "topic: testing"]);
     expect(calls[0].body).toContain("did not pass on `abc1234`");
     expect(calls[0].body).toContain(": failed");
   });

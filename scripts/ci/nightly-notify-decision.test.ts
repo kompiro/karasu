@@ -18,7 +18,7 @@ async function runNotify(options: {
   vi.stubEnv("OUTCOME", options.jobResult);
   vi.stubEnv("TEST_OUTCOME", options.testOutcome);
   vi.stubEnv("RETRY_CHECK", options.retryCheck ?? "success");
-  return runNotifyScript(WORKFLOW, options.openIssues);
+  return runNotifyScript(WORKFLOW, "ci: nightly-e2e", options.openIssues);
 }
 
 afterEach(() => {

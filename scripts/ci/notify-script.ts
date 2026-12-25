@@ -42,6 +42,7 @@ export const RUN_NUMBER = 100;
 /** Runs `workflow`'s notify script; the caller stubs the env it reads. */
 export async function runNotifyScript(
   workflow: string,
+  label: string,
   openIssues: readonly { number: number }[] = [],
   recentRuns: readonly { event: string; run_number: number }[] = [],
 ): Promise<{ calls: IssueCall[]; notices: string[] }> {
@@ -69,12 +70,18 @@ export async function runNotifyScript(
         }),
       },
       issues: {
-        listForRepo: async (args: { direction?: string }) => ({
+        // Every other Issue in the repo is one the script must not pick, so a
+        // query that would return more than the open trackers fails the caller.
+        listForRepo: async (args: { state?: string; labels?: string; direction?: string }) => {
+          if (args.state !== "open" || args.labels !== label) {
+            throw new Error(`not limited to open "${label}" issues: ${JSON.stringify(args)}`);
+          }
           // GitHub lists the newest first unless it is told otherwise.
-          data: [...openIssues].sort((a, b) =>
+          const data = [...openIssues].sort((a, b) =>
             args.direction === "asc" ? a.number - b.number : b.number - a.number,
-          ),
-        }),
+          );
+          return { data };
+        },
         create: async (args: { body: string; labels: string[] }) => {
           calls.push({ method: "create", body: args.body, labels: args.labels });
         },
