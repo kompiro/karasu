@@ -2,6 +2,10 @@ import path from "path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { engineSwitch } from "../../scripts/wasm-parity/render/engine-switch.ts";
+
+/** Set by the spike preview (#4257). */
+const hasEngineSwitch = process.env.KARASU_ENGINE_SWITCH === "1";
 
 export default defineConfig({
   server: {
@@ -10,10 +14,11 @@ export default defineConfig({
       strict: false,
     },
   },
-  plugins: [react(), tailwindcss()],
+  plugins: [hasEngineSwitch && engineSwitch(), react(), tailwindcss()],
   build: {
     minify: false,
-    sourcemap: true,
+    // With the wasm in it the map is over the 25 MiB Cloudflare Pages takes per file.
+    sourcemap: !hasEngineSwitch,
   },
   resolve: {
     alias: [
