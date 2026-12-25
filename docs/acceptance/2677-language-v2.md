@@ -5,10 +5,10 @@
 - **対象ファイル**:
   - `packages/core/src/language-version.ts`
   - `packages/core/src/builtins/tool-vocabulary.ts`、`packages/core/src/style/cascade.ts`
-  - `packages/core/src/parser/parser.ts`、`packages/core/src/resolver/warnings.ts`
+  - `packages/core/src/parser/parser.ts`、`packages/core/src/resolver/vocabulary-warnings.ts`
   - `packages/core/src/translate/{openapi,db}.ts`
   - `packages/vscode/src/{render-gate,preview-panel}.ts`
-  - `packages/i18n/src/{types,en,ja,render-diagnostic,render-warning}.ts`
+  - `packages/i18n/src/diagnostics/{vocabulary,syntax}.ts`
   - `docs/spec/{syntax,style,tags-annotations,diagnostics}.md`（+ ja）、`docs/concepts.md`（+ ja）
 - **関連 ADR**: [ADR-2065](../adr/2065-tags-and-facets.md)（register の確定と v2.0 の到達点）、[ADR-1314](../adr/1314-krs-spec-v1-freeze.md)（言語版のセマンティクス）、[ADR-2124](../adr/2124-version-vocabulary.md)（版語彙）、[ADR-2165](../adr/2165-logical-containment-rules.md)（containment 規則）、[ADR-2208](../adr/2208-positional-label-error-promotion.md) / [ADR-2501](../adr/2501-errored-edge-declaration-renders-nowhere.md)（error のある間は描かない）
 - **関連 TPL**: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md)、[TPL-1522](../test-perspectives/TPL-1522-style-coupled-diagnostics-sheetless-context.md)、[TPL-2165](../test-perspectives/TPL-2165-containment-rule-has-single-definition.md)

@@ -12,7 +12,7 @@ known_consumers:
   - warnings
 discovered_from:
   - issue: "#2175"
-  - root_cause_file: "packages/core/src/resolver/warnings.ts"
+  - root_cause_file: "packages/core/src/resolver/vocabulary-warnings.ts"
 related_to:
   - TPL-1503
   - TPL-1386
@@ -40,7 +40,7 @@ karasu は v2.0 で tag / annotation をツール語彙に閉じる（[ADR-2065]
 
 到達状態: 新しい deprecation 診断を足す PR の diff の中に、その移行先の実装が入っている
 （`packages/core/src/parser/style-parser.ts` の `[facets=<id>]` と
-`packages/core/src/resolver/warnings.ts` の `detectStyleSelectorsNotBuiltin` が同じ PR
+`packages/core/src/resolver/vocabulary-warnings.ts` の `detectStyleSelectorsNotBuiltin` が同じ PR
 にあるのがこの形）。
 
 **もう 1 つ**: 1 つの誤りが複数の場所に書かれているなら、**すべての場所で警告する**。

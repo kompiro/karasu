@@ -155,7 +155,7 @@ function bump(tally: NameTally, name: string, by = 1): void {
  * Every logical node in the file, depth-first.
  *
  * The root collections mirror the ones `detectTagsNotBuiltin` /
- * `detectAnnotationsNotBuiltin` visit in `packages/core/src/resolver/warnings.ts`.
+ * `detectAnnotationsNotBuiltin` visit in `packages/core/src/resolver/vocabulary-warnings.ts`.
  * `deploys` is absent on purpose and not an oversight: `DeployNode` has no
  * `tags` / `annotations` / `facets` fields at all, so a deploy unit cannot
  * carry vocabulary to count.

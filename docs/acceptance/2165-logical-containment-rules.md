@@ -6,7 +6,7 @@
   - `packages/core/src/builtins/reference-data.ts`（`system.canContain` + `LOGICAL_CONTAINMENT`）
   - `packages/core/src/parser/block-contents.ts`
   - `packages/core/src/types/ast.ts`（`node-not-in-context` の params）
-  - `packages/i18n/src/{types,en,ja,render-diagnostic}.ts`
+  - `packages/i18n/src/diagnostics/syntax.ts`
   - `docs/spec/syntax.md` / `syntax.ja.md`（§Nesting placement / §入れ子の配置）、`docs/spec/diagnostics.md` / `.ja.md`
 - **関連 ADR**: [ADR-2165](../adr/2165-logical-containment-rules.md)（本件の決定。設計は [PR #2171](https://github.com/kompiro/karasu/pull/2171) の Design Doc として起こし、本 ADR に集約）、[ADR-1314](../adr/1314-krs-spec-v1-freeze.md)（言語 v1.0 freeze — warning に留める根拠）、[ADR-681](../adr/681-top-level-service-rendering.md) / [ADR-702](../adr/702-top-level-infra-rendering.md)（未割り当てノード）、[ADR-1567](../adr/1567-rule-diagnostic-separation-and-catalog.md)（規則 ↔ 診断）
 - **関連 TPL**: [TPL-2165](../test-perspectives/TPL-2165-containment-rule-has-single-definition.md)（同 PR で新設）、[TPL-2158](../test-perspectives/TPL-2158-catalog-fenced-against-parser-not-generated-doc.md)、[TPL-2171](../test-perspectives/TPL-2171-spec-promised-diagnostics-implemented.md)

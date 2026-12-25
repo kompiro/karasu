@@ -7,9 +7,9 @@
 - **関連 TPL**: **新規** [TPL-2175](../test-perspectives/TPL-2175-deprecation-announced-only-with-a-migration-target.md)（非推奨は移行先と同じ release で告知する）、[TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md)、[TPL-1386](../test-perspectives/TPL-1386-diagnostic-register-fact-vs-style.md)、[TPL-1101](../test-perspectives/TPL-1101-round-trip-guarantee.md)、[TPL-2172](../test-perspectives/TPL-2172-builtin-vocabulary-addition-gate.md)
 - **対象ファイル**:
   - `packages/core/src/types/style.ts` / `parser/style-parser.ts` / `style/serialize.ts`
-  - `packages/core/src/resolver/style-resolver.ts` / `resolver/warnings.ts` / `types/warnings.ts`
+  - `packages/core/src/resolver/style-resolver.ts` / `resolver/vocabulary-warnings.ts` / `types/warnings.ts`
   - `packages/core/src/builtins/reference-data.ts`（specificity 表）
-  - `packages/i18n/src/{types,en,ja}.ts` / `render-warning.ts`
+  - `packages/i18n/src/diagnostics/vocabulary.ts`
 
 > スコープはセレクタと非推奨告知のみ。overlay は slice 2（#2174、マージ済み）、
 > 概観パネル / feature-sample / ADR 昇格は slice 4（#2177）。**v2.0 での任意名

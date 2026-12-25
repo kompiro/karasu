@@ -37,6 +37,17 @@ const FORMATTER_FILES: Record<string, string> = {
   "packages/app/src/i18n/format-diagnostic.ts": "useFormattedDiagnostic",
   "packages/app/src/i18n/format-warning.ts": "useFormattedWarning",
 };
+/**
+ * Each rule family's messages and its share of the two renderers (#3929). A file
+ * here uses message keys but shows nothing: only `FAMILY_IMPORTERS` may import it.
+ */
+const FAMILY_DIR = "packages/i18n/src/diagnostics/";
+/** Join the families: the text in `catalog-parts.ts`, the renderers in the other two. */
+const FAMILY_IMPORTERS = [
+  "packages/i18n/src/catalog-parts.ts",
+  "packages/i18n/src/render-diagnostic.ts",
+  "packages/i18n/src/render-warning.ts",
+];
 /** Re-exports the formatters, and is held to that below. */
 const I18N_INDEX = "packages/i18n/src/index.ts";
 /** The two that attach an ID, and so the only users of the catalog's URL. */
@@ -71,7 +82,13 @@ const files = ["packages", "functions"]
   .map((path) => relative(ROOT, path).split(sep).join("/"));
 
 const surfaces = files
-  .filter((file) => !file.startsWith(CLI) && !(file in FORMATTER_FILES) && file !== I18N_INDEX)
+  .filter(
+    (file) =>
+      !file.startsWith(CLI) &&
+      !file.startsWith(FAMILY_DIR) &&
+      !(file in FORMATTER_FILES) &&
+      file !== I18N_INDEX,
+  )
   .map((file) => ({ file, ...count(read(file)) }))
   .filter(({ messages }) => messages > 0);
 
@@ -104,6 +121,17 @@ describe("every surface shows a diagnostic with its ID", () => {
     // The file is not counted above, so another export could carry messages out unseen.
     const exported = code(read(file)).match(/^export\s.*/gm) ?? [];
     expect(exported).toEqual([expect.stringContaining(`export function ${name}(`)]);
+  });
+
+  it("lets only the catalog and the two formatters import a family's messages", () => {
+    // The family files are not counted above, so another importer could carry messages out unseen.
+    const importers = files.filter((file) =>
+      (file.startsWith("packages/i18n/")
+        ? /["'](?:[^"']*\/)?diagnostics\/[\w-]+(?:\.js)?["']/
+        : /["'][^"'\n]*\bi18n\/(?:src|dist)\/diagnostics\//
+      ).test(read(file)),
+    );
+    expect(importers.sort()).toEqual(FAMILY_IMPORTERS);
   });
 
   it("re-exports the formatters and the catalog's URL from i18n and nothing made of them", () => {

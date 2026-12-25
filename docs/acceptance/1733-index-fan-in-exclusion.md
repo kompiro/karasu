@@ -2,7 +2,7 @@
 
 - **日付**: 2026-06-23
 - **関連 Issue**: [#1733](https://github.com/kompiro/karasu/issues/1733)
-- **対象ファイル**: `packages/core/src/resolver/warnings.ts`,
+- **対象ファイル**: `packages/core/src/resolver/sharing-warnings.ts`,
   `docs/concepts.md`(+`.ja.md`)
 
 ## 受け入れ条件

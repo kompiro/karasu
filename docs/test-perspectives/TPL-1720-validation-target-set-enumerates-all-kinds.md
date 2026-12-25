@@ -10,7 +10,7 @@ applicable_to:
 discovered_from:
   - issue: "#1720"
   - issue: "#2408"
-  - root_cause_file: "packages/core/src/resolver/warnings.ts"
+  - root_cause_file: "packages/core/src/resolver/realizes-owns-warnings.ts"
 related_to:
   - TPL-907
   - TPL-1296

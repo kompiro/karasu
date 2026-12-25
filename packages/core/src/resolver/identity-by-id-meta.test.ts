@@ -3,7 +3,7 @@
  * keys must use `id`, never `label` or other display / translatable
  * strings). Issue #1275 / coverage gap GR20-1.
  *
- * The discipline is already followed in practice — `warnings.ts` and
+ * The discipline is already followed in practice — `*-warnings.ts` and
  * `view-extract.ts` consistently compare by `.id`. This test is the
  * **lock-in**: it operationalizes the principle so a future detector
  * or refactor that introduces a `.label`-based comparison would only
@@ -67,7 +67,7 @@ interface NoWarningExpected {
  * together they prove the detector uses id, not label.
  *
  * **When you add a new identity / equality / aggregation site to
- * `warnings.ts`, `view-extract.ts`, or similar resolver/extractor
+ * `*-warnings.ts`, `view-extract.ts`, or similar resolver/extractor
  * code, add a row here AND a paired row in `NO_WARNING_CHECKS`.**
  */
 const WARNING_CHECKS: WarningExpected[] = [

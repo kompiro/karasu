@@ -13,7 +13,7 @@ known_consumers:
 discovered_from:
   - issue: "#907"
   - issue: "#2078"
-  - root_cause_file: "packages/core/src/resolver/warnings.ts:unresolved-realizes"
+  - root_cause_file: "packages/core/src/resolver/realizes-owns-warnings.ts:unresolved-realizes"
 related_to:
   - TPL-1032
 topic: parser
@@ -28,7 +28,7 @@ scope:
 
 `.krs` の構文に「他のノードの id を指す参照プロパティ」を追加するとき（`handles`, `realizes`, edge の `from` / `to`, 将来追加される類似プロパティ）、parser はそのプロパティを「任意の identifier として」受理してしまう。**識別子が実在のノードに解決できるかは parser の責任ではなく、resolver の責任**。ここに validator を入れ忘れると、**typo がサイレントに連結を切り、ユーザーは「描画が出ない」現象として遅れて気づく** ことになる。
 
-karasu には既に `unresolved-handles` と `unresolved-realizes`（どちらも `packages/core/src/resolver/warnings.ts`）の前例がある。新しい cross-reference プロパティを追加する PR は、必ずこの**「validator + warning kind を一緒に追加する」** パターンを踏襲する必要がある。
+karasu には既に `unresolved-handles` と `unresolved-realizes`（`packages/core/src/resolver/placement-warnings.ts` と `realizes-owns-warnings.ts`）の前例がある。新しい cross-reference プロパティを追加する PR は、必ずこの**「validator + warning kind を一緒に追加する」** パターンを踏襲する必要がある。
 
 ## 想定される失敗モード
 
@@ -42,14 +42,14 @@ karasu には既に `unresolved-handles` と `unresolved-realizes`（どちら�
 新しい cross-reference プロパティを追加するとき、以下を確認する:
 
 - [ ] 参照先 id を resolve するための **set / map** を `analyze()` 経由で構築しているか（`handles` / `realizes` の既存 detector と同じ位置に並べる） [judgment]
-- [ ] 解決失敗時に発火する **新しい warning kind**（`unresolved-<property>`）を導入しているか。i18n（en/ja）と formatter switch を併せて更新したか
+- [ ] 解決失敗時に発火する **新しい warning kind**（`unresolved-<property>`）を導入しているか。i18n（en/ja）と renderer を併せて更新したか
 - [ ] 同一 id が **import 経由でファイル境界をまたぐ** 場合と、**top-level 宣言** にぶら下がる場合の両方で resolve されることをテストで確認したか
 - [ ] 既存の `unassigned-*` 系 warning と二重発火しないか（同じ id について「unresolved」「unassigned」両方が出ないよう、source-of-truth を 1 つに揃えているか）
 - [ ] 反対方向の test（**正しい参照に warning が出ない**）も入っているか
 
 ## 既知の対処パターン
 
-- 新しい cross-reference のたびに parser だけでなく resolver の `warnings.ts` に detector を追加する。**parser PR と resolver PR を分けない**（分けると validator なしの状態が main に乗る期間ができる）
+- 新しい cross-reference のたびに parser だけでなく resolver の、同じ種類の規則を持つ `*-warnings.ts` に detector を追加する。**parser PR と resolver PR を分けない**（分けると validator なしの状態が main に乗る期間ができる）
 - 既存の `handles` / `realizes` validator をテンプレートとして使う。`buildResolvableIds()` のような共通ヘルパを抜き出して、参照プロパティ追加が「参照プロパティ名と target kind の組を渡すだけ」で済むようにすると将来追加が楽
 - warning メッセージは「**何が** resolve できなかったか + **どこで** 宣言されているか + 候補の suggestion（fuzzy match で近い id を提示）」を含めると、typo の修正に直接つながる
 

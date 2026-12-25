@@ -6,7 +6,7 @@
   - `packages/core/src/lexer/lexer.ts`
   - `packages/core/src/parser/block-contents.ts`（`parseClientCapability`）
   - `packages/core/src/types/ast.ts`
-  - `packages/core/src/resolver/warnings.ts`
+  - `packages/core/src/resolver/client-warnings.ts`
   - `packages/core/src/renderer/node-text.ts`
   - `packages/core/src/renderer/layout.ts`
   - `examples/ja/getting-started/index.krs`, `examples/en/getting-started/index.krs`, `examples/en/client-mcp/index.krs`

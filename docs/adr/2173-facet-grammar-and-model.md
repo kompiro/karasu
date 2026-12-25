@@ -10,7 +10,7 @@ scope:
   packages: [core, i18n]
 assumptions:
   - "grep: packages/core/src/types/ast.ts :: facetIndex"
-  - "grep: packages/core/src/resolver/warnings.ts :: detectFacetsNotDeclared"
+  - "grep: packages/core/src/resolver/vocabulary-warnings.ts :: detectFacetsNotDeclared"
   - "grep: packages/core/src/builtins/reference-data.ts :: \"facets\""
   - "file: packages/core/src/formatter/facet-round-trip.test.ts"
 ---
