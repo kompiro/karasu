@@ -52,5 +52,6 @@ type: product
 
 ### 手動確認
 
-- [ ] Dify のような大きなモデル（`domain IdentityAccess` など）で entity ビューを開き、ドメイン全体の形が一度に読めること。ホイールで拡大したときに文字が潰れないこと
+- [ ] [AT-3880](3880-ghost-band-placement.md) の手動確認に埋めたモデルを `index.krs` として開き、`Shop › Commerce › Ordering` にドリルして ◇ Entities に切り替える。焦点の枠と、上下の外部ドメインの枠がすべてペインに収まり、全体の形が一度に読めること。ホイールで拡大したときに文字がぼやけないこと
+  - 当初は reverse した Dify のモデルの `IdentityAccess`（36,053px 幅）を開く手順だった。そのモデルは repo に無く、[#2823](https://github.com/kompiro/karasu/issues/2823) から ghost を段に折り返すので、同じ幅の図にもならない。#3717 で置き換えた
 - [ ] ズーム倍率が usecase ↔ entity の切り替えでリセットされる挙動が、実際の読み方の邪魔になっていないか（気になるなら #2799 の論点 2 で扱う）

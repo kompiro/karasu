@@ -81,6 +81,64 @@ type: product
 
 ### AC-5: 目視（実機確認）
 
-- [ ] TC-E1: dify の `Knowledge` / `Workflow` view を app で開き、右端に寄っていた帯が薄くなり、エッジが列の間を通っていること（測定値: 幅 85% より右の waypoint は Knowledge 58 → 54、Workflow 42 → 34、キャンバス幅は 4995 → 4573 / 3653 → 3080）
+- [ ] TC-E1: 次のモデルを `index.krs` として開くと、最初に出る system ビュー（ルート）で、Service から Target へのエッジの多くがカードの間の列を通って下り、残りが左右のガターに分かれる（ガターで束ねた線は太線になり、本数の印が付く）。全部が右端の帯に寄ることはなく、カードを貫通するエッジも無い。束ねていない 2 本が近くを並んで下りるところはあるが、拡大すると別々の線に見える
+
+  ```krs
+  system Crowded {
+    service S0 { label "Service 0" }
+    service S1 { label "Service 1" }
+    service S2 { label "Service 2" }
+    service S3 { label "Service 3" }
+    service S4 { label "Service 4" }
+    service S5 { label "Service 5" }
+    service S6 { label "Service 6" }
+    service S7 { label "Service 7" }
+    service M0 { label "Mid 0" }
+    service M1 { label "Mid 1" }
+    service M2 { label "Mid 2" }
+    service M3 { label "Mid 3" }
+    service M4 { label "Mid 4" }
+    service T0 { label "Target 0" }
+    service T1 { label "Target 1" }
+    service T2 { label "Target 2" }
+    S0 -> T0
+    S0 -> T1
+    S0 -> T2
+    S1 -> T0
+    S1 -> T1
+    S1 -> T2
+    S2 -> T0
+    S2 -> T1
+    S2 -> T2
+    S3 -> T0
+    S3 -> T1
+    S3 -> T2
+    S4 -> T0
+    S4 -> T1
+    S4 -> T2
+    S5 -> T0
+    S5 -> T1
+    S5 -> T2
+    S6 -> T0
+    S6 -> T1
+    S6 -> T2
+    S7 -> T0
+    S7 -> T1
+    S7 -> T2
+    S0 -> M0
+    S1 -> M1
+    S2 -> M2
+    S3 -> M3
+    S4 -> M4
+    M0 -> T0
+    M1 -> T1
+    M2 -> T2
+    M3 -> T0
+    M4 -> T1
+  }
+  ```
+
+  TC-B2 の柵と同じ、列を使い切るモデルである。当初は reverse した dify のモデルの `Knowledge` / `Workflow` view を開く手順だった。#2611 での測定値は、幅 85% より右の waypoint が Knowledge 58 → 54、Workflow 42 → 34、キャンバス幅が 4995 → 4573 / 3653 → 3080。そのモデルは repo に無いので、#3717 で置き換えた
+
 - [ ] TC-E2: [#2490](https://github.com/kompiro/karasu/issues/2490) の再現手順（`S1`/`S2`/`S3` を app で in-place 展開）で、2 本の `S1 -> S3` が回廊もアンカーも共有しないこと
 - [ ] TC-E3: `examples/` のサンプルをいくつか app で開き、経路が読みづらくなっていないこと（スナップショットは通るが、見た目の劣化は自動では測れない）

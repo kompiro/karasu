@@ -62,8 +62,14 @@
 
 ## 手動確認
 
-- [ ] AT-M1: deploy 済みの nest で Dify の投稿（355KB）を開くと、ブラウザで図が描かれ、ドリルダウン・タブの切り替え・詳細パネルが動く
+ローカルで動かした Worker（`packages/nest/README.md`「Development」）で確かめる。ローカルにはサインインが無いので、投稿はローカルの KV（`NEST_STORE`）に直接入れる。キーは `sub/v1/42/<slug>`（`<slug>` は `aaaaaaaaaaaa` でよい。変えるなら、`i` `l` `o` `u` を除く英小文字と数字の 12 字）、値は次の JSON で、`krs` に開きたいモデルの本文を入れる。ページは `/g/42-<slug>` で開く。
+
+```json
+{"slug":"<slug>","title":"Large","krs":"<本文>","submittedAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:00Z","visibility":"public"}
+```
+
+- [ ] AT-M1: 約 10k 行のモデル（`pnpm bench:large-model <dir>` が生成する `<dir>/index.krs`）の投稿を開くと、ブラウザで図が描かれ、`Service 15` → `Domain 15-03` → `Use case 15-03-03` へのドリルダウン、そこで `Table 03` を押したときの詳細パネル、System と CRUD のタブの切り替えが動く
 - [ ] AT-M2: 同じページで DevTools の Console から `self.origin` が `"null"`、`document.cookie` の読み取りが例外になる。Network にはページと `/assets/*` 以外のリクエストが出ない
 - [ ] AT-M3: `/viewer.html` を直接開くと 404 になる（テンプレートがセッションの origin で開けない）
-- [ ] AT-M4: ヘッダーの `.krs` / `SVG` / `Manage`（所有者のとき）が同じタブで開き、`Manage` から開いたコンソールで操作できる
+- [ ] AT-M4: ヘッダーの `.krs` / `SVG` が同じタブで開く（所有者に出る `Manage` のリンクは AT-C が覆う。開いた先のコンソールの操作はサインインが要り、マージ前には確かめられないので、ここには置かない）
 - [ ] AT-M5: Firefox と Safari でも viewer が起動する

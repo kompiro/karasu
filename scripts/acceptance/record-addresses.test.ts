@@ -36,6 +36,28 @@ describe("findRecordAddresses (TPL-2254)", () => {
     ["a relative worktree path", "../.worktrees/x/a", "session-path"],
     ["a home worktree path", "~/.claude/worktrees/x/a", "session-path"],
     ["an absolute worktree path", "/workspaces/karasu/.claude/worktrees/feat/x/a", "session-path"],
+    ["a dev container path", "`/workspaces/dify/index.krs` を開く", "machine-path"],
+    ["a linux home", "karasu render /home/alice/model/index.krs", "machine-path"],
+    ["a mac home", "open /Users/alice/model/index.krs", "machine-path"],
+    ["a file URL to a home", "file:///Users/alice/all.svg", "machine-path"],
+    ["a path from the home shorthand", "`~/dify/index.krs`", "machine-path"],
+    ["a path from $HOME", "$HOME/dify/index.krs", "machine-path"],
+    ["a path in a code tag", "<code>/workspaces/x</code>", "machine-path"],
+    ["a path in a strong tag", "<strong>/home/alice/x</strong>", "machine-path"],
+    ["a path right after a quote marker", ">/workspaces/x", "machine-path"],
+    ["root's home", "/root/dify/index.krs", "machine-path"],
+    ["a windows home seen from WSL", "/mnt/c/Users/alice/index.krs", "machine-path"],
+    ["a folder name in Japanese", "/workspaces/日本/index.krs", "machine-path"],
+    ["a path right after Japanese prose", "手元で/home/alice/index.krs を開く", "machine-path"],
+    ["a path in prose after a code span", "`index.krs`から/home/alice/x.krs", "machine-path"],
+    ["a plain worktrees folder", "/workspaces/worktrees/feat/index.krs", "machine-path"],
+    ["a folder ending in worktrees", "/home/alice/my-worktrees/x/index.krs", "machine-path"],
+    ["a windows home", "`C:\\Users\\alice\\index.krs`", "machine-path"],
+    [
+      "an absolute path with a placeholder worktree",
+      "/workspaces/karasu/.claude/worktrees/<branch>",
+      "machine-path",
+    ],
   ])("flags %s", (_name, source, kind) => {
     expect(kinds(source)).toEqual([kind]);
   });
@@ -59,6 +81,20 @@ describe("findRecordAddresses (TPL-2254)", () => {
     ["vite build", "pnpm exec vite build"],
     ["a placeholder worktree", "`.claude/worktrees/<branch-name>`"],
     ["the worktree directory", "`.claude/worktrees/` 配下に置く"],
+    ["a source path through a home directory", "`packages/docs-site/home/en.md`"],
+    ["a URL whose path has home in it", "https://example.com/home/en"],
+    ["a path under a placeholder host", "`<origin>/home/en` と `{base}/home/en`"],
+    ["a source path through a folder in Japanese", "packages/日本/home/en.md"],
+    ["a relative path whose first folder is in Japanese", "`日本/home/index.krs` を開く"],
+    ["the same path in a second code span", "`a` と `日本/home/index.krs`"],
+    ["a URL through a segment in Japanese", "https://example.com/日本/home/en"],
+    ["a URL with a user directory", "https://example.com/~/x"],
+    ["a placeholder home", "`/home/<user>/`"],
+    ["an elided path", "`/workspaces/...` のような絶対パス"],
+    ["other placeholder homes", "`/home/{user}/x` と `/home/$USER/x`"],
+    ["roots listed in Japanese prose", "「/workspaces/」や /workspaces/、/home/ の下"],
+    ["the workspace root by itself", "`/workspaces/` の下"],
+    ["a step's own output", "karasu render index.krs -o /tmp/out.svg"],
     ["a kept AT's serve port", "http://localhost:3000"],
   ])("leaves %s alone", (_name, source) => {
     expect(kinds(source)).toEqual([]);
@@ -78,6 +114,19 @@ describe("findRecordAddresses (TPL-2254)", () => {
   it("reports the line and the text as written", () => {
     expect(findRecordAddresses("x.md", "one\n> at `abc.karasu.pages.dev` で\n")).toEqual([
       { file: "x.md", line: 2, kind: "preview-host", text: "abc.karasu.pages.dev" },
+    ]);
+    expect(findRecordAddresses("x.md", "run `/workspaces/dify/index.krs`")).toEqual([
+      { file: "x.md", line: 1, kind: "machine-path", text: "/workspaces/dify/index.krs" },
+    ]);
+    expect(findRecordAddresses("x.md", "`C:\\Users\\alice\\index.krs`")).toEqual([
+      { file: "x.md", line: 1, kind: "machine-path", text: "C:\\Users\\alice\\index.krs" },
+    ]);
+    expect(findRecordAddresses("x.md", "「/home/alice/x」を開く")[0]?.text).toBe("/home/alice/x");
+    // Two code tags are two references, and neither takes the closing markup.
+    const tags = "<code>/home/alice/a</code>,<code>/Users/bob/b</code>";
+    expect(findRecordAddresses("x.md", tags).map((f) => f.text)).toEqual([
+      "/home/alice/a",
+      "/Users/bob/b",
     ]);
     expect(findRecordAddresses("x.md", "cd .worktrees/cli-render")[0]?.text).toBe(
       ".worktrees/cli-render",

@@ -54,17 +54,23 @@ export interface DecodedSharePayload {
 }
 
 /**
- * Decode a share `<enc>`, apply `edit`, and encode it again. The app's codec is
- * JSON → raw DEFLATE (fflate `deflateSync`) → base64url (`utils/inline-share.ts`).
- * For links no Share click can produce, e.g. a `target` whose node the model
- * no longer has.
+ * Decode a share `<enc>`. The app's codec is JSON → raw DEFLATE (fflate
+ * `deflateSync`) → base64url (`utils/inline-share.ts`).
+ */
+export function decodeSharePayload(encoded: string): DecodedSharePayload {
+  const json = inflateRawSync(Buffer.from(encoded, "base64url")).toString("utf8");
+  return JSON.parse(json) as DecodedSharePayload;
+}
+
+/**
+ * Decode a share `<enc>`, apply `edit`, and encode it again. For links no Share
+ * click can produce, e.g. a `target` whose node the model no longer has.
  */
 export function rewriteSharePayload(
   encoded: string,
   edit: (payload: DecodedSharePayload) => DecodedSharePayload,
 ): string {
-  const json = inflateRawSync(Buffer.from(encoded, "base64url")).toString("utf8");
-  const payload = edit(JSON.parse(json) as DecodedSharePayload);
+  const payload = edit(decodeSharePayload(encoded));
   return deflateRawSync(Buffer.from(JSON.stringify(payload), "utf8")).toString("base64url");
 }
 

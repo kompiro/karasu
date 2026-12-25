@@ -1,13 +1,20 @@
+import { serializeKrsFile } from "../../core/src/formatter/formatter.js";
+import { Parser } from "../../core/src/parser/parser.js";
+import { generateLargeModel } from "../../core/src/renderer/fixtures/large-model.js";
+import { drillInto } from "../fixtures/drill.js";
 import { expect, test } from "../fixtures/opfs.js";
+import { openViewTab } from "../fixtures/tabs.js";
 import { replaceEditorContent } from "../fixtures/editor.js";
 import {
   bootSharer,
+  decodeSharePayload,
   openShareDialog,
   openSharedUrl,
   previewUrlInput,
   privateUrlInput,
   readPrivateUrl,
   shareButton,
+  sharePayloadOf,
 } from "../fixtures/share.js";
 
 /**
@@ -100,6 +107,39 @@ test.describe("AT-1783 inline share", () => {
     // …and nothing of it reached OPFS: same project list, same file content.
     expect(await opfs.read("/meta/projects.json")).toBe(metaBefore);
     expect(await opfs.read(`/projects/${VISITOR_PROJECT.id}/index.krs`)).toBe(VISITOR_KRS);
+  });
+
+  test("a model of real-world size survives the round trip and still drills down", async ({
+    page,
+    opfs,
+  }) => {
+    // Pasting, parsing and drawing about 10k lines twice takes longer than a small model.
+    test.slow();
+    const krs = `${generateLargeModel()}
+deploy Production {
+  oci "app-server" {
+    runtime "Node.js"
+    realizes Service15
+  }
+}
+`;
+    await bootSharer(page, opfs, krs);
+    const privateUrl = await readPrivateUrl(await openShareDialog(page));
+    // The link carries the whole model, as Share prints it: formatted, without comments.
+    const shared = serializeKrsFile(Parser.parse(krs).value);
+    expect(decodeSharePayload(sharePayloadOf(privateUrl)).krs).toBe(shared);
+    await openSharedUrl(page, opfs, privateUrl);
+
+    await drillInto(page, ["Service15", "Service15Domain08", "UseCase04"]);
+    // The deepest level, at the last use case of the last domain.
+    await expect(page.locator('svg [data-node-id*="Table08"]')).toBeVisible();
+
+    await openViewTab(page, "Deploy");
+    await expect(page.locator('svg [data-node-id="Service15::app-server"]')).toBeVisible();
+
+    // So does the restored editor: sharing it again gives the same model.
+    const again = await readPrivateUrl(await openShareDialog(page));
+    expect(decodeSharePayload(sharePayloadOf(again)).krs).toBe(shared);
   });
 
   test("a corrupt #s= link shows the restore-failed banner and opens Project mode", async ({

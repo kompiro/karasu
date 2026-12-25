@@ -63,4 +63,4 @@ type: product
 自動テストは座標を判定できるが、「右端に寄る帯が薄くなったか」は実機でしか判定できない。到達先は公開アプリ（`https://karasu.kompiro.dev/`）。
 
 - [ ] 🧑 Manual: `examples/en/feature-samples/team-ownership.krs` を Group by: team で開き、gutter 経路が右だけでなく近い側のガターを通っている
-- [ ] 🧑 Manual: 多くのエッジが 1 つの infra に集まる drill-down で、迂回経路が左右に分かれて右端の帯が薄くなっている（外部モデルでの実測は PR 本文）
+- [ ] 🧑 Manual: [layer-spanning-edge-columns](layer-spanning-edge-columns.md) の TC-E1 に埋めたモデル（8 つの service から 3 つの Target へエッジが集まる）を `index.krs` として開くと、最初に出る system ビュー（ルート）で、迂回経路が左右のガターに分かれる。`Target 0` へは左から、`Target 2` へは右から入る経路があり、右だけに積み上がらない
