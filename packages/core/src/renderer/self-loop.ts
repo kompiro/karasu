@@ -145,13 +145,14 @@ function loopAt(box: LoopBox, corner: Corner, n: number): Loop {
 export function loopArrowBox(edge: LayoutEdge, strokeWidth: number): Rect {
   const { toPoint: tip } = edge;
   const bend = edge.waypoints?.at(-1) ?? tip;
-  // An arrowhead is 8 strokes long and wide.
-  const half = 4 * strokeWidth;
+  // An arrowhead is 8 strokes long and wide: a thick one reaches past the bend.
+  const size = 8 * strokeWidth;
+  const width = Math.max(size, Math.abs(tip.x - bend.x));
   return {
-    x: Math.min(tip.x, bend.x),
-    y: tip.y - half,
-    width: Math.abs(tip.x - bend.x),
-    height: 2 * half,
+    x: bend.x < tip.x ? tip.x - width : tip.x,
+    y: tip.y - size / 2,
+    width,
+    height: size,
   };
 }
 

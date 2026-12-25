@@ -9,7 +9,7 @@ import {
 import { rectsOverlap } from "./label-geometry.js";
 import type { ContainerRect, LayoutEdge } from "./layout-types.js";
 import { estimateTextWidth } from "./rendering-constants.js";
-import { LOOP_REACH, LOOP_STEP, routeSelfLoops } from "./self-loop.js";
+import { LOOP_REACH, LOOP_STEP, loopArrowBox, routeSelfLoops } from "./self-loop.js";
 
 /** The largest arrowhead the built-in styles draw (a cyclic edge's, 8 × 2.5px). */
 const ARROW = 20;
@@ -345,11 +345,18 @@ A -> B "calls" }`,
     const svg = systemSvg(`system S { queue Jobs {} database DB { table t {} }
 Jobs -> Jobs "requeue"
 DB -> DB "vacuum" }`);
-    for (const edge of edgesOf(svg)) {
-      expect(edge.points).toHaveLength(5);
-      const [exit, up] = edge.points;
-      expect(exit.y - up.y).toBeGreaterThanOrEqual(LOOP_REACH);
-    }
+    const ends = edgesOf(svg).map(({ from, points }) => {
+      expect(points).toHaveLength(5);
+      const [exit, up, , bend, end] = points;
+      // How far inside the card's box the outline is met: on the top, on the right.
+      return { from, top: exit.y - up.y - LOOP_REACH, right: bend.x - end.x - LOOP_REACH };
+    });
+    // A queue's right end is round, and so is a cylinder's top; the other side is straight.
+    const [queue, cylinder] = ends;
+    expect(queue).toMatchObject({ from: "Jobs", top: 0 });
+    expect(queue.right).toBeGreaterThan(1);
+    expect(cylinder).toMatchObject({ from: "DB", right: 0 });
+    expect(cylinder.top).toBeGreaterThan(1);
   });
 });
 
@@ -440,6 +447,13 @@ describe("routeSelfLoops picks a free corner", () => {
     ]);
     const [inner, outer] = [loops[0], loops[4]].map((e) => e.waypoints![1]);
     expect(outer).toEqual({ x: inner.x + LOOP_STEP, y: inner.y - LOOP_STEP });
+  });
+
+  it("covers the whole arrowhead, a thick one past the bend, on either side", () => {
+    const [right, , left] = route(3);
+    expect(loopArrowBox(right, 1).width).toBe(LOOP_REACH);
+    expect(loopArrowBox(right, 4)).toMatchObject({ x: 360, width: 32, height: 32 });
+    expect(loopArrowBox(left, 4)).toMatchObject({ x: 168, width: 32, height: 32 });
   });
 
   it("leaves the other edges as they are", () => {
