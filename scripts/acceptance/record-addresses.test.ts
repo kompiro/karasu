@@ -40,6 +40,13 @@ describe("findRecordAddresses (TPL-2254)", () => {
     ["a linux home", "karasu render /home/alice/model/index.krs", "machine-path"],
     ["a mac home", "open /Users/alice/model/index.krs", "machine-path"],
     ["a file URL to a home", "file:///Users/alice/all.svg", "machine-path"],
+    ["a path from the home shorthand", "`~/dify/index.krs`", "machine-path"],
+    ["a path from $HOME", "$HOME/dify/index.krs", "machine-path"],
+    ["root's home", "/root/dify/index.krs", "machine-path"],
+    ["a windows home seen from WSL", "/mnt/c/Users/alice/index.krs", "machine-path"],
+    ["a folder name in Japanese", "/workspaces/日本/index.krs", "machine-path"],
+    ["a plain worktrees folder", "/workspaces/worktrees/feat/index.krs", "machine-path"],
+    ["a folder ending in worktrees", "/home/alice/my-worktrees/x/index.krs", "machine-path"],
     ["a windows home", "`C:\\Users\\alice\\index.krs`", "machine-path"],
     [
       "an absolute path with a placeholder worktree",
@@ -72,6 +79,7 @@ describe("findRecordAddresses (TPL-2254)", () => {
     ["a source path through a home directory", "`packages/docs-site/home/en.md`"],
     ["a URL whose path has home in it", "https://example.com/home/en"],
     ["a placeholder home", "`/home/<user>/`"],
+    ["an elided path", "`/workspaces/...` のような絶対パス"],
     ["the workspace root by itself", "`/workspaces/` の下"],
     ["a step's own output", "karasu render index.krs -o /tmp/out.svg"],
     ["a kept AT's serve port", "http://localhost:3000"],
@@ -93,6 +101,12 @@ describe("findRecordAddresses (TPL-2254)", () => {
   it("reports the line and the text as written", () => {
     expect(findRecordAddresses("x.md", "one\n> at `abc.karasu.pages.dev` で\n")).toEqual([
       { file: "x.md", line: 2, kind: "preview-host", text: "abc.karasu.pages.dev" },
+    ]);
+    expect(findRecordAddresses("x.md", "run `/workspaces/dify/index.krs`")).toEqual([
+      { file: "x.md", line: 1, kind: "machine-path", text: "/workspaces/dify/index.krs" },
+    ]);
+    expect(findRecordAddresses("x.md", "`C:\\Users\\alice\\index.krs`")).toEqual([
+      { file: "x.md", line: 1, kind: "machine-path", text: "C:\\Users\\alice\\index.krs" },
     ]);
     expect(findRecordAddresses("x.md", "cd .worktrees/cli-render")[0]?.text).toBe(
       ".worktrees/cli-render",

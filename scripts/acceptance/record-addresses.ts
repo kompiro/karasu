@@ -41,18 +41,27 @@ const SERVER_TOOL = new RegExp(
   "g",
 );
 
+/** `.claude/worktrees/<name>` or `.worktrees/<name>`. A bare `.claude/worktrees/` or a
+ * `<branch>` placeholder only says where worktrees go. */
+const WORKTREE = String.raw`(?<![\w-])(?:\.claude\/worktrees|\.worktrees)\/[\w.-]`;
+/** The rest of a path, up to what ends it in prose, code spans and links. */
+const PATH_REST = "[^\\s`\"')]*";
+/**
+ * A root that differs per machine, then a name. The lookbehind keeps
+ * `docs-site/home/en.md` and a URL's path out. A path into a worktree is a
+ * `session-path`, so it is left to that row.
+ */
+const MACHINE_PATH = new RegExp(
+  String.raw`(?<![\w.-])(?:\/(?:workspaces|home|Users|root|mnt\/[a-z])\/|(?:~|\$HOME|\$\{HOME\})\/|[A-Za-z]:\\Users\\)` +
+    `(?!${PATH_REST}${WORKTREE})(?!\\.\\.\\.|[…<*])[^\\s\`"')]${PATH_REST}`,
+  "g",
+);
+
 const PATTERNS: readonly (readonly [RecordAddressKind, RegExp])[] = [
   // The production host has no subdomain, and a `<branch>` placeholder is fine.
   ["preview-host", /\b[a-z0-9][a-z0-9-]*\.karasu(?:-docs)?\.pages\.dev\b/g],
-  // A name after the `/` is what makes it a session's path: `.claude/worktrees/`
-  // and `.claude/worktrees/<branch>` only say where worktrees go.
-  ["session-path", /(?<![\w-])(?:\.claude\/worktrees|\.worktrees)\/[\w.-][^\s`"')]*/g],
-  // A root that differs per machine, then a name. The lookbehind keeps
-  // `docs-site/home/en.md` out; a worktree path below the root is the row above's.
-  [
-    "machine-path",
-    /(?<![\w.-])(?:\/(?:workspaces|home|Users)\/|[A-Za-z]:\\Users\\)(?![^\s`"')]*\.?worktrees\/[\w.-])[\w.-][^\s`"')]*/g,
-  ],
+  ["session-path", new RegExp(WORKTREE + PATH_REST, "g")],
+  ["machine-path", MACHINE_PATH],
   ["dev-server-command", SERVER_SCRIPT],
   ["dev-server-command", SERVER_TOOL],
 ];

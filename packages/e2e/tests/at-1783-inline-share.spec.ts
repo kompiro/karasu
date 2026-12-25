@@ -123,9 +123,9 @@ deploy Production {
     const privateUrl = await readPrivateUrl(await openShareDialog(page));
     await openSharedUrl(page, opfs, privateUrl);
 
-    await drillInto(page, ["Service15", "Service15Domain08"]);
-    // The last use case of the last domain: nothing was cut off on the way down.
-    await expect(page.locator('svg [data-node-id="UseCase04"]')).toBeVisible();
+    await drillInto(page, ["Service15", "Service15Domain08", "UseCase04"]);
+    // The deepest level, at the last use case of the last domain.
+    await expect(page.locator('svg [data-node-id*="Table08"]')).toBeVisible();
 
     await openViewTab(page, "Deploy");
     await expect(page.locator('svg [data-node-id="Service15::app-server"]')).toBeVisible();
