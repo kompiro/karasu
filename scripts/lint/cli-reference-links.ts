@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { posix, resolve } from "node:path";
 import {
   bundledContent,
-  fenceScanner,
+  codeAt,
   REPOSITORY_BLOB_URL,
 } from "../../packages/cli/scripts/stage-reference.ts";
 import { REFERENCE_TOPICS } from "../../packages/cli/src/reference-topics.ts";
@@ -30,7 +30,7 @@ export interface Problem {
 }
 
 /** An inline link, or the definition a reference-style link points at (not a `[^1]:` footnote). */
-const LINK = /(?:\]\(|^ {0,3}\[(?!\^)[^\]]+\]:\s*)([^)\s]+)/g;
+const LINK = /(?:\]\(\s*|^ {0,3}\[(?!\^)[^\]]+\]:\s*)([^)\s]+)/gm;
 
 /** Every topic whose source is gone, and every rewritten link that leads nowhere. */
 export function check(repoRoot: string): Problem[] {
@@ -42,18 +42,17 @@ export function check(repoRoot: string): Problem[] {
       problems.push({ kind: "missing-source", source });
       continue;
     }
-    const inFence = fenceScanner();
-    for (const line of bundledContent(source, readFileSync(path, "utf8")).split("\n")) {
-      if (inFence(line)) continue;
-      for (const [, target] of line.matchAll(LINK)) {
-        const file = target.split("#")[0];
-        const resolves =
-          file === "" ||
-          (file.startsWith(REPOSITORY_BLOB_URL)
-            ? existsSync(resolve(repoRoot, file.slice(REPOSITORY_BLOB_URL.length)))
-            : /^[a-z][a-z0-9+.-]*:/i.test(file) || names.has(posix.normalize(file)));
-        if (!resolves) problems.push({ kind: "dangling-link", source, target });
-      }
+    const text = bundledContent(source, readFileSync(path, "utf8"));
+    const isCode = codeAt(text);
+    for (const { 1: target, index } of text.matchAll(LINK)) {
+      if (isCode(index)) continue;
+      const file = target.split("#")[0];
+      const resolves =
+        file === "" ||
+        (file.startsWith(REPOSITORY_BLOB_URL)
+          ? existsSync(resolve(repoRoot, file.slice(REPOSITORY_BLOB_URL.length)))
+          : /^[a-z][a-z0-9+.-]*:/i.test(file) || names.has(posix.normalize(file)));
+      if (!resolves) problems.push({ kind: "dangling-link", source, target });
     }
   }
   return problems;

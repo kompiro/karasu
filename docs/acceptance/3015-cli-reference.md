@@ -58,7 +58,21 @@ type: product
 
 ## 手動確認
 
-判定にエージェント本体が要る項目。このブランチで build した CLI を PATH に置き、karasu 以外の repo に `karasu skill install` した skill で見る。
+判定にエージェント本体が要る項目。karasu 以外の新しい git repo に次の 2 つのファイルを置き、このブランチから `pnpm pack` した `karasu` と `karasu-skills` を入れて `npx karasu skill install` し、そこで skill を起動する。
 
-- [ ] AT-I: `karasu-author` を起動すると、資料を repo の外に保存して読み、書いた `.krs` が `karasu check` を通る
-- [ ] AT-J: `reverse-architecture` を起動すると、subagent が保存した `syntax.md` と `notation-cookbook.md` を読める
+`README.md`:
+
+```md
+Small shop backend: customers search products and place orders. One Node service, one Postgres.
+```
+
+`schema.sql`:
+
+```sql
+CREATE TABLE products(sku text primary key, name text);
+CREATE TABLE stock(sku text references products(sku), qty int);
+CREATE TABLE orders(id serial primary key, user_id text, sku text references products(sku), status text);
+```
+
+- [ ] AT-I: `karasu-author` に「README.md と schema.sql から、最初のモデルを `index.krs` に書いて」と頼む。repo の外のディレクトリに 5 つの資料を保存し、そこの `syntax.md` を最後まで読んでから書く（ツールの呼び出しに保存先のパスが出る）。`npx karasu check index.krs` が終了コード 0 で終わり、repo に増えるのは `index.krs` だけである
+- [ ] AT-J: `reverse-architecture` に「この repo を .krs にして」と頼む。subagent への指示に、保存した `syntax.md` と `notation-cookbook.md` の絶対パスが入り、subagent がその 2 つを読む（ツールの呼び出しに同じパスが出る）。できた `.krs` に `npx karasu check` が終了コード 0 で終わる

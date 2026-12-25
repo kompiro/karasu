@@ -66,8 +66,19 @@ describe("the docs karasu reference prints (#3015)", () => {
     expect(check(root)).toEqual([]);
   });
 
-  it("read no link inside a fenced block", () => {
-    const root = fixture({ "docs/spec/syntax.md": "```md\n[a](../adr/1.md)\n```\n" });
-    expect(check(root)).toEqual([]);
+  it("read no link inside a fenced block or a code span, and the real one beside it", () => {
+    const fenced = "```md\n[a](../adr/1.md)\n```\n";
+    const span = "Write `[a](../adr/1.md)` for [`b`](../adr/2.md).\n";
+    const root = fixture({ "docs/spec/syntax.md": fenced + span });
+    expect(check(root).map((p) => p.target)).toEqual([
+      "https://github.com/kompiro/karasu/blob/main/docs/adr/2.md",
+    ]);
+  });
+
+  it("report a dead link whose target is on the next line", () => {
+    const root = fixture({ "docs/spec/syntax.md": "[a](\n../adr/1.md\n)\n" });
+    expect(check(root).map((p) => p.target)).toEqual([
+      "https://github.com/kompiro/karasu/blob/main/docs/adr/1.md",
+    ]);
   });
 });

@@ -138,9 +138,11 @@ renders clean and is quietly missing relations.
    - OpenAPI → `karasu translate --from openapi <file>` (usecases under a service)
    - DB schema → `karasu translate --from db <file>` (`database` / `table` blocks,
      and a provisional `domain` with the database's id, whose entities you split
-     among the real domains). By default a child table is folded into its root and
-     only named in the root's `description`; `--granularity table` declares every
-     table and emits no `domain`
+     among the real domains). By default some child tables are folded into their
+     root and only named in the root's `description`: one whose composite primary key
+     holds a foreign key to the parent beside a column of its own, and one named after
+     the parent (`order_items`) with a foreign key to it. `--granularity table`
+     declares every table and emits no `domain`
    - `wrangler.toml` (Cloudflare Workers) → `karasu translate --from wrangler <file>`.
      This adapter is richer than it looks: it derives the `system` / `service`
      from the worker name, maps every known binding (D1 → `database`, R2 →

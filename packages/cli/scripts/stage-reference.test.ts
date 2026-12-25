@@ -70,6 +70,18 @@ describe("bundledContent() (#3103)", () => {
     expect(bundledContent(SPEC, text)).toBe(text);
   });
 
+  it("leaves a code span alone, also one that wraps, but not code in a link's text", () => {
+    expect(bundledContent(SPEC, "`[a](../adr/1.md)`, ``x ` [b](../adr/1.md)``")).toBe(
+      "`[a](../adr/1.md)`, ``x ` [b](../adr/1.md)``",
+    );
+    expect(bundledContent(SPEC, "a `code\nspan` [b](../adr/1.md) `c`")).toBe(
+      `a \`code\nspan\` [b](${REPOSITORY_BLOB_URL}docs/adr/1.md) \`c\``,
+    );
+    expect(bundledContent(SPEC, "[`a`](../adr/1.md)")).toBe(
+      `[\`a\`](${REPOSITORY_BLOB_URL}docs/adr/1.md)`,
+    );
+  });
+
   it("closes a fence only on a matching fence line", () => {
     const text = [
       "~~~md",

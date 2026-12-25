@@ -22,8 +22,11 @@ export const STAGED_REFERENCE_DIR = join(CLI_ROOT, "dist/reference");
 /** Where a link to a file that is not bundled points instead. */
 export const REPOSITORY_BLOB_URL = "https://github.com/kompiro/karasu/blob/main/";
 
-/** A markdown link or image target: `](target)` or `](target "title")`. */
-const LINK_TARGET = /(\]\()([^)\s]+)((?:\s+"[^"]*")?\))/g;
+/** A markdown link or image target: `](target)` or `](target "title")`, also across a line break. */
+const LINK_TARGET = /(\]\(\s*)([^)\s]+)((?:\s+"[^"]*")?\s*\))/g;
+
+/** An inline code span: a run of backticks up to the next run of the same length, within a paragraph. */
+const CODE_SPAN = /(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?(?<!`)\1(?!`)/g;
 
 /**
  * A line-by-line scanner for fenced code blocks: returns whether each line it
@@ -32,7 +35,7 @@ const LINK_TARGET = /(\]\()([^)\s]+)((?:\s+"[^"]*")?\))/g;
  * it (CommonMark), so a `~~~` block may hold a line starting with three
  * backticks and a four-backtick block may hold a three-backtick one.
  */
-export function fenceScanner(): (line: string) => boolean {
+function fenceScanner(): (line: string) => boolean {
   let open: { char: string; length: number } | null = null;
   return (line) => {
     if (open === null) {
@@ -51,45 +54,65 @@ export function fenceScanner(): (line: string) => boolean {
 }
 
 /**
+ * Returns whether an offset of `content` is code: in a fenced block or an
+ * inline code span. A `](…)` there is example text, not a link.
+ */
+export function codeAt(content: string): (offset: number) => boolean {
+  const inFence = fenceScanner();
+  const ranges: Array<[start: number, end: number]> = [];
+  let start = 0;
+  // Fenced lines are blanked for the span search, so their backticks pair with nothing.
+  const prose = content
+    .split("\n")
+    .map((line) => {
+      const fenced = inFence(line);
+      if (fenced) ranges.push([start, start + line.length]);
+      start += line.length + 1;
+      return fenced ? " ".repeat(line.length) : line;
+    })
+    .join("\n");
+  for (const m of prose.matchAll(CODE_SPAN)) ranges.push([m.index, m.index + m[0].length]);
+  return (offset) => ranges.some(([from, to]) => offset >= from && offset < to);
+}
+
+/**
  * `source`'s contents as the bundled copy carries them (#3103).
  *
  * A relative link target (no scheme, not `#…`, not `/…`) is resolved against
  * the source's directory. When it names a bundled source, it points at that
  * sibling (unchanged when it already reads that way, as `./syntax.md`
- * does from `docs/spec/`); otherwise it points at the file on GitHub. Fenced
- * code blocks are left alone: a `](…)` there is example text, not a link.
+ * does from `docs/spec/`); otherwise it points at the file on GitHub. Code is
+ * left alone.
  */
 export function bundledContent(source: string, content: string): string {
   const sourceDir = posix.dirname(source);
   const bundledNames = new Map(REFERENCE_TOPICS.map((t) => [t.source, `${t.topic}.md`]));
-  const inFence = fenceScanner();
-  return content
-    .split("\n")
-    .map((line) => {
-      if (inFence(line)) return line;
-      return line.replace(LINK_TARGET, (whole, open: string, target: string, close: string) => {
-        if (
-          /^[a-z][a-z0-9+.-]*:/i.test(target) ||
-          target.startsWith("#") ||
-          target.startsWith("/")
-        ) {
-          return whole;
-        }
-        const hash = target.indexOf("#");
-        const path = hash === -1 ? target : target.slice(0, hash);
-        const anchor = hash === -1 ? "" : target.slice(hash);
-        const repoPath = posix.normalize(posix.join(sourceDir, path));
-        // Outside the repository: there is nothing to point at.
-        if (repoPath.startsWith("..")) return whole;
-        const sibling = bundledNames.get(repoPath);
-        if (sibling !== undefined) {
-          if (posix.normalize(path) === sibling) return whole;
-          return `${open}${sibling}${anchor}${close}`;
-        }
-        return `${open}${REPOSITORY_BLOB_URL}${repoPath}${anchor}${close}`;
-      });
-    })
-    .join("\n");
+  const isCode = codeAt(content);
+  return content.replace(
+    LINK_TARGET,
+    (whole, open: string, target: string, close: string, offset: number) => {
+      if (
+        isCode(offset) ||
+        /^[a-z][a-z0-9+.-]*:/i.test(target) ||
+        target.startsWith("#") ||
+        target.startsWith("/")
+      ) {
+        return whole;
+      }
+      const hash = target.indexOf("#");
+      const path = hash === -1 ? target : target.slice(0, hash);
+      const anchor = hash === -1 ? "" : target.slice(hash);
+      const repoPath = posix.normalize(posix.join(sourceDir, path));
+      // Outside the repository: there is nothing to point at.
+      if (repoPath.startsWith("..")) return whole;
+      const sibling = bundledNames.get(repoPath);
+      if (sibling !== undefined) {
+        if (posix.normalize(path) === sibling) return whole;
+        return `${open}${sibling}${anchor}${close}`;
+      }
+      return `${open}${REPOSITORY_BLOB_URL}${repoPath}${anchor}${close}`;
+    },
+  );
 }
 
 /** Replace `outDir` with every topic, built from the docs under `repoRoot`. */
