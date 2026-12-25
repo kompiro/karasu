@@ -9,7 +9,7 @@ You read the repository with your own tools, write one karasu model (`.krs`),
 validate it with the `check` tool, and draw it with the `show` tool.
 
 - Read the source yourself. Never send source code to the karasu tools: they
-  take only the `.krs` you wrote.
+  take the `.krs` you wrote. The one exception is `translate` (step 1).
 - Stop at domains. Do not model individual functions, tables or usecases.
 - If you cannot read the repository, say so and ask for access or an upload.
   Do not draw a model from what you remember about the project.
@@ -30,6 +30,12 @@ Answer:
 - Which outside systems does it call? Each is a `service … [external]`.
 - Which stores does it own? `database`, `queue`, `storage`.
 - What are the bounded contexts inside each service? Each is a `domain`.
+
+If the repository is public and has a compose, k8s, OpenAPI, SQL schema or
+`wrangler.toml` file, `translate` turns it into a `.krs` draft. Replace every
+password, token and key in the file first. Copy only what helps from the draft:
+it follows the file, not the bounded contexts. Skip this when the file is short
+enough to read. Never send a file from a private repository.
 
 Decide between `service` and `client` like this:
 
@@ -136,5 +142,31 @@ Call `show` with the same file. Then tell the user, briefly:
 - which parts are `@draft` or a guess, as questions they can answer
 - that they can ask for changes: edit the `.krs`, `check`, and `show` again
 
-If the user wants to keep the model, give them the `.krs` to save as
-`index.krs` in the repository.
+If the user wants to keep the model, call `fmt` once and give them the result to
+save as `index.krs` in the repository.
+
+## 5. Go deeper, only when the user asks
+
+To detail one domain, read its source again and add `usecase` and `entity`
+blocks inside it. `subtree` returns that domain alone, so you can work on it
+without the rest. A detailed domain looks like this:
+
+```krs
+domain Lending {
+  label "Lending"
+
+  usecase BorrowCopy {
+    label "Borrow a copy"
+  }
+  entity Loan {
+    label "Loan"
+    Loan -> Copy "lends"
+  }
+  entity Copy {
+    label "Copy"
+  }
+}
+```
+
+Then `check` and `show` the whole file. `coverage` lists the
+domains that are still thin. Do not use it on a model that stops at domains.

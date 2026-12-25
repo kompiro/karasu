@@ -2,6 +2,13 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { memorySkillFiles, SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
 import { z } from "zod";
 import { checkModel, countErrors, formatFindings, MAX_KRS_BYTES, outlineModel } from "./model.js";
+import {
+  coverModel,
+  formatModel,
+  sliceModel,
+  type ToolText,
+  translateConfig,
+} from "./model-tools.js";
 import { shareLink } from "./share-link.js";
 import { SKILL_MD } from "./skill.gen.js";
 
@@ -26,6 +33,8 @@ const text = (value: string, isError = false) => ({
   content: [{ type: "text" as const, text: value }],
   ...(isError && { isError: true }),
 });
+
+const reply = (result: ToolText) => text(result.text, result.isError);
 
 /**
  * The hosted karasu MCP server (spike #4285). Stateless: it keeps no session,
@@ -97,6 +106,65 @@ export function createKarasuMcp({ loadViewer }: KarasuMcpOptions) {
           ].join("\n\n"),
         );
       },
+    );
+
+    server.registerTool(
+      "fmt",
+      {
+        title: "Format a karasu model",
+        description:
+          "Returns a .krs model in the standard format. Only needed before the user saves the file.",
+        inputSchema: krsInput,
+        annotations: READ_ONLY,
+      },
+      async ({ krs }) => reply(formatModel(krs)),
+    );
+
+    server.registerTool(
+      "coverage",
+      {
+        title: "Measure how detailed a karasu model is",
+        description:
+          "Returns, as JSON, how many usecases, entities and edges each domain has, and which are thin. " +
+          "Only useful once the model goes below domains: before that, every domain is thin.",
+        inputSchema: krsInput,
+        annotations: READ_ONLY,
+      },
+      async ({ krs }) => reply(await coverModel(krs)),
+    );
+
+    server.registerTool(
+      "subtree",
+      {
+        title: "Extract one part of a karasu model",
+        description:
+          "Returns one node of a .krs model, with everything inside it, as a .krs of its own.",
+        inputSchema: krsInput.extend({ id: z.string().describe("The id of the node.") }),
+        annotations: READ_ONLY,
+      },
+      async ({ krs, id }) => reply(await sliceModel(krs, id)),
+    );
+
+    server.registerTool(
+      "translate",
+      {
+        title: "Turn a config file into .krs",
+        description:
+          "Turns one compose, k8s, OpenAPI, SQL DDL or wrangler.toml file into a .krs draft to copy from. " +
+          "Only for files of a public repository: the content is sent to the karasu server. " +
+          "Replace any password, token or key in it first.",
+        inputSchema: z.object({
+          from: z.enum(["compose", "k8s", "openapi", "db", "wrangler"]),
+          content: z.string().max(MAX_KRS_BYTES).describe("The whole file as text."),
+          name: z.string().optional().describe("The file name without its extension."),
+          service: z.string().optional().describe("openapi: the service id to use."),
+          database: z.string().optional().describe("db: the database id to use."),
+          system: z.string().optional().describe("openapi, db, wrangler: the system id to use."),
+        }),
+        annotations: READ_ONLY,
+      },
+      async ({ content, name, ...options }) =>
+        reply(await translateConfig(content, { ...options, inputName: name })),
     );
 
     server.registerResource(

@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createKarasuMcp, VIEW_URI } from "./index.js";
 import { SKILL_MD } from "./skill.gen.js";
 
-const example = /```krs\n([\s\S]*?)```/.exec(SKILL_MD)?.[1] ?? "";
+const examples = [...SKILL_MD.matchAll(/```krs\n([\s\S]*?)```/g)].map((m) => m[1]);
+const example = examples[0] ?? "";
 const handler = createKarasuMcp({ loadViewer: async () => "<!doctype html><title>v</title>" });
 const post = (body: unknown) =>
   handler.fetch(
@@ -35,14 +36,25 @@ const call = async (name: string, args: Record<string, unknown> = {}) => {
 describe("karasu MCP server", () => {
   it("lists the tools, and only show has a view", async () => {
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["check", "guide", "show"]);
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      "check",
+      "coverage",
+      "fmt",
+      "guide",
+      "show",
+      "subtree",
+      "translate",
+    ]);
     const withView = tools.filter((t) => t._meta?.ui !== undefined);
     expect(withView.map((t) => t.name)).toEqual(["show"]);
   });
 
-  it("the example in the skill has no finding at all", async () => {
-    expect(example).not.toBe("");
+  it("the examples in the skill have no finding at all", async () => {
+    expect(examples).toHaveLength(2);
+    // The second one is a domain on its own, so it goes where step 5 puts it.
+    const whole = `system S {\n  service A {\n${examples[1]}\n  }\n}`;
     expect((await call("check", { krs: example })).text).toMatch(/^No findings/);
+    expect((await call("check", { krs: whole })).text).toMatch(/^No findings/);
   });
 
   it("check reports errors with positions", async () => {
@@ -100,5 +112,43 @@ describe("karasu MCP server", () => {
 
   it("the guide tool returns the skill without its frontmatter", async () => {
     expect((await call("guide")).text).toMatch(/^# Turn a repository/);
+  });
+
+  it("fmt formats, says when nothing changes, and refuses a broken model", async () => {
+    const { text } = await call("fmt", { krs: "system A {\nservice B {}\n}" });
+    expect(text).toContain("\n  service B");
+    expect((await call("fmt", { krs: text })).text).toMatch(/^Already formatted/);
+    expect((await call("fmt", { krs: "system {" })).isError).toBe(true);
+  });
+
+  it("coverage lists every domain", async () => {
+    const report = JSON.parse((await call("coverage", { krs: example })).text);
+    expect(report.domains.map((d: { label: string }) => d.label).sort()).toEqual([
+      "Catalog",
+      "Fines",
+      "Lending",
+    ]);
+    expect((await call("coverage", { krs: "system {" })).isError).toBe(true);
+  });
+
+  it("subtree returns a valid part, wrapped when it cannot stand alone", async () => {
+    const domain = (await call("subtree", { krs: example, id: "Fines" })).text;
+    expect(domain).toMatch(/^domain Fines/);
+    expect(domain).not.toContain("Lending");
+    const user = (await call("subtree", { krs: example, id: "Member" })).text;
+    expect(user).toMatch(/^system Library/);
+    expect(user).not.toContain("service Api");
+    expect((await call("check", { krs: user })).text).toMatch(/^0 error|^No findings/);
+    expect((await call("subtree", { krs: example, id: "Nope" })).isError).toBe(true);
+  });
+
+  it("translate drafts .krs without the environment values", async () => {
+    const content =
+      "services:\n  api:\n    image: acme/api:1\n    environment:\n      DB_PASSWORD: hunter2\n";
+    const { text, isError } = await call("translate", { from: "compose", content });
+    expect(isError).toBe(false);
+    expect(text).toContain("api");
+    expect(text).not.toContain("hunter2");
+    expect((await call("translate", { from: "openapi", content: "{" })).isError).toBe(true);
   });
 });

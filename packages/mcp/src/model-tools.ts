@@ -1,0 +1,100 @@
+import {
+  compileProject,
+  createEmptyKrsFile,
+  extractCoverage,
+  format,
+  FormatError,
+  InMemoryFileSystemProvider,
+  type KrsNode,
+  serializeKrsFile,
+  type ServiceNode,
+  type SystemNode,
+  type DomainNode,
+  translateInfraConfig,
+  type TranslateInfraOptions,
+} from "@karasu-tools/core";
+
+/** Text for the agent; `isError` when it has to change its input and retry. */
+export interface ToolText {
+  text: string;
+  isError?: boolean;
+}
+
+const ENTRY = "/index.krs";
+const refuse = (text: string): ToolText => ({ text, isError: true });
+
+async function compile(krs: string) {
+  const fs = new InMemoryFileSystemProvider();
+  await fs.writeFile(ENTRY, krs);
+  const result = await compileProject(ENTRY, fs, { diagramType: "system" });
+  if (result.diagramType !== "system") return undefined;
+  return result.diagnostics.some((d) => d.severity === "error") ? undefined : result;
+}
+
+const BROKEN = "The model has errors. Call check and fix them first.";
+
+/** `karasu fmt`, on one file. */
+export function formatModel(krs: string): ToolText {
+  try {
+    const formatted = format(krs);
+    // Sending an unchanged model back would only cost the agent context.
+    return { text: formatted === krs ? "Already formatted. Keep your file." : formatted };
+  } catch (error) {
+    if (error instanceof FormatError) return refuse(`${BROKEN} ${error.message}`);
+    throw error;
+  }
+}
+
+/** `karasu coverage --format json`, on one file. */
+export async function coverModel(krs: string): Promise<ToolText> {
+  const result = await compile(krs);
+  if (!result) return refuse(BROKEN);
+  return { text: JSON.stringify(extractCoverage(result.systems, {}, result.physicalTargets)) };
+}
+
+/**
+ * `karasu subtree`, on one file. The lookup is a reduced copy of
+ * `packages/cli/src/subtree.ts`; a real server would move that one to core.
+ */
+export async function sliceModel(krs: string, id: string): Promise<ToolText> {
+  const result = await compile(krs);
+  if (!result) return refuse(BROKEN);
+  const chains: KrsNode[][] = [];
+  const walk = (node: KrsNode, ancestors: KrsNode[]): void => {
+    const chain = [...ancestors, node];
+    if (node.id === id) chains.push(chain);
+    for (const child of node.children) walk(child, chain);
+  };
+  for (const system of result.systems) walk(system, []);
+  if (chains.length === 0) return refuse(`No node has the id "${id}".`);
+  if (chains.length > 1) {
+    const paths = chains.map((chain) => `- ${chain.map((n) => n.id).join(" > ")}`);
+    return refuse(`The id "${id}" is ambiguous:\n${paths.join("\n")}`);
+  }
+
+  const chain = chains[0];
+  const file = createEmptyKrsFile();
+  let node = chain[chain.length - 1];
+  for (let i = chain.length - 1; i >= 0; i--) {
+    if (i < chain.length - 1) node = { ...chain[i], children: [node], edges: [] } as KrsNode;
+    if (node.kind === "system") file.systems.push(node as SystemNode);
+    else if (node.kind === "service") file.services.push(node as ServiceNode);
+    else if (node.kind === "domain") file.domains.push(node as DomainNode);
+    else continue;
+    break;
+  }
+  return { text: serializeKrsFile(file) };
+}
+
+/** `karasu translate`: the one tool whose input comes from the repository. */
+export async function translateConfig(
+  content: string,
+  options: TranslateInfraOptions,
+): Promise<ToolText> {
+  try {
+    const { krs, warnings } = await translateInfraConfig(content, options);
+    return { text: [krs, ...warnings.map((w) => `Warning: ${w}`)].join("\n") };
+  } catch (error) {
+    return refuse(`Cannot translate: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
