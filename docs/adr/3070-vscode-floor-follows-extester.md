@@ -26,7 +26,7 @@ assumptions:
   - 同値の規則と「最新に追随」: [ADR-2562](2562-dependabot-triage-2026-08-17.md)（本 ADR は「最新に追随」だけを改める）
   - `vscode-max` の上限: [ADR-2782](2782-vscode-floor-capped-by-extester.md)（本 ADR は floor を動かす起点を決める）
   - 差し替え PR: [ADR-2474](2474-dependabot-replacement-pr-vocabulary.md)
-  - 最初の適用: [#4232](https://github.com/kompiro/karasu/pull/4232)（ExTester 8.32.0 と floor 1.150、[ADR-4230](4230-dependabot-triage-2026-12-21.md)）
+  - ExTester と floor を 1 本の差し替え PR で動かした前例: [#3225](https://github.com/kompiro/karasu/pull/3225)（8.28.1 と 1.140）、[#4232](https://github.com/kompiro/karasu/pull/4232)（8.32.0 と 1.150、[ADR-4230](4230-dependabot-triage-2026-12-21.md)）
 
 ## 背景
 
@@ -38,14 +38,14 @@ assumptions:
 同値の検査で必ず落ち、多くは `vscode-max` も超えていた。2026-09-28 から 11-23 までに 4 件（#2973、#3739、#3852、#3900）を、
 floor を動かせないまま close した。
 
-逆に、動かせる時期には見落とした。ExTester 8.29.0 から 8.31.0（`vscode-max` 1.147 から 1.149）は bot PR のまま
-マージし、floor は 1.140 に残った。そのあいだ、WebView E2E は floor より 7 版以上新しい VS Code だけで走っていた
+ExTester の側が動いたときの扱いも決まっていなかった。8.29.0（`vscode-max` 1.147）の bump では、ExTester だけを採用し、
+floor の扱いは #3070 で決めるとした。8.30.0 と 8.31.0 も bot PR のままマージし、floor は 1.140 に残った。そのあいだ、WebView E2E は floor より 7 版以上新しい VS Code だけで走っていた
 （[ADR-3965](3965-dependabot-triage-2026-11-30.md)）。
 
 ## 決定
 
-**floor は、cooldown 7 日を満たした `@types/vscode` のうち、ExTester の `vscode-max` 以下で最も新しい版とする。
-動かすのは `vscode-extension-tester` の bump をトリアージするときだけで、最新の `@types/vscode` は追わない。**
+**floor は `vscode-extension-tester` の bump をトリアージするときにだけ動かす。そのとき、cooldown 7 日を満たした
+`@types/vscode` のうち、ExTester の `vscode-max` 以下で最も新しい版に合わせる。最新の `@types/vscode` は追わない。**
 
 1. ExTester の bump で条件に当てはまる新しい版があれば、ExTester と floor を 1 コミットで動かす差し替え PR で入れる。
    無ければ bot PR をそのままマージする。手順は `.claude/rules/dependabot.md` が持つ
@@ -56,8 +56,10 @@ ADR-2562 の同値の規則と、`.vscode-test.mjs` が stable を追うこと�
 
 ## 理由
 
-- **ExTester の bump は、floor を動かせるかが決まる唯一の時点である。** 上限はそこでしか動かない。`@types/vscode` の公開を
-  起点にすると、上限が追いつく前の提案を毎回 close することになる
+- **上限が動くのは ExTester の bump のときだけである。** `@types/vscode` の公開を起点にすると、上限が追いつく前の提案を
+  毎回 close することになる
+- **条件に合う `@types/vscode` が bump の後に出ても、次の bump まで待つ。** ExTester は 11 月下旬から 1〜2 週間おきに出て
+  いるので、受け入れられる遅れである。ExTester の公開が止まれば floor も止まる
 - **floor は VS Code の stable より少し遅れるが、失うものは小さい。** 新しい VS Code での動作は `.vscode-test.mjs` の
   stable が確かめている。floor が決めるのは、型検査に使う API の版と、入れられる最も古い VS Code である
 - **`ignore` は `update-types` を付けて書く。** GitHub の文書は `ignore` を security update にも効くオプションとしている。
@@ -97,7 +99,8 @@ ADR-2562 の同値の規則と、`.vscode-test.mjs` が stable を追うこと�
 
 ### 名前だけの `ignore` を書く
 
-短いが、GitHub の文書の説明では security update も止まる。
+GitHub の文書では、`ignore` は security update にも効く。dependabot-core の実装では、名前だけの `ignore` は security update の
+ときに何も止めない。文書と実装が食い違うので、どちらの読み方でも version update だけが対象になる書き方を選んだ。
 
 ### ADR-2562 を supersede する
 

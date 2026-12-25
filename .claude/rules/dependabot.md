@@ -69,6 +69,9 @@ npm view @types/vscode time --json
 - 今の floor より新しい版が条件に当てはまる: bot PR は close し、ExTester の bump と
   floor の引き上げを 1 コミットにした差し替え PR で入れる。lock の `@types/vscode` も
   floor と同じ版にする（caret のまま解決し直すと `vscode-max` より新しい版が入りうる）。
+  `grep '@types/vscode@' pnpm-lock.yaml` に floor 以外の版が出たら、lock の
+  `@types/vscode` の specifier / version / resolution の行だけを floor の版に書き換え、
+  `pnpm install --frozen-lockfile` が通ることを確かめる。
   `karasu-vscode` の changeset（minor）を付ける
 - 当てはまる版が無い: bot PR をそのままマージする。`@types/vscode` には欠番があるので、
   `vscode-max` と同じ版が無いことは珍しくない
