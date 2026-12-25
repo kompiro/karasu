@@ -69,7 +69,9 @@ export function drawDeploys(): void {
   deploy('system S { service s {} }\ndeploy D { store a { type "T" image "I" realizes s } }');
   deploy('system S { service s {} }\ndeploy D { store a { type "T" runtime "" realizes s } }');
   deploy('system S { service s {} }\ndeploy D { store a { runtime "" realizes s } }');
-  const unnamed = { emptyLabels: { deployJobBand: "", deployUnclassified: "", deployTitle: "" } };
+  const unnamed = {
+    emptyLabels: { deployJobBand: "", deployUnclassified: "", deployTitle: "" },
+  };
   deploy(
     units(2, () => "u", 2, "job"),
     unnamed,
@@ -156,12 +158,18 @@ function organizations(
     change?.(styles);
     for (const path of [[], ...paths]) {
       const slice = extractOrgView(file.organizations, path);
-      renderOrgView(slice, styles, display, links, { legends: file.legends, ...options });
+      renderOrgView(slice, styles, display, links, {
+        legends: file.legends,
+        ...options,
+      });
     }
     return styles;
   });
   const expanded = new Set(teams.map((team) => team.id));
-  renderOrgTreeView(file.organizations, expanded, { styles: drawn[0], ...options });
+  renderOrgTreeView(file.organizations, expanded, {
+    styles: drawn[0],
+    ...options,
+  });
 }
 
 export function drawOrganizations(): void {
@@ -196,7 +204,12 @@ export function drawOrganizations(): void {
 type Report = Parameters<typeof renderTeamDependencyGraph>[0];
 
 export function drawTeamGraphs(): void {
-  const none = { teams: [], dependencies: [], unowned: [], overlaps: [] } as unknown as Report;
+  const none = {
+    teams: [],
+    dependencies: [],
+    unowned: [],
+    overlaps: [],
+  } as unknown as Report;
   const some = {
     ...none,
     teams: [{ id: "a", path: "O.a" }],
@@ -204,8 +217,12 @@ export function drawTeamGraphs(): void {
     overlaps: [1, 2],
   } as unknown as Report;
   for (const label of ["", "none <&>", "x".repeat(90)]) {
-    renderTeamDependencyGraph(none, { emptyStateLabels: { orgNoTeams: label } });
-    renderTeamDependencyGraph(some, { emptyStateLabels: { teamDependencyOverlap: label } });
+    renderTeamDependencyGraph(none, {
+      emptyStateLabels: { orgNoTeams: label },
+    });
+    renderTeamDependencyGraph(some, {
+      emptyStateLabels: { teamDependencyOverlap: label },
+    });
   }
   renderTeamDependencyGraph(some, {
     emptyStateLabels: { teamDependencyOverlap: "{count} {count} $&" },
@@ -224,7 +241,12 @@ export function drawMatrices(): void {
   for (const code of codes) {
     const label = String.fromCodePoint(code).repeat(40);
     // A cell that is written to and says nothing else, in a row and a column without totals.
-    const cell = { recognized: new Set(), hasUnknown: false, unknownVerbs: [], declared: false };
+    const cell = {
+      recognized: new Set(),
+      hasUnknown: false,
+      unknownVerbs: [],
+      declared: false,
+    };
     const matrix = {
       rows: [{ usecaseId: "u", label }],
       columns: [{ resourceId: "r", label, external: false }],

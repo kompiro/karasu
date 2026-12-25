@@ -14,7 +14,9 @@ function ownOptions(options: Json | undefined): Json | undefined {
 
 export function captureDeploy(args: unknown[]): { args: unknown[] } {
   const [slice, styles, display, options] = args as [unknown, Json, unknown, Json | undefined];
-  return { args: [slice, ownStyles(styles, slice), display, ownOptions(options)] };
+  return {
+    args: [slice, ownStyles(styles, slice), display, ownOptions(options)],
+  };
 }
 
 /** A test's own call of `layoutDeploy()`, as the call of `renderDeploy()` that lays out the same. */
@@ -65,7 +67,10 @@ export function captureOrgTree(args: unknown[]): { args: unknown[] } {
     args: [
       organizations,
       expanded,
-      options && { ...options, ...(styles && { styles: ownStyles(styles, organizations) }) },
+      options && {
+        ...options,
+        ...(styles && { styles: ownStyles(styles, organizations) }),
+      },
     ],
   };
 }

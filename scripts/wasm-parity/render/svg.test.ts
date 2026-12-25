@@ -36,7 +36,9 @@ describe("svgParts", () => {
   it("weighs a scale more than a coordinate", () => {
     expect(svgParts('<g transform="translate(3,4) scale(1.5,2)">')).toEqual([
       {
-        g: { transform: ["translate(", 3, ",", 4, ") scale(", 150, ",", 200, ")"] },
+        g: {
+          transform: ["translate(", 3, ",", 4, ") scale(", 150, ",", 200, ")"],
+        },
         order: "transform",
       },
     ]);

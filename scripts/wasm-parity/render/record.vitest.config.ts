@@ -20,15 +20,16 @@ export default defineConfig({
         const file = id.split("?")[0] ?? "";
         let out = code;
         const sources = Object.entries(RENDER_UNITS).flatMap(([unit, { also, ...own }]) =>
-          [own, ...(also ? [also] : [])].map((source) => ({ unit, ...source })),
+          [own, ...(also ?? [])].map((source) => ({ unit, ...source })),
         );
-        for (const { unit, module, name } of sources) {
+        for (const { unit, module, name, isPrivate } of sources) {
+          if (module === undefined || name === undefined) continue;
           if (!file.endsWith(`/packages/core/src/${module}`)) continue;
-          const head = `export function ${name}(`;
+          const head = `${isPrivate ? "" : "export "}function ${name}(`;
           if (out.split(head).length !== 2) throw new Error(`${module} has no single "${head}"`);
           out =
             out.replace(head, `function ${name}__original(`) +
-            `\nexport function ${name}(...args: Parameters<typeof ${name}__original>): ReturnType<typeof ${name}__original> {` +
+            `\n${isPrivate ? "" : "export "}function ${name}(...args: Parameters<typeof ${name}__original>): ReturnType<typeof ${name}__original> {` +
             `\n  const done = (globalThis as any).__karasuRecord?.(${JSON.stringify(unit)}, args, ${JSON.stringify(name)});` +
             `\n  const value = ${name}__original(...args);\n  done?.();\n  return value;\n}\n`;
         }

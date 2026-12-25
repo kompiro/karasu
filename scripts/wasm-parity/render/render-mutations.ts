@@ -40,7 +40,11 @@ export function mutateRender(args: unknown[], random: Random): void {
       if (groupBy === undefined) delete options().groupBy;
       else options().groupBy = groupBy;
     },
-    () => (options().collapsedCategories = { $: "Set", v: of([["external"], ["infra"], []]) }),
+    () =>
+      (options().collapsedCategories = {
+        $: "Set",
+        v: of([["external"], ["infra"], []]),
+      }),
   ];
   if (anyCards.length > 0) {
     changes.push(
@@ -120,7 +124,11 @@ export function mutateRender(args: unknown[], random: Random): void {
       () => {
         for (let i = 1 + random(6); i > 0; i--) {
           const { sameObject: _, ...edge } = of(edges);
-          edges.push({ ...edge, from: of(cards)?.id ?? edge.from, to: of(cards)?.id ?? edge.to });
+          edges.push({
+            ...edge,
+            from: of(cards)?.id ?? edge.from,
+            to: of(cards)?.id ?? edge.to,
+          });
         }
       },
       () => {

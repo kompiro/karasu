@@ -5,6 +5,7 @@
 //   pnpm wasm-parity:render --unit crossing-marks   one unit
 //   pnpm wasm-parity:render --show 123              arguments and both values of one public input
 //   pnpm wasm-parity:render --self-test             the check itself
+//   pnpm wasm-parity:model ...                      the same for the units of the whole model
 //
 // Numbers may differ by one rounding step (compare.ts); everything else is equal,
 // but for a few near ties (`nearTies`).
@@ -29,11 +30,12 @@ import {
 import { differences } from "./compare.ts";
 import { buildRenderCorpus, nudged } from "./corpus.ts";
 import { RENDER_FAULTS } from "./faults.ts";
-import { readLines, writeLines } from "./lines.ts";
+import { headOf, inputLine, readLines, writeLines, writeText, type Head } from "./lines.ts";
 import { plantRule, RULES, widerText } from "./rules.ts";
-import { RENDER_UNITS, type Answer, type RenderInput, type RenderUnit } from "./units.ts";
+import { FAMILIES, RENDER_UNITS, type Answer, type RenderInput, type RenderUnit } from "./units.ts";
 
-const UNITS = Object.keys(RENDER_UNITS) as RenderUnit[];
+const FAMILY = process.argv.includes("--model") ? "model" : "drawing";
+const UNITS = FAMILIES[FAMILY]!;
 /** How often a near tie may be the reason for a difference: once in this many inputs of a unit. */
 const TIES_ONE_IN = 2000;
 /** How many slightly moved copies of an input decide whether it is a near tie. */
@@ -43,9 +45,17 @@ const PLACED: readonly RenderUnit[] = ["crossing-marks", "label-placement", "rou
 /** By how much text is made wider for the others. */
 const WIDER = [1e-9, 1e-10, 1e-11, 1e-12, 3e-13].flatMap((share) => [share, -share]);
 const SHARDS = Math.min(6, availableParallelism());
+const isOwn = ({ units }: { units: RenderUnit[] }) => units.some((unit) => UNITS.includes(unit));
+const FAULTS = Object.entries(RENDER_FAULTS).filter(([, fault]) => isOwn(fault));
+const OWN_RULES = Object.entries(RULES).filter(([, { unit }]) => UNITS.includes(unit));
 const ownFile = (name: string) => readFileSync(join(import.meta.dirname, name), "utf8");
 
-type Answers = (Answer | undefined)[];
+/** The answers as the JSON they came in: most are never read, and parsed they take several times the memory. */
+type Answers = (string | undefined)[];
+const parsed = (answer: string | undefined) =>
+  answer === undefined ? undefined : (JSON.parse(answer) as Answer);
+const isValue = (answer: string | undefined): answer is `{"value":${string}` =>
+  answer?.startsWith('{"value":') ?? false;
 
 function recording(): string {
   const read = ["packages/core/src", "examples", "docs/acceptance"];
@@ -59,8 +69,11 @@ function recording(): string {
       "record.vitest.config.ts",
       ...[1, 2, 3, 4, "reviewed"].map((name) => `models-${name}.record.ts`),
       "models.ts",
+      "model-calls.ts",
       "random-model.ts",
       "random-views.ts",
+      "random-whole.ts",
+      "reviewed-now.ts",
       "reviewed-cases.ts",
       "reviewed-changes.ts",
       "reviewed-cases.json",
@@ -86,7 +99,7 @@ function recording(): string {
 function child(side: string, corpusFile: string, selection: string, units: string[] = UNITS) {
   const dir = mkdtempSync(join(tmpdir(), "wasm-parity-render-"));
   const out = join(dir, "out.jsonl");
-  return new Promise<[number, Answer][]>((resolve, reject) => {
+  return new Promise<[number, string][]>((resolve, reject) => {
     const process_ = spawn(
       process.execPath,
       [
@@ -106,7 +119,12 @@ function child(side: string, corpusFile: string, selection: string, units: strin
       if (code !== 0)
         reject(new Error(`the ${side.split("|")[0]} side ended with ${signal ?? code}`));
       else {
-        resolve([...readLines(out)].map((line) => JSON.parse(line) as [number, Answer]));
+        resolve(
+          Array.from(readLines(out), (line): [number, string] => {
+            const comma = line.indexOf(",");
+            return [Number(line.slice(1, comma)), line.slice(comma + 1, -1)];
+          }),
+        );
       }
       rmSync(dir, { recursive: true, force: true });
     });
@@ -124,16 +142,16 @@ async function answers(side: string, corpusFile: string, units = UNITS): Promise
 
 interface Corpus {
   file: string;
-  inputs: RenderInput[];
+  inputs: Head[];
   expected: Answers;
 }
 
 async function corpusOf(reference: string): Promise<Corpus> {
   const recorded = recording();
-  const inputs = buildRenderCorpus(recorded, hiddenKey());
   const makers = [
     "corpus.ts",
     "render-mutations.ts",
+    "model-mutations.ts",
     "render-call.ts",
     "lines.ts",
     "view-mutations.ts",
@@ -143,27 +161,39 @@ async function corpusOf(reference: string): Promise<Corpus> {
     "generated-trunks.ts",
     "../corpus.ts",
   ].map(ownFile);
-  const file = join(CACHE, `corpus-render-${hashOf(recorded, hiddenKey(), ...makers)}.jsonl`);
-  if (!existsSync(file)) writeLines(file, inputs);
+  const file = join(CACHE, `corpus-${FAMILY}-${hashOf(recorded, hiddenKey(), ...makers)}.jsonl`);
+  if (!existsSync(file)) {
+    writeLines(file, buildRenderCorpus(recorded, hiddenKey(), UNITS).map(inputLine));
+  }
+  const inputs = Array.from(readLines(file), headOf);
   const own = [
     "child.ts",
     "units.ts",
     "routing.ts",
     "render-call.ts",
+    "model-calls.ts",
     "core-parts.ts",
     "encode.ts",
   ].map(ownFile);
   const key = hashOf(file, REFERENCE, process.version, ...own);
-  const expectedFile = join(CACHE, `expected-render-${key}.jsonl`);
-  if (!existsSync(expectedFile)) writeLines(expectedFile, await answers(reference, file));
-  const expected = [...readLines(expectedFile)].map((line) => JSON.parse(line) as Answer);
+  const expectedFile = join(CACHE, `expected-${FAMILY}-${key}.jsonl`);
+  if (!existsSync(expectedFile)) {
+    const found = await answers(reference, file);
+    writeText(
+      expectedFile,
+      Array.from(found, (answer, i) => {
+        if (answer === undefined) throw new Error(`no answer for ${i}`);
+        return answer;
+      }),
+    );
+  }
+  const expected = [...readLines(expectedFile)];
   // A changed call may be one the TypeScript version cannot take; a recorded one must not be.
   const broken = inputs.findIndex(
-    ({ kind }, i) =>
-      (kind === "recorded" || kind === "reviewed") && !("value" in (expected[i] ?? {})),
+    ({ kind }, i) => (kind === "recorded" || kind === "reviewed") && !isValue(expected[i]),
   );
   if (broken !== -1) {
-    throw new Error(`no expected value for ${broken}: ${JSON.stringify(expected[broken])}`);
+    throw new Error(`no expected value for ${broken}: ${expected[broken]}`);
   }
   return { file, inputs, expected };
 }
@@ -171,18 +201,18 @@ async function corpusOf(reference: string): Promise<Corpus> {
 /** Where one answer differs from the expected one; nothing when they agree. */
 function mismatch(
   unit: RenderUnit,
-  expected: Answer | undefined,
-  actual: Answer | undefined,
+  expected: string | undefined,
+  actual: string | undefined,
 ): string[] {
   // Nothing to compare with: the port only has to come back, with a value or an error.
-  if (expected === undefined || !("value" in expected)) return actual === undefined ? ["."] : [];
-  if (actual === undefined || !("value" in actual)) {
-    return [`(no value): ${JSON.stringify(actual).slice(0, 300)}`];
-  }
-  return (RENDER_UNITS[unit].compare ?? differences)(expected.value, actual.value);
+  if (!isValue(expected)) return actual === undefined ? ["."] : [];
+  if (!isValue(actual)) return [`(no value): ${actual?.slice(0, 300)}`];
+  if (expected === actual) return [];
+  const [a, b] = [expected, actual].map((text) => (JSON.parse(text) as { value: unknown }).value);
+  return (RENDER_UNITS[unit].compare ?? differences)(a, b);
 }
 
-const tiesAllowed = (inputs: RenderInput[], unit: RenderUnit) =>
+const tiesAllowed = (inputs: Head[], unit: RenderUnit) =>
   Math.floor(inputs.filter((input) => input.unit === unit).length / TIES_ONE_IN);
 
 /**
@@ -209,22 +239,25 @@ async function nearTies(corpus: Corpus, reference: string, actual: Answers): Pro
   });
   if (asked.length === 0) return ties;
   const dir = mkdtempSync(join(tmpdir(), "wasm-parity-ties-"));
+  const wanted = new Set(asked);
+  const whole = new Map<number, RenderInput>();
+  let at = 0;
+  for (const line of readLines(corpus.file)) {
+    if (wanted.has(at)) whole.set(at, JSON.parse(line) as RenderInput);
+    at++;
+  }
   try {
     const file = join(dir, "nudged.jsonl");
-    const judge = (i: number, answer: Answer | undefined) => {
-      if (
-        answer !== undefined &&
-        "value" in answer &&
-        mismatch(inputs[i]!.unit, answer, actual[i]).length === 0
-      ) {
+    const judge = (i: number, answer: string | undefined) => {
+      if (isValue(answer) && mismatch(inputs[i]!.unit, answer, actual[i]).length === 0) {
         ties.add(i);
       }
     };
     const placed = asked.filter((i) => PLACED.includes(inputs[i]!.unit));
     const copies = placed.flatMap((i) =>
       Array.from({ length: NUDGES }, (_, n) => ({
-        ...inputs[i],
-        args: nudged(inputs[i]?.args, `${i} ${n}`),
+        ...whole.get(i)!,
+        args: nudged(whole.get(i)?.args, `${i} ${n}`),
       })),
     );
     writeLines(file, copies);
@@ -236,13 +269,13 @@ async function nearTies(corpus: Corpus, reference: string, actual: Answers): Pro
     const others = asked.filter((i) => !placed.includes(i));
     writeLines(
       file,
-      others.map((i) => inputs[i]),
+      others.map((i) => whole.get(i)),
     );
     for (const [n, share] of others.length > 0 ? WIDER.entries() : []) {
       const into = join(dir, String(n));
       widerText(referenceCore(), into, share);
       const found = await child(`typescript|${into}`, file, "0/1");
-      for (const [at, answer] of found) judge(others[at]!, answer);
+      for (const [place, answer] of found) judge(others[place]!, answer);
     }
     return ties;
   } finally {
@@ -258,7 +291,7 @@ function report(
 ): number {
   const rows: Record<string, Record<string, number>> = {};
   const groups = new Map<string, { count: number; first: number; example: string }>();
-  const size = (i: number) => JSON.stringify(inputs[i]?.args).length;
+  const size = (i: number) => inputs[i]!.size;
   let bad = 0;
   inputs.forEach(({ unit, kind, hidden }, i) => {
     if (!units.includes(unit)) return;
@@ -311,12 +344,12 @@ async function selfTest(corpus: Corpus, reference: string): Promise<boolean> {
     );
   const same = differs(await answers(reference, corpus.file)).length;
   console.log(`TypeScript against itself: ${same} of ${corpus.inputs.length} differ (expected 0)`);
-  const seen = await inTurn(SHARDS, Object.entries(RENDER_FAULTS), async ([name, { units }]) => {
+  const seen = await inTurn(SHARDS, FAULTS, async ([name, { units }]) => {
     const found: Answers = [];
     const side = `${reference}|${name}`;
     for (const [i, a] of await child(side, corpus.file, "0/4", units)) found[i] = a;
     const bad = differs(found);
-    const missed = units.filter((unit) => !bad.includes(unit));
+    const missed = units.filter((unit) => UNITS.includes(unit) && !bad.includes(unit));
     console.log(
       missed.length === 0
         ? `seen in ${bad.length}: ${name}`
@@ -326,7 +359,7 @@ async function selfTest(corpus: Corpus, reference: string): Promise<boolean> {
   });
   const work = mkdtempSync(join(tmpdir(), "wasm-parity-rules-"));
   try {
-    const reached = await inTurn(SHARDS, Object.entries(RULES), async ([name, rule], n) => {
+    const reached = await inTurn(SHARDS, OWN_RULES, async ([name, rule], n) => {
       const { unit, kind } = rule;
       const into = join(work, String(n));
       plantRule(referenceCore(), into, name);
@@ -334,7 +367,7 @@ async function selfTest(corpus: Corpus, reference: string): Promise<boolean> {
       const inputs = kind === undefined ? unit : `${unit}/${kind}`;
       for (const [i, a] of await child(`typescript|${into}`, corpus.file, "0/1", [inputs])) {
         // A copy that cannot run has noticed nothing.
-        if ("value" in a) found[i] = a;
+        if (isValue(a)) found[i] = a;
       }
       const count = differs(found).length;
       // More than near ties could explain away.
@@ -354,6 +387,7 @@ async function main(): Promise<number> {
       unit: { type: "string", multiple: true },
       show: { type: "string" },
       "self-test": { type: "boolean", default: false },
+      model: { type: "boolean", default: false },
       port: { type: "string", default: join(ROOT, "packages/core-wasm") },
     },
   });
@@ -368,16 +402,23 @@ async function main(): Promise<number> {
 
   if (values.show !== undefined) {
     const i = Number(values.show);
-    const input = corpus.inputs[i];
-    if (input === undefined || input.hidden)
+    const head = corpus.inputs[i];
+    if (head === undefined || head.hidden)
       throw new Error(`input ${values.show} does not exist or is hidden`);
     const total = corpus.inputs.length;
     const [found] = await child(port, corpus.file, `${i}/${total}`);
     const actual = found?.[1];
     const expected = corpus.expected[i];
+    const differ = mismatch(head.unit, expected, actual);
+    const line = [...readLines(corpus.file)][i]!;
     console.log(
       JSON.stringify(
-        { input, expected, actual, differ: mismatch(input.unit, expected, actual) },
+        {
+          input: JSON.parse(line) as RenderInput,
+          expected: parsed(expected),
+          actual: parsed(actual),
+          differ,
+        },
         null,
         1,
       ),
@@ -389,7 +430,7 @@ async function main(): Promise<number> {
   // A unit that is gone fails the run instead of being left out of it (TPL-2786).
   const absent = units.filter((unit) => {
     const own = corpus.inputs.flatMap((input, i) => (input.unit === unit ? [actual[i]] : []));
-    return own.every((a) => a !== undefined && "missing" in a);
+    return own.every((a) => a?.startsWith('{"missing":'));
   });
   if (absent.length > 0) throw new Error(`the port does not have ${absent.join(", ")}`);
   const ties = await nearTies(corpus, reference, actual);

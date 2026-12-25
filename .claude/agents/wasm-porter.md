@@ -14,6 +14,7 @@ You port one unit of the parser or the renderer in `packages/core/src` to Rust i
 The unit is done when its comparison reports 0 public and 0 hidden mismatches:
 
 - a parser unit: `pnpm wasm-parity --unit <unit>`
+- a unit of whole models (pages, tables, styles, `compile`, `bundle`): `pnpm wasm-parity:model --unit <unit>`
 - a rendering unit: `pnpm wasm-parity:render --unit <unit>`, ending in `All inputs match.` It lets numbers differ by one rounding step.
 
 Write a rendering unit's numbers the way Rust does (`(x * 100.0).round() / 100.0`, `f64::hypot`); do not rebuild JavaScript's rounding. When only a tie between equally good choices explains a mismatch, stop and report the input instead of steering the result.

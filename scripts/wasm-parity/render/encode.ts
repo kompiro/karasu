@@ -13,7 +13,10 @@ export function encode(value: unknown): Json {
   }
   if (Array.isArray(value)) return value.map(encode);
   if (value instanceof Map) {
-    return { [TAG]: "Map", v: [...value].map(([k, v]) => [encode(k), encode(v)]) };
+    return {
+      [TAG]: "Map",
+      v: [...value].map(([k, v]) => [encode(k), encode(v)]),
+    };
   }
   if (value instanceof Set) return { [TAG]: "Set", v: [...value].map(encode) };
   if (typeof value === "object") {

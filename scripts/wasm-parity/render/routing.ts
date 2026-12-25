@@ -18,7 +18,10 @@ interface Options {
   band: Json & { labels: (canvas: unknown) => unknown };
 }
 type Ports = Map<string, { frame: unknown; keepOuts: Json[] }>;
-type Captured = Omit<Options, "groupBands" | "ports"> & { grouped: boolean; ports?: Ports };
+type Captured = Omit<Options, "groupBands" | "ports"> & {
+  grouped: boolean;
+  ports?: Ports;
+};
 
 /** Text the chain never reads, which would make up most of the recording. */
 const UNREAD = new Set([
@@ -79,13 +82,22 @@ function capture(args: unknown[], core: CoreParts) {
   const { labels: ask, ...frames } = band;
   let labels: unknown;
   // The chain gets options of its own, so the caller's object is left alone.
-  args[3] = { ...opts, band: { ...band, labels: (canvas: unknown) => (labels = ask(canvas)) } };
+  args[3] = {
+    ...opts,
+    band: { ...band, labels: (canvas: unknown) => (labels = ask(canvas)) },
+  };
   return {
     args: [
       new Map([...nodes].map(([key, node]) => [key, lean(node)])),
       edges.map(lean),
       groupFrames,
-      { expandedFrames, grouped: groupBands !== null, ports, enclosure, band: frames },
+      {
+        expandedFrames,
+        grouped: groupBands !== null,
+        ports,
+        enclosure,
+        band: frames,
+      },
     ],
     finish: () => [labels],
   };

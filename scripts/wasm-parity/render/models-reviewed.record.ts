@@ -2,7 +2,7 @@ import { afterEach, expect, it } from "vitest";
 import cases from "./reviewed-cases.json" with { type: "json" };
 import { drawReviewed, type ReviewedCase } from "./reviewed-cases.ts";
 import * as views from "./reviewed-views.ts";
-import { REVIEWED } from "./units.ts";
+import { REVIEWED } from "./reviewed-now.ts";
 
 afterEach(() => REVIEWED.clear());
 

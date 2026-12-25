@@ -226,12 +226,21 @@ export function drawOtherViews(krsFile: KrsFile, imported: readonly StyleSheet[]
     }
     const odd = teams.filter((_, i) => i % 2 === 1);
     for (const expanded of [[], odd, teams]) {
-      renderOrgTreeView(krsFile.organizations, new Set(expanded), { styles, theme });
+      renderOrgTreeView(krsFile.organizations, new Set(expanded), {
+        styles,
+        theme,
+      });
     }
-    renderOrgTreeView(krsFile.organizations, new Set(), { theme, forExport: true });
+    renderOrgTreeView(krsFile.organizations, new Set(), {
+      theme,
+      forExport: true,
+    });
     renderTeamDependencyGraph(report, { theme });
   }
   renderMatrixAsSvg(matrixOf({}));
   renderMatrixAsSvg(matrixOf({ omitEmpty: true }));
-  renderMatrixAsSvg(matrixOf({ excludeExternal: true }), { showTotals: false, cellHeight: 20 });
+  renderMatrixAsSvg(matrixOf({ excludeExternal: true }), {
+    showTotals: false,
+    cellHeight: 20,
+  });
 }

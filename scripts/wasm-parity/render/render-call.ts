@@ -6,11 +6,12 @@
 //   edge by the object, so a copy per place would be another edge.
 
 import { createHash } from "node:crypto";
-import { REVIEWED, type CoreParts } from "./units.ts";
+import { REVIEWED } from "./reviewed-now.ts";
+import type { CoreParts } from "./units.ts";
 
 export type Json = Record<string, unknown>;
 /** Objects with the same number are one object. */
-const SAME = "sameObject";
+export const SAME = "sameObject";
 
 export const isObject = (value: unknown): value is Json =>
   typeof value === "object" && value !== null;

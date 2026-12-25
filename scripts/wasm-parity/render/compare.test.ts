@@ -22,7 +22,10 @@ describe("the comparison of rendering results", () => {
   });
 
   it("gives back what was encoded", () => {
-    const value = { m: new Map([[1, new Set(["a"])]]), n: [undefined, -0, Infinity, NaN] };
+    const value = {
+      m: new Map([[1, new Set(["a"])]]),
+      n: [undefined, -0, Infinity, NaN],
+    };
     expect(decode(JSON.parse(JSON.stringify(encode(value))))).toEqual(value);
   });
 });

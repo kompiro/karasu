@@ -88,7 +88,11 @@ export const VIEW_MUTATIONS: Partial<Record<RenderUnit, Change>> = {
           const model = units.length > 0 ? of(units) : undefined;
           if (!model) return;
           for (let i = random(14); i > 0; i--) {
-            const unit = { ...model, id: `extra${random(12)}`, label: of(TEXTS) };
+            const unit = {
+              ...model,
+              id: `extra${random(12)}`,
+              label: of(TEXTS),
+            };
             (of([unclassifiedUnits, of(containers).units]) as Json[]).push(unit);
           }
         },
@@ -96,7 +100,11 @@ export const VIEW_MUTATIONS: Partial<Record<RenderUnit, Change>> = {
         () => {
           for (let i = 1 + random(8); i > 0; i--) {
             const kind = of(["sync", "async"]);
-            const edge = { from: of(ids), to: of([...ids, ...ids, "Nowhere"]), kind };
+            const edge = {
+              from: of(ids),
+              to: of([...ids, ...ids, "Nowhere"]),
+              kind,
+            };
             ghostEdges.push(random(2) ? { ...edge, label: of(TEXTS) } : edge);
           }
         },
@@ -141,7 +149,10 @@ export const VIEW_MUTATIONS: Partial<Record<RenderUnit, Change>> = {
             .filter(() => random(2) === 0)
             .map(([team]) => [
               team,
-              { nodeDiffState: diffStates(team, of, random), edgeDiffState: ownsStates(team) },
+              {
+                nodeDiffState: diffStates(team, of, random),
+                edgeDiffState: ownsStates(team),
+              },
             ]),
         )),
       () => (args[3] = map(paths.map(([, path]) => [path.join("."), `krs-org-${path.join("-")}`]))),
@@ -177,7 +188,9 @@ export const VIEW_MUTATIONS: Partial<Record<RenderUnit, Change>> = {
       () => (options().theme = of(["light", "dark"])),
       () => (options().emptyStateLabels = { teamDependencyNone: of(TEXTS) }),
       () =>
-        (options().emptyStateLabels = { teamDependencyUnowned: `${of(TEXTS)} {count} $& {count}` }),
+        (options().emptyStateLabels = {
+          teamDependencyUnowned: `${of(TEXTS)} {count} $& {count}`,
+        }),
     ];
     if (teams.length > 0) {
       changes.push(

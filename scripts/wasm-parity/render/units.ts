@@ -3,7 +3,27 @@
 // version runs, and turns a call into the value that is compared.
 
 import { differences } from "./compare.ts";
-import { captureLayout, captureRender, restoreRender, restoreShared } from "./render-call.ts";
+import {
+  captureLayout,
+  captureRender,
+  restoreRender,
+  restoreShared,
+  type Json,
+} from "./render-call.ts";
+import {
+  captureBundle,
+  captureCompile,
+  compiled,
+  deployPages,
+  drawn,
+  entityPages,
+  orgPages,
+  restoreModel,
+  styles,
+  systemPages,
+  tables,
+  type ModelModules,
+} from "./model-calls.ts";
 import { routing } from "./routing.ts";
 import { svgParts } from "./svg.ts";
 import { captureDeploy, captureDeployLayout, captureOrg, captureOrgTree } from "./view-calls.ts";
@@ -17,7 +37,15 @@ export type RenderUnit =
   | "org"
   | "org-tree"
   | "team-graph"
-  | "matrix";
+  | "matrix"
+  | "system-pages"
+  | "entity-pages"
+  | "deploy-pages"
+  | "org-pages"
+  | "tables"
+  | "styles"
+  | "compile"
+  | "bundle";
 
 /**
  * `recorded`: a call the core tests or the drawn models made. `reviewed`: one that
@@ -39,9 +67,6 @@ export type Answer = { value: unknown } | { error: string } | { missing: true };
 /** One unit's entry point: the recorded arguments in, the compared value out. */
 export type RenderSide = Partial<Record<RenderUnit, (args: unknown[]) => unknown>>;
 
-/** Holds the name of the reviewed case being drawn: every call is written down then. */
-export const REVIEWED = new Set<string>();
-
 type Function_ = (...args: unknown[]) => unknown;
 
 interface PortSide {
@@ -60,6 +85,8 @@ export interface CoreParts {
   blankStyles: Record<string, unknown>;
   /** What the last `layout()` that `draw` runs answered, as it was then. */
   layoutOf: (draw: () => unknown) => unknown;
+  /** The modules the units of the model call; the recording has no use for them. */
+  model?: ModelModules;
 }
 
 type Capture = (
@@ -71,6 +98,8 @@ type Capture = (
 interface Source {
   module: string;
   name: string;
+  /** Not exported by its module: it is made so where it is called. */
+  isPrivate?: boolean;
   capture?: Capture;
 }
 
@@ -82,18 +111,42 @@ interface Drawing {
 /** The SVG has two decimals: half a step from the coordinates, and half from the rounding. */
 const SVG_TOLERANCE = 0.02 + 1e-6;
 
-function compareDrawings(expected: unknown, actual: unknown): string[] {
+/** Of a whole model: nothing but its SVG holds coordinates. */
+const compareExactly = (expected: unknown, actual: unknown) => differences(expected, actual, 5, 0);
+const compareDrawnModels = (expected: unknown, actual: unknown) =>
+  compareDrawings(expected, actual, 0);
+
+function compareDrawings(expected: unknown, actual: unknown, tolerance?: number): string[] {
   const { svg: a, ...expectedRest } = expected as Drawing;
   const { svg: b, ...actualRest } = actual as Partial<Drawing>;
-  const placed = differences(expectedRest, actualRest);
+  const placed = differences(expectedRest, actualRest, 5, tolerance);
   if (a === b) return placed;
-  const drawn = differences(svgParts(a), svgParts(String(b)), 5, SVG_TOLERANCE);
-  return [...placed, ...drawn.map((difference) => `.svg${difference}`)];
+  const inSvg = differences(svgParts(a), svgParts(String(b)), 5, SVG_TOLERANCE);
+  return [...placed, ...inSvg.map((difference) => `.svg${difference}`)];
+}
+
+const DRILL_DOWN = "renderer/drill-down-svg.ts";
+const ALL_LAYERS = "renderer/all-layers-svg.ts";
+const bundle = (module: string, name: string, viewPath = false): Source => ({
+  module,
+  name,
+  capture: captureBundle(name, viewPath),
+});
+
+/** A unit asked about the model of a recorded call (`corpus.ts`), and never recorded itself. */
+const ofModel = (answer: (file: any, core: ModelModules) => unknown) => ({
+  run: (_: unknown, args: unknown[], core: CoreParts) =>
+    answer(restoreModel(args)[0], modelOf(core)),
+  compare: compareExactly,
+});
+function modelOf({ model }: CoreParts): ModelModules {
+  if (model === undefined) throw new Error("the modules of the model are not loaded");
+  return model;
 }
 
 export const RENDER_UNITS: Record<
   RenderUnit,
-  Source & {
+  Partial<Source> & {
     /**
      * Turns the arguments of a call into plain values, before it runs. What it
      * returns is encoded at once, and again by `finish` when the call is over,
@@ -107,7 +160,9 @@ export const RENDER_UNITS: Record<
      */
     often?: number;
     /** Another function whose calls give inputs too, written down as this unit's. */
-    also?: Source;
+    also?: readonly Source[];
+    /** The calls of `also` count for `often` too. */
+    alsoOften?: boolean;
     run: (entry: Function_, args: unknown[], core: CoreParts) => unknown;
     /** The differences of two encoded values, where `differences` alone will not do. */
     compare?: (expected: unknown, actual: unknown) => string[];
@@ -126,21 +181,31 @@ export const RENDER_UNITS: Record<
     run: (entry, args) => {
       const moved = entry(...args);
       const labels = args[0] as { index: number; deferred?: boolean }[];
-      return { moved, deferred: labels.filter((l) => l.deferred).map((l) => l.index) };
+      return {
+        moved,
+        deferred: labels.filter((l) => l.deferred).map((l) => l.index),
+      };
     },
   },
-  routing: { module: "renderer/layout-edges.ts", name: "runRoutingChain", ...routing },
+  routing: {
+    module: "renderer/layout-edges.ts",
+    name: "runRoutingChain",
+    ...routing,
+  },
   // The placement too, so that a wrong SVG is told from a wrong layout.
   render: {
     module: "renderer/svg-renderer.ts",
     name: "render",
     capture: captureRender,
-    also: { module: "renderer/layout.ts", name: "layout", capture: captureLayout },
+    also: [{ module: "renderer/layout.ts", name: "layout", capture: captureLayout }],
     often: 40,
     run: (entry, args, core) => {
       const call = restoreRender(args);
       const diagnostics: unknown[] = [];
-      call[6] = { ...(call[6] as object | undefined), diagnosticSink: diagnostics };
+      call[6] = {
+        ...(call[6] as object | undefined),
+        diagnosticSink: diagnostics,
+      };
       let svg: unknown;
       const placement = core.layoutOf(() => (svg = entry(...call)));
       return { placement, svg, diagnostics };
@@ -151,16 +216,21 @@ export const RENDER_UNITS: Record<
     module: "renderer/deploy-renderer.ts",
     name: "renderDeploy",
     capture: captureDeploy,
-    also: {
-      module: "renderer/deploy-layout.ts",
-      name: "layoutDeploy",
-      capture: captureDeployLayout,
-    },
+    also: [
+      {
+        module: "renderer/deploy-layout.ts",
+        name: "layoutDeploy",
+        capture: captureDeployLayout,
+      },
+    ],
     often: 40,
     run: (entry, args) => {
-      const [slice, styles, display, options] = args as [unknown, unknown, unknown, object?];
+      const [slice, looks, display, options] = args as [unknown, unknown, unknown, object?];
       const diagnostics: unknown[] = [];
-      const svg = entry(slice, styles, display, { ...options, diagnosticSink: diagnostics });
+      const svg = entry(slice, looks, display, {
+        ...options,
+        diagnosticSink: diagnostics,
+      });
       return { svg, diagnostics };
     },
     compare: compareDrawings,
@@ -195,4 +265,54 @@ export const RENDER_UNITS: Record<
     run: (entry, args) => ({ svg: entry(...args) }),
     compare: compareDrawings,
   },
+  "system-pages": ofModel(systemPages),
+  "entity-pages": ofModel(entityPages),
+  "deploy-pages": ofModel(deployPages),
+  "org-pages": ofModel(orgPages),
+  tables: ofModel(tables),
+  styles: {
+    compare: compareExactly,
+    run: (_, args, core) => {
+      const [file, sheets, options] = restoreModel(args) as [Json, unknown[], Json];
+      return styles(file, sheets, options, modelOf(core));
+    },
+  },
+  compile: {
+    module: "compile/compile.ts",
+    name: "_compileFromPreparedInput",
+    isPrivate: true,
+    capture: captureCompile,
+    often: 40,
+    run: (entry, args, core) =>
+      compiled(entry, restoreModel(args) as [Json, unknown[], Json], modelOf(core)),
+    compare: compareDrawnModels,
+  },
+  bundle: {
+    ...bundle(DRILL_DOWN, "buildAllViewsSvg"),
+    also: [
+      bundle(DRILL_DOWN, "buildDrillDownSvg"),
+      bundle(DRILL_DOWN, "buildDrillDownSvgOrg"),
+      bundle(DRILL_DOWN, "renderEntityView", true),
+      bundle(ALL_LAYERS, "buildAllLayersSvg"),
+      bundle(ALL_LAYERS, "buildAllLayersSvgOrg"),
+    ],
+    often: 20,
+    alsoOften: true,
+    run: (_, args, core) => drawn(restoreModel(args) as [Json, unknown[], Json], modelOf(core)),
+    compare: compareDrawnModels,
+  },
 };
+
+/** The units each comparison runs: `drawing` hands over a page, `model` the whole model. */
+export const FAMILIES = {
+  drawing: [
+    ...["crossing-marks", "label-placement", "routing", "render", "deploy"],
+    ...["org", "org-tree", "team-graph", "matrix"],
+  ],
+  model: [
+    ...["system-pages", "entity-pages", "deploy-pages", "org-pages", "tables", "styles"],
+    ...["compile", "bundle"],
+  ],
+} as Record<string, RenderUnit[]>;
+/** The units whose input is taken from a recorded call of another. */
+export const DERIVED: readonly RenderUnit[] = FAMILIES.model!.slice(0, 6);

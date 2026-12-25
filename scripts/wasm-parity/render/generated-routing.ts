@@ -39,7 +39,15 @@ function cardRows({ below, once, of }: Draw, band: boolean, wide: boolean): Keye
       const id = `${of(NAMES)}${serial++}`;
       const width = of(wide ? [300, 260, 340] : [100, 120, 160, 173.3]);
       const height = of([60, 60, 72, 100, 41.7]);
-      const card: Card = { id, x, y, width, height, kind: "service", label: id };
+      const card: Card = {
+        id,
+        x,
+        y,
+        width,
+        height,
+        kind: "service",
+        label: id,
+      };
       if (band && row === count - 1) Object.assign(card, { ghost: true, ghostBand: "below" });
       else if (once(20)) Object.assign(card, { ghost: true }, once(2) && { sourcePath: [id] });
       x += width + of([20, 28, 40, 40, 60, 110]);
@@ -85,7 +93,10 @@ function standingRoute(card: Rect, up: boolean) {
     ? [card.y - 10, card.y - 80]
     : [card.y + card.height + 10, card.y + card.height + 80];
   return [-48, -24, 0, 24, 48].flatMap((by, i) =>
-    (i % 2 === 0 ? [far, near] : [near, far]).map((y) => ({ x: card.x + card.width / 2 + by, y })),
+    (i % 2 === 0 ? [far, near] : [near, far]).map((y) => ({
+      x: card.x + card.width / 2 + by,
+      y,
+    })),
   );
 }
 
@@ -144,8 +155,23 @@ export function routingCanvas(draw: Draw): unknown[] {
   if (band && once(2)) {
     const width = 160;
     const x = once(2) ? outer.x + outer.width + 40 : outer.x - 40 - width;
-    beside.push({ id: "side", label: "", ghost: true, x, y: 60, width, height: 120 });
-    const card: Card = { id: "side0", x: x + 20, y: 80, width: 120, height: 60, ghost: true };
+    beside.push({
+      id: "side",
+      label: "",
+      ghost: true,
+      x,
+      y: 60,
+      width,
+      height: 120,
+    });
+    const card: Card = {
+      id: "side0",
+      x: x + 20,
+      y: 80,
+      width: 120,
+      height: 60,
+      ghost: true,
+    };
     const target = nodes[0]!;
     nodes.push(["side0", card]);
     edges.push({
@@ -169,7 +195,18 @@ export function routingCanvas(draw: Draw): unknown[] {
     ...(once(2) && { enclosure: focus }),
     ...(once(20) && {
       expandedFrames: new Map([
-        ["ex", { id: "g0", label: "", ghost: false, x: 0, y: 0, width: 30, height: 30 }],
+        [
+          "ex",
+          {
+            id: "g0",
+            label: "",
+            ghost: false,
+            x: 0,
+            y: 0,
+            width: 30,
+            height: 30,
+          },
+        ],
       ]),
     }),
     band: {

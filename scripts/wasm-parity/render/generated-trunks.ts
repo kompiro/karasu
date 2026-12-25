@@ -12,7 +12,11 @@ interface Rect {
   height: number;
 }
 type Point = { x: number; y: number };
-type Edge = Record<string, unknown> & { fromPoint: Point; toPoint: Point; waypoints?: Point[] };
+type Edge = Record<string, unknown> & {
+  fromPoint: Point;
+  toPoint: Point;
+  waypoints?: Point[];
+};
 type Card = Rect & Record<string, unknown> & { id: string };
 
 const IDS = ["b", "a", "🐦", "Ａ", "Z", "é", "10", "9", "c", "d", "ab", "_"];
@@ -45,9 +49,21 @@ export function tiedTrunks(draw: Draw): unknown[] {
   const step = of([40, 60]);
   let y = 0;
   while (cards.length < count) {
-    cards.push({ id: ids[cards.length]!, x: 0, y, width: of([50, 80]), height: 20 });
+    cards.push({
+      id: ids[cards.length]!,
+      x: 0,
+      y,
+      width: of([50, 80]),
+      height: 20,
+    });
     if (once(3) && cards.length < count) {
-      cards.push({ id: ids[cards.length]!, x: -120, y, width: 60, height: of([48, 64]) });
+      cards.push({
+        id: ids[cards.length]!,
+        x: -120,
+        y,
+        width: 60,
+        height: of([48, 64]),
+      });
     }
     y += step + (once(5) ? 20 : 0);
   }
@@ -92,7 +108,11 @@ export function tiedTrunks(draw: Draw): unknown[] {
     ]),
   );
   const box = { x: -130, y: -10, width: 220, height: y + 20 };
-  const options = { grouped: !once(10), ...(once(2) && { ports }), band: NO_BAND };
+  const options = {
+    grouped: !once(10),
+    ...(once(2) && { ports }),
+    band: NO_BAND,
+  };
   return encode([
     nodes,
     shuffled(edges, draw),
@@ -132,7 +152,11 @@ export function standingRoutes({ below, once, of }: Draw): unknown[] {
       { x, y: second },
       ...(once(3) ? [] : [{ x: of(stubs), y: once(7) ? of(rows) : second }]),
     ];
-    if (once(10)) waypoints.splice(below(waypoints.length), 0, { x: of(stubs), y: of(rows) });
+    if (once(10))
+      waypoints.splice(below(waypoints.length), 0, {
+        x: of(stubs),
+        y: of(rows),
+      });
     const edge: Edge = {
       from: of(["p", "q", "m"]),
       to: of(["q", "p", "n"]),
@@ -148,11 +172,17 @@ export function standingRoutes({ below, once, of }: Draw): unknown[] {
     edges.push(edge);
     // The same way in or out from another end.
     if (once(3))
-      edges.push({ ...structuredClone(edge), from: of(["p", "q"]), fromPoint: { ...of(ends) } });
+      edges.push({
+        ...structuredClone(edge),
+        from: of(["p", "q"]),
+        fromPoint: { ...of(ends) },
+      });
   }
   const options = {
     grouped: once(2),
-    ...(once(3) && { enclosure: { x: -60, y: -60, width: right + 130, height: 340 } }),
+    ...(once(3) && {
+      enclosure: { x: -60, y: -60, width: right + 130, height: 340 },
+    }),
     band: NO_BAND,
   };
   const labels = Array.from({ length: below(4) }, () => ({
@@ -249,8 +279,18 @@ export function bandEdges({ below, once, of }: Draw): unknown[] {
     };
   });
   const focusHeight = 90 + of([20, gap - 14, gap / 2, 30]);
-  const focus = frame("focus", { x: -of([10, 28, 30]), y: -30, width: 432, height: focusHeight });
-  const bandBox = { x: -12, y: bandY - of([12, 14]), width: of([320, 384]), height: 84 };
+  const focus = frame("focus", {
+    x: -of([10, 28, 30]),
+    y: -30,
+    width: 432,
+    height: focusHeight,
+  });
+  const bandBox = {
+    x: -12,
+    y: bandY - of([12, 14]),
+    width: of([320, 384]),
+    height: 84,
+  };
   const outer = { x: -40, y: -40, width: 460, height: bandY + 120 };
   const ports = new Map(
     cards.map(([key, r]) => [
@@ -266,7 +306,9 @@ export function bandEdges({ below, once, of }: Draw): unknown[] {
   const options = {
     grouped: once(3),
     ...(once(2) && { ports }),
-    ...(once(2) && { enclosure: { x: -60, y: -60, width: 520, height: bandY + 160 } }),
+    ...(once(2) && {
+      enclosure: { x: -60, y: -60, width: 520, height: bandY + 160 },
+    }),
     band: {
       frames: once(2) ? [frame("bf", bandBox, { ghostBand: "below" })] : [],
       ...(once(2) && { outer: frame("outer", outer, { ghost: true }) }),

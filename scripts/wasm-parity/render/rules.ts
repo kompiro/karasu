@@ -43,7 +43,12 @@ const routing = (file: string, from: string, to: string): Rule => ({
 /** A rule of a view beside the system view. */
 const view =
   (unit: RenderUnit, file: string) =>
-  (from: string, to: string): Rule => ({ unit, file: `renderer/${file}.ts`, from, to });
+  (from: string, to: string): Rule => ({
+    unit,
+    file: `renderer/${file}.ts`,
+    from,
+    to,
+  });
 const deploy = view("deploy", "deploy-layout");
 const org = view("org", "org-renderer");
 const orgTree = view("org-tree", "org-tree-layout");
@@ -200,7 +205,10 @@ export const RULES: Record<string, Rule> = {
 
 /** Copies the core at `from` to `into` with one text of `file` changed. */
 function changedCore(from: string, into: string, change: Omit<Rule, "unit">): void {
-  cpSync(from, into, { recursive: true, filter: (path) => !path.endsWith(".test.ts") });
+  cpSync(from, into, {
+    recursive: true,
+    filter: (path) => !path.endsWith(".test.ts"),
+  });
   // As in the checkout: without it the modules load in another way, past the hook on `layout()`.
   writeFileSync(join(into, "package.json"), '{ "type": "module" }');
   const file = join(into, change.file);

@@ -55,7 +55,10 @@ export const CHANGES: Record<string, Change> = {
     const ofServices = rules.find(
       ({ selector }) => selector.nodeType === "service" && selector.tags.length === 0,
     )!;
-    rules.push({ ...ofServices, selector: { ...ofServices.selector, id: "A" } });
+    rules.push({
+      ...ofServices,
+      selector: { ...ofServices.selector, id: "A" },
+    });
   },
   "empty badge colour": badgeColor(""),
   "untrimmed colour": badgeColor(" #123456 "),
@@ -86,7 +89,9 @@ export const CHANGES: Record<string, Change> = {
   "edge style without kind": ([, styles]) => {
     styles.edges = new Map([["A->B", { ...styles.defaultEdgeStyle, color: "#112233" }]]);
   },
-  "name put in twice": option("emptyLabels", { controlExpand: "{name} {name}" }),
+  "name put in twice": option("emptyLabels", {
+    controlExpand: "{name} {name}",
+  }),
   "style with annotations": ([slice, styles]) => {
     const style = [...styles.nodes.values()][0]!;
     styles.nodesByPath = new Map();

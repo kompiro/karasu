@@ -21,7 +21,12 @@ function drawFrom(seed: string): Draw {
   const below = randomFrom(seed);
   const of = <T>(items: readonly T[]): T => items[below(items.length)]!;
   const [step, range] = [of([1, 5, 10, 20]), of([4, 8, 20, 60])];
-  return { below, of, once: (n) => below(n) === 0, at: () => below(range) * step };
+  return {
+    below,
+    of,
+    once: (n) => below(n) === 0,
+    at: () => below(range) * step,
+  };
 }
 
 const times = <T>(count: number, make: () => T): T[] => Array.from({ length: count }, make);
@@ -41,14 +46,30 @@ function crossingMarks({ below, once, of, at }: Draw): unknown[] {
     const shared = { x: entry, y: end };
     switch (below(5)) {
       case 0:
-        return { fromPoint: far, waypoints: [corner, head], toPoint: shared, trunkId: id };
+        return {
+          fromPoint: far,
+          waypoints: [corner, head],
+          toPoint: shared,
+          trunkId: id,
+        };
       case 1:
-        return { fromPoint: shared, waypoints: [head, corner], toPoint: far, outTrunkId: id };
+        return {
+          fromPoint: shared,
+          waypoints: [head, corner],
+          toPoint: far,
+          outTrunkId: id,
+        };
       case 2:
         // Lies on the row where a spine ends or an edge leaves it.
-        return { fromPoint: { x: at(), y: far.y }, toPoint: { x: at(), y: far.y } };
+        return {
+          fromPoint: { x: at(), y: far.y },
+          toPoint: { x: at(), y: far.y },
+        };
       case 3:
-        return { fromPoint: { x: at(), y: at() }, toPoint: { x: at(), y: at() } };
+        return {
+          fromPoint: { x: at(), y: at() },
+          toPoint: { x: at(), y: at() },
+        };
       default:
         return {
           fromPoint: far,
@@ -100,7 +121,12 @@ function labelPlacement({ once, of, at }: Draw): unknown[] {
       ...(late && { late }),
     });
   });
-  const rect = () => ({ x: at(), y: at(), width: of([10, 40, 80]), height: of([10, 30, 60]) });
+  const rect = () => ({
+    x: at(),
+    y: at(),
+    width: of([10, 40, 80]),
+    height: of([10, 30, 60]),
+  });
   const frame = () => {
     const { x, y } = { x: at(), y: at() };
     const [width, height] = [of([40, 100, 300]), of([40, 100, 300])];
@@ -111,9 +137,15 @@ function labelPlacement({ once, of, at }: Draw): unknown[] {
       { x, y: y + height },
       { x, y },
     ];
-    return { line: lineOf(-1, corners, of([0.5, 1])), pieces: [{ x, y, width, height }] };
+    return {
+      line: lineOf(-1, corners, of([0.5, 1])),
+      pieces: [{ x, y, width, height }],
+    };
   };
-  const options = { ghostLines, ...(once(2) && { maxSteps: of([1, 2, 4, 8]) }) };
+  const options = {
+    ghostLines,
+    ...(once(2) && { maxSteps: of([1, 2, 4, 8]) }),
+  };
   return [labels, times(of([0, 1, 3, 8]), rect), lines, times(of([0, 1, 2, 4]), frame), options];
 }
 
@@ -151,7 +183,10 @@ function cornerSeat({ below, once, of }: Draw): unknown[] {
     fontSize,
     eligible: true,
   };
-  const frame = { line: lineOf(-1, corners, 1), pieces: [{ x, y, width: size, height: size }] };
+  const frame = {
+    line: lineOf(-1, corners, 1),
+    pieces: [{ x, y, width: size, height: size }],
+  };
   return [[label], nodes, [lineOf(0, points, 0.5)], [frame], { maxSteps: 1 }];
 }
 
