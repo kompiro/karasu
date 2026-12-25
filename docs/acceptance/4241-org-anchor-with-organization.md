@@ -6,7 +6,7 @@ type: product
 
 - **日付**: 2026-12-24
 - **関連 Issue**: [#4241](https://github.com/kompiro/karasu/issues/4241)
-- **関連 ADR**: [ADR-1827](../adr/1827-permalink-deep-element.md)（アンカーの文法は 1 つ）、[ADR-4138](../adr/4138-non-ascii-anchors.md)（共有されるアンカーの扱い）
+- **関連 ADR**: [ADR-1827](../adr/1827-permalink-deep-element.md)（アンカーの文法は 1 つ）、[ADR-4138](../adr/4138-non-ascii-anchors.md)（共有されるアンカーの扱い）、[ADR-4241](../adr/4241-org-anchor-with-organization.md)
 - **関連 spec**: [`docs/spec/permalink.md`](../spec/permalink.md)
 - **Related TPLs**: [TPL-1827](../test-perspectives/TPL-1827-deep-link-anchor-cross-surface-parity.md)（app と静的 SVG が同じ形を読み書きする）、[TPL-2920](../test-perspectives/TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md)（以前の形の着地点）、[TPL-1352](../test-perspectives/TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md)（アンカーが organization の次元を運ぶ）、[TPL-3113](../test-perspectives/TPL-3113-written-path-resolves-to-its-node.md)（書いたアンカーが同じ team に戻る）、[TPL-168](../test-perspectives/TPL-168-trust-boundary-input-validation.md)（共有 payload の `organization` を検証する）
 - **対象ファイル**: `packages/core/src/renderer/`（`svg-renderer.ts` の `orgAnchorId`、`anchor-ids.ts` の `buildOrgAnchorIndex`、`anchor-owner.ts`、`drill-down-svg.ts`）、`packages/app/src/hooks/`（`history-hash.ts`・`useHistoryNavigation.ts`・`useShareDialog.ts`・`useAppViews.ts`）、`packages/app/src/utils/inline-share.ts`、`packages/app/src/render/share-page.ts`
