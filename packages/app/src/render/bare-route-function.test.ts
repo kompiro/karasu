@@ -148,7 +148,10 @@ function cacheControlOf(response: Response | "next"): string | null {
 }
 
 async function summary(response: Response | "next") {
-  return response === "next" ? "next" : { status: response.status, body: await response.text() };
+  if (response === "next") return "next";
+  // A redirect's body is empty, so its target is what tells two answers apart.
+  const location = response.headers.get("Location");
+  return { status: response.status, location, body: await response.text() };
 }
 
 /** The Function declined the request: gave it back to the SPA, or answered with the signpost page. */
@@ -327,14 +330,14 @@ describe("the cache key", () => {
     fetchFake = async (url) =>
       new Response(`system Shop { service Web { label "${encodeURIComponent(url)}" } }`);
     const alone = await run(link);
-    const expected = await answerOf(alone.response);
+    const expected = await summary(alone.response);
     store.clear();
 
     const before = await run(other);
     expect(before.cached.length).toBeGreaterThan(1);
     const after = await run(link);
     expect(after.fetched).toBeGreaterThan(before.fetched);
-    expect(await answerOf(after.response)).toEqual(expected);
+    expect(await summary(after.response)).toEqual(expected);
   });
 
   it("gives a respelled file path the plain link's own answer, not one it shares by accident", async () => {
@@ -346,16 +349,10 @@ describe("the cache key", () => {
           ? 'import "./y.krs"\nfacet pii { label "PII" }\nsystem S { service W { } }'
           : 'import "./x.krs"\nsystem T { service V { } }',
       );
-    const plain = await answerOf((await run("/o/r/a/x.krs@main")).response);
+    const plain = await summary((await run("/o/r/a/x.krs@main")).response);
     store.clear();
-    expect(await answerOf((await run("/o/r/a//x.krs@main")).response)).toEqual(plain);
+    expect(await summary((await run("/o/r/a//x.krs@main")).response)).toEqual(plain);
   });
-
-  /** A redirect's body is empty, so its target is what tells two answers apart. */
-  async function answerOf(response: Response | "next") {
-    if (response === "next") return "next";
-    return { status: response.status, location: response.headers.get("Location") };
-  }
 });
 
 describe("a dot segment where a name belongs", () => {
