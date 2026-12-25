@@ -1,5 +1,6 @@
 import { parse as parseYaml } from "yaml";
 import { canonicalReference } from "./identifier.js";
+import type { OnTranslateWarning } from "./warnings.js";
 
 /**
  * Parses `karasu.map.yaml` content into a map from deploy unit name →
@@ -96,20 +97,21 @@ export function resolveRealizes(
 function realizesTargets(
   unitName: string,
   services: readonly string[],
-  onWarning?: (message: string) => void,
+  onWarning?: OnTranslateWarning,
 ): string[] {
   const targets: string[] = [];
   for (const raw of services) {
     const canonical = canonicalReference(raw);
     if (canonical === undefined) {
-      onWarning?.(`Ignored realizes target "${raw}" for "${unitName}": it is not a node id`);
+      onWarning?.({ code: "realizes-target-ignored", params: { unitName, target: raw } });
       continue;
     }
     const target = canonical.ref;
     if (!canonical.exact) {
-      onWarning?.(
-        `realizes target "${raw}" for "${unitName}" is not a node id; emitted "${target}"`,
-      );
+      onWarning?.({
+        code: "realizes-target-rewritten",
+        params: { unitName, target: raw, emitted: target },
+      });
     }
     if (!targets.includes(target)) targets.push(target);
   }
@@ -124,13 +126,13 @@ function realizesTargets(
 export function realizesLines(
   unitName: string,
   result: RealizesResult,
-  onWarning?: (message: string) => void,
+  onWarning?: OnTranslateWarning,
 ): string[] {
   if (result.resolved) {
     const targets = realizesTargets(unitName, result.services, onWarning);
     if (targets.length > 0) return targets.map((s) => `    realizes ${s}`);
   }
-  onWarning?.(`Could not resolve realizes for "${unitName}"`);
+  onWarning?.({ code: "realizes-unresolved", params: { unitName } });
   return [
     `    // TODO: realizes ? — could not resolve from naming convention`,
     `    // Add karasu/realizes label or karasu.map.yaml entry`,

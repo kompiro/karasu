@@ -1,3 +1,5 @@
+import type { OnTranslateWarning } from "./warnings.js";
+
 /**
  * Common interface for all translate format implementations.
  *
@@ -49,11 +51,10 @@ export interface TranslatorContext {
    */
   emitCrudDecoration?: boolean;
   /**
-   * Sink for non-fatal warnings (e.g. an unresolved `realizes`). The CLI wires
-   * this to `process.stderr`; the App collects them for the UI. When omitted,
-   * warnings are dropped.
+   * Sink for non-fatal warnings (e.g. an unresolved `realizes`), reported as a
+   * code and params. When omitted, warnings are dropped.
    */
-  onWarning?: (message: string) => void;
+  onWarning?: OnTranslateWarning;
 }
 
 export interface Translator {

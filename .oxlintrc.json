@@ -206,7 +206,7 @@
     },
     { "files": ["packages/app/src/components/PreviewPane.tsx"], "rules": { "max-lines": ["error", { "max": 785 }] } },
     { "files": ["packages/app/src/components/focus-canvas/build.ts"], "rules": { "max-lines": ["error", { "max": 824 }] } },
-    { "files": ["packages/cli/src/index.ts"], "rules": { "max-lines": ["error", { "max": 656 }] } },
+    { "files": ["packages/cli/src/index.ts"], "rules": { "max-lines": ["error", { "max": 655 }] } },
     { "files": ["packages/core/src/builtins/default-style.ts"], "rules": { "max-lines": ["error", { "max": 687 }] } },
     { "files": ["packages/core/src/builtins/reference-data.ts"], "rules": { "max-lines": ["error", { "max": 1167 }] } },
     { "files": ["packages/core/src/compile/compile-diff.ts"], "rules": { "max-lines": ["error", { "max": 889 }] } },

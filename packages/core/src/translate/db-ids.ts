@@ -1,4 +1,5 @@
 import { canonicalId, finishId, pascalWords, reserveId, reserveIds } from "./identifier.js";
+import type { OnTranslateWarning } from "./warnings.js";
 
 /**
  * The ids derived from each table name, allocated once per translation so a
@@ -19,9 +20,9 @@ export class TableIds {
   private readonly used = new Set<string>();
   private readonly onRename: (from: string, to: string) => void;
 
-  constructor(tables: readonly { name: string }[], onWarning?: (message: string) => void) {
-    this.onRename = (from, to) =>
-      onWarning?.(`Two tables map to the id "${from}"; renamed one to "${to}".`);
+  constructor(tables: readonly { name: string }[], onWarning?: OnTranslateWarning) {
+    this.onRename = (id, renamedTo) =>
+      onWarning?.({ code: "table-id-renamed", params: { id, renamedTo } });
     // All tables at once, so which table is renamed does not depend on order.
     const names = [...new Map(tables.map((t) => [t.name.toLowerCase(), t.name])).values()];
     const words = reserveIds(names.map(wordsOf), this.used, this.onRename);

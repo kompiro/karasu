@@ -1,6 +1,7 @@
 import { quoteString } from "../formatter/quote-string.js";
 import { parse as parseToml } from "smol-toml";
 import type { Translator, TranslatorContext } from "./translator.js";
+import type { OnTranslateWarning } from "./warnings.js";
 import { canonicalId, reserveId } from "./identifier.js";
 
 /**
@@ -75,13 +76,9 @@ function asArray(value: unknown): Record<string, unknown>[] {
  * external service, Worker) goes through here so two bindings never declare the
  * same id — which the parser would reject as a duplicate.
  */
-function dedupe(
-  candidate: string,
-  used: Set<string>,
-  onWarning?: (message: string) => void,
-): string {
-  return reserveId(candidate, used, (from, to) =>
-    onWarning?.(`Duplicate binding name "${from}"; renamed to "${to}".`),
+function dedupe(candidate: string, used: Set<string>, onWarning?: OnTranslateWarning): string {
+  return reserveId(candidate, used, (id, renamedTo) =>
+    onWarning?.({ code: "binding-id-renamed", params: { id, renamedTo } }),
   );
 }
 
@@ -94,7 +91,7 @@ function bindingId(
   resourceNameKey: string,
   fallback: string,
   used: Set<string>,
-  onWarning?: (message: string) => void,
+  onWarning?: OnTranslateWarning,
 ): string {
   const candidate = canonicalId(entry.binding) ?? canonicalId(entry[resourceNameKey]) ?? fallback;
   return dedupe(candidate, used, onWarning);
@@ -116,7 +113,7 @@ function durableObjectService(
   entry: Record<string, unknown>,
   used: Set<string>,
   serviceTargets: ReadonlySet<string>,
-  onWarning?: (message: string) => void,
+  onWarning?: OnTranslateWarning,
 ): ExternalService {
   const taken = (id: string) => used.has(id) || serviceTargets.has(id);
   const className = typeof entry.class_name === "string" ? entry.class_name : undefined;
@@ -131,9 +128,10 @@ function durableObjectService(
   while (taken(id)) id = `${base}${n++}`;
   used.add(id);
   // One warning naming the final id; `dedupe`'s own warning would add a second.
-  onWarning?.(
-    `Durable Object "${className ?? candidate}" shares the id "${candidate}"; declared as "${id}".`,
-  );
+  onWarning?.({
+    code: "durable-object-id-renamed",
+    params: { className: className ?? candidate, id: candidate, renamedTo: id },
+  });
   return { id, label: `${className ?? candidate} (Durable Object)` };
 }
 
@@ -234,7 +232,7 @@ export class WranglerTranslator implements Translator {
       if (HANDLED_BINDING_KEYS.has(key)) continue;
       const entries = asArray(value);
       if (entries.length > 0 && entries.some((e) => typeof e.binding === "string")) {
-        onWarning?.(`Unsupported wrangler binding "${key}"; skipped (no karasu mapping).`);
+        onWarning?.({ code: "binding-unsupported", params: { binding: key } });
       }
     }
 
