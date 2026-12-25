@@ -65,6 +65,9 @@ const REFILLED_ON_PACK: Record<string, Record<string, string>> = {
  */
 const STALE_EMIT = "stale-emit-of-a-deleted-module.js";
 
+/** The same leftover in each kind a build emits, so that `dist/*.mjs` is probed too. */
+const STALE_EMITS = [".js", ".mjs", ".cjs", ".d.ts"].map((ext) => STALE_EMIT.replace(".js", ext));
+
 /**
  * Build output directories whose stale files do not reach the tarball because
  * the package's pack empties them first, and the reason. The packer runs no
@@ -165,6 +168,18 @@ function packedProbes(
     .filter((path) => probes.some((probe) => path.endsWith(probe)));
 }
 
+/**
+ * The `files` entries that ship build output but none of the stale probes, such
+ * as `dist/*.wasm`: a leftover they let through would go unnoticed.
+ */
+function unprobedEntries(pkgDir: string, manifest: Manifest): string[] {
+  return (manifest.files ?? []).filter((entry) => {
+    const outputs = shippedDirs(pkgDir, [entry]).filter((dir) => isBuildOutput(pkgDir, dir));
+    if (outputs.length === 0) return false;
+    return packedProbes(pkgDir, { ...manifest, files: [entry] }, STALE_EMITS, outputs).length === 0;
+  });
+}
+
 describe("publishable tarballs leave out test and source-map files (TPL-1681)", () => {
   it("finds the publishable packages", () => {
     // Sanity: an empty enumeration would pass every test below.
@@ -228,7 +243,7 @@ describe("a stale emit in a build output directory does not ship (TPL-1681, #379
     "$name ships no stale file outside a directory its pack empties",
     ({ name, dir, manifest, outputs }) => {
       const emptied = Object.keys(EMPTIED_ON_PACK[name] ?? {});
-      const packed = packedProbes(dir, manifest, [STALE_EMIT], outputs);
+      const packed = packedProbes(dir, manifest, STALE_EMITS, outputs);
       expect(packed.filter((path) => !emptied.some((prefix) => path.startsWith(prefix)))).toEqual(
         [],
       );
@@ -238,6 +253,16 @@ describe("a stale emit in a build output directory does not ship (TPL-1681, #379
       );
     },
   );
+
+  it.each(cases)("$name has a stale probe for every `files` entry that ships build output", (c) => {
+    expect(unprobedEntries(c.dir, c.manifest)).toEqual([]);
+  });
+
+  it("reports an entry whose files no stale probe looks like", () => {
+    const core = PUBLISHABLE.find(({ manifest }) => manifest.name === "@karasu-tools/core")!;
+    const files = ["dist/**/*.mjs", "dist/*.wasm"];
+    expect(unprobedEntries(core.dir, { ...core.manifest, files })).toEqual(["dist/*.wasm"]);
+  });
 
   it("@karasu-tools/core's own prepack empties dist/ and packs only what the build wrote", () => {
     const core = PUBLISHABLE.find(({ manifest }) => manifest.name === "@karasu-tools/core")!;
@@ -264,5 +289,6 @@ describe("a stale emit in a build output directory does not ship (TPL-1681, #379
     const listing = execFileSync("tar", ["-tzf", join(dir, tarball)], { encoding: "utf-8" });
     expect(listing).toContain("package/dist/index.js");
     expect(listing).not.toContain(STALE_EMIT);
-  });
+    // Three pnpm start-ups in turn: the default 5 s is too tight on a busy runner.
+  }, 60_000);
 });
