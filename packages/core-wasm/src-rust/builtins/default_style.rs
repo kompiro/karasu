@@ -164,6 +164,9 @@ mod tests {
         let own = BADGES.iter();
         let own = own.map(|b| (b.annotation, [b.dark, b.light], [b.icon, b.label]));
         assert!(of_core.eq(own));
+
+        let rules = include_str!("../../../core/src/builtins/annotation-badge-rules.ts");
+        assert!(rules.contains(r#"a.name === "deprecated" ? "\n  opacity: 0.6;" : "";"#));
     }
 
     #[test]

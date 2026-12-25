@@ -279,4 +279,21 @@ mod tests {
             "{names:?}"
         );
     }
+
+    /// What each property takes is written by hand above, so this holds the text it was
+    /// ported from. When it fails, port what changed there and then set the new number.
+    #[test]
+    fn what_each_property_takes_is_as_ported() {
+        let core = include_str!("../../../core/src/style/property-schema.ts");
+        let specs = core.split_once("const COLOR_SPEC").unwrap().1;
+        let specs = specs.split_once("export function").unwrap().0;
+        let code = specs.lines().map(str::trim);
+        let code = code.filter(|line| !line.starts_with(['/', '*']));
+        let bytes = code.flat_map(str::bytes);
+        // FNV-1a.
+        let sum = bytes.fold(0xcbf2_9ce4_8422_2325_u64, |sum, byte| {
+            (sum ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+        });
+        assert_eq!(sum, 0x4010_10db_13dd_758e, "{sum:#x}");
+    }
 }
