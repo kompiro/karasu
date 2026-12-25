@@ -43,11 +43,13 @@ describe("findRecordAddresses (TPL-2254)", () => {
     ["a path from the home shorthand", "`~/dify/index.krs`", "machine-path"],
     ["a path from $HOME", "$HOME/dify/index.krs", "machine-path"],
     ["a path in a code tag", "<code>/workspaces/x</code>", "machine-path"],
+    ["a path in a strong tag", "<strong>/home/alice/x</strong>", "machine-path"],
     ["a path right after a quote marker", ">/workspaces/x", "machine-path"],
     ["root's home", "/root/dify/index.krs", "machine-path"],
     ["a windows home seen from WSL", "/mnt/c/Users/alice/index.krs", "machine-path"],
     ["a folder name in Japanese", "/workspaces/日本/index.krs", "machine-path"],
     ["a path right after Japanese prose", "手元で/home/alice/index.krs を開く", "machine-path"],
+    ["a path in prose after a code span", "`index.krs`から/home/alice/x.krs", "machine-path"],
     ["a plain worktrees folder", "/workspaces/worktrees/feat/index.krs", "machine-path"],
     ["a folder ending in worktrees", "/home/alice/my-worktrees/x/index.krs", "machine-path"],
     ["a windows home", "`C:\\Users\\alice\\index.krs`", "machine-path"],
@@ -84,6 +86,7 @@ describe("findRecordAddresses (TPL-2254)", () => {
     ["a path under a placeholder host", "`<origin>/home/en` と `{base}/home/en`"],
     ["a source path through a folder in Japanese", "packages/日本/home/en.md"],
     ["a relative path whose first folder is in Japanese", "`日本/home/index.krs` を開く"],
+    ["the same path in a second code span", "`a` と `日本/home/index.krs`"],
     ["a URL through a segment in Japanese", "https://example.com/日本/home/en"],
     ["a URL with a user directory", "https://example.com/~/x"],
     ["a placeholder home", "`/home/<user>/`"],
@@ -118,6 +121,7 @@ describe("findRecordAddresses (TPL-2254)", () => {
     expect(findRecordAddresses("x.md", "`C:\\Users\\alice\\index.krs`")).toEqual([
       { file: "x.md", line: 1, kind: "machine-path", text: "C:\\Users\\alice\\index.krs" },
     ]);
+    expect(findRecordAddresses("x.md", "「/home/alice/x」を開く")[0]?.text).toBe("/home/alice/x");
     // Two code tags are two references, and neither takes the closing markup.
     const tags = "<code>/home/alice/a</code>,<code>/Users/bob/b</code>";
     expect(findRecordAddresses("x.md", tags).map((f) => f.text)).toEqual([

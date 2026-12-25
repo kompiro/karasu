@@ -45,15 +45,18 @@ const SERVER_TOOL = new RegExp(
  * `<branch>` placeholder only says where worktrees go. */
 const WORKTREE = String.raw`(?<![\w-])(?:\.claude\/worktrees|\.worktrees)\/[\w.-]`;
 /** The rest of a path, up to what ends it in prose, code spans, links and markup. */
-const PATH_REST = /[^\s`"')<]*/.source;
+const PATH_REST = /[^\s`"')<」）、。]*/.source;
 /**
  * What before a root makes it the middle of something longer: a path or URL
  * (`docs-site/home/en.md`), a placeholder host (`<origin>`, `{base}`; an HTML tag
  * is not one), or a folder with a non-ASCII name. When that folder comes first, only
- * a code span tells it from prose with no space before the path (`手元で/home/…`).
+ * a code span tells it from prose with no space before the path (`手元で/home/…`), and
+ * a backtick opens a span when an even number of them come before it on the line. Prose
+ * that has a slash before the path (`macOS/Linuxで/home/…`) reads as a folder and is missed.
  */
 const INSIDE_A_PATH =
-  /(?<![\w.}\]-]|<(?!(?:code|kbd|li|p|td|br)>)[\w-]+>|[/`][^\s`"'()「」、。]*[^\x20-\x7e])/.source;
+  /(?<![\w.}\]-]|<(?!(?:code|kbd|li|p|t[dh]|br|strong|em|b|i|pre|summary|div|span|d[dt])>)[\w-]+>|(?:\/|^(?:[^`]*`[^`]*`)*[^`]*`)[^\s`"'()「」、。]*[^\x20-\x7e])/
+    .source;
 /** A folder that differs per machine. */
 const MACHINE_ROOT =
   /(?:\/(?:workspaces|home|Users|root|mnt\/[a-z])\/|(?:(?<!\/)~|\$HOME|\$\{HOME\})\/|[A-Za-z]:\\Users\\)/
