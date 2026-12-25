@@ -133,7 +133,7 @@ function placeGhostDomains(
 /**
  * Place the entity view's cross-domain ghost entities in the band around the
  * main container (#2823), framed per owning domain. Keyed by the qualified
- * `DomainId.EntityId` (not the bare id) because entity ids are only
+ * `DomainId.EntityId`, or more of the path, (not the bare id) because entity ids are only
  * warning-level unique — the matching `ghostEntityEdges` endpoints use the
  * same qualified key for foreign endpoints.
  * @returns whether the width budget cut a band row or a frame's columns.
@@ -230,7 +230,7 @@ export function placeCallerGhostSystems(
 
   for (const gs of viewSlice.callerGhostSystems) {
     for (const svc of gs.visibleServices) {
-      const node = layoutNodes.get(nodePathRefId(svc.path));
+      const node = layoutNodes.get(svc.key);
       if (node) node.x += shiftX;
     }
   }
@@ -271,9 +271,9 @@ export function placeOutgoingGhostSystems(
 
 /**
  * Lay out the visible nodes inside a ghost system and produce a container rect.
- * Nodes are keyed by their full path to avoid collisions — for a system's
- * direct child that is the same `SystemId.ServiceId` string as before, and for
- * a deeper endpoint (`Shop.Checkout.Payment`, #2577) it is the whole path.
+ * Nodes are keyed by the `key` the view gave them, which its edges end on:
+ * `SystemId.ServiceId` for a system's direct child, the whole path for a deeper
+ * endpoint (`Shop.Checkout.Payment`, #2577).
  */
 function layoutGhostSystem(
   gs: GhostSystem,
@@ -288,18 +288,14 @@ function layoutGhostSystem(
   let maxH = 0;
   let y = originY + CONTAINER_LABEL_HEIGHT + CONTAINER_PADDING;
 
-  for (const { node: svc, path, subLabel } of gs.visibleServices) {
-    // The resolved full path is the layout key. A direct child's path joins to
-    // the same `Sys.Svc` the hand-built qualified id used to produce, and a
-    // segment that carries a `.` is quoted, so no two paths share a key (#3490).
-    // The ownerIndex encodes a path the same way (#2548, #2819).
-    const qualifiedId = nodePathRefId(path);
-    const owner = ownerOf(svc.kind, qualifiedId);
+  for (const { node: svc, path, key, subLabel } of gs.visibleServices) {
+    // The ownerIndex is keyed by the path, in this encoding (#2548, #2819).
+    const owner = ownerOf(svc.kind, nodePathRefId(path));
     const dims = measureNode(svc, owner, ctx, path);
     const x = originX + CONTAINER_PADDING;
     nodes.set(
-      qualifiedId,
-      makeLayoutNode(svc, qualifiedId, {
+      key,
+      makeLayoutNode(svc, key, {
         label: svc.label ?? svc.id,
         annotations: svc.annotations,
         owner,

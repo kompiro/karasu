@@ -339,4 +339,33 @@ system "X.y" { service z { label "Second" } ${second} }
     expect(labelColor("Two")).not.toBe("#ff0000");
     expect(labelColor("Two")).toBeDefined();
   });
+
+  it("keeps a ghost domain and a ghost service apart whose ids join alike", () => {
+    const { svg } = compile(
+      `
+system T {
+  service Main { domain D { D -> T.Y.D } }
+  service Y { domain D { label "Domain" } }
+}
+system Y { service D { label "Service"  D -> T.Main } }
+`,
+      { viewPath: ["T", "Main"] },
+    );
+    expect(svg).toContain(">Domain<");
+    expect(svg).toContain(">Service<");
+    expect(edgeEnds(svg)).toEqual(["D | Y.Y.D", "Y.D | Main"]);
+  });
+
+  it("keeps a domain of the service apart from a ghost service whose path spells its id", () => {
+    const { svg } = compile(
+      `
+system T { service Main { domain "X.y" { label "Local" }  Main -> X.y } }
+system X { service y { label "Ghost" } }
+`,
+      { viewPath: ["T", "Main"] },
+    );
+    expect(svg).toContain(">Local<");
+    expect(svg).toContain(">Ghost<");
+    expect(edgeEnds(svg)).toEqual(["Main | __unassigned__.X.y"]);
+  });
 });

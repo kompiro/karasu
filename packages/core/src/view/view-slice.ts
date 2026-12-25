@@ -44,8 +44,14 @@ export type ViewPath = string[];
  */
 interface GhostService {
   node: KrsNode;
-  /** Full path rooted at the frame's system id — the layout key (#2548). */
+  /** Full path rooted at the frame's system id (#2548). */
   path: NodeIdPath;
+  /**
+   * Layout key, and the ghost's end of its edges: the path as `nodePathRefId`
+   * writes it (`Shop.Api`), with more in front of it when a child of the service
+   * on the canvas has that id (`"Shop.Api"`, #3490).
+   */
+  key: string;
   /**
    * Labels of the nodes between the frame and this one, joined with ` › `, shown
    * muted under the card. Absent for a direct child, which is every ghost that
@@ -60,8 +66,9 @@ export interface GhostSystem {
 }
 
 /**
- * An edge whose source a view renamed: it is a ghost there, named by the ghost's
- * key (`Portal.Web`). `written` is the edge as the page of its source spells it. A
+ * An edge with an end that a view renamed: it is a ghost there, named by the
+ * ghost's key (`Portal.Web`). `written` is the edge before that, as the page of
+ * its source spells it or, for an edge to another system, as the model does. A
  * style rule matches either, so `edge[from=Web]` reaches the edge on both pages.
  */
 export interface RespelledEdge extends KrsEdge {

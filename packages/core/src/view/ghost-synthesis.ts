@@ -1,5 +1,5 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
-import { nodePathIdentityKey, nodePathKey, nodePathRefId } from "../parser/node-path.js";
+import { nodePathIdentityKey, nodePathKey } from "../parser/node-path.js";
 import { type GhostEndpointMatch } from "../resolver/edge-endpoint.js";
 import {
   anchoredEdgesOf,
@@ -10,19 +10,35 @@ import {
   withTarget,
 } from "./anchored-edges.js";
 import { domainsByPath } from "./derived-edges.js";
+import { freeGhostKey } from "./ghost-key.js";
 import { withoutUnassignedSegment } from "./unassigned-system.js";
 import type { GhostDomain, GhostSystem, RespelledEdge } from "./view-slice.js";
+
+/** The key of the ghost card of the node at `path`, one for each path. */
+type GhostKeyOf = (path: NodeIdPath) => string;
+
+/** Keys the cards of other systems by their whole path, apart from the cards in `taken`. */
+function ghostSystemKeys(taken: Set<string>): GhostKeyOf {
+  const keys = new Map<string, string>();
+  return (path) => {
+    const identity = nodePathIdentityKey(path);
+    const key = keys.get(identity) ?? freeGhostKey(path, path.length, taken);
+    keys.set(identity, key);
+    return key;
+  };
+}
 
 /**
  * Find all services in other systems that have a cross-system edge targeting
  * `containerSystemId.containerId`. Returns caller ghost systems (rendered to the
  * left of the container) and synthetic edges in the form:
- *   from = "CallerSystemId.CallerServiceId", to = containerId
+ *   from = the key of the caller's card (`CallerSystemId.CallerServiceId`), to = containerId
  */
 function buildCallerGhostSystems(
   containerId: string,
   containerSystemId: string,
   allSystems: KrsNode[],
+  keyOf: GhostKeyOf,
 ): { callerGhostSystems: GhostSystem[]; callerGhostSystemEdges: RespelledEdge[] } {
   // Identity, not text (#3111): a dotted join let the domain `S.a.b` (`b` in
   // service `a`) answer for the container `"a.b"` and draw its caller there.
@@ -43,11 +59,13 @@ function buildCallerGhostSystems(
       }
       const gs = map.get(sys.id)!;
       if (!gs.visibleServices.some((s) => s.node.id === callerService.id)) {
-        gs.visibleServices.push({ node: callerService, path: callerPath });
+        gs.visibleServices.push({
+          node: callerService,
+          path: callerPath,
+          key: keyOf(callerPath),
+        });
       }
-      // The key layout gives the caller's card (`layoutGhostSystem`): not a plain
-      // join, which `X."y.z"` and `"X.y".z` share (#3490).
-      edges.push({ ...edge, from: nodePathRefId(callerPath), to: containerId, written: edge });
+      edges.push({ ...edge, from: keyOf(callerPath), to: containerId, written: edge });
     }
   }
   return {
@@ -68,6 +86,7 @@ function ghostSubLabel(match: GhostEndpointMatch): string | undefined {
 function buildGhostSystems(
   edges: KrsEdge[],
   resolveGhost: (ref: NodeIdPath) => GhostEndpointMatch | undefined,
+  keyOf: GhostKeyOf,
 ): GhostSystem[] {
   const map = new Map<string, GhostSystem>();
   for (const edge of edges) {
@@ -84,6 +103,7 @@ function buildGhostSystems(
       gs.visibleServices.push({
         node: match.node,
         path: match.path,
+        key: keyOf(match.path),
         ...(subLabel !== undefined ? { subLabel } : {}),
       });
     }
@@ -103,20 +123,19 @@ function buildGhostSystems(
 function buildGhostDomains(
   container: KrsNode,
   system: KrsNode,
+  takenKeys: Set<string>,
 ): { ghostDomains: GhostDomain[]; ghostDomainEdges: RespelledEdge[] } {
   const systemPath = withoutUnassignedSegment([system.id]);
   const services = system.children.filter((c) => c.kind === "service");
   const targetOf = domainsByPath(services, systemPath);
   const domainsOf = (service: KrsNode) => service.children.filter((c) => c.kind === "domain");
-  const localIds = new Set(domainsOf(container).map(nodeId));
 
   const ghosts = new Map<KrsNode, GhostDomain>();
-  const takenKeys = new Set(localIds);
   const keyOf = (node: KrsNode, service: KrsNode): string => {
     const known = ghosts.get(node);
     if (known) return known.key;
-    // A domain of this service, or of a service drawn before, may hold the same
-    // id. Keyed by the bare id, the edge would end on that one (#4038).
+    // A child of this service, a domain of a service drawn before, or the card of
+    // another system may hold the same id. Keyed by the bare id, the edge would end on that one (#4038).
     let key = node.id;
     // Again while the qualified key is taken too: a quoted id may spell it.
     while (takenKeys.has(key)) key = nodePathKey([service.id, key]);
@@ -232,15 +251,17 @@ export function synthesizeGhosts(
       !ownEnd(e) &&
       !(containerNode.edges.includes(e) && peerEdge(e, containerPath, childIds)),
   );
-  const ghostSystems = buildGhostSystems(candidateEdges, resolveGhost);
+  // One key space for every ghost of this canvas and the cards it is drawn beside.
+  const takenKeys = new Set(childIds);
+  const systemKeyOf = ghostSystemKeys(takenKeys);
+  const ghostSystems = buildGhostSystems(candidateEdges, resolveGhost, systemKeyOf);
   // Only include edges that resolved to a known ghost system. Asking the
   // resolver again (rather than re-splitting the string) keeps this filter and
   // the frame it filters against on one definition of where a path lands.
   const ghostSystemEdges = candidateEdges.flatMap((e): RespelledEdge[] => {
     const match = e.target && resolveGhost(e.target);
     if (!match) return [];
-    // The key layout gives the ghost's card, as for the callers below (#3490).
-    const to = nodePathRefId(match.path);
+    const to = systemKeyOf(match.path);
     return [e.to === to ? e : { ...withTarget(e, to), written: e }];
   });
 
@@ -249,10 +270,11 @@ export function synthesizeGhosts(
     containerId,
     system.id,
     systems,
+    systemKeyOf,
   );
 
   // Ghost domains: cross-service domain edges (both outgoing and incoming)
-  const { ghostDomains, ghostDomainEdges } = buildGhostDomains(containerNode, system);
+  const { ghostDomains, ghostDomainEdges } = buildGhostDomains(containerNode, system, takenKeys);
 
   return {
     ghostUsers,

@@ -238,7 +238,10 @@ path は segment の区切りを保つ injective な形に揃えること（call
   キーは `nodePathRefId` にし、線の端点も同じキーで書く
 - 別の domain の entity のカードは `nodePathRefId([domain, entity])` で引いていた。エンコードは
   injective だが、domain の id が一意なのは 1 つのサービスの中だけなので、2 つのサービスの `domain D` の
-  `entity c` が普通の id でも 1 枚になった。短いキーが先に使われていれば、区別が付くまで親の id を足す
+  `entity c` が普通の id でも 1 枚になった。短いキーが先に使われていれば、空くまで親の id を足す
+  （`freeGhostKey`）。足す親が無いトップレベルの domain もあるので、path を使い切ったあとの足し方も決めておく
+- ゴーストのキーは、同じ canvas のほかのカード（中の domain、別の種類のゴースト）とも 1 つの集合で重なりを見る。
+  種類ごとに別々なら、`T.Y.D` の domain とシステム `Y` のサービス `D` がどちらも `Y.D` になる
 - 線に元の綴り（`X.y.z`）を持たせてスタイルを引かせると、2 本が同じ綴りになって色が混ざる。引く側にも
   injective なほうのキーを渡す
 

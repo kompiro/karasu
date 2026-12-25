@@ -1,5 +1,6 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
 import { nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
+import { freeGhostKey } from "./ghost-key.js";
 import { withoutUnassignedSegment } from "./unassigned-system.js";
 import { derivedEdge, isAnchoredAt, nodeId, withTarget } from "./anchored-edges.js";
 import { resolveContainerChain } from "./view-path.js";
@@ -206,21 +207,6 @@ function entityAt(
 }
 
 /**
- * The shortest tail of `path`, at least `depth` long, that is not in `taken` yet,
- * and takes it. Two domains of different services may share an id, so a ghost
- * keyed by the short tail alone stood for both of their entities (#3490).
- */
-function freeKey(path: NodeIdPath, depth: number, taken: Set<string>): string {
-  const spell = (n: number): string =>
-    n === 1 ? path[path.length - 1] : nodePathRefId(path.slice(-n));
-  let n = depth;
-  while (n < path.length && taken.has(spell(n))) n++;
-  const key = spell(n);
-  taken.add(key);
-  return key;
-}
-
-/**
  * Extract the **entity view** of a domain: its `entity` children and their
  * relation edges — an alternative drill-down to the domain's usecase view.
  * Returns an empty slice when the path does not resolve to a domain or the
@@ -231,7 +217,8 @@ function freeKey(path: NodeIdPath, depth: number, taken: Set<string>): string {
  * - **cross-domain** — a qualified `DomainId.EntityId` target. The foreign
  *   entity is surfaced as a muted **ghost** ({@link GhostEntity}), keyed by the
  *   qualified id (entity ids are only warning-level unique, so a bare id can't
- *   disambiguate). Both outgoing (this domain → foreign) and incoming (foreign →
+ *   disambiguate), and by more of its path where another card has that id: two
+ *   services may each declare the domain (#3490). Both outgoing (this domain → foreign) and incoming (foreign →
  *   this domain) directions are collected, mirroring the ghost-domain view
  *   (ADR-460). Bare cross-domain references, and qualified references to
  *   a resource / unknown target, are dropped.
@@ -269,11 +256,11 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
     if (known) return known.key;
     let domainKey = domainKeys.get(foreignDomain);
     if (domainKey === undefined) {
-      domainKey = freeKey(domainPath, 1, takenDomainKeys);
+      domainKey = freeGhostKey(domainPath, 1, takenDomainKeys);
       domainKeys.set(foreignDomain, domainKey);
     }
     const entityPath = [...domainPath, foreignEntity.id];
-    const key = freeKey(entityPath, 2, takenKeys);
+    const key = freeGhostKey(entityPath, 2, takenKeys);
     ghostMap.set(foreignEntity, {
       node: foreignEntity,
       parentDomainLabel: foreignDomain.label ?? foreignDomain.id,

@@ -607,6 +607,8 @@ describe("meta: every derivation path preserves and transforms documented attrib
  * right attributes stays with review.
  */
 const NOT_A_DERIVATION: Record<string, string> = {
+  // ghost-key.ts
+  freeGhostKey: "a layout key for a ghost card; no output edge or node",
   // anchored-edges.ts
   nodeId: "reads a node's id; no output edge or node",
   drawnEdgeKey: "a map key for an edge; no output edge",

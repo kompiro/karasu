@@ -21,7 +21,8 @@ Scope: PR 2b-2, core only. Reuses the existing layout-node ghost mechanism
 
 Entity ids are only *warning*-level unique (`entity-anchor-collision`), so a bare
 id cannot disambiguate a foreign entity. Cross-domain relations therefore use a
-qualified `DomainId.EntityId` target (`DomainId` is error-level unique). See
+qualified `DomainId.EntityId` target, or a longer path where two services
+declare the same domain id. See
 `docs/spec/syntax.md` § entity relations and TPL-1936.
 
 ## Acceptance Criteria
@@ -69,7 +70,8 @@ qualified `DomainId.EntityId` target (`DomainId` is error-level unique). See
 
 - [ ] Where `domain D { entity c }` is declared in two services, each `c` is its own
       ghost: the first keeps the key `D.c`, the second takes in its service (`Y.D.c`),
-      and each is framed with its own domain
+      and the two are not grouped as one domain. A top-level `domain D`, which has no
+      service, is told apart too
 - [ ] Each relation, outgoing or incoming, ends at the ghost of the entity it names
 
 ### Manual verification

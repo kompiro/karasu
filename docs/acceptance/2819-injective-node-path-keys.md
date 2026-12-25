@@ -91,6 +91,10 @@ type: product
 
   > ✅ Automated — `packages/core/src/compile/injective-identity-keys.test.ts` › ghosts of another system keep one card per service (#3490) › styles only the call that a rule names
 
+- [x] AT-P: 別のシステムのサービスのカードは、別のサービスの domain のカードや、このサービスの中の domain のカードと id が同じ綴りになっても、別々に描かれる
+
+  > ✅ Automated — `packages/core/src/compile/injective-identity-keys.test.ts` › ghosts of another system keep one card per service (#3490) › keeps a ghost domain and a ghost service apart whose ids join alike ／ … › keeps a domain of the service apart from a ghost service whose path spells its id
+
 ## 手動確認
 
 N/A — 自動テストですべて覆っている。判定は索引の中身・SVG 属性・compare の diff state・遷移後に描かれたノードで、実機を要しない。

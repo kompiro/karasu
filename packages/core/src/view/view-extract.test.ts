@@ -1127,6 +1127,24 @@ system S {
         ]);
       });
 
+      // A top-level domain has no service whose id could tell it apart.
+      it("draws both when one of the domains is top-level", () => {
+        const { value } = Parser.parse(`
+service X { domain D { entity c { label "In X"  c -> Main.E } } }
+domain Main { entity E {} }
+domain D { entity c { label "Top level"  c -> Main.E } }
+`);
+        const slice = extractEntityView(withUnassignedSystem(value), ["Main"]);
+        expect(slice.ghostEntities.map((g) => [g.key, g.parentDomainId, g.node.label])).toEqual([
+          ["D.c", "D", "In X"],
+          ["__unassigned__.D.c", "__unassigned__.D", "Top level"],
+        ]);
+        expect(slice.ghostEntityEdges.map((e) => `${e.from}->${e.to}`)).toEqual([
+          "D.c->E",
+          "__unassigned__.D.c->E",
+        ]);
+      });
+
       it("keeps apart two paths that a plain join spells alike", () => {
         const slice = extractEntityView(
           parseSystem(`
