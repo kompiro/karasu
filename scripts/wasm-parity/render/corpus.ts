@@ -182,7 +182,7 @@ export function buildRenderCorpus(
     // So is every call about one model.
     const isOfModel = OF_MODEL.includes(call.unit);
     const hidden = isHidden(isOfModel ? JSON.stringify(call.args[0]) : line);
-    const random = randomFrom(digest);
+    const random = randomFrom(`${process.env.KARASU_PARITY_SEED ?? ""}${digest}`);
     const out: RenderInput[] = [{ ...call, kind: "recorded", hidden }];
     const seen = new Set([JSON.stringify(call.args)]);
     for (let copy = 0; copy < (COPIES[call.unit] ?? 0); copy++) {
