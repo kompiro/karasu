@@ -35,9 +35,14 @@ export function useHostHighlight({
   dispatch,
 }: UseHostHighlightArgs): void {
   const current = useLatestRef({ highlightedNodeId, highlightedNodePath });
-  const sent = useRef<{ highlight: object; nodePath: string | null; viewResets: number } | null>(
-    null,
-  );
+  const sent = useRef<{
+    highlight: { nodeId: string | null };
+    nodePath: string | null;
+    viewResets: number;
+  } | null>(null);
+  // Whether the last request is lit, and whether the user cleared or replaced it.
+  // Opening a file clears it too, which on its own does not count.
+  const seen = useRef<"not yet" | "lit" | "cleared">("not yet");
   useEffect(() => {
     if (!highlight) return;
     const { nodeId, attribute, declaredAt } = highlight;
@@ -54,6 +59,7 @@ export function useHostHighlight({
     // model before it, so a later compile corrects the path. It must not light
     // again what the user has cleared or replaced since; what opening the file
     // itself cleared, it does.
+    if (sent.current?.highlight === highlight && seen.current === "cleared") return;
     if (sent.current?.highlight === highlight && sent.current.viewResets === viewResets) {
       const lit = current.current;
       const untouched =
@@ -61,6 +67,7 @@ export function useHostHighlight({
       if (!untouched || nodePath === sent.current.nodePath) return;
     }
     sent.current = { highlight, nodePath, viewResets };
+    seen.current = "not yet";
     dispatch({
       type: "SET_HIGHLIGHTED_NODE",
       nodeId,
@@ -68,4 +75,13 @@ export function useHostHighlight({
       nodePath: nodePath ?? undefined,
     });
   }, [highlight, viewResets, nodeFileIndexByPath, orgFileIndexByPath, systems, current, dispatch]);
+  // After the effect above, which by now has lit again what a new opening cleared.
+  useEffect(() => {
+    if (!sent.current) return;
+    const isLit =
+      highlightedNodeId === sent.current.highlight.nodeId &&
+      highlightedNodePath === sent.current.nodePath;
+    if (isLit) seen.current = "lit";
+    else if (seen.current === "lit") seen.current = "cleared";
+  }, [highlightedNodeId, highlightedNodePath]);
 }

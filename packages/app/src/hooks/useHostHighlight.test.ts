@@ -69,3 +69,12 @@ it("lights it again when opening the file cleared it, and corrects it after the 
   rerender({ ...lit, nodeFileIndexByPath: indexOf("Api") });
   expect(paths()).toEqual(["Admin.Api", "Admin.Api", "Api"]);
 });
+
+it("does not light it again for an opened file when the user had cleared it (#2935)", () => {
+  const { paths, rerender } = setup();
+  rerender({ highlightedNodeId: "Api", highlightedNodePath: "Admin.Api" });
+  rerender({});
+  rerender({ viewResets: 1 });
+  rerender({ viewResets: 1, nodeFileIndexByPath: indexOf("Api") });
+  expect(paths()).toEqual(["Admin.Api"]);
+});
