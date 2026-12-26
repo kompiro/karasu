@@ -41,7 +41,7 @@ scope:
 - [ ] imported ファイルの top-level ノード（`system` / `service` / `client` / `database` / `queue` / `storage` / `legend` / `deploy` / `organization`）が **すべて** merged 結果に現れるテストがある [guard: `packages/core/src/fs/import-merge-tables.test.ts`]
 - [ ] 同じファイルを named + whole-file 両方で import したとき、whole-file 側で imported ファイルの全内容が importer に流入することを assert している [guard: `packages/core/src/fs/import-merge-tables.test.ts`]
 - [ ] memo / cache を導入する場合、再到達時に空でなく完全な resolved KrsFile を返すことを直接 assert している
-- [ ] `@import` で参照されたスタイルシートも cascade に追加されることを確認している
+- [ ] `@import` で参照されたスタイルシートも cascade に追加されることを確認している [guard: `packages/core/src/fs/import-merge-tables.test.ts`]
 
 ## 既知の対処パターン
 
@@ -56,7 +56,7 @@ scope:
 - `packages/core/src/fs/import-resolver.test.ts` — `style imports carried through the import graph (#3513, #3714)`：import した `.krs` が持つ `@import` も cascade に入ること、そのパスが宣言したファイルを基準に解決されることを whole-file / named / directory import で固定する（チェックリスト項目 4）
 
 - `packages/core/src/fs/import-merge-tables.test.ts` — `every top-level KrsFile array reaches the importer`：`KrsFile` の配列のキーごとに 1 件ずつ宣言を持つ表 `TOP_LEVEL` を `satisfies Record<ArrayKeys<KrsFile>, …>` で型付けし、`createEmptyKrsFile()` のキーとも突き合わせる。`KrsFile` に配列を足すと、表に行を足すまで型検査が落ちる。各行を、ファイル全体を運ぶ形（whole-file / directory）1 回と、どの形も whole-file と組にした 2 回の到達（同じファイルの中で両方の順、2 経路の diamond）で import し、importer の配列が imported ファイル単体の配列とちょうど一致することを assert する（チェックリスト 1・2 項目目のガード。新しい top-level の配列に加え、import の形も `FORMS`（`satisfies Record<ImportForm, …>`）から作るので、形を足すと行を足すまで型検査が落ちる）。diamond と named が先の行では 2 回目の到達が既存のキャッシュ（`resolvedCache`）から返るので、それが空や一部を返すと落ちる。3 項目目には印を付けない。新しい箇所に当たるのは新しく入れるキャッシュで、テストの形の一覧が再到達させない経路（同じディレクトリの 2 回の import など）に置かれたキャッシュは捕まらない。
-- 同じテストの `a sheet the imported file @imports is in the cascade, once`：どの import の形についても、1 回の到達と 2 回の到達で、imported ファイルの `@import` したシートが `styleSheets` にちょうど 1 枚入ることを assert する。形の一覧は resolver が switch する `ImportForm` から作るので、チェックリスト 4 項目目の「新しい import の形」もここに加わる（#3942）。4 項目目の印はまだ付けていない（付けるかは #3942 の PR で kompiro に聞く）
+- 同じテストの `a sheet the imported file @imports is in the cascade, once`：どの import の形についても、1 回の到達と 2 回の到達で、imported ファイルの `@import` したシートが `styleSheets` にちょうど 1 枚入ることを assert する。形の一覧は resolver が switch する `ImportForm` から作るので、チェックリスト 4 項目目の「新しい import の形」もここに加わる（#3942）。4 項目目の印はこのテストを指す。限界: directory import の行は `.krs` が 1 つだけのディレクトリを使うので、複数のファイルを取り込むときだけ通る merge 経路を別に作ると、そこで落ちたシートは捕まらない
 
 ## 派生元 spec
 
