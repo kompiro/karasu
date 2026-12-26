@@ -1,3 +1,4 @@
+import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
 import type { KrsNode, SystemNode, ResourceNode, ClientResourceKind } from "../types/ast.js";
 import { type InfraKind } from "../types/ast.js";
 import {
@@ -19,10 +20,24 @@ export type CrudVerb = "create" | "read" | "update" | "delete";
 const CRUD_VERBS: readonly CrudVerb[] = ["create", "read", "update", "delete"];
 
 export interface CrudMatrixRow {
+  /**
+   * What tells this row from every other: the usecase's full path in the
+   * `nodePathRefId` text form. `cells` (through {@link cellKey}) and `rowTotals`
+   * are keyed by it, not by `usecaseId`, which only has to be unique within its
+   * parent (KRS016): two domains may both hold a `usecase Create` (#4300).
+   */
+  rowKey: string;
   usecaseId: string;
   label: string;
   serviceId: string | undefined;
   serviceLabel: string | undefined;
+  /**
+   * The domain holding the usecase. Every output prints `serviceLabel` and
+   * `domainLabel` in columns of their own, left of the usecase, so rows whose
+   * `label` is the same can be told apart when either of those differs.
+   */
+  domainId: string | undefined;
+  domainLabel: string | undefined;
 }
 
 export interface CrudMatrixColumn {
@@ -73,8 +88,13 @@ export interface CrudMatrix {
   omitted: { rows: number; columns: number };
 }
 
-export function cellKey(rowId: string, columnId: string): string {
-  return `${rowId}::${columnId}`;
+/**
+ * Key of one cell in {@link CrudMatrix.cells}, from a row's `rowKey` and a
+ * column's `resourceId`. A JSON array and not a separator join: a quoted id may
+ * hold any separator, and two cells would then share a key (TPL-1352).
+ */
+export function cellKey(rowKey: string, columnId: string): string {
+  return JSON.stringify([rowKey, columnId]);
 }
 
 function emptyTally(): CrudTally {
@@ -86,24 +106,39 @@ function tallyAdd(into: CrudTally, verbs: ReadonlySet<CrudVerb>): void {
 }
 
 interface UsecaseRecord {
+  rowKey: string;
   usecase: KrsNode;
   service: KrsNode | undefined;
+  domain: KrsNode | undefined;
   resources: ResourceNode[];
 }
 
 function collectUsecases(systems: readonly SystemNode[]): UsecaseRecord[] {
   const out: UsecaseRecord[] = [];
-  function walk(node: KrsNode, service: KrsNode | undefined): void {
+  function walk(
+    node: KrsNode,
+    service: KrsNode | undefined,
+    domain: KrsNode | undefined,
+    parentPath: readonly string[],
+  ): void {
+    const path = [...parentPath, node.id];
     const nextService = node.kind === "service" ? node : service;
+    const nextDomain = node.kind === "domain" ? node : domain;
     if (node.kind === "usecase") {
       const resources = node.children.filter((c): c is ResourceNode => c.kind === "resource");
-      out.push({ usecase: node, service: nextService, resources });
+      out.push({
+        rowKey: nodePathRefId(path),
+        usecase: node,
+        service: nextService,
+        domain: nextDomain,
+        resources,
+      });
       return;
     }
-    for (const child of node.children) walk(child, nextService);
+    for (const child of node.children) walk(child, nextService, nextDomain, path);
   }
   for (const sys of systems) {
-    for (const child of sys.children) walk(child, undefined);
+    for (const child of sys.children) walk(child, undefined, undefined, [sys.id]);
   }
   return out;
 }
@@ -247,11 +282,14 @@ export function extractCrudMatrix(
       continue;
     }
 
-    rowMap.set(rec.usecase.id, {
+    rowMap.set(rec.rowKey, {
+      rowKey: rec.rowKey,
       usecaseId: rec.usecase.id,
       label: rec.usecase.label ?? rec.usecase.id,
       serviceId,
       serviceLabel: rec.service?.label ?? rec.service?.id,
+      domainId: rec.domain?.id,
+      domainLabel: rec.domain?.label ?? rec.domain?.id,
     });
 
     for (const res of rec.resources) {
@@ -260,7 +298,7 @@ export function extractCrudMatrix(
       const declared = (res.properties.operations?.length ?? 0) > 0;
       const isWrite = isWriteOperation(res.properties.operations);
 
-      const key = cellKey(rec.usecase.id, res.id);
+      const key = cellKey(rec.rowKey, res.id);
       const prior = cells.get(key);
       if (prior) {
         cells.set(key, {
@@ -294,31 +332,30 @@ export function extractCrudMatrix(
 
   // writesOnly: prune rows/columns left with no cells
   if (options.writesOnly) {
-    rows = rows.filter((r) => columns.some((c) => cells.has(cellKey(r.usecaseId, c.resourceId))));
-    columns = columns.filter((c) =>
-      rows.some((r) => cells.has(cellKey(r.usecaseId, c.resourceId))),
-    );
+    rows = rows.filter((r) => columns.some((c) => cells.has(cellKey(r.rowKey, c.resourceId))));
+    columns = columns.filter((c) => rows.some((r) => cells.has(cellKey(r.rowKey, c.resourceId))));
   }
 
   const rowTotals = new Map<string, CrudTally>();
   const columnTotals = new Map<string, CrudTally>();
-  for (const r of rows) rowTotals.set(r.usecaseId, emptyTally());
+  for (const r of rows) rowTotals.set(r.rowKey, emptyTally());
   for (const c of columns) columnTotals.set(c.resourceId, emptyTally());
 
   for (const r of rows) {
     for (const c of columns) {
-      const cell = cells.get(cellKey(r.usecaseId, c.resourceId));
+      const cell = cells.get(cellKey(r.rowKey, c.resourceId));
       if (!cell) continue;
-      tallyAdd(rowTotals.get(r.usecaseId)!, cell.recognized);
+      tallyAdd(rowTotals.get(r.rowKey)!, cell.recognized);
       tallyAdd(columnTotals.get(c.resourceId)!, cell.recognized);
     }
   }
 
   let omitted = { rows: 0, columns: 0 };
   if (options.omitEmpty) {
-    const hasAnyCell = (rowId: string, colId: string): boolean => cells.has(cellKey(rowId, colId));
-    const keptRows = rows.filter((r) => columns.some((c) => hasAnyCell(r.usecaseId, c.resourceId)));
-    const keptCols = columns.filter((c) => rows.some((r) => hasAnyCell(r.usecaseId, c.resourceId)));
+    const hasAnyCell = (rowKey: string, colId: string): boolean =>
+      cells.has(cellKey(rowKey, colId));
+    const keptRows = rows.filter((r) => columns.some((c) => hasAnyCell(r.rowKey, c.resourceId)));
+    const keptCols = columns.filter((c) => rows.some((r) => hasAnyCell(r.rowKey, c.resourceId)));
     omitted = { rows: rows.length - keptRows.length, columns: columns.length - keptCols.length };
     rows = keptRows;
     columns = keptCols;
@@ -331,11 +368,29 @@ function dedup(arr: readonly string[]): string[] {
   return Array.from(new Set(arr));
 }
 
+/**
+ * Rows sort by the labels of the service, the domain and the usecase, in the order
+ * of their columns. Where two services or two domains have one label, their paths
+ * keep the rows of each together.
+ */
 function compareRows(a: CrudMatrixRow, b: CrudMatrixRow): number {
-  const sa = a.serviceLabel ?? a.serviceId ?? "";
-  const sb = b.serviceLabel ?? b.serviceId ?? "";
-  if (sa !== sb) return sa.localeCompare(sb);
-  return a.label.localeCompare(b.label);
+  const [pathA, pathB] = [a, b].map((row) => parseNodePathRefId(row.rowKey).slice(0, -1));
+  // A service is the second segment, below its system. A domain may have none.
+  const serviceOf = (row: CrudMatrixRow, path: string[]): string =>
+    row.serviceId === undefined ? "" : nodePathRefId(path.slice(0, 2));
+  return (
+    (a.serviceLabel ?? a.serviceId ?? "").localeCompare(b.serviceLabel ?? b.serviceId ?? "") ||
+    compareIdentity(serviceOf(a, pathA), serviceOf(b, pathB)) ||
+    (a.domainLabel ?? a.domainId ?? "").localeCompare(b.domainLabel ?? b.domainId ?? "") ||
+    compareIdentity(nodePathRefId(pathA), nodePathRefId(pathB)) ||
+    a.label.localeCompare(b.label)
+  );
+}
+
+/** By code unit: `localeCompare` answers 0 for some strings that differ. */
+function compareIdentity(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
 }
 
 const INFRA_ORDER: Record<InfraKind, number> = { database: 0, queue: 1, storage: 2 };
