@@ -82,7 +82,7 @@
     "@karasu-tools/core": "workspace:*",
     "@kompiro/adr-tools": "^0.0.14",
     "@kompiro/tpl-tools": "^0.1.0",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "knip": "^6.56.0",
