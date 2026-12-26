@@ -521,10 +521,10 @@ function buildNodeMetadata(
   for (const [id, meta] of bareIdView(byPath, nodePathRanking ?? new Map())) {
     byId.set(id, { ...meta, viewPath: nodePathIndex?.get(id) });
   }
-  // A user's card carries no path, so a click names only its key (#4345), and a
-  // key that is a bare id may be another node's in the ranking.
+  // A user's card carries no path, so a click names only its key (#4345), which
+  // may be the bare id of another node. The outline still drills by that id.
   for (const { key, path } of viewSlice.ghostUsers) {
-    byId.set(key, byPath.get(nodePathRefId(path))!);
+    byId.set(key, { ...byPath.get(nodePathRefId(path))!, viewPath: nodePathIndex?.get(key) });
   }
   return { byId, byPath };
 }

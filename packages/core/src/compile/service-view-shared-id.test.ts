@@ -101,7 +101,21 @@ system Web { service Order { label "WebOrder" domain D {} } }`,
     );
     const result = await compileProject("/p/index.krs", fs, { diagramType: "system", viewPath });
     if (result.diagramType !== "system") throw new Error("expected the system view");
-    expect(result.nodeMetadata.get("Order")).toMatchObject({ kind: "user", label: "Desk" });
+    expect(result.nodeMetadata.get("Order")).toMatchObject({
+      kind: "user",
+      label: "Desk",
+      // The outline drills by the bare id, which only a service can answer.
+      viewPath: ["Web", "Order"],
+    });
+  });
+
+  it("gives a user no view to drill to", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile("/p/index.krs", model("domain Pay {}"));
+    const result = await compileProject("/p/index.krs", fs, { diagramType: "system", viewPath });
+    if (result.diagramType !== "system") throw new Error("expected the system view");
+    expect(result.nodeMetadata.get("Order")?.kind).toBe("user");
+    expect(result.nodeMetadata.get("Order")?.viewPath).toBeUndefined();
   });
 
   it("exports the user's own tags to draw.io", () => {
