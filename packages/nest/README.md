@@ -108,6 +108,7 @@ To wire it up on a deploy:
    ```
 
    If the next deploy then stops, see "Deploy" below.
+
 4. Set `NEST_PUBLIC_ORIGIN` in `cloudflare.config.ts` to the origin this deploy answers on. It is not
    derived from the request: it decides the `redirect_uri` and the `Origin`
    every state-changing request is checked against, and both stop meaning

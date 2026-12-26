@@ -102,7 +102,8 @@ export default defineConfig({
     // Keep the logs, rather than requiring someone to be watching.
     //
     // This is what made a failure diagnosable at all. Without it the record of why
-    // something failed exists only while a `cf observability tail` happens to be open.
+    // something failed exists only while a
+    // `cf observability tail --worker karasu-nest` happens to be open.
     observability: { enabled: true },
 
     env: {
