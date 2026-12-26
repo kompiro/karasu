@@ -150,18 +150,21 @@ describe("useOutline — onActivateNode (double click drill)", () => {
     ["Api", ["__unassigned__"], ["Api"]],
     // Below the level on screen too (#3082).
     ["Ord", ["Admin", "Api"], ["Admin", "Api", "Ord"]],
-    // A usecase has no level of its own, and shares its id with one that does.
+    // A usecase with no resource has no level, and shares its id with one that does.
     ["Api", ["Admin", "Api", "Ord"], ["Admin", "Api", "Ord"]],
     ["Buyer", ["Admin"], []],
-    // Of infra, a top-level one has a level.
-    ["DB", ["Admin"], []],
+    // The cards that a click opens: with something in them. Without, their parent's level.
+    ["Pay", ["Admin", "Api", "Ord"], ["Admin", "Api", "Ord", "Pay"]],
+    ["Card", ["Admin", "Api", "Ord", "Pay"], ["Admin", "Api", "Ord", "Pay"]],
+    ["DB", ["Admin"], ["Admin", "DB"]],
+    ["T", ["Admin", "DB"], ["Admin", "DB"]],
     ["Q", ["__unassigned__"], ["Q"]],
     ["Q", ["Admin"], []],
   ])("system: drills %s under %j to %j (#2935)", (nodeId, ancestors, path) => {
     const compiled = compile(
       `system Shop { client Api {} }
-       system Admin { user Buyer {} database DB { table T } queue Q {} service Api { domain Ord { usecase Api {} } } }
-       service Api {} queue Q {}`,
+       system Admin { user Buyer {} database DB { table T } queue Q {} service Api { domain Ord { usecase Api {} usecase Pay { resource Card {} } } } }
+       service Api {} queue Q { queue-item Job }`,
       { diagramType: "system" },
     );
     if (compiled.diagramType !== "system") throw new Error("not a system diagram");

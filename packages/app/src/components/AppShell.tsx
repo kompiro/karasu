@@ -316,6 +316,8 @@ export function AppShell({
     askForDetails: details.ask,
   });
   useHighlightedNodeCommands({
+    activeView,
+    viewPath,
     nodes: outline.nodes,
     highlightedNodeId,
     highlightedNodePath,
