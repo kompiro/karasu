@@ -8,11 +8,18 @@ afterEach(cleanup);
 function setup({
   teamPathIndex = new Map<string, string[]>(),
   orgNodePathIndex = new Map<string, string[]>(),
+  nodeFileIndexByPath = new Map<string, string>(),
 } = {}) {
   const dispatch = vi.fn<() => void>();
   const navigateViewPath = vi.fn<(path: string[]) => void>();
   const { result } = renderHook(() =>
-    useCrossNavigation({ dispatch, teamPathIndex, orgNodePathIndex, navigateViewPath }),
+    useCrossNavigation({
+      dispatch,
+      teamPathIndex,
+      orgNodePathIndex,
+      nodeFileIndexByPath,
+      navigateViewPath,
+    }),
   );
   return { result, dispatch, navigateViewPath };
 }
@@ -37,6 +44,18 @@ describe("useCrossNavigation", () => {
       type: "SET_ACTIVE_VIEW",
       activeView: "system",
       highlightNodeId: null,
+    });
+  });
+
+  it("handleContainerClick names the one node a container realizes (#2935)", () => {
+    const { result, dispatch } = setup();
+    // A qualified container carries no id, only the path.
+    act(() => result.current.handleContainerClick(null, "Admin.Api"));
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "SET_ACTIVE_VIEW",
+      activeView: "system",
+      highlightNodeId: "Api",
+      highlightNodePath: "Admin.Api",
     });
   });
 
@@ -104,6 +123,7 @@ describe("useCrossNavigation", () => {
         type: "SET_ACTIVE_VIEW",
         activeView: "system",
         highlightNodeId: "api",
+        highlightNodePath: "Web.api",
       });
       expect(navigateViewPath).toHaveBeenCalledWith(["Web", "api"]);
     });
@@ -117,6 +137,7 @@ describe("useCrossNavigation", () => {
         type: "SET_ACTIVE_VIEW",
         activeView: "system",
         highlightNodeId: "Api",
+        highlightNodePath: "Shop.Api",
       });
       expect(navigateViewPath).toHaveBeenCalledWith(["Shop", "Api"]);
     });
@@ -134,8 +155,27 @@ describe("useCrossNavigation", () => {
         type: "SET_ACTIVE_VIEW",
         activeView: "system",
         highlightNodeId: "Shop.Api",
+        highlightNodePath: '"Shop.Api"',
       });
       expect(navigateViewPath).toHaveBeenCalledWith(["Shop.Api"]);
+    });
+
+    it("opens the node a qualified reference names when the index holds another (#2935)", () => {
+      const { result, dispatch, navigateViewPath } = setup({
+        orgNodePathIndex: new Map([["Api", ["Shop", "Api"]]]),
+        nodeFileIndexByPath: new Map([
+          ["Shop.Api", "/shop.krs"],
+          ["Admin.Api", "/admin.krs"],
+        ]),
+      });
+      act(() => result.current.handleOwnedServiceClick("Admin.Api"));
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "SET_ACTIVE_VIEW",
+        activeView: "system",
+        highlightNodeId: "Api",
+        highlightNodePath: "Admin.Api",
+      });
+      expect(navigateViewPath).toHaveBeenCalledWith(["Admin", "Api"]);
     });
 
     it("does not navigate when the indexed node is not the one the reference names", () => {

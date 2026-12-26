@@ -528,6 +528,26 @@ system ${second} { service Api { description "${second}" } }`).nodeMetadata.get(
     },
   );
 
+  it("files every kind of top-level node and what is below it (#2935)", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      "/lib.krs",
+      "service Parked { domain Bay { usecase Dock {} } }\ndomain Loose { usecase Tie {} }\ndatabase DB { table T }",
+    );
+    await fs.writeFile("/index.krs", `import "./lib.krs"\nsystem Shop {}`);
+    const { krsFile } = await new ImportResolver(fs).resolve("/index.krs");
+    expect([...krsFile.nodeFileIndexByPath]).toEqual([
+      ["Shop", "/index.krs"],
+      ["Parked", "/lib.krs"],
+      ["Parked.Bay", "/lib.krs"],
+      ["Parked.Bay.Dock", "/lib.krs"],
+      ["Loose", "/lib.krs"],
+      ["Loose.Tie", "/lib.krs"],
+      ["DB", "/lib.krs"],
+      ["DB.T", "/lib.krs"],
+    ]);
+  });
+
   it.each([
     ["a stub it completes", "service Payments\n  Api -> Payments"],
     ["the system's edges", "Api -> Payments"],

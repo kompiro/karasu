@@ -1,11 +1,12 @@
 import { useCallback, useMemo } from "react";
-import { nodePathRefId, resolveTeamChain } from "@karasu-tools/core";
+import { nodePathRefId, resolveTeamChain, withoutUnassignedSegment } from "@karasu-tools/core";
 import type { DeployBlock, NodeMetadata, OrganizationBlock, SystemNode } from "@karasu-tools/core";
 import type { ActiveView } from "../state/app-reducer.js";
 import type { AppAction } from "../state/app-reducer.js";
 import { endDeepLinkRestore } from "../state/deep-link-restore.js";
 import type { OutlineNode } from "../components/OutlineView.js";
 import { toDeployOutline, toOrgOutline, toSystemOutline } from "../components/outline-adapters.js";
+import { modelPathRef } from "../utils/node-card.js";
 
 interface UseOutlineArgs {
   activeView: ActiveView;
@@ -26,11 +27,15 @@ interface Outline {
   onActivateNode: (nodeId: string, ancestorIds: string[]) => void;
 }
 
+function outlineNodeAt(nodes: OutlineNode[], path: readonly string[]): OutlineNode | undefined {
+  const node = nodes.find((n) => n.id === path[0]);
+  return node && path.length > 1 ? outlineNodeAt(node.children, path.slice(1)) : node;
+}
+
 /**
  * Derives the active view's outline tree and owns the select (highlight) /
- * activate (drill) interactions. The drill resolution is per view: system and
- * matrix walk `systemNodeMetadata.viewPath`, org follows the row's own path, and
- * deploy switches the selected block. Extracted from AppShell (#1541).
+ * activate (drill) interactions. System, matrix and org follow the row's own
+ * path (#4149, #2935); deploy switches the selected block. Extracted from AppShell (#1541).
  */
 export function useOutline({
   activeView,
@@ -64,10 +69,17 @@ export function useOutline({
       // The visitor's own navigation ends a deep link's restoration (#3598).
       endDeepLinkRestore();
       if (activeView === "matrix") {
-        dispatch({ type: "SET_ACTIVE_VIEW", activeView: "system", highlightNodeId: nodeId });
+        dispatch({
+          type: "SET_ACTIVE_VIEW",
+          activeView: "system",
+          highlightNodeId: nodeId,
+          highlightNodePath: modelPathRef([...ancestorIds, nodeId]),
+        });
       } else {
-        // Org ids repeat across organizations, so the row's own path goes along (#4237).
-        const nodePath = activeView === "org" ? nodePathRefId([...ancestorIds, nodeId]) : undefined;
+        // Ids repeat across organizations and systems, so the row's own path
+        // goes along (#4237, #2935). A deploy row's ids are units, not nodes.
+        const nodePath =
+          activeView === "deploy" ? undefined : modelPathRef([...ancestorIds, nodeId]);
         dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath });
       }
     },
@@ -75,9 +87,8 @@ export function useOutline({
   );
 
   // Double click — drill the preview down to reveal the node, then highlight
-  // it. Drill resolution is per view: system/matrix walk `nodeMetadata.viewPath`
-  // (leaf nodes fall back to the nearest ancestor that carries one), org follows
-  // the row's own path; deploy has no drill path — it switches the selected block.
+  // it. System, matrix and org follow the row's own path, up to the nearest row
+  // that has a level; deploy has no drill path — it switches the selected block.
   const onActivateNode = useCallback(
     (nodeId: string, ancestorIds: string[]) => {
       endDeepLinkRestore();
@@ -89,17 +100,6 @@ export function useOutline({
         dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId });
         return;
       }
-      // Resolve to the view path of the first candidate (the node, then its
-      // ancestors nearest-first) that carries one; empty path otherwise.
-      const candidates = [nodeId, ...[...ancestorIds].reverse()];
-      const resolveDrillPath = (lookup: (id: string) => string[] | undefined): string[] => {
-        for (const id of candidates) {
-          const vp = lookup(id);
-          if (vp) return vp;
-        }
-        return [];
-      };
-
       if (activeView === "org") {
         // The row's own path, organization first, up to the nearest team: a
         // bare id could open another organization's team (#4149).
@@ -110,14 +110,28 @@ export function useOutline({
         return;
       }
       // system / matrix
+      const row = [...ancestorIds, nodeId];
+      const nodePath = modelPathRef(row);
       if (activeView === "matrix") {
-        dispatch({ type: "SET_ACTIVE_VIEW", activeView: "system", highlightNodeId: nodeId });
+        dispatch({
+          type: "SET_ACTIVE_VIEW",
+          activeView: "system",
+          highlightNodeId: nodeId,
+          highlightNodePath: nodePath,
+        });
       } else {
-        dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId });
+        dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath });
       }
-      navigateViewPath(resolveDrillPath((id) => systemNodeMetadata.get(id)?.viewPath));
+      // The metadata says whether a node of the id and kind has a level of its
+      // own; which one is the row's to say, as the id may name several (#2935).
+      while (row.length > 0) {
+        const meta = systemNodeMetadata.get(row[row.length - 1]);
+        if (meta?.viewPath && meta.kind === outlineNodeAt(nodes, row)?.kind) break;
+        row.pop();
+      }
+      navigateViewPath(withoutUnassignedSegment(row));
     },
-    [activeView, dispatch, navigateViewPath, systemNodeMetadata, organizations],
+    [activeView, dispatch, navigateViewPath, systemNodeMetadata, organizations, nodes],
   );
 
   return { nodes, onSelectNode, onActivateNode };

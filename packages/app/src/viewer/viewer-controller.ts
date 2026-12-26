@@ -3,6 +3,7 @@ import type { DisplayMode } from "@karasu-tools/core";
 import type { HighlightAttribute } from "../state/app-reducer.js";
 import type { Locale } from "../i18n/locale.js";
 import type { ThemePreference } from "../theme/index.js";
+import type { DeclaredAt } from "./vscode/protocol.js";
 
 /**
  * What the host has asked the viewer for so far (#3311). A field left
@@ -19,7 +20,12 @@ export interface ViewerHostState {
    * `seq` makes a repeated request for the same node a new value, so it is
    * applied again after the user cleared the highlight in between.
    */
-  highlight?: { nodeId: string | null; attribute?: HighlightAttribute; seq: number };
+  highlight?: {
+    nodeId: string | null;
+    attribute?: HighlightAttribute;
+    declaredAt?: DeclaredAt;
+    seq: number;
+  };
 }
 
 /**
@@ -78,9 +84,9 @@ export class ViewerController {
     this.update({ displayMode });
   }
 
-  highlight(nodeId: string | null, attribute?: HighlightAttribute): void {
+  highlight(nodeId: string | null, attribute?: HighlightAttribute, declaredAt?: DeclaredAt): void {
     const seq = (this.state.highlight?.seq ?? 0) + 1;
-    this.update({ highlight: { nodeId, attribute, seq } });
+    this.update({ highlight: { nodeId, attribute, declaredAt, seq } });
   }
 
   private update(patch: Partial<ViewerHostState>): void {

@@ -87,7 +87,22 @@ describe("parseWebviewMessage (#3312, TPL-168)", () => {
     [{ type: "fs", id: 7, op: "readDir", path: "/p" }],
     [{ type: "fs", id: 9, op: "exists", path: "/p/a.krs.style" }],
     [{ type: "revealNode", nodeId: "Api", filePath: "/p/index.krs" }],
-    [{ type: "revealNode", nodeId: "T", filePath: "/p/index.krs", orgPath: ["B", "T"] }],
+    [
+      {
+        type: "revealNode",
+        nodeId: "T",
+        filePath: "/p/index.krs",
+        path: { tree: "org", segments: ["B", "T"] },
+      },
+    ],
+    [
+      {
+        type: "revealNode",
+        nodeId: "Api",
+        filePath: "/p/index.krs",
+        path: { tree: "model", segments: ["Admin", "Api"] },
+      },
+    ],
     [{ type: "openExternal", url: "https://example.com/" }],
     [{ type: "fs", id: 3, op: "writeFile", path: "/p/a.krs.style", content: "edge#a {}" }],
     [{ type: "fs", id: 4, op: "writeFile", path: "/p/a.krs", content: "x", base: "y" }],
@@ -126,11 +141,34 @@ describe("parseWebviewMessage (#3312, TPL-168)", () => {
     ["a non-string file path", { type: "revealNode", nodeId: "Api", filePath: 3 }],
     [
       "an org path that is not a list",
-      { type: "revealNode", nodeId: "T", filePath: "/p/a.krs", orgPath: "B.T" },
+      { type: "revealNode", nodeId: "T", filePath: "/p/a.krs", path: "B.T" },
+    ],
+    [
+      "a path in no known tree",
+      {
+        type: "revealNode",
+        nodeId: "T",
+        filePath: "/p/a.krs",
+        path: { tree: "deploy", segments: ["B", "T"] },
+      },
+    ],
+    [
+      "a path of no segments",
+      {
+        type: "revealNode",
+        nodeId: "T",
+        filePath: "/p/a.krs",
+        path: { tree: "model", segments: [] },
+      },
     ],
     [
       "an org path with an empty id",
-      { type: "revealNode", nodeId: "T", filePath: "/p/a.krs", orgPath: ["B", ""] },
+      {
+        type: "revealNode",
+        nodeId: "T",
+        filePath: "/p/a.krs",
+        path: { tree: "org", segments: ["B", ""] },
+      },
     ],
     ["a file: URL", { type: "openExternal", url: "file:///etc/passwd" }],
   ])("refuses %s", (_name, data) => {

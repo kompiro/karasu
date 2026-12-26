@@ -16,16 +16,18 @@ interface UseCrossNavigationArgs {
   dispatch: Dispatch<AppAction>;
   teamPathIndex: Map<string, string[]>;
   orgNodePathIndex: Map<string, string[]>;
+  /** Keyed by the full path of every logical node, in declaration order (#2935). */
+  nodeFileIndexByPath: ReadonlyMap<string, string>;
   navigateViewPath: (path: string[]) => void;
 }
 
 export interface UseCrossNavigationResult {
   /**
    * Click a container in the deploy view → switch to the system view and
-   * highlight the node it realizes. `null` when the container realizes no
-   * single node (qualified or narrowed, #2818): switch, highlight nothing.
+   * highlight the node it realizes. `realizedNodePath` names that one node
+   * (#2935); the id alone, the first of it. Neither: highlight nothing.
    */
-  handleContainerClick: (realizedNodeId: string | null) => void;
+  handleContainerClick: (realizedNodeId: string | null, realizedNodePath?: string | null) => void;
   /** Click the deploy-badge button on a service → switch to deploy view with it highlighted. */
   handleDeployButtonClick: (serviceId: string) => void;
   /**
@@ -54,12 +56,20 @@ export function useCrossNavigation({
   dispatch,
   teamPathIndex,
   orgNodePathIndex,
+  nodeFileIndexByPath,
   navigateViewPath,
 }: UseCrossNavigationArgs): UseCrossNavigationResult {
   const handleContainerClick = useCallback(
-    (realizedNodeId: string | null) => {
+    (realizedNodeId: string | null, realizedNodePath?: string | null) => {
       endDeepLinkRestore();
-      dispatch({ type: "SET_ACTIVE_VIEW", activeView: "system", highlightNodeId: realizedNodeId });
+      dispatch({
+        type: "SET_ACTIVE_VIEW",
+        activeView: "system",
+        highlightNodeId: realizedNodePath
+          ? (parseNodePathRefId(realizedNodePath).at(-1) ?? null)
+          : realizedNodeId,
+        highlightNodePath: realizedNodePath ?? undefined,
+      });
     },
     [dispatch],
   );
@@ -99,21 +109,28 @@ export function useCrossNavigation({
       // The button carries the reference in `nodePathRefId` form (#2819), so
       // decode it rather than look the text up as an id: `owns Shop.Api` would
       // otherwise land on a top-level `service "Shop.Api"` instead. The node id
-      // is the last segment; the indexed path is used only when the reference
-      // actually names it (the suffix rule), so a qualified reference whose id
-      // resolves elsewhere switches views without navigating to the wrong node.
+      // is the last segment. The indexed path is used when the reference names
+      // it (the suffix rule); a qualified reference to another node of the id
+      // opens that one (#2935), and one that names none only switches views.
       const segments = parseNodePathRefId(ref);
       const nodeId = segments[segments.length - 1] ?? ref;
       const indexedPath = orgNodePathIndex.get(nodeId);
       const resolvedPath =
         indexedPath !== undefined && nodePathMatchesSuffix(segments, indexedPath)
           ? indexedPath
-          : undefined;
+          : [...nodeFileIndexByPath.keys()]
+              .map(parseNodePathRefId)
+              .find((path) => nodePathMatchesSuffix(segments, path));
       endDeepLinkRestore();
-      dispatch({ type: "SET_ACTIVE_VIEW", activeView: "system", highlightNodeId: nodeId });
+      dispatch({
+        type: "SET_ACTIVE_VIEW",
+        activeView: "system",
+        highlightNodeId: nodeId,
+        highlightNodePath: resolvedPath && nodePathRefId(resolvedPath),
+      });
       if (resolvedPath !== undefined) navigateViewPath(resolvedPath);
     },
-    [dispatch, orgNodePathIndex, navigateViewPath],
+    [dispatch, orgNodePathIndex, nodeFileIndexByPath, navigateViewPath],
   );
 
   const handleDisplayModeChange = useCallback(

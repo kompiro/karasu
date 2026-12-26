@@ -1,0 +1,163 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import { compile, nodePathRefId } from "@karasu-tools/core";
+import { declaredPathOfCard, findNodeCard, modelPathOfDeclaration } from "./node-card.js";
+
+const SOURCE = `
+system Shop {
+  user Buyer {}
+  service Api {
+    domain Ord {
+      usecase U { resource DB.Orders }
+      usecase V { resource DB.Orders }
+    }
+  }
+  database DB { table Orders }
+  Buyer -> Api
+}
+system Admin {
+  user Buyer {}
+  service Api { domain Ops {} }
+  Buyer -> Api
+}
+service Parked { domain Bay {} }
+`;
+
+/** Every logical node of `SOURCE`, as the compile's file index keys it. */
+const PATHS = [
+  ["Shop"],
+  ["Shop", "Buyer"],
+  ["Shop", "Api"],
+  ["Shop", "Api", "Ord"],
+  ["Shop", "Api", "Ord", "U"],
+  ["Shop", "Api", "Ord", "U", "DB.Orders"],
+  ["Shop", "Api", "Ord", "V"],
+  ["Shop", "Api", "Ord", "V", "DB.Orders"],
+  ["Shop", "DB"],
+  ["Shop", "DB", "Orders"],
+  ["Admin"],
+  ["Admin", "Buyer"],
+  ["Admin", "Api"],
+  ["Admin", "Api", "Ops"],
+  ["Parked"],
+  ["Parked", "Bay"],
+];
+const INDEX = new Map(PATHS.map((path) => [nodePathRefId(path), "/index.krs"]));
+
+/** The canvas the renderer draws for `SOURCE` with `viewPath` open. */
+function canvas(viewPath: string[]): Element {
+  const root = document.createElement("div");
+  root.innerHTML = compile(SOURCE, { diagramType: "system", viewPath }).svg;
+  return root;
+}
+
+const find = (viewPath: string[], node: string[], root = canvas(viewPath)) =>
+  findNodeCard(root, node[node.length - 1], "data-node-id", nodePathRefId(node), viewPath);
+
+describe("findNodeCard", () => {
+  it.each([
+    [[], ["Admin", "Api"], "Admin.Api"],
+    [[], ["Parked"], "Parked"],
+    // The pseudo-system's segment is on the drilled card, not on the node.
+    [["__unassigned__", "Parked"], ["Parked", "Bay"], "__unassigned__.Parked.Bay"],
+    // A resource is drawn next to its usecases: one card for both.
+    [["Shop", "Api", "Ord"], ["Shop", "Api", "Ord", "U", "DB.Orders"], 'Shop.Api.Ord."DB.Orders"'],
+    [["Shop", "Api", "Ord"], ["Shop", "Api", "Ord", "V", "DB.Orders"], 'Shop.Api.Ord."DB.Orders"'],
+  ])("with %j open, finds the card of %j", (viewPath, node, cardPath) => {
+    expect(find(viewPath, node)?.getAttribute("data-node-path")).toBe(cardPath);
+  });
+
+  it("finds the outer user of the system that is open, and no other system's", () => {
+    const outer = find(["Admin", "Api"], ["Admin", "Buyer"]);
+    expect(outer?.getAttribute("data-node-id")).toBe("Buyer");
+    expect(outer?.hasAttribute("data-node-path")).toBe(false);
+    expect(find(["Admin", "Api"], ["Shop", "Buyer"])).toBeUndefined();
+  });
+
+  it("finds nothing for a node off the canvas, though its id is on it", () => {
+    expect(find([], ["Other", "Api"])).toBeUndefined();
+    // Only a resource leaves segments out.
+    const root = document.createElement("div");
+    root.innerHTML = `<g data-node-id="X" data-node-path="Shop.X" data-node-kind="service"></g>`;
+    expect(find([], ["Shop", "Api", "X"], root)).toBeUndefined();
+  });
+
+  it("takes the first card of the id when the sender knew no path", () => {
+    const card = findNodeCard(canvas([]), "Api", "data-node-id", null, []);
+    expect(card?.getAttribute("data-node-path")).toBe("Shop.Api");
+  });
+});
+
+describe("declaredPathOfCard", () => {
+  const at = (viewPath: string[], nodeId: string, nodePath: string | null) =>
+    declaredPathOfCard({ activeView: "system", viewPath, nodeId, nodePath }, INDEX)?.segments;
+
+  // The reverse of the search above: every card leads back to a node it stands for.
+  it.each([[[]], [["__unassigned__", "Parked"]], [["Shop", "Api", "Ord"]], [["Admin", "Api"]]])(
+    "with %j open, names a node of the model that finds the same card",
+    (viewPath: string[]) => {
+      const root = canvas(viewPath);
+      const cards = [...root.querySelectorAll("[data-node-id]")];
+      expect(cards.length).toBeGreaterThan(0);
+      for (const card of cards) {
+        const id = card.getAttribute("data-node-id")!;
+        const node = at(viewPath, id, card.getAttribute("data-node-path"))!;
+        expect(INDEX.has(nodePathRefId(node))).toBe(true);
+        expect(find(viewPath, [...node], root)).toBe(card);
+      }
+    },
+  );
+
+  it("takes the first usecase's resource of those that share a card", () => {
+    expect(at(["Shop", "Api", "Ord"], "DB.Orders", 'Shop.Api.Ord."DB.Orders"')).toEqual([
+      "Shop",
+      "Api",
+      "Ord",
+      "U",
+      "DB.Orders",
+    ]);
+  });
+
+  it("names no node for a pathless card of the deploy view or an unknown id", () => {
+    const card = { viewPath: ["Admin"], nodeId: "Buyer", nodePath: null };
+    expect(declaredPathOfCard({ ...card, activeView: "deploy" }, INDEX)).toBeUndefined();
+    expect(at(["Admin"], "Nobody", null)).toBeUndefined();
+  });
+
+  it("keeps an org card's path in the org tree", () => {
+    const card = { activeView: "org" as const, viewPath: [], nodeId: "T", nodePath: "B.T" };
+    expect(declaredPathOfCard(card, INDEX)).toEqual({ tree: "org", segments: ["B", "T"] });
+  });
+});
+
+describe("modelPathOfDeclaration", () => {
+  const files = new Map([
+    ["Shop.Api", "/shop.krs"],
+    ["Admin.Api", "/admin.krs"],
+    ["Shop.Shared", "/shared.krs"],
+    ["Admin.Shared", "/shared.krs"],
+  ]);
+  const orgs = new Map([["B.T", "/org.krs"]]);
+  const model = (filePath: string, ...segments: string[]) =>
+    modelPathOfDeclaration({ filePath, path: { tree: "model", segments } }, files, orgs);
+
+  it("finds the node an imported top-level service became, by its file", () => {
+    expect(model("/admin.krs", "Api")).toBe("Admin.Api");
+  });
+
+  it("names none for a service two systems hold, or a file outside the model", () => {
+    expect(model("/shared.krs", "Shared")).toBeNull();
+    expect(model("/elsewhere.krs", "Api")).toBeNull();
+  });
+
+  it("looks a team up in the org tree only", () => {
+    const team = (...segments: string[]) =>
+      modelPathOfDeclaration(
+        { filePath: "/org.krs", path: { tree: "org", segments } },
+        files,
+        orgs,
+      );
+    expect(team("B", "T")).toBe("B.T");
+    expect(team("Shop", "Api")).toBeNull();
+  });
+});

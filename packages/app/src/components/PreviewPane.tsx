@@ -53,9 +53,10 @@ interface PreviewPaneProps {
    * view. Hands over the node the container realizes (`data-realized-node-id`,
    * a bare node id the system view can match), or `null` when the container
    * carries none — a qualified or narrowed container (#2818, ADR-2714) still
-   * switches views, but nothing there answers to it, so nothing is highlighted.
+   * switches views. `data-realized-node-path` names the one node it realizes,
+   * whichever way it is written (#2935); with neither, nothing is highlighted.
    */
-  onContainerClick?: (realizedNodeId: string | null) => void;
+  onContainerClick?: (realizedNodeId: string | null, realizedNodePath: string | null) => void;
   /** Called when user clicks the deploy button on a system node to cross-navigate to deploy view */
   onDeployButtonClick?: (serviceId: string) => void;
   /** Called when user clicks the team label on a system node to cross-navigate to org view */
@@ -84,7 +85,7 @@ interface PreviewPaneProps {
    * highlight meant for the container (TPL-2818).
    */
   highlightAttribute?: HighlightAttribute;
-  /** The card's `data-node-path`; tells two org cards of one id apart (#4237). */
+  /** The node's path; tells two cards of one id apart (#4237, #2935). */
   highlightedNodePath?: string | null;
   /** Called when a node interaction or a click on the diagram background clears the cross-navigation highlight */
   onClearHighlight?: () => void;
@@ -546,14 +547,19 @@ export function PreviewPane({
         // A deploy card's `data-node-id` is its `<container>::<unit>` key, not
         // a node id; the container names the node it realizes (#2818). A
         // composite key with no realized node has nothing to jump to.
-        const realizedId = target
-          .closest("[data-realized-node-id]")
-          ?.getAttribute("data-realized-node-id");
+        const container = target.closest("[data-realized-node-id], [data-realized-node-path]");
+        const realizedPath = container?.getAttribute("data-realized-node-path");
+        const realizedId = realizedPath
+          ? parseNodePathRefId(realizedPath).at(-1)
+          : container?.getAttribute("data-realized-node-id");
         const card = target.closest("[data-node-id]");
         const cardId = card?.getAttribute("data-node-id");
         const jumpNodeId = realizedId || (cardId && !cardId.includes("::") ? cardId : null);
         if (jumpNodeId) {
-          onJumpToEditor(jumpNodeId, realizedId ? null : card?.getAttribute("data-node-path"));
+          onJumpToEditor(
+            jumpNodeId,
+            realizedId ? realizedPath : card?.getAttribute("data-node-path"),
+          );
           return;
         }
       }
@@ -569,7 +575,10 @@ export function PreviewPane({
           // Hand over the realized node's id, not the container's: the
           // container id is its identity and may be qualified or quoted
           // (#2818), which the system view's `data-node-id` never is.
-          onContainerClick(containerGroup.getAttribute("data-realized-node-id"));
+          onContainerClick(
+            containerGroup.getAttribute("data-realized-node-id"),
+            containerGroup.getAttribute("data-realized-node-path"),
+          );
           return;
         }
       }
@@ -631,7 +640,14 @@ export function PreviewPane({
   // diagram is re-injected exactly when `svg` changes (#2789). The highlight
   // hook below lists `svg` for the same reason, so the two move together.
 
-  useNodeHighlight(svgRef, svg, highlightedNodeId, highlightAttribute, highlightedNodePath);
+  useNodeHighlight(
+    svgRef,
+    svg,
+    highlightedNodeId,
+    highlightAttribute,
+    highlightedNodePath,
+    viewPath,
+  );
 
   const closeFocus = useCallback(() => {
     setFocusTrail([]);

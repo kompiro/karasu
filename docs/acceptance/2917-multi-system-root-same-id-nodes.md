@@ -97,7 +97,7 @@ type: product
 
 ### AC-8: bare id だけを運ぶ hand-over の着地（仕様）
 
-ハイライト・アウトライン・VS Code のカーソル追従は DOM 順で最初の `data-node-id` 要素に、permalink と hash は `nodePathIndex` の勝者に着く。`node-id-multiple-locations` がその状態を作者に伝える。path 化は [#2935](https://github.com/kompiro/karasu/issues/2935)。
+permalink と hash は `nodePathIndex` の勝者に、hash から復元したハイライトは DOM 順で最初の `data-node-id` 要素に着く。`node-id-multiple-locations` がその状態を作者に伝える。アウトライン、エディタへのジャンプ、VS Code のカーソル、deploy コンテナのクリックはノードのパスを運ぶようになった（[AT-2935](2935-node-path-handovers.md)）。
 
 - [x] AT-O: system ペインのハイライトは `data-node-id` を 1 属性で引く（最初の要素に着く）
 

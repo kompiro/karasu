@@ -31,6 +31,8 @@ type Group = {
   kindBand?: "job";
   /** `DeployContainer.nodeId`, handed through to `ContainerRect.realizedNodeId` (#2818). */
   realizedNodeId?: string;
+  /** `DeployContainer.nodePath`, handed through the same way (#2935). */
+  realizedNodePath?: readonly string[];
 };
 
 /**
@@ -202,6 +204,7 @@ function placeGroupBlock(
       ghost: false,
       kindBand: group.kindBand,
       realizedNodeId: group.realizedNodeId,
+      realizedNodePath: group.realizedNodePath,
     });
 
     let unitY = subRowY + CONTAINER_PADDING_TOP;
@@ -284,6 +287,7 @@ function layoutDeployForBudget(
     units: c.units,
     kindBand: c.kindBand,
     realizedNodeId: c.nodeId,
+    realizedNodePath: c.nodePath,
   }));
 
   // Job-only containers leave the dependency DAG and cluster into a dedicated

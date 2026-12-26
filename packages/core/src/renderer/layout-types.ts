@@ -333,6 +333,13 @@ export interface ContainerRect {
    */
   realizedNodeId?: string;
   /**
+   * The full path of the one node a deploy container realizes (#2935), from
+   * `DeployContainer.nodePath`. Emitted as `data-realized-node-path`, spelled
+   * like that node's `data-node-path`. Apart from `path` below, which names the
+   * node a frame *is* and takes its style.
+   */
+  realizedNodePath?: readonly string[];
+  /**
    * Full path of the logical node this frame stands for: a root-view system
    * frame, a drilled view's focused container, or one of its ancestors. The
    * renderer resolves the frame's style by it, so a system named like a service

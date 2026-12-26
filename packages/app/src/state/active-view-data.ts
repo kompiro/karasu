@@ -73,7 +73,7 @@ export interface ActiveViewData {
   /** system: collapse everything (frames + categories) if anything is open, else expand all (#1872). */
   onCollapseAllToggle?: () => void;
   /** deploy: click a container group → highlight the node it realizes as a system node (null: switch only, #2818). */
-  onContainerClick?: (realizedNodeId: string | null) => void;
+  onContainerClick?: (realizedNodeId: string | null, realizedNodePath: string | null) => void;
   /** org: click an owned service → switch to system. */
   onOwnedServiceClick?: (serviceId: string) => void;
   /** system diff mode: per-node diff metadata. */

@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { Parser } from "@karasu-tools/core";
 import { findNodeLine } from "./find-node-line.js";
 
+const org = (...segments: string[]) => ({ tree: "org" as const, segments });
+
 describe("findNodeLine", () => {
   it("returns 0-based line of a top-level system", () => {
     const src = `
@@ -74,8 +76,24 @@ organization B {
 }
 `).value;
     expect(findNodeLine(krsFile, "T")).toBe(0);
-    expect(findNodeLine(krsFile, "T", ["B", "T"])).toBe(2);
-    expect(findNodeLine(krsFile, "y", ["B", "T", "y"])).toBe(3);
-    expect(findNodeLine(krsFile, "T", ["C", "T"])).toBeNull();
+    expect(findNodeLine(krsFile, "T", org("B", "T"))).toBe(2);
+    expect(findNodeLine(krsFile, "y", org("B", "T", "y"))).toBe(3);
+    expect(findNodeLine(krsFile, "T", org("C", "T"))).toBeNull();
+  });
+
+  it("finds the node at a model path, and the import's own copy of it (#2935)", () => {
+    const krsFile = Parser.parse(`system Shop { service Api {} }
+system Admin {
+  service Api {}
+}
+service Parked {
+  domain Ord {}
+}
+`).value;
+    const model = (...segments: string[]) => ({ tree: "model" as const, segments });
+    expect(findNodeLine(krsFile, "Api")).toBe(0);
+    expect(findNodeLine(krsFile, "Api", model("Admin", "Api"))).toBe(2);
+    // An import mounts `Parked` under a system the file does not know.
+    expect(findNodeLine(krsFile, "Ord", model("Shop", "Parked", "Ord"))).toBe(5);
   });
 });

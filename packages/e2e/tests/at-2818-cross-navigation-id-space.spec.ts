@@ -10,10 +10,9 @@ import { expect, test } from "../fixtures/opfs.js";
  * cannot tell apart from a coincidence:
  *  - a quoted id (`service "www.example.com"`) lights up deploy → system and
  *    system → deploy, and the hash carries the bare node id
- *  - a qualified container (`Shop.Api` beside `Admin.Api`) and a narrowed ref
- *    (`Shop.Api` while `Admin.Api` is undeployed) switch to System and light
- *    nothing — the same verdict the deploy-jump button already gives them
- *    (ADR-2714), now on the deploy → system side too
+ *  - a qualified container (`Admin.Api` beside `Shop.Api`) and a narrowed ref
+ *    (`Admin.Api` while `Shop.Api` is undeployed) carry no bare id, which
+ *    would reach both nodes (ADR-2714), and light the one they realize (#2935)
  *
  * Every click lands at the container's top-left corner: the unit label sits in
  * a sibling overlay group and would intercept a centred click (AT-0014).
@@ -67,9 +66,9 @@ system Admin {
 }
 
 deploy "Production" {
-  oci a {
+  oci b {
     runtime "Node.js"
-    realizes Shop.Api
+    realizes Admin.Api
   }
 }
 `;
@@ -115,13 +114,16 @@ test.describe("AT-2818 cross-navigation highlight id space", () => {
     await expect(page).toHaveURL(/#krs-deploy:www\.example\.com(\?|$)/);
   });
 
-  test("a qualified container switches to System and lights nothing", async ({ page, opfs }) => {
+  test("a qualified container lights the node it realizes, not the first of its id (#2935)", async ({
+    page,
+    opfs,
+  }) => {
     await bootMemoryApp(page, opfs, KRS_QUALIFIED);
 
     await page.getByRole("tab", { name: /Deploy$/ }).click();
     await expect(page.locator(".preview-column svg").first()).toContainText("Node.js");
 
-    const container = page.locator('svg [data-container-id="Shop.Api"]').first();
+    const container = page.locator('svg [data-container-id="Admin.Api"]').first();
     await expect(container).toBeAttached();
     await expect(container).not.toHaveAttribute("data-realized-node-id", /.*/);
     await container.click({ position: { x: 4, y: 4 } });
@@ -130,19 +132,22 @@ test.describe("AT-2818 cross-navigation highlight id space", () => {
       "aria-selected",
       "true",
     );
-    await expect(page.locator("svg .karasu-highlighted")).toHaveCount(0);
-    await expect(page).toHaveURL(/#krs-system-root(\?|$)/);
-    await expect(page).not.toHaveURL(/#krs-system-root:/);
+    await expect(page.locator("svg .karasu-highlighted")).toHaveCount(1);
+    await expect(page.locator('svg [data-node-path="Admin.Api"]')).toHaveClass(
+      /karasu-highlighted/,
+    );
   });
 
-  test("a narrowed ref switches to System and lights nothing", async ({ page, opfs }) => {
+  test("a narrowed ref lights the node it realizes, not the first of its id (#2935)", async ({
+    page,
+    opfs,
+  }) => {
     await bootMemoryApp(page, opfs, KRS_NARROWED);
 
     await page.getByRole("tab", { name: /Deploy$/ }).click();
     await expect(page.locator(".preview-column svg").first()).toContainText("Node.js");
 
-    // One container, so its id is the bare `Api` — the spelling that used to
-    // light Shop's node by coincidence while `Api` also reaches Admin's.
+    // One container, so its id is the bare `Api`, which is Shop's node first.
     const container = page.locator('svg [data-container-id="Api"]').first();
     await expect(container).toBeAttached();
     await expect(container).not.toHaveAttribute("data-realized-node-id", /.*/);
@@ -152,8 +157,9 @@ test.describe("AT-2818 cross-navigation highlight id space", () => {
       "aria-selected",
       "true",
     );
-    await expect(page.locator("svg .karasu-highlighted")).toHaveCount(0);
-    await expect(page).toHaveURL(/#krs-system-root(\?|$)/);
-    await expect(page).not.toHaveURL(/#krs-system-root:/);
+    await expect(page.locator("svg .karasu-highlighted")).toHaveCount(1);
+    await expect(page.locator('svg [data-node-path="Admin.Api"]')).toHaveClass(
+      /karasu-highlighted/,
+    );
   });
 });

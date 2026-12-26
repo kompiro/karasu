@@ -59,17 +59,17 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-0029-system-to-deploy-navigation.spec.ts` › clicking the deploy button switches to the Deploy tab (AT-0029-02)
 
-### AC-4: `nodeId` を持たないコンテナは切り替えるだけ
+### AC-4: `nodeId` を持たないコンテナは bare id を手渡さない
 
-修飾コンテナはこれまでも光らなかった。絞り込み参照（コンテナ id が bare の `Api` のまま）は偶然の一致で光っていたが、bare id `Api` は未デプロイの `Admin.Api` にも届くので、D ボタンと同じ判断（ADR-2714）で光らせない。**挙動変更として明示する。**
+修飾コンテナと絞り込み参照（コンテナ id が bare の `Api` のまま）は、bare id `Api` が未デプロイの `Admin.Api` にも届くので、`data-realized-node-id` を持たない（ADR-2714）。#2935 からは、realize する 1 つのノードを `data-realized-node-path` で手渡し、そのノードのカードが光る。
 
-- [x] AT-I: 修飾コンテナ（`Shop.Api`）のクリックは system に切り替わり、ハイライトは 0 件、hash は `#krs-system-root`
+- [x] AT-I: 修飾コンテナ（`Admin.Api`）のクリックは system に切り替わり、`Admin.Api` のカードだけが光る
 
-  > ✅ Automated — `packages/e2e/tests/at-2818-cross-navigation-id-space.spec.ts` › a qualified container switches to System and lights nothing
+  > ✅ Automated — `packages/e2e/tests/at-2818-cross-navigation-id-space.spec.ts` › a qualified container lights the node it realizes, not the first of its id (#2935)
 
-- [x] AT-J: 絞り込み参照のコンテナ（id は `Api`）のクリックも同じく切り替わるだけ
+- [x] AT-J: 絞り込み参照のコンテナ（id は `Api`）のクリックも同じく、参照が指すノードのカードだけが光る
 
-  > ✅ Automated — `packages/e2e/tests/at-2818-cross-navigation-id-space.spec.ts` › a narrowed ref switches to System and lights nothing
+  > ✅ Automated — `packages/e2e/tests/at-2818-cross-navigation-id-space.spec.ts` › a narrowed ref lights the node it realizes, not the first of its id (#2935)
 
 - [x] AT-K: 属性が無いコンテナのクリックは `null` を手渡し、`SET_ACTIVE_VIEW` は highlight 無しで dispatch される（ADR-422 の 1 dispatch は保つ）
 

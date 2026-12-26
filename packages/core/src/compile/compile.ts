@@ -87,6 +87,7 @@ interface PreparedCompileInput {
   diagnostics: Diagnostic[];
   sheets: StyleSheet[];
   nodeFileIndex: Map<string, string>;
+  nodeFileIndexByPath: Map<string, string>;
 }
 
 /**
@@ -97,7 +98,7 @@ function _compileFromPreparedInput(
   input: PreparedCompileInput,
   opts: CompileOptions,
 ): CompileResult {
-  const { krsFile, diagnostics, sheets, nodeFileIndex } = input;
+  const { krsFile, diagnostics, sheets, nodeFileIndex, nodeFileIndexByPath } = input;
   const {
     diagramType = "system",
     viewPath,
@@ -313,6 +314,7 @@ function _compileFromPreparedInput(
     deployBlocks,
     systems: effectiveSystems,
     nodeFileIndex,
+    nodeFileIndexByPath,
   };
 }
 
@@ -335,7 +337,13 @@ function _compileCore(krsSource: string, opts: CompileOptions): CompileResult {
   // and shows up in the App's DiagnosticsPanel.
 
   return _compileFromPreparedInput(
-    { krsFile: parseResult.value, diagnostics, sheets, nodeFileIndex: new Map<string, string>() },
+    {
+      krsFile: parseResult.value,
+      diagnostics,
+      sheets,
+      nodeFileIndex: new Map<string, string>(),
+      nodeFileIndexByPath: new Map<string, string>(),
+    },
     opts,
   );
 }
@@ -365,6 +373,7 @@ async function _compileProjectCore(
       diagnostics,
       sheets,
       nodeFileIndex: resolved.krsFile.nodeFileIndex,
+      nodeFileIndexByPath: resolved.krsFile.nodeFileIndexByPath,
     },
     opts,
   );

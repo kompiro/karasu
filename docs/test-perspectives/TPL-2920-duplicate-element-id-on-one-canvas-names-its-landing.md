@@ -19,6 +19,7 @@ discovered_from:
   - issue: "#2933"
   - issue: "#4149"
   - issue: "#4241"
+  - issue: "#2935"
 related_to:
   - TPL-1352
   - TPL-1583
@@ -101,10 +102,11 @@ bare id の key で片方が上書きされ、1 つしか描かれない）、�
 - **1 ノードを指したい消費側には id ではなく path を手渡す**（`data-node-path`、
   `nodePathRefId` 形。#2917 の設計はドリルと詳細パネルをこれで引く）。bare id は集合を指す
   （ADR-2088）と読めば、同一 canvas の `data-node-id` の重複は矛盾ではなく、1 ノードを指す
-  属性が別に要るという意味になる。残りの hand-over（ハイライト・アウトライン・エディタへ
-  ジャンプ・ADR-2818 A-2）は #2935
+  属性が別に要るという意味になる。アウトライン、エディタへのジャンプ、エディタのカーソル、deploy コンテナの
+  クリックも path で引く（#2935）。カードの path がモデルの path とずれる場合（`resource`、top-level のノードの子、
+  外側の `user`）があるので、文字列の一致で書かず `packages/app/src/utils/node-card.ts` を通す
 - **path を持てない消費側の着地点は仕様として AT に書く**: SPA の permalink と hash は
-  `nodePathIndex` の勝者、ハイライトとアウトラインは DOM 順で最初。`node-id-multiple-locations`
+  `nodePathIndex` の勝者、hash から復元したハイライトは DOM 順で最初。`node-id-multiple-locations`
   が作者にその状態を伝える
 - **1 つの id に 1 要素しか置けない面（静的バンドルのレベル）は、SPA と同じ index で 1 つを
   選び、別のノードに着くリンクは張らない**（#2933）。勝者でないノードもその下を

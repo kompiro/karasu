@@ -112,7 +112,7 @@ describe("PreviewPane", () => {
         container.querySelector("[data-container-id='zone-a']")!,
       );
 
-      expect(onContainerClick).toHaveBeenCalledWith("zone-a");
+      expect(onContainerClick).toHaveBeenCalledWith("zone-a", null);
       expect(onClearHighlight).not.toHaveBeenCalled();
     });
 
@@ -131,7 +131,7 @@ describe("PreviewPane", () => {
         container.querySelector("[data-realized-node-id='www.example.com']")!,
       );
 
-      expect(onContainerClick).toHaveBeenCalledWith("www.example.com");
+      expect(onContainerClick).toHaveBeenCalledWith("www.example.com", null);
     });
 
     it("hands over null when the container realizes no single node (#2818)", () => {
@@ -149,7 +149,7 @@ describe("PreviewPane", () => {
         container.querySelector("[data-container-id='Shop.Api']")!,
       );
 
-      expect(onContainerClick).toHaveBeenCalledWith(null);
+      expect(onContainerClick).toHaveBeenCalledWith(null, null);
     });
 
     it.each(["__unclassified__", "__job_band__"])(
@@ -417,6 +417,26 @@ describe("PreviewPane", () => {
         container.querySelector("[data-team-button]")!,
       );
       expect(onTeamButtonClick).toHaveBeenCalledWith("T", ["B", "T"]);
+    });
+
+    it("hands over the one node a qualified container realizes (#2935)", () => {
+      const onContainerClick = vi.fn<() => void>();
+      const onJumpToEditor = vi.fn<() => void>();
+      const svg = `<div data-container-id="Admin.Api" data-realized-node-path="Admin.Api"><div data-node-id="Admin.Api::pod"></div></div>`;
+      const { container } = render(
+        <PreviewPane
+          {...baseProps()}
+          svg={svg}
+          onContainerClick={onContainerClick}
+          onJumpToEditor={onJumpToEditor}
+        />,
+      );
+      const pane = container.querySelector(".preview-container") as HTMLElement;
+      const card = () => container.querySelector("[data-node-id='Admin.Api::pod']")!;
+      click(pane, card);
+      expect(onContainerClick).toHaveBeenCalledWith(null, "Admin.Api");
+      modifierClick(pane, card, "metaKey");
+      expect(onJumpToEditor).toHaveBeenCalledWith("Api", "Admin.Api");
     });
 
     it("jumps to the node a deploy card realizes, not its composite key", () => {

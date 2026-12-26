@@ -6,6 +6,7 @@ import {
   nodePathRefId,
   type NodeMetadata,
   type OrganizationBlock,
+  type SystemNode,
 } from "@karasu-tools/core";
 import { useOutline } from "./useOutline.js";
 import type { ActiveView } from "../state/app-reducer.js";
@@ -17,6 +18,7 @@ function setup(
   {
     systemNodeMetadata = new Map<string, NodeMetadata>(),
     organizations = [] as OrganizationBlock[],
+    systems = [] as SystemNode[],
   } = {},
 ) {
   const dispatch = vi.fn<() => void>();
@@ -26,7 +28,7 @@ function setup(
       activeView,
       deployTree: [],
       organizations,
-      resolvedSystems: [],
+      resolvedSystems: systems,
       systemNodeMetadata,
       dispatch,
       navigateViewPath,
@@ -39,7 +41,21 @@ describe("useOutline — onSelectNode (single click)", () => {
   it("highlights the node in the active view", () => {
     const { result, dispatch } = setup("system");
     act(() => result.current.onSelectNode("App", []));
-    expect(dispatch).toHaveBeenCalledWith({ type: "SET_HIGHLIGHTED_NODE", nodeId: "App" });
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "SET_HIGHLIGHTED_NODE",
+      nodeId: "App",
+      nodePath: "App",
+    });
+  });
+
+  it("system: names the row's own node, in the model's spelling (#2935)", () => {
+    const { result, dispatch } = setup("system");
+    act(() => result.current.onSelectNode("Api", ["Admin"]));
+    act(() => result.current.onSelectNode("Ord", ["__unassigned__", "Api"]));
+    expect(dispatch.mock.calls).toEqual([
+      [{ type: "SET_HIGHLIGHTED_NODE", nodeId: "Api", nodePath: "Admin.Api" }],
+      [{ type: "SET_HIGHLIGHTED_NODE", nodeId: "Ord", nodePath: "Api.Ord" }],
+    ]);
   });
 
   it("org: highlights the row's own team, not the first of its id (#4237)", () => {
@@ -59,6 +75,7 @@ describe("useOutline — onSelectNode (single click)", () => {
       type: "SET_ACTIVE_VIEW",
       activeView: "system",
       highlightNodeId: "App",
+      highlightNodePath: "App",
     });
   });
 });
@@ -104,7 +121,11 @@ describe("useOutline — onActivateNode (double click drill)", () => {
     ]);
     const { result, dispatch, navigateViewPath } = setup("system", { systemNodeMetadata });
     act(() => result.current.onActivateNode("App", ["Sys"]));
-    expect(dispatch).toHaveBeenCalledWith({ type: "SET_HIGHLIGHTED_NODE", nodeId: "App" });
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "SET_HIGHLIGHTED_NODE",
+      nodeId: "App",
+      nodePath: "Sys.App",
+    });
     expect(navigateViewPath).toHaveBeenCalledWith(["Sys", "App"]);
   });
 
@@ -116,15 +137,37 @@ describe("useOutline — onActivateNode (double click drill)", () => {
 
   it("matrix: switches to the system view before drilling", () => {
     const systemNodeMetadata = new Map<string, NodeMetadata>([
-      ["App", { viewPath: ["Sys"] } as unknown as NodeMetadata],
+      ["App", { viewPath: ["Sys", "App"] } as unknown as NodeMetadata],
     ]);
     const { result, dispatch, navigateViewPath } = setup("matrix", { systemNodeMetadata });
-    act(() => result.current.onActivateNode("App", []));
+    act(() => result.current.onActivateNode("App", ["Sys"]));
     expect(dispatch).toHaveBeenCalledWith({
       type: "SET_ACTIVE_VIEW",
       activeView: "system",
       highlightNodeId: "App",
+      highlightNodePath: "Sys.App",
     });
-    expect(navigateViewPath).toHaveBeenCalledWith(["Sys"]);
+    expect(navigateViewPath).toHaveBeenCalledWith(["Sys", "App"]);
+  });
+
+  // `Shop.Api` and `Admin.Api` share an id, whose metadata names `Shop.Api`.
+  it.each([
+    ["Api", ["Shop"], ["Shop", "Api"]],
+    ["Api", ["Admin"], ["Admin", "Api"]],
+    ["Api", ["__unassigned__"], ["Api"]],
+    // A usecase has no level of its own, and shares its id with one that does.
+    ["Api", ["Admin", "Api", "Ord"], ["Admin", "Api"]],
+  ])("system: drills %s under %j to %j (#2935)", (nodeId, ancestors, path) => {
+    const { systems } = Parser.parse(
+      `system Shop { service Api {} }
+       system Admin { service Api { domain Ord { usecase Api {} } } }
+       system __unassigned__ { service Api {} }`,
+    ).value;
+    const systemNodeMetadata = new Map<string, NodeMetadata>([
+      ["Api", { kind: "service", viewPath: ["Shop", "Api"] } as unknown as NodeMetadata],
+    ]);
+    const { result, navigateViewPath } = setup("system", { systemNodeMetadata, systems });
+    act(() => result.current.onActivateNode(nodeId, ancestors));
+    expect(navigateViewPath).toHaveBeenCalledWith(path);
   });
 });

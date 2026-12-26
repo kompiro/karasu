@@ -106,7 +106,7 @@ interface DeployViewData {
   highlightAttribute?: HighlightAttribute;
   onClearHighlight?: () => void;
   /** The realized node's id from `data-realized-node-id`, or null when the container has none (#2818). */
-  onContainerClick?: (realizedNodeId: string | null) => void;
+  onContainerClick?: (realizedNodeId: string | null, realizedNodePath: string | null) => void;
 }
 
 interface OrgViewData {

@@ -97,6 +97,10 @@ id をビューをまたいで手渡す導線を足す / 触るとき:
   [ADR-2818](../adr/2818-cross-navigation-highlight-id-space.md)）
 - **受け手はビューごとに 1 属性を引く**: system / org は `data-node-id`、deploy は
   `data-realized-node-id`。fallback chain を持たない
+- **1 つのノードを名指す手渡しは、パスを運ぶ**: 同じ id のノードが複数あると bare id では相手が決まらない。
+  修飾か絞り込みのコンテナは `data-realized-node-path` を、アウトラインとカーソルはノードのパスを渡し、受け手は
+  そのパスのカードだけを光らせる。カードのパスとモデルのパスがずれる場合の規則は
+  `packages/app/src/utils/node-card.ts` に 1 つだけ置く（#2935）
 - **突き合わせできない要素は、光らせない**: `nodeId` を持たないコンテナ（bare id が
   他のノードにも届く）はハイライト無しで切り替えるだけにする。間違った相手に点ける
   より点けない（ADR-2714 の D ボタンと同じ判断）
@@ -113,17 +117,18 @@ id をビューをまたいで手渡す導線を足す / 触るとき:
   realized id を渡す / 属性が無ければ `null`。› `highlightedNodeId` — 受け手: ペインに
   渡された 1 属性だけを引き、同じ綴りの unclassified unit に横取りさせない、
   `data-container-id` に fall back しない
+- `packages/app/src/utils/node-card.test.ts` — renderer が描いたカードとモデルのパスの突き合わせを両方向で
 - `packages/app/src/hooks/useCrossNavigation.test.ts` › `handleContainerClick(null)` —
   突き合わせできないときは切替のみ
 - `packages/e2e/tests/at-2818-cross-navigation-id-space.spec.ts` — 引用符付き id の両方向、
-  修飾コンテナと絞り込み参照は切替のみ。素の id の導線は
+  修飾コンテナと絞り込み参照は realize するノードだけが光る（#2935）。素の id の導線は
   `packages/e2e/tests/at-0014-memory-project-mode-unification.spec.ts` › `Clicking a deploy
-container switches to System with the realizes target highlighted`
+  container switches to System with the realizes target highlighted`
 - `packages/app/src/components/PreviewPane.test.tsx` › `matches only data-realized-node-id when
-the pane is told to (#2818)` と `packages/vscode-e2e/tests/webview/at-0039-detail-panel.test.ts` ›
+  the pane is told to (#2818)` と `packages/vscode-e2e/tests/webview/at-0039-detail-panel.test.ts` ›
   `AT-0042-2` — 同じ導線を持つもう 1 つの表示面（チェックリスト 5）。VS Code の preview は
   #3312 以降 app の viewer なので、受け手の属性の扱いは app と同じ実装になる
 - `packages/app/src/state/app-reducer.test.ts` › `carries highlightAttribute with the highlight`、
   `packages/app/src/hooks/useHistoryNavigation.test.ts` › `restores a deploy hash highlight on
-data-realized-node-id` — 属性は手渡す側が id と一緒に state に載せる（受け手のペインの
+  data-realized-node-id` — 属性は手渡す側が id と一緒に state に載せる（受け手のペインの
   種類で決めると、同じペインに複数の producer がいるときどちらかが外れる）
