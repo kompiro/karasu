@@ -296,29 +296,22 @@ export function renderFromLayout(
     }
   }
 
-  // Same shape as the edge diff-state merge in `renderEdgeLayer`: a collapse
-  // stub is keyed by the stub id, which the pre-collapse membership cannot
-  // match, so the folded map overlays it (#2174 / TPL-1886).
   const overlay = options?.facetOverlay;
-  const facetMembership: ReadonlyMap<string, readonly string[]> | undefined = overlay
-    ? layoutResult.foldedFacetMembership
-      ? new Map<string, readonly string[]>([
-          ...overlay.membership,
-          ...layoutResult.foldedFacetMembership,
-        ])
-      : overlay.membership
-    : undefined;
-  // A card that knows its path is ringed by what that node declared (#2934); the
-  // bare union would ring every node sharing its id. Stubs, other ghosts and edge
-  // endpoints carry no path and read the bare map (with the folded stubs).
+  // A collapse stub is asked for first, by its id: it has a path like any card on
+  // the canvas, but no node declared anything there, so only the folded map knows
+  // its facets (#4356, TPL-1886). A card that knows its path is ringed by what that
+  // node declared (#2934); the bare union would ring every node sharing its id.
+  // Ghosts and edge endpoints without a path read the bare map.
   const facetsFor = (
     nodeId: string,
     layoutId: string,
     path?: readonly string[],
   ): readonly string[] =>
-    (overlay !== undefined && path !== undefined
-      ? overlay.membershipByPath.get(nodePathRefId(path))
-      : (facetMembership?.get(nodeId) ?? facetMembership?.get(layoutId))) ?? [];
+    layoutResult.foldedFacetMembership?.get(nodeId) ??
+    (path !== undefined
+      ? overlay?.membershipByPath.get(nodePathRefId(path))
+      : (overlay?.membership.get(nodeId) ?? overlay?.membership.get(layoutId))) ??
+    [];
 
   parts.push(
     ...renderEdgeLayer(layoutResult, styles, palette, facetsFor, overlay, options?.edgeDiffState),

@@ -20,8 +20,8 @@ export function shapeNameOf(shape: ResolvedNodeStyle["shape"]): string {
  *
  * `path` is the card's `LayoutNode.path`, or the `sourcePath` of a ghost. It is looked up first, so two nodes
  * that share an id are each drawn with their own style rather than with the
- * one the bare entry holds (#2934). A card without one (a ghost user, a stub, a
- * deploy unit) and a path the style pass did not record fall through to the
+ * one the bare entry holds (#2934). A card without one (a ghost user, a deploy
+ * unit) and a path the style pass did not record (a stub) fall through to the
  * id-keyed chain.
  */
 export function resolveNodeStyle(

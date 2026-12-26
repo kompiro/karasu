@@ -101,7 +101,9 @@
 
 - [ ] AT-R: 🧑 Manual — **Group by: team / boundary と同時に**有効にして、バンドとリングが互いを潰さずに読めること（#2174 が名指しする AT 項目）
 
-- [ ] AT-S: 🧑 Manual — team frame / external・infra カテゴリを畳んだとき、stub にリングが残り「畳んだ瞬間に overlay が消える」ようにならないこと（TPL-1886）
+- [x] AT-S: team frame / external・infra カテゴリを畳んだとき、stub にメンバーの所属の和集合のリングが残り「畳んだ瞬間に overlay が消える」ようにならないこと（TPL-1886）。該当メンバーがいない stub にはリングが付かず、stub に付け替わったエッジの減光も stub の所属に従う。system が複数あるルート表示でも同じ
+
+  > ✅ Automated — `packages/core/src/compile/facet-collapsed-card.test.ts` › `a collapsed card wears its members' facets (#4356)`。手動項目だったあいだに stub のリングが消えていた（[#4356](https://github.com/kompiro/karasu/issues/4356)）
 
 - [ ] AT-T: 🧑 Manual — ドリルダウンしても所属が読めること（`requires_auth` 相当の facet が階層を跨いで追えるか。#2174 が名指しする AT 項目）
 

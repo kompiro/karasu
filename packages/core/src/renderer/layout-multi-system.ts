@@ -9,6 +9,7 @@ import type { KrsNode } from "../types/ast.js";
 import { collapseCategories } from "./category-collapse.js";
 import type { GroupBand } from "./group-layout.js";
 import { groupLabelsFor } from "./group-labels.js";
+import { foldFacetMembership } from "./facet-overlay.js";
 import { withChildAnchoredEdges } from "../view/anchored-edges.js";
 import { systemFrameKey, type ViewSlice } from "../view/view-slice.js";
 import { placeNodesInLayers } from "./layer-layout-logics.js";
@@ -36,6 +37,7 @@ import {
   runRoutingChain,
 } from "./layout-edges.js";
 import {
+  canvasFacetMembership,
   canvasLayoutHints,
   canvasMembershipFor,
   collapseAndAssignGroupLayers,
@@ -123,6 +125,7 @@ export function layoutMultipleSystems(
   // Group-by-team (#1884): diff-state re-keyed onto collapsed-group stub edges,
   // accumulated across systems (empty unless a team collapses in diff mode).
   const foldedEdgeDiffState = new Map<string, string>();
+  const foldedFacetMembership = new Map<string, string[]>();
   // Where each system's folds sent its children, for the cross-system edges
   // drawn after the loop (#1884, #2646).
   const crossSystemRemap = createCrossSystemRemap(viewSlice.systems);
@@ -277,9 +280,11 @@ export function layoutMultipleSystems(
     // Cross-system edges are a separate list that neither collapse pass
     // rewrites, so record this system's folded members → stub for the
     // re-anchor after the loop (#1884 for groups, #2646 for categories).
-    recordSystemFolds(crossSystemRemap, sys, systemNodes, (id) =>
-      groupRemap(sysCollapsedCat.remapEndpoint(id)),
-    );
+    const foldOf = (id: string): string => groupRemap(sysCollapsedCat.remapEndpoint(id));
+    recordSystemFolds(crossSystemRemap, sys, systemNodes, foldOf);
+    const facetsOf = canvasFacetMembership(options, framePathOf);
+    const folded = foldFacetMembership(systemNodes, foldOf, facetsOf, options.facetOrder ?? []);
+    for (const [k, v] of folded ?? []) foldedFacetMembership.set(k, v);
 
     const nodeIds = workNodes.map((n) => n.id);
     const idSet = new Set(nodeIds);
@@ -589,6 +594,7 @@ export function layoutMultipleSystems(
     height: totalHeight,
     widthBound: anyWidthBound,
     foldedEdgeDiffState: foldedEdgeDiffState.size > 0 ? foldedEdgeDiffState : undefined,
+    foldedFacetMembership: foldedFacetMembership.size > 0 ? foldedFacetMembership : undefined,
     degradedMemberships: allDegradedMemberships.length > 0 ? allDegradedMemberships : undefined,
   };
 }
