@@ -122,6 +122,15 @@ describe("useOutline — onActivateNode (double click drill)", () => {
     expect(navigateViewPath).toHaveBeenCalledWith(["Sys", "App"]);
   });
 
+  it("system: finds the row in the second of two blocks of one system (#3082)", () => {
+    const { systems } = Parser.parse(
+      "system S { service A {} } system S { service B { domain D {} } }",
+    ).value;
+    const { result, navigateViewPath } = setup("system", { systems });
+    act(() => result.current.onActivateNode("D", ["S", "B"]));
+    expect(navigateViewPath).toHaveBeenCalledWith(["S", "B", "D"]);
+  });
+
   it("system: navigates to an empty path when the row is not in the tree", () => {
     const { result, navigateViewPath } = setup("system");
     act(() => result.current.onActivateNode("Unknown", []));
