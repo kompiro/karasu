@@ -27,7 +27,9 @@ import { BBOX_PORT_FRAME, seatPortsOnOutline, type PortResolver } from "./port-f
 import { routeCanvasLoops } from "./self-loop.js";
 import { degradedTabsZone } from "./degraded-tabs.js";
 import { getShapePortFrame } from "../shapes/shape-registry.js";
-import { isSelfLoop, type CardEdge } from "./card-edge.js";
+import { nodeId } from "../view/anchored-edges.js";
+import { withoutUnassignedSegment } from "../view/unassigned-system.js";
+import { isSelfLoop, type CardEdge, type FrameEnd } from "./card-edge.js";
 import type { GroupBand } from "./group-layout.js";
 import type { LayoutNode, LayoutEdge, ContainerRect, LayoutOptions, Rect } from "./layout-types.js";
 
@@ -57,6 +59,17 @@ export function computeLayoutEdges(
   const containerId = viewSlice.containerNode?.id;
   const endId = (id: string): string => (id === containerId ? id : remapGhostEndpoint(id));
   const cardAt = (id: string) => (id === containerId ? undefined : layoutNodes.get(id));
+  const frameEndOf = (from: string, to: string): { frameEnd?: FrameEnd } => {
+    const container = viewSlice.containerNode;
+    if (!container || (from !== containerId && to !== containerId)) return {};
+    return {
+      frameEnd: {
+        side: from === containerId ? "from" : "to",
+        path: withoutUnassignedSegment([...viewSlice.ancestorChain, container].map(nodeId)),
+        sharesId: layoutNodes.has(container.id),
+      },
+    };
+  };
 
   // Regular edges
   for (const edge of allEdges) {
@@ -109,6 +122,7 @@ export function computeLayoutEdges(
       fromPoint,
       toPoint,
       ghost: true,
+      ...frameEndOf(fromId, edge.to),
     });
   }
 
@@ -142,6 +156,7 @@ export function computeLayoutEdges(
       },
       toPoint,
       ghost: true,
+      ...frameEndOf(edge.from, toId),
     });
   }
 
@@ -167,6 +182,7 @@ export function computeLayoutEdges(
       fromPoint: toUser ? atContainer : atUser,
       toPoint: toUser ? atUser : atContainer,
       ghost: true,
+      ...frameEndOf(from, to),
     });
   }
 
