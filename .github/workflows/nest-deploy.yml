@@ -102,8 +102,9 @@ jobs:
       # `cf` and the Wrangler it bundles with come from the lockfile, not from
       # `wrangler-action`, which installs the newest one at deploy time (#4351).
       #
-      # In CI `cf deploy` stops when the Worker was last changed through the API or
-      # the dashboard. `force` overrides that for one manual run; a push never does.
+      # In CI `cf deploy` stops when the Worker was last changed through the API, or
+      # through the dashboard in a way this config would undo. `force` overrides
+      # that for one manual run; a push never does.
       - name: Deploy
         env:
           # A token of its own, not the Pages token every other deploy uses

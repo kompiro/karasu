@@ -148,10 +148,11 @@ workflow's `on.push.paths` in the same PR:
 
 `cf deploy` stops in CI, without uploading, when the Worker was last changed
 through the script API, or through the dashboard in a way this config would undo.
-Bring the change into `cloudflare.config.ts`, or run
-the workflow by hand with `force` once you know what it overwrites. Setting a
-secret goes through the API too, and may cause this stop; a deploy keeps the
-secrets already set, so `force` is safe in that case.
+Bring the change into `cloudflare.config.ts`, or run the workflow by hand with
+`force` once you know what it overwrites. Setting a secret goes through the API
+too, and may cause this stop. A deploy keeps the secrets already set, so `force`
+is safe when that was the only change since the last deploy; the stop does not
+list dashboard edits made before it.
 
 Deploying `main` does not open the gallery. Sign-in is limited to the operator
 by `NEST_SIGN_IN_ALLOWLIST` (ADR-2969), and widening that list waits on the
