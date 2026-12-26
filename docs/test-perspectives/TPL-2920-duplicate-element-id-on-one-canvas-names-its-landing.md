@@ -84,8 +84,8 @@ bare id の key で片方が上書きされ、1 つしか描かれない）、�
 
 - [ ] その面で **id が一意でなくなる条件**（どの診断が出るモデルか）を 1 文で言えるか。
       言えないなら、まず一意であるべきかを決める（TPL-1352） [judgment]
-- [ ] 「最初の要素を返す」消費側（URL から復元したハイライト・locator）、「1:1 index を引く」
-      消費側（permalink・静的リンク）、「path で 1 つのノードを引く」消費側（ドリル・詳細パネル・
+- [ ] 「最初の要素を返す」消費側（URL からの復元など path の無いハイライト・locator）、「1:1 index を引く」
+      消費側（permalink・静的リンク）、「path で 1 つのノードを引く」消費側（app のドリル・詳細パネル・
       アウトライン・エディタとの行き来）を**列挙**し、それぞれの着地点を
       設計と AT に書いたか。揃えないなら、揃えない理由を書く [judgment]
 - [ ] 描画側の Map の key は、重複を許す次元（system）を含んでいるか。要素 id は key と
@@ -103,8 +103,8 @@ bare id の key で片方が上書きされ、1 つしか描かれない）、�
 - **1 ノードを指したい消費側には id ではなく path を手渡す**（`data-node-path`、
   `nodePathRefId` 形。#2917 の設計はドリルと詳細パネルをこれで引く）。bare id は集合を指す
   （ADR-2088）と読めば、同一 canvas の `data-node-id` の重複は矛盾ではなく、1 ノードを指す
-  属性が別に要るという意味になる。アウトライン、エディタへのジャンプ、エディタのカーソル、deploy コンテナの
-  クリックも path で引く（#2935）。カードの path がモデルの path とずれる場合（`resource`、top-level のノードの子、
+  属性が別に要るという意味になる。アウトライン、エディタへのジャンプ、エディタのカーソル、1 つのノードを
+  realize する deploy コンテナのクリックも path で引く（#2935）。カードの path がモデルの path とずれる場合（`resource`、top-level のノードの子、
   外側の `user`）があるので、文字列の一致で書かず `packages/app/src/utils/node-card.ts` を通す
 - **path を持てない消費側の着地点は仕様として AT に書く**: SPA の permalink と hash は
   `nodePathIndex` の勝者、hash から復元したハイライトは DOM 順で最初。`node-id-multiple-locations`
@@ -145,6 +145,4 @@ bare id の key で片方が上書きされ、1 つしか描かれない）、�
 - `packages/core/src/parser/node-path-index.test.ts`: `node-id-multiple-locations` と
   `nodePathIndex` の勝者規則（TPL-1583）
 - `packages/app/src/components/PreviewPane.test.tsx` › `highlightedNodeId`: 1 属性で引く
-  ハイライト（ADR-2818）。同名 id が 2 要素あるときの着地点の fence は #2917 の実装 PR で
-  隣に置く
-- #2917 の実装 PR で足す core の fence（両方描かれる / 枠の中 / edge の始点 / 束ねと側面配置）
+  ハイライト（ADR-2818）。path の無いハイライトは DOM 順で最初の要素に着く

@@ -75,7 +75,7 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/PreviewPane.test.tsx` › onClearHighlight › hands over null when the container realizes no single node (#2818) ／ `packages/app/src/hooks/useCrossNavigation.test.ts` › handleContainerClick(null) switches to system with no highlight (#2818)
 
-### AC-5: 受け手はビューごとに 1 属性を引く
+### AC-5: 受け手は手渡された 1 属性だけを引く
 
 - [x] AT-L: deploy ペインは `data-realized-node-id` だけを引く。同じ綴りの unclassified unit（`data-node-id="Api"`）があってもコンテナが光り、unit は光らない
 

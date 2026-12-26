@@ -128,7 +128,7 @@ id をビューをまたいで手渡す導線を足す / 触るとき:
   container switches to System with the realizes target highlighted`
 - `packages/app/src/components/PreviewPane.test.tsx` › `matches only data-realized-node-id when
   the pane is told to (#2818)` と `packages/vscode-e2e/tests/webview/at-0039-detail-panel.test.ts` ›
-  `AT-0042-2` — 同じ導線を持つもう 1 つの表示面（チェックリスト 5）。VS Code の preview は
+  `AT-0042-2` — 同じ導線を持つもう 1 つの表示面（チェックリスト 6）。VS Code の preview は
   #3312 以降 app の viewer なので、受け手の属性の扱いは app と同じ実装になる
 - `packages/app/src/state/app-reducer.test.ts` › `carries highlightAttribute with the highlight`、
   `packages/app/src/hooks/useHistoryNavigation.test.ts` › `restores a deploy hash highlight on
