@@ -8,6 +8,7 @@ type: product
 - **関連 Issue**: [#4098](https://github.com/kompiro/karasu/issues/4098)
 - **Related TPLs**: [TPL-3494](../test-perspectives/TPL-3494-edge-never-crosses-its-own-endpoint-cards.md)、[TPL-2048](../test-perspectives/TPL-2048-label-placement-measured-and-byte-stable.md)、[TPL-1954](../test-perspectives/TPL-1954-new-route-shape-participates-in-overlap-passes.md)
 - **対象ファイル**: `packages/core/src/renderer/self-loop.ts`、`packages/core/src/renderer/layout-edges.ts`（`drawLoops`）
+- **関連 ADR**: [ADR-4098](../adr/4098-self-loop-around-a-corner.md)
 
 > 両端が同じカードの edge は、カードを貫く直線になり、カードの後ろに隠れてラベルだけが残っていた。上の辺の右端から出て、角を回って右の辺に戻る輪で描く。
 
