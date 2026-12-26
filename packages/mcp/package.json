@@ -1,0 +1,30 @@
+{
+  "name": "@karasu-tools/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Hosted MCP server: how to write a karasu model, its checks, and its diagram in the conversation",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./src/worker.ts",
+  "scripts": {
+    "build:view": "pnpm --filter @karasu-tools/app run build:mcp-view && node scripts/stage-view.ts",
+    "gen:skill": "node scripts/gen-skill.ts",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts"
+  },
+  "dependencies": {
+    "@karasu-tools/app": "workspace:*",
+    "@karasu-tools/core": "workspace:*",
+    "@karasu-tools/i18n": "workspace:*",
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

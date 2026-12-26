@@ -17,9 +17,10 @@ import { describe, expect, it } from "vitest";
 
 const root = join(import.meta.dirname, "../..");
 
-describe("the nest Worker entry", () => {
+// The MCP server's Worker (#4331) follows the same rules.
+describe.each(["nest", "mcp"])("the %s Worker entry", (name) => {
   it("is what wrangler.toml points at", () => {
-    const config = readFileSync(join(root, "packages/nest/wrangler.toml"), "utf8");
+    const config = readFileSync(join(root, `packages/${name}/wrangler.toml`), "utf8");
     expect(config).toMatch(/^main = "src\/worker\.ts"$/m);
   });
 
@@ -27,7 +28,7 @@ describe("the nest Worker entry", () => {
     // The free plan's 10ms killed a real run in 3 seconds of wall time. An
     // unset limit means the default, and the default is what killed it, so
     // the requirement is written down rather than left to be rediscovered.
-    const config = readFileSync(join(root, "packages/nest/wrangler.toml"), "utf8");
+    const config = readFileSync(join(root, `packages/${name}/wrangler.toml`), "utf8");
     expect(config).toMatch(/^\[limits\]$/m);
     expect(config).toMatch(/^cpu_ms = /m);
   });
@@ -36,7 +37,7 @@ describe("the nest Worker entry", () => {
     // Read rather than imported: this file runs in Node, and the entry pulls
     // in Workers globals. The rule is textual anyway -- a named export of
     // anything but a class is what breaks startup.
-    const source = readFileSync(join(root, "packages/nest/src/worker.ts"), "utf8");
+    const source = readFileSync(join(root, `packages/${name}/src/worker.ts`), "utf8");
     const named = [...source.matchAll(/^export (?!default)(\w+)/gm)].map((match) => match[1]);
     expect(named.filter((keyword) => keyword !== "class")).toEqual([]);
     expect(source).toContain("export default {");

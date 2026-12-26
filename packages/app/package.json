@@ -5,6 +5,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
+    "./inline-share": "./src/utils/inline-share.ts",
     "./vscode-webview-protocol": "./src/viewer/vscode/protocol.ts"
   },
   "scripts": {

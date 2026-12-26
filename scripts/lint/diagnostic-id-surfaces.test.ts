@@ -6,7 +6,8 @@
  * formatters below or, if someone goes around them, straight from the
  * `diagnostic.*` / `warning.*` messages. This scan pairs each such use with an
  * ID in the same file: `<DiagnosticIdLink>` in the app, `toLspDiagnostic()` in
- * the language server. The files are found, not listed, so a new component or a
+ * the language server, `diagnosticIdOf()` in the MCP server, which answers in
+ * text (#4331; its own test holds each line to its ID). The files are found, not listed, so a new component or a
  * new package is held to it from the start. Those two are also the only places
  * that may link to the catalog, so their own tests cover every link and ID.
  *
@@ -27,6 +28,7 @@ const FORMATTERS =
 /** A message key in use. One followed by a colon is where the message is defined. */
 const MESSAGE_KEYS = /(["'`])(?:diagnostic|warning)\.(?![\w.]*\1\??:)/g;
 const IDS = /<DiagnosticIdLink\b|(?<!function )\btoLspDiagnostic\(/g;
+const TEXT_IDS = /\bdiagnosticIdOf\(/g;
 
 const RENAMED = /\b(?:(?:render|useFormatted)(?:Diagnostic|Warning)|diagnosticsCatalogUrl)\s+as\s/;
 
@@ -46,6 +48,8 @@ const ID_OWNERS = [
 ];
 const CATALOG_LINK =
   /\bdiagnosticsCatalogUrl\b|\bDOCS_SITE_ROUTES\.diagnostics\b|spec\/diagnostics\b(?!\.)/g;
+/** Answers in text, so its IDs are neither a link nor an LSP code. */
+const MCP = "packages/mcp/";
 /** Scanned by `packages/cli/src/diagnostic-output.test.ts`. */
 const CLI = "packages/cli/";
 
@@ -56,11 +60,11 @@ function code(source: string): string {
     .replace(/^import\s[^;]*;/gm, (line) => (RENAMED.test(line) ? line : ""));
 }
 
-function count(source: string): { messages: number; ids: number } {
+function count(source: string, idUses = IDS): { messages: number; ids: number } {
   const text = code(source);
   return {
     messages: (text.match(FORMATTERS)?.length ?? 0) + (text.match(MESSAGE_KEYS)?.length ?? 0),
-    ids: text.match(IDS)?.length ?? 0,
+    ids: text.match(idUses)?.length ?? 0,
   };
 }
 
@@ -72,7 +76,7 @@ const files = ["packages", "functions"]
 
 const surfaces = files
   .filter((file) => !file.startsWith(CLI) && !(file in FORMATTER_FILES) && file !== I18N_INDEX)
-  .map((file) => ({ file, ...count(read(file)) }))
+  .map((file) => ({ file, ...count(read(file), file.startsWith(MCP) ? TEXT_IDS : IDS) }))
   .filter(({ messages }) => messages > 0);
 
 function sourceFiles(dir: string): string[] {

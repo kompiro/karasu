@@ -2,8 +2,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Fences the trigger decided in ADR-3000: karasu-nest deploys on a push to
-// `main` whose `paths:` cover nest and every workspace package it depends on,
+// Fences the trigger decided in ADR-3000, for both Workers: karasu-nest, and the
+// MCP server that follows it (#4331). Below, "nest" stands for either. It
+// deploys on a push to `main` whose `paths:` cover nest and every workspace package it depends on,
 // transitively. Those packages are bundled into the Worker, so a change in one
 // of them changes the deploy. When nest gains a workspace dependency (the
 // preview component from `@karasu-tools/app` is the expected one), a filter
@@ -13,8 +14,10 @@ import { describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const PACKAGES_DIR = join(REPO_ROOT, "packages");
-const WORKFLOW_FILE = ".github/workflows/nest-deploy.yml";
-const NEST_PACKAGE = "@karasu-tools/nest";
+const WORKERS = [
+  { name: "nest", workflowFile: ".github/workflows/nest-deploy.yml" },
+  { name: "mcp", workflowFile: ".github/workflows/mcp-deploy.yml" },
+];
 
 type PackageJson = {
   readonly name?: string;
@@ -63,8 +66,8 @@ function workspaceClosure(name: string): Set<string> {
  * uniformly formatted (`push:` at 2 spaces, its keys at 4, list items at 6), so
  * a line scan is enough and keeps this guard dependency-free.
  */
-function readPushTrigger(): { branches: string[]; paths: string[] } {
-  const lines = readFileSync(join(REPO_ROOT, WORKFLOW_FILE), "utf8").split("\n");
+function readPushTrigger(workflowFile: string): { branches: string[]; paths: string[] } {
+  const lines = readFileSync(join(REPO_ROOT, workflowFile), "utf8").split("\n");
   const result = { branches: [] as string[], paths: [] as string[] };
   let inPush = false;
   let key: "branches" | "paths" | null = null;
@@ -97,11 +100,11 @@ function readPushTrigger(): { branches: string[]; paths: string[] } {
   return result;
 }
 
-describe("karasu-nest deploy trigger", () => {
-  const trigger = readPushTrigger();
+describe.each(WORKERS)("karasu-$name deploy trigger", ({ name, workflowFile }) => {
+  const trigger = readPushTrigger(workflowFile);
   const packagePaths = trigger.paths.filter((path) => path.startsWith("packages/"));
-  const expected = [...workspaceClosure(NEST_PACKAGE)]
-    .map((name) => packageDirs.get(name))
+  const expected = [...workspaceClosure(`@karasu-tools/${name}`)]
+    .map((pkg) => packageDirs.get(pkg))
     .filter((dir): dir is string => dir !== undefined)
     .map((dir) => `packages/${dir}/**`);
 
@@ -109,19 +112,19 @@ describe("karasu-nest deploy trigger", () => {
     expect(trigger.branches).toEqual(["main"]);
   });
 
-  it("covers nest and every workspace package nest depends on, transitively", () => {
-    expect(expected).toContain("packages/nest/**");
+  it("covers the Worker and every workspace package it depends on, transitively", () => {
+    expect(expected).toContain(`packages/${name}/**`);
     const missing = expected.filter((path) => !packagePaths.includes(path));
-    expect(missing, `add these to on.push.paths in ${WORKFLOW_FILE}`).toEqual([]);
+    expect(missing, `add these to on.push.paths in ${workflowFile}`).toEqual([]);
   });
 
-  it("lists no package nest does not depend on", () => {
+  it("lists no package the Worker does not depend on", () => {
     const stale = packagePaths.filter((path) => !expected.includes(path));
-    expect(stale, `remove these from on.push.paths in ${WORKFLOW_FILE}`).toEqual([]);
+    expect(stale, `remove these from on.push.paths in ${workflowFile}`).toEqual([]);
   });
 
   it("redeploys when the workflow itself changes", () => {
-    expect(trigger.paths).toContain(WORKFLOW_FILE);
+    expect(trigger.paths).toContain(workflowFile);
   });
 
   // Security fixes for bundled third-party code arrive as `overrides:` in
