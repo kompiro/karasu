@@ -46,7 +46,7 @@ export function isNodeId(value: unknown): value is string {
 
 /**
  * A node's full path (`DeclaredPath`): which tree it walks, and one id per
- * step.
+ * step. A step may be empty, as the parser accepts `service ""`.
  */
 function isDeclaredPath(value: unknown): value is DeclaredPath {
   if (typeof value !== "object" || value === null) return false;
@@ -55,7 +55,7 @@ function isDeclaredPath(value: unknown): value is DeclaredPath {
     (tree === "model" || tree === "org") &&
     Array.isArray(segments) &&
     segments.length > 0 &&
-    segments.every(isNodeId)
+    segments.every((segment) => typeof segment === "string")
   );
 }
 

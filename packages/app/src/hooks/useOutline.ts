@@ -13,8 +13,9 @@ interface UseOutlineArgs {
   deployTree: DeployBlock[];
   organizations: OrganizationBlock[];
   resolvedSystems: SystemNode[];
-  /** System AST node metadata — source of the system/matrix drill `viewPath`. */
+  /** System AST node metadata, by id and by node path: which rows have a level to drill to. */
   systemNodeMetadata: Map<string, NodeMetadata>;
+  systemNodeMetadataByPath: Map<string, NodeMetadata>;
   dispatch: (action: AppAction) => void;
   navigateViewPath: (path: string[]) => void;
 }
@@ -27,10 +28,8 @@ interface Outline {
   onActivateNode: (nodeId: string, ancestorIds: string[]) => void;
 }
 
-function outlineNodeAt(nodes: OutlineNode[], path: readonly string[]): OutlineNode | undefined {
-  const node = nodes.find((n) => n.id === path[0]);
-  return node && path.length > 1 ? outlineNodeAt(node.children, path.slice(1)) : node;
-}
+/** The kinds that open a level of their own wherever they are declared. */
+const LEVEL_KINDS: ReadonlySet<string> = new Set(["service", "domain", "client"]);
 
 /**
  * Derives the active view's outline tree and owns the select (highlight) /
@@ -43,6 +42,7 @@ export function useOutline({
   organizations,
   resolvedSystems,
   systemNodeMetadata,
+  systemNodeMetadataByPath,
   dispatch,
   navigateViewPath,
 }: UseOutlineArgs): Outline {
@@ -122,16 +122,29 @@ export function useOutline({
       } else {
         dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath });
       }
-      // The metadata says whether a node of the id and kind has a level of its
-      // own; which one is the row's to say, as the id may name several (#2935).
-      while (row.length > 0) {
-        const meta = systemNodeMetadata.get(row[row.length - 1]);
-        if (meta?.viewPath && meta.kind === outlineNodeAt(nodes, row)?.kind) break;
-        row.pop();
-      }
+      // By the row's path, not its id, which may name several nodes (#2935). The
+      // nodes of a level opened under the pseudo-system are keyed with it.
+      const hasLevel = (path: readonly string[]) => {
+        const own =
+          systemNodeMetadataByPath.get(modelPathRef(path)) ??
+          systemNodeMetadataByPath.get(nodePathRefId(path));
+        if (!own) return false;
+        if (LEVEL_KINDS.has(own.kind)) return true;
+        // Of the other kinds, those the id index holds (infra) have one.
+        const indexed = systemNodeMetadata.get(path[path.length - 1]);
+        return indexed?.viewPath !== undefined && indexed.kind === own.kind;
+      };
+      while (row.length > 0 && !hasLevel(row)) row.pop();
       navigateViewPath(withoutUnassignedSegment(row));
     },
-    [activeView, dispatch, navigateViewPath, systemNodeMetadata, organizations, nodes],
+    [
+      activeView,
+      dispatch,
+      navigateViewPath,
+      systemNodeMetadata,
+      systemNodeMetadataByPath,
+      organizations,
+    ],
   );
 
   return { nodes, onSelectNode, onActivateNode };

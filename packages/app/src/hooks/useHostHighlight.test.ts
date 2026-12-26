@@ -6,44 +6,54 @@ import { useHostHighlight } from "./useHostHighlight.js";
 
 afterEach(cleanup);
 
-const declaredAt = {
-  path: { tree: "model" as const, segments: ["Api"] },
-  filePath: "/admin.krs",
+const highlight = {
+  nodeId: "Api",
+  attribute: undefined,
+  declaredAt: { path: { tree: "model" as const, segments: ["Api"] }, filePath: "/admin.krs" },
+  seq: 1,
 };
+const indexOf = (path: string) => new Map([[path, "/admin.krs"]]);
 
-it("lights the declared node, and does not light it again when a compile ends (#2935)", () => {
+function setup() {
   const dispatch = vi.fn<(action: AppAction) => void>();
-  const orgFileIndexByPath = new Map<string, string>();
-  const highlight = { nodeId: "Api", attribute: undefined, declaredAt, seq: 1 };
-  const { rerender } = renderHook((props) => useHostHighlight({ ...props, dispatch }), {
-    initialProps: {
-      highlight,
-      nodeFileIndexByPath: new Map([["Admin.Api", "/admin.krs"]]),
-      orgFileIndexByPath,
-    },
-  });
-  expect(dispatch.mock.calls).toEqual([
-    [
-      {
-        type: "SET_HIGHLIGHTED_NODE",
-        nodeId: "Api",
-        highlightAttribute: undefined,
-        nodePath: "Admin.Api",
-      },
-    ],
-  ]);
+  const initialProps = {
+    highlight,
+    highlightedNodeId: null as string | null,
+    highlightedNodePath: null as string | null,
+    nodeFileIndexByPath: indexOf("Admin.Api"),
+    orgFileIndexByPath: new Map<string, string>(),
+  };
+  const hook = renderHook((props) => useHostHighlight({ ...props, dispatch }), { initialProps });
+  return {
+    paths: () => dispatch.mock.calls.map(([a]) => "nodePath" in a && a.nodePath),
+    rerender: (props: Partial<typeof initialProps>) => hook.rerender({ ...initialProps, ...props }),
+  };
+}
 
-  // The compile that follows an edit: the user may have cleared the highlight.
-  rerender({ highlight, nodeFileIndexByPath: new Map(), orgFileIndexByPath });
-  expect(dispatch).toHaveBeenCalledTimes(1);
-
-  // The next request reads the new index, and falls back to the id.
+it("lights the declared node, and follows it into the model of a later compile (#2935)", () => {
+  const { paths, rerender } = setup();
+  expect(paths()).toEqual(["Admin.Api"]);
+  // The host switched to the node's own file, whose model has no system.
+  const lit = { highlightedNodeId: "Api", highlightedNodePath: "Admin.Api" };
+  rerender({ ...lit, nodeFileIndexByPath: indexOf("Api") });
+  expect(paths()).toEqual(["Admin.Api", "Api"]);
+  // A compile that changes nothing for it asks for nothing.
   rerender({
-    highlight: { ...highlight, seq: 2 },
-    nodeFileIndexByPath: new Map(),
-    orgFileIndexByPath,
+    highlightedNodeId: "Api",
+    highlightedNodePath: "Api",
+    nodeFileIndexByPath: indexOf("Api"),
   });
-  expect(dispatch).toHaveBeenLastCalledWith(
-    expect.objectContaining({ nodeId: "Api", nodePath: undefined }),
-  );
+  expect(paths()).toHaveLength(2);
+});
+
+it.each([
+  ["cleared", { highlightedNodeId: null, highlightedNodePath: null }],
+  ["replaced", { highlightedNodeId: "Api", highlightedNodePath: "Shop.Api" }],
+])("does not light it again once the user has %s it", (_name, lit) => {
+  const { paths, rerender } = setup();
+  rerender({ ...lit, nodeFileIndexByPath: indexOf("Api") });
+  expect(paths()).toEqual(["Admin.Api"]);
+  // The next request does.
+  rerender({ ...lit, nodeFileIndexByPath: indexOf("Api"), highlight: { ...highlight, seq: 2 } });
+  expect(paths()).toEqual(["Admin.Api", "Api"]);
 });

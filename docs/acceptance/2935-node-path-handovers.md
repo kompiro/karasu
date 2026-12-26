@@ -59,6 +59,10 @@ deploy prod { oci b { realizes Admin.Api } }
 
   > ✅ Automated — `packages/app/src/utils/node-card.test.ts` › `finds nothing for a node off the canvas, though its id is on it`
 
+- [x] AT-M: 別の service の `domain` を写した ghost のカードも、写しているノードとして光り、そのノードの宣言に飛ぶ。同じ id の `service` とは取り違えない
+
+  > ✅ Automated — `packages/app/src/utils/node-card.test.ts` › `stands for the domain it shows, and not for the service of its id` ／ … › `jumps to the domain it shows`
+
 ### AC-4: deploy と org からの移動も、名指したノードに着く
 
 - [x] AT-H: 修飾か絞り込みの参照のコンテナをクリックすると、そのノードのカードだけが光る
@@ -82,6 +86,10 @@ deploy prod { oci b { realizes Admin.Api } }
 - [x] AT-L: 1 つの宣言が 2 つの system に載るときは、これまでどおり id で最初のカードが光る
 
   > ✅ Automated — `packages/app/src/utils/node-card.test.ts` › `names none for a service two systems hold, or a file outside the model`
+
+- [x] AT-N: カーソルのあるファイルに切り替えた直後でも、コンパイルが終わればそのノードが光る。利用者がハイライトを消した後は光り直さない
+
+  > ✅ Automated — `packages/app/src/viewer/mount-viewer.test.tsx` › `keeps the highlight when the host switches to the file the cursor is in (#2935)` ／ `packages/app/src/hooks/useHostHighlight.test.ts` › `does not light it again once the user has %s it`
 
 ## 手動確認
 

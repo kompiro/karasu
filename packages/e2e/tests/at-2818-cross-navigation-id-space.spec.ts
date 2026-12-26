@@ -136,6 +136,7 @@ test.describe("AT-2818 cross-navigation highlight id space", () => {
     await expect(page.locator('svg [data-node-path="Admin.Api"]')).toHaveClass(
       /karasu-highlighted/,
     );
+    await expect(page).toHaveURL(/#krs-system-root:Api(\?|$)/);
   });
 
   test("a narrowed ref lights the node it realizes, not the first of its id (#2935)", async ({
@@ -161,5 +162,6 @@ test.describe("AT-2818 cross-navigation highlight id space", () => {
     await expect(page.locator('svg [data-node-path="Admin.Api"]')).toHaveClass(
       /karasu-highlighted/,
     );
+    await expect(page).toHaveURL(/#krs-system-root:Api(\?|$)/);
   });
 });

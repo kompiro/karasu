@@ -243,6 +243,27 @@ describe("mountViewer — host file system", () => {
     handle!.highlight("Api", undefined, { path: inShop("Api"), filePath: ENTRY });
     await waitFor(() => expect(lit()).toEqual(["Shop.Api"]));
   });
+
+  it("keeps the highlight when the host switches to the file the cursor is in (#2935)", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      ENTRY,
+      `import { Billing } from "./billing.krs"\nsystem Shop { service Api {} Api -> Billing }\n`,
+    );
+    await fs.writeFile("/p/billing.krs", "service Billing {}\nservice Other {}\n");
+    const el = mount({ fs, entryPath: ENTRY });
+    await waitFor(() => expect(card(el, "Shop.Billing")).not.toBeNull());
+
+    // The cursor's message comes after the file is open, and before its compile.
+    handle!.setEntry("/p/billing.krs");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(card(el, "Shop.Billing")).not.toBeNull();
+    handle!.highlight("Billing", undefined, {
+      path: { tree: "model", segments: ["Billing"] },
+      filePath: "/p/billing.krs",
+    });
+    await waitFor(() => expect(card(el, "Billing")?.classList).toContain("karasu-highlighted"));
+  });
 });
 
 describe("mountViewer — host callbacks", () => {

@@ -103,6 +103,15 @@ describe("parseWebviewMessage (#3312, TPL-168)", () => {
         path: { tree: "model", segments: ["Admin", "Api"] },
       },
     ],
+    // The parser accepts `service ""`, and a node below it is still a target.
+    [
+      {
+        type: "revealNode",
+        nodeId: "Orders",
+        filePath: "/p/index.krs",
+        path: { tree: "model", segments: ["Shop", "", "Orders"] },
+      },
+    ],
     [{ type: "openExternal", url: "https://example.com/" }],
     [{ type: "fs", id: 3, op: "writeFile", path: "/p/a.krs.style", content: "edge#a {}" }],
     [{ type: "fs", id: 4, op: "writeFile", path: "/p/a.krs", content: "x", base: "y" }],
@@ -162,12 +171,12 @@ describe("parseWebviewMessage (#3312, TPL-168)", () => {
       },
     ],
     [
-      "an org path with an empty id",
+      "a path with a step that is not a string",
       {
         type: "revealNode",
         nodeId: "T",
         filePath: "/p/a.krs",
-        path: { tree: "org", segments: ["B", ""] },
+        path: { tree: "org", segments: ["B", 1] },
       },
     ],
     ["a file: URL", { type: "openExternal", url: "file:///etc/passwd" }],

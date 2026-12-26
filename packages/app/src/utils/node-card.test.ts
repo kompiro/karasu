@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { compile, nodePathRefId } from "@karasu-tools/core";
-import { declaredPathOfCard, findNodeCard, modelPathOfDeclaration } from "./node-card.js";
+import {
+  declaredPathOfCard,
+  findNodeCard,
+  jumpTargetOf,
+  modelPathOfDeclaration,
+} from "./node-card.js";
 
 const SOURCE = `
 system Shop {
@@ -88,6 +93,59 @@ describe("findNodeCard", () => {
   });
 });
 
+// `Order` points at Billing's domain `Payment`, which is drawn as a ghost beside
+// it, and shares its id with a service.
+const GHOST = `
+system Shop {
+  service Payment {}
+  service Billing { domain Payment {} domain Invoice {} }
+  service Api { domain Order { Order -> Payment Order -> Invoice } }
+}
+`;
+
+describe("a ghost card (#2935)", () => {
+  const open = ["Shop", "Api"];
+  const draw = () => {
+    const root = document.createElement("div");
+    root.innerHTML = compile(GHOST, { diagramType: "system", viewPath: open }).svg;
+    return root;
+  };
+
+  it("stands for the domain it shows, and not for the service of its id", () => {
+    const root = draw();
+    const ghost = find(open, ["Shop", "Billing", "Invoice"], root);
+    expect(ghost?.getAttribute("data-node-path")).toBeNull();
+    expect(ghost?.getAttribute("data-source-node-path")).toBe("Shop.Billing.Invoice");
+    expect(find(open, ["Shop", "Billing", "Payment"], root)).toBeDefined();
+    expect(find(open, ["Shop", "Payment"], root)).toBeUndefined();
+  });
+
+  it("is found where a card of the level holds its id", () => {
+    const root = document.createElement("div");
+    const source = GHOST.replace("domain Order {", "domain Payment {} domain Order {").replace(
+      "Order -> Payment",
+      "Order -> Shop.Billing.Payment",
+    );
+    root.innerHTML = compile(source, { diagramType: "system", viewPath: open }).svg;
+    const ghost = find(open, ["Shop", "Billing", "Payment"], root);
+    expect(ghost?.getAttribute("data-node-id")).toBe("Billing.Payment");
+    const own = find(open, ["Shop", "Api", "Payment"], root);
+    expect(own?.getAttribute("data-node-path")).toBe("Shop.Api.Payment");
+  });
+
+  it("jumps to the domain it shows", () => {
+    const ghost = find(open, ["Shop", "Billing", "Payment"], draw())!;
+    const target = jumpTargetOf(ghost)!;
+    const index = new Map([
+      ["Shop.Payment", "/i.krs"],
+      ["Shop.Billing.Payment", "/i.krs"],
+    ]);
+    expect(
+      declaredPathOfCard({ activeView: "system", viewPath: open, ...target }, index)?.segments,
+    ).toEqual(["Shop", "Billing", "Payment"]);
+  });
+});
+
 describe("declaredPathOfCard", () => {
   const at = (viewPath: string[], nodeId: string, nodePath: string | null) =>
     declaredPathOfCard({ activeView: "system", viewPath, nodeId, nodePath }, INDEX)?.segments;
@@ -122,6 +180,8 @@ describe("declaredPathOfCard", () => {
     const card = { viewPath: ["Admin"], nodeId: "Buyer", nodePath: null };
     expect(declaredPathOfCard({ ...card, activeView: "deploy" }, INDEX)).toBeUndefined();
     expect(at(["Admin"], "Nobody", null)).toBeUndefined();
+    // Compare mode draws a removed card, whose node the model lacks.
+    expect(at([], "Gone", "Shop.Gone")).toBeUndefined();
   });
 
   it("keeps an org card's path in the org tree", () => {
@@ -148,6 +208,29 @@ describe("modelPathOfDeclaration", () => {
   it("names none for a service two systems hold, or a file outside the model", () => {
     expect(model("/shared.krs", "Shared")).toBeNull();
     expect(model("/elsewhere.krs", "Api")).toBeNull();
+  });
+
+  it("finds a stub an import fills by its own path, not another system's node", () => {
+    // `Shop.Api` is filed under the file that fills it.
+    const filled = new Map([
+      ["Shop.Api", "/api.krs"],
+      ["Admin.Api", "/index.krs"],
+    ]);
+    const stub = { tree: "model" as const, segments: ["Shop", "Api"] };
+    expect(modelPathOfDeclaration({ filePath: "/index.krs", path: stub }, filled, orgs)).toBe(
+      "Shop.Api",
+    );
+  });
+
+  it("keeps to the cursor's file where another file's top-level node has the same path", () => {
+    const both = new Map([
+      ["Api", "/other.krs"],
+      ["Admin.Api", "/admin.krs"],
+    ]);
+    const api = { tree: "model" as const, segments: ["Api"] };
+    expect(modelPathOfDeclaration({ filePath: "/admin.krs", path: api }, both, orgs)).toBe(
+      "Admin.Api",
+    );
   });
 
   it("looks a team up in the org tree only", () => {

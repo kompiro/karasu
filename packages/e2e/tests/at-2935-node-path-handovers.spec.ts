@@ -54,6 +54,7 @@ test("an Outline row highlights and marks its own node alone", async ({ page }) 
   await expect(page.locator(".preview-column svg .karasu-highlighted")).toHaveCount(1);
   await expect(rows(page).nth(1)).toHaveAttribute("aria-current", "true");
   await expect(rows(page).nth(0)).not.toHaveAttribute("aria-current", "true");
+  await expect(page).toHaveURL(/#krs-system-root:Api(\?|$)/);
 });
 
 test("a double click on an Outline row drills into its own node", async ({ page }) => {

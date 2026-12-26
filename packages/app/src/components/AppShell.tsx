@@ -279,6 +279,8 @@ export function AppShell({
 
   useHostHighlight({
     highlight: hostHighlight,
+    highlightedNodeId,
+    highlightedNodePath,
     nodeFileIndexByPath,
     orgFileIndexByPath,
     dispatch,
@@ -305,6 +307,7 @@ export function AppShell({
     organizations: views.org.organizations,
     resolvedSystems: views.system.resolvedSystems,
     systemNodeMetadata: views.system.nodeMetadata,
+    systemNodeMetadataByPath: views.system.nodeMetadataByPath,
     dispatch,
     navigateViewPath,
   });

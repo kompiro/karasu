@@ -9,9 +9,10 @@ import type { ActiveView, HighlightAttribute } from "../state/app-reducer.js";
 import type { DeclaredAt } from "../viewer/vscode/protocol.js";
 
 /**
- * Which card stands for which node (#2935). A card's `data-node-path` is the
- * level on screen plus its id, so it differs from the node's path in the model
- * in three cases, and every reader of the two goes through this module:
+ * Which card stands for which node (#2935). A ghost's `data-source-node-path` is
+ * its node's path. A card's `data-node-path` is the level on screen plus its id,
+ * so it differs from the node's path in the model in three cases, and every
+ * reader of the two goes through this module:
  *
  * - a `resource` is drawn next to its usecase, without the usecase's segment;
  * - a card below a top-level node starts with the pseudo-system (ADR-3113);
@@ -25,6 +26,11 @@ export function modelPathRef(path: readonly string[]): string {
 
 const segmentsOf = (ref: string): readonly string[] =>
   withoutUnassignedSegment(parseNodePathRefId(ref));
+
+/** The path a card says it stands for, as it is written on it; `null` on an outer `user`. */
+export function cardPathOf(card: Element): string | null {
+  return card.getAttribute("data-node-path") ?? card.getAttribute("data-source-node-path");
+}
 
 /** Whether a card at `card` can stand for a `resource` at `node`, whose usecase it leaves out. */
 function isPromotedFrom(card: readonly string[], node: readonly string[]): boolean {
@@ -52,12 +58,15 @@ export function findNodeCard(
   nodePath: string | null,
   viewPath: readonly string[],
 ): Element | undefined {
-  const cards = [...root.querySelectorAll(`[${attribute}="${CSS.escape(nodeId)}"]`)];
-  if (nodePath === null) return cards[0];
+  const ofId = `[${attribute}="${CSS.escape(nodeId)}"]`;
+  if (nodePath === null) return root.querySelector(ofId) ?? undefined;
   const node = segmentsOf(nodePath);
   const ref = nodePathRefId(node);
+  // A ghost's id is a key where another card holds its node's id (#4038).
+  const ghost = `[data-source-node-path="${CSS.escape(ref)}"]`;
+  const cards = [...root.querySelectorAll(`${ofId}, ${ghost}`)];
   const pathOf = (card: Element) => {
-    const path = card.getAttribute("data-node-path");
+    const path = cardPathOf(card);
     return path === null ? null : segmentsOf(path);
   };
   const at = (test: (path: readonly string[] | null, card: Element) => boolean) =>
@@ -90,20 +99,21 @@ export function jumpTargetOf(target: Element): { nodeId: string; nodePath: strin
   const card = target.closest("[data-node-id]");
   const cardId = card?.getAttribute("data-node-id");
   if (!card || !cardId || cardId.includes("::")) return null;
-  return { nodeId: cardId, nodePath: card.getAttribute("data-node-path") };
+  return { nodeId: cardId, nodePath: cardPathOf(card) };
 }
 
 interface CardOnScreen {
   activeView: ActiveView;
   viewPath: readonly string[];
   nodeId: string;
-  /** The card's `data-node-path`, or a deploy container's `data-realized-node-path`. */
+  /** What {@link cardPathOf} reads, or a deploy container's `data-realized-node-path`. */
   nodePath: string | null | undefined;
 }
 
 /**
  * The node a card stands for, the reverse of {@link findNodeCard}. `undefined`
- * when the card names no single node, and the id is all there is.
+ * when the card names no single node of the model (one that compare mode shows as
+ * removed names none), and the id is all there is.
  * `modelPaths` holds every logical node of the model, in declaration order: of
  * the usecases that share one `resource` card, the first is taken.
  */
@@ -121,14 +131,16 @@ export function declaredPathOfCard(
       : undefined;
   }
   const card = segmentsOf(nodePath);
-  if (!modelPaths.has(nodePathRefId(card))) {
-    for (const ref of modelPaths.keys()) {
-      const node = parseNodePathRefId(ref);
-      if (isPromotedFrom(card, node)) return { tree: "model", segments: node };
-    }
+  if (modelPaths.has(nodePathRefId(card))) return { tree: "model", segments: card };
+  for (const ref of modelPaths.keys()) {
+    const node = parseNodePathRefId(ref);
+    if (isPromotedFrom(card, node)) return { tree: "model", segments: node };
   }
-  return { tree: "model", segments: card };
+  return undefined;
 }
+
+const endsWith = (path: readonly string[], tail: readonly string[]) =>
+  path.length >= tail.length && tail.every((s, i) => s === path[path.length - tail.length + i]);
 
 /**
  * The node of the merged model that a declaration in one file became, as
@@ -148,5 +160,11 @@ export function modelPathOfDeclaration(
     .filter(([, file]) => file === filePath)
     .map(([ref]) => ({ ref, path: parseNodePathRefId(ref) }));
   const closest = closestPaths(path.segments, declaredHere);
+  // A stub that an import fills is filed under the import's file, so its own
+  // path is looked up too, unless a node of this file holds the whole path.
+  const own = nodePathRefId(path.segments);
+  if (fileByModelPath.has(own) && !closest.some((node) => endsWith(node.path, path.segments))) {
+    return own;
+  }
   return closest.length === 1 ? closest[0].ref : null;
 }

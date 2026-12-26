@@ -54,7 +54,7 @@ export interface LayoutNode {
    * systems may both declare `Api`, and the multi-system root draws both.
    */
   path?: readonly string[];
-  /** Path of the node a ghost card shows, for style and facets only: its id may be a key (#4038). */
+  /** Path of the node a ghost card shows, as its id may be a key (#4038): `data-source-node-path`. */
   sourcePath?: readonly string[];
   label: string;
   /** Source-node tags (e.g. `external`, the collapse-stub marker). Used by the
