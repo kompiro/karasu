@@ -257,6 +257,24 @@ describe("modelPathOfDeclaration", () => {
     }
   });
 
+  it("names none for a node left out of the model, though a sibling's child has its id", () => {
+    // `import { Api }` took `Api` out of the file's system, and left `Web` there.
+    const imported = new Map([
+      ["Main.Api", "/lib.krs"],
+      ["Main.Api.D", "/lib.krs"],
+    ]);
+    const at = (...segments: string[]) =>
+      modelPathOfDeclaration(
+        { filePath: "/lib.krs", path: { tree: "model", segments } },
+        imported,
+        orgs,
+        systems,
+      );
+    expect(at("Shop", "Web", "D")).toBeNull();
+    expect(at("Shop", "Api", "D")).toBe("Main.Api.D");
+    expect(at("Shop", "Api")).toBe("Main.Api");
+  });
+
   it("looks a team up in the org tree only", () => {
     const team = (...segments: string[]) =>
       modelPathOfDeclaration(

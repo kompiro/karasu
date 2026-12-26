@@ -1107,6 +1107,21 @@ describe("data-node-path resolves the clicked card (#2917)", () => {
     expect(queryByText("Leaf in Admin (index winner)")).toBeNull();
   });
 
+  it("opens no panel on a ghost, whose bare id is another node's (#2935)", () => {
+    const { container } = render(
+      <PreviewPane
+        {...baseProps()}
+        svg={`<div data-node-id="Leaf" data-source-node-path="Shop.Billing.Leaf"></div><div data-node-id="Leaf"></div>`}
+        nodeMetadata={new Map([["Leaf", metadata("The user Leaf", ["Shop", "Leaf"])]])}
+      />,
+    );
+    const cards = () => container.querySelectorAll("[data-node-id='Leaf']");
+    click(previewOf(container), () => cards()[1]);
+    expect(container.querySelector(".node-detail-panel")).not.toBeNull();
+    click(previewOf(container), () => cards()[0]);
+    expect(container.querySelector(".node-detail-panel")).toBeNull();
+  });
+
   it("shows the clicked card's own annotation diff, not the bare-id winner's (#3126)", () => {
     const nodeMetadataByPath = new Map([
       ["Admin.Leaf", metadata("Leaf in Admin", ["Admin", "Leaf"])],

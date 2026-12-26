@@ -244,6 +244,25 @@ describe("mountViewer — host file system", () => {
     await waitFor(() => expect(lit()).toEqual(["Shop.Api"]));
   });
 
+  it("highlights a stub an import fills, not another system's node of its id (#2935)", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      ENTRY,
+      `import { Api } from "./api.krs"\nsystem Admin { service Api { label "Admin's" } }\nsystem Shop { service Api {} }\n`,
+    );
+    await fs.writeFile("/p/api.krs", "service Api { domain Orders {} }\n");
+    const el = mount({ fs, entryPath: ENTRY });
+    await waitFor(() => expect(card(el, "Shop.Api")).not.toBeNull());
+    handle!.highlight("Api", undefined, { path: inShop("Api"), filePath: ENTRY });
+    await waitFor(() =>
+      expect(
+        [...el.querySelectorAll(".karasu-highlighted")].map((n) =>
+          n.getAttribute("data-node-path"),
+        ),
+      ).toEqual(["Shop.Api"]),
+    );
+  });
+
   it("keeps the highlight when the host switches to the file the cursor is in (#2935)", async () => {
     const fs = new InMemoryFileSystemProvider();
     await fs.writeFile(

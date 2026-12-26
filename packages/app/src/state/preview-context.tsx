@@ -107,7 +107,7 @@ interface DeployViewData {
   highlightedNodeId?: string | null;
   highlightAttribute?: HighlightAttribute;
   onClearHighlight?: () => void;
-  /** The realized node's id from `data-realized-node-id`, or null when the container has none (#2818). */
+  /** The realized node's id and path, each null when the container names none (#2818, #2935). */
   onContainerClick?: (realizedNodeId: string | null, realizedNodePath: string | null) => void;
 }
 

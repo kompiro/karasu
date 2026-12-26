@@ -353,9 +353,9 @@ export function PreviewPane({
 
   const openDetailPanel = useCallback(
     (nodeId: string, target: Element) => {
-      const anchor = calcAnchor(target);
-      if (!anchor) return;
-      // The card's own path, when the canvas emits one (#2917).
+      // A ghost has no details here; its bare id may be another node's (#2935).
+      const anchor = target.hasAttribute("data-source-node-path") ? null : calcAnchor(target);
+      if (!anchor) return setDetailPanel(null);
       const nodePath = target.getAttribute("data-node-path");
       setDetailPanel({ kind: "node", nodeId, nodePath, ...anchor });
     },

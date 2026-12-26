@@ -159,7 +159,11 @@ export function modelPathOfDeclaration(
   const declaredHere = [...fileByModelPath]
     .filter(([, file]) => file === filePath)
     .map(([ref]) => ({ ref, path: parseNodePathRefId(ref) }));
-  const closest = closestPaths(path.segments, declaredHere);
+  // An import moves a node to another system, or to the top level. A node whose
+  // parents differ below that is another one of the id.
+  const closest = closestPaths(path.segments, declaredHere).filter(
+    (node) => endsWith(node.path, path.segments.slice(1)) || endsWith(path.segments, node.path),
+  );
   // A stub that an import fills is filed under the import's file, so its own
   // path is looked up too, unless a node of this file holds the whole path. Only
   // below a system, which files declare together: two top-level nodes of one path

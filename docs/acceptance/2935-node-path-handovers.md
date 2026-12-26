@@ -51,7 +51,7 @@ deploy prod { oci b { realizes Admin.Api } }
 
 ### AC-3: カードのパスがモデルのパスと違っても、同じノードに着く
 
-- [x] AT-F: `resource`、top-level のノードの子、外側の `user` のカードも、モデルのノードと両方向で 1 対 1 に引ける
+- [x] AT-F: `resource`、top-level のノードの子、外側の `user` のカードも、モデルのノードと両方向で引ける（複数の usecase が使う `resource` のカードは、宣言順で最初のものになる）
 
   > ✅ Automated — `packages/app/src/utils/node-card.test.ts` › `with %j open, names a node of the model that finds the same card` ／ … › `with %j open, finds the card of %j`
 
@@ -83,9 +83,9 @@ deploy prod { oci b { realizes Admin.Api } }
 
   > ✅ Automated — `packages/app/src/viewer/mount-viewer.test.tsx` › `highlights the node declared where the host's cursor is, among nodes of one id (#2935)`
 
-- [x] AT-L: 1 つの宣言が 2 つの system に載るときは、これまでどおり id で最初のカードが光る
+- [x] AT-L: 1 つの宣言が 2 つの system に載るときは、これまでどおり id で最初のカードが光る。モデルのどのノードにもならなかった宣言も同じ
 
-  > ✅ Automated — `packages/app/src/utils/node-card.test.ts` › `names none for a service two systems hold, or a file outside the model`
+  > ✅ Automated — `packages/app/src/utils/node-card.test.ts` › `names none for a service two systems hold, or a file outside the model` ／ … › `names none for a node left out of the model, though a sibling's child has its id`
 
 - [x] AT-N: カーソルのあるファイルに切り替えた直後でも、コンパイルが終わればそのノードが光る。利用者がハイライトを消した後は光り直さない
 
