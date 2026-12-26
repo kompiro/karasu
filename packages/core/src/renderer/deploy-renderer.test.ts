@@ -182,8 +182,8 @@ describe("renderDeploy", () => {
       expect(renderDeploy(slice, shapeStyles, "shape")).not.toMatch(ICON_GLYPH);
     });
 
-    // A deploy card is measured from its text in icon mode too, so it is
-    // neither the icon's 160 wide nor its 100 tall.
+    // A deploy card is measured from its text in icon mode too, so it can
+    // be wider than the icon's 160 and shorter or taller than its 100.
     it("draws every unit's icon at native size, whatever its card measures (#4358)", () => {
       const slice = makeSlice();
       const units = [...slice.containers.flatMap((c) => c.units), ...slice.unclassifiedUnits];

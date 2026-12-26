@@ -12,7 +12,9 @@ import { floor4, round2 } from "./svg-number.js";
  * deploy unit's card is measured from its text, and filling either distorted the
  * pictogram (#4358). Every built-in design is 160 wide, so its scale is 1. Its slots
  * follow the same box, so the pictogram and the label sit where they do on the
- * organization view's icon cards. An icon with no slots still fills the box.
+ * organization view's icon cards. The design may reach below a shorter card;
+ * where its slots have to stay is in docs/spec/style.md. An icon with no slots
+ * still fills the box.
  *
  * In shape mode the box is measured from the text, so filling it stretches the
  * drawing off-aspect — a 160×100 viewBox landed in a 286×84 card at

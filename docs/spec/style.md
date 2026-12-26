@@ -528,7 +528,10 @@ description. In **icon mode** the body is used whole and its slots carry the
 node's text. It is drawn 160 px wide from the card's top-left corner with
 its `viewBox` ratio kept, never stretched to the card, so the pictogram and the
 label look the same on a short card (no description) as on a tall one. Every
-built-in icon is 160 wide, so it is drawn at its native size. In **shape mode** the
+built-in icon is 160 wide, so it is drawn at its native size. The card may be
+shorter than the design (56 px without a description, 100 px with one), so a
+custom design keeps its label slot within the top 56 px, and its description
+slot within the top 100 px, of that 160 px wide drawing. In **shape mode** the
 card is measured from the node's own text instead, so only the icon's
 pictogram (`<g class="krs-pictogram">`) is taken: it is drawn at its native
 size in the card's top-left padding corner, and the text is the same stack
