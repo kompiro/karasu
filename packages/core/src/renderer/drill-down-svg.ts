@@ -36,6 +36,7 @@ import {
   buildNoDiagramSvg,
   buildLegendRenderOptions,
   systemDrillChildren,
+  systemViewHasNodes,
   type LegendRenderOptions,
   type SvgResult,
   type AllViewsSvgResult,
@@ -110,7 +111,7 @@ export function buildDrillDownSvg(
   // One extractor per build: the model is fixed for the whole walk (#2759).
   const extract = createViewExtractor(effectiveSystems, [], [], physicalTargetsOf(krsFile));
   const rootSlice = extract([]);
-  if (rootSlice.childNodes.length === 0) {
+  if (!systemViewHasNodes(rootSlice)) {
     return {
       svg: buildNoDiagramSvg(emptyStateLabels, true, theme),
       diagnostics: [],
@@ -541,8 +542,7 @@ export function buildAllViewsSvg(
   // Shared by the system levels and the entity levels: both anchor on a node
   // id and resolve the same way in the SPA (#2933).
   const anchorOwners = bundleAnchorOwners(krsFile, extract, diagnostics);
-  const systemRootSlice = extract([]);
-  if (systemRootSlice.childNodes.length > 0) {
+  if (systemViewHasNodes(extract([]))) {
     const pages = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
     styleWarningPasses.push(pages.warnings);
     const ownerIndex = krsFile.ownerTeamKeys ?? new Map();
