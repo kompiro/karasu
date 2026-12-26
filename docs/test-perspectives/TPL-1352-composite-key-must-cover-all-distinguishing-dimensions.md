@@ -29,6 +29,7 @@ discovered_from:
   - issue: "#4237"
   - issue: "#3490"
   - issue: "#4300"
+  - issue: "#4345"
   - root_cause_file: "packages/core/src/resolver/style-resolver.ts"
 related_to:
   - TPL-2167
@@ -242,6 +243,9 @@ path は segment の区切りを保つ injective な形に揃えること（call
   （`freeGhostKey`）。足す親が無いトップレベルの domain もあるので、path を使い切ったあとの足し方も決めておく
 - ゴーストのキーは、同じ canvas のほかのカード（中の domain、user、別の種類のゴースト）とも 1 つの集合で重なりを見る。
   種類ごとに別々なら、`T.Y.D` の domain とシステム `Y` のサービス `D` がどちらも `Y.D` になる
+- 同じ canvas に描く user も、同じ集合から短いキーを取る。中の domain と同じ id の user は、裸の id のままだと
+  domain のカードに置き換えられて消える（#4345）。表示中のサービスはカードでなく枠なので、キーを取らせるのではなく、
+  サービス自身で終わる線の端をカードの索引から引かない
 - 線に元の綴り（`X.y.z`）を持たせてスタイルを引かせると、2 本が同じ綴りになって色が混ざる。引く側にも
   injective なほうのキーを渡す
 
@@ -259,6 +263,7 @@ path は segment の区切りを保つ injective な形に揃えること（call
 - `packages/core/src/diff/view-diff.test.ts` — "edgeKey (#2819)"
 - `packages/core/src/diff/org-view-diff.test.ts` — "ownsEdgeKey (#2819)"
 - `packages/core/src/compile/injective-identity-keys.test.ts` — "separator-joined keys left after #2819 (#3111)" / "ghosts of another system keep one card per service (#3490)"
+- `packages/core/src/compile/service-view-shared-id.test.ts` — "a user with the id of a domain of the service (#4345)" / "a domain with the id of its service (#4345)"
 - `packages/core/src/view/view-extract.test.ts` — "two foreign entities whose short names are equal (#3490)"
 - `packages/core/src/view/edge-key.test.ts` — "edgeKindKey (#3111)"
 - `packages/core/src/renderer/static-bundle-same-id.test.ts` — "one level per anchor id (#2933) › draws the later system's subtree from its own nodes"

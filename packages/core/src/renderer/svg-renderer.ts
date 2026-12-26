@@ -309,8 +309,8 @@ export function renderFromLayout(
       : overlay.membership
     : undefined;
   // A card that knows its path is ringed by what that node declared (#2934); the
-  // bare union would ring every node sharing its id. Stubs, other ghosts and edge
-  // endpoints carry no path and read the bare map (with the folded stubs).
+  // bare union would ring every node sharing its id. Stubs and the ends of
+  // edges on a frame carry no path and read the bare map (with the folded stubs).
   const facetsFor = (
     nodeId: string,
     layoutId: string,
