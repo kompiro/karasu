@@ -11,6 +11,7 @@ interface UseHostHighlightArgs {
   /** What is lit now. */
   highlightedNodeId: string | null;
   highlightedNodePath: string | null;
+  highlightAttribute: string;
   /**
    * How often the app itself cleared the highlight: by starting the view over
    * and by an automatic tab switch (`AppState.viewResets` + `autoSwitches`).
@@ -22,6 +23,10 @@ interface UseHostHighlightArgs {
   dispatch: Dispatch<AppAction>;
 }
 
+/** A highlight as one value: a deploy container is lit by the id of the node it realizes. */
+const spell = (id: string | null, path: string | null, attribute: string): string =>
+  JSON.stringify([id, path, id === null ? null : attribute]);
+
 /**
  * Lights the node the host names. A host knows where a node is declared, not
  * which node of the merged model that is, so the declaration is looked up here
@@ -31,16 +36,19 @@ export function useHostHighlight({
   highlight,
   highlightedNodeId,
   highlightedNodePath,
+  highlightAttribute,
   appResets,
   nodeFileIndexByPath,
   orgFileIndexByPath,
   systems,
   dispatch,
 }: UseHostHighlightArgs): void {
-  const current = useLatestRef({ highlightedNodeId, highlightedNodePath });
+  const lit = spell(highlightedNodeId, highlightedNodePath, highlightAttribute);
+  const current = useLatestRef(lit);
   const sent = useRef<{
-    highlight: { nodeId: string | null };
-    nodePath: string | null;
+    highlight: ViewerHostState["highlight"];
+    /** What the request lights, as {@link spell} writes it. */
+    lights: string;
     appResets: number;
   } | null>(null);
   // Whether the last request is lit, and whether the user cleared or replaced it.
@@ -64,16 +72,14 @@ export function useHostHighlight({
     // again what the user has cleared or replaced since; what the app itself
     // cleared, it does.
     if (sent.current?.highlight === highlight && seen.current === "cleared") return;
-    const lit = current.current;
+    const lights = spell(nodeId, nodePath, attribute ?? "data-node-id");
     if (sent.current?.highlight === highlight && sent.current.appResets === appResets) {
-      const untouched =
-        lit.highlightedNodeId === nodeId && lit.highlightedNodePath === sent.current.nodePath;
-      if (!untouched || nodePath === sent.current.nodePath) return;
+      const untouched = current.current === sent.current.lights;
+      if (!untouched || lights === sent.current.lights) return;
     }
-    sent.current = { highlight, nodePath, appResets };
+    sent.current = { highlight, lights, appResets };
     // A second request for the lit node changes nothing for the effect below to see.
-    const alreadyLit = lit.highlightedNodeId === nodeId && lit.highlightedNodePath === nodePath;
-    seen.current = alreadyLit ? "lit" : "not yet";
+    seen.current = current.current === lights ? "lit" : "not yet";
     dispatch({
       type: "SET_HIGHLIGHTED_NODE",
       nodeId,
@@ -84,10 +90,7 @@ export function useHostHighlight({
   // After the effect above, which by now has lit again what the app cleared.
   useEffect(() => {
     if (!sent.current) return;
-    const isLit =
-      highlightedNodeId === sent.current.highlight.nodeId &&
-      highlightedNodePath === sent.current.nodePath;
-    if (isLit) seen.current = "lit";
+    if (lit === sent.current.lights) seen.current = "lit";
     else if (seen.current === "lit") seen.current = "cleared";
-  }, [highlightedNodeId, highlightedNodePath]);
+  }, [lit]);
 }

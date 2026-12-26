@@ -281,6 +281,7 @@ export function AppShell({
     highlight: hostHighlight,
     highlightedNodeId,
     highlightedNodePath,
+    highlightAttribute,
     appResets: viewResets + autoSwitches,
     nodeFileIndexByPath,
     orgFileIndexByPath,

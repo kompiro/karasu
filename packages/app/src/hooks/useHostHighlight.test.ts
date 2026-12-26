@@ -20,6 +20,7 @@ function setup() {
     highlight,
     highlightedNodeId: null as string | null,
     highlightedNodePath: null as string | null,
+    highlightAttribute: "data-node-id",
     appResets: 0,
     nodeFileIndexByPath: indexOf("Admin.Api"),
     orgFileIndexByPath: new Map<string, string>(),
@@ -89,4 +90,17 @@ it("remembers the clear after a second request for the node that was lit already
   rerender(next);
   rerender({ ...next, appResets: 1 });
   expect(paths()).toHaveLength(2);
+});
+
+it("takes the deploy container of the same id for a replacement (#2935)", () => {
+  const { paths, rerender } = setup();
+  // No single node has the declaration, so the id alone is lit.
+  const next = { highlight: { ...highlight, seq: 2 }, nodeFileIndexByPath: new Map() };
+  const lit = { highlightedNodeId: "Api", highlightedNodePath: null };
+  rerender({ ...next, ...lit });
+  const container = { ...next, ...lit, highlightAttribute: "data-realized-node-id" };
+  rerender(container);
+  rerender({ ...container, nodeFileIndexByPath: indexOf("Admin.Api") });
+  rerender({ ...next, appResets: 1 });
+  expect(paths()).toEqual(["Admin.Api", undefined]);
 });
