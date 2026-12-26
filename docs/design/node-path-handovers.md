@@ -83,11 +83,11 @@ SVG は変わらないが、上に書いた絞り込みのコンテナが光ら�
 どれにも当たらなければ、そのノードは画面に無いので光らせない。カードからノードを求める向き（ジャンプ）も、同じ 3 つの規則を
 逆にたどる。複数の usecase が使う `resource` のカードは 1 枚が複数のノードを表すので、2 では宣言順で最初のものへ飛ぶ。
 
-限界が 2 つある。1 つ目は、`system Shop` の `service Api` と、top-level の `service Shop` の `domain Api` は、段を落とすとどちらも `Shop.Api`
+限界が 2 つある。1 つ目。`system Shop` の `service Api` と、top-level の `service Shop` の `domain Api` は、段を落とすとどちらも `Shop.Api`
 になり、区別できない。いまの id での引き方でも同じく区別できない。top-level のノードと system が同じ id を持つ場合の扱いは
 ADR-3113 も決めていないので、本件でも決めない。
 
-2 つ目は、`domain` の中の `usecase` と、そこに描く `resource` が同じ id を持つ場合である（別の `domain` の `entity DB` を使う
+2 つ目。`domain` の中の `usecase` と、そこに描く `resource` が同じ id を持つことがある（別の `domain` の `entity DB` を使う
 `usecase DB`）。カードは id ごとに 1 枚なので、`resource` のカードが `usecase` のカードを置き換え、パスも `usecase` と同じ
 `Ordering.DB` になる。`usecase` を渡すとこの `resource` のカードに当たり、このカードからのジャンプは `usecase` の宣言に着く。
 `usecase` のカードが描かれないのは本件の前からで、id で引くいまも同じカードに当たる。
