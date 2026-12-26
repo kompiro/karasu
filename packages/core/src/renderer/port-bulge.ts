@@ -211,14 +211,18 @@ export function bundleCanvasEdges(
   resolve: PortResolver | undefined,
   expandedFrames?: ReadonlyMap<string, Rect>,
 ): void {
+  const reseat = reseatOnTop((e, isFrom) => nodes.get(isFrom ? e.from : e.to), resolve);
+  const moved = new Set<LayoutEdge>();
   markParallelBundles(
     edges,
     (id) => nodes.get(id) ?? expandedFrames?.get(id),
-    reseatOnTop((edge, isFrom) => nodes.get(isFrom ? edge.from : edge.to), resolve),
+    (edge, isFrom, before, after) => {
+      const at = reseat(edge, isFrom, before, after);
+      if (at) moved.add(edge);
+      return at;
+    },
   );
-  if (!resolve) return;
-  // A wide bundle from one side reaches past the medallion. Its lines go round no
-  // card, so none is refused.
-  const bundled = edges.filter((e) => isPeripheralEdge(e) && (e.bundleSize ?? 1) > 1);
-  clearStraight(nodes, bundled, resolve, () => true);
+  // A wide bundle from one side reaches past the medallion. The nudge looks at no
+  // card on the way, so neither does this.
+  if (resolve) clearStraight(nodes, [...moved], resolve, () => true);
 }

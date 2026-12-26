@@ -209,11 +209,13 @@ Hub -> Api }`);
 Hub -> Api }`);
     const card = svg.split('data-node-id="Hub"')[1];
     const [cx, cy, r] = ["cx", "cy", "r"].map((n) => num(/<circle[^>]*>/.exec(card)![0], n));
+    const [left, top, width] = ["x", "y", "width"].map((n) => num(/<rect[^>]*>/.exec(card)![0], n));
     const tips = tipsAt(svg, "Hub");
     expect(tips).toHaveLength(count);
     for (const [x, y] of tips) {
       const onRing = Math.abs(Math.hypot(x - cx, y - cy) - r) < 0.5;
-      const onBorder = Math.abs(y - cy) < 0.5 && Math.abs(x - cx) > r;
+      const onBorder =
+        Math.abs(y - top) < 0.5 && Math.abs(x - cx) > r && x > left + 7.5 && x < left + width - 7.5;
       expect(onRing || onBorder, `the end at ${x - cx}, ${y - cy}`).toBe(true);
     }
     const xs = tips.map(([x]) => x).sort((a, b) => a - b);
