@@ -4,9 +4,9 @@
  *
  * The viewer is `packages/app`'s separate build (`build:viewer`, #2997).
  * `scripts/stage-viewer.ts` copies it into `viewer-assets/`, which
- * `wrangler.toml` publishes as Workers static assets. Only `/assets/*` is
+ * `wrangler.config.ts` publishes as Workers static assets. Only `/assets/*` is
  * served straight from there; every other path, `/viewer.html` included, goes
- * to the Worker (`run_worker_first`).
+ * to the Worker (`runWorkerFirst` in `cloudflare.config.ts`).
  *
  * That split is the point. The template carries the viewer's script, and this
  * origin holds the session cookie: opened here as a page of its own, without

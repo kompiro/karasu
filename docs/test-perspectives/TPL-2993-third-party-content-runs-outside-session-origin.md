@@ -68,7 +68,7 @@ opaque origin で動かす場合、script が出す fetch には `SameSite=Lax` 
   404 と合わせて、応答に `<script` もイベントハンドラ属性も無いことを確かめる。例外は sandbox の viewer（`GET /g/:id`）だけで、
   その CSP も検査する。新しいルートは登録した時点で検査対象になり、埋められない path パラメータを持つルートは飛ばさずに失敗する。
   空のフォーム以外の入力でだけ描かれるページ（検証は通ったが別の理由で描き直す場合など）は、この 1 回の要求では出てこない
-- `scripts/ci/nest-viewer-assets.test.ts`: `/viewer.html` をセッションの origin でページとして開かせないこと。`packages/nest/wrangler.toml` の `run_worker_first` が `/assets/*` 以外をすべて Worker に通す設定であることを検査する（#2998）。実際に 404 になることは受け入れテストの手動項目 AT-M3 で確かめる
+- `scripts/ci/nest-viewer-assets.test.ts`: `/viewer.html` をセッションの origin でページとして開かせないこと。`packages/nest/cloudflare.config.ts` の `runWorkerFirst` が `/assets/*` 以外をすべて Worker に通す設定であることを検査する（#2998）。実際に 404 になることは受け入れテストの手動項目 AT-M3 で確かめる
 - `packages/nest/src/routes/submit.test.ts` の "refuses a request from another origin": 投稿の `POST /api/submissions` が `Origin` 検査を持つこと
 - `packages/nest/src/routes/console.test.ts` の各 describe にある "refuses a cross-origin form and ..." / "refuses a cross-origin request and deletes nothing": コンソールで状態を変える `POST`（投稿・公開範囲の変更・差し替え・1 件の削除・アカウント削除）がすべて `Origin` 検査を持ち、別 origin からは何も変えないこと
 - `packages/nest/src/routes/auth.test.ts` の `POST /auth/logout` の "refuses a request from another origin" と、`GET /auth/callback` の "refuses a state that does not match the cookie" / "refuses a callback with no state cookie at all": 状態を変える `POST` の `Origin` 検査と、状態を変える `GET` が持つ固有の検査（OAuth の state の二重送信）

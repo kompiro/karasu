@@ -51,7 +51,7 @@ export const OG_FONT_FILES = [
 
 /**
  * Where the fonts are staged in `viewer-assets/`. Outside `/assets/*`, so
- * `wrangler.toml` routes requests for them to the Worker, which has no such
+ * `cloudflare.config.ts` routes requests for them to the Worker, which has no such
  * route: they are read through the `ASSETS` binding and never served.
  */
 export const OG_FONT_PREFIX = "/og-fonts/";
@@ -94,7 +94,7 @@ export interface EdgeCacheLike {
  * `caches.default`, where the runtime has one.
  *
  * It does on this deploy's custom domain (ADR-3020). Elsewhere (unit tests, a
- * `wrangler dev` without it) there is none, and the route draws every time:
+ * `cf dev` without it) there is none, and the route draws every time:
  * slower, never wrong.
  */
 export function edgeCache(): EdgeCacheLike | undefined {

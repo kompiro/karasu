@@ -176,7 +176,7 @@ export async function submissionPage(context: RouteContext): Promise<Response> {
 /**
  * The staged `viewer.html`, read through the `ASSETS` binding.
  *
- * Browsers cannot fetch it themselves: `wrangler.toml` routes every path but
+ * Browsers cannot fetch it themselves: `cloudflare.config.ts` routes every path but
  * `/assets/*` to this Worker first, so the template is only ever served here,
  * filled in and sandboxed (`gallery/viewer-assets.ts`).
  */
