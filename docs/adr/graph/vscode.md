@@ -15,6 +15,7 @@ flowchart TD
     ADR_2456["ADR-2456<br/>LSP の position drift は position encoding ではなく v..."]
     ADR_2782["ADR-2782<br/>VS Code の floor を 1.137 に上げ、ExTester の vscode-m..."]
     ADR_2996["ADR-2996<br/>VS Code 拡張の preview は app の viewer を webview で動..."]
+    ADR_3070["ADR-3070<br/>VS Code の floor は最新の @types/vscode ではなく ExTeste..."]
     ADR_9014["ADR-9014<br/>VSCode 拡張 — LSP-first アーキテクチャと段階的フェーズ計画"]
   end
   ADR_30["ADR-30<br/>[renderer] アイコンモード — SVG アイコンによるノード表示切り替え"]
@@ -54,6 +55,7 @@ flowchart TD
   class ADR_2456 accepted
   class ADR_2782 accepted
   class ADR_2996 accepted
+  class ADR_3070 accepted
   class ADR_9014 accepted
   class ADR_30 ghost
   class ADR_34 ghost
