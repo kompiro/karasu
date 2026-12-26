@@ -55,6 +55,14 @@ function setup(strict: boolean) {
     },
     attribute: () => result.current.state.highlightAttribute,
     act: (action: AppAction) => act(() => result.current.dispatch(action)),
+    /** Both in one commit. */
+    actAndHost: (action: AppAction, next: Partial<typeof initialProps>) => {
+      props = { ...props, ...next };
+      act(() => {
+        result.current.dispatch(action);
+        rerender(props);
+      });
+    },
     host: (next: Partial<typeof initialProps>) => {
       props = { ...props, batched: null, ...next };
       rerender(props);
@@ -124,6 +132,12 @@ describe.each([
     app.host({ highlight: { ...highlight, seq: 2 }, batched: CLEAR });
     expect(app.lit()).toBeNull();
     app.act(OPEN);
+    expect(app.lit()).toBeNull();
+  });
+
+  it("does not light it again when the compile is rendered together with the clear (#2935)", () => {
+    const app = setup(strict);
+    app.actAndHost(CLEAR, { nodeFileIndexByPath: indexOf("Api") });
     expect(app.lit()).toBeNull();
   });
 

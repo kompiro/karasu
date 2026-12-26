@@ -56,6 +56,18 @@ export function useHostHighlight({
   // highlight that differs say that the user cleared or replaced it.
   const [rendered, setRendered] = useState<Sent | null>(null);
   const changedByUser = useRef(false);
+  // Before the effect below, so that a compile rendered together with the user's
+  // change does not light the node again. What the app cleared does not count.
+  useEffect(() => {
+    if (
+      rendered &&
+      rendered === sent.current &&
+      rendered.appResets === appResets &&
+      lit !== rendered.lights
+    ) {
+      changedByUser.current = true;
+    }
+  }, [lit, rendered, appResets]);
   useEffect(() => {
     if (!highlight) return;
     const { nodeId, attribute, declaredAt } = highlight;
@@ -87,11 +99,4 @@ export function useHostHighlight({
       nodePath: nodePath ?? undefined,
     });
   }, [highlight, appResets, nodeFileIndexByPath, orgFileIndexByPath, systems, dispatch]);
-  // After the effect above: where the app cleared the highlight, that one has
-  // sent it again by now, and `rendered` is behind.
-  useEffect(() => {
-    if (rendered && rendered === sent.current && lit !== rendered.lights) {
-      changedByUser.current = true;
-    }
-  }, [lit, rendered]);
 }
