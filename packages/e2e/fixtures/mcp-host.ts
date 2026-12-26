@@ -30,6 +30,10 @@ function host(boot: { html: string; args: unknown }): void {
   frame.style.cssText = "width:100%;height:640px;border:0";
   const post = (message: object) =>
     frame.contentWindow!.postMessage({ jsonrpc: "2.0", ...message }, "*");
+  const display = (displayMode: string) => ({
+    displayMode,
+    availableDisplayModes: ["inline", "fullscreen"],
+  });
   addEventListener("message", ({ source, data }) => {
     if (source !== frame.contentWindow || data?.jsonrpc !== "2.0") return;
     if (data.method === "ui/initialize") {
@@ -39,11 +43,16 @@ function host(boot: { html: string; args: unknown }): void {
           protocolVersion: data.params.protocolVersion,
           hostInfo: { name: "e2e-host", version: "0" },
           hostCapabilities: { openLinks: {}, downloadFile: {} },
-          hostContext: { theme: "light", locale: "en-US", displayMode: "inline" },
+          hostContext: { theme: "light", locale: "en-US", ...display("inline") },
         },
       });
     } else if (data.method === "ui/notifications/initialized") {
       post({ method: "ui/notifications/tool-input", params: { arguments: boot.args } });
+    } else if (data.method === "ui/request-display-mode") {
+      const { mode } = data.params;
+      frame.style.height = mode === "fullscreen" ? "100vh" : "640px";
+      post({ id: data.id, result: { mode } });
+      post({ method: "ui/notifications/host-context-changed", params: display(mode) });
     } else if (data.method === "ui/download-file") {
       document.body.dataset.saved = data.params.contents[0].resource.text;
       post({ id: data.id, result: {} });

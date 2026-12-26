@@ -46,6 +46,10 @@ domain Lending {
 
   > ✅ Automated — `packages/app/src/viewer/mount-viewer.test.tsx` › `keeps the drill in the host's history and out of the browser's (#4331)`
 
+- [x] AT-F: 「Full screen」を押すと図が枠いっぱいに広がり、同じボタンで元に戻る
+
+  > ✅ Automated — `packages/e2e/tests/at-4331-mcp-view-back.spec.ts` › `Full screen fills the frame, and the same button leaves it`
+
 ### AC-2: 概要と断片から 1 つのモデルができる
 
 - [x] AT-C: 断片は、同じ id のドメインの場所に入る。同じ id のサービスは置き換わらない
@@ -55,6 +59,10 @@ domain Lending {
 - [x] AT-D: 図の「Save .krs」は、組み立てた後のモデルをホストに渡す
 
   > ✅ Automated — `packages/e2e/tests/at-4331-mcp-view-back.spec.ts` › `Save .krs hands the host the assembled model`
+
+- [x] AT-G: 断片にドメイン以外（edge、サービス、import）があるか、概要に無いドメインの断片があると、黙って捨てずに拒否する。図の代わりに、組み立てられなかったことを表示する
+
+  > ✅ Automated — `packages/core/src/patch/assemble-krs.test.ts` › `names the part for %s` ／ `packages/e2e/tests/at-4331-mcp-view-back.spec.ts` › `a model that does not fit together says so instead of leaving a blank box`
 
 ### AC-3: 図は 1 つの HTML で足りる
 

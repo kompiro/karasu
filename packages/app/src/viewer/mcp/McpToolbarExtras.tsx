@@ -1,16 +1,26 @@
+import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "../../i18n/index.js";
 
+/** The host's full screen mode, which the host may change on its own. */
+interface FullscreenControl {
+  subscribe(listener: () => void): () => void;
+  offered(): boolean;
+  active(): boolean;
+  toggle(): void;
+}
+
 interface McpToolbarExtrasProps {
+  fullscreen: FullscreenControl;
   /** Omitted when the host cannot take a file. */
   onSaveKrs?: () => void;
-  /** Omitted when the host shows the diagram in the conversation only. */
-  onToggleFullscreen?: () => void;
 }
 
 /** What the diagram in an MCP host's conversation adds to the viewer's toolbar (#4331). */
-export function McpToolbarExtras({ onSaveKrs, onToggleFullscreen }: McpToolbarExtrasProps) {
+export function McpToolbarExtras({ fullscreen, onSaveKrs }: McpToolbarExtrasProps) {
   const { t } = useTranslation();
+  const offered = useSyncExternalStore(fullscreen.subscribe, fullscreen.offered);
+  const active = useSyncExternalStore(fullscreen.subscribe, fullscreen.active);
   return (
     <>
       {onSaveKrs && (
@@ -18,8 +28,8 @@ export function McpToolbarExtras({ onSaveKrs, onToggleFullscreen }: McpToolbarEx
           {t("preview.mcp.saveKrs.label")}
         </Button>
       )}
-      {onToggleFullscreen && (
-        <Button variant="actionable" onClick={onToggleFullscreen}>
+      {offered && (
+        <Button variant="actionable" aria-pressed={active} onClick={fullscreen.toggle}>
           {t("preview.mcp.fullScreen.label")}
         </Button>
       )}

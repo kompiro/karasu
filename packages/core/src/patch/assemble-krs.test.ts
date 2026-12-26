@@ -37,6 +37,11 @@ describe("assembleKrs (#4331)", () => {
     expect(model).toContain("usecase Search");
   });
 
+  it("allows comments around the domains", () => {
+    const part = `// the desk\n${LENDING}\n/* done */\n`;
+    expect(assembleKrs(OUTLINE, [part])).toContain("usecase Borrow");
+  });
+
   it("replaces the domain, not a service of the same id around it", () => {
     const model = assembleKrs(
       `system Library {\n  service Lending {\n    domain Lending {}\n    domain Catalog {}\n  }\n}\n`,
@@ -53,6 +58,18 @@ describe("assembleKrs (#4331)", () => {
       "a domain the outline lacks",
       "domain Billing {}",
       /^parts\[1\]: domain Billing is not in krs/,
+    ],
+    [
+      "an edge beside the domain",
+      'domain Catalog {}\nCatalog -> Lending "asks"',
+      /^parts\[1\] holds more than domain blocks, at "Catalog -> Lending/,
+    ],
+    ["a service beside the domain", "domain Catalog {}\nservice Extra {}", /at "service Extra/],
+    ["an import beside the domain", 'import { X } from "./x.krs"\ndomain Catalog {}', /at "import/],
+    [
+      "a domain of another part",
+      "domain Lending {}",
+      /^parts\[1\]: domain Lending is in parts twice/,
     ],
   ])("names the part for %s", (_, part, message) => {
     expect(() => assembleKrs(OUTLINE, [LENDING, part])).toThrow(message);

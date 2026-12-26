@@ -1,5 +1,7 @@
+import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import type { KrsNode } from "../types/ast.js";
+import { TokenType } from "../types/tokens.js";
 
 /**
  * Puts each part (one or more top-level `domain` blocks) in the place of the
@@ -9,17 +11,29 @@ import type { KrsNode } from "../types/ast.js";
  *
  * Only domains are matched, so a service of the same id stays as it is.
  *
- * @throws when a part has no top-level domain, or names one that `krs` does not
- * declare exactly once.
+ * @throws rather than lose text: when a part has no top-level domain, holds
+ * anything else beside its domains, repeats a domain of another part, or names
+ * one that `krs` does not declare exactly once.
  */
 export function assembleKrs(krs: string, parts: readonly string[] = []): string {
   let model = krs;
+  const placed = new Set<string>();
   parts.forEach((part, i) => {
     const { domains } = Parser.parse(part).value;
     if (domains.length === 0) {
       throw new Error(`parts[${i}] has no top-level domain block`);
     }
+    const stray = textBeside(part, domains);
+    if (stray !== null) {
+      throw new Error(
+        `parts[${i}] holds more than domain blocks, at "${stray}". Put edges, imports and other nodes in krs.`,
+      );
+    }
     for (const domain of domains) {
+      if (placed.has(domain.id)) {
+        throw new Error(`parts[${i}]: domain ${domain.id} is in parts twice. Send it once.`);
+      }
+      placed.add(domain.id);
       const places = domainsNamed(model, domain.id);
       if (places.length === 0) {
         throw new Error(
@@ -37,6 +51,17 @@ export function assembleKrs(krs: string, parts: readonly string[] = []): string 
     }
   });
   return model;
+}
+
+/** The start of what `part` holds outside `domains`, comments aside, or null. */
+function textBeside(part: string, domains: readonly KrsNode[]): string | null {
+  let rest = part;
+  for (const { loc } of domains) {
+    const [start, end] = [loc.start.offset, loc.end.offset + 1];
+    rest = rest.slice(0, start) + " ".repeat(end - start) + rest.slice(end);
+  }
+  const token = new Lexer(rest).tokenize().find((t) => t.type !== TokenType.EOF);
+  return token ? rest.slice(token.loc.offset).split("\n", 1)[0].trim().slice(0, 60) : null;
 }
 
 function domainsNamed(krs: string, id: string): KrsNode[] {

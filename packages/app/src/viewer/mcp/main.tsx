@@ -1,9 +1,9 @@
 // Entry of the MCP server's diagram (`vite.mcp.config.ts`, #4331): the viewer
 // in the sandboxed iframe an MCP host puts in the conversation. The host sends
 // the `show` tool's arguments, so the `.krs` reaches the view without a request.
-import { App } from "@modelcontextprotocol/ext-apps";
+import { App, type McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import { assembleKrs } from "@karasu-tools/core";
-import { resolveLocaleTag } from "@karasu-tools/i18n";
+import { bindTranslate, resolveLocaleTag, type Locale } from "@karasu-tools/i18n";
 import { bindBackAndForward, createMemoryHistory } from "../../hooks/navigation-history.js";
 import { mountViewer, type ViewerHandle } from "../mount-viewer.js";
 import { SingleFileFileSystemProvider } from "../single-file-fs.js";
@@ -12,45 +12,70 @@ import "../../styles/index.css";
 
 const ENTRY = "/index.krs";
 
+const root = document.getElementById("root")!;
 const app = new App({ name: "karasu-diagram", version: "0.0.0" });
 const fs = new SingleFileFileSystemProvider();
 // Not the browser's: Back would empty the host's frame instead of stepping back.
 const history = createMemoryHistory();
+const contextListeners = new Set<() => void>();
 let viewer: ViewerHandle | undefined;
 let model = "";
 
-function toggleFullscreen() {
-  const mode = app.getHostContext()?.displayMode === "fullscreen" ? "inline" : "fullscreen";
-  void app.requestDisplayMode({ mode });
+function warn(message: string, error: unknown) {
+  // eslint-disable-next-line no-console -- the frame has no other place for it
+  console.warn(`karasu: ${message}`, error);
 }
+
+/** The host may refuse any request; the diagram stays as it is. */
+function ask(request: Promise<unknown>) {
+  request.catch((error: unknown) => warn("the host refused a request", error));
+}
+
+/** The host's language, or undefined to follow the browser's. */
+function hostLocale(context: McpUiHostContext | undefined): Locale | undefined {
+  return context?.locale ? resolveLocaleTag(context.locale) : undefined;
+}
+
+const isFullscreen = () => app.getHostContext()?.displayMode === "fullscreen";
+
+const fullscreen = {
+  subscribe(listener: () => void) {
+    contextListeners.add(listener);
+    return () => contextListeners.delete(listener);
+  },
+  offered: () => app.getHostContext()?.availableDisplayModes?.includes("fullscreen") ?? false,
+  active: isFullscreen,
+  toggle: () => ask(app.requestDisplayMode({ mode: isFullscreen() ? "inline" : "fullscreen" })),
+};
 
 // A detailed model is too long for the agent to write out once more for the
 // user, so the view hands over the file.
 function saveKrs() {
-  void app.downloadFile({
-    contents: [
-      {
-        type: "resource",
-        resource: { uri: "file:///index.krs", mimeType: "text/plain", text: model },
-      },
-    ],
-  });
+  ask(
+    app.downloadFile({
+      contents: [
+        {
+          type: "resource",
+          resource: { uri: "file:///index.krs", mimeType: "text/plain", text: model },
+        },
+      ],
+    }),
+  );
 }
 
 function mount(): ViewerHandle {
   const context = app.getHostContext();
-  const canExpand = context?.availableDisplayModes?.includes("fullscreen") ?? false;
-  const canSave = app.getHostCapabilities()?.downloadFile !== undefined;
-  return mountViewer(document.getElementById("root")!, {
+  const can = app.getHostCapabilities();
+  return mountViewer(root, {
     fs,
     entryPath: ENTRY,
     initialTheme: context?.theme,
-    initialLocale: resolveLocaleTag(context?.locale),
+    initialLocale: hostLocale(context),
     toolbar: {
       extras: (
         <McpToolbarExtras
-          onSaveKrs={canSave ? saveKrs : undefined}
-          onToggleFullscreen={canExpand ? toggleFullscreen : undefined}
+          fullscreen={fullscreen}
+          onSaveKrs={can?.downloadFile ? saveKrs : undefined}
         />
       ),
       // They need a download, the clipboard or a second window, which the
@@ -60,40 +85,58 @@ function mount(): ViewerHandle {
     readOnly: true,
     keyboardShortcuts: false,
     history,
-    onOpenExternal: (url) => void app.openLink({ url }),
+    onOpenExternal: can?.openLinks ? (url) => ask(app.openLink({ url })) : undefined,
   });
 }
 
-async function draw(krs: string) {
-  model = krs;
-  await connected;
-  await fs.writeFile(ENTRY, krs);
-  if (viewer) viewer.filesChanged([ENTRY]);
-  else viewer = mount();
+async function draw(krs: string, parts: string[]) {
+  try {
+    model = assembleKrs(krs, parts);
+  } catch (error) {
+    // `show` refuses the same model and tells the agent why; the reader of the
+    // conversation sees this instead of a blank box.
+    warn("the model was not drawn", error);
+    viewer?.unmount();
+    viewer = undefined;
+    const problem = document.createElement("p");
+    problem.setAttribute("role", "alert");
+    const locale = hostLocale(app.getHostContext()) ?? resolveLocaleTag(navigator.language);
+    problem.textContent = bindTranslate(locale)("preview.mcp.notDrawn");
+    root.replaceChildren(problem);
+    return;
+  }
+  await fs.writeFile(ENTRY, model);
+  if (viewer) {
+    viewer.filesChanged([ENTRY]);
+    return;
+  }
+  root.replaceChildren();
+  viewer = mount();
 }
 
 function applyDisplayMode() {
-  document.documentElement.dataset.displayMode = app.getHostContext()?.displayMode ?? "inline";
+  document.documentElement.dataset.displayMode = isFullscreen() ? "fullscreen" : "inline";
 }
 
 bindBackAndForward(window, history);
 
-// Set before `connect`, or the first notification could be missed.
+// Set before `connect`, or the first notification could be missed. One draw at
+// a time, so the last model sent is the one left on screen.
 app.ontoolinput = ({ arguments: args }) => {
-  if (typeof args?.krs !== "string") return;
-  const parts = Array.isArray(args.parts) ? args.parts.filter((p) => typeof p === "string") : [];
-  try {
-    void draw(assembleKrs(args.krs, parts));
-  } catch {
-    // `show` refuses the same model and tells the agent why.
-  }
+  const krs = args?.krs;
+  if (typeof krs !== "string") return;
+  const parts = Array.isArray(args?.parts) ? args.parts.filter((p) => typeof p === "string") : [];
+  drawing = drawing.then(() => draw(krs, parts));
 };
 app.onhostcontextchanged = (context) => {
   if (context.theme) viewer?.setTheme(context.theme);
+  const locale = hostLocale(context);
+  if (locale) viewer?.setLocale(locale);
   applyDisplayMode();
+  for (const listener of contextListeners) listener();
 };
 // Nothing to save, and the diagram stays: a host that keeps the frame after
 // this would show an empty one.
 app.onteardown = async () => ({});
 
-const connected = app.connect().then(applyDisplayMode);
+let drawing = app.connect().then(applyDisplayMode);

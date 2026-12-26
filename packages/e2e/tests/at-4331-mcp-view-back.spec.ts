@@ -51,6 +51,30 @@ test("Back and Forward step through the drill and never empty the frame", async 
   await expect(node(view, "Archive")).toHaveCount(0);
 });
 
+test("Full screen fills the frame, and the same button leaves it", async ({ mcpHost }) => {
+  const view = await mcpHost.show({ krs: OUTLINE, parts: [LENDING] });
+  await expect(node(view, "Desk")).toBeVisible();
+  const button = view.getByRole("button", { name: "Full screen" });
+  const pane = view.locator("#root");
+  const inFrame = () =>
+    pane.evaluate((el) => el.getBoundingClientRect().height / window.innerHeight);
+
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  expect(await inFrame()).toBeLessThan(1);
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(inFrame).toBe(1);
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+});
+
+test("a model that does not fit together says so instead of leaving a blank box", async ({
+  mcpHost,
+}) => {
+  const view = await mcpHost.show({ krs: OUTLINE, parts: ["domain Billing {}"] });
+  await expect(view.getByRole("alert")).toHaveText(/could not be put together/);
+});
+
 test("Save .krs hands the host the assembled model", async ({ mcpHost }) => {
   const view = await mcpHost.show({ krs: OUTLINE, parts: [LENDING] });
   await expect(node(view, "Desk")).toBeVisible();
