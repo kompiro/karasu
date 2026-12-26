@@ -110,6 +110,11 @@ system Shop {
 
   > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `two foreign entities whose short names are equal (#3490)` › `puts the service in front of the domain, by label or else by id` / `goes by the label of the domain, whatever its id`
 
+- [ ] The same holds for a ghost whose domain has the label of the viewed domain: in the view
+      of `Web.Account`, the `User` of `Back.Account` says `(Back › Account)`
+
+  > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `two foreign entities whose short names are equal (#3490)` › `names the service where the viewed domain has the label of the ghost's`
+
 - [ ] A top-level domain has no service: its line is its label alone (`(D)` beside `(X › D)`),
       and the internal `__unassigned__` never appears there
 
@@ -120,9 +125,10 @@ system Shop {
 
   > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `two foreign entities whose short names are equal (#3490)` › `leaves the domain alone where the service would not tell the two apart`
 
-- [ ] A line longer than its card does not run into the line of the next card
+- [ ] A line longer than its card does not run into the line of the next card, and the title
+      of a frame stays inside the frame
 
-  > ✅ Automated — `packages/core/src/renderer/ghost-band.test.ts` › `keeps the lines under neighbouring cards apart, centred under their cards`
+  > ✅ Automated — `packages/core/src/renderer/ghost-band.test.ts` › `keeps the lines under neighbouring cards apart, centred under their cards` / `makes a frame as wide as its title, with its cards in the middle`
 
 ### Manual verification
 

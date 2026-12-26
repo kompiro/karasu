@@ -20,7 +20,7 @@ import type { ContainerRect, LayoutNode, LayoutResult } from "./layout-types.js"
 import { placeGhostBand } from "./ghost-band.js";
 import { measureNode, type MeasureContext } from "./layout-measure.js";
 import { CONTAINER_PADDING, getLayoutConstants } from "./layout-constants.js";
-import { subLabelWidth } from "./rendering-constants.js";
+import { frameTitleWidth, subLabelWidth } from "./rendering-constants.js";
 import { resolvePalette } from "./palette.js";
 import type { ViewSlice } from "../view/view-slice.js";
 import {
@@ -198,6 +198,39 @@ system Shop {
     const [outermost] = result.containers;
     expect(lines[0].left).toBeGreaterThan(outermost.x);
     expect(lines[1].right).toBeLessThan(outermost.x + outermost.width);
+  });
+
+  it("makes a frame as wide as its title, with its cards in the middle", () => {
+    const entities = "entity User {} entity Address {}";
+    const { result } = layoutOf(
+      `
+system Shop {
+  service Sales { domain Ordering { entity Order {
+    Order -> Shop.Web.Account.User
+    Order -> Shop.Web.Account.Address
+    Order -> Shop.Back.Account.User
+    Order -> Shop.Back.Account.Address
+  } } }
+  service Web { label "Customer facing web storefront and mobile"
+    domain Account { label "Account and membership management" ${entities} } }
+  service Back { label "Back office operations and support service"
+    domain Account { label "Account and membership management" ${entities} } }
+}
+`,
+      (systems) => extractEntityView(systems, ["Shop", "Sales", "Ordering"]),
+    );
+    const frames = result.containers.filter((c) => c.ghostBand !== undefined);
+    expect(frames).toHaveLength(2);
+    for (const frame of frames) {
+      expect(frame.width).toBeGreaterThan(frameTitleWidth(frame.label));
+      const cards = [...result.nodes.values()].filter(
+        (n) => n.ghost && n.x >= frame.x && n.x < frame.x + frame.width && n.y > frame.y,
+      );
+      expect(cards).toHaveLength(2);
+      const left = Math.min(...cards.map((c) => c.x)) - frame.x;
+      const right = frame.x + frame.width - Math.max(...cards.map((c) => c.x + c.width));
+      expect(left).toBeCloseTo(right);
+    }
   });
 
   it("leaves a ghost alone on its (domain × side) as a sub-labelled card", () => {

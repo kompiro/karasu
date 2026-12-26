@@ -975,9 +975,10 @@ references this domain goes **above** the frame, and one this domain references
 goes **below**. A ghost with relations both ways goes to the side with more of
 them, and below on a tie. On each side, two or more ghosts of one foreign domain
 share a muted frame titled with that domain; a ghost that is the only one of its
-domain on that side is a card sub-labelled with its owning domain. Where ghosts
-come from domains of two services with one label, the title and the sub-label
-name the service as well (`Web › Account`); a top-level domain has no service and
+domain on that side is a card sub-labelled with its owning domain. Where that
+domain and another on the canvas (the viewed one included) have the same label
+but belong to different services, the title and the sub-label name the service as
+well (`Web › Account`); a top-level domain has no service and
 keeps its label alone. The band
 wraps into rows to keep the canvas screen-shaped. A **bare** id that does not match a local entity is **not** resolved
 cross-domain — it is dropped from the entity view (write it qualified to surface

@@ -99,6 +99,11 @@ export function estimateTextWidth(text: string, charWidth: number, cjkWidth?: nu
   return width;
 }
 
+/** Width of a frame's title, which is drawn at 12px. */
+export function frameTitleWidth(label: string): number {
+  return estimateTextWidth(label, (CHAR_WIDTH * 12) / 13);
+}
+
 /** Font size of the line under a card, as a share of the card's label. */
 export const SUB_LABEL_FONT_RATIO = 0.75;
 

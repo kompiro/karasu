@@ -216,9 +216,9 @@ function entityAt(
 /**
  * What the band prints for the domain of a ghost entity: under a lone card, or
  * as the title of the frame around several. It is the domain's label, with the
- * service in front (`Web › Account`) where ghosts of domains in different
- * services would print one label (#3490). A top-level domain has no service and
- * keeps its label alone.
+ * service in front (`Web › Account`) where another domain on the canvas, that of
+ * other ghosts or the viewed one, prints the same label from another service
+ * (#3490). A top-level domain has no service and keeps its label alone.
  */
 function ghostDomainLabel(
   entry: DomainEntityEntry,
@@ -340,7 +340,7 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
     }
   }
 
-  const onCanvas = [...ghostDomains.values()];
+  const onCanvas = index.filter((e) => e.domain === domain || domainKeys.has(e.domain));
   return {
     ...empty,
     containerNode: domain,

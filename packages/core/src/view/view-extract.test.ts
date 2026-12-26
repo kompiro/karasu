@@ -1173,6 +1173,16 @@ system S {
         expect(labelsOf(krs("Billing"), ["S", "X", "Main"])).toEqual(["Account", "Billing"]);
       });
 
+      it("names the service where the viewed domain has the label of the ghost's", () => {
+        const krs = `
+system S {
+  service Web { domain Account { entity User { User -> S.Back.Account.User } } }
+  service Back { domain Account { entity User {} } }
+}
+`;
+        expect(labelsOf(krs, ["S", "Web", "Account"])).toEqual(["Back › Account"]);
+      });
+
       it("leaves the domain alone where the service would not tell the two apart", () => {
         const krs = `
 system S {

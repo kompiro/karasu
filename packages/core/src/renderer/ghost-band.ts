@@ -27,12 +27,15 @@ import {
   GHOST_MARGIN,
   getLayoutConstants,
 } from "./layout-constants.js";
-import { subLabelWidth } from "./rendering-constants.js";
+import { frameTitleWidth, subLabelWidth } from "./rendering-constants.js";
 import { gridColumnCount } from "./layer-layout-logics.js";
 import { makeLayoutNode, measureNode, type MeasureContext } from "./layout-measure.js";
 
 /** Gap between the focus side (its outermost inner frame) and the first band row. */
 const GHOST_ROW_GAP = 60;
+
+/** Room between a frame's side and its title. */
+const FRAME_TITLE_INSET = 12;
 
 type BandSide = "above" | "below";
 
@@ -186,9 +189,12 @@ export function placeGhostBand(
     const rowHeights = rows.map((row) => Math.max(...row.map((c) => c.dims.height)));
     const rowGap = NODE_GAP / 2;
     const contentHeight = rowHeights.reduce((a, b) => a + b, 0) + (rows.length - 1) * rowGap;
-    const width = columns * columnWidth + (columns - 1) * NODE_GAP + CONTAINER_PADDING * 2;
-    const height = CONTAINER_LABEL_HEIGHT + CONTAINER_PADDING + contentHeight;
     const { groupId, groupLabel } = members[0];
+    const gridWidth = columns * columnWidth + (columns - 1) * NODE_GAP + CONTAINER_PADDING * 2;
+    // As wide as the title too: `Web › Account` can be longer than two cards.
+    const width = Math.max(gridWidth, frameTitleWidth(groupLabel) + FRAME_TITLE_INSET * 2);
+    const gridInset = (width - gridWidth) / 2;
+    const height = CONTAINER_LABEL_HEIGHT + CONTAINER_PADDING + contentHeight;
     boxes[side].push({
       width,
       height,
@@ -209,7 +215,7 @@ export function placeGhostBand(
         let rowY = y + CONTAINER_LABEL_HEIGHT + CONTAINER_PADDING / 2;
         rows.forEach((row, r) => {
           row.forEach((c, col) => {
-            const cellX = x + CONTAINER_PADDING + col * (columnWidth + NODE_GAP);
+            const cellX = x + gridInset + CONTAINER_PADDING + col * (columnWidth + NODE_GAP);
             store(c, cellX + (columnWidth - c.dims.width) / 2, rowY);
           });
           rowY += rowHeights[r] + rowGap;

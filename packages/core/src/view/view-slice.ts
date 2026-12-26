@@ -100,8 +100,8 @@ export interface GhostEntity {
   node: KrsNode;
   /**
    * Label of the domain that owns this entity, shown as the sub-label of the ghost
-   * or as the title of its frame. Where ghosts of domains in two services would show
-   * one label, the service comes first (`Web › Account`).
+   * or as the title of its frame. Where another domain on the canvas shows the same
+   * label from another service, the service comes first (`Web › Account`).
    */
   parentDomainLabel: string;
   /**
