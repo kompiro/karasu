@@ -319,6 +319,7 @@ describe("cards that are not boxes (#3031)", () => {
       expect(node).toHaveLength(10);
       const [from, to] = kind === "user" ? [id, "S0"] : ["S0", id];
       const edge = onHub(buildFocusCanvas(s2, { kind: "edge", from, to }));
+      expect(edge).toHaveLength(1);
       for (const y of [...node, ...edge]) expect(y).toBeGreaterThan(r);
     },
   );

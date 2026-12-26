@@ -20,7 +20,7 @@ import {
   type PortResolver,
 } from "./port-frame.js";
 import { clearHeldPorts, type SeatPort } from "./band-ports.js";
-import { clearBulges } from "./port-bulge.js";
+import { clearBulges, runsBehindBulge } from "./port-bulge.js";
 import { routeCanvasLoops } from "./self-loop.js";
 import { markParallelBundles } from "./edge-routing-bundles.js";
 import {
@@ -117,20 +117,12 @@ export function routeBandEdges(
     clearBulges(nodes, band, ports, obstaclesFor);
   }
   const pts = (e: LayoutEdge) => [e.fromPoint, ...(e.waypoints ?? []), e.toPoint];
-  clearHeldPorts(
-    nodes,
-    band,
-    held,
-    (e) => obstaclesFor(e).polylineClear(pts(e)) && !sharesStretch(e, occupants),
-    seat,
-  );
-  liftOffBorders(
-    band,
-    [...opts.band.inner, ...opts.band.frames],
-    LANE_PITCH,
-    (e) => obstaclesFor(e).polylineClear(pts(e)) && !sharesStretch(e, occupants),
-    occupants,
-  );
+  const sound = (e: LayoutEdge) =>
+    obstaclesFor(e).polylineClear(pts(e)) &&
+    !sharesStretch(e, occupants) &&
+    !runsBehindBulge(e, nodes, ports);
+  clearHeldPorts(nodes, band, held, sound, seat);
+  liftOffBorders(band, [...opts.band.inner, ...opts.band.frames], LANE_PITCH, sound, occupants);
   // The labels the canvas draws stay readable (#3889): a band run through one
   // steps a lane or more aside.
   stepOffBoxes(
@@ -141,7 +133,7 @@ export function routeBandEdges(
     ),
     [...opts.band.inner, ...opts.band.frames],
     LANE_PITCH,
-    (e) => obstaclesFor(e).polylineClear(pts(e)) && !sharesStretch(e, occupants),
+    sound,
     nodes,
     occupants,
     (node, at) => {

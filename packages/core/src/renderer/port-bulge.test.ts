@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { compile } from "../index.js";
+import type { LayoutEdge, LayoutNode } from "./layout-types.js";
+import { runsBehindBulge } from "./port-bulge.js";
+import { BBOX_PORT_FRAME } from "./port-frame.js";
 
 /**
  * #4376: however many callers a card with a medallion has, and wherever they
@@ -114,5 +117,31 @@ describe("an edge of the ghost band ends on the outline of a card with a medalli
       }
     }
     expect(onTop).toBeGreaterThan(4);
+  });
+});
+
+describe("runsBehindBulge, which rejects a band port's move (#4376)", () => {
+  const card = { id: "Db", x: 0, y: 100, width: 160, height: 80 } as LayoutNode;
+  const nodes = new Map([["Db", card]]);
+  const frame = {
+    ...BBOX_PORT_FRAME,
+    top: { ...BBOX_PORT_FRAME.top, bulge: { at: 0.5, r: 13 } },
+  };
+  const edge = (from: [number, number], to: [number, number]) =>
+    ({
+      from: "Api",
+      to: "Db",
+      fromPoint: { x: from[0], y: from[1] },
+      toPoint: { x: to[0], y: to[1] },
+    }) as LayoutEdge;
+
+  it.each([
+    ["a flat edge from the right to the crown's left end", [400, 60], [74, 101.5], true],
+    ["a steep edge to the same port", [100, 0], [74, 101.5], false],
+    ["an edge to the shoulder it comes from", [400, 60], [130, 113], false],
+    ["an edge to the bottom", [80, 300], [80, 180], false],
+  ] as const)("%s", (_name, from, to, behind) => {
+    const e = edge([...from], [...to]);
+    expect(runsBehindBulge(e, nodes, () => ({ frame, keepOuts: [] }))).toBe(behind);
   });
 });

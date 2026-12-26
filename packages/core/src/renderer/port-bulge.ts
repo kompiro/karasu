@@ -40,6 +40,31 @@ function distanceToSegment(c: Point, a: Point, b: Point): number {
   return Math.hypot(a.x + at * dx - c.x, a.y + at * dy - c.y);
 }
 
+/** Whether an end of `edge` runs behind the bulge on the top of its own card. */
+export function runsBehindBulge(
+  edge: LayoutEdge,
+  nodes: ReadonlyMap<string, LayoutNode>,
+  resolve: PortResolver | undefined,
+): boolean {
+  const pts = [edge.fromPoint, ...(edge.waypoints ?? []), edge.toPoint];
+  return [
+    { node: nodes.get(edge.from), tip: pts[0], far: pts[1] },
+    { node: nodes.get(edge.to), tip: pts[pts.length - 1], far: pts[pts.length - 2] },
+  ].some(({ node, tip, far }) => {
+    const bulge = node && resolve?.(node)?.frame.top.bulge;
+    if (!node || !bulge || tip.y > node.y + bulge.r + 0.5) return false;
+    return isBehind(centreOf(node, bulge), bulge.r, tip, far);
+  });
+}
+
+const centreOf = (node: LayoutNode, bulge: { at: number; r: number }): Point => ({
+  x: node.x + node.width * bulge.at,
+  y: node.y + bulge.r,
+});
+
+const isBehind = (centre: Point, r: number, tip: Point, far: Point): boolean =>
+  distanceToSegment(centre, tip, far) < r - 0.5;
+
 /**
  * Re-seats the straight edges that run behind a card's bulge, on the side of it
  * they come from. The edges beyond them move along, so the fan keeps its order.
@@ -89,9 +114,9 @@ function clearHalf(
 ): void {
   const top = frame.top;
   const { at, r } = top.bulge!;
-  const centre = { x: node.x + node.width * at, y: node.y + r };
+  const centre = centreOf(node, { at, r });
   const hidden = (tip: Point, far: Point) =>
-    (far.x - centre.x) * dir > 0 && distanceToSegment(centre, tip, far) < r - 0.5;
+    (far.x - centre.x) * dir > 0 && isBehind(centre, r, tip, far);
 
   const crown = top.spans.filter((s) => s.from <= at && s.to >= at);
   const shoulder = top.spans.filter((s) => (dir > 0 ? s.from > at : s.to < at));
