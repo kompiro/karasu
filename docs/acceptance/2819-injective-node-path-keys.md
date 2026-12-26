@@ -81,6 +81,20 @@ type: product
 
   > ✅ Automated — `packages/core/src/diff/view-diff.test.ts` › edgeKey (#2819) › keeps the plain `${from}->${to}` form for ordinary ids
 
+### AC-5: 別のシステムのゴーストが 1 つのサービスに 1 枚ずつ描かれる（#3490）
+
+- [x] AT-N: `X."y.z"` と `"X.y".z` がどちらも `T.Main` を呼ぶと、`T.Main` のサービスビューに 2 枚のカードと、それぞれから出る線が描かれる。`T.Main` が 2 つを呼ぶときも同じ
+
+  > ✅ Automated — `packages/core/src/compile/injective-identity-keys.test.ts` › ghosts of another system keep one card per service (#3490) › draws both callers of a service ／ … › draws both services that a service calls
+
+- [x] AT-O: その 2 本の片方だけに当たる `.krs.style` の rule は、もう片方の線を塗らない
+
+  > ✅ Automated — `packages/core/src/compile/injective-identity-keys.test.ts` › ghosts of another system keep one card per service (#3490) › styles only the call that a rule names
+
+- [x] AT-P: サービスビューでは、別のシステムのサービスのカードは、別のサービスの domain のカードや、このサービスの中の domain のカードと id が同じ綴りになっても、別々に描かれる。別のサービスの domain のカードは、user のカードや表示中のサービスと同じ id でも別々に描かれる
+
+  > ✅ Automated — `packages/core/src/compile/injective-identity-keys.test.ts` › ghosts of another system keep one card per service (#3490) › keeps a ghost domain and a ghost service apart whose ids join alike ／ … › keeps a domain of the service apart from a ghost service whose path spells its id ／ … › keeps a ghost domain apart from a user, and from the service, that has its id
+
 ## 手動確認
 
 N/A — 自動テストですべて覆っている。判定は索引の中身・SVG 属性・compare の diff state・遷移後に描かれたノードで、実機を要しない。

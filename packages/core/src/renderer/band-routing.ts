@@ -15,7 +15,7 @@
  */
 import { isSelfLoop } from "./card-edge.js";
 import type { ContainerRect, LayoutEdge, LayoutNode, Rect } from "./layout-types.js";
-import { CHAR_WIDTH, estimateTextWidth } from "./rendering-constants.js";
+import { frameTitleWidth } from "./rendering-constants.js";
 import type { ShapePortFrame } from "../shapes/shape-registry.js";
 import { segmentCrossesRect, type Point } from "./edge-geometry.js";
 
@@ -206,7 +206,7 @@ export function frameTitleBox(frame: ContainerRect): Rect {
   return {
     x: frame.x + 12,
     y: frame.y + 4,
-    width: estimateTextWidth(frame.label, (CHAR_WIDTH * 12) / 13) + 4,
+    width: frameTitleWidth(frame.label) + 4,
     height: 18,
   };
 }

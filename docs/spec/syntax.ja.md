@@ -907,6 +907,18 @@ service / domain 間の依存 edge と異なり、entity の関連は両方向�
 - カーディナリティタグ（`[n:1]` / `[n:m]`）と、entity 関連の domain エッジへの
   畳み上げは **v1 の対象外** — 関連は当面ラベルのみ。
 
+domain ごとの **entity ビュー**では、別の domain の entity への（または、からの）関連の相手が、
+薄い **ghost** として描かれる。ghost は domain の枠の外に帯になって並び、位置は関連の向きで
+決まる。この domain を参照する ghost は枠の**上**、この domain から参照される ghost は枠の**下**に
+置かれ、両方向の関連を持つ ghost は多いほう（同数なら下）に置かれる。同じ側に 1 つの domain の
+ghost が 2 つ以上あれば、その domain を見出しにした薄い枠に入る。1 つだけなら、カードの下に
+domain の名前が書かれる。図の中の別の domain（表示中の domain を含む）が同じラベルを持ち、
+ラベルの違う service に属するか、どの service にも属さないときは、見出しとカードの下の名前に
+service も書かれる（`Web › Account`）。トップレベルの domain には service が無いので、ラベルだけの
+ままになる。帯は、図が画面に近い縦横比になるように折り返される。同じ domain の entity に一致しない
+**bare** な id は、別の domain の entity には解決**されず**、entity ビューに描かれない（描くには
+限定子付きで書く）。
+
 **配置。** `entity` は `domain` の子としてのみ有効。それ以外の場所で宣言すると
 `entity-not-in-domain` を出し、その entity は破棄される。
 
