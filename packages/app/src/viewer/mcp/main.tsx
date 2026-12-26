@@ -28,7 +28,14 @@ function warn(message: string, error: unknown) {
 
 /** The host may refuse any request; the diagram stays as it is. */
 function ask(request: Promise<unknown>) {
-  request.catch((error: unknown) => warn("the host refused a request", error));
+  request.then(
+    (result) => {
+      if ((result as { isError?: boolean } | undefined)?.isError) {
+        warn("the host refused a request", result);
+      }
+    },
+    (error: unknown) => warn("the host refused a request", error),
+  );
 }
 
 /** The host's language, or undefined to follow the browser's. */
@@ -100,7 +107,9 @@ async function draw(krs: string, parts: string[]) {
     viewer = undefined;
     const problem = document.createElement("p");
     problem.setAttribute("role", "alert");
-    const locale = hostLocale(app.getHostContext()) ?? resolveLocaleTag(navigator.language);
+    const context = app.getHostContext();
+    if (context?.theme) document.documentElement.dataset.theme = context.theme;
+    const locale = hostLocale(context) ?? resolveLocaleTag(navigator.language);
     problem.textContent = bindTranslate(locale)("preview.mcp.notDrawn");
     root.replaceChildren(problem);
     return;

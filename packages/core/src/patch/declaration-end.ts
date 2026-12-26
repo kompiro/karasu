@@ -1,0 +1,37 @@
+import { Lexer } from "../lexer/lexer.js";
+import { stitchKebabTail } from "../parser/kebab-name.js";
+import { TokenType } from "../types/tokens.js";
+import type { SourceRange } from "../types/tokens.js";
+
+/**
+ * Where the text of a node declaration ends, as an exclusive offset.
+ *
+ * The parser's `loc.end` is the start of the last token of the block, `}`, but
+ * the start of the *id* when the node has no block: `domain Lending @draft`
+ * ends its `loc` before `Lending`. This reads on over the id, the tag list and
+ * the annotations, as `parseTags` and `parseAnnotations` do.
+ */
+export function declarationEnd(source: string, loc: SourceRange): number {
+  const tokens = new Lexer(source).tokenize();
+  let next = tokens.findIndex((t) => t.loc.offset === loc.end.offset);
+  if (next === -1) return loc.end.offset + 1;
+  const cursor = {
+    peek: () => tokens[Math.min(next, tokens.length - 1)],
+    peekAt: (offset: number) => tokens[Math.min(next + offset, tokens.length - 1)],
+    advance: () => tokens[Math.min(next++, tokens.length - 1)],
+  };
+  let last = cursor.advance();
+  if (last.type === TokenType.RightBrace) return loc.end.offset + 1;
+  const through = (close: TokenType) => {
+    do last = cursor.advance();
+    while (last.type !== close && cursor.peek().type !== TokenType.EOF);
+  };
+  if (cursor.peek().type === TokenType.LeftBracket) through(TokenType.RightBracket);
+  while (cursor.peek().type === TokenType.At) {
+    last = cursor.advance();
+    if (cursor.peek().type !== TokenType.Identifier) continue;
+    last = stitchKebabTail(cursor.advance(), cursor).end;
+    if (cursor.peek().type === TokenType.LeftParen) through(TokenType.RightParen);
+  }
+  return last.end?.offset ?? last.loc.offset + last.value.length;
+}

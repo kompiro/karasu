@@ -37,6 +37,34 @@ describe("assembleKrs (#4331)", () => {
     expect(model).toContain("usecase Search");
   });
 
+  // The parser ends a node without a block at its id.
+  describe.each([
+    "domain Lending",
+    "domain Lending [external]",
+    "domain Lending @draft",
+    'domain Lending [external, my-tag] @my-mark @deprecated(from: "x") // later',
+    'domain "Lending" @draft',
+  ])("a domain without a block: %s", (bare) => {
+    const outline = (domain: string) =>
+      `system Library {\n  service Desk {\n    ${domain}\n    domain Catalog {}\n  }\n}\n`;
+
+    it("gives its whole line to the part", () => {
+      const model = assembleKrs(outline(bare), [LENDING]);
+      const comment = bare.includes("//") ? " // later" : "";
+      expect(model).toBe(outline(LENDING + comment));
+    });
+
+    it("goes in whole when it is the part", () => {
+      const model = assembleKrs(outline("domain Lending {}"), [bare]);
+      const { value, diagnostics } = Parser.parse(model);
+      expect(diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+      const [lending, catalog] = value.systems[0].children[0].children;
+      const [alone] = Parser.parse(bare).value.domains;
+      expect([lending.tags, lending.annotations]).toEqual([alone.tags, alone.annotations]);
+      expect(catalog.id).toBe("Catalog");
+    });
+  });
+
   it("allows comments around the domains", () => {
     const part = `// the desk\n${LENDING}\n/* done */\n`;
     expect(assembleKrs(OUTLINE, [part])).toContain("usecase Borrow");

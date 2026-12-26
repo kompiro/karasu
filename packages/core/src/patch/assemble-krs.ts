@@ -2,6 +2,7 @@ import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import type { KrsNode } from "../types/ast.js";
 import { TokenType } from "../types/tokens.js";
+import { declarationEnd } from "./declaration-end.js";
 
 /**
  * Puts each part (one or more top-level `domain` blocks) in the place of the
@@ -45,9 +46,9 @@ export function assembleKrs(krs: string, parts: readonly string[] = []): string 
           `parts[${i}]: krs declares domain ${domain.id} ${places.length} times, so the part has no one place. Write it out in krs instead.`,
         );
       }
-      const { start, end } = places[0].loc;
-      const block = part.slice(domain.loc.start.offset, domain.loc.end.offset + 1);
-      model = model.slice(0, start.offset) + block + model.slice(end.offset + 1);
+      const { loc } = places[0];
+      const block = part.slice(domain.loc.start.offset, declarationEnd(part, domain.loc));
+      model = model.slice(0, loc.start.offset) + block + model.slice(declarationEnd(model, loc));
     }
   });
   return model;
@@ -57,7 +58,7 @@ export function assembleKrs(krs: string, parts: readonly string[] = []): string 
 function textBeside(part: string, domains: readonly KrsNode[]): string | null {
   let rest = part;
   for (const { loc } of domains) {
-    const [start, end] = [loc.start.offset, loc.end.offset + 1];
+    const [start, end] = [loc.start.offset, declarationEnd(part, loc)];
     rest = rest.slice(0, start) + " ".repeat(end - start) + rest.slice(end);
   }
   const token = new Lexer(rest).tokenize().find((t) => t.type !== TokenType.EOF);
