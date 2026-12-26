@@ -52,6 +52,24 @@ deploy Prod {
 }
 `;
 
+const DEPLOY_ORG_KRS = `deploy Prod {
+  oci "store-svc" {}
+}
+
+organization Acme {
+  team Core {
+    team Platform {}
+  }
+}
+`;
+
+const ORG_ONLY_KRS = `organization Acme {
+  team Core {
+    team Platform {}
+  }
+}
+`;
+
 async function openPopup(page: Page) {
   const popupPromise = page.waitForEvent("popup");
   // Open All Views moved into the export dropdown in #2317.
@@ -62,22 +80,23 @@ async function openPopup(page: Page) {
   return popup;
 }
 
-async function seedAndOpen(page: Page, opfs: OpfsFixture, krs: string) {
+async function seedAndOpen(page: Page, opfs: OpfsFixture, krs: string, nodeId = "Store") {
   await opfs.seed({
     projects: [{ id: "p", name: "P", files: { "index.krs": krs } }],
     lastProjectId: "p",
   });
   await opfs.gotoApp();
   await page.locator(".file-tree-item", { hasText: "index.krs" }).first().click();
-  await expect(page.locator('svg [data-node-id="Store"]').first()).toBeVisible();
+  await expect(page.locator(`svg [data-node-id="${nodeId}"]`).first()).toBeVisible();
   return openPopup(page);
 }
 
-// Pane visibility is controlled on the `.krs-pane--<type>` group itself:
-// `.krs-pane { display:none }` + `.krs-pane--system { display:block }` +
-// `:has([id^=krs-…]:target)` overrides (buildAllViewsCss).
+// A hidden pane is `display: none` on the `.krs-pane--<type>` element itself
+// (buildAllViewsCss); "shown" is any other value.
 const paneDisplay = (popup: Page, type: string) =>
-  popup.locator(`.krs-pane--${type}`).evaluate((el) => getComputedStyle(el).display);
+  popup
+    .locator(`.krs-pane--${type}`)
+    .evaluate((el) => (getComputedStyle(el).display === "none" ? "none" : "shown"));
 
 const tabFill = (popup: Page, type: string) =>
   popup.locator(`.krs-tab--${type} rect`).evaluate((el) => getComputedStyle(el).fill);
@@ -102,14 +121,14 @@ test.describe("AT-0041 all-views bundled SVG (via AT-0043 popup)", () => {
     expect(popup.url()).toMatch(/^blob:/);
 
     // Default (no fragment): System pane visible, Deploy/Org hidden.
-    expect(await paneDisplay(popup, "system")).toBe("block");
+    expect(await paneDisplay(popup, "system")).toBe("shown");
     expect(await paneDisplay(popup, "deploy")).toBe("none");
     expect(await paneDisplay(popup, "org")).toBe("none");
 
     // Click Deploy tab → fragment #krs-deploy-root, deploy pane shown.
     await tabLink(popup, "deploy").click();
     await expect.poll(() => new URL(popup.url()).hash).toBe("#krs-deploy-root");
-    expect(await paneDisplay(popup, "deploy")).toBe("block");
+    expect(await paneDisplay(popup, "deploy")).toBe("shown");
     expect(await paneDisplay(popup, "system")).toBe("none");
     await expect(popup.locator('.krs-pane--deploy [data-node-id*="store-svc"]')).toBeVisible();
     await expect(popup.locator('.krs-pane--deploy [data-node-id*="billing-svc"]')).toBeVisible();
@@ -120,11 +139,11 @@ test.describe("AT-0041 all-views bundled SVG (via AT-0043 popup)", () => {
     // Org tab, then back to System.
     await tabLink(popup, "org").click();
     await expect.poll(() => new URL(popup.url()).hash).toBe("#krs-org-root");
-    expect(await paneDisplay(popup, "org")).toBe("block");
+    expect(await paneDisplay(popup, "org")).toBe("shown");
 
     await tabLink(popup, "system").click();
     await expect.poll(() => new URL(popup.url()).hash).toBe("#krs-system-root");
-    expect(await paneDisplay(popup, "system")).toBe("block");
+    expect(await paneDisplay(popup, "system")).toBe("shown");
     expect(await paneDisplay(popup, "org")).toBe("none");
 
     // Popup navigation never touches the outer page URL.
@@ -207,7 +226,47 @@ test.describe("AT-0041 all-views bundled SVG (via AT-0043 popup)", () => {
     // Clicking the disabled tab does not navigate.
     await popup.locator(".krs-tab--org").click();
     expect(new URL(popup.url()).hash).toBe("");
-    expect(await paneDisplay(popup, "system")).toBe("block");
+    expect(await paneDisplay(popup, "system")).toBe("shown");
+
+    await popup.close();
+  });
+
+  test("without a system, opens on the first view with content (#4353)", async ({ page, opfs }) => {
+    const popup = await seedAndOpen(page, opfs, DEPLOY_ORG_KRS, "store-svc");
+    const unit = popup.locator('.krs-pane--deploy [data-node-id="store-svc"]');
+    const team = popup.locator('#krs-org-root [data-node-id="Core"]');
+
+    expect(new URL(popup.url()).hash).toBe("");
+    await expect(unit).toBeVisible();
+    await expect(team).toBeHidden();
+    expect(await tabFill(popup, "deploy")).not.toBe(await tabFill(popup, "org"));
+
+    await tabLink(popup, "org").click();
+    await expect(team).toBeVisible();
+    await expect(unit).toBeHidden();
+
+    await tabLink(popup, "deploy").click();
+    await expect(unit).toBeVisible();
+    await expect(team).toBeHidden();
+
+    await popup.close();
+  });
+
+  test("an org-only bundle opens on its teams, and a level's link opens that level (#4353)", async ({
+    page,
+    opfs,
+  }) => {
+    const popup = await seedAndOpen(page, opfs, ORG_ONLY_KRS, "Core");
+    const root = popup.locator('#krs-org-root [data-node-id="Core"]');
+    await expect(root).toBeVisible();
+
+    await popup.evaluate(() => {
+      location.hash = "#krs-org-Acme.Core";
+    });
+    await expect(
+      popup.locator('[id="krs-org-Acme.Core"] [data-node-id="Platform"]').first(),
+    ).toBeVisible();
+    await expect(root).toBeHidden();
 
     await popup.close();
   });
