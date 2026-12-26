@@ -21,6 +21,7 @@
  * theirs.
  */
 
+import { CARD_EDGE, edgesAtCard } from "./edge-selectors.js";
 import { movedPastClick, type Point } from "../../utils/pane-transform.js";
 
 export interface NodeFocusOptions {
@@ -132,9 +133,7 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
       ),
     );
     let n = 0;
-    for (const g of container.querySelectorAll(
-      `${scope} .krs-edge[data-edge-from][data-edge-to]`,
-    )) {
+    for (const g of container.querySelectorAll(`${scope} ${CARD_EDGE}`)) {
       const from = g.getAttribute("data-edge-from");
       const to = g.getAttribute("data-edge-to");
       if (from === to || !cards.has(from) || !cards.has(to)) continue;
@@ -182,7 +181,7 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
       return;
     }
     focused = `node:${id}`;
-    const mine = `:is([data-edge-from="${quote(id)}"],[data-edge-to="${quote(id)}"])`;
+    const mine = edgesAtCard(quote(id));
     const keep = [...container.querySelectorAll(`${scope} .krs-edge${mine}[data-edge-index]`)].map(
       (g) => g.getAttribute("data-edge-index")!,
     );

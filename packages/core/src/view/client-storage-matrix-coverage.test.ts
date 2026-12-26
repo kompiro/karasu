@@ -58,7 +58,7 @@ describe("CRUD matrix columns for client storages (#3794)", () => {
       infraKind: "database",
       external: false,
     });
-    const cell = m.cells.get(cellKey("SaveApiKey", "WebApp.ApiKey"));
+    const cell = m.cells.get(cellKey("S.App.Chat.SaveApiKey", "WebApp.ApiKey"));
     expect(cell && formatCell(cell)).toBe("CU");
   });
 

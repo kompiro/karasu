@@ -73,6 +73,29 @@ type: product
 - [x] AT-N: `--omit-empty` を付けたときに全セル空の行・列（resource 参照を持たない usecase の行 / どの usecase からも参照されない resource の列）が消え、付けないとき（default）は残ることを比較する
   > ✅ Automated — `packages/cli/src/matrix.test.ts` › `--omit-empty drops empty rows/columns; the default keeps them`（`--writes-only` / `--external` / `--no-external` の CLI 配線も `--writes-only drops read-only rows and keeps writing usecases` / `--external / --no-external filter [external] resource columns` で fence）
 
+- [x] AT-O: 別々の domain・service・system にある同じ id の usecase が、それぞれ 1 行になり、自分の `label` と `operations` だけを持つ（[#4300](https://github.com/kompiro/karasu/issues/4300)）
+  > ✅ Automated — `packages/core/src/view/crud-matrix-extract.test.ts` › `keeps a row per usecase across %s`
+  > ✅ Automated — `packages/cli/src/matrix.test.ts` › `gives usecases that share an id in two domains a row each in %s (#4300)`
+  > ✅ Automated — `packages/app/src/components/CrudMatrixPanel.test.tsx` › `gives usecases that share an id in two domains a row each (#4300)`
+
+  ```krs
+  system Shop {
+    service Shop1 {
+      domain Orders { usecase Create { label "Create order" resource DB.OrdersT { operations create } } }
+      domain Users { usecase Create { label "Create user" resource DB.UsersT { operations create } } }
+    }
+    database DB { table OrdersT table UsersT }
+  }
+  ```
+
+- [x] AT-P: md / csv / svg とアプリの表で、usecase の左に `service` と `domain` の列がこの順に並び、それぞれの `label`（無ければ id）が出る。`label` が同じ usecase を、属する service か domain の `label` が違えば見分けられる。合計の行の `ΣC`〜`ΣD` は usecase の列に出て、`service` と `domain` は空になる（[#4300](https://github.com/kompiro/karasu/issues/4300)）
+  > ✅ Automated — `packages/core/src/view/crud-matrix-format.test.ts` › `tells two usecases of one label apart by their service and domain (#4300)` / `names the service and the domain, and gives every line as many fields as the header has (#4300)`
+  > ✅ Automated — `packages/core/src/renderer/matrix-svg.test.ts` › `draws the service and the domain left of the usecase, each wide enough for its label (#4300)`
+  > ✅ Automated — `packages/app/src/components/CrudMatrixPanel.test.tsx` › `shows the labels of the service and the domain, and as many cells in every row as in the header (#4300)`
+
+- [x] AT-Q: 行は service、domain、usecase の順に `label`（無ければ id）で並び、1 つの domain の行は続けて出る。`label` が同じ domain が 2 つあっても、それぞれの行は混ざらない（[#4300](https://github.com/kompiro/karasu/issues/4300)）
+  > ✅ Automated — `packages/core/src/view/crud-matrix-extract.test.ts` › `sorts by service, then domain, then usecase` / `sorts by the labels, not the ids` / `keeps the rows of each together where %s share a label`
+
 ## 補足
 
 verb 装飾構文（`<verb>:<crud>` の 1:N マッピング、例 `replace:create,delete`）は本 PR のスコープ外。装飾無しの unrecognized verb は cell に `?` suffix として現れる。装飾構文が landed 後は `?` suffix が自然に減る — design doc の「未起票の follow-up」セクション参照。

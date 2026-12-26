@@ -172,20 +172,22 @@ export function renderEdgeLayer(
     // model is the main thing an overlay is read for.
     // An endpoint is read through its card, so a card sharing its id with a
     // member does not keep its edge lit (#2934); the multi-system root names
-    // the card by `fromKey` / `toKey`, every other canvas by the bare id.
-    const endpointFacets = (id: string, key: string | undefined): readonly string[] => {
-      // The end a ghost edge has on the frame names the service, not a card in it (#4345).
-      const named = layoutResult.nodes.get(key ?? id);
-      const onFrame = edgeLayout.ghost && !edgeLayout.band && !named?.ghost;
-      const card = onFrame ? undefined : named;
-      return facetsFor(id, id, card?.path ?? card?.sourcePath);
+    // the card by `fromKey` / `toKey`, every other canvas by the bare id. The
+    // card's own id is asked for, since a cross-system end reads `Shop.<id>` (#4356).
+    // The end on the frame is the service of the page, read by its own path (#4345).
+    const endpointFacets = (side: "from" | "to"): readonly string[] => {
+      const id = edgeLayout[side];
+      const { frameEnd } = edgeLayout;
+      if (frameEnd?.side === side) return facetsFor(id, id, frameEnd.path);
+      const card = layoutResult.nodes.get(edgeLayout[`${side}Key`] ?? id);
+      return facetsFor(card?.id ?? id, id, card?.path ?? card?.sourcePath);
     };
     const edgeFacets = edgeFacetsFor(edgeLayout);
     const edgeDimmed =
       overlay !== undefined &&
       edgeFacets.length === 0 &&
-      endpointFacets(edgeLayout.from, edgeLayout.fromKey).length === 0 &&
-      endpointFacets(edgeLayout.to, edgeLayout.toKey).length === 0;
+      endpointFacets("from").length === 0 &&
+      endpointFacets("to").length === 0;
     const rendered = renderEdge(
       edgeLayout,
       edgeStyle,

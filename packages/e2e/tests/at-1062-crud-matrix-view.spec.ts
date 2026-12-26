@@ -80,14 +80,24 @@ test.describe("AT-1062 CRUD matrix view", () => {
     await expect
       .poll(() => readGrid(page))
       .toEqual([
-        ["usecase \\ resource", "Orders", "OrderPlaced", "ΣC", "ΣR", "ΣU", "ΣD"],
-        ["CancelOrder", "UD", "", "0", "0", "1", "1"],
-        ["PlaceOrder", "CR", "C", "2", "1", "0", "0"],
-        ["ExportOrders", "R", "", "0", "1", "0", "0"],
-        ["ΣC", "1", "1", "", "", "", ""],
-        ["ΣR", "2", "0", "", "", "", ""],
-        ["ΣU", "1", "0", "", "", "", ""],
-        ["ΣD", "1", "0", "", "", "", ""],
+        [
+          "service",
+          "domain",
+          "usecase \\ resource",
+          "Orders",
+          "OrderPlaced",
+          "ΣC",
+          "ΣR",
+          "ΣU",
+          "ΣD",
+        ],
+        ["OrderService", "Ordering", "CancelOrder", "UD", "", "0", "0", "1", "1"],
+        ["OrderService", "Ordering", "PlaceOrder", "CR", "C", "2", "1", "0", "0"],
+        ["ReportService", "Reporting", "ExportOrders", "R", "", "0", "1", "0", "0"],
+        ["", "", "ΣC", "1", "1", "", "", "", ""],
+        ["", "", "ΣR", "2", "0", "", "", "", ""],
+        ["", "", "ΣU", "1", "0", "", "", "", ""],
+        ["", "", "ΣD", "1", "0", "", "", "", ""],
       ]);
   });
 
@@ -97,7 +107,7 @@ test.describe("AT-1062 CRUD matrix view", () => {
   }) => {
     await openMatrix(page, opfs);
     const header = () => readGrid(page).then((grid) => grid[0]);
-    const rowLabels = () => readGrid(page).then((grid) => grid.slice(1).map((row) => row[0]));
+    const rowLabels = () => readGrid(page).then((grid) => grid.slice(1).map((row) => row[2]));
 
     await expect.poll(rowLabels).toContain("ExportOrders");
 
@@ -117,7 +127,7 @@ test.describe("AT-1062 CRUD matrix view", () => {
     await panel(page).getByLabel(/Infra/).selectOption("queue");
     await expect
       .poll(header)
-      .toEqual(["usecase \\ resource", "OrderPlaced", "ΣC", "ΣR", "ΣU", "ΣD"]);
+      .toEqual(["service", "domain", "usecase \\ resource", "OrderPlaced", "ΣC", "ΣR", "ΣU", "ΣD"]);
     await expect
       .poll(rowLabels)
       .toEqual(["CancelOrder", "PlaceOrder", "ExportOrders", "ΣC", "ΣR", "ΣU", "ΣD"]);
