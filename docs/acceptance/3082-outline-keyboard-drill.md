@@ -16,7 +16,7 @@ type: product
 
 - [x] AT-A: アウトラインの行で Enter を押すと、どの深さのノードでもその階層が開く。自分の階層を持たないノードでは、そのノードが描かれる階層が開いてハイライトされる。フォーカスは行に残る
 
-  > ✅ Automated — `packages/e2e/tests/at-3082-outline-keyboard-drill.spec.ts` › `Enter on an Outline entry opens its level, at any depth (AT-A)`
+  > ✅ Automated — `packages/e2e/tests/at-3082-outline-keyboard-drill.spec.ts` › `Enter on an Outline entry opens its level, at any depth (AT-A)` ／ … › `what is in a usecase or a database is reached too (AT-A)`
 
   > ✅ Automated — `packages/app/src/components/OutlineView.test.tsx` › `activates the node on Enter, once however long it is held (#3082)`
 
@@ -24,13 +24,13 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-3082-outline-keyboard-drill.spec.ts` › `Space highlights and stays on the level (AT-B)`
 
-- [x] AT-C: コマンドパレットの「Drill Into Highlighted Node」は、ハイライト中のノードの階層を開く。同じ id のノードが複数あれば、ハイライトしたほうに着く。ハイライトが無ければ何もしない
+- [x] AT-C: コマンドパレットの「Drill Into Highlighted Node」は、ハイライト中のノードの階層を開く。同じ id のノードが複数あれば、ハイライトしたほうに着く。リンクから来てパスの無いハイライトなら、画面にある階層のノードを優先する。ハイライトが無いとき、Deploy ビューでは何もしない
 
   > ✅ Automated — `packages/e2e/tests/at-3082-outline-keyboard-drill.spec.ts` › `the palette opens the level of the highlighted node (AT-C)`
 
-  > ✅ Automated — `packages/app/src/hooks/useDrillIntoHighlight.test.tsx` › `activates the row of the highlighted node, among rows of one id (#3082)` ／ … › `does nothing without a highlight, or for one that names no row`
+  > ✅ Automated — `packages/app/src/hooks/useDrillIntoHighlight.test.tsx` › `activates the row of the highlighted node, among rows of one id (#3082)` ／ … › `prefers the row on the level on screen, where the preview lights a link's node` ／ … › `does nothing in the deploy view, where the first block's unit of the id would open` ／ … › `does nothing without a highlight, or for one that names no row`
 
-- [x] AT-D: マウスの動きは変わらない（1 クリックでハイライト、ダブルクリックで階層を開く）。ダブルクリックは、画面にある階層より 2 段以上深いノードでも、途中で止まらずにその階層を開く
+- [x] AT-D: マウスの動きは変わらない（1 クリックでハイライト、ダブルクリックで階層を開く）。ダブルクリックは Enter と同じ階層を開き、画面にある階層より 2 段以上深いノードでも、途中で止まらずにその階層を開く
 
   > ✅ Automated — `packages/e2e/tests/at-3082-outline-keyboard-drill.spec.ts` › `a click highlights and a double click opens the level, as before (AT-D)`
 

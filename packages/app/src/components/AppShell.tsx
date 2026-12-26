@@ -313,6 +313,8 @@ export function AppShell({
     navigateViewPath,
   });
   useDrillIntoHighlight({
+    activeView,
+    viewPath,
     nodes: outline.nodes,
     highlightedNodeId,
     highlightedNodePath,

@@ -360,7 +360,7 @@ reached the same way and share that limitation.
 | `Ctrl/Cmd+B`                | Toggle the sidebar (playground)                       |
 | `Ctrl/Cmd+Shift+E`          | Show the Files tree (playground)                      |
 | `Ctrl/Cmd+Shift+O`          | Show the Outline (playground)                         |
-| `Space` / `Enter`           | In the Outline: highlight the node / open its level   |
+| `Space` / `Enter`           | Outline: highlight / open the level (playground)      |
 | `Shift+Alt+F`               | Format the current `.krs` file (playground)           |
 
 ## See also

@@ -12,7 +12,13 @@ const FILES = {
   service Api {
     domain Orders {
       usecase Place {}
+      usecase Pay {
+        resource Ledger {}
+      }
     }
+  }
+  database Store {
+    table Rows {}
   }
 }
 system Admin {
@@ -53,6 +59,19 @@ test("Enter on an Outline entry opens its level, at any depth (AT-A)", async ({ 
   await expect(breadcrumb(page)).toHaveText("Orders");
   await expect(card(page, "Shop.Api.Orders.Place")).toHaveClass(/karasu-highlighted/);
   await expect(row(page, /Place$/)).toBeFocused();
+});
+
+test("what is in a usecase or a database is reached too (AT-A)", async ({ page }) => {
+  await row(page, /Ledger$/).focus();
+  await page.keyboard.press("Enter");
+  await expect(breadcrumb(page)).toHaveText("Pay");
+  await expect(page.locator(".preview-column svg .karasu-highlighted")).toHaveAttribute(
+    "data-node-id",
+    "Ledger",
+  );
+  await row(page, /Store$/).focus();
+  await page.keyboard.press("Enter");
+  await expect(card(page, "Shop.Store.Rows")).toBeVisible();
 });
 
 test("Space highlights and stays on the level (AT-B)", async ({ page }) => {

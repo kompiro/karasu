@@ -3,7 +3,7 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { OutlineNode } from "../components/OutlineView.js";
 import { CommandProvider, useCommandRegistry } from "../keyboard/command-context.js";
-import type { HighlightAttribute } from "../state/app-reducer.js";
+import type { ActiveView, HighlightAttribute } from "../state/app-reducer.js";
 import { useDrillIntoHighlight } from "./useDrillIntoHighlight.js";
 
 afterEach(cleanup);
@@ -24,11 +24,14 @@ function drill(
   highlightedNodeId: string | null,
   highlightedNodePath: string | null = null,
   highlightAttribute: HighlightAttribute = "data-node-id",
+  { activeView = "system", viewPath = [] }: { activeView?: ActiveView; viewPath?: string[] } = {},
 ) {
   const onActivateNode = vi.fn<(id: string, ancestors: string[]) => void>();
   let run = () => {};
   function Palette() {
     useDrillIntoHighlight({
+      activeView,
+      viewPath,
       nodes: NODES,
       highlightedNodeId,
       highlightedNodePath,
@@ -59,6 +62,16 @@ it("activates the row of the highlighted node, among rows of one id (#3082)", ()
 
 it("takes the first row of the id when the highlight carries no path", () => {
   expect(drill("Api")).toEqual([["Api", ["Shop"]]]);
+});
+
+it("prefers the row on the level on screen, where the preview lights a link's node", () => {
+  const nodes = (viewPath: string[]) => drill("Api", null, "data-node-id", { viewPath });
+  expect(nodes(["Admin"])).toEqual([["Api", ["Admin"]]]);
+  expect(nodes(["Gone"])).toEqual([["Api", ["Shop"]]]);
+});
+
+it("does nothing in the deploy view, where the first block's unit of the id would open", () => {
+  expect(drill("Api", null, "data-node-id", { activeView: "deploy" })).toEqual([]);
 });
 
 it("does nothing without a highlight, or for one that names no row", () => {
