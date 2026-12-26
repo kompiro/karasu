@@ -258,7 +258,8 @@ system Web { service Front { Front -> Shop.Order } }`,
     expect(marks("Order")).toEqual([
       "Buyer | Order | to",
       "Order | Pay | none",
-      "Order | Web.Front | from",
+      // `Front` is on both sides, and its card on the right has a longer key (#4347).
+      "Order | __unassigned__.Web.Front | from",
       "Web.Front | Order | to",
     ]);
     expect(marks("Item").filter((mark) => !mark.endsWith("none"))).toEqual([]);
