@@ -28,9 +28,7 @@ system Shop {
 }
 domain Orphan {}
 deploy Prod {
-  container Main {
-    unit ApiUnit realizes Api
-  }
+  oci ApiUnit { realizes Api }
 }
 organization Acme {
   team Core {
