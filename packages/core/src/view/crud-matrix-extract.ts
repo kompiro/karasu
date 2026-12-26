@@ -375,10 +375,12 @@ function dedup(arr: readonly string[]): string[] {
  */
 function compareRows(a: CrudMatrixRow, b: CrudMatrixRow): number {
   const [pathA, pathB] = [a, b].map((row) => parseNodePathRefId(row.rowKey).slice(0, -1));
+  // A service is the second segment, below its system. A domain may have none.
+  const serviceOf = (row: CrudMatrixRow, path: string[]): string =>
+    row.serviceId === undefined ? "" : nodePathRefId(path.slice(0, 2));
   return (
     (a.serviceLabel ?? a.serviceId ?? "").localeCompare(b.serviceLabel ?? b.serviceId ?? "") ||
-    // A service is the second segment, below its system.
-    compareIdentity(nodePathRefId(pathA.slice(0, 2)), nodePathRefId(pathB.slice(0, 2))) ||
+    compareIdentity(serviceOf(a, pathA), serviceOf(b, pathB)) ||
     (a.domainLabel ?? a.domainId ?? "").localeCompare(b.domainLabel ?? b.domainId ?? "") ||
     compareIdentity(nodePathRefId(pathA), nodePathRefId(pathB)) ||
     a.label.localeCompare(b.label)

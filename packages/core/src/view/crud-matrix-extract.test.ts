@@ -302,6 +302,13 @@ system S {
     expect(rowsOf(krs)).toEqual(["S.Shop.B.C", "S.Shop.B.B", "S.Shop.A.A", "S.Api.D.U"]);
   });
 
+  it("sorts the domains without a service by their labels too", () => {
+    const domains = `domain A { label "Zeta" usecase P {} } domain B { label "Alpha" usecase Q {} }`;
+    expect(rowsOf(`system S { ${domains} }`)).toEqual(["S.B.Q", "S.A.P"]);
+    const { rows } = extractCrudMatrix(parseSystemsWithUnassigned(domains));
+    expect(rows.map((r) => r.rowKey)).toEqual(["__unassigned__.B.Q", "__unassigned__.A.P"]);
+  });
+
   it.each([
     [
       "two domains of one service",

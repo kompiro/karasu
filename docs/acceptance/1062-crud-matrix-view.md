@@ -92,6 +92,7 @@ type: product
   > ✅ Automated — `packages/core/src/view/crud-matrix-format.test.ts` › `tells two usecases of one label apart by their service and domain (#4300)` / `names the service and the domain, and gives every line as many fields as the header has (#4300)`
   > ✅ Automated — `packages/core/src/renderer/matrix-svg.test.ts` › `draws the service and the domain left of the usecase, each wide enough for its label (#4300)`
   > ✅ Automated — `packages/app/src/components/CrudMatrixPanel.test.tsx` › `shows the labels of the service and the domain, and as many cells in every row as in the header (#4300)`
+
 - [x] AT-Q: 行は service、domain、usecase の順に `label`（無ければ id）で並び、1 つの domain の行は続けて出る。`label` が同じ domain が 2 つあっても、それぞれの行は混ざらない（[#4300](https://github.com/kompiro/karasu/issues/4300)）
   > ✅ Automated — `packages/core/src/view/crud-matrix-extract.test.ts` › `sorts by service, then domain, then usecase` / `sorts by the labels, not the ids` / `keeps the rows of each together where %s share a label`
 
