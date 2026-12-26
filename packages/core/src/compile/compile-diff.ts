@@ -640,12 +640,12 @@ export async function compileDeployDiff(
     NO_CYCLIC_TAG,
   );
 
-  const { nodeDiffState, edgeDiffState } = toDiffStateMaps(diffed);
+  // Per card, not per unit: one unit is a card in each container it realizes.
+  const diffStates = toDiffStateMaps({ ...diffed, nodes: diffed.nodesByCard });
   const containerDiffStateMap = new Map<string, string>(diffed.containers);
 
   const svg = renderDeploy(diffed.slice, styles, displayMode, {
-    nodeDiffState,
-    edgeDiffState,
+    ...diffStates,
     containerDiffState: containerDiffStateMap,
     emptyLabels: emptyStateLabels,
     theme,
