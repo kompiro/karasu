@@ -16,7 +16,7 @@ const HOST_URL = "http://mcp-host.test/";
  */
 export interface McpHostFixture {
   /** Opens the page and returns the frame the diagram is drawn in. */
-  show(args: { krs: string; parts?: string[] }): Promise<FrameLocator>;
+  show(args: { krs: string; parts?: unknown }): Promise<FrameLocator>;
   /** Presses the mouse's Back or Forward button over the diagram. */
   press(button: "back" | "forward"): Promise<void>;
   /** The text of the file the view handed to the host, or null. */

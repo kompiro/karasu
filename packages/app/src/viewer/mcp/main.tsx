@@ -110,8 +110,11 @@ function mount(): ViewerHandle {
   });
 }
 
-async function draw(krs: string, parts: string[]) {
+async function draw(krs: string, parts: unknown) {
   try {
+    if (!Array.isArray(parts) || parts.some((part) => typeof part !== "string")) {
+      throw new Error("parts is not a list of strings");
+    }
     model = assembleKrs(krs, parts);
   } catch (error) {
     // `show` refuses the same model and tells the agent why; the reader of the
@@ -144,8 +147,7 @@ bindBackAndForward(window, history);
 app.ontoolinput = ({ arguments: args }) => {
   const krs = args?.krs;
   if (typeof krs !== "string") return;
-  const parts = Array.isArray(args?.parts) ? args.parts.filter((p) => typeof p === "string") : [];
-  drawing = drawing.then(() => draw(krs, parts));
+  drawing = drawing.then(() => draw(krs, args?.parts ?? []));
 };
 app.onhostcontextchanged = (context) => {
   if (context.theme) viewer?.setTheme(context.theme);

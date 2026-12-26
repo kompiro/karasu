@@ -60,9 +60,9 @@ domain Lending {
 
   > ✅ Automated — `packages/e2e/tests/at-4331-mcp-view-back.spec.ts` › `Save .krs hands the host the assembled model`
 
-- [x] AT-G: 断片にドメイン以外（edge、サービス、import）があるか、概要に無いドメインの断片があると、黙って捨てずに拒否する。図の代わりに、組み立てられなかったことを表示する
+- [x] AT-G: 断片にドメイン以外（edge、サービス、import）があるか、概要に無いドメインの断片があるか、括弧が閉じていないと、黙って捨てずに拒否する。図の代わりに、組み立てられなかったことを表示する
 
-  > ✅ Automated — `packages/core/src/patch/assemble-krs.test.ts` › `names the part for %s` ／ `packages/e2e/tests/at-4331-mcp-view-back.spec.ts` › `a model that does not fit together says so instead of leaving a blank box`
+  > ✅ Automated — `packages/core/src/patch/assemble-krs.test.ts` › `names the part for %s` ／ `refuses an unclosed declaration instead of taking its neighbour: %s` ／ `packages/e2e/tests/at-4331-mcp-view-back.spec.ts` › `${what} says so instead of leaving a blank box or half a model`
 
 ### AC-3: 図は 1 つの HTML で足りる
 

@@ -1,7 +1,7 @@
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import type { KrsNode } from "../types/ast.js";
-import { TokenType } from "../types/tokens.js";
+import { TokenType, type Token } from "../types/tokens.js";
 import { declarationEnd } from "./declaration-end.js";
 
 /**
@@ -12,14 +12,17 @@ import { declarationEnd } from "./declaration-end.js";
  *
  * Only domains are matched, so a service of the same id stays as it is.
  *
- * @throws rather than lose text: when a part has no top-level domain, holds
+ * @throws rather than lose text: when `krs` or a part leaves a block or a list
+ * open, so that where a node ends is a guess; when a part has no top-level domain, holds
  * anything else beside its domains, repeats a domain of another part, or names
  * one that `krs` does not declare exactly once.
  */
 export function assembleKrs(krs: string, parts: readonly string[] = []): string {
   let model = krs;
   const placed = new Set<string>();
+  if (parts.length > 0) refuseUnclosed("krs", krs);
   parts.forEach((part, i) => {
+    refuseUnclosed(`parts[${i}]`, part);
     const { domains } = Parser.parse(part).value;
     if (domains.length === 0) {
       throw new Error(`parts[${i}] has no top-level domain block`);
@@ -55,6 +58,32 @@ export function assembleKrs(krs: string, parts: readonly string[] = []): string 
     }
   });
   return model;
+}
+
+const CLOSES: Partial<Record<TokenType, TokenType>> = {
+  [TokenType.LeftBrace]: TokenType.RightBrace,
+  [TokenType.LeftBracket]: TokenType.RightBracket,
+  [TokenType.LeftParen]: TokenType.RightParen,
+};
+const CLOSING = new Set(Object.values(CLOSES));
+
+/**
+ * Throws where the brackets of `source` do not pair up. Not left to the
+ * parser's diagnostics: it says nothing of a `(` still open at the end.
+ */
+function refuseUnclosed(name: string, source: string): void {
+  const open: Token[] = [];
+  const refuse = (token: Token) => {
+    throw new Error(`${name}: "${token.value}" at line ${token.loc.line} has no partner.`);
+  };
+  for (const token of new Lexer(source).tokenize()) {
+    if (CLOSES[token.type]) open.push(token);
+    else if (CLOSING.has(token.type)) {
+      const last = open.pop();
+      if (!last || CLOSES[last.type] !== token.type) refuse(last ?? token);
+    }
+  }
+  if (open.length > 0) refuse(open[open.length - 1]);
 }
 
 /** The start of what `part` holds outside `domains`, comments aside, or null. */

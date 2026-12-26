@@ -68,12 +68,15 @@ test("Full screen fills the frame, and the same button leaves it", async ({ mcpH
   await expect(button).toHaveAttribute("aria-pressed", "false");
 });
 
-test("a model that does not fit together says so instead of leaving a blank box", async ({
-  mcpHost,
-}) => {
-  const view = await mcpHost.show({ krs: OUTLINE, parts: ["domain Billing {}"] });
-  await expect(view.getByRole("alert")).toHaveText(/could not be put together/);
-});
+for (const [what, parts] of [
+  ["a part for no domain", ["domain Billing {}"]],
+  ["parts that are not a list", LENDING],
+] as const) {
+  test(`${what} says so instead of leaving a blank box or half a model`, async ({ mcpHost }) => {
+    const view = await mcpHost.show({ krs: OUTLINE, parts });
+    await expect(view.getByRole("alert")).toHaveText(/could not be put together/);
+  });
+}
 
 test("Save .krs hands the host the assembled model", async ({ mcpHost }) => {
   const view = await mcpHost.show({ krs: OUTLINE, parts: [LENDING] });

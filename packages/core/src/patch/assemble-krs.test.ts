@@ -65,19 +65,21 @@ describe("assembleKrs (#4331)", () => {
     });
   });
 
-  it.each(['@deprecated(from: "x"', "[external"])(
-    "keeps what follows a list that is not closed: %s",
+  it.each(['domain Lending @deprecated(from: "x"', "domain Lending [external", "domain Lending {"])(
+    "refuses an unclosed declaration instead of taking its neighbour: %s",
     (open) => {
-      const krs = `system S {
-  service A {
-    domain Lending ${open}
-  }
-  service B { domain M [external] @deprecated(from: "z") }
-}
-`;
-      expect(assembleKrs(krs, [LENDING])).toContain("  }\n  service B { domain M [external]");
+      const krs = `system S {\n  service A {\n    ${open}\n    domain Catalog { label "C" }\n  }\n}\n`;
+      expect(() => assembleKrs(krs, [LENDING])).toThrow(/^krs: "[{[(]" at line \d+ has no partner/);
+      expect(() => assembleKrs(OUTLINE, [LENDING, open])).toThrow(
+        /^parts\[1\]: "[{[(]" at line 1 has no/,
+      );
     },
   );
+
+  it("reads no bracket out of a string or a comment", () => {
+    const part = 'domain Lending { label "a) [b {" } // }';
+    expect(assembleKrs(OUTLINE, [part])).toContain('label "a) [b {"');
+  });
 
   it("keeps the next word apart from a part without a block", () => {
     const krs = "system S { service A { domain Lending {}domain B {} } }";
