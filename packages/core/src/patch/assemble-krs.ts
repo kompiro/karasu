@@ -60,27 +60,28 @@ export function assembleKrs(krs: string, parts: readonly string[] = []): string 
   return model;
 }
 
-const CLOSES: Partial<Record<TokenType, TokenType>> = {
-  [TokenType.LeftBrace]: TokenType.RightBrace,
-  [TokenType.LeftBracket]: TokenType.RightBracket,
-  [TokenType.LeftParen]: TokenType.RightParen,
-};
-const CLOSING = new Set(Object.values(CLOSES));
-
 /**
  * Throws where the brackets of `source` do not pair up. Not left to the
  * parser's diagnostics: it says nothing of a `(` still open at the end.
  */
 function refuseUnclosed(name: string, source: string): void {
+  // In here, not at the top of the module, where a bundle that never assembles
+  // (the Pages Functions, through core's barrel) would keep them.
+  const closes: Partial<Record<TokenType, TokenType>> = {
+    [TokenType.LeftBrace]: TokenType.RightBrace,
+    [TokenType.LeftBracket]: TokenType.RightBracket,
+    [TokenType.LeftParen]: TokenType.RightParen,
+  };
+  const closing = new Set(Object.values(closes));
   const open: Token[] = [];
   const refuse = (token: Token) => {
     throw new Error(`${name}: "${token.value}" at line ${token.loc.line} has no partner.`);
   };
   for (const token of new Lexer(source).tokenize()) {
-    if (CLOSES[token.type]) open.push(token);
-    else if (CLOSING.has(token.type)) {
+    if (closes[token.type]) open.push(token);
+    else if (closing.has(token.type)) {
       const last = open.pop();
-      if (!last || CLOSES[last.type] !== token.type) refuse(last ?? token);
+      if (!last || closes[last.type] !== token.type) refuse(last ?? token);
     }
   }
   if (open.length > 0) refuse(open[open.length - 1]);
