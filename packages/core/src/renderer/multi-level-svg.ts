@@ -1,6 +1,6 @@
 import type { KrsNode } from "../types/ast.js";
 import type { ViewPath } from "../view/view-slice.js";
-import { DY_CENTER, el, escapeXml } from "./svg-builder.js";
+import { DY_CENTER, el, escapeXml, levelLink, svgRoot } from "./svg-builder.js";
 import { type DiagramPalette, type DiagramTheme, resolvePalette } from "./palette.js";
 
 const BREADCRUMB_HEIGHT = 40;
@@ -123,9 +123,9 @@ function assembleBreadcrumbSvg(
       );
     } else {
       parts.push(
-        el(
-          "a",
-          { href: `#${crumb.id}`, style: "cursor: pointer" },
+        levelLink(
+          crumb.id,
+          { style: "cursor: pointer" },
           el(
             "text",
             {
@@ -212,15 +212,5 @@ export function assembleMultiLevelSvg(levels: ExportLevel[], theme?: DiagramThem
     );
   });
 
-  return el(
-    "svg",
-    {
-      xmlns: "http://www.w3.org/2000/svg",
-      viewBox: `0 0 ${maxWidth} ${totalHeight}`,
-      width: maxWidth,
-      height: totalHeight,
-    },
-    el("style", {}, cssContent),
-    ...levelGroups,
-  );
+  return svgRoot(maxWidth, totalHeight, el("style", {}, cssContent), ...levelGroups);
 }

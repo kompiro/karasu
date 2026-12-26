@@ -15,7 +15,7 @@ import {
   type CornerLane,
   type LaneInset,
 } from "./corner-lane.js";
-import { DY_CENTER, el, escapeXml } from "./svg-builder.js";
+import { DY_CENTER, el, escapeXml, levelLink } from "./svg-builder.js";
 import {
   getIconDef,
   iconViewBox,
@@ -264,7 +264,7 @@ export function renderNode(
 
   const childLevelId = childLevelLinks?.get(node.path ? cardLinkKey(node.path) : nodeId);
   if (childLevelId) {
-    return el("a", { href: `#${childLevelId}` }, nodeEl);
+    return levelLink(childLevelId, {}, nodeEl);
   }
   return nodeEl;
 }

@@ -3,6 +3,7 @@ import type { ResolvedStyleWarning, StyleSheet } from "../types/style.js";
 import type { Warning } from "../types/warnings.js";
 import type { DisplayMode } from "./layout-types.js";
 import { VIEW_TYPES } from "./bundle-views.js";
+import { backButtonCss, renderBackButton } from "./back-button.js";
 import {
   VIEW_TARGET_CSS,
   assembleTabbedBundle,
@@ -27,7 +28,7 @@ import {
 } from "./group-labels.js";
 import { orgDrillCallbacks } from "./org-drill.js";
 import { renderDeploy } from "./deploy-renderer.js";
-import { escapeXml } from "./svg-builder.js";
+import { XLINK_NS_ATTR, escapeXml } from "./svg-builder.js";
 import { pageStyles, resolveStyles } from "../resolver/style-resolver.js";
 import { collectModelWarnings, resolvedStyleWarningToWarning } from "../resolver/model-warnings.js";
 import {
@@ -49,14 +50,8 @@ import "../renderer/shapes.js"; // ensure built-in shapes are registered
 function buildDrillDownCss(palette: DiagramPalette): string {
   return `
   ${VIEW_TARGET_CSS}
-  .krs-back-button rect { fill: ${palette.border}; stroke: ${palette.textMuted}; stroke-width: 1; }
-  .krs-back-button text { fill: ${palette.textPrimary}; font-family: sans-serif; font-size: 13px; }
-  .krs-back-button { cursor: pointer; }
+  ${backButtonCss(palette)}
 `.trim();
-}
-
-function renderBackButton(parentAnchor: string): string {
-  return `<a href="#${parentAnchor}" tabindex="0"><g class="krs-back-button" transform="translate(20, 10)"><rect x="0" y="0" width="80" height="26" rx="4"/><text x="40" y="17" text-anchor="middle">&#x2190; Back</text></g></a>`;
 }
 
 // ─── Drill-down SVG (CSS :target navigation) ───────────────────────────────
@@ -184,7 +179,7 @@ export function buildDrillDownSvg(
   levels.push(...entityLevels);
 
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${levels.map((l) => l.element).join("")}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" ${XLINK_NS_ATTR} width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${levels.map((l) => l.element).join("")}</svg>`,
     diagnostics,
   };
 }
@@ -295,7 +290,7 @@ export function buildDrillDownSvgOrg(
   );
 
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${levels.map((l) => l.element).join("")}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" ${XLINK_NS_ATTR} width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${levels.map((l) => l.element).join("")}</svg>`,
     diagnostics,
   };
 }
