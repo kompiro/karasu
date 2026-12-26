@@ -48,6 +48,10 @@ export type PreviewTranslations = {
   "preview.groupBy.expandAll": string;
   "preview.expansion.overloadHint": string;
 
+  // Preview toolbar of the diagram an MCP host shows in the conversation (#4331)
+  "preview.mcp.saveKrs.label": string;
+  "preview.mcp.fullScreen.label": string;
+
   // Preview toolbar — Share (inline URL sharing, karasu-nest)
   "preview.share.label": string;
   "preview.share.ariaLabel": string;
@@ -136,6 +140,8 @@ export const previewEn: PreviewTranslations = {
     "Many containers expanded — Collapse all to return to the overview",
 
   // Share (inline URL sharing, karasu-nest)
+  "preview.mcp.saveKrs.label": "Save .krs",
+  "preview.mcp.fullScreen.label": "Full screen",
   "preview.share.label": "🔗 Share",
   "preview.share.ariaLabel": "Share this diagram",
   "preview.share.dialog.title": "Share this diagram",
@@ -221,6 +227,8 @@ export const previewJa: PreviewTranslations = {
   "preview.expansion.overloadHint": "多くのコンテナを展開中 — Collapse all で俯瞰に戻れます",
 
   // 共有（inline URL 共有、karasu-nest）
+  "preview.mcp.saveKrs.label": ".krs を保存",
+  "preview.mcp.fullScreen.label": "全画面",
   "preview.share.label": "🔗 Share",
   "preview.share.ariaLabel": "この図を共有",
   "preview.share.dialog.title": "この図を共有",

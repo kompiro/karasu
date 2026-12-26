@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ActiveView, HighlightAttribute } from "../state/app-reducer.js";
 import {
   buildHash,
@@ -8,12 +8,11 @@ import {
   parseHash,
   samePath,
 } from "./history-hash.js";
+import { NavigationHistoryContext } from "./navigation-history.js";
 import { useLatestRef } from "./useLatestRef.js";
 import { useOrgHashRespelling } from "./useOrgHashRespelling.js";
 import type { UseHistoryNavigationArgs } from "./history-navigation-args.js";
 import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
-
-// ─── Hook ────────────────────────────────────────────────────────────────────
 
 export function useHistoryNavigation({
   activeView,
@@ -37,6 +36,7 @@ export function useHistoryNavigation({
   navigateActiveView: (view: ActiveView) => void;
   navigateViewPath: (path: string[]) => void;
 } {
+  const nav = useContext(NavigationHistoryContext);
   // Tracks the current activeView without causing stale closures in effects
   const activeViewRef = useLatestRef(activeView);
 
@@ -156,16 +156,14 @@ export function useHistoryNavigation({
   // The open file was opened again, and its tab is not settled yet.
   const reopeningRef = useRef(false);
   // The hash of the entry the file was opened on, while its tab is not settled.
-  const openedHashRef = useRef<string | null>(location.hash);
+  const openedHashRef = useRef<string | null>(nav.hash());
 
   // ① Parse initial hash on mount and set pending resolution if needed
   useEffect(() => {
-    const parsed = parseHash(location.hash);
+    const parsed = parseHash(nav.hash());
     restoringDeepLinkRef.current = parsed !== null;
     if (!parsed) {
-      history.replaceState(
-        null,
-        "",
+      nav.replace(
         buildHash(activeView, viewPath, {
           orgTree: isOrgTreeView,
           entityView: isEntityView,
@@ -420,13 +418,13 @@ export function useHistoryNavigation({
     prevViewResetsRef.current = viewResets;
     // No entry for the System tab of a file opened again until the app keeps it (ADR-4289).
     if (tabSettled || activeView !== "system" || viewPath.length > 0) reopeningRef.current = false;
-    if (!isSameHash(location.hash, newHash) && !moving && !reopeningRef.current) {
+    if (!isSameHash(nav.hash(), newHash) && !moving && !reopeningRef.current) {
       const isInitialLoad = prev === null && currentFilePath !== null;
       const landedInFile = moveLanded && currentFilePath === moved?.file;
       // An older link to the team on screen (#4241) is respelled, not left behind.
-      const respelled = isSameTeamHash(location.hash, newHash, orgPathIndexRef.current);
+      const respelled = isSameTeamHash(nav.hash(), newHash, orgPathIndexRef.current);
       // The app left the empty System tab the file opened on, which Back would show (ADR-4289).
-      const leftEmptyTab = autoSwitched && location.hash === openedHashRef.current;
+      const leftEmptyTab = autoSwitched && nav.hash() === openedHashRef.current;
       if (
         isInitialLoad ||
         restoringDeepLinkRef.current ||
@@ -434,13 +432,13 @@ export function useHistoryNavigation({
         respelled ||
         leftEmptyTab
       ) {
-        history.replaceState(null, "", newHash);
+        nav.replace(newHash);
       } else {
-        history.pushState(null, "", newHash);
+        nav.push(newHash);
       }
       openedHashRef.current = null;
     }
-    if (openedOther) openedHashRef.current = location.hash;
+    if (openedOther) openedHashRef.current = nav.hash();
     else if (tabSettled) openedHashRef.current = null;
     if (restoringDeepLinkRef.current) {
       // Effect ② runs before this one in the same commit, so a dispatch it
@@ -465,6 +463,7 @@ export function useHistoryNavigation({
     }
     prevFilePathRef.current = currentFilePath;
   }, [
+    nav,
     activeView,
     viewResets,
     tabSettled,
@@ -489,7 +488,7 @@ export function useHistoryNavigation({
     const handlePopState = () => {
       // Back / Forward is the visitor's: a restoration still running ends.
       endRestoreRef.current();
-      const parsed = parseHash(location.hash);
+      const parsed = parseHash(nav.hash());
       if (!parsed) return;
 
       isProgrammaticNavRef.current = true;
@@ -513,7 +512,7 @@ export function useHistoryNavigation({
         void onFileChangeRef.current(parsed.filePath).then((status) => {
           if (status === "opened" || pendingMoveRef.current !== move) return;
           pendingMoveRef.current = null;
-          if (status === "failed") history.replaceState(null, "", stateHashRef.current);
+          if (status === "failed") nav.replace(stateHashRef.current);
         });
         queueMicrotask(() => {
           isProgrammaticNavRef.current = false;
@@ -559,12 +558,12 @@ export function useHistoryNavigation({
       });
     };
 
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
+    return nav.subscribe(handlePopState);
     // The `*Ref` deps are stable ref objects (their `.current` is read inside
     // the listener, not captured), so listing them satisfies exhaustive-deps
     // without changing when this effect re-registers.
   }, [
+    nav,
     dispatch,
     nodePathIndex,
     orgPathIndex,

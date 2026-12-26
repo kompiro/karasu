@@ -1,0 +1,53 @@
+import { Parser } from "../parser/parser.js";
+import type { KrsNode } from "../types/ast.js";
+
+/**
+ * Puts each part (one or more top-level `domain` blocks) in the place of the
+ * domain with the same id in `krs`. An agent that writes a long model one
+ * domain at a time sends an outline and the parts; the MCP server and its
+ * diagram both put them together with this (#4331).
+ *
+ * Only domains are matched, so a service of the same id stays as it is.
+ *
+ * @throws when a part has no top-level domain, or names one that `krs` does not
+ * declare exactly once.
+ */
+export function assembleKrs(krs: string, parts: readonly string[] = []): string {
+  let model = krs;
+  parts.forEach((part, i) => {
+    const { domains } = Parser.parse(part).value;
+    if (domains.length === 0) {
+      throw new Error(`parts[${i}] has no top-level domain block`);
+    }
+    for (const domain of domains) {
+      const places = domainsNamed(model, domain.id);
+      if (places.length === 0) {
+        throw new Error(
+          `parts[${i}]: domain ${domain.id} is not in krs. Declare it there first, inside its service.`,
+        );
+      }
+      if (places.length > 1) {
+        throw new Error(
+          `parts[${i}]: krs declares domain ${domain.id} ${places.length} times, so the part has no one place. Write it out in krs instead.`,
+        );
+      }
+      const { start, end } = places[0].loc;
+      const block = part.slice(domain.loc.start.offset, domain.loc.end.offset + 1);
+      model = model.slice(0, start.offset) + block + model.slice(end.offset + 1);
+    }
+  });
+  return model;
+}
+
+function domainsNamed(krs: string, id: string): KrsNode[] {
+  const { systems, services, domains } = Parser.parse(krs).value;
+  const found: KrsNode[] = [];
+  const walk = (nodes: readonly KrsNode[]) => {
+    for (const node of nodes) {
+      if (node.kind === "domain" && node.id === id) found.push(node);
+      walk(node.children);
+    }
+  };
+  walk([...systems, ...services, ...domains]);
+  return found;
+}

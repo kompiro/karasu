@@ -1,5 +1,6 @@
-import { useEffect } from "react";
+import { useContext, useEffect } from "react";
 import { buildHash, isSameHash, isSameTeamHash } from "./history-hash.js";
+import { NavigationHistoryContext } from "./navigation-history.js";
 
 /**
  * Rewrites the URL when it names the team on screen by a link the app does not
@@ -17,13 +18,14 @@ export function useOrgHashRespelling(
   file: string | null,
   orgPaths: ReadonlyMap<string, readonly string[]> | undefined,
 ): void {
+  const nav = useContext(NavigationHistoryContext);
   useEffect(() => {
     if (!isOrgLevel) return;
-    const current = location.hash;
+    const current = nav.hash();
     const written = buildHash("org", viewPath, { highlight, file, orgPaths });
     if (isSameHash(current, written)) return;
     const named = buildHash("org", viewPath, { highlight, file });
     if (!isSameHash(current, named) && !isSameTeamHash(current, written, orgPaths)) return;
-    history.replaceState(null, "", written);
-  }, [isOrgLevel, viewPath, highlight, file, orgPaths]);
+    nav.replace(written);
+  }, [nav, isOrgLevel, viewPath, highlight, file, orgPaths]);
 }

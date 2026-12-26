@@ -191,6 +191,11 @@ jobs:
       - name: Build (gallery viewer)
         run: pnpm --filter @karasu-tools/app run build:viewer
 
+      # The MCP server's diagram (#4331): one more build of packages/app, which
+      # fails when the page would load anything from outside itself.
+      - name: Build (MCP view)
+        run: pnpm --filter @karasu-tools/app run build:mcp-view
+
       # `karasu serve` from the tarball npm users install (#3017). It packs
       # through the real `prepack`, which builds the preview app
       # (`build:serve`) and stages it into the package, then runs the packed
