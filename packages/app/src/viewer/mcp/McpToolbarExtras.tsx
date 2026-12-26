@@ -24,12 +24,21 @@ export function McpToolbarExtras({ fullscreen, onSaveKrs }: McpToolbarExtrasProp
   return (
     <>
       {onSaveKrs && (
-        <Button variant="actionable" onClick={onSaveKrs}>
+        <Button
+          variant="actionable"
+          aria-label={t("preview.mcp.saveKrs.ariaLabel")}
+          onClick={onSaveKrs}
+        >
           {t("preview.mcp.saveKrs.label")}
         </Button>
       )}
       {offered && (
-        <Button variant="actionable" aria-pressed={active} onClick={fullscreen.toggle}>
+        <Button
+          variant="actionable"
+          aria-pressed={active}
+          aria-label={t("preview.mcp.fullScreen.ariaLabel")}
+          onClick={fullscreen.toggle}
+        >
           {t("preview.mcp.fullScreen.label")}
         </Button>
       )}

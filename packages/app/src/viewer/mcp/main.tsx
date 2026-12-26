@@ -13,11 +13,15 @@ import "../../styles/index.css";
 const ENTRY = "/index.krs";
 
 const root = document.getElementById("root")!;
-const app = new App({ name: "karasu-diagram", version: "0.0.0" });
+const app = new App(
+  { name: "karasu-diagram", version: "0.0.0" },
+  { availableDisplayModes: ["inline", "fullscreen"] },
+);
 const fs = new SingleFileFileSystemProvider();
 // Not the browser's: Back would empty the host's frame instead of stepping back.
 const history = createMemoryHistory();
 const contextListeners = new Set<() => void>();
+let isFullscreen = false;
 let viewer: ViewerHandle | undefined;
 let model = "";
 
@@ -43,7 +47,12 @@ function hostLocale(context: McpUiHostContext | undefined): Locale | undefined {
   return context?.locale ? resolveLocaleTag(context.locale) : undefined;
 }
 
-const isFullscreen = () => app.getHostContext()?.displayMode === "fullscreen";
+/** The host names the mode in its answer to a request, in its context, or both. */
+function setDisplayMode(mode: string | undefined) {
+  isFullscreen = mode === "fullscreen";
+  document.documentElement.dataset.displayMode = isFullscreen ? "fullscreen" : "inline";
+  for (const listener of contextListeners) listener();
+}
 
 const fullscreen = {
   subscribe(listener: () => void) {
@@ -51,8 +60,13 @@ const fullscreen = {
     return () => contextListeners.delete(listener);
   },
   offered: () => app.getHostContext()?.availableDisplayModes?.includes("fullscreen") ?? false,
-  active: isFullscreen,
-  toggle: () => ask(app.requestDisplayMode({ mode: isFullscreen() ? "inline" : "fullscreen" })),
+  active: () => isFullscreen,
+  toggle: () =>
+    ask(
+      app
+        .requestDisplayMode({ mode: isFullscreen ? "inline" : "fullscreen" })
+        .then(({ mode }) => setDisplayMode(mode)),
+    ),
 };
 
 // A detailed model is too long for the agent to write out once more for the
@@ -123,10 +137,6 @@ async function draw(krs: string, parts: string[]) {
   viewer = mount();
 }
 
-function applyDisplayMode() {
-  document.documentElement.dataset.displayMode = isFullscreen() ? "fullscreen" : "inline";
-}
-
 bindBackAndForward(window, history);
 
 // Set before `connect`, or the first notification could be missed. One draw at
@@ -141,11 +151,11 @@ app.onhostcontextchanged = (context) => {
   if (context.theme) viewer?.setTheme(context.theme);
   const locale = hostLocale(context);
   if (locale) viewer?.setLocale(locale);
-  applyDisplayMode();
-  for (const listener of contextListeners) listener();
+  // The update names only what changed; the listeners also read the offered modes.
+  setDisplayMode(context.displayMode ?? (isFullscreen ? "fullscreen" : "inline"));
 };
 // Nothing to save, and the diagram stays: a host that keeps the frame after
 // this would show an empty one.
 app.onteardown = async () => ({});
 
-let drawing = app.connect().then(applyDisplayMode);
+let drawing = app.connect().then(() => setDisplayMode(app.getHostContext()?.displayMode));

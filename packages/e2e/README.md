@@ -24,7 +24,8 @@ pnpm --filter @karasu-tools/e2e test
 
 Playwright builds the MCP server's diagram (`build:mcp-view`) and boots
 `@karasu-tools/app` via `vite` automatically (see `playwright.config.ts` —
-`webServer`). Override the port with `PLAYWRIGHT_PORT`.
+`webServer`). When it reuses a server that is already running, build the diagram
+yourself first: `pnpm --filter @karasu-tools/app run build:mcp-view`. Override the port with `PLAYWRIGHT_PORT`.
 
 ## Running in CI
 

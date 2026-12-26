@@ -51,8 +51,8 @@ function host(boot: { html: string; args: unknown }): void {
     } else if (data.method === "ui/request-display-mode") {
       const { mode } = data.params;
       frame.style.height = mode === "fullscreen" ? "100vh" : "640px";
+      // No `host-context-changed` after it: a host may leave it at the answer.
       post({ id: data.id, result: { mode } });
-      post({ method: "ui/notifications/host-context-changed", params: display(mode) });
     } else if (data.method === "ui/download-file") {
       document.body.dataset.saved = data.params.contents[0].resource.text;
       post({ id: data.id, result: {} });

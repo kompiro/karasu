@@ -65,15 +65,25 @@ describe("assembleKrs (#4331)", () => {
     });
   });
 
-  it("keeps what follows an annotation whose `)` is missing", () => {
-    const krs = `system S {
+  it.each(['@deprecated(from: "x"', "[external"])(
+    "keeps what follows a list that is not closed: %s",
+    (open) => {
+      const krs = `system S {
   service A {
-    domain Lending @deprecated(from: "x"
+    domain Lending ${open}
   }
-  service B { domain M @deprecated(from: "z") }
+  service B { domain M [external] @deprecated(from: "z") }
 }
 `;
-    expect(assembleKrs(krs, [LENDING])).toContain("  }\n  service B { domain M");
+      expect(assembleKrs(krs, [LENDING])).toContain("  }\n  service B { domain M [external]");
+    },
+  );
+
+  it("keeps the next word apart from a part without a block", () => {
+    const krs = "system S { service A { domain Lending {}domain B {} } }";
+    expect(assembleKrs(krs, ["domain Lending"])).toBe(
+      "system S { service A { domain Lending domain B {} } }",
+    );
   });
 
   it("allows comments around the domains", () => {
