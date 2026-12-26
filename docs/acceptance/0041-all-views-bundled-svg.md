@@ -112,6 +112,9 @@ organization Acme {
 - [x] Without a system, the first view with content opens, in the order Deploy, Org ([#4353](https://github.com/kompiro/karasu/issues/4353))
 > ✅ Automated — `packages/e2e/tests/at-0041-all-views-bundled-svg.spec.ts` › `without a system, opens on the first view with content (#4353)`
 
+- [x] When the first `system` is empty and a later one has content, the bundle still opens on **System** and draws the later one ([#4354](https://github.com/kompiro/karasu/issues/4354))
+> ✅ Automated — `packages/core/src/renderer/drill-down-svg.test.ts` › `%s draws every level of %s`, `buildAllViewsSvg opens on the System tab, ahead of the other views`
+
 - [x] The comparison bundle (`karasu diff`) opens by the same rule
 > ✅ Automated — `packages/core/src/renderer/drill-down-svg.test.ts` › `opens on the first view given: %s`, and `packages/core/src/index.test.ts` › `skips a view whose blocks are all empty: %s`
 

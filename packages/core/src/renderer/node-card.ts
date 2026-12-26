@@ -1,3 +1,4 @@
+import { SUB_LABEL_FONT_RATIO, subLabelText } from "./rendering-constants.js";
 import type { ResolvedBoundaryFrames, ResolvedNodeStyle, ResolvedStyles } from "../types/style.js";
 import { withoutUnassignedSegment } from "../view/unassigned-system.js";
 import { CATEGORY_STUB_TAG } from "./category-collapse.js";
@@ -512,8 +513,8 @@ function renderNodeBadge(
 }
 
 /**
- * Sub-label rendered below the node body — used for ghost domains to name
- * the parent service they belong to (`(parentLabel)`).
+ * Sub-label rendered below the node body, which says where a ghost lives: the
+ * service of a domain, the domain of an entity (`(parentLabel)`).
  */
 function renderSubLabel(
   node: LayoutNode,
@@ -522,7 +523,7 @@ function renderSubLabel(
   fontSize: number,
 ): string | undefined {
   if (!node.subLabel) return undefined;
-  const subLabelFontSize = Math.round(fontSize * 0.75);
+  const subLabelFontSize = Math.round(fontSize * SUB_LABEL_FONT_RATIO);
   return el(
     "text",
     {
@@ -534,7 +535,7 @@ function renderSubLabel(
       "font-size": `${subLabelFontSize}px`,
       "font-family": style.fontFamily,
     },
-    escapeXml(`(${node.subLabel})`),
+    escapeXml(subLabelText(node.subLabel)),
   );
 }
 
