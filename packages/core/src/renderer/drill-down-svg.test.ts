@@ -173,6 +173,52 @@ system ECPlatform {
   });
 });
 
+// #4354: a bundle asked only the first system whether there was anything to draw.
+describe("system bundles when the first system is empty", () => {
+  const BUILDERS = [
+    ["buildDrillDownSvg", buildDrillDownSvg],
+    ["buildAllLayersSvg", buildAllLayersSvg],
+    ["buildAllViewsSvg", buildAllViewsSvg],
+  ] as const;
+  const LATER = "service Web { domain Orders { usecase Place {} } }";
+  const MODELS = [
+    ["a later system", `system Legacy {}\nsystem Shop { ${LATER} }`],
+    ["a second block of the same id", `system Legacy {}\nsystem Legacy { ${LATER} }`],
+    ["a top-level service", `system Legacy {}\n${LATER}`],
+  ] as const;
+
+  it.each(
+    BUILDERS.flatMap(([name, build]) => MODELS.map(([m, krs]) => [name, m, build, krs] as const)),
+  )("%s draws every level of %s", (_name, _model, build, krs) => {
+    const { svg } = build(Parser.parse(krs).value);
+    expect(svg).not.toContain("No diagram");
+    for (const id of ["Web", "Orders", "Place"]) expect(svg).toContain(`data-node-id="${id}"`);
+  });
+
+  it.each([BUILDERS[0], BUILDERS[2]])("%s links to levels it holds", (_name, build) => {
+    const { svg } = build(Parser.parse(MODELS[0][1]).value);
+    const ids = new Set([...svg.matchAll(/<g id="(krs-[^"]+)"/g)].map((m) => m[1]));
+    const links = [...svg.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]);
+    expect(links).toEqual(expect.arrayContaining(["krs-system-Web", "krs-system-Orders"]));
+    expect(links.filter((link) => !ids.has(link))).toEqual([]);
+  });
+
+  it("buildAllViewsSvg opens on the System tab, ahead of the other views", () => {
+    const krs = `${MODELS[0][1]}\norganization O { team T {} }`;
+    const { svg } = buildAllViewsSvg(Parser.parse(krs).value);
+    expect(opensOn(svg)).toEqual({ panes: ["system"], activeTab: "system" });
+    expect(svg).toContain('<a href="#krs-system-root"><g class="krs-tab krs-tab--system">');
+  });
+
+  it.each(BUILDERS)(
+    "%s still says there is no diagram when every system is empty",
+    (_name, build) => {
+      const { svg } = build(Parser.parse("system A {}\nsystem B {}").value);
+      expect(svg).toContain("No diagram");
+    },
+  );
+});
+
 describe("buildDrillDownSvg with top-level services", () => {
   it("renders an orphan service inside an Unassigned frame when no system wraps it", () => {
     const krsFile = Parser.parse(

@@ -215,6 +215,55 @@ system Web { service Front { Front -> Shop.Order } }`,
     expect(svg).not.toMatch(/<g opacity="0.28"><g data-edge-from="Web.Front"/);
   });
 
+  it("does not keep it lit for a facet that only the domain has", () => {
+    const svgWith = (domain: string) =>
+      compile(
+        `facet pii {}
+system Shop { user Buyer {} Buyer -> Order
+  service Order { domain ${domain} { facets pii } domain Pay {} Order -> Web.Front "asks" } }
+system Web { service Front { Front -> Shop.Order "calls" } }`,
+        { viewPath: ["Shop", "Order"], selectedFacets: ["pii"] },
+      ).svg;
+    const dimmed = (svg: string) => svg.match(/<g opacity="0.28"><g data-edge-from=/g)?.length;
+    expect(dimmed(svgWith("Item"))).toBe(3);
+    expect(dimmed(svgWith("Order"))).toBe(3);
+  });
+
+  it("reads the service's facets on a page without its system", () => {
+    const { svg } = compile(
+      `facet pii {}
+service Order { facets pii domain Order {} domain Pay {} }
+system Web { service Front { Front -> Order } }
+user Buyer {}`,
+      { viewPath: ["Order"], selectedFacets: ["pii"] },
+    );
+    expect(svg).not.toMatch(/<g opacity="0.28"><g data-edge-from=/);
+  });
+
+  it("says which end of an edge is on the frame, only where a card has the id", () => {
+    const marks = (domain: string) =>
+      [
+        ...compile(
+          `system Shop { user Buyer {} Buyer -> Order
+  service Order { domain ${domain} { ${domain} -> Pay } domain Pay {} Order -> Web.Front } }
+system Web { service Front { Front -> Shop.Order } }`,
+          { viewPath: ["Shop", "Order"] },
+        ).svg.matchAll(/data-edge-from="([^"]*)" data-edge-to="([^"]*)"([^>]*)/g),
+      ]
+        .map(([, from, to, rest]) => {
+          const end = /data-edge-frame-end="([^"]*)"/.exec(rest)?.[1] ?? "none";
+          return `${from} | ${to} | ${end}`;
+        })
+        .sort();
+    expect(marks("Order")).toEqual([
+      "Buyer | Order | to",
+      "Order | Pay | none",
+      "Order | Web.Front | from",
+      "Web.Front | Order | to",
+    ]);
+    expect(marks("Item").filter((mark) => !mark.endsWith("none"))).toEqual([]);
+  });
+
   const SRC = `
 system Shop {
   user Buyer {}

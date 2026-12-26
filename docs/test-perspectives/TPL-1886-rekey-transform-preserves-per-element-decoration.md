@@ -11,6 +11,8 @@ known_consumers:
 discovered_from:
   - issue: "#1886"
   - root_cause_file: "packages/core/src/renderer/group-collapse.ts:collapseGroups"
+  - issue: "#4356"
+  - root_cause_file: "packages/core/src/renderer/svg-renderer.ts:facetsFor"
 related_to:
   - TPL-1738
   - TPL-1666
@@ -89,6 +91,8 @@ TPL-1738 のチェックリストを全部通しても**すり抜ける**劣化�
 - `packages/core/src/renderer/category-collapse.test.ts` › `collapseCategories diff state on re-targeted edges (#1886)`
   （カテゴリ軸の単一踏襲・混在 `changed`・compare 外で何も記録しないこと。既存の 2 軸の fold を固定するだけで、
   新しい集約は覆わない）
+- `packages/core/src/compile/facet-collapsed-card.test.ts`（畳んだ stub が facet のリングを和集合で保つ。fold の結果は
+  正しく、描画側の lookup が stub の path で引いて miss していた — #4356。`compile` の SVG まで見ないと落ちない）
 
 ## 派生元 spec
 

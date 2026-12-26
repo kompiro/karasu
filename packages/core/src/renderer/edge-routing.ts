@@ -343,6 +343,8 @@ export function renderEdge(
     {
       "data-edge-from": edge.from,
       "data-edge-to": edge.to,
+      // Which end is on the frame of the service, where a card has its id too (#4345).
+      "data-edge-frame-end": edge.frameEnd?.sharesId ? edge.frameEnd.side : undefined,
       "data-edge-kind": edge.kind,
       "data-edge-canonical-id": edge.canonicalId,
       "data-edge-index": markIndex,
