@@ -182,6 +182,20 @@ describe("renderDeploy", () => {
       expect(renderDeploy(slice, shapeStyles, "shape")).not.toMatch(ICON_GLYPH);
     });
 
+    /** Width and height of every unit's card: the first rect of its node group. */
+    function cardSizes(svg: string): Array<{ width: number; height: number }> {
+      return svg
+        .split("data-node-id=")
+        .slice(1)
+        .map((group) => {
+          const tag = /<rect\s[^>]*>/.exec(group)?.[0] ?? "";
+          return {
+            width: Number(/\bwidth="([^"]*)"/.exec(tag)?.[1]),
+            height: Number(/\bheight="([^"]*)"/.exec(tag)?.[1]),
+          };
+        });
+    }
+
     // A deploy card is measured from its text in icon mode too, so it can
     // be wider than the icon's 160 and shorter or taller than its 100.
     it("draws every unit's icon at native size, whatever its card measures (#4358)", () => {
@@ -197,6 +211,11 @@ describe("renderDeploy", () => {
       const scales = [...svg.matchAll(/ scale\(([^)]*)\)/g)].map((m) => m[1]);
 
       expect(scales).toEqual(units.map(() => "1, 1"));
+
+      const shapeCards = cardSizes(renderDeploy(slice, iconStyles, "shape"));
+      expect(shapeCards).toHaveLength(units.length);
+      expect(Math.max(...shapeCards.map((c) => c.width))).toBeGreaterThan(160);
+      expect(cardSizes(svg)).toEqual(shapeCards);
     });
   });
 

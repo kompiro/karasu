@@ -67,7 +67,7 @@ type: product
   > ✅ Automated — 同 describe › seats the label beside the pictogram on the short card, as on the tall one (#4358)
   > ✅ Automated — `packages/core/src/renderer/deploy-renderer.test.ts` › renderDeploy > icon mode > draws every unit's icon at native size, whatever its card measures (#4358)
 
-- [x] AT-I: `displayMode` を通す全エントリポイントで、icon mode が固定カード・shape mode が測ったカードを描く（枠の有無はモードの判別にならなくなったので、判別子は寸法に移した）
+- [x] AT-I: `displayMode` を通し system 図のカードを描く全エントリポイントで、icon mode が固定カード・shape mode が測ったカードを描く（枠の有無はモードの判別にならなくなったので、判別子は寸法に移した）
 
   > ✅ Automated — `packages/core/src/displaymode-meta.test.ts` › meta: every displayMode-consuming SVG entry point threads displayMode › $name draws the fixed icon card in icon mode and a measured card in shape mode
 
