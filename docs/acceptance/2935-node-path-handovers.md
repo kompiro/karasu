@@ -6,7 +6,6 @@ type: product
 
 - **日付**: 2026-12-25
 - **関連 Issue**: [#2935](https://github.com/kompiro/karasu/issues/2935)
-- **設計 (Design Doc)**: [node-path-handovers.md](../design/node-path-handovers.md)
 - **Related TPLs**: [TPL-2818](../test-perspectives/TPL-2818-cross-view-handover-carries-receiver-id-space.md)（ビューをまたぐ手渡しは受け手の id 空間で）、[TPL-2920](../test-perspectives/TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md)（同じ id のカードが 2 枚あるときの着地点）、[TPL-1583](../test-perspectives/TPL-1583-migration-priority-index-winner.md)（bare id の勝者は変えない）
 - **対象ファイル**: `packages/app/src/utils/node-card.ts`（ノードのパスとカードの突き合わせ）、`packages/app/src/hooks/`（アウトライン・ジャンプ・ホストのカーソル・ビューの間の移動）、`packages/core/src/view/declared-node.ts`（宣言したファイルの中の行）、`packages/core/src/view/deploy-view-extract.ts`（コンテナが realize するノードのパス）、`packages/lsp/src/` と `packages/vscode/src/`（カーソルとジャンプ）
 
@@ -89,7 +88,7 @@ deploy prod { oci b { realizes Admin.Api } }
 
 - [x] AT-N: カーソルのあるファイルに切り替えた直後でも、コンパイルが終わればそのノードが光る。利用者がハイライトを消した後は光り直さない
 
-  > ✅ Automated — `packages/app/src/viewer/mount-viewer.test.tsx` › `keeps the highlight when the host switches to the file the cursor is in (#2935)` ／ `packages/app/src/hooks/useHostHighlight.test.ts` › `does not light it again once the user has %s it`
+  > ✅ Automated — `packages/app/src/viewer/mount-viewer.test.tsx` › `keeps the highlight when the host switches to the file the cursor is in (#2935)` ／ `packages/app/src/hooks/useHostHighlight.test.ts` › `does not light it again once the user has %s it` ／ … › `lights it again when opening the file cleared it, and corrects it after the compile (#2935)`
 
 ## 手動確認
 

@@ -17,7 +17,7 @@ type: product
   - `packages/app/src/components/PreviewPane.tsx`（click delegation が path で引く）
   - `packages/app/src/viewer/vscode/main.tsx`（#3312 以降 VS Code の preview は app の viewer。drill と詳細パネルの path lookup は `PreviewPane` が持つ）
 
-> 2 つの system が同じ bare id の service を持つと、ルートビューは後の system のカードで前の system のカードを上書きし、枠が空になっていた。merge の key を (system, id) にして両方描く。要素の id（`data-node-id`）は bare id のまま、各カードに `data-node-path`（`Shop.Api`、ADR-2714 の `nodePathRefId` 形）を足し、app と VS Code のドリルと詳細パネルはそれで自分のノードに着く。bare id だけを運ぶ hand-over（ハイライト・アウトライン・permalink）の着地は変えず、仕様として書く（#2935 で path 化）。
+> 2 つの system が同じ bare id の service を持つと、ルートビューは後の system のカードで前の system のカードを上書きし、枠が空になっていた。merge の key を (system, id) にして両方描く。要素の id（`data-node-id`）は bare id のまま、各カードに `data-node-path`（`Shop.Api`、ADR-2714 の `nodePathRefId` 形）を足し、app と VS Code のドリルと詳細パネルはそれで自分のノードに着く。bare id だけを運ぶ hand-over（permalink と、hash から復元したハイライト）の着地は変えず、仕様として書く。アウトラインなどはノードのパスを運ぶ（#2935）。
 
 ## 受け入れ条件
 
@@ -99,7 +99,7 @@ type: product
 
 permalink と hash は `nodePathIndex` の勝者に、hash から復元したハイライトは DOM 順で最初の `data-node-id` 要素に着く。`node-id-multiple-locations` がその状態を作者に伝える。アウトライン、エディタへのジャンプ、VS Code のカーソル、deploy コンテナのクリックはノードのパスを運ぶようになった（[AT-2935](2935-node-path-handovers.md)）。
 
-- [x] AT-O: system ペインのハイライトは `data-node-id` を 1 属性で引く（最初の要素に着く）
+- [x] AT-O: system ペインで、パスの無いハイライト（hash から復元したもの）は `data-node-id` を 1 属性で引く（最初の要素に着く）
 
   > ✅ Automated — `packages/app/src/components/PreviewPane.test.tsx` › highlightedNodeId › does not fall back to the container when matching data-node-id (#2818)
 

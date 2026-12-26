@@ -20,6 +20,7 @@ function setup() {
     highlight,
     highlightedNodeId: null as string | null,
     highlightedNodePath: null as string | null,
+    viewResets: 0,
     nodeFileIndexByPath: indexOf("Admin.Api"),
     orgFileIndexByPath: new Map<string, string>(),
     systems: [],
@@ -57,4 +58,14 @@ it.each([
   // The next request does.
   rerender({ ...lit, nodeFileIndexByPath: indexOf("Api"), highlight: { ...highlight, seq: 2 } });
   expect(paths()).toEqual(["Admin.Api", "Api"]);
+});
+
+it("lights it again when opening the file cleared it, and corrects it after the compile (#2935)", () => {
+  const { paths, rerender } = setup();
+  // SELECT_FILE clears the highlight before the new file is compiled.
+  rerender({ viewResets: 1 });
+  expect(paths()).toEqual(["Admin.Api", "Admin.Api"]);
+  const lit = { viewResets: 1, highlightedNodeId: "Api", highlightedNodePath: "Admin.Api" };
+  rerender({ ...lit, nodeFileIndexByPath: indexOf("Api") });
+  expect(paths()).toEqual(["Admin.Api", "Admin.Api", "Api"]);
 });

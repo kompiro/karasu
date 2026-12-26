@@ -165,10 +165,11 @@ describe("useOutline — onActivateNode (double click drill)", () => {
     // Of infra, a top-level one has a level.
     ["DB", ["Admin"], []],
     ["Q", ["__unassigned__"], ["Q"]],
+    ["Q", ["Admin"], []],
   ])("system: drills %s under %j to %j (#2935)", (nodeId, ancestors, path) => {
     const compiled = compile(
       `system Shop { client Api {} }
-       system Admin { user Buyer {} database DB { table T } service Api { domain Ord { usecase Api {} } } }
+       system Admin { user Buyer {} database DB { table T } queue Q {} service Api { domain Ord { usecase Api {} } } }
        service Api {} queue Q {}`,
       { diagramType: "system" },
     );

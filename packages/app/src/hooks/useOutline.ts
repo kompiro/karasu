@@ -130,9 +130,9 @@ export function useOutline({
           systemNodeMetadataByPath.get(nodePathRefId(path));
         if (!own) return false;
         if (LEVEL_KINDS.has(own.kind)) return true;
-        // Of the other kinds, those the id index holds (infra) have one.
-        const indexed = systemNodeMetadata.get(path[path.length - 1]);
-        return indexed?.viewPath !== undefined && indexed.kind === own.kind;
+        // Of the other kinds, a node the id index holds (top-level infra) has one.
+        const indexed = systemNodeMetadata.get(path[path.length - 1])?.viewPath;
+        return indexed !== undefined && modelPathRef(indexed) === modelPathRef(path);
       };
       while (row.length > 0 && !hasLevel(row)) row.pop();
       navigateViewPath(withoutUnassignedSegment(row));

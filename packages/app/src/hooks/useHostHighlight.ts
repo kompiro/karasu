@@ -11,6 +11,8 @@ interface UseHostHighlightArgs {
   /** What is lit now. */
   highlightedNodeId: string | null;
   highlightedNodePath: string | null;
+  /** How often the view started over, which clears the highlight too. */
+  viewResets: number;
   nodeFileIndexByPath: ReadonlyMap<string, string>;
   orgFileIndexByPath: ReadonlyMap<string, string>;
   systems: readonly SystemNode[];
@@ -26,13 +28,16 @@ export function useHostHighlight({
   highlight,
   highlightedNodeId,
   highlightedNodePath,
+  viewResets,
   nodeFileIndexByPath,
   orgFileIndexByPath,
   systems,
   dispatch,
 }: UseHostHighlightArgs): void {
   const current = useLatestRef({ highlightedNodeId, highlightedNodePath });
-  const sent = useRef<{ highlight: object; nodePath: string | null } | null>(null);
+  const sent = useRef<{ highlight: object; nodePath: string | null; viewResets: number } | null>(
+    null,
+  );
   useEffect(() => {
     if (!highlight) return;
     const { nodeId, attribute, declaredAt } = highlight;
@@ -47,19 +52,20 @@ export function useHostHighlight({
       null;
     // A request made just after the host switched files or edited one meets the
     // model before it, so a later compile corrects the path. It must not light
-    // again what the user has cleared or replaced since.
-    if (sent.current?.highlight === highlight) {
+    // again what the user has cleared or replaced since; what opening the file
+    // itself cleared, it does.
+    if (sent.current?.highlight === highlight && sent.current.viewResets === viewResets) {
       const lit = current.current;
       const untouched =
         lit.highlightedNodeId === nodeId && lit.highlightedNodePath === sent.current.nodePath;
       if (!untouched || nodePath === sent.current.nodePath) return;
     }
-    sent.current = { highlight, nodePath };
+    sent.current = { highlight, nodePath, viewResets };
     dispatch({
       type: "SET_HIGHLIGHTED_NODE",
       nodeId,
       highlightAttribute: attribute,
       nodePath: nodePath ?? undefined,
     });
-  }, [highlight, nodeFileIndexByPath, orgFileIndexByPath, systems, current, dispatch]);
+  }, [highlight, viewResets, nodeFileIndexByPath, orgFileIndexByPath, systems, current, dispatch]);
 }
