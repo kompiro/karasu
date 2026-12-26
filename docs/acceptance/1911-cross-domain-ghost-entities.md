@@ -103,8 +103,8 @@ system Shop {
 
   > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `two foreign entities whose short names are equal (#3490)` › `joins each relation, in both directions, to the entity it names`
 
-- [ ] Where the domains of two services have one label (or, without a label, one id), the
-      line under each ghost puts the service first: `(Web › Account)` and `(Back › Account)`
+- [ ] Where the domains of two services have one label (or, without a label, one id) and the
+      services have different ones, the line under each ghost puts the service first: `(Web › Account)` and `(Back › Account)`
       in the model above. It does so whether or not the entities have labels of their own.
       A frame around several ghosts of one domain has the same text as its title
 
@@ -120,10 +120,11 @@ system Shop {
 
   > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `two foreign entities whose short names are equal (#3490)` › `keeps the bare label for a top-level domain, and never names the internal system`
 
-- [ ] Two domains of one service that share a label keep that label alone, because the service
-      would not tell them apart
+- [ ] Two domains that share a label keep it alone where the label of their service is the same
+      too (one service, or two of one label) and no third domain of that label is in another,
+      because the service would not tell them apart
 
-  > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `two foreign entities whose short names are equal (#3490)` › `leaves the domain alone where the service would not tell the two apart`
+  > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `two foreign entities whose short names are equal (#3490)` › `leaves the domain alone where the service would not tell the two apart` / `does the same for two services of one label, until a third one differs`
 
 - [ ] A line longer than its card does not run into the line of the next card, and the title
       of a frame stays inside the frame

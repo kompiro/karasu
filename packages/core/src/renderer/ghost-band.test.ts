@@ -20,7 +20,6 @@ import type { ContainerRect, LayoutNode, LayoutResult } from "./layout-types.js"
 import { placeGhostBand } from "./ghost-band.js";
 import { measureNode, type MeasureContext } from "./layout-measure.js";
 import { CONTAINER_PADDING, getLayoutConstants } from "./layout-constants.js";
-import { frameTitleWidth, subLabelWidth } from "./rendering-constants.js";
 import { resolvePalette } from "./palette.js";
 import type { ViewSlice } from "../view/view-slice.js";
 import {
@@ -169,6 +168,8 @@ describe("ghost band on the entity view (#2823)", () => {
   });
 
   // The service in front of the domain makes the line longer than the card (#3490).
+  // The widths are those Chromium draws, measured once, and not the estimate the
+  // band reserves by, which a test could not find too short (TPL-4087).
   it("keeps the lines under neighbouring cards apart, centred under their cards", () => {
     const { result } = layoutOf(
       `
@@ -185,10 +186,14 @@ system Shop {
 `,
       (systems) => extractEntityView(systems, ["Shop", "Sales", "Ordering"]),
     );
+    const drawn: Record<string, number> = {
+      "Customer facing web storefront › Account and membership": 275,
+      "Back office operations service › Account and membership": 268,
+    };
     const lines = [...result.nodes.values()]
       .filter((n) => n.subLabel !== undefined)
       .map((n) => {
-        const width = subLabelWidth(n.subLabel!);
+        const width = drawn[n.subLabel!];
         expect(width).toBeGreaterThan(n.width);
         return { left: n.x + n.width / 2 - width / 2, right: n.x + n.width / 2 + width / 2 };
       })
@@ -200,7 +205,23 @@ system Shop {
     expect(lines[1].right).toBeLessThan(outermost.x + outermost.width);
   });
 
-  it("makes a frame as wide as its title, with its cards in the middle", () => {
+  // Titles drawn at 12px bold: the English ones as Chromium measures them, the
+  // Japanese ones at 12px a glyph and 4px for each space and 8px for `›`.
+  it.each([
+    {
+      web: "Customer facing web storefront and mobile",
+      back: "Back office operations and support service",
+      account: "Account and membership management",
+      drawn: [574, 568],
+    },
+    {
+      web: "お客様向けのウェブストアとモバイルアプリ",
+      back: "バックオフィスの業務とサポートのサービス",
+      account: "アカウントと会員情報とお知らせ設定の管理",
+      drawn: [496, 496],
+    },
+  ])("makes a frame as wide as its title, with its cards in the middle ($web)", (labels) => {
+    const { web, back, account, drawn } = labels;
     const entities = "entity User {} entity Address {}";
     const { result } = layoutOf(
       `
@@ -211,20 +232,27 @@ system Shop {
     Order -> Shop.Back.Account.User
     Order -> Shop.Back.Account.Address
   } } }
-  service Web { label "Customer facing web storefront and mobile"
-    domain Account { label "Account and membership management" ${entities} } }
-  service Back { label "Back office operations and support service"
-    domain Account { label "Account and membership management" ${entities} } }
+  service Web { label "${web}"
+    domain Account { label "${account}" ${entities} } }
+  service Back { label "${back}"
+    domain Account { label "${account}" ${entities} } }
 }
 `,
       (systems) => extractEntityView(systems, ["Shop", "Sales", "Ordering"]),
     );
     const frames = result.containers.filter((c) => c.ghostBand !== undefined);
     expect(frames).toHaveLength(2);
-    for (const frame of frames) {
-      expect(frame.width).toBeGreaterThan(frameTitleWidth(frame.label));
+    for (const [i, name] of [web, back].entries()) {
+      const frame = frames.find((f) => f.label === `${name} › ${account}`)!;
+      // The title starts 12px inside the frame.
+      expect(frame.width).toBeGreaterThan(12 + drawn[i]);
       const cards = [...result.nodes.values()].filter(
-        (n) => n.ghost && n.x >= frame.x && n.x < frame.x + frame.width && n.y > frame.y,
+        (n) =>
+          n.ghost &&
+          n.x >= frame.x &&
+          n.x < frame.x + frame.width &&
+          n.y > frame.y &&
+          n.y < frame.y + frame.height,
       );
       expect(cards).toHaveLength(2);
       const left = Math.min(...cards.map((c) => c.x)) - frame.x;

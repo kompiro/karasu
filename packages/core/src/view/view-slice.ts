@@ -101,7 +101,7 @@ export interface GhostEntity {
   /**
    * Label of the domain that owns this entity, shown as the sub-label of the ghost
    * or as the title of its frame. Where another domain on the canvas shows the same
-   * label from another service, the service comes first (`Web › Account`).
+   * label from a service of another label, the service comes first (`Web › Account`).
    */
   parentDomainLabel: string;
   /**

@@ -1196,6 +1196,21 @@ system S {
         expect(labelsOf(krs, ["S", "X", "Main"])).toEqual(["Account", "Account"]);
       });
 
+      it("does the same for two services of one label, until a third one differs", () => {
+        const krs = (third: string) => `
+system S {
+  service X { domain Main { entity E { E -> S.Y.D.c  E -> S.Z.D.c ${third && "E -> S.W.D.c"} } } }
+  service Y { label "Shared" domain D { entity c {} } }
+  service Z { label "Shared" domain D { entity c {} } }
+  ${third}
+}
+`;
+        expect(labelsOf(krs(""), ["S", "X", "Main"])).toEqual(["D", "D"]);
+        expect(labelsOf(krs("service W { domain D { entity c {} } }"), ["S", "X", "Main"])).toEqual(
+          ["Shared › D", "Shared › D", "W › D"],
+        );
+      });
+
       it("keeps the bare label for a top-level domain, and never names the internal system", () => {
         const { value } = Parser.parse(`
 service X { domain D { entity c { c -> Main.E } } }
