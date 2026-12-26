@@ -524,8 +524,10 @@ What is drawn on that card depends on what the icon declares.
 
 An icon carrying text slots (`krs-label` / `krs-description`) is a **card
 design**: its body is a card of its own, with its own place for a label and a
-description. In **icon mode** the node is drawn on exactly that card, so the
-body is used whole and its slots carry the node's text. In **shape mode** the
+description. In **icon mode** the body is used whole and its slots carry the
+node's text. It is drawn at its native size from the card's top-left corner,
+never stretched to the card, so the pictogram and the label look the same on a
+short card (no description) as on a tall one. In **shape mode** the
 card is measured from the node's own text instead, so only the icon's
 pictogram (`<g class="krs-pictogram">`) is taken: it is drawn at its native
 size in the card's top-left padding corner, and the text is the same stack

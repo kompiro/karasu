@@ -714,8 +714,9 @@ system Test {
       undefined,
       "icon",
     );
-    // viewBox 160×100 into 160×56 node → scale(1, 0.56)
-    expect(svg).toContain("scale(1, 0.56)");
+    expect(svg).toMatch(/<rect[^>]*width="160"[^>]*height="56"/);
+    // The 160×100 card design keeps its native size on the shorter card (#4358)
+    expect(svg).toContain("scale(1, 1)");
   });
 
   it("truncates long label in icon mode", () => {

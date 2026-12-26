@@ -181,6 +181,23 @@ describe("renderDeploy", () => {
       expect(renderDeploy(slice, iconStyles, "icon")).toMatch(ICON_GLYPH);
       expect(renderDeploy(slice, shapeStyles, "shape")).not.toMatch(ICON_GLYPH);
     });
+
+    // A deploy card is measured from its text in icon mode too, so it is
+    // neither the icon's 160 wide nor its 100 tall.
+    it("draws every unit's icon at native size, whatever its card measures (#4358)", () => {
+      const slice = makeSlice();
+      const units = [...slice.containers.flatMap((c) => c.units), ...slice.unclassifiedUnits];
+      units[0].label = "Order API with a label wider than the icon card";
+      const iconStyles = resolveStyles(
+        [],
+        [getBuiltinStyleSheet(), getIconThemeStyleSheet()],
+        units,
+      );
+      const svg = renderDeploy(slice, iconStyles, "icon");
+      const scales = [...svg.matchAll(/ scale\(([^)]*)\)/g)].map((m) => m[1]);
+
+      expect(scales).toEqual(units.map(() => "1, 1"));
+    });
   });
 
   describe("light theme", () => {

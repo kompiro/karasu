@@ -13,7 +13,7 @@ type: product
   [TPL-2385](../test-perspectives/TPL-2385-attachment-follows-drawn-outline.md)（幾何は描画出力から読む）、
   [TPL-2234](../test-perspectives/TPL-2234-one-entity-one-appearance-resolver.md)（見た目の決定は 1 箇所）
 - **対象ファイル**:
-  - `packages/core/src/renderer/node-card.ts`（`renderNode` のテキスト分岐 / `iconBodyBox`）
+  - `packages/core/src/renderer/node-card.ts`（`renderNode` のテキスト分岐）/ `icon-body-box.ts`（`iconBodyBox`）
   - `packages/core/src/shapes/shape-registry.ts`（`pictogramGroup` / `PICTOGRAM_OFFSET`）
   - `packages/core/src/renderer/org-renderer.ts`（同じピクトグラム配置を共有）
   - `docs/spec/style.md` / `docs/spec/style.ja.md`（「How a `url()` icon is drawn」節）
@@ -65,9 +65,9 @@ type: product
 
   > ✅ Automated — 同ファイル › external icon card (#2696) > shape mode > centres a slot-less icon, which has no layout of its own to line up
 
-- [x] AT-H: icon mode は固定カードを本体で満たし、スロットに文字を載せたままである
+- [x] AT-H: icon mode は本体をまるごと描き、スロットに文字を載せたままである
 
-  > ✅ Automated — 同ファイル › external icon card (#2696) > icon mode is unchanged > puts both of the icon's text slots on the body they belong to
+  > ✅ Automated — 同ファイル › external icon card (#2696) > icon mode > puts both of the icon's text slots on the body they belong to
 
 - [x] AT-I: 組織図のアイコンカードのピクトグラム位置が変わらない（配置定数を共有しても退行しない）
 
