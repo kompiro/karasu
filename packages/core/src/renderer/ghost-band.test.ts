@@ -205,8 +205,9 @@ system Shop {
     expect(lines[1].right).toBeLessThan(outermost.x + outermost.width);
   });
 
-  // Titles drawn at 12px bold: the English ones as Chromium measures them, the
-  // Japanese ones at 12px a glyph and 4px for each space and 8px for `›`.
+  // Titles drawn at 12px bold, as Chromium measures them. The Japanese ones are
+  // 493px at full size, and 541px with IPAGothic in a diagram zoomed out to 0.46,
+  // where each glyph is rounded up to a whole pixel of the screen.
   it.each([
     {
       web: "Customer facing web storefront and mobile",
@@ -224,7 +225,7 @@ system Shop {
       web: "お客様向けのウェブストアとモバイルアプリ",
       back: "バックオフィスの業務とサポートのサービス",
       account: "アカウントと会員情報とお知らせ設定の管理",
-      drawn: [496, 496],
+      drawn: [541, 541],
     },
   ])("makes a frame as wide as its title, with its cards in the middle ($web)", (labels) => {
     const { web, back, account, drawn } = labels;

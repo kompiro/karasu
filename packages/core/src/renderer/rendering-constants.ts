@@ -102,11 +102,13 @@ export function estimateTextWidth(text: string, charWidth: number, cjkWidth?: nu
 /**
  * Width of a frame's title, which is drawn at 12px bold, wider than the regular
  * weight {@link CHAR_WIDTH} stands for. In Chromium's sans-serif a Latin glyph is
- * about 7.4px in prose and 8px in a PascalCase id, and a CJK glyph is 12px. A
- * title all in capitals is drawn wider than this.
+ * about 7.4px in prose and 8px in a PascalCase id, and a CJK glyph is 12px. Some
+ * Linux fonts round a glyph to whole pixels of the screen, so in a diagram zoomed
+ * out to half its size a CJK glyph takes up to 13px. A title all in capitals is
+ * drawn wider than this.
  */
 export function frameTitleWidth(label: string): number {
-  return estimateTextWidth(label, 8 / 0.8, 12);
+  return estimateTextWidth(label, 8 / 0.8, 13);
 }
 
 /** Font size of the line under a card, as a share of the card's label. */
