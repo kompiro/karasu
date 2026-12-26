@@ -132,6 +132,12 @@ karasu render examples/ja/ec-platform/01-system.krs | svgo - -o /tmp/ec-optimize
 ```
 
 - [ ] `/tmp/ec-optimized.svg` is created and is a smaller valid SVG
+- [x] With svgo's defaults, the bundle of all views keeps the target of every link: tabs, cards and Back buttons ([#4286](https://github.com/kompiro/karasu/issues/4286))
+> ✅ Automated — `packages/cli/src/svgo-pipe.e2e.test.ts` › `keeps the target of every link in the bundle`
+- [x] A bundle of one view or of one level is not empty after that pass
+> ✅ Automated — `packages/cli/src/svgo-pipe.e2e.test.ts` › `keeps the only view of a bundle: %s, %s`
+- [x] The tabs keep their colours, the open one and those without a view too
+> ✅ Automated — `packages/cli/src/svgo-pipe.e2e.test.ts` › `keeps the colours of the tab bar with %s of its tabs enabled`
 
 ### 10. Help output shows Examples section
 

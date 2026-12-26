@@ -165,7 +165,7 @@ test.describe("AT-0041 all-views bundled SVG (via AT-0043 popup)", () => {
 
     // The drilled level is the :target → shown; root level hidden.
     const storeLevel = popup.locator("#krs-system-Store");
-    expect(await storeLevel.evaluate((el) => getComputedStyle(el).display)).toBe("block");
+    expect(await storeLevel.evaluate((el) => getComputedStyle(el).display)).not.toBe("none");
     expect(
       await popup.locator("#krs-system-root").evaluate((el) => getComputedStyle(el).display),
     ).toBe("none");
@@ -179,7 +179,7 @@ test.describe("AT-0041 all-views bundled SVG (via AT-0043 popup)", () => {
     // parent level.
     await popup.goBack();
     await expect.poll(() => new URL(popup.url()).hash).toBe("#krs-system-Store");
-    expect(await storeLevel.evaluate((el) => getComputedStyle(el).display)).toBe("block");
+    expect(await storeLevel.evaluate((el) => getComputedStyle(el).display)).not.toBe("none");
 
     // Org drill-down: a team with sub-teams links to its level.
     await tabLink(popup, "org").click();
@@ -212,7 +212,7 @@ test.describe("AT-0041 all-views bundled SVG (via AT-0043 popup)", () => {
     await expect.poll(() => new URL(popup.url()).hash).toBe("#krs-system-root");
     expect(
       await popup.locator("#krs-system-root").evaluate((el) => getComputedStyle(el).display),
-    ).toBe("block");
+    ).not.toBe("none");
 
     await popup.close();
   });

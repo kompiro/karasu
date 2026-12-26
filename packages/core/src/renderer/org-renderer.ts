@@ -6,6 +6,7 @@ import {
   buildLegendFooter,
   el,
   escapeXml,
+  levelLink,
   truncateToWidth,
   renderIconCard,
   diffStateAttr,
@@ -481,7 +482,7 @@ function renderOrgViewIconMode(
           options,
         );
         const linkId = childLevelLink(item.node, slice, childLevelLinks);
-        return linkId ? el("a", { href: `#${linkId}` }, card) : card;
+        return linkId ? levelLink(linkId, {}, card) : card;
       }
       return renderMemberIconCard(
         item.node,
@@ -567,7 +568,7 @@ function renderOrgViewIconMode(
       options,
     );
     const linkId = childLevelLink(item.node, slice, childLevelLinks);
-    return linkId ? el("a", { href: `#${linkId}` }, card) : card;
+    return linkId ? levelLink(linkId, {}, card) : card;
   });
 
   return el(
@@ -625,7 +626,7 @@ export function renderOrgView(
       const { x, y } = cardPos(i);
       const card = renderTeamCard(team, x, y, style, slice.teamPaths?.get(team), options);
       const linkId = childLevelLink(team, slice, childLevelLinks);
-      return linkId ? el("a", { href: `#${linkId}` }, card) : card;
+      return linkId ? levelLink(linkId, {}, card) : card;
     });
 
     // Legend footer (Issue #887). Org view receives every legend block
@@ -684,7 +685,7 @@ export function renderOrgView(
             options,
           );
           const linkId = childLevelLink(child, slice, childLevelLinks);
-          return linkId ? el("a", { href: `#${linkId}` }, card) : card;
+          return linkId ? levelLink(linkId, {}, card) : card;
         },
       };
     });

@@ -63,6 +63,18 @@ export function el(tag: string, attrs: Attrs, ...children: string[]): string {
   return `<${tag}${attrStr}>${children.join("\n")}</${tag}>`;
 }
 
+/** Namespace of the prefix {@link levelLink} writes. The root of an svg with such links declares it. */
+export const XLINK_NS = "http://www.w3.org/1999/xlink";
+
+/**
+ * A link to a level of the same file. The target is written twice, because svgo's
+ * defaults delete a plain `href` from an `<a>` and keep `xlink:href` (#4286).
+ * Browsers follow either, and prefer `href`.
+ */
+export function levelLink(anchor: string, attrs: Attrs, ...children: string[]): string {
+  return el("a", { href: `#${anchor}`, "xlink:href": `#${anchor}`, ...attrs }, ...children);
+}
+
 export { escapeXml };
 
 /**

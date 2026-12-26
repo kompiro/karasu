@@ -45,6 +45,15 @@ system ECommerce {
 }
 `;
 
+/** The rules that hide every level but the one a fragment opens, or the root without one. */
+function expectLevelRules(svg: string): void {
+  expect(svg).toContain(".krs-view:not(.krs-root-level):not(:target) { display: none; }");
+  expect(svg).toContain(".krs-view:has(> .krs-anchor:target) { display: block; }");
+  expect(svg).toContain(
+    "svg:has(.krs-view:target, .krs-anchor:target) .krs-root-level:not(:target):not(:has(> .krs-anchor:target)) { display: none; }",
+  );
+}
+
 describe("buildDrillDownSvg", () => {
   it("returns placeholder for empty source", () => {
     const krsFile = Parser.parse("system Empty {}").value;
@@ -155,11 +164,7 @@ system ECPlatform {
     const krsFile = Parser.parse(TWO_LEVEL).value;
     const { svg } = buildDrillDownSvg(krsFile);
 
-    expect(svg).toContain(".krs-view { display: none; }");
-    expect(svg).toContain(
-      ".krs-view:target, .krs-view:has(> .krs-anchor:target) { display: block; }",
-    );
-    expect(svg).toContain(".krs-root-level { display: block; }");
+    expectLevelRules(svg);
   });
 
   it("each level has its own viewBox nested svg", () => {
@@ -407,11 +412,7 @@ organization Acme {
     const krsFile = Parser.parse(ORG_TWO_LEVEL).value;
     const { svg } = buildDrillDownSvgOrg(krsFile);
 
-    expect(svg).toContain(".krs-view { display: none; }");
-    expect(svg).toContain(
-      ".krs-view:target, .krs-view:has(> .krs-anchor:target) { display: block; }",
-    );
-    expect(svg).toContain(".krs-root-level { display: block; }");
+    expectLevelRules(svg);
   });
 });
 
@@ -979,11 +980,7 @@ system ECommerce {
     const krsFile = Parser.parse(SYSTEM_ONLY).value;
     const { svg } = buildAllViewsSvg(krsFile);
 
-    expect(svg).toContain(".krs-view { display: none; }");
-    expect(svg).toContain(
-      ".krs-view:target, .krs-view:has(> .krs-anchor:target) { display: block; }",
-    );
-    expect(svg).toContain(".krs-root-level { display: block; }");
+    expectLevelRules(svg);
   });
 
   it("outer SVG has numeric width and height attributes", () => {
