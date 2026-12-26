@@ -126,8 +126,9 @@ system Shop {
 
   > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `two foreign entities whose short names are equal (#3490)` › `leaves the domain alone where the service would not tell the two apart` / `does the same for two services of one label, until a third one differs`
 
-- [ ] A line longer than its card does not run into the line of the next card, and the title
-      of a frame stays inside the frame
+- [ ] In a diagram shown at half its size or larger, a line longer than its card does not run
+      into the line of the next card, and the title of a frame stays inside the frame. Below
+      that, a font that rounds its glyphs to whole pixels of the screen can draw them wider
 
   > ✅ Automated — `packages/core/src/renderer/ghost-band.test.ts` › `keeps the lines under neighbouring cards apart, centred under their cards` / `makes a frame as wide as its title, with its cards in the middle`
   > ✅ Automated — `packages/e2e/tests/at-1911-ghost-label-widths.spec.ts` › `the lines and the frame titles that name a service fit, as drawn (English)` / `the lines and the frame titles that name a service fit, as drawn (Japanese)`
