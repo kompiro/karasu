@@ -292,11 +292,14 @@ system S {
 
   it("sorts by the labels, not the ids", () => {
     const krs = `
-system S { service Shop {
-  domain A { label "Second" usecase A {} }
-  domain B { label "First" usecase B { label "y" } usecase C { label "x" } }
-} }`;
-    expect(rowsOf(krs)).toEqual(["S.Shop.B.C", "S.Shop.B.B", "S.Shop.A.A"]);
+system S {
+  service Api { label "Shop" domain D { usecase U {} } }
+  service Shop { label "Api"
+    domain A { label "Second" usecase A {} }
+    domain B { label "First" usecase B { label "y" } usecase C { label "x" } }
+  }
+}`;
+    expect(rowsOf(krs)).toEqual(["S.Shop.B.C", "S.Shop.B.B", "S.Shop.A.A", "S.Api.D.U"]);
   });
 
   it.each([
@@ -321,6 +324,20 @@ system S { service Shop {
       `system S1 { service X { domain A { usecase P {} usecase R {} } } }
 system S2 { service X { domain A { usecase Q {} } } }`,
       ["S1.X.A.P", "S1.X.A.R", "S2.X.A.Q"],
+    ],
+    [
+      "one service in two systems",
+      `system S1 { service X { domain A { usecase P {} } domain C { usecase R {} } } }
+system S2 { service X { domain B { usecase Q {} } } }`,
+      ["S1.X.A.P", "S1.X.C.R", "S2.X.B.Q"],
+    ],
+    [
+      "two ids that localeCompare holds equal",
+      `system S { service X {
+  domain "A" { label "L" usecase P {} usecase R {} }
+  domain "A\u200b" { label "L" usecase Q {} usecase T {} }
+} }`,
+      ["S.X.A.P", "S.X.A.R", "S.X.A\u200b.Q", "S.X.A\u200b.T"],
     ],
   ])("keeps the rows of each together where %s share a label", (_name, krs, order) => {
     expect(rowsOf(krs)).toEqual(order);

@@ -369,27 +369,26 @@ function dedup(arr: readonly string[]): string[] {
 }
 
 /**
- * What the rows sort by: the labels of the service, the domain and the usecase, in
- * the order of their columns. The service's id and the path above the usecase keep
- * the rows of one service or domain together where another has the same label.
+ * Rows sort by the labels of the service, the domain and the usecase, in the order
+ * of their columns. Where two services or two domains have one label, their paths
+ * keep the rows of each together.
  */
-function rowSortKeys(row: CrudMatrixRow): string[] {
-  return [
-    row.serviceLabel ?? row.serviceId ?? "",
-    row.serviceId ?? "",
-    row.domainLabel ?? row.domainId ?? "",
-    nodePathRefId(parseNodePathRefId(row.rowKey).slice(0, -1)),
-    row.label,
-  ];
+function compareRows(a: CrudMatrixRow, b: CrudMatrixRow): number {
+  const [pathA, pathB] = [a, b].map((row) => parseNodePathRefId(row.rowKey).slice(0, -1));
+  return (
+    (a.serviceLabel ?? a.serviceId ?? "").localeCompare(b.serviceLabel ?? b.serviceId ?? "") ||
+    // A service is the second segment, below its system.
+    compareIdentity(nodePathRefId(pathA.slice(0, 2)), nodePathRefId(pathB.slice(0, 2))) ||
+    (a.domainLabel ?? a.domainId ?? "").localeCompare(b.domainLabel ?? b.domainId ?? "") ||
+    compareIdentity(nodePathRefId(pathA), nodePathRefId(pathB)) ||
+    a.label.localeCompare(b.label)
+  );
 }
 
-function compareRows(a: CrudMatrixRow, b: CrudMatrixRow): number {
-  const keysOfB = rowSortKeys(b);
-  for (const [i, key] of rowSortKeys(a).entries()) {
-    const order = key.localeCompare(keysOfB[i]);
-    if (order !== 0) return order;
-  }
-  return 0;
+/** By code unit: `localeCompare` answers 0 for some strings that differ. */
+function compareIdentity(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
 }
 
 const INFRA_ORDER: Record<InfraKind, number> = { database: 0, queue: 1, storage: 2 };
