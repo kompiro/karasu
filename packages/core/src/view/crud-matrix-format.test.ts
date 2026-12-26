@@ -78,6 +78,25 @@ system S {
     expect(md).toContain("| a\\|b | Bill\\|Pay | R | 0 | 1 | 0 | 0 |");
   });
 
+  it.each([
+    ["LF", "\n"],
+    ["CRLF", "\r\n"],
+  ])("puts a space for a line break (%s) in a label, so the row stays one line", (_name, eol) => {
+    const krs = `
+system S {
+  service Svc { domain D { label "Bill${eol}Pay" usecase U { label "a${eol}b" resource DB.T { operations read } } } }
+  database DB { table T { label "x${eol}y" } }
+}
+`;
+    const matrix = extractCrudMatrix(Parser.parse(krs).value.systems);
+    // The label holds the break itself, so the space is the formatter's.
+    expect(matrix.rows[0].label).toBe(`a${eol}b`);
+    const lines = formatMatrixAsMarkdown(matrix).trimEnd().split(/\r|\n/);
+    expect(lines[0]).toBe("| usecase \\ resource | domain | x y | ΣC | ΣR | ΣU | ΣD |");
+    expect(lines[2]).toBe("| a b | Bill Pay | R | 0 | 1 | 0 | 0 |");
+    expect(lines).toHaveLength(7);
+  });
+
   it("gives every line as many cells as the header has", () => {
     const md = formatMatrixAsMarkdown(
       extractCrudMatrix(Parser.parse(SAME_LABEL_KRS).value.systems),

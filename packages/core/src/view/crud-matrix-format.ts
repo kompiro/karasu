@@ -138,9 +138,14 @@ export function formatMatrixAsCsv(
   return lines.join("\n") + "\n";
 }
 
-/** One table row. A `|` in a label would end its cell, so it is escaped. */
+/** One table row. */
 function markdownRow(cells: readonly string[]): string {
-  return `| ${cells.map((c) => c.replace(/\|/g, "\\|")).join(" | ")} |`;
+  return `| ${cells.map(markdownCell).join(" | ")} |`;
+}
+
+/** A line break in a label would end the row, and a `|` its cell. */
+function markdownCell(text: string): string {
+  return text.replace(/\r\n?|\n/g, " ").replace(/\|/g, "\\|");
 }
 
 function csvEscape(value: string): string {
