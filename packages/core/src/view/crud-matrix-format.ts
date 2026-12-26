@@ -58,8 +58,8 @@ export function formatMatrixAsMarkdown(
   const headerSep = headerCells.map(() => "---");
 
   const lines: string[] = [];
-  lines.push(`| ${headerCells.join(" | ")} |`);
-  lines.push(`| ${headerSep.join(" | ")} |`);
+  lines.push(markdownRow(headerCells));
+  lines.push(markdownRow(headerSep));
 
   for (const row of matrix.rows) {
     const cells: string[] = [row.label, row.domainLabel ?? ""];
@@ -71,7 +71,7 @@ export function formatMatrixAsMarkdown(
       const t = matrix.rowTotals.get(row.rowKey);
       cells.push(...(t ? tallyRow(t) : emptyTallyRow()));
     }
-    lines.push(`| ${cells.join(" | ")} |`);
+    lines.push(markdownRow(cells));
   }
 
   if (opts.showTotals && matrix.columns.length > 0) {
@@ -82,7 +82,7 @@ export function formatMatrixAsMarkdown(
         cells.push(t ? String(t[verb]) : "");
       }
       cells.push(...emptyTallyRow());
-      lines.push(`| ${cells.join(" | ")} |`);
+      lines.push(markdownRow(cells));
     }
   }
 
@@ -136,6 +136,11 @@ export function formatMatrixAsCsv(
   }
 
   return lines.join("\n") + "\n";
+}
+
+/** One table row. A `|` in a label would end its cell, so it is escaped. */
+function markdownRow(cells: readonly string[]): string {
+  return `| ${cells.map((c) => c.replace(/\|/g, "\\|")).join(" | ")} |`;
 }
 
 function csvEscape(value: string): string {

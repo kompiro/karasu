@@ -66,6 +66,18 @@ describe("formatMatrixAsMarkdown", () => {
     expect(md).toContain("| Accept an order | Orders (new) | R |");
   });
 
+  it("escapes a pipe in a label, so the row keeps its cells", () => {
+    const krs = `
+system S {
+  service Svc { domain D { label "Bill|Pay" usecase U { label "a|b" resource DB.T { operations read } } } }
+  database DB { table T { label "x|y" } }
+}
+`;
+    const md = formatMatrixAsMarkdown(extractCrudMatrix(Parser.parse(krs).value.systems));
+    expect(md).toContain("| usecase \\ resource | domain | x\\|y | ΣC |");
+    expect(md).toContain("| a\\|b | Bill\\|Pay | R | 0 | 1 | 0 | 0 |");
+  });
+
   it("gives every line as many cells as the header has", () => {
     const md = formatMatrixAsMarkdown(
       extractCrudMatrix(Parser.parse(SAME_LABEL_KRS).value.systems),

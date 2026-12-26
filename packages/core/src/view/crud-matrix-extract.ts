@@ -33,7 +33,8 @@ export interface CrudMatrixRow {
   serviceLabel: string | undefined;
   /**
    * The domain holding the usecase. Every output prints `domainLabel` in a
-   * column of its own, so rows whose `label` is the same can be told apart.
+   * column of its own, so rows whose `label` is the same can be told apart by
+   * their domain. Two domains with one label, in two services, still read alike.
    */
   domainId: string | undefined;
   domainLabel: string | undefined;
