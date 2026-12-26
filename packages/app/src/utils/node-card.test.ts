@@ -208,8 +208,9 @@ describe("modelPathOfDeclaration", () => {
     ["Admin.Shared", "/shared.krs"],
   ]);
   const orgs = new Map([["B.T", "/org.krs"]]);
+  const systems = new Set(["Shop", "Admin"]);
   const model = (filePath: string, ...segments: string[]) =>
-    modelPathOfDeclaration({ filePath, path: { tree: "model", segments } }, files, orgs);
+    modelPathOfDeclaration({ filePath, path: { tree: "model", segments } }, files, orgs, systems);
 
   it("finds the node an imported top-level service became, by its file", () => {
     expect(model("/admin.krs", "Api")).toBe("Admin.Api");
@@ -227,9 +228,9 @@ describe("modelPathOfDeclaration", () => {
       ["Admin.Api", "/index.krs"],
     ]);
     const stub = { tree: "model" as const, segments: ["Shop", "Api"] };
-    expect(modelPathOfDeclaration({ filePath: "/index.krs", path: stub }, filled, orgs)).toBe(
-      "Shop.Api",
-    );
+    expect(
+      modelPathOfDeclaration({ filePath: "/index.krs", path: stub }, filled, orgs, systems),
+    ).toBe("Shop.Api");
   });
 
   it("keeps to the cursor's file where another file's top-level node has the same path", () => {
@@ -238,9 +239,22 @@ describe("modelPathOfDeclaration", () => {
       ["Admin.Api", "/admin.krs"],
     ]);
     const api = { tree: "model" as const, segments: ["Api"] };
-    expect(modelPathOfDeclaration({ filePath: "/admin.krs", path: api }, both, orgs)).toBe(
+    expect(modelPathOfDeclaration({ filePath: "/admin.krs", path: api }, both, orgs, systems)).toBe(
       "Admin.Api",
     );
+  });
+
+  it("names none for a top-level node the model took from another file", () => {
+    // The cursor's file declares its own `Hidden`, which the entry did not import.
+    const entry = new Map([
+      ["Hidden", "/index.krs"],
+      ["Hidden.Part", "/index.krs"],
+      ["Included", "/lib.krs"],
+    ]);
+    for (const segments of [["Hidden"], ["Hidden", "Part"]]) {
+      const declaredAt = { filePath: "/lib.krs", path: { tree: "model" as const, segments } };
+      expect(modelPathOfDeclaration(declaredAt, entry, orgs, systems)).toBeNull();
+    }
   });
 
   it("looks a team up in the org tree only", () => {
@@ -249,6 +263,7 @@ describe("modelPathOfDeclaration", () => {
         { filePath: "/org.krs", path: { tree: "org", segments } },
         files,
         orgs,
+        systems,
       );
     expect(team("B", "T")).toBe("B.T");
     expect(team("Shop", "Api")).toBeNull();

@@ -150,6 +150,7 @@ export function modelPathOfDeclaration(
   { path, filePath }: DeclaredAt,
   fileByModelPath: ReadonlyMap<string, string>,
   fileByOrgPath: ReadonlyMap<string, string>,
+  systemIds: ReadonlySet<string>,
 ): string | null {
   if (path.tree === "org") {
     const ref = nodePathRefId(path.segments);
@@ -160,9 +161,16 @@ export function modelPathOfDeclaration(
     .map(([ref]) => ({ ref, path: parseNodePathRefId(ref) }));
   const closest = closestPaths(path.segments, declaredHere);
   // A stub that an import fills is filed under the import's file, so its own
-  // path is looked up too, unless a node of this file holds the whole path.
+  // path is looked up too, unless a node of this file holds the whole path. Only
+  // below a system, which files declare together: two top-level nodes of one path
+  // are two nodes.
   const own = nodePathRefId(path.segments);
-  if (fileByModelPath.has(own) && !closest.some((node) => endsWith(node.path, path.segments))) {
+  const shared = path.segments.length > 1 && systemIds.has(path.segments[0]);
+  if (
+    shared &&
+    fileByModelPath.has(own) &&
+    !closest.some((node) => endsWith(node.path, path.segments))
+  ) {
     return own;
   }
   return closest.length === 1 ? closest[0].ref : null;

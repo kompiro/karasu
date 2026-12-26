@@ -1,4 +1,5 @@
 import { useEffect, useRef, type Dispatch } from "react";
+import type { SystemNode } from "@karasu-tools/core";
 import type { AppAction } from "../state/app-reducer.js";
 import { modelPathOfDeclaration } from "../utils/node-card.js";
 import type { ViewerHostState } from "../viewer/viewer-controller.js";
@@ -12,6 +13,7 @@ interface UseHostHighlightArgs {
   highlightedNodePath: string | null;
   nodeFileIndexByPath: ReadonlyMap<string, string>;
   orgFileIndexByPath: ReadonlyMap<string, string>;
+  systems: readonly SystemNode[];
   dispatch: Dispatch<AppAction>;
 }
 
@@ -26,6 +28,7 @@ export function useHostHighlight({
   highlightedNodePath,
   nodeFileIndexByPath,
   orgFileIndexByPath,
+  systems,
   dispatch,
 }: UseHostHighlightArgs): void {
   const current = useLatestRef({ highlightedNodeId, highlightedNodePath });
@@ -34,7 +37,13 @@ export function useHostHighlight({
     if (!highlight) return;
     const { nodeId, attribute, declaredAt } = highlight;
     const nodePath =
-      (declaredAt && modelPathOfDeclaration(declaredAt, nodeFileIndexByPath, orgFileIndexByPath)) ??
+      (declaredAt &&
+        modelPathOfDeclaration(
+          declaredAt,
+          nodeFileIndexByPath,
+          orgFileIndexByPath,
+          new Set(systems.map(({ id }) => id)),
+        )) ??
       null;
     // A request made just after the host switched files or edited one meets the
     // model before it, so a later compile corrects the path. It must not light
@@ -52,5 +61,5 @@ export function useHostHighlight({
       highlightAttribute: attribute,
       nodePath: nodePath ?? undefined,
     });
-  }, [highlight, nodeFileIndexByPath, orgFileIndexByPath, current, dispatch]);
+  }, [highlight, nodeFileIndexByPath, orgFileIndexByPath, systems, current, dispatch]);
 }

@@ -22,6 +22,7 @@ function setup() {
     highlightedNodePath: null as string | null,
     nodeFileIndexByPath: indexOf("Admin.Api"),
     orgFileIndexByPath: new Map<string, string>(),
+    systems: [],
   };
   const hook = renderHook((props) => useHostHighlight({ ...props, dispatch }), { initialProps });
   return {

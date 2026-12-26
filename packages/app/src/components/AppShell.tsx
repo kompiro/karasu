@@ -283,6 +283,7 @@ export function AppShell({
     highlightedNodePath,
     nodeFileIndexByPath,
     orgFileIndexByPath,
+    systems: views.system.resolvedSystems,
     dispatch,
   });
 
