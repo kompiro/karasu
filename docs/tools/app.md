@@ -315,7 +315,11 @@ assisted by:
   its level. From the keyboard, **Space** highlights the focused node and **Enter**
   opens its level. A node with no level of its own opens the one it is drawn on.
   **Drill Into Highlighted Node** in the command palette does the same for the node
-  that is highlighted.
+  that is highlighted. **Shift+Enter** opens the node's detail panel (its description,
+  its links, the jump to its definition) and moves focus into it, and **Esc** closes it
+  and gives focus back. **Show Details of Highlighted Node** in the command palette opens
+  the same panel. Only the System view opens it this way: in Deploy and Org the key
+  highlights the node.
 
 The edit pane also has a **Settings** tab. It holds the preferences that
 outlive a single diagram: **Language**, **Theme**, and **Display**.
@@ -361,6 +365,7 @@ reached the same way and share that limitation.
 | `Ctrl/Cmd+Shift+E`          | Show the Files tree (playground)                      |
 | `Ctrl/Cmd+Shift+O`          | Show the Outline (playground)                         |
 | `Space` / `Enter`           | In the Outline: highlight the node / open its level   |
+| `Shift+Enter`               | In the Outline: open the node's detail panel          |
 | `Shift+Alt+F`               | Format the current `.krs` file (playground)           |
 
 ## See also

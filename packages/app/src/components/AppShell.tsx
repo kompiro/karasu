@@ -26,7 +26,7 @@ import { useSnapshotAutoCapture } from "../hooks/useSnapshotAutoCapture.js";
 import { useBreadcrumbs } from "../hooks/useBreadcrumbs.js";
 import { useJumpToEditor } from "../hooks/useJumpToEditor.js";
 import { useCrossNavigation } from "../hooks/useCrossNavigation.js";
-import { useDrillIntoHighlight } from "../hooks/useDrillIntoHighlight.js";
+import { useHighlightedNodeCommands } from "../hooks/useHighlightedNodeCommands.js";
 import { useHostHighlight } from "../hooks/useHostHighlight.js";
 import { useViewSvg } from "../hooks/useViewSvg.js";
 import { useTheme } from "../theme/index.js";
@@ -34,6 +34,7 @@ import { useStyleSource } from "../hooks/useStyleSource.js";
 import { useEditorDocument } from "../hooks/useEditorDocument.js";
 import { useEdgeDirectionWriter } from "../hooks/useEdgeDirectionWriter.js";
 import { useOutline } from "../hooks/useOutline.js";
+import { useNodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
 import { usePreviewContextValue } from "../hooks/usePreviewContextValue.js";
 import { useOrgDisplayMode } from "../hooks/useOrgDisplayMode.js";
 import { DiffModeBanner } from "./DiffModeBanner.js";
@@ -304,6 +305,7 @@ export function AppShell({
   const nodeMetadataByPath =
     activeView === "deploy" ? NO_NODE_METADATA_BY_PATH : views.system.nodeMetadataByPath;
 
+  const details = useNodeDetailsRequest(navigateViewPath, isEntityViewOpen || isAllLayersOpen);
   const outline = useOutline({
     activeView,
     deployTree: views.deploy.deployTree,
@@ -311,13 +313,15 @@ export function AppShell({
     resolvedSystems: views.system.resolvedSystems,
     dispatch,
     navigateViewPath,
+    askForDetails: details.ask,
   });
-  useDrillIntoHighlight({
+  useHighlightedNodeCommands({
     nodes: outline.nodes,
     highlightedNodeId,
     highlightedNodePath,
     highlightAttribute,
     onActivateNode: outline.onActivateNode,
+    onShowDetails: outline.onShowDetails,
   });
 
   const { handleEditorChange, settleSaves, handleFormat, handleTidyStyle, isStyleFile } =
@@ -451,6 +455,7 @@ export function AppShell({
     highlightedNodePath,
     nodeMetadata,
     nodeMetadataByPath,
+    detailsRequest: details.request,
     // Passed straight through (#2015 point 8) — `usePreviewContextValue`'s arg
     // types are `Pick<...ViewBundle, ...>` slices of these same bundles, so
     // the extra fields each bundle carries (e.g. `nodeMetadata`) are simply
@@ -520,6 +525,7 @@ export function AppShell({
                 highlightedNodePath={highlightedNodePath}
                 onSelectNode={outline.onSelectNode}
                 onActivateNode={outline.onActivateNode}
+                onShowDetails={outline.onShowDetails}
               />
             ) : undefined
           }

@@ -8,7 +8,7 @@ type: product
 - **関連 Issue**: [#3082](https://github.com/kompiro/karasu/issues/3082)
 - **関連 ADR**: [ADR-1408](../adr/1408-app-outline-view.md)（アウトラインの 1 クリックとダブルクリック）、[ADR-1421](../adr/1421-app-command-palette.md)（コマンドパレット）
 - **Related TPLs**: [TPL-1419](../test-perspectives/TPL-1419-global-shortcut-text-input-inhibition.md)（キーはアウトラインの行にフォーカスがあるときだけ効き、コマンドはパレット専用なので、入力中のキーを奪わない）、[TPL-2920](../test-perspectives/TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md)（同じ id のノードが 2 つあるときの着地点）
-- **対象ファイル**: `packages/app/src/components/OutlineView.tsx`（行のキー）、`packages/app/src/hooks/useDrillIntoHighlight.ts`（コマンド）
+- **対象ファイル**: `packages/app/src/components/OutlineView.tsx`（行のキー）、`packages/app/src/hooks/useHighlightedNodeCommands.ts`（コマンド）
 
 > 階層を降りる手段は、カードのクリックとアウトラインのダブルクリックだけで、キーボードには無かった。Enter は開く、Space は選ぶ、という WAI-ARIA の tree の割り当てにそろえる。Enter はこれまで Space と同じくハイライトだけをしていた。
 
@@ -28,7 +28,7 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-3082-outline-keyboard-drill.spec.ts` › `the palette opens the level of the highlighted node (AT-C)`
 
-  > ✅ Automated — `packages/app/src/hooks/useDrillIntoHighlight.test.tsx` › `activates the row of the highlighted node, among rows of one id (#3082)` ／ … › `does nothing without a highlight, or for one that names no row`
+  > ✅ Automated — `packages/app/src/hooks/useHighlightedNodeCommands.test.tsx` › `activates the row of the highlighted node, among rows of one id (#3082)` ／ … › `does nothing without a highlight, or for one that names no row`
 
 - [x] AT-D: マウスの動きは変わらない（1 クリックでハイライト、ダブルクリックで階層を開く）。ダブルクリックは、画面にある階層より 2 段以上深いノードでも、途中で止まらずにその階層を開く
 

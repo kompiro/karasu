@@ -46,6 +46,7 @@ export function PreviewColumn() {
     orgView,
     nodeMetadata,
     nodeMetadataByPath,
+    detailsRequest,
     deployBlocks,
     selectedDeployBlockId,
     onDeployBlockChange,
@@ -464,6 +465,7 @@ export function PreviewColumn() {
           viewPath={viewPath}
           nodeMetadata={nodeMetadata}
           nodeMetadataByPath={nodeMetadataByPath}
+          detailsRequest={detailsRequest}
           onDrillDown={onDrillDown}
           onContainerClick={view.onContainerClick}
           onDeployButtonClick={view.onDeployButtonClick}

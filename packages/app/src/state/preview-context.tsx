@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
+import type { NodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
 import type {
   Diagnostic,
   CategoryId,
@@ -141,6 +142,8 @@ export interface PreviewContextValue {
   nodeMetadata: Map<string, NodeMetadata>;
   /** Metadata keyed by a card's `data-node-path` (#2917). */
   nodeMetadataByPath: Map<string, NodeMetadata>;
+  /** A node whose detail panel the keyboard asked for (#3083). */
+  detailsRequest?: NodeDetailsRequest | null;
 
   deployBlocks?: DeployBlockInfo[];
   selectedDeployBlockId?: string | null;

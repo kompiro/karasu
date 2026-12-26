@@ -18,6 +18,8 @@ import type {
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
 import { jumpTargetOf } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
+import { useDetailPanel } from "../hooks/useDetailPanel.js";
+import type { NodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 import { EdgeDetailPanel, type SingleEdgeDetail } from "./EdgeDetailPanel.js";
@@ -39,6 +41,8 @@ interface PreviewPaneProps {
   svg: string;
   diagnostics: Diagnostic[];
   viewPath?: string[];
+  /** A node whose detail panel the keyboard asked for (#3083). */
+  detailsRequest?: NodeDetailsRequest | null;
   nodeMetadata: Map<string, NodeMetadata>;
   /**
    * Metadata keyed by a card's `data-node-path` (#2917). A click reads the
@@ -160,11 +164,6 @@ interface EdgeContextMenuState {
   edgeLabel?: string;
 }
 
-type DetailPanelState =
-  | { kind: "node"; nodeId: string; nodePath: string | null; anchorX: number; anchorY: number }
-  | { kind: "edge"; domainEdges: DomainEdgeDetail[]; anchorX: number; anchorY: number }
-  | { kind: "single-edge"; edge: SingleEdgeDetail; anchorX: number; anchorY: number };
-
 // Stable identity for the default: an inline `[]` is a fresh array on every
 // render, which breaks referential equality for memoized consumers.
 const EMPTY_VIEW_PATH: string[] = [];
@@ -176,6 +175,7 @@ export function PreviewPane({
   viewPath = EMPTY_VIEW_PATH,
   nodeMetadata,
   nodeMetadataByPath = EMPTY_METADATA_BY_PATH,
+  detailsRequest,
   onDrillDown,
   onContainerClick,
   onDeployButtonClick,
@@ -211,7 +211,18 @@ export function PreviewPane({
     diagramKey,
     fitRequest,
   });
-  const [detailPanel, setDetailPanel] = useState<DetailPanelState | null>(null);
+  const { detailPanel, setDetailPanel, openDetailPanel, calcAnchor, nodePanelMetadata } =
+    useDetailPanel({
+      containerRef,
+      svgRef,
+      svg,
+      viewPath,
+      nodeMetadata,
+      nodeMetadataByPath,
+      request: detailsRequest,
+      highlightedNodeId,
+      highlightedNodePath,
+    });
   const [edgeMenu, setEdgeMenu] = useState<EdgeContextMenuState | null>(null);
   // The focus canvas (#3031): what it has shown, oldest first. Empty when closed.
   const [focusTrail, setFocusTrail] = useState<Focus[]>([]);
@@ -236,7 +247,7 @@ export function PreviewPane({
       setFocusTrail([focus]);
       return true;
     },
-    [svg],
+    [svg, setDetailPanel],
   );
 
   const handleContextMenu = useCallback(
@@ -332,35 +343,6 @@ export function PreviewPane({
   // The bespoke document listeners are no longer needed.
 
   const hasErrors = diagnostics.some((d) => d.severity === "error");
-
-  const calcAnchor = useCallback((target: Element) => {
-    const rect = target.getBoundingClientRect();
-    const containerRect = containerRef.current?.getBoundingClientRect();
-    if (!containerRect) return null;
-
-    // Position panel to the right of the target
-    let anchorX = rect.right - containerRect.left + 8;
-    const anchorY = rect.top - containerRect.top;
-
-    // If near right edge, position to the left
-    if (anchorX + 360 > containerRect.width) {
-      anchorX = rect.left - containerRect.left - 368;
-      if (anchorX < 0) anchorX = 8;
-    }
-
-    return { anchorX, anchorY };
-  }, []);
-
-  const openDetailPanel = useCallback(
-    (nodeId: string, target: Element) => {
-      // A ghost has no details here; its bare id may be another node's (#2935).
-      const anchor = target.hasAttribute("data-source-node-path") ? null : calcAnchor(target);
-      if (!anchor) return setDetailPanel(null);
-      const nodePath = target.getAttribute("data-node-path");
-      setDetailPanel({ kind: "node", nodeId, nodePath, ...anchor });
-    },
-    [calcAnchor],
-  );
 
   const handleMouseUp = useCallback(
     (e: MouseEvent) => {
@@ -606,6 +588,7 @@ export function PreviewPane({
       onDrillDown,
       calcAnchor,
       openDetailPanel,
+      setDetailPanel,
       openFocus,
       onContainerClick,
       onDeployButtonClick,
@@ -654,13 +637,6 @@ export function PreviewPane({
     [panelNodeId, svg, openFocus],
   );
 
-  const nodePanelMetadata =
-    detailPanel?.kind === "node"
-      ? ((detailPanel.nodePath !== null
-          ? nodeMetadataByPath.get(detailPanel.nodePath)
-          : undefined) ?? nodeMetadata.get(detailPanel.nodeId))
-      : undefined;
-
   return (
     <div
       className={`preview-pane${hasErrors ? " preview-pane--has-errors" : ""}${
@@ -706,6 +682,9 @@ export function PreviewPane({
         )}
         {detailPanel?.kind === "node" && nodePanelMetadata && (
           <NodeDetailPanel
+            // Focus moves when the panel mounts, so each request mounts another one.
+            key={detailPanel.focusRequest}
+            takesFocus={detailPanel.focusRequest > 0}
             nodeId={detailPanel.nodeId}
             metadata={nodePanelMetadata}
             anchorX={detailPanel.anchorX}

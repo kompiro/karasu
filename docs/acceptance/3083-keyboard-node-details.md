@@ -1,0 +1,41 @@
+---
+type: product
+---
+
+# AT: ノードの詳細パネルを、キーボードだけで開いて読んで閉じられる（#3083）
+
+- **日付**: 2026-12-26
+- **関連 Issue**: [#3083](https://github.com/kompiro/karasu/issues/3083)
+- **関連 ADR**: [ADR-1408](../adr/1408-app-outline-view.md)（アウトライン）、[ADR-1421](../adr/1421-app-command-palette.md)（コマンドパレット）
+- **Related TPLs**: [TPL-1419](../test-perspectives/TPL-1419-global-shortcut-text-input-inhibition.md)（キーはアウトラインの行かパネルにフォーカスがあるときだけ効く）、[TPL-1399](../test-perspectives/TPL-1399-control-a11y-contract-survives-migration.md)（名前つきの region のまま、キーボードの操作を足す）、[TPL-2920](../test-perspectives/TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md)（同じ id のノードが 2 つあるときの着地点）
+- **対象ファイル**: `packages/app/src/hooks/useNodeDetailsRequest.ts`（どのカードで開くか）、`packages/app/src/hooks/usePanelFocus.ts`（フォーカスの移動）
+
+> 詳細パネルを開く手段は、カードと ⓘ のクリックだけだった。カードはフォーカスを受けないので、カードが省いた説明の続きやリンクは、キーボードでは読めなかった。
+
+## 受け入れ条件
+
+- [x] AT-A: アウトラインの行で Shift+Enter を押すと、そのノードの詳細パネルが開き、フォーカスがパネルに入る。Tab でパネルのリンクとボタンに届き、Esc で閉じるとフォーカスは行に戻る
+
+  > ✅ Automated — `packages/e2e/tests/at-3083-keyboard-node-details.spec.ts` › `Shift+Enter opens the panel, Tab reaches what is in it, Escape returns (AT-A)`
+
+- [x] AT-B: 画面にないノードでは、そのカードが描かれる階層が先に開く。カードが見つからない、別のノードを選んだ、文字の入力を始めた、のどれかなら開かずに終わる
+
+  > ✅ Automated — `packages/e2e/tests/at-3083-keyboard-node-details.spec.ts` › `a node below the level on screen brings its level with it (AT-B)`
+
+  > ✅ Automated — `packages/app/src/components/PreviewPane.details-request.test.tsx` › `ends the request when %s` ／ … › `ends the request when the reader has gone on to type`
+
+- [x] AT-C: コマンドパレットの「Show Details of Highlighted Node」は、ハイライト中のノードの詳細パネルを開く。Esc で閉じると、フォーカスはアウトラインの行に戻る
+
+  > ✅ Automated — `packages/e2e/tests/at-3083-keyboard-node-details.spec.ts` › `the palette opens the panel of the highlighted node (AT-C)`
+
+- [x] AT-D: 読み手がパネルの外に移したフォーカスは奪わない（閉じたとき、編集でパネルがいったん消えて戻ったとき）
+
+  > ✅ Automated — `packages/app/src/components/PreviewPane.details-request.test.tsx` › `leaves focus where the reader took it, on close and when an edit brings the panel back`
+
+- [x] AT-E: 詳細パネルを持たないビューとノード（Deploy・Org、`system` の行）では、Shift+Enter はハイライトだけをする
+
+  > ✅ Automated — `packages/app/src/hooks/useOutline.test.ts` › `%s: only highlights %s, which has no panel`
+
+## 手動確認
+
+N/A — 自動テストですべて覆っている。

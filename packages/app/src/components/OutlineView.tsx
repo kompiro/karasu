@@ -38,6 +38,8 @@ interface OutlineViewProps {
    * resolve a drill target for nodes without their own viewPath.
    */
   onActivateNode: (nodeId: string, ancestorIds: string[]) => void;
+  /** Shift+Enter — open the node's detail panel (#3083). */
+  onShowDetails: (nodeId: string, ancestorIds: string[]) => void;
 }
 
 /**
@@ -77,6 +79,7 @@ export function OutlineView({
   highlightedNodePath = null,
   onSelectNode,
   onActivateNode,
+  onShowDetails,
 }: OutlineViewProps) {
   return (
     <div className="outline-view">
@@ -94,6 +97,7 @@ export function OutlineView({
               highlightedNodePath={highlightedNodePath}
               onSelectNode={onSelectNode}
               onActivateNode={onActivateNode}
+              onShowDetails={onShowDetails}
             />
           ))
         )}
@@ -111,6 +115,7 @@ interface OutlineItemProps {
   highlightedNodePath: string | null;
   onSelectNode: (nodeId: string, ancestorIds: string[]) => void;
   onActivateNode: (nodeId: string, ancestorIds: string[]) => void;
+  onShowDetails: (nodeId: string, ancestorIds: string[]) => void;
 }
 
 function OutlineItem({
@@ -121,17 +126,19 @@ function OutlineItem({
   highlightedNodePath,
   onSelectNode,
   onActivateNode,
+  onShowDetails,
 }: OutlineItemProps) {
   const selected =
     node.id === highlightedNodeId &&
     (highlightedNodePath === null || modelPathRef([...ancestors, node.id]) === highlightedNodePath);
   const label = node.label ?? node.id;
   // Enter opens and Space selects, as in the WAI-ARIA tree pattern (#3082).
-  // Space is the button's own click. A held Enter opens once.
+  // Shift+Enter shows the details (#3083). Space is the button's own click.
+  // A held Enter acts once.
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key !== "Enter" || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
-    if (!e.repeat) onActivateNode(node.id, ancestors);
+    if (!e.repeat) (e.shiftKey ? onShowDetails : onActivateNode)(node.id, ancestors);
   };
   // Shared `(kind, tags) → icon` resolution with the preview's Icon Mode,
   // so tag-driven variants (`client[mobile]`, `resource[table]`, …) match.
@@ -177,6 +184,7 @@ function OutlineItem({
             highlightedNodePath={highlightedNodePath}
             onSelectNode={onSelectNode}
             onActivateNode={onActivateNode}
+            onShowDetails={onShowDetails}
           />
         );
       })}
