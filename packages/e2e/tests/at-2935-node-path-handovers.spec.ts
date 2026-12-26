@@ -77,7 +77,7 @@ test("Ctrl/Cmd+click on the user outside an opened service opens its file", asyn
   await expect(card(page, "Admin.Api.Audit")).toBeVisible();
   await page
     .locator('.preview-column svg [data-node-id="Buyer"]')
-    .click({ position: { x: 4, y: 4 }, modifiers: ["ControlOrMeta"] });
+    .click({ modifiers: ["ControlOrMeta"] });
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("Buyer");
   await expect(activeLine(page)).toHaveText("2");
 });
