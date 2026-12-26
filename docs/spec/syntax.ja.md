@@ -1275,7 +1275,8 @@ system Shop {
 
 限定子付きの target（`OtherSystem.Svc`）は cross-system の経路に乗る。宣言元
 サービスのビューに相手 system が ghost として描かれ、相手サービスのビューには
-宣言元が caller ghost として描かれる。
+宣言元が caller ghost として描かれる。呼ぶ側の ghost は左、呼ばれる側の ghost は右に
+置くので、両方に当たるサービスは左右に 1 枚ずつカードを持つ。
 
 明示的なサービス間エッジは、どちらの綴りで書いても、同じペアに対して
 cross-service のドメインエッジから派生する暗黙エッジを抑止する（下記参照）。
