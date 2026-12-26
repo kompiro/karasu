@@ -102,6 +102,7 @@ To wire it up on a deploy:
 2. Set its callback to `<origin>/auth/callback`.
 3. `cf workers secrets update GITHUB_OAUTH_CLIENT_ID --worker karasu-nest` and
    `cf workers secrets update GITHUB_OAUTH_CLIENT_SECRET --worker karasu-nest`.
+   If the next deploy then stops, see "Deploy" below.
 4. Set `NEST_PUBLIC_ORIGIN` in `cloudflare.config.ts` to the origin this deploy answers on. It is not
    derived from the request: it decides the `redirect_uri` and the `Origin`
    every state-changing request is checked against, and both stop meaning
@@ -147,8 +148,10 @@ workflow's `on.push.paths` in the same PR:
 
 `cf deploy` stops in CI, without uploading, when the Worker was last changed
 through the script API, or through the dashboard in a way this config would undo.
-Bring the change into `cloudflare.config.ts`, or run `cf deploy --force` by hand
-once you know what it overwrites.
+Bring the change into `cloudflare.config.ts`, or run
+the workflow by hand with `force` once you know what it overwrites. Setting a
+secret goes through the API too, and may cause this stop; a deploy keeps the
+secrets already set, so `force` is safe in that case.
 
 Deploying `main` does not open the gallery. Sign-in is limited to the operator
 by `NEST_SIGN_IN_ALLOWLIST` (ADR-2969), and widening that list waits on the

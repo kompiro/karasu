@@ -3,7 +3,7 @@
  *
  * A Workers entry may export a default handler and classes the runtime binds,
  * and nothing else. Exporting a string constant from it — trivially done by
- * pointing `main` at a barrel — makes the runtime refuse to start, and no
+ * pointing `entrypoint` at a barrel — makes the runtime refuse to start, and no
  * other signal in this repository notices: types pass, the suite passes, and
  * the failure appears the first time someone runs `cf dev` or deploys.
  *

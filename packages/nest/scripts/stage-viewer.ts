@@ -12,7 +12,7 @@
  * It also stages the four fonts the OGP image is drawn with (#2995) from the
  * app's `public/fonts/` into `og-fonts/`, the set `gallery/og-image.ts` names.
  * They are not part of the viewer build; they sit beside it because the same
- * `[assets]` directory is the only static storage this Worker has.
+ * assets directory is the only static storage this Worker has.
  */
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";

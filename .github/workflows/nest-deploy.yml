@@ -43,6 +43,10 @@ on:
         description: "Build and validate without deploying"
         type: boolean
         default: false
+      force:
+        description: "Deploy over a change made through the dashboard or the API"
+        type: boolean
+        default: false
 
 concurrency:
   group: nest-deploy
@@ -97,6 +101,9 @@ jobs:
       #
       # `cf` and the Wrangler it bundles with come from the lockfile, not from
       # `wrangler-action`, which installs the newest one at deploy time (#4351).
+      #
+      # In CI `cf deploy` stops when the Worker was last changed through the API or
+      # the dashboard. `force` overrides that for one manual run; a push never does.
       - name: Deploy
         env:
           # A token of its own, not the Pages token every other deploy uses
@@ -108,4 +115,4 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CF_SEND_TELEMETRY: "false"
           WRANGLER_SEND_METRICS: "false"
-        run: pnpm --filter @karasu-tools/nest exec cf deploy${{ inputs.dry_run && ' --dry-run' || '' }}
+        run: pnpm --filter @karasu-tools/nest exec cf deploy${{ inputs.dry_run && ' --dry-run' || '' }}${{ inputs.force && ' --force' || '' }}

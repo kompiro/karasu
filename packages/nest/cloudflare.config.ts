@@ -49,7 +49,7 @@ export default defineConfig({
     // the viewer's script, and this origin holds the session cookie, so it must
     // never be served here as a page of its own; the Worker reads it through
     // `ASSETS` and serves it only under the `/g/<id>` sandbox (TPL-2993,
-    // `src/gallery/viewer-assets.ts`). `html_handling` and `not_found_handling`
+    // `src/gallery/viewer-assets.ts`). `htmlHandling` and `notFoundHandling`
     // are off so no other path can resolve to it either.
     //
     // Static-asset requests do not run the Worker, so the bundle adds no CPU.
@@ -143,7 +143,7 @@ export default defineConfig({
       // The same namespace previously held the generated-`.krs` cache under `krs/`,
       // `idx/`, `runs/`, `metrics/`, `reads/`, `quota/` and `busy/`. Those keys all
       // carried a TTL and age out on their own; a deploy that wants them gone sooner
-      // can list and delete by prefix (`cf kv keys list --prefix krs/`).
+      // can list and delete by prefix (`cf kv keys list --namespace-id <id> --prefix krs/`).
       //
       // `id` is filled in per account by `cf kv namespaces create`.
       // It is a namespace identifier, not a credential.
