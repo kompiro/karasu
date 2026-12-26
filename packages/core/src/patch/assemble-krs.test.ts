@@ -65,6 +65,17 @@ describe("assembleKrs (#4331)", () => {
     });
   });
 
+  it("keeps what follows an annotation whose `)` is missing", () => {
+    const krs = `system S {
+  service A {
+    domain Lending @deprecated(from: "x"
+  }
+  service B { domain M @deprecated(from: "z") }
+}
+`;
+    expect(assembleKrs(krs, [LENDING])).toContain("  }\n  service B { domain M");
+  });
+
   it("allows comments around the domains", () => {
     const part = `// the desk\n${LENDING}\n/* done */\n`;
     expect(assembleKrs(OUTLINE, [part])).toContain("usecase Borrow");

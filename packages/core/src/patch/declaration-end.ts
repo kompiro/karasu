@@ -1,4 +1,5 @@
 import { Lexer } from "../lexer/lexer.js";
+import { isAnnotationParamListEnd } from "../parser/annotation-parser.js";
 import { stitchKebabTail } from "../parser/kebab-name.js";
 import { TokenType } from "../types/tokens.js";
 import type { SourceRange } from "../types/tokens.js";
@@ -22,16 +23,19 @@ export function declarationEnd(source: string, loc: SourceRange): number {
   };
   let last = cursor.advance();
   if (last.type === TokenType.RightBrace) return loc.end.offset + 1;
-  const through = (close: TokenType) => {
+  if (cursor.peek().type === TokenType.LeftBracket) {
     do last = cursor.advance();
-    while (last.type !== close && cursor.peek().type !== TokenType.EOF);
-  };
-  if (cursor.peek().type === TokenType.LeftBracket) through(TokenType.RightBracket);
+    while (last.type !== TokenType.RightBracket && cursor.peek().type !== TokenType.EOF);
+  }
   while (cursor.peek().type === TokenType.At) {
     last = cursor.advance();
     if (cursor.peek().type !== TokenType.Identifier) continue;
     last = stitchKebabTail(cursor.advance(), cursor).end;
-    if (cursor.peek().type === TokenType.LeftParen) through(TokenType.RightParen);
+    if (cursor.peek().type !== TokenType.LeftParen) continue;
+    // A brace means the `)` is missing: what follows is not this node's.
+    do last = cursor.advance();
+    while (!isAnnotationParamListEnd(cursor.peek()));
+    if (cursor.peek().type === TokenType.RightParen) last = cursor.advance();
   }
   return last.end?.offset ?? last.loc.offset + last.value.length;
 }
