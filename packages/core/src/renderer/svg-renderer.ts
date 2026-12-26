@@ -6,7 +6,7 @@ import type { DisplayMode, LayoutNode, LayoutResult, Rect } from "./layout-types
 import { renderArrowMarkers } from "./arrow-markers.js";
 import { edgeLineKeyOf } from "./edge-line-key.js";
 import { containerStyleOf, renderBandFrame, renderContainer } from "./container-frame.js";
-import { buildLegendFooter, el, escapeXml } from "./svg-builder.js";
+import { buildLegendFooter, el, escapeXml, svgRoot } from "./svg-builder.js";
 import { GHOST_OPACITY } from "./rendering-constants.js";
 import { DEFAULT_EMPTY_STATE_LABELS } from "./empty-state-labels.js";
 import type { LegendViewScope } from "../types/ast.js";
@@ -462,14 +462,5 @@ export function renderFromLayout(
     }
   }
 
-  return el(
-    "svg",
-    {
-      xmlns: "http://www.w3.org/2000/svg",
-      viewBox: `0 0 ${width} ${totalHeight}`,
-      width,
-      height: totalHeight,
-    },
-    ...parts,
-  );
+  return svgRoot(width, totalHeight, ...parts);
 }

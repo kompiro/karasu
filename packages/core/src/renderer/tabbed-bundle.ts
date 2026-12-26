@@ -1,6 +1,7 @@
+import { backButtonCss } from "./back-button.js";
 import { VIEW_TYPES, type ViewType } from "./bundle-views.js";
 import { type DiagramPalette, type DiagramTheme, resolvePalette } from "./palette.js";
-import { XLINK_NS, escapeXml, levelLink } from "./svg-builder.js";
+import { XLINK_NS_ATTR, escapeXml, levelLink } from "./svg-builder.js";
 import { anchorId } from "./svg-renderer.js";
 
 /** Matches an svg whose URL fragment opens one of its levels. */
@@ -10,9 +11,10 @@ const LEVEL_TARGETED = ":has(.krs-view:target, .krs-anchor:target)";
  * Which level a fragment opens, for both bundles. A level opens by its own `id`
  * or by the `krs-anchor` in it, which carries an older spelling (#4241).
  *
- * Every rule that hides needs a pseudo-class: svgo moves a plain one that matches
- * one element onto that element and then deletes what it hides, so a plain
- * `.krs-view { display: none }` emptied a bundle of one level (#4286).
+ * Every rule that hides needs a condition svgo cannot evaluate, such as `:target`
+ * (`:not(.class)` is not one). It moves any other rule that matches one element onto
+ * that element and then deletes what it hides, so `.krs-view { display: none }`
+ * emptied a bundle of one level (#4286).
  */
 export const VIEW_TARGET_CSS = `.krs-view:not(.krs-root-level):not(:target) { display: none; }
   .krs-view:has(> .krs-anchor:target) { display: block; }
@@ -80,9 +82,7 @@ function buildAllViewsCss(palette: DiagramPalette, opensOn: ViewType): string {
   .krs-tab-bar text { font-family: sans-serif; font-size: 12px; }
   .krs-tab:not(.krs-tab--disabled) { cursor: pointer; }
   ${activeTabs.join(",\n  ")} { fill: ${palette.border}; }
-  .krs-back-button rect { fill: ${palette.border}; stroke: ${palette.textMuted}; stroke-width: 1; }
-  .krs-back-button text { fill: ${palette.textPrimary}; font-family: sans-serif; font-size: 13px; }
-  .krs-back-button { cursor: pointer; }
+  ${backButtonCss(palette)}
 `.trim();
 }
 
@@ -124,5 +124,5 @@ export function assembleTabbedBundle(
     .join("");
   const palette = resolvePalette(theme);
   const css = buildAllViewsCss(palette, opensOn);
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="${XLINK_NS}" viewBox="0 0 ${totalWidth} ${totalHeight}" width="${totalWidth}" height="${totalHeight}"><style>${css}</style>${renderTabBar(enabledViews, palette)}${panesXml}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" ${XLINK_NS_ATTR} viewBox="0 0 ${totalWidth} ${totalHeight}" width="${totalWidth}" height="${totalHeight}"><style>${css}</style>${renderTabBar(enabledViews, palette)}${panesXml}</svg>`;
 }

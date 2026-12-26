@@ -63,8 +63,8 @@ export function el(tag: string, attrs: Attrs, ...children: string[]): string {
   return `<${tag}${attrStr}>${children.join("\n")}</${tag}>`;
 }
 
-/** Namespace of the prefix {@link levelLink} writes. The root of an svg with such links declares it. */
-export const XLINK_NS = "http://www.w3.org/1999/xlink";
+/** Declares the prefix {@link levelLink} writes. Belongs on the root of an svg with such links. */
+export const XLINK_NS_ATTR = 'xmlns:xlink="http://www.w3.org/1999/xlink"';
 
 /**
  * A link to a level of the same file. The target is written twice, because svgo's
@@ -73,6 +73,17 @@ export const XLINK_NS = "http://www.w3.org/1999/xlink";
  */
 export function levelLink(anchor: string, attrs: Attrs, ...children: string[]): string {
   return el("a", { href: `#${anchor}`, "xlink:href": `#${anchor}`, ...attrs }, ...children);
+}
+
+/**
+ * The root of a drawing of this size. It declares the prefix of {@link levelLink}
+ * when a link is in it, without which the file is not XML. A label cannot look like
+ * a link here, because its quotes are escaped.
+ */
+export function svgRoot(width: number, height: number, ...children: string[]): string {
+  const content = children.join("\n");
+  const xlink = content.includes(' xlink:href="') ? ` ${XLINK_NS_ATTR}` : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"${xlink}>${content}</svg>`;
 }
 
 export { escapeXml };

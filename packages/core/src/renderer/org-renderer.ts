@@ -7,6 +7,7 @@ import {
   el,
   escapeXml,
   levelLink,
+  svgRoot,
   truncateToWidth,
   renderIconCard,
   diffStateAttr,
@@ -494,14 +495,9 @@ function renderOrgViewIconMode(
       );
     });
 
-    return el(
-      "svg",
-      {
-        xmlns: "http://www.w3.org/2000/svg",
-        viewBox: `0 0 ${totalWidth} ${totalHeight}`,
-        width: totalWidth,
-        height: totalHeight,
-      },
+    return svgRoot(
+      totalWidth,
+      totalHeight,
       el("rect", { width: totalWidth, height: totalHeight, fill: palette.canvasBg }),
       ...cards,
     );
@@ -524,14 +520,9 @@ function renderOrgViewIconMode(
   if (items.length === 0) {
     const totalWidth = ICON_CARD_WIDTH + PADDING * 2;
     const totalHeight = 100;
-    return el(
-      "svg",
-      {
-        xmlns: "http://www.w3.org/2000/svg",
-        viewBox: `0 0 ${totalWidth} ${totalHeight}`,
-        width: totalWidth,
-        height: totalHeight,
-      },
+    return svgRoot(
+      totalWidth,
+      totalHeight,
       el("rect", { width: totalWidth, height: totalHeight, fill: palette.canvasBg }),
       el(
         "text",
@@ -571,14 +562,9 @@ function renderOrgViewIconMode(
     return linkId ? levelLink(linkId, {}, card) : card;
   });
 
-  return el(
-    "svg",
-    {
-      xmlns: "http://www.w3.org/2000/svg",
-      viewBox: `0 0 ${totalWidth} ${totalHeight}`,
-      width: totalWidth,
-      height: totalHeight,
-    },
+  return svgRoot(
+    totalWidth,
+    totalHeight,
     el("rect", { width: totalWidth, height: totalHeight, fill: palette.canvasBg }),
     ...cards,
   );
@@ -648,14 +634,9 @@ export function renderOrgView(
       }
     }
 
-    return el(
-      "svg",
-      {
-        xmlns: "http://www.w3.org/2000/svg",
-        viewBox: `0 0 ${totalWidth} ${outerHeight}`,
-        width: totalWidth,
-        height: outerHeight,
-      },
+    return svgRoot(
+      totalWidth,
+      outerHeight,
       el("rect", { width: totalWidth, height: outerHeight, fill: palette.canvasBg }),
       ...cards,
       ...extra,
@@ -693,14 +674,9 @@ export function renderOrgView(
   if (items.length === 0) {
     const totalWidth = CARD_WIDTH + PADDING * 2;
     const totalHeight = 100;
-    return el(
-      "svg",
-      {
-        xmlns: "http://www.w3.org/2000/svg",
-        viewBox: `0 0 ${totalWidth} ${totalHeight}`,
-        width: totalWidth,
-        height: totalHeight,
-      },
+    return svgRoot(
+      totalWidth,
+      totalHeight,
       el("rect", { width: totalWidth, height: totalHeight, fill: palette.canvasBg }),
       el(
         "text",
@@ -722,14 +698,9 @@ export function renderOrgView(
     return item.render(x, y);
   });
 
-  return el(
-    "svg",
-    {
-      xmlns: "http://www.w3.org/2000/svg",
-      viewBox: `0 0 ${totalWidth} ${totalHeight}`,
-      width: totalWidth,
-      height: totalHeight,
-    },
+  return svgRoot(
+    totalWidth,
+    totalHeight,
     el("rect", { width: totalWidth, height: totalHeight, fill: palette.canvasBg }),
     ...renderedItems,
   );
