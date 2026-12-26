@@ -20,6 +20,24 @@ export function writtenEdgeKey(edge: Pick<CardEdge, "from" | "to" | "writtenTo">
 }
 
 /**
+ * Whether an edge ends on the card it starts from. The multi-system root names
+ * the two cards by `fromKey` / `toKey`: there a path into the source's own
+ * content (`A -> S.A.D`) ends on the card `A` too.
+ */
+export function isSelfLoop(edge: {
+  from: string;
+  to: string;
+  fromKey?: string;
+  toKey?: string;
+  ghost?: boolean;
+}): boolean {
+  if (edge.ghost === true) return false;
+  return edge.fromKey !== undefined && edge.toKey !== undefined
+    ? edge.fromKey === edge.toKey
+    : edge.from === edge.to;
+}
+
+/**
  * The compare-mode state of the edge the model wrote, from a diff map. The diff
  * writes each edge under its own {@link edgeDiffKey}, so two edges of one pair
  * keep their own states (#4102), and each pair under its {@link edgeKey}. The

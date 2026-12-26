@@ -122,3 +122,16 @@ organization Acme {
 1. Use a `.krs` with two `organization` blocks.
 2. In Tree View mode.
 3. **Expected**: Top-level teams from both organizations appear as separate roots stacked vertically.
+
+### AT-0044-11: Editing a nested team updates the open tree ([#4322](https://github.com/kompiro/karasu/issues/4322))
+
+> ✅ Automated — `packages/e2e/tests/at-0044-org-tree-view.spec.ts` › `Editing a nested team's label updates the open tree (Case 11)`
+
+1. Open the following model and turn on Tree View on the Org tab.
+
+   ```krs
+   organization A { team T { team U { label "Before" member y {} } } }
+   ```
+
+2. Replace `"Before"` with `"After"` in the editor.
+3. **Expected**: The card of `U` shows `After` without switching tabs. Changing it back shows `Before` again.

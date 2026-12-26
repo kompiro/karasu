@@ -8,12 +8,11 @@ type: product
 - **関連 Issue**: [#2912](https://github.com/kompiro/karasu/issues/2912)（親 [#2901](https://github.com/kompiro/karasu/issues/2901) の slice C2）
 - **Related TPLs**: [TPL-2084](../test-perspectives/TPL-2084-skill-cli-command-refs-drift.md)（skill の CLI コマンド参照が登録済み。AC-1）、[TPL-2047](../test-perspectives/TPL-2047-doc-embedded-krs-is-parsed-not-prose.md)（skill に埋めた `.krs` は parse される。AC-1・AC-4）、[TPL-1024](../test-perspectives/TPL-1024-dev-vs-packaged-mode-parity.md)（repo 内の skill と、CLI がコピーする skill が同じ。AC-3）、[TPL-1681](../test-perspectives/TPL-1681-publishable-tarball-completeness.md)（公開 tarball が揃っている。AC-2）、[TPL-1716](../test-perspectives/TPL-1716-user-facing-surface-docs-sync.md)（CLI の表面と docs が食い違わない。AC-5）
 - **対象ファイル**:
-  - `packages/skills/skills/karasu-author/`（SKILL.md と同梱 reference）
+  - `packages/skills/skills/karasu-author/`（SKILL.md）
   - `packages/skills/skills/reverse-architecture/SKILL.md`（Step 0 に capabilities の確認を追加）
   - `packages/cli/src/skill.ts` / `packages/cli/src/index.ts` / `packages/cli/src/capabilities.ts` / `packages/cli/src/agent-surface.json` / `packages/cli/package.json`
-  - `scripts/lint/skill-reference-bundle-sync.ts`
 
-> 自分のシステムを、エージェントとの会話で 1 層ずつ `.krs` に残す skill `karasu-author` を `karasu-skills` に加える。エージェントは同梱の文法（`reference/`）を読んで `.krs` を自分で書き、書くたびに `karasu check` → `karasu fmt` で検証する。Claude Code の plugin を入れられないエージェント向けに、CLI が skill をコピーする `karasu skill install` を足す。
+> 自分のシステムを、エージェントとの会話で 1 層ずつ `.krs` に残す skill `karasu-author` を `karasu-skills` に加える。エージェントは文法（#3015 からは `karasu reference` が出すもの）を読んで `.krs` を自分で書き、書くたびに `karasu check` → `karasu fmt` で検証する。Claude Code の plugin を入れられないエージェント向けに、CLI が skill をコピーする `karasu skill install` を足す。
 
 ## 受け入れ条件
 
@@ -27,9 +26,9 @@ type: product
 
   > ✅ Automated — `scripts/lint/krs-fences.test.ts`（`pnpm run lint:krs-fences` が `packages/skills/skills/**` を走査する）
 
-- [x] AT-C: `karasu-author/reference/` の 4 文書が `docs/` の原本と一致し（#3103 以降はリンクを書き換えた原本と一致）、編集禁止の README を持つ。reverse-architecture の同梱物も引き続き一致する
+- [x] AT-C: SKILL.md が読ませる資料は、すべて `karasu reference` が出す topic である。skill が持たない `reference/` を指さない（#3015 で写しから変わった）
 
-  > ✅ Automated — `scripts/lint/skill-reference-bundle-sync.test.ts` › the skill's bundled reference docs › are in sync in this repository / check() › requires the bundle's do-not-edit notice
+  > ✅ Automated — `scripts/lint/skill-cli-refs.test.ts` › the real skills are in sync with the CLI registry › references no unknown command / badReferences (#3015)
 
 ### AC-2: 公開物に karasu-author が入り、CLI の版が刻まれる
 
@@ -43,9 +42,9 @@ type: product
 
 ### AC-3: `karasu skill install` / `karasu skill path`
 
-- [x] AT-F: `karasu skill install <name> --dir <d>` が `<d>/<name>/` に SKILL.md と reference をコピーし、ほかの skill は入れない。名前を省くとすべて入る
+- [x] AT-F: `karasu skill install <name> --dir <d>` が `<d>/<name>/` に skill をコピーし、ほかの skill は入れない。名前を省くとすべて入る
 
-  > ✅ Automated — `packages/cli/src/skill.test.ts` › karasu skill install › copies one skill with its bundled reference into <dir>/<name>/ / copies every skill when no name is given
+  > ✅ Automated — `packages/cli/src/skill.test.ts` › karasu skill install › copies one skill into <dir>/<name>/ / copies every skill when no name is given
 
 - [x] AT-G: `--dir` を省くと `.claude/skills/` に入る
 

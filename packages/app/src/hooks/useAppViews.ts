@@ -38,6 +38,10 @@ interface UseAppViewsArgs {
   fs: FileSystemProvider;
   viewPath: string[];
   activeView: ActiveView;
+  /** `AppState.viewResets`, for the automatic tab switch (ADR-4289). */
+  viewResets: number;
+  /** `AppState.autoSwitches`, for the history entry a switch replaces (ADR-4289). */
+  autoSwitches: number;
   selectedDeployBlockId: string | null;
   highlightedNodeId: string | null;
   displayMode: DisplayMode;
@@ -191,6 +195,8 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     fs,
     viewPath,
     activeView,
+    viewResets,
+    autoSwitches,
     selectedDeployBlockId,
     highlightedNodeId,
     displayMode,
@@ -232,7 +238,10 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   const effCompareFs = compareFs;
 
   const {
+    compiledEntryPath: systemCompiledEntryPath,
+    compiledOpening,
     settledEntryPath: systemSettledEntryPath,
+    settledOpening,
     svg: systemSvg,
     warnings: systemWarnings,
     diagnostics: systemDiagnostics,
@@ -270,6 +279,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     effCompareEntryPath,
     effCompareFs,
     theme,
+    viewResets,
   );
 
   const {
@@ -339,8 +349,34 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     };
   }, [nodePathIndex, systemAnchorPaths, organizations, anchorIds]);
 
+  // Priority `system > deploy > org` is encoded via the `shouldSwitch`
+  // predicates (org yields when hasDeployDiagram), not via call order.
+  // Reordering the two `useAutoSwitchView` calls below would not change
+  // behavior. The predicate expressions live next to the hook (exported,
+  // unit-tested) so they cannot silently drift here.
+  const hasSystem = resolvedSystems.length > 0;
+  // The flags describe the file open before, or what this one held when it was
+  // last open, until this opening compiles (#4289).
+  const flagsAreCurrent =
+    systemCompiledEntryPath === effEntryPath && compiledOpening === viewResets;
+  const switchToDeploy =
+    flagsAreCurrent && shouldAutoSwitchToDeploy({ hasDeployDiagram, hasSystem });
+  // `hasOrgDiagram` is read from systemCompile (same source of truth as
+  // `hasSystem` and `hasDeployDiagram`) to avoid the race where orgCompile lags
+  // behind an editor edit and reports a stale `hasOrg=true` (Issue #923).
+  const switchToOrg =
+    flagsAreCurrent &&
+    shouldAutoSwitchToOrg({ hasOrg: hasOrgDiagram, hasSystem, hasDeployDiagram });
+  const openingSettled =
+    effEntryPath === null ||
+    (systemSettledEntryPath === effEntryPath && settledOpening === viewResets);
+
   const { navigateActiveView, navigateViewPath } = useHistoryNavigation({
     activeView,
+    viewResets,
+    // A switch due now is committed next: the tab is not settled before it.
+    tabSettled: openingSettled && !(activeView === "system" && (switchToDeploy || switchToOrg)),
+    autoSwitches,
     viewPath,
     currentFilePath,
     nodePathIndex: historyIndexes.system,
@@ -367,31 +403,23 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     recompileOrg();
   }, [recompileSystem, recompileDeploy, recompileOrg]);
 
-  // Priority `system > deploy > org` is encoded via the `shouldSwitch`
-  // predicates (org yields when hasDeployDiagram), not via call order.
-  // Reordering these two would not change behavior. The predicate expressions
-  // live next to the hook (exported, unit-tested) so they cannot silently
-  // drift here.
-  const hasSystem = resolvedSystems.length > 0;
-
   // Deploy-only file → switch to "deploy" (Issue #766).
   useAutoSwitchView({
     entryPath: effEntryPath,
+    viewResets,
     activeView,
     target: "deploy",
-    shouldSwitch: shouldAutoSwitchToDeploy({ hasDeployDiagram, hasSystem }),
+    shouldSwitch: switchToDeploy,
     dispatch,
   });
 
-  // Org-only file → switch to "org" (Issue #817). `hasOrgDiagram` is read
-  // from systemCompile (same source of truth as `hasSystem` and
-  // `hasDeployDiagram`) to avoid the race where orgCompile lags behind
-  // an editor edit and reports a stale `hasOrg=true` (Issue #923).
+  // Org-only file → switch to "org" (Issue #817).
   useAutoSwitchView({
     entryPath: effEntryPath,
+    viewResets,
     activeView,
     target: "org",
-    shouldSwitch: shouldAutoSwitchToOrg({ hasOrg: hasOrgDiagram, hasSystem, hasDeployDiagram }),
+    shouldSwitch: switchToOrg,
     dispatch,
   });
 

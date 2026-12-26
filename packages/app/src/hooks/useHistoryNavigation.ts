@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Dispatch } from "react";
-import type { AppAction, ActiveView, HighlightAttribute } from "../state/app-reducer.js";
+import type { ActiveView, HighlightAttribute } from "../state/app-reducer.js";
 import {
   buildHash,
   hashHighlightAttribute,
@@ -11,16 +10,16 @@ import {
 } from "./history-hash.js";
 import { useLatestRef } from "./useLatestRef.js";
 import { useOrgHashRespelling } from "./useOrgHashRespelling.js";
-import type { FileSelectionStatus } from "./useFileSelection.js";
+import type { UseHistoryNavigationArgs } from "./history-navigation-args.js";
 import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
-
-/** Where the path indexes stand relative to the open entry (#3598). */
-export type PathIndexState = "current" | "compiling" | "failed";
 
 // ─── Hook ────────────────────────────────────────────────────────────────────
 
 export function useHistoryNavigation({
   activeView,
+  viewResets = 0,
+  tabSettled = true,
+  autoSwitches = 0,
   viewPath,
   currentFilePath,
   nodePathIndex,
@@ -34,43 +33,7 @@ export function useHistoryNavigation({
   onFileChange,
   fileRoot = null,
   pathIndexState = "current",
-}: {
-  activeView: ActiveView;
-  viewPath: string[];
-  currentFilePath: string | null;
-  /** Maps a system-view hash's leaf id to its viewPath: the node-path index plus usecase levels (#4189). */
-  nodePathIndex: Map<string, string[]>;
-  /** Maps an org hash's `<id>`, in either form, to its team's viewPath (`buildOrgAnchorIndex`). */
-  orgPathIndex?: Map<string, string[]>;
-  dispatch: Dispatch<AppAction>;
-  isOrgTreeView: boolean;
-  setIsOrgTreeView: (v: boolean) => void;
-  /** Entity sub-mode: system view drilled into a domain, showing its entity view. */
-  isEntityView: boolean;
-  setIsEntityView: (v: boolean) => void;
-  highlightedNodeId: string | null;
-  /**
-   * Called when popstate (or initial-mount hash) requests a different file.
-   * Implementations should read the file's content and dispatch SELECT_FILE,
-   * and resolve to how the selection ended (#3598).
-   * Optional — when omitted, file changes are not restored from the URL
-   * (used by modes without per-file navigation, e.g. ServeMode/MemoryMode).
-   * Issue #811.
-   */
-  onFileChange?: (path: string) => Promise<FileSelectionStatus>;
-  /**
-   * The open project's root. A hash naming a file outside it is not opened
-   * on mount (#3598): it would open as an empty buffer no project owns.
-   */
-  fileRoot?: string | null;
-  /**
-   * Whether the path indexes come from the entry now open (#3598). They lag a
-   * file switch until the debounced compile lands (`"compiling"`): a drill
-   * resolved against the previous file's index would be dropped. A compile
-   * that settles with errors keeps the previous index (`"failed"`).
-   */
-  pathIndexState?: PathIndexState;
-}): {
+}: UseHistoryNavigationArgs): {
   navigateActiveView: (view: ActiveView) => void;
   navigateViewPath: (path: string[]) => void;
 } {
@@ -188,6 +151,12 @@ export function useHistoryNavigation({
   // user-initiated file switches (push) from project-switch initialization
   // (replace) and transient null states (skip). Issue #811.
   const prevFilePathRef = useRef<string | null>(currentFilePath);
+  const prevAutoSwitchesRef = useRef(autoSwitches);
+  const prevViewResetsRef = useRef(viewResets);
+  // The open file was opened again, and its tab is not settled yet.
+  const reopeningRef = useRef(false);
+  // The hash of the entry the file was opened on, while its tab is not settled.
+  const openedHashRef = useRef<string | null>(location.hash);
 
   // ① Parse initial hash on mount and set pending resolution if needed
   useEffect(() => {
@@ -364,7 +333,9 @@ export function useHistoryNavigation({
     const found =
       move.nodeId === null || pathIndexState === "failed" ? undefined : index?.get(move.nodeId);
     if (!found?.length && !across) return;
-    if (across) {
+    // It opened on System: another tab by now is the app's switch, or the visitor's (ADR-4289).
+    const leftSystem = across && move.activeView === "system" && activeViewRef.current !== "system";
+    if (across && !leftSystem) {
       dispatch({
         type: "SET_ACTIVE_VIEW",
         activeView: move.activeView,
@@ -374,8 +345,16 @@ export function useHistoryNavigation({
     }
     // A new array even for the root, so effect ③ sees the commit it lands in.
     movedFromRef.current = { path: viewPathRef.current, file: currentFilePath };
-    dispatch({ type: "SET_VIEW_PATH", path: found ? [...found] : [] });
-  }, [nodePathIndex, orgPathIndex, pathIndexState, currentFilePath, dispatch, viewPathRef]);
+    dispatch({ type: "SET_VIEW_PATH", path: found && !leftSystem ? [...found] : [] });
+  }, [
+    nodePathIndex,
+    orgPathIndex,
+    pathIndexState,
+    currentFilePath,
+    dispatch,
+    viewPathRef,
+    activeViewRef,
+  ]);
 
   // ③ Sync state changes → hash (Issue #811)
   // Includes `currentFilePath` so file switches participate in browser
@@ -401,6 +380,8 @@ export function useHistoryNavigation({
     const moved = movedFromRef.current;
     const moveLanded = !!moved && (viewPath !== moved.path || currentFilePath !== moved.file);
     if (moveLanded) movedFromRef.current = null;
+    const autoSwitched = autoSwitches !== prevAutoSwitchesRef.current;
+    prevAutoSwitchesRef.current = autoSwitches;
     const moving = pendingMoveRef.current !== null || movedFromRef.current !== null;
     if (isProgrammaticNavRef.current) return;
     const prev = prevFilePathRef.current;
@@ -433,17 +414,34 @@ export function useHistoryNavigation({
       file: currentFilePath,
       orgPaths: orgPathIndexRef.current,
     });
-    if (!isSameHash(location.hash, newHash) && !moving) {
+    const openedOther = currentFilePath !== prev;
+    if (openedOther) reopeningRef.current = false;
+    else if (viewResets !== prevViewResetsRef.current) reopeningRef.current = true;
+    prevViewResetsRef.current = viewResets;
+    // No entry for the System tab of a file opened again until the app keeps it (ADR-4289).
+    if (tabSettled || activeView !== "system" || viewPath.length > 0) reopeningRef.current = false;
+    if (!isSameHash(location.hash, newHash) && !moving && !reopeningRef.current) {
       const isInitialLoad = prev === null && currentFilePath !== null;
       const landedInFile = moveLanded && currentFilePath === moved?.file;
       // An older link to the team on screen (#4241) is respelled, not left behind.
       const respelled = isSameTeamHash(location.hash, newHash, orgPathIndexRef.current);
-      if (isInitialLoad || restoringDeepLinkRef.current || landedInFile || respelled) {
+      // The app left the empty System tab the file opened on, which Back would show (ADR-4289).
+      const leftEmptyTab = autoSwitched && location.hash === openedHashRef.current;
+      if (
+        isInitialLoad ||
+        restoringDeepLinkRef.current ||
+        landedInFile ||
+        respelled ||
+        leftEmptyTab
+      ) {
         history.replaceState(null, "", newHash);
       } else {
         history.pushState(null, "", newHash);
       }
+      openedHashRef.current = null;
     }
+    if (openedOther) openedHashRef.current = location.hash;
+    else if (tabSettled) openedHashRef.current = null;
     if (restoringDeepLinkRef.current) {
       // Effect ② runs before this one in the same commit, so a dispatch it
       // just made is not in this run's state yet: the targets are compared,
@@ -468,6 +466,9 @@ export function useHistoryNavigation({
     prevFilePathRef.current = currentFilePath;
   }, [
     activeView,
+    viewResets,
+    tabSettled,
+    autoSwitches,
     viewPath,
     isOrgTreeView,
     isEntityView,

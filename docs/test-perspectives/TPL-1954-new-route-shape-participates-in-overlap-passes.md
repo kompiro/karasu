@@ -71,6 +71,7 @@ scope:
 - `packages/core/src/renderer/edge-routing-lanes.test.ts`（`distributeChannelLanes` › `enrols a mixed route's channel run alongside the interior L (TPL-1954)` / `enrols a route shape the chain does not produce today (TPL-1954)`: レーン分離の gate が waypoint 数ではなく帯間チャネルを走るかで判定し、新しい route 形も参加させる）
 - `packages/e2e/tests/at-0006-builtin-style.spec.ts` / `at-0058-diff-colors.spec.ts`（#2362 — エッジを引くセレクタが `line, polyline, path` を揃える）
 - `packages/core/src/renderer/layout.expand.test.ts` / `edge-routing-bundles.test.ts`（#2477 — frame アンカーの並列エッジが分離すること、および分散済みエッジが動かないこと）
+- `packages/core/src/renderer/self-loop.test.ts`（#4098 — 自分自身への輪が、ラベル配置・ほかの線・ゴースト帯の線と重ならないこと）
 
 ## 派生元 spec / 設計
 
