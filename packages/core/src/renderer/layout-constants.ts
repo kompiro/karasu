@@ -6,6 +6,8 @@
 import type { DisplayMode } from "./layout-types.js";
 
 export const CONTAINER_PADDING = 40;
+/** Room between a loop's label (#4098) and the edge of the canvas. */
+export const CANVAS_LABEL_MARGIN = 8;
 export const CONTAINER_LABEL_HEIGHT = 30;
 export const GHOST_MARGIN = 30;
 

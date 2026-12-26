@@ -179,6 +179,7 @@ the formats the command's row names.
 | `remove <node-id> <file>` | Remove a node by id from a `.krs` file in place |
 | `diff <before> <after>` | Render a diff SVG between two `.krs` revisions (either side may be `-` for stdin; `--view` picks one view) |
 | `capabilities` | List the commands, flags and deprecated names this CLI accepts (`--json` for skills and scripts; see [below](#karasu-capabilities-what-this-cli-accepts)) |
+| `reference [topic]` | Print the karasu docs that match this CLI, as Markdown; without a topic, list the topics (see [below](#karasu-reference-the-docs-for-this-version)) |
 | `skill install [name]` | Copy the karasu agent skills (default: all) into `.claude/skills/` or `--dir <path>`, for agents that cannot install the Claude Code plugin (see [below](#karasu-skill-install-the-agent-skills)) |
 | `skill path [name]` | Print where the installed CLI keeps a skill |
 
@@ -247,6 +248,37 @@ what to use instead. The line's format is fixed and not translated, so an agent
 can match it with
 `^karasu: (deprecated|removed): '(.+)' -> '(.+)' \(since (\S+), removal (\S+)\)$`.
 
+## `karasu reference`: the docs for this version
+
+`karasu reference` prints the karasu docs built from the same commit as the CLI
+you run, so the grammar an agent or a person reads is the grammar this CLI
+accepts. No network is needed.
+
+| Topic | What it covers |
+| --- | --- |
+| `syntax` | The `.krs` grammar |
+| `notation-cookbook` | Idiomatic `.krs` for common situations |
+| `tags-annotations` | Tags and annotations, and when to use a boundary or a facet instead |
+| `diagnostics` | What each diagnostic (`KRS041` and so on) means and how to fix it |
+| `style` | The `.krs.style` grammar |
+
+```bash
+# List the topics
+karasu reference
+
+# Save the grammar for an agent to read
+karasu reference syntax > syntax.md
+
+# Look a diagnostic up by its ID
+karasu reference diagnostics | grep KRS041
+```
+
+The output is the Markdown of the doc with nothing added, in English whatever
+your locale. The docs are long, so save one to a file before you hand it to an
+agent. They link to each other as `<topic>.md`, which opens when you save them
+side by side under those names. Other links point at the karasu repository on
+GitHub. An unknown topic exits `1` and lists the topics.
+
 ## `karasu skill`: install the agent skills
 
 The CLI ships the karasu agent skills (the
@@ -266,8 +298,8 @@ npx karasu skill install
 npx karasu skill install karasu-author --dir .agents/skills
 ```
 
-Each skill lands in `<dir>/<name>/` with its `SKILL.md` and the bundled
-reference docs. An installed skill is not overwritten unless you pass
+Each skill lands in `<dir>/<name>/`. It reads the karasu docs from the CLI, with
+[`karasu reference`](#karasu-reference-the-docs-for-this-version). An installed skill is not overwritten unless you pass
 `--force`, which replaces it with the copy from this CLI. `karasu skill path
 <name>` prints where the skill is, to point an agent at it without copying.
 

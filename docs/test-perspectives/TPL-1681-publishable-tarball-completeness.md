@@ -14,6 +14,7 @@ discovered_from:
   - root_cause_file: "packages/cli/package.json"
   - issue: "#3017"
   - issue: "#3138"
+  - issue: "#3015"
 related_to:
   - TPL-1024
 topic: build
@@ -62,8 +63,8 @@ publish 対象パッケージを追加・変更するとき、以下を確認す
 ## 関連テスト
 
 - `scripts/ci/publishable-tarball-policy.test.ts` — チェックリスト 4 のガード。private でない workspace パッケージを列挙し、`files` が出荷するディレクトリにテスト JS / TS・spec・テスト型定義・sourcemap の probe を置いて `pnpm pack --dry-run` に入るかを見る。覆うのはこの名前の付くファイル種別だけで、任意の dev 専用ファイル（スクリプト・設定など）は名前を置けないためガードの外（判断で確認する）。`karasu-vscode` は private で npm に出さず、`.vsix` の中身は `.vscodeignore` が決めるので、このガードの対象集合に入らない。チェックリスト 5 項目目（stale な emit）は、同じ列挙のうち git が無視するディレクトリ（build の出力）に、消えた module の emit に見立てたファイルを置いて見る。pack がそのディレクトリを空にしてから詰め直すパッケージだけを、理由つきの表で除く。`@karasu-tools/core` は `files` に `dist` をまるごと載せるので、`prepack` が `dist/` を空にしてから build し、テストは core の `prepack` を実際に走らせて確かめる（[#3797](https://github.com/kompiro/karasu/issues/3797)）。git が追跡するディレクトリ（`icons` など）は、残ったファイルが `git status` に出るので対象にしない。追跡するディレクトリの下にある無視されたディレクトリは見分けないので、build の出力は `files` に直接書く
-- `packages/cli/src/packaging.test.ts` — `files` がバンドルとプレビュー app（`dist/app/`）に固定され、`bin` がその成果物を指すことの回帰ガード
-- `packages/cli/pack/serve-from-tarball.test.ts`（`pnpm --filter ./packages/cli run test:pack`）— 実際の tarball の中身を検査する（app が入る、sourcemap と Pages 専用ファイルと Monaco の worker が入らない）。#3017 では `karasu serve` が要る app の build が tarball に入っていなかった
+- `packages/cli/src/packaging.test.ts` — `files` がバンドルとプレビュー app（`dist/app/`）と資料（`dist/reference/`、#3015）に固定され、`bin` がその成果物を指すことの回帰ガード
+- `packages/cli/pack/serve-from-tarball.test.ts`（`pnpm --filter ./packages/cli run test:pack`）— 実際の tarball の中身を検査する（app が入る、sourcemap と Pages 専用ファイルと Monaco の worker が入らない）。#3017 では `karasu serve` が要る app の build が tarball に入っていなかった。#3015 からは、tarball の `karasu reference` がこのコミットの資料を出すことも見る
 - `scripts/skills/karasu-skills-package.test.ts` — `karasu-skills packed tarball` で実際に pack した tarball を検査し、plugin manifest と全 skill のソースが入ること、stamping script とそのバックアップが入らないことを assert する
 - 手動 AT: `docs/acceptance/1681-cli-pack-only-bundle.md`（`npm pack --dry-run` の Tarball Contents 目視確認、stale dist 混入の決定論性確認）
 
