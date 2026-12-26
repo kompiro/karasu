@@ -88,7 +88,8 @@
   font-weight: 600;
 }
 
-.crud-matrix-total-row td.crud-matrix-row-label {
+.crud-matrix-table tbody .crud-matrix-total-row td.crud-matrix-row-label {
   background: var(--bg-base);
   color: var(--text-primary);
+  font-weight: 600;
 }

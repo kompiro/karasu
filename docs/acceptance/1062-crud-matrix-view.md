@@ -88,7 +88,7 @@ type: product
   }
   ```
 
-- [x] AT-P: md / csv / svg とアプリの表で、usecase の左に `service` と `domain` の列がこの順に並び、それぞれの `label`（無ければ id）が出る。`label` が同じ usecase を、属する service か domain の `label` で見分けられる。合計の行の `ΣC`〜`ΣD` は usecase の列に出て、`service` と `domain` は空になる（[#4300](https://github.com/kompiro/karasu/issues/4300)）
+- [x] AT-P: md / csv / svg とアプリの表で、usecase の左に `service` と `domain` の列がこの順に並び、それぞれの `label`（無ければ id）が出る。`label` が同じ usecase を、属する service か domain の `label` が違えば見分けられる。合計の行の `ΣC`〜`ΣD` は usecase の列に出て、`service` と `domain` は空になる（[#4300](https://github.com/kompiro/karasu/issues/4300)）
   > ✅ Automated — `packages/core/src/view/crud-matrix-format.test.ts` › `tells two usecases of one label apart by their service and domain (#4300)` / `names the service and the domain, and gives every line as many fields as the header has (#4300)`
   > ✅ Automated — `packages/core/src/renderer/matrix-svg.test.ts` › `draws the service and the domain left of the usecase, each wide enough for its label (#4300)`
   > ✅ Automated — `packages/app/src/components/CrudMatrixPanel.test.tsx` › `shows the labels of the service and the domain, and as many cells in every row as in the header (#4300)`

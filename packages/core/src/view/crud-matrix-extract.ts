@@ -34,7 +34,7 @@ export interface CrudMatrixRow {
   /**
    * The domain holding the usecase. Every output prints `serviceLabel` and
    * `domainLabel` in columns of their own, left of the usecase, so rows whose
-   * `label` is the same can be told apart by those of their service and domain.
+   * `label` is the same can be told apart when either of those differs.
    */
   domainId: string | undefined;
   domainLabel: string | undefined;
