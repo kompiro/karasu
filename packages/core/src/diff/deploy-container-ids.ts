@@ -1,9 +1,19 @@
 import { nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
+import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
 import type { DeployContainer, DeployViewSlice } from "../view/deploy-view-extract.js";
 
 /** The id a container has while no other container holds the same bare id. */
 function bareRefOf({ nodePath, serviceId }: DeployContainer): string {
   return nodePath ? nodePathRefId(nodePath.slice(-1)) : serviceId;
+}
+
+/**
+ * The id a container has beside another of the same bare id. A top-level node's
+ * path is its id alone, which a container without a path is spelled by too, so
+ * it takes the pseudo-system segment `extractDeployView` gives it.
+ */
+function qualifiedRef(nodePath: readonly string[]): string {
+  return nodePathRefId(nodePath.length > 1 ? nodePath : [UNASSIGNED_SYSTEM_ID, ...nodePath]);
 }
 
 /**
@@ -74,7 +84,7 @@ export function alignContainerIds(
   const idOf = (container: DeployContainer): string => {
     const ref = bareRefOf(container);
     const { nodePath } = container;
-    return nodePath && (drawnByBareRef.get(ref) ?? 0) > 1 ? nodePathRefId(nodePath) : ref;
+    return nodePath && (drawnByBareRef.get(ref) ?? 0) > 1 ? qualifiedRef(nodePath) : ref;
   };
   return {
     before: respell(before, (c) => idOf(pairs.get(c) ?? c)),

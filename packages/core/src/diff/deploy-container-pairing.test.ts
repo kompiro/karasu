@@ -91,4 +91,24 @@ deploy P {
     expect(drawn.containers).toEqual(["Api removed", "S.Api unchanged"]);
     expect(drawn.cards).toEqual(["Api::all removed", "S.Api::w unchanged"]);
   });
+
+  // A ref to a domain inside a service names no container-level node, so its
+  // container has no path and is spelled by the bare id a top-level node has.
+  it.each([
+    ["nothing changes", "both", "both", "unchanged"],
+    ["the domain's unit is removed", "both", "one", "removed"],
+    ["the domain's unit is added", "one", "both", "added"],
+  ])("keeps a top-level node apart from a same-named domain when %s", async (_n, b, a, state) => {
+    const units = (which: string) => `
+service Orders {}
+system S { service Shop { domain Orders {} } }
+deploy P {
+  oci "a" { realizes Orders }
+  ${which === "both" ? `oci "b" { realizes Shop.Orders }` : ""}
+}
+`;
+    const drawn = await compare(units(b), units(a));
+    expect(drawn.containers).toEqual([`Orders ${state}`, "__unassigned__.Orders unchanged"]);
+    expect(drawn.cards).toEqual([`Orders::b ${state}`, "__unassigned__.Orders::a unchanged"]);
+  });
 });
