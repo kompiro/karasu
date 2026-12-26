@@ -16,6 +16,7 @@ import type {
   CategoryId,
 } from "@karasu-tools/core";
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
+import { jumpTargetOf } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
@@ -53,9 +54,9 @@ interface PreviewPaneProps {
    * view. Hands over the node the container realizes (`data-realized-node-id`,
    * a bare node id the system view can match), or `null` when the container
    * carries none — a qualified or narrowed container (#2818, ADR-2714) still
-   * switches views, but nothing there answers to it, so nothing is highlighted.
+   * switches views. `data-realized-node-path` names its one node (#2935).
    */
-  onContainerClick?: (realizedNodeId: string | null) => void;
+  onContainerClick?: (realizedNodeId: string | null, realizedNodePath: string | null) => void;
   /** Called when user clicks the deploy button on a system node to cross-navigate to deploy view */
   onDeployButtonClick?: (serviceId: string) => void;
   /** Called when user clicks the team label on a system node to cross-navigate to org view */
@@ -84,7 +85,7 @@ interface PreviewPaneProps {
    * highlight meant for the container (TPL-2818).
    */
   highlightAttribute?: HighlightAttribute;
-  /** The card's `data-node-path`; tells two org cards of one id apart (#4237). */
+  /** The node's path; tells two cards of one id apart (#4237, #2935). */
   highlightedNodePath?: string | null;
   /** Called when a node interaction or a click on the diagram background clears the cross-navigation highlight */
   onClearHighlight?: () => void;
@@ -352,9 +353,9 @@ export function PreviewPane({
 
   const openDetailPanel = useCallback(
     (nodeId: string, target: Element) => {
-      const anchor = calcAnchor(target);
-      if (!anchor) return;
-      // The card's own path, when the canvas emits one (#2917).
+      // A ghost has no details here; its bare id may be another node's (#2935).
+      const anchor = target.hasAttribute("data-source-node-path") ? null : calcAnchor(target);
+      if (!anchor) return setDetailPanel(null);
       const nodePath = target.getAttribute("data-node-path");
       setDetailPanel({ kind: "node", nodeId, nodePath, ...anchor });
     },
@@ -543,19 +544,8 @@ export function PreviewPane({
       // not, so it is checked before the click's other meanings. Every control
       // above is a button on the card, and keeps its own meaning.
       if ((e.metaKey || e.ctrlKey) && onJumpToEditor) {
-        // A deploy card's `data-node-id` is its `<container>::<unit>` key, not
-        // a node id; the container names the node it realizes (#2818). A
-        // composite key with no realized node has nothing to jump to.
-        const realizedId = target
-          .closest("[data-realized-node-id]")
-          ?.getAttribute("data-realized-node-id");
-        const card = target.closest("[data-node-id]");
-        const cardId = card?.getAttribute("data-node-id");
-        const jumpNodeId = realizedId || (cardId && !cardId.includes("::") ? cardId : null);
-        if (jumpNodeId) {
-          onJumpToEditor(jumpNodeId, realizedId ? null : card?.getAttribute("data-node-path"));
-          return;
-        }
+        const jump = jumpTargetOf(target);
+        if (jump) return onJumpToEditor(jump.nodeId, jump.nodePath);
       }
 
       // Check for container click (deploy diagram cross-navigation)
@@ -569,7 +559,10 @@ export function PreviewPane({
           // Hand over the realized node's id, not the container's: the
           // container id is its identity and may be qualified or quoted
           // (#2818), which the system view's `data-node-id` never is.
-          onContainerClick(containerGroup.getAttribute("data-realized-node-id"));
+          onContainerClick(
+            containerGroup.getAttribute("data-realized-node-id"),
+            containerGroup.getAttribute("data-realized-node-path"),
+          );
           return;
         }
       }
@@ -631,7 +624,14 @@ export function PreviewPane({
   // diagram is re-injected exactly when `svg` changes (#2789). The highlight
   // hook below lists `svg` for the same reason, so the two move together.
 
-  useNodeHighlight(svgRef, svg, highlightedNodeId, highlightAttribute, highlightedNodePath);
+  useNodeHighlight(
+    svgRef,
+    svg,
+    highlightedNodeId,
+    highlightAttribute,
+    highlightedNodePath,
+    viewPath,
+  );
 
   const closeFocus = useCallback(() => {
     setFocusTrail([]);

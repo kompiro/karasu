@@ -1,4 +1,10 @@
-import { findOrgNode, type KrsFile, type KrsNode, type OrgNode } from "@karasu-tools/core";
+import {
+  findDeclaredNode,
+  type DeclaredPath,
+  type KrsFile,
+  type KrsNode,
+  type OrgNode,
+} from "@karasu-tools/core";
 
 /**
  * Find the 0-based start line of a node in the KrsFile AST.
@@ -8,11 +14,11 @@ import { findOrgNode, type KrsFile, type KrsNode, type OrgNode } from "@karasu-t
 export function findNodeLine(
   krsFile: KrsFile,
   nodeId: string,
-  /** A team's or member's full path, organization first: the id may name several (#4237). */
-  orgPath?: readonly string[],
+  /** The node's full path in the merged model: the id may name several (#4237, #2935). */
+  path?: DeclaredPath,
 ): number | null {
-  if (orgPath) {
-    const node = findOrgNode(krsFile.organizations, orgPath);
+  if (path) {
+    const node = findDeclaredNode(krsFile, path);
     return node ? node.loc.start.line - 1 : null;
   }
 

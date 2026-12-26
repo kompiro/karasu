@@ -21,7 +21,7 @@ import { resolveLspLocale } from "./locale.js";
 import {
   findNodeAtPosition,
   findRangeOfNode,
-  findRangeOfOrgNode,
+  findRangeOfDeclaredPath,
   collectAllIdentifiers,
   getNodeDescription,
   getWordAtPosition,
@@ -113,14 +113,15 @@ connection.onRequest(NodeAtPositionRequest, ({ uri, position }) => {
   const parsed = getParsedDocument(uri);
   if (!parsed) return { nodeId: null };
 
-  return { nodeId: findNodeAtPosition(parsed.file, position) };
+  const found = findNodeAtPosition(parsed.file, position);
+  return { nodeId: found?.id ?? null, path: found?.path };
 });
 
-connection.onRequest(PositionOfNodeRequest, ({ uri, nodeId, orgPath }) => {
+connection.onRequest(PositionOfNodeRequest, ({ uri, nodeId, path }) => {
   const parsed = getParsedDocument(uri);
   if (!parsed) return { range: null };
 
-  if (orgPath) return { range: findRangeOfOrgNode(parsed.file, orgPath) };
+  if (path) return { range: findRangeOfDeclaredPath(parsed.file, path) };
   // A preview click names a node, never a client storage id (#3794).
   return { range: findRangeOfNode(parsed.file, nodeId, { nodesOnly: true }) };
 });

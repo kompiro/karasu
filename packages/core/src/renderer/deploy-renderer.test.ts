@@ -351,6 +351,29 @@ deploy prod {
     expect(narrowed).not.toContain("data-realized-node-id");
   });
 
+  // #2935: the one node a container realizes, however the reference is written.
+  it.each([
+    [
+      "qualified",
+      "oci a { realizes Shop.Api } oci b { realizes Admin.Api }",
+      ["Shop.Api", "Admin.Api"],
+    ],
+    ["narrowed", "oci b { realizes Admin.Api }", ["Admin.Api"]],
+    ["top-level", "oci p { realizes Parked }", ["Parked"]],
+    ["quoted", 'oci q { realizes "a.b" }', ["Shop.&quot;a.b&quot;"]],
+    ["broadcast", "oci a { realizes Api }", []],
+    // Containers of a nested domain are shared by every domain of the id.
+    ["nested", "oci o { realizes Shop.Api.Ord }", []],
+  ])("names the node of a %s reference by its path", (_name, units, paths) => {
+    const svg = renderSource(`
+system Shop { service Api { domain Ord {} } service "a.b" {} }
+system Admin { service Api { domain Ord {} } }
+service Parked {}
+deploy prod { ${units} }
+`);
+    expect([...svg.matchAll(/data-realized-node-path="([^"]*)"/g)].map((m) => m[1])).toEqual(paths);
+  });
+
   it("never marks the synthetic containers", () => {
     // The job realizes its own service so it forms a job-only container and
     // pulls the `__job_band__` wrapper into the drawing; a job sharing `Api`

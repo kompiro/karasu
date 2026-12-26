@@ -24,8 +24,8 @@ function setup() {
   };
   const { result } = renderHook(() =>
     useJumpToEditor({
-      fileOfNode: (_id, orgPath) =>
-        orgPath?.[0] === "C" ? undefined : `/${orgPath?.[0].toLowerCase()}.krs`,
+      fileOfNode: (_id, path) =>
+        path?.segments[0] === "C" ? undefined : `/${path?.segments[0].toLowerCase()}.krs`,
       currentFilePath: "/index.krs",
       fileContent: `\n${team("C")}`,
       fs,
@@ -33,7 +33,8 @@ function setup() {
     }),
   );
   result.current.handleEditorReady(instance as unknown as editor.IStandaloneCodeEditor);
-  const jump = (org: string) => result.current.handleJumpToEditor("T", [org, "T"]);
+  const jump = (org: string) =>
+    result.current.handleJumpToEditor("T", { tree: "org", segments: [org, "T"] });
   return { reads, dispatch, instance, jump };
 }
 

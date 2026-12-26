@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { InMemoryFileSystemProvider } from "@karasu-tools/core";
+import { InMemoryFileSystemProvider, type DeclaredPath } from "@karasu-tools/core";
 import { mountViewer, type ViewerHandle, type ViewerOptions } from "./mount-viewer.js";
 
 // The seams a host drives the viewer through (#3311). Each test mounts the
@@ -70,6 +70,18 @@ function mount(options: ViewerOptions): HTMLElement {
 
 const nodeIds = (el: HTMLElement) =>
   [...el.querySelectorAll("[data-node-id]")].map((n) => n.getAttribute("data-node-id"));
+
+/** A project whose two systems, in two files, each declare a service `Api`. */
+async function twoApisFs() {
+  const fs = new InMemoryFileSystemProvider();
+  await fs.writeFile(ENTRY, `import "admin.krs"\nsystem Shop { service Api {} }\n`);
+  await fs.writeFile("/p/admin.krs", "system Admin { service Api {} }\n");
+  return fs;
+}
+
+const inShop = (id: string): DeclaredPath => ({ tree: "model", segments: ["Shop", id] });
+
+const card = (el: HTMLElement, path: string) => el.querySelector(`[data-node-path='${path}']`);
 
 const node = (el: HTMLElement, id: string) => el.querySelector(`[data-node-id='${id}']`);
 
@@ -216,6 +228,76 @@ describe("mountViewer — host file system", () => {
     handle!.highlight("Web");
     await waitFor(() => expect(node(el, "Web")!.classList).toContain("karasu-highlighted"));
   });
+
+  it("highlights the node declared where the host's cursor is, among nodes of one id (#2935)", async () => {
+    const el = mount({ fs: await twoApisFs(), entryPath: ENTRY });
+    await waitFor(() => expect(card(el, "Admin.Api")).not.toBeNull());
+    const lit = () =>
+      [...el.querySelectorAll(".karasu-highlighted")].map((n) => n.getAttribute("data-node-path"));
+
+    handle!.highlight("Api", undefined, {
+      path: { tree: "model", segments: ["Admin", "Api"] },
+      filePath: "/p/admin.krs",
+    });
+    await waitFor(() => expect(lit()).toEqual(["Admin.Api"]));
+    handle!.highlight("Api", undefined, { path: inShop("Api"), filePath: ENTRY });
+    await waitFor(() => expect(lit()).toEqual(["Shop.Api"]));
+  });
+
+  it("highlights a stub an import fills, not another system's node of its id (#2935)", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      ENTRY,
+      `import { Api } from "./api.krs"\nsystem Admin { service Api { label "Admin's" } }\nsystem Shop { service Api {} }\n`,
+    );
+    await fs.writeFile("/p/api.krs", "service Api { domain Orders {} }\n");
+    const el = mount({ fs, entryPath: ENTRY });
+    await waitFor(() => expect(card(el, "Shop.Api")).not.toBeNull());
+    handle!.highlight("Api", undefined, { path: inShop("Api"), filePath: ENTRY });
+    await waitFor(() =>
+      expect(
+        [...el.querySelectorAll(".karasu-highlighted")].map((n) =>
+          n.getAttribute("data-node-path"),
+        ),
+      ).toEqual(["Shop.Api"]),
+    );
+  });
+
+  it("keeps the highlight when the host switches to the file the cursor is in (#2935)", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      ENTRY,
+      `import { Billing } from "./billing.krs"\nsystem Shop { service Api {} Api -> Billing }\n`,
+    );
+    await fs.writeFile("/p/billing.krs", "service Billing {}\nservice Other {}\n");
+    const el = mount({ fs, entryPath: ENTRY });
+    await waitFor(() => expect(card(el, "Shop.Billing")).not.toBeNull());
+
+    // The cursor's message comes after the file is open, and before its compile.
+    handle!.setEntry("/p/billing.krs");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(card(el, "Shop.Billing")).not.toBeNull();
+    handle!.highlight("Billing", undefined, {
+      path: { tree: "model", segments: ["Billing"] },
+      filePath: "/p/billing.krs",
+    });
+    await waitFor(() => expect(card(el, "Billing")?.classList).toContain("karasu-highlighted"));
+  });
+
+  it("keeps the highlight when the tab switches by itself to the file's only diagram (#2935)", async () => {
+    const fs = await projectFs();
+    await fs.writeFile("/p/org.krs", `organization Acme { team Core { label "Core" } }\n`);
+    const el = mount({ fs, entryPath: ENTRY });
+    await shows(el, "Web");
+
+    handle!.setEntry("/p/org.krs");
+    await new Promise((r) => setTimeout(r, 100));
+    handle!.highlight("Core", undefined, {
+      path: { tree: "org", segments: ["Acme", "Core"] },
+      filePath: "/p/org.krs",
+    });
+    await waitFor(() => expect(el.querySelector(".karasu-highlighted")).not.toBeNull());
+  });
 });
 
 describe("mountViewer — host callbacks", () => {
@@ -229,27 +311,27 @@ describe("mountViewer — host callbacks", () => {
   });
 
   it("hands the host the node and the file that defines it", async () => {
-    const onRevealNode = vi.fn<(nodeId: string, filePath: string) => void>();
+    const onRevealNode = vi.fn<(nodeId: string, filePath: string, path?: DeclaredPath) => void>();
     const fs = await projectFs();
     const el = mount({ fs, entryPath: ENTRY, onRevealNode });
     await shows(el, "Billing");
 
     // Cmd+click on a drillable node jumps instead of drilling (ADR-177).
     click(el, node(el, "Api")!, { metaKey: true });
-    expect(onRevealNode).toHaveBeenLastCalledWith("Api", ENTRY, undefined);
+    expect(onRevealNode).toHaveBeenLastCalledWith("Api", ENTRY, inShop("Api"));
     expect(node(el, "Web")).not.toBeNull();
 
     // A node from an imported file names that file, not the entry.
     click(el, node(el, "Billing")!, { ctrlKey: true });
-    expect(onRevealNode).toHaveBeenLastCalledWith("Billing", "/p/billing.krs", undefined);
+    expect(onRevealNode).toHaveBeenLastCalledWith("Billing", "/p/billing.krs", inShop("Billing"));
 
     click(el, node(el, "Web")!);
     fireEvent.click(await screen.findByText(/Jump to editor/));
-    expect(onRevealNode).toHaveBeenLastCalledWith("Web", ENTRY, undefined);
+    expect(onRevealNode).toHaveBeenLastCalledWith("Web", ENTRY, inShop("Web"));
   });
 
   it("hands the host the path of the team that was clicked, among teams of one id (#4237)", async () => {
-    const onRevealNode = vi.fn<(id: string, file: string, orgPath?: readonly string[]) => void>();
+    const onRevealNode = vi.fn<(id: string, file: string, path?: DeclaredPath) => void>();
     const fs = new InMemoryFileSystemProvider();
     await fs.writeFile(
       ENTRY,
@@ -258,7 +340,23 @@ describe("mountViewer — host callbacks", () => {
     const el = mount({ fs, entryPath: ENTRY, onRevealNode });
     await waitFor(() => expect(el.querySelector("[data-node-path='B.T']")).not.toBeNull());
     click(el, el.querySelector("[data-node-path='B.T']")!, { metaKey: true });
-    expect(onRevealNode).toHaveBeenLastCalledWith("T", ENTRY, ["B", "T"]);
+    expect(onRevealNode).toHaveBeenLastCalledWith("T", ENTRY, {
+      tree: "org",
+      segments: ["B", "T"],
+    });
+  });
+
+  it("hands the host the path and file of the service that was clicked, among services of one id (#2935)", async () => {
+    const onRevealNode = vi.fn<(id: string, file: string, path?: DeclaredPath) => void>();
+    const el = mount({ fs: await twoApisFs(), entryPath: ENTRY, onRevealNode });
+    await waitFor(() => expect(card(el, "Admin.Api")).not.toBeNull());
+    click(el, card(el, "Admin.Api")!, { metaKey: true });
+    expect(onRevealNode).toHaveBeenLastCalledWith("Api", "/p/admin.krs", {
+      tree: "model",
+      segments: ["Admin", "Api"],
+    });
+    click(el, card(el, "Shop.Api")!, { metaKey: true });
+    expect(onRevealNode).toHaveBeenLastCalledWith("Api", ENTRY, inShop("Api"));
   });
 
   it("hands external links to onOpenExternal instead of following them", async () => {

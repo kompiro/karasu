@@ -76,6 +76,7 @@ export type {
   CompileResult,
 } from "./compile-types.js";
 import type { NodeMetadata, CompileOptions, CompileResult } from "./compile-types.js";
+import { emptyNodeFileIndexes, type NodeFileIndexes } from "../fs/node-file-index.js";
 
 // ---------------------------------------------------------------------------
 // Internal helpers
@@ -86,7 +87,7 @@ interface PreparedCompileInput {
   krsFile: KrsFile;
   diagnostics: Diagnostic[];
   sheets: StyleSheet[];
-  nodeFileIndex: Map<string, string>;
+  fileIndexes: NodeFileIndexes;
 }
 
 /**
@@ -97,7 +98,7 @@ function _compileFromPreparedInput(
   input: PreparedCompileInput,
   opts: CompileOptions,
 ): CompileResult {
-  const { krsFile, diagnostics, sheets, nodeFileIndex } = input;
+  const { krsFile, diagnostics, sheets, fileIndexes } = input;
   const {
     diagramType = "system",
     viewPath,
@@ -312,7 +313,8 @@ function _compileFromPreparedInput(
     physicalTargets,
     deployBlocks,
     systems: effectiveSystems,
-    nodeFileIndex,
+    nodeFileIndex: fileIndexes.nodeFileIndex,
+    nodeFileIndexByPath: fileIndexes.nodeFileIndexByPath,
   };
 }
 
@@ -335,7 +337,7 @@ function _compileCore(krsSource: string, opts: CompileOptions): CompileResult {
   // and shows up in the App's DiagnosticsPanel.
 
   return _compileFromPreparedInput(
-    { krsFile: parseResult.value, diagnostics, sheets, nodeFileIndex: new Map<string, string>() },
+    { krsFile: parseResult.value, diagnostics, sheets, fileIndexes: emptyNodeFileIndexes() },
     opts,
   );
 }
@@ -360,12 +362,7 @@ async function _compileProjectCore(
   // and shows up in the App's DiagnosticsPanel.
 
   return _compileFromPreparedInput(
-    {
-      krsFile: resolved.krsFile,
-      diagnostics,
-      sheets,
-      nodeFileIndex: resolved.krsFile.nodeFileIndex,
-    },
+    { krsFile: resolved.krsFile, diagnostics, sheets, fileIndexes: resolved.krsFile },
     opts,
   );
 }

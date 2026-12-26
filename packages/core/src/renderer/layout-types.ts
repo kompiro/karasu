@@ -13,6 +13,7 @@ import type { GroupLabelIndex } from "./group-labels.js";
 import type { CrossingMarks } from "./crossing-mark-types.js";
 
 export type { HopMark, JunctionMark, TrunkBand, CrossingMarks } from "./crossing-mark-types.js";
+import type { RealizedNode } from "./realized-node.js";
 import type { WithheldLabel } from "./withheld-label.js";
 export type { WithheldLabel } from "./withheld-label.js";
 
@@ -53,7 +54,7 @@ export interface LayoutNode {
    * systems may both declare `Api`, and the multi-system root draws both.
    */
   path?: readonly string[];
-  /** Path of the node a ghost card shows, for style and facets only: its id may be a key (#4038). */
+  /** Path of the node a ghost card shows, as its id may be a key (#4038): `data-source-node-path`. */
   sourcePath?: readonly string[];
   label: string;
   /** Source-node tags (e.g. `external`, the collapse-stub marker). Used by the
@@ -240,7 +241,7 @@ export interface Rect {
   height: number;
 }
 
-export interface ContainerRect {
+export interface ContainerRect extends RealizedNode {
   id: string;
   label: string;
   x: number;
@@ -320,18 +321,6 @@ export interface ContainerRect {
    * the value the `data-expand-node` control carries.
    */
   nodeId?: string;
-  /**
-   * The bare id of the node a deploy container realizes (#2818), carried from
-   * `DeployContainer.nodeId` and so set only when that id names this
-   * container's nodes and nothing else. The renderer emits it as
-   * `data-realized-node-id`, which is what a viewer matches a node id against:
-   * the container's own `id` is its identity and can be spelled in a way the
-   * node id space has no word for (a qualified path, a quoted segment), so a
-   * consumer must not decode it back into a node id. Deploy-only — the system
-   * view's expanded frame keeps its own node in `nodeId` above, and the two
-   * never share a field because the container renderer is shared.
-   */
-  realizedNodeId?: string;
   /**
    * Full path of the logical node this frame stands for: a root-view system
    * frame, a drilled view's focused container, or one of its ancestors. The

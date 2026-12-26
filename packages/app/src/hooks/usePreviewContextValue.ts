@@ -201,6 +201,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
         onCollapseAllToggle: system.onCollapseAllToggle,
         highlightedNodeId,
         highlightAttribute,
+        highlightedNodePath,
         onClearHighlight: nav.clearHighlight,
         nodeDiff: system.nodeDiff,
         nodeDiffByPath: system.nodeDiffByPath,

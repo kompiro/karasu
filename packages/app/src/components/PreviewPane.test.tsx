@@ -112,7 +112,7 @@ describe("PreviewPane", () => {
         container.querySelector("[data-container-id='zone-a']")!,
       );
 
-      expect(onContainerClick).toHaveBeenCalledWith("zone-a");
+      expect(onContainerClick).toHaveBeenCalledWith("zone-a", null);
       expect(onClearHighlight).not.toHaveBeenCalled();
     });
 
@@ -131,7 +131,7 @@ describe("PreviewPane", () => {
         container.querySelector("[data-realized-node-id='www.example.com']")!,
       );
 
-      expect(onContainerClick).toHaveBeenCalledWith("www.example.com");
+      expect(onContainerClick).toHaveBeenCalledWith("www.example.com", null);
     });
 
     it("hands over null when the container realizes no single node (#2818)", () => {
@@ -149,7 +149,7 @@ describe("PreviewPane", () => {
         container.querySelector("[data-container-id='Shop.Api']")!,
       );
 
-      expect(onContainerClick).toHaveBeenCalledWith(null);
+      expect(onContainerClick).toHaveBeenCalledWith(null, null);
     });
 
     it.each(["__unclassified__", "__job_band__"])(
@@ -417,6 +417,26 @@ describe("PreviewPane", () => {
         container.querySelector("[data-team-button]")!,
       );
       expect(onTeamButtonClick).toHaveBeenCalledWith("T", ["B", "T"]);
+    });
+
+    it("hands over the one node a qualified container realizes (#2935)", () => {
+      const onContainerClick = vi.fn<() => void>();
+      const onJumpToEditor = vi.fn<() => void>();
+      const svg = `<div data-container-id="Admin.Api" data-realized-node-path="Admin.Api"><div data-node-id="Admin.Api::pod"></div></div>`;
+      const { container } = render(
+        <PreviewPane
+          {...baseProps()}
+          svg={svg}
+          onContainerClick={onContainerClick}
+          onJumpToEditor={onJumpToEditor}
+        />,
+      );
+      const pane = container.querySelector(".preview-container") as HTMLElement;
+      const card = () => container.querySelector("[data-node-id='Admin.Api::pod']")!;
+      click(pane, card);
+      expect(onContainerClick).toHaveBeenCalledWith(null, "Admin.Api");
+      modifierClick(pane, card, "metaKey");
+      expect(onJumpToEditor).toHaveBeenCalledWith("Api", "Admin.Api");
     });
 
     it("jumps to the node a deploy card realizes, not its composite key", () => {
@@ -1085,6 +1105,21 @@ describe("data-node-path resolves the clicked card (#2917)", () => {
     click(previewOf(container), () => container.querySelector('[data-node-path="Shop.Leaf"]')!);
     expect(getByText("Leaf in Shop")).toBeTruthy();
     expect(queryByText("Leaf in Admin (index winner)")).toBeNull();
+  });
+
+  it("opens no panel on a ghost, whose bare id is another node's (#2935)", () => {
+    const { container } = render(
+      <PreviewPane
+        {...baseProps()}
+        svg={`<div data-node-id="Leaf" data-source-node-path="Shop.Billing.Leaf"></div><div data-node-id="Leaf"></div>`}
+        nodeMetadata={new Map([["Leaf", metadata("The user Leaf", ["Shop", "Leaf"])]])}
+      />,
+    );
+    const cards = () => container.querySelectorAll("[data-node-id='Leaf']");
+    click(previewOf(container), () => cards()[1]);
+    expect(container.querySelector(".node-detail-panel")).not.toBeNull();
+    click(previewOf(container), () => cards()[0]);
+    expect(container.querySelector(".node-detail-panel")).toBeNull();
   });
 
   it("shows the clicked card's own annotation diff, not the bare-id winner's (#3126)", () => {

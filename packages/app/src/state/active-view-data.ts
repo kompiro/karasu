@@ -72,8 +72,8 @@ export interface ActiveViewData {
   expansionOverload?: boolean;
   /** system: collapse everything (frames + categories) if anything is open, else expand all (#1872). */
   onCollapseAllToggle?: () => void;
-  /** deploy: click a container group → highlight the node it realizes as a system node (null: switch only, #2818). */
-  onContainerClick?: (realizedNodeId: string | null) => void;
+  /** deploy: click a container group → highlight the node it realizes as a system node (both null: switch only, #2818). */
+  onContainerClick?: (realizedNodeId: string | null, realizedNodePath: string | null) => void;
   /** org: click an owned service → switch to system. */
   onOwnedServiceClick?: (serviceId: string) => void;
   /** system diff mode: per-node diff metadata. */
@@ -139,6 +139,7 @@ export function selectActiveViewData(ctx: PreviewContextValue): ActiveViewData {
         onBreadcrumbNavigate: systemView.onBreadcrumbNavigate,
         highlightedNodeId: systemView.highlightedNodeId,
         highlightAttribute: systemView.highlightAttribute,
+        highlightedNodePath: systemView.highlightedNodePath,
         onClearHighlight: systemView.onClearHighlight,
         allLayersSvg: ctx.allLayersSvg,
         getDrillDownSvg: ctx.getDrillDownSvg,

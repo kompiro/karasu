@@ -248,6 +248,8 @@ export function renderNode(
       // The one node this card stands for, where `data-node-id` may name two
       // (#2917). Same text form as a deploy container's id (ADR-2714).
       "data-node-path": node.path ? nodePathRefId(node.path) : undefined,
+      // The node a ghost shows (#2935); a click drills by the path above only.
+      "data-source-node-path": node.sourcePath ? nodePathRefId(node.sourcePath) : undefined,
       "data-node-kind": node.kind,
       "data-has-children": node.hasChildren ? "true" : "false",
       "data-has-description": node.hasDescription ? "true" : "false",

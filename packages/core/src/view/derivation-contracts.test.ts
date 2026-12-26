@@ -675,6 +675,10 @@ const NOT_A_DERIVATION: Record<string, string> = {
   synthesizeUnassignedSystem:
     "wraps top-level orphans in a pseudo-system; the nodes and edges inside are the authored ones",
   withoutUnassignedSegment: "strips the pseudo-system's id from a path",
+  // declared-node.ts
+  closestPaths: "picks among paths; builds no node or edge",
+  walkModelNodes: "lists the authored nodes with their paths",
+  findDeclaredNode: "looks one authored node up by its path",
   withUnassignedSystem: "adds synthesizeUnassignedSystem's pseudo-system to the system list",
   isUnassignedSystem: "a predicate",
   // view-extract.ts / view-path.ts / view-slice.ts
