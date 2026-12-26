@@ -69,8 +69,9 @@ export function CrudMatrixPanel({ systems, physicalTargets }: CrudMatrixPanelPro
       <table className="crud-matrix-table">
         <thead>
           <tr>
-            <th>usecase \ resource</th>
+            <th>service</th>
             <th>domain</th>
+            <th>usecase \ resource</th>
             {matrix.columns.map((col) => (
               <th key={col.resourceId}>
                 {col.label}
@@ -87,8 +88,9 @@ export function CrudMatrixPanel({ systems, physicalTargets }: CrudMatrixPanelPro
             const tally = matrix.rowTotals.get(row.rowKey);
             return (
               <tr key={row.rowKey}>
-                <td>{row.label}</td>
+                <td>{row.serviceLabel}</td>
                 <td>{row.domainLabel}</td>
+                <td className="crud-matrix-row-label">{row.label}</td>
                 {matrix.columns.map((col) => {
                   const cell = matrix.cells.get(cellKey(row.rowKey, col.resourceId));
                   const text = formatCell(cell);
@@ -112,8 +114,9 @@ export function CrudMatrixPanel({ systems, physicalTargets }: CrudMatrixPanelPro
           {matrix.columns.length > 0 &&
             CRUD_VERB_ORDER.map((v) => (
               <tr key={`tot-${v}`} className="crud-matrix-total-row">
-                <td>Σ{v.charAt(0).toUpperCase()}</td>
                 <td />
+                <td />
+                <td className="crud-matrix-row-label">Σ{v.charAt(0).toUpperCase()}</td>
                 {matrix.columns.map((col) => {
                   const t = matrix.columnTotals.get(col.resourceId);
                   return <td key={col.resourceId}>{t?.[v] ?? 0}</td>;

@@ -51,8 +51,10 @@ describe("matrix CLI", () => {
   it("writes markdown to stdout by default", async () => {
     await matrix(krsPath, {});
     const out = stdoutSpy.mock.calls.map((c: unknown[]) => String(c[0])).join("");
-    expect(out).toContain("| usecase \\ resource | domain | Order table | ΣC | ΣR | ΣU | ΣD |");
-    expect(out).toContain("| PlaceOrder | D | CR | 1 | 1 | 0 | 0 |");
+    expect(out).toContain(
+      "| service | domain | usecase \\ resource | Order table | ΣC | ΣR | ΣU | ΣD |",
+    );
+    expect(out).toContain("| Svc | D | PlaceOrder | CR | 1 | 1 | 0 | 0 |");
     expect(exitSpy).not.toHaveBeenCalled();
   });
 
@@ -61,12 +63,12 @@ describe("matrix CLI", () => {
     [
       "md",
       [
-        "| Create order | Orders | C |  | 1 | 0 | 0 | 0 |",
-        "| Create user | Users |  | C | 1 | 0 | 0 | 0 |",
+        "| Shop1 | Orders | Create order | C |  | 1 | 0 | 0 | 0 |",
+        "| Shop1 | Users | Create user |  | C | 1 | 0 | 0 | 0 |",
       ],
     ],
-    ["csv", ["Create order,Shop1,Orders,C,,1,0,0,0,", "Create user,Shop1,Users,,C,1,0,0,0,"]],
-    ["svg", [">Create order<", ">Create user<", ">Orders<", ">Users<"]],
+    ["csv", ["Shop1,Orders,Create order,C,,1,0,0,0,", "Shop1,Users,Create user,,C,1,0,0,0,"]],
+    ["svg", [">Create order<", ">Create user<", ">Shop1<", ">Orders<", ">Users<"]],
   ] as const)(
     "gives usecases that share an id in two domains a row each in %s (#4300)",
     async (format, rows) => {
@@ -90,7 +92,7 @@ describe("matrix CLI", () => {
     const outPath = join(tmpDir, "matrix.csv");
     await matrix(krsPath, { format: "csv", output: outPath });
     const content = await readFile(outPath, "utf-8");
-    expect(content).toContain("usecase,service,domain,Order table,ΣC,ΣR,ΣU,ΣD");
+    expect(content).toContain("service,domain,usecase,Order table,ΣC,ΣR,ΣU,ΣD");
   });
 
   it("writes svg to file when --format svg is given", async () => {

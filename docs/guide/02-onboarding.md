@@ -281,18 +281,18 @@ $ karasu matrix index.krs --format md
 ```
 
 ```
-| usecase \ resource | domain | Orders | CatalogAPI [external] | ΣC | ΣR | ΣU | ΣD |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| cancel an order | Ordering | U |  | 0 | 0 | 1 | 0 |
-| place an order | Ordering | CR | R | 1 | 2 | 0 | 0 |
-| ΣC |  | 1 | 0 |  |  |  |  |
-| ΣR |  | 1 | 1 |  |  |  |  |
-| ΣU |  | 1 | 0 |  |  |  |  |
-| ΣD |  | 0 | 0 |  |  |  |  |
+| service | domain | usecase \ resource | Orders | CatalogAPI [external] | ΣC | ΣR | ΣU | ΣD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Order service | Ordering | cancel an order | U |  | 0 | 0 | 1 | 0 |
+| Order service | Ordering | place an order | CR | R | 1 | 2 | 0 | 0 |
+|  |  | ΣC | 1 | 0 |  |  |  |  |
+|  |  | ΣR | 1 | 1 |  |  |  |  |
+|  |  | ΣU | 1 | 0 |  |  |  |  |
+|  |  | ΣD | 0 | 0 |  |  |  |  |
 ```
 
 - Output is `md` / `csv` / `svg`. The md pastes straight into a PR or onboarding note.
-- The `domain` column says which domain a usecase belongs to, so two usecases with the same label can be told apart by their domain. If the domains share a label too, use the csv, which also has a `service` column.
+- The `service` and `domain` columns say where a usecase belongs, so two usecases with the same label can be told apart when the label of either differs.
 - `--writes-only` drops read-only cells, surfacing **only the write paths** — "which usecases mutate state" at a glance.
 - Narrow with `--service` to a specific service, `--infra database` to restrict columns to one infra kind, etc.
 - A resource with high column totals (ΣC/R/U/D) is a **hotspot touched by many usecases**, indicating reading priority and points of concentrated coupling.

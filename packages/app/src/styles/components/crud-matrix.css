@@ -56,7 +56,7 @@
   z-index: 1;
 }
 
-.crud-matrix-table tbody td:first-child {
+.crud-matrix-table tbody td.crud-matrix-row-label {
   font-weight: 500;
   color: var(--text-primary);
   background: var(--bg-raised);
@@ -88,7 +88,7 @@
   font-weight: 600;
 }
 
-.crud-matrix-total-row td:first-child {
+.crud-matrix-total-row td.crud-matrix-row-label {
   background: var(--bg-base);
   color: var(--text-primary);
 }

@@ -76,7 +76,7 @@ describe("client storages in the CLI (#3794)", () => {
     expect(header).toContain("karasu-theme (localStorage)");
     const row = out()
       .split("\n")
-      .find((l: string) => l.startsWith("| SaveApiKey"));
+      .find((l: string) => l.includes("| SaveApiKey |"));
     expect(row).toContain("CU");
     expect(exitSpy).not.toHaveBeenCalled();
   });

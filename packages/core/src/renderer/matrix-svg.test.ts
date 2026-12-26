@@ -34,17 +34,28 @@ describe("renderMatrixAsSvg", () => {
     expect(svg).not.toContain(">ΣC<");
   });
 
-  it("draws the domain between the usecase and the resources, wide enough for its label (#4300)", () => {
+  it("draws the service and the domain left of the usecase, each wide enough for its label (#4300)", () => {
     const domainLabel = "注文と返品と配送をまとめて扱うドメイン";
-    const krs = KRS.replace("domain D {", `domain D { label "${domainLabel}"`);
+    const serviceLabel = "注文から配送までを受け持つ基幹のサービス";
+    const krs = KRS.replace("service Svc {", `service Svc { label "${serviceLabel}"`).replace(
+      "domain D {",
+      `domain D { label "${domainLabel}"`,
+    );
     const svg = renderMatrixAsSvg(extractCrudMatrix(Parser.parse(krs).value.systems));
     const xOf = (label: string) =>
       Number(new RegExp(`<text x="([\\d.]+)"[^>]*>${label}<`).exec(svg)![1]);
     // One cell per usecase, at the x of the header.
+    expect(svg.split(`>${serviceLabel}<`)).toHaveLength(3);
     expect(svg.split(`>${domainLabel}<`)).toHaveLength(3);
+    expect(xOf(serviceLabel)).toBe(xOf("service"));
     expect(xOf(domainLabel)).toBe(xOf("domain"));
-    expect(xOf("PlaceOrder")).toBeLessThan(xOf("domain"));
-    // The resource header is centred; its column starts after 19 full-width glyphs.
-    expect(xOf("Order table")).toBeGreaterThan(xOf("domain") + domainLabel.length * 13);
+    // A full-width glyph is 13px, so each column starts after the label before it.
+    expect(xOf("domain")).toBeGreaterThan(xOf("service") + serviceLabel.length * 13);
+    const usecaseX = xOf("usecase \\\\ resource");
+    expect(usecaseX).toBeGreaterThan(xOf("domain") + domainLabel.length * 13);
+    expect(xOf("PlaceOrder")).toBe(usecaseX);
+    expect(xOf("Order table")).toBeGreaterThan(usecaseX);
+    // The first total row has its label in the usecase column.
+    expect(svg).toMatch(new RegExp(`<text x="${usecaseX}"[^>]*>ΣC<`));
   });
 });

@@ -45,10 +45,12 @@ describe("formatMatrixAsMarkdown", () => {
   it("renders a header, rows, totals, and unknown-verbs footnote", () => {
     const matrix = extractCrudMatrix(Parser.parse(KRS).value.systems);
     const md = formatMatrixAsMarkdown(matrix);
-    expect(md).toContain("| usecase \\ resource | domain | Order table | ΣC | ΣR | ΣU | ΣD |");
-    expect(md).toContain("| PlaceOrder | D | CR | 1 | 1 | 0 | 0 |");
-    expect(md).toContain("| SearchOrders | D | R? | 0 | 1 | 0 | 0 |");
-    expect(md).toContain("| ΣC |  | 1 |");
+    expect(md).toContain(
+      "| service | domain | usecase \\ resource | Order table | ΣC | ΣR | ΣU | ΣD |",
+    );
+    expect(md).toContain("| Svc | D | PlaceOrder | CR | 1 | 1 | 0 | 0 |");
+    expect(md).toContain("| Svc | D | SearchOrders | R? | 0 | 1 | 0 | 0 |");
+    expect(md).toContain("|  |  | ΣC | 1 |");
     expect(md).toContain("> unrecognized verbs (?): list");
   });
 
@@ -58,24 +60,24 @@ describe("formatMatrixAsMarkdown", () => {
     expect(md).not.toContain("ΣC");
   });
 
-  it("tells two usecases of one label apart by the label of their domains (#4300)", () => {
+  it("tells two usecases of one label apart by their service and domain (#4300)", () => {
     const md = formatMatrixAsMarkdown(
       extractCrudMatrix(Parser.parse(SAME_LABEL_KRS).value.systems),
     );
-    expect(md).toContain("| Accept an order | Orders (old) | C |");
-    expect(md).toContain("| Accept an order | Orders (new) | R |");
+    expect(md).toContain("| Old | Orders (old) | Accept an order | C |");
+    expect(md).toContain("| New | Orders (new) | Accept an order | R |");
   });
 
   it("escapes a pipe in a label, so the row keeps its cells", () => {
     const krs = `
 system S {
-  service Svc { domain D { label "Bill|Pay" usecase U { label "a|b" resource DB.T { operations read } } } }
+  service Svc { label "s|v" domain D { label "Bill|Pay" usecase U { label "a|b" resource DB.T { operations read } } } }
   database DB { table T { label "x|y" } }
 }
 `;
     const md = formatMatrixAsMarkdown(extractCrudMatrix(Parser.parse(krs).value.systems));
-    expect(md).toContain("| usecase \\ resource | domain | x\\|y | ΣC |");
-    expect(md).toContain("| a\\|b | Bill\\|Pay | R | 0 | 1 | 0 | 0 |");
+    expect(md).toContain("| service | domain | usecase \\ resource | x\\|y | ΣC |");
+    expect(md).toContain("| s\\|v | Bill\\|Pay | a\\|b | R | 0 | 1 | 0 | 0 |");
   });
 
   it.each([
@@ -84,7 +86,7 @@ system S {
   ])("puts a space for a line break (%s) in a label, so the row stays one line", (_name, eol) => {
     const krs = `
 system S {
-  service Svc { domain D { label "Bill${eol}Pay" usecase U { label "a${eol}b" resource DB.T { operations read } } } }
+  service Svc { label "s${eol}v" domain D { label "Bill${eol}Pay" usecase U { label "a${eol}b" resource DB.T { operations read } } } }
   database DB { table T { label "x${eol}y" } }
 }
 `;
@@ -92,8 +94,8 @@ system S {
     // The label holds the break itself, so the space is the formatter's.
     expect(matrix.rows[0].label).toBe(`a${eol}b`);
     const lines = formatMatrixAsMarkdown(matrix).trimEnd().split(/\r|\n/);
-    expect(lines[0]).toBe("| usecase \\ resource | domain | x y | ΣC | ΣR | ΣU | ΣD |");
-    expect(lines[2]).toBe("| a b | Bill Pay | R | 0 | 1 | 0 | 0 |");
+    expect(lines[0]).toBe("| service | domain | usecase \\ resource | x y | ΣC | ΣR | ΣU | ΣD |");
+    expect(lines[2]).toBe("| s v | Bill Pay | a b | R | 0 | 1 | 0 | 0 |");
     expect(lines).toHaveLength(7);
   });
 
@@ -114,16 +116,17 @@ describe("formatMatrixAsCsv", () => {
     const matrix = extractCrudMatrix(Parser.parse(KRS).value.systems);
     const csv = formatMatrixAsCsv(matrix);
     const lines = csv.trim().split("\n");
-    expect(lines[0]).toBe("usecase,service,domain,Order table,ΣC,ΣR,ΣU,ΣD,unknown_verbs");
-    expect(lines).toContain("PlaceOrder,Svc,D,CR,1,1,0,0,");
-    expect(lines).toContain("SearchOrders,Svc,D,R?,0,1,0,0,list");
+    expect(lines[0]).toBe("service,domain,usecase,Order table,ΣC,ΣR,ΣU,ΣD,unknown_verbs");
+    expect(lines).toContain("Svc,D,PlaceOrder,CR,1,1,0,0,");
+    expect(lines).toContain("Svc,D,SearchOrders,R?,0,1,0,0,list");
   });
 
-  it("names the domain, and gives every line as many fields as the header has (#4300)", () => {
+  it("names the service and the domain, and gives every line as many fields as the header has (#4300)", () => {
     const csv = formatMatrixAsCsv(extractCrudMatrix(Parser.parse(SAME_LABEL_KRS).value.systems));
     const lines = csv.trim().split("\n");
-    expect(lines).toContain("Accept an order,Old,Orders (old),C,1,0,0,0,");
-    expect(lines).toContain("Accept an order,New,Orders (new),R,0,1,0,0,");
+    expect(lines).toContain("Old,Orders (old),Accept an order,C,1,0,0,0,");
+    expect(lines).toContain("New,Orders (new),Accept an order,R,0,1,0,0,");
+    expect(lines).toContain(",,ΣC,1,,,,,");
     expect(new Set(lines.map((line) => line.split(",").length)).size).toBe(1);
   });
 });
