@@ -43,6 +43,8 @@ bump されず公開されない（実例: #1754 で 7 PR 分を遡って backfi
 > `karasu` / `karasu-vscode` を**手で名指し**しないと永久に公開されない。i18n の
 > 変更で changeset が要るのはこのため（#2535 で取りこぼしかけた）。
 - ADR / Design Doc のみ（`docs/**`）
+- `docs/spec/` と `docs/guide/notation-cookbook.md` の文面だけの変更。`karasu reference` が出す
+  資料は CLI の build が `docs/` から作るので、次の `karasu` のリリースに自動で入る（#3015）
 
 ## 書き方 — どのパッケージを名指すか
 
@@ -59,7 +61,7 @@ dependent は版 bump するが、`devDependencies` は範囲更新のみで bum
 | `packages/core`（利用者向け） | **`@karasu-tools/core` と `karasu` の両方** | core → `karasu-vscode` に patch |
 | `packages/cli` 固有 | `karasu` | なし |
 | `packages/vscode` 固有 | `karasu-vscode` | なし |
-| `packages/skills`（skill 本文・reference） | `karasu-skills` | skills → `karasu` に patch |
+| `packages/skills`（skill 本文） | `karasu-skills` | skills → `karasu` に patch |
 | skill が前提にする CLI の挙動（コマンド・フラグ・出力・診断） | `karasu` **と** `karasu-skills`（skill 本文も同じ PR で直す） | skills → `karasu` に patch |
 
 > core の変更を `"karasu"` だけに付けると、core を実 dependency に持つ

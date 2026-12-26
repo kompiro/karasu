@@ -1,5 +1,5 @@
 ---
-"karasu-skills": patch
+"karasu": patch
 ---
 
-The bundled `.krs` syntax reference lists `link` among the properties of an organization `member`, which has always accepted it (#4248).
+The `syntax` topic of `karasu reference` lists `link` among the properties of an organization `member`, which has always accepted it (#4248).

@@ -29,6 +29,9 @@ cat fragment.krs | karasu apply system.krs
 # Validate a .krs project without writing anything (exit 1 on errors)
 karasu check system.krs
 
+# Print the docs that match this version (no topic: list the topics)
+karasu reference syntax
+
 # Format, lint styles, diff, or build a coverage matrix
 karasu fmt system.krs
 karasu lint-style system.krs.style
@@ -37,6 +40,8 @@ karasu lint-style system.krs.style
 Run `karasu --help` for the full command list and options.
 
 ## Documentation
+
+`karasu reference` prints the syntax, notation and diagnostics docs for the version you have installed. On GitHub:
 
 - [`.krs` syntax reference](https://github.com/kompiro/karasu/blob/main/docs/spec/syntax.md)
 - [`.krs.style` syntax reference](https://github.com/kompiro/karasu/blob/main/docs/spec/style.md)

@@ -25,8 +25,9 @@ a test, a lint or a CI check, not here.
 ## Do not report
 
 - What CI already checks: TypeScript errors, `oxlint`, `format:check`, `lint:krs-fences`,
-  en/ja heading structure (`spec-structure-sync`), diagnostics catalog completeness, the skill
-  reference bundle and CLI command names, `adr validate`, `tpl validate`.
+  en/ja heading structure (`spec-structure-sync`), diagnostics catalog completeness, the sources
+  and links of the docs `karasu reference` prints, the skills' CLI command names and reference
+  topics, `adr validate`, `tpl validate`.
   A TPL checklist item marked `[guard: …]` is held by the named test; do not re-check it.
 - Generated files and regions: `docs/adr/effective.md`, `docs/adr/graph.md`,
   `docs/test-perspectives/index.md`, `<!-- gen:reference:* -->` regions in `docs/spec/`,
