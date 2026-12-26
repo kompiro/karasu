@@ -174,7 +174,10 @@ export function renderEdgeLayer(
     // member does not keep its edge lit (#2934); the multi-system root names
     // the card by `fromKey` / `toKey`, every other canvas by the bare id.
     const endpointFacets = (id: string, key: string | undefined): readonly string[] => {
-      const card = layoutResult.nodes.get(key ?? id);
+      // The end a ghost edge has on the frame names the service, not a card in it (#4345).
+      const named = layoutResult.nodes.get(key ?? id);
+      const onFrame = edgeLayout.ghost && !edgeLayout.band && !named?.ghost;
+      const card = onFrame ? undefined : named;
       return facetsFor(id, id, card?.path ?? card?.sourcePath);
     };
     const edgeFacets = edgeFacetsFor(edgeLayout);

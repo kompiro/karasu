@@ -80,7 +80,7 @@ describe("callers stacked beside a drill-down's frame (#4141)", () => {
           );
           if (slice.ghostUsers.length === 0) continue;
           const r = layout(slice, { ownerIndex: krsFile.ownerIndex });
-          const callers = new Set(slice.ghostUsers.map((u) => u.id));
+          const callers = new Set(slice.ghostUsers.map((u) => u.key));
           checked += callers.size;
           off.push(...endsOffTheFrame(r, callers).map((e) => `${name} ${service.id}: ${e}`));
           // The same page without its callers: the frame as its cards make it.
@@ -92,7 +92,7 @@ describe("callers stacked beside a drill-down's frame (#4141)", () => {
             l.containers.find((c) => !c.ghost && c.ghostBand === undefined)!;
           const reach = frameOf(bare).y + frameOf(bare).height - 8;
           const levels = slice.ghostUsers.map((u) => {
-            const n = r.nodes.get(u.id)!;
+            const n = r.nodes.get(u.key)!;
             return n.y + n.height / 2;
           });
           const misses = levels.some((y) => y > reach);

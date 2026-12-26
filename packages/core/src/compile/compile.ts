@@ -490,9 +490,6 @@ function buildNodeMetadata(
   for (const node of viewSlice.childNodes) {
     addNode(node, expandedPrefixOf.get(node.id) ?? canvasScope);
   }
-  for (const node of viewSlice.ghostUsers) {
-    addNode(node, []);
-  }
   // Root view (multi-system): add services from each system so drill-down has viewPath metadata
   for (const sys of viewSlice.systems) {
     // The synthesized "Unassigned" pseudo-system wraps top-level orphans,
@@ -502,20 +499,16 @@ function buildNodeMetadata(
       addNode(child, prefix);
     }
   }
-  // Service view: add visible services from ghost systems (outgoing). The
-  // prefix is the resolved path's ancestors, so a deep ghost
+  // Service view: add the users and the visible services of ghost systems, both
+  // ways. The prefix is the resolved path's ancestors, so a deep ghost
   // (`Shop.Checkout.Payment`, #2577) gets the viewPath that actually drills to
   // it rather than one anchored at the system.
-  for (const gs of viewSlice.ghostSystems) {
-    for (const svc of gs.visibleServices) {
-      addNode(svc.node, svc.path.slice(0, -1));
-    }
-  }
-  // Service view: add visible services from caller ghost systems (incoming)
-  for (const gs of viewSlice.callerGhostSystems) {
-    for (const svc of gs.visibleServices) {
-      addNode(svc.node, svc.path.slice(0, -1));
-    }
+  const ghostSystems = [...viewSlice.ghostSystems, ...viewSlice.callerGhostSystems];
+  for (const ghost of [
+    ...viewSlice.ghostUsers,
+    ...ghostSystems.flatMap((gs) => gs.visibleServices),
+  ]) {
+    addNode(ghost.node, ghost.path.slice(0, -1));
   }
 
   // The bare-id view is derived, not built beside `byPath`: a shared id gets the
@@ -527,6 +520,11 @@ function buildNodeMetadata(
   const byId = new Map<string, NodeMetadata>();
   for (const [id, meta] of bareIdView(byPath, nodePathRanking ?? new Map())) {
     byId.set(id, { ...meta, viewPath: nodePathIndex?.get(id) });
+  }
+  // A user whose id a child of the service holds goes by a longer key (#4345),
+  // and its card carries no path, so the key is all a click on it names.
+  for (const { node, key, path } of viewSlice.ghostUsers) {
+    if (key !== node.id) byId.set(key, byPath.get(nodePathRefId(path))!);
   }
   return { byId, byPath };
 }

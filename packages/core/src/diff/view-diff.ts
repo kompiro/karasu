@@ -1,10 +1,11 @@
 import type { KrsEdge, KrsNode } from "../types/ast.js";
 import { edgeDiffKey, edgeKey, edgeKindKey } from "../view/edge-key.js";
-import { bareIdView, nodePathRefId } from "../parser/node-path.js";
+import { bareIdView, nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
 import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
 import {
   systemFrameKey,
   type DomainEdgeDetail,
+  type GhostUser,
   type SystemFrameEdges,
   type ViewSlice,
 } from "../view/view-slice.js";
@@ -352,6 +353,41 @@ function diffImplicitEdgeDetails(
 }
 
 /**
+ * The users of both sides, paired by path. A user of both has the key of the
+ * after side: a domain that took or gave up its id gives it another key there
+ * (#4345), and the edges of the before side are spelled with it to pair.
+ */
+function diffGhostUsers(
+  before: ViewSlice,
+  after: ViewSlice,
+  nodeDiff: Map<string, NodeDiffMeta>,
+  edgeDiff: Map<string, EdgeDiffMeta>,
+): Pick<ViewSlice, "ghostUsers" | "ghostUserEdges"> {
+  const identity = (user: GhostUser): string => nodePathIdentityKey(user.path);
+  const afterKeys = new Map(after.ghostUsers.map((user) => [identity(user), user.key]));
+  const renamed = new Map<string, string>();
+  const beforeUsers = before.ghostUsers.map((user) => {
+    const key = afterKeys.get(identity(user)) ?? user.key;
+    renamed.set(user.key, key);
+    return { ...user, key };
+  });
+  const keyed = ({ node, key }: GhostUser): KrsNode => ({ ...node, id: key });
+  diffNodeArray(beforeUsers.map(keyed), after.ghostUsers.map(keyed), nodeDiff);
+  const removed = beforeUsers.filter((user) => !afterKeys.has(identity(user)));
+  const containerId = before.containerNode?.id;
+  const keyOf = (id: string): string => (id === containerId ? id : (renamed.get(id) ?? id));
+  const beforeEdges = before.ghostUserEdges.map((edge) => ({
+    ...edge,
+    from: keyOf(edge.from),
+    to: keyOf(edge.to),
+  }));
+  return {
+    ghostUsers: [...after.ghostUsers, ...removed],
+    ghostUserEdges: diffEdgeArray(beforeEdges, after.ghostUserEdges, edgeDiff),
+  };
+}
+
+/**
  * Merge the per-system-frame edge sets of the two slices (#2756), frame by frame.
  *
  * Needed because the multi-system layout reads `systemEdges`, not `childEdges`:
@@ -496,8 +532,7 @@ export function diffSystemViewSlices(
   for (const [id, meta] of systemDiff) nodeDiff.set(id, meta);
   const childEdges = diffEdgeArray(before.childEdges, after.childEdges, edgeDiff);
   const crossSystemEdges = diffEdgeArray(before.crossSystemEdges, after.crossSystemEdges, edgeDiff);
-  const ghostUsers = diffNodeArray(before.ghostUsers, after.ghostUsers, nodeDiff);
-  const ghostUserEdges = diffEdgeArray(before.ghostUserEdges, after.ghostUserEdges, edgeDiff);
+  const { ghostUsers, ghostUserEdges } = diffGhostUsers(before, after, nodeDiff, edgeDiff);
 
   const slice: ViewSlice = {
     containerNode: after.containerNode,

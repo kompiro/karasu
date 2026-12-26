@@ -76,6 +76,17 @@ export interface RespelledEdge extends KrsEdge {
   written?: KrsEdge;
 }
 
+export interface GhostUser {
+  node: KrsNode;
+  /**
+   * Layout key, and the user's end of its edges: the bare id, or `<system>.<user>`
+   * when a child of the service on the canvas holds that id (#4345).
+   */
+  key: string;
+  /** Full path of the user, so the card is styled as that node whatever its {@link key}. */
+  path: NodeIdPath;
+}
+
 export interface GhostDomain {
   node: KrsNode;
   /**
@@ -128,8 +139,10 @@ export interface ViewSlice {
   childNodes: KrsNode[];
   childEdges: KrsEdge[];
   ancestorChain: KrsNode[];
-  ghostUsers: KrsNode[];
-  ghostUserEdges: KrsEdge[];
+  /** Service view only: the users connected to this service. */
+  ghostUsers: GhostUser[];
+  /** Service view only: the edges between them and this service, the user's end being its `key`. */
+  ghostUserEdges: RespelledEdge[];
   /** Root view only: all systems for parallel display. Empty at other levels. */
   systems: KrsNode[];
   /**
