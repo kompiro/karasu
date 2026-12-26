@@ -1114,7 +1114,7 @@ describe("data-node-path resolves the clicked card (#2917)", () => {
     expect(queryByText("Leaf in Admin (index winner)")).toBeNull();
   });
 
-  it("opens no panel on a ghost, whose bare id is another node's (#2935)", () => {
+  it("opens no panel on a ghost without details, whose bare id is another node's (#2935)", () => {
     const { container } = render(
       <PreviewPane
         {...baseProps()}
@@ -1277,5 +1277,43 @@ describe("a user beside the frame of a service (#4345)", () => {
     const domain = `domain Order { label "Order domain" }`;
     const { container } = await clickUser(model("", domain), WITH_DOMAIN);
     expect(container.querySelector(".node-detail-panel")).toBeNull();
+  });
+});
+
+describe("a ghost card without children (#2935)", () => {
+  it.each([
+    ["a domain of another service", "Shop.Billing.Invoice", "Billing's text"],
+    ["a service of another system", "Mail.Post", "Mail's text"],
+  ])("opens the details of the node it shows: %s", async (_name, path, text) => {
+    const fs = new InMemoryFileSystemProvider();
+    // `Invoice` and `Post` are the ids of other nodes of the model too.
+    await fs.writeFile(
+      "/p/index.krs",
+      `system Shop {
+  service Post { description "Shop's text" }
+  service Web { domain Invoice { description "Web's text" } }
+  service Billing { domain Invoice { description "Billing's text" } }
+  service Api { domain Order { Order -> Shop.Billing.Invoice } }
+  Api -> Mail.Post
+}
+system Mail { service Post { description "Mail's text" } }`,
+    );
+    const viewPath = ["Shop", "Api"];
+    const result = await compileProject("/p/index.krs", fs, { diagramType: "system", viewPath });
+    if (result.diagramType !== "system") throw new Error("expected the system view");
+    const cards = [...result.svg.matchAll(/<g( data-node-id="[^>]*)>/g)].map(([, tag]) => tag);
+    const card = cards.find((tag) => tag.includes(`data-source-node-path="${path}"`))!;
+    const { container, queryByText } = render(
+      <PreviewPane
+        {...baseProps()}
+        svg={`<div${card}></div>`}
+        viewPath={viewPath}
+        nodeMetadata={result.nodeMetadata}
+        nodeMetadataByPath={result.nodeMetadataByPath}
+      />,
+    );
+    const preview = container.querySelector(".preview-container") as HTMLElement;
+    click(preview, () => container.querySelector("[data-node-id]")!);
+    expect(queryByText(text)).toBeTruthy();
   });
 });

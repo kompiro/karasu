@@ -66,6 +66,10 @@ deploy prod { oci b { realizes Admin.Api } }
 
   > ✅ Automated — `packages/app/src/utils/node-card.test.ts` › `stands for the domain it shows, and not for the service of its id` ／ … › `jumps to the domain it shows`
 
+- [x] AT-O: 子の無い ghost のカード（別の service の `domain`、別の system の `service`）をクリックすると、写しているノードの詳細が開く。同じ id の別のノードの詳細は開かない
+
+  > ✅ Automated — `packages/app/src/components/PreviewPane.test.tsx` › `opens the details of the node it shows: %s`
+
 ### AC-4: deploy と org からの移動も、名指したノードに着く
 
 - [x] AT-H: 修飾か絞り込みの参照のコンテナをクリックすると、そのノードのカードだけが光る

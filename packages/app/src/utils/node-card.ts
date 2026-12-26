@@ -42,9 +42,9 @@ function isPromotedFrom(card: readonly string[], node: readonly string[]): boole
 
 /**
  * The path whose details a click on `card` opens: `null` when the card has only
- * its id to go by, `undefined` when it has no details. Of the ghosts, only a user
- * has some, and only its path finds them: its id may be a key, or another node's
- * (#2935, #4345).
+ * its id to go by, `undefined` when it has no details. Those of a ghost are found
+ * by its path alone, as its id may be a key, or another node's (#2935, #4345); one
+ * that a compare draws as removed has none.
  */
 export function detailsPathOf(
   card: Element,
@@ -52,8 +52,7 @@ export function detailsPathOf(
 ): string | null | undefined {
   const ghost = card.getAttribute("data-source-node-path");
   if (ghost === null) return card.getAttribute("data-node-path");
-  const isUser = card.getAttribute("data-node-kind") === "user";
-  return isUser && detailsByPath.has(ghost) ? ghost : undefined;
+  return detailsByPath.has(ghost) ? ghost : undefined;
 }
 
 /**
