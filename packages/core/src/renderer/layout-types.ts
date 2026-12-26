@@ -46,8 +46,8 @@ export interface LayoutNode {
   id: string;
   /**
    * Full path of the node this card stands for (canvas scope plus the node's
-   * own id), set by the layout for the real nodes of a logical-view canvas.
-   * Ghosts and synthetic stubs (collapse / category) carry none. The renderer
+   * own id), set by the layout for the cards of a logical-view canvas. Ghosts
+   * carry none; a collapse stub's names no declared node (#4356). The renderer
    * emits it as `data-node-path` in the `nodePathRefId` text form so a click
    * can name exactly one node where `data-node-id` names a set (#2917): two
    * systems may both declare `Api`, and the multi-system root draws both.

@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { compile, type CompileOptions } from "../index.js";
+import {
+  compile,
+  compileSystemDiff,
+  InMemoryFileSystemProvider,
+  type CompileOptions,
+} from "../index.js";
 
 // #4356 / TPL-1886: a collapsed card stands for its members, so it wears the
 // union of their selected facets. These go through `compile`, because the loss
@@ -121,5 +126,41 @@ organization O {
     });
     expect(ringsOf(svg, "__collapsed_Shop_external__")).toEqual(["pci"]);
     expect(ringsOf(svg, "__collapsed_Admin_external__")).toEqual([]);
+  });
+
+  it.each([
+    ["team", { groupBy: "team", collapsedGroups: new Set(["T1"]) }],
+    ["category", { collapsedCategories: new Set(["external"] as const) }],
+  ] as const)("keeps a cross-system edge into a collapsed %s lit for a member", (_, options) => {
+    const svg = draw(
+      `system Shop {
+  service Api [external] { facets pii }
+}
+system Admin {
+  service Jobs {}
+  Jobs -> Shop.Api
+}
+organization O { team T1 { owns Shop.Api } }`,
+      { ...options, selectedFacets: ["pii"] },
+    );
+    expect(ringsOf(svg, "collapsed_Shop_")).toEqual(["pii"]);
+    // A cross-system edge names no authored edge, and its end reads `Shop.<card>`.
+    expect(svg).toMatch(/<g data-edge-from="Jobs" data-edge-to="Shop\.__/);
+    expect(svg).not.toMatch(/<g opacity="0.28"><g data-edge-from="Jobs"/);
+  });
+
+  it("rings the collapsed card in compare mode", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile("/before.krs", `${FACETS}\n${TEAMS}`);
+    await fs.writeFile("/after.krs", `${FACETS}\n${TEAMS.replace('"member"', '"changed"')}`);
+    const { svg } = await compileSystemDiff({
+      beforeEntryPath: "/before.krs",
+      afterEntryPath: "/after.krs",
+      fs,
+      viewPath: [],
+      ...collapsed,
+      selectedFacets: ["pii"],
+    });
+    expect(ringsOf(svg, "T1 (2)")).toEqual(["pii"]);
   });
 });
