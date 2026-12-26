@@ -20,6 +20,7 @@ import type { ContainerRect, LayoutNode, LayoutResult } from "./layout-types.js"
 import { placeGhostBand } from "./ghost-band.js";
 import { measureNode, type MeasureContext } from "./layout-measure.js";
 import { CONTAINER_PADDING, getLayoutConstants } from "./layout-constants.js";
+import { subLabelWidth } from "./rendering-constants.js";
 import { resolvePalette } from "./palette.js";
 import type { ViewSlice } from "../view/view-slice.js";
 import {
@@ -165,6 +166,38 @@ describe("ghost band on the entity view (#2823)", () => {
       }
     }
     expect(frameHolding("TwoWay.Out")).toBe(frameHolding("TwoWay.Tie"));
+  });
+
+  // The service in front of the domain makes the line longer than the card (#3490).
+  it("keeps the lines under neighbouring cards apart, centred under their cards", () => {
+    const { result } = layoutOf(
+      `
+system Shop {
+  service Sales { domain Ordering { entity Order {
+    Order -> Shop.Web.Account.User
+    Order -> Shop.Back.Account.User
+  } } }
+  service Web { label "Customer facing web storefront"
+    domain Account { label "Account and membership" entity User {} } }
+  service Back { label "Back office operations service"
+    domain Account { label "Account and membership" entity User {} } }
+}
+`,
+      (systems) => extractEntityView(systems, ["Shop", "Sales", "Ordering"]),
+    );
+    const lines = [...result.nodes.values()]
+      .filter((n) => n.subLabel !== undefined)
+      .map((n) => {
+        const width = subLabelWidth(n.subLabel!);
+        expect(width).toBeGreaterThan(n.width);
+        return { left: n.x + n.width / 2 - width / 2, right: n.x + n.width / 2 + width / 2 };
+      })
+      .sort((a, b) => a.left - b.left);
+    expect(lines).toHaveLength(2);
+    expect(lines[0].right).toBeLessThan(lines[1].left);
+    const [outermost] = result.containers;
+    expect(lines[0].left).toBeGreaterThan(outermost.x);
+    expect(lines[1].right).toBeLessThan(outermost.x + outermost.width);
   });
 
   it("leaves a ghost alone on its (domain × side) as a sub-labelled card", () => {

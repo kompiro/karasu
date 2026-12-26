@@ -99,6 +99,19 @@ export function estimateTextWidth(text: string, charWidth: number, cjkWidth?: nu
   return width;
 }
 
+/** Font size of the line under a card, as a share of the card's label. */
+export const SUB_LABEL_FONT_RATIO = 0.75;
+
+/** The line under a ghost card, as it is drawn. */
+export function subLabelText(subLabel: string): string {
+  return `(${subLabel})`;
+}
+
+/** Width of that line at the base font size, like {@link metaChipWidth}. */
+export function subLabelWidth(subLabel: string): number {
+  return estimateTextWidth(subLabelText(subLabel), CHAR_WIDTH * SUB_LABEL_FONT_RATIO);
+}
+
 /** Grapheme budget for the `👥` owner chip on a node card before elision. */
 const TEAM_CHIP_MAX_CHARS = 15;
 

@@ -1145,6 +1145,57 @@ domain D { entity c { label "Top level"  c -> Main.E } }
         ]);
       });
 
+      const labelsOf = (krs: string, path: string[]) =>
+        extractEntityView(parseSystem(krs), path).ghostEntities.map((g) => g.parentDomainLabel);
+
+      it("puts the service in front of the domain, by label or else by id", () => {
+        expect(labelsOf(twoServices, ["S", "X", "Main"])).toEqual(["X › D", "Y › D"]);
+        const labelled = twoServices
+          .replace("service Y {", 'service Y { label "Back office"')
+          .replaceAll("domain D {", 'domain D { label "Account"');
+        expect(labelsOf(labelled, ["S", "X", "Main"])).toEqual([
+          "X › Account",
+          "Back office › Account",
+        ]);
+      });
+
+      it("goes by the label of the domain, whatever its id", () => {
+        const krs = (labelOfB: string) => `
+system S {
+  service X { domain Main { entity E { E -> A.c  E -> B.d } } domain A { label "Account" entity c {} } }
+  service Y { domain B { label "${labelOfB}" entity d {} } }
+}
+`;
+        expect(labelsOf(krs("Account"), ["S", "X", "Main"])).toEqual([
+          "X › Account",
+          "Y › Account",
+        ]);
+        expect(labelsOf(krs("Billing"), ["S", "X", "Main"])).toEqual(["Account", "Billing"]);
+      });
+
+      it("leaves the domain alone where the service would not tell the two apart", () => {
+        const krs = `
+system S {
+  service X {
+    domain Main { entity E { E -> A.c  E -> B.c } }
+    domain A { label "Account" entity c {} }
+    domain B { label "Account" entity c {} }
+  }
+}
+`;
+        expect(labelsOf(krs, ["S", "X", "Main"])).toEqual(["Account", "Account"]);
+      });
+
+      it("keeps the bare label for a top-level domain, and never names the internal system", () => {
+        const { value } = Parser.parse(`
+service X { domain D { entity c { c -> Main.E } } }
+domain Main { entity E {} }
+domain D { entity c { c -> Main.E } }
+`);
+        const slice = extractEntityView(withUnassignedSystem(value), ["Main"]);
+        expect(slice.ghostEntities.map((g) => g.parentDomainLabel)).toEqual(["X › D", "D"]);
+      });
+
       it("keeps apart two paths that a plain join spells alike", () => {
         const slice = extractEntityView(
           parseSystem(`

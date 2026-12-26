@@ -2,6 +2,9 @@ import { nodePathRefId } from "../parser/node-path.js";
 import type { NodeIdPath } from "../types/ast.js";
 import { UNASSIGNED_SYSTEM_ID } from "./unassigned-system.js";
 
+/** The separator between the labels of a path on the line under a ghost card. */
+export const GHOST_PATH_SEPARATOR = " › ";
+
 /**
  * The layout key of a ghost at `path`: the shortest tail of the path, at least
  * `depth` segments long, that no card in `taken` has. The key is added to `taken`.

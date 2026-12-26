@@ -103,6 +103,27 @@ system Shop {
 
   > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `two foreign entities whose short names are equal (#3490)` › `joins each relation, in both directions, to the entity it names`
 
+- [ ] Where the domains of two services have one label (or, without a label, one id), the
+      line under each ghost puts the service first: `(Web › Account)` and `(Back › Account)`
+      in the model above. It does so whether or not the entities have labels of their own.
+      A frame around several ghosts of one domain has the same text as its title
+
+  > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `two foreign entities whose short names are equal (#3490)` › `puts the service in front of the domain, by label or else by id` / `goes by the label of the domain, whatever its id`
+
+- [ ] A top-level domain has no service: its line is its label alone (`(D)` beside `(X › D)`),
+      and the internal `__unassigned__` never appears there
+
+  > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `two foreign entities whose short names are equal (#3490)` › `keeps the bare label for a top-level domain, and never names the internal system`
+
+- [ ] Two domains of one service that share a label keep that label alone, because the service
+      would not tell them apart
+
+  > ✅ Automated — `packages/core/src/view/view-extract.test.ts` › `two foreign entities whose short names are equal (#3490)` › `leaves the domain alone where the service would not tell the two apart`
+
+- [ ] A line longer than its card does not run into the line of the next card
+
+  > ✅ Automated — `packages/core/src/renderer/ghost-band.test.ts` › `keeps the lines under neighbouring cards apart, centred under their cards`
+
 ### Manual verification
 
 > manual / visual review — open a `.krs` with `Order -> Customers.Customer`, drill

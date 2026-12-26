@@ -98,7 +98,11 @@ export interface GhostDomain {
 export interface GhostEntity {
   /** The foreign entity node (its `id` is the bare entity id). */
   node: KrsNode;
-  /** Label of the domain that owns this entity — shown as sub-label on the ghost node. */
+  /**
+   * Label of the domain that owns this entity, shown as the sub-label of the ghost
+   * or as the title of its frame. Where ghosts of domains in two services would show
+   * one label, the service comes first (`Web › Account`).
+   */
   parentDomainLabel: string;
   /**
    * Id of the domain that owns this entity. The ghost band (#2823) groups ghost

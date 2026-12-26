@@ -10,7 +10,7 @@ import {
   withTarget,
 } from "./anchored-edges.js";
 import { domainsByPath } from "./derived-edges.js";
-import { freeGhostKey } from "./ghost-key.js";
+import { freeGhostKey, GHOST_PATH_SEPARATOR } from "./ghost-key.js";
 import { withoutUnassignedSegment } from "./unassigned-system.js";
 import type { GhostDomain, GhostSystem, RespelledEdge } from "./view-slice.js";
 
@@ -73,9 +73,6 @@ function buildCallerGhostSystems(
     callerGhostSystemEdges: edges,
   };
 }
-
-/** The separator between ancestor labels on a deep ghost's sub-label. */
-const GHOST_PATH_SEPARATOR = " › ";
 
 /** Muted "where this actually lives" line for a ghost below the frame's top level. */
 function ghostSubLabel(match: GhostEndpointMatch): string | undefined {

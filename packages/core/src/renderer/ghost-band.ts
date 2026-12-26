@@ -27,6 +27,7 @@ import {
   GHOST_MARGIN,
   getLayoutConstants,
 } from "./layout-constants.js";
+import { subLabelWidth } from "./rendering-constants.js";
 import { gridColumnCount } from "./layer-layout-logics.js";
 import { makeLayoutNode, measureNode, type MeasureContext } from "./layout-measure.js";
 
@@ -158,12 +159,15 @@ export function placeGhostBand(
 
     if (cards.length === 1) {
       const [card] = cards;
+      // The line under the card can be the wider of the two (`Web › Account`),
+      // and the next card's line is at the same height.
+      const width = Math.max(card.dims.width, subLabelWidth(card.m.groupLabel));
       boxes[side].push({
-        width: card.dims.width,
+        width,
         height: card.dims.height,
         order,
         partnerX,
-        place: (x, y) => store(card, x, y, card.m.groupLabel),
+        place: (x, y) => store(card, x + (width - card.dims.width) / 2, y, card.m.groupLabel),
       });
       continue;
     }
