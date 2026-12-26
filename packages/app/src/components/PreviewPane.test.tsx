@@ -8,6 +8,7 @@ import { LocaleProvider } from "../i18n/index.js";
 import {
   compile,
   compileProject,
+  compileSystemDiff,
   InMemoryFileSystemProvider,
   type NodeDiffMeta,
   type NodeMetadata,
@@ -1222,32 +1223,59 @@ organization Org { team Core { label "Core team" owns Web } }`;
 });
 
 describe("a user beside the frame of a service (#4345)", () => {
-  // The user's card names no path, and shares its id with a domain of the service.
-  it("opens the user's own details", async () => {
+  // The user shares its id with a domain of the service, so its card goes by a key.
+  const USER = `user Order { label "Order desk" description "Takes the orders" } Order -> Sales`;
+  const model = (user: string, domain: string) =>
+    `system Shop { ${user} service Sales { domain Bill {} ${domain} } }`;
+  const WITH_DOMAIN = model(USER, `domain Order { label "Order domain" }`);
+
+  /** Clicks the user's card in the view of `Sales`, or in its compare with `before`. */
+  async function clickUser(source: string, before?: string) {
     const fs = new InMemoryFileSystemProvider();
-    await fs.writeFile(
-      "/p/index.krs",
-      `system Shop {
-  user Order { label "Order desk" description "Takes the orders" }
-  Order -> Sales
-  service Sales { domain Order { label "Order domain" } }
-}`,
-    );
+    await fs.writeFile("/p/index.krs", source);
     const viewPath = ["Shop", "Sales"];
     const result = await compileProject("/p/index.krs", fs, { diagramType: "system", viewPath });
     if (result.diagramType !== "system") throw new Error("expected the system view");
-    const card = /<g( data-node-id="[^"]*"[^>]* data-node-kind="user"[^>]*)>/.exec(result.svg)![1];
-    const { container, getByText } = render(
+    let { svg } = result;
+    if (before !== undefined) {
+      await fs.writeFile("/p/before.krs", before);
+      const entries = { beforeEntryPath: "/p/before.krs", afterEntryPath: "/p/index.krs" };
+      ({ svg } = await compileSystemDiff({ ...entries, fs, viewPath }));
+    }
+    const card = /<g( data-node-id="([^"]*)"[^>]* data-node-kind="user"[^>]*)>/.exec(svg)!;
+    const onJumpToEditor = vi.fn<(nodeId: string, nodePath?: string | null) => void>();
+    const { container, queryByText } = render(
       <PreviewPane
         {...baseProps()}
-        svg={`<div${card}></div>`}
+        svg={`<div${card[1]}></div>`}
         viewPath={viewPath}
         nodeMetadata={result.nodeMetadata}
         nodeMetadataByPath={result.nodeMetadataByPath}
+        onJumpToEditor={onJumpToEditor}
       />,
     );
     const preview = container.querySelector(".preview-container") as HTMLElement;
     click(preview, () => container.querySelector("[data-node-id]")!);
-    expect(getByText("Takes the orders")).toBeTruthy();
+    return { id: card[2], container, queryByText, onJumpToEditor };
+  }
+
+  it("opens the user's own details, and jumps to the user", async () => {
+    const { id, queryByText, onJumpToEditor } = await clickUser(WITH_DOMAIN);
+    expect(id).toBe("Shop.Order");
+    expect(queryByText("Takes the orders")).toBeTruthy();
+    fireEvent.click(queryByText(/Jump to editor/)!);
+    expect(onJumpToEditor).toHaveBeenLastCalledWith("Shop.Order", "Shop.Order");
+  });
+
+  it("opens them in a compare where the domain of its id was removed (#4346)", async () => {
+    const { id, queryByText } = await clickUser(model(USER, ""), WITH_DOMAIN);
+    expect(id).toBe("Shop.Order");
+    expect(queryByText("Takes the orders")).toBeTruthy();
+  });
+
+  it("opens none for a removed user, not even those of the domain of its id", async () => {
+    const domain = `domain Order { label "Order domain" }`;
+    const { container } = await clickUser(model("", domain), WITH_DOMAIN);
+    expect(container.querySelector(".node-detail-panel")).toBeNull();
   });
 });

@@ -57,7 +57,7 @@ function canvas(viewPath: string[]): Element {
 }
 
 const find = (viewPath: string[], node: string[], root = canvas(viewPath)) =>
-  findNodeCard(root, node[node.length - 1], "data-node-id", nodePathRefId(node), viewPath);
+  findNodeCard(root, node[node.length - 1], "data-node-id", nodePathRefId(node));
 
 describe("findNodeCard", () => {
   it.each([
@@ -76,6 +76,7 @@ describe("findNodeCard", () => {
     const outer = find(["Admin", "Api"], ["Admin", "Buyer"]);
     expect(outer?.getAttribute("data-node-id")).toBe("Buyer");
     expect(outer?.hasAttribute("data-node-path")).toBe(false);
+    expect(outer?.getAttribute("data-source-node-path")).toBe("Admin.Buyer");
     expect(find(["Admin", "Api"], ["Shop", "Buyer"])).toBeUndefined();
   });
 
@@ -88,7 +89,7 @@ describe("findNodeCard", () => {
   });
 
   it("takes the first card of the id when the sender knew no path", () => {
-    const card = findNodeCard(canvas([]), "Api", "data-node-id", null, []);
+    const card = findNodeCard(canvas([]), "Api", "data-node-id", null);
     expect(card?.getAttribute("data-node-path")).toBe("Shop.Api");
   });
 });
@@ -150,15 +151,17 @@ describe("a ghost card (#2935)", () => {
       ["Shop.Payment", "/i.krs"],
       ["Shop.Billing.Payment", "/i.krs"],
     ]);
-    expect(
-      declaredPathOfCard({ activeView: "system", viewPath: open, ...target }, index)?.segments,
-    ).toEqual(["Shop", "Billing", "Payment"]);
+    expect(declaredPathOfCard({ activeView: "system", ...target }, index)?.segments).toEqual([
+      "Shop",
+      "Billing",
+      "Payment",
+    ]);
   });
 });
 
 describe("declaredPathOfCard", () => {
-  const at = (viewPath: string[], nodeId: string, nodePath: string | null) =>
-    declaredPathOfCard({ activeView: "system", viewPath, nodeId, nodePath }, INDEX)?.segments;
+  const at = (nodePath: string | null) =>
+    declaredPathOfCard({ activeView: "system", nodePath }, INDEX)?.segments;
 
   // The reverse of the search above: every card leads back to a node it stands for.
   it.each([[[]], [["__unassigned__", "Parked"]], [["Shop", "Api", "Ord"]], [["Admin", "Api"]]])(
@@ -168,8 +171,7 @@ describe("declaredPathOfCard", () => {
       const cards = [...root.querySelectorAll("[data-node-id]")];
       expect(cards.length).toBeGreaterThan(0);
       for (const card of cards) {
-        const id = card.getAttribute("data-node-id")!;
-        const node = at(viewPath, id, card.getAttribute("data-node-path"))!;
+        const node = at(jumpTargetOf(card)!.nodePath)!;
         expect(INDEX.has(nodePathRefId(node))).toBe(true);
         expect(find(viewPath, [...node], root)).toBe(card);
       }
@@ -177,25 +179,17 @@ describe("declaredPathOfCard", () => {
   );
 
   it("takes the first usecase's resource of those that share a card", () => {
-    expect(at(["Shop", "Api", "Ord"], "DB.Orders", 'Shop.Api.Ord."DB.Orders"')).toEqual([
-      "Shop",
-      "Api",
-      "Ord",
-      "U",
-      "DB.Orders",
-    ]);
+    expect(at('Shop.Api.Ord."DB.Orders"')).toEqual(["Shop", "Api", "Ord", "U", "DB.Orders"]);
   });
 
-  it("names no node for a pathless card of the deploy view or an unknown id", () => {
-    const card = { viewPath: ["Admin"], nodeId: "Buyer", nodePath: null };
-    expect(declaredPathOfCard({ ...card, activeView: "deploy" }, INDEX)).toBeUndefined();
-    expect(at(["Admin"], "Nobody", null)).toBeUndefined();
+  it("names no node for a card without a path or one the model lacks", () => {
+    expect(at(null)).toBeUndefined();
     // Compare mode draws a removed card, whose node the model lacks.
-    expect(at([], "Gone", "Shop.Gone")).toBeUndefined();
+    expect(at("Shop.Gone")).toBeUndefined();
   });
 
   it("keeps an org card's path in the org tree", () => {
-    const card = { activeView: "org" as const, viewPath: [], nodeId: "T", nodePath: "B.T" };
+    const card = { activeView: "org" as const, nodePath: "B.T" };
     expect(declaredPathOfCard(card, INDEX)).toEqual({ tree: "org", segments: ["B", "T"] });
   });
 });

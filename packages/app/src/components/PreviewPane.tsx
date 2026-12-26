@@ -16,7 +16,7 @@ import type {
   CategoryId,
 } from "@karasu-tools/core";
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
-import { jumpTargetOf } from "../utils/node-card.js";
+import { detailsPathOf, jumpTargetOf } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
@@ -354,13 +354,12 @@ export function PreviewPane({
 
   const openDetailPanel = useCallback(
     (nodeId: string, target: Element) => {
-      // A ghost has no details here; its bare id may be another node's (#2935).
-      const anchor = target.hasAttribute("data-source-node-path") ? null : calcAnchor(target);
-      if (!anchor) return setDetailPanel(null);
-      const nodePath = target.getAttribute("data-node-path");
+      const nodePath = detailsPathOf(target, nodeMetadataByPath);
+      const anchor = nodePath === undefined ? null : calcAnchor(target);
+      if (nodePath === undefined || !anchor) return setDetailPanel(null);
       setDetailPanel({ kind: "node", nodeId, nodePath, ...anchor });
     },
-    [calcAnchor],
+    [calcAnchor, nodeMetadataByPath],
   );
 
   const handleMouseUp = useCallback(
@@ -624,14 +623,7 @@ export function PreviewPane({
   // diagram is re-injected exactly when `svg` changes (#2789). The highlight
   // hook below lists `svg` for the same reason, so the two move together.
 
-  useNodeHighlight(
-    svgRef,
-    svg,
-    highlightedNodeId,
-    highlightAttribute,
-    highlightedNodePath,
-    viewPath,
-  );
+  useNodeHighlight(svgRef, svg, highlightedNodeId, highlightAttribute, highlightedNodePath);
 
   const closeFocus = useCallback(() => {
     setFocusTrail([]);

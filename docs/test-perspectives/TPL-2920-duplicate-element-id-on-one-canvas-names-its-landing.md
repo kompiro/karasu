@@ -104,8 +104,8 @@ bare id の key で片方が上書きされ、1 つしか描かれない）、�
   `nodePathRefId` 形。#2917 の設計はドリルと詳細パネルをこれで引く）。bare id は集合を指す
   （ADR-2088）と読めば、同一 canvas の `data-node-id` の重複は矛盾ではなく、1 ノードを指す
   属性が別に要るという意味になる。アウトライン、エディタへのジャンプ、エディタのカーソル、1 つのノードを
-  realize する deploy コンテナのクリックも path で引く（#2935）。カードの path がモデルの path とずれる場合（`resource`、top-level のノードの子、
-  外側の `user`）があるので、文字列の一致で書かず `packages/app/src/utils/node-card.ts` を通す
+  realize する deploy コンテナのクリックも path で引く（#2935）。カードの path がモデルの path とずれる場合（`resource`、top-level のノードの子）と、
+  別の属性にある場合（ゴーストと外側の `user` の `data-source-node-path`）があるので、文字列の一致で書かず `packages/app/src/utils/node-card.ts` を通す
 - **path を持てない消費側の着地点は仕様として AT に書く**: SPA の permalink と hash は
   `nodePathIndex` の勝者、hash から復元したハイライトは DOM 順で最初。`node-id-multiple-locations`
   が作者にその状態を伝える

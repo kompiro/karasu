@@ -11,12 +11,11 @@ import type { DeclaredAt } from "../viewer/vscode/protocol.js";
 /**
  * Which card stands for which node (#2935). A ghost's `data-source-node-path` is
  * its node's path. A card's `data-node-path` is the level on screen plus its id,
- * so it differs from the node's path in the model in three cases, and every
+ * so it differs from the node's path in the model in two cases, and every
  * reader of the two goes through this module:
  *
  * - a `resource` is drawn next to its usecase, without the usecase's segment;
- * - a card below a top-level node starts with the pseudo-system (ADR-3113);
- * - a `user` drawn outside an opened service carries no path (ADR-2917).
+ * - a card below a top-level node starts with the pseudo-system (ADR-3113).
  */
 
 /** A path as `nodePathRefId` text, in the one spelling a top-level node has in the model. */
@@ -27,7 +26,7 @@ export function modelPathRef(path: readonly string[]): string {
 const segmentsOf = (ref: string): readonly string[] =>
   withoutUnassignedSegment(parseNodePathRefId(ref));
 
-/** The path a card says it stands for, as it is written on it; `null` on an outer `user`. */
+/** The path a card says it stands for, as it is written on it. */
 function cardPathOf(card: Element): string | null {
   return card.getAttribute("data-node-path") ?? card.getAttribute("data-source-node-path");
 }
@@ -41,9 +40,20 @@ function isPromotedFrom(card: readonly string[], node: readonly string[]): boole
   );
 }
 
-/** The path of the outer `user` card of `nodeId` while `viewPath` is open. */
-function outerPathRef(viewPath: readonly string[], nodeId: string): string | null {
-  return viewPath.length === 0 ? null : modelPathRef([viewPath[0], nodeId]);
+/**
+ * The path whose details a click on `card` opens: `null` when the card has only
+ * its id to go by, `undefined` when it has no details. Of the ghosts, only a user
+ * has some, and only its path finds them: its id may be a key, or another node's
+ * (#2935, #4345).
+ */
+export function detailsPathOf(
+  card: Element,
+  detailsByPath: ReadonlyMap<string, unknown>,
+): string | null | undefined {
+  const ghost = card.getAttribute("data-source-node-path");
+  if (ghost === null) return card.getAttribute("data-node-path");
+  const isUser = card.getAttribute("data-node-kind") === "user";
+  return isUser && detailsByPath.has(ghost) ? ghost : undefined;
 }
 
 /**
@@ -56,7 +66,6 @@ export function findNodeCard(
   nodeId: string,
   attribute: HighlightAttribute,
   nodePath: string | null,
-  viewPath: readonly string[],
 ): Element | undefined {
   const ofId = `[${attribute}="${CSS.escape(nodeId)}"]`;
   if (nodePath === null) return root.querySelector(ofId) ?? undefined;
@@ -77,8 +86,7 @@ export function findNodeCard(
         path !== null &&
         card.getAttribute("data-node-kind") === "resource" &&
         isPromotedFrom(path, node),
-    ) ??
-    at((path) => path === null && outerPathRef(viewPath, nodeId) === ref)
+    )
   );
 }
 
@@ -103,8 +111,6 @@ export function jumpTargetOf(target: Element): { nodeId: string; nodePath: strin
 
 interface CardOnScreen {
   activeView: ActiveView;
-  viewPath: readonly string[];
-  nodeId: string;
   /** What {@link cardPathOf} reads, or a deploy container's `data-realized-node-path`. */
   nodePath: string | null | undefined;
 }
@@ -117,18 +123,13 @@ interface CardOnScreen {
  * the usecases that share one `resource` card, the first is taken.
  */
 export function declaredPathOfCard(
-  { activeView, viewPath, nodeId, nodePath }: CardOnScreen,
+  { activeView, nodePath }: CardOnScreen,
   modelPaths: ReadonlyMap<string, string>,
 ): DeclaredPath | undefined {
   if (activeView === "org") {
     return nodePath ? { tree: "org", segments: parseNodePathRefId(nodePath) } : undefined;
   }
-  if (!nodePath) {
-    const outer = activeView === "system" ? outerPathRef(viewPath, nodeId) : null;
-    return outer !== null && modelPaths.has(outer)
-      ? { tree: "model", segments: parseNodePathRefId(outer) }
-      : undefined;
-  }
+  if (!nodePath) return undefined;
   const card = segmentsOf(nodePath);
   if (modelPaths.has(nodePathRefId(card))) return { tree: "model", segments: card };
   for (const ref of modelPaths.keys()) {

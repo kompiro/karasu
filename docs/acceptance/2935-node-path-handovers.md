@@ -17,7 +17,7 @@ type: product
 
 ```krs
 system Shop { service Api { domain Orders {} } }
-system Admin { user Buyer {} service Api { domain Audit {} } Buyer -> Api }
+system Admin { user Buyer { label "Buying desk" } service Api { domain Audit {} domain Buyer {} } Buyer -> Api }
 organization Org { team Ops { owns Admin.Api } }
 deploy prod { oci b { realizes Admin.Api } }
 ```
@@ -43,6 +43,10 @@ deploy prod { oci b { realizes Admin.Api } }
 - [x] AT-D: `Admin.Api` を開いて、外側の `Buyer` を Cmd/Ctrl+クリックすると、`Admin` の `Buyer` の行が開く
 
   > ✅ Automated — `packages/e2e/tests/at-2935-node-path-handovers.spec.ts` › `Ctrl/Cmd+click on the user outside an opened service opens its file`
+
+- [x] AT-O: 開いた service の中に同じ id の `domain` があっても、外側の `Buyer` をクリックすると `user` の詳細が開き、「Jump to editor」で `Admin` の `Buyer` の行が開く。その `domain` を消した変更を compare で見ているときも、詳細が開く
+
+  > ✅ Automated — `packages/e2e/tests/at-2935-node-path-handovers.spec.ts` › `a click on that user opens its details, whose jump opens its file` ／ `packages/app/src/components/PreviewPane.test.tsx` › `opens them in a compare where the domain of its id was removed (#4346)`
 
 - [x] AT-E: import で system の中に置かれた top-level の `service` でも、宣言した行に着く
 

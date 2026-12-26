@@ -15,7 +15,6 @@ export function useNodeHighlight(
   nodeId: string | null | undefined,
   attribute: HighlightAttribute,
   nodePath: string | null,
-  viewPath: readonly string[],
 ): void {
   useEffect(() => {
     if (!ref.current) return;
@@ -23,12 +22,10 @@ export function useNodeHighlight(
       el.classList.remove("karasu-highlighted");
     }
     if (!nodeId) return;
-    findNodeCard(ref.current, nodeId, attribute, nodePath, viewPath)?.classList.add(
-      "karasu-highlighted",
-    );
+    findNodeCard(ref.current, nodeId, attribute, nodePath)?.classList.add("karasu-highlighted");
     // `svg` is a trigger, not a value this body reads: re-rendering the
     // diagram replaces the DOM nodes, so the highlight has to be re-applied
     // to the new ones. Dropping it would leave the class on a detached node.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
-  }, [ref, nodeId, attribute, nodePath, viewPath, svg]);
+  }, [ref, nodeId, attribute, nodePath, svg]);
 }
