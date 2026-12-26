@@ -136,20 +136,20 @@ Active TPLs grouped by `topic`, then deprecated ones.
 ### navigation
 
 - [TPL-1094](TPL-1094-enum-member-addition.md) — 列挙型メンバー追加時に消費側の網羅性を型で強制する (#1094) · unguarded 0/1, judgment 3
-- [TPL-1827](TPL-1827-deep-link-anchor-cross-surface-parity.md) — deep-link アンカーは id ベースの単一文法を全サーフェスで共有する (#1827, #4138) · partial 4/6
+- [TPL-1827](TPL-1827-deep-link-anchor-cross-surface-parity.md) — deep-link アンカーは id ベースの単一文法を全サーフェスで共有する (#1827, #4138, #4241) · partial 4/6
 - [TPL-1842](TPL-1842-restore-state-survive-later-reset.md) — URL/共有から復元する state は、後発の seed reset を越えて再適用する (#1842, #3208, #3284, #4145, #4155) · partial 2/8
 - [TPL-1961](TPL-1961-catch-all-route-inverts-default.md) — 既定を反転させる catch-all ルートは、反転しない側の経路を判別子か機械チェックで固定する (#1961) · partial 5/7, judgment 1
 - [TPL-2249](TPL-2249-resolution-stays-deterministic.md) — 解決（resolution）に生成・パーソナライズを混ぜない — URL が内容を決める性質を壊さず、生成は別資源として mint する (#2249) · unguarded 0/1, judgment 4
 - [TPL-2259](TPL-2259-shared-budget-enforced-at-every-producer.md) — 共有された予算・上限は、定数を export するのではなく判定そのものを共有し、生成点すべてで強制する (#2259) · guarded 3/3, judgment 2
 - [TPL-2818](TPL-2818-cross-view-handover-carries-receiver-id-space.md) — ビューをまたいで id を手渡すときは、受け手のビューが要素に載せている id 空間の値を手渡す (#2818, #2549, #2714) · unguarded 0/3, judgment 2
-- [TPL-2920](TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md) — 1 つのキャンバスに同じ要素 id が 2 つ以上描かれる面では、最初の要素を返す API の着地点を決めて記録する (#2917, #2933, #4149) · unguarded 0/3, judgment 2
+- [TPL-2920](TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md) — 1 つのキャンバスに同じ要素 id が 2 つ以上描かれる面では、最初の要素を返す API の着地点を決めて記録する (#2917, #2933, #4149, #4241) · unguarded 0/3, judgment 2
 - [TPL-2993](TPL-2993-third-party-content-runs-outside-session-origin.md) — 第三者が書いた内容を描画する script は、セッションを持つ origin の権限で走らせない (#2993) · partial 2/5
 - [TPL-3113](TPL-3113-written-path-resolves-to-its-node.md) — ノードを名指す path を書く側と、その path を解決する側は、同じノードに着地する (#3113, #2933) · unguarded 0/3, judgment 2
 
 ### app-ui
 
 - [TPL-948](TPL-948-event-handler-ui-restructure.md) — UI 構造を変える event handler は次描画でマウントされる target への event 漏れを防ぐ (#948) · unguarded 0/3, judgment 1
-- [TPL-1032](TPL-1032-derived-state-staleness.md) — 派生 view / panel の memoization は source state の変化次元すべてを key に含める (#1032, #891) · unguarded 0/4, judgment 1
+- [TPL-1032](TPL-1032-derived-state-staleness.md) — 派生 view / panel の memoization は source state の変化次元すべてを key に含める (#1032, #891, #4314) · unguarded 0/4, judgment 1
 - [TPL-1053](TPL-1053-continuous-input-dom-interference.md) — ユーザーの連続操作中は DOM / state を破壊する別系統の処理を抑止する (#1053) · unguarded 0/1, judgment 3
 - [TPL-1399](TPL-1399-control-a11y-contract-survives-migration.md) — interactive control の a11y 契約は機能テストに映らないので移行・リファクタで静かに壊れる (#1399) · partial 2/3, judgment 1
 - [TPL-1402](TPL-1402-involutive-toggle-renders-both-states.md) — involutive な toggle は両方の結果状態を end-to-end でレンダリング検証する (#1402) · partial 1/4
@@ -225,7 +225,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-1296](TPL-1296-spec-doc-reference-data-sync.md) — 人間向け spec ドキュメントと in-app reference データは片方向 smoke test で同期を縛る (#1296, #1327, #1492, #1586) · partial 4/5, judgment 1
 - [TPL-1480](TPL-1480-consistency-check-triggers-on-both-sides.md) — 2 つの成果物の整合性を検証するチェックは、両方の変更で起動させる（片側にだけ path filter / hook glob を張らない） (#1480) · guarded 2/2, judgment 2
 - [TPL-1621](TPL-1621-docs-pipeline-link-anchor-resolution.md) — docs/ を別系統へ取り込むパイプラインは repo-relative リンクと明示アンカーの未解決をビルド時に fail させる · guarded 6/6, judgment 1
-- [TPL-1681](TPL-1681-publishable-tarball-completeness.md) — publish するパッケージの tarball は実行に必要な build 成果物だけを含み、テスト・型・sourcemap を除外する (#1681, #3017, #3138) · partial 1/4, judgment 1
+- [TPL-1681](TPL-1681-publishable-tarball-completeness.md) — publish するパッケージの tarball は実行に必要な build 成果物だけを含み、テスト・型・sourcemap を除外する (#1681, #3017, #3138) · partial 2/4, judgment 1
 - [TPL-1716](TPL-1716-user-facing-surface-docs-sync.md) — user-facing な app/CLI surface の変更は docs/tools の両ロケール + reference に反映する · partial 3/6
 - [TPL-2005](TPL-2005-keystone-terms-single-home.md) — keystone・permalink の coined 用語は単一の正典（docs/glossary.md）を持つ — 他 doc は再定義せず参照する · partial 3/4, judgment 2
 - [TPL-2084](TPL-2084-skill-cli-command-refs-drift.md) — エージェント向け skill が散文で参照する CLI コマンド名は CLI レジストリと同期させる (#2084, #2090) · partial 1/2, judgment 2
@@ -244,7 +244,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-3240](TPL-3240-exact-pinned-dependency-installable-after-its-target.md) — 完全一致で依存するパッケージは、依存先がインストールできるようになってからインストールできるようにする (#3240) · unguarded 0/5
 - [TPL-3286](TPL-3286-merge-eligibility-judged-on-final-diff.md) — 人間を通らないマージを許す判定は、最終の差分で行い、どの規則にも当たらない入力を厳しい側に倒す (#3286, #3405, #3505, #3542, #4042) · partial 11/20, judgment 1
 - [TPL-3673](TPL-3673-privileged-workflow-treats-pr-as-data.md) — 書き込み権限を持つ workflow は、PR 由来のものをデータとして扱い、実行も信用もしない (#3673, #4028) · unguarded 0/3, judgment 3
-- [TPL-3944](TPL-3944-redo-side-effect-by-own-record.md) — 再実行で外部への副作用をやり直すかは、反映の遅れる外部の一覧ではなく、成功の後で自分が書いた記録で決める (#3944) · unguarded 0/2, judgment 3
+- [TPL-3944](TPL-3944-redo-side-effect-by-own-record.md) — 再実行で外部への副作用をやり直すかは、反映の遅れる外部の一覧ではなく、成功の後で自分が書いた記録で決める (#3944) · unguarded 0/3, judgment 3
 - [TPL-3945](TPL-3945-artifact-check-tolerates-only-known-build-variance.md) — 2 回のビルドの成果物を照合するときは、同じコミットでも変わる部分を洗い出し、その差だけを狭く許す (#3945) · unguarded 0/4, judgment 1
 
 ### adr-tooling

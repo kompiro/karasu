@@ -156,8 +156,10 @@ flowchart TD
     ADR_3673["ADR-3673<br/>Low の PR は、main に固定した workflow が GitHub App の名義..."]
     ADR_3751["ADR-3751<br/>Dependabot トリアージ 2026-11-09：npm 14 件を採用し、@types..."]
     ADR_3786["ADR-3786<br/>Low のファイルが karasu のドメインの外へのリンクを足したら Medium にする"]
+    ADR_3797["ADR-3797<br/>@karasu-tools/core は pack の前に dist/ を空にする"]
     ADR_3799["ADR-3799<br/>app の Pages Functions を security 境界に数え、function..."]
     ADR_3818["ADR-3818<br/>試験導入の PR は Issue を閉じず、Design Doc は試験より前に置く"]
+    ADR_3827["ADR-3827<br/>Pages Functions のバンドルに残るモジュールを最後までたどり、境界の外のものはデ..."]
     ADR_3870["ADR-3870<br/>Dependabot トリアージ 2026-11-16：16 件を採用し jsdom 31 は..."]
     ADR_3896["ADR-3896<br/>レビューの指摘への対応は原則に従って Claude が決め、kompiro は一覧を見て違うも..."]
     ADR_3915["ADR-3915<br/>Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と ..."]
@@ -168,6 +170,7 @@ flowchart TD
     ADR_3969["ADR-3969<br/>セッション同士の受け渡しは Issue か PR の番号で宛先を決め、受け手は head を確..."]
     ADR_3977["ADR-3977<br/>Dependabot security alert 2026-12-03（minimatch ..."]
     ADR_4005["ADR-4005<br/>Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま..."]
+    ADR_4020["ADR-4020<br/>公開済みなのにタグが無い拡張の版は、再実行の record がタグを打つ"]
     ADR_4028["ADR-4028<br/>Low PR merger の App に Issues の書き込み権限を足し、マージした P..."]
     ADR_4094["ADR-4094<br/>PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは P..."]
     ADR_4129["ADR-4129<br/>Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint ..."]
@@ -398,8 +401,10 @@ flowchart TD
   class ADR_3673 accepted
   class ADR_3751 accepted
   class ADR_3786 accepted
+  class ADR_3797 accepted
   class ADR_3799 accepted
   class ADR_3818 accepted
+  class ADR_3827 accepted
   class ADR_3870 accepted
   class ADR_3896 accepted
   class ADR_3915 accepted
@@ -410,6 +415,7 @@ flowchart TD
   class ADR_3969 accepted
   class ADR_3977 accepted
   class ADR_4005 accepted
+  class ADR_4020 accepted
   class ADR_4028 accepted
   class ADR_4094 accepted
   class ADR_4129 accepted
