@@ -28,7 +28,7 @@ assumptions:
 - **関連**:
   - Issue [#3015](https://github.com/kompiro/karasu/issues/3015)、設計 PR [#4327](https://github.com/kompiro/karasu/pull/4327)（[kompiro の決定](https://github.com/kompiro/karasu/pull/4327#issuecomment-8071049693)）、実装 PR [#4338](https://github.com/kompiro/karasu/pull/4338)
   - [ADR-2901](2901-karasu-authoring-skill.md)（skill の配布と drift guard。本 ADR は、4 節の同梱の reference と、5 節の `skill-reference-bundle-sync` を改める）
-  - [ADR-3103](3103-bundled-reference-link-rewrite.md)（同梱の資料のリンクの書き換え。書き換えの規則は残し、書き換える時点と確かめ方を改める）
+  - [ADR-3103](3103-bundled-reference-link-rewrite.md)（同梱の資料のリンクの書き換え。書き換える時点と確かめ方を改める。規則は「影響」に書く 2 点のほかは変えない）
   - [ADR-1681](1681-cli-pack-only-bundle.md)（CLI の `files` を成果物に固定）、[ADR-3017](3017-serve-app-shipping.md)（`dist/app/` を足した前例）
   - AT: [3015-cli-reference](../acceptance/3015-cli-reference.md)
   - TPL: [TPL-1681](../test-perspectives/TPL-1681-publishable-tarball-completeness.md)、[TPL-1024](../test-perspectives/TPL-1024-dev-vs-packaged-mode-parity.md)、[TPL-3103](../test-perspectives/TPL-3103-shipped-doc-links-resolve-where-installed.md)、[TPL-2084](../test-perspectives/TPL-2084-skill-cli-command-refs-drift.md)
@@ -63,6 +63,7 @@ assumptions:
 - 写しが無くなるので、`docs/spec/` を直す PR は原本だけを変えればよく、写しの一致を見る検査も要らない。
 - topic 名がファイル名と同じなので、資料の中の `[…](tags-annotations.md)` を見れば topic 名が分かる。同じ名前で保存すれば、資料どうしのリンクもそのまま開ける。
 - ファイルに保存してから読ませるのは、資料が長く、エージェントの端末の出力が途中で切られることがあるためである。
+- `style` は、これまでの写しには無かった。skill が `.krs.style` を作らないためである。CLI は `lint-style` と `tidy-style` を持ち、利用者は `.krs.style` も書くので、CLI には入れる。`syntax` が `style` へリンクしているので、skill もあわせて保存する。
 - 設計時の計測では、資料は 5 本で 413 KB（gzip で 114 KB）あった。`karasu` はその分増えるが、`karasu-skills` から写し約 700 KB が減るので、合わせると小さくなる。
 
 ## 却下した案
@@ -78,7 +79,7 @@ assumptions:
 - 新しい skill は、`karasu reference` を持つ版の CLI を要求する。古い CLI では、これまでと同じく Step 0 が更新を案内して止まる。すでに入れてある skill はそのまま動く。
 - `docs/spec/` などの原本だけの変更は、次に `karasu` を公開するときに入る。
 - karasu の repo の中で未公開の skill を使うときは、版の照合を飛ばすので、その checkout から build した CLI を使う。
-- リンクだけを入れたコードスパン（`` `[a](b.md)` ``）は、例とみなして書き換えない。ほかのコードスパンの中のリンクは、本物のリンクとして書き換えて検査する。Markdown を解析せずにバッククォートの対を数えると、本物のリンクを見落としうるためである。
+- ADR-3103 の決定 1（書き換える範囲）を 2 点改める。リンク先が次の行にあるリンクも書き換える。リンクだけを入れたコードスパン（`` `[a](b.md)` ``）は、例とみなして書き換えない。ほかのコードスパンの中のリンクは、本物のリンクとして書き換えて検査する。Markdown を解析せずにバッククォートの対を数えると、本物のリンクを見落としうるためである。
 
 ## 決めなかったこと
 
