@@ -85,9 +85,18 @@ test("the message for a model that was not drawn follows the host's language and
   await expect(view.getByRole("alert")).toHaveText(/could not be put together/);
   await expect(view.locator("html")).toHaveAttribute("data-theme", "light");
 
-  await mcpHost.changeContext({ theme: "dark", locale: "ja-JP" });
-  await expect(view.getByRole("alert")).toHaveText(/[ぁ-ん]/);
+  // A screen reader reads an alert out again when its text is written again.
+  const alert = view.getByRole("alert");
+  await alert.evaluate((el) => {
+    new MutationObserver(() => (el.dataset.rewritten = "yes")).observe(el, { childList: true });
+  });
+  await mcpHost.changeContext({ theme: "dark" });
   await expect(view.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(alert).not.toHaveAttribute("data-rewritten");
+
+  await mcpHost.changeContext({ locale: "ja-JP" });
+  await expect(alert).toHaveText(/[ぁ-ん]/);
+  await expect(alert).toHaveAttribute("lang", "ja");
 });
 
 test("Save .krs hands the host the assembled model", async ({ mcpHost }) => {

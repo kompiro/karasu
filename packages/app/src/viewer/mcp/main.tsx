@@ -117,7 +117,10 @@ function dressNotDrawn(problem: HTMLElement) {
   const context = app.getHostContext();
   if (context?.theme) document.documentElement.dataset.theme = context.theme;
   const locale = hostLocale(context) ?? resolveLocaleTag(navigator.language);
-  problem.textContent = bindTranslate(locale)("preview.mcp.notDrawn");
+  const text = bindTranslate(locale)("preview.mcp.notDrawn");
+  problem.lang = locale;
+  // An alert written again is read out again, so not for a change of theme.
+  if (problem.textContent !== text) problem.textContent = text;
 }
 
 async function draw(krs: string, parts: unknown) {
@@ -161,8 +164,7 @@ app.onhostcontextchanged = (context) => {
   if (context.theme) viewer?.setTheme(context.theme);
   const locale = hostLocale(context);
   if (locale) viewer?.setLocale(locale);
-  // Only then: an alert written again is read out again.
-  if (notDrawn && (context.theme || locale)) dressNotDrawn(notDrawn);
+  if (notDrawn) dressNotDrawn(notDrawn);
   // The update names only what changed; the listeners also read the offered modes.
   setDisplayMode(context.displayMode ?? (isFullscreen ? "fullscreen" : "inline"));
 };
