@@ -54,7 +54,7 @@ system ECPlatform {
 > 🟡 Partially automated — `packages/e2e/tests/at-0047-infra-nodes-system-diagram.spec.ts` › `database, queue and storage blocks render as System-level nodes` / `drilling into OrderService hides System-level infra nodes`（形状・色の視覚確認は手動）
 
 - [ ] `OrderDB` appears as a distinct node as a card with a cylinder medallion (green tones)
-- [ ] `EventBus` appears as a distinct node with queue shape (yellow tones)
+- [ ] `EventBus` appears as a distinct node as a card with a horizontal cylinder medallion (yellow tones)
 - [ ] `MediaStorage` appears as a distinct node as a card with a cloud medallion (blue tones)
 - [ ] All three infra nodes are visible in the System-level view alongside `OrderService` and `MediaService`
 

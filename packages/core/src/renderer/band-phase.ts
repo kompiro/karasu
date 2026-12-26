@@ -14,6 +14,7 @@ import { GHOST_MARGIN } from "./layout-constants.js";
 import { distributePorts } from "./edge-routing-ports.js";
 import { distributeChannelLanes, LANE_PITCH, type ChannelLimits } from "./edge-routing-lanes.js";
 import { BBOX_PORT_FRAME, seatPortsOnOutline, type PortResolver } from "./port-frame.js";
+import { clearBulges } from "./port-bulge.js";
 import { routeCanvasLoops } from "./self-loop.js";
 import { markParallelBundles } from "./edge-routing-bundles.js";
 import {
@@ -101,7 +102,10 @@ export function routeBandEdges(
     ...opts.band.titles,
   ];
   distributeChannelLanes(nodes, occupants, channelFrames, limits, BAND_PHASE);
-  if (ports) seatPortsOnOutline(nodes, band, ports, obstaclesFor);
+  if (ports) {
+    seatPortsOnOutline(nodes, band, ports, obstaclesFor);
+    clearBulges(nodes, band, ports, obstaclesFor);
+  }
   const pts = (e: LayoutEdge) => [e.fromPoint, ...(e.waypoints ?? []), e.toPoint];
   clearHeldPorts(
     nodes,

@@ -259,9 +259,9 @@ deploy "prod" {
 
   it("leaves an infra block without a deploy button even when a unit realizes it", () => {
     // Deliberate exclusion, not an oversight: infra blocks are valid `realizes`
-    // targets (ADR-1632) but render as cylinders / clouds, whose corners the
-    // rectangular button geometry does not fit. Widening
-    // `DEPLOY_AFFORDANCE_KIND_SET` needs shape-aware placement first.
+    // targets (ADR-1632), but the button dates from when they were drawn as a
+    // cylinder / cloud, whose corner it did not fit. Whether to widen
+    // `DEPLOY_AFFORDANCE_KIND_SET` now that they are cards (#4376) is open.
     const result = compileSystem(
       `${system(`  service Api { label "Api" }`)}
 database SharedDb { label "Db" }

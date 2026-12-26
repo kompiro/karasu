@@ -30,7 +30,7 @@ type: product
 
 ### AC-2: カードに載るものが絵と輪郭に重ならない
 
-- [x] AT-C: 明暗どちらのテーマでも、ラベル・説明・`i` ボタン・バッジ（`[index]`・`[cache]`・`[analytics]`）がメダリオンにもカードの枠にも重ならない
+- [x] AT-C: 明暗どちらのテーマでも、ラベル・説明・`i` ボタン・バッジ（`[index]`・`[cache]`・`[analytics]`・注釈）がメダリオンにもカードの枠にも重ならない。バッジがメダリオンに届く狭いカードは、その分だけ広くなる
 
   > ✅ Automated — `packages/core/src/renderer/medallion-card.test.ts` › `text, chips and buttons in the dark theme`
   >
@@ -47,6 +47,22 @@ type: product
 - [x] AT-E: 全例題のどの図でも、エッジが自分の端のカードのメダリオンの裏を通らない
 
   > ✅ Automated — `packages/core/src/renderer/routing-corpus.test.ts` › `no edge runs behind the medallion of a card it ends on (#4376)`
+
+- [x] AT-F: 呼び出し元がいくつあっても、どちらに寄っていても、バッジがあっても、エッジがメダリオンの裏を通らない
+
+  > ✅ Automated — `packages/core/src/renderer/port-bulge.test.ts` › `no caller's edge runs behind a store's medallion (#4376)`
+
+- [x] AT-G: Relations の図で、線がメダリオンの横の空白ではなく、カードの枠線で終わる
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › `ends every lane of a busy database on its drawn border, below the medallion (#4376)`
+
+### AC-4: 比較モードで絵が塗りつぶされない
+
+- [x] AT-H: 追加・変更・削除されたカードは枠とメダリオンの円が差分の色になり、中の絵には差分の線が付かない
+
+  > ✅ Automated — `packages/core/src/diff/diff-style.test.ts` › `leaves the picture in a card's medallion out, and strokes the medallion (#4376)`
+  >
+  > ✅ Automated — `packages/e2e/tests/at-0058-diff-colors.spec.ts` › `a changed store's medallion takes the colour, and the picture in it does not (#4376)`
 
 ## 手動確認
 

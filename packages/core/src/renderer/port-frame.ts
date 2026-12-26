@@ -27,7 +27,7 @@ export interface Span {
 }
 
 /** What a node's outline offers an edge. */
-interface NodePorts {
+export interface NodePorts {
   frame: ShapePortFrame;
   keepOuts: readonly Rect[];
 }
@@ -175,7 +175,7 @@ function withinSpans(spans: readonly Span[], along: number): boolean {
  * outside its spans) and drive the endpoint deep inside. Where the shape says it has no
  * outline, the bounding box is the honest fallback.
  */
-function depthAt(side: ShapePortSide, along: number): number {
+export function depthAt(side: ShapePortSide, along: number): number {
   if (!withinSpans(side.spans, along)) return 0;
   return typeof side.depth === "function" ? side.depth(along) : side.depth;
 }

@@ -1304,8 +1304,8 @@ describe("crowded inter-row channel — capacity fence (#2608, TPL-2598)", () =>
   // an input that saturates it).
   //
   // The targets are plain services rather than `database` nodes so that the
-  // channel is the only finite resource in play: a cylinder's inset outline
-  // clamps fanned-out ports onto one point, which is the port-sharing class
+  // channel is the only finite resource in play: a store's medallion
+  // narrows where its top takes ports, which is the port-sharing class
   // #2631 owns, not the channel-capacity one this fence is for.
   const services = Array.from(
     { length: 10 },

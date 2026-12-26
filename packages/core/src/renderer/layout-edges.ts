@@ -24,6 +24,7 @@ import type { BandRouting } from "./band-routing.js";
 import { distributePorts } from "./edge-routing-ports.js";
 import { channelLimitsOf, distributeChannelLanes } from "./edge-routing-lanes.js";
 import { BBOX_PORT_FRAME, seatPortsOnOutline, type PortResolver } from "./port-frame.js";
+import { clearBulges } from "./port-bulge.js";
 import { routeCanvasLoops } from "./self-loop.js";
 import { degradedTabsZone } from "./degraded-tabs.js";
 import { getShapePortFrame } from "../shapes/shape-registry.js";
@@ -506,6 +507,7 @@ export function runRoutingChain(
     // this edge terminates on, plus the frames it does not belong to, which is
     // exactly what the shared index answers.
     seatPortsOnOutline(nodes, canvas, ports, obstaclesFor);
+    clearBulges(nodes, canvas, ports, obstaclesFor);
   }
   routeBandEdges(nodes, edges, groupFrames, opts, limits, grouped);
 }

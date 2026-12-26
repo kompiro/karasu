@@ -90,6 +90,8 @@ describe("what a store's card carries stays clear of its medallion", () => {
   queue Jobs { label "Jobs" description "Work that is waiting" }
   storage Media [cache] { label "Media" }
   storage Exports [analytics] { label "Exports" description "Monthly reports for accounting" }
+  storage Narrow [analytics] { label "DW" description "Monthly" }
+  database Old @deprecated { label "DB" description "x" }
   Api -> Db "reads"
 }`;
 
@@ -97,7 +99,7 @@ describe("what a store's card carries stays clear of its medallion", () => {
     const { svg } = compile(KRS, { theme, nodeControls: true });
     const overlapping: string[] = [];
     const seen = { centred: 0, inCorner: 0, chips: 0, buttons: 0 };
-    for (const id of ["Db", "Plain", "Jobs", "Media", "Exports"]) {
+    for (const id of ["Db", "Plain", "Jobs", "Media", "Exports", "Narrow", "Old"]) {
       const start = svg.indexOf(`data-node-id="${id}"`);
       const next = svg.indexOf("data-node-id=", start + 1);
       const group = svg.slice(start, next === -1 ? undefined : next);
@@ -120,7 +122,10 @@ describe("what a store's card carries stays clear of its medallion", () => {
           seen.inCorner++;
         } else if (tag.startsWith("<rect")) {
           const x = attr(tag, "x");
-          clear = x > cx + r && x + attr(tag, "width") < right && attr(tag, "y") > top;
+          // A chip is a pill: its left end is a half circle, a stroke clear of the medallion.
+          const end = attr(tag, "height") / 2;
+          const away = Math.hypot(x + end - cx, attr(tag, "y") + end - cy) - end - r;
+          clear = away >= 1 && x + attr(tag, "width") < right && attr(tag, "y") > top;
           seen.chips++;
         } else {
           const [bx, by, br] = ["cx", "cy", "r"].map((n) => attr(tag, n));
@@ -131,8 +136,8 @@ describe("what a store's card carries stays clear of its medallion", () => {
       }
     }
     expect(overlapping).toEqual([]);
-    // Three role tags draw a chip, and three described cards an info button.
-    expect(seen).toMatchObject({ chips: 3, buttons: 3 });
+    // Five cards draw a chip, and five described cards an info button.
+    expect(seen).toMatchObject({ chips: 5, buttons: 5 });
     expect(seen.centred).toBeGreaterThanOrEqual(8);
   });
 });

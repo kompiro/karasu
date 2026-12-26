@@ -98,8 +98,8 @@
   svg
   [data-diff-state="added"]
   rect:where(:not([data-facet-ring], .krs-edge__label-hit)),
-.preview-pane svg [data-diff-state="added"] path:where(:not([data-facet-casing])),
-.preview-pane svg [data-diff-state="added"] circle,
+.preview-pane svg [data-diff-state="added"] path:where(:not([data-facet-casing], [data-pictogram])),
+.preview-pane svg [data-diff-state="added"] circle:where(:not([data-pictogram])),
 .preview-pane svg [data-diff-state="added"] polygon {
   stroke: var(--diff-color-added) !important;
   stroke-width: 2.5 !important;
@@ -120,8 +120,11 @@
   svg
   [data-diff-state="removed"]
   rect:where(:not([data-facet-ring], .krs-edge__label-hit)),
-.preview-pane svg [data-diff-state="removed"] path:where(:not([data-facet-casing])),
-.preview-pane svg [data-diff-state="removed"] circle,
+.preview-pane
+  svg
+  [data-diff-state="removed"]
+  path:where(:not([data-facet-casing], [data-pictogram])),
+.preview-pane svg [data-diff-state="removed"] circle:where(:not([data-pictogram])),
 .preview-pane svg [data-diff-state="removed"] polygon {
   stroke: var(--diff-color-removed) !important;
   stroke-width: 2 !important;
@@ -145,8 +148,11 @@
   svg
   [data-diff-state="changed"]
   rect:where(:not([data-facet-ring], .krs-edge__label-hit)),
-.preview-pane svg [data-diff-state="changed"] path:where(:not([data-facet-casing])),
-.preview-pane svg [data-diff-state="changed"] circle,
+.preview-pane
+  svg
+  [data-diff-state="changed"]
+  path:where(:not([data-facet-casing], [data-pictogram])),
+.preview-pane svg [data-diff-state="changed"] circle:where(:not([data-pictogram])),
 .preview-pane svg [data-diff-state="changed"] polygon {
   stroke: var(--diff-color-changed) !important;
   stroke-width: 2.5 !important;

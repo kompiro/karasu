@@ -59,6 +59,12 @@ export interface ShapePortSide {
    * and the card's border beside it sits a medallion radius lower.
    */
   depth: number | ((along: number) => number);
+  /**
+   * A circle standing up out of this side, centred `r` px inside the box at
+   * `at` (0..1): a medallion. An edge must not run behind it to a port on its
+   * far side. Read on the top only.
+   */
+  bulge?: { at: number; r: number };
 }
 
 export interface ShapePortFrame {

@@ -47,6 +47,13 @@ function medallionRadius(h: number): number {
   return Math.min(MEDALLION_R, h * 0.18);
 }
 
+/**
+ * Marks what is drawn inside a medallion. The compare-mode CSS strokes every
+ * path and circle of a changed card, and a 2.5px stroke would fill a drawing
+ * this small, so it leaves these out (`diff-style.ts` and the app's `diff.css`).
+ */
+const PICTOGRAM_ATTR = "data-pictogram";
+
 /** Two decimals are enough for a 26px drawing, and keep float noise out of the SVG. */
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
@@ -108,10 +115,11 @@ function medallionCard(pictogram: PictogramFn): ShapeRenderFn {
 
 /** Head + shoulders. */
 const person: PictogramFn = (cx, cy, s, color) => [
-  el("circle", { cx, cy: cy - 3.5 * s, r: 3.4 * s, fill: color }),
+  el("circle", { cx, cy: cy - 3.5 * s, r: 3.4 * s, fill: color, [PICTOGRAM_ATTR]: "" }),
   el("path", {
     d: `M${cx - 6 * s} ${cy + 8.5 * s} a${6 * s} ${6.5 * s} 0 0 1 ${12 * s} 0 Z`,
     fill: color,
+    [PICTOGRAM_ATTR]: "",
   }),
 ];
 
@@ -126,10 +134,12 @@ const drum: PictogramFn = (cx, cy, s, color) => {
       rx: round2(6 * s),
       ry: round2(2.4 * s),
       fill: color,
+      [PICTOGRAM_ATTR]: "",
     }),
     el("path", {
       d: `M${at(-6, -3.6)} A${r} 0 0 0 ${at(6, -3.6)} L${at(6, 5.4)} A${r} 0 0 1 ${at(-6, 5.4)} Z`,
       fill: color,
+      [PICTOGRAM_ATTR]: "",
     }),
   ];
 };
@@ -145,10 +155,12 @@ const pipe: PictogramFn = (cx, cy, s, color) => {
       rx: round2(2.4 * s),
       ry: round2(5 * s),
       fill: color,
+      [PICTOGRAM_ATTR]: "",
     }),
     el("path", {
       d: `M${at(4.6, -5)} A${r} 0 0 0 ${at(4.6, 5)} L${at(-6.4, 5)} A${r} 0 0 1 ${at(-6.4, -5)} Z`,
       fill: color,
+      [PICTOGRAM_ATTR]: "",
     }),
   ];
 };
@@ -162,6 +174,7 @@ const cloudlet: PictogramFn = (cx, cy, s, color) => {
     el("path", {
       d: `M${at(4.8, 5.6)} L${at(-4, 5.6)} ${arc(4, -4.4, -2.4)} ${arc(5.2, 5.6, -1.6)} ${arc(3.2, 4.8, 5.6)} Z`,
       fill: color,
+      [PICTOGRAM_ATTR]: "",
     }),
   ];
 };
@@ -263,6 +276,7 @@ const medallionPortFrame: ShapePortFrameFn = (w, h) => {
           ]
         : [crownSpan],
       depth: topDepth,
+      bulge: { at: 0.5, r: medR },
     },
     right: { spans: [sideSpan], depth: 0 },
     bottom: { spans: [{ from: cornerX, to: 1 - cornerX }], depth: 0 },

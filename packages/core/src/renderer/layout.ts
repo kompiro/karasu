@@ -207,6 +207,7 @@ function layoutInner(
   const measureCtx: MeasureContext = {
     displayMode,
     shapeForNode: options.shapeForNode,
+    chipZoneFor: options.chipZoneFor,
     effectiveAnnotations,
     drawnLabel: (n) => viewSlice.resourceLabelMap.get(n.id) ?? n.label ?? n.id,
   };

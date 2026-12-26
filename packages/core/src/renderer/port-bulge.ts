@@ -1,0 +1,142 @@
+// Keeps a slanted edge from running behind the medallion of the card it ends on
+// (#4376). The fan spreads ports over the whole top without looking at where
+// each edge comes from, so an edge from the right can be given a port on the
+// left of the medallion, and the card, drawn over the edges, then hides its
+// last stretch. Which edges are straight is known only after routing, so this
+// runs right after `seatPortsOnOutline`, wherever that runs.
+
+import type { LayoutEdge, LayoutNode } from "./layout-types.js";
+import type { Point } from "./edge-geometry.js";
+import type { ObstacleQuery } from "./obstacle-index.js";
+import type { ShapePortSide } from "../shapes/shape-registry.js";
+import {
+  attachableSpans,
+  depthAt,
+  mapToSpans,
+  type NodePorts,
+  type PortResolver,
+  type Span,
+} from "./port-frame.js";
+import { isPeripheralEdge } from "./band-routing.js";
+
+/** The closest two arrowheads may be asked to stand on a shoulder a chip shortened. */
+const MIN_PORT_PITCH = 12;
+
+/** One end of an edge on the top of a card. `far` is the next point along the edge. */
+interface TopEnd {
+  edge: LayoutEdge;
+  isFrom: boolean;
+  tip: Point;
+  far: Point;
+}
+
+/** How far the segment `a`-`b` passes from `c`. */
+function distanceToSegment(c: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 === 0 ? 0 : ((c.x - a.x) * dx + (c.y - a.y) * dy) / len2;
+  const at = Math.min(1, Math.max(0, t));
+  return Math.hypot(a.x + at * dx - c.x, a.y + at * dy - c.y);
+}
+
+/**
+ * Re-seats the straight edges that run behind a card's bulge, on the side of it
+ * they come from. The edges beyond them move along, so the fan keeps its order.
+ */
+export function clearBulges(
+  nodes: ReadonlyMap<string, LayoutNode>,
+  edges: readonly LayoutEdge[],
+  resolve: PortResolver,
+  obstaclesFor: (edge: LayoutEdge) => ObstacleQuery,
+): void {
+  const byCard = new Map<LayoutNode, TopEnd[]>();
+  for (const edge of edges) {
+    // A bend carries the edge down onto its port, clear of the bulge.
+    if (isPeripheralEdge(edge) || edge.waypoints?.length) continue;
+    for (const isFrom of [true, false]) {
+      const node = nodes.get(isFrom ? edge.from : edge.to);
+      const tip = isFrom ? edge.fromPoint : edge.toPoint;
+      const far = isFrom ? edge.toPoint : edge.fromPoint;
+      if (!node || far.y >= node.y || tip.y > node.y + node.height / 2) continue;
+      const ends = byCard.get(node);
+      if (ends) ends.push({ edge, isFrom, tip, far });
+      else byCard.set(node, [{ edge, isFrom, tip, far }]);
+    }
+  }
+  for (const [node, ends] of byCard) {
+    const ports = resolve(node);
+    if (!ports?.frame.top.bulge) continue;
+    ends.sort((a, b) => a.tip.x - b.tip.x || a.far.x - b.far.x);
+    // The right half, then the left one as its mirror image.
+    clearHalf(node, ports, ends, 1, obstaclesFor);
+    clearHalf(node, ports, [...ends].reverse(), -1, obstaclesFor);
+  }
+}
+
+/**
+ * `ends` runs towards the half being cleared: left to right for `dir` 1. From
+ * the first edge that comes from that half and is hidden, every end is spread
+ * over the crown and the shoulder there, or over the shoulder alone when an
+ * edge is too flat for the crown.
+ */
+function clearHalf(
+  node: LayoutNode,
+  { frame, keepOuts }: NodePorts,
+  ends: TopEnd[],
+  dir: 1 | -1,
+  obstaclesFor: (edge: LayoutEdge) => ObstacleQuery,
+): void {
+  const top = frame.top;
+  const { at, r } = top.bulge!;
+  const centre = { x: node.x + node.width * at, y: node.y + r };
+  const hidden = (tip: Point, far: Point) =>
+    (far.x - centre.x) * dir > 0 && distanceToSegment(centre, tip, far) < r - 0.5;
+
+  const crown = top.spans.filter((s) => s.from <= at && s.to >= at);
+  const shoulder = top.spans.filter((s) => (dir > 0 ? s.from > at : s.to < at));
+  for (const withCrown of [true, false]) {
+    const first = ends.findIndex((e) => hidden(e.tip, e.far));
+    if (first === -1) return;
+    const moving = ends.slice(first);
+    const beside = roomFor(moving.length, node, top, shoulder, keepOuts);
+    const spans = withCrown ? [...crown, ...beside] : beside;
+    if (spans.length === 0) continue;
+    spans.sort((a, b) => a.from - b.from);
+    const tips = moving.map((_, i) => {
+      const t = (i + 1) / (moving.length + 1);
+      const along = mapToSpans(spans, dir > 0 ? t : 1 - t);
+      return { x: node.x + node.width * along, y: node.y + depthAt(top, along) };
+    });
+    // Never worse: an edge through a card is a lie, one behind a medallion a blemish.
+    if (!moving.every((e, i) => obstaclesFor(e.edge).polylineClear([e.far, tips[i]]))) continue;
+    moving.forEach((e, i) => {
+      e.tip = tips[i];
+      if (e.isFrom) e.edge.fromPoint = tips[i];
+      else e.edge.toPoint = tips[i];
+    });
+  }
+}
+
+/**
+ * The shoulder less what the card's chip claims, or the whole shoulder when that
+ * leaves no room for `count` arrowheads: the chip sits below the border, so an
+ * arrow above it still shows.
+ */
+function roomFor(
+  count: number,
+  node: LayoutNode,
+  top: ShapePortSide,
+  shoulder: Span[],
+  keepOuts: NodePorts["keepOuts"],
+): Span[] {
+  const side = { ...top, spans: shoulder };
+  const left = attachableSpans(
+    node,
+    "top",
+    { top: side, right: side, bottom: side, left: side },
+    keepOuts,
+  );
+  const room = left.reduce((sum, s) => sum + (s.to - s.from), 0) * node.width;
+  return room >= count * MIN_PORT_PITCH ? left : shoulder;
+}

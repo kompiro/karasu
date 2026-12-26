@@ -294,6 +294,35 @@ describe("cards that are not boxes (#3031)", () => {
     expect(collisions(d)).toEqual([]);
   });
 
+  it.each([
+    ["database", "Hub"],
+    ["user", "Hub"],
+  ])(
+    "ends every lane of a busy %s on its drawn border, below the medallion (#4376)",
+    (kind, id) => {
+      const many = Array.from({ length: 10 }, (_, i) => `S${i}`);
+      const edges = many.flatMap((s) =>
+        kind === "user" ? [`${id} -> ${s} "uses"`] : [`${s} -> ${id} "reads"`],
+      );
+      const { svg } = compile(`system S {
+  ${kind} ${id} { label "Hub" }
+  ${many.map((s) => `service ${s}`).join("\n  ")}
+  ${edges.join("\n  ")}
+}`);
+      const s2 = readFocusSource(svg);
+      const r = Number(/<circle[^>]* r="([\d.]+)"/.exec(s2.cards.get(id)!.markup)![1]);
+      const onHub = (d: FocusDrawing) => {
+        const box = d.cards.find((c) => c.id === id)!.box;
+        return d.lanes.map((l) => l.points[l.to === id ? l.points.length - 1 : 0].y - box.y);
+      };
+      const node = onHub(buildFocusCanvas(s2, { kind: "node", id }));
+      expect(node).toHaveLength(10);
+      const [from, to] = kind === "user" ? [id, "S0"] : ["S0", id];
+      const edge = onHub(buildFocusCanvas(s2, { kind: "edge", from, to }));
+      for (const y of [...node, ...edge]) expect(y).toBeGreaterThan(r);
+    },
+  );
+
   it("applies a translate on the card's own group", () => {
     const svg =
       `<svg xmlns="http://www.w3.org/2000/svg">` +
