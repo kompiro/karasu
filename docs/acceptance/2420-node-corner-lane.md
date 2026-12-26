@@ -38,6 +38,18 @@ badge-color は「テーマの canvas 上で読める色」として選ばれて
 - [x] ラベルはカード幅の 40% を超えると省略記号付きで elide される
 - [x] 省略後に 2 文字も残らない狭さではラベルを落としてグリフだけにする（グリフの無いスタイルではラベルを残す）
 
+### AC-2b: アイコンモードの題名はレーンの下に入らない
+
+> ✅ Automated by `packages/core/src/renderer/title-lane.test.ts` (suite-wide)
+
+アイコンモードのカードは題名から測らないので、題名の幅をレーンの空きから決める
+（[#4358](https://github.com/kompiro/karasu/issues/4358)、元の報告は [#2639](https://github.com/kompiro/karasu/issues/2639)）。
+
+- [x] アノテーションの有無・ボタンの有無・説明の有無・ラベル長の全組合せで、題名がチップにもボタンにも重ならない（テキストスロットのあるアイコンと、無いシェイプの両方）
+- [x] 1 行に収まらないときは、チップのラベルが先に落ちてグリフだけになり、それでも足りないときに題名が省略記号付きで切られる
+- [x] 両方が収まるカードとレーンが空のカードでは、題名もチップも変わらない
+- [x] シェイプモードの題名とチップは変わらない
+
 ### AC-3: i / D ボタンはライブビューア限定
 
 > ✅ Automated by `packages/core/src/renderer/svg-renderer.test.ts` (suite-wide)

@@ -24,6 +24,7 @@ import { FACET_DIM_OPACITY } from "./facet-overlay.js";
 import { nodePathRefId } from "../parser/node-path.js";
 import { iconBodyBox } from "./icon-body-box.js";
 import { renderDefaultText, renderSlottedText } from "./node-text.js";
+import { fitTitleBesideLane, type OccupiedLane, type TitleFitter } from "./title-lane.js";
 import { laneInsetOf, resolveNodeStyle, shapeNameOf } from "./node-style.js";
 
 /**
@@ -104,6 +105,50 @@ export function renderNode(
   if (cornerPictogram) children.push(cornerPictogram);
   else children.push(renderShape(bodyBox.x, bodyBox.y, bodyBox.width, bodyBox.height, style));
 
+  // Corner lane (#2420): the annotation chip and the icon buttons share one
+  // right-packed row, so the chip is measured against the buttons that will be
+  // drawn beside it and the two can never collide.
+  //
+  // Which buttons a node *could* carry is decided by its own data; whether
+  // they are actually drawn is decided by `nodeControls` — a static SVG has
+  // nothing to click, so the i / D affordances would be noise there
+  // (ADR-1821 draws the same line for the category controls).
+  const canShowDeployButton =
+    DEPLOY_AFFORDANCE_KIND_SET.has(node.kind) && (serviceIdsWithDeploy?.has(nodeId) ?? false);
+  // Show info button when the node has any metadata worth displaying in the detail panel.
+  // Container nodes (hasChildren) need the button because clicking the body drills down.
+  // Leaf nodes also get the button for discoverability, even though clicking the body also opens the panel.
+  const canShowInfoButton =
+    node.hasDescription || node.linkCount > 0 || !!node.properties.team || !!node.properties.role;
+  const showInfoButton = nodeControls && canShowInfoButton;
+  const showDeployButton = nodeControls && canShowDeployButton;
+  const buttonCount = (showInfoButton ? 1 : 0) + (showDeployButton ? 1 : 0);
+  const laneInset = laneInsetOf(style, node, applyShapeInsets);
+  const annotationsRemoved = diffMeta?.changes?.annotations?.removed ?? [];
+  const packLane = (chipStyle: ResolvedNodeStyle): OccupiedLane => {
+    const packed = packCornerLane(node, chipStyle, buttonCount, palette.badgeFallback, laneInset);
+    // The ghost chip of a removed annotation stands where the chip would.
+    const occupied =
+      !packed.chip && annotationsRemoved.length > 0
+        ? {
+            ...packed.zone,
+            x: packed.zone.x - GHOST_CHIP_WIDTH,
+            width: packed.zone.width + GHOST_CHIP_WIDTH,
+          }
+        : packed.zone;
+    return { lane: packed, occupied };
+  };
+  const fullLane = packLane(style);
+  let lane = fullLane.lane;
+  // An icon card's title is fitted to the card, so it shares the lane's row
+  // with whatever the lane holds, and may take the chip's label from it.
+  const fitTitle: TitleFitter = (line) => {
+    const glyphOnly = style.badgeIcon ? packLane({ ...style, badgeLabel: undefined }) : fullLane;
+    const fitted = fitTitleBesideLane(line, fullLane, glyphOnly);
+    lane = fitted.lane;
+    return fitted.text;
+  };
+
   const textColor = style.color;
   const fontSize = style.fontSize;
   const displayDesc = node.descriptionSummary ?? node.properties.description;
@@ -125,6 +170,7 @@ export function renderNode(
         textColor,
         fontSize,
         displayDesc,
+        fitTitle,
       ),
     );
   } else {
@@ -139,30 +185,10 @@ export function renderNode(
         hasMetaRow,
         applyShapeInsets,
         displayMode,
+        fitTitle,
       ),
     );
   }
-
-  // Corner lane (#2420): the annotation chip and the icon buttons share one
-  // right-packed row, so the chip is measured against the buttons that will be
-  // drawn beside it and the two can never collide.
-  //
-  // Which buttons a node *could* carry is decided by its own data; whether
-  // they are actually drawn is decided by `nodeControls` — a static SVG has
-  // nothing to click, so the i / D affordances would be noise there
-  // (ADR-1821 draws the same line for the category controls).
-  const canShowDeployButton =
-    DEPLOY_AFFORDANCE_KIND_SET.has(node.kind) && (serviceIdsWithDeploy?.has(nodeId) ?? false);
-  // Show info button when the node has any metadata worth displaying in the detail panel.
-  // Container nodes (hasChildren) need the button because clicking the body drills down.
-  // Leaf nodes also get the button for discoverability, even though clicking the body also opens the panel.
-  const canShowInfoButton =
-    node.hasDescription || node.linkCount > 0 || !!node.properties.team || !!node.properties.role;
-  const showInfoButton = nodeControls && canShowInfoButton;
-  const showDeployButton = nodeControls && canShowDeployButton;
-  const buttonCount = (showInfoButton ? 1 : 0) + (showDeployButton ? 1 : 0);
-  const laneInset = laneInsetOf(style, node, applyShapeInsets);
-  const lane = packCornerLane(node, style, buttonCount, palette.badgeFallback, laneInset);
 
   // Badge (single merged badge driven by the node's current annotations).
   // When diff metadata reports an annotation-only change, the badge is
