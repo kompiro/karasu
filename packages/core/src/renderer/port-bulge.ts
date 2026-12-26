@@ -9,7 +9,7 @@ import type { LayoutEdge, LayoutNode, Rect } from "./layout-types.js";
 import type { Point } from "./edge-geometry.js";
 import { markParallelBundles, type Reseat } from "./edge-routing-bundles.js";
 import type { ObstacleQuery } from "./obstacle-index.js";
-import type { ShapePortFrame, ShapePortSide } from "../shapes/shape-registry.js";
+import type { ShapePortSide } from "../shapes/shape-registry.js";
 import {
   attachableSpans,
   depthAt,
@@ -77,10 +77,23 @@ export function clearBulges(
   resolve: PortResolver,
   obstaclesFor: (edge: LayoutEdge) => ObstacleQuery,
 ): void {
+  const routed = edges.filter((edge) => !isPeripheralEdge(edge));
+  clearStraight(nodes, routed, resolve, (edge, line) => obstaclesFor(edge).polylineClear(line));
+}
+
+/** Whether a line may be drawn for an edge. */
+type Allowed = (edge: LayoutEdge, line: Point[]) => boolean;
+
+function clearStraight(
+  nodes: ReadonlyMap<string, LayoutNode>,
+  edges: readonly LayoutEdge[],
+  resolve: PortResolver,
+  allowed: Allowed,
+): void {
   const byCard = new Map<LayoutNode, TopEnd[]>();
   for (const edge of edges) {
     // A bend carries the edge down onto its port, clear of the bulge.
-    if (isPeripheralEdge(edge) || edge.waypoints?.length) continue;
+    if (edge.waypoints?.length) continue;
     for (const isFrom of [true, false]) {
       const node = nodes.get(isFrom ? edge.from : edge.to);
       const tip = isFrom ? edge.fromPoint : edge.toPoint;
@@ -98,8 +111,8 @@ export function clearBulges(
     // have crossed the ports, and every end moved below then comes from one half.
     ends.sort((a, b) => a.far.x - b.far.x || a.tip.x - b.tip.x);
     // The right half, then the left one as its mirror image.
-    clearHalf(node, ports, ends, 1, obstaclesFor);
-    clearHalf(node, ports, [...ends].reverse(), -1, obstaclesFor);
+    clearHalf(node, ports, ends, 1, allowed);
+    clearHalf(node, ports, [...ends].reverse(), -1, allowed);
   }
 }
 
@@ -114,7 +127,7 @@ function clearHalf(
   { frame, keepOuts }: NodePorts,
   ends: TopEnd[],
   dir: 1 | -1,
-  obstaclesFor: (edge: LayoutEdge) => ObstacleQuery,
+  allowed: Allowed,
 ): void {
   const top = frame.top;
   const { at, r } = top.bulge!;
@@ -127,7 +140,11 @@ function clearHalf(
   for (const withCrown of [true, false]) {
     const first = ends.findIndex((e) => hidden(e.tip, e.far));
     if (first === -1) return;
-    const moving = ends.slice(first);
+    // An end that shows, and whose port is on the other side, has nothing to make way for.
+    const from = ends[first].tip.x;
+    const moving = ends
+      .slice(first)
+      .filter((e) => (e.tip.x - from) * dir >= 0 || hidden(e.tip, e.far));
     const beside = roomFor(moving.length, node, top, shoulder, keepOuts);
     const spans = withCrown ? [...crown, ...beside] : beside;
     if (spans.length === 0) continue;
@@ -138,7 +155,7 @@ function clearHalf(
       return { x: node.x + node.width * along, y: node.y + depthAt(top, along) };
     });
     // Never worse: an edge through a card is a lie, one behind a medallion a blemish.
-    if (!moving.every((e, i) => obstaclesFor(e.edge).polylineClear([e.far, tips[i]]))) continue;
+    if (!moving.every((e, i) => allowed(e.edge, [e.far, tips[i]]))) continue;
     moving.forEach((e, i) => {
       e.tip = tips[i];
       if (e.isFrom) e.edge.fromPoint = tips[i];
@@ -177,7 +194,7 @@ function roomFor(
  */
 export function reseatOnTop(
   cardOf: (edge: LayoutEdge, isFrom: boolean) => LayoutNode | undefined,
-  resolve: ((node: LayoutNode) => { frame: ShapePortFrame } | undefined) | undefined,
+  resolve: PortResolver | undefined,
 ): Reseat {
   return (edge, isFrom, before, after) => {
     const node = cardOf(edge, isFrom);
@@ -191,7 +208,7 @@ export function reseatOnTop(
 export function bundleCanvasEdges(
   nodes: ReadonlyMap<string, LayoutNode>,
   edges: LayoutEdge[],
-  resolve: Parameters<typeof reseatOnTop>[1],
+  resolve: PortResolver | undefined,
   expandedFrames?: ReadonlyMap<string, Rect>,
 ): void {
   markParallelBundles(
@@ -199,4 +216,9 @@ export function bundleCanvasEdges(
     (id) => nodes.get(id) ?? expandedFrames?.get(id),
     reseatOnTop((edge, isFrom) => nodes.get(isFrom ? edge.from : edge.to), resolve),
   );
+  if (!resolve) return;
+  // A wide bundle from one side reaches past the medallion. Its lines go round no
+  // card, so none is refused.
+  const bundled = edges.filter((e) => isPeripheralEdge(e) && (e.bundleSize ?? 1) > 1);
+  clearStraight(nodes, bundled, resolve, () => true);
 }

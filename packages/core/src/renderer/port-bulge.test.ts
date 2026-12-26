@@ -39,8 +39,8 @@ function lastSegments(svg: string, id: string): number[][] {
   return [...groups].map(([, body]) => {
     const line = [...body.matchAll(/<(?:line|polyline|path)\b[^>]*>/g)]
       .map((m) => m[0])
-      .find((t) => !t.includes("hitline"))!;
-    // A routed edge is a polyline, or a path when it hops over another.
+      .find((t) => t.includes("hitline"))!;
+    // The hit line has no gap where another edge crosses. A routed edge is a polyline.
     return line.startsWith("<line")
       ? ["x1", "y1", "x2", "y2"].map((n) => num(line, n))
       : / (?:points|d)="([^"]*)"/
@@ -53,12 +53,11 @@ function lastSegments(svg: string, id: string): number[][] {
 
 const tipsAt = (svg: string, id: string) => lastSegments(svg, id).map((s) => s.slice(2));
 
-/** The distance from the medallion's edge to each edge that ends on `Hub`; negative is behind it. */
-function clearances(krs: string): number[] {
-  const { svg } = compile(krs);
-  const medallion = /<circle[^>]*>/.exec(svg.split('data-node-id="Hub"')[1])![0];
+/** The distance from the medallion's edge to each edge that ends on `id`; negative is behind it. */
+function clearances(svg: string, id: string): number[] {
+  const medallion = /<circle[^>]*>/.exec(svg.split(`data-node-id="${id}"`)[1])![0];
   const [cx, cy, r] = ["cx", "cy", "r"].map((n) => num(medallion, n));
-  return lastSegments(svg, "Hub").map(([ax, ay, bx, by]) => {
+  return lastSegments(svg, id).map(([ax, ay, bx, by]) => {
     const [dx, dy] = [bx - ax, by - ay];
     const t = ((cx - ax) * dx + (cy - ay) * dy) / (dx * dx + dy * dy);
     const at = Math.min(1, Math.max(0, t));
@@ -81,7 +80,7 @@ describe("no caller's edge runs behind a store's medallion (#4376)", () => {
     for (let callers = 1; callers <= 7; callers++) {
       for (let extra = 0; extra <= 3; extra++) {
         for (const hubLast of [false, true]) {
-          for (const gap of clearances(model(hub, callers, extra, hubLast))) {
+          for (const gap of clearances(compile(model(hub, callers, extra, hubLast)).svg, "Hub")) {
             measured++;
             if (gap < -0.5) behind.push(`${callers} callers, ${extra} beside: ${gap.toFixed(1)}`);
           }
@@ -148,6 +147,26 @@ describe("runsBehindBulge, which rejects a band port's move (#4376)", () => {
   });
 });
 
+it("moves a hidden edge without an edge beside it that shows and may not move (#4376)", () => {
+  const { svg } = compile(`system S {
+service A0 {} service A1 {} database D0 {} database D1 {} database D2 {} queue D3 {}
+A0 -> D2 "l00"
+D0 -> A0 "l10"
+A1 -> D0 "l20"
+A1 -> D0 "l21"
+D3 -> D0 "l30"
+D3 -> D0 "l40"
+D3 -> D0 "l41"
+D3 -> D0 "l50"
+D3 -> D0 "l51"
+D3 -> D1 "l60"
+D3 -> D1 "l61"
+}`);
+  const gaps = clearances(svg, "D0");
+  expect(gaps).toHaveLength(7);
+  expect(Math.min(...gaps)).toBeGreaterThan(-0.5);
+});
+
 describe("clearBulges, when two callers hold each other's ports (#4376)", () => {
   it("clears both edges, each on the side it comes from", () => {
     const frame = getShapePortFrame("cylinder")!(160, 80);
@@ -168,6 +187,22 @@ describe("clearBulges, when two callers hold each other's ports (#4376)", () => 
 });
 
 describe("parallel edges end on the medallion's outline, not beside it (#4376)", () => {
+  it("and a wide bundle from one side does not run behind it", () => {
+    for (const count of [2, 3, 4, 5, 6]) {
+      for (const extra of [1, 2, 3]) {
+        const calls = Array.from({ length: count }, (_, i) => `Api -> Hub "call ${i}"`);
+        const others = Array.from({ length: extra }, (_, i) => `X${i}`);
+        const { svg } = compile(`system S { service Api {} database Hub {}
+${others.map((id) => `database ${id} {}\nApi -> ${id}`).join("\n")}
+${calls.join("\n")}
+Hub -> Api }`);
+        const gaps = clearances(svg, "Hub");
+        expect(gaps).toHaveLength(count);
+        expect(Math.min(...gaps), `${count} edges, ${extra} beside`).toBeGreaterThan(-0.5);
+      }
+    }
+  });
+
   it.each([2, 3, 4, 5])("%i cyclic edges into a queue", (count) => {
     const calls = Array.from({ length: count }, (_, i) => `Api -> Hub "call ${i}"`);
     const { svg } = compile(`system S { service Api {} queue Hub {} ${calls.join("\n")}

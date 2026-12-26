@@ -83,7 +83,9 @@ export interface BandRouting {
   /** The labels' boxes on the canvas's routed edges: the band's lines step off them (#3889). */
   labels: (
     canvas: readonly LayoutEdge[],
-    ports: ((node: LayoutNode) => { frame: ShapePortFrame } | undefined) | undefined,
+    ports:
+      | ((node: LayoutNode) => { frame: ShapePortFrame; keepOuts: readonly Rect[] } | undefined)
+      | undefined,
   ) => readonly Rect[];
 }
 
