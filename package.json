@@ -85,7 +85,7 @@
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
-    "knip": "^6.56.0",
+    "knip": "^6.56.2",
     "lefthook": "^2.3.3",
     "madge": "^8.0.0",
     "oxfmt": "^0.83.0",
