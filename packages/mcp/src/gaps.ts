@@ -44,11 +44,14 @@ export function findGaps(systems: SystemNode[], targets: PhysicalTargetIndex): s
   return gaps;
 }
 
+/** An edge names a domain by its id or by its whole path. */
+const lastId = (path: string): string => path.split(".").at(-1)!;
+
 function domainEdgeGaps(service: KrsNode): string[] {
   const domains = service.children.filter((c) => c.kind === "domain");
   const gaps: string[] = [];
   for (const domain of domains) {
-    const declared = new Set(domain.edges.map((e) => e.to));
+    const declared = new Set(domain.edges.map((e) => lastId(e.to)));
     const implied = new Set<string>();
     for (const entity of domain.children) {
       if (entity.kind !== "entity") continue;
@@ -65,7 +68,7 @@ function domainEdgeGaps(service: KrsNode): string[] {
     }
   }
   const ids = new Set(domains.map((d) => d.id));
-  const connected = domains.some((d) => d.edges.some((e) => ids.has(e.to)));
+  const connected = domains.some((d) => d.edges.some((e) => ids.has(lastId(e.to))));
   const detailed = domains.every((d) => d.children.length > 0);
   if (domains.length > 1 && detailed && !connected) {
     gaps.push(`service ${service.id}: no edge between its ${domains.length} domains`);

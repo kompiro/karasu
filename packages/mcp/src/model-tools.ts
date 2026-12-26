@@ -14,6 +14,7 @@ import {
   type TranslateInfraOptions,
 } from "@karasu-tools/core";
 
+import { bindTranslate, renderTranslateWarning } from "@karasu-tools/i18n";
 import { findGaps } from "./gaps.js";
 
 /** Text for the agent; `isError` when it has to change its input and retry. */
@@ -23,6 +24,11 @@ export interface ToolText {
 }
 
 const ENTRY = "/index.krs";
+const t = bindTranslate("en");
+/** core says what is wrong with an input in a plain `Error`, not in a subclass. */
+export const isRefusal = (error: unknown): error is Error =>
+  error instanceof Error && error.name === "Error";
+
 const refuse = (text: string): ToolText => ({ text, isError: true });
 
 async function compile(krs: string) {
@@ -35,12 +41,12 @@ async function compile(krs: string) {
 
 const BROKEN = "The model has errors. Call check and fix them first.";
 
-/** `karasu fmt`, on one file. */
-export function formatModel(krs: string): ToolText {
+/** `karasu fmt`, on one file. `sent` is what the agent has: `krs` before any parts. */
+export function formatModel(krs: string, sent: string): ToolText {
   try {
     const formatted = format(krs);
     // Sending an unchanged model back would only cost the agent context.
-    return { text: formatted === krs ? "Already formatted. Keep your file." : formatted };
+    return { text: formatted === sent ? "Already formatted. Keep your file." : formatted };
   } catch (error) {
     if (error instanceof FormatError) return refuse(`${BROKEN} ${error.message}`);
     throw error;
@@ -113,8 +119,12 @@ export async function translateConfig(
 ): Promise<ToolText> {
   try {
     const { krs, warnings } = await translateInfraConfig(content, options);
-    return { text: [krs, ...warnings.map((w) => `Warning: ${w}`)].join("\n") };
+    return {
+      text: [krs, ...warnings.map((w) => `Warning: ${renderTranslateWarning(w, t)}`)].join("\n"),
+    };
   } catch (error) {
-    return refuse(`Cannot translate: ${error instanceof Error ? error.message : String(error)}`);
+    // The translators refuse a file with a plain `Error`. The rest is a fault.
+    if (!isRefusal(error)) throw error;
+    return refuse(`Cannot translate: ${error.message}`);
   }
 }

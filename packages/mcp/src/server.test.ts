@@ -1,7 +1,6 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createFetch } from "./http.js";
-import * as modelTools from "./model-tools.js";
 import { SKILL_MD } from "./skill.gen.js";
 
 const examples = [...SKILL_MD.matchAll(/```krs\n([\s\S]*?)```/g)].map((m) => m[1]);
@@ -39,24 +38,30 @@ describe("karasu MCP server", () => {
   afterEach(() => vi.restoreAllMocks());
 
   // TPL-2084: a renamed tool would leave the guide sending agents to nothing.
-  it("the guide calls only tools that exist", async () => {
-    const { tools } = await client.listTools();
-    const names = tools.map((t) => t.name);
-    const said = [...SKILL_MD.matchAll(/[Cc]all `([a-z]+)`|`([a-z]+)` tool/g)].map(
-      (m) => m[1] ?? m[2],
-    );
-    expect(said.length).toBeGreaterThan(5);
-    expect(said.filter((name) => !names.includes(name))).toEqual([]);
+  it("the guide names these tools, and each exists", async () => {
+    const named = ["check", "show", "subtree", "translate"];
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    for (const name of named) expect(SKILL_MD).toContain(`\`${name}\``);
+    expect(names).toEqual(expect.arrayContaining(named));
+    const called = [...SKILL_MD.matchAll(/[Cc]all `([a-z]+)`|`([a-z]+)` tool|, `([a-z]+)`/g)];
+    const said = called.map((m) => m[1] ?? m[2]).filter(Boolean);
+    expect(said.filter((name) => !named.includes(name))).toEqual([]);
   });
 
   it("a tool that throws logs its name and the kind of error, and nothing of the model", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.spyOn(modelTools, "coverModel").mockRejectedValue(new TypeError("no SecretService in it"));
-    const krs = "system S { service SecretService {} }";
-    const { text, isError } = await call("coverage", { krs });
-    expect(isError).toBe(true);
-    expect(text).not.toContain("SecretService");
-    expect(logged.mock.calls).toEqual([['{"tool":"coverage","error":"TypeError"}']]);
+    // Deeper than the call stack.
+    const depth = 20_000;
+    const krs = `system SecretSystem { ${"service A { ".repeat(depth)}${"} ".repeat(depth)}}`;
+    for (const name of ["check", "show", "fmt", "coverage", "subtree"]) {
+      const { text, isError } = await call(name, { krs, id: "A" });
+      expect(isError).toBe(true);
+      expect(text).toBe(`${name} failed inside the karasu server. The model may be fine.`);
+      expect(logged.mock.calls.splice(0)).toEqual([[`{"tool":"${name}","error":"RangeError"}`]]);
+    }
+    const content = "services: [1, null]";
+    expect((await call("translate", { from: "compose", content })).isError).toBe(true);
+    expect(logged.mock.calls).toEqual([['{"tool":"translate","error":"TypeError"}']]);
   });
 
   it("logs nothing when a tool refuses its input", async () => {
@@ -225,6 +230,37 @@ describe("karasu MCP server", () => {
     expect(text).toContain("\n  service B");
     expect((await call("fmt", { krs: text })).text).toMatch(/^Already formatted/);
     expect((await call("fmt", { krs: "system {" })).isError).toBe(true);
+  });
+
+  it("fmt puts the parts in place before it formats", async () => {
+    const parts = ["domain Fines { usecase Pay {} }"];
+    expect((await call("fmt", { krs: example, parts })).text).toContain("usecase Pay");
+  });
+
+  it("show refuses a model with nothing to draw", async () => {
+    expect(await call("show", { krs: "" })).toMatchObject({ isError: true });
+  });
+
+  it("check gives the hint that says where a misplaced edge belongs", async () => {
+    const krs = "system S { service A { domain X {} domain Y {} } X -> Y }";
+    expect((await call("check", { krs })).text).toMatch(
+      /edge-endpoint-not-at-scope[^]*\n {4}(?!>).+/,
+    );
+  });
+
+  it("knows a domain edge that names its target by the whole path", async () => {
+    const krs =
+      "system S { service A { domain X { X -> S.A.Y usecase U {} entity E { E -> Y.F } } domain Y { usecase V {} entity F {} } } }";
+    const { text } = await call("check", { krs });
+    expect(text).not.toContain("no domain edge");
+    expect(text).not.toContain("no edge between");
+  });
+
+  it("translate says in words what the draft lacks", async () => {
+    const content = "services:\n  api:\n    image: acme/api:1\n";
+    const { text } = await call("translate", { from: "compose", system: "S", content });
+    expect(text).toMatch(/\nWarning: \w.+/);
+    expect(text).not.toContain("[object");
   });
 
   it("coverage lists every domain", async () => {

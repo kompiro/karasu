@@ -10,8 +10,8 @@ import { bindTranslate, renderDiagnostic, renderWarning } from "@karasu-tools/i1
 const ENTRY = "/index.krs";
 const t = bindTranslate("en");
 
-/** Same cap as a nest submission: about storage there, about CPU here. */
-export const MAX_KRS_BYTES = 1024 * 1024;
+/** In characters. About the number of bytes a nest submission may have. */
+export const MAX_KRS_LENGTH = 1024 * 1024;
 
 export interface Finding {
   severity: "error" | "warning" | "info";
@@ -20,6 +20,8 @@ export interface Finding {
   line?: number;
   column?: number;
   message: string;
+  /** What the message leaves out: where the edge belongs, which services. */
+  details?: string[];
 }
 
 /** What `karasu check` finds for a single-file model, as data. */
@@ -37,12 +39,12 @@ export async function checkModel(krs: string): Promise<Finding[]> {
       message: renderDiagnostic(d, t),
     })),
     ...warnings.map((w) => ({
+      ...renderWarning(w, t),
       severity: warningSeverity(w.kind),
       id: diagnosticIdOf(w.kind),
       code: w.kind,
       line: w.loc?.start.line,
       column: w.loc?.start.column,
-      message: renderWarning(w, t).message,
     })),
   ];
   const rank = { error: 0, warning: 1, info: 2 };
@@ -68,7 +70,7 @@ export function formatFindings(findings: readonly Finding[], krs: string): strin
     .slice(0, MAX_LISTED)
     .map(
       (f) =>
-        `${f.severity}[${f.id}] ${f.code}${f.line === undefined ? "" : ` at ${f.line}:${f.column}`}: ${f.message}${excerpt(f.line)}`,
+        `${f.severity}[${f.id}] ${f.code}${f.line === undefined ? "" : ` at ${f.line}:${f.column}`}: ${f.message}${excerpt(f.line)}${(f.details ?? []).map((d) => `\n    ${d}`).join("")}`,
     );
   const more = findings.length - lines.length;
   return [

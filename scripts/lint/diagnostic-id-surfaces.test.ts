@@ -7,9 +7,10 @@
  * `diagnostic.*` / `warning.*` messages. This scan pairs each such use with an
  * ID in the same file: `<DiagnosticIdLink>` in the app, `toLspDiagnostic()` in
  * the language server, `diagnosticIdOf()` in the MCP server, which answers in
- * text (#4331; its own test holds each line to its ID). The files are found, not listed, so a new component or a
- * new package is held to it from the start. Those two are also the only places
- * that may link to the catalog, so their own tests cover every link and ID.
+ * text (#4331; its own test holds each line to its ID). The files are found,
+ * not listed, so a new component or a new package is held to it from the start.
+ * The first two are also the only places that may link to the catalog, so their
+ * own tests cover every link and ID.
  *
  * It counts names and does not follow values. It cannot see messages shown a
  * second time without the ID, in the same file or in a component they are

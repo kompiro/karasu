@@ -1,12 +1,18 @@
-import { assembleKrs } from "@karasu-tools/core";
-import { createMcpHandler, McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
+import { assembleKrs, type TranslateFormat } from "@karasu-tools/core";
+import {
+  createMcpHandler,
+  McpServer,
+  ResourceTemplate,
+  type ToolCallback,
+} from "@modelcontextprotocol/server";
 import { memorySkillFiles, SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
 import { z } from "zod";
-import { checkModel, countErrors, formatFindings, MAX_KRS_BYTES, outlineModel } from "./model.js";
+import { checkModel, countErrors, formatFindings, MAX_KRS_LENGTH, outlineModel } from "./model.js";
 import {
   closedDomains,
   coverModel,
   formatModel,
+  isRefusal,
   modelGaps,
   sliceModel,
   type ToolText,
@@ -23,16 +29,13 @@ export interface View {
   hash: string;
 }
 
-const krsInput = z.object({
+const modelInput = z.object({
   krs: z
     .string()
-    .max(MAX_KRS_BYTES)
+    .max(MAX_KRS_LENGTH)
     .describe("The whole .krs model as text. Never source code from the repository."),
-});
-
-const modelInput = krsInput.extend({
   parts: z
-    .array(z.string().max(MAX_KRS_BYTES))
+    .array(z.string().max(MAX_KRS_LENGTH))
     .max(100)
     .optional()
     .describe(
@@ -40,6 +43,15 @@ const modelInput = krsInput.extend({
         "in krs, so krs can stay the short outline and no block is written twice in one call.",
     ),
 });
+
+/** An object, so that a format core gains is a type error here. */
+const TRANSLATES = {
+  compose: true,
+  k8s: true,
+  openapi: true,
+  db: true,
+  wrangler: true,
+} satisfies Record<TranslateFormat, true>;
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
 
@@ -57,36 +69,15 @@ async function withModel(
   try {
     model = assembleKrs(krs, parts);
   } catch (error) {
-    // Its refusals are plain `Error`s that say what to change.
-    if (!(error instanceof Error) || error.name !== "Error") throw error;
+    if (!isRefusal(error)) throw error;
     return text(error.message, true);
   }
-  if (model.length > MAX_KRS_BYTES) return text("The model is larger than 1 MiB.", true);
+  if (model.length > MAX_KRS_LENGTH)
+    return text(`The model is too long: over ${MAX_KRS_LENGTH} characters.`, true);
   return use(model);
 }
 
 const reply = (result: ToolText) => text(result.text, result.isError);
-
-/**
- * Logs that a tool threw, and nothing of the error's message: it may hold a
- * piece of the model. Without this the SDK would send the message to the caller
- * and leave no trace here.
- */
-function guarded<Args extends unknown[]>(
-  tool: string,
-  run: (...args: Args) => Promise<ReturnType<typeof text>>,
-) {
-  return async (...args: Args) => {
-    try {
-      return await run(...args);
-    } catch (error) {
-      const kind = error instanceof Error ? error.name : typeof error;
-      // eslint-disable-next-line no-console -- Workers Logs reads the console
-      console.error(JSON.stringify({ tool, error: kind }));
-      return text(`${tool} failed inside the karasu server. The model may be fine.`, true);
-    }
-  };
-}
 
 /**
  * The hosted karasu MCP server (#4331). Stateless: it keeps no session, stores
@@ -108,20 +99,52 @@ export function createKarasuMcp({ html, hash }: View) {
       },
     );
 
+    /**
+     * The only way in for a tool. When one throws, this logs that it did, and
+     * nothing of the error's message: it may hold a piece of the model. The SDK
+     * would send the message to the caller and leave no trace here.
+     */
+    function tool<Input extends z.ZodObject>(
+      name: string,
+      config: {
+        title: string;
+        description: string;
+        inputSchema: Input;
+        _meta?: Record<string, unknown>;
+      },
+      run: (input: z.infer<Input>) => Promise<ReturnType<typeof text>>,
+    ) {
+      const guarded = async (input: z.infer<Input>) => {
+        try {
+          return await run(input);
+        } catch (error) {
+          const kind = error instanceof Error ? error.name : typeof error;
+          // eslint-disable-next-line no-console -- Workers Logs reads the console
+          console.error(JSON.stringify({ tool: name, error: kind }));
+          return text(`${name} failed inside the karasu server. The model may be fine.`, true);
+        }
+      };
+      server.registerTool(
+        name,
+        { ...config, annotations: READ_ONLY },
+        guarded as ToolCallback<Input>,
+      );
+    }
+
     // The same text as the skill, for hosts that do not load skills over MCP.
-    server.registerTool(
+    tool(
       "guide",
       {
         title: "How to write a karasu model",
         description:
           "Returns how to read a repository and write its karasu model (.krs), with the syntax. " +
           "Call this before writing .krs, unless the karasu-reverse skill is already loaded.",
-        annotations: READ_ONLY,
+        inputSchema: z.object({}),
       },
-      guarded("guide", async () => text(SKILL_MD.replace(/^---\n[\s\S]*?\n---\n+/, ""))),
+      async () => text(SKILL_MD.replace(/^---\n[\s\S]*?\n---\n+/, "")),
     );
 
-    server.registerTool(
+    tool(
       "check",
       {
         title: "Check a karasu model",
@@ -130,9 +153,8 @@ export function createKarasuMcp({ html, hash }: View) {
           "detailed model still lacks. To check one detailed domain, pass the outline as krs and " +
           "that domain in parts.",
         inputSchema: modelInput,
-        annotations: READ_ONLY,
       },
-      guarded("check", async (input) =>
+      async (input) =>
         withModel(input, async (model) => {
           const gaps = await modelGaps(model);
           return text(
@@ -142,10 +164,9 @@ export function createKarasuMcp({ html, hash }: View) {
             ].join("\n"),
           );
         }),
-      ),
     );
 
-    server.registerTool(
+    tool(
       "show",
       {
         title: "Show a karasu diagram",
@@ -153,21 +174,23 @@ export function createKarasuMcp({ html, hash }: View) {
           "Draws a .krs model as an interactive diagram in the conversation. " +
           "Call check first: a model with errors is refused.",
         inputSchema: modelInput,
-        annotations: READ_ONLY,
         _meta: { ui: { resourceUri: viewUri }, "ui/resourceUri": viewUri },
       },
-      guarded("show", async (input) =>
+      async (input) =>
         withModel(input, async (krs) => {
           const findings = await checkModel(krs);
           if (countErrors(findings) > 0) {
             return text(`Not drawn. Fix the errors first.\n${formatFindings(findings, krs)}`, true);
           }
+          const outline = await outlineModel(krs);
+          if (!outline)
+            return text("Not drawn. The model has no system with anything in it.", true);
           const link = shareLink(krs);
           const closed = await closedDomains(krs);
           return text(
             [
               "Drawn for the user, if this host shows MCP Apps.",
-              await outlineModel(krs),
+              outline,
               ...(closed ? [closed] : []),
               link === undefined
                 ? "If the user sees no diagram, give them the .krs to open at https://karasu.kompiro.dev/ ."
@@ -175,22 +198,20 @@ export function createKarasuMcp({ html, hash }: View) {
             ].join("\n\n"),
           );
         }),
-      ),
     );
 
-    server.registerTool(
+    tool(
       "fmt",
       {
         title: "Format a karasu model",
         description:
-          "Returns a .krs model in the standard format. Only needed before the user saves the file.",
-        inputSchema: krsInput,
-        annotations: READ_ONLY,
+          "Returns a .krs model in the standard format, with the parts in place. Only needed before the user saves the file.",
+        inputSchema: modelInput,
       },
-      guarded("fmt", async ({ krs }) => reply(formatModel(krs))),
+      async (input) => withModel(input, async (krs) => reply(formatModel(krs, input.krs))),
     );
 
-    server.registerTool(
+    tool(
       "coverage",
       {
         title: "Measure how detailed a karasu model is",
@@ -198,28 +219,22 @@ export function createKarasuMcp({ html, hash }: View) {
           "Returns, as JSON, how many usecases, entities and edges each domain has, and which are thin. " +
           "Only useful once the model goes below domains: before that, every domain is thin.",
         inputSchema: modelInput,
-        annotations: READ_ONLY,
       },
-      guarded("coverage", async (input) =>
-        withModel(input, async (krs) => reply(await coverModel(krs))),
-      ),
+      async (input) => withModel(input, async (krs) => reply(await coverModel(krs))),
     );
 
-    server.registerTool(
+    tool(
       "subtree",
       {
         title: "Extract one part of a karasu model",
         description:
           "Returns one node of a .krs model, with everything inside it, as a .krs of its own.",
         inputSchema: modelInput.extend({ id: z.string().describe("The id of the node.") }),
-        annotations: READ_ONLY,
       },
-      guarded("subtree", async ({ id, ...input }) =>
-        withModel(input, async (krs) => reply(await sliceModel(krs, id))),
-      ),
+      async ({ id, ...input }) => withModel(input, async (krs) => reply(await sliceModel(krs, id))),
     );
 
-    server.registerTool(
+    tool(
       "translate",
       {
         title: "Turn a config file into .krs",
@@ -228,18 +243,16 @@ export function createKarasuMcp({ html, hash }: View) {
           "Only for files of a public repository: the content is sent to the karasu server. " +
           "Replace any password, token or key in it first.",
         inputSchema: z.object({
-          from: z.enum(["compose", "k8s", "openapi", "db", "wrangler"]),
-          content: z.string().max(MAX_KRS_BYTES).describe("The whole file as text."),
+          from: z.enum(Object.keys(TRANSLATES) as [TranslateFormat]),
+          content: z.string().max(MAX_KRS_LENGTH).describe("The whole file as text."),
           name: z.string().optional().describe("The file name without its extension."),
           service: z.string().optional().describe("openapi: the service id to use."),
           database: z.string().optional().describe("db: the database id to use."),
           system: z.string().optional().describe("openapi, db, wrangler: the system id to use."),
         }),
-        annotations: READ_ONLY,
       },
-      guarded("translate", async ({ content, name, ...options }) =>
+      async ({ content, name, ...options }) =>
         reply(await translateConfig(content, { ...options, inputName: name })),
-      ),
     );
 
     const view = (uri: string) => ({
