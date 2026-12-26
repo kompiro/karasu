@@ -77,6 +77,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3689](3689-feedback-discussions-category.md) — フィードバックは GitHub Discussions の Feedback カテゴリで受け、アプリはガイドの最後のステップからだけリンクする
 - [ADR-3883](3883-fit-diagram-to-pane.md) — プレビューの図をペインの縦にも収め、「全体を表示」で戻せるようにする
 - [ADR-4060](4060-pan-selects-nothing-and-focus-label-width.md) — プレビューの図の上のドラッグは文字を選択せず、Relations のラベルは描かれる幅に合わせて折り返す
+- [ADR-4289](4289-auto-switch-once-per-opening.md) — 自動タブ切替はファイルを開くたびに 1 回、そのファイルのコンパイル結果で行う
 - [ADR-9009](9009-toolbar-icon-label.md) — ツールバーボタンはアイコン+テキストラベル必須
 - [ADR-9010](9010-memory-project-mode-unification.md) — MemoryMode と ProjectMode の統一 — Reducer + `KarasuPreviewColumn`
 - [ADR-9011](9011-editor-diagnostics-display.md) — Editor 診断表示 — Monaco マーカー + Preview エラーオーバーレイ
@@ -239,6 +240,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-4129](4129-dependabot-triage-2026-12-14.md) — Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint だけ差し替え PR で入れ、要らなくなった override の tar@7 を消す
 - [ADR-4164](4164-dependabot-security-2026-12-20.md) — Dependabot security alert 2026-12-20（semver は @vscode/test-electron の宣言レンジの中なので、override を足さず lock の解決し直しだけで 7.8.6 に上げる）
 - [ADR-4230](4230-dependabot-triage-2026-12-21.md) — Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 本の差し替え PR で入れ、VS Code の floor を 1.150 に上げる
+- [ADR-4257](4257-core-stays-typescript-after-rust-spike.md) — core は TypeScript のままにし、Rust / wasm への移植は spike の記録として残す
 - [ADR-4258](4258-dependabot-security-2026-12-24.md) — Dependabot security alert 2026-12-24（domutils の 6 件は、svgo が求める css-select 6 を override で 7 に上げ、domutils 4 系の修正版に乗せる）
 - [ADR-9001](9001-monorepo.md) — モノレポ構成の採用
 - [ADR-9020](9020-npm-trusted-publishing-oidc.md) — npm publish を Trusted Publishing（GitHub OIDC）に移行し `NPM_TOKEN` を廃止する
@@ -267,6 +269,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-1062](1062-crud-matrix-view.md) — CRUD マトリクスビュー（usecase × resource）を派生プロジェクションとして提供する
 - [ADR-1104](1104-translate-crud-bindings.md) — translate adapter で usecase → resource バインディング + 任意 CRUD 装飾を emit する
 - [ADR-1935](1935-wrangler-translate-adapter.md) — --from wrangler translate adapter と「adapter を採る基準」
+- [ADR-3015](3015-cli-reference-command.md) — skill が読む資料は CLI に同梱し、karasu reference で出す
 - [ADR-3258](3258-serve-import-resolution.md) — karasu serve は配信ディレクトリをまるごとブラウザのメモリに写して import を解決する
 - [ADR-3418](3418-serve-loopback-and-host-check.md) — `karasu serve` を loopback で listen し、ローカルでない `Host` の `/api/*` を拒否する
 - [ADR-3426](3426-render-src-ssrf-guard.md) — `/render?src=` の SSRF 対策を、解決後のアドレスとリダイレクトの各ホップで行う
@@ -482,6 +485,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3154](3154-frame-bounded-gutters.md) — ドリルダウンのガターは枠の内側のカードで測り、足りない幅を枠の側面に予約する
 - [ADR-3155](3155-label-placement-frame-borders.md) — ずらしたエッジラベルは既定位置と同じ側に留め、枠の線に掛けない
 - [ADR-3309](3309-same-row-whole-side-stubs.md) — 同じ行の経路が stub の席の取り合いで拒否されたとき、最後の候補で席をカードの幅いっぱいまで広げて試す
+- [ADR-4098](4098-self-loop-around-a-corner.md) — 自分自身への edge は、ほかの線の経路が決まった後に、カードの角を回る輪で描く
 - [ADR-4135](4135-ghost-label-beside-its-line.md) — ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost の線の順に越える
 - [ADR-4237](4237-same-id-team-keys.md) — team は organization から始まるパスで引き、チーム間の依存の表示名だけは重なるときにパスを足す
 - [ADR-9005](9005-svg-icon-file-import.md) — SVGアイコンファイルの外部インポート方式

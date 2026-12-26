@@ -80,6 +80,7 @@ flowchart TD
     ADR_3154["ADR-3154<br/>ドリルダウンのガターは枠の内側のカードで測り、足りない幅を枠の側面に予約する"]
     ADR_3155["ADR-3155<br/>ずらしたエッジラベルは既定位置と同じ側に留め、枠の線に掛けない"]
     ADR_3309["ADR-3309<br/>同じ行の経路が stub の席の取り合いで拒否されたとき、最後の候補で席をカードの幅いっぱいま..."]
+    ADR_4098["ADR-4098<br/>自分自身への edge は、ほかの線の経路が決まった後に、カードの角を回る輪で描く"]
     ADR_4135["ADR-4135<br/>ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost..."]
     ADR_4237["ADR-4237<br/>team は organization から始まるパスで引き、チーム間の依存の表示名だけは重な..."]
     ADR_9005["ADR-9005<br/>SVGアイコンファイルの外部インポート方式"]
@@ -231,6 +232,7 @@ flowchart TD
   class ADR_3154 accepted
   class ADR_3155 accepted
   class ADR_3309 accepted
+  class ADR_4098 accepted
   class ADR_4135 accepted
   class ADR_4237 accepted
   class ADR_9005 accepted
