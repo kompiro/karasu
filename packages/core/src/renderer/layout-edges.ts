@@ -171,8 +171,8 @@ export function computeLayoutEdges(
   pushGhostEdges(viewSlice.ghostDomainEdges, layoutNodes, layoutEdges, remapGhostEndpoint);
 
   // Ghost entity edges (entity view). Endpoints are pre-normalized in
-  // extractEntityView: the foreign endpoint is the qualified `DomainId.EntityId`
-  // key (matching the ghost node), the local endpoint is the bare entity id.
+  // extractEntityView: the foreign endpoint is the ghost's key
+  // (`DomainId.EntityId`, or more of the path), the local endpoint is the bare entity id.
   pushGhostEdges(viewSlice.ghostEntityEdges, layoutNodes, layoutEdges, remapGhostEndpoint);
 
   return layoutEdges;

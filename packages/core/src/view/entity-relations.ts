@@ -1,5 +1,6 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
 import { nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
+import { freeGhostKey, GHOST_PATH_SEPARATOR } from "./ghost-key.js";
 import { withoutUnassignedSegment } from "./unassigned-system.js";
 import { derivedEdge, isAnchoredAt, nodeId, withTarget } from "./anchored-edges.js";
 import { resolveContainerChain } from "./view-path.js";
@@ -16,6 +17,8 @@ interface DomainEntityEntry {
   domain: KrsNode;
   /** The domain's full path within its system (`[systemId, …, domainId]`), for suffix resolution (#2088). */
   path: NodeIdPath;
+  /** Label of the node that holds the domain; absent for a domain with no service. */
+  ownerLabel?: string;
   entities: Map<string, KrsNode>;
 }
 
@@ -41,16 +44,21 @@ function buildDomainEntityIndex(system: KrsNode): DomainEntityEntry[] {
   // first domain with an id occupy the slot even when it lacked the
   // referenced entity, silently dropping a written relation (#2575).
   const index: DomainEntityEntry[] = [];
-  const walk = (node: KrsNode, prefix: readonly string[]): void => {
+  const walk = (node: KrsNode, prefix: readonly string[], owner?: KrsNode): void => {
     const path = [...prefix, node.id];
     if (node.kind === "domain") {
       const entities = new Map<string, KrsNode>();
       for (const child of node.children) {
         if (child.kind === "entity") entities.set(child.id, child);
       }
-      index.push({ domain: node, path, entities });
+      index.push({
+        domain: node,
+        path,
+        ...(owner ? { ownerLabel: owner.label ?? owner.id } : {}),
+        entities,
+      });
     }
-    for (const child of node.children) walk(child, path);
+    for (const child of node.children) walk(child, path, node);
   };
   for (const child of system.children) walk(child, withoutUnassignedSegment([system.id]));
   domainEntityIndexCache.set(system, index);
@@ -206,6 +214,26 @@ function entityAt(
 }
 
 /**
+ * What the band prints for the domain of a ghost entity: under a lone card, or
+ * as the title of the frame around several. It is the domain's label, with the
+ * service in front (`Web › Account`) where another domain on the canvas, that of
+ * other ghosts or the viewed one, prints the same label and has a service of
+ * another label, or none (#3490). A top-level domain has no service and keeps its label alone.
+ */
+function ghostDomainLabel(
+  entry: DomainEntityEntry,
+  onCanvas: readonly DomainEntityEntry[],
+): string {
+  const ownLabel = ({ domain }: DomainEntityEntry): string => domain.label ?? domain.id;
+  const label = ownLabel(entry);
+  const { ownerLabel } = entry;
+  const shared = onCanvas.some((o) => ownLabel(o) === label && o.ownerLabel !== ownerLabel);
+  return shared && ownerLabel !== undefined
+    ? `${ownerLabel}${GHOST_PATH_SEPARATOR}${label}`
+    : label;
+}
+
+/**
  * Extract the **entity view** of a domain: its `entity` children and their
  * relation edges — an alternative drill-down to the domain's usecase view.
  * Returns an empty slice when the path does not resolve to a domain or the
@@ -216,7 +244,8 @@ function entityAt(
  * - **cross-domain** — a qualified `DomainId.EntityId` target. The foreign
  *   entity is surfaced as a muted **ghost** ({@link GhostEntity}), keyed by the
  *   qualified id (entity ids are only warning-level unique, so a bare id can't
- *   disambiguate). Both outgoing (this domain → foreign) and incoming (foreign →
+ *   disambiguate), and by more of its path where another card has that id: two
+ *   services may each declare the domain (#3490). Both outgoing (this domain → foreign) and incoming (foreign →
  *   this domain) directions are collected, mirroring the ghost-domain view
  *   (ADR-460). Bare cross-domain references, and qualified references to
  *   a resource / unknown target, are dropped.
@@ -240,22 +269,33 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
   const childEdges: KrsEdge[] = [];
 
   const index = buildDomainEntityIndex(owningSystem);
-  const ghostMap = new Map<string, GhostEntity>();
+  const ghostMap = new Map<KrsNode, Omit<GhostEntity, "parentDomainLabel">>();
   const ghostEntityEdges: RespelledEdge[] = [];
-  const addGhost = (
-    { domain: foreignDomain, path: domainPath }: DomainEntityEntry,
-    foreignEntity: KrsNode,
-    key: string,
-  ): void => {
-    if (!ghostMap.has(key)) {
-      ghostMap.set(key, {
-        node: foreignEntity,
-        parentDomainLabel: foreignDomain.label ?? foreignDomain.id,
-        parentDomainId: foreignDomain.id,
-        key,
-        path: [...domainPath, foreignEntity.id],
-      });
+  /** The domains whose entities are ghosts here, by the key each goes by. */
+  const ghostDomains = new Map<string, DomainEntityEntry>();
+  const domainKeys = new Map<KrsNode, string>();
+  const takenDomainKeys = new Set<string>();
+  const takenKeys = new Set(entities.map(nodeId));
+  /** The key of the foreign entity's ghost, which is made on first use. */
+  const ghostKeyOf = (entry: DomainEntityEntry, foreignEntity: KrsNode): string => {
+    const { domain: foreignDomain, path: domainPath } = entry;
+    const known = ghostMap.get(foreignEntity);
+    if (known) return known.key;
+    let domainKey = domainKeys.get(foreignDomain);
+    if (domainKey === undefined) {
+      domainKey = freeGhostKey(domainPath, 1, takenDomainKeys);
+      domainKeys.set(foreignDomain, domainKey);
+      ghostDomains.set(domainKey, entry);
     }
+    const entityPath = [...domainPath, foreignEntity.id];
+    const key = freeGhostKey(entityPath, 2, takenKeys);
+    ghostMap.set(foreignEntity, {
+      node: foreignEntity,
+      parentDomainId: domainKey,
+      key,
+      path: entityPath,
+    });
+    return key;
   };
 
   // Outgoing: this domain's entities → other-domain entities. Bare targets are
@@ -275,9 +315,9 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
         childEdges.push(withTarget(edge, foreign.entity.id));
         continue;
       }
-      const key = nodePathRefId([foreign.domain.id, foreign.entity.id]);
-      addGhost(foreign, foreign.entity, key);
-      ghostEntityEdges.push({ ...edge, from: entity.id, to: key });
+      const key = ghostKeyOf(foreign, foreign.entity);
+      // `written`: a rule may name the target as the author spells it.
+      ghostEntityEdges.push({ ...edge, from: entity.id, to: key, written: edge });
     }
   }
 
@@ -289,11 +329,9 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
         if (!isAnchoredAt(foreignEntity, edge)) continue; // #2501, as above
         const target = entityAt(edge, index);
         if (target?.domain !== domain) continue;
-        const key = nodePathRefId([entry.domain.id, foreignEntity.id]);
-        addGhost(entry, foreignEntity, key);
         ghostEntityEdges.push({
           ...edge,
-          from: key,
+          from: ghostKeyOf(entry, foreignEntity),
           to: target.entity.id,
           // As the page of the entity that holds the reference spells it.
           written: { ...edge, to: nodePathRefId([domain.id, target.entity.id]) },
@@ -302,13 +340,17 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
     }
   }
 
+  const onCanvas = index.filter((e) => e.domain === domain || domainKeys.has(e.domain));
   return {
     ...empty,
     containerNode: domain,
     childNodes,
     childEdges,
     ancestorChain,
-    ghostEntities: Array.from(ghostMap.values()),
+    ghostEntities: Array.from(ghostMap.values(), (ghost) => ({
+      ...ghost,
+      parentDomainLabel: ghostDomainLabel(ghostDomains.get(ghost.parentDomainId)!, onCanvas),
+    })),
     ghostEntityEdges,
   };
 }

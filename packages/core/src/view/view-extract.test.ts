@@ -1093,6 +1093,150 @@ system EC {
       // Normalized to the bare local id so it lays out against the local child.
       expect(slice.childEdges.map((e) => `${e.from}->${e.to}`)).toContain("Order->LineItem");
     });
+
+    describe("two foreign entities whose short names are equal (#3490)", () => {
+      const twoServices = `
+system S {
+  service X {
+    domain Main { entity E { E -> S.X.D.c  E -> S.Y.D.c } }
+    domain D { entity c { label "In X"  c -> S.X.Main.E } }
+  }
+  service Y { domain D { entity c { label "In Y"  c -> S.X.Main.E } } }
+}
+`;
+
+      // The id of a domain is unique within its service only, and `D.c` named
+      // the entity of X and that of Y.
+      it("draws both, each in the frame of its own domain", () => {
+        const slice = extractEntityView(parseSystem(twoServices), ["S", "X", "Main"]);
+        expect(
+          slice.ghostEntities.map((g) => [g.key, g.parentDomainId, g.node.label, g.path]),
+        ).toEqual([
+          ["D.c", "D", "In X", ["S", "X", "D", "c"]],
+          ["Y.D.c", "Y.D", "In Y", ["S", "Y", "D", "c"]],
+        ]);
+      });
+
+      it("joins each relation, in both directions, to the entity it names", () => {
+        const slice = extractEntityView(parseSystem(twoServices), ["S", "X", "Main"]);
+        expect(slice.ghostEntityEdges.map((e) => `${e.from}->${e.to}`)).toEqual([
+          "E->D.c",
+          "E->Y.D.c",
+          "D.c->E",
+          "Y.D.c->E",
+        ]);
+      });
+
+      // A top-level domain has no service whose id could tell it apart.
+      it("draws both when one of the domains is top-level", () => {
+        const { value } = Parser.parse(`
+service X { domain D { entity c { label "In X"  c -> Main.E } } }
+domain Main { entity E {} }
+domain D { entity c { label "Top level"  c -> Main.E } }
+`);
+        const slice = extractEntityView(withUnassignedSystem(value), ["Main"]);
+        expect(slice.ghostEntities.map((g) => [g.key, g.parentDomainId, g.node.label])).toEqual([
+          ["D.c", "D", "In X"],
+          ["__unassigned__.D.c", "__unassigned__.D", "Top level"],
+        ]);
+        expect(slice.ghostEntityEdges.map((e) => `${e.from}->${e.to}`)).toEqual([
+          "D.c->E",
+          "__unassigned__.D.c->E",
+        ]);
+      });
+
+      const labelsOf = (krs: string, path: string[]) =>
+        extractEntityView(parseSystem(krs), path).ghostEntities.map((g) => g.parentDomainLabel);
+
+      it("puts the service in front of the domain, by label or else by id", () => {
+        expect(labelsOf(twoServices, ["S", "X", "Main"])).toEqual(["X › D", "Y › D"]);
+        const labelled = twoServices
+          .replace("service Y {", 'service Y { label "Back office"')
+          .replaceAll("domain D {", 'domain D { label "Account"');
+        expect(labelsOf(labelled, ["S", "X", "Main"])).toEqual([
+          "X › Account",
+          "Back office › Account",
+        ]);
+      });
+
+      it("goes by the label of the domain, whatever its id", () => {
+        const krs = (labelOfB: string) => `
+system S {
+  service X { domain Main { entity E { E -> A.c  E -> B.d } } domain A { label "Account" entity c {} } }
+  service Y { domain B { label "${labelOfB}" entity d {} } }
+}
+`;
+        expect(labelsOf(krs("Account"), ["S", "X", "Main"])).toEqual([
+          "X › Account",
+          "Y › Account",
+        ]);
+        expect(labelsOf(krs("Billing"), ["S", "X", "Main"])).toEqual(["Account", "Billing"]);
+      });
+
+      it("names the service where the viewed domain has the label of the ghost's", () => {
+        const krs = `
+system S {
+  service Web { domain Account { entity User { User -> S.Back.Account.User } } }
+  service Back { domain Account { entity User {} } }
+}
+`;
+        expect(labelsOf(krs, ["S", "Web", "Account"])).toEqual(["Back › Account"]);
+      });
+
+      it("leaves the domain alone where the service would not tell the two apart", () => {
+        const krs = `
+system S {
+  service X {
+    domain Main { entity E { E -> A.c  E -> B.c } }
+    domain A { label "Account" entity c {} }
+    domain B { label "Account" entity c {} }
+  }
+}
+`;
+        expect(labelsOf(krs, ["S", "X", "Main"])).toEqual(["Account", "Account"]);
+      });
+
+      it("does the same for two services of one label, until a third one differs", () => {
+        const krs = (third: string) => `
+system S {
+  service X { domain Main { entity E { E -> S.Y.D.c  E -> S.Z.D.c ${third && "E -> S.W.D.c"} } } }
+  service Y { label "Shared" domain D { entity c {} } }
+  service Z { label "Shared" domain D { entity c {} } }
+  ${third}
+}
+`;
+        expect(labelsOf(krs(""), ["S", "X", "Main"])).toEqual(["D", "D"]);
+        expect(labelsOf(krs("service W { domain D { entity c {} } }"), ["S", "X", "Main"])).toEqual(
+          ["Shared › D", "Shared › D", "W › D"],
+        );
+      });
+
+      it("keeps the bare label for a top-level domain, and never names the internal system", () => {
+        const { value } = Parser.parse(`
+service X { domain D { entity c { c -> Main.E } } }
+domain Main { entity E {} }
+domain D { entity c { c -> Main.E } }
+`);
+        const slice = extractEntityView(withUnassignedSystem(value), ["Main"]);
+        expect(slice.ghostEntities.map((g) => g.parentDomainLabel)).toEqual(["X › D", "D"]);
+      });
+
+      it("keeps apart two paths that a plain join spells alike", () => {
+        const slice = extractEntityView(
+          parseSystem(`
+system S {
+  service X {
+    domain Main { entity E { E -> "a.b".c  E -> a."b.c" } }
+    domain "a.b" { entity c {} }
+    domain a { entity "b.c" {} }
+  }
+}
+`),
+          ["S", "X", "Main"],
+        );
+        expect(slice.ghostEntities.map((g) => g.key)).toEqual(['"a.b".c', 'a."b.c"']);
+      });
+    });
   });
 
   describe("domain view with infra resources (UseCase diagram)", () => {
