@@ -15,7 +15,7 @@ import {
   physicalTargetsOf,
   type PhysicalTargetIndex,
 } from "../spec/infra-index.js";
-import { withUnassignedSystem } from "./unassigned-system.js";
+import { withoutUnassignedSegment, withUnassignedSystem } from "./unassigned-system.js";
 import { isAnchoredAt } from "./anchored-edges.js";
 import { deriveInfraEdges } from "./derived-edges.js";
 import {
@@ -49,6 +49,14 @@ export interface DeployContainer {
    * broadcast (ADR-927 / ADR-1566), and the container does realize them all.
    */
   nodeId?: string;
+  /**
+   * The full path of the realized node, set whenever the ref names exactly one,
+   * shared id or not (#2935): what a viewer needs to reach that node's own card
+   * where {@link nodeId} has no answer. A top-level node's path is its id alone,
+   * as on its card. Unset for a broadcast ref and for one that names no
+   * container-level node.
+   */
+  nodePath?: NodeIdPath;
   /** Human-readable label resolved from the system hierarchy */
   serviceLabel: string;
   units: DeployNode[];
@@ -257,6 +265,7 @@ export function extractDeployView(
     containers.push({
       serviceId,
       ...(matchableNodeIdOf(group) === undefined ? {} : { nodeId: group.bareId }),
+      ...(group.path ? { nodePath: withoutUnassignedSegment(group.path) } : {}),
       serviceLabel: group.label ?? labelByBareId.get(group.bareId) ?? group.bareId,
       units: group.units,
       ...(isJobOnly ? { kindBand: "job" as const } : {}),
