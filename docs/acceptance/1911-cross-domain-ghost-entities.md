@@ -130,6 +130,7 @@ system Shop {
       of a frame stays inside the frame
 
   > ✅ Automated — `packages/core/src/renderer/ghost-band.test.ts` › `keeps the lines under neighbouring cards apart, centred under their cards` / `makes a frame as wide as its title, with its cards in the middle`
+  > ✅ Automated — `packages/e2e/tests/at-1911-ghost-label-widths.spec.ts` › `the lines and the frame titles that name a service fit, as drawn (English)` / `the lines and the frame titles that name a service fit, as drawn (Japanese)`
 
 ### Manual verification
 

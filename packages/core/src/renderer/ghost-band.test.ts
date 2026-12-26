@@ -215,6 +215,12 @@ system Shop {
       drawn: [574, 568],
     },
     {
+      web: "CustomerFacingWebStorefrontService",
+      back: "BackOfficeOperationsSupportService",
+      account: "AccountAndMembershipManagement",
+      drawn: [525, 516],
+    },
+    {
       web: "お客様向けのウェブストアとモバイルアプリ",
       back: "バックオフィスの業務とサポートのサービス",
       account: "アカウントと会員情報とお知らせ設定の管理",
