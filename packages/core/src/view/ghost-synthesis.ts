@@ -10,7 +10,12 @@ import {
   withTarget,
 } from "./anchored-edges.js";
 import { domainsByPath } from "./derived-edges.js";
-import { freeGhostKey, GHOST_PATH_SEPARATOR } from "./ghost-key.js";
+import {
+  createGhostKeys,
+  freeGhostKey,
+  GHOST_PATH_SEPARATOR,
+  type GhostKeys,
+} from "./ghost-key.js";
 import { withoutUnassignedSegment } from "./unassigned-system.js";
 import type { GhostDomain, GhostSystem, GhostUser, RespelledEdge } from "./view-slice.js";
 
@@ -210,6 +215,7 @@ export function synthesizeGhosts(
   system: KrsNode,
   systems: KrsNode[],
   resolveGhost: (ref: NodeIdPath) => GhostEndpointMatch | undefined,
+  keys: GhostKeys = createGhostKeys(),
 ): GhostSynthesis {
   const containerId = nodeId(containerNode);
   // Service-anchored edges behave as system-scope edges (#2223), so every
@@ -248,13 +254,20 @@ export function synthesizeGhosts(
   // One key for each node drawn as a ghost, which no other node on this canvas has
   // (a service that calls this one and is called by it has one key). This service
   // keeps its id, which its edges to the frame end on.
-  const takenKeys = new Set([...childIds, containerId]);
-  // Users come first, so a user shares its bare id with no ghost.
+  const takenKeys = keys.taken;
+  for (const id of [...childIds, containerId]) takenKeys.add(id);
+  // Users come before the other ghosts of this side. In a compare, the ghosts of the
+  // side that was keyed first come before both.
   const ghostUsers = users
     .filter((user) => connectedUserIds.has(nodeId(user)))
-    .map((node): GhostUser => {
+    .map((node, i, all): GhostUser => {
       const path = [...systemPath, nodeId(node)];
-      return { node, path, key: freeGhostKey(path, 1, takenKeys) };
+      // An invalid model may declare one user twice; each has a card.
+      const nth = all.slice(0, i).filter((user) => nodeId(user) === nodeId(node)).length;
+      const identity = nodePathIdentityKey([...path, String(nth)]);
+      const key = keys.users.get(identity) ?? freeGhostKey(path, 1, takenKeys);
+      keys.users.set(identity, key);
+      return { node, path, key };
     });
   const userKeys = new Map(ghostUsers.map((user) => [nodeId(user.node), user.key]));
   const ghostUserEdges = connectedEdges.map((edge): RespelledEdge => {
