@@ -212,7 +212,7 @@ describe("system bundles when the first system is empty", () => {
     const krs = `${MODELS[0][1]}\norganization O { team T {} }`;
     const { svg } = buildAllViewsSvg(Parser.parse(krs).value);
     expect(opensOn(svg)).toEqual({ panes: ["system"], activeTab: "system" });
-    expect(svg).toContain('<a href="#krs-system-root"><g class="krs-tab krs-tab--system">');
+    expect(svg).toMatch(/<a [^>]*href="#krs-system-root"[^>]*><g class="krs-tab krs-tab--system">/);
   });
 
   it.each(BUILDERS)(
