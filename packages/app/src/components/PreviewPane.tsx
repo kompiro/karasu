@@ -16,7 +16,7 @@ import type {
   CategoryId,
 } from "@karasu-tools/core";
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
-import { cardPathOf, jumpTargetOf } from "../utils/node-card.js";
+import { jumpTargetOf } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
@@ -355,7 +355,9 @@ export function PreviewPane({
     (nodeId: string, target: Element) => {
       const anchor = calcAnchor(target);
       if (!anchor) return;
-      setDetailPanel({ kind: "node", nodeId, nodePath: cardPathOf(target), ...anchor });
+      // The card's own path, when the canvas emits one (#2917).
+      const nodePath = target.getAttribute("data-node-path");
+      setDetailPanel({ kind: "node", nodeId, nodePath, ...anchor });
     },
     [calcAnchor],
   );

@@ -28,7 +28,7 @@ const segmentsOf = (ref: string): readonly string[] =>
   withoutUnassignedSegment(parseNodePathRefId(ref));
 
 /** The path a card says it stands for, as it is written on it; `null` on an outer `user`. */
-export function cardPathOf(card: Element): string | null {
+function cardPathOf(card: Element): string | null {
   return card.getAttribute("data-node-path") ?? card.getAttribute("data-source-node-path");
 }
 
@@ -62,9 +62,8 @@ export function findNodeCard(
   if (nodePath === null) return root.querySelector(ofId) ?? undefined;
   const node = segmentsOf(nodePath);
   const ref = nodePathRefId(node);
-  // A ghost's id is a key where another card holds its node's id (#4038).
-  const ghost = `[data-source-node-path="${CSS.escape(ref)}"]`;
-  const cards = [...root.querySelectorAll(`${ofId}, ${ghost}`)];
+  // Every ghost too: its id may be a key (#4038), which only its path sees through.
+  const cards = [...root.querySelectorAll(`${ofId}, [data-source-node-path]`)];
   const pathOf = (card: Element) => {
     const path = cardPathOf(card);
     return path === null ? null : segmentsOf(path);

@@ -133,6 +133,16 @@ describe("a ghost card (#2935)", () => {
     expect(own?.getAttribute("data-node-path")).toBe("Shop.Api.Payment");
   });
 
+  it.each([
+    ["service Parked { Parked -> Shop.Bill }", ["Parked"]],
+    ["system Other { service Parked { Parked -> Shop.Bill } }", ["Other", "Parked"]],
+  ])("is found for the caller in %s", (caller, node) => {
+    const root = document.createElement("div");
+    const source = `system Shop { service Bill { domain B {} } } ${caller}`;
+    root.innerHTML = compile(source, { diagramType: "system", viewPath: ["Shop", "Bill"] }).svg;
+    expect(find(["Shop", "Bill"], node, root)?.getAttribute("data-node-kind")).toBe("service");
+  });
+
   it("jumps to the domain it shows", () => {
     const ghost = find(open, ["Shop", "Billing", "Payment"], draw())!;
     const target = jumpTargetOf(ghost)!;
