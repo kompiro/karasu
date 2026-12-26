@@ -43,8 +43,9 @@ Issue の提案どおりにできない点が見つかった。
   - top-level のノードを開いた先のカードは、先頭に擬似 system の段が付く（`__unassigned__.Api.Parked`）。ルートのカードと
     `nodePathIndex` には付かない（ADR-3113）。アウトラインの行の祖先にも付いている
   - service を開いたときに外側に描かれる `user` のカードは、`data-node-id="Buyer"` だけを持ち、パスを持たない（ADR-2917）
-  - 別の service の `domain` や別の system の `service` を写した ghost のカードも、パスを持たない（ADR-2917）。ghost の id は、
-    同じ id のカードが画面にあるときは `Billing.Payment` のようなキーになる（#4038）
+  - 別の service の `domain` や別の system の `service` を写した ghost のカードも、パスを持たない（ADR-2917）。ghost の id は
+    ノードの id とは限らない。`service` ではいつも `Other.Leaf` のようなキーで、`domain` でも同じ id のカードが画面にあれば
+    `Billing.Payment` のようなキーになる（#4038）
 
 ## 制約・前提
 
@@ -86,7 +87,7 @@ SVG は変わらないが、上に書いた絞り込みのコンテナが光ら�
 
 どれにも当たらなければ、そのノードは画面に無いので光らせない。カードからノードを求める向き（ジャンプ）も、同じ 3 つの規則を
 逆にたどる。複数の usecase が使う `resource` のカードは 1 枚が複数のノードを表すので、2 では宣言順で最初のものへ飛ぶ。
-カードのパスがモデルに無いとき（compare モードが描く、削除されたノードのカード）は、1 つのノードを知らないので id で引く。
+この向きでは 2 でカードの種類を見ない。どの規則にも当たらないとき（compare モードが描く、削除されたノードのカードなど）は、1 つのノードを知らないので id で引く。
 
 限界が 2 つある。1 つ目。`system Shop` の `service Api` と、top-level の `service Shop` の `domain Api` は、段を落とすとどちらも `Shop.Api`
 になり、区別できない。いまの id での引き方でも同じく区別できない。top-level のノードと system が同じ id を持つ場合の扱いは
