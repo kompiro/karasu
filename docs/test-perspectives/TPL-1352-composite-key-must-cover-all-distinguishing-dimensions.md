@@ -30,6 +30,8 @@ discovered_from:
   - issue: "#3490"
   - issue: "#4300"
   - issue: "#4345"
+  - issue: "#4355"
+  - issue: "#4370"
   - root_cause_file: "packages/core/src/resolver/style-resolver.ts"
 related_to:
   - TPL-2167
@@ -63,6 +65,8 @@ scope:
 - org view が team を organization の無いパス（`["T"]`）で引き、2 つ目の organization の同じ id の team がどこからも開けない（#4149）。id が一意な範囲（1 つの organization の中）の外で引くなら、その範囲を名指す次元をパスに入れる。
 - パスを直しても、同じ要素の**スタイル・所有・ラベル・折りたたみ・強調**が id だけのキーのまま残る（#4237）。片方の team に付けたバッジが両方に出て、2 つの team のサービスが 1 つの枠に入っていた。ある要素の identity に次元を足したら、その要素を引く Map と属性をすべて数え、同じキーに揃える。
 - 表の行を usecase の id だけで引き、別の domain の同じ id の usecase が 1 行にまとまって、もう一方の操作まで足される（#4300）。id が一意なのは親の中だけなので、行のキーは親までのパスにする。
+- 1 つの要素が複数のカードになる view で、カードごとの状態を要素の id で持つ。デプロイ図の比較がユニットの id ごとに状態を 1 つだけ持ち、`realizes` を変えたユニットが移動元でも移動先でも `removed` になった（#4355）。状態は layout がカードに付けるキーで持ち、引く側もカードのキーを先に引く。bare id を先に引くと、同じ id の別のカード（`realizes` の無いユニット）の状態を拾う。
+- 綴りが周りの要素で変わる id を、2 つの版の突き合わせに使う。デプロイ図の入れ物の id は、同じ id の入れ物が並ぶと `Api` から `S.Api` に変わるので、変わっていない入れ物が比較で `added` と `removed` の 2 つになった（#4370）。突き合わせは実現先ノードのパスで行い、描く id は両側をまとめた 1 枚の図の中で付け直す。
 
 ## チェックリスト
 
@@ -275,6 +279,8 @@ path は segment の区切りを保つ injective な形に揃えること（call
 - `packages/core/src/exporter/drawio/build-drawio-project.test.ts` — "gives every page, and every card of a page, its own id (#3884)" / "keeps the cells of %s apart"
 - `packages/core/src/renderer/mutual-pair.test.ts` — "pairs two edges each way between the same two cards of two systems (#4139)"
 - `packages/core/src/exporter/drawio/build-drawio-project.test.ts` — "joins an edge between two systems to the cards of each (#4139)"
+- `packages/core/src/diff/deploy-unit-card-diff.test.ts` — "the deploy compare view gives each card of a unit its own state (#4355)"
+- `packages/core/src/diff/deploy-container-pairing.test.ts` — "the deploy compare view pairs containers by the node they realize (#4370)"
 - `packages/core/src/renderer/facet-overlay.test.ts` — "reads an edge between two systems through its own cards, not a same-named one (#4139)"
 
 ## 派生元 spec
