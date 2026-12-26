@@ -22,8 +22,10 @@ pnpm --filter @karasu-tools/e2e install-browsers   # one-time
 pnpm --filter @karasu-tools/e2e test
 ```
 
-Playwright boots `@karasu-tools/app` via `vite` automatically (see
-`playwright.config.ts` — `webServer`). Override the port with `PLAYWRIGHT_PORT`.
+Playwright builds the MCP server's diagram (`build:mcp-view`) and boots
+`@karasu-tools/app` via `vite` automatically (see `playwright.config.ts` —
+`webServer`). When it reuses a server that is already running, build the diagram
+yourself first: `pnpm --filter @karasu-tools/app run build:mcp-view`. Override the port with `PLAYWRIGHT_PORT`.
 
 ## Running in CI
 
@@ -42,7 +44,7 @@ Two workflows report it:
   Required check never stays pending. Its `paths-ignore` list mirrors
   `e2e.yml`'s `paths` and the two must be edited together.
 
-The CI run builds the app (`vite build && vite preview`) and runs with
+The CI run builds that diagram and the app (`vite build && vite preview`) and runs with
 `workers: 1` and `retries: 0` (see `playwright.config.ts`). Artifacts (traces,
 screenshots, HTML report) are uploaded with a retention of 14 days.
 

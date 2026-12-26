@@ -21,9 +21,12 @@ const ciWorkers = (() => {
 const PORT = Number(process.env.PLAYWRIGHT_PORT ?? 5173);
 const BASE_URL = `http://localhost:${PORT}`;
 
+// The MCP server's diagram is a build of its own, which `fixtures/mcp-host.ts`
+// reads from disk (#4331).
+const buildMcpView = "pnpm --filter @karasu-tools/app run build:mcp-view";
 const webServerCommand = process.env.CI
-  ? `pnpm --filter @karasu-tools/app exec vite build && pnpm --filter @karasu-tools/app exec vite preview --port ${PORT} --strictPort`
-  : `pnpm --filter @karasu-tools/app exec vite --port ${PORT} --strictPort`;
+  ? `${buildMcpView} && pnpm --filter @karasu-tools/app exec vite build && pnpm --filter @karasu-tools/app exec vite preview --port ${PORT} --strictPort`
+  : `${buildMcpView} && pnpm --filter @karasu-tools/app exec vite --port ${PORT} --strictPort`;
 
 type WebServer = Extract<NonNullable<PlaywrightTestConfig["webServer"]>, unknown[]>[number];
 
