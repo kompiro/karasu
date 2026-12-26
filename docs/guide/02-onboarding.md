@@ -281,17 +281,18 @@ $ karasu matrix index.krs --format md
 ```
 
 ```
-| usecase \ resource | Orders | CatalogAPI [external] | ΣC | ΣR | ΣU | ΣD |
-| --- | --- | --- | --- | --- | --- | --- |
-| CancelOrder | U |  | 0 | 0 | 1 | 0 |
-| PlaceOrder | CR | R | 1 | 2 | 0 | 0 |
-| ΣC | 1 | 0 |  |  |  |  |
-| ΣR | 1 | 1 |  |  |  |  |
-| ΣU | 1 | 0 |  |  |  |  |
-| ΣD | 0 | 0 |  |  |  |  |
+| usecase \ resource | domain | Orders | CatalogAPI [external] | ΣC | ΣR | ΣU | ΣD |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| CancelOrder | Ordering | U |  | 0 | 0 | 1 | 0 |
+| PlaceOrder | Ordering | CR | R | 1 | 2 | 0 | 0 |
+| ΣC |  | 1 | 0 |  |  |  |  |
+| ΣR |  | 1 | 1 |  |  |  |  |
+| ΣU |  | 1 | 0 |  |  |  |  |
+| ΣD |  | 0 | 0 |  |  |  |  |
 ```
 
 - Output is `md` / `csv` / `svg`. The md pastes straight into a PR or onboarding note.
+- The `domain` column says which domain a usecase belongs to, so two usecases with the same label can be told apart. The csv has a `service` column as well.
 - `--writes-only` drops read-only cells, surfacing **only the write paths** — "which usecases mutate state" at a glance.
 - Narrow with `--service` to a specific service, `--infra database` to restrict columns to one infra kind, etc.
 - A resource with high column totals (ΣC/R/U/D) is a **hotspot touched by many usecases**, indicating reading priority and points of concentrated coupling.

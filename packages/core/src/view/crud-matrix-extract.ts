@@ -31,6 +31,12 @@ export interface CrudMatrixRow {
   label: string;
   serviceId: string | undefined;
   serviceLabel: string | undefined;
+  /**
+   * The domain holding the usecase. Every output prints `domainLabel` in a
+   * column of its own, so rows whose `label` is the same can be told apart.
+   */
+  domainId: string | undefined;
+  domainLabel: string | undefined;
 }
 
 export interface CrudMatrixColumn {
@@ -102,23 +108,36 @@ interface UsecaseRecord {
   rowKey: string;
   usecase: KrsNode;
   service: KrsNode | undefined;
+  domain: KrsNode | undefined;
   resources: ResourceNode[];
 }
 
 function collectUsecases(systems: readonly SystemNode[]): UsecaseRecord[] {
   const out: UsecaseRecord[] = [];
-  function walk(node: KrsNode, service: KrsNode | undefined, parentPath: readonly string[]): void {
+  function walk(
+    node: KrsNode,
+    service: KrsNode | undefined,
+    domain: KrsNode | undefined,
+    parentPath: readonly string[],
+  ): void {
     const path = [...parentPath, node.id];
     const nextService = node.kind === "service" ? node : service;
+    const nextDomain = node.kind === "domain" ? node : domain;
     if (node.kind === "usecase") {
       const resources = node.children.filter((c): c is ResourceNode => c.kind === "resource");
-      out.push({ rowKey: nodePathRefId(path), usecase: node, service: nextService, resources });
+      out.push({
+        rowKey: nodePathRefId(path),
+        usecase: node,
+        service: nextService,
+        domain: nextDomain,
+        resources,
+      });
       return;
     }
-    for (const child of node.children) walk(child, nextService, path);
+    for (const child of node.children) walk(child, nextService, nextDomain, path);
   }
   for (const sys of systems) {
-    for (const child of sys.children) walk(child, undefined, [sys.id]);
+    for (const child of sys.children) walk(child, undefined, undefined, [sys.id]);
   }
   return out;
 }
@@ -268,6 +287,8 @@ export function extractCrudMatrix(
       label: rec.usecase.label ?? rec.usecase.id,
       serviceId,
       serviceLabel: rec.service?.label ?? rec.service?.id,
+      domainId: rec.domain?.id,
+      domainLabel: rec.domain?.label ?? rec.domain?.id,
     });
 
     for (const res of rec.resources) {

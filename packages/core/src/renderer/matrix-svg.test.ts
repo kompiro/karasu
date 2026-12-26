@@ -33,4 +33,18 @@ describe("renderMatrixAsSvg", () => {
     const svg = renderMatrixAsSvg(m, { showTotals: false });
     expect(svg).not.toContain(">ΣC<");
   });
+
+  it("draws the domain between the usecase and the resources, wide enough for its label (#4300)", () => {
+    const domainLabel = "注文と返品と配送をまとめて扱うドメイン";
+    const krs = KRS.replace("domain D {", `domain D { label "${domainLabel}"`);
+    const svg = renderMatrixAsSvg(extractCrudMatrix(Parser.parse(krs).value.systems));
+    const xOf = (label: string) =>
+      Number(new RegExp(`<text x="([\\d.]+)"[^>]*>${label}<`).exec(svg)![1]);
+    // One cell per usecase, at the x of the header.
+    expect(svg.split(`>${domainLabel}<`)).toHaveLength(3);
+    expect(xOf(domainLabel)).toBe(xOf("domain"));
+    expect(xOf("PlaceOrder")).toBeLessThan(xOf("domain"));
+    // The resource header is centred; its column starts after 19 full-width glyphs.
+    expect(xOf("Order table")).toBeGreaterThan(xOf("domain") + domainLabel.length * 13);
+  });
 });

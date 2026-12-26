@@ -49,7 +49,11 @@ export function formatMatrixAsMarkdown(
     return "_(empty matrix)_\n";
   }
 
-  const headerCells = ["usecase \\ resource", ...matrix.columns.map((c) => labelWithFlags(c))];
+  const headerCells = [
+    "usecase \\ resource",
+    "domain",
+    ...matrix.columns.map((c) => labelWithFlags(c)),
+  ];
   if (opts.showTotals) headerCells.push(...tallyHeader());
   const headerSep = headerCells.map(() => "---");
 
@@ -58,7 +62,7 @@ export function formatMatrixAsMarkdown(
   lines.push(`| ${headerSep.join(" | ")} |`);
 
   for (const row of matrix.rows) {
-    const cells: string[] = [row.label];
+    const cells: string[] = [row.label, row.domainLabel ?? ""];
     for (const col of matrix.columns) {
       const cell = matrix.cells.get(cellKey(row.rowKey, col.resourceId));
       cells.push(formatCell(cell));
@@ -72,7 +76,7 @@ export function formatMatrixAsMarkdown(
 
   if (opts.showTotals && matrix.columns.length > 0) {
     for (const verb of CRUD_VERB_ORDER) {
-      const cells: string[] = [`Σ${verb.charAt(0).toUpperCase()}`];
+      const cells: string[] = [`Σ${verb.charAt(0).toUpperCase()}`, ""];
       for (const col of matrix.columns) {
         const t = matrix.columnTotals.get(col.resourceId);
         cells.push(t ? String(t[verb]) : "");
@@ -97,13 +101,13 @@ export function formatMatrixAsCsv(
 ): string {
   const opts = { ...DEFAULT_FORMAT_OPTS, ...options };
   const lines: string[] = [];
-  const header = ["usecase", "service", ...matrix.columns.map((c) => labelWithFlags(c))];
+  const header = ["usecase", "service", "domain", ...matrix.columns.map((c) => labelWithFlags(c))];
   if (opts.showTotals) header.push(...tallyHeader());
   if (matrix.cells.size > 0) header.push("unknown_verbs");
   lines.push(header.map(csvEscape).join(","));
 
   for (const row of matrix.rows) {
-    const cells: string[] = [row.label, row.serviceLabel ?? ""];
+    const cells: string[] = [row.label, row.serviceLabel ?? "", row.domainLabel ?? ""];
     const unknownInRow = new Set<string>();
     for (const col of matrix.columns) {
       const cell = matrix.cells.get(cellKey(row.rowKey, col.resourceId));
@@ -120,7 +124,7 @@ export function formatMatrixAsCsv(
 
   if (opts.showTotals && matrix.columns.length > 0) {
     for (const verb of CRUD_VERB_ORDER) {
-      const cells: string[] = [`Σ${verb.charAt(0).toUpperCase()}`, ""];
+      const cells: string[] = [`Σ${verb.charAt(0).toUpperCase()}`, "", ""];
       for (const col of matrix.columns) {
         const t = matrix.columnTotals.get(col.resourceId);
         cells.push(t ? String(t[verb]) : "");

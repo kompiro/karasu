@@ -70,6 +70,7 @@ export function CrudMatrixPanel({ systems, physicalTargets }: CrudMatrixPanelPro
         <thead>
           <tr>
             <th>usecase \ resource</th>
+            <th>domain</th>
             {matrix.columns.map((col) => (
               <th key={col.resourceId}>
                 {col.label}
@@ -87,6 +88,7 @@ export function CrudMatrixPanel({ systems, physicalTargets }: CrudMatrixPanelPro
             return (
               <tr key={row.rowKey}>
                 <td>{row.label}</td>
+                <td>{row.domainLabel}</td>
                 {matrix.columns.map((col) => {
                   const cell = matrix.cells.get(cellKey(row.rowKey, col.resourceId));
                   const text = formatCell(cell);
@@ -111,6 +113,7 @@ export function CrudMatrixPanel({ systems, physicalTargets }: CrudMatrixPanelPro
             CRUD_VERB_ORDER.map((v) => (
               <tr key={`tot-${v}`} className="crud-matrix-total-row">
                 <td>Σ{v.charAt(0).toUpperCase()}</td>
+                <td />
                 {matrix.columns.map((col) => {
                   const t = matrix.columnTotals.get(col.resourceId);
                   return <td key={col.resourceId}>{t?.[v] ?? 0}</td>;

@@ -88,6 +88,11 @@ type: product
   }
   ```
 
+- [x] AT-P: 表の 2 列目の `domain` に、その usecase の domain の `label`（無ければ id）が出て、`label` が同じ usecase を見分けられる。csv では `service` の次の列になる（[#4300](https://github.com/kompiro/karasu/issues/4300)）
+  > ✅ Automated — `packages/core/src/view/crud-matrix-format.test.ts` › `tells two usecases of one label apart by the label of their domains (#4300)` / `names the domain, and gives every line as many fields as the header has (#4300)`
+  > ✅ Automated — `packages/core/src/renderer/matrix-svg.test.ts` › `draws the domain between the usecase and the resources, wide enough for its label (#4300)`
+  > ✅ Automated — `packages/app/src/components/CrudMatrixPanel.test.tsx` › `shows the label of the domain, and as many cells in every row as in the header (#4300)`
+
 ## 補足
 
 verb 装飾構文（`<verb>:<crud>` の 1:N マッピング、例 `replace:create,delete`）は本 PR のスコープ外。装飾無しの unrecognized verb は cell に `?` suffix として現れる。装飾構文が landed 後は `?` suffix が自然に減る — design doc の「未起票の follow-up」セクション参照。

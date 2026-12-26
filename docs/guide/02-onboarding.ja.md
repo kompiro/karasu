@@ -295,17 +295,18 @@ $ karasu matrix index.krs --format md
 ```
 
 ```
-| usecase \ resource | Orders | CatalogAPI [external] | ΣC | ΣR | ΣU | ΣD |
-| --- | --- | --- | --- | --- | --- | --- |
-| CancelOrder | U |  | 0 | 0 | 1 | 0 |
-| PlaceOrder | CR | R | 1 | 2 | 0 | 0 |
-| ΣC | 1 | 0 |  |  |  |  |
-| ΣR | 1 | 1 |  |  |  |  |
-| ΣU | 1 | 0 |  |  |  |  |
-| ΣD | 0 | 0 |  |  |  |  |
+| usecase \ resource | domain | Orders | CatalogAPI [external] | ΣC | ΣR | ΣU | ΣD |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| CancelOrder | 受注 | U |  | 0 | 0 | 1 | 0 |
+| PlaceOrder | 受注 | CR | R | 1 | 2 | 0 | 0 |
+| ΣC |  | 1 | 0 |  |  |  |  |
+| ΣR |  | 1 | 1 |  |  |  |  |
+| ΣU |  | 1 | 0 |  |  |  |  |
+| ΣD |  | 0 | 0 |  |  |  |  |
 ```
 
 - 出力は `md` / `csv` / `svg`。md はそのまま PR やオンボーディングメモに貼れます。
+- `domain` 列は、その usecase がどの domain のものかを示します。同じラベルの usecase が 2 つあっても見分けられます。csv には `service` 列もあります。
 - `--writes-only` で読み取り専用セルを落とすと、**書き込み経路だけ** が浮かび、「どの usecase が状態を変えるか」が一目で分かります。
 - `--service` で特定サービスに絞る、`--infra database` で列を特定インフラ種別に絞る、などの絞り込みが効きます。
 - 列方向の合計（ΣC/R/U/D）が高い resource は **多くの usecase から触られるホットスポット** で、読解の優先度や結合の集中点を示します。

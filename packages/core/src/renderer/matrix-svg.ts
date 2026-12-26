@@ -21,6 +21,7 @@ const DEFAULTS: Required<MatrixSvgOptions> = {
 
 const PADDING = 12;
 const CELL_PADDING_X = 16;
+const MIN_DOMAIN_COL_WIDTH = 80;
 const MIN_DATA_COL_WIDTH = 64;
 const MIN_LABEL_COL_WIDTH = 160;
 const MIN_TOTAL_COL_WIDTH = 56;
@@ -97,6 +98,13 @@ export function renderMatrixAsSvg(matrix: CrudMatrix, options: MatrixSvgOptions 
     ),
   );
 
+  const domainHeader = "domain";
+  const domainWidth = Math.max(
+    MIN_DOMAIN_COL_WIDTH,
+    estimateTextWidth(domainHeader, HEADER_FONT_SIZE) + CELL_PADDING_X,
+    ...matrix.rows.map((r) => estimateTextWidth(r.domainLabel ?? "", FONT_SIZE) + CELL_PADDING_X),
+  );
+
   // Auto-size each resource column to fit its (possibly long, possibly CJK)
   // header. Cell contents are short (≤ ~5 chars), so the header always
   // dominates.
@@ -117,7 +125,7 @@ export function renderMatrixAsSvg(matrix: CrudMatrix, options: MatrixSvgOptions 
 
   // Cumulative x positions for each column edge (start position).
   const dataColXs: number[] = [];
-  let cursor = labelWidth;
+  let cursor = labelWidth + domainWidth;
   for (const w of dataColWidths) {
     dataColXs.push(cursor);
     cursor += w;
@@ -150,6 +158,11 @@ export function renderMatrixAsSvg(matrix: CrudMatrix, options: MatrixSvgOptions 
   // Corner cell
   parts.push(text(cornerLabel, x0 + 8, y0 + headerHeight / 2 + 4, { weight: "bold" }));
 
+  // Domain column header
+  const domainX = x0 + labelWidth;
+  parts.push(line(domainX, y0, domainX, y0 + gridHeight, BORDER));
+  parts.push(text(domainHeader, domainX + 8, y0 + headerHeight / 2 + 4, { weight: "bold" }));
+
   // Resource column headers (horizontal, centered)
   matrix.columns.forEach((col, i) => {
     const cx = x0 + dataColXs[i];
@@ -181,6 +194,9 @@ export function renderMatrixAsSvg(matrix: CrudMatrix, options: MatrixSvgOptions 
   for (const row of matrix.rows) {
     parts.push(line(x0, cy, x0 + gridWidth, cy, BORDER));
     parts.push(text(row.label, x0 + 8, cy + cellHeight / 2 + 4));
+    if (row.domainLabel) {
+      parts.push(text(row.domainLabel, domainX + 8, cy + cellHeight / 2 + 4));
+    }
 
     matrix.columns.forEach((col, i) => {
       const cx = x0 + dataColXs[i];
@@ -217,6 +233,7 @@ export function renderMatrixAsSvg(matrix: CrudMatrix, options: MatrixSvgOptions 
     for (const v of CRUD_VERB_ORDER) {
       parts.push(line(x0, cy, x0 + gridWidth, cy, BORDER));
       parts.push(rect(x0, cy, labelWidth, cellHeight, TOTAL_FILL));
+      parts.push(rect(domainX, cy, domainWidth, cellHeight, TOTAL_FILL));
       parts.push(
         text(`Σ${v.charAt(0).toUpperCase()}`, x0 + 8, cy + cellHeight / 2 + 4, { weight: "bold" }),
       );

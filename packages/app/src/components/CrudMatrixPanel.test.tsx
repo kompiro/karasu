@@ -79,7 +79,20 @@ system Shop {
     render(<CrudMatrixPanel systems={Parser.parse(krs).value.systems} />);
     const cells = (label: string) =>
       [...screen.getByText(label).closest("tr")!.children].map((td) => td.textContent);
-    expect(cells("Create order")).toEqual(["Create order", "C", "", "1", "0", "0", "0"]);
-    expect(cells("Create user")).toEqual(["Create user", "", "C", "1", "0", "0", "0"]);
+    expect(cells("Create order")).toEqual(["Create order", "Orders", "C", "", "1", "0", "0", "0"]);
+    expect(cells("Create user")).toEqual(["Create user", "Users", "", "C", "1", "0", "0", "0"]);
+  });
+
+  it("shows the label of the domain, and as many cells in every row as in the header (#4300)", () => {
+    const krs = KRS.replace("domain D {", 'domain D {\n      label "Ordering"');
+    const { container } = render(<CrudMatrixPanel systems={Parser.parse(krs).value.systems} />);
+    const grid = [...container.querySelectorAll("tr")].map((tr) =>
+      [...tr.children].map((cell) => cell.textContent),
+    );
+    expect(grid[0].slice(0, 2)).toEqual(["usecase \\ resource", "domain"]);
+    expect(grid.find((row) => row[0] === "Place order")?.[1]).toBe("Ordering");
+    // `domain R` has no label, so its id is shown.
+    expect(grid.find((row) => row[0] === "Export report")?.[1]).toBe("R");
+    expect(new Set(grid.map((row) => row.length)).size).toBe(1);
   });
 });
