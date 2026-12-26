@@ -63,6 +63,7 @@ type: product
 - [x] AT-H: icon mode のカードは固定寸法（説明なし `160×56`、説明あり `160×100`）のままで、カードデザインのアイコンはどちらのカードでも原寸（`scale(1, 1)`、原点はカード左上）で描かれ、ラベルの位置も揃う（[#4358](https://github.com/kompiro/karasu/issues/4358)）
 
   > ✅ Automated — `packages/core/src/renderer/external-icon-card.test.ts` › external icon card (#2696) > icon mode > draws a card design at native size on the short card and the tall one (#4358)
+  > ✅ Automated — 同 describe › fits a card design of another viewBox to the card's width at one scale (#4358)
   > ✅ Automated — 同 describe › seats the label beside the pictogram on the short card, as on the tall one (#4358)
   > ✅ Automated — `packages/core/src/renderer/deploy-renderer.test.ts` › renderDeploy > icon mode > draws every unit's icon at native size, whatever its card measures (#4358)
 

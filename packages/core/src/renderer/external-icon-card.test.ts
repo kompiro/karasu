@@ -312,6 +312,16 @@ describe("external icon card (#2696)", () => {
       }
     });
 
+    it("fits a card design of another viewBox to the card's width at one scale (#4358)", () => {
+      loadAndRegisterIcon("big-icon", CARD_ICON.replace("0 0 160 100", "0 0 320 200"), true);
+      const style = `service { shape: url("big-icon"); }`;
+      const short = nodeGroup(renderService(style, "icon"));
+      const tall = nodeGroup(renderDescribedService(style, "icon"));
+
+      expect(bodyPlacement(short)).toMatchObject({ scaleX: 0.5, scaleY: 0.5 });
+      expect(bodyPlacement(tall)).toMatchObject({ scaleX: 0.5, scaleY: 0.5 });
+    });
+
     it("seats the label beside the pictogram on the short card, as on the tall one (#4358)", () => {
       const labelOffset = (group: string): { dx: number; dy: number } => {
         const card = cardRect(group);

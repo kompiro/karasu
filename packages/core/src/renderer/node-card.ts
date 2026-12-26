@@ -77,9 +77,9 @@ export function renderNode(
   const shapeName = shapeNameOf(style.shape);
   const iconDef = getIconDef(shapeName);
   const isIconShape = typeof style.shape !== "string" && iconDef !== undefined;
-  // An icon that declares text slots is a card design: its 160×100 body is a
-  // card of its own, with its own label / description layout. Icon mode draws
-  // the node on exactly that card, so the body and its slots are used whole.
+  // An icon that declares text slots is a card design: its 160×100 body has
+  // its own label / description layout. Icon mode uses the body and its slots
+  // whole, at one size on every card (see `iconBodyBox`).
   // Shape mode measures the card from the node's text instead, so only the
   // pictogram is taken — it is placed in the card's padding corner at native
   // size and the text is drawn by the stack every other shape uses (#2803).

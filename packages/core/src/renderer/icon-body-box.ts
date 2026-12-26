@@ -1,14 +1,16 @@
 import { iconViewBox, type SvgIconDef } from "../shapes/shape-registry.js";
+import { ICON_CARD_WIDTH } from "./layout-measure.js";
 import type { DisplayMode, LayoutNode, Rect } from "./layout-types.js";
 import { floor4, round2 } from "./svg-number.js";
 
 /**
  * The box an external icon's body is drawn into.
  *
- * In icon mode a card design (an icon with text slots) is drawn at native size
- * from the node's top-left corner, whatever the node's box is: a card without a
- * description is 160×56 and a deploy unit's card is measured from its text, and
- * filling either squashed the 160×100 design's pictogram (#4358). Its slots
+ * In icon mode a card design (an icon with text slots) is drawn from the node's
+ * top-left corner at one scale, the one that makes it {@link ICON_CARD_WIDTH}
+ * wide, whatever the node's box is: a card without a description is 160×56 and a
+ * deploy unit's card is measured from its text, and filling either distorted the
+ * pictogram (#4358). Every built-in design is 160 wide, so its scale is 1. Its slots
  * follow the same box, so the pictogram and the label sit where they do on the
  * organization view's icon cards. An icon with no slots still fills the box.
  *
@@ -30,7 +32,9 @@ export function iconBodyBox(
   // A malformed viewBox (non-finite or degenerate) has no ratio to preserve.
   if (!(vw > 0) || !(vh > 0)) return node;
   if (displayMode === "icon") {
-    return iconDef.labelSlot ? { x: node.x, y: node.y, width: vw, height: vh } : node;
+    if (!iconDef.labelSlot) return node;
+    const height = (vh * ICON_CARD_WIDTH) / vw;
+    return { x: node.x, y: node.y, width: ICON_CARD_WIDTH, height };
   }
 
   // One scale, floored to the precision the transform is emitted at, and both
