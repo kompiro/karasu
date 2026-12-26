@@ -29,7 +29,7 @@ import type {
   LayoutOptions,
 } from "./layout-types.js";
 
-const ICON_CARD_WIDTH = 160;
+export const ICON_CARD_WIDTH = 160;
 const ICON_CARD_HEIGHT_WITH_DESC = 100;
 const ICON_CARD_HEIGHT_NO_DESC = 56;
 

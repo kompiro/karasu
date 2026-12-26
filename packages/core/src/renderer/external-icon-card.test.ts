@@ -299,14 +299,42 @@ describe("external icon card (#2696)", () => {
     });
   });
 
-  describe("icon mode is unchanged", () => {
-    it("still fills the fixed card with the icon body", () => {
-      const group = nodeGroup(renderService(FRAMED, "icon"));
-      const card = cardRect(group);
+  describe("icon mode", () => {
+    it("draws a card design at native size on the short card and the tall one (#4358)", () => {
+      const short = nodeGroup(renderService(FRAMED, "icon"));
+      const tall = nodeGroup(renderDescribedService(FRAMED, "icon"));
 
-      expect(card.width).toBe(160);
-      expect(card.height).toBe(56);
-      expect(bodyPlacement(group)).toMatchObject({ x: card.x, y: card.y, scaleX: 1 });
+      expect(cardRect(short)).toMatchObject({ width: 160, height: 56 });
+      expect(cardRect(tall)).toMatchObject({ width: 160, height: 100 });
+      for (const group of [short, tall]) {
+        const { x, y } = cardRect(group);
+        expect(bodyPlacement(group)).toEqual({ x, y, scaleX: 1, scaleY: 1 });
+      }
+    });
+
+    it("fits a card design of another viewBox to the card's width at one scale (#4358)", () => {
+      loadAndRegisterIcon("big-icon", CARD_ICON.replace("0 0 160 100", "0 0 320 200"), true);
+      const style = `service { shape: url("big-icon"); }`;
+      const short = nodeGroup(renderService(style, "icon"));
+      const tall = nodeGroup(renderDescribedService(style, "icon"));
+
+      expect(bodyPlacement(short)).toMatchObject({ scaleX: 0.5, scaleY: 0.5 });
+      expect(bodyPlacement(tall)).toMatchObject({ scaleX: 0.5, scaleY: 0.5 });
+    });
+
+    it("seats the label beside the pictogram on the short card, as on the tall one (#4358)", () => {
+      const labelOffset = (group: string): { dx: number; dy: number } => {
+        const card = cardRect(group);
+        const label = textLines(group).find((t) => t.text.includes("Replace order"));
+        expect(label).toBeDefined();
+        return { dx: label!.x - card.x, dy: label!.y - card.y };
+      };
+
+      expect(labelOffset(nodeGroup(renderService(FRAMED, "icon")))).toEqual({ dx: 30, dy: 19 });
+      expect(labelOffset(nodeGroup(renderDescribedService(FRAMED, "icon")))).toEqual({
+        dx: 30,
+        dy: 19,
+      });
     });
 
     it("leaves a transform that genuinely repeats exactly as it was", () => {

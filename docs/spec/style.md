@@ -524,8 +524,16 @@ What is drawn on that card depends on what the icon declares.
 
 An icon carrying text slots (`krs-label` / `krs-description`) is a **card
 design**: its body is a card of its own, with its own place for a label and a
-description. In **icon mode** the node is drawn on exactly that card, so the
-body is used whole and its slots carry the node's text. In **shape mode** the
+description. In **icon mode** the body is used whole and its slots carry the
+node's text. It is drawn 160 px wide from the card's top-left corner with
+its `viewBox` ratio kept, never stretched to the card, so the pictogram and the
+label look the same on a short card (no description) as on a tall one. Every
+built-in icon is 160 wide, so it is drawn at its native size. The card's
+height does not follow the drawing. What a custom design paints below the card
+shows outside the frame, and is cut off at the edge of the diagram, so it keeps
+its drawing near the top and puts its slots where the built-in ones are: at
+160 px wide, the label at (30, 19) and the description at (8, 44), both with
+`text-anchor="start"`. Text placed there fits every card. In **shape mode** the
 card is measured from the node's own text instead, so only the icon's
 pictogram (`<g class="krs-pictogram">`) is taken: it is drawn at its native
 size in the card's top-left padding corner, and the text is the same stack
@@ -536,13 +544,12 @@ An icon with **no text slots** is a standalone drawing, and the node's text is
 drawn over it in the usual stack in either mode. Where the drawing sits differs:
 in **shape mode** it is fitted inside the card, keeps its `viewBox` ratio (never
 stretched to a card measured from the text) and is centred in the leftover
-space; in **icon mode** it fills the fixed card it is drawn on, which is the
-card the mode sizes every node to.
+space; in **icon mode** it fills the node's card.
 
 > Related TPLs:
 > [TPL-2385](../test-perspectives/TPL-2385-attachment-follows-drawn-outline.md)
-> — the card frame stays on the node's box, so edges and chrome attach to what
-> is drawn while the body is fitted inside it.
+> — the card frame stays on the node's box, and edges and chrome attach to that
+> frame, whatever size the icon on it is drawn at.
 > [TPL-1001](../test-perspectives/TPL-1001-display-mode-cross-surface.md)
 > — both display modes are checked on every drawing surface; the frame is
 > painted in both, and the modes differ in the card's size and in whether the

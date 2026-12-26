@@ -16,19 +16,13 @@ import {
   type LaneInset,
 } from "./corner-lane.js";
 import { DY_CENTER, el, escapeXml } from "./svg-builder.js";
-import {
-  getIconDef,
-  iconViewBox,
-  pictogramGroup,
-  PICTOGRAM_OFFSET,
-  type SvgIconDef,
-} from "../shapes/shape-registry.js";
+import { getIconDef, pictogramGroup, PICTOGRAM_OFFSET } from "../shapes/shape-registry.js";
 import type { NodeDiffMeta } from "../diff/view-diff.js";
 import { DEPLOY_AFFORDANCE_KIND_SET } from "../types/ast.js";
 import type { DiagramPalette } from "./palette.js";
 import { FACET_DIM_OPACITY } from "./facet-overlay.js";
 import { nodePathRefId } from "../parser/node-path.js";
-import { floor4, round2 } from "./svg-number.js";
+import { iconBodyBox } from "./icon-body-box.js";
 import { renderDefaultText, renderSlottedText } from "./node-text.js";
 import { laneInsetOf, resolveNodeStyle, shapeNameOf } from "./node-style.js";
 
@@ -84,9 +78,9 @@ export function renderNode(
   const shapeName = shapeNameOf(style.shape);
   const iconDef = getIconDef(shapeName);
   const isIconShape = typeof style.shape !== "string" && iconDef !== undefined;
-  // An icon that declares text slots is a card design: its 160×100 body is a
-  // card of its own, with its own label / description layout. Icon mode draws
-  // the node on exactly that card, so the body and its slots are used whole.
+  // An icon that declares text slots is a card design: its 160×100 body has
+  // its own label / description layout. Icon mode uses the body and its slots
+  // whole, at one size on every card (see `iconBodyBox`).
   // Shape mode measures the card from the node's text instead, so only the
   // pictogram is taken — it is placed in the card's padding corner at native
   // size and the text is drawn by the stack every other shape uses (#2803).
@@ -309,47 +303,6 @@ export function renderFacetRings(
       }),
     ];
   });
-}
-
-/**
- * The box an external icon's body is drawn into.
- *
- * In icon mode the node box *is* the icon card the icon was drawn for (the
- * fixed 160×100 / 160×56 of `measureNode`), so the body fills it. In shape
- * mode the box is measured from the text, so filling it stretches the drawing
- * off-aspect — a 160×100 viewBox landed in a 286×84 card at `scale(1.79, 0.84)`
- * (#2696). There the body is fitted inside the box instead, keeping its
- * viewBox ratio, and the leftover space goes where the icon has least to say
- * about it (see below).
- *
- * The card frame stays on the full node box either way, so the outline edges
- * and chrome attach to is the one that is drawn (TPL-2385).
- */
-function iconBodyBox(
-  node: LayoutNode,
-  iconDef: SvgIconDef,
-  displayMode: DisplayMode | undefined,
-): Rect {
-  const { width: vw, height: vh } = iconViewBox(iconDef);
-  // A malformed viewBox (non-finite or degenerate) has no ratio to preserve.
-  if (displayMode === "icon" || !(vw > 0) || !(vh > 0)) return node;
-
-  // One scale, floored to the precision the transform is emitted at, and both
-  // sides derived from it: rounding each side on its own would put the two
-  // axes on subtly different scales, which is the distortion being fixed here,
-  // and rounding up would put the drawing outside the box it was fitted into.
-  const scale = floor4(Math.min(node.width / vw, node.height / vh));
-  const width = vw * scale;
-  const height = vh * scale;
-  // The body reaching here is a standalone drawing with no layout of its own to
-  // line up against — a card design's body is not fitted at all in shape mode,
-  // only its pictogram is drawn (see `renderNode`) — so it is centred.
-  return {
-    x: round2(node.x + (node.width - width) / 2),
-    y: round2(node.y + (node.height - height) / 2),
-    width,
-    height,
-  };
 }
 
 /**
