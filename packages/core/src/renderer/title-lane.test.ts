@@ -158,6 +158,18 @@ describe("an icon card's title beside the corner lane", () => {
     expect(title(svg).text.length).toBeLessThan(title(draw({ label: LONG })).text.length);
   });
 
+  it("cuts the title when the chip has no glyph to fall back on", () => {
+    const svg = draw({
+      label: LONG,
+      annotation: "deprecated",
+      buttons: true,
+      description: true,
+      style: `${SLOTTED} @deprecated { badge-icon: ""; badge-label: "Retired soon"; }`,
+    });
+    expect(title(svg).text).toBe("…");
+    for (const r of laneResidents(svg)) expect(overlaps(title(svg), r)).toBe(false);
+  });
+
   it("clears the ghost chip of a removed annotation", () => {
     const svg = draw({
       label: LONG,

@@ -6,9 +6,16 @@
 // (#2639, #4358).
 
 import type { Rect } from "./layout-types.js";
-import { LANE_GAP, type CornerLane } from "./corner-lane.js";
+import type { CornerLane } from "./corner-lane.js";
 import { estimateTextWidth } from "./rendering-constants.js";
 import { truncateToWidth } from "./svg-builder.js";
+
+/**
+ * Gap between a title and the lane. Wider than the gap inside the lane, because
+ * the title's width is an estimate and a wide font runs past it; it also holds
+ * the "…" of a title that has no room at all.
+ */
+const TITLE_GAP = 8;
 
 /** A title line as the card would draw it if the lane were empty. */
 export interface TitleLine {
@@ -46,7 +53,7 @@ function roomBeside(line: TitleLine, occupied: Rect): number | undefined {
     return undefined;
   }
   if (line.anchor === "end") return undefined;
-  const room = occupied.x - LANE_GAP - line.x;
+  const room = occupied.x - TITLE_GAP - line.x;
   return line.anchor === "middle" ? room * 2 : room;
 }
 
@@ -69,7 +76,7 @@ export function fitTitleBesideLane(
   const room = roomBeside(line, glyphOnly.occupied);
   if (room === undefined || fits(room)) return { text, lane: glyphOnly.lane };
   // A custom icon can put its title under the lane, where no text clears it.
-  if (room <= 0) return { text, lane: full.lane };
+  if (glyphOnly.occupied.x <= line.x) return { text, lane: full.lane };
   return {
     text: truncateToWidth(line.label, room, line.charWidth, line.cjkWidth),
     lane: glyphOnly.lane,
