@@ -69,18 +69,22 @@ function inside(rect: Rect, p: { x: number; y: number }): boolean {
   return p.x > rect.x && p.x < rect.x + rect.width && p.y > rect.y && p.y < rect.y + rect.height;
 }
 
-/** Whether a point is on the drawn outline of a medallion card: `user`, `cylinder`, `queue`, `cloud`. */
+/**
+ * Whether a point is on the drawn outline of a medallion card: `user`, `cylinder`, `queue`, `cloud`.
+ * The straight borders count only between the 8px rounded corners, where no port belongs.
+ */
 function onMedallionCard(card: Rect, p: { x: number; y: number }): boolean {
   const medR = Math.min(13, card.height * 0.18);
   const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
   const dx = p.x - (card.x + card.width / 2);
   const top = card.y + medR;
   if (near(p.x, card.x) || near(p.x, card.x + card.width)) {
-    return p.y >= top - 0.5 && p.y <= card.y + card.height + 0.5;
+    return p.y >= top + 7.5 && p.y <= card.y + card.height - 7.5;
   }
-  if (near(p.y, card.y + card.height)) return true;
+  const betweenCorners = Math.abs(dx) <= card.width / 2 - 7.5;
+  if (near(p.y, card.y + card.height)) return betweenCorners;
   if (p.y < top - 0.5) return near(Math.hypot(dx, p.y - top), medR);
-  return near(p.y, top) && Math.abs(dx) >= medR - 0.5;
+  return near(p.y, top) && Math.abs(dx) >= medR - 0.5 && betweenCorners;
 }
 
 describe("ports land on the drawn outline", () => {

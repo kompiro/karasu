@@ -95,6 +95,7 @@ export interface MeasureContext {
   shapeForNode: LayoutOptions["shapeForNode"];
   /** `undefined` for the same callers: without resolved styles no chip is drawn. */
   chipZoneFor?: LayoutOptions["chipZoneFor"];
+  borderWidthFor?: LayoutOptions["borderWidthFor"];
   /**
    * Required, not optional: a context missing the resolver would silently
    * measure with raw annotations while renderFromLayout resolves styles with
@@ -308,7 +309,8 @@ export function measureNode(
       width = Math.max(width, wantW);
       height = Math.max(height, wantH);
     }
-    width = widthClearOfBulge(shapeName!, width, height, (w) =>
+    const stroke = ctx.borderWidthFor?.(node.id, annotations, path) ?? 0;
+    width = widthClearOfBulge(shapeName!, width, height, stroke / 2, (w) =>
       ctx.chipZoneFor?.(
         makeLayoutNode(node, node.id, {
           label: ctx.drawnLabel(node),
@@ -327,8 +329,8 @@ export function measureNode(
   return { width, height };
 }
 
-/** Least distance between the corner lane and a medallion's circle, its stroke included. */
-const BULGE_CLEARANCE = 2;
+/** Least distance between the corner lane and the outside of a medallion's stroke. */
+const BULGE_CLEARANCE = 1;
 
 /**
  * The width at which the corner lane stops short of the medallion on the top
@@ -341,6 +343,8 @@ function widthClearOfBulge(
   shapeName: string,
   width: number,
   height: number,
+  /** How far the medallion's stroke reaches past its radius. */
+  halfStroke: number,
   laneAt: (width: number) => Rect | undefined,
 ): number {
   const frameFn = getShapePortFrame(shapeName);
@@ -350,7 +354,7 @@ function widthClearOfBulge(
     if (!lane || lane.width <= 0) return width;
     // The lane's left end is a half circle: a chip's pill or a round button.
     const r = lane.height / 2;
-    const reach = bulge.r + r + BULGE_CLEARANCE;
+    const reach = bulge.r + halfStroke + r + BULGE_CLEARANCE;
     const dy = lane.y + r - bulge.r;
     if (dy >= reach) return width;
     const short = width * bulge.at + Math.sqrt(reach * reach - dy * dy) - (lane.x + r);

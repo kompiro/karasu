@@ -20,9 +20,8 @@ import {
   type PortResolver,
 } from "./port-frame.js";
 import { clearHeldPorts, type SeatPort } from "./band-ports.js";
-import { clearBulges, runsBehindBulge } from "./port-bulge.js";
+import { clearBulges, bundleCanvasEdges, runsBehindBulge } from "./port-bulge.js";
 import { routeCanvasLoops } from "./self-loop.js";
-import { markParallelBundles } from "./edge-routing-bundles.js";
 import {
   BAND_PHASE,
   dropRoutesOnHeld,
@@ -192,7 +191,7 @@ function canvasLabelsOf(
   if (!boxesOf) return () => [];
   return (canvas, ports) => {
     const edges = copyEdges(canvas);
-    markParallelBundles(edges, (id) => nodes.get(id) ?? expandedFrames?.get(id));
+    bundleCanvasEdges(nodes, edges, ports, expandedFrames);
     routeCanvasLoops(nodes, edges, containers, ports, expandedFrames);
     const crossingMarks = applyMutualPairs(edges, options);
     return boxesOf({ nodes, edges, containers, width: 0, height: 0, crossingMarks });

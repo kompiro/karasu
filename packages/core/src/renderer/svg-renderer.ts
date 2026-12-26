@@ -130,6 +130,8 @@ export function render(
   const layoutResult = layout(viewSlice, {
     ownerIndex,
     shapeForNode,
+    borderWidthFor: (id, annotations, path) =>
+      resolveNodeStyle(styles, id, annotations, undefined, path).borderWidth,
     chipZoneFor,
     edgeLineKey,
     withheldLabels: (result) => withheldLabelsOf(result, styles, palette),

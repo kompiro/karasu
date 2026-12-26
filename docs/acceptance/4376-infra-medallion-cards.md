@@ -36,13 +36,21 @@ type: product
   >
   > ✅ Automated — `packages/core/src/renderer/medallion-card.test.ts` › `text, chips and buttons in the light theme`
 
+- [x] AT-J: `border-width` を太くしても、バッジがメダリオンの線に重ならない
+
+  > ✅ Automated — `packages/core/src/renderer/medallion-card.test.ts` › `a chip beside a medallion with a border of 16px`
+
 ### AC-3: エッジが描かれた輪郭で終わる
 
-- [x] AT-D: 上辺の中央に来るエッジはメダリオンの頂上で、それ以外はメダリオンから離れたカードの枠線で終わる
+- [x] AT-D: システムビューとそのドリルダウンのビューで、上辺の中央に来るエッジはメダリオンの頂上で、それ以外はメダリオンから離れたカードの枠線で終わる
 
   > ✅ Automated — `packages/core/src/renderer/shape-port-frame.test.ts` › `lands an edge on the centre of the top on the medallion's crown`
   >
   > ✅ Automated — `packages/core/src/renderer/shape-port-frame.test.ts` › `puts every top port on the medallion or on the card's border clear of it`
+
+- [x] AT-I: 同じ 2 枚のカードを結ぶ循環エッジが何本あっても、それぞれが離れた位置で、メダリオンの円かカードの枠線の上で終わる
+
+  > ✅ Automated — `packages/core/src/renderer/port-bulge.test.ts` › `parallel edges end on the medallion's outline, not beside it (#4376)`
 
 - [x] AT-E: 全例題のどの図でも、エッジが自分の端のカードのメダリオンの裏を通らない
 

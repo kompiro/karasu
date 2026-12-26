@@ -442,9 +442,10 @@ with a small pictogram in a circle (the medallion) on the middle of its top
 edge. The pictogram keeps its size and proportions however wide the card is
 (it shrinks as a whole on a card shorter than about 72px), and it is drawn in the
 node's `color`; the card and the medallion take `background-color` and
-`border-*`, except that the corner radius is fixed. An edge that arrives at or
-near the middle of the top ends on the medallion, any other one on the card's
-border.
+`border-*`, except that the corner radius is fixed. These shapes look the same in
+every view that draws them. In the system view and its drill-down views, an edge
+that arrives at or near the middle of the top ends on the medallion, any other
+one on the card's border.
 
 Custom shapes — an SVG icon, named by `url(...)`:
 

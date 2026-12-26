@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { compile } from "../index.js";
 import type { LayoutEdge, LayoutNode } from "./layout-types.js";
-import { runsBehindBulge } from "./port-bulge.js";
+import { clearBulges, runsBehindBulge } from "./port-bulge.js";
+import type { ObstacleQuery } from "./obstacle-index.js";
 import { BBOX_PORT_FRAME } from "./port-frame.js";
+import { getShapePortFrame } from "../shapes/shape-registry.js";
 
 /**
  * #4376: however many callers a card with a medallion has, and wherever they
@@ -143,5 +145,43 @@ describe("runsBehindBulge, which rejects a band port's move (#4376)", () => {
   ] as const)("%s", (_name, from, to, behind) => {
     const e = edge([...from], [...to]);
     expect(runsBehindBulge(e, nodes, () => ({ frame, keepOuts: [] }))).toBe(behind);
+  });
+});
+
+describe("clearBulges, when two callers hold each other's ports (#4376)", () => {
+  it("clears both edges, each on the side it comes from", () => {
+    const frame = getShapePortFrame("cylinder")!(160, 80);
+    const card = { id: "Db", x: 0, y: 100, width: 160, height: 80 } as LayoutNode;
+    const edge = (from: string, x: number, tipX: number) =>
+      ({ from, to: "Db", fromPoint: { x, y: 60 }, toPoint: { x: tipX, y: 113 } }) as LayoutEdge;
+    const left = edge("Left", -260, 130);
+    const right = edge("Right", 420, 30);
+    const nodes = new Map([["Db", card]]);
+    const resolve = () => ({ frame, keepOuts: [] });
+    const behind = () => [left, right].map((e) => runsBehindBulge(e, nodes, resolve));
+    expect(behind()).toEqual([true, true]);
+    const free = { polylineClear: () => true } as unknown as ObstacleQuery;
+    clearBulges(nodes, [left, right], resolve, () => free);
+    expect(behind()).toEqual([false, false]);
+    expect(left.toPoint.x).toBeLessThan(right.toPoint.x);
+  });
+});
+
+describe("parallel edges end on the medallion's outline, not beside it (#4376)", () => {
+  it.each([2, 3, 4, 5])("%i cyclic edges into a queue", (count) => {
+    const calls = Array.from({ length: count }, (_, i) => `Api -> Hub "call ${i}"`);
+    const { svg } = compile(`system S { service Api {} queue Hub {} ${calls.join("\n")}
+Hub -> Api }`);
+    const card = svg.split('data-node-id="Hub"')[1];
+    const [cx, cy, r] = ["cx", "cy", "r"].map((n) => num(/<circle[^>]*>/.exec(card)![0], n));
+    const tips = tipsAt(svg, "Hub");
+    expect(tips).toHaveLength(count);
+    for (const [x, y] of tips) {
+      const onRing = Math.abs(Math.hypot(x - cx, y - cy) - r) < 0.5;
+      const onBorder = Math.abs(y - cy) < 0.5 && Math.abs(x - cx) > r;
+      expect(onRing || onBorder, `the end at ${x - cx}, ${y - cy}`).toBe(true);
+    }
+    const xs = tips.map(([x]) => x).sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThan(6);
   });
 });

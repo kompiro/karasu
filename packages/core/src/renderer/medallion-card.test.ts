@@ -140,4 +140,18 @@ describe("what a store's card carries stays clear of its medallion", () => {
     expect(seen).toMatchObject({ chips: 5, buttons: 5 });
     expect(seen.centred).toBeGreaterThanOrEqual(8);
   });
+
+  it.each([1, 4, 8, 16])("a chip beside a medallion with a border of %ipx", (border) => {
+    const { svg } = compile('system S { storage Dw [analytics] { label "DW" } }', {
+      styleSource: `storage { border-width: ${border}px; }`,
+    });
+    const group = svg.slice(svg.indexOf('data-node-id="Dw"'));
+    const medallion = /<circle[^>]*>/.exec(group)![0];
+    const [cx, cy, r] = ["cx", "cy", "r"].map((n) => attr(medallion, n));
+    expect(attr(medallion, "stroke-width")).toBe(border);
+    const chip = [...group.matchAll(/<rect[^>]*>/g)][1][0];
+    const end = attr(chip, "height") / 2;
+    const away = Math.hypot(attr(chip, "x") + end - cx, attr(chip, "y") + end - cy) - end;
+    expect(away - r - border / 2).toBeGreaterThanOrEqual(0.5);
+  });
 });

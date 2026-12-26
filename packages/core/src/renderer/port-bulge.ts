@@ -5,14 +5,16 @@
 // last stretch. Which edges are straight is known only after routing, so this
 // runs right after `seatPortsOnOutline`, wherever that runs.
 
-import type { LayoutEdge, LayoutNode } from "./layout-types.js";
+import type { LayoutEdge, LayoutNode, Rect } from "./layout-types.js";
 import type { Point } from "./edge-geometry.js";
+import { markParallelBundles, type Reseat } from "./edge-routing-bundles.js";
 import type { ObstacleQuery } from "./obstacle-index.js";
-import type { ShapePortSide } from "../shapes/shape-registry.js";
+import type { ShapePortFrame, ShapePortSide } from "../shapes/shape-registry.js";
 import {
   attachableSpans,
   depthAt,
   mapToSpans,
+  outlinePoint,
   type NodePorts,
   type PortResolver,
   type Span,
@@ -92,7 +94,9 @@ export function clearBulges(
   for (const [node, ends] of byCard) {
     const ports = resolve(node);
     if (!ports?.frame.top.bulge) continue;
-    ends.sort((a, b) => a.tip.x - b.tip.x || a.far.x - b.far.x);
+    // By where each edge comes from, not by its port: a pass before this one may
+    // have crossed the ports, and every end moved below then comes from one half.
+    ends.sort((a, b) => a.far.x - b.far.x || a.tip.x - b.tip.x);
     // The right half, then the left one as its mirror image.
     clearHalf(node, ports, ends, 1, obstaclesFor);
     clearHalf(node, ports, [...ends].reverse(), -1, obstaclesFor);
@@ -164,4 +168,35 @@ function roomFor(
   );
   const room = left.reduce((sum, s) => sum + (s.to - s.from), 0) * node.width;
   return room >= count * MIN_PORT_PITCH ? left : shoulder;
+}
+
+/**
+ * A `Reseat` for `markParallelBundles`: the top of a card with a medallion is
+ * neither flat nor at one height, so an end slid along it goes to the nearest
+ * place the outline takes a port.
+ */
+export function reseatOnTop(
+  cardOf: (edge: LayoutEdge, isFrom: boolean) => LayoutNode | undefined,
+  resolve: ((node: LayoutNode) => { frame: ShapePortFrame } | undefined) | undefined,
+): Reseat {
+  return (edge, isFrom, before, after) => {
+    const node = cardOf(edge, isFrom);
+    const frame = node && resolve?.(node)?.frame;
+    if (!node || !frame?.top.bulge || before.y > node.y + frame.top.bulge.r + 0.5) return undefined;
+    return outlinePoint(node, "top", (after.x - node.x) / node.width, frame);
+  };
+}
+
+/** `markParallelBundles` for one canvas, whose cards and expanded frames are found by id. */
+export function bundleCanvasEdges(
+  nodes: ReadonlyMap<string, LayoutNode>,
+  edges: LayoutEdge[],
+  resolve: Parameters<typeof reseatOnTop>[1],
+  expandedFrames?: ReadonlyMap<string, Rect>,
+): void {
+  markParallelBundles(
+    edges,
+    (id) => nodes.get(id) ?? expandedFrames?.get(id),
+    reseatOnTop((edge, isFrom) => nodes.get(isFrom ? edge.from : edge.to), resolve),
+  );
 }

@@ -12,7 +12,7 @@ import {
   gutterReservations,
   type FrameSides,
 } from "./layout-reservations.js";
-import { markParallelBundles } from "./edge-routing-bundles.js";
+import { bundleCanvasEdges } from "./port-bulge.js";
 import { CONTAINER_PADDING, getLayoutConstants } from "./layout-constants.js";
 import { computeLayers } from "./layer-assignment.js";
 import { placeExternalServicesOnSides } from "./external-columns.js";
@@ -208,6 +208,7 @@ function layoutInner(
     displayMode,
     shapeForNode: options.shapeForNode,
     chipZoneFor: options.chipZoneFor,
+    borderWidthFor: options.borderWidthFor,
     effectiveAnnotations,
     drawnLabel: (n) => viewSlice.resourceLabelMap.get(n.id) ?? n.label ?? n.id,
   };
@@ -554,10 +555,7 @@ function layoutInner(
   // renderer can slide labels along the edge instead of stacking them at
   // the midpoint. Also nudges perpendicular whatever the passes above left
   // co-located: ghost/cyclic, and frame-anchored edges (ADR-1185, ADR-2477).
-  markParallelBundles(
-    layoutEdges,
-    (nodeId) => layoutNodes.get(nodeId) ?? expandedFrameRects?.get(nodeId),
-  );
+  bundleCanvasEdges(layoutNodes, layoutEdges, portResolver(options), expandedFrameRects);
 
   const labels = drawLoops(layoutNodes, layoutEdges, containers, options, expandedFrameRects);
   normalizeCoordinates(containers, layoutNodes, layoutEdges, labels);
