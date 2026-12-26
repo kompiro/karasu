@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, renderHook } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
-import type { AppAction } from "../state/app-reducer.js";
+import { StrictMode, useEffect, useReducer } from "react";
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { appReducer, initialState, type AppAction } from "../state/app-reducer.js";
 import { useHostHighlight } from "./useHostHighlight.js";
 
 afterEach(cleanup);
@@ -14,93 +15,132 @@ const highlight = {
 };
 const indexOf = (path: string) => new Map([[path, "/admin.krs"]]);
 
-function setup() {
-  const dispatch = vi.fn<(action: AppAction) => void>();
+const CLEAR: AppAction = { type: "SET_HIGHLIGHTED_NODE", nodeId: null };
+const OPEN: AppAction = { type: "SELECT_FILE", path: "/admin.krs", content: "" };
+
+/** The hook on the real reducer, so that what lights and what clears are the app's own. */
+function setup(strict: boolean) {
+  const none = { orgFileIndexByPath: new Map<string, string>(), systems: [] };
   const initialProps = {
     highlight,
-    highlightedNodeId: null as string | null,
-    highlightedNodePath: null as string | null,
-    highlightAttribute: "data-node-id",
-    appResets: 0,
     nodeFileIndexByPath: indexOf("Admin.Api"),
-    orgFileIndexByPath: new Map<string, string>(),
-    systems: [],
+    /** Dispatched in the same batch as the request it comes with. */
+    batched: null as AppAction | null,
   };
-  const hook = renderHook((props) => useHostHighlight({ ...props, dispatch }), { initialProps });
+  let props = initialProps;
+  const { result, rerender } = renderHook(
+    ({ batched, ...args }: typeof initialProps) => {
+      const [state, dispatch] = useReducer(appReducer, initialState);
+      const { highlightedNodeId, highlightedNodePath, highlightAttribute } = state;
+      useHostHighlight({
+        ...args,
+        ...none,
+        highlightedNodeId,
+        highlightedNodePath,
+        highlightAttribute,
+        appResets: state.viewResets + state.autoSwitches,
+        dispatch,
+      });
+      useEffect(() => {
+        if (batched) dispatch(batched);
+      }, [batched]);
+      return { state, dispatch };
+    },
+    { initialProps, wrapper: strict ? StrictMode : undefined },
+  );
   return {
-    paths: () => dispatch.mock.calls.map(([a]) => "nodePath" in a && a.nodePath),
-    rerender: (props: Partial<typeof initialProps>) => hook.rerender({ ...initialProps, ...props }),
+    lit: () => {
+      const { highlightedNodeId: id, highlightedNodePath: path } = result.current.state;
+      return id && (path ?? `${id} by its id`);
+    },
+    attribute: () => result.current.state.highlightAttribute,
+    act: (action: AppAction) => act(() => result.current.dispatch(action)),
+    host: (next: Partial<typeof initialProps>) => {
+      props = { ...props, batched: null, ...next };
+      rerender(props);
+    },
   };
 }
 
-it("lights the declared node, and follows it into the model of a later compile (#2935)", () => {
-  const { paths, rerender } = setup();
-  expect(paths()).toEqual(["Admin.Api"]);
-  // The host switched to the node's own file, whose model has no system.
-  const lit = { highlightedNodeId: "Api", highlightedNodePath: "Admin.Api" };
-  rerender({ ...lit, nodeFileIndexByPath: indexOf("Api") });
-  expect(paths()).toEqual(["Admin.Api", "Api"]);
-  // A compile that changes nothing for it asks for nothing.
-  rerender({
-    highlightedNodeId: "Api",
-    highlightedNodePath: "Api",
-    nodeFileIndexByPath: indexOf("Api"),
+describe.each([
+  ["", false],
+  [" in StrictMode", true],
+])("useHostHighlight%s", (_name, strict) => {
+  it("lights the declared node, and follows it into the model of a later compile (#2935)", () => {
+    const app = setup(strict);
+    expect(app.lit()).toBe("Admin.Api");
+    // The host switched to the node's own file, whose model has no system.
+    app.host({ nodeFileIndexByPath: indexOf("Api") });
+    expect(app.lit()).toBe("Api");
   });
-  expect(paths()).toHaveLength(2);
-});
 
-it.each([
-  ["cleared", { highlightedNodeId: null, highlightedNodePath: null }],
-  ["replaced", { highlightedNodeId: "Api", highlightedNodePath: "Shop.Api" }],
-])("does not light it again once the user has %s it", (_name, lit) => {
-  const { paths, rerender } = setup();
-  rerender({ ...lit, nodeFileIndexByPath: indexOf("Api") });
-  expect(paths()).toEqual(["Admin.Api"]);
-  // The next request does.
-  rerender({ ...lit, nodeFileIndexByPath: indexOf("Api"), highlight: { ...highlight, seq: 2 } });
-  expect(paths()).toEqual(["Admin.Api", "Api"]);
-});
+  it.each<[string, AppAction, string | null]>([
+    ["cleared", CLEAR, null],
+    ["replaced", { type: "SET_HIGHLIGHTED_NODE", nodeId: "Api", nodePath: "Shop.Api" }, "Shop.Api"],
+  ])("does not light it again once the user has %s it", (_change, action, left) => {
+    const app = setup(strict);
+    app.act(action);
+    app.host({ nodeFileIndexByPath: indexOf("Api") });
+    expect(app.lit()).toBe(left);
+    // The next request does.
+    app.host({ highlight: { ...highlight, seq: 2 } });
+    expect(app.lit()).toBe("Api");
+  });
 
-it("lights it again when opening the file cleared it, and corrects it after the compile (#2935)", () => {
-  const { paths, rerender } = setup();
-  // SELECT_FILE clears the highlight before the new file is compiled.
-  rerender({ appResets: 1 });
-  expect(paths()).toEqual(["Admin.Api", "Admin.Api"]);
-  const lit = { appResets: 1, highlightedNodeId: "Api", highlightedNodePath: "Admin.Api" };
-  rerender({ ...lit, nodeFileIndexByPath: indexOf("Api") });
-  expect(paths()).toEqual(["Admin.Api", "Admin.Api", "Api"]);
-});
+  it("lights it again when opening the file cleared it, and corrects it after the compile (#2935)", () => {
+    const app = setup(strict);
+    // SELECT_FILE clears the highlight before the new file is compiled.
+    app.act(OPEN);
+    expect(app.lit()).toBe("Admin.Api");
+    app.host({ nodeFileIndexByPath: indexOf("Api") });
+    expect(app.lit()).toBe("Api");
+  });
 
-it("does not light it again for an opened file when the user had cleared it (#2935)", () => {
-  const { paths, rerender } = setup();
-  rerender({ highlightedNodeId: "Api", highlightedNodePath: "Admin.Api" });
-  rerender({});
-  rerender({ appResets: 1 });
-  rerender({ appResets: 1, nodeFileIndexByPath: indexOf("Api") });
-  expect(paths()).toEqual(["Admin.Api"]);
-});
+  it("lights it again when the tab switched by itself (#2935)", () => {
+    const app = setup(strict);
+    app.act({ type: "AUTO_SWITCH_VIEW", activeView: "org" });
+    expect(app.lit()).toBe("Admin.Api");
+  });
 
-it("remembers the clear after a second request for the node that was lit already (#2935)", () => {
-  const { paths, rerender } = setup();
-  const next = { highlight: { ...highlight, seq: 2 } };
-  const lit = { highlightedNodeId: "Api", highlightedNodePath: "Admin.Api" };
-  rerender(lit);
-  rerender({ ...lit, ...next });
-  expect(paths()).toHaveLength(2);
-  rerender(next);
-  rerender({ ...next, appResets: 1 });
-  expect(paths()).toHaveLength(2);
-});
+  it("does not light it again for an opened file when the user had cleared it (#2935)", () => {
+    const app = setup(strict);
+    app.act(CLEAR);
+    app.act(OPEN);
+    app.host({ nodeFileIndexByPath: indexOf("Api") });
+    expect(app.lit()).toBeNull();
+  });
 
-it("takes the deploy container of the same id for a replacement (#2935)", () => {
-  const { paths, rerender } = setup();
-  // No single node has the declaration, so the id alone is lit.
-  const next = { highlight: { ...highlight, seq: 2 }, nodeFileIndexByPath: new Map() };
-  const lit = { highlightedNodeId: "Api", highlightedNodePath: null };
-  rerender({ ...next, ...lit });
-  const container = { ...next, ...lit, highlightAttribute: "data-realized-node-id" };
-  rerender(container);
-  rerender({ ...container, nodeFileIndexByPath: indexOf("Admin.Api") });
-  rerender({ ...next, appResets: 1 });
-  expect(paths()).toEqual(["Admin.Api", undefined]);
+  it("remembers the clear after a second request for the node that was lit already (#2935)", () => {
+    const app = setup(strict);
+    app.host({ highlight: { ...highlight, seq: 2 } });
+    app.act(CLEAR);
+    app.act(OPEN);
+    expect(app.lit()).toBeNull();
+  });
+
+  it("remembers a clear that lands before the request is rendered (#2935)", () => {
+    const app = setup(strict);
+    app.act(CLEAR);
+    app.host({ highlight: { ...highlight, seq: 2 }, batched: CLEAR });
+    expect(app.lit()).toBeNull();
+    app.act(OPEN);
+    expect(app.lit()).toBeNull();
+  });
+
+  it("takes the deploy container of the same id for a replacement (#2935)", () => {
+    const app = setup(strict);
+    // No single node has the declaration, so the id alone is lit.
+    app.host({ highlight: { ...highlight, seq: 2 }, nodeFileIndexByPath: new Map() });
+    expect(app.lit()).toBe("Api by its id");
+    app.act({
+      type: "SET_HIGHLIGHTED_NODE",
+      nodeId: "Api",
+      highlightAttribute: "data-realized-node-id",
+    });
+    app.host({ nodeFileIndexByPath: indexOf("Admin.Api") });
+    expect(app.lit()).toBe("Api by its id");
+    expect(app.attribute()).toBe("data-realized-node-id");
+    app.act(OPEN);
+    expect(app.lit()).toBeNull();
+  });
 });

@@ -1,9 +1,8 @@
-import { useEffect, useRef, type Dispatch } from "react";
+import { useEffect, useRef, useState, type Dispatch } from "react";
 import type { SystemNode } from "@karasu-tools/core";
 import type { AppAction } from "../state/app-reducer.js";
 import { modelPathOfDeclaration } from "../utils/node-card.js";
 import type { ViewerHostState } from "../viewer/viewer-controller.js";
-import { useLatestRef } from "./useLatestRef.js";
 
 interface UseHostHighlightArgs {
   /** The host's last request (the VS Code cursor); a new value per request. */
@@ -21,6 +20,14 @@ interface UseHostHighlightArgs {
   orgFileIndexByPath: ReadonlyMap<string, string>;
   systems: readonly SystemNode[];
   dispatch: Dispatch<AppAction>;
+}
+
+interface Sent {
+  highlight: ViewerHostState["highlight"];
+  /** What the request lights, as {@link spell} writes it. */
+  lights: string;
+  /** See {@link UseHostHighlightArgs.appResets}. */
+  appResets: number;
 }
 
 /** A highlight as one value: a deploy container is lit by the id of the node it realizes. */
@@ -44,17 +51,11 @@ export function useHostHighlight({
   dispatch,
 }: UseHostHighlightArgs): void {
   const lit = spell(highlightedNodeId, highlightedNodePath, highlightAttribute);
-  const current = useLatestRef(lit);
-  const sent = useRef<{
-    highlight: ViewerHostState["highlight"];
-    /** What the request lights, as {@link spell} writes it. */
-    lights: string;
-    appResets: number;
-  } | null>(null);
-  // Whether the last request is lit, and whether the user cleared or replaced it.
-  // Opening a file or an automatic tab switch clears it too, which on its own
-  // does not count.
-  const seen = useRef<"not yet" | "lit" | "cleared">("not yet");
+  const sent = useRef<Sent | null>(null);
+  // The last of `sent` that a render has seen. Only from then on does a
+  // highlight that differs say that the user cleared or replaced it.
+  const [rendered, setRendered] = useState<Sent | null>(null);
+  const changedByUser = useRef(false);
   useEffect(() => {
     if (!highlight) return;
     const { nodeId, attribute, declaredAt } = highlight;
@@ -67,30 +68,30 @@ export function useHostHighlight({
           new Set(systems.map(({ id }) => id)),
         )) ??
       null;
+    const lights = spell(nodeId, nodePath, attribute ?? "data-node-id");
     // A request made just after the host switched files or edited one meets the
     // model before it, so a later compile corrects the path. It must not light
     // again what the user has cleared or replaced since; what the app itself
     // cleared, it does.
-    if (sent.current?.highlight === highlight && seen.current === "cleared") return;
-    const lights = spell(nodeId, nodePath, attribute ?? "data-node-id");
-    if (sent.current?.highlight === highlight && sent.current.appResets === appResets) {
-      const untouched = current.current === sent.current.lights;
-      if (!untouched || lights === sent.current.lights) return;
+    if (sent.current?.highlight === highlight) {
+      if (changedByUser.current) return;
+      if (sent.current.appResets === appResets && sent.current.lights === lights) return;
     }
     sent.current = { highlight, lights, appResets };
-    // A second request for the lit node changes nothing for the effect below to see.
-    seen.current = current.current === lights ? "lit" : "not yet";
+    changedByUser.current = false;
+    setRendered(sent.current);
     dispatch({
       type: "SET_HIGHLIGHTED_NODE",
       nodeId,
       highlightAttribute: attribute,
       nodePath: nodePath ?? undefined,
     });
-  }, [highlight, appResets, nodeFileIndexByPath, orgFileIndexByPath, systems, current, dispatch]);
-  // After the effect above, which by now has lit again what the app cleared.
+  }, [highlight, appResets, nodeFileIndexByPath, orgFileIndexByPath, systems, dispatch]);
+  // After the effect above: where the app cleared the highlight, that one has
+  // sent it again by now, and `rendered` is behind.
   useEffect(() => {
-    if (!sent.current) return;
-    if (lit === sent.current.lights) seen.current = "lit";
-    else if (seen.current === "lit") seen.current = "cleared";
-  }, [lit]);
+    if (rendered && rendered === sent.current && lit !== rendered.lights) {
+      changedByUser.current = true;
+    }
+  }, [lit, rendered]);
 }
