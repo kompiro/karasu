@@ -104,7 +104,7 @@ system Web { service Order { label "WebOrder" domain D {} } }`,
     expect(result.nodeMetadata.get("Order")).toMatchObject({
       kind: "user",
       label: "Desk",
-      // The outline drills by the bare id, which only a service can answer.
+      // The outline drills by the bare id, which never leads to a user.
       viewPath: ["Web", "Order"],
     });
   });
