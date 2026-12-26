@@ -5,7 +5,6 @@ import {
   Parser,
   compile,
   nodePathRefId,
-  type NodeMetadata,
   type OrganizationBlock,
   type SystemNode,
 } from "@karasu-tools/core";
@@ -16,12 +15,7 @@ afterEach(cleanup);
 
 function setup(
   activeView: ActiveView,
-  {
-    systemNodeMetadata = new Map<string, NodeMetadata>(),
-    systemNodeMetadataByPath = new Map<string, NodeMetadata>(),
-    organizations = [] as OrganizationBlock[],
-    systems = [] as SystemNode[],
-  } = {},
+  { organizations = [] as OrganizationBlock[], systems = [] as SystemNode[] } = {},
 ) {
   const dispatch = vi.fn<() => void>();
   const navigateViewPath = vi.fn<(path: string[]) => void>();
@@ -31,8 +25,6 @@ function setup(
       deployTree: [],
       organizations,
       resolvedSystems: systems,
-      systemNodeMetadata,
-      systemNodeMetadataByPath,
       dispatch,
       navigateViewPath,
     }),
@@ -119,10 +111,8 @@ describe("useOutline — onActivateNode (double click drill)", () => {
   });
 
   it("system: drills to the row's own level", () => {
-    const systemNodeMetadataByPath = new Map<string, NodeMetadata>([
-      ["Sys.App", { kind: "service", viewPath: ["Sys", "App"] } as unknown as NodeMetadata],
-    ]);
-    const { result, dispatch, navigateViewPath } = setup("system", { systemNodeMetadataByPath });
+    const { systems } = Parser.parse("system Sys { service App {} }").value;
+    const { result, dispatch, navigateViewPath } = setup("system", { systems });
     act(() => result.current.onActivateNode("App", ["Sys"]));
     expect(dispatch).toHaveBeenCalledWith({
       type: "SET_HIGHLIGHTED_NODE",
@@ -132,17 +122,15 @@ describe("useOutline — onActivateNode (double click drill)", () => {
     expect(navigateViewPath).toHaveBeenCalledWith(["Sys", "App"]);
   });
 
-  it("system: navigates to an empty path when no candidate carries a viewPath", () => {
+  it("system: navigates to an empty path when the row is not in the tree", () => {
     const { result, navigateViewPath } = setup("system");
     act(() => result.current.onActivateNode("Unknown", []));
     expect(navigateViewPath).toHaveBeenCalledWith([]);
   });
 
   it("matrix: switches to the system view before drilling", () => {
-    const systemNodeMetadataByPath = new Map<string, NodeMetadata>([
-      ["Sys.App", { kind: "service", viewPath: ["Sys", "App"] } as unknown as NodeMetadata],
-    ]);
-    const { result, dispatch, navigateViewPath } = setup("matrix", { systemNodeMetadataByPath });
+    const { systems } = Parser.parse("system Sys { service App {} }").value;
+    const { result, dispatch, navigateViewPath } = setup("matrix", { systems });
     act(() => result.current.onActivateNode("App", ["Sys"]));
     expect(dispatch).toHaveBeenCalledWith({
       type: "SET_ACTIVE_VIEW",
@@ -153,14 +141,15 @@ describe("useOutline — onActivateNode (double click drill)", () => {
     expect(navigateViewPath).toHaveBeenCalledWith(["Sys", "App"]);
   });
 
-  // Every row against the metadata the root view compiles to, where the entry of
-  // the bare id is the client's.
+  // Every row against the tree the root view compiles to.
   it.each([
     ["Api", ["Shop"], ["Shop", "Api"]],
     ["Api", ["Admin"], ["Admin", "Api"]],
     ["Api", ["__unassigned__"], ["Api"]],
+    // Below the level on screen too (#3082).
+    ["Ord", ["Admin", "Api"], ["Admin", "Api", "Ord"]],
     // A usecase has no level of its own, and shares its id with one that does.
-    ["Api", ["Admin", "Api", "Ord"], ["Admin", "Api"]],
+    ["Api", ["Admin", "Api", "Ord"], ["Admin", "Api", "Ord"]],
     ["Buyer", ["Admin"], []],
     // Of infra, a top-level one has a level.
     ["DB", ["Admin"], []],
@@ -174,11 +163,8 @@ describe("useOutline — onActivateNode (double click drill)", () => {
       { diagramType: "system" },
     );
     if (compiled.diagramType !== "system") throw new Error("not a system diagram");
-    expect(compiled.nodeMetadata.get("Api")?.kind).toBe("client");
     const { result, navigateViewPath } = setup("system", {
       systems: compiled.systems,
-      systemNodeMetadata: compiled.nodeMetadata,
-      systemNodeMetadataByPath: compiled.nodeMetadataByPath,
     });
     act(() => result.current.onActivateNode(nodeId, ancestors));
     expect(navigateViewPath).toHaveBeenCalledWith(path);

@@ -127,9 +127,9 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › keyboard and touch routes into the focus canvas (#3057) › makes no lane a button on an edge's canvas, where a lane leads nowhere
 
-- [x] Outline でノードを選び、パレットでコマンドを実行し、Tab と Enter で辿る流れが、マウスを使わずに通る（下の階層へ降りる 1 手を除く。キーボードで降りる手段は #3082）
+- [x] Outline でノードを選び、パレットでコマンドを実行し、Tab と Enter で辿る流れが、マウスを使わずに通る（下の階層へは Outline の Enter で降りる。#3082）
 
-  > ✅ Automated — `packages/e2e/tests/at-3057-focus-canvas-keyboard-touch.spec.ts` › AT-3057 focus canvas from the keyboard › Outline, then the palette command, then Tab and Enter: no mouse past the setup
+  > ✅ Automated — `packages/e2e/tests/at-3057-focus-canvas-keyboard-touch.spec.ts` › AT-3057 focus canvas from the keyboard › Outline, then the palette command, then Tab and Enter: no mouse
 
 ## 手動確認
 

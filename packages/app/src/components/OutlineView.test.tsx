@@ -56,6 +56,26 @@ describe("OutlineView", () => {
     expect(props.onActivateNode).toHaveBeenCalledWith("Orders", ["Shop", "API"]);
   });
 
+  it("activates the node on Enter, once however long it is held (#3082)", () => {
+    const { props } = renderView();
+    const entry = screen.getByText("Orders").closest("button")!;
+    // `false`: the key's own click, which would select, is prevented.
+    expect(fireEvent.keyDown(entry, { key: "Enter" })).toBe(false);
+    expect(fireEvent.keyDown(entry, { key: "Enter", repeat: true })).toBe(false);
+    expect(props.onActivateNode).toHaveBeenCalledTimes(1);
+    expect(props.onActivateNode).toHaveBeenCalledWith("Orders", ["Shop", "API"]);
+    expect(props.onSelectNode).not.toHaveBeenCalled();
+  });
+
+  it.each([{ key: " " }, { key: "Enter", ctrlKey: true }, { key: "Enter", shiftKey: true }])(
+    "leaves %j to the browser (#3082)",
+    (init) => {
+      const { props } = renderView();
+      expect(fireEvent.keyDown(screen.getByText("Orders").closest("button")!, init)).toBe(true);
+      expect(props.onActivateNode).not.toHaveBeenCalled();
+    },
+  );
+
   it("passes an empty ancestor chain when a top-level node is activated", () => {
     const { props } = renderView();
     fireEvent.doubleClick(screen.getByText("Shop"));

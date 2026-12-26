@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { nodePathRefId, resolveTeamChain, withoutUnassignedSegment } from "@karasu-tools/core";
-import type { DeployBlock, NodeMetadata, OrganizationBlock, SystemNode } from "@karasu-tools/core";
+import type { DeployBlock, OrganizationBlock, SystemNode } from "@karasu-tools/core";
 import type { ActiveView } from "../state/app-reducer.js";
 import type { AppAction } from "../state/app-reducer.js";
 import { endDeepLinkRestore } from "../state/deep-link-restore.js";
@@ -13,9 +13,6 @@ interface UseOutlineArgs {
   deployTree: DeployBlock[];
   organizations: OrganizationBlock[];
   resolvedSystems: SystemNode[];
-  /** System AST node metadata, by id and by node path: which rows have a level to drill to. */
-  systemNodeMetadata: Map<string, NodeMetadata>;
-  systemNodeMetadataByPath: Map<string, NodeMetadata>;
   dispatch: (action: AppAction) => void;
   navigateViewPath: (path: string[]) => void;
 }
@@ -30,6 +27,28 @@ interface Outline {
 
 /** The kinds that open a level of their own wherever they are declared. */
 const LEVEL_KINDS: ReadonlySet<string> = new Set(["service", "domain", "client"]);
+/** The kinds that open one only at the top level, where no system draws them. */
+const TOP_LEVEL_KINDS: ReadonlySet<string> = new Set(["database", "queue", "storage"]);
+
+/**
+ * Whether the node at `row` opens a level of its own. Read from the tree, which
+ * holds the whole model: the metadata of a compile covers the level on screen
+ * alone, so a row deeper than that stopped halfway down (#3082).
+ */
+function hasLevel(nodes: readonly OutlineNode[], row: readonly string[]): boolean {
+  let node: OutlineNode | undefined;
+  let level = nodes;
+  for (const id of row) {
+    node = level.find((candidate) => candidate.id === id);
+    if (!node) return false;
+    level = node.children;
+  }
+  if (!node) return false;
+  return (
+    LEVEL_KINDS.has(node.kind) ||
+    (TOP_LEVEL_KINDS.has(node.kind) && withoutUnassignedSegment(row).length === 1)
+  );
+}
 
 /**
  * Derives the active view's outline tree and owns the select (highlight) /
@@ -41,8 +60,6 @@ export function useOutline({
   deployTree,
   organizations,
   resolvedSystems,
-  systemNodeMetadata,
-  systemNodeMetadataByPath,
   dispatch,
   navigateViewPath,
 }: UseOutlineArgs): Outline {
@@ -122,29 +139,10 @@ export function useOutline({
       } else {
         dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath });
       }
-      // By the row's path, not its id, which may name several nodes (#2935). The
-      // nodes of a level opened under the pseudo-system are keyed with it.
-      const hasLevel = (path: readonly string[]) => {
-        const own =
-          systemNodeMetadataByPath.get(modelPathRef(path)) ??
-          systemNodeMetadataByPath.get(nodePathRefId(path));
-        if (!own) return false;
-        if (LEVEL_KINDS.has(own.kind)) return true;
-        // Of the other kinds, a node the id index holds (top-level infra) has one.
-        const indexed = systemNodeMetadata.get(path[path.length - 1])?.viewPath;
-        return indexed !== undefined && modelPathRef(indexed) === modelPathRef(path);
-      };
-      while (row.length > 0 && !hasLevel(row)) row.pop();
+      while (row.length > 0 && !hasLevel(nodes, row)) row.pop();
       navigateViewPath(withoutUnassignedSegment(row));
     },
-    [
-      activeView,
-      dispatch,
-      navigateViewPath,
-      systemNodeMetadata,
-      systemNodeMetadataByPath,
-      organizations,
-    ],
+    [activeView, dispatch, navigateViewPath, nodes, organizations],
   );
 
   return { nodes, onSelectNode, onActivateNode };
