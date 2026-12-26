@@ -152,7 +152,7 @@ organization O { team T1 { owns Shop.Api } }`,
   it("rings the collapsed card in compare mode", async () => {
     const fs = new InMemoryFileSystemProvider();
     await fs.writeFile("/before.krs", `${FACETS}\n${TEAMS}`);
-    await fs.writeFile("/after.krs", `${FACETS}\n${TEAMS.replace('"member"', '"changed"')}`);
+    await fs.writeFile("/after.krs", `${FACETS}\n${TEAMS.replace("  A -> C\n", "")}`);
     const { svg } = await compileSystemDiff({
       beforeEntryPath: "/before.krs",
       afterEntryPath: "/after.krs",
@@ -162,5 +162,7 @@ organization O { team T1 { owns Shop.Api } }`,
       selectedFacets: ["pii"],
     });
     expect(ringsOf(svg, "T1 (2)")).toEqual(["pii"]);
+    expect(svg).toContain('data-diff-state="removed"');
+    expect(isDimmed(svg, "A", "C")).toBe(false);
   });
 });
