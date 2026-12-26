@@ -1,12 +1,11 @@
 import type { KrsEdge, KrsNode } from "../types/ast.js";
 import { edgeDiffKey, edgeKey, edgeKindKey } from "../view/edge-key.js";
-import { bareIdView, nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
+import { bareIdView, nodePathRefId } from "../parser/node-path.js";
 import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
 import {
   systemFrameKey,
   type DomainEdgeDetail,
   type GhostUser,
-  type RespelledEdge,
   type SystemFrameEdges,
   type ViewSlice,
 } from "../view/view-slice.js";
@@ -355,9 +354,8 @@ function diffImplicitEdgeDetails(
 }
 
 /**
- * The users of both sides, paired by path. A user of both has the key of the
- * after side: a domain that took or gave up its id gives it another key there
- * (#4345), and the edges of the before side are spelled with it to pair.
+ * The users of both sides. One user has one key on both, and no other card has it,
+ * as `extractComparedViews` keys them (#4346).
  */
 function diffGhostUsers(
   before: ViewSlice,
@@ -366,34 +364,17 @@ function diffGhostUsers(
   nodeDiffByPath: Map<string, NodeDiffMeta>,
   edgeDiff: Map<string, EdgeDiffMeta>,
 ): Pick<ViewSlice, "ghostUsers" | "ghostUserEdges"> {
-  const identity = (user: GhostUser): string => nodePathIdentityKey(user.path);
-  const afterKeys = new Map(after.ghostUsers.map((user) => [identity(user), user.key]));
-  const renamed = new Map<string, string>();
-  const beforeUsers = before.ghostUsers.map((user) => {
-    const key = afterKeys.get(identity(user)) ?? user.key;
-    renamed.set(user.key, key);
-    return { ...user, key };
-  });
+  const byKey = new Map(after.ghostUsers.map((user) => [user.key, user]));
+  for (const user of before.ghostUsers) if (!byKey.has(user.key)) byKey.set(user.key, user);
   const keyed = ({ node, key }: GhostUser): KrsNode => ({ ...node, id: key });
-  const users = [...after.ghostUsers, ...beforeUsers];
-  const pathOf = new Map(users.map((user) => [user.key, user.path]));
-  diffNodeArray(beforeUsers.map(keyed), after.ghostUsers.map(keyed), (key, meta) => {
+  diffNodeArray(before.ghostUsers.map(keyed), after.ghostUsers.map(keyed), (key, meta) => {
     nodeDiff.set(key, meta);
     // By path too, so a removed user keeps the style and the facets it had.
-    nodeDiffByPath.set(nodePathRefId(pathOf.get(key)!), meta);
-  });
-  const removed = beforeUsers.filter((user) => !afterKeys.has(identity(user)));
-  const containerId = before.containerNode?.id;
-  const keyOf = (id: string): string => (id === containerId ? id : (renamed.get(id) ?? id));
-  const beforeEdges = before.ghostUserEdges.map((edge): RespelledEdge => {
-    const from = keyOf(edge.from);
-    const to = keyOf(edge.to);
-    if (from === edge.from && to === edge.to) return edge;
-    return { ...edge, from, to, written: edge.written ?? edge };
+    nodeDiffByPath.set(nodePathRefId(byKey.get(key)!.path), meta);
   });
   return {
-    ghostUsers: [...after.ghostUsers, ...removed],
-    ghostUserEdges: diffEdgeArray(beforeEdges, after.ghostUserEdges, edgeDiff),
+    ghostUsers: [...byKey.values()],
+    ghostUserEdges: diffEdgeArray(before.ghostUserEdges, after.ghostUserEdges, edgeDiff),
   };
 }
 
@@ -477,6 +458,10 @@ function diffSystemFrames(
  * Aggregated implicit edges, ghost domains/systems, and resource label maps
  * are taken from `after` for now — refining their diff semantics is tracked
  * separately (see ADR-650).
+ *
+ * The ghosts of the two slices are taken as they are keyed. `extractComparedViews`
+ * keys them apart from the cards of both sides (#4346); slices extracted one by one
+ * may share an id between a card of one side and a ghost of the other.
  */
 export function diffSystemViewSlices(
   before: ViewSlice,

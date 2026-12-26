@@ -109,6 +109,14 @@ type: product
 
   > ✅ Automated — `packages/core/src/compile/service-view-shared-id.test.ts` › a user with the id of a domain of the service (#4345) › stays unchanged in a compare that adds the domain
 
+- [x] AT-T: compare のサービスビューで、サービスから消えた domain と、別のサービスに足された同じ id の domain は別々のカードで描かれ、線はそれぞれのカードにつながる
+
+  > ✅ Automated — `packages/core/src/compile/compare-shared-id.test.ts` › a removed domain with the id of a domain of another service (#4346) › draws both, each with its own edge
+
+- [x] AT-U: compare のサービスビューで、user と、もう一方の側のカードの id が同じでも別々のカードで描かれ、残っている user は変更なし、消えた user は削除と表示される
+
+  > ✅ Automated — `packages/core/src/compile/compare-shared-id.test.ts` › a user with the id of a card of the other side (#4346) › draws a removed user beside a domain of another service that is new here / keeps a user unchanged when a domain with its id is removed / tells a removed user from one whose key spells its quoted id
+
 ## 手動確認
 
 N/A — 自動テストですべて覆っている。判定は索引の中身・SVG 属性・compare の diff state・遷移後に描かれたノードで、実機を要しない。
