@@ -35,7 +35,7 @@ export function freeGhostKey(path: NodeIdPath, depth: number, taken: Set<string>
 export interface GhostKeys {
   /** The ids and keys no further ghost may have. */
   readonly taken: Set<string>;
-  /** The key of each user, by the identity of its path. */
+  /** The key of each user, by its path and its place among the users of that path. */
   readonly users: Map<string, string>;
 }
 

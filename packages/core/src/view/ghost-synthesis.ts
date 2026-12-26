@@ -256,12 +256,15 @@ export function synthesizeGhosts(
   // keeps its id, which its edges to the frame end on.
   const takenKeys = keys.taken;
   for (const id of [...childIds, containerId]) takenKeys.add(id);
-  // Users come first, so a user shares its bare id with no ghost.
+  // Users come before the other ghosts of this side. In a compare, the ghosts of the
+  // side that was keyed first come before both.
   const ghostUsers = users
     .filter((user) => connectedUserIds.has(nodeId(user)))
-    .map((node): GhostUser => {
+    .map((node, i, all): GhostUser => {
       const path = [...systemPath, nodeId(node)];
-      const identity = nodePathIdentityKey(path);
+      // An invalid model may declare one user twice; each has a card.
+      const nth = all.slice(0, i).filter((user) => nodeId(user) === nodeId(node)).length;
+      const identity = nodePathIdentityKey([...path, String(nth)]);
       const key = keys.users.get(identity) ?? freeGhostKey(path, 1, takenKeys);
       keys.users.set(identity, key);
       return { node, path, key };

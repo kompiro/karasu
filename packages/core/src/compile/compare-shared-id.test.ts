@@ -7,7 +7,7 @@ import { compileSystemDiff } from "./compile-diff.js";
  * a card beside the frame on one side may have the id of a card of the other (#4346).
  */
 
-async function compare(before: string, after: string) {
+async function compare(before: string, after: string, viewPath = ["Shop", "Sales"]) {
   const fs = new InMemoryFileSystemProvider();
   await fs.writeFile("/p/before.krs", before);
   await fs.writeFile("/p/after.krs", after);
@@ -15,7 +15,7 @@ async function compare(before: string, after: string) {
     beforeEntryPath: "/p/before.krs",
     afterEntryPath: "/p/after.krs",
     fs,
-    viewPath: ["Shop", "Sales"],
+    viewPath,
   });
   const all = (pattern: RegExp): string[] =>
     [...svg.matchAll(pattern)].map(([tag, id, to]) => {
@@ -54,6 +54,27 @@ describe("a removed domain with the id of a domain of another service (#4346)", 
   });
 });
 
+describe("a path without its system, where the systems change order (#4346)", () => {
+  it("keys the ghosts against the cards of the service that is drawn", async () => {
+    const admin = "system Admin { service Sales { domain Report {} } }";
+    const { svg, cards } = await compare(
+      `${admin}
+system Shop {
+  service Sales { domain Order {} domain Billing { label "Billing (old)" } }
+  service Finance {}
+}`,
+      `system Shop {
+  service Sales { domain Order { Order -> Shop.Finance.Billing } }
+  service Finance { domain Billing { label "Billing (new)" } }
+}
+${admin}`,
+      ["Sales"],
+    );
+    expect(svg).toContain(">Billing (old)<");
+    expect(cards).toEqual(["Billing removed", "Finance.Billing none", "Order unchanged"]);
+  });
+});
+
 describe("a user with the id of a card of the other side (#4346)", () => {
   const FINANCE = "service Finance { domain Buyer {} }";
 
@@ -87,6 +108,18 @@ describe("a user with the id of a card of the other side (#4346)", () => {
     expect(cards.filter((card) => card.endsWith(" removed"))).toHaveLength(1);
     expect(cards).toContain("Shop.Order unchanged");
     expect(edges.map((edge) => edge.split(" ").at(-1)).sort()).toEqual(["removed", "unchanged"]);
+  });
+});
+
+describe("one user declared twice, which the model reports (#4346)", () => {
+  it("keeps a card for each, the same on both sides", async () => {
+    const model = `system Shop {
+  user Buyer { label "one" } user Buyer { label "two" }
+  Buyer -> Sales
+  service Sales { domain Order {} }
+}`;
+    const { cards } = await compare(model, model);
+    expect(cards).toEqual(["Buyer unchanged", "Order unchanged", "Shop.Buyer unchanged"]);
   });
 });
 

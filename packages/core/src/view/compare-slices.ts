@@ -46,8 +46,13 @@ export function extractComparedViews(
 ): { before: ComparedSide; after: ComparedSide } {
   const beforeSystems = withUnassignedSystem(before);
   const afterSystems = withUnassignedSystem(after);
+  // The root's primary frame is built from the first system and carries the
+  // in-place expansion (#1921). Put after's first system first on the before
+  // side too, so both sides build that frame from the same system the same way
+  // and the diff pairs it by id (#3126, TPL-3126).
+  const beforeOrdered = withPrimaryFirst(beforeSystems, afterSystems[0]?.id);
   const ghostKeys = createGhostKeys([
-    ...cardIdsAt(beforeSystems, path),
+    ...cardIdsAt(beforeOrdered, path),
     ...cardIdsAt(afterSystems, path),
   ]);
   const sliceOf = (systems: SystemNode[], file: KrsFile) =>
@@ -55,11 +60,7 @@ export function extractComparedViews(
 
   // The after side takes its keys first, so a removed user is the one that gives way.
   const afterSlice = sliceOf(afterSystems, after);
-  // The root's primary frame is built from the first system and carries the
-  // in-place expansion (#1921). Put after's first system first on the before
-  // side too, so both sides build that frame from the same system the same way
-  // and the diff pairs it by id (#3126, TPL-3126).
-  const beforeSlice = sliceOf(withPrimaryFirst(beforeSystems, afterSystems[0]?.id), before);
+  const beforeSlice = sliceOf(beforeOrdered, before);
   return {
     before: { systems: beforeSystems, slice: beforeSlice },
     after: { systems: afterSystems, slice: afterSlice },
