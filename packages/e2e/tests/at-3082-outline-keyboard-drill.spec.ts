@@ -62,6 +62,7 @@ test("Space highlights and stays on the level (AT-B)", async ({ page }) => {
   await expect(card(page, "Shop.Api")).toBeVisible();
 });
 
+// Command `view.drillIntoHighlighted`.
 test("the palette opens the level of the highlighted node (AT-C)", async ({ page }) => {
   await row(page, /Api$/).nth(1).focus();
   await page.keyboard.press("Space");
