@@ -38,6 +38,10 @@ jobs:
     name: Deploy to Cloudflare Workers
     # GitHub-hosted: jobs that hold a deploy secret stay there (ADR-1890).
     runs-on: ubuntu-latest
+    # A hang would hold the concurrency group, and with it every later deploy.
+    timeout-minutes: 30
+    # By hand, another branch can only be tried with `dry_run`.
+    if: github.ref == 'refs/heads/main' || inputs.dry_run
     steps:
       - uses: actions/checkout@v7.0.1
 

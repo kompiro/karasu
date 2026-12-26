@@ -66,6 +66,13 @@ describe("karasu MCP server", () => {
     expect(logged.mock.calls).toEqual([['{"tool":"translate","error":"TypeError"}']]);
   });
 
+  it("counts the parts into the length of the model", async () => {
+    const parts = Array.from({ length: 3 }, () => " ".repeat(400_000));
+    const { text, isError } = await call("check", { krs: example, parts });
+    expect(isError).toBe(true);
+    expect(text).toContain("too long");
+  });
+
   it("logs nothing when a tool refuses its input", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     await call("check", { krs: "system {" });
