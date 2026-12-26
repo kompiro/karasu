@@ -29,6 +29,8 @@ interface Shown {
   svg: string;
   request?: NodeDetailsRequest | null;
   viewPath?: string[];
+  /** The level `svg` draws; the view path unless the diagram is behind it. */
+  svgViewPath?: string[];
   highlighted?: string;
   metadata?: Map<string, NodeMetadata>;
 }
@@ -41,7 +43,14 @@ function setup() {
     openLevel: vi.fn<() => void>(),
     done: vi.fn<() => void>(),
   });
-  const ui = ({ svg, request, viewPath = [], highlighted, metadata = METADATA }: Shown) => {
+  const ui = ({
+    svg,
+    request,
+    viewPath = [],
+    svgViewPath,
+    highlighted,
+    metadata = METADATA,
+  }: Shown) => {
     const path = highlighted ?? request?.nodePath ?? null;
     return (
       <StrictMode>
@@ -54,6 +63,7 @@ function setup() {
             nodeMetadata={new Map()}
             nodeMetadataByPath={metadata}
             viewPath={viewPath}
+            svgViewPath={svgViewPath}
             highlightedNodeId={path?.split(".").at(-1) ?? null}
             highlightedNodePath={path}
             detailsRequest={request}
@@ -94,7 +104,7 @@ it("shows the level of a node that is not on screen, and answers with the next d
   show({ svg: root, request: asked });
   expect(asked.openLevel).toHaveBeenCalledTimes(1);
   // The view path changes before the diagram does.
-  show({ svg: root, request: asked, viewPath: ["Admin", "Api"] });
+  show({ svg: root, request: asked, viewPath: ["Admin", "Api"], svgViewPath: [] });
   expect(asked.done).not.toHaveBeenCalled();
   show({ svg: card("Admin.Api.Audit"), request: asked, viewPath: ["Admin", "Api"] });
   expect(panel()?.textContent).toContain("Audit log");
@@ -112,6 +122,15 @@ it.each<[string, Partial<Shown>]>([
   show({ svg: root, request: asked, viewPath: ["Admin", "Api"], ...next });
   expect(asked.done).toHaveBeenCalled();
   expect(panel()).toBeNull();
+});
+
+it("waits for a level that was already on its way when the node was asked for", () => {
+  const { show, ask, root, panel } = setup();
+  const asked = ask("Admin.Api.Audit", ["Admin", "Api"]);
+  show({ svg: root, request: asked, viewPath: ["Admin", "Api"], svgViewPath: [] });
+  expect(asked.done).not.toHaveBeenCalled();
+  show({ svg: card("Admin.Api.Audit"), request: asked, viewPath: ["Admin", "Api"] });
+  expect(panel()?.textContent).toContain("Audit log");
 });
 
 it("ends the request when the reader has gone on to type", () => {

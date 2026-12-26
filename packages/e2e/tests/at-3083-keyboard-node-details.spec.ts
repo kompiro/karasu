@@ -21,6 +21,7 @@ system Admin {
     domain Audit {
       label "Audit log"
       description "Keeps every change."
+      entity Entry {}
     }
   }
 }
@@ -73,6 +74,67 @@ test("a node below the level on screen brings its level with it (AT-B)", async (
   await expect(card(page, "Admin.Api.Audit")).toHaveClass(/karasu-highlighted/);
   await page.keyboard.press("Escape");
   await expect(row(page, /Audit log$/)).toBeFocused();
+});
+
+test("a node asked for while its level is still opening is answered (AT-B)", async ({ page }) => {
+  await row(page, /Admin API$/).focus();
+  await page.keyboard.press("Enter");
+  await row(page, /Audit log$/).focus();
+  await page.keyboard.press("Shift+Enter");
+  await expect(panel(page, "Audit log")).toBeFocused();
+});
+
+test("the entity view left on for its domain does not stop it elsewhere (AT-B)", async ({
+  page,
+}) => {
+  await row(page, /Audit log$/).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Toggle entity view" }).focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator(".preview-pane--entity")).toBeVisible();
+  // The entity view covers the cards, so there the key highlights only.
+  await row(page, /Admin API$/).focus();
+  await page.keyboard.press("Shift+Enter");
+  await expect(row(page, /Admin API$/)).toHaveAttribute("aria-current", "true");
+  await expect(panel(page, "Admin API")).toHaveCount(0);
+
+  await row(page, /Shop API$/).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".preview-pane--entity")).toHaveCount(0);
+  await expect(panel(page, "Admin API")).toHaveCount(0);
+  await row(page, /Admin API$/).focus();
+  await page.keyboard.press("Shift+Enter");
+  await expect(panel(page, "Admin API")).toBeFocused();
+});
+
+test("the panel replaces the Relations canvas that covers it (AT-F)", async ({ page }) => {
+  await row(page, /Admin API$/).focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ControlOrMeta+Shift+P");
+  await page.getByRole("combobox", { name: "Search commands" }).fill("Show Relations");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".focus-canvas")).toBeVisible();
+  await row(page, /Admin API$/).focus();
+  await page.keyboard.press("Shift+Enter");
+  await expect(page.locator(".focus-canvas")).toHaveCount(0);
+  await expect(panel(page, "Admin API")).toBeFocused();
+});
+
+test("Escape returns to what had focus before the palette, without the Outline (AT-C)", async ({
+  page,
+}) => {
+  await row(page, /Admin API$/).focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ControlOrMeta+Shift+E");
+  await expect(page.locator(".outline-item")).toHaveCount(0);
+  const files = page.getByRole("button", { name: "Hide files" });
+  await files.focus();
+  await page.keyboard.press("ControlOrMeta+Shift+P");
+  await page.getByRole("combobox", { name: "Search commands" }).fill("Show Details of Highlighted");
+  await page.keyboard.press("Enter");
+  await expect(panel(page, "Admin API")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(files).toBeFocused();
 });
 
 // Command `view.showDetails`.

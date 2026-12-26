@@ -36,6 +36,8 @@ export function groupByAxis(groupBy: GroupByMode): Exclude<GroupByMode, "none"> 
 
 interface SystemViewData {
   svg: string;
+  /** The level `svg` draws. Behind `viewPath` while the next one compiles (#3083). */
+  svgViewPath?: readonly string[];
   diagnostics: Diagnostic[];
   viewPath: string[];
   breadcrumbItems: { id: string; label: string }[];

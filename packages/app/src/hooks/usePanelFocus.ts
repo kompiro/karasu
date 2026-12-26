@@ -1,6 +1,7 @@
 import { useLayoutEffect, type RefObject } from "react";
+import { paletteOrigin } from "../keyboard/palette-origin.js";
 
-/** The Outline row of the highlighted node, where a reader who used the palette came from. */
+/** The Outline row of the highlighted node, for a reader who was nowhere before the palette. */
 const outlineRow = () => document.querySelector<HTMLElement>('.outline-item[aria-current="true"]');
 
 /**
@@ -18,7 +19,7 @@ export function usePanelFocus(ref: RefObject<HTMLElement | null>, takesFocus: bo
       if (!panel.contains(document.activeElement)) return;
       const isPlace =
         before instanceof HTMLElement && before !== document.body && before.isConnected;
-      (isPlace ? before : outlineRow())?.focus();
+      (isPlace ? before : (paletteOrigin() ?? outlineRow()))?.focus();
     };
   }, [ref, takesFocus]);
 }

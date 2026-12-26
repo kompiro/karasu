@@ -26,6 +26,8 @@ export interface ActiveViewData {
   /** The open entry these findings belong to; `null` while its compile is pending (#3179). */
   settledEntryPath: string | null;
   viewPath: string[];
+  /** system: the level `svg` draws (#3083). */
+  svgViewPath?: readonly string[];
   breadcrumbItems: BreadcrumbItem[];
   /** Breadcrumb / drill navigation — undefined for deploy (no view path). */
   onBreadcrumbNavigate?: (path: string[]) => void;
@@ -131,6 +133,7 @@ export function selectActiveViewData(ctx: PreviewContextValue): ActiveViewData {
     case "matrix":
       return {
         svg: systemView.svg,
+        svgViewPath: systemView.svgViewPath,
         diagnostics: systemView.diagnostics,
         warnings: systemView.warnings,
         settledEntryPath: systemView.settledEntryPath,

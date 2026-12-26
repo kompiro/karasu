@@ -296,8 +296,9 @@ System / Deploy / Org が表す 3 つの次元については
   開く。コマンドパレットの **Drill Into Highlighted Node** は、ハイライト中のノードに同じ
   ことをする。**Shift+Enter** は、ノードの詳細パネル（説明・リンク・定義へのジャンプなど）を、
   フォーカスをパネルに移して開く。**Esc** で閉じると、フォーカスは元の場所に戻る。
-  コマンドパレットの **Show Details of Highlighted Node** も同じパネルを開く。詳細パネルを
-  出すのは System ビューだけで、Deploy と Org ではハイライトだけをする。
+  コマンドパレットの **Show Details of Highlighted Node** も同じパネルを開く。この方法で
+  開けるのは System ビューの図だけで、Deploy と Org や、エンティティビューか All Layers を
+  表示しているあいだは、ハイライトだけをする。
 
 編集ペインには **Settings** タブもあります。図 1 枚を超えて残る設定を置いています。
 **言語**・**テーマ**・**表示**です。

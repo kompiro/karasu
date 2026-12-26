@@ -43,6 +43,8 @@ interface PreviewPaneProps {
   viewPath?: string[];
   /** A node whose detail panel the keyboard asked for (#3083). */
   detailsRequest?: NodeDetailsRequest | null;
+  /** The level `svg` draws. Behind `viewPath` while the next one compiles. */
+  svgViewPath?: readonly string[];
   nodeMetadata: Map<string, NodeMetadata>;
   /**
    * Metadata keyed by a card's `data-node-path` (#2917). A click reads the
@@ -176,6 +178,7 @@ export function PreviewPane({
   nodeMetadata,
   nodeMetadataByPath = EMPTY_METADATA_BY_PATH,
   detailsRequest,
+  svgViewPath,
   onDrillDown,
   onContainerClick,
   onDeployButtonClick,
@@ -211,24 +214,30 @@ export function PreviewPane({
     diagramKey,
     fitRequest,
   });
-  const { detailPanel, setDetailPanel, openDetailPanel, calcAnchor, nodePanelMetadata } =
-    useDetailPanel({
-      containerRef,
-      svgRef,
-      svg,
-      viewPath,
-      nodeMetadata,
-      nodeMetadataByPath,
-      request: detailsRequest,
-      highlightedNodeId,
-      highlightedNodePath,
-    });
   const [edgeMenu, setEdgeMenu] = useState<EdgeContextMenuState | null>(null);
   // The focus canvas (#3031): what it has shown, oldest first. Empty when closed.
   const [focusTrail, setFocusTrail] = useState<Focus[]>([]);
   // Closing a canvas the command opened returns focus to the Outline entry
   // the reader selected: the palette input that had focus at open is gone.
   const [returnToOutline, setReturnToOutline] = useState(false);
+  const closeFocus = useCallback(() => {
+    setFocusTrail([]);
+    setReturnToOutline(false);
+  }, []);
+  const { detailPanel, setDetailPanel, openDetailPanel, calcAnchor, nodePanelMetadata } =
+    useDetailPanel({
+      containerRef,
+      svgRef,
+      svg,
+      svgViewPath: svgViewPath ?? viewPath,
+      viewPath,
+      nodeMetadata,
+      nodeMetadataByPath,
+      request: detailsRequest,
+      highlightedNodeId,
+      highlightedNodePath,
+      uncover: closeFocus,
+    });
   const focusOpen = focusTrail.length > 0;
   // The canvas covers the diagram, so "fit to screen" waits until it closes (#3883).
   useShowingSignal("focus-canvas", focusOpen);
@@ -287,8 +296,7 @@ export function PreviewPane({
   // should a later edit bring that back). Reset during render, from the value
   // that changed, rather than in an effect a render later.
   if (focusOpen && !focusShown) {
-    setFocusTrail([]);
-    setReturnToOutline(false);
+    closeFocus();
   }
 
   // The keyboard route to a node's focus canvas (#3057): the node highlighted
@@ -615,11 +623,6 @@ export function PreviewPane({
     highlightedNodePath,
     viewPath,
   );
-
-  const closeFocus = useCallback(() => {
-    setFocusTrail([]);
-    setReturnToOutline(false);
-  }, []);
 
   // The node panel's Relations button (#3057): the touch route to the focus
   // canvas. Counted the way the pill counts, so the number equals the lanes.

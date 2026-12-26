@@ -28,6 +28,8 @@ import {
 
 interface SystemViewState {
   svg: string;
+  /** The level `svg` draws. Behind `viewPath` while the next one compiles (#3083). */
+  svgViewPath: readonly string[];
   warnings: Warning[];
   diagnostics: Diagnostic[];
   nodeMetadata: Map<string, NodeMetadata>;
@@ -318,6 +320,7 @@ export function useSystemView(
     };
     const toState = (s: string): SystemViewState => ({
       svg: s,
+      svgViewPath: viewPath,
       warnings: sysBase.warnings,
       diagnostics,
       nodeMetadata: sysBase.nodeMetadata,
@@ -334,8 +337,8 @@ export function useSystemView(
     return {
       // The entry is part of it: another file with the same content must still
       // publish that it is the one now open (#3179), and so must the same file
-      // opened again (ADR-4289).
-      fingerprint: `${entryPath}\n${opening}\n${computeViewResultFingerprint({
+      // opened again (ADR-4289). So must another level that draws the same.
+      fingerprint: `${entryPath}\n${opening}\n${viewPathKey}\n${computeViewResultFingerprint({
         svg,
         warnings: sysBase.warnings,
         diagnostics,
@@ -356,6 +359,7 @@ export function useSystemView(
     currentKey,
     initialState: {
       svg: "",
+      svgViewPath: [],
       warnings: [],
       diagnostics: [],
       nodeMetadata: new Map(),
@@ -377,6 +381,7 @@ export function useSystemView(
     onError: (prev) => ({
       ...prev,
       diagnostics: [{ severity: "error", code: "app-project-compile-error", params: {} }],
+      svgViewPath: viewPath,
       settledEntryPath: entryPath,
       settledOpening: opening,
     }),

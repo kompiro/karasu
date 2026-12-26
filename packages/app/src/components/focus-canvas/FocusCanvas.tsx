@@ -75,7 +75,12 @@ export function FocusCanvas({
   });
   useEffect(() => {
     const before = document.activeElement;
+    const canvas = panelRef.current;
     return () => {
+      // Focus that has gone elsewhere (to the editor, or to a detail panel the
+      // keyboard opened over this canvas, #3083) stays there.
+      const now = document.activeElement;
+      if (now && now !== document.body && !canvas?.contains(now)) return;
       const target =
         before instanceof HTMLElement && before.isConnected ? before : returnFocusRef.current?.();
       target?.focus();

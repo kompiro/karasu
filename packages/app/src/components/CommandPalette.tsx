@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useCommandRegistry } from "../keyboard/command-context.js";
 import { useCommand } from "../keyboard/use-command.js";
+import { rememberPaletteOrigin } from "../keyboard/palette-origin.js";
 import type { Command } from "../keyboard/command-types.js";
 
 /** Id of the command that opens the palette — excluded from the palette's own list. */
@@ -30,11 +31,12 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const openPalette = useCallback(() => {
+    if (!open) rememberPaletteOrigin();
     setCommands(registry.getCommands());
     setQuery("");
     setSelectedIndex(0);
     setOpen(true);
-  }, [registry]);
+  }, [open, registry]);
 
   useCommand({
     id: PALETTE_COMMAND_ID,

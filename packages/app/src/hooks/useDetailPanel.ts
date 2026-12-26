@@ -21,12 +21,15 @@ interface UseDetailPanelArgs {
   containerRef: RefObject<HTMLElement | null>;
   svgRef: RefObject<HTMLElement | null>;
   svg: string;
+  svgViewPath: readonly string[];
   viewPath: readonly string[];
   nodeMetadata: ReadonlyMap<string, NodeMetadata>;
   nodeMetadataByPath: ReadonlyMap<string, NodeMetadata>;
   request: NodeDetailsRequest | null | undefined;
   highlightedNodeId: string | null | undefined;
   highlightedNodePath: string | null;
+  /** Clears what would cover a panel that the keyboard opens. */
+  uncover: () => void;
 }
 
 /** The preview's detail panel: which one is open, where, and what the keyboard asks to open. */
@@ -34,12 +37,14 @@ export function useDetailPanel({
   containerRef,
   svgRef,
   svg,
+  svgViewPath,
   viewPath,
   nodeMetadata,
   nodeMetadataByPath,
   request,
   highlightedNodeId,
   highlightedNodePath,
+  uncover,
 }: UseDetailPanelArgs) {
   const [detailPanel, setDetailPanel] = useState<DetailPanelState | null>(null);
   const focusRequests = useRef(0);
@@ -72,16 +77,18 @@ export function useDetailPanel({
       const nodeId = card.getAttribute("data-node-id");
       if (nodeId === null || card.hasAttribute("data-source-node-path")) return false;
       if (!metadataAt(nodeId, card.getAttribute("data-node-path"))) return false;
+      uncover();
       focusRequests.current += 1;
       openDetailPanel(nodeId, card, focusRequests.current);
       return true;
     },
-    [metadataAt, openDetailPanel],
+    [metadataAt, openDetailPanel, uncover],
   );
   useAnswerDetailsRequest({
     request,
     svgRef,
     svg,
+    svgViewPath,
     viewPath,
     highlightedNodeId,
     highlightedNodePath,

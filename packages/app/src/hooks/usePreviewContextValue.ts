@@ -28,6 +28,7 @@ interface UsePreviewContextValueArgs {
   system: Pick<
     SystemViewBundle,
     | "svg"
+    | "svgViewPath"
     | "diagnostics"
     | "warnings"
     | "settledEntryPath"
@@ -179,6 +180,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       onActiveViewChange: navigateActiveView,
       systemView: {
         svg: system.svg,
+        svgViewPath: system.svgViewPath,
         diagnostics: system.diagnostics,
         viewPath,
         breadcrumbItems,
@@ -282,6 +284,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       navigateViewPath,
       system.hasDeployDiagram,
       system.svg,
+      system.svgViewPath,
       system.diagnostics,
       system.warnings,
       system.settledEntryPath,
