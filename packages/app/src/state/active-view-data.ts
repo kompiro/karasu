@@ -139,6 +139,7 @@ export function selectActiveViewData(ctx: PreviewContextValue): ActiveViewData {
         onBreadcrumbNavigate: systemView.onBreadcrumbNavigate,
         highlightedNodeId: systemView.highlightedNodeId,
         highlightAttribute: systemView.highlightAttribute,
+        highlightedNodePath: systemView.highlightedNodePath,
         onClearHighlight: systemView.onClearHighlight,
         allLayersSvg: ctx.allLayersSvg,
         getDrillDownSvg: ctx.getDrillDownSvg,

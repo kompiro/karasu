@@ -110,7 +110,7 @@ export function useCrossNavigation({
       // decode it rather than look the text up as an id: `owns Shop.Api` would
       // otherwise land on a top-level `service "Shop.Api"` instead. The node id
       // is the last segment. The indexed path is used when the reference names
-      // it (the suffix rule); a qualified reference to another node of the id
+      // it by the suffix rule; a qualified reference to another node of the id
       // opens that one (#2935), and one that names none only switches views.
       const segments = parseNodePathRefId(ref);
       const nodeId = segments[segments.length - 1] ?? ref;

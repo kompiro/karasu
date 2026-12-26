@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import type { DisplayMode, FileSystemProvider } from "@karasu-tools/core";
+import type { DeclaredPath, DisplayMode, FileSystemProvider } from "@karasu-tools/core";
 import { AppShell } from "../components/AppShell.js";
 import { AppProvider, useAppContext } from "../state/app-context.js";
 import { CommandProvider } from "../keyboard/command-context.js";
@@ -21,6 +21,7 @@ import { SingleFileFileSystemProvider } from "./single-file-fs.js";
 import { ViewerToolbarSwitches } from "./ViewerToolbarSwitches.js";
 import { ViewerController, useViewerHostState } from "./viewer-controller.js";
 import type { HighlightAttribute } from "../state/app-reducer.js";
+import type { DeclaredAt } from "./vscode/protocol.js";
 
 /** Where a `source`-only submission lives in the viewer's in-memory project. */
 const VIEW_PATH = "/gallery/index.krs";
@@ -40,10 +41,10 @@ interface ViewerCommonOptions {
   /**
    * The host owns the editor (#3311): it is handed the node and the file that
    * defines it, and the detail panel's "Jump to editor" and Cmd/Ctrl+click are
-   * offered (ADR-177). Omitted, the viewer offers no jump. For a team or member,
-   * `orgPath` is its full path, organization first: the id may name several (#4237).
+   * offered (ADR-177). Omitted, the viewer offers no jump. The id may name several
+   * nodes, so `path` is the node's full path when the card names one (#4237, #2935).
    */
-  onRevealNode?: (nodeId: string, filePath: string, orgPath?: readonly string[]) => void;
+  onRevealNode?: (nodeId: string, filePath: string, path?: DeclaredPath) => void;
   /**
    * Opens an external link (a node's, an edge's or a facet's) instead of the
    * page navigating to it. Omitted, the link opens as a normal `target=_blank`.
@@ -96,8 +97,12 @@ export interface ViewerHandle {
   setTheme(theme: ThemePreference): void;
   setLocale(locale: Locale): void;
   setDisplayMode(mode: DisplayMode): void;
-  /** Highlights a node (`null` clears it), as the app does from the editor cursor. */
-  highlight(nodeId: string | null, attribute?: HighlightAttribute): void;
+  /**
+   * Highlights a node (`null` clears it), as the app does from the editor cursor.
+   * `declaredAt` says where the node is declared, which tells nodes of one id
+   * apart (#2935).
+   */
+  highlight(nodeId: string | null, attribute?: HighlightAttribute, declaredAt?: DeclaredAt): void;
   unmount(): void;
 }
 
@@ -108,7 +113,7 @@ interface ViewerProjectProps {
   controller: ViewerController;
   /** Resolves once the gallery's `source` is in `fs` (immediately for a host fs). */
   seeded: Promise<void>;
-  onRevealNode?: (nodeId: string, filePath: string, orgPath?: readonly string[]) => void;
+  onRevealNode?: (nodeId: string, filePath: string, path?: DeclaredPath) => void;
   readOnly?: boolean;
 }
 
@@ -166,21 +171,13 @@ function ViewerProject({ controller, seeded, onRevealNode, readOnly }: ViewerPro
     if (displayMode) dispatch({ type: "SET_DISPLAY_MODE", displayMode });
   }, [displayMode, dispatch]);
 
-  useEffect(() => {
-    if (!highlight) return;
-    dispatch({
-      type: "SET_HIGHLIGHTED_NODE",
-      nodeId: highlight.nodeId,
-      highlightAttribute: highlight.attribute,
-    });
-  }, [highlight, dispatch]);
-
   return (
     <AppShell
       entryPath={entryPath}
       hideEditor
       recompileRef={recompileRef}
       onRevealNode={onRevealNode}
+      hostHighlight={highlight}
       readOnly={readOnly}
       sourceRevision={filesRevision}
     />
@@ -296,7 +293,8 @@ export function mountViewer(container: HTMLElement, options: ViewerOptions): Vie
     setTheme: (theme) => controller.setTheme(theme),
     setLocale: (locale) => controller.setLocale(locale),
     setDisplayMode: (mode) => controller.setDisplayMode(mode),
-    highlight: (nodeId, attribute) => controller.highlight(nodeId, attribute),
+    highlight: (nodeId, attribute, declaredAt) =>
+      controller.highlight(nodeId, attribute, declaredAt),
     unmount: () => root.unmount(),
   };
 }

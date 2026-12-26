@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { nodePathRefId, parseNodePathRefId, synthesizeSharePayload } from "@karasu-tools/core";
+import { nodePathRefId, synthesizeSharePayload, type DeclaredPath } from "@karasu-tools/core";
 import { useEditorWidth } from "../hooks/useEditorWidth.js";
 import { useLatestRef } from "../hooks/useLatestRef.js";
 import type { SharePayload } from "../utils/inline-share.js";
@@ -26,6 +26,7 @@ import { useSnapshotAutoCapture } from "../hooks/useSnapshotAutoCapture.js";
 import { useBreadcrumbs } from "../hooks/useBreadcrumbs.js";
 import { useJumpToEditor } from "../hooks/useJumpToEditor.js";
 import { useCrossNavigation } from "../hooks/useCrossNavigation.js";
+import { useHostHighlight } from "../hooks/useHostHighlight.js";
 import { useViewSvg } from "../hooks/useViewSvg.js";
 import { useTheme } from "../theme/index.js";
 import { useStyleSource } from "../hooks/useStyleSource.js";
@@ -38,6 +39,8 @@ import { DiffModeBanner } from "./DiffModeBanner.js";
 import { DiagramViewShortcuts } from "./DiagramViewShortcuts.js";
 import { PreviewFocusShortcut } from "./PreviewFocusShortcut.js";
 import { displayRootFor } from "../utils/diagnostic-location.js";
+import { declaredPathOfCard } from "../utils/node-card.js";
+import type { ViewerHostState } from "../viewer/viewer-controller.js";
 import type { NodeMetadata } from "@karasu-tools/core";
 import type { FileSelectionStatus } from "../hooks/useFileSelection.js";
 
@@ -80,8 +83,11 @@ interface AppShellProps {
    * node's definition: it gets the node and the file that defines it, and the
    * detail panel's "Jump to editor" and Cmd/Ctrl+click are offered. Without it,
    * the jump goes to the app's own editor, and an editor-less mode has none.
+   * `path` is there when the card names one node (#2935).
    */
-  onRevealNode?: (nodeId: string, filePath: string, orgPath?: readonly string[]) => void;
+  onRevealNode?: (nodeId: string, filePath: string, path?: DeclaredPath) => void;
+  /** The node such a host asks to light, from its editor's cursor (#2935). */
+  hostHighlight?: ViewerHostState["highlight"];
   /** The host cannot write files yet: GUI writes (edge direction) are not offered. */
   readOnly?: boolean;
   /**
@@ -121,6 +127,7 @@ export function AppShell({
   onViewPasted,
   onFileChange,
   onRevealNode,
+  hostHighlight,
   readOnly,
   sourceRevision,
   displayRoot: hostDisplayRoot,
@@ -227,11 +234,15 @@ export function AppShell({
   // The defining file is looked up here, not by the host: the index is the
   // compile's, and the open file is the fallback for a node the index lacks.
   const nodeFileIndex = views.system.nodeFileIndex;
+  const nodeFileIndexByPath = views.system.nodeFileIndexByPath;
   const orgFileIndexByPath = views.org.orgFileIndexByPath;
   const fileOfNode = useCallback(
-    (nodeId: string, orgPath?: readonly string[]) =>
-      orgPath ? orgFileIndexByPath.get(nodePathRefId(orgPath)) : nodeFileIndex.get(nodeId),
-    [nodeFileIndex, orgFileIndexByPath],
+    (nodeId: string, path?: DeclaredPath) => {
+      if (!path) return nodeFileIndex.get(nodeId);
+      const byPath = path.tree === "org" ? orgFileIndexByPath : nodeFileIndexByPath;
+      return byPath.get(nodePathRefId(path.segments));
+    },
+    [nodeFileIndex, nodeFileIndexByPath, orgFileIndexByPath],
   );
   const { handleEditorReady, handleJumpToEditor } = useJumpToEditor({
     fileOfNode,
@@ -244,22 +255,40 @@ export function AppShell({
   const canJump = onRevealNode !== undefined || !hideEditor;
   const jumpToDefinition = useCallback(
     (nodeId: string, nodePath?: string | null) => {
-      // Only an org card's path starts with an organization.
-      const orgPath = activeView === "org" && nodePath ? parseNodePathRefId(nodePath) : undefined;
+      const path = declaredPathOfCard(
+        { activeView, viewPath, nodeId, nodePath },
+        nodeFileIndexByPath,
+      );
       if (!onRevealNode) {
-        void handleJumpToEditor(nodeId, orgPath);
+        void handleJumpToEditor(nodeId, path);
         return;
       }
-      const filePath = fileOfNode(nodeId, orgPath) ?? currentFilePath;
-      if (filePath) onRevealNode(nodeId, filePath, orgPath);
+      const filePath = fileOfNode(nodeId, path) ?? currentFilePath;
+      if (filePath) onRevealNode(nodeId, filePath, path);
     },
-    [activeView, onRevealNode, handleJumpToEditor, fileOfNode, currentFilePath],
+    [
+      activeView,
+      viewPath,
+      nodeFileIndexByPath,
+      onRevealNode,
+      handleJumpToEditor,
+      fileOfNode,
+      currentFilePath,
+    ],
   );
+
+  useHostHighlight({
+    highlight: hostHighlight,
+    nodeFileIndexByPath,
+    orgFileIndexByPath,
+    dispatch,
+  });
 
   const nav = useCrossNavigation({
     dispatch,
     teamPathIndex: views.teamPathIndex,
     orgNodePathIndex: views.org.nodePathIndex,
+    nodeFileIndexByPath,
     navigateViewPath,
   });
 

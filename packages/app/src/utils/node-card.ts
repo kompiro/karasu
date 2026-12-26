@@ -74,6 +74,25 @@ export function findNodeCard(
   );
 }
 
+/**
+ * The node a Cmd/Ctrl+click on `target` jumps to. A deploy card's `data-node-id`
+ * is its `<container>::<unit>` key, not a node id, so its container's realized
+ * node is taken instead (#2818, #2935); a composite key with no realized node
+ * has nothing to jump to.
+ */
+export function jumpTargetOf(target: Element): { nodeId: string; nodePath: string | null } | null {
+  const container = target.closest("[data-realized-node-id], [data-realized-node-path]");
+  const realizedPath = container?.getAttribute("data-realized-node-path") ?? null;
+  const realizedId = realizedPath
+    ? parseNodePathRefId(realizedPath).at(-1)
+    : container?.getAttribute("data-realized-node-id");
+  if (realizedId) return { nodeId: realizedId, nodePath: realizedPath };
+  const card = target.closest("[data-node-id]");
+  const cardId = card?.getAttribute("data-node-id");
+  if (!card || !cardId || cardId.includes("::")) return null;
+  return { nodeId: cardId, nodePath: card.getAttribute("data-node-path") };
+}
+
 interface CardOnScreen {
   activeView: ActiveView;
   viewPath: readonly string[];

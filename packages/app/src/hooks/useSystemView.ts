@@ -52,6 +52,8 @@ interface SystemViewState {
   /** Model-wide `<Parent>.<Child>` targets, for the CRUD matrix (#3794). */
   physicalTargets?: PhysicalTargetIndex;
   nodeFileIndex: Map<string, string>;
+  /** The same keyed by each node's full path, for the declarations of one id (#2935). */
+  nodeFileIndexByPath: Map<string, string>;
   /**
    * Per-node diff metadata when diff mode is active. `undefined` outside
    * diff mode, so consumers can treat presence as the diff-mode flag.
@@ -312,6 +314,7 @@ export function useSystemView(
       facetOverview: sysBase.facetOverview,
       systems: sysBase.systems,
       nodeFileIndex: sysBase.nodeFileIndex,
+      nodeFileIndexByPath: sysBase.nodeFileIndexByPath,
     };
     const toState = (s: string): SystemViewState => ({
       svg: s,
@@ -364,6 +367,7 @@ export function useSystemView(
       facetOverview: [],
       systems: [],
       nodeFileIndex: new Map(),
+      nodeFileIndexByPath: new Map(),
       compiledEntryPath: null,
       compiledOpening: -1,
       settledEntryPath: null,

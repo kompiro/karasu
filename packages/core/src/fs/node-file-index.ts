@@ -38,3 +38,14 @@ function fileIndex(fileOf: FileOf) {
   };
   return { index, file };
 }
+
+/** The two lookups of a node's defining file that a compile hands on. */
+export interface NodeFileIndexes {
+  nodeFileIndex: Map<string, string>;
+  nodeFileIndexByPath: Map<string, string>;
+}
+
+/** For a source with no path of its own, whose nodes come from no named file. */
+export function emptyNodeFileIndexes(): NodeFileIndexes {
+  return { nodeFileIndex: new Map(), nodeFileIndexByPath: new Map() };
+}

@@ -16,6 +16,7 @@ import type {
   CategoryId,
 } from "@karasu-tools/core";
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
+import { jumpTargetOf } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
@@ -53,8 +54,7 @@ interface PreviewPaneProps {
    * view. Hands over the node the container realizes (`data-realized-node-id`,
    * a bare node id the system view can match), or `null` when the container
    * carries none — a qualified or narrowed container (#2818, ADR-2714) still
-   * switches views. `data-realized-node-path` names the one node it realizes,
-   * whichever way it is written (#2935); with neither, nothing is highlighted.
+   * switches views. `data-realized-node-path` names its one node (#2935).
    */
   onContainerClick?: (realizedNodeId: string | null, realizedNodePath: string | null) => void;
   /** Called when user clicks the deploy button on a system node to cross-navigate to deploy view */
@@ -544,24 +544,8 @@ export function PreviewPane({
       // not, so it is checked before the click's other meanings. Every control
       // above is a button on the card, and keeps its own meaning.
       if ((e.metaKey || e.ctrlKey) && onJumpToEditor) {
-        // A deploy card's `data-node-id` is its `<container>::<unit>` key, not
-        // a node id; the container names the node it realizes (#2818). A
-        // composite key with no realized node has nothing to jump to.
-        const container = target.closest("[data-realized-node-id], [data-realized-node-path]");
-        const realizedPath = container?.getAttribute("data-realized-node-path");
-        const realizedId = realizedPath
-          ? parseNodePathRefId(realizedPath).at(-1)
-          : container?.getAttribute("data-realized-node-id");
-        const card = target.closest("[data-node-id]");
-        const cardId = card?.getAttribute("data-node-id");
-        const jumpNodeId = realizedId || (cardId && !cardId.includes("::") ? cardId : null);
-        if (jumpNodeId) {
-          onJumpToEditor(
-            jumpNodeId,
-            realizedId ? realizedPath : card?.getAttribute("data-node-path"),
-          );
-          return;
-        }
+        const jump = jumpTargetOf(target);
+        if (jump) return onJumpToEditor(jump.nodeId, jump.nodePath);
       }
 
       // Check for container click (deploy diagram cross-navigation)

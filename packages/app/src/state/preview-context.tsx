@@ -81,6 +81,8 @@ interface SystemViewData {
   onCollapseAllToggle?: () => void;
   highlightedNodeId?: string | null;
   highlightAttribute?: HighlightAttribute;
+  /** The model path of the highlighted node; tells two cards of one id apart (#2935). */
+  highlightedNodePath?: string | null;
   onClearHighlight?: () => void;
   /**
    * Per-node diff metadata when diff mode is active. Undefined outside

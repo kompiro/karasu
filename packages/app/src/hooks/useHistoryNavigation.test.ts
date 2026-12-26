@@ -1278,6 +1278,7 @@ describe("useHistoryNavigation", () => {
           dispatch,
           teamPathIndex: new Map(),
           orgNodePathIndex: nodePathIndex,
+          nodeFileIndexByPath: new Map(),
           navigateViewPath: nav.navigateViewPath,
         });
         useEffect(() => afterNav(state, dispatch));
