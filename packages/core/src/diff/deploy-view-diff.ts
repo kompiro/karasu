@@ -4,6 +4,7 @@ import type {
   DeployGhostEdge,
   DeployViewSlice,
 } from "../view/deploy-view-extract.js";
+import { alignContainerIds } from "./deploy-container-ids.js";
 import {
   pairEdgesOneByOne,
   type DiffState,
@@ -32,7 +33,7 @@ export interface DiffedDeployView {
    * `DiffedView.edges`.
    */
   edges: Map<string, EdgeDiffMeta>;
-  /** Diff state per container keyed by `serviceId` (Issue #750). */
+  /** Diff state per container keyed by its `serviceId` in {@link slice} (Issue #750). */
   containers: Map<string, DiffState>;
 }
 
@@ -149,7 +150,7 @@ function diffGhostEdges(
 /**
  * Produce a union DeployViewSlice of two deploy views plus per-element diff state.
  *
- * Containers are matched by `serviceId`, deploy units by their id within one
+ * Containers are matched by the node they realize (`alignContainerIds`), deploy units by their id within one
  * container (so a unit that moved is removed from one and added to the other), ghost edges
  * one by one by `edgeDiffKey` (endpoints, kind and label). The "after" elements appear first so the union layout reflects the
  * new structure; removed elements are appended in their original order so the
@@ -159,9 +160,10 @@ function diffGhostEdges(
  * the slices already extracted from the matching block id on each side.
  */
 export function diffDeployViewSlices(
-  before: DeployViewSlice,
-  after: DeployViewSlice,
+  beforeSlice: DeployViewSlice,
+  afterSlice: DeployViewSlice,
 ): DiffedDeployView {
+  const { before, after } = alignContainerIds(beforeSlice, afterSlice);
   const nodesByCard = new Map<string, NodeDiffMeta>();
   const cardsByUnit = new Map<string, NodeDiffMeta[]>();
   const record = (key: string, unitId: string, meta: NodeDiffMeta): void => {

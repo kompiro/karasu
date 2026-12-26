@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { compileDeployDiff } from "../compile/compile-diff.js";
+import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
+
+// #4370: the extractor spells a container `Api` while one container holds the
+// bare id and `S.Api` once two do, so an unchanged container has another id on
+// each side when a same-named one comes or goes beside it.
+
+const S = `system S { service Api {} service Web {} Web -> Api }`;
+const T = `system T { service Api {} }`;
+
+const model = (realizes: string, systems = `${S}\n${T}`) => `
+${systems}
+deploy P {
+  oci "w" { realizes ${realizes} }
+  oci "x" { realizes Web }
+}
+`;
+
+async function compare(before: string, after: string) {
+  const fs = new InMemoryFileSystemProvider();
+  await fs.writeFile("/b/index.krs", before);
+  await fs.writeFile("/a/index.krs", after);
+  const { svg, edgeDiff } = await compileDeployDiff({
+    beforeEntryPath: "/b/index.krs",
+    afterEntryPath: "/a/index.krs",
+    fs,
+  });
+  const states = (attribute: string) =>
+    [...svg.matchAll(new RegExp(`<g [^>]*${attribute}="([^"]*)"[^>]*>`, "g"))]
+      .map((m) => `${m[1]} ${/data-diff-state="([^"]*)"/.exec(m[0])?.[1]}`)
+      .filter((line) => !/^(Web|Web::x) /.test(line))
+      .sort();
+  return {
+    containers: states("data-container-id"),
+    cards: states("data-node-id"),
+    edges: [...svg.matchAll(/<g [^>]*data-edge-from="([^"]*)"[^>]*>/g)].map((m) => [
+      m[1],
+      /data-edge-to="([^"]*)"/.exec(m[0])?.[1],
+      /data-diff-state="([^"]*)"/.exec(m[0])?.[1],
+    ]),
+    edgeStates: [...edgeDiff.values()].map((meta) => meta.state),
+  };
+}
+
+describe("the deploy compare view pairs containers by the node they realize (#4370)", () => {
+  it.each([
+    ["a same-named container is added", "S.Api", "S.Api, T.Api", "added"],
+    ["a same-named container is removed", "S.Api, T.Api", "S.Api", "removed"],
+  ])("draws the untouched container once when %s", async (_name, before, after, state) => {
+    const drawn = await compare(model(before), model(after));
+    expect(drawn.containers).toEqual(["S.Api unchanged", `T.Api ${state}`]);
+    expect(drawn.cards).toEqual(["S.Api::w unchanged", `T.Api::w ${state}`]);
+    expect(drawn.edges).toEqual([["Web", "S.Api", "unchanged"]]);
+    expect(new Set(drawn.edgeStates)).toEqual(new Set(["unchanged"]));
+  });
+
+  it("tells two nodes apart that are both spelled by the bare id", async () => {
+    const drawn = await compare(model("S.Api"), model("T.Api"));
+    expect(drawn.containers).toEqual(["S.Api removed", "T.Api added"]);
+    expect(drawn.cards).toEqual(["S.Api::w removed", "T.Api::w added"]);
+    expect(drawn.edges).toEqual([["Web", "S.Api", "removed"]]);
+  });
+
+  it.each([
+    ["its system is renamed", model("Api", S), model("Api", S.replace("system S", "system R"))],
+    [
+      "it moves from the top level into a system",
+      model("Api", "service Api {}\nsystem S { service Web {} }"),
+      model("Api", "system S { service Api {} service Web {} }"),
+    ],
+    ["its bare ref starts to name two nodes", model("Api", S), model("Api")],
+    ["its bare ref stops naming two nodes", model("Api"), model("Api", S)],
+  ])("keeps one container when %s", async (_name, before, after) => {
+    const drawn = await compare(before, after);
+    expect(drawn.containers).toEqual(["Api unchanged"]);
+    expect(drawn.cards).toEqual(["Api::w unchanged"]);
+  });
+
+  it("keeps a broadcast container apart from the one node it shares an id with", async () => {
+    const units = (extra: string) => `
+${S}
+${T}
+deploy P {
+  oci "w" { realizes S.Api }
+  oci "x" { realizes Web }
+  ${extra}
+}
+`;
+    const drawn = await compare(units(`oci "all" { realizes Api }`), units(""));
+    expect(drawn.containers).toEqual(["Api removed", "S.Api unchanged"]);
+    expect(drawn.cards).toEqual(["Api::all removed", "S.Api::w unchanged"]);
+  });
+});
