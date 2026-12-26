@@ -121,7 +121,10 @@ export function createKarasuMcp({ html, hash }: View) {
           const kind = error instanceof Error ? error.name : typeof error;
           // eslint-disable-next-line no-console -- Workers Logs reads the console
           console.error(JSON.stringify({ tool: name, error: kind }));
-          return text(`${name} failed inside the karasu server. The model may be fine.`, true);
+          return text(
+            `${name} failed inside the karasu server. The input may be fine, or have a shape karasu does not expect.`,
+            true,
+          );
         }
       };
       server.registerTool(
@@ -178,19 +181,17 @@ export function createKarasuMcp({ html, hash }: View) {
       },
       async (input) =>
         withModel(input, async (krs) => {
+          if (krs.trim() === "") return text("Not drawn. The model is empty.", true);
           const findings = await checkModel(krs);
           if (countErrors(findings) > 0) {
             return text(`Not drawn. Fix the errors first.\n${formatFindings(findings, krs)}`, true);
           }
-          const outline = await outlineModel(krs);
-          if (!outline)
-            return text("Not drawn. The model has no system with anything in it.", true);
           const link = shareLink(krs);
           const closed = await closedDomains(krs);
           return text(
             [
               "Drawn for the user, if this host shows MCP Apps.",
-              outline,
+              await outlineModel(krs),
               ...(closed ? [closed] : []),
               link === undefined
                 ? "If the user sees no diagram, give them the .krs to open at https://karasu.kompiro.dev/ ."

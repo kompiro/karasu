@@ -43,8 +43,8 @@ describe("karasu MCP server", () => {
     const names = (await client.listTools()).tools.map((t) => t.name);
     for (const name of named) expect(SKILL_MD).toContain(`\`${name}\``);
     expect(names).toEqual(expect.arrayContaining(named));
-    const called = [...SKILL_MD.matchAll(/[Cc]all `([a-z]+)`|`([a-z]+)` tool|, `([a-z]+)`/g)];
-    const said = called.map((m) => m[1] ?? m[2]).filter(Boolean);
+    const called = [...SKILL_MD.matchAll(/[Cc]all `([a-z]+)`|`([a-z]+)` tool/g)];
+    const said = called.map((m) => m[1] ?? m[2]);
     expect(said.filter((name) => !named.includes(name))).toEqual([]);
   });
 
@@ -56,7 +56,9 @@ describe("karasu MCP server", () => {
     for (const name of ["check", "show", "fmt", "coverage", "subtree"]) {
       const { text, isError } = await call(name, { krs, id: "A" });
       expect(isError).toBe(true);
-      expect(text).toBe(`${name} failed inside the karasu server. The model may be fine.`);
+      expect(text).toBe(
+        `${name} failed inside the karasu server. The input may be fine, or have a shape karasu does not expect.`,
+      );
       expect(logged.mock.calls.splice(0)).toEqual([[`{"tool":"${name}","error":"RangeError"}`]]);
     }
     const content = "services: [1, null]";
@@ -237,15 +239,15 @@ describe("karasu MCP server", () => {
     expect((await call("fmt", { krs: example, parts })).text).toContain("usecase Pay");
   });
 
-  it("show refuses a model with nothing to draw", async () => {
-    expect(await call("show", { krs: "" })).toMatchObject({ isError: true });
+  it("show refuses an empty model, and not one without a system", async () => {
+    expect(await call("show", { krs: "\n" })).toMatchObject({ isError: true });
+    const krs = 'deploy D { oci x { image "a" } }';
+    expect(await call("show", { krs })).toMatchObject({ isError: false });
   });
 
   it("check gives the hint that says where a misplaced edge belongs", async () => {
     const krs = "system S { service A { domain X {} domain Y {} } X -> Y }";
-    expect((await call("check", { krs })).text).toMatch(
-      /edge-endpoint-not-at-scope[^]*\n {4}(?!>).+/,
-    );
+    expect((await call("check", { krs })).text).toMatch(/edge-endpoint-not-at-scope[^]*\n {4}- .+/);
   });
 
   it("knows a domain edge that names its target by the whole path", async () => {

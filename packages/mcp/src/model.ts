@@ -70,7 +70,7 @@ export function formatFindings(findings: readonly Finding[], krs: string): strin
     .slice(0, MAX_LISTED)
     .map(
       (f) =>
-        `${f.severity}[${f.id}] ${f.code}${f.line === undefined ? "" : ` at ${f.line}:${f.column}`}: ${f.message}${excerpt(f.line)}${(f.details ?? []).map((d) => `\n    ${d}`).join("")}`,
+        `${f.severity}[${f.id}] ${f.code}${f.line === undefined ? "" : ` at ${f.line}:${f.column}`}: ${f.message}${excerpt(f.line)}${(f.details ?? []).map((d) => `\n    - ${d}`).join("")}`,
     );
   const more = findings.length - lines.length;
   return [
