@@ -330,12 +330,14 @@ export function renderFromLayout(
   const ghostNodeParts: string[] = [];
   const normalNodeParts: string[] = [];
   // The deploy layout encodes per-container instances as `containerId::unitId`
-  // (the map `nodeId`), but both resolved styles and diff metadata are keyed by
-  // the bare unit id — `layoutNode.id`, the original AST id (Issue #735 / #1666).
+  // (the map `nodeId`), but resolved styles are keyed by the bare unit id —
+  // `layoutNode.id`, the original AST id (Issue #735 / #1666).
   // So the lookups below fall back to `layoutNode.id`, which lets deploy units
   // pick up their resolved style — notably the Icon Mode `shape: url(...)`,
   // without which they hit `defaultNodeStyle` and never render an icon. For
   // system-view nodes `layoutNode.id === nodeId`, so the fallback is a no-op.
+  // Diff state is per card, so it is looked up by `nodeId` first: the bare id
+  // may be another card's key, that of the same unit drawn unclassified (#4355).
   // The element id — `data-node-id` and every per-node lookup keyed by it — is
   // the Map key only where the layout says the key is the identity (deploy,
   // `nodeIdentity: "key"`). Otherwise it is the node's own bare id: the
@@ -360,12 +362,12 @@ export function renderFromLayout(
         : undefined;
     const diffMeta = byPath
       ? byPath.get(nodePathRefId(layoutNode.path!))
-      : (options?.nodeDiffMeta?.get(layoutNode.id) ?? options?.nodeDiffMeta?.get(nodeId));
+      : (options?.nodeDiffMeta?.get(nodeId) ?? options?.nodeDiffMeta?.get(layoutNode.id));
     const diffState = byPath
       ? diffMeta?.state
       : (diffMeta?.state ??
-        options?.nodeDiffState?.get(layoutNode.id) ??
-        options?.nodeDiffState?.get(nodeId));
+        options?.nodeDiffState?.get(nodeId) ??
+        options?.nodeDiffState?.get(layoutNode.id));
     const rendered = layoutNode.tags?.includes(CATEGORY_STUB_TAG)
       ? renderCategoryStub(
           layoutNode,
