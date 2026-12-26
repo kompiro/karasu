@@ -48,8 +48,8 @@ function levelOfViewTargeted(type: ViewType): string {
 /**
  * A pane is hidden by the condition that another view is shown, never by a plain
  * `.krs-pane { display: none }`: svgo moves a rule that matches one element onto
- * that element and then deletes what it hides, so a one-view bundle came out
- * empty.
+ * that element and then deletes what it hides, so a bundle of one view came out
+ * empty. (`.krs-view` still has such a rule, which empties a bundle of one level: #4286.)
  */
 function buildAllViewsCss(palette: DiagramPalette, opensOn: ViewType): string {
   const views = VIEW_TYPES.map(({ type }) => ({ type, targeted: levelOfViewTargeted(type) }));

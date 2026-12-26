@@ -164,11 +164,12 @@ describe("karasu render output through the svgo pipeline", () => {
   );
 
   // svgo moves a rule that matches one element onto it, then deletes what that
-  // hides: a plain `.krs-pane { display: none }` empties a one-view bundle.
+  // hides: a plain `.krs-pane { display: none }` empties a bundle of one view.
+  // A bundle of one level is still emptied (#4286).
   it.each([
     ["system", "system S { service A { domain D { usecase U {} } } }", "A"],
     ["org", "organization O { team T { team Sub {} } }", "T"],
-  ])("keeps the only view of a one-view bundle: %s", async (view, krs, node) => {
+  ])("keeps the only view of a bundle with several levels: %s", async (view, krs, node) => {
     const krsPath = join(tmpDir, "one-view.krs");
     writeFileSync(krsPath, krs);
     const optimized = optimize(await renderToString(krsPath), { multipass: true }).data;

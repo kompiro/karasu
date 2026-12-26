@@ -113,7 +113,7 @@ organization Acme {
 > ✅ Automated — `packages/e2e/tests/at-0041-all-views-bundled-svg.spec.ts` › `without a system, opens on the first view with content (#4353)`
 
 - [x] The comparison bundle (`karasu diff`) opens by the same rule
-> ✅ Automated — `packages/core/src/renderer/drill-down-svg.test.ts` › `opens on the first view given: %s`
+> ✅ Automated — `packages/core/src/renderer/drill-down-svg.test.ts` › `opens on the first view given: %s`, and `packages/core/src/index.test.ts` › `skips a view whose blocks are all empty: %s`
 
 - [x] The three tabs fit the canvas even when the diagram is narrower than the tab bar (icon mode)
 > ✅ Automated — `packages/core/src/renderer/drill-down-svg.test.ts` › `is at least as wide as its tab bar (#4353)`

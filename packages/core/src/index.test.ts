@@ -482,6 +482,51 @@ system "EC" {
     expect(result.svg).toContain('data-diff-state="added"');
   });
 
+  // #4353: an empty block has nothing to open the bundle on.
+  it.each([
+    ["system", "system S {}"],
+    ["deploy", "deploy P {}"],
+  ])("skips a view whose blocks are all empty: %s", async (_view, empty) => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile("/before.krs", `${empty}\norganization O { team T {} }`);
+    await fs.writeFile("/after.krs", `${empty}\norganization O { team T {} team U {} }`);
+
+    const result = await buildAllViewsSvgDiffProject({
+      beforeEntryPath: "/before.krs",
+      afterEntryPath: "/after.krs",
+      fs,
+    });
+
+    expect(Object.keys(result.views)).toEqual(["org"]);
+  });
+
+  it.each([
+    [
+      "a later system has a node",
+      "system S {}\nsystem Shop { service Web {} }",
+      "system S {}\nsystem Shop { service Web {} service Api {} }",
+      'data-node-id="Api"',
+    ],
+    [
+      "an empty system is added",
+      "system A {}",
+      "system A {}\nsystem B {}",
+      'data-container-id="B"',
+    ],
+  ])("keeps the system view when %s", async (_name, before, after, drawn) => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile("/before.krs", before);
+    await fs.writeFile("/after.krs", after);
+
+    const result = await buildAllViewsSvgDiffProject({
+      beforeEntryPath: "/before.krs",
+      afterEntryPath: "/after.krs",
+      fs,
+    });
+
+    expect(result.svg).toContain(drawn);
+  });
+
   it("skips deploy tab when neither side has a deploy block", async () => {
     const fs = new InMemoryFileSystemProvider();
     await fs.writeFile("/before.krs", SYSTEM_ONLY);

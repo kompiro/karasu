@@ -800,9 +800,9 @@ export interface BundledDiffCompileResult {
  * with CSS-only tab navigation.
  *
  * Views that don't apply on either side are skipped:
- * - deploy: omitted when neither side has a deploy block
+ * - deploy: omitted when neither side draws a deploy unit
  * - org:    omitted when neither side has any team
- * - system: omitted when neither side has any system / service / domain
+ * - system: omitted when there is no node, and no second system to draw a frame for
  *
  * Mirrors `buildAllViewsSvgProject` (the non-diff bundled variant) but
  * composes `compile{System,Deploy,Org}Diff` outputs instead of fresh renders.
@@ -821,17 +821,17 @@ export async function buildAllViewsSvgDiffProject(
   const before = beforeResolved.krsFile;
   const after = afterResolved.krsFile;
 
+  // A view applies when it draws something: the bundle opens on the first one,
+  // and an empty block would open it blank (#4353). Two systems draw their frames.
+  const sides = [before, after];
+  const systems = sides.flatMap(withUnassignedSystem);
   const hasSystem =
-    before.systems.length > 0 ||
-    after.systems.length > 0 ||
-    before.services.length > 0 ||
-    after.services.length > 0 ||
-    before.domains.length > 0 ||
-    after.domains.length > 0;
-  const hasDeploy = before.deploys.length > 0 || after.deploys.length > 0;
-  const hasOrg =
-    (before.organizations?.flatMap((o) => o.teams).length ?? 0) > 0 ||
-    (after.organizations?.flatMap((o) => o.teams).length ?? 0) > 0;
+    systems.some((s) => s.children.length > 0) || new Set(systems.map((s) => s.id)).size > 1;
+  const hasDeploy = sides.some((side) => {
+    const view = extractModelDeployView(side);
+    return view.containers.length > 0 || view.unclassifiedUnits.length > 0;
+  });
+  const hasOrg = sides.some((side) => side.organizations.some((o) => o.teams.length > 0));
 
   const compileOpts = {
     beforeEntryPath,
