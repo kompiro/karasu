@@ -8,19 +8,19 @@ applicable_to:
   - "repo のディレクトリ構成を前提にした相対リンクを持つ文書が、別の場所（インストール先・レジストリのページ）で読まれる経路"
   - "原本とコピーの一致を drift ガードで保証している同梱物"
 known_consumers:
-  - karasu-skills-reference
+  - karasu-cli-reference
   - vscode-marketplace-readme
 discovered_from:
   - issue: "#3103"
   - issue: "#1779"
-  - root_cause_file: "scripts/lint/skill-reference-bundle-sync.ts"
+  - root_cause_file: "packages/cli/scripts/stage-reference.ts"
 related_to:
   - TPL-1681
   - TPL-2254
 topic: build
 scope:
   packages:
-    - skills
+    - cli
     - vscode
 ---
 
@@ -49,10 +49,11 @@ repo の文書を配布物に入れる仕組みを追加・変更するとき:
 
 ## 既知の対処パターン
 
-- **コピーするときに書き換え、drift ガードは書き換えた原本と比べる**（#3103）。`skill-reference-bundle-sync.ts` の `bundledContent` が、同梱している原本を指すリンクを兄弟のコピーへ、それ以外を `https://github.com/kompiro/karasu/blob/main/<path>` へ書き換える。比較は文字列の一致のまま保てる
-- **同梱物のリンクを実際に解決する柵を置く**。`skill-reference-bundle-sync.test.ts` の「links in the bundled copies」は、同梱物の全リンクが同梱ディレクトリの中か、repo に実在するファイルの GitHub URL を指すことを確かめる。書き換え前のコピーで落ちることを確認した
+- **コピーするときに書き換える**（#3103、#3015）。CLI の build が使う `stage-reference.ts` の `bundledContent` が、同梱している原本を指すリンクを隣のファイルへ、それ以外を `https://github.com/kompiro/karasu/blob/main/<path>` へ書き換える。#3103 では skill の中の写しを repo に置き、drift ガードが書き換えた原本と比べていた。#3015 で写しをやめ、build のたびに原本から作るので、比べる相手が無くなった
+- **書き換えたリンクを実際に解決する柵を置く**。`cli-reference-links.ts` は、書き換えた後の全リンクが同梱の中か、repo に実在するファイルの GitHub URL を指すことを確かめる。docs だけの PR がリンク先を消すと落ちるよう、`reference-docs-check.yml` でも走る
 - **README の画像は絶対 URL で書く**（#1779）。レジストリが相対パスの基点を repo のサブディレクトリとして解釈しない
 
 ## 関連テスト
 
-- `scripts/lint/skill-reference-bundle-sync.test.ts`（`bundledContent()` の単体テストと、同梱物のリンクを解決する柵）
+- `packages/cli/scripts/stage-reference.test.ts`（`bundledContent()` の単体テスト）
+- `scripts/lint/cli-reference-links.test.ts`（書き換えたリンクを解決する柵）

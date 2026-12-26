@@ -100,6 +100,8 @@ function baseArgs(fs: InMemoryFileSystemProvider) {
     entryPath: ENTRY,
     fs,
     viewPath: [] as string[],
+    viewResets: 0,
+    autoSwitches: 0,
     selectedDeployBlockId: null,
     highlightedNodeId: null,
     displayMode: "shape" as const,

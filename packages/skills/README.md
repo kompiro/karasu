@@ -43,6 +43,11 @@ version the skill was written for, and asks you to update karasu when it is
 older. A newer karasu is fine. It then reads `karasu capabilities --json` and
 switches to the replacement of any command the CLI has renamed since.
 
+## Docs
+
+The skills read the `.krs` docs from the CLI with `karasu reference`, so the
+grammar they follow is the one your karasu accepts.
+
 ## License
 
 Apache-2.0

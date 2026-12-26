@@ -28,7 +28,7 @@ assumptions:
   - "grep: packages/cli/package.json :: \"karasu-skills\": \"workspace:\\*\""
   - "grep: packages/cli/src/index.ts :: \\.command\\(\"check <file>\"\\)"
   - "file: packages/cli/src/author-pipeline.e2e.test.ts"
-  - "file: scripts/lint/skill-reference-bundle-sync.ts"
+  - "file: packages/cli/scripts/stage-reference.ts"
 ---
 
 # ADR-2901: AI authoring は利用者のエージェントセッションと karasu CLI skill で行い、skill は karasu-skills パッケージから plugin と karasu skill install の両方で配る

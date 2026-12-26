@@ -9,6 +9,7 @@ related_to:
   - ADR-29
   - ADR-309
   - ADR-4241
+  - ADR-4289
 scope:
   packages:
     - app
