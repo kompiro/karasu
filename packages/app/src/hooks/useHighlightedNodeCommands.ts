@@ -1,3 +1,4 @@
+import { withoutUnassignedSegment } from "@karasu-tools/core";
 import { useCommand } from "../keyboard/use-command.js";
 import type { OutlineNode } from "../components/OutlineView.js";
 import type { ActiveView, HighlightAttribute } from "../state/app-reducer.js";
@@ -17,20 +18,31 @@ interface HighlightedNodeCommandsArgs {
   onShowDetails: (nodeId: string, ancestorIds: string[]) => void;
 }
 
-/** The ancestors of the first row of `nodeId` that `isNode` accepts. */
-function ancestorsOf(
+/** The ancestors of every row of `nodeId`, in the order of the tree. */
+function rowsOf(
   nodes: readonly OutlineNode[],
   nodeId: string,
-  isNode: (ancestors: string[]) => boolean,
   ancestors: string[] = [],
-): string[] | null {
-  for (const node of nodes) {
-    const row = [...ancestors, node.id];
-    if (node.id === nodeId && isNode(ancestors)) return ancestors;
-    const found = ancestorsOf(node.children, nodeId, isNode, row);
-    if (found) return found;
-  }
-  return null;
+): string[][] {
+  return nodes.flatMap((node) => [
+    ...(node.id === nodeId ? [ancestors] : []),
+    ...rowsOf(node.children, nodeId, [...ancestors, node.id]),
+  ]);
+}
+
+/**
+ * The row of a highlight without a path (from a link). The preview lights the
+ * node of the id that the level on screen draws, so the row that shares the most
+ * of the open path is taken, then the shallowest: a resource's card stands one
+ * level above its row, and a user's outside an opened service below it.
+ */
+function rowOnScreen(rows: string[][], viewPath: readonly string[]): string[] | undefined {
+  const shared = (row: readonly string[]) => {
+    const path = withoutUnassignedSegment(row);
+    const end = viewPath.findIndex((segment, i) => segment !== path[i]);
+    return end === -1 ? viewPath.length : end;
+  };
+  return [...rows].sort((a, b) => shared(b) - shared(a) || a.length - b.length)[0];
 }
 
 /**
@@ -53,17 +65,11 @@ export function useHighlightedNodeCommands({
   const onRow = (act: (nodeId: string, ancestorIds: string[]) => void) => {
     if (activeView === "deploy" || highlightedNodeId === null) return;
     if (highlightAttribute !== "data-node-id") return;
-    const find = (isNode: (ancestors: string[]) => boolean) =>
-      ancestorsOf(nodes, highlightedNodeId, isNode);
-    // A highlight from a link carries no path: the preview lights the node of
-    // the id on the level on screen, so that row comes before any other.
-    const level = modelPathRef(viewPath);
+    const rows = rowsOf(nodes, highlightedNodeId);
     const ancestors =
-      highlightedNodePath !== null
-        ? find((row) => modelPathRef([...row, highlightedNodeId]) === highlightedNodePath)
-        : (find((row) =>
-            viewPath.length === 0 ? row.length === 1 : modelPathRef(row) === level,
-          ) ?? find(() => true));
+      highlightedNodePath === null
+        ? rowOnScreen(rows, viewPath)
+        : rows.find((row) => modelPathRef([...row, highlightedNodeId]) === highlightedNodePath);
     if (ancestors) act(highlightedNodeId, ancestors);
   };
   useCommand({

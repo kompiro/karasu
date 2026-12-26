@@ -14,8 +14,12 @@ const node = (id: string, ...children: OutlineNode[]): OutlineNode => ({
   children,
 });
 const NODES = [
-  node("Shop", node("Api")),
-  node("Admin", node("Api", node("Ord"))),
+  node("Shop", node("Buyer"), node("Api")),
+  node(
+    "Admin",
+    node("Buyer"),
+    node("Api", node("Ord", node("Pay", node("T"))), node("Bill", node("Send", node("T")))),
+  ),
   node("__unassigned__", node("Parked", node("Part"))),
 ];
 
@@ -71,6 +75,11 @@ it("prefers the row on the level on screen, where the preview lights a link's no
   const nodes = (viewPath: string[]) => drill("Api", null, "data-node-id", { viewPath });
   expect(nodes(["Admin"])).toEqual([["Api", ["Admin"]]]);
   expect(nodes(["Gone"])).toEqual([["Api", ["Shop"]]]);
+  // Cards drawn away from their row: a resource beside its usecase, a user beside the frame.
+  const at = (id: string) =>
+    drill(id, null, "data-node-id", { viewPath: ["Admin", "Api", "Bill"] })[0][1];
+  expect(at("T")).toEqual(["Admin", "Api", "Bill", "Send"]);
+  expect(at("Buyer")).toEqual(["Admin"]);
 });
 
 it("does nothing in the deploy view, where the first block's unit of the id would open", () => {

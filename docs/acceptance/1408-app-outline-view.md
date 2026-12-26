@@ -66,6 +66,6 @@
 
 - [ ] Outline ノードをシングルクリックすると、現在の viewPath 内に描画されていればプレビューの該当ノードがハイライトされる
 - [ ] Outline ノードをダブルクリックすると、プレビューが drill-down してから該当ノードがハイライトされる
-- [ ] service / domain / infra ノードのダブルクリックでそのノードの中（子の図）に潜る
-- [ ] usecase / resource など leaf ノードのダブルクリックで、`viewPath` を持つ最も近い祖先の図に移動し leaf がハイライトされる
+- [ ] service / domain と、中にノードのある usecase / infra のダブルクリックで、そのノードの中（子の図）に潜る（#3082）
+- [ ] resource や中が空の usecase など leaf ノードのダブルクリックで、中を開ける最も近い祖先の図に移動し leaf がハイライトされる
 - [ ] deploy / org ビュー表示中に Outline ノードを操作すると system ビューに切り替わる

@@ -13,7 +13,7 @@ import {
 import type { NodeMetadata } from "@karasu-tools/core";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "../i18n/index.js";
-import { usePanelFocus } from "../hooks/usePanelFocus.js";
+import { usePanelFocus, type PanelFocus } from "../hooks/usePanelFocus.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 
 interface NodeDetailPanelProps {
@@ -23,7 +23,7 @@ interface NodeDetailPanelProps {
   anchorY: number;
   onClose: () => void;
   /** Opened from the keyboard: focus moves in, and back on close (#3083). */
-  takesFocus?: boolean;
+  focus?: PanelFocus;
   /** Called when user navigates to deploy view from this panel */
   onNavigateToDeploy?: (serviceId: string) => void;
   /** Called when user navigates to org view from this panel */
@@ -68,7 +68,7 @@ export function NodeDetailPanel({
   anchorX,
   anchorY,
   onClose,
-  takesFocus = false,
+  focus,
   onNavigateToDeploy,
   onNavigateToOrg,
   onJumpToEditor,
@@ -78,7 +78,7 @@ export function NodeDetailPanel({
   const { t } = useTranslation();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  usePanelFocus(panelRef, takesFocus);
+  usePanelFocus(panelRef, focus);
   const descriptionHtml = useMemo(() => {
     if (!metadata.description) return "";
     const raw = marked.parse(metadata.description, { async: false }) as string;

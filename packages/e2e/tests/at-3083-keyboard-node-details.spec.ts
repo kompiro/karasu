@@ -84,6 +84,25 @@ test("a node asked for while its level is still opening is answered (AT-B)", asy
   await expect(panel(page, "Audit log")).toBeFocused();
 });
 
+test("the panel does not open over what the reader has gone on to do (AT-B)", async ({ page }) => {
+  await row(page, /Admin API$/).focus();
+  await page.keyboard.press("Enter");
+  await row(page, /Audit log$/).focus();
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.press("Tab");
+  await expect(card(page, "Admin.Api.Audit")).toHaveClass(/karasu-highlighted/);
+  await expect(panel(page, "Audit log")).toHaveCount(0);
+});
+
+test("from the CRUD view the System view opens with the panel (AT-B)", async ({ page }) => {
+  await page.getByRole("tab", { name: /CRUD/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(card(page, "Admin.Api")).toHaveCount(0);
+  await row(page, /Audit log$/).focus();
+  await page.keyboard.press("Shift+Enter");
+  await expect(panel(page, "Audit log")).toBeFocused();
+});
+
 test("the entity view left on for its domain does not stop it elsewhere (AT-B)", async ({
   page,
 }) => {
@@ -129,6 +148,11 @@ test("Escape returns to what had focus before the palette, without the Outline (
   await expect(page.locator(".outline-item")).toHaveCount(0);
   const files = page.getByRole("button", { name: "Hide files" });
   await files.focus();
+  await page.keyboard.press("ControlOrMeta+Shift+P");
+  await page.getByRole("combobox", { name: "Search commands" }).fill("Show Details of Highlighted");
+  await page.keyboard.press("Enter");
+  await expect(panel(page, "Admin API")).toBeFocused();
+  // Once more from inside the panel: the new one returns to the same place.
   await page.keyboard.press("ControlOrMeta+Shift+P");
   await page.getByRole("combobox", { name: "Search commands" }).fill("Show Details of Highlighted");
   await page.keyboard.press("Enter");

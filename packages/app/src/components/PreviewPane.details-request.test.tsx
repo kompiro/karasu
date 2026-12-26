@@ -40,6 +40,7 @@ function setup() {
     nodeId: nodePath.split(".").at(-1)!,
     nodePath,
     level,
+    returnTo: document.activeElement,
     openLevel: vi.fn<() => void>(),
     done: vi.fn<() => void>(),
   });
@@ -79,6 +80,7 @@ function setup() {
     ...view,
     root,
     ask,
+    ui,
     show: (shown: Shown) => view.rerender(ui(shown)),
     panel: () => view.queryByRole("region"),
   };
@@ -133,14 +135,13 @@ it("waits for a level that was already on its way when the node was asked for", 
   expect(panel()?.textContent).toContain("Audit log");
 });
 
-it("ends the request when the reader has gone on to type", () => {
-  const { show, ask, root, panel, getByLabelText } = setup();
+it("opens the level once for a pane that mounts with the request, and waits for it", () => {
+  const { ask, root, ui } = setup();
   const asked = ask("Admin.Api.Audit", ["Admin", "Api"]);
-  show({ svg: root, request: asked });
-  getByLabelText("editor").focus();
-  show({ svg: card("Admin.Api.Audit"), request: asked, viewPath: ["Admin", "Api"] });
-  expect(asked.done).toHaveBeenCalled();
-  expect(panel()).toBeNull();
+  cleanup();
+  render(ui({ svg: root, request: asked }));
+  expect(asked.openLevel).toHaveBeenCalledTimes(1);
+  expect(asked.done).not.toHaveBeenCalled();
 });
 
 it("ends the request at once when the level on screen is the node's and has no card for it", () => {

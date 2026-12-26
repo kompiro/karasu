@@ -40,16 +40,13 @@ const LEVEL_KINDS: ReadonlySet<string> = new Set(["service", "domain", "client"]
  * compile covers the level on screen alone, so a row deeper than that stopped
  * halfway down (#3082).
  */
-function hasLevel(nodes: readonly OutlineNode[], row: readonly string[]): boolean {
-  let node: OutlineNode | undefined;
-  let level = nodes;
-  for (const id of row) {
-    node = level.find((candidate) => candidate.id === id);
-    if (!node) return false;
-    level = node.children;
-  }
-  if (!node || node.kind === "system") return false;
-  return LEVEL_KINDS.has(node.kind) || node.children.length > 0;
+function hasLevel(nodes: readonly OutlineNode[], [id, ...rest]: readonly string[]): boolean {
+  // Every node of the id: a file may open one system in two blocks.
+  return nodes.some((node) => {
+    if (node.id !== id) return false;
+    if (rest.length > 0) return hasLevel(node.children, rest);
+    return node.kind !== "system" && (LEVEL_KINDS.has(node.kind) || node.children.length > 0);
+  });
 }
 
 /** The view path of the nearest level at or above `row`. */

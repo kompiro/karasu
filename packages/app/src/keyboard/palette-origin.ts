@@ -1,13 +1,16 @@
 let origin: Element | null = null;
 
-/** Notes what had focus as the command palette opens: its own input takes it next. */
-export function rememberPaletteOrigin(): void {
-  origin = document.activeElement;
+/** Runs a palette command, for which focus was at `from` before the palette took it. */
+export function runFromPalette(from: Element | null, run: () => void): void {
+  origin = from;
+  try {
+    run();
+  } finally {
+    origin = null;
+  }
 }
 
-/** What had focus before the palette last opened, for a command that moves focus and gives it back. */
-export function paletteOrigin(): HTMLElement | null {
-  return origin instanceof HTMLElement && origin !== document.body && origin.isConnected
-    ? origin
-    : null;
+/** Where the reader's focus is, or was before the palette whose command is running. */
+export function readerFocus(): Element | null {
+  return origin ?? document.activeElement;
 }

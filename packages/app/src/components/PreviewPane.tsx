@@ -686,8 +686,8 @@ export function PreviewPane({
         {detailPanel?.kind === "node" && nodePanelMetadata && (
           <NodeDetailPanel
             // Focus moves when the panel mounts, so each request mounts another one.
-            key={detailPanel.focusRequest}
-            takesFocus={detailPanel.focusRequest > 0}
+            key={detailPanel.focus?.id ?? 0}
+            focus={detailPanel.focus}
             nodeId={detailPanel.nodeId}
             metadata={nodePanelMetadata}
             anchorX={detailPanel.anchorX}

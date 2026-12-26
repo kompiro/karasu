@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { isTextInputFocused } from "../keyboard/chord.js";
+import { readerFocus } from "../keyboard/palette-origin.js";
 import { findNodeCard } from "../utils/node-card.js";
 
 /** Asks the preview to open the detail panel of a node, from the keyboard (#3083). */
@@ -8,6 +8,8 @@ export interface NodeDetailsRequest {
   nodePath: string;
   /** The view path of the level that draws the node's card. */
   level: string[];
+  /** What had focus when the reader asked: where it goes when the panel closes. */
+  returnTo: Element | null;
   /** Shows `level`. */
   openLevel: () => void;
   /** Ends the request, answered or not. */
@@ -18,22 +20,42 @@ type Asked = Pick<NodeDetailsRequest, "nodeId" | "nodePath" | "level">;
 
 /**
  * The asking side. A request waits for the diagram that draws its node, so it
- * lives above the pane.
+ * lives above the pane. The reader's next key or press ends one that still
+ * waits, so a panel never takes focus from what they went on to do.
  */
 export function useNodeDetailsRequest(navigateViewPath: (path: string[]) => void): {
   request: NodeDetailsRequest | null;
   ask: (asked: Asked) => void;
 } {
   const [request, setRequest] = useState<NodeDetailsRequest | null>(null);
+  const lastReturn = useRef<Element | null>(null);
   const ask = useCallback(
-    (asked: Asked) =>
+    (asked: Asked) => {
+      const from = readerFocus();
+      // Asked from inside a panel: the new one replaces it, and returns where it would have.
+      if (!from?.closest(".node-detail-panel")) lastReturn.current = from;
       setRequest({
         ...asked,
+        returnTo: lastReturn.current,
         openLevel: () => navigateViewPath(asked.level),
         done: () => setRequest(null),
-      }),
+      });
+    },
     [navigateViewPath],
   );
+  useEffect(() => {
+    if (!request) return;
+    const goneOn = (e: Event) => {
+      // The held key that asked is not a next one.
+      if (!(e instanceof KeyboardEvent && e.repeat)) request.done();
+    };
+    document.addEventListener("keydown", goneOn, true);
+    document.addEventListener("pointerdown", goneOn, true);
+    return () => {
+      document.removeEventListener("keydown", goneOn, true);
+      document.removeEventListener("pointerdown", goneOn, true);
+    };
+  }, [request]);
   return { request, ask };
 }
 
@@ -62,7 +84,7 @@ interface AnswerArgs {
   highlightedNodeId: string | null | undefined;
   highlightedNodePath: string | null;
   /** Opens the panel at the card; `false` when the card has no details here. */
-  open: (card: Element) => boolean;
+  open: (card: Element, returnTo: Element | null) => boolean;
 }
 
 const sameLevel = (a: readonly string[], b: readonly string[]) =>
@@ -84,18 +106,22 @@ export function useAnswerDetailsRequest({
   highlightedNodePath,
   open,
 }: AnswerArgs): void {
-  const opened = useRef<NodeDetailsRequest | null>(null);
+  /** The request whose level was opened, and the level it was opened from. */
+  const opened = useRef<{ request: NodeDetailsRequest; from: readonly string[] } | null>(null);
   useEffect(() => {
     if (!request || !svgRef.current) return;
-    const { nodeId, nodePath, level } = request;
-    // The reader went on to another node, or to typing.
+    const { nodeId, nodePath, level, returnTo } = request;
+    // Another node was highlighted since.
     if (highlightedNodeId !== nodeId || highlightedNodePath !== nodePath) return request.done();
-    if (opened.current === request && isTextInputFocused()) return request.done();
     if (!sameLevel(svgViewPath, viewPath)) return;
     const card = findNodeCard(svgRef.current, nodeId, "data-node-id", nodePath, viewPath);
-    if (card && open(card)) return request.done();
-    if (opened.current === request || sameLevel(level, viewPath)) return request.done();
-    opened.current = request;
+    if (card && open(card, returnTo)) return request.done();
+    if (sameLevel(level, viewPath)) return request.done();
+    if (opened.current?.request === request) {
+      if (!sameLevel(opened.current.from, viewPath)) request.done();
+      return;
+    }
+    opened.current = { request, from: viewPath };
     request.openLevel();
     // `svg` is a trigger: the body reads the cards it injected.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
