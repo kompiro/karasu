@@ -6,19 +6,22 @@
  * A **band edge** (a ghost entity or ghost domain relation) goes through the
  * routing chain like any other edge and keeps only its muted drawing. Every
  * other ghost edge (ghost users, ghost systems) and every cyclic edge stays
- * peripheral: the passes leave it as the straight line it was drawn with.
+ * peripheral: the passes leave it as the straight line it was drawn with. An
+ * edge from a card to itself is a loop, drawn after the passes (`self-loop.ts`).
  *
  * A **band card** counts as a card of a row, so the channels between the focus
  * frame and the band are measured against it. Ghost user and ghost system
  * cards stay out of the rows, as before.
  */
+import { isSelfLoop } from "./card-edge.js";
 import type { ContainerRect, LayoutEdge, LayoutNode, Rect } from "./layout-types.js";
 import { CHAR_WIDTH, estimateTextWidth } from "./rendering-constants.js";
+import type { ShapePortFrame } from "../shapes/shape-registry.js";
 import { segmentCrossesRect, type Point } from "./edge-geometry.js";
 
-/** Whether the routing passes leave this edge as drawn (a ghost outside the band, or a cycle). */
+/** Whether the passes leave this edge as drawn: a ghost outside the band, a cycle, or a self-loop. */
 export function isPeripheralEdge(edge: LayoutEdge): boolean {
-  return edge.cyclic === true || (edge.ghost === true && edge.band !== true);
+  return edge.cyclic === true || (edge.ghost === true && edge.band !== true) || isSelfLoop(edge);
 }
 
 /** Whether this card is one a row of the canvas is measured with. */
@@ -182,11 +185,11 @@ export interface BandRouting {
   inner: readonly ContainerRect[];
   /** Ghost system frames beside `outer`, kept clear of it as `outer` grows. */
   beside: readonly ContainerRect[];
-  /**
-   * The boxes of the labels the canvas draws, given the canvas's routed edges
-   * (#3889): the band's lines step off them once routed.
-   */
-  labels: (canvas: readonly LayoutEdge[]) => readonly Rect[];
+  /** The labels' boxes on the canvas's routed edges: the band's lines step off them (#3889). */
+  labels: (
+    canvas: readonly LayoutEdge[],
+    ports: ((node: LayoutNode) => { frame: ShapePortFrame } | undefined) | undefined,
+  ) => readonly Rect[];
 }
 
 export const NO_BAND: BandRouting = {

@@ -36,6 +36,7 @@ import { type AnchorRect, detectSide } from "./edge-routing-ports.js";
 import type { LayoutEdge } from "./layout-types.js";
 import { edgeKey } from "../view/edge-key.js";
 import { isPeripheralEdge } from "./band-routing.js";
+import { isSelfLoop } from "./card-edge.js";
 
 const BUNDLE_GAP = 12;
 
@@ -51,6 +52,9 @@ export function markParallelBundles(
 ): void {
   const groups = new Map<string, LayoutEdge[]>();
   for (const edge of layoutEdges) {
+    // Loops on one card are set apart by their routes (`self-loop.ts`), and each
+    // label sits on its own loop.
+    if (isSelfLoop(edge)) continue;
     const key = edgeKey(edge);
     const list = groups.get(key);
     if (list) {
