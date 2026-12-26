@@ -100,8 +100,13 @@ To wire it up on a deploy:
 
 1. Register a GitHub **OAuth App**.
 2. Set its callback to `<origin>/auth/callback`.
-3. `cf workers secrets update GITHUB_OAUTH_CLIENT_ID --worker karasu-nest` and
-   `cf workers secrets update GITHUB_OAUTH_CLIENT_SECRET --worker karasu-nest`.
+3. Set the client id and secret, from anywhere in the repository:
+
+   ```
+   pnpm --filter @karasu-tools/nest exec cf workers secrets update GITHUB_OAUTH_CLIENT_ID --worker karasu-nest
+   pnpm --filter @karasu-tools/nest exec cf workers secrets update GITHUB_OAUTH_CLIENT_SECRET --worker karasu-nest
+   ```
+
    If the next deploy then stops, see "Deploy" below.
 4. Set `NEST_PUBLIC_ORIGIN` in `cloudflare.config.ts` to the origin this deploy answers on. It is not
    derived from the request: it decides the `redirect_uri` and the `Origin`

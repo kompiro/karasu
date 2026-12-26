@@ -13,6 +13,9 @@
 // Deployed by `.github/workflows/nest-deploy.yml` with `cf`, run from this
 // directory so the root config is not picked up. `cf` calls Wrangler to bundle;
 // the settings that belong to the bundler are in `wrangler.config.ts` (#4351).
+//
+// `cf` is a devDependency of this package, not a global command: run the ones
+// named below as `pnpm --filter @karasu-tools/nest exec cf ...`.
 
 import { bindings, defineConfig } from "cf/config";
 
