@@ -6,8 +6,8 @@ import { expect, test } from "../fixtures/opfs.js";
  * beside its name.
  *
  * The component test fences which icon is on which row. What only a browser
- * shows is that the drawing is painted: both of its colors resolve in each
- * theme, and the Styles tab fits the pop-out at the width the app opens it with.
+ * shows is that the drawing is painted: its color resolves in each theme,
+ * and the Styles tab fits the pop-out at the width the app opens it with.
  */
 
 // `openReferenceWindow` opens a 560×800 popup.
@@ -30,11 +30,17 @@ for (const colorScheme of ["dark", "light"] as const) {
       // twice on one theme if the window ignored the scheme.
       await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
 
-      const { surface, ink, icons, overflow } = await table.evaluate((el) => {
+      const { surface, ink, icons, overflow, usecaseFill } = await table.evaluate((el) => {
         // The panel scrolls, so it is what a too-wide table overflows: the
         // document itself never grows.
         const panel = el.closest(".reference-panel-content")!;
+        const usecase = [...el.querySelectorAll("tbody tr")]
+          .find((tr) => tr.querySelector("code")?.textContent === "usecase")!
+          .querySelector("svg")!;
+        const filledAt = (x: number, y: number) =>
+          [...usecase.querySelectorAll("path")].some((p) => p.isPointInFill(new DOMPoint(x, y)));
         return {
+          usecaseFill: { arm: filledAt(5, 8), bottom: filledAt(10, 17), middle: filledAt(10, 8) },
           surface: getComputedStyle(document.querySelector(".reference-window")!).backgroundColor,
           ink: getComputedStyle(el.querySelector(".reference-icon")!).color,
           overflow: panel.scrollWidth - panel.clientWidth,
@@ -63,14 +69,12 @@ for (const colorScheme of ["dark", "light"] as const) {
       for (const icon of icons) {
         expect(icon.size, icon.name!).toEqual([20, 20]);
         expect(icon.visible, icon.name!).toBe(true);
-        expect(icon.paints, icon.name!).toContain(ink);
-        expect([ink, surface], icon.name!).toEqual(expect.arrayContaining(icon.paints));
+        expect(new Set(icon.paints), icon.name!).toEqual(new Set([ink]));
       }
 
-      // `usecase` is a disc with a U cut out of it: the second color has to be
-      // the surface itself, or the drawing is a plain disc.
-      const usecase = icons.find((i) => i.name === "usecase")!;
-      expect(usecase.paints).toContain(surface);
+      // `usecase` is a disc with a U cut out of it, so the window shows through
+      // the letter (#4278).
+      expect(usecaseFill).toEqual({ arm: false, bottom: false, middle: true });
     });
   });
 }

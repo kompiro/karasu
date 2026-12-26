@@ -56,6 +56,8 @@ const REFILLED_ON_PACK: Record<string, Record<string, string>> = {
   karasu: {
     "dist/app/":
       "`prepack` runs `build:app`, whose `scripts/stage-app.ts` empties dist/app/ and copies in the serve build, which emits no source maps (vite.serve.config.ts); packages/cli/src/packaging.test.ts pins that script.",
+    "dist/reference/":
+      "`prepack` runs `build`, whose `scripts/stage-reference.ts` empties dist/reference/ and writes one Markdown file per topic; packages/cli/src/packaging.test.ts pins that script.",
   },
 };
 
@@ -224,7 +226,7 @@ describe("a stale emit in a build output directory does not ship (TPL-1681, #379
     expect(cases.map(({ name, outputs }) => [name, outputs])).toEqual(
       expect.arrayContaining([
         ["@karasu-tools/core", ["dist/"]],
-        ["karasu", ["dist/app/"]],
+        ["karasu", ["dist/app/", "dist/reference/"]],
       ]),
     );
   });

@@ -114,3 +114,6 @@ export function teamChipText(teamLabel: string): string {
     ? chars.slice(0, TEAM_CHIP_MAX_CHARS).join("") + "…"
     : teamLabel;
 }
+
+/** How far above its anchor an edge label's baseline is written. */
+export const LABEL_BASELINE_LIFT = 6;

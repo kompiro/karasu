@@ -54,6 +54,11 @@ type: product
 
   > ✅ Automated — 同 describe › draws no second copy of the icon body behind the card
 
+- [x] AT-N: 組み込みアイコンのどれを当てても、ピクトグラムに `{{fill}}` などのプレースホルダが残らず、`usecase` の U は背景色によらず見える（[#4278](https://github.com/kompiro/karasu/issues/4278)）
+
+  > ✅ Automated — `packages/core/src/renderer/svg-icon-loader.test.ts` › renderPictogram > leaves no placeholder of any built-in icon, inline or on a card (#4278)
+  > ✅ Automated — 同 describe › cuts the usecase icon's U out of its disc instead of painting it (#4278)
+
 ### AC-3: 既存の描かれ方が変わらない
 
 - [x] AT-G: スロットを持たないアイコンは従来どおり比率を保って内接し、中央に置かれる

@@ -107,14 +107,14 @@ CI が検査している部分は、その検査の script を実行する step 
 check の名前と結果だけでは決めない。変更したパスによっては、同じ名前の check が検査を走らせない skip の stub
 （`.github/workflows/*-skip.yml`）で通る。`gh api repos/kompiro/karasu/commits/$HEAD_REV/check-runs` で run を引き、
 `gh run view <run id> --json jobs --jq '.jobs[].steps[] | "\(.name) \(.conclusion)"'` で、その script の step が
-`success` になっていることを確かめる。そうでない（push 前のブランチ、stub だけが走った、落ちている）ときは、作業ツリーが `$HEAD_REV` なら同じ検査を手元で走らせ（`pnpm -s lint:skill-reference-bundle-sync` など、
+`success` になっていることを確かめる。そうでない（push 前のブランチ、stub だけが走った、落ちている）ときは、作業ツリーが `$HEAD_REV` なら同じ検査を手元で走らせ（`pnpm -s lint:cli-reference-links` など、
 `package.json` の同名の script）、そうでなければ中身を直接比べるか、「確認していない範囲」に書く。
 
 | 変更したもの | 一緒に確かめるもの | CI が見ている部分（ここでは見ない） |
 | --- | --- | --- |
 | 構文・解決・スタイル・整形（`packages/core/src/` の lexer / parser / resolver / style / formatter） | `docs/spec/*.md` と `*.ja.md` の該当箇所の記述、LSP の補完・hover・診断（`packages/lsp`）、`packages/vscode/syntaxes/*.tmLanguage.json`、`examples/` と AT の `krs` | 日英の見出しの構造（`spec-structure-sync`）、fence が parse できるか（`krs-fences`） |
 | 診断コード・warning | `docs/spec/diagnostics.md` / `.ja.md` の説明文、`packages/i18n/src/en.ts` / `ja.ts` のメッセージ | catalog にコードがあるか（`diagnostics-catalog.test.ts`） |
-| `docs/spec/**` | skill の本文（`packages/skills/skills/*/SKILL.md`）が spec の内容を述べている箇所の記述 | 同梱コピー（`packages/skills/skills/*/reference/`）がソースと一致するか（`skill-reference-bundle-sync`） |
+| `docs/spec/**` | skill の本文（`packages/skills/skills/*/SKILL.md`）が spec の内容を述べている箇所の記述 | `karasu reference` が出す資料の原本とリンク先があるか（`cli-reference-links`） |
 | CLI のコマンド・オプション・出力 | `docs/tools/**`・`docs/guide/**`・skill（`packages/skills/skills/**`・`.claude/skills/**`）の手順と、そこに書かれた期待する出力 | コマンド名が存在するか（`skill-cli-refs`） |
 | app の UI・ショートカット | `docs/tools/**` の説明、AT、`packages/e2e` | ショートカットの一覧（`app-shortcut-docs-sync`） |
 | レビュー・CI・workflow の仕組み（`scripts/**`・`.github/**`） | `docs/process.md`・`docs/process/**`・`.claude/rules/**`・`.claude/skills/**`・PR テンプレートの記述 | ADR の assumptions（`adr:check-assumptions`） |

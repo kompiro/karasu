@@ -46,9 +46,10 @@ For other agents, copy the skill into the directory your agent reads skills from
 npx karasu skill install reverse-architecture --dir .agents/skills
 ```
 
-The skill carries its own copy of the syntax reference, the
-[notation cookbook](notation-cookbook.md), the tag and annotation reference and the
-diagnostics reference, so it works in any repository. It starts by comparing the
+The skill reads the syntax reference, the [notation cookbook](notation-cookbook.md),
+the tag and annotation reference and the diagnostics reference from the CLI, with
+[`karasu reference`](../tools/cli.md#karasu-reference-the-docs-for-this-version), so it
+works in any repository. It starts by comparing the
 CLI's version with the one it was written for and asks you to update karasu if the
 CLI is older. See [`karasu skill`](../tools/cli.md#karasu-skill-install-the-agent-skills)
 for the install options.

@@ -37,7 +37,10 @@ Do this before anything else, and before touching any `.krs`.
 2. **Compare versions.** This skill was written for karasu
    `{{KARASU_MIN_VERSION}}` or later. If that is not a version number but a
    template marker in double braces, you are running the unreleased copy inside
-   the karasu repository: skip to item 4.
+   the karasu repository, and an installed karasu may be older than this skill.
+   Run `pnpm --filter ./packages/cli run build` there. For every command below,
+   run the `packages/cli/dist/index.js` it builds with `node`, by its absolute
+   path, instead of the one you picked. Skip to item 4.
 3. Run `karasu --version` and compare the first line's version with the one
    above (semver).
    - **Command not found, or older:** stop and tell the user: "This skill needs
@@ -51,18 +54,37 @@ Do this before anything else, and before touching any `.krs`.
    - **Same or newer:** continue without comment.
 4. **Check the commands this skill uses.** Run `karasu capabilities --json` once.
    This skill calls `check`, `fmt`, `render`, `serve`, `append`, `insert`,
-   `apply`, `remove` and `translate`. For each one listed under `deprecations`,
+   `apply`, `remove`, `translate` and `reference`. For each one listed under `deprecations`,
    use its `replacement` from then on, and tell the user once that this skill
    is older than their karasu and can be updated. If the CLI prints a line
    starting `karasu: deprecated:` or `karasu: removed:` while you work, do the
    same with the name it gives.
 
-## What travels with this skill
+## Get the docs from the CLI
 
-`reference/` beside this file holds byte-identical copies of the karasu docs,
-because the user's repository does not contain them:
+The user's repository does not contain the karasu docs. The CLI prints the ones
+that match its own version, so the grammar you read is the grammar it accepts.
+Save the docs once, right after Step 0. In one command, make a directory outside
+the repository and write every topic into it, with `karasu` replaced by the
+command Step 0 settled on:
 
-| `reference/…` | Read it for |
+```bash
+ref="$(mktemp -d)" \
+  && karasu reference syntax > "$ref/syntax.md" \
+  && karasu reference notation-cookbook > "$ref/notation-cookbook.md" \
+  && karasu reference tags-annotations > "$ref/tags-annotations.md" \
+  && karasu reference diagnostics > "$ref/diagnostics.md" \
+  && karasu reference style > "$ref/style.md" \
+  && echo "$ref"
+```
+
+`<reference>` below is the directory it prints. If you cannot read files there,
+use a directory you can read, and keep it out of the user's commits. Read the
+saved files, not the command's output: the docs are long, and a terminal may cut
+them off. A file reader may also stop partway through `syntax.md`: continue from
+the line it stopped at until the end. The docs link to each other by file name, which is why all five are saved.
+
+| `<reference>/…` | Read it for |
 | --- | --- |
 | `syntax.md` | The `.krs` grammar. Read it before writing anything. |
 | `notation-cookbook.md` | Idiomatic shapes for common situations, so you do not invent your own |
@@ -70,7 +92,8 @@ because the user's repository does not contain them:
 | `diagnostics.md` | What each diagnostic `karasu check` prints means, and how to fix it. Find a line's ID (`Warning[KRS…]: ...`) in its `ID` column |
 
 Read `syntax.md` and `notation-cookbook.md` at the start of the session. Look
-things up in the other two when you need them.
+things up in `tags-annotations.md` and `diagnostics.md` when you need them. `style.md` is there for the links
+that point at it.
 
 ## Principles
 
@@ -128,7 +151,7 @@ useful model; a model with invented domains is not.
 
 ### 3. Write
 
-Write the `.krs` yourself, following `reference/syntax.md` and the cookbook.
+Write the `.krs` yourself, following `<reference>/syntax.md` and the cookbook.
 Edit the file with your own file-editing tools when you have them: a whole new
 service or domain in one edit is fine.
 
@@ -160,7 +183,7 @@ Run, in this order:
 1. `karasu check <entry file>` (the file that imports the others, usually
    `index.krs`). It prints every diagnostic with its location and exits `1` on
    any error. Each line starts with its severity and ID (`Warning[KRS…]: ...`);
-   look the ID up in the `ID` column of `reference/diagnostics.md`. An indented
+   look the ID up in the `ID` column of `<reference>/diagnostics.md`. An indented
    line is another place the diagnostic above it points at. Fix every
    error before the next question. Warnings are worth reading out to the user:
    many are design signals (for example the same domain spanning two services).

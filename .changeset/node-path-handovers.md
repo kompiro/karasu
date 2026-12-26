@@ -2,7 +2,6 @@
 "@karasu-tools/core": minor
 "karasu": minor
 "karasu-vscode": minor
-"karasu-skills": patch
 ---
 
 Where two nodes share an id (`Shop.Api` and `Admin.Api`), these now reach the one you point at, not the first of the id (#2935):
