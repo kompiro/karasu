@@ -18,8 +18,8 @@ function qualifiedRef(nodePath: readonly string[]): string {
 
 /**
  * Whether two containers of one id, not paired by their paths, are still one
- * container. A ref that names several nodes has no path to compare. Two paths
- * are one node that moved (its system was renamed, or it left the top level)
+ * container. A ref that names several nodes, or no container-level node, has no
+ * path to compare. Two paths are one node that moved (its system was renamed, or it left the top level)
  * only while each side has a single node of the id, which is what a set
  * `nodeId` says; otherwise they are two nodes.
  */
