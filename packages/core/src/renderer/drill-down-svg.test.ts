@@ -812,6 +812,25 @@ system EC {
   });
 });
 
+/**
+ * What a bundle shows without a URL fragment: the drawn panes whose hiding rule
+ * needs a targeted level, and the tab its stylesheet marks.
+ */
+function opensOn(svg: string): { panes: string[]; activeTab: string | undefined } {
+  const noTarget = "svg:not(:has(.krs-view:target, .krs-anchor:target))";
+  const drawn = [...svg.matchAll(/class="krs-pane krs-pane--(\w+)"/g)].map((m) => m[1]);
+  return {
+    panes: drawn.filter((view) => {
+      const rule = svg.split("\n").find((l) => l.includes(`.krs-pane--${view} { display: none; }`));
+      return rule === undefined || rule.trim().startsWith("svg:has(.krs-view:target");
+    }),
+    activeTab: svg
+      .split("\n")
+      .find((l) => l.includes(`${noTarget} .krs-tab--`))
+      ?.match(/krs-tab--(\w+)/)?.[1],
+  };
+}
+
 describe("buildAllViewsSvg", () => {
   it("returns placeholder for empty file", () => {
     const krsFile = Parser.parse("system Empty {}").value;
@@ -919,14 +938,41 @@ system ECommerce {
     expect(svg).toContain('href="#krs-system-OrderService"');
   });
 
-  it("includes pane switching CSS rules", () => {
-    const krsFile = Parser.parse(SYSTEM_ONLY).value;
-    const { svg } = buildAllViewsSvg(krsFile);
+  // #4353: the bundle opened on the System pane whether or not it was drawn.
+  // The browser side is AT-0041's e2e spec.
+  it.each([
+    ["system", ALL_THREE_VIEWS],
+    ["system", "system S { service A {} }\norganization O { team T {} }"],
+    ["deploy", "deploy P { oci api {} }\norganization O { team T {} }"],
+    ["deploy", "deploy P { oci api {} }"],
+    ["org", "organization O { team T {} }"],
+  ])("opens on the first view with content: %s", (view, krs) => {
+    const { svg } = buildAllViewsSvg(Parser.parse(krs).value);
+    expect(opensOn(svg)).toEqual({ panes: [view], activeTab: view });
+  });
 
-    expect(svg).toContain(".krs-pane { display: none; }");
-    expect(svg).toContain(".krs-pane--system { display: block; }");
-    expect(svg).toContain(':has([id^="krs-deploy-"]:target) .krs-pane--deploy { display: block; }');
-    expect(svg).toContain(':has([id^="krs-org-"]:target) .krs-pane--org { display: block; }');
+  it("shows the system pane for an entity level's link", () => {
+    const { svg } = buildAllViewsSvg(Parser.parse(ALL_THREE_VIEWS).value);
+    expect(svg).toContain(
+      ':not(:has([id^="krs-system-"]:target, [id^="krs-entity-"]:target)) .krs-pane--system { display: none; }',
+    );
+  });
+
+  it("is at least as wide as its tab bar (#4353)", () => {
+    const krsFile = Parser.parse("organization O { team T {} }").value;
+    const { svg } = buildAllViewsSvg(krsFile, undefined, "icon");
+    // The level itself is narrower, or this proves nothing.
+    expect(Number(svg.match(/id="krs-org-root".*?viewBox="0 0 (\S+) /)?.[1])).toBeLessThan(300);
+    expect(svg).toMatch(/^<svg[^>]* viewBox="0 0 300 /);
+  });
+
+  it("gives a pane the height below the tab bar, so its bottom is not cut off (#4353)", () => {
+    const { svg } = buildAllViewsSvg(Parser.parse(ALL_THREE_VIEWS).value);
+    const height = Number(svg.match(/^<svg[^>]* height="([^"]+)"/)?.[1]);
+    const panes = [
+      ...svg.matchAll(/class="krs-pane [^"]*" y="([^"]+)" width="[^"]+" height="([^"]+)"/g),
+    ];
+    expect(panes.map(([, y, h]) => Number(y) + Number(h))).toEqual([height, height, height]);
   });
 
   it("includes .krs-view drill-down CSS rules", () => {
@@ -1142,6 +1188,16 @@ describe("bundleSingleLevelViews", () => {
     expect(width).toBeDefined();
     expect(height).toBeDefined();
     expect(root).toContain(`viewBox="0 0 ${width} ${height}"`);
+  });
+
+  // #4353: the comparison's bundle opens by the same rule as buildAllViewsSvg.
+  it.each([
+    ["system", { system: pane("s", 400, 300), org: pane("o", 400, 300) }],
+    ["deploy", { deploy: pane("d", 400, 300), org: pane("o", 400, 300) }],
+    ["org", { org: pane("o", 240, 100) }],
+  ])("opens on the first view given: %s", (view, panes) => {
+    const svg = bundleSingleLevelViews(panes)!;
+    expect(opensOn(svg)).toEqual({ panes: [view], activeTab: view });
   });
 
   it("returns null when no panes are provided", () => {

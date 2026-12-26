@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { DiagramType } from "@karasu-tools/core";
@@ -162,4 +162,19 @@ describe("karasu render output through the svgo pipeline", () => {
       expect(optimized).toContain(":target");
     },
   );
+
+  // svgo moves a rule that matches one element onto it, then deletes what that
+  // hides: a plain `.krs-pane { display: none }` empties a one-view bundle.
+  it.each([
+    ["system", "system S { service A { domain D { usecase U {} } } }", "A"],
+    ["org", "organization O { team T { team Sub {} } }", "T"],
+  ])("keeps the only view of a one-view bundle: %s", async (view, krs, node) => {
+    const krsPath = join(tmpDir, "one-view.krs");
+    writeFileSync(krsPath, krs);
+    const optimized = optimize(await renderToString(krsPath), { multipass: true }).data;
+
+    expect(optimized).toContain(`id="krs-${view}-root"`);
+    expect(optimized).toContain(`data-node-id="${node}"`);
+    expect(optimized).not.toMatch(/style="[^"]*display:\s*none/);
+  });
 });
