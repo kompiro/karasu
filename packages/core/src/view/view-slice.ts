@@ -48,8 +48,9 @@ interface GhostService {
   path: NodeIdPath;
   /**
    * Layout key, and the ghost's end of its edges: the path as `nodePathRefId`
-   * writes it (`Shop.Api`), with more in front of it when the service on the
-   * canvas, a child of it or a user has that id (`"Shop.Api"`, #3490).
+   * writes it (`Shop.Api`), with more in front of it when another card has that
+   * key: a child of the service with the id `"Shop.Api"` (#3490), or the card of
+   * the same service among the callers (#4347).
    */
   key: string;
   /**
