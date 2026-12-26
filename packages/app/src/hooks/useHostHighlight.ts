@@ -64,14 +64,16 @@ export function useHostHighlight({
     // again what the user has cleared or replaced since; what the app itself
     // cleared, it does.
     if (sent.current?.highlight === highlight && seen.current === "cleared") return;
+    const lit = current.current;
     if (sent.current?.highlight === highlight && sent.current.appResets === appResets) {
-      const lit = current.current;
       const untouched =
         lit.highlightedNodeId === nodeId && lit.highlightedNodePath === sent.current.nodePath;
       if (!untouched || nodePath === sent.current.nodePath) return;
     }
     sent.current = { highlight, nodePath, appResets };
-    seen.current = "not yet";
+    // A second request for the lit node changes nothing for the effect below to see.
+    const alreadyLit = lit.highlightedNodeId === nodeId && lit.highlightedNodePath === nodePath;
+    seen.current = alreadyLit ? "lit" : "not yet";
     dispatch({
       type: "SET_HIGHLIGHTED_NODE",
       nodeId,
@@ -79,9 +81,7 @@ export function useHostHighlight({
       nodePath: nodePath ?? undefined,
     });
   }, [highlight, appResets, nodeFileIndexByPath, orgFileIndexByPath, systems, current, dispatch]);
-  // After the effect above, which by now has lit again what the app cleared. It
-  // also runs for a request or a reset that leaves the same node lit, since the
-  // effect above starts over at "not yet" for those.
+  // After the effect above, which by now has lit again what the app cleared.
   useEffect(() => {
     if (!sent.current) return;
     const isLit =
@@ -89,5 +89,5 @@ export function useHostHighlight({
       highlightedNodePath === sent.current.nodePath;
     if (isLit) seen.current = "lit";
     else if (seen.current === "lit") seen.current = "cleared";
-  }, [highlight, appResets, highlightedNodeId, highlightedNodePath]);
+  }, [highlightedNodeId, highlightedNodePath]);
 }

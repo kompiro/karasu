@@ -283,6 +283,21 @@ describe("mountViewer — host file system", () => {
     });
     await waitFor(() => expect(card(el, "Billing")?.classList).toContain("karasu-highlighted"));
   });
+
+  it("keeps the highlight when the tab switches by itself to the file's only diagram (#2935)", async () => {
+    const fs = await projectFs();
+    await fs.writeFile("/p/org.krs", `organization Acme { team Core { label "Core" } }\n`);
+    const el = mount({ fs, entryPath: ENTRY });
+    await shows(el, "Web");
+
+    handle!.setEntry("/p/org.krs");
+    await new Promise((r) => setTimeout(r, 100));
+    handle!.highlight("Core", undefined, {
+      path: { tree: "org", segments: ["Acme", "Core"] },
+      filePath: "/p/org.krs",
+    });
+    await waitFor(() => expect(el.querySelector(".karasu-highlighted")).not.toBeNull());
+  });
 });
 
 describe("mountViewer — host callbacks", () => {
