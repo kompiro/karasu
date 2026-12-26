@@ -17,6 +17,8 @@ const HOST_URL = "http://mcp-host.test/";
 export interface McpHostFixture {
   /** Opens the page and returns the frame the diagram is drawn in. */
   show(args: { krs: string; parts?: unknown }): Promise<FrameLocator>;
+  /** Tells the view what changed around it, as when the reader switches the theme. */
+  changeContext(change: { theme?: "light" | "dark"; locale?: string }): Promise<void>;
   /** Presses the mouse's Back or Forward button over the diagram. */
   press(button: "back" | "forward"): Promise<void>;
   /** The text of the file the view handed to the host, or null. */
@@ -80,6 +82,12 @@ export const test = base.extend<{ mcpHost: McpHostFixture }>({
         await page.evaluate(host, { html: readFileSync(VIEW, "utf8"), args });
         return page.frameLocator("iframe");
       },
+      changeContext: (change) =>
+        page.evaluate((params) => {
+          const method = "ui/notifications/host-context-changed";
+          const frame = document.querySelector("iframe");
+          frame?.contentWindow?.postMessage({ jsonrpc: "2.0", method, params }, "*");
+        }, change),
       async press(button) {
         const box = await page.locator("iframe").boundingBox();
         if (!box) throw new Error("the host shows no frame");

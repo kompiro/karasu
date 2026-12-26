@@ -78,6 +78,18 @@ for (const [what, parts] of [
   });
 }
 
+test("the message for a model that was not drawn follows the host's language and theme", async ({
+  mcpHost,
+}) => {
+  const view = await mcpHost.show({ krs: OUTLINE, parts: ["domain Billing {}"] });
+  await expect(view.getByRole("alert")).toHaveText(/could not be put together/);
+  await expect(view.locator("html")).toHaveAttribute("data-theme", "light");
+
+  await mcpHost.changeContext({ theme: "dark", locale: "ja-JP" });
+  await expect(view.getByRole("alert")).toHaveText(/[ぁ-ん]/);
+  await expect(view.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
 test("Save .krs hands the host the assembled model", async ({ mcpHost }) => {
   const view = await mcpHost.show({ krs: OUTLINE, parts: [LENDING] });
   await expect(node(view, "Desk")).toBeVisible();
