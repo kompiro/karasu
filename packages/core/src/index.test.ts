@@ -513,6 +513,13 @@ system "EC" {
       "system A {}\nsystem B {}",
       'data-container-id="B"',
     ],
+    [
+      "an empty system is written twice",
+      "system A {}",
+      "system A {}\nsystem A {}",
+      'data-container-id="A"',
+    ],
+    ["an empty system is replaced", "system A {}", "system B {}", 'data-container-id="B"'],
   ])("keeps the system view when %s", async (_name, before, after, drawn) => {
     const fs = new InMemoryFileSystemProvider();
     await fs.writeFile("/before.krs", before);
