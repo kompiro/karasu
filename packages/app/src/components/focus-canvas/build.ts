@@ -156,8 +156,8 @@ class Bounds {
 /**
  * Adds a path's extent: every point it passes through, every control point
  * (a curve stays inside its control polygon), and for an arc the box of the
- * radii around its chord's midpoint, which holds the bulge of the shapes core
- * draws (a cylinder's base, a queue's ends). Generous rather than exact: an
+ * radii around its chord's midpoint, which holds the bulge of the pictograms
+ * core draws (a drum's base, a cloud's lobes). Generous rather than exact: an
  * over-estimate only adds space around a card.
  */
 function addPath(bounds: Bounds, d: string, dx: number, dy: number): void {
@@ -229,8 +229,8 @@ function translation(el: Element): [number, number] {
 
 /**
  * The extent of a card, from its own geometry: the frame whatever its shape
- * (a box is a `<rect>`, a database a cylinder `<path>`, a cloud a curve, an
- * icon whatever the icon draws), and any caption written under it. Read from
+ * (a `<rect>`, with a medallion `<circle>` above it on a store, a hexagon's
+ * `<polygon>`, an icon whatever the icon draws), and any caption written under it. Read from
  * attributes, not `getBBox()`: a parsed document is never laid out, so its
  * boxes are all zero.
  */

@@ -256,8 +256,8 @@ describe("lane hit areas (#3180)", () => {
 });
 
 describe("cards that are not boxes (#3031)", () => {
-  // A database is a cylinder <path>, a queue a path with arcs, a cloud a
-  // curve: none of them has a <rect> frame. An edge to one must still be drawn.
+  // A store is a <rect> with a medallion above it, a hexagon a <polygon>, an
+  // icon whatever it draws. An edge to one must still be drawn.
   const example = readFileSync(
     resolve(__dirname, "../../../../../examples/en/feature-samples/boundary-clusters.krs"),
     "utf8",
@@ -267,7 +267,7 @@ describe("cards that are not boxes (#3031)", () => {
   it("reads a database card and draws the edge to it", () => {
     const db = source.cards.get("OrderDB")!;
     expect(db).toBeDefined();
-    expect(db.markup).toMatch(/^<g[^>]*>\s*<path/);
+    expect(db.markup).toMatch(/^<g[^>]*>\s*<rect[^>]*>\s*<circle/);
     expect(db.box.width).toBeGreaterThan(0);
     expect(db.box.height).toBeGreaterThan(0);
     const d = buildFocusCanvas(source, { kind: "node", id: "Checkout" });
@@ -306,7 +306,7 @@ describe("cards that are not boxes (#3031)", () => {
     });
   });
 
-  it("measures a cylinder from its path and ellipse, not from a missing rect", () => {
+  it("measures a card from its path and ellipse when it has no rect", () => {
     const svg =
       `<svg xmlns="http://www.w3.org/2000/svg">` +
       `<g data-node-id="Db"><path d="M10 25 L10 75 A50 15 0 0 0 110 75 L110 25 A50 15 0 0 1 10 25"/>` +

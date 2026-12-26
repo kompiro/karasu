@@ -172,8 +172,8 @@ describe("owns resolution accepts every OWNS_TARGET_KINDS kind (#2408)", () => {
 
   it("draws no team chip on an owned infra block", () => {
     // Deliberate exclusion with the same rationale as the deploy button above:
-    // the chip geometry does not fit a cylinder / cloud. What the exclusion does
-    // NOT do is hide the ownership — see the Group-by-team case below, where the
+    // it dates from when the chip did not fit a stretched cylinder / cloud. What
+    // the exclusion does NOT do is hide the ownership — see the Group-by-team case below, where the
     // same node sits inside its team's frame.
     const result = compileSystem(
       `${system(`  service Api { label "Api" }\n  database Db { label "Db" }`)}
@@ -195,7 +195,7 @@ organization O { team T { owns Db owns Api } }`,
   it("still frames an owned infra block under Group by: team", () => {
     // The card gate is not a system-view gate: frame membership comes from the
     // ungated `ownerIndex` (grouping is id-based — ADR-1858), so the ownership
-    // does read here even though the cylinder carries no chip. Pinning it stops
+    // does read here even though the database carries no chip. Pinning it stops
     // the chip exclusion from being mistaken for "infra ownership shows nowhere",
     // and would catch a future kind filter added to the grouping axis.
     const src = `${system(`  service Api { label "Api" }\n  database Db { label "Db" }`)}

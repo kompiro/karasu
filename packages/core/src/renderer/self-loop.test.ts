@@ -351,12 +351,11 @@ DB -> DB "vacuum" }`);
       // How far inside the card's box the outline is met: on the top, on the right.
       return { from, top: exit.y - up.y - LOOP_REACH, right: bend.x - end.x - LOOP_REACH };
     });
-    // A queue's right end is round, and so is a cylinder's top; the other side is straight.
-    const [queue, cylinder] = ends;
-    expect(queue).toMatchObject({ from: "Jobs", top: 0 });
-    expect(queue.right).toBeGreaterThan(1);
-    expect(cylinder).toMatchObject({ from: "DB", right: 0 });
-    expect(cylinder.top).toBeGreaterThan(1);
+    // Both cards' top border runs a medallion radius below the box; the side is straight.
+    expect(ends).toEqual([
+      { from: "Jobs", top: 13, right: 0 },
+      { from: "DB", top: 13, right: 0 },
+    ]);
   });
 });
 

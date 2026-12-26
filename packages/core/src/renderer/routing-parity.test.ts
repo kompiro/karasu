@@ -914,8 +914,11 @@ describe("hop arc radius — corridor fence (#2884, TPL-2598)", () => {
   // targets, whose eleven gutter edges fanned out of one side 7px apart. Lane
   // bundles (#2958) put those edges on one spine, and none of the twelve
   // synthetic inputs tried in #2958 to split the bundles came back under 8px:
-  // a fan that wide no longer forms from edges of one kind. The tightest corridor left is a real one, in hato's
-  // grouped view (6.7px), which the bundles do not touch.
+  // a fan that wide no longer forms from edges of one kind. The tightest corridor
+  // was then a real one, in hato's grouped view (6.7px), until its stores became
+  // medallion cards (#4376) and it opened to 12.6px. No grouped example comes
+  // under 10px since, so a wider hub holds the limit: at 46 targets the ports of
+  // PARTNERED's kind close to 7px.
   //
   // PARTNERED supplies the arc count. It is that hub with a caller V_i of its
   // own for every target, in the hub's band: a V_i -> T_i entering T_i the way
@@ -928,6 +931,7 @@ describe("hop arc radius — corridor fence (#2884, TPL-2598)", () => {
   // clearance there would assert something the project decided against.
   const N = 12;
   const PARTNERED = partneredHub(N);
+  const WIDEST = partneredHub(46);
 
   it("the crown direction matches the drawn arc", () => {
     // `crownClearances` measures along `crownNormal`, so if that points the wrong
@@ -963,6 +967,7 @@ describe("hop arc radius — corridor fence (#2884, TPL-2598)", () => {
     const clearances = [
       ...crownClearances(layoutOf("en/hato/index.krs", "team")),
       ...crownClearances(layoutOfSource(PARTNERED, "team")),
+      ...crownClearances(layoutOfSource(WIDEST, "team")),
     ];
     expect(clearances.length).toBeGreaterThan(20);
     const tightest = Math.min(...clearances);

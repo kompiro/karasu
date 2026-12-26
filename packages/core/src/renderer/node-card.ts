@@ -272,7 +272,7 @@ export function renderNode(
 /**
  * Concentric rings, one per selected facet the node belongs to.
  *
- * Drawn off the node's bounding box rather than its shape, so a cylinder, a
+ * Drawn off the node's bounding box rather than its shape, so a database, a
  * hexagon and an icon card all get the same treatment (TPL-1001) — matching the
  * outline of every built-in shape would mean a per-shape ring path, and the
  * rings would still read inconsistently between them.
