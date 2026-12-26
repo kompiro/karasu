@@ -11,8 +11,11 @@ interface UseHostHighlightArgs {
   /** What is lit now. */
   highlightedNodeId: string | null;
   highlightedNodePath: string | null;
-  /** How often the view started over, which clears the highlight too. */
-  viewResets: number;
+  /**
+   * How often the app itself cleared the highlight: by starting the view over
+   * and by an automatic tab switch (`AppState.viewResets` + `autoSwitches`).
+   */
+  appResets: number;
   nodeFileIndexByPath: ReadonlyMap<string, string>;
   orgFileIndexByPath: ReadonlyMap<string, string>;
   systems: readonly SystemNode[];
@@ -28,7 +31,7 @@ export function useHostHighlight({
   highlight,
   highlightedNodeId,
   highlightedNodePath,
-  viewResets,
+  appResets,
   nodeFileIndexByPath,
   orgFileIndexByPath,
   systems,
@@ -38,10 +41,11 @@ export function useHostHighlight({
   const sent = useRef<{
     highlight: { nodeId: string | null };
     nodePath: string | null;
-    viewResets: number;
+    appResets: number;
   } | null>(null);
   // Whether the last request is lit, and whether the user cleared or replaced it.
-  // Opening a file clears it too, which on its own does not count.
+  // Opening a file or an automatic tab switch clears it too, which on its own
+  // does not count.
   const seen = useRef<"not yet" | "lit" | "cleared">("not yet");
   useEffect(() => {
     if (!highlight) return;
@@ -57,16 +61,16 @@ export function useHostHighlight({
       null;
     // A request made just after the host switched files or edited one meets the
     // model before it, so a later compile corrects the path. It must not light
-    // again what the user has cleared or replaced since; what opening the file
-    // itself cleared, it does.
+    // again what the user has cleared or replaced since; what the app itself
+    // cleared, it does.
     if (sent.current?.highlight === highlight && seen.current === "cleared") return;
-    if (sent.current?.highlight === highlight && sent.current.viewResets === viewResets) {
+    if (sent.current?.highlight === highlight && sent.current.appResets === appResets) {
       const lit = current.current;
       const untouched =
         lit.highlightedNodeId === nodeId && lit.highlightedNodePath === sent.current.nodePath;
       if (!untouched || nodePath === sent.current.nodePath) return;
     }
-    sent.current = { highlight, nodePath, viewResets };
+    sent.current = { highlight, nodePath, appResets };
     seen.current = "not yet";
     dispatch({
       type: "SET_HIGHLIGHTED_NODE",
@@ -74,8 +78,10 @@ export function useHostHighlight({
       highlightAttribute: attribute,
       nodePath: nodePath ?? undefined,
     });
-  }, [highlight, viewResets, nodeFileIndexByPath, orgFileIndexByPath, systems, current, dispatch]);
-  // After the effect above, which by now has lit again what a new opening cleared.
+  }, [highlight, appResets, nodeFileIndexByPath, orgFileIndexByPath, systems, current, dispatch]);
+  // After the effect above, which by now has lit again what the app cleared. It
+  // also runs for a request or a reset that leaves the same node lit, since the
+  // effect above starts over at "not yet" for those.
   useEffect(() => {
     if (!sent.current) return;
     const isLit =
@@ -83,5 +89,5 @@ export function useHostHighlight({
       highlightedNodePath === sent.current.nodePath;
     if (isLit) seen.current = "lit";
     else if (seen.current === "lit") seen.current = "cleared";
-  }, [highlightedNodeId, highlightedNodePath]);
+  }, [highlight, appResets, highlightedNodeId, highlightedNodePath]);
 }

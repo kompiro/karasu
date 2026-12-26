@@ -20,7 +20,7 @@ function setup() {
     highlight,
     highlightedNodeId: null as string | null,
     highlightedNodePath: null as string | null,
-    viewResets: 0,
+    appResets: 0,
     nodeFileIndexByPath: indexOf("Admin.Api"),
     orgFileIndexByPath: new Map<string, string>(),
     systems: [],
@@ -63,9 +63,9 @@ it.each([
 it("lights it again when opening the file cleared it, and corrects it after the compile (#2935)", () => {
   const { paths, rerender } = setup();
   // SELECT_FILE clears the highlight before the new file is compiled.
-  rerender({ viewResets: 1 });
+  rerender({ appResets: 1 });
   expect(paths()).toEqual(["Admin.Api", "Admin.Api"]);
-  const lit = { viewResets: 1, highlightedNodeId: "Api", highlightedNodePath: "Admin.Api" };
+  const lit = { appResets: 1, highlightedNodeId: "Api", highlightedNodePath: "Admin.Api" };
   rerender({ ...lit, nodeFileIndexByPath: indexOf("Api") });
   expect(paths()).toEqual(["Admin.Api", "Admin.Api", "Api"]);
 });
@@ -74,7 +74,19 @@ it("does not light it again for an opened file when the user had cleared it (#29
   const { paths, rerender } = setup();
   rerender({ highlightedNodeId: "Api", highlightedNodePath: "Admin.Api" });
   rerender({});
-  rerender({ viewResets: 1 });
-  rerender({ viewResets: 1, nodeFileIndexByPath: indexOf("Api") });
+  rerender({ appResets: 1 });
+  rerender({ appResets: 1, nodeFileIndexByPath: indexOf("Api") });
   expect(paths()).toEqual(["Admin.Api"]);
+});
+
+it("remembers the clear after a second request for the node that was lit already (#2935)", () => {
+  const { paths, rerender } = setup();
+  const next = { highlight: { ...highlight, seq: 2 } };
+  const lit = { highlightedNodeId: "Api", highlightedNodePath: "Admin.Api" };
+  rerender(lit);
+  rerender({ ...lit, ...next });
+  expect(paths()).toHaveLength(2);
+  rerender(next);
+  rerender({ ...next, appResets: 1 });
+  expect(paths()).toHaveLength(2);
 });
