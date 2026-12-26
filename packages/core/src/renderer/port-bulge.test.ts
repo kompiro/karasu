@@ -28,23 +28,32 @@ function model(hub: string, callers: number, extra: number, hubLast: boolean): s
   ].join("\n");
 }
 
-/** The distance from the medallion's edge to each edge that ends on `Hub`; negative is behind it. */
-function clearances(krs: string): number[] {
-  const { svg } = compile(krs);
-  const medallion = /<circle[^>]*>/.exec(svg.split('data-node-id="Hub"')[1])![0];
-  const [cx, cy, r] = ["cx", "cy", "r"].map((n) => num(medallion, n));
-  return [...svg.matchAll(/<g[^>]*data-edge-to="Hub"[^>]*>([\s\S]*?)<\/g>/g)].map(([, body]) => {
+/** The last segment of each edge that ends on `id`: `[fromX, fromY, tipX, tipY]`. */
+function lastSegments(svg: string, id: string): number[][] {
+  const groups = svg.matchAll(new RegExp(`<g[^>]*data-edge-to="${id}"[^>]*>([\\s\\S]*?)</g>`, "g"));
+  return [...groups].map(([, body]) => {
     const line = [...body.matchAll(/<(?:line|polyline|path)\b[^>]*>/g)]
       .map((m) => m[0])
       .find((t) => !t.includes("hitline"))!;
     // A routed edge is a polyline, or a path when it hops over another.
-    const [ax, ay, bx, by] = line.startsWith("<line")
+    return line.startsWith("<line")
       ? ["x1", "y1", "x2", "y2"].map((n) => num(line, n))
       : / (?:points|d)="([^"]*)"/
           .exec(line)![1]
           .match(/-?[\d.]+/g)!
           .map(Number)
           .slice(-4);
+  });
+}
+
+const tipsAt = (svg: string, id: string) => lastSegments(svg, id).map((s) => s.slice(2));
+
+/** The distance from the medallion's edge to each edge that ends on `Hub`; negative is behind it. */
+function clearances(krs: string): number[] {
+  const { svg } = compile(krs);
+  const medallion = /<circle[^>]*>/.exec(svg.split('data-node-id="Hub"')[1])![0];
+  const [cx, cy, r] = ["cx", "cy", "r"].map((n) => num(medallion, n));
+  return lastSegments(svg, "Hub").map(([ax, ay, bx, by]) => {
     const [dx, dy] = [bx - ax, by - ay];
     const t = ((cx - ax) * dx + (cy - ay) * dy) / (dx * dx + dy * dy);
     const at = Math.min(1, Math.max(0, t));
@@ -76,5 +85,34 @@ describe("no caller's edge runs behind a store's medallion (#4376)", () => {
     }
     expect(behind).toEqual([]);
     expect(measured).toBe(224);
+  });
+});
+
+describe("an edge of the ghost band ends on the outline of a card with a medallion (#4376)", () => {
+  it("when it moves off a port another edge uses", () => {
+    const outside = ["X0", "X1", "X2"].map(
+      (id, i) => `domain ${id} { ${i < 2 ? "-> D0 -> D1 " : ""}-> D2 }`,
+    );
+    const krs = `system S {
+  service P { domain D0 {} domain D1 {} domain D2 { -> D0 -> D1 } }
+  service Q { ${outside.join(" ")} }
+}`;
+    const { svg } = compile(krs, {
+      viewPath: ["S", "P"],
+      styleSource: "domain { shape: cylinder; }",
+    });
+    let onTop = 0;
+    for (const id of ["D0", "D1", "D2"]) {
+      const card = svg.split(`data-node-id="${id}"`)[1];
+      const [frame, ring] = [/<rect[^>]*>/.exec(card)![0], /<circle[^>]*>/.exec(card)![0]];
+      const [cx, cy, r] = ["cx", "cy", "r"].map((n) => num(ring, n));
+      for (const [bx, by] of tipsAt(svg, id)) {
+        if (by > num(frame, "y") + 1) continue;
+        onTop++;
+        const onRing = Math.abs(Math.hypot(bx - cx, by - cy) - r) < 0.5;
+        expect(onRing || Math.abs(by - num(frame, "y")) < 0.5, `${id} at ${bx}`).toBe(true);
+      }
+    }
+    expect(onTop).toBeGreaterThan(4);
   });
 });

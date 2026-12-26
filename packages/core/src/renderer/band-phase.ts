@@ -13,13 +13,18 @@ import { ObstacleIndex, type ObstacleQuery } from "./obstacle-index.js";
 import { GHOST_MARGIN } from "./layout-constants.js";
 import { distributePorts } from "./edge-routing-ports.js";
 import { distributeChannelLanes, LANE_PITCH, type ChannelLimits } from "./edge-routing-lanes.js";
-import { BBOX_PORT_FRAME, seatPortsOnOutline, type PortResolver } from "./port-frame.js";
+import {
+  BBOX_PORT_FRAME,
+  outlinePoint,
+  seatPortsOnOutline,
+  type PortResolver,
+} from "./port-frame.js";
+import { clearHeldPorts, type SeatPort } from "./band-ports.js";
 import { clearBulges } from "./port-bulge.js";
 import { routeCanvasLoops } from "./self-loop.js";
 import { markParallelBundles } from "./edge-routing-bundles.js";
 import {
   BAND_PHASE,
-  clearHeldPorts,
   dropRoutesOnHeld,
   growAroundBandRoutes,
   isPeripheralEdge,
@@ -74,7 +79,12 @@ export function routeBandEdges(
   const obstaclesFor = (edge: LayoutEdge): ObstacleQuery =>
     obstacleIndex.forEdge(edge.from, edge.to);
   distributePorts(nodes, band, ports);
-  clearHeldPorts(nodes, band, held);
+  const seat: SeatPort = (n, side, at) => {
+    const horizontal = side === "top" || side === "bottom";
+    const t = horizontal ? (at - n.x) / n.width : (at - n.y) / n.height;
+    return outlinePoint(n, side, t, ports?.(n)?.frame);
+  };
+  clearHeldPorts(nodes, band, held, undefined, seat);
   routeOrthogonalEdges(nodes, band, obstaclesFor);
   dropRoutesOnHeld(band, held);
   routeGroupedEdges(
@@ -112,6 +122,7 @@ export function routeBandEdges(
     band,
     held,
     (e) => obstaclesFor(e).polylineClear(pts(e)) && !sharesStretch(e, occupants),
+    seat,
   );
   liftOffBorders(
     band,
