@@ -42,7 +42,7 @@ badge-color は「テーマの canvas 上で読める色」として選ばれて
 
 > ✅ Automated by `packages/core/src/renderer/title-lane.test.ts` (suite-wide)
 
-アイコンモードのカードは題名から測らないので、題名の幅をレーンの空きから決める
+アイコンモードの題名は幅の上限が決まっていて、レーンが近ければその空きまで狭める
 （[#4358](https://github.com/kompiro/karasu/issues/4358)、元の報告は [#2639](https://github.com/kompiro/karasu/issues/2639)）。
 
 - [x] アノテーションの有無・ボタンの有無・説明の有無・ラベル長の全組合せで、題名がチップにもボタンにも重ならない（テキストスロットのあるアイコンと、無いシェイプの両方）

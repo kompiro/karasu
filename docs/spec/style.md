@@ -546,9 +546,9 @@ in **shape mode** it is fitted inside the card, keeps its `viewBox` ratio (never
 stretched to a card measured from the text) and is centred in the leftover
 space; in **icon mode** it fills the node's card.
 
-An icon-mode card does not grow with its label, so a long label is cut with "…".
-It also stays clear of the annotation chip and the buttons in the card's top-right
-corner: when the two do not fit in one row, the chip drops its `badge-label` and
+In icon mode a label has a fixed place on the card, and a longer one is cut with
+"…". It also stays clear of the annotation chip and the buttons in the card's
+top-right corner: when the two do not fit in one row, the chip drops its `badge-label` and
 keeps its `badge-icon`, and the label is cut only if that is not enough. A chip
 with no `badge-icon` keeps its `badge-label`.
 
