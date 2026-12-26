@@ -550,7 +550,8 @@ In icon mode a label has a fixed place on the card, and a longer one is cut with
 "…". It also stays clear of the annotation chip and the buttons in the card's
 top-right corner: when the two do not fit in one row, the chip drops its `badge-label` and
 keeps its `badge-icon`, and the label is cut only if that is not enough. A chip
-with no `badge-icon` keeps its `badge-label`.
+with no `badge-icon` keeps its `badge-label`. A custom design that puts its label
+slot under that corner is drawn as it is.
 
 > Related TPLs:
 > [TPL-2385](../test-perspectives/TPL-2385-attachment-follows-drawn-outline.md)

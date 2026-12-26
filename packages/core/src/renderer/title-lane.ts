@@ -69,7 +69,10 @@ export function fitTitleBesideLane(
   glyphOnly: OccupiedLane,
 ): { text: string; lane: CornerLane } {
   const text = truncateToWidth(line.label, line.maxWidth, line.charWidth, line.cjkWidth);
-  const width = estimateTextWidth(text, line.charWidth, line.cjkWidth);
+  // A CJK glyph is one em wide. The card's own budget reads a narrower figure,
+  // which a neighbour a few pixels away cannot absorb.
+  const cjkWidth = Math.max(line.cjkWidth, line.fontSize);
+  const width = estimateTextWidth(text, line.charWidth, cjkWidth);
   const fits = (room: number | undefined): boolean => room === undefined || width <= room;
 
   if (fits(roomBeside(line, full.occupied))) return { text, lane: full.lane };
@@ -78,7 +81,7 @@ export function fitTitleBesideLane(
   // A custom icon can put its title under the lane, where no text clears it.
   if (glyphOnly.occupied.x <= line.x) return { text, lane: full.lane };
   return {
-    text: truncateToWidth(line.label, room, line.charWidth, line.cjkWidth),
+    text: truncateToWidth(line.label, room, line.charWidth, cjkWidth),
     lane: glyphOnly.lane,
   };
 }

@@ -10,11 +10,7 @@ import { resolveStyles } from "../resolver/style-resolver.js";
 import { extractView } from "../view/view-extract.js";
 import type { NodeDiffMeta } from "../diff/view-diff.js";
 import type { DisplayMode } from "./layout.js";
-import {
-  estimateTextWidth,
-  ICON_LABEL_CHAR_WIDTH,
-  ICON_LABEL_CJK_WIDTH,
-} from "./rendering-constants.js";
+import { estimateTextWidth, ICON_LABEL_CHAR_WIDTH } from "./rendering-constants.js";
 import { resetRegistryToBuiltins } from "./shapes.js";
 import { loadAndRegisterIcon } from "./svg-icon-loader.js";
 import { render } from "./svg-renderer.js";
@@ -27,6 +23,8 @@ const CARD_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100"
 
 const SLOTTED = `service { shape: url("card-icon"); font-size: 13px; }`;
 const NO_SLOTS = `service { shape: box; font-size: 13px; }`;
+/** A CJK glyph is one em wide in every font. */
+const CJK_EM = 13;
 const LONG = "Old billing with a long name";
 
 interface Case {
@@ -73,7 +71,7 @@ function title(svg: string): Extent & { text: string } {
   const group = svg.slice(svg.indexOf('data-node-id="Svc"'));
   const [, attrs, text] = /<text([^>]*)>([^<]*)<\/text>/.exec(group)!;
   const num = (name: string): number => Number(new RegExp(` ${name}="([\\d.]+)`).exec(attrs)![1]);
-  const width = estimateTextWidth(text, ICON_LABEL_CHAR_WIDTH, ICON_LABEL_CJK_WIDTH);
+  const width = estimateTextWidth(text, ICON_LABEL_CHAR_WIDTH, CJK_EM);
   const left = attrs.includes('text-anchor="middle"') ? num("x") - width / 2 : num("x");
   const half = num("font-size") / 2;
   return { text, left, right: left + width, top: num("y") - half, bottom: num("y") + half };

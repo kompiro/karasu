@@ -524,6 +524,7 @@ service[external] {
 ラベルは、カードの右上にあるアノテーションのチップやボタンとも重なりません。1 行に
 収まらないときは、まずチップが `badge-label` を省いて `badge-icon` だけになり、それでも
 足りないときにラベルが切られます。`badge-icon` の無いチップは `badge-label` を残します。
+ラベルのスロットをその角の下に置いた独自のデザインは、そのまま描かれます。
 
 > Related TPLs:
 > [TPL-2385](../test-perspectives/TPL-2385-attachment-follows-drawn-outline.md)
