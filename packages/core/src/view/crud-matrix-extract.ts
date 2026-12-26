@@ -1,4 +1,4 @@
-import { nodePathRefId } from "../parser/node-path.js";
+import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
 import type { KrsNode, SystemNode, ResourceNode, ClientResourceKind } from "../types/ast.js";
 import { type InfraKind } from "../types/ast.js";
 import {
@@ -368,11 +368,28 @@ function dedup(arr: readonly string[]): string[] {
   return Array.from(new Set(arr));
 }
 
+/**
+ * What the rows sort by: the labels of the service, the domain and the usecase, in
+ * the order of their columns. The service's id and the path above the usecase keep
+ * the rows of one service or domain together where another has the same label.
+ */
+function rowSortKeys(row: CrudMatrixRow): string[] {
+  return [
+    row.serviceLabel ?? row.serviceId ?? "",
+    row.serviceId ?? "",
+    row.domainLabel ?? row.domainId ?? "",
+    nodePathRefId(parseNodePathRefId(row.rowKey).slice(0, -1)),
+    row.label,
+  ];
+}
+
 function compareRows(a: CrudMatrixRow, b: CrudMatrixRow): number {
-  const sa = a.serviceLabel ?? a.serviceId ?? "";
-  const sb = b.serviceLabel ?? b.serviceId ?? "";
-  if (sa !== sb) return sa.localeCompare(sb);
-  return a.label.localeCompare(b.label);
+  const keysOfB = rowSortKeys(b);
+  for (const [i, key] of rowSortKeys(a).entries()) {
+    const order = key.localeCompare(keysOfB[i]);
+    if (order !== 0) return order;
+  }
+  return 0;
 }
 
 const INFRA_ORDER: Record<InfraKind, number> = { database: 0, queue: 1, storage: 2 };

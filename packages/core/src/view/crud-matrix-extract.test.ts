@@ -260,11 +260,70 @@ describe("extractCrudMatrix — usecases that share an id (#4300)", () => {
     const labels = (options: Parameters<typeof extractCrudMatrix>[1]) =>
       extractCrudMatrix(systems, options).rows.map((r) => r.label);
     expect(labels({ writesOnly: true })).toEqual(["writes"]);
-    expect(labels({ omitEmpty: true })).toEqual(["reads", "writes"]);
+    expect(labels({ omitEmpty: true })).toEqual(["writes", "reads"]);
   });
 
   it("builds one cell key per row and column, whatever the ids hold", () => {
     expect(cellKey("a::b", "c")).not.toBe(cellKey("a", "b::c"));
+  });
+});
+
+describe("extractCrudMatrix — order of the rows (#4300)", () => {
+  const rowsOf = (krs: string): string[] =>
+    extractCrudMatrix(parseSystems(krs)).rows.map((r) => r.rowKey);
+
+  it("sorts by service, then domain, then usecase", () => {
+    const krs = `
+system S {
+  service Z { domain A { usecase A {} } }
+  service Shop {
+    domain Ordering { usecase Place {} usecase Cancel {} }
+    domain Billing { usecase Refund {} usecase Charge {} }
+  }
+}`;
+    expect(rowsOf(krs)).toEqual([
+      "S.Shop.Billing.Charge",
+      "S.Shop.Billing.Refund",
+      "S.Shop.Ordering.Cancel",
+      "S.Shop.Ordering.Place",
+      "S.Z.A.A",
+    ]);
+  });
+
+  it("sorts by the labels, not the ids", () => {
+    const krs = `
+system S { service Shop {
+  domain A { label "Second" usecase A {} }
+  domain B { label "First" usecase B { label "y" } usecase C { label "x" } }
+} }`;
+    expect(rowsOf(krs)).toEqual(["S.Shop.B.C", "S.Shop.B.B", "S.Shop.A.A"]);
+  });
+
+  it.each([
+    [
+      "two domains of one service",
+      `system S { service Shop {
+  domain A { label "Same" usecase P {} usecase R {} }
+  domain B { label "Same" usecase Q {} usecase T {} }
+} }`,
+      ["S.Shop.A.P", "S.Shop.A.R", "S.Shop.B.Q", "S.Shop.B.T"],
+    ],
+    [
+      "two services",
+      `system S {
+  service X { label "Same" domain A { usecase P {} } domain C { usecase R {} } }
+  service Y { label "Same" domain B { usecase Q {} } }
+}`,
+      ["S.X.A.P", "S.X.C.R", "S.Y.B.Q"],
+    ],
+    [
+      "one domain in two systems",
+      `system S1 { service X { domain A { usecase P {} usecase R {} } } }
+system S2 { service X { domain A { usecase Q {} } } }`,
+      ["S1.X.A.P", "S1.X.A.R", "S2.X.A.Q"],
+    ],
+  ])("keeps the rows of each together where %s share a label", (_name, krs, order) => {
+    expect(rowsOf(krs)).toEqual(order);
   });
 });
 
