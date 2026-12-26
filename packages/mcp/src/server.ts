@@ -65,7 +65,7 @@ async function withModel(
   { krs, parts }: z.infer<typeof modelInput>,
   use: (model: string) => Promise<ReturnType<typeof text>>,
 ) {
-  const sent = [krs, ...(parts ?? [])].reduce((sum, text) => sum + text.length, 0);
+  const sent = [krs, ...(parts ?? [])].reduce((sum, piece) => sum + piece.length, 0);
   if (sent > MAX_KRS_LENGTH) {
     return text(`The model is too long: ${sent} characters of ${MAX_KRS_LENGTH}.`, true);
   }
