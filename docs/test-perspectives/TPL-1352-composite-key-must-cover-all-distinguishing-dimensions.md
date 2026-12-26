@@ -27,6 +27,8 @@ discovered_from:
   - issue: "#4138"
   - issue: "#4149"
   - issue: "#4237"
+  - issue: "#3490"
+  - issue: "#4300"
   - root_cause_file: "packages/core/src/resolver/style-resolver.ts"
 related_to:
   - TPL-2167
@@ -59,6 +61,7 @@ scope:
 - キーからラベルを外した派生 edge（domain edge から作るサービスの edge）は、外したラベルの代わりに、その裏の domain edge で変化を判定する。裏の一覧を 2 本以上のときだけ持つと、1 本の改名・差し替え・2 本目の追加が「変更なし」になる（#4179）。
 - org view が team を organization の無いパス（`["T"]`）で引き、2 つ目の organization の同じ id の team がどこからも開けない（#4149）。id が一意な範囲（1 つの organization の中）の外で引くなら、その範囲を名指す次元をパスに入れる。
 - パスを直しても、同じ要素の**スタイル・所有・ラベル・折りたたみ・強調**が id だけのキーのまま残る（#4237）。片方の team に付けたバッジが両方に出て、2 つの team のサービスが 1 つの枠に入っていた。ある要素の identity に次元を足したら、その要素を引く Map と属性をすべて数え、同じキーに揃える。
+- 表の行を usecase の id だけで引き、別の domain の同じ id の usecase が 1 行にまとまって、もう一方の操作まで足される（#4300）。id が一意なのは親の中だけなので、行のキーは親までのパスにする。
 
 ## チェックリスト
 
@@ -227,6 +230,21 @@ path は segment の区切りを保つ injective な形に揃えること（call
   候補が 2 つなら開かない。id は view ごとに分ける（team は `krs-org-` だけ）。分けないと別のアンカーの id が衝突に数えられる。`nodePathIndex` だけで探すと候補の数を誤る。`nodePathIndex` は usecase を
   持たないので、usecase と同じアンカーの domain を開いてしまう
 
+## 既知の consumer: ゴーストのカード（#3490）
+
+#3111 は、描いた id にもなるキーを残した。
+
+- 別のシステムのサービスのカードは `nodePathKey` で引いていて、`X."y.z"` と `"X.y".z` が 1 枚になった。
+  キーは `nodePathRefId` にし、線の端点も同じキーで書く
+- 別の domain の entity のカードは `nodePathRefId([domain, entity])` で引いていた。エンコードは
+  injective だが、domain の id が一意なのは 1 つのサービスの中だけなので、2 つのサービスの `domain D` の
+  `entity c` が普通の id でも 1 枚になった。短いキーが先に使われていれば、空くまで親の id を足す
+  （`freeGhostKey`）。足す親が無いトップレベルの domain もあるので、path を使い切ったあとの足し方も決めておく
+- ゴーストのキーは、同じ canvas のほかのカード（中の domain、user、別の種類のゴースト）とも 1 つの集合で重なりを見る。
+  種類ごとに別々なら、`T.Y.D` の domain とシステム `Y` のサービス `D` がどちらも `Y.D` になる
+- 線に元の綴り（`X.y.z`）を持たせてスタイルを引かせると、2 本が同じ綴りになって色が混ざる。引く側にも
+  injective なほうのキーを渡す
+
 ## 関連テスト
 
 - `packages/core/src/renderer/anchor-non-ascii.test.ts` — "non-ASCII ids of one length (#4138)" / "every shipped example › emits each anchor once"
@@ -240,7 +258,8 @@ path は segment の区切りを保つ injective な形に揃えること（call
 - `packages/core/src/compile/injective-identity-keys.test.ts` — "a node whose id carries a dot keeps its frame (#2819)" / "an edge whose endpoint carries `->` keeps its own diff state (#2819)"
 - `packages/core/src/diff/view-diff.test.ts` — "edgeKey (#2819)"
 - `packages/core/src/diff/org-view-diff.test.ts` — "ownsEdgeKey (#2819)"
-- `packages/core/src/compile/injective-identity-keys.test.ts` — "separator-joined keys left after #2819 (#3111)"
+- `packages/core/src/compile/injective-identity-keys.test.ts` — "separator-joined keys left after #2819 (#3111)" / "ghosts of another system keep one card per service (#3490)"
+- `packages/core/src/view/view-extract.test.ts` — "two foreign entities whose short names are equal (#3490)"
 - `packages/core/src/view/edge-key.test.ts` — "edgeKindKey (#3111)"
 - `packages/core/src/renderer/static-bundle-same-id.test.ts` — "one level per anchor id (#2933) › draws the later system's subtree from its own nodes"
 - `packages/core/src/renderer/facet-overview.test.ts` — "buildFacetOverview › keeps two same-named nodes in different scopes apart (TPL-1352)" / "keeps two same-arrow edges in different scopes apart (TPL-1352)"

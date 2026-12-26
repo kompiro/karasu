@@ -99,6 +99,36 @@ export function estimateTextWidth(text: string, charWidth: number, cjkWidth?: nu
   return width;
 }
 
+/**
+ * Width of a frame's title, which is drawn at 12px bold, wider than the regular
+ * weight {@link CHAR_WIDTH} stands for. In Chromium's sans-serif a Latin glyph is
+ * about 7.4px in prose and 8px in a PascalCase id, and a CJK glyph is 12px. Some
+ * Linux fonts round every glyph, Latin and CJK, to whole pixels of the screen, so
+ * in a diagram zoomed out to half its size a CJK glyph takes about 13px. Zoomed out
+ * further the rounding has no bound, and a title can pass the edge of its frame. A
+ * title all in capitals is drawn wider than this too.
+ */
+export function frameTitleWidth(label: string): number {
+  return estimateTextWidth(label, 8 / 0.8, 13);
+}
+
+/** Font size of the line under a card, as a share of the card's label. */
+export const SUB_LABEL_FONT_RATIO = 0.75;
+
+/** The line under a ghost card, as it is drawn. */
+export function subLabelText(subLabel: string): string {
+  return `(${subLabel})`;
+}
+
+/**
+ * Width of that line at the base font size, like {@link metaChipWidth}. With the
+ * fonts that round (see {@link frameTitleWidth}), long lines side by side can
+ * overlap in a diagram zoomed out below half its size.
+ */
+export function subLabelWidth(subLabel: string): number {
+  return estimateTextWidth(subLabelText(subLabel), CHAR_WIDTH * SUB_LABEL_FONT_RATIO);
+}
+
 /** Grapheme budget for the `👥` owner chip on a node card before elision. */
 const TEAM_CHIP_MAX_CHARS = 15;
 
