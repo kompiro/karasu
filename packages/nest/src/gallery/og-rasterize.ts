@@ -5,7 +5,7 @@
  * its own for that reason: vitest cannot load the `.wasm` import, so the route
  * tests replace this module with `vi.mock` and everything else in the route
  * stays under test. Whether the real thing produces a PNG is checked with
- * `wrangler dev` (`docs/acceptance/2995-nest-gallery-ogp.md`).
+ * `cf dev` (`docs/acceptance/2995-nest-gallery-ogp.md`).
  *
  * PNG exists only inside this Worker, as it does inside the app's `/render`
  * Pages Function: core, the CLI and the app stay SVG-only (ADR-105, ADR-1805).

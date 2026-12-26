@@ -6,7 +6,7 @@
 - **関連 TPL**: [TPL-2226](../test-perspectives/TPL-2226-every-key-prefix-must-be-purgeable.md)、[TPL-2587](../test-perspectives/TPL-2587-author-managed-content-has-no-ttl.md)、[TPL-1032](../test-perspectives/TPL-1032-derived-state-staleness.md)（文書とコードの二重管理）
 - **対象ファイル**:
   - `packages/nest/src/`（`reverse/` `generate/` `quota/` `meter/` `deliver/` `github/` と `store/` の生成側を削除）
-  - `packages/nest/wrangler.toml`（`[[workflows]]`・`PR_DELIVERY` 削除、`cpu_ms` 再測定、binding 改名）
+  - `packages/nest/cloudflare.config.ts`（#4351 までは `wrangler.toml`。`[[workflows]]`・`PR_DELIVERY` 削除、`cpu_ms` 再測定、binding 改名）
   - `scripts/lint/nest-retention-policy-sync.test.ts` / `docs/policy/nest-data-handling.md`（drift ガードと記述の対）
   - `scripts/lint/reverse-skill-adr-sync.test.ts`（ADR-2077 のガードを消費者の移動に追随させた）
   - `docs/acceptance/` / `docs/design/` / `docs/test-perspectives/`（生成を前提に書かれた記録の整理。削除した機能の AT 8 件と design doc 2 件を消し、生き残る記録が指す先を現行ファイルに付け替えた）

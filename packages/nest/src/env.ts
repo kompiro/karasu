@@ -90,7 +90,7 @@ export interface AssetsFetcherLike {
 
 export interface NestEnv {
   /**
-   * The gallery viewer's staged build (#2998, `wrangler.toml` `[assets]`).
+   * The gallery viewer's staged build (#2998, `assets` in `cloudflare.config.ts`).
    * The Worker reads the page template from it; browsers load `/assets/*`
    * from it directly.
    */

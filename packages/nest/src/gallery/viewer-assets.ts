@@ -4,7 +4,7 @@
  *
  * The viewer is `packages/app`'s separate build (`build:viewer`, #2997).
  * `scripts/stage-viewer.ts` copies it into `viewer-assets/`, which
- * `wrangler.toml` publishes as Workers static assets. Only `/assets/*` is
+ * `cloudflare.config.ts` publishes as Workers static assets. Only `/assets/*` is
  * served straight from there; every other path, `/viewer.html` included, goes
  * to the Worker (`run_worker_first`).
  *

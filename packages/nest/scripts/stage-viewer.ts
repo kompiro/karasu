@@ -4,7 +4,7 @@
  *   node scripts/stage-viewer.ts   (run by `pnpm run build:viewer`)
  *
  * Copies what `packages/app`'s `build:viewer` produced (#2997) into
- * `viewer-assets/`, the directory `wrangler.toml` publishes: the bundle under
+ * `viewer-assets/`, the directory `wrangler.config.ts` publishes: the bundle under
  * `assets/`, the page template, and a `_headers` file. Nothing else from the
  * build is taken, so the deploy carries exactly what `gallery/viewer-assets.ts`
  * describes.

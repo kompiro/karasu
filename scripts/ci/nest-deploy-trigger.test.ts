@@ -40,7 +40,7 @@ for (const dir of readdirSync(PACKAGES_DIR, { withFileTypes: true })) {
 
 /**
  * The `workspace:` dependencies of `name`, followed transitively. Both
- * `dependencies` and `devDependencies` count: wrangler bundles what the Worker
+ * `dependencies` and `devDependencies` count: the deploy bundles what the Worker
  * imports, whichever key declares it.
  */
 function workspaceClosure(name: string): Set<string> {

@@ -5,7 +5,7 @@
  * and nothing else. Exporting a string constant from it — trivially done by
  * pointing `main` at a barrel — makes the runtime refuse to start, and no
  * other signal in this repository notices: types pass, the suite passes, and
- * the failure appears the first time someone runs `wrangler dev` or deploys.
+ * the failure appears the first time someone runs `cf dev` or deploys.
  *
  * Since #2590 removed the `[[workflows]]` binding there is no class to export
  * either, so the accepted set is exactly one default handler.

@@ -100,13 +100,13 @@ To wire it up on a deploy:
 
 1. Register a GitHub **OAuth App**.
 2. Set its callback to `<origin>/auth/callback`.
-3. `wrangler secret put GITHUB_OAUTH_CLIENT_ID` and
-   `wrangler secret put GITHUB_OAUTH_CLIENT_SECRET`.
-4. Set `NEST_PUBLIC_ORIGIN` in `wrangler.toml` to the origin this deploy answers on. It is not
+3. `cf workers secrets update GITHUB_OAUTH_CLIENT_ID --worker karasu-nest` and
+   `cf workers secrets update GITHUB_OAUTH_CLIENT_SECRET --worker karasu-nest`.
+4. Set `NEST_PUBLIC_ORIGIN` in `cloudflare.config.ts` to the origin this deploy answers on. It is not
    derived from the request: it decides the `redirect_uri` and the `Origin`
    every state-changing request is checked against, and both stop meaning
    anything if a `Host` header can pick them.
-5. `NEST_SIGN_IN_ALLOWLIST` in `wrangler.toml` lists the GitHub numeric user
+5. `NEST_SIGN_IN_ALLOWLIST` in `cloudflare.config.ts` lists the GitHub numeric user
    ids that may sign in. Anyone else is refused before an account record is
    written. It holds only the operator until the legal review in
    [#2691](https://github.com/kompiro/karasu/issues/2691) is done; widening it
@@ -119,29 +119,36 @@ pnpm --filter @karasu-tools/nest test
 pnpm --filter @karasu-tools/nest typecheck
 ```
 
-To run the Worker locally, stage the viewer first; `wrangler.toml`'s `[assets]`
-directory does not exist until then (the deploy workflow runs the same step).
+To run the Worker locally, stage the viewer first; the assets directory in
+`wrangler.config.ts` does not exist until then (the deploy workflow runs the same step).
 `build:viewer` also stages the four fonts the OGP image needs into
 `viewer-assets/og-fonts/`:
 
 ```
 pnpm --filter @karasu-tools/core run build
 pnpm --filter @karasu-tools/nest run build:viewer
-cd packages/nest && npx wrangler dev
+pnpm --filter @karasu-tools/nest exec cf dev
 ```
 
 ## Deploy
 
-`wrangler.toml` lives in this directory and is deployed by
-`.github/workflows/nest-deploy.yml`, which runs wrangler with
-`workingDirectory: packages/nest` so the repo-root Pages config is not picked
-up. It runs on every push to `main` that touches this package, a workspace
+`cloudflare.config.ts` lives in this directory and is deployed by
+`.github/workflows/nest-deploy.yml`, which runs `cf deploy` in this package so
+the repo-root Pages config is not picked up. `cf` calls Wrangler to bundle the
+Worker, with the settings in `wrangler.config.ts`; both are pinned by the
+lockfile (#4351).
+It runs on every push to `main` that touches this package, a workspace
 package it depends on (today `packages/core`, plus `packages/app` and
 `packages/i18n` for the gallery viewer), `pnpm-workspace.yaml` (where
 security `overrides:` land), or the workflow itself (ADR-3000); `workflow_dispatch` stays for manual and `dry_run` deploys. When you
 add a `workspace:` dependency here, add its `packages/<dir>/**` to the
 workflow's `on.push.paths` in the same PR:
 `scripts/ci/nest-deploy-trigger.test.ts` fails until you do.
+
+`cf deploy` stops in CI, without uploading, when the Worker was last changed
+through the script API, or through the dashboard in a way this config would undo.
+Bring the change into `cloudflare.config.ts`, or run `cf deploy --force` by hand
+once you know what it overwrites.
 
 Deploying `main` does not open the gallery. Sign-in is limited to the operator
 by `NEST_SIGN_IN_ALLOWLIST` (ADR-2969), and widening that list waits on the
@@ -151,7 +158,7 @@ ToS and privacy policy review
 The workflow authenticates with the repository secret
 `CLOUDFLARE_NEST_API_TOKEN`, a Cloudflare API token used by this deploy only
 (#2969). It needs Workers Scripts: Edit and Workers KV Storage: Edit on the
-account, and Workers Routes: Edit on the `kompiro.dev` zone: `wrangler.toml`
+account, and Workers Routes: Edit on the `kompiro.dev` zone: `cloudflare.config.ts`
 declares the custom domain `karasu-nest.kompiro.dev` (ADR-3020), and every
 deploy reconciles it. `CLOUDFLARE_ACCOUNT_ID` is shared with the Pages deploys. Keep it
 separate from `CLOUDFLARE_API_TOKEN` so the service that holds sessions and

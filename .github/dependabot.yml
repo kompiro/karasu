@@ -64,6 +64,13 @@ updates:
       radix:
         patterns:
           - "@radix-ui/*"
+      # `cf` は wrangler を bundler として呼び、設定を experimental な
+      # `wrangler/experimental-config` で受け渡す。片方だけ上げると組み合わせが
+      # 試されないまま karasu-nest のデプロイに載るので、一緒に上げる（#4351）。
+      cloudflare:
+        patterns:
+          - "cf"
+          - "wrangler"
     ignore:
       # VS Code の floor（engines.vscode == @types/vscode）は、最新の
       # @types/vscode ではなく vscode-extension-tester の bump に合わせて

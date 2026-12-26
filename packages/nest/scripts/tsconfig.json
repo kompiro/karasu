@@ -1,5 +1,5 @@
 {
-  // The build-time scripts, typechecked with Node's types. Kept apart from
+  // The build-time scripts and the deploy config, typechecked with Node's types. Kept apart from
   // `../tsconfig.json`, whose `"types": []` keeps Node globals out of the
   // Worker code; including these files there would let them in.
   "extends": "../../../tsconfig.json",
@@ -8,5 +8,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["*.ts"]
+  "include": ["*.ts", "../cloudflare.config.ts", "../wrangler.config.ts"]
 }

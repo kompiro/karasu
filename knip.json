@@ -30,7 +30,7 @@
       "project": ["src/**/*.ts"]
     },
     "packages/nest": {
-      "project": ["src/**/*.ts", "!src/**/*.test.ts", "!src/testing/**"],
+      "project": ["src/**/*.ts", "!src/**/*.test.ts", "!src/testing/**", "*.config.ts"],
       "ignoreDependencies": ["@karasu-tools/app"]
     },
     "packages/docs-site": {
