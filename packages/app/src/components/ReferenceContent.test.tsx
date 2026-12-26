@@ -195,7 +195,7 @@ describe("ReferenceContent", () => {
     const parsed = (html: string) =>
       new DOMParser().parseFromString(html, "text/html").body.innerHTML.trim();
     expect(drawings.map((d) => d.svg)).toEqual(
-      drawings.map((d) => parsed(renderPictogram(d.name, "currentColor", 20, "var(--bg-raised)")!)),
+      drawings.map((d) => parsed(renderPictogram(d.name, "currentColor", 20)!)),
     );
   });
 
