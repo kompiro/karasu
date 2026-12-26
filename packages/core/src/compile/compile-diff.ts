@@ -358,7 +358,7 @@ export async function compileSystemDiff(
   // (#3126), so a removed `Admin.Api` takes back what it declared rather than
   // what the same-named winner did.
   //
-  // An entry that is not a card (a system frame, a ghost user) has no card path
+  // An entry that is not a card (a system frame) has no card path
   // and keeps the key it always had: on a drilled canvas the canvas scope plus
   // the id, on the root view the before-side nodePathIndex path, and the bare id
   // as the last resort (matching the parse-time fallback for unresolvable refs).

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildDrawio } from "../exporter/drawio/build-drawio-project.js";
 import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
 import { Parser } from "../parser/parser.js";
 import { layout } from "../renderer/layout.js";
@@ -90,6 +91,33 @@ edge[from=Order] { color: #333333; }`,
     });
   });
 
+  it("gives the user's own details where a service of another system has its id", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      "/p/index.krs",
+      `system Shop { user Order { label "Desk" } Order -> Sales
+  service Sales { domain Pay {} Sales -> Web.Order } }
+system Web { service Order { label "WebOrder" domain D {} } }`,
+    );
+    const result = await compileProject("/p/index.krs", fs, { diagramType: "system", viewPath });
+    if (result.diagramType !== "system") throw new Error("expected the system view");
+    expect(result.nodeMetadata.get("Order")).toMatchObject({ kind: "user", label: "Desk" });
+  });
+
+  it("exports the user's own tags to draw.io", () => {
+    const krs = Parser.parse(
+      `system Shop { user Order [vip] {} Order -> Sales service Sales { domain Order [core] {} } }`,
+    ).value;
+    const page = /<diagram id="system_Shop_Sales"[^]*?<\/diagram>/.exec(
+      buildDrawio(krs, { view: "system" }),
+    )![0];
+    const tags = [...page.matchAll(/data-karasu-id="([^"]*)"[^>]*data-karasu-tags="([^"]*)"/g)];
+    expect(tags.map(([, id, tag]) => `${id} ${tag}`).sort()).toEqual([
+      "Order core",
+      "Shop.Order vip",
+    ]);
+  });
+
   it("does not pass an annotation the domain inherits on to the user", () => {
     const { nodes } = laidOut(model("domain Order {}", "@deprecated"), viewPath);
     expect(nodes.get("Order")!.annotations).toEqual(["deprecated"]);
@@ -116,6 +144,48 @@ edge[from=Order] { color: #333333; }`,
       "Shop.Order unchanged",
     ]);
     expect(states("data-edge-from")).toEqual(["Sales unchanged", "Shop.Order unchanged"]);
+  });
+});
+
+describe("a compare that gives the user another key (#4345)", () => {
+  it("keeps the colour a rule gives the user's edges, on both sides", async () => {
+    const model = (label: string, domain: string): string => `@import "a.krs.style"
+system Shop { user Order {} Order -> Sales "${label}" service Sales { domain Pay {} ${domain} } }`;
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile("/p/a.krs.style", "edge[from=Order] { color: #ff0000; }");
+    await fs.writeFile("/p/before.krs", model("x", ""));
+    await fs.writeFile("/p/after.krs", model("y", "domain Order {}"));
+    const { svg } = await compileSystemDiff({
+      beforeEntryPath: "/p/before.krs",
+      afterEntryPath: "/p/after.krs",
+      fs,
+      viewPath: ["Shop", "Sales"],
+    });
+    const edges = svg.split('<g data-edge-from="').slice(1);
+    expect(edges).toHaveLength(2);
+    for (const edge of edges) expect(edge).toMatch(/^Shop\.Order"[^]*?stroke="#ff0000"/i);
+  });
+});
+
+describe("a removed user in a compare (#4345)", () => {
+  it("keeps the style and the facets it had", async () => {
+    const model = (user: string): string => `@import "a.krs.style"
+facet pii {}
+system Shop { ${user} service Sales { domain Pay {} } service Mail { facets pii } }`;
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile("/p/a.krs.style", "user { background-color: #111111; }");
+    await fs.writeFile("/p/before.krs", model("user Buyer { facets pii } Buyer -> Sales"));
+    await fs.writeFile("/p/after.krs", model(""));
+    const { svg } = await compileSystemDiff({
+      beforeEntryPath: "/p/before.krs",
+      afterEntryPath: "/p/after.krs",
+      fs,
+      viewPath: ["Shop", "Sales"],
+      selectedFacets: ["pii"],
+    });
+    expect(svg).toMatch(
+      /data-node-id="Buyer"[^>]*data-diff-state="removed" data-facet-member="pii"[^]*?fill="#111111"/,
+    );
   });
 });
 

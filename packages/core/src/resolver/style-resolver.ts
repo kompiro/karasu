@@ -212,7 +212,7 @@ export function resolveStyles(
       // can tell "no hints of its own" from "a path this pass never saw".
       layoutHintsByPath.set(pathKey, hints ?? {});
       // Also keyed by the annotations, so two nodes of one id (migration coexistence)
-      // keep their own style on a card that knows no path (a ghost user, a stub).
+      // keep their own style on a card that knows no path (a stub).
       const qualifiedKey = nodeStyleKey(node.id, resolvedNode.annotations);
       if (qualifiedKey !== node.id) {
         nodeStyles.set(qualifiedKey, style);

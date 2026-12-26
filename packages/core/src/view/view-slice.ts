@@ -338,7 +338,8 @@ export type ViewSpelledEdges = Pick<
 /**
  * The edges a slice may spell in a way the model does not: the ones a view
  * derives, those to a ghost domain or entity, whose end is the ghost's key
- * (#4038), those of a ghost user, where a whole path to the service is its id, and
+ * (#4038), those of a ghost user, whose end is the user's key (#4345) and where a
+ * whole path to the service is its id, and
  * those of a ghost system, whose service may share its id with one of this system.
  * Every caller of `resolveStyles` with a slice passes these as `extraEdges`.
  */

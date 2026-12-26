@@ -521,10 +521,10 @@ function buildNodeMetadata(
   for (const [id, meta] of bareIdView(byPath, nodePathRanking ?? new Map())) {
     byId.set(id, { ...meta, viewPath: nodePathIndex?.get(id) });
   }
-  // A user whose id a child of the service holds goes by a longer key (#4345),
-  // and its card carries no path, so the key is all a click on it names.
-  for (const { node, key, path } of viewSlice.ghostUsers) {
-    if (key !== node.id) byId.set(key, byPath.get(nodePathRefId(path))!);
+  // A user's card carries no path, so a click names only its key (#4345), and a
+  // key that is a bare id may be another node's in the ranking.
+  for (const { key, path } of viewSlice.ghostUsers) {
+    byId.set(key, byPath.get(nodePathRefId(path))!);
   }
   return { byId, byPath };
 }

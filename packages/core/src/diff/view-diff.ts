@@ -6,6 +6,7 @@ import {
   systemFrameKey,
   type DomainEdgeDetail,
   type GhostUser,
+  type RespelledEdge,
   type SystemFrameEdges,
   type ViewSlice,
 } from "../view/view-slice.js";
@@ -49,7 +50,8 @@ export interface DiffedView {
    * each card (`LayoutNode.path`, in `nodePathRefId` form), for every system
    * frame on the multi-system root (#3126). A card reads its own state here, so
    * `Admin.Api` no longer shows the state `nodes` holds for `Shop.Api` (#2934).
-   * Ghosts and system frames carry no path and stay in `nodes` only.
+   * A ghost user is here under its own path too. System frames stay in `nodes`
+   * only, and the other ghosts have no state.
    */
   nodesByPath: Map<string, NodeDiffMeta>;
   /**
@@ -361,6 +363,7 @@ function diffGhostUsers(
   before: ViewSlice,
   after: ViewSlice,
   nodeDiff: Map<string, NodeDiffMeta>,
+  nodeDiffByPath: Map<string, NodeDiffMeta>,
   edgeDiff: Map<string, EdgeDiffMeta>,
 ): Pick<ViewSlice, "ghostUsers" | "ghostUserEdges"> {
   const identity = (user: GhostUser): string => nodePathIdentityKey(user.path);
@@ -372,15 +375,22 @@ function diffGhostUsers(
     return { ...user, key };
   });
   const keyed = ({ node, key }: GhostUser): KrsNode => ({ ...node, id: key });
-  diffNodeArray(beforeUsers.map(keyed), after.ghostUsers.map(keyed), nodeDiff);
+  const users = [...after.ghostUsers, ...beforeUsers];
+  const pathOf = new Map(users.map((user) => [user.key, user.path]));
+  diffNodeArray(beforeUsers.map(keyed), after.ghostUsers.map(keyed), (key, meta) => {
+    nodeDiff.set(key, meta);
+    // By path too, so a removed user keeps the style and the facets it had.
+    nodeDiffByPath.set(nodePathRefId(pathOf.get(key)!), meta);
+  });
   const removed = beforeUsers.filter((user) => !afterKeys.has(identity(user)));
   const containerId = before.containerNode?.id;
   const keyOf = (id: string): string => (id === containerId ? id : (renamed.get(id) ?? id));
-  const beforeEdges = before.ghostUserEdges.map((edge) => ({
-    ...edge,
-    from: keyOf(edge.from),
-    to: keyOf(edge.to),
-  }));
+  const beforeEdges = before.ghostUserEdges.map((edge): RespelledEdge => {
+    const from = keyOf(edge.from);
+    const to = keyOf(edge.to);
+    if (from === edge.from && to === edge.to) return edge;
+    return { ...edge, from, to, written: edge.written ?? edge };
+  });
   return {
     ghostUsers: [...after.ghostUsers, ...removed],
     ghostUserEdges: diffEdgeArray(beforeEdges, after.ghostUserEdges, edgeDiff),
@@ -532,7 +542,13 @@ export function diffSystemViewSlices(
   for (const [id, meta] of systemDiff) nodeDiff.set(id, meta);
   const childEdges = diffEdgeArray(before.childEdges, after.childEdges, edgeDiff);
   const crossSystemEdges = diffEdgeArray(before.crossSystemEdges, after.crossSystemEdges, edgeDiff);
-  const { ghostUsers, ghostUserEdges } = diffGhostUsers(before, after, nodeDiff, edgeDiff);
+  const { ghostUsers, ghostUserEdges } = diffGhostUsers(
+    before,
+    after,
+    nodeDiff,
+    nodeDiffByPath,
+    edgeDiff,
+  );
 
   const slice: ViewSlice = {
     containerNode: after.containerNode,
