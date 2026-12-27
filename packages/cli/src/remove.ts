@@ -8,7 +8,8 @@ import { fileArgumentOrExit } from "./path-arg.js";
  *
  * Exits with a non-zero code if:
  *   - the file does not exist, or is a directory
- *   - the node ID is not found in the file
+ *   - the node ID is not found in the file, or in more than one diagram type
+ *   - a bracket of the file has no partner, or the node misses its `{`
  */
 export function remove(nodeId: string, targetFile: string): void {
   const targetPath = resolve(targetFile);

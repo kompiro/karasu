@@ -1,6 +1,8 @@
 import { Parser } from "../parser/parser.js";
-import type { KrsNode, DeployBlock, OrganizationBlock, OrgNode } from "../types/ast.js";
+import type { Diagnostic, KrsNode, DeployBlock, OrganizationBlock, OrgNode } from "../types/ast.js";
+import { TokenType } from "../types/tokens.js";
 import type { SourceRange } from "../types/tokens.js";
+import { declarationEnd, replaceDeclaration, unpairedBracket } from "./declaration-end.js";
 
 export type PatchOperation = "append" | "replace" | "remove" | "insert-child";
 
@@ -19,14 +21,14 @@ interface LocatedNode {
  * - replace:      finds the node with `targetNodeId` in the AST and replaces its source range
  * - remove:       finds the node with `targetNodeId` in the AST and removes its source range
  * - insert-child: inserts `content` as the last child of the node with `targetNodeId`,
- *                 automatically indenting relative to the parent's closing `}`
+ *                 automatically indenting relative to the parent's closing `}`;
+ *                 a node without a block gets one
  *
  * Searches all diagram types: logical nodes (systems, services, domains), deploy blocks and
  * their child nodes, and org nodes (organizations, teams, members).
- * Returns an error if the same ID is found in more than one diagram type.
- *
- * The `loc.end.offset` from the parser points to the `}` character (inclusive),
- * so all slice operations use `end.offset + 1` as the exclusive end boundary.
+ * Returns an error if the same ID is found in more than one diagram type, or if
+ * a bracket in the file has no partner or the node misses its `{`, since its range
+ * may then cover other nodes.
  */
 export function applyKrsPatch(
   source: string,
@@ -48,6 +50,14 @@ export function applyKrsPatch(
 
   if ((operation === "replace" || operation === "insert-child") && !content) {
     return { ok: false, error: `content is required for ${operation}` };
+  }
+
+  const unpaired = unpairedBracket(source);
+  if (unpaired) {
+    return {
+      ok: false,
+      error: `"${unpaired.value}" at line ${unpaired.loc.line} has no partner. Fix that before changing a node`,
+    };
   }
 
   const parseResult = Parser.parse(source);
@@ -72,22 +82,35 @@ export function applyKrsPatch(
   const node = result;
 
   const start = node.loc.start.offset;
-  const end = node.loc.end.offset + 1; // end.offset is the position of `}` (inclusive)
+  const end = declarationEnd(source, node.loc);
+
+  if (missesOpeningBrace(parseResult.diagnostics, node.loc)) {
+    return {
+      ok: false,
+      error: `Node "${targetNodeId}" is missing a "{". Fix that before changing it`,
+    };
+  }
 
   if (operation === "replace") {
-    return { ok: true, source: source.slice(0, start) + content + source.slice(end) };
+    return { ok: true, source: replaceDeclaration(source, node.loc, content!) };
   }
 
   if (operation === "insert-child") {
+    if (source[node.loc.end.offset] !== "}") {
+      const indent = lineIndent(source, start);
+      const child = applyChildIndent(content!.trim(), indent + "  ");
+      return {
+        ok: true,
+        source: `${source.slice(0, end)} {\n${child}\n${indent}}${source.slice(end)}`,
+      };
+    }
+
     // loc.end.offset points to the closing `}` of the parent node (inclusive).
     const closingBrace = node.loc.end.offset;
     const beforeClose = source.slice(0, closingBrace);
     const afterClose = source.slice(closingBrace); // starts with `}`
 
-    // Determine the indentation of the closing `}` from the last line before it.
-    const lastNewlineIdx = beforeClose.lastIndexOf("\n");
-    const lineAfterLastNewline = lastNewlineIdx >= 0 ? beforeClose.slice(lastNewlineIdx + 1) : "";
-    const closingIndent = lineAfterLastNewline.match(/^(\s*)/)?.[1] ?? "";
+    const closingIndent = lineIndent(source, closingBrace);
     const childIndent = closingIndent + "  ";
 
     const indentedContent = applyChildIndent(content!.trim(), childIndent);
@@ -110,15 +133,56 @@ export function applyKrsPatch(
   }
 
   // operation === "remove"
-  const before = source.slice(0, start).replace(/[ \t]*\n?$/, "");
-  const raw = source.slice(end);
-  // For the first node (before is empty/whitespace), strip all leading whitespace.
-  // For middle/trailing nodes, strip one newline to close the gap left by the removed block.
-  const after = before.trim() === "" ? raw.replace(/^\s+/, "") : raw.replace(/^\n/, "");
-  return { ok: true, source: before + after };
+  return { ok: true, source: cutRange(source, start, end) };
 }
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
+
+/**
+ * Whether the parser missed the `{` of the node or of one inside it. The next
+ * node's block is then read as its own, so the brackets can still pair up.
+ */
+function missesOpeningBrace(diagnostics: readonly Diagnostic[], loc: SourceRange): boolean {
+  return diagnostics.some(
+    (d) =>
+      d.code === "token-type-mismatch" &&
+      d.params.expected === String(TokenType.LeftBrace) &&
+      d.loc !== undefined &&
+      d.loc.start.offset > loc.start.offset &&
+      d.loc.start.offset <= loc.end.offset,
+  );
+}
+
+/** The indentation of the line that holds `offset`, up to `offset` at most. */
+function lineIndent(source: string, offset: number): string {
+  const line = source.slice(0, offset).split("\n").at(-1)!;
+  return line.match(/^\s*/)![0];
+}
+
+/**
+ * Cut `start`..`end` out of `source`. A node alone on its lines takes them with
+ * it, and one of the two blank lines it stood between; what shares a line with
+ * it stays on that line. No two lines are ever joined: a line that ends in a
+ * comment would take the next one into it.
+ */
+function cutRange(source: string, start: number, end: number): string {
+  const lead = source.slice(0, start).split("\n").at(-1)!;
+  const before = source.slice(0, start - lead.length);
+  const after = source.slice(end);
+  const restOfLine = after.match(/^[ \t]*(\r?\n|$)/);
+
+  if (lead.trim() !== "") {
+    const keepsWordsApart = /^(\s|$)/.test(after);
+    return before + (keepsWordsApart ? lead.trimEnd() : lead) + after;
+  }
+  if (!restOfLine) return before + lead + after.trimStart();
+
+  const rest = after.slice(restOfLine[0].length);
+  if (before.trim() === "") return before + rest.replace(/^([ \t]*\r?\n)+/, "");
+  const betweenBlankLines =
+    /\n[ \t]*\r?\n$/.test(before) && (rest === "" || /^[ \t]*\r?\n/.test(rest));
+  return (betweenBlankLines ? before.replace(/[ \t]*\r?\n$/, "") : before) + rest;
+}
 
 /**
  * Normalize `content` indentation and prepend `childIndent` to every line.
