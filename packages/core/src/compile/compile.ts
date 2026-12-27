@@ -478,11 +478,8 @@ function buildNodeMetadata(
           (c) => c.id === frame.containerId && c.children.some((d) => d.id === memberId),
         ),
       );
-      const systemPrefix = owningSystem === undefined ? canvasScope : [owningSystem.id];
-      expandedPrefixOf.set(
-        memberId,
-        withoutUnassignedSegment([...systemPrefix, frame.containerId]),
-      );
+      const scope = owningSystem === undefined ? canvasScope : [owningSystem.id];
+      expandedPrefixOf.set(memberId, withoutUnassignedSegment([...scope, frame.containerId]));
     }
   }
   for (const node of viewSlice.childNodes) {
