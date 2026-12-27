@@ -186,11 +186,20 @@ describe("refsLines (#3819)", () => {
     ["no path", `<p>Refs ${link(1)} (worked on in the same session)</p>`],
     ["the path on the next line", `<p>Refs ${link(1)}<br>\n${code}</p>`],
     ["the path in the next paragraph", `<p>Refs ${link(1)}</p>\n<p>${code}</p>`],
+    ["the path in a code block", `<ul><li>Refs ${link(1)}<pre><code>${DOC}</code></pre></li></ul>`],
+    ["a path that goes on after the file name", `<p>Refs ${link(1)} ${DOC}/notes</p>`],
     ["a longer file name", `<p>Refs ${link(1)} ${DOC}.bak</p>`],
     ["the path struck out", `<p>Refs ${link(1)} (<del>${code}</del> no longer)</p>`],
     ["the path of another repository", `<p>Refs ${link(1)} other/repo/${DOC}</p>`],
   ])("gives a line with %s no Design Doc", (_, html) => {
     expect(refs(html)).toEqual([{ issue: 1, docs: [] }]);
+  });
+
+  it("reads each path of a line, whatever the file name's letters", () => {
+    const ja = DOC.replace("x", "設計");
+    expect(refs(`<p>Refs ${link(1)} (${DOC}、${ja}の段)</p>`)).toEqual([
+      { issue: 1, docs: [DOC, ja] },
+    ]);
   });
 
   it.each([

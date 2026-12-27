@@ -136,6 +136,11 @@ const VOID_ELEMENTS: ReadonlySet<string> = new Set([
   "track",
   "wbr",
 ]);
+/** Elements within a line. Any other one, such as a code block, ends it. */
+const INLINE: ReadonlySet<string> = new Set([
+  ...["a", "b", "code", "del", "em", "i", "img", "ins", "kbd", "picture", "s", "samp", "source"],
+  ...["span", "strike", "strong", "sub", "sup", "tt", "wbr"],
+]);
 const STRUCK: ReadonlySet<string> = new Set(["del", "s", "strike"]);
 
 /**
@@ -167,11 +172,12 @@ export function refsLines(bodyHtml: string, repo: string): RefsLine[] {
     } else if (!VOID_ELEMENTS.has(name)) {
       open.push(name);
     }
-    if (name === "br" || name === "p" || name === "li") {
-      const starts = !closing && open.every((e) => LINE_PARENTS.has(e));
+    if (!INLINE.has(name)) {
+      const line = !closing && (name === "br" || name === "p" || name === "li");
+      const starts = line && open.every((e) => LINE_PARENTS.has(e));
       text += starts ? "\n" : "\n<>";
     }
-    // Any other tag leaves a mark, except the link GitHub makes of a reference.
+    // An inline tag leaves a mark, except the link GitHub makes of a reference.
     else if (closing ? name !== "a" : !part.startsWith('<a class="issue-link')) text += "<>";
   }
   const head = new RegExp(
@@ -180,7 +186,7 @@ export function refsLines(bodyHtml: string, repo: string): RefsLine[] {
   return text.split("\n").flatMap((line) => {
     const m = head.exec(line);
     if (m === null) return [];
-    const docs = [...line.matchAll(/(?<![\w./-])docs\/design\/[\w.-]+\.md(?![\w-]|\.\w)/g)].map(
+    const docs = [...line.matchAll(/(?<![\w./-])docs\/design\/[^\s/<>]+?\.md(?![\w/-]|\.\w)/g)].map(
       (d) => d[0],
     );
     return [{ issue: Number(m[1]), docs: [...new Set(docs)] }];
