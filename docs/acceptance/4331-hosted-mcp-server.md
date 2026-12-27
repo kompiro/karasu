@@ -8,6 +8,7 @@ type: product
 - **関連 Issue**: [#4331](https://github.com/kompiro/karasu/issues/4331)、spike [#4285](https://github.com/kompiro/karasu/issues/4285)
 - **Related TPLs**: [TPL-2993](../test-perspectives/TPL-2993-third-party-content-runs-outside-session-origin.md)（opaque origin の文書で動く）、[TPL-2291](../test-perspectives/TPL-2291-mocked-transport-does-not-verify-the-remote-contract.md)（テストのホストは、本物の Claude が受け付けるかを示さない）
 - **対象ファイル**: `packages/app/src/viewer/mcp/main.tsx`、`packages/app/vite.mcp.config.ts`、`packages/app/src/hooks/navigation-history.ts`、`packages/core/src/patch/assemble-krs.ts`、`packages/mcp/src/server.ts`、`packages/mcp/src/http.ts`
+- **関連 ADR**: [ADR-4331](../adr/4331-hosted-mcp-server.md)
 
 > MCP のホスト（Claude など）は、図の HTML を `srcdoc` の iframe に入れる。掘り下げをブラウザの履歴に入れると、図が最初から出ないか、「戻る」で消える。
 

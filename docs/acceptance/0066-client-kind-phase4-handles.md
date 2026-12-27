@@ -54,7 +54,7 @@ system S {
 }
 ```
 
-診断パネル（閉じていれば見出しを押して開く）に「client "WebApp" declares handles "Ordr" but no outgoing edge target exposes that domain」（日本語ロケールでは "WebApp の handles "Ordr" を expose する送信先エッジが見つかりません"）と表示される。
+診断パネル（閉じていれば見出しを押して開く）に「client "WebApp" declares handles "Ordr" but no outgoing edge target exposes that domain」（日本語ロケールでは「client "WebApp" の handles "Ordr" を expose する送信先エッジが見つかりません」）と表示される。
 
 ### 4. エッジ抜けで警告が出る
 
@@ -98,7 +98,7 @@ client B [web] {
 
 ```krs invalid
 system S {
-  user U [human] { handles X }    // → "handles" is only valid for client and service nodes
+  user U [human] { handles X }    // → "handles" property is only valid for client and service nodes
 }
 ```
 
@@ -107,7 +107,9 @@ system S {
 ## 自動化された検証
 
 - `packages/core/src/parser/parser.test.ts` — handles 単体 / カンマリスト / 複数行 / service 側 / 不正 kind の各テスト
-- `packages/core/src/resolver/warnings.test.ts` — 直接解決 / BFF チェーン / タイポ / エッジ抜け / BFF 宣言抜け / cycle 安全性 のテスト
+- `packages/core/src/resolver/warnings.test.ts` — 直接解決 / BFF チェーン / タイポ / エッジ抜け / BFF 宣言抜け / cycle 安全性 / cycle の中の再公開が edge の順序によらないこと（#4335） のテスト
+  > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › `services that re-export a domain in a cycle (#4335)` › `resolve when the cycle reaches the owner: %s, %s, %s`
+  > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › `services that re-export a domain in a cycle (#4335)` › `each warn when it reaches no owner: %s, %s, %s`
 - 既存の core (955) / app (549) スイートが引き続き通過
 
 ## 既知の制限
