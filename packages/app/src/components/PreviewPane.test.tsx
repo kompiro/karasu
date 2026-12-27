@@ -1229,8 +1229,8 @@ describe("a user beside the frame of a service (#4345)", () => {
     `system Shop { ${user} service Sales { domain Bill {} ${domain} } }`;
   const WITH_DOMAIN = model(USER, `domain Order { label "Order domain" }`);
 
-  /** Clicks the user's card in the view of `Sales`, or in its compare with `before`. */
-  async function clickUser(source: string, before?: string) {
+  /** Clicks a card in the view of `Sales`, or in its compare with `before`. */
+  async function clickCard(source: string, before?: string, attribute = 'data-node-kind="user"') {
     const fs = new InMemoryFileSystemProvider();
     await fs.writeFile("/p/index.krs", source);
     const viewPath = ["Shop", "Sales"];
@@ -1242,7 +1242,9 @@ describe("a user beside the frame of a service (#4345)", () => {
       const entries = { beforeEntryPath: "/p/before.krs", afterEntryPath: "/p/index.krs" };
       ({ svg } = await compileSystemDiff({ ...entries, fs, viewPath }));
     }
-    const card = /<g( data-node-id="([^"]*)"[^>]* data-node-kind="user"[^>]*)>/.exec(svg)!;
+    const card = [...svg.matchAll(/<g( data-node-id="([^"]*)"[^>]*)>/g)].find((g) =>
+      g[1].includes(attribute),
+    )!;
     const onJumpToEditor = vi.fn<(nodeId: string, nodePath?: string | null) => void>();
     const { container, queryByText } = render(
       <PreviewPane
@@ -1260,7 +1262,7 @@ describe("a user beside the frame of a service (#4345)", () => {
   }
 
   it("opens the user's own details, and jumps to the user", async () => {
-    const { id, queryByText, onJumpToEditor } = await clickUser(WITH_DOMAIN);
+    const { id, queryByText, onJumpToEditor } = await clickCard(WITH_DOMAIN);
     expect(id).toBe("Shop.Order");
     expect(queryByText("Takes the orders")).toBeTruthy();
     fireEvent.click(queryByText(/Jump to editor/)!);
@@ -1268,14 +1270,21 @@ describe("a user beside the frame of a service (#4345)", () => {
   });
 
   it("opens them in a compare where the domain of its id was removed (#4346)", async () => {
-    const { id, queryByText } = await clickUser(model(USER, ""), WITH_DOMAIN);
+    const { id, queryByText } = await clickCard(model(USER, ""), WITH_DOMAIN);
     expect(id).toBe("Shop.Order");
     expect(queryByText("Takes the orders")).toBeTruthy();
   });
 
   it("opens none for a removed user, not even those of the domain of its id", async () => {
     const domain = `domain Order { label "Order domain" }`;
-    const { container } = await clickUser(model("", domain), WITH_DOMAIN);
+    const { container } = await clickCard(model("", domain), WITH_DOMAIN);
+    expect(container.querySelector(".node-detail-panel")).toBeNull();
+  });
+
+  it("opens none for a removed domain, not even those of the user of its id (#4346)", async () => {
+    const path = 'data-node-path="Shop.Sales.Order"';
+    const { container } = await clickCard(model(USER, ""), WITH_DOMAIN, path);
+    expect(container.querySelector("[data-node-path]")).not.toBeNull();
     expect(container.querySelector(".node-detail-panel")).toBeNull();
   });
 });

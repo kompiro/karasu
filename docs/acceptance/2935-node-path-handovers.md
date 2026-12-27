@@ -48,6 +48,10 @@ deploy prod { oci b { realizes Admin.Api } }
 
   > ✅ Automated — `packages/e2e/tests/at-2935-node-path-handovers.spec.ts` › `a click on that user opens its details, whose jump opens its file` ／ `packages/app/src/components/PreviewPane.test.tsx` › `opens them in a compare where the domain of its id was removed (#4346)`
 
+- [x] AT-Q: 同じ compare で、消えた `domain` のカードをクリックしても、同じ id の `user` の詳細は開かない
+
+  > ✅ Automated — `packages/app/src/components/PreviewPane.test.tsx` › `opens none for a removed domain, not even those of the user of its id (#4346)`
+
 - [x] AT-E: import で system の中に置かれた top-level の `service` でも、宣言した行に着く
 
   > ✅ Automated — `packages/app/src/utils/find-node-line.test.ts` › `finds the node at a model path, and the import's own copy of it (#2935)`
@@ -66,7 +70,7 @@ deploy prod { oci b { realizes Admin.Api } }
 
   > ✅ Automated — `packages/app/src/utils/node-card.test.ts` › `stands for the domain it shows, and not for the service of its id` ／ … › `jumps to the domain it shows`
 
-- [x] AT-O: 子の無い ghost のカード（別の service の `domain`、別の system の `service`）をクリックすると、写しているノードの詳細が開く。同じ id の別のノードの詳細は開かない
+- [x] AT-P: 子の無い ghost のカード（別の service の `domain`、別の system の `service`）をクリックすると、写しているノードの詳細が開く。同じ id の別のノードの詳細は開かない
 
   > ✅ Automated — `packages/app/src/components/PreviewPane.test.tsx` › `opens the details of the node it shows: %s`
 

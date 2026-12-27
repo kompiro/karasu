@@ -13,5 +13,6 @@ Where two nodes share an id (`Shop.Api` and `Admin.Api`), these now reach the on
 - **`owns` in the org view**: `owns Admin.Api` opens that node, also when the bare id `Api` stands for another one.
 - **A ghost card** (a service of another system, a domain of another service): it highlights and jumps as the node it shows, whose path it carries in the new SVG attribute `data-source-node-path`. A click on one without children opens the details of that node.
 - **A user beside an opened service** that shares its id with a domain of the service: _Jump to editor_ and Cmd/Ctrl+click open the user's own line, and in a compare that removes the domain a click still opens the details of the user.
+- **A card removed in a compare**: a click on it no longer opens the details of another node that has its id.
 
 A highlight with no card on the level on screen now highlights nothing, instead of another node of the same id.

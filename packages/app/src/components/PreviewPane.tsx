@@ -646,12 +646,13 @@ export function PreviewPane({
     [panelNodeId, svg, openFocus],
   );
 
-  const nodePanelMetadata =
-    detailPanel?.kind === "node"
-      ? ((detailPanel.nodePath !== null
-          ? nodeMetadataByPath.get(detailPanel.nodePath)
-          : undefined) ?? nodeMetadata.get(detailPanel.nodeId))
-      : undefined;
+  // Of a card with a path, only what is under that path: the bare id may be another node's.
+  const ofPanelNode = <T,>(byPath?: Map<string, T>, byId?: Map<string, T>): T | undefined => {
+    if (detailPanel?.kind !== "node") return undefined;
+    const { nodePath, nodeId } = detailPanel;
+    return nodePath === null ? byId?.get(nodeId) : byPath?.get(nodePath);
+  };
+  const nodePanelMetadata = ofPanelNode(nodeMetadataByPath, nodeMetadata);
 
   return (
     <div
@@ -710,13 +711,7 @@ export function PreviewPane({
                 ? () => onJumpToEditor(detailPanel.nodeId, detailPanel.nodePath)
                 : undefined
             }
-            annotationDiff={
-              (
-                (detailPanel.nodePath !== null
-                  ? nodeDiffByPath?.get(detailPanel.nodePath)
-                  : undefined) ?? nodeDiff?.get(detailPanel.nodeId)
-              )?.changes?.annotations
-            }
+            annotationDiff={ofPanelNode(nodeDiffByPath, nodeDiff)?.changes?.annotations}
             relations={panelRelations}
           />
         )}

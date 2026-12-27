@@ -50,7 +50,7 @@ import { buildFacetOverview } from "../renderer/facet-overview.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractView } from "../view/view-extract.js";
 import { viewSpelledEdges, type ViewPath, type ViewSlice } from "../view/view-slice.js";
-import { withUnassignedSystem } from "../view/unassigned-system.js";
+import { withoutUnassignedSegment, withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { withLazyTeamDependencies } from "./lazy-team-dependencies.js";
@@ -477,11 +477,9 @@ function buildNodeMetadata(
           (c) => c.id === frame.containerId && c.children.some((d) => d.id === memberId),
         ),
       );
-      const systemPrefix =
-        owningSystem === undefined || owningSystem.id === "__unassigned__"
-          ? canvasScope
-          : [owningSystem.id];
-      expandedPrefixOf.set(memberId, [...systemPrefix, frame.containerId]);
+      const systemPrefix = owningSystem === undefined ? canvasScope : [owningSystem.id];
+      const prefix = withoutUnassignedSegment([...systemPrefix, frame.containerId]);
+      expandedPrefixOf.set(memberId, prefix);
     }
   }
   for (const node of viewSlice.childNodes) {

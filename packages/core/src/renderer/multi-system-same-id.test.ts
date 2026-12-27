@@ -314,6 +314,22 @@ system Shop {
     expect(result.nodeMetadataByPath.has("Shop.Orders")).toBe(false);
   });
 
+  it.each([
+    ["alone", ""],
+    ["beside a system", "system Shop { service Worker {} }"],
+  ])("keys an expanded domain of a top-level service the way its card does: %s", (_n, system) => {
+    const result = compile(`${system} service Pay { domain Billing { description "Bills" } }`, {
+      diagramType: "system",
+      viewPath: [],
+      expandedContainers: new Set(["Pay"]),
+    });
+    if (result.diagramType !== "system") throw new Error();
+    const paths = [...result.svg.matchAll(/ data-node-path="([^"]*)"/g)].map((m) => m[1]);
+    // Only the first frame expands in place (#1921), so beside a system `Pay` stays a card.
+    expect(paths).toContain(system === "" ? "Pay.Billing" : "Pay");
+    for (const path of paths) expect(result.nodeMetadataByPath.has(path)).toBe(true);
+  });
+
   it("omits data-node-path on ghost cards", () => {
     const result = compile(
       `
