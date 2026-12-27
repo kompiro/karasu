@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Parser } from "../parser/parser.js";
+import type { SourceRange } from "../types/tokens.js";
 import { declarationEnd } from "./declaration-end.js";
 
 /** What the first domain of `source` covers. */
@@ -25,4 +26,32 @@ describe("declarationEnd (#4331)", () => {
       expect(covered(`${open}\n}\nservice Rest {}`)).toBe(open);
     },
   );
+
+  const orgText = 'organization Org { team A @my-mark { member Bo { github "bo" } } team B {} }';
+  const deployText = 'deploy Prod { oci api { realizes Shop } oci "web" {} }';
+
+  it("covers a deploy block, its units, and the org nodes, which always have a block (#4371)", () => {
+    const { deploys, organizations } = Parser.parse(`${deployText}\n${orgText}`).value;
+    const text = `${deployText}\n${orgText}`;
+    const of = (node: { loc: SourceRange }) =>
+      text.slice(node.loc.start.offset, declarationEnd(text, node.loc));
+
+    expect(of(deploys[0])).toBe(deployText);
+    expect(deploys[0].nodes.map(of)).toEqual(["oci api { realizes Shop }", 'oci "web" {}']);
+    expect(of(organizations[0])).toBe(orgText);
+    const [teamA, teamB] = organizations[0].teams;
+    expect(of(teamA)).toBe('team A @my-mark { member Bo { github "bo" } }');
+    expect(of(teamA.children[0])).toBe('member Bo { github "bo" }');
+    expect(of(teamB)).toBe("team B {}");
+  });
+
+  it.each([
+    ["resource DB.T #w", " // later"],
+    ['resource "DB"."T" [external] @draft #w', "\n    resource DB.V"],
+    ["resource DB.T", "\n    #w -> #v"],
+  ])("covers the #id of %j and stops before what follows (#4371)", (resource, after) => {
+    const text = `domain D {\n  usecase U {\n    ${resource}${after}\n  }\n}`;
+    const [node] = Parser.parse(text).value.domains[0].children[0].children;
+    expect(text.slice(node.loc.start.offset, declarationEnd(text, node.loc))).toBe(resource);
+  });
 });
