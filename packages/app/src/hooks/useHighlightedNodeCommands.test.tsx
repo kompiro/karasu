@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { OutlineNode } from "../components/OutlineView.js";
 import { CommandProvider, useCommandRegistry } from "../keyboard/command-context.js";
 import type { ActiveView, HighlightAttribute } from "../state/app-reducer.js";
-import { useDrillIntoHighlight } from "./useDrillIntoHighlight.js";
+import { useHighlightedNodeCommands } from "./useHighlightedNodeCommands.js";
 
 afterEach(cleanup);
 
@@ -33,11 +33,13 @@ function drill(
     viewPath = [],
     nodes = NODES,
   }: { activeView?: ActiveView; viewPath?: string[]; nodes?: OutlineNode[] } = {},
+  command = "view.drillIntoHighlighted",
 ) {
   const onActivateNode = vi.fn<(id: string, ancestors: string[]) => void>();
+  const onShowDetails = vi.fn<(id: string, ancestors: string[]) => void>();
   let run = () => {};
   function Palette() {
-    useDrillIntoHighlight({
+    useHighlightedNodeCommands({
       activeView,
       viewPath,
       nodes,
@@ -45,12 +47,13 @@ function drill(
       highlightedNodePath,
       highlightAttribute,
       onActivateNode,
+      onShowDetails,
     });
     const registry = useCommandRegistry();
     run = () =>
       registry
         .getCommands()
-        .find((c) => c.id === "view.drillIntoHighlighted")!
+        .find((c) => c.id === command)!
         .run();
     return null;
   }
@@ -60,7 +63,7 @@ function drill(
     </CommandProvider>,
   );
   run();
-  return onActivateNode.mock.calls;
+  return (command === "view.showDetails" ? onShowDetails : onActivateNode).mock.calls;
 }
 
 it("activates the row of the highlighted node, among rows of one id (#3082)", () => {
@@ -111,4 +114,11 @@ it("does nothing without a highlight, or for one that names no row", () => {
   expect(drill("Api", "Gone.Api")).toEqual([]);
   // A deploy container is lit by the id of the node it realizes, not by a row's.
   expect(drill("Api", null, "data-realized-node-id")).toEqual([]);
+});
+
+it("asks for the details of the same row (#3083)", () => {
+  const details = (id: string | null, path: string | null = null) =>
+    drill(id, path, "data-node-id", {}, "view.showDetails");
+  expect(details("Api", "Admin.Api")).toEqual([["Api", ["Admin"]]]);
+  expect(details(null)).toEqual([]);
 });

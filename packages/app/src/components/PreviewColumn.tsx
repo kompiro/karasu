@@ -1,5 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { NodeMetadata } from "@karasu-tools/core";
+import { useEndUnanswerable } from "../hooks/useNodeDetailsRequest.js";
 import { DiagramTabBar } from "./DiagramTabBar.js";
 import { BreadcrumbBar } from "./BreadcrumbBar.js";
 import { PreviewPane } from "./PreviewPane.js";
@@ -46,6 +47,7 @@ export function PreviewColumn() {
     orgView,
     nodeMetadata,
     nodeMetadataByPath,
+    detailsRequest,
     deployBlocks,
     selectedDeployBlockId,
     onDeployBlockChange,
@@ -193,6 +195,7 @@ export function PreviewColumn() {
   // sub-mode is drawn over the all-layers iframe while both are on.
   const [fitRequest, setFitRequest] = useState(0);
   const showSubMode = showEntityView || showOrgTreeView || showTeamDependencies;
+  useEndUnanswerable(detailsRequest, !showSubMode && !showAllLayersIframe);
   const diagramCovered = useAppSignals().showing.has("focus-canvas");
   const fitAvailable =
     activeView !== "matrix" && !diagramCovered && (showSubMode || !showAllLayersIframe);
@@ -464,6 +467,8 @@ export function PreviewColumn() {
           viewPath={viewPath}
           nodeMetadata={nodeMetadata}
           nodeMetadataByPath={nodeMetadataByPath}
+          detailsRequest={detailsRequest}
+          svgViewPath={view.svgViewPath}
           onDrillDown={onDrillDown}
           onContainerClick={view.onContainerClick}
           onDeployButtonClick={view.onDeployButtonClick}

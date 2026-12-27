@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { useId, useMemo, useRef } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import {
@@ -13,6 +13,7 @@ import {
 import type { NodeMetadata } from "@karasu-tools/core";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "../i18n/index.js";
+import { usePanelFocus, type PanelFocus } from "../hooks/usePanelFocus.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 
 interface NodeDetailPanelProps {
@@ -21,6 +22,8 @@ interface NodeDetailPanelProps {
   anchorX: number;
   anchorY: number;
   onClose: () => void;
+  /** Opened from the keyboard: focus moves in, and back on close (#3083). */
+  focus?: PanelFocus;
   /** Called when user navigates to deploy view from this panel */
   onNavigateToDeploy?: (serviceId: string) => void;
   /** Called when user navigates to org view from this panel */
@@ -65,6 +68,7 @@ export function NodeDetailPanel({
   anchorX,
   anchorY,
   onClose,
+  focus,
   onNavigateToDeploy,
   onNavigateToOrg,
   onJumpToEditor,
@@ -73,6 +77,8 @@ export function NodeDetailPanel({
 }: NodeDetailPanelProps) {
   const { t } = useTranslation();
   const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  usePanelFocus(panelRef, focus);
   const descriptionHtml = useMemo(() => {
     if (!metadata.description) return "";
     const raw = marked.parse(metadata.description, { async: false }) as string;
@@ -87,9 +93,11 @@ export function NodeDetailPanel({
 
   return (
     <div
+      ref={panelRef}
       className="node-detail-panel"
+      tabIndex={-1}
       // A named landmark, the same contract as EdgeDetailPanel (TPL-1399). Not
-      // `dialog`: an inline side panel that does not take focus, and a second
+      // `dialog`: an inline side panel that leaves the diagram usable, and a second
       // `dialog` role would collide with any shadcn Dialog open at the time.
       role="region"
       aria-labelledby={titleId}
@@ -105,6 +113,11 @@ export function NodeDetailPanel({
         maxWidth: 360,
         maxHeight: 400,
         zIndex: "var(--z-floating-panel)",
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.stopPropagation();
+        onClose();
       }}
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
