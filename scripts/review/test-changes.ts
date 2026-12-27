@@ -139,7 +139,7 @@ const VOID_ELEMENTS: ReadonlySet<string> = new Set([
 /** Elements within a line. Any other one, such as a code block, ends it. */
 const INLINE: ReadonlySet<string> = new Set([
   ...["a", "b", "code", "del", "em", "i", "img", "ins", "kbd", "picture", "s", "samp", "source"],
-  ...["span", "strike", "strong", "sub", "sup", "tt", "wbr"],
+  ...["g-emoji", "span", "strike", "strong", "sub", "sup", "tt", "wbr"],
 ]);
 const STRUCK: ReadonlySet<string> = new Set(["del", "s", "strike"]);
 /** Marks that only change how a word looks: `**Refs #1**` starts its line. */
@@ -162,7 +162,7 @@ export function refsLines(bodyHtml: string, repo: string): RefsLine[] {
   /** How many elements were open once each open task-list item had opened. */
   const tasks: number[] = [];
   for (const part of bodyHtml.split(/(<(?:[^<>"]|"[^"]*")*>)/)) {
-    const tag = /^<(\/?)(\w+)/.exec(part);
+    const tag = /^<(\/?)([\w-]+)/.exec(part);
     if (tag === null) {
       // A newline in the source is a space on the page; `<br>` breaks a line.
       if (!open.some((e) => STRUCK.has(e))) text += part.replace(/\n/g, " ");
@@ -183,7 +183,8 @@ export function refsLines(bodyHtml: string, repo: string): RefsLine[] {
     while ((tasks.at(-1) ?? 0) > open.length) tasks.pop();
     if (!INLINE.has(name)) {
       const line = !closing && (name === "br" || name === "p" || name === "li");
-      const starts = line && tasks.length === 0 && open.every((e) => LINE_PARENTS.has(e));
+      const starts =
+        line && tasks.length === 0 && open.every((e) => LINE_PARENTS.has(e) || EMPHASIS.has(e));
       text += starts ? "\n" : "\n<>";
     }
     // An inline tag leaves a mark, except emphasis and the link GitHub makes of a reference.

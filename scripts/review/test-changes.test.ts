@@ -178,6 +178,14 @@ describe("refsLines (#3819)", () => {
       `<p><picture><source srcset="a.png"><img src="b.png"></picture><embed></p>\n<p>Refs ${link(1)} ${code}</p>`,
     ],
     ["the reference in bold", `<p><strong>Refs ${link(1)}</strong> ${code}</p>`],
+    [
+      "a line after another in one bold run",
+      `<p><strong>Closes ${link(2)}<br>\nRefs ${link(1)} ${code}</strong></p>`,
+    ],
+    [
+      "the path after an emoji",
+      `<p>Refs ${link(1)} <g-emoji alias="tada">🎉</g-emoji> ${code}</p>`,
+    ],
     ["the keyword in italics", `<p><em>Refs</em> ${link(1)}: <b>${code}</b></p>`],
     [
       "a list item after a task",
