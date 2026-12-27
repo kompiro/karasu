@@ -59,9 +59,10 @@ export interface AppState {
    */
   highlightAttribute: HighlightAttribute;
   /**
-   * The highlighted card's `data-node-path`, when the producer knows it. Org
-   * cards can share their id across organizations (#4237), so the pane then
-   * marks only the card at this path. Null: the first card of the id.
+   * The highlighted node's full path in the model, when the producer knows it:
+   * ids repeat across organizations and systems (#4237, #2935), so the pane then
+   * marks only that node's card. It is not always the card's `data-node-path`;
+   * `utils/node-card.ts` compares the two. Null: the first card of the id.
    */
   highlightedNodePath: string | null;
   // UI

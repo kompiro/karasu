@@ -103,7 +103,7 @@ system S {
     const file = parse(
       `client WebApp [web] {\n  resource opfs Projects "/meta/projects.json"\n}\n`,
     );
-    expect(findNodeAtPosition(file, { line: 1, character: 20 })).toBe("WebApp");
+    expect(findNodeAtPosition(file, { line: 1, character: 20 })?.id).toBe("WebApp");
   });
 });
 

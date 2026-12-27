@@ -1,9 +1,9 @@
 /**
- * `main` has to keep pointing at the entry, not at the barrel.
+ * `entrypoint` has to keep pointing at the entry, not at the barrel.
  *
  * `packages/nest/src/worker.ts` exists because a Workers entry may export
  * only a default handler and bindable classes, while `index.ts` is the
- * package barrel and exports constants. Pointing `main` back at the barrel is
+ * package barrel and exports constants. Pointing `entrypoint` back at the barrel is
  * a one-word change that reads as tidying up, and its consequence is that the
  * Worker stops starting: workerd fails with `Incorrect type for map entry`
  * before any request is served.
@@ -14,23 +14,38 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import config from "../../packages/nest/cloudflare.config.ts";
 
 const root = join(import.meta.dirname, "../..");
 
-// The MCP server's Worker (#4331) follows the same rules.
-describe.each(["nest", "mcp"])("the %s Worker entry", (name) => {
-  it("is what wrangler.toml points at", () => {
-    const config = readFileSync(join(root, `packages/${name}/wrangler.toml`), "utf8");
-    expect(config).toMatch(/^main = "src\/worker\.ts"$/m);
+const mcpToml = readFileSync(join(root, "packages/mcp/wrangler.toml"), "utf8");
+const mcpCpuMs = /^\[limits\]\ncpu_ms = ([\d_]+)$/m.exec(mcpToml)?.[1];
+
+// The MCP server's Worker (#4331) follows the same rules. It is configured in
+// `wrangler.toml`, where the key is `main`.
+const WORKERS = [
+  {
+    name: "nest",
+    entrypoint: config.worker?.entrypoint,
+    cpuMs: config.worker?.limits?.cpuMs,
+  },
+  {
+    name: "mcp",
+    entrypoint: /^main = "(.+)"$/m.exec(mcpToml)?.[1],
+    cpuMs: mcpCpuMs === undefined ? undefined : Number(mcpCpuMs.replaceAll("_", "")),
+  },
+];
+
+describe.each(WORKERS)("the $name Worker entry", ({ name, entrypoint, cpuMs }) => {
+  it("is what the Worker's config points at", () => {
+    expect(entrypoint).toBe("src/worker.ts");
   });
 
   it("declares the CPU limit the pipeline needs", () => {
     // The free plan's 10ms killed a real run in 3 seconds of wall time. An
     // unset limit means the default, and the default is what killed it, so
     // the requirement is written down rather than left to be rediscovered.
-    const config = readFileSync(join(root, `packages/${name}/wrangler.toml`), "utf8");
-    expect(config).toMatch(/^\[limits\]$/m);
-    expect(config).toMatch(/^cpu_ms = /m);
+    expect(cpuMs).toBeGreaterThan(10);
   });
 
   it("is a module whose exports the runtime will accept", () => {

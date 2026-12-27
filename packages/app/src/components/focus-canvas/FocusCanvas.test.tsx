@@ -548,6 +548,7 @@ describe("keyboard and touch routes into the focus canvas (#3057)", () => {
         svg={withControls}
         diagnostics={[]}
         nodeMetadata={new Map([["Identity", identityMetadata]])}
+        nodeMetadataByPath={new Map([["Umami.UmamiApp.Identity", identityMetadata]])}
       />,
     );
     // ⓘ opens the panel (a tap is a click without movement).

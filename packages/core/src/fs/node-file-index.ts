@@ -1,23 +1,19 @@
 import { nodePathRefId } from "../parser/node-path.js";
 import type { KrsFile, KrsNode, OrgNode } from "../types/ast.js";
 import { forEachTeam } from "../types/group-key.js";
+import { walkModelNodes } from "../view/declared-node.js";
 
 type FileOf = (node: KrsNode | OrgNode) => string | undefined;
 
 /**
  * Each node's declaring file, keyed by the full path it sits at in the merged
- * tree (`nodePathRefId`). Covers what the index always has: every node under
- * a system, and the top-level services and clients themselves. First wins per
- * path; a node mounted into two systems is filed under both paths.
+ * tree (`nodePathRefId`): every logical node, under a system or at the top
+ * level. First wins per path; a node mounted into two systems is filed under
+ * both paths.
  */
 export function buildNodeFileIndexByPath(merged: KrsFile, fileOf: FileOf): Map<string, string> {
   const { index, file } = fileIndex(fileOf);
-  const walk = (node: KrsNode, path: readonly string[]): void => {
-    file(path, node);
-    for (const child of node.children) walk(child, [...path, child.id]);
-  };
-  for (const system of merged.systems) walk(system, [system.id]);
-  for (const node of [...merged.services, ...merged.clients]) file([node.id], node);
+  for (const { node, path } of walkModelNodes(merged)) file(path, node);
   return index;
 }
 
@@ -41,4 +37,15 @@ function fileIndex(fileOf: FileOf) {
     if (declared !== undefined && !index.has(key)) index.set(key, declared);
   };
   return { index, file };
+}
+
+/** The two lookups of a node's defining file that a compile hands on. */
+export interface NodeFileIndexes {
+  nodeFileIndex: Map<string, string>;
+  nodeFileIndexByPath: Map<string, string>;
+}
+
+/** For a source with no path of its own, whose nodes come from no named file. */
+export function emptyNodeFileIndexes(): NodeFileIndexes {
+  return { nodeFileIndex: new Map(), nodeFileIndexByPath: new Map() };
 }

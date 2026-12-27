@@ -42,7 +42,7 @@ describe("client storage ids in the LSP (#3794)", () => {
   });
 
   it("keeps the client as the node at a storage line, for the cursor sync", () => {
-    expect(findNodeAtPosition(file, { line: 5, character: 30 })).toBe("WebApp");
+    expect(findNodeAtPosition(file, { line: 5, character: 30 })?.id).toBe("WebApp");
   });
 
   it("finds a node before a client storage of the same id", () => {

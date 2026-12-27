@@ -9,7 +9,7 @@
  * TPL-168). It imports nothing but types from core and i18n, which the
  * extension already depends on, so compiling it there pulls in no React.
  */
-import type { DirEntry } from "@karasu-tools/core";
+import type { DeclaredPath, DirEntry } from "@karasu-tools/core";
 import type { Locale } from "@karasu-tools/i18n";
 
 /** The id of the `<script type="application/json">` the host writes the start values into. */
@@ -32,6 +32,12 @@ export const MAX_WRITE_LENGTH = 5_000_000;
 /** Which SVG attribute a highlight names (#2818). */
 export type WebviewHighlightAttribute = "data-node-id" | "data-realized-node-id";
 
+/** Where a node is declared: its full path within one file (#2935). */
+export interface DeclaredAt {
+  path: DeclaredPath;
+  filePath: string;
+}
+
 /** Webview → host. */
 export type WebviewMessage =
   /** The webview's listener is up; the host may send from now on. */
@@ -46,10 +52,10 @@ export type WebviewMessage =
    */
   | { type: "fs"; id: number; op: "writeFile"; path: string; content: string; base?: string }
   /**
-   * Jump the editor to `nodeId` in `filePath` (ADR-177). `orgPath` is set for a
-   * team or member: its full path, organization first (#4237).
+   * Jump the editor to `nodeId` in `filePath` (ADR-177). `path` is its full
+   * path in the merged model, when the card names one node (#4237, #2935).
    */
-  | { type: "revealNode"; nodeId: string; filePath: string; orgPath?: readonly string[] }
+  | { type: "revealNode"; nodeId: string; filePath: string; path?: DeclaredPath }
   /** Open a link the user clicked, outside VS Code. */
   | { type: "openExternal"; url: string };
 
@@ -73,4 +79,9 @@ export type HostMessage =
   | { type: "filesChanged"; paths: string[] }
   | { type: "setTheme"; theme: "light" | "dark" }
   /** The editor cursor is on this node (`null` when it is on none). */
-  | { type: "highlight"; nodeId: string | null; attribute?: WebviewHighlightAttribute };
+  | {
+      type: "highlight";
+      nodeId: string | null;
+      attribute?: WebviewHighlightAttribute;
+      declaredAt?: DeclaredAt;
+    };

@@ -15,7 +15,7 @@ related_to:
 scope:
   packages: [core, app, vscode]
 assumptions:
-  - "symbol: packages/core/src/renderer/layout-types.ts :: realizedNodeId"
+  - "symbol: packages/core/src/renderer/realized-node.ts :: realizedNodeId"
   - "grep: packages/core/src/renderer/container-frame.ts :: data-realized-node-id"
   - "grep: packages/core/src/renderer/deploy-layout.ts :: realizedNodeId: c\\.nodeId"
   - "symbol: packages/app/src/state/app-reducer.ts :: HighlightAttribute"
