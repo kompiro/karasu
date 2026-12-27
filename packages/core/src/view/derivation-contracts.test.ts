@@ -610,6 +610,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   // ghost-key.ts
   freeGhostKey: "a layout key for a ghost card; no output edge or node",
   createGhostKeys: "the set of keys a canvas has given out; no output edge or node",
+  ghostKeyName: "spells a key for a reader; no output edge or node",
   // compare-slices.ts
   extractComparedViews: "calls extractView for each side of a compare",
   // anchored-edges.ts

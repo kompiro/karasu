@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { InMemoryFileSystemProvider, type DeclaredPath } from "@karasu-tools/core";
+import { createMemoryHistory } from "../hooks/navigation-history.js";
 import { mountViewer, type ViewerHandle, type ViewerOptions } from "./mount-viewer.js";
 
 // The seams a host drives the viewer through (#3311). Each test mounts the
@@ -263,6 +264,23 @@ describe("mountViewer — host file system", () => {
     );
   });
 
+  it("highlights both cards of a service that calls the one on screen and is called by it (#4347)", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      ENTRY,
+      `system Shop { service Sales { domain Order {} Sales -> Pay.Gateway } }
+system Pay { service Gateway { Gateway -> Shop.Sales } service Report { Report -> Shop.Sales } }`,
+    );
+    const el = mount({ fs, entryPath: ENTRY });
+    await waitFor(() => expect(card(el, "Shop.Sales")).not.toBeNull());
+    click(el, card(el, "Shop.Sales")!);
+    const ghosts = () => [...el.querySelectorAll("[data-source-node-path='Pay.Gateway']")];
+    await waitFor(() => expect(ghosts()).toHaveLength(2));
+    const path: DeclaredPath = { tree: "model", segments: ["Pay", "Gateway"] };
+    handle!.highlight("Gateway", undefined, { path, filePath: ENTRY });
+    await waitFor(() => expect([...el.querySelectorAll(".karasu-highlighted")]).toEqual(ghosts()));
+  });
+
   it("keeps the highlight when the host switches to the file the cursor is in (#2935)", async () => {
     const fs = new InMemoryFileSystemProvider();
     await fs.writeFile(
@@ -301,6 +319,18 @@ describe("mountViewer — host file system", () => {
 });
 
 describe("mountViewer — host callbacks", () => {
+  it("keeps the drill in the host's history and out of the browser's (#4331)", async () => {
+    const history = createMemoryHistory();
+    const before = { hash: window.location.hash, length: window.history.length };
+    const el = mount({ fs: await projectFs(), entryPath: ENTRY, history });
+    await drillIntoApi(el);
+    expect(history.hash()).toContain("#krs-system-Api");
+    history.go(-1);
+    await shows(el, "Web");
+    expect(node(el, "Orders")).toBeNull();
+    expect({ hash: window.location.hash, length: window.history.length }).toEqual(before);
+  });
+
   it("offers no jump without onRevealNode", async () => {
     const fs = await projectFs();
     const el = mount({ fs, entryPath: ENTRY });

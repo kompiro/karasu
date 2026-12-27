@@ -258,7 +258,8 @@ system Web { service Front { Front -> Shop.Order } }`,
     expect(marks("Order")).toEqual([
       "Buyer | Order | to",
       "Order | Pay | none",
-      "Order | Web.Front | from",
+      // `Front` is on both sides, and its card on the right has a longer key (#4347).
+      "Order | __unassigned__.Web.Front | from",
       "Web.Front | Order | to",
     ]);
     expect(marks("Item").filter((mark) => !mark.endsWith("none"))).toEqual([]);
@@ -293,10 +294,11 @@ system Web {
     const middle = frame.y + frame.height / 2;
     const ends = edges.filter((e) => e.ghost).map((e) => [e.from, e.to, e.fromPoint, e.toPoint]);
     const point = expect.objectContaining({ x: expect.any(Number) });
+    // `Front` is on both sides, and its card on the right has a longer key (#4347).
     expect(ends).toHaveLength(3);
     expect(ends).toEqual(
       expect.arrayContaining([
-        ["Order", "Web.Front", { x: frame.x + frame.width, y: middle }, point],
+        ["Order", "__unassigned__.Web.Front", { x: frame.x + frame.width, y: middle }, point],
         ["Web.Front", "Order", point, { x: frame.x, y: middle }],
         ["Buyer", "Order", point, expect.objectContaining({ x: frame.x })],
       ]),

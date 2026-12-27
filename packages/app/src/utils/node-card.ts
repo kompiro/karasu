@@ -63,37 +63,35 @@ export function detailsPathOf(
 }
 
 /**
- * The element of `root` that stands for the node. Without `nodePath` the sender
- * knew no single node, and the first element of the id is taken; with it, a card
- * of the id that stands for another node is not.
+ * The elements of `root` that stand for the node: a service on both sides of the
+ * view has a ghost on each (#4347). Without `nodePath` the sender knew no single
+ * node, and the first element of the id is taken; with it, a card of the id that
+ * stands for another node is not.
  */
-export function findNodeCard(
+export function findNodeCards(
   root: Element,
   nodeId: string,
   attribute: HighlightAttribute,
   nodePath: string | null,
-): Element | undefined {
+): readonly Element[] {
   const ofId = `[${attribute}="${CSS.escape(nodeId)}"]`;
-  if (nodePath === null) return root.querySelector(ofId) ?? undefined;
+  if (nodePath === null) return [...root.querySelectorAll(ofId)].slice(0, 1);
   const node = segmentsOf(nodePath);
   const ref = nodePathRefId(node);
   // Every ghost too: its id may be a key (#4038), which only its path sees through.
-  const cards = [...root.querySelectorAll(`${ofId}, [data-source-node-path]`)];
-  const pathOf = (card: Element) => {
+  const cards = [...root.querySelectorAll(`${ofId}, [data-source-node-path]`)].flatMap((card) => {
     const path = cardPathOf(card);
-    return path === null ? null : segmentsOf(path);
-  };
-  const at = (test: (path: readonly string[] | null, card: Element) => boolean) =>
-    cards.find((card) => test(pathOf(card), card));
-  return (
-    at((path) => path !== null && nodePathRefId(path) === ref) ??
-    at(
-      (path, card) =>
-        path !== null &&
-        card.getAttribute("data-node-kind") === "resource" &&
-        isPromotedFrom(path, node),
+    return path === null ? [] : [{ card, path: segmentsOf(path) }];
+  });
+  const own = cards.filter(({ path }) => nodePathRefId(path) === ref);
+  if (own.length > 0) return own.map(({ card }) => card);
+  return cards
+    .filter(
+      ({ card, path }) =>
+        card.getAttribute("data-node-kind") === "resource" && isPromotedFrom(path, node),
     )
-  );
+    .slice(0, 1)
+    .map(({ card }) => card);
 }
 
 /**
@@ -122,7 +120,7 @@ interface CardOnScreen {
 }
 
 /**
- * The node a card stands for, the reverse of {@link findNodeCard}. `undefined`
+ * The node a card stands for, the reverse of {@link findNodeCards}. `undefined`
  * when the card names no single node of the model (one that compare mode shows as
  * removed names none), and the id is all there is.
  * `modelPaths` holds every logical node of the model, in declaration order: of

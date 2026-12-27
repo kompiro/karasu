@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { compile, nodePathRefId } from "@karasu-tools/core";
 import {
   declaredPathOfCard,
-  findNodeCard,
+  findNodeCards,
   jumpTargetOf,
   modelPathOfDeclaration,
 } from "./node-card.js";
@@ -57,9 +57,9 @@ function canvas(viewPath: string[]): Element {
 }
 
 const find = (viewPath: string[], node: string[], root = canvas(viewPath)) =>
-  findNodeCard(root, node[node.length - 1], "data-node-id", nodePathRefId(node));
+  findNodeCards(root, node[node.length - 1], "data-node-id", nodePathRefId(node))[0];
 
-describe("findNodeCard", () => {
+describe("findNodeCards", () => {
   it.each([
     [[], ["Admin", "Api"], "Admin.Api"],
     [[], ["Parked"], "Parked"],
@@ -89,7 +89,7 @@ describe("findNodeCard", () => {
   });
 
   it("takes the first card of the id when the sender knew no path", () => {
-    const card = findNodeCard(canvas([]), "Api", "data-node-id", null);
+    const [card] = findNodeCards(canvas([]), "Api", "data-node-id", null);
     expect(card?.getAttribute("data-node-path")).toBe("Shop.Api");
   });
 });
