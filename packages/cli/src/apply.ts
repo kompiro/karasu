@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Parser, applyKrsPatch } from "@karasu-tools/core";
+import { Parser, applyKrsPatch, declarationEnd } from "@karasu-tools/core";
 import type { KrsNode } from "@karasu-tools/core";
 import { fileArgumentOrExit } from "./path-arg.js";
 import { readStdin } from "./stdin.js";
@@ -82,7 +82,7 @@ export function applyIncoming(existing: string, incoming: string): string {
   let current = existing;
 
   for (const node of incomingTopLevel) {
-    const blockContent = incoming.slice(node.loc.start.offset, node.loc.end.offset + 1).trim();
+    const blockContent = declarationText(incoming, node);
 
     if (!existingIds.has(node.id)) {
       // Append as a new top-level block
@@ -101,9 +101,7 @@ export function applyIncoming(existing: string, incoming: string): string {
     const asSystem = incomingParsed.value.systems.find((s) => s.id === node.id);
     if (asSystem && allChildrenExistIn(asSystem.children, existingIds)) {
       for (const child of asSystem.children) {
-        const childContent = incoming
-          .slice(child.loc.start.offset, child.loc.end.offset + 1)
-          .trim();
+        const childContent = declarationText(incoming, child);
         const replaceResult = applyKrsPatch(current, "replace", child.id, childContent);
         if (replaceResult.ok) {
           current = replaceResult.source;
@@ -131,6 +129,10 @@ export function applyIncoming(existing: string, incoming: string): string {
 }
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
+
+function declarationText(source: string, { loc }: Pick<KrsNode, "loc">): string {
+  return source.slice(loc.start.offset, declarationEnd(source, loc));
+}
 
 /** Recursively adds the IDs of all descendant nodes to the given set. */
 function collectDescendantIds(nodes: KrsNode[], ids: Set<string>): void {

@@ -1,6 +1,7 @@
 import { Lexer } from "../lexer/lexer.js";
 import { isAnnotationParamListEnd } from "../parser/annotation-parser.js";
 import { stitchKebabTail } from "../parser/kebab-name.js";
+import { opensEdgeOnLaterLine } from "../parser/node-path.js";
 import { TokenType } from "../types/tokens.js";
 import type { SourceRange, Token } from "../types/tokens.js";
 
@@ -14,9 +15,11 @@ function endsHeader(token: Token): boolean {
  *
  * The parser's `loc.end` is the start of the last token of the block, `}`, but
  * the start of the *id* when the node has no block: `domain Lending @draft`
- * ends its `loc` before `Lending`. This reads on over the id, the tag list and
- * the annotations, as `parseTags` and `parseAnnotations` do, but stops an
+ * ends its `loc` before `Lending`. This reads on over the id, the tag list, the
+ * annotations and the `#id` of a `resource`, as the parser does, but stops an
  * unclosed list at a brace, where `parseTags` would read on to the next `]`.
+ *
+ * A deploy or organization node always has a block, so its `loc` ends at a `}`.
  */
 export function declarationEnd(source: string, loc: SourceRange): number {
   const tokens = new Lexer(source).tokenize();
@@ -42,5 +45,21 @@ export function declarationEnd(source: string, loc: SourceRange): number {
     while (!isAnnotationParamListEnd(cursor.peek()));
     if (cursor.peek().type === TokenType.RightParen) last = cursor.advance();
   }
+  if (source.startsWith("resource", loc.start.offset) && isAuthorId(cursor.peek())) {
+    // `#id -> x` on a later line is an edge from that id (`parseAuthorIdSuffix`).
+    if (!opensEdgeOnLaterLine(cursor, last)) last = cursor.advance();
+  }
   return last.end?.offset ?? last.loc.offset + last.value.length;
+}
+
+function isAuthorId(token: Token): boolean {
+  return token.type === TokenType.Identifier && /^#./.test(token.value);
+}
+
+/** `source` with the declaration at `loc` replaced by `text`. */
+export function replaceDeclaration(source: string, loc: SourceRange, text: string): string {
+  const after = source.slice(declarationEnd(source, loc));
+  // A block ends in `}`; a node without one would run into the next word.
+  const gap = /[}\s]$/.test(text) || /^(\s|$)/.test(after) ? "" : " ";
+  return source.slice(0, loc.start.offset) + text + gap + after;
 }

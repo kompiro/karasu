@@ -157,6 +157,7 @@ export type {
 export { extractDeployView } from "./view/deploy-view-extract.js";
 
 export { applyKrsPatch } from "./patch/krs-patch.js";
+export { declarationEnd } from "./patch/declaration-end.js";
 export { assembleKrs } from "./patch/assemble-krs.js";
 export type { PatchOperation } from "./patch/krs-patch.js";
 

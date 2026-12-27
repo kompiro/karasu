@@ -2,7 +2,7 @@ import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import type { KrsNode } from "../types/ast.js";
 import { TokenType, type Token } from "../types/tokens.js";
-import { declarationEnd } from "./declaration-end.js";
+import { declarationEnd, replaceDeclaration } from "./declaration-end.js";
 
 /**
  * Puts each part (one or more top-level `domain` blocks) in the place of the
@@ -51,10 +51,7 @@ export function assembleKrs(krs: string, parts: readonly string[] = []): string 
       }
       const { loc } = places[0];
       const block = part.slice(domain.loc.start.offset, declarationEnd(part, domain.loc));
-      const after = model.slice(declarationEnd(model, loc));
-      // A block ends in `}`; a domain without one would run into the next word.
-      const gap = /[}\s]$/.test(block) || /^(\s|$)/.test(after) ? "" : " ";
-      model = model.slice(0, loc.start.offset) + block + gap + after;
+      model = replaceDeclaration(model, loc, block);
     }
   });
   return model;

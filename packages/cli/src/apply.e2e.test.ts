@@ -128,6 +128,35 @@ describe("applyIncoming", () => {
     expect(content).toContain("system Payments {}");
   });
 
+  it.each([
+    [
+      "in the file",
+      "system Shop {\n  service Orders [external] // main\n  service Billing\n}\n",
+      'service Orders { label "Orders" }',
+      'system Shop {\n  service Orders { label "Orders" } // main\n  service Billing\n}\n',
+    ],
+    [
+      "in the incoming content",
+      "system Shop {\n  service Orders {}\n  service Billing\n}\n",
+      "service Orders [external] @draft\n",
+      "system Shop {\n  service Orders [external] @draft\n  service Billing\n}\n",
+    ],
+    [
+      "as a child of an incoming system",
+      "system Shop {\n  service Orders {}\n  service Billing\n}\n",
+      "system Shop {\n  service Orders [external]\n}\n",
+      "system Shop {\n  service Orders [external]\n  service Billing\n}\n",
+    ],
+    [
+      "appended",
+      "system Shop {}",
+      "service Orders @draft\n",
+      "system Shop {}\nservice Orders @draft",
+    ],
+  ])("takes a node without a block whole, %s (#4371)", (_, existing, incoming, expected) => {
+    expect(applyIncoming(existing, incoming)).toBe(expected);
+  });
+
   // AT-0060-08
   it("handles incoming content with no recognizable top-level nodes by appending as-is", () => {
     const existing = "system Foo {}";
