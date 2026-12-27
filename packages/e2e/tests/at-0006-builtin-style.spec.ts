@@ -10,7 +10,9 @@ import { replaceEditorContent } from "../fixtures/editor.js";
  *
  * Shapes are asserted by *classifying the emitted geometry* rather than
  * probing for one element type, because `shapes.ts` emits overlapping element
- * sets: cylinder and queue are both `path` + `ellipse` and differ only in
+ * sets: user, cylinder, queue and cloud are all a card (`rect`) with a medallion
+ * (`circle`), told apart by the pictogram in it (#4376), and cylinder and queue
+ * are both `path` + `ellipse` there and differ only in
  * which axis the cap is stretched along. Checking "an ellipse exists" would
  * pass if a queue rendered as a cylinder, which is exactly the confusion worth
  * fencing — so `shapeOf` distinguishes them by `rx` vs `ry`.
@@ -85,31 +87,29 @@ type Shape = "box" | "user" | "cylinder" | "queue" | "hexagon" | "cloud" | "unkn
  * Classify a node group's rendered shape from the geometry `shapes.ts` emits:
  *
  *   box      rect
- *   user     circle + path      (head + body)
  *   hexagon  polygon
- *   cloud    path
- *   cylinder path + ellipse, cap stretched horizontally (rx > ry)
- *   queue    path + ellipse, cap stretched vertically   (ry > rx)
+ *   the rest rect + circle (a card and its medallion), then the pictogram:
+ *     user     circle + path    (head + body)
+ *     cloud    path
+ *     cylinder path + ellipse, cap stretched horizontally (rx > ry)
+ *     queue    path + ellipse, cap stretched vertically   (ry > rx)
  */
 async function shapeOf(node: Locator): Promise<Shape> {
   return node.first().evaluate((el): Shape => {
-    const tags = new Set(
-      Array.from(el.children)
-        .map((c) => c.tagName.toLowerCase())
-        .filter((t) => ["rect", "circle", "path", "polygon", "ellipse"].includes(t)),
-    );
-    if (tags.has("polygon")) return "hexagon";
-    if (tags.has("circle") && tags.has("path")) return "user";
-    if (tags.has("ellipse")) {
+    const drawn = Array.from(el.children).map((c) => c.tagName.toLowerCase());
+    const count = (tag: string) => drawn.filter((t) => t === tag).length;
+    if (count("polygon") > 0) return "hexagon";
+    if (count("rect") === 0) return "unknown";
+    if (count("circle") === 0) return "box";
+    if (count("ellipse") > 0) {
       const ellipse = el.querySelector("ellipse");
       if (!ellipse) return "unknown";
       const rx = Number(ellipse.getAttribute("rx"));
       const ry = Number(ellipse.getAttribute("ry"));
       return rx > ry ? "cylinder" : "queue";
     }
-    if (tags.has("rect")) return "box";
-    if (tags.has("path")) return "cloud";
-    return "unknown";
+    if (count("path") === 0) return "unknown";
+    return count("circle") > 1 ? "user" : "cloud";
   });
 }
 

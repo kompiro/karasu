@@ -1800,8 +1800,8 @@ interface GutterAttach {
  * The fan is spread over the side's **attachable spans** (#2608) — what the
  * shape's outline covers, minus the chrome keep-outs — through the same
  * mapping `distributePorts` uses, rather than over the bounding box. Spread
- * over the box, every position that landed under a corner chip or off a
- * cylinder's rim was later clamped by `seatPortsOnOutline` onto the span's
+ * over the box, every position that landed under a corner chip or on a
+ * card's medallion was later clamped by `seatPortsOnOutline` onto the span's
  * edge, and several fanned edges came back out of that clamp sharing one
  * port: the collinear stubs this pass exists to prevent, re-created two passes
  * later. Without a resolver the spans are the whole side and the fan is what

@@ -15,8 +15,8 @@
 <text x="318.3333333333333" y="379" text-anchor="middle" fill="#64748B" font-size="11px" font-family="sans-serif">API call</text></g></g>
 <g class="nodes"><g data-node-id="Customer" data-node-path="Shop.Customer" data-node-kind="user" data-has-children="false" data-has-description="false"><rect x="170" y="73" width="160" height="66" rx="8" ry="8" fill="#DBEAFE" stroke="#93C5FD" stroke-width="2"/>
 <circle cx="250" cy="73" r="13" fill="#DBEAFE" stroke="#93C5FD" stroke-width="2"/>
-<circle cx="250" cy="69.5" r="3.4" fill="#1E3A8A"/>
-<path d="M244 81.5 a6 6.5 0 0 1 12 0 Z" fill="#1E3A8A"/>
+<circle cx="250" cy="69.5" r="3.4" fill="#1E3A8A" data-pictogram=""/>
+<path d="M244 81.5 a6 6.5 0 0 1 12 0 Z" fill="#1E3A8A" data-pictogram=""/>
 <text x="250" y="106" text-anchor="middle" dy="0.35em" fill="#1E3A8A" font-size="13px" font-weight="bold" font-family="sans-serif">Shopper</text></g>
 <g data-node-id="MobileApp" data-node-path="Shop.MobileApp" data-node-kind="client" data-has-children="false" data-has-description="false"><rect x="60" y="259" width="160" height="66" rx="8" ry="8" fill="#EDE9FE" stroke="#C4B5FD" stroke-width="2"/>
 <text x="140" y="292" text-anchor="middle" dy="0.35em" fill="#4C1D95" font-size="13px" font-weight="bold" font-family="sans-serif">Mobile app</text></g>

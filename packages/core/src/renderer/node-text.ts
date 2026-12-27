@@ -217,8 +217,8 @@ export function renderDefaultText(
   // Shape-aware content box (#2366 proposal F): insets are content-safe
   // boundaries, clearance per side is max(padding, inset), and the stack
   // centres on the clearance box — exactly the box measureNode reserved —
-  // so a cylinder's text sits below the top ellipse and a user card's text
-  // centres on the card, not the bounding box.
+  // so the text of a card with a medallion sits below it and centres on the
+  // card, not the bounding box.
   const insets = applyShapeInsets ? shapeInsetsOf(style, node.width, node.height) : ZERO_INSETS;
   const clearLeft = Math.max(NODE_PADDING_X, insets.left);
   const clearRight = Math.max(NODE_PADDING_X, insets.right);
