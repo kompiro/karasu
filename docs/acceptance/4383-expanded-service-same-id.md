@@ -84,6 +84,8 @@ type: product
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `holds a removed domain in the frame of its service`
   >
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `draws an added service as a card, though another system had one of its id to expand`
+  >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `marks the domains removed when the whole model of two systems is`
 
 - [x] AT-L: Relations とパネルを開いたまま、ほかの service を展開しても、同じ id の user を足しても、見ているノードは入れ替わらない。system の名前を変えても開いたままで、同時に同じ id の user が消えても見ているノードを追う。別の system に同じ id のカードがあっても、パネルのボタンが出る。見ているノードが図から消えたら、同じ id の別のノードには移らず、Relations もパネルも閉じる。別の図に移ったときも閉じる。展開して枠になった service のパネルは、Relations ボタンなしで残る
@@ -113,3 +115,15 @@ type: product
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `does not move from a removed node to %s (#4383)`
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `offers a ghost's Relations, and closes on another domain with its id (#4383)`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `tells the two ghosts of one node apart by their keys (#4383)`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `follows the panel's node when its system is renamed`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `closes the panel for good when its node is drawn as removed`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `offers no Relations of a removed node whose place an expanded service took`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `opens nothing for a highlighted node with no card, though another card has its id (#4383)`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `keeps focus in the canvas when an edit takes the Back button away (#4383)`

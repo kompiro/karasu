@@ -94,6 +94,13 @@ export function FocusCanvas({
     // the drawing, and the control that had focus with it.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
   }, [step, focusPanel]);
+  // An edit can take the earlier canvases away, and the Back button with them.
+  const focusOnBack = useRef(false);
+  useEffect(() => {
+    if (canGoBack || !focusOnBack.current) return;
+    focusOnBack.current = false;
+    if (document.activeElement === document.body) focusPanel();
+  }, [canGoBack, focusPanel]);
   // Drag to move the view, as on the main canvas: a press anywhere in the
   // canvas starts a pan, and one that moved past the threshold is not a click
   // on whatever card or line it ended over.
@@ -272,7 +279,17 @@ export function FocusCanvas({
       >
         <div className="focus-canvas__bar">
           {canGoBack && (
-            <Button className="focus-canvas__back" onClick={onBack}>
+            <Button
+              className="focus-canvas__back"
+              onClick={onBack}
+              onFocus={() => {
+                focusOnBack.current = true;
+              }}
+              onBlur={(e) => {
+                // As in the drawing below: a removed button blurs toward nothing.
+                if (e.relatedTarget) focusOnBack.current = false;
+              }}
+            >
               {t("focusCanvas.back")}
             </Button>
           )}

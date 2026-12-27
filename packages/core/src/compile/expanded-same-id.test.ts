@@ -304,6 +304,14 @@ system Shop {
     expect(edges.map((e) => [e.from, e.to])).toEqual([["U", "Order"]]);
   });
 
+  it("draws an added service as a card, though another system had one of its id to expand", () => {
+    const { states } = compared(
+      "system Old { service Order { domain D {} } }",
+      "system New { service Order {} }",
+    );
+    expect(states["New.Order"]).toBe("added");
+  });
+
   it("holds a removed domain in the frame of its service", () => {
     const before = "system Shop { service Order { domain Gone {} domain Kept {} } }";
     const views = extractComparedViews(

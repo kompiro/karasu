@@ -255,7 +255,7 @@ function cardBox(g: Element): Box | null {
 export function readFocusSource(svgMarkup: string): FocusSource {
   const empty: FocusSource = {
     cards: new Map(),
-    keyOfPath: new Map(),
+    keysOfPath: new Map(),
     edges: [],
     background: null,
   };
@@ -266,14 +266,14 @@ export function readFocusSource(svgMarkup: string): FocusSource {
   const serializer = new XMLSerializer();
 
   const cards = new Map<string, FocusCard>();
-  const keyOfPath = new Map<string, string>();
+  const keysOfPath = new Map<string, string[]>();
   for (const g of root.querySelectorAll("[data-node-id]")) {
     const id = cardKeyOf(g);
     // A bare id can name two cards on a multi-system root (#2917). Edges name
     // their ends by the same bare id, so the first card is the one they meet.
     if (!id) continue;
     const nodePath = cardPathOf(g);
-    keyOfPath.set(nodePath ?? id, id);
+    keysOfPath.set(nodePath ?? id, [...(keysOfPath.get(nodePath ?? id) ?? []), id]);
     if (cards.has(id)) continue;
     const box = cardBox(g);
     if (!box || box.width <= 0 || box.height <= 0) continue;
@@ -282,6 +282,7 @@ export function readFocusSource(svgMarkup: string): FocusSource {
     cards.set(id, {
       id,
       path: nodePath,
+      removed: g.getAttribute("data-diff-state") === "removed",
       name: g.querySelector("text")?.textContent?.trim() || id,
       markup: serializer.serializeToString(copy),
       box: { ...box, rise: medallionRise(g) },
@@ -307,7 +308,7 @@ export function readFocusSource(svgMarkup: string): FocusSource {
   }
 
   const background = root.querySelector(":scope > rect")?.getAttribute("fill") ?? null;
-  return { cards, keyOfPath, edges, background };
+  return { cards, keysOfPath, edges, background };
 }
 
 /** Whether `focus` can be drawn from `source`: every card it needs is there. */

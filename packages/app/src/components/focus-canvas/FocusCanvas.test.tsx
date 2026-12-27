@@ -5,7 +5,14 @@ import { resolve } from "node:path";
 import { render as rtlRender, fireEvent, cleanup, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
-import { compile, type CompileOptions, type NodeMetadata } from "@karasu-tools/core";
+import {
+  compile,
+  compileProject,
+  compileSystemDiff,
+  InMemoryFileSystemProvider,
+  type CompileOptions,
+  type NodeMetadata,
+} from "@karasu-tools/core";
 import { PreviewPane } from "../PreviewPane.js";
 import { LocaleProvider } from "../../i18n/index.js";
 import { edgesOf, readFocusSource } from "./build.js";
@@ -541,7 +548,10 @@ describe("keyboard and touch routes into the focus canvas (#3057)", () => {
   };
 
   /** The pane under a command registry, with a handle on the registry. */
-  function paneWithCommands(highlightedNodeId: string | null) {
+  function paneWithCommands(
+    highlightedNodeId: string | null,
+    highlightedNodePath: string | null = null,
+  ) {
     let registry!: ReturnType<typeof useCommandRegistry>;
     function Probe() {
       registry = useCommandRegistry();
@@ -555,6 +565,7 @@ describe("keyboard and touch routes into the focus canvas (#3057)", () => {
           diagnostics={[]}
           nodeMetadata={new Map([["Identity", identityMetadata]])}
           highlightedNodeId={highlightedNodeId}
+          highlightedNodePath={highlightedNodePath}
         />
       </CommandProvider>,
     );
@@ -957,6 +968,96 @@ system Admin {
     expect(canvas(root)).toBeNull();
   });
 
+  // `Card` is on the left as a caller of the domain, and on the right as called by the service.
+  it("tells the two ghosts of one node apart by their keys (#4383)", async () => {
+    const model = `system Shop {
+  service Sales { domain Order {} Sales -> Shop.Bill.Card "charge" }
+  service Bill { domain Card { description "Takes cards" Card -> Shop.Sales.Order "paid" } }
+}`;
+    const { container: root } = render(paneWithDetails(model, { viewPath: ["Shop", "Sales"] }));
+    const lanes = () => [...root.querySelectorAll(".focus-canvas__lane")].map(laneText);
+    expect(root.querySelectorAll('[data-source-node-path="Shop.Bill.Card"]')).toHaveLength(2);
+    const caller = root.querySelector('.preview-container svg [data-node-id="Card"] rect')!;
+    click(root, caller);
+    expect(relationsButton(root)?.textContent).toBe("⇄ Relations 1");
+    await userEvent.setup().click(relationsButton(root)!);
+    expect(lanes()).toEqual(["paid"]);
+    await userEvent.setup().keyboard("{Escape}");
+    click(root, edgeGroup(root, "Card", "Order").querySelector(".krs-edge__hitline")!);
+    expect(lanes()).toEqual(["paid"]);
+  });
+
+  describe("in a compare (#4383)", () => {
+    const shop = (api: string, id = "Shop") => `system ${id} {
+  ${api}
+  service Web { Web -> Api "s" }
+}`;
+    const API = `service Api { label "Shop's" }`;
+    const comparedPane = async (before: string, after: string, expanded: string[] = []) => {
+      const fs = new InMemoryFileSystemProvider();
+      await fs.writeFile("/p/before.krs", before);
+      await fs.writeFile("/p/index.krs", after);
+      const options = {
+        expandedContainers: new Set(expanded),
+        interactive: true,
+        nodeControls: true,
+      };
+      const result = await compileProject("/p/index.krs", fs, {
+        diagramType: "system",
+        ...options,
+      });
+      if (result.diagramType !== "system") throw new Error("expected the system view");
+      const entries = { beforeEntryPath: "/p/before.krs", afterEntryPath: "/p/index.krs" };
+      const { svg } = await compileSystemDiff({ ...entries, fs, ...options });
+      return (
+        <PreviewPane
+          svg={svg}
+          diagnostics={[]}
+          nodeMetadata={result.nodeMetadata}
+          nodeMetadataByPath={result.nodeMetadataByPath}
+        />
+      );
+    };
+    const panelText = (root: HTMLElement) => root.querySelector(".node-detail-panel")?.textContent;
+    const openApi = (root: HTMLElement) =>
+      click(root, root.querySelector('.preview-container svg [data-node-path="Shop.Api"] rect')!);
+
+    it("follows the panel's node when its system is renamed", async () => {
+      const before = shop(API);
+      const { container: root, rerender } = render(await comparedPane(before, before));
+      openApi(root);
+      expect(panelText(root)).toContain("Shop's");
+      rerender(await comparedPane(before, shop(API, "Store")));
+      expect(panelText(root)).toContain("Shop's");
+    });
+
+    it("closes the panel for good when its node is drawn as removed", async () => {
+      const before = shop(API);
+      const { container: root, rerender } = render(await comparedPane(before, before));
+      openApi(root);
+      rerender(await comparedPane(before, shop("")));
+      expect(panelText(root)).toBeUndefined();
+      rerender(await comparedPane(before, before));
+      expect(panelText(root)).toBeUndefined();
+    });
+
+    it("offers no Relations of a removed node whose place an expanded service took", async () => {
+      const before = shop("user Api {}");
+      const after = shop('service Api { description "d" domain D {} }');
+      const { container: root, rerender } = render(await comparedPane(before, after));
+      const cards = root.querySelectorAll('.preview-container svg [data-node-path="Shop.Api"]');
+      const live = [...cards].find((g) => g.getAttribute("data-diff-state") !== "removed")!;
+      click(root, live.querySelector("[data-info-button]")!);
+      expect(panelText(root)).toBeDefined();
+      rerender(await comparedPane(before, after, ["Api"]));
+      expect(root.querySelector('[data-node-path="Shop.Api"][data-diff-state="removed"]')).not.toBe(
+        null,
+      );
+      expect(panelText(root)).toBeDefined();
+      expect(relationsButton(root)).toBeUndefined();
+    });
+  });
+
   it("shows no Relations button for a node with no edges", () => {
     const lone =
       `<svg xmlns="http://www.w3.org/2000/svg">` +
@@ -989,6 +1090,12 @@ system Admin {
     expect(command?.keybinding).toBeUndefined();
     run();
     expect(title(root)).toBe("Identity & access");
+  });
+
+  it("opens nothing for a highlighted node with no card, though another card has its id (#4383)", () => {
+    const { container: root, run } = paneWithCommands("Identity", "Umami.Other.Identity");
+    run();
+    expect(canvas(root)).toBeNull();
   });
 
   it("opens nothing without a highlighted node, or for one not on this level", () => {
@@ -1121,6 +1228,26 @@ system Admin {
     act(() => editor.focus());
     act(() => rerender(tree(edit(2))));
     expect(document.activeElement).toBe(editor);
+  });
+
+  it("keeps focus in the canvas when an edit takes the Back button away (#4383)", async () => {
+    const model = (a: string) => `system Shop {
+  ${a}
+  service B { B -> C "bc" }
+  service C {}
+}`;
+    const { container: root, rerender } = render(
+      paneWithDetails(model('service A { A -> B "ab" }')),
+    );
+    fireEvent.mouseOver(root.querySelector('[data-node-path="Shop.A"] rect')!);
+    await userEvent.setup().click(root.querySelector(".node-focus-pill")!);
+    fireEvent.keyDown(root.querySelector('.focus-canvas [data-focus-node="B"]')!, { key: "Enter" });
+    expect(title(root)).toBe("B");
+    act(() => root.querySelector<HTMLElement>(".focus-canvas__back")!.focus());
+    rerender(paneWithDetails(model("")));
+    expect(title(root)).toBe("B");
+    expect(root.querySelector(".focus-canvas__back")).toBeNull();
+    expect(document.activeElement).toBe(root.querySelector(".focus-canvas__panel"));
   });
 
   it("makes no lane a button on an edge's canvas, where a lane leads nowhere", () => {

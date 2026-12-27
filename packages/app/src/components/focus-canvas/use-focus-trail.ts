@@ -46,6 +46,12 @@ export function pathNow(path: string, now: Iterable<string>, before: DrawnPaths)
   return first === undefined || others.length > 0 ? null : first;
 }
 
+/** The key of the card at `path`: `key` when a card there has it, else that of the first. */
+export function cardAt(source: FocusSource, path: string, key: string): string | null {
+  const keys = source.keysOfPath.get(path) ?? [];
+  return keys.includes(key) ? key : (keys[0] ?? null);
+}
+
 /**
  * The key on this diagram of the card that was at `path`, among the cards `drawn`; null
  * when it is gone. A card with no path is known by its `key` alone. The old key says
@@ -54,8 +60,8 @@ export function pathNow(path: string, now: Iterable<string>, before: DrawnPaths)
  */
 function keyNow(source: FocusSource, path: string | undefined, key: string, drawn: DrawnPaths) {
   if (!path) return key;
-  const now = pathNow(path, source.keyOfPath.keys(), drawn);
-  return now === null ? null : (source.keyOfPath.get(now) ?? null);
+  const now = pathNow(path, source.keysOfPath.keys(), drawn);
+  return now === null ? null : cardAt(source, now, key);
 }
 
 const keysOf = (focus: Focus) => (focus.kind === "node" ? [focus.id] : [focus.from, focus.to]);
@@ -66,7 +72,7 @@ function visitOf(source: FocusSource, focus: Focus): Visit {
     const path = source.cards.get(key)?.path;
     if (path) paths.set(key, path);
   }
-  return { focus, paths, drawn: source.keyOfPath };
+  return { focus, paths, drawn: source.keysOfPath };
 }
 
 /** What `visit` is about, by the keys of this diagram; null when a card of it is gone. */

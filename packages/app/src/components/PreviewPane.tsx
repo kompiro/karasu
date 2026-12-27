@@ -13,7 +13,7 @@ import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 import { EdgeDetailPanel, type SingleEdgeDetail } from "./EdgeDetailPanel.js";
-import { pathsOn, useDetailPanel } from "./detail-panel-state.js";
+import { useDetailPanel } from "./detail-panel-state.js";
 import { EdgeContextMenu } from "./EdgeContextMenu.js";
 import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./focus-canvas/edge-selectors.js";
 import { FocusCanvas } from "./focus-canvas/FocusCanvas.js";
@@ -286,8 +286,8 @@ export function PreviewPane({
     run: () => {
       if (highlightedNodeId && highlightAttribute === "data-node-id") {
         const card = svgRef.current?.querySelector(".karasu-highlighted");
-        const id = (card && cardKeyOf(card)) ?? highlightedNodeId;
-        if (openFocus({ kind: "node", id })) setReturnToOutline(true);
+        const id = card && cardKeyOf(card);
+        if (id && openFocus({ kind: "node", id })) setReturnToOutline(true);
       }
     },
   });
@@ -353,8 +353,9 @@ export function PreviewPane({
       const nodePath = detailsPathOf(target, nodeMetadataByPath);
       const anchor = nodePath === undefined ? null : calcAnchor(target);
       if (nodePath === undefined || !anchor) return setDetailPanel(null);
-      const paths = pathsOn(svg, nodeMetadataByPath);
-      setDetailPanel({ kind: "node", nodeId, nodePath, svg, paths, ...anchor });
+      const cardKey = cardKeyOf(target) ?? nodeId;
+      const paths = new Set(nodeMetadataByPath.keys());
+      setDetailPanel({ kind: "node", nodeId, nodePath, cardKey, svg, paths, ...anchor });
     },
     [calcAnchor, nodeMetadataByPath, setDetailPanel, svg],
   );

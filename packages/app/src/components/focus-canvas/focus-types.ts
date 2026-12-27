@@ -13,6 +13,8 @@ export interface FocusCard {
   /** What the edges call the card (`cardKeyOf`), the path of its node (`cardPathOf`), and its label. */
   id: string;
   path: string | null;
+  /** Whether a compare draws the card as removed. */
+  removed: boolean;
   name: string;
   /** The card's `<g>`, serialized, with the attributes that make it a node of the main canvas removed. */
   markup: string;
@@ -32,8 +34,11 @@ export interface FocusEdge {
 
 export interface FocusSource {
   cards: ReadonlyMap<string, FocusCard>;
-  /** Card key by `cardPathOf`, of every card: two systems may each have one of a key. */
-  keyOfPath: ReadonlyMap<string, string>;
+  /**
+   * The keys of the cards at each path (`cardPathOf`): a node that calls the service on
+   * screen and is called by it has a ghost, with its own key, on each side (#4347).
+   */
+  keysOfPath: ReadonlyMap<string, readonly string[]>;
   edges: readonly FocusEdge[];
   /** The main canvas's background fill. */
   background: string | null;

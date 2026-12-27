@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { DomainEdgeDetail, NodeMetadata } from "@karasu-tools/core";
 import type { SingleEdgeDetail } from "./EdgeDetailPanel.js";
 import { readFocusSource, relationsCount } from "./focus-canvas/build.js";
-import { pathNow } from "./focus-canvas/use-focus-trail.js";
+import { cardAt, pathNow } from "./focus-canvas/use-focus-trail.js";
 
 /** What the detail panel of the preview shows, and where. */
 export type DetailPanelState =
@@ -10,9 +10,14 @@ export type DetailPanelState =
       kind: "node";
       nodeId: string;
       nodePath: string | null;
-      /** The diagram the two above were read from. */
+      /** What the edges call the card that was clicked (`cardKeyOf`). */
+      cardKey: string;
+      /** The diagram the three above were read from. */
       svg: string;
-      /** The paths of the nodes on that diagram. */
+      /**
+       * The paths of the nodes with details there: not of a card drawn as removed, and also
+       * of a service that is expanded in place, which has a frame and no card.
+       */
       paths: ReadonlySet<string>;
       anchorX: number;
       anchorY: number;
@@ -25,13 +30,6 @@ type NodePanelState = Extract<DetailPanelState, { kind: "node" }>;
 type MetadataByPath = ReadonlyMap<string, NodeMetadata>;
 
 /**
- * The paths of the nodes on the diagram `svg`: of its cards, and of those with metadata
- * alone, as a service that is expanded in place and has a frame for its card.
- */
-export const pathsOn = (svg: string, metadataByPath: MetadataByPath): ReadonlySet<string> =>
-  new Set([...readFocusSource(svg).keyOfPath.keys(), ...metadataByPath.keys()]);
-
-/**
  * `panel` on the diagram `svg`; null when its node is gone. The bare id does not keep it
  * open: it may be the id of another node (#4383).
  */
@@ -40,7 +38,7 @@ function followed(
   svg: string,
   metadataByPath: MetadataByPath,
 ): NodePanelState | null {
-  const paths = pathsOn(svg, metadataByPath);
+  const paths = new Set(metadataByPath.keys());
   if (panel.nodePath === null) return { ...panel, svg, paths };
   const nodePath = pathNow(panel.nodePath, paths, panel.paths);
   return nodePath === null ? null : { ...panel, svg, paths, nodePath };
@@ -58,9 +56,12 @@ export function useDetailPanel(svg: string, metadataByPath: MetadataByPath) {
   const panelCard = useMemo(() => {
     if (nodePanel === null) return null;
     const source = readFocusSource(nodePanel.svg);
-    const { nodeId, nodePath } = nodePanel;
-    const key = nodePath === null ? nodeId : source.keyOfPath.get(nodePath);
-    return key === undefined ? null : { key, relations: relationsCount(source, key) };
+    const { cardKey, nodePath } = nodePanel;
+    const key = nodePath === null ? cardKey : cardAt(source, nodePath, cardKey);
+    // A removed card may be at the path of an expanded service that took its place.
+    return key === null || source.cards.get(key)?.removed
+      ? null
+      : { key, relations: relationsCount(source, key) };
   }, [nodePanel]);
   return { detailPanel, setDetailPanel, nodePanel, panelCard };
 }

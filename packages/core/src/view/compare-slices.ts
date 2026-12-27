@@ -53,7 +53,9 @@ export function extractComparedViews(
   // side too, so both sides build that frame from the same system the same way
   // and the diff pairs it by id (#3126, TPL-3126).
   const beforeOrdered = withPrimaryFirst(beforeSystems, afterSystems[0]?.id);
-  const expandable = [beforeOrdered, afterSystems].flatMap((systems) => [
+  // The two sides share the services to expand only where they share that system.
+  const sameFrame = beforeOrdered[0]?.id === afterSystems[0]?.id;
+  const expandable = (sameFrame ? [beforeOrdered, afterSystems] : []).flatMap((systems) => [
     ...resolveExpandedServices(
       systems[0]?.children ?? [],
       expandedContainers,
