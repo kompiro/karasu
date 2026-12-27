@@ -177,6 +177,12 @@ describe("refsLines (#3819)", () => {
       "a line after a picture and an unclosed element",
       `<p><picture><source srcset="a.png"><img src="b.png"></picture><embed></p>\n<p>Refs ${link(1)} ${code}</p>`,
     ],
+    ["the reference in bold", `<p><strong>Refs ${link(1)}</strong> ${code}</p>`],
+    ["the keyword in italics", `<p><em>Refs</em> ${link(1)}: <b>${code}</b></p>`],
+    [
+      "a list item after a task",
+      `<ul><li class="task-list-item"><input type="checkbox"> a</li><li>Refs ${link(1)} ${code}</li></ul>`,
+    ],
     ["the path at the end of a sentence", `<p>Refs ${link(1)}. A step of ${DOC}.</p>`],
   ])("reads the Issue and the Design Doc of %s", (_, html) => {
     expect(refs(html)).toEqual([{ issue: 1, docs: [DOC] }]);
@@ -219,6 +225,11 @@ describe("refsLines (#3819)", () => {
     ],
     ["a source newline that is a space on the page", `<p>Related:\nRefs ${link(1)} ${code}</p>`],
     ["another repository's Issue", `<p>Refs ${link(1, "other/repo#1")} (${code})</p>`],
+    ...["", "Context<br>\n", "<p>Context</p>\n<p>", "Context\n<ul>\n<li>"].map((before) => [
+      `a task-list item, after "${before}"`,
+      `<ul class="contains-task-list">\n<li class="task-list-item"><input type="checkbox" disabled> ${before}Refs ${link(1)} ${code}</li>\n</ul>`,
+    ]),
+    ["Refs in bold inside a sentence", `<p>See <strong>Refs ${link(1)}</strong> ${code}</p>`],
     ["Refs and the number on two lines", `<p>Refs<br>\n${link(1)} ${code}</p>`],
   ])("does not read %s", (_, html) => {
     expect(refs(html)).toEqual([]);

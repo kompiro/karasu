@@ -167,7 +167,9 @@ describe("tier.ts classify --closes with #3320's spec diff (#3542)", () => {
     try {
       const agreed = "(the text the backing Design Doc agreed)";
       expect(checked(`<p>Refs #${ISSUE} (<code>${DOC}</code>)</p>`)).toContain(agreed);
-      expect(checked(`<p>Related: #${ISSUE} (<code>${DOC}</code>)</p>`)).not.toContain(agreed);
+      const context = checked(`<p>Related: #${ISSUE} (<code>${DOC}</code>)</p>`);
+      expect(context).toContain(`"${EN}: high"`);
+      expect(context).not.toContain(agreed);
     } finally {
       rmSync(bin, { recursive: true, force: true });
     }

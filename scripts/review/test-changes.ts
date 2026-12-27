@@ -142,6 +142,8 @@ const INLINE: ReadonlySet<string> = new Set([
   ...["span", "strike", "strong", "sub", "sup", "tt", "wbr"],
 ]);
 const STRUCK: ReadonlySet<string> = new Set(["del", "s", "strike"]);
+/** Marks that only change how a word looks: `**Refs #1**` starts its line. */
+const EMPHASIS: ReadonlySet<string> = new Set(["b", "em", "i", "strong"]);
 
 /**
  * The lines of a rendered body that start with `Refs #N` for this repository,
@@ -150,12 +152,15 @@ const STRUCK: ReadonlySet<string> = new Set(["del", "s", "strike"]);
  * path is what tells the two apart. Only the start of a paragraph, a list item
  * or a line counts, so `Related:`, a table cell and a `Refs` inside a sentence
  * do not. The path may be in code or a link; `Refs #N` may not. Struck text is
- * withdrawn and never counts.
+ * withdrawn and never counts, and neither does anything in a task-list item,
+ * which is still to be done or checked.
  */
 export function refsLines(bodyHtml: string, repo: string): RefsLine[] {
   let text = "";
   /** The open elements, innermost last. */
   const open: string[] = [];
+  /** How many elements were open once each open task-list item had opened. */
+  const tasks: number[] = [];
   for (const part of bodyHtml.split(/(<(?:[^<>"]|"[^"]*")*>)/)) {
     const tag = /^<(\/?)(\w+)/.exec(part);
     if (tag === null) {
@@ -171,13 +176,18 @@ export function refsLines(bodyHtml: string, repo: string): RefsLine[] {
       if (at >= 0) open.length = at;
     } else if (!VOID_ELEMENTS.has(name)) {
       open.push(name);
+      if (name === "li" && /\sclass="(?:[^"]*\s)?task-list-item[\s"]/.test(part)) {
+        tasks.push(open.length);
+      }
     }
+    while ((tasks.at(-1) ?? 0) > open.length) tasks.pop();
     if (!INLINE.has(name)) {
       const line = !closing && (name === "br" || name === "p" || name === "li");
-      const starts = line && open.every((e) => LINE_PARENTS.has(e));
+      const starts = line && tasks.length === 0 && open.every((e) => LINE_PARENTS.has(e));
       text += starts ? "\n" : "\n<>";
     }
-    // An inline tag leaves a mark, except the link GitHub makes of a reference.
+    // An inline tag leaves a mark, except emphasis and the link GitHub makes of a reference.
+    else if (EMPHASIS.has(name)) continue;
     else if (closing ? name !== "a" : !part.startsWith('<a class="issue-link')) text += "<>";
   }
   const head = new RegExp(
