@@ -47,6 +47,7 @@ flowchart TD
     ADR_2317["ADR-2317<br/>プレビューの操作を 2 面に分ける — 図を変える操作はドリルパスの行、持ち出す操作はツールバー"]
     ADR_2461["ADR-2461<br/>色の上の文字は per-theme のインクで、半透明クロームの上の文字は合成後の色で判定する"]
     ADR_2535["ADR-2535<br/>日本語判定は主要サブタグの完全一致で行い、Windows の言語名だけを明示的に許す"]
+    ADR_3179["ADR-3179<br/>app の診断は図に重ねず、図の下の 1 つの一覧に出す"]
     ADR_3598["ADR-3598<br/>初回体験のツアーを localStorage の記録と入口の URL で再開し、deep li..."]
     ADR_3599["ADR-3599<br/>初回体験のツアーは、ステップが頼んだ操作をしたことを示すだけで、進むのは訪問者に任せる"]
     ADR_3600["ADR-3600<br/>初回体験の Understand と Evolve を同じ機構のガイドにし、シーンは開いている..."]
@@ -54,6 +55,7 @@ flowchart TD
     ADR_3689["ADR-3689<br/>フィードバックは GitHub Discussions の Feedback カテゴリで受け、..."]
     ADR_3883["ADR-3883<br/>プレビューの図をペインの縦にも収め、「全体を表示」で戻せるようにする"]
     ADR_4060["ADR-4060<br/>プレビューの図の上のドラッグは文字を選択せず、Relations のラベルは描かれる幅に合わせ..."]
+    ADR_4289["ADR-4289<br/>自動タブ切替はファイルを開くたびに 1 回、そのファイルのコンパイル結果で行う"]
     ADR_9009["ADR-9009<br/>ツールバーボタンはアイコン+テキストラベル必須"]
     ADR_9010["ADR-9010<br/>MemoryMode と ProjectMode の統一 — Reducer + `Karas..."]
     ADR_9011["ADR-9011<br/>Editor 診断表示 — Monaco マーカー + Preview エラーオーバーレイ"]
@@ -149,6 +151,7 @@ flowchart TD
   class ADR_2317 accepted
   class ADR_2461 accepted
   class ADR_2535 accepted
+  class ADR_3179 accepted
   class ADR_3598 accepted
   class ADR_3599 accepted
   class ADR_3600 accepted
@@ -156,6 +159,7 @@ flowchart TD
   class ADR_3689 accepted
   class ADR_3883 accepted
   class ADR_4060 accepted
+  class ADR_4289 accepted
   class ADR_9009 accepted
   class ADR_9010 accepted
   class ADR_9011 accepted

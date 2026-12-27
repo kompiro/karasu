@@ -12,8 +12,8 @@
 <text x="40" y="485.5" text-anchor="middle" fill="#64748B" font-size="11px" font-family="sans-serif">在庫を問い合わせる（詳細不明）</text></g></g>
 <g class="nodes"><g data-node-id="Customer" data-node-path="Shop.Customer" data-node-kind="user" data-has-children="false" data-has-description="false"><rect x="134.71750000000003" y="73" width="160" height="66" rx="8" ry="8" fill="#DBEAFE" stroke="#93C5FD" stroke-width="2"/>
 <circle cx="214.71750000000003" cy="73" r="13" fill="#DBEAFE" stroke="#93C5FD" stroke-width="2"/>
-<circle cx="214.71750000000003" cy="69.5" r="3.4" fill="#1E3A8A"/>
-<path d="M208.71750000000003 81.5 a6 6.5 0 0 1 12 0 Z" fill="#1E3A8A"/>
+<circle cx="214.71750000000003" cy="69.5" r="3.4" fill="#1E3A8A" data-pictogram=""/>
+<path d="M208.71750000000003 81.5 a6 6.5 0 0 1 12 0 Z" fill="#1E3A8A" data-pictogram=""/>
 <text x="214.71750000000003" y="106" text-anchor="middle" dy="0.35em" fill="#1E3A8A" font-size="13px" font-weight="bold" font-family="sans-serif">購入者</text></g>
 <g data-node-id="OrderService" data-node-path="Shop.OrderService" data-node-kind="service" data-has-children="false" data-has-description="true"><rect x="68" y="259" width="293.43500000000006" height="84" rx="8" ry="8" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="2"/>
 <text x="214.71750000000003" y="292.5" text-anchor="middle" dy="0.35em" fill="#0C4A6E" font-size="13px" font-weight="bold" font-family="sans-serif">受注サービス</text>

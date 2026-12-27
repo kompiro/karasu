@@ -81,13 +81,18 @@ export function useDeployView(
     if (base.diagramType !== "deploy") return null;
     const deployBase = base;
 
+    // One list for the state and its fingerprint, as in `useSystemView`: an
+    // empty block added beside the drawn one changes only these (#4322).
+    const model = {
+      deployBlocks: deployBase.deployBlocks,
+      deployTree: deployBase.deployTree,
+    };
     const toState = (s: string): DeployViewState => ({
       svg: s,
       warnings: deployBase.warnings,
       diagnostics,
       nodeMetadata: deployBase.nodeMetadata,
-      deployBlocks: deployBase.deployBlocks,
-      deployTree: deployBase.deployTree,
+      ...model,
       settledEntryPath: entryPath,
     });
     return {
@@ -97,6 +102,7 @@ export function useDeployView(
         warnings: deployBase.warnings,
         diagnostics,
         nodeMetadata: deployBase.nodeMetadata,
+        model,
       })}`,
       errorState: (svgToShow) => toState(svgToShow),
       okState: () => toState(svg),

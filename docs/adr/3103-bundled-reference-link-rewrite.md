@@ -10,9 +10,9 @@ scope:
   packages: [cli]
   concerns: [deployment]
 assumptions:
-  - "symbol: scripts/lint/skill-reference-bundle-sync.ts :: bundledContent"
-  - "symbol: scripts/lint/skill-reference-bundle-sync.ts :: REPOSITORY_BLOB_URL"
-  - "grep: scripts/lint/skill-reference-bundle-sync.test.ts :: links in the bundled copies"
+  - "symbol: packages/cli/scripts/stage-reference.ts :: bundledContent"
+  - "symbol: packages/cli/scripts/stage-reference.ts :: REPOSITORY_BLOB_URL"
+  - "grep: scripts/lint/cli-reference-links.test.ts :: links that resolve in this repository"
   - "file: docs/test-perspectives/TPL-3103-shipped-doc-links-resolve-where-installed.md"
   - "file: docs/acceptance/3103-skill-reference-links.md"
 ---

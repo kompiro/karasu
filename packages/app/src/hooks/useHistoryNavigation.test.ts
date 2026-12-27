@@ -1260,6 +1260,7 @@ describe("useHistoryNavigation", () => {
             nodePathIndex,
             orgPathIndex: nodePathIndex,
             activeView: state.activeView,
+            autoSwitches: state.autoSwitches,
             viewPath: state.viewPath,
             currentFilePath: state.currentFilePath,
             highlightedNodeId: state.highlightedNodeId,
@@ -1790,6 +1791,21 @@ describe("useHistoryNavigation", () => {
           }
         },
       );
+
+      // The system compile, which chooses the tab, can land before the org one
+      // the index comes from (#4289).
+      it("keeps the tab the app switched to before the index was in", async () => {
+        const hash = "#krs-system-root?file=%2Findex.krs";
+        const { result, open, compileNow, pushState } = await backToIndexKrs(hash, false);
+        await open("/index.krs");
+        await act(async () =>
+          result.current.dispatch({ type: "AUTO_SWITCH_VIEW", activeView: "org" }),
+        );
+        await compileNow();
+        expect(result.current.state).toMatchObject({ activeView: "org", viewPath: [] });
+        expect(location.hash).toBe("#krs-org-root?file=%2Findex.krs");
+        expect(pushState).not.toHaveBeenCalled();
+      });
 
       // The file is in and its index is not: the entry already names the
       // drill, so a Forward now leaves it to come back to.
@@ -2440,6 +2456,31 @@ describe("useHistoryNavigation", () => {
       pushSpy.mockRestore();
       replaceSpy.mockRestore();
     });
+
+    // ADR-4289: the entry of the empty tab a file opened on is replaced. One
+    // whose tab had settled is not: a diff swap leaves a System tab that shows
+    // the open file.
+    it.each([
+      ["replaces", "while the opening settles", false, 1],
+      ["keeps", "after the opening settled on System", true, 2],
+    ])(
+      "%s the entry of the tab an automatic switch leaves %s",
+      async (_verb, _when, kept, adds) => {
+        const opts = makeOptions({ currentFilePath: "/a.krs" });
+        const { rerender } = renderHook((p) => useHistoryNavigation(p), { initialProps: opts });
+        const pushSpy = vi.spyOn(history, "pushState");
+        pushSpy.mockClear();
+        const opened = { ...opts, currentFilePath: "/b.krs", viewResets: 1, tabSettled: false };
+        await act(async () => rerender(opened));
+        if (kept) await act(async () => rerender({ ...opened, tabSettled: true }));
+        await act(async () =>
+          rerender({ ...opened, tabSettled: true, activeView: "org", autoSwitches: 1 }),
+        );
+        expect(location.hash).toBe("#krs-org-root?file=%2Fb.krs");
+        expect(pushSpy).toHaveBeenCalledTimes(adds);
+        pushSpy.mockRestore();
+      },
+    );
 
     it("uses pushState when the user switches files within a project (non-null → non-null)", async () => {
       const opts = makeOptions({ currentFilePath: "/a.krs" });

@@ -14,9 +14,36 @@ export interface CardEdge extends KrsEdge {
   writtenTo?: string;
 }
 
+/** The end that an edge has on the frame of the page's own service (#4345). */
+export interface FrameEnd {
+  side: "from" | "to";
+  /** The path of the service. */
+  path: readonly string[];
+  /** Whether a card on the canvas has the id of the service, so the id alone names both. */
+  sharesId: boolean;
+}
+
 /** The {@link edgeKey} of the edge the model wrote. */
 export function writtenEdgeKey(edge: Pick<CardEdge, "from" | "to" | "writtenTo">): string {
   return edgeKey({ from: edge.from, to: edge.writtenTo ?? edge.to });
+}
+
+/**
+ * Whether an edge ends on the card it starts from. The multi-system root names
+ * the two cards by `fromKey` / `toKey`: there a path into the source's own
+ * content (`A -> S.A.D`) ends on the card `A` too.
+ */
+export function isSelfLoop(edge: {
+  from: string;
+  to: string;
+  fromKey?: string;
+  toKey?: string;
+  ghost?: boolean;
+}): boolean {
+  if (edge.ghost === true) return false;
+  return edge.fromKey !== undefined && edge.toKey !== undefined
+    ? edge.fromKey === edge.toKey
+    : edge.from === edge.to;
 }
 
 /**

@@ -17,11 +17,10 @@ Issue 化するとき。
 `service Payment "Payment Service"` は、parser が一度も受け付けたことのない形を
 spec が読者に教えていた例である。
 
-`syntax.md` / `tags-annotations.md` / `diagnostics.md` は
-reverse-architecture スキルが**同じ内容を同梱している**（#2574。スキルは karasu
-以外のリポジトリで動くので `docs/` を参照できない）。編集したら同じコミットで
-`pnpm run lint:skill-reference-bundle-sync --write` を実行し、コピーも含める —
-検証は `pnpm run lint:skill-reference-bundle-sync`（引数なし）が drift ゼロで通ること。
+`syntax.md` / `style.md` / `tags-annotations.md` / `diagnostics.md` は、CLI の build が
+リンクだけを書き換えて同梱し、`karasu reference` が出す（#3015。写しは repo に無い）。
+名前を変えるときは `packages/cli/src/reference-topics.ts` も直す。検証は
+`pnpm run lint:cli-reference-links` が通ること。
 
 ## 新規セクションには proactive TPL を同梱する
 

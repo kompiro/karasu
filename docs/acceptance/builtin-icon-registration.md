@@ -96,7 +96,7 @@ type: product
 
 - [x] TC-17: 一覧の各行が、名前の横にそのアイコンの絵を出す。絵にプレースホルダー（`{{…}}`）が残らない
 
-  > ✅ Automated — `packages/app/src/components/ReferenceContent.test.tsx` › ReferenceContent › Styles tab draws each built-in icon beside its name, with every placeholder filled ／ `packages/core/src/renderer/svg-icon-loader.test.ts` › fills every placeholder of every built-in icon when given both colors (#2858)
+  > ✅ Automated — `packages/app/src/components/ReferenceContent.test.tsx` › ReferenceContent › Styles tab draws each built-in icon beside its name, with every placeholder filled ／ `packages/core/src/renderer/svg-icon-loader.test.ts` › leaves no placeholder of any built-in icon, inline or on a card (#4278)
 
 - [x] TC-18: dark / light のどちらでも全アイコンが背景から見分けられる色で描かれ、アプリが開く幅 560px の reference ウィンドウに Styles タブが横スクロールなしで収まる
 

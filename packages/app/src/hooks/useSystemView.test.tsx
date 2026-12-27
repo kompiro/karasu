@@ -862,6 +862,30 @@ organization Acme {
     vi.useRealTimers();
   });
 
+  // #4289: the tab switch must not read the last entry's flags as this one's.
+  it("keeps naming the entry its model came from when the next one cannot compile", async () => {
+    vi.useFakeTimers();
+    const OTHER = "/project/other.krs";
+    const fs = makeFs("organization Acme { team Backend {} }");
+    fs.writeFile(OTHER, SOURCE_A);
+    const { result, rerender } = renderHook(({ entry }) => useSystemView(entry, fs, []), {
+      initialProps: { entry: ENTRY },
+    });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(result.current).toMatchObject({ hasOrgDiagram: true, compiledEntryPath: ENTRY });
+
+    const spy = vi.spyOn(core, "compileProject").mockRejectedValueOnce(new Error("render crash"));
+    rerender({ entry: OTHER });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    spy.mockRestore();
+    expect(result.current).toMatchObject({
+      hasOrgDiagram: true,
+      compiledEntryPath: ENTRY,
+      settledEntryPath: OTHER,
+    });
+    vi.useRealTimers();
+  });
+
   // Each edit leaves the drawing, the warnings and the metadata as they were, so
   // only the published model can tell the two apart (#4314).
   const SHOP = "system Shop { service A { domain D { usecase U {} } } service B {} }\n";

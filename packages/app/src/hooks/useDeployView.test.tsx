@@ -132,4 +132,43 @@ describe("useDeployView", () => {
     }
     vi.useRealTimers();
   });
+
+  // Each edit leaves the drawing, the findings and the metadata as they were, so
+  // only the published model can tell the two apart (#4322).
+  it("publishes an empty deploy block when it is added and when it is removed", async () => {
+    vi.useFakeTimers();
+    const fs = makeFs(DEPLOY_SOURCE);
+    const { result } = renderHook(() => useDeployView(ENTRY, fs));
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    const drawn = result.current.svg;
+    for (const [source, ids] of [
+      [`${DEPLOY_SOURCE}\ndeploy Staging {}\n`, ["Prod", "Staging"]],
+      [DEPLOY_SOURCE, ["Prod"]],
+    ] as const) {
+      await act(async () => {
+        await fs.writeFile(ENTRY, source);
+        result.current.recompile();
+      });
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(result.current.deployBlocks.map((b) => b.id)).toEqual(ids);
+      expect(result.current.deployTree.map((b) => b.id)).toEqual(ids);
+      expect(result.current.svg).toBe(drawn);
+    }
+    vi.useRealTimers();
+  });
+
+  it("keeps the published model when an edit only moves it down a line", async () => {
+    vi.useFakeTimers();
+    const fs = makeFs(DEPLOY_SOURCE);
+    const { result } = renderHook(() => useDeployView(ENTRY, fs));
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    const { deployTree } = result.current;
+    await act(async () => {
+      await fs.writeFile(ENTRY, `\n${DEPLOY_SOURCE}`);
+      result.current.recompile();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(result.current.deployTree).toBe(deployTree);
+    vi.useRealTimers();
+  });
 });

@@ -12,6 +12,7 @@ afterEach(cleanup);
 
 interface Args {
   entryPath: string | null;
+  viewResets: number;
   activeView: ActiveView;
   target: ActiveView;
   shouldSwitch: boolean;
@@ -23,6 +24,7 @@ function render(initial: Args) {
     (args: Args) =>
       useAutoSwitchView({
         entryPath: args.entryPath,
+        viewResets: args.viewResets,
         activeView: args.activeView,
         target: args.target,
         shouldSwitch: args.shouldSwitch,
@@ -41,7 +43,13 @@ function render(initial: Args) {
 describe.each<{ target: ActiveView }>([{ target: "deploy" }, { target: "org" }])(
   "useAutoSwitchView (target: $target)",
   ({ target }) => {
-    const base: Args = { entryPath: "a.krs", activeView: "system", target, shouldSwitch: true };
+    const base: Args = {
+      entryPath: "a.krs",
+      viewResets: 1,
+      activeView: "system",
+      target,
+      shouldSwitch: true,
+    };
 
     it(`dispatches AUTO_SWITCH_VIEW ${target} when shouldSwitch holds on the system tab`, () => {
       const { dispatch } = render(base);
@@ -74,6 +82,27 @@ describe.each<{ target: ActiveView }>([{ target: "deploy" }, { target: "org" }])
       rerender({ ...base, activeView: target });
       rerender({ ...base, activeView: "system" });
       expect(dispatch).toHaveBeenCalledTimes(1);
+    });
+
+    // Back / Forward, or a click before the compile, can put another tab on.
+    it("has no switch left for an opening already on another tab", () => {
+      const { dispatch, rerender } = render({ ...base, shouldSwitch: false });
+      rerender({ ...base, activeView: target });
+      rerender(base);
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it("switches again when the same file is opened again (ADR-4289)", () => {
+      const { dispatch, rerender } = render(base);
+      rerender({ ...base, activeView: target });
+      // Opening puts the tab back to system and counts the reset.
+      rerender({ ...base, viewResets: 2 });
+      expect(dispatch).toHaveBeenCalledTimes(2);
+
+      // The user picks system on it: still once for this opening.
+      rerender({ ...base, viewResets: 2, activeView: target });
+      rerender({ ...base, viewResets: 2 });
+      expect(dispatch).toHaveBeenCalledTimes(2);
     });
 
     it("switches again when entryPath changes to a new file", () => {

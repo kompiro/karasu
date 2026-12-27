@@ -46,9 +46,9 @@ export const INFRA_KIND_SET: ReadonlySet<string> = new Set(INFRA_BLOCK_KINDS);
  * `owner-affordance-kinds.test.ts`.
  *
  * Narrower than {@link OWNS_TARGET_KINDS} below on purpose, and for the same
- * reason {@link DEPLOY_AFFORDANCE_KIND_SET} is: an owned infra block renders as
- * a cylinder / cloud whose corners the rectangular chip geometry does not fit,
- * so widening this needs shape-aware chip placement first, not another kind.
+ * reason {@link DEPLOY_AFFORDANCE_KIND_SET} is: an owned infra block used to
+ * render as a stretched cylinder / cloud whose corners the chip did not fit. It
+ * is a rounded card since #4376; whether it should carry a chip is open.
  *
  * **This gates the card, not the whole system view.** *Group by: team* resolves
  * frame membership from the ungated `ownerIndex` (grouping is id-based, by
@@ -112,9 +112,9 @@ export const REALIZES_TARGET_KIND_SET: ReadonlySet<string> = new Set(OWNS_TARGET
  * unit `realizes` them — service / domain / client (ADR-1720).
  *
  * Infra blocks are deliberately excluded even though they are valid `realizes`
- * targets (ADR-1632): they render as cylinders / clouds whose corners the
- * rectangular button geometry does not fit. Widening this set therefore needs a
- * shape-aware button placement first, not just another kind (Issue #2157).
+ * targets (ADR-1632): they used to render as stretched cylinders / clouds whose
+ * corners the button did not fit (Issue #2157). They are rounded cards since
+ * #4376; whether they should carry the button is open.
  */
 export const DEPLOY_AFFORDANCE_KIND_SET: ReadonlySet<string> = new Set([
   "service",

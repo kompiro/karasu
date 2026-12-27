@@ -63,10 +63,20 @@ interface SystemViewState {
    */
   nodeDiffByPath?: Map<string, NodeDiffMeta>;
   /**
+   * The entry the model here was compiled from. Behind `settledEntryPath` when
+   * the open entry could not be compiled at all: the model of the one before
+   * stays then (#4289).
+   */
+  compiledEntryPath: string | null;
+  /** The `opening` that model was compiled for: a path alone also names older content (#4289). */
+  compiledOpening: number;
+  /**
    * The entry whose compile last settled, whether it succeeded or failed: which
    * model the findings here belong to (#3179).
    */
   settledEntryPath: string | null;
+  /** The `opening` whose compile last settled, whether it succeeded or failed. */
+  settledOpening: number;
 }
 
 /**
@@ -132,6 +142,12 @@ export function useSystemView(
   compareEntryPath: string | null = null,
   compareFs: FileSystemProvider | null = null,
   theme?: DiagramTheme,
+  /**
+   * `AppState.viewResets`: which opening of the file this is. Each one compiles
+   * again, so that a decision made once per opening reads this one's model
+   * (ADR-4289).
+   */
+  opening = 0,
 ): SystemViewState & {
   recompile: () => void;
   collapsedCategories: ReadonlySet<CategoryId>;
@@ -307,12 +323,16 @@ export function useSystemView(
       physicalTargets: sysBase.physicalTargets,
       nodeDiff,
       nodeDiffByPath,
+      compiledEntryPath: entryPath,
+      compiledOpening: opening,
       settledEntryPath: entryPath,
+      settledOpening: opening,
     });
     return {
       // The entry is part of it: another file with the same content must still
-      // publish that it is the one now open (#3179).
-      fingerprint: `${entryPath}\n${computeViewResultFingerprint({
+      // publish that it is the one now open (#3179), and so must the same file
+      // opened again (ADR-4289).
+      fingerprint: `${entryPath}\n${opening}\n${computeViewResultFingerprint({
         svg,
         warnings: sysBase.warnings,
         diagnostics,
@@ -344,16 +364,21 @@ export function useSystemView(
       facetOverview: [],
       systems: [],
       nodeFileIndex: new Map(),
+      compiledEntryPath: null,
+      compiledOpening: -1,
       settledEntryPath: null,
+      settledOpening: -1,
     },
     compile,
     onError: (prev) => ({
       ...prev,
       diagnostics: [{ severity: "error", code: "app-project-compile-error", params: {} }],
       settledEntryPath: entryPath,
+      settledOpening: opening,
     }),
     deps: [
       entryPath,
+      opening,
       fs,
       viewPathKey,
       displayMode,

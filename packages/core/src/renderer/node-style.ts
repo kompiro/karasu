@@ -20,8 +20,8 @@ export function shapeNameOf(shape: ResolvedNodeStyle["shape"]): string {
  *
  * `path` is the card's `LayoutNode.path`, or the `sourcePath` of a ghost. It is looked up first, so two nodes
  * that share an id are each drawn with their own style rather than with the
- * one the bare entry holds (#2934). A card without one (a ghost user, a stub, a
- * deploy unit) and a path the style pass did not record fall through to the
+ * one the bare entry holds (#2934). A card without one (a deploy unit) and a
+ * path the style pass did not record (a stub) fall through to the
  * id-keyed chain.
  */
 export function resolveNodeStyle(
@@ -44,7 +44,7 @@ export function resolveNodeStyle(
  * The two insets the corner lane needs (#2420). Content insets are what the
  * shape registry exposes today, and they are the conservative choice: the lane
  * lands inside the shape's drawn body on every registered shape, where the
- * bounding box would hang the ⓘ over a `user` card's medallion strip or a
+ * bounding box would hang the ⓘ over the empty strip beside a card's medallion or a
  * hexagon's cut corner. Slice C's `portFrame` may offer a tighter outline.
  */
 export function laneInsetOf(

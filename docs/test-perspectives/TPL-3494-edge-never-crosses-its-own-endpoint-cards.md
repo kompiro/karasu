@@ -11,6 +11,7 @@ known_consumers:
 discovered_from:
   - issue: "#3494"
   - issue: "#4019"
+  - issue: "#4098"
   - root_cause_file: "packages/core/src/renderer/layout-edges.ts"
 related_to:
   - TPL-1927
@@ -51,5 +52,6 @@ scope:
 - `packages/core/src/renderer/layout-edges.test.ts` — `anchors between cards of one layer on different rows (#3494, TPL-3494)`: Umami の `UmamiApp` で、自分の端点カードの内側を通るエッジが無いこと、矢印が終点カードの外にあること、同じ行のカードは左右の辺のままであること。修正前のツリーで前の 2 件が落ちる
 - `packages/core/src/renderer/layout-edges.test.ts` — `computeEdgePoints anchors by row, not by layer (#3494, TPL-3494)`: 手で置いた同じ layer の 3 枚で、同じ行は左右の辺、後の行へは下から上、前の行へは上から下。実モデルの折り返しに頼らないので、幅の上限が変わって Umami が折り返さなくなっても柵が残る。修正前のツリーで後の 2 件が落ちる
 - `packages/core/src/renderer/routing-corpus.test.ts` — `no edge runs through a card it ends on (#4019)`: 配線の評価用モデルすべてで、線が自分の端点カードの中央を横切らないこと
+- `packages/core/src/renderer/self-loop.test.ts` — `an edge from a card to itself is drawn beside it (#4098, TPL-3494)`: 両端が同じカードの edge が、system・database・entity・複数システムのルート図とその場で開いた枠で、カードの内側を通らず、矢印の長さ（20px）だけカードの外に出ていること。評価用モデルに自分自身への edge が無いので、上の corpus のテストでは見つからなかった
 - `packages/core/src/renderer/routing-corpus.test.ts` — `every arrowhead lies outside the card it points at (#3494, TPL-3494)`: 全 example の全ビュー（drill-down・deploy を含む）を全 Group-by モードで描き、各エッジの終点から最後の区間に沿って矢印の長さ（組み込みのスタイルで最も太い線の矢印、20px）だけ戻った点が終点カードの箱の外にあること。箱の内側にある終点は、そのカードの形が宣言する外形の深さ（`getShapePortFrame` の `depth`。矩形は 0）まで許し、実際の終点から矢印の長さとその深さの和だけ戻った点で測る（辺に沿って着く矢印も、根元が箱の内側にあれば落ちる）。それより深い終点は矢印がカードの下にあるので違反として数える（終点をカードの中へ 10px 押し込むと落ちることを確認済み）。deploy ビューのエッジはコンテナの箱（矩形、深さ 0）で測る（終点をコンテナの中へ 25px 押し込むと落ちることを確認済み）。矢印が 4 辺すべてに着くこと、曲線の外形で箱の内側に置かれた終点があること、deploy のエッジを測ったことも確かめるので、素通りしない。論理ビューで、囲む枠（カードではない）へ向かう ghost のエッジ（`Customer->ECommerce` など）と、作者がスタイルシートで太くした線の矢印の長さは見ない
 - `packages/core/src/renderer/diagram-appearance.test.ts` — `a cross-system edge ends on the side that faces its source (#4019)`: 相手の system が左右どちらにあっても、向き合う辺を結ぶこと

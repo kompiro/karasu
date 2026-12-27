@@ -5,6 +5,7 @@ import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
 import {
   systemFrameKey,
   type DomainEdgeDetail,
+  type GhostUser,
   type SystemFrameEdges,
   type ViewSlice,
 } from "../view/view-slice.js";
@@ -48,7 +49,8 @@ export interface DiffedView {
    * each card (`LayoutNode.path`, in `nodePathRefId` form), for every system
    * frame on the multi-system root (#3126). A card reads its own state here, so
    * `Admin.Api` no longer shows the state `nodes` holds for `Shop.Api` (#2934).
-   * Ghosts and system frames carry no path and stay in `nodes` only.
+   * A ghost user is here under its own path too. System frames stay in `nodes`
+   * only, and the other ghosts have no state.
    */
   nodesByPath: Map<string, NodeDiffMeta>;
   /**
@@ -352,6 +354,31 @@ function diffImplicitEdgeDetails(
 }
 
 /**
+ * The users of both sides. One user has one key on both, and no other card has it,
+ * as `extractComparedViews` keys them (#4346).
+ */
+function diffGhostUsers(
+  before: ViewSlice,
+  after: ViewSlice,
+  nodeDiff: Map<string, NodeDiffMeta>,
+  nodeDiffByPath: Map<string, NodeDiffMeta>,
+  edgeDiff: Map<string, EdgeDiffMeta>,
+): Pick<ViewSlice, "ghostUsers" | "ghostUserEdges"> {
+  const byKey = new Map(after.ghostUsers.map((user) => [user.key, user]));
+  for (const user of before.ghostUsers) if (!byKey.has(user.key)) byKey.set(user.key, user);
+  const keyed = ({ node, key }: GhostUser): KrsNode => ({ ...node, id: key });
+  diffNodeArray(before.ghostUsers.map(keyed), after.ghostUsers.map(keyed), (key, meta) => {
+    nodeDiff.set(key, meta);
+    // By path too, so a removed user keeps the style and the facets it had.
+    nodeDiffByPath.set(nodePathRefId(byKey.get(key)!.path), meta);
+  });
+  return {
+    ghostUsers: [...byKey.values()],
+    ghostUserEdges: diffEdgeArray(before.ghostUserEdges, after.ghostUserEdges, edgeDiff),
+  };
+}
+
+/**
  * Merge the per-system-frame edge sets of the two slices (#2756), frame by frame.
  *
  * Needed because the multi-system layout reads `systemEdges`, not `childEdges`:
@@ -431,6 +458,10 @@ function diffSystemFrames(
  * Aggregated implicit edges, ghost domains/systems, and resource label maps
  * are taken from `after` for now — refining their diff semantics is tracked
  * separately (see ADR-650).
+ *
+ * The ghosts of the two slices are taken as they are keyed. `extractComparedViews`
+ * keys them apart from the cards of both sides (#4346); slices extracted one by one
+ * may share an id between a card of one side and a ghost of the other.
  */
 export function diffSystemViewSlices(
   before: ViewSlice,
@@ -496,8 +527,13 @@ export function diffSystemViewSlices(
   for (const [id, meta] of systemDiff) nodeDiff.set(id, meta);
   const childEdges = diffEdgeArray(before.childEdges, after.childEdges, edgeDiff);
   const crossSystemEdges = diffEdgeArray(before.crossSystemEdges, after.crossSystemEdges, edgeDiff);
-  const ghostUsers = diffNodeArray(before.ghostUsers, after.ghostUsers, nodeDiff);
-  const ghostUserEdges = diffEdgeArray(before.ghostUserEdges, after.ghostUserEdges, edgeDiff);
+  const { ghostUsers, ghostUserEdges } = diffGhostUsers(
+    before,
+    after,
+    nodeDiff,
+    nodeDiffByPath,
+    edgeDiff,
+  );
 
   const slice: ViewSlice = {
     containerNode: after.containerNode,

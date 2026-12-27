@@ -128,22 +128,27 @@ export function useOrgView(
     if (base.diagramType !== "org") return null;
     const orgBase = base;
 
+    // One list for the state and its fingerprint, as in `useSystemView`. An
+    // edit can leave the org diagram as it was and still change these: a nested
+    // team's label or color, which the tree and the outline show (#4322), or a
+    // new domain, service or usecase, which the history hook must drill to
+    // (#4138, #4189).
+    const model = {
+      nodePathIndex: orgBase.nodePathIndex,
+      systemAnchorPaths: orgBase.systemAnchorPaths,
+      anchorIds: orgBase.anchorIds,
+      organizations: orgBase.organizations,
+      orgFileIndexByPath: orgBase.orgFileIndexByPath,
+      styles: orgBase.styles,
+    };
+
     return {
       // Org's fingerprint intentionally omits nodeMetadata (it carries none).
       // The entry is part of it: two files can draw the same org view, and the
       // path index of the one now open must still replace the other's (#3598).
-      // So are the path indexes and the ids, which an edit outside the org view
-      // (a new domain, service or usecase) changes without changing its SVG
-      // (#4138, #4189): the history hook must still drill to it.
       fingerprint: [
         entryPath,
-        computeViewResultFingerprint({ svg, warnings: orgBase.warnings, diagnostics }),
-        JSON.stringify([
-          [...orgBase.nodePathIndex],
-          [...orgBase.systemAnchorPaths],
-          orgBase.anchorIds,
-          [...orgBase.orgFileIndexByPath],
-        ]),
+        computeViewResultFingerprint({ svg, warnings: orgBase.warnings, diagnostics, model }),
         // The dependency graph reads edges the org view does not draw. Only
         // while it is drawn: reading the report runs the join.
         teamDependenciesOpen ? JSON.stringify(orgBase.teamDependencies) : "",
@@ -168,12 +173,7 @@ export function useOrgView(
         orgSvg: svg,
         orgDiagnostics: diagnostics,
         orgWarnings: orgBase.warnings,
-        nodePathIndex: orgBase.nodePathIndex,
-        systemAnchorPaths: orgBase.systemAnchorPaths,
-        anchorIds: orgBase.anchorIds,
-        organizations: orgBase.organizations,
-        orgFileIndexByPath: orgBase.orgFileIndexByPath,
-        styles: orgBase.styles,
+        ...model,
         teamDependencies: () => orgBase.teamDependencies,
         compiledEntryPath: entryPath,
         settledEntryPath: entryPath,

@@ -361,3 +361,89 @@ ${edge}}
     });
   });
 });
+
+// Each edit leaves the org diagram and the findings as they were, so only the
+// published model can tell the two apart (#4322).
+describe("useOrgView publishes what the org diagram does not draw (#4322)", () => {
+  const nested = (inner: string) =>
+    `organization A { team T { team U { ${inner} member y {} } } }\n`;
+
+  it.each([
+    ["a nested team's label", nested('label "Before"'), nested('label "After"')],
+    ["a nested team's description", nested(""), nested('description "Runs it"')],
+    [
+      "a nested member's description",
+      nested("member z {}"),
+      nested('member z { description "Runs it" }'),
+    ],
+  ])("publishes %s when it changes and when it changes back", async (_name, before, after) => {
+    const freshModel = async (source: string) => {
+      const freshFs = await makeFs(source);
+      const { result, unmount } = renderHook(() => useOrgView(ENTRY_PATH, freshFs, []));
+      await waitFor(() => expect(result.current.compiledEntryPath).toBe(ENTRY_PATH), {
+        timeout: 1000,
+      });
+      const { organizations, orgTreeExportSvg } = result.current;
+      unmount();
+      return { organizations, orgTreeExportSvg };
+    };
+    const fs = await makeFs(before);
+    const { result } = renderHook(() => useOrgView(ENTRY_PATH, fs, []));
+    await waitFor(() => expect(result.current.compiledEntryPath).toBe(ENTRY_PATH), {
+      timeout: 1000,
+    });
+    const drawn = result.current.orgSvg;
+    for (const source of [after, before]) {
+      const expected = await freshModel(source);
+      expect(result.current.organizations).not.toEqual(expected.organizations);
+      await act(async () => {
+        await fs.writeFile(ENTRY_PATH, source);
+        result.current.recompile();
+      });
+      await waitFor(() => expect(result.current.organizations).toEqual(expected.organizations), {
+        timeout: 1000,
+      });
+      expect(result.current.orgTreeExportSvg).toBe(expected.orgTreeExportSvg);
+      expect(result.current.orgSvg).toBe(drawn);
+    }
+  });
+
+  it("redraws the tree when a stylesheet edit recolors only a nested team", async () => {
+    const style = (color: string) => `#U { background-color: ${color}; }\n`;
+    const fs = await makeFs(`@import "index.krs.style"\n${nested("")}`);
+    await fs.writeFile("/test/index.krs.style", style("#112233"));
+    const { result } = renderHook(() => useOrgView(ENTRY_PATH, fs, []));
+    await waitFor(() => expect(result.current.orgTreeExportSvg).toContain("#112233"), {
+      timeout: 1000,
+    });
+    const drawn = result.current.orgSvg;
+
+    await act(async () => {
+      await fs.writeFile("/test/index.krs.style", style("#445566"));
+      result.current.recompile();
+    });
+
+    await waitFor(() => expect(result.current.orgTreeExportSvg).toContain("#445566"), {
+      timeout: 1000,
+    });
+    expect(result.current.orgSvg).toBe(drawn);
+  });
+
+  it("keeps the published model when an edit only moves it down a line", async () => {
+    const fs = await makeFs(nested(""));
+    const { result } = renderHook(() => useOrgView(ENTRY_PATH, fs, []));
+    await waitFor(() => expect(result.current.compiledEntryPath).toBe(ENTRY_PATH), {
+      timeout: 1000,
+    });
+    const { organizations } = result.current;
+    const compiled = vi.spyOn(core, "compileProject");
+    await act(async () => {
+      await fs.writeFile(ENTRY_PATH, `\n${nested("")}`);
+      result.current.recompile();
+    });
+    await waitFor(() => expect(compiled).toHaveBeenCalled(), { timeout: 1000 });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    compiled.mockRestore();
+    expect(result.current.organizations).toBe(organizations);
+  });
+});

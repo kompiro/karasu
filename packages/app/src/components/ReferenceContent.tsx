@@ -251,13 +251,11 @@ const ICON_SIZE = 20;
 
 /**
  * A built-in icon's pictogram: core's own markup, drawn with `currentColor`
- * as the outline and the node detail panel do. The second color is the
- * window's own background, which `usecase` cuts its U out with.
- * Decorative: the icon's name is in the next cell.
+ * as the outline and the node detail panel do. Decorative: the icon's name is in the next cell.
  */
 function BuiltinIcon({ name }: { name: string }) {
   // Trusted markup: core's own icon set, not user input.
-  const html = renderPictogram(name, "currentColor", ICON_SIZE, "var(--bg-raised)");
+  const html = renderPictogram(name, "currentColor", ICON_SIZE);
   if (html === undefined) return null;
   return <InjectedHtml as="span" className="reference-icon" aria-hidden="true" html={html} />;
 }

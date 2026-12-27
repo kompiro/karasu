@@ -10,6 +10,7 @@ import { TRUNK_LANE_GAP } from "./edge-routing-groups.js";
 import { framePieces } from "./frame-geometry.js";
 import type { LayoutNode, LayoutEdge, ContainerRect, LayoutResult } from "./layout-types.js";
 import { isPeripheralEdge, withoutBandEdges } from "./band-routing.js";
+import { isSelfLoop } from "./card-edge.js";
 
 /**
  * Extra gap each placement row needs above it so the channel there holds its
@@ -117,7 +118,8 @@ export function gutterReservations(
   let left = 0;
   let right = 0;
   for (const edge of result.edges) {
-    if (edge.ghost || edge.cyclic) continue;
+    // A loop on one card (#4098) reaches past it whether or not it is a cycle.
+    if (edge.ghost || (edge.cyclic && !isSelfLoop(edge))) continue;
     const pts = [edge.fromPoint, ...(edge.waypoints ?? []), edge.toPoint];
     for (let k = 0; k + 1 < pts.length; k++) {
       const a = pts[k];

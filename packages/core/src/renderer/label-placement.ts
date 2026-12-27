@@ -47,8 +47,8 @@
 import type { Point, Rect } from "./edge-geometry.js";
 import type { ContainerRect, LayoutEdge, LayoutNode } from "./layout-types.js";
 import type { ResolvedEdgeStyle } from "../types/style.js";
-import { estimateTextWidth } from "./rendering-constants.js";
-import { labelAnchorWithSegment, ownLabelSegment, resolveLabelPosition } from "./edge-routing.js";
+import { estimateTextWidth, LABEL_BASELINE_LIFT } from "./rendering-constants.js";
+import { edgeLabelAnchor } from "./edge-routing.js";
 import { countPolylineCrossings } from "./edge-geometry.js";
 import {
   boundsIntersect,
@@ -62,6 +62,8 @@ import {
   segmentCrossesGrownBox,
   unionBounds,
 } from "./label-geometry.js";
+import { isSelfLoop } from "./card-edge.js";
+import { loopArrowBox } from "./self-loop.js";
 import { BoxGrid, chooseCellSize } from "./spatial-grid.js";
 import { canvasLabel } from "./edge-label-disclosure.js";
 import { drawnFrame } from "./frame-geometry.js";
@@ -96,6 +98,8 @@ export interface LabelInput {
    * to them instead of pushing them aside.
    */
   late?: boolean;
+  /** Its own line is an obstacle too: the sides of a loop (#4098) would run through the text. */
+  besideOwnLine?: boolean;
   /**
    * Set by `resolveLabelPlacements`: no candidate seated this `deferrable`
    * label clear, so the canvas leaves it off. Written back onto the input
@@ -353,29 +357,24 @@ export function buildLabelInputs(
     // The same anchor `renderEdge` will draw, override included (were they to
     // disagree, the pass would nudge a label off a collision it is not at). Found
     // before the text: a paired half's label carries its segment's direction (#3027).
-    const { anchor, segDir } = labelAnchorWithSegment(
-      points,
-      resolveLabelPosition(edge, style),
-      style.labelOffsetX,
-      style.labelOffsetY,
-      ownLabelSegment(edge),
-    );
+    const { anchor, segDir } = edgeLabelAnchor(edge, points, style);
     const drawn = canvasLabel(edge, style, segDir);
-    if (edge.cyclic === true && edge.ghost !== true) {
+    // A self-loop's label is placed like any other, though a sync one is a cycle (#4098).
+    const cyclic = edge.cyclic === true && !isSelfLoop(edge);
+    // A loop's arrowhead hides text under it as a card does (#4098).
+    if (isSelfLoop(edge)) nodeRects.push(loopArrowBox(edge, style.strokeWidth));
+    if (cyclic && edge.ghost !== true) {
       cyclicLines.push(edgeLine(index, points, style.strokeWidth));
     }
     if (edge.ghost === true) ghostLines.push(edgeLine(index, points, style.strokeWidth));
-    // Ghost/cyclic edges are peripheral (dimmed / back-arc styled). Most passes
-    // skip them (ADR-968); a ghost band edge is routed (#3881) but stays dimmed,
-    // so its label is treated as any ghost's here. They stay out of this pass,
-    // with one exception: a label the canvas may leave off (`label-display:
-    // auto`, #3022) has to be seen by the pass, because a label the pass never
-    // looks at is drawn into whatever it lands on.
-    const peripheral = edge.ghost === true || edge.cyclic === true;
+    // Ghost/cyclic edges are peripheral (dimmed / back-arc styled) and stay out
+    // of this pass, a routed ghost band edge (#3881) included, unless the canvas
+    // may leave the label off (`label-display: auto`, #3022).
+    const peripheral = edge.ghost === true || cyclic;
     if (peripheral && drawn?.display !== "auto") return;
     // A dimmed ghost line never displaces a real label, in any mode (#2360).
     // A cyclic line is added below, once for the whole canvas.
-    if (!edge.ghost && !edge.cyclic) edgeLines.push(edgeLine(index, points, style.strokeWidth));
+    if (!peripheral) edgeLines.push(edgeLine(index, points, style.strokeWidth));
     // Nothing to place: no label, or one the canvas never draws.
     if (drawn === undefined || drawn.display === "hover") return;
     inputs.push({
@@ -394,6 +393,7 @@ export function buildLabelInputs(
       eligible: style.labelPosition === 0.5 && style.labelOffsetX === 0 && style.labelOffsetY === 0,
       deferrable: drawn.display === "auto",
       late: edge.ghost === true,
+      besideOwnLine: isSelfLoop(edge),
     });
   });
   if (inputs.some((input) => input.deferrable === true)) {
@@ -416,13 +416,13 @@ export function edgeLine(index: number, points: Point[], strokeWidth: number): E
 /**
  * Axis-aligned bounding box of a label drawn at `anchor`. Mirrors how
  * `renderEdge` emits the text: `text-anchor="middle"` (centred on `anchor.x`)
- * with the baseline at `anchor.y - 6`. The box spans the ascender height above
+ * with the baseline `LABEL_BASELINE_LIFT` above it. The box spans the ascender height above
  * the baseline plus a small descender/padding below, and a little horizontal
  * padding so touching-but-legible cases still read as "clear".
  */
 export function labelBox(anchor: Point, width: number, fontSize: number): Rect {
   const padX = 2;
-  const baseline = anchor.y - 6;
+  const baseline = anchor.y - LABEL_BASELINE_LIFT;
   const top = baseline - fontSize;
   return {
     x: anchor.x - width / 2 - padX,
@@ -580,8 +580,8 @@ function candidateCost(
     }
   }
   // A label is meant to sit on the line it names, so its own polyline is never
-  // an obstacle (#2360): `crossing` leaves it out.
-  const crossed = lines.crossing(box, label.index).length;
+  // an obstacle (#2360): `crossing` leaves it out, unless it is a loop's (#4098).
+  const crossed = lines.crossing(box, label.besideOwnLine ? undefined : label.index).length;
   for (let n = 0; n < crossed; n++) {
     cost += COLLISION_COST;
     if (cost >= cap) return cost;
@@ -717,7 +717,7 @@ class LineIndex {
    * near the box are clipped: a segment whose grown bounds miss the box cannot
    * cross it, so the OR over the near segments equals the OR over all of them.
    */
-  crossing(box: Rect, ownIndex: number): EdgeLine[] {
+  crossing(box: Rect, ownIndex: number | undefined): EdgeLine[] {
     this.grid.query(
       box.x - GRID_EPS,
       box.y - GRID_EPS,

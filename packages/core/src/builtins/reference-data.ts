@@ -382,7 +382,7 @@ export const REFERENCE_DATA = {
         en: "Table-like resource (shape: cylinder)",
         ja: "テーブル系リソース（シェイプ: cylinder）",
       },
-      defaultEffect: { en: "Rendered as a cylinder shape", ja: "cylinder シェイプで描画" },
+      defaultEffect: { en: "Card with a cylinder on top", ja: "円柱が載ったカード" },
     },
     {
       name: "queue",
@@ -391,7 +391,7 @@ export const REFERENCE_DATA = {
         en: "Queue-like resource (shape: queue)",
         ja: "キュー系リソース（シェイプ: queue）",
       },
-      defaultEffect: { en: "Rendered as a queue shape", ja: "queue シェイプで描画" },
+      defaultEffect: { en: "Card with a cylinder on its side", ja: "横向き円柱が載ったカード" },
     },
     {
       name: "api",
@@ -409,7 +409,7 @@ export const REFERENCE_DATA = {
         en: "Storage-like resource (shape: cloud)",
         ja: "ストレージ系リソース（シェイプ: cloud）",
       },
-      defaultEffect: { en: "Rendered as a cloud shape", ja: "cloud シェイプで描画" },
+      defaultEffect: { en: "Card with a cloud on top", ja: "雲が載ったカード" },
     },
   ],
   annotations: [
@@ -799,19 +799,19 @@ export const REFERENCE_DATA = {
     },
     {
       name: "user",
-      description: { en: "Person icon (head + body)", ja: "人型（頭+体）" },
+      description: { en: "Card with a person on top", ja: "人型が載ったカード" },
       typicalUse: { en: "user", ja: "user" },
       defaultFor: "user",
     },
     {
       name: "cylinder",
-      description: { en: "Cylinder", ja: "円柱" },
+      description: { en: "Card with a cylinder on top", ja: "円柱が載ったカード" },
       typicalUse: { en: "databases", ja: "db系" },
       defaultFor: "resource[table]",
     },
     {
       name: "queue",
-      description: { en: "Horizontal cylinder", ja: "横向き円柱" },
+      description: { en: "Card with a horizontal cylinder on top", ja: "横向き円柱が載ったカード" },
       typicalUse: { en: "queues", ja: "queue系" },
       defaultFor: "resource[queue]",
     },
@@ -823,7 +823,7 @@ export const REFERENCE_DATA = {
     },
     {
       name: "cloud",
-      description: { en: "Cloud", ja: "雲形" },
+      description: { en: "Card with a cloud on top", ja: "雲が載ったカード" },
       typicalUse: { en: "external cloud services", ja: "外部クラウド" },
       defaultFor: "resource[storage]",
     },

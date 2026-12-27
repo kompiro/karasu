@@ -13,7 +13,7 @@ type: product
   [TPL-2385](../test-perspectives/TPL-2385-attachment-follows-drawn-outline.md)（幾何は描画出力から読む）、
   [TPL-2234](../test-perspectives/TPL-2234-one-entity-one-appearance-resolver.md)（見た目の決定は 1 箇所）
 - **対象ファイル**:
-  - `packages/core/src/renderer/node-card.ts`（`renderNode` のテキスト分岐 / `iconBodyBox`）
+  - `packages/core/src/renderer/node-card.ts`（`renderNode` のテキスト分岐）/ `icon-body-box.ts`（`iconBodyBox`）
   - `packages/core/src/shapes/shape-registry.ts`（`pictogramGroup` / `PICTOGRAM_OFFSET`）
   - `packages/core/src/renderer/org-renderer.ts`（同じピクトグラム配置を共有）
   - `docs/spec/style.md` / `docs/spec/style.ja.md`（「How a `url()` icon is drawn」節）
@@ -54,15 +54,20 @@ type: product
 
   > ✅ Automated — 同 describe › draws no second copy of the icon body behind the card
 
+- [x] AT-N: 組み込みアイコンのどれを当てても、ピクトグラムに `{{fill}}` などのプレースホルダが残らず、`usecase` の U は背景色によらず見える（[#4278](https://github.com/kompiro/karasu/issues/4278)）
+
+  > ✅ Automated — `packages/core/src/renderer/svg-icon-loader.test.ts` › renderPictogram > leaves no placeholder of any built-in icon, inline or on a card (#4278)
+  > ✅ Automated — 同 describe › cuts the usecase icon's U out of its disc instead of painting it (#4278)
+
 ### AC-3: 既存の描かれ方が変わらない
 
 - [x] AT-G: スロットを持たないアイコンは従来どおり比率を保って内接し、中央に置かれる
 
   > ✅ Automated — 同ファイル › external icon card (#2696) > shape mode > centres a slot-less icon, which has no layout of its own to line up
 
-- [x] AT-H: icon mode は固定カードを本体で満たし、スロットに文字を載せたままである
+- [x] AT-H: icon mode は本体をまるごと描き、スロットに文字を載せたままである
 
-  > ✅ Automated — 同ファイル › external icon card (#2696) > icon mode is unchanged > puts both of the icon's text slots on the body they belong to
+  > ✅ Automated — 同ファイル › external icon card (#2696) > icon mode > puts both of the icon's text slots on the body they belong to
 
 - [x] AT-I: 組織図のアイコンカードのピクトグラム位置が変わらない（配置定数を共有しても退行しない）
 

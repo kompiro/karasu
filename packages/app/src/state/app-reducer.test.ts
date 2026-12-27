@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { appReducer, initialState } from "./app-reducer.js";
-import type { AppState } from "./app-reducer.js";
+import type { AppAction, AppState } from "./app-reducer.js";
 
 const PROJECT = {
   id: "p1",
@@ -24,6 +24,13 @@ describe("appReducer — activeView / highlightedNodeId", () => {
     it("leaves another tab, and its drill, as they are", () => {
       const state = stateWith({ activeView: "org", viewPath: ["A", "T"] });
       expect(appReducer(state, { type: "AUTO_SWITCH_VIEW", activeView: "org" })).toBe(state);
+    });
+
+    it("counts the switches it makes (ADR-4289)", () => {
+      const action = { type: "AUTO_SWITCH_VIEW", activeView: "org" } as const;
+      const next = appReducer(initialState, action);
+      expect(next.autoSwitches).toBe(1);
+      expect(appReducer(next, action).autoSwitches).toBe(1);
     });
   });
 
@@ -128,8 +135,41 @@ describe("appReducer — activeView / highlightedNodeId", () => {
         ...state,
         viewPath: [],
         activeView: "system",
+        viewResets: state.viewResets + 1,
         highlightedNodeId: null,
       });
+    });
+  });
+
+  // The automatic tab switch runs once per reset (ADR-4289), so an action that
+  // puts the tab back to system without counting leaves an org-only file empty.
+  describe("viewResets", () => {
+    const open = stateWith({ currentFilePath: "/p/a.krs", activeView: "org", viewResets: 3 });
+
+    it.each<[string, AppAction]>([
+      ["SET_CURRENT_PROJECT", { type: "SET_CURRENT_PROJECT", project: PROJECT }],
+      ["SELECT_FILE", { type: "SELECT_FILE", path: "/p/b.krs", content: "" }],
+      ["SELECT_FILE of the open file", { type: "SELECT_FILE", path: "/p/a.krs", content: "" }],
+      ["RESET_FILE_VIEW", { type: "RESET_FILE_VIEW" }],
+      [
+        "a move of the open file",
+        { type: "FILE_OR_FOLDER_MOVED", from: "/p/a.krs", to: "/p/c.krs" },
+      ],
+      ["a deletion of the open file", { type: "FILE_OR_FOLDER_DELETED", path: "/p/a.krs" }],
+    ])("counts %s, which puts the tab back to system", (_name, action) => {
+      expect(appReducer(open, action)).toMatchObject({ activeView: "system", viewResets: 4 });
+    });
+
+    it.each<[string, AppAction]>([
+      ["the user's own tab", { type: "SET_ACTIVE_VIEW", activeView: "system" }],
+      ["an edit", { type: "UPDATE_FILE_CONTENT", path: "/p/a.krs", content: "x" }],
+      [
+        "a move of another file",
+        { type: "FILE_OR_FOLDER_MOVED", from: "/p/z.krs", to: "/p/y.krs" },
+      ],
+      ["a deletion of another file", { type: "FILE_OR_FOLDER_DELETED", path: "/p/z.krs" }],
+    ])("does not count %s", (_name, action) => {
+      expect(appReducer(open, action).viewResets).toBe(3);
     });
   });
 
