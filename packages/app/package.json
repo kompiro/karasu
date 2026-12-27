@@ -12,6 +12,7 @@
     "build": "tsc --noEmit && vite build",
     "build:viewer": "vite build --config vite.viewer.config.ts",
     "build:serve": "vite build --config vite.serve.config.ts",
+    "build:mcp-view": "vite build --config vite.mcp.config.ts",
     "build:vscode-webview": "vite build --config vite.vscode-webview.config.ts",
     "preview": "vite preview",
     "test": "vitest run",
@@ -39,6 +40,7 @@
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "2.2.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
     "@types/react": "^19.3.4",
