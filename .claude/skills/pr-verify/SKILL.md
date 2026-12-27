@@ -354,16 +354,19 @@ C=$(gh api --paginate 'repos/kompiro/karasu/issues/4003/comments?per_page=100' \
 | Issue にする | `issue #<番号>` | このセッションが英語で Issue を起こす。PR の差分は変えない（継続） |
 
 変更は、6b の答えなら 6b の手順で、6c の答えなら「kompiro が NO と言ったとき」の手順で、`Decisions by kompiro` のコメントに
-残して差し戻す。チャットで求められたら、先に `$S/gate.sh <pr>` を実行し直して、その PR がまだ変更を受けられるかを確かめる。
+残して差し戻す。チャットで求められたら、先に `$S/gate.sh <pr>` を実行し直す。
 
-- マージ済み: 答えをコメントに残し、`fix` と `item` は追いかけの PR を頼む英語の依頼文を kompiro に渡す（6b の 3 と同じ）。
-  `skip` は `Asked:` を書き換えるだけにする
-- `headSha` が手順 1 で控えたものと違う: 答えをコメントに残し、手順 1 からやり直す
-- それ以外: 「kompiro が NO と言ったとき」の手順に従う
+- `proceed` か `wait` で、`headSha` が手順 1 で控えたものと同じ: 「kompiro が NO と言ったとき」の手順に従う
+- それ以外: 答えを `Decisions by kompiro` のコメントに残し、6b の 3 と同じに分ける（マージ済みなら追いかけの PR の依頼文を
+  渡す、`headSha` が変わっていれば手順 1 からやり直す、など）。マージ済みの PR の `skip` は `Asked:` を書き換えるだけにする
+
+`Asked:` は次のように書き換える。この実行のコメントをまだ書けていなければ（1 の失敗）、取り出さずに
+`$OUT/error-states.md` の行を書き換え、1 の書き直しで投稿する。
 
 ```bash
 OUT=$PWD/reports/pr-verify/<pr>; mkdir -p "$OUT"
-gh api repos/kompiro/karasu/issues/comments/<控えた id> --jq .body > "$OUT/error-states.md"
+gh api repos/kompiro/karasu/issues/comments/<控えた id> --jq .body > "$OUT/fetched.md" &&
+  mv "$OUT/fetched.md" "$OUT/error-states.md"
 # その行の Asked: を書き換えてから
 gh api -X PATCH repos/kompiro/karasu/issues/comments/<控えた id> -F body=@"$OUT/error-states.md" --jq .html_url
 ```
