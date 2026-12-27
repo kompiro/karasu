@@ -6,7 +6,7 @@
   - 対象 Dependabot PR: [#4312](https://github.com/kompiro/karasu/pull/4312)、[#4313](https://github.com/kompiro/karasu/pull/4313)、[#4315](https://github.com/kompiro/karasu/pull/4315) 〜 [#4319](https://github.com/kompiro/karasu/pull/4319)（7 件）
   - 前回トリアージ: [ADR-4230](../adr/4230-dependabot-triage-2026-12-21.md)（マージの条件、rebase で版が動いたときの扱い、差し替え PR の前例）
   - TypeScript 7 の採用: [ADR-1862](../adr/1862-typescript-7-native-compiler.md)
-  - Radix を group で結んだ判断: [ADR-3196](../adr/3196-dependabot-triage-2026-10-12.md)
+  - Radix を group で結んだ判断: [ADR-3196](../adr/3196-dependabot-triage-2026-10-14.md)
   - 判定語彙: [ADR-2474](../adr/2474-dependabot-replacement-pr-vocabulary.md)
   - リリーストレイン: [#4382](https://github.com/kompiro/karasu/issues/4382)
   - TPL: [TPL-2643](../test-perspectives/TPL-2643-skip-reports-success-without-running.md)（走らずに success を報告する gate。`pages.yml` は PR で走らないので、#4312 の green は更新した action を動かした結果ではない）
@@ -97,7 +97,7 @@ Go ランタイムの不具合）。7.0.2 でも起きるので、この bump �
 
 ### #4313 `@radix-ui/*`（runtime）
 
-22 版の `@radix-ui/*` のうち provenance を持つ版は、すべて `radix-ui/primitives` の `publish.yml`（`stable`）から、`@floating-ui/*` は
+新しく入る `@radix-ui/*` 20 版はすべて provenance を持ち、 `radix-ui/primitives` の `publish.yml`（`stable`）から、`@floating-ui/*` は
 `floating-ui/floating-ui` の `release-floating-ui.yml` から出ていて、前の版と同じ。
 
 変更は、入れ子の layer と portal の順序・focus の扱い、popper と tooltip の再描画を減らす書き換え、opt-in の `collisionStrategy`。
