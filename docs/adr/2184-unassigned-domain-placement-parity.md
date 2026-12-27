@@ -16,8 +16,8 @@ scope:
   packages:
     - core
 assumptions:
-  - "symbol: packages/core/src/resolver/warnings.ts :: detectUnassignedDomains"
-  - "symbol: packages/core/src/resolver/warnings.ts :: UNASSIGNING_DOMAIN_PARENTS"
+  - "symbol: packages/core/src/resolver/placement-warnings.ts :: detectUnassignedDomains"
+  - "symbol: packages/core/src/resolver/placement-warnings.ts :: UNASSIGNING_DOMAIN_PARENTS"
   - "symbol: packages/core/src/builtins/reference-data.ts :: LOGICAL_CONTAINMENT"
   - "file: packages/core/src/view/unassigned-system.ts"
   - "grep: docs/spec/syntax.md :: Nesting placement"

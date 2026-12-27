@@ -10,7 +10,7 @@ scope:
   packages: [core, i18n]
 assumptions:
   - "grep: packages/core/src/parser/owner-index.ts :: duplicate-owner-assignment"
-  - "grep: packages/i18n/src/en.ts :: primary owner"
+  - "grep: packages/i18n/src/diagnostics/realizes-owns.ts :: primary owner"
 ---
 
 # ADR-1566: `duplicate-owner-assignment` を info（fact-vs-style register）に下げる
