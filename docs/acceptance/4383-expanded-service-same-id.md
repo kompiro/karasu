@@ -124,6 +124,8 @@ type: product
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `offers no Relations of a removed node whose place an expanded service took`
   >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `offers Relations for a card with the id of a removed one in another system`
+  >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `opens nothing for a highlighted node with no card, though another card has its id (#4383)`
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `keeps focus in the canvas when an edit takes the Back button away (#4383)`

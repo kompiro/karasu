@@ -1041,6 +1041,15 @@ system Admin {
       expect(panelText(root)).toBeUndefined();
     });
 
+    it("offers Relations for a card with the id of a removed one in another system", async () => {
+      const admin = `system Admin { service Api {} service Ops { Ops -> Api "a" } }`;
+      const model = (api: string) => `system Shop { ${api} service Web {} }\n${admin}`;
+      const tree = await comparedPane(model("service Api {}"), model(""));
+      const { container: root } = render(tree);
+      click(root, root.querySelector('.preview-container svg [data-node-path="Admin.Api"] rect')!);
+      expect(relationsButton(root)?.textContent).toBe("⇄ Relations 1");
+    });
+
     it("offers no Relations of a removed node whose place an expanded service took", async () => {
       const before = shop("user Api {}");
       const after = shop('service Api { description "d" domain D {} }');
