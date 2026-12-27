@@ -31,7 +31,7 @@ interface Shown {
   request?: NodeDetailsRequest | null;
   viewPath?: string[];
   /** The level `svg` draws; the view path unless the diagram is behind it. */
-  svgViewPath?: string[];
+  svgViewPath?: string[] | null;
   highlighted?: string;
   metadata?: Map<string, NodeMetadata>;
 }
@@ -41,6 +41,7 @@ function setup() {
     nodeId: nodePath.split(".").at(-1)!,
     nodePath,
     level,
+    hasEntities: false,
     returnTo: document.activeElement,
     openLevel: vi.fn<() => void>(),
     done: vi.fn<() => void>(),
@@ -134,6 +135,16 @@ it("waits for a level that was already on its way when the node was asked for", 
   expect(asked.done).not.toHaveBeenCalled();
   show({ svg: card("Admin.Api.Audit"), request: asked, viewPath: ["Admin", "Api"] });
   expect(panel()?.textContent).toContain("Audit log");
+});
+
+it("waits while the diagram on screen is still another file's", () => {
+  const { show, ask, root, panel } = setup();
+  const asked = ask("Admin.Api");
+  show({ svg: root, request: asked, svgViewPath: null });
+  expect(panel()).toBeNull();
+  expect(asked.done).not.toHaveBeenCalled();
+  show({ svg: root, request: asked });
+  expect(panel()?.textContent).toContain("Admin API");
 });
 
 it("opens the level once for a pane that mounts with the request, and waits for it", () => {

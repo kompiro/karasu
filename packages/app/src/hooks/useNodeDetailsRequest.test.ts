@@ -10,7 +10,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const ASKED = { nodeId: "Api", nodePath: "Shop.Api", level: ["Shop"] };
+const ASKED = { nodeId: "Api", nodePath: "Shop.Api", level: ["Shop"], hasEntities: false };
 
 function setup() {
   document.body.innerHTML = `
@@ -19,7 +19,7 @@ function setup() {
     <div class="node-detail-panel"><button id="inside"></button></div>`;
   const focus = (id: string) => document.getElementById(id)!.focus();
   focus("row");
-  const { result } = renderHook(() => useNodeDetailsRequest(vi.fn<(path: string[]) => void>()));
+  const { result } = renderHook(() => useNodeDetailsRequest(vi.fn<() => void>()));
   return { focus, result, returnTo: () => result.current.request?.returnTo?.id };
 }
 

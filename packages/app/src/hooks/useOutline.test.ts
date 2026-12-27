@@ -192,15 +192,18 @@ describe("useOutline — onShowDetails (#3083)", () => {
 
   // The level is the one that draws the node's card, not the node's own.
   it.each([
-    ["App", ["Two"], "Two.App", []],
-    ["Ord", ["Sys", "App"], "Sys.App.Ord", ["Sys", "App"]],
-    ["Place", ["Sys", "App", "Ord"], "Sys.App.Ord.Place", ["Sys", "App", "Ord"]],
-  ])("highlights %s under %j and asks for its details", (nodeId, ancestors, nodePath, level) => {
-    const { result, dispatch, askForDetails } = setup("system", { systems: SYSTEMS });
-    act(() => result.current.onShowDetails(nodeId, ancestors));
-    expect(dispatch).toHaveBeenCalledWith({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath });
-    expect(askForDetails).toHaveBeenCalledWith({ nodeId, nodePath, level });
-  });
+    ["App", ["Two"], "Two.App", [], false],
+    ["Ord", ["Sys", "App"], "Sys.App.Ord", ["Sys", "App"], false],
+    ["Place", ["Sys", "App", "Ord"], "Sys.App.Ord.Place", ["Sys", "App", "Ord"], true],
+  ])(
+    "highlights %s under %j and asks for its details",
+    (nodeId, ancestors, nodePath, level, hasEntities) => {
+      const { result, dispatch, askForDetails } = setup("system", { systems: SYSTEMS });
+      act(() => result.current.onShowDetails(nodeId, ancestors));
+      expect(dispatch).toHaveBeenCalledWith({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath });
+      expect(askForDetails).toHaveBeenCalledWith({ nodeId, nodePath, level, hasEntities });
+    },
+  );
 
   it("matrix: goes to the system view, which has the panel", () => {
     const { result, dispatch, askForDetails } = setup("matrix", { systems: SYSTEMS });

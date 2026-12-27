@@ -26,8 +26,8 @@ export interface ActiveViewData {
   /** The open entry these findings belong to; `null` while its compile is pending (#3179). */
   settledEntryPath: string | null;
   viewPath: string[];
-  /** system: the level `svg` draws (#3083). */
-  svgViewPath?: readonly string[];
+  /** system: the level `svg` draws; see `SystemViewBundle` (#3083). */
+  svgViewPath?: readonly string[] | null;
   breadcrumbItems: BreadcrumbItem[];
   /** Breadcrumb / drill navigation — undefined for deploy (no view path). */
   onBreadcrumbNavigate?: (path: string[]) => void;

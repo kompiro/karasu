@@ -23,7 +23,7 @@ interface UseDetailPanelArgs {
   containerRef: RefObject<HTMLElement | null>;
   svgRef: RefObject<HTMLElement | null>;
   svg: string;
-  svgViewPath: readonly string[];
+  svgViewPath: readonly string[] | null;
   viewPath: readonly string[];
   nodeMetadata: ReadonlyMap<string, NodeMetadata>;
   nodeMetadataByPath: ReadonlyMap<string, NodeMetadata>;

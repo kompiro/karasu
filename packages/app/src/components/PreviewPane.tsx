@@ -18,6 +18,7 @@ import type {
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
 import { jumpTargetOf, ownIdOf } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
+import { readerFocus } from "../keyboard/palette-origin.js";
 import { useDetailPanel } from "../hooks/useDetailPanel.js";
 import type { NodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
@@ -44,8 +45,11 @@ interface PreviewPaneProps {
   viewPath?: string[];
   /** A node whose detail panel the keyboard asked for (#3083). */
   detailsRequest?: NodeDetailsRequest | null;
-  /** The level `svg` draws. Behind `viewPath` while the next one compiles. */
-  svgViewPath?: readonly string[];
+  /**
+   * The level `svg` draws. Behind `viewPath` while the next one compiles, `null`
+   * while `svg` is still another file's.
+   */
+  svgViewPath?: readonly string[] | null;
   nodeMetadata: Map<string, NodeMetadata>;
   /**
    * Metadata keyed by a card's `data-node-path` (#2917). A click reads the
@@ -218,13 +222,15 @@ export function PreviewPane({
   const [edgeMenu, setEdgeMenu] = useState<EdgeContextMenuState | null>(null);
   // The focus canvas (#3031): what it has shown, oldest first. Empty when closed.
   const [focusTrail, setFocusTrail] = useState<Focus[]>([]);
+  /** Where the reader was when the palette's command opened it; `null` for the pointer. */
+  const [focusFrom, setFocusFrom] = useState<Element | null>(null);
   const closeFocus = useCallback(() => setFocusTrail([]), []);
   const { detailPanel, setDetailPanel, openDetailPanel, calcAnchor, nodePanelMetadata } =
     useDetailPanel({
       containerRef,
       svgRef,
       svg,
-      svgViewPath: svgViewPath ?? viewPath,
+      svgViewPath: svgViewPath === undefined ? viewPath : svgViewPath,
       viewPath,
       nodeMetadata,
       nodeMetadataByPath,
@@ -245,10 +251,11 @@ export function PreviewPane({
 
   /** Opens the focus canvas on `focus` when the diagram on screen can draw it. */
   const openFocus = useCallback(
-    (focus: Focus): boolean => {
+    (focus: Focus, from: Element | null = null): boolean => {
       if (!canFocus(readFocusSource(svg), focus)) return false;
       setDetailPanel(null);
       setFocusTrail([focus]);
+      setFocusFrom(from);
       return true;
     },
     [svg, setDetailPanel],
@@ -304,7 +311,7 @@ export function PreviewPane({
     title: "Show Relations of Highlighted Node",
     run: () => {
       if (highlightedNodeId && highlightAttribute === "data-node-id") {
-        openFocus({ kind: "node", id: highlightedNodeId });
+        openFocus({ kind: "node", id: highlightedNodeId }, readerFocus());
       }
     },
   });
@@ -717,6 +724,7 @@ export function PreviewPane({
             onNavigate={(focus) => setFocusTrail((trail) => [...trail, focus])}
             onBack={() => setFocusTrail((trail) => trail.slice(0, -1))}
             onClose={closeFocus}
+            from={focusFrom}
           />
         )}
         {detailPanel?.kind === "single-edge" && (

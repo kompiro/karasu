@@ -381,8 +381,6 @@ export function useSystemView(
     onError: (prev) => ({
       ...prev,
       diagnostics: [{ severity: "error", code: "app-project-compile-error", params: {} }],
-      // No diagram of this level will come: what waits for one ends here (#3083).
-      svgViewPath: viewPath,
       settledEntryPath: entryPath,
       settledOpening: opening,
     }),

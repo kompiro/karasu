@@ -34,9 +34,11 @@ type: product
 
   > ✅ Automated — `packages/app/src/hooks/useNodeDetailsRequest.test.ts` › `ends a waiting request on the reader's next key or press, not on the held one`
 
-- [x] AT-C: コマンドパレットの「Show Details of Highlighted Node」は、ハイライト中のノードの詳細パネルを開く。Esc で閉じると、フォーカスはパレットを開く前にあった場所に戻る
+  > ✅ Automated — `packages/app/src/components/PreviewPane.details-request.test.tsx` › `waits while the diagram on screen is still another file's`
 
-  > ✅ Automated — `packages/e2e/tests/at-3083-keyboard-node-details.spec.ts` › `the palette opens the panel of the highlighted node (AT-C)` ／ … › `Escape returns to what had focus before the palette, without the Outline (AT-C)`
+- [x] AT-C: コマンドパレットの「Show Details of Highlighted Node」は、ハイライト中のノードの詳細パネルを開く。Esc で閉じると、フォーカスはパレットを開く前にあった場所に戻る（パレットから開いた Relations のキャンバスも同じ）
+
+  > ✅ Automated — `packages/e2e/tests/at-3083-keyboard-node-details.spec.ts` › `the palette opens the panel of the highlighted node (AT-C)` ／ … › `Escape returns to what had focus before the palette, without the Outline (AT-C)` ／ … › `the Relations canvas gives focus back to what had it before the palette (AT-C)`
 
 - [x] AT-I: パネルと一緒に戻り先も消えたとき（Relations のキャンバスから開いた、パネルから Deploy ビューに移った、フォーカスモードで隠れた）は、アウトラインの行か、表示中のビューのタブにフォーカスが移る
 

@@ -152,6 +152,38 @@ test("Escape goes on to the view's tab when Focus mode has hidden the Outline (A
   await expect(page.getByRole("tab", { name: "System" })).toBeFocused();
 });
 
+test("the entity view stays on through a request for a level it does not cover (AT-B)", async ({
+  page,
+}) => {
+  await row(page, /Audit log$/).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Toggle entity view" }).focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator(".preview-pane--entity")).toBeVisible();
+  await row(page, /Shop API$/).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".preview-pane--entity")).toHaveCount(0);
+  await row(page, /Admin API$/).focus();
+  await page.keyboard.press("Shift+Enter");
+  await expect(panel(page, "Admin API")).toBeFocused();
+  await row(page, /Audit log$/).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".preview-pane--entity")).toBeVisible();
+});
+
+test("the Relations canvas gives focus back to what had it before the palette (AT-C)", async ({
+  page,
+}) => {
+  await row(page, /Admin API$/).focus();
+  await page.keyboard.press("Space");
+  const outline = page.getByRole("button", { name: "Hide outline" });
+  await outline.focus();
+  await command(page, "Show Relations");
+  await expect(page.locator(".focus-canvas")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(outline).toBeFocused();
+});
+
 test("so does the Relations canvas (AT-I)", async ({ page }) => {
   await row(page, /Admin API$/).focus();
   await page.keyboard.press("Space");

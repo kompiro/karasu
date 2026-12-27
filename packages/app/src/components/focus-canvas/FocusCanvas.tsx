@@ -28,6 +28,11 @@ export interface FocusCanvasProps {
   onNavigate: (focus: Focus) => void;
   onBack: () => void;
   onClose: () => void;
+  /**
+   * Where the reader was, when a command of the palette opened the canvas: what
+   * has focus at mount is the palette's own input then.
+   */
+  from?: Element | null;
 }
 
 // A press on the overlay is not a press on the diagram under it: it must not
@@ -40,7 +45,14 @@ const stop = (e: MouseEvent) => e.stopPropagation();
  * pane only, so the editor stays usable, and it is rebuilt from each new
  * diagram (`source`).
  */
-export function FocusCanvas({ source, trail, onNavigate, onBack, onClose }: FocusCanvasProps) {
+export function FocusCanvas({
+  source,
+  trail,
+  onNavigate,
+  onBack,
+  onClose,
+  from = null,
+}: FocusCanvasProps) {
   const { t } = useTranslation();
   const bodyRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -57,8 +69,10 @@ export function FocusCanvas({ source, trail, onNavigate, onBack, onClose }: Focu
   // Keyboard focus (#3057): the canvas takes it when it opens and after every
   // move (a card or lane that was pressed is gone with the drawing it was in),
   // and hands it back to whatever had it before when the canvas closes.
+  const openedFrom = useRef(from);
   useEffect(() => {
-    const place = returnPlaceOf(document.activeElement);
+    const origin = openedFrom.current;
+    const place = returnPlaceOf(origin ?? document.activeElement);
     const canvas = panelRef.current;
     if (canvas) keepReturnPlace(canvas, place);
     return () => {
@@ -66,9 +80,8 @@ export function FocusCanvas({ source, trail, onNavigate, onBack, onClose }: Focu
       // keyboard opened over this canvas, #3083) stays there.
       const now = document.activeElement;
       if (now && now !== document.body && !canvas?.contains(now)) return;
-      // Opened with the pointer, nothing had focus to give back. The palette's
-      // input did, and it is gone, so focus goes on to the Outline.
-      if (place && place !== document.body) returnFocusTo(place);
+      // Opened with the pointer, nothing may have had focus: none is given then.
+      if (origin || (place && place !== document.body)) returnFocusTo(place);
     };
   }, []);
   useEffect(() => {

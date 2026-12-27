@@ -967,7 +967,7 @@ organization Acme {
     vi.useRealTimers();
   });
 
-  it("names the level of the svg, also where two levels draw the same or a compile throws (#3083)", async () => {
+  it("names the level of the svg, also where two levels draw the same, and keeps it when a compile throws (#3083)", async () => {
     vi.useFakeTimers();
     const fs = makeFs("system S { service A {} service B {} }");
     const { result, rerender } = renderHook(({ id }) => useSystemView(ENTRY, fs, ["S", id]), {
@@ -981,7 +981,7 @@ organization Acme {
     expect(await settle("A")).toEqual(["S", "A"]);
     expect(await settle("B")).toEqual(["S", "B"]);
     const spy = vi.spyOn(core, "compileProject").mockRejectedValueOnce(new Error("crash"));
-    expect(await settle("A")).toEqual(["S", "A"]);
+    expect(await settle("A")).toEqual(["S", "B"]);
     spy.mockRestore();
     vi.useRealTimers();
   });

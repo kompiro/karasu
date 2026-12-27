@@ -9,6 +9,8 @@ export interface NodeDetailsRequest {
   nodePath: string;
   /** The view path of the level that draws the node's card. */
   level: string[];
+  /** Whether that level has entities, so that the entity view would cover its diagram. */
+  hasEntities: boolean;
   /** What had focus when the reader asked: where it goes when the panel closes. */
   returnTo: Element | null;
   /** Shows `level`. */
@@ -17,28 +19,31 @@ export interface NodeDetailsRequest {
   done: () => void;
 }
 
-type Asked = Pick<NodeDetailsRequest, "nodeId" | "nodePath" | "level">;
+export type AskedDetails = Pick<
+  NodeDetailsRequest,
+  "nodeId" | "nodePath" | "level" | "hasEntities"
+>;
 
 /**
  * The asking side. A request waits for the diagram that draws its node, so it
  * lives above the pane. The reader's next key or press ends one that still
  * waits, so a panel never takes focus from what they went on to do.
  */
-export function useNodeDetailsRequest(navigateViewPath: (path: string[]) => void): {
+export function useNodeDetailsRequest(openLevel: (asked: AskedDetails) => void): {
   request: NodeDetailsRequest | null;
-  ask: (asked: Asked) => void;
+  ask: (asked: AskedDetails) => void;
 } {
   const [request, setRequest] = useState<NodeDetailsRequest | null>(null);
   const ask = useCallback(
-    (asked: Asked) => {
+    (asked: AskedDetails) => {
       setRequest({
         ...asked,
         returnTo: returnPlaceOf(readerFocus()),
-        openLevel: () => navigateViewPath(asked.level),
+        openLevel: () => openLevel(asked),
         done: () => setRequest(null),
       });
     },
-    [navigateViewPath],
+    [openLevel],
   );
   useEffect(() => {
     if (!request) return;
@@ -75,8 +80,8 @@ interface AnswerArgs {
   svgRef: RefObject<HTMLElement | null>;
   /** A trigger: the cards are read from the DOM. */
   svg: string;
-  /** The level `svg` draws. */
-  svgViewPath: readonly string[];
+  /** The level `svg` draws; `null` while it is another file's. */
+  svgViewPath: readonly string[] | null;
   viewPath: readonly string[];
   highlightedNodeId: string | null | undefined;
   highlightedNodePath: string | null;
@@ -110,7 +115,7 @@ export function useAnswerDetailsRequest({
     const { nodeId, nodePath, level, returnTo } = request;
     // Another node was highlighted since.
     if (highlightedNodeId !== nodeId || highlightedNodePath !== nodePath) return request.done();
-    if (!sameLevel(svgViewPath, viewPath)) return;
+    if (svgViewPath === null || !sameLevel(svgViewPath, viewPath)) return;
     // A card that several resources share describes one of them, so it may not be this one.
     const cards = findNodeCards(svgRef.current, nodeId, "data-node-id", nodePath);
     if (cards.some((card) => isCardOf(card, nodePath) && open(card, returnTo)))
