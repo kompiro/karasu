@@ -107,7 +107,7 @@ system S {
 ## 自動化された検証
 
 - `packages/core/src/parser/parser.test.ts` — handles 単体 / カンマリスト / 複数行 / service 側 / 不正 kind の各テスト
-- `packages/core/src/resolver/warnings.test.ts` — 直接解決 / BFF チェーン / タイポ / エッジ抜け / BFF 宣言抜け / cycle 安全性 のテスト
+- `packages/core/src/resolver/warnings.test.ts` — 直接解決 / BFF チェーン / タイポ / エッジ抜け / BFF 宣言抜け / cycle 安全性 / cycle の中の再公開が edge の順序によらないこと（#4335） のテスト
 - 既存の core (955) / app (549) スイートが引き続き通過
 
 ## 既知の制限
