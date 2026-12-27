@@ -191,6 +191,57 @@ function outlineDepth(
   return typeof frame.depth === "function" ? frame.depth(along) : frame.depth;
 }
 
+/**
+ * How far in the outline sits at the position nearest to `along` that it covers.
+ * On a side whose whole border is inside the box (the top of a card with a
+ * medallion), the strip above the border is empty canvas up to the corners.
+ */
+function nearestOutlineDepth(
+  ports: PortResolver | undefined,
+  card: LayoutNode | undefined,
+  side: Side,
+  along: number,
+): number {
+  const spans = (card && ports?.(card)?.frame[side].spans) ?? [];
+  const covered = spans.map((s) => Math.min(Math.max(along, s.from), s.to));
+  if (covered.length === 0) return 0;
+  const at = covered.reduce((a, b) => (Math.abs(b - along) < Math.abs(a - along) ? b : a));
+  return outlineDepth(ports, card, side, at);
+}
+
+/** Whether `p` is in the strip between the box and the outline on the side the arrow arrives at. */
+function aboveOutline(ports: PortResolver | undefined, card: LayoutNode, side: Side, p: Point) {
+  const horizontal = side === "top" || side === "bottom";
+  const along = horizontal ? (p.x - card.x) / card.width : (p.y - card.y) / card.height;
+  const gap = {
+    top: p.y - card.y,
+    bottom: card.y + card.height - p.y,
+    left: p.x - card.x,
+    right: card.x + card.width - p.x,
+  }[side];
+  return gap <= nearestOutlineDepth(ports, card, side, along);
+}
+
+/**
+ * The medallion on a card's top edge, from its port frame: the only builtin
+ * outline whose top changes depth along the side. `shape-port-frame.test.ts`
+ * holds the frame to the circle that is drawn.
+ */
+function medallionOf(ports: PortResolver | undefined, card: LayoutNode) {
+  const top = ports?.(card)?.frame.top;
+  if (!top || typeof top.depth !== "function") return undefined;
+  const r = top.depth(0);
+  return { x: card.x + card.width / 2, y: card.y + r, r };
+}
+
+/** How far a segment runs from a point. */
+function distanceTo(c: Point, a: Point, b: Point): number {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const len = dx * dx + dy * dy;
+  const t = len === 0 ? 0 : Math.min(1, Math.max(0, ((c.x - a.x) * dx + (c.y - a.y) * dy) / len));
+  return Math.hypot(a.x + t * dx - c.x, a.y + t * dy - c.y);
+}
+
 /** How far a seated tip may sit from where its outline puts it, for float noise only. */
 const SEAT_TOLERANCE = 0.5;
 
@@ -198,8 +249,8 @@ const SEAT_TOLERANCE = 0.5;
  * Where an edge's arrowhead starts: the tip moved back by the arrow's length
  * along the last segment, which is the direction the marker is drawn in.
  *
- * A tip seated on a curved outline (a database, a queue) sits inside the card's
- * box by that shape's inset on its side (TPL-2385), so its arrowhead is allowed
+ * A tip seated on an outline inside the box (the top border of a card with a
+ * medallion) sits in it by that shape's inset on its side (TPL-2385), so its arrowhead is allowed
  * that much more length: the base is stepped back from the real tip by the
  * arrow's length plus the inset. An arrowhead that arrives across the side then
  * starts as far outside the box as one on a rectangle, and one that runs along
@@ -345,12 +396,16 @@ describe("routing over every view of every example (TPL-1927)", { timeout: 60_00
         sides.add(head.side);
         if (head.inset > SEAT_TOLERANCE) curved++;
         if (head.deep) hidden.push(`${where}: ${e.from} -> ${e.to} (tip inside its outline)`);
-        else if (strictlyInside(head.base, card)) hidden.push(`${where}: ${e.from} -> ${e.to}`);
+        else if (
+          strictlyInside(head.base, card) &&
+          !(node && aboveOutline(ports, node, head.side, head.base))
+        )
+          hidden.push(`${where}: ${e.from} -> ${e.to}`);
       }
     }
     expect(hidden).toEqual([]);
     // Arrowheads arrive at every side of a card, some tips sit inside the box
-    // on a curved outline (allowed its inset, not their depth), and the deploy
+    // on an outline inset from it (allowed its inset, not their depth), and the deploy
     // edges, which end on containers, are measured too: the check is not
     // carried by one easy case.
     expect({ sides: [...sides].sort(), curved: curved > 0, deploy: deployMeasured > 0 }).toEqual({
@@ -358,6 +413,31 @@ describe("routing over every view of every example (TPL-1927)", { timeout: 60_00
       curved: true,
       deploy: true,
     });
+  });
+
+  it("no edge runs behind the medallion of a card it ends on (#4376)", () => {
+    const behind: string[] = [];
+    let crowned = 0;
+    let beside = 0;
+    for (const { where, res } of canvases) {
+      const ports = portsOf.get(res);
+      for (const e of res.edges) {
+        const pts = pointsOf(e);
+        endpointsOf(res, e).forEach((node, end) => {
+          const medallion = node && "kind" in node ? medallionOf(ports, node) : undefined;
+          if (!medallion) return;
+          const [tip, next] = end === 0 ? pts : [pts[pts.length - 1], pts[pts.length - 2]];
+          if (tip.y > medallion.y + SEAT_TOLERANCE) return;
+          if (tip.y < medallion.y - SEAT_TOLERANCE) crowned++;
+          else beside++;
+          if (distanceTo(medallion, tip, next) < medallion.r - SEAT_TOLERANCE) {
+            behind.push(`${where}: ${e.from} -> ${e.to}`);
+          }
+        });
+      }
+    }
+    expect(behind).toEqual([]);
+    expect({ crowned: crowned > 0, beside: beside > 0 }).toEqual({ crowned: true, beside: true });
   });
 
   it("no crossing mark carries an opacity, which CSS dimming would replace (#3090, TPL-3090)", () => {

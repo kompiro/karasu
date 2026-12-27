@@ -430,12 +430,22 @@ On nodes, `border-style` is the only line-style property —
 | Keyword | Shape | Typical use |
 |---------|-------|-------------|
 | `box` | Rounded rectangle | service, domain (default) |
-| `user` | Person icon (head + body) | user |
-| `cylinder` | Cylinder | databases |
-| `queue` | Horizontal cylinder | queues |
+| `user` | Card with a person on top | user |
+| `cylinder` | Card with a cylinder on top | databases |
+| `queue` | Card with a horizontal cylinder on top | queues |
 | `hexagon` | Hexagon | microservices |
-| `cloud` | Cloud | external cloud services |
+| `cloud` | Card with a cloud on top | external cloud services |
 <!-- /gen:reference:shapes -->
+
+`user`, `cylinder`, `queue` and `cloud` are drawn the same way: a rounded card
+with a small pictogram in a circle (the medallion) on the middle of its top
+edge. The pictogram keeps its size and proportions however wide the card is
+(it shrinks as a whole on a card shorter than about 72px), and it is drawn in the
+node's `color`; the card and the medallion take `background-color` and
+`border-*`, except that the corner radius is fixed. These shapes look the same in
+every view that draws them. In the system view and its drill-down views, an edge
+that arrives at or near the middle of the top ends on the medallion, any other
+one on the card's border.
 
 Custom shapes — an SVG icon, named by `url(...)`:
 

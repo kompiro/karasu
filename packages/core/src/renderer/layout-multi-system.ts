@@ -13,7 +13,7 @@ import { foldFacetMembership } from "./facet-overlay.js";
 import { withChildAnchoredEdges } from "../view/anchored-edges.js";
 import { systemFrameKey, type ViewSlice } from "../view/view-slice.js";
 import { placeNodesInLayers } from "./layer-layout-logics.js";
-import { markParallelBundles } from "./edge-routing-bundles.js";
+import { bundleCanvasEdges } from "./port-bulge.js";
 import {
   CONTAINER_PADDING,
   CONTAINER_LABEL_HEIGHT,
@@ -554,7 +554,7 @@ export function layoutMultipleSystems(
     // systems that both draw `Api -> Worker` were folded into one bundle.
     // Placed after the slide above so the nudge sees final coordinates, exactly
     // where the single run saw them.
-    markParallelBundles(systemEdges, (nodeId) => localNodes.get(nodeId));
+    bundleCanvasEdges(localNodes, systemEdges, portResolver(options));
   }
 
   // Cross-system edges (#1884, #2646, #2917), after every frame is placed.

@@ -34,7 +34,7 @@ npm run format:check  # フォーマット OK
 > `async edges are dashed and sync edges are solid`。
 >
 > 判定の作り: シェイプは `shapes.ts` が出す**ジオメトリの分類**で見る（cylinder と
-> queue はどちらも `path` + `ellipse` で cap を伸ばす軸だけが違うため、「ellipse が
+> queue はどちらも カードに載る絵が `path` + `ellipse` で、cap を伸ばす軸だけが違うため、「ellipse が
 > ある」では queue が cylinder で描かれても通ってしまう）。色は hex 固定ではなく
 > **関係と色相クラス**で見る（service は青優勢、`[external]` は service より彩度が
 > 低く別色、かつ破線）。`default-style.ts` の色調整では落ちず、external が service

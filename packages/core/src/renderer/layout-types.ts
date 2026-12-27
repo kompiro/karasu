@@ -436,10 +436,8 @@ export type DisplayMode = "shape" | "icon";
 
 /**
  * Optional render toggles for the `layout()` entry point (layout.ts). Every field is optional; a bare
- * `layout(viewSlice)` lays out with defaults. Grouped as an object (rather than
- * trailing positionals) so new toggles append a named field instead of another
- * comma-counted slot — and so the two adjacent `ReadonlySet` params
- * (`collapsedCategories` / `collapsedGroups`) can't be slot-swapped. See #1875.
+ * `layout(viewSlice)` lays out with defaults. An object rather than positionals,
+ * so that no two alike params can be slot-swapped (#1875).
  */
 export interface LayoutOptions {
   /** `KrsFile.ownerTeamKeys`; a bare team id as the value is read too. */
@@ -458,6 +456,8 @@ export interface LayoutOptions {
     /** The card's full path, when it has one, so a shared id measures its own shape (#2934). */
     path?: readonly string[],
   ) => string | undefined;
+  /** A node's border width, looked up like {@link shapeForNode}: a medallion is stroked with it. */
+  borderWidthFor?: (id: string, annotations: readonly string[], path?: readonly string[]) => number;
   /**
    * The corner lane a node's chrome occupies (#2420), so ports can keep out of
    * it (#2422). Injected rather than computed here because the lane's width
