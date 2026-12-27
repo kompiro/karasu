@@ -375,7 +375,10 @@ const waitForPublished = (release: PlannedRelease): Promise<void> =>
  * seen. It runs right after the approval instead of waiting for the daily
  * release-confirm.yml, and stops before the next version is approved.
  */
-async function checkInstallFields(spec: string, manifest: Record<string, unknown>): Promise<void> {
+async function differingInstallFields(
+  spec: string,
+  manifest: Record<string, unknown>,
+): Promise<string[]> {
   // `npm view` prints nothing for a version it does not serve, and one
   // request may still meet a stale answer right after `waitForPublished`.
   let served = "";
@@ -383,13 +386,7 @@ async function checkInstallFields(spec: string, manifest: Record<string, unknown
     served = runOk("npm", ["view", spec, "--json", "--registry", NPM_REGISTRY]);
     return served !== "";
   });
-  const fields = manifestDifferences(manifest, JSON.parse(served) as Record<string, unknown>);
-  if (fields.length > 0) {
-    throw new Error(
-      `npm serves install fields that differ from the local pack. Follow docs/release.md 「公開後の照合に落ちたとき」 now:\n${spec}: ${fields.join(", ")}`,
-    );
-  }
-  console.log(`Install fields of ${spec} on npm match the local pack.`);
+  return manifestDifferences(manifest, JSON.parse(served) as Record<string, unknown>);
 }
 
 async function confirm(question: string): Promise<boolean> {
@@ -506,29 +503,29 @@ export async function main(argv: string[]): Promise<void> {
         approvedAny = true;
         // Check each version right after its approval: a later one can stop the
         // run (its review may not finish), and a re-run no longer plans this one.
+        let differing: string[];
         try {
           await waitForPublished(check.release);
+          differing = await differingInstallFields(spec, packed.get(spec)!);
         } catch (error) {
           throw new Error(
-            `${error instanceof Error ? error.message : String(error)}. ${spec} is approved, but npm does not serve it yet, so its install fields are not checked here: release-confirm.yml checks them once npm serves it. Wait until npm view ${spec} shows it, then run pnpm release:approve again. If that says the next group is not staged yet, re-run the release.yml run of the release commit first.`,
+            `${error instanceof Error ? error.message : String(error)}\n${spec} is approved, but its install fields could not be read from npm, so they are not checked here: release-confirm.yml checks them once npm serves the version. Wait until npm view ${spec} shows it, then run pnpm release:approve again. If that says the next group is not staged yet, re-run the release.yml run of the release commit first.`,
             { cause: error },
           );
         }
-        try {
-          await checkInstallFields(spec, packed.get(spec)!);
-        } catch (error) {
+        if (differing.length > 0) {
+          const mismatch = `npm serves install fields that differ from the local pack. Follow docs/release.md 「公開後の照合に落ちたとき」 now:\n${spec}: ${differing.join(", ")}`;
           // The train Issue gets the report now, not at the next daily run;
           // release-confirm.yml tags nothing that differs.
           step("Starting release-confirm.yml to report on the train Issue");
           const dispatch = run("gh", ["workflow", "run", "release-confirm.yml"]);
-          if (dispatch.status !== 0) {
-            throw new Error(
-              `${error instanceof Error ? error.message : String(error)}\nStarting release-confirm.yml failed too, so nothing was reported on the train Issue: ${dispatch.stderr.trim()}. Start it by hand.`,
-              { cause: error },
-            );
-          }
-          throw error;
+          throw new Error(
+            dispatch.status === 0
+              ? mismatch
+              : `${mismatch}\nStarting release-confirm.yml failed too, so nothing was reported on the train Issue: ${dispatch.stderr.trim()}. Start it by hand.`,
+          );
         }
+        console.log(`Install fields of ${spec} on npm match the local pack.`);
       }
       if (plan.length === 1) break;
       await rerunRelease(resolved);
