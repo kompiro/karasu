@@ -261,7 +261,12 @@ export interface WarningParamsByKind {
     /** each reachable match, by full path, so the author can qualify further */
     candidates: Array<{ kind: string; path: string }>;
   };
-  "cyclic-dependency": { cyclePath: string[] };
+  "cyclic-dependency": {
+    /** a shortest cycle through the first edge written in the group, its start repeated at the end */
+    cyclePath: string[];
+    /** the other nodes that can reach `cyclePath` and be reached from it */
+    alsoInCycle: string[];
+  };
   "delivers-target-not-client": { serviceId: string; targetId: string };
   /**
    * A `client` declared the same `capability <name>` more than once. The
