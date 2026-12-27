@@ -39,39 +39,48 @@ export function findGaps(systems: SystemNode[], targets: PhysicalTargetIndex): s
     }
   }
   for (const system of systems) {
-    for (const service of system.children) gaps.push(...domainEdgeGaps(service));
+    // The stand-in system of a service outside any is in no path.
+    const systemPath = system.id === "__unassigned__" ? [] : [system.id];
+    for (const service of system.children) {
+      gaps.push(...domainEdgeGaps(service, [...systemPath, service.id]));
+    }
   }
   return gaps;
 }
 
 /**
- * The ids in an edge's target, which is an id or a path of them. Not `to` split
- * at its dots: a quoted id may hold one.
+ * Compared by the path core settled each target to, never by the written text:
+ * one id may be in two services, and a quoted one may hold a dot. An edge
+ * without a target is one core already warns about.
  */
-const targetIds = ({ to, toPath }: KrsNode["edges"][number]) => toPath ?? [to];
+const key = (path: readonly string[]): string => JSON.stringify(path);
 
-function domainEdgeGaps(service: KrsNode): string[] {
+function domainEdgeGaps(service: KrsNode, servicePath: string[]): string[] {
   const domains = service.children.filter((c) => c.kind === "domain");
+  const siblings = new Set(domains.map((d) => key([...servicePath, d.id])));
   const gaps: string[] = [];
+  let connected = false;
   for (const domain of domains) {
-    const declared = new Set(domain.edges.map((e) => targetIds(e).at(-1)));
-    const implied = new Set<string>();
+    const own = key([...servicePath, domain.id]);
+    const declared = new Set(domain.edges.map((e) => key(e.target ?? [])));
+    connected ||= [...declared].some((target) => target !== own && siblings.has(target));
+    const missing = new Map<string, string>();
     for (const entity of domain.children) {
       if (entity.kind !== "entity") continue;
-      for (const edge of entity.edges) {
-        const owner = targetIds(edge).at(-2);
-        if (owner !== undefined && owner !== domain.id) implied.add(owner);
+      for (const { target } of entity.edges) {
+        if (!target) continue;
+        const owner = target.slice(0, -1);
+        const to = key(owner);
+        if (to === own || declared.has(to)) continue;
+        missing.set(to, siblings.has(to) ? owner.at(-1)! : owner.join("."));
       }
     }
-    const missing = [...implied].filter((id) => !declared.has(id));
-    if (missing.length > 0) {
+    if (missing.size > 0) {
       gaps.push(
-        `domain ${domain.id}: its entities refer to ${missing.join(", ")}, but it has no domain edge there`,
+        `domain ${domain.id}: its entities refer to ${[...missing.values()].join(", ")}, but it has no domain edge there`,
       );
     }
   }
-  const ids = new Set(domains.map((d) => d.id));
-  const connected = domains.some((d) => d.edges.some((e) => ids.has(targetIds(e).at(-1)!)));
   const detailed = domains.every((d) => d.children.length > 0);
   if (domains.length > 1 && detailed && !connected) {
     gaps.push(`service ${service.id}: no edge between its ${domains.length} domains`);

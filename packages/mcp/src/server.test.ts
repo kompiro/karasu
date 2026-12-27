@@ -272,12 +272,31 @@ describe("karasu MCP server", () => {
     expect((await call("check", { krs })).text).toMatch(/edge-endpoint-not-at-scope[^]*\n {4}- .+/);
   });
 
-  it("knows a domain edge that names its target by the whole path", async () => {
+  it.each(["Y", "S.A.Y", '"S.A.Y"'])(
+    "knows a domain edge however it is written: %s",
+    async (to) => {
+      const service = (edge: string) =>
+        `service A { domain X { ${edge} usecase U {} entity E { E -> "Y.F" } } domain Y { usecase V {} entity F {} } }`;
+      const models = [(edge: string) => `system S { ${service(edge)} }`];
+      // A service outside any system has a path of its own.
+      if (to === "Y") models.push(service);
+      for (const model of models) {
+        const { text } = await call("check", { krs: model(`X -> ${to}`) });
+        expect(text).not.toContain("no domain edge");
+        expect(text).not.toContain("no edge between");
+        const without = (await call("check", { krs: model("") })).text;
+        expect(without).toContain("domain X: its entities refer to Y,");
+        expect(without).toContain("service A: no edge between its 2 domains");
+      }
+    },
+  );
+
+  it("does not take a domain of the same id in another service for this one", async () => {
     const krs =
-      "system S { service A { domain X { X -> S.A.Y usecase U {} entity E { E -> Y.F } } domain Y { usecase V {} entity F {} } } }";
+      "system S { service A { domain X { X -> S.B.Y usecase U {} entity E { E -> S.B.X.H } } domain Y { entity F {} } } service B { domain X { entity H {} } domain Y { entity G {} } } }";
     const { text } = await call("check", { krs });
-    expect(text).not.toContain("no domain edge");
-    expect(text).not.toContain("no edge between");
+    expect(text).toContain("domain X: its entities refer to S.B.X,");
+    expect(text).toContain("service A: no edge between its 2 domains");
   });
 
   it("takes a quoted domain id with a dot in it as one id", async () => {
