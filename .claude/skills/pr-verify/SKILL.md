@@ -202,7 +202,8 @@ PR に残す。実装セッションが受けた答えは、1 行目が `Decisio
 コメントの `head=` から今の HEAD までの差分（`gh api repos/{owner}/{repo}/compare/<head=>...<headSha>`）に、
 求めた変更が入っているかを確かめる。入っていれば「変更済み」として回答済みに数え、サマリにどのコミットで
 入ったかを書く。入っていなければ未対応として手順 6 で扱う（6b を参照）。PR 本文に書く変更（手順 4b の
-「試行の記録」の `item` と `skip` など）は差分に出ないので、今の PR 本文にあるかで確かめる。
+「試行の記録」の `item` と `skip` など）は差分に出ないので、今の PR 本文にあるかで確かめる（下の、compare が読めないときの
+規則は当てない）。
 
 答えの行に `[keep]` の印があるものは、未対応か差分で確かめられなかった `[change]` の項目に kompiro が 6b で「入っている」と
 答えたもの（求めた変更が答えの `head=` より前から入っていて差分に現れない、など）で、これも「変更を確かめる項目」にする。コメントの `head=` から今の HEAD までの差分が、その変更を戻していないか
@@ -342,8 +343,8 @@ C=$(gh api --paginate 'repos/kompiro/karasu/issues/4003/comments?per_page=100' \
 `flagged PRs` が 10 以上か、日付が 2027-01-31 以降で、`no report yet` なら、サマリの手順 4b の節に「試行が締めに達した。
 `/impl 4003` で報告を書く番である」と 1 行書く。コメントを読めなければ、締めを確かめられなかったと書く。
 
-**3. 求められたことを書き足す。** 印の付いた表示について kompiro が何かを求めたら、`$OUT/error-states.md` のその行の
-`Asked: none` を書き換え、同じコメントを更新する。6b・6c の答えでも、サマリを渡したあとのチャットでも同じ。
+**3. 求められたことを書き足す。** 印の付いた表示について kompiro が何かを求めたら、いちばん新しく書いたコメントの本文を
+取り出し、その行の `Asked: none` を書き換えて同じコメントを更新する。6b・6c の答えでも、サマリを渡したあとのチャットでも同じ。
 
 | 求められたこと | `Asked:` | すること |
 | --- | --- | --- |
@@ -352,11 +353,18 @@ C=$(gh api --paginate 'repos/kompiro/karasu/issues/4003/comments?per_page=100' \
 | 省く理由を書く | `skip` | 同じ |
 | Issue にする | `issue #<番号>` | このセッションが英語で Issue を起こす。PR の差分は変えない（継続） |
 
-変更は、6b の答えなら 6b の手順で、6c の答えかチャットなら「kompiro が NO と言ったとき」の手順で、`Decisions by kompiro` の
-コメントに残して差し戻す。
+変更は、6b の答えなら 6b の手順で、6c の答えなら「kompiro が NO と言ったとき」の手順で、`Decisions by kompiro` のコメントに
+残して差し戻す。チャットで求められたら、先に `$S/gate.sh <pr>` を実行し直して、その PR がまだ変更を受けられるかを確かめる。
+
+- マージ済み: 答えをコメントに残し、`fix` と `item` は追いかけの PR を頼む英語の依頼文を kompiro に渡す（6b の 3 と同じ）。
+  `skip` は `Asked:` を書き換えるだけにする
+- `headSha` が手順 1 で控えたものと違う: 答えをコメントに残し、手順 1 からやり直す
+- それ以外: 「kompiro が NO と言ったとき」の手順に従う
 
 ```bash
-OUT=$PWD/reports/pr-verify/<pr>
+OUT=$PWD/reports/pr-verify/<pr>; mkdir -p "$OUT"
+gh api repos/kompiro/karasu/issues/comments/<控えた id> --jq .body > "$OUT/error-states.md"
+# その行の Asked: を書き換えてから
 gh api -X PATCH repos/kompiro/karasu/issues/comments/<控えた id> -F body=@"$OUT/error-states.md" --jq .html_url
 ```
 
