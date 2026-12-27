@@ -7,7 +7,7 @@
 - **前提 ADR**: [ADR-2165](../adr/2165-logical-containment-rules.md)（`canContain` が containment 規則の正典）、[ADR-681](../adr/681-top-level-service-rendering.md)（`(Unassigned)` 擬似 system）、[ADR-1314](../adr/1314-krs-spec-v1-freeze.md)（言語 v1.0 freeze — warning に留める根拠）
 - **関連 TPL**: [TPL-2184](../test-perspectives/TPL-2184-equivalent-placements-share-one-diagnostic.md)（本件で新設。チェックリストの「同じ意味の全綴りをテストに入れる」を AT-C で満たす）、[TPL-2165](../test-perspectives/TPL-2165-containment-rule-has-single-definition.md)、[TPL-1160](../test-perspectives/TPL-1160-top-level-orphans.md)
 - **対象ファイル**:
-  - `packages/core/src/resolver/warnings.ts`（`detectUnassignedDomains`）
+  - `packages/core/src/resolver/placement-warnings.ts`（`detectUnassignedDomains`）
   - `packages/core/src/resolver/warnings.test.ts`
   - `docs/spec/syntax.md` / `syntax.ja.md`、`docs/spec/diagnostics.md` / `.ja.md`
 

@@ -16,7 +16,7 @@ type: product
   - `packages/core/src/resolver/style-resolver.test.ts`
   - `packages/core/src/index.test.ts`
   - `packages/core/src/builtins/reference-data.ts`
-  - `packages/core/src/types/ast.ts`、`packages/i18n/src/{render-diagnostic,en,ja}.ts`
+  - `packages/core/src/types/ast.ts`、`packages/i18n/src/diagnostics/style.ts`
   - `docs/spec/style.md`、`docs/spec/style.ja.md`、`docs/spec/diagnostics.md`、`docs/spec/diagnostics.ja.md`
 - **関連 ADR / TPL**: [ADR-1755](../adr/1755-edge-from-to-selectors.md)、[TPL-1755](../test-perspectives/TPL-1755-edge-endpoint-selector-id-form.md)
 
