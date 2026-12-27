@@ -7,26 +7,29 @@ import { describe, expect, it } from "vitest";
 // separate deploy so its sessions and submitters' data stay out of the Pages
 // app's blast radius; a shared token would undo that without any workflow
 // looking different.
+//
+// The MCP server (#4331) has a token of its own as well, so that it can be
+// revoked without stopping another deploy.
 
 const WORKFLOW_DIR = join(resolve(import.meta.dirname, "../.."), ".github/workflows");
-const NEST_WORKFLOW = "nest-deploy.yml";
-const NEST_TOKEN = "secrets.CLOUDFLARE_NEST_API_TOKEN";
+const WORKERS = [
+  { name: "nest", workflow: "nest-deploy.yml", token: "secrets.CLOUDFLARE_NEST_API_TOKEN" },
+  { name: "mcp", workflow: "mcp-deploy.yml", token: "secrets.CLOUDFLARE_MCP_API_TOKEN" },
+];
 const SHARED_TOKEN = "secrets.CLOUDFLARE_API_TOKEN";
 
 const workflows = readdirSync(WORKFLOW_DIR).filter((file) => /\.ya?ml$/.test(file));
 const read = (file: string): string => readFileSync(join(WORKFLOW_DIR, file), "utf8");
 
-describe("karasu-nest deploy credentials", () => {
-  it("deploys karasu-nest with its own token, not the shared one", () => {
-    const source = read(NEST_WORKFLOW);
-    expect(source).toContain(NEST_TOKEN);
+describe.each(WORKERS)("karasu-$name deploy credentials", ({ workflow, token }) => {
+  it("deploys with its own token, not the shared one", () => {
+    const source = read(workflow);
+    expect(source).toContain(token);
     expect(source).not.toContain(SHARED_TOKEN);
   });
 
-  it("uses the karasu-nest token nowhere else", () => {
-    const others = workflows.filter(
-      (file) => file !== NEST_WORKFLOW && read(file).includes(NEST_TOKEN),
-    );
+  it("uses that token nowhere else", () => {
+    const others = workflows.filter((file) => file !== workflow && read(file).includes(token));
     expect(others).toEqual([]);
   });
 });

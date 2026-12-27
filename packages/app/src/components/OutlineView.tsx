@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from "react";
 import { iconNameForNode, renderPictogram } from "@karasu-tools/core";
 import { modelPathRef } from "../utils/node-card.js";
 import { InjectedHtml } from "./InjectedHtml.js";
@@ -29,10 +30,10 @@ interface OutlineViewProps {
   highlightedNodeId: string | null;
   /** The highlighted node's path (`modelPathRef`), when known: of rows sharing its id, only that one is selected. */
   highlightedNodePath?: string | null;
-  /** Single click — highlight the node in the preview. */
+  /** Single click or Space — highlight the node in the preview. */
   onSelectNode: (nodeId: string, ancestorIds: string[]) => void;
   /**
-   * Double click — drill the preview down to reveal the node. `ancestorIds`
+   * Double click or Enter — drill the preview down to reveal the node. `ancestorIds`
    * is the chain of ancestor node ids (root first, parent last), used to
    * resolve a drill target for nodes without their own viewPath.
    */
@@ -125,6 +126,13 @@ function OutlineItem({
     node.id === highlightedNodeId &&
     (highlightedNodePath === null || modelPathRef([...ancestors, node.id]) === highlightedNodePath);
   const label = node.label ?? node.id;
+  // Enter opens and Space selects, as in the WAI-ARIA tree pattern (#3082).
+  // Space is the button's own click. A held Enter opens once.
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    if (!e.repeat) onActivateNode(node.id, ancestors);
+  };
   // Shared `(kind, tags) → icon` resolution with the preview's Icon Mode,
   // so tag-driven variants (`client[mobile]`, `resource[table]`, …) match.
   const iconName = iconNameForNode(node.kind, node.tags ?? []) ?? INFRA_ITEM_ICON[node.kind];
@@ -138,6 +146,7 @@ function OutlineItem({
         style={{ paddingLeft: 10 + depth * 14 }}
         onClick={() => onSelectNode(node.id, ancestors)}
         onDoubleClick={() => onActivateNode(node.id, ancestors)}
+        onKeyDown={onKeyDown}
         aria-current={selected ? "true" : undefined}
         title={`${label} (${node.kind})`}
       >

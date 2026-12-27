@@ -128,6 +128,35 @@ describe("applyIncoming", () => {
     expect(content).toContain("system Payments {}");
   });
 
+  it.each([
+    [
+      "in the file",
+      "system Shop {\n  service Orders [external] // main\n  service Billing\n}\n",
+      'service Orders { label "Orders" }',
+      'system Shop {\n  service Orders { label "Orders" } // main\n  service Billing\n}\n',
+    ],
+    [
+      "in the incoming content",
+      "system Shop {\n  service Orders {}\n  service Billing\n}\n",
+      "service Orders [external] @draft\n",
+      "system Shop {\n  service Orders [external] @draft\n  service Billing\n}\n",
+    ],
+    [
+      "as a child of an incoming system",
+      "system Shop {\n  service Orders {}\n  service Billing\n}\n",
+      "system Shop {\n  service Orders [external]\n}\n",
+      "system Shop {\n  service Orders [external]\n  service Billing\n}\n",
+    ],
+    [
+      "appended",
+      "system Shop {}",
+      "service Orders @draft\n",
+      "system Shop {}\nservice Orders @draft",
+    ],
+  ])("takes a node without a block whole, %s (#4371)", (_, existing, incoming, expected) => {
+    expect(applyIncoming(existing, incoming)).toBe(expected);
+  });
+
   // AT-0060-08
   it("handles incoming content with no recognizable top-level nodes by appending as-is", () => {
     const existing = "system Foo {}";
@@ -191,6 +220,35 @@ describe("apply (stdin integration)", () => {
     exitSpy.mockRestore();
     stderrSpy.mockRestore();
     rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ["the file", "service A {\n  domain D {}\n", "service Z {}", 'arch.krs: "{" at line 1'],
+    ["stdin", "service A {}\nservice B {}\n", "service A [x\nservice B {}", 'stdin: "[" at line 1'],
+  ])(
+    "exits with 1 and writes nothing when a bracket of %s has no partner (#4371)",
+    async (_, source, incoming, error) => {
+      const targetPath = join(tmpDir, "arch.krs");
+      writeFileSync(targetPath, source, "utf-8");
+      restoreStdin = mockStdin(incoming);
+      await apply(targetPath);
+
+      expect(exitSpy).toHaveBeenCalledWith(1);
+      expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining(error));
+      expect(readFileSync(targetPath, "utf-8")).toBe(source);
+    },
+  );
+
+  it("exits with 1 when a node cannot be replaced, and applies the others (#4371)", async () => {
+    const targetPath = join(tmpDir, "arch.krs");
+    const source = "deploy P {\n  oci A\n  oci B {}\n}\nservice C\n";
+    writeFileSync(targetPath, source, "utf-8");
+    restoreStdin = mockStdin("deploy P { oci A {} }\nservice C {}");
+    await apply(targetPath);
+
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining('Node "P" is missing a "{"'));
+    expect(readFileSync(targetPath, "utf-8")).toBe(source.replace("service C", "service C {}"));
   });
 
   // AT-0060-09

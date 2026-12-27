@@ -24,13 +24,13 @@ type: tooling
 
 - [x] AT-B: 入口は barrel ではなく `src/worker.ts` で、CPU の上限が宣言されている
 
-  > ✅ Automated — `scripts/lint/nest-worker-entry.test.ts` › the nest Worker entry › is what cloudflare.config.ts points at ／ declares the CPU limit the pipeline needs
+  > ✅ Automated — `scripts/lint/nest-worker-entry.test.ts` › the nest Worker entry › is what the Worker's config points at ／ declares the CPU limit the pipeline needs
 
 ### AC-2: デプロイの workflow が karasu-nest 専用の token を使い、viewer を置いてからデプロイする
 
 - [x] AT-C: `cf deploy` の前に viewer を置き、token はほかのデプロイと共有しない
 
-  > ✅ Automated — `scripts/ci/nest-viewer-assets.test.ts` › karasu-nest viewer assets › stages the viewer before the deploy step ／ `scripts/ci/nest-deploy-token.test.ts` › karasu-nest deploy credentials › deploys karasu-nest with its own token, not the shared one
+  > ✅ Automated — `scripts/ci/nest-viewer-assets.test.ts` › karasu-nest viewer assets › stages the viewer before the deploy step ／ `scripts/ci/nest-deploy-token.test.ts` › karasu-nest deploy credentials › deploys with its own token, not the shared one
 
 ## 手動確認
 

@@ -26,6 +26,7 @@ import { useSnapshotAutoCapture } from "../hooks/useSnapshotAutoCapture.js";
 import { useBreadcrumbs } from "../hooks/useBreadcrumbs.js";
 import { useJumpToEditor } from "../hooks/useJumpToEditor.js";
 import { useCrossNavigation } from "../hooks/useCrossNavigation.js";
+import { useDrillIntoHighlight } from "../hooks/useDrillIntoHighlight.js";
 import { useHostHighlight } from "../hooks/useHostHighlight.js";
 import { useViewSvg } from "../hooks/useViewSvg.js";
 import { useTheme } from "../theme/index.js";
@@ -306,10 +307,17 @@ export function AppShell({
     deployTree: views.deploy.deployTree,
     organizations: views.org.organizations,
     resolvedSystems: views.system.resolvedSystems,
-    systemNodeMetadata: views.system.nodeMetadata,
-    systemNodeMetadataByPath: views.system.nodeMetadataByPath,
     dispatch,
     navigateViewPath,
+  });
+  useDrillIntoHighlight({
+    activeView,
+    viewPath,
+    nodes: outline.nodes,
+    highlightedNodeId,
+    highlightedNodePath,
+    highlightAttribute,
+    onActivateNode: outline.onActivateNode,
   });
 
   const { handleEditorChange, settleSaves, handleFormat, handleTidyStyle, isStyleFile } =

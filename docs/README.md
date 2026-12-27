@@ -16,6 +16,7 @@ karasu/
 │   ├── cli/           ← karasu serve / render コマンド
 │   ├── lsp/           ← Language Server Protocol 実装
 │   ├── nest/          ← karasu-nest サービス（Cloudflare Workers。ローカルで reverse した .krs を預かるギャラリー。Pages app とは別デプロイ）
+│   ├── mcp/           ← Web 版 MCP サーバー（Cloudflare Workers。手順書・検証・会話内の図。karasu-mcp.kompiro.dev。Pages app とは別デプロイ）
 │   ├── vscode/        ← VS Code 拡張
 │   ├── skills/        ← Claude Code skill（karasu-author・reverse-architecture。karasu plugin として公開）
 │   ├── i18n/          ← ユーザー向け文字列の i18n（warning メッセージ等）
