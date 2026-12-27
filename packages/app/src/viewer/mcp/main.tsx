@@ -24,6 +24,8 @@ const contextListeners = new Set<() => void>();
 let isFullscreen = false;
 let viewer: ViewerHandle | undefined;
 let model = "";
+/** What stands in for the diagram while the last model cannot be drawn. */
+let notDrawn: HTMLElement | undefined;
 
 function warn(message: string, error: unknown) {
   // eslint-disable-next-line no-console -- the frame has no other place for it
@@ -110,6 +112,17 @@ function mount(): ViewerHandle {
   });
 }
 
+/** The host's language and theme, for the message that no viewer is there to style. */
+function dressNotDrawn(problem: HTMLElement) {
+  const context = app.getHostContext();
+  if (context?.theme) document.documentElement.dataset.theme = context.theme;
+  const locale = hostLocale(context) ?? resolveLocaleTag(navigator.language);
+  const text = bindTranslate(locale)("preview.mcp.notDrawn");
+  problem.lang = locale;
+  // An alert written again is read out again, so not for a change of theme.
+  if (problem.textContent !== text) problem.textContent = text;
+}
+
 async function draw(krs: string, parts: unknown) {
   try {
     if (!Array.isArray(parts) || parts.some((part) => typeof part !== "string")) {
@@ -122,13 +135,10 @@ async function draw(krs: string, parts: unknown) {
     warn("the model was not drawn", error);
     viewer?.unmount();
     viewer = undefined;
-    const problem = document.createElement("p");
-    problem.setAttribute("role", "alert");
-    const context = app.getHostContext();
-    if (context?.theme) document.documentElement.dataset.theme = context.theme;
-    const locale = hostLocale(context) ?? resolveLocaleTag(navigator.language);
-    problem.textContent = bindTranslate(locale)("preview.mcp.notDrawn");
-    root.replaceChildren(problem);
+    notDrawn = document.createElement("p");
+    notDrawn.setAttribute("role", "alert");
+    dressNotDrawn(notDrawn);
+    root.replaceChildren(notDrawn);
     return;
   }
   await fs.writeFile(ENTRY, model);
@@ -136,6 +146,7 @@ async function draw(krs: string, parts: unknown) {
     viewer.filesChanged([ENTRY]);
     return;
   }
+  notDrawn = undefined;
   root.replaceChildren();
   viewer = mount();
 }
@@ -153,6 +164,7 @@ app.onhostcontextchanged = (context) => {
   if (context.theme) viewer?.setTheme(context.theme);
   const locale = hostLocale(context);
   if (locale) viewer?.setLocale(locale);
+  if (notDrawn) dressNotDrawn(notDrawn);
   // The update names only what changed; the listeners also read the offered modes.
   setDisplayMode(context.displayMode ?? (isFullscreen ? "fullscreen" : "inline"));
 };
