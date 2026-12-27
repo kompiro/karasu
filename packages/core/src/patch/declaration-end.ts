@@ -63,3 +63,28 @@ export function replaceDeclaration(source: string, loc: SourceRange, text: strin
   const gap = /[}\s]$/.test(text) || /^(\s|$)/.test(after) ? "" : " ";
   return source.slice(0, loc.start.offset) + text + gap + after;
 }
+
+/**
+ * A bracket of `source` that has no partner, or null. With one, where a node
+ * ends is a guess. Not left to the parser's diagnostics: it says nothing of a
+ * `(` still open at the end.
+ */
+export function unpairedBracket(source: string): Token | null {
+  // In here, not at the top of the module, where a bundle that never assembles
+  // (the Pages Functions, through core's barrel) would keep them.
+  const closes: Partial<Record<TokenType, TokenType>> = {
+    [TokenType.LeftBrace]: TokenType.RightBrace,
+    [TokenType.LeftBracket]: TokenType.RightBracket,
+    [TokenType.LeftParen]: TokenType.RightParen,
+  };
+  const closing = new Set(Object.values(closes));
+  const open: Token[] = [];
+  for (const token of new Lexer(source).tokenize()) {
+    if (closes[token.type]) open.push(token);
+    else if (closing.has(token.type)) {
+      const last = open.pop();
+      if (!last || closes[last.type] !== token.type) return last ?? token;
+    }
+  }
+  return open.at(-1) ?? null;
+}

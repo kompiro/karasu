@@ -12,7 +12,8 @@ import { readStdin } from "./stdin.js";
  * Exits with a non-zero code if:
  *   - the file does not exist, or is a directory
  *   - stdin is empty
- *   - the parent node ID is not found in the file
+ *   - the parent node ID is not found in the file, or in more than one diagram type
+ *   - a bracket of the file has no partner, or the parent misses its `{`
  */
 export async function insert(parentId: string, targetFile: string): Promise<void> {
   // Check the target before reading stdin, so a directory is reported as such

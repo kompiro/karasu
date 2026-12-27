@@ -2,7 +2,7 @@ import { Parser } from "../parser/parser.js";
 import type { Diagnostic, KrsNode, DeployBlock, OrganizationBlock, OrgNode } from "../types/ast.js";
 import { TokenType } from "../types/tokens.js";
 import type { SourceRange } from "../types/tokens.js";
-import { declarationEnd, replaceDeclaration } from "./declaration-end.js";
+import { declarationEnd, replaceDeclaration, unpairedBracket } from "./declaration-end.js";
 
 export type PatchOperation = "append" | "replace" | "remove" | "insert-child";
 
@@ -27,7 +27,8 @@ interface LocatedNode {
  * Searches all diagram types: logical nodes (systems, services, domains), deploy blocks and
  * their child nodes, and org nodes (organizations, teams, members).
  * Returns an error if the same ID is found in more than one diagram type, or if
- * the node misses a brace, since its range then covers other nodes.
+ * a bracket in the file has no partner or the node misses its `{`, since its range
+ * may then cover other nodes.
  */
 export function applyKrsPatch(
   source: string,
@@ -49,6 +50,14 @@ export function applyKrsPatch(
 
   if ((operation === "replace" || operation === "insert-child") && !content) {
     return { ok: false, error: `content is required for ${operation}` };
+  }
+
+  const unpaired = unpairedBracket(source);
+  if (unpaired) {
+    return {
+      ok: false,
+      error: `"${unpaired.value}" at line ${unpaired.loc.line} has no partner. Fix that before changing a node`,
+    };
   }
 
   const parseResult = Parser.parse(source);
@@ -75,10 +84,10 @@ export function applyKrsPatch(
   const start = node.loc.start.offset;
   const end = declarationEnd(source, node.loc);
 
-  if (missesBrace(parseResult.diagnostics, node.loc)) {
+  if (missesOpeningBrace(parseResult.diagnostics, node.loc)) {
     return {
       ok: false,
-      error: `Node "${targetNodeId}" is missing a "{" or a "}". Fix that before changing it`,
+      error: `Node "${targetNodeId}" is missing a "{". Fix that before changing it`,
     };
   }
 
@@ -130,15 +139,14 @@ export function applyKrsPatch(
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
 /**
- * Whether the parser missed a `{` or a `}` inside the node: after its first
- * token, and no later than the one it took for the last.
+ * Whether the parser missed the `{` of the node or of one inside it. The next
+ * node's block is then read as its own, so the brackets can still pair up.
  */
-function missesBrace(diagnostics: readonly Diagnostic[], loc: SourceRange): boolean {
-  const braces = [String(TokenType.LeftBrace), String(TokenType.RightBrace)];
+function missesOpeningBrace(diagnostics: readonly Diagnostic[], loc: SourceRange): boolean {
   return diagnostics.some(
     (d) =>
       d.code === "token-type-mismatch" &&
-      braces.includes(d.params.expected) &&
+      d.params.expected === String(TokenType.LeftBrace) &&
       d.loc !== undefined &&
       d.loc.start.offset > loc.start.offset &&
       d.loc.start.offset <= loc.end.offset,

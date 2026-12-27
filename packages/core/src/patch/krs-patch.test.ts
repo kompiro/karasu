@@ -415,28 +415,29 @@ describe("remove leaves the lines around the node as they are (#4371)", () => {
   });
 });
 
-describe("a node that misses a brace (#4371)", () => {
-  // Without its `{`, a team takes the nodes after it and the `}` of its parent.
+describe("a file where the end of a node is a guess (#4371)", () => {
+  const refused = (source: string, id: string) =>
+    (["remove", "replace", "insert-child"] as const).map((operation) => {
+      const result = applyKrsPatch(source, operation, id, "service N {}");
+      return result.ok ? result.source : result.error;
+    });
+
   it.each([
-    ["organization O {\n  team A\n  team B {}\n}\n", "A"],
-    ["organization O {\n  team A\n}\n", "A"],
-    ["deploy P {\n  oci A\n  oci B {}\n}\n", "A"],
-    ["system A {\n  service B {}\n", "A"],
-  ])("is refused, not cut: %j", (source, id) => {
-    for (const operation of ["remove", "replace", "insert-child"] as const) {
-      expect(applyKrsPatch(source, operation, id, "service N {}")).toEqual({
-        ok: false,
-        error: `Node "${id}" is missing a "{" or a "}". Fix that before changing it`,
-      });
-    }
+    ["its own } is missing", "system S {\n  service A {\n  service B {}\n}\n", "{", 1],
+    ["a tag list is open", "system S {\n  service A [x\n  service B [y]\n}\n", "[", 2],
+    ["a tag list is open before {", "service A [x {\n}\nservice B {}\n", "[", 1],
+    ["a parameter list is open", "service A @draft(\nservice B\n", "(", 1],
+  ])("is refused when %s", (_, source, bracket, line) => {
+    const error = `"${bracket}" at line ${line} has no partner. Fix that before changing a node`;
+    expect(refused(source, "A")).toEqual([error, error, error]);
   });
 
-  it("leaves the nodes beside it open to change", () => {
-    const source = "organization O {\n  team A\n  team B {}\n  team C {}\n}\n";
-    expect(applyKrsPatch(source, "remove", "B")).toEqual({
-      ok: true,
-      source: "organization O {\n  team A\n  team C {}\n}\n",
-    });
+  it.each([
+    ["deploy P {\n  oci A\n  oci B {}\n}\n"],
+    ["organization P {\n  team A\n  team B {}\n}\n"],
+  ])("is refused when A without its { took the block of the next: %j", (source) => {
+    const error = 'Node "A" is missing a "{". Fix that before changing it';
+    expect(refused(source, "A")).toEqual([error, error, error]);
   });
 });
 

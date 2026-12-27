@@ -13,6 +13,7 @@ import { readStdin } from "./stdin.js";
  *   - Otherwise → append it at the end of the file
  *
  * If the target file does not exist, it is created with the stdin content.
+ * Exits with 1 when a node could not be replaced; the others are still applied.
  */
 export async function apply(targetFile: string): Promise<void> {
   // Check the target before reading stdin, so a directory is reported as such
@@ -30,15 +31,24 @@ export async function apply(targetFile: string): Promise<void> {
   const targetPath = resolve(targetFile);
   const existing = kind === "file" ? readFileSync(targetPath, "utf-8") : "";
 
-  const result = applyIncoming(existing, incoming);
+  let complete = true;
+  const result = applyIncoming(existing, incoming, (warning) => {
+    complete = false;
+    process.stderr.write(warning);
+  });
   writeFileSync(targetPath, result, "utf-8");
+  if (!complete) process.exit(1);
 }
 
 /**
  * Apply incoming .krs blocks to an existing source string.
  * Exported for unit testing.
  */
-export function applyIncoming(existing: string, incoming: string): string {
+export function applyIncoming(
+  existing: string,
+  incoming: string,
+  warn: (warning: string) => void = (warning) => process.stderr.write(warning),
+): string {
   // Parse the incoming content to find all top-level block IDs
   const incomingParsed = Parser.parse(incoming);
   const incomingTopLevel = [
@@ -106,9 +116,7 @@ export function applyIncoming(existing: string, incoming: string): string {
         if (replaceResult.ok) {
           current = replaceResult.source;
         } else {
-          process.stderr.write(
-            `Warning: could not replace node "${child.id}": ${replaceResult.error}\n`,
-          );
+          warn(`Warning: could not replace node "${child.id}": ${replaceResult.error}\n`);
         }
       }
       continue;
@@ -119,9 +127,7 @@ export function applyIncoming(existing: string, incoming: string): string {
     if (replaceResult.ok) {
       current = replaceResult.source;
     } else {
-      process.stderr.write(
-        `Warning: could not replace node "${node.id}": ${replaceResult.error}\n`,
-      );
+      warn(`Warning: could not replace node "${node.id}": ${replaceResult.error}\n`);
     }
   }
 

@@ -222,6 +222,18 @@ describe("apply (stdin integration)", () => {
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
+  it("exits with 1 and leaves the file when a node cannot be replaced (#4371)", async () => {
+    const targetPath = join(tmpDir, "arch.krs");
+    const source = "service A {\n  domain D {}\n";
+    writeFileSync(targetPath, source, "utf-8");
+    restoreStdin = mockStdin('service A { label "New" }');
+    await apply(targetPath);
+
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining('"{" at line 1 has no partner'));
+    expect(readFileSync(targetPath, "utf-8")).toBe(source);
+  });
+
   // AT-0060-09
   it("creates a new file when target does not exist", async () => {
     const targetPath = join(tmpDir, "deploy.krs");
