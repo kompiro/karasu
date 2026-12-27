@@ -11,7 +11,7 @@ type: product
 - **対象ファイル**:
   - `packages/core/src/types/warnings.ts`（`edge-endpoint-not-at-scope` の kind / params）
   - `packages/core/src/resolver/edge-scope-warnings.ts`（`detectEdgeEndpointsNotAtScope`）/ `edge-scope-hint.ts`（直し方）/ `edge-endpoint.ts`（描く範囲）
-  - `packages/i18n/src/edges.ts` / `render-warning.ts`（メッセージ）
+  - `packages/i18n/src/diagnostics/edges.ts`（メッセージ）
   - `docs/spec/syntax.md` / `syntax.ja.md`（§ Endpoint scope / §端点のスコープ）
   - `docs/spec/diagnostics.md` / `diagnostics.ja.md`（カタログ 1 行）
 

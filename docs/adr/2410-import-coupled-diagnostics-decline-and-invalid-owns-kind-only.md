@@ -14,7 +14,7 @@ assumptions:
   - "symbol: packages/core/src/parser/reference-validation.ts :: validateContainsReferences"
   - "symbol: packages/core/src/parser/reference-validation.ts :: validateScopedContainsReferences"
   - "symbol: packages/core/src/parser/reference-validation.ts :: validateOwnsReferences"
-  - "symbol: packages/core/src/resolver/warnings.ts :: detectInvalidOwns"
+  - "symbol: packages/core/src/resolver/realizes-owns-warnings.ts :: detectInvalidOwns"
   - "grep: packages/core/src/parser/reference-validation.ts :: nodeImports\\.length > 0"
   - "file: docs/test-perspectives/TPL-1522-style-coupled-diagnostics-sheetless-context.md"
 ---

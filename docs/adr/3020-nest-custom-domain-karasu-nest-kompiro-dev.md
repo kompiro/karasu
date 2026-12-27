@@ -11,9 +11,9 @@ scope:
   packages: [nest]
   concerns: [deployment, security]
 assumptions:
-  - "grep: packages/nest/wrangler.toml :: NEST_PUBLIC_ORIGIN = \"https://karasu-nest\\.kompiro\\.dev\""
-  - "grep: packages/nest/wrangler.toml :: workers_dev = false"
-  - "grep: packages/nest/wrangler.toml :: custom_domain = true"
+  - "grep: packages/nest/cloudflare.config.ts :: NEST_PUBLIC_ORIGIN: bindings\\.text\\(\"https://karasu-nest\\.kompiro\\.dev\"\\)"
+  - "grep: packages/nest/cloudflare.config.ts :: workersDev: false"
+  - "grep: packages/nest/cloudflare.config.ts :: domains: \\[\"karasu-nest\\.kompiro\\.dev\"\\]"
 ---
 
 # ADR-3020: karasu-nest を karasu-nest.kompiro.dev カスタムドメインだけで公開し、workers.dev を閉じる

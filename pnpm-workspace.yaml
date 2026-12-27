@@ -13,10 +13,11 @@ allowBuilds:
   # `@vscode/vsce-sign` / `keytar` arrive via `@vscode/vsce` and only matter for
   # signing and OS keychain access, neither of which we use.
   #
-  # `workerd` is not in our lockfile at all — `cloudflare/wrangler-action` runs
+  # `workerd` arrives via `wrangler` and `cf` in `packages/nest`. The Pages
+  # deploys also get it outside the lockfile: `cloudflare/wrangler-action` runs
   # its own `pnpm add wrangler@4` at deploy time, and that install reads this
-  # file. So this block has to cover packages that only ever appear in a CI-time
-  # install; a local `pnpm install` will never surface them.
+  # file. So this block also has to cover packages that only ever appear in a
+  # CI-time install.
   "@vscode/vsce-sign": false
   keytar: false
   workerd: false

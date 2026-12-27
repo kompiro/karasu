@@ -4,7 +4,7 @@
  *   node scripts/stage-viewer.ts   (run by `pnpm run build:viewer`)
  *
  * Copies what `packages/app`'s `build:viewer` produced (#2997) into
- * `viewer-assets/`, the directory `wrangler.toml` publishes: the bundle under
+ * `viewer-assets/`, the directory `wrangler.config.ts` publishes: the bundle under
  * `assets/`, the page template, and a `_headers` file. Nothing else from the
  * build is taken, so the deploy carries exactly what `gallery/viewer-assets.ts`
  * describes.
@@ -12,7 +12,7 @@
  * It also stages the four fonts the OGP image is drawn with (#2995) from the
  * app's `public/fonts/` into `og-fonts/`, the set `gallery/og-image.ts` names.
  * They are not part of the viewer build; they sit beside it because the same
- * `[assets]` directory is the only static storage this Worker has.
+ * assets directory is the only static storage this Worker has.
  */
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
