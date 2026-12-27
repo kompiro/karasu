@@ -17,6 +17,7 @@ import {
 } from "./derived-edges.js";
 import { projectStoreRelations, unionProjectedRelations } from "./entity-relations.js";
 import { emptyGhostSynthesis, synthesizeGhosts } from "./ghost-synthesis.js";
+import type { GhostKeys } from "./ghost-key.js";
 import { edgeKey } from "./edge-key.js";
 import {
   applyInferredTags,
@@ -56,6 +57,8 @@ interface ViewExtractContext {
    * walk is over every system and each ghost lookup would otherwise repeat it.
    */
   ghostEndpoint: (ref: NodeIdPath) => GhostEndpointMatch | undefined;
+  /** The keys of the canvas, when another slice is drawn on it too (#4346). */
+  ghostKeys?: GhostKeys;
 }
 
 /**
@@ -377,7 +380,7 @@ function extractSystemDrillDownView(
     ghostDomains,
     ghostDomainEdges,
   } = isServiceView
-    ? synthesizeGhosts(containerNode, system, systems, ctx.ghostEndpoint)
+    ? synthesizeGhosts(containerNode, system, systems, ctx.ghostEndpoint, ctx.ghostKeys)
     : emptyGhostSynthesis();
 
   // At domain level: promote resource nodes with dot-notation refs to sibling level
@@ -463,11 +466,13 @@ function extractWithContext(
   unassignedServices: KrsNode[],
   expandedContainers: ReadonlySet<string> | undefined,
   shared: SharedViewExtractContext,
+  ghostKeys?: GhostKeys,
 ): ViewSlice {
   const orphans = [...unassignedServices, ...unassignedDomains];
   const ctx: ViewExtractContext = {
     ...shared,
     empty: emptySlice(shared.resourceLabelMap, shared.resourceInferredTagsMap),
+    ghostKeys,
   };
 
   // No-system file: render orphan services/domains as peer nodes with no container.
@@ -556,6 +561,8 @@ export function extractView(
   expandedContainers?: ReadonlySet<string>,
   /** Model-wide `<Parent>.<Child>` targets, so top-level clients reach labels (#3794). */
   physicalTargets?: PhysicalTargetIndex,
+  /** Shared by the slices that one canvas draws, the two sides of a compare (#4346). */
+  ghostKeys?: GhostKeys,
 ): ViewSlice {
   const shared = buildSharedContext(
     systems,
@@ -569,5 +576,6 @@ export function extractView(
     unassignedServices,
     expandedContainers,
     shared,
+    ghostKeys,
   );
 }
