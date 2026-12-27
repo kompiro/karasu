@@ -83,6 +83,9 @@ flowchart TD
     ADR_4098["ADR-4098<br/>自分自身への edge は、ほかの線の経路が決まった後に、カードの角を回る輪で描く"]
     ADR_4135["ADR-4135<br/>ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost..."]
     ADR_4237["ADR-4237<br/>team は organization から始まるパスで引き、チーム間の依存の表示名だけは重な..."]
+    ADR_4286["ADR-4286<br/>書き出した SVG は、svgo の既定の設定を通してもリンクと表示が壊れない形にする"]
+    ADR_4347["ADR-4347<br/>表示中のサービスを呼び、そこから呼ばれてもいる別システムのサービスは、左右に 1 枚ずつ描く"]
+    ADR_4376["ADR-4376<br/>database・queue・storage は、キーワードを変えずに、user と同じメダリ..."]
     ADR_9005["ADR-9005<br/>SVGアイコンファイルの外部インポート方式"]
     ADR_9007["ADR-9007<br/>インタラクティブ SVG レンダリングと NodeDetailPanel"]
     ADR_9015["ADR-9015<br/>全ビュー統合バンドル SVG（buildAllViewsSvg）"]
@@ -104,6 +107,7 @@ flowchart TD
   ADR_2269["ADR-2269<br/>[styling] team フレームの色は team カードと同じセレクタで指定する — `team` / `#..."]
   ADR_2550["ADR-2550<br/>[parser] nodePathIndex の多重判定を collect-then-decide にして宣言順..."]
   ADR_2818["ADR-2818<br/>[navigation] クロスナビゲーションのハイライトは、手渡す側が名指した 1 つの属性でノード id を突き合わせる"]
+  ADR_2935["ADR-2935<br/>[navigation] 1 つのノードを指す受け渡しは id とパスを運び、カードとの突き合わせは app の 1 か..."]
   ADR_2995["ADR-2995<br/>[project] ギャラリーの公開投稿の OGP 画像を要求時に描き、保存せず edge のキャッシュに置く"]
   ADR_9008["ADR-9008<br/>[parser] AST 再構成 — Discriminated Union とプロパティブロック"]
   ADR_9009["ADR-9009<br/>[app-ui] ツールバーボタンはアイコン+テキストラベル必須"]
@@ -148,6 +152,8 @@ flowchart TD
   ADR_2173 --> ADR_2065
   ADR_2269 --> ADR_1858
   ADR_2818 --> ADR_2714
+  ADR_2935 --> ADR_2917
+  ADR_2935 --> ADR_2818
   ADR_2995 --> ADR_1805
   ADR_9011 --> ADR_9007
   ADR_2906 -.supersedes.-> ADR_2376
@@ -235,6 +241,9 @@ flowchart TD
   class ADR_4098 accepted
   class ADR_4135 accepted
   class ADR_4237 accepted
+  class ADR_4286 accepted
+  class ADR_4347 accepted
+  class ADR_4376 accepted
   class ADR_9005 accepted
   class ADR_9007 accepted
   class ADR_9015 accepted
@@ -255,6 +264,7 @@ flowchart TD
   class ADR_2269 ghost
   class ADR_2550 ghost
   class ADR_2818 ghost
+  class ADR_2935 ghost
   class ADR_2995 ghost
   class ADR_9008 ghost
   class ADR_9009 ghost
