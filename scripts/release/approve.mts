@@ -14,8 +14,10 @@
  *    cannot also forge what it is compared with.
  * 3. Shows the result, and anything else in the stage queue of the released
  *    packages, which should be rejected. On confirmation, approves the group
- *    (npm asks for 2FA each time) and stops at the first failure. Only the
- *    files can be checked here: the stage queue does not show the manifest.
+ *    (npm asks for 2FA each time) and stops at the first failure, except that
+ *    it waits and retries while npm's automated review of the version has not
+ *    finished (#4395). Only the files can be checked here: the stage queue
+ *    does not show the manifest.
  * 4. Waits until npm serves the approved versions and compares their install
  *    fields with the local pack, stopping on a difference.
  * 5. If the plan has another group, waits (up to an hour) for the release.yml
@@ -35,7 +37,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { findTrain, isOnNpm, NPM_REGISTRY, npmPackagesAt, run, runOk } from "./release-state.mts";
 import { preTagOf, readPlan, tagFor, type PlannedRelease } from "./stage.mts";
@@ -145,6 +147,47 @@ export function stageOutcome(jobs: RunJob[]): StageOutcome {
   return { state: "staged" };
 }
 
+export type CommandOutcome = { status: number | null; stderr: string };
+
+/**
+ * Whether `npm stage approve` was refused only because npm's automated review
+ * of the version has not finished (#4395). Any other 409 is a real failure.
+ */
+export const reviewPending = ({ status, stderr }: CommandOutcome): boolean =>
+  status !== 0 && stderr.includes("E409") && /automated review hasn.t finished/.test(stderr);
+
+/**
+ * npm answers "review not finished" only after the 2FA, and the stage queue is
+ * not known to show the state of the review, so every retry costs the
+ * maintainer a 2FA. Hence minutes between retries, not seconds.
+ */
+const REVIEW_RETRY_MINUTES = 3;
+const REVIEW_RETRIES = 10;
+
+/** Approves one staged version, retrying only while npm's automated review is not finished. */
+export async function approveStaged(
+  id: string,
+  approve: () => Promise<CommandOutcome>,
+  wait: (ms: number) => Promise<unknown>,
+): Promise<void> {
+  for (let retry = 0; ; retry++) {
+    const outcome = await approve();
+    if (outcome.status === 0) return;
+    if (!reviewPending(outcome)) {
+      throw new Error(`approving ${id} failed (exit ${outcome.status})`);
+    }
+    if (retry === REVIEW_RETRIES) {
+      throw new Error(
+        `npm's automated review of ${id} has not finished after ${REVIEW_RETRIES} retries. Nothing is wrong with the staged version as far as npm says: run pnpm release:approve again later. It starts from the first version not yet approved.`,
+      );
+    }
+    console.log(
+      `npm's automated review of ${id} has not finished. Trying again in ${REVIEW_RETRY_MINUTES} minutes (retry ${retry + 1} of ${REVIEW_RETRIES}); npm will ask for 2FA again.`,
+    );
+    await wait(REVIEW_RETRY_MINUTES * 60_000);
+  }
+}
+
 // ------------------------------------------------------------------ IO
 
 type Options = { commit: string | null; dryRun: boolean; expectTag: string | null };
@@ -167,12 +210,30 @@ function step(message: string): void {
   console.log(`\n==> ${message}`);
 }
 
-/** Runs a command with the terminal attached (builds, 2FA prompts). */
+/** Runs a command with the terminal attached (builds). */
 function attached(cmd: string, args: string[], cwd?: string): void {
   const result = spawnSync(cmd, args, { cwd, stdio: "inherit" });
   if (result.error) throw result.error;
   if (result.status !== 0)
     throw new Error(`${cmd} ${args.join(" ")} failed (exit ${result.status})`);
+}
+
+/**
+ * Runs a command with the terminal attached, except that its stderr is also
+ * captured. npm prompts for 2FA only when its stdin and stdout are a terminal,
+ * so those two stay inherited; its errors go to stderr.
+ */
+export function attachedWithStderr(cmd: string, args: string[]): Promise<CommandOutcome> {
+  return new Promise((done, fail) => {
+    const child = spawn(cmd, args, { stdio: ["inherit", "inherit", "pipe"] });
+    let stderr = "";
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      stderr += chunk;
+      process.stderr.write(chunk);
+    });
+    child.on("error", fail);
+    child.on("close", (status) => done({ status, stderr }));
+  });
 }
 
 function stagedItems(name: string): StagedItem[] {
@@ -437,8 +498,20 @@ export async function main(argv: string[]): Promise<void> {
         return;
       }
       for (const check of checks) {
-        step(`Approving ${check.release.name}@${check.release.version}`);
-        attached("npm", ["stage", "approve", check.staged!.id, "--registry", NPM_REGISTRY]);
+        const spec = `${check.release.name}@${check.release.version}`;
+        step(`Approving ${spec}`);
+        await approveStaged(
+          spec,
+          () =>
+            attachedWithStderr("npm", [
+              "stage",
+              "approve",
+              check.staged!.id,
+              "--registry",
+              NPM_REGISTRY,
+            ]),
+          sleep,
+        );
         approvedAny = true;
       }
       await waitForPublished(checks.map((check) => check.release));
