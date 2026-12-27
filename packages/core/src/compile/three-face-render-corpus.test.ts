@@ -140,8 +140,7 @@ function draws(face: Face, markup: string, expected: Expected): boolean {
   const values = (name: string) => new Set([...attrs(markup, name)].map(unescape));
   if (face === "system") {
     const paths = values("data-node-path");
-    // A top-level node outside any `system` is drawn under `__unassigned__`.
-    if (paths.has(expected.key) || paths.has(`__unassigned__.${expected.key}`)) return true;
+    if (paths.has(expected.key)) return true;
     // A multi-system root draws each system as a frame.
     return expected.systemId !== undefined && values("data-container-id").has(expected.systemId);
   }

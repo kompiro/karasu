@@ -122,12 +122,9 @@ export function useOutline({
       } else {
         dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath });
       }
-      // By the row's path, not its id, which may name several nodes (#2935). The
-      // nodes of a level opened under the pseudo-system are keyed with it.
+      // By the row's path, not its id, which may name several nodes (#2935).
       const hasLevel = (path: readonly string[]) => {
-        const own =
-          systemNodeMetadataByPath.get(modelPathRef(path)) ??
-          systemNodeMetadataByPath.get(nodePathRefId(path));
+        const own = systemNodeMetadataByPath.get(modelPathRef(path));
         if (!own) return false;
         if (LEVEL_KINDS.has(own.kind)) return true;
         // Of the other kinds, a node the id index holds (top-level infra) has one.
