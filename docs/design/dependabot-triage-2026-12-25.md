@@ -97,7 +97,7 @@ Go ランタイムの不具合）。7.0.2 でも起きるので、この bump �
 
 ### #4313 `@radix-ui/*`（runtime）
 
-新しく入る `@radix-ui/*` 20 版はすべて provenance を持ち、 `radix-ui/primitives` の `publish.yml`（`stable`）から、`@floating-ui/*` は
+新しく入る `@radix-ui/*` 20 版はすべて provenance を持ち、`radix-ui/primitives` の `publish.yml`（`stable`）から、`@floating-ui/*` は
 `floating-ui/floating-ui` の `release-floating-ui.yml` から出ていて、前の版と同じ。
 
 変更は、入れ子の layer と portal の順序・focus の扱い、popper と tooltip の再描画を減らす書き換え、opt-in の `collisionStrategy`。
@@ -169,10 +169,18 @@ ADR-4230 と同じ条件で 1 本ずつ squash マージする。
 - head は `--match-head-commit` で固定し、required check が green で mergeStateStatus が `CLEAN` であること
 - **事後の照合**: マージでできた main の commit の lock が、PR の head の lock と同一であること
 
-順番は、#4312 → 差し替え PR → #4313 → #4317 → #4316 → #4318 → #4319。Dependabot が rebase に反応しないときは、準備のできた
+順番は、#4312 → 差し替え PR → #4313 → #4317 → #4316 → #4318 → #4319。lock を動かさない #4312 を先に入れ、続けて版を固定できる
+差し替え PR、利用者に届く runtime の 2 件、dev 依存の順にする。#4319 は次の版の分析が要るので最後に置く。Dependabot が rebase に反応しないときは、準備のできた
 ものから入れる。差し替え PR の lock は、マージの直前に main の lock から 7 日の `minimumReleaseAge` で解決し直す。
 
-rebase で繰り上がりうる版（cooldown を抜ける時刻、UTC）:
+12-28（月）には週次の実行があり、rebase を頼まなくても版が繰り上がることと、新しい PR が増えることがありうる。繰り上がった版には
+「版の照合」をかける。新しい PR は今回に含めず、次のトリアージで扱う。
+
+open の [#4359](https://github.com/kompiro/karasu/pull/4359)（lock・`pnpm-workspace.yaml`・`actions.lock`）と
+[#4375](https://github.com/kompiro/karasu/pull/4375)（lock・`packages/app/package.json`）も同じファイルを変える。この 2 件との
+順番は決めずに、途中で入ったら残りの PR を rebase し直す。
+
+繰り上がりうる版（cooldown を抜ける時刻、UTC）:
 
 | PR | 次の版 |
 | --- | --- |
@@ -184,5 +192,6 @@ rebase で繰り上がりうる版（cooldown を抜ける時刻、UTC）:
 
 1. **マージをリリースの後に始めてよいか**: 上の理由で後を推奨する。リリースに UI の依存の更新を含めたいなら、#4313 と #4317 を先に
    入れることもできるが、リリースブランチを作り直すかどうかの判断も要る
-2. **#4315 を差し替え PR で入れてよいか**: 入れない場合は、7.0.2 のままにして #4315 を保留にする。7.0.2 に脆弱性の報告は無いので
+2. **#4315 を差し替え PR で入れ、上の条件で Claude がマージしてよいか**: ADR-4230 では、kompiro の許可を受けて差し替え PR も Claude が
+   マージした。今回も同じ形を推奨する。入れない場合は、7.0.2 のままにして #4315 を保留にする。7.0.2 に脆弱性の報告は無いので
    急がないが、`unstable` の入口は 7.1 で消えているため、いつ上げても同じ修正が要る
