@@ -14,7 +14,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-1223](TPL-1223-scoped-glance-drill-down.md) — 一度に見せる範囲を限定し、drill-down を first-class に保つ · unguarded 0/2, judgment 4
 - [TPL-1225](TPL-1225-three-face-intersection-single-artifact.md) — 論理・物理・組織の三面は一つの `.krs` artifact 内で交差させる · unguarded 0/1, judgment 5
 - [TPL-1281](TPL-1281-keyword-lexical-ambiguity-fence-vs-deprecate.md) — 既存キーワードの語彙的曖昧さは、まず外部 fence（別 ADR）で意味を縛れるか検討してから deprecate を判断する (#1281) · judgment 4
-- [TPL-1352](TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md) — 値ごとに区別が必要な属性は、その値を格納するマップのキーに含める (#1352, #2714, #2817, #2917, #2819, #2933, #3111, #3481, #3702, #4102, #4175, #4179, #4138, #4149, #4237) · unguarded 0/4, judgment 3
+- [TPL-1352](TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md) — 値ごとに区別が必要な属性は、その値を格納するマップのキーに含める (#1352, #2714, #2817, #2917, #2819, #2933, #3111, #3481, #3702, #4102, #4175, #4179, #4138, #4149, #4237, #3490, #4300, #4355, #4370) · unguarded 0/4, judgment 3
 - [TPL-1386](TPL-1386-diagnostic-register-fact-vs-style.md) — 新規 resolver diagnostic の register は「事実か流派判断か」で決める (#1386) · guarded 1/1, judgment 4
 - [TPL-1417](TPL-1417-single-renderer-for-structured-messages.md) — 構造化メッセージ（Warning / Diagnostic）の文字列化は単一の renderer に集約する (#1417) · partial 2/4
 - [TPL-1522](TPL-1522-style-coupled-diagnostics-sheetless-context.md) — style 連動の diagnostic はシート不在の文脈（LSP 単一ドキュメント）での挙動を仕様化する (#1522, #2082, #2410, #3726) · partial 1/2, judgment 3
@@ -80,7 +80,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-1761](TPL-1761-external-side-placement-invariant.md) — system-view で external をサイドに置く配置は、他 kind の配置帯を侵さず決定的で、column override を尊重する (#2384, #2394, #2625) · partial 5/9, judgment 2
 - [TPL-1790](TPL-1790-root-svg-viewbox-responsive.md) — プレビューに渡す root SVG は viewBox を持ち、CSS 縮小時に内容がスケールすること (#1790) · unguarded 0/4
 - [TPL-1799](TPL-1799-raster-pipeline-glyph-coverage.md) — 別ランタイムで再ラスタライズする経路は、ソースが出力しうる全グリフ/リソースをカバーする (#1799) · partial 2/4, judgment 1
-- [TPL-1886](TPL-1886-rekey-transform-preserves-per-element-decoration.md) — 端点 id を書き換える集約/畳み込み変換は、元 id にキーされた per-要素の装飾（diff state 等）を再導出する（retarget 後も装飾が残ることを assert） (#1886) · partial 1/4
+- [TPL-1886](TPL-1886-rekey-transform-preserves-per-element-decoration.md) — 端点 id を書き換える集約/畳み込み変換は、元 id にキーされた per-要素の装飾（diff state 等）を再導出する（retarget 後も装飾が残ることを assert） (#1886, #4356) · partial 1/4
 - [TPL-1927](TPL-1927-routing-measures-crossings-and-penetrations.md) — エッジルーティング/レイアウトの可読性を検証するときは、交差数だけでなくノード/フレーム貫通数も測る（貫通は 0 を assert） (#1927) · partial 6/7
 - [TPL-1954](TPL-1954-new-route-shape-participates-in-overlap-passes.md) — 新しいエッジ route 形（waypoint 構成）を足したら、既存の overlap 回避パス（lane 分離・port fan-out）がその形を素通りしていないか確認する (#1954, #2362, #2477) · partial 1/3, judgment 3
 - [TPL-1983](TPL-1983-view-state-gate-parity-across-surfaces.md) — view-state オプションの適用範囲制限（gate）は全 render surface で同一条件に揃える (#1983, #2033) · unguarded 0/2, judgment 2
@@ -112,7 +112,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-3132](TPL-3132-resource-inside-a-frame-measured-against-the-frame.md) — 枠の中で分け合う資源（チャネル・レーン）は、その枠の内側を境界として測り、足りなければ枠を広げる (#3132, #3154) · unguarded 0/5, judgment 1
 - [TPL-3134](TPL-3134-zero-length-segment-escapes-claim-and-gains-length-later.md) — 長さ 0 の区間を経路に残すなら、後のパスがそれに長さを与えないことを確かめる。与えるなら経路から外す (#3134) · unguarded 0/5, judgment 1
 - [TPL-3197](TPL-3197-removed-card-reads-every-per-node-value-from-before-by-path.md) — compare モードで削除されたカードを描くのに引く per-node の値は、すべて before 側から自分の path で補う (#3197) · unguarded 0/2, judgment 1
-- [TPL-3494](TPL-3494-edge-never-crosses-its-own-endpoint-cards.md) — エッジは自分の端点のカードの内側も通らない。障害物の検査は端点を除外するので、別に測る (#3494, #4019) · partial 1/3, judgment 1
+- [TPL-3494](TPL-3494-edge-never-crosses-its-own-endpoint-cards.md) — エッジは自分の端点のカードの内側も通らない。障害物の検査は端点を除外するので、別に測る (#3494, #4019, #4098) · partial 1/3, judgment 1
 
 ### edges
 
@@ -149,14 +149,14 @@ Active TPLs grouped by `topic`, then deprecated ones.
 ### app-ui
 
 - [TPL-948](TPL-948-event-handler-ui-restructure.md) — UI 構造を変える event handler は次描画でマウントされる target への event 漏れを防ぐ (#948) · unguarded 0/3, judgment 1
-- [TPL-1032](TPL-1032-derived-state-staleness.md) — 派生 view / panel の memoization は source state の変化次元すべてを key に含める (#1032, #891, #4314) · unguarded 0/4, judgment 1
+- [TPL-1032](TPL-1032-derived-state-staleness.md) — 派生 view / panel の memoization は source state の変化次元すべてを key に含める (#1032, #891, #4314, #4322) · unguarded 0/4, judgment 1
 - [TPL-1053](TPL-1053-continuous-input-dom-interference.md) — ユーザーの連続操作中は DOM / state を破壊する別系統の処理を抑止する (#1053) · unguarded 0/1, judgment 3
 - [TPL-1399](TPL-1399-control-a11y-contract-survives-migration.md) — interactive control の a11y 契約は機能テストに映らないので移行・リファクタで静かに壊れる (#1399) · partial 2/3, judgment 1
 - [TPL-1402](TPL-1402-involutive-toggle-renders-both-states.md) — involutive な toggle は両方の結果状態を end-to-end でレンダリング検証する (#1402) · partial 1/4
 - [TPL-1419](TPL-1419-global-shortcut-text-input-inhibition.md) — グローバルキーボードショートカットはテキスト入力フォーカス下での挙動を契約として検証する (#3207) · partial 2/6
 - [TPL-1468](TPL-1468-overlay-z-index-scale.md) — overlay/portal surface の重なり順はマジックナンバーではなく文書化された z-index スケールから選ぶ (#1468) · partial 2/4
 - [TPL-1530](TPL-1530-persistent-store-init-and-mutation-resilience.md) — 永続ストアの初期化・更新は fail-closed に — RMW は直列化し、not-found と read error を区別する (#1530, #1531, #4091) · unguarded 0/6
-- [TPL-1534](TPL-1534-cancel-stale-async-effect-results.md) — 非同期 effect は入力変化・unmount で in-flight 結果を破棄してから publish する (#1534, #1540) · unguarded 0/4
+- [TPL-1534](TPL-1534-cancel-stale-async-effect-results.md) — 非同期 effect は入力変化・unmount で in-flight 結果を破棄してから publish する (#1534, #1540, #4289) · unguarded 0/5
 - [TPL-1535](TPL-1535-edit-and-watch-same-store.md) — 自分で書き込みつつ監視するストアでは、書き込みを直列化し自己エコーと非同期 read レースを処理する (#1535, #1536, #3626, #4056, #4057, #4059) · unguarded 0/11
 - [TPL-1537](TPL-1537-react-passive-event-preventdefault-noop.md) — React の synthetic onWheel / onTouchMove では preventDefault が no-op になる (#1537) · partial 2/6
 - [TPL-2019](TPL-2019-i18n-key-naming-max-4-segments.md) — i18n key は <feature>.<sub-feature?>.<element>.<state> の最大 4 段命名規約に従う (#2019) · guarded 2/2, judgment 2
@@ -225,7 +225,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-1296](TPL-1296-spec-doc-reference-data-sync.md) — 人間向け spec ドキュメントと in-app reference データは片方向 smoke test で同期を縛る (#1296, #1327, #1492, #1586) · partial 4/5, judgment 1
 - [TPL-1480](TPL-1480-consistency-check-triggers-on-both-sides.md) — 2 つの成果物の整合性を検証するチェックは、両方の変更で起動させる（片側にだけ path filter / hook glob を張らない） (#1480) · guarded 2/2, judgment 2
 - [TPL-1621](TPL-1621-docs-pipeline-link-anchor-resolution.md) — docs/ を別系統へ取り込むパイプラインは repo-relative リンクと明示アンカーの未解決をビルド時に fail させる · guarded 6/6, judgment 1
-- [TPL-1681](TPL-1681-publishable-tarball-completeness.md) — publish するパッケージの tarball は実行に必要な build 成果物だけを含み、テスト・型・sourcemap を除外する (#1681, #3017, #3138) · partial 2/4, judgment 1
+- [TPL-1681](TPL-1681-publishable-tarball-completeness.md) — publish するパッケージの tarball は実行に必要な build 成果物だけを含み、テスト・型・sourcemap を除外する (#1681, #3017, #3138, #3015) · partial 2/4, judgment 1
 - [TPL-1716](TPL-1716-user-facing-surface-docs-sync.md) — user-facing な app/CLI surface の変更は docs/tools の両ロケール + reference に反映する · partial 3/6
 - [TPL-2005](TPL-2005-keystone-terms-single-home.md) — keystone・permalink の coined 用語は単一の正典（docs/glossary.md）を持つ — 他 doc は再定義せず参照する · partial 3/4, judgment 2
 - [TPL-2084](TPL-2084-skill-cli-command-refs-drift.md) — エージェント向け skill が散文で参照する CLI コマンド名は CLI レジストリと同期させる (#2084, #2090) · partial 1/2, judgment 2

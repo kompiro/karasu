@@ -34,9 +34,11 @@ const levelBody = (svg: string, anchor: string): string => {
 /** Path of every linked card on a level, with the anchor its link opens. */
 const cardLinks = (body: string): Record<string, string> =>
   Object.fromEntries(
-    [...body.matchAll(/<a href="#([^"]+)"><g data-node-id="[^"]+" data-node-path="([^"]+)"/g)].map(
-      (m) => [m[2], m[1]],
-    ),
+    [
+      ...body.matchAll(
+        /<a [^>]*xlink:href="#([^"]+)"><g data-node-id="[^"]+" data-node-path="([^"]+)"/g,
+      ),
+    ].map((m) => [m[2], m[1]]),
   );
 
 describe("sanitizeId", () => {
@@ -202,7 +204,7 @@ system S {
 }
 `);
     const back = (anchor: string) =>
-      /<a href="#([^"]+)" tabindex="0"><g class="krs-back-button"/.exec(
+      /<a [^>]*xlink:href="#([^"]+)" tabindex="0"><g class="krs-back-button"/.exec(
         levelBody(svg, anchor),
       )?.[1];
     expect(back("krs-entity-a_b")).toBe("krs-system-a_b");
