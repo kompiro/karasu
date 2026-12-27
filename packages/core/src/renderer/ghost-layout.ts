@@ -294,8 +294,7 @@ function placeOutgoingGhostSystems(
 /**
  * Lay out the visible nodes inside a ghost system and produce a container rect.
  * Nodes are keyed by the `key` the view gave them, which its edges end on:
- * `SystemId.ServiceId` for a system's direct child, the whole path for a deeper
- * endpoint (`Shop.Checkout.Payment`, #2577).
+ * the whole path, longer where another card has it (#4347).
  */
 function layoutGhostSystem(
   gs: GhostSystem,

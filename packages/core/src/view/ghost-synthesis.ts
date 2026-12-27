@@ -19,7 +19,7 @@ import {
 import { withoutUnassignedSegment } from "./unassigned-system.js";
 import type { GhostDomain, GhostSystem, GhostUser, RespelledEdge } from "./view-slice.js";
 
-/** The key of the ghost card of the node at `path`, one for each path. */
+/** The key of the ghost card of the node at `path`, one for each path on one side. */
 type GhostKeyOf = (path: NodeIdPath) => string;
 
 /** Keys the cards of other systems by their whole path, apart from the cards in `taken`. */
@@ -251,9 +251,8 @@ export function synthesizeGhosts(
       !ownEnd(e) &&
       !(containerNode.edges.includes(e) && peerEdge(e, containerPath, childIds)),
   );
-  // One key for each node drawn as a ghost, which no other node on this canvas has
-  // (a service that calls this one and is called by it has one key). This service
-  // keeps its id, which its edges to the frame end on.
+  // One key for each ghost card, which no other card on this canvas has. This
+  // service keeps its id, which its edges to the frame end on.
   const takenKeys = keys.taken;
   for (const id of [...childIds, containerId]) takenKeys.add(id);
   // Users come before the other ghosts of this side. In a compare, the ghosts of the
@@ -275,6 +274,18 @@ export function synthesizeGhosts(
     const to = edge.to === containerId ? edge.to : (userKeys.get(edge.to) ?? edge.to);
     return from === edge.from && to === edge.to ? edge : { ...edge, from, to, written: edge };
   });
+  // Caller ghost systems: other systems that have edges pointing into this service.
+  // A service that calls this one and is called by it is drawn on each side, so the
+  // sides are keyed apart: with one key the right card replaced the left (#4347).
+  // The callers take theirs first. A style rule names an end by its whole path, which
+  // an outgoing edge has as `written` and an incoming one only as this key.
+  const { callerGhostSystems, callerGhostSystemEdges } = buildCallerGhostSystems(
+    containerId,
+    system.id,
+    systems,
+    ghostSystemKeys(takenKeys),
+  );
+
   const systemKeyOf = ghostSystemKeys(takenKeys);
   const ghostSystems = buildGhostSystems(candidateEdges, resolveGhost, systemKeyOf);
   // Only include edges that resolved to a known ghost system. Asking the
@@ -286,14 +297,6 @@ export function synthesizeGhosts(
     const to = systemKeyOf(match.path);
     return [e.to === to ? e : { ...withTarget(e, to), written: e }];
   });
-
-  // Caller ghost systems: other systems that have edges pointing into this service
-  const { callerGhostSystems, callerGhostSystemEdges } = buildCallerGhostSystems(
-    containerId,
-    system.id,
-    systems,
-    systemKeyOf,
-  );
 
   // Ghost domains: cross-service domain edges (both outgoing and incoming)
   const { ghostDomains, ghostDomainEdges } = buildGhostDomains(containerNode, system, takenKeys);

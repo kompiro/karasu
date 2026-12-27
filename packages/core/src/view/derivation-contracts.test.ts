@@ -610,6 +610,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   // ghost-key.ts
   freeGhostKey: "a layout key for a ghost card; no output edge or node",
   createGhostKeys: "the set of keys a canvas has given out; no output edge or node",
+  ghostKeyName: "spells a key for a reader; no output edge or node",
   // view-slice.ts
   splicedPath: "reads the path of a card; no output edge or node",
   // expanded-services.ts
