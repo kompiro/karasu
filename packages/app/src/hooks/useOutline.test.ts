@@ -19,6 +19,7 @@ function setup(
 ) {
   const dispatch = vi.fn<() => void>();
   const navigateViewPath = vi.fn<(path: string[]) => void>();
+  const askForDetails = vi.fn<(asked: object) => void>();
   const { result } = renderHook(() =>
     useOutline({
       activeView,
@@ -27,9 +28,10 @@ function setup(
       resolvedSystems: systems,
       dispatch,
       navigateViewPath,
+      askForDetails,
     }),
   );
-  return { result, dispatch, navigateViewPath };
+  return { result, dispatch, navigateViewPath, askForDetails };
 }
 
 describe("useOutline — onSelectNode (single click)", () => {
@@ -180,5 +182,45 @@ describe("useOutline — onActivateNode (double click drill)", () => {
     });
     act(() => result.current.onActivateNode(nodeId, ancestors));
     expect(navigateViewPath).toHaveBeenCalledWith(path);
+  });
+});
+
+describe("useOutline — onShowDetails (#3083)", () => {
+  const SYSTEMS = Parser.parse(
+    "system Sys { service App { domain Ord { usecase Place {} entity Order {} } } } system Two { service App {} }",
+  ).value.systems;
+
+  // The level is the one that draws the node's card, not the node's own.
+  it.each([
+    ["App", ["Two"], "Two.App", []],
+    ["Ord", ["Sys", "App"], "Sys.App.Ord", ["Sys", "App"]],
+    ["Place", ["Sys", "App", "Ord"], "Sys.App.Ord.Place", ["Sys", "App", "Ord"]],
+  ])("highlights %s under %j and asks for its details", (nodeId, ancestors, nodePath, level) => {
+    const { result, dispatch, askForDetails } = setup("system", { systems: SYSTEMS });
+    act(() => result.current.onShowDetails(nodeId, ancestors));
+    expect(dispatch).toHaveBeenCalledWith({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath });
+    expect(askForDetails).toHaveBeenCalledWith({ nodeId, nodePath, level });
+  });
+
+  it("matrix: goes to the system view, which has the panel", () => {
+    const { result, dispatch, askForDetails } = setup("matrix", { systems: SYSTEMS });
+    act(() => result.current.onShowDetails("App", ["Two"]));
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "SET_ACTIVE_VIEW", activeView: "system" }),
+    );
+    expect(askForDetails).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["system", "Sys", []],
+    // The card of its path on the domain's level is a resource named after it.
+    ["system", "Order", ["Sys", "App", "Ord"]],
+    ["deploy", "unit", ["Prod"]],
+    ["org", "T", ["A"]],
+  ] as const)("%s: only highlights %s, which has no panel", (view, nodeId, ancestors) => {
+    const { result, dispatch, askForDetails } = setup(view, { systems: SYSTEMS });
+    act(() => result.current.onShowDetails(nodeId, [...ancestors]));
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(askForDetails).not.toHaveBeenCalled();
   });
 });

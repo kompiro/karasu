@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
+import type { NodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
 import type {
   Diagnostic,
   CategoryId,
@@ -35,6 +36,8 @@ export function groupByAxis(groupBy: GroupByMode): Exclude<GroupByMode, "none"> 
 
 interface SystemViewData {
   svg: string;
+  /** The level `svg` draws; see `SystemViewBundle` (#3083). */
+  svgViewPath?: readonly string[] | null;
   diagnostics: Diagnostic[];
   viewPath: string[];
   breadcrumbItems: { id: string; label: string }[];
@@ -141,6 +144,8 @@ export interface PreviewContextValue {
   nodeMetadata: Map<string, NodeMetadata>;
   /** Metadata keyed by a card's `data-node-path` (#2917). */
   nodeMetadataByPath: Map<string, NodeMetadata>;
+  /** A node whose detail panel the keyboard asked for (#3083). */
+  detailsRequest?: NodeDetailsRequest | null;
 
   deployBlocks?: DeployBlockInfo[];
   selectedDeployBlockId?: string | null;

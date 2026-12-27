@@ -4,7 +4,7 @@ import type { OutlineNode } from "../components/OutlineView.js";
 import type { ActiveView, HighlightAttribute } from "../state/app-reducer.js";
 import { modelPathRef } from "../utils/node-card.js";
 
-interface UseDrillIntoHighlightArgs {
+interface HighlightedNodeCommandsArgs {
   activeView: ActiveView;
   viewPath: readonly string[];
   /** The active view's outline tree. */
@@ -14,6 +14,8 @@ interface UseDrillIntoHighlightArgs {
   highlightAttribute: HighlightAttribute;
   /** What activating the node's row does (`useOutline`). */
   onActivateNode: (nodeId: string, ancestorIds: string[]) => void;
+  /** What Shift+Enter on the node's row does (`useOutline`). */
+  onShowDetails: (nodeId: string, ancestorIds: string[]) => void;
 }
 
 /** The ancestors of every row of `nodeId`, in the order of the tree. */
@@ -46,13 +48,13 @@ function rowOnScreen(rows: string[][], viewPath: readonly string[]): string[] | 
 }
 
 /**
- * The palette's way down a level (#3082): it does what activating the
- * highlighted node's Outline row does, however the node was highlighted and
- * whether or not the Outline is on screen. A highlight that names no row (none
- * at all, or a deploy container's) does nothing, and neither does the deploy
- * view, which has no levels.
+ * The palette's commands for the highlighted node: open its level (#3082) and
+ * its details (#3083). Each does what the node's Outline row does, however the
+ * node was highlighted and whether or not the Outline is on screen. A highlight
+ * that names no row (none at all, or a deploy container's) does nothing, and
+ * neither does the deploy view, which has no levels and no such panel.
  */
-export function useDrillIntoHighlight({
+export function useHighlightedNodeCommands({
   activeView,
   viewPath,
   nodes,
@@ -60,23 +62,26 @@ export function useDrillIntoHighlight({
   highlightedNodePath,
   highlightAttribute,
   onActivateNode,
-}: UseDrillIntoHighlightArgs): void {
+  onShowDetails,
+}: HighlightedNodeCommandsArgs): void {
+  const onRow = (act: (nodeId: string, ancestorIds: string[]) => void) => {
+    if (activeView === "deploy" || highlightedNodeId === null) return;
+    if (highlightAttribute !== "data-node-id") return;
+    const rows = rowsOf(nodes, highlightedNodeId);
+    const ancestors =
+      highlightedNodePath === null
+        ? rowOnScreen(rows, viewPath)
+        : rows.find((row) => modelPathRef([...row, highlightedNodeId]) === highlightedNodePath);
+    if (ancestors) act(highlightedNodeId, ancestors);
+  };
   useCommand({
     id: "view.drillIntoHighlighted",
     title: "Drill Into Highlighted Node",
-    run: () => {
-      if (
-        activeView === "deploy" ||
-        highlightedNodeId === null ||
-        highlightAttribute !== "data-node-id"
-      )
-        return;
-      const rows = rowsOf(nodes, highlightedNodeId);
-      const ancestors =
-        highlightedNodePath === null
-          ? rowOnScreen(rows, viewPath)
-          : rows.find((row) => modelPathRef([...row, highlightedNodeId]) === highlightedNodePath);
-      if (ancestors) onActivateNode(highlightedNodeId, ancestors);
-    },
+    run: () => onRow(onActivateNode),
+  });
+  useCommand({
+    id: "view.showDetails",
+    title: "Show Details of Highlighted Node",
+    run: () => onRow(onShowDetails),
   });
 }

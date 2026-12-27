@@ -24,6 +24,7 @@ function renderView(overrides: Partial<Parameters<typeof OutlineView>[0]> = {}) 
     highlightedNodeId: null,
     onSelectNode: vi.fn<(id: string) => void>(),
     onActivateNode: vi.fn<(id: string, ancestors: string[]) => void>(),
+    onShowDetails: vi.fn<(id: string, ancestors: string[]) => void>(),
     ...overrides,
   };
   return { ...render(<OutlineView {...props} />), props };
@@ -72,10 +73,17 @@ describe("OutlineView", () => {
     { key: "Enter", ctrlKey: true },
     { key: "Enter", metaKey: true },
     { key: "Enter", altKey: true },
-    { key: "Enter", shiftKey: true },
   ])("leaves %j to the browser (#3082)", (init) => {
     const { props } = renderView();
     expect(fireEvent.keyDown(screen.getByText("Orders").closest("button")!, init)).toBe(true);
+    expect(props.onActivateNode).not.toHaveBeenCalled();
+  });
+
+  it("asks for the node's details on Shift+Enter, without opening its level (#3083)", () => {
+    const { props } = renderView();
+    const entry = screen.getByText("Orders").closest("button")!;
+    expect(fireEvent.keyDown(entry, { key: "Enter", shiftKey: true })).toBe(false);
+    expect(props.onShowDetails).toHaveBeenCalledWith("Orders", ["Shop", "API"]);
     expect(props.onActivateNode).not.toHaveBeenCalled();
   });
 

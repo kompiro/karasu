@@ -31,6 +31,12 @@ function cardPathOf(card: Element): string | null {
   return card.getAttribute("data-node-path") ?? card.getAttribute("data-source-node-path");
 }
 
+/** Whether the path a card carries is the node's own, not one it is only drawn for. */
+export function isCardOf(card: Element, nodePath: string): boolean {
+  const path = cardPathOf(card);
+  return path !== null && modelPathRef(segmentsOf(path)) === modelPathRef(segmentsOf(nodePath));
+}
+
 /** The id of a card's node. The card's own may be a key, as a ghost's is (#4038, #4345). */
 export function ownIdOf(cardId: string, nodePath: string | null): string {
   return (nodePath === null ? undefined : segmentsOf(nodePath).at(-1)) ?? cardId;
