@@ -146,6 +146,34 @@ describe("the focus canvas in the preview", () => {
     expect(root.querySelector<HTMLElement>(".node-focus-pill")!.hidden).toBe(true);
   });
 
+  it("dims the edges on the service's frame for a domain with the service's id (#4345)", () => {
+    const { svg } = compile(
+      `system Shop { service Order { domain Order { Order -> Pay "settles" } domain Pay {} } }
+system Web { service Front { Front -> Shop.Order "calls" } }`,
+      { viewPath: ["Shop", "Order"] },
+    );
+    const { container: root } = render(pane(svg));
+    const dimmedFor = (id: string): (string | null)[] => {
+      fireEvent.mouseOver(
+        root.querySelector(`.preview-container svg [data-node-id="${id}"] rect`)!,
+      );
+      const rule = [...document.head.querySelectorAll("style")].map((s) => s.textContent).join("");
+      const selector = rule.slice(0, rule.indexOf("{"));
+      return selector === ""
+        ? []
+        : [...document.querySelectorAll(selector)].map((e) => e.getAttribute("data-edge-label"));
+    };
+    expect(dimmedFor("Order")).toEqual(["calls"]);
+    expect(root.querySelector(".node-focus-pill")?.textContent).toBe("⇄ Relations 1");
+    // As on a card with an id of its own: its only edge goes to the frame.
+    dimmedFor("Web.Front");
+    expect(root.querySelector<HTMLElement>(".node-focus-pill")!.hidden).toBe(true);
+
+    // A click on the edge finds no second card to put beside it.
+    click(root, edgeGroup(root, "Web.Front", "Order").querySelector(".krs-edge__hitline")!);
+    expect(canvas(root)).toBeNull();
+  });
+
   it("takes the pill away when the card is pressed, so it does not outlive a drill-down (#3569)", () => {
     // A tap is a hover and a press with no `mouseleave` after it, and the pill
     // survives the next level's SVG: the press is what has to clear it.
@@ -520,6 +548,7 @@ describe("keyboard and touch routes into the focus canvas (#3057)", () => {
         svg={withControls}
         diagnostics={[]}
         nodeMetadata={new Map([["Identity", identityMetadata]])}
+        nodeMetadataByPath={new Map([["Umami.UmamiApp.Identity", identityMetadata]])}
       />,
     );
     // ⓘ opens the panel (a tap is a click without movement).

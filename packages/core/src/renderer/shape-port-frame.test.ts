@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { getShapePortFrame } from "../shapes/shape-registry.js";
-import "./shapes.js"; // auto-registers builtin shapes
+import { renderShape } from "./shapes.js"; // also registers the builtin shapes
+import type { ResolvedNodeStyle } from "../types/style.js";
 import { portPoint, type Side } from "./port-frame.js";
-import { cloudOutline } from "./shapes.js";
 
 /**
  * #2422: a shape says where its outline actually is, so an edge stops on the
@@ -34,99 +34,70 @@ describe("builtin port frames", () => {
     }
   });
 
-  describe("user", () => {
-    // The card starts a medallion radius below the box top, and the medallion
-    // straddles that border at the centre — the two facts that put the #2366
-    // P10 arrowheads in empty space.
-    const medR = Math.min(13, H * 0.18);
-
-    it("attaches on the card's top border, never under the medallion", () => {
-      for (const p of portsOf("user", "top")) {
-        expect(p.y).toBeCloseTo(medR, 6);
-        expect(Math.abs(p.x - W / 2)).toBeGreaterThanOrEqual(medR - EPS);
-      }
-    });
-
-    it("keeps the side attachments below the card's top border", () => {
-      for (const side of ["left", "right"] as Side[]) {
-        for (const p of portsOf("user", side)) {
-          expect(p.y).toBeGreaterThanOrEqual(medR - EPS);
-        }
-      }
-    });
-
-    it("leaves the bottom edge alone — the card reaches it", () => {
-      for (const p of portsOf("user", "bottom")) expect(p.y).toBeCloseTo(H, 6);
-    });
-
-    // The card is rounded on all four corners, so a port flush to one sits in
-    // the notch the arc leaves — outside the fill, which is the failure this
-    // slice removes.
-    it("stays inside the rounded corners on every side", () => {
-      const r = 8;
-      const inCorner = SIDES.flatMap((side) =>
-        portsOf("user", side).filter((p) =>
-          side === "top" || side === "bottom"
-            ? p.x < r - EPS || p.x > W - r + EPS
-            : p.y > H - r + EPS,
+  describe.each(["user", "cylinder", "queue", "cloud"])("%s (a medallion card)", (shape) => {
+    // Read from the drawn markup, not re-derived from the box: a frame and a
+    // figure that drift together would agree with each other (TPL-2385).
+    const svg = renderShape(0, 0, W, H, {
+      shape,
+      borderWidth: 1,
+      borderStyle: "solid",
+    } as unknown as ResolvedNodeStyle);
+    const attrsOf = (tag: string): Record<string, number> =>
+      Object.fromEntries(
+        [...new RegExp(`<${tag} ([^>]*)>`).exec(svg)![1].matchAll(/([\w-]+)="([\d.]+)"/g)].map(
+          (m) => [m[1], Number(m[2])],
         ),
       );
-      expect(inCorner).toEqual([]);
-    });
-  });
+    const card = attrsOf("rect");
+    const medallion = attrsOf("circle");
+    const fromCentre = (p: { x: number; y: number }): number =>
+      Math.hypot(p.x - medallion.cx, p.y - medallion.cy);
 
-  describe("cylinder", () => {
-    const ry = Math.min(H * 0.12, 15);
-
-    it("follows the rim: on the box at the centre, a full radius in at the ends", () => {
-      const top = portsOf("cylinder", "top");
-      expect(top[Math.floor(TS.length / 2)].y).toBeCloseTo(0, 6);
-      expect(top[0].y).toBeCloseTo(ry, 6);
-      expect(top.at(-1)!.y).toBeCloseTo(ry, 6);
+    it("lands an edge on the centre of the top on the medallion's crown", () => {
+      const centre = portPoint(BOX, "top", 0.5, getShapePortFrame(shape)!(W, H));
+      expect(centre.x).toBeCloseTo(medallion.cx, 6);
+      expect(centre.y).toBeCloseTo(medallion.cy - medallion.r, 6);
     });
 
-    it("puts every top port on or inside the rim ellipse", () => {
-      for (const p of portsOf("cylinder", "top")) {
-        // Ellipse centred at (W/2, ry) with radii (W/2, ry).
-        const u = (p.x - W / 2) / (W / 2);
-        const v = (p.y - ry) / ry;
-        expect(u * u + v * v).toBeLessThanOrEqual(1 + 1e-6);
+    it("puts every top port on the medallion or on the card's border clear of it", () => {
+      const frame = getShapePortFrame(shape)!(W, H);
+      const ports = Array.from({ length: 101 }, (_v, i) => portPoint(BOX, "top", i / 100, frame));
+      // The upper part of the circle only, where it is flat enough for an arrowhead.
+      const onCrown = ports.filter(
+        (p) => Math.abs(fromCentre(p) - medallion.r) < 1e-6 && p.y < medallion.r / 2,
+      );
+      // Half of the default 12px arrowhead stays clear of the medallion.
+      const onBorder = ports.filter(
+        (p) =>
+          Math.abs(p.y - card.y) < 1e-6 && Math.abs(p.x - medallion.cx) >= medallion.r + 6 - 1e-6,
+      );
+      expect(ports.filter((p) => !onCrown.includes(p) && !onBorder.includes(p))).toEqual([]);
+      expect(onCrown.length).toBeGreaterThan(0);
+      expect(onBorder.length).toBeGreaterThan(0);
+    });
+
+    it("offers the crown alone on a card too narrow for a port beside the medallion", () => {
+      const narrow = { ...BOX, width: 40 };
+      const frame = getShapePortFrame(shape)!(narrow.width, H);
+      for (const t of TS) {
+        const p = portPoint(narrow, "top", t, frame);
+        expect(Math.hypot(p.x - 20, p.y - medallion.r)).toBeCloseTo(medallion.r, 6);
       }
     });
 
-    it("keeps the straight body's sides between the two rims", () => {
+    it("keeps the side and bottom ports on the card's straight borders", () => {
       for (const side of ["left", "right"] as Side[]) {
-        for (const p of portsOf("cylinder", side)) {
-          expect(p.y).toBeGreaterThanOrEqual(ry - EPS);
-          expect(p.y).toBeLessThanOrEqual(H - ry + EPS);
+        for (const p of portsOf(shape, side)) {
+          expect(p.x).toBeCloseTo(side === "left" ? card.x : card.x + card.width, 6);
+          expect(p.y).toBeGreaterThanOrEqual(card.y + card.ry - 1e-6);
+          expect(p.y).toBeLessThanOrEqual(card.y + card.height - card.ry + 1e-6);
         }
       }
-    });
-  });
-
-  describe("queue", () => {
-    const rx = Math.min(W * 0.1, 15);
-
-    it("keeps the flat top and bottom between the caps", () => {
-      for (const side of ["top", "bottom"] as Side[]) {
-        for (const p of portsOf("queue", side)) {
-          expect(p.x).toBeGreaterThanOrEqual(rx - EPS);
-          expect(p.x).toBeLessThanOrEqual(W - rx + EPS);
-        }
+      for (const p of portsOf(shape, "bottom")) {
+        expect(p.y).toBeCloseTo(card.y + card.height, 6);
+        expect(p.x).toBeGreaterThanOrEqual(card.x + card.rx - 1e-6);
+        expect(p.x).toBeLessThanOrEqual(card.x + card.width - card.rx + 1e-6);
       }
-    });
-
-    it("follows the convex right cap", () => {
-      const right = portsOf("queue", "right");
-      expect(right[Math.floor(TS.length / 2)].x).toBeCloseTo(W, 6);
-      expect(right[0].x).toBeCloseTo(W - rx, 6);
-    });
-
-    it("follows the concave left arc, which bulges into the body", () => {
-      const left = portsOf("queue", "left");
-      // Deepest at mid-height (2 * rx in), shallowest at the corners (rx).
-      expect(left[Math.floor(TS.length / 2)].x).toBeCloseTo(2 * rx, 6);
-      expect(left[0].x).toBeCloseTo(rx, 6);
     });
   });
 
@@ -171,44 +142,6 @@ describe("builtin port frames", () => {
         });
       const off = SIDES.flatMap((side) => portsOf("hexagon", side)).filter((p) => !onEdge(p));
       expect(off).toEqual([]);
-    });
-  });
-
-  describe("cloud", () => {
-    // Reported on the preview: the arrowhead disappeared under the blob. The
-    // first frame parked the port on the content-safe rectangle, which is deep
-    // inside the fill — the same failure this slice exists to remove, pointing
-    // the other way. The outline of a wavy shape has no closed form, but it has
-    // one crossing per ray, and that is all a port needs.
-    const distanceToOutline = (p: { x: number; y: number }): number => {
-      const outline = cloudOutline(0, 0, W, H);
-      let best = Infinity;
-      for (let i = 0; i < outline.length - 1; i++) {
-        const a = outline[i];
-        const b = outline[i + 1];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const len = dx * dx + dy * dy;
-        const t =
-          len === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len));
-        best = Math.min(best, Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy)));
-      }
-      return best;
-    };
-
-    it("lands every port on the drawn curve, not inside it", () => {
-      for (const side of SIDES) {
-        for (const p of portsOf("cloud", side)) {
-          expect(distanceToOutline(p)).toBeLessThanOrEqual(1);
-        }
-      }
-    });
-
-    it("reaches further in where the blob dips away from the box", () => {
-      // A constant depth per side would be either outside the fill or buried:
-      // the depths have to differ along the side.
-      const depths = portsOf("cloud", "top").map((p) => p.y);
-      expect(Math.max(...depths) - Math.min(...depths)).toBeGreaterThan(1);
     });
   });
 });

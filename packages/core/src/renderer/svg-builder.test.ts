@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { truncateToWidth, wrapToWidth } from "./svg-builder.js";
+import { el, escapeXml, levelLink, svgRoot, truncateToWidth, wrapToWidth } from "./svg-builder.js";
 
 describe("truncateToWidth", () => {
   it("returns text unchanged when it fits", () => {
@@ -67,5 +67,20 @@ describe("wrapToWidth", () => {
     // "あいうえおかきくけこ" = 10 hiragana × 11.25px = 112.5px; maxWidth=30 → wraps ~2 per line
     const lines = wrapToWidth("あいうえおかきくけこ", 30, 7.5, 4);
     expect(lines.length).toBeGreaterThan(1);
+  });
+});
+
+describe("svgRoot", () => {
+  it("declares the xlink prefix only when a level link is in the drawing (#4286)", () => {
+    const linked = svgRoot(10, 20, levelLink("system-Shop", {}, el("rect", {})));
+    expect(linked).toContain('xmlns:xlink="http://www.w3.org/1999/xlink"');
+    expect(svgRoot(10, 20, el("rect", {}))).toBe(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 20" width="10" height="20"><rect/></svg>',
+    );
+  });
+
+  it("does not take a label for a link", () => {
+    const label = el("text", {}, escapeXml('a xlink:href="#x"'));
+    expect(svgRoot(10, 20, label)).not.toContain("xmlns:xlink");
   });
 });

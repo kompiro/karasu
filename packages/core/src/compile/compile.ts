@@ -50,7 +50,7 @@ import { buildFacetOverview } from "../renderer/facet-overview.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractView } from "../view/view-extract.js";
 import { viewSpelledEdges, type ViewPath, type ViewSlice } from "../view/view-slice.js";
-import { withUnassignedSystem } from "../view/unassigned-system.js";
+import { withoutUnassignedSegment, withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { withLazyTeamDependencies } from "./lazy-team-dependencies.js";
@@ -477,18 +477,13 @@ function buildNodeMetadata(
           (c) => c.id === frame.containerId && c.children.some((d) => d.id === memberId),
         ),
       );
-      const systemPrefix =
-        owningSystem === undefined || owningSystem.id === "__unassigned__"
-          ? canvasScope
-          : [owningSystem.id];
-      expandedPrefixOf.set(memberId, [...systemPrefix, frame.containerId]);
+      const systemPrefix = owningSystem === undefined ? canvasScope : [owningSystem.id];
+      const prefix = withoutUnassignedSegment([...systemPrefix, frame.containerId]);
+      expandedPrefixOf.set(memberId, prefix);
     }
   }
   for (const node of viewSlice.childNodes) {
     addNode(node, expandedPrefixOf.get(node.id) ?? canvasScope);
-  }
-  for (const node of viewSlice.ghostUsers) {
-    addNode(node, []);
   }
   // Root view (multi-system): add services from each system so drill-down has viewPath metadata
   for (const sys of viewSlice.systems) {
@@ -499,20 +494,16 @@ function buildNodeMetadata(
       addNode(child, prefix);
     }
   }
-  // Service view: add visible services from ghost systems (outgoing). The
-  // prefix is the resolved path's ancestors, so a deep ghost
+  // Service view: add the users and the visible services of ghost systems, both
+  // ways. The prefix is the resolved path's ancestors, so a deep ghost
   // (`Shop.Checkout.Payment`, #2577) gets the viewPath that actually drills to
   // it rather than one anchored at the system.
-  for (const gs of viewSlice.ghostSystems) {
-    for (const svc of gs.visibleServices) {
-      addNode(svc.node, svc.path.slice(0, -1));
-    }
-  }
-  // Service view: add visible services from caller ghost systems (incoming)
-  for (const gs of viewSlice.callerGhostSystems) {
-    for (const svc of gs.visibleServices) {
-      addNode(svc.node, svc.path.slice(0, -1));
-    }
+  const ghostSystems = [...viewSlice.ghostSystems, ...viewSlice.callerGhostSystems];
+  for (const ghost of [
+    ...viewSlice.ghostUsers,
+    ...ghostSystems.flatMap((gs) => gs.visibleServices),
+  ]) {
+    addNode(ghost.node, ghost.path.slice(0, -1));
   }
 
   // The bare-id view is derived, not built beside `byPath`: a shared id gets the
@@ -525,6 +516,14 @@ function buildNodeMetadata(
   for (const [id, meta] of bareIdView(byPath, nodePathRanking ?? new Map())) {
     byId.set(id, { ...meta, viewPath: nodePathIndex?.get(id) });
   }
+  // A user beside the frame goes by its key (#4345), which may be the bare id of
+  // another node. The outline still drills by that id.
+  for (const { key, path } of viewSlice.ghostUsers) {
+    byId.set(key, { ...byPath.get(nodePathRefId(path))!, viewPath: nodePathIndex?.get(key) });
+  }
+  // The domains of other services, for the details of a click (#2935). By path
+  // only, as a bare id never found them.
+  for (const { node, path } of viewSlice.ghostDomains) addNode(node, path.slice(0, -1));
   return { byId, byPath };
 }
 

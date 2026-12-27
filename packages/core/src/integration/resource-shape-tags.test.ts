@@ -111,18 +111,29 @@ describe("AT-0006 AC-1.2: resource tag → shape, end to end", () => {
         borderStyle: "solid",
       } as unknown as ResolvedNodeStyle);
 
-    it("cylinder is a body path capped by a full-width ellipse on top", () => {
-      const svg = box("cylinder");
+    // The three stores share the card and the medallion (#4376), so what tells
+    // them apart is the pictogram: everything drawn after the medallion.
+    const pictogram = (shape: string): string => {
+      const [card, medallion, ...rest] = box(shape).split("\n");
+      expect(card).toMatch(/^<rect /);
+      expect(medallion).toMatch(/^<circle /);
+      return rest.join("\n");
+    };
+    const capOf = (svg: string): number[] =>
+      /<ellipse [^>]*rx="([\d.]+)" ry="([\d.]+)"/.exec(svg)!.slice(1).map(Number);
+
+    it("cylinder holds an upright drum: a body path under a flat lid", () => {
+      const svg = pictogram("cylinder");
       expect(svg).toContain("<path");
-      // Centred on the box, spanning its full width — the DB lid.
-      expect(svg).toContain('<ellipse cx="60" cy="12" rx="60"');
+      const [rx, ry] = capOf(svg);
+      expect(rx).toBeGreaterThan(ry);
     });
 
-    it("queue is a body path capped by a narrow ellipse on its right edge", () => {
-      const svg = box("queue");
+    it("queue holds a drum on its side: a body path beside an upright cap", () => {
+      const svg = pictogram("queue");
       expect(svg).toContain("<path");
-      // Parked at the right edge and only as wide as the pipe's rounding.
-      expect(svg).toContain('<ellipse cx="108" cy="50" rx="12"');
+      const [rx, ry] = capOf(svg);
+      expect(ry).toBeGreaterThan(rx);
     });
 
     it("api renders as a polygon (hexagon), not a rect", () => {
@@ -131,10 +142,8 @@ describe("AT-0006 AC-1.2: resource tag → shape, end to end", () => {
       expect(svg).not.toContain("<rect");
     });
 
-    it("storage renders as a single cloud path", () => {
-      const svg = box("cloud");
-      expect(svg).toContain("<path");
-      expect(svg).not.toContain("<ellipse");
+    it("storage holds a single cloud path", () => {
+      expect(pictogram("cloud")).toMatch(/^<path [^>]*\/>$/);
     });
   });
 

@@ -3,14 +3,7 @@ import type { ResolvedNodeStyle } from "../types/style.js";
 import type { DisplayMode, LayoutNode, Rect } from "./layout-types.js";
 import { iconViewBox, type SvgIconDef } from "../shapes/shape-registry.js";
 import { metaGlyph, type MetaGlyphName } from "./meta-glyphs.js";
-import {
-  DY_CENTER,
-  DY_HANGING,
-  el,
-  escapeXml,
-  truncateToWidth,
-  wrapToWidth,
-} from "./svg-builder.js";
+import { DY_CENTER, DY_HANGING, el, escapeXml, wrapToWidth } from "./svg-builder.js";
 import {
   CHAR_WIDTH,
   NODE_PADDING_X,
@@ -27,6 +20,7 @@ import {
   META_GLYPH_GAP,
 } from "./rendering-constants.js";
 import { shapeInsetsOf, ZERO_INSETS } from "./node-style.js";
+import type { TitleFitter } from "./title-lane.js";
 
 // Ratio of the description font size (and its estimated char width) to the
 // node's base font size in the *rendered* SVG. Unified with layout.ts's
@@ -72,6 +66,8 @@ export function renderSlottedText(
   textColor: string,
   fontSize: number,
   displayDesc: string | undefined,
+  /** Fits an icon-mode title beside the corner lane. */
+  fitTitle: TitleFitter,
 ): string[] {
   const labelSlot = iconDef.labelSlot;
   if (!labelSlot) return [];
@@ -87,10 +83,19 @@ export function renderSlottedText(
 
   // Icon-mode label truncation
   const iconMode = displayMode === "icon";
+  const labelFontSize = iconMode ? ICON_LABEL_FONT_SIZE : fontSize;
   const truncatedLabel = iconMode
-    ? truncateToWidth(node.label, ICON_LABEL_MAX_WIDTH, ICON_LABEL_CHAR_WIDTH, ICON_LABEL_CJK_WIDTH)
+    ? fitTitle({
+        label: node.label,
+        x: labelX,
+        y: labelY,
+        anchor: labelAnchor,
+        fontSize: labelFontSize,
+        maxWidth: ICON_LABEL_MAX_WIDTH,
+        charWidth: ICON_LABEL_CHAR_WIDTH,
+        cjkWidth: ICON_LABEL_CJK_WIDTH,
+      })
     : node.label;
-  const labelFontSize = iconMode ? 13 : fontSize;
 
   children.push(
     el(
@@ -190,6 +195,8 @@ export function renderDefaultText(
   hasMetaRow: boolean,
   applyShapeInsets: boolean,
   displayMode: DisplayMode | undefined,
+  /** Fits an icon-mode title beside the corner lane. */
+  fitTitle: TitleFitter,
 ): string[] {
   const children: string[] = [];
   // Icon mode gives every card the same fixed width (ICON_CARD_WIDTH), so the
@@ -210,8 +217,8 @@ export function renderDefaultText(
   // Shape-aware content box (#2366 proposal F): insets are content-safe
   // boundaries, clearance per side is max(padding, inset), and the stack
   // centres on the clearance box — exactly the box measureNode reserved —
-  // so a cylinder's text sits below the top ellipse and a user card's text
-  // centres on the card, not the bounding box.
+  // so the text of a card with a medallion sits below it and centres on the
+  // card, not the bounding box.
   const insets = applyShapeInsets ? shapeInsetsOf(style, node.width, node.height) : ZERO_INSETS;
   const clearLeft = Math.max(NODE_PADDING_X, insets.left);
   const clearRight = Math.max(NODE_PADDING_X, insets.right);
@@ -262,12 +269,16 @@ export function renderDefaultText(
       },
       escapeXml(
         iconMode
-          ? truncateToWidth(
-              node.label,
-              iconTextWidth,
-              ICON_LABEL_CHAR_WIDTH * labelScale,
-              ICON_LABEL_CJK_WIDTH * labelScale,
-            )
+          ? fitTitle({
+              label: node.label,
+              x: textX,
+              y: textY,
+              anchor: "middle",
+              fontSize,
+              maxWidth: iconTextWidth,
+              charWidth: ICON_LABEL_CHAR_WIDTH * labelScale,
+              cjkWidth: ICON_LABEL_CJK_WIDTH * labelScale,
+            })
           : node.label,
       ),
     ),

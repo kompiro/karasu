@@ -24,9 +24,10 @@ organization Org {
 }
 `,
   "admin.krs": `system Admin {
-  user Buyer {}
+  user Buyer { label "Buying desk" }
   service Api {
     domain Audit {}
+    domain Buyer {}
   }
   Buyer -> Api
 }
@@ -73,12 +74,24 @@ test("Ctrl/Cmd+click opens the file and the line of the card's own node", async 
   await expect(activeLine(page)).toHaveText("3");
 });
 
+// The user shares its id with a domain of the opened service (#4345).
+const buyer = (page: Page) =>
+  page.locator('.preview-column svg [data-source-node-path="Admin.Buyer"]');
+
 test("Ctrl/Cmd+click on the user outside an opened service opens its file", async ({ page }) => {
   await card(page, "Admin.Api").click({ position: { x: 4, y: 4 } });
-  await expect(card(page, "Admin.Api.Audit")).toBeVisible();
-  await page
-    .locator('.preview-column svg [data-node-id="Buyer"]')
-    .click({ modifiers: ["ControlOrMeta"] });
+  await expect(card(page, "Admin.Api.Buyer")).toBeVisible();
+  await buyer(page).click({ modifiers: ["ControlOrMeta"] });
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("Buyer");
+  await expect(activeLine(page)).toHaveText("2");
+});
+
+test("a click on that user opens its details, whose jump opens its file", async ({ page }) => {
+  await card(page, "Admin.Api").click({ position: { x: 4, y: 4 } });
+  await buyer(page).click();
+  const panel = page.locator(".node-detail-panel");
+  await expect(panel).toContainText("Buying desk");
+  await panel.getByRole("button", { name: /Jump to editor/ }).click();
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("Buyer");
   await expect(activeLine(page)).toHaveText("2");
 });

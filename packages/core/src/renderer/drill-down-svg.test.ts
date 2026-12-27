@@ -45,6 +45,15 @@ system ECommerce {
 }
 `;
 
+/** The rules that hide every level but the one a fragment opens, or the root without one. */
+function expectLevelRules(svg: string): void {
+  expect(svg).toContain(".krs-view:not(.krs-root-level):not(:target) { display: none; }");
+  expect(svg).toContain(".krs-view:has(> .krs-anchor:target) { display: block; }");
+  expect(svg).toContain(
+    "svg:has(.krs-view:target, .krs-anchor:target) .krs-root-level:not(:target):not(:has(> .krs-anchor:target)) { display: none; }",
+  );
+}
+
 describe("buildDrillDownSvg", () => {
   it("returns placeholder for empty source", () => {
     const krsFile = Parser.parse("system Empty {}").value;
@@ -155,11 +164,7 @@ system ECPlatform {
     const krsFile = Parser.parse(TWO_LEVEL).value;
     const { svg } = buildDrillDownSvg(krsFile);
 
-    expect(svg).toContain(".krs-view { display: none; }");
-    expect(svg).toContain(
-      ".krs-view:target, .krs-view:has(> .krs-anchor:target) { display: block; }",
-    );
-    expect(svg).toContain(".krs-root-level { display: block; }");
+    expectLevelRules(svg);
   });
 
   it("each level has its own viewBox nested svg", () => {
@@ -171,6 +176,52 @@ system ECPlatform {
     // At least two viewBox values (root + OrderService level)
     expect(matches.length).toBeGreaterThanOrEqual(2);
   });
+});
+
+// #4354: a bundle asked only the first system whether there was anything to draw.
+describe("system bundles when the first system is empty", () => {
+  const BUILDERS = [
+    ["buildDrillDownSvg", buildDrillDownSvg],
+    ["buildAllLayersSvg", buildAllLayersSvg],
+    ["buildAllViewsSvg", buildAllViewsSvg],
+  ] as const;
+  const LATER = "service Web { domain Orders { usecase Place {} } }";
+  const MODELS = [
+    ["a later system", `system Legacy {}\nsystem Shop { ${LATER} }`],
+    ["a second block of the same id", `system Legacy {}\nsystem Legacy { ${LATER} }`],
+    ["a top-level service", `system Legacy {}\n${LATER}`],
+  ] as const;
+
+  it.each(
+    BUILDERS.flatMap(([name, build]) => MODELS.map(([m, krs]) => [name, m, build, krs] as const)),
+  )("%s draws every level of %s", (_name, _model, build, krs) => {
+    const { svg } = build(Parser.parse(krs).value);
+    expect(svg).not.toContain("No diagram");
+    for (const id of ["Web", "Orders", "Place"]) expect(svg).toContain(`data-node-id="${id}"`);
+  });
+
+  it.each([BUILDERS[0], BUILDERS[2]])("%s links to levels it holds", (_name, build) => {
+    const { svg } = build(Parser.parse(MODELS[0][1]).value);
+    const ids = new Set([...svg.matchAll(/<g id="(krs-[^"]+)"/g)].map((m) => m[1]));
+    const links = [...svg.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]);
+    expect(links).toEqual(expect.arrayContaining(["krs-system-Web", "krs-system-Orders"]));
+    expect(links.filter((link) => !ids.has(link))).toEqual([]);
+  });
+
+  it("buildAllViewsSvg opens on the System tab, ahead of the other views", () => {
+    const krs = `${MODELS[0][1]}\norganization O { team T {} }`;
+    const { svg } = buildAllViewsSvg(Parser.parse(krs).value);
+    expect(opensOn(svg)).toEqual({ panes: ["system"], activeTab: "system" });
+    expect(svg).toMatch(/<a [^>]*href="#krs-system-root"[^>]*><g class="krs-tab krs-tab--system">/);
+  });
+
+  it.each(BUILDERS)(
+    "%s still says there is no diagram when every system is empty",
+    (_name, build) => {
+      const { svg } = build(Parser.parse("system A {}\nsystem B {}").value);
+      expect(svg).toContain("No diagram");
+    },
+  );
 });
 
 describe("buildDrillDownSvg with top-level services", () => {
@@ -407,11 +458,7 @@ organization Acme {
     const krsFile = Parser.parse(ORG_TWO_LEVEL).value;
     const { svg } = buildDrillDownSvgOrg(krsFile);
 
-    expect(svg).toContain(".krs-view { display: none; }");
-    expect(svg).toContain(
-      ".krs-view:target, .krs-view:has(> .krs-anchor:target) { display: block; }",
-    );
-    expect(svg).toContain(".krs-root-level { display: block; }");
+    expectLevelRules(svg);
   });
 });
 
@@ -979,11 +1026,7 @@ system ECommerce {
     const krsFile = Parser.parse(SYSTEM_ONLY).value;
     const { svg } = buildAllViewsSvg(krsFile);
 
-    expect(svg).toContain(".krs-view { display: none; }");
-    expect(svg).toContain(
-      ".krs-view:target, .krs-view:has(> .krs-anchor:target) { display: block; }",
-    );
-    expect(svg).toContain(".krs-root-level { display: block; }");
+    expectLevelRules(svg);
   });
 
   it("outer SVG has numeric width and height attributes", () => {

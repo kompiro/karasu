@@ -256,20 +256,17 @@ export function AppShell({
   const canJump = onRevealNode !== undefined || !hideEditor;
   const jumpToDefinition = useCallback(
     (nodeId: string, nodePath?: string | null) => {
-      const path = declaredPathOfCard(
-        { activeView, viewPath, nodeId, nodePath },
-        nodeFileIndexByPath,
-      );
+      const path = declaredPathOfCard({ activeView, nodePath }, nodeFileIndexByPath);
       if (!onRevealNode) {
         void handleJumpToEditor(nodeId, path);
         return;
       }
       const filePath = fileOfNode(nodeId, path) ?? currentFilePath;
-      if (filePath) onRevealNode(nodeId, filePath, path);
+      // The id of a ghost's card may be a key (#4038, #4345).
+      if (filePath) onRevealNode(path?.segments.at(-1) ?? nodeId, filePath, path);
     },
     [
       activeView,
-      viewPath,
       nodeFileIndexByPath,
       onRevealNode,
       handleJumpToEditor,
@@ -282,7 +279,8 @@ export function AppShell({
     highlight: hostHighlight,
     highlightedNodeId,
     highlightedNodePath,
-    viewResets,
+    highlightAttribute,
+    appResets: viewResets + autoSwitches,
     nodeFileIndexByPath,
     orgFileIndexByPath,
     systems: views.system.resolvedSystems,

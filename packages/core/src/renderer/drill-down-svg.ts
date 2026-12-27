@@ -3,6 +3,7 @@ import type { ResolvedStyleWarning, StyleSheet } from "../types/style.js";
 import type { Warning } from "../types/warnings.js";
 import type { DisplayMode } from "./layout-types.js";
 import { VIEW_TYPES } from "./bundle-views.js";
+import { backButtonCss, renderBackButton } from "./back-button.js";
 import {
   VIEW_TARGET_CSS,
   assembleTabbedBundle,
@@ -27,7 +28,7 @@ import {
 } from "./group-labels.js";
 import { orgDrillCallbacks } from "./org-drill.js";
 import { renderDeploy } from "./deploy-renderer.js";
-import { escapeXml } from "./svg-builder.js";
+import { XLINK_NS_ATTR, escapeXml } from "./svg-builder.js";
 import { pageStyles, resolveStyles } from "../resolver/style-resolver.js";
 import { collectModelWarnings, resolvedStyleWarningToWarning } from "../resolver/model-warnings.js";
 import {
@@ -36,6 +37,7 @@ import {
   buildNoDiagramSvg,
   buildLegendRenderOptions,
   systemDrillChildren,
+  systemViewHasNodes,
   type LegendRenderOptions,
   type SvgResult,
   type AllViewsSvgResult,
@@ -49,14 +51,8 @@ import "../renderer/shapes.js"; // ensure built-in shapes are registered
 function buildDrillDownCss(palette: DiagramPalette): string {
   return `
   ${VIEW_TARGET_CSS}
-  .krs-back-button rect { fill: ${palette.border}; stroke: ${palette.textMuted}; stroke-width: 1; }
-  .krs-back-button text { fill: ${palette.textPrimary}; font-family: sans-serif; font-size: 13px; }
-  .krs-back-button { cursor: pointer; }
+  ${backButtonCss(palette)}
 `.trim();
-}
-
-function renderBackButton(parentAnchor: string): string {
-  return `<a href="#${parentAnchor}" tabindex="0"><g class="krs-back-button" transform="translate(20, 10)"><rect x="0" y="0" width="80" height="26" rx="4"/><text x="40" y="17" text-anchor="middle">&#x2190; Back</text></g></a>`;
 }
 
 // ─── Drill-down SVG (CSS :target navigation) ───────────────────────────────
@@ -110,7 +106,7 @@ export function buildDrillDownSvg(
   // One extractor per build: the model is fixed for the whole walk (#2759).
   const extract = createViewExtractor(effectiveSystems, [], [], physicalTargetsOf(krsFile));
   const rootSlice = extract([]);
-  if (rootSlice.childNodes.length === 0) {
+  if (!systemViewHasNodes(rootSlice)) {
     return {
       svg: buildNoDiagramSvg(emptyStateLabels, true, theme),
       diagnostics: [],
@@ -184,7 +180,7 @@ export function buildDrillDownSvg(
   levels.push(...entityLevels);
 
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${levels.map((l) => l.element).join("")}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" ${XLINK_NS_ATTR} width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${levels.map((l) => l.element).join("")}</svg>`,
     diagnostics,
   };
 }
@@ -295,7 +291,7 @@ export function buildDrillDownSvgOrg(
   );
 
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${levels.map((l) => l.element).join("")}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" ${XLINK_NS_ATTR} width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${levels.map((l) => l.element).join("")}</svg>`,
     diagnostics,
   };
 }
@@ -541,8 +537,7 @@ export function buildAllViewsSvg(
   // Shared by the system levels and the entity levels: both anchor on a node
   // id and resolve the same way in the SPA (#2933).
   const anchorOwners = bundleAnchorOwners(krsFile, extract, diagnostics);
-  const systemRootSlice = extract([]);
-  if (systemRootSlice.childNodes.length > 0) {
+  if (systemViewHasNodes(extract([]))) {
     const pages = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
     styleWarningPasses.push(pages.warnings);
     const ownerIndex = krsFile.ownerTeamKeys ?? new Map();

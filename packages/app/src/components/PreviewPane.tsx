@@ -16,12 +16,13 @@ import type {
   CategoryId,
 } from "@karasu-tools/core";
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
-import { jumpTargetOf } from "../utils/node-card.js";
+import { detailsPathOf, jumpTargetOf, ownIdOf } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 import { EdgeDetailPanel, type SingleEdgeDetail } from "./EdgeDetailPanel.js";
 import { EdgeContextMenu } from "./EdgeContextMenu.js";
+import { CARD_EDGE } from "./focus-canvas/edge-selectors.js";
 import { FocusCanvas } from "./focus-canvas/FocusCanvas.js";
 import { canFocus, readFocusSource, relationsCount, type Focus } from "./focus-canvas/build.js";
 import { useCommand } from "../keyboard/use-command.js";
@@ -353,13 +354,12 @@ export function PreviewPane({
 
   const openDetailPanel = useCallback(
     (nodeId: string, target: Element) => {
-      // A ghost has no details here; its bare id may be another node's (#2935).
-      const anchor = target.hasAttribute("data-source-node-path") ? null : calcAnchor(target);
-      if (!anchor) return setDetailPanel(null);
-      const nodePath = target.getAttribute("data-node-path");
+      const nodePath = detailsPathOf(target, nodeMetadataByPath);
+      const anchor = nodePath === undefined ? null : calcAnchor(target);
+      if (nodePath === undefined || !anchor) return setDetailPanel(null);
       setDetailPanel({ kind: "node", nodeId, nodePath, ...anchor });
     },
-    [calcAnchor],
+    [calcAnchor, nodeMetadataByPath],
   );
 
   const handleMouseUp = useCallback(
@@ -423,10 +423,9 @@ export function PreviewPane({
       }
 
       // Any other edge opens the focus canvas on it (#3031): its two cards and
-      // every edge between them, labels in full. An aggregated edge whose
-      // label is the panel's click target keeps the panel, wherever on the
-      // edge the click lands.
-      const focusEdge = target.closest(".krs-edge[data-edge-from][data-edge-to]");
+      // every edge between them, labels in full. An aggregated edge whose label
+      // is the panel's click target keeps the panel, wherever the click lands.
+      const focusEdge = target.closest(CARD_EDGE);
       if (focusEdge && !focusEdge.querySelector("[data-domain-edges]")) {
         const opened = openFocus({
           kind: "edge",
@@ -624,14 +623,7 @@ export function PreviewPane({
   // diagram is re-injected exactly when `svg` changes (#2789). The highlight
   // hook below lists `svg` for the same reason, so the two move together.
 
-  useNodeHighlight(
-    svgRef,
-    svg,
-    highlightedNodeId,
-    highlightAttribute,
-    highlightedNodePath,
-    viewPath,
-  );
+  useNodeHighlight(svgRef, svg, highlightedNodeId, highlightAttribute, highlightedNodePath);
 
   const closeFocus = useCallback(() => {
     setFocusTrail([]);
@@ -654,12 +646,13 @@ export function PreviewPane({
     [panelNodeId, svg, openFocus],
   );
 
-  const nodePanelMetadata =
-    detailPanel?.kind === "node"
-      ? ((detailPanel.nodePath !== null
-          ? nodeMetadataByPath.get(detailPanel.nodePath)
-          : undefined) ?? nodeMetadata.get(detailPanel.nodeId))
-      : undefined;
+  // Of a card with a path, only what is under that path: the bare id may be another node's.
+  const ofPanelNode = <T,>(byPath?: Map<string, T>, byId?: Map<string, T>): T | undefined => {
+    if (detailPanel?.kind !== "node") return undefined;
+    const { nodePath, nodeId } = detailPanel;
+    return nodePath === null ? byId?.get(nodeId) : byPath?.get(nodePath);
+  };
+  const nodePanelMetadata = ofPanelNode(nodeMetadataByPath, nodeMetadata);
 
   return (
     <div
@@ -711,20 +704,17 @@ export function PreviewPane({
             anchorX={detailPanel.anchorX}
             anchorY={detailPanel.anchorY}
             onClose={() => setDetailPanel(null)}
-            onNavigateToDeploy={onDeployButtonClick}
+            onNavigateToDeploy={
+              onDeployButtonClick &&
+              ((id) => onDeployButtonClick(ownIdOf(id, detailPanel.nodePath)))
+            }
             onNavigateToOrg={onTeamButtonClick}
             onJumpToEditor={
               onJumpToEditor
                 ? () => onJumpToEditor(detailPanel.nodeId, detailPanel.nodePath)
                 : undefined
             }
-            annotationDiff={
-              (
-                (detailPanel.nodePath !== null
-                  ? nodeDiffByPath?.get(detailPanel.nodePath)
-                  : undefined) ?? nodeDiff?.get(detailPanel.nodeId)
-              )?.changes?.annotations
-            }
+            annotationDiff={ofPanelNode(nodeDiffByPath, nodeDiff)?.changes?.annotations}
             relations={panelRelations}
           />
         )}
