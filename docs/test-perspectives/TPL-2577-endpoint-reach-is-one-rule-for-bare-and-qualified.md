@@ -15,7 +15,7 @@ known_consumers:
 discovered_from:
   - issue: "#2577"
   - root_cause_adr: "ADR-2075"
-  - root_cause_file: "packages/core/src/resolver/warnings.ts"
+  - root_cause_file: "packages/core/src/resolver/edge-scope-warnings.ts"
 related_to:
   - TPL-2088
   - TPL-1503

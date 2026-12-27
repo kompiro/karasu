@@ -14,7 +14,7 @@ scope:
   concerns: [deployment, security]
 assumptions:
   - "symbol: packages/nest/src/auth/allowlist.ts :: signInAllowlist"
-  - "grep: packages/nest/wrangler.toml :: NEST_SIGN_IN_ALLOWLIST = \"[0-9]"
+  - "grep: packages/nest/cloudflare.config.ts :: NEST_SIGN_IN_ALLOWLIST: bindings\\.text\\(\"[0-9]"
   - "file: docs/policy/nest-data-handling.md"
 ---
 

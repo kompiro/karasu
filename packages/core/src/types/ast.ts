@@ -70,7 +70,7 @@ export const OWNABLE_KIND_SET: ReadonlySet<string> = new Set(OWNABLE_LOGICAL_KIN
  * `client` for both `realizes` and `owns`, and ADR-1632 decided infra for
  * `realizes` only. Single source of
  * truth for the kind question, which one check asks: `invalid-owns`
- * (`resolver/warnings.ts`). Its sibling `owns-target-not-found` used to read this
+ * (`resolver/realizes-owns-warnings.ts`). Its sibling `owns-target-not-found` used to read this
  * set too, and drifted from it on infra until Issue #2408 — but since #2442 that
  * check no longer asks about kinds at all: existence means "a node with this id
  * exists", so it accepts any declared node and leaves every kind refusal here.
@@ -98,7 +98,7 @@ export const OWNS_TARGET_KIND_SET: ReadonlySet<string> = new Set(OWNS_TARGET_KIN
  * ADR-1720 decided `client` for both), but their answer is one list, and a
  * second literal spelling of one list is the TPL-1720 hazard: `realizes` has
  * two readers — the ambiguity check in `parser/reference-validation.ts` and
- * the existence check in `resolver/warnings.ts` — and a fourth infra kind
+ * the existence check in `resolver/realizes-owns-warnings.ts` — and a fourth infra kind
  * would have had to be remembered in each. Several readers sharing one
  * constant is what that TPL asks for. Split the alias into its own array only
  * when an ADR makes a kind ownable but not realizable, so the divergence is

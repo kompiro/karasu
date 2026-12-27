@@ -1,13 +1,21 @@
 // Checks about client nodes: one client's own lines compared, and the
-// clients a service delivers. Kept apart from `warnings.ts` so it stays inside
-// its line budget.
+// clients a service delivers.
 
 import type { KrsFile, KrsNode } from "../types/ast.js";
 import type { Warning } from "../types/warnings.js";
 import { targetsMayBeImported } from "./import-coupled.js";
 
+/** Clients that repeat themselves, and `delivers` targets that are no client. */
+export function clientWarnings(file: KrsFile): Warning[] {
+  return [
+    ...detectDeliversTargetNotClient(file),
+    ...detectDuplicateClientCapabilities(file),
+    ...detectDuplicateClientResourceIds(file),
+  ];
+}
+
 /** A client declares the same capability name twice. */
-export function detectDuplicateClientCapabilities(file: KrsFile): Warning[] {
+function detectDuplicateClientCapabilities(file: KrsFile): Warning[] {
   const warnings: Warning[] = [];
   const visit = (node: KrsNode): void => {
     if (node.kind === "client") {
@@ -39,7 +47,7 @@ export function detectDuplicateClientCapabilities(file: KrsFile): Warning[] {
  * nodes are separate nodes (KRS018 / KRS030), and their clash is
  * `resource-target-ambiguous` at the reference.
  */
-export function detectDuplicateClientResourceIds(file: KrsFile): Warning[] {
+function detectDuplicateClientResourceIds(file: KrsFile): Warning[] {
   const warnings: Warning[] = [];
   const visit = (node: KrsNode): void => {
     if (node.kind === "client") {
@@ -66,7 +74,7 @@ export function detectDuplicateClientResourceIds(file: KrsFile): Warning[] {
 }
 
 /** A service `delivers` a target that is not a client in the model. */
-export function detectDeliversTargetNotClient(file: KrsFile): Warning[] {
+function detectDeliversTargetNotClient(file: KrsFile): Warning[] {
   if (targetsMayBeImported(file)) return [];
   const clientIds = new Set<string>();
   const services: KrsNode[] = [];

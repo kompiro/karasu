@@ -11,8 +11,8 @@ scope:
   packages: [core, app, i18n]
 assumptions:
   - "grep: packages/core/src/types/ast.ts :: facetIndex"
-  - "grep: packages/core/src/resolver/warnings.ts :: tag-not-builtin"
-  - "grep: packages/core/src/resolver/warnings.ts :: detectStyleSelectorsNotBuiltin"
+  - "grep: packages/core/src/resolver/vocabulary-warnings.ts :: tag-not-builtin"
+  - "grep: packages/core/src/resolver/vocabulary-warnings.ts :: detectStyleSelectorsNotBuiltin"
   - "file: packages/core/src/renderer/facet-overview.ts"
   - "file: docs/spec/syntax.md"
 ---

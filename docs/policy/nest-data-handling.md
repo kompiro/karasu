@@ -197,7 +197,7 @@ OGP 画像のキャッシュはこの削除の対象ではない。削除の後�
 
 運用者自身が使うことはこの条件に含まれない。第三者の個人データも第三者の投稿も
 生じないためである。「運用者以外に開かない」は文書だけでなく**コードで守られている**:
-サインインは `packages/nest/wrangler.toml` の `NEST_SIGN_IN_ALLOWLIST` に載った
+サインインは `packages/nest/cloudflare.config.ts` の `NEST_SIGN_IN_ALLOWLIST` に載った
 GitHub の数値 user id にだけ許され、それ以外はアカウント記録を書く前に拒否される
 （[#2969](https://github.com/kompiro/karasu/issues/2969)）。
 **このリストに運用者以外の id を足すことが「開く」ことであり**、その変更はこの節が
