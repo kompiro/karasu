@@ -171,6 +171,7 @@ function extractRootSystemView(
   const { expandedServices, expandedSet } = resolveExpandedServices(
     allChildren,
     expandedContainers,
+    ctx.ghostKeys?.expandable,
   );
   const cardIdOf = domainCardIds(allChildren, expandedServices, ctx.ghostKeys);
 

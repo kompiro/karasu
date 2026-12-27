@@ -1,6 +1,7 @@
 import type { KrsFile, SystemNode } from "../types/ast.js";
 import { physicalTargetsOf } from "../spec/infra-index.js";
 import { nodeId } from "./anchored-edges.js";
+import { resolveExpandedServices } from "./expanded-services.js";
 import { createGhostKeys } from "./ghost-key.js";
 import { withUnassignedSystem } from "./unassigned-system.js";
 import { extractView } from "./view-extract.js";
@@ -52,10 +53,16 @@ export function extractComparedViews(
   // side too, so both sides build that frame from the same system the same way
   // and the diff pairs it by id (#3126, TPL-3126).
   const beforeOrdered = withPrimaryFirst(beforeSystems, afterSystems[0]?.id);
-  const ghostKeys = createGhostKeys([
-    ...cardIdsAt(beforeOrdered, path),
-    ...cardIdsAt(afterSystems, path),
+  const expandable = [beforeOrdered, afterSystems].flatMap((systems) => [
+    ...resolveExpandedServices(
+      systems[0]?.children ?? [],
+      expandedContainers,
+    ).expandedServices.keys(),
   ]);
+  const ghostKeys = createGhostKeys(
+    [...cardIdsAt(beforeOrdered, path), ...cardIdsAt(afterSystems, path)],
+    new Set(expandable),
+  );
   const sliceOf = (systems: SystemNode[], file: KrsFile) =>
     extractView(systems, path, [], [], expandedContainers, physicalTargetsOf(file), ghostKeys);
 

@@ -39,9 +39,18 @@ export interface GhostKeys {
   readonly users: Map<string, string>;
   /** The key of each domain of a service expanded in place, by its path (#4383). */
   readonly domains: Map<string, string>;
+  /**
+   * In a compare, the services either side can expand in place. The other side may
+   * have the service with no domain left: it is expanded there too, so the canvas has
+   * its frame alone and not a card beside the frame (#4383).
+   */
+  readonly expandable: ReadonlySet<string>;
 }
 
 /** Keys for one canvas, on which cards with `cardIds` are drawn too. */
-export function createGhostKeys(cardIds: Iterable<string> = []): GhostKeys {
-  return { taken: new Set(cardIds), users: new Map(), domains: new Map() };
+export function createGhostKeys(
+  cardIds: Iterable<string> = [],
+  expandable: ReadonlySet<string> = new Set(),
+): GhostKeys {
+  return { taken: new Set(cardIds), users: new Map(), domains: new Map(), expandable };
 }

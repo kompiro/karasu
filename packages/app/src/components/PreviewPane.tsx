@@ -24,7 +24,8 @@ import type { DetailPanelState } from "./detail-panel-state.js";
 import { EdgeContextMenu } from "./EdgeContextMenu.js";
 import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./focus-canvas/edge-selectors.js";
 import { FocusCanvas } from "./focus-canvas/FocusCanvas.js";
-import { readFocusSource, relationsCount, type Focus } from "./focus-canvas/build.js";
+import { readFocusSource, relationsCount } from "./focus-canvas/build.js";
+import type { Focus } from "./focus-canvas/focus-types.js";
 import { cardKeyAt, useFocusTrail } from "./focus-canvas/use-focus-trail.js";
 import { useCommand } from "../keyboard/use-command.js";
 import {

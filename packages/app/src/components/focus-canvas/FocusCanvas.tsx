@@ -11,7 +11,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { InjectedHtml } from "../InjectedHtml.js";
 import { useTranslation } from "../../i18n/index.js";
-import { buildFocusCanvas, type Focus, type FocusSource } from "./build.js";
+import { buildFocusCanvas } from "./build.js";
+import type { Focus, FocusSource } from "./focus-types.js";
 import type { Visit } from "./use-focus-trail.js";
 
 /** Text on the canvas that a press selects instead of panning: edge labels and what the cards say. */

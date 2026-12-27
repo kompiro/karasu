@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
-import { canFocus, readFocusSource, type Focus, type FocusSource } from "./build.js";
+import { parseNodePathRefId } from "@karasu-tools/core";
+import { canFocus, readFocusSource } from "./build.js";
+import type { Focus, FocusSource } from "./focus-types.js";
 
 /** A canvas the reader opened, with the path of each card it is about. */
 export interface Visit {
@@ -8,16 +10,28 @@ export interface Visit {
   paths: ReadonlyMap<string, string>;
 }
 
+/** Whether two paths differ only in the system: it is renamed, or wrapped around the nodes. */
+function sameBelowSystem(a: string, b: string): boolean {
+  const [short, long] = [a, b]
+    .map((path) => parseNodePathRefId(path))
+    .sort((x, y) => x.length - y.length);
+  const below = long.slice(1);
+  const other = short.length === long.length ? short.slice(1) : short;
+  return below.length === other.length && below.every((id, i) => id === other[i]);
+}
+
 /**
  * The key of the card at `path` on this diagram. A key holds for one diagram only: a
  * domain of an expanded service has its id or a longer key, by what else is drawn
  * (#4383). `key` itself where no path is known; the path, which no card is called by,
- * where the card is gone and its key may be another card's now.
+ * where the card is gone and another node has its key now.
  */
 export function cardKeyAt(source: FocusSource, path: string | null | undefined, key: string) {
-  if (!path || source.cards.get(key)?.path === path) return key;
-  for (const card of source.cards.values()) if (card.path === path) return card.id;
-  return source.cards.get(key)?.path ? path : key;
+  if (!path) return key;
+  const found = source.keyOfPath.get(path);
+  if (found !== undefined) return found;
+  const now = source.cards.get(key)?.path;
+  return !now || sameBelowSystem(path, now) ? key : path;
 }
 
 const keysOf = (focus: Focus) => (focus.kind === "node" ? [focus.id] : [focus.from, focus.to]);

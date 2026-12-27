@@ -76,14 +76,20 @@ type: product
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `names a removed domain by its own path`
 
-- [x] AT-K: 比較モードで、削除された service と domain は service の枠の中に描かれ、service への線も残る。モデル全体を消しても、domain は削除として示される
+- [x] AT-K: 比較モードで、図の system が 1 つなら、削除された domain は service の枠の中に描かれ、削除された service への線も残る。domain がすべて増えた、または減った service は、枠だけで描かれる。system が 2 つのモデルをすべて消しても、domain は削除として示される
 
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `keeps the frame of a removed service, for its domains and the lines to it`
+  >
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `draws a service that %s all its domains as its frame alone`
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `holds a removed domain in the frame of its service`
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `marks the domains removed when the whole model of two systems is`
 
-- [x] AT-L: Relations とパネルを開いたまま、ほかの service を展開しても、同じ id の user を足しても、見ているノードは入れ替わらない
+- [x] AT-L: Relations とパネルを開いたまま、ほかの service を展開しても、同じ id の user を足しても、見ているノードは入れ替わらない。system の名前を変えても開いたままで、別の system に同じ id のカードがあっても、パネルのボタンが出る
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `stays on its node when a new card takes the node's key (#4383)`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `stays on its node when the system is renamed or wrapped around it (#4383)`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `offers Relations for a card with the id of one in another system (#4383)`

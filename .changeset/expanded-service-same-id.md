@@ -3,9 +3,9 @@
 "karasu": patch
 ---
 
-A service expanded in place on the system view may now hold a domain whose id is taken by the service itself, by a user, by a service beside it, or by a domain of another expanded service (#4383). Every card is drawn, where one of the two used to be missing, and each line ends on the element the model names: a line to the service ends on its frame, not on the domain. Relations, the detail panel and the facet overlay tell the two apart as well, and compare mode names such a domain by its own path. In the SVG, such a card has a `data-node-key` attribute beside its `data-node-id`, and its lines have `data-edge-from-key` or `data-edge-to-key`; no other card or line has these attributes.
+In a model with one system, a service expanded in place on the system view may now hold a domain whose id is taken by the service itself, by a user, by a service beside it, or by a domain of another expanded service (#4383). Every card is drawn, where one of the two used to be missing, and each line ends on the element the model names: a line to the service ends on its frame, not on the domain. Relations, the detail panel and the facet overlay tell the two apart as well, and compare mode names such a domain by its own path. In the SVG, such a card has a `data-node-key` attribute beside its `data-node-id`, and its lines have `data-edge-from-key` or `data-edge-to-key`; no other card or line has these attributes.
 
 Two more fixes for an expanded service:
 
 - In a model without a `system` block, expanding a service draws its frame, the lines to it and the ⊖ button. Before, the lines disappeared and the service could not be collapsed from the diagram.
-- In compare mode, a removed service or domain is drawn in the frame of its service, not loose beside it.
+- In compare mode, where the two sides have the same one system, a removed domain is drawn in the frame of its service, not loose beside it. A service that lost or gained all its domains is drawn as its frame, and no longer as an added or removed service as well.

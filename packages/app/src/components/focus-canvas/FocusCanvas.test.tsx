@@ -613,6 +613,46 @@ describe("keyboard and touch routes into the focus canvas (#3057)", () => {
     expect(lanes(panel.container)).toEqual(["inB"]);
   });
 
+  const relationsButton = (root: HTMLElement) =>
+    [...root.querySelectorAll(".node-detail-panel button")].find((b) =>
+      b.textContent?.startsWith("⇄ Relations"),
+    );
+
+  it("offers Relations for a card with the id of one in another system (#4383)", () => {
+    const { svg } = compile(`system Shop {
+  service Api {}
+  service Web { Web -> Api "s" }
+}
+system Admin {
+  service Api {}
+  service Ops { Ops -> Api "a" }
+}`);
+    for (const path of ["Shop.Api", "Admin.Api"]) {
+      const { container: root } = render(
+        <PreviewPane
+          svg={svg}
+          diagnostics={[]}
+          nodeMetadata={new Map([["Api", { ...identityMetadata, label: "Api" }]])}
+        />,
+      );
+      click(root, root.querySelector(`.preview-container svg [data-node-path="${path}"] rect`)!);
+      expect(relationsButton(root)?.textContent).toBe("⇄ Relations 2");
+      cleanup();
+    }
+  });
+
+  it("stays on its node when the system is renamed or wrapped around it (#4383)", async () => {
+    const services = `service Order {}
+  service Web { Web -> Order "buys" }`;
+    const { container: root, rerender } = render(pane(compile(services).svg));
+    await openNode(root, "Order");
+    for (const id of ["Shop", "Shops"]) {
+      rerender(pane(compile(`system ${id} {\n${services}\n}`).svg));
+      expect(title(root)).toBe("Order");
+      expect(root.querySelectorAll(".focus-canvas__lane")).toHaveLength(1);
+    }
+  });
+
   it("offers Relations in the node detail panel, which a tap opens", async () => {
     // The app draws each card's ⓘ (`nodeControls`); a tap on it opens the panel.
     const withControls = compile(dense, {

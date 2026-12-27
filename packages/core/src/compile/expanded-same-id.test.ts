@@ -286,6 +286,24 @@ system Shop {
     }
   });
 
+  it.each([
+    ["lost", "removed"],
+    ["gained", "added"],
+  ])("draws a service that %s all its domains as its frame alone", (_, state) => {
+    const withDomain = `
+system Shop {
+  user U {}
+  service Order { domain Order {} }
+  U -> Order "buys"
+}`;
+    const without = withDomain.replace("domain Order {}", "");
+    const sides = state === "removed" ? [withDomain, without] : [without, withDomain];
+    const { states, paths, edges } = compared(sides[0], sides[1]);
+    expect(states).toEqual({ "Shop.U": "unchanged", "Shop.Order.Order": state });
+    expect(paths).toEqual(["Shop.Order.Order", "Shop.U"]);
+    expect(edges.map((e) => [e.from, e.to])).toEqual([["U", "Order"]]);
+  });
+
   it("holds a removed domain in the frame of its service", () => {
     const before = "system Shop { service Order { domain Gone {} domain Kept {} } }";
     const views = extractComparedViews(

@@ -8,10 +8,10 @@ import {
   canFocus,
   edgesOf,
   readFocusSource,
-  type Box,
   type FocusDrawing,
   type Point,
 } from "./build.js";
+import type { Box } from "./focus-types.js";
 
 // The dense canvas slice A was measured on: 10 domains, 41 labelled edges,
 // 27 pairs, 14 of them with edges in both directions.

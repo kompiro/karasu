@@ -8,11 +8,13 @@ import type { ExpandedFrame, SplicedCard } from "./view-slice.js";
 /**
  * Among `allChildren`, find every service named in `expandedContainers`
  * (#1921) that actually has domain children — the ones eligible to be
- * spliced into the sibling grid as a boundary-frame band.
+ * spliced into the sibling grid as a boundary-frame band. `alsoExpandable` names the
+ * services that have them on the other side of a compare.
  */
 export function resolveExpandedServices(
   allChildren: KrsNode[],
   expandedContainers: ReadonlySet<string> | undefined,
+  alsoExpandable?: ReadonlySet<string>,
 ): { expandedServices: Map<string, KrsNode>; expandedSet: ReadonlySet<string> | undefined } {
   const expandedServices = new Map<string, KrsNode>();
   if (expandedContainers && expandedContainers.size > 0) {
@@ -20,7 +22,7 @@ export function resolveExpandedServices(
       if (
         child.kind === "service" &&
         expandedContainers.has(child.id) &&
-        child.children.some((c) => c.kind === "domain")
+        (child.children.some((c) => c.kind === "domain") || alsoExpandable?.has(child.id))
       ) {
         expandedServices.set(child.id, child);
       }
