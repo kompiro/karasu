@@ -11,6 +11,7 @@ import type { GroupBand } from "./group-layout.js";
 import { groupLabelsFor } from "./group-labels.js";
 import { foldFacetMembership } from "./facet-overlay.js";
 import { withChildAnchoredEdges } from "../view/anchored-edges.js";
+import { keyCardsOfOneId } from "./node-style.js";
 import { splicedPath, systemFrameKey, type ViewSlice } from "../view/view-slice.js";
 import { placeNodesInLayers } from "./layer-layout-logics.js";
 import { bundleCanvasEdges } from "./port-bulge.js";
@@ -548,6 +549,8 @@ export function layoutMultipleSystems(
     // where the single run saw them.
     bundleCanvasEdges(localNodes, systemEdges, portResolver(options));
   }
+
+  keyCardsOfOneId(allLayoutNodes);
 
   // Cross-system edges (#1884, #2646, #2917), after every frame is placed.
   allEdges.push(

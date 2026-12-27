@@ -609,6 +609,7 @@ describe("meta: every derivation path preserves and transforms documented attrib
 const NOT_A_DERIVATION: Record<string, string> = {
   // ghost-key.ts
   freeGhostKey: "a layout key for a ghost card; no output edge or node",
+  freeCardKey: "a key for a card whose id is taken; no output edge or node",
   createGhostKeys: "the set of keys a canvas has given out; no output edge or node",
   ghostKeyName: "spells a key for a reader; no output edge or node",
   // view-slice.ts

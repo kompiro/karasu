@@ -57,6 +57,8 @@ export interface LayoutNode {
   path?: readonly string[];
   /** Path of the node a ghost card shows, as its id may be a key (#4038): `data-source-node-path`. */
   sourcePath?: readonly string[];
+  /** What its edges call the card, where one of another system has its id (#4411): `data-node-key`. */
+  key?: string;
   label: string;
   /** Source-node tags (e.g. `external`, the collapse-stub marker). Used by the
    * renderer to detect collapsible categories and stubs (Issue #1821). */

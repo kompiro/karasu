@@ -20,20 +20,21 @@ interface Visit {
 }
 
 /**
- * Whether two paths are equal below their system: one renamed, or one wrapped around the
- * nodes. A service outside a system is no such segment: what is in another service is
- * another node.
+ * Whether the path `a` became the path `b` with its system: one renamed, put around the
+ * nodes or taken away, with the rest of the path the same. The system of `a` is then gone
+ * and that of `b` is new; else `b` is another node (#4414). A service outside a system is
+ * no such segment: what is in another service is another node.
  */
-function sameBelowSystem(a: string, inA: DrawnNodes, b: string, inB: DrawnNodes): boolean {
-  const pathA = parseNodePathRefId(a);
-  const pathB = parseNodePathRefId(b);
-  const [belowA, belowB] = [pathA, pathB].map((path, i) =>
-    (i === 0 ? inA : inB).systems.has(path[0]) ? path.slice(1) : path,
-  );
-  // One of them is in a system: outside of one, a new path is a new node.
-  const inSystem = belowA !== pathA || belowB !== pathB;
+function movedWithSystem(a: string, before: DrawnNodes, b: string, now: DrawnNodes): boolean {
+  const [pathA, pathB] = [a, b].map((path) => parseNodePathRefId(path));
+  const inSystemA = before.systems.has(pathA[0]);
+  const inSystemB = now.systems.has(pathB[0]);
+  if (!inSystemA && !inSystemB) return false;
+  if (inSystemA && now.systems.has(pathA[0])) return false;
+  if (inSystemB && before.systems.has(pathB[0])) return false;
+  const belowA = inSystemA ? pathA.slice(1) : pathA;
+  const belowB = inSystemB ? pathB.slice(1) : pathB;
   return (
-    inSystem &&
     belowA.length > 0 &&
     belowA.length === belowB.length &&
     belowA.every((id, i) => id === belowB[i])
@@ -48,7 +49,7 @@ function sameBelowSystem(a: string, inA: DrawnNodes, b: string, inB: DrawnNodes)
 export function pathNow(path: string, now: DrawnNodes, before: DrawnNodes): string | null {
   if (now.paths.has(path)) return path;
   const moved = [...now.paths].filter(
-    (p) => !before.paths.has(p) && sameBelowSystem(path, before, p, now),
+    (p) => !before.paths.has(p) && movedWithSystem(path, before, p, now),
   );
   // Renamed rather than unwrapped, when it can be either.
   const depth = parseNodePathRefId(path).length;

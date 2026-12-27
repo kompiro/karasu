@@ -7,8 +7,8 @@ export const CARD_EDGE = ".krs-edge[data-edge-from][data-edge-to]:not([data-edge
 
 /**
  * What the edges call a card: its `data-node-key` where another card or a frame has
- * its id too (a domain of a service expanded in place, #4383), else its id. The
- * Relations canvas tells cards apart by this.
+ * its id too (a domain of a service expanded in place, #4383, or a card of another
+ * system, #4411), else its id. The Relations canvas tells cards apart by this.
  */
 export const cardKeyOf = (card: Element): string | null =>
   card.getAttribute("data-node-key") ?? card.getAttribute("data-node-id");

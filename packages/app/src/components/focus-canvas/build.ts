@@ -269,8 +269,6 @@ export function readFocusSource(svgMarkup: string): FocusSource {
   const keysOfPath = new Map<string, string[]>();
   for (const g of root.querySelectorAll("[data-node-id]")) {
     const id = cardKeyOf(g);
-    // A bare id can name two cards on a multi-system root (#2917). Edges name
-    // their ends by the same bare id, so the first card is the one they meet.
     if (!id) continue;
     const nodePath = cardPathOf(g);
     keysOfPath.set(nodePath ?? id, [...(keysOfPath.get(nodePath ?? id) ?? []), id]);

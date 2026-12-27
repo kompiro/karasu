@@ -71,10 +71,8 @@ export function useDetailPanel(
     const source = readFocusSource(nodePanel.svg);
     const { cardKey, nodePath } = nodePanel;
     if (nodePath !== null && !source.keysOfPath.get(nodePath)?.includes(cardKey)) return null;
-    // A removed card may be at the path of an expanded service that took its place. The
-    // card found by the key may also be one of another system, removed or not.
-    const card = source.cards.get(cardKey);
-    if (card?.removed && card.path === nodePath) return null;
+    // A removed card may be at the path of an expanded service that took its place.
+    if (source.cards.get(cardKey)?.removed) return null;
     return { key: cardKey, relations: relationsCount(source, cardKey) };
   }, [nodePanel]);
   return { detailPanel, setDetailPanel, nodePanel, panelCard, drawn };

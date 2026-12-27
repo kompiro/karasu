@@ -311,6 +311,33 @@ system Web { service Front { Front -> Shop.Order "calls" } }`,
     expect(injected()).toMatch(/\{opacity:0\.25/);
   });
 
+  it("keeps only the lines of the hovered card lit, not of one with its id in another system", () => {
+    const system = (id: string, label: string) => `system ${id} {
+  service Api {}
+  service Web { Web -> Api "${label}" }
+}`;
+    const drawn = compile(`${system("Shop", "s")}\n${system("Admin", "a")}`, {
+      diagramType: "system",
+    });
+    if (drawn.diagramType !== "system") throw new Error("not a system diagram");
+    for (const [path, own, other] of [
+      ["Shop.Api", "s", "a"],
+      ["Admin.Api", "a", "s"],
+      ["Shop.Web", "s", "a"],
+      ["Admin.Web", "a", "s"],
+    ]) {
+      const { container: root } = render(pane(drawn.svg));
+      fireEvent.mouseOver(
+        root.querySelector(`.preview-container svg [data-node-path="${path}"] rect`)!,
+      );
+      const dimmed = dimmedBy();
+      const line = (label: string) =>
+        root.querySelector(`.preview-container svg .krs-edge[data-edge-label="${label}"]`)!;
+      expect([dimmed(line(own)), dimmed(line(other))]).toEqual([false, true]);
+      cleanup();
+    }
+  });
+
   it("walks the graph: a card moves to that node, a lane to that pair, Back returns", async () => {
     const { container: root } = render(pane());
     await openNode(root, "Identity");
@@ -639,19 +666,27 @@ describe("keyboard and touch routes into the focus canvas (#3057)", () => {
       b.textContent?.startsWith("⇄ Relations"),
     );
 
-  it("offers Relations for a card with the id of one in another system (#4383)", () => {
+  it("offers Relations for a card with the id of one in another system (#4383)", async () => {
     const model = `system Shop {
-  service Api {}
+  service Api { label "Shop's" }
   service Web { Web -> Api "s" }
 }
 system Admin {
-  service Api {}
+  service Api { label "Admin's" }
   service Ops { Ops -> Api "a" }
 }`;
-    for (const path of ["Shop.Api", "Admin.Api"]) {
+    // Each has its own line only (#4411).
+    for (const [path, name, own] of [
+      ["Shop.Api", "Shop's", "s"],
+      ["Admin.Api", "Admin's", "a"],
+    ]) {
       const { container: root } = render(paneWithDetails(model));
-      click(root, root.querySelector(`.preview-container svg [data-node-path="${path}"] rect`)!);
-      expect(relationsButton(root)?.textContent).toBe("⇄ Relations 2");
+      const card = root.querySelector(`.preview-container svg [data-node-path="${path}"] rect`)!;
+      click(root, card);
+      expect(relationsButton(root)?.textContent).toBe("⇄ Relations 1");
+      await userEvent.setup().click(relationsButton(root)!);
+      expect(title(root)).toBe(name);
+      expect([...root.querySelectorAll(".focus-canvas__lane")].map(laneText)).toEqual([own]);
       cleanup();
     }
   });
@@ -832,6 +867,34 @@ service W { W -> B "w" }`;
         rerender(previewOf(`system ${id} {\n${services}\n}`, { expanded: ["B"] }));
         expect(panel(root)).not.toBeNull();
       }
+    });
+
+    it.each([
+      ["is there already", `system Admin { service Ops {} }`],
+      ["comes with it", ""],
+    ])("closes when its node goes and another system, which %s, gets its id", async (_, other) => {
+      const was = previewOf(`${shop("Shop")}\n${other}`);
+      const now = previewOf(`system Shop { service Web {} }\n${admin}`);
+      const { container: root, rerender } = render(was);
+      openPanel(root, "Shop.Api");
+      rerender(now);
+      expect(panel(root)).toBeNull();
+      cleanup();
+
+      const second = render(was);
+      fireEvent.mouseOver(cardAt(second.container, "Shop.Api"));
+      await userEvent.setup().click(second.container.querySelector(".node-focus-pill")!);
+      expect(canvas(second.container)).not.toBeNull();
+      second.rerender(now);
+      expect(canvas(second.container)).toBeNull();
+    });
+
+    it("closes when its system goes and one that was there gets its id", () => {
+      const ops = `system Admin { service Ops {} }`;
+      const { container: root, rerender } = render(previewOf(`${shop("Shop")}\n${ops}`));
+      openPanel(root, "Shop.Api");
+      rerender(previewOf(admin));
+      expect(panel(root)).toBeNull();
     });
 
     it("does not open again, on that node or on another of its id, once its node is gone", () => {

@@ -1,7 +1,7 @@
-import { cardNodeId } from "./node-style.js";
+import { cardKey, cardNodeId } from "./node-style.js";
 import type { ResolvedStyles } from "../types/style.js";
 import type { HopMark, LayoutResult, Rect, WithheldLabel } from "./layout-types.js";
-import { renderEdge } from "./edge-routing.js";
+import { renderEdge, type EdgeEnd } from "./edge-routing.js";
 import { resolvedEdgeStyle } from "./edge-line-key.js";
 import { edgeDiffStateOf } from "./card-edge.js";
 import { resolveLabelPlacements, buildLabelInputs, labelBox } from "./label-placement.js";
@@ -190,10 +190,11 @@ export function renderEdgeLayer(
       const path = card ? (card.path ?? card.sourcePath) : expandedFramePaths.get(id);
       return facetsFor(card?.id ?? id, id, path);
     };
-    const endIdOf = (side: "from" | "to"): string => {
+    const endOf = (side: "from" | "to"): EdgeEnd => {
       const id = edgeLayout[side];
       const card = layoutResult.nodes.get(edgeLayout[`${side}Key`] ?? id);
-      return card !== undefined && card.id === id ? cardNodeId(card) : id;
+      if (card?.id !== id) return { id };
+      return { id: cardNodeId(card), key: cardKey(card) };
     };
     const edgeFacets = edgeFacetsFor(edgeLayout);
     const edgeDimmed =
@@ -211,7 +212,7 @@ export function renderEdgeLayer(
       overlay?.colorOf,
       deferredLabels.has(edgeIndex),
       markedEdges.has(edgeIndex) ? edgeIndex : undefined,
-      { from: endIdOf("from"), to: endIdOf("to") },
+      { from: endOf("from"), to: endOf("to") },
     );
     if (edgeDimmed) markState.dimmed.add(edgeIndex);
     markState.diffStates[edgeIndex] = diffState;

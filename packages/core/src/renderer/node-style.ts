@@ -4,6 +4,7 @@ import { getShapeContentInset, type ShapeInsets } from "../shapes/shape-registry
 import type { LaneInset } from "./corner-lane.js";
 import { nodeStyleKey } from "../resolver/style-resolver.js";
 import { nodePathRefId } from "../parser/node-path.js";
+import { freeCardKey } from "../view/ghost-key.js";
 
 export const ZERO_INSETS: ShapeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 
@@ -14,6 +15,25 @@ export const ZERO_INSETS: ShapeInsets = { top: 0, right: 0, bottom: 0, left: 0 }
  */
 export function cardNodeId(node: Pick<LayoutNode, "id" | "path">): string {
   return node.path?.at(-1) ?? node.id;
+}
+
+/** What the drawn edges call a card in place of its id, where another one has that id too. */
+export function cardKey(node: Pick<LayoutNode, "id" | "path" | "key">): string | undefined {
+  const key = node.key ?? node.id;
+  return key === cardNodeId(node) ? undefined : key;
+}
+
+/**
+ * Gives a key to each card whose id an earlier one of `cards` has: the nodes of two systems
+ * may share an id (#4411). The earlier card keeps its id as its key.
+ */
+export function keyCardsOfOneId(cards: ReadonlyMap<string, LayoutNode>): void {
+  const taken = new Set([...cards.values()].map((node) => node.id));
+  const seen = new Set<string>();
+  for (const node of cards.values()) {
+    if (seen.has(node.id)) node.key = freeCardKey(node.path?.slice(0, -1) ?? [], node.id, taken);
+    seen.add(node.id);
+  }
 }
 
 /** Registry name of a resolved shape (a builtin keyword or an icon URL). */

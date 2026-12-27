@@ -250,7 +250,7 @@ system Admin { service X { X -> Shop.Api "calls" } }`.replace("{ X ->", "{\n X -
       },
     );
     // The domain has the key `Shop/Api`; `Shop.Api` is the path of the service.
-    expect(svg).toContain('data-node-key="Shop/Api" data-node-path="Shop.Shop.Api"');
+    expect(svg).toContain('data-node-path="Shop.Shop.Api" data-node-key="Shop/Api"');
     const edge = groupOf(svg, 'data-edge-label="calls"');
     expect(edge).toContain('data-edge-to="Shop.Api"');
     expect(edge).not.toContain("data-edge-to-key");
@@ -439,5 +439,68 @@ describe("the SVG is the same as with a free id, but for the keys (#4383)", () =
           .replace(/ data-(node|edge-from|edge-to)-key="[^"]*"/g, "");
       expect(blind(taken)).toBe(blind(free));
     });
+  });
+});
+
+describe("two systems with a node of one id (#4411)", () => {
+  const TWO = (second: string) => `
+system Shop {
+  service Api {}
+  service Web { Web -> Api "s" }
+}
+system Admin {
+  service ${second} {}
+  service Ops { Ops -> ${second} "a" }
+}`;
+  const NONE = { expandedContainers: new Set<string>() };
+
+  it("gives the second card a key, and its own lines the same key", () => {
+    const svg = svgOf(TWO("Api"), NONE);
+    expect(groupOf(svg, 'data-node-path="Shop.Api"')).not.toContain("data-node-key");
+    const second = groupOf(svg, 'data-node-path="Admin.Api"');
+    expect(second).toContain('data-node-id="Api"');
+    expect(second).toContain('data-node-key="Admin/Api"');
+    expect(groupOf(svg, 'data-edge-label="s"')).not.toContain("-key=");
+    const line = groupOf(svg, 'data-edge-label="a"');
+    expect(line).toContain('data-edge-to="Api"');
+    expect(line).toContain('data-edge-to-key="Admin/Api"');
+    expect(line).not.toContain("data-edge-from-key");
+  });
+
+  it("adds no key where the systems share no id", () => {
+    expect(svgOf(TWO("Backend"), NONE)).not.toMatch(/data-(node|edge-from|edge-to)-key/);
+  });
+
+  it("gives the card its key at the near end of a line to another system", () => {
+    const svg = svgOf(
+      `system Shop {
+  service Api {}
+  service Pay {}
+}
+system Admin {
+  service Api { Api -> Shop.Pay "pays" }
+}`,
+      NONE,
+    );
+    const line = groupOf(svg, 'data-edge-label="pays"');
+    expect(line).toContain('data-edge-from="Api"');
+    expect(line).toContain('data-edge-from-key="Admin/Api"');
+  });
+
+  it("gives each card a key of its own when a service is expanded too", () => {
+    const svg = svgOf(
+      `system Shop {
+  user Api {}
+  service Order { domain Api {} }
+}
+system Admin {
+  service Api {}
+}`,
+    );
+    const keys = [...svg.matchAll(/data-node-id="Api"[^>]*/g)].map(
+      ([group]) => group.match(/data-node-key="([^"]+)"/)?.[1] ?? "Api",
+    );
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(3);
   });
 });

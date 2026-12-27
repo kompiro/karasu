@@ -100,6 +100,9 @@ const STROKE_DASHARRAY: Record<ResolvedEdgeStyle["strokeStyle"], string | undefi
  */
 const CASING_WIDTH = 3;
 
+/** An end of a drawn edge: the id of its node, and the key of the card where that is another. */
+export type EdgeEnd = { id: string; key?: string };
+
 /**
  * One casing per selected facet, widest first, so each is covered by the next
  * narrower one and band `i` is left showing as the annulus
@@ -170,8 +173,8 @@ export function renderEdge(
    * everywhere else so a canvas without marks renders byte-identical.
    */
   markIndex?: number,
-  /** The ids of the nodes at the two ends, where the edge calls a card by a key (#4383). */
-  endIds: { from: string; to: string } = edge,
+  /** The two ends, where the edge calls a card by a key (#4383). */
+  ends: { from: EdgeEnd; to: EdgeEnd } = { from: { id: edge.from }, to: { id: edge.to } },
 ): string {
   const { fromPoint, toPoint } = edge;
   const points: Point[] = [fromPoint, ...(edge.waypoints ?? []), toPoint];
@@ -343,10 +346,10 @@ export function renderEdge(
   return el(
     "g",
     {
-      "data-edge-from": endIds.from,
-      "data-edge-to": endIds.to,
-      "data-edge-from-key": endIds.from !== edge.from ? edge.from : undefined,
-      "data-edge-to-key": endIds.to !== edge.to ? edge.to : undefined,
+      "data-edge-from": ends.from.id,
+      "data-edge-to": ends.to.id,
+      "data-edge-from-key": ends.from.key,
+      "data-edge-to-key": ends.to.key,
       // Which end is on the frame of the service, where a card has its id too (#4345).
       "data-edge-frame-end": edge.frameEnd?.sharesId ? edge.frameEnd.side : undefined,
       "data-edge-kind": edge.kind,

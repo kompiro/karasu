@@ -90,7 +90,7 @@ type: product
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `marks the domains removed when the whole model of two systems is`
 
-- [x] AT-L: Relations とパネルを開いたまま、ほかの service を展開しても、同じ id の user を足しても、見ているノードは入れ替わらない。system の名前を変えても開いたままで、同時に同じ id の user が消えても見ているノードを追う。別の system に同じ id のカードがあっても、パネルのボタンが出る。見ているノードが図から消えたら、同じ id の別のノードには移らず、Relations もパネルも閉じる。別の図に移ったときも閉じる。展開して枠になった service のパネルは、Relations ボタンなしで残る
+- [x] AT-L: Relations とパネルを開いたまま、ほかの service を展開しても、同じ id の user を足しても、見ているノードは入れ替わらない。system の名前を変えても開いたままで、同時に同じ id の user が消えても見ているノードを追う。見ているノードが図から消えたら、同じ id の別のノードには移らず、Relations もパネルも閉じる。1 回の描き直しで、別の system に同じ id のノードが増えたときも閉じる（#4414）。別の図に移ったときも閉じる。展開して枠になった service のパネルは、Relations ボタンなしで残る
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `stays on its node when a new card takes the node's key (#4383)`
   >
@@ -112,7 +112,9 @@ type: product
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `closes the panel and Relations when the pane moves to another diagram`
   >
-  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `offers Relations for a card with the id of one in another system (#4383)`
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `closes when its node goes and another system, which %s, gets its id`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `closes when its system goes and one that was there gets its id`
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `does not move from a removed node to %s (#4383)`
   >
@@ -141,3 +143,17 @@ type: product
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `opens nothing for a highlighted node with no card, though another card has its id (#4383)`
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `keeps focus in the canvas when an edit takes the Back button away (#4383)`
+
+- [x] AT-M: 2 つの system に同じ id の service があるとき、Relations とカードへのホバーは、そのカードの線だけを扱う（#4411）
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `offers Relations for a card with the id of one in another system (#4383)`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `keeps only the lines of the hovered card lit, not of one with its id in another system`
+  >
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `gives the second card a key, and its own lines the same key`
+  >
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `adds no key where the systems share no id`
+  >
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `gives the card its key at the near end of a line to another system`
+  >
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `gives each card a key of its own when a service is expanded too`

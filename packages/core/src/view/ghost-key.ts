@@ -28,6 +28,21 @@ export function freeGhostKey(path: NodeIdPath, depth: number, taken: Set<string>
 }
 
 /**
+ * A free key for the card of the node `id` in `parent`, where another card or a frame has
+ * its id. The key is added to `taken`.
+ *
+ * It is spelled with a slash. The spelling with a dot is in use for other things on the
+ * canvas: `Shop.Api` is the end of an edge from another system, and `Orders.Buyer` the
+ * label key of a table.
+ */
+export function freeCardKey(parent: NodeIdPath, id: string, taken: Set<string>): string {
+  let key = `${nodePathRefId(parent)}/${nodePathRefId([id])}`;
+  while (taken.has(key)) key = `/${key}`;
+  taken.add(key);
+  return key;
+}
+
+/**
  * An end of a drawn edge as the model names it, for a reader. The key of a ghost may
  * go on into the system that holds the top-level nodes ({@link freeGhostKey}): that
  * part keeps two cards apart and names nothing (#4347).
