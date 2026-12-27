@@ -289,10 +289,63 @@ PR でも行う。対象外なら「app の preview が無いため省いた」�
    テストは `git grep -n '<文言か関数名>' <headSha> -- packages` で探し、`git show <headSha>:<パス>` で開いて assert を読む。
    名前では決めない
 
-結果は検証サマリに載せるだけにする。「項目なし」や「場所を決められない」があっても、差し戻さず、マージ意見の根拠にも 6b の
+結果は検証サマリに載せ、試行の集計のために #4003 に記録するだけにする（下の「試行の記録」）。「項目なし」や「場所を決められない」があっても、差し戻さず、マージ意見の根拠にも 6b の
 問いにもしない。直させるかは kompiro がサマリを読んで決める。6b か 6c の答えで直すよう言われたら、
 ほかの変更の依頼と同じに、そこの手順で記録して差し戻す。
 分かるのは確かめたかどうかまでで、表示の中身が正しいかはここでは判断しない（エラーの出し方の指針がまだ無い）。
+
+### 試行の記録
+
+**到達状態**: 手順 4b を最後まで行ったこの実行のコメントが #4003 に 1 つあり、kompiro が求めたことが `Asked:` に入っている。
+試行が締めに達していれば、サマリの手順 4b の節にそう書いてある。
+
+以下の「印」は「項目なし」（`not covered`）と「場所を決められない」（`no place`）の 2 つを指す。
+
+**1. コメントを書く。** 6a で `summary.md` を書いたあと、開く前に、次の形の英語のコメントを #4003 に 1 つ書く。印が 0 件でも
+書く。手順 4b を省いたか途中で止めた実行では書かず、2 へ進む。同じ PR に打ち直した実行でも新しく書き、前の実行のコメントは変えない。
+
+```
+Error states of PR #<pr> head=<headSha>: not covered <a>, no place <b>, skip written <c>, covered <d>
+
+- [not covered] [new text] <error state> (<screen or field>), <file>:<line>. Asked: none
+- [no place] [silent] <operation that fails> (<screen or field>), <file>:<line>. Asked: none
+- [skip written] [new text] <error state> (<screen or field>), <file>:<line>
+```
+
+- 件数も行も、表示 1 つを 1 と数える。サマリで 1 行にまとめた表示も、ここでは分ける
+- 行を書くのは、印の付いたものと `skip written` だけ。2 つ目の角括弧は挙げたときの種類で、文言が新しいか変わったものは
+  `new text`、原因だけが新しいものは `new cause`、表示なしは `silent`
+
+```bash
+gh api repos/kompiro/karasu/issues/4003/comments -F body=@"$OUT/error-states.md" --jq .id   # 出た id を控える
+```
+
+書けなければ、サマリの手順 4b の節にそう書いて先へ進む。この実行を終える前にもう一度書き、それでも書けなければ、文面を
+kompiro に渡して #4003 に貼ってもらう。
+
+**2. 締めを確かめる。** サマリを開く前に、手順 4b を省いた PR でも毎回確かめる。
+
+```bash
+C=$(gh api --paginate 'repos/kompiro/karasu/issues/4003/comments?per_page=100' \
+  --jq '.[] | select(.user.login == "kompiro") | .body | split("\n")[0]') && {
+  echo "flagged PRs: $(grep -E '^Error states of PR #[0-9]+ ' <<<"$C" | grep -v 'not covered 0, no place 0,' |
+    grep -oE '#[0-9]+' | sort -u | wc -l), today (UTC): $(date -u +%F)"
+  grep '^Trial report: ' <<<"$C" || echo 'no report yet'
+}
+```
+
+`flagged PRs` が 10 以上か、日付が 2027-01-31 以降で、`no report yet` なら、サマリの手順 4b の節に「試行が締めに達した。
+`/impl 4003` で報告を書く番である」と 1 行書く。コメントを読めなければ、締めを確かめられなかったと書く。
+
+**3. 求められたことを書き足す。** この実行のあいだに（6b・6c の答えでもチャットでも）kompiro が印の付いた表示について何かを
+求めたら、`$OUT/error-states.md` のその行の `Asked: none` を書き換え、同じコメントを更新する。直すなら `Asked: fix`、
+項目かテストを足すなら `Asked: item`、省く理由を書くなら `Asked: skip`、Issue にするなら起こしたあとで `Asked: issue #<番号>`。
+
+```bash
+gh api -X PATCH repos/kompiro/karasu/issues/comments/<控えた id> -F body=@"$OUT/error-states.md" --jq .html_url
+```
+
+試行の報告が出るまで、手順 4b の挙げ方と区分は変えない。変えないと使えない問題を直したら、日付と中身を #4003 にコメントする。
 
 ## 手順 5: 受け入れテストを preview で確かめる
 
@@ -466,8 +519,8 @@ close するか、Design Doc と実装のずれをどう扱うか、PR 本文の
    書いてある理由。空の区分は書かない。1 つも無ければ「この変更で出るエラー表示は見つからなかった」と書く
 7. 手順 5 の検証レポートのリンクと項目ごとの結果（行わなかったならその理由）
 
-エディタで Markdown のまま読むので、表は使わず見出しと箇条書きで書く。書いたら VS Code の CLI で
-チャットの横のタブに開く:
+エディタで Markdown のまま読むので、表は使わず見出しと箇条書きで書く。書いたら、手順 4b の「試行の記録」の 1 と 2 を行い
+（手順 4b を省いた PR では 2 だけ）、VS Code の CLI でチャットの横のタブに開く:
 
 ```bash
 OUT=$PWD/reports/pr-verify/<pr>
@@ -521,6 +574,7 @@ AskUserQuestion のダイアログが出ているあいだはチャットの文�
   「一緒に close する」/「残す」（どちらも継続。マージのあとに使う）
 - ダイアログを閉じた、Other で継続とも変更とも読めない答え（「後で決める」など）も保留にする
 
+答えが手順 4b の印の付いた表示について何かを求めていれば、「試行の記録」の 3 も行う（6c の答えでも同じ）。
 答えを受け取ったら、まず `$S/gate.sh <pr>` を実行し直し、答え（保留を除く）を PR に残してから
 判定で分ける。答えを残すのは、PR がマージされていても、HEAD が変わっていても同じ:
 
@@ -643,7 +697,8 @@ kompiro に伝える。
 
 ### kompiro が NO と言ったとき
 
-マージはしない。直してほしい点を言われなければ、ほかに何もせずに終わる。言われたら、先にその点を 6b の 1 と同じ形の `Decisions by kompiro (via /pr-verify)
+マージはしない。直してほしい点を言われなければ、ほかに何もせずに終わる。言われたら、手順 4b の印の付いた表示についての点は
+「試行の記録」の 3 も行い、先にその点を 6b の 1 と同じ形の `Decisions by kompiro (via /pr-verify)
 head=<手順 1 で控えた headSha>:` のコメントに、1 点 1 行で末尾に `[change]` を付けて残す（「Claude が決めたこと」の項目への
 答えなら、6b の「一致の印」も付ける）。前の `[change]` の答えを言い直す点（「X ではなく Y」）は、前の行の問いの要点を
 そのまま写し、答えを新しい内容にする（同じ問いの新しい答えとして X を置き換えるように）（手順 3 は `Hand-back` を読まず、
