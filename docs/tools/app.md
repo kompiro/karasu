@@ -313,7 +313,7 @@ assisted by:
   (`Ctrl/Cmd+Shift+E`) and an **Outline** of the current model (`Ctrl/Cmd+Shift+O`).
   Selecting an outline node highlights it in the diagram, and a double click opens
   its level. From the keyboard, **Space** highlights the focused node and **Enter**
-  opens its level. A node with no level of its own opens the one it is drawn on.
+  opens its level. A node with no level of its own opens its parent's.
   **Drill Into Highlighted Node** in the command palette does the same for the node
   that is highlighted.
 

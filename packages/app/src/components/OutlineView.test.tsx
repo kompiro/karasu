@@ -67,14 +67,17 @@ describe("OutlineView", () => {
     expect(props.onSelectNode).not.toHaveBeenCalled();
   });
 
-  it.each([{ key: " " }, { key: "Enter", ctrlKey: true }, { key: "Enter", shiftKey: true }])(
-    "leaves %j to the browser (#3082)",
-    (init) => {
-      const { props } = renderView();
-      expect(fireEvent.keyDown(screen.getByText("Orders").closest("button")!, init)).toBe(true);
-      expect(props.onActivateNode).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    { key: " " },
+    { key: "Enter", ctrlKey: true },
+    { key: "Enter", metaKey: true },
+    { key: "Enter", altKey: true },
+    { key: "Enter", shiftKey: true },
+  ])("leaves %j to the browser (#3082)", (init) => {
+    const { props } = renderView();
+    expect(fireEvent.keyDown(screen.getByText("Orders").closest("button")!, init)).toBe(true);
+    expect(props.onActivateNode).not.toHaveBeenCalled();
+  });
 
   it("passes an empty ancestor chain when a top-level node is activated", () => {
     const { props } = renderView();

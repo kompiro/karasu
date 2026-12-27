@@ -32,7 +32,8 @@ function rowsOf(
  * The row of a highlight without a path (from a link). The preview lights the
  * node of the id that the level on screen draws, so the row that shares the most
  * of the open path is taken, then the shallowest: a resource's card stands one
- * level above its row, and a user's outside an opened service below it.
+ * level above its row, and a user's outside an opened service below it. A
+ * top-level row (a system) comes last, as it has no card to light.
  */
 function rowOnScreen(rows: string[][], viewPath: readonly string[]): string[] | undefined {
   const shared = (row: readonly string[]) => {
@@ -40,7 +41,8 @@ function rowOnScreen(rows: string[][], viewPath: readonly string[]): string[] | 
     const end = viewPath.findIndex((segment, i) => segment !== path[i]);
     return end === -1 ? viewPath.length : end;
   };
-  return [...rows].sort((a, b) => shared(b) - shared(a) || a.length - b.length)[0];
+  const nested = rows.filter((row) => row.length > 0);
+  return nested.sort((a, b) => shared(b) - shared(a) || a.length - b.length)[0] ?? rows[0];
 }
 
 /**

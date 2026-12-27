@@ -45,6 +45,10 @@
 
   > ✅ Automated — `packages/app/src/components/EditArea.test.tsx` › `expands the sidebar when switching views while collapsed`
 
+- [x] service / domain と、中にノードのある usecase / infra のダブルクリックで、そのノードの中（子の図）に潜る。resource や中が空の usecase など leaf ノードでは、中を開ける最も近い祖先の図に移動し leaf がハイライトされる（#3082）
+
+  > ✅ Automated — `packages/app/src/hooks/useOutline.test.ts` › `system: drills %s under %j to %j (#2935)` ／ `packages/e2e/tests/at-3082-outline-keyboard-drill.spec.ts` › `a click highlights and a double click opens the level, as before (AT-D)` ／ … › `Enter on an Outline entry opens its level, at any depth (AT-A)`
+
 ## 手動確認チェックリスト
 
 `examples/ja/getting-started/index.krs` を Preview UI（Project モード）で開いて確認する。
@@ -66,6 +70,4 @@
 
 - [ ] Outline ノードをシングルクリックすると、現在の viewPath 内に描画されていればプレビューの該当ノードがハイライトされる
 - [ ] Outline ノードをダブルクリックすると、プレビューが drill-down してから該当ノードがハイライトされる
-- [ ] service / domain と、中にノードのある usecase / infra のダブルクリックで、そのノードの中（子の図）に潜る（#3082）
-- [ ] resource や中が空の usecase など leaf ノードのダブルクリックで、中を開ける最も近い祖先の図に移動し leaf がハイライトされる
 - [ ] deploy / org ビュー表示中に Outline ノードを操作すると system ビューに切り替わる
