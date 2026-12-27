@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Parser, applyKrsPatch } from "@karasu-tools/core";
+import { Parser, applyKrsPatch, declarationEnd, unpairedBracket } from "@karasu-tools/core";
 import type { KrsNode } from "@karasu-tools/core";
 import { fileArgumentOrExit } from "./path-arg.js";
 import { readStdin } from "./stdin.js";
@@ -13,6 +13,9 @@ import { readStdin } from "./stdin.js";
  *   - Otherwise → append it at the end of the file
  *
  * If the target file does not exist, it is created with the stdin content.
+ * Exits with 1 and writes nothing when a bracket of the file or of stdin has no
+ * partner: where a node ends is then a guess. Exits with 1 when a node could not
+ * be replaced for another reason; the others are still applied.
  */
 export async function apply(targetFile: string): Promise<void> {
   // Check the target before reading stdin, so a directory is reported as such
@@ -30,15 +33,38 @@ export async function apply(targetFile: string): Promise<void> {
   const targetPath = resolve(targetFile);
   const existing = kind === "file" ? readFileSync(targetPath, "utf-8") : "";
 
-  const result = applyIncoming(existing, incoming);
+  for (const [name, text] of [
+    [targetFile, existing],
+    ["stdin", incoming],
+  ]) {
+    const unpaired = unpairedBracket(text);
+    if (unpaired) {
+      process.stderr.write(
+        `Error: ${name}: "${unpaired.value}" at line ${unpaired.loc.line} has no partner. Nothing was applied\n`,
+      );
+      process.exit(1);
+      return; // unreachable in production; allows process.exit to be mocked in tests
+    }
+  }
+
+  let complete = true;
+  const result = applyIncoming(existing, incoming, (warning) => {
+    complete = false;
+    process.stderr.write(warning);
+  });
   writeFileSync(targetPath, result, "utf-8");
+  if (!complete) process.exit(1);
 }
 
 /**
  * Apply incoming .krs blocks to an existing source string.
  * Exported for unit testing.
  */
-export function applyIncoming(existing: string, incoming: string): string {
+export function applyIncoming(
+  existing: string,
+  incoming: string,
+  warn: (warning: string) => void = (warning) => process.stderr.write(warning),
+): string {
   // Parse the incoming content to find all top-level block IDs
   const incomingParsed = Parser.parse(incoming);
   const incomingTopLevel = [
@@ -82,7 +108,7 @@ export function applyIncoming(existing: string, incoming: string): string {
   let current = existing;
 
   for (const node of incomingTopLevel) {
-    const blockContent = incoming.slice(node.loc.start.offset, node.loc.end.offset + 1).trim();
+    const blockContent = declarationText(incoming, node);
 
     if (!existingIds.has(node.id)) {
       // Append as a new top-level block
@@ -101,16 +127,12 @@ export function applyIncoming(existing: string, incoming: string): string {
     const asSystem = incomingParsed.value.systems.find((s) => s.id === node.id);
     if (asSystem && allChildrenExistIn(asSystem.children, existingIds)) {
       for (const child of asSystem.children) {
-        const childContent = incoming
-          .slice(child.loc.start.offset, child.loc.end.offset + 1)
-          .trim();
+        const childContent = declarationText(incoming, child);
         const replaceResult = applyKrsPatch(current, "replace", child.id, childContent);
         if (replaceResult.ok) {
           current = replaceResult.source;
         } else {
-          process.stderr.write(
-            `Warning: could not replace node "${child.id}": ${replaceResult.error}\n`,
-          );
+          warn(`Warning: could not replace node "${child.id}": ${replaceResult.error}\n`);
         }
       }
       continue;
@@ -121,9 +143,7 @@ export function applyIncoming(existing: string, incoming: string): string {
     if (replaceResult.ok) {
       current = replaceResult.source;
     } else {
-      process.stderr.write(
-        `Warning: could not replace node "${node.id}": ${replaceResult.error}\n`,
-      );
+      warn(`Warning: could not replace node "${node.id}": ${replaceResult.error}\n`);
     }
   }
 
@@ -131,6 +151,10 @@ export function applyIncoming(existing: string, incoming: string): string {
 }
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
+
+function declarationText(source: string, { loc }: Pick<KrsNode, "loc">): string {
+  return source.slice(loc.start.offset, declarationEnd(source, loc));
+}
 
 /** Recursively adds the IDs of all descendant nodes to the given set. */
 function collectDescendantIds(nodes: KrsNode[], ids: Set<string>): void {
