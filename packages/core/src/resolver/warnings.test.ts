@@ -2028,10 +2028,39 @@ system S {
   B -> A
 }
     `;
-    // Neither owns X; the cycle guard should prevent infinite recursion and
-    // both A and B should warn.
+    // Neither owns X, and nothing on the cycle reaches an owner, so both warn.
     const w = unresolved(krs);
     expect(w).toHaveLength(2);
+  });
+
+  describe("services that re-export a domain in a cycle (#4335)", () => {
+    const model = (edges: readonly string[], owner = "domain X {}") => `
+system S {
+  service A { handles X }
+  service B { handles X }
+  service C { ${owner} }
+  ${edges.join("\n  ")}
+}
+    `;
+    const permutations = (items: readonly string[]): string[][] =>
+      items.length === 0
+        ? [[]]
+        : items.flatMap((item, i) =>
+            permutations(items.filter((_, j) => j !== i)).map((rest) => [item, ...rest]),
+          );
+    const orders = permutations([`A -> B "x"`, `A -> C "x"`, `B -> A "x"`]);
+
+    it.each(orders)("resolve when the cycle reaches the owner: %s, %s, %s", (...edges) => {
+      expect(unresolved(model(edges))).toEqual([]);
+    });
+
+    it.each(orders)("each warn when it reaches no owner: %s, %s, %s", (...edges) => {
+      const nodes = unresolved(model(edges, "")).map((w) => w.params);
+      expect(nodes).toEqual([
+        { nodeId: "A", nodeKind: "service", domainId: "X" },
+        { nodeId: "B", nodeKind: "service", domainId: "X" },
+      ]);
+    });
   });
 });
 
