@@ -384,8 +384,16 @@ const isFile = (path: string) => {
 };
 
 /**
- * The tracked file a specifier names, or undefined for a package outside or
- * an existing file the scan does not read. A
+ * Where a build writes files that tracked source imports, so a checkout
+ * without the build lacks them. They are outside the scan, as when they exist.
+ */
+const BUILT_DIRS = [
+  "packages/mcp/view/", // the diagram, by `build:view` (#4331)
+];
+
+/**
+ * The tracked file a specifier names, or undefined for a package outside, an
+ * existing file the scan does not read, or one a build writes. A
  * path is relative or a tsconfig `paths` alias, read as TypeScript reads it
  * (`moduleTarget`); a specifier that is neither throws there.
  */
@@ -405,6 +413,9 @@ function resolveImport(file: string, specifier: string, known: Set<string>): str
   // and functions/, untracked, or `README.md?raw`) is outside, like a
   // package: no edge of the test-support graph can pass through it.
   if (hit === undefined && candidates.some((c) => isFile(c))) return undefined;
+  if (hit === undefined && target.bases.some((b) => BUILT_DIRS.some((dir) => b.startsWith(dir)))) {
+    return undefined;
+  }
   if (hit === undefined) {
     throw new Error(
       `${file}: cannot find the file ${specifier} names (tried ${candidates.join(", ")}).`,
