@@ -583,6 +583,36 @@ database OrderDB { table Orders }
     expect(fanIn[0].params.services).toHaveLength(2);
   });
 
+  describe("a store reached through an entity in a top-level domain (#4334)", () => {
+    const shared = `
+domain Shared { entity Order { table DB.orders } }
+database DB { table orders }
+`;
+    const service = (id: string) =>
+      `service ${id} { domain ${id}D { usecase ${id}U { resource Order { operations read } } } }\n`;
+    const fanInOf = (krs: string) =>
+      compile(krs).warnings.filter((w) => w.kind === "shared-infra-fan-in");
+
+    it("warns once when two top-level services do", () => {
+      const fanIn = fanInOf(shared + service("A") + service("B"));
+      expect(fanIn).toHaveLength(1);
+      expect(fanIn[0].params).toEqual({
+        infraId: "DB",
+        infraKind: "database",
+        services: ["A", "B"],
+      });
+    });
+
+    it("does not warn when only one service does", () => {
+      expect(fanInOf(shared + service("A"))).toHaveLength(0);
+    });
+
+    it("does not count a usecase of the top-level domain, which no service holds", () => {
+      const reader = `domain Reports { usecase Build { resource Order { operations read } } }\n`;
+      expect(fanInOf(shared + service("A") + reader)).toHaveLength(0);
+    });
+  });
+
   it("does not warn across system boundaries (cross-system sharing is intentional)", () => {
     const krs = `
 system A {

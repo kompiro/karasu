@@ -10,6 +10,7 @@ applicable_to:
 discovered_from:
   - issue: "#1720"
   - issue: "#2408"
+  - issue: "#4334"
   - root_cause_file: "packages/core/src/resolver/realizes-owns-warnings.ts"
 related_to:
   - TPL-907
@@ -55,6 +56,7 @@ assert している（presentation が狭いのは infra の図形にチップ�
   valid-target set と独立に描画してしまい、検証だけが実態に追従していない不整合に気づきにくい
 - ユーザーは warning を消すために正当なモデリング（`realizes Web` / `owns Web`）を削るしかなくなる（hato ドッグフーディングで実発生）
 - parser と resolver で valid-id 集合がずれ、「resolver は OK だが parser が warn」のような切り分け困難な非対称が出る
+- 同じ解決（bare `resource` → `entity`）を使う検査が、解決の対象にする範囲をそれぞれ組み立て、片方だけトップレベルの `domain` を入れ忘れる。同じ参照が `cross-domain-store-access` では解決し、`shared-infra-fan-in` では解決しなかった（#4334）。範囲は `storeScopes`（`packages/core/src/resolver/sharing-warnings.ts`）の 1 か所で作る
 - 新 kind 追加時、片方の集合だけ更新して回帰テストが kind 網羅していないと、抜けがすり抜ける
 
 ## チェックリスト
