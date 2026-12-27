@@ -18,8 +18,9 @@
  *    it waits and retries while npm's automated review of the version has not
  *    finished (#4395). Only the files can be checked here: the stage queue
  *    does not show the manifest.
- * 4. Waits until npm serves the approved versions and compares their install
- *    fields with the local pack, stopping on a difference.
+ * 4. After each approval, waits until npm serves the version and compares its
+ *    install fields with the local pack, stopping on a difference before the
+ *    next version is approved.
  * 5. If the plan has another group, waits (up to an hour) for the release.yml
  *    run of the release commit to end, VS Code and close jobs included, since
  *    GitHub re-runs only an ended run; re-runs it to stage the group, waits
@@ -358,16 +359,13 @@ async function waitFor(
 }
 
 /**
- * Waits until npm serves the approved versions. The next group's plan and
+ * Waits until npm serves an approved version. The next group's plan and
  * release-confirm.yml both read the registry, which can lag behind an approval.
  */
-async function waitForPublished(releases: PlannedRelease[]): Promise<void> {
-  for (const release of releases) {
-    await waitFor(`${release.name}@${release.version} on npm`, () =>
-      isOnNpm(release.name, release.version),
-    );
-  }
-}
+const waitForPublished = (release: PlannedRelease): Promise<void> =>
+  waitFor(`${release.name}@${release.version} on npm`, () =>
+    isOnNpm(release.name, release.version),
+  );
 
 /**
  * Compares the install fields npm now serves with the local pack's package.json.
@@ -375,30 +373,23 @@ async function waitForPublished(releases: PlannedRelease[]): Promise<void> {
  * tarball, and the stage queue does not show it (`npm stage view` has no
  * manifest), so this is the first point where a counterfeit manifest can be
  * seen. It runs right after the approval instead of waiting for the daily
- * release-confirm.yml, and stops before the next group.
+ * release-confirm.yml, and stops before the next version is approved.
  */
-async function checkInstallFields(packed: Map<string, Record<string, unknown>>): Promise<void> {
-  const differing: string[] = [];
-  for (const [spec, manifest] of packed) {
-    // `npm view` prints nothing for a version it does not serve, and one
-    // request may still meet a stale answer right after `waitForPublished`.
-    let served = "";
-    await waitFor(`the metadata of ${spec} on npm`, () => {
-      served = runOk("npm", ["view", spec, "--json", "--registry", NPM_REGISTRY]);
-      return served !== "";
-    });
-    const fields = manifestDifferences(manifest, JSON.parse(served) as Record<string, unknown>);
-    if (fields.length > 0) differing.push(`${spec}: ${fields.join(", ")}`);
-  }
-  if (differing.length > 0) {
+async function checkInstallFields(spec: string, manifest: Record<string, unknown>): Promise<void> {
+  // `npm view` prints nothing for a version it does not serve, and one
+  // request may still meet a stale answer right after `waitForPublished`.
+  let served = "";
+  await waitFor(`the metadata of ${spec} on npm`, () => {
+    served = runOk("npm", ["view", spec, "--json", "--registry", NPM_REGISTRY]);
+    return served !== "";
+  });
+  const fields = manifestDifferences(manifest, JSON.parse(served) as Record<string, unknown>);
+  if (fields.length > 0) {
     throw new Error(
-      [
-        "npm serves install fields that differ from the local pack. Follow docs/release.md 「公開後の照合に落ちたとき」 now:",
-        ...differing,
-      ].join("\n"),
+      `npm serves install fields that differ from the local pack. Follow docs/release.md 「公開後の照合に落ちたとき」 now:\n${spec}: ${fields.join(", ")}`,
     );
   }
-  console.log("Install fields on npm match the local pack.");
+  console.log(`Install fields of ${spec} on npm match the local pack.`);
 }
 
 async function confirm(question: string): Promise<boolean> {
@@ -513,22 +504,24 @@ export async function main(argv: string[]): Promise<void> {
           sleep,
         );
         approvedAny = true;
-      }
-      await waitForPublished(checks.map((check) => check.release));
-      try {
-        await checkInstallFields(packed);
-      } catch (error) {
-        // The train Issue gets the report now, not at the next daily run;
-        // release-confirm.yml tags nothing that differs.
-        step("Starting release-confirm.yml to report on the train Issue");
-        const dispatch = run("gh", ["workflow", "run", "release-confirm.yml"]);
-        if (dispatch.status !== 0) {
-          throw new Error(
-            `${error instanceof Error ? error.message : String(error)}\nStarting release-confirm.yml failed too, so nothing was reported on the train Issue: ${dispatch.stderr.trim()}. Start it by hand.`,
-            { cause: error },
-          );
+        // Check each version right after its approval: a later one can stop the
+        // run (its review may not finish), and a re-run no longer plans this one.
+        await waitForPublished(check.release);
+        try {
+          await checkInstallFields(spec, packed.get(spec)!);
+        } catch (error) {
+          // The train Issue gets the report now, not at the next daily run;
+          // release-confirm.yml tags nothing that differs.
+          step("Starting release-confirm.yml to report on the train Issue");
+          const dispatch = run("gh", ["workflow", "run", "release-confirm.yml"]);
+          if (dispatch.status !== 0) {
+            throw new Error(
+              `${error instanceof Error ? error.message : String(error)}\nStarting release-confirm.yml failed too, so nothing was reported on the train Issue: ${dispatch.stderr.trim()}. Start it by hand.`,
+              { cause: error },
+            );
+          }
+          throw error;
         }
-        throw error;
       }
       if (plan.length === 1) break;
       await rerunRelease(resolved);
