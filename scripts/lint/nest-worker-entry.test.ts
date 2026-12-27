@@ -1,9 +1,13 @@
 /**
- * `entrypoint` has to keep pointing at the entry, not at the barrel.
+ * A Worker's config has to keep pointing at the entry, not at the barrel.
+ *
+ * Two Workers are held to it, each through its own config: karasu-nest by
+ * `entrypoint` in `packages/nest/cloudflare.config.ts`, and the MCP server
+ * (#4331) by `main` in `packages/mcp/wrangler.toml`.
  *
  * `packages/nest/src/worker.ts` exists because a Workers entry may export
  * only a default handler and bindable classes, while `index.ts` is the
- * package barrel and exports constants. Pointing `entrypoint` back at the barrel is
+ * package barrel and exports constants. Pointing the config back at the barrel is
  * a one-word change that reads as tidying up, and its consequence is that the
  * Worker stops starting: workerd fails with `Incorrect type for map entry`
  * before any request is served.
@@ -21,8 +25,6 @@ const root = join(import.meta.dirname, "../..");
 const mcpToml = readFileSync(join(root, "packages/mcp/wrangler.toml"), "utf8");
 const mcpCpuMs = /^\[limits\]\ncpu_ms = ([\d_]+)$/m.exec(mcpToml)?.[1];
 
-// The MCP server's Worker (#4331) follows the same rules. It is configured in
-// `wrangler.toml`, where the key is `main`.
 const WORKERS = [
   {
     name: "nest",
