@@ -14,8 +14,8 @@ related_to:
 scope:
   packages: [core, i18n, lsp, app, cli]
 assumptions:
-  - "symbol: packages/core/src/resolver/warnings.ts :: detectCrossDomainStoreAccess"
-  - "symbol: packages/core/src/resolver/warnings.ts :: collectInfraInScope"
+  - "symbol: packages/core/src/resolver/sharing-warnings.ts :: detectCrossDomainStoreAccess"
+  - "symbol: packages/core/src/resolver/sharing-warnings.ts :: collectInfraInScope"
   - "grep: packages/core/src/types/warnings.ts :: cross-domain-store-access"
   - "symbol: packages/core/src/spec/operations.ts :: isReadOperation"
   - "grep: packages/core/src/resolver/resource-entity.ts :: infraChildId"

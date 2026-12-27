@@ -118,7 +118,7 @@ export function finalizeFile(ctx: ParseContext, file: KrsFile): void {
   // per scope rather than against the whole model (#2036).
   ctx.pushDiagnostic(...validateScopedContainsReferences(file));
   // Ambiguity for realizes path refs (#2088 slice C). Existence stays with
-  // resolver/warnings.ts; only the ambiguity verdict lives here, on the same
+  // resolver/realizes-owns-warnings.ts; only the ambiguity verdict lives here, on the same
   // import-coupled surface as owns / contains. `handles` has no ambiguity
   // twin, for the reason recorded in reference-validation.ts.
   ctx.pushDiagnostic(...validateRealizesReferences(file, declaredPaths));
