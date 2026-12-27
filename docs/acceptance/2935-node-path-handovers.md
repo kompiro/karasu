@@ -8,6 +8,7 @@ type: product
 - **関連 Issue**: [#2935](https://github.com/kompiro/karasu/issues/2935)
 - **Related TPLs**: [TPL-2818](../test-perspectives/TPL-2818-cross-view-handover-carries-receiver-id-space.md)（ビューをまたぐ手渡しは受け手の id 空間で）、[TPL-2920](../test-perspectives/TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md)（同じ id のカードが 2 枚あるときの着地点）、[TPL-1583](../test-perspectives/TPL-1583-migration-priority-index-winner.md)（bare id の勝者は変えない）
 - **対象ファイル**: `packages/app/src/utils/node-card.ts`（ノードのパスとカードの突き合わせ）、`packages/app/src/hooks/`（アウトライン・ジャンプ・ホストのカーソル・ビューの間の移動）、`packages/core/src/view/declared-node.ts`（宣言したファイルの中の行）、`packages/core/src/view/deploy-view-extract.ts`（コンテナが realize するノードのパス）、`packages/lsp/src/` と `packages/vscode/src/`（カーソルとジャンプ）
+- **設計 (ADR)**: [ADR-2935](../adr/2935-node-path-handovers.md)
 
 > [#2917](https://github.com/kompiro/karasu/issues/2917) でカードは自分のノードのパスを持ったが、アウトライン、エディタへのジャンプ、VS Code のカーソル、deploy コンテナのクリックは bare id を渡していた。`Admin.Api` を選んでも `Shop.Api` に着いていた。
 >
