@@ -201,7 +201,10 @@ function layoutInner(
     if (n.annotations.length > 0) return n.annotations;
     // Two expanded services may each hold a domain of one id (#4383).
     const spliced = viewSlice.splicedCards?.get(n.id);
-    return spliced ? [...spliced.serviceAnnotations] : (inheritedAnnotations.get(n.id) ?? []);
+    if (spliced) return [...spliced.serviceAnnotations];
+    // A system's own child inherits nothing; a domain elsewhere may have its id.
+    if ((viewSlice.containerNode?.kind ?? "system") === "system") return n.annotations;
+    return inheritedAnnotations.get(n.id) ?? n.annotations;
   };
   const measureCtx: MeasureContext = {
     displayMode,

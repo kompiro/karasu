@@ -109,14 +109,6 @@ export function layoutMultipleSystems(
   // boundaryMembership); `ownerIndex` stays the per-card team badge source
   // regardless of axis (mirrors layout()).
   const ownerOf = makeOwnerResolver(ownerIndex, teamLabels);
-  // One annotation resolver for both the cards and their measurement (#2515).
-  // This path used to keep a raw `n.annotations` resolver of its own next to
-  // the inheritance-based one measureNode reads, which is two sources of truth
-  // for the same question. They agree on every node placed here — inheritance
-  // starts at `service` and flows to its descendants, and the root view places
-  // the services themselves — so adopting the shared one changes nothing today
-  // and stays correct if this path ever places a service's children.
-  const { effectiveAnnotations } = measureCtx;
   const allLayoutNodes = new Map<string, LayoutNode>();
   // True as soon as any system's rows were cut by the width budget (#2593).
   let anyWidthBound = false;
@@ -143,6 +135,13 @@ export function layoutMultipleSystems(
     // unassigned top-level domains merged in by extractView (legacy back-compat
     // for direct callers that pre-date the "Unassigned" pseudo-system).
     const systemNodes = si === 0 ? viewSlice.childNodes : sys.children;
+    // One annotation resolver for both the cards and their measurement (#2515).
+    // Expansion is primary-only: a card of another frame is a system's own child, which inherits
+    // nothing, though a domain spliced into the primary frame may have its id (#4383).
+    const frameCtx =
+      si === 0
+        ? measureCtx
+        : { ...measureCtx, effectiveAnnotations: (n: KrsNode) => n.annotations };
     // The frame's edge set, as extraction derived it for *this* system (#2756).
     // Every family reaches the frame this way — infra edges from `resource`,
     // implicit service edges, `delivers` — where re-deriving here from
@@ -325,7 +324,7 @@ export function layoutMultipleSystems(
       },
       measure: (nid) => {
         const krsNode = nodeMap.get(nid)!;
-        return measureNode(krsNode, frameOwnerOf(krsNode.kind, nid), measureCtx, framePathOf(nid));
+        return measureNode(krsNode, frameOwnerOf(krsNode.kind, nid), frameCtx, framePathOf(nid));
       },
     });
     if (placed.widthBound) anyWidthBound = true;
@@ -337,7 +336,7 @@ export function layoutMultipleSystems(
         nid,
         makeLayoutNode(krsNode, nid, {
           label: viewSlice.resourceLabelMap.get(nid) ?? krsNode.label ?? krsNode.id,
-          annotations: effectiveAnnotations(krsNode),
+          annotations: frameCtx.effectiveAnnotations(krsNode),
           owner: frameOwnerOf(krsNode.kind, nid),
           x: box.x,
           y: box.y,

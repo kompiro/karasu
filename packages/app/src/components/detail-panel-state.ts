@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { DomainEdgeDetail, NodeMetadata } from "@karasu-tools/core";
 import type { SingleEdgeDetail } from "./EdgeDetailPanel.js";
 import { readFocusSource, relationsCount } from "./focus-canvas/build.js";
-import { cardAt, pathNow } from "./focus-canvas/use-focus-trail.js";
+import { cardAt, pathNow, type DrawnNodes } from "./focus-canvas/use-focus-trail.js";
 
 /** What the detail panel of the preview shows, and where. */
 export type DetailPanelState =
@@ -15,10 +15,10 @@ export type DetailPanelState =
       /** The diagram the three above were read from. */
       svg: string;
       /**
-       * The paths of the nodes with details there: not of a card drawn as removed, and also
-       * of a service that is expanded in place, which has a frame and no card.
+       * The nodes with details there: not of a card drawn as removed, and also of a
+       * service that is expanded in place, which has a frame and no card.
        */
-      paths: ReadonlySet<string>;
+      drawn: DrawnNodes;
       anchorX: number;
       anchorY: number;
     }
@@ -27,43 +27,46 @@ export type DetailPanelState =
 
 type NodePanelState = Extract<DetailPanelState, { kind: "node" }>;
 
-type MetadataByPath = ReadonlyMap<string, NodeMetadata>;
-
 /**
  * `panel` on the diagram `svg`; null when its node is gone. The bare id does not keep it
  * open: it may be the id of another node (#4383).
  */
-function followed(
-  panel: NodePanelState,
-  svg: string,
-  metadataByPath: MetadataByPath,
-): NodePanelState | null {
-  const paths = new Set(metadataByPath.keys());
-  if (panel.nodePath === null) return { ...panel, svg, paths };
-  const nodePath = pathNow(panel.nodePath, paths, panel.paths);
-  return nodePath === null ? null : { ...panel, svg, paths, nodePath };
+function followed(panel: NodePanelState, svg: string, drawn: DrawnNodes): NodePanelState | null {
+  if (panel.nodePath === null) return { ...panel, svg, drawn };
+  const nodePath = pathNow(panel.nodePath, drawn, panel.drawn);
+  if (nodePath === null) return null;
+  const now = readFocusSource(svg);
+  const card = cardAt(now, nodePath, panel.cardKey, readFocusSource(panel.svg));
+  return { ...panel, svg, drawn, nodePath, cardKey: card ?? panel.cardKey };
 }
 
 /** The detail panel over the diagram `svg`, which follows its node when that is redrawn. */
-export function useDetailPanel(svg: string, metadataByPath: MetadataByPath) {
+export function useDetailPanel(
+  svg: string,
+  metadataByPath: ReadonlyMap<string, NodeMetadata>,
+  systems: ReadonlySet<string>,
+) {
   const [detailPanel, setDetailPanel] = useState<DetailPanelState | null>(null);
   const nodePanel = detailPanel?.kind === "node" ? detailPanel : null;
+  const drawn = useMemo(
+    () => ({ paths: new Set(metadataByPath.keys()), systems }),
+    [metadataByPath, systems],
+  );
   // During render, from the value that changed, so no frame shows the old node.
   if (nodePanel !== null && nodePanel.svg !== svg) {
-    setDetailPanel(followed(nodePanel, svg, metadataByPath));
+    setDetailPanel(followed(nodePanel, svg, drawn));
   }
   /** The card of the panel's node and the number of its edges; null when none is drawn. */
   const panelCard = useMemo(() => {
     if (nodePanel === null) return null;
     const source = readFocusSource(nodePanel.svg);
     const { cardKey, nodePath } = nodePanel;
-    const key = nodePath === null ? cardKey : cardAt(source, nodePath, cardKey);
-    if (key === null) return null;
+    if (nodePath !== null && !source.keysOfPath.get(nodePath)?.includes(cardKey)) return null;
     // A removed card may be at the path of an expanded service that took its place. The
     // card found by the key may also be one of another system, removed or not.
-    const card = source.cards.get(key);
+    const card = source.cards.get(cardKey);
     if (card?.removed && card.path === nodePath) return null;
-    return { key, relations: relationsCount(source, key) };
+    return { key: cardKey, relations: relationsCount(source, cardKey) };
   }, [nodePanel]);
-  return { detailPanel, setDetailPanel, nodePanel, panelCard };
+  return { detailPanel, setDetailPanel, nodePanel, panelCard, drawn };
 }

@@ -114,6 +114,33 @@ system Shop {
     });
   });
 
+  it("gives the annotation of a service to its own domain only, not to a card of the same id", () => {
+    const annotationsOf = (source: string, expanded: string[]) =>
+      Object.fromEntries(
+        [...placed(source, new Set(expanded)).nodes.values()].map((n) => [
+          nodePathRefId(n.path!),
+          n.annotations,
+        ]),
+      );
+    const shop = (own: string) =>
+      `system Shop { user Contract {} service Old @deprecated { domain Contract ${own} {} } }`;
+    const admin = "system Admin { service Contract {} }";
+    expect(annotationsOf(`${shop("@new")}\n${admin}`, ["Old"])).toEqual({
+      "Shop.Contract": [],
+      "Shop.Old.Contract": ["new"],
+      "Admin.Contract": [],
+    });
+    // The user is no part of the service, expanded or not.
+    expect(annotationsOf(shop(""), ["Old"])).toEqual({
+      "Shop.Contract": [],
+      "Shop.Old.Contract": ["deprecated"],
+    });
+    expect(annotationsOf(shop(""), [])).toEqual({
+      "Shop.Contract": [],
+      "Shop.Old": ["deprecated"],
+    });
+  });
+
   it("keeps the ids of the model in the SVG, and adds the key the card goes by", () => {
     const svg = svgOf(MODEL("Buyer"));
     const domain = groupOf(svg, 'data-node-path="Shop.Order.Buyer"');

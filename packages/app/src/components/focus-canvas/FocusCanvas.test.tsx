@@ -49,6 +49,7 @@ const paneWithDetails = (model: string, options: CompileOptions = {}) => {
       diagnostics={[]}
       nodeMetadata={result.nodeMetadata}
       nodeMetadataByPath={result.nodeMetadataByPath}
+      systemIds={new Set(result.systems.map(({ id }) => id))}
     />
   );
 };
@@ -658,10 +659,10 @@ system Admin {
   it("stays on its node when the system is renamed or wrapped around it (#4383)", async () => {
     const services = `service Order {}
   service Web { Web -> Order "buys" }`;
-    const { container: root, rerender } = render(pane(compile(services).svg));
+    const { container: root, rerender } = render(paneWithDetails(services));
     await openNode(root, "Order");
     for (const id of ["Shop", "Shops"]) {
-      rerender(pane(compile(`system ${id} {\n${services}\n}`).svg));
+      rerender(paneWithDetails(`system ${id} {\n${services}\n}`));
       expect(title(root)).toBe("Order");
       expect(root.querySelectorAll(".focus-canvas__lane")).toHaveLength(1);
     }
@@ -682,12 +683,18 @@ system Admin {
       if (result.diagramType !== "system") throw new Error("not a system diagram");
       return result;
     };
-    const element = ({ svg, nodeMetadata, nodeMetadataByPath }: ReturnType<typeof drawn>) => (
+    const element = ({
+      svg,
+      nodeMetadata,
+      nodeMetadataByPath,
+      systems,
+    }: ReturnType<typeof drawn>) => (
       <PreviewPane
         svg={svg}
         diagnostics={[]}
         nodeMetadata={nodeMetadata}
         nodeMetadataByPath={nodeMetadataByPath}
+        systemIds={new Set(systems.map(({ id }) => id))}
       />
     );
     const card = (root: HTMLElement) =>
@@ -730,6 +737,7 @@ system Admin {
           diagramKey={diagram}
           nodeMetadata={result.nodeMetadata}
           nodeMetadataByPath={result.nodeMetadataByPath}
+          systemIds={new Set(result.systems.map(({ id }) => id))}
         />
       );
     };
@@ -987,6 +995,55 @@ system Admin {
     expect(lanes()).toEqual(["paid"]);
   });
 
+  it("stays on its ghost of the two when the keys change (#4383)", async () => {
+    const tree = (extra: string) =>
+      paneWithDetails(
+        `system Shop {
+  service Sales { domain Order {} ${extra} Order -> Shop.Bill.Card "ask" Sales -> Shop.Bill.Card "charge" }
+  service Bill { domain Card { description "Takes cards" Card -> Shop.Sales.Order "paid" } }
+}`,
+        { viewPath: ["Shop", "Sales"] },
+      );
+    const ghosts = (root: HTMLElement) => [
+      ...root.querySelectorAll('.preview-container svg [data-source-node-path="Shop.Bill.Card"]'),
+    ];
+    const keys = (root: HTMLElement) => ghosts(root).map((g) => g.getAttribute("data-node-id"));
+    for (const i of [0, 1]) {
+      const { container: root, rerender } = render(tree(""));
+      const before = keys(root);
+      expect(before).toHaveLength(2);
+      click(root, ghosts(root)[i].querySelector("rect")!);
+      const was = relationsButton(root)?.textContent;
+      // A domain takes each of the keys.
+      rerender(tree(before.map((key) => `domain "${key}" {}`).join(" ")));
+      expect(keys(root).filter((key) => before.includes(key))).toEqual([]);
+      expect(relationsButton(root)?.textContent).toBe(was);
+      cleanup();
+    }
+  });
+
+  it("closes the panel and Relations of a domain when another service replaces its own (#4383)", async () => {
+    const tree = (id: string) =>
+      paneWithDetails(`service ${id} { domain Item { Item -> Other "x" } domain Other {} }`, {
+        expandedContainers: new Set(["Sales", "Billing"]),
+      });
+    const { container: root, rerender } = render(tree("Sales"));
+    const item = root.querySelector('.preview-container svg [data-node-path="Sales.Item"] rect')!;
+    click(root, item);
+    expect(relationsButton(root)).toBeDefined();
+    rerender(tree("Billing"));
+    expect(root.querySelector('[data-node-path="Billing.Item"]')).not.toBeNull();
+    expect(root.querySelector(".node-detail-panel")).toBeNull();
+    cleanup();
+
+    const second = render(tree("Sales"));
+    fireEvent.mouseOver(second.container.querySelector('[data-node-path="Sales.Item"] rect')!);
+    await userEvent.setup().click(second.container.querySelector(".node-focus-pill")!);
+    expect(canvas(second.container)).not.toBeNull();
+    second.rerender(tree("Billing"));
+    expect(canvas(second.container)).toBeNull();
+  });
+
   describe("in a compare (#4383)", () => {
     const shop = (api: string, id = "Shop") => `system ${id} {
   ${api}
@@ -1015,6 +1072,7 @@ system Admin {
           diagnostics={[]}
           nodeMetadata={result.nodeMetadata}
           nodeMetadataByPath={result.nodeMetadataByPath}
+          systemIds={new Set(result.systems.map(({ id }) => id))}
         />
       );
     };

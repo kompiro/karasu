@@ -29,6 +29,8 @@ type: product
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `draws both domains of one id when two services are expanded`
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `gives each card the annotation of its own service`
+  >
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `gives the annotation of a service to its own domain only, not to a card of the same id`
 
 - [x] AT-D: チーム別・boundary 別のグループ化、その折りたたみ、facet の選択、カードのボタンを使っても、SVG はキーの属性を除いて、かぶらない id のときと同じになる
 
@@ -125,6 +127,12 @@ type: product
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `offers no Relations of a removed node whose place an expanded service took`
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `offers Relations for a card with the id of a removed one in another system`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `stays on its ghost of the two when the keys change (#4383)`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `closes the panel and Relations of a domain when another service replaces its own (#4383)`
+  >
+  > ✅ Automated — `packages/app/src/components/PreviewColumn.test.tsx` › `keeps the details of a node open when its system is renamed (#4383)`
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `opens nothing for a highlighted node with no card, though another card has its id (#4383)`
   >

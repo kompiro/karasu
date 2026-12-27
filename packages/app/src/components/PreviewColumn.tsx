@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { NodeMetadata } from "@karasu-tools/core";
 import { DiagramTabBar } from "./DiagramTabBar.js";
 import { BreadcrumbBar } from "./BreadcrumbBar.js";
@@ -152,6 +152,8 @@ export function PreviewColumn() {
     viewPath,
   ]);
   const onDrillDown = view.onBreadcrumbNavigate;
+  const { systems } = systemView;
+  const systemIds = useMemo(() => new Set(systems.map(({ id }) => id)), [systems]);
 
   const exportFilename = buildSvgExportFilename(activeView, {
     breadcrumbItems: view.breadcrumbItems,
@@ -464,6 +466,7 @@ export function PreviewColumn() {
           viewPath={viewPath}
           nodeMetadata={nodeMetadata}
           nodeMetadataByPath={nodeMetadataByPath}
+          systemIds={systemIds}
           onDrillDown={onDrillDown}
           onContainerClick={view.onContainerClick}
           onDeployButtonClick={view.onDeployButtonClick}

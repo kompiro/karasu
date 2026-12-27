@@ -43,6 +43,8 @@ interface PreviewPaneProps {
    * cards that carry no path.
    */
   nodeMetadataByPath?: Map<string, NodeMetadata>;
+  /** The ids of the model's systems: a renamed one keeps its nodes open (#4383). */
+  systemIds?: ReadonlySet<string>;
   onDrillDown?: (newPath: string[]) => void;
   /**
    * Called when user clicks a deploy container to cross-navigate to system
@@ -159,6 +161,7 @@ interface EdgeContextMenuState {
 // render, which breaks referential equality for memoized consumers.
 const EMPTY_VIEW_PATH: string[] = [];
 const EMPTY_METADATA_BY_PATH: Map<string, NodeMetadata> = new Map();
+const NO_SYSTEMS: ReadonlySet<string> = new Set();
 
 export function PreviewPane({
   svg,
@@ -166,6 +169,7 @@ export function PreviewPane({
   viewPath = EMPTY_VIEW_PATH,
   nodeMetadata,
   nodeMetadataByPath = EMPTY_METADATA_BY_PATH,
+  systemIds = NO_SYSTEMS,
   onDrillDown,
   onContainerClick,
   onDeployButtonClick,
@@ -201,13 +205,14 @@ export function PreviewPane({
     diagramKey,
     fitRequest,
   });
-  const { detailPanel, setDetailPanel, nodePanel, panelCard } = useDetailPanel(
+  const { detailPanel, setDetailPanel, nodePanel, panelCard, drawn } = useDetailPanel(
     svg,
     nodeMetadataByPath,
+    systemIds,
   );
   const [edgeMenu, setEdgeMenu] = useState<EdgeContextMenuState | null>(null);
   // The focus canvas (#3031) over the diagram.
-  const focusTrail = useFocusTrail(svg);
+  const focusTrail = useFocusTrail(svg, systemIds);
   // Closing a canvas the command opened returns focus to the Outline entry
   // the reader selected: the palette input that had focus at open is gone.
   const [returnToOutline, setReturnToOutline] = useState(false);
@@ -354,10 +359,9 @@ export function PreviewPane({
       const anchor = nodePath === undefined ? null : calcAnchor(target);
       if (nodePath === undefined || !anchor) return setDetailPanel(null);
       const cardKey = cardKeyOf(target) ?? nodeId;
-      const paths = new Set(nodeMetadataByPath.keys());
-      setDetailPanel({ kind: "node", nodeId, nodePath, cardKey, svg, paths, ...anchor });
+      setDetailPanel({ kind: "node", nodeId, nodePath, cardKey, svg, drawn, ...anchor });
     },
-    [calcAnchor, nodeMetadataByPath, setDetailPanel, svg],
+    [calcAnchor, drawn, nodeMetadataByPath, setDetailPanel, svg],
   );
 
   const handleMouseUp = useCallback(
