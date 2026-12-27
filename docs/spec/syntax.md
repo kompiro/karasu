@@ -1375,7 +1375,9 @@ it keeps the edge next to the source it belongs to, and it is what the
 
 A qualified target (`OtherSystem.Svc`) takes the cross-system path instead: the
 target system is drawn as a ghost on the declaring service's view, and the
-declaring service as a caller ghost on the target's view.
+declaring service as a caller ghost on the target's view. Caller ghosts are on the
+left and called ones on the right, so a service that does both has a card on each
+side.
 
 An explicit service edge — in either spelling — suppresses the implicit service
 edge that cross-service domain edges would otherwise derive for the same pair
