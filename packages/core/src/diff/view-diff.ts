@@ -1,7 +1,7 @@
 import type { KrsEdge, KrsNode } from "../types/ast.js";
 import { edgeDiffKey, edgeKey, edgeKindKey } from "../view/edge-key.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
-import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
+import { canvasScopeOf, UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
 import {
   systemFrameKey,
   type DomainEdgeDetail,
@@ -97,16 +97,11 @@ function nodeChanges(before: KrsNode, after: KrsNode): NodeDiffMeta["changes"] |
  * the canvas scope plus the card's id, with the expanded service in between for
  * a domain spliced in by in-place expansion (#1921 / #2917). The same rule as
  * layout's `canvasPathOf` and, on the multi-system root, the primary frame's
- * `framePathOf`, whose scope is the first system, or nothing for the "Unassigned"
- * pseudo-system (its children are top-level nodes).
+ * `framePathOf`, whose scope is the first system. The "Unassigned" pseudo-system
+ * is left out of every scope: its children are top-level nodes (#4357).
  */
 function canvasCardPathOf(slice: ViewSlice): (id: string) => string[] {
-  const container = slice.containerNode;
-  const scope =
-    container === null ||
-    (container.id === UNASSIGNED_SYSTEM_ID && slice.ancestorChain.length === 0)
-      ? []
-      : [...slice.ancestorChain.map((n) => n.id), container.id];
+  const scope = canvasScopeOf(slice);
   const expandedParentOf = new Map<string, string>();
   for (const frame of slice.expandedFrames) {
     for (const memberId of frame.memberIds) expandedParentOf.set(memberId, frame.containerId);

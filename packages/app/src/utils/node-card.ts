@@ -11,11 +11,9 @@ import type { DeclaredAt } from "../viewer/vscode/protocol.js";
 /**
  * Which card stands for which node (#2935). A ghost's `data-source-node-path` is
  * its node's path. A card's `data-node-path` is the level on screen plus its id,
- * so it differs from the node's path in the model in two cases, and every
- * reader of the two goes through this module:
- *
- * - a `resource` is drawn next to its usecase, without the usecase's segment;
- * - a card below a top-level node starts with the pseudo-system (ADR-3113).
+ * so it differs from the node's path in the model where a `resource` is drawn
+ * next to its usecase, without the usecase's segment. Every reader of the two
+ * goes through this module.
  */
 
 /** A path as `nodePathRefId` text, in the one spelling a top-level node has in the model. */

@@ -63,8 +63,8 @@ describe("findNodeCards", () => {
   it.each([
     [[], ["Admin", "Api"], "Admin.Api"],
     [[], ["Parked"], "Parked"],
-    // The pseudo-system's segment is on the drilled card, not on the node.
-    [["__unassigned__", "Parked"], ["Parked", "Bay"], "__unassigned__.Parked.Bay"],
+    // The pseudo-system's segment is on neither, also where the open path has it.
+    [["__unassigned__", "Parked"], ["Parked", "Bay"], "Parked.Bay"],
     // A resource is drawn next to its usecases: one card for both.
     [["Shop", "Api", "Ord"], ["Shop", "Api", "Ord", "U", "DB.Orders"], 'Shop.Api.Ord."DB.Orders"'],
     [["Shop", "Api", "Ord"], ["Shop", "Api", "Ord", "V", "DB.Orders"], 'Shop.Api.Ord."DB.Orders"'],

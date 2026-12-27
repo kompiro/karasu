@@ -16,6 +16,7 @@ known_consumers:
 discovered_from:
   - issue: "#3113"
   - issue: "#2933"
+  - issue: "#4357"
   - root_cause_file: "packages/core/src/view/view-extract.ts"
   - root_cause_file: "packages/app/src/hooks/useBreadcrumbs.ts"
 related_to:
@@ -45,8 +46,8 @@ karasu の drill と permalink は、ノードを **path** で運ぶ。path を�
   だったが、#3978 で Chat パネルごと撤去した）
 
 path の形には**省略**がある。トップレベル（Unassigned）のノードは system の段を持たず
-（`["Api", "Parked"]`）、ルートのカードは擬似 system の段を落とし、drill 先のカードは残す。
-省略した path は 2 通り以上に読める。書く側は「system の段が無ければトップレベル」のつもりで
+（`["Api", "Parked"]`）、カードの `data-node-path` もルートと drill 先のどちらでも擬似 system の
+段を落とす（drill 先のカードは #4357 まで残していた）。省略した path は 2 通り以上に読める。書く側は「system の段が無ければトップレベル」のつもりで
 書いても、読む側が「先頭の id を子に持つ最初の system」と読めば、別のノードに着く。
 
 判定条件は 1 つ。**書く側が出す path を、読む側に通して、書いたノードに戻るか。**
@@ -60,7 +61,7 @@ path の形には**省略**がある。トップレベル（Unassigned）のノ�
 - 読む側が複数あり、1 つだけ直して残りがずれたまま残る。ビューは正しいノードを描くのに、
   パンくずや chat のレベルが別のノードを語る（#3113 の設計レビューで、`useBreadcrumbs` と
   `detectDrillDownLevel` が `viewPath[0]` を自前で読んでいた）
-- 同じノードに入口ごとに別の path が届き（click は `__unassigned__.Api.Parked`、permalink は
+- 同じノードに入口ごとに別の path が届き（#4357 までの click は `__unassigned__.Api.Parked`、permalink は
   `["Api", "Parked"]`）、読む側がその片方しか正しく読まない。入口によって結果が変わる
 - id が衝突しないモデルでは、どの読み方でも同じノードに着くので、テストが通る。
   衝突するモデルを fixture にしたときだけ出る
@@ -96,6 +97,8 @@ path を書く処理か読む処理を作る / 触るとき:
   with a system's child (#3113)（permalink の path と、ルート・drill 先の各カードの
   `data-node-path` / `nodeMetadataByPath` の `viewPath` を compile に戻し、そのノードの子が
   描かれる round-trip）
+- `packages/core/src/compile/top-level-canvas-scope.test.ts`（トップレベルのノードのページを、system の中に
+  置いた同じノードのページと SVG ごと比べる。カードのパスが索引の形とずれると落ちる — #4357）
 - `packages/core/src/view/top-level-same-id-path.test.ts` › resolveContainerChain: a path with
   no system segment (#3113)（候補の順、system id で始まる path が変わらないこと、entity ビュー、
   擬似 system を持たない呼び出し）

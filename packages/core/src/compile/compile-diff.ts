@@ -29,7 +29,7 @@ import { renderOrgView as _renderOrgView } from "../renderer/org-renderer.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractComparedViews } from "../view/compare-slices.js";
 import { viewSpelledEdges, type ViewPath } from "../view/view-slice.js";
-import { withUnassignedSystem } from "../view/unassigned-system.js";
+import { canvasScopeOf, withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { ImportResolver, type ResolvedProject } from "../fs/import-resolver.js";
 import { getBuiltinStyleSheet, type AnnotationBadgeLabels } from "../builtins/default-style.js";
@@ -344,10 +344,7 @@ export async function compileSystemDiff(
   // the id, on the root view the before-side nodePathIndex path, and the bare id
   // as the last resort (matching the parse-time fallback for unresolvable refs).
   const cardIds = new Set([...diffed.nodesByPath.keys()].map(lastSegment));
-  const diffScope =
-    diffed.slice.containerNode !== null
-      ? [...diffed.slice.ancestorChain.map((n) => n.id), diffed.slice.containerNode.id]
-      : [];
+  const diffScope = canvasScopeOf(diffed.slice);
   const removedNonCardKeys: string[] = [];
   for (const [id, meta] of diffed.nodes) {
     if (meta.state !== "removed" || cardIds.has(id)) continue;

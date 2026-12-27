@@ -27,7 +27,7 @@ const drill = (viewPath: string[]): string[] =>
 const CARDS: { canvas: string[]; card: string; children: string[] }[] = [
   { canvas: [], card: "Api", children: ["Parked"] },
   { canvas: [], card: "Shop.Api", children: ["Orders"] },
-  { canvas: ["Api"], card: "__unassigned__.Api.Parked", children: ["P"] },
+  { canvas: ["Api"], card: "Api.Parked", children: ["P"] },
   { canvas: ["Shop", "Api"], card: "Shop.Api.Orders", children: ["Place"] },
 ];
 

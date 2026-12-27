@@ -3,6 +3,7 @@ import type { KrsNode } from "../types/ast.js";
 import { foldFacetMembership } from "./facet-overlay.js";
 import { groupLabelsFor } from "./group-labels.js";
 import type { ViewSlice } from "../view/view-slice.js";
+import { canvasScopeOf } from "../view/unassigned-system.js";
 import { buildInheritedAnnotations } from "../resolver/inherited-annotations.js";
 import { placeNodesInLayers } from "./layer-layout-logics.js";
 import { searchWidthBudget } from "./aspect-search.js";
@@ -228,10 +229,7 @@ function layoutInner(
   // ancestor chain), which is the scope a top-level-looking `system X { boundary
   // … }` declares into. Resolved after the multi-system dispatch: the root view
   // resolves membership per system frame, not from this scope.
-  const scopePath =
-    viewSlice.containerNode !== null
-      ? [...viewSlice.ancestorChain.map((n) => n.id), viewSlice.containerNode.id]
-      : [];
+  const scopePath = canvasScopeOf(viewSlice);
   const canvasMembership = canvasMembershipFor(scopePath, options);
   // A domain spliced onto this canvas by in-place expansion (#1921) sits under
   // its expanded service, not directly under the canvas scope, so its full

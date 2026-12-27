@@ -29,8 +29,8 @@ import { laneInsetOf, resolveNodeStyle, shapeNameOf } from "./node-style.js";
 
 /**
  * The `childLevelLinks` key of a logical-view card: its node path, without the
- * synthetic Unassigned system segment (a root card drops it and a drilled one
- * keeps it, so both sides of the lookup normalize the same way). Keyed by path,
+ * synthetic Unassigned system segment (a card's path never has it, the walk of
+ * the levels does, so both sides of the lookup normalize the same way). Keyed by path,
  * not bare id, because two cards on the multi-system root can share an id and
  * only one of them owns the level its anchor names (#2933).
  */

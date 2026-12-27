@@ -53,6 +53,19 @@ export function withoutUnassignedSegment<P extends readonly string[]>(path: P): 
 }
 
 /**
+ * The path of the node a canvas shows, which the path of each card on it starts
+ * with: every index keyed by path leaves the pseudo-system out, so a canvas below
+ * a top-level node starts at that node (#4357). Empty where no node is open.
+ */
+export function canvasScopeOf(slice: {
+  readonly ancestorChain: readonly { readonly id: string }[];
+  readonly containerNode: { readonly id: string } | null;
+}): readonly string[] {
+  if (slice.containerNode === null) return [];
+  return withoutUnassignedSegment([...slice.ancestorChain, slice.containerNode].map((n) => n.id));
+}
+
+/**
  * Return the original systems plus a pseudo-system for orphans, or the original
  * list unchanged when the file has none. Convenience wrapper used by the entry
  * points that need to drive the renderer.

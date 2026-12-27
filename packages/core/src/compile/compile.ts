@@ -50,7 +50,11 @@ import { buildFacetOverview } from "../renderer/facet-overview.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractView } from "../view/view-extract.js";
 import { viewSpelledEdges, type ViewPath, type ViewSlice } from "../view/view-slice.js";
-import { withoutUnassignedSegment, withUnassignedSystem } from "../view/unassigned-system.js";
+import {
+  canvasScopeOf,
+  withoutUnassignedSegment,
+  withUnassignedSystem,
+} from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { withLazyTeamDependencies } from "./lazy-team-dependencies.js";
@@ -414,10 +418,7 @@ function buildNodeMetadata(
 
   // ownerIndex is keyed by full path (#2548); each add-site below passes the
   // node's path prefix (canvas scope, owning system, or ghost system).
-  const canvasScope =
-    viewSlice.containerNode !== null
-      ? [...viewSlice.ancestorChain.map((n) => n.id), viewSlice.containerNode.id]
-      : [];
+  const canvasScope = canvasScopeOf(viewSlice);
 
   function addNode(node: KrsNode, pathPrefix: readonly string[]): void {
     const id = node.id;
@@ -478,8 +479,7 @@ function buildNodeMetadata(
         ),
       );
       const systemPrefix = owningSystem === undefined ? canvasScope : [owningSystem.id];
-      const prefix = withoutUnassignedSegment([...systemPrefix, frame.containerId]);
-      expandedPrefixOf.set(memberId, prefix);
+      expandedPrefixOf.set(memberId, withoutUnassignedSegment([...systemPrefix, frame.containerId]));
     }
   }
   for (const node of viewSlice.childNodes) {
