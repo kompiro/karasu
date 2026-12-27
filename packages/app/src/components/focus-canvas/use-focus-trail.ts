@@ -3,14 +3,19 @@ import { parseNodePathRefId } from "@karasu-tools/core";
 import { canFocus, readFocusSource } from "./build.js";
 import type { Focus, FocusSource } from "./focus-types.js";
 
+/** The paths of the cards of one diagram: a set of them, or a map by them. */
+type DrawnPaths = Pick<ReadonlySet<string>, "has">;
+
 /** A canvas the reader opened, with the path of each card it is about. */
 export interface Visit {
   focus: Focus;
   /** Path by card key. A card with no path of its own is absent. */
   paths: ReadonlyMap<string, string>;
+  /** The paths drawn when it was opened. */
+  drawn: DrawnPaths;
 }
 
-/** Whether two paths differ only in the system: it is renamed, or wrapped around the nodes. */
+/** Whether two paths are equal but for the first segment, or for one more in front. */
 function sameBelowSystem(a: string, b: string): boolean {
   const [short, long] = [a, b]
     .map((path) => parseNodePathRefId(path))
@@ -21,17 +26,24 @@ function sameBelowSystem(a: string, b: string): boolean {
 }
 
 /**
- * The key of the card at `path` on this diagram. A key holds for one diagram only: a
- * domain of an expanded service has its id or a longer key, by what else is drawn
- * (#4383). `key` itself where no path is known; the path, which no card is called by,
- * where the card is gone and another node has its key now.
+ * The key on this diagram of the card that was at `path`, with the key `key`, among the
+ * cards `drawn`; null when it is gone. A key holds for one diagram only: a domain of an
+ * expanded service has its id or a longer key, by what else is drawn (#4383).
+ *
+ * A path can change with its system, renamed or wrapped around the nodes. The card with
+ * the key is then the same one, unless it was drawn beside the old one already.
  */
-export function cardKeyAt(source: FocusSource, path: string | null | undefined, key: string) {
+export function cardKeyAt(
+  source: FocusSource,
+  path: string | null | undefined,
+  key: string,
+  drawn: DrawnPaths,
+): string | null {
   if (!path) return key;
   const found = source.keyOfPath.get(path);
   if (found !== undefined) return found;
   const now = source.cards.get(key)?.path;
-  return !now || sameBelowSystem(path, now) ? key : path;
+  return now && !drawn.has(now) && sameBelowSystem(path, now) ? key : null;
 }
 
 const keysOf = (focus: Focus) => (focus.kind === "node" ? [focus.id] : [focus.from, focus.to]);
@@ -42,15 +54,19 @@ function visitOf(source: FocusSource, focus: Focus): Visit {
     const path = source.cards.get(key)?.path;
     if (path) paths.set(key, path);
   }
-  return { focus, paths };
+  return { focus, paths, drawn: source.keyOfPath };
 }
 
-/** What `visit` is about, by the keys of this diagram. */
-function focusOn(source: FocusSource, { focus, paths }: Visit): Focus {
-  const now = (key: string) => cardKeyAt(source, paths.get(key), key);
-  return focus.kind === "node"
-    ? { kind: "node", id: now(focus.id) }
-    : { kind: "edge", from: now(focus.from), to: now(focus.to) };
+/** What `visit` is about, by the keys of this diagram; null when a card of it is gone. */
+function focusOn(source: FocusSource, { focus, paths, drawn }: Visit): Focus | null {
+  const now = (key: string) => cardKeyAt(source, paths.get(key), key, drawn);
+  if (focus.kind === "node") {
+    const id = now(focus.id);
+    return id === null ? null : { kind: "node", id };
+  }
+  const from = now(focus.from);
+  const to = now(focus.to);
+  return from === null || to === null ? null : { kind: "edge", from, to };
 }
 
 /**
@@ -68,7 +84,7 @@ export function useFocusTrail(svg: string) {
   const shown = useMemo(() => {
     if (source === null || top === undefined) return null;
     const focus = focusOn(source, top);
-    return canFocus(source, focus) ? { source, focus } : null;
+    return focus !== null && canFocus(source, focus) ? { source, focus } : null;
   }, [source, top]);
 
   /** Opens the canvas on `focus` when the diagram on screen can draw it. */

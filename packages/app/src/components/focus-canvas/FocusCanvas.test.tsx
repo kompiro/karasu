@@ -653,6 +653,70 @@ system Admin {
     }
   });
 
+  const service = (id: string, common: boolean) =>
+    `service ${id} {
+  domain Of${id} {}
+  ${common ? `domain Common { Common -> Of${id} "in${id}" }` : ""}
+}`;
+  const systems = (api: string) => `system Shop {
+  ${api}
+  service Web {}
+}
+system Admin {
+  service Api {}
+  service Ops { Ops -> Api "a" }
+}`;
+  const top = `service W { W -> Common "w" }`;
+  it.each([
+    [
+      "a domain of another service",
+      ["A", "B"],
+      "A.Common",
+      [service("A", true), service("B", true)].join("\n"),
+      [service("A", false), service("B", true)].join("\n"),
+    ],
+    [
+      "a service of another system",
+      [],
+      "Shop.Api",
+      systems(`service Api { Api -> Web "s" }`),
+      systems(""),
+    ],
+    [
+      "a domain with the id of a top-level service",
+      ["B"],
+      "Common",
+      ["service Common {}", top, service("B", true)].join("\n"),
+      ["service W {}", service("B", true)].join("\n"),
+    ],
+  ])("does not move from a removed node to %s (#4383)", async (_, expanded, path, was, now) => {
+    const svgOf = (model: string) => compile(model, { expandedContainers: new Set(expanded) }).svg;
+    const card = (root: HTMLElement) =>
+      root.querySelector(`.preview-container svg [data-node-path="${path}"] rect`)!;
+
+    const { container: root, rerender } = render(pane(svgOf(was)));
+    fireEvent.mouseOver(card(root));
+    await userEvent.setup().click(root.querySelector(".node-focus-pill")!);
+    expect(canvas(root)).not.toBeNull();
+    rerender(pane(svgOf(now)));
+    expect(canvas(root)).toBeNull();
+    cleanup();
+
+    const id = path.split(".").at(-1)!;
+    const withPanel = (svg: string) => (
+      <PreviewPane
+        svg={svg}
+        diagnostics={[]}
+        nodeMetadata={new Map([[id, { ...identityMetadata, label: id }]])}
+      />
+    );
+    const panel = render(withPanel(svgOf(was)));
+    click(panel.container, card(panel.container));
+    expect(relationsButton(panel.container)).toBeDefined();
+    panel.rerender(withPanel(svgOf(now)));
+    expect(relationsButton(panel.container)).toBeUndefined();
+  });
+
   it("offers Relations in the node detail panel, which a tap opens", async () => {
     // The app draws each card's ⓘ (`nodeControls`); a tap on it opens the panel.
     const withControls = compile(dense, {

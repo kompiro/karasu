@@ -351,9 +351,10 @@ export function PreviewPane({
       if (!anchor) return;
       // The card's own path, when the canvas emits one (#2917).
       const nodePath = target.getAttribute("data-node-path");
-      setDetailPanel({ kind: "node", nodeId, nodePath, ...anchor });
+      const drawnPaths = new Set(readFocusSource(svg).keyOfPath.keys());
+      setDetailPanel({ kind: "node", nodeId, nodePath, drawnPaths, ...anchor });
     },
-    [calcAnchor],
+    [calcAnchor, svg],
   );
 
   const handleMouseUp = useCallback(
@@ -634,17 +635,17 @@ export function PreviewPane({
 
   // The node panel's Relations button (#3057): the touch route to the focus
   // canvas. Counted the way the pill counts, so the number equals the lanes.
-  const panelNodeId = detailPanel?.kind === "node" ? detailPanel.nodeId : null;
-  const panelNodePath = detailPanel?.kind === "node" ? detailPanel.nodePath : null;
+  const nodePanel = detailPanel?.kind === "node" ? detailPanel : null;
   const panelRelations = useMemo(() => {
-    if (panelNodeId === null) return undefined;
+    if (nodePanel === null) return undefined;
     const source = readFocusSource(svg);
-    const id = cardKeyAt(source, panelNodePath, panelNodeId);
+    const id = cardKeyAt(source, nodePanel.nodePath, nodePanel.nodeId, nodePanel.drawnPaths);
+    if (id === null) return undefined;
     return {
       count: relationsCount(source, id),
       onOpen: () => void openFocus({ kind: "node", id }),
     };
-  }, [panelNodeId, panelNodePath, svg, openFocus]);
+  }, [nodePanel, svg, openFocus]);
 
   const nodePanelMetadata =
     detailPanel?.kind === "node"
