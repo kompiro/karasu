@@ -300,8 +300,9 @@ export function renderFromLayout(
   // A collapse stub is asked for first, by its id: it has a path like any card on
   // the canvas, but no node declared anything there, so only the folded map knows
   // its facets (#4356, TPL-1886). A card that knows its path is ringed by what that
-  // node declared (#2934); the bare union would ring every node sharing its id.
-  // Ghosts and edge endpoints without a path read the bare map.
+  // node declared (#2934), and so is the end of an edge on the frame of the page's
+  // service (#4345); the bare union would ring every node sharing the id. What has
+  // no path reads the bare map.
   const facetsFor = (
     nodeId: string,
     layoutId: string,

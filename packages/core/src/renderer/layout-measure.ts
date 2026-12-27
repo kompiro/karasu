@@ -193,7 +193,7 @@ export function measureNode(
   /**
    * The card's full path (`LayoutNode.path`), so the shape it is measured for
    * is the one it is drawn with when two nodes share its id (#2934), or a
-   * ghost's `sourcePath`. Ghost users have neither and measure by id.
+   * ghost's `sourcePath`.
    */
   path?: readonly string[],
 ): { width: number; height: number } {

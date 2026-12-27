@@ -14,6 +14,15 @@ export interface CardEdge extends KrsEdge {
   writtenTo?: string;
 }
 
+/** The end that an edge has on the frame of the page's own service (#4345). */
+export interface FrameEnd {
+  side: "from" | "to";
+  /** The path of the service. */
+  path: readonly string[];
+  /** Whether a card on the canvas has the id of the service, so the id alone names both. */
+  sharesId: boolean;
+}
+
 /** The {@link edgeKey} of the edge the model wrote. */
 export function writtenEdgeKey(edge: Pick<CardEdge, "from" | "to" | "writtenTo">): string {
   return edgeKey({ from: edge.from, to: edge.writtenTo ?? edge.to });
