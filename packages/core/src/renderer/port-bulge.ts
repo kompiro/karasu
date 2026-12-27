@@ -42,6 +42,19 @@ function distanceToSegment(c: Point, a: Point, b: Point): number {
   return Math.hypot(a.x + at * dx - c.x, a.y + at * dy - c.y);
 }
 
+/**
+ * The card an end of `edge` is on. An end on the frame of the page's service has
+ * none, even where a card has the service's id (#4345).
+ */
+function cardAtEnd(
+  nodes: ReadonlyMap<string, LayoutNode>,
+  edge: LayoutEdge,
+  isFrom: boolean,
+): LayoutNode | undefined {
+  if (edge.frameEnd?.side === (isFrom ? "from" : "to")) return undefined;
+  return nodes.get(isFrom ? edge.from : edge.to);
+}
+
 /** Whether an end of `edge` runs behind the bulge on the top of its own card. */
 export function runsBehindBulge(
   edge: LayoutEdge,
@@ -50,8 +63,8 @@ export function runsBehindBulge(
 ): boolean {
   const pts = [edge.fromPoint, ...(edge.waypoints ?? []), edge.toPoint];
   return [
-    { node: nodes.get(edge.from), tip: pts[0], far: pts[1] },
-    { node: nodes.get(edge.to), tip: pts[pts.length - 1], far: pts[pts.length - 2] },
+    { node: cardAtEnd(nodes, edge, true), tip: pts[0], far: pts[1] },
+    { node: cardAtEnd(nodes, edge, false), tip: pts[pts.length - 1], far: pts[pts.length - 2] },
   ].some(({ node, tip, far }) => {
     const bulge = node && resolve?.(node)?.frame.top.bulge;
     if (!node || !bulge || tip.y > node.y + bulge.r + 0.5) return false;
@@ -95,7 +108,7 @@ function clearStraight(
     // A bend carries the edge down onto its port, clear of the bulge.
     if (edge.waypoints?.length) continue;
     for (const isFrom of [true, false]) {
-      const node = nodes.get(isFrom ? edge.from : edge.to);
+      const node = cardAtEnd(nodes, edge, isFrom);
       const tip = isFrom ? edge.fromPoint : edge.toPoint;
       const far = isFrom ? edge.toPoint : edge.fromPoint;
       if (!node || far.y >= node.y || tip.y > node.y + node.height / 2) continue;
@@ -211,7 +224,7 @@ export function bundleCanvasEdges(
   resolve: PortResolver | undefined,
   expandedFrames?: ReadonlyMap<string, Rect>,
 ): void {
-  const reseat = reseatOnTop((e, isFrom) => nodes.get(isFrom ? e.from : e.to), resolve);
+  const reseat = reseatOnTop((e, isFrom) => cardAtEnd(nodes, e, isFrom), resolve);
   const moved = new Set<LayoutEdge>();
   markParallelBundles(
     edges,

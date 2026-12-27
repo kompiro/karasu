@@ -222,3 +222,29 @@ Hub -> Api }`);
     for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThan(6);
   });
 });
+
+describe("an end on the service's frame is not moved onto a card with the service's id (#4345)", () => {
+  /** The edges of the service `Order`, on its own page, where a lower domain has the id `domain`. */
+  const frameEdges = (domain: string, inShop: string, inOrder: string, inFront: string) => {
+    const { svg } = compile(
+      `system Shop { ${inShop}
+service Order { domain ${domain} {} domain Pay { Pay -> ${domain} } ${inOrder} } }
+system Web { service Front { ${inFront} } }`,
+      { viewPath: ["Shop", "Order"], styleSource: "domain { shape: cylinder; }" },
+    );
+    return [...svg.matchAll(/<line[^>]*hitline[^>]*>/g)]
+      .map(([line]) => ["x1", "y1", "x2", "y2"].map((n) => num(line, n)))
+      .filter(([x1, , x2]) => x1 !== x2);
+  };
+  const twice = (edge: string) => `${edge} "a"\n${edge} "b"\n`;
+
+  it.each([
+    ["a user's", `user Buyer {}\n${twice("Buyer -> Order")}`, "", ""],
+    ["an outgoing", "", twice("Order -> Web.Front"), ""],
+    ["an incoming", "", "", twice("Front -> Shop.Order")],
+  ])("%s pair of parallel edges", (_name, inShop, inOrder, inFront) => {
+    const shared = frameEdges("Order", inShop, inOrder, inFront);
+    expect(shared).toHaveLength(2);
+    expect(shared).toEqual(frameEdges("Item", inShop, inOrder, inFront));
+  });
+});
