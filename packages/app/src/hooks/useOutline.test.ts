@@ -187,7 +187,7 @@ describe("useOutline — onActivateNode (double click drill)", () => {
 
 describe("useOutline — onShowDetails (#3083)", () => {
   const SYSTEMS = Parser.parse(
-    "system Sys { service App { domain Ord { usecase Place {} } } } system Two { service App {} }",
+    "system Sys { service App { domain Ord { usecase Place {} entity Order {} } } } system Two { service App {} }",
   ).value.systems;
 
   // The level is the one that draws the node's card, not the node's own.
@@ -213,6 +213,8 @@ describe("useOutline — onShowDetails (#3083)", () => {
 
   it.each([
     ["system", "Sys", []],
+    // The card of its path on the domain's level is a resource named after it.
+    ["system", "Order", ["Sys", "App", "Ord"]],
     ["deploy", "unit", ["Prod"]],
     ["org", "T", ["A"]],
   ] as const)("%s: only highlights %s, which has no panel", (view, nodeId, ancestors) => {

@@ -303,27 +303,6 @@ export function AppShell({
   const nodeMetadataByPath =
     activeView === "deploy" ? NO_NODE_METADATA_BY_PATH : views.system.nodeMetadataByPath;
 
-  const details = useNodeDetailsRequest(navigateViewPath);
-  const outline = useOutline({
-    activeView,
-    deployTree: views.deploy.deployTree,
-    organizations: views.org.organizations,
-    resolvedSystems: views.system.resolvedSystems,
-    dispatch,
-    navigateViewPath,
-    askForDetails: details.ask,
-  });
-  useHighlightedNodeCommands({
-    activeView,
-    viewPath,
-    nodes: outline.nodes,
-    highlightedNodeId,
-    highlightedNodePath,
-    highlightAttribute,
-    onActivateNode: outline.onActivateNode,
-    onShowDetails: outline.onShowDetails,
-  });
-
   const { handleEditorChange, settleSaves, handleFormat, handleTidyStyle, isStyleFile } =
     useEditorDocument({
       fs,
@@ -385,6 +364,36 @@ export function AppShell({
     // The All-layers panel's SVG is built only while the panel is open (#2758).
     { allLayersOpen: isAllLayersOpen },
   );
+
+  const details = useNodeDetailsRequest(navigateViewPath);
+  const { ask } = details;
+  const askForDetails = useCallback<typeof ask>(
+    (asked) => {
+      // Left on from another level, the entity view would cover the one the request opens.
+      if (activeView !== "system" || !hasEntityView) setIsEntityViewOpen(false);
+      ask(asked);
+    },
+    [activeView, ask, hasEntityView],
+  );
+  const outline = useOutline({
+    activeView,
+    deployTree: views.deploy.deployTree,
+    organizations: views.org.organizations,
+    resolvedSystems: views.system.resolvedSystems,
+    dispatch,
+    navigateViewPath,
+    askForDetails,
+  });
+  useHighlightedNodeCommands({
+    activeView,
+    viewPath,
+    nodes: outline.nodes,
+    highlightedNodeId,
+    highlightedNodePath,
+    highlightAttribute,
+    onActivateNode: outline.onActivateNode,
+    onShowDetails: outline.onShowDetails,
+  });
 
   const hasSidebar = !!(sidebarHeaderContent || sidebarContent);
   const shellRef = useRef<HTMLDivElement | null>(null);

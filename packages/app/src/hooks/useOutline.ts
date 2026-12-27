@@ -33,6 +33,15 @@ interface Outline {
 /** The kinds that open a level of their own even when it is empty. */
 const LEVEL_KINDS: ReadonlySet<string> = new Set(["service", "domain", "client"]);
 
+/** Every node at `row`: a file may open one system in two blocks. */
+function nodesAt(
+  nodes: readonly OutlineNode[],
+  [id, ...rest]: readonly string[],
+): readonly OutlineNode[] {
+  const own = nodes.filter((node) => node.id === id);
+  return rest.length === 0 ? own : own.flatMap((node) => nodesAt(node.children, rest));
+}
+
 /**
  * Whether the node at `row` opens a level of its own: the ones a click on their
  * card opens (a database with tables, a usecase with resources), and the kinds
@@ -40,13 +49,10 @@ const LEVEL_KINDS: ReadonlySet<string> = new Set(["service", "domain", "client"]
  * compile covers the level on screen alone, so a row deeper than that stopped
  * halfway down (#3082).
  */
-function hasLevel(nodes: readonly OutlineNode[], [id, ...rest]: readonly string[]): boolean {
-  // Every node of the id: a file may open one system in two blocks.
-  return nodes.some((node) => {
-    if (node.id !== id) return false;
-    if (rest.length > 0) return hasLevel(node.children, rest);
-    return node.kind !== "system" && (LEVEL_KINDS.has(node.kind) || node.children.length > 0);
-  });
+function hasLevel(nodes: readonly OutlineNode[], row: readonly string[]): boolean {
+  return nodesAt(nodes, row).some(
+    (node) => node.kind !== "system" && (LEVEL_KINDS.has(node.kind) || node.children.length > 0),
+  );
 }
 
 /** The view path of the nearest level at or above `row`. */
@@ -152,14 +158,18 @@ export function useOutline({
   );
 
   // The detail panel belongs to the system canvas: the cards of deploy and org
-  // are not in the Outline's id space or have none, and a system has no card.
+  // are not in the Outline's id space or have none, and a system has no card. An
+  // entity has one in the entity view only: here the card of its path is a
+  // resource named after it.
   const onShowDetails = useCallback(
     (nodeId: string, ancestorIds: string[]) => {
       onSelectNode(nodeId, ancestorIds);
       if (activeView === "deploy" || activeView === "org" || ancestorIds.length === 0) return;
+      const row = [...ancestorIds, nodeId];
+      if (nodesAt(nodes, row).every((node) => node.kind === "entity")) return;
       askForDetails({
         nodeId,
-        nodePath: modelPathRef([...ancestorIds, nodeId]),
+        nodePath: modelPathRef(row),
         level: levelAt(nodes, ancestorIds),
       });
     },

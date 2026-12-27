@@ -5,9 +5,17 @@ import { keepReturnPlace } from "../keyboard/return-place.js";
  * Where the reader goes on when their own place is gone: the Outline row of the
  * highlighted node, or without the Outline the tab of the view on screen.
  */
-const nextPlace = () =>
-  document.querySelector<HTMLElement>('.outline-item[aria-current="true"]') ??
-  document.querySelector<HTMLElement>('.diagram-tab-bar [role="tab"][aria-selected="true"]');
+const NEXT_PLACES = [
+  '.outline-item[aria-current="true"]',
+  '.diagram-tab-bar [role="tab"][aria-selected="true"]',
+];
+
+/** Focuses `place`; `false` when it is gone, or hidden (the edit area in Focus mode). */
+function takesFocus(place: Element | null): boolean {
+  if (!(place instanceof HTMLElement) || place === document.body) return false;
+  place.focus();
+  return document.activeElement === place;
+}
 
 /** A panel opened from the keyboard, and where focus goes when it closes. */
 export interface PanelFocus {
@@ -32,10 +40,8 @@ export function usePanelFocus(
     panel.focus();
     return () => {
       if (!panel.contains(document.activeElement)) return;
-      const { returnTo } = focus;
-      const isPlace =
-        returnTo instanceof HTMLElement && returnTo !== document.body && returnTo.isConnected;
-      (isPlace ? returnTo : nextPlace())?.focus();
+      if (takesFocus(focus.returnTo)) return;
+      NEXT_PLACES.some((place) => takesFocus(document.querySelector(place)));
     };
   }, [ref, focus]);
 }

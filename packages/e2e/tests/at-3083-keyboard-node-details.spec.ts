@@ -22,6 +22,7 @@ system Admin {
     domain Audit {
       label "Audit log"
       description "Keeps every change."
+      usecase Browse { label "Browse entries" }
       entity Entry {}
     }
   }
@@ -74,6 +75,7 @@ test("a node below the level on screen brings its level with it (AT-B)", async (
   await expect(panel(page, "Audit log")).toBeFocused();
   await expect(panel(page, "Audit log")).toContainText("Keeps every change.");
   await expect(card(page, "Admin.Api.Audit")).toHaveClass(/karasu-highlighted/);
+  await expect(row(page, /Audit log$/)).toHaveAttribute("aria-current", "true");
   await page.keyboard.press("Escape");
   await expect(row(page, /Audit log$/)).toBeFocused();
 });
@@ -97,6 +99,7 @@ test("the panel does not open over what the reader has gone on to do (AT-B)", as
   await page.keyboard.press("Tab");
   await page.clock.resume();
   await expect(card(page, "Admin.Api.Audit")).toHaveClass(/karasu-highlighted/);
+  await expect(row(page, /Audit log$/)).toHaveAttribute("aria-current", "true");
   await expect(panel(page, "Audit log")).toHaveCount(0);
 });
 
@@ -127,9 +130,26 @@ test("the entity view left on for its domain does not stop it elsewhere (AT-B)",
   await page.keyboard.press("Enter");
   await expect(page.locator(".preview-pane--entity")).toHaveCount(0);
   await expect(panel(page, "Admin API")).toHaveCount(0);
+  // Nor on a level of that same domain, which it would cover again.
+  await row(page, /Browse entries$/).focus();
+  await page.keyboard.press("Shift+Enter");
+  await expect(panel(page, "Browse entries")).toBeFocused();
   await row(page, /Admin API$/).focus();
   await page.keyboard.press("Shift+Enter");
   await expect(panel(page, "Admin API")).toBeFocused();
+});
+
+test("Escape goes on to the view's tab when Focus mode has hidden the Outline (AT-I)", async ({
+  page,
+}) => {
+  await row(page, /Admin API$/).focus();
+  await page.keyboard.press("Shift+Enter");
+  await expect(panel(page, "Admin API")).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+Shift+F");
+  await expect(row(page, /Admin API$/)).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(panel(page, "Admin API")).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "System" })).toBeFocused();
 });
 
 test("the panel replaces the Relations canvas that covers it (AT-F)", async ({ page }) => {
