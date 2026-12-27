@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { InjectedHtml } from "../InjectedHtml.js";
 import { useTranslation } from "../../i18n/index.js";
+import { keepReturnPlace, returnPlaceOf } from "../../keyboard/return-place.js";
 import { buildFocusCanvas, type Focus, type FocusSource } from "./build.js";
 
 /** Text on the canvas that a press selects instead of panning: edge labels and what the cards say. */
@@ -76,6 +77,7 @@ export function FocusCanvas({
   useEffect(() => {
     const before = document.activeElement;
     const canvas = panelRef.current;
+    if (canvas) keepReturnPlace(canvas, returnPlaceOf(before));
     return () => {
       // Focus that has gone elsewhere (to the editor, or to a detail panel the
       // keyboard opened over this canvas, #3083) stays there.

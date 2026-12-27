@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { runFromPalette } from "../keyboard/palette-origin.js";
+import { keepReturnPlace } from "../keyboard/return-place.js";
 import { useNodeDetailsRequest } from "./useNodeDetailsRequest.js";
 
 afterEach(() => {
@@ -42,8 +43,14 @@ it("returns to where the reader was, before the palette too, and past a panel it
     act(() => runFromPalette(document.getElementById(id), () => result.current.ask(ASKED)));
   fromPalette("files");
   expect(returnTo()).toBe("files");
+  const panel = document.querySelector(".node-detail-panel")!;
+  keepReturnPlace(panel, document.getElementById("files"));
   fromPalette("inside");
   expect(returnTo()).toBe("files");
+  // A panel the pointer opened has no place, and an earlier one is not its own.
+  keepReturnPlace(panel, null);
+  fromPalette("inside");
+  expect(returnTo()).toBeUndefined();
   // The palette's place is not kept for a request that comes later.
   focus("row");
   act(() => result.current.ask(ASKED));

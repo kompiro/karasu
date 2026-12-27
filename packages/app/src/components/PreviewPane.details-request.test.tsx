@@ -2,6 +2,7 @@
 import { StrictMode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { NodeMetadata } from "@karasu-tools/core";
 import { LocaleProvider } from "../i18n/index.js";
 import type { NodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
@@ -164,8 +165,21 @@ it("opens the panel at a ghost of the node, on the level on screen", () => {
   expect(asked.done).toHaveBeenCalled();
 });
 
-it("leaves focus where the reader took it, on close and when an edit brings the panel back", () => {
-  const { show, ask, root, panel, getByLabelText, getByRole } = setup();
+it("opens the level of a resource whose card on screen describes one of the same id", () => {
+  const { show, ask, panel } = setup();
+  // One card on the domain's level for the `Order` of two usecases: the first one's details.
+  const shared = `<div data-node-id="Order" data-node-path="S.Ord.Order" data-node-kind="resource"></div>`;
+  const metadata = new Map([["S.Ord.Order", meta("Order A")]]);
+  const asked = ask("S.Ord.Cancel.Order", ["S", "Ord", "Cancel"]);
+  show({ svg: shared, request: asked, viewPath: ["S", "Ord"], metadata });
+  expect(panel()).toBeNull();
+  expect(asked.openLevel).toHaveBeenCalledTimes(1);
+  expect(asked.done).not.toHaveBeenCalled();
+});
+
+it("leaves focus where the reader took it, on close and when an edit brings the panel back", async () => {
+  const { show, ask, root, panel, getByLabelText, getByRole, getByText } = setup();
+  getByText("row").focus();
   show({ svg: root, request: ask("Admin.Api") });
   const editor = getByLabelText("editor");
   editor.focus();
@@ -174,8 +188,9 @@ it("leaves focus where the reader took it, on close and when an edit brings the 
   show({ svg: root, highlighted: "Admin.Api" });
   expect(panel()).not.toBeNull();
   expect(document.activeElement).toBe(editor);
-  fireEvent.click(getByRole("button", { name: "Close" }));
-  expect(document.activeElement).toBe(editor);
+  await userEvent.setup().click(getByRole("button", { name: "Close" }));
+  expect(panel()).toBeNull();
+  expect(document.activeElement).not.toBe(getByText("row"));
 });
 
 it("moves to the panel of the next node that is asked for", () => {

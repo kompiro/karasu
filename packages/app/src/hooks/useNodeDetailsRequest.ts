@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { readerFocus } from "../keyboard/palette-origin.js";
-import { findNodeCards } from "../utils/node-card.js";
+import { returnPlaceOf } from "../keyboard/return-place.js";
+import { findNodeCards, isCardOf } from "../utils/node-card.js";
 
 /** Asks the preview to open the detail panel of a node, from the keyboard (#3083). */
 export interface NodeDetailsRequest {
@@ -28,15 +29,11 @@ export function useNodeDetailsRequest(navigateViewPath: (path: string[]) => void
   ask: (asked: Asked) => void;
 } {
   const [request, setRequest] = useState<NodeDetailsRequest | null>(null);
-  const lastReturn = useRef<Element | null>(null);
   const ask = useCallback(
     (asked: Asked) => {
-      const from = readerFocus();
-      // Asked from inside a panel: the new one replaces it, and returns where it would have.
-      if (!from?.closest(".node-detail-panel")) lastReturn.current = from;
       setRequest({
         ...asked,
-        returnTo: lastReturn.current,
+        returnTo: returnPlaceOf(readerFocus()),
         openLevel: () => navigateViewPath(asked.level),
         done: () => setRequest(null),
       });
@@ -114,8 +111,10 @@ export function useAnswerDetailsRequest({
     // Another node was highlighted since.
     if (highlightedNodeId !== nodeId || highlightedNodePath !== nodePath) return request.done();
     if (!sameLevel(svgViewPath, viewPath)) return;
+    // A card that several resources share describes one of them, so it may not be this one.
     const cards = findNodeCards(svgRef.current, nodeId, "data-node-id", nodePath);
-    if (cards.some((card) => open(card, returnTo))) return request.done();
+    if (cards.some((card) => isCardOf(card, nodePath) && open(card, returnTo)))
+      return request.done();
     if (sameLevel(level, viewPath)) return request.done();
     if (opened.current?.request === request) {
       if (!sameLevel(opened.current.from, viewPath)) request.done();

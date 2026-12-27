@@ -22,6 +22,10 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/PreviewPane.details-request.test.tsx` › `opens the panel at a ghost of the node, on the level on screen`
 
+- [x] AT-H: 複数の usecase が使う同じ id の `resource` でも、選んだ行の詳細が開く（1 枚のカードで代表して描かれる階層では、その `resource` のある usecase の階層が開く）
+
+  > ✅ Automated — `packages/app/src/components/PreviewPane.details-request.test.tsx` › `opens the level of a resource whose card on screen describes one of the same id`
+
 - [x] AT-B: 画面にないノードでは、そのカードが描かれる階層が先に開く。カードが見つからない、別のノードを選んだ、次のキーかクリックに進んだ、のどれかなら開かずに終わる。階層の図がまだ作られている途中なら、できるまで待つ
 
   > ✅ Automated — `packages/e2e/tests/at-3083-keyboard-node-details.spec.ts` › `a node below the level on screen brings its level with it (AT-B)` ／ … › `a node asked for while its level is still opening is answered (AT-B)` ／ … › `the panel does not open over what the reader has gone on to do (AT-B)` ／ … › `from the CRUD view the System view opens with the panel (AT-B)` ／ … › `the entity view left on for its domain does not stop it elsewhere (AT-B)`
@@ -34,13 +38,17 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-3083-keyboard-node-details.spec.ts` › `the palette opens the panel of the highlighted node (AT-C)` ／ … › `Escape returns to what had focus before the palette, without the Outline (AT-C)`
 
+- [x] AT-I: パネルと一緒に戻り先も消えたとき（Relations のキャンバスから開いた、パネルから Deploy ビューに移った）は、アウトラインの行か、表示中のビューのタブにフォーカスが移る
+
+  > ✅ Automated — `packages/e2e/tests/at-3083-keyboard-node-details.spec.ts` › `Escape goes on to the view's tab when the panel took the canvas it was asked from (AT-C)` ／ … › `a move to the Deploy view from the panel keeps a place for focus (AT-A)`
+
 - [x] AT-D: 読み手がパネルの外に移したフォーカスは奪わない（閉じたとき、編集でパネルがいったん消えて戻ったとき）
 
   > ✅ Automated — `packages/app/src/components/PreviewPane.details-request.test.tsx` › `leaves focus where the reader took it, on close and when an edit brings the panel back`
 
 - [x] AT-E: 詳細パネルを持たないビューとノード（Deploy・Org、エンティティビューの表示中、`system` の行）では、Shift+Enter はハイライトだけをする
 
-  > ✅ Automated — `packages/app/src/hooks/useOutline.test.ts` › `%s: only highlights %s, which has no panel`
+  > ✅ Automated — `packages/app/src/hooks/useOutline.test.ts` › `%s: only highlights %s, which has no panel` ／ `packages/e2e/tests/at-3083-keyboard-node-details.spec.ts` › `a node asked for under Show All Layers opens nothing when it closes (AT-E)`
 
 - [x] AT-F: Relations のキャンバスが開いているときは、キャンバスを閉じてパネルを見せる
 

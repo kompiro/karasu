@@ -12,6 +12,7 @@ const FILES = {
     label "Shop API"
     description "Sells."
   }
+  service Web { label "Web shop" }
 }
 system Admin {
   service Api {
@@ -25,6 +26,7 @@ system Admin {
     }
   }
 }
+deploy "prod" { oci web { realizes Web } }
 `,
 };
 
@@ -85,11 +87,15 @@ test("a node asked for while its level is still opening is answered (AT-B)", asy
 });
 
 test("the panel does not open over what the reader has gone on to do (AT-B)", async ({ page }) => {
+  // The compile of the level waits on a timer, so the keys all come before it.
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 60_000);
   await row(page, /Admin API$/).focus();
   await page.keyboard.press("Enter");
   await row(page, /Audit log$/).focus();
   await page.keyboard.press("Shift+Enter");
   await page.keyboard.press("Tab");
+  await page.clock.resume();
   await expect(card(page, "Admin.Api.Audit")).toHaveClass(/karasu-highlighted/);
   await expect(panel(page, "Audit log")).toHaveCount(0);
 });
@@ -159,6 +165,60 @@ test("Escape returns to what had focus before the palette, without the Outline (
   await expect(panel(page, "Admin API")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(files).toBeFocused();
+});
+
+/** Runs a palette command by the start of its name. */
+async function command(page: Page, name: string) {
+  await page.keyboard.press("ControlOrMeta+Shift+P");
+  await page.getByRole("combobox", { name: "Search commands" }).fill(name);
+  await page.keyboard.press("Enter");
+}
+
+test("Escape goes on to the view's tab when the panel took the canvas it was asked from (AT-C)", async ({
+  page,
+}) => {
+  await row(page, /Admin API$/).focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ControlOrMeta+Shift+E");
+  await expect(page.locator(".outline-item")).toHaveCount(0);
+  const tab = page.getByRole("tab", { name: "System" });
+  await tab.focus();
+  await command(page, "Show Relations");
+  await expect(page.locator(".focus-canvas")).toBeVisible();
+  await command(page, "Show Details of Highlighted");
+  await expect(panel(page, "Admin API")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(tab).toBeFocused();
+});
+
+test("a move to the Deploy view from the panel keeps a place for focus (AT-A)", async ({
+  page,
+}) => {
+  await row(page, /Web shop$/).focus();
+  await page.keyboard.press("Shift+Enter");
+  const deploy = panel(page, "Web shop").getByRole("button", { name: /Deploy/ });
+  await deploy.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("tab", { name: "Deploy" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".outline-item:focus, [role=tab]:focus")).toHaveCount(1);
+});
+
+// All layers covers the diagram, so nothing could answer; it must not open later.
+test("a node asked for under Show All Layers opens nothing when it closes (AT-E)", async ({
+  page,
+}) => {
+  const all = page.getByRole("button", { name: "Toggle all layers" });
+  await all.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("iframe")).toBeVisible();
+  await row(page, /Admin API$/).focus();
+  await page.keyboard.press("Shift+Enter");
+  await expect(row(page, /Admin API$/)).toHaveAttribute("aria-current", "true");
+  await expect(panel(page, "Admin API")).toHaveCount(0);
+  // Not a key or a press of the reader, which would end the request by itself.
+  await all.evaluate((button: HTMLElement) => button.click());
+  await expect(card(page, "Admin.Api")).toHaveClass(/karasu-highlighted/);
+  await expect(panel(page, "Admin API")).toHaveCount(0);
 });
 
 // Command `view.showDetails`.
