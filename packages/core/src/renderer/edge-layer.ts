@@ -1,3 +1,4 @@
+import { cardNodeId } from "./node-style.js";
 import type { ResolvedStyles } from "../types/style.js";
 import type { HopMark, LayoutResult, Rect, WithheldLabel } from "./layout-types.js";
 import { renderEdge } from "./edge-routing.js";
@@ -156,6 +157,12 @@ export function renderEdgeLayer(
   const markedEdges = edgesWithMarks(layoutResult.crossingMarks);
   // What the crossing marks follow from their edges (#3157), by edge index.
   const markState: MarkState = { dimmed: new Set(), diffStates: [] };
+  // A service expanded in place has a frame and no card (#4383).
+  const expandedFramePaths = new Map(
+    layoutResult.containers.flatMap((c) =>
+      c.nodeId && c.nodePath ? [[c.nodeId, c.nodePath]] : [],
+    ),
+  );
   let edgeIndex = 0;
   for (const edgeLayout of layoutResult.edges) {
     const edgeStyle = edgeStyleFor(edgeLayout);
@@ -180,7 +187,13 @@ export function renderEdgeLayer(
       const { frameEnd } = edgeLayout;
       if (frameEnd?.side === side) return facetsFor(id, id, frameEnd.path);
       const card = layoutResult.nodes.get(edgeLayout[`${side}Key`] ?? id);
-      return facetsFor(card?.id ?? id, id, card?.path ?? card?.sourcePath);
+      const path = card ? (card.path ?? card.sourcePath) : expandedFramePaths.get(id);
+      return facetsFor(card?.id ?? id, id, path);
+    };
+    const endIdOf = (side: "from" | "to"): string => {
+      const id = edgeLayout[side];
+      const card = layoutResult.nodes.get(edgeLayout[`${side}Key`] ?? id);
+      return card !== undefined && card.id === id ? cardNodeId(card) : id;
     };
     const edgeFacets = edgeFacetsFor(edgeLayout);
     const edgeDimmed =
@@ -198,6 +211,7 @@ export function renderEdgeLayer(
       overlay?.colorOf,
       deferredLabels.has(edgeIndex),
       markedEdges.has(edgeIndex) ? edgeIndex : undefined,
+      { from: endIdOf("from"), to: endIdOf("to") },
     );
     if (edgeDimmed) markState.dimmed.add(edgeIndex);
     markState.diffStates[edgeIndex] = diffState;

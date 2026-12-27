@@ -7,6 +7,15 @@ import { nodePathRefId } from "../parser/node-path.js";
 
 export const ZERO_INSETS: ShapeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 
+/**
+ * The id of the node a card stands for. `LayoutNode.id` is what the canvas knows
+ * the card by, a key where another card has the node's id (#4383); the path is
+ * the node's own, so its last segment is the id.
+ */
+export function cardNodeId(node: Pick<LayoutNode, "id" | "path">): string {
+  return node.path?.at(-1) ?? node.id;
+}
+
 /** Registry name of a resolved shape (a builtin keyword or an icon URL). */
 export function shapeNameOf(shape: ResolvedNodeStyle["shape"]): string {
   return typeof shape === "string" ? shape : shape.url;

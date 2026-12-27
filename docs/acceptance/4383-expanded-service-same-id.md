@@ -1,0 +1,65 @@
+---
+type: product
+---
+
+# AT: その場で展開した service の中に、同じ id のカードと並ぶ domain を描く（#4383）
+
+- **日付**: 2026-12-27
+- **関連 Issue**: [#4383](https://github.com/kompiro/karasu/issues/4383)
+- **関連 ADR**: [ADR-1815](../adr/1815-expand-container-in-place.md)（その場の展開）、[ADR-2917](../adr/2917-multi-system-root-same-id-nodes.md)（同じ id のノードをパスで見分ける）
+- **Related TPLs**: [TPL-1352](../test-perspectives/TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md)（キーが見分けるべきものをすべて含む）、[TPL-2920](../test-perspectives/TPL-2920-duplicate-element-id-on-one-canvas-names-its-landing.md)（同じ id の要素が 1 枚の図に 2 つあるとき、着く先を決める）
+- **対象ファイル**: `packages/core/src/view/expanded-services.ts`、`packages/core/src/view/ghost-key.ts`、`packages/app/src/components/focus-canvas/edge-selectors.ts`
+
+> 図はカードを id 1 つで見分けていた。展開した service の domain が、その service・user・隣の service・別の展開した service の domain と同じ id を持つと、線が domain に届くか、どちらかのカードが消えていた。id がかぶる domain だけに、図の中で使うキーを持たせる。
+
+## 受け入れ条件
+
+### AC-1: id がかぶっても、かぶらないときと同じ図になる
+
+- [x] AT-A: domain の id が、その service・user・隣の service のどれと同じでも、カードと線の位置は、かぶらない id のときと変わらない
+
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `is drawn like any other domain when it has the id of %s`
+
+- [x] AT-B: service への線は、同じ id の domain ではなく、service の枠で終わる
+
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `ends the service's edges on its frame`
+
+- [x] AT-C: 展開した 2 つの service が同じ id の domain を持つとき、両方が描かれ、それぞれ自分の service の注釈を受け継ぐ
+
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `draws both domains of one id when two services are expanded`
+  >
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `gives each card the annotation of its own service`
+
+- [x] AT-D: チーム別・boundary 別のグループ化、その折りたたみ、facet の選択、カードのボタンを使っても、SVG はキーの属性を除いて、かぶらない id のときと同じになる
+
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `a domain %s`
+
+### AC-2: モデルに書いた id は変わらない
+
+- [x] AT-E: カードの名前、`data-node-id`、エッジのスタイル指定はモデルの id のまま。キーの属性は id がかぶるカードとその線だけに付く
+
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `keeps the ids of the model in the SVG, and adds the key the card goes by`
+  >
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `adds no key where every id is free`
+  >
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `styles the domain's edge by the id the model writes, and only that edge`
+
+### AC-3: カードを読む機能が 2 枚を取り違えない
+
+- [x] AT-F: Relations は、user には user の線だけ、domain には domain の線だけを出し、カードに重ねたときも、そのカードの線だけを残して他を薄くする
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `tells a user from a domain with its id in an expanded service (#4383)`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › `shows the user its own relations beside a domain %s`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › `leaves the edges on the frame out of the relations of a domain with its id`
+
+- [x] AT-G: 詳細パネルが読む情報は、パスごとに user と domain で分かれる
+
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `gives the panel the metadata of the domain and of the user, each by its path`
+
+- [x] AT-H: 比較モードで、同じ id の user が増えても減っても domain は変更なしのままで、削除された domain は自分のパスで示される
+
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `leaves the domain unchanged when a user with its id is %s`
+  >
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `names a removed domain by its own path`

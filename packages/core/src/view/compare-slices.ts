@@ -25,9 +25,10 @@ function withPrimaryFirst<T extends { id: string }>(
   return i <= 0 ? systems : [systems[i], ...systems.slice(0, i), ...systems.slice(i + 1)];
 }
 
-/** The ids of the cards inside the frame that `path` opens. */
+/** The ids of the cards inside the frame that `path` opens; on the root, the first system's. */
 function cardIdsAt(systems: SystemNode[], path: ViewPath): string[] {
-  const container = resolveContainerChain(systems, path)?.ancestorChain.at(-1);
+  const container =
+    path.length === 0 ? systems[0] : resolveContainerChain(systems, path)?.ancestorChain.at(-1);
   return container?.children.filter((c) => c.kind !== "entity").map(nodeId) ?? [];
 }
 

@@ -18,7 +18,7 @@
  */
 
 import { cardPorts, medallionRise, spreadPorts } from "./ports.js";
-import { CARD_EDGE } from "./edge-selectors.js";
+import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./edge-selectors.js";
 import { LABEL_FONT, LABEL_WIDTH, labelTextWidth, wrapLabel } from "./label.js";
 
 const PAD = 28;
@@ -55,8 +55,8 @@ type CardBox = Box & { rise?: number };
 
 /** A card of the main canvas, ready to be placed on a focus canvas. */
 interface FocusCard {
+  /** What the edges call the card (`cardKeyOf`). `name` is its label, said first. */
   id: string;
-  /** What the card says first: its label. */
   name: string;
   /** The card's `<g>`, serialized, with the attributes that make it a node of the main canvas removed. */
   markup: string;
@@ -300,7 +300,7 @@ export function readFocusSource(svgMarkup: string): FocusSource {
 
   const cards = new Map<string, FocusCard>();
   for (const g of root.querySelectorAll("[data-node-id]")) {
-    const id = g.getAttribute("data-node-id");
+    const id = cardKeyOf(g);
     // A bare id can name two cards on a multi-system root (#2917). Edges name
     // their ends by the same bare id, so the first card is the one they meet.
     if (!id || cards.has(id)) continue;
@@ -323,8 +323,8 @@ export function readFocusSource(svgMarkup: string): FocusSource {
     const stroke = line?.getAttribute("stroke") ?? "#94A3B8";
     const cue = text?.querySelector(".krs-edge__cue")?.textContent?.length ?? 0;
     edges.push({
-      from: g.getAttribute("data-edge-from") ?? "",
-      to: g.getAttribute("data-edge-to") ?? "",
+      from: edgeEndOf(g, "from") ?? "",
+      to: edgeEndOf(g, "to") ?? "",
       // A synthetic label (`W`, `N domain edges`) is not on the group as an attribute
       // (ADR-1554): read what the canvas drew, less a paired half's arrow (#3027).
       label: g.getAttribute("data-edge-label") ?? (text?.textContent ?? "").slice(cue),

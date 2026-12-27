@@ -20,8 +20,9 @@ import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 import { EdgeDetailPanel, type SingleEdgeDetail } from "./EdgeDetailPanel.js";
+import type { DetailPanelState } from "./detail-panel-state.js";
 import { EdgeContextMenu } from "./EdgeContextMenu.js";
-import { CARD_EDGE } from "./focus-canvas/edge-selectors.js";
+import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./focus-canvas/edge-selectors.js";
 import { FocusCanvas } from "./focus-canvas/FocusCanvas.js";
 import { canFocus, readFocusSource, relationsCount, type Focus } from "./focus-canvas/build.js";
 import { useCommand } from "../keyboard/use-command.js";
@@ -160,11 +161,6 @@ interface EdgeContextMenuState {
   edgeLabel?: string;
 }
 
-type DetailPanelState =
-  | { kind: "node"; nodeId: string; nodePath: string | null; anchorX: number; anchorY: number }
-  | { kind: "edge"; domainEdges: DomainEdgeDetail[]; anchorX: number; anchorY: number }
-  | { kind: "single-edge"; edge: SingleEdgeDetail; anchorX: number; anchorY: number };
-
 // Stable identity for the default: an inline `[]` is a fresh array on every
 // render, which breaks referential equality for memoized consumers.
 const EMPTY_VIEW_PATH: string[] = [];
@@ -290,7 +286,9 @@ export function PreviewPane({
     title: "Show Relations of Highlighted Node",
     run: () => {
       if (highlightedNodeId && highlightAttribute === "data-node-id") {
-        if (openFocus({ kind: "node", id: highlightedNodeId })) setReturnToOutline(true);
+        const card = svgRef.current?.querySelector(".karasu-highlighted");
+        const id = (card && cardKeyOf(card)) ?? highlightedNodeId;
+        if (openFocus({ kind: "node", id })) setReturnToOutline(true);
       }
     },
   });
@@ -357,7 +355,8 @@ export function PreviewPane({
       if (!anchor) return;
       // The card's own path, when the canvas emits one (#2917).
       const nodePath = target.getAttribute("data-node-path");
-      setDetailPanel({ kind: "node", nodeId, nodePath, ...anchor });
+      const cardKey = cardKeyOf(target) ?? nodeId;
+      setDetailPanel({ kind: "node", nodeId, nodePath, cardKey, ...anchor });
     },
     [calcAnchor],
   );
@@ -429,8 +428,8 @@ export function PreviewPane({
       if (focusEdge && !focusEdge.querySelector("[data-domain-edges]")) {
         const opened = openFocus({
           kind: "edge",
-          from: focusEdge.getAttribute("data-edge-from") ?? "",
-          to: focusEdge.getAttribute("data-edge-to") ?? "",
+          from: edgeEndOf(focusEdge, "from") ?? "",
+          to: edgeEndOf(focusEdge, "to") ?? "",
         });
         if (opened) return;
       }
@@ -640,18 +639,18 @@ export function PreviewPane({
 
   // The node panel's Relations button (#3057): the touch route to the focus
   // canvas. Counted the way the pill counts, so the number equals the lanes.
-  const panelNodeId = detailPanel?.kind === "node" ? detailPanel.nodeId : null;
+  const panelCardKey = detailPanel?.kind === "node" ? detailPanel.cardKey : null;
   const panelRelations = useMemo(
     () =>
-      panelNodeId === null
+      panelCardKey === null
         ? undefined
         : {
-            count: relationsCount(readFocusSource(svg), panelNodeId),
+            count: relationsCount(readFocusSource(svg), panelCardKey),
             onOpen: () => {
-              openFocus({ kind: "node", id: panelNodeId });
+              openFocus({ kind: "node", id: panelCardKey });
             },
           },
-    [panelNodeId, svg, openFocus],
+    [panelCardKey, svg, openFocus],
   );
 
   const nodePanelMetadata =

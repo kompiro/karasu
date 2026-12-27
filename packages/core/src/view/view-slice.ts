@@ -66,8 +66,8 @@ export interface GhostSystem {
 }
 
 /**
- * An edge with an end that a view renamed: it is a ghost there, named by the
- * ghost's key (`Portal.Web`). `written` is the edge before that, as the page of
+ * An edge with an end that a view renamed: it is a ghost there, or a domain of an
+ * expanded service (#4383), named by the card's key (`Portal.Web`). `written` is the edge before that, as the page of
  * its source spells it or, for an edge to another
  * system or domain, as the model does. A
  * style rule matches either, so `edge[from=Web]` reaches the edge on both pages.
@@ -137,7 +137,7 @@ export interface GhostEntity {
 export interface ViewSlice {
   containerNode: KrsNode | null;
   childNodes: KrsNode[];
-  childEdges: KrsEdge[];
+  childEdges: RespelledEdge[];
   ancestorChain: KrsNode[];
   /** Service view only: the users connected to this service. */
   ghostUsers: GhostUser[];
@@ -224,11 +224,35 @@ export interface ViewSlice {
    * on every view except the root system view with expansion active.
    */
   expandedFrames: ExpandedFrame[];
+  /**
+   * The domains those frames brought onto the canvas, by the id of their card in
+   * `childNodes`. In a compare, the ones of both sides. Read it through
+   * {@link splicedPath}, not from the card's id.
+   */
+  splicedCards?: ReadonlyMap<string, SplicedCard>;
+}
+
+/**
+ * A domain drawn on the system view because its service is expanded in place.
+ * Its card has the domain's id, or a key (`Order.Order`) where another card or an
+ * expanded service has that id (#4383): the canvas knows each card by one id.
+ */
+export interface SplicedCard {
+  serviceId: string;
+  domainId: string;
+  /** What the domain inherits when it has no annotation of its own. */
+  serviceAnnotations: readonly string[];
+}
+
+/** The path of the card `id` below the canvas scope: through its service for a spliced domain. */
+export function splicedPath(slice: Pick<ViewSlice, "splicedCards">, id: string): string[] {
+  const card = slice.splicedCards?.get(id);
+  return card === undefined ? [id] : [card.serviceId, card.domainId];
 }
 
 /**
  * One container expanded in place in the system view (#1921). Its `memberIds`
- * are the domain child ids spliced into the sibling grid; `label` titles the
+ * are the ids of the domain cards spliced into the sibling grid ({@link SplicedCard}); `label` titles the
  * boundary frame the layout draws around that contiguous band.
  */
 export interface ExpandedFrame {

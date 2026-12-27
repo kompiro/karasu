@@ -3,6 +3,7 @@ import { edgeDiffKey, edgeKey, edgeKindKey } from "../view/edge-key.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
 import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
 import {
+  splicedPath,
   systemFrameKey,
   type DomainEdgeDetail,
   type GhostUser,
@@ -107,14 +108,7 @@ function canvasCardPathOf(slice: ViewSlice): (id: string) => string[] {
     (container.id === UNASSIGNED_SYSTEM_ID && slice.ancestorChain.length === 0)
       ? []
       : [...slice.ancestorChain.map((n) => n.id), container.id];
-  const expandedParentOf = new Map<string, string>();
-  for (const frame of slice.expandedFrames) {
-    for (const memberId of frame.memberIds) expandedParentOf.set(memberId, frame.containerId);
-  }
-  return (id) => {
-    const parent = expandedParentOf.get(id);
-    return parent !== undefined ? [...scope, parent, id] : [...scope, id];
-  };
+  return (id) => [...scope, ...splicedPath(slice, id)];
 }
 
 /**
@@ -501,10 +495,12 @@ export function diffSystemViewSlices(
   // multi-system layout then scopes the frame by the system, as it does every
   // frame; a lone system goes through the single-canvas layout, which scopes it
   // by after's (empty) container like any other card.
+  // A domain of an expanded service that only before has is a card here as well.
+  const splicedCards = new Map([...(before.splicedCards ?? []), ...(after.splicedCards ?? [])]);
   const primaryPathOf =
     primary !== undefined && after.systems.length === 0 && unionSystems.length > 1
       ? frameCardPathOf(primary.id)
-      : canvasCardPathOf(after);
+      : canvasCardPathOf({ ...after, splicedCards });
   const childNodes = diffNodeArray(
     beforePrimaryChildren,
     after.childNodes,
@@ -562,6 +558,7 @@ export function diffSystemViewSlices(
     ),
     systemEdges: diffSystemFrames(before, after, edgeDiff),
     expandedFrames: after.expandedFrames,
+    splicedCards,
   };
 
   return { slice, nodes: nodeDiff, nodesByPath: nodeDiffByPath, edges: edgeDiff };

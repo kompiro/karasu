@@ -170,6 +170,8 @@ export function renderEdge(
    * everywhere else so a canvas without marks renders byte-identical.
    */
   markIndex?: number,
+  /** The ids of the nodes at the two ends, where the edge calls a card by a key (#4383). */
+  endIds: { from: string; to: string } = edge,
 ): string {
   const { fromPoint, toPoint } = edge;
   const points: Point[] = [fromPoint, ...(edge.waypoints ?? []), toPoint];
@@ -341,8 +343,10 @@ export function renderEdge(
   return el(
     "g",
     {
-      "data-edge-from": edge.from,
-      "data-edge-to": edge.to,
+      "data-edge-from": endIds.from,
+      "data-edge-to": endIds.to,
+      "data-edge-from-key": endIds.from !== edge.from ? edge.from : undefined,
+      "data-edge-to-key": endIds.to !== edge.to ? edge.to : undefined,
       // Which end is on the frame of the service, where a card has its id too (#4345).
       "data-edge-frame-end": edge.frameEnd?.sharesId ? edge.frameEnd.side : undefined,
       "data-edge-kind": edge.kind,

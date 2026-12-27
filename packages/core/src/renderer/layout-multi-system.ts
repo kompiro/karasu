@@ -11,7 +11,7 @@ import type { GroupBand } from "./group-layout.js";
 import { groupLabelsFor } from "./group-labels.js";
 import { foldFacetMembership } from "./facet-overlay.js";
 import { withChildAnchoredEdges } from "../view/anchored-edges.js";
-import { systemFrameKey, type ViewSlice } from "../view/view-slice.js";
+import { splicedPath, systemFrameKey, type ViewSlice } from "../view/view-slice.js";
 import { placeNodesInLayers } from "./layer-layout-logics.js";
 import { bundleCanvasEdges } from "./port-bulge.js";
 import {
@@ -129,11 +129,6 @@ export function layoutMultipleSystems(
   // Where each system's folds sent its children, for the cross-system edges
   // drawn after the loop (#1884, #2646).
   const crossSystemRemap = createCrossSystemRemap(viewSlice.systems);
-  // Expanded service of each spliced domain (#1921), for the per-frame paths.
-  const expandedParentOf = new Map<string, string>();
-  for (const frame of viewSlice.expandedFrames) {
-    for (const memberId of frame.memberIds) expandedParentOf.set(memberId, frame.containerId);
-  }
   /** 縮退 fallbacks across every system frame (#2179), in system order. */
   const allDegradedMemberships: { nodeId: string; boundaryId: string }[] = [];
 
@@ -227,12 +222,10 @@ export function layoutMultipleSystems(
     // under its expanded service (#2917: `Shop.Api.Orders`, not `Shop.Orders`).
     // Expansion is primary-only, so another frame's child that happens to share
     // a spliced member's id keeps its own `Admin.Orders` path (#3126).
-    const framePathOf = (nid: string): string[] => {
-      const expandedParent = si === 0 ? expandedParentOf.get(nid) : undefined;
-      return expandedParent !== undefined
-        ? [...frameScope, expandedParent, nid]
-        : [...frameScope, nid];
-    };
+    const framePathOf = (nid: string): string[] => [
+      ...frameScope,
+      ...(si === 0 ? splicedPath(viewSlice, nid) : [nid]),
+    ];
     const frameHints = canvasLayoutHints(options, systemNodes, framePathOf);
     // Path-keyed owner lookups for this frame's real nodes (#2548), same
     // shape as `canvasOwnerOf` on the single-system path.

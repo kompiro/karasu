@@ -174,6 +174,35 @@ system Web { service Front { Front -> Shop.Order "calls" } }`,
     expect(canvas(root)).toBeNull();
   });
 
+  it("tells a user from a domain with its id in an expanded service (#4383)", async () => {
+    const { svg } = compile(
+      `system Shop {
+  user Buyer { label "Customer" }
+  service Pay {}
+  service Order { domain Other {} domain Buyer { Buyer -> Other "inside" } }
+  Buyer -> Order "buys"
+  Buyer -> Pay "pays"
+}`,
+      { expandedContainers: new Set(["Order"]) },
+    );
+    const { container: root } = render(pane(svg));
+    const card = (path: string) =>
+      root.querySelector(`.preview-container svg [data-node-path="${path}"] rect`)!;
+    const dimmedFor = (path: string) => {
+      fireEvent.mouseOver(card(path));
+      const rule = [...document.head.querySelectorAll("style")].map((s) => s.textContent).join("");
+      return [...document.querySelectorAll(rule.slice(0, rule.indexOf("{")))].map((e) =>
+        e.getAttribute("data-edge-label"),
+      );
+    };
+    expect(dimmedFor("Shop.Buyer")).toEqual(["inside"]);
+    expect(dimmedFor("Shop.Order.Buyer").sort()).toEqual(["buys", "pays"]);
+
+    await userEvent.setup().click(root.querySelector(".node-focus-pill")!);
+    expect(title(root)).toBe("Buyer");
+    expect([...root.querySelectorAll(".focus-canvas__lane")].map(laneText)).toEqual(["inside"]);
+  });
+
   it("takes the pill away when the card is pressed, so it does not outlive a drill-down (#3569)", () => {
     // A tap is a hover and a press with no `mouseleave` after it, and the pill
     // survives the next level's SVG: the press is what has to clear it.

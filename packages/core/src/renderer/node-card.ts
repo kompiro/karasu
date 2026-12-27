@@ -25,7 +25,7 @@ import { nodePathRefId } from "../parser/node-path.js";
 import { iconBodyBox } from "./icon-body-box.js";
 import { renderDefaultText, renderSlottedText } from "./node-text.js";
 import { fitTitleBesideLane, type OccupiedLane, type TitleFitter } from "./title-lane.js";
-import { laneInsetOf, resolveNodeStyle, shapeNameOf } from "./node-style.js";
+import { cardNodeId, laneInsetOf, resolveNodeStyle, shapeNameOf } from "./node-style.js";
 
 /**
  * The `childLevelLinks` key of a logical-view card: its node path, without the
@@ -265,6 +265,8 @@ export function renderNode(
     "g",
     {
       "data-node-id": nodeId,
+      // What its edges call the card, where another one has the id too (#4383).
+      "data-node-key": node.path && node.id !== cardNodeId(node) ? node.id : undefined,
       // The one node this card stands for, where `data-node-id` may name two
       // (#2917). Same text form as a deploy container's id (ADR-2714).
       "data-node-path": node.path ? nodePathRefId(node.path) : undefined,
@@ -365,7 +367,7 @@ export function assignChipZones(
   const applyShapeInsets = layoutResult.shapeInsetsApplied ?? false;
   for (const [mapKey, node] of layoutResult.nodes) {
     // Same element-id rule as the node loop in `render` (#2917).
-    const nodeId = layoutResult.nodeIdentity === "key" ? mapKey : node.id;
+    const nodeId = layoutResult.nodeIdentity === "key" ? mapKey : cardNodeId(node);
     // Stamped here rather than in layout even though layout computes the same
     // rectangle for its port keep-outs (#2422): layout's copy predates
     // `normalizeCoordinates`, which shifts the whole canvas. Recomputing from

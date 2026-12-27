@@ -315,11 +315,10 @@ export interface ContainerRect {
    * the ⊖ collapse control's `data-expand-node` so the app can un-expand it.
    */
   expanded?: boolean;
-  /**
-   * The expanded container's own node id (#1921). Set together with `expanded`;
-   * the value the `data-expand-node` control carries.
-   */
+  /** The expanded container's own node id (#1921), carried by `data-expand-node`. */
   nodeId?: string;
+  /** Full path of `nodeId`: a card on the canvas may share its id (#4383). */
+  nodePath?: readonly string[];
   /**
    * The bare id of the node a deploy container realizes (#2818), carried from
    * `DeployContainer.nodeId` and so set only when that id names this
