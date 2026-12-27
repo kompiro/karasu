@@ -1,31 +1,63 @@
-# Dependabot トリアージ 2026-12-25：7 件をすべて採用し、TypeScript 7.1 は差し替え PR で入れ、マージは 12-27 のリリースの後にする（推奨）
+---
+id: ADR-4384
+title: Dependabot トリアージ 2026-12-25：7 件をすべて採用し、TypeScript 7.1 は差し替え PR で、12 月のリリースの前に入れる
+status: accepted
+date: 2026-12-27
+topic: build
+related_to:
+  - ADR-4230
+  - ADR-3196
+  - ADR-2474
+  - ADR-1862
+  - ADR-784
+scope:
+  packages: [app, cli, core, e2e, i18n, lsp, nest, vscode, vscode-e2e]
+  concerns: [ci, dependencies, security]
+---
+
+# ADR-4384: Dependabot トリアージ 2026-12-25：7 件をすべて採用し、TypeScript 7.1 は差し替え PR で、12 月のリリースの前に入れる
 
 - **日付**: 2026-12-27
-- **ステータス**: 検討中
+- **ステータス**: 決定済み
 - **関連**:
   - 対象 Dependabot PR: [#4312](https://github.com/kompiro/karasu/pull/4312)、[#4313](https://github.com/kompiro/karasu/pull/4313)、[#4315](https://github.com/kompiro/karasu/pull/4315) 〜 [#4319](https://github.com/kompiro/karasu/pull/4319)（7 件）
-  - 前回トリアージ: [ADR-4230](../adr/4230-dependabot-triage-2026-12-21.md)（マージの条件、rebase で版が動いたときの扱い、差し替え PR の前例）
-  - TypeScript 7 の採用: [ADR-1862](../adr/1862-typescript-7-native-compiler.md)
-  - Radix を group で結んだ判断: [ADR-3196](../adr/3196-dependabot-triage-2026-10-14.md)
-  - 判定語彙: [ADR-2474](../adr/2474-dependabot-replacement-pr-vocabulary.md)
+  - 差し替え PR: [#4386](https://github.com/kompiro/karasu/pull/4386)（`typescript`）
+  - 前回トリアージ: [ADR-4230](./4230-dependabot-triage-2026-12-21.md)（マージの条件、rebase で版が動いたときの扱い、差し替え PR の前例）
+  - TypeScript 7 の採用: [ADR-1862](./1862-typescript-7-native-compiler.md)
+  - Radix を group で結んだ判断: [ADR-3196](./3196-dependabot-triage-2026-10-14.md)
+  - 判定語彙: [ADR-2474](./2474-dependabot-replacement-pr-vocabulary.md)
+  - cooldown 7 日: [ADR-784](./784-update-dependencies-20260421.md)
   - リリーストレイン: [#4382](https://github.com/kompiro/karasu/issues/4382)
-  - TPL: [TPL-2643](../test-perspectives/TPL-2643-skip-reports-success-without-running.md)（走らずに success を報告する gate。`pages.yml` は PR で走らないので、#4312 の green は更新した action を動かした結果ではない）
-  - コード: [scripts/ci/source-ast.ts](../../scripts/ci/source-ast.ts)
+  - TPL: [TPL-2643](../test-perspectives/TPL-2643-skip-reports-success-without-running.md)（走らずに success を報告する gate。`pages.yml` は PR で走らない）
 
-## 背景・課題
+## 決定
+
+1. **7 件をすべて採用する。** 6 件は bot PR のままマージし、#4315 は close して差し替え PR #4386 で入れる。
+   `@dependabot ignore` はどれにも設定しない
+2. **12-27 のリリースより先に入れる。** Design Doc は「リリースの後」を推奨したが、kompiro が 2026-12-27 に、リリースの準備を
+   やり直す前に取り込むと決めた
+3. **#4386 は、PR での CodeRabbit のレビューを待たずにマージする。** レビュー枠が rate limit で 06:19 UTC まで空かなかったため、kompiro が
+   2026-12-27 に決めた。この PR に限った判断で、High の PR の手順は変えない
+
+| PR | 依存 | from → to | 種別 | 対象 | リスク | 判断 | 反映 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| #4312 | `actions/upload-pages-artifact` | 5.0.0 → 5.0.1 | patch | `pages.yml` | low | 採用 | そのままマージ |
+| #4313 | `@radix-ui/*`（radix group、4 件） | dialog 1.3.4 → 1.3.6、dropdown-menu 2.2.4 → 2.3.1、tabs 1.2.4 → 1.2.6、tooltip 1.4.4 → 1.5.1 | minor | app（runtime） | low | 採用 | 作り直し後にマージ |
+| #4315 | `typescript` | 7.0.2 → 7.1.2 | minor | root・9 package（dev） | low | 採用 | close し、#4386 で差し替え |
+| #4316 | `@playwright/test` | 1.66.0 → 1.66.1 | patch | root・e2e（dev） | low | 採用 | rebase 後にマージ |
+| #4317 | `lucide-react` | 1.91.0 → 1.94.0 | minor | app（runtime） | low | 採用 | rebase 後にマージ |
+| #4318 | `@vscode/test-electron` | 3.1.0 → 4.0.0 | major | vscode-e2e（dev） | low | 採用 | 作り直し後にマージ |
+| #4319 | `knip` | 6.56.0 → **6.57.0** | minor | root（dev） | low | 採用 | 作り直し後にマージ（6.56.2 から繰り上がり） |
+
+## 背景
 
 2026-12-25（金）に Dependabot の version update の PR が 7 件起票された（npm 6 件、github-actions 1 件）。月曜ではないが、open な
 security alert は 0 件で、security update ではない。同じ日に `.github/dependabot.yml` を変えた
 [#4306](https://github.com/kompiro/karasu/pull/4306) がマージされていて、設定の変更で Dependabot が走り直したと見ている（推測）。
 
-6 件は CI が green で、#4315（`typescript`）だけが Check と Validate で落ちている。
+6 件は CI が green で、#4315（`typescript`）だけが Check と Validate で落ちた。
 
-起票時の base は `8ed8de186` で、いまの `origin/main`（`a926948b0`）では `package.json`・`packages/cli/package.json`・
-`packages/core/package.json` が動いている。npm の 6 件は、マージの前に rebase が要る。
-
-また、12-27 のリリーストレインがリリースブランチ `chore/release-2026-12-27` を切っていて、リリース PR はまだ開かれていない。
-
-## リスク分析の方法
+### リスク分析の方法
 
 手順は ADR-4230 と同じ。bump 種別を問わず 7 件すべてを見た。
 
@@ -47,21 +79,11 @@ security alert は 0 件で、security update ではない。同じ日に `.gith
 - lock に無かったパッケージ名は `@typescript/typescript-android-arm64` だけ。`typescript` 本体が `optionalDependencies` に足した
   binding で、publisher は本体と同じ `microsoft1es`
 
-## 一覧
+## 理由（PR ごとの分析）
 
-| PR | 依存 | from → to | 種別 | 対象 | CI | リスク | 推奨 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| #4312 | `actions/upload-pages-artifact` | 5.0.0 → 5.0.1 | patch | `pages.yml` | green（action は未実行） | low | 採用 |
-| #4313 | `@radix-ui/*`（radix group、4 件） | dialog 1.3.4 → 1.3.6、dropdown-menu 2.2.4 → 2.3.1、tabs 1.2.4 → 1.2.6、tooltip 1.4.4 → 1.5.1 | minor | app（runtime） | green | low | 採用 |
-| #4315 | `typescript` | 7.0.2 → 7.1.2 | minor | root・9 package（dev） | red | low | 採用（差し替え PR） |
-| #4316 | `@playwright/test` | 1.66.0 → 1.66.1 | patch | root・e2e（dev） | green | low | 採用 |
-| #4317 | `lucide-react` | 1.91.0 → 1.94.0 | minor | app（runtime） | green | low | 採用 |
-| #4318 | `@vscode/test-electron` | 3.1.0 → 4.0.0 | major | vscode-e2e（dev） | green | low | 採用 |
-| #4319 | `knip` | 6.56.0 → 6.56.2 | patch | root（dev） | green | low | 採用 |
+7 件すべてを low と判断した。以下は起票時の版についての分析で、繰り上がった版は「結果」に書く。
 
-## PR ごとの分析
-
-### #4315 `typescript` 7.0.2 → 7.1.2（差し替え PR）
+### #4315 `typescript` 7.0.2 → 7.1.2（差し替え PR #4386）
 
 7.1 で compiler API の入口が安定版になり、`typescript/unstable/sync` は `typescript/sync` に改名された。旧い入口は残っていない。
 `scripts/ci/source-ast.ts` は tsconfig の `paths` を TypeScript 自身に読ませるためにこの API を使うので、型チェックと、これを import する
@@ -76,21 +98,20 @@ import の改名だけでは足りない。`API.updateSnapshot()` が private �
 | `createSnapshot({ openProjects })` と `getConfiguredProject()` | 無し。`paths`・`pathsBasePath`・診断コードが 25 個すべてで同じ |
 | `parseConfigFile()` | tsconfig の構文エラー（TS1005）が結果に出ない |
 
-`source-ast.ts` は「エラーのある tsconfig では throw する」ことを約束しているので、`createSnapshot` を使う。`parseConfigFile` のほうが
+[source-ast.ts](../../scripts/ci/source-ast.ts) は「エラーのある tsconfig では throw する」ことを約束しているので、`createSnapshot` を使う。`parseConfigFile` のほうが
 短く書けるが、壊れた tsconfig を黙って読み進めるようになる。
 
-手元（`chore/typescript-7-1`、未 push）で確かめたこと:
+手元で確かめたこと:
 
 - `typecheck`・`lint`・`format:check`・`check:cycles`・`knip`・`test:scripts`（3090 件）と、docs-site・nest・lsp・i18n のテストが通る。
-  core・app・cli・vscode のテストと e2e は手元では走らせておらず、差し替え PR の CI で確かめる
+  core・app・cli・vscode のテストと e2e は手元では走らせず、差し替え PR の CI で確かめた
 - `packages/core`・`packages/i18n` を 7.0.2 と 7.1.2 でビルドし、`.js` と `.d.ts`（285 個ずつ）がすべて同一。npm に公開する
   `@karasu-tools/core` の中身は変わらない。違いは source map の `sourceRoot` の有無だけ
 
 供給側: npm の publisher は前の版と同じ `microsoft1es`。`npm diff` に出た `child_process`・`atob`・`fromCharCode` は、`tsc --api` の
 起動と、API の通信の符号化である。
 
-既知の問題: `tsc --api` がまれに最長 60 秒応答しない（[microsoft/TypeScript#65871](https://github.com/microsoft/TypeScript/issues/65871)、
-Go ランタイムの不具合）。7.0.2 でも起きるので、この bump で悪くなるものではない。報告は async API のもので、karasu が使う sync API では
+既知の問題: `tsc --api` がまれに最長 60 秒応答しない（`microsoft/TypeScript#65871`、Go ランタイムの不具合）。7.0.2 でも起きるので、この bump で悪くなるものではない。報告は async API のもので、karasu が使う sync API では
 確かめられていない。karasu は tsconfig ごとに数回呼ぶだけなので、踏む見込みは小さい。
 
 `madge` 8.0.0 の peer（`typescript ^5.4.4`）は満たさないが、7.0.2 でも同じで、`check:cycles` は通る。
@@ -105,7 +126,7 @@ karasu が使う 4 つの component の既定の挙動は変わらない。porta
 同時に開く場合）は、今回の 1.3.6 の世代で直っている。`packages/app` のテストと Playwright の全件は green。
 
 12-25 に次の世代（dialog 1.3.7、tooltip 1.5.2 など）が出ている。shadow root と別ウィンドウの修正が中心で、今回の版の regression の
-修正は挙がっていない。cooldown を抜けるのは 2027-01-01 なので、それより前に rebase すれば今回の版のまま入る。
+修正は挙がっていない。cooldown を抜けるのは 2027-01-01 なので、作り直しても今回の版のまま入った。
 
 ### #4318 `@vscode/test-electron` 3.1.0 → 4.0.0（major）
 
@@ -126,7 +147,7 @@ lock の巻き込みは `ansi-regex` 6.2.2 → 6.6.0（正規表現の書き直�
 含まれ、SHA は upstream のタグが指す commit と一致する。公開は 12-17。
 
 `pages.yml` は main への push でだけ走るので、**PR の green はこの action を動かした結果ではない**（TPL-2643）。`pages.yml` 自身が
-`paths` に入っているため、マージすると deploy が走る。その run が成功することを確かめ、落ちたら revert する。
+`paths` に入っているため、マージすると deploy が走る。マージの直後の run が成功したことを確かめた。
 
 ### #4316 `@playwright/test` 1.66.0 → 1.66.1
 
@@ -138,60 +159,59 @@ WebKit の更新と修正。karasu のブラウザは CI の `playwright install
 provenance（`lucide-icons/lucide` の `ci.yml`、`main`）は前の版と同じ。アイコンのファイルを比べると、増えたものが 15 個、消えたものと
 描き直されたものは 0 個。app が使う 5 個も変わらない。`npm diff` の `wallet` と base64 は、アイコン名と JSDoc の SVG プレビュー。
 
-### #4319 `knip` 6.56.0 → 6.56.2
+### #4319 `knip` 6.56.0 → 6.56.2（入ったのは 6.57.0。「結果」を参照）
 
 plugin の検出の修正。`strip-json-comments` が 5.1.0 から 5.0.3 に下がるのは、upstream が Node 20 の互換を保つために戻したもの
 （リリースノート「Downgrade strip-json-comments to maintain node 20 compat」）で、5.1.0 に問題が見つかったためではない。
 
-## 現時点の方針
+## 結果
 
-**7 件すべてを採用する。** 6 件は bot PR のままマージし、#4315 は close して差し替え PR（`typescript` 7.1.2 と `source-ast.ts` の修正）で
-入れる。`@dependabot ignore` はどれにも設定しない。
-
-### マージはリリースの後にする
-
-12-27 のリリース PR がマージされてから始める。
-
-- CLI は app を同梱するので、`@radix-ui/*` と `lucide-react` は `karasu serve` の利用者に届く。リリースブランチを切った後に入れると、
-  リリースの直前に UI の依存が変わる
-- リリース PR は `packages/*/package.json` の版を変えるので、先に入れても後の PR は rebase し直しになる
-
-急いで入れる理由（security）はどれにも無い。
-
-### マージの手順
-
-ADR-4230 と同じ条件で 1 本ずつ squash マージする。
+ADR-4230 と同じ条件で、1 本ずつ squash マージした。kompiro の許可を受けて、差し替え PR も Claude がマージした。2026-12-27 04:13 から
+@@END@@ UTC までかかった。
 
 - **マージの条件**: npm の PR は、merge-base と、その時点の `origin/main` とで、`pnpm-lock.yaml`・`pnpm-workspace.yaml`・ルートと
-  `packages/*` の `package.json` が同一であること。違えば `@dependabot rebase` を頼み、新しい head の CI を待つ
-- **版の照合**: 新しい head が足す版が、本 Design Doc で分析した版であること。外側の版は同じ手順で分析し直す。low なら続け、low で
-  ない版か新しいパッケージ名が出たら止めて kompiro に確認する
-- head は `--match-head-commit` で固定し、required check が green で mergeStateStatus が `CLEAN` であること
-- **事後の照合**: マージでできた main の commit の lock が、PR の head の lock と同一であること
+  `packages/*` の `package.json` が同一であること。required check が green で、head は `--match-head-commit` で固定した
+- **版の照合**: 新しい head が足す版が、分析した版であること。外側の版は分析し直し、low なら続ける。low でない版か新しいパッケージ名が
+  出たら止めて kompiro に確認する（今回は該当なし）
+- **事後の照合**: マージでできた main の commit の lock が、PR の head の lock と同一であること。npm の 6 本すべてで同一だった
 
-順番は、#4312 → 差し替え PR → #4313 → #4317 → #4316 → #4318 → #4319。lock を動かさない #4312 を先に入れ、続けて版を固定できる
-差し替え PR、利用者に届く runtime の 2 件、dev 依存の順にする。#4319 は次の版の分析が要るので最後に置く。Dependabot が rebase に反応しないときは、準備のできた
-ものから入れる。差し替え PR の lock は、マージの直前に main の lock から 7 日の `minimumReleaseAge` で解決し直す。
+順序は @@ORDER@@。予定では #4312 の次に #4386 を入れることにしていたが、
+CodeRabbit の枠を待つあいだに、Dependabot が作り直しを済ませた PR から入れた。
 
-12-28（月）には週次の実行があり、rebase を頼まなくても版が繰り上がることと、新しい PR が増えることがありうる。繰り上がった版には
-「版の照合」をかける。新しい PR は今回に含めず、次のトリアージで扱う。
+#4312 のマージで走った Pages の deploy は成功した。
 
-open の [#4359](https://github.com/kompiro/karasu/pull/4359)（lock・`pnpm-workspace.yaml`・`actions.lock`）と
-[#4375](https://github.com/kompiro/karasu/pull/4375)（lock・`packages/app/package.json`）も同じファイルを変える。この 2 件との
-順番は決めずに、途中で入ったら残りの PR を rebase し直す。
+### 繰り上がった版
 
-繰り上がりうる版（cooldown を抜ける時刻、UTC）:
+#4319 は作り直しで `knip` 6.57.0 になり、`globster` 1.0.2 と `tinyexec` 1.6.0（`knip` の推移依存）も入った。トリアージと同じ手順で
+分析し直し、low だった。advisory の該当と install 系の lifecycle script は無く、新しいパッケージ名も無い。どれも 12-19 の公開で、
+7 日以上たっていた。
 
-| PR | 次の版 |
-| --- | --- |
-| #4319 | `knip` 6.57.0（抜けている。`globster` 1.0.2 も入る）、6.58.0（12-30 18:16） |
-| #4317 | `lucide-react` 1.95.0（12-29 06:12）、1.96.0（12-30 06:14） |
-| #4313 | `@radix-ui/react-dialog` 1.3.7 など（2027-01-01 21:31） |
+- `knip` 6.57.0 と `globster` 1.0.2: 前の版と同じく provenance は無く、publisher（`webpro`）と `repository` も同じ。差分は plugin の
+  検出の修正と追加（`babel-node`・`cloudflare`）、cache のキーの扱い、`ENOTDIR` を無視する修正
+- `tinyexec` 1.6.0: `tinylibs/tinyexec` の `npm-publish.yml`（tag `1.6.0`）から provenance 付きで、前の版と同じ。差分は Windows での
+  `%` の escape、`stdin` を渡さないときに閉じる変更、`persist` の扱い
 
-## 未解決の問い
+### 差し替え PR のレビュー
 
-1. **マージをリリースの後に始めてよいか**: 上の理由で後を推奨する。リリースに UI の依存の更新を含めたいなら、#4313 と #4317 を先に
-   入れることもできるが、リリースブランチを作り直すかどうかの判断も要る
-2. **#4315 を差し替え PR で入れ、上の条件で Claude がマージしてよいか**: ADR-4230 では、kompiro の許可を受けて差し替え PR も Claude が
-   マージした。今回も同じ形を推奨する。入れない場合は、7.0.2 のままにして #4315 を保留にする。7.0.2 に脆弱性の報告は無いので
-   急がないが、`unstable` の入口は 7.1 で消えているため、いつ上げても同じ修正が要る
+#4386 には、実装の文脈を持たない subagent のレビュー（security を含む）、`/code-review high`、CodeRabbit CLI を当て、指摘は 0 件だった。
+main を取り込むたびに lock を解決し直し、入る版が分析した 22 版だけであることを確かめた。
+
+### Dependabot の rebase の動き
+
+`@dependabot rebase` への反応は、今回も安定しなかった。#4313 は 40 分以上反応が無く、`recreate` を頼むと作り直された。main の lock と競合した
+#4316 は、頼まなくても Dependabot が rebase した。
+
+## 却下した案
+
+### リリースの後にマージする
+
+**却下**。Design Doc の推奨だった。CLI は app を同梱するので、`@radix-ui/*` と `lucide-react` はリリースの直前に UI の依存を変えることになる、
+というのが理由だった。kompiro がリリースの準備をこの 7 件の後にやり直すと決めたので、リリースブランチを切った後に依存が変わる心配は無くなった。
+
+### `source-ast.ts` で `parseConfigFile()` を使う
+
+**却下**。短く書けるが、tsconfig の構文エラー（TS1005）が結果に出ず、壊れた tsconfig を黙って読み進める。
+
+### `typescript` を 7.0.2 のままにする
+
+**却下**。急ぐ理由は無かったが、`typescript/unstable/sync` は 7.1 で消えているので、いつ上げても同じ修正が要る。
