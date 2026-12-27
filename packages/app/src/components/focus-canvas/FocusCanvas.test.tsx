@@ -33,8 +33,8 @@ const pane = (svg = denseSvg) => (
 );
 
 /** The pane with the details of the nodes, which a click on a card opens by its path. */
-const paneWithDetails = (source: string, options: CompileOptions = {}) => {
-  const result = compile(source, options);
+const paneWithDetails = (model: string, options: CompileOptions = {}) => {
+  const result = compile(model, options);
   if (result.diagramType !== "system") throw new Error("expected the system view");
   return (
     <PreviewPane

@@ -272,8 +272,8 @@ export function readFocusSource(svgMarkup: string): FocusSource {
     // A bare id can name two cards on a multi-system root (#2917). Edges name
     // their ends by the same bare id, so the first card is the one they meet.
     if (!id) continue;
-    const path = cardPathOf(g);
-    keyOfPath.set(path ?? id, id);
+    const nodePath = cardPathOf(g);
+    keyOfPath.set(nodePath ?? id, id);
     if (cards.has(id)) continue;
     const box = cardBox(g);
     if (!box || box.width <= 0 || box.height <= 0) continue;
@@ -281,7 +281,7 @@ export function readFocusSource(svgMarkup: string): FocusSource {
     stripIdentity(copy);
     cards.set(id, {
       id,
-      path,
+      path: nodePath,
       name: g.querySelector("text")?.textContent?.trim() || id,
       markup: serializer.serializeToString(copy),
       box: { ...box, rise: medallionRise(g) },
