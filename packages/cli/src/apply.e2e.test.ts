@@ -222,16 +222,33 @@ describe("apply (stdin integration)", () => {
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it("exits with 1 and leaves the file when a node cannot be replaced (#4371)", async () => {
+  it.each([
+    ["the file", "service A {\n  domain D {}\n", "service Z {}", 'arch.krs: "{" at line 1'],
+    ["stdin", "service A {}\nservice B {}\n", "service A [x\nservice B {}", 'stdin: "[" at line 1'],
+  ])(
+    "exits with 1 and writes nothing when a bracket of %s has no partner (#4371)",
+    async (_, source, incoming, error) => {
+      const targetPath = join(tmpDir, "arch.krs");
+      writeFileSync(targetPath, source, "utf-8");
+      restoreStdin = mockStdin(incoming);
+      await apply(targetPath);
+
+      expect(exitSpy).toHaveBeenCalledWith(1);
+      expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining(error));
+      expect(readFileSync(targetPath, "utf-8")).toBe(source);
+    },
+  );
+
+  it("exits with 1 when a node cannot be replaced, and applies the others (#4371)", async () => {
     const targetPath = join(tmpDir, "arch.krs");
-    const source = "service A {\n  domain D {}\n";
+    const source = "deploy P {\n  oci A\n  oci B {}\n}\nservice C\n";
     writeFileSync(targetPath, source, "utf-8");
-    restoreStdin = mockStdin('service A { label "New" }');
+    restoreStdin = mockStdin("deploy P { oci A {} }\nservice C {}");
     await apply(targetPath);
 
     expect(exitSpy).toHaveBeenCalledWith(1);
-    expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining('"{" at line 1 has no partner'));
-    expect(readFileSync(targetPath, "utf-8")).toBe(source);
+    expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining('Node "P" is missing a "{"'));
+    expect(readFileSync(targetPath, "utf-8")).toBe(source.replace("service C", "service C {}"));
   });
 
   // AT-0060-09

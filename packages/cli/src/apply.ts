@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Parser, applyKrsPatch, declarationEnd } from "@karasu-tools/core";
+import { Parser, applyKrsPatch, declarationEnd, unpairedBracket } from "@karasu-tools/core";
 import type { KrsNode } from "@karasu-tools/core";
 import { fileArgumentOrExit } from "./path-arg.js";
 import { readStdin } from "./stdin.js";
@@ -13,7 +13,9 @@ import { readStdin } from "./stdin.js";
  *   - Otherwise → append it at the end of the file
  *
  * If the target file does not exist, it is created with the stdin content.
- * Exits with 1 when a node could not be replaced; the others are still applied.
+ * Exits with 1 and writes nothing when a bracket of the file or of stdin has no
+ * partner: where a node ends is then a guess. Exits with 1 when a node could not
+ * be replaced for another reason; the others are still applied.
  */
 export async function apply(targetFile: string): Promise<void> {
   // Check the target before reading stdin, so a directory is reported as such
@@ -30,6 +32,20 @@ export async function apply(targetFile: string): Promise<void> {
 
   const targetPath = resolve(targetFile);
   const existing = kind === "file" ? readFileSync(targetPath, "utf-8") : "";
+
+  for (const [name, text] of [
+    [targetFile, existing],
+    ["stdin", incoming],
+  ]) {
+    const unpaired = unpairedBracket(text);
+    if (unpaired) {
+      process.stderr.write(
+        `Error: ${name}: "${unpaired.value}" at line ${unpaired.loc.line} has no partner. Nothing was applied\n`,
+      );
+      process.exit(1);
+      return; // unreachable in production; allows process.exit to be mocked in tests
+    }
+  }
 
   let complete = true;
   const result = applyIncoming(existing, incoming, (warning) => {
