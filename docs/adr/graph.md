@@ -254,6 +254,7 @@ flowchart TD
     ADR_4230["ADR-4230<br/>Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 ..."]
     ADR_4257["ADR-4257<br/>core は TypeScript のままにし、Rust / wasm への移植は spike..."]
     ADR_4258["ADR-4258<br/>Dependabot security alert 2026-12-24（domutils の..."]
+    ADR_4384["ADR-4384<br/>Dependabot トリアージ 2026-12-25：7 件をすべて採用し、TypeScri..."]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -347,6 +348,7 @@ flowchart TD
     ADR_3702["ADR-3702<br/>解決済み edge スタイルの kind 無しキーと kind 付きキーを重ならないようにする"]
     ADR_4050["ADR-4050<br/>ブロックは自分の子どうしのエッジを自分のビューに描き、描けないエッジのヒントは直し方をそのまま..."]
     ADR_4102["ADR-4102<br/>比較モードは辺を両端・種類・書かれたラベルで 1 本ずつ対応付け、ラベルか種類が変わった辺は消..."]
+    ADR_4385["ADR-4385<br/>循環に入る edge も、ほかの edge と同じ配線に載せる"]
     ADR_9019["ADR-9019<br/>`.krs.style` の edge `direction` プロパティ — 矢印の流れる向..."]
   end
   subgraph navigation["navigation"]
@@ -365,6 +367,7 @@ flowchart TD
     ADR_2249["ADR-2249<br/>permalink 面と karasu-nest の境界 — 解決は本体、生成は nest、合..."]
     ADR_2259["ADR-2259<br/>repo-backed permalink の payload 上限 — degrade せず..."]
     ADR_2818["ADR-2818<br/>クロスナビゲーションのハイライトは、手渡す側が名指した 1 つの属性でノード id を突き合わせる"]
+    ADR_2935["ADR-2935<br/>1 つのノードを指す受け渡しは id とパスを運び、カードとの突き合わせは app の 1 か..."]
     ADR_3113["ADR-3113<br/>system の段のない path は、トップレベルのノードとして先に解決する"]
     ADR_4138["ADR-4138<br/>ドリルダウンのアンカーは全言語の文字と数字を残し、2 つの id が共有するアンカーは最初のレ..."]
     ADR_4241["ADR-4241<br/>team のアンカーは organization と team の id で書き、team の..."]
@@ -505,6 +508,9 @@ flowchart TD
     ADR_4098["ADR-4098<br/>自分自身への edge は、ほかの線の経路が決まった後に、カードの角を回る輪で描く"]
     ADR_4135["ADR-4135<br/>ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost..."]
     ADR_4237["ADR-4237<br/>team は organization から始まるパスで引き、チーム間の依存の表示名だけは重な..."]
+    ADR_4286["ADR-4286<br/>書き出した SVG は、svgo の既定の設定を通してもリンクと表示が壊れない形にする"]
+    ADR_4347["ADR-4347<br/>表示中のサービスを呼び、そこから呼ばれてもいる別システムのサービスは、左右に 1 枚ずつ描く"]
+    ADR_4376["ADR-4376<br/>database・queue・storage は、キーワードを変えずに、user と同じメダリ..."]
     ADR_9005["ADR-9005<br/>SVGアイコンファイルの外部インポート方式"]
     ADR_9007["ADR-9007<br/>インタラクティブ SVG レンダリングと NodeDetailPanel"]
     ADR_9015["ADR-9015<br/>全ビュー統合バンドル SVG（buildAllViewsSvg）"]
@@ -731,6 +737,8 @@ flowchart TD
   ADR_2922 --> ADR_2939
   ADR_2934 --> ADR_2917
   ADR_2934 --> ADR_2550
+  ADR_2935 --> ADR_2917
+  ADR_2935 --> ADR_2818
   ADR_2958 --> ADR_2631
   ADR_2969 --> ADR_2592
   ADR_2993 --> ADR_2592
@@ -1193,6 +1201,7 @@ flowchart TD
   class ADR_2917 accepted
   class ADR_2922 accepted
   class ADR_2934 accepted
+  class ADR_2935 accepted
   class ADR_2939 accepted
   class ADR_2940 accepted
   class ADR_2949 superseded
@@ -1341,7 +1350,12 @@ flowchart TD
   class ADR_4241 accepted
   class ADR_4257 accepted
   class ADR_4258 accepted
+  class ADR_4286 accepted
   class ADR_4289 accepted
+  class ADR_4347 accepted
+  class ADR_4376 accepted
+  class ADR_4384 accepted
+  class ADR_4385 accepted
   class ADR_9001 accepted
   class ADR_9002 accepted
   class ADR_9003 accepted
