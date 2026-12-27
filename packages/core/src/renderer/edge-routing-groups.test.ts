@@ -130,7 +130,7 @@ function totalPenetrations(res: LayoutResult): number {
   const nodes = [...res.nodes.values()];
   let total = 0;
   for (const e of res.edges) {
-    if (e.ghost || e.cyclic) continue;
+    if (e.ghost) continue;
     const fFrom = framesOfNode(res.nodes.get(e.from)!, frames);
     const fTo = framesOfNode(res.nodes.get(e.to)!, frames);
     const obstacles = obstaclesForEdge(e, nodes, frames, fFrom, fTo);
@@ -154,7 +154,7 @@ function straightCenterPenetrations(res: LayoutResult): number {
   });
   let total = 0;
   for (const e of res.edges) {
-    if (e.ghost || e.cyclic) continue;
+    if (e.ghost) continue;
     const from = res.nodes.get(e.from)!;
     const to = res.nodes.get(e.to)!;
     const obstacles = obstaclesForEdge(
@@ -215,7 +215,7 @@ function collinearVerticalOverlaps(res: LayoutResult): number {
   }
   const verticals: VSeg[] = [];
   for (const e of res.edges) {
-    if (e.ghost || e.cyclic) continue;
+    if (e.ghost) continue;
     const pts: Point[] = [e.fromPoint, ...(e.waypoints ?? []), e.toPoint];
     for (let i = 0; i < pts.length - 1; i++) {
       const p = pts[i];
@@ -262,7 +262,7 @@ function collinearHorizontalOverlaps(res: LayoutResult): number {
   }
   const horizontals: HSeg[] = [];
   for (const e of res.edges) {
-    if (e.ghost || e.cyclic) continue;
+    if (e.ghost) continue;
     const pts: Point[] = [e.fromPoint, ...(e.waypoints ?? []), e.toPoint];
     for (let i = 0; i < pts.length - 1; i++) {
       const p = pts[i];
@@ -590,7 +590,7 @@ organization Org {
         ),
       );
       for (const e of res.edges) {
-        if (e.ghost || e.cyclic || !e.waypoints || e.waypoints.length !== 2) continue;
+        if (e.ghost || !e.waypoints || e.waypoints.length !== 2) continue;
         if (e.waypoints[0].x !== e.waypoints[1].x) continue;
         const cx = e.waypoints[0].x;
         if (!(cx >= n.x + n.width || cx <= n.x)) continue; // gutter side of n
@@ -719,7 +719,7 @@ function rightAngleCrossings(res: LayoutResult): Point[] {
   }
   const segs: Seg[] = [];
   res.edges.forEach((e, edgeIdx) => {
-    if (e.ghost || e.cyclic) return;
+    if (e.ghost) return;
     const pts: Point[] = [e.fromPoint, ...(e.waypoints ?? []), e.toPoint];
     for (let i = 0; i < pts.length - 1; i++) {
       const p = pts[i];

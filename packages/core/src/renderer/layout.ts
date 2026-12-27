@@ -552,7 +552,7 @@ function layoutInner(
   // Annotate parallel-edge bundles (edges sharing `(from, to)`) so the
   // renderer can slide labels along the edge instead of stacking them at
   // the midpoint. Also nudges perpendicular whatever the passes above left
-  // co-located: ghost/cyclic, and frame-anchored edges (ADR-1185, ADR-2477).
+  // co-located: ghosts, and frame-anchored edges (ADR-1185, ADR-2477).
   bundleCanvasEdges(layoutNodes, layoutEdges, portResolver(options), expandedFrameRects);
 
   const labels = drawLoops(layoutNodes, layoutEdges, containers, options, expandedFrameRects);

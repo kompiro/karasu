@@ -74,11 +74,11 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › resolveLabelPlacements — leaving a label off the canvas (`label-display: auto`, #3022) › places a late (ghost) label after the others, so it yields to them
 
-  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › buildLabelInputs › makes an unlabelled cyclic line an obstacle too, once any label may be left off (#3022)
+  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › buildLabelInputs › makes an unlabelled cyclic line an obstacle too, in every mode (#3022, #4385)
 
 - [x] `always` は今までどおり全部を描き、`hover` は描かない
 
-  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › buildLabelInputs › excludes ghost and cyclic edges (peripheral geometry — ADR-968), keeps real ones
+  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › buildLabelInputs › excludes ghost edges (peripheral geometry, ADR-968), keeps real and cyclic ones
 
   > ✅ Automated — `packages/core/src/compile/edge-label-disclosure-surfaces.test.ts` › `label-display: hover` leaves the label off the canvas › $name draws no label text and keeps it reachable
 

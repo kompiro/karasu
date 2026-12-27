@@ -39,7 +39,8 @@ import { MERGED_SPACE_REFERENCE_CODE_SET } from "./merged-space-codes.js";
 import { NodeArrival } from "./node-arrival.js";
 import { DeployOrgMerge } from "./deploy-org-merge.js";
 import { addStyleImport, settleMergedEdges, topLevelHomes } from "./merge-identity.js";
-import { importChainsOnce, type ImportChain } from "./import-chains.js";
+import { importFormOf, namedEntryFormOf, unhandledImportForm } from "./import-form.js";
+import { firstUnmatchedSegment, importChainsOnce, type ImportChain } from "./import-chains.js";
 import { BareIdImports } from "./bare-id-imports.js";
 import type { StyleSheet } from "../types/style.js";
 
@@ -291,19 +292,26 @@ export class ImportResolver {
 
     for (const nodeImport of parseResult.value.nodeImports) {
       if (nodeImport.path === "") continue;
-      if (nodeImport.path.endsWith("/")) {
-        // ディレクトリ import: 配下の .krs ファイルを展開してそれぞれロード
-        // import 元ファイル自身は除外（同一ディレクトリから import した場合の自己参照を防ぐ）
-        const dirPath = resolvePath(filePath, nodeImport.path);
-        const allExpanded = await this.expandDirectoryKrsFiles(dirPath, nodeImport);
-        const expanded = allExpanded.filter((p) => p !== filePath);
-        this.dirExpansions.set(dirPath, expanded);
-        for (const krsFilePath of expanded) {
-          await this.loadFileRecursive(krsFilePath, fileMap);
+      const importPath = resolvePath(filePath, nodeImport.path);
+      const form = importFormOf(nodeImport);
+      switch (form) {
+        case "directory": {
+          // ディレクトリ import: 配下の .krs ファイルを展開してそれぞれロード
+          // import 元ファイル自身は除外（同一ディレクトリから import した場合の自己参照を防ぐ）
+          const allExpanded = await this.expandDirectoryKrsFiles(importPath, nodeImport);
+          const expanded = allExpanded.filter((p) => p !== filePath);
+          this.dirExpansions.set(importPath, expanded);
+          for (const krsFilePath of expanded) {
+            await this.loadFileRecursive(krsFilePath, fileMap);
+          }
+          break;
         }
-      } else {
-        const importPath = resolvePath(filePath, nodeImport.path);
-        await this.loadFileRecursive(importPath, fileMap);
+        case "wildcard":
+        case "named":
+          await this.loadFileRecursive(importPath, fileMap);
+          break;
+        default:
+          unhandledImportForm(form);
       }
     }
 
@@ -412,44 +420,47 @@ export class ImportResolver {
     for (const nodeImport of file.nodeImports) {
       if (nodeImport.path === "") continue;
 
-      if (nodeImport.path.endsWith("/")) {
-        // ディレクトリ import: Pass 1 で展開済みのファイルを順番にマージ
-        const dirPath = resolvePath(filePath, nodeImport.path);
-        const expandedFiles = this.dirExpansions.get(dirPath) ?? [];
-        for (const krsFilePath of expandedFiles) {
-          const resolvedImported = this.resolveKrsFromMap(fileMap, krsFilePath);
-          this.mergeWildcardResolved(mergedFile, resolvedImported);
-        }
-        continue;
-      }
-
       const importPath = resolvePath(filePath, nodeImport.path);
-      const rawImported = fileMap.get(importPath);
-      if (!rawImported) continue;
-
-      // Case B 警告: ワイルドカードで取り込むファイルに top-level service がある場合
-      const isWildcard = nodeImport.ids.length === 0;
-      if (isWildcard && !warnedServiceOutsideSystem.has(importPath)) {
-        warnedServiceOutsideSystem.add(importPath);
-        for (const service of rawImported.services) {
-          this.diagnostics.push({
-            severity: "warning",
-            code: "service-outside-system",
-            params: { serviceId: service.id },
-            loc: nodeImport.loc,
-          });
+      const form = importFormOf(nodeImport);
+      switch (form) {
+        case "directory":
+          // ディレクトリ import: Pass 1 で展開済みのファイルを順番にマージ
+          for (const krsFilePath of this.dirExpansions.get(importPath) ?? []) {
+            this.mergeWildcardResolved(mergedFile, this.resolveKrsFromMap(fileMap, krsFilePath));
+          }
+          break;
+        case "wildcard": {
+          const rawImported = fileMap.get(importPath);
+          if (!rawImported) break;
+          // Case B 警告: ワイルドカードで取り込むファイルに top-level service がある場合
+          if (!warnedServiceOutsideSystem.has(importPath)) {
+            warnedServiceOutsideSystem.add(importPath);
+            for (const service of rawImported.services) {
+              this.diagnostics.push({
+                severity: "warning",
+                code: "service-outside-system",
+                params: { serviceId: service.id },
+                loc: nodeImport.loc,
+              });
+            }
+          }
+          // 全ブロックをマージ（DAG 再到達時は同一インスタンスを重複登録しない）。
+          // import 先の再帰解決は cache で重複処理を防ぐ
+          this.mergeWildcardResolved(mergedFile, this.resolveKrsFromMap(fileMap, importPath));
+          break;
         }
-      }
-
-      // import 先を再帰解決（cache で重複処理を防ぐ）
-      const resolvedImported = this.resolveKrsFromMap(fileMap, importPath);
-
-      if (isWildcard) {
-        // ワイルドカード: 全ブロックをマージ（DAG 再到達時は同一インスタンスを重複登録しない）
-        this.mergeWildcardResolved(mergedFile, resolvedImported);
-      } else {
-        // Named: 指定 ID のノードのみをマージ
-        this.mergeNamedImport(mergedFile, resolvedImported, nodeImport, bareIds);
+        case "named":
+          if (!fileMap.has(importPath)) break;
+          // 指定 ID のノードのみをマージ
+          this.mergeNamedImport(
+            mergedFile,
+            this.resolveKrsFromMap(fileMap, importPath),
+            nodeImport,
+            bareIds,
+          );
+          break;
+        default:
+          unhandledImportForm(form);
       }
     }
 
@@ -550,10 +561,16 @@ export class ImportResolver {
     // ids never walks at all.
     const chains = importChainsOnce(importedFile);
     for (const entry of nodeImport.ids) {
-      if (entry.path.length === 1) {
-        bareIds.read(importedFile, entry, nodeImport.path);
-      } else {
-        this.resolveMultiSegmentImport(mergedFile, chains, entry, nodeImport);
+      const form = namedEntryFormOf(entry);
+      switch (form) {
+        case "bare-id":
+          bareIds.read(importedFile, entry, nodeImport.path);
+          break;
+        case "path":
+          this.resolveMultiSegmentImport(mergedFile, chains, entry, nodeImport);
+          break;
+        default:
+          unhandledImportForm(form);
       }
     }
 
@@ -594,24 +611,7 @@ export class ImportResolver {
     const matches = resolveNodePathBySuffix(path, candidates);
 
     if (matches.length === 0) {
-      // Narrow right-to-left and report the segment that emptied the pool.
-      let pool = candidates.filter((c) => c.path[c.path.length - 1] === path[path.length - 1]);
-      let failedAt = path.length - 1;
-      let lastResolvedId: string | undefined;
-      if (pool.length > 0) {
-        for (let i = path.length - 2; i >= 0; i--) {
-          const narrowed = pool.filter((c) => {
-            const offset = c.path.length - (path.length - i);
-            return offset >= 0 && c.path[offset] === path[i];
-          });
-          if (narrowed.length === 0) {
-            failedAt = i;
-            lastResolvedId = path[i + 1];
-            break;
-          }
-          pool = narrowed;
-        }
-      }
+      const { failedAt, lastResolvedId } = firstUnmatchedSegment(path, candidates);
       this.diagnostics.push({
         severity: "error",
         code: "import-path-not-found",

@@ -23,7 +23,7 @@ fixture は `S › App` のドリルダウン。T / M / B の 3 行で、各 T �
 
   > ✅ Automated — `packages/core/src/renderer/routing-parity.test.ts` › `drill-down gutters stay inside the frame (#3154, TPL-3132 / TPL-2598)` › `%s: the fixture needs more than one gutter lane on a side`
 
-- [x] AT-B: ghost でも循環でもない edge の縦の線がすべて枠の側面から 12px 以上内側にあり、配置が 2 回走って枠が内容の幅 + 左右の余白より広がる。修正前は 4 列で 1 本、5 列で 6 本が外に出る
+- [x] AT-B: ghost でない edge の縦の線がすべて枠の側面から 12px 以上内側にあり、配置が 2 回走って枠が内容の幅 + 左右の余白より広がる。修正前は 4 列で 1 本、5 列で 6 本が外に出る
 
   > ✅ Automated — `packages/core/src/renderer/routing-parity.test.ts` › `drill-down gutters stay inside the frame (#3154, TPL-3132 / TPL-2598)` › `%s: every vertical run stays inside the frame, and the frame grew to hold them`
 

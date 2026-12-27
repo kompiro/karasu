@@ -1,7 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { InMemoryFileSystemProvider } from "./in-memory-provider";
+import {
+  importFormOf,
+  namedEntryFormOf,
+  type ImportForm,
+  type NamedEntryForm,
+} from "./import-form";
 import { MERGED_SPACE_REFERENCE_CODES, type MergedSpaceReferenceCode } from "./merged-space-codes";
 import { compileProject } from "../compile/compile";
+import { Parser } from "../parser/parser";
 
 // Every diagnostic the resolver decides on the merged model only, run as a
 // two-file model through the surface users reach (`compileProject`), across
@@ -15,8 +22,10 @@ import { compileProject } from "../compile/compile";
 // all, so a merged-model check that never runs, runs twice, or reads a space a
 // merge path did not fill goes red.
 //
-// The import shapes are a list kept here; the resolver has no closed set of
-// them (see TPL-1381).
+// The import shapes are keyed by the forms the resolver switches on
+// (`ImportForm` and `NamedEntryForm`), so a form added there does not typecheck
+// until it has an entry here, its shapes run through every row, and a test below
+// fails while a form or an entry form has no row, or a row of another form.
 
 interface Fixture {
   /** The importing file's own declarations. */
@@ -159,34 +168,51 @@ const FIXTURES = {
 
 type Shape = (fixture: Fixture) => { files: Record<string, string>; imported: string } | null;
 
-/**
- * The ways the imported half reaches the entry. `imported` is the path the
- * variant is written to. A named shape returns null for a fixture whose half
- * a named import cannot carry.
- */
-const SHAPES: Record<string, Shape> = {
-  "whole-file import": (f) => ({
-    files: { "index.krs": `import "b.krs"\n${f.entry}` },
-    imported: "b.krs",
-  }),
-  "directory import": (f) => ({
-    files: { "index.krs": `import "lib/"\n${f.entry}` },
-    imported: "lib/b.krs",
-  }),
-  "named import, bare id": (f) =>
+/** A named import, for each way an entry can name its node. */
+const NAMED_SHAPES = {
+  "bare-id": (f) =>
     "bare" in f.named
       ? {
           files: { "index.krs": `import { ${f.named.bare} } from "b.krs"\n${f.entry}` },
           imported: "b.krs",
         }
       : null,
-  "named import, path": (f) =>
+  path: (f) =>
     "bare" in f.named && f.named.path
       ? {
           files: { "index.krs": `import { ${f.named.path} } from "b.krs"\n${f.entry}` },
           imported: "b.krs",
         }
       : null,
+} satisfies Record<NamedEntryForm, Shape>;
+
+/** The shapes of each import form, by the name its rows carry. */
+const FORM_SHAPES = {
+  wildcard: {
+    "whole-file import": (f) => ({
+      files: { "index.krs": `import "b.krs"\n${f.entry}` },
+      imported: "b.krs",
+    }),
+  },
+  directory: {
+    "directory import": (f) => ({
+      files: { "index.krs": `import "lib/"\n${f.entry}` },
+      imported: "lib/b.krs",
+    }),
+  },
+  // Built from the table, so a form added to it runs too.
+  named: Object.fromEntries(
+    Object.entries(NAMED_SHAPES).map(([form, shape]) => [`named import, ${form}`, shape]),
+  ),
+} satisfies Record<ImportForm, Record<string, Shape>>;
+
+/**
+ * The ways the imported half reaches the entry. `imported` is the path the
+ * variant is written to. A named shape returns null for a fixture whose half
+ * a named import cannot carry.
+ */
+const SHAPES: Record<string, Shape> = {
+  ...Object.assign({}, ...Object.values(FORM_SHAPES)),
   // The relation itself sits in an imported file and its target in another
   // (TPL-2169 item 3): the entry holds nothing but the two imports.
   "both halves imported from sibling files": (f) => ({
@@ -209,7 +235,15 @@ const ROWS = Object.entries(FIXTURES).flatMap(([code, fixture]) =>
   Object.entries(SHAPES).flatMap(([shapeName, shape]) => {
     const built = shape(fixture);
     return built
-      ? [{ name: `${code} / ${shapeName}`, code: code as MergedSpaceReferenceCode, fixture, built }]
+      ? [
+          {
+            name: `${code} / ${shapeName}`,
+            shape,
+            code: code as MergedSpaceReferenceCode,
+            fixture,
+            built,
+          },
+        ]
       : [];
   }),
 );
@@ -218,6 +252,23 @@ describe("every merged-model diagnostic is decided once across files (TPL-2032, 
   it("has a fixture for every code the resolver decides on the merged model", () => {
     expect(Object.keys(FIXTURES).sort()).toEqual([...MERGED_SPACE_REFERENCE_CODES].sort());
   });
+
+  // An entry of the tables can be empty, build nothing, or write another form.
+  const importsOf = (shapes: Shape[]) =>
+    ROWS.filter((row) => shapes.includes(row.shape)).flatMap(
+      (row) => Parser.parse(row.built.files["index.krs"]).value.nodeImports,
+    );
+  it.each(Object.entries(FORM_SHAPES))("the form %s has rows, all of that form", (form, shapes) => {
+    const forms = importsOf(Object.values(shapes)).map(importFormOf);
+    expect([...new Set<string>(forms)]).toEqual([form]);
+  });
+  it.each(Object.entries(NAMED_SHAPES))(
+    "the entry form %s has rows, all of that form",
+    (form, shape) => {
+      const entries = importsOf([shape]).flatMap((i) => i.ids);
+      expect([...new Set<string>(entries.map(namedEntryFormOf))]).toEqual([form]);
+    },
+  );
 
   // A fixture whose imported file draws the code on its own proves nothing
   // about the merge.

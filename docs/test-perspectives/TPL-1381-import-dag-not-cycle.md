@@ -54,9 +54,12 @@ import グラフは **DAG** を許す。あるファイル C が `entry → A �
 - `packages/core/src/fs/import-resolver.test.ts` — `style imports carried through the import graph (#3513, #3714)`：2 つのファイルが同じシートを `@import` する DAG 再到達で、シートが 1 枚だけ読まれ警告が出ないことを whole-file / named の両方で固定する。シートは `@import` できないのでスタイル側には循環が無く、#3513 で `circular-style-import` を廃止した
 - `packages/core/src/fs/import-merge-tables.test.ts` — `every top-level KrsFile array reaches the importer` の diamond の行：同じファイルに 2 経路（named の枝と whole-file の枝、whole-file の枝 2 本）で到達しても、`KrsFile` のすべての配列が欠けも重複も無く importer に届き、error が出ないことを固定する
 
-チェックリスト 1〜3 項目目には印を付けない。新しい箇所に当たるのは新しい import の形か新しい loader だが、
-resolver は import の形を `path` の末尾と `ids` の長さで場合分けしていて、列挙できる閉じた集合を持たない。
-上のテストの形の一覧はテスト側で手で持つ表なので、新しい形は自動では加わらない。
+- `packages/core/src/fs/import-merge-tables.test.ts` — `only a true cycle draws circular-import, whatever the import form`：resolver が switch する import の形（`packages/core/src/fs/import-form.ts` の `ImportForm`）ごとに 1 行を持つ表 `FORMS` から、同じファイルに 2 回到達する形（`circular-import` が 0 件）と真の循環（1 件）を作る。表は `satisfies Record<ImportForm, …>` なので、形を足すと行を足すまで型検査が落ちる
+
+チェックリスト 1〜3 項目目には印を付けていない。新しい箇所に当たるのは新しい import の形か新しい loader で、
+import の形は上の表が覆う（#3942）。覆わないのは新しい loader である。スタイルの loader（`resolveStyles`）は
+import の再帰を持たず、`.krs` の loader と共有する経路の集合が無いので、別の再帰的な loader を足しても
+このテストには加わらない。
 
 ## 派生元 spec
 
