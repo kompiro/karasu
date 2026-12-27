@@ -83,6 +83,8 @@ describe("karasu MCP server", () => {
   });
 
   it("logs nothing of a file whose YAML only draws a warning", async () => {
+    // In Node the library warns through `process`, in a Worker through the console.
+    const { process } = globalThis as unknown as { process: { emitWarning: () => void } };
     const outputs = [
       vi.spyOn(process, "emitWarning").mockImplementation(() => {}),
       vi.spyOn(console, "warn").mockImplementation(() => {}),
