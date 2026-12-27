@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { readerFocus } from "../keyboard/palette-origin.js";
-import { findNodeCard } from "../utils/node-card.js";
+import { findNodeCards } from "../utils/node-card.js";
 
 /** Asks the preview to open the detail panel of a node, from the keyboard (#3083). */
 export interface NodeDetailsRequest {
@@ -114,8 +114,8 @@ export function useAnswerDetailsRequest({
     // Another node was highlighted since.
     if (highlightedNodeId !== nodeId || highlightedNodePath !== nodePath) return request.done();
     if (!sameLevel(svgViewPath, viewPath)) return;
-    const card = findNodeCard(svgRef.current, nodeId, "data-node-id", nodePath, viewPath);
-    if (card && open(card, returnTo)) return request.done();
+    const cards = findNodeCards(svgRef.current, nodeId, "data-node-id", nodePath);
+    if (cards.some((card) => open(card, returnTo))) return request.done();
     if (sameLevel(level, viewPath)) return request.done();
     if (opened.current?.request === request) {
       if (!sameLevel(opened.current.from, viewPath)) request.done();

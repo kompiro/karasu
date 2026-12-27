@@ -1,9 +1,9 @@
 import { useEffect, type RefObject } from "react";
 import type { HighlightAttribute } from "../state/app-reducer.js";
-import { findNodeCard } from "../utils/node-card.js";
+import { findNodeCards } from "../utils/node-card.js";
 
 /**
- * Mark the element of the injected `svg` that stands for the highlighted node.
+ * Mark the elements of the injected `svg` that stand for the highlighted node.
  *
  * One attribute, chosen by the pane's view (#2818). No fallback to another
  * attribute: the id spaces differ, and a miss must stay a miss. The same holds
@@ -15,7 +15,6 @@ export function useNodeHighlight(
   nodeId: string | null | undefined,
   attribute: HighlightAttribute,
   nodePath: string | null,
-  viewPath: readonly string[],
 ): void {
   useEffect(() => {
     if (!ref.current) return;
@@ -23,12 +22,12 @@ export function useNodeHighlight(
       el.classList.remove("karasu-highlighted");
     }
     if (!nodeId) return;
-    findNodeCard(ref.current, nodeId, attribute, nodePath, viewPath)?.classList.add(
-      "karasu-highlighted",
-    );
+    for (const el of findNodeCards(ref.current, nodeId, attribute, nodePath)) {
+      el.classList.add("karasu-highlighted");
+    }
     // `svg` is a trigger, not a value this body reads: re-rendering the
     // diagram replaces the DOM nodes, so the highlight has to be re-applied
     // to the new ones. Dropping it would leave the class on a detached node.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
-  }, [ref, nodeId, attribute, nodePath, viewPath, svg]);
+  }, [ref, nodeId, attribute, nodePath, svg]);
 }

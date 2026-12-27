@@ -68,14 +68,16 @@ describe("OutlineView", () => {
     expect(props.onSelectNode).not.toHaveBeenCalled();
   });
 
-  it.each([{ key: " " }, { key: "Enter", ctrlKey: true }])(
-    "leaves %j to the browser (#3082)",
-    (init) => {
-      const { props } = renderView();
-      expect(fireEvent.keyDown(screen.getByText("Orders").closest("button")!, init)).toBe(true);
-      expect(props.onActivateNode).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    { key: " " },
+    { key: "Enter", ctrlKey: true },
+    { key: "Enter", metaKey: true },
+    { key: "Enter", altKey: true },
+  ])("leaves %j to the browser (#3082)", (init) => {
+    const { props } = renderView();
+    expect(fireEvent.keyDown(screen.getByText("Orders").closest("button")!, init)).toBe(true);
+    expect(props.onActivateNode).not.toHaveBeenCalled();
+  });
 
   it("asks for the node's details on Shift+Enter, without opening its level (#3083)", () => {
     const { props } = renderView();

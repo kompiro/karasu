@@ -44,8 +44,15 @@ export type ViewPath = string[];
  */
 interface GhostService {
   node: KrsNode;
-  /** Full path rooted at the frame's system id — the layout key (#2548). */
+  /** Full path rooted at the frame's system id (#2548). */
   path: NodeIdPath;
+  /**
+   * Layout key, and the ghost's end of its edges: the path as `nodePathRefId`
+   * writes it (`Shop.Api`), with more in front of it when that is taken: by
+   * the service on the canvas, a child of it or a user (`"Shop.Api"`, #3490), or by
+   * the card of the same service among the callers (#4347).
+   */
+  key: string;
   /**
    * Labels of the nodes between the frame and this one, joined with ` › `, shown
    * muted under the card. Absent for a direct child, which is every ghost that
@@ -60,12 +67,25 @@ export interface GhostSystem {
 }
 
 /**
- * An edge whose source a view renamed: it is a ghost there, named by the ghost's
- * key (`Portal.Web`). `written` is the edge as the page of its source spells it. A
+ * An edge with an end that a view renamed: it is a ghost there, named by the
+ * ghost's key (`Portal.Web`). `written` is the edge before that, as the page of
+ * its source spells it or, for an edge to another
+ * system or domain, as the model does. A
  * style rule matches either, so `edge[from=Web]` reaches the edge on both pages.
  */
 export interface RespelledEdge extends KrsEdge {
   written?: KrsEdge;
+}
+
+export interface GhostUser {
+  node: KrsNode;
+  /**
+   * Layout key, and the user's end of its edges: the bare id, or `<system>.<user>`
+   * when another card on the canvas holds that id (#4345), in a compare on either side (#4346).
+   */
+  key: string;
+  /** Full path of the user, so the card is styled as that node whatever its {@link key}. */
+  path: NodeIdPath;
 }
 
 export interface GhostDomain {
@@ -90,18 +110,25 @@ export interface GhostDomain {
 export interface GhostEntity {
   /** The foreign entity node (its `id` is the bare entity id). */
   node: KrsNode;
-  /** Label of the domain that owns this entity — shown as sub-label on the ghost node. */
+  /**
+   * Label of the domain that owns this entity, shown as the sub-label of the ghost
+   * or as the title of its frame. Where another domain on the canvas shows the same
+   * label from a service of another label, the service comes first (`Web › Account`).
+   */
   parentDomainLabel: string;
   /**
    * Id of the domain that owns this entity. The ghost band (#2823) groups ghost
    * entities per owning domain by this, not by the label, which two domains may
-   * share.
+   * share. The domains of two services may share an id too: the later one goes by
+   * its path (`Billing.Order`), as far up as it takes to tell it apart (#3490).
    */
   parentDomainId: string;
   /**
    * Qualified `<domainId>.<entityId>` key. Ghost entities are keyed and laid out
    * by this (not the bare id) because entity ids are only warning-level unique
    * (`entity-anchor-collision`), so two foreign entities could share a bare id.
+   * Where two share this too (a domain id used in two services), the later one's
+   * key takes in more of its path (`Billing.Order.Item`, #3490).
    */
   key: string;
   /** Full path of the entity, so the card is styled as that node whatever its {@link key}. */
@@ -113,8 +140,10 @@ export interface ViewSlice {
   childNodes: KrsNode[];
   childEdges: KrsEdge[];
   ancestorChain: KrsNode[];
-  ghostUsers: KrsNode[];
-  ghostUserEdges: KrsEdge[];
+  /** Service view only: the users connected to this service. */
+  ghostUsers: GhostUser[];
+  /** Service view only: the edges between them and this service, the user's end being its `key`. */
+  ghostUserEdges: RespelledEdge[];
   /** Root view only: all systems for parallel display. Empty at other levels. */
   systems: KrsNode[];
   /**
@@ -125,7 +154,7 @@ export interface ViewSlice {
   /** Service view only: external systems referenced via cross-system edges (outgoing). */
   ghostSystems: GhostSystem[];
   /** Service view only: the cross-system edges targeting ghost systems (outgoing). */
-  ghostSystemEdges: KrsEdge[];
+  ghostSystemEdges: RespelledEdge[];
   /** Service view only: external systems that call into this service (incoming). */
   callerGhostSystems: GhostSystem[];
   /**
@@ -310,7 +339,8 @@ export type ViewSpelledEdges = Pick<
 /**
  * The edges a slice may spell in a way the model does not: the ones a view
  * derives, those to a ghost domain or entity, whose end is the ghost's key
- * (#4038), those of a ghost user, where a whole path to the service is its id, and
+ * (#4038), those of a ghost user, whose end is the user's key (#4345) and where a
+ * whole path to the service is its id, and
  * those of a ghost system, whose service may share its id with one of this system.
  * Every caller of `resolveStyles` with a slice passes these as `extraEdges`.
  */

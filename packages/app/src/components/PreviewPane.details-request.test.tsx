@@ -146,13 +146,22 @@ it("opens the level once for a pane that mounts with the request, and waits for 
 
 it("ends the request at once when the level on screen is the node's and has no card for it", () => {
   const { show, ask, panel } = setup();
-  // A ghost stands for the node, and has no details here.
-  const ghost = `<div data-node-id="Api" data-source-node-path="Admin.Api"></div>`;
   const asked = ask("Admin.Api");
-  show({ svg: ghost, request: asked });
+  show({ svg: card("Shop.Api"), request: asked });
   expect(asked.done).toHaveBeenCalled();
   expect(asked.openLevel).not.toHaveBeenCalled();
   expect(panel()).toBeNull();
+});
+
+it("opens the panel at a ghost of the node, on the level on screen", () => {
+  const { show, ask, panel } = setup();
+  // Its id is a key; its path names the node.
+  const ghost = `<div data-node-id="Admin.Api" data-source-node-path="Admin.Api"></div>`;
+  const asked = ask("Admin.Api", ["Admin"]);
+  show({ svg: ghost, request: asked, viewPath: ["Shop"] });
+  expect(panel()?.textContent).toContain("Admin API");
+  expect(asked.openLevel).not.toHaveBeenCalled();
+  expect(asked.done).toHaveBeenCalled();
 });
 
 it("leaves focus where the reader took it, on close and when an edit brings the panel back", () => {

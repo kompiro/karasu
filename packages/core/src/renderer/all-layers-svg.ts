@@ -156,6 +156,15 @@ export function systemDrillChildren(slice: ViewSlice, path: string[]): DrillChil
 }
 
 /**
+ * Whether the system view has a node to draw, asked of its root slice. The
+ * slice's `childNodes` are the first system's alone, so a model whose first
+ * system is empty is asked through every system (#4354).
+ */
+export function systemViewHasNodes(root: ViewSlice): boolean {
+  return root.childNodes.length > 0 || root.systems.some((s) => s.children.length > 0);
+}
+
+/**
  * Child teams of an org-view level, each with the full path that reaches it,
  * organization first: two organizations can each have a team of one id, and a
  * bare `["Web"]` would extract the second one as the first (#4149).
@@ -289,7 +298,7 @@ export function buildAllLayersSvg(
   // One extractor per build: the model is fixed for the whole walk (#2759).
   const extract = createViewExtractor(effectiveSystems, [], [], physicalTargetsOf(krsFile));
   const rootSlice = extract([]);
-  if (rootSlice.childNodes.length === 0) {
+  if (!systemViewHasNodes(rootSlice)) {
     return {
       svg: buildNoDiagramSvg(emptyStateLabels, false, theme),
       diagnostics: [],

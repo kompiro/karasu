@@ -16,7 +16,7 @@ import type {
   CategoryId,
 } from "@karasu-tools/core";
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
-import { jumpTargetOf } from "../utils/node-card.js";
+import { jumpTargetOf, ownIdOf } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { useDetailPanel } from "../hooks/useDetailPanel.js";
 import type { NodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
@@ -24,6 +24,7 @@ import { NodeDetailPanel } from "./NodeDetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 import { EdgeDetailPanel, type SingleEdgeDetail } from "./EdgeDetailPanel.js";
 import { EdgeContextMenu } from "./EdgeContextMenu.js";
+import { CARD_EDGE } from "./focus-canvas/edge-selectors.js";
 import { FocusCanvas } from "./focus-canvas/FocusCanvas.js";
 import { canFocus, readFocusSource, relationsCount, type Focus } from "./focus-canvas/build.js";
 import { useCommand } from "../keyboard/use-command.js";
@@ -413,10 +414,9 @@ export function PreviewPane({
       }
 
       // Any other edge opens the focus canvas on it (#3031): its two cards and
-      // every edge between them, labels in full. An aggregated edge whose
-      // label is the panel's click target keeps the panel, wherever on the
-      // edge the click lands.
-      const focusEdge = target.closest(".krs-edge[data-edge-from][data-edge-to]");
+      // every edge between them, labels in full. An aggregated edge whose label
+      // is the panel's click target keeps the panel, wherever the click lands.
+      const focusEdge = target.closest(CARD_EDGE);
       if (focusEdge && !focusEdge.querySelector("[data-domain-edges]")) {
         const opened = openFocus({
           kind: "edge",
@@ -615,14 +615,7 @@ export function PreviewPane({
   // diagram is re-injected exactly when `svg` changes (#2789). The highlight
   // hook below lists `svg` for the same reason, so the two move together.
 
-  useNodeHighlight(
-    svgRef,
-    svg,
-    highlightedNodeId,
-    highlightAttribute,
-    highlightedNodePath,
-    viewPath,
-  );
+  useNodeHighlight(svgRef, svg, highlightedNodeId, highlightAttribute, highlightedNodePath);
 
   // The node panel's Relations button (#3057): the touch route to the focus
   // canvas. Counted the way the pill counts, so the number equals the lanes.
@@ -639,6 +632,14 @@ export function PreviewPane({
           },
     [panelNodeId, svg, openFocus],
   );
+
+  // Of a card with a path, only what is under that path: the bare id may be another node's.
+  const panelNodeDiff =
+    detailPanel?.kind !== "node"
+      ? undefined
+      : detailPanel.nodePath === null
+        ? nodeDiff?.get(detailPanel.nodeId)
+        : nodeDiffByPath?.get(detailPanel.nodePath);
 
   return (
     <div
@@ -693,20 +694,17 @@ export function PreviewPane({
             anchorX={detailPanel.anchorX}
             anchorY={detailPanel.anchorY}
             onClose={() => setDetailPanel(null)}
-            onNavigateToDeploy={onDeployButtonClick}
+            onNavigateToDeploy={
+              onDeployButtonClick &&
+              ((id) => onDeployButtonClick(ownIdOf(id, detailPanel.nodePath)))
+            }
             onNavigateToOrg={onTeamButtonClick}
             onJumpToEditor={
               onJumpToEditor
                 ? () => onJumpToEditor(detailPanel.nodeId, detailPanel.nodePath)
                 : undefined
             }
-            annotationDiff={
-              (
-                (detailPanel.nodePath !== null
-                  ? nodeDiffByPath?.get(detailPanel.nodePath)
-                  : undefined) ?? nodeDiff?.get(detailPanel.nodeId)
-              )?.changes?.annotations
-            }
+            annotationDiff={panelNodeDiff?.changes?.annotations}
             relations={panelRelations}
           />
         )}

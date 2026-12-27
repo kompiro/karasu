@@ -1,3 +1,4 @@
+import type { FrameEnd } from "./card-edge.js";
 import type {
   LogicalNodeKind,
   DeployNodeKind,
@@ -47,8 +48,8 @@ export interface LayoutNode {
   id: string;
   /**
    * Full path of the node this card stands for (canvas scope plus the node's
-   * own id), set by the layout for the real nodes of a logical-view canvas.
-   * Ghosts and synthetic stubs (collapse / category) carry none. The renderer
+   * own id), set by the layout for the cards of a logical-view canvas. Ghosts
+   * carry none; a collapse stub's names no declared node (#4356). The renderer
    * emits it as `data-node-path` in the `nodePathRefId` text form so a click
    * can name exactly one node where `data-node-id` names a set (#2917): two
    * systems may both declare `Api`, and the multi-system root draws both.
@@ -125,6 +126,8 @@ export interface LayoutEdge {
    */
   canonicalId?: string;
   ghost?: boolean;
+  /** Set where one end is the service this page is of: its frame, not a card. */
+  frameEnd?: FrameEnd;
   /**
    * A ghost band edge (#2823): a ghost entity or ghost domain relation. It is
    * still drawn muted (`ghost`), but the routing chain routes it like any other
@@ -137,13 +140,11 @@ export interface LayoutEdge {
   /**
    * This edge's compare-mode state, resolved while the edge was laid out rather
    * than looked up later by `edgeKey` (#2756).
-   *
    * Only the multi-system root sets it, and it exists because that key is not
    * unique there: two system frames may each draw an `Api->Store`, so one shared
    * keyed map has to answer for both and the last writer decides. A removal in
    * one system then reads back as `unchanged` and disappears from the diff.
-   * Carrying the state on the edge is the same move `domainEdges` makes for the
-   * same reason. Unset elsewhere, where the keyed lookup stays the answer.
+   * Unset elsewhere, where the keyed lookup stays the answer.
    */
   diffState?: string;
   /**
@@ -151,8 +152,7 @@ export interface LayoutEdge {
    * of the multi-system root (#2934, #4139). There the map is keyed by (system,
    * id), so the bare `from` / `to` cannot name the card when two systems both
    * hold an `Api`; the draw.io exporter and the mutual-pair search resolve the
-   * endpoints through these. Unset elsewhere, where `from` / `to` are the map
-   * keys.
+   * endpoints through these. Elsewhere `from` / `to` are the map keys.
    */
   fromKey?: string;
   toKey?: string;
@@ -436,10 +436,8 @@ export type DisplayMode = "shape" | "icon";
 
 /**
  * Optional render toggles for the `layout()` entry point (layout.ts). Every field is optional; a bare
- * `layout(viewSlice)` lays out with defaults. Grouped as an object (rather than
- * trailing positionals) so new toggles append a named field instead of another
- * comma-counted slot — and so the two adjacent `ReadonlySet` params
- * (`collapsedCategories` / `collapsedGroups`) can't be slot-swapped. See #1875.
+ * `layout(viewSlice)` lays out with defaults. An object rather than positionals,
+ * so that no two alike params can be slot-swapped (#1875).
  */
 export interface LayoutOptions {
   /** `KrsFile.ownerTeamKeys`; a bare team id as the value is read too. */
@@ -458,6 +456,8 @@ export interface LayoutOptions {
     /** The card's full path, when it has one, so a shared id measures its own shape (#2934). */
     path?: readonly string[],
   ) => string | undefined;
+  /** A node's border width, looked up like {@link shapeForNode}: a medallion is stroked with it. */
+  borderWidthFor?: (id: string, annotations: readonly string[], path?: readonly string[]) => number;
   /**
    * The corner lane a node's chrome occupies (#2420), so ports can keep out of
    * it (#2422). Injected rather than computed here because the lane's width

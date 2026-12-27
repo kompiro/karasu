@@ -14,7 +14,7 @@ type: product
 
 ## 受け入れ条件
 
-- [x] AT-A: アウトラインの行で Enter を押すと、どの深さのノードでもその階層が開く。自分の階層を持たないノードでは、そのノードが描かれる階層が開いてハイライトされる。フォーカスは行に残る
+- [x] AT-A: アウトラインの行で Enter を押すと、どの深さのノードでもその階層が開く。自分の階層を持たないノードでは、自分の階層を持つ最も近い祖先の階層が開き、カードがあればハイライトされる（`entity` のカードはエンティティ表示にだけある）。フォーカスは行に残る
 
   > ✅ Automated — `packages/e2e/tests/at-3082-outline-keyboard-drill.spec.ts` › `Enter on an Outline entry opens its level, at any depth (AT-A)` ／ … › `what is in a usecase or a database is reached too (AT-A)`
 

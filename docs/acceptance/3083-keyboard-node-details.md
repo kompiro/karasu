@@ -18,6 +18,10 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-3083-keyboard-node-details.spec.ts` › `Shift+Enter opens the panel, Tab reaches what is in it, Escape returns (AT-A)`
 
+- [x] AT-G: 画面にあるのがそのノードを写した ghost のカードなら、階層を移らずに、そこで詳細パネルが開く
+
+  > ✅ Automated — `packages/app/src/components/PreviewPane.details-request.test.tsx` › `opens the panel at a ghost of the node, on the level on screen`
+
 - [x] AT-B: 画面にないノードでは、そのカードが描かれる階層が先に開く。カードが見つからない、別のノードを選んだ、次のキーかクリックに進んだ、のどれかなら開かずに終わる。階層の図がまだ作られている途中なら、できるまで待つ
 
   > ✅ Automated — `packages/e2e/tests/at-3083-keyboard-node-details.spec.ts` › `a node below the level on screen brings its level with it (AT-B)` ／ … › `a node asked for while its level is still opening is answered (AT-B)` ／ … › `the panel does not open over what the reader has gone on to do (AT-B)` ／ … › `from the CRUD view the System view opens with the panel (AT-B)` ／ … › `the entity view left on for its domain does not stop it elsewhere (AT-B)`

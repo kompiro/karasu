@@ -91,7 +91,7 @@ ADR-2366（#2412 / #2420 / #2422）で採った形:
 | バッジ・ボタン | box の角に浮かせず、カード内側の右詰めレーン（corner lane）の住人にする。レーンは輪郭インセットを基準に置く |
 | クロームとの競合 | 輪郭は事実なので端点は寄せる、keep-out は選好なので曲がりが吸収できるときだけ寄せる |
 
-図形の輪郭が式で書けない場合（cloud のような波打つ輪郭）は、**描画カーブを平坦化して
+図形の輪郭が式で書けない場合（#4376 より前の cloud のような波打つ輪郭）は、**描画カーブを平坦化して
 光線ごとに交差させる**。宣言した span の外では depth が意味を持たない点にも注意する。
 
 ## 関連テスト
@@ -102,6 +102,8 @@ ADR-2366（#2412 / #2420 / #2422）で採った形:
 - `packages/core/src/renderer/shape-port-frame.test.ts` — 各 builtin の `portFrame`
   宣言そのもの（非長方形すべてが宣言を持つことの網羅チェックを含む）
 - `packages/core/src/renderer/shape-content-inset.test.ts` — テキスト側の対の宣言
+- `packages/core/src/renderer/routing-corpus.test.ts` — 全例題で、エッジが自分の端の
+  カードのメダリオンの裏を通らないこと（#4376）
 - `packages/core/src/renderer/corner-lane.test.ts` — レーン住人の矩形が重ならないこと
 - `packages/core/src/renderer/external-icon-card.test.ts` — 外部アイコン
   （`shape: url()`）の本体をカードに内接させたときも、輪郭（カード枠）は

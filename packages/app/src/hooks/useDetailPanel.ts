@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type RefObject } from "react";
 import type { DomainEdgeDetail, NodeMetadata } from "@karasu-tools/core";
 import type { SingleEdgeDetail } from "../components/EdgeDetailPanel.js";
+import { detailsPathOf } from "../utils/node-card.js";
 import { panelAnchor } from "../utils/panel-anchor.js";
 import type { PanelFocus } from "./usePanelFocus.js";
 import { useAnswerDetailsRequest, type NodeDetailsRequest } from "./useNodeDetailsRequest.js";
@@ -57,33 +58,32 @@ export function useDetailPanel({
 
   const openDetailPanel = useCallback(
     (nodeId: string, target: Element, focus?: PanelFocus & { id: number }) => {
-      // A ghost has no details here; its bare id may be another node's (#2935).
-      const anchor = target.hasAttribute("data-source-node-path") ? null : calcAnchor(target);
-      if (!anchor) return setDetailPanel(null);
-      const nodePath = target.getAttribute("data-node-path");
+      const nodePath = detailsPathOf(target, nodeMetadataByPath);
+      const anchor = nodePath === undefined ? null : calcAnchor(target);
+      if (nodePath === undefined || !anchor) return setDetailPanel(null);
       setDetailPanel({ kind: "node", nodeId, nodePath, focus, ...anchor });
     },
-    [calcAnchor],
+    [calcAnchor, nodeMetadataByPath],
   );
 
+  // Of a card with a path, only what is under that path: the bare id may be another node's.
   const metadataAt = useCallback(
     (nodeId: string, nodePath: string | null) =>
-      (nodePath !== null ? nodeMetadataByPath.get(nodePath) : undefined) ??
-      nodeMetadata.get(nodeId),
+      nodePath === null ? nodeMetadata.get(nodeId) : nodeMetadataByPath.get(nodePath),
     [nodeMetadata, nodeMetadataByPath],
   );
 
   const openFromKeyboard = useCallback(
     (card: Element, returnTo: Element | null) => {
       const nodeId = card.getAttribute("data-node-id");
-      if (nodeId === null || card.hasAttribute("data-source-node-path")) return false;
-      if (!metadataAt(nodeId, card.getAttribute("data-node-path"))) return false;
+      const nodePath = detailsPathOf(card, nodeMetadataByPath);
+      if (nodeId === null || nodePath === undefined || !metadataAt(nodeId, nodePath)) return false;
       uncover();
       focusRequests.current += 1;
       openDetailPanel(nodeId, card, { id: focusRequests.current, returnTo });
       return true;
     },
-    [metadataAt, openDetailPanel, uncover],
+    [metadataAt, nodeMetadataByPath, openDetailPanel, uncover],
   );
   useAnswerDetailsRequest({
     request,

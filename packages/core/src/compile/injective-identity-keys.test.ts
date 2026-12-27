@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { compile, compileProject } from "./compile.js";
+import { compile, compileProject, renderEntityView } from "./compile.js";
 import { compileDeployDiff, compileOrgDiff, compileSystemDiff } from "./compile-diff.js";
 import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
 
@@ -290,5 +290,124 @@ service z {}
     // Three logical `z`, so the two non-winners each draw a warning. The
     // dotted join folded `Shop."x.y".z` and `"Shop.x".y.z` into one candidate.
     expect(diagnostics.filter((d) => d.code === "node-id-multiple-locations")).toHaveLength(2);
+  });
+});
+
+describe("ghosts of another system keep one card per service (#3490)", () => {
+  /** `from | to` of each drawn edge. */
+  const edgeEnds = (svg: string): string[] =>
+    [...svg.matchAll(/<g data-edge-from="([^"]*)" data-edge-to="([^"]*)"/g)]
+      .map(([, from, to]) => `${from} | ${to}`)
+      .sort();
+  const SERVICES = (first: string, second: string): string => `
+system X { service "y.z" { label "First" } ${first} }
+system "X.y" { service z { label "Second" } ${second} }
+`;
+
+  // Both paths join to `X.y.z`: one card used to replace the other, and both
+  // edges ended at the one that was left.
+  it("draws both callers of a service", () => {
+    const { svg } = compile(
+      `system T { service Main { domain D {} } }${SERVICES('"y.z" -> T.Main', "z -> T.Main")}`,
+      { viewPath: ["T", "Main"] },
+    );
+    expect(svg).toContain(">First<");
+    expect(svg).toContain(">Second<");
+    expect(edgeEnds(svg)).toEqual(["&quot;X.y&quot;.z | Main", "X.&quot;y.z&quot; | Main"]);
+  });
+
+  const outgoing = (edges: string): string =>
+    `system T { service Main { domain D {} ${edges} } }${SERVICES("", "")}`;
+
+  it("draws both services that a service calls", () => {
+    const { svg } = compile(outgoing('Main -> X."y.z"  Main -> "X.y".z'), {
+      viewPath: ["T", "Main"],
+    });
+    expect(svg).toContain(">First<");
+    expect(svg).toContain(">Second<");
+    expect(edgeEnds(svg)).toEqual(["Main | &quot;X.y&quot;.z", "Main | X.&quot;y.z&quot;"]);
+  });
+
+  it("styles only the call that a rule names", () => {
+    const { svg } = compile(outgoing('Main -> X."y.z" "One" [external]  Main -> "X.y".z "Two"'), {
+      viewPath: ["T", "Main"],
+      styleSource: "edge[external] { color: #ff0000; }",
+    });
+    const labelColor = (label: string): string | undefined =>
+      svg.match(new RegExp(`fill="([^"]*)"[^>]*>${label}<`))?.[1];
+    expect(labelColor("One")).toBe("#ff0000");
+    expect(labelColor("Two")).not.toBe("#ff0000");
+    expect(labelColor("Two")).toBeDefined();
+  });
+
+  it("keeps a ghost domain and a ghost service apart whose ids join alike", () => {
+    const { svg } = compile(
+      `
+system T {
+  service Main { domain D { D -> T.Y.D } }
+  service Y { domain D { label "Domain" } }
+}
+system Y { service D { label "Service"  D -> T.Main } }
+`,
+      { viewPath: ["T", "Main"] },
+    );
+    expect(svg).toContain(">Domain<");
+    expect(svg).toContain(">Service<");
+    expect(edgeEnds(svg)).toEqual(["D | Y.Y.D", "Y.D | Main"]);
+  });
+
+  it("keeps a domain of the service apart from a ghost service whose path spells its id", () => {
+    const { svg } = compile(
+      `
+system T { service Main { domain "X.y" { label "Local" }  Main -> X.y } }
+system X { service y { label "Ghost" } }
+`,
+      { viewPath: ["T", "Main"] },
+    );
+    expect(svg).toContain(">Local<");
+    expect(svg).toContain(">Ghost<");
+    expect(edgeEnds(svg)).toEqual(["Main | __unassigned__.X.y"]);
+  });
+
+  it("keeps a ghost domain apart from a user, and from the service, that has its id", () => {
+    const { svg } = compile(
+      `
+system T {
+  user Billing { label "User" }
+  Billing -> Main
+  service Main { domain D { D -> T.S.Billing  D -> T.S.Main } }
+  service S { domain Billing { label "Domain" }  domain Main {} }
+}
+`,
+      { viewPath: ["T", "Main"] },
+    );
+    expect(svg).toContain(">User<");
+    expect(svg).toContain(">Domain<");
+    expect(edgeEnds(svg)).toEqual(["Billing | Main", "D | S.Billing", "D | S.Main"]);
+  });
+});
+
+describe("ghosts of another domain's entity (#3490)", () => {
+  const KRS = `
+system S {
+  service X {
+    domain Main { entity E { E -> S.X.D.c "One"  E -> S.Y.D.c "Two" } }
+    domain D { entity c {} }
+  }
+  service Y { domain D { entity c {} } }
+}
+`;
+
+  it("are styled by a rule that names the target as the author wrote it", () => {
+    const { svg } = renderEntityView(
+      KRS,
+      ["S", "X", "Main"],
+      "edge[to=S.Y.D.c] { color: #ff0000; }",
+    );
+    const labelColor = (label: string): string | undefined =>
+      svg.match(new RegExp(`fill="([^"]*)"[^>]*>${label}<`))?.[1];
+    expect(labelColor("Two")).toBe("#ff0000");
+    expect(labelColor("One")).toBeDefined();
+    expect(labelColor("One")).not.toBe("#ff0000");
   });
 });

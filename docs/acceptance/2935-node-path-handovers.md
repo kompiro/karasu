@@ -17,7 +17,7 @@ type: product
 
 ```krs
 system Shop { service Api { domain Orders {} } }
-system Admin { user Buyer {} service Api { domain Audit {} } Buyer -> Api }
+system Admin { user Buyer { label "Buying desk" } service Api { domain Audit {} domain Buyer {} } Buyer -> Api }
 organization Org { team Ops { owns Admin.Api } }
 deploy prod { oci b { realizes Admin.Api } }
 ```
@@ -44,6 +44,14 @@ deploy prod { oci b { realizes Admin.Api } }
 
   > ✅ Automated — `packages/e2e/tests/at-2935-node-path-handovers.spec.ts` › `Ctrl/Cmd+click on the user outside an opened service opens its file`
 
+- [x] AT-O: 開いた service の中に同じ id の `domain` があっても、外側の `Buyer` をクリックすると `user` の詳細が開き、「Jump to editor」で `Admin` の `Buyer` の行が開く。その `domain` を消した変更を compare で見ているときも、詳細が開く
+
+  > ✅ Automated — `packages/e2e/tests/at-2935-node-path-handovers.spec.ts` › `a click on that user opens its details, whose jump opens its file` ／ `packages/app/src/components/PreviewPane.test.tsx` › `opens them in a compare where the domain of its id was removed (#4346)`
+
+- [x] AT-Q: 同じ compare で、消えた `domain` のカードをクリックしても、同じ id の `user` の詳細は開かない
+
+  > ✅ Automated — `packages/app/src/components/PreviewPane.test.tsx` › `opens none for a removed domain, not even those of the user of its id (#4346)`
+
 - [x] AT-E: import で system の中に置かれた top-level の `service` でも、宣言した行に着く
 
   > ✅ Automated — `packages/app/src/utils/find-node-line.test.ts` › `finds the node at a model path, and the import's own copy of it (#2935)`
@@ -61,6 +69,14 @@ deploy prod { oci b { realizes Admin.Api } }
 - [x] AT-M: 別の service の `domain` を写した ghost のカードも、写しているノードとして光り、そのノードの宣言に飛ぶ。同じ id の `service` とは取り違えない
 
   > ✅ Automated — `packages/app/src/utils/node-card.test.ts` › `stands for the domain it shows, and not for the service of its id` ／ … › `jumps to the domain it shows`
+
+- [x] AT-R: 開いた service を呼び、そこから呼ばれてもいる service は両側に 1 枚ずつ描かれる。そのノードを指すと 2 枚とも光る
+
+  > ✅ Automated — `packages/app/src/viewer/mount-viewer.test.tsx` › `highlights both cards of a service that calls the one on screen and is called by it (#4347)`
+
+- [x] AT-P: 子の無い ghost のカード（別の service の `domain`、別の system の `service`）をクリックすると、写しているノードの詳細が開く。同じ id の別のノードの詳細は開かない
+
+  > ✅ Automated — `packages/app/src/components/PreviewPane.test.tsx` › `opens the details of the node it shows: %s`
 
 ### AC-4: deploy と org からの移動も、名指したノードに着く
 

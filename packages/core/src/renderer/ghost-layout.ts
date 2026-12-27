@@ -5,7 +5,7 @@
  */
 import type { ViewSlice, GhostSystem } from "../view/view-slice.js";
 import type { LayoutNode, ContainerRect } from "./layout-types.js";
-import { nodePathKey, nodePathRefId } from "../parser/node-path.js";
+import { nodePathRefId } from "../parser/node-path.js";
 import { placeGhostBand } from "./ghost-band.js";
 
 export { bandGapReservations } from "./band-reservations.js";
@@ -22,10 +22,32 @@ import {
   type OwnerResolver,
 } from "./layout-measure.js";
 
+/**
+ * Place every ghost of this view around the focused container's cards.
+ * @returns whether the width budget cut a band row or a frame's columns.
+ */
+export function placeGhosts(
+  viewSlice: ViewSlice,
+  layoutNodes: Map<string, LayoutNode>,
+  containers: ContainerRect[],
+  ownerOf: OwnerResolver,
+  measureCtx: MeasureContext,
+  band: GhostBandRun,
+): boolean {
+  // No ghost is in the focused container, so none inherits an annotation in it: a
+  // hit in that map would be a child of the container with the ghost's id (#4345).
+  const ctx: MeasureContext = { ...measureCtx, effectiveAnnotations: (n) => n.annotations };
+  placeGhostUsers(viewSlice, layoutNodes, containers, ctx);
+  const bandBound = placeGhostBands(viewSlice, layoutNodes, containers, ctx, band);
+  placeCallerGhostSystems(viewSlice, layoutNodes, containers, ownerOf, ctx);
+  placeOutgoingGhostSystems(viewSlice, layoutNodes, containers, ownerOf, ctx);
+  return bandBound;
+}
+
 /** The rounded corner of a frame, which an edge must not meet. */
 const FRAME_CORNER = 8;
 
-export function placeGhostUsers(
+function placeGhostUsers(
   viewSlice: ViewSlice,
   layoutNodes: Map<string, LayoutNode>,
   containers: ContainerRect[],
@@ -40,19 +62,19 @@ export function placeGhostUsers(
   let userY = (mainContainer?.y ?? 0) + CONTAINER_LABEL_HEIGHT + NODE_GAP;
   const ghostUserNodes: LayoutNode[] = [];
 
-  for (const userNode of viewSlice.ghostUsers) {
-    const dims = measureNode(userNode, undefined, ctx);
-    const uid = userNode.id;
-    const gNode = makeLayoutNode(userNode, uid, {
+  for (const { node: userNode, key, path } of viewSlice.ghostUsers) {
+    const dims = measureNode(userNode, undefined, ctx, path);
+    const gNode = makeLayoutNode(userNode, key, {
       label: userNode.label ?? userNode.id,
       annotations: ctx.effectiveAnnotations(userNode),
+      sourcePath: path,
       x: userX - dims.width,
       y: userY,
       width: dims.width,
       height: dims.height,
       ghost: true,
     });
-    layoutNodes.set(uid, gNode);
+    layoutNodes.set(key, gNode);
     ghostUserNodes.push(gNode);
     userY += dims.height + NODE_GAP / 2;
   }
@@ -133,7 +155,7 @@ function placeGhostDomains(
 /**
  * Place the entity view's cross-domain ghost entities in the band around the
  * main container (#2823), framed per owning domain. Keyed by the qualified
- * `DomainId.EntityId` (not the bare id) because entity ids are only
+ * `DomainId.EntityId`, or more of the path, (not the bare id) because entity ids are only
  * warning-level unique — the matching `ghostEntityEdges` endpoints use the
  * same qualified key for foreign endpoints.
  * @returns whether the width budget cut a band row or a frame's columns.
@@ -169,7 +191,7 @@ function placeGhostEntities(
  * short-circuits the other.
  * @returns whether the width budget cut a band row or a frame's columns.
  */
-export function placeGhostBands(
+function placeGhostBands(
   viewSlice: ViewSlice,
   layoutNodes: Map<string, LayoutNode>,
   containers: ContainerRect[],
@@ -195,7 +217,7 @@ function ghostSystemTop(containers: readonly ContainerRect[]): number {
   return inner !== undefined ? inner.y - GHOST_MARGIN : containers[0].y;
 }
 
-export function placeCallerGhostSystems(
+function placeCallerGhostSystems(
   viewSlice: ViewSlice,
   layoutNodes: Map<string, LayoutNode>,
   containers: ContainerRect[],
@@ -230,7 +252,7 @@ export function placeCallerGhostSystems(
 
   for (const gs of viewSlice.callerGhostSystems) {
     for (const svc of gs.visibleServices) {
-      const node = layoutNodes.get(nodePathKey(svc.path));
+      const node = layoutNodes.get(svc.key);
       if (node) node.x += shiftX;
     }
   }
@@ -240,7 +262,7 @@ export function placeCallerGhostSystems(
   }
 }
 
-export function placeOutgoingGhostSystems(
+function placeOutgoingGhostSystems(
   viewSlice: ViewSlice,
   layoutNodes: Map<string, LayoutNode>,
   containers: ContainerRect[],
@@ -271,9 +293,8 @@ export function placeOutgoingGhostSystems(
 
 /**
  * Lay out the visible nodes inside a ghost system and produce a container rect.
- * Nodes are keyed by their full path to avoid collisions — for a system's
- * direct child that is the same `SystemId.ServiceId` string as before, and for
- * a deeper endpoint (`Shop.Checkout.Payment`, #2577) it is the whole path.
+ * Nodes are keyed by the `key` the view gave them, which its edges end on:
+ * the whole path, longer where another card has it (#4347).
  */
 function layoutGhostSystem(
   gs: GhostSystem,
@@ -288,18 +309,14 @@ function layoutGhostSystem(
   let maxH = 0;
   let y = originY + CONTAINER_LABEL_HEIGHT + CONTAINER_PADDING;
 
-  for (const { node: svc, path, subLabel } of gs.visibleServices) {
-    // The resolved full path is the layout key. A direct child's path joins to
-    // the same `Sys.Svc` the hand-built qualified id used to produce. The owner
-    // lookup encodes the same path the way the ownerIndex does (#2548, #2819):
-    // the two spellings agree unless a segment carries a `.`.
-    const qualifiedId = nodePathKey(path);
+  for (const { node: svc, path, key, subLabel } of gs.visibleServices) {
+    // The ownerIndex is keyed by the path, in this encoding (#2548, #2819).
     const owner = ownerOf(svc.kind, nodePathRefId(path));
     const dims = measureNode(svc, owner, ctx, path);
     const x = originX + CONTAINER_PADDING;
     nodes.set(
-      qualifiedId,
-      makeLayoutNode(svc, qualifiedId, {
+      key,
+      makeLayoutNode(svc, key, {
         label: svc.label ?? svc.id,
         annotations: svc.annotations,
         owner,

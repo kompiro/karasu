@@ -28,7 +28,11 @@ function drill(
   highlightedNodeId: string | null,
   highlightedNodePath: string | null = null,
   highlightAttribute: HighlightAttribute = "data-node-id",
-  { activeView = "system", viewPath = [] }: { activeView?: ActiveView; viewPath?: string[] } = {},
+  {
+    activeView = "system",
+    viewPath = [],
+    nodes = NODES,
+  }: { activeView?: ActiveView; viewPath?: string[]; nodes?: OutlineNode[] } = {},
   command = "view.drillIntoHighlighted",
 ) {
   const onActivateNode = vi.fn<(id: string, ancestors: string[]) => void>();
@@ -38,7 +42,7 @@ function drill(
     useHighlightedNodeCommands({
       activeView,
       viewPath,
-      nodes: NODES,
+      nodes,
       highlightedNodeId,
       highlightedNodePath,
       highlightAttribute,
@@ -80,6 +84,25 @@ it("prefers the row on the level on screen, where the preview lights a link's no
     drill(id, null, "data-node-id", { viewPath: ["Admin", "Api", "Bill"] })[0][1];
   expect(at("T")).toEqual(["Admin", "Api", "Bill", "Send"]);
   expect(at("Buyer")).toEqual(["Admin"]);
+});
+
+it("takes the shallowest row among those that share as much of the open path", () => {
+  const nodes = [node("Shop", node("Api", node("Pay")), node("Pay"))];
+  expect(drill("Pay", null, "data-node-id", { nodes })).toEqual([["Pay", ["Shop"]]]);
+});
+
+it("finds the row under an open top-level node, whose path leaves the pseudo-system out", () => {
+  const nodes = [node("Shop", node("Part")), ...NODES.slice(2)];
+  expect(drill("Part", null, "data-node-id", { nodes, viewPath: ["Parked"] })).toEqual([
+    ["Part", ["__unassigned__", "Parked"]],
+  ]);
+});
+
+it("takes the service of a system's id, unless the highlight names the system or nothing else has the id", () => {
+  const nodes = [{ ...node("Shop", node("Shop", node("Orders"))), kind: "system" }];
+  expect(drill("Shop", null, "data-node-id", { nodes })).toEqual([["Shop", ["Shop"]]]);
+  expect(drill("Shop", "Shop", "data-node-id", { nodes })).toEqual([["Shop", []]]);
+  expect(drill("Shop")).toEqual([["Shop", []]]);
 });
 
 it("does nothing in the deploy view, where the first block's unit of the id would open", () => {
