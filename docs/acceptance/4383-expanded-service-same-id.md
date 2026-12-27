@@ -100,6 +100,10 @@ type: product
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `keeps the panel of a service that is expanded in place, without Relations`
   >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `keeps the panel of an expanded service when its system is renamed or wrapped around it`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `closes when a node outside a system is replaced by another`
+  >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `does not open again, on that node or on another of its id, once its node is gone`
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `closes the panel and Relations when the pane moves to another diagram`

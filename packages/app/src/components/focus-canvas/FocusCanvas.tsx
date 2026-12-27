@@ -22,8 +22,7 @@ const CLICK_THRESHOLD = 3;
 
 export interface FocusCanvasProps {
   source: FocusSource;
-  /** What the canvas has shown, oldest first. The last entry is on screen. */
-  /** Changes with each move or Back, and not when an edit redraws the canvas. */
+  /** Changes when the canvas opens and with each move or Back, and not when an edit redraws the canvas. */
   step: number;
   /** Whether there is a canvas for Back to show. */
   canGoBack: boolean;

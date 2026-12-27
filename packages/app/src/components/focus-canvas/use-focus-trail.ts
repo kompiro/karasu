@@ -15,42 +15,47 @@ interface Visit {
   drawn: DrawnPaths;
 }
 
-/** Whether two paths are equal but for the first segment, or for one more in front. */
+/**
+ * Whether two paths are equal but for the first segment, or for one more in front. Two
+ * nodes outside a system have nothing in common below it.
+ */
 function sameBelowSystem(a: string, b: string): boolean {
   const [short, long] = [a, b]
     .map((path) => parseNodePathRefId(path))
     .sort((x, y) => x.length - y.length);
   const below = long.slice(1);
   const other = short.length === long.length ? short.slice(1) : short;
-  return below.length === other.length && below.every((id, i) => id === other[i]);
+  return (
+    below.length > 0 && below.length === other.length && below.every((id, i) => id === other[i])
+  );
 }
 
 /**
- * The path and the key on this diagram of the card that was at `path`, among the cards
- * `drawn`; null when it is gone. A card with no path is known by its `key` alone. The old key says
- * nothing about the others: a domain of an expanded service has its id or a longer key,
- * by what else is drawn (#4383).
- *
- * A path can change with its system, renamed or wrapped around the nodes. The card is
- * then the only new one with the same path below the system.
+ * The path in `now` of the node that was at `path`, among the paths `before`; null when it
+ * is gone. A path can change with its system, renamed or wrapped around the nodes. The
+ * node is then the only new one with the same path below the system.
  */
-export function cardAt(
-  source: FocusSource,
-  path: string | null | undefined,
-  key: string,
-  drawn: DrawnPaths,
-): { path: string | null; key: string } | null {
-  if (!path) return { path: null, key };
-  const found = source.keyOfPath.get(path);
-  if (found !== undefined) return { path, key: found };
-  const moved = [...source.keyOfPath].filter(
-    ([now]) => !drawn.has(now) && sameBelowSystem(path, now),
-  );
+export function pathNow(path: string, now: Iterable<string>, before: DrawnPaths): string | null {
+  const paths = [...now];
+  if (paths.includes(path)) return path;
+  const moved = paths.filter((p) => !before.has(p) && sameBelowSystem(path, p));
   // Renamed rather than wrapped, when it can be either: a service may have its system's id.
   const depth = parseNodePathRefId(path).length;
-  const renamed = moved.filter(([now]) => parseNodePathRefId(now).length === depth);
+  const renamed = moved.filter((p) => parseNodePathRefId(p).length === depth);
   const [first, ...others] = renamed.length > 0 ? renamed : moved;
-  return first === undefined || others.length > 0 ? null : { path: first[0], key: first[1] };
+  return first === undefined || others.length > 0 ? null : first;
+}
+
+/**
+ * The key on this diagram of the card that was at `path`, among the cards `drawn`; null
+ * when it is gone. A card with no path is known by its `key` alone. The old key says
+ * nothing about the others: a domain of an expanded service has its id or a longer key,
+ * by what else is drawn (#4383).
+ */
+function keyNow(source: FocusSource, path: string | undefined, key: string, drawn: DrawnPaths) {
+  if (!path) return key;
+  const now = pathNow(path, source.keyOfPath.keys(), drawn);
+  return now === null ? null : (source.keyOfPath.get(now) ?? null);
 }
 
 const keysOf = (focus: Focus) => (focus.kind === "node" ? [focus.id] : [focus.from, focus.to]);
@@ -66,7 +71,7 @@ function visitOf(source: FocusSource, focus: Focus): Visit {
 
 /** What `visit` is about, by the keys of this diagram; null when a card of it is gone. */
 function focusOn(source: FocusSource, { focus, paths, drawn }: Visit): Focus | null {
-  const now = (key: string) => cardAt(source, paths.get(key), key, drawn)?.key ?? null;
+  const now = (key: string) => keyNow(source, paths.get(key), key, drawn);
   if (focus.kind === "node") {
     const id = now(focus.id);
     return id === null ? null : { kind: "node", id };
@@ -76,8 +81,11 @@ function focusOn(source: FocusSource, { focus, paths, drawn }: Visit): Focus | n
   return from === null || to === null ? null : { kind: "edge", from, to };
 }
 
+const sameFocus = (a: Focus, b: Focus) => keysOf(a).join("\n") === keysOf(b).join("\n");
+
 /**
- * `visits` on the diagram of `source`, less the ones whose card is gone. They stay as they
+ * `visits` on the diagram of `source`, less the ones whose card is gone, and
+ * a canvas that then follows itself. They stay as they
  * are when the last one, the canvas on screen, is among those: the pane then closes it.
  */
 function follow(source: FocusSource, visits: readonly Visit[]): readonly Visit[] {
@@ -85,7 +93,10 @@ function follow(source: FocusSource, visits: readonly Visit[]): readonly Visit[]
     const focus = focusOn(source, visit);
     return focus !== null && canFocus(source, focus) ? visitOf(source, focus) : null;
   });
-  return now.at(-1) == null ? visits : now.filter((visit) => visit !== null);
+  if (now.at(-1) == null) return visits;
+  return now
+    .filter((visit) => visit !== null)
+    .filter((visit, i, all) => i === 0 || !sameFocus(all[i - 1].focus, visit.focus));
 }
 
 /**
@@ -119,6 +130,7 @@ export function useFocusTrail(svg: string) {
       const drawn = readFocusSource(svg);
       if (!canFocus(drawn, focus)) return false;
       setTrail([visitOf(drawn, focus)]);
+      setStep((n) => n + 1);
       return true;
     },
     [svg],

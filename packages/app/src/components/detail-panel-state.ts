@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { DomainEdgeDetail, NodeMetadata } from "@karasu-tools/core";
 import type { SingleEdgeDetail } from "./EdgeDetailPanel.js";
 import { readFocusSource, relationsCount } from "./focus-canvas/build.js";
-import { cardAt } from "./focus-canvas/use-focus-trail.js";
+import { pathNow } from "./focus-canvas/use-focus-trail.js";
 
 /** What the detail panel of the preview shows, and where. */
 export type DetailPanelState =
@@ -12,8 +12,8 @@ export type DetailPanelState =
       nodePath: string | null;
       /** The diagram the two above were read from. */
       svg: string;
-      /** The paths of the cards on that diagram. */
-      drawnPaths: ReadonlySet<string>;
+      /** The paths of the nodes on that diagram. */
+      paths: ReadonlySet<string>;
       anchorX: number;
       anchorY: number;
     }
@@ -22,27 +22,32 @@ export type DetailPanelState =
 
 type NodePanelState = Extract<DetailPanelState, { kind: "node" }>;
 
-export const drawnPathsOf = (svg: string): ReadonlySet<string> =>
-  new Set(readFocusSource(svg).keyOfPath.keys());
+type MetadataByPath = ReadonlyMap<string, NodeMetadata>;
+
+/**
+ * The paths of the nodes on the diagram `svg`: of its cards, and of those with metadata
+ * alone, as a service that is expanded in place and has a frame for its card.
+ */
+export const pathsOn = (svg: string, metadataByPath: MetadataByPath): ReadonlySet<string> =>
+  new Set([...readFocusSource(svg).keyOfPath.keys(), ...metadataByPath.keys()]);
 
 /**
  * `panel` on the diagram `svg`; null when its node is gone. The bare id does not keep it
- * open: it may be the id of another node (#4383). A node the model still has at its path
- * keeps its panel while no card is drawn for it, as a service expanded in place.
+ * open: it may be the id of another node (#4383).
  */
 function followed(
   panel: NodePanelState,
   svg: string,
-  metadataByPath: ReadonlyMap<string, NodeMetadata>,
+  metadataByPath: MetadataByPath,
 ): NodePanelState | null {
-  const now = { ...panel, svg, drawnPaths: drawnPathsOf(svg) };
-  if (panel.nodePath !== null && metadataByPath.has(panel.nodePath)) return now;
-  const card = cardAt(readFocusSource(svg), panel.nodePath, panel.nodeId, panel.drawnPaths);
-  return card === null ? null : { ...now, nodePath: card.path };
+  const paths = pathsOn(svg, metadataByPath);
+  if (panel.nodePath === null) return { ...panel, svg, paths };
+  const nodePath = pathNow(panel.nodePath, paths, panel.paths);
+  return nodePath === null ? null : { ...panel, svg, paths, nodePath };
 }
 
 /** The detail panel over the diagram `svg`, which follows its node when that is redrawn. */
-export function useDetailPanel(svg: string, metadataByPath: ReadonlyMap<string, NodeMetadata>) {
+export function useDetailPanel(svg: string, metadataByPath: MetadataByPath) {
   const [detailPanel, setDetailPanel] = useState<DetailPanelState | null>(null);
   const nodePanel = detailPanel?.kind === "node" ? detailPanel : null;
   // During render, from the value that changed, so no frame shows the old node.

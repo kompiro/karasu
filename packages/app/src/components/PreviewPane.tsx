@@ -12,7 +12,7 @@ import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 import { EdgeDetailPanel, type SingleEdgeDetail } from "./EdgeDetailPanel.js";
-import { drawnPathsOf, useDetailPanel } from "./detail-panel-state.js";
+import { pathsOn, useDetailPanel } from "./detail-panel-state.js";
 import { EdgeContextMenu } from "./EdgeContextMenu.js";
 import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./focus-canvas/edge-selectors.js";
 import { FocusCanvas } from "./focus-canvas/FocusCanvas.js";
@@ -353,10 +353,10 @@ export function PreviewPane({
       if (!anchor) return;
       // The card's own path, when the canvas emits one (#2917).
       const nodePath = target.getAttribute("data-node-path");
-      const drawnPaths = drawnPathsOf(svg);
-      setDetailPanel({ kind: "node", nodeId, nodePath, svg, drawnPaths, ...anchor });
+      const paths = pathsOn(svg, nodeMetadataByPath);
+      setDetailPanel({ kind: "node", nodeId, nodePath, svg, paths, ...anchor });
     },
-    [calcAnchor, setDetailPanel, svg],
+    [calcAnchor, nodeMetadataByPath, setDetailPanel, svg],
   );
 
   const handleMouseUp = useCallback(

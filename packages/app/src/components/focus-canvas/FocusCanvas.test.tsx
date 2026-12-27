@@ -783,6 +783,35 @@ system Admin {
       expect(relationsButton(root)).toBeDefined();
     });
 
+    it("closes when a node outside a system is replaced by another", async () => {
+      const model = (id: string) => `service ${id} { label "L-${id}" }
+service Web { Web -> ${id} "x" }`;
+      const { container: root, rerender } = render(previewOf(model("Api")));
+      openPanel(root, "Api");
+      rerender(previewOf(model("New")));
+      expect(panel(root)).toBeNull();
+      cleanup();
+
+      const second = render(previewOf(model("Api")));
+      fireEvent.mouseOver(cardAt(second.container, "Api"));
+      await userEvent.setup().click(second.container.querySelector(".node-focus-pill")!);
+      expect(canvas(second.container)).not.toBeNull();
+      second.rerender(previewOf(model("New")));
+      expect(canvas(second.container)).toBeNull();
+    });
+
+    it("keeps the panel of an expanded service when its system is renamed or wrapped around it", () => {
+      const services = `service B { domain Common {} }
+service W { W -> B "w" }`;
+      const { container: root, rerender } = render(previewOf(services));
+      openPanel(root, "B");
+      rerender(previewOf(services, { expanded: ["B"] }));
+      for (const id of ["Shop", "Store"]) {
+        rerender(previewOf(`system ${id} {\n${services}\n}`, { expanded: ["B"] }));
+        expect(panel(root)).not.toBeNull();
+      }
+    });
+
     it("does not open again, on that node or on another of its id, once its node is gone", () => {
       const model = `service B { domain Common {} }
 service C { domain Common {} }`;
@@ -994,6 +1023,39 @@ system Admin {
     expect(canvas(root)).toBeNull();
     expect(document.activeElement).toBe(before);
     before.remove();
+  });
+
+  it("moves focus into an open canvas when the command shows another node on it", () => {
+    let registry!: ReturnType<typeof useCommandRegistry>;
+    function Probe() {
+      registry = useCommandRegistry();
+      return null;
+    }
+    const tree = (highlighted: string) => (
+      <CommandProvider>
+        <Probe />
+        <textarea aria-label="editor" />
+        <PreviewPane
+          svg={denseSvg}
+          diagnostics={[]}
+          nodeMetadata={new Map()}
+          highlightedNodeId={highlighted}
+        />
+      </CommandProvider>
+    );
+    const { container: root, rerender } = render(tree("Identity"));
+    const run = () =>
+      act(() =>
+        registry
+          .getCommands()
+          .find((c) => c.id === "view.showRelations")!
+          .run(),
+      );
+    run();
+    rerender(tree("Teams"));
+    act(() => root.querySelector("textarea")!.focus());
+    run();
+    expect(document.activeElement).toBe(root.querySelector(".focus-canvas__panel"));
   });
 
   it("keeps focus in the canvas when an edit redraws it, and in the editor when it was there", () => {
