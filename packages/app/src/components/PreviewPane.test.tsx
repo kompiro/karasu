@@ -5,7 +5,13 @@ import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { PreviewPane } from "./PreviewPane.js";
 import { LocaleProvider } from "../i18n/index.js";
-import { compile, type NodeDiffMeta, type NodeMetadata } from "@karasu-tools/core";
+import {
+  compile,
+  compileProject,
+  InMemoryFileSystemProvider,
+  type NodeDiffMeta,
+  type NodeMetadata,
+} from "@karasu-tools/core";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
 
 afterEach(cleanup);
@@ -1177,5 +1183,36 @@ organization Org { team Core { label "Core team" owns Web } }`;
       names({ groupBy: "team", collapsedGroups: new Set(collapsed) });
     expect(team([])).toEqual(expect.arrayContaining([...groupOpen]));
     expect(team(["Core"])).toEqual(expect.arrayContaining([...groupClosed]));
+  });
+});
+
+describe("a user beside the frame of a service (#4345)", () => {
+  // The user's card names no path, and shares its id with a domain of the service.
+  it("opens the user's own details", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      "/p/index.krs",
+      `system Shop {
+  user Order { label "Order desk" description "Takes the orders" }
+  Order -> Sales
+  service Sales { domain Order { label "Order domain" } }
+}`,
+    );
+    const viewPath = ["Shop", "Sales"];
+    const result = await compileProject("/p/index.krs", fs, { diagramType: "system", viewPath });
+    if (result.diagramType !== "system") throw new Error("expected the system view");
+    const card = /<g( data-node-id="[^"]*"[^>]* data-node-kind="user"[^>]*)>/.exec(result.svg)![1];
+    const { container, getByText } = render(
+      <PreviewPane
+        {...baseProps()}
+        svg={`<div${card}></div>`}
+        viewPath={viewPath}
+        nodeMetadata={result.nodeMetadata}
+        nodeMetadataByPath={result.nodeMetadataByPath}
+      />,
+    );
+    const preview = container.querySelector(".preview-container") as HTMLElement;
+    click(preview, () => container.querySelector("[data-node-id]")!);
+    expect(getByText("Takes the orders")).toBeTruthy();
   });
 });
