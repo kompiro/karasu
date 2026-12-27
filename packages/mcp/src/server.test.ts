@@ -291,6 +291,19 @@ describe("karasu MCP server", () => {
     },
   );
 
+  it("names a domain the way an edge can be written, outside any system too", async () => {
+    const model = (edge: string) =>
+      `service A { domain X { ${edge} usecase U {} entity E { E -> Z.G } } } service B { domain Z { usecase V {} entity G {} } }`;
+    expect((await call("check", { krs: model("") })).text).toContain("its entities refer to Z,");
+    expect((await call("check", { krs: model("X -> Z") })).text).not.toContain("no domain edge");
+  });
+
+  it("does not count an edge from a domain to itself as one between domains", async () => {
+    const krs =
+      "system S { service A { domain X { X -> X usecase U {} } domain Y { usecase V {} } } }";
+    expect((await call("check", { krs })).text).toContain("no edge between its 2 domains");
+  });
+
   it("does not take a domain of the same id in another service for this one", async () => {
     const krs =
       "system S { service A { domain X { X -> S.B.Y usecase U {} entity E { E -> S.B.X.H } } domain Y { entity F {} } } service B { domain X { entity H {} } domain Y { entity G {} } } }";

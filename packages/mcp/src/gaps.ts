@@ -72,7 +72,9 @@ function domainEdgeGaps(service: KrsNode, servicePath: string[]): string[] {
         const owner = target.slice(0, -1);
         const to = key(owner);
         if (to === own || declared.has(to)) continue;
-        missing.set(to, siblings.has(to) ? owner.at(-1)! : owner.join("."));
+        // As the edge has to name it: outside any system, only the bare id will do.
+        const bare = siblings.has(to) || servicePath.length === 1;
+        missing.set(to, bare ? owner.at(-1)! : owner.join("."));
       }
     }
     if (missing.size > 0) {
