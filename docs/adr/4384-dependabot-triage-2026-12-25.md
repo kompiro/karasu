@@ -39,15 +39,15 @@ scope:
 3. **#4386 は、PR での CodeRabbit のレビューを待たずにマージする。** レビュー枠が rate limit で 06:19 UTC まで空かなかったため、kompiro が
    2026-12-27 に決めた。この PR に限った判断で、High の PR の手順は変えない
 
-| PR | 依存 | from → to | 種別 | 対象 | リスク | 判断 | 反映 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| #4312 | `actions/upload-pages-artifact` | 5.0.0 → 5.0.1 | patch | `pages.yml` | low | 採用 | そのままマージ |
-| #4313 | `@radix-ui/*`（radix group、4 件） | dialog 1.3.4 → 1.3.6、dropdown-menu 2.2.4 → 2.3.1、tabs 1.2.4 → 1.2.6、tooltip 1.4.4 → 1.5.1 | minor | app（runtime） | low | 採用 | 作り直し後にマージ |
-| #4315 | `typescript` | 7.0.2 → 7.1.2 | minor | root・9 package（dev） | low | 採用 | close し、#4386 で差し替え |
-| #4316 | `@playwright/test` | 1.66.0 → 1.66.1 | patch | root・e2e（dev） | low | 採用 | rebase 後にマージ |
-| #4317 | `lucide-react` | 1.91.0 → 1.94.0 | minor | app（runtime） | low | 採用 | rebase 後にマージ |
-| #4318 | `@vscode/test-electron` | 3.1.0 → 4.0.0 | major | vscode-e2e（dev） | low | 採用 | 作り直し後にマージ |
-| #4319 | `knip` | 6.56.0 → **6.57.0** | minor | root（dev） | low | 採用 | 作り直し後にマージ（6.56.2 から繰り上がり） |
+| PR    | 依存                               | from → to                                                                                    | 種別  | 対象                   | リスク | 判断 | 反映                                        |
+| ----- | ---------------------------------- | -------------------------------------------------------------------------------------------- | ----- | ---------------------- | ------ | ---- | ------------------------------------------- |
+| #4312 | `actions/upload-pages-artifact`    | 5.0.0 → 5.0.1                                                                                | patch | `pages.yml`            | low    | 採用 | そのままマージ                              |
+| #4313 | `@radix-ui/*`（radix group、4 件） | dialog 1.3.4 → 1.3.6、dropdown-menu 2.2.4 → 2.3.1、tabs 1.2.4 → 1.2.6、tooltip 1.4.4 → 1.5.1 | minor | app（runtime）         | low    | 採用 | 作り直し後にマージ                          |
+| #4315 | `typescript`                       | 7.0.2 → 7.1.2                                                                                | minor | root・9 package（dev） | low    | 採用 | close し、#4386 で差し替え                  |
+| #4316 | `@playwright/test`                 | 1.66.0 → 1.66.1                                                                              | patch | root・e2e（dev）       | low    | 採用 | rebase 後にマージ                           |
+| #4317 | `lucide-react`                     | 1.91.0 → 1.94.0                                                                              | minor | app（runtime）         | low    | 採用 | rebase 後にマージ                           |
+| #4318 | `@vscode/test-electron`            | 3.1.0 → 4.0.0                                                                                | major | vscode-e2e（dev）      | low    | 採用 | 作り直し後にマージ                          |
+| #4319 | `knip`                             | 6.56.0 → **6.57.0**                                                                          | minor | root（dev）            | low    | 採用 | 作り直し後にマージ（6.56.2 から繰り上がり） |
 
 ## 背景
 
@@ -93,10 +93,10 @@ security alert は 0 件で、security update ではない。同じ日に `.gith
 import の改名だけでは足りない。`API.updateSnapshot()` が private になったので、代わりを 2 つ比べた。repo の tsconfig 21 個と、壊れた
 もの・空のもの 4 個を、7.0.2 の結果と突き合わせた。
 
-| 代わりの API | 7.0.2 との違い |
-| --- | --- |
+| 代わりの API                                                   | 7.0.2 との違い                                                 |
+| -------------------------------------------------------------- | -------------------------------------------------------------- |
 | `createSnapshot({ openProjects })` と `getConfiguredProject()` | 無し。`paths`・`pathsBasePath`・診断コードが 25 個すべてで同じ |
-| `parseConfigFile()` | tsconfig の構文エラー（TS1005）が結果に出ない |
+| `parseConfigFile()`                                            | tsconfig の構文エラー（TS1005）が結果に出ない                  |
 
 [source-ast.ts](../../scripts/ci/source-ast.ts) は「エラーのある tsconfig では throw する」ことを約束しているので、`createSnapshot` を使う。`parseConfigFile` のほうが
 短く書けるが、壊れた tsconfig を黙って読み進めるようになる。
@@ -111,8 +111,8 @@ import の改名だけでは足りない。`API.updateSnapshot()` が private �
 供給側: npm の publisher は前の版と同じ `microsoft1es`。`npm diff` に出た `child_process`・`atob`・`fromCharCode` は、`tsc --api` の
 起動と、API の通信の符号化である。
 
-既知の問題: `tsc --api` がまれに最長 60 秒応答しない（`microsoft/TypeScript#65871`、Go ランタイムの不具合）。7.0.2 でも起きるので、この bump で悪くなるものではない。報告は async API のもので、karasu が使う sync API では
-確かめられていない。karasu は tsconfig ごとに数回呼ぶだけなので、踏む見込みは小さい。
+既知の問題: `tsc --api` がまれに最長 60 秒応答しない（`microsoft/TypeScript#65871`、Go ランタイムの不具合）。7.0.2 でも起きるので、
+この bump で悪くなるものではない。報告は async API のもので、karasu が使う sync API では確かめられていない。karasu は tsconfig ごとに数回呼ぶだけなので、踏む見込みは小さい。
 
 `madge` 8.0.0 の peer（`typescript ^5.4.4`）は満たさないが、7.0.2 でも同じで、`check:cycles` は通る。
 
@@ -167,7 +167,7 @@ plugin の検出の修正。`strip-json-comments` が 5.1.0 から 5.0.3 に下�
 ## 結果
 
 ADR-4230 と同じ条件で、1 本ずつ squash マージした。kompiro の許可を受けて、差し替え PR も Claude がマージした。2026-12-27 04:13 から
-@@END@@ UTC までかかった。
+06:34 UTC までかかった。
 
 - **マージの条件**: npm の PR は、merge-base と、その時点の `origin/main` とで、`pnpm-lock.yaml`・`pnpm-workspace.yaml`・ルートと
   `packages/*` の `package.json` が同一であること。required check が green で、head は `--match-head-commit` で固定した
@@ -175,10 +175,14 @@ ADR-4230 と同じ条件で、1 本ずつ squash マージした。kompiro の�
   出たら止めて kompiro に確認する（今回は該当なし）
 - **事後の照合**: マージでできた main の commit の lock が、PR の head の lock と同一であること。npm の 6 本すべてで同一だった
 
-順序は @@ORDER@@。予定では #4312 の次に #4386 を入れることにしていたが、
+順序は #4312・#4316・#4317・#4318・#4319・#4313・#4386。予定では #4312 の次に #4386 を入れることにしていたが、
 CodeRabbit の枠を待つあいだに、Dependabot が作り直しを済ませた PR から入れた。
 
 #4312 のマージで走った Pages の deploy は成功した。
+
+トリアージの基点（`8ed8de186`）と、すべてを入れた後の main（`8b3171c0b`）の lock を比べると、今回の 7 件で増えたのは 56 版で、すべて
+分析済みだった。残りの 8 版は同じ日に入った [#4375](https://github.com/kompiro/karasu/pull/4375) のもので、今回の対象ではない。open な
+security alert は 0 件のままだった。
 
 ### 繰り上がった版
 
