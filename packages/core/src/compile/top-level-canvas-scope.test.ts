@@ -101,6 +101,14 @@ describe("the page of a node outside any system (#4357)", () => {
     expect(nodeMetadataByPath.get("Web.A")?.team).toBe("T");
   });
 
+  it("names a top-level service by the same path where it is a ghost of another page", () => {
+    const krs = `system Shop { service Pay { domain P {} } }
+service Web { domain A {} Web -> Shop.Pay }`;
+    const { svg, nodeMetadataByPath } = draw(krs, ["Shop", "Pay"]);
+    expect(svg).toContain('data-source-node-path="Web"');
+    expect([...nodeMetadataByPath.keys()].sort()).toEqual(["Shop.Pay.P", "Web"]);
+  });
+
   it.each<[string, CompileOptions, RegExp]>([
     ["boundary", { groupBy: "boundary" }, FRAME],
     ["team", { groupBy: "team" }, /data-container-id="__group_/],

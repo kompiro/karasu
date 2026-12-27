@@ -118,6 +118,22 @@ describe("useOutline — onActivateNode (double click drill)", () => {
     expect(navigateViewPath).toHaveBeenCalledWith(path);
   });
 
+  it("system: opens a top-level service from the page of a service it calls (#4357)", () => {
+    const compiled = compile(
+      `system Shop { service Pay { domain P {} } }
+       service Web { domain A {} Web -> Shop.Pay }`,
+      { diagramType: "system", viewPath: ["Shop", "Pay"] },
+    );
+    if (compiled.diagramType !== "system") throw new Error("not a system diagram");
+    const { result, navigateViewPath } = setup("system", {
+      systems: compiled.systems,
+      systemNodeMetadata: compiled.nodeMetadata,
+      systemNodeMetadataByPath: compiled.nodeMetadataByPath,
+    });
+    act(() => result.current.onActivateNode("Web", ["__unassigned__"]));
+    expect(navigateViewPath).toHaveBeenCalledWith(["Web"]);
+  });
+
   it("system: drills to the row's own level", () => {
     const systemNodeMetadataByPath = new Map<string, NodeMetadata>([
       ["Sys.App", { kind: "service", viewPath: ["Sys", "App"] } as unknown as NodeMetadata],

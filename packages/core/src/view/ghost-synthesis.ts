@@ -66,7 +66,8 @@ function buildCallerGhostSystems(
       if (!gs.visibleServices.some((s) => s.node.id === callerService.id)) {
         gs.visibleServices.push({
           node: callerService,
-          path: callerPath,
+          // As the model spells it; the key goes on into the pseudo-system (#4357).
+          path: withoutUnassignedSegment(callerPath),
           key: keyOf(callerPath),
         });
       }
