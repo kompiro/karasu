@@ -3,8 +3,8 @@
 //
 // Ports used to be placed on the bounding box, which is only the drawn
 // outline for a rectangle. On everything else the arrowhead ended somewhere
-// the shape is not: on a `user` card it stopped in the empty corner beside the
-// medallion, on a cylinder it floated above the rim. The shape now says which
+// the shape is not: on a card with a medallion (`user`, `cylinder`) it stopped in the
+// empty corner beside it, on a hexagon beside the cut corner. The shape now says which
 // parts of each side it actually covers (`spans`) and how far in its outline
 // sits there (`depth`), and this module turns that — minus the keep-outs the
 // card's own chrome claims — into a point.
@@ -27,7 +27,7 @@ export interface Span {
 }
 
 /** What a node's outline offers an edge. */
-interface NodePorts {
+export interface NodePorts {
   frame: ShapePortFrame;
   keepOuts: readonly Rect[];
 }
@@ -171,11 +171,11 @@ function withinSpans(spans: readonly Span[], along: number): boolean {
  *
  * A depth function only answers for the part of the side its outline covers:
  * asked about the rest, a curve-following one can report a crossing on the far
- * side of the shape (a cloud reports 75px on a 100px box just outside its
- * spans) and drive the endpoint deep inside. Where the shape says it has no
+ * side of the shape (a cloud-shaped outline reported 75px on a 100px box just
+ * outside its spans) and drive the endpoint deep inside. Where the shape says it has no
  * outline, the bounding box is the honest fallback.
  */
-function depthAt(side: ShapePortSide, along: number): number {
+export function depthAt(side: ShapePortSide, along: number): number {
   if (!withinSpans(side.spans, along)) return 0;
   return typeof side.depth === "function" ? side.depth(along) : side.depth;
 }

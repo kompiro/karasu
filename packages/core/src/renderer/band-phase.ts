@@ -13,12 +13,17 @@ import { ObstacleIndex, type ObstacleQuery } from "./obstacle-index.js";
 import { GHOST_MARGIN } from "./layout-constants.js";
 import { distributePorts } from "./edge-routing-ports.js";
 import { distributeChannelLanes, LANE_PITCH, type ChannelLimits } from "./edge-routing-lanes.js";
-import { BBOX_PORT_FRAME, seatPortsOnOutline, type PortResolver } from "./port-frame.js";
+import {
+  BBOX_PORT_FRAME,
+  outlinePoint,
+  seatPortsOnOutline,
+  type PortResolver,
+} from "./port-frame.js";
+import { clearHeldPorts, type SeatPort } from "./band-ports.js";
+import { clearBulges, bundleCanvasEdges, runsBehindBulge } from "./port-bulge.js";
 import { routeCanvasLoops } from "./self-loop.js";
-import { markParallelBundles } from "./edge-routing-bundles.js";
 import {
   BAND_PHASE,
-  clearHeldPorts,
   dropRoutesOnHeld,
   growAroundBandRoutes,
   isPeripheralEdge,
@@ -73,7 +78,12 @@ export function routeBandEdges(
   const obstaclesFor = (edge: LayoutEdge): ObstacleQuery =>
     obstacleIndex.forEdge(edge.from, edge.to);
   distributePorts(nodes, band, ports);
-  clearHeldPorts(nodes, band, held);
+  const seat: SeatPort = (n, side, at) => {
+    const horizontal = side === "top" || side === "bottom";
+    const t = horizontal ? (at - n.x) / n.width : (at - n.y) / n.height;
+    return outlinePoint(n, side, t, ports?.(n)?.frame);
+  };
+  clearHeldPorts(nodes, band, held, undefined, seat);
   routeOrthogonalEdges(nodes, band, obstaclesFor);
   dropRoutesOnHeld(band, held);
   routeGroupedEdges(
@@ -101,21 +111,17 @@ export function routeBandEdges(
     ...opts.band.titles,
   ];
   distributeChannelLanes(nodes, occupants, channelFrames, limits, BAND_PHASE);
-  if (ports) seatPortsOnOutline(nodes, band, ports, obstaclesFor);
+  if (ports) {
+    seatPortsOnOutline(nodes, band, ports, obstaclesFor);
+    clearBulges(nodes, band, ports, obstaclesFor);
+  }
   const pts = (e: LayoutEdge) => [e.fromPoint, ...(e.waypoints ?? []), e.toPoint];
-  clearHeldPorts(
-    nodes,
-    band,
-    held,
-    (e) => obstaclesFor(e).polylineClear(pts(e)) && !sharesStretch(e, occupants),
-  );
-  liftOffBorders(
-    band,
-    [...opts.band.inner, ...opts.band.frames],
-    LANE_PITCH,
-    (e) => obstaclesFor(e).polylineClear(pts(e)) && !sharesStretch(e, occupants),
-    occupants,
-  );
+  const sound = (e: LayoutEdge) =>
+    obstaclesFor(e).polylineClear(pts(e)) &&
+    !sharesStretch(e, occupants) &&
+    !runsBehindBulge(e, nodes, ports);
+  clearHeldPorts(nodes, band, held, sound, seat);
+  liftOffBorders(band, [...opts.band.inner, ...opts.band.frames], LANE_PITCH, sound, occupants);
   // The labels the canvas draws stay readable (#3889): a band run through one
   // steps a lane or more aside.
   stepOffBoxes(
@@ -126,7 +132,7 @@ export function routeBandEdges(
     ),
     [...opts.band.inner, ...opts.band.frames],
     LANE_PITCH,
-    (e) => obstaclesFor(e).polylineClear(pts(e)) && !sharesStretch(e, occupants),
+    sound,
     nodes,
     occupants,
     (node, at) => {
@@ -185,7 +191,7 @@ function canvasLabelsOf(
   if (!boxesOf) return () => [];
   return (canvas, ports) => {
     const edges = copyEdges(canvas);
-    markParallelBundles(edges, (id) => nodes.get(id) ?? expandedFrames?.get(id));
+    bundleCanvasEdges(nodes, edges, ports, expandedFrames);
     routeCanvasLoops(nodes, edges, containers, ports, expandedFrames);
     const crossingMarks = applyMutualPairs(edges, options);
     return boxesOf({ nodes, edges, containers, width: 0, height: 0, crossingMarks });

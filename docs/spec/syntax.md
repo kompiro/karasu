@@ -1375,7 +1375,9 @@ it keeps the edge next to the source it belongs to, and it is what the
 
 A qualified target (`OtherSystem.Svc`) takes the cross-system path instead: the
 target system is drawn as a ghost on the declaring service's view, and the
-declaring service as a caller ghost on the target's view.
+declaring service as a caller ghost on the target's view. Caller ghosts are on the
+left and called ones on the right, so a service that does both has a card on each
+side.
 
 An explicit service edge — in either spelling — suppresses the implicit service
 edge that cross-service domain edges would otherwise derive for the same pair
@@ -1727,7 +1729,7 @@ organization TechCorp {
 - Team IDs must be unique within the same organization. Duplicates produce an error.
 - During parsing, an `ownerIndex` (`node full path → team id`, #2548) is built so that a logical-diagram node can look up its owner team; each `owns` reference is expanded through the suffix rule at build time.
 - `owns` accepts the kinds in the table below, at any depth; an infra **leaf** (`table` / `queue-item` / `bucket`) and a `capability` are not ownership units and are reported by `invalid-owns`.
-- Ownership is **rendered on the owned node's card** in the system view as a team chip (a person-group vector glyph, `data-meta-glyph="team"`), on the logical kinds only (`service` / `domain` / `client`) — an owned infra block draws no chip, because the rectangular chip does not fit a cylinder / cloud corner (the same constraint the deploy button carries). Its ownership still reads on the system view under *Group by: team*, whose frames resolve by id, and in the org view. The chip shows the team's declared `label` (falling back to its id) so a card and a *Group by: team* frame name the same team the same way; clicking it navigates to the org view by team **id**.
+- Ownership is **rendered on the owned node's card** in the system view as a team chip (a person-group vector glyph, `data-meta-glyph="team"`), on the logical kinds only (`service` / `domain` / `client`) — an owned infra block draws no chip, as it draws no deploy button. Its ownership still reads on the system view under *Group by: team*, whose frames resolve by id, and in the org view. The chip shows the team's declared `label` (falling back to its id) so a card and a *Group by: team* frame name the same team the same way; clicking it navigates to the org view by team **id**.
 
 The kinds `owns` accepts:
 

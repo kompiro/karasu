@@ -157,6 +157,7 @@ export type {
 export { extractDeployView } from "./view/deploy-view-extract.js";
 
 export { applyKrsPatch } from "./patch/krs-patch.js";
+export { assembleKrs } from "./patch/assemble-krs.js";
 export type { PatchOperation } from "./patch/krs-patch.js";
 
 export { format, FormatError, serializeKrsFile } from "./formatter/formatter.js";
@@ -170,6 +171,7 @@ export {
 export { Parser } from "./parser/parser.js";
 export { isSafeLinkUrl } from "./parser/link-url.js";
 export { nodePathMatchesSuffix, nodePathRefId, parseNodePathRefId } from "./parser/node-path.js";
+export { ghostKeyName } from "./view/ghost-key.js";
 export { teamKey } from "./types/group-key.js";
 export { KRS_KEYWORD_NAMES } from "./lexer/lexer.js";
 export { KRS_LANGUAGE_VERSION } from "./language-version.js";

@@ -6,7 +6,7 @@
 // only import paths were adjusted from "./x" to "../x" for the new location.
 // ---------------------------------------------------------------------------
 
-import type { Diagnostic, KrsFile, SystemNode } from "../types/ast.js";
+import type { Diagnostic } from "../types/ast.js";
 import type { Warning } from "../types/warnings.js";
 import { mergeMembership, parseBoundaryScopeKey } from "../types/ast.js";
 import { collapsedTeamKeys } from "../types/group-key.js";
@@ -27,7 +27,7 @@ import type { DisplayMode } from "../renderer/layout.js";
 import { type DiagramTheme, resolvePalette } from "../renderer/palette.js";
 import { renderOrgView as _renderOrgView } from "../renderer/org-renderer.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
-import { extractView } from "../view/view-extract.js";
+import { extractComparedViews } from "../view/compare-slices.js";
 import { viewSpelledEdges, type ViewPath } from "../view/view-slice.js";
 import { withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
@@ -44,7 +44,6 @@ import { fillRemovedOrgStyles, mergeTeamSides } from "./diff-team-sides.js";
 import { injectDiffStyle } from "../diff/diff-style.js";
 import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
 import { collectModelWarnings } from "../resolver/model-warnings.js";
-import { physicalTargetsOf } from "../spec/infra-index.js";
 
 /**
  * Resolve the before / after project entries and concatenate their resolver
@@ -128,18 +127,6 @@ function collectAfterWarnings(
     getBuiltinStyleSheet(theme, annotationBadgeLabels),
     ...afterResolved.styleSheets,
   ]);
-}
-
-/**
- * `systems` with the system named `primaryId` moved to the front, when it is
- * there and not already first; otherwise `systems` itself.
- */
-function withPrimaryFirst<T extends { id: string }>(
-  systems: T[],
-  primaryId: string | undefined,
-): T[] {
-  const i = primaryId === undefined ? -1 : systems.findIndex((s) => s.id === primaryId);
-  return i <= 0 ? systems : [systems[i], ...systems.slice(0, i), ...systems.slice(i + 1)];
 }
 
 /**
@@ -269,20 +256,14 @@ export async function compileSystemDiff(
   diagnostics.push(...validateProjectEdgeIdUniqueness(beforeResolved.krsFile));
   diagnostics.push(...validateProjectEdgeIdUniqueness(afterResolved.krsFile));
 
-  const beforeSystems = withUnassignedSystem(beforeResolved.krsFile);
-  const afterSystems = withUnassignedSystem(afterResolved.krsFile);
-
-  // The root's primary frame is built from the first system and carries the
-  // in-place expansion (#1921). Put after's first system first on the before
-  // side too, so both sides build that frame from the same system the same way
-  // and the diff pairs it by id (#3126, TPL-3126).
-  const sliceOf = (systems: SystemNode[], file: KrsFile) =>
-    extractView(systems, viewPath ?? [], [], [], expandedContainers, physicalTargetsOf(file));
-  const beforeSlice = sliceOf(
-    withPrimaryFirst(beforeSystems, afterSystems[0]?.id),
+  const { before, after } = extractComparedViews(
     beforeResolved.krsFile,
+    afterResolved.krsFile,
+    viewPath ?? [],
+    expandedContainers,
   );
-  const afterSlice = sliceOf(afterSystems, afterResolved.krsFile);
+  const { systems: beforeSystems, slice: beforeSlice } = before;
+  const { systems: afterSystems, slice: afterSlice } = after;
   diagnostics.push(...assignEdgeCanonicalIds(beforeSlice.childEdges));
   diagnostics.push(...assignEdgeCanonicalIds(afterSlice.childEdges));
 

@@ -1275,7 +1275,8 @@ system Shop {
 
 限定子付きの target（`OtherSystem.Svc`）は cross-system の経路に乗る。宣言元
 サービスのビューに相手 system が ghost として描かれ、相手サービスのビューには
-宣言元が caller ghost として描かれる。
+宣言元が caller ghost として描かれる。呼ぶ側の ghost は左、呼ばれる側の ghost は右に
+置くので、両方に当たるサービスは左右に 1 枚ずつカードを持つ。
 
 明示的なサービス間エッジは、どちらの綴りで書いても、同じペアに対して
 cross-service のドメインエッジから派生する暗黙エッジを抑止する（下記参照）。
@@ -1609,7 +1610,7 @@ organization TechCorp {
 - team ID は同一 organization 内で一意。重複するとエラーになる。
 - パース時に `ownerIndex`（`node full path → team id`、#2548）が構築され、論理図のノードから所有チームを逆引きできる。各 `owns` 参照は構築時に接尾辞規則で展開される。
 - `owns` の対象になれるのは下の表の kind（深さは問わない）。infra の **leaf**（`table` / `queue-item` / `bucket`）と `capability` は所有の単位ではなく、`invalid-owns` で報告される。
-- 所有関係はシステムビューの**所有されるノードのカード上**に team チップ（人型グループのベクターグリフ、`data-meta-glyph="team"`）として描画される。対象は論理 kind のみ（`service` / `domain` / `client`）— 所有された infra ブロックにチップは出ない（矩形のチップが円柱・雲の角に収まらないため。deploy ボタンと同じ制約）。その所有関係はシステムビューでは *Group by: team* のフレーム（id で解決する）に、また org view に現れる。チップの表示は team の `label`（無ければ id）で、*Group by: team* のフレームと同じ名乗りになる。クリック時の遷移先は team の **id** で解決する。
+- 所有関係はシステムビューの**所有されるノードのカード上**に team チップ（人型グループのベクターグリフ、`data-meta-glyph="team"`）として描画される。対象は論理 kind のみ（`service` / `domain` / `client`）— 所有された infra ブロックにチップは出ない（deploy ボタンも出ない）。その所有関係はシステムビューでは *Group by: team* のフレーム（id で解決する）に、また org view に現れる。チップの表示は team の `label`（無ければ id）で、*Group by: team* のフレームと同じ名乗りになる。クリック時の遷移先は team の **id** で解決する。
 
 `owns` の対象になれる kind:
 
