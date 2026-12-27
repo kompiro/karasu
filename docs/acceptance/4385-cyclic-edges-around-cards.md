@@ -6,6 +6,7 @@ type: product
 
 - **日付**: 2026-12-27
 - **関連 Issue**: [#4385](https://github.com/kompiro/karasu/issues/4385)
+- **関連 ADR**: [ADR-4385](../adr/4385-cyclic-edges-routed-like-others.md)
 - **Related TPLs**: [TPL-1927](../test-perspectives/TPL-1927-routing-measures-crossings-and-penetrations.md)、[TPL-1954](../test-perspectives/TPL-1954-new-route-shape-participates-in-overlap-passes.md)、[TPL-3027](../test-perspectives/TPL-3027-visual-merge-only-when-indistinguishable.md)
 - **対象ファイル**: `packages/core/src/renderer/band-routing.ts`（`isPeripheralEdge`）、`packages/core/src/renderer/edge-routing-groups.ts`
 
