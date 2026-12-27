@@ -86,13 +86,23 @@ type: product
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `marks the domains removed when the whole model of two systems is`
 
-- [x] AT-L: Relations とパネルを開いたまま、ほかの service を展開しても、同じ id の user を足しても、見ているノードは入れ替わらない。system の名前を変えても開いたままで、同時に同じ id の user が消えても見ているノードを追う。別の system に同じ id のカードがあっても、パネルのボタンが出る。見ているノードが図から消えたら、同じ id の別のノードには移らず、Relations もパネルも閉じる
+- [x] AT-L: Relations とパネルを開いたまま、ほかの service を展開しても、同じ id の user を足しても、見ているノードは入れ替わらない。system の名前を変えても開いたままで、同時に同じ id の user が消えても見ているノードを追う。別の system に同じ id のカードがあっても、パネルのボタンが出る。見ているノードが図から消えたら、同じ id の別のノードには移らず、Relations もパネルも閉じる。別の図に移ったときも閉じる。展開して枠になった service のパネルは、Relations ボタンなしで残る
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `stays on its node when a new card takes the node's key (#4383)`
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `stays on its node when the system is renamed or wrapped around it (#4383)`
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `follows its node through a rename of the system that %s (#4383)`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `stays on a node of a renamed system when another system gets one of its id`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `follows a rename of a system that has a service of its id, with a domain like the node`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `keeps the panel of a service that is expanded in place, without Relations`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `does not open again, on that node or on another of its id, once its node is gone`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `closes the panel and Relations when the pane moves to another diagram`
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `offers Relations for a card with the id of one in another system (#4383)`
   >

@@ -7,11 +7,11 @@ import type { Focus, FocusSource } from "./focus-types.js";
 type DrawnPaths = Pick<ReadonlySet<string>, "has">;
 
 /** A canvas the reader opened, with the path of each card it is about. */
-export interface Visit {
+interface Visit {
   focus: Focus;
   /** Path by card key. A card with no path of its own is absent. */
   paths: ReadonlyMap<string, string>;
-  /** The paths drawn when it was opened. */
+  /** The paths on the diagram the keys were read from. */
   drawn: DrawnPaths;
 }
 
@@ -46,7 +46,11 @@ export function cardAt(
   const moved = [...source.keyOfPath].filter(
     ([now]) => !drawn.has(now) && sameBelowSystem(path, now),
   );
-  return moved.length === 1 ? { path: moved[0][0], key: moved[0][1] } : null;
+  // Renamed rather than wrapped, when it can be either: a service may have its system's id.
+  const depth = parseNodePathRefId(path).length;
+  const renamed = moved.filter(([now]) => parseNodePathRefId(now).length === depth);
+  const [first, ...others] = renamed.length > 0 ? renamed : moved;
+  return first === undefined || others.length > 0 ? null : { path: first[0], key: first[1] };
 }
 
 const keysOf = (focus: Focus) => (focus.kind === "node" ? [focus.id] : [focus.from, focus.to]);
@@ -73,16 +77,35 @@ function focusOn(source: FocusSource, { focus, paths, drawn }: Visit): Focus | n
 }
 
 /**
+ * `visits` on the diagram of `source`, less the ones whose card is gone. They stay as they
+ * are when the last one, the canvas on screen, is among those: the pane then closes it.
+ */
+function follow(source: FocusSource, visits: readonly Visit[]): readonly Visit[] {
+  const now = visits.map((visit) => {
+    const focus = focusOn(source, visit);
+    return focus !== null && canFocus(source, focus) ? visitOf(source, focus) : null;
+  });
+  return now.at(-1) == null ? visits : now.filter((visit) => visit !== null);
+}
+
+/**
  * The canvases the focus canvas (#3031) has shown over the diagram `svg`, oldest
  * first. It is empty when the canvas is closed, and follows each card by its path
  * when an edit or an expanded service redraws the diagram.
  */
 export function useFocusTrail(svg: string) {
   const [trail, setTrail] = useState<readonly Visit[]>([]);
+  const [step, setStep] = useState(0);
   const isOpen = trail.length > 0;
   // Parsed only while the focus canvas is open, and again for each new diagram
   // so the canvas follows an edit.
   const source = useMemo(() => (isOpen ? readFocusSource(svg) : null), [isOpen, svg]);
+  // Each redraw starts from the one before it, so a card drawn then is not taken for new.
+  const [trailSvg, setTrailSvg] = useState(svg);
+  if (trailSvg !== svg) {
+    setTrailSvg(svg);
+    if (source !== null) setTrail(follow(source, trail));
+  }
   const top = trail[trail.length - 1];
   const shown = useMemo(() => {
     if (source === null || top === undefined) return null;
@@ -102,11 +125,16 @@ export function useFocusTrail(svg: string) {
   );
   const move = useCallback(
     (focus: Focus) => {
-      if (source) setTrail((visits) => [...visits, visitOf(source, focus)]);
+      if (!source) return;
+      setTrail((visits) => [...visits, visitOf(source, focus)]);
+      setStep((n) => n + 1);
     },
     [source],
   );
-  const back = useCallback(() => setTrail((visits) => visits.slice(0, -1)), []);
+  const back = useCallback(() => {
+    setTrail((visits) => visits.slice(0, -1));
+    setStep((n) => n + 1);
+  }, []);
   const close = useCallback(() => setTrail([]), []);
-  return { trail, isOpen, shown, open, move, back, close };
+  return { step, canGoBack: trail.length > 1, isOpen, shown, open, move, back, close };
 }

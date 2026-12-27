@@ -13,7 +13,6 @@ import { InjectedHtml } from "../InjectedHtml.js";
 import { useTranslation } from "../../i18n/index.js";
 import { buildFocusCanvas } from "./build.js";
 import type { Focus, FocusSource } from "./focus-types.js";
-import type { Visit } from "./use-focus-trail.js";
 
 /** Text on the canvas that a press selects instead of panning: edge labels and what the cards say. */
 const SELECTABLE = ".focus-canvas__label, .focus-canvas__card text";
@@ -24,8 +23,11 @@ const CLICK_THRESHOLD = 3;
 export interface FocusCanvasProps {
   source: FocusSource;
   /** What the canvas has shown, oldest first. The last entry is on screen. */
-  trail: readonly Visit[];
-  /** The last of `trail`, by the card keys of `source`. */
+  /** Changes with each move or Back, and not when an edit redraws the canvas. */
+  step: number;
+  /** Whether there is a canvas for Back to show. */
+  canGoBack: boolean;
+  /** What the canvas shows, by the card keys of `source`. */
   focus: Focus;
   /** Show `focus` next, keeping the trail for Back. */
   onNavigate: (focus: Focus) => void;
@@ -51,7 +53,8 @@ const stop = (e: MouseEvent) => e.stopPropagation();
  */
 export function FocusCanvas({
   source,
-  trail,
+  step,
+  canGoBack,
   focus,
   onNavigate,
   onBack,
@@ -88,10 +91,10 @@ export function FocusCanvas({
   }, []);
   useEffect(() => {
     focusPanel();
-    // `trail` is a trigger, not a value this body reads: each move replaces
+    // `step` is a trigger, not a value this body reads: each move replaces
     // the drawing, and the control that had focus with it.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
-  }, [trail, focusPanel]);
+  }, [step, focusPanel]);
   // Drag to move the view, as on the main canvas: a press anywhere in the
   // canvas starts a pan, and one that moved past the threshold is not a click
   // on whatever card or line it ended over.
@@ -269,7 +272,7 @@ export function FocusCanvas({
         data-focus={focus.kind}
       >
         <div className="focus-canvas__bar">
-          {trail.length > 1 && (
+          {canGoBack && (
             <Button className="focus-canvas__back" onClick={onBack}>
               {t("focusCanvas.back")}
             </Button>

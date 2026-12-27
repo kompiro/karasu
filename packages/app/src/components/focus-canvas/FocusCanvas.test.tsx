@@ -700,6 +700,118 @@ system Admin {
     expect(lanes(panel.container)).toEqual(["inB"]);
   });
 
+  describe("after the diagram is redrawn (#4383)", () => {
+    const previewOf = (model: string, { expanded = [] as string[], diagram = "root" } = {}) => {
+      const result = compile(model, {
+        diagramType: "system",
+        expandedContainers: new Set(expanded),
+        interactive: true,
+        nodeControls: true,
+      });
+      if (result.diagramType !== "system") throw new Error("not a system diagram");
+      return (
+        <PreviewPane
+          svg={result.svg}
+          diagnostics={[]}
+          diagramKey={diagram}
+          nodeMetadata={result.nodeMetadata}
+          nodeMetadataByPath={result.nodeMetadataByPath}
+        />
+      );
+    };
+    const cardAt = (root: HTMLElement, path: string) =>
+      root.querySelector(`.preview-container svg [data-node-path="${path}"] rect`)!;
+    const openPanel = (root: HTMLElement, path: string) => {
+      const id = path.split(".").at(-1)!;
+      const card = cardAt(root, path).closest("[data-node-id]")!;
+      click(root, card.querySelector(`[data-info-button="${id}"]`) ?? cardAt(root, path));
+      expect(root.querySelector(".node-detail-panel")).not.toBeNull();
+    };
+    const panel = (root: HTMLElement) => root.querySelector(".node-detail-panel");
+    const shop = (id: string) => `system ${id} {
+  service Api { label "Shop's" }
+  service Web { Web -> Api "s" }
+}`;
+    const admin = `system Admin {
+  service Api { label "Admin's" }
+  service Ops { Ops -> Api "a" }
+}`;
+
+    it("stays on a node of a renamed system when another system gets one of its id", async () => {
+      const edits = [shop("Store"), `${shop("Store")}\n${admin}`];
+      const { container: root, rerender } = render(previewOf(shop("Shop")));
+      openPanel(root, "Shop.Api");
+      for (const edit of edits) rerender(previewOf(edit));
+      expect(panel(root)?.textContent).toContain("Shop's");
+      expect(relationsButton(root)).toBeDefined();
+      cleanup();
+
+      const second = render(previewOf(shop("Shop")));
+      fireEvent.mouseOver(cardAt(second.container, "Shop.Api"));
+      await userEvent.setup().click(second.container.querySelector(".node-focus-pill")!);
+      for (const edit of edits) second.rerender(previewOf(edit));
+      expect(canvas(second.container)).not.toBeNull();
+      expect(title(second.container)).toBe("Shop's");
+    });
+
+    it("follows a rename of a system that has a service of its id, with a domain like the node", () => {
+      const model = (id: string) => `system ${id} {
+  user Api {}
+  service Shop { domain Api {} }
+}`;
+      const { container: root, rerender } = render(
+        previewOf(model("Shop"), { expanded: ["Shop"] }),
+      );
+      openPanel(root, "Shop.Api");
+      const was = panel(root)!.textContent;
+      rerender(previewOf(model("Store"), { expanded: ["Shop"] }));
+      expect(panel(root)?.textContent).toBe(was);
+    });
+
+    const inPlace = `system Shop {
+  service B { domain Common {} }
+  service W { W -> B "w" }
+}`;
+    it("keeps the panel of a service that is expanded in place, without Relations", () => {
+      const { container: root, rerender } = render(previewOf(inPlace));
+      openPanel(root, "Shop.B");
+      expect(relationsButton(root)).toBeDefined();
+      rerender(previewOf(inPlace, { expanded: ["B"] }));
+      expect(panel(root)).not.toBeNull();
+      expect(relationsButton(root)).toBeUndefined();
+      rerender(previewOf(inPlace));
+      expect(relationsButton(root)).toBeDefined();
+    });
+
+    it("does not open again, on that node or on another of its id, once its node is gone", () => {
+      const model = `service B { domain Common {} }
+service C { domain Common {} }`;
+      const { container: root, rerender } = render(previewOf(model, { expanded: ["B"] }));
+      openPanel(root, "B.Common");
+      rerender(previewOf(model));
+      expect(panel(root)).toBeNull();
+      rerender(previewOf(model, { expanded: ["C"] }));
+      expect(panel(root)).toBeNull();
+      rerender(previewOf(model, { expanded: ["B"] }));
+      expect(panel(root)).toBeNull();
+    });
+
+    it("closes the panel and Relations when the pane moves to another diagram", async () => {
+      const { container: root, rerender } = render(previewOf(shop("Shop"), { diagram: "a" }));
+      openPanel(root, "Shop.Api");
+      rerender(previewOf(admin, { diagram: "b" }));
+      expect(panel(root)).toBeNull();
+      cleanup();
+
+      const second = render(previewOf(shop("Shop"), { diagram: "a" }));
+      fireEvent.mouseOver(cardAt(second.container, "Shop.Api"));
+      await userEvent.setup().click(second.container.querySelector(".node-focus-pill")!);
+      expect(canvas(second.container)).not.toBeNull();
+      second.rerender(previewOf(admin, { diagram: "b" }));
+      expect(canvas(second.container)).toBeNull();
+    });
+  });
+
   const service = (id: string, common: boolean) =>
     `service ${id} {
   domain Of${id} {}
