@@ -1265,7 +1265,7 @@ describe("a user beside the frame of a service (#4345)", () => {
     const { id, queryByText, onJumpToEditor } = await clickCard(WITH_DOMAIN);
     expect(id).toBe("Shop.Order");
     expect(queryByText("Takes the orders")).toBeTruthy();
-    fireEvent.click(queryByText(/Jump to editor/)!);
+    await userEvent.setup().click(queryByText(/Jump to editor/)!);
     expect(onJumpToEditor).toHaveBeenLastCalledWith("Shop.Order", "Shop.Order");
   });
 
@@ -1325,4 +1325,48 @@ system Mail { service Post { description "Mail's text" } }`,
     click(preview, () => container.querySelector("[data-node-id]")!);
     expect(queryByText(text)).toBeTruthy();
   });
+
+  it("goes to the deploy view by the id of the node, not by the card's key", async () => {
+    const onDeployButtonClick = vi.fn<(id: string) => void>();
+    const result = compile("service Post {} deploy p { oci b { realizes Post } }");
+    if (result.diagramType !== "system") throw new Error("expected the system view");
+    const meta = result.nodeMetadata.get("Post")!;
+    expect(meta.hasDeployContainer).toBe(true);
+    const { container, getByText } = render(
+      <PreviewPane
+        {...baseProps()}
+        svg={`<div data-node-id="Mail.Post" data-source-node-path="Mail.Post"></div>`}
+        nodeMetadataByPath={new Map([["Mail.Post", meta]])}
+        onDeployButtonClick={onDeployButtonClick}
+      />,
+    );
+    const preview = container.querySelector(".preview-container") as HTMLElement;
+    click(preview, () => container.querySelector("[data-node-id]")!);
+    await userEvent.setup().click(getByText(/deploy/i));
+    expect(onDeployButtonClick).toHaveBeenCalledExactlyOnceWith("Post");
+  });
+});
+
+it("opens no details for a removed card whose place another node took (#4346)", async () => {
+  const fs = new InMemoryFileSystemProvider();
+  const model = (c: string) => `system S { ${c} service D {} C -> D }`;
+  await fs.writeFile("/p/before.krs", model(`user C { label "Old user" }`));
+  await fs.writeFile("/p/index.krs", model(`service C { label "New service" domain X {} }`));
+  const options = { viewPath: [], expandedContainers: new Set(["C"]) };
+  const after = await compileProject("/p/index.krs", fs, { diagramType: "system", ...options });
+  if (after.diagramType !== "system") throw new Error("expected the system view");
+  const entries = { beforeEntryPath: "/p/before.krs", afterEntryPath: "/p/index.krs" };
+  const { svg } = await compileSystemDiff({ ...entries, fs, ...options });
+  const card = /<g( data-node-id="C" [^>]*data-diff-state="removed"[^>]*)>/.exec(svg)![1];
+  expect(after.nodeMetadataByPath.get("S.C")?.label).toBe("New service");
+  const { container } = render(
+    <PreviewPane
+      {...baseProps()}
+      svg={`<div${card}></div>`}
+      nodeMetadataByPath={after.nodeMetadataByPath}
+    />,
+  );
+  const preview = container.querySelector(".preview-container") as HTMLElement;
+  click(preview, () => container.querySelector("[data-node-id]")!);
+  expect(container.querySelector(".node-detail-panel")).toBeNull();
 });

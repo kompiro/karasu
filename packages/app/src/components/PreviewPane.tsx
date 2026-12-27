@@ -16,7 +16,7 @@ import type {
   CategoryId,
 } from "@karasu-tools/core";
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
-import { detailsPathOf, jumpTargetOf } from "../utils/node-card.js";
+import { detailsPathOf, jumpTargetOf, ownIdOf } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
@@ -704,7 +704,10 @@ export function PreviewPane({
             anchorX={detailPanel.anchorX}
             anchorY={detailPanel.anchorY}
             onClose={() => setDetailPanel(null)}
-            onNavigateToDeploy={onDeployButtonClick}
+            onNavigateToDeploy={
+              onDeployButtonClick &&
+              ((id) => onDeployButtonClick(ownIdOf(id, detailPanel.nodePath)))
+            }
             onNavigateToOrg={onTeamButtonClick}
             onJumpToEditor={
               onJumpToEditor

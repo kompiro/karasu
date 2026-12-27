@@ -359,6 +359,26 @@ describe("mountViewer — host callbacks", () => {
     expect(onRevealNode).toHaveBeenLastCalledWith("Api", ENTRY, inShop("Api"));
   });
 
+  it("hands the host the id of a ghost card's node, not the card's key (#2935)", async () => {
+    const onRevealNode = vi.fn<(id: string, file: string, path?: DeclaredPath) => void>();
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      ENTRY,
+      "system Shop { service Api { domain O {} } Api -> Mail.Post } system Mail { service Post {} }",
+    );
+    const el = mount({ fs, entryPath: ENTRY, onRevealNode });
+    await waitFor(() => expect(card(el, "Shop.Api")).not.toBeNull());
+    click(el, card(el, "Shop.Api")!);
+    const ghost = () => el.querySelector("[data-source-node-path='Mail.Post']");
+    await waitFor(() => expect(ghost()).not.toBeNull());
+    expect(ghost()!.getAttribute("data-node-id")).toBe("Mail.Post");
+    click(el, ghost()!, { metaKey: true });
+    expect(onRevealNode).toHaveBeenLastCalledWith("Post", ENTRY, {
+      tree: "model",
+      segments: ["Mail", "Post"],
+    });
+  });
+
   it("hands external links to onOpenExternal instead of following them", async () => {
     const onOpenExternal = vi.fn<(url: string) => void>();
     const fs = await projectFs();

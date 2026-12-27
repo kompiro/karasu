@@ -31,6 +31,11 @@ function cardPathOf(card: Element): string | null {
   return card.getAttribute("data-node-path") ?? card.getAttribute("data-source-node-path");
 }
 
+/** The id of a card's node. The card's own may be a key, as a ghost's is (#4038, #4345). */
+export function ownIdOf(cardId: string, nodePath: string | null): string {
+  return (nodePath === null ? undefined : segmentsOf(nodePath).at(-1)) ?? cardId;
+}
+
 /** Whether a card at `card` can stand for a `resource` at `node`, whose usecase it leaves out. */
 function isPromotedFrom(card: readonly string[], node: readonly string[]): boolean {
   return (
@@ -50,6 +55,8 @@ export function detailsPathOf(
   card: Element,
   detailsByPath: ReadonlyMap<string, unknown>,
 ): string | null | undefined {
+  // Its path may be that of a node which took its place.
+  if (card.getAttribute("data-diff-state") === "removed") return undefined;
   const ghost = card.getAttribute("data-source-node-path");
   if (ghost === null) return card.getAttribute("data-node-path");
   return detailsByPath.has(ghost) ? ghost : undefined;
