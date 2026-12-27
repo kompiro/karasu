@@ -218,13 +218,7 @@ export function PreviewPane({
   const [edgeMenu, setEdgeMenu] = useState<EdgeContextMenuState | null>(null);
   // The focus canvas (#3031): what it has shown, oldest first. Empty when closed.
   const [focusTrail, setFocusTrail] = useState<Focus[]>([]);
-  // Closing a canvas the command opened returns focus to the Outline entry
-  // the reader selected: the palette input that had focus at open is gone.
-  const [returnToOutline, setReturnToOutline] = useState(false);
-  const closeFocus = useCallback(() => {
-    setFocusTrail([]);
-    setReturnToOutline(false);
-  }, []);
+  const closeFocus = useCallback(() => setFocusTrail([]), []);
   const { detailPanel, setDetailPanel, openDetailPanel, calcAnchor, nodePanelMetadata } =
     useDetailPanel({
       containerRef,
@@ -310,7 +304,7 @@ export function PreviewPane({
     title: "Show Relations of Highlighted Node",
     run: () => {
       if (highlightedNodeId && highlightAttribute === "data-node-id") {
-        if (openFocus({ kind: "node", id: highlightedNodeId })) setReturnToOutline(true);
+        openFocus({ kind: "node", id: highlightedNodeId });
       }
     },
   });
@@ -723,11 +717,6 @@ export function PreviewPane({
             onNavigate={(focus) => setFocusTrail((trail) => [...trail, focus])}
             onBack={() => setFocusTrail((trail) => trail.slice(0, -1))}
             onClose={closeFocus}
-            returnFocus={
-              returnToOutline
-                ? () => document.querySelector<HTMLElement>('.outline-item[aria-current="true"]')
-                : undefined
-            }
           />
         )}
         {detailPanel?.kind === "single-edge" && (

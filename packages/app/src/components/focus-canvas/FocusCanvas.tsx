@@ -28,12 +28,6 @@ export interface FocusCanvasProps {
   onNavigate: (focus: Focus) => void;
   onBack: () => void;
   onClose: () => void;
-  /**
-   * Where keyboard focus goes on close when the element that had it at open
-   * time is gone. Opened from the command palette, that element was the
-   * palette's own input; the place the reader came from is the caller's to say.
-   */
-  returnFocus?: () => HTMLElement | null;
 }
 
 // A press on the overlay is not a press on the diagram under it: it must not
@@ -46,14 +40,7 @@ const stop = (e: MouseEvent) => e.stopPropagation();
  * pane only, so the editor stays usable, and it is rebuilt from each new
  * diagram (`source`).
  */
-export function FocusCanvas({
-  source,
-  trail,
-  onNavigate,
-  onBack,
-  onClose,
-  returnFocus,
-}: FocusCanvasProps) {
+export function FocusCanvas({ source, trail, onNavigate, onBack, onClose }: FocusCanvasProps) {
   const { t } = useTranslation();
   const bodyRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -70,20 +57,18 @@ export function FocusCanvas({
   // Keyboard focus (#3057): the canvas takes it when it opens and after every
   // move (a card or lane that was pressed is gone with the drawing it was in),
   // and hands it back to whatever had it before when the canvas closes.
-  const returnFocusRef = useRef(returnFocus);
   useEffect(() => {
-    returnFocusRef.current = returnFocus;
-  });
-  useEffect(() => {
-    const before = document.activeElement;
+    const place = returnPlaceOf(document.activeElement);
     const canvas = panelRef.current;
-    if (canvas) keepReturnPlace(canvas, returnPlaceOf(before));
+    if (canvas) keepReturnPlace(canvas, place);
     return () => {
       // Focus that has gone elsewhere (to the editor, or to a detail panel the
       // keyboard opened over this canvas, #3083) stays there.
       const now = document.activeElement;
       if (now && now !== document.body && !canvas?.contains(now)) return;
-      returnFocusTo(before?.isConnected ? before : returnFocusRef.current?.());
+      // Opened with the pointer, nothing had focus to give back. The palette's
+      // input did, and it is gone, so focus goes on to the Outline.
+      if (place && place !== document.body) returnFocusTo(place);
     };
   }, []);
   useEffect(() => {

@@ -301,6 +301,19 @@ system Web { service Front { Front -> Shop.Order "calls" } }`,
     expect(canvas(root)).toBeNull();
   });
 
+  it("gives focus to nothing on close when the pointer opened it", async () => {
+    const row = document.createElement("button");
+    row.className = "outline-item";
+    row.setAttribute("aria-current", "true");
+    document.body.appendChild(row);
+    const { container: root } = render(pane());
+    click(root, edgeGroup(root, edge.from, edge.to).querySelector(".krs-edge__hitline")!);
+    await userEvent.setup().click(root.querySelector(".focus-canvas__close")!);
+    expect(canvas(root)).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+    row.remove();
+  });
+
   it("moves the view on a drag, and a drag that ends on a card does not open it", async () => {
     const { container: root } = render(pane());
     await openNode(root, "Identity");
