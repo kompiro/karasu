@@ -447,7 +447,7 @@ function record(argv: string[]): void {
     commentOnce(
       issue,
       marker("next-group", waiting.join(",")),
-      `Part of this release is on npm. ${waiting.map((t) => `\`${t}\``).join(", ")} still has to be staged: run \`pnpm release:approve\`, or re-run the release.yml run of ${sha}, then approve it.`,
+      `Part of this release is on npm. ${waiting.map((t) => `\`${t}\``).join(", ")} still has to be approved: run \`pnpm release:approve\`. If it says the version is not staged yet, re-run the release.yml run of ${sha} first.`,
     );
   }
 
