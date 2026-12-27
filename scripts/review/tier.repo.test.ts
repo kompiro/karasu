@@ -76,15 +76,14 @@ const implement = () => {
   write("packages/core/src/renderer/x.ts", "export const x = 1;\n");
   commit("impl");
 };
-const classify = () =>
+const classify = (...link: string[]) =>
   JSON.parse(
     execFileSync(
       process.execPath,
       [
         join(ROOT, "scripts/review/tier.ts"),
         "classify",
-        "--closes",
-        String(ISSUE),
+        ...(link.length > 0 ? link : ["--closes", String(ISSUE)]),
         "--author",
         "kompiro",
       ],
@@ -119,6 +118,17 @@ describe("tier.ts classify --closes with #3320's spec diff (#3542)", () => {
       `${EN}: medium (the text the backing Design Doc agreed)`,
     ]);
     expect(r.tier).toBe("medium");
+  });
+
+  it("counts it the same for a PR that will say Refs and name the Design Doc (#3819)", () => {
+    write(DOC, designDoc());
+    commit("docs(design): agree the label text");
+    publish();
+    implement();
+    expect(classify("--refs", `${ISSUE}=${DOC}`).tier).toBe("medium");
+    const other = classify("--refs", `${ISSUE}=${DOC.replace(".md", "-other.md")}`);
+    expect(other.tier).toBe("high");
+    expect(other.designDoc.reason).toContain(`${DOC} links #${ISSUE}`);
   });
 
   it("is High, both files, when the Design Doc's block has one line reworded", () => {

@@ -39,10 +39,12 @@ import {
 import {
   checkTestChanges,
   closedIssueNumbers,
+  type RefsLine,
   type Waiver,
   isRunnerConfig,
   isTestFile,
   isTestInput,
+  refsLines,
   TEST_GLOBS,
   visibleBody,
   weakensTests,
@@ -1698,25 +1700,50 @@ export interface DesignCheck {
  * The Design Doc that backs a PR, so its agreed content need not be read again
  * (Issue #3542). Every rule
  * falls to "none" when in doubt (TPL-3286): the doc is the one Design Doc at the
- * merge base with main whose 「引き金 Issue」 line links an Issue the PR closes;
- * the PR does not change it; main's tip has the same blob; and every commit on
+ * merge base with main whose 「引き金 Issue」 line links an Issue the PR closes,
+ * or, when there is none, one a `Refs #N` line of the PR names together with the
+ * doc's path (#3819: a PR that finishes one step of a plan leaves the Issue
+ * open); the PR does not change it; main's tip has the same blob; and every commit on
  * main that ever changed it was a Design-tier change, which kompiro read.
  */
 export function backingDesignDoc(input: {
   baseRefName: string;
   closes: readonly number[];
+  refs?: readonly RefsLine[];
   changed: readonly string[];
   facts: DesignDocFacts;
 }): Backing {
   const none = (reason: string): Backing => ({ state: "none", reason });
   if (input.baseRefName !== "main") return none("the PR's base is not main");
-  if (input.closes.length === 0) return none("the PR closes no Issue");
-  const candidates = input.facts
+  const refs = input.refs ?? [];
+  if (input.closes.length === 0 && refs.length === 0) return none("the PR closes no Issue");
+  const docs = input.facts
     .docsAtMergeBase()
     .filter((d) => DESIGN_DOC.test(d.path) && d.path !== "docs/design/TEMPLATE.md")
-    .filter((d) => triggerIssues(d.text).some((n) => input.closes.includes(n)));
+    .map((d) => ({ path: d.path, issues: triggerIssues(d.text) }));
+  const linking = (issues: readonly number[]) =>
+    docs.filter((d) => d.issues.some((n) => issues.includes(n)));
+  let candidates = linking(input.closes);
   if (candidates.length === 0) {
-    return none("no Design Doc links an Issue the PR closes on its 引き金 Issue line");
+    // Every doc of a named Issue, not only the named one: two docs are still in doubt.
+    const named = refs.filter((r) => linking([r.issue]).some((d) => r.docs.includes(d.path)));
+    candidates = linking(named.map((r) => r.issue));
+  }
+  if (candidates.length === 0) {
+    for (const { issue } of refs) {
+      const [doc] = linking([issue]);
+      if (doc) {
+        return none(
+          `${doc.path} links #${issue}, but no line that starts with "Refs #${issue}" names ` +
+            `that path; add it if the PR is a step of that Design Doc`,
+        );
+      }
+    }
+    return none(
+      input.closes.length === 0
+        ? "the PR closes no Issue, and no Design Doc links the Issue of a Refs line"
+        : "no Design Doc links an Issue the PR closes on its 引き金 Issue line",
+    );
   }
   if (candidates.length > 1) {
     return none(
@@ -2517,6 +2544,7 @@ function designAgreement(input: {
   baseRef: string;
   head: string;
   closes: readonly number[];
+  refs: readonly RefsLine[];
   files: readonly ChangedFile[];
 }): { backing: Backing; agreed: string[] } {
   let mergeBase: string;
@@ -2526,6 +2554,7 @@ function designAgreement(input: {
     backing = backingDesignDoc({
       baseRefName: input.baseRefName,
       closes: input.closes,
+      refs: input.refs,
       changed: input.files.map((f) => f.path),
       facts: designDocFacts(mergeBase),
     });
@@ -2696,6 +2725,7 @@ export function checkPr(pr: string, head?: string): PrCheck {
           baseRef,
           head: view.headRefOid,
           closes: closedIssues(view),
+          refs: refsLines(view.bodyHtml, REPO),
           files,
         })
       : { backing: { state: "none", reason: "the PR is not High" } as Backing, agreed: [] };
@@ -2824,7 +2854,7 @@ export function checkExitCode(result: { errors: string[]; unreadable: string[] }
 }
 
 const USAGE = `usage:
-  tier.ts classify [--base <ref>] [--head <rev>] [--author <login>] [--closes <n>[,<n>...]]
+  tier.ts classify [--base <ref>] [--head <rev>] [--author <login>] [--closes <n>[,<n>...]] [--refs <n>=<design doc>]
   tier.ts check --pr <n> [--head <sha>]
     exit 0 passes, 1 breaks a rule, 3 the head is not <sha>, 4 something could not be read
   tier.ts same-change --from <rev> [--to <rev>] [--base <ref>]
@@ -2845,13 +2875,17 @@ function main(argv: string[]): number {
       .split(",")
       .filter((n) => /^\d+$/.test(n))
       .map(Number);
+    // `--refs <n>=<design doc>`: the PR will have a `Refs #<n>` line naming that doc.
+    const ref = /^(\d+)=(\S+)$/.exec(flag(rest, "--refs") ?? "");
+    const refs = ref ? [{ issue: Number(ref[1]), docs: [ref[2]] }] : [];
     const { backing, agreed } =
-      closes.length > 0
+      closes.length > 0 || refs.length > 0
         ? designAgreement({
             baseRefName: base.replace(/^origin\//, ""),
             baseRef: base,
             head,
             closes,
+            refs,
             files,
           })
         : { backing: null, agreed: [] };

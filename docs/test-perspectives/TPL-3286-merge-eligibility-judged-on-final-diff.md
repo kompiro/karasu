@@ -86,6 +86,8 @@ scope:
   closing keyword を「この PR が閉じる Issue」と読んだため、GitHub が紐付けていない Issue の Design Doc が裏付けになり、
   High のファイルが Medium に数えられた。コードの範囲を正規表現で取り除く直し方は、長さの違う fence・字下げの
   コードブロック・閉じていないバッククォートで、数えすぎと取りこぼしの両方を残した（#4042）
+- 文脈を示すだけの言及にも使う書き方（`Refs #N`）を、合意済みの根拠への紐付けとして読む。
+  `Refs #4300 (worked on in the same session)` のような行が、関係の無い Design Doc を裏付けにする（#3819）
 
 ## チェックリスト
 
@@ -128,6 +130,8 @@ scope:
 - [ ] GitHub も解釈する宣言（closing keyword など）を PR 本文から読む判定は、GitHub が宣言として扱わない場所
       （HTML コメント・コードブロック・インラインコード）の文字列を数えないか。取り除いた跡の前後がつながって、
       別の宣言にならないか
+- [ ] 文脈だけの言及にも使う書き方で根拠に紐付けるとき、根拠そのもの（Design Doc のパスなど）を同じ行で名指すことを求め、
+      名指しの無い行・文の途中・引用・表・コードの中の行で軽くならないと assert しているか
 
 ## 既知の対処パターン
 
@@ -155,7 +159,8 @@ scope:
   コミット、`head` の外の修正コミット、対応の無い指摘、Low での Critical / Major の却下・`Waived:`・CLI の省略、
   重大度の無い指摘を Major として扱うこと
 - `scripts/review/test-changes.test.ts`：描画後の本文から閉じる Issue を読むとき、インラインコードとコードブロックの中の
-  closing keyword を数えないこと、コードや表の区切りを挟んだ keyword と番号をつなげないこと（#4042）
+  closing keyword を数えないこと、コードや表の区切りを挟んだ keyword と番号をつなげないこと（#4042）。`Refs #N` の行は行頭のものだけを読み、
+  同じ行の Design Doc のパスだけを数えること（#3819）
 - `scripts/review/tier-self-check.test.ts`：CI の中の `tier.ts check` と `tier.ts classify` が、次のどちらかのときに判定せずに失敗すること。
   どちらも分類器の側で確かめるので、どの workflow・スクリプト・composite action から走らせても効き、workflow の側を走査しない
   - 走っている workflow が `JUDGING_WORKFLOWS`（`review-tier.yml` と `low-pr-merger.yml`）に無い（項目 1・5 の裏打ち）。

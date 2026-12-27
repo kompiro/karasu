@@ -117,6 +117,55 @@ export function closedIssueNumbers(bodyHtml: string, repo: string): number[] {
   return [...new Set([...linkableText(bodyHtml).matchAll(re)].map((m) => Number(m[1])))];
 }
 
+/** One `Refs #N` line of a body, and the Design Docs it names. */
+export interface RefsLine {
+  issue: number;
+  /** The `docs/design/*.md` paths written on the same line. */
+  docs: string[];
+}
+
+/** Elements whose text is not the author's own line: a quotation, a table, a code block. */
+const NOT_A_LINE: ReadonlySet<string> = new Set(["blockquote", "table", "pre"]);
+
+/**
+ * The lines of a rendered body that start with `Refs #N` for this repository,
+ * each with the Design Docs it names (#3819). A step of a plan leaves its Issue
+ * open, so it says `Refs`; but so does a mention that is only context, and the
+ * path is what tells the two apart. Only the start of a paragraph, a list item
+ * or a line counts, so `Related:`, a table cell and a `Refs` inside a sentence
+ * do not. The path may be in code or a link; `Refs #N` may not.
+ */
+export function refsLines(bodyHtml: string, repo: string): RefsLine[] {
+  let text = "";
+  /** The open {@link NOT_A_LINE} elements, innermost last. */
+  const skipped: string[] = [];
+  for (const part of bodyHtml.split(/(<(?:[^<>"]|"[^"]*")*>)/)) {
+    const tag = /^<(\/?)(\w+)/.exec(part);
+    if (tag === null) {
+      if (skipped.length === 0) text += part;
+      continue;
+    }
+    const closing = tag[1] === "/";
+    const name = tag[2];
+    if (NOT_A_LINE.has(name)) {
+      if (!closing) skipped.push(name);
+      else if (skipped.at(-1) === name) skipped.pop();
+    }
+    if (name === "br" || name === "p" || name === "li") text += "\n";
+    // Any other tag leaves a mark, except the link GitHub makes of a reference.
+    else if (closing ? name !== "a" : !part.startsWith('<a class="issue-link')) text += "<>";
+  }
+  const head = new RegExp(
+    `^\\s*Refs\\s+(?:${repo.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")})?#(\\d+)\\b`,
+  );
+  return text.split("\n").flatMap((line) => {
+    const m = head.exec(line);
+    if (m === null) return [];
+    const docs = [...line.matchAll(/(?<![\w./-])docs\/design\/[\w.-]+\.md\b/g)].map((d) => d[0]);
+    return [{ issue: Number(m[1]), docs: [...new Set(docs)] }];
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Reading a test file
 

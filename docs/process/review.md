@@ -96,7 +96,7 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
 段階を上げた PR では、上げた理由が先に 1 行あり、その下に分類器の行が並ぶ（変更が Low なら分類器の行は無い）。
 
 - 写すのは `node scripts/review/tier.ts classify` の JSON の `tierReasons`。段階を決めたファイルを 10 件まで並べ、残りは件数の
-  1 行にまとめたものである（作成者が信頼リストにいないなど、ファイルによらない理由は先頭に来る）。合意済みの Design Doc が裏付ける PR では、check と同じ結果になるように `--closes <N>` を付ける
+  1 行にまとめたものである（作成者が信頼リストにいないなど、ファイルによらない理由は先頭に来る）。合意済みの Design Doc が裏付ける PR では、check と同じ結果になるように `--closes <N>`（`Refs` の行で裏付ける PR では `--refs <N>=<Design Doc のパス>`）を付ける
 - 1 行ずつコードの箇条書きにし、言い換えない。補足は一覧の後に書く。コミットを足して `tierReasons` が変わったら写し直す
 - 同じ行を、check「Review tier」が PR の Checks タブに注釈（`Review tier is <段階>`）で出す。ラベルだけで段階が上がった
   PR では、注釈がそのことも書く
@@ -113,11 +113,16 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
 | それ以外 | 表の High のファイルと `## For Reviewers` 節 |
 
 - **合意済みの Design Doc** は Review tier が git の履歴だけで決める。PR の base が `main` で、PR が閉じる Issue
-  （`Closes #N` など）へのリンクを「引き金 Issue」の行に持つ Design Doc が merge-base にちょうど 1 本あり、PR がそれを
+  （`Closes #N` など。無ければ、下の `Refs` の行の Issue）へのリンクを「引き金 Issue」の行に持つ Design Doc が merge-base にちょうど 1 本あり、PR がそれを
   変えておらず、`main` の先頭でも同じ blob で、作成から `main` の先頭までにそれを変えたコミットがすべて Design の段階
   （`docs/design/**` と Low のファイルだけ）で、名前を変えた履歴が無いこと。どれかが欠ければ裏付けは無く、summary が
   理由を出す。Design Doc を変えた High や Medium の PR では、kompiro はその Design Doc を読んでいないので、それ以降
   その Design Doc は裏付けにならない
+- **`Refs #N` の PR を裏付けるには、行頭を `Refs #N` にし、同じ行に Design Doc のパスを書く**（例:
+  ``Refs #4048 (slice B of `docs/design/same-id-arrival.md`)``）。試験導入やスライスなど、Issue の Plan の途中の段を終える
+  PR が使う。`Closes` の Issue を挙げた Design Doc があれば、そちらだけを使う。`Related:` の行、文の途中の `Refs #N`、
+  引用・表・コードの中の行は数えない。パスの無い `Refs #N` は文脈だけの言及として扱い、その Issue を挙げた Design Doc が
+  あれば、summary が足す行を知らせる
 - **読まなくてよくなるのは、決定のパス（`docs/spec/**`・`docs/concepts*.md`・`docs/process.md`・`docs/process/**`・
   `.claude/rules/**`）と言語の挙動のコードだけである。** どちらも中身を Design Doc で合意し、ずれは照合が拾う。
   セキュリティの境界（テストファイルも含む）と、それ以外の High（レビューやリリースの仕組み、依存の変更など）は、
@@ -146,7 +151,8 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
 
 #### Design Doc との照合
 
-**到達状態**: PR が閉じる Issue を「引き金 Issue」の行に挙げた Design Doc があれば、PR を作る前に、実装の文脈を
+**到達状態**: PR が閉じる Issue か、Design Doc のパスを書いた `Refs #N` の行の Issue を「引き金 Issue」の行に挙げた
+Design Doc があれば、PR を作る前に、実装の文脈を
 持たない subagent がその Design Doc とブランチの差分を照合し、ずれがローカルレビューの記録にレビュアー `design` の
 行として残っている。ずれが無ければ、`design` の行を 1 つ、対応 `no deviation` で残す。
 
@@ -177,6 +183,7 @@ Medium になり、CodeRabbit のラウンドは回らない。一致しなけ�
 
 ```
 node scripts/review/tier.ts classify --closes <N>   # PR を作る前。一致したファイルは reasons に "(the text the backing Design Doc agreed)"
+node scripts/review/tier.ts classify --refs <N>=<Design Doc のパス>   # `Refs #N` の行で裏付ける PR
 ```
 
 - **ブロックの書き方**：`### 仕様の変更` 見出しの直下（ほかの見出しより前）に、行頭から始まる fence を置き、情報文字列を

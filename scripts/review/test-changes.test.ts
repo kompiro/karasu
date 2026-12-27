@@ -8,6 +8,7 @@ import {
   isTestSupport,
   maskPathsAndComments,
   reasonLine,
+  refsLines,
   removedInputs,
   titleType,
 } from "./test-changes.ts";
@@ -153,6 +154,52 @@ describe("closedIssueNumbers", () => {
     ["two table cells", `<td>what it closes</td>\n<td>${link(1)}</td>`],
   ])("does not read %s, which closes nothing", (_, html) => {
     expect(closed(html)).toEqual([]);
+  });
+});
+
+describe("refsLines (#3819)", () => {
+  const link = (n: number, text = `#${n}`): string =>
+    `<a class="issue-link js-issue-link" href="https://github.com/kompiro/karasu/issues/${n}">${text}</a>`;
+  const DOC = ["docs", "design", "x.md"].join("/");
+  const code = `<code class="notranslate">${DOC}</code>`;
+  const refs = (html: string) => refsLines(html, "kompiro/karasu");
+
+  it.each([
+    ["a paragraph, the path in code", `<p dir="auto">Refs ${link(1)} (slice A of ${code})</p>`],
+    ["a line after another", `<p dir="auto">Closes ${link(2)}<br>\nRefs ${link(1)} (${code})</p>`],
+    ["a list item", `<ul dir="auto">\n<li>Refs ${link(1)}: ${code}</li>\n</ul>`],
+    [
+      "the path in a link",
+      `<p>Refs ${link(1)}, <a href="https://github.com/kompiro/karasu">${code}</a></p>`,
+    ],
+    ["the repository spelled out", `<p>Refs ${link(1, "kompiro/karasu#1")} ${DOC}</p>`],
+    ["the path at the end of a sentence", `<p>Refs ${link(1)}. A step of ${DOC}.</p>`],
+  ])("reads the Issue and the Design Doc of %s", (_, html) => {
+    expect(refs(html)).toEqual([{ issue: 1, docs: [DOC] }]);
+  });
+
+  it.each([
+    ["no path", `<p>Refs ${link(1)} (worked on in the same session)</p>`],
+    ["the path on the next line", `<p>Refs ${link(1)}<br>\n${code}</p>`],
+    ["the path in the next paragraph", `<p>Refs ${link(1)}</p>\n<p>${code}</p>`],
+    ["the path of another repository", `<p>Refs ${link(1)} other/repo/${DOC}</p>`],
+  ])("gives a line with %s no Design Doc", (_, html) => {
+    expect(refs(html)).toEqual([{ issue: 1, docs: [] }]);
+  });
+
+  it.each([
+    ["a Related line", `<p>Related: ${link(1)} (${code})</p>`],
+    ["Refs after Related", `<p>Related: Refs ${link(1)} (${code})</p>`],
+    ["Refs inside a sentence", `<p>The next unit (Refs ${link(1)}, ${code}).</p>`],
+    ["Refs in code", `<p><code>Refs #1 ${DOC}</code></p>`],
+    ["the number in code", `<p>Refs <code>#1</code> ${code}</p>`],
+    ["a code block", `<pre class="notranslate">Refs #1 ${DOC}\nRefs #1 ${DOC}</pre>`],
+    ["a quotation", `<blockquote>\n<p>Refs ${link(1)} (${code})</p>\n</blockquote>`],
+    ["a table cell", `<table>\n<tr>\n<td>\nRefs ${link(1)} ${code}</td></tr></table>`],
+    ["another repository's Issue", `<p>Refs ${link(1, "other/repo#1")} (${code})</p>`],
+    ["Refs and the number on two lines", `<p>Refs<br>\n${link(1)} ${code}</p>`],
+  ])("does not read %s", (_, html) => {
+    expect(refs(html)).toEqual([]);
   });
 });
 
