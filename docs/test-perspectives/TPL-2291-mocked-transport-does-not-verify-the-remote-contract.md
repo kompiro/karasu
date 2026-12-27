@@ -58,6 +58,7 @@ scope:
 
 - `scripts/ci/curl-response-policy.test.ts` — `.github` の curl が応答を検査することを走査する。ほかの外部呼び出し（`fetch`、`gh api`）には届かないので、チェックリストの印にはしない。
 - `packages/e2e/fixtures/mcp-host.ts`: MCP の図を表示するホストの代役。自作なので、テストが通っても Claude がそのページを受け入れることは分からない。受け入れは claude.ai で確かめる（#4331）。
+- `packages/mcp/src/server.test.ts`: MCP サーバーを SDK 自身のクライアントで呼ぶ。Claude がつなげるかは分からないので、deploy の後に claude.ai で確かめる（#4331）。
 
 ## 由来
 
